@@ -9,6 +9,7 @@ import { hash1 } from '../core/noise';
 import { GROUP, GROUPS_PLATFORM, GROUPS_RAIL, GROUPS_WORLD, RAPIER } from '../physics/physics';
 import { lights, makeLit, type PointLight } from '../render/lit';
 import { castsDynamic } from '../render/shadows';
+import { HOUSES } from '../world/houses';
 import { SHAFTS } from '../world/mines';
 import { LONG_DROP } from '../world/places/canyon';
 import type { Game, System } from './game';
@@ -340,6 +341,8 @@ export class Rides implements System {
 
   constructor(g: Game) {
     this.lifts.push(new Lift(g, { id: 'long_drop', name: 'The Long Drop', x: LONG_DROP.x, z: LONG_DROP.z, stops: [LONG_DROP.bottom, LONG_DROP.top], sides: [1, -1], speed: 17, head: 7.2, start: 1 }));
+    // the Hanging Houses' powder hoist: off the lowest deck of the Walk, down to the Landing
+    this.lifts.push(new Lift(g, { id: 'houses_hoist', name: 'The Powder Hoist', x: HOUSES.hoist.x, z: HOUSES.hoist.z, stops: [HOUSES.hoist.bottom, HOUSES.hoist.top], sides: [1, -1], speed: 15, head: HOUSES.hoist.head, start: 1 }));
     for (const s of SHAFTS) {
       this.lifts.push(
         new Lift(g, {

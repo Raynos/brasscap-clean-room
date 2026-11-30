@@ -25,11 +25,7 @@ const where = (s: SpawnDef) => `${s.id} (${s.x}, ${s.y}, ${s.z})`;
  * must still be over a floor no further down than that, and must still need
  * the allowance: lower the y to the floor, then take it off this list.
  */
-const SETTLE_ONTO_FLOOR: Readonly<Record<string, string>> = {
-  'mission.stair_low.1': 'on the first flight; the stair floor is ~0.8 m under it',
-  'mission.south_slit.0': 'on the landing under the south slit; the floor is ~1.0 m under it',
-  'mission.cistern.1': 'where the stair leaves the Cistern; the floor is ~1.2 m under it',
-};
+const SETTLE_ONTO_FLOOR: Readonly<Record<string, string>> = {};
 const SETTLE_MAX = 1.3;
 
 /** Where a ride lets the player off: every cage stop, both ends of the ore line, the Underhalt platform. */

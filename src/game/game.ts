@@ -24,6 +24,7 @@ import { Vfx } from './vfx';
 import { Player } from './player';
 import { Carts } from './carts';
 import { Duels } from './duels';
+import { Ladders } from './ladders';
 import { Mission } from './mission';
 import { Rides } from './rides';
 import { Train } from './train';
@@ -59,6 +60,7 @@ export class Game {
   carts!: Carts;
   duels!: Duels;
   mission!: Mission;
+  ladders!: Ladders;
   /** Kessler's bay: called, ridden, leapt off onto the train. */
   horse!: Horse;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
@@ -188,6 +190,8 @@ export class Game {
     g.systems.push(g.duels);
     g.mission = new Mission(g);
     g.systems.push(g.mission);
+    g.ladders = new Ladders(g);
+    g.systems.push(g.ladders);
     g.horse = new Horse(g);
     g.systems.push(g.horse);
     const feet = new THREE.Vector3();

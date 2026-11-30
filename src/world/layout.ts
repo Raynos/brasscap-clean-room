@@ -6,6 +6,7 @@
 // at y ~ 8, the high rim and spires climb to ~490.
 
 import { CHAMBERS, GALLERIES, SHAFTS } from './mines';
+import { HOUSES } from './houses';
 import { MISSION, OCULUS, ROOMS, STAIR, WINDOWS } from './mission';
 import { Path, sampleSpline, type P3 } from './spline';
 
@@ -292,6 +293,12 @@ export function worldOps(): Op[] {
   for (const c of CHAMBERS) ops.push({ kind: 'cavern', c: c.c, r: c.r, floorY: c.floorY, noise: c.noise, mat: c.silver ? MAT.SILVER : MAT.MINE });
   for (const g of GALLERIES) ops.push(tube(g.pts, g.w, g.h, MAT.MINE));
   // The Penitents' Stair up through Mission Butte: the passage, its two rooms, its windows.
+  // the Hanging Houses: the alcove in the south face of the west mesa, the chimney down into it, the ledge to the chimney
+  ops.push({ kind: 'cavern', c: HOUSES.alcove.c, r: HOUSES.alcove.r, floorY: HOUSES.alcove.floorY, noise: HOUSES.alcove.noise, mat: MAT.ROCK });
+  ops.push({ kind: 'shaft', x: HOUSES.chimney.x, z: HOUSES.chimney.z, y0: HOUSES.chimney.y0, y1: HOUSES.chimney.y1, r: HOUSES.chimney.r, mat: MAT.ROCK });
+  ops.push(tube(HOUSES.approach, 3.6, 5, MAT.DIRT, { fill: 6, arch: false }));
+  // a ramp off the foot of the powder hoist, down the talus to the canyon floor
+  ops.push(tube([[HOUSES.hoist.x, HOUSES.hoist.bottom - 0.1, HOUSES.hoist.z + 3.2], [HOUSES.hoist.x - 0.5, 19.2, HOUSES.hoist.z + 7.5], [HOUSES.hoist.x - 2, 18.1, HOUSES.hoist.z + 12]], 4.2, 6, MAT.DIRT, { fill: 6, arch: false }));
   ops.push(tube(STAIR, MISSION.w, MISSION.h, MAT.TUNNEL));
   for (const r of ROOMS) ops.push({ kind: 'cavern', c: r.c, r: r.r, floorY: r.floorY, noise: r.noise, mat: MAT.TUNNEL });
   ops.push({ kind: 'shaft', x: OCULUS.x, z: OCULUS.z, y0: OCULUS.y0, y1: OCULUS.y1, r: OCULUS.r, mat: MAT.TUNNEL });

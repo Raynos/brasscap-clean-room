@@ -134,6 +134,11 @@ export const EXTRA_ANCHORS: readonly Anchor[] = [
   { region: 'stage_road', x: 200, z: 14 },
   { region: 'brasscap', x: 228, z: 70 },
   { region: 'brasscap', x: 228, z: 110 },
+  // the Hanging Houses: the alcove and the Walk down the face (world/houses.ts); the Landing below is the Sorrow's
+  { region: 'hanging_houses', x: 96, z: 276, y: 216 },
+  { region: 'hanging_houses', x: 101.5, z: 285, y: 190 },
+  { region: 'hanging_houses', x: 101.5, z: 285, y: 150 },
+  { region: 'hanging_houses', x: 101.5, z: 288, y: 100 },
   // inside Mission Butte: the Penitents' Stair on its way up (world/mission.ts)
   { region: 'mission', x: 104, z: 252, y: 276 },
   { region: 'mission', x: 73, z: 241, y: 292 },
