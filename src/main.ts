@@ -3,6 +3,12 @@ import { Gfx } from './render/gfx';
 import { createSky } from './render/sky';
 import { Terrain, createFarGround } from './world/terrain';
 import { APRON, ZONE } from './world/layout';
+import { buildHumanoid } from './chars/humanoid';
+import { lookFor } from './chars/looks';
+import { HumanAnim, type Carry } from './chars/humanAnim';
+import { castsDynamic } from './render/shadows';
+import { buildWeapon } from './chars/weapons';
+import type { WeaponClass } from './game/defs';
 
 async function boot() {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -28,7 +34,47 @@ async function boot() {
   });
   addEventListener('resize', () => gfx.resize());
 
-  const dbg = { gfx, terrain, state, THREE, frames: 0, ms: 0 };
+  // --- debug line-up: ?show=drifter,tin_bruiser
+  const show = q.get('show');
+  const lineup: { h: ReturnType<typeof buildHumanoid>; anim: HumanAnim; clip: string | null; at: number }[] = [];
+  if (show) {
+    const keys = show.split(',');
+    const yaw0 = (state.yaw * Math.PI) / 180;
+    const f = new THREE.Vector3(Math.sin(yaw0), 0, Math.cos(yaw0));
+    const r = new THREE.Vector3(f.z, 0, -f.x);
+    const dist = Number(q.get('dist') ?? 4.2);
+    keys.forEach((k, i) => {
+      const h = buildHumanoid(lookFor(k), i + 1);
+      const off = (i - (keys.length - 1) / 2) * Number(q.get('gap') ?? 0.85);
+      const x = state.x + f.x * dist + r.x * off;
+      const z = state.z + f.z * dist + r.z * off;
+      h.root.position.set(x, terrain.heightAt(x, z), z);
+      h.root.rotation.y = yaw0 + Math.PI + Number(q.get('turn') ?? 0.5);
+      castsDynamic(h.root);
+      gfx.scene.add(h.root);
+      const anim = new HumanAnim(h);
+      anim.speed = Number(q.get('speed') ?? 0);
+      anim.carry = (q.get('carry') ?? 'none') as Carry;
+      anim.aim = Number(q.get('aim') ?? 0);
+      if (q.get('air')) {
+        anim.grounded = false;
+        anim.vy = Number(q.get('air'));
+      }
+      const wk = q.get('weapon');
+      if (wk) {
+        const wm = buildWeapon(wk as WeaponClass);
+        h.sockets.handR.add(wm.mesh);
+        anim.weapon = wm;
+        anim.aimPitch = Number(q.get('pitch') ?? 0);
+      }
+      const clip = q.get('anim');
+      if (clip) anim.play(clip, { speed: 0.0001 });
+      lineup.push({ h, anim, clip, at: Number(q.get('at') ?? 0.5) });
+    });
+    state.y = terrain.heightAt(state.x, state.z) + Number(q.get('eye') ?? 1.5);
+  }
+
+  const dbg = { gfx, terrain, state, THREE, frames: 0, ms: 0, lineup };
   (window as any).__bc = dbg;
 
   let last = performance.now();
@@ -50,6 +96,10 @@ async function boot() {
     gfx.camera.lookAt(state.x + fwd.x, state.y + fwd.y, state.z + fwd.z);
     gfx.shadowFocus.copy(gfx.camera.position).addScaledVector(fwd, 20);
     terrain.cull(gfx.camera.position);
+    for (const l of lineup) {
+      if (l.clip) l.anim.scrub(l.clip, l.at);
+      l.anim.update(dt);
+    }
     const t0 = performance.now();
     gfx.render(dt, now / 1000);
     dbg.ms = dbg.ms * 0.95 + (performance.now() - t0) * 0.05;

@@ -200,7 +200,10 @@ void main() {
   float dif = clamp((ndl + uWrap) / (1.0 + uWrap), 0.0, 1.0);
   float sh = bcShadow(vWp, uWrap > 0.0 ? normalize(N + uSunDir * uWrap) : N);
   float sky = bcProbe(vWp);
-  vec3 col = alb * (uSunCol * dif * sh + bcAmbient(N, sky, 1.0) + bcPointLights(vWp, N));
+  // objects keep more of their own hue than the rock does: pull the key
+  // light a third of the way to white so cloth and skin don't all go amber
+  vec3 sunC = mix(uSunCol, vec3(dot(uSunCol, vec3(0.3, 0.5, 0.2))), 0.34) * 0.86;
+  vec3 col = alb * (sunC * dif * sh + bcAmbient(N, sky, 1.0) + bcPointLights(vWp, N));
 
   if (gloss > 0.01) {
     vec3 H = normalize(V + uSunDir);

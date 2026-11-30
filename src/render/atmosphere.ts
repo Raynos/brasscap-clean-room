@@ -27,7 +27,7 @@ uniform float uDust;
 
 // 1 toward the sun's compass bearing, 0 directly away
 float bcSunAz(vec3 d) {
-  return dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz)) * 0.5 + 0.5;
+  return clamp(dot(normalize(d.xz + 1e-5), normalize(uSunDir.xz)) * 0.5 + 0.5, 0.0, 1.0);
 }
 
 vec3 bcHorizon(vec3 d) {

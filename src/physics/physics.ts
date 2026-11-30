@@ -1,0 +1,181 @@
+// Rapier world: baked rock as trimeshes (streamed in around the player),
+// static props, moving platforms, a character controller and ray / shape casts.
+import RAPIER from '@dimforge/rapier3d-compat';
+import * as THREE from 'three';
+import type { TerrainChunk } from '../world/terrain';
+
+export { RAPIER };
+
+/** Collision group bits. */
+export const GROUP = {
+  WORLD: 0x0001, // terrain + static props
+  PLATFORM: 0x0002, // train cars, lifts, carts
+  PLAYER: 0x0004,
+  SENSOR: 0x0008,
+} as const;
+
+/** membership << 16 | filter */
+const groups = (member: number, filter: number) => ((member & 0xffff) << 16) | (filter & 0xffff);
+export const GROUPS_WORLD = groups(GROUP.WORLD, 0xffff);
+export const GROUPS_PLATFORM = groups(GROUP.PLATFORM, 0xffff);
+export const GROUPS_PLAYER = groups(GROUP.PLAYER, GROUP.WORLD | GROUP.PLATFORM);
+/** Query filter: hit the solid world (rock, props, platforms). */
+export const QUERY_SOLID = groups(0xffff, GROUP.WORLD | GROUP.PLATFORM);
+export const QUERY_WORLD_ONLY = groups(0xffff, GROUP.WORLD);
+
+export interface RayHit {
+  dist: number;
+  point: THREE.Vector3;
+  normal: THREE.Vector3;
+  collider: RAPIER.Collider;
+}
+
+const _ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
+const _hit: RayHit = { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), collider: null as unknown as RAPIER.Collider };
+const IDENT = { x: 0, y: 0, z: 0, w: 1 };
+
+export class Physics {
+  world!: RAPIER.World;
+  private ray!: RAPIER.Ray;
+  private chunkColliders = new Map<TerrainChunk, RAPIER.Collider>();
+  private chunks: TerrainChunk[] = [];
+  private pending: TerrainChunk[] = [];
+  /** Arbitrary data attached to colliders (platform owners, surface kinds). */
+  readonly userData = new Map<number, unknown>();
+
+  static async create(): Promise<Physics> {
+    await RAPIER.init();
+    const p = new Physics();
+    p.world = new RAPIER.World({ x: 0, y: -24, z: 0 });
+    p.world.timestep = 1 / 60;
+    p.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
+    return p;
+  }
+
+  setTerrain(chunks: TerrainChunk[]): void {
+    this.chunks = chunks;
+  }
+
+  /**
+   * Make sure rock near `pos` is solid. `blocking` builds everything within
+   * `near` right now (spawn / teleport); otherwise a few chunks per call.
+   */
+  streamTerrain(pos: THREE.Vector3, blocking = false, near = 70, far = 230): void {
+    const drop = far + 60;
+    this.pending.length = 0;
+    for (const c of this.chunks) {
+      const d = c.center.distanceTo(pos) - c.radius;
+      const has = this.chunkColliders.has(c);
+      if (!has && d < far) {
+        if (blocking && d < near) this.addChunk(c);
+        else this.pending.push(c);
+      } else if (has && d > drop) {
+        this.world.removeCollider(this.chunkColliders.get(c)!, false);
+        this.chunkColliders.delete(c);
+      }
+    }
+    if (this.pending.length) {
+      this.pending.sort((a, b) => a.center.distanceToSquared(pos) - b.center.distanceToSquared(pos));
+      const n = Math.min(this.pending.length, blocking ? 6 : 3);
+      for (let i = 0; i < n; i++) this.addChunk(this.pending[i]!);
+    }
+    if (blocking) this.world.step();
+  }
+
+  private addChunk(c: TerrainChunk): void {
+    const desc = RAPIER.ColliderDesc.trimesh(new Float32Array(c.positions), new Uint32Array(c.indices))
+      .setCollisionGroups(GROUPS_WORLD)
+      .setFriction(0.9);
+    this.chunkColliders.set(c, this.world.createCollider(desc));
+  }
+
+  // ------------------------------------------------------------ static props
+
+  addBox(center: THREE.Vector3, half: THREE.Vector3, quat?: THREE.Quaternion, group = GROUPS_WORLD): RAPIER.Collider {
+    const desc = RAPIER.ColliderDesc.cuboid(half.x, half.y, half.z)
+      .setTranslation(center.x, center.y, center.z)
+      .setCollisionGroups(group);
+    if (quat) desc.setRotation(quat);
+    return this.world.createCollider(desc);
+  }
+
+  addCylinder(center: THREE.Vector3, halfHeight: number, radius: number, group = GROUPS_WORLD): RAPIER.Collider {
+    return this.world.createCollider(
+      RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(center.x, center.y, center.z).setCollisionGroups(group),
+    );
+  }
+
+  addTrimesh(positions: Float32Array, indices: Uint32Array, group = GROUPS_WORLD): RAPIER.Collider {
+    return this.world.createCollider(RAPIER.ColliderDesc.trimesh(positions, indices).setCollisionGroups(group));
+  }
+
+  /** A kinematic body that carries colliders (train car, lift cage). Move it with setNextKinematic*. */
+  addPlatform(): RAPIER.RigidBody {
+    return this.world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+  }
+
+  // ------------------------------------------------------------ queries
+
+  /** Nearest solid hit along a ray, or null. The returned object is reused. */
+  raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number, filter = QUERY_SOLID, exclude?: RAPIER.Collider): RayHit | null {
+    const r = this.ray;
+    r.origin.x = origin.x;
+    r.origin.y = origin.y;
+    r.origin.z = origin.z;
+    r.dir.x = dir.x;
+    r.dir.y = dir.y;
+    r.dir.z = dir.z;
+    const h = this.world.castRayAndGetNormal(r, maxDist, true, undefined, filter, exclude);
+    if (!h) return null;
+    _hit.dist = h.timeOfImpact;
+    _hit.point.set(origin.x + dir.x * h.timeOfImpact, origin.y + dir.y * h.timeOfImpact, origin.z + dir.z * h.timeOfImpact);
+    _hit.normal.set(h.normal.x, h.normal.y, h.normal.z);
+    _hit.collider = h.collider;
+    return _hit;
+  }
+
+  /** Height of the first solid surface below (x, y, z), or -Infinity. */
+  groundY(x: number, y: number, z: number, maxDrop = 60): number {
+    const r = this.ray;
+    r.origin.x = x;
+    r.origin.y = y;
+    r.origin.z = z;
+    r.dir.x = 0;
+    r.dir.y = -1;
+    r.dir.z = 0;
+    const h = this.world.castRay(r, maxDrop, true, undefined, QUERY_SOLID);
+    return h ? y - h.timeOfImpact : -Infinity;
+  }
+
+  /** Sweep a sphere; returns the distance travelled before touching (maxDist if clear). */
+  sphereCast(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number, filter = QUERY_SOLID): number {
+    const shape = (this._ball ??= new RAPIER.Ball(radius));
+    shape.radius = radius;
+    const h = this.world.castShape(origin, IDENT, dir, shape, 0, maxDist, true, undefined, filter);
+    return h ? h.time_of_impact : maxDist;
+  }
+  private _ball?: RAPIER.Ball;
+
+  /** True if nothing solid lies between a and b. */
+  lineOfSight(a: THREE.Vector3, b: THREE.Vector3): boolean {
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const dz = b.z - a.z;
+    const d = Math.hypot(dx, dy, dz);
+    if (d < 1e-3) return true;
+    const r = this.ray;
+    r.origin.x = a.x;
+    r.origin.y = a.y;
+    r.origin.z = a.z;
+    r.dir.x = dx / d;
+    r.dir.y = dy / d;
+    r.dir.z = dz / d;
+    return !this.world.castRay(r, d - 0.05, true, undefined, QUERY_WORLD_ONLY);
+  }
+
+  step(): void {
+    this.world.step();
+  }
+}
+
+void _ray;
