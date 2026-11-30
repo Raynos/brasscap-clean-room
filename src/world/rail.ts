@@ -33,7 +33,27 @@ export interface Railroad {
 const P: [number, number, number] = [0, 0, 0];
 const T: [number, number, number] = [0, 0, 0];
 
-/** A frame on the track: position, heading and the right-hand normal. */
+/** A frame on the track: position, heading and the left-hand normal (n = (-tz, tx)). */
+export function trackFrame(s: number): ReturnType<typeof frame> {
+  return { ...frame(s) };
+}
+
+/** Arc length of the point of the loop nearest (x, z). */
+export function nearestTrackS(x: number, z: number): number {
+  const path = trackPath();
+  let best = 0;
+  let bd = Infinity;
+  for (let s = 0; s < path.length; s += 0.5) {
+    path.at(s, P);
+    const d = (P[0] - x) ** 2 + (P[2] - z) ** 2;
+    if (d < bd) {
+      bd = d;
+      best = s;
+    }
+  }
+  return best;
+}
+
 function frame(s: number): { x: number; y: number; z: number; tx: number; tz: number; nx: number; nz: number; yaw: number } {
   const path = trackPath();
   path.at(s, P);

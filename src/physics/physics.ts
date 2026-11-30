@@ -12,13 +12,15 @@ export const GROUP = {
   PLATFORM: 0x0002, // train cars, lifts, carts
   PLAYER: 0x0004,
   SENSOR: 0x0008,
+  RAIL: 0x0010, // thin guards (cage bars, chains): stop the body, never the camera or a bullet
 } as const;
 
 /** membership << 16 | filter */
 const groups = (member: number, filter: number) => ((member & 0xffff) << 16) | (filter & 0xffff);
 export const GROUPS_WORLD = groups(GROUP.WORLD, 0xffff);
 export const GROUPS_PLATFORM = groups(GROUP.PLATFORM, 0xffff);
-export const GROUPS_PLAYER = groups(GROUP.PLAYER, GROUP.WORLD | GROUP.PLATFORM);
+export const GROUPS_PLAYER = groups(GROUP.PLAYER, GROUP.WORLD | GROUP.PLATFORM | GROUP.RAIL);
+export const GROUPS_RAIL = groups(GROUP.RAIL, GROUP.PLAYER);
 /** Query filter: hit the solid world (rock, props, platforms). */
 export const QUERY_SOLID = groups(0xffff, GROUP.WORLD | GROUP.PLATFORM);
 export const QUERY_WORLD_ONLY = groups(0xffff, GROUP.WORLD);

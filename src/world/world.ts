@@ -4,6 +4,7 @@ import type { Physics } from '../physics/physics';
 import { lights } from '../render/lit';
 import { Dresser } from './dress';
 import { buildBrasscap } from './places/brasscap';
+import { buildHalt, buildLongDrop } from './places/canyon';
 import { registerNature } from './props/nature';
 import { buildRailroad, type Railroad } from './rail';
 import { buildRoadMask } from './roads';
@@ -25,6 +26,8 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   registerNature(d);
   buildBrasscap(d, keep);
   const rail = buildRailroad(d, keep);
+  buildHalt(d, keep);
+  buildLongDrop(d, keep);
   onProgress(0.2);
   scatterNature(d, keep);
   onProgress(0.8);

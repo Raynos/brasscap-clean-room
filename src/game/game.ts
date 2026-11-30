@@ -19,6 +19,7 @@ import { Mobs } from './mobs/mobs';
 import { Pickups } from './pickups';
 import { Vfx } from './vfx';
 import { Player } from './player';
+import { Rides } from './rides';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
@@ -47,6 +48,7 @@ export class Game {
   /** Quests, NPCs, talking, menus, map, discovery, saving. */
   rpg!: Rpg;
   train!: Train;
+  rides!: Rides;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
   trainFight!: TrainFight;
   /** Level, health, bags, quests: everything that is saved. */
@@ -164,6 +166,8 @@ export class Game {
     g.systems.push(g.train);
     g.trainFight = new TrainFight(g);
     g.systems.push(g.trainFight);
+    g.rides = new Rides(g);
+    g.systems.push(g.rides);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);
@@ -183,6 +187,14 @@ export class Game {
     bus.on('player:land', ({ impact }) => {
       g.cam.land(impact);
       if (impact > 3) g.vfx.dust(feet.copy(g.player.pos), Math.min(3, impact * 0.22));
+      // a long fall hurts: nothing under ~6 m, dead from the height of a mesa wall
+      if (impact > 18 && g.player.iframes <= 0 && g.player.mode !== 'dead') {
+        const hurt = Math.round(g.state.maxHp * Math.min(1.5, (impact - 18) / 20));
+        g.state.damage(hurt, 'fall');
+        g.cam.shake(Math.min(1, 0.3 + hurt / g.state.maxHp));
+        g.sound.cue('hit_heavy', g.player.pos);
+        bus.emit('toast', { text: hurt >= g.state.maxHp ? 'A long way down.' : 'Hard landing.', kind: 'info' });
+      }
     });
 
     hud.loading(1, 'Ride out');
