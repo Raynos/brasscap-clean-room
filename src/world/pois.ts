@@ -90,10 +90,10 @@ export const POIS: Poi[] = [
   { id: 'hollow', name: 'The Hollow', kind: 'mine', region: 'hollow', x: 150, z: 60, y: 120 },
   { id: 'candlewick', name: 'Candlewick', kind: 'camp', region: 'hollow', x: 132, z: 52, y: 120, travel: true },
   { id: 'pump_house', name: 'The Pump House', kind: 'mine', region: 'consolidated', x: 300, z: 60, y: 60 },
-  { id: 'sump', name: 'The Sump', kind: 'mine', region: 'hollow', x: 170, z: 70, y: 12 },
+  { id: 'sump', name: 'The Sump', kind: 'mine', region: 'hollow', x: 162, z: 76, y: 10.4 },
   { id: 'underhalt', name: 'Underhalt', kind: 'mine', region: 'underhalt', x: 330, z: 470, y: 20, travel: true },
-  { id: 'deep_workings', name: 'The Deep Workings', kind: 'mine', region: 'deep_workings', x: 360, z: 440, y: 40 },
-  { id: 'mother_lode', name: 'The Mother Lode', kind: 'dungeon', region: 'mother_lode', x: 400, z: 446, y: 8 },
+  { id: 'deep_workings', name: 'The Deep Workings', kind: 'mine', region: 'deep_workings', x: 366, z: 434, y: 160 },
+  { id: 'mother_lode', name: 'The Mother Lode', kind: 'dungeon', region: 'mother_lode', x: 394, z: 422, y: 6 },
 ];
 
 const byId = new Map(POIS.map((p) => [p.id, p]));

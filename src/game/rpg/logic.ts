@@ -134,6 +134,19 @@ export const EXTRA_ANCHORS: readonly Anchor[] = [
   { region: 'stage_road', x: 200, z: 14 },
   { region: 'brasscap', x: 228, z: 70 },
   { region: 'brasscap', x: 228, z: 110 },
+  // the mines (world/mines.ts): stations, galleries and the chambers on the way down
+  { region: 'hollow', x: 186, z: 97, y: 120 },
+  { region: 'hollow', x: 112, z: 110, y: 13 },
+  { region: 'consolidated', x: 186, z: 97, y: 60 },
+  { region: 'consolidated', x: 240, z: 98, y: 60 },
+  { region: 'consolidated', x: 232, z: 34, y: 94 },
+  { region: 'consolidated', x: 342, z: 104, y: 49 },
+  { region: 'underhalt', x: 322, z: 454, y: 20.4 },
+  { region: 'high_rim', x: 316, z: 439, y: 160 },
+  { region: 'deep_workings', x: 342, z: 442, y: 120 },
+  { region: 'deep_workings', x: 357, z: 440, y: 80 },
+  { region: 'deep_workings', x: 354, z: 440, y: 40 },
+  { region: 'deep_workings', x: 372, z: 418, y: 28 },
 ];
 
 /**
