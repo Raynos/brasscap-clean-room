@@ -32,12 +32,12 @@ export const CANYONS: CanyonDef[] = [
       [700, 108, 72, 18, 0, 0],
       [600, 118, 72, 18, 0, 0],
       [500, 130, 72, 18, 0, 16],
-      [410, 150, 74, 18, 20, 0],
+      [410, 150, 74, 18, 0, 0],
       [345, 195, 76, 18, 0, 0],
       [310, 250, 80, 18, 0, 0],
       [265, 300, 76, 18, 0, 0],
-      [195, 330, 74, 18, 30, 0],
-      [115, 340, 74, 18, 34, 0],
+      [195, 330, 80, 18, 0, 26],
+      [115, 340, 78, 18, 0, 0],
       [45, 385, 72, 18, 0, 14],
       [-60, 432, 72, 18, 0, 0],
       [-180, 470, 72, 18, 0, 0],
@@ -80,19 +80,25 @@ export const RIVER_CTRL: number[][] = [
   [700, 112],
   [600, 120],
   [520, 122],
-  [455, 150],
-  [400, 136],
-  [352, 178],
-  [336, 236],
-  [305, 286],
-  [246, 306],
-  [192, 314],
-  [142, 352],
-  [84, 350],
-  [34, 392],
+  [455, 138],
+  [400, 134],
+  [360, 166],
+  [346, 204],
+  [340, 240],
+  [312, 282],
+  [262, 308],
+  [215, 326],
+  [185, 326],
+  [150, 322],
+  [118, 332],
+  [84, 352],
+  [40, 390],
   [-60, 434],
   [-180, 472],
 ];
+
+/** Where the river spreads into a broad pool: [x, z, radius, extra half-width]. */
+export const RIVER_POOLS: number[][] = [[236, 318, 46, 9]];
 
 // ---------------------------------------------------------------- risers
 
@@ -154,7 +160,7 @@ export const RISERS: RiserDef[] = [
   // In the canyon: islands of rock the river runs round.
   { name: 'widow', spine: [[292, 244, 10]], base: 18, top: 168, talus: 9 },
   { name: 'widow-2', spine: [[276, 228, 6]], base: 18, top: 96, talus: 6 },
-  { name: 'gate-rock', spine: [[160, 372, 7]], base: 18, top: 110, talus: 7 },
+  { name: 'gate-rock', spine: [[160, 376, 7]], base: 18, top: 110, talus: 7 },
 ];
 
 /** Areas of mesa top levelled for building: [x, z, radius, y]. */
@@ -169,16 +175,20 @@ export const PADS: number[][] = [
 /** Closed loop. The first part runs in the open canyon, the rest in tunnel. */
 export const TRACK_CTRL: P3[] = [
   [462, RAIL_Y, 210],
-  [438, RAIL_Y, 180],
-  [404, RAIL_Y, 162],
-  [366, RAIL_Y, 172],
-  [338, RAIL_Y, 212],
-  [320, RAIL_Y, 254],
-  [287, RAIL_Y, 292],
-  [236, RAIL_Y, 316],
-  [182, RAIL_Y, 330],
-  [130, RAIL_Y, 346],
-  [96, RAIL_Y, 376],
+  [440, RAIL_Y, 183],
+  [404, RAIL_Y, 168],
+  [368, RAIL_Y, 170],
+  [334, RAIL_Y, 180],
+  [300, RAIL_Y, 192],
+  [272, RAIL_Y, 204],
+  [252, RAIL_Y, 230],
+  [242, RAIL_Y, 264],
+  [237, RAIL_Y, 296],
+  [227, RAIL_Y, 326],
+  [204, RAIL_Y, 346],
+  [168, RAIL_Y, 349],
+  [132, RAIL_Y, 356],
+  [104, RAIL_Y, 376],
   [92, RAIL_Y, 412],
   [112, RAIL_Y, 446],
   [162, RAIL_Y, 470],
@@ -190,6 +200,9 @@ export const TRACK_CTRL: P3[] = [
   [479, RAIL_Y, 300],
   [476, RAIL_Y, 250],
 ];
+
+/** Depth of ballast and ties between the graded rock and the top of the rail. */
+export const BALLAST = 0.45;
 
 let _track: Path | null = null;
 export function trackPath(): Path {
@@ -268,7 +281,10 @@ export function worldOps(): Op[] {
   const ops: Op[] = [];
   // The railroad: a grade on the open floor, a bore through the mesas.
   const tr = trackPath();
-  ops.push({ kind: 'tube', pts: tr.pts.concat([tr.pts[0]!]), w: 7.5, h: 8.2, fill: 5, arch: true, mat: MAT.TUNNEL });
+  const grade = tr.pts.concat([tr.pts[0]!]).map((p) => [p[0], p[1] - BALLAST, p[2]] as P3);
+  ops.push({ kind: 'tube', pts: grade, w: 7.5, h: 8.6, fill: 5, arch: true, mat: MAT.TUNNEL });
+  // The coach road: off the lip of Stagecoach Draw, along the wall, onto the Perdition bench.
+  ops.push(tube([[217, 131.5, 214], [210, 127, 232], [206, 123.6, 250], [203, 123, 264]], 6.5, 6.5, MAT.DIRT, { fill: 6 }));
   _ops = ops;
   return ops;
 }

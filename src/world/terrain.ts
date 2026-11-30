@@ -2,6 +2,7 @@
 // faces, sand on the flats, soot in the tunnels, raw silver in the deep.
 import * as THREE from 'three';
 import { noise2 } from '../core/noise';
+import { RIVER_Y } from './layout';
 import { FOG_GLSL } from '../render/atmosphere';
 import { LIGHT_GLSL, lighting } from '../render/lit';
 import { noiseTexture } from '../render/noiseTex';
@@ -167,7 +168,9 @@ void main() {
   sand = mix(sand, sand * vec3(1.14, 1.1, 1.02), smoothstep(0.55, 0.3, nLow) * 0.55);
   sand *= 0.86 + 0.16 * nMid + 0.14 * nGrain;
 
-  float flatness = smoothstep(0.58, 0.84, N.y + (nFine - 0.5) * 0.16);
+  float flatness = smoothstep(0.5, 0.9, N.y + (nFine - 0.5) * 0.16);
+  // scree at the foot of the walls: sand that has taken the colour of the rock above it
+  sand = mix(sand, mix(sand, rock, 0.55) , (1.0 - smoothstep(0.82, 0.97, N.y)) * step(wp.y, 60.0));
   vec3 alb = mix(rock, sand, flatness);
   float gloss = 0.0;
 
@@ -193,9 +196,13 @@ void main() {
     float vein = smoothstep(0.35, 0.7, texture2D(tNoise, cliffUv / 9.0).g);
     alb = mix(srgb(96.0, 92.0, 104.0), srgb(214.0, 222.0, 236.0), vein);
     gloss = 0.35 + 0.6 * vein;
-  } else if (vMat > 4.5 && vMat < 5.5) {     // river bed: wet stone and silt
-    alb = mix(srgb(78.0, 58.0, 50.0), srgb(128.0, 104.0, 80.0), nGrain) * mix(0.7, 1.0, smoothstep(5.0, 11.0, wp.y));
-    gloss = 0.25;
+  }
+  // --- the river: wet silt and stones below the waterline, damp banks above it
+  if (vMat < 1.5 || vMat > 4.5) {
+    float wet = smoothstep(${(RIVER_Y + 2.6).toFixed(1)}, ${(RIVER_Y + 0.3).toFixed(1)}, wp.y);
+    vec3 bed = mix(srgb(84.0, 66.0, 54.0), srgb(138.0, 116.0, 90.0), nGrain) * mix(0.55, 1.0, smoothstep(4.0, 9.0, wp.y));
+    alb = mix(alb, bed, wet);
+    gloss = max(gloss, wet * 0.25);
   }
 
   // --- light

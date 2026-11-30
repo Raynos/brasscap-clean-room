@@ -1,7 +1,7 @@
 // The solid/air function of the whole zone. density > 0 is rock.
 // Evaluated a column (fixed x,z) at a time so the per-(x,z) work is shared.
 
-import { clamp, fbm2, fbm3, hash1, hash2, noise2, smin, smoothstep } from '../core/noise';
+import { clamp, fbm2, fbm3, hash1, hash2, noise2, smax, smin, smoothstep } from '../core/noise';
 import {
   APRON,
   BASINS,
@@ -11,6 +11,7 @@ import {
   PADS,
   RISERS,
   RIVER_Y,
+  RIVER_POOLS,
   ZONE,
   riverPath,
   worldOps,
@@ -409,7 +410,11 @@ export function densityColumn(
 
   // --- river
   nearest(riverPoly, x, z);
-  const riverLat = nr.dist + 1.5 * noise2(x / 14, z / 14);
+  let riverLat = nr.dist + 1.5 * noise2(x / 14, z / 14);
+  for (const p of RIVER_POOLS) {
+    const pd = Math.hypot(x - p[0]!, z - p[1]!);
+    if (pd < p[2]!) riverLat -= p[3]! * (1 - smoothstep(p[2]! * 0.35, p[2]!, pd));
+  }
   const nearRiver = riverLat < 26;
 
   // --- ops
@@ -474,10 +479,9 @@ export function densityColumn(
       // Trapezoid channel: bed half-width 5.5, banks out to ~15 at floor level.
       const bank = clamp(y - (RIVER_Y - 4.2), 0, 9.5);
       const c = Math.max((riverLat - (5.5 + 1.05 * bank)) * 0.69, RIVER_Y - 4.2 - y);
-      if (c < d) {
-        d = c;
-        mat = MAT.RIVERBED;
-      }
+      if (c < d) mat = MAT.RIVERBED;
+      // rounded banks: a hard crease here turns into saw teeth in the mesh
+      d = smin(d, c, 3.2);
     }
 
     if (ns > 0 && y > segYMin && y < segYMax) {
@@ -489,10 +493,8 @@ export function densityColumn(
         if (v > 1 || v < -op.fill - 2) continue;
         if (nearRiver && riverLat < 17) continue; // bridges, not dams
         const f = Math.min(-v, v + op.fill, (op.w / 2 + 0.8 * -v - segU[i]!) * 0.78);
-        if (f > d) {
-          d = f;
-          mat = MAT.DIRT;
-        }
+        if (f > d) mat = MAT.DIRT;
+        if (f > d - 2.5) d = smax(d, f, 2.2);
       }
       for (let i = 0; i < ns; i++) {
         const op = idx.ops[segOp[i]!]! as Extract<Op, { kind: 'tube' }>;
@@ -505,8 +507,10 @@ export function densityColumn(
         const box = Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
         const c = Math.max(box, -v);
         if (c < d) {
+          // only rock that was well under ground becomes tunnel wall; a grade
+          // in the open keeps the colour of its fill
+          if (c > -0.01 && d > 1.6) mat = op.mat;
           d = c;
-          if (c > -0.01) mat = op.mat;
         }
       }
     }

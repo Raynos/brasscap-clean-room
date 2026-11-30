@@ -8,6 +8,7 @@ import { registerNature } from './props/nature';
 import { buildRoadMask } from './roads';
 import { scatterNature, type KeepOut } from './scatter';
 import type { Terrain } from './terrain';
+import { buildRiver } from './water';
 
 export interface World {
   dresser: Dresser;
@@ -25,6 +26,7 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   scatterNature(d, keep);
   onProgress(0.8);
   const group = d.finish();
+  group.add(buildRiver((x, z) => terrain.heightAt(x, z)));
   for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker });
   onProgress(1);
   return {

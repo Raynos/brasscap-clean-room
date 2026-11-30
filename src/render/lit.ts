@@ -47,9 +47,13 @@ float bcShadow(vec3 wp, vec3 N) {
   float far = 1.0;
   if (q.x > 0.0 && q.x < 1.0 && q.y > 0.0 && q.y < 1.0 && q.z < 1.0) {
     float z = q.z - 0.0009;
-    vec2 t = vec2(1.0 / 4096.0);
-    far = 0.25 * (texture(uShFar, vec3(q.xy + t * vec2(-0.6, -0.6), z)) + texture(uShFar, vec3(q.xy + t * vec2(0.6, -0.6), z))
-                + texture(uShFar, vec3(q.xy + t * vec2(-0.6, 0.6), z)) + texture(uShFar, vec3(q.xy + t * vec2(0.6, 0.6), z)));
+    // the rim is a quarter kilometre up and the sun is low: its shadow lands
+    // soft, so sample wide (also hides the facets of the rim, stretched long)
+    vec2 t = vec2(3.2 / 4096.0);
+    far = (texture(uShFar, vec3(q.xy, z)) * 2.0
+         + texture(uShFar, vec3(q.xy + t * vec2(1.0, 0.0), z)) + texture(uShFar, vec3(q.xy + t * vec2(-1.0, 0.0), z))
+         + texture(uShFar, vec3(q.xy + t * vec2(0.5, 0.866), z)) + texture(uShFar, vec3(q.xy + t * vec2(-0.5, 0.866), z))
+         + texture(uShFar, vec3(q.xy + t * vec2(0.5, -0.866), z)) + texture(uShFar, vec3(q.xy + t * vec2(-0.5, -0.866), z))) * 0.125;
   }
   // near, every frame: around the player
   vec3 p = (uShNearMat * vec4(wp + N * (0.03 + 0.10 * slope), 1.0)).xyz;
