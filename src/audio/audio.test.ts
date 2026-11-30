@@ -1,0 +1,261 @@
+// Runs every sound, loop, ambience bed and music state against a strict mock
+// AudioContext that throws where real browsers throw (non-finite params,
+// negative times, zero exponential targets, double start) and tracks node
+// connections to catch leaks. It cannot judge how anything sounds.
+import { describe, expect, it } from 'vitest';
+import { audioErrors } from './core';
+import { Engine, LoopProxy } from './engine';
+import { LOOP_NAMES, MUSIC_STATES, SFX_NAMES } from './types';
+
+let liveConnected = 0;
+
+function checkNum(v: number, what: string): void {
+  if (typeof v !== 'number' || !Number.isFinite(v)) throw new TypeError(`${what}: non-finite ${v}`);
+}
+function checkTime(t: number, what: string): void {
+  checkNum(t, what);
+  if (t < 0) throw new RangeError(`${what}: negative time ${t}`);
+}
+
+class MockParam {
+  private v: number;
+  events = 0;
+  constructor(v = 0) {
+    this.v = v;
+  }
+  get value(): number {
+    return this.v;
+  }
+  set value(x: number) {
+    checkNum(x, 'param.value');
+    this.v = x;
+  }
+  setValueAtTime(x: number, t: number) {
+    checkNum(x, 'setValueAtTime');
+    checkTime(t, 'setValueAtTime');
+    this.events++;
+    return this;
+  }
+  linearRampToValueAtTime(x: number, t: number) {
+    checkNum(x, 'linearRamp');
+    checkTime(t, 'linearRamp');
+    this.events++;
+    return this;
+  }
+  exponentialRampToValueAtTime(x: number, t: number) {
+    checkNum(x, 'expRamp');
+    checkTime(t, 'expRamp');
+    if (x === 0) throw new RangeError('expRamp to 0');
+    this.events++;
+    return this;
+  }
+  setTargetAtTime(x: number, t: number, tc: number) {
+    checkNum(x, 'setTarget');
+    checkTime(t, 'setTarget');
+    checkNum(tc, 'setTarget tc');
+    if (tc < 0) throw new RangeError('negative time constant');
+    this.events++;
+    return this;
+  }
+  setValueCurveAtTime() {
+    return this;
+  }
+  cancelScheduledValues(t: number) {
+    checkTime(t, 'cancel');
+    return this;
+  }
+}
+
+class MockNode {
+  connected = false;
+  constructor(public ctx: MockCtx) {
+    ctx.created++;
+  }
+  connect(dest: unknown) {
+    if (!dest) throw new TypeError('connect to nothing');
+    if (!this.connected) liveConnected++;
+    this.connected = true;
+    return dest;
+  }
+  disconnect() {
+    if (this.connected) liveConnected--;
+    this.connected = false;
+  }
+}
+
+class MockSource extends MockNode {
+  started = false;
+  stopped = false;
+  onended: (() => void) | null = null;
+  start(t = 0, offset = 0) {
+    checkTime(t, 'start');
+    checkTime(offset, 'start offset');
+    if (this.started) throw new Error('InvalidStateError: start twice');
+    this.started = true;
+  }
+  stop(t = 0) {
+    checkTime(t, 'stop');
+    if (!this.started) throw new Error('InvalidStateError: stop before start');
+    this.stopped = true;
+  }
+}
+
+class MockBuffer {
+  private data: Float32Array[];
+  constructor(public numberOfChannels: number, public length: number, public sampleRate: number) {
+    if (sampleRate < 3000 || sampleRate > 768000) throw new Error('bad sampleRate');
+    if (length < 1) throw new Error('bad length');
+    this.data = Array.from({ length: numberOfChannels }, () => new Float32Array(length));
+  }
+  get duration() {
+    return this.length / this.sampleRate;
+  }
+  getChannelData(c: number) {
+    return this.data[c];
+  }
+}
+
+class MockCtx {
+  currentTime = 0;
+  sampleRate = 48000;
+  state = 'running';
+  created = 0;
+  destination = new MockNode(this);
+  resume() {
+    return Promise.resolve();
+  }
+  createGain() {
+    const n = new MockNode(this) as MockNode & { gain: MockParam };
+    n.gain = new MockParam(1);
+    return n;
+  }
+  createBiquadFilter() {
+    return Object.assign(new MockNode(this), { type: 'lowpass', frequency: new MockParam(350), Q: new MockParam(1), gain: new MockParam(0) });
+  }
+  createStereoPanner() {
+    return Object.assign(new MockNode(this), { pan: new MockParam(0) });
+  }
+  createWaveShaper() {
+    return Object.assign(new MockNode(this), { curve: null as Float32Array | null });
+  }
+  createDelay(max = 1) {
+    if (!(max > 0 && max < 180)) throw new Error('NotSupportedError: delay max');
+    return Object.assign(new MockNode(this), { delayTime: new MockParam(0) });
+  }
+  createOscillator() {
+    return Object.assign(new MockSource(this), {
+      type: 'sine', frequency: new MockParam(440), detune: new MockParam(0),
+      setPeriodicWave(w: unknown) {
+        if (!w) throw new TypeError('no wave');
+      },
+    });
+  }
+  createBufferSource() {
+    return Object.assign(new MockSource(this), { buffer: null as MockBuffer | null, loop: false, playbackRate: new MockParam(1) });
+  }
+  createBuffer(ch: number, len: number, sr: number) {
+    return new MockBuffer(ch, len, sr);
+  }
+  createPeriodicWave(re: Float32Array, im: Float32Array) {
+    if (re.length !== im.length) throw new Error('wave length');
+    return {};
+  }
+  createConvolver() {
+    return Object.assign(new MockNode(this), { buffer: null as MockBuffer | null });
+  }
+  createDynamicsCompressor() {
+    const p = () => new MockParam(0);
+    return Object.assign(new MockNode(this), { threshold: p(), knee: p(), ratio: p(), attack: p(), release: p() });
+  }
+}
+
+function run(ctx: MockCtx, eng: Engine, seconds: number, step = 1 / 60): void {
+  const n = Math.round(seconds / step);
+  for (let i = 0; i < n; i++) {
+    ctx.currentTime += step;
+    eng.update();
+  }
+}
+
+describe('audio engine', () => {
+  it('public API is a silent no-op without WebAudio', async () => {
+    const { audio } = await import('./index');
+    expect(() => {
+      audio.unlock();
+      audio.setListener({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 });
+      audio.play('shot_revolver', { pos: { x: 1, y: 0, z: 0 } });
+      const h = audio.loop('river', { pos: { x: 0, y: 0, z: 0 } });
+      h.setVol(0.5);
+      h.setPitch(1.2);
+      h.setPos({ x: 1, y: 2, z: 3 });
+      h.stop();
+      audio.setAmbience({ wind: 1, cave: 0.5 });
+      audio.music('combat');
+      audio.setVolumes({ master: 0.5 });
+      audio.update(0.016);
+    }).not.toThrow();
+    expect(audio.ready).toBe(false);
+  });
+
+  it('plays every sfx, loop, ambience and music state without errors or leaks', () => {
+    const ctx = new MockCtx();
+    const eng = new Engine(ctx as unknown as AudioContext);
+    eng.setListener({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 });
+    run(ctx, eng, 0.1);
+    const baseline = liveConnected;
+
+    for (const name of SFX_NAMES) {
+      eng.play(name, {});
+      eng.play(name, { pos: { x: 30, y: 2, z: -40 }, vol: 0.8, pitch: 1.1 });
+      eng.play(name, { pos: { x: -200, y: 0, z: 100 }, delay: 0.1 });
+      run(ctx, eng, 0.05);
+    }
+    // Voice cap holds.
+    expect(eng.stats().voices).toBeLessThanOrEqual(24);
+
+    const loops = LOOP_NAMES.map((n, i) => {
+      const p = { x: i * 3, y: 0, z: -5 };
+      // Route through the proxy path the public API uses.
+      return { n, p };
+    });
+    const bridge = { stopLoop: (pr: LoopProxy, f: number) => eng.stopLoop(pr, f), pitchLoop: (pr: LoopProxy) => eng.pitchLoop(pr) };
+    const handles = loops.map(({ n, p }) => {
+      const h = new LoopProxy(bridge, n, { pos: p });
+      eng.startLoop(h);
+      return h;
+    });
+    eng.setAmbience({ wind: 1, canyon: 1, cave: 1, storm: 1, town: 1 });
+    for (const st of MUSIC_STATES) {
+      eng.setMusic(st);
+      for (const h of handles) {
+        h.setPitch(0.5 + Math.random());
+        h.setPos({ x: Math.random() * 100, y: 0, z: Math.random() * 100 });
+      }
+      run(ctx, eng, 12);
+    }
+    eng.setMusic('duel');
+    run(ctx, eng, 30);
+    for (const h of handles) h.setPitch(0);
+    run(ctx, eng, 2);
+    for (const h of handles) h.stop(0.3);
+    eng.setAmbience({ wind: 0, canyon: 0, cave: 0, storm: 0, town: 0 });
+    eng.setMusic('silence');
+    run(ctx, eng, 20, 0.05);
+
+    expect(audioErrors).toEqual([]);
+    expect(eng.stats()).toEqual({ voices: 0, loops: 0, music: 0 });
+    // Everything short-lived has been disconnected again.
+    expect(liveConnected).toBe(baseline);
+  });
+
+  it('victory returns to the previous state', () => {
+    const ctx = new MockCtx();
+    const eng = new Engine(ctx as unknown as AudioContext);
+    eng.setMusic('explore');
+    run(ctx, eng, 1);
+    eng.setMusic('victory');
+    run(ctx, eng, 7);
+    const m = (eng as unknown as { music: { state: string } }).music;
+    expect(m.state).toBe('explore');
+  });
+});

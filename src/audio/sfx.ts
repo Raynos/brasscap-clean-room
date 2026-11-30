@@ -1,0 +1,896 @@
+// One-shot sound recipes. Each recipe writes into `S.out`; frequencies given
+// to the composite helpers are scaled by the per-play pitch automatically.
+import { Fx } from './core';
+import type { SfxName } from './types';
+import {
+  brass, churchBell, cymbalCrash, heart, mtof, pluck, strum, timpani, timpRoll, tom, tubular, whistle, choir,
+} from './instruments';
+
+type Recipe = (S: Fx) => void;
+
+export interface SfxDef {
+  fn: Recipe;
+  /** 0..10, higher steals lower when the voice cap is hit. */
+  prio: number;
+  /** Metres; beyond this the sound is skipped. */
+  range: number;
+  /** Metres at which attenuation starts. */
+  ref: number;
+  /** Send to the echo/reverb network. */
+  send: number;
+  vol: number;
+  /** Random pitch variation (+-). */
+  pv: number;
+  /** Duck music by this fraction. */
+  duck: number;
+}
+
+// ---------------------------------------------------------------- helpers
+
+function click(S: Fx, t: number, f: number, amp: number, d = 0.012, to?: AudioNode): void {
+  S.nz({ t, ft: 'bandpass', f, q: 1.4, a: 0.0003, d, amp, to });
+}
+
+function thud(S: Fx, t: number, f0: number, f1: number, d: number, amp: number, to?: AudioNode): void {
+  S.tone({ t, f: f0, f1, sw: d * 0.5, a: 0.002, d, amp, to });
+  S.nz({ t, k: 'brown', ft: 'lowpass', f: f0 * 2.5, a: 0.002, d: d * 0.6, amp: amp * 0.6, to });
+}
+
+function whoosh(S: Fx, t: number, d: number, f0: number, fm: number, f1: number, amp: number, q = 1.2, to?: AudioNode): void {
+  const src = S.noise('white', t, t + d + 0.03);
+  const bp = S.filter('bandpass', f0 * S.p, q);
+  bp.frequency.setValueAtTime(f0 * S.p, S.at(t));
+  bp.frequency.exponentialRampToValueAtTime(fm * S.p, S.at(t + d * 0.45));
+  bp.frequency.exponentialRampToValueAtTime(f1 * S.p, S.at(t + d));
+  S.con(src, bp, S.env(t, d * 0.45, amp, d * 0.55), to ?? S.out);
+}
+
+function creak(S: Fx, t: number, d: number, f0: number, amp: number, to?: AudioNode): void {
+  const o = S.osc('sawtooth', f0, t, t + d + 0.05);
+  const fr = o.frequency;
+  fr.setValueAtTime(f0, S.at(t));
+  for (let i = 1; i <= 6; i++) fr.linearRampToValueAtTime(f0 * S.r(0.55, 1.7), S.at(t + (d * i) / 6));
+  const hp = S.filter('highpass', 250);
+  const g = S.env(t, d * 0.25, amp, d * 0.5, d * 0.25);
+  o.connect(hp);
+  S.con(hp, S.filter('bandpass', S.r(550, 850) * S.p, 9), S.gain(2.5), g);
+  S.con(hp, S.filter('bandpass', S.r(1200, 1700) * S.p, 11), S.gain(1.5), g);
+  g.connect(to ?? S.out);
+}
+
+function debris(S: Fx, t0: number, dur: number, n: number, amp: number, lo: number, hi: number, to?: AudioNode): void {
+  for (let i = 0; i < n; i++) {
+    const k = Math.pow(Math.random(), 1.6);
+    S.nz({
+      t: t0 + dur * k, k: 'pink', ft: 'bandpass', f: S.r(lo, hi), q: S.r(1.5, 4),
+      a: 0.0005, d: S.r(0.02, 0.07), amp: amp * (1 - k * 0.8) * S.r(0.4, 1), to,
+    });
+  }
+}
+
+function bubbles(S: Fx, t0: number, dur: number, n: number, amp: number): void {
+  for (let i = 0; i < n; i++) {
+    const f = S.r(450, 1400);
+    S.tone({ t: t0 + Math.random() * dur, f, f1: f * S.r(1.5, 2.4), sw: 0.04, a: 0.002, d: S.r(0.03, 0.07), amp: amp * S.r(0.4, 1) });
+  }
+}
+
+function sparkle(S: Fx, t0: number, n: number, amp: number): void {
+  const notes = [86, 88, 90, 93, 95, 98];
+  for (let i = 0; i < n; i++) S.tone({ t: t0 + i * 0.05 + S.r(0, 0.02), f: mtof(S.pick(notes)), a: 0.001, d: 0.3, amp });
+}
+
+type Formant = readonly [number, number, number];
+const F_AH: Formant[] = [[750, 5, 1], [1200, 6, 0.55], [2600, 8, 0.2]];
+const F_UH: Formant[] = [[500, 5, 1], [1000, 6, 0.5], [2400, 8, 0.18]];
+const F_OH: Formant[] = [[450, 5, 1], [800, 6, 0.6], [2600, 8, 0.15]];
+const F_EH: Formant[] = [[600, 5, 1], [1800, 7, 0.5], [2500, 8, 0.25]];
+
+interface VoxOpts {
+  t?: number;
+  /** Pitch contour: [time, hz] pairs (first at t=0). */
+  c: readonly (readonly [number, number])[];
+  d: number;
+  amp: number;
+  form: readonly Formant[];
+  breath?: number;
+  type?: OscillatorType;
+  /** Vibrato/jitter: [rate Hz, depth Hz]. */
+  vib?: readonly [number, number];
+  /** Amplitude modulation: [rate Hz, depth 0..1]. */
+  am?: readonly [number, number];
+  drive?: number;
+  a?: number;
+  /** Extra oscillators at these frequency ratios. */
+  extra?: readonly number[];
+  to?: AudioNode;
+}
+
+/** Formant "voice": the basis for creatures, horses and people. */
+function vox(S: Fx, o: VoxOpts): void {
+  const t = o.t ?? 0;
+  const d = o.d;
+  const end = t + d + 0.05;
+  const src = S.gain(1);
+  const ratios = [1, ...(o.extra ?? [])];
+  const oscs = ratios.map((k, i) => {
+    const f0 = o.c[0][1] * k * S.p;
+    const osc = S.osc(o.type ?? 'sawtooth', f0, t, end, i ? S.r(-8, 8) : 0);
+    osc.frequency.setValueAtTime(f0, S.at(t));
+    for (let j = 1; j < o.c.length; j++) osc.frequency.exponentialRampToValueAtTime(o.c[j][1] * k * S.p, S.at(t + o.c[j][0]));
+    if (i) S.con(osc, S.gain(0.5 / i), src);
+    else osc.connect(src);
+    return osc;
+  });
+  if (o.vib) {
+    const l = S.lfo(o.vib[0], o.vib[1] * S.p, t, end);
+    for (const x of oscs) l.connect(x.frequency);
+  }
+  let head: AudioNode = src;
+  if (o.drive) head = S.con(src, S.shaper(o.drive));
+  if (o.am) {
+    const g = S.gain(1 - o.am[1] / 2);
+    S.lfo(o.am[0], o.am[1] / 2, t, end).connect(g.gain);
+    head.connect(g);
+    head = g;
+  }
+  const env = S.env(t, o.a ?? Math.min(0.05, d * 0.2), o.amp, d * 0.5, d * 0.4);
+  const fs = Math.sqrt(S.p);
+  for (const [f, q, g] of o.form) S.con(head, S.filter('bandpass', f * fs, q), S.gain(g * 2.5), env);
+  if (o.breath) {
+    const n = S.noise('white', t, end);
+    S.con(n, S.filter('bandpass', o.form[Math.min(1, o.form.length - 1)][0] * fs, 1.2), S.gain(o.breath), env);
+  }
+  env.connect(o.to ?? S.out);
+}
+
+interface Gun {
+  click: number;
+  /** body thump: f0, f1, dur, amp */
+  th: readonly [number, number, number, number];
+  /** crack: f, dur, amp */
+  crack: readonly [number, number, number];
+  /** boom: f, dur, amp */
+  boom: readonly [number, number, number];
+  /** tail: dur, amp */
+  tail: readonly [number, number];
+  drive: number;
+  echoes: number;
+}
+
+/** Layered gunshot: click + thump + crack + boom through saturation, then air tail and canyon slaps. */
+function gun(S: Fx, g: Gun): void {
+  const sat = S.shaper(g.drive);
+  const bus = S.gain(0.72);
+  S.con(sat, bus, S.out);
+  S.nz({ ft: 'highpass', f: 2200, amp: g.click, a: 0.0003, d: 0.014, to: sat });
+  S.tone({ f: g.th[0], f1: g.th[1], sw: g.th[2] * 0.5, amp: g.th[3], a: 0.001, d: g.th[2], to: sat });
+  S.tone({ type: 'triangle', f: g.th[0] * 0.5, f1: g.th[1] * 0.6, sw: g.th[2] * 0.6, amp: g.th[3] * 0.55, a: 0.002, d: g.th[2] * 1.3, to: sat });
+  S.nz({ ft: 'bandpass', f: g.crack[0] * S.r(0.9, 1.1), q: 0.6, amp: g.crack[2], a: 0.0005, d: g.crack[1], to: sat });
+  S.nz({ k: 'pink', ft: 'lowpass', f: g.boom[0], f1: g.boom[0] * 0.3, amp: g.boom[2], a: 0.002, d: g.boom[1], to: sat });
+  S.nz({ t: 0.01, k: 'brown', ft: 'lowpass', f: 750, f1: 180, amp: g.tail[1], a: 0.02, d: g.tail[0] });
+  // Rolling slaps off the canyon walls, alternating sides.
+  let t = 0.16 + S.r(0, 0.12);
+  let a = 0.42;
+  for (let i = 0; i < g.echoes; i++) {
+    const side = S.pan((i % 2 ? 0.55 : -0.55) * S.r(0.6, 1));
+    side.connect(S.out);
+    S.nz({ t, k: 'pink', ft: 'bandpass', f: 1150 - i * 140, q: 0.8, amp: g.tail[1] * a * 2.4, a: 0.005, d: 0.22 + i * 0.09, to: side });
+    t += S.r(0.2, 0.42) + i * 0.07;
+    a *= 0.64;
+  }
+}
+
+function explosionCore(S: Fx, scale: number): void {
+  const sat = S.shaper(3.5);
+  const bus = S.gain(0.8);
+  S.con(sat, bus, S.out);
+  S.nz({ ft: 'highpass', f: 1200, a: 0.0005, d: 0.06, amp: 1.0 * scale, to: sat });
+  S.tone({ f: 78, f1: 22, sw: 0.8, a: 0.003, d: 1.4, amp: 1.2 * scale, to: sat });
+  S.nz({ k: 'brown', ft: 'lowpass', f: 1800, f1: 120, fd: 2, a: 0.005, d: 2.6, amp: 1.2 * scale, to: sat });
+  S.nz({ k: 'pink', ft: 'lowpass', f: 3800, f1: 400, fd: 0.8, a: 0.003, d: 0.9, amp: 0.85 * scale, to: sat });
+}
+
+function rollingEchoes(S: Fx, times: readonly number[], amp: number, f: number, d: number): void {
+  times.forEach((t, i) => {
+    const side = S.pan(i % 2 ? 0.6 : -0.6);
+    side.connect(S.out);
+    S.nz({ t: t + S.r(-0.05, 0.05), k: 'brown', ft: 'lowpass', f: f - i * 60, a: 0.03, d, amp: amp * Math.pow(0.7, i), to: side });
+  });
+}
+
+// ---------------------------------------------------------------- recipes
+
+const R: Record<SfxName, Recipe> = {
+  // ---- guns
+  shot_revolver: (S) => {
+    gun(S, { click: 0.7, th: [200, 52, 0.14, 1.0], crack: [3000, 0.09, 0.85], boom: [1100, 0.32, 0.75], tail: [1.5, 0.32], drive: 2.5, echoes: 3 });
+    S.metal({ t: 0.004, f: S.r(2900, 3300), r: [1, 1.5, 2.2], amp: 0.04, d: 0.12 });
+  },
+  shot_lever: (S) => {
+    gun(S, { click: 0.8, th: [170, 48, 0.17, 1.05], crack: [4200, 0.075, 1.0], boom: [1300, 0.36, 0.7], tail: [1.9, 0.38], drive: 3, echoes: 4 });
+    S.metal({ t: 0.004, f: S.r(3900, 4300), r: [1, 1.38, 2.4], amp: 0.035, d: 0.15 });
+  },
+  shot_coachgun: (S) => {
+    gun(S, { click: 0.6, th: [125, 36, 0.26, 1.25], crack: [1900, 0.16, 1.0], boom: [850, 0.6, 1.05], tail: [2.4, 0.5], drive: 4, echoes: 4 });
+    S.nz({ t: 0.004, ft: 'highpass', f: 4500, amp: 0.3, a: 0.002, d: 0.3 });
+  },
+  shot_buffalo: (S) => {
+    S.nz({ ft: 'highpass', f: 6500, amp: 0.7, a: 0.0002, d: 0.01 });
+    gun(S, { click: 1.0, th: [150, 27, 0.42, 1.3], crack: [5200, 0.06, 1.1], boom: [720, 0.85, 1.15], tail: [3.4, 0.6], drive: 5, echoes: 6 });
+    S.tone({ f: 48, f1: 24, sw: 0.8, a: 0.003, d: 1.1, amp: 0.6 });
+    S.nz({ t: 0.3, k: 'brown', ft: 'lowpass', f: 300, a: 0.4, d: 2.5, amp: 0.3 });
+  },
+  dry_fire: (S) => {
+    click(S, 0, 3200, 0.5, 0.01);
+    S.metal({ f: 2600, r: [1, 1.7, 2.9], amp: 0.08, d: 0.08 });
+    click(S, 0.014, 1500, 0.15);
+  },
+  hammer_cock: (S) => {
+    click(S, 0, 1800, 0.35);
+    S.metal({ f: 2200, r: [1, 1.6], amp: 0.05, d: 0.05 });
+    click(S, 0.03, 2600, 0.1, 0.006);
+    click(S, 0.05, 2600, 0.1, 0.006);
+    click(S, 0.075, 3600, 0.5);
+    S.metal({ t: 0.075, f: 3000, r: [1, 1.5, 2.3], amp: 0.08, d: 0.07 });
+  },
+  lever_cycle: (S) => {
+    whoosh(S, 0, 0.08, 1500, 3000, 2500, 0.2, 2);
+    click(S, 0.085, 2400, 0.5);
+    S.metal({ t: 0.085, f: 1500, r: [1, 2.1, 3.2], amp: 0.12, d: 0.12 });
+    thud(S, 0.085, 300, 150, 0.05, 0.2);
+    whoosh(S, 0.13, 0.08, 2600, 3200, 1600, 0.18, 2);
+    click(S, 0.22, 2800, 0.55);
+    S.metal({ t: 0.22, f: 1800, r: [1, 2.1, 3.2], amp: 0.12, d: 0.12 });
+  },
+  reload_revolver: (S) => {
+    click(S, 0, 2500, 0.35);
+    S.metal({ f: 2800, r: [1, 1.5], amp: 0.05, d: 0.05 });
+    for (const t of [0.15, 0.2, 0.26, 0.33]) S.metal({ t: t + S.r(0, 0.03), f: S.r(4000, 6000), r: [1, 1.42, 2.13], amp: 0.06, d: 0.1 });
+    for (const t of [0.55, 0.78, 1.0]) {
+      S.nz({ t, ft: 'bandpass', f: 2000, q: 2, a: 0.01, d: 0.04, amp: 0.1 });
+      click(S, t + 0.04, 3000, 0.25);
+    }
+    click(S, 1.18, 2200, 0.4);
+    for (let i = 0; i < 8; i++) click(S, 1.25 + i * 0.026 * (1 + i * 0.08), 3400, 0.12 * (1 - i * 0.1), 0.005);
+  },
+  reload_lever: (S) => {
+    for (const t of [0, 0.38]) {
+      S.nz({ t, ft: 'bandpass', f: 1800, f1: 2600, q: 2, a: 0.03, d: 0.08, amp: 0.15 });
+      click(S, t + 0.09, 2600, 0.35);
+      S.tone({ t: t + 0.09, f: 700, f1: 500, d: 0.04, amp: 0.05 });
+    }
+  },
+  reload_coachgun: (S) => {
+    click(S, 0, 1400, 0.5);
+    thud(S, 0, 260, 160, 0.08, 0.35);
+    S.metal({ f: 900, r: [1, 2.3, 3.1], amp: 0.12, d: 0.15 });
+    for (const t of [0.16, 0.2]) {
+      S.tone({ t, f: 900, f1: 600, d: 0.05, amp: 0.08 });
+      S.nz({ t, ft: 'bandpass', f: 1200, q: 2, d: 0.04, amp: 0.15 });
+    }
+    for (const t of [0.45, 0.52]) S.tone({ t, f: S.r(650, 750), d: 0.04, amp: 0.05 });
+    for (const t of [0.62, 0.82]) {
+      S.nz({ t, ft: 'bandpass', f: 900, q: 1.5, a: 0.02, d: 0.06, amp: 0.15 });
+      click(S, t + 0.06, 1800, 0.2);
+      thud(S, t + 0.06, 400, 250, 0.05, 0.1);
+    }
+    click(S, 1.05, 2000, 0.7);
+    thud(S, 1.05, 200, 90, 0.1, 0.45);
+    S.metal({ t: 1.05, f: 1200, r: [1, 2.3, 3.1], amp: 0.15, d: 0.2 });
+  },
+  reload_buffalo: (S) => {
+    click(S, 0, 1700, 0.5);
+    S.metal({ f: 800, r: [1, 2.2, 3.3], amp: 0.15, d: 0.2 });
+    thud(S, 0, 250, 140, 0.07, 0.25);
+    S.metal({ t: 0.25, f: 3800, r: [1, 1.4, 2.2], amp: 0.1, d: 0.15 });
+    S.nz({ t: 0.22, ft: 'bandpass', f: 2200, q: 2, a: 0.02, d: 0.06, amp: 0.1 });
+    S.nz({ t: 0.6, ft: 'bandpass', f: 1500, f1: 1900, q: 2, a: 0.1, d: 0.1, amp: 0.15 });
+    click(S, 0.85, 1200, 0.3);
+    click(S, 1.05, 1900, 0.6);
+    S.metal({ t: 1.05, f: 950, r: [1, 2.2, 3.3], amp: 0.15, d: 0.25 });
+    thud(S, 1.05, 220, 110, 0.08, 0.3);
+    click(S, 1.3, 1800, 0.3);
+    click(S, 1.37, 3600, 0.45);
+  },
+  shell_drop: (S) => {
+    const base = S.r(3800, 5000);
+    const ts = [0, 0.1 + S.r(0, 0.05), 0.18 + S.r(0, 0.06)];
+    ts.forEach((t, i) => S.metal({ t, f: base * (1 + i * 0.02), r: [1, 1.42, 2.13, 2.9], amp: [0.22, 0.11, 0.05][i], d: 0.2 - i * 0.05, click: 0.05 }));
+  },
+  bullet_whiz: (S) => {
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    const p = S.pan(-dir * 0.8);
+    p.pan.setValueAtTime(-dir * 0.8, S.at(0));
+    p.pan.linearRampToValueAtTime(dir * 0.8, S.at(0.22));
+    p.connect(S.out);
+    S.nz({ ft: 'bandpass', f: 3200, f1: 1100, q: 3, a: 0.07, d: 0.16, amp: 0.5, to: p });
+    S.tone({ f: S.r(2400, 2900), f1: 850, a: 0.07, d: 0.16, amp: 0.08, to: p });
+  },
+  ricochet: (S) => {
+    S.nz({ ft: 'highpass', f: 2500, a: 0.0005, d: 0.02, amp: 0.4 });
+    const f = S.r(2800, 3800);
+    const o = S.tone({ t: 0.01, f, f1: f * 0.38, sw: 0.55, a: 0.005, d: 0.6, amp: 0.14 });
+    S.lfo(S.r(25, 40), f * 0.04 * S.p, 0, 0.7).connect(o.frequency);
+    S.tone({ t: 0.01, type: 'triangle', f: f * 1.5, f1: f * 0.55, sw: 0.5, a: 0.005, d: 0.4, amp: 0.04 });
+    S.nz({ t: 0.01, ft: 'bandpass', f: 2500, f1: 1200, q: 2, a: 0.01, d: 0.3, amp: 0.08 });
+  },
+  impact_flesh: (S) => {
+    thud(S, 0, 110, 50, 0.12, 0.5);
+    S.nz({ ft: 'bandpass', f: 700, q: 1.5, a: 0.001, d: 0.09, amp: 0.45 });
+    S.nz({ t: 0.01, ft: 'bandpass', f: 1600, f1: 500, q: 4, a: 0.003, d: 0.08, amp: 0.2 });
+  },
+  impact_tin: (S) => {
+    const f = S.r(480, 620);
+    S.metal({ f, r: [1, 1.59, 2.14, 2.83, 3.9, 5.2], amp: 0.35, d: 0.9, click: 0.5 });
+    thud(S, 0, 300, 200, 0.05, 0.2);
+    S.metal({ t: 0.06, f: f * 1.07, r: [1, 2.14], amp: 0.08, d: 0.3 });
+  },
+  impact_rock: (S) => {
+    S.nz({ ft: 'highpass', f: 2200, a: 0.0005, d: 0.03, amp: 0.6 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 900, q: 1, a: 0.001, d: 0.12, amp: 0.5 });
+    thud(S, 0, 180, 90, 0.08, 0.3);
+    debris(S, 0.02, 0.35, 5, 0.12, 2000, 6000);
+  },
+  impact_wood: (S) => {
+    S.nz({ ft: 'bandpass', f: 520, q: 3, a: 0.001, d: 0.12, amp: 0.7 });
+    S.tone({ f: 240, f1: 170, d: 0.1, amp: 0.35 });
+    S.nz({ ft: 'bandpass', f: 1300, q: 5, d: 0.05, amp: 0.2 });
+    debris(S, 0.01, 0.12, 3, 0.1, 2500, 5000);
+  },
+
+  // ---- melee
+  swing_light: (S) => whoosh(S, 0, 0.2, 500, 2600, 900, 0.35, 1.4),
+  swing_heavy: (S) => {
+    whoosh(S, 0, 0.38, 250, 1300, 400, 0.5, 1.0);
+    S.nz({ k: 'brown', ft: 'lowpass', f: 300, a: 0.15, d: 0.25, amp: 0.25 });
+  },
+  hit_slash: (S) => {
+    S.nz({ ft: 'highpass', f: 2500, a: 0.001, d: 0.1, amp: 0.45 });
+    S.tone({ f: S.r(4200, 5200), f1: S.r(3000, 3500), d: 0.25, amp: 0.06 });
+    thud(S, 0, 140, 70, 0.08, 0.35);
+    S.nz({ ft: 'bandpass', f: 900, q: 2, d: 0.08, amp: 0.3 });
+  },
+  hit_blunt: (S) => {
+    const sat = S.shaper(2.5);
+    sat.connect(S.out);
+    thud(S, 0, 120, 42, 0.18, 0.8, sat);
+    S.nz({ k: 'pink', ft: 'lowpass', f: 1200, a: 0.001, d: 0.1, amp: 0.6, to: sat });
+    S.nz({ t: 0.005, ft: 'bandpass', f: 1500, q: 2, d: 0.06, amp: 0.3 });
+  },
+  hit_pick: (S) => {
+    S.metal({ f: 1900, r: [1, 2.3, 3.7], amp: 0.25, d: 0.25, click: 0.4 });
+    thud(S, 0, 160, 70, 0.1, 0.45);
+    debris(S, 0.01, 0.2, 3, 0.1, 2500, 6000);
+  },
+  maul_slam: (S) => {
+    const sat = S.shaper(3);
+    sat.connect(S.out);
+    thud(S, 0, 95, 28, 0.45, 1.1, sat);
+    S.nz({ k: 'pink', ft: 'lowpass', f: 1500, f1: 200, a: 0.002, d: 0.5, amp: 0.9, to: sat });
+    S.metal({ f: 310, r: [1, 2.1, 3.3, 4.9], amp: 0.25, d: 0.8, click: 0.6 });
+    debris(S, 0.03, 0.8, 10, 0.2, 1200, 5000);
+    S.nz({ t: 0.05, k: 'brown', ft: 'lowpass', f: 200, a: 0.05, d: 1.2, amp: 0.4 });
+  },
+  block_clang: (S) => {
+    S.metal({ f: S.r(1000, 1200), r: [1, 1.48, 2.31, 3.12, 4.4, 5.9], amp: 0.4, d: 1.0, click: 0.7 });
+    S.nz({ ft: 'highpass', f: 6000, a: 0.001, d: 0.2, amp: 0.15 });
+    S.tone({ f: 3400, f1: 3000, d: 0.6, amp: 0.05 });
+  },
+
+  // ---- movement
+  step_sand: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1400, q: 0.9, a: 0.006, d: 0.07, amp: 0.35 });
+    S.nz({ t: 0.03 + S.r(0, 0.02), ft: 'bandpass', f: 2600, q: 1.2, a: 0.004, d: 0.06, amp: 0.2 });
+    S.nz({ k: 'brown', ft: 'lowpass', f: 200, a: 0.003, d: 0.06, amp: 0.3 });
+  },
+  step_rock: (S) => {
+    S.nz({ ft: 'highpass', f: 2500, a: 0.0005, d: 0.02, amp: 0.25 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1000, q: 1.5, a: 0.002, d: 0.05, amp: 0.3 });
+    S.tone({ f: 160, f1: 110, d: 0.05, amp: 0.2 });
+    debris(S, 0.01, 0.08, 2, 0.05, 3000, 7000);
+  },
+  step_wood: (S) => {
+    S.tone({ f: 150, f1: 115, d: 0.12, amp: 0.35 });
+    S.nz({ ft: 'bandpass', f: 600, q: 2.5, a: 0.002, d: 0.09, amp: 0.35 });
+    S.nz({ ft: 'bandpass', f: 230, q: 6, d: 0.12, amp: 0.25 });
+    if (S.v > 0.85) creak(S, 0.02, 0.18, 40, 0.05);
+  },
+  step_metal: (S) => {
+    S.metal({ f: S.r(600, 760), r: [1, 2.2, 3.4, 4.7], amp: 0.15, d: 0.22, click: 0.25 });
+    S.tone({ f: 180, f1: 120, d: 0.06, amp: 0.25 });
+  },
+  jump: (S) => {
+    whoosh(S, 0, 0.2, 400, 1400, 700, 0.18, 1);
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1800, q: 1, a: 0.003, d: 0.08, amp: 0.2 });
+  },
+  land: (S) => {
+    thud(S, 0, 110, 55, 0.12, 0.5);
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1200, q: 0.8, a: 0.003, d: 0.12, amp: 0.3 });
+    S.nz({ t: 0.02, ft: 'highpass', f: 3000, a: 0.02, d: 0.15, amp: 0.06 });
+  },
+  land_hard: (S) => {
+    const sat = S.shaper(2);
+    sat.connect(S.out);
+    thud(S, 0, 95, 35, 0.22, 0.85, sat);
+    S.nz({ k: 'pink', ft: 'lowpass', f: 1400, a: 0.002, d: 0.2, amp: 0.55 });
+    debris(S, 0.02, 0.3, 5, 0.1, 1500, 5000);
+    S.metal({ t: 0.02, f: 2400, r: [1, 1.3, 1.9], amp: 0.04, d: 0.15 });
+  },
+  roll: (S) => {
+    const src = S.noise('pink', 0, 0.55);
+    const am = S.gain(0.5);
+    S.lfo(9, 0.5, 0, 0.55).connect(am.gain);
+    S.con(src, S.filter('bandpass', 900 * S.p, 0.8), am, S.env(0, 0.05, 0.4, 0.2, 0.25), S.out);
+    for (const t of [0, 0.14, 0.3]) thud(S, t, 110, 60, 0.08, 0.25);
+  },
+  ladder: (S) => {
+    S.nz({ ft: 'bandpass', f: S.r(700, 900), q: 4, a: 0.001, d: 0.08, amp: 0.4 });
+    S.tone({ f: 320, f1: 260, d: 0.07, amp: 0.2 });
+    S.nz({ t: 0.02, ft: 'bandpass', f: 2000, q: 1.5, a: 0.005, d: 0.06, amp: 0.08 });
+    if (S.v > 0.6) creak(S, 0.03, 0.25, 45, 0.06);
+  },
+  splash: (S) => {
+    S.nz({ ft: 'lowpass', f: 3000, f1: 600, a: 0.005, d: 0.6, amp: 0.5 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 500, q: 1, a: 0.01, d: 0.3, amp: 0.4 });
+    thud(S, 0, 120, 60, 0.1, 0.3);
+    bubbles(S, 0.05, 0.6, 9, 0.08);
+  },
+
+  // ---- dynamite
+  fuse_light: (S) => {
+    S.nz({ ft: 'bandpass', f: 3000, q: 1, a: 0.01, d: 0.1, amp: 0.3 });
+    S.nz({ t: 0.08, k: 'pink', ft: 'bandpass', f: 900, f1: 1800, q: 0.8, a: 0.05, d: 0.35, amp: 0.3 });
+    debris(S, 0.15, 0.7, 12, 0.08, 3000, 8000);
+    S.nz({ t: 0.15, ft: 'highpass', f: 5000, a: 0.1, h: 0.4, d: 0.3, amp: 0.12 });
+  },
+  explosion: (S) => {
+    explosionCore(S, 1);
+    debris(S, 0.15, 2.2, 18, 0.22, 900, 5000);
+    S.nz({ t: 0.2, k: 'brown', ft: 'lowpass', f: 350, a: 0.3, d: 4.5, amp: 0.5 });
+    rollingEchoes(S, [0.55, 1.15, 1.9, 2.8], 0.4, 700, 0.8);
+  },
+  explosion_far: (S) => {
+    S.tone({ f: 52, f1: 25, a: 0.01, d: 1.5, amp: 0.6 });
+    S.nz({ k: 'brown', ft: 'lowpass', f: 420, f1: 100, a: 0.02, d: 3.5, amp: 0.8 });
+    rollingEchoes(S, [0.6, 1.3, 2.2, 3.2], 0.35, 320, 1.0);
+  },
+
+  // ---- lariat
+  lariat_throw: (S) => {
+    whoosh(S, 0, 0.35, 400, 1800, 600, 0.35, 1.6);
+    S.nz({ t: 0.05, ft: 'bandpass', f: 2500, f1: 5000, q: 3, a: 0.05, d: 0.25, amp: 0.12 });
+  },
+  lariat_snap: (S) => {
+    S.nz({ ft: 'bandpass', f: 1600, q: 2.5, a: 0.001, d: 0.07, amp: 0.6 });
+    S.tone({ f: 180, f1: 90, d: 0.12, amp: 0.35 });
+    creak(S, 0.03, 0.3, 70, 0.12);
+    S.nz({ k: 'pink', ft: 'lowpass', f: 800, a: 0.002, d: 0.15, amp: 0.3 });
+  },
+
+  // ---- horse
+  hoof: (S) => {
+    S.nz({ ft: 'bandpass', f: S.r(650, 900), q: 3.5, a: 0.001, d: 0.07, amp: 0.55 });
+    S.tone({ f: S.r(260, 320), f1: 180, d: 0.07, amp: 0.35 });
+    S.nz({ k: 'pink', ft: 'lowpass', f: 900, a: 0.002, d: 0.08, amp: 0.3 });
+    S.nz({ t: 0.012, k: 'brown', ft: 'lowpass', f: 200, a: 0.002, d: 0.07, amp: 0.35 });
+  },
+  whinny: (S) => {
+    vox(S, {
+      c: [[0, 500], [0.12, 950], [0.35, 860], [1.25, 360]], d: 1.35, amp: 0.4,
+      form: [[900, 5, 1], [1600, 6, 0.6], [2700, 8, 0.3]], breath: 0.15, vib: [11, 70], am: [11, 0.5], drive: 1.5,
+    });
+    S.nz({ t: 1.2, k: 'pink', ft: 'bandpass', f: 600, q: 1.5, a: 0.05, d: 0.3, amp: 0.15 });
+  },
+  snort: (S) => {
+    for (const t of [0, 0.22]) {
+      const src = S.noise('pink', t, t + 0.3);
+      const am = S.gain(0.5);
+      S.lfo(28, 0.5, t, t + 0.3, 'square').connect(am.gain);
+      S.con(src, S.filter('bandpass', 700 * S.p, 1.5), am, S.env(t, 0.02, t ? 0.35 : 0.5, 0.2), S.out);
+      S.nz({ t, k: 'brown', ft: 'lowpass', f: 300, a: 0.02, d: 0.15, amp: 0.3 });
+    }
+  },
+  mount: (S) => {
+    creak(S, 0, 0.35, 55, 0.15);
+    S.nz({ t: 0.15, k: 'pink', ft: 'lowpass', f: 600, a: 0.01, d: 0.15, amp: 0.35 });
+    for (let i = 0; i < 4; i++) S.tone({ t: 0.05 + i * 0.06 + S.r(0, 0.03), f: S.r(5000, 7000), d: 0.08, amp: 0.03 });
+    thud(S, 0.2, 120, 70, 0.1, 0.3);
+  },
+
+  // ---- train
+  whistle: (S) => {
+    const chime = (t: number, notes: readonly number[], d: number) => {
+      const bus = S.ahr(t, 0.12, 1, d, 0.4);
+      const lp = S.filter('lowpass', 2600 * S.p, 0.8);
+      S.con(lp, bus, S.out);
+      for (const f0 of notes) {
+        const f = f0 * S.p;
+        for (const [type, g] of [['triangle', 0.13], ['square', 0.025]] as const) {
+          const o = S.osc(type, f * 0.94, t, t + d + 0.6);
+          o.frequency.setValueAtTime(f * 0.94, S.at(t));
+          o.frequency.exponentialRampToValueAtTime(f, S.at(t + 0.15));
+          o.frequency.setValueAtTime(f, S.at(t + d - 0.1));
+          o.frequency.exponentialRampToValueAtTime(f * 0.965, S.at(t + d + 0.4));
+          S.con(o, S.gain(g), lp);
+        }
+        S.nz({ t, ft: 'bandpass', f: f0, q: 14, a: 0.1, h: d, d: 0.4, amp: 0.22, to: lp });
+      }
+      S.nz({ t, ft: 'highpass', f: 3000, a: 0.05, h: d, d: 0.3, amp: 0.05 });
+    };
+    chime(0, [370, 440, 554], 1.15);
+    chime(1.35, [440, 554, 659], 2.1);
+  },
+  train_bell: (S) => {
+    for (const t of [0, 0.6]) S.metal({ t, f: 720, r: [1, 2.0, 2.74, 3.8, 5.1], amps: [1, 0.5, 0.4, 0.25, 0.15], amp: 0.3, d: 2.2, click: 0.2 });
+  },
+  brake_screech: (S) => {
+    [2900, 3870, 5100].forEach((f0, i) => {
+      const f = f0 * S.r(0.97, 1.03) * S.p;
+      const o = S.osc('sine', f, 0, 2.6);
+      S.lfo(S.r(5, 8), f * 0.02, 0, 2.6).connect(o.frequency);
+      S.con(o, S.env(0, 0.25, 0.08 / (i + 1), 0.8, 1.4), S.out);
+    });
+    S.nz({ ft: 'bandpass', f: 3500, q: 4, a: 0.2, h: 1.2, d: 0.8, amp: 0.15 });
+    S.nz({ k: 'brown', ft: 'lowpass', f: 400, a: 0.2, h: 1.5, d: 0.6, amp: 0.3 });
+  },
+  coupler_clank: (S) => {
+    S.metal({ f: 190, r: [1, 2.3, 3.1, 4.6, 6.2], amp: 0.45, d: 0.6, click: 0.7 });
+    thud(S, 0, 120, 60, 0.15, 0.6);
+    S.metal({ t: 0.09, f: 230, amp: 0.25, d: 0.4 });
+    for (let i = 0; i < 5; i++) S.metal({ t: 0.15 + i * 0.05 + S.r(0, 0.03), f: S.r(1500, 2500), r: [1, 1.7], amp: 0.05, d: 0.08 });
+  },
+  steam_burst: (S) => {
+    S.nz({ ft: 'highpass', f: 1200, ft2: 'peaking', f2: 3500, a: 0.03, h: 0.5, d: 1.1, amp: 0.55 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 600, q: 0.7, a: 0.02, h: 0.3, d: 0.6, amp: 0.3 });
+    thud(S, 0, 90, 50, 0.15, 0.3);
+  },
+
+  // ---- creatures
+  coyote_howl: (S) => {
+    const howl = (t: number, k: number, amp: number) => {
+      vox(S, {
+        t, type: 'triangle', c: [[0, 480 * k], [0.35, 880 * k], [1.4, 900 * k], [2.2, 600 * k]], d: 2.3, amp,
+        form: [[1000, 1, 1], [2000, 2, 0.3]], breath: 0.05, vib: [5.5, 14], a: 0.25,
+      });
+    };
+    howl(0, 1, 0.28);
+    if (S.v > 0.5) howl(0.55, 1.12, 0.16);
+  },
+  coyote_yip: (S) => {
+    const n = 3 + Math.floor(S.r(0, 3));
+    let t = 0;
+    for (let i = 0; i < n; i++) {
+      const k = S.r(0.9, 1.15);
+      vox(S, { t, type: 'triangle', c: [[0, 700 * k], [0.04, 1150 * k], [0.1, 800 * k]], d: 0.12, amp: 0.28, form: [[1100, 1, 1]], breath: 0.15, a: 0.01 });
+      t += S.r(0.13, 0.2);
+    }
+  },
+  growl: (S) => vox(S, {
+    c: [[0, 85], [0.3, 95], [1.2, 75]], d: 1.2, amp: 0.45,
+    form: [[400, 4, 1], [900, 5, 0.5]], breath: 0.4, vib: [17, 15], am: [27, 0.5], drive: 2, a: 0.1,
+  }),
+  rattle: (S) => {
+    const src = S.noise('white', 0, 1.7);
+    const am = S.gain(0.5);
+    S.lfo(S.r(50, 60), 0.5, 0, 1.7, 'square').connect(am.gain);
+    S.con(src, S.filter('highpass', 4000 * S.p), S.filter('peaking', 6500 * S.p, 1, 6), am, S.env(0, 0.15, 0.35, 0.4, 1.0), S.out);
+  },
+  snake_hiss: (S) => S.nz({ ft: 'highpass', f: 3000, ft2: 'peaking', f2: 6500, a: 0.15, h: 0.45, d: 0.4, amp: 0.35 }),
+  wyrm_roar: (S) => {
+    const sat = S.shaper(3);
+    sat.connect(S.out);
+    vox(S, {
+      c: [[0, 60], [0.3, 85], [1.8, 50]], d: 2.0, amp: 0.7, extra: [1.5],
+      form: [[380, 4, 1], [800, 5, 0.7], [1800, 6, 0.3]], breath: 0.6, vib: [23, 10], am: [19, 0.3], a: 0.15, to: sat,
+    });
+    S.tone({ f: 38, a: 0.2, h: 1.0, d: 0.8, amp: 0.5 });
+    debris(S, 0.1, 1.7, 8, 0.1, 600, 2000);
+  },
+  wyrm_burst: (S) => {
+    const sat = S.shaper(3);
+    const bus = S.gain(0.8);
+    S.con(sat, bus, S.out);
+    S.nz({ k: 'brown', ft: 'lowpass', f: 180, a: 0.5, d: 0.3, amp: 0.6 });
+    S.nz({ t: 0.5, k: 'pink', ft: 'lowpass', f: 3000, f1: 300, a: 0.003, d: 1.0, amp: 1.0, to: sat });
+    S.tone({ t: 0.5, f: 70, f1: 25, sw: 0.6, a: 0.003, d: 0.9, amp: 1.0, to: sat });
+    debris(S, 0.55, 2.0, 16, 0.25, 700, 4000);
+    S.nz({ t: 0.7, k: 'pink', ft: 'bandpass', f: 2500, q: 0.6, a: 0.2, d: 1.3, amp: 0.2 });
+    vox(S, {
+      t: 0.6, c: [[0, 70], [0.2, 95], [1.0, 55]], d: 1.1, amp: 0.4,
+      form: [[380, 4, 1], [800, 5, 0.7]], breath: 0.5, vib: [23, 10], drive: 2,
+    });
+  },
+  vulture_screech: (S) => vox(S, {
+    c: [[0, 1500], [0.1, 1700], [0.6, 1100]], d: 0.7, amp: 0.25,
+    form: [[2200, 3, 1], [3500, 4, 0.6]], breath: 0.5, vib: [32, 120], drive: 2, a: 0.02,
+  }),
+  bat_squeak: (S) => {
+    const n = 3 + Math.floor(S.r(0, 3));
+    let t = 0;
+    for (let i = 0; i < n; i++) {
+      S.tone({ t, f: S.r(5500, 7500), f1: S.r(3500, 4500), a: 0.002, d: 0.03, amp: 0.12 });
+      t += S.r(0.05, 0.09);
+    }
+  },
+  crawler_chitter: (S) => {
+    const n = 14 + Math.floor(S.r(0, 9));
+    let t = 0;
+    for (let i = 0; i < n; i++) {
+      S.nz({ t, ft: 'bandpass', f: S.r(2000, 4500), q: 6, a: 0.0005, d: 0.015, amp: S.r(0.15, 0.35) });
+      if (i % 4 === 0) S.tone({ t, f: 900, f1: 600, d: 0.02, amp: 0.1 });
+      t += S.r(0.015, 0.05);
+    }
+  },
+  cougar_snarl: (S) => vox(S, {
+    c: [[0, 160], [0.15, 260], [0.7, 180], [1.0, 140]], d: 1.0, amp: 0.45,
+    form: [[700, 4, 1], [1300, 5, 0.7], [2600, 6, 0.3]], breath: 0.9, vib: [31, 30], am: [35, 0.6], drive: 2.5, a: 0.04,
+  }),
+  queen_roar: (S) => {
+    const sat = S.shaper(4);
+    const bus = S.gain(0.85);
+    S.con(sat, bus, S.out);
+    vox(S, {
+      c: [[0, 45], [0.6, 62], [3.8, 30]], d: 4.3, amp: 0.8, extra: [1.5, 2.01],
+      form: [[300, 3, 1], [650, 4, 0.7], [1400, 5, 0.4]], breath: 0.8, vib: [19, 6], am: [13, 0.25], a: 0.4, to: sat,
+    });
+    S.tone({ f: 28, f1: 20, a: 0.5, h: 2.5, d: 1.5, amp: 0.9 });
+    const sh = S.tone({ t: 0.3, f: 1300, f1: 900, a: 0.8, h: 2, d: 1, amp: 0.05 });
+    S.lfo(6, 25, 0.3, 4.5).connect(sh.frequency);
+    S.tone({ t: 0.3, f: 1950, f1: 1350, a: 0.8, h: 2, d: 1, amp: 0.025 });
+    debris(S, 0.3, 4, 16, 0.2, 500, 3000);
+    S.nz({ k: 'brown', ft: 'lowpass', f: 120, a: 0.5, h: 3, d: 1.5, amp: 0.6 });
+  },
+
+  // ---- people
+  grunt: (S) => vox(S, { c: [[0, 125], [0.18, 105]], d: 0.2, amp: 0.35, form: F_UH, breath: 0.4, a: 0.015 }),
+  pain: (S) => vox(S, { c: [[0, 200], [0.08, 240], [0.4, 150]], d: 0.45, amp: 0.4, form: F_AH, breath: 0.3, drive: 1.5, vib: [9, 6] }),
+  death: (S) => {
+    vox(S, { c: [[0, 190], [0.15, 170], [0.9, 85]], d: 1.0, amp: 0.4, form: F_OH, breath: 0.6, vib: [6, 5] });
+    thud(S, 0.75, 100, 50, 0.2, 0.4);
+  },
+  shout: (S) => vox(S, { c: [[0, 210], [0.1, 270], [0.45, 230]], d: 0.5, amp: 0.45, form: F_EH, breath: 0.2, drive: 1.8, vib: [6, 5] }),
+
+  // ---- world
+  bell_toll: (S) => churchBell(S, 0, 220, 0.45, 7),
+  crow: (S) => {
+    const n = 2 + Math.floor(S.r(0, 2));
+    for (let i = 0; i < n; i++) {
+      vox(S, {
+        t: i * S.r(0.3, 0.4), c: [[0, 650], [0.06, 720], [0.22, 560]], d: 0.25, amp: 0.25,
+        form: [[1100, 3, 1], [2200, 4, 0.5]], breath: 0.7, vib: [45, 60], a: 0.01,
+      });
+    }
+  },
+  wind_gust: (S) => {
+    const p = S.pan(S.r(-0.7, 0.7));
+    p.pan.linearRampToValueAtTime(S.r(-0.7, 0.7), S.at(2.5));
+    p.connect(S.out);
+    const src = S.noise('pink', 0, 2.7);
+    const bp = S.filter('bandpass', 300 * S.p, 1.2);
+    bp.frequency.setValueAtTime(300 * S.p, S.at(0));
+    bp.frequency.exponentialRampToValueAtTime(900 * S.p, S.at(1.0));
+    bp.frequency.exponentialRampToValueAtTime(400 * S.p, S.at(2.5));
+    S.con(src, bp, S.env(0, 1.0, 0.45, 1.3, 0.3), p);
+    S.nz({ ft: 'bandpass', f: 1100, f1: 1500, fd: 1.1, q: 10, a: 1.0, h: 0.3, d: 1.2, amp: 0.12, to: p });
+  },
+  thunder_far: (S) => {
+    S.nz({ k: 'brown', ft: 'lowpass', f: 350, a: 0.15, d: 1.0, amp: 0.7 });
+    const n = 4 + Math.floor(S.r(0, 3));
+    for (let i = 0; i < n; i++) {
+      S.nz({ t: S.r(0.3, 3.5), k: 'brown', ft: 'lowpass', f: S.r(200, 500), a: S.r(0.1, 0.4), d: S.r(0.8, 1.5), amp: S.r(0.3, 0.6) });
+    }
+    S.tone({ f: 40, f1: 30, a: 0.2, d: 2, amp: 0.3 });
+  },
+  creak: (S) => creak(S, 0, S.r(0.6, 1.1), S.r(25, 50), 0.3),
+  pick_clink: (S) => {
+    S.metal({ f: S.r(2000, 2500), r: [1, 2.6, 4.1], amp: 0.3, d: 0.3, click: 0.4 });
+    S.nz({ ft: 'bandpass', f: 1200, q: 2, d: 0.05, amp: 0.2 });
+    debris(S, 0.01, 0.2, 3, 0.06, 3000, 7000);
+  },
+  drip: (S) => {
+    const f = S.r(900, 1500);
+    S.tone({ f, f1: f * 2.2, sw: 0.03, a: 0.001, d: 0.07, amp: 0.25 });
+    S.nz({ ft: 'highpass', f: 4000, a: 0.0003, d: 0.006, amp: 0.05 });
+  },
+  rockfall: (S) => {
+    for (let i = 0; i < 14; i++) {
+      const k = Math.pow(Math.random(), 1.3);
+      const t = 1.6 * k;
+      const amp = (1 - k * 0.7) * S.r(0.3, 0.6);
+      S.nz({ t, k: 'pink', ft: 'bandpass', f: S.r(500, 2500), q: 1.5, a: 0.001, d: S.r(0.05, 0.15), amp });
+      if (i % 3 === 0) S.tone({ t, f: S.r(80, 160), f1: 60, d: 0.1, amp: amp * 0.6 });
+    }
+    S.nz({ k: 'brown', ft: 'lowpass', f: 250, a: 0.1, h: 0.6, d: 1, amp: 0.5 });
+  },
+  door: (S) => {
+    click(S, 0, 2200, 0.3);
+    creak(S, 0.02, 0.55, 35, 0.25);
+    thud(S, 0.62, 140, 70, 0.15, 0.6);
+    S.nz({ t: 0.62, ft: 'bandpass', f: 500, q: 2, d: 0.12, amp: 0.5 });
+    click(S, 0.66, 2600, 0.25);
+  },
+  chest_open: (S) => {
+    S.metal({ f: 900, r: [1, 2.2, 3.5], amp: 0.15, d: 0.2, click: 0.4 });
+    creak(S, 0.1, 0.5, 45, 0.2);
+    thud(S, 0.65, 130, 70, 0.14, 0.45);
+    S.nz({ t: 0.65, ft: 'bandpass', f: 400, q: 2, d: 0.1, amp: 0.3 });
+    sparkle(S, 0.7, 4, 0.05);
+  },
+  glass_break: (S) => {
+    S.nz({ ft: 'highpass', f: 2500, a: 0.0005, d: 0.08, amp: 0.7 });
+    S.tone({ f: S.r(800, 1100), d: 0.06, amp: 0.25 });
+    for (let i = 0; i < 16; i++) {
+      S.tone({ t: 0.3 * Math.pow(Math.random(), 1.5), f: S.r(2500, 8000), a: 0.0005, d: S.r(0.05, 0.25), amp: S.r(0.04, 0.12) });
+    }
+    S.nz({ t: 0.02, ft: 'bandpass', f: 6000, q: 1, a: 0.01, d: 0.35, amp: 0.25 });
+    debris(S, 0.25, 0.35, 6, 0.08, 3000, 8000);
+  },
+  target_ding: (S) => {
+    const f = 1046 * S.r(0.98, 1.02);
+    S.metal({ f, r: [1, 2.74, 5.1, 7.6], amps: [1, 0.35, 0.15, 0.08], amp: 0.45, d: 1.6, click: 0.3 });
+    S.tone({ f: f * 1.003, d: 1.3, amp: 0.15 });
+  },
+
+  // ---- ui
+  ui_click: (S) => {
+    S.nz({ ft: 'bandpass', f: 2600, q: 2, a: 0.0005, d: 0.025, amp: 0.25 });
+    S.tone({ f: 1600, d: 0.03, amp: 0.08 });
+  },
+  ui_open: (S) => {
+    pluck(S, 0, mtof(74), 0.3, 'steel');
+    pluck(S, 0.06, mtof(81), 0.28, 'steel');
+    whoosh(S, 0, 0.18, 800, 2500, 1500, 0.06, 1);
+  },
+  ui_close: (S) => {
+    pluck(S, 0, mtof(81), 0.28, 'steel');
+    pluck(S, 0.06, mtof(74), 0.3, 'steel');
+    whoosh(S, 0, 0.18, 2500, 1500, 700, 0.06, 1);
+  },
+  ui_equip: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1200, f1: 700, q: 1.2, a: 0.02, d: 0.12, amp: 0.3 });
+    S.metal({ t: 0.1, f: 2200, r: [1, 1.8, 2.7], amp: 0.15, d: 0.12, click: 0.4 });
+    thud(S, 0.1, 200, 120, 0.05, 0.2);
+  },
+  ui_error: (S) => {
+    S.tone({ type: 'square', f: 165, d: 0.1, amp: 0.07, lp: 900 });
+    S.tone({ t: 0.12, type: 'square', f: 155, d: 0.16, amp: 0.07, lp: 800 });
+  },
+  coin: (S) => {
+    S.metal({ f: 1975, r: [1, 2.4, 3.9], amp: 0.18, d: 0.25, click: 0.1 });
+    S.metal({ t: 0.07, f: 2637, r: [1, 2.4, 3.9], amp: 0.2, d: 0.6 });
+  },
+  loot: (S) => {
+    [74, 77, 81].forEach((m, i) => pluck(S, i * 0.07, mtof(m), 0.22, 'steel'));
+    sparkle(S, 0.2, 2, 0.03);
+  },
+  loot_rare: (S) => {
+    [74, 77, 81, 86, 89].forEach((m, i) => pluck(S, i * 0.06, mtof(m), 0.22, 'steel'));
+    tubular(S, 0.3, mtof(86), 0.12, 2.5);
+    choir(S, 0.25, [74, 78, 81], 0.6, 0.08, 'ah', 0.2, 0.8);
+    sparkle(S, 0.35, 5, 0.04);
+  },
+  quest_accept: (S) => {
+    strum(S, 0, [50, 57, 62, 65, 69], 0.25, 'steel');
+    tom(S, 0, 90, 0.3);
+  },
+  quest_progress: (S) => {
+    pluck(S, 0, mtof(81), 0.25, 'nylon');
+    pluck(S, 0.08, mtof(86), 0.2, 'nylon');
+  },
+  quest_complete: (S) => {
+    strum(S, 0, [45, 52, 57, 61, 64], 0.22, 'steel');
+    strum(S, 0.45, [50, 57, 62, 66, 69], 0.26, 'steel');
+    tubular(S, 0.45, mtof(74), 0.12, 3);
+    timpani(S, 0.45, mtof(38), 0.3);
+    whistle(S, 0.5, mtof(81), 0.7, 0.12, mtof(76));
+  },
+  level_up: (S) => {
+    timpRoll(S, 0, mtof(38), 0.28, 0.1, 0.35);
+    brass(S, 0, mtof(69), 0.11, 0.25);
+    brass(S, 0.14, mtof(69), 0.11, 0.25);
+    for (const m of [62, 66, 69, 74]) brass(S, 0.28, mtof(m), 1.2, 0.16);
+    timpani(S, 0.28, mtof(38), 0.5);
+    cymbalCrash(S, 0.28, 0.12);
+    tubular(S, 0.28, mtof(86), 0.1);
+  },
+  discover: (S) => {
+    pluck(S, 0, mtof(38), 0.35, 'steel');
+    whistle(S, 0.1, mtof(69), 0.3, 0.16);
+    whistle(S, 0.45, mtof(74), 0.3, 0.16, mtof(69));
+    whistle(S, 0.8, mtof(76), 1.2, 0.16, mtof(74));
+    choir(S, 0.2, [62, 69, 74], 1, 0.1, 'oo', 0.6, 1.5);
+    tubular(S, 0.8, mtof(76), 0.06, 3);
+  },
+  duel_bell: (S) => churchBell(S, 0, 330, 0.4, 5),
+  duel_draw: (S) => {
+    S.nz({ ft: 'highpass', f: 1000, a: 0.0005, d: 0.05, amp: 0.5 });
+    for (const m of [57, 60, 63, 69]) brass(S, 0, mtof(m), 0.5, 0.2);
+    timpani(S, 0, mtof(33), 0.7);
+    const o = S.tone({ type: 'sawtooth', f: 1760, f1: 1700, a: 0.01, d: 1.2, amp: 0.06, lp: 4000 });
+    S.lfo(6, 20, 0, 1.3).connect(o.frequency);
+    cymbalCrash(S, 0, 0.2);
+  },
+  heartbeat: (S) => heart(S, 0, 0.6),
+  heal: (S) => {
+    [74, 78, 81, 86].forEach((m, i) => S.tone({ t: i * 0.07, f: mtof(m), a: 0.02, d: 0.5, amp: 0.08 }));
+    S.nz({ ft: 'bandpass', f: 6000, q: 1, a: 0.1, d: 0.5, amp: 0.05 });
+  },
+  xp_tick: (S) => S.tone({ f: 2600, d: 0.04, amp: 0.07 }),
+};
+
+// ---------------------------------------------------------------- metadata
+
+const base = { prio: 5, range: 60, ref: 4, send: 0.2, vol: 1, pv: 0.05, duck: 0 };
+type Meta = Partial<Omit<SfxDef, 'fn'>>;
+const GUN: Meta = { prio: 9, range: 250, ref: 12, send: 0.6, pv: 0.04, duck: 0.3 };
+const MECH: Meta = { prio: 6, range: 25, ref: 2, send: 0.1, pv: 0.04, vol: 0.8 };
+const IMPACT: Meta = { prio: 7, range: 90, ref: 5, send: 0.25, pv: 0.1 };
+const MELEE: Meta = { prio: 7, range: 40, ref: 3, send: 0.15, pv: 0.08 };
+const STEP: Meta = { prio: 2, range: 30, ref: 2.5, send: 0.06, pv: 0.1, vol: 0.7 };
+const CREATURE: Meta = { prio: 6, range: 160, ref: 10, send: 0.45, pv: 0.08 };
+const PERSON: Meta = { prio: 6, range: 60, ref: 4, send: 0.2, pv: 0.12 };
+const UI: Meta = { prio: 10, range: 1e9, ref: 1e9, send: 0, pv: 0, vol: 0.8 };
+const STINGER: Meta = { ...UI, send: 0.25, duck: 0.6 };
+
+const META: Partial<Record<SfxName, Meta>> = {
+  shot_revolver: GUN,
+  shot_lever: { ...GUN, send: 0.65 },
+  shot_coachgun: { ...GUN, send: 0.7, duck: 0.35 },
+  shot_buffalo: { ...GUN, prio: 10, send: 0.85, duck: 0.45, ref: 16 },
+  dry_fire: MECH, hammer_cock: MECH, lever_cycle: MECH,
+  reload_revolver: MECH, reload_lever: MECH, reload_coachgun: MECH, reload_buffalo: MECH,
+  shell_drop: { ...MECH, prio: 3, pv: 0.1, vol: 0.6 },
+  bullet_whiz: { prio: 8, range: 40, ref: 6, send: 0.1, pv: 0.12 },
+  ricochet: { ...IMPACT, range: 150, send: 0.45, pv: 0.15 },
+  impact_flesh: IMPACT, impact_tin: { ...IMPACT, send: 0.35 }, impact_rock: IMPACT, impact_wood: IMPACT,
+  swing_light: MELEE, swing_heavy: MELEE, hit_slash: MELEE, hit_blunt: MELEE, hit_pick: MELEE,
+  maul_slam: { ...MELEE, prio: 8, range: 90, send: 0.4, duck: 0.2 },
+  block_clang: { ...MELEE, send: 0.3 },
+  step_sand: STEP, step_rock: STEP, step_wood: STEP, step_metal: STEP,
+  jump: { ...STEP, prio: 4 }, land: { ...STEP, prio: 4 }, land_hard: { ...STEP, prio: 6, vol: 1 },
+  roll: { ...STEP, prio: 4 }, ladder: STEP, splash: { ...STEP, prio: 5, range: 50, vol: 1 },
+  fuse_light: { prio: 6, range: 40, ref: 3, send: 0.15 },
+  explosion: { prio: 10, range: 250, ref: 25, send: 0.9, pv: 0.06, duck: 0.6 },
+  explosion_far: { prio: 7, range: 250, ref: 60, send: 0.7, pv: 0.1 },
+  lariat_throw: MELEE, lariat_snap: MELEE,
+  hoof: { ...STEP, prio: 3, range: 60, ref: 4, vol: 0.8 },
+  whinny: { ...CREATURE, range: 120 }, snort: { ...CREATURE, range: 40, ref: 3 }, mount: { ...MECH, range: 30 },
+  whistle: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0.01, duck: 0.15 },
+  train_bell: { prio: 7, range: 150, ref: 15, send: 0.5, pv: 0.01 },
+  brake_screech: { prio: 7, range: 200, ref: 20, send: 0.5, pv: 0.03 },
+  coupler_clank: { prio: 6, range: 120, ref: 10, send: 0.4 },
+  steam_burst: { prio: 6, range: 120, ref: 10, send: 0.3 },
+  coyote_howl: { ...CREATURE, range: 250, send: 0.8 }, coyote_yip: CREATURE,
+  growl: CREATURE, rattle: { ...CREATURE, range: 30, ref: 3, send: 0.1 }, snake_hiss: { ...CREATURE, range: 25, ref: 3 },
+  wyrm_roar: { ...CREATURE, prio: 8, range: 220, ref: 20, send: 0.6, duck: 0.2 },
+  wyrm_burst: { ...CREATURE, prio: 9, range: 220, ref: 20, send: 0.7, duck: 0.35 },
+  vulture_screech: { ...CREATURE, range: 200, send: 0.7 },
+  bat_squeak: { ...CREATURE, range: 40, ref: 3, pv: 0.15 },
+  crawler_chitter: { ...CREATURE, range: 50, ref: 4 },
+  cougar_snarl: CREATURE,
+  queen_roar: { prio: 10, range: 250, ref: 50, send: 0.9, pv: 0.03, vol: 1, duck: 0.5 },
+  grunt: PERSON, pain: PERSON, death: PERSON, shout: { ...PERSON, range: 100, send: 0.35 },
+  bell_toll: { prio: 7, range: 250, ref: 40, send: 0.8, pv: 0.005 },
+  crow: { ...CREATURE, range: 150, send: 0.5 },
+  wind_gust: { prio: 3, range: 1e9, ref: 1e9, send: 0.1, pv: 0.15 },
+  thunder_far: { prio: 6, range: 1e9, ref: 1e9, send: 0.5, pv: 0.15 },
+  creak: { prio: 3, range: 40, ref: 3, send: 0.2, pv: 0.15 },
+  pick_clink: { prio: 4, range: 80, ref: 5, send: 0.4, pv: 0.08 },
+  drip: { prio: 2, range: 50, ref: 3, send: 0.7, pv: 0.15 },
+  rockfall: { prio: 6, range: 200, ref: 15, send: 0.6, pv: 0.1 },
+  door: { prio: 5, range: 40, ref: 3, send: 0.2 },
+  chest_open: { prio: 7, range: 30, ref: 3, send: 0.2 },
+  glass_break: { ...IMPACT, prio: 8, range: 120, send: 0.35 },
+  target_ding: { ...IMPACT, prio: 8, range: 200, send: 0.5, pv: 0.03 },
+  ui_click: UI, ui_open: UI, ui_close: UI, ui_equip: UI, ui_error: UI,
+  coin: { ...UI, pv: 0.03 }, loot: UI, loot_rare: { ...UI, duck: 0.3 },
+  quest_accept: { ...STINGER, duck: 0.3 }, quest_progress: UI, quest_complete: STINGER,
+  level_up: STINGER, discover: STINGER,
+  duel_bell: { ...STINGER, send: 0.6 }, duel_draw: { ...STINGER, send: 0.4, duck: 0.8 },
+  heartbeat: { ...UI, vol: 0.9 }, heal: UI, xp_tick: { ...UI, vol: 0.5 },
+};
+
+export const SFX: Record<SfxName, SfxDef> = Object.fromEntries(
+  (Object.keys(R) as SfxName[]).map((k) => [k, { ...base, ...META[k], fn: R[k] }]),
+) as Record<SfxName, SfxDef>;
