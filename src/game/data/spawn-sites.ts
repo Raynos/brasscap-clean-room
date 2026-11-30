@@ -14,6 +14,14 @@ export const TRAILHEAD_CLEAR = 16;
 /** Clear radius round NPCs who stand outside town at a non-travel place. */
 export const NPC_CLEAR = 20;
 const NPC_PLACES = ['pruitt_homestead', 'race_start'];
+/**
+ * Brasscap Halt is the canyon's safe hub: nothing spawns within sight of the
+ * platform (centre ~(260, 205)) or the Long Drop foot (258, 187).
+ */
+export const HALT_HUB = { x: 262, z: 200 };
+export const HALT_CLEAR = 60;
+/** The rule is for the canyon floor round the Halt; ledges far above it are another level. */
+const HALT_LEVEL = 60;
 
 export const MAX_SLOPE = 35;
 export const RIVER_DRY = 9.2;
@@ -81,6 +89,8 @@ export function placeProblems(s: Site): string[] {
   const dTown = Math.hypot(s.x - TOWN.x, s.z - TOWN.z);
   if (dTown < TOWN.r) out.push(`in Brasscap (${dTown.toFixed(0)} m from the centre)`);
   if (mainStreetEdge(s.x, s.z) < 10) out.push('on Main Street');
+  const dHalt = Math.hypot(s.x - HALT_HUB.x, s.z - HALT_HUB.z);
+  if (s.y !== undefined && s.y < HALT_LEVEL && dHalt < HALT_CLEAR) out.push(`${dHalt.toFixed(1)} m from Brasscap Halt (safe hub)`);
   for (const p of POIS) {
     const d = Math.hypot(s.x - p.x, s.z - p.z);
     if (p.travel && d < TRAVEL_CLEAR) out.push(`${d.toFixed(1)} m from hitching post ${p.id}`);

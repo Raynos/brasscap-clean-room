@@ -305,8 +305,9 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     lone('ne_ledge', 472, 83, LOO, { y: 128, yaw: S }),
     // round Brasscap Halt and Widow's Bend
     pack('halt_wyrms', 326, 160, [DWY, DWY], { y: 18, r: 3 }),
-    named('lariat_lou', 314, 222, 'elite_lariat_lou', [RID, RID], { y: 17, r: 5 }),
-    line('rail_guards', 316, 200, 324, 198, [SHO, SHO], { y: 17, yaw: SW }),
+    // (Lou and the rail guards keep HALT_CLEAR off the Halt: the hub stays safe)
+    named('lariat_lou', 319, 233, 'elite_lariat_lou', [RID, RID], { y: 17, r: 4 }),
+    line('rail_guards', 323, 194, 326, 204, [SHO, SHO], { y: 17, yaw: SW }),
     camp('widows_bend', 264, 270, [BRU, SHO, BRU, LOO], { y: 17 }),
     pack('bend_riders', 318, 316, [RID, RID, RID], { y: 17.9 }),
     // west: Gate Rock, the Hanging Houses landing, the west portal
