@@ -6,6 +6,7 @@ import type { V3 } from '../../core/events';
 import type { NpcDef } from '../defs';
 import type { Conversation, IQuestLog, QuestMarker, QuestView } from '../quests/types';
 import type { Poi } from '../../world/pois';
+import { SPAWN_REGIONS } from '../data/spawns';
 
 // ------------------------------------------------------------------ markers
 
@@ -125,7 +126,33 @@ export interface Anchor {
   y?: number;
 }
 
-/** Extra points that widen regions with few POIs (the stage road is one trailhead and a long road). */
+/**
+ * Every outdoor camp (data/spawns.ts) anchors the region its id names, at the
+ * middle of the camp, so a camp's kills count where the camp says it is. The
+ * POIs alone are too sparse for that: grave robbers north of Boot Hill used
+ * to fall to the Draw, the Chimney rattlers to the stage road.
+ */
+export const CAMP_ANCHORS: readonly Anchor[] = (() => {
+  const camps = new Map<string, { region: string; xs: number[]; zs: number[]; ys: number[] }>();
+  for (const r of SPAWN_REGIONS) {
+    for (const s of r.spawns) {
+      const key = s.camp ?? s.id;
+      let c = camps.get(key);
+      if (!c) camps.set(key, (c = { region: r.id, xs: [], zs: [], ys: [] }));
+      c.xs.push(s.x);
+      c.zs.push(s.z);
+      if (s.y !== undefined) c.ys.push(s.y);
+    }
+  }
+  const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
+  return [...camps.values()].map((c) => {
+    const a: Anchor = { region: c.region, x: mean(c.xs), z: mean(c.zs) };
+    if (c.ys.length) a.y = mean(c.ys);
+    return a;
+  });
+})();
+
+/** Extra points that widen regions with few POIs (the stage road is one trailhead and a long road), then the camps. */
 export const EXTRA_ANCHORS: readonly Anchor[] = [
   { region: 'stage_road', x: 262, z: 22 },
   { region: 'stage_road', x: 286, z: 30 },
@@ -157,6 +184,7 @@ export const EXTRA_ANCHORS: readonly Anchor[] = [
   { region: 'deep_workings', x: 357, z: 440, y: 80 },
   { region: 'deep_workings', x: 354, z: 440, y: 40 },
   { region: 'deep_workings', x: 372, z: 418, y: 28 },
+  ...CAMP_ANCHORS,
 ];
 
 /**
