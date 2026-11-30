@@ -67,7 +67,7 @@ export const POIS: Poi[] = [
   { id: 'preacher', name: 'The Preacher', kind: 'landmark', region: 'boot_hill', x: 30, z: 296 },
   { id: 'houses_rim', name: 'The Hanging Houses', kind: 'dungeon', region: 'hanging_houses', x: 96, z: 276 },
   // ---- South Mesa
-  { id: 'south_trailhead', name: 'South Trailhead', kind: 'trailhead', region: 'high_rim', x: 250, z: 492, known: true },
+  { id: 'south_trailhead', name: 'South Trailhead', kind: 'trailhead', region: 'high_rim', x: 216, z: 494, known: true },
   { id: 'hollis_homestead', name: 'Hollis Homestead', kind: 'landmark', region: 'high_rim', x: 300, z: 432, travel: true },
   { id: 'high_rim', name: 'The High Rim', kind: 'vista', region: 'high_rim', x: 400, z: 478, y: 372 },
   { id: 'sentinels', name: 'The Sentinels', kind: 'landmark', region: 'high_rim', x: 468, z: 482 },

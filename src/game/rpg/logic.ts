@@ -340,6 +340,8 @@ export const TOWN_SPOTS: Record<string, Spot> = {
   tobias: { x: 205.2, z: 106.4, yaw: E },
   // Brasscap Halt: on the platform by the station door, watching the line
   sato: { x: 260.9, z: 208.2, y: 21.75, yaw: 0.93 },
+  // the Pruitt place: Hester in her yard below the porch steps
+  pruitt: { x: 144.4, z: 69.2, yaw: 1.1 },
   // the Lazy K: Kessler in his yard below the porch; June by the best-times board at the Rim Race arch
   kessler: { x: 443.6, z: 250.2, yaw: W },
   june: { x: 412.0, z: 258.6, yaw: 0.3 },
