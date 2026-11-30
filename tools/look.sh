@@ -34,10 +34,21 @@ for arg in "$@"; do
     agent-browser set viewport $W $H $DPR >/dev/null
     first=0
   fi
-  agent-browser open "${BASE}?${query}" >/dev/null
-  agent-browser wait "$WAIT" >/dev/null
-  if [ -n "${LOOK_JS:-}" ]; then printf '%s' "$LOOK_JS" | agent-browser eval --stdin >/dev/null; agent-browser wait 400 >/dev/null; fi
-  agent-browser screenshot "$PWD/.shots/${name}.png" >/dev/null
+  # Other agents' edits make the dev server reload the page: wait for the game
+  # to be running, settle, and shoot again if it reloaded under us.
+  for attempt in 1 2 3; do
+    agent-browser open "${BASE}?${query}" >/dev/null
+    for i in $(seq 1 50); do
+      r="$(printf '%s' 'window.__bc && __bc.game.frames > 60 ? 1 : 0' | agent-browser eval --stdin 2>/dev/null || true)"
+      [ "$r" = "1" ] && break
+      agent-browser wait 400 >/dev/null
+    done
+    agent-browser wait "$WAIT" >/dev/null
+    if [ -n "${LOOK_JS:-}" ]; then printf '%s' "$LOOK_JS" | agent-browser eval --stdin >/dev/null; agent-browser wait 400 >/dev/null; fi
+    agent-browser screenshot "$PWD/.shots/${name}.png" >/dev/null
+    r="$(printf '%s' 'window.__bc && __bc.game.frames > 120 ? 1 : 0' | agent-browser eval --stdin 2>/dev/null || true)"
+    [ "$r" = "1" ] && break
+  done
   echo "shot .shots/${name}.png"
 done
 agent-browser errors 2>/dev/null | head -20 || true
