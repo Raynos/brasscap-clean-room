@@ -23,7 +23,7 @@ const PLANK: Col = 0x8a6a48;
 const IRON: Col = 0x2f2c2a;
 
 let mat: THREE.ShaderMaterial | null = null;
-function rideMaterial(): THREE.ShaderMaterial {
+export function rideMaterial(): THREE.ShaderMaterial {
   if (!mat) {
     mat = makeLit({ rim: 0.3 });
     mat.uniforms.uTint!.value.setScalar(0.8);

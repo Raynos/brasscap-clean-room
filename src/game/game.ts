@@ -21,6 +21,7 @@ import { Horse } from './horse';
 import { Pickups } from './pickups';
 import { Vfx } from './vfx';
 import { Player } from './player';
+import { Carts } from './carts';
 import { Rides } from './rides';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
@@ -52,6 +53,7 @@ export class Game {
   train!: Train;
   extras!: Extras;
   rides!: Rides;
+  carts!: Carts;
   /** Kessler's bay: called, ridden, leapt off onto the train. */
   horse!: Horse;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
@@ -175,6 +177,8 @@ export class Game {
     g.systems.push(g.trainFight);
     g.rides = new Rides(g);
     g.systems.push(g.rides);
+    g.carts = new Carts(g);
+    g.systems.push(g.carts);
     g.horse = new Horse(g);
     g.systems.push(g.horse);
     const feet = new THREE.Vector3();
