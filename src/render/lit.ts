@@ -250,6 +250,8 @@ void main() {
     float sh = bcShadow(vWp, uWrap > 0.0 ? normalize(N + uSunDir * uWrap) : N);
   #endif
   float sky = bcProbe(vWp);
+  // no sun underground, whatever the shadow maps think
+  sh *= smoothstep(0.0, 0.03, sky);
   // objects keep more of their own hue than the rock does: pull the key
   // light a third of the way to white so cloth and skin don't all go amber
   vec3 sunC = mix(uSunCol, vec3(dot(uSunCol, vec3(0.3, 0.5, 0.2))), 0.34) * 0.86;

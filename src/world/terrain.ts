@@ -173,6 +173,7 @@ void main() {
   sand = mix(sand, mix(sand, rock, 0.55) , (1.0 - smoothstep(0.82, 0.97, N.y)) * step(wp.y, 60.0));
   vec3 alb = mix(rock, sand, flatness);
   float gloss = 0.0;
+  float silver = 0.0;
 
   // --- roads and trails: packed, paler, scuffed by wheels and hooves
   vec4 rd = texture2D(tRoads, wp.xz / 500.0);
@@ -191,11 +192,17 @@ void main() {
   } else if (vMat < 2.5 && vMat > 1.5) {     // railroad tunnel: sooty rock
     alb = mix(rock * vec3(0.42, 0.4, 0.42), srgb(92.0, 74.0, 62.0) * (0.8 + 0.3 * nGrain), flatness);
   } else if (vMat < 3.5 && vMat > 2.5) {     // mine workings
-    alb = mix(rock * vec3(0.62, 0.56, 0.56), srgb(120.0, 96.0, 78.0) * (0.8 + 0.3 * nGrain), flatness);
+    // country rock gone grey-brown away from the sun, so lamplight reads warm on it
+    vec3 mrock = mix(rock, vec3(dot(rock, vec3(0.3, 0.5, 0.2))), 0.5) * vec3(0.6, 0.54, 0.52);
+    alb = mix(mrock, srgb(104.0, 86.0, 72.0) * (0.75 + 0.35 * nGrain), flatness);
   } else if (vMat < 4.5 && vMat > 3.5) {     // raw silver
-    float vein = smoothstep(0.35, 0.7, texture2D(tNoise, cliffUv / 9.0).g);
-    alb = mix(srgb(96.0, 92.0, 104.0), srgb(214.0, 222.0, 236.0), vein);
-    gloss = 0.35 + 0.6 * vein;
+    // thin veins that wander through dark rock, and here and there a boss of it
+    float v1 = texture2D(tNoise, cliffUv / 13.0 + wp.zx / 31.0).g;
+    float v2 = texture2D(tNoise, wp.xz / 9.0 + wp.y / 6.0).r;
+    silver = max(smoothstep(0.05, 0.012, abs(v1 - 0.5)), smoothstep(0.7, 0.8, v2) * 0.85);
+    silver *= 0.75 + 0.5 * nFine;
+    alb = mix(srgb(62.0, 58.0, 72.0) * (0.8 + 0.3 * nGrain), srgb(208.0, 216.0, 236.0), silver);
+    gloss = 0.2 + 0.75 * silver;
   }
   // --- the river: wet silt and stones below the waterline, damp banks above it
   if (vMat < 1.5 || vMat > 4.5) {
@@ -208,6 +215,8 @@ void main() {
   // --- light
   float ndl = max(dot(N, uSunDir), 0.0);
   float sh = bcShadow(wp, N);
+  // no sun underground, whatever the shadow maps think (it comes back at the adit mouths)
+  if (vMat > 1.5 && vMat < 4.5) sh *= smoothstep(0.0, 0.06, vSky);
   float ao = vAo;
   vec3 col = alb * (uSunCol * ndl * sh * (0.55 + 0.45 * ao) + bcAmbient(N, vSky, ao) + bcPointLights(wp, N));
 
@@ -221,6 +230,8 @@ void main() {
     col += bcPointLights(wp, N) * tw * gloss * 3.0;
     col += bcSky(reflect(-V, N)) * gloss * 0.18 * vSky;
   }
+  // raw silver holds a little cold light of its own: the lode is never black
+  col += srgb(150.0, 175.0, 230.0) * silver * 0.05;
   gl_FragColor = vec4(col, 1.0);
 }`;
 

@@ -5,6 +5,7 @@
 // [0,500]^3. Mesa tops sit at y ~ 250, the canyon floor at y ~ 18, the river
 // at y ~ 8, the high rim and spires climb to ~490.
 
+import { CHAMBERS, GALLERIES, SHAFTS } from './mines';
 import { Path, sampleSpline, type P3 } from './spline';
 
 export const ZONE = 500;
@@ -285,6 +286,10 @@ export function worldOps(): Op[] {
   ops.push({ kind: 'tube', pts: grade, w: 7.5, h: 8.6, fill: 5, arch: true, mat: MAT.TUNNEL });
   // The coach road: off the lip of Stagecoach Draw, along the wall, onto the Perdition bench.
   ops.push(tube([[217, 131.5, 214], [210, 127, 232], [206, 123.6, 250], [203, 123, 264]], 6.5, 6.5, MAT.DIRT, { fill: 6 }));
+  // The mines: shafts, levels, winzes, caverns.
+  for (const s of SHAFTS) ops.push({ kind: 'shaft', x: s.x, z: s.z, y0: s.stops[0]!, y1: s.open ? s.stops[s.stops.length - 1]! + 3 : s.stops[s.stops.length - 1]! + 6, r: s.r, mat: MAT.MINE });
+  for (const c of CHAMBERS) ops.push({ kind: 'cavern', c: c.c, r: c.r, floorY: c.floorY, noise: c.noise, mat: c.silver ? MAT.SILVER : MAT.MINE });
+  for (const g of GALLERIES) ops.push(tube(g.pts, g.w, g.h, MAT.MINE));
   _ops = ops;
   return ops;
 }
