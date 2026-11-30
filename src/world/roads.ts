@@ -145,6 +145,8 @@ export const PADS_WORN: { x: number; z: number; r: number; wear: number }[] = [
   // the Longrope's two heads
   { x: 375.5, z: 77, r: 7, wear: 0.4 },
   { x: 437.6, z: 228.5, r: 4.5, wear: 0.4 },
+  // the Hollis yard
+  { x: 295, z: 430, r: 10, wear: 0.4 },
   // the Lazy K yard, and the ground round the Rim Race arch
   { x: 438, z: 244, r: 26, wear: 0.45 },
   { x: 412, z: 263, r: 9, wear: 0.4 },

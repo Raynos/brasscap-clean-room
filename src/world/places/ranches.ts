@@ -2793,7 +2793,268 @@ function buildPruitt(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 161.2, z: 78.9, r: 2.6 });
 }
 
+// ====================================================================== the Hollis homestead
+
+/** An apple tree in fruit: a forked trunk and three clumps. */
+function appleTree(m: MeshBuilder, seed: number, s = 1): void {
+  const r = new Rng(seed * 131 + 7);
+  const bark: Col = 0x5a4636;
+  m.rod([0, -0.2, 0], [0.1 * s, 1.3 * s, 0.05], 0.14 * s, 0.1 * s, 5, bark, 0);
+  for (const [x, y, z, q] of [
+    [-0.6, 2.2, 0.2, 0.95],
+    [0.65, 2.45, -0.3, 1.0],
+    [0.1, 2.95, 0.45, 0.8],
+  ] as [number, number, number, number][]) {
+    m.rod([0.1 * s, 1.25 * s, 0.05], [x * s * 0.8, (y - 0.3) * s, z * s * 0.8], 0.07 * s, 0.04 * s, 4, bark, 0);
+    m.blob(x * s, y * s, z * s, q * s, q * 0.72 * s, q * 0.95 * s, 6, 3, shade(0x5d7a3c, 0.82 + 0.3 * r.next()), 0);
+    for (let k = 0; k < 5; k++) {
+      const a = r.next() * Math.PI * 2;
+      m.blob(x * s + Math.cos(a) * q * s * 0.86, y * s - q * 0.3 * s + (r.next() - 0.5) * 0.5 * s, z * s + Math.sin(a) * q * s * 0.82, 0.075, 0.075, 0.075, 4, 2, k % 3 ? 0xb8402a : 0xc9a03a, 0.3);
+    }
+  }
+}
+
+/**
+ * The Hollis place on the High Rim: a whitewashed cabin with Ruth's blue door,
+ * up on a stone base where the ground falls away, the storm cellar the family
+ * went down into, the orchard, the windmill, and the Tin Hand's leavings in
+ * the yard.
+ */
+function buildHollis(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  const HX = 295.5;
+  const HZ = 424;
+  const YAW = -0.87; // the porch looks south-west down the slope
+  const FL = 1.15;
+  const Wd = 7.2;
+  const Dp = 5.2;
+  const PD = 2.0;
+  const BLUE: Col = 0x3d6a92;
+  const WHITE: Col = 0xd6ccb2;
+  const c = Math.cos(YAW);
+  const s = Math.sin(YAW);
+  const at = (lx: number, lz: number): [number, number] => [HX + lx * c + lz * s, HZ - lx * s + lz * c];
+  const gy = g.heightAt(HX, HZ);
+  house(d, HX, HZ, YAW, {
+    w: Wd,
+    dep: Dp,
+    h: FL + 2.55,
+    fl: FL,
+    pitch: 0.55,
+    style: 'clap',
+    wall: WHITE,
+    trim: shade(BLUE, 0.8),
+    roof: SHINGLE,
+    door: BLUE,
+    porch: PD,
+    porchH: 2.25,
+    rail: true,
+    steps: [-0.9],
+    front: [
+      { u: -0.9, k: 'door', w: 0.95 },
+      { u: 1.7, k: 'win', lit: 2, w: 1.0 },
+    ],
+    left: [{ u: 0.2, k: 'win', lit: 1, w: 0.9 }],
+    back: [{ u: -1.6, k: 'win', lit: 0, w: 0.9 }],
+  });
+  d.place(
+    HX,
+    HZ,
+    YAW,
+    (m) => {
+      // the stone base: three courses under the walls and the porch
+      const course = (x0: number, z0: number, x1: number, z1: number, seed: number): void => {
+        const len = Math.hypot(x1 - x0, z1 - z0);
+        const n = Math.round(len / 0.85);
+        const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
+        const r = new Rng(seed);
+        for (let row = 0; row < 3; row++) {
+          const h = (FL + 0.9) / 3;
+          for (let k = 0; k < n; k++) {
+            const t = (k + 0.5 + (row % 2 ? 0.25 : -0.25) * (k > 0 && k < n - 1 ? 1 : 0)) / n;
+            m.box(x0 + (x1 - x0) * t, -0.9 + (row + 0.5) * h, z0 + (z1 - z0) * t, alongX ? len / n - 0.04 : 0.46, h - 0.04, alongX ? 0.46 : len / n - 0.04, shade(STONE, 0.72 + 0.4 * r.next()), 0);
+          }
+        }
+      };
+      const hw = Wd / 2 - 0.1;
+      course(-hw, -Dp + 0.1, hw, -Dp + 0.1, 11);
+      course(hw, -Dp + 0.1, hw, PD - 0.15, 12);
+      course(hw, PD - 0.15, -hw, PD - 0.15, 13);
+      course(-hw, PD - 0.15, -hw, -Dp + 0.1, 14);
+      // a boarded landing over the step, and what is on the porch
+      m.box(-0.9, FL - 0.03, PD + 0.24, 1.9, 0.06, 0.52, vary(WOOD.grey, 0.8, 0.15), 0);
+      lantern(d, m, 0.3, FL + 2.0, PD - 0.3, true, 12);
+      rockingChair(m, 2.3, FL, 0.9, -0.5);
+      // a chair kicked over, a rifle by the door, bottles along the rail: the Tin Hand have the house
+      m.push().translate(0.6, FL + 0.22, 1.2).rotate(1.5, 0.6, 0);
+      m.box(0, 0.44, 0, 0.42, 0.04, 0.42, WOOD.tan, 0);
+      for (const sx of [-0.18, 0.18]) for (const sz of [-0.18, 0.18]) m.box(sx, sz < 0 ? 0.5 : 0.22, sz, 0.04, sz < 0 ? 1.0 : 0.44, 0.04, WOOD.dark, 0);
+      m.pop();
+      m.rod([-1.6, FL, 0.12], [-1.55, FL + 1.25, 0.05], 0.022, 0.018, 4, 0x2c201a, 0.3);
+      for (let k = 0; k < 5; k++) m.cyl(1.0 + k * 0.42, FL + 1.02, FL + 1.26, PD - 0.14, 0.04, 0.03, 5, k % 2 ? 0x4a5a3a : 0x6a4a2a, 0.7);
+      // a board swing on the porch beam for the children
+      for (const sx of [-0.28, 0.28]) m.rod([-2.6 + sx, FL + 2.2, PD - 0.5], [-2.6 + sx, FL + 0.55, PD - 0.5], 0.012, 0.012, 3, ROPE, 0);
+      m.box(-2.6, FL + 0.53, PD - 0.5, 0.7, 0.04, 0.22, WOOD.tan, 0);
+    },
+    gy,
+  );
+  d.solid(HX, HZ, YAW, gy, -0.9, FL - 0.1, PD + 0.24, 0.95, 0.1, 0.26);
+  {
+    const [sx, sz] = at(-0.9, PD + 0.5);
+    stairs(d, sx, sz, YAW, gy + FL, 1.8, 10);
+    const [kx, kz] = at(0, -1.2);
+    keep.push({ x: kx, z: kz, r: 0, hx: Wd / 2 + 1.2, hz: Dp / 2 + 2.6, yaw: YAW });
+    const [cx, cz] = at(Wd / 2, -2.6);
+    stoneChimney(d, cx, cz, YAW + Math.PI / 2, { shoulder: FL + 2.3, top: FL + 5.4, smoke: false });
+  }
+  // the woodpile and the block against the north-west wall
+  {
+    const [wx, wz] = at(-Wd / 2 - 0.55, -2.4);
+    d.place(wx, wz, YAW + Math.PI / 2, (m) => woodpile(m, 2.8, 4));
+    d.solid(wx, wz, YAW + Math.PI / 2, g.heightAt(wx, wz), 0, 0.5, 0, 1.4, 0.5, 0.3);
+    const [bx, bz] = at(-Wd / 2 - 2.4, 0.4);
+    d.place(bx, bz, 0, (m) => choppingBlock(m, 0, 0));
+    d.post(bx, g.heightAt(bx, bz), bz, 0.3, 0.5);
+  }
+
+  // ------------------------------------------------ the storm cellar: the door faces the yard, shut from inside
+  const CX = 306.7;
+  const CZ = 430.0;
+  rootCellar(d, CX, CZ, W, { len: 5.2, door: shade(BLUE, 0.75), lit: false });
+  d.place(CX, CZ, W, (m) => {
+    // scratches of light under the door, a lantern left cold on its hook, a doll dropped on the way down
+    m.box(0, 0.05, 0.3, 0.9, 0.02, 0.05, GLASS_DIM, 0);
+    m.blob(0.9, 0.08, 1.3, 0.07, 0.07, 0.07, 5, 2, 0xd8b890, 0);
+    m.box(0.9, 0.05, 1.12, 0.12, 0.06, 0.26, 0x9a3a3a, 0);
+    // the Tin Hand tried the door: a pry bar, an axe sunk in the frame
+    m.rod([-0.8, 0.03, 0.9], [-0.1, 0.06, 1.5], 0.018, 0.018, 4, IRON, 0.6);
+    m.rod([0.55, 1.0, 0.3], [0.9, 1.5, 0.75], 0.022, 0.022, 4, WOOD.tan, 0);
+    m.box(0.55, 1.0, 0.28, 0.05, 0.2, 0.14, IRON, 0.6);
+  });
+  keep.push({ x: CX + 2.6, z: CZ, r: 4.2 });
+
+  // ------------------------------------------------ the orchard: nine trees in a paling, the gate left open
+  const trees: [number, number, number][] = [];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) trees.push([301.1 + i * 2.5 + (j % 2) * 0.2, 435.1 + j * 2.5 + (i % 2) * 0.15, 0.82 + ((i * 3 + j * 5) % 4) * 0.07]);
+  trees.forEach(([x, z, sc], k) => {
+    if (k === 4) {
+      // one cut down for firewood by the visitors
+      d.place(x, z, 0.7, (m) => {
+        m.cyl(0, -0.1, 0.35, 0, 0.15, 0.13, 6, 0x5a4636, 0);
+        m.cyl(0, 0.35, 0.36, 0, 0.13, 0.13, 6, 0xc9b088, 0);
+        m.rod([0.3, 0.12, 0.2], [1.9, 0.2, 0.9], 0.1, 0.06, 5, 0x5a4636, 0);
+        m.blob(2.2, 0.4, 1.0, 0.7, 0.4, 0.6, 6, 3, shade(0x5d7a3c, 0.7), 0);
+      });
+      return;
+    }
+    d.place(x, z, k * 1.7, (m) => appleTree(m, k + 1, sc));
+    d.post(x, g.heightAt(x, z), z, 0.16, 1.4);
+  });
+  paling(
+    d,
+    [
+      [301.5, 433.5],
+      [307.4, 433.5],
+      [307.4, 441.4],
+      [299.5, 441.4],
+      [299.5, 433.5],
+      [300.0, 433.5],
+    ],
+    1.2,
+    [],
+    WHITE,
+  );
+  d.place(303.4, 436.4, 0.4, (m) => {
+    // the picking ladder, baskets, windfalls
+    for (const sx of [-0.22, 0.22]) m.rod([sx, 0, 0.9], [sx * 0.7, 2.5, 0], 0.03, 0.03, 4, WOOD.grey, 0);
+    for (let k = 1; k < 8; k++) m.rod([-0.22 + k * 0.008, k * 0.31, 0.9 - k * 0.112], [0.22 - k * 0.008, k * 0.31, 0.9 - k * 0.112], 0.018, 0.018, 3, WOOD.tan, 0);
+    for (const [bx, bz, full] of [
+      [0.9, 1.4, true],
+      [1.5, 1.1, false],
+      [-1.6, 2.6, true],
+    ] as [number, number, boolean][]) {
+      m.cyl(bx, 0, 0.3, bz, 0.2, 0.27, 8, 0xa88a58, 0);
+      if (full) for (let k = 0; k < 6; k++) m.blob(bx + Math.cos(k) * 0.12, 0.31, bz + Math.sin(k) * 0.12, 0.07, 0.07, 0.07, 4, 2, k % 3 ? 0xb8402a : 0xc9a03a, 0.3);
+    }
+    const r = new Rng(77);
+    for (let k = 0; k < 16; k++) m.blob(-2.2 + r.next() * 5.5, 0.05, -1.4 + r.next() * 5.4, 0.065, 0.06, 0.065, 4, 2, k % 3 ? 0xa8382a : 0xb89a3a, 0.2);
+  });
+  keep.push({ x: 303.4, z: 437.4, r: 0, hx: 4.4, hz: 4.4, yaw: 0 });
+
+  // ------------------------------------------------ the windmill and its tank above the house
+  ranchWindmill(d, 289.5, 416.5, 0.5, 9.5);
+  d.place(292.1, 418.0, 0, (m) => stockTank(m, 1.25, 0.75));
+  d.post(292.1, g.heightAt(292.1, 418.0), 418.0, 1.3, 0.8);
+  keep.push({ x: 290.5, z: 417.2, r: 4.4 });
+
+  // ------------------------------------------------ the barn: a tin-roofed shed, the cow gone, the Tin Hand's horses' rail
+  shed(d, 284.5, 427.4, E, { w: 6.2, dep: 4.4, hf: 3.3, hb: 2.5, wall: 0x8a4a34, front: 'door', doorU: -1.2 });
+  d.place(284.5, 427.4, E, (m) => {
+    lantern(d, m, 1.6, 2.5, 0.3, true, 10);
+    m.box(1.6, 2.72, 0.16, 0.05, 0.05, 0.34, IRON, 0.4);
+    hayBale(m, 2.2, 0, 1.2, 0.3);
+    hayBale(m, 2.4, 0.42, 1.25, 0.1);
+    hayBale(m, 1.2, 0, 1.6, -0.5);
+    m.push().translate(-2.4, 0, 1.2).rotate(0, 0.4, 0);
+    hayStack(m, 1.1, 1.5);
+    m.pop();
+    // a pitchfork, a milk pail, a feed sack
+    m.rod([0.3, 0, 0.3], [0.2, 1.7, 0.06], 0.02, 0.018, 4, WOOD.tan, 0);
+    m.cyl(-0.6, 0, 0.3, 0.6, 0.14, 0.17, 7, TIN, 0.6);
+    sack(m, -0.2, 0, 0.9, 0.4);
+  });
+  d.solid(284.5, 427.4, E, g.heightAt(284.5, 427.4), 2.0, 0.45, 1.3, 1.0, 0.45, 0.5);
+  d.post(284.5 + 1.2, g.heightAt(285.7, 429.8), 427.4 + 2.4, 1.0, 1.4);
+  keep.push({ x: 283.4, z: 427.4, r: 0, hx: 4.4, hz: 4.6, yaw: 0 });
+  d.place(289.2, 432.4, 1.9, (m) => {
+    hitchingPost(m, 0, 0, 0, 3.0);
+    trough(m, 0.2, 1.1, 0.05);
+    saddle(m, -0.8, 1.02, 0, 0.2, 0x4f6478);
+  });
+  d.solid(289.2, 432.4, 1.9, g.heightAt(289.2, 432.4), 0, 0.6, 0, 1.6, 0.6, 0.1);
+  d.solid(289.2, 432.4, 1.9, g.heightAt(289.2, 432.4), 0.2, 0.3, 1.1, 1.1, 0.4, 0.38);
+
+  // ------------------------------------------------ the yard: wash still on the line, a cold fire where the gang cooked Ruth's hens
+  d.place(293.0, 431.6, 0.9, (m) => washLine(m, 6.2, 0.0));
+  d.post(293.0 + Math.sin(0.9 + Math.PI / 2) * 3.1, g.heightAt(295, 430), 431.6 + Math.cos(0.9 + Math.PI / 2) * 3.1, 0.08, 2);
+  d.place(297.8, 428.6, 0, (m) => {
+    for (let k = 0; k < 8; k++) m.blob(Math.cos(k * 0.79) * 0.5, 0.07, Math.sin(k * 0.79) * 0.5, 0.17, 0.12, 0.15, 5, 2, shade(STONE, 0.6 + 0.3 * (k % 2)), 0);
+    m.blob(0, 0.05, 0, 0.36, 0.06, 0.36, 7, 2, 0x2a2420, 0);
+    for (let k = 0; k < 3; k++) m.rod([Math.cos(k * 2.1) * 0.3, 0.06, Math.sin(k * 2.1) * 0.3], [-Math.cos(k * 2.1) * 0.25, 0.14, -Math.sin(k * 2.1) * 0.25], 0.05, 0.04, 4, 0x1c1714, 0);
+    // feathers, bottles, a pair of upturned crates
+    for (let k = 0; k < 9; k++) m.box(0.9 + Math.cos(k * 1.9) * 0.6, 0.015, 0.4 + Math.sin(k * 2.3) * 0.7, 0.1, 0.004, 0.04, 0xe8e0d0, 0);
+    for (let k = 0; k < 4; k++) m.cyl(-0.9 + k * 0.16, 0, 0.24, 0.8 + (k % 2) * 0.2, 0.04, 0.03, 5, k % 2 ? 0x4a5a3a : 0x6a4a2a, 0.7);
+    crate(m, -1.3, -0.5, 0, 0.55, 0.4);
+    crate(m, 1.4, -0.9, 0, 0.5, -0.3);
+  });
+  keep.push({ x: 297.8, z: 428.6, r: 2.2 });
+  // the hen run by the barn, door torn off, empty
+  paling(
+    d,
+    [
+      [287.6, 421.6],
+      [283.2, 421.6],
+      [283.2, 418.4],
+      [287.6, 418.4],
+      [287.6, 420.4],
+    ],
+    1.3,
+    [],
+    WOOD.grey,
+  );
+  d.place(284.4, 419.6, 0.2, (m) => henHouse(m));
+  d.solid(284.4, 419.6, 0.2, g.heightAt(284.4, 419.6), 0, 0.6, 0, 0.8, 0.7, 0.6);
+  keep.push({ x: 285.4, z: 420, r: 3 });
+
+  // ------------------------------------------------ the gate on the track up from the rim, and the fence either side
+  ranchGate(d, 291, 440.2, -Math.PI / 4, 'Hollis', 'Apples · Cider · Eggs');
+  poleFence(d, posts([[288.4, 437.6], [284.6, 434.6], [280.4, 432.4]], 2.5), { rails: [0.5, 1.0], postH: 1.35 });
+  poleFence(d, posts([[293.6, 442.8], [296.8, 444.2]], 2.5), { rails: [0.5, 1.0], postH: 1.35 });
+  keep.push({ x: 291, z: 440.2, r: 4.2 });
+}
+
 export function buildRanches(d: Dresser, keep: KeepOut[]): void {
+  buildHollis(d, keep);
   rg = new Rng(1873);
   buildLazyK(d, keep);
   buildRimRace(d, keep);
