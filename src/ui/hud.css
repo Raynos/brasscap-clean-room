@@ -993,15 +993,22 @@
 }
 
 /* ------------------------------------------------------------ boss bar */
+/* portrait: under the player's own bar, clear of the minimap and its label */
 .bossbar {
   position: absolute;
-  left: 50%;
-  top: calc(118px + var(--st));
-  width: min(78vw, 520px);
-  transform: translateX(-50%);
-  text-align: center;
+  left: calc(14px + var(--sl, 0px));
+  top: calc(46px + var(--st));
+  width: calc(100vw - 124px);
+  text-align: left;
   opacity: 0;
   transition: opacity 0.4s;
+  pointer-events: none;
+}
+#ui.landscape .bossbar,
+#ui.desktop .bossbar {
+  left: 50%;
+  transform: translateX(-50%);
+  text-align: center;
 }
 #ui.landscape .bossbar {
   top: calc(14px + var(--st));
@@ -1009,6 +1016,7 @@
 }
 #ui.desktop .bossbar {
   top: 64px;
+  width: min(78vw, 520px);
 }
 .bossbar.on {
   opacity: 1;

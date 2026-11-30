@@ -19,14 +19,14 @@ import { ADOBE, BONE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L,
 /** Where things stand on the top (world x, z). Game code reads this for the boss, spawns and posts. */
 export const MISSION_TOP = {
   /** Inside faces of the nave walls. */
-  nave: { x0: 80, x1: 100, z0: 215, z1: 223.4 },
+  nave: { x0: 86, x1: 102, z0: 215, z1: 223.4 },
   /** The great door, in the west front. */
-  door: { x: 79.5, z: 219.2 },
+  door: { x: 85.5, z: 219.2 },
   /** The sanctuary step and the altar on it. */
-  altar: { x: 98.2, z: 219.2 },
-  tower: { x: 104.2, z: 219.2, half: 3.2 },
+  altar: { x: 100.2, z: 219.2 },
+  tower: { x: 106.2, z: 219.2, half: 3.2 },
   /** The atrium cross, west of the door. */
-  cross: { x: 71.5, z: 219.2 },
+  cross: { x: 78.6, z: 219.2 },
   /** Cloister garth. */
   garth: { x0: 84.5, x1: 98.5, z0: 228.5, z1: 247 },
 } as const;
@@ -213,12 +213,12 @@ function church(d: Dresser, y: number): void {
 
   // ---- the long walls: the north one stands nearly whole, the south has come down in the middle
   const north = (u: number): number => 5.9 + 0.5 * Math.sin(u * 0.9) + (u > 3 && u < 7.5 ? -2.4 * Math.sin(((u - 3) / 4.5) * Math.PI) : 0);
-  const south = (u: number): number => (u > 7.2 && u < 12.6 ? 0.9 + 0.7 * hash1(Math.floor(u / 0.8) * 3.3) : 5.4 - 0.9 * Math.exp(-((u - 7.2) ** 2) / 6) - 1.2 * Math.exp(-((u - 12.6) ** 2) / 6) + 0.3 * Math.sin(u * 1.7));
+  const south = (u: number): number => (u > 6.2 && u < 10.8 ? 0.9 + 0.7 * hash1(Math.floor(u / 0.8) * 3.3) : 5.4 - 0.9 * Math.exp(-((u - 6.2) ** 2) / 6) - 1.2 * Math.exp(-((u - 10.8) ** 2) / 6) + 0.3 * Math.sin(u * 1.7));
   const windows = (us: number[]): Opening[] => us.map((u) => ({ u0: u - 0.65, u1: u + 0.65, y0: 2.4, y1: 4.6 }));
-  wall(d, N.x0 - WALL, N.z0 - WALL / 2, N.x1 + WALL, N.z0 - WALL / 2, y, north, windows([5.2, 11.2, 17.2]), WALL, 1);
-  wall(d, N.x0 - WALL, N.z1 + WALL / 2, N.x1 + WALL, N.z1 + WALL / 2, y, south, windows([4.4, 16.4]), WALL, 2);
-  for (const u of [2.2, 8.2, 14.2, 19.6]) buttress(d, N.x0 + u, N.z0 - WALL, Math.PI, y, 4.6);
-  for (const u of [1.6, 14.4, 19.6]) buttress(d, N.x0 + u, N.z1 + WALL, 0, y, 4.2);
+  wall(d, N.x0 - WALL, N.z0 - WALL / 2, N.x1 + WALL, N.z0 - WALL / 2, y, north, windows([4.4, 9.4, 14.4]), WALL, 1);
+  wall(d, N.x0 - WALL, N.z1 + WALL / 2, N.x1 + WALL, N.z1 + WALL / 2, y, south, windows([3.6, 14.2]), WALL, 2);
+  for (const u of [1.8, 6.9, 11.9, 15.6]) buttress(d, N.x0 + u, N.z0 - WALL, Math.PI, y, 4.6);
+  for (const u of [1.2, 12.4, 15.6]) buttress(d, N.x0 + u, N.z1 + WALL, 0, y, 4.2);
 
   // ---- the east wall, behind the altar: whole, with the tower built against its back
   wall(d, N.x1 + WALL / 2, N.z0 - WALL, N.x1 + WALL / 2, N.z1 + WALL, y, (u) => 7.6 + 1.6 * Math.max(0, 1 - Math.abs(u - 5.1) / 4.2), [], WALL, 3);
@@ -316,11 +316,11 @@ function church(d: Dresser, y: number): void {
       for (let i = 0; i < 5; i++) m.box(len - 3.6 + i * 0.6, 6.02, -1.3, 0.56, 0.08, 3.6, shade(TILE, 0.85 + 0.25 * hash1(i * 6.1)), 0);
       // fallen: charred beams across the floor, at the sides, never in the middle
       m.rod([4.5, 0.14, -half + 0.9], [8.6, 0.16, -half + 1.7], 0.14, 0.12, 6, SOOT, 0);
-      m.rod([10.5, 0.14, half - 0.7], [14.4, 1.5, half - 0.5], 0.13, 0.12, 6, SOOT, 0);
+      m.rod([8.2, 0.14, half - 0.7], [11.4, 1.3, half - 0.5], 0.13, 0.12, 6, SOOT, 0);
       m.rod([2.2, 0.14, half - 1.5], [5.0, 0.14, half - 0.6], 0.12, 0.11, 6, shade(TIMBER, 0.7), 0);
       // rubble where the south wall came down
       for (let i = 0; i < 16; i++) {
-        const rx = 7.4 + 5.2 * hash1(i * 2.7);
+        const rx = 6.2 + 4.4 * hash1(i * 2.7);
         const rz = half - 0.4 - 1.5 * hash1(i * 5.9) ** 2;
         const s = 0.2 + 0.32 * hash1(i * 9.3);
         m.push().translate(rx, s * 0.4, rz).rotate(hash1(i) * 2, hash1(i * 3) * 6, 0);
@@ -332,16 +332,16 @@ function church(d: Dresser, y: number): void {
   );
 
   // ---- the floor: flags, some heaved, a long ox-blood runner up the aisle
-  for (let ix = 0; ix < 20; ix++) {
+  for (let ix = 0; ix < len; ix++) {
     for (let iz = 0; iz < 8; iz++) {
       const k = hash1(ix * 7.3 + iz * 13.1);
       if (k < 0.12) continue;
       d.put('mission_flag', N.x0 + 0.5 + ix * 1.0, y + 0.012 + (k > 0.94 ? 0.05 : 0), N.z0 + 0.55 + iz * 1.04, (k > 0.94 ? 0.2 : 0) + (k - 0.5) * 0.04, 1, 0.8 + 0.3 * k, 1, k > 0.94 ? 0.05 : 0);
     }
   }
-  d.place(N.x0 + 9.5, cz, 0, (m) => {
-    m.box(0, 0.05, 0, 15, 0.03, 1.5, CLOTH, 0);
-    for (const s of [-1, 1]) m.box(0, 0.055, s * 0.68, 15, 0.03, 0.1, BRASS, 0.2);
+  d.place(N.x0 + 6.2, cz, 0, (m) => {
+    m.box(0, 0.05, 0, 11.4, 0.03, 1.5, CLOTH, 0);
+    for (const s of [-1, 1]) m.box(0, 0.055, s * 0.68, 11.4, 0.03, 0.1, BRASS, 0.2);
   }, y);
 
   // ---- pews pushed to the walls: cover at the sides, the middle left to fight in
@@ -351,21 +351,21 @@ function church(d: Dresser, y: number): void {
     0,
     (m) => {
       const zs = (N.z1 - N.z0) / 2 - 0.75;
-      pew(m, 3.2, -zs, 0);
-      pew(m, 6.6, -zs + 0.1, 0.06);
-      pew(m, 12.6, -zs, -0.05);
-      pew(m, 3.6, zs, Math.PI);
-      pew(m, 14.6, zs - 0.1, Math.PI + 0.08, true);
-      pew(m, 10.2, -zs + 0.9, 0.6, true);
+      pew(m, 2.6, -zs, 0);
+      pew(m, 5.6, -zs + 0.1, 0.06);
+      pew(m, 9.8, -zs, -0.05);
+      pew(m, 3.0, zs, Math.PI);
+      pew(m, 10.4, zs - 0.4, Math.PI + 0.3, true);
+      pew(m, 7.6, -zs + 0.9, 0.6, true);
     },
     y,
   );
   const zs = (N.z1 - N.z0) / 2 - 0.75;
   for (const [px, pz] of [
-    [3.2, -zs],
-    [6.6, -zs],
-    [12.6, -zs],
-    [3.6, zs],
+    [2.6, -zs],
+    [5.6, -zs],
+    [9.8, -zs],
+    [3.0, zs],
   ] as const)
     d.solid(N.x0 + px, cz + pz, 0, y, 0, 0.45, 0, 1.25, 0.45, 0.28);
 
@@ -421,8 +421,8 @@ function church(d: Dresser, y: number): void {
   d.solid(N.x1, cz, 0, y, -1.8, 0.18, 0, 1.8, 0.18, (N.z1 - N.z0) / 2);
   d.solid(A.x, A.z, 0, y, 0, 0.9, 0, 0.55, 0.55, 1.5);
   d.lamps.push({ pos: new THREE.Vector3(A.x - 0.9, y + 2.4, A.z), color: 0xffb468, radius: 15, flicker: 0.15 });
-  brazier(d, N.x0 + 6.2, N.z0 + 1.1, y, 11);
-  brazier(d, N.x0 + 13.4, N.z1 - 1.1, y, 11);
+  brazier(d, N.x0 + 4.1, N.z0 + 1.0, y, 11);
+  brazier(d, N.x0 + 11.2, N.z1 - 1.0, y, 11);
 }
 
 // ====================================================================== the bell tower
@@ -553,9 +553,9 @@ function atrium(d: Dresser, y: number): void {
   d.lamps.push({ pos: new THREE.Vector3(fx, y + 1.1, fz), color: TORCH, radius: 16, flicker: 0.35 });
   d.post(fx, y, fz, 0.8, 0.3);
 
-  bellTree(d, 67.4, 214.0, 0.6, y);
-  bellTree(d, 68.0, 224.6, -0.5, y);
-  bellTree(d, 76.2, 212.6, 2.4, y);
+  bellTree(d, 81.6, 213.8, 0.9, y);
+  bellTree(d, 75.4, 223.4, -0.5, y);
+  bellTree(d, 70.2, 231.2, 2.0, y);
 }
 
 // ====================================================================== the cloister

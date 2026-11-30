@@ -220,7 +220,8 @@ const ELITES: EnemyDef[] = [
 
 const BOSSES: EnemyDef[] = [
   boss('boss_deacon', 'The Deacon', 'humanoid', '7-9', {
-    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 35, dmgMult: 1.4, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9,
+    // he lets you come up the aisle: the fight starts in the nave, not at the top of the stair
+    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 35, dmgMult: 1.4, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9, sight: 15,
   }),
   boss('boss_bess', 'Boiler Bess Maddox', 'humanoid', '10-12', {
     title: 'Wanted', weapon: 'maul', scale: 1.3, hpMult: 40, dmgMult: 1.8, range: 3, attackEvery: 1.8, speed: 4.5, xpMult: 10,

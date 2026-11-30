@@ -28,11 +28,11 @@ export const MISSION_SPAWNS: SpawnDef[] = [
   // the Cistern: where they sleep
   ...band('mission.cistern', ACO, [[87.6, 325.6, 247.4, 1.2], [96.6, 325.6, 247.2, -1.2], [92.0, 325.6, 249.8, 3.1]], FLOCK),
   // on top: round the cloister brazier, and round the fire in the atrium
-  ...band('mission.cloister', ACO, [[94.4, 336.1, 235.2, -1.9], [90.2, 336.1, 236.6, 2.4], [93.0, 336.1, 231.6, -0.3]], FLOCK),
-  ...band('mission.atrium', ACO, [[70.2, 336.1, 228.2, 2.0], [74.2, 336.1, 229.0, -2.2], [73.4, 336.1, 224.6, -0.4]], FLOCK),
+  ...band('mission.cloister', ACO, [[95.6, 336.1, 242.6, -1.9], [93.2, 336.1, 245.0, 2.4]], FLOCK),
+  ...band('mission.atrium', ACO, [[70.6, 336.1, 228.2, 2.0], [74.0, 336.1, 228.8, -2.2]], FLOCK),
   // the nave: the Deacon before the altar, two of his own in the pews
-  ...band('mission.nave', ACO, [[88.6, 336.1, 216.6, -1.57], [88.6, 336.1, 221.8, -1.57]], FLOCK),
-  { id: 'mission.deacon', def: 'boss_deacon', x: 95.2, z: 219.2, y: 336.4, yaw: -Math.PI / 2, camp: 'mission.nave', respawn: 0, unlessFlag: 'mission:bell_silenced' },
+  ...band('mission.nave', ACO, [[94.0, 336.1, 216.4, -1.57], [94.0, 336.1, 222.0, -1.57]], FLOCK),
+  { id: 'mission.deacon', def: 'boss_deacon', x: 96.8, z: 219.2, y: 336.1, yaw: -Math.PI / 2, camp: 'mission.nave', respawn: 0, unlessFlag: 'mission:bell_silenced' },
 ];
 
 export const DUNGEON_SPAWNS: SpawnDef[] = [...MISSION_SPAWNS];
