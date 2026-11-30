@@ -9,6 +9,7 @@ import { HumanAnim, type Carry } from '../chars/humanAnim';
 import { castsDynamic } from '../render/shadows';
 import { buildWeapon } from '../chars/weapons';
 import type { WeaponClass } from '../game/defs';
+import { buildCreature, type Creature, type CreatureAct } from '../chars/creatures';
 
 async function boot() {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -74,7 +75,37 @@ async function boot() {
     state.y = terrain.heightAt(state.x, state.z) + Number(q.get('eye') ?? 1.5);
   }
 
-  const dbg = { gfx, terrain, state, THREE, frames: 0, ms: 0, lineup };
+  // --- creature line-up: ?crit=coyote,cougar&cspeed=4&cact=bite&cat=0.4
+  const crits: Creature[] = [];
+  const crit = q.get('crit');
+  if (crit) {
+    const ks = crit.split(',');
+    const yaw0 = (state.yaw * Math.PI) / 180;
+    const f = new THREE.Vector3(Math.sin(yaw0), 0, Math.cos(yaw0));
+    const r = new THREE.Vector3(f.z, 0, -f.x);
+    const dist = Number(q.get('dist') ?? 4.2);
+    ks.forEach((k, i) => {
+      const c = buildCreature(k, i + 1);
+      if (!c) return;
+      const off = (i - (ks.length - 1) / 2) * Number(q.get('gap') ?? 1.6);
+      const x = state.x + f.x * dist + r.x * off;
+      const z = state.z + f.z * dist + r.z * off;
+      c.root.position.set(x, terrain.heightAt(x, z) + Number(q.get('alt') ?? 0), z);
+      c.root.rotation.y = yaw0 + Math.PI + Number(q.get('turn') ?? 0.9);
+      c.root.scale.setScalar(Number(q.get('scale') ?? 1));
+      c.speed = Number(q.get('cspeed') ?? 0);
+      c.sunk = 0;
+      castsDynamic(c.root);
+      gfx.scene.add(c.root);
+      crits.push(c);
+    });
+    state.y = terrain.heightAt(state.x, state.z) + Number(q.get('eye') ?? 1.5);
+  }
+  const cact = q.get('cact') as CreatureAct | null;
+  const cat = Number(q.get('cat') ?? 0.5);
+  let cactT = 0;
+
+  const dbg = { gfx, terrain, state, THREE, frames: 0, ms: 0, lineup, crits };
   (window as any).__bc = dbg;
 
   let last = performance.now();
@@ -100,6 +131,13 @@ async function boot() {
       if (l.clip) l.anim.scrub(l.clip, l.at);
       l.anim.update(dt);
     }
+    for (const c of crits) {
+      if (cact && cactT === 0) c.act(cact, 0.5, 0.5);
+      // hold the one-shot at the asked-for moment
+      c.update(cact && cactT + dt > cat ? 0.0001 : dt);
+    }
+    if (cact) cactT += dt;
+    if (q.get('cdead') && dbg.frames === 2) for (const c of crits) c.die();
     const t0 = performance.now();
     gfx.render(dt, now / 1000);
     dbg.ms = dbg.ms * 0.95 + (performance.now() - t0) * 0.05;

@@ -16,7 +16,7 @@ const DEFAULTS: Record<Brain, Omit<Base, 'loot'>> = {
   wyrm: { scale: 1, hpMult: 1.2, dmgMult: 1.15, speed: 6, sight: 18, leash: 30, range: 2.6, attackEvery: 2.4, poise: 0.4, xpMult: 1.15 },
   flyer: { scale: 1, hpMult: 0.6, dmgMult: 0.7, speed: 9, sight: 30, leash: 60, range: 2, attackEvery: 2.2, poise: 0.05, xpMult: 0.7 },
   crawler: { scale: 1, hpMult: 0.9, dmgMult: 0.95, speed: 6, sight: 16, leash: 30, range: 1.8, attackEvery: 1.5, poise: 0.2, xpMult: 0.95 },
-  boss: { scale: 1.2, hpMult: 40, dmgMult: 1.8, speed: 5, sight: 45, leash: 80, range: 3, attackEvery: 1.5, poise: 0.85, xpMult: 30 },
+  boss: { scale: 1.2, hpMult: 40, dmgMult: 1.8, speed: 5, sight: 45, leash: 80, range: 3, attackEvery: 1.5, poise: 0.85, xpMult: 10 },
 };
 
 const FAMILY: Record<Rig, string> = {
@@ -220,28 +220,28 @@ const ELITES: EnemyDef[] = [
 
 const BOSSES: EnemyDef[] = [
   boss('boss_deacon', 'The Deacon', 'humanoid', '7-9', {
-    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 35, dmgMult: 1.4, range: 18, attackEvery: 1.1, speed: 5, xpMult: 25,
+    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 35, dmgMult: 1.4, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9,
   }),
   boss('boss_bess', 'Boiler Bess Maddox', 'humanoid', '10-12', {
-    title: 'Wanted', weapon: 'maul', scale: 1.3, hpMult: 40, dmgMult: 1.8, range: 3, attackEvery: 1.8, speed: 4.5, xpMult: 28,
+    title: 'Wanted', weapon: 'maul', scale: 1.3, hpMult: 40, dmgMult: 1.8, range: 3, attackEvery: 1.8, speed: 4.5, xpMult: 10,
   }),
   boss('boss_ma_hobb', 'Black-Powder Ma Hobb', 'humanoid', '10-12', {
-    title: 'Wanted', weapon: 'dynamite', hpMult: 40, dmgMult: 2, range: 18, attackEvery: 2.6, speed: 4, xpMult: 30,
+    title: 'Wanted', weapon: 'dynamite', hpMult: 40, dmgMult: 2, range: 18, attackEvery: 2.6, speed: 4, xpMult: 10,
   }),
   boss('boss_crowe', 'Tinplate Crowe', 'humanoid', '16-18', {
-    title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 55, dmgMult: 2, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 40,
+    title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 55, dmgMult: 2, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
   }),
   boss('boss_silver_queen', 'The Silver Queen', 'serpent', '20', {
-    title: 'Mother of Wyrms', scale: 8, hpMult: 60, dmgMult: 2.2, range: 30, attackEvery: 3, speed: 14, sight: 200, leash: 1000, poise: 1, xpMult: 60,
+    title: 'Mother of Wyrms', scale: 8, hpMult: 60, dmgMult: 2.2, range: 30, attackEvery: 3, speed: 14, sight: 200, leash: 1000, poise: 1, xpMult: 15,
   }),
   boss('boss_old_thunder', 'Old Thunder', 'serpent', '20', {
-    title: 'Elder Wyrm', scale: 4.5, hpMult: 45, dmgMult: 2, range: 8, attackEvery: 2.6, speed: 9, sight: 60, leash: 120, poise: 1, xpMult: 40,
+    title: 'Elder Wyrm', scale: 4.5, hpMult: 45, dmgMult: 2, range: 8, attackEvery: 2.6, speed: 9, sight: 60, leash: 120, poise: 1, xpMult: 12,
   }),
   boss('boss_hanged_judge', 'The Hanged Judge', 'humanoid', '20', {
-    title: 'Wanted: Dead', weapon: 'revolvers', hpMult: 30, dmgMult: 1.9, range: 20, attackEvery: 1.2, xpMult: 35,
+    title: 'Wanted: Dead', weapon: 'revolvers', hpMult: 30, dmgMult: 1.9, range: 20, attackEvery: 1.2, xpMult: 12,
   }),
   boss('boss_gentleman_ash', 'Gentleman Ash', 'humanoid', '20', {
-    title: "The Tin Hand's Last Gun", weapon: 'revolvers', hpMult: 30, dmgMult: 2, range: 20, attackEvery: 1, speed: 5.5, xpMult: 35,
+    title: "The Tin Hand's Last Gun", weapon: 'revolvers', hpMult: 30, dmgMult: 2, range: 20, attackEvery: 1, speed: 5.5, xpMult: 12,
   }),
 ];
 
