@@ -165,7 +165,7 @@ function slope(m: MeshBuilder, e0: V3, e1: V3, r0: V3, r1: V3, courses: number, 
   }
 }
 
-interface Feat {
+export interface Feat {
   /** Position along the wall (0 = middle; + is to the wall's own right seen from outside). */
   u: number;
   k: 'door' | 'open' | 'win';
@@ -239,7 +239,7 @@ function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, li
   if (lit) d.lamps.push({ pos: m.xf(x, y - 0.1, z), color: 0xffa040, radius, flicker: 0.12 });
 }
 
-interface HouseSpec {
+export interface HouseSpec {
   w: number;
   dep: number;
   /** Eave height above the ground. */
@@ -275,7 +275,7 @@ interface HouseSpec {
  * A house. Local frame: origin on the ground at the middle of the front wall,
  * front facing +z, the body running back along -z. Returns the ground height.
  */
-function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpec): number {
+export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpec): number {
   const gy = d.ground.heightAt(x, z);
   const { w, dep, h } = s;
   const fl = s.fl ?? 0.36;
@@ -492,7 +492,7 @@ function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpec): num
  * A fieldstone chimney built against a wall. Local frame: origin at the foot of
  * the wall, the stack standing out along +z. Smoke rises from it when `smoke`.
  */
-function stoneChimney(d: Dresser, x: number, z: number, yaw: number, o: { w?: number; shoulder: number; top: number; smoke?: boolean; col?: Col }): void {
+export function stoneChimney(d: Dresser, x: number, z: number, yaw: number, o: { w?: number; shoulder: number; top: number; smoke?: boolean; col?: Col }): void {
   const gy = d.ground.heightAt(x, z);
   const bw = o.w ?? 1.6;
   const col = o.col ?? STONE;

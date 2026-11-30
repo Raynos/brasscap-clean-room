@@ -8,6 +8,7 @@ import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, crate, hitchingPost, trough } from '../props/town';
+import { PRUITT_WIRE, house, shed } from './ranches';
 
 type V3 = [number, number, number];
 interface Frame {
@@ -1012,12 +1013,718 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
   }
 }
 
+// ====================================================================== Telegraph Hill
+
+/** Model in world coordinates, filed under the cell of (cx, cz). */
+function world(d: Dresser, cx: number, cz: number, fn: (m: MeshBuilder) => void): void {
+  d.place(
+    cx,
+    cz,
+    0,
+    (m) => {
+      m.push().translate(-cx, 0, -cz);
+      fn(m);
+      m.pop();
+    },
+    0,
+  );
+}
+
+/** A post-and-two-rail guard from a to b (world points on the deck), with its collision. */
+function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER): void {
+  const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+  const n = Math.max(1, Math.round(len / 1.7));
+  for (let k = 0; k <= n; k++) {
+    const t = k / n;
+    m.box(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 0.5, a[2] + (b[2] - a[2]) * t, 0.09, 1.1, 0.09, shade(col, 0.85 + 0.25 * hash1(k * 3.3 + a[0] + a[2])), 0);
+  }
+  m.rod([a[0], a[1] + 1.02, a[2]], [b[0], b[1] + 1.02, b[2]], 0.045, 0.045, 4, shade(col, 1.2), 0);
+  m.rod([a[0], a[1] + 0.52, a[2]], [b[0], b[1] + 0.52, b[2]], 0.035, 0.035, 4, shade(col, 1.0), 0);
+  slab(d, [a[0], a[1] + 1.1, a[2]], [b[0], b[1] + 1.1, b[2]], 0.05, 1.25, 0.02);
+}
+
+/**
+ * The lineman's stair up the south-east face of Telegraph Hill: twelve flights
+ * of fifteen risers. Eight fold back and forth in a two-lane tower pinned to
+ * the cliff, four more step out down the talus on trestles, and a last short
+ * run of steps comes down to the flat. Each flight walks on one ramp.
+ */
+function hillStair(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  const X0 = 93.0;
+  const XA = 94.6;
+  const XB = 99.7;
+  const X1 = 101.3;
+  const LANE = 1.6;
+  const ZE = (j: number) => 44.6 + j * LANE;
+  const NF = 12;
+  const NS = 15;
+  const TOP = g.heightAt(93.8, 39.6);
+  const FOOT = g.heightAt(93.8, ZE(5) + 0.8) + 0.15;
+  const H = (TOP - FOOT) / NF;
+  const RISE = H / NS;
+  const laneOf = (i: number) => (i < 8 ? i % 2 : i - 6);
+  const yTop = (i: number) => TOP - i * H;
+  // the last run: south off the foot landing, down the talus to the flat
+  const TZ0 = ZE(6);
+  let TZ1 = TZ0 + 2;
+  while (TZ1 < TZ0 + 7 && FOOT - (TZ1 - TZ0) * 0.74 > g.heightAt(93.8, TZ1) + 0.12) TZ1 += 0.25;
+  const TY1 = g.heightAt(93.8, TZ1) + 0.1;
+
+  // every deck corner tells the column under it how high to stand
+  const tops = new Map<string, number>();
+  const corner = (x: number, j: number, y: number) => {
+    const k = `${x},${j}`;
+    tops.set(k, Math.max(tops.get(k) ?? -1e9, y));
+  };
+  interface Landing {
+    xa: number;
+    xb: number;
+    j0: number;
+    j1: number;
+    y: number;
+    east: boolean;
+  }
+  const landings: Landing[] = [{ xa: X0, xb: XA, j0: 0, j1: 1, y: TOP, east: false }];
+  for (let i = 0; i < NF; i++) {
+    const l = laneOf(i);
+    const east = i % 2 === 0;
+    corner(east ? XA : XB, l, yTop(i));
+    corner(east ? XA : XB, l + 1, yTop(i));
+    corner(east ? XB : XA, l, yTop(i + 1));
+    corner(east ? XB : XA, l + 1, yTop(i + 1));
+    const ln = i < NF - 1 ? laneOf(i + 1) : l;
+    landings.push({ xa: east ? XB : X0, xb: east ? X1 : XA, j0: Math.min(l, ln), j1: Math.max(l, ln) + 1, y: yTop(i + 1), east });
+  }
+  for (const L of landings) for (const x of [L.xa, L.xb]) for (let j = L.j0; j <= L.j1; j++) corner(x, j, L.y);
+  // the tower proper stands full height on all twelve legs
+  for (const x of [X0, XA, XB, X1]) for (let j = 0; j <= 2; j++) corner(x, j, TOP);
+
+  world(d, 97, 49, (m) => {
+    const tcol = (seed: number) => shade(seed % 3 ? TIMBER : TIMBER_LT, 0.82 + 0.3 * hash1(seed * 1.7));
+    // ---------------------------------------------------- columns
+    for (const [k, y] of tops) {
+      const [xs, js] = k.split(',');
+      const x = Number(xs);
+      const j = Number(js);
+      const z = ZE(j);
+      const gy = g.heightAt(x, z);
+      if (y + 1.15 - gy < 0.6) continue;
+      m.box(x, (gy - 0.7 + y + 1.15) / 2, z, 0.17, y + 1.15 - gy + 0.7, 0.17, tcol(x * 7 + j * 13), 0);
+      // a stone under each foot
+      m.blob(x, gy + 0.05, z, 0.34, 0.2, 0.34, 6, 2, shade(STONE_DK, 0.85 + 0.2 * hash1(x + j)), 0);
+    }
+    // ---------------------------------------------------- the tower: ring beams at every landing, diagonals in every panel
+    const zN = ZE(0);
+    const zS = ZE(2);
+    for (let k = 0; k <= 8; k++) {
+      const y = TOP - k * H - 0.22;
+      for (const z of [zN, zS]) beam(m, [X0 - 0.15, y, z], [X1 + 0.15, y, z], 0.12, 0.16, tcol(k * 5 + z), 0);
+      for (const x of [X0, X1]) beam(m, [x, y, zN - 0.15], [x, y, zS + 0.15], 0.12, 0.16, tcol(k * 3 + x), 0);
+      if (k === 8) break;
+      const y1 = y - H;
+      const flip = k % 2 === 0;
+      // long faces
+      for (const z of [zN - 0.02, zS + 0.02]) {
+        m.rod([flip ? XA : XB, y - 0.1, z], [flip ? XB : XA, y1 + 0.1, z], 0.05, 0.05, 4, tcol(k * 11 + z), 0);
+        m.rod([flip ? XB : XA, y - 0.1, z], [(XA + XB) / 2, (y + y1) / 2, z], 0.04, 0.04, 4, tcol(k * 17 + z), 0);
+      }
+      // end faces
+      for (const x of [X0 - 0.02, X1 + 0.02]) m.rod([x, y - 0.1, flip ? zN : zS], [x, y1 + 0.1, flip ? zS : zN], 0.05, 0.05, 4, tcol(k * 7 + x), 0);
+      // tie-backs: struts let into the cliff
+      if (k > 0) {
+        for (const x of [XA, XB]) {
+          let z = zN;
+          while (z > zN - 7 && g.heightAt(x, z) < y - 0.2) z -= 0.25;
+          if (z > zN - 7) {
+            m.rod([x, y, zN], [x, y + 0.1, z - 0.3], 0.07, 0.07, 5, tcol(k * 23 + x), 0);
+            m.box(x, y + 0.1, z + 0.05, 0.34, 0.34, 0.1, IRON, 0.4);
+          }
+        }
+      }
+    }
+    // ---------------------------------------------------- the trestles under the talus flights
+    for (let j = 3; j <= 6; j++) {
+      const z = ZE(j);
+      const ya = tops.get(`${XA},${j}`);
+      const yb = tops.get(`${XB},${j}`);
+      if (ya === undefined || yb === undefined) continue;
+      const ga = g.heightAt(XA, z);
+      const gb = g.heightAt(XB, z);
+      const t = Math.min(ya, yb) - 0.5;
+      if (t - Math.max(ga, gb) > 2.2) {
+        m.rod([XA, ga + 0.4, z], [XB, t, z], 0.045, 0.045, 4, tcol(j * 31), 0);
+        m.rod([XB, gb + 0.4, z], [XA, t, z], 0.045, 0.045, 4, tcol(j * 37), 0);
+      }
+      for (const x of [X0, XA, XB, X1]) {
+        const y0 = tops.get(`${x},${j - 1}`);
+        const y1 = tops.get(`${x},${j}`);
+        if (y0 === undefined || y1 === undefined) continue;
+        const gg = Math.max(g.heightAt(x, z), g.heightAt(x, ZE(j - 1)));
+        for (let y = Math.min(y0, y1) - 0.3; y > gg + 1.2; y -= 3.2) beam(m, [x, y, ZE(j - 1)], [x, y, z], 0.09, 0.13, tcol(j * 3 + x + y), 0);
+      }
+    }
+
+    // ---------------------------------------------------- flights
+    for (let i = 0; i < NF; i++) {
+      const east = i % 2 === 0;
+      const xT = east ? XA : XB;
+      const xB = east ? XB : XA;
+      const zc = ZE(laneOf(i)) + LANE / 2;
+      const yT = yTop(i);
+      const yB = yTop(i + 1);
+      const run = (xB - xT) / (NS - 1);
+      for (let s = 0; s < NS - 1; s++) m.box(xT + run * (s + 0.5), yT - (s + 1) * RISE - 0.03, zc, Math.abs(run) + 0.03, 0.06, LANE - 0.16, shade(PLANK, 0.7 + 0.4 * hash1(i * 17 + s * 3.1)), 0);
+      for (const sz of [-1, 1]) {
+        const z = zc + sz * (LANE / 2 - 0.07);
+        beam(m, [xT, yT - 0.26, z], [xB, yB - 0.26, z], 0.07, 0.26, tcol(i * 5 + sz), 0);
+        guard(d, m, [xT, yT - RISE / 2, z], [xB, yB + RISE / 2, z]);
+      }
+      slab(d, [xT, yT - RISE / 2 + 0.03, zc], [xB, yB + RISE / 2 + 0.03, zc], LANE / 2 - 0.04, 0.25);
+    }
+
+    // ---------------------------------------------------- landings
+    landings.forEach((L, li) => {
+      const z0 = ZE(L.j0);
+      const z1 = ZE(L.j1);
+      const n = Math.round((z1 - z0) / 0.27);
+      for (let k = 0; k < n; k++) m.box((L.xa + L.xb) / 2 + (hash1(k * 3.3 + li) - 0.5) * 0.05, L.y - 0.035, z0 + ((k + 0.5) * (z1 - z0)) / n, L.xb - L.xa - 0.04, 0.07, (z1 - z0) / n - 0.02, shade(PLANK, 0.68 + 0.4 * hash1(k * 5.1 + li * 9)), 0);
+      for (const x of [L.xa + 0.22, L.xb - 0.22]) beam(m, [x, L.y - 0.16, z0], [x, L.y - 0.16, z1], 0.1, 0.18, tcol(li * 3 + x), 0);
+      for (const z of [z0, z1]) beam(m, [L.xa, L.y - 0.16, z], [L.xb, L.y - 0.16, z], 0.1, 0.18, tcol(li * 7 + z), 0);
+      d.solid((L.xa + L.xb) / 2, (z0 + z1) / 2, 0, L.y, 0, -0.15, 0, (L.xb - L.xa) / 2, 0.15, (z1 - z0) / 2);
+      const xo = L.east ? L.xb - 0.05 : L.xa + 0.05;
+      const first = li === 0;
+      const last = li === landings.length - 1;
+      guard(d, m, [xo, L.y, z0], [xo, L.y, z1]);
+      if (!first) guard(d, m, [L.xa, L.y, z0 + 0.05], [L.xb, L.y, z0 + 0.05]);
+      if (!last) guard(d, m, [L.xa, L.y, z1 - 0.05], [L.xb, L.y, z1 - 0.05]);
+    });
+
+    // ---------------------------------------------------- the gangway from the head of the stair onto the hill
+    let gz = zN;
+    while (gz > zN - 8 && g.heightAt(93.8, gz) < TOP - 0.12) gz -= 0.2;
+    gz -= 0.3;
+    {
+      const n = Math.round((zN - gz) / 0.27);
+      for (let k = 0; k < n; k++) m.box(93.8, TOP - 0.035, gz + ((k + 0.5) * (zN - gz)) / n, LANE - 0.04, 0.07, (zN - gz) / n - 0.02, shade(PLANK, 0.68 + 0.4 * hash1(k * 4.7)), 0);
+      for (const x of [X0 + 0.1, XA - 0.1]) {
+        beam(m, [x, TOP - 0.17, gz], [x, TOP - 0.17, zN], 0.12, 0.2, tcol(x), 0);
+        guard(d, m, [x, TOP, gz + 0.4], [x, TOP, zN]);
+        // a knee from the cliff under each stringer
+        const zk = (gz + zN) / 2;
+        let yk = TOP - 0.3;
+        while (yk > TOP - 6 && g.heightAt(x, zk - 1.2) < yk) yk -= 0.25;
+        m.rod([x, TOP - 0.25, zk + 0.6], [x, yk - 0.2, zk - 1.2], 0.07, 0.07, 5, tcol(x * 3), 0);
+      }
+      d.solid(93.8, (gz + zN) / 2, 0, TOP, 0, -0.15, 0, LANE / 2, 0.15, (zN - gz) / 2 + 0.1);
+    }
+
+    // ---------------------------------------------------- the foot: steps down the talus to the flat
+    {
+      const drop = FOOT - TY1;
+      const n = Math.max(3, Math.round(drop / 0.22));
+      const run = (TZ1 - TZ0) / n;
+      for (let s = 0; s < n; s++) {
+        const z = TZ0 + run * (s + 0.5);
+        const y = FOOT - ((s + 1) * drop) / (n + 1);
+        m.box(93.8, y - 0.04, z, LANE - 0.1, 0.08, run + 0.04, shade(PLANK, 0.7 + 0.4 * hash1(s * 2.7)), 0);
+        if (s % 3 === 1) for (const sx of [-1, 1]) m.box(93.8 + sx * 0.72, (y + g.heightAt(93.8 + sx * 0.72, z)) / 2 - 0.3, z, 0.12, Math.max(0.3, y - g.heightAt(93.8 + sx * 0.72, z)) + 0.6, 0.12, tcol(s), 0);
+      }
+      for (const sx of [-1, 1]) {
+        beam(m, [93.8 + sx * 0.72, FOOT - 0.26, TZ0], [93.8 + sx * 0.72, TY1 - 0.2, TZ1], 0.07, 0.24, tcol(sx + 9), 0);
+        guard(d, m, [93.8 + sx * 0.76, FOOT - 0.1, TZ0], [93.8 + sx * 0.76, TY1 + 0.1, TZ1 - 0.3]);
+      }
+      slab(d, [93.8, FOOT - 0.06, TZ0], [93.8, TY1 + 0.02, TZ1], LANE / 2 - 0.04, 0.3, 0.2);
+    }
+
+    // ---------------------------------------------------- the head: a tin canopy and the stair lantern, the hoist
+    {
+      const cy = TOP + 2.55;
+      for (const [x, z] of [
+        [X0, ZE(0)],
+        [XA, ZE(0)],
+        [X0, ZE(1)],
+        [XA, ZE(1)],
+      ] as [number, number][])
+        m.box(x, TOP + 1.9, z, 0.13, 1.5, 0.13, tcol(x + z), 0);
+      for (let k = 0; k < 4; k++) {
+        const xa = X0 - 0.3 + (k * (XA - X0 + 0.6)) / 4;
+        const xb = X0 - 0.3 + ((k + 1) * (XA - X0 + 0.6)) / 4;
+        m.poly(
+          [
+            [xa, cy + 0.35, ZE(0) - 0.3],
+            [xb, cy + 0.35, ZE(0) - 0.3],
+            [xb, cy, ZE(1) + 0.35],
+            [xa, cy, ZE(1) + 0.35],
+          ],
+          shade(k === 2 ? 0x8a5a3a : 0x7f8388, 0.8 + 0.3 * hash1(k * 3.1)),
+          0.4,
+          0,
+          true,
+        );
+      }
+      m.box(93.8, cy + 0.12, ZE(0) + 0.8, 1.9, 0.08, 0.08, TIMBER, 0);
+      lantern(d, m, 93.8, cy - 0.35, ZE(0) + 1.0, true, 14);
+      // the davit: a boom over the east end, its fall hanging the height of the cliff to the sling at the bottom
+      const bx = X1 + 1.5;
+      const bz = ZE(1);
+      beam(m, [X1 - 1.4, TOP + 1.25, bz], [bx, TOP + 1.9, bz], 0.14, 0.16, TIMBER_LT, 0);
+      m.rod([X1, TOP + 0.2, bz], [bx - 0.3, TOP + 1.7, bz], 0.05, 0.05, 4, TIMBER, 0);
+      m.cyl(bx - 0.1, TOP + 1.62, TOP + 1.84, bz, 0.14, 0.14, 7, IRON, 0.5);
+      const gyb = g.heightAt(bx, bz);
+      m.rod([bx - 0.1, TOP + 1.62, bz], [bx - 0.1, gyb + 3.4, bz], 0.014, 0.014, 3, ROPE, 0);
+      // the sling: a crate of insulators that never got to the top
+      for (const [sx, sz] of [
+        [-1, -1],
+        [1, -1],
+        [1, 1],
+        [-1, 1],
+      ] as [number, number][])
+        m.rod([bx - 0.1, gyb + 3.4, bz], [bx - 0.1 + sx * 0.36, gyb + 2.7, bz + sz * 0.36], 0.012, 0.012, 3, ROPE, 0);
+      m.push().translate(bx - 0.1, gyb + 2.0, bz).rotate(0.05, 0.4, 0.04);
+      crate(m, 0, 0, 0, 0.72, 0);
+      m.pop();
+    }
+    // lanterns at the turn of the tower onto the trestles, and at the foot
+    m.box(X0 + 0.05, yTop(8) + 1.9, ZE(1) + 0.1, 0.09, 1.8, 0.09, TIMBER, 0);
+    m.box(X0 + 0.35, yTop(8) + 2.7, ZE(1) + 0.1, 0.7, 0.07, 0.07, TIMBER, 0);
+    lantern(d, m, X0 + 0.6, yTop(8) + 2.35, ZE(1) + 0.1, true, 12);
+    const fz = TZ1 + 0.5;
+    const fy = g.heightAt(95.0, fz);
+    m.box(95.0, fy + 1.3, fz, 0.13, 3.0, 0.13, TIMBER, 0);
+    m.box(95.3, fy + 2.7, fz, 0.7, 0.07, 0.07, TIMBER, 0);
+    lantern(d, m, 95.55, fy + 2.35, fz, true, 12);
+  });
+  d.post(95.0, g.heightAt(95.0, TZ1 + 0.5), TZ1 + 0.5, 0.12, 2.6);
+  // tower legs stop a body as well as a bullet
+  for (const [k, y] of tops) {
+    const [xs, js] = k.split(',');
+    const x = Number(xs);
+    const z = ZE(Number(js));
+    const gy = g.heightAt(x, z);
+    if (y + 1.15 - gy > 2) d.post(x, gy - 0.3, z, 0.12, y + 1.15 - gy);
+  }
+  keep.push({ x: 97.2, z: 50.5, r: 0, hx: 5.6, hz: 7, yaw: 0 });
+  keep.push({ x: 94.4, z: (TZ0 + TZ1) / 2 + 1, r: 3 });
+}
+
+// ====================================================================== the telegraph line
+
+const GLASS: Col = 0x8fb0a4;
+const POLE_H = 7.3;
+const WIRE_R = 0.02;
+
+/** A line pole: two cross-arms on braces, glass insulators, step pegs. Arms lie along local x. */
+function linePole(m: MeshBuilder, x: number, y: number, z: number, yaw: number, h = POLE_H, seed = 0): void {
+  m.push()
+    .translate(x, y, z)
+    .rotate((hash1(seed * 3.1) - 0.5) * 0.05, yaw, (hash1(seed * 5.7) - 0.5) * 0.05);
+  const c = shade(TIMBER, 0.8 + 0.3 * hash1(seed * 1.3));
+  m.rod([0, -1.1, 0], [0, h, 0], 0.15, 0.09, 6, c, 0);
+  for (const [ay, half, n] of [
+    [h - 0.6, 0.95, 4],
+    [h - 1.2, 0.7, 2],
+  ] as [number, number, number][]) {
+    m.box(0, ay, 0.1, half * 2, 0.11, 0.11, shade(c, 0.9), 0);
+    for (const sx of [-1, 1]) m.rod([0, ay - 0.55, 0.1], [sx * half * 0.7, ay - 0.04, 0.1], 0.025, 0.025, 3, IRON, 0.4);
+    for (let k = 0; k < n; k++) {
+      const ox = n === 4 ? [-0.8, -0.3, 0.3, 0.8][k]! : [-0.55, 0.55][k]!;
+      m.cyl(ox, ay + 0.05, ay + 0.1, 0.1, 0.022, 0.022, 4, IRON, 0.4);
+      m.cyl(ox, ay + 0.1, ay + 0.22, 0.1, 0.05, 0.035, 5, GLASS, 0.85);
+    }
+  }
+  for (let k = 0; k < 6; k++) m.rod([0, 2.4 + k * 0.62, 0], [(k % 2 ? 1 : -1) * 0.3, 2.42 + k * 0.62, 0], 0.016, 0.016, 3, IRON, 0.4);
+  m.box(0, 1.7, 0.14, 0.22, 0.16, 0.02, 0xd8ccb4, 0);
+  m.pop();
+}
+
+/** Where a wire sits on a pole's insulator: `off` along the arm; `lower` for the second arm. */
+function armPt(x: number, y: number, z: number, yaw: number, off: number, lower = false, h = POLE_H): V3 {
+  return [x + off * Math.cos(yaw) + 0.1 * Math.sin(yaw), y + h - (lower ? 1.2 : 0.6) + 0.2, z - off * Math.sin(yaw) + 0.1 * Math.cos(yaw)];
+}
+
+/** One wire from a to b with `sag` of belly, filed in the cell of its middle. */
+function wire(d: Dresser, a: V3, b: V3, sag: number, r = WIRE_R, col: Col = CABLE): void {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  world(d, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2, (m) => line(m, sagPts(a, b, sag, Math.max(4, Math.min(14, Math.round(len / 4)))), r, col, 3, 0.3));
+}
+
+interface Pole {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+/** Poles through `pts` with three wires strung between them. */
+function poleLine(d: Dresser, pts: [number, number][], seed: number): Pole[] {
+  const g = d.ground;
+  const poles: Pole[] = pts.map(([x, z], i) => {
+    const a = pts[Math.max(0, i - 1)]!;
+    const b = pts[Math.min(pts.length - 1, i + 1)]!;
+    return { x, y: g.heightAt(x, z), z, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+  });
+  poles.forEach((p, i) => {
+    d.place(p.x, p.z, 0, (m) => linePole(m, 0, 0, 0, p.yaw, POLE_H, seed + i), p.y);
+    d.post(p.x, p.y - 0.3, p.z, 0.16, 4.5);
+  });
+  for (let i = 0; i < poles.length - 1; i++) {
+    const p = poles[i]!;
+    const q = poles[i + 1]!;
+    const len = Math.hypot(q.x - p.x, q.z - p.z);
+    const sag = Math.min(1.6, (len * len) / 720);
+    for (const [off, low] of [
+      [-0.8, false],
+      [0.8, false],
+      [0.55, true],
+    ] as [number, boolean][])
+      wire(d, armPt(p.x, p.y, p.z, p.yaw, off, low), armPt(q.x, q.y, q.z, q.yaw, off, low), sag * (low ? 1.12 : 1));
+  }
+  return poles;
+}
+
+/** The old wire down to the Pruitt place (the wire ride): its two ends and the sag of its belly (see sagPts). */
+export const PRUITT_LINE = { top: [106.4, 260.1, 59.3] as V3, bottom: [PRUITT_WIRE.x, 254.24, PRUITT_WIRE.z] as V3, sag: 1.0 };
+
+/**
+ * The Western Territorial's wire: out of Brasscap west to the relay under
+ * Telegraph Hill and up the cliff to the mast, and east along the rim road to
+ * the Needles. The town's own pole at the telegraph office is the junction.
+ */
+function telegraphLine(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  const TOWN: [number, number] = [243.5, 47];
+  // a junction arm on the town pole, square to the rim line
+  d.place(TOWN[0], TOWN[1], 0, (m) => {
+    m.box(0, 5.35, 0.12, 0.11, 0.11, 2.0, shade(TIMBER, 0.9), 0);
+    for (const oz of [-0.8, 0.8]) m.cyl(0, 5.4, 5.56, oz + 0.12, 0.05, 0.035, 5, GLASS, 0.85);
+    for (const sz of [-1, 1]) m.rod([0, 4.8, 0.12], [0, 5.3, 0.12 + sz * 0.6], 0.025, 0.025, 3, IRON, 0.4);
+  });
+  const ty = g.heightAt(TOWN[0], TOWN[1]);
+  const junction = (sz: number): V3 => [TOWN[0], ty + 5.56, TOWN[1] + sz * 0.8 + 0.12];
+
+  // ---------------------------------------------------- west: along the north side of the draw road to the relay cabin
+  const west = poleLine(
+    d,
+    [
+      [219.5, 44.5],
+      [195.5, 46.5],
+      [171.5, 48.5],
+      [148, 49.5],
+      [127, 42.8],
+      [116.2, 51.8],
+    ],
+    20,
+  );
+  // ---------------------------------------------------- east: the rim road, round the foot of the first spire, up into the Needles
+  const east = poleLine(
+    d,
+    [
+      [262.5, 53.5],
+      [286, 58.5],
+      [310.5, 61],
+      [337.5, 65],
+      [361, 61.5],
+      [381.5, 63],
+      [404.5, 65.5],
+      [427.5, 64.3],
+      [437.2, 53],
+      [441.6, 44.9],
+    ],
+    40,
+  );
+  for (const [p, flip] of [
+    [west[0]!, 1],
+    [east[0]!, -1],
+  ] as [Pole, number][]) {
+    for (const sz of [-1, 1]) wire(d, junction(sz), armPt(p.x, p.y, p.z, p.yaw, sz * flip * 0.8), 0.7);
+  }
+
+  // ---------------------------------------------------- the mast on the hill, and the span up the cliff to it
+  const MX = 98.2;
+  const MZ = 36.2;
+  const MH = 15;
+  const my = g.heightAt(MX, MZ);
+  const T1: [number, number] = [82.2, 28.2];
+  const myaw = Math.atan2(T1[0] - MX, T1[1] - MZ);
+  d.place(
+    MX,
+    MZ,
+    myaw,
+    (m) => {
+      m.rod([0, -1.4, 0], [0, MH, 0], 0.23, 0.11, 7, shade(TIMBER, 0.95), 0);
+      // stones wedged round the foot
+      for (let k = 0; k < 7; k++) m.blob(Math.cos(k * 0.9) * 0.5, 0.1, Math.sin(k * 0.9) * 0.5, 0.26, 0.2, 0.24, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k)), 0);
+      for (const [ay, half, ins] of [
+        [MH - 0.7, 1.3, [-1.15, -0.7, -0.3, 0.3, 0.7, 1.15]],
+        [MH - 1.5, 1.1, [-0.9, -0.4, 0.4, 0.9]],
+        [MH - 2.3, 0.85, [-0.65, 0.65]],
+      ] as [number, number, number[]][]) {
+        m.box(0, ay, 0.12, half * 2, 0.13, 0.13, shade(TIMBER, 0.85), 0);
+        for (const sx of [-1, 1]) m.rod([0, ay - 0.7, 0.12], [sx * half * 0.75, ay - 0.05, 0.12], 0.028, 0.028, 3, IRON, 0.4);
+        for (const ox of ins) {
+          m.cyl(ox, ay + 0.06, ay + 0.12, 0.12, 0.024, 0.024, 4, IRON, 0.4);
+          m.cyl(ox, ay + 0.12, ay + 0.26, 0.12, 0.055, 0.038, 5, GLASS, 0.85);
+        }
+      }
+      // the crow's nest and the pegs up to it
+      const NY = 8.6;
+      for (let k = 0; k < 5; k++) m.box(-0.64 + k * 0.32, NY, 0, 0.3, 0.06, 1.5, shade(PLANK, 0.7 + 0.35 * hash1(k * 2.9)), 0);
+      for (const sx of [-1, 1]) {
+        m.rod([sx * 0.7, NY - 0.05, 0], [0, NY - 1.5, 0], 0.045, 0.045, 4, TIMBER, 0);
+        for (const sz of [-1, 1]) m.box(sx * 0.74, NY + 0.5, sz * 0.7, 0.06, 1.0, 0.06, TIMBER, 0);
+        m.rod([sx * 0.74, NY + 0.98, -0.7], [sx * 0.74, NY + 0.98, 0.7], 0.025, 0.025, 4, TIMBER_LT, 0);
+      }
+      for (const sz of [-1, 1]) m.rod([-0.74, NY + 0.98, sz * 0.7], [0.74, NY + 0.98, sz * 0.7], 0.025, 0.025, 4, TIMBER_LT, 0);
+      for (let k = 0; k < 22; k++) m.rod([0, 1.0 + k * 0.56, 0], [(k % 2 ? 1 : -1) * 0.34, 1.02 + k * 0.56, 0], 0.018, 0.018, 3, IRON, 0.4);
+      // the night lamp on its iron arm: the light Brasscap reads the hill by
+      m.rod([0, 5.2, 0], [0, 5.5, 1.1], 0.03, 0.03, 4, IRON, 0.4);
+      m.rod([0, 4.5, 0], [0, 5.4, 0.9], 0.02, 0.02, 3, IRON, 0.4);
+      lantern(d, m, 0, 5.1, 1.1, true, 16);
+      // a company pennant at the truck
+      m.rod([0, MH, 0], [0, MH + 1.2, 0], 0.03, 0.02, 4, TIMBER, 0);
+      m.poly(
+        [
+          [0, MH + 1.15, 0],
+          [0, MH + 0.6, 0],
+          [0.5, MH + 0.8, 1.5],
+        ],
+        0xa83a2a,
+        0,
+        0,
+        true,
+      );
+    },
+    my,
+  );
+  d.post(MX, my, MZ, 0.26, 7);
+  // four guys to pins in the cap rock
+  world(d, MX, MZ, (m) => {
+    for (let k = 0; k < 4; k++) {
+      const a = 0.5 + k * (Math.PI / 2);
+      let r = 6.4;
+      while (r > 3 && g.heightAt(MX + Math.cos(a) * r, MZ + Math.sin(a) * r) < my - 0.6) r -= 0.4;
+      const px = MX + Math.cos(a) * r;
+      const pz = MZ + Math.sin(a) * r;
+      const py = g.heightAt(px, pz);
+      m.rod([MX, my + 11.6, MZ], [px, py + 0.25, pz], 0.014, 0.014, 3, CABLE, 0.3);
+      m.rod([px - Math.cos(a) * 0.12, py - 0.2, pz - Math.sin(a) * 0.12], [px + Math.cos(a) * 0.1, py + 0.4, pz + Math.sin(a) * 0.1], 0.035, 0.03, 4, IRON, 0.5);
+      m.blob(px + 0.25, py + 0.08, pz + 0.1, 0.24, 0.16, 0.22, 5, 2, STONE_DK, 0);
+    }
+  });
+  const mastPt = (off: number, lower = false): V3 => [MX + off * Math.cos(myaw) + 0.12 * Math.sin(myaw), my + MH - (lower ? 1.5 : 0.7) + 0.24, MZ - off * Math.sin(myaw) + 0.12 * Math.cos(myaw)];
+  const foot = west[west.length - 1]!;
+  for (const [off, low] of [
+    [-0.8, false],
+    [0.8, false],
+    [0.55, true],
+  ] as [number, boolean][])
+    wire(d, armPt(foot.x, foot.y, foot.z, foot.yaw, off, low), mastPt(off * (low ? 0.7 : 0.9), low), 1.4);
+
+  // ---------------------------------------------------- on across the hilltop, off the north-west corner to the next county
+  const top = poleLine(
+    d,
+    [
+      T1,
+      [69.5, 20.5],
+      [58, 8],
+      [46, -6],
+      [34, -21],
+    ],
+    60,
+  );
+  // the cut: both wires down between the mast and the first pole, the ends lying by the splice post
+  const t1 = top[0]!;
+  world(d, 88, 31, (m) => {
+    for (const off of [-0.8, 0.8]) {
+      const a = mastPt(off * 0.9);
+      const dropX = MX + (T1[0] - MX) * 0.34 + off * 0.5;
+      const dropZ = MZ + (T1[1] - MZ) * 0.34 - off * 0.6;
+      const b: V3 = [dropX, my + 0.04, dropZ];
+      const pts = sagPts(a, b, 2.2, 8);
+      // along the ground toward the post, in loose kinks
+      for (let k = 1; k <= 5; k++) {
+        const t = k / 5;
+        pts.push([dropX + (81.4 + off * 0.5 - dropX) * t + Math.sin(k * 2.3 + off) * 0.35, my + 0.03 + (k === 5 ? 0.25 : 0), dropZ + (30.4 - off * 0.3 - dropZ) * t + Math.cos(k * 1.9) * 0.3]);
+      }
+      line(m, pts, WIRE_R, CABLE, 3, 0.3);
+      // the stub left on the pole, hanging dead and curling at the ground
+      const s0 = armPt(t1.x, t1.y, t1.z, t1.yaw, off);
+      line(
+        m,
+        [s0, [s0[0] + 0.5, s0[1] - 2.4, s0[2] + 0.3], [s0[0] + 0.7, t1.y + 1.2, s0[2] + 0.45], [s0[0] + 0.55, t1.y + 0.05, s0[2] + 0.5], [s0[0] + 0.1 - off * 0.6, t1.y + 0.04, s0[2] + 1.1], [s0[0] - 0.5 - off * 0.5, t1.y + 0.3, s0[2] + 1.3]],
+        WIRE_R,
+        CABLE,
+        3,
+        0.3,
+      );
+    }
+    // what the cutters dropped: a pair of bolt cutters
+    m.rod([81.9, my + 0.04, 30.9], [82.5, my + 0.05, 31.3], 0.02, 0.02, 4, IRON, 0.6);
+    m.rod([81.95, my + 0.04, 31.0], [82.5, my + 0.05, 31.15], 0.02, 0.02, 4, IRON, 0.6);
+    m.box(81.85, my + 0.05, 30.92, 0.12, 0.05, 0.08, IRON, 0.6);
+  });
+
+  // ---------------------------------------------------- the lineman's hut on the cap, backs to the wind
+  const HX = 88.5;
+  const HZ = 33.4;
+  const HY = 0.65;
+  shed(d, HX, HZ, HY, { w: 3.4, dep: 2.8, hf: 2.6, hb: 2.1, wall: shade(WOOD.grey, 0.95), front: 'door', doorU: -0.7 });
+  d.place(HX, HZ, HY, (m) => {
+    // the stove pipe, a window square with a lamp behind it, the bench under it
+    m.cyl(1.1, 2.2, 3.5, -2.0, 0.09, 0.09, 6, IRON, 0.4);
+    m.cyl(1.1, 3.5, 3.62, -2.0, 0.17, 0.07, 6, IRON, 0.4);
+    m.box(0.75, 1.5, 0.02, 0.78, 0.7, 0.06, WOOD.dark, 0);
+    m.box(0.75, 1.5, 0.045, 0.62, 0.54, 0.03, [3.4, 2.0, 0.75], 0);
+    m.box(0.75, 1.5, 0.065, 0.04, 0.54, 0.02, WOOD.dark, 0);
+    m.box(0.75, 0.45, 0.4, 1.3, 0.06, 0.34, shade(PLANK, 0.9), 0);
+    for (const sx of [-0.55, 0.55]) m.box(0.75 + sx, 0.22, 0.4, 0.07, 0.44, 0.3, TIMBER, 0);
+    // a reel of wire on its side, a coil, a coffee pot on a cold ring of stones
+    m.push().translate(2.6, 0.5, -0.6).rotate(0, 0.4, 0);
+    for (const sx of [-0.3, 0.3]) {
+      m.push().translate(sx, 0, 0).rotate(0, 0, Math.PI / 2);
+      m.cyl(0, -0.03, 0.03, 0, 0.5, 0.5, 10, shade(PLANK, 0.9), 0);
+      m.pop();
+    }
+    m.rod([-0.3, 0, 0], [0.3, 0, 0], 0.3, 0.3, 8, 0x8a5a3a, 0.5);
+    m.pop();
+    m.cyl(-2.3, 0, 0.1, 0.5, 0.36, 0.34, 8, CABLE, 0.3);
+    m.cyl(-2.3, 0.1, 0.18, 0.5, 0.32, 0.3, 8, shade(CABLE, 1.3), 0.3);
+    for (let k = 0; k < 6; k++) m.blob(-0.6 + Math.cos(k * 1.05) * 0.42, 0.07, 2.4 + Math.sin(k * 1.05) * 0.42, 0.16, 0.11, 0.14, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.9), 0);
+    m.cyl(-0.6, 0.02, 0.26, 2.4, 0.11, 0.08, 6, 0x3a3e44, 0.6);
+    m.rod([-0.5, 0.2, 2.4], [-0.36, 0.26, 2.4], 0.014, 0.014, 3, 0x3a3e44, 0.6);
+    crate(m, -2.2, -0.9, 0, 0.6, 0.3);
+    // a low wall of cap rock on the weather side
+    for (let k = 0; k < 9; k++) block(m, -2.2 - (k % 2) * 0.1, 0.18 + (k % 3 === 2 ? 0.34 : 0), -1.9 - Math.floor(k / 1.5) * 0.42, 0.5, 0.36, 0.44, k * 3 + 1);
+  });
+  keep.push({ x: 88.5, z: 32.6, r: 4.2 });
+  keep.push({ x: MX, z: MZ, r: 1.6 });
+
+  // ---------------------------------------------------- the relay cabin at the foot, where the line comes in
+  const RX = 112.5;
+  const RZ = 56.5;
+  const FL = 0.36;
+  house(d, RX, RZ, 0, {
+    w: 4.6,
+    dep: 3.6,
+    h: 2.5,
+    pitch: 0.5,
+    gable: 'front',
+    style: 'board',
+    wall: WOOD.ochre,
+    trim: WOOD.dark,
+    roof: 0x7f8388,
+    roofGloss: 0.45,
+    roofRust: 0.3,
+    porch: 1.5,
+    porchH: 2.05,
+    rail: false,
+    steps: [-0.9],
+    front: [
+      { u: -0.9, k: 'door', w: 0.95 },
+      { u: 1.1, k: 'win', lit: 2, w: 0.95 },
+    ],
+    right: [{ u: 0, k: 'win', lit: 1, w: 0.8 }],
+    left: [{ u: 0.3, k: 'win', lit: 0, w: 0.8 }],
+  });
+  d.place(RX, RZ, 0, (m) => {
+    lantern(d, m, 0.2, FL + 1.9, 1.3, true, 11);
+    // the battery shelf under the window: a row of glass jars, the lead-in wire down the wall
+    m.box(1.1, FL + 0.62, 0.22, 1.5, 0.05, 0.3, shade(PLANK, 0.9), 0);
+    for (let k = 0; k < 5; k++) {
+      m.cyl(0.5 + k * 0.3, FL + 0.65, FL + 0.9, 0.22, 0.09, 0.09, 6, GLASS, 0.85);
+      m.cyl(0.5 + k * 0.3, FL + 0.9, FL + 0.95, 0.22, 0.03, 0.03, 4, BRASS, 0.7);
+      if (k) m.rod([0.5 + (k - 1) * 0.3, FL + 0.95, 0.22], [0.5 + k * 0.3, FL + 0.95, 0.22], 0.008, 0.008, 3, BRASS, 0.6);
+    }
+    m.rod([1.7, FL + 0.95, 0.22], [2.05, 3.4, -0.2], 0.01, 0.01, 3, CABLE, 0.3);
+    // the stove pipe, a stool on the porch
+    m.cyl(-1.2, 3.0, 4.3, -2.4, 0.09, 0.09, 6, IRON, 0.4);
+    m.cyl(-1.2, 4.3, 4.42, -2.4, 0.17, 0.07, 6, IRON, 0.4);
+    m.cyl(-0.1, FL, FL + 0.46, 0.9, 0.16, 0.14, 7, shade(PLANK, 0.85), 0);
+    // against the east wall: a ladder, spare cross-arms, a crate of insulators
+    for (const sx of [-0.2, 0.2]) m.rod([2.9, 0, -1.6 + sx], [2.36, 3.0, -1.6 + sx], 0.035, 0.035, 4, WOOD.grey, 0);
+    for (let k = 1; k < 9; k++) m.rod([2.9 - k * 0.06, k * 0.33, -1.8], [2.9 - k * 0.06, k * 0.33, -1.4], 0.02, 0.02, 3, WOOD.tan, 0);
+    for (let k = 0; k < 4; k++) m.box(2.75, 0.07 + k * 0.12, -2.9 + (k % 2) * 0.08, 0.11, 0.11, 1.9, shade(TIMBER, 0.8 + 0.2 * hash1(k)), 0);
+    crate(m, 2.9, -0.2, 0, 0.6, 0.2);
+    for (let k = 0; k < 5; k++) m.cyl(2.72 + (k % 3) * 0.17, 0.6, 0.72, -0.34 + Math.floor(k / 3) * 0.2, 0.05, 0.035, 5, GLASS, 0.85);
+    // out front: a great reel of wire on its trestle, a barrel
+    m.push().translate(-3.6, 0, 1.6).rotate(0, -0.3, 0);
+    for (const sx of [-0.45, 0.45]) {
+      m.rod([sx, 0, -0.5], [sx, 0.85, 0], 0.045, 0.045, 4, TIMBER, 0);
+      m.rod([sx, 0, 0.5], [sx, 0.85, 0], 0.045, 0.045, 4, TIMBER, 0);
+      m.push().translate(sx * 0.82, 0.85, 0).rotate(0, 0, Math.PI / 2);
+      m.cyl(0, -0.03, 0.03, 0, 0.62, 0.62, 10, shade(PLANK, 0.85), 0);
+      m.pop();
+    }
+    m.rod([-0.37, 0.85, 0], [0.37, 0.85, 0], 0.4, 0.4, 9, 0x8a5a3a, 0.5);
+    m.rod([-0.6, 0.85, 0], [0.6, 0.85, 0], 0.03, 0.03, 4, IRON, 0.5);
+    m.pop();
+    barrel(m, -2.9, 0.4);
+  });
+  d.solid(RX, RZ, 0, g.heightAt(RX, RZ), -3.6, 0.6, 1.6, 0.6, 0.7, 0.6);
+  d.solid(RX, RZ, 0, g.heightAt(RX, RZ), 2.8, 0.3, -1.9, 0.3, 0.4, 1.5);
+  // the company's board by the trail
+  d.place(118.6, 59.4, 0.5, (m) => signBoard(d, m, 'Hill Relay', 'Western Territorial Telegraph', 2.3, 0.62, 1.75, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' }, false));
+  for (const sx of [-1, 1]) d.post(118.6 + sx * 1.2 * Math.cos(0.5), g.heightAt(118.6, 59.4), 59.4 - sx * 1.2 * Math.sin(0.5), 0.1, 2.2);
+  d.place(119.6, 55.2, 1.2, (m) => {
+    hitchingPost(m, 0, 0, 0, 2.8);
+    trough(m, 0.2, 1.2, 0.05);
+  });
+  d.solid(119.6, 55.2, 1.2, g.heightAt(119.6, 55.2), 0, 0.6, 0, 1.5, 0.6, 0.1);
+  d.solid(119.6, 55.2, 1.2, g.heightAt(119.6, 55.2), 0.2, 0.3, 1.2, 1.1, 0.4, 0.38);
+  keep.push({ x: 113.2, z: 56, r: 0, hx: 6.6, hz: 4.6, yaw: 0 });
+  keep.push({ x: 119.4, z: 57.4, r: 3 });
+
+  // ---------------------------------------------------- the wire ride: a tall pole by the cabin, the old Pruitt wire running off it downhill
+  const [zx, zy, zz] = PRUITT_LINE.top;
+  const zg = g.heightAt(zx, zz);
+  const zyaw = Math.atan2(PRUITT_LINE.bottom[0] - zx, PRUITT_LINE.bottom[2] - zz);
+  d.place(
+    zx,
+    zz,
+    zyaw,
+    (m) => {
+      const h = zy - zg;
+      m.rod([0, -1.2, 0], [0, h + 0.5, 0], 0.19, 0.11, 7, shade(TIMBER, 0.9), 0);
+      for (let k = 0; k < 6; k++) m.blob(Math.cos(k * 1.05) * 0.42, 0.08, Math.sin(k * 1.05) * 0.42, 0.24, 0.18, 0.22, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.9), 0);
+      // a back stay against the pull of the long wire, and a strut
+      m.rod([0, h, 0], [0, 0.1, -4.4], 0.016, 0.016, 3, CABLE, 0.3);
+      m.rod([0, 0.4, -4.3], [0, -0.3, -4.5], 0.04, 0.035, 4, IRON, 0.5);
+      m.rod([0, h * 0.55, 0], [0, -0.3, 2.3], 0.08, 0.08, 5, TIMBER_LT, 0);
+      m.box(0, h - 0.5, 0.1, 1.5, 0.11, 0.11, shade(TIMBER, 0.85), 0);
+      for (const ox of [-0.6, 0.6]) m.cyl(ox, h - 0.42, h - 0.28, 0.1, 0.05, 0.035, 5, GLASS, 0.85);
+      m.box(0, h, 0.14, 0.14, 0.16, 0.2, IRON, 0.5);
+      // the riders' perch: pegs up the pole to a board, a hand bar on its strap waiting on the wire
+      for (let k = 0; k < 13; k++) m.rod([0, 0.9 + k * 0.5, 0], [(k % 2 ? 1 : -1) * 0.32, 0.92 + k * 0.5, 0], 0.018, 0.018, 3, IRON, 0.4);
+      m.box(0, h - 2.1, 0.5, 0.9, 0.06, 0.9, shade(PLANK, 0.9), 0);
+      m.rod([0, h - 2.15, 0.9], [0, h - 2.9, 0.05], 0.035, 0.035, 4, TIMBER, 0);
+      m.rod([0, h - 0.1, 0.9], [0, h - 0.75, 0.9], 0.012, 0.012, 3, 0x5a3a2a, 0.2);
+      m.rod([-0.16, h - 0.75, 0.9], [0.16, h - 0.75, 0.9], 0.022, 0.022, 4, WOOD.tan, 0);
+      m.cyl(0, h - 0.16, h - 0.04, 0.9, 0.07, 0.07, 6, IRON, 0.6);
+    },
+    zg,
+  );
+  d.post(zx, zg - 0.3, zz, 0.2, 5);
+  wire(d, PRUITT_LINE.top, PRUITT_LINE.bottom, PRUITT_LINE.sag, 0.024);
+  // the branch from the relay's own pole across to it
+  wire(d, armPt(foot.x, foot.y, foot.z, foot.yaw, -0.8), [zx, zy - 0.2, zz], 0.8);
+  // spare poles on bearers behind it
+  d.place(104.6, 57.2, 0.25, (m) => {
+    for (const sx of [-1.6, 1.6]) m.box(sx, 0.12, 0, 0.2, 0.24, 1.3, TIMBER, 0);
+    for (let k = 0; k < 3; k++) m.rod([-3.4, 0.36 + (k === 2 ? 0.24 : 0), -0.3 + (k % 2) * 0.34 + (k === 2 ? 0.14 : 0)], [3.5, 0.36 + (k === 2 ? 0.24 : 0), -0.26 + (k % 2) * 0.34 + (k === 2 ? 0.14 : 0)], 0.14, 0.1, 6, shade(TIMBER, 0.85 + 0.12 * k), 0);
+  });
+  d.solid(104.6, 57.2, 0.25, g.heightAt(104.6, 57.2), 0, 0.3, 0, 3.5, 0.34, 0.4);
+  keep.push({ x: 105.6, z: 58.4, r: 3.4 });
+}
+
 // ====================================================================== entry
 
 /** The pieces, by name, for offline checks. */
 export const PIECES: Record<string, (d: Dresser, keep: KeepOut[]) => void> = {
   coach: coachBridge,
   gulch: gulchBridge,
+  hillStair,
+  telegraphLine,
 };
 
 export function buildCrossings(d: Dresser, keep: KeepOut[]): void {

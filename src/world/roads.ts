@@ -48,18 +48,27 @@ export const ROADS: Road[] = [
     width: 5,
     wear: 0.7,
   },
-  // west out of town to the head of Stagecoach Draw
+  // west out of town, round the south foot of Telegraph Hill to the head of Stagecoach Draw
   {
     id: 'draw_road',
     pts: [
       [186, 68],
       [160, 60],
       [128, 48],
-      [96, 30],
-      [70, 14],
+      [118, 57],
+      [103, 64.5],
+      [84, 66.5],
+      [64, 65.5],
+      [56, 61],
+      [48.5, 55],
+      [44, 49],
+      [40, 43],
+      [35, 38],
     ],
     width: 6,
   },
+  // the lineman's path from the road to the foot of the hill stair
+  { id: 'hill_stair_path', pts: [[97, 65], [94.6, 61.5], [93.9, 58.6]], width: 2.4, wear: 0.6 },
   // the lane off the draw road into Hester Pruitt's yard
   { id: 'pruitt_lane', pts: [[160, 60], [154.5, 63.5], [150, 69], [146.5, 71.5]], width: 3, wear: 0.6 },
   // the coach road: out of the foot of Main Street, past the livery corral and along the rim to the Coach Bridge
@@ -124,6 +133,8 @@ export const PADS_WORN: { x: number; z: number; r: number; wear: number }[] = [
   // the toll yard at the Coach Bridge, and the turning ground on the far side
   { x: 147, z: 126, r: 11, wear: 0.45 },
   { x: 93, z: 180, r: 9, wear: 0.4 },
+  // the relay cabin under Telegraph Hill
+  { x: 113, z: 58.5, r: 8, wear: 0.4 },
   // the Pruitt yard, and the firing line at her bottle fence
   { x: 146.5, z: 69.5, r: 9, wear: 0.42 },
   { x: 150, z: 80, r: 5.5, wear: 0.36 },
