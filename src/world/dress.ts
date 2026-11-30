@@ -1,0 +1,235 @@
+// Set dressing infrastructure. Static props are modelled straight into one
+// merged mesh per 50 m cell (a handful of draw calls for a whole town);
+// vegetation and clutter are instanced per cell so they can sway and cull.
+import * as THREE from 'three';
+import { MeshBuilder } from '../chars/build';
+import { GROUPS_WORLD, type Physics } from '../physics/physics';
+import { makeLit } from '../render/lit';
+import { castsStatic } from '../render/shadows';
+
+export const CELL = 50;
+
+export interface Ground {
+  heightAt(x: number, z: number): number;
+}
+
+const _c = new THREE.Vector3();
+const _h = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _e = new THREE.Euler();
+const _m = new THREE.Matrix4();
+const _s = new THREE.Vector3();
+const _col = new THREE.Color();
+
+interface ScatterKind {
+  geo: THREE.BufferGeometry;
+  mat: THREE.ShaderMaterial;
+  shadow: boolean;
+  maxDist: number;
+  cells: Map<string, { m: number[]; c: number[] }>;
+}
+
+export class Dresser {
+  readonly group = new THREE.Group();
+  private cells = new Map<string, MeshBuilder>();
+  private kinds = new Map<string, ScatterKind>();
+  readonly propMat = makeLit({ rim: 0.25 });
+  readonly leafMat = makeLit({ wind: 0.035, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
+  readonly stiffMat = makeLit({ wind: 0.006, wrap: 0.3, rim: 0.3 });
+  /** Fixed lights to register once the scene is built (lanterns, fires). */
+  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number }[] = [];
+  /** Where flames burn (the effects system puts fire and smoke here). */
+  readonly fires: THREE.Vector3[] = [];
+
+  constructor(
+    readonly physics: Physics,
+    readonly ground: Ground,
+  ) {
+    this.propMat.uniforms.uTint!.value.setScalar(0.78);
+    this.leafMat.uniforms.uTint!.value.setScalar(0.8);
+    this.stiffMat.uniforms.uTint!.value.setScalar(0.8);
+  }
+
+  /**
+   * The cell builder with its transform set to a spot in the world. Model in
+   * local space (x right, y up, z = facing), then call `done(m)`.
+   */
+  at(x: number, z: number, yaw = 0, y?: number, scale = 1): MeshBuilder {
+    const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    let m = this.cells.get(key);
+    if (!m) this.cells.set(key, (m = new MeshBuilder()));
+    m.push().translate(x, y ?? this.ground.heightAt(x, z), z).rotate(0, yaw, 0);
+    if (scale !== 1) m.scale(scale);
+    return m;
+  }
+
+  /** Model something at a spot: `fn` gets the builder (already transformed) and the ground height. */
+  place(x: number, z: number, yaw: number, fn: (m: MeshBuilder, y: number) => void, y?: number, scale = 1): void {
+    const gy = y ?? this.ground.heightAt(x, z);
+    const m = this.at(x, z, yaw, gy, scale);
+    fn(m, gy);
+    m.pop();
+  }
+
+  /** A solid box in the local frame of (x, z, yaw): centre (cx, cy, cz), half extents. */
+  solid(x: number, z: number, yaw: number, y: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number): void {
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    _c.set(x + cx * c + cz * s, y + cy, z - cx * s + cz * c);
+    _h.set(hx, hy, hz);
+    _q.setFromEuler(_e.set(0, yaw, 0));
+    this.physics.addBox(_c, _h, _q, GROUPS_WORLD);
+  }
+
+  /** A solid upright post / trunk. */
+  post(x: number, y: number, z: number, radius: number, height: number): void {
+    _c.set(x, y + height / 2, z);
+    this.physics.addCylinder(_c, height / 2, radius, GROUPS_WORLD);
+  }
+
+  /** Register an instanced kind (a plant, a rock). `sway`: 'leaf' | 'stiff' | 'none'. */
+  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9): void {
+    const m = new MeshBuilder();
+    build(m);
+    const mat = sway === 'leaf' ? this.leafMat : sway === 'stiff' ? this.stiffMat : this.propMat;
+    this.kinds.set(name, { geo: m.geometry(), mat, shadow, maxDist, cells: new Map() });
+  }
+
+  /** Drop one instance of a registered kind. */
+  put(name: string, x: number, y: number, z: number, yaw = 0, scale = 1, tint = 1, sy = scale, tilt = 0): void {
+    this.count++;
+    const k = this.kinds.get(name);
+    if (!k) throw new Error(`unknown scatter kind ${name}`);
+    const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    let cell = k.cells.get(key);
+    if (!cell) k.cells.set(key, (cell = { m: [], c: [] }));
+    _m.compose(_c.set(x, y, z), _q.setFromEuler(_e.set(tilt, yaw, tilt * 0.6)), _s.set(scale, sy, scale));
+    for (let i = 0; i < 16; i++) cell.m.push(_m.elements[i]!);
+    cell.c.push(tint, tint, tint);
+  }
+
+  // ------------------------------------------------------------ painted signs
+  private signCanvas: HTMLCanvasElement | null = null;
+  private signN = 0;
+  private signPos: number[] = [];
+  private signUv: number[] = [];
+
+  /**
+   * A painted board facing local +z, centred at (cx, cy, cz) in the frame the
+   * builder `m` is currently in. Text is lettered into a shared atlas.
+   */
+  sign(m: MeshBuilder, text: string, cx: number, cy: number, cz: number, w: number, h: number, style: { bg?: string; ink?: string; border?: string; sub?: string } = {}): void {
+    const COLS = 4;
+    const ROWS = 16;
+    const CW = 512;
+    const CH = 128;
+    if (!this.signCanvas) {
+      this.signCanvas = document.createElement('canvas');
+      this.signCanvas.width = COLS * CW;
+      this.signCanvas.height = ROWS * CH;
+    }
+    if (this.signN >= COLS * ROWS) return;
+    const i = this.signN++;
+    const ox = (i % COLS) * CW;
+    const oy = Math.floor(i / COLS) * CH;
+    const ctx = this.signCanvas.getContext('2d')!;
+    // board
+    ctx.fillStyle = style.bg ?? '#6b4a2c';
+    ctx.fillRect(ox, oy, CW, CH);
+    for (let k = 0; k < 90; k++) {
+      ctx.fillStyle = `rgba(${k % 2 ? 0 : 255},${k % 2 ? 0 : 240},${k % 2 ? 0 : 200},${0.03 + 0.05 * Math.random()})`;
+      ctx.fillRect(ox + Math.random() * CW, oy + Math.random() * CH, 20 + Math.random() * 120, 1 + Math.random() * 2);
+    }
+    ctx.strokeStyle = style.border ?? '#e9d3a0';
+    ctx.lineWidth = 5;
+    ctx.strokeRect(ox + 9, oy + 9, CW - 18, CH - 18);
+    // lettering
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const label = text.toUpperCase();
+    let size = style.sub ? 58 : 74;
+    const font = (px: number) => `700 ${px}px Copperplate, "Copperplate Gothic Bold", Rockwell, Georgia, serif`;
+    ctx.font = font(size);
+    while (ctx.measureText(label).width > CW - 56 && size > 20) ctx.font = font((size -= 3));
+    const ty = oy + (style.sub ? CH * 0.42 : CH * 0.54);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillText(label, ox + CW / 2 + 3, ty + 4);
+    ctx.fillStyle = style.ink ?? '#f3e2b5';
+    ctx.fillText(label, ox + CW / 2, ty);
+    if (style.sub) {
+      ctx.font = font(24);
+      ctx.fillStyle = style.border ?? '#e9d3a0';
+      ctx.fillText(style.sub.toUpperCase(), ox + CW / 2, oy + CH * 0.8);
+    }
+    const u0 = ox / (COLS * CW);
+    const u1 = (ox + CW) / (COLS * CW);
+    const v0 = oy / (ROWS * CH);
+    const v1 = (oy + CH) / (ROWS * CH);
+    const a = m.xf(cx - w / 2, cy - h / 2, cz);
+    const b = m.xf(cx + w / 2, cy - h / 2, cz);
+    const c = m.xf(cx + w / 2, cy + h / 2, cz);
+    const e = m.xf(cx - w / 2, cy + h / 2, cz);
+    this.signPos.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z, a.x, a.y, a.z, c.x, c.y, c.z, e.x, e.y, e.z);
+    this.signUv.push(u0, v1, u1, v1, u1, v0, u0, v1, u1, v0, u0, v0);
+  }
+
+  private buildSigns(): void {
+    if (!this.signCanvas || !this.signN) return;
+    const tex = new THREE.CanvasTexture(this.signCanvas);
+    tex.flipY = false;
+    tex.colorSpace = THREE.NoColorSpace;
+    tex.anisotropy = 4;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.signPos), 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.signUv), 2));
+    const col = new Float32Array((this.signPos.length / 3) * 4);
+    for (let i = 0; i < col.length; i += 4) {
+      col[i] = col[i + 1] = col[i + 2] = 0.8;
+      col[i + 3] = 0;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
+    const mesh = new THREE.Mesh(geo, makeLit({ map: tex, side: THREE.DoubleSide }));
+    mesh.frustumCulled = false;
+    this.group.add(mesh);
+  }
+
+  /** Build everything into meshes. */
+  finish(): THREE.Group {
+    let tris = 0;
+    for (const [, m] of this.cells) {
+      if (m.count === 0) continue;
+      const mesh = new THREE.Mesh(m.geometry(), this.propMat);
+      castsStatic(mesh);
+      this.group.add(mesh);
+      tris += m.idx.length / 3;
+    }
+    this.cells.clear();
+    for (const [, k] of this.kinds) {
+      for (const [, cell] of k.cells) {
+        const n = cell.m.length / 16;
+        const im = new THREE.InstancedMesh(k.geo, k.mat, n);
+        im.instanceMatrix.array.set(cell.m);
+        for (let i = 0; i < n; i++) im.setColorAt(i, _col.setRGB(cell.c[i * 3]!, cell.c[i * 3 + 1]!, cell.c[i * 3 + 2]!));
+        im.instanceMatrix.needsUpdate = true;
+        im.computeBoundingSphere();
+        im.computeBoundingBox();
+        if (k.shadow) castsStatic(im);
+        if (k.maxDist < 1e8) this.fading.push({ o: im, c: im.boundingSphere!.center.clone(), r: im.boundingSphere!.radius, d: k.maxDist });
+        this.group.add(im);
+        tris += (k.geo.index!.count / 3) * n;
+      }
+      k.cells.clear();
+    }
+    this.buildSigns();
+    this.tris = tris;
+    return this.group;
+  }
+  tris = 0;
+  count = 0;
+  private fading: { o: THREE.Object3D; c: THREE.Vector3; r: number; d: number }[] = [];
+
+  /** Hide small clutter that is too far to read. */
+  cull(cam: THREE.Vector3): void {
+    for (const f of this.fading) f.o.visible = f.c.distanceTo(cam) - f.r < f.d;
+  }
+}

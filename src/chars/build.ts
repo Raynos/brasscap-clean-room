@@ -93,6 +93,11 @@ export class MeshBuilder {
     return this;
   }
 
+  /** Transform a point by the current matrix (for things placed beside the geometry: lights, signs, colliders). */
+  xf(x: number, y: number, z: number, out = new THREE.Vector3()): THREE.Vector3 {
+    return out.set(x, y, z).applyMatrix4(this.m);
+  }
+
   // ---- low level
   vert(x: number, y: number, z: number, col: Col = this.color, gloss = this.gloss, skin: Skin = this.skin): number {
     this.v.set(x, y, z).applyMatrix4(this.m);

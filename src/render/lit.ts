@@ -73,7 +73,14 @@ vec3 bcAmbient(vec3 N, float sky, float ao) {
   // light bounced off the sunlit walls reaches faces turned from the sun
   float back = max(-dot(N.xz, normalize(uSunDir.xz)), 0.0);
   a += uGroundCol * back * 0.35;
-  return a * sky * ao + vec3(0.010, 0.009, 0.016) * ao;
+  // and every wall catches the glow of the bright ground in front of it
+  a += uGroundCol * (1.0 - abs(N.y)) * 0.42;
+  // anywhere that sees even a sliver of sky also sees sunlit rock: the deep
+  // canyon sits in violet shade, never in the dark (mines get none of this)
+  float open = smoothstep(0.0, 0.1, sky);
+  float skyEff = sky + 0.62 * open * (1.0 - sky);
+  a += (uGroundCol * 0.5 + uSkyCol * 0.45) * open * (1.0 - sky) * 0.9;
+  return a * skyEff * ao + vec3(0.010, 0.009, 0.016) * ao;
 }
 
 vec3 bcPointLights(vec3 wp, vec3 N) {
@@ -97,6 +104,8 @@ export interface LitOpts {
   color?: THREE.ColorRepresentation;
   /** Use the normal attribute instead of faceted normals. */
   smooth?: boolean;
+  /** Albedo texture (sRGB), multiplied with the vertex colour; needs a uv attribute. */
+  map?: THREE.Texture;
   /** Wrap lighting amount (soft terminator on characters / foliage). */
   wrap?: number;
   /** Back-light rim strength. */
@@ -122,7 +131,13 @@ uniform float uWind;
 varying vec3 vWp;
 varying vec4 vCol;
 varying vec3 vN;
+#ifdef MAP
+varying vec2 vUv;
+#endif
 void main() {
+  #ifdef MAP
+    vUv = uv;
+  #endif
   #if defined(USE_COLOR_ALPHA)
     vCol = color;
   #elif defined(USE_COLOR)
@@ -183,6 +198,10 @@ uniform float uOpacity;
 varying vec3 vWp;
 varying vec4 vCol;
 varying vec3 vN;
+#ifdef MAP
+varying vec2 vUv;
+uniform sampler2D uMap;
+#endif
 void main() {
   #ifdef SMOOTH
     vec3 N = normalize(vN);
@@ -191,6 +210,9 @@ void main() {
     vec3 N = normalize(cross(dFdx(vWp), dFdy(vWp)));
   #endif
   vec3 alb = vCol.rgb * uTint;
+  #ifdef MAP
+    alb *= pow(texture2D(uMap, vUv).rgb, vec3(2.2));
+  #endif
   vec3 emis = max(alb - 1.0, 0.0) * 5.0 + uEmissive;
   alb = min(alb, 1.0);
   float gloss = clamp(vCol.a + uGloss, 0.0, 1.0);
@@ -229,6 +251,7 @@ export function makeLit(opts: LitOpts = {}): THREE.ShaderMaterial {
   const defines: Record<string, string> = {};
   if (opts.smooth) defines.SMOOTH = '';
   if (opts.wind) defines.WIND = '';
+  if (opts.map) defines.MAP = '';
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       ...lighting,
@@ -241,6 +264,7 @@ export function makeLit(opts: LitOpts = {}): THREE.ShaderMaterial {
       uFlashCol: { value: new THREE.Color(3, 2.6, 2.2) },
       uFlash: { value: 0 },
       uOpacity: { value: 1 },
+      uMap: { value: opts.map ?? null },
     },
     defines,
     vertexShader: VERT,

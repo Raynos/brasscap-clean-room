@@ -1,0 +1,173 @@
+// Wagon roads and foot trails. They are painted into the ground (a mask
+// texture the terrain shader reads) and kept clear of scrub.
+import * as THREE from 'three';
+import { ZONE } from './layout';
+
+export interface Road {
+  id: string;
+  /** Centreline, [x, z]. */
+  pts: [number, number][];
+  /** Full width in metres. */
+  width: number;
+  /** 1 = wagon road with ruts, 0.6 = worn footpath. */
+  wear?: number;
+}
+
+export const ROADS: Road[] = [
+  // the stage road in from the north trail head, down Brasscap's main street to the cliff lift
+  {
+    id: 'stage_north',
+    pts: [
+      [251, -30],
+      [250, 8],
+      [245, 24],
+      [234, 38],
+      [228, 50],
+      [228, 126],
+      [236, 140],
+      [250, 152],
+    ],
+    width: 8,
+  },
+  // main street is wider than the road that feeds it
+  { id: 'main_street', pts: [[228, 46], [228, 130]], width: 15 },
+  // cross street: gallery and the mine head to the west, the telegraph hill trail east
+  { id: 'cross_west', pts: [[228, 68], [200, 68], [186, 68]], width: 6 },
+  { id: 'mine_road', pts: [[228, 98], [204, 99], [188, 96]], width: 6.5 },
+  { id: 'livery_lane', pts: [[214, 99], [204, 108], [200, 112]], width: 5 },
+  { id: 'east_lane', pts: [[228, 86], [258, 88], [286, 80]], width: 5, wear: 0.7 },
+  // the long road east along the rim to the Lazy K and the east trail head
+  {
+    id: 'rim_east',
+    pts: [
+      [286, 80],
+      [330, 62],
+      [380, 50],
+      [432, 44],
+    ],
+    width: 5,
+    wear: 0.7,
+  },
+  // west out of town to the head of Stagecoach Draw
+  {
+    id: 'draw_road',
+    pts: [
+      [186, 68],
+      [160, 60],
+      [128, 48],
+      [96, 30],
+      [70, 14],
+    ],
+    width: 6,
+  },
+];
+
+/** Trampled yards: towns and camps. */
+export const PADS_WORN: { x: number; z: number; r: number; wear: number }[] = [
+  { x: 228, z: 88, r: 46, wear: 0.42 },
+  { x: 197, z: 118, r: 20, wear: 0.5 },
+];
+
+interface Seg {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  half: number;
+}
+
+const GRID = 25;
+const N = Math.ceil((ZONE + 120) / GRID);
+let grid: Seg[][] | null = null;
+
+function index(): Seg[][] {
+  if (grid) return grid;
+  grid = Array.from({ length: N * N }, () => []);
+  for (const r of ROADS) {
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i]!;
+      const b = r.pts[i + 1]!;
+      const s: Seg = { ax: a[0], az: a[1], bx: b[0], bz: b[1], half: r.width / 2 };
+      const pad = s.half + 14;
+      const x0 = Math.floor((Math.min(a[0], b[0]) - pad + 60) / GRID);
+      const x1 = Math.floor((Math.max(a[0], b[0]) + pad + 60) / GRID);
+      const z0 = Math.floor((Math.min(a[1], b[1]) - pad + 60) / GRID);
+      const z1 = Math.floor((Math.max(a[1], b[1]) + pad + 60) / GRID);
+      for (let z = Math.max(0, z0); z <= Math.min(N - 1, z1); z++) for (let x = Math.max(0, x0); x <= Math.min(N - 1, x1); x++) grid[z * N + x]!.push(s);
+    }
+  }
+  return grid;
+}
+
+/** Distance to the edge of the nearest road: negative on the road, capped at +14. */
+export function roadEdge(x: number, z: number): number {
+  const g = index();
+  const cx = Math.floor((x + 60) / GRID);
+  const cz = Math.floor((z + 60) / GRID);
+  if (cx < 0 || cz < 0 || cx >= N || cz >= N) return 14;
+  let best = 14;
+  for (const s of g[cz * N + cx]!) {
+    const dx = s.bx - s.ax;
+    const dz = s.bz - s.az;
+    const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / (dx * dx + dz * dz || 1)));
+    const d = Math.hypot(x - (s.ax + dx * t), z - (s.az + dz * t)) - s.half;
+    if (d < best) best = d;
+  }
+  return best;
+}
+
+/**
+ * The mask the terrain shader reads: R = how worn the ground is (0..1),
+ * G = height of the road there / 512 so a trail on the rim does not paint the
+ * canyon floor beneath it.
+ */
+export function buildRoadMask(heightAt: (x: number, z: number) => number): THREE.CanvasTexture {
+  const S = 1024;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S;
+  const ctx = cv.getContext('2d')!;
+  ctx.fillStyle = '#000';
+  ctx.fillRect(0, 0, S, S);
+  const k = S / ZONE;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.globalCompositeOperation = 'lighten';
+  for (const pass of [0, 1]) {
+    for (const r of ROADS) {
+      const wear = r.wear ?? 1;
+      for (let i = 0; i < r.pts.length - 1; i++) {
+        const a = r.pts[i]!;
+        const b = r.pts[i + 1]!;
+        const y = (heightAt(a[0], a[1]) + heightAt(b[0], b[1])) / 2;
+        const g = Math.round(Math.max(0, Math.min(255, (y / 512) * 255)));
+        // pass 0: a wide soft shoulder; pass 1: the packed centre
+        const red = Math.round((pass === 0 ? 110 : 255) * wear);
+        ctx.strokeStyle = `rgb(${red},${g},0)`;
+        ctx.lineWidth = (r.width + (pass === 0 ? 3.5 : -1.2)) * k;
+        ctx.beginPath();
+        ctx.moveTo(a[0] * k, a[1] * k);
+        ctx.lineTo(b[0] * k, b[1] * k);
+        ctx.stroke();
+      }
+    }
+  }
+  // trampled ground where people live
+  for (const p of PADS_WORN) {
+    const y = heightAt(p.x, p.z);
+    const g = Math.round(Math.max(0, Math.min(255, (y / 512) * 255)));
+    const grad = ctx.createRadialGradient(p.x * k, p.z * k, p.r * k * 0.55, p.x * k, p.z * k, p.r * k);
+    grad.addColorStop(0, `rgb(${Math.round(255 * p.wear)},${g},0)`);
+    grad.addColorStop(1, `rgb(0,${g},0)`);
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(p.x * k, p.z * k, p.r * k, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.NoColorSpace;
+  tex.minFilter = THREE.LinearFilter;
+  tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.flipY = false;
+  return tex;
+}

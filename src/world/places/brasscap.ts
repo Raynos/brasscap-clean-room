@@ -1,0 +1,212 @@
+// Brasscap: one wide street on the North Mesa, lamps coming on at dusk.
+import { Rng } from '../../core/noise';
+import type { Dresser } from '../dress';
+import type { KeepOut } from '../scatter';
+import { WOOD, barrel, bench, building, campfire, crate, fence, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
+
+const E = Math.PI / 2; // facing east (+x)
+const W = -Math.PI / 2; // facing west
+const S = 0; // facing south (+z)
+const N = Math.PI;
+
+/** Front wall lines either side of main street. */
+const WEST_X = 217.4;
+const EAST_X = 238.6;
+
+export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
+  const rng = new Rng(1881);
+  keep.push({ x: 228, z: 88, r: 50 });
+
+  // ------------------------------------------------ west side, north to south
+  building(d, WEST_X, 58, E, { w: 9, d: 9, h: 3.6, wall: WOOD.grey, trim: WOOD.dark, front: 1.7, frontStyle: 'square', door: 'single', windows: 2, lit: 2, sign: 'Sheriff', chimney: true, seed: 1 });
+  building(d, WEST_X, 78, E, { w: 11, d: 11, h: 6.5, wall: WOOD.green, trim: WOOD.white, front: 1.5, frontStyle: 'stepped', porch: 'balcony', door: 'double', windows: 2, upper: 4, lit: 1, sign: 'Mesa House', signSub: 'Rooms · Baths', seed: 2 });
+  building(d, WEST_X, 89.5, E, { w: 8, d: 9, h: 3.5, wall: WOOD.raw, trim: WOOD.black, front: 2.0, frontStyle: 'peak', door: 'single', windows: 2, lit: 2, sign: "Fitch's Guns", signBg: '#2c2420', chimney: true, seed: 3 });
+  building(d, WEST_X, 107, E, { w: 8, d: 8, h: 3.5, wall: WOOD.white, trim: WOOD.blue, front: 1.6, frontStyle: 'square', door: 'single', windows: 2, lit: 1, sign: 'Doc Halloran', signSub: 'Physician & Surgeon', signBg: '#39485a', seed: 4 });
+  building(d, WEST_X, 118.5, E, { w: 8.5, d: 9, h: 3.5, wall: WOOD.tan, trim: WOOD.dark, front: 1.6, frontStyle: 'stepped', door: 'single', windows: 2, lit: 0, sign: 'Undertaker', signBg: '#221c1a', seed: 5 });
+
+  // ------------------------------------------------ east side
+  building(d, EAST_X, 52, W, { w: 8, d: 8, h: 3.5, wall: WOOD.ochre, trim: WOOD.dark, front: 1.6, frontStyle: 'square', door: 'single', windows: 2, lit: 2, sign: 'Telegraph', signSub: 'Western Territorial', seed: 6 });
+  building(d, EAST_X, 61.8, W, { w: 9, d: 10, h: 3.8, wall: WOOD.blue, trim: WOOD.white, front: 1.9, frontStyle: 'peak', door: 'double', windows: 2, lit: 0, sign: 'Cattlemens Bank', signBg: '#27323f', seed: 7 });
+  building(d, EAST_X, 75.2, W, { w: 14, d: 13, h: 6.6, wall: WOOD.red, trim: WOOD.ochre, front: 1.9, frontStyle: 'stepped', porch: 'balcony', door: 'batwing', windows: 4, upper: 5, lit: 2, sign: 'The Brass Bell', signSub: 'Saloon', signBg: '#5a1c16', chimney: true, seed: 8 });
+  building(d, EAST_X, 98, W, { w: 11, d: 11, h: 3.8, wall: WOOD.tan, trim: WOOD.red, front: 2.0, frontStyle: 'square', door: 'double', windows: 2, lit: 1, sign: 'Quint Mercantile', signSub: 'Dry Goods · Provisions', seed: 9 });
+  building(d, EAST_X, 109.6, W, { w: 8, d: 8, h: 3.5, wall: WOOD.grey, trim: WOOD.ochre, front: 1.6, frontStyle: 'peak', door: 'single', windows: 2, lit: 1, sign: 'Assay Office', seed: 10 });
+  building(d, EAST_X, 121.6, W, { w: 12, d: 10, h: 4.2, wall: WOOD.raw, trim: WOOD.dark, door: 'barn', windows: 2, lit: 1, sign: 'Brasscap Depot', signSub: 'Freight · The Long Drop', porch: 'roof', seed: 11 });
+
+  // ------------------------------------------------ off the street
+  // Reed Livery: a big barn and corral west of town
+  building(d, 203, 110, E, { w: 12, d: 14, h: 5.6, wall: WOOD.red, trim: WOOD.white, door: 'barn', windows: 0, upper: 1, lit: 0, sign: 'Reed Livery', porch: 'none', deck: 0, seed: 12 });
+  keep.push({ x: 196, z: 112, r: 0, hx: 16, hz: 17, yaw: 0 });
+  d.place(0, 0, 0, (m) => {
+    const g = (x: number, z: number) => d.ground.heightAt(x, z);
+    fence(m, 206, 119, 206, 132, g, 0);
+    fence(m, 206, 132, 184, 132, g, 0);
+    fence(m, 184, 132, 184, 119, g, 0);
+    fence(m, 184, 119, 189, 119, g, 0);
+  }, 0);
+  windmill(d, 188, 122);
+  d.place(193, 124, 0.4, (m) => trough(m, 0, 0, 0));
+  // houses and shacks behind the fronts
+  const shacks: [number, number, number, number, number][] = [
+    [200, 56, S, WOOD.grey, 13],
+    [198, 80, E, WOOD.raw, 14],
+    [262, 62, W, WOOD.tan, 15],
+    [264, 104, N, WOOD.grey, 16],
+    [256, 124, W, WOOD.raw, 17],
+    [208, 132, S, WOOD.tan, 18],
+    [246, 36, S, WOOD.grey, 19],
+  ];
+  for (const [x, z, yaw, col, seed] of shacks) {
+    building(d, x, z, yaw, { w: 6 + (seed % 3), d: 6, h: 3.1, wall: col, trim: WOOD.dark, door: 'single', windows: 1, lit: seed % 2 ? 1 : 2, deck: 1.6, chimney: true, roof: seed % 3 === 0 ? 0x7f8388 : undefined, seed });
+    keep.push({ x, z, r: 9 });
+  }
+  waterTower(d, 240, 41);
+  keep.push({ x: 240, z: 41, r: 5 });
+
+  // ------------------------------------------------ the street
+  d.place(228, 88, 0, (m) => well(m, 0, 0));
+  d.solid(228, 88, 0, d.ground.heightAt(228, 88), 0, 0.5, 0, 1.1, 0.6, 1.1);
+  const lampsAt: [number, number][] = [
+    [221.6, 50],
+    [234.4, 66.5],
+    [221.6, 71.5],
+    [234.4, 85],
+    [221.6, 96],
+    [234.4, 104.5],
+    [221.6, 113],
+    [234.4, 128],
+    [226, 140],
+    [243, 148],
+  ];
+  for (const [x, z] of lampsAt) {
+    d.place(x, z, x < 228 ? 0 : Math.PI, (m) => lampPost(d, m, 0, 0));
+    d.post(x, d.ground.heightAt(x, z), z, 0.12, 3);
+  }
+  // hitching rails and troughs out front
+  const rails: [number, number, number][] = [
+    [221.7, 56, 0],
+    [221.7, 79, 0],
+    [234.3, 72, 0],
+    [234.3, 78.5, 0],
+    [234.3, 97, 0],
+    [221.7, 107, 0],
+  ];
+  for (const [x, z] of rails) {
+    d.place(x, z, E, (m) => hitchingPost(m, 0, 0, 0, 3.2));
+    d.solid(x, z, E, d.ground.heightAt(x, z), 0, 0.6, 0, 1.7, 0.6, 0.1);
+  }
+  d.place(234.2, 68.5, E, (m) => trough(m, 0, 0, 0));
+  d.place(221.8, 84.5, E, (m) => trough(m, 0, 0, 0));
+  // wagons
+  d.place(224.2, 100.5, 0.25, (m) => wagon(m, 0, 0, 0, false));
+  d.solid(224.2, 100.5, 0.25, d.ground.heightAt(224.2, 100.5), 0, 0.9, 0, 0.9, 0.9, 1.8);
+  d.place(232.6, 117, Math.PI - 0.15, (m) => wagon(m, 0, 0, 0, true));
+  d.solid(232.6, 117, Math.PI - 0.15, d.ground.heightAt(232.6, 117), 0, 1.3, 0, 0.95, 1.3, 1.8);
+  d.place(243, 132, 1.9, (m) => wagon(m, 0, 0, 0, false));
+  d.solid(243, 132, 1.9, d.ground.heightAt(243, 132), 0, 0.9, 0, 0.9, 0.9, 1.8);
+
+  // clutter on the boardwalks: barrels, crates, benches
+  const FL = 0.34;
+  const clutter = (x: number, z: number, yaw: number, kind: number) => {
+    d.place(x, z, yaw, (m) => {
+      if (kind === 0) {
+        barrel(m, 0, 0, FL);
+        barrel(m, 0.8, 0.15, FL);
+        barrel(m, 0.4, 0.05, FL + 0.92, WOOD.grey);
+      } else if (kind === 1) {
+        crate(m, 0, 0, FL, 0.8, 0.2);
+        crate(m, 0.9, 0.1, FL, 0.6, -0.3, WOOD.raw);
+        crate(m, 0.1, 0, FL + 0.8, 0.55, 0.5, WOOD.grey);
+      } else if (kind === 2) bench(m, 0, 0, 0, FL);
+      else {
+        barrel(m, 0, 0, FL);
+        crate(m, 0.85, 0, FL, 0.7, 0.1);
+      }
+    });
+  };
+  // (x just inside the porch, facing the street)
+  clutter(WEST_X + 0.7, 54.6, E, 2);
+  clutter(WEST_X + 0.8, 61.2, E, 0);
+  clutter(WEST_X + 0.7, 74.4, E, 2);
+  clutter(WEST_X + 0.9, 82.4, E, 3);
+  clutter(WEST_X + 0.8, 92.4, E, 1);
+  clutter(WEST_X + 0.7, 104.4, E, 2);
+  clutter(WEST_X + 0.8, 121, E, 1);
+  clutter(EAST_X - 0.7, 49.5, W, 2);
+  clutter(EAST_X - 0.8, 70.2, W, 0);
+  clutter(EAST_X - 0.7, 80.6, W, 2);
+  clutter(EAST_X - 0.9, 94.2, W, 1);
+  clutter(EAST_X - 0.8, 102, W, 0);
+  clutter(EAST_X - 0.8, 118, W, 1);
+  clutter(EAST_X - 0.8, 125.6, W, 3);
+
+  // the bounty board outside the sheriff's
+  d.place(221.2, 64.2, E, (m) => {
+    m.box(-0.9, 1.2, 0, 0.12, 2.4, 0.12, WOOD.dark, 0);
+    m.box(0.9, 1.2, 0, 0.12, 2.4, 0.12, WOOD.dark, 0);
+    m.box(0, 1.55, 0, 2.0, 1.3, 0.08, WOOD.raw, 0);
+    m.taper(0, 2.4, 0, 2.3, 0.3, 0.5, 0.9, 0.2, 0x5a4334, 0);
+    const papers: [number, number, number][] = [
+      [-0.6, 1.8, 0.03],
+      [0.05, 1.75, -0.05],
+      [0.62, 1.82, 0.06],
+      [-0.35, 1.25, -0.04],
+      [0.4, 1.22, 0.05],
+    ];
+    for (const [px, py, rot] of papers) {
+      m.push().translate(px, py, 0.05).rotate(0, 0, rot);
+      m.box(0, 0, 0, 0.44, 0.52, 0.01, 0xe2d4b0, 0);
+      m.box(0, 0.05, 0.008, 0.26, 0.22, 0.004, 0x5a4a3a, 0);
+      m.pop();
+    }
+    d.sign(m, 'Wanted', 0, 2.42, 0.27, 1.5, 0.375, { bg: '#3a2418' });
+  });
+  d.solid(221.2, 64.2, E, d.ground.heightAt(221.2, 64.2), 0, 1.2, 0, 1.0, 1.2, 0.12);
+
+  // telegraph wire running north out of town along the stage road
+  const poles: [number, number][] = [
+    [243.5, 47],
+    [241, 30],
+    [254.5, 14],
+    [256, -6],
+    [256.5, -28],
+  ];
+  d.place(0, 0, 0, (m) => {
+    let prev: [number, number, number] | null = null;
+    for (const [x, z] of poles) {
+      const y = d.ground.heightAt(x, z);
+      telegraphPole(m, x, z, 0.2, y);
+      const top: [number, number, number] = [x, y + 6.6, z];
+      if (prev) {
+        for (const off of [-0.8, 0.8]) {
+          // a sagging wire in three straight pieces
+          let a: [number, number, number] = [prev[0] + off, prev[1] + 0.2, prev[2]];
+          for (let k = 1; k <= 4; k++) {
+            const t = k / 4;
+            const b: [number, number, number] = [prev[0] + (top[0] - prev[0]) * t + off, prev[1] + (top[1] - prev[1]) * t + 0.2 - Math.sin(t * Math.PI) * 0.7, prev[2] + (top[2] - prev[2]) * t];
+            m.rod(a, b, 0.012, 0.012, 3, 0x1c1814, 0);
+            a = b;
+          }
+        }
+      }
+      prev = top;
+    }
+  }, 0);
+  for (const [x, z] of poles) d.post(x, d.ground.heightAt(x, z), z, 0.14, 4);
+
+  // a drover's camp by the north road, and miners' tents toward the head frame
+  d.place(262, 26, 0, (m) => {
+    tent(m, 0, 0, 0.5);
+    tent(m, 4.2, 1.5, -0.4, 0xbfae8a);
+    campfire(d, m, 2.2, 4.2);
+    crate(m, -1.8, 3.2, 0, 0.6, 0.4);
+    barrel(m, 5.6, 4.6);
+  });
+  keep.push({ x: 264, z: 28, r: 8 });
+  d.place(192, 90, 0, (m) => {
+    tent(m, 0, 0, 1.3, 0xc8bb98);
+    tent(m, -1, 5, 1.6);
+    campfire(d, m, 3.6, 2.6);
+  });
+  keep.push({ x: 192, z: 92, r: 8 });
+  void rng;
+}

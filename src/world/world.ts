@@ -1,0 +1,37 @@
+// Builds everything that stands on the rock: towns, camps, tracks, plants.
+import * as THREE from 'three';
+import type { Physics } from '../physics/physics';
+import { lights } from '../render/lit';
+import { Dresser } from './dress';
+import { buildBrasscap } from './places/brasscap';
+import { registerNature } from './props/nature';
+import { buildRoadMask } from './roads';
+import { scatterNature, type KeepOut } from './scatter';
+import type { Terrain } from './terrain';
+
+export interface World {
+  dresser: Dresser;
+  group: THREE.Group;
+  update(dt: number, cam: THREE.Vector3): void;
+}
+
+export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: number) => void): World {
+  const d = new Dresser(physics, terrain);
+  const keep: KeepOut[] = [];
+  terrain.setRoadMask(buildRoadMask((x, z) => terrain.heightAt(x, z)));
+  registerNature(d);
+  buildBrasscap(d, keep);
+  onProgress(0.2);
+  scatterNature(d, keep);
+  onProgress(0.8);
+  const group = d.finish();
+  for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker });
+  onProgress(1);
+  return {
+    dresser: d,
+    group,
+    update(_dt, cam) {
+      d.cull(cam);
+    },
+  };
+}

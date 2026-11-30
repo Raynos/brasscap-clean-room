@@ -84,7 +84,7 @@ vec4 bcFogAmount(vec3 wp, vec3 cam) {
   // how much of this haze the sun is actually lighting (little, down in the gorge)
   float midY = cam.y + dy * 0.5;
   float lit = smoothstep(30.0, 240.0, midY) * 0.8 + 0.2;
-  vec3 shade = vec3(0.15, 0.12, 0.25);
+  vec3 shade = vec3(0.27, 0.2, 0.4);
   vec3 gold = mix(vec3(0.46, 0.27, 0.27), vec3(1.0, 0.54, 0.2), pow(az, 2.2));
   vec3 col = mix(shade, gold, lit * (0.3 + 0.7 * az));
   col += vec3(1.3, 0.65, 0.2) * pow(sd, 12.0) * 0.3 * lit;

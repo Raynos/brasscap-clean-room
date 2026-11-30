@@ -10,6 +10,7 @@ import { Hud } from '../ui/hud';
 import { APRON, ZONE } from '../world/layout';
 import { poi } from '../world/pois';
 import { Terrain, createFarGround } from '../world/terrain';
+import { buildWorld, type World } from '../world/world';
 import { CameraRig } from './camera';
 import { Player } from './player';
 import { PlayerState, defaultStorage, loadOrNew, newGame } from './rules';
@@ -23,6 +24,7 @@ export class Game {
   gfx!: Gfx;
   physics!: Physics;
   terrain!: Terrain;
+  world!: World;
   player!: Player;
   cam!: CameraRig;
   hud!: Hud;
@@ -57,6 +59,10 @@ export class Game {
     g.gfx.scene.add(createSky());
     physics.setTerrain(g.terrain.chunks);
     hud.loading(0.8, 'Laying track');
+    await new Promise((r) => setTimeout(r, 0));
+    g.world = buildWorld(g.terrain, physics, (f) => hud.loading(0.8 + f * 0.18, 'Raising Brasscap'));
+    g.gfx.scene.add(g.world.group);
+    g.gfx.shadows.farDirty = true;
 
     g.player = new Player(physics, g.gfx.scene);
     g.cam = new CameraRig(g.gfx.camera, physics);
@@ -136,6 +142,7 @@ export class Game {
       this.cam.look(real);
       p.update(dt, this.cam.yaw);
       for (const s of this.systems) s.update(dt);
+      this.world.update(dt, this.gfx.camera.position);
       this.physics.streamTerrain(p.pos);
       this.physics.step();
       this.cam.update(real, p);

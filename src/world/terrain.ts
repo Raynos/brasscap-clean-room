@@ -124,6 +124,7 @@ precision highp sampler2DShadow;
 ${LIGHT_GLSL}
 uniform sampler2D tStrata;
 uniform sampler2D tNoise;
+uniform sampler2D tRoads;
 varying vec3 vWp;
 varying float vAo;
 varying float vSky;
@@ -170,6 +171,16 @@ void main() {
   vec3 alb = mix(rock, sand, flatness);
   float gloss = 0.0;
 
+  // --- roads and trails: packed, paler, scuffed by wheels and hooves
+  vec4 rd = texture2D(tRoads, wp.xz / 500.0);
+  float road = rd.r * step(abs(wp.y - rd.g * 512.0), 8.0) * flatness * step(0.0, wp.x) * step(wp.x, 500.0) * step(0.0, wp.z) * step(wp.z, 500.0);
+  if (road > 0.01) {
+    float scuff = texture2D(tNoise, wp.xz / 1.9).g;
+    vec3 dirt = srgb(216.0, 174.0, 128.0) * (0.74 + 0.42 * scuff);
+    float w = smoothstep(0.12, 0.62, road + (nGrain - 0.5) * 0.35);
+    alb = mix(alb, dirt, w * 0.9);
+  }
+
   // --- authored materials
   if (vMat > 0.5 && vMat < 1.5) {            // packed dirt: roads, the rail bed
     vec3 dirt = srgb(176.0, 128.0, 92.0) * (0.86 + 0.26 * nGrain);
@@ -206,12 +217,19 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+function blackTexture(): THREE.DataTexture {
+  const t = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  t.needsUpdate = true;
+  return t;
+}
+
 function terrainMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: {
       ...lighting,
       tStrata: { value: strataTexture() },
       tNoise: { value: noiseTexture() },
+      tRoads: { value: blackTexture() },
     },
     vertexShader: VERT,
     fragmentShader: FRAG,
@@ -226,6 +244,11 @@ export class Terrain {
   manifest!: TerrainManifest;
   private heights!: Float32Array;
   material!: THREE.ShaderMaterial;
+
+  /** Paint roads onto the ground (see world/roads.ts). */
+  setRoadMask(tex: THREE.Texture): void {
+    this.material.uniforms.tRoads!.value = tex;
+  }
 
   async load(onProgress?: (f: number) => void): Promise<void> {
     const base = `${import.meta.env.BASE_URL}world/`;
