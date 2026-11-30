@@ -1995,7 +1995,7 @@ const BLANKETS: Col[] = [0x7a2e24, 0x3f5468, 0x5a5a3a, 0x6a5a7a, 0x8a6a3a];
 const BONE: Col = 0xd8d0b8;
 
 /** A flat strip lying on the frame's floor from a to b (half widths w0, w1), facing up. */
-function flat(m: MeshBuilder, a: V3, b: V3, w0: number, w1: number, col: Col): void {
+export function flat(m: MeshBuilder, a: V3, b: V3, w0: number, w1: number, col: Col): void {
   const dx = b[0] - a[0];
   const dz = b[2] - a[2];
   const l = Math.hypot(dx, dz) || 1;
@@ -2042,7 +2042,7 @@ function bunk(m: MeshBuilder, x: number, y: number, z: number, yaw: number, seed
 }
 
 /** A pot-bellied stove with its pipe run up to pipeTop. */
-function potStove(m: MeshBuilder, x: number, y: number, z: number, pipeTop: number): void {
+export function potStove(m: MeshBuilder, x: number, y: number, z: number, pipeTop: number): void {
   for (let i = 0; i < 3; i++) m.rod([x + Math.cos(i * 2.094) * 0.3, y, z + Math.sin(i * 2.094) * 0.3], [x + Math.cos(i * 2.094) * 0.22, y + 0.2, z + Math.sin(i * 2.094) * 0.22], 0.03, 0.03, 4, IRON, 0.4);
   m.cyl(x, y + 0.16, y + 0.22, z, 0.36, 0.36, 8, IRON, 0.4);
   m.cyl(x, y + 0.22, y + 0.72, z, 0.25, 0.35, 8, 0x2a2624, 0.3);
@@ -2059,7 +2059,7 @@ function potStove(m: MeshBuilder, x: number, y: number, z: number, pipeTop: numb
 }
 
 /** A rack of track tools leaning along local x, their heads to local +z. */
-function toolRack(m: MeshBuilder, x: number, y: number, z: number, yaw: number, len: number, seed: number): void {
+export function toolRack(m: MeshBuilder, x: number, y: number, z: number, yaw: number, len: number, seed: number): void {
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   for (const sx of [-1, 1]) {
     m.box((sx * len) / 2, 0.9, 0, 0.1, 1.8, 0.1, TIM_D, 0);
@@ -2105,7 +2105,7 @@ function mantlet(m: MeshBuilder, x: number, y: number, z: number, yaw: number): 
 }
 
 /** A heap of broken rock: n angular lumps piled to h over an ellipse. */
-function rubble(m: MeshBuilder, x: number, y: number, z: number, rx: number, rz: number, h: number, seed: number, n: number, col: Col): void {
+export function rubble(m: MeshBuilder, x: number, y: number, z: number, rx: number, rz: number, h: number, seed: number, n: number, col: Col): void {
   for (let i = 0; i < n; i++) {
     const a = R(seed * 3.3 + i * 1.9) * Math.PI * 2;
     const f = Math.sqrt(R(seed * 5.1 + i * 2.7));
@@ -2120,7 +2120,7 @@ function rubble(m: MeshBuilder, x: number, y: number, z: number, rx: number, rz:
 }
 
 /** A timber prop from the floor to a head board (jammed against whatever is above). */
-function stull(m: MeshBuilder, x: number, y0: number, y1: number, z: number, r = 0.15, seed = 1): void {
+export function stull(m: MeshBuilder, x: number, y0: number, y1: number, z: number, r = 0.15, seed = 1): void {
   const lean = (R(seed) - 0.5) * 0.3;
   m.rod([x, y0 - 0.2, z], [x + lean, y1, z + (R(seed * 3) - 0.5) * 0.3], r, r * 0.85, 5, shade(TIM, 0.8 + 0.3 * R(seed * 5)), 0);
   m.box(x + lean, y1 - 0.02, z, r * 5.5, 0.12, r * 3.2, shade(TIM, 0.7), 0);
@@ -2128,7 +2128,7 @@ function stull(m: MeshBuilder, x: number, y0: number, y1: number, z: number, r =
 }
 
 /** A ladder from a to b with its rungs running along (nx, nz). */
-function rungs(m: MeshBuilder, a: V3, b: V3, nx: number, nz: number, w = 0.44): void {
+export function rungs(m: MeshBuilder, a: V3, b: V3, nx: number, nz: number, w = 0.44): void {
   for (const s of [-1, 1]) tube(m, [a[0] + nx * w * 0.5 * s, a[1], a[2] + nz * w * 0.5 * s], [b[0] + nx * w * 0.5 * s, b[1], b[2] + nz * w * 0.5 * s], 0.028, TIM);
   const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
   const n = Math.floor(len / 0.36);

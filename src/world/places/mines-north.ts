@@ -7,6 +7,7 @@ import type { Dresser } from '../dress';
 import { chamber, galleryPath } from '../mines';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, crate } from '../props/town';
+import { emit, flat, reach, roofY, rubble, toolRack, tube } from './mines-south';
 import { chamberLamps, hang, oreCart } from './workings';
 
 type V3 = [number, number, number];
@@ -1275,6 +1276,466 @@ function buildHollow(d: Dresser): void {
   });
 }
 
+// ====================================================================== the Pump House
+
+const BRICK: Col = 0x8a4a38;
+const STEEL: Col = 0x6f747a;
+const ENGINE: Col = 0x2c4a3e; // the engine's green paint
+const LAGGING: Col = 0xb8ae96;
+const COAL: Col = 0x1b1a1d;
+const FIRE: Col = [7.5, 3.2, 0.8];
+
+/** Brickwork in courses: a block centred on (cx, cz) from y0 to y1. */
+function brick(m: MeshBuilder, cx: number, y0: number, y1: number, cz: number, w: number, dp: number, seed: number, col: Col = BRICK): void {
+  const n = Math.max(1, Math.round((y1 - y0) / 0.32));
+  const h = (y1 - y0) / n;
+  for (let k = 0; k < n; k++) {
+    const inset = k % 2 ? 0.04 : 0;
+    m.box(cx, y0 + h * (k + 0.5), cz, w - inset, h, dp - inset, shade(col, 0.7 + 0.42 * R(seed * 3.1 + k * 7.3)), 0);
+  }
+}
+
+/** A flanged iron pipe through the given points. */
+function pipeRun(m: MeshBuilder, pts: V3[], r: number, col: Col, every = 2.6): void {
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i]!;
+    const b = pts[i + 1]!;
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+    if (l < 0.01) continue;
+    const at = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    m.rod(a, b, r, r, 8, shade(col, 0.9 + 0.2 * R(i * 3.3 + a[0])), 0.35);
+    const n = Math.max(1, Math.round(l / every));
+    for (let k = i > 0 ? 1 : 0; k <= n; k++) {
+      const t = k / n;
+      const u = Math.min(0.5, (r * 0.22) / l);
+      m.rod(at(Math.max(0, t - u)), at(Math.min(1, t + u)), r * 1.34, r * 1.34, 8, shade(col, 0.75), 0.35);
+    }
+    if (i > 0) m.blob(a[0], a[1], a[2], r * 1.14, r * 1.14, r * 1.14, 8, 4, col, 0.35);
+  }
+}
+
+/** A hand wheel on a spindle: the wheel's axis runs along (ax, ay, az) from the point given. */
+function valveWheel(m: MeshBuilder, p: V3, axis: V3, r: number, col: Col, stem = 0.3, wheel = true): void {
+  const e: V3 = [p[0] + axis[0] * stem, p[1] + axis[1] * stem, p[2] + axis[2] * stem];
+  m.rod(p, e, r * 0.12, r * 0.12, 5, STEEL, 0.5);
+  if (!wheel) {
+    // a bare spindle, its square filed bright
+    m.rod(e, [e[0] + axis[0] * 0.07, e[1] + axis[1] * 0.07, e[2] + axis[2] * 0.07], r * 0.09, r * 0.09, 4, [0.9, 0.9, 0.95], 0.8);
+    return;
+  }
+  // two vectors across the axis
+  const u: V3 = Math.abs(axis[1]) > 0.9 ? [1, 0, 0] : [-axis[2], 0, axis[0]];
+  const ul = Math.hypot(u[0], u[1], u[2]);
+  u[0] /= ul;
+  u[1] /= ul;
+  u[2] /= ul;
+  const v: V3 = [axis[1] * u[2] - axis[2] * u[1], axis[2] * u[0] - axis[0] * u[2], axis[0] * u[1] - axis[1] * u[0]];
+  const on = (a: number, f = 1): V3 => [e[0] + (u[0] * Math.cos(a) + v[0] * Math.sin(a)) * r * f, e[1] + (u[1] * Math.cos(a) + v[1] * Math.sin(a)) * r * f, e[2] + (u[2] * Math.cos(a) + v[2] * Math.sin(a)) * r * f];
+  const N = 10;
+  for (let i = 0; i < N; i++) tube(m, on((i / N) * Math.PI * 2), on(((i + 1) / N) * Math.PI * 2), r * 0.11, col, 0.3);
+  for (let i = 0; i < 4; i++) tube(m, on((i / 4) * Math.PI * 2, 0.1), on((i / 4) * Math.PI * 2, 0.95), r * 0.07, col, 0.3);
+  m.blob(e[0], e[1], e[2], r * 0.2, r * 0.2, r * 0.2, 5, 2, STEEL, 0.5);
+}
+
+/** A dial gauge facing +z of the frame. */
+function gauge(m: MeshBuilder, x: number, y: number, z: number, r: number, needle: number): void {
+  m.push().translate(x, y, z).rotate(Math.PI / 2, 0, 0);
+  m.cyl(0, 0, 0.07, 0, r, r, 10, BRASS, 0.6);
+  m.cyl(0, 0.07, 0.08, 0, r * 0.84, r * 0.84, 10, 0xe8e0c8, 0);
+  m.pop();
+  m.rod([x, y, z + 0.085], [x + Math.cos(needle) * r * 0.7, y + Math.sin(needle) * r * 0.7, z + 0.085], 0.012, 0.006, 3, 0x1a1414, 0);
+}
+
+/** The engine's flywheel, turning in the plane z = const. */
+function flywheel(m: MeshBuilder, x: number, y: number, z: number, r: number, a0: number): void {
+  m.push().translate(x, y, z);
+  const N = 20;
+  const chord = 2 * r * Math.tan(Math.PI / N) + 0.03;
+  for (let i = 0; i < N; i++) {
+    m.push().rotate(0, 0, a0 + (i / N) * Math.PI * 2);
+    m.box(0, r - 0.21, 0, chord, 0.42, 0.44, i % 5 === 0 ? shade(ENGINE, 1.3) : shade(ENGINE, 0.9 + 0.15 * R(i * 3.3)), 0.3);
+    m.box(0, r + 0.005, 0, chord, 0.03, 0.5, STEEL, 0.5);
+    m.pop();
+  }
+  for (let i = 0; i < 8; i++) {
+    const a = a0 + (i / 8) * Math.PI * 2;
+    m.rod([Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0], [Math.cos(a) * (r - 0.38), Math.sin(a) * (r - 0.38), 0], 0.17, 0.1, 6, shade(ENGINE, 1.15), 0.3);
+  }
+  m.push().rotate(Math.PI / 2, 0, 0);
+  m.cyl(0, -0.36, 0.36, 0, 0.52, 0.52, 10, ENGINE, 0.3);
+  m.cyl(0, -0.42, 0.42, 0, 0.3, 0.3, 8, BRASS, 0.5);
+  m.cyl(0, -0.75, 0.85, 0, 0.16, 0.16, 8, STEEL, 0.5);
+  m.pop();
+  m.pop();
+}
+
+/** The discharge main: out of the Pump House along the drain's east wall, all the way to the canyon. Returns its last point. */
+function drainMain(d: Dresser, r: number): V3 {
+  const path = galleryPath('drain');
+  const p: V3 = [0, 0, 0];
+  const t: V3 = [0, 0, 0];
+  const pts: V3[] = [];
+  for (let s = 0; ; s += 3.6) {
+    const ss = Math.min(s, path.length);
+    path.at(ss, p);
+    path.tangent(ss, t);
+    const l = Math.hypot(t[0], t[2]) || 1;
+    pts.push([p[0] + (t[2] / l) * 1.3, p[1] + 2.35, p[2] - (t[0] / l) * 1.3]);
+    if (ss >= path.length) break;
+  }
+  // in runs, so each lands in the cells it passes through
+  for (let i = 0; i < pts.length - 1; i += 3) {
+    const run = pts.slice(i, i + 4);
+    const o = run[0]!;
+    const m = d.at(o[0], o[2], 0, o[1]);
+    m.translate(-o[0], -o[1], -o[2]);
+    pipeRun(m, run, r, RUST, 3.6);
+    // a strap up to the roof at each joint
+    for (const q of run.slice(1)) m.box(q[0], q[1] + r + 0.4, q[2], 0.05, 0.8, 0.05, IRON, 0.3);
+    m.pop();
+  }
+  return pts[pts.length - 1]!;
+}
+
+function pumpHouse(d: Dresser): void {
+  const c = chamber('pump_house');
+  const FY = c.floorY;
+  const roof = (x: number, z: number, cap = 22): number => Math.min((roofY(c, x, z) || FY + cap) - FY, cap);
+  // ---- the engine: bed, cylinder, A-frames, the beam, the pump end
+  const BX = 301.1; // the beam's centre
+  const BZ = 55.5;
+  const BY = 7.45;
+  const TILT = 0.1; // pump end up
+  const HL = 4.3; // half the beam
+  const CX = BX - HL * Math.cos(TILT); // the cylinder
+  const PX = BX + HL * Math.cos(TILT); // the pit
+  const WX = 299.3; // the flywheel
+  const WY = 4.05;
+  const WZ = 57.62;
+  stage(d, 300, 55, FY, (m) => {
+    brick(m, 299.8, 0, 0.9, BZ, 8.4, 2.4, 1);
+    for (const z of [BZ - 0.95, BZ + 0.95]) m.box(299.8, 0.98, z, 8.5, 0.16, 0.3, TIM_D, 0);
+    for (let k = 0; k < 9; k++) for (const z of [BZ - 0.95, BZ + 0.95]) m.cyl(296.0 + k * 0.95, 1.06, 1.14, z, 0.05, 0.05, 5, STEEL, 0.5);
+    // the cylinder, lagged in wood and banded in brass
+    m.cyl(CX, 0.9, 1.12, BZ, 1.08, 1.08, 12, IRON, 0.4);
+    m.cyl(CX, 1.12, 4.3, BZ, 0.86, 0.86, 12, ENGINE, 0.3);
+    for (const y of [1.5, 2.7, 3.9]) m.cyl(CX, y, y + 0.09, BZ, 0.885, 0.885, 12, BRASS, 0.6);
+    m.cyl(CX, 4.3, 4.48, BZ, 1.02, 1.02, 12, IRON, 0.4);
+    for (let i = 0; i < 8; i++) m.cyl(CX + Math.cos(i * 0.785) * 0.92, 4.48, 4.54, BZ + Math.sin(i * 0.785) * 0.92, 0.045, 0.045, 5, STEEL, 0.5);
+    m.cyl(CX, 4.48, 4.8, BZ, 0.2, 0.2, 8, BRASS, 0.6);
+    m.cyl(CX, 4.8, BY - HL * Math.sin(TILT) - 0.5, BZ, 0.06, 0.06, 6, [0.86, 0.87, 0.9], 0.8);
+    // the valve chest on its north side, with its rods and the steam pipe down into it
+    m.box(CX, 2.7, BZ - 1.05, 0.7, 2.6, 0.5, IRON, 0.4);
+    m.box(CX, 2.7, BZ - 1.32, 0.5, 2.2, 0.06, shade(ENGINE, 1.2), 0.3);
+    for (const sx of [-0.2, 0.2]) m.cyl(CX + sx, 4.0, 6.4, BZ - 1.05, 0.025, 0.025, 4, STEEL, 0.5);
+    m.box(CX, 6.4, BZ - 0.8, 0.6, 0.05, 0.6, STEEL, 0.5);
+    gauge(m, CX + 0.2, 3.1, BZ + 0.87, 0.16, 2.2);
+    // the A-frames, one each side of the beam
+    for (const z of [BZ - 0.75, BZ + 0.75]) {
+      for (const sx of [-1, 1]) {
+        m.rod([BX + sx * 2.1, 0.9, z], [BX + sx * 0.12, BY - 0.1, z], 0.24, 0.17, 6, ENGINE, 0.3);
+        m.box(BX + sx * 2.1, 1.0, z, 0.7, 0.2, 0.6, IRON, 0.4);
+      }
+      m.rod([BX - 1.25, 3.6, z], [BX + 1.25, 3.6, z], 0.11, 0.11, 6, shade(ENGINE, 1.15), 0.3);
+      m.box(BX, BY, z, 0.6, 0.5, 0.3, BRASS, 0.6);
+    }
+    for (const sx of [-1, 1]) m.rod([BX + sx * 1.48, 2.9, BZ - 0.75], [BX + sx * 1.48, 2.9, BZ + 0.75], 0.08, 0.08, 5, shade(ENGINE, 1.1), 0.3);
+    m.push().translate(BX, BY, BZ).rotate(Math.PI / 2, 0, 0);
+    m.cyl(0, -1.0, 1.0, 0, 0.17, 0.17, 8, STEEL, 0.5);
+    m.pop();
+    // the beam: two plates deep in the middle, a pin at each end
+    m.push().translate(BX, BY, BZ).rotate(0, 0, TILT);
+    for (const z of [-0.22, 0.22]) {
+      m.box(0, 0.05, z, 3.2, 1.05, 0.1, ENGINE, 0.3);
+      for (const sx of [-1, 1]) {
+        m.box(sx * 2.45, 0.02, z, 1.8, 0.78, 0.1, shade(ENGINE, 1.08), 0.3);
+        m.box(sx * 3.75, 0, z, 1.1, 0.5, 0.1, shade(ENGINE, 0.95), 0.3);
+      }
+      m.box(0, 0.62, z, 6.6, 0.06, 0.14, shade(ENGINE, 1.3), 0.3);
+    }
+    for (const x of [-HL, -1.8, 0, 1.8, HL]) {
+      m.push().translate(x, 0, 0).rotate(Math.PI / 2, 0, 0);
+      m.cyl(0, x === -1.8 ? -0.3 : -0.34, x === -1.8 ? 1.95 : 0.34, 0, x === 0 ? 0.26 : 0.1, x === 0 ? 0.26 : 0.1, 8, x === 0 ? BRASS : STEEL, 0.6);
+      m.pop();
+    }
+    // the parallel motion over the cylinder
+    m.rod([-HL, 0, 0.3], [-HL + 0.1, -0.5, 0.3], 0.04, 0.04, 4, STEEL, 0.5);
+    m.rod([-HL, 0, -0.3], [-HL + 0.1, -0.5, -0.3], 0.04, 0.04, 4, STEEL, 0.5);
+    m.rod([-HL + 1.3, -0.1, 0.3], [-HL + 0.1, -0.5, 0.3], 0.03, 0.03, 4, STEEL, 0.5);
+    m.rod([-HL + 1.3, -0.1, -0.3], [-HL + 0.1, -0.5, -0.3], 0.03, 0.03, 4, STEEL, 0.5);
+    m.box(-HL + 0.1, -0.5, 0, 0.14, 0.14, 0.75, BRASS, 0.6);
+    m.pop();
+    // the pump rod: a balk of pine strapped in iron, down into the pit
+    const topY = BY + HL * Math.sin(TILT);
+    m.box(PX, (topY - 0.6) / 2 - 0.2, BZ, 0.3, topY - 0.6 + 0.4, 0.3, 0x9a7450, 0);
+    for (let y = 1.4; y < topY - 1; y += 1.5) m.box(PX, y, BZ, 0.36, 0.16, 0.36, IRON, 0.4);
+    m.box(PX, topY - 0.5, BZ, 0.2, 0.9, 0.5, IRON, 0.4);
+    // guides for it on a timber frame over the pit
+    for (const z of [BZ - 1.3, BZ + 1.3]) m.box(PX + 0.5, 1.9, z, 0.2, 3.8, 0.2, TIM, 0);
+    m.box(PX + 0.5, 3.7, BZ, 0.22, 0.22, 2.9, TIM, 0);
+    m.box(PX + 0.25, 3.7, BZ, 0.7, 0.14, 0.5, IRON, 0.4);
+
+    // ---- the sump pit: a brick curb, a rail, and a long way down
+    const PR = 1.5;
+    for (let i = 0; i < 12; i++) {
+      const a = (i / 12) * Math.PI * 2;
+      m.push().translate(PX + Math.cos(a) * (PR - 0.2), 0, BZ + Math.sin(a) * (PR - 0.2)).rotate(0, -a + Math.PI / 2, 0);
+      m.box(0, 0.26, 0, 0.72, 0.52, 0.42, shade(BRICK, 0.7 + 0.4 * R(i * 3.7)), 0);
+      m.box(0, 0.56, 0, 0.76, 0.09, 0.48, 0x8a8478, 0);
+      m.pop();
+    }
+    m.cyl(PX, 0.02, 0.08, BZ, PR - 0.38, PR - 0.38, 12, [0.01, 0.012, 0.018], 0);
+    for (let i = 0; i < 5; i++) flat(m, [PX - 0.7 + i * 0.3, 0.09, BZ - 0.5 + R(i * 3) * 1.0], [PX - 0.5 + i * 0.3, 0.09, BZ - 0.5 + R(i * 3) * 1.0 + 0.05], 0.012, 0.006, emit(0.5, 0.36, 0.2));
+    for (let i = 0; i < 10; i++) {
+      const a0 = (i / 10) * Math.PI * 2 + 0.3;
+      const a1 = ((i + 1) / 10) * Math.PI * 2 + 0.3;
+      const p0: V3 = [PX + Math.cos(a0) * (PR - 0.1), 0.6, BZ + Math.sin(a0) * (PR - 0.1)];
+      const p1: V3 = [PX + Math.cos(a1) * (PR - 0.1), 0.6, BZ + Math.sin(a1) * (PR - 0.1)];
+      m.cyl(p0[0], 0.6, 1.66, p0[2], 0.035, 0.035, 5, IRON, 0.4);
+      for (const y of [1.12, 1.64]) tube(m, [p0[0], y, p0[2]], [p1[0], y, p1[2]], 0.028, IRON, 0.4);
+    }
+
+    // ---- the flywheel on the room's side of the bed, its crank and the rod up to the beam
+    flywheel(m, WX, WY, WZ, 3.5, 0.2);
+    for (const z of [WZ - 0.6, WZ + 0.58]) {
+      brick(m, WX, 0, 0.6, z, 1.3, 0.34, z);
+      m.taper(WX, 0.6, z, 1.0, WY - 0.85, 0.3, 0.45, 1, ENGINE, 0.3);
+      m.box(WX, WY, z, 0.6, 0.5, 0.34, BRASS, 0.6);
+    }
+    // a guard of bar round the low half of the wheel
+    for (const sx of [-1, 1]) {
+      m.box(WX + sx * 3.2, 0.55, WZ + 0.5, 0.06, 1.1, 0.06, IRON, 0.4);
+      m.box(WX + sx * 1.9, 0.55, WZ + 0.5, 0.06, 1.1, 0.06, IRON, 0.4);
+      tube(m, [WX + sx * 3.2, 1.08, WZ + 0.5], [WX + sx * 1.0, 1.08, WZ + 0.5], 0.028, IRON, 0.4);
+      tube(m, [WX + sx * 3.2, 0.6, WZ + 0.5], [WX + sx * 1.0, 0.6, WZ + 0.5], 0.028, IRON, 0.4);
+    }
+    {
+      const ca = 0.65;
+      const pin: V3 = [WX + Math.cos(ca) * 1.0, WY + Math.sin(ca) * 1.0, WZ - 0.3];
+      m.rod([WX, WY, WZ - 0.3], pin, 0.14, 0.1, 6, STEEL, 0.5);
+      // the beam's long pin comes out over the wheel at 1.8 m west of centre
+      const bx = BX - 1.8 * Math.cos(TILT);
+      const by = BY - 1.8 * Math.sin(TILT);
+      m.rod(pin, [bx, by, WZ - 0.3], 0.07, 0.07, 6, [0.8, 0.8, 0.84], 0.7);
+      m.blob(pin[0], pin[1], pin[2], 0.13, 0.13, 0.13, 6, 3, BRASS, 0.6);
+    }
+
+    // ---- the driver's stand: gauges, the stop valves (one spindle bare), the lamp over it
+    {
+      const SX = 304.9;
+      const SZ = 57.95;
+      m.box(SX, 0.5, SZ, 1.7, 1.0, 0.5, shade(ENGINE, 0.9), 0.3);
+      m.box(SX, 1.02, SZ, 1.84, 0.06, 0.62, IRON, 0.4);
+      m.box(SX, 1.55, SZ - 0.2, 1.7, 1.0, 0.07, 0x3a2a20, 0);
+      m.box(SX, 2.08, SZ - 0.2, 1.8, 0.08, 0.14, TIM_D, 0);
+      gauge(m, SX - 0.5, 1.68, SZ - 0.16, 0.2, 2.5);
+      gauge(m, SX, 1.68, SZ - 0.16, 0.2, 2.9);
+      gauge(m, SX + 0.5, 1.68, SZ - 0.16, 0.2, 2.8);
+      for (let k = 0; k < 3; k++) m.box(SX - 0.5 + k * 0.5, 1.33, SZ - 0.16, 0.26, 0.07, 0.01, BRASS, 0.5);
+      // the manifold across the front
+      pipeRun(m, [[SX - 0.95, 0, SZ + 0.42], [SX - 0.95, 0.72, SZ + 0.42], [SX + 0.95, 0.72, SZ + 0.42], [SX + 0.95, 0, SZ + 0.42]], 0.09, 0x4a4642, 0.64);
+      for (let k = 0; k < 3; k++) {
+        const vx = SX - 0.6 + k * 0.6;
+        m.box(vx, 0.72, SZ + 0.42, 0.2, 0.26, 0.24, IRON, 0.4);
+        valveWheel(m, [vx, 0.85, SZ + 0.42], [0, 0.8, 0.6], 0.2, 0x9a2a1e, 0.34, k !== 1);
+      }
+      // the tag wired to the bare one
+      m.box(SX + 0.07, 0.98, SZ + 0.62, 0.1, 0.14, 0.01, 0xe0d8c0, 0);
+      m.box(SX + 1.25, 1.5, SZ + 0.1, 0.1, 3.0, 0.1, TIM_D, 0);
+      m.box(SX + 0.95, 2.9, SZ + 0.1, 0.7, 0.07, 0.07, TIM_D, 0);
+      hang(d, m, SX + 0.65, 2.6, SZ + 0.1, 15);
+    }
+
+    // ---- the rising main: up out of the pit, across the floor on bents, along the east wall to the drain
+    const MY = 5.0;
+    const EX = 320.3;
+    pipeRun(m, [[PX + 0.75, 0.1, BZ], [PX + 0.75, MY, BZ], [EX, MY, BZ], [EX, MY, 63.0], [319.5, 3.4, 64.7], [319.1, 2.36, 65.4]], 0.3, RUST, 2.4);
+    // the main stop valve on the riser
+    m.box(PX + 0.75, 2.0, BZ, 0.8, 0.8, 0.8, IRON, 0.4);
+    m.box(PX + 0.75, 2.6, BZ, 0.3, 0.5, 0.3, IRON, 0.4);
+    valveWheel(m, [PX + 0.75, 2.8, BZ], [0, 1, 0], 0.42, 0x9a2a1e, 0.3);
+    for (const x of [310.4, 314.2]) {
+      for (const sz of [-1, 1]) m.rod([x, 0, BZ + sz * 0.95], [x, MY - 0.36, BZ + sz * 0.5], 0.13, 0.11, 5, shade(TIM, 0.9 + 0.2 * R(x + sz)), 0);
+      m.box(x, MY - 0.42, BZ, 0.26, 0.2, 1.5, TIM, 0);
+      m.rod([x, 0.5, BZ - 0.9], [x, MY - 1.2, BZ + 0.6], 0.045, 0.045, 4, TIM_D, 0);
+      m.rod([x, 0.5, BZ + 0.9], [x, MY - 1.2, BZ - 0.6], 0.045, 0.045, 4, TIM_D, 0);
+      m.box(x, MY + 0.02, BZ, 0.12, 0.72, 0.72, IRON, 0.4);
+    }
+    // brackets off the east wall
+    for (const z of [55.6, 58.2, 60.8]) {
+      const t = reach(c, [EX, FY + MY - 0.5, z], [1, 0, 0], 8);
+      m.rod([EX, MY - 0.36, z], [EX + t + 0.2, MY - 0.36, z], 0.07, 0.07, 4, IRON, 0.4);
+      m.rod([EX, MY - 0.36, z], [EX + t * 0.8 + 0.2, MY - 2.0, z], 0.05, 0.05, 4, IRON, 0.4);
+    }
+    // a leak that nobody has stopped: a streak down the pipe and a puddle under it
+    flat(m, [317.2, 0.02, BZ - 0.4], [318.4, 0.02, BZ + 0.5], 0.5, 0.3, [0.03, 0.035, 0.05]);
+    m.box(317.8, MY - 0.7, BZ, 0.02, 1.0, 0.02, emit(0.2, 0.3, 0.4), 0);
+
+    // ---- the boiler in the north-west corner: brick setting, the shell, the fire door towards the line
+    const BLZ = 48.3;
+    brick(m, 297.1, 0, 1.7, BLZ, 6.0, 2.9, 5);
+    m.push().translate(297.0, 2.25, BLZ).rotate(0, 0, Math.PI / 2);
+    m.cyl(0, -2.9, 2.9, 0, 1.2, 1.2, 12, 0x2e2c2c, 0.35);
+    for (const y of [-2.2, -0.8, 0.6, 2.0]) m.cyl(0, y, y + 0.1, 0, 1.235, 1.235, 12, IRON, 0.4);
+    m.pop();
+    brick(m, 300.05, 0, 3.7, BLZ, 0.5, 3.1, 7);
+    m.push().translate(300.31, 2.3, BLZ).rotate(0, 0, Math.PI / 2);
+    m.cyl(0, -0.06, 0.02, 0, 1.05, 1.05, 12, IRON, 0.4);
+    m.pop();
+    // the fire door, ajar, and the ash pit under it
+    m.box(300.33, 0.95, BLZ, 0.05, 0.6, 0.8, FIRE, 0);
+    m.box(300.35, 0.3, BLZ, 0.05, 0.22, 0.7, EMBER, 0);
+    m.box(300.36, 0.95, BLZ - 0.42, 0.06, 0.74, 0.08, IRON, 0.4);
+    m.box(300.36, 0.95, BLZ + 0.42, 0.06, 0.74, 0.08, IRON, 0.4);
+    m.box(300.36, 1.3, BLZ, 0.06, 0.08, 0.9, IRON, 0.4);
+    m.push().translate(300.38, 0.95, BLZ + 0.44).rotate(0, 0.9, 0);
+    m.box(0.02, 0, -0.36, 0.05, 0.62, 0.72, IRON, 0.5);
+    m.pop();
+    // water glass and gauge on the front plate
+    m.push().translate(300.36, 0, BLZ).rotate(0, Math.PI / 2, 0);
+    gauge(m, 0.5, 2.9, 0.02, 0.2, 2.4);
+    m.box(-0.45, 2.5, 0.04, 0.05, 0.6, 0.05, [0.7, 0.85, 0.9], 0.8);
+    for (const y of [2.18, 2.82]) m.box(-0.45, y, 0.04, 0.1, 0.06, 0.1, BRASS, 0.6);
+    m.pop();
+    // dome, safety valve, the steam pipe over to the valve chest
+    m.cyl(296.4, 3.35, 4.0, BLZ, 0.42, 0.42, 10, 0x2e2c2c, 0.35);
+    m.blob(296.4, 4.0, BLZ, 0.43, 0.2, 0.43, 10, 3, BRASS, 0.6);
+    m.cyl(298.3, 3.4, 3.8, BLZ, 0.09, 0.09, 6, BRASS, 0.6);
+    m.rod([298.3, 3.8, BLZ], [299.3, 3.86, BLZ], 0.025, 0.025, 4, STEEL, 0.5);
+    m.box(299.3, 3.72, BLZ, 0.16, 0.24, 0.16, IRON, 0.4);
+    pipeRun(m, [[296.4, 4.1, BLZ], [296.4, 4.9, BLZ], [296.4, 4.9, 51.2], [CX, 4.9, BZ - 1.05], [CX, 4.02, BZ - 1.05]], 0.15, LAGGING, 1.4);
+    // the stack, up through the roof
+    const stackTop = roof(294.7, BLZ) + 0.6;
+    brick(m, 294.6, 1.2, 4.2, BLZ, 1.5, 1.5, 9);
+    m.cyl(294.6, 4.2, stackTop, BLZ, 0.5, 0.42, 10, 0x2a2828, 0.3);
+    for (let y = 6; y < stackTop; y += 3.2) m.cyl(294.6, y, y + 0.12, BLZ, 0.54, 0.54, 10, IRON, 0.4);
+    // coal, the barrow and the shovel
+    rubble(m, 298.5, 0, 51.3, 1.5, 1.05, 1.3, 13, 18, COAL);
+    m.push().translate(299.6, 0, 50.0).rotate(0, 0.5, 0);
+    m.box(0, 0.5, 0, 0.7, 0.36, 1.0, shade(PLANK, 0.7), 0);
+    m.blob(0, 0.72, 0, 0.3, 0.14, 0.42, 5, 2, COAL, 0);
+    m.push().translate(0, 0.24, 0.62).rotate(0, 0, Math.PI / 2);
+    m.cyl(0, -0.04, 0.04, 0, 0.24, 0.24, 8, IRON, 0.4);
+    m.pop();
+    for (const sx of [-0.3, 0.3]) m.rod([sx, 0.5, -0.4], [sx * 1.2, 0.62, -1.3], 0.03, 0.03, 4, TIM, 0);
+    for (const sx of [-0.3, 0.3]) m.box(sx, 0.16, -0.36, 0.05, 0.34, 0.05, TIM, 0);
+    m.pop();
+    m.rod([300.3, 0.05, 50.6], [299.9, 1.25, 49.85], 0.022, 0.022, 4, 0x8a6a48, 0);
+    m.box(300.33, 0.16, 50.66, 0.26, 0.3, 0.04, STEEL, 0.5);
+
+    // ---- the buffer stop at the end of the ore line
+    for (const sx of [-0.75, 0.75]) {
+      m.box(303.95 + sx, 0.55, 52.35, 0.26, 1.1, 0.26, TIM_D, 0);
+      m.rod([303.95 + sx, 0.95, 52.4], [303.95 + sx, 0, 53.5], 0.1, 0.1, 5, TIM, 0);
+    }
+    m.box(303.95, 0.72, 52.2, 2.1, 0.34, 0.26, 0x9a2a1e, 0);
+    for (const sx of [-0.7, 0, 0.7]) m.box(303.95 + sx, 0.72, 52.06, 0.2, 0.34, 0.02, 0xe0d8c0, 0);
+    m.box(303.95, 0.1, 52.9, 2.0, 0.2, 0.2, TIM_D, 0);
+
+    // ---- the north-east corner: the overseer's desk, the tool wall, spare pipe
+    toolRack(m, 310.3, 0, 47.5, 0, 3.6, 21);
+    {
+      const DX = 314.3;
+      const DZ = 47.3;
+      m.box(DX, 0.45, DZ, 1.5, 0.9, 0.7, 0x5a3a28, 0);
+      m.push().translate(DX, 0.9, DZ).rotate(0.2, 0, 0);
+      m.box(0, 0.06, 0.02, 1.56, 0.06, 0.78, 0x6a4630, 0);
+      m.box(-0.2, 0.11, 0.05, 0.62, 0.03, 0.46, 0xe4dcc4, 0);
+      m.box(0.45, 0.1, 0.1, 0.28, 0.02, 0.36, 0xd8ccb0, 0);
+      m.pop();
+      // pigeon holes behind, a clock over them
+      m.box(DX, 1.55, DZ - 0.3, 1.5, 0.9, 0.24, 0x4a3020, 0);
+      for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) m.box(DX - 0.54 + i * 0.36, 1.34 + j * 0.42, DZ - 0.17, 0.3, 0.34, 0.02, R(i * 3 + j) > 0.4 ? 0xd8ccb0 : 0x241812, 0);
+      gauge(m, DX, 2.45, DZ - 0.24, 0.24, 1.2);
+      // the green-shaded lamp
+      m.cyl(DX + 0.55, 1.02, 1.06, DZ - 0.05, 0.1, 0.1, 7, BRASS, 0.6);
+      m.cyl(DX + 0.55, 1.06, 1.36, DZ - 0.05, 0.02, 0.02, 4, BRASS, 0.6);
+      m.cyl(DX + 0.55, 1.36, 1.5, DZ - 0.05, 0.2, 0.09, 8, emit(0.1, 0.9, 0.45), 0);
+      m.box(DX + 0.55, 1.33, DZ - 0.05, 0.06, 0.06, 0.06, CANDLE, 0);
+      // his stool, pushed back
+      m.cyl(DX - 0.1, 0.6, 0.66, DZ + 0.95, 0.2, 0.2, 8, 0x5a3a28, 0);
+      for (let i = 0; i < 3; i++) m.rod([DX - 0.1 + Math.cos(i * 2.1) * 0.22, 0, DZ + 0.95 + Math.sin(i * 2.1) * 0.22], [DX - 0.1 + Math.cos(i * 2.1) * 0.1, 0.6, DZ + 0.95 + Math.sin(i * 2.1) * 0.1], 0.025, 0.025, 4, 0x4a3020, 0);
+      // the drainage plan pinned to a board
+      m.box(DX + 1.6, 1.7, DZ - 0.25, 1.3, 1.1, 0.05, 0x3a2a20, 0);
+      m.box(DX + 1.6, 1.7, DZ - 0.21, 1.1, 0.9, 0.01, 0xd8d0b4, 0);
+      for (let k = 0; k < 5; k++) m.box(DX + 1.6 + (R(k) - 0.5) * 0.4, 1.4 + k * 0.14, DZ - 0.2, 0.5 + 0.4 * R(k * 3), 0.012, 0.01, 0x3a4a6a, 0);
+      m.box(DX + 1.45, 1.75, DZ - 0.2, 0.012, 0.6, 0.01, 0x8c2a1e, 0);
+      for (const sx of [-0.6, 0.6]) m.box(DX + 1.6 + sx, 0.6, DZ - 0.25, 0.08, 1.2, 0.08, TIM_D, 0);
+    }
+    // spare lengths of main on chocks, a pump bucket, oil
+    m.push().translate(317.3, 0, 49.3).rotate(0, 0.06, 0);
+    for (const z of [-1.2, 1.2]) m.box(0, 0.08, z, 1.7, 0.16, 0.2, TIM_D, 0);
+    for (const [x, y] of [
+      [-0.42, 0.46],
+      [0.42, 0.46],
+      [0, 1.14],
+    ] as [number, number][]) {
+      m.rod([x, y, -1.7], [x, y, 1.7], 0.3, 0.3, 8, shade(RUST, 0.8 + 0.3 * R(x + y)), 0.3);
+      for (const z of [-1.7, 1.66]) m.rod([x, y, z], [x, y, z + 0.06], 0.4, 0.4, 8, shade(RUST, 0.7), 0.3);
+    }
+    m.pop();
+    barrel(m, 312.9, 47.2, 0, 0x2e3a34);
+    m.cyl(312.4, 0, 0.3, 48.0, 0.13, 0.1, 7, TIN, 0.4);
+    m.rod([312.4, 0.28, 48.0], [312.75, 0.42, 48.0], 0.02, 0.012, 4, TIN, 0.4);
+
+    // ---- the south wall: the fitters' bench and its vice, oil and waste
+    m.push().translate(311.4, 0, 67.9).rotate(0, Math.PI + 0.05, 0);
+    m.box(0, 0.86, 0, 2.6, 0.1, 0.8, shade(PLANK, 0.8), 0);
+    for (const sx of [-1.15, 1.15]) for (const sz of [-0.3, 0.3]) m.box(sx, 0.41, sz, 0.12, 0.82, 0.12, TIM_D, 0);
+    m.box(0, 0.25, 0, 2.4, 0.05, 0.7, shade(PLANK, 0.6), 0);
+    m.box(-0.9, 1.02, 0.25, 0.2, 0.22, 0.3, IRON, 0.5);
+    m.box(-0.9, 1.1, 0.42, 0.24, 0.1, 0.06, STEEL, 0.5);
+    m.rod([-1.1, 1.0, 0.5], [-0.7, 1.0, 0.5], 0.015, 0.015, 4, STEEL, 0.5);
+    for (let k = 0; k < 4; k++) m.box(0.1 + k * 0.3, 0.93, -0.1 + 0.1 * R(k), 0.05, 0.03, 0.5 + 0.2 * R(k * 3), STEEL, 0.5);
+    m.rod([0.3, 0.3, 0.1], [1.0, 0.3, 0.0], 0.11, 0.11, 7, RUST, 0.3);
+    m.box(0, 1.6, -0.42, 2.6, 1.0, 0.05, 0x3a2a20, 0);
+    for (let k = 0; k < 6; k++) m.box(-1.0 + k * 0.4, 1.6 + 0.1 * R(k * 3), -0.38, 0.06, 0.5 + 0.3 * R(k), 0.03, k % 2 ? STEEL : IRON, 0.5);
+    for (const sx of [-1.25, 1.25]) m.box(sx, 1.05, -0.42, 0.08, 2.1, 0.08, TIM_D, 0);
+    m.pop();
+    barrel(m, 298.4, 68.0, 0, 0x2e3a34);
+    barrel(m, 299.3, 68.4, 0, WOOD.dark);
+    crate(m, 297.4, 68.3, 0, 0.7, 0.3, WOOD.tan);
+    crate(m, 319.9, 61.6, 0, 0.8, 0.2, WOOD.tan);
+    crate(m, 319.8, 61.5, 0.8, 0.55, 0.5, WOOD.green);
+    // lanterns by the two ways in on foot
+    m.box(294.9, 1.5, 60.4, 0.1, 3.0, 0.1, TIM_D, 0);
+    m.box(295.2, 2.9, 60.4, 0.7, 0.07, 0.07, TIM_D, 0);
+    hang(d, m, 295.5, 2.6, 60.4, 14);
+    hang(d, m, 318.3, 2.5, 64.6, 13);
+    m.box(318.3, 2.9, 64.6, 0.05, 0.3, 0.05, IRON, 0.3);
+  });
+  // ---- what is solid
+  d.solid(299.8, BZ, 0, FY, 0, 0.55, 0, 4.25, 0.55, 1.25);
+  d.post(CX, FY, BZ, 1.05, 4.5);
+  d.solid(CX, BZ - 1.05, 0, FY, 0, 2.0, 0, 0.4, 2.0, 0.3);
+  for (const z of [BZ - 0.75, BZ + 0.75]) for (const sx of [-1, 1]) d.post(BX + sx * 1.9, FY, z, 0.3, 2.4);
+  d.post(PX, FY, BZ, 1.55, 1.7);
+  for (const z of [BZ - 1.3, BZ + 1.3]) d.post(PX + 0.5, FY, z, 0.14, 3.8);
+  d.post(PX + 0.75, FY, BZ, 0.5, 5);
+  d.solid(WX, WZ, 0, FY, 0, 3.8, 0, 3.55, 3.8, 0.3);
+  d.solid(WX, WZ, 0, FY, 0, 2.2, 0, 0.7, 2.2, 0.8);
+  d.solid(304.9, 57.95, 0, FY, 0, 1.05, 0.1, 0.95, 1.05, 0.5);
+  d.post(306.15, FY, 58.05, 0.08, 3);
+  for (const x of [310.4, 314.2]) for (const sz of [-1, 1]) d.post(x, FY, BZ + sz * 0.9, 0.15, 4.6);
+  d.solid(297.0, 48.3, 0, FY, 0, 1.9, 0, 3.35, 1.9, 1.55);
+  d.post(298.5, FY, 51.3, 1.2, 0.8);
+  d.solid(299.6, 50.0, 0.5, FY, 0, 0.4, 0, 0.4, 0.4, 0.6);
+  d.solid(303.95, 52.45, 0, FY, 0, 0.55, 0, 1.05, 0.55, 0.3);
+  d.solid(310.3, 47.5, 0, FY, 0, 0.8, 0.15, 1.9, 0.8, 0.3);
+  d.solid(314.3, 47.2, 0, FY, 0, 1.0, 0, 0.8, 1.0, 0.5);
+  d.solid(317.3, 49.3, 0.06, FY, 0, 0.75, 0, 0.75, 0.75, 1.75);
+  d.post(312.9, FY, 47.2, 0.35, 0.9);
+  d.solid(311.4, 67.9, 0.05, FY, 0, 0.5, 0, 1.3, 0.5, 0.45);
+  d.post(298.8, FY, 68.2, 0.7, 0.9);
+  d.post(319.85, FY, 61.55, 0.55, 1.3);
+  d.post(294.9, FY, 60.4, 0.08, 3);
+  // ---- light: the fire door, one high warm fill, the stand's lantern, the desk's green shade
+  d.lamps.push({ pos: new THREE.Vector3(301.2, FY + 1.0, 48.3), color: 0xff7a30, radius: 15, flicker: 0.22 });
+  d.lamps.push({ pos: new THREE.Vector3(306, FY + 10, 60), color: 0xffe2bc, radius: 62, flicker: 0.03 });
+  d.lamps.push({ pos: new THREE.Vector3(314.6, FY + 1.7, 47.9), color: 0x8fe8b8, radius: 11, flicker: 0.03 });
+  drainMain(d, 0.3);
+}
+
 /** Until a chamber has its own dressing: lamp posts round the floor and ore heaps along the walls. */
 function plain(d: Dresser, id: string): void {
   const c = chamber(id);
@@ -1290,5 +1751,6 @@ function plain(d: Dresser, id: string): void {
 export function buildMinesNorth(d: Dresser, _keep: KeepOut[]): void {
   kinds(d);
   buildHollow(d);
-  for (const id of ['pump_house', 'sump', 'singing_cave']) plain(d, id);
+  pumpHouse(d);
+  for (const id of ['sump', 'singing_cave']) plain(d, id);
 }
