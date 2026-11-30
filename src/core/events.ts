@@ -1,0 +1,87 @@
+// Typed event bus. Systems talk through this instead of importing each other.
+
+export interface V3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+/**
+ * Every event in the game. Add to this map when a system needs a new one;
+ * keep payloads plain data (ids and numbers, not live objects).
+ */
+export interface GameEvents {
+  // --- combat
+  'enemy:killed': { uid: number; defId: string; level: number; pos: V3; rare: boolean; elite: boolean; boss: boolean };
+  'enemy:damaged': { uid: number; defId: string; amount: number; crit: boolean; pos: V3; killed: boolean };
+  'enemy:aggro': { uid: number; defId: string };
+  'player:damaged': { amount: number; source: string; pos?: V3 };
+  'player:healed': { amount: number };
+  'player:died': { source: string };
+  'player:respawned': { pos: V3 };
+  // --- progression
+  'xp:gained': { amount: number; total: number };
+  'player:levelup': { level: number };
+  'money:changed': { delta: number; total: number };
+  'item:gained': { itemId: string; count: number };
+  'item:lost': { itemId: string; count: number };
+  'item:equipped': { itemId: string; slot: string };
+  'item:used': { itemId: string };
+  // --- world
+  'region:entered': { regionId: string };
+  'poi:discovered': { poiId: string };
+  'npc:talked': { npcId: string };
+  'interact': { id: string; kind: string };
+  'collectible:found': { id: string; kind: string };
+  'chest:opened': { id: string };
+  'travel:used': { from: string; to: string };
+  // --- rides
+  'mount:changed': { mounted: boolean };
+  'train:boarded': { car: number };
+  'train:left': {};
+  'train:captured': {};
+  'ride:started': { kind: string; id: string };
+  'ride:ended': { kind: string; id: string };
+  // --- quests & activities
+  'quest:accepted': { questId: string };
+  'quest:progress': { questId: string; objective: number; count: number; need: number };
+  'quest:objective': { questId: string; objective: number };
+  'quest:completed': { questId: string };
+  'bounty:claimed': { bountyId: string };
+  'duel:finished': { duelId: string; won: boolean; reaction: number };
+  'activity:finished': { activityId: string; score: number; best: boolean };
+  'happening:started': { id: string };
+  'happening:ended': { id: string; success: boolean };
+  /** Free-form trigger used by quest scripts ("flag:set", "boss:phase", ...). */
+  'script': { key: string; value?: number | string };
+  // --- ui
+  'toast': { text: string; kind?: 'info' | 'loot' | 'quest' | 'warn' | 'level' };
+  'banner': { title: string; sub?: string };
+  'save:written': {};
+}
+
+type Handler<T> = (payload: T) => void;
+
+class Bus {
+  private map = new Map<string, Set<Handler<any>>>();
+
+  on<K extends keyof GameEvents>(type: K, fn: Handler<GameEvents[K]>): () => void {
+    let set = this.map.get(type);
+    if (!set) this.map.set(type, (set = new Set()));
+    set.add(fn);
+    return () => set!.delete(fn);
+  }
+
+  emit<K extends keyof GameEvents>(type: K, payload: GameEvents[K]): void {
+    const set = this.map.get(type);
+    if (!set) return;
+    for (const fn of [...set]) fn(payload);
+  }
+
+  /** Remove every listener (tests). */
+  clear(): void {
+    this.map.clear();
+  }
+}
+
+export const bus = new Bus();
