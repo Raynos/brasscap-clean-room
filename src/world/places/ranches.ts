@@ -8,7 +8,7 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, crate, hitchingPost, trough, well } from '../props/town';
+import { WOOD, barrel, campfire, crate, hitchingPost, tent, trough, well } from '../props/town';
 import { stairs } from './canyon';
 
 const E = Math.PI / 2; // facing east (+x)
@@ -3053,7 +3053,104 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 291, z: 440.2, r: 4.2 });
 }
 
+// ====================================================================== the Needles camp
+
+/** The drovers' camp in the pocket under the Needles, and the telegraph line rider's shack at its mouth. */
+function buildNeedlesCamp(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  // ---- the fire, with the coffee on and nobody at it
+  d.place(426.4, 52.4, 0, (m) => {
+    campfire(d, m, 0, 0);
+    for (const sx of [-0.8, 0.8]) m.rod([sx, 0, 0.1], [sx * 0.95, 1.1, 0.05], 0.03, 0.025, 4, WOOD.dark, 0);
+    m.rod([-0.78, 1.05, 0.05], [0.78, 1.05, 0.05], 0.016, 0.016, 3, IRON, 0.4);
+    m.rod([0, 1.05, 0.05], [0, 0.6, 0.05], 0.008, 0.008, 3, IRON, 0.4);
+    m.cyl(0, 0.36, 0.6, 0.05, 0.13, 0.1, 7, 0x3a3e44, 0.6);
+    // log seats, tin plates, a Dutch oven
+    for (const [a, len] of [
+      [0.5, 2.0],
+      [2.4, 1.7],
+      [4.2, 1.9],
+    ] as [number, number][]) {
+      const cx = Math.cos(a) * 1.9;
+      const cz = Math.sin(a) * 1.9;
+      m.rod([cx - (Math.sin(a) * len) / 2, 0.2, cz + (Math.cos(a) * len) / 2], [cx + (Math.sin(a) * len) / 2, 0.2, cz - (Math.cos(a) * len) / 2], 0.2, 0.18, 6, vary(0x6a5038, 0.85, 0.2), 0);
+    }
+    m.cyl(0.9, 0, 0.2, -0.7, 0.2, 0.18, 8, IRON, 0.5);
+    for (let k = 0; k < 3; k++) m.cyl(-0.9 + k * 0.3, 0.02, 0.04, 1.0 + (k % 2) * 0.2, 0.12, 0.12, 7, TIN, 0.6);
+  });
+  keep.push({ x: 426.4, z: 52.4, r: 3.2 });
+  // ---- two tents and a fly
+  d.place(421.8, 50.4, 0.9, (m) => tent(m, 0, 0, 0, 0xcfc3a4));
+  d.solid(421.8, 50.4, 0.9, g.heightAt(421.8, 50.4), 0, 0.7, 0, 1.3, 0.7, 1.5);
+  d.place(430.8, 49.8, -0.5, (m) => tent(m, 0, 0, 0, 0xb8ac8c));
+  d.solid(430.8, 49.8, -0.5, g.heightAt(430.8, 49.8), 0, 0.7, 0, 1.3, 0.7, 1.5);
+  keep.push({ x: 421.8, z: 50.4, r: 2.6 });
+  keep.push({ x: 430.8, z: 49.8, r: 2.6 });
+  // ---- the remuda's rope corral, saddles on a rail, the grub box
+  poleFence(d, posts([[419.6, 52.9], [423.6, 52.7], [423.9, 55.4], [419.8, 55.6], [419.6, 52.9]], 2.1), { rails: [0.6, 1.1], postH: 1.4, col: 0x7c6a56 });
+  d.place(421.7, 54.2, 0.3, (m) => {
+    hayBale(m, 0, 0, 0, 0.2);
+    hayBale(m, 0.9, 0, 0.4, 1.2);
+    m.cyl(-1.1, 0, 0.36, -0.6, 0.3, 0.26, 8, TIN, 0.5);
+  });
+  keep.push({ x: 421.7, z: 54.2, r: 3 });
+  d.place(434.2, 53.6, 1.2, (m) => {
+    for (const sx of [-1.2, 1.2]) m.box(sx, 0.5, 0, 0.1, 1.0, 0.1, WOOD.dark, 0);
+    m.rod([-1.4, 1.0, 0], [1.4, 1.0, 0], 0.06, 0.06, 5, WOOD.grey, 0);
+    saddle(m, -0.6, 1.04, 0, 0, 0x8c3a2a);
+    saddle(m, 0.55, 1.04, 0, 0, 0x4f6478);
+    crate(m, 0.2, 1.2, 0, 0.7, 0.3);
+    sack(m, -0.9, 0, 1.1, 0.6);
+    barrel(m, 1.5, 1.0);
+  });
+  d.solid(434.2, 53.6, 1.2, g.heightAt(434.2, 53.6), 0, 0.6, 0, 1.4, 0.6, 0.12);
+  keep.push({ x: 434.2, z: 53.9, r: 2.4 });
+
+  // ---- the line rider's shack at the mouth of the pocket, wired to the pole outside its door
+  const LX = 431.6;
+  const LZ = 65.4;
+  shed(d, LX, LZ, W, { w: 3.4, dep: 2.8, hf: 2.5, hb: 2.0, wall: vary(WOOD.grey, 0.9, 0.08), front: 'door', doorU: -0.7 });
+  d.place(LX, LZ, W, (m) => {
+    m.cyl(1.0, 2.1, 3.3, -2.0, 0.08, 0.08, 6, IRON, 0.4);
+    m.cyl(1.0, 3.3, 3.42, -2.0, 0.16, 0.07, 6, IRON, 0.4);
+    m.box(0.75, 1.45, 0.02, 0.74, 0.66, 0.06, WOOD.dark, 0);
+    m.box(0.75, 1.45, 0.045, 0.6, 0.52, 0.03, GLASS_LIT, 0);
+    lantern(d, m, -0.1, 2.05, 0.35, true, 10);
+    m.box(-0.1, 2.3, 0.2, 0.04, 0.04, 0.34, IRON, 0.4);
+    // climbing irons and a belt on a nail, a coil of wire, a box of insulators, the lead-in up to the pole
+    m.rod([1.5, 1.6, 0.04], [1.5, 0.9, 0.06], 0.018, 0.018, 3, LEATHER, 0.2);
+    m.cyl(-2.2, 0, 0.1, 0.6, 0.34, 0.32, 8, 0x3a3431, 0.3);
+    m.cyl(-2.2, 0.1, 0.18, 0.6, 0.3, 0.28, 8, 0x4a4441, 0.3);
+    crate(m, 2.3, 0.7, 0, 0.55, 0.2);
+    for (let k = 0; k < 4; k++) m.cyl(2.15 + (k % 2) * 0.2, 0.55, 0.67, 0.6 + Math.floor(k / 2) * 0.2, 0.05, 0.035, 5, 0x8fb0a4, 0.85);
+    m.rod([1.2, 2.3, 0.02], [0.5, 6.55, 4.0], 0.012, 0.012, 3, 0x3a3431, 0.3);
+    // the drop pole
+    m.rod([0.5, -0.6, 4.0], [0.5, 6.9, 4.0], 0.13, 0.085, 6, 0x4a3a2c, 0);
+    m.box(0.5, 6.5, 4.0, 1.5, 0.1, 0.1, 0x4a3a2c, 0);
+    for (const sx of [-0.6, 0.6]) m.cyl(0.5 + sx, 6.55, 6.72, 4.0, 0.05, 0.035, 5, 0x8fb0a4, 0.85);
+    for (let k = 0; k < 6; k++) m.box(0.5, 1.4 + k * 0.5, 4.0 + (k % 2 ? 0.14 : -0.14), 0.04, 0.03, 0.14, IRON, 0.4);
+    m.box(0.75, 0.42, 0.42, 1.2, 0.06, 0.32, WOOD.grey, 0);
+    for (const sx of [-0.5, 0.5]) m.box(0.75 + sx, 0.2, 0.42, 0.06, 0.4, 0.28, WOOD.dark, 0);
+  });
+  keep.push({ x: LX + 1.4, z: LZ, r: 3.2 });
+  d.post(LX - 4.0, g.heightAt(LX - 4.0, LZ + 0.5), LZ + 0.5, 0.16, 3);
+  // the drop wire, from the last pole of the line on the ledge down over the camp
+  world(d, 434, 55, (m) => {
+    const a: [number, number, number] = [LX - 4.0 - 0, g.heightAt(LX - 4.0, LZ + 0.5) + 6.72, LZ + 0.5 + 0.6];
+    const b: [number, number, number] = [441.6, g.heightAt(441.6, 44.9) + 7.0, 44.9];
+    const n = 12;
+    let p = a;
+    for (let k = 1; k <= n; k++) {
+      const t = k / n;
+      const q: [number, number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 4 * 1.6 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
+      m.rod(p, q, 0.014, 0.014, 3, 0x3a3431, 0.3);
+      p = q;
+    }
+  });
+}
+
 export function buildRanches(d: Dresser, keep: KeepOut[]): void {
+  buildNeedlesCamp(d, keep);
   buildHollis(d, keep);
   rg = new Rng(1873);
   buildLazyK(d, keep);

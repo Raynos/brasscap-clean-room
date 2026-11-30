@@ -2410,6 +2410,273 @@ export function gangway(d: Dresser, a: V3, b: V3, hw = 0.75, rails: 'both' | 'no
   slab(d, a, b, hw + 0.06, 0.2, 0.08);
 }
 
+// ====================================================================== the four trail heads
+
+/** A rail fence over the ground through `pts` (world x, z), with its collision. */
+function edgeFence(d: Dresser, pts: [number, number][], col: Col = WOOD.grey): void {
+  const g = d.ground;
+  world(d, pts[0]![0], pts[0]![1], (m) => {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [ax, az] = pts[i]!;
+      const [bx, bz] = pts[i + 1]!;
+      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col);
+    }
+  });
+}
+
+/**
+ * A gateway across a trail at the edge of the map: two tall posts `hw` either
+ * side of (x, z), a cross-beam, the name hung under it facing local +z (into
+ * the zone), a lamp, and a bar shut across the way out.
+ */
+function trailGate(d: Dresser, x: number, z: number, yaw: number, hw: number, text: string, sub: string, o: { h?: number; col?: Col; bar?: 'pole' | 'gate'; lit?: boolean } = {}): void {
+  const g = d.ground;
+  const H = o.h ?? 4.6;
+  const col = o.col ?? TIMBER;
+  const gy = g.heightAt(x, z);
+  const f = { x, z, yaw };
+  d.place(
+    x,
+    z,
+    yaw,
+    (m) => {
+      for (const sx of [-1, 1]) {
+        const [wx, wz] = loc(f, sx * hw, 0);
+        const py = g.heightAt(wx, wz) - gy;
+        m.rod([sx * hw, py - 0.9, 0], [sx * hw, H + 0.5, 0], 0.2, 0.13, 6, shade(col, 0.85 + 0.15 * sx), 0);
+        for (let k = 0; k < 6; k++) m.blob(sx * hw + Math.cos(k * 1.05) * 0.4, py + 0.1, Math.sin(k * 1.05) * 0.4, 0.26, 0.2, 0.24, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + x)), 0);
+        beam(m, [sx * hw, H - 1.3, 0], [sx * (hw - 1.3), H, 0], 0.09, 0.12, TIMBER_LT, 0);
+      }
+      m.rod([-hw - 0.5, H, 0], [hw + 0.5, H + 0.06, 0], 0.13, 0.12, 6, shade(col, 0.9), 0);
+      // the board on two chains
+      const bw = Math.min(2 * hw - 1.6, 4.4);
+      m.push().translate(0, H - 0.72, 0.06).rotate(0.04, 0, 0.01);
+      m.box(0, 0, -0.03, bw + 0.14, 0.86, 0.05, shade(WOOD.dark, 0.85), 0);
+      m.taper(0, 0.47, -0.03, bw + 0.3, 0.07, 0.2, 0.9, 1, WOOD.dark, 0);
+      for (const sx of [-1, 1]) m.rod([sx * (bw / 2 - 0.2), 0.43, -0.03], [sx * (bw / 2 - 0.15), 0.72, -0.05], 0.014, 0.014, 3, IRON, 0.4);
+      d.sign(m, text, 0, 0, 0.002, bw, 0.76, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub });
+      m.pop();
+      m.box(hw - 0.55, H - 0.25, 0.1, 0.02, 0.4, 0.02, IRON, 0.3);
+      lantern(d, m, hw - 0.55, H - 0.72, 0.1, o.lit !== false, 14);
+      if (o.bar === 'gate') {
+        // a five-bar gate, shut and chained
+        for (let k = 0; k < 5; k++) m.rod([-hw + 0.2, 0.3 + k * 0.27, 0.05], [hw - 0.2, 0.3 + k * 0.27 + 0.03, 0.05], 0.04, 0.035, 4, shade(WOOD.grey, 0.8 + 0.25 * hash1(k * 3.1)), 0);
+        for (const u of [-hw + 0.3, 0, hw - 0.3]) m.box(u, 0.82, 0.05, 0.08, 1.3, 0.06, WOOD.grey, 0);
+        beam(m, [-hw + 0.3, 0.25, 0.09], [hw - 0.3, 1.4, 0.09], 0.05, 0.08, shade(WOOD.grey, 0.85), 0);
+        m.cyl(hw - 0.22, 0.95, 1.05, 0.05, 0.14, 0.14, 6, IRON, 0.5);
+      } else {
+        // a counterweighted pole, down, banded red and white
+        const n = 9;
+        for (let k = 0; k < n; k++) m.rod([-hw - 0.9 + ((2 * hw + 0.9) * k) / n, 1.02, 0.3], [-hw - 0.9 + ((2 * hw + 0.9) * (k + 1)) / n, 1.02, 0.3], 0.06, 0.06, 6, k % 2 ? 0xa83a2a : 0xd8ccb4, 0);
+        m.box(-hw - 1.0, 1.0, 0.3, 0.5, 0.5, 0.4, IRON, 0.4);
+        for (const u of [-hw - 0.2, hw - 0.15]) {
+          for (const sz of [0.18, 0.42]) m.box(u, 0.55, sz, 0.08, 1.1, 0.06, shade(col, 0.9), 0);
+        }
+      }
+    },
+    gy,
+  );
+  for (const sx of [-1, 1]) {
+    const [wx, wz] = loc(f, sx * hw, 0);
+    d.post(wx, g.heightAt(wx, wz) - 0.3, wz, 0.22, H + 0.8);
+  }
+  d.solid(x, z, yaw, gy, 0, 0.7, o.bar === 'gate' ? 0.05 : 0.3, hw, 0.75, 0.08);
+}
+
+function trailHeads(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  // ---------------------------------------------------- north: the stage stop on the Fort Mercy road
+  trailGate(d, 250.4, 2.6, 0, 4.7, 'Brasscap Mesa', 'Stage road north · Fort Mercy 41 miles', { bar: 'pole' });
+  edgeFence(d, [
+    [245.7, 2.6],
+    [241.5, 3.2],
+    [237, 3],
+    [232.5, 3.6],
+  ]);
+  edgeFence(d, [
+    [255.1, 2.6],
+    [259.5, 2.2],
+    [264, 2.8],
+    [268.5, 2.4],
+  ]);
+  shed(d, 243.2, 8.6, Math.PI / 2, { w: 4.2, dep: 2.4, hf: 2.7, hb: 2.2, wall: shade(WOOD.grey, 0.95), front: 'open' });
+  d.place(243.2, 8.6, Math.PI / 2, (m) => {
+    // the waiting bench, a trunk and a carpet bag nobody came back for, the mail sack on its hook
+    m.box(0, 0.45, -1.7, 3.2, 0.06, 0.4, shade(PLANK, 0.9), 0);
+    for (const sx of [-1.4, 0, 1.4]) m.box(sx, 0.22, -1.7, 0.07, 0.44, 0.36, TIMBER, 0);
+    m.box(-1.3, 0.3, -0.7, 0.9, 0.6, 0.55, 0x5a3a2a, 0.2);
+    for (const sx of [-0.3, 0.3]) m.box(-1.3 + sx, 0.3, -0.7, 0.05, 0.62, 0.57, BRASS, 0.6);
+    m.blob(-0.4, 0.2, -0.75, 0.3, 0.22, 0.2, 6, 2, 0x7a3a5a, 0);
+    m.blob(1.5, 1.3, -2.1, 0.22, 0.4, 0.2, 6, 3, 0xb8a27a, 0);
+    m.rod([1.5, 1.7, -2.1], [1.5, 2.0, -2.2], 0.012, 0.012, 3, ROPE, 0);
+    // the timetable board on the end post, a water butt, a mounting block
+    m.box(2.16, 1.6, 0, 0.04, 0.7, 0.5, 0xd8ccb4, 0);
+    for (let k = 0; k < 5; k++) m.box(2.185, 1.82 - k * 0.11, 0, 0.004, 0.02, 0.38, 0x3a3431, 0);
+    barrel(m, 2.9, -1.2);
+    block(m, -2.9, 0.2, 0.6, 0.8, 0.4, 0.6, 3);
+  });
+  d.solid(243.2, 8.6, Math.PI / 2, g.heightAt(243.2, 8.6), 0, 0.3, -1.7, 1.6, 0.3, 0.22);
+  d.place(256.2, 6.6, -0.3, (m) => {
+    // the milestone
+    m.taper(0, 0.45, 0, 0.5, 0.9, 0.28, 0.8, 0.8, 0xcfc6b0, 0);
+    m.box(0, 0.55, 0.146, 0.3, 0.3, 0.004, 0x3a3431, 0);
+  });
+  d.post(256.2, g.heightAt(256.2, 6.6), 6.6, 0.3, 0.9);
+  keep.push({ x: 250.4, z: 2.6, r: 0, hx: 6, hz: 1.4, yaw: 0 });
+  keep.push({ x: 242.2, z: 8.6, r: 3.4 });
+
+  // ---------------------------------------------------- east: the Lazy K's drift fence and its gate
+  trailGate(d, 496.6, 250.2, -Math.PI / 2, 3.6, 'Lazy K Range', 'East trail · Shut the gate', { bar: 'gate', h: 4.2, col: 0x7c6a56 });
+  edgeFence(d, [
+    [496.6, 246.6],
+    [496.9, 242.5],
+    [496.5, 238],
+    [496.8, 233.5],
+    [496.4, 229],
+  ]);
+  edgeFence(d, [
+    [496.6, 253.8],
+    [496.3, 258],
+    [496.7, 262.5],
+    [496.4, 267],
+    [496.8, 271.5],
+  ]);
+  d.place(496.6, 250.2, -Math.PI / 2, (m) => {
+    // a steer skull on the beam, the brand burned on a hide nailed to the post, a salt block, a cairn of horseshoes
+    m.blob(0, 4.55, 0.14, 0.15, 0.12, 0.13, 6, 2, 0xd8d0bc, 0);
+    m.taper(0, 4.36, 0.2, 0.18, 0.28, 0.13, 0.5, 0.7, 0xcfc6b0, 0);
+    for (const sx of [-1, 1]) m.rod([sx * 0.11, 4.6, 0.14], [sx * 0.62, 4.86, 0.1], 0.04, 0.012, 4, 0xbfb6a0, 0);
+    m.box(-3.6, 1.7, 0.2, 0.7, 0.8, 0.02, 0x8a6a48, 0);
+    m.rod([-3.78, 1.55, 0.215], [-3.42, 1.55, 0.215], 0.022, 0.022, 3, 0x2c201a, 0);
+    m.rod([-3.74, 1.7, 0.215], [-3.74, 1.95, 0.215], 0.022, 0.022, 3, 0x2c201a, 0);
+    m.box(2.4, 0.15, 2.2, 0.36, 0.3, 0.36, 0xd8d4cc, 0.2);
+    for (let k = 0; k < 7; k++) m.cyl(-2.6 + (hash1(k) - 0.5) * 0.3, 0.02 + k * 0.035, 0.05 + k * 0.035, 2.4 + (hash1(k * 3) - 0.5) * 0.3, 0.1, 0.1, 5, IRON, 0.5);
+  });
+  keep.push({ x: 496.6, z: 250.2, r: 0, hx: 1.4, hz: 5, yaw: 0 });
+
+  // ---------------------------------------------------- west: the toll bar on the Boot Hill road
+  trailGate(d, 3.4, 250.5, Math.PI / 2, 3.4, 'Toll', 'Foot 2c · Horse 5c · Hearse free', { bar: 'pole', h: 4.0 });
+  edgeFence(d, [
+    [3.4, 247.1],
+    [3.1, 243],
+    [3.5, 238.5],
+    [3.2, 234],
+  ]);
+  edgeFence(d, [
+    [3.4, 253.9],
+    [3.7, 258],
+    [3.3, 262.5],
+    [3.6, 267],
+  ]);
+  shed(d, 7.4, 244.6, 0, { w: 2.2, dep: 1.9, hf: 2.5, hb: 2.1, wall: 0x5a6a5a, front: 'door', doorU: 0 });
+  d.place(7.4, 244.6, 0, (m) => {
+    // the keeper's stool, his tin cash box on a shelf under the hatch, a tally of crosses chalked on the wall
+    m.cyl(1.6, 0, 0.46, 0.5, 0.16, 0.14, 7, shade(PLANK, 0.85), 0);
+    m.box(-0.75, 1.1, 0.14, 0.5, 0.04, 0.26, shade(PLANK, 0.9), 0);
+    m.box(-0.75, 1.2, 0.16, 0.3, 0.16, 0.2, 0x7f8388, 0.6);
+    for (let k = 0; k < 7; k++) m.box(0.62 + (k % 4) * 0.09, 1.7 - Math.floor(k / 4) * 0.2, 0.012, 0.012, 0.14, 0.004, 0xd8ccb4, 0);
+    m.cyl(0.9, 2.3, 3.2, -1.4, 0.07, 0.07, 6, IRON, 0.4);
+    // a wreath left against the post by someone going through
+    for (let k = 0; k < 8; k++) m.blob(-2.6 + Math.cos(k * 0.79) * 0.28, 0.5 + Math.sin(k * 0.79) * 0.28, 2.5, 0.09, 0.09, 0.06, 4, 2, k % 3 ? 0x4f6b54 : 0xd8ccb4, 0);
+  });
+  keep.push({ x: 3.4, z: 250.5, r: 0, hx: 1.4, hz: 4.8, yaw: 0 });
+  keep.push({ x: 7.4, z: 243.6, r: 2.4 });
+
+  // ---------------------------------------------------- south: the survey's station where the rim runs out under the wall
+  // (the map's south_trailhead point is on top of the wall; this is the open ground a rider leaves by)
+  const SX = 219.5;
+  const SZ = 496.2;
+  const sy = g.heightAt(SX, SZ);
+  d.place(
+    SX,
+    SZ,
+    Math.PI,
+    (m) => {
+      // the signal: three poles lashed over a cairn, a quartered target at the truck
+      for (let k = 0; k < 3; k++) {
+        const a = k * 2.094 + 0.4;
+        m.rod([Math.cos(a) * 2.3, -0.3, Math.sin(a) * 2.3], [Math.cos(a) * 0.08, 7.4, Math.sin(a) * 0.08], 0.11, 0.06, 5, shade(TIMBER, 0.85 + 0.1 * k), 0);
+        m.blob(Math.cos(a) * 2.3, 0.1, Math.sin(a) * 2.3 + 0.2, 0.3, 0.22, 0.26, 5, 2, STONE_DK, 0);
+      }
+      m.cyl(0, 6.9, 7.2, 0, 0.16, 0.16, 6, shade(ROPE, 0.8), 0);
+      m.rod([0, 7.2, 0], [0, 9.2, 0], 0.045, 0.03, 4, TIMBER, 0);
+      for (const [qx, qy, c] of [
+        [-0.3, 8.9, 0xd8ccb4],
+        [0.3, 8.9, 0xa83a2a],
+        [-0.3, 8.3, 0xa83a2a],
+        [0.3, 8.3, 0xd8ccb4],
+      ] as [number, number, number][])
+        m.box(qx, qy, 0, 0.6, 0.6, 0.03, c, 0);
+      let y = 0;
+      for (let k = 0; k < 7; k++) {
+        const r = 0.7 - k * 0.08;
+        m.blob((hash1(k * 3.1) - 0.5) * 0.1, y + r * 0.35, (hash1(k * 5.3) - 0.5) * 0.1, r, r * 0.42, r * 0.9, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.82 + 0.26 * hash1(k * 7)), 0);
+        y += r * 0.6;
+      }
+      m.cyl(0, y - 0.05, y + 0.02, 0, 0.11, 0.11, 8, BRASS, 0.8);
+      // the station board, facing the trail
+      m.push().translate(-3.0, 0, 1.0).rotate(0, 0.25, 0);
+      signBoard(d, m, 'U.S. Survey', 'High Rim Station · elev. 6,120 ft', 2.4, 0.66, 1.7, { bg: '#d8ccb4', ink: '#3a3431', border: '#3a3431' }, false);
+      m.pop();
+      // the party's fly, a transit on its legs, the chain and its pins, a lamp for the night shots
+      m.poly(
+        [
+          [2.0, 1.9, -0.8],
+          [4.8, 1.9, -0.6],
+          [5.0, 0.5, 1.6],
+          [1.9, 0.5, 1.4],
+        ],
+        0xcfc3a4,
+        0,
+        0,
+        true,
+      );
+      for (const px of [2.0, 4.8]) m.rod([px, 0, -0.75], [px, 1.95, -0.75], 0.035, 0.035, 4, TIMBER_LT, 0);
+      m.rod([2.0, 1.9, -0.8], [4.8, 1.9, -0.6], 0.03, 0.03, 4, TIMBER_LT, 0);
+      crate(m, 3.0, 0.2, 0, 0.6, 0.2);
+      m.box(4.0, 0.06, 0.4, 0.75, 0.12, 1.8, 0x4f6478, 0);
+      for (let k = 0; k < 3; k++) m.rod([-1.6 + Math.cos(k * 2.094) * 0.5, 0, 3.0 + Math.sin(k * 2.094) * 0.5], [-1.6, 1.35, 3.0], 0.022, 0.018, 4, TIMBER_LT, 0);
+      m.box(-1.6, 1.42, 3.0, 0.16, 0.12, 0.3, BRASS, 0.8);
+      m.cyl(-1.6, 1.36, 1.4, 3.0, 0.1, 0.1, 7, BRASS, 0.7);
+      m.cyl(0.9, 0, 0.08, 2.6, 0.26, 0.24, 8, IRON, 0.5);
+      for (let k = 0; k < 5; k++) m.rod([1.4 + k * 0.12, 0, 2.3], [1.42 + k * 0.12, 0.34, 2.32], 0.008, 0.008, 3, IRON, 0.5);
+      m.rod([2.0, 1.6, -0.75], [2.0, 1.6, -0.45], 0.02, 0.02, 3, IRON, 0.4);
+      lantern(d, m, 2.0, 1.3, -0.45, true, 14);
+    },
+    sy,
+  );
+  d.post(SX, sy, SZ, 0.8, 1.6);
+  d.solid(SX, SZ, Math.PI, sy, -3.0, 1.0, 1.0, 1.3, 1.0, 0.12);
+  // a line of flagged stakes and rope along the brink
+  world(d, 211, 499.3, (m) => {
+    const xs = [199.5, 202.5, 205.5, 208.5, 211.5, 214.5, 217.5, 220.5, 223.5];
+    for (let i = 0; i < xs.length; i++) {
+      const x = xs[i]!;
+      const z = 499.3 + (hash1(i * 3.3) - 0.5) * 0.3;
+      const y = g.heightAt(x, z);
+      m.rod([x, y - 0.3, z], [x + 0.03, y + 1.15, z], 0.035, 0.03, 4, WOOD.grey, 0);
+      pennant(m, x, y + 1.12, z, i * 4.1, 0.6);
+      const nx = xs[i + 1];
+      if (nx) line(m, sagPts([x, y + 1.0, z], [nx, g.heightAt(nx, 499.3) + 1.0, 499.3 + (hash1((i + 1) * 3.3) - 0.5) * 0.3], 0.12, 4), 0.014, ROPE, 3);
+    }
+  });
+  slab(d, [199.5, g.heightAt(211, 499.3) + 1.1, 499.3], [223.5, g.heightAt(211, 499.3) + 1.1, 499.3], 0.06, 1.6, 0.1);
+  keep.push({ x: SX - 1, z: SZ, r: 5.5 });
+  // the far station: a target on the lip of the wall, for the transit to sight on
+  d.place(247.2, 492, -2.2, (m) => {
+    m.rod([0, -0.4, 0], [0, 6.2, 0], 0.09, 0.05, 5, TIMBER, 0);
+    for (const [qx, qy, c] of [
+      [-0.45, 5.9, 0xd8ccb4],
+      [0.45, 5.9, 0xa83a2a],
+      [-0.45, 5.0, 0xa83a2a],
+      [0.45, 5.0, 0xd8ccb4],
+    ] as [number, number, number][])
+      m.box(qx, qy, 0, 0.9, 0.9, 0.04, c, 0);
+    for (let k = 0; k < 5; k++) m.blob(Math.cos(k * 1.26) * 0.5, 0.2, Math.sin(k * 1.26) * 0.5, 0.42, 0.3, 0.38, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.9), 0);
+    for (let k = 0; k < 3; k++) m.rod([0, 4.4, 0], [Math.cos(k * 2.094) * 2.2, 0, Math.sin(k * 2.094) * 2.2], 0.012, 0.012, 3, ROPE, 0);
+  });
+}
+
 // ====================================================================== entry
 
 /** The pieces, by name, for offline checks. */
@@ -2419,6 +2686,7 @@ export const PIECES: Record<string, (d: Dresser, keep: KeepOut[]) => void> = {
   hillStair,
   telegraphLine,
   longrope,
+  trailHeads,
 };
 
 export function buildCrossings(d: Dresser, keep: KeepOut[]): void {
