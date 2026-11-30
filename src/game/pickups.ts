@@ -90,6 +90,11 @@ export class Pickups implements System {
           c.vel.set(Math.cos(a) * sp, 4 + Math.random() * 3, Math.sin(a) * sp);
           c.spin = Math.random() * 6;
         }
+      } else if (getItem(d.id)?.kind === 'quest') {
+        // a quest item goes straight into the bags (quests/boss-items.ts): a bag left lying would lose it with the boss
+        const rest = g.state.giveItem(d.id, d.count);
+        if (rest < d.count) bus.emit('toast', { text: itemName(d.id), kind: 'loot', color: RARITY_COLOR[getDef(d.id)?.rarity ?? 'common'] });
+        if (rest > 0) items.push({ id: d.id, count: rest });
       } else items.push({ id: d.id, count: d.count });
     }
     if (!items.length) return;
@@ -196,6 +201,8 @@ export class Pickups implements System {
       if (d < 1.7 && Math.abs(pl.pos.y - b.group.position.y) < 2.5 && b.t > 0.4 && !g.state.dead) {
         const left: { id: string; count: number }[] = [];
         for (const it of b.items) {
+          // the quest log may have handed a lost quest item back already: never a second one
+          if (getItem(it.id)?.kind === 'quest' && g.state.inv.count(it.id) >= it.count) continue;
           const rest = g.state.giveItem(it.id, it.count);
           const got = it.count - rest;
           if (got > 0) {

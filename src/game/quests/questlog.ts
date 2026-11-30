@@ -18,6 +18,7 @@ import { getItem, getNpc, LOOT } from '../data';
 import { QUESTS } from '../data/quests';
 import { POIS, type Poi } from '../../world/pois';
 import type { PlayerState } from '../rules/player-state';
+import { BOSS_QUEST_ITEMS } from './boss-items';
 import type {
   Conversation,
   IQuestLog,
@@ -159,6 +160,7 @@ export class QuestLog implements IQuestLog {
     // Catch up anything the save already satisfies (items in the bags, new auto quests).
     for (const id of Object.keys(this.save)) if (this.save[id]!.state === 'active') this.settle(id);
     for (const d of defs) if (d.turnIn === 'auto' && this.save[d.id]?.state === 'ready') this.complete(d, undefined, true);
+    this.restoreBossItems();
     this.autoAccept();
   }
 
@@ -409,8 +411,33 @@ export class QuestLog implements IQuestLog {
     bus.emit('toast', { text: `Quest complete: ${def.name}`, kind: 'quest' });
     bus.emit('banner', { title: def.name, sub: def.kind === 'bounty' ? 'Bounty claimed' : 'Quest complete' });
     this.scripts(def.onComplete);
+    this.restoreBossItems();
     this.autoAccept();
     return true;
+  }
+
+  /**
+   * A quest item only a boss carried, for a quest still to be done, whose
+   * boss is gone for good (its gate flag is set, or the quest that sets it is
+   * done) but which is not in the bags: its bag was left lying. Hand it back.
+   */
+  private restoreBossItems(): void {
+    for (const b of BOSS_QUEST_ITEMS) {
+      const key = b.gate.startsWith('script:') ? b.gate.slice('script:'.length) : b.gate;
+      const gone = !!this.state.getFlag(b.gate) || this.defs.some((d) => this.save[d.id]?.state === 'done' && (d.onComplete ?? []).includes(key));
+      if (!gone) continue;
+      let need = 0;
+      for (const d of this.defs) {
+        if (this.stateOf(d.id) === 'done') continue;
+        for (const o of d.objectives) if (o.type === 'collect' && o.item === b.item) need = Math.max(need, o.count);
+      }
+      const short = need - this.state.inv.count(b.item);
+      if (short <= 0) continue;
+      if (this.state.giveItem(b.item, short) < short) {
+        const name = getItem(b.item)?.name ?? b.item;
+        bus.emit('toast', { text: `${name}: picked up from where it fell`, kind: 'loot' });
+      }
+    }
   }
 
   abandon(id: string): boolean {
