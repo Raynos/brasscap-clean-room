@@ -199,7 +199,7 @@ export class Hud {
     this.panels = el('div', 'panels');
     root.append(this.panels);
 
-    bus.on('toast', (t) => this.toast(t.text, t.kind));
+    bus.on('toast', (t) => this.toast(t.text, t.kind, t.color));
     bus.on('banner', (b) => this.showBanner(b.title, b.sub));
     this.layout();
   }
@@ -230,9 +230,10 @@ export class Hud {
   }
 
   // ------------------------------------------------------------ messages
-  toast(text: string, kind: string = 'info'): void {
+  toast(text: string, kind: string = 'info', color?: string): void {
     const t = el('div', `t ${kind}`);
     t.textContent = text;
+    if (color) t.style.color = color;
     this.feed.prepend(t);
     while (this.feed.childElementCount > 5) this.feed.lastElementChild!.remove();
     setTimeout(() => t.remove(), 3700);

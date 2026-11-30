@@ -63,7 +63,8 @@ export interface GameEvents {
   /** Ask for a sound by cue name; the audio bridge maps cues to voices. */
   'sfx': { name: string; pos?: V3; vol?: number };
   // --- ui
-  'toast': { text: string; kind?: 'info' | 'loot' | 'quest' | 'warn' | 'level' };
+  /** Plain text (never HTML); `color` tints it (loot names by rarity). */
+  'toast': { text: string; kind?: 'info' | 'loot' | 'quest' | 'warn' | 'level'; color?: string };
   'banner': { title: string; sub?: string };
   'save:written': {};
 }

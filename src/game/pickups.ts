@@ -200,7 +200,7 @@ export class Pickups implements System {
           const got = it.count - rest;
           if (got > 0) {
             const def = getDef(it.id);
-            bus.emit('toast', { text: `<span style="color:${RARITY_COLOR[def?.rarity ?? 'common']}">${itemName(it.id)}</span>${got > 1 ? ` ×${got}` : ''}`, kind: 'loot' });
+            bus.emit('toast', { text: `${itemName(it.id)}${got > 1 ? ` ×${got}` : ''}`, kind: 'loot', color: RARITY_COLOR[def?.rarity ?? 'common'] });
           }
           if (rest > 0) left.push({ id: it.id, count: rest });
         }
