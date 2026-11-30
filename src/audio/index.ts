@@ -1,5 +1,11 @@
 // Public API of the procedural audio engine. Everything here is a silent
 // no-op (never throws) without WebAudio (node/vitest) or before unlock().
+//
+// Wiring: call audio.unlock() from pointerdown/keydown (every gesture is
+// fine), audio.setListener(cameraPos, cameraForward) and audio.update(dt)
+// every frame. Loops, music state, ambience and volumes set before unlock
+// are remembered and start on unlock. World is y-up; pan uses the
+// horizontal forward vector only.
 import { Engine, LoopProxy } from './engine';
 import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, V3 } from './types';
 
