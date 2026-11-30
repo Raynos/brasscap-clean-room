@@ -1989,6 +1989,966 @@ function motherLode(d: Dresser): void {
   }
 }
 
+// ====================================================================== the Deep Workings
+
+const BLANKETS: Col[] = [0x7a2e24, 0x3f5468, 0x5a5a3a, 0x6a5a7a, 0x8a6a3a];
+const BONE: Col = 0xd8d0b8;
+
+/** A flat strip lying on the frame's floor from a to b (half widths w0, w1), facing up. */
+function flat(m: MeshBuilder, a: V3, b: V3, w0: number, w1: number, col: Col): void {
+  const dx = b[0] - a[0];
+  const dz = b[2] - a[2];
+  const l = Math.hypot(dx, dz) || 1;
+  const nx = -dz / l;
+  const nz = dx / l;
+  m.poly(
+    [
+      [a[0] - nx * w0, a[1], a[2] - nz * w0],
+      [a[0] + nx * w0, a[1], a[2] + nz * w0],
+      [b[0] + nx * w1, b[1], b[2] + nz * w1],
+      [b[0] - nx * w1, b[1], b[2] - nz * w1],
+    ],
+    col,
+    0,
+  );
+}
+
+/** A two-high miner's bunk, 2 m long along local x. */
+function bunk(m: MeshBuilder, x: number, y: number, z: number, yaw: number, seed: number): void {
+  m.push().translate(x, y, z).rotate(0, yaw, 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 0.96, 0.95, sz * 0.4, 0.09, 1.9, 0.09, shade(TIM_D, 0.9 + 0.2 * R(seed + sx + sz * 3)), 0);
+  for (let k = 0; k < 2; k++) {
+    const by = 0.42 + k * 0.9;
+    m.box(0, by, 0, 1.92, 0.06, 0.8, shade(PLANK, 0.65 + 0.3 * R(seed * 3 + k)), 0);
+    for (const sz of [-1, 1]) m.box(0, by + 0.09, sz * 0.41, 1.92, 0.16, 0.04, TIM, 0);
+    if (R(seed * 5 + k) > 0.22) {
+      // a straw tick, a blanket thrown back, a pillow
+      m.box(-0.04, by + 0.09, 0, 1.76, 0.1, 0.72, 0x7a705c, 0);
+      m.box(0.3, by + 0.16, 0.02, 1.0 + 0.3 * R(seed + k), 0.05, 0.74, shade(BLANKETS[Math.floor(R(seed * 7 + k) * BLANKETS.length)]!, 0.9), 0);
+      m.box(-0.7, by + 0.18, 0, 0.3, 0.09, 0.46, 0xb8ae96, 0);
+    } else {
+      m.push().translate(0.5, by + 0.13, 0).rotate(0, 0.2, Math.PI / 2);
+      m.cyl(0, -0.3, 0.3, 0, 0.1, 0.1, 6, BLANKETS[Math.floor(R(seed * 9) * BLANKETS.length)]!, 0);
+      m.pop();
+    }
+  }
+  // the ladder at the foot
+  for (const sz of [-0.2, 0.2]) m.box(1.03, 0.9, sz, 0.04, 1.8, 0.04, TIM, 0);
+  for (let k = 0; k < 4; k++) m.box(1.03, 0.3 + k * 0.38, 0, 0.03, 0.03, 0.4, shade(PLANK, 0.9), 0);
+  // boots under it
+  m.box(-0.5 + 0.6 * R(seed), 0.09, 0.56, 0.11, 0.18, 0.26, 0x2a1e18, 0);
+  m.box(-0.34 + 0.6 * R(seed), 0.09, 0.6, 0.11, 0.18, 0.26, 0x2a1e18, 0);
+  m.pop();
+}
+
+/** A pot-bellied stove with its pipe run up to pipeTop. */
+function potStove(m: MeshBuilder, x: number, y: number, z: number, pipeTop: number): void {
+  for (let i = 0; i < 3; i++) m.rod([x + Math.cos(i * 2.094) * 0.3, y, z + Math.sin(i * 2.094) * 0.3], [x + Math.cos(i * 2.094) * 0.22, y + 0.2, z + Math.sin(i * 2.094) * 0.22], 0.03, 0.03, 4, IRON, 0.4);
+  m.cyl(x, y + 0.16, y + 0.22, z, 0.36, 0.36, 8, IRON, 0.4);
+  m.cyl(x, y + 0.22, y + 0.72, z, 0.25, 0.35, 8, 0x2a2624, 0.3);
+  m.cyl(x, y + 0.72, y + 1.12, z, 0.35, 0.24, 8, 0x322c28, 0.3);
+  m.cyl(x, y + 1.12, y + 1.18, z, 0.28, 0.28, 8, IRON, 0.4);
+  m.box(x, y + 0.6, z + 0.32, 0.24, 0.22, 0.05, FIRE, 0);
+  for (let k = 0; k < 3; k++) m.box(x - 0.08 + k * 0.08, y + 0.6, z + 0.35, 0.02, 0.24, 0.02, IRON, 0.4);
+  m.box(x, y + 0.36, z + 0.33, 0.2, 0.06, 0.04, EMBER, 0);
+  m.cyl(x, y + 1.18, pipeTop, z - 0.1, 0.075, 0.075, 6, IRON, 0.3);
+  m.cyl(x, y + 2.2, y + 2.28, z - 0.1, 0.09, 0.09, 6, 0x4a4642, 0.3);
+  // the kettle
+  m.blob(x + 0.08, y + 1.3, z + 0.02, 0.13, 0.11, 0.13, 6, 3, 0x1e1c1c, 0.4);
+  m.rod([x + 0.18, y + 1.3, z + 0.02], [x + 0.3, y + 1.38, z + 0.02], 0.02, 0.012, 4, 0x1e1c1c, 0.4);
+}
+
+/** A rack of track tools leaning along local x, their heads to local +z. */
+function toolRack(m: MeshBuilder, x: number, y: number, z: number, yaw: number, len: number, seed: number): void {
+  m.push().translate(x, y, z).rotate(0, yaw, 0);
+  for (const sx of [-1, 1]) {
+    m.box((sx * len) / 2, 0.9, 0, 0.1, 1.8, 0.1, TIM_D, 0);
+    m.rod([(sx * len) / 2, 0, 0.55], [(sx * len) / 2, 1.2, 0.04], 0.04, 0.04, 4, TIM_D, 0);
+  }
+  m.box(0, 1.45, 0, len + 0.2, 0.09, 0.09, TIM, 0);
+  m.box(0, 0.12, 0.3, len, 0.07, 0.34, TIM_D, 0);
+  const n = Math.floor((len - 0.3) / 0.3);
+  for (let i = 0; i < n; i++) {
+    const tx = -len / 2 + 0.3 + i * 0.3;
+    const kind = Math.floor(R(seed * 3.1 + i * 1.7) * 4);
+    const top = 1.56 + 0.12 * R(seed + i * 5);
+    if (kind === 3) {
+      m.rod([tx, 0.16, 0.34], [tx, top + 0.3, 0.02], 0.018, 0.014, 4, STEEL, 0.5);
+      continue;
+    }
+    m.rod([tx, 0.16, 0.34], [tx, top, 0.03], 0.021, 0.021, 4, shade(0x8a6a48, 0.8 + 0.3 * R(i + seed)), 0);
+    if (kind === 0) {
+      // a pick
+      m.box(tx, top, 0.03, 0.52, 0.05, 0.05, STEEL, 0.5);
+      for (const sx of [-1, 1]) m.taper(tx + sx * 0.3, top - 0.03, 0.03, 0.1, 0.05, 0.04, 0.3, 0.6, STEEL, 0.5);
+    } else if (kind === 1) {
+      // a shovel, blade down
+      m.taper(tx, 0.3, 0.33, 0.2, 0.3, 0.03, 0.6, 1, shade(STEEL, 0.9), 0.5);
+    } else {
+      // a spike maul
+      m.box(tx, top, 0.03, 0.3, 0.08, 0.08, IRON, 0.5);
+    }
+  }
+  m.pop();
+}
+
+/** A boiler-plate mantlet with a loophole, propped from behind; its face is local -z. */
+function mantlet(m: MeshBuilder, x: number, y: number, z: number, yaw: number): void {
+  m.push().translate(x, y, z).rotate(-0.16, yaw, 0);
+  m.box(-0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.55), 0.5);
+  m.box(0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.48), 0.5);
+  m.box(0, 1.5, -0.03, 0.5, 0.12, 0.03, 0x0c0b0a, 0);
+  for (let k = 0; k < 5; k++) for (const sx of [-0.92, -0.06, 0.06, 0.92]) m.box(sx, 0.2 + k * 0.4, -0.03, 0.05, 0.05, 0.02, IRON, 0.6);
+  m.rod([-0.6, 1.5, 0.02], [-0.7, 0, 0.9], 0.04, 0.04, 4, TIM_D, 0);
+  m.rod([0.6, 1.5, 0.02], [0.7, 0, 0.9], 0.04, 0.04, 4, TIM_D, 0);
+  m.pop();
+}
+
+/** A heap of broken rock: n angular lumps piled to h over an ellipse. */
+function rubble(m: MeshBuilder, x: number, y: number, z: number, rx: number, rz: number, h: number, seed: number, n: number, col: Col): void {
+  for (let i = 0; i < n; i++) {
+    const a = R(seed * 3.3 + i * 1.9) * Math.PI * 2;
+    const f = Math.sqrt(R(seed * 5.1 + i * 2.7));
+    const px = x + Math.cos(a) * rx * f;
+    const pz = z + Math.sin(a) * rz * f;
+    const s = (0.35 + 0.75 * R(seed + i * 7.3)) * (1.25 - f * 0.6) * Math.min(1, h / 2 + 0.3);
+    const py = y + h * (1 - f) * (1 - f) * 0.85 + s * 0.2;
+    m.push().translate(px, py, pz).rotate(R(i + seed) * 2, R(i * 3 + seed) * 6, R(i * 5 + seed) * 2);
+    m.blob(0, 0, 0, s, s * (0.55 + 0.3 * R(i * 9)), s * (0.7 + 0.4 * R(i * 11)), 5, 2, shade(col, 0.6 + 0.55 * R(seed * 2 + i * 3.7)), 0);
+    m.pop();
+  }
+}
+
+/** A timber prop from the floor to a head board (jammed against whatever is above). */
+function stull(m: MeshBuilder, x: number, y0: number, y1: number, z: number, r = 0.15, seed = 1): void {
+  const lean = (R(seed) - 0.5) * 0.3;
+  m.rod([x, y0 - 0.2, z], [x + lean, y1, z + (R(seed * 3) - 0.5) * 0.3], r, r * 0.85, 5, shade(TIM, 0.8 + 0.3 * R(seed * 5)), 0);
+  m.box(x + lean, y1 - 0.02, z, r * 5.5, 0.12, r * 3.2, shade(TIM, 0.7), 0);
+  m.box(x, y0 + 0.04, z, r * 4, 0.08, r * 4, TIM_D, 0);
+}
+
+/** A ladder from a to b with its rungs running along (nx, nz). */
+function rungs(m: MeshBuilder, a: V3, b: V3, nx: number, nz: number, w = 0.44): void {
+  for (const s of [-1, 1]) tube(m, [a[0] + nx * w * 0.5 * s, a[1], a[2] + nz * w * 0.5 * s], [b[0] + nx * w * 0.5 * s, b[1], b[2] + nz * w * 0.5 * s], 0.028, TIM);
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const n = Math.floor(len / 0.36);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    const x = a[0] + (b[0] - a[0]) * t;
+    const y = a[1] + (b[1] - a[1]) * t;
+    const z = a[2] + (b[2] - a[2]) * t;
+    tube(m, [x - nx * w * 0.5, y, z - nz * w * 0.5], [x + nx * w * 0.5, y, z + nz * w * 0.5], 0.018, shade(PLANK, 0.9));
+  }
+}
+
+/** deep_1: the track gang's old camp at the head of the workings, with Crowe's guard dug in across the way from the shaft. */
+function deepCamp(d: Dresser): void {
+  const c = chamber('deep_1');
+  const FY = c.floorY;
+  // ---- the barricade: bags across the west door with a gap, wings turned back
+  sandbags(d, 359.0, 430.4, 359.5, 434.2, FY, 4);
+  sandbags(d, 359.5, 437.8, 359.0, 441.4, FY, 4);
+  sandbags(d, 359.0, 430.4, 360.7, 429.6, FY, 3);
+  sandbags(d, 359.0, 441.4, 360.7, 442.2, FY, 3);
+  d.put('ms_tincrate', 361.7, FY, 439.2, 0.3, 1, 0.95);
+  d.put('ms_tincrate', 361.5, FY, 431.6, -0.2, 1, 0.85);
+  d.put('ms_tincrate', 361.6, FY + 0.86, 431.5, 0.4, 1, 1.0);
+  d.solid(361.7, 439.2, 0.3, FY, 0, 0.43, 0, 0.43, 0.43, 0.43);
+  d.solid(361.5, 431.6, -0.2, FY, 0, 0.86, 0, 0.43, 0.86, 0.43);
+  stage(d, 366, 434, FY, (m) => {
+    mantlet(m, 360.3, 0, 432.5, Math.PI / 2 + 0.15);
+    mantlet(m, 360.3, 0, 439.9, Math.PI / 2 - 0.12);
+    // a tub on its side narrows the gap
+    m.push().translate(360.1, 0.5, 437.3).rotate(0, 0.35, Math.PI / 2 + 0.1);
+    oreCart(m, 0, -0.5, 0, 0, false);
+    m.pop();
+    // the Tin Hand's standard
+    m.box(360.9, 1.7, 434.0, 0.08, 3.4, 0.08, TIM_D, 0);
+    m.push().translate(360.9, 3.0, 434.0).rotate(0, -Math.PI / 2, 0);
+    m.box(0, 0, 0.06, 0.66, 0.8, 0.04, 0x2c2420, 0);
+    m.box(0, -0.08, 0.09, 0.24, 0.22, 0.02, TIN, 0.5);
+    for (let k = 0; k < 4; k++) m.box(-0.09 + k * 0.06, 0.14 + (k === 1 || k === 2 ? 0.03 : 0), 0.09, 0.045, 0.22, 0.02, TIN, 0.5);
+    m.pop();
+    m.box(360.8, 1.5, 441.0, 0.12, 3.0, 0.12, TIM_D, 0);
+    m.box(361.05, 2.9, 441.0, 0.6, 0.07, 0.07, TIM_D, 0);
+    spark(m, 361.3, 2.6, 441.0);
+    // the guard's fire
+    brazier(m, 362.0, 0, 438.4, 1.1);
+    d.lamps.push({ pos: m.xf(362.0, 1.7, 438.4), color: 0xff8a3a, radius: 16, flicker: 0.22 });
+    d.fires.push(m.xf(362.0, 1.4, 438.4));
+    m.box(363.0, 0.25, 438.9, 0.5, 0.5, 0.5, shade(WOOD.dark, 0.9), 0);
+    crate(m, 362.4, 440.4, 0, 0.6, 0.4, WOOD.green);
+    barrel(m, 361.4, 433.2, 0, WOOD.dark);
+
+    // ---- the bunks along the north wall, as the gang left them
+    bunk(m, 361.0, 0, 426.3, 0.05, 1);
+    bunk(m, 363.9, 0, 425.8, -0.04, 2);
+    bunk(m, 366.8, 0, 426.2, 0.03, 3);
+    // a canvas fly stretched over them against the drip
+    {
+      const CANVAS: Col = 0xcfc3a4;
+      const X0 = 359.6;
+      const X1 = 368.4;
+      const n = 8;
+      for (let i = 0; i < n; i++) {
+        const xa = X0 + ((X1 - X0) * i) / n;
+        const xb = X0 + ((X1 - X0) * (i + 1)) / n;
+        const sag = (t: number) => 0.22 * Math.sin(Math.PI * t);
+        const ta = i / n;
+        const tb = (i + 1) / n;
+        const col = shade(CANVAS, 0.62 + 0.3 * R(i * 3.3));
+        // back edge high on the wall, front edge on the pole line
+        m.poly(
+          [
+            [xa, 3.5 - sag(ta), 425.1],
+            [xa, 2.75 - sag(ta) * 1.6, 427.9],
+            [xb, 2.75 - sag(tb) * 1.6, 427.9],
+            [xb, 3.5 - sag(tb), 425.1],
+          ],
+          col,
+          0,
+          0,
+          true,
+        );
+      }
+      for (const x of [X0, 364.0, X1]) {
+        m.box(x, 1.4, 427.95, 0.09, 2.8, 0.09, TIM_D, 0);
+        m.rod([x, 2.78, 427.95], [x + (x - 364) * 0.12, 0, 429.3], 0.012, 0.012, 3, 0x8a7a5a, 0);
+      }
+      m.box((X0 + X1) / 2, 2.78, 427.95, X1 - X0 + 0.3, 0.07, 0.07, TIM, 0);
+    }
+    // a kit box and a lamp on a post between them
+    crate(m, 362.5, 427.3, 0, 0.5, 0.2, WOOD.dark);
+    m.box(365.35, 1.3, 426.9, 0.1, 2.6, 0.1, TIM_D, 0);
+    m.box(365.35, 2.5, 427.15, 0.07, 0.07, 0.6, TIM_D, 0);
+    hang(d, m, 365.35, 2.2, 427.4, 15);
+    // coats on pegs
+    for (let k = 0; k < 3; k++) m.box(365.42, 1.5 - 0.02 * k, 426.75 - k * 0.13, 0.06, 0.7, 0.3, shade(BLANKETS[k]!, 0.7), 0);
+
+    // ---- the stove and the mess table
+    const roofS = (roofY(c, 364.8, 429.0) || FY + 12) - FY;
+    potStove(m, 364.8, 0, 429.0, Math.min(roofS + 0.5, 14));
+    m.box(362.2, 0.76, 430.0, 1.9, 0.06, 0.85, shade(PLANK, 0.85), 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(362.2 + sx * 0.85, 0.37, 430.0 + sz * 0.34, 0.08, 0.75, 0.08, TIM_D, 0);
+    bench(m, 362.2, 430.85, Math.PI, 0);
+    bench(m, 362.2, 429.15, 0, 0);
+    for (let k = 0; k < 4; k++) {
+      m.cyl(361.6 + k * 0.4, 0.79, 0.81, 429.85 + (k % 2) * 0.3, 0.11, 0.12, 7, shade(TIN, 0.8), 0.4);
+      m.cyl(361.75 + k * 0.4, 0.79, 0.88, 430.2 - (k % 2) * 0.35, 0.04, 0.045, 6, shade(TIN, 0.7), 0.4);
+    }
+    m.cyl(362.95, 0.79, 1.05, 430.0, 0.045, 0.03, 6, 0x2a4030, 0.6);
+    spark(m, 362.2, 1.25, 430.0);
+    m.box(362.2, 1.0, 430.0, 0.03, 0.42, 0.03, IRON, 0.3);
+    // firewood and a coal scuttle
+    for (let k = 0; k < 6; k++) m.rod([365.6 + (k % 3) * 0.16, 0.08 + Math.floor(k / 3) * 0.15, 429.4], [365.7 + (k % 3) * 0.16, 0.08 + Math.floor(k / 3) * 0.15, 430.2], 0.07, 0.07, 5, shade(0x7a5a3c, 0.8 + 0.3 * R(k)), 0);
+
+    // ---- the south wall: the gang's tools, rail and ties, the handcar
+    toolRack(m, 362.6, 0, 442.9, Math.PI, 4.0, 5);
+    m.box(365.2, 1.5, 442.8, 0.12, 3.0, 0.12, TIM_D, 0);
+    m.box(365.2, 2.9, 442.5, 0.07, 0.07, 0.7, TIM_D, 0);
+    hang(d, m, 365.2, 2.6, 442.2, 15);
+    m.push().translate(367.0, 0, 441.7).rotate(0, 0.08, 0);
+    for (const x of [-1.5, 0, 1.5]) m.box(x, 0.08, 0, 0.2, 0.16, 1.3, TIM_D, 0);
+    for (let l = 0; l < 2; l++) {
+      for (let k = 0; k < 5 - l; k++) {
+        const z = -0.45 + k * 0.22 + l * 0.11;
+        const y = 0.16 + l * 0.2;
+        const col = R(k * 3.7 + l * 5.1) > 0.55 ? shade(RUST, 0.9) : shade(STEEL, 0.8 + 0.3 * R(k + l));
+        const off = (R(k * 9.3 + l) - 0.5) * 0.4;
+        m.box(off, y + 0.015, z, 4.2, 0.03, 0.13, col, 0.4);
+        m.box(off, y + 0.08, z, 4.2, 0.1, 0.03, col, 0.4);
+        m.box(off, y + 0.15, z, 4.2, 0.04, 0.07, shade(col, 1.3), 0.6);
+      }
+    }
+    m.pop();
+    barrel(m, 369.7, 441.9, 0, WOOD.dark);
+    barrel(m, 370.3, 442.6, 0);
+    for (let l = 0; l < 4; l++) for (let k = 0; k < 3; k++) m.box(358.8 + (l % 2 ? 0 : (k - 1) * 0.3), 0.1 + l * 0.2, 443.0 + (l % 2 ? (k - 1) * 0.3 : 0) - 0.4, l % 2 ? 1.0 : 0.26, 0.19, l % 2 ? 0.26 : 1.0, shade(0x3b2a20, 0.85 + 0.5 * R(k * 3.3 + l * 7.7)), 0);
+    // the handcar, off the rails for good
+    m.push().translate(364.4, 0, 439.9).rotate(0, 0.3, 0);
+    m.box(0, 0.5, 0, 1.25, 0.1, 2.1, shade(PLANK, 0.8), 0);
+    for (const sx of [-1, 1]) m.box(sx * 0.5, 0.4, 0, 0.1, 0.14, 2.2, TIM_D, 0);
+    for (const sz of [-1, 1]) {
+      for (const sx of [-1, 1]) {
+        m.push().translate(sx * 0.6, 0.26, sz * 0.7).rotate(0, 0, Math.PI / 2);
+        m.cyl(0, -0.04, 0.04, 0, 0.26, 0.26, 8, IRON, 0.45);
+        m.pop();
+      }
+      m.box(0, 0.26, sz * 0.7, 1.2, 0.06, 0.06, IRON, 0.4);
+      m.rod([0, 0.55, sz * 0.32], [0, 1.45, 0], 0.045, 0.04, 4, 0x8c3a2a, 0);
+    }
+    m.push().translate(0, 1.45, 0).rotate(0.3, 0, 0);
+    m.box(0, 0, 0, 0.08, 0.08, 2.0, 0x8c3a2a, 0);
+    for (const sz of [-1, 1]) m.box(0, 0, sz * 1.0, 0.9, 0.05, 0.05, shade(0x8a6a48, 1.1), 0);
+    m.pop();
+    m.box(0, 0.6, 0, 0.3, 0.3, 0.4, IRON, 0.4);
+    m.pop();
+
+    // ---- the tag board: eleven brass tags still on the DOWN side
+    m.push().translate(370.8, 0, 431.4).rotate(0, -1.245, 0);
+    for (const sx of [-1, 1]) m.box(sx * 0.8, 1.15, 0, 0.1, 2.3, 0.1, TIM_D, 0);
+    m.box(0, 1.4, 0.02, 1.7, 0.95, 0.05, 0x2c2420, 0);
+    m.box(0, 1.4, 0.05, 0.02, 0.9, 0.01, 0xcfc3a4, 0);
+    d.sign(m, 'Section Gang No. 7', 0, 2.08, 0.06, 1.7, 0.32, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
+    for (let i = 0; i < 11; i++) {
+      const tx = -0.7 + (i % 4) * 0.19;
+      const ty = 1.72 - Math.floor(i / 4) * 0.27;
+      m.box(tx, ty + 0.07, 0.055, 0.02, 0.02, 0.03, IRON, 0.4);
+      m.box(tx, ty, 0.06, 0.075, 0.1, 0.012, BRASS, 0.6);
+    }
+    for (let i = 0; i < 12; i++) m.box(0.16 + (i % 4) * 0.19, 1.79 - Math.floor(i / 4) * 0.27, 0.055, 0.02, 0.02, 0.03, IRON, 0.4);
+    // lunch pails on the shelf under it, a hat on the post
+    m.box(0, 0.8, 0.14, 1.7, 0.05, 0.26, shade(PLANK, 0.8), 0);
+    for (let k = 0; k < 4; k++) {
+      m.cyl(-0.6 + k * 0.36, 0.83, 1.05, 0.14, 0.09, 0.09, 7, shade(TIN, 0.7 + 0.2 * R(k)), 0.4);
+      m.rod([-0.69 + k * 0.36, 1.05, 0.14], [-0.51 + k * 0.36, 1.05, 0.14], 0.008, 0.008, 3, IRON, 0.3);
+    }
+    m.box(-0.8, 2.5, 0.2, 0.06, 0.06, 0.5, TIM_D, 0);
+    hang(d, m, -0.8, 2.2, 0.4, 12);
+    m.cyl(0.8, 2.3, 2.34, 0, 0.2, 0.2, 8, 0x4a3a2a, 0);
+    m.cyl(0.8, 2.34, 2.46, 0, 0.11, 0.1, 7, 0x4a3a2a, 0);
+    m.pop();
+
+    // ---- what holds the roof: stulls near the walls
+    const props: [number, number][] = [
+      [357.8, 428.4],
+      [375.2, 438.6],
+      [358.4, 443.0],
+      [375.6, 430.6],
+      [369.4, 425.0],
+    ];
+    props.forEach(([x, z], i) => stull(m, x, 0, Math.min((roofY(c, x, z) || FY + 8) - FY + 0.1, 13), z, 0.16, i + 1));
+  });
+  for (const [x, z] of [[357.8, 428.4], [375.2, 438.6], [358.4, 443.0], [375.6, 430.6], [369.4, 425.0], [360.9, 434.0], [360.8, 441.0], [365.35, 426.9], [365.2, 442.8], [359.6, 427.95], [364.0, 427.95], [368.4, 427.95]] as [number, number][]) d.post(x, FY, z, 0.16, 3);
+  d.post(362.0, FY, 438.4, 0.35, 1.3);
+  d.solid(360.3, 432.5, Math.PI / 2 + 0.15, FY, 0, 0.9, 0.15, 0.95, 0.9, 0.2);
+  d.solid(360.3, 439.9, Math.PI / 2 - 0.12, FY, 0, 0.9, 0.15, 0.95, 0.9, 0.2);
+  d.solid(360.1, 437.3, 0.35, FY, 0, 0.5, 0, 0.6, 0.5, 0.8);
+  d.solid(361.0, 426.3, 0.05, FY, 0, 0.95, 0, 1.02, 0.95, 0.45);
+  d.solid(363.9, 425.8, -0.04, FY, 0, 0.95, 0, 1.02, 0.95, 0.45);
+  d.solid(366.8, 426.2, 0.03, FY, 0, 0.95, 0, 1.02, 0.95, 0.45);
+  d.post(364.8, FY, 429.0, 0.38, 1.3);
+  d.solid(362.2, 430.0, 0, FY, 0, 0.4, 0, 0.95, 0.4, 0.9);
+  d.solid(362.6, 442.9, 0, FY, 0, 0.8, -0.15, 2.1, 0.8, 0.3);
+  d.solid(367.0, 441.7, 0.08, FY, 0, 0.3, 0, 2.1, 0.3, 0.6);
+  d.solid(364.4, 439.9, 0.3, FY, 0, 0.5, 0, 0.65, 0.5, 1.1);
+  d.post(370.0, FY, 442.2, 0.6, 0.9);
+  d.post(361.4, FY, 433.2, 0.35, 0.9);
+  {
+    // the tag board's two posts
+    const c0 = Math.cos(-1.245);
+    const s0 = Math.sin(-1.245);
+    for (const sx of [-1, 1]) d.post(370.8 + sx * 0.8 * c0, FY, 431.4 - sx * 0.8 * s0, 0.08, 2.3);
+  }
+  // ---- light: a wheel of lanterns under the roof, the stove's glow
+  const roofC = (roofY(c, 367, 435) || FY + 14) - FY;
+  chandelier(d, 367, FY + 6.2, 435, roofC - 6.2 + 0.5, 38, 0xffc890);
+  d.lamps.push({ pos: new THREE.Vector3(364.8, FY + 0.9, 429.7), color: 0xff7a30, radius: 13, flicker: 0.25 });
+}
+
+/** deep_2: a square-set stope climbing the west wall, its chutes and track, and the No. 2 Winze. */
+function deepStope(d: Dresser): void {
+  const c = chamber('deep_2');
+  const FY = c.floorY;
+  const X0 = 330.5;
+  const Z0 = 436.4;
+  const S = 2;
+  const NX = 4;
+  const NZ = 6;
+  const NT = 6;
+  const XF = X0 + S * NX; // the face of the stope
+  // a cube of the lattice stands where there is air for it; the upper tiers step back from the face
+  const open = (i: number, j: number, k: number): boolean => {
+    if (i < 0 || j < 0 || k < 0 || j >= NZ || k >= NT) return false;
+    if (i > NX - 1 - Math.floor(Math.max(0, k - 2) / 1.5)) return false;
+    if (k >= 4 && (j === 0 || j === NZ - 1)) return false;
+    return rockDist(c, X0 + S * i + 1, FY + S * k + 1.2, Z0 + S * j + 1) < -0.3;
+  };
+  const node = (i: number, j: number, k: number) => open(i - 1, j - 1, k) || open(i, j - 1, k) || open(i - 1, j, k) || open(i, j, k);
+  stage(d, 336, 442, FY, (m) => {
+    for (let k = 0; k < NT; k++) {
+      const y1 = S * (k + 1);
+      for (let i = 0; i <= NX; i++) {
+        for (let j = 0; j <= NZ; j++) {
+          const px = X0 + S * i;
+          const pz = Z0 + S * j;
+          const q = R(i * 3.1 + j * 7.7 + k * 13.3);
+          if (node(i, j, k)) m.box(px, y1 - S / 2, pz, 0.2, S, 0.2, shade(TIM, 0.72 + 0.4 * q), 0);
+          // caps run in to the wall, girts along the face
+          if (i < NX && (open(i, j - 1, k) || open(i, j, k))) m.box(px + S / 2, y1 - 0.1, pz, S, 0.2, 0.2, shade(TIM, 0.85 + 0.35 * q), 0);
+          if (j < NZ && (open(i - 1, j, k) || open(i, j, k))) m.box(px, y1 - 0.12, pz + S / 2, 0.18, 0.18, S, shade(TIM, 0.7 + 0.35 * q), 0);
+          // a floor of lagging on most sets, left open where the ore is drawn down
+          if (open(i, j, k) && (R(i * 5.3 + j * 3.9 + k * 2.1) < 0.62 || !open(i, j, k + 1)) && !(i === NX - 1 && (j === 1 || j === 4) && k < 2)) {
+            for (let p = 0; p < 4; p++) m.box(px + S / 2, y1 + 0.03, pz + 0.25 + p * 0.5, S - 0.04, 0.05, 0.46, shade(PLANK, 0.6 + 0.4 * R(i + j * 3 + k * 5 + p * 1.7)), 0);
+            // broken ore lying on it
+            if (R(i * 9.1 + j * 4.3 + k * 6.7) < 0.3) m.blob(px + 1, y1 + 0.3, pz + 1, 0.7, 0.3, 0.6, 5, 2, shade(0xb89a7a, 0.7 + 0.3 * q), 0);
+          }
+        }
+      }
+    }
+    // sway braces on the face, and ladders from set to set
+    for (let j = 0; j < NZ; j += 2) {
+      if (!open(NX - 1, j, 0)) continue;
+      m.rod([XF + 0.02, 0.1, Z0 + S * j], [XF + 0.02, S - 0.2, Z0 + S * (j + 1)], 0.05, 0.05, 4, shade(TIM, 0.8), 0);
+    }
+    rungs(m, [XF + 0.5, 0, Z0 + 1.0], [XF + 0.14, S * 2 + 0.6, Z0 + 1.0], 0, 1);
+    rungs(m, [XF - 0.3, S * 2, Z0 + 7.0], [XF - S - 0.6, S * 4 + 0.6, Z0 + 7.0], 0, 1);
+    // ---- the chutes: troughs from the second floor down to cart height, a gate on each
+    for (const j of [1, 4]) {
+      const zc = Z0 + S * j + 1;
+      m.push().translate(XF - 0.4, S * 2 - 0.3, zc).rotate(0, 0, -0.62);
+      m.box(1.5, 0, 0, 3.2, 0.06, 0.95, shade(PLANK, 0.7), 0);
+      for (const sz of [-1, 1]) m.box(1.5, 0.22, sz * 0.47, 3.2, 0.44, 0.05, shade(PLANK, 0.6 + 0.1 * sz), 0);
+      for (const x of [0.5, 2.6]) m.box(x, 0.2, 0, 0.07, 0.5, 1.06, IRON, 0.4);
+      m.box(3.05, 0.25, 0, 0.05, 0.46, 0.9, RUST, 0.3);
+      m.blob(1.2, 0.2, 0, 0.9, 0.14, 0.34, 5, 2, 0xa88a6e, 0);
+      m.pop();
+      // the gate's lever and the posts that carry the lip
+      for (const sz of [-1, 1]) m.box(XF + 1.9, 1.05, zc + sz * 0.6, 0.14, 2.1, 0.14, TIM_D, 0);
+      m.box(XF + 1.9, 2.05, zc, 0.14, 0.14, 1.4, TIM, 0);
+      m.rod([XF + 2.1, 2.3, zc + 0.5], [XF + 2.7, 1.5, zc + 0.75], 0.025, 0.025, 4, IRON, 0.4);
+    }
+    // ---- the track along the face, round to the cage
+    const TX = XF + 2.15;
+    cartTrack(
+      m,
+      [
+        [TX, 0, Z0 + 0.6],
+        [TX, 0, 446.6],
+      ],
+      21,
+    );
+    m.cyl(TX, 0, 0.07, 447.0, 0.9, 0.9, 12, STEEL, 0.4);
+    cartTrack(
+      m,
+      [
+        [TX + 0.6, 0, 447.0],
+        [349.4, 0, 447.0],
+      ],
+      23,
+    );
+    m.cyl(350, 0, 0.07, 447.0, 0.9, 0.9, 12, STEEL, 0.4);
+    cartTrack(
+      m,
+      [
+        [350, 0, 446.4],
+        [350, 0, 443.9],
+      ],
+      25,
+    );
+    oreCart(m, TX, 0, Z0 + S * 1 + 1, 0, true);
+    oreCart(m, TX, 0, Z0 + S * 4 + 1, 0, false);
+    oreCart(m, 345.6, 0, 447.0, Math.PI / 2, true);
+    // ---- new timber for the next lift, framed and stacked by the north wall
+    m.push().translate(343.6, 0, 436.5).rotate(0, 0.06, 0);
+    for (const x of [-1.2, 1.2]) m.box(x, 0.09, 0, 0.2, 0.18, 1.5, TIM_D, 0);
+    for (let l = 0; l < 3; l++) for (let k = 0; k < 5 - l; k++) m.box((R(k * 3 + l) - 0.5) * 0.3, 0.29 + l * 0.22, -0.5 + k * 0.25 + l * 0.12, 3.4, 0.2, 0.2, shade(0x9a7450, 0.75 + 0.4 * R(k * 2.7 + l * 5)), 0);
+    m.pop();
+    // wedges, a saw horse, the framer's adze
+    m.push().translate(341.2, 0, 437.3).rotate(0, 0.7, 0);
+    m.box(0, 0.7, 0, 1.4, 0.1, 0.12, TIM, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.rod([sx * 0.55, 0.7, 0], [sx * 0.6, 0, sz * 0.3], 0.03, 0.03, 4, TIM_D, 0);
+    m.box(0.1, 0.85, 0, 0.9, 0.2, 0.2, shade(0x9a7450, 1.0), 0);
+    m.pop();
+    // ---- lamps hung in the timber: one that lights, the rest only glow
+    hang(d, m, XF - 1.0, S * 2 - 0.5, Z0 + S * 3 + 0.4, 20);
+    spark(m, XF - 1.0, S * 1 - 0.5, Z0 + S * 1 + 0.4);
+    spark(m, XF - 3.0, S * 3 - 0.5, Z0 + S * 4 + 0.4);
+    spark(m, XF - 1.0, S * 3 - 0.5, Z0 + S * 5 - 0.4);
+    spark(m, XF - 5.0, S * 5 - 0.5, Z0 + S * 2 + 0.4);
+    spark(m, XF + 0.3, S * 1 - 0.3, Z0 + S * 5 + 0.2);
+  });
+  // what stops a body: the ground-floor posts, the tubs, the timber stack
+  for (let i = 0; i <= NX; i++) for (let j = 0; j <= NZ; j++) if (node(i, j, 0)) d.post(X0 + S * i, FY, Z0 + S * j, 0.14, 2);
+  for (const j of [1, 4]) {
+    d.post(XF + 2.15, FY, Z0 + S * j + 1, 0.62, 1.2);
+    for (const sz of [-1, 1]) d.post(XF + 1.9, FY, Z0 + S * j + 1 + sz * 0.6, 0.1, 2.1);
+  }
+  d.solid(345.6, 447.0, 0, FY, 0, 0.6, 0, 0.75, 0.6, 0.5);
+  d.solid(343.6, 436.5, 0.06, FY, 0, 0.45, 0, 1.75, 0.45, 0.7);
+  d.lamps.push({ pos: new THREE.Vector3(341.5, FY + 9.5, 441.5), color: 0xffc080, radius: 30, flicker: 0.04 });
+}
+
+/** deep_3: the level the water is winning. A timbered way across it, broken by a roof fall; a drill carriage left where it stuck; the powder magazine. */
+function deepFlooded(d: Dresser): void {
+  const c = chamber('deep_3');
+  const FY = c.floorY;
+  const ROCK3: Col = 0x8a3e2c;
+  const WZ = 440.7; // the travelling way's centre line
+  const setsAt = [355.4, 357.9, 360.4, 362.9, 365.4];
+  stage(d, 358, 440, FY, (m) => {
+    // ---- black water over the east half
+    const WY = 0.07;
+    const WATER: Col = [0.014, 0.02, 0.03];
+    const SHORE: Col = [0.06, 0.055, 0.06];
+    const shore = (z: number) => 356.4 + 1.3 * Math.sin(z * 0.45) + 0.7 * Math.sin(z * 1.3 + 1) - (z > 444 ? (z - 444) * 0.55 : 0) + (z < 435 ? (435 - z) * 0.5 : 0);
+    for (let z = 429; z < 451; z += 1.1) {
+      const v = [m.vert(shore(z), WY, z, SHORE, 0), m.vert(375, WY, z, WATER, 0), m.vert(375, WY, z + 1.1, WATER, 0), m.vert(shore(z + 1.1), WY, z + 1.1, SHORE, 0)];
+      m.quadI(v[3]!, v[2]!, v[1]!, v[0]!);
+      flat(m, [shore(z), WY + 0.008, z], [shore(z + 1.1), WY + 0.008, z + 1.1], 0.05, 0.05, 0x5a4038);
+    }
+    // lamplight lying broken on it, and rings where the roof drips
+    for (let i = 0; i < 46; i++) {
+      const z = 431 + 18 * R(i * 3.3 + 7);
+      const x = shore(z) + 0.5 + (371 - shore(z)) * R(i * 5.1 + 8) ** 1.3;
+      const len = 0.1 + 0.3 * R(i * 7.7);
+      flat(m, [x - len, WY + 0.012, z], [x + len, WY + 0.012, z + (R(i) - 0.5) * 0.1], 0.018, 0.006, R(i * 9.9) < 0.3 ? emit(0.9, 0.5, 0.18) : emit(0.24, 0.15, 0.08));
+    }
+    for (const [x, z, r] of [
+      [362.2, 437.6, 0.5],
+      [367.4, 443.2, 0.7],
+      [359.6, 445.6, 0.4],
+      [365.6, 436.4, 0.35],
+    ] as V3[]) {
+      for (const rr of [r, r * 1.9]) {
+        for (let i = 0; i < 10; i++) {
+          const a0 = (i / 10) * Math.PI * 2;
+          const a1 = ((i + 0.8) / 10) * Math.PI * 2;
+          flat(m, [x + Math.cos(a0) * rr, WY + 0.012, z + Math.sin(a0) * rr], [x + Math.cos(a1) * rr, WY + 0.012, z + Math.sin(a1) * rr], 0.01, 0.01, emit(0.1, 0.14, 0.2));
+        }
+      }
+    }
+
+    // ---- duckboards from the cage to the winze, awash at the far end
+    for (let x = 354.2; x < 368.6; x += 0.42) {
+      const q = R(x * 3.7);
+      if (q < 0.1) continue;
+      const drift = x > 363 ? (q - 0.5) * 0.5 : (q - 0.5) * 0.1;
+      m.push().translate(x, 0.1 + (x > 361 ? -0.02 : 0), WZ + drift).rotate(0, (q - 0.5) * (x > 363 ? 0.5 : 0.08), 0);
+      m.box(0, 0, 0, 0.36, 0.05, 1.5 + 0.2 * q, shade(PLANK, 0.5 + 0.35 * R(x * 9.1)), 0);
+      m.pop();
+    }
+    for (const sz of [-1, 1]) m.box(358.2, 0.04, WZ + sz * 0.5, 8.0, 0.08, 0.12, TIM_D, 0);
+
+    // ---- the travelling way's sets: those still standing are cracked and shored on jacks
+    const post = (x: number, z: number, h: number, cracked: boolean, seed: number) => {
+      // a screw jack under the foot
+      m.cyl(x, 0, 0.06, z, 0.24, 0.24, 6, IRON, 0.4);
+      m.cyl(x, 0.06, 0.42, z, 0.07, 0.07, 6, STEEL, 0.5);
+      m.cyl(x, 0.3, 0.38, z, 0.13, 0.13, 6, IRON, 0.5);
+      m.rod([x - 0.3, 0.34, z], [x + 0.3, 0.34, z], 0.018, 0.018, 4, STEEL, 0.5);
+      m.cyl(x, 0.42, 0.48, z, 0.2, 0.2, 6, IRON, 0.4);
+      if (!cracked) {
+        m.box(x, 0.48 + (h - 0.48) / 2, z, 0.26, h - 0.48, 0.26, shade(TIM, 0.8 + 0.3 * R(seed)), 0);
+        return;
+      }
+      // split a third of the way up: the top has slipped, splinters stand out of the break, a chain is cinched round it
+      const b = 0.48 + (h - 0.48) * (0.3 + 0.25 * R(seed));
+      m.box(x, (0.48 + b) / 2, z, 0.26, b - 0.48, 0.26, shade(TIM, 0.8), 0);
+      m.push().translate(x + 0.07, b, z + 0.03).rotate(0.03, 0.1, -0.05);
+      m.box(0, (h - b) / 2, 0, 0.26, h - b, 0.26, shade(TIM, 0.95), 0);
+      m.pop();
+      for (let k = 0; k < 4; k++) m.taper(x + (k - 1.5) * 0.07, b + 0.14, z + (R(k + seed) - 0.5) * 0.2, 0.05, 0.4, 0.04, 0.1, 0.3, 0xb89a6a, 0);
+      m.box(x + 0.03, b - 0.2, z, 0.34, 0.07, 0.34, IRON, 0.4);
+      m.box(x + 0.05, b + 0.45, z, 0.34, 0.07, 0.34, IRON, 0.4);
+    };
+    const H = 3.3;
+    const W = 1.75; // half width of a set
+    setsAt.forEach((x, i) => {
+      const fallen = i === 2 || i === 3;
+      if (!fallen) {
+        post(x, WZ - W, H, i !== 0, i * 3 + 1);
+        post(x, WZ + W, H, i === 1 || i === 4, i * 3 + 2);
+        m.box(x, H + 0.14, WZ, 0.3, 0.28, 2 * W + 0.7, shade(TIM, 1.05), 0);
+        for (const sz of [-1, 1]) m.box(x, H + 0.02, WZ + sz * (W - 0.1), 0.34, 0.08, 0.36, shade(TIM, 1.3), 0);
+        // a raking shore against the cap from the dry side
+        if (i === 1 || i === 4) m.rod([x - 1.6, 0, WZ + W + 0.9], [x - 0.15, H - 0.1, WZ + W - 0.4], 0.1, 0.09, 5, shade(0x9a7450, 0.9), 0);
+      } else {
+        // under the fall: the south post stands, the cap is snapped and lies with one end on the rock
+        post(x, WZ + W, H * (i === 2 ? 1 : 0.62), true, i * 3 + 2);
+        m.push().translate(x, i === 2 ? H * 0.72 : 1.15, WZ + (i === 2 ? 0.3 : 0.5)).rotate(i === 2 ? 0.52 : -0.3, i === 2 ? 0.1 : 0.25, 0);
+        m.box(0, 0, 0, 0.3, 0.28, i === 2 ? 2.6 : 2.2, shade(TIM, 0.9), 0);
+        m.taper(0, 0, i === 2 ? -1.45 : 1.25, 0.26, 0.24, 0.5, 0.2, 0.3, 0xb89a6a, 0);
+        m.pop();
+      }
+      // lagging from cap to cap, where there are two caps to carry it
+      if (i < setsAt.length - 1 && !fallen && !(i + 1 === 2)) {
+        const x1 = setsAt[i + 1]!;
+        for (let k = 0; k < 6; k++) {
+          if (R(i * 7 + k * 3) < 0.25) continue;
+          m.box((x + x1) / 2, H + 0.32, WZ - 1.5 + k * 0.6, x1 - x + 0.3, 0.06, 0.5, shade(PLANK, 0.5 + 0.4 * R(i * 3 + k * 5)), 0);
+        }
+      }
+    });
+    // lagging boards hanging by one end over the gap
+    for (let k = 0; k < 4; k++) {
+      m.push().translate(358.3 + k * 0.1, H + 0.25, WZ - 1.2 + k * 0.8).rotate(0, 0, -0.9 - 0.3 * R(k));
+      m.box(1.0, 0, 0, 2.0, 0.06, 0.45, shade(PLANK, 0.5 + 0.3 * R(k * 5)), 0);
+      m.pop();
+    }
+
+    // ---- the roof fall: a tongue of broken rock down from the north wall and through the way
+    rubble(m, 361.2, 0, 435.6, 4.4, 3.6, 4.2, 3, 46, ROCK3);
+    rubble(m, 361.8, 0, 439.4, 2.6, 2.0, 1.9, 5, 20, ROCK3);
+    rubble(m, 359.4, 3.2, 432.6, 2.8, 2.2, 2.6, 7, 14, ROCK3);
+    // timbers it brought down with it
+    const sticks: [V3, V3][] = [
+      [
+        [359.0, 0.6, 436.2],
+        [361.6, 3.9, 434.2],
+      ],
+      [
+        [363.8, 0.3, 437.6],
+        [362.0, 3.0, 435.8],
+      ],
+      [
+        [360.2, 1.2, 438.6],
+        [363.4, 1.9, 439.6],
+      ],
+      [
+        [358.2, 0.2, 434.8],
+        [357.4, 2.6, 433.2],
+      ],
+    ];
+    sticks.forEach(([a, b], i) => m.rod(a, b, 0.15, 0.13, 5, shade(TIM, 0.7 + 0.3 * R(i * 3)), 0));
+    // dust still hanging: a dead lamp half buried, and one that has not gone out yet
+    m.push().translate(364.6, 0.9, 438.2).rotate(0.9, 0.4, 0.3);
+    spark(m, 0, 0, 0, 0x3a3a32);
+    m.pop();
+
+    // ---- the drill carriage, left where it stuck
+    m.push().translate(363.6, 0.02, 445.3).rotate(0.05, -1.25, 0.07);
+    for (const sz of [-1, 1]) {
+      for (const sx of [-1, 1]) {
+        m.push().translate(sx * 0.42, 0.3, sz * 0.75).rotate(0, 0, Math.PI / 2);
+        m.cyl(0, -0.05, 0.05, 0, 0.3, 0.3, 8, shade(RUST, 0.8), 0.3);
+        m.pop();
+      }
+      m.box(0, 0.3, sz * 0.75, 0.95, 0.07, 0.07, IRON, 0.4);
+    }
+    m.box(0, 0.52, 0, 1.0, 0.16, 2.3, shade(TIM_D, 0.9), 0);
+    m.box(0, 0.63, 0, 1.06, 0.06, 2.36, RUST, 0.3);
+    m.cyl(0, 0.6, 2.9, 0.5, 0.1, 0.09, 6, shade(RUST, 1.1), 0.3);
+    m.cyl(0, 0.6, 0.8, 0.5, 0.26, 0.2, 6, IRON, 0.4);
+    m.box(0, 2.3, 0.5, 2.3, 0.14, 0.14, shade(RUST, 0.9), 0.3);
+    m.rod([0, 0.7, -0.6], [0, 2.2, 0.4], 0.05, 0.05, 4, IRON, 0.4);
+    for (const sx of [-1, 1]) {
+      m.push().translate(sx * 0.95, 2.3, 0.7).rotate(Math.PI / 2 - 0.12 * sx, 0, 0);
+      m.cyl(0, -0.3, 0.75, 0, 0.19, 0.19, 7, sx > 0 ? 0x4a4642 : shade(RUST, 0.9), 0.4);
+      for (const y of [-0.3, 0.65]) m.cyl(0, y, y + 0.09, 0, 0.215, 0.215, 7, shade(BRASS, 0.6), 0.5);
+      m.cyl(0, 0.75, 0.95, 0, 0.11, 0.07, 6, IRON, 0.5);
+      if (sx > 0) m.cyl(0, 0.95, 2.6, 0, 0.03, 0.025, 5, STEEL, 0.5);
+      m.pop();
+      // its hoses trail off into the water
+      m.rod([sx * 0.95, 2.2, 0.4], [sx * 1.2, 0.5, -0.5], 0.04, 0.04, 4, 0x2a2622, 0);
+      m.rod([sx * 1.2, 0.5, -0.5], [sx * 1.5, 0.08, -2.2], 0.04, 0.04, 4, 0x2a2622, 0);
+    }
+    m.box(0.2, 0.75, -0.7, 0.5, 0.2, 0.36, IRON, 0.4);
+    m.pop();
+
+    // ---- the powder magazine in the south-west wall: a strapped door, a board, the red lamp
+    m.push().translate(352.4, 0, 447.6).rotate(0, Math.PI - 0.25, 0);
+    for (const sx of [-1, 1]) {
+      m.box(sx * 1.15, 1.25, 0, 0.3, 2.6, 0.34, shade(TIM, 0.9 + 0.1 * sx), 0);
+      // cribs of rock either side, to turn a blast
+      for (let k = 0; k < 4; k++) {
+        m.box(sx * 2.25, 0.16 + k * 0.4, 0.05, 1.6, 0.2, 0.22, shade(TIM_D, 0.85 + 0.3 * R(k + sx)), 0);
+        m.box(sx * 1.6, 0.36 + k * 0.4, -0.5, 0.2, 0.2, 1.3, shade(TIM_D, 0.8 + 0.3 * R(k * 3 + sx)), 0);
+        m.box(sx * 2.95, 0.36 + k * 0.4, -0.5, 0.2, 0.2, 1.3, shade(TIM_D, 0.8 + 0.3 * R(k * 5 + sx)), 0);
+      }
+      rubble(m, sx * 2.25, 0.2, -0.55, 0.55, 0.45, 1.5, sx + 3, 7, ROCK3);
+    }
+    m.box(0, 2.7, 0, 3.0, 0.34, 0.4, shade(TIM, 1.1), 0);
+    m.box(0, 3.02, -0.3, 3.4, 0.12, 1.0, TIM_D, 0);
+    // the door: tarred plank, three iron straps, a hasp and a padlock the size of a fist
+    for (let k = 0; k < 5; k++) m.box(-0.8 + k * 0.4, 1.2, 0.06, 0.38, 2.4, 0.08, shade(0x2c2620, 0.9 + 0.4 * R(k * 3.3)), 0);
+    for (const y of [0.4, 1.25, 2.1]) m.box(0, y, 0.11, 2.0, 0.12, 0.03, IRON, 0.5);
+    for (const y of [0.4, 1.25, 2.1]) for (let k = 0; k < 6; k++) m.box(-0.85 + k * 0.34, y, 0.13, 0.05, 0.05, 0.02, 0x5a5856, 0.6);
+    m.box(0.82, 1.25, 0.15, 0.2, 0.1, 0.05, IRON, 0.5);
+    m.box(0.86, 1.1, 0.16, 0.14, 0.18, 0.06, BRASS, 0.6);
+    d.sign(m, 'Powder', 0, 3.42, 0.22, 2.1, 0.56, { bg: '#7a1c14', ink: '#f0e2c0', border: '#f0e2c0', sub: 'No naked light beyond this board' });
+    m.box(0, 3.42, 0.19, 2.2, 0.64, 0.05, 0x2c2420, 0);
+    // the lamp: red glass, in a cage, on an iron bracket
+    m.rod([1.15, 2.5, 0.15], [1.15, 2.6, 0.75], 0.025, 0.025, 4, IRON, 0.4);
+    spark(m, 1.15, 2.26, 0.75, RED_LENS);
+    d.lamps.push({ pos: m.xf(1.15, 2.2, 1.0), color: 0xff2a1a, radius: 12, flicker: 0.05 });
+    // kegs and a case of caps outside, where they should not be
+    for (const [kx, kz, lay] of [
+      [-1.9, 0.9, 0],
+      [-2.5, 1.2, 0],
+      [-2.2, 1.05, 1],
+      [1.9, 1.3, 0],
+    ] as V3[]) {
+      m.push().translate(kx, lay ? 0.62 : 0, kz).scale(0.62);
+      barrel(m, 0, 0, 0, 0x4a3a2c);
+      m.pop();
+    }
+    crate(m, 2.4, 0.9, 0, 0.55, 0.3, 0x8c3a2a);
+    // a coil of fuse on a nail
+    for (let i = 0; i < 10; i++) {
+      const a0 = (i / 10) * Math.PI * 2;
+      const a1 = ((i + 1) / 10) * Math.PI * 2;
+      tube(m, [-1.15 + Math.cos(a0) * 0.2, 1.7 + Math.sin(a0) * 0.2, 0.2], [-1.15 + Math.cos(a1) * 0.2, 1.7 + Math.sin(a1) * 0.2, 0.2], 0.02, 0x1a1816);
+    }
+    m.pop();
+
+    // ---- a few stulls round the edge, one lamp that has not gone out
+    const props: [number, number][] = [
+      [349.6, 434.2],
+      [367.6, 446.2],
+      [369.2, 436.6],
+    ];
+    props.forEach(([x, z], i) => stull(m, x, 0, Math.min((roofY(c, x, z) || FY + 7) - FY + 0.1, 12), z, 0.16, i + 11));
+    m.box(366.4, 2.6, WZ + W + 0.1, 0.06, 0.06, 0.6, TIM_D, 0);
+    hang(d, m, 366.4, 2.3, WZ + W + 0.35, 16);
+    hang(d, m, 355.4, 2.7, WZ, 17);
+  });
+  // ---- colliders
+  setsAt.forEach((x, i) => {
+    if (i !== 2 && i !== 3) d.post(x, FY, WZ - 1.75, 0.16, 3.3);
+    d.post(x, FY, WZ + 1.75, 0.16, i === 3 ? 2 : 3.3);
+  });
+  d.post(361.2, FY, 435.4, 3.0, 2.2);
+  d.post(361.0, FY, 432.6, 2.6, 4);
+  d.post(361.9, FY, 439.0, 1.5, 1.0);
+  d.solid(363.6, 445.3, -1.25, FY, 0, 0.9, 0, 0.7, 0.9, 1.3);
+  d.solid(352.4, 447.6, Math.PI - 0.25, FY, 0, 1.4, -0.3, 3.1, 1.4, 0.55);
+  for (const [x, z] of [[349.6, 434.2], [367.6, 446.2], [369.2, 436.6]] as [number, number][]) d.post(x, FY, z, 0.16, 3);
+  d.lamps.push({ pos: new THREE.Vector3(360.5, FY + 9, 441.5), color: 0xc8b098, radius: 38, flicker: 0.03 });
+}
+
+/** deep_4: the Widowmaker's den. Old stope timbers hung with web, the dead in their wrappings, egg sacs, one lantern still alight. */
+function deepDen(d: Dresser): void {
+  const c = chamber('deep_4');
+  const FY = c.floorY;
+  const WEB = emit(0.1, 0.13, 0.18);
+  const WEB_D: Col = [0.78, 0.82, 0.92];
+  const EGG = emit(1.0, 2.4, 2.6);
+  // old props left standing round the room: what the webs are strung from
+  const posts: [number, number, number, number][] = [
+    // x, z, height, lean seed
+    [347.4, 437.0, 5.2, 1],
+    [349.2, 444.6, 4.4, 2],
+    [353.0, 434.6, 6.0, 3],
+    [358.6, 434.2, 5.0, 4],
+    [362.4, 444.4, 5.6, 5],
+    [357.0, 448.6, 4.2, 6],
+    [346.6, 441.0, 3.6, 7],
+    [362.8, 438.6, 4.6, 8],
+  ];
+  const head = (i: number): V3 => {
+    const [x, z, h, s] = posts[i]!;
+    return [x + (R(s) - 0.5) * 0.3, h, z];
+  };
+  stage(d, 354, 440, FY, (m) => {
+    posts.forEach(([x, z, h, s]) => {
+      m.rod([x, -0.2, z], [x + (R(s) - 0.5) * 0.3, h, z], 0.16, 0.13, 5, shade(TIM, 0.55 + 0.25 * R(s * 5)), 0);
+      m.box(x + (R(s) - 0.5) * 0.3, h + 0.05, z, 0.9, 0.14, 0.5, shade(TIM, 0.5), 0);
+    });
+    // two caps still up
+    m.rod(head(2), head(3), 0.13, 0.13, 5, shade(TIM, 0.6), 0);
+    m.rod(head(0), head(6), 0.12, 0.12, 5, shade(TIM, 0.55), 0);
+
+    // ---- web: strands from every head to its neighbours and to the rock, sheets in the angles
+    const strand = (a: V3, b: V3, sag: number, r = 0.012) => sagLine(m, a, b, sag, r, WEB, 0.9, false);
+    const sheet = (a: V3, b: V3, o: V3, seed: number) => {
+      // a fan of web from a point to a line, ragged along its free edge
+      const n = 5;
+      for (let i = 0; i < n; i++) {
+        const t0 = i / n;
+        const t1 = (i + 1) / n;
+        const p0: V3 = [a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0 - 0.5 * Math.sin(Math.PI * t0), a[2] + (b[2] - a[2]) * t0];
+        const p1: V3 = [a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1 - 0.5 * Math.sin(Math.PI * t1), a[2] + (b[2] - a[2]) * t1];
+        if (R(seed * 3 + i) < 0.22) continue;
+        m.poly([o, p0, p1], shade(WEB_D, 0.45 + 0.4 * R(seed + i * 3)), 0, 0, true);
+        strand(o, p0, 0.1, 0.008);
+      }
+      strand(a, b, 0.5, 0.014);
+    };
+    const wall = (from: V3, a: number, up: number): V3 => {
+      const dir: V3 = [Math.cos(a) * Math.cos(up), Math.sin(up), Math.sin(a) * Math.cos(up)];
+      const t = reach(c, [from[0], FY + from[1], from[2]], dir) + 0.2;
+      return [from[0] + dir[0] * t, from[1] + dir[1] * t, from[2] + dir[2] * t];
+    };
+    const pairs: [number, number][] = [
+      [0, 2],
+      [0, 1],
+      [1, 6],
+      [3, 7],
+      [4, 7],
+      [4, 5],
+      [1, 5],
+      [2, 3],
+    ];
+    pairs.forEach(([a, b], i) => strand(head(a), head(b), 0.5 + 0.6 * R(i * 3), 0.011));
+    posts.forEach(([x, z], i) => {
+      const a = Math.atan2(z - 440, x - 354);
+      const h = head(i);
+      const w0 = wall(h, a - 0.5, 0.5);
+      const w1 = wall(h, a + 0.5, 0.35);
+      const w2 = wall(h, a, 1.0);
+      strand(h, w0, 0.3);
+      strand(h, w1, 0.4);
+      strand(h, w2, 0.2, 0.018);
+      sheet(w0, w1, h, i * 7 + 1);
+      // and down to the floor, like guy lines
+      strand(h, [x + Math.cos(a + 1.3) * 1.6, 0, z + Math.sin(a + 1.3) * 1.6], 0.15, 0.008);
+      strand([h[0], h[1] * 0.6, h[2]], [x + Math.cos(a - 1.2) * 2.0, 0, z + Math.sin(a - 1.2) * 2.0], 0.1, 0.008);
+    });
+    sheet(head(2), head(3), wall(head(2), -1.6, 0.9), 41);
+    sheet(head(0), head(6), wall(head(6), 3.1, 0.6), 43);
+    sheet(head(4), head(7), wall(head(4), 0.3, 0.7), 47);
+    // a great wheel of it high across the middle, where she waits
+    {
+      const hub: V3 = [354.5, 9.2, 440.4];
+      const rim: V3[] = [];
+      for (let i = 0; i < 9; i++) {
+        const a = (i / 9) * Math.PI * 2 + 0.2;
+        rim.push(wall(hub, a, 0.12 * Math.sin(i * 2.3)));
+      }
+      rim.forEach((p) => strand(hub, p, 0.25, 0.014));
+      for (const f of [0.22, 0.4, 0.6]) {
+        for (let i = 0; i < 9; i++) {
+          const a = rim[i]!;
+          const b = rim[(i + 1) % 9]!;
+          const pa: V3 = [hub[0] + (a[0] - hub[0]) * f, hub[1] + (a[1] - hub[1]) * f - 0.25 * 4 * f * (1 - f), hub[2] + (a[2] - hub[2]) * f];
+          const pb: V3 = [hub[0] + (b[0] - hub[0]) * f, hub[1] + (b[1] - hub[1]) * f - 0.25 * 4 * f * (1 - f), hub[2] + (b[2] - hub[2]) * f];
+          if (R(i * 3 + f * 10) > 0.2) strand(pa, pb, 0.12, 0.009);
+        }
+      }
+      // threads let down from it
+      for (let i = 0; i < 6; i++) strand([hub[0] + (R(i) - 0.5) * 7, 8.6 - R(i * 3), hub[2] + (R(i * 5) - 0.5) * 6], [hub[0] + (R(i) - 0.5) * 7.4, 2.6 + 3 * R(i * 7), hub[2] + (R(i * 5) - 0.5) * 6.4], 0, 0.006);
+    }
+
+    // ---- the dead: miners wound in silk, hung from the caps and stood against the wall
+    const cocoon = (x: number, y: number, z: number, len: number, tiltX: number, tiltZ: number, seed: number, from?: V3) => {
+      m.push().translate(x, y, z).rotate(tiltX, R(seed) * 6, tiltZ);
+      m.blob(0, 0, 0, 0.3, len / 2, 0.26, 8, 5, shade(WEB_D, 0.9 + 0.2 * R(seed * 3)), 0);
+      for (let k = 0; k < 5; k++) m.cyl(0, -len * 0.36 + k * len * 0.18, -len * 0.36 + k * len * 0.18 + 0.03, 0, 0.3 * Math.cos((k - 2) * 0.42) + 0.012, 0.3 * Math.cos((k - 2) * 0.42) + 0.012, 8, shade(WEB_D, 0.55), 0);
+      // a boot out of the bottom, a hand out of the side
+      m.box(0.05, -len / 2 - 0.08, 0.06, 0.11, 0.24, 0.26, 0x2a1e18, 0);
+      if (R(seed * 7) < 0.6) m.box(0.3, 0.1, 0.02, 0.16, 0.07, 0.08, 0x8a6a52, 0);
+      m.pop();
+      if (from) strand(from, [x, y + len / 2, z], 0, 0.02);
+    };
+    {
+      const a = head(2);
+      const b = head(3);
+      for (let k = 0; k < 3; k++) {
+        const t = 0.22 + k * 0.28;
+        const top: V3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - 0.1, a[2] + (b[2] - a[2]) * t];
+        cocoon(top[0], top[1] - 1.5 - 0.6 * R(k * 3), top[2] + 0.1, 1.85, (R(k) - 0.5) * 0.2, (R(k * 5) - 0.5) * 0.2, k + 1, top);
+      }
+      const e = head(0);
+      const f = head(6);
+      cocoon((e[0] + f[0]) / 2, 2.0, (e[2] + f[2]) / 2, 1.8, 0.1, 0.1, 9, [(e[0] + f[0]) / 2, (e[1] + f[1]) / 2, (e[2] + f[2]) / 2]);
+    }
+    cocoon(346.2, 0.95, 444.4, 1.8, 0.25, -0.2, 11);
+    cocoon(363.6, 0.5, 441.6, 1.8, 1.35, 0.1, 12);
+    cocoon(351.0, 0.42, 434.2, 1.7, 1.45, 0.3, 13);
+    // a mule, by the size of it
+    m.push().translate(360.4, 0.6, 447.6).rotate(0, 0.6, 0);
+    m.blob(0, 0, 0, 1.2, 0.55, 0.6, 8, 5, shade(WEB_D, 0.95), 0);
+    for (let k = 0; k < 4; k++) m.cyl(-0.7 + k * 0.45, -0.5, 0.5, 0, 0.03, 0.03, 3, shade(WEB_D, 0.6), 0);
+    m.pop();
+
+    // ---- egg sacs: clutches in the north-west angle and along the east wall, each with a cold light in it
+    const clutch = (x: number, z: number, n: number, seed: number, climb: number) => {
+      for (let i = 0; i < n; i++) {
+        const a = R(seed * 3 + i * 1.9) * Math.PI * 2;
+        const f = Math.sqrt(R(seed * 5 + i * 2.3));
+        const px = x + Math.cos(a) * 1.3 * f;
+        const pz = z + Math.sin(a) * 1.0 * f;
+        const by = bowlY(c, px, pz);
+        if (Number.isNaN(by)) continue;
+        const s = 0.2 + 0.24 * R(seed + i * 7.1);
+        const py = by - FY + s * 0.7 + climb * R(seed * 9 + i) * (1 - f);
+        // a pale sac with the light of what is in it showing through, darker at the root
+        const g = 0.5 + 0.9 * R(i * 3 + seed);
+        m.blob(px, py, pz, s, s * 1.3, s, 8, 5, emit(0.16 * g, 0.5 * g, 0.58 * g), 0);
+        m.cyl(px, py - s * 1.1, py - s * 0.55, pz, s * 0.95, s * 0.8, 7, [0.3, 0.34, 0.34], 0);
+        if (i % 3 === 0) m.blob(px, py + s * 0.15, pz, s * 0.5, s * 0.7, s * 0.5, 6, 3, EGG, 0);
+        if (i % 4 === 0) strand([px, py + s, pz], [px + (R(i) - 0.5) * 1.5, py + 1.6 + R(i * 3), pz + (R(i * 5) - 0.5) * 1.5], 0.1, 0.006);
+      }
+    };
+    clutch(347.2, 435.0, 16, 1, 1.4);
+    clutch(363.0, 446.6, 11, 2, 1.0);
+    clutch(355.8, 433.6, 7, 3, 0.8);
+    clutch(345.6, 446.2, 6, 4, 0.5);
+
+    // ---- bones, and what the last shift dropped
+    const bones = (x: number, z: number, seed: number) => {
+      m.push().translate(x, 0, z).rotate(0, R(seed) * 6, 0);
+      // a rib cage on its side, the spine, a skull a little way off
+      tube(m, [-0.5, 0.07, 0], [0.45, 0.09, 0.05], 0.03, BONE);
+      for (let k = 0; k < 5; k++) {
+        const rx = -0.3 + k * 0.15;
+        tube(m, [rx, 0.08, 0], [rx, 0.3, 0.16], 0.014, BONE);
+        tube(m, [rx, 0.3, 0.16], [rx + 0.02, 0.34, 0.36], 0.012, BONE);
+        tube(m, [rx, 0.08, 0], [rx, 0.07, -0.26], 0.014, shade(BONE, 0.8));
+      }
+      m.blob(0.75, 0.1, 0.25, 0.11, 0.1, 0.13, 6, 3, BONE, 0);
+      m.box(0.75, 0.04, 0.34, 0.1, 0.05, 0.08, shade(BONE, 0.8), 0);
+      for (let k = 0; k < 3; k++) {
+        const a = R(seed * 3 + k) * 6;
+        const px = -0.2 + (R(seed + k * 5) - 0.5) * 1.6;
+        const pz = 0.5 + (R(seed + k * 7) - 0.5) * 1.2;
+        tube(m, [px, 0.035, pz], [px + Math.cos(a) * 0.42, 0.035, pz + Math.sin(a) * 0.42], 0.022, BONE);
+        m.blob(px, 0.04, pz, 0.04, 0.04, 0.04, 4, 2, BONE, 0);
+      }
+      m.pop();
+    };
+    bones(350.6, 447.2, 1);
+    bones(358.6, 436.6, 2);
+    bones(347.8, 439.4, 3);
+    bones(361.8, 442.8, 4);
+    // a pick, a hat, a dinner pail on its side
+    m.rod([352.0, 0.04, 448.0], [353.0, 0.06, 447.6], 0.02, 0.02, 4, 0x8a6a48, 0);
+    m.box(353.0, 0.06, 447.6, 0.06, 0.05, 0.5, STEEL, 0.5);
+    m.cyl(349.4, 0.02, 0.05, 446.0, 0.2, 0.2, 8, 0x4a3a2a, 0);
+    m.cyl(349.4, 0.05, 0.16, 446.0, 0.11, 0.1, 7, 0x4a3a2a, 0);
+    m.push().translate(354.2, 0.09, 446.2).rotate(0, 0.5, Math.PI / 2);
+    m.cyl(0, -0.11, 0.11, 0, 0.09, 0.09, 7, shade(TIN, 0.7), 0.4);
+    m.pop();
+    // the lantern he dropped, on its side and still burning
+    m.push().translate(352.4, 0.12, 446.6).rotate(0, 0.7, 1.35);
+    m.box(0, 0.16, 0, 0.22, 0.04, 0.22, IRON, 0.4);
+    m.box(0, -0.16, 0, 0.2, 0.04, 0.2, IRON, 0.4);
+    m.box(0, 0, 0, 0.14, 0.28, 0.14, FLAME, 0);
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 0.09, 0, sz * 0.09, 0.015, 0.3, 0.015, IRON, 0.4);
+    m.pop();
+    d.lamps.push({ pos: m.xf(352.4, 0.6, 446.5), color: 0xffa040, radius: 17, flicker: 0.35 });
+
+    // ---- a skin she has outgrown, lying along the south-east wall
+    {
+      const pts: V3[] = [];
+      for (let i = 0; i <= 13; i++) {
+        const t = i / 13;
+        pts.push([358.4 + 5.4 * t - 1.2 * Math.sin(t * 5), 0.26 + 0.1 * Math.sin(t * 9), 449.6 - 3.4 * t * t - 0.9 * Math.sin(t * 6.5)]);
+      }
+      for (let i = 0; i < pts.length - 1; i++) {
+        if (i === 5 || i === 9) continue; // torn
+        const a = pts[i]!;
+        const b = pts[i + 1]!;
+        const r = 0.42 * Math.sin(Math.PI * (0.12 + 0.8 * (i / 13)));
+        const dx = b[0] - a[0];
+        const dz = b[2] - a[2];
+        m.push().translate(a[0], a[1], a[2]).rotate(Math.PI / 2, Math.atan2(dx, dz), 0);
+        const L = Math.hypot(dx, dz);
+        const col = shade([0.62, 0.64, 0.7], 0.5 + 0.3 * R(i * 3));
+        m.loft(
+          [
+            { p: [0, 0, 0], rx: r, rz: r * 0.55, col },
+            { p: [0, L * 0.5, 0], rx: r * 1.06, rz: r * 0.6, col: shade(col, 1.3) },
+            { p: [0, L, 0], rx: r, rz: r * 0.55, col },
+          ],
+          6,
+          false,
+          false,
+        );
+        m.pop();
+      }
+    }
+  });
+  posts.forEach(([x, z]) => d.post(x, FY, z, 0.17, 3.2));
+  d.post(360.4, FY, 447.6, 0.9, 1.0);
+  // ---- light: the eggs' own cold glow, and barely enough else to see the shape of the room
+  d.lamps.push({ pos: new THREE.Vector3(347.9, FY + 1.8, 436.0), color: 0x58d8e8, radius: 18, flicker: 0.06 });
+  d.lamps.push({ pos: new THREE.Vector3(362.4, FY + 1.7, 445.8), color: 0x58d8e8, radius: 16, flicker: 0.06 });
+  d.lamps.push({ pos: new THREE.Vector3(354.5, FY + 8.2, 440.4), color: 0xd8c4dc, radius: 42, flicker: 0.02 });
+  d.lamps.push({ pos: new THREE.Vector3(355.8, FY + 1.6, 434.4), color: 0x58d8e8, radius: 13, flicker: 0.06 });
+}
+
 /** Until a chamber has its own dressing: lamp posts round the floor and ore heaps along the walls. */
 function plain(d: Dresser, id: string): void {
   const c = chamber(id);
@@ -2004,6 +2964,9 @@ function plain(d: Dresser, id: string): void {
 export function buildMinesSouth(d: Dresser, _keep: KeepOut[]): void {
   kinds(d);
   underhalt(d);
-  for (const id of ['deep_1', 'deep_2', 'deep_3', 'deep_4']) plain(d, id);
+  deepCamp(d);
+  deepStope(d);
+  deepFlooded(d);
+  deepDen(d);
   motherLode(d);
 }
