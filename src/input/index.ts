@@ -62,7 +62,16 @@ export interface Input {
 
   /** Touch: the HUD registers its buttons. Returns an unbind function. */
   bindButton(el: HTMLElement, action: Action, opts?: ButtonOpts): () => void;
-  /** Touch: where the floating move stick may spawn and how to draw it. */
+  /**
+   * Touch: where the floating move stick may spawn and how to draw it.
+   * Input only writes `transform` (a translate3d prepended to the HUD's own
+   * computed transform) and `opacity` ('1' while active, restored on
+   * release), plus a `data-active` attribute on the ring. Lay the ring and
+   * knob out at their idle spot with CSS (knob centred in the ring, ideally
+   * as its child) and hide them with opacity, not display:none, because the
+   * rest position is measured when a thumb lands. Buttons get `data-down`
+   * while held (or while a toggle is on).
+   */
   bindStick(zone: HTMLElement, ring: HTMLElement, knob: HTMLElement): () => void;
   /** Touch: the element whose drags mean "look". */
   bindLookZone(el: HTMLElement): () => void;
