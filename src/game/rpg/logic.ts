@@ -1,0 +1,368 @@
+// The pure parts of the RPG layer: quest markers, conversations, regions,
+// where people stand and which interactable the player means. No three.js,
+// no DOM, so all of it is unit tested (logic.test.ts).
+
+import type { V3 } from '../../core/events';
+import type { NpcDef } from '../defs';
+import type { Conversation, IQuestLog, QuestMarker, QuestView } from '../quests/types';
+import type { Poi } from '../../world/pois';
+
+// ------------------------------------------------------------------ markers
+
+export interface MarkerLook {
+  /** '' = nothing over the head. */
+  glyph: '' | '!' | '?';
+  tone: 'gold' | 'grey';
+}
+
+const NONE: MarkerLook = { glyph: '', tone: 'grey' };
+const LOOK: Record<QuestMarker, MarkerLook> = {
+  none: NONE,
+  available: { glyph: '!', tone: 'gold' },
+  low: { glyph: '!', tone: 'grey' },
+  ready: { glyph: '?', tone: 'gold' },
+  active: { glyph: '?', tone: 'grey' },
+};
+
+/** Yellow "!" take it, grey "!" too green for it, yellow "?" hand it in, grey "?" still at it. */
+export function markerLook(m: QuestMarker): MarkerLook {
+  return LOOK[m] ?? NONE;
+}
+
+/** The bounty board's marker: gold "!" for a poster you can take, grey "!" for ones above you. */
+export function boardMarker(posted: readonly QuestView[], level: number): QuestMarker {
+  let low = false;
+  let active = false;
+  for (const q of posted) {
+    if (q.state === 'available') {
+      if (q.level <= level) return 'available';
+      low = true;
+    } else if (q.state === 'active') active = true;
+  }
+  return active ? 'active' : low ? 'low' : 'none';
+}
+
+// ------------------------------------------------------------------ conversations
+
+/**
+ * What an NPC says right now: the quest log's conversation (hand-ins first,
+ * then the in-progress beat or the offer, else small talk), plus every other
+ * quest they can give you now, so a reminder never hides fresh work.
+ */
+export function buildConversation(ql: IQuestLog, npcId: string, level: number): Conversation {
+  const conv = ql.talk(npcId);
+  const have = new Set(conv.offers.map((q) => q.id));
+  for (const q of ql.list('available')) {
+    if (q.giver === npcId && q.level <= level && !have.has(q.id)) conv.offers.push(q);
+  }
+  return conv;
+}
+
+/** The bounty board as a conversation: a line about the posters, then each poster you can take. */
+export function boardConversation(ql: IQuestLog, level: number): Conversation {
+  const posted = ql.board();
+  const offers = posted.filter((q) => q.state === 'available' && q.level <= level);
+  const low = posted.filter((q) => q.state === 'available' && q.level > level);
+  const mine = posted.filter((q) => q.state === 'active');
+  let text: string;
+  if (offers.length === 1) text = 'One fresh poster, the paste still wet. The County pays on proof.';
+  else if (offers.length > 1) text = `${offers.length} fresh posters, curling in the sun. The County pays on proof.`;
+  else if (mine.length) text = `Your poster is still up: ${mine[0]!.name.replace(/^Wanted: /, '')}. Bring them down and the County pays.`;
+  else if (low.length) text = 'The posters left are for harder outlaws than you. Come back with more grit.';
+  else text = 'Nothing new on the board. Even outlaws take a day off.';
+  return { npc: 'board', lines: [{ who: 'board', text }], offers, turnIns: [] };
+}
+
+// ------------------------------------------------------------------ regions
+
+export const REGION_NAMES: Record<string, string> = {
+  brasscap: 'Brasscap',
+  stage_road: 'The Stage Road',
+  telegraph_hill: 'Telegraph Hill',
+  needles: 'The Needles',
+  lazy_k: 'Lazy K Range',
+  boot_hill: 'Boot Hill',
+  mission: 'Mission of the Brass Bell',
+  draw: 'Stagecoach Draw',
+  gulch: 'Rattlesnake Gulch',
+  perdition: 'Perdition',
+  high_rim: 'The High Rim',
+  sorrow: 'The Sorrow',
+  hanging_houses: 'The Hanging Houses',
+  consolidated: 'Consolidated Workings',
+  hollow: 'The Hollow',
+  underhalt: 'Underhalt',
+  deep_workings: 'The Deep Workings',
+  mother_lode: 'The Mother Lode',
+};
+
+export const REGION_BANDS: Record<string, string> = {
+  brasscap: 'Safe',
+  stage_road: 'Lv 1–3',
+  telegraph_hill: 'Lv 1–3',
+  needles: 'Lv 4–6',
+  lazy_k: 'Lv 4–6',
+  boot_hill: 'Lv 4–6',
+  mission: 'Lv 7–9',
+  draw: 'Lv 7–9',
+  gulch: 'Lv 7–9',
+  perdition: 'Lv 7–9',
+  high_rim: 'Lv 7–9',
+  sorrow: 'Lv 10–12',
+  hanging_houses: 'Lv 10–12',
+  consolidated: 'Lv 13–15',
+  hollow: 'Lv 13–15',
+  underhalt: 'Lv 16–18',
+  deep_workings: 'Lv 16–18',
+  mother_lode: 'Lv 16–18',
+};
+
+export interface Anchor {
+  region: string;
+  x: number;
+  z: number;
+  /** Ground height; omitted = the highest surface there. */
+  y?: number;
+}
+
+/** Extra points that widen regions with few POIs (the stage road is one trailhead and a long road). */
+export const EXTRA_ANCHORS: readonly Anchor[] = [
+  { region: 'stage_road', x: 262, z: 22 },
+  { region: 'stage_road', x: 286, z: 30 },
+  { region: 'stage_road', x: 304, z: 22 },
+  { region: 'stage_road', x: 222, z: 22 },
+  { region: 'stage_road', x: 200, z: 14 },
+  { region: 'brasscap', x: 228, z: 70 },
+  { region: 'brasscap', x: 228, z: 110 },
+];
+
+/**
+ * Region at a position: the nearest anchor (every POI plus EXTRA_ANCHORS),
+ * with height differences counted double so a mine under a mesa, or the
+ * canyon floor under a rim, wins over the surface right above it.
+ */
+export class RegionMap {
+  private readonly xs: Float32Array;
+  private readonly ys: Float32Array;
+  private readonly zs: Float32Array;
+  private readonly hasY: Uint8Array;
+  private readonly ids: string[];
+
+  constructor(anchors: readonly Anchor[], groundAt?: (x: number, z: number) => number) {
+    const n = anchors.length;
+    this.xs = new Float32Array(n);
+    this.ys = new Float32Array(n);
+    this.zs = new Float32Array(n);
+    this.hasY = new Uint8Array(n);
+    this.ids = [];
+    anchors.forEach((a, i) => {
+      this.xs[i] = a.x;
+      this.zs[i] = a.z;
+      const y = a.y ?? groundAt?.(a.x, a.z);
+      if (y !== undefined && Number.isFinite(y)) {
+        this.ys[i] = y;
+        this.hasY[i] = 1;
+      }
+      this.ids.push(a.region);
+    });
+  }
+
+  static fromPois(pois: readonly Poi[], extra: readonly Anchor[] = EXTRA_ANCHORS, groundAt?: (x: number, z: number) => number): RegionMap {
+    return new RegionMap([...pois.map((p) => ({ region: p.region, x: p.x, z: p.z, y: p.y })), ...extra], groundAt);
+  }
+
+  at(pos: V3): string {
+    let best = 0;
+    let bestD = Infinity;
+    for (let i = 0; i < this.ids.length; i++) {
+      const dx = pos.x - this.xs[i]!;
+      const dz = pos.z - this.zs[i]!;
+      const dy = this.hasY[i] ? (pos.y - this.ys[i]!) * 2 : 0;
+      const d = dx * dx + dz * dz + dy * dy;
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    }
+    return this.ids[best] ?? 'brasscap';
+  }
+}
+
+// ------------------------------------------------------------------ interactables
+
+export interface Interactable {
+  id: string;
+  /** Where it is; may be moved after adding (NPCs turn, Wen moves). */
+  pos: V3;
+  /** Horizontal reach, metres. */
+  radius: number;
+  label: string;
+  /** HUD icon name for the touch prompt. */
+  icon?: string;
+  /** Sent with the `interact` event ('npc', 'quest', 'travel', 'board', 'pickup'). */
+  kind?: string;
+  /** Wins ties against things around it (0 default). */
+  priority?: number;
+  enabled?(): boolean;
+  use(): void;
+}
+
+/** Vertical reach for every interactable (metres). */
+export const INTERACT_HEIGHT = 2.6;
+
+/**
+ * The one the player means: in reach, then nearest relative to its radius,
+ * favouring what is in front of them. `fx, fz` is the facing (unit).
+ */
+export function pickInteractable(list: readonly Interactable[], px: number, py: number, pz: number, fx: number, fz: number): Interactable | null {
+  let best: Interactable | null = null;
+  let bestS = Infinity;
+  for (let i = 0; i < list.length; i++) {
+    const it = list[i]!;
+    const dx = it.pos.x - px;
+    const dz = it.pos.z - pz;
+    const d2 = dx * dx + dz * dz;
+    if (d2 > it.radius * it.radius) continue;
+    if (Math.abs(it.pos.y - py) > INTERACT_HEIGHT) continue;
+    if (it.enabled && !it.enabled()) continue;
+    const d = Math.sqrt(d2);
+    const facing = d > 0.05 ? (dx * fx + dz * fz) / d : 1;
+    const s = d / it.radius - 0.35 * facing - (it.priority ?? 0);
+    if (s < bestS) {
+      bestS = s;
+      best = it;
+    }
+  }
+  return best;
+}
+
+/** A plain registry: add returns the remover. */
+export class Interactions {
+  readonly list: Interactable[] = [];
+
+  add(it: Interactable): () => void {
+    this.list.push(it);
+    return () => this.remove(it.id);
+  }
+
+  remove(id: string): void {
+    const i = this.list.findIndex((x) => x.id === id);
+    if (i >= 0) this.list.splice(i, 1);
+  }
+
+  get(id: string): Interactable | undefined {
+    return this.list.find((x) => x.id === id);
+  }
+
+  pick(px: number, py: number, pz: number, fx: number, fz: number): Interactable | null {
+    return pickInteractable(this.list, px, py, pz, fx, fz);
+  }
+}
+
+// ------------------------------------------------------------------ where people stand
+
+const E = Math.PI / 2; // facing +x (east)
+const W = -Math.PI / 2; // facing -x (west)
+
+/** Where someone stands. `y` absent = drop onto the ground there; `deck` = on a boardwalk. */
+export interface Spot {
+  x: number;
+  z: number;
+  y?: number;
+  yaw: number;
+  /** Stands on a 0.34 m boardwalk (the ray from above finds it; this is the fallback). */
+  deck?: boolean;
+}
+
+/**
+ * Brasscap's people stand on the boardwalk beside their own door, facing Main
+ * Street (west fronts at x=217.4 face east, east fronts at x=238.6 face west;
+ * boardwalks are 2.6 m deep). Others stand by their place.
+ */
+export const TOWN_SPOTS: Record<string, Spot> = {
+  larkin: { x: 219.4, z: 57.2, yaw: E, deck: true },
+  fitch: { x: 219.3, z: 88.0, yaw: E, deck: true },
+  doc: { x: 219.3, z: 108.5, yaw: E, deck: true },
+  mags: { x: 236.7, z: 77.6, yaw: W, deck: true },
+  odalys: { x: 236.8, z: 99.6, yaw: W, deck: true },
+  wicks: { x: 236.8, z: 53.6, yaw: W, deck: true },
+  tobias: { x: 205.2, z: 106.4, yaw: E },
+};
+
+/** Named spots quest scripts can put people at. */
+export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number }> = {
+  // Wen Li's cage by the river landing under the Hanging Houses
+  wen_cage: { poi: 'houses_river', dx: 3.5, dz: -2.5 },
+};
+
+/**
+ * Where an NPC stands: their town spot, else around their POI. People who
+ * share a POI (Candlewick) stand in a loose ring facing outward.
+ */
+export function npcSpot(npc: NpcDef, place: string, pois: (id: string) => Poi | undefined, sharing: readonly string[]): Spot | null {
+  if (place === npc.poi && TOWN_SPOTS[npc.id]) return TOWN_SPOTS[npc.id]!;
+  const s = SCRIPT_SPOTS[place];
+  if (s) {
+    const p = pois(s.poi);
+    return p ? { x: p.x + s.dx, z: p.z + s.dz, y: p.y, yaw: Math.atan2(-s.dx, -s.dz) } : null;
+  }
+  const p = pois(place);
+  if (!p) return null;
+  const i = Math.max(0, sharing.indexOf(npc.id));
+  const n = Math.max(1, sharing.length);
+  const a = 0.6 + (i / n) * Math.PI * 2;
+  const r = n > 1 ? 3.2 : 2.4;
+  const dx = Math.cos(a) * r;
+  const dz = Math.sin(a) * r;
+  return { x: p.x + dx, z: p.z + dz, y: p.y, yaw: Math.atan2(dx, dz) };
+}
+
+/** Flag key that holds where a scripted NPC is (`npc:wen:captive` → flag `npc:wen` = 'captive'). */
+export const npcFlag = (id: string) => `npc:${id}`;
+
+/**
+ * The place (POI id or SCRIPT_SPOTS key) an NPC stands right now. Wen Li is
+ * Ma Hobb's captive in the Hanging Houses until mq09 frees her, then at
+ * Candlewick; scripts `npc:wen:captive` / `npc:wen:candlewick` set the flag,
+ * and the quest state decides when there is none.
+ */
+export function npcPlace(npc: NpcDef, flag: number | string | undefined, questState: (id: string) => string): string {
+  if (npc.id === 'wen') {
+    const f = typeof flag === 'string' ? flag : questState('mq09') === 'done' ? 'candlewick' : 'captive';
+    return f === 'captive' ? 'wen_cage' : f === 'candlewick' ? 'candlewick' : f;
+  }
+  if (typeof flag === 'string' && flag) return flag;
+  return npc.poi;
+}
+
+// ------------------------------------------------------------------ scripts
+
+/** Script keys the world systems read back as flags (`script:<key>` = 1). */
+export const RECORDED_SCRIPTS = ['happening:', 'duel:open:', 'queen:', 'train:', 'pumps:', 'mission:', 'horse:granted', 'ending:roll'] as const;
+
+export function isRecordedScript(key: string): boolean {
+  return RECORDED_SCRIPTS.some((p) => key.startsWith(p));
+}
+
+/** `npc:<id>:<place>` → [id, place]. */
+export function parseNpcScript(key: string): [string, string] | null {
+  const m = /^npc:([a-z0-9_]+):([a-z0-9_]+)$/.exec(key);
+  return m ? [m[1]!, m[2]!] : null;
+}
+
+// ------------------------------------------------------------------ discovery
+
+/** Metres (horizontal) and vertical tolerance for finding a place. */
+export const DISCOVER_RADIUS = 22;
+export const DISCOVER_HEIGHT = 30;
+
+export function inDiscoverRange(px: number, py: number, pz: number, x: number, y: number, z: number): boolean {
+  const dx = px - x;
+  const dz = pz - z;
+  return dx * dx + dz * dz <= DISCOVER_RADIUS * DISCOVER_RADIUS && Math.abs(py - y) <= DISCOVER_HEIGHT;
+}
+
+/** Discoveries worth a banner (shops and trailheads only toast). */
+export function discoveryBanner(kind: Poi['kind']): boolean {
+  return kind !== 'shop' && kind !== 'trailhead';
+}
