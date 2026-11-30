@@ -17,8 +17,8 @@ export interface MobHost {
   readonly sense: PlayerSense;
   /** Deal a blow to the player; false if it was dodged or out of reach. */
   hurtPlayer(m: Mob, mult: number, o?: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' }): boolean;
-  /** Paint a warning on the ground (world space). */
-  warn(x: number, y: number, z: number, radius: number, seconds: number): void;
+  /** Paint a warning on the ground (world space); `frame` carries it on a moving deck. */
+  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null): void;
   bomb(m: Mob, from: THREE.Vector3, to: THREE.Vector3, fuse: number, radius: number, mult: number): void;
   spit(m: Mob, from: THREE.Vector3, vel: THREE.Vector3, radius: number, mult: number, gravity: number): void;
   hazard(m: Mob, h: Hazard): void;
@@ -41,12 +41,54 @@ export interface MobFrame {
   maxX: number;
   minZ: number;
   maxZ: number;
+  /** Footprints (local x/z centre and half extents) of things on the deck to walk round: crates, a cupola. */
+  solids?: readonly FrameSolid[];
+}
+
+export interface FrameSolid {
+  x: number;
+  z: number;
+  hx: number;
+  hz: number;
+}
+
+/**
+ * Where a body of radius `r` that wants to stand at (x, z) ends up on a
+ * frame: out of any solid (by the shortest way), inside the deck bounds.
+ * Writes `out`; returns true if it had to be moved.
+ */
+export function keepOnFrame(f: MobFrame, x: number, z: number, r: number, out: { x: number; z: number }): boolean {
+  let nx = THREE.MathUtils.clamp(x, f.minX, f.maxX);
+  let nz = THREE.MathUtils.clamp(z, f.minZ, f.maxZ);
+  for (const s of f.solids ?? []) {
+    const ex = s.hx + r;
+    const ez = s.hz + r;
+    const dx = nx - s.x;
+    const dz = nz - s.z;
+    if (Math.abs(dx) >= ex || Math.abs(dz) >= ez) continue;
+    // out along the shallower axis, preferring a side that stays on the deck
+    const px = ex - Math.abs(dx);
+    const pz = ez - Math.abs(dz);
+    const sx = dx >= 0 ? 1 : -1;
+    const sz = dz >= 0 ? 1 : -1;
+    const xOk = s.x + sx * ex >= f.minX && s.x + sx * ex <= f.maxX;
+    const zOk = s.z + sz * ez >= f.minZ && s.z + sz * ez <= f.maxZ;
+    if ((px <= pz && xOk) || !zOk) nx = s.x + sx * ex;
+    else nz = s.z + sz * ez;
+  }
+  nx = THREE.MathUtils.clamp(nx, f.minX, f.maxX);
+  nz = THREE.MathUtils.clamp(nz, f.minZ, f.maxZ);
+  out.x = nx;
+  out.z = nz;
+  return Math.abs(nx - x) > 1e-6 || Math.abs(nz - z) > 1e-6;
 }
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _xz = { x: 0, z: 0 };
 const DEG = Math.PI / 180;
 let nextUid = 1;
 
@@ -268,11 +310,11 @@ export class Mob implements MobView {
       const c = a.at === 'self' ? this.pos : this.to;
       if (a.at === 'self') this.to.copy(this.pos);
       this.toWorld(_a.copy(c));
-      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup);
+      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null);
       this.body.attack(a);
     } else if (a.kind === 'erupt') {
       this.toWorld(_a.copy(this.to));
-      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup);
+      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null);
     } else this.body.attack(a);
     return true;
   }
@@ -310,6 +352,11 @@ export class Mob implements MobView {
    */
   takeHit(amount: number, shove: { amount: number; flinch: boolean; knockdown: boolean; seconds: number }, dir: THREE.Vector3): boolean {
     if (this.dead || this.invulnerable) return false;
+    if (this.frame) {
+      // the blow travels in the world; the body moves in its frame
+      this.frame.node.getWorldQuaternion(_q).invert();
+      dir = _c.copy(dir).applyQuaternion(_q);
+    }
     this.hp -= amount;
     this.hurt += amount;
     this.body.flinch(Math.max(0.2, shove.amount));
@@ -367,6 +414,12 @@ export class Mob implements MobView {
       // slide to rest, then sink into the dust
       this.push.multiplyScalar(Math.exp(-dt * 5));
       this.pos.addScaledVector(this.push, dt);
+      if (this.frame && !this.flying) {
+        // fall on the deck, not off the side of it
+        keepOnFrame(this.frame, this.pos.x, this.pos.z, this.body.radius * 0.5, _xz);
+        this.pos.x = _xz.x;
+        this.pos.z = _xz.z;
+      }
       if (this.flying && !this.frame) {
         const gy = host.physics.groundY(this.pos.x, this.pos.y + 0.5, this.pos.z, 60);
         if (gy > -Infinity && this.pos.y > gy) this.pos.y = Math.max(gy, this.pos.y - (4 + this.deadT * 14) * dt);
@@ -493,10 +546,8 @@ export class Mob implements MobView {
       const f = this.frame;
       const nx = this.pos.x + vx * dt;
       const nz = this.pos.z + vz * dt;
-      const cx = THREE.MathUtils.clamp(nx, f.minX, f.maxX);
-      const cz = THREE.MathUtils.clamp(nz, f.minZ, f.maxZ);
-      if (cx !== nx || cz !== nz) this.blocked = true;
-      this.pos.set(cx, f.y + (this.flying ? this.altNow : 0), cz);
+      if (keepOnFrame(f, nx, nz, this.flying ? 0 : this.body.radius, _xz)) this.blocked = true;
+      this.pos.set(_xz.x, f.y + (this.flying ? this.altNow : 0), _xz.z);
       this.altNow += (this.alt - this.altNow) * Math.min(1, dt * 2.5);
       return;
     }

@@ -69,6 +69,9 @@ interface Bomb {
   live: boolean;
   spin: number;
   rest: boolean;
+  /** Riding a moving deck: `pos` is carried with it (carryIn / carryOut). */
+  frame: THREE.Object3D | null;
+  local: THREE.Vector3;
 }
 interface Spit {
   mesh: THREE.Mesh;
@@ -80,6 +83,8 @@ interface Spit {
   owner: Mob;
   life: number;
   live: boolean;
+  frame: THREE.Object3D | null;
+  local: THREE.Vector3;
 }
 interface Haz {
   h: Hazard;
@@ -88,6 +93,16 @@ interface Haz {
   t: number;
   tick: number;
   done: boolean;
+  frame: THREE.Object3D | null;
+  local: THREE.Vector3;
+}
+
+/** Things in flight or lying on a moving deck: move them with it since last frame (before), remember where they are on it (after). */
+function carryIn(o: { frame: THREE.Object3D | null; local: THREE.Vector3; pos: THREE.Vector3 }): void {
+  if (o.frame) o.frame.localToWorld(o.pos.copy(o.local));
+}
+function carryOut(o: { frame: THREE.Object3D | null; local: THREE.Vector3; pos: THREE.Vector3 }): void {
+  if (o.frame) o.frame.worldToLocal(o.local.copy(o.pos));
 }
 interface Plate {
   el: HTMLElement;
@@ -123,6 +138,12 @@ export class Mobs implements System, MobHost {
   inCombat = 0;
   /** Called for every drop of a kill; the pickups system makes them real. */
   onDrops: (m: Mob, drops: { id: string; count: number }[]) => void = () => {};
+  /**
+   * Moving decks (the train): the frame a world point is on, with the world
+   * height of the deck there. Warnings, hazards, bombs and spit that land on
+   * one ride along with it.
+   */
+  frameAt: (p: THREE.Vector3) => { node: THREE.Object3D; y: number } | null = () => null;
 
   constructor(private game: Game) {
     const scene = game.gfx.scene;
@@ -305,13 +326,21 @@ export class Mobs implements System, MobHost {
     return true;
   }
 
-  warn(x: number, y: number, z: number, radius: number, seconds: number): void {
+  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null): void {
     const w = this.warns.find((v) => !v.live);
     if (!w) return;
     w.live = true;
     w.t = 0;
     w.life = Math.max(0.15, seconds);
-    w.mesh.position.set(x, y + 0.07, z);
+    // painted on a moving deck, it rides the deck (left out: whatever deck the point is on)
+    const f = frame === undefined ? (this.frameAt(_c.set(x, y, z))?.node ?? null) : frame;
+    if (f) {
+      f.add(w.mesh);
+      f.worldToLocal(w.mesh.position.set(x, y + 0.07, z));
+    } else {
+      if (w.mesh.parent !== this.game.gfx.scene) this.game.gfx.scene.add(w.mesh);
+      w.mesh.position.set(x, y + 0.07, z);
+    }
     w.mesh.scale.set(radius, 1, radius);
     w.mesh.visible = true;
   }
@@ -323,7 +352,7 @@ export class Mobs implements System, MobHost {
       const geo = new THREE.CylinderGeometry(0.035, 0.035, 0.26, 6);
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xb02a1c }));
       this.game.gfx.scene.add(mesh);
-      b = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), fuse: 1, radius: 4, mult: 1, owner: null, dmg: 0, live: false, spin: 0, rest: false };
+      b = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), fuse: 1, radius: 4, mult: 1, owner: null, dmg: 0, live: false, spin: 0, rest: false, frame: null, local: new THREE.Vector3() };
       this.bombs.push(b);
     }
     b.live = true;
@@ -331,6 +360,9 @@ export class Mobs implements System, MobHost {
     b.owner = m;
     b.dmg = dmg;
     b.pos.copy(from);
+    // thrown from or at a moving deck: it flies and lands in that deck's frame
+    b.frame = m?.frame?.node ?? this.frameAt(to)?.node ?? null;
+    carryOut(b);
     const dx = to.x - from.x;
     const dz = to.z - from.z;
     const flat = Math.hypot(dx, dz);
@@ -340,7 +372,7 @@ export class Mobs implements System, MobHost {
     b.radius = radius;
     b.mult = mult;
     b.mesh.visible = true;
-    if (m) this.warn(to.x, to.y, to.z, radius, fuse);
+    if (m) this.warn(to.x, to.y, to.z, radius, fuse, b.frame);
   }
 
   spit(m: Mob, from: THREE.Vector3, vel: THREE.Vector3, radius: number, mult: number, gravity: number): void {
@@ -349,12 +381,14 @@ export class Mobs implements System, MobHost {
       if (this.spits.length >= 24) return;
       const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.4, 4.2) }));
       this.game.gfx.scene.add(mesh);
-      s = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), g: 0, radius: 1, mult: 1, owner: m, life: 0, live: false };
+      s = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), g: 0, radius: 1, mult: 1, owner: m, life: 0, live: false, frame: null, local: new THREE.Vector3() };
       this.spits.push(s);
     }
     s.live = true;
     s.owner = m;
     s.pos.copy(from);
+    s.frame = m.frame?.node ?? this.frameAt(this.game.player.pos)?.node ?? null;
+    carryOut(s);
     s.vel.copy(vel);
     s.g = gravity;
     s.radius = radius;
@@ -368,12 +402,17 @@ export class Mobs implements System, MobHost {
 
   hazard(m: Mob, h: Hazard): void {
     const p = m.toWorld(new THREE.Vector3(h.x, m.pos.y, h.z));
-    if (!m.frame) {
+    // on a moving deck it rides that deck; off one, it sits on the ground
+    const on = this.frameAt(p);
+    if (on) p.y = on.y;
+    else {
       const gy = this.physics.groundY(p.x, p.y + 3, p.z, 12);
       if (gy > -Infinity) p.y = gy;
     }
-    this.hazards.push({ h, owner: m, pos: p, t: 0, tick: 0, done: false });
-    this.warn(p.x, p.y, p.z, h.radius, h.delay);
+    const z: Haz = { h, owner: m, pos: p, t: 0, tick: 0, done: false, frame: on?.node ?? null, local: new THREE.Vector3() };
+    carryOut(z);
+    this.hazards.push(z);
+    this.warn(p.x, p.y, p.z, h.radius, h.delay, z.frame);
   }
 
   spawnAdd(m: Mob, defId: string, x: number, z: number): void {
@@ -696,6 +735,7 @@ export class Mobs implements System, MobHost {
     for (const b of this.bombs) {
       if (!b.live) continue;
       b.fuse -= dt;
+      carryIn(b);
       if (!b.rest) {
         b.vel.y -= 20 * dt;
         const sp = b.vel.length();
@@ -707,9 +747,12 @@ export class Mobs implements System, MobHost {
           const vn = b.vel.dot(h.normal);
           b.vel.addScaledVector(h.normal, -1.4 * vn).multiplyScalar(0.35);
           if (b.vel.length() < 2.2) b.rest = true;
+          // whatever it landed on carries it now (a deck, or the still ground)
+          b.frame = this.frameAt(b.pos)?.node ?? null;
         } else b.pos.addScaledVector(b.vel, dt);
         b.spin += dt * 14;
       }
+      carryOut(b);
       b.mesh.position.copy(b.pos);
       b.mesh.rotation.set(b.spin, b.spin * 0.7, 1.2);
       if (Math.random() < 0.7) this.vfx.burst(_a.copy(b.pos).setY(b.pos.y + 0.12), { n: 1, speed: [0.5, 2.5], life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5, 1.6], add: true, gravity: 6 });
@@ -726,6 +769,7 @@ export class Mobs implements System, MobHost {
     for (const s of this.spits) {
       if (!s.live) continue;
       s.life -= dt;
+      carryIn(s);
       s.vel.y -= s.g * dt;
       const sp = s.vel.length();
       _n.copy(s.vel).divideScalar(sp || 1);
@@ -735,6 +779,7 @@ export class Mobs implements System, MobHost {
         s.pos.copy(h.point);
         end = true;
       } else s.pos.addScaledVector(s.vel, dt);
+      carryOut(s);
       g.player.center(_a);
       if (!end && _a.distanceTo(s.pos) < s.radius + 0.45) {
         this.hurtPlayer(s.owner, s.mult, { kind: 'shot', knockback: 3 });
@@ -760,6 +805,7 @@ export class Mobs implements System, MobHost {
       const z = this.hazards[i]!;
       const h = z.h;
       z.t += dt;
+      carryIn(z);
       if (z.t < h.delay) continue;
       const linger = h.linger ?? 0;
       const first = !z.done;
