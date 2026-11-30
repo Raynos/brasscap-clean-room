@@ -43,7 +43,7 @@ const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string }> = {
   boot_hill_ossuary: { dx: -3, dz: -4, label: 'Lay the lockets to rest' },
   wire_splice_needles: { dx: 3, dz: -3, label: 'Splice the wire' },
   hollis_cellar_door: { dx: 4, dz: -2, label: 'Open the storm cellar' },
-  gate_rock_powder: { dx: 3, dz: 3, label: 'Light the powder store' },
+  gate_rock_powder: { dx: -4.4, dz: 4.6, label: 'Light the powder store' },
   singing_cave: { dx: 2, dz: 2, label: 'Listen at the cave' },
   payroll_strongbox: { dx: -3, dz: 2, label: 'Open the strongbox' },
   section_crew_tags: { dx: 3, dz: -2, label: 'Search for the tags' },

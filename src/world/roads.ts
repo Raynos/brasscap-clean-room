@@ -122,6 +122,9 @@ export const PADS_WORN: { x: number; z: number; r: number; wear: number }[] = [
   // the toll yard at the Coach Bridge, and the turning ground on the far side
   { x: 147, z: 126, r: 11, wear: 0.45 },
   { x: 93, z: 180, r: 9, wear: 0.4 },
+  // the Lazy K yard, and the ground round the Rim Race arch
+  { x: 438, z: 244, r: 26, wear: 0.45 },
+  { x: 412, z: 263, r: 9, wear: 0.4 },
 ];
 
 interface Seg {
