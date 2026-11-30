@@ -10,6 +10,7 @@ import { buildHalt, buildLongDrop } from './places/canyon';
 import { buildCrossings } from './places/crossings';
 import { buildPerdition } from './places/perdition';
 import { buildRanches } from './places/ranches';
+import { buildMission } from './places/mission';
 import { buildWorkings } from './places/workings';
 import { registerNature } from './props/nature';
 import { buildRailroad, type Railroad } from './rail';
@@ -40,6 +41,7 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   buildBootHill(d, keep);
   buildCrossings(d, keep);
   buildWorkings(d, keep);
+  buildMission(d, keep);
   onProgress(0.2);
   scatterNature(d, keep);
   onProgress(0.8);

@@ -134,6 +134,11 @@ export const EXTRA_ANCHORS: readonly Anchor[] = [
   { region: 'stage_road', x: 200, z: 14 },
   { region: 'brasscap', x: 228, z: 70 },
   { region: 'brasscap', x: 228, z: 110 },
+  // inside Mission Butte: the Penitents' Stair on its way up (world/mission.ts)
+  { region: 'mission', x: 104, z: 252, y: 276 },
+  { region: 'mission', x: 73, z: 241, y: 292 },
+  { region: 'mission', x: 96, z: 214, y: 308 },
+  { region: 'mission', x: 92, z: 246, y: 326 },
   // the mines (world/mines.ts): stations, galleries and the chambers on the way down
   { region: 'hollow', x: 186, z: 97, y: 120 },
   { region: 'hollow', x: 112, z: 110, y: 13 },

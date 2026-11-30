@@ -6,6 +6,7 @@
 // at y ~ 8, the high rim and spires climb to ~490.
 
 import { CHAMBERS, GALLERIES, SHAFTS } from './mines';
+import { MISSION, OCULUS, ROOMS, STAIR, WINDOWS } from './mission';
 import { Path, sampleSpline, type P3 } from './spline';
 
 export const ZONE = 500;
@@ -290,6 +291,11 @@ export function worldOps(): Op[] {
   for (const s of SHAFTS) ops.push({ kind: 'shaft', x: s.x, z: s.z, y0: s.stops[0]!, y1: s.open ? s.stops[s.stops.length - 1]! + 3 : s.stops[s.stops.length - 1]! + 6, r: s.r, mat: MAT.MINE });
   for (const c of CHAMBERS) ops.push({ kind: 'cavern', c: c.c, r: c.r, floorY: c.floorY, noise: c.noise, mat: c.silver ? MAT.SILVER : MAT.MINE });
   for (const g of GALLERIES) ops.push(tube(g.pts, g.w, g.h, MAT.MINE));
+  // The Penitents' Stair up through Mission Butte: the passage, its two rooms, its windows.
+  ops.push(tube(STAIR, MISSION.w, MISSION.h, MAT.TUNNEL));
+  for (const r of ROOMS) ops.push({ kind: 'cavern', c: r.c, r: r.r, floorY: r.floorY, noise: r.noise, mat: MAT.TUNNEL });
+  ops.push({ kind: 'shaft', x: OCULUS.x, z: OCULUS.z, y0: OCULUS.y0, y1: OCULUS.y1, r: OCULUS.r, mat: MAT.TUNNEL });
+  for (const w of WINDOWS) ops.push({ kind: 'tube', pts: [w.a, w.b], w: w.w, h: w.h, fill: 0, arch: true, mat: MAT.TUNNEL });
   _ops = ops;
   return ops;
 }

@@ -2,11 +2,13 @@
 // blocked (rock at head height) or has no floor: npx tsx tools/minecheck.ts
 import { densityColumn } from '../src/world/density.ts';
 import { GALLERIES, galleryPath } from '../src/world/mines.ts';
+import { stairPath } from '../src/world/mission.ts';
 
 const out = new Float32Array(8);
 const mats = new Uint8Array(8);
-for (const g of GALLERIES) {
-  const path = galleryPath(g.id);
+const WAYS = [...GALLERIES.map((g) => ({ id: g.id, path: galleryPath(g.id) })), { id: 'mission_stair', path: stairPath() }];
+for (const g of WAYS) {
+  const path = g.path;
   const bad: string[] = [];
   let steep = 0;
   const p: [number, number, number] = [0, 0, 0];
