@@ -632,6 +632,19 @@ function registerMarkers(d: Dresser): void {
     crow(m, 0, 2.3, 0, 0.7);
     m.pop();
   }, 'none', true, 220);
+  // a grave on ground too hard to dig: a short cross and the stones piled on him (about 110 tris)
+  d.kind('bh_cairn', (m) => {
+    cross(m, 1.3, 0.7, 0.12, GREYWOOD, 0.06);
+    for (let i = 0; i < 8; i++) {
+      const z = 0.22 + i * 0.19;
+      const w = 0.24 + rnd(i * 1.1) * 0.2;
+      m.push()
+        .translate((rnd(i * 3.1) - 0.5) * 0.5, -0.2 + rnd(i * 1.7) * 0.08 + (i % 3 === 1 ? 0.1 : 0), z)
+        .rotate((rnd(i * 2.3) - 0.5) * 0.5, rnd(i * 4.1) * 3, (rnd(i * 6.7) - 0.5) * 0.5);
+      m.box(0, 0, 0, w, 0.56, w * (0.7 + 0.5 * rnd(i * 8.3)), shade(i % 3 ? 0x8a6c5a : 0x9a8474, 0.78 + 0.3 * rnd(i * 7.7)), 0);
+      m.pop();
+    }
+  }, 'none', true, FAR);
 }
 
 /** Sector density round the butte: densest in the east yard by the gate, thinner west. */
@@ -654,6 +667,115 @@ function gentle(d: Dresser, x: number, z: number): number | null {
     if (g.heightAt(x + Math.cos(a) * 2, z + Math.sin(a) * 2) < y - 1.2) return null;
   }
   return y;
+}
+
+/** The lane through the pass, west end first; the arch stands at its east end. */
+const PASS: [number, number][] = [
+  [97, 179.4],
+  [110, 184],
+  [118, 191],
+  [122.4, 195.8],
+];
+
+function passDist(x: number, z: number): number {
+  let b = 1e9;
+  for (let i = 0; i < PASS.length - 1; i++) b = Math.min(b, segDist(x, z, PASS[i]![0], PASS[i]![1], PASS[i + 1]![0], PASS[i + 1]![1]));
+  return b;
+}
+
+/** The lane's z at a given x (it runs west to east). */
+function passZ(x: number): number {
+  for (let i = 0; i < PASS.length - 1; i++) {
+    const [ax, az] = PASS[i]!;
+    const [bx, bz] = PASS[i + 1]!;
+    if (x <= bx || i === PASS.length - 2) return az + ((bz - az) * (x - ax)) / (bx - ax);
+  }
+  return PASS[0]![1];
+}
+
+/** The butte side of the pass belongs to the hand-set rows below, not to the rings. */
+const inPass = (x: number, z: number): boolean => x > 97 && z > passZ(x) && passDist(x, z) < 16.5;
+
+/**
+ * The pass is where every funeral comes in, so it is the oldest and fullest
+ * ground on the hill: files of graves set square to the lane,
+ * heads away from the road, a pace and a half apart, on the butte side (the
+ * rim side is the road's own edge); and where the butte's
+ * foot is too steep and stony to dig, rock-piled graves stepping up the slope.
+ */
+function sowPassRows(d: Dresser): void {
+  const g = d.ground;
+  const PATTERN: Kind[] = ['bh_cross', 'bh_board', 'bh_cross', 'bh_stone', 'bh_tall', 'bh_cross', 'bh_lean', 'bh_board', 'bh_hat', 'bh_cross', 'bh_stone', 'bh_lean'];
+  const STEP = 1.32;
+  const placed: [number, number][] = [];
+  const lamps: [number, number, number][] = [];
+  let n = 0;
+  for (const side of [1]) {
+    for (let row = 0; row < 6; row++) {
+      const head = 4.75 + row * 2.5;
+      let carry = (row % 2) * STEP * 0.5;
+      let idx = row * 5 + (side > 0 ? 0 : 3);
+      for (let i = 0; i < PASS.length - 1; i++) {
+        const [ax, az] = PASS[i]!;
+        const [bx, bz] = PASS[i + 1]!;
+        const len = Math.hypot(bx - ax, bz - az);
+        const ux = (bx - ax) / len;
+        const uz = (bz - az) / len;
+        const nx = -uz * side; // side 1 is the butte side
+        const nz = ux * side;
+        let s = carry;
+        for (; s < len; s += STEP) {
+          idx++;
+          const cx = ax + ux * s;
+          const cz = az + uz * s;
+          const hx = cx + nx * head;
+          const hz = cz + nz * head;
+          const fx = cx + nx * (head - 2.05);
+          const fz = cz + nz * (head - 2.05);
+          if (cleared(hx, hz, 0.4) || cleared(fx, fz, 0.4) || cleared((hx + fx) / 2, (hz + fz) / 2, 0.4)) continue;
+          if (passDist(fx, fz) < 2.55 || passDist(hx, hz) < head - 0.6) continue;
+          if (roadEdge(fx, fz) < 0.4) continue;
+          if (placed.some(([px, pz]) => (px - hx) * (px - hx) + (pz - hz) * (pz - hz) < 1.1)) continue;
+          const yaw = Math.atan2(-nx, -nz) + (rnd(idx * 3.7 + row) - 0.5) * 0.16;
+          const tint = 0.7 + 0.36 * rnd(idx * 5.1 + 2);
+          const sc = 0.95 + 0.16 * rnd(idx * 7.3 + 4);
+          const yh = gentle(d, hx, hz);
+          const yf = gentle(d, fx, fz);
+          if (yh !== null && yf !== null && Math.abs(yh - yf) < 0.6) {
+            const kind = PATTERN[idx % PATTERN.length]!;
+            d.put(kind, hx, Math.min(yh, yf + 0.3) - 0.03, hz, yaw, sc, tint, sc * (0.92 + 0.2 * rnd(idx * 1.3)), (rnd(idx * 9.1) - 0.5) * 0.12);
+            if (row === 0 && side > 0 && (idx % 9 === 4)) lamps.push([hx + ux * 0.66, yh, hz + uz * 0.66]);
+          } else if (side > 0) {
+            // too steep to dig: stones piled on the man where he lies
+            const y = g.heightAt(hx, hz);
+            const drop = y - g.heightAt(fx, fz);
+            if (y < 249 || y > 262 || drop < -0.3 || drop > 2.6) continue;
+            if (rnd(idx * 2.9 + row * 11) < 0.14) continue;
+            d.put('bh_cairn', hx, y - 0.05, hz, yaw + (rnd(idx * 4.3) - 0.5) * 0.3, sc, tint, sc, -0.04 - 0.08 * rnd(idx * 6.1));
+          } else continue;
+          placed.push([hx, hz]);
+          n++;
+        }
+        carry = s - len;
+      }
+    }
+  }
+  // lanterns on crooks between the heads of the front file: somebody still comes
+  lamps.slice(0, 3).forEach(([x, y, z], k) => {
+    d.place(
+      x,
+      z,
+      k * 1.3,
+      (m) => {
+        m.rod([0, -0.3, 0], [0, 1.7, 0], 0.025, 0.022, 4, IRON, 0.4);
+        m.rod([0, 1.7, 0], [0.26, 1.78, 0], 0.022, 0.02, 4, IRON, 0.4);
+        lantern(d, m, 0.26, 1.42, 0, true, 7);
+        candles(m, 0.1, 0, 0.35, 3, k + 3);
+      },
+      y,
+    );
+  });
+  BOOT_HILL_STATS.markers += n;
 }
 
 /** What the last build placed (for review tooling). */
@@ -691,6 +813,7 @@ function sowGraves(d: Dresser): void {
       if (hash2(i * 13 + k * 101, 991) > p) continue;
       if (pathDist(x, z) < PATH_HALF + 0.5) continue;
       if (roadEdge(x, z) < 1) continue;
+      if (inPass(x, z)) continue;
       if (cleared(x, z)) continue;
       const y = gentle(d, x, z);
       if (y === null) continue;
@@ -923,7 +1046,14 @@ function buildArch(d: Dresser): void {
     m.box(0, 6.14, 0, 6.1, 0.16, 0.18, DARKWOOD, 0);
     m.box(-3.25, 4.95, 0, 0.06, 0.4, 0.4, IRON, 0.4);
     m.box(3.25, 4.95, 0, 0.06, 0.4, 0.4, IRON, 0.4);
-    ironLetters(m, 'BOOT HILL', 0, 5.11, 0.95, 0.5, 0.13, 0.105, IRON);
+    // the name stands proud of a board of bleached plank, cut twice so it reads coming and going
+    for (let k = 0; k < 5; k++) m.box((rnd(k * 3.3) - 0.5) * 0.12, 5.2 + k * 0.19, 0, 5.7 + rnd(k * 1.9) * 0.3, 0.18, 0.05, shade(BLEACHED, 0.72 + 0.22 * rnd(k * 7.1)), 0);
+    for (const sx of [-2.2, 0, 2.2]) m.box(sx, 5.58, 0, 0.1, 0.96, 0.07, shade(DARKWOOD, 1.15), 0);
+    for (const turn of [0, Math.PI]) {
+      m.push().rotate(0, turn, 0).translate(0, 0, 0.075);
+      ironLetters(m, 'BOOT HILL', 0, 5.11, 0.95, 0.5, 0.13, 0.105, IRON);
+      m.pop();
+    }
     // a steer skull under the name
     m.push().translate(0, 4.5, 0.19).rotate(-0.25, 0, 0);
     m.taper(0, 0, 0, 0.26, 0.5, 0.2, 0.5, 0.7, BONE, 0.1);
@@ -1858,7 +1988,7 @@ function buildTrench(d: Dresser): void {
         m.pop();
       }
       // the board, on two posts at the lane end
-      m.push().translate(-3.4, 0, 0.4).rotate(0, Math.PI / 2 - 0.5, 0);
+      m.push().translate(-3.4, 0, 0.4).rotate(0, Math.PI / 2 - 0.82, 0);
       for (const sx of [-1, 1]) m.box(sx * 1.25, 1.0, 0, 0.14, 2.6, 0.14, DARKWOOD, 0);
       m.box(0, 1.75, 0.06, 2.9, 0.82, 0.05, shade(BLEACHED, 0.8), 0);
       d.sign(m, 'Tin Hand — 11', 0, 1.75, 0.1, 2.8, 0.74, { bg: '#b9ad94', ink: '#2a1c16', border: '#4a3a2c', sub: 'Unmourned' });
@@ -2066,6 +2196,7 @@ export function buildBootHill(d: Dresser, keep: KeepOut[]): void {
   buildRobbersDig(d);
   buildCrypt(d);
   sowGraves(d);
+  sowPassRows(d);
   sowTheDead(d, keep);
   keepLanes(keep);
 }
