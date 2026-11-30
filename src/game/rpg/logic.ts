@@ -398,7 +398,7 @@ export function npcPlace(npc: NpcDef, flag: number | string | undefined, questSt
 // ------------------------------------------------------------------ scripts
 
 /** Script keys the world systems read back as flags (`script:<key>` = 1). */
-export const RECORDED_SCRIPTS = ['happening:', 'duel:open:', 'queen:', 'train:', 'pumps:', 'mission:', 'houses:', 'horse:granted', 'ending:roll'] as const;
+export const RECORDED_SCRIPTS = ['happening:', 'duel:open:', 'queen:', 'train:', 'pumps:', 'mission:', 'houses:', 'thunder:', 'horse:granted', 'ending:roll'] as const;
 
 export function isRecordedScript(key: string): boolean {
   return RECORDED_SCRIPTS.some((p) => key.startsWith(p));

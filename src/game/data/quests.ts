@@ -764,6 +764,8 @@ const SIDE_QUESTS: QuestDef[] = [
     ),
     objectives: [kill('boss_old_thunder', 1, 'Kill Old Thunder on the High Rim', { where: 'high_rim' })],
     rewards: { xp: xp(19, SIDE), money: 300, items: items(['tonic_great', 3]) },
+    // he lies on the rim from the Queen's waking (mq12) until this is handed in (dungeon-spawns.ts RIM_SPAWNS)
+    onComplete: ['thunder:slain'],
   },
   // ---- the canyon
   {

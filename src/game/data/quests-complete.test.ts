@@ -41,7 +41,6 @@ interface Gap {
  * same text the checks below produce). Main quest first.
  */
 const GAPS: Readonly<Record<string, Gap>> = {
-  'sq_old_thunder kill boss_old_thunder': { why: 'Old Thunder has a brain and loot but no spawn on the High Rim' },
   'act_handcar_intro activity:finished act_handcar': { why: 'act_handcar needs game.handcar, and there is no handcar system' },
 };
 
@@ -229,14 +228,27 @@ describe('quests can be completed', () => {
   });
 
   it('gates every placed boss on a flag the quest that kills it sets on completion', () => {
-    for (const s of [...SPAWNS, ...DUNGEON_SPAWNS]) {
-      if (!getEnemy(s.def)?.boss) continue;
+    const bosses = [...SPAWNS, ...DUNGEON_SPAWNS].filter((s) => getEnemy(s.def)?.boss);
+    // the story's four and Old Thunder (a side quest's)
+    expect(bosses.map((s) => s.def).sort()).toEqual(['boss_crowe', 'boss_deacon', 'boss_ma_hobb', 'boss_old_thunder']);
+    for (const s of bosses) {
       expect(s.respawn, `${s.id} never comes back`).toBe(0);
       expect(s.unlessFlag, `${s.id} has a gate`).toMatch(/^script:/);
       const key = s.unlessFlag!.slice('script:'.length);
-      const killer = QUESTS.filter((q) => q.kind === 'main' && q.objectives.some((o) => o.type === 'kill' && list(o.enemy).includes(s.def)));
-      expect(killer.length, `${s.def} is killed by a main quest`).toBe(1);
+      expect(isRecordedScript(key), `${key} is stored as a flag`).toBe(true);
+      // exactly one quest, main or side, sends you to kill it, and that quest closes the gate behind it
+      const kills = QUESTS.filter((q) => q.objectives.some((o) => o.type === 'kill' && list(o.enemy).includes(s.def)));
+      const killer = kills.filter((q) => q.kind === 'main' || q.kind === 'side');
+      expect(killer.map((q) => q.id), `${s.def} is killed by one main or side quest`).toHaveLength(1);
       expect(killer[0]!.onComplete ?? [], `${killer[0]!.id} sets ${key} when done`).toContain(key);
+      // a bounty on it is taken with that quest, so the one kill pays both
+      for (const b of kills.filter((q) => q.kind === 'bounty')) expect(killer[0]!.onAccept ?? [], `${b.id} comes with ${killer[0]!.id}`).toContain(`accept:${b.id}`);
+      // and it is out there while that quest can be taken: no ifFlag, or one set by a quest the killer requires
+      if (s.ifFlag) {
+        const opener = s.ifFlag.slice('script:'.length);
+        const before = QUESTS.filter((q) => (q.onComplete ?? []).includes(opener)).map((q) => q.id);
+        expect(before.some((id) => killer[0]!.requires.includes(id)), `${s.id} is up (${s.ifFlag}) once ${killer[0]!.id} can be taken`).toBe(true);
+      }
     }
   });
 
