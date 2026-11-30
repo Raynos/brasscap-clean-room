@@ -347,6 +347,24 @@ export class Mob implements MobView {
 
   // ---------------------------------------------------------------- being hit
   /**
+   * Roped: dragged along (dx, dz) (world, unit) at `pull` m/s and held down
+   * for `seconds`, whatever it was in the middle of.
+   */
+  roped(dx: number, dz: number, pull: number, seconds: number): void {
+    if (this.dead || this.invulnerable || this.wyrm) return;
+    _c.set(dx, 0, dz);
+    if (this.frame) {
+      this.frame.node.getWorldQuaternion(_q).invert();
+      _c.applyQuaternion(_q);
+    }
+    this.cur = null;
+    this.staggerT = Math.max(this.staggerT, seconds);
+    this.body.stagger();
+    this.body.aim(0, 0);
+    this.push.set(_c.x, 0, _c.z).multiplyScalar(pull);
+  }
+
+  /**
    * Take damage from the player. `shove` is the resolved stagger; `dir` the
    * world direction the blow travels. Returns true if this killed it.
    */

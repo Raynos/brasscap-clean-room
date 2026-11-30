@@ -247,6 +247,8 @@ export class RiderBody implements Body {
   readonly armored: boolean;
   readonly horse: Quadruped;
   readonly man: HumanBody;
+  /** Roped off: the man is on the ground, the horse is its own. */
+  private thrown = false;
 
   constructor(def: EnemyDef, seed: number) {
     const coats = ['horse_bay', 'horse_black', 'horse_grey', 'horse_palomino'];
@@ -299,14 +301,32 @@ export class RiderBody implements Body {
     this.man.flinch(1);
   }
 
+  /**
+   * Roped out of the saddle. `off` = clean off, onto the ground behind the
+   * horse (which keeps its feet); otherwise he is only dragged half out.
+   */
+  unhorse(off: boolean): void {
+    this.horse.act('rear', 0.15, 0.9);
+    this.man.flinch(1);
+    if (!off || this.thrown) return;
+    this.thrown = true;
+    // he lands where the rope takes him: on his back, a length behind the cantle
+    this.root.add(this.man.root);
+    this.man.root.position.set(0.35, 0, -1.7);
+    this.man.root.rotation.set(0, 0.5, 0);
+    this.man.anim.stop('ride');
+    this.man.die(false);
+  }
+
   die(forward: boolean): void {
+    if (this.thrown) return;
     this.man.die(forward);
     this.horse.die();
   }
 
   update(dt: number): void {
     this.horse.update(dt);
-    if (!this.man.anim.isPlaying('ride') && !this.horse.dead) this.man.anim.play('ride', { exclusive: false });
+    if (!this.thrown && !this.man.anim.isPlaying('ride') && !this.horse.dead) this.man.anim.play('ride', { exclusive: false });
     this.man.update(dt);
   }
 

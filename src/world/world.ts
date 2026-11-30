@@ -11,6 +11,7 @@ import { buildCrossings } from './places/crossings';
 import { buildPerdition } from './places/perdition';
 import { buildRanches } from './places/ranches';
 import { buildHouses } from './places/houses';
+import { buildLariat } from './places/lariat';
 import { buildMission } from './places/mission';
 import { buildWorkings } from './places/workings';
 import { registerNature } from './props/nature';
@@ -44,6 +45,7 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   buildWorkings(d, keep);
   buildMission(d, keep);
   buildHouses(d, keep);
+  buildLariat(d, keep);
   onProgress(0.2);
   scatterNature(d, keep);
   onProgress(0.8);
