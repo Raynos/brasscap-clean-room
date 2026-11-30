@@ -1,0 +1,865 @@
+// Every enemy in the zone: where they stand, when they wake, how the
+// player's blows find them, the warnings they paint on the ground, the
+// things they throw, and what falls out of their pockets.
+import * as THREE from 'three';
+import { bus } from '../../core/events';
+import { Rng } from '../../core/noise';
+import { getEnemy, raresOf } from '../data/enemies';
+import type { EnemyDef } from '../defs';
+import type { Game, System } from '../game';
+import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemyLoot } from '../rules';
+import { brainFor } from './brains';
+import { Mob, type MobFrame, type MobHost } from './mob';
+import type { Hazard, PlayerSense } from './types';
+
+export interface SpawnDef {
+  id: string;
+  def: string;
+  x: number;
+  z: number;
+  /** Feet height; omit to stand on the highest ground there. */
+  y?: number;
+  yaw?: number;
+  /** Mobs of a camp call each other for help. */
+  camp?: string;
+  /** Seconds to come back (default by kind; 0 = never). */
+  respawn?: number;
+  /** Only present while this save flag is set / not set. */
+  ifFlag?: string;
+  unlessFlag?: string;
+}
+
+interface SpawnState {
+  s: SpawnDef;
+  mob: Mob | null;
+  nextAt: number;
+  ever: boolean;
+}
+
+export interface HitInfo {
+  mob: Mob;
+  dist: number;
+  point: THREE.Vector3;
+  head: boolean;
+}
+
+const LEVEL_COLORS: Record<string, string> = { grey: '#a8a29a', green: '#8fd06a', yellow: '#f4d03e', orange: '#f08a3c', red: '#e8442c' };
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _c = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const UP = new THREE.Vector3(0, 1, 0);
+
+interface Warn {
+  mesh: THREE.Mesh;
+  t: number;
+  life: number;
+  live: boolean;
+}
+interface Bomb {
+  mesh: THREE.Mesh;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  fuse: number;
+  radius: number;
+  mult: number;
+  owner: Mob | null;
+  /** Player-thrown: damage dealt at the centre. */
+  dmg: number;
+  live: boolean;
+  spin: number;
+  rest: boolean;
+}
+interface Spit {
+  mesh: THREE.Mesh;
+  pos: THREE.Vector3;
+  vel: THREE.Vector3;
+  g: number;
+  radius: number;
+  mult: number;
+  owner: Mob;
+  life: number;
+  live: boolean;
+}
+interface Haz {
+  h: Hazard;
+  owner: Mob;
+  pos: THREE.Vector3;
+  t: number;
+  tick: number;
+  done: boolean;
+}
+interface Plate {
+  el: HTMLElement;
+  nm: HTMLElement;
+  fill: HTMLElement;
+  say: HTMLElement;
+  mob: Mob | null;
+}
+
+export class Mobs implements System, MobHost {
+  readonly list: Mob[] = [];
+  readonly sense: PlayerSense = { x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, dead: false, mounted: false, rolling: false, aiming: false };
+  /** The enemy the HUD target frame shows. */
+  focus: Mob | null = null;
+  private focusT = 0;
+  private spawns: SpawnState[] = [];
+  private scanT = 0;
+  private rng = new Rng(90210);
+  private rand = { next: () => this.rng.next() };
+  private warns: Warn[] = [];
+  private bombs: Bomb[] = [];
+  private spits: Spit[] = [];
+  private hazards: Haz[] = [];
+  private plates: Plate[] = [];
+  private platesEl: HTMLElement;
+  private bossEl: HTMLElement;
+  private bossNm: HTMLElement;
+  private bossFill: HTMLElement;
+  private bossGhost: HTMLElement;
+  private boss: Mob | null = null;
+  private barks = new Map<number, { text: string; t: number }>();
+  /** Enemies fighting the player right now (music, regen, saving). */
+  inCombat = 0;
+  /** Called for every drop of a kill; the pickups system makes them real. */
+  onDrops: (m: Mob, drops: { id: string; count: number }[]) => void = () => {};
+
+  constructor(private game: Game) {
+    const scene = game.gfx.scene;
+    // ---- ground warnings
+    const disc = new THREE.CircleGeometry(1, 40);
+    disc.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 20; i++) {
+      const mesh = new THREE.Mesh(
+        disc,
+        new THREE.ShaderMaterial({
+          uniforms: { uT: { value: 0 }, uA: { value: 1 } },
+          vertexShader: `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+          fragmentShader: `precision highp float; varying vec2 vP; uniform float uT; uniform float uA;
+            void main(){ float r = length(vP);
+              float edge = smoothstep(0.9, 0.97, r) * (1.0 - smoothstep(0.985, 1.0, r));
+              float fill = (1.0 - smoothstep(uT - 0.03, uT, r)) * (0.34 + 0.3 * r);
+              float spokes = step(0.86, fract(atan(vP.y, vP.x) * 3.8197)) * (1.0 - smoothstep(uT - 0.03, uT, r)) * 0.25;
+              float a = (edge * 0.95 + fill + spokes + 0.07) * uA;
+              gl_FragColor = vec4(vec3(2.6, 0.5, 0.16) * a, a * 0.5); }`,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.CustomBlending,
+          blendSrc: THREE.OneFactor,
+          blendDst: THREE.OneMinusSrcAlphaFactor,
+          polygonOffset: true,
+          polygonOffsetFactor: -4,
+          polygonOffsetUnits: -4,
+        }),
+      );
+      mesh.visible = false;
+      mesh.renderOrder = 5;
+      scene.add(mesh);
+      this.warns.push({ mesh, t: 0, life: 1, live: false });
+    }
+    // ---- name plates
+    const hud = game.hud.root;
+    this.platesEl = document.createElement('div');
+    this.platesEl.className = 'plates';
+    hud.prepend(this.platesEl);
+    for (let i = 0; i < 9; i++) {
+      const el = document.createElement('div');
+      el.className = 'plate';
+      el.innerHTML = '<div class="say"></div><div class="nm"></div><div class="hp"><i></i></div>';
+      this.platesEl.append(el);
+      this.plates.push({ el, nm: el.querySelector('.nm')!, fill: el.querySelector('i')!, say: el.querySelector('.say')!, mob: null });
+    }
+    this.bossEl = document.createElement('div');
+    this.bossEl.className = 'bossbar';
+    this.bossEl.innerHTML = '<div class="nm"></div><div class="hp"><b></b><i></i></div>';
+    hud.append(this.bossEl);
+    this.bossNm = this.bossEl.querySelector('.nm')!;
+    this.bossFill = this.bossEl.querySelector('i')!;
+    this.bossGhost = this.bossEl.querySelector('b')!;
+  }
+
+  get physics() {
+    return this.game.physics;
+  }
+  get vfx() {
+    return this.game.vfx;
+  }
+
+  // ================================================================ spawns
+  addSpawns(defs: SpawnDef[]): void {
+    for (const s of defs) {
+      if (!getEnemy(s.def)) {
+        console.warn(`spawn ${s.id}: unknown enemy ${s.def}`);
+        continue;
+      }
+      this.spawns.push({ s, mob: null, nextAt: 0, ever: false });
+    }
+  }
+
+  /** Put one enemy in the world right now (quests, bosses, adds, the train). */
+  spawn(defId: string, x: number, y: number, z: number, yaw = 0, o: { camp?: string; frame?: MobFrame; level?: number; rare?: boolean } = {}): Mob | null {
+    let def: EnemyDef | undefined = getEnemy(defId);
+    if (!def) return null;
+    if (o.rare !== false && !def.boss && !def.elite && !def.rareOf) {
+      // now and then, the mean one
+      for (const r of raresOf(def.id)) if (this.rng.chance(r.rareChance ?? 0.06)) def = r;
+    }
+    const level = o.level ?? rollEnemyLevel(def, this.rand);
+    const m = new Mob(def, level, brainFor(def), this, Math.floor(this.rng.next() * 1e6) + 1);
+    m.camp = o.camp ?? '';
+    m.place(x, y, z, yaw, o.frame ?? null);
+    if (!o.frame) this.game.gfx.scene.add(m.body.root);
+    this.list.push(m);
+    return m;
+  }
+
+  private scan(): void {
+    const g = this.game;
+    const p = g.player.pos;
+    const now = g.time;
+    for (const st of this.spawns) {
+      const s = st.s;
+      const y = s.y ?? p.y;
+      const d = Math.hypot(s.x - p.x, s.z - p.z);
+      const near = d < 66 && Math.abs(y - p.y) < 45;
+      if (st.mob) {
+        if (st.mob.gone) {
+          this.remove(st.mob);
+          st.mob = null;
+        } else if (st.mob.dead) {
+          if (st.nextAt < 0) {
+            const r = s.respawn ?? (st.mob.def.boss ? 0 : st.mob.def.elite ? 300 : 75);
+            st.nextAt = r > 0 ? now + r : Infinity;
+          }
+        } else if (!st.mob.aggro && (d > 105 || Math.abs(y - p.y) > 70)) {
+          this.remove(st.mob);
+          st.mob = null;
+        }
+        continue;
+      }
+      if (!near || now < st.nextAt) continue;
+      if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
+      if (s.unlessFlag && g.state.getFlag(s.unlessFlag)) continue;
+      // don't pop into being right in front of the player
+      if (st.ever && d < 26) continue;
+      const gy = s.y ?? g.terrain.heightAt(s.x, s.z);
+      const m = this.spawn(s.def, s.x, gy, s.z, s.yaw ?? this.rng.next() * 6.28, { camp: s.camp ?? s.id });
+      if (!m) continue;
+      m.spawnId = s.id;
+      st.mob = m;
+      st.ever = true;
+      st.nextAt = -1;
+    }
+    // adds and quest spawns clean themselves up
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const m = this.list[i]!;
+      if (m.gone && !m.spawnId) this.remove(m);
+    }
+  }
+
+  private remove(m: Mob): void {
+    const i = this.list.indexOf(m);
+    if (i >= 0) this.list.splice(i, 1);
+    if (this.focus === m) this.focus = null;
+    if (this.boss === m) this.boss = null;
+    for (const pl of this.plates) if (pl.mob === m) pl.mob = null;
+    m.dispose();
+  }
+
+  /** Remove everything (zone reset, death far from home). */
+  calm(): void {
+    for (const m of this.list) if (!m.dead && m.aggro) m.setAggro(false);
+  }
+
+  // ================================================================ MobHost
+  hurtPlayer(m: Mob, mult: number, o: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' } = {}): boolean {
+    return this.hurtPlayerRaw(m.level, m.def.dmgMult, mult, m.wpos, m.def.id, o.knockback ?? 0);
+  }
+
+  private hurtPlayerRaw(level: number, dmgMult: number, mult: number, from: THREE.Vector3, source: string, knockback: number): boolean {
+    const g = this.game;
+    const pl = g.player;
+    if (g.state.dead) return false;
+    pl.center(_a);
+    if (pl.iframes > 0) {
+      g.hud.number(_a, 'DODGE', 'miss');
+      return false;
+    }
+    const dmg = enemyHit({ enemyLevel: level, dmgMult, playerLevel: g.state.level, armor: g.state.armor, attackMult: mult, rng: this.rand });
+    g.state.damage(dmg, source);
+    g.hud.number(_b.copy(_a).setY(_a.y + 0.7), String(dmg), 'hurt');
+    const ang = Math.atan2(from.x - pl.pos.x, from.z - pl.pos.z) - g.cam.yaw;
+    g.hud.hurtFrom(ang);
+    const heavy = Math.min(1, dmg / Math.max(1, g.state.maxHp) / 0.25);
+    g.cam.shake(0.3 + heavy * 0.5);
+    g.hitstop(0.03 + heavy * 0.05);
+    _n.set(pl.pos.x - from.x, 0, pl.pos.z - from.z).normalize();
+    this.vfx.hit(_a, _n, heavy > 0.5);
+    if (knockback > 0) {
+      pl.impulse.x += _n.x * knockback;
+      pl.impulse.z += _n.z * knockback;
+      pl.impulse.y += knockback * 0.25;
+    }
+    pl.human.material.uniforms.uFlash!.value = 0.5;
+    if (pl.mode === 'move' && !pl.anim.isPlaying()) pl.anim.play('flinch');
+    return true;
+  }
+
+  warn(x: number, y: number, z: number, radius: number, seconds: number): void {
+    const w = this.warns.find((v) => !v.live);
+    if (!w) return;
+    w.live = true;
+    w.t = 0;
+    w.life = Math.max(0.15, seconds);
+    w.mesh.position.set(x, y + 0.07, z);
+    w.mesh.scale.set(radius, 1, radius);
+    w.mesh.visible = true;
+  }
+
+  bomb(m: Mob | null, from: THREE.Vector3, to: THREE.Vector3, fuse: number, radius: number, mult: number, dmg = 0): void {
+    let b = this.bombs.find((v) => !v.live);
+    if (!b) {
+      if (this.bombs.length >= 16) return;
+      const geo = new THREE.CylinderGeometry(0.035, 0.035, 0.26, 6);
+      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xb02a1c }));
+      this.game.gfx.scene.add(mesh);
+      b = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), fuse: 1, radius: 4, mult: 1, owner: null, dmg: 0, live: false, spin: 0, rest: false };
+      this.bombs.push(b);
+    }
+    b.live = true;
+    b.rest = false;
+    b.owner = m;
+    b.dmg = dmg;
+    b.pos.copy(from);
+    const dx = to.x - from.x;
+    const dz = to.z - from.z;
+    const flat = Math.hypot(dx, dz);
+    const T = THREE.MathUtils.clamp(flat / 15, 0.45, Math.max(0.5, fuse * 0.75));
+    b.vel.set(dx / T, (to.y - from.y) / T + 0.5 * 20 * T, dz / T);
+    b.fuse = fuse;
+    b.radius = radius;
+    b.mult = mult;
+    b.mesh.visible = true;
+    if (m) this.warn(to.x, to.y, to.z, radius, fuse);
+  }
+
+  spit(m: Mob, from: THREE.Vector3, vel: THREE.Vector3, radius: number, mult: number, gravity: number): void {
+    let s = this.spits.find((v) => !v.live);
+    if (!s) {
+      if (this.spits.length >= 24) return;
+      const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.4, 4.2) }));
+      this.game.gfx.scene.add(mesh);
+      s = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), g: 0, radius: 1, mult: 1, owner: m, life: 0, live: false };
+      this.spits.push(s);
+    }
+    s.live = true;
+    s.owner = m;
+    s.pos.copy(from);
+    s.vel.copy(vel);
+    s.g = gravity;
+    s.radius = radius;
+    s.mult = mult;
+    s.life = 5;
+    const hot = m.def.rig === 'humanoid';
+    (s.mesh.material as THREE.MeshBasicMaterial).color.setRGB(hot ? 5 : 2.6, hot ? 2.2 : 3.2, hot ? 0.5 : 4.4);
+    s.mesh.scale.setScalar(Math.max(0.16, radius * 0.5));
+    s.mesh.visible = true;
+  }
+
+  hazard(m: Mob, h: Hazard): void {
+    const p = m.toWorld(new THREE.Vector3(h.x, m.pos.y, h.z));
+    if (!m.frame) {
+      const gy = this.physics.groundY(p.x, p.y + 3, p.z, 12);
+      if (gy > -Infinity) p.y = gy;
+    }
+    this.hazards.push({ h, owner: m, pos: p, t: 0, tick: 0, done: false });
+    this.warn(p.x, p.y, p.z, h.radius, h.delay);
+  }
+
+  spawnAdd(m: Mob, defId: string, x: number, z: number): void {
+    const add = this.spawn(defId, x, m.pos.y, z, m.yaw, { camp: m.camp, frame: m.frame ?? undefined, level: Math.max(1, m.level - 1), rare: false });
+    if (!add) return;
+    add.alerted = true;
+    this.vfx.poof(add.center(_a), [0.9, 0.6, 0.4], 1);
+  }
+
+  bark(m: Mob, text: string): void {
+    this.barks.set(m.uid, { text, t: 3 });
+  }
+
+  alert(m: Mob, radius: number): void {
+    for (const o of this.list) {
+      if (o === m || o.dead || o.aggro) continue;
+      if ((m.camp && o.camp === m.camp && o.wpos.distanceToSquared(m.wpos) < 40 * 40) || o.wpos.distanceToSquared(m.wpos) < radius * radius) o.alerted = true;
+    }
+  }
+
+  aggroChanged(m: Mob, on: boolean): void {
+    if (on) {
+      bus.emit('enemy:aggro', { uid: m.uid, defId: m.def.id });
+      if (m.def.boss) {
+        this.boss = m;
+        this.bossNm.innerHTML = `<em>${m.def.name}</em>${m.def.title ? ` · ${m.def.title}` : ''}`;
+      }
+    } else if (this.boss === m) this.boss = null;
+  }
+
+  script(key: string, value: number | string): void {
+    bus.emit('script', { key, value });
+  }
+
+  alliesNear(m: Mob): number {
+    let n = 0;
+    for (const o of this.list) if (o !== m && !o.dead && o.camp === m.camp && o.wpos.distanceToSquared(m.wpos) < 196) n++;
+    return n;
+  }
+
+  shotFired(_m: Mob, from: THREE.Vector3): void {
+    bus.emit('sfx', { name: 'enemy_shot', pos: { x: from.x, y: from.y, z: from.z } });
+  }
+
+  // ================================================================ the player's blows
+  /** Nearest enemy a ray strikes (capsule test), or null. World hits are the caller's job. */
+  raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number, out: HitInfo): HitInfo | null {
+    let best: Mob | null = null;
+    let bestT = maxDist;
+    let head = false;
+    for (const m of this.list) {
+      if (!m.targetable) continue;
+      const r = m.radius * 1.08 + 0.05;
+      // closest approach of the ray to the capsule's axis (a vertical segment)
+      const y0 = m.wpos.y + r * 0.6;
+      const y1 = m.wpos.y + Math.max(r, m.height - r * 0.5);
+      const ox = origin.x - m.wpos.x;
+      const oz = origin.z - m.wpos.z;
+      // march: solve in the horizontal plane first
+      const a = dir.x * dir.x + dir.z * dir.z;
+      const b = 2 * (ox * dir.x + oz * dir.z);
+      const c = ox * ox + oz * oz - r * r;
+      let t = -1;
+      if (a > 1e-8) {
+        const disc = b * b - 4 * a * c;
+        if (disc >= 0) {
+          const sq = Math.sqrt(disc);
+          const t0 = (-b - sq) / (2 * a);
+          const t1 = (-b + sq) / (2 * a);
+          // walk the chord and find where the height is inside the capsule
+          const ta = Math.max(0, t0);
+          if (t1 >= 0 && ta < bestT) {
+            const ya = origin.y + dir.y * ta;
+            const yb = origin.y + dir.y * t1;
+            if (ya >= y0 - r && ya <= y1 + r) t = ta;
+            else if ((ya < y0 - r && yb >= y0 - r) || (ya > y1 + r && yb <= y1 + r)) {
+              // enters through the top or bottom cap
+              const edge = ya < y0 - r ? y0 - r : y1 + r;
+              t = ta + ((edge - ya) / (yb - ya)) * (t1 - ta);
+            }
+          }
+        }
+      } else if (c <= 0) {
+        // straight down or up through the body
+        t = dir.y < 0 ? (y1 + r - origin.y) / dir.y : (y0 - r - origin.y) / dir.y;
+      }
+      if (t >= 0 && t < bestT) {
+        bestT = t;
+        best = m;
+        const hy = origin.y + dir.y * t;
+        head = m.def.rig === 'humanoid' && hy > m.wpos.y + m.height * 0.82;
+      }
+    }
+    if (!best) return null;
+    out.mob = best;
+    out.dist = bestT;
+    out.point.copy(origin).addScaledVector(dir, bestT);
+    out.head = head;
+    return out;
+  }
+
+  /** Enemies inside a swing: within reach of `pos`, inside the arc around `yaw`. */
+  inArc(pos: THREE.Vector3, yaw: number, reach: number, arcDeg: number, out: Mob[]): Mob[] {
+    out.length = 0;
+    const half = (arcDeg * Math.PI) / 360;
+    for (const m of this.list) {
+      if (!m.targetable) continue;
+      const dx = m.wpos.x - pos.x;
+      const dz = m.wpos.z - pos.z;
+      const d = Math.hypot(dx, dz) - m.radius;
+      if (d > reach) continue;
+      if (m.wpos.y > pos.y + 2.4 || m.wpos.y + m.height < pos.y - 0.8) continue;
+      const ang = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - yaw), Math.cos(Math.atan2(dx, dz) - yaw)));
+      if (d > 0.3 && ang > half + 0.2) continue;
+      out.push(m);
+    }
+    return out;
+  }
+
+  inRadius(pos: THREE.Vector3, radius: number, out: Mob[]): Mob[] {
+    out.length = 0;
+    for (const m of this.list) {
+      if (m.dead) continue;
+      m.center(_a);
+      if (_a.distanceTo(pos) - m.radius < radius) out.push(m);
+    }
+    return out;
+  }
+
+  /** The enemy nearest the middle of the view (for soft lock and the target frame). */
+  nearest(pos: THREE.Vector3, maxDist: number, facing?: number, coneDeg = 360): Mob | null {
+    let best: Mob | null = null;
+    let score = Infinity;
+    for (const m of this.list) {
+      if (!m.targetable) continue;
+      const dx = m.wpos.x - pos.x;
+      const dz = m.wpos.z - pos.z;
+      const d = Math.hypot(dx, dz);
+      if (d > maxDist || Math.abs(m.wpos.y - pos.y) > 6) continue;
+      let s = d;
+      if (facing !== undefined) {
+        const ang = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - facing), Math.cos(Math.atan2(dx, dz) - facing)));
+        if (ang > (coneDeg * Math.PI) / 360) continue;
+        s = d * (1 + ang * 1.5);
+      }
+      if (s < score) {
+        score = s;
+        best = m;
+      }
+    }
+    return best;
+  }
+
+  /**
+   * Land a blow. `stagger` is the weapon's shove (0..1), `dir` the direction it
+   * travels. Does the numbers, the sparks, the loot. Returns true on a kill.
+   */
+  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean }): boolean {
+    if (m.dead) return false;
+    const g = this.game;
+    const point = o.point ?? m.center(_c);
+    if (m.invulnerable || m.burrowed) {
+      g.hud.number(point, 'IMMUNE', 'miss');
+      return false;
+    }
+    const shove = resolveStagger({ stagger: o.stagger ?? 0.2, poise: m.def.poise, mult: o.staggerMult, crit: o.crit });
+    const killed = m.takeHit(amount, shove, o.dir);
+    m.alerted = true;
+    this.alert(m, 14);
+    this.focus = m;
+    this.focusT = 6;
+    g.hud.number(_b.copy(point).setY(point.y + 0.25), String(amount), o.crit ? 'crit' : '');
+    _n.copy(o.dir).multiplyScalar(-1);
+    if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
+    else this.vfx.hit(point, o.dir, !!o.crit || killed);
+    bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: !!o.crit, pos: { x: point.x, y: point.y, z: point.z }, killed });
+    if (killed) this.killed(m);
+    return killed;
+  }
+
+  private killed(m: Mob): void {
+    const g = this.game;
+    const d = m.def;
+    if (m.aggro) {
+      m.aggro = false;
+      if (this.boss === m) this.boss = null;
+    }
+    const xp = killXp(m.level, g.state.level, d.xpMult);
+    if (xp > 0) {
+      g.state.gainXp(xp);
+      g.hud.number(m.center(_a).setY(m.wpos.y + m.height + 0.5), `+${xp} XP`, 'xp');
+    }
+    const drops = rollEnemyLoot(d, m.level, this.rand);
+    this.onDrops(m, drops);
+    bus.emit('enemy:killed', { uid: m.uid, defId: d.id, level: m.level, pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, rare: !!d.rareOf, elite: !!d.elite, boss: !!d.boss });
+    // a rare or better goes down with ceremony
+    if (d.boss) {
+      g.slow(0.25, 1.4);
+      g.cam.shake(0.8);
+      this.vfx.glitter(m.center(_a), 60);
+    } else if (d.elite || d.rareOf) {
+      g.slow(0.4, 0.5);
+      this.vfx.glitter(m.center(_a), 24);
+    }
+  }
+
+  // ================================================================ frame
+  update(dt: number): void {
+    const g = this.game;
+    const pl = g.player;
+    const s = this.sense;
+    s.x = pl.pos.x;
+    s.y = pl.pos.y;
+    s.z = pl.pos.z;
+    s.vx = pl.vel.x + pl.platformVel.x;
+    s.vy = pl.vel.y;
+    s.vz = pl.vel.z + pl.platformVel.z;
+    s.dead = g.state.dead;
+    s.mounted = pl.mode === 'ride';
+    s.rolling = pl.mode === 'roll';
+    s.aiming = g.cam.fpTarget > 0.5;
+
+    this.scanT -= dt;
+    if (this.scanT <= 0) {
+      this.scanT = 0.4;
+      this.scan();
+    }
+
+    let fighting = 0;
+    const L = this.list;
+    for (let i = 0; i < L.length; i++) {
+      const m = L[i]!;
+      m.update(dt);
+      if (m.aggro && !m.dead) fighting++;
+    }
+    this.inCombat = fighting;
+    // keep bodies from standing inside each other, and off the player
+    for (let i = 0; i < L.length; i++) {
+      const a = L[i]!;
+      if (a.dead || a.burrowed || a.def.rig === 'flyer') continue;
+      for (let j = i + 1; j < L.length; j++) {
+        const b = L[j]!;
+        if (b.dead || b.burrowed || b.def.rig === 'flyer' || a.frame !== b.frame) continue;
+        const dx = b.pos.x - a.pos.x;
+        const dz = b.pos.z - a.pos.z;
+        const min = (a.radius + b.radius) * 0.9;
+        const d2 = dx * dx + dz * dz;
+        if (d2 >= min * min || d2 < 1e-6) continue;
+        const d = Math.sqrt(d2);
+        const k = ((min - d) / d) * 0.5 * Math.min(1, dt * 12);
+        a.pos.x -= dx * k;
+        a.pos.z -= dz * k;
+        b.pos.x += dx * k;
+        b.pos.z += dz * k;
+      }
+      if (!a.frame && !a.def.boss) {
+        const dx = a.pos.x - pl.pos.x;
+        const dz = a.pos.z - pl.pos.z;
+        const min = a.radius + 0.32;
+        const d2 = dx * dx + dz * dz;
+        if (d2 < min * min && d2 > 1e-6 && Math.abs(a.pos.y - pl.pos.y) < 1.6) {
+          const d = Math.sqrt(d2);
+          const k = ((min - d) / d) * Math.min(1, dt * 14);
+          a.pos.x += dx * k;
+          a.pos.z += dz * k;
+        }
+      }
+    }
+
+    this.updateWarns(dt);
+    this.updateBombs(dt);
+    this.updateSpits(dt);
+    this.updateHazards(dt);
+    this.updatePlates(dt);
+  }
+
+  private updateWarns(dt: number): void {
+    for (const w of this.warns) {
+      if (!w.live) continue;
+      w.t += dt;
+      const u = w.t / w.life;
+      const mat = w.mesh.material as THREE.ShaderMaterial;
+      if (u >= 1.12) {
+        w.live = false;
+        w.mesh.visible = false;
+        continue;
+      }
+      mat.uniforms.uT!.value = Math.min(1, u);
+      mat.uniforms.uA!.value = u < 1 ? Math.min(1, w.t * 8) * (0.75 + 0.25 * Math.sin(w.t * 26)) : 1 - (u - 1) / 0.12;
+    }
+  }
+
+  /** Blast: hurts the player if an enemy threw it, enemies if the player did. */
+  explode(pos: THREE.Vector3, radius: number, owner: Mob | null, mult: number, dmg: number): void {
+    const g = this.game;
+    this.vfx.explosion(pos, radius);
+    bus.emit('sfx', { name: 'explosion', pos: { x: pos.x, y: pos.y, z: pos.z } });
+    const pd = g.player.center(_a).distanceTo(pos);
+    g.cam.shake(Math.max(0, 1.1 - pd / (radius * 4)));
+    if (owner) {
+      if (pd < radius + 0.4 && this.physics.lineOfSight(_b.copy(pos).setY(pos.y + 0.4), _a)) {
+        const fall = 1 - 0.5 * Math.min(1, pd / radius);
+        this.hurtPlayerRaw(owner.level, owner.def.dmgMult, mult * fall, pos, owner.def.id, 9);
+      }
+    } else {
+      const hit: Mob[] = [];
+      for (const m of this.inRadius(pos, radius, hit)) {
+        m.center(_b);
+        const d = Math.max(0, _b.distanceTo(pos) - m.radius);
+        const fall = 1 - 0.6 * Math.min(1, d / radius);
+        _n.subVectors(_b, pos).setY(0.3).normalize();
+        this.damage(m, Math.max(1, Math.round(dmg * fall)), { dir: _n.clone(), stagger: 0.9, kind: 'blast' });
+      }
+      // too close to your own powder
+      if (pd < radius * 0.6) this.hurtPlayerRaw(g.state.level, 1, 0.8, pos, 'dynamite', 8);
+    }
+  }
+
+  private updateBombs(dt: number): void {
+    for (const b of this.bombs) {
+      if (!b.live) continue;
+      b.fuse -= dt;
+      if (!b.rest) {
+        b.vel.y -= 20 * dt;
+        const sp = b.vel.length();
+        _n.copy(b.vel).divideScalar(sp || 1);
+        const h = this.physics.raycast(b.pos, _n, sp * dt + 0.06);
+        if (h) {
+          b.pos.copy(h.point).addScaledVector(h.normal, 0.05);
+          // one dull bounce, then it lies there fizzing
+          const vn = b.vel.dot(h.normal);
+          b.vel.addScaledVector(h.normal, -1.4 * vn).multiplyScalar(0.35);
+          if (b.vel.length() < 2.2) b.rest = true;
+        } else b.pos.addScaledVector(b.vel, dt);
+        b.spin += dt * 14;
+      }
+      b.mesh.position.copy(b.pos);
+      b.mesh.rotation.set(b.spin, b.spin * 0.7, 1.2);
+      if (Math.random() < 0.7) this.vfx.burst(_a.copy(b.pos).setY(b.pos.y + 0.12), { n: 1, speed: [0.5, 2.5], life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5, 1.6], add: true, gravity: 6 });
+      if (b.fuse <= 0) {
+        b.live = false;
+        b.mesh.visible = false;
+        this.explode(b.pos, b.radius, b.owner, b.mult, b.dmg);
+      }
+    }
+  }
+
+  private updateSpits(dt: number): void {
+    const g = this.game;
+    for (const s of this.spits) {
+      if (!s.live) continue;
+      s.life -= dt;
+      s.vel.y -= s.g * dt;
+      const sp = s.vel.length();
+      _n.copy(s.vel).divideScalar(sp || 1);
+      const h = this.physics.raycast(s.pos, _n, sp * dt + 0.05);
+      let end = s.life <= 0;
+      if (h) {
+        s.pos.copy(h.point);
+        end = true;
+      } else s.pos.addScaledVector(s.vel, dt);
+      g.player.center(_a);
+      if (!end && _a.distanceTo(s.pos) < s.radius + 0.45) {
+        this.hurtPlayer(s.owner, s.mult, { kind: 'shot', knockback: 3 });
+        end = true;
+      }
+      s.mesh.position.copy(s.pos);
+      s.mesh.rotation.x += dt * 9;
+      s.mesh.rotation.z += dt * 7;
+      const col = (s.mesh.material as THREE.MeshBasicMaterial).color;
+      this.vfx.burst(s.pos, { n: 1, speed: [0, 0.6], life: [0.2, 0.45], size: [s.radius * 0.5, s.radius * 0.8], grow: 0.2, color: [col.r, col.g, col.b], add: true });
+      if (end) {
+        s.live = false;
+        s.mesh.visible = false;
+        this.vfx.burst(s.pos, { n: 12, speed: [1, 6], life: [0.2, 0.5], size: [0.06, 0.16], color: [col.r, col.g, col.b], add: true, gravity: 9 });
+        if (s.radius > 0.6 && _a.distanceTo(s.pos) < s.radius * 1.6) this.hurtPlayer(s.owner, s.mult * 0.6, { kind: 'blast' });
+      }
+    }
+  }
+
+  private updateHazards(dt: number): void {
+    const g = this.game;
+    for (let i = this.hazards.length - 1; i >= 0; i--) {
+      const z = this.hazards[i]!;
+      const h = z.h;
+      z.t += dt;
+      if (z.t < h.delay) continue;
+      const linger = h.linger ?? 0;
+      const first = !z.done;
+      if (first) {
+        z.done = true;
+        z.tick = 0;
+        if (h.kind === 'blast') this.vfx.explosion(z.pos, h.radius);
+        else if (h.kind === 'quake' || h.kind === 'bell') {
+          this.vfx.ring(z.pos, 0.3, h.radius * 1.15, 0.5, h.kind === 'bell' ? [5, 3.8, 1.4] : [3, 1.8, 1.0]);
+          this.vfx.dust(z.pos, 3);
+        } else if (h.kind === 'rockfall') {
+          this.vfx.burst(_a.copy(z.pos).setY(z.pos.y + 0.4), { n: 24, speed: [2, 8], dir: UP, cone: 1.2, life: [0.4, 0.9], size: [0.12, 0.4], color: [0.5, 0.3, 0.2], gravity: 18 });
+          this.vfx.dust(z.pos, 4);
+        }
+        g.cam.shake(Math.max(0, 0.7 - g.player.pos.distanceTo(z.pos) / 30));
+      }
+      if (h.kind === 'steam') this.vfx.burst(z.pos, { n: 3, speed: [3, 8], dir: UP, cone: 0.35, life: [0.4, 0.9], size: [0.5, 1.0], grow: 2.2, color: [0.95, 0.95, 1.0], alpha: 0.4, spread: h.radius * 0.5, drag: 1.2 });
+      z.tick -= dt;
+      if (z.tick <= 0) {
+        z.tick = 0.5;
+        const p = g.player.pos;
+        if (Math.hypot(p.x - z.pos.x, p.z - z.pos.z) < h.radius && Math.abs(p.y - z.pos.y) < 2.6) {
+          if (z.owner.dead && linger > 0) {
+            /* the vent dies with its master */
+          } else this.hurtPlayerRaw(z.owner.level, z.owner.def.dmgMult, first ? h.mult : h.mult * 0.5, z.pos, z.owner.def.id, first ? (h.knockback ?? 0) : 0);
+        }
+      }
+      if (z.t >= h.delay + linger) this.hazards.splice(i, 1);
+    }
+  }
+
+  private updatePlates(dt: number): void {
+    const g = this.game;
+    const cam = g.gfx.camera;
+    const W = innerWidth;
+    const H = innerHeight;
+    const pp = g.player.pos;
+    for (const [uid, b] of this.barks) {
+      b.t -= dt;
+      if (b.t <= 0) this.barks.delete(uid);
+    }
+    // who deserves a plate: anyone fighting, anyone close, the focus
+    const want: Mob[] = [];
+    for (const m of this.list) {
+      if (m.dead || m.burrowed) continue;
+      const d = m.wpos.distanceTo(pp);
+      if (d > 46) continue;
+      if (m.aggro || d < 16 || m === this.focus || this.barks.has(m.uid)) want.push(m);
+    }
+    want.sort((a, b) => a.wpos.distanceToSquared(pp) - b.wpos.distanceToSquared(pp));
+    want.length = Math.min(want.length, this.plates.length);
+    // keep plates on their mob to avoid restyling every frame
+    for (const pl of this.plates) if (pl.mob && !want.includes(pl.mob)) pl.mob = null;
+    for (const m of want) {
+      if (this.plates.some((pl) => pl.mob === m)) continue;
+      const free = this.plates.find((pl) => !pl.mob);
+      if (!free) break;
+      free.mob = m;
+      const d = m.def;
+      const col = LEVEL_COLORS[levelColor(m.level, g.state.level)]!;
+      free.nm.innerHTML = `<em style="color:${col}">${m.level}</em>${d.name}`;
+      free.el.className = `plate${d.boss ? ' boss' : d.elite ? ' elite' : d.rareOf ? ' rare' : ''}`;
+    }
+    for (const pl of this.plates) {
+      const m = pl.mob;
+      if (!m) {
+        if (pl.el.style.display !== 'none') pl.el.style.display = 'none';
+        continue;
+      }
+      _a.copy(m.wpos).setY(m.wpos.y + m.height + 0.28);
+      _a.project(cam);
+      if (_a.z > 1 || _a.z < -1 || Math.abs(_a.x) > 1.1 || Math.abs(_a.y) > 1.1) {
+        pl.el.style.display = 'none';
+        continue;
+      }
+      pl.el.style.display = '';
+      const d = m.wpos.distanceTo(pp);
+      const sc = THREE.MathUtils.clamp(1.15 - d / 55, 0.62, 1);
+      pl.el.style.transform = `translate3d(${((_a.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-_a.y * 0.5 + 0.5) * H).toFixed(1)}px,0) translate(-50%,-100%) scale(${sc.toFixed(2)})`;
+      pl.el.style.opacity = m.aggro || m === this.focus ? '1' : '0.72';
+      pl.fill.style.transform = `scaleX(${m.hpFrac.toFixed(3)})`;
+      const bark = this.barks.get(m.uid);
+      const text = bark ? bark.text : '';
+      if (pl.say.textContent !== text) pl.say.textContent = text;
+    }
+    // target frame
+    this.focusT -= dt;
+    const f = this.focus;
+    if (f && (f.dead || this.focusT <= 0 || f.wpos.distanceTo(pp) > 60)) this.focus = null;
+    if (this.focus && !this.focus.def.boss) {
+      const m = this.focus;
+      g.hud.setTarget({ name: m.def.name, level: m.level, frac: m.hpFrac, kind: m.def.elite ? 'elite' : m.def.rareOf ? 'rare' : '', color: LEVEL_COLORS[levelColor(m.level, g.state.level)] });
+    } else g.hud.setTarget(null);
+    // boss bar
+    const b = this.boss;
+    if (b && !b.dead) {
+      this.bossEl.classList.add('on');
+      this.bossFill.style.transform = `scaleX(${b.hpFrac.toFixed(3)})`;
+      this.bossGhost.style.transform = `scaleX(${b.hpFrac.toFixed(3)})`;
+    } else this.bossEl.classList.remove('on');
+  }
+}
+

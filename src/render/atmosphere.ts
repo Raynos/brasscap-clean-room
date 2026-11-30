@@ -10,9 +10,9 @@ export const atmo = {
   /** Direct sunlight (linear HDR). */
   uSunCol: { value: new THREE.Color(5.4, 3.0, 1.25) },
   /** Ambient from the sky dome above. */
-  uSkyCol: { value: new THREE.Color(0.21, 0.23, 0.5) },
+  uSkyCol: { value: new THREE.Color(0.33, 0.35, 0.74) },
   /** Ambient bounced from the sunlit rock below. */
-  uGroundCol: { value: new THREE.Color(0.5, 0.21, 0.15) },
+  uGroundCol: { value: new THREE.Color(0.7, 0.31, 0.23) },
   uTime: { value: 0 },
   /** 0 = clear evening, 1 = inside a dust storm. */
   uDust: { value: 0 },

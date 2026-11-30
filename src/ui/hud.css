@@ -913,3 +913,139 @@
   transform-origin: 46px 150px;
   opacity: 0;
 }
+
+/* ------------------------------------------------------------ enemy name plates */
+.plates {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.plate {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 96px;
+  text-align: center;
+  will-change: transform;
+  transform-origin: 50% 100%;
+}
+.plate .nm {
+  font-family: var(--f-title);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  color: var(--cream);
+  text-shadow: 0 1px 2px #000, 0 0 5px rgba(0, 0, 0, 0.8);
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.plate .nm em {
+  font-style: normal;
+  font-weight: 700;
+}
+.plate.rare .nm,
+.plate.elite .nm,
+.plate.boss .nm {
+  color: var(--gold);
+}
+.plate.elite .nm::before,
+.plate.boss .nm::before {
+  content: '◆';
+  font-size: 8px;
+  align-self: center;
+  color: var(--brass);
+}
+.plate .hp {
+  height: 5px;
+  margin: 2px 12px 0;
+  background: rgba(20, 8, 6, 0.8);
+  border: 1px solid rgba(214, 169, 78, 0.55);
+  transform: skewX(-18deg);
+  overflow: hidden;
+}
+.plate .hp i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(#f0603c, #b02a1c);
+  transform-origin: 0 50%;
+  transition: transform 0.12s;
+}
+.plate.elite .hp,
+.plate.boss .hp {
+  height: 7px;
+  border-color: var(--brass-hi);
+}
+.plate .say {
+  font-size: 11px;
+  font-style: italic;
+  color: var(--cream);
+  white-space: nowrap;
+  margin-bottom: 2px;
+  text-shadow: 0 1px 3px #000;
+}
+.plate .say:not(:empty) {
+  background: rgba(27, 15, 11, 0.7);
+  border: 1px solid rgba(214, 169, 78, 0.4);
+  border-radius: 3px;
+  padding: 2px 6px;
+  display: inline-block;
+}
+
+/* ------------------------------------------------------------ boss bar */
+.bossbar {
+  position: absolute;
+  left: 50%;
+  top: calc(118px + var(--st));
+  width: min(78vw, 520px);
+  transform: translateX(-50%);
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.4s;
+}
+#ui.landscape .bossbar {
+  top: calc(14px + var(--st));
+  width: min(40vw, 420px);
+}
+#ui.desktop .bossbar {
+  top: 64px;
+}
+.bossbar.on {
+  opacity: 1;
+}
+.bossbar .nm {
+  font-family: var(--f-title);
+  font-size: 13px;
+  letter-spacing: 0.14em;
+  color: var(--dim);
+  text-transform: uppercase;
+}
+.bossbar .nm em {
+  font-style: normal;
+  color: var(--gold);
+  font-size: 15px;
+}
+.bossbar .hp {
+  position: relative;
+  height: 12px;
+  margin-top: 4px;
+  background: rgba(20, 8, 6, 0.85);
+  border: 1px solid var(--brass);
+  box-shadow: 0 0 0 2px rgba(20, 8, 6, 0.6), 0 2px 8px rgba(0, 0, 0, 0.6);
+  transform: skewX(-18deg);
+  overflow: hidden;
+}
+.bossbar .hp i,
+.bossbar .hp b {
+  position: absolute;
+  inset: 0;
+  transform-origin: 0 50%;
+}
+.bossbar .hp i {
+  background: linear-gradient(#ff7a48, #b02a1c 60%, #7d1c14);
+  transition: transform 0.1s;
+}
+.bossbar .hp b {
+  background: #f8e2a6;
+  transition: transform 0.7s 0.25s;
+}

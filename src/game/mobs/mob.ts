@@ -1,0 +1,840 @@
+// A living enemy: the body, the numbers, and the machinery that turns a
+// brain's intentions (types.ts) into movement, telegraphed attacks and hurt.
+import * as THREE from 'three';
+import { Rng } from '../../core/noise';
+import type { Physics } from '../../physics/physics';
+import type { EnemyDef } from '../defs';
+import { enemyBaseHp } from '../rules';
+import type { Vfx } from '../vfx';
+import { buildBody, type Body } from './body';
+import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
+
+/** What a mob needs from the world around it (the Mobs manager provides it). */
+export interface MobHost {
+  readonly physics: Physics;
+  readonly vfx: Vfx;
+  /** The player, in world space. */
+  readonly sense: PlayerSense;
+  /** Deal a blow to the player; false if it was dodged or out of reach. */
+  hurtPlayer(m: Mob, mult: number, o?: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' }): boolean;
+  /** Paint a warning on the ground (world space). */
+  warn(x: number, y: number, z: number, radius: number, seconds: number): void;
+  bomb(m: Mob, from: THREE.Vector3, to: THREE.Vector3, fuse: number, radius: number, mult: number): void;
+  spit(m: Mob, from: THREE.Vector3, vel: THREE.Vector3, radius: number, mult: number, gravity: number): void;
+  hazard(m: Mob, h: Hazard): void;
+  spawnAdd(m: Mob, defId: string, x: number, z: number): void;
+  bark(m: Mob, text: string): void;
+  alert(m: Mob, radius: number): void;
+  aggroChanged(m: Mob, on: boolean): void;
+  script(key: string, value: number | string): void;
+  alliesNear(m: Mob): number;
+  /** A shot was fired (sound, tracer are done by the mob; this is for noise). */
+  shotFired(m: Mob, from: THREE.Vector3, to: THREE.Vector3, hit: boolean): void;
+}
+
+/** Riding something that moves: positions are local to it. */
+export interface MobFrame {
+  node: THREE.Object3D;
+  /** Deck height (local y the feet stand on). */
+  y: number;
+  minX: number;
+  maxX: number;
+  minZ: number;
+  maxZ: number;
+}
+
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _c = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const DEG = Math.PI / 180;
+let nextUid = 1;
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+export class Mob implements MobView {
+  readonly uid = nextUid++;
+  readonly body: Body;
+  readonly maxHp: number;
+  hp: number;
+  /** Feet, in the mob's frame. */
+  readonly pos = new THREE.Vector3();
+  /** Feet, in the world. */
+  readonly wpos = new THREE.Vector3();
+  readonly vel = new THREE.Vector3();
+  yaw = 0;
+  readonly home = new THREE.Vector3();
+  homeYaw = 0;
+  time = 0;
+  dead = false;
+  /** Seconds since death (corpse timer). */
+  deadT = 0;
+  /** Corpse has sunk away; the manager should drop it. */
+  gone = false;
+  aggro = false;
+  invulnerable = false;
+  burrowed = false;
+  staggerT = 0;
+  hurt = 0;
+  alerted = false;
+  allies = 0;
+  attackEnded = false;
+  lastAttack: Attack['kind'] | null = null;
+  blocked = false;
+  los = false;
+  dist = 999;
+  dy = 0;
+  state = 'idle';
+  stateTime = 0;
+  mem: Record<string, number> = {};
+  /** The player as this mob sees them (its own frame). */
+  player: PlayerSense;
+  frame: MobFrame | null = null;
+  /** Spawn bookkeeping for the manager. */
+  spawnId = '';
+  camp = '';
+  /** Flyers: wanted height above ground. */
+  private alt = 0;
+  private altNow = 0;
+  private random: Rng;
+  private brain: MobBrain;
+  // intents for this frame
+  private wantX = 0;
+  private wantZ = 0;
+  private wantSpeed = 0;
+  private faceX = 0;
+  private faceZ = 0;
+  private faceSet = false;
+  // attack in progress
+  private cur: Attack | null = null;
+  private atkT = 0;
+  private fired = false;
+  private shots = 0;
+  private shotT = 0;
+  private hitDone = false;
+  private from = new THREE.Vector3();
+  private to = new THREE.Vector3();
+  private dir = new THREE.Vector3();
+  private losT = 0;
+  private push = new THREE.Vector3();
+  private turnRate = 0;
+  private flying: boolean;
+  private rider: boolean;
+  private wyrm: boolean;
+  private dustT = 0;
+  private localSense: PlayerSense | null = null;
+
+  constructor(
+    readonly def: EnemyDef,
+    readonly level: number,
+    brain: MobBrain,
+    private host: MobHost,
+    seed: number,
+  ) {
+    this.random = new Rng(seed * 2654435761 + 17);
+    this.brain = brain;
+    this.body = buildBody(def, seed);
+    this.maxHp = Math.max(1, Math.round(enemyBaseHp(level) * def.hpMult));
+    this.hp = this.maxHp;
+    this.player = host.sense;
+    this.flying = def.rig === 'flyer';
+    this.rider = def.brain === 'rider';
+    this.wyrm = def.brain === 'wyrm' || (def.rig === 'serpent' && def.brain === 'boss');
+    if (this.wyrm) {
+      this.burrowed = true;
+      this.body.setSunk(1);
+    }
+    this.losT = this.random.next() * 0.3;
+  }
+
+  place(x: number, y: number, z: number, yaw: number, frame: MobFrame | null = null): void {
+    this.frame = frame;
+    this.pos.set(x, y, z);
+    this.home.set(x, y, z);
+    this.yaw = this.homeYaw = yaw;
+    if (frame) {
+      frame.node.add(this.body.root);
+      this.localSense = { ...this.host.sense };
+      this.player = this.localSense;
+    }
+    this.sync();
+    this.brain.init?.(this);
+  }
+
+  // ---------------------------------------------------------------- MobView: senses
+  get x(): number {
+    return this.pos.x;
+  }
+  get y(): number {
+    return this.pos.y;
+  }
+  get z(): number {
+    return this.pos.z;
+  }
+  get homeX(): number {
+    return this.home.x;
+  }
+  get homeY(): number {
+    return this.home.y;
+  }
+  get homeZ(): number {
+    return this.home.z;
+  }
+  get hpFrac(): number {
+    return this.hp / this.maxHp;
+  }
+  get busy(): boolean {
+    return this.cur !== null || this.staggerT > 0 || this.dead;
+  }
+  get staggered(): boolean {
+    return this.staggerT > 0;
+  }
+  rng(): number {
+    return this.random.next();
+  }
+  /** Can the player hit it right now? */
+  get targetable(): boolean {
+    return !this.dead && !this.burrowed;
+  }
+  get radius(): number {
+    return this.body.radius;
+  }
+  get height(): number {
+    return this.body.height;
+  }
+  /** Centre of mass in the world. */
+  center(out: THREE.Vector3): THREE.Vector3 {
+    return out.copy(this.wpos).setY(this.wpos.y + this.body.height * 0.55);
+  }
+
+  // ---------------------------------------------------------------- MobView: commands
+  setState(s: string): void {
+    if (s !== this.state) {
+      this.state = s;
+      this.stateTime = 0;
+    }
+  }
+  move(dirX: number, dirZ: number, speed: number): void {
+    const l = Math.hypot(dirX, dirZ);
+    if (l < 1e-4) return;
+    this.wantX = dirX / l;
+    this.wantZ = dirZ / l;
+    this.wantSpeed = speed;
+  }
+  moveTo(x: number, z: number, speed: number, within = 0.6): boolean {
+    const dx = x - this.pos.x;
+    const dz = z - this.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d <= within) return true;
+    // ease into the stop so they don't overshoot and jitter
+    this.move(dx, dz, Math.min(speed, Math.max(0.6, d * 4)));
+    return false;
+  }
+  face(x: number, z: number): void {
+    this.faceX = x;
+    this.faceZ = z;
+    this.faceSet = true;
+  }
+  facePlayer(): void {
+    this.face(this.player.x, this.player.z);
+  }
+  setAltitude(h: number): void {
+    this.alt = h;
+  }
+  burrow(on: boolean): void {
+    if (!this.wyrm || this.cur || on === this.burrowed) return;
+    this.burrowed = on;
+    this.body.setSunk(on ? 1 : 0);
+    this.host.vfx.poof(_a.copy(this.wpos).setY(this.wpos.y + 0.3), [0.9, 0.55, 0.32], 1.5 * this.def.scale);
+  }
+  attack(a: Attack): boolean {
+    if (this.busy) return false;
+    if (a.kind === 'erupt' && !this.burrowed) return false;
+    if (a.kind !== 'erupt' && this.burrowed) return false;
+    if (a.kind === 'swoop' && !this.flying) return false;
+    this.cur = a;
+    this.atkT = 0;
+    this.fired = false;
+    this.hitDone = false;
+    this.shots = 0;
+    this.shotT = 0;
+    const p = this.player;
+    this.to.set(p.x, p.y, p.z);
+    this.from.copy(this.pos);
+    if (a.kind === 'shot') {
+      // a wink of light off the barrel: the tell
+      this.host.vfx.burst(this.body.muzzle(_a), { n: 1, speed: [0, 0], life: [0.16, 0.2], size: [0.5, 0.6], color: [5, 4.4, 3.2], add: true });
+    } else if (a.kind === 'aoe') {
+      const c = a.at === 'self' ? this.pos : this.to;
+      if (a.at === 'self') this.to.copy(this.pos);
+      this.toWorld(_a.copy(c));
+      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup);
+      this.body.attack(a);
+    } else if (a.kind === 'erupt') {
+      this.toWorld(_a.copy(this.to));
+      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup);
+    } else this.body.attack(a);
+    return true;
+  }
+  hazard(h: Hazard): void {
+    this.host.hazard(this, h);
+  }
+  spawn(defId: string, x: number, z: number): void {
+    this.host.spawnAdd(this, defId, x, z);
+  }
+  bark(text: string): void {
+    this.host.bark(this, text);
+  }
+  alert(radius: number): void {
+    this.host.alert(this, radius);
+  }
+  setAggro(on: boolean): void {
+    if (on === this.aggro) return;
+    this.aggro = on;
+    this.host.aggroChanged(this, on);
+  }
+  setInvulnerable(on: boolean): void {
+    this.invulnerable = on;
+  }
+  heal(frac: number): void {
+    if (!this.dead) this.hp = Math.min(this.maxHp, this.hp + this.maxHp * frac);
+  }
+  script(key: string, value: number | string): void {
+    this.host.script(key, value);
+  }
+
+  // ---------------------------------------------------------------- being hit
+  /**
+   * Take damage from the player. `shove` is the resolved stagger; `dir` the
+   * world direction the blow travels. Returns true if this killed it.
+   */
+  takeHit(amount: number, shove: { amount: number; flinch: boolean; knockdown: boolean; seconds: number }, dir: THREE.Vector3): boolean {
+    if (this.dead || this.invulnerable) return false;
+    this.hp -= amount;
+    this.hurt += amount;
+    this.body.flinch(Math.max(0.2, shove.amount));
+    if (this.hp <= 0) {
+      this.hp = 0;
+      this.dead = true;
+      this.cur = null;
+      this.staggerT = 0;
+      // fall away from the blow
+      const fwd = Math.sin(this.yaw) * dir.x + Math.cos(this.yaw) * dir.z;
+      this.body.die(fwd > 0);
+      this.body.aim(0, 0);
+      this.push.set(dir.x, 0, dir.z).multiplyScalar(this.flying ? 2 : 3.2);
+      return true;
+    }
+    const armored = this.cur && 'armored' in this.cur && this.cur.armored;
+    if (shove.knockdown && !this.wyrm) {
+      this.cur = null;
+      this.staggerT = shove.seconds;
+      this.body.stagger();
+      this.body.aim(0, 0);
+      this.push.set(dir.x, 0, dir.z).multiplyScalar(4.5);
+    } else if (shove.flinch) {
+      if (this.cur && !armored && this.atkT < this.cur.windup && this.cur.kind !== 'erupt') {
+        this.cur = null;
+        this.staggerT = Math.max(this.staggerT, shove.seconds);
+        this.body.aim(0, 0);
+      }
+      this.push.set(dir.x, 0, dir.z).multiplyScalar(1.6 * (1 - this.def.poise));
+    }
+    return false;
+  }
+
+  // ---------------------------------------------------------------- frame
+  toWorld(v: THREE.Vector3): THREE.Vector3 {
+    return this.frame ? this.frame.node.localToWorld(v) : v;
+  }
+
+  private sync(): void {
+    const r = this.body.root;
+    r.position.copy(this.pos);
+    r.rotation.y = this.yaw;
+    if (this.frame) {
+      r.updateWorldMatrix(true, false);
+      this.wpos.setFromMatrixPosition(r.matrixWorld);
+    } else this.wpos.copy(this.pos);
+  }
+
+  update(dt: number): void {
+    this.time += dt;
+    this.stateTime += dt;
+    const host = this.host;
+    if (this.dead) {
+      this.deadT += dt;
+      // slide to rest, then sink into the dust
+      this.push.multiplyScalar(Math.exp(-dt * 5));
+      this.pos.addScaledVector(this.push, dt);
+      if (this.flying && !this.frame) {
+        const gy = host.physics.groundY(this.pos.x, this.pos.y + 0.5, this.pos.z, 60);
+        if (gy > -Infinity && this.pos.y > gy) this.pos.y = Math.max(gy, this.pos.y - (4 + this.deadT * 14) * dt);
+      }
+      if (this.deadT > 7) this.pos.y -= dt * 0.5;
+      if (this.deadT > 9.5) this.gone = true;
+      this.body.setMove(0, 0, 0);
+      this.body.update(dt);
+      this.sync();
+      return;
+    }
+
+    // ---- senses
+    if (this.localSense && this.frame) {
+      const s = host.sense;
+      const l = this.localSense;
+      this.frame.node.worldToLocal(_a.set(s.x, s.y, s.z));
+      l.x = _a.x;
+      l.y = _a.y;
+      l.z = _a.z;
+      l.vx = l.vy = l.vz = 0;
+      l.dead = s.dead;
+      l.mounted = s.mounted;
+      l.rolling = s.rolling;
+      l.aiming = s.aiming;
+    }
+    const p = this.player;
+    this.dist = Math.hypot(p.x - this.pos.x, p.z - this.pos.z);
+    this.dy = p.y - this.pos.y;
+    this.losT -= dt;
+    if (this.losT <= 0) {
+      this.losT = 0.22 + this.random.next() * 0.1;
+      if (this.dist > Math.max(this.def.sight, this.def.leash) * 1.3) this.los = false;
+      else {
+        _a.copy(this.wpos).setY(this.wpos.y + this.body.height * 0.85);
+        _b.set(host.sense.x, host.sense.y + 1.3, host.sense.z);
+        this.los = host.physics.lineOfSight(_a, _b);
+      }
+      this.allies = host.alliesNear(this);
+    }
+
+    // ---- think
+    this.wantSpeed = 0;
+    this.faceSet = false;
+    this.brain.think(this, dt);
+    this.hurt = 0;
+    this.alerted = false;
+    this.attackEnded = false;
+
+    if (this.staggerT > 0) {
+      this.staggerT -= dt;
+      this.wantSpeed = 0;
+    }
+    let lockMove = false;
+    let scripted = false;
+    if (this.cur) {
+      const r = this.runAttack(dt);
+      lockMove = r !== 'free';
+      scripted = r === 'scripted';
+    }
+
+    // ---- turn
+    let targetYaw = this.yaw;
+    if (this.faceSet) targetYaw = Math.atan2(this.faceX - this.pos.x, this.faceZ - this.pos.z);
+    else if (this.wantSpeed > 0.2 && !lockMove) targetYaw = Math.atan2(this.wantX, this.wantZ);
+    if (this.rider && this.wantSpeed > 0.2 && !lockMove) targetYaw = Math.atan2(this.wantX, this.wantZ);
+    const maxTurn = (this.rider ? 2.4 : this.wyrm ? 3 : this.def.rig === 'humanoid' ? 9 : 7) * dt;
+    const dyaw = wrap(targetYaw - this.yaw);
+    const turn = this.staggerT > 0 || scripted ? 0 : THREE.MathUtils.clamp(dyaw, -maxTurn, maxTurn);
+    this.yaw += turn;
+    this.turnRate += (turn / Math.max(dt, 1e-3) - this.turnRate) * Math.min(1, dt * 8);
+
+    // ---- move
+    if (!scripted) {
+      let sp = lockMove ? 0 : this.wantSpeed;
+      let dx = this.wantX;
+      let dz = this.wantZ;
+      if (this.rider) {
+        // a horse goes where it is pointed
+        dx = Math.sin(this.yaw);
+        dz = Math.cos(this.yaw);
+        sp *= Math.max(0.35, Math.cos(dyaw));
+      }
+      if (this.burrowed) sp *= 1.5;
+      const rate = (this.rider ? 9 : 22) * dt;
+      const tx = dx * sp;
+      const tz = dz * sp;
+      const ex = tx - this.vel.x;
+      const ez = tz - this.vel.z;
+      const el = Math.hypot(ex, ez);
+      if (el <= rate) {
+        this.vel.x = tx;
+        this.vel.z = tz;
+      } else {
+        this.vel.x += (ex / el) * rate;
+        this.vel.z += (ez / el) * rate;
+      }
+      this.step(dt, this.vel.x + this.push.x, this.vel.z + this.push.z);
+      this.push.multiplyScalar(Math.exp(-dt * 6));
+    }
+
+    // ---- body
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    let ma = 0;
+    if (hs > 0.3) ma = wrap(Math.atan2(this.vel.x, this.vel.z) - this.yaw);
+    this.body.setMove(scripted ? (this.cur?.kind === 'charge' ? 8 : 0) : hs, this.turnRate, ma);
+    this.body.update(dt);
+    if (this.burrowed && hs > 0.5) {
+      this.dustT -= dt;
+      if (this.dustT <= 0) {
+        this.dustT = 0.06;
+        host.vfx.dust(_a.copy(this.wpos).setY(this.wpos.y + 0.1), 1.6 * Math.min(3, this.def.scale));
+      }
+    }
+    this.sync();
+  }
+
+  /** Slide along the ground, refusing walls and long drops. */
+  private step(dt: number, vx: number, vz: number): void {
+    this.blocked = false;
+    const ph = this.host.physics;
+    const sp = Math.hypot(vx, vz);
+    if (this.frame) {
+      const f = this.frame;
+      const nx = this.pos.x + vx * dt;
+      const nz = this.pos.z + vz * dt;
+      const cx = THREE.MathUtils.clamp(nx, f.minX, f.maxX);
+      const cz = THREE.MathUtils.clamp(nz, f.minZ, f.maxZ);
+      if (cx !== nx || cz !== nz) this.blocked = true;
+      this.pos.set(cx, f.y + (this.flying ? this.altNow : 0), cz);
+      this.altNow += (this.alt - this.altNow) * Math.min(1, dt * 2.5);
+      return;
+    }
+    if (this.flying) {
+      this.pos.x += vx * dt;
+      this.pos.z += vz * dt;
+      this.altNow += (this.alt - this.altNow) * Math.min(1, dt * 2);
+      const gy = ph.groundY(this.pos.x, this.pos.y + 6, this.pos.z, 80);
+      const want = (gy > -Infinity ? gy : this.home.y) + this.altNow;
+      this.pos.y += (want - this.pos.y) * Math.min(1, dt * 3);
+      return;
+    }
+    let nx = this.pos.x;
+    let nz = this.pos.z;
+    if (sp > 0.01) {
+      // a feeler at knee height stops them walking into buildings and rock
+      _a.set(this.pos.x, this.pos.y + 0.55, this.pos.z);
+      _b.set(vx / sp, 0, vz / sp);
+      const reach = this.body.radius + sp * dt + 0.15;
+      const h = this.burrowed ? null : ph.raycast(_a, _b, reach);
+      if (h && h.normal.y < 0.6) {
+        // slide: drop the part of the velocity that points into the wall
+        const into = vx * h.normal.x + vz * h.normal.z;
+        if (into < 0) {
+          vx -= h.normal.x * into;
+          vz -= h.normal.z * into;
+          this.blocked = Math.hypot(vx, vz) < sp * 0.35;
+        }
+      }
+      nx += vx * dt;
+      nz += vz * dt;
+    }
+    const gy = ph.groundY(nx, this.pos.y + 1.3, nz, 12);
+    if (gy === -Infinity || gy < this.pos.y - 2.6) {
+      // a drop: stay put
+      this.blocked = true;
+      this.vel.x = this.vel.z = 0;
+      const here = ph.groundY(this.pos.x, this.pos.y + 1.3, this.pos.z, 12);
+      if (here > -Infinity) this.settle(here, dt);
+      return;
+    }
+    this.pos.x = nx;
+    this.pos.z = nz;
+    this.settle(gy, dt);
+  }
+
+  private settle(gy: number, dt: number): void {
+    if (this.pos.y > gy + 0.02) {
+      this.vel.y -= 26 * dt;
+      this.pos.y = Math.max(gy, this.pos.y + this.vel.y * dt);
+    } else {
+      this.vel.y = 0;
+      this.pos.y += (gy - this.pos.y) * Math.min(1, dt * 18);
+    }
+  }
+
+  private end(): void {
+    this.lastAttack = this.cur?.kind ?? null;
+    this.cur = null;
+    this.attackEnded = true;
+    this.body.aim(0, 0);
+    this.body.setAir(false);
+  }
+
+  private playerInArc(reach: number, arcDeg: number): boolean {
+    const p = this.player;
+    const dx = p.x - this.pos.x;
+    const dz = p.z - this.pos.z;
+    const d = Math.hypot(dx, dz);
+    if (d > reach + 0.35 + this.body.radius * 0.5) return false;
+    if (Math.abs(p.y - this.pos.y) > this.body.height + 1.2) return false;
+    if (d < 0.5) return true;
+    const ang = Math.abs(wrap(Math.atan2(dx, dz) - this.yaw));
+    return ang <= (arcDeg * DEG) / 2 + 0.15;
+  }
+
+  /** Advance the current attack. 'free' = brain may keep moving, 'hold' = feet planted, 'scripted' = the attack owns position and facing. */
+  private runAttack(dt: number): 'free' | 'hold' | 'scripted' {
+    const a = this.cur!;
+    const host = this.host;
+    const p = this.player;
+    this.atkT += dt;
+    const t = this.atkT;
+    const done = (after: number) => {
+      if (t >= after) this.end();
+    };
+    switch (a.kind) {
+      case 'melee': {
+        if (t < a.windup) {
+          // track the target until just before the blow
+          if (t < a.windup - 0.14) this.facePlayer();
+          else this.faceSet = false;
+          if (a.lunge && t > a.windup * 0.55) {
+            const v = a.lunge / (a.windup * 0.45);
+            this.step(dt, Math.sin(this.yaw) * v, Math.cos(this.yaw) * v);
+            this.vel.set(0, 0, 0);
+            this.body.setMove(0, 0, 0);
+            return 'scripted';
+          }
+        } else if (!this.fired) {
+          this.fired = true;
+          if (this.playerInArc(a.reach, a.arc)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
+        }
+        done(a.windup + a.recover);
+        return 'hold';
+      }
+      case 'shot': {
+        this.facePlayer();
+        const pitch = Math.atan2(p.y + 1.1 - (this.pos.y + this.body.height * 0.8), Math.max(1, this.dist));
+        this.body.aim(1, pitch);
+        if (t >= a.windup) {
+          this.shotT -= dt;
+          while (this.shots < a.shots && this.shotT <= 0) {
+            this.shots++;
+            this.shotT += a.interval;
+            this.fireShot(a);
+          }
+          if (this.shots >= a.shots) done(a.windup + (a.shots - 1) * a.interval + a.recover);
+        }
+        return a.mobile ? 'free' : 'hold';
+      }
+      case 'throw': {
+        this.facePlayer();
+        if (t >= a.windup && !this.fired) {
+          this.fired = true;
+          const n = a.count ?? 1;
+          for (let i = 0; i < n; i++) {
+            const sc = i === 0 ? 0.6 : (a.scatter ?? 3);
+            _b.set(p.x + p.vx * 0.5 + (this.rng() - 0.5) * 2 * sc, p.y, p.z + p.vz * 0.5 + (this.rng() - 0.5) * 2 * sc);
+            this.toWorld(_b);
+            host.bomb(this, this.body.muzzle(_a), _b, a.fuse + i * 0.25, a.radius, a.mult);
+          }
+        }
+        done(a.windup + a.recover);
+        return 'hold';
+      }
+      case 'leap': {
+        if (t < a.windup) {
+          this.facePlayer();
+          this.from.copy(this.pos);
+          // jump to where they are now, not past twelve metres
+          this.to.set(p.x, p.y, p.z);
+          const d = this.from.distanceTo(this.to);
+          if (d > 12) this.to.lerpVectors(this.from, this.to, 12 / d);
+          return 'hold';
+        }
+        const u = (t - a.windup) / a.air;
+        if (u < 1) {
+          const d = Math.hypot(this.to.x - this.from.x, this.to.z - this.from.z);
+          // land a body short so the two don't end up inside each other
+          const k = Math.max(0, 1 - (this.body.radius + 0.5) / Math.max(d, 0.01));
+          this.pos.x = this.from.x + (this.to.x - this.from.x) * k * u;
+          this.pos.z = this.from.z + (this.to.z - this.from.z) * k * u;
+          this.pos.y = this.from.y + (this.to.y - this.from.y) * u + (0.5 + d * 0.16) * 4 * u * (1 - u);
+          this.body.setAir(true);
+          this.vel.set(0, 0, 0);
+          return 'scripted';
+        }
+        if (!this.fired) {
+          this.fired = true;
+          this.body.setAir(false);
+          if (!this.frame) {
+            const gy = host.physics.groundY(this.pos.x, this.pos.y + 2, this.pos.z, 12);
+            if (gy > -Infinity) this.pos.y = gy;
+          }
+          host.vfx.dust(_a.copy(this.wpos), 1.5);
+          if (this.playerInArc(a.reach, 200)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
+        }
+        done(a.windup + a.air + a.recover);
+        return 'hold';
+      }
+      case 'charge': {
+        if (t < a.windup) {
+          this.facePlayer();
+          this.dir.set(p.x - this.pos.x, 0, p.z - this.pos.z).normalize();
+          return 'hold';
+        }
+        if (t < a.windup + a.seconds && !this.fired) {
+          this.yaw = Math.atan2(this.dir.x, this.dir.z);
+          this.step(dt, this.dir.x * a.speed, this.dir.z * a.speed);
+          this.dustT -= dt;
+          if (this.dustT <= 0) {
+            this.dustT = 0.05;
+            host.vfx.dust(_a.copy(this.wpos), 1.2);
+          }
+          if (!this.hitDone) {
+            const rx = p.x - this.pos.x;
+            const rz = p.z - this.pos.z;
+            const ahead = rx * this.dir.x + rz * this.dir.z;
+            const side = Math.abs(rx * this.dir.z - rz * this.dir.x);
+            if (ahead > -0.5 && ahead < 1.4 + this.body.radius && side < a.width / 2 + 0.4 && Math.abs(p.y - this.pos.y) < 2.2) {
+              this.hitDone = true;
+              host.hurtPlayer(this, a.mult, { knockback: a.knockback ?? 9, kind: 'melee' });
+            }
+          }
+          if (this.blocked) this.fired = true; // ran into something: stop
+          return 'scripted';
+        }
+        this.vel.set(0, 0, 0);
+        done(a.windup + a.seconds + a.recover);
+        return 'hold';
+      }
+      case 'aoe': {
+        if (t >= a.windup && !this.fired) {
+          this.fired = true;
+          this.toWorld(_a.copy(this.to));
+          host.vfx.ring(_a, 0.4, a.radius * 1.1, 0.35, [5, 2.6, 1.2]);
+          host.vfx.dust(_a, 3);
+          const d = Math.hypot(p.x - this.to.x, p.z - this.to.z);
+          if (d < a.radius && Math.abs(p.y - this.to.y) < 2.6) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'blast' });
+        }
+        done(a.windup + a.recover);
+        return 'hold';
+      }
+      case 'erupt': {
+        if (t < a.windup) {
+          // rumble where it is coming up
+          this.dustT -= dt;
+          if (this.dustT <= 0) {
+            this.dustT = 0.08;
+            this.toWorld(_a.copy(this.to));
+            _a.x += (this.rng() - 0.5) * a.radius;
+            _a.z += (this.rng() - 0.5) * a.radius;
+            host.vfx.dust(_a, 1.4);
+          }
+          if (t > a.windup * 0.5) this.pos.copy(this.to);
+          return 'scripted';
+        }
+        if (!this.fired) {
+          this.fired = true;
+          this.pos.copy(this.to);
+          this.burrowed = false;
+          this.body.setSunk(0);
+          this.body.attack(a);
+          this.toWorld(_a.copy(this.to));
+          host.vfx.poof(_a, [0.9, 0.55, 0.32], 2.2 * Math.min(3, this.def.scale));
+          host.vfx.burst(_a, { n: 22, speed: [4, 13], dir: _b.set(0, 1, 0), cone: 0.7, life: [0.5, 1.1], size: [0.1, 0.3], color: [0.6, 0.36, 0.22], gravity: 16 });
+          host.vfx.ring(_a, 0.4, a.radius * 1.1, 0.35, [4, 2.4, 1.2]);
+          const d = Math.hypot(p.x - this.to.x, p.z - this.to.z);
+          if (d < a.radius && Math.abs(p.y - this.to.y) < 3) host.hurtPlayer(this, a.mult, { knockback: a.knockback ?? 7, kind: 'blast' });
+        }
+        this.facePlayer();
+        done(a.windup + a.recover);
+        return 'hold';
+      }
+      case 'swoop': {
+        if (t < a.windup) {
+          this.facePlayer();
+          this.from.copy(this.pos);
+          this.to.set(p.x, p.y + 1.1, p.z);
+          return 'hold';
+        }
+        const len = this.from.distanceTo(this.to) * 2;
+        const u = ((t - a.windup) * a.speed) / Math.max(1, len);
+        if (u < 1) {
+          // down through the target and up the other side
+          _c.set(this.to.x * 2 - this.from.x, this.from.y, this.to.z * 2 - this.from.z);
+          const k = 1 - u;
+          _d.copy(this.pos);
+          this.pos.set(k * k * this.from.x + 2 * k * u * this.to.x + u * u * _c.x, k * k * this.from.y + 2 * k * u * (this.to.y * 2 - this.from.y * 0.5 - _c.y * 0.5) + u * u * _c.y, k * k * this.from.z + 2 * k * u * this.to.z + u * u * _c.z);
+          this.yaw = Math.atan2(this.pos.x - _d.x, this.pos.z - _d.z);
+          if (!this.hitDone && Math.hypot(p.x - this.pos.x, p.y + 1 - this.pos.y, p.z - this.pos.z) < a.reach + 0.5) {
+            this.hitDone = true;
+            host.hurtPlayer(this, a.mult, { kind: 'melee' });
+          }
+          this.vel.set(0, 0, 0);
+          this.altNow = Math.max(0.5, this.altNow);
+          return 'scripted';
+        }
+        done(a.windup + len / a.speed + a.recover);
+        return 'free';
+      }
+      case 'spit': {
+        this.facePlayer();
+        if (t >= a.windup && !this.fired) {
+          this.fired = true;
+          const n = a.count ?? 1;
+          this.body.head(_a);
+          this.toWorld(_b.set(p.x, p.y + 1.0, p.z));
+          const base = Math.atan2(_b.x - _a.x, _b.z - _a.z);
+          const flat = Math.hypot(_b.x - _a.x, _b.z - _a.z);
+          for (let i = 0; i < n; i++) {
+            const off = n > 1 ? ((i / (n - 1)) * 2 - 1) * ((a.fan ?? 30) * DEG) * 0.5 : 0;
+            const time = Math.max(0.25, flat / a.speed);
+            const g = a.arc ? 14 : 0;
+            // solve the lob so it lands on them
+            const vy = (_b.y - _a.y) / time + 0.5 * g * time;
+            _c.set(Math.sin(base + off) * a.speed, vy, Math.cos(base + off) * a.speed);
+            host.spit(this, _a, _c, a.radius, a.mult, g);
+          }
+        }
+        done(a.windup + a.recover);
+        return 'hold';
+      }
+    }
+  }
+
+  private fireShot(a: Extract<Attack, { kind: 'shot' }>): void {
+    const host = this.host;
+    const s = host.sense;
+    const muzzle = this.body.muzzle(_a).clone();
+    // aim at the chest, in the world
+    const chest = _b.set(s.x, s.y + (s.mounted ? 1.9 : 1.15), s.z);
+    const sp = Math.hypot(s.vx, s.vz);
+    const spread = a.spread + (sp > 3 ? 1.6 : 0) + (sp > 6.5 ? 1.6 : 0) + (s.rolling ? 14 : 0) + (s.mounted ? 2.5 : 0);
+    const base = _c.subVectors(chest, muzzle);
+    const range = base.length();
+    base.normalize();
+    this.body.fire();
+    host.vfx.muzzle(muzzle, base, a.pellets ? 1.5 : 1);
+    const pellets = a.pellets ?? 1;
+    let anyHit = false;
+    for (let i = 0; i < pellets; i++) {
+      // random direction inside the cone
+      const ang = this.rng() * Math.PI * 2;
+      const off = Math.sqrt(this.rng()) * spread * DEG;
+      _d.set(-base.z, 0, base.x).normalize();
+      const up = new THREE.Vector3().crossVectors(base, _d);
+      const dir = new THREE.Vector3().copy(base).addScaledVector(_d, Math.cos(ang) * Math.tan(off)).addScaledVector(up, Math.sin(ang) * Math.tan(off)).normalize();
+      // how close does it pass the player?
+      const along = Math.max(0, _d.subVectors(chest, muzzle).dot(dir));
+      const miss = _d.copy(muzzle).addScaledVector(dir, along).distanceTo(chest);
+      const wall = host.physics.raycast(muzzle, dir, 90);
+      const wallDist = wall ? wall.dist : 90;
+      const hit = miss < 0.42 && wallDist > along - 0.2 && !s.dead;
+      const end = new THREE.Vector3().copy(muzzle).addScaledVector(dir, hit ? along : wallDist);
+      host.vfx.tracer(muzzle, end, 0.025, [6, 3.6, 1.6]);
+      if (!hit && wall) host.vfx.impact(end, wall.normal, 'rock');
+      if (hit && !anyHit) {
+        anyHit = true;
+        const fall = range > 40 ? 0.6 : 1;
+        host.hurtPlayer(this, (a.mult / Math.sqrt(pellets)) * fall, { kind: 'shot', knockback: a.pellets ? 4 : 0 });
+      } else if (hit) host.hurtPlayer(this, (a.mult / pellets) * 0.5, { kind: 'shot' });
+      if (i === 0) host.shotFired(this, muzzle, end, hit);
+    }
+  }
+
+  dispose(): void {
+    this.body.dispose();
+  }
+}

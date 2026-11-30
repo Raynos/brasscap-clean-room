@@ -376,10 +376,11 @@ export class Vfx {
   }
 
   /** Muzzle blast: flash, smoke, a wink of light. */
-  muzzle(at: THREE.Vector3, dir: THREE.Vector3, power = 1): void {
+  muzzle(at: THREE.Vector3, dir: THREE.Vector3, power = 1, smoke = true): void {
     this.burst(at, { n: 1, speed: [0, 0], life: [0.045, 0.06], size: [0.55 * power, 0.7 * power], color: [8, 5.4, 2.2], add: true });
     this.burst(at, { n: 5, speed: [6, 18], dir, cone: 0.22, life: [0.04, 0.09], size: [0.16 * power, 0.3 * power], color: [8, 4.4, 1.4], add: true });
-    this.burst(at, { n: Math.round(4 * power), speed: [0.8, 3.2], dir, cone: 0.4, life: [0.5, 1.2], size: [0.16, 0.3], grow: 3.2, color: [0.8, 0.76, 0.72], alpha: 0.26, drag: 2.6, gravity: -0.5 });
+    if (smoke) this.burst(at, { n: Math.round(4 * power), speed: [0.8, 3.2], dir, cone: 0.4, life: [0.5, 1.2], size: [0.16, 0.3], grow: 3.2, color: [0.8, 0.76, 0.72], alpha: 0.26, drag: 2.6, gravity: -0.5 });
+    else this.burst(_b.copy(at).addScaledVector(dir, 0.5), { n: 2, speed: [2, 5], dir, cone: 0.3, life: [0.3, 0.7], size: [0.06, 0.1], grow: 3, color: [0.8, 0.76, 0.72], alpha: 0.16, drag: 3, gravity: -0.6 });
     this.sparks(at, dir, Math.round(3 * power));
     lights.add(_v.copy(at), 0xffb45a, 9 * power, { ttl: 0.07, priority: 5, intensity: 2.2 });
   }

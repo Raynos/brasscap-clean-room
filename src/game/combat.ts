@@ -1,0 +1,1041 @@
+// The drifter's hands: blade combos in third person, guns in first person
+// with a proper view model, skills, dynamite, dying and getting back up.
+import * as THREE from 'three';
+import { bus } from '../core/events';
+import { Rng } from '../core/noise';
+import { MeshBuilder, type Col } from '../chars/build';
+import { clipDuration, type Carry } from '../chars/humanAnim';
+import { buildWeapon, type WeaponModel } from '../chars/weapons';
+import { input } from '../input';
+import { makeLit } from '../render/lit';
+import { POIS } from '../world/pois';
+import { DYNAMITE_ITEM, SKILLS } from './data';
+import type { SkillDef, WeaponClass, WeaponDef } from './defs';
+import type { Game, System } from './game';
+import type { HitInfo } from './mobs/mobs';
+import type { Mob } from './mobs/mob';
+import { playerHit } from './rules';
+import { Trail } from './vfx';
+
+const SKILL: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
+const DEG = Math.PI / 180;
+const MELEE_CLIPS: Partial<Record<WeaponClass, string[]>> = {
+  knife: ['slash_1', 'slash_2', 'stab_1'],
+  hatchet: ['slash_1', 'slash_2', 'slash_3'],
+  sabre: ['slash_1', 'slash_2', 'slash_3'],
+  pick: ['heavy_1', 'heavy_2'],
+  maul: ['heavy_1', 'slam'],
+};
+const HIT_AT: Record<string, number> = { slash_1: 0.4, slash_2: 0.4, slash_3: 0.5, stab_1: 0.42, heavy_1: 0.55, heavy_2: 0.5, slam: 0.52, whirl: 0.4 };
+const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'blade', hatchet: 'blade', pick: 'heavy', maul: 'heavy', revolvers: 'pistol', lever: 'rifle', coachgun: 'rifle', buffalo: 'rifle' };
+
+const _a = new THREE.Vector3();
+const _b = new THREE.Vector3();
+const _c = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const _dir = new THREE.Vector3();
+const _hit: HitInfo = { mob: null as unknown as Mob, dist: 0, point: new THREE.Vector3(), head: false };
+const _mobs: Mob[] = [];
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+
+// ====================================================================== view model
+
+function buildArm(sleeve: Col, skin: Col, toX: number, toY: number, toZ: number): THREE.Mesh {
+  const m = new MeshBuilder();
+  // a fist round the grip, a cuff, and the forearm running back out of frame
+  m.blob(0, -0.045, -0.005, 0.034, 0.05, 0.042, 6, 3, skin, 0);
+  m.box(0, -0.02, 0.03, 0.05, 0.03, 0.03, skin, 0);
+  m.rod([0, -0.06, -0.03], [toX * 0.3, toY * 0.3 - 0.04, toZ * 0.3], 0.036, 0.046, 6, sleeve, 0);
+  m.rod([toX * 0.3, toY * 0.3 - 0.04, toZ * 0.3], [toX, toY, toZ], 0.046, 0.06, 6, sleeve, 0);
+  const mat = makeLit({ wrap: 0.2, rim: 0.3 });
+  mat.uniforms.uTint!.value.setScalar(0.6);
+  const mesh = new THREE.Mesh(m.geometry(), mat);
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+interface Pose {
+  x: number;
+  y: number;
+  z: number;
+  rx: number;
+  ry: number;
+  rz: number;
+}
+const pose = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): Pose => ({ x, y, z, rx, ry, rz });
+const VM: Record<string, { hip: Pose; ads: Pose }> = {
+  revolvers: { hip: pose(0.2, -0.2, -0.62, 0.02, 0.07, -0.04), ads: pose(0, -0.094, -0.5) },
+  lever: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0, -0.1, -0.52) },
+  coachgun: { hip: pose(0.16, -0.2, -0.56, 0.02, 0.07, -0.06), ads: pose(0, -0.094, -0.52) },
+  buffalo: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0, -0.1, -0.5) },
+};
+
+class Viewmodel {
+  readonly root = new THREE.Group();
+  private right = new THREE.Group();
+  private left = new THREE.Group();
+  private gunR: WeaponModel | null = null;
+  private gunL: WeaponModel | null = null;
+  cls: WeaponClass | null = null;
+  private drawT = 0;
+  private kick = [0, 0];
+  private kickV = [0, 0];
+  private swayX = 0;
+  private swayY = 0;
+  private bob = 0;
+  private reloadT = -1;
+  private reloadDur = 1;
+  private leverT = -1;
+  /** Which revolver fires next. */
+  side = 0;
+  private sleeve: Col;
+  private skin: Col;
+
+  constructor(camera: THREE.Camera, sleeve: Col, skin: Col) {
+    this.sleeve = sleeve;
+    this.skin = skin;
+    this.root.scale.setScalar(0.22);
+    this.root.add(this.right, this.left);
+    this.root.visible = false;
+    camera.add(this.root);
+  }
+
+  set(cls: WeaponClass | null): void {
+    if (cls === this.cls) return;
+    this.cls = cls;
+    for (const g of [this.right, this.left]) {
+      for (const c of [...g.children]) {
+        g.remove(c);
+        c.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+      }
+    }
+    this.gunR = this.gunL = null;
+    if (!cls) return;
+    const mk = (g: THREE.Group, mirror: boolean): WeaponModel => {
+      const w = buildWeapon(cls);
+      // weapons point +z; the camera looks down -z
+      const turn = new THREE.Group();
+      turn.rotation.y = Math.PI;
+      turn.add(w.mesh);
+      w.mesh.frustumCulled = false;
+      const s = mirror ? 1 : -1;
+      turn.add(buildArm(this.sleeve, this.skin, s * 0.1, -0.2, -0.42));
+      g.add(turn);
+      return w;
+    };
+    this.gunR = mk(this.right, false);
+    if (cls === 'revolvers') this.gunL = mk(this.left, true);
+    else {
+      // the off hand under the fore-end
+      const turn = this.right.children[0]!;
+      const arm = buildArm(this.sleeve, this.skin, 0.2, -0.2, -0.2);
+      arm.position.copy(this.gunR.support);
+      arm.position.y -= 0.01;
+      turn.add(arm);
+    }
+    this.drawT = 0;
+    this.reloadT = -1;
+  }
+
+  fire(strength: number): void {
+    const i = this.cls === 'revolvers' ? this.side : 0;
+    this.kickV[i]! += 13 * strength;
+    if (this.cls === 'revolvers') this.side = 1 - this.side;
+    if (this.cls === 'lever') this.leverT = 0;
+  }
+
+  reload(seconds: number): void {
+    this.reloadT = 0;
+    this.reloadDur = seconds;
+  }
+
+  cancelReload(): void {
+    this.reloadT = -1;
+  }
+
+  /** Where the shot leaves, un-scaled out into the world so effects sit at arm's length. */
+  muzzle(camera: THREE.Camera, out: THREE.Vector3): THREE.Vector3 {
+    const firedLeft = this.cls === 'revolvers' && this.side === 0; // side already flipped by fire()
+    const w = firedLeft && this.gunL ? this.gunL : this.gunR;
+    if (!w) return out.copy(camera.position);
+    out.copy(w.tip).applyMatrix4(w.mesh.matrixWorld);
+    return out.sub(camera.position).multiplyScalar(1 / this.root.scale.x).add(camera.position);
+  }
+
+  update(dt: number, o: { on: boolean; ads: number; speed: number; lookX: number; lookY: number; sprint: boolean; air: boolean; tanY?: number; aspect?: number }): void {
+    this.drawT += ((o.on ? 1 : 0) - this.drawT) * Math.min(1, dt * (o.on ? 9 : 14));
+    this.root.visible = this.drawT > 0.02 && !!this.cls;
+    if (!this.root.visible || !this.cls) return;
+    const def = VM[this.cls] ?? VM.revolvers!;
+    // springs
+    for (let i = 0; i < 2; i++) {
+      this.kickV[i] = this.kickV[i]! + (-this.kick[i]! * 210 - this.kickV[i]! * 17) * dt;
+      this.kick[i] = this.kick[i]! + this.kickV[i]! * dt;
+    }
+    this.swayX += (THREE.MathUtils.clamp(-o.lookX * 2.2, -0.06, 0.06) - this.swayX) * Math.min(1, dt * 9);
+    this.swayY += (THREE.MathUtils.clamp(o.lookY * 2.2, -0.05, 0.05) - this.swayY) * Math.min(1, dt * 9);
+    this.bob += dt * (2 + o.speed * 1.9);
+    const mv = Math.min(1, o.speed / 5) * (o.air ? 0.2 : 1) * (1 - o.ads * 0.85);
+    const bx = Math.cos(this.bob) * 0.012 * mv;
+    const by = Math.abs(Math.sin(this.bob)) * 0.014 * mv;
+    const breathe = Math.sin(this.bob * 0.4) * 0.0025;
+    const down = 1 - this.drawT;
+    // reload: drop out of sight, a shuffle of the hands, back up
+    let rl = 0;
+    let rlRoll = 0;
+    if (this.reloadT >= 0) {
+      this.reloadT += dt;
+      const u = this.reloadT / this.reloadDur;
+      if (u >= 1) this.reloadT = -1;
+      else {
+        rl = Math.min(1, u * 6) * Math.min(1, (1 - u) * 5);
+        rlRoll = Math.sin(u * Math.PI * 5) * 0.12 * rl;
+      }
+    }
+    let lever = 0;
+    if (this.leverT >= 0) {
+      this.leverT += dt;
+      const u = this.leverT / 0.42;
+      if (u >= 1) this.leverT = -1;
+      else if (u > 0.25) lever = Math.sin(((u - 0.25) / 0.75) * Math.PI);
+    }
+    const sprint = o.sprint ? 1 : 0;
+    const k = o.ads * o.ads * (3 - 2 * o.ads);
+    // keep the guns inside the frame whatever its shape (a tall phone is narrow)
+    const tanY = o.tanY ?? 0.6;
+    const halfW = tanY * (o.aspect ?? 1) * -def.hip.z;
+    const halfH = tanY * -def.hip.z;
+    const hipX = Math.min(def.hip.x, halfW * 0.62);
+    const hipY = -Math.min(-def.hip.y, halfH * 0.44);
+    const place = (g: THREE.Group, side: number, kick: number, isLeft: boolean) => {
+      const hx = hipX * side;
+      let x = THREE.MathUtils.lerp(hx, isLeft ? -0.24 : def.ads.x, k);
+      let y = THREE.MathUtils.lerp(hipY, isLeft ? -0.36 - halfH * 0.5 : def.ads.y, k);
+      let z = THREE.MathUtils.lerp(def.hip.z, isLeft ? -0.3 : def.ads.z, k);
+      x += bx * side + this.swayX * 0.5;
+      y += by + breathe - down * 0.4 - rl * 0.3 - sprint * 0.06 + this.swayY * 0.5;
+      z += kick * 0.05 + lever * 0.03;
+      g.position.set(x, y, z);
+      g.rotation.set(
+        THREE.MathUtils.lerp(def.hip.rx, 0, k) + kick * 0.26 - down * 0.9 - rl * 0.8 + this.swayY - lever * 0.22,
+        THREE.MathUtils.lerp(def.hip.ry * side, 0, k) + this.swayX * side * 0 + this.swayX + sprint * 0.5 * side,
+        THREE.MathUtils.lerp(def.hip.rz * side, 0, k) + rlRoll + sprint * 0.3 * side + lever * 0.25,
+      );
+    };
+    place(this.right, 1, this.kick[0]!, false);
+    if (this.gunL) place(this.left, -1, this.kick[1]!, true);
+  }
+}
+
+// ====================================================================== combat
+
+type Stance = 'melee' | 'gun';
+
+export class Combat implements System {
+  stance: Stance = 'melee';
+  private gunSlot: 'ranged' | 'ranged2' = 'ranged';
+  private rng = new Rng(4242);
+  private rand = { next: () => this.rng.next() };
+  // --- hands (third person body)
+  private held: WeaponModel | null = null;
+  private heldId = '';
+  private trail: Trail;
+  // --- melee
+  private swinging = false;
+  private swingI = 0;
+  private swingT = 0;
+  private swingDur = 0.4;
+  private swingHit = 0.2;
+  private didHit = false;
+  private queued = false;
+  private comboT = 0;
+  private armedT = 0;
+  // --- guns
+  private vm: Viewmodel;
+  private clips: Record<string, number> = {};
+  private fireCd = 0;
+  private bloom = 0;
+  private reloadT = 0;
+  private adsOn = false;
+  private snapT = 0;
+  private assist: Mob | null = null;
+  // --- skills & tools
+  private cds: Record<string, number> = {};
+  private nextShot: { mult: number; pierce: number; crit: number; slug: boolean } | null = null;
+  private rapidT = 0;
+  private steadyT = 0;
+  private deadeyeT = 0;
+  private burst: { n: number; t: number; interval: number; spread: number; mult: number } | null = null;
+  private multi: { n: number; t: number; interval: number; radius: number; mult: number; clip: string } | null = null;
+  private dash: { t: number; dur: number; speed: number; mult: number; stagger: number; hit: boolean } | null = null;
+  private throwCd = 0;
+  // --- life
+  private deadT = -1;
+  private outT = 0;
+  private regen = 0;
+  private bodyHidden = false;
+
+  constructor(private game: Game) {
+    const g = game;
+    g.gfx.scene.add(g.gfx.camera);
+    const look = g.player.human.look;
+    this.vm = new Viewmodel(g.gfx.camera, look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves ?? look.skin);
+    this.trail = new Trail(g.gfx.scene);
+    bus.on('player:died', () => this.onDeath());
+    bus.on('item:equipped', () => this.refreshHands(true));
+    this.refreshHands(true);
+  }
+
+  // ---------------------------------------------------------------- loadout
+  private melee(): WeaponDef | undefined {
+    return this.game.state.weapon('melee');
+  }
+  private gun(): WeaponDef | undefined {
+    const s = this.game.state;
+    return s.weapon(this.gunSlot) ?? s.weapon('ranged') ?? s.weapon('ranged2');
+  }
+  get current(): WeaponDef | undefined {
+    return this.stance === 'gun' ? this.gun() : this.melee();
+  }
+
+  /** Put the right model in the body's hand. */
+  private refreshHands(force = false): void {
+    const g = this.game;
+    const w = this.current;
+    const id = w ? w.id : '';
+    if (!force && id === this.heldId) return;
+    this.heldId = id;
+    const pl = g.player;
+    if (this.held) {
+      this.held.mesh.removeFromParent();
+      this.held.mesh.geometry.dispose();
+      this.held = null;
+    }
+    if (w) {
+      this.held = buildWeapon(w.cls);
+      this.held.mesh.layers.enable(1);
+      pl.human.sockets.handR.add(this.held.mesh);
+      this.held.mesh.traverse((o) => o.layers.mask = pl.human.mesh.layers.mask);
+    }
+    pl.anim.weapon = this.held;
+    pl.anim.carry = w ? (CARRY[w.cls] ?? 'none') : 'none';
+    this.vm.set(this.stance === 'gun' && w ? w.cls : null);
+    if (this.held) this.trail.reset(pl.pos);
+  }
+
+  setStance(s: Stance): void {
+    if (s === 'gun' && !this.gun()) {
+      bus.emit('toast', { text: 'No gun. Fitch the gunsmith sells them.', kind: 'warn' });
+      s = 'melee';
+    }
+    if (s === this.stance) return;
+    this.stance = s;
+    this.endSwing();
+    this.reloadT = 0;
+    this.vm.cancelReload();
+    this.adsOn = false;
+    this.burst = null;
+    this.game.player.anim.play('draw', { speed: 1.3 });
+    bus.emit('sfx', { name: s === 'gun' ? 'draw' : 'holster' });
+    this.refreshHands(true);
+  }
+
+  // ---------------------------------------------------------------- frame
+  update(dt: number): void {
+    const g = this.game;
+    const pl = g.player;
+    const st = g.state;
+    const cam = g.cam;
+    const hud = g.hud;
+
+    if (this.deadT >= 0) {
+      this.deadT += dt / Math.max(0.2, g.slowmo);
+      this.vm.update(dt, { on: false, ads: 0, speed: 0, lookX: 0, lookY: 0, sprint: false, air: false });
+      if (this.deadT > 3.4) this.respawn();
+      return;
+    }
+    for (const k in this.cds) if (this.cds[k]! > 0) this.cds[k] = this.cds[k]! - dt;
+    this.fireCd -= dt;
+    this.throwCd -= dt;
+    this.rapidT -= dt;
+    this.steadyT -= dt;
+    this.deadeyeT -= dt;
+    this.bloom = Math.max(0, this.bloom - dt * (4 + this.bloom * 2.5));
+
+    const busy = pl.mode === 'roll' || pl.mode === 'dead';
+    const riding = pl.mode === 'ride';
+    // ---- stance switches
+    if (input.pressed('holster')) this.setStance(this.stance === 'gun' ? 'melee' : 'gun');
+    if (input.pressed('melee')) this.setStance('melee');
+    if (input.pressed('ranged')) {
+      if (this.stance !== 'gun') this.setStance('gun');
+      else if (st.weapon('ranged') && st.weapon('ranged2')) {
+        this.gunSlot = this.gunSlot === 'ranged' ? 'ranged2' : 'ranged';
+        this.reloadT = 0;
+        this.refreshHands(true);
+        g.player.anim.play('draw', { speed: 1.3 });
+      }
+    }
+    if (this.stance === 'gun' && !this.gun()) this.setStance('melee');
+
+    const w = this.current;
+    const gunOut = this.stance === 'gun' && !!w;
+    cam.fpTarget = gunOut ? 1 : 0;
+    pl.strafe = gunOut;
+
+    if (gunOut && w) this.updateGun(dt, w, busy);
+    else {
+      cam.adsTarget = 0;
+      this.adsOn = false;
+      input.setLookScale(1);
+      if (w && !riding) this.updateMelee(dt, w, busy);
+    }
+    this.updateSkills(dt, w, busy || riding);
+    this.updateTools(dt, busy);
+
+    // ---- the body in first person: casts a shadow, but is not in the way of the eyes
+    const hide = cam.fp > 0.55;
+    if (hide !== this.bodyHidden) {
+      this.bodyHidden = hide;
+      pl.human.root.traverse((o) => {
+        if (hide) o.layers.disable(0);
+        else o.layers.enable(0);
+      });
+    }
+    if (gunOut) {
+      pl.anim.aim = 1;
+      pl.anim.aimPitch = cam.pitch;
+      pl.anim.aimYaw = 0;
+    } else if (!this.swinging) pl.anim.aim = 0;
+    this.vm.update(dt, { on: gunOut && !busy, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect });
+    const flash = pl.human.material.uniforms.uFlash!;
+    flash.value = Math.max(0, flash.value - dt * 5);
+
+    // ---- blade trail
+    if (this.held && !this.held.ranged) {
+      const mw = this.held.mesh.matrixWorld;
+      const u = this.swingT / this.swingDur;
+      this.trail.on = (this.swinging && u > 0.22 && u < 0.72) || !!this.multi || (!!this.dash && this.dash.t > 0.05);
+      this.trail.update(dt, _a.copy(this.held.base).applyMatrix4(mw), _b.copy(this.held.tip).applyMatrix4(mw));
+    } else {
+      this.trail.on = false;
+      this.trail.update(dt, _a, _a);
+    }
+
+    // ---- breather out of combat
+    if (g.mobs.inCombat > 0) this.outT = 0;
+    else {
+      this.outT += dt;
+      if (this.outT > 5 && st.hp < st.maxHp) {
+        this.regen += st.maxHp * 0.07 * dt;
+        if (this.regen >= 1) {
+          const n = Math.floor(this.regen);
+          this.regen -= n;
+          st.save.hp = Math.min(st.maxHp, st.hp + n);
+        }
+      }
+    }
+
+    // ---- HUD
+    const skills = w?.skills ?? [];
+    for (let i = 0; i < 2; i++) {
+      const name = i === 0 ? 'skill1' : 'skill2';
+      const id = skills[i];
+      hud.show(name, !!id);
+      if (!id) continue;
+      const def = SKILL[id];
+      const left = Math.max(0, this.cds[id] ?? 0);
+      hud.cooldown(name, def ? left / def.cooldown : 0, left);
+    }
+    hud.show('holster', !!st.weapon('ranged') || !!st.weapon('ranged2'));
+    hud.setIcon('holster', this.stance === 'gun' ? 'melee' : 'ranged');
+    hud.show('swap', !!st.weapon('ranged') && !!st.weapon('ranged2'));
+    const tonic = st.bestTonic();
+    hud.count('heal', tonic ? st.inv.count(tonic) : 0);
+    const thrown = st.weapon('thrown');
+    hud.show('dynamite', !!thrown);
+    if (thrown) hud.count('dynamite', st.inv.count(DYNAMITE_ITEM));
+    hud.show('lariat', !!st.weapon('tool'));
+    hud.show('mount', !!st.getFlag('has_horse'));
+    hud.cooldown('dodge', pl.stamina >= 1 ? 0 : 1 - (pl.stamina % 1), 0);
+  }
+
+  // ================================================================ melee
+  private endSwing(): void {
+    const pl = this.game.player;
+    if (this.swinging || this.multi || this.dash) {
+      this.swinging = false;
+      this.multi = null;
+      this.dash = null;
+      if (pl.mode === 'action') pl.mode = 'move';
+      pl.moveScale = 1;
+    }
+  }
+
+  /** Pick who a swing is meant for and turn to face them. */
+  private faceTarget(reach: number): Mob | null {
+    const g = this.game;
+    const pl = g.player;
+    const mag = Math.hypot(input.moveX, input.moveY);
+    let want = pl.yaw;
+    if (mag > 0.3) {
+      const fx = Math.sin(g.cam.yaw);
+      const fz = Math.cos(g.cam.yaw);
+      want = Math.atan2(fx * input.moveY - fz * input.moveX, fz * input.moveY + fx * input.moveX);
+    }
+    const m = g.mobs.nearest(pl.pos, reach + 4.5, want, 150) ?? g.mobs.nearest(pl.pos, reach + 1.5);
+    if (m) pl.yaw = Math.atan2(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z);
+    else if (mag > 0.3) pl.yaw = want;
+    return m;
+  }
+
+  private startSwing(w: WeaponDef): void {
+    const g = this.game;
+    const pl = g.player;
+    const clips = MELEE_CLIPS[w.cls] ?? MELEE_CLIPS.knife!;
+    const times = w.swingTimes ?? [0.4];
+    const i = this.comboT > 0 ? this.swingI % times.length : 0;
+    this.swingI = i;
+    const clip = clips[i % clips.length]!;
+    this.swingDur = times[i]!;
+    this.swingT = 0;
+    this.swingHit = (HIT_AT[clip] ?? 0.45) * this.swingDur;
+    this.didHit = false;
+    this.swinging = true;
+    this.queued = false;
+    this.armedT = 10;
+    const reach = w.reach ?? 2;
+    const m = this.faceTarget(reach);
+    // step into it: close the gap, but never through the target
+    const gap = m ? Math.hypot(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z) - m.radius - reach * 0.7 : 0.6;
+    pl.lunge = THREE.MathUtils.clamp(gap * 9, 0, 11);
+    pl.mode = 'action';
+    pl.moveScale = 0.12;
+    pl.anim.play(clip, { speed: clipDuration(clip) / this.swingDur });
+    bus.emit('sfx', { name: w.cls === 'maul' || w.cls === 'pick' ? 'swing_heavy' : 'swing' });
+  }
+
+  /** Everything in the arc takes the blow. Returns how many were struck. */
+  private strike(w: WeaponDef, mult: number, o: { reach?: number; arc?: number; stagger?: number; radius?: number } = {}): number {
+    const g = this.game;
+    const pl = g.player;
+    const st = g.state;
+    const reach = o.reach ?? w.reach ?? 2;
+    const list = o.radius ? g.mobs.inRadius(pl.center(_a), o.radius, _mobs) : g.mobs.inArc(pl.pos, pl.yaw, reach + 0.25, (o.arc ?? w.arc ?? 90) + 20, _mobs);
+    let n = 0;
+    let crit = false;
+    let kill = false;
+    for (const m of [...list]) {
+      if (!m.targetable) continue;
+      const r = playerHit({ weapon: w, level: st.level, targetLevel: m.level, power: st.power, critBonus: st.crit, swingMult: mult, rng: this.rand });
+      _dir.set(m.wpos.x - pl.pos.x, 0, m.wpos.z - pl.pos.z).normalize();
+      m.center(_b);
+      _b.addScaledVector(_dir, -m.radius * 0.7);
+      _b.y = Math.min(m.wpos.y + m.height * 0.8, pl.pos.y + 1.2);
+      if (g.mobs.damage(m, r.damage, { crit: r.crit, stagger: o.stagger ?? w.stagger, staggerMult: mult, dir: _dir.clone(), point: _b.clone(), kind: 'melee' })) kill = true;
+      crit ||= r.crit;
+      n++;
+    }
+    if (n) {
+      const heavy = (o.stagger ?? w.stagger) * Math.min(1.6, mult);
+      g.hitstop(0.04 + heavy * 0.07 + (crit ? 0.03 : 0) + (kill ? 0.04 : 0));
+      g.cam.shake(0.14 + heavy * 0.32);
+      g.cam.fovPunch = 1 + heavy * 2;
+      bus.emit('sfx', { name: heavy > 0.5 ? 'hit_heavy' : 'hit_blade' });
+    }
+    return n;
+  }
+
+  private updateMelee(dt: number, w: WeaponDef, busy: boolean): void {
+    const g = this.game;
+    const pl = g.player;
+    this.comboT -= dt;
+    this.armedT -= dt;
+    if (busy) {
+      if (this.swinging) this.endSwing();
+      return;
+    }
+    const press = input.pressed('attack');
+    if (this.swinging) {
+      this.swingT += dt;
+      if (press) this.queued = true;
+      if (!this.didHit && this.swingT >= this.swingHit) {
+        this.didHit = true;
+        const mult = (w.swingMults ?? [1])[this.swingI] ?? 1;
+        if (!this.strike(w, mult) && (w.cls === 'maul' || w.cls === 'pick')) {
+          // a miss with a heavy weapon still bites the ground
+          g.vfx.dust(_a.copy(pl.pos).addScaledVector(pl.forward, 1.6), 1.5);
+          g.cam.shake(0.12);
+        }
+      }
+      // the next swing may start a little before this one is fully done
+      const chainAt = this.swingDur * 0.8;
+      if (this.swingT >= chainAt && this.queued) {
+        this.comboT = 1;
+        this.swingI++;
+        this.startSwing(w);
+      } else if (this.swingT >= this.swingDur) {
+        this.swinging = false;
+        pl.mode = 'move';
+        pl.moveScale = 1;
+        this.comboT = 0.45;
+        this.swingI++;
+      }
+    } else if (press && !this.multi && !this.dash && pl.mode === 'move') this.startSwing(w);
+  }
+
+  // ================================================================ guns
+  private updateGun(dt: number, w: WeaponDef, busy: boolean): void {
+    const g = this.game;
+    const cam = g.cam;
+    const hud = g.hud;
+    const st = g.state;
+    const touch = input.device === 'touch';
+    const mag = w.mag ?? 6;
+    if (this.clips[w.id] === undefined) this.clips[w.id] = mag;
+    let clip = this.clips[w.id]!;
+
+    // ---- aim down sights: hold on mouse, toggle under a thumb
+    if (touch) {
+      if (input.pressed('aim')) {
+        this.adsOn = !this.adsOn;
+        if (this.adsOn) this.snapT = 0.2;
+      }
+    } else {
+      const on = input.down('aim');
+      if (on && !this.adsOn) this.snapT = 0.16;
+      this.adsOn = on;
+    }
+    if (busy || this.reloadT > 0) this.adsOn = false;
+    cam.adsTarget = this.adsOn ? 1 : 0;
+    const zoom = (w.zoom ?? 0.8) * (this.steadyT > 0 ? 0.7 : 1);
+    cam.adsZoom = zoom;
+
+    // ---- aim assist: slow the thumb on a target, lean toward it, pull on scope-in
+    const fwd = _dir.copy(cam.forward);
+    const eye = g.gfx.camera.position;
+    let best: Mob | null = null;
+    let bestAng = (touch ? 9 : 4) * DEG;
+    for (const m of g.mobs.list) {
+      if (!m.targetable) continue;
+      m.center(_a);
+      _b.subVectors(_a, eye);
+      const d = _b.length();
+      if (d > (w.falloff?.[1] ?? 60) || d < 0.5) continue;
+      const ang = Math.acos(THREE.MathUtils.clamp(_b.dot(fwd) / d, -1, 1));
+      // a body is wider up close
+      const slack = Math.atan2(m.radius, d);
+      if (ang - slack < bestAng) {
+        bestAng = ang - slack;
+        best = m;
+      }
+    }
+    if (best && !g.physics.lineOfSight(eye, best.center(_a))) best = null;
+    this.assist = best;
+    const onTarget = !!best && bestAng < (touch ? 2.6 : 1.2) * DEG;
+    input.setLookScale((1 - cam.ads * (1 - zoom) * 0.85) * (touch && onTarget ? 0.55 : 1));
+    if (best && (touch || this.snapT > 0)) {
+      best.center(_a);
+      if (best.def.rig === 'humanoid') _a.y = best.wpos.y + best.height * 0.72;
+      const ty = Math.atan2(_a.x - eye.x, _a.z - eye.z);
+      const tp = Math.atan2(_a.y - eye.y, Math.hypot(_a.x - eye.x, _a.z - eye.z));
+      const dyaw = wrap(ty - cam.yaw);
+      const dpit = tp - cam.pitch;
+      let pull = 0;
+      if (this.snapT > 0) pull = 16;
+      else if (touch) {
+        // only while something is moving: you, them, or the thumb is still
+        const moving = Math.hypot(input.moveX, input.moveY) > 0.25 || Math.hypot(best.vel.x, best.vel.z) > 1;
+        const still = Math.abs(input.lookX) + Math.abs(input.lookY) < 0.002;
+        pull = moving ? 3.2 : still ? 0 : 1.2;
+      }
+      if (pull > 0) {
+        const k = Math.min(1, dt * pull);
+        cam.yaw += dyaw * k;
+        cam.pitch += dpit * k * 0.8;
+      }
+    }
+    this.snapT -= dt;
+
+    // ---- reload
+    if (this.reloadT > 0) {
+      this.reloadT -= dt;
+      if (this.reloadT <= 0) {
+        clip = this.clips[w.id] = mag;
+        bus.emit('sfx', { name: 'reload_done' });
+      }
+    } else if (!busy && clip < mag && (input.pressed('reload') || (clip <= 0 && (input.down('attack') || this.fireCd < -0.6)))) {
+      this.reloadT = (w.reload ?? 2) / (1 + st.reloadSpeed);
+      this.vm.reload(this.reloadT);
+      this.burst = null;
+      bus.emit('sfx', { name: 'reload' });
+    }
+
+    // ---- spread
+    const pl = g.player;
+    const ads = cam.ads;
+    let spread = THREE.MathUtils.lerp(w.spread ?? 2, w.spreadAimed ?? 0.5, ads) + this.bloom;
+    if (this.steadyT > 0) spread = Math.min(spread, 0.05);
+    else {
+      spread += Math.min(1, pl.speed / 5.4) * 1.5 * (1 - ads * 0.5);
+      if (!pl.grounded) spread += 3;
+    }
+    const cg = g.gfx.camera;
+    hud.setSpread((Math.tan(spread * DEG) / Math.tan((cg.fov * DEG) / 2)) * (innerHeight / 2));
+
+    // ---- trigger
+    const auto = w.cls === 'revolvers';
+    const want = auto ? input.down('attack') : input.pressed('attack') || (input.down('attack') && this.fireCd < -0.12);
+    const interval = 60 / ((w.rpm ?? 120) * (this.rapidT > 0 ? 2 : 1));
+    if (this.burst) {
+      this.burst.t -= dt;
+      while (this.burst && this.burst.t <= 0) {
+        this.shoot(w, spread * this.burst.spread, this.burst.mult, false);
+        this.burst.t += this.burst.interval;
+        if (--this.burst.n <= 0) this.burst = null;
+      }
+    } else if (want && !busy && this.reloadT <= 0 && this.fireCd <= 0 && clip > 0) {
+      this.fireCd = interval;
+      this.clips[w.id] = --clip;
+      this.shoot(w, spread, 1, true);
+    } else if (want && clip <= 0 && this.reloadT <= 0 && input.pressed('attack')) bus.emit('sfx', { name: 'dry_fire' });
+
+    hud.setAmmo(clip, mag, clip <= Math.max(1, Math.floor(mag * 0.25)));
+  }
+
+  /** One pull of the trigger: every pellet, every effect. */
+  private shoot(w: WeaponDef, spread: number, mult: number, kick: boolean): void {
+    const g = this.game;
+    const cam = g.cam;
+    const cg = g.gfx.camera;
+    const st = g.state;
+    const touch = input.device === 'touch';
+    const eye = cg.position;
+    cg.getWorldDirection(_dir);
+    const base = _dir.clone();
+    const special = this.nextShot;
+    this.nextShot = null;
+    const pellets = special?.slug ? 1 : (w.pellets ?? 1);
+    const maxDist = w.falloff?.[1] ?? 80;
+    this.vm.fire(Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16));
+    const muzzle = this.vm.muzzle(cg, new THREE.Vector3());
+    g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false);
+    const right = new THREE.Vector3().crossVectors(base, cg.up).normalize();
+    const up = new THREE.Vector3().crossVectors(right, base);
+    let hits = 0;
+    let kills = 0;
+    let head = false;
+    for (let i = 0; i < pellets; i++) {
+      const ang = this.rng.next() * Math.PI * 2;
+      const off = Math.sqrt(this.rng.next()) * Math.tan(spread * DEG);
+      const dir = new THREE.Vector3().copy(base).addScaledVector(right, Math.cos(ang) * off).addScaledVector(up, Math.sin(ang) * off).normalize();
+      // a thumb is not a mouse: bend a near miss onto the target
+      if (touch && pellets === 1 && this.assist && !g.mobs.raycast(eye, dir, maxDist, _hit)) {
+        const m = this.assist;
+        m.center(_a);
+        _b.subVectors(_a, eye);
+        const d = _b.length();
+        const a2 = Math.acos(THREE.MathUtils.clamp(_b.dot(dir) / d, -1, 1)) - Math.atan2(m.radius, d);
+        if (a2 < (cam.ads > 0.5 ? 1.1 : 1.8) * DEG) dir.copy(_b).divideScalar(d);
+      }
+      const wall = g.physics.raycast(eye, dir, maxDist);
+      const wallDist = wall ? wall.dist : maxDist;
+      const wallN = wall ? wall.normal.clone() : null;
+      let pierce = (special?.pierce ?? 0) + (w.pierce ?? 0);
+      let from = 0;
+      let end = wallDist;
+      const struck = new Set<Mob>();
+      for (;;) {
+        _c.copy(eye).addScaledVector(dir, from);
+        const h = g.mobs.raycast(_c, dir, wallDist - from, _hit);
+        if (!h || struck.has(h.mob)) break;
+        struck.add(h.mob);
+        const dist = from + h.dist;
+        const r = playerHit({
+          weapon: w,
+          level: st.level,
+          targetLevel: h.mob.level,
+          power: st.power,
+          critBonus: st.crit + (special?.crit ?? 0) + (this.deadeyeT > 0 ? 1 : 0),
+          headshot: h.head,
+          distance: special?.slug ? dist / 3 : dist,
+          extraMult: mult * (special?.mult ?? 1) * (special?.slug ? (w.pellets ?? 1) * 0.6 : 1),
+          rng: this.rand,
+        });
+        if (r.damage > 0) {
+          hits++;
+          head ||= h.head;
+          if (g.mobs.damage(h.mob, r.damage, { crit: r.crit, stagger: w.stagger, staggerMult: special ? 1.6 : 1, dir: dir.clone(), point: h.point.clone(), kind: 'bullet', head: h.head })) kills++;
+        }
+        if (pierce-- <= 0) {
+          end = dist;
+          break;
+        }
+        from = dist + 0.6;
+      }
+      _c.copy(eye).addScaledVector(dir, end);
+      if (i < 5) g.vfx.tracer(muzzle, _c, special ? 0.05 : 0.028, special ? [8, 6, 3] : [6, 4.2, 2]);
+      if (end === wallDist && wallN) g.vfx.impact(_c, wallN, 'rock');
+    }
+    if (hits) g.hud.hitMarker(kills > 0);
+    if (kills) g.hitstop(0.03);
+    bus.emit('sfx', { name: `shot_${w.cls}` });
+    if (hits) bus.emit('sfx', { name: head ? 'hit_head' : 'hit_bullet' });
+    if (kick) {
+      const rc = (w.recoil ?? 2) * DEG * (1 - cam.ads * 0.35) * (this.rapidT > 0 ? 1.4 : 1);
+      cam.kick(rc * 0.55, (this.rng.next() - 0.5) * rc * 0.4);
+      cam.fovPunch = Math.min(4, 0.6 + (w.recoil ?? 2) * 0.35);
+      cam.shake(Math.min(0.35, (w.recoil ?? 2) * 0.035));
+      this.bloom = Math.min(6, this.bloom + (w.recoil ?? 2) * 0.45);
+    }
+    g.player.anim.fire(1);
+  }
+
+  // ================================================================ skills
+  private updateSkills(dt: number, w: WeaponDef | undefined, busy: boolean): void {
+    const g = this.game;
+    const pl = g.player;
+    // ---- running specials
+    if (this.dash) {
+      const d = this.dash;
+      d.t += dt;
+      pl.lunge = d.speed;
+      pl.iframes = Math.max(pl.iframes, 0.1);
+      if (w && !d.hit && (d.t >= d.dur || g.mobs.nearest(pl.pos, (w.reach ?? 2) * 0.8, pl.yaw, 120))) {
+        d.hit = true;
+        this.strike(w, d.mult, { stagger: d.stagger, arc: 140 });
+      }
+      if (d.t >= d.dur + 0.12) {
+        pl.lunge = 0;
+        this.endSwing();
+      }
+      if (Math.random() < 0.6) g.vfx.dust(pl.pos, 0.8);
+    }
+    if (this.multi && w) {
+      const m = this.multi;
+      m.t -= dt;
+      if (m.t <= 0) {
+        m.t += m.interval;
+        this.strike(w, m.mult, m.radius ? { radius: m.radius } : {});
+        if (--m.n <= 0) this.endSwing();
+      }
+    }
+    if (!w || busy) return;
+    for (let i = 0; i < 2; i++) {
+      if (!input.pressed(i === 0 ? 'skill1' : 'skill2')) continue;
+      const id = w.skills[i];
+      const def = id ? SKILL[id] : undefined;
+      if (!def || !id) continue;
+      if ((this.cds[id] ?? 0) > 0) continue;
+      if (this.swinging || this.dash || this.multi) continue;
+      if (!g.state.spendStamina(def.cost)) {
+        bus.emit('toast', { text: 'Winded', kind: 'warn' });
+        continue;
+      }
+      this.cds[id] = def.cooldown;
+      this.cast(def, w);
+    }
+  }
+
+  private cast(s: SkillDef, w: WeaponDef): void {
+    const g = this.game;
+    const pl = g.player;
+    const p = s.params;
+    const act = (clip: string, speed = 1) => {
+      pl.mode = 'action';
+      pl.moveScale = 0.1;
+      pl.anim.play(clip, { speed });
+      this.armedT = 10;
+    };
+    bus.emit('sfx', { name: 'skill' });
+    switch (s.id) {
+      case 'knife_lunge':
+      case 'sabre_charge': {
+        this.faceTarget(p.distance ?? 6);
+        const dur = 0.22 + (p.distance ?? 6) * 0.012;
+        this.dash = { t: 0, dur, speed: (p.distance ?? 6) / dur, mult: s.mult, stagger: p.stagger ?? 0.5, hit: false };
+        act(s.id === 'knife_lunge' ? 'stab_1' : 'slash_3', 0.8);
+        break;
+      }
+      case 'sabre_whirl':
+      case 'hatchet_flurry': {
+        this.faceTarget(w.reach ?? 2);
+        this.multi = { n: p.hits ?? 2, t: 0.12, interval: p.interval ?? 0.2, radius: p.radius ?? 0, mult: s.mult, clip: 'whirl' };
+        act(s.id === 'sabre_whirl' ? 'whirl' : 'slash_1', s.id === 'sabre_whirl' ? 1 : 2);
+        if (s.id === 'hatchet_flurry') pl.anim.play('slash_2', { speed: 2, exclusive: false });
+        break;
+      }
+      case 'pick_sunder':
+      case 'maul_spike': {
+        this.faceTarget(w.reach ?? 2);
+        act('heavy_2', 1.2);
+        this.multi = { n: 1, t: 0.3, interval: 1, radius: 0, mult: s.mult, clip: 'heavy_2' };
+        break;
+      }
+      case 'pick_cave_in':
+      case 'maul_quake': {
+        act('slam', 1.15);
+        const radius = p.radius ?? 4;
+        setTimeout(() => {
+          if (g.state.dead) return;
+          const at = _a.copy(pl.pos).addScaledVector(pl.forward, s.id === 'maul_quake' ? 0.8 : 1.8).clone();
+          g.vfx.ring(at, 0.4, radius * 1.1, 0.4, [5, 3.4, 1.6]);
+          g.vfx.dust(at, 4);
+          g.vfx.burst(at, { n: 20, speed: [3, 9], dir: new THREE.Vector3(0, 1, 0), cone: 1.1, life: [0.4, 0.9], size: [0.1, 0.3], color: [0.6, 0.36, 0.22], gravity: 18 });
+          g.cam.shake(0.6);
+          const hit: Mob[] = [];
+          for (const m of g.mobs.inRadius(at, radius, hit)) {
+            const r = playerHit({ weapon: w, level: g.state.level, targetLevel: m.level, power: g.state.power, critBonus: g.state.crit, swingMult: s.mult, rng: this.rand });
+            g.mobs.damage(m, r.damage, { crit: r.crit, stagger: 1, staggerMult: 1.5, dir: new THREE.Vector3(m.wpos.x - at.x, 0.4, m.wpos.z - at.z).normalize(), kind: 'blast' });
+          }
+          g.hitstop(0.09);
+          this.endSwing();
+        }, 430);
+        break;
+      }
+      case 'knife_throw':
+      case 'hatchet_throw': {
+        const m = this.faceTarget(p.range ?? 22);
+        pl.anim.play('throw', { speed: 1.6 });
+        const from = pl.center(new THREE.Vector3()).setY(pl.pos.y + 1.4);
+        const dir = m ? m.center(new THREE.Vector3()).sub(from).normalize() : new THREE.Vector3(Math.sin(pl.yaw), 0, Math.cos(pl.yaw));
+        const range = p.range ?? 22;
+        const wall = g.physics.raycast(from, dir, range);
+        const h = g.mobs.raycast(from, dir, wall ? wall.dist : range, _hit);
+        const end = from.clone().addScaledVector(dir, h ? h.dist : wall ? wall.dist : range);
+        g.vfx.tracer(from, end, 0.06, [5, 5, 5.5]);
+        if (h) {
+          const r = playerHit({ weapon: w, level: g.state.level, targetLevel: h.mob.level, power: g.state.power, critBonus: g.state.crit, headshot: h.head, swingMult: s.mult, rng: this.rand });
+          g.mobs.damage(h.mob, r.damage, { crit: r.crit, stagger: p.stagger ?? 0.4, dir, point: h.point.clone(), kind: 'bullet', head: h.head });
+          g.hitstop(0.05);
+        }
+        break;
+      }
+      case 'rev_fan':
+        this.burst = { n: p.shots ?? 6, t: 0, interval: p.interval ?? 0.08, spread: p.spreadMult ?? 2, mult: s.mult };
+        break;
+      case 'rev_deadeye':
+        this.deadeyeT = (p.seconds ?? 4) * (p.timeScale ?? 0.3);
+        g.slow(p.timeScale ?? 0.3, (p.seconds ?? 4) * (p.timeScale ?? 0.3));
+        break;
+      case 'lever_rapid':
+        this.rapidT = p.seconds ?? 4;
+        break;
+      case 'lever_crack':
+      case 'buffalo_big_fifty':
+        this.nextShot = { mult: s.mult, pierce: p.pierce ?? 1, crit: p.critBonus ?? 0.3, slug: false };
+        bus.emit('toast', { text: `${s.name}: next shot`, kind: 'info' });
+        break;
+      case 'coach_slug':
+        this.nextShot = { mult: s.mult, pierce: p.pierce ?? 1, crit: 0.2, slug: true };
+        bus.emit('toast', { text: 'Slug loaded', kind: 'info' });
+        break;
+      case 'coach_both': {
+        const clip = this.clips[w.id] ?? 0;
+        const n = Math.max(1, Math.min(2, clip));
+        this.clips[w.id] = Math.max(0, clip - n);
+        for (let i = 0; i < n; i++) this.shoot(w, (w.spread ?? 8) * 1.2, 1, i === 0);
+        pl.impulse.addScaledVector(pl.forward, -(p.selfPush ?? 3));
+        g.cam.shake(0.4);
+        break;
+      }
+      case 'buffalo_steady':
+        this.steadyT = p.seconds ?? 4;
+        break;
+      default:
+        break;
+    }
+  }
+
+  // ================================================================ tonic, dynamite
+  private updateTools(dt: number, busy: boolean): void {
+    void dt;
+    const g = this.game;
+    const st = g.state;
+    const pl = g.player;
+    if (input.pressed('heal')) {
+      const id = st.bestTonic();
+      if (!id) bus.emit('toast', { text: 'No tonic. Doc Halloran sells it.', kind: 'warn' });
+      else {
+        const r = st.useItem(id);
+        if (r.ok) {
+          g.vfx.glitter(pl.center(_a), 14, [1.5, 6, 2]);
+          bus.emit('sfx', { name: 'drink' });
+          bus.emit('item:used', { itemId: id });
+        } else if (r.reason === 'full') bus.emit('toast', { text: 'Already hale', kind: 'info' });
+      }
+    }
+    const thrown = st.weapon('thrown');
+    if (thrown && input.pressed('dynamite') && !busy && this.throwCd <= 0) {
+      if (!st.inv.has(DYNAMITE_ITEM)) {
+        bus.emit('toast', { text: 'Out of dynamite', kind: 'warn' });
+        return;
+      }
+      st.takeItem(DYNAMITE_ITEM, 1);
+      this.throwCd = 1.1;
+      const cg = g.gfx.camera;
+      cg.getWorldDirection(_dir);
+      // where the eye is looking, twenty-odd paces out at most
+      const wall = g.physics.raycast(cg.position, _dir, 26);
+      const to = new THREE.Vector3().copy(cg.position).addScaledVector(_dir, wall ? wall.dist : 20);
+      if (!wall) {
+        const gy = g.physics.groundY(to.x, to.y + 4, to.z, 40);
+        if (gy > -Infinity) to.y = gy;
+      }
+      const from = pl.center(new THREE.Vector3()).setY(pl.pos.y + 1.5);
+      if (g.cam.fp < 0.5) {
+        pl.yaw = Math.atan2(_dir.x, _dir.z);
+        pl.anim.play('throw', { speed: 1.5 });
+      }
+      const r = playerHit({ weapon: thrown, level: st.level, targetLevel: st.level, power: st.power, rng: this.rand });
+      g.mobs.bomb(null, from, to, Math.min(thrown.fuse ?? 2.4, 1.7), thrown.radius ?? 5, 0, r.damage);
+      g.mobs.warn(to.x, to.y, to.z, thrown.radius ?? 5, Math.min(thrown.fuse ?? 2.4, 1.7));
+      bus.emit('sfx', { name: 'fuse' });
+    }
+  }
+
+  // ================================================================ dying
+  private onDeath(): void {
+    const g = this.game;
+    const pl = g.player;
+    this.deadT = 0;
+    this.endSwing();
+    this.burst = null;
+    pl.mode = 'dead';
+    pl.anim.stopAll();
+    pl.anim.play('death_back');
+    g.cam.fpTarget = 0;
+    g.cam.adsTarget = 0;
+    this.stance = 'melee';
+    this.refreshHands(true);
+    g.slow(0.25, 1.6);
+    g.cam.shake(0.7);
+    g.hud.showBanner('Gone to Boot Hill', 'The mesa keeps what it takes');
+    bus.emit('sfx', { name: 'death' });
+  }
+
+  private respawn(): void {
+    const g = this.game;
+    const pl = g.player;
+    this.deadT = -1;
+    // wake at the nearest hitching post you have found
+    let best = POIS.find((p) => p.id === 'brasscap')!;
+    let bd = Infinity;
+    for (const p of POIS) {
+      if (!p.travel) continue;
+      if (p.id !== 'brasscap' && !g.state.save.discovered.includes(p.id)) continue;
+      const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) + Math.abs((p.y ?? 250) - pl.pos.y) * 2;
+      if (d < bd) {
+        bd = d;
+        best = p;
+      }
+    }
+    g.state.revive(1);
+    g.mobs.calm();
+    pl.mode = 'move';
+    pl.anim.stopAll();
+    pl.teleport(best.x, (best.y ?? g.terrain.heightAt(best.x, best.z)) + 0.5, best.z, 0);
+    pl.iframes = 2;
+    bus.emit('player:respawned', { pos: { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z } });
+  }
+}

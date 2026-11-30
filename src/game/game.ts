@@ -12,6 +12,11 @@ import { poi } from '../world/pois';
 import { Terrain, createFarGround } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
 import { CameraRig } from './camera';
+import { Combat } from './combat';
+import { SPAWNS } from './data/spawns';
+import { Mobs } from './mobs/mobs';
+import { Pickups } from './pickups';
+import { Vfx } from './vfx';
 import { Player } from './player';
 import { PlayerState, defaultStorage, loadOrNew, newGame } from './rules';
 
@@ -28,6 +33,10 @@ export class Game {
   player!: Player;
   cam!: CameraRig;
   hud!: Hud;
+  vfx!: Vfx;
+  mobs!: Mobs;
+  combat!: Combat;
+  pickups!: Pickups;
   /** Level, health, bags, quests: everything that is saved. */
   state!: PlayerState;
   /** Game clock (seconds), stops while paused. */
@@ -84,13 +93,50 @@ export class Game {
     g.player.teleport(sx, sy, sz, yaw);
     g.cam.yaw = yaw;
 
+    // ---- cheats for testing: ?lvl=8&gear=1
+    if (q.has('lvl')) g.state.save.level = Math.max(1, Math.min(20, Number(q.get('lvl'))));
+    if (q.has('gear')) {
+      const kit = (q.get('gear') || 'knife_bowie,rev_navy,lever_brass,dyn_blasting').split(',');
+      for (const id of kit) {
+        g.state.giveItem(id, 1);
+        g.state.equip(id);
+      }
+      g.state.giveItem('dynamite_stick', 12);
+      g.state.giveItem('tonic_small', 5);
+      g.state.addMoney(250);
+    }
+    if (q.has('lvl') || q.has('gear')) g.state.revive(1);
+
     input.attach(canvas);
     hud.bind(g);
+    g.vfx = new Vfx(g.gfx.scene);
+    g.vfx.setFires(g.world.dresser.fires);
+    g.mobs = new Mobs(g);
+    g.mobs.addSpawns(SPAWNS);
+    g.pickups = new Pickups(g);
+    g.combat = new Combat(g);
+    g.mobs.onDrops = (m, drops) => g.pickups.drop(m.wpos, drops);
+    g.systems.push(g.combat, g.mobs, g.pickups);
+    const feet = new THREE.Vector3();
+    bus.on('player:step', ({ speed }) => {
+      if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);
+    });
+    bus.on('player:roll', () => g.vfx.dust(feet.copy(g.player.pos), 1.6));
+    bus.on('player:jump', () => g.vfx.dust(feet.copy(g.player.pos), 0.6));
+    bus.on('player:levelup', ({ level }) => {
+      g.hud.showBanner(`Level ${level}`, 'You feel the mesa give a little');
+      g.vfx.glitter(g.player.center(feet), 50);
+      g.vfx.ring(g.player.pos, 0.3, 5, 0.7, [6, 4.4, 1.6]);
+      g.slow(0.4, 0.35);
+    });
     addEventListener('resize', () => g.resize());
     addEventListener('orientationchange', () => setTimeout(() => g.resize(), 250));
     g.resize();
 
-    bus.on('player:land', ({ impact }) => g.cam.land(impact));
+    bus.on('player:land', ({ impact }) => {
+      g.cam.land(impact);
+      if (impact > 3) g.vfx.dust(feet.copy(g.player.pos), Math.min(3, impact * 0.22));
+    });
 
     hud.loading(1, 'Ride out');
     (window as unknown as { __bc: unknown }).__bc = { game: g, input, THREE, bus };
@@ -146,6 +192,7 @@ export class Game {
       this.physics.streamTerrain(p.pos);
       this.physics.step();
       this.cam.update(real, p);
+      this.vfx.update(dt, this.gfx.camera, innerHeight);
       lights.update(dt, this.gfx.camera.position, this.time);
     }
     this.hud.update(real);

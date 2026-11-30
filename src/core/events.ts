@@ -59,6 +59,9 @@ export interface GameEvents {
   'happening:ended': { id: string; success: boolean };
   /** Free-form trigger used by quest scripts ("flag:set", "boss:phase", ...). */
   'script': { key: string; value?: number | string };
+  // --- sound & feel
+  /** Ask for a sound by cue name; the audio bridge maps cues to voices. */
+  'sfx': { name: string; pos?: V3; vol?: number };
   // --- ui
   'toast': { text: string; kind?: 'info' | 'loot' | 'quest' | 'warn' | 'level' };
   'banner': { title: string; sub?: string };
