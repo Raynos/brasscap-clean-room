@@ -409,7 +409,7 @@ export class Rpg implements System {
     this.tags.update(g.gfx.camera);
 
     this.miniT -= dt;
-    if (this.miniT <= 0 && this.miniCtx) {
+    if (this.miniT <= 0 && this.miniCtx && !this.pausedByUs) {
       this.miniT = MINIMAP_EVERY;
       this.drawMinimap(this.miniCtx);
     }
