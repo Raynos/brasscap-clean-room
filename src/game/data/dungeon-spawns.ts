@@ -170,6 +170,8 @@ export const HOUSES_SPAWNS: SpawnDef[] = [
   ...band('hanging_houses.deck_5', BRU, [[98.2, 151.6, 284.4, 1.57], [99.6, 151.6, 287.3, 1.57]]),
   ...band('hanging_houses.deck_6', LOO, [[105.3, 139.6, 287.0, -1.57]]),
   ...band('hanging_houses.deck_6b', BRU, [[103.2, 139.6, 284.6, -1.57]]),
+  // the Tin Marshal keeps the head of the powder hoist on the lowest deck: the last fight before the Landing
+  ...band('hanging_houses.marshal', 'elite_tin_marshal', [[104.0, 139.6, 288.0, -1.57]], { respawn: ELITE_RESPAWN }),
 ];
 
 /** The Landing: Ma Hobb in her chair, two of her own by the kegs.  */
