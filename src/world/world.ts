@@ -7,6 +7,7 @@ import { buildBootHill } from './places/boothill';
 import { buildBrasscap } from './places/brasscap';
 import { buildCanyonCamps } from './places/camps';
 import { buildHalt, buildLongDrop } from './places/canyon';
+import { buildCrossings } from './places/crossings';
 import { buildPerdition } from './places/perdition';
 import { buildRanches } from './places/ranches';
 import { registerNature } from './props/nature';
@@ -36,6 +37,7 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   buildPerdition(d, keep);
   buildRanches(d, keep);
   buildBootHill(d, keep);
+  buildCrossings(d, keep);
   onProgress(0.2);
   scatterNature(d, keep);
   onProgress(0.8);

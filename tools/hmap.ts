@@ -1,8 +1,8 @@
 // Prints an ASCII height map of the baked world: npx tsx tools/hmap.ts <cx> <cz> <half> <step>
 // Numbers are the highest surface (m); == is the railroad, ~~ is river water.
-import { loadHeightField } from '../src/world/heightfield.node';
-import { trackPath, riverPath, RIVER_Y } from '../src/world/layout';
-const hf = loadHeightField();
+import { loadHeightField } from '../src/world/heightfield.node.ts';
+import { trackPath, riverPath, RIVER_Y } from '../src/world/layout.ts';
+const hf = loadHeightField()!;
 const [cx, cz, half, step] = process.argv.slice(2).map(Number);
 const tp = trackPath();
 const near = (x: number, z: number) => { let b = 1e9; for (const p of tp.pts) { const d = Math.hypot(p[0] - x, p[2] - z); if (d < b) b = d; } return b; };
