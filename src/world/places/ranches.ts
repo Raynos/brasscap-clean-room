@@ -1243,7 +1243,7 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   // ------------------------------------------------ the ranch house, facing west over the yard
   const HX = 448;
   const HZ = 248.75;
-  const hy = house(d, HX, HZ, W, {
+  house(d, HX, HZ, W, {
     w: 8.5,
     dep: 10.5,
     h: 3.3,
@@ -1565,7 +1565,6 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 484, z: 247.2, r: 0, hx: 8, hz: 3.4, yaw: 0 });
   // the yard itself stays trodden bare
   keep.push({ x: 437, z: 244, r: 8 });
-  void hy;
 }
 
 // ====================================================================== The Rim Race
@@ -1862,7 +1861,7 @@ function buildRimRace(d: Dresser, keep: KeepOut[]): void {
   const flags: [number, number, number][] = [
     [406.2, 273, 0],
     [404.4, 281, 1],
-    [402.7, 289, 2],
+    [402.4, 289, 2],
     [414.5, 277, 3],
     [412.6, 285.5, 0],
   ];
