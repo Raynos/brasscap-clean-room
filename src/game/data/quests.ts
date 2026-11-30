@@ -734,11 +734,11 @@ const SIDE_QUESTS: QuestDef[] = [
       ['mags', 'The windows are gone, the piano is gone, the roof is mostly there. That is a win, in this business.'],
       ['mags', 'Drinks on the house. Forever. Do not tell Dandy Jim... oh, right.'],
     ),
-    // the raid brings three powder men (data/happenings.ts hap_raid waves) and leaves none behind, so they
-    // are shot while it lasts; the raid only breaks once every raider is down
+    // the raid only breaks once every raider is down and leaves no one in town (and is only forced while its
+    // objective is current, extras/happenings.ts), so the powder men are hunted where their own camps are
     objectives: [
-      kill(DYNAMITERS, 3, 'Shoot the powder men before they reach the saloon', { where: 'saloon' }),
       event('happening:ended', 'hap_raid', 'Hold Main Street until the Tin Hand raid breaks', { where: 'saloon' }),
+      kill(DYNAMITERS, 3, 'Hunt down the powder men who fled down Stagecoach Draw', { region: 'draw', where: 'draw_mouth' }),
     ],
     rewards: { xp: xp(9, SIDE), money: 70, items: items(['whiskey_rye', 3]), choice: ['coach_messenger', 'dyn_railroad'] },
     onAccept: ['happening:hap_raid'],
