@@ -9,7 +9,9 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng, hash1, noise2 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
+import { campfire, wagon } from '../props/town';
 import { stairs } from './canyon';
+import { gangway, stairTower } from './crossings';
 
 const E = Math.PI / 2; // facing east (+x)
 const S = 0; // facing south (+z)
@@ -1153,15 +1155,15 @@ function crow(m: MeshBuilder, x: number, y: number, z: number, yaw: number, look
 
 /** A hangman's noose from (0, 0, 0) down: `len` of rope, the coil, the loop. */
 function noose(m: MeshBuilder, len: number, turn: number): void {
-  m.rod([0, 0.05, 0], [0, -len, 0], 0.028, 0.028, 5, ROPE, 0);
-  m.cyl(0, -len - 0.02, -len + 0.3, 0, 0.06, 0.055, 6, shade(ROPE, 0.85), 0);
+  m.rod([0, 0.05, 0], [0, -len, 0], 0.045, 0.045, 5, ROPE, 0);
+  m.cyl(0, -len - 0.04, -len + 0.34, 0, 0.09, 0.08, 6, shade(ROPE, 0.85), 0);
   m.push().translate(0, -len, 0).rotate(0, turn, 0);
   const K = 9;
   let prev: P3 | null = null;
   for (let k = 0; k <= K; k++) {
     const a = (k / K) * Math.PI * 2;
     const p: P3 = [0, -0.3 + Math.cos(a) * 0.3, Math.sin(a) * 0.19];
-    if (prev) m.rod(prev, p, 0.027, 0.027, 4, shade(ROPE, 0.92), 0);
+    if (prev) m.rod(prev, p, 0.043, 0.043, 5, shade(ROPE, 0.92), 0);
     prev = p;
   }
   m.pop();
@@ -1434,8 +1436,590 @@ function gallows(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: X + 1.6, z: 284.4, r: 0, hx: 4.6, hz: 4.6, yaw: 0 });
 }
 
+// ====================================================================== the bench trail
+
+/**
+ * The bench trail: the only way up to Perdition from the river. Two stair
+ * towers against the north wall below the east end of the street: thirty
+ * metres off the canyon floor to a shelf, a gangway, then seventy more to a
+ * second gangway onto the bench.
+ */
+function benchTrail(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  const ZF = 276.4; // the towers' south ends
+  const YM = 50.0; // the shelf deck
+  const LX = 230.6;
+  const UX = 222.6;
+  const WX = 209.4; // where the top gangway lands on the bench
+  const ZG = ZF + 0.75;
+  const YT = g.heightAt(WX, ZG) + 0.08;
+  stairTower(d, LX, ZF, 0, { n: 10, yTop: YM, exit: 'left', lamps: [10] });
+  stairTower(d, UX, ZF, 0, { n: 24, yBase: YM, yTop: YT, baseDeck: 'right', exit: 'left', tie: 'left', lamps: [8, 16, 24] });
+  gangway(d, [LX - 2.3, YM, ZG], [UX + 2.3, YM, ZG]);
+  gangway(d, [UX - 2.3, YT, ZG], [WX, YT, ZG]);
+  d.place(
+    UX,
+    ZG,
+    0,
+    (m) => {
+      // struts under the long gangway, raked into the wall
+      for (const x of [-4.2, -7.0]) {
+        for (const sz of [-0.62, 0.62]) {
+          let drop = 2;
+          while (drop < 16 && g.heightAt(UX + x - drop * 0.55, ZG + sz) < YT - drop) drop += 0.5;
+          m.rod([x, YT - 0.2, sz], [x - drop * 0.55 - 0.3, YT - drop - 0.3, sz], 0.09, 0.09, 5, shade(TIMBER, 0.85), 0);
+        }
+        m.box(x, YT - 0.24, 0, 0.14, 0.16, 1.7, TIMBER, 0);
+      }
+      // a rope rail with rags from the gangway head up to the street, and the old town's warning
+      const gy = g.heightAt(WX - 1.2, ZG - 1.4);
+      m.rod([WX - UX - 1.2, gy - 0.4, -1.4], [WX - UX - 1.2, gy + 2.3, -1.4], 0.09, 0.07, 5, WEATHER, 0);
+      m.push()
+        .translate(WX - UX - 1.2, gy + 1.75, -1.4)
+        .rotate(0, E, 0.05);
+      m.box(0, 0, -0.03, 1.5, 0.46, 0.04, shade(ASH, 0.9), 0);
+      d.sign(m, 'River Stair', 0, 0, 0.002, 1.44, 0.4, { bg: SIGN_BG, ink: SIGN_INK, border: SIGN_INK, sub: 'Mind the ninth flight' });
+      m.pop();
+      // a davit over the shelf gangway with a crate on its fall (how the squatters get their whiskey up)
+      const dv = [UX + 2.3 - UX + 0.2, YM, -1.0] as P3;
+      m.rod([dv[0], YM, dv[2]], [dv[0], YM + 3.2, dv[2]], 0.09, 0.07, 5, TIMBER, 0);
+      m.rod([dv[0], YM + 3.1, dv[2]], [dv[0] + 1.9, YM + 3.5, dv[2] - 0.6], 0.07, 0.05, 5, TIMBER, 0);
+      m.rod([dv[0], YM + 1.6, dv[2]], [dv[0] + 1.2, YM + 3.36, dv[2] - 0.38], 0.04, 0.04, 4, TIMBER, 0);
+      m.rod([dv[0] + 1.9, YM + 3.5, dv[2] - 0.6], [dv[0] + 1.9, YM - 9, dv[2] - 0.6], 0.014, 0.014, 3, ROPE, 0);
+      m.box(dv[0] + 1.9, YM - 9.3, dv[2] - 0.6, 0.6, 0.6, 0.6, shade(WEATHER, 1.1), 0);
+      for (const s of [-0.3, 0.3]) m.rod([dv[0] + 1.9, YM - 8.6, dv[2] - 0.6], [dv[0] + 1.9 + s, YM - 9.0, dv[2] - 0.6 + s], 0.01, 0.01, 3, ROPE, 0);
+    },
+    0,
+  );
+  solid(d, WX - 1.2, ZG - 1.4, 0, g.heightAt(WX - 1.2, ZG - 1.4), 0, 1.2, 0, 0.14, 1.2, 0.14);
+  // ---- at the foot, by the line: the fingerpost, a lamp, what was carried this far and no farther
+  const FX = 235.2;
+  const FZ = 280.6;
+  d.place(FX, FZ, 2.36, (m) => {
+    m.rod([0, -0.5, 0], [0.08, 3.0, 0], 0.1, 0.08, 5, WEATHER, 0);
+    for (let k = 0; k < 5; k++) m.blob(Math.cos(k * 1.3) * 0.3, 0.07, Math.sin(k * 1.3) * 0.3, 0.2, 0.15, 0.18, 5, 2, shade(STONE, 0.8 + 0.2 * hash1(k)), 0);
+    m.push().translate(0.05, 2.2, 0.08).rotate(0, 0, -0.06);
+    m.box(0, 0, -0.03, 1.9, 0.6, 0.04, shade(ASH, 0.9), 0);
+    m.poly(
+      [
+        [0.95, 0.3, -0.03],
+        [0.95, -0.3, -0.03],
+        [1.3, 0, -0.03],
+      ],
+      shade(ASH, 0.85),
+      0,
+      0,
+      true,
+    );
+    d.sign(m, 'Perdition', 0, 0, 0.002, 1.84, 0.54, { bg: SIGN_BG, ink: SIGN_INK, border: SIGN_INK, sub: '1 mile · No law' });
+    m.pop();
+    m.box(-0.3, 2.85, 0, 0.6, 0.05, 0.05, IRON, 0.4);
+    // a lantern on the arm
+    m.box(-0.55, 2.7, 0, 0.02, 0.26, 0.02, IRON, 0.3);
+    m.box(-0.55, 2.42, 0, 0.16, 0.26, 0.16, [6.5, 3.4, 1.0], 0);
+    m.box(-0.55, 2.58, 0, 0.22, 0.05, 0.22, IRON, 0.4);
+    m.box(-0.55, 2.27, 0, 0.2, 0.04, 0.2, IRON, 0.4);
+    d.lamps.push({ pos: m.xf(-0.55, 2.42, 0), color: 0xffa040, radius: 12, flicker: 0.12 });
+    // a steer skull nailed under the board
+    m.blob(0.05, 1.62, 0.1, 0.14, 0.11, 0.12, 6, 2, 0xd8d0bc, 0);
+    m.taper(0.05, 1.44, 0.13, 0.16, 0.26, 0.12, 0.5, 0.7, 0xcfc6b0, 0);
+    for (const sx of [-1, 1]) m.rod([0.05 + sx * 0.1, 1.66, 0.1], [0.05 + sx * 0.44, 1.84, 0.08], 0.035, 0.012, 4, 0xbfb6a0, 0);
+  });
+  solid(d, FX, FZ, 0, g.heightAt(FX, FZ), 0, 1.4, 0, 0.14, 1.4, 0.14);
+  d.place(234.2, 277.2, 0.4, (m) => {
+    // planks and a keg left at the foot, a broken ladder against the leg
+    for (let k = 0; k < 7; k++) m.box((hash1(k * 3.3) - 0.5) * 0.1, 0.04 + Math.floor(k / 3) * 0.06, (k % 3) * 0.27 - 0.27, 2.2 + (hash1(k) - 0.5) * 0.3, 0.05, 0.24, shade(WEATHER, 0.9 + 0.3 * hash1(k * 2.1)), 0);
+    m.cyl(1.7, 0, 0.7, 0.6, 0.26, 0.26, 8, shade(TIMBER, 1.1), 0);
+    m.cyl(1.7, 0.2, 0.26, 0.6, 0.275, 0.275, 8, IRON, 0.3);
+    m.cyl(1.7, 0.5, 0.56, 0.6, 0.275, 0.275, 8, IRON, 0.3);
+  });
+  solid(d, 234.2, 277.2, 0.4, g.heightAt(234.2, 277.2), 0, 0.12, 0, 1.2, 0.14, 0.45);
+  keep.push({ x: LX, z: ZF - 1.4, r: 0, hx: 3.2, hz: 5.2, yaw: 0 });
+  keep.push({ x: UX, z: ZF - 1.4, r: 0, hx: 3.2, hz: 5.2, yaw: 0 });
+  keep.push({ x: 226.6, z: ZG, r: 2.4 });
+  keep.push({ x: 214, z: ZG, r: 0, hx: 6, hz: 1.4, yaw: 0 });
+  keep.push({ x: FX, z: FZ, r: 1.5 });
+}
+
+// ====================================================================== the coach road and the street's leavings
+
+/** A hanging lantern with its light (or a cold one). */
+function hangLamp(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit: boolean): void {
+  m.box(x, y + 0.26, z, 0.02, 0.26, 0.02, IRON, 0.3);
+  m.box(x, y, z, 0.16, 0.26, 0.16, lit ? [6.5, 3.4, 1.0] : GLASS, 0);
+  m.box(x, y + 0.16, z, 0.22, 0.05, 0.22, IRON, 0.4);
+  m.box(x, y - 0.15, z, 0.2, 0.04, 0.2, IRON, 0.4);
+  if (lit) d.lamps.push({ pos: m.xf(x, y, z), color: 0xffa040, radius: 12, flicker: 0.12 });
+}
+
+/** A spoked wheel in the builder's y-z plane, centred on the origin. */
+function spokeWheel(m: MeshBuilder, r: number, col: Col): void {
+  const K = 10;
+  for (let k = 0; k < K; k++) {
+    const a0 = (k / K) * Math.PI * 2;
+    const a1 = ((k + 1) / K) * Math.PI * 2;
+    m.rod([0, Math.cos(a0) * r, Math.sin(a0) * r], [0, Math.cos(a1) * r, Math.sin(a1) * r], 0.04, 0.04, 4, col, 0);
+    if (k % 2 === 0) m.rod([0, 0, 0], [0, Math.cos(a0) * r, Math.sin(a0) * r], 0.022, 0.022, 3, shade(col, 1.2), 0);
+  }
+  m.box(0, 0, 0, 0.16, 0.14, 0.14, IRON, 0.3);
+}
+
+/** A toe-pincher coffin standing on its foot at the origin, its lid toward +z. */
+function coffin(m: MeshBuilder, col: Col, open = false): void {
+  m.taper(0, 0.7, 0, 0.3, 1.4, 0.28, 1.95, 1, col, 0);
+  m.taper(0, 1.62, 0, 0.585, 0.44, 0.28, 0.62, 1, shade(col, 0.95), 0);
+  if (open) {
+    m.taper(0, 0.72, 0.13, 0.24, 1.3, 0.03, 1.95, 1, 0x1c1714, 0);
+    m.taper(0, 1.6, 0.13, 0.47, 0.36, 0.03, 0.62, 1, 0x1c1714, 0);
+  } else {
+    m.box(0, 1.0, 0.145, 0.035, 0.9, 0.012, shade(col, 0.6), 0);
+    m.box(0, 1.25, 0.145, 0.3, 0.035, 0.012, shade(col, 0.6), 0);
+  }
+}
+
+/** The coach road down the wall from the Draw's mouth: a rail on the drop side, lamps, and the coach that missed the bend. */
+function coachRoad(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  const EDGE: [number, number][] = [
+    [219.3, 227],
+    [217.4, 231],
+    [217.4, 235],
+    [217.4, 237.4],
+    [215.4, 239.4],
+    [215.4, 243],
+    [215.4, 247.4],
+    [213.4, 250.6],
+    [213.4, 253],
+    [211.4, 255.4],
+    [211.4, 259],
+    [211.4, 263],
+  ];
+  const BROKEN = new Set([1, 6, 9]);
+  for (let i = 0; i < EDGE.length; i++) {
+    const [x, z] = EDGE[i]!;
+    const y = g.heightAt(x, z);
+    const nx = EDGE[i + 1];
+    d.place(
+      x,
+      z,
+      0,
+      (m) => {
+        const lean = (hash1(i * 3.7) - 0.5) * 0.14;
+        m.rod([0, -0.6, 0], [lean, 1.15, lean * 0.5], 0.08, 0.065, 5, shade(WEATHER, 0.8 + 0.3 * hash1(i * 1.9)), 0);
+        m.blob(0.2, 0.06, 0.15, 0.2, 0.14, 0.18, 5, 2, shade(BONE, 0.9), 0);
+        if (!nx) return;
+        const dx = nx[0] - x;
+        const dz = nx[1] - z;
+        const dy = g.heightAt(nx[0], nx[1]) - y;
+        if (BROKEN.has(i)) {
+          // the rails gone through: one hangs from its nail, one lies below
+          m.rod([lean, 1.0, 0], [dx * 0.55, dy * 0.55 + 0.1, dz * 0.55], 0.04, 0.035, 4, shade(WEATHER, 0.9), 0);
+          m.rod([dx * 0.3, dy * 0.3 + 0.05, dz * 0.3 + 0.2], [dx * 0.8, dy * 0.8 + 0.08, dz * 0.8 - 0.1], 0.04, 0.035, 4, shade(WEATHER, 0.75), 0);
+          return;
+        }
+        for (const h of [0.55, 1.0]) m.rod([0, h, 0], [dx, dy + h, dz], 0.04, 0.035, 4, shade(WEATHER, 0.8 + 0.25 * hash1(i + h)), 0);
+        // whitewashed kerb stones along the lip
+        const n = Math.max(1, Math.round(Math.hypot(dx, dz) / 1.3));
+        for (let k = 1; k < n; k++) m.blob((dx * k) / n + 0.25, (dy * k) / n + 0.07, (dz * k) / n, 0.2, 0.14, 0.17, 5, 2, shade(BONE, 0.8 + 0.25 * hash1(k * 3.1 + i)), 0);
+      },
+      y,
+    );
+    d.post(x, y - 0.2, z, 0.1, 1.4);
+    if (nx && !BROKEN.has(i)) {
+      const len = Math.hypot(nx[0] - x, nx[1] - z);
+      const y1 = g.heightAt(nx[0], nx[1]);
+      solid(d, (x + nx[0]) / 2, (z + nx[1]) / 2, Math.atan2(nx[0] - x, nx[1] - z), Math.min(y, y1), 0, 0.7 + Math.abs(y1 - y) / 2, 0, 0.05, 0.7 + Math.abs(y1 - y) / 2, len / 2);
+    }
+  }
+  // lamp posts on the wall side: two still tended, one dead
+  for (const [x, z, lit, yaw] of [
+    [213.8, 234.8, true, E],
+    [207.0, 261.4, true, 2.2],
+    [213.4, 245.8, false, E],
+  ] as [number, number, boolean, number][]) {
+    d.place(x, z, yaw, (m) => {
+      m.rod([0, -0.6, 0], [lit ? 0.04 : 0.3, 2.9, 0], 0.09, 0.07, 5, WEATHER, 0);
+      m.push().translate(lit ? 0.04 : 0.3, 2.8, 0).rotate(0, 0, lit ? 0 : -0.12);
+      m.box(0, 0, 0.32, 0.05, 0.05, 0.7, IRON, 0.4);
+      m.rod([0, -0.5, 0.02], [0, -0.03, 0.4], 0.018, 0.018, 3, IRON, 0.4);
+      hangLamp(d, m, 0, -0.4, 0.6, lit);
+      m.pop();
+      for (let k = 0; k < 4; k++) m.blob(Math.cos(k * 1.6) * 0.28, 0.07, Math.sin(k * 1.6) * 0.28, 0.2, 0.15, 0.18, 5, 2, shade(STONE, 0.8 + 0.2 * hash1(k + x)), 0);
+    });
+    d.post(x, g.heightAt(x, z) - 0.2, z, 0.11, 2.8);
+  }
+  // ---- the Brasscap coach, through the rail and hung up on the lip
+  const CX = 216.7;
+  const CZ = 233.1;
+  const cy = g.heightAt(CX, CZ);
+  d.place(
+    CX,
+    CZ,
+    0.5,
+    (m) => {
+      m.push().translate(0, 0.62, 0).rotate(0.07, 0, -0.4);
+      const RED = FADED.red;
+      m.box(0, 0.55, 0, 1.3, 0.7, 2.3, shade(RED, 0.9), 0);
+      m.taper(0, 0.14, 0, 1.0, 0.14, 1.9, 1.3, 1.2, shade(RED, 0.7), 0);
+      m.box(0, 1.2, -0.05, 1.36, 0.62, 2.0, shade(FADED.ochre, 0.9), 0);
+      m.box(0, 1.56, 0, 1.5, 0.08, 2.5, DARK, 0);
+      for (const sx of [-1, 1]) {
+        for (const wz of [-0.6, 0.05, 0.62]) m.box(sx * 0.685, 1.24, wz, 0.02, 0.4, wz === 0.05 ? 0.5 : 0.36, GLASS, 0.3);
+        m.rod([sx * 0.7, 1.64, -1.15], [sx * 0.7, 1.74, 1.15], 0.015, 0.015, 3, IRON, 0.4);
+        m.box(sx * 0.69, 0.75, 0.05, 0.02, 0.62, 0.56, shade(RED, 0.7), 0);
+      }
+      // the door on the road side swung open and hanging
+      m.push().translate(-0.68, 0.9, 0.33).rotate(0, -1.1, 0);
+      m.box(0, 0, -0.28, 0.03, 1.1, 0.56, shade(RED, 0.8), 0);
+      m.pop();
+      // the box seat and the boot
+      m.box(0, 1.18, 1.3, 1.2, 0.08, 0.5, DARK, 0);
+      m.box(0, 0.9, 1.5, 1.1, 0.5, 0.1, shade(RED, 0.75), 0);
+      m.box(0, 0.6, -1.4, 1.2, 0.6, 0.5, shade(0x4a3a2e, 0.9), 0);
+      // axles, three wheels, the pole
+      for (const az of [-0.85, 0.95]) m.rod([-0.92, 0.0, az], [0.92, 0.0, az], 0.05, 0.05, 4, IRON, 0.3);
+      for (const [sx, az, r] of [
+        [1, -0.85, 0.62],
+        [-1, -0.85, 0.62],
+        [1, 0.95, 0.5],
+      ] as [number, number, number][]) {
+        m.push().translate(sx * 0.9, 0, az);
+        spokeWheel(m, r, 0x5a3a2a);
+        m.pop();
+      }
+      m.rod([0, 0.05, 1.1], [0.25, -0.35, 3.6], 0.05, 0.04, 4, WEATHER, 0);
+      m.pop();
+      // the fourth wheel flat on the road, a trunk burst open, the mail
+      m.push().translate(-2.2, 0.08, 1.5).rotate(0, 0.3, Math.PI / 2 - 0.08);
+      spokeWheel(m, 0.5, 0x5a3a2a);
+      m.pop();
+      m.push().translate(-1.9, 0, -1.3).rotate(0, 0.7, 0);
+      m.box(0, 0.2, 0, 0.8, 0.4, 0.5, 0x4a3a2e, 0);
+      m.box(0, 0.5, -0.3, 0.8, 0.5, 0.05, shade(0x4a3a2e, 0.8), 0);
+      m.box(0.1, 0.42, 0.02, 0.5, 0.06, 0.3, FADED.white, 0);
+      m.pop();
+      for (let k = 0; k < 9; k++) m.box(-1.4 - hash1(k * 3.1) * 2.2, 0.02, -0.6 + (hash1(k * 5.7) - 0.5) * 3.4, 0.18, 0.005, 0.12, shade(FADED.white, 0.85 + 0.2 * hash1(k)), 0);
+      crow(m, 0.1, 2.05, -0.6, 2.4, 0.5);
+    },
+    cy,
+  );
+  solid(d, CX, CZ, 0.5, cy, 0.1, 1.0, 0, 1.0, 1.0, 1.5);
+  keep.push({ x: CX - 0.8, z: CZ, r: 3 });
+  // ---- a rockfall off the wall where the road widens, a way trodden round it
+  const RX = 203.6;
+  const RZ = 259.4;
+  d.place(RX, RZ, 0, (m) => {
+    const rng = new Rng(4411);
+    for (let k = 0; k < 13; k++) {
+      const r = 0.35 + rng.next() * (k < 4 ? 0.9 : 0.4);
+      const a = rng.next() * Math.PI * 2;
+      const q = k < 4 ? rng.next() * 0.8 : 0.8 + rng.next() * 1.9;
+      m.blob(Math.cos(a) * q, r * 0.45, Math.sin(a) * q * 0.8, r, r * 0.75, r * 0.9, 5, 3, shade(k % 3 ? STONE : SAND, 0.7 + 0.3 * rng.next()), 0);
+    }
+    m.rod([-0.8, 0.3, 0.9], [1.5, 0.9, 1.5], 0.045, 0.04, 4, WEATHER, 0); // a rail post it took with it
+  });
+  d.post(RX, g.heightAt(RX, RZ), RZ, 1.5, 1.2);
+  keep.push({ x: RX, z: RZ, r: 3.2 });
+}
+
+/** What was left in the street, and who lives in it now. */
+function leavings(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  // ---- the squatters' camp between the chapel and the assay office
+  d.place(166, 278, 0, (m) => {
+    campfire(d, m, 0, 0);
+    // a coffee pot on a flat stone, a skillet, a spit
+    m.cyl(0.62, 0.06, 0.3, 0.2, 0.1, 0.075, 6, 0x3a3e44, 0.6);
+    m.cyl(-0.5, 0.05, 0.08, -0.5, 0.17, 0.17, 7, IRON, 0.5);
+    for (const sx of [-0.75, 0.75]) m.rod([sx, 0, -0.1], [sx * 0.93, 0.75, -0.05], 0.025, 0.02, 4, WEATHER, 0);
+    m.rod([-0.74, 0.72, -0.05], [0.74, 0.72, -0.05], 0.014, 0.014, 3, IRON, 0.4);
+    // bedrolls, saddlebags, rifles stacked
+    for (const [bx, bz, yaw, col] of [
+      [-1.9, -1.1, 0.4, 0x7a3a2c],
+      [1.8, 1.5, -0.7, 0x4f6478],
+      [-1.2, 1.9, 1.3, 0x6a6a4c],
+    ] as [number, number, number, number][]) {
+      m.push().translate(bx, 0, bz).rotate(0, yaw, 0);
+      m.box(0, 0.035, 0, 0.75, 0.07, 1.8, shade(col, 0.8), 0);
+      m.rod([-0.36, 0.15, -0.8], [0.36, 0.15, -0.8], 0.14, 0.14, 6, col, 0);
+      m.pop();
+    }
+    for (let k = 0; k < 3; k++) m.rod([-1.4 + Math.cos(k * 2.1) * 0.3, 0, 0.9 + Math.sin(k * 2.1) * 0.3], [-1.4, 1.2, 0.9], 0.02, 0.016, 4, k ? 0x3a2c22 : IRON, 0.3);
+    m.box(1.4, 0.2, -1.0, 0.6, 0.4, 0.45, shade(WEATHER, 1.15), 0);
+    for (let k = 0; k < 4; k++) m.cyl(1.2 + (k % 2) * 0.3, 0.4, 0.66, -1.1 + Math.floor(k / 2) * 0.2, 0.04, 0.03, 5, k % 2 ? 0x4a5a3a : 0x6a4a2a, 0.7);
+    // a tarp off the assay office's deck
+    m.poly(
+      [
+        [-1.6, 1.9, -2.6],
+        [0.4, 1.95, -2.7],
+        [0.5, 0.5, -1.2],
+        [-1.7, 0.45, -1.3],
+      ],
+      0x8a7c62,
+      0,
+      0,
+      true,
+    );
+    for (const sx of [-1.6, 0.4]) m.rod([sx, 0, -2.65], [sx, 1.95, -2.65], 0.03, 0.03, 4, WEATHER, 0);
+  });
+  keep.push({ x: 166, z: 278, r: 2.8 });
+
+  // ---- coffins: two against the undertaker's front, one on trestles out in the street
+  const uy = g.heightAt(173.9, 277.6) - 0.24;
+  d.place(
+    173.9,
+    276.0,
+    S,
+    (m) => {
+      for (const [u, open, col] of [
+        [-0.98, false, 0x5c4630],
+        [0.98, true, 0x6e5a40],
+      ] as [number, boolean, number][]) {
+        m.push().translate(u, 0.34, 0.3).rotate(-0.13, 0, u * 0.03);
+        coffin(m, col, open);
+        m.pop();
+      }
+      // a child's one, unsold, on the porch boards
+      m.push().translate(2.1, 0.5, 1.0).rotate(Math.PI / 2, 0.3, 0).scale(0.55, 0.55, 0.55);
+      coffin(m, 0x7a6850);
+      m.pop();
+    },
+    uy,
+  );
+  d.place(175.2, 279.8, 0.35, (m) => {
+    for (const sz of [-0.55, 0.55]) {
+      m.box(0, 0.5, sz, 0.8, 0.06, 0.08, WEATHER, 0);
+      for (const sx of [-0.34, 0.34]) m.rod([sx, 0.5, sz], [sx * 1.25, 0, sz], 0.03, 0.03, 4, WEATHER, 0);
+    }
+    m.push().translate(0, 0.68, -0.95).rotate(Math.PI / 2, 0, 0);
+    coffin(m, 0x5c4630, true);
+    m.pop();
+    // its lid slid off against the trestle
+    m.push().translate(0.75, 0.02, -0.9).rotate(Math.PI / 2 - 0.5, 0, 0.3);
+    m.taper(0, 0.7, 0, 0.3, 1.4, 0.03, 1.95, 1, 0x6e5a40, 0);
+    m.pop();
+  });
+  solid(d, 175.2, 279.8, 0.35, g.heightAt(175.2, 279.8), 0, 0.4, 0, 0.4, 0.42, 1.0);
+
+  // ---- the board of the wanted, on the south side where the hanged could read it
+  const WX = 184.6;
+  const WZ = 284.9;
+  d.place(WX, WZ, N, (m) => {
+    for (const sx of [-1.5, 0, 1.5]) m.rod([sx, -0.5, -0.06], [sx + (sx ? 0 : 0.03), 2.5, -0.06], 0.07, 0.06, 5, WEATHER, 0);
+    for (let k = 0; k < 9; k++) m.box(-1.36 + k * 0.34, 1.4 + (hash1(k * 3.1) - 0.5) * 0.08, 0, 0.32, 1.7 + (hash1(k * 5.3) - 0.5) * 0.2, 0.035, shade(k % 3 ? ASH : SILVER, 0.75 + 0.3 * hash1(k * 1.7)), 0);
+    m.taper(0, 2.36, 0, 3.3, 0.08, 0.3, 0.9, 1, DARK, 0);
+    d.sign(m, 'Wanted', 0, 2.02, 0.022, 1.7, 0.42, { bg: '#cbbf9f', ink: '#5a1c16', border: '#463a30', sub: 'Dead · Or dead' });
+    // the bills: paper, a dark head on each, most of them torn
+    const rng = new Rng(977);
+    for (let k = 0; k < 11; k++) {
+      const px = -1.25 + (k % 6) * 0.5 + (rng.next() - 0.5) * 0.1;
+      const py = k < 6 ? 1.42 : 0.86;
+      const torn = rng.next() < 0.4;
+      m.push()
+        .translate(px, py + (rng.next() - 0.5) * 0.08, 0.022)
+        .rotate(0, 0, (rng.next() - 0.5) * 0.22);
+      m.box(0, torn ? 0.08 : 0, 0, 0.36, torn ? 0.32 : 0.48, 0.006, shade(0xcbbf9f, 0.75 + 0.25 * rng.next()), 0);
+      m.box(0, 0.09, 0.004, 0.16, 0.18, 0.004, shade(0x463a30, 0.8 + 0.4 * rng.next()), 0);
+      if (!torn) for (const ly of [-0.1, -0.16]) m.box(0, ly, 0.004, 0.26, 0.022, 0.004, 0x463a30, 0);
+      m.pop();
+    }
+    // a knife through one of them
+    m.rod([0.9, 1.46, 0.02], [0.96, 1.5, 0.26], 0.012, 0.02, 4, IRON, 0.7);
+  });
+  solid(d, WX, WZ, N, g.heightAt(WX, WZ), 0, 1.25, 0, 1.6, 1.25, 0.08);
+
+  // ---- the town well, dry: the windlass down, a plank across the mouth
+  const DX = 188.6;
+  const DZ = 279.5;
+  d.place(DX, DZ, 0.3, (m) => {
+    for (let c = 0; c < 2; c++) {
+      for (let k = 0; k < 9; k++) {
+        if (c === 1 && (k === 3 || k === 4)) continue; // the coping knocked off
+        const a = (k / 9) * Math.PI * 2 + c * 0.35;
+        m.taper(Math.cos(a) * 0.82, 0.2 + c * 0.38, Math.sin(a) * 0.82, 0.5, 0.36, 0.36, 0.92, 0.92, shade(STONE, 0.7 + 0.3 * hash1(k * 3.3 + c)), 0);
+      }
+    }
+    m.cyl(0, 0.02, 0.06, 0, 0.66, 0.66, 9, 0x14110f, 0);
+    m.box(0.1, 0.8, -0.15, 0.3, 0.05, 2.0, shade(WEATHER, 1.1), 0);
+    for (const sx of [-1, 1]) m.rod([sx * 0.95, -0.3, 0], [sx * 0.95 + (sx > 0 ? 0.5 : 0), sx > 0 ? 1.5 : 2.3, sx > 0 ? 0.4 : 0], 0.07, 0.06, 5, WEATHER, 0);
+    // the roller and its crank lying where they fell, the bucket staved in
+    m.rod([-0.9, 0.12, 1.3], [0.9, 0.2, 1.7], 0.09, 0.09, 6, shade(WEATHER, 0.9), 0);
+    m.rod([0.9, 0.2, 1.7], [1.15, 0.45, 1.75], 0.02, 0.02, 4, IRON, 0.4);
+    m.push().translate(-1.5, 0.16, 0.6).rotate(0, 0.4, 1.35);
+    m.cyl(0, -0.17, 0.17, 0, 0.17, 0.14, 7, shade(WEATHER, 1.05), 0);
+    m.pop();
+    m.rod([-0.3, 0.83, 0.3], [-1.3, 0.05, 1.2], 0.014, 0.014, 3, ROPE, 0);
+  });
+  d.post(DX, g.heightAt(DX, DZ), DZ, 1.05, 0.9);
+  keep.push({ x: DX, z: DZ, r: 2.2 });
+
+  // ---- a freight wagon down on one axle at the foot of the coach road
+  const BX = 200.6;
+  const BZ = 272.4;
+  d.place(BX, BZ, 1.25, (m) => {
+    m.push().translate(0, -0.12, 0).rotate(0, 0, 0.2);
+    wagon(m, 0, 0, 0);
+    m.pop();
+    m.push().translate(1.7, 0.08, 0.9).rotate(0, 0.5, Math.PI / 2 - 0.1);
+    spokeWheel(m, 0.55, 0x5a3a2a);
+    m.pop();
+    for (let k = 0; k < 3; k++) m.box(-1.5 - k * 0.5, 0.2, -1.0 + (hash1(k) - 0.5) * 0.8, 0.5, 0.4, 0.45, shade(WEATHER, 0.9 + 0.3 * hash1(k * 3)), 0);
+  });
+  solid(d, BX, BZ, 1.25, g.heightAt(BX, BZ), 0, 0.6, 0, 0.9, 0.6, 1.8);
+  keep.push({ x: BX, z: BZ, r: 2.8 });
+
+  // ---- tumbleweed, fetched up wherever the wind left it
+  for (const [x, z, r] of [
+    [171.2, 281.6, 0.42],
+    [181.3, 278.2, 0.5],
+    [190.4, 283.3, 0.36],
+    [198.4, 280.6, 0.46],
+    [177.4, 273.2, 0.38],
+    [205.6, 269.4, 0.5],
+    [158.6, 281.8, 0.4],
+  ] as [number, number, number][]) {
+    d.place(x, z, hash1(x) * 6, (m) => {
+      const rng = new Rng(Math.round(x * 17 + z));
+      m.blob(0, r * 0.85, 0, r, r * 0.82, r * 0.92, 6, 3, shade(0x8a7350, 0.8 + 0.3 * rng.next()), 0);
+      for (let k = 0; k < 14; k++) {
+        const a = rng.next() * Math.PI * 2;
+        const e = (rng.next() - 0.3) * 1.4;
+        const q: P3 = [Math.cos(a) * Math.cos(e) * r * 1.2, r * 0.85 + Math.sin(e) * r * 1.15, Math.sin(a) * Math.cos(e) * r * 1.2];
+        m.rod([q[0] * 0.3, r * 0.85 + (q[1] - r * 0.85) * 0.3, q[2] * 0.3], q, 0.012, 0.006, 3, shade(0x6f5a3c, 0.8 + 0.4 * rng.next()), 0);
+      }
+    });
+  }
+
+  // ---- the old river stair off the east end: five steps and then air
+  const SX = 208.5;
+  const SZ = 278.3;
+  const sy = g.heightAt(SX, SZ - 0.4);
+  d.place(
+    SX,
+    SZ,
+    0,
+    (m) => {
+      for (let k = 0; k < 5; k++) {
+        m.push()
+          .translate((hash1(k * 3.1) - 0.5) * 0.08, -0.1 - k * 0.24, 0.35 + k * 0.36)
+          .rotate((hash1(k * 5.3) - 0.5) * 0.08 + k * 0.03, 0, (hash1(k * 7.7) - 0.5) * 0.08);
+        m.box(0, 0, 0, 1.6 - (k === 4 ? 0.7 : 0), 0.07, 0.34, shade(WEATHER, 0.75 + 0.35 * hash1(k * 2.3)), 0);
+        m.pop();
+      }
+      for (const sx of [-1, 1]) {
+        m.rod([sx * 0.78, -0.05, 0.1], [sx * 0.78, -1.9 - sx * 0.5, 2.6 + sx * 0.6], 0.07, 0.05, 5, TIMBER, 0);
+        m.rod([sx * 0.85, -0.5, -0.05], [sx * 0.85, 1.15, -0.05], 0.07, 0.06, 5, WEATHER, 0);
+      }
+      // barred with two boards and a rag
+      m.rod([-0.85, 0.3, -0.02], [0.85, 1.0, -0.02], 0.045, 0.045, 4, shade(ASH, 0.9), 0);
+      m.rod([-0.85, 1.0, 0.0], [0.85, 0.35, 0.0], 0.045, 0.045, 4, shade(ASH, 1.0), 0);
+      m.poly(
+        [
+          [0, 0.7, 0.03],
+          [0.2, 0.68, 0.03],
+          [0.14, 0.3, 0.1],
+        ],
+        FADED.red,
+        0,
+        0,
+        true,
+      );
+      // what is left of the rest, on the ledge below
+      const by = g.heightAt(SX + 0.4, SZ + 3.4) - sy;
+      const rng = new Rng(31337);
+      for (let k = 0; k < 9; k++) {
+        const x0 = (rng.next() - 0.5) * 2.6;
+        const z0 = 2.6 + rng.next() * 2.2;
+        const a = rng.next() * Math.PI;
+        const l = 0.6 + rng.next() * 1.0;
+        m.rod([x0 - Math.cos(a) * l, by + 0.06 + rng.next() * 0.3, z0 - Math.sin(a) * l * 0.5], [x0 + Math.cos(a) * l, by + 0.06 + rng.next() * 0.5, z0 + Math.sin(a) * l * 0.5], 0.05, 0.05, 4, shade(k % 2 ? WEATHER : TIMBER, 0.7 + 0.4 * rng.next()), 0);
+      }
+    },
+    sy,
+  );
+  solid(d, SX, SZ, 0, sy, 0, 0.6, -0.02, 0.95, 0.65, 0.07);
+
+  // ---- inside the Last Drop: the bar, the piano, a game nobody finished
+  const LX = 164.9;
+  const LZ = 284.5;
+  const ly = g.heightAt(LX, LZ - 2.0) - 0.24;
+  const FL = 0.34;
+  d.place(
+    LX,
+    LZ,
+    N,
+    (m) => {
+      // the bar down the west side, its rail, the back shelf and what is left on it
+      m.box(3.1, FL + 0.52, -3.6, 0.6, 1.04, 4.4, shade(TIMBER, 0.9), 0);
+      m.box(3.05, FL + 1.07, -3.6, 0.8, 0.06, 4.6, shade(FADED.ochre, 0.7), 0.3);
+      m.rod([2.72, FL + 0.2, -5.7], [2.72, FL + 0.2, -1.5], 0.022, 0.022, 4, 0x8a6a2a, 0.7);
+      m.box(4.18, FL + 1.6, -3.6, 0.22, 0.05, 4.0, WEATHER, 0);
+      m.box(4.18, FL + 2.05, -3.6, 0.22, 0.05, 4.0, WEATHER, 0);
+      const rng = new Rng(8086);
+      for (let k = 0; k < 13; k++) {
+        const z = -5.4 + rng.next() * 3.6;
+        const sh = rng.next() < 0.5 ? 1.63 : 2.08;
+        m.cyl(4.16, FL + sh, FL + sh + 0.2 + rng.next() * 0.08, z, 0.04, 0.035, 5, [0x4a5a3a, 0x6a4a2a, 0x8a9a9a][k % 3]!, 0.7);
+      }
+      m.box(4.3, FL + 2.75, -3.6, 0.04, 0.9, 1.6, GLASS, 0.6); // the mirror, cracked black
+      // the upright against the back wall, lid up, the stool on its side
+      m.push().translate(-2.3, FL, -6.45).rotate(0, 0.06, 0);
+      m.box(0, 0.62, 0, 1.5, 1.24, 0.5, shade(0x3a2a22, 1.0), 0.25);
+      m.box(0, 0.72, 0.36, 1.4, 0.07, 0.26, shade(0x3a2a22, 0.9), 0.25);
+      m.box(0, 0.765, 0.38, 1.26, 0.02, 0.2, FADED.white, 0.4);
+      for (let k = 0; k < 11; k++) if (k % 7 !== 2 && k % 7 !== 6) m.box(-0.58 + k * 0.116, 0.78, 0.33, 0.05, 0.02, 0.11, 0x1c1714, 0.4);
+      for (const sx of [-0.68, 0.68]) m.box(sx, 0.36, 0.34, 0.07, 0.7, 0.07, 0x3a2a22, 0.2);
+      m.push().translate(0, 1.24, -0.2).rotate(-0.5, 0, 0);
+      m.box(0, 0, 0.25, 1.5, 0.04, 0.5, 0x3a2a22, 0.25);
+      m.pop();
+      m.box(0.2, 1.04, 0.24, 0.5, 0.36, 0.02, FADED.white, 0); // the sheet music still up
+      m.pop();
+      m.push().translate(-1.3, FL + 0.2, -5.5).rotate(0, 0.5, Math.PI / 2);
+      m.cyl(0, -0.25, 0.25, 0, 0.17, 0.17, 7, 0x3a2a22, 0.2);
+      m.pop();
+      // one table standing with the hand still on it, one thrown over
+      m.cyl(-1.4, FL + 0.7, FL + 0.75, -2.7, 0.55, 0.55, 9, shade(WEATHER, 1.1), 0);
+      m.cyl(-1.4, FL, FL + 0.7, -2.7, 0.07, 0.1, 5, TIMBER, 0);
+      for (let k = 0; k < 6; k++) m.box(-1.4 + Math.cos(k * 1.1) * 0.3, FL + 0.756, -2.7 + Math.sin(k * 1.1) * 0.3, 0.06, 0.004, 0.09, FADED.white, 0);
+      m.cyl(-1.15, FL + 0.75, FL + 0.99, -2.5, 0.04, 0.035, 5, 0x6a4a2a, 0.7);
+      m.push().translate(0.7, FL + 0.5, -4.9).rotate(0, 0.3, 1.45);
+      m.cyl(0, 0.2, 0.25, 0, 0.55, 0.55, 9, shade(WEATHER, 1.0), 0);
+      m.cyl(0, -0.5, 0.2, 0, 0.07, 0.1, 5, TIMBER, 0);
+      m.pop();
+      for (const [cx, cz, yaw, down] of [
+        [-2.2, -2.4, 1.3, false],
+        [-0.9, -3.5, -2.6, false],
+        [1.3, -3.9, 0.4, true],
+      ] as [number, number, number, boolean][]) {
+        m.push().translate(cx, FL, cz).rotate(down ? 1.5 : 0, yaw, 0);
+        m.box(0, 0.44, 0, 0.4, 0.04, 0.4, WEATHER, 0);
+        for (const sx of [-0.17, 0.17]) for (const sz of [-0.17, 0.17]) m.box(sx, sz < 0 ? 0.5 : 0.22, sz, 0.04, sz < 0 ? 1.0 : 0.44, 0.04, TIMBER, 0);
+        m.box(0, 0.86, -0.17, 0.38, 0.2, 0.03, WEATHER, 0);
+        m.pop();
+      }
+      // the wheel of lamps hanging by one chain
+      m.push().translate(-0.2, FL + 2.9, -3.6).rotate(0.3, 0, 0.22);
+      for (let k = 0; k < 10; k++) {
+        const a0 = (k / 10) * Math.PI * 2;
+        const a1 = ((k + 1) / 10) * Math.PI * 2;
+        m.rod([Math.cos(a0) * 0.8, 0, Math.sin(a0) * 0.8], [Math.cos(a1) * 0.8, 0, Math.sin(a1) * 0.8], 0.04, 0.04, 4, TIMBER, 0);
+        if (k % 2) m.rod([0, 0, 0], [Math.cos(a0) * 0.8, 0, Math.sin(a0) * 0.8], 0.02, 0.02, 3, TIMBER, 0);
+        if (k % 3 === 0) m.cyl(Math.cos(a0) * 0.8, 0.02, 0.14, Math.sin(a0) * 0.8, 0.035, 0.03, 5, FADED.white, 0);
+      }
+      m.rod([0.6, 0, 0], [0.1, 1.2, 0.2], 0.012, 0.012, 3, IRON, 0.4);
+      m.pop();
+    },
+    ly,
+  );
+  solid(d, LX, LZ, N, ly, 3.1, FL + 0.55, -3.6, 0.36, 0.55, 2.25);
+  solid(d, LX, LZ, N, ly, -2.3, FL + 0.62, -6.45, 0.78, 0.62, 0.34);
+}
+
 export function buildPerdition(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
+  benchTrail(d, keep);
+  coachRoad(d, keep);
+  leavings(d, keep);
 
   // ------------------------------------------------ north side, backs to the cliff, west to east
   chapel(d, keep);

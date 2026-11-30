@@ -69,6 +69,8 @@ export const ROADS: Road[] = [
   },
   // the footpath off the rim road to the Longrope tower
   { id: 'longrope_path', pts: [[371, 52.5], [372, 62], [373.6, 70], [376.6, 79.5]], width: 2.6, wear: 0.6 },
+  // off the line to the foot of the bench trail's stair
+  { id: 'bench_trail', pts: [[239, 284], [235.5, 281.5], [232.3, 278.6]], width: 2.4, wear: 0.6 },
   // the lineman's path from the road to the foot of the hill stair
   { id: 'hill_stair_path', pts: [[97, 65], [94.6, 61.5], [93.9, 58.6]], width: 2.4, wear: 0.6 },
   // the lane off the draw road into Hester Pruitt's yard

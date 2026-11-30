@@ -1040,7 +1040,16 @@ function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER): voi
   }
   m.rod([a[0], a[1] + 1.02, a[2]], [b[0], b[1] + 1.02, b[2]], 0.045, 0.045, 4, shade(col, 1.2), 0);
   m.rod([a[0], a[1] + 0.52, a[2]], [b[0], b[1] + 0.52, b[2]], 0.035, 0.035, 4, shade(col, 1.0), 0);
-  slab(d, [a[0], a[1] + 1.1, a[2]], [b[0], b[1] + 1.1, b[2]], 0.05, 1.25, 0.02);
+  // upright walls only: a tilted slab would poke an unseen corner out past the head of a flight
+  const ns = Math.max(1, Math.ceil(Math.abs(b[1] - a[1]) / 1.0));
+  for (let k = 0; k < ns; k++) {
+    const p = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+    const p0 = p(k / ns);
+    const p1 = p((k + 1) / ns);
+    const hi = Math.max(p0[1], p1[1]) + 1.1;
+    const lo = Math.min(p0[1], p1[1]) - 0.15;
+    slab(d, [p0[0], hi, p0[2]], [p1[0], hi, p1[2]], 0.05, hi - lo, 0.02);
+  }
 }
 
 /**
@@ -1965,8 +1974,8 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
   const TD = ty - 2.6 - Y0; // the loading deck
   const H = (TD - GT) / 4;
   const LEGX = 2.3;
-  const LZS = -0.8;
-  const LZN = -6.4;
+  const LZS = -0.05;
+  const LZN = -7.15;
   const ZS = -1.5; // flights run between these
   const ZN = -5.7;
   const LANE = 1.52;
@@ -2210,6 +2219,195 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: kl[0], z: kl[1], r: 3.2 });
   const ks = loc(f, 0, LEN + 1);
   keep.push({ x: ks[0], z: ks[1], r: 3.4 });
+}
+
+// ====================================================================== stair towers and gangways (shared)
+
+export interface StairTowerSpec {
+  /** Flights (each rises (yTop - yBase) / n over a 4.2 m run). */
+  n: number;
+  /** World y of the top landing. */
+  yTop: number;
+  /** World y of the foot of the first flight (default: the ground there). */
+  yBase?: number;
+  /** A deck at the foot, open on this side (for a tower entered off a gangway). */
+  baseDeck?: 'left' | 'right' | 'ahead';
+  /** The open side of the top landing. */
+  exit: 'left' | 'right' | 'ahead';
+  /** Tie-backs into a cliff on this side. */
+  tie?: 'left' | 'right';
+  /** Landings (1..n) that carry a lit lantern. */
+  lamps?: number[];
+}
+
+const ST_LEGX = 2.3;
+const ST_LANE = 1.52;
+const ST_RUN = 4.2;
+const ST_LD = 1.5;
+
+/**
+ * A two-lane switchback stair in an open timber tower. Local frame: the first
+ * flight starts at (x = +1.52, z = 0) and climbs toward -z; landings hang off
+ * both ends (z 0..1.5 in front, -5.7..-4.2 behind); 'left' is local -x. Each
+ * flight is one ramp collider; every edge has a rail. Returns the frame.
+ */
+export function stairTower(d: Dresser, x: number, z: number, yaw: number, s: StairTowerSpec): { at: (lx: number, y: number, lz: number) => V3; yBase: number; topZ: number } {
+  const g = d.ground;
+  const f = { x, z, yaw };
+  const at = (lx: number, y: number, lz: number): V3 => {
+    const [wx, wz] = loc(f, lx, lz);
+    return [wx, y, wz];
+  };
+  const gl = (lx: number, lz: number) => {
+    const [wx, wz] = loc(f, lx, lz);
+    return g.heightAt(wx, wz);
+  };
+  const y0 = s.yBase ?? gl(ST_LANE, 0.4) + 0.05;
+  const H = (s.yTop - y0) / s.n;
+  const NR = Math.max(8, Math.round(H / 0.23));
+  const lvl = (i: number) => y0 + i * H;
+  const ZF = 0;
+  const ZB = -ST_RUN;
+  const flights = Array.from({ length: s.n }, (_, i) => {
+    const up = i % 2 === 0;
+    return { x: up ? ST_LANE : -ST_LANE, za: up ? ZF : ZB, zb: up ? ZB : ZF, ya: lvl(i), yb: lvl(i + 1) };
+  });
+  /** Landing L sits behind when L is odd, in front when even: its z range. */
+  const span = (L: number): [number, number] => (L % 2 ? [ZB - ST_LD, ZB] : [ZF, ZF + ST_LD]);
+  const legs: [number, number][] = [
+    [-ST_LEGX, ZF + ST_LD],
+    [ST_LEGX, ZF + ST_LD],
+    [-ST_LEGX, ZB - ST_LD],
+    [ST_LEGX, ZB - ST_LD],
+  ];
+  const topY = s.yTop + 1.15;
+  const L0 = s.baseDeck ? 0 : 1;
+  d.place(
+    x,
+    z,
+    yaw,
+    (m) => {
+      for (const [lx, lz] of legs) {
+        const gy = gl(lx, lz);
+        if (gy > topY - 1) continue;
+        m.rod([lx, gy - 0.9, lz], [lx, topY, lz], 0.2, 0.14, 6, shade(TIMBER, 0.8 + 0.2 * hash1(lx * 3 + lz + x)), 0);
+        for (let k = 0; k < 5; k++) m.blob(lx + Math.cos(k * 1.3) * 0.38, gy + 0.1, lz + Math.sin(k * 1.3) * 0.38, 0.24, 0.2, 0.22, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + lz)), 0);
+      }
+      const clear = (lx: number, lz: number, y: number) => gl(lx, lz) < y - 0.3;
+      for (let L = L0; L <= s.n; L++) {
+        const y = lvl(L) - 0.2;
+        for (const sx of [-1, 1]) {
+          if (clear(sx * ST_LEGX, ZF + ST_LD, y) || clear(sx * ST_LEGX, ZB - ST_LD, y)) beam(m, [sx * ST_LEGX, y, ZB - ST_LD], [sx * ST_LEGX, y, ZF + ST_LD], 0.12, 0.18, shade(TIMBER, 0.95), 0);
+          if (L < s.n && clear(sx * ST_LEGX, ZF + ST_LD, y) && clear(sx * ST_LEGX, ZB - ST_LD, y)) {
+            const y1 = y + H - 0.2;
+            beam(m, [sx * (ST_LEGX + 0.08), y + 0.4, ZB - ST_LD], [sx * (ST_LEGX + 0.08), y1, ZF + ST_LD], 0.07, 0.13, shade(TIMBER_LT, 0.82 + 0.16 * hash1(L * 3.1 + sx)), 0);
+            beam(m, [sx * (ST_LEGX - 0.08), y + 0.4, ZF + ST_LD], [sx * (ST_LEGX - 0.08), y1, ZB - ST_LD], 0.07, 0.13, shade(TIMBER_LT, 0.82 + 0.16 * hash1(L * 5.3 + sx)), 0);
+          }
+        }
+        for (const lz of [ZF + ST_LD, ZB - ST_LD]) {
+          if (!clear(-ST_LEGX, lz, y) && !clear(ST_LEGX, lz, y)) continue;
+          beam(m, [-ST_LEGX, y, lz], [ST_LEGX, y, lz], 0.12, 0.18, shade(TIMBER, 0.9), 0);
+          if (L < s.n && L > L0) {
+            const sg = L % 2 ? 1 : -1;
+            beam(m, [-sg * ST_LEGX, y + 0.4, lz], [sg * ST_LEGX, y + H - 0.2, lz], 0.07, 0.13, shade(TIMBER_LT, 0.9), 0);
+          }
+        }
+        // a tie into the wall at every other landing
+        if (s.tie && L % 2 === 0) {
+          const sx = s.tie === 'left' ? -1 : 1;
+          for (const lz of [ZF + ST_LD, ZB - ST_LD]) {
+            let r = 0.5;
+            while (r < 7 && gl(sx * (ST_LEGX + r), lz) < y + 0.4) r += 0.25;
+            if (r < 7) beam(m, [sx * ST_LEGX, y, lz], [sx * (ST_LEGX + r + 0.4), y + 0.5, lz], 0.1, 0.14, shade(TIMBER, 0.75), 0);
+          }
+        }
+      }
+      for (const [i, fl] of flights.entries()) {
+        for (const sx of [-1, 1]) beam(m, [fl.x + sx * 0.7, fl.ya - 0.14, fl.za], [fl.x + sx * 0.7, fl.yb - 0.14, fl.zb], 0.07, 0.26, shade(TIMBER, 0.9 + 0.1 * sx), 0);
+        for (let k = 1; k < NR; k++) {
+          if (hash1(k * 7.1 + i * 13.3 + x) < 0.03) continue; // a tread gone
+          m.box(fl.x, fl.ya + (H * k) / NR - 0.025, fl.za + ((fl.zb - fl.za) * k) / NR, 1.42, 0.05, 0.31, shade(PLANK, 0.55 + 0.45 * hash1(k * 3.7 + i * 11)), 0);
+        }
+      }
+      for (let L = L0; L <= s.n; L++) {
+        const [za, zb] = span(L);
+        const y = lvl(L);
+        for (let k = 0; k < 5; k++) m.box(0, y - 0.03, za + (k + 0.5) * 0.3, 2 * ST_LEGX + 0.1 + (hash1(k + L) - 0.5) * 0.1, 0.06, 0.28, shade(PLANK, 0.58 + 0.42 * hash1(k * 5.1 + L * 3)), 0);
+        for (const sx of [-1.5, 0, 1.5]) m.box(sx, y - 0.14, (za + zb) / 2, 0.1, 0.16, zb - za + 0.1, TIMBER, 0);
+        if (s.lamps?.includes(L)) {
+          const lz = L % 2 ? za : zb;
+          m.box(ST_LEGX - 0.3, y + 2.5, lz, 0.6, 0.05, 0.05, IRON, 0.4);
+          lantern(d, m, ST_LEGX - 0.55, y + 2.2, lz, true, 13);
+        }
+      }
+    },
+    0,
+  );
+  // ---- collision
+  for (const [lx, lz] of legs) {
+    const [wx, wz] = loc(f, lx, lz);
+    const gy = g.heightAt(wx, wz);
+    if (gy < topY - 1) d.post(wx, gy - 0.3, wz, 0.19, topY - gy + 0.3);
+  }
+  for (const fl of flights) slab(d, at(fl.x, fl.ya, fl.za), at(fl.x, fl.yb, fl.zb), 0.76, 0.3, 0.1);
+  for (let L = L0; L <= s.n; L++) {
+    const [za, zb] = span(L);
+    d.solid(x, z, yaw, 0, 0, lvl(L) - 0.1, (za + zb) / 2, ST_LEGX + 0.05, 0.1, (zb - za) / 2 + 0.05);
+  }
+  world(d, x, z, (m) => {
+    const gd = (x0: number, y0b: number, z0: number, x1: number, y1: number, z1: number): void => guard(d, m, at(x0, y0b, z0), at(x1, y1, z1));
+    for (const fl of flights) for (const sx of [-1, 1]) gd(fl.x + sx * 0.78, fl.ya, fl.za, fl.x + sx * 0.78, fl.yb, fl.zb);
+    for (let L = L0; L <= s.n; L++) {
+      const [za, zb] = span(L);
+      const y = lvl(L);
+      const open = L === s.n ? s.exit : L === 0 ? s.baseDeck : undefined;
+      const zEnd = L % 2 ? za : zb;
+      const zIn = L % 2 ? zb : za;
+      if (open !== 'ahead') gd(-ST_LEGX, y, zEnd, ST_LEGX, y, zEnd);
+      if (open !== 'left') gd(-ST_LEGX, y, za, -ST_LEGX, y, zb);
+      if (open !== 'right') gd(ST_LEGX, y, za, ST_LEGX, y, zb);
+      // the well between the lanes, and any lane no flight leaves by
+      let x0 = -0.74;
+      let x1 = 0.74;
+      if (L === 0) x0 = -ST_LEGX;
+      if (L === s.n) {
+        if ((s.n - 1) % 2 === 0) x0 = -ST_LEGX;
+        else x1 = ST_LEGX;
+      }
+      gd(x0, y, zIn, x1, y, zIn);
+    }
+  });
+  return { at, yBase: y0, topZ: (span(s.n)[0] + span(s.n)[1]) / 2 };
+}
+
+/** A railed plank gangway from a to b (world points on its deck), with its collision. */
+export function gangway(d: Dresser, a: V3, b: V3, hw = 0.75, rails: 'both' | 'none' = 'both'): void {
+  const dx = b[0] - a[0];
+  const dz = b[2] - a[2];
+  const len = Math.hypot(dx, dz);
+  const ux = dx / len;
+  const uz = dz / len;
+  world(d, (a[0] + b[0]) / 2, (a[2] + b[2]) / 2, (m) => {
+    const n = Math.max(1, Math.round(len / 0.3));
+    m.push()
+      .translate(a[0], a[1], a[2])
+      .rotate(0, Math.atan2(dx, dz), 0);
+    const slope = (b[1] - a[1]) / len;
+    for (let k = 0; k < n; k++) {
+      const t = ((k + 0.5) / n) * len;
+      m.box((hash1(k * 3.1 + a[0]) - 0.5) * 0.06, t * slope - 0.03, t, 2 * hw + 0.1 + (hash1(k * 1.9 + a[2]) - 0.5) * 0.12, 0.06, len / n - 0.03, shade(PLANK, 0.58 + 0.42 * hash1(k * 7.3 + a[0])), 0);
+    }
+    for (const sx of [-1, 1]) m.rod([sx * (hw - 0.1), -0.16, -0.1], [sx * (hw - 0.1), len * slope - 0.16, len + 0.1], 0.09, 0.09, 5, shade(TIMBER, 0.85 + 0.1 * sx), 0);
+    m.pop();
+    if (rails === 'both') {
+      for (const sx of [-1, 1]) {
+        const ox = uz * sx * (hw + 0.03);
+        const oz = -ux * sx * (hw + 0.03);
+        guard(d, m, [a[0] + ox, a[1], a[2] + oz], [b[0] + ox, b[1], b[2] + oz]);
+      }
+    }
+  });
+  slab(d, a, b, hw + 0.06, 0.2, 0.08);
 }
 
 // ====================================================================== entry
