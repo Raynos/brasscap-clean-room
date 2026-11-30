@@ -198,7 +198,7 @@ const ELITES: EnemyDef[] = [
   elite('elite_old_scratch', 'Old Scratch', coyote, { title: 'Pack Alpha' }),
   elite('elite_grandfather_rattler', 'Grandfather Rattler', rattler, { title: 'Elite', sight: 12 }),
   // 4-6 (bounties)
-  elite('elite_dandy_jim', 'Dandy Jim Pettibone', { ...tinGunhand, look: 'rustler_gun' }, { title: 'Wanted', speed: 5 }),
+  elite('elite_dandy_jim', 'Dandy Jim Pettibone', { ...tinGunhand, look: 'dandy_jim' }, { title: 'Wanted', speed: 5 }),
   elite('elite_coyote_kate', 'Coyote Kate', { ...rustler, band: '4-6' }, { title: 'Wanted' }),
   elite('elite_three_finger_hale', 'Three-Finger Hale', tinGunhand, { title: 'Wanted' }),
   // 7-9

@@ -131,6 +131,8 @@ export interface MusicInputs {
   overhead: number;
   /** Horizontal metres to Brasscap, Infinity when not on the town's level. */
   townDist: number;
+  /** A quick-draw stand-off is on: everything else waits. */
+  duel?: boolean;
 }
 
 /** How long combat music holds after the last enemy lets go. */
@@ -139,6 +141,7 @@ export const COMBAT_HOLD = 4;
 /** Pure music choice with hysteresis (combat hold, mine and town edges). */
 export function decideMusic(i: MusicInputs): MusicState {
   if (i.dead) return 'silence';
+  if (i.duel) return 'duel';
   if (i.victory > 0) return 'victory';
   if (i.boss) return 'boss';
   if (i.combat) return 'combat';
@@ -314,6 +317,7 @@ export class AudioBridge implements System {
     let boss = false;
     if (g.mobs) for (const m of g.mobs.list) if (m.aggro && !m.dead && (m.def.boss || m.def.elite)) boss = true;
     const next = decideMusic({
+      duel: !!this.game.duels?.active,
       prev: this.music,
       dead: this.dead,
       victory: this.victory,
