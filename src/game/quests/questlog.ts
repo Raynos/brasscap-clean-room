@@ -1,0 +1,714 @@
+// The quest engine. Quest progress lives in SaveData.quests (through the
+// PlayerState); everything else (locked / available, markers, waypoints) is
+// derived from it, the catalogues and the bags, so a QuestLog rebuilt from
+// the same save shows exactly the same thing.
+//
+// Objectives advance from bus events. Script keys in onAccept / onComplete
+// go out as `script` events for the world; four prefixes are also acted on
+// here so quest content can stay self-contained:
+//
+//   give:<item>[:n]       put items in the bags
+//   take:<item>[:n]       take them out (if there)
+//   flag:<key>[=<value>]  set a player flag (value 1 when omitted)
+//   accept:<questId>      accept that quest too (ignores its level)
+
+import { bus, type GameEvents, type V3 } from '../../core/events';
+import type { DialogLine, ObjectiveDef, QuestDef, SaveData } from '../defs';
+import { getItem, getNpc, LOOT } from '../data';
+import { QUESTS } from '../data/quests';
+import { POIS, type Poi } from '../../world/pois';
+import type { PlayerState } from '../rules/player-state';
+import type {
+  Conversation,
+  IQuestLog,
+  ObjectiveView,
+  QuestMarker,
+  QuestState,
+  QuestView,
+  Waypoint,
+} from './types';
+
+type Entry = SaveData['quests'][string];
+
+/** Default radius of a 'reach' objective (2D metres) and its vertical tolerance. */
+export const REACH_RADIUS = 12;
+export const REACH_HEIGHT = 25;
+
+/** NPC id of the bounty board; it stands at this POI. */
+export const BOARD = 'board';
+const BOARD_POI = 'bounty_board';
+
+const KIND_ORDER: Record<QuestDef['kind'], number> = { main: 0, side: 1, bounty: 2, activity: 3 };
+
+/** Payload fields an 'event' objective's `key` is compared against. */
+const KEY_FIELDS = [
+  'key',
+  'id',
+  'questId',
+  'itemId',
+  'npcId',
+  'regionId',
+  'poiId',
+  'activityId',
+  'enemyId',
+  'defId',
+  'duelId',
+  'bountyId',
+  'kind',
+  'to',
+] as const;
+
+/** Items some loot table drops; a 'collect' of anything else is a world pickup. */
+const DROPPED: ReadonlySet<string> = new Set(LOOT.flatMap((t) => [...t.rolls, ...(t.oneOf ?? [])].map((e) => e.id)));
+
+const POI_BY_ID = new Map(POIS.map((p) => [p.id, p]));
+
+/** Does an enemy id match a pattern ('tin_*' is a prefix wildcard)? */
+export function enemyMatches(pattern: string | string[], id: string): boolean {
+  const list = Array.isArray(pattern) ? pattern : [pattern];
+  return list.some((p) => (p.endsWith('*') ? id.startsWith(p.slice(0, -1)) : p === id));
+}
+
+/** The POI that stands for a region on the map: same id if one exists, else its first POI. */
+export function regionPoi(region: string): Poi | undefined {
+  return POI_BY_ID.get(region) ?? POIS.find((p) => p.region === region);
+}
+
+function nearestPoi(pos: V3): Poi | undefined {
+  let best: Poi | undefined;
+  let bestD = Infinity;
+  for (const p of POIS) {
+    const dy = p.y === undefined ? 0 : (pos.y - p.y) * 2;
+    const d = (pos.x - p.x) ** 2 + (pos.z - p.z) ** 2 + dy * dy;
+    if (d < bestD) {
+      bestD = d;
+      best = p;
+    }
+  }
+  return best;
+}
+
+function objectiveNeed(o: ObjectiveDef): number {
+  if (o.type === 'kill' || o.type === 'collect') return Math.max(1, o.count);
+  if (o.type === 'event') return Math.max(1, o.count ?? 1);
+  return 1;
+}
+
+function splitKey(key: string): [string, string] | null {
+  const i = key.indexOf(':');
+  return i < 0 ? null : [key.slice(0, i), key.slice(i + 1)];
+}
+
+/** `item[:n]` → [item, n]. */
+function itemArg(arg: string): [string, number] {
+  const m = /^(.*?):(\d+)$/.exec(arg);
+  return m ? [m[1]!, Number(m[2])] : [arg, 1];
+}
+
+export interface QuestPickup {
+  questId: string;
+  item: string;
+  count: number;
+  poi: string;
+}
+
+export class QuestLog implements IQuestLog {
+  private readonly defs: QuestDef[];
+  private readonly byId: Map<string, QuestDef>;
+  private readonly unsubs: (() => void)[] = [];
+  private rev = 0;
+  private lastPos: V3 | null = null;
+  private region: string | null = null;
+  /** Talk objectives just completed by npc:talked, still owed their dialogue beat. */
+  private readonly owedBeats = new Map<string, Set<string>>();
+
+  /** Optional, authoritative: the region id at a world position (else last region entered or nearest POI). */
+  regionAt?: (pos: V3) => string | undefined;
+  /** Random source for idle lines (tests may pin it). */
+  rng: () => number = Math.random;
+
+  constructor(
+    private readonly state: PlayerState,
+    defs: QuestDef[] = QUESTS,
+  ) {
+    this.defs = defs;
+    this.byId = new Map(defs.map((d) => [d.id, d]));
+
+    const on = <K extends keyof GameEvents>(type: K, fn: (p: GameEvents[K]) => void) => this.unsubs.push(bus.on(type, fn));
+    on('enemy:killed', (p) => this.onKill(p.defId, p.pos));
+    on('item:gained', (p) => this.onItems(p.itemId));
+    on('item:lost', (p) => this.onItems(p.itemId));
+    on('npc:talked', (p) => this.onTalked(p.npcId));
+    on('interact', (p) => this.onInteract(p.id));
+    on('region:entered', (p) => {
+      this.region = p.regionId;
+      this.onPlace(p.regionId);
+    });
+    on('poi:discovered', (p) => this.onPlace(p.poiId));
+    on('player:levelup', () => {
+      this.bump();
+      this.autoAccept();
+    });
+
+    const events = new Set<string>();
+    for (const d of defs) for (const o of d.objectives) if (o.type === 'event') events.add(o.event);
+    for (const ev of events) {
+      this.unsubs.push(bus.on(ev as keyof GameEvents, (p: unknown) => this.onEvent(ev, p as Record<string, unknown>)));
+    }
+
+    // Catch up anything the save already satisfies (items in the bags, new auto quests).
+    for (const id of Object.keys(this.save)) if (this.save[id]!.state === 'active') this.settle(id);
+    for (const d of defs) if (d.turnIn === 'auto' && this.save[d.id]?.state === 'ready') this.complete(d, undefined, true);
+    this.autoAccept();
+  }
+
+  dispose(): void {
+    for (const u of this.unsubs.splice(0)) u();
+  }
+
+  get revision(): number {
+    return this.rev;
+  }
+
+  private get save(): SaveData['quests'] {
+    return this.state.save.quests;
+  }
+
+  private bump(): void {
+    this.rev++;
+  }
+
+  // ------------------------------------------------------------ state
+
+  def(id: string): QuestDef | undefined {
+    return this.byId.get(id);
+  }
+
+  stateOf(id: string): QuestState {
+    const def = this.byId.get(id);
+    if (!def) return 'locked';
+    const e = this.save[id];
+    if (e) return e.state;
+    return def.requires.every((r) => this.save[r]?.state === 'done') ? 'available' : 'locked';
+  }
+
+  private lowLevel(def: QuestDef): boolean {
+    return this.state.level < def.level;
+  }
+
+  private canAccept(def: QuestDef): boolean {
+    return this.stateOf(def.id) === 'available' && !this.lowLevel(def);
+  }
+
+  private order(a: QuestDef, b: QuestDef): number {
+    return KIND_ORDER[a.kind] - KIND_ORDER[b.kind] || a.level - b.level || this.defs.indexOf(a) - this.defs.indexOf(b);
+  }
+
+  // ------------------------------------------------------------ views
+
+  view(id: string): QuestView | undefined {
+    const def = this.byId.get(id);
+    if (!def) return undefined;
+    const st = this.stateOf(id);
+    const e = this.save[id];
+    const n = def.objectives.length;
+    const current = st === 'done' || st === 'ready' ? n : st === 'active' ? Math.min(e!.objective, n) : 0;
+    const objectives: ObjectiveView[] = def.objectives.map((o, i) => {
+      const need = objectiveNeed(o);
+      const done = i < current;
+      const v: ObjectiveView = { text: o.text, done };
+      if (need > 1) {
+        v.need = need;
+        v.count = done ? need : i === current && st === 'active' ? Math.min(need, e!.count) : 0;
+      }
+      return v;
+    });
+    return {
+      id: def.id,
+      name: def.name,
+      kind: def.kind,
+      level: def.level,
+      state: st,
+      giver: def.giver,
+      turnIn: def.turnIn,
+      summary: def.summary,
+      objectives,
+      current,
+      rewards: {
+        xp: def.rewards.xp,
+        money: def.rewards.money,
+        items: (def.rewards.items ?? []).map((x) => ({ ...x })),
+        choice: [...(def.rewards.choice ?? [])],
+      },
+    };
+  }
+
+  list(state: QuestState): QuestView[] {
+    return this.defs
+      .filter((d) => this.stateOf(d.id) === state)
+      .sort((a, b) => this.order(a, b))
+      .map((d) => this.view(d.id)!);
+  }
+
+  /** Active and ready quests: main first, then most recently accepted. */
+  private open(): QuestDef[] {
+    const ids = Object.keys(this.save).filter((id) => this.byId.has(id) && this.save[id]!.state !== 'done');
+    const recent = ids.reverse().map((id) => this.byId.get(id)!);
+    return [...recent.filter((d) => d.kind === 'main'), ...recent.filter((d) => d.kind !== 'main')];
+  }
+
+  tracked(): QuestView[] {
+    return this.open()
+      .slice(0, 3)
+      .map((d) => this.view(d.id)!);
+  }
+
+  board(): QuestView[] {
+    return this.defs
+      .filter((d) => d.giver === BOARD)
+      .filter((d) => {
+        const s = this.stateOf(d.id);
+        return s !== 'locked' && s !== 'done';
+      })
+      .sort((a, b) => a.level - b.level)
+      .map((d) => this.view(d.id)!);
+  }
+
+  marker(npcId: string): QuestMarker {
+    let available = false;
+    let active = false;
+    let low = false;
+    for (const d of this.defs) {
+      const st = this.stateOf(d.id);
+      if (st === 'ready' && d.turnIn === npcId) return 'ready';
+      if (st === 'active' && this.talkTarget(d) === npcId) return 'ready';
+      if (st === 'available' && d.giver === npcId) {
+        if (this.lowLevel(d)) low = true;
+        else available = true;
+      }
+      if (st === 'active' && (d.turnIn === npcId || d.giver === npcId)) active = true;
+    }
+    if (available) return 'available';
+    if (active) return 'active';
+    if (low) return 'low';
+    return 'none';
+  }
+
+  private talkTarget(def: QuestDef): string | undefined {
+    const e = this.save[def.id];
+    const o = e && e.state === 'active' ? def.objectives[e.objective] : undefined;
+    return o?.type === 'talk' ? o.npc : undefined;
+  }
+
+  // ------------------------------------------------------------ conversation
+
+  talk(npcId: string): Conversation {
+    const npc = getNpc(npcId);
+    const conv: Conversation = { npc: npcId, lines: [], offers: [], turnIns: [] };
+    if (npc?.shop) conv.shop = npc.shop;
+
+    // 1. Hand-ins.
+    const ready = this.defs.filter((d) => d.turnIn === npcId && this.stateOf(d.id) === 'ready').sort((a, b) => this.order(a, b));
+    if (ready.length) {
+      for (const d of ready) conv.lines.push(...d.complete);
+      conv.turnIns = ready.map((d) => this.view(d.id)!);
+      this.owedBeats.delete(npcId);
+      return conv;
+    }
+
+    // 2. In progress: this NPC's beat of each quest they are part of (a talk target first).
+    const owed = this.owedBeats.get(npcId);
+    this.owedBeats.delete(npcId);
+    const involved = this.open()
+      .filter((d) => this.stateOf(d.id) === 'active')
+      .filter((d) => owed?.has(d.id) || this.talkTarget(d) === npcId || d.giver === npcId || d.turnIn === npcId)
+      .sort((a, b) => {
+        const ta = owed?.has(a.id) || this.talkTarget(a) === npcId ? 0 : 1;
+        const tb = owed?.has(b.id) || this.talkTarget(b) === npcId ? 0 : 1;
+        return ta - tb || this.order(a, b);
+      });
+    for (const d of involved) {
+      const beat = beatOf(d.progress, npcId);
+      if (beat.length) {
+        conv.lines.push(...beat);
+        break;
+      }
+    }
+    if (conv.lines.length) return conv;
+
+    // 3. Offers: the best quest speaks; every acceptable one is offered.
+    const offers = this.defs.filter((d) => d.giver === npcId && this.canAccept(d)).sort((a, b) => this.order(a, b));
+    if (offers.length) {
+      conv.lines.push(...offers[0]!.offer);
+      conv.offers = offers.map((d) => this.view(d.id)!);
+      return conv;
+    }
+
+    // 4. Small talk.
+    if (npc && npc.idle.length) {
+      const i = Math.floor(this.rng() * npc.idle.length) % npc.idle.length;
+      conv.lines.push({ who: npcId, text: npc.idle[i]! });
+    }
+    return conv;
+  }
+
+  // ------------------------------------------------------------ accept / turn in / abandon
+
+  accept(id: string): boolean {
+    const def = this.byId.get(id);
+    if (!def || !this.canAccept(def)) return false;
+    this.start(def);
+    return true;
+  }
+
+  private start(def: QuestDef): void {
+    delete this.save[def.id];
+    this.save[def.id] = { state: 'active', objective: 0, count: 0 };
+    this.bump();
+    bus.emit('quest:accepted', { questId: def.id });
+    bus.emit('toast', { text: `New quest: ${def.name}`, kind: 'quest' });
+    bus.emit('banner', { title: def.name, sub: def.kind === 'main' ? 'Main quest accepted' : def.kind === 'bounty' ? 'Bounty taken' : 'Quest accepted' });
+    this.scripts(def.onAccept);
+    this.settle(def.id);
+  }
+
+  turnIn(id: string, choice?: string): boolean {
+    const def = this.byId.get(id);
+    if (!def || this.stateOf(id) !== 'ready') return false;
+    return this.complete(def, choice);
+  }
+
+  /** Pay out and close a ready quest. `auto` hand-ins never wait on bag space (what does not fit is lost). */
+  private complete(def: QuestDef, choice?: string, auto = false): boolean {
+    // Room for the rewards, counting the slots the quest items free up.
+    const handIns = def.objectives.filter((o): o is Extract<ObjectiveDef, { type: 'collect' }> => o.type === 'collect' && getItem(o.item)?.kind === 'quest');
+    const choices = def.rewards.choice ?? [];
+    const picked = choices.length ? (choice && choices.includes(choice) ? choice : choices[0]!) : undefined;
+    const gifts = [...(def.rewards.items ?? []), ...(picked ? [{ id: picked, count: 1 }] : [])];
+    const freed = handIns.filter((o) => this.state.inv.count(o.item) <= o.count && this.state.inv.count(o.item) > 0).length;
+    const needSlots = gifts.filter((g) => this.state.inv.spaceFor(g.id) < g.count).length;
+    if (!auto && needSlots > this.state.inv.free + freed) {
+      bus.emit('toast', { text: 'Make room in your saddlebags first.', kind: 'warn' });
+      return false;
+    }
+
+    for (const o of handIns) {
+      const n = Math.min(o.count, this.state.inv.count(o.item));
+      if (n > 0) this.state.takeItem(o.item, n);
+    }
+    this.save[def.id] = { state: 'done', objective: def.objectives.length, count: 0 };
+    this.bump();
+    if (def.rewards.xp > 0) this.state.gainXp(def.rewards.xp);
+    if (def.rewards.money > 0) this.state.addMoney(def.rewards.money);
+    for (const g of gifts) {
+      if (this.state.giveItem(g.id, g.count) > 0) bus.emit('toast', { text: 'Saddlebags full: a reward was left behind.', kind: 'warn' });
+    }
+
+    bus.emit('quest:completed', { questId: def.id });
+    if (def.kind === 'bounty') bus.emit('bounty:claimed', { bountyId: def.id });
+    bus.emit('toast', { text: `Quest complete: ${def.name}`, kind: 'quest' });
+    bus.emit('banner', { title: def.name, sub: def.kind === 'bounty' ? 'Bounty claimed' : 'Quest complete' });
+    this.scripts(def.onComplete);
+    this.autoAccept();
+    return true;
+  }
+
+  abandon(id: string): boolean {
+    const def = this.byId.get(id);
+    const st = this.stateOf(id);
+    if (!def || (st !== 'active' && st !== 'ready') || def.giver === 'auto') return false;
+    delete this.save[id];
+    // Hand back the quest items it gave out.
+    for (const key of def.onAccept ?? []) {
+      const s = splitKey(key);
+      if (s?.[0] !== 'give') continue;
+      const [item, n] = itemArg(s[1]);
+      if (getItem(item)?.kind === 'quest') this.state.takeItem(item, Math.min(n, this.state.inv.count(item)));
+    }
+    this.bump();
+    bus.emit('toast', { text: `Abandoned: ${def.name}`, kind: 'quest' });
+    return true;
+  }
+
+  /** Accept every unlocked quest whose giver is 'auto'. */
+  private autoAccept(): void {
+    for (const d of this.defs) if (d.giver === 'auto' && this.canAccept(d)) this.start(d);
+  }
+
+  private scripts(keys: string[] | undefined): void {
+    for (const key of keys ?? []) {
+      const s = splitKey(key);
+      if (s) {
+        const [op, arg] = s;
+        if (op === 'give') {
+          const [item, n] = itemArg(arg);
+          this.state.giveItem(item, n);
+        } else if (op === 'take') {
+          const [item, n] = itemArg(arg);
+          const have = this.state.inv.count(item);
+          if (have > 0) this.state.takeItem(item, Math.min(n, have));
+        } else if (op === 'flag') {
+          const eq = arg.indexOf('=');
+          if (eq < 0) this.state.setFlag(arg, 1);
+          else {
+            const v = arg.slice(eq + 1);
+            this.state.setFlag(arg.slice(0, eq), v !== '' && !Number.isNaN(Number(v)) ? Number(v) : v);
+          }
+        } else if (op === 'accept') {
+          const q = this.byId.get(arg);
+          if (q && this.stateOf(arg) === 'available') this.start(q);
+        }
+      }
+      bus.emit('script', { key });
+    }
+  }
+
+  // ------------------------------------------------------------ progress
+
+  private current(id: string): { def: QuestDef; e: Entry; o: ObjectiveDef } | null {
+    const def = this.byId.get(id);
+    const e = this.save[id];
+    if (!def || !e || e.state !== 'active') return null;
+    const o = def.objectives[e.objective];
+    return o ? { def, e, o } : null;
+  }
+
+  private activeIds(): string[] {
+    return Object.keys(this.save).filter((id) => this.save[id]!.state === 'active' && this.byId.has(id));
+  }
+
+  /** Add progress to the current objective; completes it when full. */
+  private progress(id: string, add: number, absolute = false): void {
+    const c = this.current(id);
+    if (!c) return;
+    const need = objectiveNeed(c.o);
+    const next = Math.max(0, Math.min(need, absolute ? add : c.e.count + add));
+    if (next === c.e.count && next < need) return;
+    c.e.count = next;
+    this.bump();
+    if (need > 1) bus.emit('quest:progress', { questId: id, objective: c.e.objective, count: next, need });
+    if (next >= need) this.advance(id);
+  }
+
+  private advance(id: string): void {
+    const c = this.current(id);
+    if (!c) return;
+    const done = c.e.objective;
+    c.e.objective++;
+    c.e.count = 0;
+    this.bump();
+    bus.emit('quest:objective', { questId: id, objective: done });
+    if (c.e.objective < c.def.objectives.length) bus.emit('toast', { text: `${c.def.name}: ${c.o.text}`, kind: 'quest' });
+    this.settle(id);
+  }
+
+  /** Complete whatever the current objective already satisfies; mark ready at the end. */
+  private settle(id: string): void {
+    for (let guard = 0; guard < 64; guard++) {
+      const def = this.byId.get(id);
+      const e = this.save[id];
+      if (!def || !e || e.state !== 'active') return;
+      if (e.objective >= def.objectives.length) {
+        e.objective = def.objectives.length;
+        e.count = 0;
+        e.state = 'ready';
+        this.bump();
+        if (def.turnIn === 'auto') {
+          this.complete(def, undefined, true);
+        } else {
+          const who = def.turnIn === BOARD ? 'the bounty board' : getNpc(def.turnIn)?.name ?? def.turnIn;
+          bus.emit('toast', { text: `${def.name}: return to ${who}`, kind: 'quest' });
+        }
+        return;
+      }
+      const o = def.objectives[e.objective]!;
+      if (o.type === 'collect') {
+        const have = Math.min(o.count, this.state.inv.count(o.item));
+        if (have !== e.count) {
+          e.count = have;
+          this.bump();
+        }
+        if (have < o.count) return;
+      } else if (o.type === 'reach') {
+        if (!this.lastPos || !this.near(o.poi, o.radius, this.lastPos)) return;
+      } else {
+        return;
+      }
+      const before = e.objective;
+      e.objective++;
+      e.count = 0;
+      this.bump();
+      bus.emit('quest:objective', { questId: id, objective: before });
+    }
+  }
+
+  private near(poiId: string, radius: number | undefined, pos: V3): boolean {
+    const p = POI_BY_ID.get(poiId);
+    if (!p) return false;
+    const r = radius ?? REACH_RADIUS;
+    if ((pos.x - p.x) ** 2 + (pos.z - p.z) ** 2 > r * r) return false;
+    return p.y === undefined || Math.abs(pos.y - p.y) <= REACH_HEIGHT;
+  }
+
+  /** Did a kill at `pos` happen in `region`? The world's resolver decides if set; else the region the player last entered or the kill's nearest POI may vouch for it. */
+  private inRegion(pos: V3, region: string): boolean {
+    if (this.regionAt) return this.regionAt(pos) === region;
+    return this.region === region || nearestPoi(pos)?.region === region;
+  }
+
+  private onKill(defId: string, pos: V3): void {
+    for (const id of this.activeIds()) {
+      const c = this.current(id);
+      if (c?.o.type !== 'kill' || !enemyMatches(c.o.enemy, defId)) continue;
+      if (c.o.region && !this.inRegion(pos, c.o.region)) continue;
+      this.progress(id, 1);
+    }
+  }
+
+  private onItems(itemId: string): void {
+    for (const id of this.activeIds()) {
+      const c = this.current(id);
+      if (c?.o.type !== 'collect' || c.o.item !== itemId) continue;
+      this.progress(id, this.state.inv.count(itemId), true);
+    }
+  }
+
+  private onTalked(npcId: string): void {
+    for (const id of this.activeIds()) {
+      const c = this.current(id);
+      if (c?.o.type !== 'talk' || c.o.npc !== npcId) continue;
+      let set = this.owedBeats.get(npcId);
+      if (!set) this.owedBeats.set(npcId, (set = new Set()));
+      set.add(id);
+      this.advance(id);
+    }
+  }
+
+  private onInteract(target: string): void {
+    for (const id of this.activeIds()) {
+      const c = this.current(id);
+      if (c?.o.type === 'interact' && c.o.id === target) this.advance(id);
+    }
+  }
+
+  private onPlace(placeId: string): void {
+    for (const id of this.activeIds()) {
+      const c = this.current(id);
+      if (c?.o.type === 'reach' && c.o.poi === placeId) this.advance(id);
+    }
+  }
+
+  private onEvent(event: string, payload: Record<string, unknown> | undefined): void {
+    const p = payload ?? {};
+    // A lost duel or a failed happening does not count.
+    if (p.won === false || p.success === false) return;
+    for (const id of this.activeIds()) {
+      const c = this.current(id);
+      if (c?.o.type !== 'event' || c.o.event !== event) continue;
+      const key = c.o.key;
+      if (key !== undefined && !KEY_FIELDS.some((f) => p[f] === key)) continue;
+      this.progress(id, 1);
+    }
+  }
+
+  update(_dt: number, playerPos: V3): void {
+    this.lastPos = { x: playerPos.x, y: playerPos.y, z: playerPos.z };
+    for (const id of this.activeIds()) {
+      const c = this.current(id);
+      if (c?.o.type === 'reach' && this.near(c.o.poi, c.o.radius, playerPos)) this.advance(id);
+    }
+  }
+
+  // ------------------------------------------------------------ map
+
+  waypoints(): Waypoint[] {
+    const out: Waypoint[] = [];
+    const open = this.open().slice(0, 3);
+    for (const def of open) {
+      const wp = this.waypointFor(def);
+      if (wp) out.push(wp);
+    }
+    // No main quest in hand: point at whoever gives the next one.
+    if (!open.some((d) => d.kind === 'main')) {
+      const next = this.defs.filter((d) => d.kind === 'main' && this.stateOf(d.id) === 'available').sort((a, b) => this.order(a, b))[0];
+      const npc = next ? getNpc(next.giver) : undefined;
+      const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
+      if (next && npc && p) out.unshift(at(next.id, `${next.name}: see ${npc.name}`, p, { npc: npc.id }));
+    }
+    return out;
+  }
+
+  private waypointFor(def: QuestDef): Waypoint | undefined {
+    const e = this.save[def.id]!;
+    if (e.state === 'ready') {
+      if (def.turnIn === BOARD) {
+        const p = POI_BY_ID.get(BOARD_POI);
+        return p ? at(def.id, `${def.name}: claim at the bounty board`, p) : undefined;
+      }
+      const npc = getNpc(def.turnIn);
+      const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
+      return npc && p ? at(def.id, `${def.name}: return to ${npc.name}`, p, { npc: npc.id }) : undefined;
+    }
+    const o = def.objectives[e.objective];
+    if (!o) return undefined;
+    switch (o.type) {
+      case 'reach': {
+        const p = POI_BY_ID.get(o.poi);
+        return p ? at(def.id, o.text, p) : undefined;
+      }
+      case 'talk': {
+        const npc = getNpc(o.npc);
+        const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
+        return npc && p ? at(def.id, o.text, p, { npc: npc.id }) : undefined;
+      }
+      case 'kill': {
+        const p = (o.where ? POI_BY_ID.get(o.where) : undefined) ?? (o.region ? regionPoi(o.region) : undefined);
+        return p ? at(def.id, o.text, p) : undefined;
+      }
+      default: {
+        const p = o.where ? POI_BY_ID.get(o.where) : undefined;
+        return p ? at(def.id, o.text, p) : undefined;
+      }
+    }
+  }
+
+  /** Quest items the world should place right now: current 'collect' objectives of items no loot table drops. */
+  pickups(): QuestPickup[] {
+    const out: QuestPickup[] = [];
+    for (const id of this.activeIds()) {
+      const c = this.current(id);
+      if (c?.o.type === 'collect' && c.o.where && !DROPPED.has(c.o.item)) {
+        out.push({ questId: id, item: c.o.item, count: c.o.count - c.e.count, poi: c.o.where });
+      }
+    }
+    return out;
+  }
+
+  /** Index of the current objective of an active quest (-1 otherwise); for world scripts. */
+  objectiveIndex(id: string): number {
+    const e = this.save[id];
+    return e && e.state === 'active' ? e.objective : -1;
+  }
+}
+
+function at(questId: string, label: string, p: Poi, o: { npc?: string } = {}): Waypoint {
+  const wp: Waypoint = { questId, label, x: p.x, z: p.z, poi: p.id };
+  if (p.y !== undefined) wp.y = p.y;
+  if (o.npc) wp.npc = o.npc;
+  return wp;
+}
+
+/**
+ * The lines an NPC says from a quest's `progress` list: progress is split
+ * into beats at each change of (non-player) speaker; an NPC says every beat
+ * they speak in, with the player's replies inside it.
+ */
+export function beatOf(lines: DialogLine[], npcId: string): DialogLine[] {
+  const out: DialogLine[] = [];
+  let speaker: string | null = null;
+  for (const l of lines) {
+    if (l.who !== 'player') speaker = l.who;
+    if (speaker === npcId) out.push(l);
+  }
+  return out;
+}

@@ -1,0 +1,513 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { bus, type GameEvents, type V3 } from '../../core/events';
+import type { QuestDef, SaveData } from '../defs';
+import { getNpc } from '../data';
+import { QUESTS } from '../data/quests';
+import { poi } from '../../world/pois';
+import { newGame, PlayerState } from '../rules/player-state';
+import { totalXpAt } from '../rules/leveling';
+import { QuestLog } from './questlog';
+
+// ------------------------------------------------------------------ helpers
+
+const seen: { type: string; payload: unknown }[] = [];
+const watched: (keyof GameEvents)[] = ['quest:accepted', 'quest:progress', 'quest:objective', 'quest:completed', 'bounty:claimed', 'script', 'toast', 'banner'];
+
+beforeEach(() => {
+  bus.clear();
+  seen.length = 0;
+  for (const t of watched) bus.on(t, (p) => seen.push({ type: t, payload: p }));
+});
+afterEach(() => bus.clear());
+
+const emitted = (type: string) => seen.filter((s) => s.type === type).map((s) => s.payload as Record<string, unknown>);
+
+function at(poiId: string): V3 {
+  const p = poi(poiId);
+  return { x: p.x, y: p.y ?? 250, z: p.z };
+}
+
+function kill(defId: string, pos: V3 = { x: 0, y: 0, z: 0 }) {
+  bus.emit('enemy:killed', { uid: 1, defId, level: 1, pos, rare: false, elite: false, boss: false });
+}
+
+function stateAt(level: number, save: SaveData = newGame()): PlayerState {
+  save.level = level;
+  return new PlayerState(save);
+}
+
+const base = (o: Partial<QuestDef> & { id: string }): QuestDef => ({
+  name: o.id,
+  kind: 'side',
+  level: 1,
+  requires: [],
+  giver: 'larkin',
+  turnIn: 'larkin',
+  summary: 'A test quest for the engine.',
+  offer: [{ who: 'larkin', text: `offer ${o.id}` }],
+  progress: [{ who: 'larkin', text: `progress ${o.id}` }],
+  complete: [{ who: 'larkin', text: `complete ${o.id}` }],
+  objectives: [{ type: 'talk', npc: 'fitch', text: 'Talk to Fitch' }],
+  rewards: { xp: 10, money: 5 },
+  ...o,
+});
+
+// ------------------------------------------------------------------ engine
+
+describe('QuestLog states and markers', () => {
+  it('derives locked / available / low and gates accept on level', () => {
+    const defs = [base({ id: 'a' }), base({ id: 'b', requires: ['a'] }), base({ id: 'c', level: 5, kind: 'main' })];
+    const log = new QuestLog(stateAt(1), defs);
+    expect(log.view('a')!.state).toBe('available');
+    expect(log.view('b')!.state).toBe('locked');
+    expect(log.view('c')!.state).toBe('available');
+    expect(log.accept('b')).toBe(false);
+    expect(log.accept('c')).toBe(false); // too low
+    expect(log.marker('larkin')).toBe('available');
+    expect(log.accept('a')).toBe(true);
+    expect(log.view('a')!.state).toBe('active');
+    expect(log.marker('larkin')).toBe('active');
+    expect(log.marker('fitch')).toBe('ready'); // talk target
+    expect(log.marker('odalys')).toBe('none');
+  });
+
+  it("shows a grey '!' for a quest above the player's level, yellow once levelled", () => {
+    const st = stateAt(1);
+    const log = new QuestLog(st, [base({ id: 'c', level: 2 })]);
+    expect(log.marker('larkin')).toBe('low');
+    const r = log.revision;
+    st.gainXp(1000);
+    expect(log.revision).toBeGreaterThan(r);
+    expect(log.marker('larkin')).toBe('available');
+  });
+
+  it('auto-accepts quests given by "auto" and refuses to abandon them', () => {
+    const log = new QuestLog(stateAt(1), [base({ id: 'start', giver: 'auto' })]);
+    expect(log.view('start')!.state).toBe('active');
+    expect(emitted('quest:accepted')).toEqual([{ questId: 'start' }]);
+    expect(log.abandon('start')).toBe(false);
+  });
+});
+
+describe('objectives', () => {
+  it('counts kills with lists, prefix wildcards and regions', () => {
+    const st = stateAt(1);
+    const def = base({
+      id: 'k',
+      objectives: [
+        { type: 'kill', enemy: ['coyote', 'ghost_coyote'], count: 2, text: 'Coyotes' },
+        { type: 'kill', enemy: 'tin_*', count: 2, text: 'Tin', region: 'lazy_k' },
+      ],
+    });
+    const log = new QuestLog(st, [def]);
+    log.accept('k');
+    kill('rattler');
+    expect(log.view('k')!.objectives[0]!.count).toBe(0);
+    kill('coyote');
+    kill('ghost_coyote');
+    expect(log.view('k')!.current).toBe(1);
+    expect(emitted('quest:progress')).toContainEqual({ questId: 'k', objective: 0, count: 2, need: 2 });
+    // Region by the kill's nearest POI...
+    kill('tin_gunhand', at('brasscap'));
+    expect(log.view('k')!.objectives[1]!.count).toBe(0);
+    kill('tin_gunhand', at('lazy_k'));
+    expect(log.view('k')!.objectives[1]!.count).toBe(1);
+    // ...or by the region the player last entered.
+    bus.emit('region:entered', { regionId: 'lazy_k' });
+    kill('tin_sergeant', at('brasscap'));
+    expect(log.view('k')!.state).toBe('ready');
+  });
+
+  it('honours a regionAt resolver when given', () => {
+    const log = new QuestLog(stateAt(1), [base({ id: 'k', objectives: [{ type: 'kill', enemy: 'coyote', count: 1, text: 'x', region: 'needles' }] })]);
+    log.regionAt = (p) => (p.x === 0 ? 'stage_road' : 'needles');
+    log.accept('k');
+    bus.emit('region:entered', { regionId: 'needles' });
+    kill('coyote', { x: 0, y: 0, z: 0 });
+    expect(log.view('k')!.state).toBe('active');
+    kill('coyote', at('brasscap'));
+    expect(log.view('k')!.state).toBe('ready');
+  });
+
+  it('counts items already in the bags and items gained later', () => {
+    const st = stateAt(1);
+    st.giveItem('coyote_pelt', 2);
+    const def = base({
+      id: 'c',
+      objectives: [
+        { type: 'talk', npc: 'fitch', text: 'Talk' },
+        { type: 'collect', item: 'coyote_pelt', count: 3, text: 'Pelts' },
+      ],
+    });
+    const log = new QuestLog(st, [def]);
+    log.accept('c');
+    bus.emit('npc:talked', { npcId: 'fitch' });
+    expect(log.view('c')!.objectives[1]).toMatchObject({ count: 2, need: 3, done: false });
+    st.takeItem('coyote_pelt', 1);
+    expect(log.view('c')!.objectives[1]!.count).toBe(1);
+    st.giveItem('coyote_pelt', 2);
+    expect(log.view('c')!.state).toBe('ready');
+  });
+
+  it('completes reach objectives by position (2D radius, vertical band) and by region / poi events', () => {
+    const def = base({
+      id: 'r',
+      objectives: [
+        { type: 'reach', poi: 'mission', text: 'Bell tower' },
+        { type: 'reach', poi: 'perdition', text: 'Perdition' },
+        { type: 'reach', poi: 'needles', text: 'Needles' },
+      ],
+    });
+    const log = new QuestLog(stateAt(1), [def]);
+    log.accept('r');
+    const m = poi('mission');
+    log.update(0.1, { x: m.x + 5, y: m.y! - 40, z: m.z }); // right place, wrong height
+    expect(log.view('r')!.current).toBe(0);
+    log.update(0.1, { x: m.x + 13, y: m.y!, z: m.z }); // just outside
+    expect(log.view('r')!.current).toBe(0);
+    log.update(0.1, { x: m.x + 8, y: m.y! + 10, z: m.z + 8 });
+    expect(log.view('r')!.current).toBe(1);
+    bus.emit('region:entered', { regionId: 'perdition' });
+    expect(log.view('r')!.current).toBe(2);
+    bus.emit('poi:discovered', { poiId: 'needles' });
+    expect(log.view('r')!.state).toBe('ready');
+  });
+
+  it('matches event objectives by key across payload fields and ignores losses', () => {
+    const def = base({
+      id: 'e',
+      objectives: [
+        { type: 'event', event: 'duel:finished', key: 'act_duel_x', text: 'Duel' },
+        { type: 'event', event: 'script', key: 'lariat:post', count: 2, text: 'Posts' },
+        { type: 'event', event: 'train:captured', text: 'Train' },
+      ],
+    });
+    const log = new QuestLog(stateAt(1), [def]);
+    log.accept('e');
+    bus.emit('duel:finished', { duelId: 'act_duel_x', won: false, reaction: 0.3 });
+    bus.emit('duel:finished', { duelId: 'act_duel_y', won: true, reaction: 0.3 });
+    expect(log.view('e')!.current).toBe(0);
+    bus.emit('duel:finished', { duelId: 'act_duel_x', won: true, reaction: 0.2 });
+    expect(log.view('e')!.current).toBe(1);
+    bus.emit('script', { key: 'lariat:post' });
+    bus.emit('script', { key: 'other' });
+    expect(log.view('e')!.objectives[1]!.count).toBe(1);
+    bus.emit('script', { key: 'lariat:post' });
+    bus.emit('train:captured', {});
+    expect(log.view('e')!.state).toBe('ready');
+  });
+
+  it('only advances the current objective, in order', () => {
+    const def = base({
+      id: 'o',
+      objectives: [
+        { type: 'interact', id: 'gate', text: 'Gate' },
+        { type: 'talk', npc: 'fitch', text: 'Fitch' },
+      ],
+    });
+    const log = new QuestLog(stateAt(1), [def]);
+    log.accept('o');
+    bus.emit('npc:talked', { npcId: 'fitch' });
+    expect(log.view('o')!.current).toBe(0);
+    bus.emit('interact', { id: 'gate', kind: 'door' });
+    expect(emitted('quest:objective')).toEqual([{ questId: 'o', objective: 0 }]);
+    bus.emit('npc:talked', { npcId: 'fitch' });
+    expect(log.view('o')!.state).toBe('ready');
+    expect(log.view('o')!.current).toBe(2);
+    expect(log.view('o')!.objectives.every((x) => x.done)).toBe(true);
+  });
+});
+
+describe('turn-in, rewards and scripts', () => {
+  it('takes quest items, pays xp, money and the chosen item, then runs onComplete', () => {
+    const st = stateAt(1);
+    const def = base({
+      id: 't',
+      objectives: [{ type: 'collect', item: 'mission_key', count: 1, text: 'Key' }],
+      rewards: { xp: 100, money: 20, items: [{ id: 'tonic', count: 2 }], choice: ['rev_navy', 'lever_brass'] },
+      onAccept: ['give:mission_key', 'flag:opened=gate', 'world:thing'],
+      onComplete: ['done:thing', 'take:tonic:1'],
+    });
+    const log = new QuestLog(st, [def]);
+    const money = st.money;
+    log.accept('t');
+    expect(st.getFlag('opened')).toBe('gate');
+    expect(log.view('t')!.state).toBe('ready'); // the key from onAccept counts at once
+    expect(log.turnIn('t', 'lever_brass')).toBe(true);
+    expect(st.hasItem('mission_key')).toBe(false);
+    expect(st.inv.count('tonic')).toBe(1);
+    expect(st.inv.count('lever_brass')).toBe(1);
+    expect(st.inv.count('rev_navy')).toBe(0);
+    expect(st.money).toBe(money + 20);
+    expect(st.xp).toBe(100);
+    expect(log.view('t')!.state).toBe('done');
+    expect(emitted('quest:completed')).toEqual([{ questId: 't' }]);
+    const keys = emitted('script').map((s) => s.key);
+    expect(keys).toEqual(['give:mission_key', 'flag:opened=gate', 'world:thing', 'done:thing', 'take:tonic:1']);
+    // quest:completed goes out before the onComplete scripts.
+    const order = seen.map((s) => s.type);
+    expect(order.lastIndexOf('quest:completed')).toBeLessThan(order.lastIndexOf('script'));
+    expect(log.turnIn('t')).toBe(false);
+  });
+
+  it('defaults the choice to the first option', () => {
+    const st = stateAt(1);
+    const log = new QuestLog(st, [base({ id: 't', objectives: [{ type: 'interact', id: 'x', text: 'x' }], rewards: { xp: 1, money: 0, choice: ['rev_navy', 'lever_brass'] } })]);
+    log.accept('t');
+    bus.emit('interact', { id: 'x', kind: 'x' });
+    expect(log.turnIn('t', 'not_offered')).toBe(true);
+    expect(st.inv.count('rev_navy')).toBe(1);
+  });
+
+  it('refuses a hand-in when the bags cannot take the reward', () => {
+    const st = stateAt(1);
+    st.inv.capacity = st.inv.used;
+    const log = new QuestLog(st, [base({ id: 't', objectives: [{ type: 'interact', id: 'x', text: 'x' }], rewards: { xp: 1, money: 0, items: [{ id: 'lever_brass', count: 1 }] } })]);
+    log.accept('t');
+    bus.emit('interact', { id: 'x', kind: 'x' });
+    expect(log.turnIn('t')).toBe(false);
+    expect(emitted('toast').some((t) => t.kind === 'warn')).toBe(true);
+    st.inv.capacity += 1;
+    expect(log.turnIn('t')).toBe(true);
+  });
+
+  it('completes auto turn-ins at once and claims bounties', () => {
+    const st = stateAt(5);
+    const def = base({ id: 'b', kind: 'bounty', giver: 'board', turnIn: 'auto', objectives: [{ type: 'kill', enemy: 'elite_dandy_jim', count: 1, text: 'Jim' }] });
+    const log = new QuestLog(st, [def]);
+    expect(log.board().map((q) => q.id)).toEqual(['b']);
+    expect(log.marker('board')).toBe('available');
+    log.accept('b');
+    kill('elite_dandy_jim');
+    expect(log.view('b')!.state).toBe('done');
+    expect(emitted('bounty:claimed')).toEqual([{ bountyId: 'b' }]);
+    expect(log.board()).toEqual([]);
+  });
+
+  it('accept: script keys take another quest along regardless of level', () => {
+    const defs = [base({ id: 'main', kind: 'main', onAccept: ['accept:poster'] }), base({ id: 'poster', kind: 'bounty', giver: 'board', level: 9 })];
+    const log = new QuestLog(stateAt(1), defs);
+    log.accept('main');
+    expect(log.view('poster')!.state).toBe('active');
+  });
+
+  it('abandon forgets progress and hands back quest items it gave out', () => {
+    const st = stateAt(1);
+    const log = new QuestLog(st, [base({ id: 'q', onAccept: ['give:lift_key'] })]);
+    log.accept('q');
+    expect(st.hasItem('lift_key')).toBe(true);
+    expect(log.abandon('q')).toBe(true);
+    expect(st.hasItem('lift_key')).toBe(false);
+    expect(log.view('q')!.state).toBe('available');
+    expect(log.abandon('q')).toBe(false);
+  });
+});
+
+describe('conversations', () => {
+  it('turn-ins first, then progress beats, then offers (main first), then idle', () => {
+    const defs = [
+      base({ id: 'side1', level: 1, kind: 'side' }),
+      base({ id: 'main1', level: 1, kind: 'main', objectives: [{ type: 'interact', id: 'x', text: 'x' }] }),
+    ];
+    const log = new QuestLog(stateAt(1), defs);
+    log.rng = () => 0;
+    let c = log.talk('larkin');
+    expect(c.lines.map((l) => l.text)).toEqual(['offer main1']);
+    expect(c.offers.map((o) => o.id)).toEqual(['main1', 'side1']);
+    log.accept('main1');
+    c = log.talk('larkin');
+    expect(c.lines.map((l) => l.text)).toEqual(['progress main1']);
+    expect(c.offers).toEqual([]);
+    bus.emit('interact', { id: 'x', kind: 'x' });
+    c = log.talk('larkin');
+    expect(c.lines.map((l) => l.text)).toEqual(['complete main1']);
+    expect(c.turnIns.map((q) => q.id)).toEqual(['main1']);
+    log.turnIn('main1');
+    log.accept('side1');
+    bus.emit('npc:talked', { npcId: 'fitch' });
+    log.turnIn('side1');
+    c = log.talk('larkin');
+    expect(c.lines).toEqual([{ who: 'larkin', text: getNpc('larkin')!.idle[0] }]);
+    expect(log.talk('fitch').shop).toBe('shop_gunsmith');
+  });
+
+  it('gives each NPC their own beat of the progress lines, also right after npc:talked', () => {
+    const def = base({
+      id: 'beats',
+      objectives: [
+        { type: 'talk', npc: 'fitch', text: 'Fitch' },
+        { type: 'interact', id: 'x', text: 'x' },
+      ],
+      progress: [
+        { who: 'larkin', text: 'L1' },
+        { who: 'player', text: 'P1' },
+        { who: 'fitch', text: 'F1' },
+        { who: 'player', text: 'P2' },
+        { who: 'fitch', text: 'F2' },
+      ],
+    });
+    const log = new QuestLog(stateAt(1), [def]);
+    log.accept('beats');
+    expect(log.talk('larkin').lines.map((l) => l.text)).toEqual(['L1', 'P1']);
+    // Interaction system fires npc:talked before asking what to say.
+    bus.emit('npc:talked', { npcId: 'fitch' });
+    expect(log.talk('fitch').lines.map((l) => l.text)).toEqual(['F1', 'P2', 'F2']);
+    expect(log.talk('fitch').lines.map((l) => l.text)).not.toContain('F1');
+  });
+});
+
+describe('tracking and waypoints', () => {
+  it('tracks up to three: main first, then most recent', () => {
+    const defs = ['s1', 's2', 's3'].map((id) => base({ id })).concat(base({ id: 'm', kind: 'main' }));
+    const log = new QuestLog(stateAt(1), defs);
+    for (const id of ['s1', 's2', 'm', 's3']) log.accept(id);
+    expect(log.tracked().map((q) => q.id)).toEqual(['m', 's3', 's2']);
+    expect(log.list('active').map((q) => q.id)).toEqual(['m', 's1', 's2', 's3']);
+  });
+
+  it('points at the current objective, the turn-in NPC, or the next main quest giver', () => {
+    const def = base({
+      id: 'w',
+      kind: 'main',
+      objectives: [
+        { type: 'kill', enemy: 'coyote', count: 1, text: 'Coyote', region: 'stage_road' },
+        { type: 'interact', id: 'gate', text: 'Gate', where: 'mission_gate' },
+        { type: 'talk', npc: 'jubal', text: 'Jubal' },
+      ],
+    });
+    const next = base({ id: 'w2', kind: 'main', giver: 'wicks', requires: ['w'] });
+    const log = new QuestLog(stateAt(1), [def, next]);
+    expect(log.waypoints()[0]).toMatchObject({ questId: 'w', npc: 'larkin', poi: 'sheriff_office' });
+    log.accept('w');
+    expect(log.waypoints()).toEqual([{ questId: 'w', label: 'Coyote', x: 250, z: 8, poi: 'north_trailhead' }]);
+    kill('coyote', at('north_trailhead'));
+    expect(log.waypoints()[0]).toMatchObject({ poi: 'mission_gate', label: 'Gate' });
+    bus.emit('interact', { id: 'gate', kind: 'door' });
+    expect(log.waypoints()[0]).toMatchObject({ poi: 'perdition', npc: 'jubal', y: 123 });
+    bus.emit('npc:talked', { npcId: 'jubal' });
+    expect(log.waypoints()[0]).toMatchObject({ poi: 'sheriff_office', npc: 'larkin' });
+    log.turnIn('w');
+    expect(log.waypoints()[0]).toMatchObject({ questId: 'w2', npc: 'wicks' });
+  });
+
+  it('lists world pickups for collect objectives no loot table covers', () => {
+    const def = base({
+      id: 'p',
+      objectives: [
+        { type: 'collect', item: 'deacons_ledger', count: 1, text: 'Dropped by the Deacon', where: 'mission' },
+        { type: 'collect', item: 'mission_key', count: 1, text: 'Key', where: 'boot_hill' },
+      ],
+    });
+    const st = stateAt(1);
+    const log = new QuestLog(st, [def]);
+    log.accept('p');
+    expect(log.pickups()).toEqual([]);
+    st.giveItem('deacons_ledger');
+    expect(log.pickups()).toEqual([{ questId: 'p', item: 'mission_key', count: 1, poi: 'boot_hill' }]);
+  });
+});
+
+describe('save and reload', () => {
+  it('a QuestLog rebuilt from the saved data shows exactly the same thing', () => {
+    const st = new PlayerState(newGame());
+    const log = new QuestLog(st);
+    bus.emit('region:entered', { regionId: 'brasscap' });
+    bus.emit('npc:talked', { npcId: 'larkin' });
+    bus.emit('region:entered', { regionId: 'stage_road' });
+    kill('coyote', at('north_trailhead'));
+    kill('coyote', at('north_trailhead'));
+    st.gainXp(totalXpAt(6));
+    log.accept('sq_root_cellar');
+
+    const snapshot = (l: QuestLog) => ({
+      views: QUESTS.map((q) => l.view(q.id)),
+      tracked: l.tracked(),
+      waypoints: l.waypoints(),
+      board: l.board(),
+      markers: ['larkin', 'fitch', 'pruitt', 'wicks', 'board'].map((n) => l.marker(n)),
+    });
+    const before = snapshot(log);
+    const json = JSON.parse(JSON.stringify(st.save)) as SaveData;
+    log.dispose();
+    bus.clear();
+    const reloaded = new QuestLog(new PlayerState(json));
+    expect(snapshot(reloaded)).toEqual(before);
+    expect(reloaded.view('mq01')!.objectives[2]).toMatchObject({ count: 2, need: 6 });
+  });
+
+  it('dispose stops listening', () => {
+    const log = new QuestLog(stateAt(1), [base({ id: 'd', objectives: [{ type: 'interact', id: 'x', text: 'x' }] })]);
+    log.accept('d');
+    log.dispose();
+    bus.emit('interact', { id: 'x', kind: 'x' });
+    expect(log.view('d')!.state).toBe('active');
+  });
+});
+
+// ------------------------------------------------------------------ content playthrough
+
+describe('the whole catalogue plays through the engine', () => {
+  /** Do whatever the current objective asks, the way the world would report it. */
+  function satisfy(log: QuestLog, st: PlayerState, id: string): void {
+    const def = QUESTS.find((q) => q.id === id)!;
+    for (let guard = 0; guard < 50 && log.view(id)!.state === 'active'; guard++) {
+      const o = def.objectives[log.view(id)!.current]!;
+      switch (o.type) {
+        case 'kill': {
+          const enemy = (Array.isArray(o.enemy) ? o.enemy[0]! : o.enemy).replace('*', '');
+          if (o.region) bus.emit('region:entered', { regionId: o.region });
+          for (let i = 0; i < o.count; i++) kill(enemy, o.where ? at(o.where) : { x: 0, y: 0, z: 0 });
+          break;
+        }
+        case 'collect':
+          st.giveItem(o.item, o.count - st.inv.count(o.item));
+          break;
+        case 'talk':
+          bus.emit('npc:talked', { npcId: o.npc });
+          break;
+        case 'reach':
+          log.update(0.1, at(o.poi));
+          break;
+        case 'interact':
+          bus.emit('interact', { id: o.id, kind: 'quest' });
+          break;
+        case 'event':
+          for (let i = 0; i < (o.count ?? 1); i++) {
+            const k = o.key;
+            (bus.emit as (t: string, p: unknown) => void)(o.event, { key: k, id: k, duelId: k, activityId: k, kind: k, won: true, success: true, car: 0, score: 1, best: true, reaction: 0.2 });
+          }
+          break;
+      }
+    }
+  }
+
+  it('every quest can be accepted, finished and handed in, and the story ends at the Queen', () => {
+    const st = new PlayerState(newGame());
+    st.inv.capacity = 200;
+    const log = new QuestLog(st);
+    expect(log.view('mq01')!.state).toBe('active');
+    for (let round = 0; round < 200; round++) {
+      const open = QUESTS.filter((q) => {
+        const s = log.view(q.id)!.state;
+        return s === 'available' || s === 'active' || s === 'ready';
+      });
+      if (!open.length) break;
+      for (const q of open) {
+        if (st.level < q.level) st.gainXp(totalXpAt(q.level) - totalXpAt(st.level) - st.xp);
+        if (log.view(q.id)!.state === 'available') expect(log.accept(q.id), q.id).toBe(true);
+        satisfy(log, st, q.id);
+        if (log.view(q.id)!.state === 'ready') {
+          expect(log.talk(q.turnIn).turnIns.map((t) => t.id), q.id).toContain(q.id);
+          expect(log.turnIn(q.id), q.id).toBe(true);
+        }
+        expect(log.view(q.id)!.state, q.id).toBe('done');
+      }
+    }
+    expect(QUESTS.filter((q) => log.view(q.id)!.state !== 'done').map((q) => q.id)).toEqual([]);
+    expect(st.getFlag('queen_dead')).toBe(1);
+    expect(emitted('script').map((s) => s.key)).toContain('ending:roll');
+    // Quest items handed out or collected along the way are gone again.
+    const leftovers = st.save.bags.filter((b) => ['mission_key', 'lift_key', 'lift_token', 'hideout_map', 'lazy_k_deed', 'throttle_key', 'pump_valve', 'switch_key', 'engineers_spectacles'].includes(b.id));
+    expect(leftovers).toEqual([]);
+  });
+});
