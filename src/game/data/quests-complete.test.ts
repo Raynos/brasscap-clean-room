@@ -43,7 +43,6 @@ const GAPS: Readonly<Record<string, Gap>> = {
   'mq13 script queen:driven_off': { why: 'no Silver Queen chase system: nothing drives her off the cars or emits the script' },
   'mq13 kill boss_silver_queen': { why: 'the final boss is never spawned: needs the Queen chase on the high trestle (queen:hunt)' },
   'sq_old_thunder kill boss_old_thunder': { why: 'Old Thunder has a brain and loot but no spawn on the High Rim' },
-  'sq_needles_wire ride:ended zipline': { why: 'no zipline ride on the telegraph wire yet (game/zipline-logic.ts is being built); it must emit ride:ended { id: zipline }', wip: true },
   'act_handcar_intro activity:finished act_handcar': { why: 'act_handcar needs game.handcar, and there is no handcar system' },
 };
 

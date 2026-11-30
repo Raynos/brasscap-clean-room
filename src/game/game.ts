@@ -26,6 +26,7 @@ import { Carts } from './carts';
 import { Duels } from './duels';
 import { Ladders } from './ladders';
 import { Lariat } from './lariat';
+import { Ziplines } from './zipline';
 import { Mission } from './mission';
 import { Rides } from './rides';
 import { Train } from './train';
@@ -63,6 +64,7 @@ export class Game {
   mission!: Mission;
   ladders!: Ladders;
   lariat!: Lariat;
+  zipline!: Ziplines;
   /** Kessler's bay: called, ridden, leapt off onto the train. */
   horse!: Horse;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
@@ -196,6 +198,8 @@ export class Game {
     g.systems.push(g.ladders);
     g.lariat = new Lariat(g);
     g.systems.push(g.lariat);
+    g.zipline = new Ziplines(g);
+    g.systems.push(g.zipline);
     g.horse = new Horse(g);
     g.systems.push(g.horse);
     const feet = new THREE.Vector3();
