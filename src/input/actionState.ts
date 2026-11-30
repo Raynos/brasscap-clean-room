@@ -120,8 +120,10 @@ export class ActionState {
           s.repeatT += dt;
           if (s.repeatT >= interval) {
             pressed = true;
-            // At most one repeat per frame; don't build up a backlog.
-            s.repeatT = Math.min(s.repeatT - interval, interval);
+            // At most one repeat per frame; a hitch drops the backlog
+            // instead of machine-gunning it out over the next frames.
+            s.repeatT -= interval;
+            if (s.repeatT >= interval) s.repeatT = 0;
           }
         }
       } else {

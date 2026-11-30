@@ -130,7 +130,7 @@ export function padLookStep(
   return {
     dx: s.x * p.rateH * boost * dt,
     // Acceleration mostly matters for turning around; pitch gets a fraction.
-    dy: -s.y * p.rateV * (1 + (boost - 1) * 0.25) * dt,
+    dy: 0 - s.y * p.rateV * (1 + (boost - 1) * 0.25) * dt,
     fullTime,
   };
 }
