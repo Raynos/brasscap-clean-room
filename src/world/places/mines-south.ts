@@ -3324,6 +3324,172 @@ function plain(d: Dresser, id: string): void {
   }
 }
 
+// ====================================================================== the shaft stations
+
+type Spot = [x: number, z: number, yaw: number];
+
+/**
+ * What stands round a cage landing, clear of its plank collar: the tally board the shift hangs its
+ * tags on, a bench with the lunch pails, the powder box and a tub waiting for the cage.
+ * Every piece faces its own local +z; the tub stands along it.
+ */
+export function shaftStation(d: Dresser, id: string, at: { board: Spot; bench: Spot; powder: Spot; cart: Spot; full: boolean; seed: number }): void {
+  const c = chamber(id);
+  // everything stands on the level floor; where the rock has begun to rise behind, it buries the back feet
+  const gy = (_x: number, _z: number): number => c.floorY;
+  const { seed } = at;
+
+  // ---- the tally board: IN on the left, OUT on the right, a tag on a nail for every man below
+  {
+    const [x, z, yaw] = at.board;
+    d.place(
+      x,
+      z,
+      yaw,
+      (m) => {
+        for (const sx of [-1, 1]) m.box(sx * 1.0, 1.25, -0.06, 0.12, 2.5, 0.12, shade(TIM_D, 0.9 + 0.1 * sx), 0);
+        m.box(0, 1.55, 0, 2.1, 1.3, 0.05, 0x241c18, 0);
+        m.box(0, 2.24, 0, 2.2, 0.09, 0.09, TIM, 0);
+        m.box(0, 0.88, 0.04, 2.1, 0.06, 0.14, TIM, 0);
+        // the headings, painted: white for in, red for out, and the rule between
+        m.box(-0.52, 2.06, 0.03, 0.5, 0.1, 0.012, 0xd8ccb4, 0);
+        m.box(0.52, 2.06, 0.03, 0.5, 0.1, 0.012, 0xa82a20, 0);
+        m.box(0, 1.5, 0.03, 0.025, 1.18, 0.012, 0xd8ccb4, 0);
+        for (let r = 0; r < 4; r++) {
+          for (let k = 0; k < 4; k++) {
+            for (const side of [-1, 1]) {
+              const nx = side * (0.2 + k * 0.21);
+              const ny = 1.9 - r * 0.24;
+              m.box(nx, ny, 0.035, 0.018, 0.018, 0.03, IRON, 0.5);
+              // most of the shift is still down: tags on the IN side, a few gone home
+              const on = side < 0 ? R(seed + r * 4.1 + k * 1.7) < 0.7 : R(seed * 3 + r * 2.3 + k * 5.1) < 0.2;
+              if (on) m.cyl(nx, ny - 0.085, ny - 0.005, 0.05, 0.036, 0.036, 6, shade(BRASS, 0.8 + 0.4 * R(seed + r + k * 7)), 0.6);
+            }
+          }
+        }
+        // chalk on the ledge, the cage count chalked beside the tags in fives
+        m.box(-0.7, 0.93, 0.06, 0.1, 0.03, 0.03, 0xe8e4dc, 0);
+        for (let g = 0; g < 2; g++) {
+          for (let k = 0; k < 4; k++) m.box(-0.95 + k * 0.035, 1.12 + g * 0.2, 0.03, 0.01, 0.12, 0.01, 0xcfc8bc, 0);
+          m.push().translate(-0.9, 1.12 + g * 0.2, 0.031).rotate(0, 0, 1.0);
+          m.box(0, 0, 0, 0.01, 0.2, 0.01, 0xcfc8bc, 0);
+          m.pop();
+        }
+        // the shifter's lamp, out, on its hook, and his slicker
+        m.box(1.0, 1.7, 0.06, 0.04, 0.04, 0.12, IRON, 0.4);
+        hang(d, m, 1.0, 1.42, 0.12, 0, false);
+        m.box(-1.0, 1.45, 0.07, 0.3, 0.9, 0.1, 0x3a3424, 0);
+        m.box(-1.0, 1.95, 0.07, 0.36, 0.14, 0.12, 0x2e2a1c, 0);
+      },
+      gy(x, z),
+    );
+    d.solid(x, z, yaw, gy(x, z), 0, 1.2, -0.03, 1.1, 1.2, 0.12);
+  }
+
+  // ---- the bench where the shift waits on the cage, its dinner under it
+  {
+    const [x, z, yaw] = at.bench;
+    d.place(
+      x,
+      z,
+      yaw,
+      (m) => {
+        for (let k = 0; k < 2; k++) m.box(0, 0.46, -0.11 + k * 0.22, 2.3, 0.05, 0.2, shade(PLANK, 0.8 + 0.25 * R(seed + k)), 0);
+        for (const sx of [-0.95, 0, 0.95]) {
+          m.box(sx, 0.22, 0, 0.09, 0.44, 0.38, TIM_D, 0);
+          m.box(sx, 0.72, -0.2, 0.08, 0.56, 0.06, TIM_D, 0);
+        }
+        m.box(0, 0.9, -0.2, 2.3, 0.16, 0.04, shade(PLANK, 0.75), 0);
+        // dinner pails: the tall round kind, a cup for a lid and a wire bail
+        const pail = (px: number, py: number, pz: number, lean: number, k: number): void => {
+          m.push().translate(px, py, pz).rotate(0, k * 1.3, lean);
+          m.cyl(0, 0, 0.24, 0, 0.1, 0.1, 8, shade(TIN, 0.7 + 0.25 * R(seed + k * 3)), 0.6);
+          m.cyl(0, 0.24, 0.3, 0, 0.085, 0.07, 8, shade(TIN, 0.55), 0.6);
+          m.box(0, 0.12, 0.101, 0.2, 0.012, 0.012, IRON, 0.4);
+          for (const sx of [-1, 1]) m.rod([sx * 0.1, 0.2, 0], [sx * 0.06, 0.38, 0], 0.008, 0.008, 3, IRON, 0.4);
+          m.box(0, 0.38, 0, 0.12, 0.012, 0.012, IRON, 0.4);
+          m.pop();
+        };
+        pail(-0.7, 0.485, 0.02, 0, 0);
+        pail(-0.42, 0.485, -0.03, 0, 1);
+        pail(0.55, 0.485, 0.0, 0, 2);
+        pail(0.2, 0, 0.42, 0, 3);
+        pail(-0.25, 0.1, 0.52, Math.PI / 2, 4);
+        // a tin cup, a folded coat, somebody's cap
+        m.cyl(0.85, 0.485, 0.57, 0.05, 0.045, 0.04, 6, shade(TIN, 0.8), 0.6);
+        m.box(0.12, 0.53, -0.02, 0.4, 0.09, 0.3, 0x3a3424, 0);
+        m.cyl(0.12, 0.575, 0.65, -0.02, 0.11, 0.1, 7, 0x2a2622, 0);
+        // candle stubs stuck on the back rail
+        for (let k = 0; k < 3; k++) m.box(-0.8 + k * 0.7 + 0.2 * R(seed + k * 9), 1.02, -0.2, 0.03, 0.08 * (0.5 + R(k + seed)), 0.03, 0xe8dcc0, 0);
+      },
+      gy(x, z),
+    );
+    d.solid(x, z, yaw, gy(x, z), 0, 0.5, -0.05, 1.15, 0.5, 0.22);
+  }
+
+  // ---- the powder box: red, strapped, locked, chocked up off the wet, the fuse coiled on its lid
+  {
+    const [x, z, yaw] = at.powder;
+    d.place(
+      x,
+      z,
+      yaw,
+      (m) => {
+        for (const sx of [-1, 1]) m.box(sx * 0.32, 0.05, 0, 0.12, 0.1, 0.66, TIM_D, 0);
+        m.box(0, 0.36, 0, 1.0, 0.52, 0.6, 0x8a2a20, 0);
+        m.push().translate(0, 0.62, -0.3).rotate(0.14, 0, 0);
+        m.box(0, 0.03, 0.31, 1.06, 0.06, 0.66, 0x7a241c, 0);
+        m.pop();
+        for (const sx of [-1, 1]) {
+          m.box(sx * 0.32, 0.36, 0.305, 0.07, 0.54, 0.012, IRON, 0.5);
+          m.box(sx * 0.32, 0.36, -0.305, 0.07, 0.54, 0.012, IRON, 0.5);
+        }
+        m.box(0, 0.56, 0.31, 0.08, 0.14, 0.03, IRON, 0.5);
+        m.box(0, 0.47, 0.33, 0.07, 0.08, 0.03, BRASS, 0.6);
+        // the white diamond that means powder
+        m.push().translate(0, 0.33, 0.306).rotate(0, 0, Math.PI / 4);
+        m.box(0, 0, 0, 0.2, 0.2, 0.01, 0xe0d8c8, 0);
+        m.box(0, 0, 0.004, 0.11, 0.11, 0.01, 0x8a2a20, 0);
+        m.pop();
+        // fuse, and the wooden tamping stick laid across
+        for (let k = 0; k < 8; k++) {
+          const a0 = (k / 8) * Math.PI * 2;
+          const a1 = ((k + 1) / 8) * Math.PI * 2;
+          tube(m, [-0.22 + Math.cos(a0) * 0.14, 0.7 + 0.004 * k, -0.02 + Math.sin(a0) * 0.14], [-0.22 + Math.cos(a1) * 0.14, 0.7 + 0.004 * (k + 1), -0.02 + Math.sin(a1) * 0.14], 0.014, 0x2a2622);
+        }
+        m.rod([0.0, 0.7, 0.18], [0.5, 0.675, -0.2], 0.018, 0.018, 4, PLANK, 0);
+        // a keg of blasting powder beside it and the copper scoop
+        m.cyl(0.82, 0, 0.42, 0.05, 0.19, 0.19, 8, 0x4a3a28, 0);
+        for (const y of [0.07, 0.35]) m.cyl(0.82, y, y + 0.03, 0.05, 0.195, 0.195, 8, BRASS, 0.6);
+        m.cyl(0.82, 0.42, 0.44, 0.05, 0.03, 0.03, 5, 0x2a2622, 0);
+      },
+      gy(x, z),
+    );
+    d.solid(x, z, yaw, gy(x, z), 0.1, 0.35, 0, 0.75, 0.35, 0.36);
+  }
+
+  // ---- a tub waiting its turn on a stub of track, a sprag through the wheel
+  {
+    const [x, z, yaw] = at.cart;
+    d.place(
+      x,
+      z,
+      yaw,
+      (m) => {
+        for (const sx of [-1, 1]) m.box(sx * 0.3, 0.07, 0, 0.05, 0.07, 3.0, STEEL, 0.5);
+        for (let k = 0; k < 5; k++) m.box(0, 0.02, -1.3 + k * 0.65, 1.0, 0.06, 0.16, shade(0x3b2a20, 0.85 + 0.3 * R(seed + k * 2.1)), 0);
+        m.box(0, 0.2, 1.52, 0.9, 0.3, 0.14, TIM, 0);
+        oreCart(m, 0, 0.1, 0.15, 0, at.full);
+        m.rod([0.48, 0.1, -0.5], [0.12, 0.34, 0.05], 0.03, 0.03, 4, PLANK, 0);
+        m.box(0.62, 0.05, 0.9, 0.3, 0.1, 0.24, 0x5a4a3a, 0);
+        m.box(0.8, 0.04, 1.1, 0.2, 0.08, 0.16, 0x4a3c30, 0);
+      },
+      gy(x, z),
+    );
+    d.solid(x, z, yaw, gy(x, z), 0, 0.6, 0.15, 0.55, 0.6, 0.9);
+  }
+}
+
 export function buildMinesSouth(d: Dresser, keep: KeepOut[]): void {
   kinds(d);
   aditMouth(d, keep);
@@ -3333,4 +3499,6 @@ export function buildMinesSouth(d: Dresser, keep: KeepOut[]): void {
   deepFlooded(d);
   deepDen(d);
   motherLode(d);
+  // the 160 landing of the Hollis shaft: the board on the west wall, the bench at the south end
+  shaftStation(d, 'station_160', { board: [309.6, 438.6, Math.PI / 2], bench: [317.0, 445.0, Math.PI], powder: [321.5, 442.8, -2.3], cart: [313.3, 444.2, Math.PI / 2 + 0.12], full: true, seed: 3 });
 }

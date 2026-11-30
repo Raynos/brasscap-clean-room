@@ -7,7 +7,7 @@ import type { Dresser } from '../dress';
 import { chamber, galleryPath } from '../mines';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, crate } from '../props/town';
-import { bowlY, emit, flat, reach, roofY, rubble, sagLine, toolRack, tube } from './mines-south';
+import { bowlY, emit, flat, reach, roofY, rubble, sagLine, shaftStation, toolRack, tube } from './mines-south';
 import { chamberLamps, hang, oreCart } from './workings';
 
 type V3 = [number, number, number];
@@ -2654,4 +2654,7 @@ export function buildMinesNorth(d: Dresser, keep: KeepOut[]): void {
   sump(d);
   singingCave(d);
   drainMouth(d, keep, drainMain(d, 0.3));
+  // the two landings of Consolidated No. 1
+  shaftStation(d, 'station_120', { board: [193.4, 96.4, -Math.PI / 2], bench: [186.0, 103.4, Math.PI], powder: [191.4, 101.0, -2.4], cart: [186.3, 90.9, Math.PI / 2 - 0.08], full: true, seed: 1 });
+  shaftStation(d, 'station_60', { board: [178.6, 95.4, Math.PI / 2], bench: [187.4, 104.7, Math.PI], powder: [191.4, 92.4, -0.8], cart: [187.4, 90.4, Math.PI / 2 + 0.1], full: false, seed: 2 });
 }
