@@ -1,0 +1,2202 @@
+// Menu panels: saddlebags, character, journal, map, shop, dialogue and pause.
+// DOM + CSS only (panels.css). One sheet element is re-filled per panel; the
+// dialogue is a separate bottom sheet over the game. #ui's layout class
+// (portrait | landscape | desktop) decides the arrangement.
+
+import './panels.css';
+import { bus } from '../core/events';
+import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
+import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RARITY_NAME } from '../game/data';
+import type { Conversation, IQuestLog, QuestView, Waypoint } from '../game/quests/types';
+import { armorReduction, weaponBaseHit, weaponDps } from '../game/rules/combat';
+import { slotsFor, type EquipSlot } from '../game/rules/inventory';
+import { levelColor, type LevelColor } from '../game/rules/leveling';
+import type { PlayerState } from '../game/rules/player-state';
+import { buy, sell, sellValue, shopStock } from '../game/rules/shop';
+import { defaultSettings, input, type Device } from '../input';
+import { POIS, type PoiKind } from '../world/pois';
+import { icon } from './icons';
+import { buildMarks, MapRenderer, poiGlyph, ZONE_M, type MapMark, type MapView } from './minimap';
+
+export type PanelName = 'map' | 'bags' | 'quests' | 'character' | 'pause';
+type Mode = PanelName | 'shop';
+
+export interface PanelDeps {
+  /** hud.panels */
+  root: HTMLElement;
+  state: PlayerState;
+  quests: IQuestLog;
+  terrain: { heightAt(x: number, z: number): number };
+  player: { pos: { x: number; y: number; z: number }; yaw: number };
+  /** Called when any panel opens/closes so the game can pause. */
+  onOpenChange(open: boolean): void;
+  /** Fast-travel to a discovered hitching-post POI. */
+  travel(poiId: string): void;
+  /** ui_click, ui_open, ui_close, ui_equip, ui_error, coin */
+  play(sfx: string): void;
+  /** Volume sliders, each 0..1. Called on change and once at start if saved settings exist. */
+  onVolume?: (master: number, music: number, sfx: number) => void;
+  /** "Save & Quit to title". Defaults to location.reload(). */
+  quit?: () => void;
+}
+
+// ------------------------------------------------------------------ names
+
+const REGION: Record<string, [string, string]> = {
+  brasscap: ['Brasscap', 'Safe'],
+  stage_road: ['The Stage Road', 'Lv 1–3'],
+  telegraph_hill: ['Telegraph Hill', 'Lv 1–3'],
+  needles: ['The Needles', 'Lv 4–6'],
+  lazy_k: ['Lazy K Range', 'Lv 4–6'],
+  boot_hill: ['Boot Hill', 'Lv 4–6'],
+  mission: ['Mission of the Brass Bell', 'Lv 7–9'],
+  draw: ['Stagecoach Draw', 'Lv 7–9'],
+  gulch: ['Rattlesnake Gulch', 'Lv 7–9'],
+  perdition: ['Perdition', 'Lv 7–9'],
+  high_rim: ['The High Rim', 'Lv 7–9'],
+  sorrow: ['The Sorrow', 'Lv 10–12'],
+  hanging_houses: ['The Hanging Houses', 'Lv 10–12'],
+  consolidated: ['Consolidated Workings', 'Lv 13–15'],
+  hollow: ['The Hollow', 'Lv 13–15'],
+  underhalt: ['Underhalt', 'Lv 16–18'],
+  deep_workings: ['The Deep Workings', 'Lv 16–18'],
+  mother_lode: ['The Mother Lode', 'Lv 16–18'],
+};
+
+const POI_KIND: Record<PoiKind, string> = {
+  town: 'Town',
+  trailhead: 'Trailhead',
+  shop: 'Business',
+  landmark: 'Landmark',
+  camp: 'Camp',
+  dungeon: 'Dungeon',
+  mine: 'Mine',
+  vista: 'Vista',
+  ride: 'Ride',
+  activity: 'Activity',
+  travel: 'Hitching Post',
+};
+
+const SLOT_NAME: Record<EquipSlot, string> = {
+  melee: 'Melee',
+  ranged: 'Ranged I',
+  ranged2: 'Ranged II',
+  thrown: 'Thrown',
+  tool: 'Lariat',
+  hat: 'Hat',
+  coat: 'Coat',
+  boots: 'Boots',
+  charm: 'Charm',
+};
+const SLOT_GLYPH: Record<EquipSlot, string> = {
+  melee: 'melee',
+  ranged: 'ranged',
+  ranged2: 'rifle',
+  thrown: 'dynamite',
+  tool: 'lariat',
+  hat: 'hat',
+  coat: 'coat',
+  boots: 'boots',
+  charm: 'charm',
+};
+
+const CLASS_NAME: Record<WeaponClass, string> = {
+  knife: 'Knife',
+  sabre: 'Sabre',
+  pick: 'Pick',
+  maul: 'Maul',
+  hatchet: 'Hatchet',
+  revolvers: 'Revolvers',
+  lever: 'Lever-Action',
+  coachgun: 'Coach Gun',
+  buffalo: 'Buffalo Rifle',
+  dynamite: 'Dynamite',
+  lariat: 'Lariat',
+};
+const CLASS_GLYPH: Record<WeaponClass, string> = {
+  knife: 'knife',
+  sabre: 'melee',
+  pick: 'pick',
+  maul: 'maul',
+  hatchet: 'hatchet',
+  revolvers: 'ranged',
+  lever: 'rifle',
+  coachgun: 'shotgun',
+  buffalo: 'rifle',
+  dynamite: 'dynamite',
+  lariat: 'lariat',
+};
+const ITEM_KIND: Record<ItemDef['kind'], string> = {
+  consumable: 'Consumable',
+  ammo: 'Explosive',
+  material: 'Trade Good',
+  junk: 'Curio',
+  quest: 'Quest Item',
+  collectible: 'Collectible',
+};
+const LEVEL_COLOR: Record<LevelColor, string> = {
+  grey: '#a39a8c',
+  green: '#86c46a',
+  yellow: '#f4d03e',
+  orange: '#f08a3a',
+  red: '#ea4d3c',
+};
+const QUEST_KIND: Record<QuestView['kind'], string> = {
+  main: 'Main Story',
+  side: 'Side Job',
+  bounty: 'Bounty',
+  activity: 'Pastime',
+};
+
+const QUEST_GROUP: Record<QuestView['kind'], string> = {
+  main: 'Main Story',
+  side: 'Side Jobs',
+  bounty: 'Bounties',
+  activity: 'Pastimes',
+};
+
+const NAV: { id: PanelName; ic: string; label: string; key: string }[] = [
+  { id: 'map', ic: 'map', label: 'Map', key: 'M' },
+  { id: 'quests', ic: 'quests', label: 'Journal', key: 'J' },
+  { id: 'bags', ic: 'bags', label: 'Bags', key: 'B' },
+  { id: 'character', ic: 'character', label: 'Rider', key: 'K' },
+  { id: 'pause', ic: 'gear', label: 'System', key: 'Esc' },
+];
+
+// ------------------------------------------------------------------ helpers
+
+const ESC: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+export function esc(s: string): string {
+  return s.replace(/[&<>"']/g, (c) => ESC[c]!);
+}
+
+function fmtInt(n: number): string {
+  return Math.round(n).toLocaleString('en-US');
+}
+
+function coin(n: number, cls = ''): string {
+  return `<span class="cn ${cls}">${icon('coin')}<b>${fmtInt(n)}</b></span>`;
+}
+
+function hexA(hex: string, a: number): string {
+  const v = parseInt(hex.slice(1), 16);
+  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`;
+}
+
+function rarityVars(def: AnyItemDef): string {
+  const c = RARITY_COLOR[def.rarity];
+  return `--rc:${c};--rb:${hexA(c, 0.26)}`;
+}
+
+/** Which glyph stands for an item. */
+export function itemGlyph(def: AnyItemDef): string {
+  if (def.type === 'weapon') return CLASS_GLYPH[def.cls];
+  if (def.type === 'gear') return def.slot;
+  const k = def.icon;
+  if (k === 'saddlebag') return 'bags';
+  if (/^(tonic|whiskey|oil)/.test(k)) return 'bottle';
+  if (/^(jerky|beans|peaches)/.test(k)) return 'can';
+  if (/^coffee/.test(k)) return 'mug';
+  if (/^(pelt|snakeskin|wing|carapace|scale$)/.test(k)) return 'hide';
+  if (k === 'feather') return 'feather';
+  if (/^(stinger|tooth)/.test(k)) return 'tooth';
+  if (/^(tin|cap_blast|nugget|ore|scale_silver|spoor)/.test(k)) return 'nugget';
+  if (/^(cards|watch|locket)/.test(k)) return 'watch';
+  if (k === 'badge') return 'star';
+  if (/^(deed|ledger|map|poster|novel)/.test(k)) return 'scroll';
+  if (/^(key|token|valve)/.test(k)) return 'key';
+  if (k === 'spectacles') return 'eye';
+  if (k === 'brass_cap') return 'coin';
+  switch (def.kind) {
+    case 'ammo':
+      return 'dynamite';
+    case 'consumable':
+      return 'bottle';
+    case 'material':
+      return 'hide';
+    case 'quest':
+      return 'scroll';
+    case 'collectible':
+      return 'star';
+    default:
+      return 'watch';
+  }
+}
+
+function reqLevel(def: AnyItemDef): number {
+  return def.type === 'item' ? 0 : def.reqLevel;
+}
+
+function typeLine(def: AnyItemDef): string {
+  const r = RARITY_NAME[def.rarity];
+  if (def.type === 'weapon') return `${r} ${CLASS_NAME[def.cls]}`;
+  if (def.type === 'gear') return `${r} ${SLOT_NAME[def.slot]}`;
+  return `${r} ${ITEM_KIND[def.kind]}`;
+}
+
+/** A rarity-coloured item tile. */
+function tile(def: AnyItemDef, opts: { count?: number; level?: number; cls?: string; tag?: string } = {}): string {
+  const lock = opts.level !== undefined && reqLevel(def) > opts.level;
+  const n = opts.count && opts.count > 1 ? `<span class="n">${opts.count}</span>` : '';
+  return `<span class="it ${opts.cls ?? ''} ${lock ? 'lock' : ''} q-${def.rarity}" style="${rarityVars(def)}">${icon(itemGlyph(def))}${n}${
+    lock ? `<i class="lk">${icon('lock')}</i>` : ''
+  }</span>`;
+}
+
+// ------------------------------------------------------------------ stats
+
+type Fmt = 'int' | 'pct' | 'dec1' | 's' | 'm' | 'rpm';
+interface Stat {
+  k: string;
+  label: string;
+  v: number;
+  fmt: Fmt;
+  /** 1 = more is better, -1 = less is better, 0 = neutral. */
+  dir: 1 | -1 | 0;
+}
+
+function fmtStat(v: number, f: Fmt, sign = false): string {
+  const sg = sign && v > 0 ? '+' : v < 0 ? '−' : '';
+  const a = Math.abs(v);
+  switch (f) {
+    case 'pct':
+      return `${sg}${(a * 100).toFixed(a < 0.1 && Math.round(a * 1000) % 10 !== 0 ? 1 : 0)}%`;
+    case 'dec1':
+      return `${sg}${a.toFixed(1)}`;
+    case 's':
+      return `${sg}${a.toFixed(1)} s`;
+    case 'm':
+      return `${sg}${Number.isInteger(Math.round(a * 10) / 10) ? Math.round(a) : a.toFixed(1)} m`;
+    case 'rpm':
+      return `${sg}${Math.round(a)} rpm`;
+    default:
+      return `${sg}${fmtInt(a)}`;
+  }
+}
+
+function weaponStats(w: WeaponDef, st: PlayerState): Stat[] {
+  const out: Stat[] = [];
+  const lvl = st.level;
+  const melee = w.slot === 'melee';
+  const ranged = w.slot === 'ranged';
+  const hit = weaponBaseHit(w, lvl, st.power);
+  // per shot, so a scattergun compares fairly with a revolver
+  out.push({ k: 'dmg', label: w.pellets ? `Damage (${w.pellets} pellets)` : 'Damage', v: Math.round(hit * (w.pellets ?? 1)), fmt: 'int', dir: 1 });
+  if (melee || ranged) out.push({ k: 'dps', label: 'Damage / sec', v: Math.round(weaponDps(w, lvl, st.power)), fmt: 'int', dir: 1 });
+  if (w.critChance > 0) out.push({ k: 'crit', label: 'Crit chance', v: w.critChance, fmt: 'pct', dir: 1 });
+  if (w.rpm) out.push({ k: 'rpm', label: 'Fire rate', v: w.rpm, fmt: 'rpm', dir: 1 });
+  if (w.mag) out.push({ k: 'mag', label: 'Rounds', v: w.mag, fmt: 'int', dir: 1 });
+  if (w.reload) out.push({ k: 'reload', label: 'Reload', v: w.reload, fmt: 's', dir: -1 });
+  if (w.reach && (melee || w.slot === 'tool')) out.push({ k: 'reach', label: 'Reach', v: w.reach, fmt: 'm', dir: 1 });
+  if (w.falloff && ranged) out.push({ k: 'range', label: 'Range', v: w.falloff[0], fmt: 'm', dir: 1 });
+  if (w.radius) out.push({ k: 'radius', label: 'Blast radius', v: w.radius, fmt: 'm', dir: 1 });
+  if (w.fuse) out.push({ k: 'fuse', label: 'Fuse', v: w.fuse, fmt: 's', dir: -1 });
+  return out;
+}
+
+function gearStats(g: GearDef): Stat[] {
+  const out: Stat[] = [];
+  if (g.armor) out.push({ k: 'armor', label: 'Armour', v: g.armor, fmt: 'int', dir: 1 });
+  if (g.maxHp) out.push({ k: 'maxHp', label: 'Health', v: g.maxHp, fmt: 'int', dir: 1 });
+  if (g.maxStamina) out.push({ k: 'maxStamina', label: 'Stamina', v: g.maxStamina, fmt: 'int', dir: 1 });
+  if (g.power) out.push({ k: 'power', label: 'Power', v: g.power, fmt: 'pct', dir: 1 });
+  if (g.crit) out.push({ k: 'crit', label: 'Crit chance', v: g.crit, fmt: 'pct', dir: 1 });
+  if (g.moveSpeed) out.push({ k: 'moveSpeed', label: 'Move speed', v: g.moveSpeed, fmt: 'pct', dir: 1 });
+  if (g.reloadSpeed) out.push({ k: 'reloadSpeed', label: 'Reload speed', v: g.reloadSpeed, fmt: 'pct', dir: 1 });
+  return out;
+}
+
+function statsOf(def: AnyItemDef, st: PlayerState): Stat[] {
+  if (def.type === 'weapon') return weaponStats(def, st);
+  if (def.type === 'gear') return gearStats(def);
+  return [];
+}
+
+function effectLines(d: ItemDef): string[] {
+  const out: string[] = [];
+  if (d.heal) out.push(`Restores <b>${d.heal}</b> health at once`);
+  if (d.healOverTime) out.push(`Restores <b>${d.healOverTime.amount}</b> health over ${d.healOverTime.seconds} s`);
+  if (d.stamina) out.push(`Restores <b>${d.stamina}</b> stamina`);
+  if (d.buff) {
+    const n = d.buff.stat === 'armor' ? `${d.buff.amount}` : `${Math.round(d.buff.amount * 100)}%`;
+    const what = { power: 'power', armor: 'armour', moveSpeed: 'move speed', crit: 'crit chance' }[d.buff.stat];
+    out.push(`<b>+${n}</b> ${what} for ${d.buff.seconds} s`);
+  }
+  const bag = BAG_UPGRADE_SLOTS[d.id];
+  if (bag) out.push(`Adds <b>${bag}</b> saddlebag slots`);
+  if (d.cooldown) out.push(`Cooldown ${d.cooldown} s`);
+  return out;
+}
+
+/** The slot an item would go to, and what is there now. */
+function targetSlot(def: AnyItemDef, st: PlayerState): EquipSlot | null {
+  const slots = slotsFor(def);
+  if (!slots.length) return null;
+  for (const s of slots) if (!st.save.equipped[s]) return s;
+  return slots[0]!;
+}
+
+/** Headline delta of `def` against what is in `slot` (for compact rows). */
+function headline(def: AnyItemDef, slot: EquipSlot, st: PlayerState): string {
+  const curId = st.save.equipped[slot];
+  const cur = curId ? getDef(curId) : undefined;
+  const a = statsOf(def, st);
+  const b = cur ? statsOf(cur, st) : [];
+  const key = def.type === 'weapon' ? (a.find((s) => s.k === 'dps') ? 'dps' : 'dmg') : a[0]?.k;
+  if (!key) return '';
+  const sa = a.find((s) => s.k === key);
+  if (!sa) return '';
+  const sb = b.find((s) => s.k === key);
+  const d = sa.v - (sb?.v ?? 0);
+  const cls = Math.abs(d) < 1e-6 ? 'eq' : d * (sa.dir || 1) > 0 ? 'up' : 'dn';
+  return `<em class="dl ${cls}">${esc(sa.label)} ${Math.abs(d) < 1e-6 ? '=' : fmtStat(d, sa.fmt, true)}</em>`;
+}
+
+// ------------------------------------------------------------------ the rider silhouette
+
+const FIGURE = `<svg class="fig" viewBox="0 0 100 200" aria-hidden="true"><defs><linearGradient id="pnfig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3826"/><stop offset="1" stop-color="#24140f"/></linearGradient></defs><g fill="url(#pnfig)" stroke="rgba(214,169,78,.55)" stroke-width="1"><path d="M36 29C36 16 41 9 50 9s14 7 14 20Z"/><path d="M15 30c9 5 22 7 35 7s26-2 35-7c-2 8-17 12-35 12S17 38 15 30Z"/><path d="M50 41c6.5 0 10.5 5 10.5 10.5 0 7-4.6 11.5-10.5 11.5S39.5 58.5 39.5 51.5C39.5 46 43.5 41 50 41Z"/><path d="M31 66c6-3 13-4 19-4s13 1 19 4l11 6 6 50-6 2-4-30 7 62-23 2-1 38H45l-1-38-23-2 7-62-4 30-6-2 6-50Z"/></g><path d="M50 64 44 92h12Z" fill="rgba(0,0,0,.35)"/><circle cx="50" cy="110" r="2" fill="#d6a94e"/><circle cx="50" cy="122" r="2" fill="#d6a94e"/></svg>`;
+
+// ------------------------------------------------------------------ settings persistence
+
+interface Prefs {
+  look: number;
+  mouse: number;
+  invertY: boolean;
+  gyro: boolean;
+  master: number;
+  music: number;
+  sfx: number;
+}
+const PREFS_KEY = 'brasscap.prefs';
+
+function loadPrefs(): { prefs: Prefs; saved: boolean } {
+  const prefs: Prefs = { look: 1, mouse: 1, invertY: input.settings.invertY, gyro: input.settings.gyro, master: 0.8, music: 0.6, sfx: 0.9 };
+  try {
+    const raw = localStorage.getItem(PREFS_KEY);
+    if (raw) {
+      Object.assign(prefs, JSON.parse(raw));
+      return { prefs, saved: true };
+    }
+  } catch {
+    /* private mode */
+  }
+  return { prefs, saved: false };
+}
+
+// ------------------------------------------------------------------ dialogue steps
+
+type Step = { k: 'line'; who: string; text: string } | { k: 'reward'; q: QuestView } | { k: 'offer'; q: QuestView };
+
+interface Talk {
+  conv: Conversation;
+  done: () => void;
+  steps: Step[];
+  i: number;
+  shown: number;
+  t: number;
+  choice: string | null;
+}
+
+// ------------------------------------------------------------------ panels
+
+export class Panels {
+  readonly map: MapRenderer;
+  private deps: PanelDeps;
+  private root: HTMLElement;
+  private ui: HTMLElement;
+  private sheet: HTMLElement;
+  private head: HTMLElement;
+  private nav: HTMLElement;
+  private tabs: HTMLElement;
+  private body: HTMLElement;
+  private snack: HTMLElement;
+  private modal: HTMLElement;
+  private modalOk: (() => void) | null = null;
+  private dlgEl: HTMLElement;
+  private catchEl: HTMLElement;
+
+  private mode: Mode | null = null;
+  private wasOpen = false;
+  private dirty = false;
+  private qRev = -1;
+  private renderToken = 0;
+
+  // per-panel state
+  private selBag = -1;
+  private selSlot: EquipSlot | null = null;
+  private qTab: 'active' | 'available' | 'done' = 'active';
+  private selQuest: string | null = null;
+  private shop: { id: string; npc: string; tab: 'buy' | 'sell'; sel: string | null } = { id: '', npc: '', tab: 'buy', sel: null };
+  private qty = 1;
+  private pausePage: 'settings' | 'controls' | null = null;
+  private ctlDevice: Device = 'touch';
+  private prefs: Prefs;
+
+  // map
+  private mapEl: HTMLElement;
+  private mapCanvas: HTMLCanvasElement;
+  private mapCtx: CanvasRenderingContext2D;
+  private mapW = 0;
+  private mapH = 0;
+  private mapDirty = true;
+  private mapFit = true;
+  private legend = false;
+  private selPoi: string | null = null;
+  private view: MapView;
+  private marks: MapMark[] = [];
+  private marksN = -1;
+  private wps: Waypoint[] = [];
+  private wpRev = -1;
+  private ptrs = new Map<number, { x: number; y: number }>();
+  private gest = { d0: 0, s0: 1, mx: 0, my: 0, wx: 0, wz: 0, moved: 0, t0: 0 };
+
+  // dialogue
+  private talk: Talk | null = null;
+
+  constructor(deps: PanelDeps) {
+    this.deps = deps;
+    this.root = deps.root;
+    this.ui = (deps.root.closest('#ui') as HTMLElement | null) ?? deps.root;
+    this.map = new MapRenderer(deps.terrain);
+    this.root.classList.add('pn');
+
+    const lp = loadPrefs();
+    this.prefs = lp.prefs;
+    this.applyPrefs(lp.saved);
+    this.ctlDevice = input.device;
+
+    this.root.insertAdjacentHTML(
+      'beforeend',
+      `<div class="pn-scrim" data-act="close"></div>
+      <section class="pn-sheet" role="dialog" aria-modal="true">
+        <div class="pn-bar"></div>
+        <header class="pn-head"><h2 class="pn-title"></h2><p class="pn-sub"></p></header>
+        <nav class="pn-nav"></nav>
+        <button type="button" class="pn-x" data-act="close" aria-label="Close">${icon('close')}<kbd>Esc</kbd></button>
+        <div class="pn-tabs"></div>
+        <div class="pn-body"></div>
+      </section>
+      <div class="pn-dlg-catch" data-act="dlgnext"></div>
+      <section class="pn-dlg" data-act="dlgnext" aria-live="polite"></section>
+      <div class="pn-modal" data-act="mcancel"><div class="pm-card" role="alertdialog" data-act="noop"><h3></h3><p></p><div class="pm-acts"><button type="button" class="pb" data-act="mcancel">Cancel</button><button type="button" class="pb pri" data-act="mok">OK</button></div></div></div>
+      <div class="pn-snack"></div>`,
+    );
+    const q = <T extends HTMLElement>(s: string) => this.root.querySelector(s) as T;
+    this.sheet = q('.pn-sheet');
+    this.head = q('.pn-head');
+    this.nav = q('.pn-nav');
+    this.tabs = q('.pn-tabs');
+    this.body = q('.pn-body');
+    this.snack = q('.pn-snack');
+    this.modal = q('.pn-modal');
+    this.dlgEl = q('.pn-dlg');
+    this.catchEl = q('.pn-dlg-catch');
+    this.nav.innerHTML = NAV.map(
+      (n) => `<button type="button" class="nv nv-${n.id}" data-act="nav" data-arg="${n.id}">${icon(n.ic)}<span>${n.label}</span><kbd>${n.key}</kbd></button>`,
+    ).join('');
+
+    // map view (kept alive across renders so the canvas and its gestures persist)
+    this.mapEl = document.createElement('div');
+    this.mapEl.className = 'mp-view';
+    this.mapEl.innerHTML = `<canvas></canvas>
+      <div class="mp-ctl"><button type="button" class="mb" data-act="zin" aria-label="Zoom in">${icon('plus')}</button><button type="button" class="mb" data-act="zout" aria-label="Zoom out">${icon('minus')}</button><button type="button" class="mb" data-act="recenter" aria-label="Centre on me">${icon('compass')}</button></div>
+      <button type="button" class="mp-legbtn" data-act="legend">${icon('quests')}<span>Legend</span></button>
+      <div class="mp-leg"></div>
+      <p class="mp-hint"><kbd>Wheel</kbd> zoom · <kbd>Drag</kbd> pan · <kbd>Click</kbd> a place</p>`;
+    this.mapCanvas = this.mapEl.querySelector('canvas')!;
+    this.mapCtx = this.mapCanvas.getContext('2d')!;
+    const p = deps.player;
+    this.view = { cx: p.pos.x, cz: p.pos.z, scale: 1, dpr: 1, player: p, pois: this.marks, waypoints: this.wps, selected: null };
+    this.bindMap();
+
+    this.root.addEventListener('click', this.onClick);
+    this.root.addEventListener('pointerdown', this.onSliderDown);
+    this.root.addEventListener('keydown', this.onKey);
+    // iOS only shows :active when a touch listener exists up the tree.
+    this.root.addEventListener('touchstart', () => {}, { passive: true });
+
+    const touch = () => (this.dirty = true);
+    for (const ev of ['item:gained', 'item:lost', 'item:equipped', 'item:used', 'money:changed', 'xp:gained', 'player:levelup', 'poi:discovered', 'quest:accepted', 'quest:progress', 'quest:completed'] as const) {
+      bus.on(ev, touch);
+    }
+  }
+
+  // ================================================================== public
+
+  get isOpen(): boolean {
+    return this.mode !== null || this.talk !== null;
+  }
+
+  /** Which panel is up ('shop' for a store), or null. */
+  get current(): Mode | null {
+    return this.mode;
+  }
+
+  open(name: PanelName): void {
+    if (this.talk) return;
+    const was = this.mode;
+    if (was === name) return;
+    this.mode = name;
+    this.resetTransient();
+    if (name === 'map') {
+      this.mapFit = true;
+      this.mapDirty = true;
+    }
+    this.show(was === null);
+  }
+
+  openShop(shopId: string, npcId: string): void {
+    if (this.talk) this.endTalk(false);
+    const was = this.mode;
+    this.mode = 'shop';
+    this.shop = { id: shopId, npc: npcId, tab: 'buy', sel: null };
+    this.qty = 1;
+    this.show(was === null);
+  }
+
+  openDialogue(conv: Conversation, done: () => void): void {
+    if (this.mode) this.hideSheet();
+    const steps: Step[] = [];
+    for (const l of conv.lines) steps.push({ k: 'line', who: l.who, text: l.text });
+    for (const q of conv.turnIns) steps.push({ k: 'reward', q });
+    for (const q of conv.offers) steps.push({ k: 'offer', q });
+    if (!steps.length) {
+      const npc = getNpc(conv.npc);
+      const idle = npc?.idle ?? [];
+      steps.push({ k: 'line', who: conv.npc, text: idle.length ? idle[Math.floor(Math.random() * idle.length)]! : '…' });
+    }
+    this.talk = { conv, done, steps, i: 0, shown: 0, t: 0, choice: null };
+    this.root.classList.add('talking');
+    this.deps.play('ui_open');
+    this.setOpen(true);
+    this.showStep();
+  }
+
+  close(): void {
+    if (this.modal.classList.contains('on')) this.closeModal();
+    if (this.talk) this.endTalk(true);
+    if (!this.mode) return;
+    this.hideSheet();
+    this.deps.play('ui_close');
+    this.syncOpen();
+  }
+
+  update(dt: number): void {
+    // modal first: it swallows everything
+    if (this.modal.classList.contains('on')) {
+      if (input.pressed('cancel')) this.closeModal();
+      else if (input.pressed('confirm')) this.modalConfirm();
+      return;
+    }
+    if (this.talk) {
+      this.tickTalk(dt);
+      if (input.pressed('confirm') || input.pressed('cancel')) this.dlgKey();
+      return;
+    }
+    for (const a of ['map', 'bags', 'quests', 'character'] as const) {
+      if (input.pressed(a)) {
+        if (this.mode === a) this.close();
+        else this.open(a);
+      }
+    }
+    if (input.pressed('pause')) {
+      if (this.mode) this.close();
+      else this.open('pause');
+    }
+    if (this.mode && input.pressed('cancel')) this.back();
+
+    if (!this.mode) return;
+    if (this.dirty || this.deps.quests.revision !== this.qRev) {
+      this.dirty = false;
+      this.qRev = this.deps.quests.revision;
+      this.mapDirty = true;
+      this.render(false);
+    }
+    if (this.mode === 'map') this.drawMap();
+  }
+
+  /** Draw the HUD minimap (e.g. hud.miniCanvas, size = its pixel width). */
+  drawMinimap(ctx: CanvasRenderingContext2D, size: number): void {
+    this.syncMarks();
+    this.map.drawMini(ctx, size, this.deps.player, this.marks, this.wps);
+  }
+
+  /** Harness/debug: select something in the open panel (bag index, slot, quest id, stock id, poi id, settings|controls). */
+  select(key: string): void {
+    switch (this.mode) {
+      case 'bags':
+        this.selBag = Number(key);
+        break;
+      case 'character':
+        this.selSlot = key as EquipSlot;
+        break;
+      case 'quests':
+        this.selQuest = key;
+        break;
+      case 'shop':
+        this.shop.sel = key;
+        break;
+      case 'map':
+        this.selPoi = key;
+        this.mapDirty = true;
+        break;
+      case 'pause':
+        this.pausePage = key === 'controls' ? 'controls' : 'settings';
+        break;
+    }
+    this.render(false);
+  }
+
+  /** Harness/debug: switch the sub-tab (active|available|done, buy|sell). */
+  setTab(tab: string): void {
+    if (tab === 'active' || tab === 'available' || tab === 'done') this.qTab = tab;
+    if (tab === 'buy' || tab === 'sell') this.shop.tab = tab;
+    this.render(false);
+  }
+
+  // ================================================================== open / close plumbing
+
+  private layout(): 'portrait' | 'landscape' | 'desktop' {
+    const c = this.ui.classList;
+    return c.contains('desktop') ? 'desktop' : c.contains('landscape') ? 'landscape' : 'portrait';
+  }
+
+  private resetTransient(): void {
+    this.selBag = -1;
+    this.selSlot = null;
+    this.selQuest = null;
+    this.selPoi = null;
+    this.legend = false;
+    this.pausePage = this.layout() === 'portrait' ? null : 'settings';
+    this.qty = 1;
+  }
+
+  private show(fresh: boolean): void {
+    this.render(true);
+    this.body.classList.remove('swap');
+    void this.body.offsetWidth;
+    this.body.classList.add('swap');
+    if (fresh) {
+      this.root.classList.add('open');
+      this.deps.play('ui_open');
+    } else {
+      this.deps.play('ui_click');
+    }
+    this.setOpen(true);
+  }
+
+  private hideSheet(): void {
+    this.mode = null;
+    this.root.classList.remove('open');
+    (document.activeElement as HTMLElement | null)?.blur?.();
+  }
+
+  private setOpen(open: boolean): void {
+    if (open === this.wasOpen) return;
+    this.wasOpen = open;
+    input.setEnabled(!open);
+    this.deps.onOpenChange(open);
+  }
+
+  private syncOpen(): void {
+    this.setOpen(this.mode !== null || this.talk !== null);
+  }
+
+  /** Cancel: close the topmost thing. */
+  private back(): void {
+    const portrait = this.layout() === 'portrait';
+    if (portrait && this.hasSelection()) {
+      this.deselect();
+      this.deps.play('ui_click');
+      return;
+    }
+    if (this.mode === 'map' && this.legend) {
+      this.legend = false;
+      this.mapEl.classList.remove('leg');
+      return;
+    }
+    this.close();
+  }
+
+  private hasSelection(): boolean {
+    switch (this.mode) {
+      case 'bags':
+        return this.selBag >= 0;
+      case 'character':
+        return this.selSlot !== null;
+      case 'quests':
+        return this.selQuest !== null;
+      case 'shop':
+        return this.shop.sel !== null;
+      case 'map':
+        return this.selPoi !== null;
+      case 'pause':
+        return this.pausePage !== null;
+      default:
+        return false;
+    }
+  }
+
+  private clearSelection(): void {
+    this.selBag = -1;
+    this.selSlot = null;
+    this.selQuest = null;
+    this.shop.sel = null;
+    this.selPoi = null;
+    if (this.layout() === 'portrait') this.pausePage = null;
+    this.qty = 1;
+    this.mapDirty = true;
+  }
+
+  private deselect(): void {
+    this.clearSelection();
+    const split = this.body.querySelector('.pn-split');
+    if (this.layout() !== 'portrait' || !split) {
+      this.render(false);
+      return;
+    }
+    split.classList.remove('sel');
+    split.querySelectorAll('.on[data-act]').forEach((e) => e.classList.remove('on'));
+    const tok = ++this.renderToken;
+    setTimeout(() => {
+      if (tok === this.renderToken && this.mode) this.render(false);
+    }, 240);
+  }
+
+  private flash(text: string, bad = false): void {
+    this.snack.textContent = text;
+    this.snack.classList.toggle('bad', bad);
+    this.snack.classList.remove('on');
+    void this.snack.offsetWidth;
+    this.snack.classList.add('on');
+    if (bad) this.deps.play('ui_error');
+  }
+
+  private confirm(title: string, text: string, ok: string, fn: () => void, danger = false): void {
+    this.modal.querySelector('h3')!.textContent = title;
+    this.modal.querySelector('p')!.textContent = text;
+    const b = this.modal.querySelector('[data-act="mok"]') as HTMLButtonElement;
+    b.textContent = ok;
+    b.classList.toggle('danger', danger);
+    b.classList.toggle('pri', !danger);
+    this.modalOk = fn;
+    this.modal.classList.add('on');
+    this.deps.play('ui_click');
+    b.focus({ preventScroll: true });
+  }
+
+  private closeModal(): void {
+    this.modal.classList.remove('on');
+    this.modalOk = null;
+  }
+
+  private modalConfirm(): void {
+    const fn = this.modalOk;
+    this.closeModal();
+    fn?.();
+  }
+
+  // ================================================================== events
+
+  private onClick = (e: MouseEvent): void => {
+    const t = (e.target as Element).closest<HTMLElement>('[data-act]');
+    if (!t || !this.root.contains(t)) return;
+    if (t instanceof HTMLButtonElement && t.disabled) return;
+    const arg = t.dataset.arg ?? '';
+    this.act(t.dataset.act!, arg);
+  };
+
+  private onKey = (e: KeyboardEvent): void => {
+    const sl = (e.target as HTMLElement).closest?.('.sl') as HTMLElement | null;
+    if (sl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      e.preventDefault();
+      e.stopPropagation();
+      const v = Number(sl.style.getPropertyValue('--v') || 0) + (e.key === 'ArrowRight' ? 0.05 : -0.05);
+      this.setSlider(sl, Math.max(0, Math.min(1, v)));
+      this.savePrefs();
+    }
+  };
+
+  private act(a: string, arg: string): void {
+    const st = this.deps.state;
+    switch (a) {
+      // ---- chrome
+      case 'close':
+        this.close();
+        return;
+      case 'nav':
+        if (arg === this.mode) return;
+        this.open(arg as PanelName);
+        return;
+      case 'tab':
+        if (this.mode === 'quests') this.qTab = arg as typeof this.qTab;
+        if (this.mode === 'shop') this.shop.tab = arg as 'buy' | 'sell';
+        this.clearSelection();
+        this.deps.play('ui_click');
+        this.render(false);
+        return;
+      case 'deselect':
+        this.deselect();
+        return;
+      case 'mok':
+        this.modalConfirm();
+        return;
+      case 'mcancel':
+        this.closeModal();
+        return;
+      case 'noop':
+        return;
+
+      // ---- bags
+      case 'pick':
+        this.pick(() => (this.selBag = Number(arg)), this.selBag === Number(arg));
+        return;
+      case 'sort':
+        st.inv.sort();
+        this.selBag = -1;
+        this.deps.play('ui_click');
+        this.render(false);
+        return;
+      case 'use': {
+        const r = st.useItem(arg);
+        if (r.ok) {
+          this.deps.play('ui_click');
+          this.flash(`Used ${getDef(arg)?.name ?? arg}`);
+          if (this.selBag >= st.save.bags.length || st.save.bags[this.selBag]?.id !== arg) this.selBag = -1;
+        } else {
+          const why = { missing: 'You have none left', unknown: 'Unknown item', 'not-usable': "That can't be used", cooldown: 'Not ready yet', full: 'Already at full strength', dead: "You're in no state for that" }[r.reason];
+          this.flash(why, true);
+        }
+        this.render(false);
+        return;
+      }
+      case 'equip': {
+        const [id, slot] = arg.split('|') as [string, EquipSlot | undefined];
+        this.doEquip(id, slot || undefined);
+        return;
+      }
+      case 'drop': {
+        const i = Number(arg);
+        const s = st.save.bags[i];
+        if (!s) return;
+        const name = getDef(s.id)?.name ?? s.id;
+        this.confirm(
+          s.count > 1 ? `Drop ${s.count} × ${name}?` : `Drop ${name}?`,
+          'Left in the dust. You will not see it again.',
+          'Drop',
+          () => {
+            st.takeItem(s.id, s.count);
+            this.selBag = -1;
+            this.deps.play('ui_click');
+            this.render(false);
+          },
+          true,
+        );
+        return;
+      }
+
+      // ---- character
+      case 'slot':
+        this.pick(() => (this.selSlot = arg as EquipSlot), this.selSlot === arg);
+        return;
+      case 'unequip': {
+        const r = st.unequip(arg as EquipSlot);
+        if (r.ok) {
+          this.deps.play('ui_equip');
+          this.flash(`${getDef(r.previous ?? '')?.name ?? 'Item'} back in the saddlebags`);
+        } else this.flash(r.reason === 'bags-full' ? 'Your saddlebags are full' : 'Nothing to take off', true);
+        this.render(false);
+        return;
+      }
+
+      // ---- quests
+      case 'quest':
+        this.pick(() => (this.selQuest = arg), this.selQuest === arg);
+        return;
+      case 'abandon': {
+        const q = this.deps.quests.view(arg);
+        if (!q) return;
+        this.confirm(`Abandon ${q.name}?`, 'Progress is lost. You can take it up again from whoever offered it.', 'Abandon', () => {
+          if (this.deps.quests.abandon(arg)) {
+            this.selQuest = null;
+            this.deps.play('ui_close');
+            this.flash(`Abandoned ${q.name}`);
+          } else this.flash("That can't be abandoned", true);
+          this.render(false);
+        }, true);
+        return;
+      }
+
+      // ---- map
+      case 'zin':
+        this.zoomAt(this.mapW / 2, this.mapH / 2, 1.5);
+        return;
+      case 'zout':
+        this.zoomAt(this.mapW / 2, this.mapH / 2, 1 / 1.5);
+        return;
+      case 'recenter':
+        this.view.cx = this.deps.player.pos.x;
+        this.view.cz = this.deps.player.pos.z;
+        this.clampView();
+        this.mapDirty = true;
+        this.deps.play('ui_click');
+        return;
+      case 'legend':
+        this.legend = !this.legend;
+        this.mapEl.classList.toggle('leg', this.legend);
+        this.deps.play('ui_click');
+        return;
+      case 'wp': {
+        const w = this.wps[Number(arg)];
+        if (!w) return;
+        this.view.cx = w.x;
+        this.view.cz = w.z;
+        this.clampView();
+        this.mapDirty = true;
+        this.deps.play('ui_click');
+        if (this.layout() === 'portrait') this.deselect();
+        return;
+      }
+      case 'poi':
+        this.selPoi = arg;
+        this.mapDirty = true;
+        this.render(false);
+        return;
+      case 'ride': {
+        const p = POIS.find((x) => x.id === arg);
+        if (!p) return;
+        this.confirm(`Ride to ${p.name}?`, 'Your horse knows the way. You will arrive at the hitching post.', 'Ride', () => {
+          this.close();
+          this.deps.travel(arg);
+        });
+        return;
+      }
+
+      // ---- shop
+      case 'stock':
+        this.pick(() => {
+          this.shop.sel = arg;
+          this.qty = 1;
+        }, this.shop.sel === arg);
+        return;
+      case 'qty':
+        this.qty = Math.max(1, Math.min(this.qtyMax(), arg === 'max' ? this.qtyMax() : this.qty + Number(arg)));
+        this.deps.play('ui_click');
+        this.render(false);
+        return;
+      case 'buy':
+        this.doBuy();
+        return;
+      case 'sell':
+        this.doSell();
+        return;
+
+      // ---- pause
+      case 'resume':
+        this.close();
+        return;
+      case 'page':
+        this.pick(() => (this.pausePage = arg as 'settings' | 'controls'), this.pausePage === arg && this.layout() === 'portrait');
+        return;
+      case 'ctl':
+        this.ctlDevice = arg as Device;
+        this.deps.play('ui_click');
+        this.render(false);
+        return;
+      case 'toggle': {
+        const k = arg as 'invertY' | 'gyro';
+        this.prefs[k] = !this.prefs[k];
+        if (k === 'gyro' && this.prefs.gyro) void input.requestGyroPermission().then((ok) => {
+          if (!ok) {
+            this.prefs.gyro = false;
+            this.flash('Motion access was refused', true);
+            this.applyPrefs(false);
+            this.render(false);
+          }
+        });
+        this.applyPrefs(false);
+        this.savePrefs();
+        this.deps.play('ui_click');
+        this.render(false);
+        return;
+      }
+      case 'quit':
+        this.confirm('Save & quit to title?', 'Your progress is saved at the last hitching post you passed.', 'Quit', () => {
+          if (this.deps.quit) this.deps.quit();
+          else location.reload();
+        }, true);
+        return;
+
+      // ---- dialogue
+      case 'dlgnext':
+        this.dlgTap();
+        return;
+      case 'accept': {
+        const t = this.talk;
+        const s = t?.steps[t.i];
+        if (!t || s?.k !== 'offer') return;
+        if (this.deps.quests.accept(s.q.id)) {
+          this.deps.play('ui_equip');
+          bus.emit('toast', { text: `Quest accepted: ${s.q.name}`, kind: 'quest' });
+        } else this.deps.play('ui_error');
+        this.nextStep();
+        return;
+      }
+      case 'later':
+        this.deps.play('ui_click');
+        this.nextStep();
+        return;
+      case 'choose': {
+        if (!this.talk) return;
+        this.talk.choice = arg;
+        this.deps.play('ui_click');
+        this.showStep();
+        return;
+      }
+      case 'collect': {
+        const t = this.talk;
+        const s = t?.steps[t.i];
+        if (!t || s?.k !== 'reward') return;
+        if (s.q.rewards.choice.length && !t.choice) return;
+        if (this.deps.quests.turnIn(s.q.id, t.choice ?? undefined)) this.deps.play('coin');
+        else this.deps.play('ui_error');
+        this.nextStep();
+        return;
+      }
+      case 'trade': {
+        const t = this.talk;
+        if (!t?.conv.shop) return;
+        const shop = t.conv.shop;
+        const npc = t.conv.npc;
+        this.endTalk(true);
+        this.openShop(shop, npc);
+        return;
+      }
+      case 'bye':
+        this.endTalk(true);
+        return;
+    }
+  }
+
+  /** Select something: re-render; on phones slide the detail sheet in. */
+  private pick(set: () => void, same: boolean): void {
+    const portrait = this.layout() === 'portrait';
+    if (same && portrait) {
+      this.deselect();
+      return;
+    }
+    const had = this.hasSelection();
+    set();
+    this.renderToken++;
+    this.deps.play('ui_click');
+    this.render(false, portrait && !had);
+  }
+
+  private doEquip(id: string, slot?: EquipSlot): void {
+    const st = this.deps.state;
+    const r = st.equip(id, slot);
+    if (r.ok) {
+      this.deps.play('ui_equip');
+      this.flash(`Equipped ${getDef(id)?.name ?? id}`);
+      if (this.mode === 'bags') this.selBag = -1;
+    } else {
+      const lvl = reqLevel(getDef(id)!);
+      const why = { unknown: 'Unknown item', 'not-equippable': "That can't be worn", 'wrong-slot': "That doesn't go there", level: `Requires level ${lvl}`, 'not-in-bags': 'Not in your saddlebags', 'bags-full': 'Your saddlebags are full', empty: 'Nothing there' }[r.reason];
+      this.flash(why, true);
+    }
+    this.render(false);
+  }
+
+  // ================================================================== rendering
+
+  private render(fresh: boolean, slideDetail = false): void {
+    const m = this.mode;
+    if (!m) return;
+    const st = this.deps.state;
+    this.renderToken++;
+    this.sheet.dataset.panel = m;
+    this.sheet.classList.toggle('nonav', m === 'shop');
+    for (const b of this.nav.children) b.classList.toggle('on', (b as HTMLElement).dataset.arg === m);
+
+    // keep scroll positions of the list and (same item) detail
+    const prevList = (this.body.querySelector('[data-scroll="list"]') as HTMLElement | null)?.scrollTop ?? 0;
+    const detailEl = this.body.querySelector('[data-scroll="detail"]') as HTMLElement | null;
+    const prevDetailKey = detailEl?.dataset.key ?? '';
+    const prevDetail = detailEl?.scrollTop ?? 0;
+
+    let title = '';
+    let sub = '';
+    let tabs = '';
+    let html = '';
+    switch (m) {
+      case 'bags':
+        title = 'Saddlebags';
+        sub = `${st.inv.used} / ${st.inv.capacity} slots`;
+        html = this.bagsHtml();
+        break;
+      case 'character':
+        title = 'Rider';
+        sub = `Level ${st.level} Drifter`;
+        html = this.charHtml();
+        break;
+      case 'quests': {
+        title = 'Journal';
+        const ql = this.deps.quests;
+        const na = ql.list('active').length + ql.list('ready').length;
+        const nv = ql.list('available').length;
+        const nd = ql.list('done').length;
+        sub = `${na} under way`;
+        tabs = this.tabsHtml([
+          ['active', 'Active', na],
+          ['available', 'Available', nv],
+          ['done', 'Done', nd],
+        ], this.qTab);
+        html = this.questsHtml();
+        break;
+      }
+      case 'map': {
+        title = 'Map';
+        const near = this.nearestPoi();
+        sub = near ? `${REGION[near.region]?.[0] ?? near.region}` : 'Brasscap Mesa';
+        html = this.mapHtml();
+        break;
+      }
+      case 'shop': {
+        const shop = getShop(this.shop.id);
+        const npc = getNpc(this.shop.npc);
+        title = shop?.name ?? 'Store';
+        sub = npc ? `${npc.name} · ${npc.role}` : '';
+        tabs = this.tabsHtml([
+          ['buy', 'Buy', -1],
+          ['sell', 'Sell', -1],
+        ], this.shop.tab);
+        html = this.shopHtml();
+        break;
+      }
+      case 'pause':
+        title = 'Paused';
+        sub = `Played ${this.playTime()}`;
+        html = this.pauseHtml();
+        break;
+    }
+    (this.head.querySelector('.pn-title') as HTMLElement).textContent = title;
+    (this.head.querySelector('.pn-sub') as HTMLElement).textContent = sub;
+    this.tabs.innerHTML = tabs;
+    this.body.innerHTML = html;
+
+    const split = this.body.querySelector('.pn-split');
+    if (m === 'map') {
+      (this.body.querySelector('.mp-host') as HTMLElement).replaceChildren(this.mapEl);
+      (this.mapEl.querySelector('.mp-leg') as HTMLElement).innerHTML = this.legendHtml();
+      this.mapEl.classList.toggle('leg', this.legend);
+      this.mapDirty = true;
+      this.resizeMap();
+    }
+    if (split && this.hasSelection()) {
+      if (slideDetail) {
+        void (split as HTMLElement).offsetWidth;
+      }
+      split.classList.add('sel');
+    }
+    const list = this.body.querySelector('[data-scroll="list"]') as HTMLElement | null;
+    if (list && !fresh) list.scrollTop = prevList;
+    const det = this.body.querySelector('[data-scroll="detail"]') as HTMLElement | null;
+    if (det && !fresh && det.dataset.key === prevDetailKey) det.scrollTop = prevDetail;
+  }
+
+  private tabsHtml(tabs: [string, string, number][], on: string, extra = ''): string {
+    return `<div class="seg">${tabs
+      .map(([id, label, n]) => `<button type="button" class="${id === on ? 'on' : ''}" data-act="tab" data-arg="${id}">${label}${n >= 0 ? `<i>${n}</i>` : ''}</button>`)
+      .join('')}</div>${extra}`;
+  }
+
+  private split(o: { cls?: string; top?: string; list: string; detail: string; key: string; foot?: string; empty?: string }): string {
+    const has = this.hasSelection();
+    return `<div class="pn-split ${o.cls ?? ''} ${has ? '' : 'none'}">
+      <div class="pn-list">${o.top ? `<div class="pn-ltop">${o.top}</div>` : ''}<div class="pn-scroll" data-scroll="list">${o.list}</div></div>
+      <div class="pn-dscrim" data-act="deselect"></div>
+      <aside class="pn-detail">
+        <button type="button" class="pn-grab" data-act="deselect" aria-label="Close details"><i></i>${icon('back')}</button>
+        <div class="pn-scroll" data-scroll="detail" data-key="${esc(o.key)}">${has ? o.detail : (o.empty ?? '')}</div>
+        ${has && o.foot ? `<div class="pn-dfoot">${o.foot}</div>` : ''}
+      </aside>
+    </div>`;
+  }
+
+  // ------------------------------------------------------------------ item card
+
+  private itemCard(def: AnyItemDef, o: { count?: number; compare?: EquipSlot | null; price?: string; equippedIn?: EquipSlot }): string {
+    const st = this.deps.state;
+    const lvl = reqLevel(def);
+    const stats = statsOf(def, st);
+    const curId = o.compare ? st.save.equipped[o.compare] : null;
+    const cur = curId && curId !== def.id ? getDef(curId) : undefined;
+    const old = cur ? statsOf(cur, st) : [];
+    let rows = '';
+    for (const s of stats) {
+      const b = old.find((x) => x.k === s.k);
+      let delta = '';
+      if (o.compare) {
+        const d = s.v - (b?.v ?? 0);
+        if (Math.abs(d) > 1e-6) delta = `<em class="${d * (s.dir || 1) > 0 ? 'up' : 'dn'}">${fmtStat(d, s.fmt, true)}</em>`;
+        else if (cur) delta = '<em class="eq">=</em>';
+      }
+      rows += `<div class="st"><span>${esc(s.label)}</span><b>${fmtStat(s.v, s.fmt)}</b>${delta}</div>`;
+    }
+    for (const b of old) {
+      if (stats.find((x) => x.k === b.k)) continue;
+      rows += `<div class="st gone"><span>${esc(b.label)}</span><b>—</b><em class="${b.dir >= 0 ? 'dn' : 'up'}">${fmtStat(-b.v, b.fmt, true)}</em></div>`;
+    }
+    const fx = def.type === 'item' ? effectLines(def) : [];
+    const skills =
+      def.type === 'weapon' && def.skills.length
+        ? `<div class="cd-sk">${def.skills
+            .map((id) => getSkill(id))
+            .filter((s) => !!s)
+            .map((s) => `<span class="chip" title="${esc(s!.desc)}">${icon('star')}${esc(s!.name)}</span>`)
+            .join('')}</div>`
+        : '';
+    const sv = sellValue(def.id);
+    const where = o.equippedIn ? `<p class="cd-eq">${icon('check')}Equipped · ${SLOT_NAME[o.equippedIn]}</p>` : '';
+    const vs = o.compare
+      ? cur
+        ? `<p class="cd-vs">Compared with <b style="color:${RARITY_COLOR[cur.rarity]}">${esc(cur.name)}</b> · ${SLOT_NAME[o.compare]}</p>`
+        : `<p class="cd-vs">${SLOT_NAME[o.compare]} slot is empty</p>`
+      : '';
+    return `<div class="icard" style="${rarityVars(def)}">
+      <div class="cd-head">${tile(def, { count: o.count, cls: 'big' })}<div class="cd-tt"><h3>${esc(def.name)}</h3><p>${typeLine(def)}</p>${
+        lvl > 1 ? `<p class="req ${lvl > st.level ? 'bad' : ''}">Requires level ${lvl}</p>` : ''
+      }</div></div>
+      ${where}
+      ${rows ? `<div class="cd-stats">${rows}</div>${vs}` : ''}
+      ${fx.length ? `<ul class="cd-fx">${fx.map((l) => `<li>${l}</li>`).join('')}</ul>` : ''}
+      ${skills}
+      <p class="cd-desc">${esc(def.desc)}</p>
+      <div class="cd-meta">${o.price ?? (sv > 0 ? `<span>Sells for ${coin(sv)}</span>` : `<span class="dim">Can't be sold</span>`)}${
+        def.type === 'item' && def.stack > 1 && o.count ? `<span>Stack ${o.count} / ${def.stack}</span>` : ''
+      }</div>
+    </div>`;
+  }
+
+  // ------------------------------------------------------------------ bags
+
+  private bagsHtml(): string {
+    const st = this.deps.state;
+    const bags = st.save.bags;
+    if (this.selBag >= bags.length) this.selBag = -1;
+    let grid = '';
+    for (let i = 0; i < st.inv.capacity; i++) {
+      const s = bags[i];
+      const def = s ? getDef(s.id) : undefined;
+      if (s && def) {
+        grid += `<button type="button" class="slotb ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}" aria-label="${esc(def.name)}">${tile(def, { count: s.count, level: st.level })}</button>`;
+      } else grid += `<span class="slotb empty"><span class="it"></span></span>`;
+    }
+    for (let i = st.inv.capacity; i < bags.length; i++) {
+      const s = bags[i]!;
+      const def = getDef(s.id);
+      if (def) grid += `<button type="button" class="slotb over ${i === this.selBag ? 'on' : ''}" data-act="pick" data-arg="${i}">${tile(def, { count: s.count, level: st.level })}</button>`;
+    }
+    const used = st.inv.used;
+    const cap = st.inv.capacity;
+    const top = `<div class="bg-cap"><span class="lbl">Slots</span><b>${used}</b><span class="of">/ ${cap}</span><i class="bar"><i style="transform:scaleX(${Math.min(1, used / cap).toFixed(3)})"></i></i></div>${coin(
+      st.money,
+      'purse',
+    )}<button type="button" class="pb sm ghost" data-act="sort">${icon('sort')}<span>Sort</span></button>`;
+
+    let detail = '';
+    let foot = '';
+    const s = bags[this.selBag];
+    const def = s ? getDef(s.id) : undefined;
+    if (s && def) {
+      const slot = targetSlot(def, st);
+      detail = this.itemCard(def, { count: s.count, compare: slot });
+      const drop =
+        def.type === 'item' && def.kind === 'quest'
+          ? ''
+          : `<button type="button" class="pb ico ghost" data-act="drop" data-arg="${this.selBag}" aria-label="Drop">${icon('trash')}</button>`;
+      if (def.type === 'item') {
+        const usable = def.kind === 'consumable' || BAG_UPGRADE_SLOTS[def.id] !== undefined;
+        const lbl = BAG_UPGRADE_SLOTS[def.id] !== undefined ? 'Fit to saddle' : 'Use';
+        foot = drop + (usable ? `<button type="button" class="pb pri grow" data-act="use" data-arg="${def.id}">${lbl}</button>` : `<p class="note grow">${def.kind === 'quest' ? 'Needed for a quest' : 'Sell it to a trader'}</p>`);
+      } else {
+        const lock = reqLevel(def) > st.level;
+        const slots = slotsFor(def);
+        if (slots.length > 1) {
+          foot =
+            drop +
+            slots.map((sl) => `<button type="button" class="pb ${sl === slot ? 'pri' : ''} grow" data-act="equip" data-arg="${def.id}|${sl}" ${lock ? 'disabled' : ''}>Equip ${SLOT_NAME[sl].replace('Ranged ', '')}</button>`).join('');
+        } else {
+          foot = drop + `<button type="button" class="pb pri grow" data-act="equip" data-arg="${def.id}" ${lock ? 'disabled' : ''}>${lock ? `Level ${reqLevel(def)} needed` : 'Equip'}</button>`;
+        }
+      }
+    }
+    return this.split({
+      cls: 'bags',
+      top,
+      list: `<div class="bg-grid">${grid}</div>`,
+      detail,
+      key: s ? `b${this.selBag}:${s.id}` : '',
+      foot,
+      empty: this.emptyHtml('bags', 'Saddlebags', 'Tap an item to inspect it, use it or put it on.'),
+    });
+  }
+
+  private emptyHtml(ic: string, title: string, text: string): string {
+    return `<div class="pn-empty">${icon(ic)}<h4>${title}</h4><p>${text}</p></div>`;
+  }
+
+  // ------------------------------------------------------------------ character
+
+  private charHtml(): string {
+    const st = this.deps.state;
+    const eq = st.save.equipped;
+    const slotBtn = (s: EquipSlot) => {
+      const id = eq[s];
+      const def = id ? getDef(id) : undefined;
+      const inner = def ? tile(def) : `<span class="it socket">${icon(SLOT_GLYPH[s])}</span>`;
+      return `<button type="button" class="dslot ${this.selSlot === s ? 'on' : ''} ${def ? '' : 'emp'}" data-act="slot" data-arg="${s}">${inner}<span class="sl">${SLOT_NAME[s]}</span></button>`;
+    };
+    const left = (['hat', 'coat', 'boots', 'charm'] as EquipSlot[]).map(slotBtn).join('');
+    const right = (['melee', 'ranged', 'ranged2', 'thrown', 'tool'] as EquipSlot[]).map(slotBtn).join('');
+    const xpF = st.xpNeeded > 0 ? Math.min(1, st.xp / st.xpNeeded) : 1;
+    const mw = st.weapon('melee');
+    const rw = st.weapon('ranged');
+    const red = armorReduction(st.armor, st.level);
+    const row = (k: string, v: string, note = '') => `<div class="cs"><span>${k}</span><b>${v}</b>${note ? `<small>${note}</small>` : ''}</div>`;
+    const list = `<div class="ch-doll"><div class="ch-col">${left}</div><div class="ch-fig">${FIGURE}<span class="ch-lv">${st.level}</span></div><div class="ch-col">${right}</div></div>
+      <div class="ch-xp"><div class="ch-xpt"><span>Level ${st.level}</span><b>${st.xpNeeded > 0 ? `${fmtInt(st.xp)} / ${fmtInt(st.xpNeeded)} XP` : 'Max level'}</b></div><i class="bar"><i style="transform:scaleX(${xpF.toFixed(4)})"></i></i></div>
+      <div class="ch-stats">
+        ${row('Health', `${fmtInt(Math.ceil(st.hp))} / ${fmtInt(st.maxHp)}`)}
+        ${row('Stamina', fmtInt(st.maxStamina))}
+        ${row('Armour', fmtInt(st.armor), red > 0 ? `−${Math.round(red * 100)}% damage` : '')}
+        ${row('Power', `+${Math.round(st.power * 100)}%`)}
+        ${row('Crit chance', `+${Math.round(st.crit * 100)}%`)}
+        ${row('Move speed', `${Math.round(st.moveSpeed * 100)}%`)}
+        ${row('Reload speed', `${Math.round(st.reloadSpeed * 100)}%`)}
+        ${row('Money', coin(st.money))}
+        ${mw ? row('Melee', `${Math.round(weaponDps(mw, st.level, st.power))}`, 'dmg / sec') : ''}
+        ${rw ? row('Ranged', `${Math.round(weaponDps(rw, st.level, st.power))}`, 'dmg / sec') : ''}
+      </div>`;
+
+    let detail = '';
+    let foot = '';
+    const s = this.selSlot;
+    if (s) {
+      const id = eq[s];
+      const def = id ? getDef(id) : undefined;
+      if (def) {
+        detail = this.itemCard(def, { equippedIn: s });
+        foot = `<button type="button" class="pb grow" data-act="unequip" data-arg="${s}">Take off</button>`;
+      } else {
+        detail = `<div class="icard"><div class="cd-head"><span class="it big socket">${icon(SLOT_GLYPH[s])}</span><div class="cd-tt"><h3 class="plain">${SLOT_NAME[s]}</h3><p>Nothing equipped</p></div></div></div>`;
+      }
+      // what in the bags could go here
+      const cands: string[] = [];
+      for (const b of st.save.bags) {
+        const d = getDef(b.id);
+        if (!d || !slotsFor(d).includes(s)) continue;
+        const lock = reqLevel(d) > st.level;
+        cands.push(
+          `<button type="button" class="row ${lock ? 'locked' : ''}" data-act="equip" data-arg="${d.id}|${s}" ${lock ? 'disabled' : ''}>${tile(d, { level: st.level })}<span class="rw-t"><b style="color:${RARITY_COLOR[d.rarity]}">${esc(d.name)}</b><small>${lock ? `Requires level ${reqLevel(d)}` : typeLine(d)}</small></span>${lock ? '' : headline(d, s, st)}</button>`,
+        );
+      }
+      detail += `<h5 class="pn-h">${def ? 'Swap for' : 'From your saddlebags'}</h5>${
+        cands.length ? `<div class="rows">${cands.join('')}</div>` : `<p class="pn-none">Nothing in your saddlebags fits here.</p>`
+      }`;
+    }
+    return this.split({
+      cls: 'char',
+      list,
+      detail,
+      key: s ?? '',
+      foot,
+      empty: this.emptyHtml('character', 'Equipment', 'Tap a slot to see what you carry there, or to put something else on.'),
+    });
+  }
+
+  // ------------------------------------------------------------------ quests
+
+  private questsHtml(): string {
+    const ql = this.deps.quests;
+    const st = this.deps.state;
+    const list = this.qTab === 'active' ? [...ql.list('ready'), ...ql.list('active')] : ql.list(this.qTab);
+    const order = { main: 0, side: 1, bounty: 2, activity: 3 };
+    list.sort((a, b) => order[a.kind] - order[b.kind] || (a.state === 'ready' ? -1 : 0) - (b.state === 'ready' ? -1 : 0) || a.level - b.level);
+    if (this.selQuest && !list.find((q) => q.id === this.selQuest)) this.selQuest = null;
+    let html = '';
+    let lastKind = '';
+    for (const q of list) {
+      if (q.kind !== lastKind) {
+        lastKind = q.kind;
+        html += `<h5 class="pn-h">${QUEST_GROUP[q.kind]}</h5>`;
+      }
+      const cur = q.objectives[q.current];
+      const line =
+        q.state === 'ready'
+          ? `<span class="rd">${icon('check')}Return to ${esc(this.npcName(q.turnIn))}</span>`
+          : q.state === 'done'
+            ? 'Completed'
+            : q.state === 'available'
+              ? esc(q.giver === 'board' ? 'Posted on the bounty board' : `Offered by ${this.npcName(q.giver)}`)
+              : cur
+                ? `${esc(cur.text)}${cur.need ? ` <b>${cur.count ?? 0}/${cur.need}</b>` : ''}`
+                : '';
+      const lc = LEVEL_COLOR[levelColor(q.level, st.level)];
+      html += `<button type="button" class="qc ${q.kind} ${q.state} ${this.selQuest === q.id ? 'on' : ''}" data-act="quest" data-arg="${q.id}"><i class="lvl" style="--lc:${lc}">${q.level}</i><span class="qc-t"><b>${q.kind === 'main' ? icon('star') : ''}${esc(q.name)}</b><small>${line}</small></span></button>`;
+    }
+    if (!list.length) {
+      html = this.emptyHtml(
+        'quests',
+        this.qTab === 'done' ? 'Nothing finished yet' : this.qTab === 'available' ? 'No work on offer' : 'No quests under way',
+        this.qTab === 'available' ? 'Folks with a gold ! over their heads have work for you.' : 'Talk to the people of Brasscap. Someone always needs a hand.',
+      );
+    }
+    const q = this.selQuest ? ql.view(this.selQuest) : undefined;
+    let foot = '';
+    if (q && (q.state === 'active' || q.state === 'ready') && q.kind !== 'main') {
+      foot = `<button type="button" class="pb ghost danger grow" data-act="abandon" data-arg="${q.id}">Abandon</button>`;
+    }
+    return this.split({
+      cls: 'quests',
+      list: html,
+      detail: q ? this.questCard(q) : '',
+      key: q?.id ?? '',
+      foot,
+      empty: this.emptyHtml('quests', 'Journal', 'Pick a quest to read the details, objectives and pay.'),
+    });
+  }
+
+  private npcName(id: string): string {
+    if (id === 'board') return 'the Bounty Board';
+    if (id === 'auto') return '';
+    return getNpc(id)?.name ?? id;
+  }
+
+  private rewardsHtml(q: QuestView, choose = false, chosen: string | null = null): string {
+    const r = q.rewards;
+    let h = `<div class="rw">${r.xp ? `<span class="rw-xp">${icon('star')}<b>${fmtInt(r.xp)}</b> XP</span>` : ''}${r.money ? `<span class="rw-m">${coin(r.money)}</span>` : ''}</div>`;
+    const item = (id: string, count: number, act = '') => {
+      const d = getDef(id);
+      if (!d) return '';
+      const on = chosen === id ? 'on' : '';
+      const inner = `${tile(d, { count })}<span class="rw-t"><b style="color:${RARITY_COLOR[d.rarity]}">${esc(d.name)}</b><small>${typeLine(d)}</small></span>${act ? `<i class="pick">${icon('check')}</i>` : ''}`;
+      return act ? `<button type="button" class="row ri ${on}" data-act="${act}" data-arg="${id}">${inner}</button>` : `<div class="row ri">${inner}</div>`;
+    };
+    if (r.items.length) h += `<div class="rows">${r.items.map((i) => item(i.id, i.count)).join('')}</div>`;
+    if (r.choice.length) h += `<h6 class="rw-ch">Choose one</h6><div class="rows">${r.choice.map((id) => item(id, 1, choose ? 'choose' : '')).join('')}</div>`;
+    return h;
+  }
+
+  private questCard(q: QuestView, inDialogue = false): string {
+    const st = this.deps.state;
+    const lc = LEVEL_COLOR[levelColor(q.level, st.level)];
+    const giver = this.npcName(q.giver);
+    const obj = q.objectives
+      .map((o, i) => {
+        const cls = o.done ? 'done' : i === q.current && q.state === 'active' ? 'cur' : q.state === 'available' ? '' : 'later';
+        const n = o.need ? `<b>${o.done ? o.need : (o.count ?? 0)}/${o.need}</b>` : '';
+        return `<li class="${cls}"><i>${o.done ? icon('check') : ''}</i><span>${esc(o.text)}</span>${n}</li>`;
+      })
+      .join('');
+    const ready = q.state === 'ready' ? `<p class="qd-ready">${icon('check')}Ready to hand in to <b>${esc(this.npcName(q.turnIn))}</b></p>` : '';
+    return `<div class="qd ${q.kind}">
+      <p class="qk">${q.kind === 'main' ? icon('star') : ''}${QUEST_KIND[q.kind]}</p>
+      <h3>${esc(q.name)}</h3>
+      <p class="qd-meta"><i class="lvl" style="--lc:${lc}">${q.level}</i><span>Level ${q.level}${giver && !inDialogue ? ` · ${esc(q.giver === 'board' ? 'Bounty Board' : giver)}` : ''}</span></p>
+      ${ready}
+      <p class="qd-sum">${esc(q.summary)}</p>
+      <h5 class="pn-h">Objectives</h5>
+      <ul class="obj">${obj}</ul>
+      <h5 class="pn-h">Rewards</h5>
+      ${this.rewardsHtml(q)}
+    </div>`;
+  }
+
+  // ------------------------------------------------------------------ map
+
+  private syncMarks(): void {
+    const disc = this.deps.state.save.discovered;
+    if (disc.length !== this.marksN) {
+      this.marksN = disc.length;
+      buildMarks(disc, this.marks);
+      this.mapDirty = true;
+    }
+    const rev = this.deps.quests.revision;
+    if (rev !== this.wpRev) {
+      this.wpRev = rev;
+      const w = this.deps.quests.waypoints();
+      this.wps.length = 0;
+      this.wps.push(...w);
+      this.mapDirty = true;
+    }
+  }
+
+  private nearestPoi() {
+    const p = this.deps.player.pos;
+    let best = POIS[0]!;
+    let bd = Infinity;
+    for (const x of POIS) {
+      const d = (x.x - p.x) ** 2 + (x.z - p.z) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = x;
+      }
+    }
+    return best;
+  }
+
+  private mapHtml(): string {
+    this.syncMarks();
+    const m = this.selPoi ? this.marks.find((x) => x.id === this.selPoi) : undefined;
+    let detail = '';
+    let foot = '';
+    if (m) {
+      const poi = POIS.find((p) => p.id === m.id)!;
+      const reg = REGION[poi.region];
+      const p = this.deps.player.pos;
+      const dist = Math.hypot(poi.x - p.x, poi.z - p.z);
+      const here = dist < 30;
+      const wpHere = this.wps.filter((w) => w.poi === m.id || Math.hypot(w.x - poi.x, w.z - poi.z) < 12);
+      const kind = m.travel ? 'Hitching Post' : POI_KIND[m.kind];
+      detail = `<div class="poi">
+        <div class="poi-h"><span class="pg ${m.named ? (m.travel ? 'tr' : m.kind) : 'unk'}">${m.named ? icon(poiGlyph(m)) : '?'}</span><div><h3>${m.named ? esc(m.name) : 'Unexplored'}</h3><p>${m.named ? `${kind} · ` : ''}${esc(reg?.[0] ?? '')}${reg ? ` <span class="dim">${reg[1]}</span>` : ''}</p></div></div>
+        <p class="poi-d">${here ? `${icon('compass')}You are here` : `${icon('compass')}${Math.round(dist)} m ${this.bearing(poi.x - p.x, poi.z - p.z)}`}</p>
+        ${!m.named ? `<p class="pn-none">Something is out here. Ride closer to find out.</p>` : ''}
+        ${wpHere.map((w) => `<p class="poi-q">${icon('bang')}${esc(w.label)}</p>`).join('')}
+        ${m.travel && !m.discovered ? `<p class="pn-none">Find this hitching post on horseback to ride here from any other.</p>` : ''}
+      </div>`;
+      if (m.travel && m.discovered && !here) foot = `<button type="button" class="pb pri grow" data-act="ride" data-arg="${m.id}">${icon('horseshoe')}Ride to ${esc(m.name)}</button>`;
+    }
+    const wps = this.wps
+      .map((w, i) => {
+        const q = this.deps.quests.view(w.questId);
+        return `<button type="button" class="row wp" data-act="wp" data-arg="${i}"><i class="dia ${i === 0 ? 'main' : ''}"></i><span class="rw-t"><b>${esc(w.label)}</b><small>${esc(q?.name ?? '')}</small></span></button>`;
+      })
+      .join('');
+    const side = `<h5 class="pn-h">Tracked</h5>${wps ? `<div class="rows">${wps}</div>` : `<p class="pn-none">No objectives to show.</p>`}<h5 class="pn-h">Legend</h5>${this.legendHtml()}`;
+    return this.split({
+      cls: 'map',
+      list: `<div class="mp-host"></div>`,
+      detail,
+      key: m?.id ?? '',
+      foot,
+      empty: side,
+    });
+  }
+
+  private bearing(dx: number, dz: number): string {
+    const a = (Math.atan2(dx, -dz) * 180) / Math.PI;
+    const dirs = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
+    return dirs[(Math.round(a / 45) + 8) % 8]!;
+  }
+
+  private legendHtml(): string {
+    const item = (cls: string, ic: string, label: string) => `<li><span class="pg ${cls}">${ic === '?' ? '?' : icon(ic)}</span>${label}</li>`;
+    return `<ul class="leg">
+      <li><span class="pg you">${icon('jump')}</span>You</li>
+      <li><span class="pg"><i class="dia main"></i></span>Quest objective</li>
+      ${item('tr', 'horseshoe', 'Hitching post')}
+      ${item('town', 'town', 'Town')}
+      ${item('landmark', 'peak', 'Landmark')}
+      ${item('camp', 'tent', 'Camp')}
+      ${item('dungeon', 'skull', 'Dungeon')}
+      ${item('mine', 'pick', 'Mine')}
+      ${item('vista', 'eye', 'Vista')}
+      ${item('activity', 'aim', 'Pastime')}
+      ${item('unk', '?', 'Unexplored')}
+    </ul>`;
+  }
+
+  private bindMap(): void {
+    const cv = this.mapCanvas;
+    cv.style.touchAction = 'none';
+    const local = (e: PointerEvent | WheelEvent) => {
+      const r = cv.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    const rebase = () => {
+      const pts = [...this.ptrs.values()];
+      const g = this.gest;
+      g.s0 = this.view.scale;
+      if (pts.length >= 2) {
+        g.d0 = Math.max(10, Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y));
+        g.mx = (pts[0]!.x + pts[1]!.x) / 2;
+        g.my = (pts[0]!.y + pts[1]!.y) / 2;
+      } else if (pts.length === 1) {
+        g.mx = pts[0]!.x;
+        g.my = pts[0]!.y;
+      }
+      g.wx = this.view.cx + (g.mx - this.mapW / 2) / this.view.scale;
+      g.wz = this.view.cz + (g.my - this.mapH / 2) / this.view.scale;
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault();
+      cv.setPointerCapture(e.pointerId);
+      this.ptrs.set(e.pointerId, local(e));
+      if (this.ptrs.size === 1) {
+        this.gest.moved = 0;
+        this.gest.t0 = performance.now();
+      } else this.gest.moved = 99;
+      rebase();
+      this.mapEl.classList.add('drag');
+    });
+    cv.addEventListener('pointermove', (e) => {
+      const p = this.ptrs.get(e.pointerId);
+      if (!p) return;
+      const n = local(e);
+      this.gest.moved += Math.hypot(n.x - p.x, n.y - p.y);
+      p.x = n.x;
+      p.y = n.y;
+      const pts = [...this.ptrs.values()];
+      const g = this.gest;
+      let mx = pts[0]!.x;
+      let my = pts[0]!.y;
+      let s = g.s0;
+      if (pts.length >= 2) {
+        mx = (pts[0]!.x + pts[1]!.x) / 2;
+        my = (pts[0]!.y + pts[1]!.y) / 2;
+        s = g.s0 * (Math.hypot(pts[0]!.x - pts[1]!.x, pts[0]!.y - pts[1]!.y) / g.d0);
+      }
+      this.view.scale = this.clampScale(s);
+      // keep the grabbed world point under the fingers
+      this.view.cx = g.wx - (mx - this.mapW / 2) / this.view.scale;
+      this.view.cz = g.wz - (my - this.mapH / 2) / this.view.scale;
+      this.clampView();
+      this.mapDirty = true;
+    });
+    const up = (e: PointerEvent) => {
+      if (!this.ptrs.has(e.pointerId)) return;
+      const n = local(e);
+      const tap = this.ptrs.size === 1 && this.gest.moved < 8 && performance.now() - this.gest.t0 < 600;
+      this.ptrs.delete(e.pointerId);
+      rebase();
+      if (!this.ptrs.size) this.mapEl.classList.remove('drag');
+      if (tap && e.type === 'pointerup') this.mapTap(n.x, n.y);
+    };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+    cv.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const n = local(e);
+        const unit = e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 400 : 1;
+        this.zoomAt(n.x, n.y, Math.exp(-e.deltaY * unit * 0.0016));
+      },
+      { passive: false },
+    );
+    new ResizeObserver(() => this.resizeMap()).observe(this.mapEl);
+  }
+
+  private mapTap(x: number, y: number): void {
+    const hit = this.map.hitTest(x, y, this.mapW, this.mapH, this.view);
+    if (hit) {
+      this.pick(() => (this.selPoi = hit.id), false);
+      this.mapDirty = true;
+    } else if (this.selPoi) {
+      this.deselect();
+    }
+  }
+
+  private minScale(): number {
+    return MapRenderer.fitScale(this.mapW || 300, this.mapH || 300);
+  }
+
+  private clampScale(s: number): number {
+    return Math.max(this.minScale(), Math.min(9, s));
+  }
+
+  private clampView(): void {
+    const v = this.view;
+    // allow panning until the zone edge reaches the middle of the view
+    v.cx = Math.max(-10, Math.min(ZONE_M + 10, v.cx));
+    v.cz = Math.max(-10, Math.min(ZONE_M + 10, v.cz));
+    const halfW = this.mapW / 2 / v.scale;
+    const halfH = this.mapH / 2 / v.scale;
+    if (halfW * 2 >= ZONE_M + 20) v.cx = ZONE_M / 2;
+    if (halfH * 2 >= ZONE_M + 20) v.cz = ZONE_M / 2;
+  }
+
+  private zoomAt(x: number, y: number, f: number): void {
+    const v = this.view;
+    const wx = v.cx + (x - this.mapW / 2) / v.scale;
+    const wz = v.cz + (y - this.mapH / 2) / v.scale;
+    v.scale = this.clampScale(v.scale * f);
+    v.cx = wx - (x - this.mapW / 2) / v.scale;
+    v.cz = wz - (y - this.mapH / 2) / v.scale;
+    this.clampView();
+    this.mapDirty = true;
+  }
+
+  private resizeMap(): void {
+    if (this.mode !== 'map') return;
+    // layout size: the sheet may still be mid scale-in transition
+    const w = this.mapEl.offsetWidth;
+    const h = this.mapEl.offsetHeight;
+    if (w < 2 || h < 2) return;
+    const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    if (w !== this.mapW || h !== this.mapH || dpr !== this.view.dpr) {
+      this.mapW = w;
+      this.mapH = h;
+      this.view.dpr = dpr;
+      this.mapCanvas.width = Math.round(w * dpr);
+      this.mapCanvas.height = Math.round(h * dpr);
+      this.mapDirty = true;
+    }
+    if (this.mapFit) {
+      this.mapFit = false;
+      this.view.cx = this.deps.player.pos.x;
+      this.view.cz = this.deps.player.pos.z;
+      this.view.scale = this.clampScale(Math.min(w, h) / 230);
+    }
+    this.view.scale = this.clampScale(this.view.scale);
+    this.clampView();
+  }
+
+  private drawMap(): void {
+    this.syncMarks();
+    if (!this.mapDirty || this.mapW < 2) return;
+    this.mapDirty = false;
+    this.view.selected = this.selPoi;
+    this.map.drawFull(this.mapCtx, this.mapW, this.mapH, this.view);
+  }
+
+  // ------------------------------------------------------------------ shop
+
+  private qtyMax(): number {
+    const st = this.deps.state;
+    const sel = this.shop.sel;
+    if (!sel) return 1;
+    if (this.shop.tab === 'buy') {
+      const def = getDef(sel);
+      if (!def || !def.price) return 1;
+      const stack = def.type === 'item' ? def.stack : 1;
+      return Math.max(1, Math.min(stack, Math.floor(st.money / def.price), st.inv.spaceFor(sel)));
+    }
+    const s = st.save.bags[Number(sel)];
+    return Math.max(1, s?.count ?? 1);
+  }
+
+  private shopHtml(): string {
+    const st = this.deps.state;
+    const tab = this.shop.tab;
+    let list = '';
+    let detail = '';
+    let foot = '';
+    let key = '';
+    if (tab === 'buy') {
+      const stock = shopStock(this.shop.id, st.level, true);
+      for (const l of stock) {
+        const cant = l.price > st.money;
+        list += `<button type="button" class="row stk ${l.locked ? 'locked' : ''} ${cant ? 'cant' : ''} ${this.shop.sel === l.id ? 'on' : ''}" data-act="stock" data-arg="${l.id}">${tile(l.def, {
+          level: st.level,
+        })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${typeLine(l.def)}</small></span>${
+          l.locked ? `<span class="lv">${icon('lock')}Lv ${l.level}</span>` : coin(l.price, cant ? 'bad' : '')
+        }</button>`;
+      }
+      if (!stock.length) list = this.emptyHtml('coin', 'Sold out', 'Nothing for sale today.');
+      const line = stock.find((l) => l.id === this.shop.sel);
+      if (line) {
+        key = line.id;
+        const n = Math.min(this.qty, this.qtyMax());
+        const total = line.price * n;
+        const stack = line.def.type === 'item' && line.def.stack > 1;
+        detail = this.itemCard(line.def, { compare: targetSlot(line.def, st), price: `<span>Price ${coin(line.price)}${stack ? ' each' : ''}</span>` });
+        const why = line.locked
+          ? `Level ${line.level} needed`
+          : total > st.money
+            ? 'Not enough money'
+            : st.inv.spaceFor(line.id) < n
+              ? 'Saddlebags full'
+              : '';
+        foot =
+          (stack ? this.stepper(n) : '') +
+          `<button type="button" class="pb pri grow" data-act="buy" ${why ? 'disabled' : ''}>${why || `Buy ${n > 1 ? `${n} ` : ''}· ${coin(total)}`}</button>`;
+      }
+    } else {
+      const bags = st.save.bags;
+      bags.forEach((s, i) => {
+        const def = getDef(s.id);
+        if (!def) return;
+        const v = sellValue(s.id);
+        list += `<button type="button" class="row stk ${v ? '' : 'locked'} ${this.shop.sel === String(i) ? 'on' : ''}" data-act="stock" data-arg="${i}">${tile(def, {
+          count: s.count,
+        })}<span class="rw-t"><b style="color:${RARITY_COLOR[def.rarity]}">${esc(def.name)}</b><small>${typeLine(def)}</small></span>${v ? coin(v * s.count) : `<span class="lv">Won't buy</span>`}</button>`;
+      });
+      if (!bags.length) list = this.emptyHtml('bags', 'Empty saddlebags', 'Nothing to sell.');
+      const s = this.shop.sel !== null ? bags[Number(this.shop.sel)] : undefined;
+      const def = s ? getDef(s.id) : undefined;
+      if (s && def) {
+        key = `s${this.shop.sel}:${s.id}`;
+        const v = sellValue(s.id);
+        const n = Math.min(this.qty, s.count);
+        detail = this.itemCard(def, { count: s.count, compare: targetSlot(def, st), price: v ? `<span>Pays ${coin(v)}${s.count > 1 ? ' each' : ''}</span>` : `<span class="dim">The trader won't take this</span>` });
+        foot = (s.count > 1 && v ? this.stepper(n) : '') + `<button type="button" class="pb pri grow" data-act="sell" ${v ? '' : 'disabled'}>${v ? `Sell ${n > 1 ? `${n} ` : ''}· ${coin(v * n)}` : "Won't buy"}</button>`;
+      }
+    }
+    return this.split({
+      cls: 'shop',
+      top: `<div class="bg-cap"><span class="lbl">Slots</span><b>${st.inv.used}</b><span class="of">/ ${st.inv.capacity}</span></div>${coin(st.money, 'purse')}`,
+      list: `<div class="rows">${list}</div>`,
+      detail,
+      key,
+      foot,
+      empty: this.emptyHtml('coin', tab === 'buy' ? 'For sale' : 'Sell', tab === 'buy' ? 'Pick something to see the price and how it compares.' : 'Pick something from your saddlebags to sell.'),
+    });
+  }
+
+  private stepper(n: number): string {
+    const max = this.qtyMax();
+    return `<span class="step"><button type="button" class="pb ico ghost" data-act="qty" data-arg="-1" ${n <= 1 ? 'disabled' : ''} aria-label="Fewer">${icon('minus')}</button><b>${n}</b><button type="button" class="pb ico ghost" data-act="qty" data-arg="1" ${
+      n >= max ? 'disabled' : ''
+    } aria-label="More">${icon('plus')}</button></span>`;
+  }
+
+  private doBuy(): void {
+    const st = this.deps.state;
+    const id = this.shop.sel;
+    if (!id) return;
+    const n = Math.min(this.qty, this.qtyMax());
+    const r = buy(st, this.shop.id, id, n);
+    if (r.ok) {
+      this.deps.play('coin');
+      this.flash(`Bought ${n > 1 ? `${n} × ` : ''}${getDef(id)?.name ?? id}`);
+      this.qty = 1;
+    } else {
+      const why = { 'unknown-shop': 'Shop is closed', 'not-stocked': 'Not stocked', locked: 'Not for you yet', 'not-for-sale': 'Not for sale', money: 'Not enough money', 'bags-full': 'Your saddlebags are full', 'not-owned': '', unsellable: '', 'bad-count': '' }[r.reason];
+      this.flash(why || "Can't buy that", true);
+    }
+    this.render(false);
+  }
+
+  private doSell(): void {
+    const st = this.deps.state;
+    const i = Number(this.shop.sel);
+    const s = st.save.bags[i];
+    if (!s) return;
+    const n = Math.min(this.qty, s.count);
+    const name = getDef(s.id)?.name ?? s.id;
+    const go = () => {
+      const r = sell(st, s.id, n);
+      if (r.ok) {
+        this.deps.play('coin');
+        this.flash(`Sold ${n > 1 ? `${n} × ` : ''}${name} for $${r.money}`);
+        const after = st.save.bags[i];
+        if (!after || after.id !== s.id) this.shop.sel = null;
+        this.qty = 1;
+      } else this.flash(r.reason === 'unsellable' ? "The trader won't take that" : "Can't sell that", true);
+      this.render(false);
+    };
+    const def = getDef(s.id);
+    if (def && def.rarity !== 'common' && def.type !== 'item') this.confirm(`Sell ${name}?`, `${RARITY_NAME[def.rarity]} pieces are hard to come by.`, 'Sell', go);
+    else go();
+  }
+
+  // ------------------------------------------------------------------ pause
+
+  private playTime(): string {
+    const s = Math.floor(this.deps.state.save.playSeconds);
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return h ? `${h}h ${m}m` : `${m}m`;
+  }
+
+  private pauseHtml(): string {
+    const page = this.pausePage;
+    const btn = (act: string, arg: string, ic: string, label: string, cls = '') =>
+      `<button type="button" class="pz-b ${cls} ${page === arg && arg ? 'on' : ''}" data-act="${act}" data-arg="${arg}">${icon(ic)}<span>${label}</span>${act === 'page' ? icon('back', 'chev') : ''}</button>`;
+    const list = `<div class="pz-menu">
+      ${btn('resume', '', 'jump', 'Resume', 'pri')}
+      ${btn('page', 'settings', 'gear', 'Settings')}
+      ${btn('page', 'controls', this.ctlDevice === 'kbm' ? 'keyboard' : this.ctlDevice === 'pad' ? 'gamepad' : 'interact', 'Controls')}
+      ${btn('quit', '', 'close', 'Save &amp; Quit to Title', 'quiet')}
+    </div><p class="pz-ver">Brasscap Mesa · Level ${this.deps.state.level} · ${this.playTime()}</p>`;
+    const detail = page === 'controls' ? this.controlsHtml() : this.settingsHtml();
+    return this.split({ cls: 'pause page', list, detail, key: page ?? '' });
+  }
+
+  private slider(id: string, label: string, v: number, out: string): string {
+    return `<div class="set"><label>${label}</label><output>${out}</output><div class="sl" data-sl="${id}" tabindex="0" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v * 100)}" style="--v:${v.toFixed(3)}"><i></i><b></b></div></div>`;
+  }
+
+  private toggle(id: 'invertY' | 'gyro', label: string, note = ''): string {
+    const on = this.prefs[id];
+    return `<button type="button" class="set tg ${on ? 'on' : ''}" data-act="toggle" data-arg="${id}" role="switch" aria-checked="${on}"><span><b>${label}</b>${note ? `<small>${note}</small>` : ''}</span><i></i></button>`;
+  }
+
+  private settingsHtml(): string {
+    const p = this.prefs;
+    const look = (m: number) => (m - 0.3) / 2.2;
+    const touch = this.layout() !== 'desktop' || input.device === 'touch';
+    return `<h4 class="pz-h">Settings</h4>
+      <h5 class="pn-h">Aiming</h5>
+      ${touch ? this.slider('look', 'Touch look speed', look(p.look), `${p.look.toFixed(1)}×`) : ''}
+      ${this.slider('mouse', 'Mouse sensitivity', look(p.mouse), `${p.mouse.toFixed(1)}×`)}
+      ${this.toggle('invertY', 'Invert look up / down')}
+      ${touch ? this.toggle('gyro', 'Gyro aim', 'Tilt the phone to fine-tune your aim') : ''}
+      <h5 class="pn-h">Sound</h5>
+      ${this.slider('master', 'Master volume', p.master, `${Math.round(p.master * 100)}%`)}
+      ${this.slider('music', 'Music', p.music, `${Math.round(p.music * 100)}%`)}
+      ${this.slider('sfx', 'Effects', p.sfx, `${Math.round(p.sfx * 100)}%`)}`;
+  }
+
+  private controlsHtml(): string {
+    const d = this.ctlDevice;
+    const seg = `<div class="seg">${(
+      [
+        ['touch', 'Touch'],
+        ['kbm', 'Keyboard'],
+        ['pad', 'Gamepad'],
+      ] as const
+    )
+      .map(([id, l]) => `<button type="button" class="${d === id ? 'on' : ''}" data-act="ctl" data-arg="${id}">${l}</button>`)
+      .join('')}</div>`;
+    let rows: [string, string][] = [];
+    if (d === 'touch') {
+      const T: [string, string][] = [
+        ['attack', 'Swing, or fire in first person'],
+        ['aim', 'Aim down the sights'],
+        ['dodge', 'Dodge roll'],
+        ['jump', 'Jump'],
+        ['star', 'Weapon skills'],
+        ['heal', 'Drink a tonic'],
+        ['dynamite', 'Throw dynamite'],
+        ['lariat', 'Throw the lariat'],
+        ['holster', 'Draw / holster'],
+        ['swap', 'Swap guns'],
+        ['reload', 'Reload'],
+        ['mount', 'Whistle for your horse'],
+        ['interact', 'Talk, open, pick up'],
+      ];
+      return `<h4 class="pz-h">Controls</h4>${seg}<div class="ctl-g"><p><b>Left thumb</b> anywhere on the left: move. Push to the rim to run.</p><p><b>Right thumb</b> drag anywhere else: look around.</p></div><ul class="ctl">${T.map(
+        ([ic, l]) => `<li><span class="kc rd">${icon(ic)}</span>${l}</li>`,
+      ).join('')}</ul>`;
+    }
+    if (d === 'kbm') {
+      rows = [
+        ['W A S D', 'Move'],
+        ['Shift', 'Run'],
+        ['Mouse', 'Look'],
+        ['Left click', 'Swing / fire'],
+        ['Right click', 'Aim'],
+        ['Space', 'Jump'],
+        ['C', 'Dodge roll'],
+        ['Q · E', 'Weapon skills'],
+        ['R', 'Reload'],
+        ['F', 'Talk, open, pick up'],
+        ['X', 'Draw / holster'],
+        ['1 · 2', 'Melee / guns'],
+        ['H', 'Tonic'],
+        ['G', 'Dynamite'],
+        ['T', 'Lariat'],
+        ['V', 'Horse'],
+        ['M', 'Map'],
+        ['J', 'Journal'],
+        ['B · I', 'Saddlebags'],
+        ['K', 'Rider'],
+        ['Esc', 'Pause / close'],
+      ];
+    } else {
+      rows = [
+        ['L stick', 'Move (click to run)'],
+        ['R stick', 'Look'],
+        ['RT', 'Swing / fire'],
+        ['LT', 'Aim'],
+        ['A', 'Jump · confirm'],
+        ['B', 'Dodge · back'],
+        ['X', 'Talk, open, pick up'],
+        ['Y', 'Draw / holster'],
+        ['LB · RB', 'Weapon skills'],
+        ['D-pad ↑', 'Tonic'],
+        ['D-pad ↓', 'Lariat'],
+        ['D-pad ←', 'Reload'],
+        ['D-pad →', 'Dynamite'],
+        ['R3', 'Horse'],
+        ['View', 'Map'],
+        ['Menu', 'Pause'],
+      ];
+    }
+    return `<h4 class="pz-h">Controls</h4>${seg}<ul class="ctl">${rows.map(([k, l]) => `<li><span class="kc">${k.split(' · ').map((x) => `<kbd>${x}</kbd>`).join('')}</span>${l}</li>`).join('')}</ul>`;
+  }
+
+  private onSliderDown = (e: PointerEvent): void => {
+    const sl = (e.target as Element).closest<HTMLElement>('.sl');
+    if (!sl) return;
+    e.preventDefault();
+    sl.setPointerCapture(e.pointerId);
+    sl.focus({ preventScroll: true });
+    const set = (ev: PointerEvent) => {
+      const r = sl.getBoundingClientRect();
+      const v = (ev.clientX - r.left - 14) / Math.max(1, r.width - 28);
+      this.setSlider(sl, Math.max(0, Math.min(1, v)));
+    };
+    set(e);
+    const up = () => {
+      sl.removeEventListener('pointermove', set);
+      sl.removeEventListener('pointerup', up);
+      sl.removeEventListener('pointercancel', up);
+      sl.classList.remove('drag');
+      this.savePrefs();
+      this.deps.play('ui_click');
+    };
+    sl.classList.add('drag');
+    sl.addEventListener('pointermove', set);
+    sl.addEventListener('pointerup', up);
+    sl.addEventListener('pointercancel', up);
+  };
+
+  private setSlider(sl: HTMLElement, v: number): void {
+    const id = sl.dataset.sl!;
+    sl.style.setProperty('--v', v.toFixed(3));
+    sl.setAttribute('aria-valuenow', String(Math.round(v * 100)));
+    const out = sl.parentElement?.querySelector('output');
+    const p = this.prefs;
+    if (id === 'look' || id === 'mouse') {
+      const m = Math.round((0.3 + v * 2.2) * 10) / 10;
+      p[id] = m;
+      if (out) out.textContent = `${m.toFixed(1)}×`;
+    } else {
+      const k = id as 'master' | 'music' | 'sfx';
+      p[k] = Math.round(v * 100) / 100;
+      if (out) out.textContent = `${Math.round(v * 100)}%`;
+    }
+    this.applyPrefs(id === 'master' || id === 'music' || id === 'sfx');
+  }
+
+  private applyPrefs(volumes: boolean): void {
+    const d = defaultSettings();
+    const s = input.settings;
+    const p = this.prefs;
+    s.touchLookH = d.touchLookH * p.look;
+    s.touchLookV = d.touchLookV * p.look;
+    s.mouseSens = d.mouseSens * p.mouse;
+    s.invertY = p.invertY;
+    s.gyro = p.gyro;
+    if (volumes) this.deps.onVolume?.(p.master, p.music, p.sfx);
+  }
+
+  private savePrefs(): void {
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(this.prefs));
+    } catch {
+      /* private mode */
+    }
+  }
+
+  // ================================================================== dialogue
+
+  private showStep(): void {
+    const t = this.talk;
+    if (!t) return;
+    const s = t.steps[t.i]!;
+    const npc = getNpc(t.conv.npc);
+    const me = s.k === 'line' && s.who === 'player';
+    const who = s.k === 'line' ? (me ? undefined : getNpc(s.who)) : npc;
+    const name = me ? 'You' : (who?.name ?? npc?.name ?? '');
+    const role = me ? '' : (who?.role ?? '');
+    const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('coin')}<span>Trade</span></button>` : '';
+    let body = '';
+    let acts = '';
+    if (s.k === 'line') {
+      body = `<p class="dl-text"><span class="a"></span><span class="b"></span></p>`;
+      const last = t.i === t.steps.length - 1;
+      acts = `${trade}<span class="dl-more">${last ? 'Tap to finish' : 'Tap to continue'}<i></i></span>`;
+    } else if (s.k === 'offer') {
+      body = `<div class="dl-card">${this.questCard(s.q, true)}</div>`;
+      acts = `${trade}<span class="grow"></span><button type="button" class="pb ghost" data-act="later">Later</button><button type="button" class="pb pri" data-act="accept">Accept</button>`;
+    } else {
+      const need = s.q.rewards.choice.length > 0 && !t.choice;
+      body = `<div class="dl-card done"><p class="qk">${icon('check')}Quest complete</p><h3>${esc(s.q.name)}</h3>${this.rewardsHtml(s.q, true, t.choice)}</div>`;
+      acts = `${trade}<span class="grow"></span><button type="button" class="pb pri" data-act="collect" ${need ? 'disabled' : ''}>${need ? 'Choose a reward' : 'Collect'}</button>`;
+    }
+    this.dlgEl.className = `pn-dlg on ${s.k} ${me ? 'me' : ''}`;
+    this.dlgEl.innerHTML = `<div class="dl-plate"><b>${esc(name)}</b>${role ? `<small>${esc(role)}</small>` : ''}</div>
+      <div class="dl-box"><button type="button" class="dl-x" data-act="bye" aria-label="Leave">${icon('close')}</button>${body}<div class="dl-acts">${acts}</div></div>`;
+    this.catchEl.classList.add('on');
+    if (s.k === 'line') {
+      t.shown = 0;
+      t.t = 0;
+      this.paintLine();
+    }
+  }
+
+  private paintLine(): void {
+    const t = this.talk;
+    if (!t) return;
+    const s = t.steps[t.i]!;
+    if (s.k !== 'line') return;
+    const a = this.dlgEl.querySelector('.dl-text .a');
+    const b = this.dlgEl.querySelector('.dl-text .b');
+    if (!a || !b) return;
+    a.textContent = s.text.slice(0, t.shown);
+    b.textContent = s.text.slice(t.shown);
+    this.dlgEl.classList.toggle('typing', t.shown < s.text.length);
+  }
+
+  private tickTalk(dt: number): void {
+    const t = this.talk;
+    if (!t) return;
+    const s = t.steps[t.i];
+    if (s?.k !== 'line' || t.shown >= s.text.length) return;
+    t.t += dt;
+    let changed = false;
+    for (;;) {
+      const prev = s.text[t.shown - 1] ?? '';
+      const delay = /[.!?]/.test(prev) ? 0.2 : /[,;:—]/.test(prev) ? 0.09 : 0.022;
+      if (t.t < delay || t.shown >= s.text.length) break;
+      t.t -= delay;
+      t.shown++;
+      changed = true;
+    }
+    if (changed) this.paintLine();
+  }
+
+  /** A tap anywhere: finish the line, or go on. Cards need their buttons. */
+  private dlgTap(): void {
+    const t = this.talk;
+    if (!t) return;
+    const s = t.steps[t.i]!;
+    if (s.k !== 'line') return;
+    if (t.shown < s.text.length) {
+      t.shown = s.text.length;
+      this.paintLine();
+      return;
+    }
+    this.deps.play('ui_click');
+    this.nextStep();
+  }
+
+  /** Enter / A / Esc / B in a conversation. */
+  private dlgKey(): void {
+    const t = this.talk;
+    if (!t) return;
+    const s = t.steps[t.i]!;
+    if (s.k === 'line') this.dlgTap();
+    else if (s.k === 'offer') this.act(input.pressed('confirm') ? 'accept' : 'later', '');
+    else if (!s.q.rewards.choice.length || t.choice) this.act('collect', '');
+  }
+
+  private nextStep(): void {
+    const t = this.talk;
+    if (!t) return;
+    t.i++;
+    t.choice = null;
+    if (t.i >= t.steps.length) this.endTalk(true);
+    else this.showStep();
+  }
+
+  private endTalk(sound: boolean): void {
+    const t = this.talk;
+    if (!t) return;
+    this.talk = null;
+    this.dlgEl.classList.remove('on');
+    this.catchEl.classList.remove('on');
+    this.root.classList.remove('talking');
+    if (sound) this.deps.play('ui_close');
+    this.syncOpen();
+    t.done();
+  }
+}
+
