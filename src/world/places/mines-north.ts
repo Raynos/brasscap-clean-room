@@ -7,7 +7,7 @@ import type { Dresser } from '../dress';
 import { chamber, galleryPath } from '../mines';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, crate } from '../props/town';
-import { emit, flat, reach, roofY, rubble, toolRack, tube } from './mines-south';
+import { bowlY, emit, flat, reach, roofY, rubble, sagLine, toolRack, tube } from './mines-south';
 import { chamberLamps, hang, oreCart } from './workings';
 
 type V3 = [number, number, number];
@@ -1733,7 +1733,906 @@ function pumpHouse(d: Dresser): void {
   d.lamps.push({ pos: new THREE.Vector3(301.2, FY + 1.0, 48.3), color: 0xff7a30, radius: 15, flicker: 0.22 });
   d.lamps.push({ pos: new THREE.Vector3(306, FY + 10, 60), color: 0xffe2bc, radius: 62, flicker: 0.03 });
   d.lamps.push({ pos: new THREE.Vector3(314.6, FY + 1.7, 47.9), color: 0x8fe8b8, radius: 11, flicker: 0.03 });
-  drainMain(d, 0.3);
+}
+
+// ====================================================================== the Sump
+
+/** A clinker rowboat, 3.3 m, its bow to local +x; y is the waterline. */
+function rowboat(m: MeshBuilder, x: number, y: number, z: number, yaw: number): void {
+  m.push().translate(x, y - 0.16, z).rotate(0.03, yaw, 0.04);
+  const HULL: Col = 0x5a4634;
+  for (const s of [-1, 1]) {
+    for (let k = 0; k < 3; k++) {
+      // three strakes a side, each standing a little proud of the one below
+      const y0 = k * 0.16;
+      const y1 = y0 + 0.19;
+      const w0 = 0.44 + k * 0.07;
+      const w1 = w0 + 0.07;
+      const col = shade(HULL, 0.75 + 0.3 * R(k * 3.3 + s));
+      m.poly([[-1.55, y0, s * (w0 - 0.06)], [0.4, y0, s * w0], [0.4, y1, s * w1], [-1.55, y1, s * (w1 - 0.06)]], col, 0, undefined, true);
+      m.poly([[0.4, y0, s * w0], [1.55 + k * 0.07, y0 + 0.08, 0], [1.62 + k * 0.07, y1 + 0.1, 0], [0.4, y1, s * w1]], shade(col, 1.1), 0, undefined, true);
+    }
+    m.rod([-1.55, 0.5, s * 0.59], [0.4, 0.5, s * 0.65], 0.03, 0.03, 4, shade(HULL, 1.3), 0);
+    m.rod([0.4, 0.5, s * 0.65], [1.76, 0.6, 0], 0.03, 0.03, 4, shade(HULL, 1.3), 0);
+    // thole pins and an oar shipped
+    m.box(-0.2, 0.56, s * 0.63, 0.04, 0.12, 0.04, TIM_D, 0);
+    m.rod([-1.3, 0.34, s * 0.3], [0.9, 0.42, s * 0.36], 0.025, 0.025, 4, 0x9a7450, 0);
+    m.box(1.15, 0.43, s * 0.37, 0.56, 0.02, 0.13, 0x9a7450, 0);
+  }
+  m.poly([[-1.55, 0.02, -0.4], [-1.55, 0.02, 0.4], [0.4, 0.02, 0.46], [1.5, 0.1, 0], [0.4, 0.02, -0.46]], shade(HULL, 0.6), 0, undefined, true);
+  m.box(-1.56, 0.26, 0, 0.05, 0.5, 1.06, shade(HULL, 0.9), 0);
+  for (const tx of [-0.75, 0.35]) m.box(tx, 0.34, 0, 0.26, 0.04, 1.14, shade(PLANK, 0.9), 0);
+  m.box(1.2, 0.36, 0, 0.3, 0.04, 0.44, shade(PLANK, 0.8), 0);
+  // a finger of bilge water
+  m.poly([[-1.4, 0.07, -0.3], [-1.4, 0.07, 0.3], [0.3, 0.07, 0.34], [0.3, 0.07, -0.34]], [0.02, 0.03, 0.04], 0, undefined, true);
+  m.pop();
+}
+
+/** The Sump: the bottom of the mine, where the water stands. A landing, plank walks, the foot of the pump column, and what the dark has kept. */
+function sump(d: Dresser): void {
+  const c = chamber('sump');
+  const FY = c.floorY;
+  const WL = 0.5; // the water over the floor
+  const DK = 0.78; // the decks
+  const roof = (x: number, z: number, cap = 16): number => Math.min((roofY(c, x, z) || FY + cap) - FY, cap);
+  const WET: Col = 0x3a2c24;
+  const timbers: [number, number, number, number][] = [
+    // x, z, height, lean seed: old sets left standing in the water
+    [166.6, 77.6, 3.3, 1],
+    [169.6, 77.9, 3.1, 2],
+    [166.9, 80.8, 2.9, 3],
+    [169.9, 81.0, 1.9, 4],
+    [167.4, 83.6, 3.0, 5],
+  ];
+  stage(d, 164, 78, FY, (m) => {
+    // ---- the water: black, with what little light there is lying on it
+    for (let x = 153; x < 177; x += 2) {
+      for (let z = 65; z < 91; z += 2) {
+        const b = bowlY(c, x + 1, z + 1);
+        if (Number.isNaN(b) || b - FY > 2.6) continue;
+        const q = R(x * 3.7 + z * 9.1);
+        flat(m, [x, WL, z + 1], [x + 2, WL, z + 1], 1, 1, [0.02 + 0.004 * q, 0.03 + 0.005 * q, 0.046 + 0.007 * q]);
+      }
+    }
+    for (let i = 0; i < 70; i++) {
+      const x = 158 + 14 * R(i * 3.3 + 1);
+      const z = 70 + 17 * R(i * 5.7 + 2);
+      const len = 0.08 + 0.28 * R(i * 7.7);
+      // warm near the two lanterns, cold elsewhere
+      const warm = Math.hypot(x - 164, z - 74) < 3.6 || Math.hypot(x - 160, z - 71) < 3;
+      flat(m, [x - len, WL + 0.012, z], [x + len, WL + 0.012, z + (R(i) - 0.5) * 0.06], 0.012, 0.004, warm ? emit(0.9, 0.5, 0.16) : R(i * 9.1) < 0.2 ? [0.3, 0.4, 0.48] : [0.1, 0.14, 0.18]);
+    }
+    for (const [x, z, r] of [
+      [161.2, 82.6, 0.5],
+      [166.2, 75.4, 0.6],
+      [168.2, 79.6, 0.4],
+      [163.2, 86.0, 0.5],
+      [170.2, 76.6, 0.35],
+    ] as V3[]) {
+      for (const rr of [r, r * 1.9]) {
+        for (let i = 0; i < 10; i++) {
+          const a0 = (i / 10) * Math.PI * 2;
+          const a1 = ((i + 0.8) / 10) * Math.PI * 2;
+          flat(m, [x + Math.cos(a0) * rr, WL + 0.012, z + Math.sin(a0) * rr], [x + Math.cos(a1) * rr, WL + 0.012, z + Math.sin(a1) * rr], 0.009, 0.009, [0.11, 0.15, 0.2]);
+        }
+      }
+    }
+    // flotsam
+    for (let i = 0; i < 7; i++) {
+      const x = 160.5 + 10 * R(i * 4.1 + 3);
+      const z = 74.5 + 12 * R(i * 6.3 + 5);
+      if (Math.hypot(x - 162, z - 76) < 1.6 || Math.hypot(x - 164, z - 78) < 1.6) continue;
+      m.push().translate(x, WL + 0.01, z).rotate(0, R(i) * 6, 0);
+      m.box(0, 0, 0, 0.8 + R(i * 3), 0.05, 0.2, shade(PLANK, 0.5 + 0.3 * R(i * 5)), 0);
+      m.pop();
+    }
+    m.push().translate(170.6, WL - 0.12, 84.0).rotate(0.3, 0.5, 1.2);
+    barrel(m, 0, 0, -0.5, WOOD.dark);
+    m.pop();
+
+    // ---- the landing along the west side, where the winze comes in
+    planks(m, 156.4, 160.4, 69.6, 79.2, DK, false, 31);
+    for (const x of [157.0, 158.6, 160.2]) m.box(x, DK - 0.2, 74.4, 0.2, 0.24, 9.6, TIM_D, 0);
+    for (const z of [69.8, 73.0, 76.2, 79.1]) {
+      m.box(160.42, 0.6, z, 0.24, 1.9 + (z === 73.0 ? 0.9 : 0), 0.24, shade(TIM, 0.85 + 0.2 * R(z)), 0);
+      m.box(160.42, WL * 0.5 + 0.1, z, 0.28, WL + 0.3, 0.28, WET, 0);
+      m.box(158.6, 0.3, z, 0.2, 0.7, 0.2, WET, 0);
+    }
+    m.box(160.42, 0.98, 73.65, 0.1, 0.16, 7.9, shade(TIM, 1.1), 0);
+    // the lantern on the tall post
+    m.box(160.1, 2.36, 73.0, 0.7, 0.07, 0.07, TIM_D, 0);
+    hang(d, m, 159.8, 2.05, 73.0, 16);
+    // the crab winch they hauled the tubs with, its rope gone slack into the water
+    m.push().translate(159.0, DK, 75.3).rotate(0, -0.2, 0);
+    for (const sz of [-0.5, 0.5]) {
+      m.rod([-0.35, 0, sz], [0, 0.9, sz], 0.05, 0.05, 4, TIM, 0);
+      m.rod([0.35, 0, sz], [0, 0.9, sz], 0.05, 0.05, 4, TIM, 0);
+      m.box(0, 0.04, sz, 0.9, 0.08, 0.1, TIM_D, 0);
+    }
+    m.push().translate(0, 0.9, 0).rotate(Math.PI / 2, 0, 0);
+    m.cyl(0, -0.42, 0.42, 0, 0.17, 0.17, 8, 0x8a6a48, 0);
+    m.cyl(0, -0.62, 0.62, 0, 0.03, 0.03, 5, IRON, 0.4);
+    m.pop();
+    m.rod([0, 0.9, 0.62], [0.2, 0.62, 0.62], 0.02, 0.02, 4, IRON, 0.4);
+    m.rod([0.2, 0.62, 0.62], [0.2, 0.62, 0.86], 0.025, 0.025, 4, TIM, 0);
+    m.pop();
+    sagLine(m, [159.15, DK + 0.9, 75.3], [160.8, WL - 0.05, 75.6], 0.3, 0.02, 0x8a7a5a, 0.5, false);
+    // a grapnel and its line on the boards: someone has been dragging the bottom
+    m.push().translate(159.7, DK + 0.05, 77.2).rotate(0, 0.9, Math.PI / 2);
+    m.cyl(0, -0.3, 0.3, 0, 0.02, 0.02, 4, IRON, 0.4);
+    for (let i = 0; i < 4; i++) m.rod([0, 0.3, 0], [Math.cos(i * 1.57) * 0.16, 0.14, Math.sin(i * 1.57) * 0.16], 0.016, 0.01, 3, IRON, 0.4);
+    m.pop();
+    for (let i = 0; i < 9; i++) {
+      const a0 = (i / 9) * Math.PI * 2;
+      const a1 = ((i + 1) / 9) * Math.PI * 2;
+      tube(m, [159.0 + Math.cos(a0) * 0.26, DK + 0.04, 77.5 + Math.sin(a0) * 0.26], [159.0 + Math.cos(a1) * 0.26, DK + 0.04 + (i % 2) * 0.02, 77.5 + Math.sin(a1) * 0.26], 0.022, 0x8a7a5a);
+    }
+    crate(m, 157.2, 78.4, DK, 0.7, 0.2, WOOD.tan);
+    crate(m, 157.3, 77.5, DK, 0.55, -0.3, WOOD.dark);
+    barrel(m, 157.2, 70.6, DK, WOOD.dark);
+    // gum boots, two pair
+    for (let k = 0; k < 4; k++) m.box(158.0 + k * 0.2 + (k > 1 ? 0.2 : 0), DK + 0.17, 70.2, 0.12, 0.34, 0.26, 0x1c1a18, 0);
+
+    // ---- the north walk, out over the water on trestles; its far end has let go
+    for (let x = 160.55; x < 166.9; x += 0.3) {
+      const q = R(x * 7.1);
+      if (x > 164.4 && q < 0.35) continue;
+      const sag = x > 165.3 ? (x - 165.3) * 0.34 : 0;
+      m.push().translate(x, DK - 0.04 - sag, 72.2 + (q - 0.5) * 0.06).rotate(0, (q - 0.5) * (x > 164.6 ? 0.3 : 0.04), x > 165.3 ? -0.3 : 0);
+      m.box(0, 0, 0, 0.27, 0.07, 1.25 + 0.1 * q, shade(PLANK, 0.6 + 0.4 * R(x * 3.3)), 0);
+      m.pop();
+    }
+    for (const z of [71.75, 72.65]) {
+      m.rod([160.4, DK - 0.16, z], [165.4, DK - 0.16, z], 0.08, 0.08, 4, TIM_D, 0);
+      m.rod([165.4, DK - 0.16, z], [167.0, WL - 0.14, z + 0.1], 0.08, 0.08, 4, TIM_D, 0);
+    }
+    for (const x of [161.9, 163.5, 165.1]) {
+      for (const sz of [-1, 1]) {
+        m.rod([x, -0.2, 72.2 + sz * 0.78], [x, DK - 0.2, 72.2 + sz * 0.56], 0.09, 0.08, 5, WET, 0);
+        m.rod([x, WL + 0.2, 72.2 + sz * 0.72], [x, DK - 0.2, 72.2 + sz * 0.56], 0.085, 0.08, 5, shade(TIM, 0.9), 0);
+      }
+      m.box(x, DK - 0.28, 72.2, 0.14, 0.14, 1.5, TIM, 0);
+      // a hand rail on the north side
+      m.box(x, DK + 0.5, 71.62, 0.08, 1.0, 0.08, TIM, 0);
+    }
+    m.rod([160.4, DK + 0.98, 71.62], [163.5, DK + 0.98, 71.62], 0.04, 0.04, 4, shade(TIM, 1.2), 0);
+    m.rod([163.5, DK + 0.98, 71.62], [164.9, DK + 0.3, 71.5], 0.04, 0.04, 4, shade(TIM, 1.1), 0);
+
+    // ---- the boat, made fast to the walk, a lantern on the thwart
+    rowboat(m, 164.2, WL, 73.95, 0.06);
+    m.box(163.85, WL + 0.56, 73.95, 0.12, 0.2, 0.12, FLAME, 0);
+    m.box(163.85, WL + 0.68, 73.95, 0.18, 0.04, 0.18, IRON, 0.4);
+    m.box(163.85, WL + 0.3, 73.95, 0.16, 0.2, 0.16, IRON, 0.4);
+    sagLine(m, [165.7, WL + 0.45, 73.9], [165.1, DK + 0.1, 72.85], 0.12, 0.016, 0x8a7a5a, 0.4, false);
+
+    // ---- the foot of the pump column on a bank of waste along the north side
+    {
+      const X0 = 160.2;
+      const X1 = 170.4;
+      const N = 9;
+      const BANK: Col = 0x64524e;
+      const fz = (i: number) => 70.3 + 0.3 * Math.sin(i * 1.7) - (i === N ? 0.5 : 0);
+      for (let i = 0; i < N; i++) {
+        const xa = X0 + ((X1 - X0) * i) / N;
+        const xb = X0 + ((X1 - X0) * (i + 1)) / N;
+        const col = shade(BANK, 0.75 + 0.35 * R(i * 3.9));
+        m.poly([[xa, 0.7, 66.6], [xa, 0.7, fz(i)], [xb, 0.7, fz(i + 1)], [xb, 0.7, 66.6]], col, 0, undefined, true);
+        m.poly([[xa, 0.7, fz(i)], [xa, WL - 0.2, fz(i) + 0.55], [xb, WL - 0.2, fz(i + 1) + 0.55], [xb, 0.7, fz(i + 1)]], shade(col, 0.7), 0, undefined, true);
+      }
+      m.poly([[X1, 0.7, 66.6], [X1, 0.7, fz(N)], [X1 + 0.6, WL - 0.2, fz(N) + 0.3], [X1 + 0.6, WL - 0.2, 66.6]], shade(BANK, 0.6), 0, undefined, true);
+      rubble(m, 162.4, 0.35, 70.7, 1.2, 0.4, 0.5, 41, 6, BANK);
+      rubble(m, 167.8, 0.35, 70.8, 1.6, 0.4, 0.5, 43, 7, BANK);
+    }
+    {
+      const PX = 165.2;
+      const PZ = 68.5;
+      const top = roof(PX, PZ) + 0.5;
+      // the working barrel on its bed, the two columns up into the dark, the rod between them
+      m.box(PX, 0.82, PZ, 2.0, 0.24, 1.4, TIM_D, 0);
+      m.cyl(PX, 0.94, 3.1, PZ, 0.5, 0.5, 10, shade(RUST, 0.8), 0.3);
+      for (const y of [0.94, 2.0, 3.0]) m.cyl(PX, y, y + 0.12, PZ, 0.6, 0.6, 10, shade(RUST, 0.6), 0.3);
+      pipeRun(m, [[PX - 0.45, 3.1, PZ], [PX - 0.45, top, PZ]], 0.3, RUST, 2.6);
+      m.box(PX + 0.35, (3.1 + top) / 2, PZ, 0.26, top - 3.1, 0.26, 0x7a5a40, 0);
+      for (let y = 4.2; y < top - 1; y += 2.6) m.box(PX + 0.35, y, PZ, 0.32, 0.16, 0.32, IRON, 0.4);
+      // stulls that stay it to the wall
+      for (const y of [4.6, 8.4]) {
+        const t = reach(c, [PX, FY + y, PZ], [0, 0, -1], 8);
+        m.rod([PX - 0.45, y, PZ], [PX - 0.45, y + 0.3, PZ - t - 0.2], 0.1, 0.1, 5, TIM, 0);
+        m.box(PX - 0.45, y, PZ, 0.8, 0.14, 0.8, IRON, 0.4);
+      }
+      // the suction: down the bank and into the water, its rose just showing
+      pipeRun(m, [[PX, 1.5, PZ + 0.5], [PX, 1.5, PZ + 1.4], [PX + 0.3, 0.52, 71.0], [PX + 0.5, WL - 0.1, 71.8]], 0.2, shade(RUST, 0.9), 1.2);
+      m.blob(PX + 0.52, WL - 0.02, 71.95, 0.3, 0.26, 0.3, 8, 4, shade(RUST, 0.7), 0.3);
+      // a valve on the barrel with nothing to turn it by
+      m.box(PX + 0.62, 2.0, PZ + 0.3, 0.4, 0.4, 0.4, IRON, 0.4);
+      valveWheel(m, [PX + 0.62, 2.0, PZ + 0.5], [0, 0, 1], 0.2, 0x9a2a1e, 0.24, false);
+      m.box(PX - 1.0, 2.9, PZ + 0.6, 0.06, 0.06, 0.6, IRON, 0.4);
+      hang(d, m, PX - 1.0, 2.6, PZ + 0.9, 15);
+      m.box(PX - 1.0, 1.45, PZ + 0.35, 0.12, 2.9, 0.12, TIM_D, 0);
+      // rusted lengths of main left on the bank, one slid half in
+      for (const [x, z, yw] of [
+        [168.3, 68.3, 0.1],
+        [168.4, 69.0, -0.05],
+      ] as V3[]) {
+        m.push().translate(x, 0.98, z).rotate(0, yw, 0);
+        m.rod([-1.5, 0, 0], [1.5, 0, 0], 0.27, 0.27, 8, shade(RUST, 0.75 + 0.3 * R(z)), 0.3);
+        for (const sx of [-1.5, 1.44]) m.rod([sx, 0, 0], [sx + 0.06, 0, 0], 0.36, 0.36, 8, shade(RUST, 0.6), 0.3);
+        m.pop();
+      }
+      m.rod([162.2, 0.9, 69.9], [163.0, WL - 0.25, 72.0 - 0.6], 0.27, 0.27, 8, shade(RUST, 0.7), 0.3);
+      m.rod([162.2, 0.9, 69.9], [162.22, 0.86, 69.96], 0.36, 0.36, 8, shade(RUST, 0.6), 0.3);
+    }
+
+    // ---- old sets standing in the water, drowned to the knee
+    const top = (i: number): V3 => {
+      const [x, z, h, s] = timbers[i]!;
+      return [x + (R(s) - 0.5) * 0.5, h, z + (R(s * 3) - 0.5) * 0.4];
+    };
+    timbers.forEach(([x, z, , s], i) => {
+      const t = top(i);
+      m.rod([x, -0.2, z], t, 0.15, 0.13, 5, shade(TIM, 0.7 + 0.3 * R(s * 5)), 0);
+      m.rod([x, -0.2, z], [x + (t[0] - x) * 0.25, WL + 0.3, z + (t[2] - z) * 0.25], 0.165, 0.16, 5, WET, 0);
+    });
+    m.rod(top(0), top(1), 0.14, 0.14, 5, shade(TIM, 0.8), 0);
+    // this cap has lost one post and hangs from the other
+    m.rod(top(2), [169.9, WL - 0.2, 81.2], 0.14, 0.14, 5, shade(TIM, 0.75), 0);
+    m.rod(top(2), top(4), 0.11, 0.11, 5, shade(TIM, 0.7), 0);
+    for (let k = 0; k < 4; k++) {
+      // lagging, some hanging
+      const a = top(0);
+      const b = top(1);
+      const t = 0.15 + k * 0.22;
+      m.push().translate(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 0.14, a[2] + (b[2] - a[2]) * t + 1.0).rotate(k === 2 ? 0.9 : 0.05 * k, 0, 0);
+      m.box(0, k === 2 ? -0.5 : 0, k === 2 ? -0.3 : 0, 0.4, 0.05, 2.4, shade(PLANK, 0.5 + 0.3 * R(k * 7)), 0);
+      m.pop();
+    }
+    hang(d, m, top(1)[0] - 0.3, top(1)[1] - 0.6, top(1)[2], 11);
+
+    // ---- a tub that went in, and stayed
+    m.push().translate(162.6, 0.1, 80.2).rotate(0.3, 0.7, 0.5);
+    oreCart(m, 0, -0.2, 0, 0, false);
+    m.pop();
+
+    // ---- the south walk, towards the way on
+    for (let z = 79.3; z < 84.2; z += 0.3) {
+      const q = R(z * 5.3);
+      if (q < 0.08) continue;
+      m.box(158.25 + (q - 0.5) * 0.06, DK - 0.04, z, 1.3 + 0.1 * q, 0.07, 0.27, shade(PLANK, 0.6 + 0.4 * R(z * 3.1)), 0);
+    }
+    for (const x of [157.75, 158.75]) m.rod([x, DK - 0.16, 79.2], [x, DK - 0.16, 84.3], 0.08, 0.08, 4, TIM_D, 0);
+    for (const z of [80.7, 82.5]) {
+      for (const sx of [-1, 1]) m.rod([158.25 + sx * 0.8, -0.2, z], [158.25 + sx * 0.58, DK - 0.2, z], 0.09, 0.08, 5, WET, 0);
+      m.box(158.25, DK - 0.28, z, 1.5, 0.14, 0.14, TIM, 0);
+      m.box(158.92, DK + 0.5, z, 0.08, 1.0, 0.08, TIM, 0);
+    }
+    m.rod([158.92, DK + 0.98, 79.3], [158.92, DK + 0.98, 84.0], 0.04, 0.04, 4, shade(TIM, 1.2), 0);
+
+    // ---- the Sawbones' corner on the dry rock in the south-east: a bedroll, his bag, his bottles
+    {
+      const at = (x: number, z: number): number => (bowlY(c, x, z) || FY + 1) - FY;
+      const bx = 167.3;
+      const bz = 86.2;
+      const y = at(bx, bz) + 0.02;
+      m.push().translate(bx, y, bz).rotate(0.0, 0.5, -0.3);
+      m.box(0, 0.05, 0, 1.8, 0.1, 0.7, 0x5a5a3a, 0);
+      m.box(0.2, 0.11, 0, 1.2, 0.05, 0.72, 0x7a2e24, 0);
+      m.box(-0.75, 0.14, 0, 0.3, 0.1, 0.5, 0xb8ae96, 0);
+      m.box(-0.2, 0.2, 0.8, 0.5, 0.3, 0.26, 0x1c1614, 0);
+      m.box(-0.2, 0.36, 0.8, 0.12, 0.04, 0.3, BRASS, 0.6);
+      for (let k = 0; k < 5; k++) m.cyl(0.5 + (k % 3) * 0.14, 0.05, 0.3, 0.75 + Math.floor(k / 3) * 0.14, 0.045, 0.03, 5, k % 2 ? 0x2a4030 : 0x5a3a20, 0.6);
+      m.box(1.0, 0.07, 0.6, 0.5, 0.02, 0.08, STEEL, 0.6);
+      m.box(1.3, 0.07, 0.6, 0.14, 0.04, 0.1, 0x5a3a28, 0);
+      m.cyl(-0.9, 0.05, 0.16, 0.7, 0.03, 0.03, 5, 0xe8e0c8, 0);
+      m.box(-0.9, 0.2, 0.7, 0.03, 0.06, 0.03, CANDLE, 0);
+      m.pop();
+    }
+  });
+  // steps down off the landing, into the water
+  flight(d, 161.7, FY, 78.3, -Math.PI / 2, DK, 1.2, 0, 7);
+  // ---- what is solid
+  d.solid(158.4, 74.4, 0, FY, 0, DK / 2, 0, 2.0, DK / 2, 4.8);
+  for (const z of [69.8, 73.0, 76.2, 79.1]) d.post(160.42, FY, z, 0.14, 1.7);
+  d.solid(159.0, 75.3, -0.2, FY + DK, 0, 0.5, 0, 0.45, 0.5, 0.6);
+  d.post(157.25, FY + DK, 78.0, 0.6, 0.8);
+  d.post(157.2, FY + DK, 70.6, 0.35, 0.9);
+  d.solid(162.8, 72.2, 0, FY, 0, DK / 2, 0, 2.45, DK / 2, 0.64);
+  d.solid(164.2, 73.95, -0.06, FY, 0, 0.5, 0, 1.65, 0.5, 0.62);
+  d.solid(165.3, 68.5, 0, FY, 0, 0.35, 0, 5.1, 0.35, 1.9);
+  d.post(165.2, FY, 68.5, 0.75, 5);
+  d.solid(168.35, 68.65, 0, FY, 0, 0.65, 0, 1.6, 0.65, 0.7);
+  d.post(164.2, FY, 68.85, 0.1, 2.9);
+  timbers.forEach(([x, z, h]) => d.post(x, FY, z, 0.17, h));
+  d.post(162.6, FY, 80.2, 0.7, 1.0);
+  d.solid(158.25, 81.75, 0, FY, 0, DK / 2, 0, 0.68, DK / 2, 2.55);
+  // ---- light: cold from nowhere in particular, warm where men were
+  d.lamps.push({ pos: new THREE.Vector3(164, FY + 8, 77), color: 0xd0d8e4, radius: 60, flicker: 0.02 });
+  d.lamps.push({ pos: new THREE.Vector3(163.85, FY + WL + 0.9, 73.95), color: 0xffa850, radius: 13, flicker: 0.2 });
+}
+
+// ====================================================================== the Singing Cave
+
+const SILVER: Col = [0.84, 0.85, 0.88];
+const SILVER_HOT: Col = [2.1, 2.26, 2.56]; // emit(3.2, 3.8, 5.0)
+const FUNGUS_D: Col = [0.2, 0.42, 0.36];
+
+/** Native silver grown like a fern: a wire that forks and forks again, a spark at every tip. */
+function silverFern(m: MeshBuilder, base: V3, dir: V3, len: number, depth: number, seed: number): void {
+  const l = Math.hypot(dir[0], dir[1], dir[2]) || 1;
+  const u: V3 = [dir[0] / l, dir[1] / l, dir[2] / l];
+  const tip: V3 = [base[0] + u[0] * len, base[1] + u[1] * len, base[2] + u[2] * len];
+  tube(m, base, tip, 0.012 + 0.014 * depth, shade(SILVER, 0.8 + 0.3 * R(seed)), 0.8);
+  if (depth === 0) {
+    // a leaf of it, and the glint
+    const s = len * 0.5;
+    const side: V3 = [u[1] * 0.6 + u[2] * 0.4, -u[0] * 0.6, -u[0] * 0.4];
+    m.poly([tip, [base[0] + u[0] * s + side[0] * s * 0.5, base[1] + u[1] * s + side[1] * s * 0.5, base[2] + u[2] * s + side[2] * s * 0.5], base, [base[0] + u[0] * s - side[0] * s * 0.5, base[1] + u[1] * s - side[1] * s * 0.5, base[2] + u[2] * s - side[2] * s * 0.5]], shade(SILVER, 0.9 + 0.3 * R(seed * 3)), 0.8, undefined, true);
+    if (R(seed * 7) < 0.6) m.box(tip[0], tip[1], tip[2], 0.035, 0.035, 0.035, SILVER_HOT, 0);
+    return;
+  }
+  const n = 2 + (R(seed * 5.3) < 0.5 ? 1 : 0);
+  for (let i = 0; i < n; i++) {
+    const t = 0.45 + 0.55 * ((i + 1) / n);
+    const from: V3 = [base[0] + u[0] * len * t, base[1] + u[1] * len * t, base[2] + u[2] * len * t];
+    const a = R(seed * 9.1 + i * 3.7) * Math.PI * 2;
+    const spread = 0.55 + 0.3 * R(seed + i * 5.9);
+    // any two vectors across u
+    const p: V3 = Math.abs(u[1]) > 0.9 ? [1, 0, 0] : [-u[2], 0, u[0]];
+    const pl = Math.hypot(p[0], p[1], p[2]);
+    const q: V3 = [u[1] * p[2] - u[2] * p[1], u[2] * p[0] - u[0] * p[2], u[0] * p[1] - u[1] * p[0]];
+    const nd: V3 = [u[0] + ((p[0] / pl) * Math.cos(a) + (q[0] / pl) * Math.sin(a)) * spread, u[1] + ((p[1] / pl) * Math.cos(a) + (q[1] / pl) * Math.sin(a)) * spread + 0.12, u[2] + ((p[2] / pl) * Math.cos(a) + (q[2] / pl) * Math.sin(a)) * spread];
+    silverFern(m, from, nd, len * (0.5 + 0.2 * R(seed * 3 + i)), depth - 1, seed * 1.7 + i * 11.3);
+  }
+}
+
+/** A clump of crystal points, glowing faintly of themselves. */
+function crystals(m: MeshBuilder, x: number, y: number, z: number, n: number, size: number, seed: number, glow: V3 = [0.35, 0.22, 0.8]): void {
+  for (let i = 0; i < n; i++) {
+    const a = R(seed * 3.1 + i * 2.9) * Math.PI * 2;
+    const f = i === 0 ? 0 : 0.25 + 0.5 * R(seed + i * 4.3);
+    const h = size * (i === 0 ? 1 : 0.35 + 0.5 * R(seed * 5 + i));
+    const r = h * (0.13 + 0.06 * R(seed * 7 + i));
+    const lx = Math.cos(a) * f * 0.9;
+    const lz = Math.sin(a) * f * 0.9;
+    const g = 0.5 + 0.9 * R(seed * 2 + i * 6.1);
+    const col = emit(glow[0] * g, glow[1] * g, glow[2] * g);
+    const bx = x + Math.cos(a) * f * size * 0.4;
+    const bz = z + Math.sin(a) * f * size * 0.4;
+    m.loft(
+      [
+        { p: [bx, y - 0.2, bz], rx: r, rz: r, col: shade(col, 0.75) },
+        { p: [bx + lx * h * 0.8, y + h * 0.82, bz + lz * h * 0.8], rx: r * 0.86, rz: r * 0.86, col },
+        { p: [bx + lx * h, y + h, bz + lz * h], rx: r * 0.04, rz: r * 0.04, col: shade(col, 1.2) },
+      ],
+      5,
+      false,
+      true,
+      R(seed + i),
+    );
+  }
+}
+
+/** Shelves of fungus stepping up the rock; `at(y, o)` gives the rock's face at that height, o metres along it; (nx, nz) points out of it. */
+function fungusShelves(m: MeshBuilder, at: (y: number, o: number) => V3, y0: number, nx: number, nz: number, n: number, seed: number, spread = 1.3): void {
+  const l = Math.hypot(nx, nz) || 1;
+  nx /= l;
+  nz /= l;
+  const tx = -nz;
+  const tz = nx;
+  for (let i = 0; i < n; i++) {
+    const r = 0.22 + 0.34 * R(seed * 3.3 + i * 5.1);
+    const o = (R(seed + i * 2.7) - 0.5) * spread;
+    const p = at(y0 + i * 0.36 + 0.14 * R(seed * 7 + i), o);
+    const y = p[1];
+    const cx = p[0] - nx * 0.1;
+    const cz = p[2] - nz * 0.1;
+    const top: V3[] = [];
+    const bot: V3[] = [];
+    for (let k = 0; k <= 5; k++) {
+      const a = (k / 5) * Math.PI;
+      const px = cx + tx * Math.cos(a) * r + nx * Math.sin(a) * r * 0.9;
+      const pz = cz + tz * Math.cos(a) * r + nz * Math.sin(a) * r * 0.9;
+      top.push([px, y + 0.03 * Math.sin(a), pz]);
+      bot.push([px, y - 0.07, pz]);
+    }
+    const g = 0.6 + 0.7 * R(seed * 9 + i);
+    m.poly(top, emit(0.25 * g, 1.5 * g, 1.05 * g), 0, undefined, true);
+    for (let k = 0; k < 5; k++) m.poly([top[k]!, top[k + 1]!, bot[k + 1]!, bot[k]!], FUNGUS_D, 0, undefined, true);
+  }
+}
+
+/** The Singing Cave: no timber, no lamp. Dripstone, a lit pool, fungus, and at the far end what sings: silver grown like bracken round a hole the wind comes through. */
+function singingCave(d: Dresser): void {
+  const c = chamber('singing_cave');
+  const FY = c.floorY;
+  const gy = (x: number, z: number): number => (bowlY(c, x, z) || FY) - FY;
+  /** Where a ray from o (floor-relative) meets the rock. */
+  const hit = (o: V3, dir: V3): V3 => {
+    const l = Math.hypot(dir[0], dir[1], dir[2]);
+    const u: V3 = [dir[0] / l, dir[1] / l, dir[2] / l];
+    const t = reach(c, [o[0], FY + o[1], o[2]], u, 40);
+    return [o[0] + u[0] * t, o[1] + u[1] * t, o[2] + u[2] * t];
+  };
+  const PALE: Col = 0xa89a8e; // dripstone
+  // big formations with colliders: x, z, r, h
+  const columns: [number, number, number, number][] = [
+    [107.2, 106.4, 0.85, 7.5],
+    [106.4, 114.3, 0.75, 6.2],
+    [116.6, 108.9, 0.5, 3.4],
+    [111.3, 105.0, 0.55, 4.4],
+    [118.3, 113.9, 0.6, 3.8],
+    [103.6, 106.2, 0.45, 2.6],
+    [109.7, 115.6, 0.4, 2.2],
+  ];
+  /** The wall met by going from o (at whatever height is asked) along dir, slid o metres sideways. */
+  const onWall =
+    (o: V3, dir: V3) =>
+    (y: number, off: number): V3 => {
+      const l = Math.hypot(dir[0], dir[2]) || 1;
+      return hit([o[0] - (dir[2] / l) * off, y, o[2] + (dir[0] / l) * off], dir);
+    };
+  /** The face of a column on the side (nx, nz). */
+  const onColumn =
+    (i: number, nx: number, nz: number) =>
+    (y: number, off: number): V3 => {
+      const [x, z, r, h] = columns[i]!;
+      const l = Math.hypot(nx, nz) || 1;
+      const rr = r * Math.max(0.12, 1 - (y / h) * 1.25) * 0.95;
+      return [x + (nx / l) * rr - (nz / l) * off, y, z + (nz / l) * rr + (nx / l) * off];
+    };
+  stage(d, 112, 110, FY, (m) => {
+    columns.forEach(([x, z, r, h], i) => {
+      stalagmite(m, x, z, r, h, i * 3 + 1, shade(PALE, 0.85 + 0.25 * R(i * 5)));
+      // lesser ones crowding its foot
+      for (let k = 0; k < 3; k++) {
+        const a = R(i * 7 + k * 3) * 6.28;
+        stalagmite(m, x + Math.cos(a) * r * 1.5, z + Math.sin(a) * r * 1.5, r * 0.4, h * (0.18 + 0.2 * R(i + k)), i * 5 + k, shade(PALE, 0.8));
+      }
+    });
+    // the two great ones are grown right up into curtains of stone from the wall behind
+    for (const [x, z, , h] of columns.slice(0, 2)) {
+      m.push().translate(x + 0.1, h + 3.4, z).rotate(Math.PI, 0, 0);
+      m.loft(
+        [
+          { p: [0, -0.6, 0], rx: 1.0, rz: 0.9, col: shade(PALE, 0.6) },
+          { p: [0.1, 1.2, 0.05], rx: 0.6, rz: 0.5, col: shade(PALE, 0.8), twist: 0.4 },
+          { p: [0.05, 2.6, 0], rx: 0.26, rz: 0.24, col: PALE, twist: 0.8 },
+          { p: [0, 3.5, 0], rx: 0.05, rz: 0.05, col: shade(PALE, 1.2), twist: 1.1 },
+        ],
+        6,
+        false,
+        true,
+      );
+      m.pop();
+    }
+
+    // ---- the pool: still, and lit from under
+    {
+      const px = 113.3;
+      const pz = 113.7;
+      const N = 12;
+      const rim: V3[] = [];
+      for (let i = 0; i < N; i++) {
+        const a = (i / N) * Math.PI * 2;
+        const r = 0.82 + 0.3 * R(i * 3.7 + 2);
+        rim.push([px + Math.cos(a) * 2.7 * r, 0.05, pz + Math.sin(a) * 1.6 * r]);
+      }
+      for (let i = 0; i < N; i++) {
+        const a = rim[i]!;
+        const b = rim[(i + 1) % N]!;
+        const ma: V3 = [px + (a[0] - px) * 0.5, 0.05, pz + (a[2] - pz) * 0.5];
+        const mb: V3 = [px + (b[0] - px) * 0.5, 0.05, pz + (b[2] - pz) * 0.5];
+        m.poly([[px, 0.05, pz], ma, mb], emit(0.35, 1.5, 1.7), 0, undefined, true);
+        m.poly([ma, a, b, mb], emit(0.08, 0.5 + 0.2 * R(i), 0.7), 0, undefined, true);
+        // a lip of pale stone
+        m.rod([a[0], 0.04, a[2]], [b[0], 0.04, b[2]], 0.09, 0.09, 4, shade(PALE, 0.8 + 0.3 * R(i * 5)), 0);
+      }
+      for (let i = 0; i < 5; i++) stalagmite(m, px - 2.6 + i * 1.3 + 0.4 * R(i), pz + 1.9 + 0.3 * R(i * 3), 0.16, 0.4 + 0.5 * R(i * 7), i + 31, PALE);
+      // what feeds it: a thread of drip, rings where it lands
+      m.box(px + 0.6, 4.2, pz - 0.2, 0.012, 8.2, 0.012, emit(0.2, 0.7, 0.8), 0);
+      for (const rr of [0.3, 0.62]) {
+        for (let i = 0; i < 9; i++) {
+          const a0 = (i / 9) * Math.PI * 2;
+          const a1 = ((i + 0.75) / 9) * Math.PI * 2;
+          flat(m, [px + 0.6 + Math.cos(a0) * rr, 0.07, pz - 0.2 + Math.sin(a0) * rr], [px + 0.6 + Math.cos(a1) * rr, 0.07, pz - 0.2 + Math.sin(a1) * rr], 0.012, 0.012, emit(1.2, 2.6, 2.8));
+        }
+      }
+      // fungus on the wall over it and on the stone at its edge
+      fungusShelves(m, onWall([px, 0, pz], [0.1, 0, 1]), 1.3, -0.1, -1, 6, 3);
+      fungusShelves(m, onWall([px + 2.6, 0, pz], [0.4, 0, 1]), 1.0, -0.4, -1, 4, 5);
+      fungusShelves(m, onColumn(4, -0.4, -0.9), 0.7, -0.4, -0.9, 3, 7, 0.2);
+    }
+    // more of it by the way in, so the first thing seen is green
+    fungusShelves(m, onWall([118.5, 0, 105.2], [0.3, 0, -1]), 1.2, -0.3, 1, 5, 11);
+    fungusShelves(m, onColumn(2, 0, 1), 0.8, 0, 1, 3, 13, 0.2);
+    fungusShelves(m, onColumn(3, 0.2, 1), 1.1, 0.2, 1, 3, 17, 0.2);
+
+    // ---- crystal along the foot of the north wall
+    crystals(m, 109.4, gy(109.4, 104.3), 104.3, 7, 1.5, 1);
+    crystals(m, 113.4, gy(113.4, 103.8), 103.8, 6, 1.1, 2);
+    crystals(m, 114.9, gy(114.9, 104.1), 104.1, 4, 0.7, 3);
+    crystals(m, 116.9, gy(116.9, 115.4), 115.4, 5, 0.9, 4, [0.2, 0.5, 0.8]);
+    crystals(m, 104.0, gy(104.0, 115.0), 115.0, 5, 1.0, 5);
+
+    // ---- the lesser wind-holes: a black mouth, a rim of flowstone, reeds of stone that hum
+    const windHole = (o: V3, dir: V3, r: number, seed: number) => {
+      const p = hit(o, dir);
+      const l = Math.hypot(dir[0], dir[2]) || 1;
+      const nx = -dir[0] / l;
+      const nz = -dir[2] / l;
+      const tx = -nz;
+      const tz = nx;
+      const ring: V3[] = [];
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        ring.push([p[0] + nx * 0.3 + tx * Math.cos(a) * r * 0.7, p[1] + Math.sin(a) * r, p[2] + nz * 0.3 + tz * Math.cos(a) * r * 0.7]);
+      }
+      m.poly(ring, [0.006, 0.006, 0.01], 0, undefined, true);
+      for (let i = 0; i < 8; i++) {
+        const q = ring[i]!;
+        m.blob(q[0], q[1], q[2], r * (0.34 + 0.2 * R(seed + i)), r * 0.42, r * 0.4, 7, 4, shade(PALE, 0.45 + 0.3 * R(seed * 3 + i)), 0);
+      }
+      // the reeds, longest in the middle
+      for (let i = 0; i < 7; i++) {
+        const t = (i - 3) / 3;
+        const len = (1.5 - Math.abs(t) * 0.8) * r * (0.8 + 0.4 * R(seed * 5 + i));
+        const rx = p[0] + nx * 0.45 + tx * t * r * 0.8;
+        const rz = p[2] + nz * 0.45 + tz * t * r * 0.8;
+        tube(m, [rx, p[1] + r * 0.9, rz], [rx, p[1] + r * 0.9 - len, rz], 0.03, shade(PALE, 1.1 + 0.2 * R(i)));
+      }
+    };
+    windHole([111, 4.2, 108], [-0.1, 0, -1], 0.7, 1);
+    windHole([116, 5.6, 110], [0.75, 0, 0.66], 0.6, 2);
+    windHole([110, 7.5, 111], [-0.2, 0, 1], 0.8, 3);
+
+    // ---- the reveal at the far end: the great hole, and the silver grown round it
+    const HY = 6.4;
+    const hole = hit([104, HY, 110.2], [-1, 0, 0]);
+    {
+      const ring: V3[] = [];
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * Math.PI * 2;
+        ring.push([hole[0] + 0.35, HY + Math.sin(a) * 2.3, 110.2 + Math.cos(a) * 1.15 * (1 + 0.2 * Math.sin(a * 2 + 1))]);
+      }
+      m.poly(ring, [0.004, 0.004, 0.008], 0, undefined, true);
+      for (let i = 0; i < 10; i++) {
+        const q = ring[i]!;
+        const n2 = ring[(i + 1) % 10]!;
+        m.blob(q[0] - 0.15, q[1], q[2], 0.5, 0.62 + 0.3 * R(i * 3), 0.6, 7, 4, shade(PALE, 0.4 + 0.3 * R(i * 7)), 0);
+        m.blob((q[0] + n2[0]) / 2 - 0.2, (q[1] + n2[1]) / 2, (q[2] + n2[2]) / 2, 0.45, 0.5, 0.5, 6, 3, shade(PALE, 0.35 + 0.3 * R(i * 5)), 0);
+      }
+      // strings of silver across its mouth, taut: the harp the wind plays
+      for (let i = 0; i < 9; i++) {
+        const z = 110.2 - 0.9 + i * 0.225;
+        const hh = 2.1 * Math.sqrt(Math.max(0.05, 1 - ((z - 110.2) / 1.1) ** 2));
+        tube(m, [hole[0] + 0.5, HY - hh, z], [hole[0] + 0.5 + 0.06 * Math.sin(i * 2), HY + hh, z + 0.03], 0.008, i % 3 === 0 ? SILVER_HOT : SILVER, 0.8);
+      }
+    }
+    // ferns of it up the bank under the hole and over the wall either side
+    for (let i = 0; i < 26; i++) {
+      const u = R(i * 3.7 + 1);
+      const v = R(i * 5.3 + 2);
+      // start from a ray fanned over the west wall
+      const az = Math.PI + (u - 0.5) * 1.5;
+      const up = -0.25 + v * 0.75;
+      const p = hit([105.5, 3.0, 110.2], [Math.cos(az) * Math.cos(up), Math.sin(up), Math.sin(az) * Math.cos(up)]);
+      if (p[1] < 0.15) p[1] = 0.15;
+      // keep the mouth itself clear
+      if (Math.abs(p[2] - 110.2) < 1.3 && Math.abs(p[1] - HY) < 2.5) continue;
+      const out: V3 = [0.75 + 0.4 * R(i), 0.9 + 0.5 * R(i * 7), (R(i * 9) - 0.5) * 0.9];
+      silverFern(m, [p[0] - 0.15, p[1] - 0.1, p[2]], out, 0.5 + 0.9 * R(i * 11) * (1 - v * 0.4), 3, i * 2.3 + 5);
+    }
+    // a thicket of it on the floor at the foot of the bank, tallest by the hole
+    for (const [x, z, h, s] of [
+      [102.6, 108.4, 1.5, 1],
+      [102.2, 111.6, 1.9, 2],
+      [103.5, 112.9, 1.1, 3],
+      [103.4, 107.2, 0.9, 4],
+      [101.6, 110.0, 2.3, 5],
+    ] as [number, number, number, number][]) {
+      silverFern(m, [x, gy(x, z) - 0.1, z], [0.12 * (R(s) - 0.5), 1, 0.12 * (R(s * 3) - 0.5)], h * 0.55, 3, s * 31.7);
+    }
+    // seams of it in the floor, running back toward the way in: what the canary heard
+    for (let i = 0; i < 5; i++) {
+      const x0 = 103.6 + i * 0.9;
+      const z0 = 110 + Math.sin(i * 1.3) * 1.2;
+      flat(m, [x0, 0.03, z0], [x0 + 0.5 + 0.4 * R(i), 0.03, z0 + (R(i * 3) - 0.5) * 1.0], 0.016, 0.005, i < 5 ? [0.6, 0.68, 0.85] : [0.34, 0.4, 0.52]);
+    }
+
+    // ---- who came this far before: a prospector sat down against the north column, his bird's cage beside him
+    m.push().translate(107.5, 0, 107.55).rotate(0, 2.2, 0);
+    {
+      const BONE: Col = 0xd0c8b0;
+      // pelvis and spine leaning back on the stone, the skull tipped forward
+      m.box(0, 0.1, 0, 0.3, 0.12, 0.2, BONE, 0);
+      tube(m, [0, 0.14, 0], [0, 0.62, -0.2], 0.03, BONE);
+      for (let k = 0; k < 4; k++) {
+        const y = 0.3 + k * 0.09;
+        const zz = -0.07 - k * 0.04;
+        tube(m, [-0.15, y, zz + 0.12], [0, y + 0.02, zz], 0.012, BONE);
+        tube(m, [0.15, y, zz + 0.12], [0, y + 0.02, zz], 0.012, BONE);
+      }
+      m.blob(0, 0.74, -0.14, 0.1, 0.11, 0.12, 6, 3, BONE, 0);
+      m.box(0, 0.66, -0.07, 0.09, 0.05, 0.07, shade(BONE, 0.8), 0);
+      // legs out in front, one arm in his lap, one fallen to the cage
+      tube(m, [-0.1, 0.1, 0.05], [-0.16, 0.06, 0.5], 0.026, BONE);
+      tube(m, [-0.16, 0.06, 0.5], [-0.14, 0.04, 0.95], 0.022, BONE);
+      tube(m, [0.1, 0.1, 0.05], [0.2, 0.2, 0.42], 0.026, BONE);
+      tube(m, [0.2, 0.2, 0.42], [0.24, 0.04, 0.8], 0.022, BONE);
+      tube(m, [-0.17, 0.58, -0.18], [-0.2, 0.3, 0.0], 0.02, BONE);
+      tube(m, [-0.2, 0.3, 0.0], [-0.05, 0.16, 0.16], 0.018, BONE);
+      tube(m, [0.17, 0.58, -0.18], [0.36, 0.3, -0.05], 0.02, BONE);
+      tube(m, [0.36, 0.3, -0.05], [0.55, 0.05, 0.1], 0.018, BONE);
+      // boots and hat outlast the man
+      m.box(-0.14, 0.09, 1.0, 0.11, 0.18, 0.26, 0x2a1e18, 0);
+      m.box(0.25, 0.09, 0.85, 0.11, 0.18, 0.26, 0x2a1e18, 0);
+      m.cyl(0.02, 0.83, 0.86, -0.14, 0.22, 0.22, 8, 0x4a3a2a, 0);
+      m.cyl(0.02, 0.86, 0.97, -0.14, 0.12, 0.11, 7, 0x4a3a2a, 0);
+      // the cage: wire, a door hanging open, nothing in it
+      const cx = 0.75;
+      const cz = 0.2;
+      m.cyl(cx, 0, 0.03, cz, 0.15, 0.15, 8, shade(BRASS, 0.6), 0.4);
+      for (let k = 0; k < 8; k++) {
+        const a = (k / 8) * Math.PI * 2;
+        if (k === 0) continue;
+        tube(m, [cx + Math.cos(a) * 0.14, 0.03, cz + Math.sin(a) * 0.14], [cx + Math.cos(a) * 0.14, 0.3, cz + Math.sin(a) * 0.14], 0.005, shade(BRASS, 0.7), 0.4);
+        tube(m, [cx + Math.cos(a) * 0.14, 0.3, cz + Math.sin(a) * 0.14], [cx, 0.4, cz], 0.005, shade(BRASS, 0.7), 0.4);
+      }
+      m.blob(cx, 0.42, cz, 0.02, 0.02, 0.02, 4, 2, BRASS, 0.5);
+      // his pick, and a lantern long since burnt dry
+      m.rod([-0.6, 0.03, 0.3], [-0.5, 0.05, 1.15], 0.02, 0.02, 4, 0x6a5038, 0);
+      m.box(-0.6, 0.05, 0.3, 0.5, 0.05, 0.05, RUST, 0.3);
+      m.box(-0.5, 0.15, -0.1, 0.16, 0.3, 0.16, [0.1, 0.1, 0.1], 0.4);
+      m.box(-0.5, 0.31, -0.1, 0.2, 0.03, 0.2, IRON, 0.4);
+    }
+    m.pop();
+    // older bones, not a man's
+    for (const [x, z, s] of [
+      [115.2, 106.6, 1],
+      [109.3, 112.4, 2],
+    ] as V3[]) {
+      m.push().translate(x, 0, z).rotate(0, R(s) * 6, 0);
+      tube(m, [-0.5, 0.05, 0], [0.5, 0.06, 0.08], 0.028, 0xc8c0a8);
+      for (let k = 0; k < 4; k++) tube(m, [-0.3 + k * 0.2, 0.03, 0.15 + 0.2 * R(k + s)], [-0.2 + k * 0.2 + 0.2 * R(k * 3), 0.03, 0.5 + 0.2 * R(k * 5)], 0.012, 0xc8c0a8);
+      tube(m, [0.7, 0.03, 0.3], [1.1, 0.03, 0.1], 0.02, 0xc8c0a8);
+      m.pop();
+    }
+
+    // ---- the roost: bats hung up in the dark over the middle of the cave
+    for (let i = 0; i < 16; i++) {
+      const x = 108 + 8 * R(i * 3.1 + 7);
+      const z = 107 + 6 * R(i * 5.9 + 8);
+      const ry = (roofY(c, x, z) || FY + 20) - FY;
+      const len = 2.4 + 3.6 * R(i * 7.7);
+      m.blob(x + 0.12, ry - len - 0.2, z, 0.1, 0.24, 0.09, 5, 3, [0.05, 0.04, 0.06], 0);
+      m.blob(x - 0.14, ry - len - 0.1, z + 0.1, 0.09, 0.2, 0.08, 5, 3, [0.06, 0.05, 0.07], 0);
+    }
+  });
+  // dripstone by the dozen: little ones over the floor's edges, long ones from the roof and the hang of the walls
+  for (let i = 0; i < 46; i++) {
+    const a = R(i * 3.3 + 1) * Math.PI * 2;
+    const f = 0.62 + 0.42 * R(i * 5.7 + 2);
+    const x = 111 + Math.cos(a) * 9.5 * f;
+    const z = 110 + Math.sin(a) * 6.6 * f;
+    const b = bowlY(c, x, z);
+    if (Number.isNaN(b) || b - FY > 4) continue;
+    // not in the way in, not where the silver is, not in the pool
+    if ((x > 117.5 && z < 107.5) || (x < 105 && Math.abs(z - 110.2) < 3.4) || Math.hypot((x - 113.3) / 3.2, (z - 113.7) / 2.1) < 1) continue;
+    if (Math.hypot(x - 105.5, z - 110) < 1.8) continue;
+    const s = 0.35 + 0.9 * R(i * 7.1) * R(i * 9.3);
+    d.put('mn_stalag', x, b - 0.05, z, R(i) * 6, s, 0.8 + 0.3 * R(i * 2.1));
+  }
+  for (let i = 0; i < 40; i++) {
+    const x = 103 + 16 * R(i * 4.3 + 3);
+    const z = 104.5 + 11 * R(i * 6.1 + 4);
+    const ry = roofY(c, x, z);
+    if (Number.isNaN(ry)) continue;
+    const s = 1.0 + 2.2 * R(i * 8.3);
+    d.put('mn_stalac', x, ry + 0.2, z, R(i * 2) * 6, s * 0.8, 0.75 + 0.3 * R(i * 3.1), s * 1.3);
+  }
+  columns.forEach(([x, z, r, h]) => d.post(x, FY, z, r * 0.8, Math.min(h, 3)));
+  // ---- light: none that was ever lit
+  d.lamps.push({ pos: new THREE.Vector3(113.3, FY + 0.9, 113.5), color: 0x48e0e8, radius: 15, flicker: 0.04 });
+  d.lamps.push({ pos: new THREE.Vector3(103.6, FY + 3.6, 110.2), color: 0xc4dcff, radius: 21, flicker: 0.05 });
+  d.lamps.push({ pos: new THREE.Vector3(118.4, FY + 2.0, 105.6), color: 0x58f0a0, radius: 11, flicker: 0.03 });
+  d.lamps.push({ pos: new THREE.Vector3(110.6, FY + 1.4, 104.8), color: 0x9a78ff, radius: 12, flicker: 0.03 });
+  d.lamps.push({ pos: new THREE.Vector3(111, FY + 10, 110), color: 0xbcbce8, radius: 52, flicker: 0.02 });
+}
+
+// ====================================================================== the drain mouth
+
+/** Where the drain comes out of the canyon wall: a landing, the main pouring off the lip, the stair down the face. `spout` is the end of the main. */
+function drainMouth(d: Dresser, keep: KeepOut[], spout: V3): void {
+  const OX = 355.7;
+  const OZ = 123.5;
+  const Y0 = 42.75;
+  const YAW = 0.75; // local +z out of the wall, +x along the face to the north-east
+  const cs = Math.cos(YAW);
+  const sn = Math.sin(YAW);
+  const W = (lx: number, lz: number): [number, number] => [OX + lx * cs + lz * sn, OZ - lx * sn + lz * cs];
+  const L = (x: number, z: number): [number, number] => [(x - OX) * cs - (z - OZ) * sn, (x - OX) * sn + (z - OZ) * cs];
+  const G = (lx: number, lz: number): number => {
+    const [x, z] = W(lx, lz);
+    return d.ground.heightAt(x, z) - Y0;
+  };
+  const GREY: Col = 0x8a7a68;
+  const OCHRE: Col = 0xb8742a;
+  // ---- the stair: six flights in two lanes along the face, south-west of the mouth
+  const SX = -2.45; // the stair head, at the landing's edge
+  const ZI = 1.6; // inner lane
+  const ZO = 3.0; // outer lane
+  const LW = 1.3;
+  const FLIGHTS = 6;
+  const foot = G(SX, ZI);
+  const RISE = -foot / FLIGHTS;
+  const RUN = Math.ceil(RISE / 0.25) * 0.32;
+  const FX = SX - RUN; // the far turn
+  for (let i = 0; i < FLIGHTS; i++) {
+    const yTop = -i * RISE;
+    const outer = i % 2 === 0;
+    // even flights go down away from the mouth in the outer lane, odd ones come back in the inner
+    const [bx, bz] = W(outer ? FX : SX, outer ? ZO : ZI);
+    flight(d, bx, Y0 + yTop - RISE, bz, outer ? YAW + Math.PI / 2 : YAW - Math.PI / 2, RISE, LW, outer ? -1 : 1, i + 3);
+  }
+  const [sx, sz] = L(spout[0], spout[2]);
+  const sy = spout[1] - Y0;
+  const pool: [number, number] = [sx + 0.1, sz + 1.5];
+  const pg = G(pool[0], pool[1]);
+  {
+    const [kx, kz] = W(-3, 3);
+    keep.push({ x: kx, z: kz, r: 12 });
+  }
+  d.place(
+    OX,
+    OZ,
+    YAW,
+    (m) => {
+      // ---- the landing at the mouth, strutted off the face
+      for (let k = 0; k < 14; k++) m.box((R(k * 3.1) - 0.5) * 0.08, -0.04, -0.4 + k * 0.32 + 0.16, 4.9, 0.08, 0.3, shade(GREY, 0.7 + 0.45 * R(k * 7.3)), 0);
+      for (const x of [-2.2, -0.75, 0.75, 2.2]) {
+        m.box(x, -0.2, 1.8, 0.2, 0.24, 4.6, shade(GREY, 0.8), 0);
+        m.rod([x, -0.3, 3.9], [x, -3.6, 0.5], 0.11, 0.11, 5, shade(GREY, 0.75), 0);
+      }
+      m.box(0, -0.34, 3.95, 5.0, 0.22, 0.22, shade(GREY, 0.9), 0);
+      m.box(0, -3.4, 0.7, 5.0, 0.24, 0.24, shade(GREY, 0.7), 0);
+      // rails: front and north-east side whole, the south-west side open at the stair head
+      const post = (x: number, z: number) => m.box(x, 0.55, z, 0.1, 1.1, 0.1, shade(GREY, 0.9), 0);
+      for (const x of [-2.4, -0.8, 0.8, 2.4]) post(x, 4.0);
+      for (const z of [0.4, 2.2]) post(2.4, z);
+      post(-2.4, 0.4);
+      post(-2.4, 2.25);
+      for (const y of [0.55, 1.05]) {
+        m.box(0, y, 4.0, 4.9, 0.07, 0.07, shade(GREY, 1.05), 0);
+        m.box(2.4, y, 2.2, 0.07, 0.07, 3.7, shade(GREY, 1.05), 0);
+        m.box(-2.4, y, 1.3, 0.07, 0.07, 1.9, shade(GREY, 1.05), 0);
+        m.box(-2.4, y, 3.85, 0.07, 0.07, 0.3, shade(GREY, 1.05), 0);
+      }
+      // the board, hung on the front rail where the canyon can read it
+      m.box(-0.6, 0.72, 4.07, 3.4, 0.86, 0.05, 0x2c2420, 0);
+      d.sign(m, 'Drain Level', -0.6, 0.72, 4.1, 3.3, 0.8, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'Consolidated — Keep Out' });
+      // a set at the mouth, and the lantern
+      for (const s of [-1, 1]) m.box(s * 1.95, 1.6, 0.1, 0.3, 3.2, 0.3, shade(GREY, 0.85), 0);
+      m.box(0, 3.3, 0.1, 4.6, 0.32, 0.36, GREY, 0);
+      m.box(-1.5, 2.9, 0.5, 0.05, 0.05, 0.7, IRON, 0.4);
+      hang(d, m, -1.5, 2.6, 0.8, 15);
+      // odds left by the pipe gang
+      crate(m, 1.9, 0.6, 0, 0.6, 0.2, WOOD.tan);
+      m.rod([2.2, 0, 1.3], [2.3, 1.3, 1.0], 0.02, 0.02, 4, 0x8a6a48, 0);
+      m.rod([2.05, 0, 1.4], [2.3, 1.2, 1.15], 0.02, 0.02, 4, STEEL, 0.5);
+
+      // ---- the main's last length: a saddle on the rail, an elbow, the water
+      m.box(sx, sy - 0.42, 3.95, 0.9, 0.2, 0.3, shade(GREY, 0.8), 0);
+      m.rod([sx, sy - 0.4, 3.95], [sx, 0, 3.95], 0.07, 0.07, 4, IRON, 0.4);
+      pipeRun(m, [[sx, sy, sz - 0.3], [sx, sy, sz + 0.25], [sx, sy - 0.75, sz + 0.6]], 0.3, RUST, 2);
+      {
+        const top: V3 = [sx, sy - 0.8, sz + 0.62];
+        const N = 9;
+        for (let r = 0; r < 3; r++) {
+          const a = r * 1.05 + 0.2;
+          for (let i = 0; i < N; i++) {
+            const t0 = i / N;
+            const t1 = (i + 1) / N;
+            const at = (t: number, side: number): V3 => {
+              const w = 0.16 + 0.5 * t ** 0.7;
+              return [top[0] + Math.cos(a) * w * side, top[1] + (pg - top[1]) * t * t * 0.55 + (pg - top[1]) * t * 0.45, top[2] + 0.9 * Math.sqrt(t) + Math.sin(a) * w * side];
+            };
+            const g = 0.55 + 0.45 * R(r * 7 + i * 3.1);
+            // white where it breaks, ochre where it runs thick
+            const col: Col = i % 3 === r ? [0.86 * g, 0.9 * g, 0.92 * g] : [0.62 * g, 0.56 * g, 0.44 * g];
+            m.poly([at(t0, -1), at(t0, 1), at(t1, 1), at(t1, -1)], col, 0.4, undefined, true);
+          }
+        }
+        // spray where it lands
+        for (let i = 0; i < 9; i++) {
+          const a = (i / 9) * Math.PI * 2;
+          const rr = 0.5 + 0.7 * R(i * 3.3);
+          m.blob(pool[0] + Math.cos(a) * rr, pg + 0.2 + 0.4 * R(i * 5), pool[1] + Math.sin(a) * rr, 0.34 + 0.2 * R(i), 0.2, 0.34, 7, 4, [0.74, 0.78, 0.78], 0);
+        }
+      }
+      // ---- the pool it has made, and the stain it leaves going over the edge
+      {
+        const N = 12;
+        const rim: V3[] = [];
+        for (let i = 0; i < N; i++) {
+          const a = (i / N) * Math.PI * 2;
+          const r = 0.8 + 0.35 * R(i * 3.7 + 4);
+          const px = pool[0] + Math.cos(a) * 3.0 * r;
+          const pz = pool[1] + 0.6 + Math.sin(a) * 2.3 * r;
+          rim.push([px, G(px, pz) + 0.06, pz]);
+        }
+        const c0: V3 = [pool[0], pg + 0.08, pool[1] + 0.6];
+        for (let i = 0; i < N; i++) {
+          const a = rim[i]!;
+          const b = rim[(i + 1) % N]!;
+          const ma: V3 = [c0[0] + (a[0] - c0[0]) * 0.6, c0[1], c0[2] + (a[2] - c0[2]) * 0.6];
+          const mb: V3 = [c0[0] + (b[0] - c0[0]) * 0.6, c0[1], c0[2] + (b[2] - c0[2]) * 0.6];
+          m.poly([c0, ma, mb], [0.2, 0.3, 0.28], 0.6, undefined, true);
+          m.poly([ma, a, b, mb], shade(OCHRE, 0.7 + 0.4 * R(i * 5.1)), 0.3, undefined, true);
+          m.blob(a[0], a[1] + 0.05, a[2], 0.3 + 0.2 * R(i), 0.14, 0.3, 5, 2, shade(OCHRE, 0.5 + 0.5 * R(i * 9)), 0);
+        }
+        // the run-off
+        let px = pool[0] + 1.2;
+        let pz = pool[1] + 2.6;
+        for (let i = 0; i < 9; i++) {
+          const nx = px + 0.5 + 0.3 * Math.sin(i * 1.9);
+          const nz = pz + 1.25;
+          flat(m, [px, G(px, pz) + 0.05, pz], [nx, G(nx, nz) + 0.05, nz], 0.5 - i * 0.03, 0.47 - i * 0.03, shade(OCHRE, 0.55 + 0.3 * R(i * 3)));
+          flat(m, [px, G(px, pz) + 0.07, pz], [nx, G(nx, nz) + 0.07, nz], 0.16, 0.15, [0.22, 0.32, 0.3]);
+          px = nx;
+          pz = nz;
+        }
+      }
+
+      // ---- the stair tower: posts from the ground up, a deck at every turn, braces
+      for (const x of [SX + 0.05, SX + 1.35, FX - 0.05, FX - 1.35]) {
+        for (const z of [ZI - LW / 2 - 0.1, ZO + LW / 2 + 0.1]) {
+          const g = G(x, z) - 0.4;
+          const topY = x > SX ? -2 * RISE + 1.1 : -RISE + 1.1;
+          m.box(x, (g + topY) / 2, z, 0.2, topY - g, 0.2, shade(GREY, 0.75 + 0.25 * R(x * 3 + z)), 0);
+        }
+      }
+      for (let i = 1; i < FLIGHTS; i++) {
+        const y = -i * RISE;
+        const x0 = i % 2 ? FX - 1.4 : SX;
+        // deck and its bearers
+        for (let k = 0; k < 5; k++) m.box(x0 + 0.14 + k * 0.28, y - 0.04, (ZI + ZO) / 2, 0.26, 0.08, 2 * LW + 0.2, shade(GREY, 0.7 + 0.4 * R(i * 5 + k * 3)), 0);
+        for (const z of [ZI - LW / 2, ZO + LW / 2]) m.box(x0 + 0.7, y - 0.2, z, 1.5, 0.2, 0.16, shade(GREY, 0.8), 0);
+        // a rail round the outside of the turn
+        const xr = i % 2 ? FX - 1.38 : SX + 1.38;
+        for (const yy of [0.55, 1.05]) {
+          m.box(xr, y + yy, (ZI + ZO) / 2, 0.07, 0.07, 2 * LW + 0.2, shade(GREY, 1.05), 0);
+          m.box(x0 + 0.7, y + yy, ZO + LW / 2 + 0.05, 1.4, 0.07, 0.07, shade(GREY, 1.05), 0);
+        }
+      }
+      // braces across the outer face and ties back into the rock
+      for (let i = 0; i < FLIGHTS; i++) {
+        const y0 = -(i + 1) * RISE;
+        const z = ZO + LW / 2 + 0.12;
+        if (i % 2 === 0) m.rod([FX - 1.35, y0 + RISE * 1.9, z], [SX + 1.35, y0 - 0.2, z], 0.05, 0.05, 4, shade(GREY, 0.7), 0);
+        for (const x of [SX + 0.7, FX - 0.7]) m.rod([x, y0 + 0.4, ZI - LW / 2], [x, y0 + 0.9, ZI - LW / 2 - 1.6], 0.07, 0.07, 4, shade(GREY, 0.75), 0);
+      }
+    },
+    Y0,
+  );
+  // ---- what is solid
+  const solid = (lx: number, lz: number, yTop: number, hx: number, hy: number, hz: number) => {
+    const [x, z] = W(lx, lz);
+    d.solid(x, z, YAW, Y0 + yTop - 2 * hy, 0, hy, 0, hx, hy, hz);
+  };
+  solid(0, 1.8, 0, 2.45, 0.15, 2.25);
+  solid(0, 4.0, 1.1, 2.45, 0.55, 0.06);
+  solid(2.4, 2.2, 1.1, 0.06, 0.55, 1.85);
+  solid(-2.4, 1.3, 1.1, 0.06, 0.55, 0.95);
+  for (const s of [-1, 1]) solid(s * 1.95, 0.1, 3.2, 0.17, 1.6, 0.17);
+  for (let i = 1; i < FLIGHTS; i++) {
+    const x0 = i % 2 ? FX - 1.4 : SX;
+    solid(x0 + 0.7, (ZI + ZO) / 2, -i * RISE, 0.72, 0.15, LW + 0.1);
+    solid(i % 2 ? FX - 1.4 : SX + 1.4, (ZI + ZO) / 2, -i * RISE + 1.1, 0.06, 0.55, LW + 0.1);
+    solid(x0 + 0.7, ZO + LW / 2 + 0.05, -i * RISE + 1.1, 0.72, 0.55, 0.06);
+  }
+  for (const x of [SX + 0.05, SX + 1.35, FX - 0.05, FX - 1.35]) {
+    const [px, pz] = W(x, ZO + LW / 2 + 0.1);
+    d.post(px, Y0 + G(x, ZO + LW / 2 + 0.1), pz, 0.12, 3);
+  }
 }
 
 /** Until a chamber has its own dressing: lamp posts round the floor and ore heaps along the walls. */
@@ -1748,9 +2647,11 @@ function plain(d: Dresser, id: string): void {
   }
 }
 
-export function buildMinesNorth(d: Dresser, _keep: KeepOut[]): void {
+export function buildMinesNorth(d: Dresser, keep: KeepOut[]): void {
   kinds(d);
   buildHollow(d);
   pumpHouse(d);
-  for (const id of ['sump', 'singing_cave']) plain(d, id);
+  sump(d);
+  singingCave(d);
+  drainMouth(d, keep, drainMain(d, 0.3));
 }
