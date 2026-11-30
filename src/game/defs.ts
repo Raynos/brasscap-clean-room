@@ -243,13 +243,16 @@ export interface ShopDef {
 
 // ------------------------------------------------------------------ quests
 
+// `where` (optional) is the POI id the quest marker points at while the
+// objective is current; for 'collect' of an item no loot table drops, it is
+// also where the world places the pickup.
 export type ObjectiveDef =
-  | { type: 'kill'; enemy: string | string[]; count: number; text: string; region?: string }
-  | { type: 'collect'; item: string; count: number; text: string }
+  | { type: 'kill'; enemy: string | string[]; count: number; text: string; region?: string; where?: string }
+  | { type: 'collect'; item: string; count: number; text: string; where?: string }
   | { type: 'talk'; npc: string; text: string }
   | { type: 'reach'; poi: string; radius?: number; text: string }
-  | { type: 'interact'; id: string; text: string }
-  | { type: 'event'; event: string; key?: string; count?: number; text: string };
+  | { type: 'interact'; id: string; text: string; where?: string }
+  | { type: 'event'; event: string; key?: string; count?: number; text: string; where?: string };
 
 export interface DialogLine {
   who: string; // npc id, or 'player'
