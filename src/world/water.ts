@@ -83,17 +83,18 @@ void main() {
   vec3 col = body * lit;
 
   // the sky and the lit walls, thrown back
-  vec3 R = reflect(-V, N);
+  // reflections use a calmer surface than the highlights do, or the walls break into blots
+  vec3 Nr = normalize(mix(vec3(0.0, 1.0, 0.0), N, 0.45));
+  vec3 R = reflect(-V, Nr);
   R.y = abs(R.y);
   vec3 refl = bcSky(R);
   // down in the canyon the low reflections are rock: violet shade at the
   // foot of the walls, burning sunlit strata above, then the strip of sky
   float deepIn = 1.0 - smoothstep(0.25, 0.75, sky);
-  vec3 wallLit = vec3(0.95, 0.34, 0.14);
-  vec3 wallShade = vec3(0.16, 0.09, 0.2);
-  float band = vnoise(vec2(R.x * 3.0 + R.z * 2.0, R.y * 14.0));
-  vec3 wall = mix(wallShade, wallLit, smoothstep(0.1, 0.34, R.y + (band - 0.5) * 0.12));
-  refl = mix(refl, wall, smoothstep(0.62, 0.36, R.y) * deepIn);
+  vec3 wallLit = vec3(0.72, 0.3, 0.16);
+  vec3 wallShade = vec3(0.2, 0.11, 0.2);
+  vec3 wall = mix(wallShade, wallLit, smoothstep(0.08, 0.4, R.y));
+  refl = mix(refl, wall, smoothstep(0.66, 0.3, R.y) * deepIn);
   col = mix(col, refl, clamp(fres * 1.25 + 0.04, 0.0, 1.0));
 
   // the sun on the water

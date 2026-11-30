@@ -202,7 +202,7 @@ export const TRACK_CTRL: P3[] = [
 ];
 
 /** Depth of ballast and ties between the graded rock and the top of the rail. */
-export const BALLAST = 0.45;
+export const BALLAST = 0.24;
 
 let _track: Path | null = null;
 export function trackPath(): Path {

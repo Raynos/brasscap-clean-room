@@ -102,6 +102,17 @@ export class Game {
     const fly = q.get('fly');
     if (fly) {
       g.fly = fly.split(',').map(Number);
+      const look = q.get('look');
+      if (look) {
+        // aim at a point instead of giving angles
+        const t = look.split(',').map(Number);
+        const dx = t[0]! - g.fly[0]!;
+        const dy = t[1]! - g.fly[1]!;
+        const dz = t[2]! - g.fly[2]!;
+        g.fly[5] = g.fly[3] ?? 0;
+        g.fly[3] = (Math.atan2(dx, dz) * 180) / Math.PI;
+        g.fly[4] = (Math.atan2(dy, Math.hypot(dx, dz)) * 180) / Math.PI;
+      }
       ui.style.display = 'none';
       if (!at) {
         sx = g.fly[0]!;
