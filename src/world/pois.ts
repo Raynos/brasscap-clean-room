@@ -83,7 +83,7 @@ export const POIS: Poi[] = [
   { id: 'widow', name: "The Widow's Needle", kind: 'landmark', region: 'sorrow', x: 292, z: 244, y: 19 },
   { id: 'east_portal', name: 'East Portal', kind: 'landmark', region: 'sorrow', x: 447, z: 191, y: 20 },
   { id: 'west_portal', name: 'West Portal', kind: 'landmark', region: 'sorrow', x: 97, z: 396, y: 20 },
-  { id: 'houses_river', name: 'Hanging Houses Landing', kind: 'dungeon', region: 'hanging_houses', x: 84, z: 338, y: 19 },
+  { id: 'houses_river', name: 'Hanging Houses Landing', kind: 'dungeon', region: 'hanging_houses', x: 84, z: 338, y: 18.2 },
   { id: 'gulch_mouth', name: 'Rattlesnake Gulch', kind: 'landmark', region: 'gulch', x: 356, z: 332, y: 123 },
   { id: 'draw_mouth', name: 'Stagecoach Draw', kind: 'landmark', region: 'draw', x: 212, z: 211, y: 134 },
   // ---- Inside the mesas

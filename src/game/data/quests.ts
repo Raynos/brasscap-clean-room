@@ -385,7 +385,7 @@ const MAIN_QUESTS: QuestDef[] = [
     ],
     rewards: { xp: xp(12, DUNGEON), money: 140, choice: ['coat_brocade_vest', 'rev_schofield'] },
     onAccept: ['give:hideout_map', 'accept:bounty_ma_hobb', 'npc:wen:captive'],
-    onComplete: ['take:hideout_map', 'npc:wen:candlewick'],
+    onComplete: ['take:hideout_map', 'npc:wen:candlewick', 'houses:cleared'],
   },
   {
     id: 'mq10',

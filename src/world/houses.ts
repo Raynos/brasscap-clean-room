@@ -37,8 +37,40 @@ export const HOUSES = {
   /** The powder hoist: from a pier off the lowest deck to the Landing. */
   hoist: { x: 104, z: 292.1, top: 139.5, bottom: 20.4, head: 6.4 },
   /** The Landing: the gang's wharf on the river, where Ma Hobb keeps Wen Li. */
-  wharf: { x0: 74, x1: 97, z0: 326, z1: 341, y: 19 },
+  wharf: { x0: 78, x1: 96, z0: 328, z1: 342, y: 18.2 },
+  /** Houses hung on the face either side of the Walk (x along the cliff, floor height): for show, and for the skyline. */
+  hung: [
+    [90.6, 197],
+    [87.2, 180.5],
+    [92.2, 165],
+    [88.6, 148.5],
+    [111.6, 191],
+    [115.2, 173.5],
+    [110.8, 157],
+    [113.6, 141],
+    [96.4, 118],
+    [109.4, 101],
+    [95.2, 82],
+    [107.8, 64],
+  ] as [number, number][],
 } as const;
+
+/**
+ * The built floor (a roof, a deck of the Walk, the wharf) under a point, if
+ * there is one within `reach` below the feet: what stands there stands on
+ * timber or masonry, not on the rock the bake knows about.
+ */
+export function builtFloorAt(x: number, y: number, z: number, reach = 0.6): number | null {
+  const H = HOUSES;
+  const floors: { x0: number; x1: number; z0: number; z1: number; y: number }[] = [
+    { x0: H.back.x0, x1: H.back.x1, z0: H.back.z0, z1: H.back.z1, y: H.back.roof },
+    { x0: H.front.x0, x1: H.front.x1, z0: H.front.z0, z1: H.front.z1, y: H.front.roof },
+    { x0: H.wharf.x0, x1: H.wharf.x1, z0: H.wharf.z0, z1: H.wharf.z1, y: H.wharf.y },
+    ...H.walk.ys.map((wy) => ({ x0: H.walk.x0, x1: H.walk.x1, z0: H.walk.z0, z1: H.walk.z1, y: wy })),
+  ];
+  for (const f of floors) if (x > f.x0 + 0.4 && x < f.x1 - 0.4 && z > f.z0 + 0.4 && z < f.z1 - 0.4 && y >= f.y - 0.05 && y - f.y <= reach) return f.y;
+  return null;
+}
 
 export interface Ladder {
   id: string;

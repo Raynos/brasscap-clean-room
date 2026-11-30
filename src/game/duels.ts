@@ -176,7 +176,8 @@ export class Duels implements System {
   /** Is this duel on offer: its quest opened it and it has not been won. */
   private open(st: Stand): boolean {
     const s = this.g.state;
-    return !!s.getFlag(`duel:open:${st.def.id}`) && !s.getFlag(`duel:done:${st.def.id}`);
+    // quests open a duel with the script `duel:open:<id>`, which the RPG layer records as `script:duel:open:<id>`
+    return (!!s.getFlag(`script:duel:open:${st.def.id}`) || !!s.getFlag(`duel:open:${st.def.id}`)) && !s.getFlag(`duel:done:${st.def.id}`);
   }
 
   /** Call him out. */

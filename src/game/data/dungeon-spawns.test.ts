@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { FLOOR_BELOW, floorUnder, footingProblems } from '../../world/footing';
 import { loadHeightField } from '../../world/heightfield.node';
 import { RAIL_Y } from '../../world/layout';
+import { builtFloorAt } from '../../world/houses';
 import { SHAFTS, chamberAt, galleryPath, GALLERIES } from '../../world/mines';
 import { POIS, poi } from '../../world/pois';
 import { nearestTrackS, trackFrame } from '../../world/rail';
@@ -112,6 +113,8 @@ describe('dungeon spawns: footing (density field, the same rock the bake meshes)
     const bad: string[] = [];
     for (const s of DUNGEON_SPAWNS) {
       if (s.id in SETTLE_ONTO_FLOOR) continue;
+      // roofs, the decks of the Walk and the wharf are built, not baked: the plan says where they are
+      if (builtFloorAt(s.x, s.y!, s.z) !== null) continue;
       for (const p of footingProblems(s.x, s.y!, s.z)) bad.push(`${where(s)}: ${p}`);
     }
     expect(bad).toEqual([]);

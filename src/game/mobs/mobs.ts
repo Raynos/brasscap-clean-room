@@ -429,7 +429,9 @@ export class Mobs implements System, MobHost {
   alert(m: Mob, radius: number): void {
     for (const o of this.list) {
       if (o === m || o.dead || o.aggro) continue;
-      if ((m.camp && o.camp === m.camp && o.wpos.distanceToSquared(m.wpos) < 40 * 40) || o.wpos.distanceToSquared(m.wpos) < radius * radius) o.alerted = true;
+      // a shout carries along a floor, not through it: the deck below does not come running
+      const near = Math.abs(o.wpos.y - m.wpos.y) < 6 && o.wpos.distanceToSquared(m.wpos) < radius * radius;
+      if ((m.camp && o.camp === m.camp && o.wpos.distanceToSquared(m.wpos) < 40 * 40) || near) o.alerted = true;
     }
   }
 

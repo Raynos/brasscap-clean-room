@@ -248,7 +248,7 @@ function deck(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: num
 }
 
 /** A plank shack on a deck: board walls, a tin roof falling to the south, a door in the south wall. Solid. */
-function shack(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: number, h: number, seed: number, pipe = false): void {
+function shack(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: number, h: number, seed: number, pipe = false, lit = false): void {
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
   const w = x1 - x0;
@@ -275,7 +275,11 @@ function shack(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: nu
         for (let i = 0; i < ns; i++) m.box(sx * (w / 2), h / 2 + 0.2, -dp / 2 + (i + 0.5) * (dp / ns), 0.05, h + 0.5, dp / ns - 0.015, shade(PLANK, 0.6 + 0.3 * hash1(i * 5.1 + sx + seed)), 0);
       }
       // a window with one shutter
-      m.box(-w * 0.26, 1.35, dp / 2 + 0.01, 0.6, 0.5, 0.05, DARK, 0);
+      m.box(-w * 0.26, 1.35, dp / 2 + 0.01, 0.6, 0.5, 0.05, lit ? [3.4, 1.9, 0.6] : DARK, 0);
+      if (lit) {
+        m.box(-w * 0.26, 1.35, dp / 2 + 0.04, 0.04, 0.5, 0.02, TIM_D, 0);
+        m.box(-w * 0.26, 1.35, dp / 2 + 0.04, 0.6, 0.04, 0.02, TIM_D, 0);
+      }
       m.box(-w * 0.26 - 0.42, 1.35, dp / 2 + 0.05, 0.28, 0.56, 0.03, shade(PLANK, 0.6), 0);
       // tin roof: sheets, lapped, rusting at the laps
       const ns = Math.max(2, Math.round(w / 0.9));
@@ -630,9 +634,9 @@ function buildAlcove(d: Dresser): void {
 
   // ---- the parapet along the lip: the old wall, waist high, gone where the Walk's head deck is
   const W = H.walk;
-  for (let x = 79.5; x < 112.4; x += 1.6) {
+  for (let x = 79.5; x < 114.2; x += 1.6) {
     if (x + 1.6 > W.x0 - 0.2 && x < W.x1 + 0.2) continue;
-    const x1 = Math.min(x + 1.6, 112.4);
+    const x1 = Math.min(x + 1.6, 114.2);
     const za = lipZ(x) - 0.55;
     const zb = lipZ(x1) - 0.55;
     const yaw = Math.atan2(-(zb - za), x1 - x);
@@ -838,12 +842,245 @@ function buildWalk(d: Dresser): void {
   d.solid(ho.x, ho.z, 0, ho.bottom, 0, -0.6, 2.4, 1.3, 0.6, 1.1);
 }
 
+// ====================================================================== the houses hung either side of the Walk
+
+/** Where the cliff face is at (x, y): the first z, going south, at which the rock top has dropped below y. */
+function faceZ(d: Dresser, x: number, y: number): number {
+  for (let z = 277; z < 300; z += 0.25) if (d.ground.heightAt(x, z) < y) return z;
+  return 300;
+}
+
+function buildHung(d: Dresser): void {
+  const W = H.walk;
+  H.hung.forEach(([x, y], i) => {
+    const fz = Math.max(faceZ(d, x - 1.5, y), faceZ(d, x + 1.5, y), faceZ(d, x, y - 3));
+    const z0 = fz - 1.6;
+    const z1 = fz + 3.4;
+    deck(d, x - 2.5, x + 2.5, z0, z1, y, null, 'sew', 40 + i);
+    shack(d, x - 1.8, x + 1.8, fz - 0.3, fz + 2.1, y, 2.2 + 0.3 * hash1(i * 3.3), 20 + i, i % 2 === 0, true);
+    d.place(x, fz + 2.6, 0, (m) => {
+      // a rope ladder off the deck's edge, going nowhere good; a bucket on a line
+      const side = x < W.x0 ? 1 : -1;
+      for (let k = 0; k < 7; k++) m.box(side * 2.2, -0.5 - k * 0.34, 0.9, 0.5, 0.04, 0.07, TIM_L, 0);
+      for (const s of [-0.25, 0.25]) m.rod([side * 2.2 + s, 0, 0.9], [side * 2.2 + s, -2.8, 0.9], 0.014, 0.014, 3, ROPE, 0);
+      m.rod([-side * 1.9, 1.0, 0.7], [-side * 1.9, -5.5 - 2 * hash1(i), 0.75], 0.012, 0.012, 3, ROPE, 0);
+      m.cyl(-side * 1.9, -5.9 - 2 * hash1(i), -5.5 - 2 * hash1(i), 0.75, 0.14, 0.17, 6, TIM, 0);
+      if (i % 3 === 0) {
+        m.push().translate(0, 0, 0.72).rotate(0, 0, 0);
+        rag(m, 1.2, 2.3, 0, 0.7, 1.1);
+        m.pop();
+      }
+      crate(m, 1.7 * side, 0, -0.1, 0.5, 0.3 * i);
+    }, y);
+    // a line of washing or a slack rope back to the nearest deck of the Walk
+    const wy = W.ys.reduce((best, v) => (Math.abs(v - y) < Math.abs(best - y) ? v : best), W.ys[0]!);
+    const ax = x < W.x0 ? x + 2.4 : x - 2.4;
+    const bx = x < W.x0 ? W.x0 : W.x1;
+    d.place((ax + bx) / 2, 288, 0, (m) => {
+      const cx = (ax + bx) / 2;
+      const N = 6;
+      let px = ax - cx;
+      let py = y + 1.0;
+      let pz = z1 - 0.1 - 288;
+      for (let k = 1; k <= N; k++) {
+        const u = k / N;
+        const qx = ax + (bx - ax) * u - cx;
+        const qy = y + 1.0 + (wy + 1.0 - y - 1.0) * u - Math.sin(u * Math.PI) * 0.9;
+        const qz = z1 - 0.1 + (W.z1 - 0.1 - (z1 - 0.1)) * u - 288;
+        m.rod([px, py, pz], [qx, qy, qz], 0.016, 0.016, 3, ROPE, 0);
+        px = qx;
+        py = qy;
+        pz = qz;
+      }
+    }, 0);
+  });
+}
+
+// ====================================================================== the rim
+
+function buildRim(d: Dresser): void {
+  // where the ledge leaves the mesa top: the gang's notice, and what happened to the last man who ignored it
+  d.place(102.2, 277.6, -0.5, (m) => {
+    m.box(0, 1.1, 0, 0.12, 2.2, 0.12, TIM_D, 0);
+    d.sign(m, 'TURN BACK', 0, 1.75, 0.09, 1.5, 0.5, { bg: '#2a2420', ink: '#e8dcc0', border: '#0c0a08', sub: 'THE TIN HAND HANGS THIEVES' });
+    m.box(0, 1.75, 0.05, 1.6, 0.6, 0.05, TIM_D, 0);
+    // a gibbet arm and a boot swinging from it
+    m.box(0.9, 2.15, 0, 1.9, 0.1, 0.1, TIM_D, 0);
+    m.rod([1.7, 2.1, 0], [1.7, 1.3, 0], 0.01, 0.01, 3, ROPE, 0);
+    m.box(1.7, 1.15, 0.03, 0.12, 0.3, 0.26, 0x2a1c14, 0);
+  }, undefined);
+  d.post(102.2, d.ground.heightAt(102.2, 277.6), 277.6, 0.14, 2.2);
+  // a lookout's nest half way along the ledge: sandbags, a stool, a lamp
+  d.place(94.6, 277.5, 0, (m) => {
+    for (let r = 0; r < 2; r++) for (let i = 0; i < 4 - r; i++) sack(m, -1.2 + i * 0.85 + r * 0.42, r * 0.3, 0.4, 0.06 * (i - 1.5));
+    m.cyl(1.9, 0, 0.45, -0.5, 0.2, 0.2, 6, TIM, 0);
+    m.box(-2.2, 1.2, -0.9, 0.09, 2.4, 0.09, TIM_D, 0);
+    m.rod([-2.2, 2.36, -0.9], [-2.2, 2.36, -0.3], 0.02, 0.02, 3, IRON, 0.3);
+    lantern(d, m, -2.2, 2.0, -0.3, 94.6 - 2.2, 260.2 + 2.0, 277.2, 11);
+  }, 260.2);
+}
+
+// ====================================================================== the Landing
+
+function buildLanding(d: Dresser): void {
+  const L = H.wharf;
+  const y = L.y;
+  const cx = (L.x0 + L.x1) / 2;
+  const cz = (L.z0 + L.z1) / 2;
+  const w = L.x1 - L.x0;
+  const dp = L.z1 - L.z0;
+  d.place(cx, cz, 0, (m, gy) => {
+    void gy;
+    // the deck: heavy planks across the river end of the yard, out over the bank on piles
+    const rows = Math.round(dp / 0.34);
+    for (let i = 0; i < rows; i++) {
+      const k = hash1(i * 4.7);
+      const short = k > 0.92 ? 1.4 : 0;
+      m.box(short / 2, -0.06 + 0.014 * (k - 0.5), -dp / 2 + (i + 0.5) * (dp / rows), w - short, 0.12, dp / rows - 0.025, shade(PLANK, 0.66 + 0.34 * k), 0);
+    }
+    for (let j = 0; j <= 4; j++) m.box(-w / 2 + 0.3 + (j / 4) * (w - 0.6), -0.3, 0, 0.28, 0.36, dp + 0.2, TIM_D, 0);
+    // piles: down past the water, cross-braced, the tide-line dark on them
+    for (let ix = 0; ix <= 4; ix++) {
+      for (let iz = 0; iz <= 3; iz++) {
+        const px = -w / 2 + 0.3 + (ix / 4) * (w - 0.6);
+        const pz = -dp / 2 + 0.4 + (iz / 3) * (dp - 0.8);
+        const ground = d.ground.heightAt(cx + px, cz + pz);
+        if (ground > y - 0.6) continue;
+        const foot = Math.min(ground, 8.2) - 1.5 - y;
+        m.cyl(px, foot, -0.3, pz, 0.22, 0.19, 7, shade(TIM, 0.85 + 0.2 * hash1(ix * 3 + iz)), 0);
+        m.cyl(px, foot, Math.min(-0.3, 9.4 - y), pz, 0.235, 0.235, 7, shade(TIM_D, 0.7), 0);
+        m.cyl(px, -0.3, 0.9, pz, 0.2, 0.17, 7, TIM, 0);
+        if (ix < 4 && ground < y - 3) m.rod([px, -1.2, pz], [-w / 2 + 0.3 + ((ix + 1) / 4) * (w - 0.6), Math.max(foot + 1, -6.5), pz], 0.08, 0.08, 4, TIM_D, 0);
+      }
+    }
+    // bollards along the river edge, rope coiled on one
+    for (let i = 0; i < 5; i++) {
+      m.cyl(-w / 2 + 1.5 + i * 3.8, 0, 0.7, dp / 2 - 0.5, 0.17, 0.2, 7, TIM_D, 0);
+      m.cyl(-w / 2 + 1.5 + i * 3.8, 0.7, 0.78, dp / 2 - 0.5, 0.24, 0.24, 7, IRON, 0.3);
+    }
+    for (let k = 0; k < 4; k++) m.cyl(-w / 2 + 5.3, 0.02 + k * 0.07, 0.09 + k * 0.07, dp / 2 - 0.5, 0.5 - k * 0.04, 0.5 - k * 0.04, 10, ROPE, 0);
+
+    // ---- the derrick at the south-east corner: a mast, a boom out over the river, the powder barge under it
+    const dx = w / 2 - 1.6;
+    const dz = dp / 2 - 1.8;
+    m.cyl(dx, 0, 7.4, dz, 0.2, 0.15, 7, TIM, 0);
+    m.rod([dx, 1.2, dz], [dx + 3.6, 6.4, dz + 4.4], 0.14, 0.1, 6, TIM, 0);
+    m.rod([dx, 7.3, dz], [dx + 3.6, 6.4, dz + 4.4], 0.02, 0.02, 3, ROPE, 0);
+    m.rod([dx, 7.3, dz], [dx - 4.6, 0.2, dz - 3.2], 0.02, 0.02, 3, ROPE, 0);
+    m.rod([dx, 7.3, dz], [dx - 0.4, 0.2, dz - 6.4], 0.02, 0.02, 3, ROPE, 0);
+    m.rod([dx + 3.6, 6.4, dz + 4.4], [dx + 3.6, -5.2, dz + 4.4], 0.018, 0.018, 3, ROPE, 0);
+    // a sling of kegs on the hook, half way down
+    for (let i = 0; i < 3; i++) keg(m, dx + 3.6 + 0.3 * Math.cos(i * 2.1), -6.0, dz + 4.4 + 0.3 * Math.sin(i * 2.1), 1, true);
+    m.box(dx + 3.6, -6.06, dz + 4.4, 1.1, 0.06, 1.1, TIM_D, 0);
+    // the barge: flat, tarred, low in the water with powder
+    const by = 8.2 - y;
+    m.push().translate(dx + 3.4, by, dz + 5.4).rotate(0, 0.5, 0);
+    m.taper(0, -0.5, 0, 3.0, 1.0, 8.6, 1.14, 1.06, 0x2c2420, 0);
+    m.box(0, 0.52, 0, 3.3, 0.1, 9.0, shade(TIM_D, 0.9), 0);
+    m.box(0, 0.6, 0, 2.6, 0.06, 8.0, shade(PLANK, 0.6), 0);
+    for (let i = 0; i < 10; i++) keg(m, -0.7 + (i % 3) * 0.7, 0.63, -3.2 + Math.floor(i / 3) * 0.75, 1, i % 4 !== 3);
+    m.box(0.2, 1.0, 1.9, 2.0, 0.7, 2.6, shade(0x7a6a50, 0.9), 0);
+    m.cyl(-1.2, 0.63, 2.2, 3.6, 0.06, 0.06, 5, TIM_D, 0);
+    m.box(-1.2, 2.1, 3.6, 0.14, 0.2, 0.14, FLAME, 0);
+    m.pop();
+    // a skiff tied alongside
+    m.push().translate(-w / 2 + 6.5, by, dp / 2 + 2.2).rotate(0, 1.35, 0);
+    m.taper(0, -0.2, 0, 1.2, 0.55, 3.6, 1.2, 1.1, shade(TIM, 0.8), 0);
+    m.box(0, 0.2, -0.4, 1.1, 0.05, 0.3, PLANK, 0);
+    m.box(0, 0.2, 0.9, 1.0, 0.05, 0.3, PLANK, 0);
+    m.pop();
+    m.rod([-w / 2 + 5.3, 0.5, dp / 2 - 0.5], [-w / 2 + 6.2, by + 0.3, dp / 2 + 1.4], 0.016, 0.016, 3, ROPE, 0);
+
+    // ---- Wen Li's cage, in the middle of the deck where Ma Hobb can see it from her chair
+    const wx = 87.5 - cx;
+    const wz = 335.5 - cz;
+    m.box(wx, 0.04, wz, 2.0, 0.08, 2.0, IRON, 0.35);
+    m.box(wx, 2.3, wz, 2.0, 0.08, 2.0, IRON, 0.35);
+    for (let i = 0; i < 20; i++) {
+      const u = i / 20;
+      const side = Math.floor(u * 4);
+      const v = (u * 4 - side) * 1.9 - 0.95;
+      const [bx, bz] = side === 0 ? [v, -0.95] : side === 1 ? [0.95, v] : side === 2 ? [-v, 0.95] : [-0.95, -v];
+      // the door is in the east side, and stands a hand open
+      if (side === 1 && Math.abs(v) < 0.4) continue;
+      m.rod([wx + bx, 0.08, wz + bz], [wx + bx, 2.3, wz + bz], 0.022, 0.022, 4, IRON, 0.4);
+    }
+    m.push().translate(wx + 0.95, 0, wz + 0.4).rotate(0, -0.5, 0);
+    for (let i = 0; i < 4; i++) m.rod([0, 0.1, -i * 0.21], [0, 2.26, -i * 0.21], 0.022, 0.022, 4, IRON, 0.4);
+    m.box(0, 1.2, -0.32, 0.04, 0.06, 0.7, IRON, 0.4);
+    m.pop();
+    m.box(wx - 0.4, 0.14, wz - 0.5, 0.9, 0.1, 0.5, 0x6a5a48, 0);
+    m.cyl(wx + 0.5, 0.08, 0.3, wz - 0.6, 0.12, 0.14, 6, TIN, 0.4);
+
+    // ---- Ma Hobb's end of it: a rocking chair, a table of fuses and caps, kegs enough to move the mesa
+    const hx = 83.2 - cx;
+    const hz = 330.6 - cz;
+    m.box(hx, 0.45, hz, 0.6, 0.06, 0.55, TIM_L, 0);
+    m.box(hx, 0.95, hz - 0.27, 0.6, 1.0, 0.05, TIM_L, 0);
+    for (const s of [-1, 1]) {
+      m.rod([hx + s * 0.3, 0.05, hz - 0.5], [hx + s * 0.3, 0.05, hz + 0.5], 0.03, 0.03, 4, TIM_D, 0);
+      m.box(hx + s * 0.3, 0.25, hz + 0.2, 0.05, 0.4, 0.05, TIM_D, 0);
+      m.box(hx + s * 0.3, 0.25, hz - 0.2, 0.05, 0.4, 0.05, TIM_D, 0);
+    }
+    m.box(hx + 1.6, 0.75, hz, 1.4, 0.07, 0.9, shade(PLANK, 0.8), 0);
+    for (const sx of [-0.6, 0.6]) for (const sz of [-0.35, 0.35]) m.box(hx + 1.6 + sx, 0.37, hz + sz, 0.07, 0.74, 0.07, TIM_D, 0);
+    for (let i = 0; i < 5; i++) m.cyl(hx + 1.2 + i * 0.2, 0.79, 0.99, hz + 0.1 * (i % 2), 0.035, 0.035, 5, 0x9a3226, 0);
+    m.cyl(hx + 2.0, 0.79, 0.85, hz - 0.2, 0.16, 0.16, 8, 0x2a2420, 0);
+    for (let i = 0; i < 14; i++) {
+      const kx = -w / 2 + 0.9 + (i % 5) * 0.7;
+      const kz = -dp / 2 + 0.9 + Math.floor(i / 5) * 0.7;
+      keg(m, kx, i > 9 ? 0.6 : 0, kz + (i > 9 ? -0.7 : 0), 1, i % 3 !== 1);
+    }
+    for (let i = 0; i < 6; i++) crate(m, w / 2 - 1.0 - (i % 3) * 0.85, i > 2 ? 0.7 : 0, -dp / 2 + 1.0 + (i > 2 ? 0.1 : 0), 0.72, 0.1 * i, i % 2 ? 0x7a5236 : PLANK);
+    // lamps on tall posts at three corners
+    for (const [lx, lz] of [
+      [-w / 2 + 0.4, dp / 2 - 0.4],
+      [w / 2 - 0.4, -dp / 2 + 0.4],
+      [-w / 2 + 0.4, -dp / 2 + 3.4],
+    ] as const) {
+      m.box(lx, 1.6, lz, 0.12, 3.2, 0.12, TIM_D, 0);
+      m.rod([lx, 3.1, lz], [lx + (lx < 0 ? 0.6 : -0.6), 3.16, lz], 0.025, 0.025, 4, IRON, 0.3);
+      lantern(d, m, lx + (lx < 0 ? 0.6 : -0.6), 2.8, lz, cx + lx + (lx < 0 ? 0.6 : -0.6), y + 2.7, cz + lz, 14);
+    }
+    // the hand, big, on a mast over all of it
+    m.cyl(-w / 2 + 3.6, 0, 6.5, -dp / 2 + 3.2, 0.12, 0.08, 6, TIM_D, 0);
+    m.push().translate(-w / 2 + 3.6, 6.2, -dp / 2 + 3.2).rotate(0, 0.4, 0);
+    rag(m, 0.9, 0, 0.1, 1.5, 2.2);
+    m.pop();
+  }, y);
+  // solids: the deck, the cage (three sides and the roof), the table, the keg stack, the crates, the mast and the derrick
+  d.solid(cx, cz, 0, y, 0, -0.2, 0, w / 2, 0.2, dp / 2);
+  const wx = 87.5;
+  const wz = 335.5;
+  d.solid(wx, wz, 0, y, 0, 1.2, -0.95, 1.0, 1.2, 0.06);
+  d.solid(wx, wz, 0, y, 0, 1.2, 0.95, 1.0, 1.2, 0.06);
+  d.solid(wx, wz, 0, y, -0.95, 1.2, 0, 0.06, 1.2, 1.0);
+  d.solid(wx, wz, 0, y, 0.95, 1.2, -0.68, 0.06, 1.2, 0.28);
+  d.solid(wx, wz, 0, y, 0.95, 1.2, 0.72, 0.06, 1.2, 0.24);
+  d.solid(84.8, 330.6, 0, y, 0, 0.4, 0, 0.7, 0.4, 0.45);
+  d.solid(L.x0 + 2.3, L.z0 + 1.6, 0, y, 0, 0.6, 0, 1.9, 0.6, 1.2);
+  d.solid(L.x1 - 1.9, L.z0 + 1.0, 0, y, 0, 0.7, 0, 1.4, 0.7, 0.5);
+  d.post(L.x1 - 1.6, y, L.z1 - 1.8, 0.24, 7);
+  d.post(L.x0 + 3.6, y, L.z0 + 3.2, 0.16, 6);
+  // a low kerb on the river edges so nobody rolls into the Sorrow by accident (the bank side is open)
+  d.solid(cx, L.z1 - 0.08, 0, y, 0, 0.18, 0, w / 2, 0.18, 0.08);
+  d.solid(L.x1 - 0.08, cz + 2, 0, y, 0, 0.18, 0, 0.08, 0.18, dp / 2 - 2);
+  d.place(cx, cz, 0, (m) => {
+    m.box(0, 0.16, dp / 2 - 0.08, w, 0.22, 0.2, TIM_D, 0);
+    m.box(w / 2 - 0.08, 0.16, 2, 0.2, 0.22, dp - 4, TIM_D, 0);
+  }, y);
+}
+
 export function buildHouses(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 92, z: 276, r: 14 });
   keep.push({ x: H.hoist.x, z: H.hoist.z + 2, r: 6 });
+  keep.push({ x: (H.wharf.x0 + H.wharf.x1) / 2, z: (H.wharf.z0 + H.wharf.z1) / 2, r: 14 });
   kinds(d);
   buildChimney(d);
   for (const l of LADDERS) if (!l.id.startsWith('walk_')) hangLadder(d, l, l.rope || l.id === 'chimney_2' ? 0 : 1.1);
   buildAlcove(d);
   buildWalk(d);
+  buildHung(d);
+  buildRim(d);
+  buildLanding(d);
 }

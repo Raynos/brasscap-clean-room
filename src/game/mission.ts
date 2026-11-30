@@ -15,7 +15,7 @@ import { rideMaterial } from './rides';
 /** The door stands across the gate hall here (see places/mission.ts, which builds the wall round it). */
 export const MISSION_DOOR = { x: 122, y: 264.9, z: 237.92, half: 1.25, height: 3.2 } as const;
 const OPEN_FLAG = 'mission:gate_open';
-const SILENCED = 'mission:bell_silenced';
+const SILENCED = 'script:mission:bell_silenced';
 
 const OAK: Col = 0x3d2a1e;
 const IRON: Col = 0x242120;

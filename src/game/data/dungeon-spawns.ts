@@ -13,7 +13,7 @@ function band(camp: string, def: string, at: P[], extra: Partial<SpawnDef> = {})
 
 const ACO = 'acolyte';
 /** The flock are gone for good once the bell is silenced. */
-const FLOCK = { unlessFlag: 'mission:bell_silenced' };
+const FLOCK = { unlessFlag: 'script:mission:bell_silenced' };
 
 /** The Mission of the Brass Bell: up the Penitents' Stair, room by room, to the Deacon in the nave. */
 export const MISSION_SPAWNS: SpawnDef[] = [
@@ -32,7 +32,7 @@ export const MISSION_SPAWNS: SpawnDef[] = [
   ...band('mission.atrium', ACO, [[70.6, 336.1, 228.2, 2.0], [74.0, 336.1, 228.8, -2.2]], FLOCK),
   // the nave: the Deacon before the altar, two of his own in the pews
   ...band('mission.nave', ACO, [[94.0, 336.1, 216.4, -1.57], [94.0, 336.1, 222.0, -1.57]], FLOCK),
-  { id: 'mission.deacon', def: 'boss_deacon', x: 96.8, z: 219.2, y: 336.1, yaw: -Math.PI / 2, camp: 'mission.nave', respawn: 0, unlessFlag: 'mission:bell_silenced' },
+  { id: 'mission.deacon', def: 'boss_deacon', x: 96.8, z: 219.2, y: 336.1, yaw: -Math.PI / 2, camp: 'mission.nave', respawn: 0, unlessFlag: 'script:mission:bell_silenced' },
 ];
 
 // ======================================================================= the mines
@@ -131,4 +131,37 @@ export const MINE_SOUTH_SPAWNS: SpawnDef[] = [
 
 export const MINE_SPAWNS: SpawnDef[] = [...MINE_NORTH_SPAWNS, ...MINE_SOUTH_SPAWNS];
 
-export const DUNGEON_SPAWNS: SpawnDef[] = [...MISSION_SPAWNS, ...MINE_SPAWNS];
+const LOO = 'tin_lookout';
+const BRU = 'tin_bruiser';
+
+/**
+ * The Hanging Houses: the Tin Hand's own, tier by tier (world/houses.ts). The
+ * ladder down to each deck comes in at one end; they stand at the other.
+ */
+export const HOUSES_SPAWNS: SpawnDef[] = [
+  ...band('hanging_houses.ledge', LOO, [[93.2, 260.3, 276.4, 1.4]]),
+  ...band('hanging_houses.back_roof', LOO, [[101.2, 218.6, 271.6, -1.57]]),
+  ...band('hanging_houses.back_roof_b', BRU, [[93.4, 218.6, 272.6, -1.57]]),
+  ...band('hanging_houses.front_roof_b', BRU, [[97.8, 215.1, 276.9, 1.57]]),
+  ...band('hanging_houses.yard', BRU, [[106.6, 211.6, 277.9, -1.57], [109.9, 211.6, 277.6, -1.57]]),
+  ...band('hanging_houses.yard_b', LOO, [[108.4, 211.6, 274.8, -1.57]]),
+  ...band('hanging_houses.deck_1', BRU, [[98.0, 199.6, 286.0, 1.57]]),
+  ...band('hanging_houses.deck_1b', LOO, [[100.4, 199.6, 287.4, 1.57]]),
+  ...band('hanging_houses.deck_2', LOO, [[105.3, 187.6, 286.9, -1.57]]),
+  ...band('hanging_houses.deck_2b', BRU, [[103.4, 187.6, 285.6, -1.57]]),
+  ...band('hanging_houses.deck_3', BRU, [[98.2, 175.6, 286.6, 1.57]]),
+  ...band('hanging_houses.deck_3b', LOO, [[99.4, 175.6, 285.4, 1.57]]),
+  ...band('hanging_houses.deck_4', LOO, [[104.9, 163.6, 285.2, -1.57]]),
+  ...band('hanging_houses.deck_4b', BRU, [[105.4, 163.6, 283.9, -1.57]]),
+  ...band('hanging_houses.deck_5', BRU, [[98.2, 151.6, 284.4, 1.57], [99.6, 151.6, 287.3, 1.57]]),
+  ...band('hanging_houses.deck_6', LOO, [[105.3, 139.6, 287.0, -1.57]]),
+  ...band('hanging_houses.deck_6b', BRU, [[103.2, 139.6, 284.6, -1.57]]),
+];
+
+/** The Landing: Ma Hobb in her chair, two of her own by the kegs.  */
+export const LANDING_SPAWNS: SpawnDef[] = [
+  { id: 'hanging_houses.landing.hobb', def: 'boss_ma_hobb', x: 84.6, z: 332.4, y: 18.3, yaw: Math.PI, camp: 'hanging_houses.landing', respawn: 0, unlessFlag: 'script:houses:cleared' },
+  ...band('hanging_houses.landing', BRU, [[80.6, 18.3, 334.2, Math.PI], [90.8, 18.3, 331.4, Math.PI]], { unlessFlag: 'script:houses:cleared' }),
+];
+
+export const DUNGEON_SPAWNS: SpawnDef[] = [...MISSION_SPAWNS, ...HOUSES_SPAWNS, ...LANDING_SPAWNS, ...MINE_SPAWNS];
