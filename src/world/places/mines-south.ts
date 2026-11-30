@@ -1,10 +1,10 @@
 // The south workings under the High Rim: Underhalt, the Deep Workings, the Mother Lode.
 import * as THREE from 'three';
-import type { MeshBuilder } from '../../chars/build';
-import { shade, type Col } from '../../chars/build';
-import { hash1 } from '../../core/noise';
+import type { MeshBuilder, Ring } from '../../chars/build';
+import { mixCol, shade, type Col } from '../../chars/build';
+import { fbm3, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
-import { UNDERHALT_Y, chamber, galleryPath } from '../mines';
+import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
 import { WOOD, barrel, bench, crate, telegraphPole } from '../props/town';
 import { nearestTrackS, trackFrame } from '../rail';
 import type { KeepOut } from '../scatter';
@@ -24,6 +24,83 @@ const GREEN_LENS: Col = [0.4, 5.0, 1.6];
 const LAMP = 0xffa550;
 
 type V3 = [number, number, number];
+
+/** A steady random number in [0, 1) from any number. */
+const R = (n: number): number => hash1(Math.round(n * 131.7) + 977);
+
+// ====================================================================== the shape of the caves
+// The bake cuts each chamber as a noisy ellipsoid; the same sum here tells the
+// dressing where the walls, the roof and the foot of the slopes really are.
+
+/** Distance into the rock of a chamber's wall at a point (negative in its air). */
+export function rockDist(c: Chamber, x: number, y: number, z: number): number {
+  const k = Math.hypot((x - c.c[0]) / c.r[0], (y - c.c[1]) / c.r[1], (z - c.c[2]) / c.r[2]);
+  return Math.max((k - 1) * Math.min(c.r[0], c.r[1], c.r[2]) + c.noise * fbm3(x / 9, y / 9, z / 9, 2), c.floorY - y);
+}
+
+/** Height of the rock under a chamber's air at (x, z): its floor, or the wall where it has begun to climb. NaN outside. */
+export function bowlY(c: Chamber, x: number, z: number): number {
+  for (let y = c.floorY; y <= c.c[1] + 0.5; y += 0.2) if (rockDist(c, x, y + 0.02, z) < 0) return y;
+  return NaN;
+}
+
+/** Height of the roof over (x, z), NaN where there is no cave. */
+export function roofY(c: Chamber, x: number, z: number): number {
+  const b = bowlY(c, x, z);
+  if (Number.isNaN(b)) return NaN;
+  for (let y = b + 0.4; y < c.c[1] + c.r[1] + 8; y += 0.2) if (rockDist(c, x, y, z) > 0) return y;
+  return c.c[1] + c.r[1];
+}
+
+/** How far a chamber's air runs from a point along a direction before it meets rock. */
+export function reach(c: Chamber, o: V3, dir: V3, max = 70): number {
+  for (let t = 0.3; t < max; t += 0.3) if (rockDist(c, o[0] + dir[0] * t, o[1] + dir[1] * t, o[2] + dir[2] * t) > 0) return t;
+  return max;
+}
+
+/** The builder with world x/z as its own x/z and y measured up from `y` (a chamber's floor). */
+export function stage(d: Dresser, x: number, z: number, y: number, fn: (m: MeshBuilder) => void): void {
+  const m = d.at(x, z, 0, y);
+  m.translate(-x, 0, -z);
+  fn(m);
+  m.pop();
+}
+
+/** A colour that shines by itself: the radiance wanted, whatever light falls on it. */
+export const emit = (r: number, g: number, b: number): Col => [(r / 5 + 1) / 0.78, (g / 5 + 1) / 0.78, (b / 5 + 1) / 0.78];
+
+/** A square bar from a to b with open ends: half the triangles of a rod, for things made of many short lengths. */
+export function tube(m: MeshBuilder, a: V3, b: V3, r: number, col: Col, gloss = 0): void {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const dz = b[2] - a[2];
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-5) return;
+  m.push().translate(a[0], a[1], a[2]).rotate(Math.acos(dy / len), Math.atan2(dx, dz), 0);
+  m.loft(
+    [
+      { p: [0, 0, 0], rx: r * 1.3, rz: r * 1.3, col, gloss },
+      { p: [0, len, 0], rx: r * 1.3, rz: r * 1.3, col, gloss },
+    ],
+    4,
+    false,
+    false,
+  );
+  m.pop();
+}
+
+/** A chain (or a rope, or a hose) sagging from a to b in the builder's frame. */
+export function sagLine(m: MeshBuilder, a: V3, b: V3, sag: number, r: number, col: Col, seg = 0.5, links = true): void {
+  const L = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const n = Math.max(2, Math.round(L / seg));
+  let prev = a;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const p: V3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
+    tube(m, prev, p, r, links ? shade(col, i % 2 ? 0.8 : 1.25) : col);
+    prev = p;
+  }
+}
 
 /** World position of a point given in a frame's local space (x right of heading, z along it). */
 function loc(f: { x: number; z: number; yaw: number }, lx: number, lz: number): [number, number] {
@@ -952,6 +1029,966 @@ function underhalt(d: Dresser): void {
   chandelier(d, 329, FY + 11.5, 452.5, 7.6, 44, 0xffa860);
 }
 
+// ====================================================================== the Mother Lode
+
+const SILV: Col = [0.84, 0.85, 0.88];
+const PLATE: Col = 0x3a3634;
+const BRASS: Col = 0xc9973a;
+const COPPER: Col = 0x9a5a3a;
+const BRICK: Col = 0x7a4636;
+const LEATHER: Col = 0x5a1e18;
+const EMBER: Col = [5.5, 1.7, 0.4];
+const FIRE: Col = [7, 2.2, 0.4];
+const GLINT = emit(3.4, 4.0, 5.2);
+const GLINT_HOT = emit(6, 7.5, 10);
+const SEAM = emit(0.5, 0.95, 1.8);
+const COLD = 0xb0c6f0;
+
+/**
+ * A column of native silver standing on (x, y, z): a few-sided prism, pinched
+ * and twisted, with a chisel tip, dark at the root and pale at the point.
+ * Bright edges catch a light that isn't there (nothing glints underground).
+ */
+export function shard(m: MeshBuilder, x: number, y: number, z: number, r: number, h: number, seed: number, o: { sides?: number; lx?: number; lz?: number; glint?: number; col?: Col; hot?: boolean } = {}): void {
+  const n = o.sides ?? 5;
+  const col = o.col ?? SILV;
+  const q = (k: number) => R(seed * 7.13 + k * 1.7);
+  const lx = (o.lx ?? (q(1) - 0.5) * 0.16) * h;
+  const lz = (o.lz ?? (q(2) - 0.5) * 0.16) * h;
+  const tw = (q(3) - 0.5) * 1.2;
+  const ez = 0.72 + 0.3 * q(4);
+  const tx = (q(5) - 0.5) * r * 1.1;
+  const tz = (q(6) - 0.5) * r * 1.1;
+  const T = [(-0.6 * r) / h, 0.72, 0.9, 1];
+  const RR = [1.16, 0.88, 0.56, 0.04];
+  const SH = [0.22, 0.88, 1.05, 1.22];
+  const OFF = [0, 0, 0.45, 1];
+  const rings: Ring[] = T.map((t, k) => ({ p: [x + lx * t + tx * OFF[k]!, y + h * t, z + lz * t + tz * OFF[k]!], rx: r * RR[k]!, rz: r * RR[k]! * ez, col: shade(col, SH[k]!), twist: tw * t }));
+  m.loft(rings, n, false, true);
+  const g = o.glint ?? 1;
+  for (let e = 0; e < g; e++) {
+    const i = Math.floor(q(8 + e * 3) * n);
+    // a bright edge: part of the way up one arris of the prism
+    const u0 = 0.2 + 0.4 * q(9 + e);
+    const u1 = Math.min(1, u0 + 0.3 + 0.3 * q(10 + e));
+    const v = (u: number): V3 => {
+      const r0 = rings[0]!;
+      const r1 = rings[1]!;
+      const a0 = (i / n) * Math.PI * 2 + (r0.twist ?? 0);
+      const a1 = (i / n) * Math.PI * 2 + (r1.twist ?? 0);
+      const p0: V3 = [r0.p[0] + Math.cos(a0) * r0.rx, r0.p[1], r0.p[2] + Math.sin(a0) * r0.rz];
+      const p1: V3 = [r1.p[0] + Math.cos(a1) * r1.rx, r1.p[1], r1.p[2] + Math.sin(a1) * r1.rz];
+      return [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u, p0[2] + (p1[2] - p0[2]) * u];
+    };
+    m.rod(v(u0), v(u1), 0.03 * r + 0.012, 0.016 * r + 0.008, 3, o.hot ? GLINT_HOT : GLINT, 0);
+  }
+}
+
+function lodeKinds(d: Dresser): void {
+  d.kind('ml_shard', (m) => shard(m, 0, 0, 0, 0.5, 3, 3, { lx: 0, lz: 0 }), 'none', false, 150);
+  d.kind('ml_shard6', (m) => shard(m, 0, 0, 0, 0.5, 2.2, 8, { sides: 6, lx: 0.06, lz: -0.04, glint: 2 }), 'none', false, 150);
+  // what hangs from the roof: the same silver, point down, with a spark at the tip
+  d.kind(
+    'ml_hang',
+    (m) => {
+      m.push().rotate(Math.PI, 0, 0);
+      shard(m, 0, -0.3, 0, 0.5, 2.6, 5, { sides: 4, lx: 0, lz: 0, glint: 0 });
+      shard(m, 0.45, -0.3, 0.2, 0.28, 1.3, 6, { sides: 4, glint: 0 });
+      m.pop();
+      m.blob(0, -2.36, 0, 0.05, 0.09, 0.05, 3, 2, GLINT_HOT, 0);
+    },
+    'none',
+    false,
+    170,
+  );
+  // a spray of wire silver and quartz needles
+  d.kind(
+    'ml_spray',
+    (m) => {
+      for (let i = 0; i < 7; i++) {
+        const a = i * 2.4 + R(i) * 0.8;
+        const el = 0.35 + 1.1 * R(i * 3 + 1);
+        const len = 0.5 + 0.9 * R(i * 5 + 2);
+        const dx = Math.cos(a) * Math.cos(el);
+        const dz = Math.sin(a) * Math.cos(el);
+        const dy = Math.sin(el);
+        const c = mixCol(SILV, [0.7, 0.62, 0.9], R(i * 7));
+        m.loft(
+          [
+            { p: [dx * 0.05, -0.1, dz * 0.05], rx: 0.085, rz: 0.085, col: shade(c, 0.55 + 0.3 * R(i)) },
+            { p: [dx * len * 0.8, dy * len * 0.8, dz * len * 0.8], rx: 0.05, rz: 0.05, col: shade(c, 1.1) },
+            { p: [dx * len, dy * len, dz * len], rx: 0.006, rz: 0.006, col: i % 3 ? GLINT : GLINT_HOT },
+          ],
+          3,
+          false,
+          false,
+        );
+      }
+    },
+    'none',
+    false,
+    110,
+  );
+  // a pile of cast ingots
+  d.kind(
+    'ml_ingots',
+    (m) => {
+      let k = 0;
+      for (let l = 0; l < 3; l++) {
+        for (let i = 0; i < 3 - l; i++) {
+          for (const sz of l ? [0] : [-1, 1]) {
+            const c = shade(SILV, 0.62 + 0.4 * R(k++ * 3.3));
+            m.taper((i - (2 - l) / 2) * 0.4, 0.06 + l * 0.115, sz * 0.19 + (R(k) - 0.5) * 0.04, 0.37, 0.11, 0.33, 0.82, 0.8, c, 0);
+          }
+        }
+      }
+      m.box(0.02, 0.352, 0, 0.2, 0.012, 0.05, GLINT, 0);
+    },
+    'none',
+    false,
+    90,
+  );
+  // a bright facet in the rock
+  d.kind(
+    'ml_glint',
+    (m) => {
+      m.loft(
+        [
+          { p: [0, -0.5, 0], rx: 0.02, rz: 0.02 },
+          { p: [0, 0, 0], rx: 0.42, rz: 0.3 },
+          { p: [0, 0.5, 0], rx: 0.02, rz: 0.02 },
+        ],
+        3,
+        false,
+        false,
+      );
+    },
+    'none',
+    false,
+    130,
+  );
+}
+
+/** A pan of coals on an iron tripod. */
+function brazier(m: MeshBuilder, x: number, y: number, z: number, h = 1.5): void {
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.094 + 0.4;
+    m.rod([x + Math.cos(a) * 0.42, y, z + Math.sin(a) * 0.42], [x - Math.cos(a) * 0.12, y + h, z - Math.sin(a) * 0.12], 0.03, 0.03, 4, IRON, 0.4);
+  }
+  m.cyl(x, y + h - 0.06, y + h + 0.22, z, 0.2, 0.36, 7, PLATE, 0.4);
+  m.cyl(x, y + h * 0.45, y + h * 0.45 + 0.03, z, 0.22, 0.22, 6, IRON, 0.4);
+  m.blob(x, y + h + 0.24, z, 0.28, 0.1, 0.28, 6, 2, EMBER, 0);
+  m.blob(x + 0.05, y + h + 0.3, z - 0.04, 0.13, 0.09, 0.13, 5, 2, FLAME, 0);
+}
+
+/** An iron-bound strongbox on the frame's floor. */
+function strongbox(m: MeshBuilder, x: number, y: number, z: number, yaw: number, open = false): void {
+  m.push().translate(x, y, z).rotate(0, yaw, 0);
+  m.box(0, 0.26, 0, 0.92, 0.52, 0.58, 0x27302c, 0.3);
+  for (const sx of [-0.33, 0.33]) m.box(sx, 0.26, 0, 0.07, 0.55, 0.61, BRASS, 0.5);
+  m.box(0, 0.3, 0.3, 0.14, 0.18, 0.03, BRASS, 0.5);
+  for (const sx of [-1, 1]) m.box(sx * 0.47, 0.34, 0, 0.03, 0.05, 0.22, IRON, 0.4);
+  if (open) {
+    m.push().translate(0, 0.52, -0.29).rotate(-1.15, 0, 0);
+    m.box(0, 0.07, 0.29, 0.92, 0.14, 0.58, 0x27302c, 0.3);
+    for (const sx of [-0.33, 0.33]) m.box(sx, 0.07, 0.29, 0.07, 0.16, 0.6, BRASS, 0.5);
+    m.pop();
+    for (let i = 0; i < 6; i++) m.taper(-0.26 + (i % 3) * 0.26, 0.5 + Math.floor(i / 3) * 0.02, -0.12 + Math.floor(i / 3) * 0.24, 0.22, 0.09, 0.2, 0.8, 0.8, shade(SILV, 0.7 + 0.3 * R(i)), 0);
+    m.box(0, 0.555, 0.12, 0.12, 0.012, 0.04, GLINT, 0);
+  } else {
+    m.box(0, 0.55, 0, 0.94, 0.07, 0.6, 0x1f2824, 0.3);
+  }
+  m.pop();
+}
+
+/** The dais at the east end: plate over cribbing, the throne of machinery against the silver wall, his table and his boxes. */
+function croweDais(d: Dresser, c: Chamber): void {
+  const FY = c.floorY;
+  const X = 409.2;
+  const Z = 422;
+  const YAW = -Math.PI / 2; // local +z is west, toward the floor; +x is south
+  const H = 1.2;
+  const FRONT = 4.1;
+  const BACK = -2.6;
+  const HW = 5;
+  const SW = 1.5;
+  const N = 5;
+  const RUN = 0.34;
+  const WELL = FRONT - N * RUN; // where the steps reach the deck
+  const PF = 1.5; // front of the throne's plinth (its risers carry straight on from the steps)
+  const H2 = H + 0.75;
+  const TZ = 0.4; // the throne's seat
+  const DZ = (FRONT - BACK) / 5;
+  d.place(
+    X,
+    Z,
+    YAW,
+    (m) => {
+      // ---- the deck: boiler plates, no two alike
+      for (let ix = 0; ix < 8; ix++) {
+        for (let iz = 0; iz < 5; iz++) {
+          const px = -HW + (ix + 0.5) * 1.25;
+          const pz = BACK + (iz + 0.5) * DZ;
+          if (Math.abs(px) < SW && pz > WELL) continue;
+          m.box(px, H - 0.04 + 0.01 * ((ix + iz) % 2), pz, 1.23, 0.08, DZ - 0.02, shade(PLATE, 0.75 + 0.6 * R(ix * 3.3 + iz * 7.1)), 0.4);
+        }
+      }
+      for (const sx of [-1, 1]) {
+        // cribbing under the wings, plated on the face
+        for (let k = 0; k < 4; k++) m.box((sx * (SW + HW)) / 2, 0.14 + k * 0.29, FRONT - 0.14, HW - SW, 0.27, 0.26, shade(TIM, 0.75 + 0.4 * R(k * 3 + sx)), 0);
+        for (let k = 0; k < 3; k++) m.box(sx * (SW + 0.62 + k * 1.16), 0.6, FRONT + 0.01, 1.08, 0.86, 0.04, shade(PLATE, 0.8 + 0.5 * R(k * 5 + sx * 2)), 0.4);
+        for (let k = 0; k < 4; k++) for (const y of [0.25, 0.95]) m.box(sx * (SW + 0.12 + k * 1.16), y, FRONT + 0.035, 0.05, 0.05, 0.02, 0x5a5856, 0.6);
+        m.box(sx * (HW - 0.12), H / 2 - 0.05, (FRONT + BACK) / 2, 0.24, H, FRONT - BACK, shade(TIM, 0.85), 0);
+        m.box(sx * (SW + 0.1), H / 2 - 0.05, (FRONT + WELL) / 2, 0.2, H, FRONT - WELL, TIM_D, 0);
+        m.box((sx * (SW + HW)) / 2, H + 0.02, FRONT - 0.03, HW - SW, 0.05, 0.08, BRASS, 0.5);
+        // stanchions and chain along the edge
+        const posts = [SW + 0.25, (SW + HW) / 2 + 0.1, HW - 0.2];
+        posts.forEach((px, i) => {
+          m.cyl(sx * px, H, H + 0.95, FRONT - 0.2, 0.04, 0.03, 5, IRON, 0.4);
+          m.blob(sx * px, H + 1.0, FRONT - 0.2, 0.07, 0.07, 0.07, 5, 2, BRASS, 0.5);
+          if (i > 0) sagLine(m, [sx * posts[i - 1]!, H + 0.9, FRONT - 0.2], [sx * px, H + 0.9, FRONT - 0.2], 0.16, 0.022, IRON, 0.28);
+        });
+        brazier(m, sx * (HW - 0.55), H, FRONT - 0.75, 1.5);
+      }
+      // ---- the steps, let into the front, and the runner up them to the seat
+      for (let i = 0; i < N; i++) {
+        const y = ((i + 1) * H) / N;
+        const z = FRONT - (i + 0.5) * RUN;
+        m.box(0, y - 0.04, z, 2 * SW - 0.2, 0.08, RUN + 0.04, shade(PLANK, 0.7 + 0.3 * R(i * 3)), 0);
+        m.box(0, y - H / N / 2 - 0.04, z + RUN / 2 - 0.01, 2 * SW - 0.2, H / N, 0.04, shade(PLATE, 0.9), 0.4);
+        m.box(0, y + 0.006, z, 1.1, 0.012, RUN + 0.05, shade(LEATHER, 0.9 + 0.2 * (i % 2)), 0);
+      }
+
+      // ---- the plinth: three risers more
+      for (let i = 0; i < 3; i++) {
+        const y = H + (i + 1) * 0.25;
+        const z = PF + (2 - i) * 0.3 + 0.15;
+        m.box(0, y - 0.125, z, 4.6, 0.25, 0.3, shade(PLATE, 1.0 + 0.25 * (i % 2)), 0.4);
+        m.box(0, y + 0.004, z, 1.1, 0.012, 0.32, shade(LEATHER, 0.9 + 0.2 * (i % 2)), 0);
+        m.box(0, y - 0.01, z + 0.14, 4.6, 0.03, 0.03, BRASS, 0.5);
+      }
+      m.box(0, H + 0.375, (PF + BACK) / 2, 4.6, 0.75, PF - BACK, shade(PLATE, 0.9), 0.4);
+      for (let k = 0; k < 4; k++) m.box(-1.725 + k * 1.15, H2 + 0.012, (PF + BACK) / 2, 1.13, 0.025, PF - BACK, shade(PLATE, 1.0 + 0.4 * R(k * 9)), 0.4);
+      m.box(0, H2 + 0.03, PF - 0.5, 1.1, 0.014, 1.0, LEATHER, 0);
+
+      // ---- the throne
+      m.push().translate(0, H2, TZ);
+      // the seat is a firebox: he sits on his own boiler
+      m.box(0, 0.45, 0, 2.1, 0.9, 1.5, PLATE, 0.4);
+      for (const y of [0.08, 0.84]) m.box(0, y, 0, 2.16, 0.1, 1.56, IRON, 0.5);
+      m.box(0, 0.43, 0.76, 0.96, 0.44, 0.03, FIRE, 0);
+      m.box(0, 0.26, 0.77, 0.9, 0.08, 0.03, [9, 4.2, 0.9], 0);
+      for (let k = 0; k < 6; k++) m.box(-0.4 + k * 0.16, 0.43, 0.79, 0.035, 0.48, 0.03, IRON, 0.5);
+      m.box(0, 0.69, 0.79, 1.08, 0.07, 0.06, IRON, 0.5);
+      m.box(0, 0.18, 0.79, 1.08, 0.07, 0.06, IRON, 0.5);
+      for (let k = 0; k < 7; k++) for (const sx of [-1, 1]) m.box(sx * (0.62 + (k % 2) * 0.3), 0.14 + Math.floor(k / 2) * 0.2, 0.76, 0.05, 0.05, 0.02, 0x5a5856, 0.6);
+      m.box(0, 0.97, 0.12, 1.5, 0.14, 1.16, LEATHER, 0);
+      m.box(0, 0.99, 0.72, 1.5, 0.12, 0.08, shade(LEATHER, 0.7), 0);
+      for (const sx of [-1, 1]) {
+        // arms: a steam cylinder each, the piston rod run out to a brass ball under the hand
+        m.box(sx * 0.95, 1.3, 0.05, 0.16, 0.82, 1.4, shade(PLATE, 1.15), 0.4);
+        m.push().translate(sx * 0.95, 1.92, 0.0).rotate(Math.PI / 2, 0, 0);
+        m.cyl(0, -0.72, 0.72, 0, 0.25, 0.25, 8, 0x4a4642, 0.5);
+        for (const y of [-0.7, -0.05, 0.6]) m.cyl(0, y, y + 0.1, 0, 0.28, 0.28, 8, BRASS, 0.6);
+        m.cyl(0, 0.72, 0.84, 0, 0.2, 0.13, 8, BRASS, 0.6);
+        m.cyl(0, 0.84, 1.2, 0, 0.045, 0.045, 5, STEEL, 0.6);
+        m.blob(0, 1.26, 0, 0.11, 0.11, 0.11, 6, 3, BRASS, 0.6);
+        m.pop();
+        // a gauge on the face of each arm
+        m.push().translate(sx * 0.95, 1.36, 0.76).rotate(Math.PI / 2, 0, 0);
+        m.cyl(0, 0, 0.04, 0, 0.15, 0.15, 8, BRASS, 0.6);
+        m.cyl(0, 0.04, 0.05, 0, 0.115, 0.115, 8, emit(1.5, 1.2, 0.7), 0);
+        m.pop();
+        // the stacks behind, three a side, organ-fashion
+        for (let k = 0; k < 3; k++) {
+          const px = sx * (1.5 + k * 0.52);
+          const pz = -1.25 - k * 0.14;
+          const hs = [5.0, 6.3, 7.7][k]!;
+          m.cyl(px, -0.6, hs, pz, 0.19, 0.16, 7, shade(0x4a4642, 0.8 + 0.3 * R(k * 3 + sx)), 0.4);
+          m.cyl(px, hs, hs + 0.34, pz, 0.16, 0.27, 7, IRON, 0.4);
+          m.cyl(px, hs + 0.3, hs + 0.345, pz, 0.2, 0.2, 7, emit(5, 1.6, 0.3), 0);
+          for (const y of [1.6, hs * 0.55, hs - 0.5]) m.cyl(px, y, y + 0.1, pz, 0.21, 0.21, 7, BRASS, 0.6);
+          // steam pipe from the foot of each stack round to the cylinders
+          m.rod([px, 1.9 + k * 0.25, pz], [sx * 1.12, 1.9 + k * 0.1, -0.7 + k * 0.1], 0.055, 0.055, 5, COPPER, 0.5);
+        }
+        m.push().translate(sx * 1.3, 2.6, -0.85).rotate(Math.PI / 2, 0, 0);
+        m.cyl(0, 0, 0.04, 0, 0.2, 0.2, 8, 0xa82a20, 0.3);
+        m.pop();
+      }
+      // the back: a tapering slab of plate, ribbed and banded, the Hand at its head
+      const BH = 4.7;
+      const wAt = (y: number) => 2.3 * (1 - (0.4 * (y - 0.9)) / BH);
+      m.taper(0, 0.9 + BH / 2, -0.86, 2.3, BH, 0.22, 0.6, 1, PLATE, 0.4);
+      for (const sx of [-1, 1]) m.rod([sx * 1.16, 0.9, -0.76], [sx * 0.7, 0.9 + BH, -0.76], 0.045, 0.045, 4, BRASS, 0.6);
+      m.box(0, 0.9 + BH + 0.02, -0.8, 1.5, 0.09, 0.3, BRASS, 0.6);
+      for (const y of [1.5, 2.6, 3.7, 4.8]) m.box(0, y, -0.74, wAt(y) + 0.06, 0.12, 0.05, IRON, 0.5);
+      for (const y of [1.5, 2.6, 3.7, 4.8]) for (let k = 0; k < 5; k++) m.box((k - 2) * wAt(y) * 0.22, y, -0.705, 0.05, 0.05, 0.02, 0x5a5856, 0.6);
+      m.box(0, 2.05, -0.72, 1.3, 1.9, 0.07, LEATHER, 0);
+      for (let k = 0; k < 6; k++) m.box(-0.4 + (k % 3) * 0.4, 1.6 + Math.floor(k / 3) * 0.9, -0.68, 0.06, 0.06, 0.02, BRASS, 0.5);
+      // the Hand
+      m.push().translate(0, 4.25, -0.72);
+      m.box(0, -0.05, 0, 0.5, 0.46, 0.05, TIN, 0.5);
+      for (let k = 0; k < 4; k++) m.box(-0.19 + k * 0.127, 0.4 + (k === 1 || k === 2 ? 0.07 : 0), 0, 0.1, 0.46, 0.05, TIN, 0.5);
+      m.push().translate(-0.36, -0.04, 0).rotate(0, 0, 0.7);
+      m.box(0, 0.08, 0, 0.11, 0.36, 0.05, TIN, 0.5);
+      m.pop();
+      m.pop();
+      // the cog behind his head
+      {
+        const CY = 4.5;
+        const CZ0 = -1.05;
+        const RR = 2.05;
+        const NT = 18;
+        for (let i = 0; i < NT; i++) {
+          const a0 = (i / NT) * Math.PI * 2;
+          const a1 = ((i + 1) / NT) * Math.PI * 2;
+          tube(m, [Math.cos(a0) * RR, CY + Math.sin(a0) * RR, CZ0], [Math.cos(a1) * RR, CY + Math.sin(a1) * RR, CZ0], 0.11, shade(PLATE, 1.2), 0.5);
+          tube(m, [Math.cos(a0) * (RR - 0.42), CY + Math.sin(a0) * (RR - 0.42), CZ0 + 0.06], [Math.cos(a1) * (RR - 0.42), CY + Math.sin(a1) * (RR - 0.42), CZ0 + 0.06], 0.04, BRASS, 0.6);
+          m.push().translate(Math.cos(a0 + 0.17) * (RR + 0.2), CY + Math.sin(a0 + 0.17) * (RR + 0.2), CZ0).rotate(0, 0, a0 + 0.17);
+          m.box(0, 0, 0, 0.34, 0.3, 0.22, shade(PLATE, 1.0 + 0.3 * (i % 2)), 0.5);
+          m.pop();
+          if (i % 3 === 0) m.rod([Math.cos(a0) * 0.5, CY + Math.sin(a0) * 0.5, CZ0], [Math.cos(a0) * RR, CY + Math.sin(a0) * RR, CZ0], 0.07, 0.06, 4, IRON, 0.5);
+        }
+      }
+      d.lamps.push({ pos: m.xf(0, 3.3, 2.3), color: 0xffa050, radius: 21, flicker: 0.12 });
+      d.fires.push(m.xf(0, 0.5, 0.8));
+      m.pop();
+
+      // ---- the south wing: his survey table
+      m.push().translate(3.65, H, 2.0).rotate(0, 0.22, 0);
+      m.box(0, 0.8, 0, 2.0, 0.07, 1.05, shade(PLANK, 0.8), 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 0.88, 0.4, sz * 0.42, 0.09, 0.8, 0.09, TIM_D, 0);
+      m.box(0, 0.3, 0, 1.7, 0.05, 0.05, TIM_D, 0);
+      // the survey: every drift bending to one point, the vein coiled like a serpent
+      m.box(0, 0.842, 0, 1.6, 0.012, 0.86, [0.74, 0.66, 0.46], 0);
+      const coil = (t: number): V3 => [Math.cos(t * 13) * (0.06 + 0.3 * t) + 0.25, 0.853, Math.sin(t * 13) * (0.05 + 0.27 * t)];
+      for (let i = 0; i < 20; i++) tube(m, coil(i / 20), coil((i + 1) / 20), 0.008, 0xa82a20);
+      for (let i = 0; i < 6; i++) m.rod([-0.72, 0.853, -0.36 + i * 0.14], [0.2 + 0.03 * i, 0.853, -0.05 + i * 0.02], 0.005, 0.005, 3, 0x1a1614, 0);
+      m.box(-0.55, 0.875, 0.25, 0.28, 0.05, 0.2, 0x3a2a20, 0);
+      m.push().translate(0.75, 0.87, -0.28).rotate(0, 0, Math.PI / 2);
+      m.cyl(0, -0.3, 0.3, 0, 0.045, 0.045, 6, [0.78, 0.72, 0.55], 0);
+      m.pop();
+      m.push().translate(0.82, 0.87, -0.16).rotate(0, 0.3, Math.PI / 2);
+      m.cyl(0, -0.34, 0.34, 0, 0.04, 0.04, 6, [0.7, 0.64, 0.5], 0);
+      m.pop();
+      shard(m, -0.7, 0.84, -0.3, 0.07, 0.22, 91, { glint: 1 });
+      m.cyl(0.55, 0.84, 0.94, 0.3, 0.045, 0.035, 6, 0x1a1c2a, 0.5);
+      spark(m, -0.2, 1.3, -0.38);
+      m.box(-0.2, 1.06, -0.38, 0.03, 0.44, 0.03, IRON, 0.3);
+      m.pop();
+      // the theodolite he read the rock with, and a camp chair
+      m.push().translate(4.2, H, 0.2);
+      for (let i = 0; i < 3; i++) m.rod([Math.cos(i * 2.094) * 0.5, 0, Math.sin(i * 2.094) * 0.5], [0, 1.32, 0], 0.03, 0.022, 4, shade(WOOD.tan, 0.8), 0);
+      m.cyl(0, 1.3, 1.42, 0, 0.1, 0.1, 8, BRASS, 0.6);
+      m.push().translate(0, 1.55, 0).rotate(0.25, 0.8, Math.PI / 2);
+      m.cyl(0, -0.26, 0.26, 0, 0.05, 0.04, 6, BRASS, 0.6);
+      m.pop();
+      m.box(0, 1.47, 0, 0.05, 0.14, 0.2, BRASS, 0.6);
+      m.pop();
+      m.push().translate(2.4, H, 3.0).rotate(0, 2.7, 0);
+      m.box(0, 0.45, 0, 0.46, 0.05, 0.44, shade(LEATHER, 1.2), 0);
+      m.box(0, 0.8, -0.2, 0.46, 0.5, 0.04, shade(LEATHER, 1.2), 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 0.2, 0.22, sz * 0.19, 0.04, 0.45, 0.04, TIM_D, 0);
+      m.pop();
+
+      // ---- the north wing: what the lode has paid him so far
+      strongbox(m, -3.9, H, 1.2, 0.2);
+      strongbox(m, -2.85, H, 1.05, -0.1);
+      strongbox(m, -3.4, H + 0.59, 1.12, 0.05);
+      strongbox(m, -3.2, H, 2.55, 0.5, true);
+      strongbox(m, -4.3, H, 3.0, 1.3);
+      for (let k = 0; k < 4; k++) m.blob(-2.2 + (k % 2) * 0.4, H + 0.2 + (k > 2 ? 0.26 : 0), 2.9 + k * 0.22, 0.26, 0.2, 0.22, 6, 3, shade(0x6e6048, 0.8 + 0.3 * R(k * 3)), 0);
+      // a balance for weighing it
+      m.push().translate(-4.2, H, -0.2);
+      crate(m, 0, 0, 0, 0.8, 0.2, WOOD.dark);
+      m.cyl(0, 0.8, 1.35, 0, 0.03, 0.02, 5, BRASS, 0.6);
+      m.box(0, 1.35, 0, 0.8, 0.03, 0.03, BRASS, 0.6);
+      for (const sx of [-1, 1]) {
+        m.rod([sx * 0.38, 1.35, 0], [sx * 0.38, 1.02 + sx * 0.06, 0], 0.006, 0.006, 3, IRON, 0.3);
+        m.cyl(sx * 0.38, 1.0 + sx * 0.06, 1.02 + sx * 0.06, 0, 0.14, 0.16, 7, BRASS, 0.6);
+      }
+      m.taper(-0.38, 0.98, 0, 0.2, 0.08, 0.12, 0.8, 0.8, SILV, 0);
+      m.pop();
+    },
+    FY,
+  );
+  // ingots stacked along the back of the north wing
+  const at = (lx: number, lz: number) => loc({ x: X, z: Z, yaw: YAW }, lx, lz);
+  const piles: V3[] = [
+    [-3.65, 0, 0.2],
+    [-2.8, 0, 0.12],
+    [-3.2, 0.345, 0.16],
+    [-4.4, 0, 1.95],
+    [4.45, 0, 3.3],
+  ];
+  piles.forEach(([lx, ly, lz], i) => {
+    const [ix, iz] = at(lx, lz);
+    d.put('ml_ingots', ix, FY + H + ly, iz, (R(i) - 0.5) * 0.3, 1, 0.9 + 0.3 * R(i * 3));
+  });
+  // ---- what can be stood on, and what can't be walked through
+  for (const sx of [-1, 1]) d.solid(X, Z, YAW, FY, (sx * (SW + HW)) / 2, H / 2, (FRONT + BACK) / 2, (HW - SW) / 2, H / 2, (FRONT - BACK) / 2);
+  d.solid(X, Z, YAW, FY, 0, H / 2, (WELL + BACK) / 2, SW, H / 2, (WELL - BACK) / 2);
+  for (let i = 0; i < N; i++) {
+    const y = ((i + 1) * H) / N;
+    d.solid(X, Z, YAW, FY, 0, y / 2, FRONT - (i + 0.5) * RUN, SW, y / 2, RUN / 2 + 0.02);
+  }
+  for (let i = 0; i < 3; i++) d.solid(X, Z, YAW, FY, 0, H + ((i + 1) * 0.25) / 2, PF + (2 - i) * 0.3 + 0.15, 2.3, ((i + 1) * 0.25) / 2, 0.17);
+  d.solid(X, Z, YAW, FY, 0, H + 0.375, (PF + BACK) / 2, 2.3, 0.375, (PF - BACK) / 2);
+  d.solid(X, Z, YAW, FY, 0, H2 + 1.6, TZ - 0.1, 1.25, 1.6, 0.95);
+  d.solid(X, Z, YAW, FY, 3.65, H + 0.45, 2.0, 1.05, 0.45, 0.6);
+  d.solid(X, Z, YAW, FY, -3.4, H + 0.55, 1.15, 1.1, 0.55, 0.4);
+  d.solid(X, Z, YAW, FY, -3.2, H + 0.3, 2.55, 0.5, 0.3, 0.45);
+  for (const sx of [-1, 1]) {
+    const [bx, bz] = at(sx * (HW - 0.55), FRONT - 0.75);
+    d.post(bx, FY + H, bz, 0.3, 1.6);
+    d.fires.push(new THREE.Vector3(bx, FY + H + 1.8, bz));
+  }
+}
+
+/** The smelter on its staging in the north-east: a brick furnace, the pour, the moulds, the day's ingots. */
+function croweFurnace(d: Dresser, c: Chamber): void {
+  const FY = c.floorY;
+  const fr = { x: 403.7, z: 412.6, yaw: -0.894 }; // local +z looks at the middle of the floor
+  const HF = 2.0;
+  const X0 = -3.2;
+  const X1 = 2.6;
+  const Z0 = -1.9;
+  const Z1 = 1.4;
+  const FX = -0.9;
+  const FZ = -0.6;
+  const under = (lx: number, lz: number) => {
+    const [wx, wz] = loc(fr, lx, lz);
+    const b = bowlY(c, wx, wz);
+    return Number.isNaN(b) ? HF : b - FY;
+  };
+  d.place(
+    fr.x,
+    fr.z,
+    fr.yaw,
+    (m) => {
+      planks(m, X0, X1, Z0, Z1, HF, 'x', 71.3);
+      // posts down to the slope, girts, braces
+      const px = [X0 + 0.15, -1.3, 0.7, X1 - 0.15];
+      px.forEach((x, i) => {
+        for (const z of [Z1 - 0.12, -0.2]) {
+          const b = under(x, z);
+          if (b < HF - 0.3) m.box(x, (HF + b) / 2 - 0.25, z, 0.22, HF - b + 0.3, 0.22, shade(TIM, 0.8 + 0.3 * R(i * 3 + z)), 0);
+        }
+        if (i > 0) {
+          const x0 = px[i - 1]!;
+          const lo = Math.max(under(x0, Z1), under(x, Z1)) + 0.15;
+          if (lo < HF - 0.7) {
+            m.rod([x0, lo, Z1 - 0.1], [x, HF - 0.3, Z1 - 0.1], 0.05, 0.05, 4, shade(TIM, 0.8), 0);
+            m.rod([x0, HF - 0.3, Z1 - 0.1], [x, lo, Z1 - 0.1], 0.05, 0.05, 4, shade(TIM, 0.8), 0);
+          }
+        }
+      });
+      m.box((X0 + X1) / 2, HF - 0.22, Z1 - 0.12, X1 - X0 + 0.2, 0.24, 0.2, shade(TIM, 1.1), 0);
+      m.box((X0 + X1) / 2, HF - 0.22, -0.2, X1 - X0 + 0.2, 0.24, 0.2, TIM, 0);
+      for (const x of [X0, X1]) m.box(x, HF - 0.22, (Z0 + Z1) / 2, 0.2, 0.24, Z1 - Z0, TIM, 0);
+      m.box((X0 + X1) / 2, HF + 0.06, Z1 - 0.04, X1 - X0, 0.12, 0.06, TIM_D, 0);
+
+      // ---- the furnace
+      for (let k = 0; k < 6; k++) m.box(FX, HF + 0.18 + k * 0.36, FZ, 2.7 - (k % 2) * 0.05, 0.345, 2.1 - (k % 2) * 0.05, shade(BRICK, 0.7 + 0.4 * R(k * 3.7)), 0);
+      m.taper(FX, HF + 2.16 + 0.42, FZ, 2.66, 0.84, 2.06, 0.4, 0.46, shade(BRICK, 0.72), 0);
+      for (const y of [0.5, 1.5, 2.1]) m.box(FX, HF + y, FZ, 2.76, 0.07, 2.16, IRON, 0.4);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(FX + sx * 1.36, HF + 1.08, FZ + sz * 1.06, 0.09, 2.16, 0.09, IRON, 0.4);
+      // the fire door, swung open: the one hot thing in a cold room
+      m.box(FX, HF + 0.98, FZ + 1.045, 1.0, 0.84, 0.04, FIRE, 0);
+      m.box(FX, HF + 0.72, FZ + 1.05, 0.9, 0.3, 0.04, [9, 4.2, 0.9], 0);
+      m.box(FX, HF + 1.46, FZ + 1.07, 1.24, 0.12, 0.09, IRON, 0.4);
+      m.box(FX, HF + 0.52, FZ + 1.07, 1.24, 0.1, 0.09, IRON, 0.4);
+      for (const sx of [-1, 1]) m.box(FX + sx * 0.56, HF + 0.98, FZ + 1.07, 0.12, 0.9, 0.09, IRON, 0.4);
+      m.push().translate(FX - 0.62, HF + 0.98, FZ + 1.1).rotate(0, -1.9, 0);
+      m.box(-0.5, 0, 0, 1.0, 0.86, 0.06, PLATE, 0.4);
+      m.box(-0.5, 0, 0.04, 0.8, 0.07, 0.03, IRON, 0.4);
+      m.pop();
+      m.box(FX, HF + 0.24, FZ + 1.05, 0.7, 0.2, 0.04, EMBER, 0);
+      // the flue, up into the dark and away through the rock
+      m.cyl(FX, HF + 2.9, HF + 9.0, FZ - 0.2, 0.33, 0.27, 8, 0x3a3836, 0.3);
+      for (const y of [4.2, 6.0, 7.8]) m.cyl(FX, HF + y, HF + y + 0.1, FZ - 0.2, 0.35, 0.35, 8, IRON, 0.4);
+      m.rod([FX, HF + 8.9, FZ - 0.2], [FX + 0.6, HF + 11.5, FZ - 4.5], 0.27, 0.25, 8, 0x3a3836, 0.3);
+      // the tap, the pour, and a row of moulds going from white heat to silver
+      m.box(FX + 1.5, HF + 0.95, FZ + 0.6, 0.4, 0.14, 0.2, IRON, 0.4);
+      m.rod([FX + 1.66, HF + 0.93, FZ + 0.6], [FX + 1.9, HF + 0.42, FZ + 0.62], 0.028, 0.02, 4, [10, 6.5, 2.2], 0);
+      m.box(FX + 2.6, HF + 0.13, FZ + 0.62, 2.0, 0.26, 0.74, TIM_D, 0);
+      const fill: Col[] = [emit(12, 7, 2.2), emit(8, 3.2, 0.8), emit(3, 1.0, 0.3), shade(SILV, 0.9), shade(SILV, 1.05)];
+      for (let k = 0; k < 5; k++) {
+        const x = FX + 1.9 + k * 0.36;
+        m.box(x, HF + 0.32, FZ + 0.62, 0.3, 0.12, 0.58, IRON, 0.4);
+        m.box(x, HF + 0.385, FZ + 0.62, 0.22, 0.012, 0.48, fill[k]!, 0);
+      }
+      // the crucible on its crane
+      m.box(X1 - 0.3, HF + 1.7, Z0 + 0.5, 0.16, 3.4, 0.16, TIM_D, 0);
+      m.box(X1 - 1.0, HF + 3.3, Z0 + 0.5, 1.8, 0.14, 0.14, TIM_D, 0);
+      m.rod([X1 - 0.3, HF + 2.3, Z0 + 0.5], [X1 - 1.5, HF + 3.25, Z0 + 0.5], 0.04, 0.04, 4, IRON, 0.4);
+      sagLine(m, [X1 - 1.7, HF + 3.25, Z0 + 0.5], [X1 - 1.7, HF + 1.75, Z0 + 0.5], 0, 0.02, IRON, 0.16);
+      m.taper(X1 - 1.7, HF + 1.45, Z0 + 0.5, 0.4, 0.5, 0.4, 1.35, 1.35, PLATE, 0.4);
+      m.box(X1 - 1.7, HF + 1.69, Z0 + 0.5, 0.44, 0.02, 0.44, emit(9, 5, 1.6), 0);
+      // bellows, coal, tongs, a quench barrel
+      m.push().translate(X0 + 0.6, HF + 0.9, FZ + 0.1).rotate(0, Math.PI / 2, 0.1);
+      m.taper(0, 0, 0, 1.3, 0.1, 0.8, 0.3, 0.5, 0x4a3020, 0);
+      m.taper(0, 0.17, 0, 1.3, 0.26, 0.8, 0.3, 0.5, 0x2a2018, 0);
+      m.taper(0, 0.35, 0, 1.3, 0.1, 0.8, 0.3, 0.5, 0x4a3020, 0);
+      m.pop();
+      for (const sz of [-1, 1]) m.box(X0 + 0.6, HF + 0.42, FZ + 0.1 + sz * 0.5, 0.1, 0.84, 0.1, TIM_D, 0);
+      m.box(X0 + 0.6, HF + 0.28, Z1 - 0.6, 0.9, 0.56, 0.8, shade(TIM_D, 0.9), 0);
+      m.blob(X0 + 0.6, HF + 0.56, Z1 - 0.6, 0.38, 0.14, 0.34, 6, 2, 0x0e0c0c, 0.2);
+      m.rod([X0 + 1.2, HF + 0.02, Z1 - 0.3], [X0 + 1.05, HF + 1.3, Z1 - 0.9], 0.02, 0.02, 4, 0x8a6a48, 0);
+      m.rod([FX + 0.9, HF + 0.02, Z1 - 0.2], [FX + 1.1, HF + 1.2, FZ + 1.1], 0.016, 0.016, 4, STEEL, 0.5);
+      m.rod([FX + 1.0, HF + 0.02, Z1 - 0.2], [FX + 1.16, HF + 1.2, FZ + 1.1], 0.016, 0.016, 4, STEEL, 0.5);
+      barrel(m, X1 - 0.5, Z1 - 0.5, HF, WOOD.dark);
+      d.lamps.push({ pos: m.xf(FX, HF + 1.3, FZ + 2.2), color: 0xff6a22, radius: 21, flicker: 0.26 });
+      d.fires.push(m.xf(FX, HF + 1.0, FZ + 0.95));
+    },
+    FY,
+  );
+  // the day's ingots along the front of the deck
+  for (let i = 0; i < 7; i++) {
+    const [ix, iz] = loc(fr, -2.0 + (i % 4) * 0.9 + (i > 3 ? 0.45 : 0), Z1 - 0.42);
+    d.put('ml_ingots', ix, FY + HF + (i > 3 ? 0.345 : 0), iz, fr.yaw + (R(i * 3) - 0.5) * 0.25, 1, 0.9 + 0.3 * R(i));
+  }
+  d.solid(fr.x, fr.z, fr.yaw, FY, (X0 + X1) / 2, HF / 2, (Z0 + Z1) / 2, (X1 - X0) / 2, HF / 2, (Z1 - Z0) / 2);
+  d.solid(fr.x, fr.z, fr.yaw, FY, FX, HF + 1.3, FZ, 1.4, 1.3, 1.1);
+}
+
+/** The steam drill in the south-east, at work on a boss of silver: boiler, derrick, hoses, spoil. */
+function croweDrill(d: Dresser, c: Chamber): void {
+  const FY = c.floorY;
+  const fr = { x: 402.4, z: 431.4, yaw: 0.921 }; // local +z runs out to the boss it is cutting
+  const base = (bowlY(c, fr.x, fr.z) || FY) - FY;
+  const TOP: V3 = [0, 6.6, 1.3];
+  d.place(
+    fr.x,
+    fr.z,
+    fr.yaw,
+    (m) => {
+      m.translate(0, base, 0);
+      // a mat of sleepers to stand it on
+      for (let k = 0; k < 9; k++) m.box(-0.6, 0.02, -0.75 + k * 0.42, 5.6 + 0.4 * R(k), 0.16, 0.36, shade(TIM_D, 0.8 + 0.45 * R(k * 3.1)), 0);
+      // ---- the derrick: three legs to a head block
+      const feet: V3[] = [
+        [-1.7, 0, -0.5],
+        [1.7, 0, -0.5],
+        [0, 0.6, 3.6],
+      ];
+      for (const f of feet) m.rod(f, TOP, 0.14, 0.1, 5, TIM, 0);
+      for (const u of [0.3, 0.62]) {
+        const p = feet.map((f) => [f[0] + (TOP[0] - f[0]) * u, f[1] + (TOP[1] - f[1]) * u, f[2] + (TOP[2] - f[2]) * u] as V3);
+        for (let i = 0; i < 3; i++) m.rod(p[i]!, p[(i + 1) % 3]!, 0.06, 0.06, 4, shade(TIM, 1.15), 0);
+      }
+      m.box(TOP[0], TOP[1] + 0.1, TOP[2], 0.5, 0.36, 0.5, IRON, 0.4);
+      // chain fall down to the drill's cradle
+      sagLine(m, [0, TOP[1] - 0.1, TOP[2]], [0, 2.75, 1.5], 0, 0.028, IRON, 0.3);
+      m.box(0, TOP[1] - 0.5, TOP[2], 0.22, 0.4, 0.3, IRON, 0.5);
+      // ---- the drill: a steam cylinder on a slide, the steel run into the silver
+      m.push().translate(0, 2.25, 1.5).rotate(-0.2, 0, 0);
+      m.box(0, -0.22, 0.4, 0.2, 0.12, 2.6, STEEL, 0.5);
+      m.push().rotate(Math.PI / 2, 0, 0);
+      m.cyl(0, -0.5, 0.7, 0, 0.24, 0.24, 8, 0x4a4642, 0.5);
+      for (const y of [-0.5, 0.05, 0.6]) m.cyl(0, y, y + 0.1, 0, 0.27, 0.27, 8, BRASS, 0.6);
+      m.cyl(0, 0.7, 0.95, 0, 0.14, 0.09, 6, IRON, 0.5);
+      m.cyl(0, 0.95, 4.6, 0, 0.035, 0.03, 5, STEEL, 0.6);
+      m.cyl(0, -0.72, -0.5, 0, 0.1, 0.2, 6, IRON, 0.5);
+      m.pop();
+      // valve chest and feed crank
+      m.box(0, 0.3, 0.1, 0.22, 0.18, 0.5, IRON, 0.5);
+      m.rod([0.14, -0.22, -0.9], [0.4, -0.1, -0.9], 0.02, 0.02, 4, STEEL, 0.5);
+      m.push().translate(0.42, -0.1, -0.9).rotate(0, 0, Math.PI / 2);
+      m.cyl(0, -0.015, 0.015, 0, 0.16, 0.16, 8, 0xa82a20, 0.3);
+      m.pop();
+      m.pop();
+      // the column it is clamped to
+      m.cyl(0, 0.1, 2.9, 1.1, 0.09, 0.08, 6, STEEL, 0.5);
+      m.cyl(0, 0.1, 0.24, 1.1, 0.3, 0.2, 6, IRON, 0.4);
+      // ---- the boiler on its skid
+      m.push().translate(-2.7, 0.1, 0.5);
+      for (const sz of [-1, 1]) m.box(0, 0.12, sz * 0.6, 2.2, 0.22, 0.24, TIM, 0);
+      m.cyl(0, 0.24, 2.7, 0, 0.78, 0.78, 10, 0x3f3b38, 0.4);
+      for (const y of [0.3, 1.1, 1.9, 2.58]) m.cyl(0, y, y + 0.1, 0, 0.81, 0.81, 10, IRON, 0.5);
+      m.cyl(0, 2.7, 3.0, 0, 0.78, 0.3, 10, shade(0x3f3b38, 0.85), 0.4);
+      m.cyl(0, 3.0, 5.0, 0, 0.2, 0.18, 7, IRON, 0.4);
+      m.cyl(0, 5.0, 5.4, 0, 0.18, 0.34, 7, IRON, 0.4);
+      // fire door toward the floor, gauge glass, safety valve, the whistle
+      m.box(0, 0.75, -0.79, 0.56, 0.44, 0.05, FIRE, 0);
+      for (let k = 0; k < 4; k++) m.box(-0.2 + k * 0.135, 0.75, -0.82, 0.03, 0.46, 0.03, IRON, 0.5);
+      m.box(0, 1.0, -0.82, 0.68, 0.07, 0.06, IRON, 0.5);
+      m.box(0, 0.5, -0.82, 0.68, 0.07, 0.06, IRON, 0.5);
+      m.push().translate(0.42, 1.9, -0.68).rotate(Math.PI / 2, -0.55, 0);
+      m.cyl(0, 0, 0.04, 0, 0.15, 0.15, 8, BRASS, 0.6);
+      m.cyl(0, 0.04, 0.05, 0, 0.115, 0.115, 8, emit(1.5, 1.2, 0.7), 0);
+      m.pop();
+      m.box(-0.5, 1.6, -0.62, 0.04, 0.6, 0.04, emit(0.9, 1.3, 1.6), 0);
+      m.cyl(0.4, 2.9, 3.3, 0.3, 0.05, 0.05, 5, BRASS, 0.6);
+      m.blob(0.4, 3.36, 0.3, 0.09, 0.09, 0.09, 5, 2, BRASS, 0.6);
+      m.pop();
+      // ---- hoses: steam to the drill, water from a barrel
+      const hose: V3[] = [
+        [-1.95, 1.7, 0.6],
+        [-1.5, 0.5, 0.9],
+        [-0.9, 0.22, 1.5],
+        [-0.3, 0.6, 1.9],
+        [0, 2.3, 1.55],
+      ];
+      for (let i = 0; i < hose.length - 1; i++) m.rod(hose[i]!, hose[i + 1]!, 0.05, 0.05, 5, i % 2 ? 0x2a2622 : 0x3a322a, 0);
+      const hose2: V3[] = [
+        [-3.2, 0.5, -0.6],
+        [-2.0, 0.2, -0.7],
+        [-0.8, 0.2, 0.2],
+        [-0.1, 0.5, 0.9],
+        [0, 2.0, 1.2],
+      ];
+      for (let i = 0; i < hose2.length - 1; i++) m.rod(hose2[i]!, hose2[i + 1]!, 0.035, 0.035, 4, 0x4a3a2a, 0);
+      barrel(m, -3.6, -0.7, 0.1);
+      m.cyl(-3.6, 1.0, 1.03, -0.7, 0.3, 0.3, 8, 0x1c2a30, 0);
+      // coal, and what the steel has shaken loose
+      m.blob(-3.9, 0.35, 0.9, 0.6, 0.3, 0.5, 6, 2, 0x0e0c0c, 0.2);
+      m.rod([-3.4, 0.1, 1.3], [-3.2, 1.2, 0.9], 0.02, 0.02, 4, 0x8a6a48, 0);
+      for (let k = 0; k < 9; k++) {
+        const a = k * 1.9;
+        m.blob(Math.cos(a) * (0.5 + 0.8 * R(k)), 0.5 + 0.1 * R(k * 3), 4.3 + Math.sin(a) * 0.7, 0.16 + 0.2 * R(k * 5), 0.12 + 0.1 * R(k), 0.2, 5, 2, shade(SILV, 0.5 + 0.5 * R(k * 7)), 0);
+      }
+      // a tub half full of it
+      oreCart(m, 1.9, 0.08, 1.6, 0.5, false);
+      m.push().translate(1.9, 0.08, 1.6).rotate(0, 0.5, 0);
+      m.blob(0, 1.08, 0, 0.4, 0.2, 0.58, 6, 2, shade(SILV, 0.8), 0);
+      m.blob(0.1, 1.2, 0.15, 0.2, 0.14, 0.22, 5, 2, SILV, 0);
+      m.box(-0.05, 1.3, -0.2, 0.1, 0.012, 0.05, GLINT, 0);
+      m.pop();
+      // picks and steels against a leg, and the lamp they work by
+      for (let k = 0; k < 4; k++) m.rod([1.55 + k * 0.12, 0.1, -0.35], [1.35 + k * 0.05, 1.9 + 0.3 * R(k), -0.42], 0.018, 0.018, 4, k % 2 ? STEEL : RUST, 0.5);
+      m.box(1.25, 4.0, 0.3, 0.7, 0.06, 0.06, TIM_D, 0);
+      hang(d, m, 1.5, 3.7, 0.3, 15);
+    },
+    FY,
+  );
+  for (const [lx, lz, r, h] of [
+    [-1.7, -0.5, 0.18, 2.2],
+    [1.7, -0.5, 0.18, 2.2],
+    [0, 3.6, 0.2, 2.2],
+    [-2.7, 0.5, 0.85, 3],
+    [0, 1.1, 0.25, 2.8],
+    [-3.6, -0.7, 0.4, 1.1],
+    [1.9, 1.6, 0.7, 1.3],
+  ] as [number, number, number, number][]) {
+    const [wx, wz] = loc(fr, lx, lz);
+    d.post(wx, FY + base - 0.3, wz, r, h + 0.3);
+  }
+}
+
+/** They have chained the Heart: great chains from a collar on it to ring-bolts in the walls. */
+function croweChains(d: Dresser, c: Chamber, tip: number): void {
+  const FY = c.floorY;
+  const CX = 393;
+  const CZ = 422;
+  const CY = tip + 6.5;
+  const CR = 3.25;
+  stage(d, CX, CZ, FY, (m) => {
+    const NS = 14;
+    for (let i = 0; i < NS; i++) {
+      const a0 = (i / NS) * Math.PI * 2;
+      const a1 = ((i + 1) / NS) * Math.PI * 2;
+      m.rod([CX + Math.cos(a0) * CR, CY, CZ + Math.sin(a0) * CR], [CX + Math.cos(a1) * CR, CY, CZ + Math.sin(a1) * CR], 0.2, 0.2, 5, PLATE, 0.4);
+      if (i % 2 === 0) m.box(CX + Math.cos(a0) * (CR + 0.05), CY, CZ + Math.sin(a0) * (CR + 0.05), 0.3, 0.5, 0.3, IRON, 0.5);
+    }
+    // bearing (turns), height of the ring in the wall, sag
+    const ends: V3[] = [
+      [0.0, 10.5, 0.02],
+      [0.13, 8.5, 0.05],
+      [0.37, 9.5, 0.04],
+      [0.56, 8.0, 0.05],
+      [0.82, 10.0, 0.04],
+    ];
+    for (const [turn, h, sg] of ends) {
+      const a = turn * Math.PI * 2;
+      const dir: V3 = [Math.cos(a), 0, Math.sin(a)];
+      const t = reach(c, [CX, FY + h, CZ], dir) + 0.4;
+      const from: V3 = [CX + dir[0] * (CR + 0.15), CY, CZ + dir[2] * (CR + 0.15)];
+      const to: V3 = [CX + dir[0] * t, h, CZ + dir[2] * t];
+      sagLine(m, from, to, t * sg * 3, 0.085, 0x34302e, 0.9);
+      // the ring-bolt and its plate
+      m.push().translate(to[0] - dir[0] * 0.5, to[1], to[2] - dir[2] * 0.5).rotate(0, -a + Math.PI / 2, 0);
+      m.box(0, 0, 0, 0.9, 0.9, 0.12, PLATE, 0.4);
+      for (const sx of [-1, 1]) for (const sy of [-1, 1]) m.box(sx * 0.34, sy * 0.34, 0.07, 0.1, 0.1, 0.06, IRON, 0.5);
+      m.pop();
+    }
+  });
+}
+
+/** A stand of silver columns round (x, z) on a chamber's floor or slope; the big ones are solid. */
+function silverStand(d: Dresser, c: Chamber, x: number, z: number, h: number, seed: number, n = 4, spread = 1): void {
+  const FY = c.floorY;
+  stage(d, x, z, FY, (m) => {
+    for (let i = 0; i <= n; i++) {
+      const main = i === 0;
+      const a = seed * 2.1 + i * 2.4 + R(seed + i) * 0.9;
+      const rad = main ? 0 : (0.7 + 1.5 * R(seed * 3 + i)) * spread * (0.6 + h * 0.07);
+      const px = x + Math.cos(a) * rad;
+      const pz = z + Math.sin(a) * rad;
+      const by = bowlY(c, px, pz);
+      if (Number.isNaN(by)) continue;
+      const hh = main ? h : h * (0.25 + 0.5 * R(seed * 5 + i * 3));
+      const r = 0.22 + hh * (main ? 0.1 : 0.085 + 0.05 * R(seed + i * 7));
+      // the satellites lean away from the tall one
+      shard(m, px, by - FY, pz, r, hh, seed * 11 + i, { sides: main ? 6 : 5, lx: main ? undefined : Math.cos(a) * 0.14, lz: main ? undefined : Math.sin(a) * 0.14, glint: main ? 2 : 1, hot: main });
+      if (r > 0.4) d.post(px, by - 0.3, pz, r * 0.92, Math.min(hh * 0.7, 5));
+    }
+  });
+}
+
+function motherLode(d: Dresser): void {
+  const c = chamber('mother_lode');
+  const FY = c.floorY;
+  const CX = 393;
+  const CZ = 422;
+  lodeKinds(d);
+
+  // ---- the Heart: the lode itself, a hanging mass of silver over the middle of the floor
+  const TIP = 13.5; // above the floor
+  {
+    const top = roofY(c, CX, CZ) + 2;
+    const L = top - FY - TIP;
+    d.place(
+      CX,
+      CZ,
+      0,
+      (m) => {
+        m.rotate(Math.PI, 0, 0.0);
+        shard(m, 0, 0, 0, 3.6, L, 1, { sides: 6, lx: 0, lz: 0, glint: 6, hot: true });
+        for (let i = 0; i < 11; i++) {
+          const a = i * 0.61 * Math.PI + R(i) * 0.5;
+          const rad = 2.6 + 4.6 * R(i * 3 + 1);
+          const len = L * (0.3 + 0.52 * R(i * 5 + 2)) * (1 - rad * 0.045);
+          const r = 0.8 + 1.5 * R(i * 7 + 3);
+          shard(m, Math.cos(a) * rad, -1 + 2 * R(i), Math.sin(a) * rad, r, len, 20 + i, { sides: i % 2 ? 5 : 6, lx: Math.cos(a) * 0.05, lz: Math.sin(a) * 0.05, glint: 2, hot: i % 3 === 0 });
+        }
+        // roots: knuckles of silver where it leaves the rock
+        for (let i = 0; i < 7; i++) {
+          const a = i * 0.9;
+          m.blob(Math.cos(a) * 6.5, 0.6, Math.sin(a) * 6.5, 3.4, 2.2, 3.0, 6, 3, shade(SILV, 0.36 + 0.14 * R(i)), 0);
+        }
+      },
+      top,
+    );
+  }
+
+  // ---- columns round the rim of the floor (cover in the fight) and up the first of the slope
+  const stands: [number, number, number, number, number][] = [
+    // x, z, height, seed, satellites
+    [379.2, 414.4, 8.5, 1, 5],
+    [384.8, 409.8, 5.5, 2, 4],
+    [391.0, 408.3, 6.8, 3, 3],
+    [378.2, 421.6, 4.6, 5, 4],
+    [378.4, 428.2, 7.5, 6, 4],
+    [387.2, 435.6, 5.2, 7, 4],
+    [394.6, 436.4, 9.5, 8, 5],
+    [405.4, 429.2, 5.2, 10, 2],
+    // higher up, out of reach
+    [412.2, 414.4, 11, 12, 4],
+    [412.4, 429.8, 12.5, 13, 4],
+    [375.6, 409.8, 10, 14, 4],
+    [389.6, 440.6, 11, 15, 5],
+    [374.2, 425.4, 9, 16, 4],
+    [402.6, 439.0, 8, 17, 4],
+  ];
+  for (const [x, z, h, seed, n] of stands) silverStand(d, c, x, z, h, seed, n);
+
+  // ---- bosses: great knuckles of the stuff bulging from the foot of the walls
+  stage(d, CX, CZ, FY, (m) => {
+    const bosses: [number, number, number, number][] = [
+      [407.4, 435.2, 3.4, 1],
+      [381.0, 411.2, 2.6, 2],
+      [396.6, 439.6, 3.0, 3],
+      [373.6, 419.6, 3.6, 4],
+      [409.6, 411.0, 2.8, 5],
+    ];
+    for (const [x, z, r, k] of bosses) {
+      const by = (bowlY(c, x, z) || FY + 3) - FY;
+      // a knuckle: fat stubs of it crowding out of one root, like a fist coming through the wall
+      m.push().translate(x, by - r * 0.25, z);
+      shard(m, 0, 0, 0, r * 0.62, r * 1.15, k * 13, { sides: 6, lx: 0.1, lz: 0.05, glint: 2 });
+      for (let i = 0; i < 6; i++) {
+        const a = i * 1.05 + k;
+        const out = 0.55 + 0.5 * R(i * 3 + k);
+        shard(m, Math.cos(a) * r * 0.45, 0, Math.sin(a) * r * 0.45, r * (0.3 + 0.2 * R(i + k)), r * (0.55 + 0.6 * R(i * 5 + k)), k * 9 + i, { sides: i % 2 ? 5 : 6, lx: Math.cos(a) * out, lz: Math.sin(a) * out, glint: 1 });
+      }
+      m.pop();
+    }
+  });
+  // where nothing of the lode's own may grow: the doors and the works
+  const KEEP: V3[] = [
+    [396, 405, 4],
+    [376, 434, 4],
+    [409, 422, 7],
+    [403.7, 412.6, 4.6],
+    [402, 432.2, 4.6],
+  ];
+  const kept = (x: number, z: number, grow = 0) => KEEP.some(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) < kr + grow);
+
+  // ---- the walls and the roof: columns standing out of the slope, sprays, hanging points, bright facets
+  for (let i = 0; i < 46; i++) {
+    const a = R(i * 3.1) * Math.PI * 2;
+    const h = 2.5 + 15 * R(i * 5.3 + 1);
+    const dir: V3 = [Math.cos(a), 0, Math.sin(a)];
+    const t = reach(c, [CX, FY + h, CZ], dir);
+    const x = CX + dir[0] * (t + 0.3);
+    const z = CZ + dir[2] * (t + 0.3);
+    // leave the doors and the works alone
+    if (kept(x, z, 1) && h < 9) continue;
+    const s = 0.9 + 1.9 * R(i * 7.7);
+    d.put(i % 3 ? 'ml_shard' : 'ml_shard6', x, FY + h - 0.8, z, a * 3, s, 0.8 + 0.4 * R(i), s * (0.8 + 0.9 * R(i * 9)), (R(i * 11) - 0.5) * 0.7);
+  }
+  for (let i = 0; i < 70; i++) {
+    const a = R(i * 2.3 + 40) * Math.PI * 2;
+    const h = 0.6 + 9 * R(i * 4.1 + 41) ** 1.6;
+    const dir: V3 = [Math.cos(a), 0, Math.sin(a)];
+    const t = reach(c, [CX, FY + h, CZ], dir);
+    if (t < 13.2) continue;
+    const x = CX + dir[0] * (t + 0.1);
+    const z = CZ + dir[2] * (t + 0.1);
+    if (kept(x, z)) continue;
+    d.put('ml_spray', x, FY + h - 0.15, z, a * 5, 0.7 + 1.3 * R(i * 6.1), 0.85 + 0.3 * R(i), undefined, (R(i * 13) - 0.5) * 0.9);
+  }
+  for (let i = 0; i < 52; i++) {
+    const a = R(i * 1.9 + 80) * Math.PI * 2;
+    const f = Math.sqrt(R(i * 3.7 + 81)) * 0.9;
+    const x = c.c[0] + Math.cos(a) * c.r[0] * f;
+    const z = c.c[2] + Math.sin(a) * c.r[2] * f;
+    if (Math.hypot(x - CX, z - CZ) < 8) continue;
+    const ry = roofY(c, x, z);
+    if (Number.isNaN(ry) || ry < FY + 12) continue;
+    const s = 0.8 + 2.4 * R(i * 5.9) ** 2;
+    d.put('ml_hang', x, ry + 0.4, z, a * 7, s, 0.8 + 0.4 * R(i * 2), s * (1 + 1.4 * R(i * 8.3)));
+  }
+  for (let i = 0; i < 170; i++) {
+    const a = R(i * 1.3 + 200) * Math.PI * 2;
+    const el = -0.35 + 1.75 * R(i * 2.9 + 201);
+    const dir: V3 = [Math.cos(a) * Math.cos(el), Math.sin(el), Math.sin(a) * Math.cos(el)];
+    const o: V3 = [CX, FY + 9, CZ];
+    const t = reach(c, o, dir) - 0.15;
+    if (t < 6) continue;
+    d.put('ml_glint', o[0] + dir[0] * t, o[1] + dir[1] * t, o[2] + dir[2] * t, R(i) * 6, 0.1 + 0.34 * R(i * 4.4) ** 2, R(i * 6.6) < 0.25 ? 4.5 : 2.2, undefined, R(i * 9) * 3);
+  }
+
+  // ---- the floor: seams of light running out from under the Heart, and a still pool along the west wall
+  stage(d, CX, CZ, FY, (m) => {
+    const Y = 0.04;
+    const strip = (a: V3, b: V3, w0: number, w1: number, col: Col) => {
+      const dx = b[0] - a[0];
+      const dz = b[2] - a[2];
+      const l = Math.hypot(dx, dz) || 1;
+      const nx = -dz / l;
+      const nz = dx / l;
+      m.poly(
+        [
+          [a[0] - nx * w0, a[1], a[2] - nz * w0],
+          [a[0] + nx * w0, a[1], a[2] + nz * w0],
+          [b[0] + nx * w1, b[1], b[2] + nz * w1],
+          [b[0] - nx * w1, b[1], b[2] - nz * w1],
+        ],
+        col,
+        0,
+      );
+    };
+    const crack = (a0: number, r0: number, r1: number, seed: number, w: number) => {
+      let a = a0;
+      let prev: V3 = [CX + Math.cos(a) * r0, Y, CZ + Math.sin(a) * r0];
+      let r = r0;
+      let k = 0;
+      while (r < r1) {
+        const step = 0.9 + 1.5 * R(seed * 3 + k);
+        r = Math.min(r1, r + step);
+        a += ((R(seed * 5 + k * 1.7) - 0.5) * 1.5) / Math.max(r, 2);
+        const p: V3 = [CX + Math.cos(a) * r, Y, CZ + Math.sin(a) * r];
+        const u = (r - r0) / (r1 - r0);
+        strip(prev, p, w * (1 - u * 0.75) + 0.012, w * (1 - Math.min(1, u + 0.12) * 0.75) + 0.012, u > 0.8 ? shade(SEAM, 0.9) : SEAM);
+        if (w > 0.03 && R(seed * 7 + k) < 0.3 && r < r1 - 3) crack(a + (R(seed + k) < 0.5 ? 0.5 : -0.5), r, Math.min(r1, r + 2.5 + 3 * R(seed * 9 + k)), seed * 13 + k, w * 0.5);
+        prev = p;
+        k++;
+      }
+    };
+    for (let i = 0; i < 9; i++) crack((i / 9) * Math.PI * 2 + R(i) * 0.5, 1.2 + 1.4 * R(i * 3), 12.4 + 1.8 * R(i * 5), i + 1, 0.05);
+    // the socket they run from: a ring of light directly under the point
+    for (let i = 0; i < 10; i++) {
+      const a0 = (i / 10) * Math.PI * 2;
+      const a1 = ((i + 0.7) / 10) * Math.PI * 2;
+      const rr = 1.5 + 0.35 * R(i * 3);
+      strip([CX + Math.cos(a0) * rr, Y, CZ + Math.sin(a0) * rr], [CX + Math.cos(a1) * (rr + 0.2), Y, CZ + Math.sin(a1) * (rr + 0.2)], 0.04, 0.025, SEAM);
+    }
+
+    // the pool: black water lying against the west wall, the Heart drawn in it in broken light
+    const PY = 0.055;
+    const A0 = 2.55;
+    const A1 = 4.1;
+    const N = 22;
+    const WATER: Col = [0.012, 0.026, 0.05];
+    const SHORE: Col = [0.04, 0.085, 0.14];
+    const inner = (t: number) => 14.4 - 0.3 - 3.5 * Math.sin(Math.PI * t) ** 0.7 + 0.35 * Math.sin(t * 17);
+    for (let i = 0; i < N; i++) {
+      const t0 = i / N;
+      const t1 = (i + 1) / N;
+      const a0 = A0 + (A1 - A0) * t0;
+      const a1 = A0 + (A1 - A0) * t1;
+      const v = [
+        m.vert(CX + Math.cos(a0) * inner(t0), PY, CZ + Math.sin(a0) * inner(t0), SHORE, 0),
+        m.vert(CX + Math.cos(a0) * 16.5, PY, CZ + Math.sin(a0) * 16.5, WATER, 0),
+        m.vert(CX + Math.cos(a1) * 16.5, PY, CZ + Math.sin(a1) * 16.5, WATER, 0),
+        m.vert(CX + Math.cos(a1) * inner(t1), PY, CZ + Math.sin(a1) * inner(t1), SHORE, 0),
+      ];
+      m.quadI(v[3]!, v[2]!, v[1]!, v[0]!);
+      // the water's edge holds a line of light
+      strip([CX + Math.cos(a0) * inner(t0), PY + 0.008, CZ + Math.sin(a0) * inner(t0)], [CX + Math.cos(a1) * inner(t1), PY + 0.008, CZ + Math.sin(a1) * inner(t1)], 0.022, 0.022, emit(0.3, 0.62, 1.0));
+    }
+    for (let i = 0; i < 60; i++) {
+      const t = 0.08 + 0.84 * R(i * 3.3 + 7);
+      const a = A0 + (A1 - A0) * t;
+      const r0 = inner(t) + 0.3;
+      const rr = r0 + (15.2 - r0) * R(i * 5.1 + 8);
+      const len = 0.25 + 0.9 * R(i * 7.7);
+      const px = CX + Math.cos(a) * rr;
+      const pz = CZ + Math.sin(a) * rr;
+      // dashes lie along the shore, as a light does on water seen from across it
+      const tx = -Math.sin(a) * len * 0.5;
+      const tz = Math.cos(a) * len * 0.5;
+      strip([px - tx, PY + 0.012, pz - tz], [px + tx, PY + 0.012, pz + tz], 0.035, 0.012, R(i * 9.9) < 0.22 ? GLINT : emit(0.25, 0.5, 0.95));
+    }
+  });
+
+  // ---- light: the Heart's own cold glow, hung high, and a second under the vault
+  d.lamps.push({ pos: new THREE.Vector3(CX, FY + TIP - 1.5, CZ), color: COLD, radius: 50, flicker: 0.02 });
+  d.lamps.push({ pos: new THREE.Vector3(386, FY + 26, 429), color: 0x7f9ae6, radius: 50, flicker: 0.02 });
+  d.lamps.push({ pos: new THREE.Vector3(380.5, FY + 1.6, 424.5), color: 0x7fd4ff, radius: 14, flicker: 0.03 });
+
+  // ---- and against all that cold, Tinplate Crowe's works
+  croweDais(d, c);
+  croweFurnace(d, c);
+  croweDrill(d, c);
+  croweChains(d, c, TIP);
+
+  // ---- by the back door: cases marked for the next train out, and a lamp to load by
+  {
+    const spots: [number, number, number, number][] = [
+      [381.1, 431.9, 0, 0.3],
+      [381.5, 432.2, 1, 0.5],
+      [380.3, 433.0, 0, 0.9],
+    ];
+    spots.forEach(([x, z, l, yaw], i) => d.put('ms_tincrate', x, (bowlY(c, x, z) || FY) + l * 0.86, z, yaw, 1, 0.8 + 0.3 * R(i * 3.7)));
+    d.put('ml_ingots', 382.9, bowlY(c, 382.9, 431.7) || FY, 431.7, 0.7, 1, 1.1);
+    d.put('ml_ingots', 381.55, (bowlY(c, 381.5, 432.2) || FY) + 1.72, 432.2, 0.2, 1, 1.0);
+    d.solid(381.5, 432.3, 0.4, FY, 0, 0.9, 0, 1.0, 0.9, 0.7);
+    const px = 379.8;
+    const pz = 431.3;
+    const py = (bowlY(c, px, pz) || FY) - FY;
+    stage(d, px, pz, FY, (m) => {
+      m.box(px, py + 1.5, pz, 0.14, 3.3, 0.14, TIM_D, 0);
+      m.box(px + 0.3, py + 3.0, pz, 0.75, 0.09, 0.09, TIM_D, 0);
+      m.rod([px, py + 2.3, pz], [px + 0.5, py + 2.95, pz], 0.04, 0.04, 4, TIM_D, 0);
+      hang(d, m, px + 0.6, py + 2.65, pz, 14);
+    });
+    d.post(px, FY + py, pz, 0.14, 3);
+  }
+}
+
 /** Until a chamber has its own dressing: lamp posts round the floor and ore heaps along the walls. */
 function plain(d: Dresser, id: string): void {
   const c = chamber(id);
@@ -967,5 +2004,6 @@ function plain(d: Dresser, id: string): void {
 export function buildMinesSouth(d: Dresser, _keep: KeepOut[]): void {
   kinds(d);
   underhalt(d);
-  for (const id of ['deep_1', 'deep_2', 'deep_3', 'deep_4', 'mother_lode']) plain(d, id);
+  for (const id of ['deep_1', 'deep_2', 'deep_3', 'deep_4']) plain(d, id);
+  motherLode(d);
 }
