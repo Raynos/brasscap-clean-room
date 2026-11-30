@@ -112,7 +112,9 @@ export class Tags {
   constructor(root: HTMLElement, before: Element | null) {
     this.layer = document.createElement('div');
     this.layer.className = 'rpg-tags';
-    root.insertBefore(this.layer, before);
+    // under the HUD chrome when the anchor really is a child of root, else first
+    if (before && before.parentNode === root) root.insertBefore(this.layer, before);
+    else root.prepend(this.layer);
   }
 
   add(pos: THREE.Vector3, height: number, name: string, role = ''): Tag {

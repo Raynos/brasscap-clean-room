@@ -114,7 +114,8 @@ export class Rpg implements System {
     });
 
     // ---- people
-    this.tags = new Tags(g.hud.root, g.hud.root.querySelector('.plate'));
+    // the player plate is a direct child; enemy name plates (also .plate) live deeper
+    this.tags = new Tags(g.hud.root, g.hud.root.querySelector(':scope > .plate'));
     this.npcs = new NpcActors(g);
     this.npcs.placeAll((id) => this.quests.stateOf(id));
     for (const a of this.npcs.list) {
