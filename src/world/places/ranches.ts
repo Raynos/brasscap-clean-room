@@ -8,7 +8,8 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, crate, trough, well } from '../props/town';
+import { WOOD, barrel, crate, hitchingPost, trough, well } from '../props/town';
+import { stairs } from './canyon';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -1567,7 +1568,322 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   void hy;
 }
 
+// ====================================================================== The Rim Race
+
+const FLAGS: Col[] = [0xb53a2a, 0xe2d4b0, 0x3f5f86, 0xd09a3a];
+
+/** A rope from a to b with a belly in it, hung with pennants. */
+function bunting(m: MeshBuilder, a: V3, b: V3, sag: number, n: number, size = 0.42): void {
+  let prev = a;
+  for (let i = 1; i <= n; i++) {
+    const t = i / n;
+    const p: V3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - Math.sin(t * Math.PI) * sag, a[2] + (b[2] - a[2]) * t];
+    m.rod(prev, p, 0.014, 0.014, 3, ROPE, 0);
+    const mid = lerp3(prev, p, 0.5);
+    const hw = Math.hypot(p[0] - prev[0], p[2] - prev[2]) * 0.36;
+    const dx = (p[0] - prev[0]) / (hw / 0.36);
+    const dz = (p[2] - prev[2]) / (hw / 0.36);
+    const drift = (rg.next() - 0.5) * 0.16;
+    m.poly(
+      [
+        [mid[0] - dx * hw, mid[1] - 0.01, mid[2] - dz * hw],
+        [mid[0] + dx * hw, mid[1] - 0.01, mid[2] + dz * hw],
+        [mid[0] - dz * drift, mid[1] - size, mid[2] + dx * drift],
+      ],
+      vary(FLAGS[i % FLAGS.length]!, 0.9, 0.2),
+      0,
+      0,
+      true,
+    );
+    prev = p;
+  }
+}
+
+/** A tall pole flying a long pennant, for marking the course. */
+function pennantPole(m: MeshBuilder, h: number, col: Col, lean = 0): void {
+  m.push().rotate(lean, 0, lean * 0.6);
+  m.rod([0, -0.5, 0], [0, h, 0], 0.06, 0.035, 5, vary(WOOD.grey, 0.8, 0.2), 0);
+  m.poly(
+    [
+      [0, h - 0.06, 0],
+      [0, h - 0.62, 0],
+      [1.5, h - 0.5, 0.18],
+    ],
+    col,
+    0,
+    0,
+    true,
+  );
+  m.poly(
+    [
+      [0, h - 0.7, 0],
+      [0, h - 0.98, 0],
+      [0.8, h - 0.9, 0.1],
+    ],
+    0xe2d4b0,
+    0,
+    0,
+    true,
+  );
+  m.pop();
+}
+
+/** A barrel hooped in race colours. */
+function markerBarrel(m: MeshBuilder, x: number, z: number): void {
+  barrel(m, x, z, 0, 0xcfc4ae);
+  m.cyl(x, 0.36, 0.56, z, 0.385, 0.385, 8, 0xb53a2a, 0);
+}
+
+/** A turn marker out on the course: a pennant pole, a hooped barrel, a few stones. */
+function turnMarker(d: Dresser, x: number, z: number, yaw: number, col: Col): void {
+  d.place(x, z, yaw, (m) => {
+    pennantPole(m, 4.6, col, 0.03);
+    markerBarrel(m, 0.75, 0.2);
+    m.blob(-0.4, 0.08, 0.3, 0.3, 0.2, 0.26, 5, 2, vary(STONE, 0.7, 0.3), 0);
+    m.blob(-0.2, 0.06, -0.4, 0.24, 0.16, 0.22, 5, 2, vary(0x9a6a4a, 0.7, 0.3), 0);
+  });
+  d.post(x + 0.75 * Math.cos(yaw) + 0.2 * Math.sin(yaw), d.ground.heightAt(x, z), z - 0.75 * Math.sin(yaw) + 0.2 * Math.cos(yaw), 0.4, 0.9);
+  d.post(x, d.ground.heightAt(x, z), z, 0.09, 3);
+}
+
+function buildRimRace(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  const SX = 413;
+  const SZ = 262;
+  // the arch stands square to the home straight and the first leg alike
+  const AY = -0.558;
+  const ax = Math.cos(AY);
+  const az = -Math.sin(AY);
+  const HALF = 5;
+  const g0 = g.heightAt(SX, SZ);
+  const pole = [-1, 1].map((sx) => {
+    const px = SX + sx * HALF * ax;
+    const pz = SZ + sx * HALF * az;
+    return { sx, px, pz, dy: g.heightAt(px, pz) - g0 };
+  });
+  const PH = 6.6;
+  d.place(
+    SX,
+    SZ,
+    AY,
+    (m) => {
+      for (const p of pole) {
+        const x = p.sx * HALF;
+        m.rod([x, p.dy - 0.8, 0], [x, p.dy + PH, 0], 0.17, 0.1, 6, vary(0x6a5038, 0.85, 0.2), 0);
+        // painted bands, a brace, stones at the foot
+        for (let k = 0; k < 3; k++) m.cyl(x, p.dy + 0.5 + k * 0.7, p.dy + 0.85 + k * 0.7, 0, 0.165 - k * 0.006, 0.16 - k * 0.006, 6, k % 2 ? 0xe2d4b0 : 0xb53a2a, 0);
+        m.rod([x, p.dy + 1.6, 0], [x + p.sx * 1.5, p.dy - 0.2, 0], 0.05, 0.05, 4, WOOD.grey, 0);
+        m.blob(x + 0.2, p.dy + 0.08, 0.3, 0.3, 0.2, 0.26, 5, 2, vary(STONE, 0.7, 0.3), 0);
+        m.blob(x - 0.25, p.dy + 0.06, -0.25, 0.26, 0.16, 0.24, 5, 2, vary(0x9a6a4a, 0.7, 0.3), 0);
+        // a pennant at each masthead
+        m.poly(
+          [
+            [x, p.dy + PH - 0.05, 0],
+            [x, p.dy + PH - 0.6, 0],
+            [x + 0.3, p.dy + PH - 0.4, 1.3],
+          ],
+          0xb53a2a,
+          0,
+          0,
+          true,
+        );
+      }
+      const a: V3 = [-HALF, pole[0]!.dy + PH - 0.3, 0];
+      const b: V3 = [HALF, pole[1]!.dy + PH - 0.3, 0];
+      bunting(m, a, b, 0.55, 18, 0.5);
+      bunting(m, [a[0], a[1] - 1.5, 0], [b[0], b[1] - 1.5, 0], 0.5, 6, 0.4);
+      // the banner, laced to a pole slung under the rope
+      const by = (a[1] + b[1]) / 2 - 1.25;
+      m.rod([-2.6, by + 0.62, 0], [2.6, by + 0.62, 0], 0.04, 0.04, 4, WOOD.tan, 0);
+      for (const sx of [-1, 1]) {
+        m.rod([sx * 2.5, by + 0.62, 0], [sx * 3.6, lerp3(a, b, 0.5 + sx * 0.36)[1] - 0.42, 0], 0.012, 0.012, 3, ROPE, 0);
+        m.rod([sx * 2.5, by - 0.6, 0], [sx * HALF, (sx < 0 ? a[1] : b[1]) - 2.6, 0], 0.012, 0.012, 3, ROPE, 0);
+      }
+      m.box(0, by, 0, 5.0, 1.2, 0.03, 0xd8caa6, 0);
+      d.sign(m, 'Rim Race', 0, by, 0.02, 4.9, 1.2, { bg: '#e6d8b4', ink: '#8a1e16', border: '#8a1e16', sub: 'Round the rim and home' });
+      m.push().rotate(0, Math.PI, 0);
+      d.sign(m, 'Rim Race', 0, by, 0.02, 4.9, 1.2, { bg: '#e6d8b4', ink: '#8a1e16', border: '#8a1e16', sub: 'Round the rim and home' });
+      m.pop();
+      // the line, limed across the dirt
+      const n = 12;
+      for (let i = 0; i < n; i++) {
+        const x0 = -HALF + 0.5 + ((2 * HALF - 1) * i) / n;
+        const x1 = -HALF + 0.5 + ((2 * HALF - 1) * (i + 1)) / n;
+        const y0 = g.heightAt(SX + x0 * ax, SZ + x0 * az) - g0 + 0.035;
+        const y1 = g.heightAt(SX + x1 * ax, SZ + x1 * az) - g0 + 0.035;
+        const c = shade(0xe6dcc4, 0.8 + rg.next() * 0.25);
+        const hw = 0.1 + rg.next() * 0.06;
+        m.poly(
+          [
+            [x0, y0, hw],
+            [x1, y1, hw],
+            [x1, y1, -hw],
+            [x0, y0, -hw],
+          ],
+          c,
+          0,
+        );
+      }
+    },
+    g0,
+  );
+  for (const p of pole) d.post(p.px, g.heightAt(p.px, p.pz) - 0.5, p.pz, 0.2, 4);
+
+  // ------------------------------------------------ the judge's stand, west of the home straight
+  const JX = 405.8;
+  const JZ = 267;
+  const jy = g.heightAt(JX, JZ);
+  const DECK = 1.34;
+  d.place(
+    JX,
+    JZ,
+    E,
+    (m) => {
+      const HW = 1.2;
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          m.box(sx * (HW - 0.08), DECK / 2 - 0.3, sz * (HW - 0.08), 0.16, DECK + 0.6, 0.16, vary(WOOD.dark, 0.85, 0.2), 0);
+          m.rod([sx * (HW - 0.08), DECK, sz * (HW - 0.08)], [sx * (HW - 0.08), DECK + 2.3, sz * (HW - 0.08)], 0.045, 0.04, 4, WOOD.grey, 0);
+        }
+        m.rod([sx * (HW - 0.08), 0.1, -HW + 0.1], [sx * (HW - 0.08), DECK - 0.2, HW - 0.1], 0.04, 0.04, 4, WOOD.grey, 0);
+        m.rod([sx * (HW - 0.08), DECK - 0.2, -HW + 0.1], [sx * (HW - 0.08), 0.1, HW - 0.1], 0.04, 0.04, 4, WOOD.grey, 0);
+      }
+      for (let i = 0; i < 6; i++) m.box(-HW + 0.2 + i * 0.4, DECK - 0.05, 0, 0.38, 0.1, 2 * HW, vary(WOOD.raw, 0.75, 0.3), 0);
+      // rails: front (toward the track) and both sides; the back is open to the steps
+      for (const y of [0.5, 0.95]) {
+        m.box(0, DECK + y, HW - 0.08, 2 * HW, 0.07, 0.07, WOOD.grey, 0);
+        m.box(HW - 0.08, DECK + y, 0, 0.07, 0.07, 2 * HW, WOOD.grey, 0);
+        m.box(-HW + 0.08, DECK + y, 0.5, 0.07, 0.07, HW + 0.2, WOOD.grey, 0);
+      }
+      // bunting along the front rail
+      bunting(m, [-HW, DECK + 0.95, HW], [HW, DECK + 0.95, HW], 0.12, 6, 0.3);
+      // a striped awning
+      const rows: { p: V3; col: Col }[][] = [];
+      for (let k = 0; k <= 6; k++) {
+        const x = -HW - 0.25 + (k * (2 * HW + 0.5)) / 6;
+        const c = k % 2 ? 0xb53a2a : 0xe2d4b0;
+        rows.push([
+          { p: [x, DECK + 2.2, HW + 0.45], col: shade(c, 0.8) },
+          { p: [x, DECK + 2.5 - Math.abs(k - 3) * 0.02, 0], col: c },
+          { p: [x, DECK + 2.28, -HW - 0.3], col: shade(c, 0.86) },
+        ]);
+      }
+      m.grid(rows, false, true);
+      // the bell, the chair, the speaking trumpet
+      m.box(HW - 0.08, DECK + 1.75, HW - 0.3, 0.05, 0.05, 0.5, IRON, 0.4);
+      m.cyl(HW - 0.08, DECK + 1.42, DECK + 1.7, HW - 0.5, 0.14, 0.05, 7, 0xc9973a, 0.8);
+      m.box(-0.3, DECK + 0.42, -0.3, 0.44, 0.05, 0.44, WOOD.raw, 0);
+      m.box(-0.3, DECK + 0.72, -0.5, 0.44, 0.6, 0.05, WOOD.raw, 0);
+      for (const sx of [-0.2, 0.2]) for (const sz of [-0.2, 0.2]) m.box(-0.3 + sx, DECK + 0.2, -0.3 + sz, 0.05, 0.42, 0.05, WOOD.dark, 0);
+      m.push().translate(0.5, DECK + 1.0, HW - 0.1).rotate(0.5, 0.3, 0);
+      m.cyl(0, 0, 0.5, 0, 0.03, 0.13, 7, 0xc9973a, 0.7);
+      m.pop();
+      // the flag staff
+      m.rod([-HW + 0.08, DECK, -HW + 0.08], [-HW + 0.08, DECK + 4.6, -HW + 0.08], 0.05, 0.03, 5, WOOD.grey, 0);
+      m.grid(
+        [
+          [{ p: [-HW + 0.08, DECK + 4.5, -HW + 0.08], col: 0xb53a2a }, { p: [-HW + 0.3, DECK + 4.42, -HW + 0.9], col: 0xb53a2a }, { p: [-HW + 0.1, DECK + 4.5, -HW + 1.7], col: shade(0xb53a2a, 0.85) }],
+          [{ p: [-HW + 0.08, DECK + 3.6, -HW + 0.08], col: 0xe2d4b0 }, { p: [-HW + 0.3, DECK + 3.52, -HW + 0.9], col: 0xe2d4b0 }, { p: [-HW + 0.1, DECK + 3.62, -HW + 1.7], col: shade(0xe2d4b0, 0.85) }],
+        ],
+        false,
+        true,
+      );
+      lantern(d, m, 0.4, DECK + 2.1, HW + 0.2, true, 11);
+    },
+    jy,
+  );
+  d.solid(JX, JZ, E, jy, 0, DECK / 2 - 0.3, 0, 1.2, DECK / 2 + 0.3, 1.2);
+  d.solid(JX, JZ, E, jy, 0, DECK + 0.5, 1.12, 1.2, 0.5, 0.06);
+  d.solid(JX, JZ, E, jy, 1.12, DECK + 0.5, 0, 0.06, 0.5, 1.2);
+  d.solid(JX, JZ, E, jy, -1.12, DECK + 0.5, 0.5, 0.06, 0.5, 0.7);
+  stairs(d, JX - 1.2, JZ + 0.55, W, jy + DECK, 1.1);
+  keep.push({ x: JX - 0.5, z: JZ, r: 3.6 });
+
+  // ------------------------------------------------ the chalk board of best times, June's corner
+  const CBX = 410.7;
+  const CBZ = 257.2;
+  d.place(CBX, CBZ, 0.35, (m) => {
+    for (const sx of [-1, 1]) m.box(sx * 1.15, 1.3, 0, 0.12, 3.0, 0.12, vary(WOOD.dark, 0.85, 0.2), 0);
+    m.box(0, 1.45, 0, 2.2, 1.5, 0.06, 0x22231f, 0);
+    m.box(0, 2.24, 0, 2.5, 0.1, 0.12, WOOD.raw, 0);
+    m.box(0, 0.66, 0.04, 2.3, 0.07, 0.16, WOOD.raw, 0);
+    m.taper(0, 2.92, 0, 2.7, 0.24, 0.5, 0.92, 0.2, SHINGLE, 0);
+    d.sign(m, 'Best Times', 0, 2.52, 0.07, 2.2, 0.46, { bg: '#3a2418', ink: '#f0dca8', border: '#b8893a' });
+    // chalked names and times: rows of scrawl, some rubbed out
+    for (let r = 0; r < 6; r++) {
+      const y = 2.02 - r * 0.22;
+      const wname = 0.5 + rg.next() * 0.5;
+      m.box(-0.95 + wname / 2, y, 0.035, wname, 0.05, 0.01, shade(0xe6e2d6, 0.75 + rg.next() * 0.3), 0);
+      m.box(0.72, y, 0.035, 0.36, 0.05, 0.01, shade(0xe6e2d6, r === 0 ? 1.15 : 0.8), 0);
+      m.box(-1.02, y, 0.035, 0.05, 0.09, 0.01, 0xe6e2d6, 0);
+    }
+    m.box(0, 1.88, 0.036, 2.0, 0.012, 0.01, 0xe6e2d6, 0);
+    m.box(0.6, 0.72, 0.1, 0.1, 0.04, 0.04, 0xf2efe6, 0); // chalk on the ledge
+    lantern(d, m, 1.45, 2.5, 0.1, true, 10);
+    m.box(1.3, 2.75, 0.1, 0.4, 0.05, 0.05, IRON, 0.4);
+    // the stakes: a keg for a table, a bottle and tin cups
+    barrel(m, -2.1, 0.6);
+    m.cyl(-2.1, 0.92, 1.18, 0.55, 0.045, 0.04, 6, 0x3f6a4a, 0.8);
+    m.cyl(-2.1, 1.18, 1.3, 0.55, 0.018, 0.018, 5, 0x3f6a4a, 0.8);
+    for (const [cx, cz] of [
+      [-2.28, 0.72],
+      [-1.95, 0.75],
+    ] as [number, number][])
+      m.cyl(cx, 0.92, 1.0, cz, 0.04, 0.045, 6, 0xb0b4b8, 0.7);
+    // a saddle on a sawhorse, waiting
+    m.push().translate(2.6, 0, 0.5).rotate(0, 0.6, 0);
+    for (const sz of [-0.5, 0.5]) for (const sx of [-1, 1]) m.rod([sx * 0.4, 0, sz], [0, 1.0, sz * 0.9], 0.04, 0.04, 4, WOOD.grey, 0);
+    m.rod([0, 1.0, -0.65], [0, 1.0, 0.65], 0.06, 0.06, 5, WOOD.grey, 0);
+    saddle(m, 0, 1.04, 0, 0, 0xd09a3a);
+    m.pop();
+  });
+  d.solid(CBX, CBZ, 0.35, g.heightAt(CBX, CBZ), 0, 1.3, 0, 1.25, 1.4, 0.12);
+  keep.push({ x: 411, z: 258, r: 4.5 });
+
+  // ------------------------------------------------ rail and water for the runners, benches for the crowd
+  d.place(407.2, 263.2, E, (m) => hitchingPost(m, 0, 0, 0, 3.2));
+  d.solid(407.2, 263.2, E, g.heightAt(407.2, 263.2), 0, 0.6, 0, 1.7, 0.6, 0.1);
+  d.place(405.5, 261.2, 1.2, (m) => trough(m, 0, 0, 0));
+  d.solid(405.5, 261.2, 1.2, g.heightAt(405.5, 261.2), 0, 0.3, 0, 1.1, 0.4, 0.38);
+  for (const [bx, bz, yaw] of [
+    [416.9, 266.8, -1.5],
+    [416.4, 270.9, -1.5],
+  ] as [number, number, number][]) {
+    d.place(bx, bz, yaw, (m) => {
+      barrel(m, -1.1, 0);
+      barrel(m, 1.1, 0);
+      m.box(0, 0.96, 0, 3.0, 0.07, 0.42, vary(WOOD.raw, 0.8, 0.2), 0);
+      m.box(0, 0.96, -0.3, 2.8, 0.07, 0.2, vary(WOOD.grey, 0.8, 0.2), 0);
+    });
+    d.solid(bx, bz, yaw, g.heightAt(bx, bz), 0, 0.5, 0, 1.5, 0.5, 0.35);
+  }
+
+  // ------------------------------------------------ pennants down the home straight, markers at the turns
+  const flags: [number, number, number][] = [
+    [406.2, 273, 0],
+    [404.4, 281, 1],
+    [402.7, 289, 2],
+    [414.5, 277, 3],
+    [412.6, 285.5, 0],
+  ];
+  for (const [fx, fz, k] of flags) {
+    d.place(fx, fz, 1.2 + k * 0.4, (m) => pennantPole(m, 3.6 + (k % 2) * 0.4, FLAGS[k]!, 0.04));
+    d.post(fx, g.heightAt(fx, fz), fz, 0.08, 2.5);
+  }
+  // Pa's fence: a pole lashed to the corner of the cattle pen, a barrel outside it
+  d.place(439, 236, 0.4, (m) => {
+    m.translate(0.12, 0, 0.12);
+    pennantPole(m, 5.2, 0xb53a2a, 0.02);
+    m.cyl(0, 1.0, 1.25, 0, 0.1, 0.1, 5, ROPE, 0);
+  });
+  d.place(439.9, 235.1, 0, (m) => markerBarrel(m, 0, 0));
+  d.post(439.9, g.heightAt(439.9, 235.1), 235.1, 0.4, 0.9);
+  turnMarker(d, 435.6, 333.4, 0.8, 0x3f5f86);
+  turnMarker(d, 398.6, 307.6, 2.4, 0xd09a3a);
+}
+
 export function buildRanches(d: Dresser, keep: KeepOut[]): void {
   rg = new Rng(1873);
   buildLazyK(d, keep);
+  buildRimRace(d, keep);
 }
