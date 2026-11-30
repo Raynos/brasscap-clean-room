@@ -263,10 +263,14 @@ export class Train implements System {
     this.cabPos = cabPos;
   }
 
-  /** The reverser pin is yours after the Iron Horse job (or with the cheat). */
+  /**
+   * Yours once Boiler Bess is down (script `train:bess_down`, from TrainFight:
+   * the quest's last step is taking this throttle), and for good after the
+   * Running the Gauntlet job (or with the cheat).
+   */
   get owned(): boolean {
     const st = this.g.state;
-    return !!st.getFlag('train_owned') || !!st.getFlag('script:train:player_owned') || new URLSearchParams(location.search).has('train');
+    return !!st.getFlag('train_owned') || !!st.getFlag('script:train:player_owned') || !!st.getFlag('script:train:bess_down') || new URLSearchParams(location.search).has('train');
   }
 
   get loco(): Vehicle {

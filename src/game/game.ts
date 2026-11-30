@@ -20,6 +20,7 @@ import { Pickups } from './pickups';
 import { Vfx } from './vfx';
 import { Player } from './player';
 import { Train } from './train';
+import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, loadOrNew, newGame } from './rules';
 
@@ -46,6 +47,8 @@ export class Game {
   /** Quests, NPCs, talking, menus, map, discovery, saving. */
   rpg!: Rpg;
   train!: Train;
+  /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
+  trainFight!: TrainFight;
   /** Level, health, bags, quests: everything that is saved. */
   state!: PlayerState;
   /** Game clock (seconds), stops while paused. */
@@ -159,6 +162,8 @@ export class Game {
     g.uiSystems.push(g.rpg.ui);
     g.train = new Train(g);
     g.systems.push(g.train);
+    g.trainFight = new TrainFight(g);
+    g.systems.push(g.trainFight);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);
