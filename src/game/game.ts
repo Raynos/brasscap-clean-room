@@ -15,6 +15,7 @@ import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { Combat } from './combat';
 import { SPAWNS } from './data/spawns';
+import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
 import { Horse } from './horse';
 import { Pickups } from './pickups';
@@ -49,6 +50,7 @@ export class Game {
   /** Quests, NPCs, talking, menus, map, discovery, saving. */
   rpg!: Rpg;
   train!: Train;
+  extras!: Extras;
   rides!: Rides;
   /** Kessler's bay: called, ridden, leapt off onto the train. */
   horse!: Horse;
@@ -167,6 +169,8 @@ export class Game {
     g.uiSystems.push(g.rpg.ui);
     g.train = new Train(g);
     g.systems.push(g.train);
+    g.extras = new Extras(g);
+    g.systems.push(g.extras);
     g.trainFight = new TrainFight(g);
     g.systems.push(g.trainFight);
     g.rides = new Rides(g);
