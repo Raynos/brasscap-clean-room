@@ -24,7 +24,7 @@ for step in "$@"; do
   js="${step%%;;*}"; rest="${step#*;;}"
   wait="${rest%%;;*}"; name="${rest#*;;}"
   wait="$(echo "$wait" | tr -d ' ')"; name="$(echo "$name" | tr -d ' ')"
-  if [ -n "$(echo "$js" | tr -d ' ')" ]; then printf '%s' "$js" | agent-browser eval --stdin >/dev/null || true; fi
+  if [ -n "$(echo "$js" | tr -d ' ')" ]; then out="$(printf '%s' "$js" | agent-browser eval --stdin 2>&1 || true)"; case "$out" in ''|undefined|null|true|false|[0-9]*) ;; *) echo "eval: $out" ;; esac; fi
   [ -n "$wait" ] && agent-browser wait "$wait" >/dev/null
   if [ -n "$name" ]; then agent-browser screenshot "$PWD/.shots/${name}.png" >/dev/null; echo "shot .shots/${name}.png"; fi
 done

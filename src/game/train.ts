@@ -1,0 +1,662 @@
+// The Brasscap & Sorrow: one train, round and round the loop, never stopping.
+// Every car is a kinematic platform the drifter can stand on, fight on and
+// jump between; the locomotive can be driven once it is yours.
+//
+// Timing: Rapier applies a moved body to its colliders inside step(), and the
+// character controller collides against where the last step left them. So each
+// frame `pre` adopts the transform the colliders have now, carries a rider by
+// the change since last frame, and draws the cars there; `update` then asks
+// for the next transform. Rider, colliders and meshes always agree.
+import * as THREE from 'three';
+import { audio, type LoopHandle } from '../audio';
+import { bus } from '../core/events';
+import { input } from '../input';
+import { GROUP, GROUPS_PLATFORM, RAPIER } from '../physics/physics';
+import { lights, type PointLight } from '../render/lit';
+import { castsDynamic } from '../render/shadows';
+import { trackPath } from '../world/layout';
+import { poi } from '../world/pois';
+import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildLoco, buildTender, type VehicleModel } from '../world/props/rolling';
+import type { Path } from '../world/spline';
+import type { Game, System } from './game';
+import type { MobFrame } from './mobs/mob';
+import { MOVE } from './player';
+
+/** Query filter: platforms only. */
+const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
+
+export interface Vehicle {
+  model: VehicleModel;
+  node: THREE.Group;
+  body: RAPIER.RigidBody;
+  /** Model z of the leading and trailing coupler faces. */
+  front: number;
+  rear: number;
+  /** Model z of the two points that sit on the rail. */
+  za: number;
+  zb: number;
+  /** Distance of the model origin behind the head of the train. */
+  off: number;
+  /** Where the colliders are now, and where they were a frame ago. */
+  pos: THREE.Vector3;
+  yaw: number;
+  ppos: THREE.Vector3;
+  pyaw: number;
+  /** Where they will be after the next step. */
+  tpos: THREE.Vector3;
+  tyaw: number;
+  /** For enemies that live on this car. */
+  frame: MobFrame;
+}
+
+const CRUISE = 12.8;
+const HALT_SPEED = 5.2;
+const GAP = 0.3;
+
+const _p: [number, number, number] = [0, 0, 0];
+const _q: [number, number, number] = [0, 0, 0];
+const _v = new THREE.Vector3();
+const _w = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const _down = new THREE.Vector3(0, -1, 0);
+const _up = new THREE.Vector3(0, 1, 0);
+const _quat = { x: 0, y: 0, z: 0, w: 1 };
+const _t3 = { x: 0, y: 0, z: 0 };
+
+export class Train implements System {
+  readonly vehicles: Vehicle[] = [];
+  readonly path: Path;
+  /** Arc length of the head (the pilot's tip). */
+  s: number;
+  speed = CRUISE;
+  /** What the engineer is asking for. */
+  throttle = CRUISE;
+  /** The car under the drifter's boots, if any. */
+  riding: Vehicle | null = null;
+  /** True while the drifter has the throttle. */
+  driving = false;
+  /** Arc length of Brasscap Halt's platform. */
+  readonly haltS: number;
+  /** Whole length of the consist. */
+  readonly length: number;
+
+  private g: Game;
+  private byCollider = new Map<number, Vehicle>();
+  private wheel = 0;
+  private chuffAt = 0;
+  private chuff: LoopHandle | null = null;
+  private wheels: LoopHandle | null = null;
+  private lamp: PointLight;
+  private fire: PointLight;
+  private whistled = -1;
+  private whistleAt: number[] = [];
+  private airborneFrom: Vehicle | null = null;
+  private struck = 0;
+  private settled = false;
+  private steamT = 0;
+  private aboard = false;
+  private fixed = -1;
+  private smokeT = 0;
+  private beam: THREE.ShaderMaterial;
+
+  constructor(g: Game) {
+    this.g = g;
+    this.path = trackPath();
+    const consist: { m: VehicleModel; front?: number; rear?: number; za?: number; zb?: number }[] = [
+      { m: buildLoco(), front: 6.8, rear: -3.45, za: 0.25, zb: 4.15 },
+      { m: buildTender() },
+      { m: buildBoxcar(0x7a2e22, 1) },
+      { m: buildFlatcar(1) },
+      { m: buildCoach(0x2f4a3a, 1) },
+      { m: buildBoxcar(0x8a6a30, 2) },
+      { m: buildFlatcar(2) },
+      { m: buildCaboose() },
+    ];
+    let behind = 0;
+    for (const c of consist) {
+      const L = c.m.length;
+      const front = c.front ?? L / 2;
+      const rear = c.rear ?? -L / 2;
+      const node = new THREE.Group();
+      node.add(c.m.mesh);
+      castsDynamic(node);
+      g.gfx.scene.add(node);
+      // Fixed bodies that we teleport, not kinematic ones: Rapier's character
+      // controller drags riders along kinematic ground by its own estimate,
+      // which fights the exact carry done in `pre`.
+      const body = g.physics.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+      for (const b of c.m.boxes) {
+        const col = g.physics.world.createCollider(
+          RAPIER.ColliderDesc.cuboid(b.h[0], b.h[1], b.h[2]).setTranslation(b.c[0], b.c[1], b.c[2]).setCollisionGroups(GROUPS_PLATFORM).setFriction(1),
+          body,
+        );
+        this.byCollider.set(col.handle, null as unknown as Vehicle);
+      }
+      const top = c.m.decks[0]!;
+      const v: Vehicle = {
+        model: c.m,
+        node,
+        body,
+        front,
+        rear,
+        za: c.za ?? rear + 2,
+        zb: c.zb ?? front - 2,
+        off: behind + front,
+        pos: new THREE.Vector3(),
+        yaw: 0,
+        ppos: new THREE.Vector3(),
+        pyaw: 0,
+        tpos: new THREE.Vector3(),
+        tyaw: 0,
+        frame: { node, y: top.y, minX: top.minX, maxX: top.maxX, minZ: top.minZ, maxZ: top.maxZ },
+      };
+      for (let i = 0; i < body.numColliders(); i++) this.byCollider.set(body.collider(i).handle, v);
+      this.vehicles.push(v);
+      behind += front - rear + GAP;
+    }
+    this.length = behind;
+
+    // the Halt, and the places the engineer pulls the cord
+    const halt = poi('brasscap_halt');
+    this.haltS = this.nearestS(halt?.x ?? 264, halt?.z ?? 206);
+    this.whistleAt.push(this.haltS - 120);
+    for (const pt of g.world.rail.portals) this.whistleAt.push(pt.s + (pt.out > 0 ? -60 : -70));
+    for (const sp of g.world.rail.spans) if (sp.kind === 'trestle') this.whistleAt.push(sp.s0 - 50);
+    for (let i = 0; i < this.whistleAt.length; i++) this.whistleAt[i] = this.wrap(this.whistleAt[i]!);
+
+    // start well away from wherever a new game begins: out on the south side
+    this.s = this.wrap(this.haltS + this.path.length * 0.55);
+    // testing: ?train=<metres past the Halt>&trainv=<fixed speed>
+    const q = new URLSearchParams(location.search);
+    if (q.get('train')) this.s = this.wrap(this.haltS + Number(q.get('train')));
+    if (q.has('trainv')) this.fixed = Number(q.get('trainv'));
+    for (const v of this.vehicles) {
+      this.place(v, this.s);
+      v.pos.copy(v.tpos);
+      v.ppos.copy(v.tpos);
+      v.yaw = v.pyaw = v.tyaw;
+      _t3.x = v.pos.x;
+      _t3.y = v.pos.y;
+      _t3.z = v.pos.z;
+      v.body.setTranslation(_t3, true);
+      v.body.setRotation(this.quat(v.yaw), true);
+      v.node.position.copy(v.pos);
+      v.node.rotation.y = v.yaw;
+    }
+    // the headlamp's beam: a cone of lit dust ahead of the pilot
+    const cone = new THREE.ConeGeometry(3.4, 30, 18, 1, true);
+    cone.translate(0, -15, 0);
+    cone.rotateX(-Math.PI / 2);
+    this.beam = new THREE.ShaderMaterial({
+      uniforms: { uK: { value: 0.1 } },
+      vertexShader: `varying float vT; varying vec3 vN; varying vec3 vV;
+        void main(){ vT = position.z / 30.0; vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `precision highp float; uniform float uK; varying float vT; varying vec3 vN; varying vec3 vV;
+        void main(){ float edge = smoothstep(0.0, 0.7, abs(dot(normalize(vN), normalize(vV)))); float a = pow(1.0 - vT, 2.0) * smoothstep(0.0, 0.1, vT) * edge * uK; gl_FragColor = vec4(vec3(1.0, 0.78, 0.45) * a, 0.0); }`,
+      blending: THREE.CustomBlending,
+      blendSrc: THREE.OneFactor,
+      blendDst: THREE.OneFactor,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    });
+    const beam = new THREE.Mesh(cone, this.beam);
+    const lampAt = this.vehicles[0]!.model.lamp!;
+    beam.position.set(lampAt[0], lampAt[1], lampAt[2]);
+    beam.rotation.x = 0.06;
+    beam.frustumCulled = false;
+    beam.renderOrder = 3;
+    this.vehicles[0]!.node.add(beam);
+    this.lamp = lights.add(new THREE.Vector3(), 0xffc470, 26, { priority: 2 });
+    this.fire = lights.add(new THREE.Vector3(), 0xff6a20, 7, { flicker: 0.5 });
+
+    // hop aboard from the trackside, the platform, or a horse
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i]!;
+      const pos = { x: 0, y: 0, z: 0 };
+      g.rpg.interact.add({
+        id: `train:${i}`,
+        pos,
+        radius: Math.max(4.5, (v.front - v.rear) / 2 + 1.5),
+        label: 'Jump aboard',
+        icon: 'jump',
+        kind: 'train',
+        priority: 0.2,
+        enabled: () => {
+          const pl = g.player;
+          const it = g.rpg.interact.get(`train:${i}`)!;
+          // keep the prompt's anchor beside the drifter, so reach is measured to the car's side
+          this.toLocal(v, pl.pos, _v);
+          _v.x = 0;
+          _v.z = THREE.MathUtils.clamp(_v.z, v.rear, v.front);
+          this.toWorld(v, _v, _w);
+          pos.x = _w.x;
+          pos.z = _w.z;
+          pos.y = pl.pos.y;
+          if (pl.mode !== 'move' || !pl.grounded || this.driving) return false;
+          this.toLocal(v, pl.pos, _v);
+          if (this.riding) {
+            // already aboard: the ladders at the car ends go up to the roofs
+            const top = v.model.decks[0]!;
+            it.label = 'Climb up';
+            return top.y > _v.y + 1.3 && Math.abs(_v.x) < 1.7 && _v.z > v.rear - 2.4 && _v.z < v.front + 2.4;
+          }
+          it.label = v.model.kind === 'loco' ? 'Swing up into the cab' : 'Jump aboard';
+          return Math.abs(_v.x) < 5.2 && _v.y > -1.5 && _v.y < 6;
+        },
+        use: () => (this.riding ? this.climb(v) : this.hopAboard(v)),
+      });
+    }
+    // the throttle, once she is yours
+    const cabPos = { x: 0, y: 0, z: 0 };
+    const loco = this.vehicles[0]!;
+    g.rpg.interact.add({
+      id: 'train:throttle',
+      pos: cabPos,
+      radius: 1.6,
+      label: 'Take the throttle',
+      icon: 'interact',
+      kind: 'train',
+      priority: 0.6,
+      enabled: () => {
+        this.toWorld(loco, _v.set(...loco.model.cab!), _w);
+        cabPos.x = _w.x;
+        cabPos.y = _w.y;
+        cabPos.z = _w.z;
+        return this.riding === loco && !this.driving && this.owned;
+      },
+      use: () => this.setDriving(true),
+    });
+  }
+
+  /** The reverser pin is yours after the Iron Horse job (or with the cheat). */
+  get owned(): boolean {
+    const st = this.g.state;
+    return !!st.getFlag('train_owned') || !!st.getFlag('script:train:player_owned') || new URLSearchParams(location.search).has('train');
+  }
+
+  get loco(): Vehicle {
+    return this.vehicles[0]!;
+  }
+
+  private wrap(s: number): number {
+    const L = this.path.length;
+    s %= L;
+    return s < 0 ? s + L : s;
+  }
+
+  private nearestS(x: number, z: number): number {
+    let best = 0;
+    let bd = Infinity;
+    for (let s = 0; s < this.path.length; s += 1) {
+      this.path.at(s, _p);
+      const d = (_p[0] - x) ** 2 + (_p[2] - z) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  private quat(yaw: number): { x: number; y: number; z: number; w: number } {
+    _quat.x = 0;
+    _quat.y = Math.sin(yaw / 2);
+    _quat.z = 0;
+    _quat.w = Math.cos(yaw / 2);
+    return _quat;
+  }
+
+  /** Work out where a vehicle sits with the head of the train at `head`. */
+  private place(v: Vehicle, head: number): void {
+    const origin = head - v.off;
+    this.path.at(this.wrap(origin + v.za), _p);
+    this.path.at(this.wrap(origin + v.zb), _q);
+    const dx = _q[0] - _p[0];
+    const dz = _q[2] - _p[2];
+    const l = Math.hypot(dx, dz) || 1;
+    v.tyaw = Math.atan2(dx, dz);
+    v.tpos.set(_p[0] - (dx / l) * v.za, (_p[1] + _q[1]) / 2, _p[2] - (dz / l) * v.za);
+  }
+
+  toLocal(v: Vehicle, w: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+    const dx = w.x - v.pos.x;
+    const dz = w.z - v.pos.z;
+    const c = Math.cos(v.yaw);
+    const s = Math.sin(v.yaw);
+    return out.set(dx * c - dz * s, w.y - v.pos.y, dx * s + dz * c);
+  }
+
+  toWorld(v: Vehicle, l: THREE.Vector3, out: THREE.Vector3): THREE.Vector3 {
+    const c = Math.cos(v.yaw);
+    const s = Math.sin(v.yaw);
+    return out.set(v.pos.x + l.x * c + l.z * s, v.pos.y + l.y, v.pos.z - l.x * s + l.z * c);
+  }
+
+  /** Velocity of the vehicle (m/s, world). */
+  velocity(v: Vehicle, out: THREE.Vector3): THREE.Vector3 {
+    return out.set(Math.sin(v.yaw) * this.speed, 0, Math.cos(v.yaw) * this.speed);
+  }
+
+  /** The vehicle whose deck is under a point, if any. */
+  under(pos: THREE.Vector3, reach = 0.7): Vehicle | null {
+    _v.set(pos.x, pos.y + 0.5, pos.z);
+    const h = this.g.physics.raycast(_v, _down, reach + 0.5, QUERY_PLATFORM);
+    return h ? (this.byCollider.get(h.collider.handle) ?? null) : null;
+  }
+
+  // ------------------------------------------------------------------ boarding
+
+  /** A committed leap from the trackside onto a car. */
+  hopAboard(v: Vehicle): void {
+    const pl = this.g.player;
+    this.toLocal(v, pl.pos, _v);
+    // land on the nearest deck spot abeam of us
+    const b = v.model.board;
+    let deck = v.model.decks[v.model.decks.length - 1]!;
+    for (const dk of v.model.decks) if (dk.y < deck.y) deck = dk;
+    let tz = b[2];
+    let ty = b[1];
+    let tx = 0;
+    if (v.model.kind === 'flatcar' || v.model.kind === 'tender') {
+      tz = THREE.MathUtils.clamp(_v.z, deck.minZ + 0.6, deck.maxZ - 0.6);
+      ty = deck.y + 0.05;
+      tx = Math.sign(_v.x) * 0.5;
+    } else if (v.model.kind === 'boxcar') {
+      // nothing to stand on but the roof
+      tz = THREE.MathUtils.clamp(_v.z, deck.minZ + 0.8, deck.maxZ - 0.8);
+      ty = deck.y + 0.05;
+    } else if (v.model.kind !== 'loco') {
+      // the nearer end platform
+      let best = Infinity;
+      for (const dk of v.model.decks) {
+        if (dk.y > 2) continue;
+        const cz = (dk.minZ + dk.maxZ) / 2;
+        if (Math.abs(cz - _v.z) < best) {
+          best = Math.abs(cz - _v.z);
+          tz = cz;
+          ty = dk.y + 0.05;
+        }
+      }
+    }
+    this.leapTo(v, _w.set(tx, ty, tz));
+  }
+
+  /** From a deck or a platform up the end ladder to the roof. */
+  climb(v: Vehicle): void {
+    const pl = this.g.player;
+    const top = v.model.decks[0]!;
+    this.toLocal(v, pl.pos, _v);
+    _w.set(0, top.y + 0.05, THREE.MathUtils.clamp(_v.z, top.minZ + 0.7, top.maxZ - 0.7));
+    this.leapTo(v, _w);
+  }
+
+  /** Throw the drifter along an arc that lands on a point of a moving car. */
+  private leapTo(v: Vehicle, local: THREE.Vector3): void {
+    const pl = this.g.player;
+    this.toWorld(v, local, _d);
+    const dy = _d.y - pl.pos.y;
+    const dist = Math.hypot(_d.x - pl.pos.x, _d.z - pl.pos.z);
+    // time in the air: enough to clear the height, longer for a long reach
+    const T = THREE.MathUtils.clamp(0.42 + Math.max(0, dy) * 0.11 + dist * 0.03, 0.45, 0.95);
+    const vy = dy / T + 0.5 * MOVE.gravity * T;
+    this.velocity(v, _w);
+    pl.platformVel.copy(_w);
+    pl.launch((_d.x - pl.pos.x) / T, vy, (_d.z - pl.pos.z) / T, T + 0.25);
+    this.riding = null;
+    this.airborneFrom = v;
+    this.g.cam.fovPunch += 0.05;
+    this.g.sound.cue('swing_heavy', pl.pos);
+  }
+
+  setDriving(on: boolean): void {
+    if (on === this.driving) return;
+    this.driving = on;
+    const pl = this.g.player;
+    pl.mode = on ? 'ride' : 'move';
+    if (on) {
+      bus.emit('toast', { text: 'Stick forward to open her up, back to ease off. Dodge to let go.', kind: 'info' });
+      this.pull();
+    } else this.throttle = CRUISE;
+  }
+
+  /** Pull the whistle cord. */
+  pull(): void {
+    this.toWorld(this.loco, _v.set(...this.loco.model.stack!), _w);
+    this.g.sound.cue('whistle', _w);
+    this.g.vfx.burst(_w.setY(_w.y - 0.6), { n: 14, speed: [2, 6], dir: _up, cone: 0.3, life: [0.6, 1.4], size: [0.3, 0.5], grow: 4, color: [1, 0.97, 0.94], alpha: 0.5, drag: 1.5, gravity: -1.2 });
+  }
+
+  // ------------------------------------------------------------------ frame
+
+  /** Before the drifter moves: adopt the transform the colliders now have and carry the rider. */
+  pre(_dt: number): void {
+    const pl = this.g.player;
+    const was = this.riding;
+    for (const v of this.vehicles) {
+      v.ppos.copy(v.pos);
+      v.pyaw = v.yaw;
+      v.pos.copy(v.tpos);
+      v.yaw = v.tyaw;
+      v.node.position.copy(v.pos);
+      v.node.rotation.y = v.yaw;
+    }
+    if (was && pl.mode !== 'dead') {
+      const dyaw = Math.atan2(Math.sin(was.yaw - was.pyaw), Math.cos(was.yaw - was.pyaw));
+      const rx = pl.pos.x - was.ppos.x;
+      const rz = pl.pos.z - was.ppos.z;
+      const c = Math.cos(dyaw);
+      const s = Math.sin(dyaw);
+      pl.carry(was.pos.x + rx * c + rz * s, pl.pos.y + (was.pos.y - was.ppos.y), was.pos.z - rx * s + rz * c, dyaw);
+      this.g.cam.yaw += dyaw;
+    }
+  }
+
+  update(dt: number): void {
+    const g = this.g;
+    const pl = g.player;
+
+    // ---- who is aboard
+    const on = pl.grounded ? this.under(pl.pos) : null;
+    if (on) {
+      if (this.riding !== on) {
+        // any borrowed speed ends here; the deck carries us now
+        pl.platformVel.set(0, 0, 0);
+        if (!this.aboard) {
+          this.aboard = true;
+          bus.emit('script', { key: 'train:boarded' });
+        }
+        this.riding = on;
+      }
+      this.airborneFrom = null;
+    } else if (this.riding) {
+      // stepped or jumped off: keep the train's speed until something else is underfoot
+      if (!pl.grounded) {
+        this.airborneFrom = this.riding;
+        this.velocity(this.riding, pl.platformVel);
+      }
+      this.riding = null;
+      if (this.driving) this.setDriving(false);
+    } else if (this.airborneFrom) {
+      if (pl.grounded) {
+        // hit the dirt at speed: skid it off
+        pl.impulse.add(pl.platformVel);
+        pl.platformVel.set(0, 0, 0);
+        this.airborneFrom = null;
+        this.aboard = false;
+        g.cam.shake(0.3);
+        g.vfx.dust(pl.pos, 3);
+      } else this.velocity(this.airborneFrom, pl.platformVel);
+    }
+
+    // ---- the engineer
+    let want = this.throttle;
+    if (this.driving) {
+      // she will not stop, but she will listen
+      this.throttle = THREE.MathUtils.clamp(this.throttle + input.moveY * 9 * dt, 4, 27);
+      want = this.throttle;
+      if (input.pressed('attack') || input.pressed('skill1')) this.pull();
+      if (input.pressed('dodge') || input.pressed('jump')) this.setDriving(false);
+      // hold the drifter at the throttle, facing down the line
+      const loco = this.loco;
+      this.toWorld(loco, _v.set(0.55, loco.model.cab![1], loco.model.cab![2] + 0.35), _w);
+      pl.carry(_w.x, pl.pos.y, _w.z, 0);
+      pl.yaw = loco.yaw;
+      pl.vel.set(0, pl.vel.y, 0);
+    } else {
+      // ease through the Halt so a body can step aboard from the platform
+      const toHalt = this.wrap(this.haltS + 30 - this.s);
+      const L = this.path.length;
+      const near = Math.min(toHalt, L - toHalt + this.length * 0.5);
+      const ahead = toHalt < 140 || L - toHalt < this.length + 20;
+      if (ahead) want = THREE.MathUtils.lerp(HALT_SPEED, CRUISE, THREE.MathUtils.smoothstep(near, 30, 140));
+    }
+    if (this.fixed >= 0 && !this.driving) this.speed = want = this.fixed;
+    const acc = want > this.speed ? 1.6 : 2.6;
+    this.speed += THREE.MathUtils.clamp(want - this.speed, -acc * dt, acc * dt);
+    const ds = this.speed * dt;
+    const s0 = this.s;
+    this.s = this.wrap(this.s + ds);
+
+    // ---- ask physics to move every car
+    for (const v of this.vehicles) {
+      this.place(v, this.s);
+      _t3.x = v.tpos.x;
+      _t3.y = v.tpos.y;
+      _t3.z = v.tpos.z;
+      v.body.setTranslation(_t3, false);
+      v.body.setRotation(this.quat(v.tyaw), false);
+    }
+    if (!this.settled) {
+      // first frame: nothing to interpolate from
+      this.settled = true;
+      for (const v of this.vehicles) {
+        v.pos.copy(v.tpos);
+        v.yaw = v.tyaw;
+      }
+    }
+
+    // ---- running gear
+    const loco = this.loco;
+    const dr = loco.model.drivers[0]!.r;
+    this.wheel += ds / dr;
+    const crank = loco.model.crank;
+    for (const d of loco.model.drivers) d.mesh.rotation.x = this.wheel;
+    const cy = Math.cos(this.wheel) * crank;
+    const cz = Math.sin(this.wheel) * crank;
+    loco.model.rods[0]!.position.set(0.93, dr + cy, 0.25 + cz);
+    loco.model.rods[1]!.position.set(-0.93, dr - cz, 0.25 + cy);
+
+    // ---- smoke: four beats to a turn of the drivers, and a plume that hangs
+    this.toWorld(loco, _v.set(...loco.model.stack!), _w);
+    this.chuffAt -= ds;
+    const hard = THREE.MathUtils.clamp((want - this.speed) / 3 + 0.5, 0.3, 1.2);
+    const view = g.gfx.camera.position.distanceTo(_w);
+    this.smokeT -= dt;
+    if (this.chuffAt <= 0 && view < 420) {
+      this.chuffAt += (Math.PI * 2 * dr) / 4;
+      const dark = g.world.rail.kindAt(this.s) === 'tunnel';
+      // at speed the beats run together: cap the puffs so the plume stays a string of them
+      if (this.smokeT <= 0) {
+        this.smokeT = 0.085;
+        // thrown straight up hard, so the plume clears anyone riding the roofs
+        this.velocity(loco, _d);
+        _d.multiplyScalar(0.08).setY(10 + hard * 3);
+        const k = (0.15 + 0.07 * Math.random()) * (dark ? 0.35 : 1);
+        g.vfx.burst(_w, {
+          n: 1,
+          speed: [0.95, 1.25],
+          dir: _d,
+          cone: 0.08,
+          life: dark ? [0.9, 1.5] : [2.2, 3.6],
+          size: [0.5, 0.75],
+          grow: dark ? 2.6 : 3.6,
+          color: [k * 1.12, k, k * 1.1],
+          alpha: 0.42,
+          drag: 0.9,
+          gravity: -1.2,
+          spread: 0.08,
+          vary: 0.25,
+        });
+      }
+      // sparks in the dark of the tunnels
+      if (g.world.rail.kindAt(this.s) === 'tunnel') g.vfx.burst(_w, { n: 3, speed: [2, 5], dir: _up, cone: 0.5, life: [0.5, 1.1], size: [0.05, 0.09], color: [6, 2.6, 0.7], add: true, gravity: 4, drag: 0.6 });
+    }
+    // cylinder cocks: white steam low at the sides
+    this.steamT -= dt;
+    if (this.steamT <= 0 && view < 120) {
+      this.steamT = 0.11;
+      const side = Math.sin(this.wheel) > 0 ? 1 : -1;
+      this.toWorld(loco, _v.set(side * 1.5, 0.7, 4.3), _w);
+      _d.set(Math.cos(loco.yaw) * side, 0.15, -Math.sin(loco.yaw) * side);
+      g.vfx.burst(_w, { n: 1, speed: [2.5, 4.5], dir: _d, cone: 0.3, life: [0.5, 1.0], size: [0.25, 0.4], grow: 4.5, color: [1, 0.96, 0.93], alpha: 0.3, drag: 2.2, gravity: -0.8 });
+    }
+
+    // ---- lights
+    const inBore = g.world.rail.kindAt(this.s + 8) === 'tunnel' ? 1 : 0;
+    const bk = this.beam.uniforms.uK!;
+    // seen from behind, down its own axis, the cone is only a glowing ring: fade it out
+    this.toWorld(loco, _v.set(...loco.model.lamp!), _w);
+    _d.subVectors(_w, g.gfx.camera.position).setY(0).normalize();
+    const along = _d.x * Math.sin(loco.yaw) + _d.z * Math.cos(loco.yaw);
+    const seen = 1 - 0.92 * THREE.MathUtils.smoothstep(along, 0.2, 0.85);
+    bk.value += ((inBore ? 0.22 : 0.1) * seen - bk.value) * Math.min(1, dt * 4);
+    this.toWorld(loco, _v.set(0, loco.model.lamp![1] - 0.6, loco.model.lamp![2] + 6.5), this.lamp.pos);
+    this.toWorld(loco, _v.set(0, 2.3, -1.9), this.fire.pos);
+
+    // ---- sound
+    this.toWorld(loco, _v.set(0, 2, 2), _w);
+    if (!this.chuff) {
+      this.chuff = audio.loop('train_chuff', { pos: _w });
+      this.wheels = audio.loop('train_wheels', { pos: _w });
+    }
+    const pitch = this.speed / CRUISE;
+    this.chuff.setPos(_w);
+    this.chuff.setPitch(pitch);
+    this.chuff.setVol(0.7 + hard * 0.4);
+    // the rumble sits under whoever is listening along the train
+    const mid = this.riding ?? this.vehicles[3]!;
+    this.wheels!.setPos(mid.pos);
+    this.wheels!.setPitch(pitch);
+    for (let i = 0; i < this.whistleAt.length; i++) {
+      const at = this.whistleAt[i]!;
+      const d = this.wrap(at - s0);
+      if (d <= ds + 0.001 && this.whistled !== i) {
+        this.whistled = i;
+        this.pull();
+        if (i === 0) g.sound.cue('train_bell', _w);
+      }
+    }
+
+    // ---- anyone standing in her way
+    this.struck = Math.max(0, this.struck - dt);
+    if (!this.riding && !this.airborneFrom && pl.mode !== 'dead') {
+      for (const v of this.vehicles) {
+        this.toLocal(v, pl.pos, _v);
+        if (_v.y < -1 || _v.y > 3.2 || Math.abs(_v.x) > 1.75) continue;
+        if (_v.z < v.rear - 0.4 || _v.z > v.front + 0.5) continue;
+        const side = _v.x >= 0 ? 1 : -1;
+        const cs = Math.cos(v.yaw);
+        const sn = Math.sin(v.yaw);
+        if (v === loco && _v.z > v.front - 2.2) {
+          if (this.struck <= 0 && pl.iframes <= 0) {
+            this.struck = 1.2;
+            g.state.damage(Math.round(g.state.maxHp * 0.35), 'train');
+            pl.impulse.set(sn * this.speed * 1.1 + cs * side * 9, 7, cs * this.speed * 1.1 - sn * side * 9);
+            pl.vel.y = 7;
+            pl.iframes = 0.8;
+            g.cam.shake(1);
+            g.hitstop(0.09);
+            g.sound.cue('hit_heavy', pl.pos);
+          }
+        } else {
+          // brushed by the side of a car: shouldered clear
+          const push = (1.9 - Math.abs(_v.x)) * 26;
+          pl.impulse.x += cs * side * push * dt * 6;
+          pl.impulse.z += -sn * side * push * dt * 6;
+        }
+        break;
+      }
+    }
+  }
+}

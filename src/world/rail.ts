@@ -6,6 +6,7 @@ import { shade, type Col } from '../chars/build';
 import { hash1 } from '../core/noise';
 import type { Dresser } from './dress';
 import { BALLAST, RIVER_Y, trackPath } from './layout';
+import * as THREE from 'three';
 import { telegraphPole } from './props/town';
 import type { KeepOut } from './scatter';
 
@@ -209,6 +210,55 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
     if (y < RIVER_Y + 1.5 || y > f.y + 2) continue;
     d.place(x, z, f.yaw, (m) => telegraphPole(m, 0, 0, 0), y);
     d.post(x, y, z, 0.16, 7);
+  }
+
+  // ---------------------------------------------------------------- inside the bore
+  // Timber sets hold the roof up, tall enough to clear a body riding the car
+  // roofs; every fourth one carries a lantern, so the dark has a rhythm.
+  d.kind(
+    'tunnel_set',
+    (m) => {
+      const tim: Col = 0x4a3526;
+      for (const sx of [-1, 1]) {
+        m.rod([sx * 3.3, -0.45, 0], [sx * 2.55, 6.85, 0], 0.17, 0.15, 5, tim, 0);
+        // a knee brace under the cap
+        m.rod([sx * 2.7, 5.5, 0], [sx * 1.5, 6.9, 0], 0.09, 0.09, 4, shade(tim, 0.85), 0);
+      }
+      m.box(0, 7.02, 0, 5.7, 0.34, 0.36, shade(tim, 1.1), 0);
+      // lagging boards laid on the caps
+      m.box(-1.2, 7.24, 0, 0.9, 0.08, 1.7, shade(tim, 0.75), 0);
+      m.box(1.1, 7.24, 0.1, 0.8, 0.08, 1.5, shade(tim, 0.9), 0);
+    },
+    'none',
+    false,
+    130,
+  );
+  d.kind(
+    'tunnel_lamp',
+    (m) => {
+      m.rod([0, 3.9, 0], [-0.7, 3.9, 0], 0.035, 0.035, 4, 0x2b2422, 0.3);
+      m.rod([-0.66, 3.9, 0], [-0.66, 3.62, 0], 0.015, 0.015, 3, 0x2b2422, 0.3);
+      m.box(-0.66, 3.44, 0, 0.26, 0.34, 0.26, [3.6, 2.1, 0.8], 0);
+      m.box(-0.66, 3.64, 0, 0.32, 0.06, 0.32, 0x2b2422, 0.3);
+      m.box(-0.66, 3.25, 0, 0.3, 0.05, 0.3, 0x2b2422, 0.3);
+    },
+    'none',
+    false,
+    160,
+  );
+  let setI = 0;
+  for (let s = 0; s < L; s += 7) {
+    if (kindAt(s) !== 'tunnel' || kindAt(s - 9) !== 'tunnel' || kindAt(s + 9) !== 'tunnel') continue;
+    const f = frame(s);
+    d.put('tunnel_set', f.x, f.y, f.z, f.yaw, 1, 0.85 + 0.3 * hash1(s * 1.3));
+    if (setI++ % 4 === 0) {
+      // lamp on alternate walls, hung inboard of the post
+      const side = (setI >> 2) % 2 ? 1 : -1;
+      const lx = 3.0 * side;
+      d.put('tunnel_lamp', f.x + f.nx * lx, f.y, f.z + f.nz * lx, f.yaw + (side > 0 ? 0 : Math.PI));
+      const ix = lx - 0.66 * side;
+      d.lamps.push({ pos: new THREE.Vector3(f.x + f.nx * ix, f.y + 3.3, f.z + f.nz * ix), color: 0xffa550, radius: 17, flicker: 0.14 });
+    }
   }
 
   return { spans, portals, kindAt };

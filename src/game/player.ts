@@ -31,7 +31,7 @@ export const MOVE = {
   turnRate: 13,
 };
 
-export type PlayerMode = 'move' | 'roll' | 'action' | 'dead' | 'ride';
+export type PlayerMode = 'move' | 'roll' | 'action' | 'dead' | 'ride' | 'leap';
 
 const _delta = new THREE.Vector3();
 const _want = new THREE.Vector3();
@@ -72,6 +72,8 @@ export class Player {
   private rollDir = new THREE.Vector3();
   private rollCd = 0;
   private stepDist = 0;
+  private leapT = 0;
+  private leapV = new THREE.Vector3();
   body: RAPIER.RigidBody;
   collider: RAPIER.Collider;
   private ctrl: RAPIER.KinematicCharacterController;
@@ -123,6 +125,33 @@ export class Player {
     this.syncBody();
     this.human.root.position.copy(this.pos);
     this.human.root.rotation.y = this.yaw;
+  }
+
+  /**
+   * Move with whatever carries us (a train car, a lift): shift the feet and
+   * heading, and tell the capsule now so this frame's collision starts there.
+   */
+  carry(x: number, y: number, z: number, dyaw: number): void {
+    this.pos.set(x, y, z);
+    this.yaw += dyaw;
+    this.syncBody();
+    this.physics.world.propagateModifiedBodyPositionsToColliders();
+  }
+
+  /**
+   * A committed jump along a fixed arc (hopping aboard, leaving a zipline):
+   * the stick has no say until we land or `seconds` run out.
+   */
+  launch(vx: number, vy: number, vz: number, seconds: number): void {
+    if (this.mode === 'dead') return;
+    this.mode = 'leap';
+    this.leapT = seconds;
+    this.leapV.set(vx, 0, vz);
+    this.vel.set(vx, vy, vz);
+    this.grounded = false;
+    this.sinceGround = 1;
+    if (Math.hypot(vx, vz) > 0.5) this.yaw = Math.atan2(vx, vz);
+    bus.emit('player:jump', {});
   }
 
   private syncBody(): void {
@@ -194,6 +223,11 @@ export class Player {
         this.mode = 'move';
         this.rollCd = MOVE.rollCooldown;
       }
+    } else if (this.mode === 'leap') {
+      this.leapT -= dt;
+      this.vel.x = this.leapV.x;
+      this.vel.z = this.leapV.z;
+      if (this.leapT <= 0 || this.grounded) this.mode = 'move';
     } else {
       _want.set(wx * top * mag, 0, wz * top * mag);
       if (mag < 0.05) _want.set(0, 0, 0);

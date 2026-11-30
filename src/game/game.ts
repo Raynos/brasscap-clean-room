@@ -19,12 +19,15 @@ import { Mobs } from './mobs/mobs';
 import { Pickups } from './pickups';
 import { Vfx } from './vfx';
 import { Player } from './player';
+import { Train } from './train';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, loadOrNew, newGame } from './rules';
 
 /** Anything that wants a tick. */
 export interface System {
   update(dt: number): void;
+  /** Runs before the drifter moves (things that carry them). */
+  pre?(dt: number): void;
 }
 
 export class Game {
@@ -42,6 +45,7 @@ export class Game {
   pickups!: Pickups;
   /** Quests, NPCs, talking, menus, map, discovery, saving. */
   rpg!: Rpg;
+  train!: Train;
   /** Level, health, bags, quests: everything that is saved. */
   state!: PlayerState;
   /** Game clock (seconds), stops while paused. */
@@ -152,6 +156,8 @@ export class Game {
     g.rpg = new Rpg(g);
     g.systems.push(g.rpg);
     g.uiSystems.push(g.rpg.ui);
+    g.train = new Train(g);
+    g.systems.push(g.train);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);
@@ -221,6 +227,7 @@ export class Game {
       const p = this.player;
       this.state.update(dt);
       this.cam.look(real);
+      for (const s of this.systems) s.pre?.(dt);
       p.update(dt, this.cam.yaw);
       for (const s of this.systems) s.update(dt);
       this.world.update(dt, this.gfx.camera.position);
