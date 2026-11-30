@@ -1,0 +1,614 @@
+// Happenings: timed world events. A scheduler starts one now and then in the
+// player's region (at a site 30-110 m off, never on top of them), and quests
+// ask for theirs: a quest whose current objective is `happening:ended` with a
+// happening's id, or a `script happening:<id>` key, queues it until the
+// player is somewhere it can run. Each announces itself (banner + cue), puts
+// a card with its objective and clock on the HUD, pays out on success, emits
+// `happening:started` / `happening:ended {id, success}` and cools down.
+import * as THREE from 'three';
+import { audio, type LoopHandle } from '../../audio';
+import { bus } from '../../core/events';
+import { atmo } from '../../render/atmosphere';
+import { getEnemy, raresOf } from '../data/enemies';
+import { HAPPENING_SITES, HAPPENINGS, STAMPEDE_ROUTES, TRACKSIDE, getHappening, type HappeningDef } from '../data/happenings';
+import type { ExtraSite } from '../data/extras-sites';
+import { QUESTS } from '../data/quests';
+import { SPAWN_REGIONS } from '../data/spawns';
+import type { Game } from '../game';
+import type { Mob } from '../mobs/mob';
+import { sackModel, seamModel, steerModel, wreckModel } from './art';
+import { Batch, beamGeometry, beamMaterial } from './batch';
+import { extrasMaterial, groundAt, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
+import type { ExtrasHud } from './hud';
+import { alongRoute, clampLevel, eligibleHappenings, formatClock, mathRandom, pickSite, rayHitSphere, routeLength, weightedPick } from './logic';
+
+/** Flag set when a quest-asked happening has been seen through once. */
+export const happeningDoneFlag = (id: string) => `hap_done:${id}`;
+
+const FIRST_AUTO = 150;
+const GAP_MIN = 140;
+const GAP_MAX = 260;
+const LEAVE = 200;
+const HERD = 8;
+
+/** Quest objectives that wait on a happening: [quest id, objective index, happening id]. */
+const WANTED: [string, number, string][] = [];
+for (const q of QUESTS) {
+  q.objectives.forEach((o, i) => {
+    if (o.type === 'event' && o.event === 'happening:ended' && o.key && getHappening(o.key)) WANTED.push([q.id, i, o.key]);
+  });
+}
+
+/** The enemies a region's camps are made of (no bosses or named ones). */
+const REGION_POOL = new Map<string, string[]>();
+for (const r of SPAWN_REGIONS) {
+  const ids = new Set<string>();
+  for (const s of r.spawns) {
+    const e = getEnemy(s.def);
+    if (e && !e.boss && !e.elite && !e.rareOf) ids.add(e.id);
+  }
+  REGION_POOL.set(r.id, [...ids]);
+}
+const PEOPLE = /rustler|tin_|robber|bandit|outlaw/;
+
+interface Run {
+  def: HappeningDef;
+  forced: boolean;
+  left: number;
+  site: THREE.Vector3;
+  mobs: Mob[];
+  /** Kills, shots, sacks, swings: whatever the kind counts. */
+  n: number;
+  need: number;
+  wave: number;
+  phase: number;
+  t: number;
+  leader: Mob | null;
+  route: ExtraSite[] | null;
+  d: number;
+  pause: number;
+  sacks: { x: number; y: number; z: number; i: number; got: boolean }[];
+}
+
+const _v = new THREE.Vector3();
+const _w = new THREE.Vector3();
+const _along = { x: 0, z: 0, dx: 0, dz: 1 };
+const _lead = { x: 0, y: 0, z: 0 };
+
+export class Happenings {
+  /** The one running, if any. */
+  run: Run | null = null;
+  /** Game seconds since load (cooldowns count in these). */
+  time = 0;
+  /** Happening ids quests or scripts have asked for. */
+  readonly wanted = new Set<string>();
+  /** Set by the facade: true while an activity is running. */
+  busy: () => boolean = () => false;
+
+  private readonly readyAt = new Map<string, number>();
+  private readonly forceAt = new Map<string, number>();
+  private nextAuto = FIRST_AUTO;
+  private checkT = 2;
+  private wantT = 0;
+  private storm = 0;
+  private wind: LoopHandle | null = null;
+  private quake: LoopHandle | null = null;
+  private hoofT = 0;
+  private readonly herd: Batch;
+  private readonly lead: Batch;
+  private readonly sack: Batch;
+  private readonly wreck: Batch;
+  private readonly seam: Batch;
+  private readonly beams: Batch;
+  private readonly beamMat: THREE.ShaderMaterial;
+  private readonly off: (() => void)[] = [];
+
+  constructor(
+    private readonly g: Game,
+    private readonly hud: ExtrasHud,
+  ) {
+    const scene = g.gfx.scene;
+    const mat = extrasMaterial();
+    this.herd = new Batch(scene, steerModel(false), mat, HERD - 1, 220);
+    this.lead = new Batch(scene, steerModel(true), mat, 1, 220);
+    this.sack = new Batch(scene, sackModel(), mat, 8, 160);
+    this.wreck = new Batch(scene, wreckModel(), mat, 1, 200);
+    this.seam = new Batch(scene, seamModel(), mat, 1, 200);
+    this.beamMat = beamMaterial(0xffc060);
+    this.beams = new Batch(scene, beamGeometry(), this.beamMat, 10, 260, false);
+    for (let i = 0; i < HERD - 1; i++) this.herd.add(0, 0, 0);
+    this.lead.add(0, 0, 0);
+    this.wreck.add(0, 0, 0);
+    this.seam.add(0, 0, 0);
+    for (let i = 0; i < 8; i++) this.sack.add(0, 0, 0);
+    for (let i = 0; i < 10; i++) this.beams.add(0, 0, 0, 0, 2.5);
+    for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.clear();
+
+    this.off.push(
+      bus.on('script', ({ key }) => {
+        if (!key.startsWith('happening:')) return;
+        const id = key.slice('happening:'.length);
+        if (getHappening(id)) this.ask(id);
+      }),
+      onPlayerShot(g, (r) => this.shot(r)),
+      bus.on('sfx', (e) => {
+        if (!e.pos && (e.name === 'swing' || e.name === 'swing_heavy')) this.swing();
+      }),
+    );
+  }
+
+  /** Queue a happening (quests, scripts, the console): starts when the player is somewhere it can. */
+  ask(id: string): void {
+    this.wanted.add(id);
+  }
+
+  /** Start one now near the player (console / debug); false if there is nowhere to put it. */
+  start(id: string, forced = true): boolean {
+    const def = getHappening(id);
+    if (!def || this.run) return false;
+    return this.begin(def, forced);
+  }
+
+  /** Call the running one off (debug). */
+  stop(success = false): void {
+    if (this.run) this.end(success, success ? '' : 'Called off');
+  }
+
+  // ================================================================ scheduling
+
+  private refreshWanted(): void {
+    const g = this.g;
+    for (const [qid, i, hid] of WANTED) if (g.rpg.quests.objectiveIndex(qid) === i) this.wanted.add(hid);
+    const sign = 'hap_wyrm_sign';
+    if (g.state.getFlag(`script:happening:${sign}`) && !g.state.getFlag(happeningDoneFlag(sign))) this.wanted.add(sign);
+  }
+
+  private schedule(): void {
+    const g = this.g;
+    if (this.run || g.state.dead || this.busy()) return;
+    const region = g.rpg.region;
+    if (!region) return;
+    // a quest's ask goes first, whatever the global gap
+    for (const id of this.wanted) {
+      const def = getHappening(id)!;
+      if (!def.regions.includes(region) || (this.forceAt.get(id) ?? 0) > this.time) continue;
+      if (this.begin(def, true)) return;
+      this.forceAt.set(id, this.time + 20);
+    }
+    if (this.time < this.nextAuto || mathRandom.next() > 0.35) return;
+    const list = eligibleHappenings(HAPPENINGS, { region, level: g.state.level, now: this.time, readyAt: this.readyAt });
+    const def = weightedPick(list, mathRandom);
+    if (def && !this.begin(def, false)) this.readyAt.set(def.id, this.time + 60);
+  }
+
+  // ================================================================ start / end
+
+  private begin(def: HappeningDef, forced: boolean): boolean {
+    const g = this.g;
+    const p = g.player.pos;
+    const h = (x: number, z: number) => g.terrain.heightAt(x, z);
+    let site: ExtraSite | null = null;
+    let route: ExtraSite[] | null = null;
+    const sacks: Run['sacks'] = [];
+    if (def.sites === 'stampede') {
+      const ok = STAMPEDE_ROUTES.filter((r) => {
+        const d = Math.hypot(r[0]!.x - p.x, r[0]!.z - p.z);
+        return d > 25 && d < 160;
+      });
+      route = ok[Math.floor(mathRandom.next() * ok.length)] ?? null;
+      site = route?.[0] ?? null;
+    } else if (def.sites === 'track') {
+      const near = TRACKSIDE.filter(([, x, z, y]) => {
+        const d = Math.hypot(x - p.x, z - p.z);
+        return d > 25 && d < 120 && Math.abs(y - p.y) < 25;
+      });
+      for (const [, x, z, y] of near) {
+        if (sacks.length >= def.count) break;
+        if (sacks.every((s) => Math.hypot(s.x - x, s.z - z) > 8)) sacks.push({ x, y, z, i: sacks.length, got: false });
+      }
+      if (sacks.length >= Math.min(3, def.count)) site = { x: sacks[0]!.x, z: sacks[0]!.z, y: sacks[0]!.y };
+    } else {
+      const key = def.sites === 'region' ? g.rpg.region : def.sites;
+      const list = HAPPENING_SITES[key] ?? [];
+      site = pickSite(list, p, def.kind === 'raid' ? 20 : 30, 110, mathRandom, h) ?? pickSite(list, p, 22, 170, mathRandom, h);
+    }
+    if (!site) return false;
+
+    const y = groundAt(g, site.x, site.z, site.y);
+    const run: Run = {
+      def,
+      forced,
+      left: def.duration,
+      site: new THREE.Vector3(site.x, y, site.z),
+      mobs: [],
+      n: 0,
+      need: def.count,
+      wave: 0,
+      phase: 0,
+      t: 0,
+      leader: null,
+      route,
+      d: 0,
+      pause: 0,
+      sacks,
+    };
+    this.run = run;
+    this.setup(run);
+    bus.emit('banner', { title: def.name, sub: def.sub });
+    g.sound.cue(def.cue, run.site);
+    this.hud.showCard(def.name, this.line(run), formatClock(run.left));
+    bus.emit('happening:started', { id: def.id });
+    return true;
+  }
+
+  private end(success: boolean, why = ''): void {
+    const run = this.run;
+    if (!run) return;
+    const g = this.g;
+    const def = run.def;
+    this.run = null;
+    this.hud.hideCard();
+    for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.clear();
+    this.quake?.stop(1);
+    this.quake = null;
+    // whoever is left and not fighting rides off
+    for (const m of run.mobs) {
+      if (m.dead || m.gone) continue;
+      if (!m.aggro || m.wpos.distanceTo(g.player.pos) > 45) {
+        g.vfx.poof(m.wpos);
+        m.gone = true;
+      }
+    }
+    this.readyAt.set(def.id, this.time + def.cooldown);
+    this.nextAuto = this.time + GAP_MIN + mathRandom.next() * (GAP_MAX - GAP_MIN);
+    if (success) {
+      this.wanted.delete(def.id);
+      g.state.setFlag(happeningDoneFlag(def.id), 1);
+      const paid = payReward(g, def.reward, g.player.pos, g.rpg.region);
+      bus.emit('banner', { title: def.name, sub: paid ? `Done. ${paid}` : 'Done' });
+      g.sound.cue('quest_progress');
+    } else {
+      if (this.wanted.has(def.id)) this.forceAt.set(def.id, this.time + 20);
+      bus.emit('toast', { text: `${def.name}: ${why || 'it got away from you'}`, kind: 'warn' });
+    }
+    bus.emit('happening:ended', { id: def.id, success });
+    requestSave(g);
+  }
+
+  // ================================================================ kinds
+
+  private level(run: Run): number {
+    return clampLevel(run.def.level, this.g.state.level);
+  }
+
+  private spawn(run: Run, id: string, cx: number, cy: number, cz: number, r: number, aggro: boolean, levelUp = 0): Mob | null {
+    const g = this.g;
+    const a = mathRandom.next() * Math.PI * 2;
+    const x = cx + Math.cos(a) * r;
+    const z = cz + Math.sin(a) * r;
+    const y = groundAt(g, x, z, cy + 2);
+    const yaw = Math.atan2(g.player.pos.x - x, g.player.pos.z - z);
+    const m = g.mobs.spawn(id, x, y, z, yaw, { level: this.level(run) + levelUp, rare: false, camp: `hap:${run.def.id}` });
+    if (!m) return null;
+    if (aggro) m.setAggro(true);
+    g.vfx.dust(_v.set(x, y, z), 1.2);
+    run.mobs.push(m);
+    return m;
+  }
+
+  private pool(region: string, people = false): string[] {
+    const all = REGION_POOL.get(region) ?? REGION_POOL.get('stage_road')!;
+    const ppl = all.filter((id) => PEOPLE.test(id));
+    return people && ppl.length ? ppl : all;
+  }
+
+  private pick<T>(list: readonly T[]): T {
+    return list[Math.floor(mathRandom.next() * list.length)]!;
+  }
+
+  private beam(i: number, x: number, y: number, z: number): void {
+    this.beams.set(i, x, y, z, 0, 0, 2.5);
+    this.beams.show(i, true);
+  }
+
+  private setup(run: Run): void {
+    const g = this.g;
+    const s = run.site;
+    const region = g.rpg.region;
+    switch (run.def.kind) {
+      case 'raid': {
+        run.need = run.def.waves!.reduce((n, w) => n + w.length, 0);
+        this.wave(run);
+        break;
+      }
+      case 'storm':
+        this.wind ??= audio.loop('storm_wind', { vol: 0 });
+        break;
+      case 'stampede': {
+        const route = run.route!;
+        run.need = run.def.count;
+        // the run takes what the clock leaves after the herd gathers
+        run.t = routeLength(route) / Math.max(10, run.def.duration - 10);
+        for (const id of run.def.enemies) this.spawn(run, id, s.x, s.y, s.z, 8, true);
+        this.herdAt(run, 0);
+        break;
+      }
+      case 'wyrm': {
+        run.leader = this.spawn(run, run.def.enemies[0]!, s.x, s.y, s.z, 2, true);
+        for (const id of run.def.enemies.slice(1)) this.spawn(run, id, s.x, s.y, s.z, 9, true);
+        this.quake = audio.loop('quake', { pos: s, vol: 0.8 });
+        g.cam.shake(0.7);
+        g.vfx.dust(s, 4);
+        break;
+      }
+      case 'mail':
+        run.need = run.sacks.length;
+        for (const k of run.sacks) {
+          k.y = groundAt(g, k.x, k.z, k.y);
+          this.sack.set(k.i, k.x, k.y, k.z, mathRandom.next() * 6, 0.25);
+          this.sack.show(k.i, true);
+          this.beam(k.i, k.x, k.y, k.z);
+        }
+        break;
+      case 'rescue': {
+        this.wreck.set(0, s.x, s.y, s.z, mathRandom.next() * 6);
+        this.wreck.show(0, true);
+        this.beam(0, s.x, s.y, s.z);
+        const pool = this.pool(region);
+        for (let i = 0; i < run.def.count; i++) this.spawn(run, this.pick(pool), s.x, s.y, s.z, 5 + i * 1.5, false);
+        run.need = run.mobs.length;
+        break;
+      }
+      case 'strike':
+        this.seam.set(0, s.x, s.y - 0.1, s.z, mathRandom.next() * 6);
+        this.seam.show(0, true);
+        this.beam(0, s.x, s.y, s.z);
+        break;
+      case 'wanted': {
+        const pool = this.pool(region);
+        const withRare = pool.filter((id) => raresOf(id).length > 0);
+        const base = this.pick(withRare.length ? withRare : pool);
+        const rares = raresOf(base);
+        const leaderId = rares.length ? this.pick(rares).id : base;
+        run.leader = this.spawn(run, leaderId, s.x, s.y, s.z, 1, false, rares.length ? 0 : 2);
+        for (let i = 0; i < 2; i++) this.spawn(run, base, s.x, s.y, s.z, 4, false);
+        break;
+      }
+    }
+  }
+
+  private wave(run: Run): void {
+    const g = this.g;
+    const list = run.def.waves![run.wave]!;
+    const p = g.player.pos;
+    const site = pickSite(HAPPENING_SITES.raid!, p, 18, 130, mathRandom, (x, z) => g.terrain.heightAt(x, z));
+    if (site) run.site.set(site.x, groundAt(g, site.x, site.z, site.y), site.z);
+    for (const id of list) this.spawn(run, id, run.site.x, run.site.y, run.site.z, 2.5 + mathRandom.next() * 2, true);
+    if (run.wave > 0) {
+      bus.emit('toast', { text: `Wave ${run.wave + 1} rides in`, kind: 'warn' });
+      g.sound.cue('shout', run.site);
+    }
+  }
+
+  private line(run: Run): string {
+    switch (run.def.kind) {
+      case 'raid':
+        return `Wave ${run.wave + 1}/${run.def.waves!.length}  ·  ${run.n}/${run.need}`;
+      case 'storm':
+        return 'Ride it out';
+      case 'stampede':
+        return `Shoot by the lead steer ${run.n}/${run.need}`;
+      case 'wyrm':
+        return 'Drive off the silverback';
+      case 'mail':
+        return `Mail sacks ${run.n}/${run.need}`;
+      case 'rescue':
+        return run.phase === 0 ? `Drive them off ${run.n}/${run.need}` : 'Get to the stage';
+      case 'strike':
+        return `Work the seam ${run.n}/${run.need}`;
+      case 'wanted':
+        return run.leader ? `Bring down ${run.leader.def.name}` : 'Bring him down';
+    }
+  }
+
+  // ---------------------------------------------------------------- inputs
+
+  private shot(r: ShotRay): void {
+    const run = this.run;
+    if (!run || run.def.kind !== 'stampede' || run.pause > 0 || run.phase !== 1) return;
+    const p = this.g.player.pos;
+    _lead.x = run.site.x;
+    _lead.y = run.site.y + 1.2;
+    _lead.z = run.site.z;
+    if (Math.hypot(_lead.x - p.x, _lead.z - p.z) > 55) return;
+    const t = rayHitSphere(r.o, r.d, _lead, 4);
+    if (t < 0 || t > r.far + 4) return;
+    run.n++;
+    // the herd shies off the noise and loses ground
+    run.d = Math.max(0, run.d - routeLength(run.route!) * 0.22);
+    run.pause = 1.6;
+    this.g.sound.cue('shout', run.site);
+    this.g.vfx.dust(run.site, 3);
+    if (run.n >= run.need) this.end(true);
+  }
+
+  private swing(): void {
+    const run = this.run;
+    if (!run || run.def.kind !== 'strike' || run.pause > 0) return;
+    const g = this.g;
+    if (g.player.pos.distanceTo(run.site) > 3.4) return;
+    run.n++;
+    run.pause = 0.45;
+    _v.copy(run.site).setY(run.site.y + 0.6);
+    _w.subVectors(g.player.pos, run.site).setY(0.5).normalize();
+    g.vfx.sparks(_v, _w, 14);
+    g.sound.cue('pick_clink', run.site);
+    if (g.state.giveItem('silver_nugget', 1) === 0) g.hud.number(_v, '+1 Silver', 'xp');
+    if (run.n === 1) {
+      // the noise carries: claim jumpers come running
+      const pool = this.pool(g.rpg.region, true);
+      for (let i = 0; i < 2; i++) this.spawn(run, this.pick(pool), run.site.x, run.site.y, run.site.z, 22, true);
+    }
+    if (run.n >= run.need) this.end(true);
+  }
+
+  // ---------------------------------------------------------------- tick
+
+  private herdAt(run: Run, dt: number): void {
+    const route = run.route!;
+    const a = alongRoute(route, run.d, _along);
+    const g = this.g;
+    run.site.set(a.x, g.terrain.heightAt(a.x, a.z), a.z);
+    const yaw = Math.atan2(a.dx, a.dz);
+    const tt = this.time * (run.phase === 1 && run.pause <= 0 ? 11 : 3);
+    this.lead.set(0, a.x, run.site.y + Math.abs(Math.sin(tt)) * 0.12, a.z, yaw, Math.sin(tt) * 0.06);
+    this.lead.show(0, true);
+    for (let i = 0; i < HERD - 1; i++) {
+      const lat = ((i % 3) - 1) * 2.4 + Math.sin(i * 7.1) * 0.6;
+      const back = 2.6 + Math.floor(i / 3) * 2.6 + Math.cos(i * 3.3) * 0.5;
+      const x = a.x + a.dz * lat - a.dx * back;
+      const z = a.z - a.dx * lat - a.dz * back;
+      const ph = tt + i * 1.7;
+      this.herd.set(i, x, g.terrain.heightAt(x, z) + Math.abs(Math.sin(ph)) * 0.12, z, yaw + Math.sin(i * 2.3) * 0.15, Math.sin(ph) * 0.06);
+      this.herd.show(i, true);
+    }
+    this.beam(0, a.x, run.site.y, a.z);
+    if ((this.hoofT -= dt) <= 0) {
+      this.hoofT = run.phase === 1 ? 0.35 : 1.2;
+      g.sound.cue('hoof', run.site, run.phase === 1 ? 1 : 0.4);
+      if (run.phase === 1) g.vfx.dust(run.site, 1.4);
+    }
+  }
+
+  private tick(run: Run, dt: number): void {
+    const g = this.g;
+    const p = g.player.pos;
+    switch (run.def.kind) {
+      case 'raid': {
+        let dead = 0;
+        let alive = 0;
+        for (const m of run.mobs) m.dead ? dead++ : alive++;
+        run.n = dead;
+        if (alive === 0) {
+          if (++run.wave >= run.def.waves!.length) return this.end(true);
+          this.wave(run);
+        }
+        break;
+      }
+      case 'storm': {
+        run.t += dt;
+        // the canyon spits a wyrm now and then while it blows
+        if (run.phase < 2 && run.t > (run.phase === 0 ? 12 : 42)) {
+          run.phase++;
+          const s = pickSite(HAPPENING_SITES[g.rpg.region] ?? [], p, 15, 70, mathRandom, (x, z) => g.terrain.heightAt(x, z));
+          const at = s ? _v.set(s.x, groundAt(g, s.x, s.z, s.y), s.z) : _v.set(p.x + 18, p.y, p.z);
+          for (const id of run.def.enemies) this.spawn(run, id, at.x, at.y, at.z, 3, true);
+        }
+        if (g.rpg.region !== 'sorrow') return this.end(false, 'you left the canyon floor');
+        if (run.left <= dt) return this.end(true);
+        break;
+      }
+      case 'stampede': {
+        if (run.pause > 0) run.pause -= dt;
+        else if (run.phase === 0) {
+          // gathering, then they go
+          run.d = 0;
+          if (run.def.duration - run.left > 6) {
+            run.phase = 1;
+            bus.emit('toast', { text: 'They are running for the rim!', kind: 'warn' });
+          }
+        } else run.d += run.t * dt;
+        this.herdAt(run, dt);
+        if (run.d >= routeLength(run.route!) - 0.5) return this.end(false, 'over the rim they went');
+        break;
+      }
+      case 'wyrm':
+        if (!run.leader) return this.end(false, 'it went back under');
+        if (run.leader.dead) return this.end(true);
+        if (run.def.duration - run.left > 5 && this.quake) {
+          this.quake.stop(2);
+          this.quake = null;
+        }
+        break;
+      case 'mail':
+        for (const k of run.sacks) {
+          if (k.got || Math.abs(k.y - p.y) > 2.5 || Math.hypot(k.x - p.x, k.z - p.z) > 1.8) continue;
+          k.got = true;
+          run.n++;
+          this.sack.show(k.i, false);
+          this.beams.show(k.i, false);
+          g.sound.cue('coin', p);
+          if (run.n >= run.need) return this.end(true);
+        }
+        break;
+      case 'rescue': {
+        if (run.phase === 0) {
+          run.n = 0;
+          for (const m of run.mobs) if (m.dead) run.n++;
+          if (run.n >= run.need) {
+            run.phase = 1;
+            bus.emit('toast', { text: 'Clear. See to the driver.', kind: 'quest' });
+          }
+        } else if (p.distanceTo(run.site) < 4.5) {
+          bus.emit('toast', { text: '"Obliged, friend. Take this for your trouble."', kind: 'info' });
+          return this.end(true);
+        }
+        break;
+      }
+      case 'strike':
+        if (run.pause > 0) run.pause -= dt;
+        break;
+      case 'wanted':
+        if (run.leader) this.beam(0, run.leader.wpos.x, run.leader.wpos.y, run.leader.wpos.z);
+        if (!run.leader) return this.end(false, 'no sign of him');
+        if (run.leader.dead) return this.end(true);
+        if (run.leader.gone) return this.end(false, 'he slipped away');
+        break;
+    }
+    run.left -= dt;
+    if (run.left <= 0) return this.end(false, 'out of time');
+    if (g.state.dead) return this.end(false, 'you went down');
+    if (Math.hypot(run.site.x - p.x, run.site.z - p.z) > LEAVE && run.def.kind !== 'storm') return this.end(false, 'you left it behind');
+    this.hud.setLine(this.line(run));
+    this.hud.setValue(formatClock(run.left));
+    this.hud.setUrgent(run.left < 15);
+  }
+
+  update(dt: number): void {
+    const g = this.g;
+    this.time += dt;
+    const p = g.player.pos;
+    if (this.run) this.tick(this.run, dt);
+
+    // the storm blows in and out
+    const want = this.run?.def.kind === 'storm' ? 1 : 0;
+    if (want !== this.storm || this.wind) {
+      this.storm += (want - this.storm) * Math.min(1, dt * (want ? 0.25 : 0.4));
+      if (Math.abs(want - this.storm) < 0.01) this.storm = want;
+      atmo.uDust.value = this.storm;
+      this.wind?.setVol(this.storm * 0.9);
+      if (!want && this.storm === 0 && this.wind) {
+        this.wind.stop(0.5);
+        this.wind = null;
+      }
+    }
+
+    for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.update(dt, p.x, p.y, p.z);
+    if (this.run) this.beamMat.uniforms.uT!.value = this.time;
+
+    if ((this.wantT -= dt) <= 0) {
+      this.wantT = 2;
+      this.refreshWanted();
+    }
+    if ((this.checkT -= dt) <= 0) {
+      this.checkT = 3;
+      this.schedule();
+    }
+  }
+
+  dispose(): void {
+    for (const f of this.off) f();
+    this.wind?.stop(0);
+    this.quake?.stop(0);
+  }
+}
