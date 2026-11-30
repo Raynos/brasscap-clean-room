@@ -65,6 +65,8 @@ const CENTER = RADIUS + HALF;
 const SEAT_DROP = 0.92;
 const FLOOR_HALF = 0.06;
 const MOUNT_REACH = 2.8;
+/** The mount button reaches further than the prompt: a run and a vault (she stops short at 3 m when called). */
+const BUTTON_REACH = 6.5;
 const VAULT_T = 0.42;
 /** Camera boom in the saddle: a horse and a rider need more frame. */
 const BOOM = 5.6;
@@ -265,11 +267,13 @@ export class Horse implements System {
     const pl = this.g.player;
     this.hurry = this.speed > 4 || this.g.mobs.inCombat > 0;
     this.state = 'vault';
-    this.vaultT = VAULT_T;
     this.body.root.updateMatrixWorld(true);
     this.body.seat!.getWorldPosition(_seat);
-    const a = arc(_seat.x - pl.pos.x, _seat.y - SEAT_DROP - pl.pos.y, _seat.z - pl.pos.z, VAULT_T, MOVE.gravity);
-    pl.launch(a.vx, a.vy, a.vz, VAULT_T + 0.3);
+    // a longer run-up from further off, never a teleport
+    const T = Math.min(0.8, Math.max(VAULT_T, Math.hypot(_seat.x - pl.pos.x, _seat.z - pl.pos.z) / 8.5));
+    this.vaultT = T;
+    const a = arc(_seat.x - pl.pos.x, _seat.y - SEAT_DROP - pl.pos.y, _seat.z - pl.pos.z, T, MOVE.gravity);
+    pl.launch(a.vx, a.vy, a.vz, T + 0.3);
   }
 
   /** Step down to whichever side is free (the near side by habit). */
@@ -1001,7 +1005,7 @@ export class Horse implements System {
     if (pl.mode !== 'move' || !pl.grounded || g.state.dead || g.train.riding) return false;
     if (!this.grounded || this.speed > 6) return false;
     if (Math.abs(pl.pos.y - this.pos.y) > 1.6) return false;
-    if (reach && Math.hypot(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z) > MOUNT_REACH) return false;
+    if (reach && Math.hypot(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z) > BUTTON_REACH) return false;
     return true;
   }
 }
