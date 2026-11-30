@@ -36,8 +36,10 @@ export interface Placeholder {
 const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string }> = {
   // at the door of the cage on Ma Hobb's wharf (world/places/houses.ts)
   wen_cage: { dx: 5.2, dz: -2.5, label: 'Cut Wen Li loose' },
-  main_pump: { dx: 3, dz: 0, label: 'Fit the valve wheel' },
-  deep_line_points: { dx: 4, dz: 3, label: 'Throw the points' },
+  // at the Pump House driver's stand, the bare valve spindle (world/places/mines-north.ts): (304.9, 57.95) off pump_house (300, 60)
+  main_pump: { dx: 4.9, dz: -2.05, label: 'Fit the valve wheel' },
+  // clear of the points lever's collider at (335, 474): (337.4, 475.2) off underhalt (330, 470)
+  deep_line_points: { dx: 7.4, dz: 5.2, label: 'Throw the points' },
   pruitt_cellar: { dx: -4, dz: 3, label: 'Check the root cellar' },
   wire_splice_hill: { dx: 2, dz: -2.5, label: 'Splice the wire' },
   boot_hill_ossuary: { dx: -3, dz: -4, label: 'Lay the lockets to rest' },
