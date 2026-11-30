@@ -1,0 +1,297 @@
+// The drifter: a kinematic capsule driven by Rapier's character controller,
+// with run / sprint / jump / dodge-roll and the body that shows it.
+import * as THREE from 'three';
+import { buildHumanoid, type Humanoid } from '../chars/humanoid';
+import { HumanAnim } from '../chars/humanAnim';
+import { lookFor } from '../chars/looks';
+import { input } from '../input';
+import { GROUPS_PLAYER, RAPIER, type Physics } from '../physics/physics';
+import { castsDynamic } from '../render/shadows';
+import { bus } from '../core/events';
+
+const RADIUS = 0.3;
+const HALF = 0.56;
+const CENTER = RADIUS + HALF;
+
+export const MOVE = {
+  walk: 2.1,
+  run: 5.4,
+  sprint: 7.9,
+  accel: 46,
+  decel: 38,
+  airAccel: 13,
+  gravity: 26,
+  jump: 8.9,
+  terminal: 58,
+  coyote: 0.12,
+  jumpBuffer: 0.14,
+  rollTime: 0.62,
+  rollDist: 6.4,
+  rollCooldown: 0.25,
+  turnRate: 13,
+};
+
+export type PlayerMode = 'move' | 'roll' | 'action' | 'dead' | 'ride';
+
+const _delta = new THREE.Vector3();
+const _want = new THREE.Vector3();
+const _v = { x: 0, y: 0, z: 0 };
+
+export class Player {
+  /** Feet. */
+  readonly pos = new THREE.Vector3();
+  readonly vel = new THREE.Vector3();
+  /** Body facing: 0 = +z (south), forward = (sin yaw, 0, cos yaw). */
+  yaw = 0;
+  grounded = true;
+  mode: PlayerMode = 'move';
+  /** Seconds left of invulnerability (dodge roll, respawn). */
+  iframes = 0;
+  /** Dodge charges, 0..3, refilling. */
+  stamina = 3;
+  /** Set by combat: face the camera's heading instead of the direction of travel. */
+  strafe = false;
+  /** Set by combat while an attack owns the body: scales movement input. */
+  moveScale = 1;
+  /** Forward push (m/s) from attacks; decays. */
+  lunge = 0;
+  /** Extra velocity from knock-backs and blasts; decays. */
+  readonly impulse = new THREE.Vector3();
+  /** The platform (train car, lift) carrying us this frame, if any. */
+  platformVel = new THREE.Vector3();
+  human: Humanoid;
+  anim: HumanAnim;
+  /** Horizontal speed after collision, m/s. */
+  speed = 0;
+  /** Worst downward speed of the current fall. */
+  private fallSpeed = 0;
+  private airTime = 0;
+  private sinceGround = 0;
+  private jumpQueued = 0;
+  private rollT = 0;
+  private rollDir = new THREE.Vector3();
+  private rollCd = 0;
+  private stepDist = 0;
+  body: RAPIER.RigidBody;
+  collider: RAPIER.Collider;
+  private ctrl: RAPIER.KinematicCharacterController;
+  private physics: Physics;
+
+  constructor(physics: Physics, scene: THREE.Scene) {
+    this.physics = physics;
+    const w = physics.world;
+    this.body = w.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+    this.collider = w.createCollider(RAPIER.ColliderDesc.capsule(HALF, RADIUS).setCollisionGroups(GROUPS_PLAYER), this.body);
+    const c = w.createCharacterController(0.025);
+    c.setUp({ x: 0, y: 1, z: 0 });
+    c.setMaxSlopeClimbAngle((54 * Math.PI) / 180);
+    c.setMinSlopeSlideAngle((44 * Math.PI) / 180);
+    c.enableAutostep(0.46, 0.18, false);
+    c.enableSnapToGround(0.4);
+    c.setApplyImpulsesToDynamicBodies(false);
+    this.ctrl = c;
+
+    this.human = buildHumanoid(lookFor('drifter'), 1);
+    this.anim = new HumanAnim(this.human);
+    this.anim.seed = 0;
+    castsDynamic(this.human.root);
+    scene.add(this.human.root);
+  }
+
+  get forward(): THREE.Vector3 {
+    return _fwd.set(Math.sin(this.yaw), 0, Math.cos(this.yaw));
+  }
+
+  /** Centre of mass, for aiming at and for hit tests. */
+  center(out: THREE.Vector3): THREE.Vector3 {
+    return out.set(this.pos.x, this.pos.y + 1.05, this.pos.z);
+  }
+
+  teleport(x: number, y: number, z: number, yaw = this.yaw): void {
+    this.pos.set(x, y, z);
+    this.vel.set(0, 0, 0);
+    this.impulse.set(0, 0, 0);
+    this.yaw = yaw;
+    this.fallSpeed = 0;
+    this.grounded = true;
+    this.syncBody();
+    this.physics.streamTerrain(this.pos, true);
+    this.physics.step();
+    // settle onto whatever is below
+    const gy = this.physics.groundY(x, y + 2, z, 80);
+    if (gy > -Infinity) this.pos.y = gy;
+    this.syncBody();
+    this.human.root.position.copy(this.pos);
+    this.human.root.rotation.y = this.yaw;
+  }
+
+  private syncBody(): void {
+    _v.x = this.pos.x;
+    _v.y = this.pos.y + CENTER + 0.02;
+    _v.z = this.pos.z;
+    this.body.setTranslation(_v, true);
+  }
+
+  /** Begin a dodge roll if able. Returns true if it started. */
+  tryRoll(dirX: number, dirZ: number): boolean {
+    if (this.mode === 'dead' || this.mode === 'ride' || this.mode === 'roll') return false;
+    if (!this.grounded || this.rollCd > 0 || this.stamina < 1) return false;
+    this.stamina -= 1;
+    const len = Math.hypot(dirX, dirZ);
+    if (len > 0.2) this.rollDir.set(dirX / len, 0, dirZ / len);
+    else this.rollDir.copy(this.forward);
+    this.yaw = Math.atan2(this.rollDir.x, this.rollDir.z);
+    this.mode = 'roll';
+    this.rollT = 0;
+    this.iframes = Math.max(this.iframes, 0.42);
+    this.anim.play('roll');
+    bus.emit('player:roll', {});
+    return true;
+  }
+
+  /**
+   * @param camYaw heading the stick is relative to
+   */
+  update(dt: number, camYaw: number): void {
+    const a = this.anim;
+    this.iframes = Math.max(0, this.iframes - dt);
+    this.rollCd = Math.max(0, this.rollCd - dt);
+    this.stamina = Math.min(3, this.stamina + dt / 1.7);
+
+    // ------------------------------------------------ what the stick wants
+    let mx = input.moveX;
+    let my = input.moveY;
+    if (this.mode === 'dead' || this.mode === 'ride') mx = my = 0;
+    const mag = Math.min(1, Math.hypot(mx, my));
+    const fx = Math.sin(camYaw);
+    const fz = Math.cos(camYaw);
+    // right of the camera is (-cos, sin)
+    let wx = fx * my - fz * mx;
+    let wz = fz * my + fx * mx;
+    const wl = Math.hypot(wx, wz);
+    if (wl > 1e-4) {
+      wx /= wl;
+      wz /= wl;
+    }
+    const sprint = input.sprinting && my > 0.2 && this.mode === 'move' && !this.strafe;
+    let top = mag < 0.5 ? MOVE.walk + (MOVE.run - MOVE.walk) * (mag / 0.5) * 0.6 : MOVE.run;
+    if (sprint) top = MOVE.sprint;
+    top *= this.moveScale;
+
+    if (input.pressed('jump')) this.jumpQueued = MOVE.jumpBuffer;
+    else this.jumpQueued = Math.max(0, this.jumpQueued - dt);
+    if (input.pressed('dodge')) this.tryRoll(wl > 1e-4 && mag > 0.2 ? wx : 0, wl > 1e-4 && mag > 0.2 ? wz : 0);
+
+    // ------------------------------------------------ horizontal velocity
+    if (this.mode === 'roll') {
+      this.rollT += dt;
+      const u = this.rollT / MOVE.rollTime;
+      // fast out of the blocks, coasting at the end: integrates to rollDist
+      const sp = (MOVE.rollDist / MOVE.rollTime) * (1.55 - 1.1 * u);
+      this.vel.x = this.rollDir.x * sp;
+      this.vel.z = this.rollDir.z * sp;
+      if (u >= 1) {
+        this.mode = 'move';
+        this.rollCd = MOVE.rollCooldown;
+      }
+    } else {
+      _want.set(wx * top * mag, 0, wz * top * mag);
+      if (mag < 0.05) _want.set(0, 0, 0);
+      const rate = (this.grounded ? (_want.lengthSq() > 0.01 ? MOVE.accel : MOVE.decel) : MOVE.airAccel) * dt;
+      const dx = _want.x - this.vel.x;
+      const dz = _want.z - this.vel.z;
+      const dl = Math.hypot(dx, dz);
+      if (dl <= rate) {
+        this.vel.x = _want.x;
+        this.vel.z = _want.z;
+      } else {
+        this.vel.x += (dx / dl) * rate;
+        this.vel.z += (dz / dl) * rate;
+      }
+      // facing
+      let targetYaw = this.yaw;
+      if (this.strafe) targetYaw = camYaw;
+      else if (mag > 0.1 && this.mode === 'move') targetYaw = Math.atan2(wx, wz);
+      let dy = targetYaw - this.yaw;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      const turn = dy * Math.min(1, dt * (this.strafe ? 22 : MOVE.turnRate));
+      this.yaw += turn;
+      a.bank += ((this.grounded ? THREE.MathUtils.clamp((-turn / Math.max(dt, 1e-3)) * 0.035 * (this.speed / MOVE.run), -0.3, 0.3) : 0) - a.bank) * Math.min(1, dt * 8);
+    }
+
+    // ------------------------------------------------ vertical
+    this.sinceGround = this.grounded ? 0 : this.sinceGround + dt;
+    if (this.jumpQueued > 0 && this.sinceGround < MOVE.coyote && this.mode === 'move') {
+      this.vel.y = MOVE.jump;
+      this.jumpQueued = 0;
+      this.sinceGround = 1;
+      this.grounded = false;
+      bus.emit('player:jump', {});
+    }
+    // release early for a short hop
+    if (!this.grounded && this.vel.y > 3.2 && !input.down('jump')) this.vel.y -= 30 * dt;
+    this.vel.y = Math.max(-MOVE.terminal, this.vel.y - MOVE.gravity * dt);
+    if (this.grounded && this.vel.y < 0) this.vel.y = -2;
+
+    // ------------------------------------------------ move the capsule
+    const f = this.forward;
+    _delta.set(
+      (this.vel.x + this.impulse.x + f.x * this.lunge + this.platformVel.x) * dt,
+      (this.vel.y + this.impulse.y + this.platformVel.y) * dt,
+      (this.vel.z + this.impulse.z + f.z * this.lunge + this.platformVel.z) * dt,
+    );
+    const damp = Math.exp(-dt * 6);
+    this.impulse.multiplyScalar(damp);
+    this.lunge *= Math.exp(-dt * 9);
+    if (this.vel.y > 0.5) this.ctrl.disableSnapToGround();
+    else this.ctrl.enableSnapToGround(0.4);
+    this.ctrl.computeColliderMovement(this.collider, _delta, undefined, GROUPS_PLAYER);
+    const m = this.ctrl.computedMovement();
+    const wasGrounded = this.grounded;
+    this.grounded = this.ctrl.computedGrounded() && this.vel.y <= 0.5;
+    this.pos.x += m.x;
+    this.pos.y += m.y;
+    this.pos.z += m.z;
+    // hit a ceiling
+    if (this.vel.y > 0 && m.y < _delta.y * 0.5) this.vel.y = 0;
+    this.syncBody();
+    const hx = m.x / Math.max(dt, 1e-4) - this.platformVel.x;
+    const hz = m.z / Math.max(dt, 1e-4) - this.platformVel.z;
+    this.speed = Math.hypot(hx, hz);
+
+    // ------------------------------------------------ falls and landings
+    if (!this.grounded) {
+      this.airTime += dt;
+      this.fallSpeed = Math.max(this.fallSpeed, -this.vel.y);
+    } else if (!wasGrounded) {
+      const impact = this.fallSpeed;
+      a.land(impact);
+      bus.emit('player:land', { impact });
+      this.fallSpeed = 0;
+      this.airTime = 0;
+    }
+
+    // ------------------------------------------------ footsteps
+    if (this.grounded && this.mode === 'move' && this.speed > 0.6) {
+      this.stepDist += this.speed * dt;
+    }
+
+    // ------------------------------------------------ body
+    a.speed = this.mode === 'roll' ? 0 : this.speed;
+    a.grounded = this.grounded || this.airTime < 0.08;
+    a.vy = this.vel.y;
+    if (this.speed > 0.3) {
+      const dir = Math.atan2(hx, hz);
+      let rel = dir - this.yaw;
+      rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+      a.moveAngle = rel;
+    } else a.moveAngle = 0;
+    const root = this.human.root;
+    root.position.copy(this.pos);
+    root.rotation.y = this.yaw;
+    a.update(dt);
+    if (a.stepped) bus.emit('player:step', { speed: this.speed });
+  }
+}
+
+const _fwd = new THREE.Vector3();

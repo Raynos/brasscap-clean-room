@@ -19,6 +19,11 @@ export interface GameEvents {
   'player:healed': { amount: number };
   'player:died': { source: string };
   'player:respawned': { pos: V3 };
+  // --- body feel (sound, dust, camera)
+  'player:step': { speed: number };
+  'player:jump': {};
+  'player:land': { impact: number };
+  'player:roll': {};
   // --- progression
   'xp:gained': { amount: number; total: number };
   'player:levelup': { level: number };

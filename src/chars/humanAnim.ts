@@ -846,6 +846,8 @@ export class HumanAnim {
       if (def.flip) this.flipAngle += def.flip * TAU * easeInOut(u) * (p.done ? 0 : 1);
     }
 
+    rot[B.hips * 3] += this.flipAngle;
+
     // ---------------------------------------------------- head look
     rot[B.neck * 3 + 1] += this.yawSm * 0.4;
     rot[B.head * 3 + 1] += this.yawSm * 0.45;

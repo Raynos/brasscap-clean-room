@@ -1,0 +1,115 @@
+import * as THREE from 'three';
+import { Gfx } from '../render/gfx';
+import { createSky } from '../render/sky';
+import { Terrain, createFarGround } from '../world/terrain';
+import { APRON, ZONE } from '../world/layout';
+import { buildHumanoid } from '../chars/humanoid';
+import { lookFor } from '../chars/looks';
+import { HumanAnim, type Carry } from '../chars/humanAnim';
+import { castsDynamic } from '../render/shadows';
+import { buildWeapon } from '../chars/weapons';
+import type { WeaponClass } from '../game/defs';
+
+async function boot() {
+  const canvas = document.getElementById('game') as HTMLCanvasElement;
+  const gfx = new Gfx(canvas);
+  const terrain = new Terrain();
+  await terrain.load();
+  gfx.scene.add(terrain.group);
+  gfx.scene.add(createFarGround(-APRON, ZONE + APRON));
+  gfx.scene.add(createSky());
+
+  // --- debug fly camera (replaced by the player rig once the game is in)
+  const q = new URLSearchParams(location.search);
+  const cam = (q.get('cam') ?? '236,256,40,200,-8').split(',').map(Number);
+  const state = { x: cam[0]!, y: cam[1]!, z: cam[2]!, yaw: cam[3]!, pitch: cam[4]!, fov: Number(q.get('fov') ?? 60) };
+  const keys = new Set<string>();
+  addEventListener('keydown', (e) => keys.add(e.code));
+  addEventListener('keyup', (e) => keys.delete(e.code));
+  canvas.addEventListener('pointermove', (e) => {
+    if (e.buttons) {
+      state.yaw -= e.movementX * 0.25;
+      state.pitch = Math.max(-89, Math.min(89, state.pitch - e.movementY * 0.25));
+    }
+  });
+  addEventListener('resize', () => gfx.resize());
+
+  // --- debug line-up: ?show=drifter,tin_bruiser
+  const show = q.get('show');
+  const lineup: { h: ReturnType<typeof buildHumanoid>; anim: HumanAnim; clip: string | null; at: number }[] = [];
+  if (show) {
+    const keys = show.split(',');
+    const yaw0 = (state.yaw * Math.PI) / 180;
+    const f = new THREE.Vector3(Math.sin(yaw0), 0, Math.cos(yaw0));
+    const r = new THREE.Vector3(f.z, 0, -f.x);
+    const dist = Number(q.get('dist') ?? 4.2);
+    keys.forEach((k, i) => {
+      const h = buildHumanoid(lookFor(k), i + 1);
+      const off = (i - (keys.length - 1) / 2) * Number(q.get('gap') ?? 0.85);
+      const x = state.x + f.x * dist + r.x * off;
+      const z = state.z + f.z * dist + r.z * off;
+      h.root.position.set(x, terrain.heightAt(x, z), z);
+      h.root.rotation.y = yaw0 + Math.PI + Number(q.get('turn') ?? 0.5);
+      castsDynamic(h.root);
+      gfx.scene.add(h.root);
+      const anim = new HumanAnim(h);
+      anim.speed = Number(q.get('speed') ?? 0);
+      anim.carry = (q.get('carry') ?? 'none') as Carry;
+      anim.aim = Number(q.get('aim') ?? 0);
+      if (q.get('air')) {
+        anim.grounded = false;
+        anim.vy = Number(q.get('air'));
+      }
+      const wk = q.get('weapon');
+      if (wk) {
+        const wm = buildWeapon(wk as WeaponClass);
+        h.sockets.handR.add(wm.mesh);
+        anim.weapon = wm;
+        anim.aimPitch = Number(q.get('pitch') ?? 0);
+      }
+      const clip = q.get('anim');
+      if (clip) anim.play(clip, { speed: 0.0001 });
+      lineup.push({ h, anim, clip, at: Number(q.get('at') ?? 0.5) });
+    });
+    state.y = terrain.heightAt(state.x, state.z) + Number(q.get('eye') ?? 1.5);
+  }
+
+  const dbg = { gfx, terrain, state, THREE, frames: 0, ms: 0, lineup };
+  (window as any).__bc = dbg;
+
+  let last = performance.now();
+  const fwd = new THREE.Vector3();
+  function frame(now: number) {
+    const dt = Math.min(0.05, (now - last) / 1000);
+    last = now;
+    const yaw = (state.yaw * Math.PI) / 180;
+    const pitch = (state.pitch * Math.PI) / 180;
+    fwd.set(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    const sp = (keys.has('ShiftLeft') ? 120 : 30) * dt;
+    if (keys.has('KeyW')) { state.x += fwd.x * sp; state.y += fwd.y * sp; state.z += fwd.z * sp; }
+    if (keys.has('KeyS')) { state.x -= fwd.x * sp; state.y -= fwd.y * sp; state.z -= fwd.z * sp; }
+    if (keys.has('KeyA')) { state.x += fwd.z * sp; state.z -= fwd.x * sp; }
+    if (keys.has('KeyD')) { state.x -= fwd.z * sp; state.z += fwd.x * sp; }
+    gfx.camera.fov = state.fov;
+    gfx.camera.updateProjectionMatrix();
+    gfx.camera.position.set(state.x, state.y, state.z);
+    gfx.camera.lookAt(state.x + fwd.x, state.y + fwd.y, state.z + fwd.z);
+    gfx.shadowFocus.copy(gfx.camera.position).addScaledVector(fwd, 20);
+    terrain.cull(gfx.camera.position);
+    for (const l of lineup) {
+      if (l.clip) l.anim.scrub(l.clip, l.at);
+      l.anim.update(dt);
+    }
+    const t0 = performance.now();
+    gfx.render(dt, now / 1000);
+    dbg.ms = dbg.ms * 0.95 + (performance.now() - t0) * 0.05;
+    dbg.frames++;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+export const ready = boot().catch((e) => {
+  console.error(e);
+  document.body.insertAdjacentHTML('beforeend', `<pre style="color:#f88;position:fixed;top:0;left:0;z-index:99">${String(e?.stack ?? e)}</pre>`);
+});
