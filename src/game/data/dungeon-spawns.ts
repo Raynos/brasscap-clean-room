@@ -35,4 +35,100 @@ export const MISSION_SPAWNS: SpawnDef[] = [
   { id: 'mission.deacon', def: 'boss_deacon', x: 96.8, z: 219.2, y: 336.1, yaw: -Math.PI / 2, camp: 'mission.nave', respawn: 0, unlessFlag: 'mission:bell_silenced' },
 ];
 
-export const DUNGEON_SPAWNS: SpawnDef[] = [...MISSION_SPAWNS];
+// ======================================================================= the mines
+// Ids are <region>.<camp>.<i>, the region being the one the spot resolves to
+// (rpg/logic.ts RegionMap) so kills count for the quest that sends you there.
+// Every spot is open floor in the density field (feet within 0.6 m of it,
+// 2.2 m of air), off the dressing's solids, 12 m or more from a cage stop,
+// the ore-line ends and the Underhalt platform, and 20 m from Candlewick's
+// people; packs on one route are 14 m or more apart along it.
+// dungeon-spawns.test.ts holds all of that.
+
+type M = [def: string, x: number, y: number, z: number, yaw: number];
+
+/** Named elites in the mines come back as slowly as the ones outdoors. */
+const ELITE_RESPAWN = 900;
+
+/** A mixed pack: commons keep the default respawn, a named elite the slow one. */
+function pack(camp: string, members: M[], extra: Partial<SpawnDef> = {}): SpawnDef[] {
+  return members.map(([def, x, y, z, yaw], i) => ({
+    id: `${camp}.${i}`,
+    def,
+    x,
+    z,
+    y,
+    yaw,
+    camp,
+    ...(def.startsWith('elite_') ? { respawn: ELITE_RESPAWN } : {}),
+    ...extra,
+  }));
+}
+
+const JUMPER = 'claim_jumper';
+const BAT = 'cave_bat';
+const SAPPER = 'blast_sapper';
+const CRAWLER = 'lode_crawler';
+const TWYRM = 'tunnel_wyrm';
+const GUARD = 'tinplate_guard';
+const MARKSMAN = 'tinplate_marksman';
+const DEEP = 'deep_crawler';
+const SILVER = 'silverback_wyrm';
+
+/**
+ * North, under Brasscap (13-15). mq10: down the Consolidated cage and along
+ * the drift into the Hollow (bats and claim jumpers; Candlewick itself is
+ * left in peace). mq11: sappers on the Pump House floor round Mule-Kick
+ * Malone, then crawlers and tunnel wyrms all the way down the winze to the
+ * Sump, where Sawbones McCready hides.
+ */
+export const MINE_NORTH_SPAWNS: SpawnDef[] = [
+  // ---- the drift, 120 level: cage to the Hollow (about 11, 25 and 42 m along it)
+  ...pack('hollow.drift_top', [[JUMPER, 170.82, 120, 96.76, 1.45], [BAT, 172.98, 120, 98.01, 1.57], [JUMPER, 168.77, 120, 95.33, 1.36]]),
+  ...pack('hollow.drift_bend', [[BAT, 167.35, 120, 84.35, 0.22], [BAT, 166.36, 120, 86.1, 0.35], [BAT, 168.22, 120, 82.56, 0.13], [BAT, 165.51, 120, 87.91, 0.51]]),
+  ...pack('hollow.drift_mouth', [[JUMPER, 163.6, 120, 70.91, 0.22], [BAT, 165.25, 120, 72.79, 0.13], [JUMPER, 166.8, 120, 74.75, 0.02]]),
+
+  // ---- the Pump House, 60 level: the ore line comes in at the north end
+  ...pack('consolidated.pump_west', [[SAPPER, 290, 60, 66, 2.19], [SAPPER, 287.5, 60, 66, 2.12], [SAPPER, 291.5, 60, 64, 2.14]]),
+  ...pack('consolidated.pump_floor', [['elite_mule_kick_malone', 306, 60, 65.5, -2.99], [SAPPER, 303.5, 60, 65.5, 3.1], [SAPPER, 306, 60, 68, -3.02]]),
+  ...pack('consolidated.pump_east', [[SAPPER, 318, 60, 55.5, -1.82], [SAPPER, 316, 60, 57, -1.97], [SAPPER, 316.5, 60, 53.5, -1.69]]),
+
+  // ---- the winze from the 60 station down to the Sump, facing up it
+  ...pack('hollow.winze_upper', [[CRAWLER, 142.06, 36, 106.09, 0.85], [TWYRM, 140.85, 33.37, 102.89, 0.74]]),
+  ...pack('hollow.winze_turn', [[TWYRM, 140.29, 28.18, 92.39, 0.06], [CRAWLER, 139.93, 26.88, 89.76, 0.07], [CRAWLER, 140.37, 29.43, 95.05, 0.07]]),
+  ...pack('hollow.winze_foot', [[CRAWLER, 135.94, 20, 76.9, 0.23], [TWYRM, 136.98, 18.69, 74.06, 0.15], [CRAWLER, 136.46, 22.19, 80.39, 0.25]]),
+  // ---- the Sump: wyrms by the water, the Sawbones at the back
+  ...pack('hollow.sump_pool', [[TWYRM, 171, 10.4, 74.5, -1.74], [CRAWLER, 168.5, 10.4, 74.5, -1.77], [TWYRM, 171, 10.4, 72, -1.57]]),
+  ...pack('hollow.sawbones', [['elite_sawbones_mccready', 163.5, 10.4, 87, -2.59], [JUMPER, 161, 10.4, 87, -2.82]]),
+];
+
+/** Tinplate Crowe and his cavern leave once he falls and the Queen wakes (mq12 complete). */
+const CROWE_GONE = { respawn: 0, unlessFlag: 'script:queen:wakes' };
+
+/**
+ * South, under the High Rim (16-18). mq12: Crowe's Own hold Underhalt
+ * (on the cavern floor round the platform, never on the line), Iron Sergeant
+ * Voss between the redoubt and the cage; what crawls up from below fills the
+ * Deep Workings level by level, the Widowmaker at the bottom; Crowe waits in
+ * front of his dais in the Mother Lode with two of his guard.
+ */
+export const MINE_SOUTH_SPAWNS: SpawnDef[] = [
+  // ---- Underhalt, on the floor (20.36)
+  ...pack('underhalt.redoubt', [[GUARD, 318.5, 20.36, 460.5, -3.04], [MARKSMAN, 316, 20.36, 460.5, 3.12], [GUARD, 320.5, 20.36, 459, -2.98]]),
+  // the redoubt watches the cage; the two ends of the strip watch the line
+  ...pack('underhalt.west_end', [[MARKSMAN, 304.5, 20.36, 467, 0.85], [GUARD, 302, 20.97, 467, 0.94], [MARKSMAN, 304.5, 20.36, 464.5, 0.75]]),
+  ...pack('underhalt.yard', [[GUARD, 342, 20.36, 459, -0.92], [MARKSMAN, 339.5, 20.36, 459, -0.87], [GUARD, 342, 20.36, 456.5, -0.86]]),
+  ...pack('underhalt.voss', [['elite_iron_voss', 330, 20.36, 448, -2.19], [GUARD, 327.5, 20.36, 448, -2.29], [MARKSMAN, 330, 20.36, 445.5, -2.06]]),
+
+  // ---- the Deep Workings, on the way down: 160 level, the winze to 120, 80, 40
+  ...pack('deep_workings.gulch_end', [[DEEP, 372, 160, 434, -1.47], [DEEP, 369.5, 160, 434, -1.46], [SILVER, 372, 160, 436.5, -1.6]]),
+  ...pack('deep_workings.winze_one', [[SILVER, 359.68, 131.4, 467.05, 1.34], [DEEP, 362, 132.58, 468.48, 1.42], [DEEP, 357.51, 130.24, 465.38, 1.26]]),
+  ...pack('deep_workings.third', [[DEEP, 366.5, 80, 444, -1.81], [SILVER, 367, 79.25, 441.5, -1.66]]),
+  ...pack('deep_workings.widowmaker', [['elite_widowmaker', 355, 40, 439, -0.43], [DEEP, 352.5, 40, 439, -0.22], [DEEP, 355, 40, 436.5, -0.35]]),
+
+  // ---- the Mother Lode: Crowe before the dais, a guard either side
+  ...pack('mother_lode.crowe', [['boss_crowe', 399, 6, 422, -1.57], [GUARD, 397, 6, 418.5, -1.6], [GUARD, 397, 6, 425.5, -1.54]], CROWE_GONE),
+];
+
+export const MINE_SPAWNS: SpawnDef[] = [...MINE_NORTH_SPAWNS, ...MINE_SOUTH_SPAWNS];
+
+export const DUNGEON_SPAWNS: SpawnDef[] = [...MISSION_SPAWNS, ...MINE_SPAWNS];
