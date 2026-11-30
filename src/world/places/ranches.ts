@@ -1399,20 +1399,19 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
       [433.1, 236],
       [424.5, 236],
       [424.5, 230.5],
-      [439, 230.5],
-      [439, 236],
-      [436.1, 236],
+      [436.6, 230.5],
+      [436.6, 236],
     ],
     2.45,
   );
   poleFence(d, pen, { rails: [0.4, 0.8, 1.2, 1.55], postH: 1.8 });
-  keep.push({ x: 431.75, z: 233.25, r: 0, hx: 7.6, hz: 3.1, yaw: 0 });
-  d.place(436.1, 236, 2.2, (m) => gateLeaf(m, 2.9));
+  keep.push({ x: 430.55, z: 233.25, r: 0, hx: 6.4, hz: 3.1, yaw: 0 });
+  d.place(436.6, 236, 2.2, (m) => gateLeaf(m, 2.9));
   d.place(431, 231.5, 0, (m) => trough(m, 0, 0, 0));
   d.solid(431, 231.5, 0, g.heightAt(431, 231.5), 0, 0.3, 0, 1.1, 0.4, 0.38);
   d.place(427.6, 233.4, 0.08, (m) => feedRack(m, 2.6));
   d.solid(427.6, 233.4, 0.08, g.heightAt(427.6, 233.4), 0, 0.7, 0, 1.3, 0.8, 0.6);
-  d.place(437.2, 232.2, 0, (m) => {
+  d.place(434.8, 232.2, 0, (m) => {
     saltLick(m, 0, 0);
     // trodden straw and dung
     for (const [dx, dz, r] of [
@@ -1430,7 +1429,7 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
       m.blob(dx, 0.04, dz, 0.22, 0.09, 0.2, 5, 2, 0x3a2c20, 0);
   });
   // branding irons on the rail, a cold fire ring outside the gate
-  d.place(439.25, 233.2, 0, (m) => {
+  d.place(436.85, 233.2, 0, (m) => {
     for (let i = 0; i < 3; i++) {
       m.rod([0.3, 0, -0.5 + i * 0.3], [0.05, 1.6, -0.45 + i * 0.3], 0.016, 0.016, 4, IRON, 0.5);
       m.box(0.32, 0.06, -0.5 + i * 0.3, 0.14, 0.12, 0.03, IRON, 0.5);

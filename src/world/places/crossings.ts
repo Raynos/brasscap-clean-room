@@ -1717,6 +1717,501 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 105.6, z: 58.4, r: 3.4 });
 }
 
+// ====================================================================== the Longrope
+
+/**
+ * The Longrope's carrying cable, the zone's long wire ride: `top` is the saddle
+ * over the loading deck of the tower on the north rim, `bottom` the lintel of
+ * the landing frame on the Lazy K rim. The curve is sagPts(): the point a
+ * fraction t of the way along is lerp(top, bottom, t) with its y lowered by
+ * 4 * sag * t * (1 - t). With sag under a quarter of the drop it runs downhill
+ * all the way and comes in level.
+ */
+export const LONGROPE = { top: [376.02, 263.85, 77.87] as V3, bottom: [436.29, 253.5, 225.66] as V3, sag: 2.4 };
+
+/** A big rag pennant knotted on a cable at (x, y, z), hanging and blown toward local +x. */
+function pennant(m: MeshBuilder, x: number, y: number, z: number, seed: number, s = 1): void {
+  const len = (0.5 + 0.45 * hash1(seed * 3.7)) * s;
+  const w = (0.28 + 0.18 * hash1(seed * 1.3)) * s;
+  const bx = (0.12 + 0.3 * hash1(seed * 5.1)) * s;
+  const c = shade(RAGS[Math.floor(hash1(seed * 7.7) * RAGS.length) % RAGS.length]!, 0.8 + 0.35 * hash1(seed));
+  m.poly(
+    [
+      [x, y, z - w / 2],
+      [x, y, z + w / 2],
+      [x + bx, y - len, z + (hash1(seed * 2.9) - 0.5) * 0.24],
+    ],
+    c,
+    0,
+    0,
+    true,
+  );
+}
+
+/**
+ * The Longrope: a hundred and fifty metres of plank and wire from the north
+ * rim to the Lazy K, with the carrying cable of the old ropeway slung over it
+ * from a stair tower. The only way onto the ranch mesa from the north.
+ */
+function longrope(d: Dresser, keep: KeepOut[]): void {
+  const g = d.ground;
+  const [tx, ty, tz] = LONGROPE.top;
+  const [bx, by, bz] = LONGROPE.bottom;
+  const f = facing(tx, tz, bx, bz);
+  const LEN = Math.hypot(bx - tx, bz - tz);
+  const gW = (lx: number, lz: number) => {
+    const [wx, wz] = loc(f, lx, lz);
+    return g.heightAt(wx, wz);
+  };
+  const HW = 0.75; // half the deck
+  const RX = 0.86; // hand cables
+  // local z runs from the saddle (0) to the landing lintel (LEN); the lips are at about 6.2 and LEN - 0.6
+  const LA0 = 1.6;
+  const LA1 = 5.0;
+  const LB1 = LEN - 0.8;
+  const LB0 = LEN + 2.0;
+  const ZPA = 2.0; // the portals
+  const ZPB = LEN;
+  const maxG = (z0: number, z1: number) => {
+    let mx = -1e9;
+    for (let z = z0; z <= z1 + 1e-6; z += 0.25) for (let x = -HW - 0.2; x <= HW + 0.21; x += 0.15) mx = Math.max(mx, gW(x, z));
+    return mx;
+  };
+  const yA = maxG(LA0, LA1) + 0.06;
+  const yB = maxG(LB1 + 0.6, LB0) + 0.06;
+  const Y0 = yA;
+  const gAt = (lx: number, lz: number) => gW(lx, lz) - Y0;
+  const wAt = (lx: number, y: number, lz: number): V3 => {
+    const [wx, wz] = loc(f, lx, lz);
+    return [wx, y + Y0, wz];
+  };
+  const SAG = 6.5;
+  const SPAN = LB1 - LA1;
+  const deck = (z: number) => {
+    const t = Math.max(0, Math.min(1, (z - LA1) / SPAN));
+    return (yB - yA) * t - 4 * SAG * t * (1 - t);
+  };
+  const hand = (z: number) => deck(z) + 1.08 + 0.55 * Math.exp(-Math.max(0, Math.min(z - ZPA, ZPB - z)) / 3);
+  const cab = (z: number) => {
+    const t = Math.max(0, Math.min(1, z / LEN));
+    return ty - Y0 + (by - ty) * t - 4 * LONGROPE.sag * t * (1 - t);
+  };
+  /** Geometry filed at local z `zc`, written in the crossing's own frame. */
+  const part = (zc: number, fn: (m: MeshBuilder) => void): void => {
+    const [wx, wz] = loc(f, 0, zc);
+    d.place(
+      wx,
+      wz,
+      f.yaw,
+      (m) => {
+        m.push().translate(0, 0, -zc);
+        fn(m);
+        m.pop();
+      },
+      Y0,
+    );
+  };
+
+  // ------------------------------------------------------------ the span, in six lengths
+  const STEP = 0.36;
+  const nPl = Math.round(SPAN / STEP);
+  const gone = (k: number) => k > 8 && k < nPl - 8 && hash1(k * 12.7 + 9.1) < 0.035 && !(hash1((k - 1) * 12.7 + 9.1) < 0.035);
+  const NCH = 6;
+  for (let c = 0; c < NCH; c++) {
+    const z0 = LA1 + (SPAN * c) / NCH;
+    const z1 = LA1 + (SPAN * (c + 1)) / NCH;
+    part((z0 + z1) / 2, (m) => {
+      const along = (a: number, b: number, n: number, fn: (z: number) => V3): V3[] => {
+        const out: V3[] = [];
+        for (let k = 0; k <= n; k++) out.push(fn(a + ((b - a) * k) / n));
+        return out;
+      };
+      // three foot cables, the planks lashed across them
+      for (const x of [-0.62, 0, 0.62]) line(m, along(z0, z1, 9, (z) => [x, deck(z) - 0.08, z]), x === 0 ? 0.03 : 0.045, x === 0 ? shade(ROPE, 0.8) : CABLE, 4, 0.2);
+      for (let k = Math.round((z0 - LA1) / STEP); k < Math.round((z1 - LA1) / STEP); k++) {
+        if (gone(k)) continue;
+        const z = LA1 + (k + 0.5) * STEP;
+        const slope = (deck(z + 0.15) - deck(z - 0.15)) / 0.3;
+        const h = hash1(k * 5.77 + 2.9);
+        const fresh = h > 0.9;
+        const broken = !fresh && hash1(k * 9.1 + 3) < 0.03 && k > 8 && k < nPl - 8;
+        const col = fresh ? shade(0xb89466, 0.9 + 0.15 * hash1(k)) : shade(PLANK, 0.56 + 0.44 * h);
+        m.push()
+          .translate((hash1(k * 2.3) - 0.5) * 0.07, deck(z), z)
+          .rotate(-Math.atan(slope) + (hash1(k * 3.9) - 0.5) * 0.05, (hash1(k * 4.3) - 0.5) * 0.06, (hash1(k * 6.1) - 0.5) * 0.05);
+        if (broken) {
+          const sx = hash1(k * 1.7) > 0.5 ? 1 : -1;
+          m.box(sx * 0.32, -0.025, 0, 0.86, 0.05, STEP - 0.07, col, 0);
+          m.box(-sx * 0.64, -0.04, 0, 0.2, 0.05, STEP - 0.1, shade(col, 0.8), 0);
+        } else {
+          m.box(0, -0.025, 0, 2 * HW + (hash1(k * 8.3) - 0.5) * 0.12, 0.05, STEP - 0.06 - 0.02 * hash1(k * 2.9), col, 0);
+        }
+        if (k % 3 === 0) for (const sx of [-1, 1]) m.box(sx * 0.62, -0.04, 0, 0.09, 0.1, 0.07, shade(ROPE, 0.7), 0);
+        m.pop();
+      }
+      // hand cables, a hanger and a diagonal at every pace, rags where the nerve goes
+      for (const sx of [-1, 1]) {
+        line(m, along(z0, z1, 9, (z) => [sx * RX, hand(z), z]), 0.034, shade(CABLE, 1.15), 4, 0.25);
+        line(m, along(z0, z1, 9, (z) => [sx * (RX - 0.02), deck(z) + 0.55, z]), 0.016, ROPE, 3);
+        const HS = 1.2;
+        for (let k = Math.ceil((z0 - LA1) / HS); k * HS + LA1 < z1; k++) {
+          const z = LA1 + k * HS;
+          m.rod([sx * RX, hand(z), z], [sx * 0.64, deck(z) - 0.06, z], 0.012, 0.012, 3, shade(ROPE, 0.85), 0);
+          m.rod([sx * RX, hand(z), z], [sx * 0.64, deck(z + HS) - 0.06, z + HS], 0.009, 0.009, 3, shade(ROPE, 0.75), 0);
+          if (k % 3 === 0) m.box(sx * RX, hand(z), z, 0.08, 0.08, 0.08, IRON, 0.4);
+        }
+        const mid = 1 - Math.abs((z0 + z1) / 2 - (LA1 + LB1) / 2) / (SPAN / 2);
+        const n = Math.round(4 + 22 * mid * mid);
+        for (let k = 0; k < n; k++) {
+          const z = z0 + (z1 - z0) * hash1(k * 3.3 + sx * 17 + c * 5.1);
+          rag(m, sx * RX, hand(z) - 0.02, z, k * 2.7 + sx * 5 + c);
+        }
+      }
+      // overhead: the carrying cable with its rag flags, and the slack haul rope under it
+      const c0 = c === 0 ? 0 : z0;
+      const c1 = c === NCH - 1 ? LEN : z1;
+      line(m, along(c0, c1, 8, (z) => [0, cab(z), z]), 0.05, CABLE, 6, 0.4);
+      line(m, along(c0, c1, 8, (z) => [0.22, cab(z) - 0.35 - 6 * (z / LEN) * (1 - z / LEN), z]), 0.018, shade(ROPE, 0.8), 3);
+      for (let z = Math.ceil(c0 / 2.3) * 2.3 + 1.2; z < c1 - 0.5; z += 2.3) pennant(m, 0, cab(z) - 0.04, z, z * 1.7, 1.25);
+      // a carrier left hanging out over the drop on the third length
+      if (c === 2) {
+        const z = (z0 + z1) / 2;
+        const y = cab(z);
+        m.box(0, y - 0.1, z, 0.08, 0.3, 0.34, IRON, 0.5);
+        for (const sz of [-0.12, 0.12]) m.cyl(0, y - 0.05, y + 0.07, z + sz, 0.07, 0.07, 6, IRON, 0.6);
+        for (const sx of [-0.3, 0.3]) m.rod([0, y - 0.25, z], [sx, y - 1.5, z], 0.014, 0.014, 3, ROPE, 0);
+        m.box(0, y - 1.52, z, 0.72, 0.04, 0.26, shade(PLANK, 0.8), 0);
+        m.rod([0.22, cab(z) - 0.35 - 6 * (z / LEN) * (1 - z / LEN), z], [0, y - 0.25, z], 0.014, 0.014, 3, ROPE, 0);
+      }
+    });
+  }
+
+  // ------------------------------------------------------------ portals, landings, wind guys (both heads)
+  const head = (m: MeshBuilder, z0: number, z1: number, zp: number, out: number, text: string, sub: string, lintelY: number): void => {
+    const y = deck(z0);
+    const n = Math.round((z1 - z0) / 0.3);
+    for (let k = 0; k < n; k++) {
+      const z = z0 + (k + 0.5) * ((z1 - z0) / n);
+      m.box((hash1(k * 3.1 + out) - 0.5) * 0.08, y - 0.035, z, 1.76 + (hash1(k * 1.9 + out) - 0.5) * 0.14, 0.07, (z1 - z0) / n - 0.03, shade(PLANK, 0.66 + 0.36 * hash1(k * 7.3 + out * 11)), 0);
+    }
+    for (const sx of [-1, 1]) m.rod([sx * 0.72, y - 0.17, z0 - 0.15], [sx * 0.72, y - 0.17, z1 + 0.15], 0.1, 0.1, 5, shade(TIMBER, 0.85 + 0.1 * sx), 0);
+    for (let k = 0; k < 4; k++) {
+      const z = z0 + 0.3 + k * ((z1 - z0 - 0.6) / 3);
+      for (const sx of [-1, 1]) {
+        const gy = gAt(sx * 0.72, z);
+        if (gy < y - 3 || gy > y - 0.2) continue;
+        block(m, sx * 0.72, (y - 0.26 + gy - 0.3) / 2, z, 0.6, Math.max(0.2, y - 0.26 - gy + 0.3), 0.66, k * 7 + sx + out * 31);
+      }
+    }
+    // the sill log at the brink, the cable tails run back over it to the post feet
+    const zb = out < 0 ? z1 : z0;
+    const zl = out < 0 ? z0 : z1;
+    m.rod([-1.2, y - 0.12, zb], [1.2, y - 0.12, zb], 0.14, 0.14, 6, shade(TIMBER, 0.75), 0);
+    for (const x of [-0.62, 0, 0.62]) m.rod([x, y - 0.08, zb], [x * 1.5, y - 0.1, zl], 0.04, 0.04, 4, CABLE, 0.2);
+    for (const sx of [-1, 1]) {
+      const pts: V3[] = [];
+      for (let k = 0; k <= 5; k++) {
+        const z = zp + ((zb - zp) * k) / 5;
+        pts.push([sx * (RX + (1.02 - RX) * (1 - k / 5)), hand(z), z]);
+      }
+      line(m, pts, 0.034, shade(CABLE, 1.15), 4, 0.25);
+      // the portal post, stones at its foot, turns of cable where things make off
+      const px = sx * 1.02;
+      const gy = gAt(px, zp);
+      const top: V3 = [px + sx * 0.08, lintelY + 1.2, zp];
+      m.rod([px, gy - 0.8, zp], top, 0.2, 0.12, 6, shade(TIMBER, 0.82 + 0.16 * hash1(out * 3 + sx)), 0);
+      for (let k = 0; k < 5; k++) {
+        const a = k * 1.3 + out;
+        m.blob(px + Math.cos(a) * 0.36, gy + 0.08, zp + Math.sin(a) * 0.36, 0.22, 0.17, 0.2, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + out)), 0);
+      }
+      m.cyl(px + sx * 0.03, hand(zp) - 0.1, hand(zp) + 0.1, zp, 0.19, 0.19, 6, CABLE, 0.3);
+      // a string of pennants from the post head out to the hand cable
+      const zr = zp - out * 12;
+      const sp = sagPts(top, [sx * RX, hand(zr), zr], 0.7, 10);
+      line(m, sp, 0.012, shade(ROPE, 0.9), 3);
+      for (let k = 1; k < 16; k++) {
+        const t = k / 16;
+        const i = Math.min(9, Math.floor(t * 10));
+        const w = t * 10 - i;
+        const p0 = sp[i]!;
+        const p1 = sp[i + 1]!;
+        pennant(m, p0[0] + (p1[0] - p0[0]) * w, p0[1] + (p1[1] - p0[1]) * w, p0[2] + (p1[2] - p0[2]) * w, k * 4.1 + out * 9 + sx * 3, 0.7);
+      }
+      // a wind guy from the fifth point of the span back to a pin on the lip
+      const zq = out < 0 ? LA1 + SPAN * 0.2 : LB1 - SPAN * 0.2;
+      const lx = sx * 8.5;
+      const lz = out < 0 ? 4.4 : LEN + 0.9;
+      const ly = gAt(lx, lz);
+      if (ly > y - 2.5) {
+        m.rod([sx * 0.64, deck(zq) - 0.08, zq], [lx, ly + 0.25, lz], 0.022, 0.022, 3, CABLE, 0.2);
+        m.rod([lx - sx * 0.12, ly - 0.3, lz], [lx + sx * 0.14, ly + 0.5, lz], 0.06, 0.045, 5, IRON, 0.4);
+        m.blob(lx - sx * 0.25, ly + 0.08, lz + 0.2, 0.28, 0.2, 0.24, 5, 2, STONE_DK, 0);
+      }
+    }
+    // the lintel with the name under it, a lantern on the canyon side
+    m.rod([-1.5, lintelY, zp], [1.5, lintelY + 0.06, zp], 0.11, 0.1, 6, shade(TIMBER, 0.9), 0);
+    for (const sx of [-1, 1]) m.cyl(sx * 1.08, lintelY - 0.16, lintelY + 0.2, zp, 0.18, 0.18, 5, shade(ROPE, 0.75), 0);
+    m.push().translate(0, lintelY - 0.52, zp + out * 0.14).rotate(0.05, out < 0 ? Math.PI : 0, 0.015);
+    m.box(0, 0, -0.025, 1.76, 0.56, 0.04, shade(WOOD.dark, 0.85), 0);
+    for (const sx of [-1, 1]) m.rod([sx * 0.74, 0.26, -0.02], [sx * 0.78, 0.52, -0.02], 0.012, 0.012, 3, ROPE, 0);
+    d.sign(m, text, 0, 0, 0.002, 1.7, 0.5, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub });
+    m.pop();
+    m.box(0.66, lintelY - 0.2, zp - out * 0.04, 0.02, 0.3, 0.02, IRON, 0.3);
+    lantern(d, m, 0.66, lintelY - 0.58, zp - out * 0.04, true, 12);
+  };
+
+  // ------------------------------------------------------------ north head: the landing and the tower
+  const GT = gAt(0, -3.6);
+  const TD = ty - 2.6 - Y0; // the loading deck
+  const H = (TD - GT) / 4;
+  const LEGX = 2.3;
+  const LZS = -0.8;
+  const LZN = -6.4;
+  const ZS = -1.5; // flights run between these
+  const ZN = -5.7;
+  const LANE = 1.52;
+  const NR = 13;
+  const flights = [0, 1, 2, 3].map((i) => {
+    const up = i % 2 === 0;
+    return { x: up ? LANE : -LANE, za: up ? ZS : ZN, zb: up ? ZN : ZS, ya: GT + i * H, yb: GT + (i + 1) * H };
+  });
+  const APEX: V3 = [0, TD + 6.6, -5.2];
+  const ANCH: V3 = [0, gAt(0, -13.5) + 0.35, -13.5];
+  part(-3, (m) => {
+    head(m, LA0, LA1, ZPA, -1, 'The Longrope', 'Lazy K · one at a time', 3.3);
+    // ---- the tower: four legs, a girt at every landing, cross braces
+    for (const sx of [-1, 1]) {
+      for (const lz of [LZS, LZN]) {
+        const gy = gAt(sx * LEGX, lz);
+        m.rod([sx * LEGX, gy - 0.9, lz], [sx * LEGX, TD + 1.15, lz], 0.19, 0.14, 6, shade(TIMBER, 0.8 + 0.2 * hash1(sx * 3 + lz)), 0);
+        for (let k = 0; k < 5; k++) m.blob(sx * LEGX + Math.cos(k * 1.3) * 0.38, gy + 0.1, lz + Math.sin(k * 1.3) * 0.38, 0.24, 0.2, 0.22, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + lz)), 0);
+      }
+    }
+    for (let L = 0; L < 4; L++) {
+      const y0 = GT + L * H;
+      const y1 = y0 + H;
+      const gy = y1 - 0.2;
+      for (const sx of [-1, 1]) {
+        beam(m, [sx * LEGX, gy, LZN], [sx * LEGX, gy, LZS], 0.12, 0.18, shade(TIMBER, 0.95), 0);
+        // side faces: a full cross in every bay
+        beam(m, [sx * (LEGX + 0.08), y0 + 0.25, LZN], [sx * (LEGX + 0.08), y1 - 0.4, LZS], 0.07, 0.13, shade(TIMBER_LT, 0.85 + 0.1 * L), 0);
+        beam(m, [sx * (LEGX - 0.08), y0 + 0.25, LZS], [sx * (LEGX - 0.08), y1 - 0.4, LZN], 0.07, 0.13, shade(TIMBER_LT, 0.95 - 0.08 * L), 0);
+      }
+      for (const lz of [LZS, LZN]) {
+        beam(m, [-LEGX, gy, lz], [LEGX, gy, lz], 0.12, 0.18, shade(TIMBER, 0.9), 0);
+        if (L === 0) {
+          // the foot stays open to walk through: knees only
+          for (const sx of [-1, 1]) beam(m, [sx * LEGX, gy - 1.0, lz], [sx * (LEGX - 0.95), gy - 0.05, lz], 0.08, 0.12, TIMBER_LT, 0);
+        } else {
+          const s = L % 2 ? 1 : -1;
+          beam(m, [-s * LEGX, y0 + 0.2, lz + (lz === LZS ? 0.08 : -0.08)], [s * LEGX, y1 - 0.4, lz + (lz === LZS ? 0.08 : -0.08)], 0.07, 0.13, shade(TIMBER_LT, 0.9), 0);
+          if (lz === LZN) beam(m, [s * LEGX, y0 + 0.2, lz + 0.08], [-s * LEGX, y1 - 0.4, lz + 0.08], 0.07, 0.13, shade(TIMBER_LT, 0.8), 0);
+        }
+      }
+    }
+    // ---- the flights and their landings
+    for (const [i, fl] of flights.entries()) {
+      for (const sx of [-1, 1]) beam(m, [fl.x + sx * 0.7, fl.ya - 0.14, fl.za], [fl.x + sx * 0.7, fl.yb - 0.14, fl.zb], 0.07, 0.26, shade(TIMBER, 0.9 + 0.1 * sx), 0);
+      for (let k = 1; k < NR; k++) m.box(fl.x, fl.ya + (H * k) / NR - 0.025, fl.za + ((fl.zb - fl.za) * k) / NR, 1.42, 0.05, 0.31, shade(PLANK, 0.6 + 0.4 * hash1(k * 3.7 + i * 11)), 0);
+      if (i < 3) {
+        // the landing at this flight's head
+        const zc = i % 2 === 0 ? (ZN + LZN - 0.8) / 2 : (ZS + 0) / 2;
+        const hz = i % 2 === 0 ? (ZN - (LZN - 0.8)) / 2 : (0 - ZS) / 2;
+        for (let k = 0; k < 5; k++) m.box(0, fl.yb - 0.03, zc - hz + (k + 0.5) * ((2 * hz) / 5), 2 * LEGX + 0.1 + (hash1(k + i) - 0.5) * 0.1, 0.06, (2 * hz) / 5 - 0.02, shade(PLANK, 0.62 + 0.38 * hash1(k * 5.1 + i * 3)), 0);
+        for (const sx of [-1.5, 0, 1.5]) m.box(sx, fl.yb - 0.14, zc, 0.1, 0.16, 2 * hz + 0.1, TIMBER, 0);
+      }
+    }
+    // ---- the loading deck (the stair comes up through the west side)
+    for (let k = 0; k < 26; k++) {
+      const z = LZN - 0.8 + (k + 0.5) * 0.3;
+      const hole = z > ZN && z < ZS;
+      const x0 = hole ? -0.75 : -2.5;
+      m.box((x0 + 2.5) / 2 + (hash1(k * 2.1) - 0.5) * 0.05, TD - 0.03, z, 2.5 - x0, 0.06, 0.28, shade(PLANK, 0.6 + 0.4 * hash1(k * 4.7 + 1)), 0);
+    }
+    for (const x of [-2.3, -0.75, 0.9, 2.3]) m.box(x, TD - 0.15, (LZN - 0.8 + 0.4) / 2, 0.1, 0.18, 0.4 - (LZN - 0.8), TIMBER, 0);
+    // ---- the gallows over the brink edge of the deck: the saddle the cable rides in, the lamp
+    for (const sx of [-1, 1]) {
+      m.box(sx * 0.9, TD + 1.55, 0.15, 0.16, 3.1, 0.16, shade(TIMBER, 0.9), 0);
+      beam(m, [sx * 0.9, TD + 2.2, 0.15], [sx * 0.3, TD + 2.95, 0.15], 0.08, 0.1, TIMBER_LT, 0);
+      beam(m, [sx * 0.9, TD + 1.6, 0.15], [sx * 0.9, TD + 0.1, -1.2], 0.08, 0.1, TIMBER_LT, 0);
+    }
+    m.box(0, TD + 3.02, 0.15, 2.5, 0.18, 0.18, shade(TIMBER, 0.8), 0);
+    m.box(0, TD + 2.74, 0.05, 0.1, 0.4, 0.36, IRON, 0.5);
+    m.box(0, TD + 2.56, 0.05, 0.16, 0.06, 0.44, IRON, 0.5);
+    m.box(0.72, TD + 2.86, 0.15, 0.02, 0.3, 0.02, IRON, 0.3);
+    lantern(d, m, 0.72, TD + 2.5, 0.15, true, 18);
+    // the chair waiting on the cable, just off the edge
+    {
+      const z = 0.95;
+      const y = cab(z);
+      m.box(0, y - 0.12, z, 0.08, 0.3, 0.34, IRON, 0.5);
+      for (const sx of [-0.3, 0.3]) m.rod([0, y - 0.25, z], [sx, y - 1.75, z], 0.014, 0.014, 3, ROPE, 0);
+      m.box(0, y - 1.77, z, 0.72, 0.04, 0.26, shade(PLANK, 0.8), 0);
+      m.rod([0, y - 0.3, z], [0, TD + 1.05, 0.42], 0.012, 0.012, 3, ROPE, 0);
+    }
+    // ---- sheer legs over the back of the deck, the boom, the cable up from its anchor
+    for (const sx of [-1, 1]) m.rod([sx * LEGX, TD + 1.0, LZN], [sx * 0.08, APEX[1], APEX[2]], 0.13, 0.085, 6, shade(TIMBER, 0.85), 0);
+    m.rod(APEX, [0, TD + 3.1, 0.15], 0.09, 0.07, 5, TIMBER_LT, 0);
+    m.cyl(0, APEX[1] - 0.3, APEX[1] + 0.12, APEX[2], 0.2, 0.2, 6, shade(ROPE, 0.75), 0);
+    line(m, [ANCH, [0, APEX[1] + 0.05, APEX[2]], [0, TD + 2.6, 0]], 0.05, CABLE, 6, 0.4);
+    for (const sx of [-1, 1]) {
+      const a: V3 = [sx * 3.8, gAt(sx * 3.8, -12.6) + 0.3, -12.6];
+      m.rod([0, APEX[1], APEX[2]], a, 0.022, 0.022, 3, CABLE, 0.3);
+      m.rod([a[0] - 0.6, a[1] - 0.08, a[2] - 0.1], [a[0] + 0.6, a[1], a[2] + 0.1], 0.14, 0.14, 5, shade(TIMBER, 0.7), 0);
+      for (let k = 0; k < 6; k++) m.blob(a[0] + Math.cos(k * 1.05 + sx) * 0.44, a[1] - 0.18 + (k % 2) * 0.16, a[2] + Math.sin(k * 1.05 + sx) * 0.38 - 0.2, 0.32, 0.22, 0.28, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3 + sx)), 0);
+    }
+    // the main anchor: a crib of logs loaded with rock
+    for (let k = 0; k < 4; k++) {
+      const y = ANCH[1] - 0.35 + 0.12 + k * 0.2;
+      if (k % 2) for (const sz of [-0.7, 0.7]) m.rod([-1.1, y, ANCH[2] + sz], [1.1, y, ANCH[2] + sz], 0.11, 0.11, 5, shade(TIMBER, 0.7 + 0.1 * k), 0);
+      else for (const sx of [-0.8, 0.8]) m.rod([sx, y, ANCH[2] - 1.0], [sx, y, ANCH[2] + 1.0], 0.11, 0.11, 5, shade(TIMBER, 0.75 + 0.1 * k), 0);
+    }
+    for (let k = 0; k < 9; k++) m.blob(Math.cos(k * 2.1) * 0.45, ANCH[1] + 0.2 + (k % 3) * 0.12, ANCH[2] + Math.sin(k * 1.7) * 0.5, 0.34, 0.24, 0.3, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3.3)), 0);
+    // a pennant staff at the apex
+    m.rod([0, APEX[1], APEX[2]], [0, APEX[1] + 2.0, APEX[2]], 0.035, 0.02, 4, TIMBER, 0);
+    m.poly(
+      [
+        [0, APEX[1] + 1.95, APEX[2]],
+        [0, APEX[1] + 1.2, APEX[2]],
+        [1.5, APEX[1] + 1.35, APEX[2] + 0.25],
+        [1.0, APEX[1] + 1.6, APEX[2] + 0.1],
+        [1.6, APEX[1] + 1.85, APEX[2] + 0.3],
+      ],
+      0xa83a2a,
+      0,
+      0,
+      true,
+    );
+    // ---- the winch on the deck, its haul rope up to the gallows
+    m.push().translate(1.45, TD, -3.4);
+    for (const sx of [-0.42, 0.42]) {
+      m.rod([sx, 0, -0.4], [sx, 0.72, 0], 0.05, 0.05, 4, TIMBER, 0);
+      m.rod([sx, 0, 0.4], [sx, 0.72, 0], 0.05, 0.05, 4, TIMBER, 0);
+      m.box(sx, 0.04, 0, 0.1, 0.08, 1.0, TIMBER, 0);
+    }
+    m.rod([-0.36, 0.72, 0], [0.36, 0.72, 0], 0.2, 0.2, 8, shade(ROPE, 0.85), 0);
+    m.rod([-0.62, 0.72, 0], [0.62, 0.72, 0], 0.03, 0.03, 4, IRON, 0.5);
+    for (const sx of [-1, 1]) {
+      m.rod([sx * 0.62, 0.72, 0], [sx * 0.62, 0.72 + sx * 0.3, 0.16], 0.022, 0.022, 4, IRON, 0.5);
+      m.rod([sx * 0.62, 0.72 + sx * 0.3, 0.16], [sx * 0.84, 0.72 + sx * 0.3, 0.16], 0.026, 0.026, 4, WOOD.tan, 0);
+    }
+    m.pop();
+    m.rod([1.45, TD + 0.9, -3.3], [0.22, TD + 2.7, 0.1], 0.018, 0.018, 3, shade(ROPE, 0.8), 0);
+    crate(m, 1.7, -6.3, TD, 0.6, 0.3);
+    m.cyl(0.4, TD, TD + 0.14, -6.4, 0.34, 0.3, 8, ROPE, 0);
+    m.cyl(0.4, TD + 0.14, TD + 0.26, -6.4, 0.3, 0.26, 8, shade(ROPE, 0.88), 0);
+    // ---- at the foot: the keeper's lamp on the leg, a barrel, spare planks, a coil
+    m.box(LEGX - 0.3, GT + 2.5, LZS + 0.2, 0.5, 0.05, 0.05, IRON, 0.4);
+    lantern(d, m, LEGX - 0.5, GT + 2.2, LZS + 0.2, true, 12);
+    barrel(m, -3.1, -1.4, gAt(-3.1, -1.4));
+    crate(m, -3.2, -2.5, gAt(-3.2, -2.5), 0.7, 0.3);
+    m.push().translate(3.4, gAt(3.4, -4), -4).rotate(0, 0.2, 0);
+    for (let k = 0; k < 8; k++) m.box((hash1(k * 3.3) - 0.5) * 0.1, 0.04 + Math.floor(k / 3) * 0.06, (k % 3) * 0.27 - 0.27, 0.24, 0.05, 2.0 + (hash1(k) - 0.5) * 0.3, shade(0xb89466, 0.82 + 0.25 * hash1(k * 2.1)), 0);
+    m.pop();
+  });
+
+  // ------------------------------------------------------------ south head: the landing frame on the Lazy K rim
+  const LY = by - Y0 + 0.14;
+  part(LEN + 0.5, (m) => {
+    head(m, LB1, LB0, ZPB, 1, 'The Longrope', 'Brasscap · one at a time', LY);
+    // the cable makes off on the lintel: an iron band, a buffer of stuffed sacks for whoever comes in fast
+    m.box(0, by - Y0, ZPB - 0.02, 0.2, 0.16, 0.26, IRON, 0.5);
+    for (let k = 0; k < 3; k++) m.blob(-0.3 + k * 0.3, LY + 0.36, ZPB - 0.16, 0.2, 0.26, 0.14, 6, 2, shade(0xb8a27a, 0.8 + 0.12 * k), 0);
+    // raking struts behind the posts (no room for guys: the bunkhouse is at their backs)
+    for (const sx of [-1, 1]) m.rod([sx * 1.04, deck(LB0) + 2.7, ZPB], [sx * 1.25, gAt(sx * 1.25, ZPB + 2.2) - 0.3, ZPB + 2.2], 0.08, 0.08, 5, TIMBER_LT, 0);
+    // a cairn with rags, the ranch's own warning nailed to a stake
+    m.push().translate(-2.4, gAt(-2.4, LEN + 0.6), LEN + 0.6);
+    let y = 0;
+    for (let k = 0; k < 6; k++) {
+      const r = 0.42 - k * 0.055;
+      m.blob((hash1(k * 3.1) - 0.5) * 0.08, y + r * 0.35, (hash1(k * 5.3) - 0.5) * 0.08, r, r * 0.42, r * 0.9, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.82 + 0.26 * hash1(k * 7)), 0);
+      y += r * 0.62;
+    }
+    m.rod([0, y - 0.1, 0], [0.06, y + 1.2, 0], 0.02, 0.014, 4, WOOD.grey, 0);
+    for (let k = 0; k < 4; k++) pennant(m, 0.04, y + 1.15 - k * 0.22, 0, k * 3.3 + 2, 0.5);
+    m.pop();
+  });
+
+  // ------------------------------------------------------------ collision
+  slab(d, wAt(0, deck(LA0), LA0), wAt(0, deck(LA1), LA1), 0.9, 0.5);
+  slab(d, wAt(0, deck(LB1), LB1), wAt(0, deck(LB0), LB0), 0.9, 0.5);
+  const NS = 52;
+  for (let k = 0; k < NS; k++) {
+    const za = LA1 + (SPAN * k) / NS;
+    const zb = LA1 + (SPAN * (k + 1)) / NS;
+    slab(d, wAt(0, deck(za), za), wAt(0, deck(zb), zb), HW + 0.06, 0.16, 0.1);
+  }
+  const NR2 = 54;
+  for (let k = 0; k < NR2; k++) {
+    const za = ZPA + ((ZPB - ZPA) * k) / NR2;
+    const zb = ZPA + ((ZPB - ZPA) * (k + 1)) / NR2;
+    for (const sx of [-1, 1]) slab(d, wAt(sx * (RX + 0.03), hand(za), za), wAt(sx * (RX + 0.03), hand(zb), zb), 0.04, 1.6, 0.08);
+  }
+  for (const zp of [ZPA, ZPB]) {
+    for (const sx of [-1, 1]) {
+      const [wx, wz] = loc(f, sx * 1.04, zp);
+      d.post(wx, g.heightAt(wx, wz) - 0.3, wz, 0.22, 4.6);
+    }
+  }
+  // the tower: legs, flights, landings, deck, and a rail round everything a body could step off
+  for (const sx of [-1, 1]) {
+    for (const lz of [LZS, LZN]) {
+      const [wx, wz] = loc(f, sx * LEGX, lz);
+      d.post(wx, g.heightAt(wx, wz) - 0.3, wz, 0.19, TD + 1.6);
+    }
+  }
+  const flat = (x0: number, x1: number, z0: number, z1: number, y: number): void => d.solid(tx, tz, f.yaw, Y0, (x0 + x1) / 2, y - 0.1, (z0 + z1) / 2, (x1 - x0) / 2, 0.1, (z1 - z0) / 2);
+  for (const fl of flights) slab(d, wAt(fl.x, fl.ya, fl.za), wAt(fl.x, fl.yb, fl.zb), 0.76, 0.3, 0.1);
+  flat(-LEGX - 0.05, LEGX + 0.05, LZN - 0.8, ZN + 0.05, GT + H);
+  flat(-LEGX - 0.05, LEGX + 0.05, ZS - 0.05, 0, GT + 2 * H);
+  flat(-LEGX - 0.05, LEGX + 0.05, LZN - 0.8, ZN + 0.05, GT + 3 * H);
+  flat(-0.75, 2.5, LZN - 0.8, 0.4, TD);
+  flat(-2.5, -0.75, LZN - 0.8, ZN, TD);
+  flat(-2.5, -0.75, ZS - 0.05, 0.4, TD);
+  world(d, tx, tz, (m) => {
+    const gd = (x0: number, y0: number, z0: number, x1: number, y1: number, z1: number): void => guard(d, m, wAt(x0, y0, z0), wAt(x1, y1, z1));
+    for (const fl of flights) for (const sx of [-1, 1]) gd(fl.x + sx * 0.78, fl.ya, fl.za, fl.x + sx * 0.78, fl.yb, fl.zb);
+    for (const L of [1, 3]) {
+      const y = GT + L * H;
+      gd(-LEGX, y, LZN - 0.78, LEGX, y, LZN - 0.78);
+      for (const sx of [-1, 1]) gd(sx * LEGX, y, LZN - 0.78, sx * LEGX, y, ZN);
+      gd(-0.74, y, ZN, 0.74, y, ZN);
+    }
+    {
+      const y = GT + 2 * H;
+      gd(-LEGX, y, -0.02, LEGX, y, -0.02);
+      for (const sx of [-1, 1]) gd(sx * LEGX, y, ZS, sx * LEGX, y, -0.02);
+      gd(-0.74, y, ZS, 0.74, y, ZS);
+    }
+    gd(-2.48, TD, LZN - 0.78, 2.48, TD, LZN - 0.78);
+    for (const sx of [-1, 1]) {
+      gd(sx * 2.48, TD, LZN - 0.78, sx * 2.48, TD, 0.38);
+      gd(sx * 2.48, TD, 0.38, sx * 0.9, TD, 0.38);
+    }
+    gd(-0.75, TD, ZN, -0.75, TD, ZS);
+    gd(-2.48, TD, ZN, -0.75, TD, ZN);
+    // a chain across the gallows mouth
+    const a = wAt(-0.9, TD + 1.0, 0.38);
+    const b = wAt(0.9, TD + 1.0, 0.38);
+    line(m, sagPts(a, b, 0.14, 6), 0.022, IRON, 4, 0.5);
+    slab(d, [a[0], a[1] + 0.1, a[2]], [b[0], b[1] + 0.1, b[2]], 0.05, 1.25, 0.02);
+  });
+  d.solid(tx, tz, f.yaw, Y0, 1.45, TD + 0.4, -3.4, 0.6, 0.4, 0.45);
+  d.solid(tx, tz, f.yaw, Y0, 0, ANCH[1], ANCH[2], 1.1, 0.6, 1.0);
+  for (const sx of [-1, 1]) d.solid(tx, tz, f.yaw, Y0, sx * 3.8, gAt(sx * 3.8, -12.6) + 0.2, -12.6, 0.7, 0.35, 0.5);
+  d.solid(tx, tz, f.yaw, Y0, -3.15, gAt(-3.15, -2) + 0.5, -2, 0.45, 0.5, 0.9);
+  {
+    const [cx, cz] = loc(f, -2.4, LEN + 0.6);
+    d.post(cx, g.heightAt(cx, cz), cz, 0.4, 0.9);
+  }
+  const kn = loc(f, 0, -5);
+  keep.push({ x: kn[0], z: kn[1], r: 0, hx: 5, hz: 10.5, yaw: f.yaw });
+  const kl = loc(f, 0, 3);
+  keep.push({ x: kl[0], z: kl[1], r: 3.2 });
+  const ks = loc(f, 0, LEN + 1);
+  keep.push({ x: ks[0], z: ks[1], r: 3.4 });
+}
+
 // ====================================================================== entry
 
 /** The pieces, by name, for offline checks. */
@@ -1725,6 +2220,7 @@ export const PIECES: Record<string, (d: Dresser, keep: KeepOut[]) => void> = {
   gulch: gulchBridge,
   hillStair,
   telegraphLine,
+  longrope,
 };
 
 export function buildCrossings(d: Dresser, keep: KeepOut[]): void {

@@ -67,6 +67,8 @@ export const ROADS: Road[] = [
     ],
     width: 6,
   },
+  // the footpath off the rim road to the Longrope tower
+  { id: 'longrope_path', pts: [[371, 52.5], [372, 62], [373.6, 70], [376.6, 79.5]], width: 2.6, wear: 0.6 },
   // the lineman's path from the road to the foot of the hill stair
   { id: 'hill_stair_path', pts: [[97, 65], [94.6, 61.5], [93.9, 58.6]], width: 2.4, wear: 0.6 },
   // the lane off the draw road into Hester Pruitt's yard
@@ -138,6 +140,9 @@ export const PADS_WORN: { x: number; z: number; r: number; wear: number }[] = [
   // the Pruitt yard, and the firing line at her bottle fence
   { x: 146.5, z: 69.5, r: 9, wear: 0.42 },
   { x: 150, z: 80, r: 5.5, wear: 0.36 },
+  // the Longrope's two heads
+  { x: 375.5, z: 77, r: 7, wear: 0.4 },
+  { x: 437.6, z: 228.5, r: 4.5, wear: 0.4 },
   // the Lazy K yard, and the ground round the Rim Race arch
   { x: 438, z: 244, r: 26, wear: 0.45 },
   { x: 412, z: 263, r: 9, wear: 0.4 },
