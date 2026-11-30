@@ -19,6 +19,7 @@ import { Mobs } from './mobs/mobs';
 import { Pickups } from './pickups';
 import { Vfx } from './vfx';
 import { Player } from './player';
+import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, loadOrNew, newGame } from './rules';
 
 /** Anything that wants a tick. */
@@ -39,6 +40,8 @@ export class Game {
   combat!: Combat;
   sound!: AudioBridge;
   pickups!: Pickups;
+  /** Quests, NPCs, talking, menus, map, discovery, saving. */
+  rpg!: Rpg;
   /** Level, health, bags, quests: everything that is saved. */
   state!: PlayerState;
   /** Game clock (seconds), stops while paused. */
@@ -50,8 +53,12 @@ export class Game {
   slowmo = 1;
   private slowmoHold = 0;
   readonly systems: System[] = [];
+  /** Ticked every frame with real time, also while paused (menus, minimap). */
+  readonly uiSystems: System[] = [];
   private last = 0;
   frames = 0;
+  /** Debug: a fixed camera for looking at the world (?fly=x,y,z,yawDeg,pitchDeg[,fov]). */
+  fly: number[] | null = null;
   /** Smoothed CPU ms per frame, for the adaptive resolution. */
   ms = 0;
 
@@ -92,6 +99,16 @@ export class Game {
       sz = p[2]!;
       yaw = ((p[3] ?? 0) * Math.PI) / 180;
     }
+    const fly = q.get('fly');
+    if (fly) {
+      g.fly = fly.split(',').map(Number);
+      ui.style.display = 'none';
+      if (!at) {
+        sx = g.fly[0]!;
+        sz = g.fly[2]!;
+        sy = g.terrain.heightAt(sx, sz) + 0.5;
+      }
+    }
     g.player.teleport(sx, sy, sz, yaw);
     g.cam.yaw = yaw;
 
@@ -121,6 +138,9 @@ export class Game {
     g.systems.push(g.combat, g.mobs, g.pickups);
     g.sound = new AudioBridge(g);
     g.systems.push(g.sound);
+    g.rpg = new Rpg(g);
+    g.systems.push(g.rpg);
+    g.uiSystems.push(g.rpg.ui);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);
@@ -196,9 +216,22 @@ export class Game {
       this.physics.streamTerrain(p.pos);
       this.physics.step();
       this.cam.update(real, p);
+      if (this.fly) {
+        const f = this.fly;
+        const c = this.gfx.camera;
+        const yw = ((f[3] ?? 0) * Math.PI) / 180;
+        const pt = ((f[4] ?? 0) * Math.PI) / 180;
+        c.position.set(f[0]!, f[1]!, f[2]!);
+        c.lookAt(f[0]! + Math.sin(yw) * Math.cos(pt), f[1]! + Math.sin(pt), f[2]! + Math.cos(yw) * Math.cos(pt));
+        if (f[5] && c.fov !== f[5]) {
+          c.fov = f[5];
+          c.updateProjectionMatrix();
+        }
+      }
       this.vfx.update(dt, this.gfx.camera, innerHeight);
       lights.update(dt, this.gfx.camera.position, this.time);
     }
+    for (const s of this.uiSystems) s.update(real);
     this.hud.update(real);
     this.gfx.shadowFocus.copy(this.player.pos);
     this.terrain.cull(this.gfx.camera.position);
