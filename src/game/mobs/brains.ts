@@ -1,0 +1,1383 @@
+// Enemy brains: the decisions behind every mob kind, pure logic over the
+// MobView contract in ./types.ts. All share one skeleton (idle -> notice ->
+// fight -> return home) and differ in how they fight. Windups are the
+// telegraph: basic 0.45-0.8 s, heavy 0.9-1.3 s, so a phone player can read
+// and roll. brainFor(def) hands out a fresh brain per mob.
+import type { EnemyDef } from '../defs';
+import type { Attack, Hazard, MobBrain, MobView } from './types';
+
+type Fight = (m: MobView, dt: number) => void;
+type MeleeAttack = Extract<Attack, { kind: 'melee' }>;
+type IdleStyle = 'wander' | 'still' | 'sentry' | 'fly' | 'burrow';
+
+const IDLE = 'idle';
+const NOTICE = 'notice';
+const RETURN = 'return';
+
+// ------------------------------------------------------------------ small helpers
+
+function clamp(v: number, lo: number, hi: number): number {
+  return v < lo ? lo : v > hi ? hi : v;
+}
+
+function rand(m: MobView, lo: number, hi: number): number {
+  return lo + (hi - lo) * m.rng();
+}
+
+function chance(m: MobView, p: number): boolean {
+  return m.rng() < p;
+}
+
+function pick<T>(m: MobView, list: readonly T[]): T {
+  return list[Math.min(list.length - 1, Math.floor(m.rng() * list.length))];
+}
+
+/** Unit vector from the mob to the player. */
+function toPlayer(m: MobView): [number, number] {
+  const dx = m.player.x - m.x;
+  const dz = m.player.z - m.z;
+  const d = Math.hypot(dx, dz);
+  if (d < 1e-4) return [Math.sin(m.yaw), Math.cos(m.yaw)];
+  return [dx / d, dz / d];
+}
+
+function homeDist(m: MobView): number {
+  return Math.hypot(m.x - m.homeX, m.z - m.homeZ);
+}
+
+function side(m: MobView): number {
+  return m.mem.side === -1 ? -1 : 1;
+}
+
+/** Flip the strafe side now and then, and whenever a wall stops us. */
+function maybeFlip(m: MobView, lo = 1, hi = 2.5): void {
+  const mem = m.mem;
+  if (m.time >= (mem.flip ?? 0) || (m.blocked && m.time >= (mem.bflip ?? 0))) {
+    mem.side = -side(m);
+    mem.flip = m.time + rand(m, lo, hi);
+    mem.bflip = m.time + 0.5;
+  }
+}
+
+function approach(m: MobView, speed: number, weave = 0): void {
+  const [ux, uz] = toPlayer(m);
+  const s = side(m) * weave;
+  m.move(ux - uz * s, uz + ux * s, speed);
+  m.facePlayer();
+}
+
+function retreat(m: MobView, speed: number, weave = 0): void {
+  const [ux, uz] = toPlayer(m);
+  const s = side(m) * weave;
+  m.move(-ux - uz * s, -uz + ux * s, speed);
+  m.facePlayer();
+}
+
+function strafe(m: MobView, speed: number): void {
+  const [ux, uz] = toPlayer(m);
+  const s = side(m);
+  m.move(-uz * s, ux * s, speed);
+  m.facePlayer();
+}
+
+/** Run away, facing where we run. */
+function flee(m: MobView, speed: number): void {
+  const [ux, uz] = toPlayer(m);
+  m.move(-ux, -uz, speed);
+}
+
+/** Circle the player at radius r: the tangent plus a pull back onto the ring. */
+function orbit(m: MobView, r: number, speed: number, facePlayer = true): void {
+  const [ux, uz] = toPlayer(m);
+  const s = side(m);
+  const err = clamp((m.dist - r) / Math.max(1, r * 0.4), -1, 1);
+  m.move(-uz * s + ux * err * 1.5, ux * s + uz * err * 1.5, speed);
+  if (facePlayer) m.facePlayer();
+}
+
+/** Keep between lo and hi metres with line of sight; strafe when in band. */
+function holdRange(m: MobView, lo: number, hi: number, speed: number, strafeSpeed: number): void {
+  maybeFlip(m);
+  if (!m.los || m.dist > hi) approach(m, speed, 0.3);
+  // never back out past the leash; sidestep instead
+  else if (m.dist < lo && homeDist(m) < m.def.leash * 0.75) retreat(m, speed * 0.85, 0.4);
+  else if (strafeSpeed > 0) strafe(m, strafeSpeed);
+  else m.facePlayer();
+}
+
+/** Free to start an attack (cooldown elapsed, not tied up, target alive). */
+function ready(m: MobView): boolean {
+  return !m.busy && !m.staggered && !m.player.dead && m.time >= (m.mem.cd ?? 0);
+}
+
+/** Start an attack and roll the next cooldown off def.attackEvery. */
+function fire(m: MobView, a: Attack, cdScale = 1): boolean {
+  if (m.busy || m.staggered || m.player.dead) return false;
+  if (!m.attack(a)) return false;
+  m.mem.cd = m.time + m.def.attackEvery * cdScale * rand(m, 0.95, 1.25);
+  m.mem.atk = (m.mem.atk ?? 0) + 1;
+  return true;
+}
+
+/** A combo follow-up: no new cooldown. */
+function follow(m: MobView, a: Attack): boolean {
+  if (m.busy || m.staggered || m.player.dead) return false;
+  return m.attack(a);
+}
+
+function say(m: MobView, lines: readonly string[], p = 1, gap = 5): void {
+  if (!lines.length || m.time < (m.mem.barkAt ?? 0) || !chance(m, p)) return;
+  m.bark(pick(m, lines));
+  m.mem.barkAt = m.time + gap;
+}
+
+function swing(anim: string, windup: number, recover: number, reach: number, arc: number, mult: number, extra: Partial<MeleeAttack> = {}): MeleeAttack {
+  return { kind: 'melee', anim, windup, recover, reach, arc, mult, ...extra };
+}
+
+interface Move {
+  a: Attack;
+  w: number;
+  /** Start only from at least / at most this far. */
+  min?: number;
+  max: number;
+}
+
+function choose(m: MobView, moves: readonly Move[]): Attack | null {
+  const ok = moves.filter((mv) => m.dist <= mv.max && m.dist >= (mv.min ?? 0));
+  if (!ok.length) return null;
+  let total = 0;
+  for (const mv of ok) total += mv.w;
+  let r = m.rng() * total;
+  for (const mv of ok) {
+    r -= mv.w;
+    if (r <= 0) return mv.a;
+  }
+  return ok[ok.length - 1].a;
+}
+
+/** Phase by health: 1 + how many thresholds hpFrac has dropped below. Fires each step once. */
+function bossPhase(m: MobView, at: readonly number[], lines: readonly string[], onPhase?: (m: MobView, p: number) => void): number {
+  let p = 1;
+  for (const t of at) if (m.hpFrac < t) p++;
+  const cur = m.mem.phase ?? 0;
+  for (let n = cur + 1; n <= p; n++) {
+    m.mem.phase = n;
+    m.script('boss:phase', n);
+    if (lines[n - 1]) m.bark(lines[n - 1]);
+    m.mem.barkAt = m.time + 4;
+    onPhase?.(m, n);
+  }
+  return Math.max(cur, p);
+}
+
+function ring(m: MobView, cx: number, cz: number, r: number, n: number, h: Omit<Hazard, 'x' | 'z'>, delayStep = 0): void {
+  const a0 = m.rng() * Math.PI * 2;
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2;
+    m.hazard({ ...h, x: cx + Math.sin(a) * r, z: cz + Math.cos(a) * r, delay: h.delay + delayStep * i });
+  }
+}
+
+/** Scatter n hazards within r of the player (the first right on them). */
+function scatter(m: MobView, r: number, n: number, h: Omit<Hazard, 'x' | 'z'>, delayStep = 0.15): void {
+  for (let i = 0; i < n; i++) {
+    const a = m.rng() * Math.PI * 2;
+    const d = i === 0 ? 0 : rand(m, r * 0.35, r);
+    m.hazard({ ...h, x: m.player.x + Math.sin(a) * d, z: m.player.z + Math.cos(a) * d, delay: h.delay + delayStep * i });
+  }
+}
+
+const rare = (d: EnemyDef): boolean => !!d.rareOf || !!d.elite;
+
+// ------------------------------------------------------------------ the shared skeleton
+
+interface Spec {
+  fight: Fight;
+  /** First fight state. */
+  start: string;
+  idle: IdleStyle;
+  /** Spotting barks. */
+  barks: readonly string[];
+  /** Flyers: altitude to hold. */
+  alt?: number;
+  /** Bark once on notice (the snake's rattle). */
+  warn?: string;
+  setup?: (m: MobView) => void;
+  /** Entering the fight (after setState(start)). */
+  onFight?: (m: MobView) => void;
+  onReturn?: (m: MobView) => void;
+}
+
+const KEEP = new Set(['ready', 'off', 'alt']);
+
+class Core implements MobBrain {
+  constructor(private readonly s: Spec) {}
+
+  init(m: MobView): void {
+    this.setup(m);
+  }
+
+  think(m: MobView, dt: number): void {
+    if (m.mem.ready !== 1) this.setup(m);
+    switch (m.state) {
+      case IDLE:
+      case NOTICE:
+        if (m.state === IDLE) this.idle(m);
+        else this.notice(m);
+        // spotted this frame: start fighting at once
+        if (m.state !== IDLE && m.state !== NOTICE) this.s.fight(m, dt);
+        return;
+      case RETURN:
+        this.goHome(m);
+        return;
+      default:
+        if (this.shouldLeash(m)) {
+          startReturn(m, this.s);
+          return;
+        }
+        if (m.los) m.mem.seen = m.time;
+        this.s.fight(m, dt);
+    }
+  }
+
+  private setup(m: MobView): void {
+    m.mem.ready = 1;
+    m.mem.off = m.rng();
+    m.mem.side = chance(m, 0.5) ? 1 : -1;
+    m.setState(IDLE);
+    this.s.setup?.(m);
+  }
+
+  private idle(m: MobView): void {
+    this.idleMove(m);
+    if (m.player.dead) return;
+    if (m.hurt > 0) {
+      m.alert(rand(m, 12, 16));
+      this.enterFight(m);
+    } else if (m.alerted) {
+      this.beginNotice(m, false);
+    } else if (m.los && m.dist <= m.def.sight) {
+      this.beginNotice(m, true);
+    }
+  }
+
+  private idleMove(m: MobView): void {
+    const mem = m.mem;
+    const sp = m.def.speed;
+    switch (this.s.idle) {
+      case 'still':
+        return;
+      case 'burrow':
+        if (!m.burrowed && !m.busy) m.burrow(true);
+        return;
+      case 'sentry':
+        if (homeDist(m) > 1) m.moveTo(m.homeX, m.homeZ, sp * 0.4, 0.8);
+        else faceHome(m);
+        return;
+      case 'fly': {
+        m.setAltitude(mem.alt || this.s.alt || 7);
+        const dx = m.x - m.homeX;
+        const dz = m.z - m.homeZ;
+        const d = Math.hypot(dx, dz) || 1;
+        const err = clamp((d - 5) / 3, -1, 1);
+        m.move(-dz / d - (dx / d) * err, dx / d - (dz / d) * err, sp * 0.35);
+        return;
+      }
+      case 'wander':
+        if (m.time >= (mem.wt ?? 0)) {
+          const a = m.rng() * Math.PI * 2;
+          const r = rand(m, 1, 4);
+          mem.wx = m.homeX + Math.sin(a) * r;
+          mem.wz = m.homeZ + Math.cos(a) * r;
+          mem.wt = m.time + rand(m, 4, 8);
+          mem.wgo = chance(m, 0.6) ? 1 : 0;
+        }
+        if (mem.wgo === 1) {
+          if (m.moveTo(mem.wx, mem.wz, sp * 0.3, 0.4) || m.blocked) mem.wgo = 0;
+        }
+        return;
+    }
+  }
+
+  private beginNotice(m: MobView, spotted: boolean): void {
+    m.mem.nd = rand(m, 0.3, 0.6);
+    m.mem.spot = spotted ? 1 : 0;
+    m.setState(NOTICE);
+    if (this.s.warn && m.mem.warned !== 1) {
+      m.bark(this.s.warn);
+      m.mem.warned = 1;
+      m.mem.barkAt = m.time + 3;
+    } else if (spotted) {
+      say(m, this.s.barks, 0.4);
+    }
+  }
+
+  private notice(m: MobView): void {
+    if (m.player.dead) {
+      m.setState(IDLE);
+      return;
+    }
+    m.facePlayer();
+    if (this.s.idle === 'fly') m.setAltitude(m.mem.alt || this.s.alt || 7);
+    if (m.hurt > 0 || m.stateTime >= m.mem.nd) {
+      if (m.mem.spot === 1 || m.hurt > 0) m.alert(rand(m, 12, 16));
+      this.enterFight(m);
+    }
+  }
+
+  private enterFight(m: MobView): void {
+    const mem = m.mem;
+    m.setAggro(true);
+    // stagger first swings across a group with the per-mob offset
+    mem.cd = m.time + 0.2 + (mem.off * 0.7 + m.rng() * 0.3) * m.def.attackEvery;
+    mem.seen = m.time;
+    mem.flip = m.time + rand(m, 1, 2.5);
+    m.setState(this.s.start);
+    this.s.onFight?.(m);
+  }
+
+  private shouldLeash(m: MobView): boolean {
+    if (m.player.dead) return true;
+    if (homeDist(m) > m.def.leash) return true;
+    // lost them: no sight for a long while and out of range
+    return m.time - (m.mem.seen ?? m.time) > 12 && m.dist > m.def.sight;
+  }
+
+  private goHome(m: MobView): void {
+    if (this.s.idle === 'fly') m.setAltitude(m.mem.alt || this.s.alt || 7);
+    const arrived = m.moveTo(m.homeX, m.homeZ, m.def.speed * 1.35, 0.8);
+    if (!arrived && m.stateTime < 25) return;
+    m.heal(1);
+    m.setInvulnerable(false);
+    m.setAggro(false);
+    faceHome(m);
+    for (const k of Object.keys(m.mem)) if (!KEEP.has(k)) delete m.mem[k];
+    m.mem.side = chance(m, 0.5) ? 1 : -1;
+    m.setState(IDLE);
+  }
+}
+
+function faceHome(m: MobView): void {
+  m.face(m.homeX + Math.sin(m.homeYaw) * 5, m.homeZ + Math.cos(m.homeYaw) * 5);
+}
+
+function startReturn(m: MobView, s: Spec): void {
+  m.setInvulnerable(true);
+  if (m.def.rig === 'humanoid' && !m.player.dead) say(m, RETURN_LINES, 0.5, 0);
+  m.setState(RETURN);
+  s.onReturn?.(m);
+}
+
+// ------------------------------------------------------------------ barks
+
+const HUMAN_LINES = ["There!", "Get 'im!", "Fresh meat!", "You lost, stranger?", "Over here, boys!", "Draw!"];
+const TIN_LINES = ["Tin Hand! Up and at 'em!", "Crowe pays double for this one.", "Sheriff's dog!", ...HUMAN_LINES];
+const RETURN_LINES = ["Ain't worth it.", "Back to camp.", "Next time, drifter."];
+
+// ------------------------------------------------------------------ melee
+
+function meleeMoves(d: EnemyDef): Move[] {
+  const r = d.range;
+  switch (d.weapon) {
+    case 'knife':
+      return [
+        { a: swing('slash', 0.45, 0.35, r, 100, 0.7), w: 3, max: r + 0.2 },
+        { a: swing('stab', 0.55, 0.55, r, 40, 1.0, { lunge: 2.2 }), w: 2, min: r * 0.6, max: r + 2.2 },
+      ];
+    case 'sabre':
+      return [
+        { a: swing('slash', 0.55, 0.45, r, 150, 1.0), w: 3, max: r + 0.2 },
+        { a: swing('stab', 0.6, 0.55, r, 40, 1.1, { lunge: 2 }), w: 2, min: r * 0.6, max: r + 2 },
+        { a: swing('heavy', 0.95, 0.75, r, 90, 1.6, { knockback: 4 }), w: 1, max: r + 0.2 },
+      ];
+    case 'pick':
+      return [
+        { a: swing('stab', 0.5, 0.4, r, 50, 0.8), w: 2, max: r + 0.2 },
+        { a: swing('slash', 0.65, 0.5, r, 110, 1.0), w: 2, max: r + 0.2 },
+        { a: swing('heavy', 1.0, 0.85, r, 60, 1.7, { knockback: 4, lunge: 0.8 }), w: 1.5, max: r + 0.8 },
+      ];
+    case 'hatchet':
+      return [
+        { a: swing('slash', 0.45, 0.35, r, 100, 0.7), w: 3, max: r + 0.2 },
+        { a: swing('heavy', 0.6, 0.5, r, 60, 1.1, { lunge: 1.8 }), w: 2, min: r * 0.5, max: r + 1.8 },
+        { a: swing('whirl', 0.75, 0.6, r * 1.1, 360, 1.0), w: 1, max: r * 1.1 },
+      ];
+    case 'maul':
+      return [
+        { a: swing('slash', 0.8, 0.6, r, 140, 1.0, { armored: true }), w: 2, max: r + 0.2 },
+        { a: swing('heavy', 1.1, 0.9, r, 60, 1.7, { knockback: 6, armored: true, lunge: 0.6 }), w: 2, max: r + 0.6 },
+        { a: { kind: 'aoe', anim: 'slam', windup: 1.25, recover: 1.0, radius: r + 0.8, mult: 1.5, at: 'self', knockback: 7, armored: true }, w: 1, max: r + 0.4 },
+      ];
+    default:
+      return [
+        { a: swing('slash', 0.5, 0.4, r, 90, 0.9), w: 3, max: r + 0.2 },
+        { a: swing('heavy', 0.95, 0.75, r, 70, 1.5, { knockback: 3 }), w: 1, max: r + 0.2 },
+      ];
+  }
+}
+
+function meleeFight(moves: Move[]): Fight {
+  return (m) => {
+    const mem = m.mem;
+    const r = m.def.range;
+    const sp = m.def.speed;
+    if (m.attackEnded) {
+      if (chance(m, 0.35)) {
+        m.setState('backstep');
+        mem.bt = rand(m, 0.3, 0.55);
+      } else if (m.allies >= 2 && chance(m, 0.35)) {
+        m.setState('circle');
+        mem.ct = rand(m, 1, 2);
+      }
+    }
+    if (m.busy || m.staggered) return;
+    switch (m.state) {
+      case 'circle':
+        maybeFlip(m, 1.5, 3);
+        orbit(m, r * 1.8, sp * 0.55);
+        if (m.stateTime >= mem.ct) m.setState('close');
+        return;
+      case 'backstep':
+        retreat(m, sp * 0.7);
+        if (m.stateTime >= mem.bt) m.setState('close');
+        return;
+      default: {
+        // in a crowd, now and then hang back before stepping in
+        if (m.allies >= 2 && m.time >= (mem.hang ?? 0) && m.dist < r * 3) {
+          mem.hang = m.time + rand(m, 3, 6);
+          if (chance(m, 0.5)) {
+            m.setState('circle');
+            mem.ct = rand(m, 1, 2);
+            return;
+          }
+        }
+        if (ready(m) && m.los) {
+          const a = choose(m, moves);
+          if (a && fire(m, a)) return;
+        }
+        maybeFlip(m, 1.5, 3);
+        if (m.dist > r * 0.9) approach(m, sp, m.dist < r * 3 ? 0.25 : 0);
+        else strafe(m, sp * 0.35);
+      }
+    }
+  };
+}
+
+// ------------------------------------------------------------------ gunner
+
+function gunShot(m: MobView): Attack {
+  switch (m.def.weapon) {
+    case 'lever':
+      return { kind: 'shot', windup: 0.85, recover: 0.6, shots: chance(m, 0.35) ? 2 : 1, interval: 0.55, spread: 2, mult: 1.0 };
+    case 'coachgun':
+      return { kind: 'shot', windup: 0.75, recover: 0.9, shots: rare(m.def) && chance(m, 0.5) ? 2 : 1, interval: 0.4, spread: 9, pellets: 6, mult: 1.6 };
+    case 'buffalo':
+      return { kind: 'shot', windup: 1.2, recover: 0.9, shots: 1, interval: 0, spread: 0.6, mult: 1.9 };
+    case 'revolvers':
+      return { kind: 'shot', windup: 0.6, recover: 0.5, shots: 3, interval: 0.28, spread: 4, mult: 0.7 };
+    default:
+      return { kind: 'shot', windup: 0.65, recover: 0.5, shots: 1, interval: 0, spread: 3, mult: 1.0 };
+  }
+}
+
+const PISTOL_WHIP = swing('slash', 0.5, 0.45, 2.2, 90, 0.8, { knockback: 3 });
+
+/** Point-blank answer for anyone holding a gun: crack them with it. */
+function pistolWhip(m: MobView): boolean {
+  if (m.dist >= 2.5 || !m.los || m.busy || m.staggered || m.time < (m.mem.wcd ?? 0)) return false;
+  if (!follow(m, PISTOL_WHIP)) return false;
+  m.mem.wcd = m.time + 2.2;
+  return true;
+}
+
+const gunnerFight: Fight = (m) => {
+  const mem = m.mem;
+  const w = m.def.weapon;
+  const r = m.def.range;
+  const sp = m.def.speed;
+  const buffalo = w === 'buffalo';
+  const hi = w === 'coachgun' ? Math.min(r * 1.1, 8.5) : r * 1.2;
+  const maxFire = w === 'coachgun' ? 9 : r * 1.3;
+  if (m.attackEnded) {
+    if (m.lastAttack === 'melee') {
+      m.setState('backstep');
+    } else if (buffalo && m.lastAttack === 'shot') {
+      // a marksman never fires twice from the same spot
+      const a = m.rng() * Math.PI * 2;
+      const d = Math.min(6, m.def.leash * 0.5);
+      mem.rx = m.homeX + Math.sin(a) * rand(m, 2, d);
+      mem.rz = m.homeZ + Math.cos(a) * rand(m, 2, d);
+      m.setState('relocate');
+    }
+  }
+  if (m.busy || m.staggered) return;
+  if (pistolWhip(m)) return;
+  switch (m.state) {
+    case 'backstep':
+      retreat(m, sp, 0.3);
+      if (m.stateTime > 0.8) m.setState('hold');
+      return;
+    case 'relocate':
+      if (m.moveTo(mem.rx, mem.rz, sp, 0.7) || m.stateTime > 3 || m.blocked) m.setState('hold');
+      else return;
+      break;
+  }
+  if (ready(m) && m.los && m.dist <= maxFire && m.dist >= 2.5) {
+    if (fire(m, gunShot(m))) return;
+  }
+  holdRange(m, r * 0.4, hi, sp, buffalo ? 0 : sp * 0.55);
+};
+
+// ------------------------------------------------------------------ thrower
+
+const throwerFight: Fight = (m) => {
+  const mem = m.mem;
+  const sp = m.def.speed;
+  if (m.attackEnded && m.lastAttack === 'melee') m.setState('flee');
+  if (m.busy || m.staggered) return;
+  if (m.state === 'flee') {
+    flee(m, sp);
+    if (m.stateTime >= (mem.ft ?? 1.4) || homeDist(m) > m.def.leash * 0.8) m.setState('hold');
+    return;
+  }
+  if (pistolWhip(m)) return;
+  if (m.dist < 7 && m.time >= (mem.fcd ?? 0)) {
+    mem.ft = rand(m, 1.2, 1.8);
+    mem.fcd = m.time + 4;
+    m.setState('flee');
+    return;
+  }
+  if (ready(m) && m.los && m.dist >= 5 && m.dist <= 24) {
+    const multi = rare(m.def) && chance(m, 0.3);
+    const a: Extract<Attack, { kind: 'throw' }> = { kind: 'throw', windup: 0.8, recover: 0.7, fuse: 1.6, radius: 4.5, mult: multi ? 0.8 : 1.0 };
+    if (multi) {
+      a.count = chance(m, 0.5) ? 2 : 3;
+      a.scatter = 3;
+    }
+    if (fire(m, a)) return;
+  }
+  holdRange(m, 12, 20, sp, sp * 0.4);
+};
+
+// ------------------------------------------------------------------ rider
+
+const riderFight: Fight = (m) => {
+  const mem = m.mem;
+  const r = m.def.range;
+  const sp = m.def.speed;
+  if (m.attackEnded && m.lastAttack === 'charge') {
+    mem.side = -side(m);
+    m.setState('gallop');
+  }
+  if (m.state === 'charge') {
+    if (m.busy) return;
+    m.setState('gallop');
+  }
+  if (m.blocked && m.time >= (mem.bflip ?? 0)) {
+    mem.side = -side(m);
+    mem.bflip = m.time + 1;
+  }
+  mem.chargeAt ??= m.time + rand(m, 6, 10);
+  if (m.state === 'peel') {
+    // swing wide to get a run-up, then turn and ride them down
+    const [ux, uz] = toPlayer(m);
+    const s = side(m);
+    m.move(-ux * 0.8 - uz * s, -uz * 0.8 + ux * s, sp);
+    if (m.stateTime >= (mem.pt ?? 1)) {
+      if (!m.busy && !m.staggered && m.los && m.dist >= 8 && !m.player.dead) {
+        const cs = sp * 1.1;
+        const a: Attack = { kind: 'charge', windup: 0.8, recover: 0.9, speed: cs, seconds: clamp((m.dist + 10) / cs, 1, 3), width: 2.2, mult: 1.4, knockback: 8 };
+        if (fire(m, a)) {
+          m.setState('charge');
+          return;
+        }
+      }
+      if (m.stateTime > 3) m.setState('gallop');
+    }
+    return;
+  }
+  // gallop: never stand still, shoot from the saddle
+  orbit(m, r, sp, false);
+  if (m.staggered) return;
+  if (m.time >= mem.chargeAt && !m.busy && m.dist <= r * 1.6) {
+    mem.chargeAt = m.time + rand(m, 9, 14);
+    mem.pt = rand(m, 0.8, 1.2);
+    m.setState('peel');
+    return;
+  }
+  if (ready(m) && m.los && m.dist <= r * 1.5) {
+    fire(m, { kind: 'shot', windup: 0.6, recover: 0.4, shots: 2, interval: 0.45, spread: 3.5, mult: 0.8, mobile: true });
+  }
+};
+
+// ------------------------------------------------------------------ beast
+
+const coyoteFight: Fight = (m) => {
+  const mem = m.mem;
+  const r = m.def.range;
+  const sp = m.def.speed;
+  mem.r ??= rand(m, 5, 7);
+  if (m.attackEnded) {
+    mem.bt = rand(m, 0.6, 1.1);
+    m.setState('backoff');
+  }
+  if (m.busy || m.staggered) return;
+  if (m.state !== 'flee' && mem.fled !== 1 && m.hpFrac < 0.3 && m.allies === 0) {
+    mem.fled = 1;
+    m.setState('flee');
+    say(m, ['*yelp*'], 1, 0);
+  }
+  switch (m.state) {
+    case 'flee':
+      flee(m, sp);
+      if (m.stateTime > 2.5) m.setState('circle');
+      return;
+    case 'backoff':
+      retreat(m, sp * 0.8, 0.5);
+      if (m.stateTime >= mem.bt || m.dist > mem.r) m.setState('circle');
+      return;
+    case 'dart': {
+      if (m.dist <= r + 1.4 && m.los) {
+        if (fire(m, swing('bite', 0.45, 0.45, r, 70, 0.85, { lunge: 1.4 }))) return;
+      } else if (mem.leapy === 1 && m.los && m.dist >= 3.5 && m.dist <= 6) {
+        if (fire(m, { kind: 'leap', windup: 0.5, recover: 0.6, air: 0.45, reach: 1.4, mult: 1.0 })) return;
+      }
+      approach(m, sp);
+      if (m.stateTime > 2.5) m.setState('circle');
+      return;
+    }
+    default:
+      maybeFlip(m, 2, 4);
+      orbit(m, mem.r, sp * 0.6);
+      if (ready(m) && m.los && m.dist < 10) {
+        mem.leapy = chance(m, 0.4) ? 1 : 0;
+        m.setState('dart');
+      }
+  }
+};
+
+const cougarFight: Fight = (m) => {
+  const mem = m.mem;
+  const r = m.def.range;
+  const sp = m.def.speed;
+  if (m.attackEnded) {
+    mem.bt = rand(m, 0.8, 1.3);
+    m.setState('backoff');
+  }
+  if (m.busy || m.staggered) return;
+  if (m.state === 'backoff') {
+    retreat(m, sp * 0.7, 0.6);
+    if (m.stateTime >= mem.bt) m.setState('stalk');
+    return;
+  }
+  if (ready(m) && m.los) {
+    if (m.dist >= 4 && m.dist <= 12) {
+      if (fire(m, { kind: 'leap', windup: 0.8, recover: 0.8, air: 0.7, reach: 1.8, mult: 1.5, knockback: 4 })) return;
+    } else if (m.dist < 4) {
+      if (m.dist <= r + 0.5) {
+        if (fire(m, swing('claw', 0.5, 0.5, r, 90, 0.9, { lunge: 0.8 }))) return;
+      } else {
+        approach(m, sp);
+        return;
+      }
+    }
+  }
+  // stalk: low and slow, closing in, then circle at pouncing distance
+  maybeFlip(m, 2, 4);
+  if (m.dist > 18) approach(m, sp);
+  else if (m.dist > 11) approach(m, sp * 0.45, 0.4);
+  else orbit(m, 8, sp * 0.3);
+};
+
+// ------------------------------------------------------------------ snake
+
+const snakeFight: Fight = (m) => {
+  const r = m.def.range;
+  if (m.attackEnded) m.setState('recoil');
+  if (m.busy || m.staggered) return;
+  if (m.dist > m.def.sight * 1.8) {
+    startReturn(m, SPECS.snake);
+    return;
+  }
+  if (m.state === 'recoil') {
+    retreat(m, m.def.speed * 0.5);
+    if (m.stateTime > 0.4) m.setState('coil');
+    return;
+  }
+  m.facePlayer();
+  if (ready(m) && m.los && m.dist <= r + 1.2) {
+    if (fire(m, swing('bite', 0.45, 0.6, r, 50, 1.0, { lunge: 1.2 }))) return;
+  }
+  if (m.dist > r + 1 && m.dist < m.def.sight * 1.2) approach(m, m.def.speed * 0.6);
+};
+
+// ------------------------------------------------------------------ wyrm
+
+interface WyrmKit {
+  erupt: () => Attack;
+  surface: [number, number];
+  track: [number, number];
+  moves: (m: MobView) => Move[];
+  /** Hooks for bosses: each think on the surface / right after rising. */
+  extra?: (m: MobView) => void;
+  rose?: (m: MobView) => void;
+}
+
+function wyrmKit(d: EnemyDef): WyrmKit {
+  const big = d.scale >= 1.5;
+  return {
+    erupt: () => ({ kind: 'erupt', windup: 1.0, recover: 0.9, radius: clamp(1.6 * d.scale, 1.8, 5), mult: 1.4, knockback: 6 }),
+    surface: [6, 10],
+    track: [1.2, 2.5],
+    moves: (m) => {
+      const r = m.def.range;
+      const list: Move[] = [
+        { a: swing('bite', 0.6, 0.6, r, 80, 1.0, { lunge: 1 }), w: 3, max: r + 0.8 },
+        { a: swing('tail', 0.9, 0.8, r * 1.2, 220, 1.3, { knockback: 5 }), w: 1.5, max: r * 1.2 },
+      ];
+      if (big) {
+        const fan = chance(m, 0.4);
+        list.push({
+          a: { kind: 'spit', windup: 0.8, recover: 0.7, speed: 14, radius: clamp(0.6 * Math.sqrt(d.scale), 0.6, 1.4), mult: 1.1, count: fan ? 3 : 1, fan: fan ? 24 : 0 },
+          w: 2,
+          min: r + 2,
+          max: 22,
+        });
+      }
+      return list;
+    },
+  };
+}
+
+function wyrmFight(k: WyrmKit): Fight {
+  return (m) => {
+    const mem = m.mem;
+    const sp = m.def.speed;
+    switch (m.state) {
+      case 'under': {
+        if (m.busy) return;
+        if (!m.burrowed) {
+          if (m.stateTime < 0.1) m.burrow(true);
+          else if (m.stateTime > 2) surfaced(m, k);
+          return;
+        }
+        m.moveTo(m.player.x, m.player.z, sp * 1.1, 0.5);
+        mem.ut ??= rand(m, k.track[0], k.track[1]);
+        if (m.stateTime >= mem.ut && m.dist < 3.5 && !m.player.dead && m.time >= (mem.cd ?? 0) - 1) {
+          if (m.attack(k.erupt())) {
+            m.mem.cd = m.time + m.def.attackEvery * rand(m, 0.6, 0.9);
+            m.setState('rise');
+            return;
+          }
+        }
+        // cannot reach them (a ledge, a roof): come up anyway so it can be fought
+        if (m.stateTime > 8) {
+          m.burrow(false);
+          surfaced(m, k);
+        }
+        return;
+      }
+      case 'rise':
+        if (!m.busy && m.stateTime > 0.2) {
+          surfaced(m, k);
+          k.rose?.(m);
+        } else if (m.stateTime > 5) {
+          surfaced(m, k);
+        }
+        return;
+      default: {
+        if (m.busy || m.staggered) return;
+        if (m.burrowed) m.burrow(false);
+        if (m.stateTime >= (mem.sd ?? 8)) {
+          m.burrow(true);
+          delete mem.ut;
+          m.setState('under');
+          return;
+        }
+        k.extra?.(m);
+        if (m.busy) return;
+        if (ready(m) && m.los) {
+          const a = choose(m, k.moves(m));
+          if (a && fire(m, a)) return;
+        }
+        maybeFlip(m, 2, 4);
+        if (m.dist > m.def.range * 0.9) approach(m, sp * 0.7, 0.2);
+        else strafe(m, sp * 0.25);
+      }
+    }
+  };
+}
+
+function surfaced(m: MobView, k: WyrmKit): void {
+  m.mem.sd = rand(m, k.surface[0], k.surface[1]);
+  m.setState('surface');
+}
+
+function wyrmOnFight(m: MobView): void {
+  if (m.burrowed) {
+    m.mem.ut = rand(m, 0.6, 1.2);
+    m.setState('under');
+  } else {
+    m.mem.sd = rand(m, 6, 10);
+    m.setState('surface');
+  }
+}
+
+// ------------------------------------------------------------------ flyer
+
+const flyerFight: Fight = (m) => {
+  const mem = m.mem;
+  const bat = m.def.look === 'cave_bat';
+  const sp = m.def.speed;
+  mem.r ??= bat ? rand(m, 4, 6) : rand(m, 8, 10);
+  m.setAltitude(mem.alt || 7);
+  if (m.busy || m.staggered) return;
+  if (bat && m.time >= (mem.jt ?? 0)) {
+    // erratic: new jitter and sometimes a reversal every few tenths
+    mem.jt = m.time + rand(m, 0.3, 0.6);
+    mem.jx = rand(m, -1, 1);
+    mem.jz = rand(m, -1, 1);
+    if (chance(m, 0.25)) mem.side = -side(m);
+    m.setAltitude((mem.alt = rand(m, 3, 4)));
+  }
+  if (ready(m) && m.los && m.dist < mem.r * 1.6) {
+    const a: Attack = bat
+      ? { kind: 'swoop', windup: 0.5, recover: 0.7, speed: 13, reach: 1.4, mult: 0.8 }
+      : { kind: 'swoop', windup: 0.7, recover: 1.0, speed: 16, reach: 1.8, mult: 1.0 };
+    if (fire(m, a)) return;
+  }
+  if (bat) {
+    const [ux, uz] = toPlayer(m);
+    const s = side(m);
+    const err = clamp((m.dist - mem.r) / 2, -1, 1);
+    m.move(-uz * s + ux * err + (mem.jx ?? 0), ux * s + uz * err + (mem.jz ?? 0), sp * 0.7);
+  } else {
+    orbit(m, mem.r, sp * 0.6, false);
+  }
+};
+
+// ------------------------------------------------------------------ crawler
+
+const crawlerFight: Fight = (m) => {
+  const mem = m.mem;
+  const r = m.def.range;
+  const sp = m.def.speed;
+  if (m.attackEnded && m.lastAttack === 'melee' && mem.combo === 1) {
+    mem.combo = 0;
+    if (m.dist <= r + 0.6 && follow(m, swing('claw', 0.45, 0.4, r, 90, 0.7))) return;
+  }
+  if (m.busy || m.staggered) return;
+  if (ready(m) && m.los) {
+    if (m.dist <= r + 0.3) {
+      if (chance(m, 0.3)) {
+        if (fire(m, swing('sting', 1.05, 0.8, r * 1.4, 40, 1.6))) return;
+      } else if (fire(m, swing('claw', 0.45, 0.25, r, 90, 0.7))) {
+        mem.combo = 1;
+        return;
+      }
+    } else if (m.dist >= 3.5 && m.dist <= 7 && chance(m, 0.5)) {
+      if (fire(m, { kind: 'leap', windup: 0.55, recover: 0.6, air: 0.45, reach: 1.5, mult: 0.9 })) return;
+    }
+  }
+  // skitter sideways in bursts with short freezes between
+  if (m.state === 'pause') {
+    m.facePlayer();
+    if (m.stateTime >= (mem.pt ?? 0.3)) {
+      mem.side = chance(m, 0.5) ? 1 : -1;
+      mem.bt = rand(m, 0.4, 0.7);
+      m.setState('skitter');
+    }
+    return;
+  }
+  const [ux, uz] = toPlayer(m);
+  const s = side(m);
+  const fwd = m.dist > r * 1.5 ? 1 : m.dist < r * 0.8 ? -0.3 : 0.15;
+  m.move(ux * fwd - uz * s, uz * fwd + ux * s, sp * 1.2);
+  m.facePlayer();
+  if (m.blocked) mem.side = -s;
+  if (m.stateTime >= (mem.bt ?? 0.5)) {
+    mem.pt = m.dist > r * 4 ? 0.05 : rand(m, 0.2, 0.4);
+    m.setState('pause');
+  }
+};
+
+// ------------------------------------------------------------------ specs per brain kind
+
+function crowdLines(d: EnemyDef): readonly string[] {
+  return d.title && /Tin|Crowe/.test(d.title) ? TIN_LINES : HUMAN_LINES;
+}
+
+const SPECS = {
+  snake: { fight: snakeFight, start: 'coil', idle: 'still', barks: [], warn: '*rattle*' } as Spec,
+};
+
+function specFor(d: EnemyDef): Spec {
+  switch (d.brain) {
+    case 'melee':
+      return { fight: meleeFight(meleeMoves(d)), start: 'close', idle: 'wander', barks: crowdLines(d) };
+    case 'gunner':
+      return { fight: gunnerFight, start: 'hold', idle: d.weapon === 'buffalo' ? 'sentry' : 'wander', barks: crowdLines(d) };
+    case 'thrower':
+      return { fight: throwerFight, start: 'hold', idle: 'wander', barks: [...crowdLines(d), 'Fire in the hole!'] };
+    case 'rider':
+      return { fight: riderFight, start: 'gallop', idle: 'wander', barks: [...crowdLines(d), 'Ride \'em down!'] };
+    case 'beast':
+      return d.look === 'cougar'
+        ? { fight: cougarFight, start: 'stalk', idle: 'wander', barks: ['*hiss*', '*low growl*'] }
+        : { fight: coyoteFight, start: 'circle', idle: 'wander', barks: ['*snarl*', '*yip yip*'] };
+    case 'snake':
+      return SPECS.snake;
+    case 'wyrm':
+      return {
+        fight: wyrmFight(wyrmKit(d)),
+        start: 'under',
+        idle: 'burrow',
+        barks: ['*rumble*'],
+        setup: (m) => m.burrow(true),
+        onFight: wyrmOnFight,
+        onReturn: (m) => {
+          if (!m.busy) m.burrow(true);
+        },
+      };
+    case 'flyer': {
+      const bat = d.look === 'cave_bat';
+      return {
+        fight: flyerFight,
+        start: 'circle',
+        idle: 'fly',
+        barks: bat ? ['*screech*'] : ['*caw*'],
+        setup: (m) => {
+          m.mem.alt = bat ? rand(m, 3, 4) : rand(m, 6, 9);
+          m.setAltitude(m.mem.alt);
+        },
+      };
+    }
+    case 'crawler':
+      return { fight: crawlerFight, start: 'skitter', idle: 'wander', barks: ['*click-click*'] };
+    case 'boss':
+      return bossSpec(d);
+  }
+}
+
+// ------------------------------------------------------------------ bosses
+
+const DEACON_LINES = ['Kneel, sinner, and be counted.', 'The bell calls my flock home!', 'Ashes to ashes, drifter!'];
+const DEACON_SERMON = [
+  'The silver hungers, and the Lord provides.',
+  'Every bell tolls for somebody.',
+  'Repent, and I will make it quick.',
+  'Blessed are the meek. You ain\'t meek.',
+];
+
+const deaconFight: Fight = (m) => {
+  const mem = m.mem;
+  const ph = bossPhase(m, [0.66, 0.33], DEACON_LINES, (m, p) => {
+    if (p < 2) return;
+    // the bell tolls and the flock answers
+    const n = p === 2 ? 2 : 3;
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + m.rng();
+      m.spawn('acolyte', m.x + Math.sin(a) * 4, m.z + Math.cos(a) * 4);
+    }
+    mem.bellAt = m.time + 1.5;
+  });
+  mem.bellAt ??= m.time + 6;
+  mem.sermon ??= m.time + rand(m, 8, 12);
+  if (m.time >= mem.sermon) {
+    mem.sermon = m.time + rand(m, 9, 15);
+    say(m, DEACON_SERMON, 1, 3);
+  }
+  if (m.attackEnded) maybeFlip(m, 0, 0);
+  if (m.busy || m.staggered) return;
+  if (m.time >= mem.bellAt) {
+    // the toll rippling out from where he stands
+    mem.bellAt = m.time + (ph >= 3 ? 8 : 12);
+    say(m, ['*BONG*'], 1, 0);
+    for (let k = 1; k <= 3; k++) {
+      ring(m, m.x, m.z, 4 * k, 4 + 3 * k, { kind: 'bell', radius: 1.7, delay: 1.0 + 0.55 * k, mult: 0.9, knockback: 3 });
+    }
+  }
+  if (ready(m) && m.los && m.dist <= 26) {
+    const every = ph >= 2 ? 2 : 3;
+    const fan = (mem.atk ?? 0) % every === every - 1;
+    const a: Attack = fan
+      ? { kind: 'shot', windup: 0.9, recover: 0.9, shots: 6, interval: 0.14, spread: 10, mult: 0.65 }
+      : { kind: 'shot', windup: 0.6, recover: 0.45, shots: 3, interval: 0.28, spread: 4, mult: 0.75 };
+    if (fire(m, a)) return;
+  }
+  if (pistolWhip(m)) return;
+  holdRange(m, 9, 18, m.def.speed, m.def.speed * 0.5);
+};
+
+const BESS_LINES = ['Off my footplate!', 'Feel that? Ninety pounds of steam!', 'Now you done made me MAD!'];
+
+const bessFight: Fight = (m) => {
+  const mem = m.mem;
+  const ph = bossPhase(m, [0.6, 0.3], BESS_LINES);
+  const e = ph >= 3 ? 0.8 : 1;
+  const sp = m.def.speed * (ph >= 3 ? 1.25 : 1);
+  mem.steamAt ??= m.time + 6;
+  if (m.busy || m.staggered) return;
+  if (m.time >= mem.steamAt) {
+    // vents bursting in a line down the deck toward them
+    mem.steamAt = m.time + (ph >= 3 ? 5 : ph >= 2 ? 7 : 9);
+    const [ux, uz] = toPlayer(m);
+    for (let i = 0; i < 3; i++) {
+      const d = 1.5 + 2.5 * i;
+      m.hazard({ kind: 'steam', x: m.x + ux * d, z: m.z + uz * d, radius: 1.4, delay: 1.0 + 0.2 * i, mult: 0.5, linger: 2.5 });
+    }
+    if (ph >= 3) m.hazard({ kind: 'steam', x: m.player.x, z: m.player.z, radius: 1.4, delay: 1.2, mult: 0.5, linger: 2 });
+  }
+  if (ready(m) && m.los) {
+    const r = m.def.range;
+    const a = choose(m, [
+      { a: swing('heavy', 1.0 * e, 0.8, r + 0.2, 120, 1.6, { knockback: 5 }), w: 2, max: r + 0.4 },
+      { a: swing('slash', Math.max(0.45, 0.6 * e), 0.5, r, 90, 1.0), w: 2, max: r + 0.2 },
+      { a: { kind: 'aoe', anim: 'slam', windup: 1.2 * e, recover: 1.0, radius: 3.8, mult: 1.8, at: 'self', knockback: 7, armored: true }, w: ph >= 2 ? 2 : 1, max: 3.6 },
+      { a: { kind: 'spit', windup: Math.max(0.6, 0.8 * e), recover: 0.7, speed: 10, radius: 1.1, mult: 1.1, count: ph >= 2 ? 5 : 3, fan: 40, arc: true }, w: 3, min: 4, max: 16 },
+    ]);
+    if (a && fire(m, a, ph >= 3 ? 0.7 : 1)) return;
+  }
+  maybeFlip(m, 1.5, 3);
+  if (m.dist > m.def.range * 0.9) approach(m, sp, 0.15);
+  else strafe(m, sp * 0.3);
+};
+
+const HOBB_LINES = ['Y\'all come to the wrong house.', 'Junior! Bring the big sticks!', 'Light \'em ALL!'];
+
+const hobbFight: Fight = (m) => {
+  const mem = m.mem;
+  const ph = bossPhase(m, [0.66, 0.33], HOBB_LINES, (m, p) => {
+    if (p === 2 && mem.spawned !== 1) {
+      mem.spawned = 1;
+      m.spawn('tin_dynamiter', m.x + rand(m, -3, 3), m.z + rand(m, -3, 3));
+    }
+  });
+  const sp = m.def.speed;
+  if (m.attackEnded && m.lastAttack === 'melee') m.setState('flee');
+  if (m.busy || m.staggered) return;
+  if (m.state === 'flee') {
+    flee(m, sp * 1.1);
+    if (m.stateTime > 1.5 || homeDist(m) > m.def.leash * 0.8) m.setState('fight');
+    return;
+  }
+  if (pistolWhip(m)) return;
+  if (m.dist < 7 && m.time >= (mem.fcd ?? 0)) {
+    mem.fcd = m.time + 3.5;
+    m.setState('flee');
+    return;
+  }
+  if (ready(m) && m.los && m.dist >= 5 && m.dist <= 26) {
+    if ((mem.atk ?? 0) % 3 === 2) {
+      // powder kegs rolled out around them
+      say(m, ['Mind the powder, sugar!', 'Kegs!'], 1, 2);
+      ring(m, m.player.x, m.player.z, rand(m, 3, 4.5), 3 + ph, { kind: 'blast', radius: 2.6, delay: 1.8, mult: 1.5, knockback: 6 }, 0.3);
+      if (ph >= 3) m.hazard({ kind: 'blast', x: m.player.x, z: m.player.z, radius: 2.4, delay: 2.4, mult: 1.5, knockback: 6 });
+      mem.atk = (mem.atk ?? 0) + 1;
+      mem.cd = m.time + m.def.attackEvery * 0.8;
+      return;
+    }
+    const a: Attack = { kind: 'throw', windup: 0.9, recover: 0.8, fuse: 1.6, radius: 4, mult: 1.1, count: ph + 1 + (chance(m, 0.5) ? 1 : 0), scatter: 3.5 };
+    if (fire(m, a, ph >= 3 ? 0.8 : 1)) return;
+  }
+  holdRange(m, 12, 20, sp, sp * 0.45);
+};
+
+const CROWE_LINES = ['You walked a long way to die in my mine.', 'Vent the boilers!', 'The Lode is MINE!'];
+
+const croweFight: Fight = (m) => {
+  const mem = m.mem;
+  const ph = bossPhase(m, [0.65, 0.35], CROWE_LINES);
+  const e = ph >= 3 ? 0.8 : 1;
+  const sp = m.def.speed * (ph >= 3 ? 1.2 : 0.85);
+  const r = m.def.range;
+  mem.chargeAt ??= m.time + rand(m, 5, 8);
+  mem.ventAt ??= m.time + 4;
+  mem.rockAt ??= m.time + 3;
+  if (m.attackEnded && m.lastAttack === 'melee' && (mem.combo ?? 0) > 0) {
+    mem.combo--;
+    if (m.dist <= r + 1 && follow(m, swing('slash', Math.max(0.9, 1.0 * e), 0.9, r + 0.2, 180, 1.4, { armored: true }))) return;
+  }
+  if (m.busy || m.staggered) return;
+  if (ph >= 2 && m.time >= mem.ventAt) {
+    mem.ventAt = m.time + 8;
+    ring(m, m.x, m.z, 3.5, 4, { kind: 'steam', radius: 1.6, delay: 1.0, mult: 0.6, linger: 2 });
+    m.hazard({ kind: 'steam', x: m.player.x, z: m.player.z, radius: 1.6, delay: 1.2, mult: 0.6, linger: 2 });
+  }
+  if (ph >= 3 && m.time >= mem.rockAt) {
+    mem.rockAt = m.time + 6;
+    scatter(m, 5, 5, { kind: 'rockfall', radius: 1.8, delay: 1.4, mult: 1.6 });
+  }
+  if (ready(m) && m.los) {
+    const cd = ph >= 3 ? 0.75 : 1;
+    if (m.dist >= 8 && m.dist <= 25 && m.time >= mem.chargeAt) {
+      const a: Attack = { kind: 'charge', windup: 1.0, recover: 1.1, speed: 13, seconds: clamp((m.dist + 6) / 13, 0.8, 2.2), width: 2.6, mult: 1.7, knockback: 9 };
+      if (fire(m, a, cd)) {
+        mem.chargeAt = m.time + rand(m, 7, 11);
+        return;
+      }
+    }
+    const moves: Move[] = [
+      { a: swing('heavy', Math.max(0.9, 1.2 * e), 1.0, r + 0.4, 70, 1.8, { knockback: 6, armored: true, lunge: 1 }), w: 3, max: r + 1 },
+      { a: { kind: 'shot', windup: 0.8, recover: 0.9, shots: 2, interval: 0.4, spread: 9, pellets: 6, mult: 1.6 }, w: ph >= 2 ? 3 : 0, min: 3.5, max: 10 },
+      { a: { kind: 'aoe', anim: 'slam', windup: 1.1, recover: 1.0, radius: 4.5, mult: 2.0, at: 'self', knockback: 9, armored: true }, w: ph >= 3 ? 2 : 0, max: 4 },
+    ];
+    const a = choose(m, moves.filter((mv) => mv.w > 0));
+    if (a && fire(m, a, cd)) {
+      if (a.kind === 'melee') mem.combo = 1;
+      return;
+    }
+  }
+  if (m.dist > r * 0.9) approach(m, sp);
+  else m.facePlayer();
+};
+
+const QUEEN_LINES = ['*a shriek like tearing steel*', '*the Queen dives beneath the rails*', '*silver blazing, the Queen rises for the last time*'];
+
+const queenFight: Fight = (m) => {
+  const mem = m.mem;
+  const sp = m.def.speed;
+  const ph = bossPhase(m, [0.66, 0.33], QUEEN_LINES, (m, p) => {
+    if (p >= 2) mem.dive = 1;
+  });
+  mem.hazAt ??= m.time + 8;
+  switch (m.state) {
+    case 'dive':
+      if (m.busy) return;
+      if (!m.burrowed) {
+        if (m.stateTime < 0.1) m.burrow(true);
+        else if (m.stateTime > 2) m.setState('fight');
+        return;
+      }
+      m.moveTo(m.player.x, m.player.z, sp, 1);
+      if (m.stateTime >= (mem.dt ?? 2.5) && !m.player.dead) {
+        if (m.attack({ kind: 'erupt', windup: 1.4, recover: 1.2, radius: 6, mult: 2.2, knockback: 9 })) {
+          m.setState('rise');
+          return;
+        }
+      }
+      if (m.stateTime > 8) {
+        m.burrow(false);
+        m.setState('fight');
+      }
+      return;
+    case 'rise':
+      if ((!m.busy && m.stateTime > 0.2) || m.stateTime > 5) {
+        mem.cd = m.time + 1.5;
+        m.setState('fight');
+      }
+      return;
+  }
+  if (m.busy || m.staggered) return;
+  if (m.burrowed && m.stateTime > 0.5) m.burrow(false);
+  if (mem.dive === 1) {
+    mem.dive = 0;
+    mem.dt = rand(m, 2.2, 3);
+    m.burrow(true);
+    m.setState('dive');
+    return;
+  }
+  if (m.time >= mem.hazAt && m.los) {
+    mem.hazAt = m.time + (ph >= 3 ? 9 : 13);
+    m.hazard({ kind: 'quake', x: m.player.x, z: m.player.z, radius: 4.5, delay: 1.4, mult: 1.5, knockback: 6 });
+    scatter(m, 6, 2 + ph, { kind: 'rockfall', radius: 2, delay: 1.8, mult: 1.6 }, 0.25);
+  }
+  if (ready(m) && m.los) {
+    const a = choose(m, [
+      { a: { kind: 'spit', windup: 1.1, recover: 0.9, speed: 16, radius: 1.6, mult: 1.4, count: 5 + Math.floor(m.rng() * 3), fan: 40 + 10 * ph, arc: true }, w: 3, min: 6, max: 45 },
+      { a: { kind: 'charge', windup: 1.5, recover: 1.4, speed: 24, seconds: clamp((m.dist + 25) / 24, 1.5, 3), width: 5, mult: 2.0, knockback: 10 }, w: ph >= 2 ? 2 : 1, min: 12, max: 40 },
+      { a: { kind: 'aoe', anim: 'tail', windup: 1.2, recover: 1.0, radius: 8, mult: 1.8, at: 'self', knockback: 9, armored: true }, w: 2, max: 10 },
+    ]);
+    if (a && fire(m, a, ph >= 3 ? 0.8 : 1)) return;
+  }
+  // she paces alongside, 15-30 m out
+  maybeFlip(m, 6, 10);
+  if (m.dist < 15) retreat(m, sp * 0.7, 0.6);
+  else orbit(m, 22, sp * 0.4);
+};
+
+const THUNDER_LINES = ['*the mesa trembles*', '*Old Thunder bellows*', '*the High Rim cracks open*'];
+
+function thunderKit(d: EnemyDef): WyrmKit {
+  return {
+    erupt: () => ({ kind: 'erupt', windup: 1.2, recover: 1.1, radius: 5, mult: 2.0, knockback: 9 }),
+    surface: [8, 12],
+    track: [1.5, 2.5],
+    moves: (m) => {
+      const r = m.def.range;
+      const ph = m.mem.phase ?? 1;
+      const moves: Move[] = [
+        { a: swing('bite', 0.8, 0.8, r, 70, 1.6, { lunge: 2 }), w: 3, max: r + 2 },
+        { a: swing('tail', 1.2, 1.0, r, 240, 1.7, { knockback: 8, armored: true }), w: 2, max: r },
+        { a: { kind: 'spit', windup: 1.0, recover: 0.9, speed: 15, radius: 1.6, mult: 1.4, count: ph >= 2 ? 5 : 3, fan: 40 }, w: 2, min: r + 2, max: 35 },
+        { a: { kind: 'aoe', anim: 'slam', windup: 1.3, recover: 1.0, radius: 6, mult: 1.9, at: 'self', knockback: 9, armored: true }, w: ph >= 3 ? 2 : 0, max: r },
+      ];
+      return moves.filter((mv) => mv.w > 0);
+    },
+    extra: (m) => {
+      const mem = m.mem;
+      const ph = bossPhase(m, [0.6, 0.3], THUNDER_LINES);
+      mem.quakeAt ??= m.time + 4;
+      if (m.time < mem.quakeAt) return;
+      mem.quakeAt = m.time + (ph >= 3 ? 5 : 7);
+      m.hazard({ kind: 'quake', x: m.player.x, z: m.player.z, radius: 4, delay: 1.4, mult: 1.4, knockback: 6 });
+      if (ph >= 2) ring(m, m.player.x, m.player.z, 7, 6, { kind: 'quake', radius: 2.5, delay: 1.9, mult: 1.3, knockback: 5 });
+    },
+    rose: (m) => {
+      const ph = m.mem.phase ?? 1;
+      if (ph >= 3) {
+        scatter(m, 7, 5, { kind: 'rockfall', radius: 2, delay: 1.4, mult: 1.6 });
+        // twice in a row: back under almost at once
+        if (m.mem.again !== 1) {
+          m.mem.again = 1;
+          m.mem.sd = 1.5;
+        } else {
+          m.mem.again = 0;
+        }
+      }
+    },
+  };
+}
+
+function thunderSpec(d: EnemyDef): Spec {
+  const kit = thunderKit(d);
+  const base = wyrmFight(kit);
+  return {
+    fight: (m, dt) => {
+      // phase steps can happen while under, too
+      bossPhase(m, [0.6, 0.3], THUNDER_LINES);
+      base(m, dt);
+    },
+    start: 'under',
+    idle: 'burrow',
+    barks: ['*a rumble from deep below*'],
+    setup: (m) => m.burrow(true),
+    onFight: wyrmOnFight,
+    onReturn: (m) => {
+      if (!m.busy) m.burrow(true);
+    },
+  };
+}
+
+const JUDGE_LINES = ['Court is in session.', 'The sentence is death.', 'Hang \'em HIGH!'];
+const ASH_LINES = ['A pleasure, I\'m sure.', 'Ah. Quicker than the rest.', 'Let us finish this like gentlemen.'];
+
+function duelistFight(ash: boolean): Fight {
+  return (m) => {
+    const mem = m.mem;
+    const r = m.def.range;
+    const sp = m.def.speed;
+    const ph = bossPhase(m, ash ? [0.66, 0.33] : [0.6, 0.3], ash ? ASH_LINES : JUDGE_LINES);
+    mem.trickAt ??= m.time + 10;
+    if (m.staggered) return;
+    if (m.state === 'sidestep') {
+      if (!m.busy) {
+        const [ux, uz] = toPlayer(m);
+        const s = mem.ds ?? 1;
+        m.move(-uz * s, ux * s, sp * 2.4);
+        m.facePlayer();
+      }
+      if (m.stateTime >= 0.35) m.setState('duel');
+      return;
+    }
+    // shot at: slip aside as soon as the hands are free
+    if (m.hurt > 0) mem.shotAt = m.time;
+    if (m.busy) return;
+    if (m.time - (mem.shotAt ?? -9) < 0.8 && m.time >= (mem.dodgeCd ?? 0)) {
+      mem.dodgeCd = m.time + (ash ? 1.2 : 1.6);
+      mem.ds = chance(m, 0.5) ? 1 : -1;
+      m.setState('sidestep');
+      return;
+    }
+    if (ph >= 2 && m.time >= mem.trickAt) {
+      mem.trickAt = m.time + rand(m, 9, 12);
+      if (ash) {
+        if (m.dist > 8 && m.los && fire(m, { kind: 'throw', windup: 0.7, recover: 0.6, fuse: 1.4, radius: 4, mult: 1.2 }, 0.6)) return;
+      } else {
+        // the gallows bell
+        say(m, ['*the gallows bell tolls*'], 1, 0);
+        ring(m, m.player.x, m.player.z, 3, 3, { kind: 'bell', radius: 2, delay: 1.5, mult: 1.2, knockback: 3 }, 0.2);
+      }
+    }
+    if (ready(m) && m.los && m.dist <= r * 1.4) {
+      const fan = ph >= 3 && chance(m, 0.45);
+      const a: Attack = fan
+        ? { kind: 'shot', windup: 0.75, recover: 0.9, shots: 6, interval: 0.12, spread: 7, mult: 0.65 }
+        : { kind: 'shot', windup: ash ? 0.5 : 0.55, recover: 0.45, shots: ph >= 2 ? 4 : 3, interval: 0.2, spread: 2, mult: 0.8 };
+      if (fire(m, a)) return;
+    }
+    if (pistolWhip(m)) return;
+    holdRange(m, r * 0.5, r, sp, sp * 0.55);
+  };
+}
+
+const GENERIC_LINES = ['You picked the wrong fight.', 'Now it gets ugly.', 'I ain\'t done yet!'];
+
+/** Unknown boss id: its kind's brain plus phases and a heavy slam special. */
+function genericBoss(d: EnemyDef): Spec {
+  let kind: EnemyDef['brain'];
+  if (d.rig === 'serpent') kind = 'wyrm';
+  else if (d.rig === 'flyer') kind = 'flyer';
+  else if (d.rig === 'quadruped') kind = 'beast';
+  else if (d.rig === 'crawler') kind = 'crawler';
+  else if (d.weapon === 'dynamite') kind = 'thrower';
+  else if (d.weapon === 'revolvers' || d.weapon === 'lever' || d.weapon === 'coachgun' || d.weapon === 'buffalo') kind = 'gunner';
+  else kind = 'melee';
+  const base = specFor({ ...d, brain: kind });
+  return {
+    ...base,
+    fight: (m, dt) => {
+      bossPhase(m, [0.66, 0.33], GENERIC_LINES, (m, p) => {
+        if (p >= 2) m.mem.special = 1;
+      });
+      if (m.mem.special === 1 && !m.busy && !m.staggered && !m.burrowed && m.dist <= 8) {
+        if (follow(m, { kind: 'aoe', anim: 'slam', windup: 1.2, recover: 1.0, radius: 4.5, mult: 1.8, at: 'self', knockback: 7, armored: true })) {
+          m.mem.special = 0;
+          return;
+        }
+      }
+      base.fight(m, dt);
+    },
+  };
+}
+
+function bossSpec(d: EnemyDef): Spec {
+  switch (d.id) {
+    case 'boss_deacon':
+      return { fight: deaconFight, start: 'fight', idle: 'sentry', barks: ['Another lost lamb.'] };
+    case 'boss_bess':
+      return { fight: bessFight, start: 'fight', idle: 'sentry', barks: ['Who let YOU aboard?'] };
+    case 'boss_ma_hobb':
+      return { fight: hobbFight, start: 'fight', idle: 'sentry', barks: ['Company, boys!'] };
+    case 'boss_crowe':
+      return { fight: croweFight, start: 'fight', idle: 'sentry', barks: ['So. The sheriff\'s dollar.'] };
+    case 'boss_silver_queen':
+      return {
+        fight: queenFight,
+        start: 'dive',
+        idle: 'burrow',
+        barks: ['*the rails sing*'],
+        setup: (m) => m.burrow(true),
+        onFight: (m) => {
+          m.mem.dt = 2;
+          if (!m.burrowed) m.setState('fight');
+        },
+      };
+    case 'boss_old_thunder':
+      return thunderSpec(d);
+    case 'boss_hanged_judge':
+      return { fight: duelistFight(false), start: 'duel', idle: 'sentry', barks: ['The accused will rise.'] };
+    case 'boss_gentleman_ash':
+      return { fight: duelistFight(true), start: 'duel', idle: 'sentry', barks: ['Shall we?'] };
+    default:
+      return genericBoss(d);
+  }
+}
+
+// ------------------------------------------------------------------ entry point
+
+/** A fresh brain for one mob of this kind. */
+export function brainFor(def: EnemyDef): MobBrain {
+  return new Core(specFor(def));
+}
