@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { bus } from '../core/events';
 import { MeshBuilder } from '../chars/build';
 import { makeLit } from '../render/lit';
-import { RARITY_COLOR, RARITY_RANK, getDef, itemName } from './data';
+import { RARITY_COLOR, RARITY_RANK, getDef, getItem, itemName } from './data';
 import type { Rarity } from './defs';
 import type { Game, System } from './game';
 
@@ -217,7 +217,9 @@ export class Pickups implements System {
           bus.emit('sfx', { name: 'pickup' });
         }
       }
-      if (b.t > 180) {
+      // a quest item (the Deacon's ledger, Wen Li's spectacles, Crowe's switch key) is the only one there
+      // will ever be: its boss does not come back, so its bag waits for as long as the session lasts
+      if (b.t > 180 && !b.items.some((it) => getItem(it.id)?.kind === 'quest')) {
         b.live = false;
         b.group.visible = false;
       }
