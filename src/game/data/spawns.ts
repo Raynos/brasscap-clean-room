@@ -193,6 +193,8 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     pack('draw_rim_coyotes', 94, 86, [COY, COY, COY, COY], { yaw: NE }),
     camp('pruitt_rustlers', 122, 98, [RGN, RUS, RGN]),
     pack('chimney_rattlers', 172, 8, [RAT, RAT, RAT], { r: 6 }),
+    // on the rise behind Pruitt's root cellar (sq_root_cellar)
+    pack('cellar_rattlers', 152, 96, [RAT, RAT, RAT], { r: 4 }),
   ]),
 
   // ======================================================== The Needles, 4-6
@@ -202,7 +204,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     camp('north_camp', 452, 10, [CUT, GUN, CUT]),
     camp('rim_camp', 390, 64, [CUT, GUN, GUN]),
     pack('flat_wyrmlings', 350, 88, [WYL, WYL], { r: 4 }),
-    pack('spire_vultures', 425, 62, [VUL, VUL, VUL], { r: 6 }),
+    pack('spire_vultures', 425, 62, [VUL, VUL, VUL, VUL], { r: 6 }),
     pack('north_wyrmlings', 362, 6, [WYL, WYL, WYL], { r: 4 }),
     line('road_ambush', 352, 54, 370, 50, [GUN, CUT, GUN], { yaw: S }),
   ]),
@@ -226,7 +228,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   region('boot_hill', '4-6', [
     camp('west_graves', 34, 236, [ROB, ROB, ROB, ROB], { r: 5 }),
     camp('north_graves', 95, 180, [ROB, ROB, ROB], { r: 5 }),
-    pack('east_vultures', 158, 252, [VUL, VUL, VUL], { r: 6 }),
+    pack('east_vultures', 158, 252, [VUL, VUL, VUL, VUL], { r: 6 }),
     named('coyote_kate', 30, 175, 'elite_coyote_kate', [GUN, CUT]),
     pack('sand_wyrmlings', 25, 125, [WYL, WYL], { r: 6 }),
     camp('north_camp', 16, 98, [CUT, GUN, CUT]),
@@ -244,7 +246,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     named('one_eyed_ezra', 112, 148, 'elite_one_eyed_ezra', [RIF, RIF], { y: 190.5, r: 2.5 }),
     line('bridge_riflemen', 146, 138, 152, 142, [RIF, RIF]),
     camp('dynamiters', 86, 124, [DYN, RIF, DYN], { y: 207.3, r: 3 }),
-    pack('head_cougars', 36, 72, [COU, COU], { y: 233, r: 3 }),
+    pack('head_cougars', 36, 72, [COU, COU, COU], { y: 233, r: 3 }),
     // REBAKE: verify heights — the coach ledge out of the Draw mouth
     lone('mouth_ledge', 212, 228, RIF, { y: 129, yaw: E }),
   ]),
@@ -253,7 +255,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   // The south-east side canyon; the Whitlock twins hold the Gulch Bridge.
   region('gulch', '7-9', [
     camp('mouth_dynamiters', 362, 338, [DYN, RIF, DYN], { y: 131 }),
-    pack('lower_scorpions', 376, 360, [SCO, SCO, SCO], { y: 140, r: 3 }),
+    pack('lower_scorpions', 376, 360, [SCO, SCO, SCO, SCO, SCO], { y: 140, r: 3.5 }),
     named('whitlocks', 394, 384, 'elite_whitlock_cain', ['elite_whitlock_abel', RIF], { y: 153, r: 3 }),
     pack('upper_cougars', 412, 402, [COU, COU], { y: 166, r: 3 }),
     pack('head_wyrms', 427, 415, [DWY, DWY], { y: 176.2 }),

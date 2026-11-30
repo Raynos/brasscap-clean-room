@@ -87,6 +87,11 @@ export const MINE_NORTH_SPAWNS: SpawnDef[] = [
   ...pack('hollow.drift_bend', [[BAT, 167.35, 120, 84.35, 0.22], [BAT, 166.36, 120, 86.1, 0.35], [BAT, 168.22, 120, 82.56, 0.13], [BAT, 165.51, 120, 87.91, 0.51]]),
   ...pack('hollow.drift_mouth', [[JUMPER, 163.6, 120, 70.91, 0.22], [BAT, 165.25, 120, 72.79, 0.13], [JUMPER, 166.8, 120, 74.75, 0.02]]),
 
+  // ---- the long gallery, 60 level: claim jumpers squatting the upper workings on the way to the Pump House (sq_company_business)
+  ...pack('consolidated.jumpers_west', [[JUMPER, 213.0, 60, 104.2, -1.5], [JUMPER, 215.2, 60, 106.0, -1.7], [JUMPER, 216.6, 60, 104.6, -1.4]]),
+  ...pack('consolidated.jumpers_mid', [[JUMPER, 236.2, 60, 99.7, -1.2], [JUMPER, 238.4, 60, 100.0, -1.1], [JUMPER, 238.1, 60, 97.8, -1.0]]),
+  ...pack('consolidated.jumpers_east', [[JUMPER, 260.9, 60, 82.7, 2.2], [JUMPER, 262.8, 60, 82.6, 2.1], [JUMPER, 262.9, 60, 80.6, 2.0]]),
+
   // ---- the Pump House, 60 level: the ore line comes in at the north end
   ...pack('consolidated.pump_west', [[SAPPER, 290, 60, 66, 2.19], [SAPPER, 287.5, 60, 66, 2.12], [SAPPER, 291.5, 60, 64, 2.14]]),
   ...pack('consolidated.pump_floor', [['elite_mule_kick_malone', 306, 60, 65.5, -2.99], [SAPPER, 303.5, 60, 65.5, 3.1], [SAPPER, 306, 60, 68, -3.02]]),
@@ -99,6 +104,9 @@ export const MINE_NORTH_SPAWNS: SpawnDef[] = [
   // ---- the Sump: wyrms by the water, the Sawbones at the back
   ...pack('hollow.sump_pool', [[TWYRM, 171, 10.4, 74.5, -1.74], [CRAWLER, 168.5, 10.4, 74.5, -1.77], [TWYRM, 171, 10.4, 72, -1.57]]),
   ...pack('hollow.sawbones', [['elite_sawbones_mccready', 163.5, 10.4, 87, -2.59], [JUMPER, 161, 10.4, 87, -2.82]]),
+  // ---- the way to the Singing Cave and the roost in it, under the hanging bats (sq_buttercup)
+  ...pack('hollow.singing_way', [[BAT, 137.2, 11.8, 93.4, 2.2], [BAT, 135.4, 11.9, 96.4, 2.3], [BAT, 133.8, 12.1, 95.0, 2.1]]),
+  ...pack('hollow.roost', [[BAT, 110.0, 13, 109.4, 1.9], [BAT, 113.6, 13, 109.6, 2.4], [BAT, 112.0, 13, 106.8, 2.0], [BAT, 114.8, 13, 111.0, 2.6]]),
 ];
 
 /** Tinplate Crowe and his cavern leave once he falls and the Queen wakes (mq12 complete). */
@@ -120,7 +128,13 @@ export const MINE_SOUTH_SPAWNS: SpawnDef[] = [
   ...pack('underhalt.voss', [['elite_iron_voss', 330, 20.36, 448, -2.19], [GUARD, 327.5, 20.36, 448, -2.29], [MARKSMAN, 330, 20.36, 445.5, -2.06]]),
 
   // ---- the Deep Workings, on the way down: 160 level, the winze to 120, 80, 40
-  ...pack('deep_workings.gulch_end', [[DEEP, 372, 160, 434, -1.47], [DEEP, 369.5, 160, 434, -1.46], [SILVER, 372, 160, 436.5, -1.6]]),
+  // the track gang's old camp in deep_1: Crowe's guard behind the barricade at the west door, round their fire (sq_lost_crew)
+  ...pack('deep_workings.track_camp', [
+    [GUARD, 362.8, 160, 435.8, -1.57], [GUARD, 363.6, 160, 433.4, -1.45], [GUARD, 364.2, 160, 437.8, -1.7],
+    [MARKSMAN, 366.4, 160, 431.8, -1.3], [GUARD, 366.8, 160, 436.6, -1.6], [GUARD, 368.4, 160, 434.0, -1.5],
+  ]),
+  // what crawls in up the gulch adit
+  ...pack('deep_workings.adit', [[DEEP, 380.3, 160, 416.0, -0.69], [DEEP, 381.9, 160, 415.5, -0.69], [SILVER, 381.4, 160, 413.3, -0.69]]),
   ...pack('deep_workings.winze_one', [[SILVER, 359.68, 131.4, 467.05, 1.34], [DEEP, 362, 132.58, 468.48, 1.42], [DEEP, 357.51, 130.24, 465.38, 1.26]]),
   ...pack('deep_workings.third', [[DEEP, 366.5, 80, 444, -1.81], [SILVER, 367, 79.25, 441.5, -1.66]]),
   ...pack('deep_workings.widowmaker', [['elite_widowmaker', 355, 40, 439, -0.43], [DEEP, 352.5, 40, 439, -0.22], [DEEP, 355, 40, 436.5, -0.35]]),

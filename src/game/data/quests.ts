@@ -682,7 +682,7 @@ const SIDE_QUESTS: QuestDef[] = [
     ),
     objectives: [
       reach('needles', 'Climb up into the Needles', 25),
-      kill(VULTURES, 6, 'Clear the vultures off the line', { region: 'needles', where: 'needles' }),
+      kill(VULTURES, 4, 'Clear the vultures off the line', { region: 'needles', where: 'needles' }),
       kill(WYRMLINGS, 4, 'Kill the wyrmlings gnawing the poles', { region: 'needles', where: 'needles' }),
       interact('wire_splice_needles', 'Splice the line at the tallest spire', 'needles'),
       event('ride:ended', 'zipline', 'Ride the telegraph wire down off the Needles', { where: 'needles' }),
@@ -734,9 +734,11 @@ const SIDE_QUESTS: QuestDef[] = [
       ['mags', 'The windows are gone, the piano is gone, the roof is mostly there. That is a win, in this business.'],
       ['mags', 'Drinks on the house. Forever. Do not tell Dandy Jim... oh, right.'],
     ),
+    // the raid brings three powder men (data/happenings.ts hap_raid waves) and leaves none behind, so they
+    // are shot while it lasts; the raid only breaks once every raider is down
     objectives: [
+      kill(DYNAMITERS, 3, 'Shoot the powder men before they reach the saloon', { where: 'saloon' }),
       event('happening:ended', 'hap_raid', 'Hold Main Street until the Tin Hand raid breaks', { where: 'saloon' }),
-      kill(DYNAMITERS, 4, 'Hunt down the powder men who fled to the depot', { region: 'brasscap', where: 'depot' }),
     ],
     rewards: { xp: xp(9, SIDE), money: 70, items: items(['whiskey_rye', 3]), choice: ['coach_messenger', 'dyn_railroad'] },
     onAccept: ['happening:hap_raid'],
@@ -784,7 +786,7 @@ const SIDE_QUESTS: QuestDef[] = [
       ['doc', 'Take these. Free. The first batch of anything is always free; that is how a man builds a practice.'],
     ),
     objectives: [
-      kill(SCORPIONS, 6, 'Kill giant scorpions in Rattlesnake Gulch', { region: 'gulch', where: 'gulch_mouth' }),
+      kill(SCORPIONS, 5, 'Kill giant scorpions in Rattlesnake Gulch', { region: 'gulch', where: 'gulch_mouth' }),
       collect('scorpion_stinger', 4, 'Bring Doc four scorpion stingers'),
     ],
     rewards: { xp: xp(8, SIDE), money: 50, items: items(['tonic', 4], ['oil_hawkeye', 2]) },
@@ -1020,7 +1022,7 @@ const SIDE_QUESTS: QuestDef[] = [
     ),
     objectives: [
       reach('deep_workings', 'Go down into the Deep Workings', 25),
-      kill(TINPLATE_MELEE, 6, "Break Crowe's guards holding the old track gang camp", { region: 'deep_workings', where: 'deep_workings' }),
+      kill(TINPLATE_MELEE, 5, "Break Crowe's guards holding the old track gang camp", { region: 'deep_workings', where: 'deep_workings' }),
       interact('section_crew_tags', "Find the section crew's brass tags", 'deep_workings'),
     ],
     rewards: { xp: xp(17, SIDE), money: 200, choice: ['pick_silvertooth', 'dyn_giant_powder'] },
