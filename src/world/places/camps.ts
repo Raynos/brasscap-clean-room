@@ -1106,8 +1106,162 @@ function buildRosa(d: Dresser, keep: KeepOut[]): void {
   }
 }
 
+// ====================================================================== footbridges
+
+interface BridgeSpec {
+  /** How far the deck runs onto each bank past the surveyed ends. */
+  e0?: number;
+  e1?: number;
+  sag?: number;
+  /** A lit lantern on the near / far end. */
+  lamps?: [boolean, boolean];
+  seed?: number;
+}
+
+/**
+ * A plank-and-rope footbridge from (ax, az) to (bx, bz): two bearer ropes, a
+ * plank deck that sags, hand ropes off four posts sunk in the banks. The deck
+ * is solid in short level steps and the hand ropes are thin walls.
+ */
+function footbridge(d: Dresser, keep: KeepOut[], ax: number, az: number, bx: number, bz: number, o: BridgeSpec = {}): void {
+  const g = d.ground;
+  const L0 = Math.hypot(bx - ax, bz - az);
+  const yaw = toward(ax, az, bx, bz);
+  const E0 = o.e0 ?? 1.6;
+  const E1 = o.e1 ?? 1.6;
+  const W = 1.9;
+  const hw = W / 2;
+  const span = L0 + E0 + E1;
+  const sag = o.sag ?? span * 0.03;
+  const rng = new Rng((o.seed ?? 1) * 6007);
+  const w0 = loc(ax, az, yaw, 0, -E0);
+  const w1 = loc(ax, az, yaw, 0, L0 + E1);
+  const y0 = g.heightAt(w0[0], w0[1]) + 0.12;
+  const y1 = g.heightAt(w1[0], w1[1]) + 0.12;
+  /** Deck top at t metres from the near surveyed end, relative to y0. */
+  const deckY = (t: number): number => {
+    const u = Math.min(1, Math.max(0, (t + E0) / span));
+    return (y1 - y0) * u - 4 * sag * u * (1 - u);
+  };
+  const handY = (t: number, low = false): number => {
+    const u = (t + E0) / span;
+    const k = Math.abs(2 * u - 1) ** 3;
+    return deckY(t) + (low ? 0.52 + 0.3 * k : 1.05 + 0.55 * k);
+  };
+  const tA = -E0 + 0.3;
+  const tB = L0 + E1 - 0.3;
+  const px = hw + 0.14;
+  d.place(
+    ax,
+    az,
+    yaw,
+    (m) => {
+      // ---- the deck
+      const n = Math.round(span / 0.4);
+      const dz = span / n;
+      for (let i = 0; i < n; i++) {
+        const t = -E0 + (i + 0.5) * dz;
+        const slope = (deckY(t + 0.2) - deckY(t - 0.2)) / 0.4;
+        const r = rng.next();
+        const broken = r > 0.93 && i > 3 && i < n - 4;
+        const w = broken ? W * (0.55 + rng.next() * 0.2) : W + rng.range(-0.08, 0.22);
+        const off = broken ? (rng.chance(0.5) ? -1 : 1) * (W - w) * 0.5 : rng.range(-0.06, 0.06);
+        const c = r < 0.07 ? shade(CUT, 0.9) : shade(PLANK, 0.62 + rng.next() * 0.46);
+        m.push()
+          .translate(off, deckY(t) - 0.03, t)
+          .rotate(-Math.atan(slope), rng.range(-0.035, 0.035), rng.range(-0.012, 0.012));
+        m.box(0, 0, 0, w, 0.055, dz - 0.035, c, 0);
+        m.pop();
+        // every third plank rides a cross stick that the suspenders tie to
+        if (i % 3 === 1) {
+          m.box(0, deckY(t) - 0.1, t, W + 0.5, 0.07, 0.09, shade(TIMBER, 0.9 + rng.next() * 0.3), 0);
+          for (const sx of [-1, 1]) {
+            const top = handY(t);
+            const mid = handY(t, true);
+            rope(m, [[sx * (hw + 0.2), deckY(t) - 0.08, t], [sx * (hw + 0.12), mid, t], [sx * (hw + 0.1), top, t]], 0.013);
+          }
+        }
+      }
+      // ---- bearer ropes under it, hand ropes either side
+      const K = Math.max(8, Math.round(span / 1.3));
+      for (const sx of [-1, 1]) {
+        const bear: V3[] = [];
+        const hi: V3[] = [];
+        const lo: V3[] = [];
+        for (let k = 0; k <= K; k++) {
+          const t = tA + ((tB - tA) * k) / K;
+          bear.push([sx * 0.7, deckY(t) - 0.12, t]);
+          hi.push([sx * (hw + 0.1), handY(t), t]);
+          lo.push([sx * (hw + 0.12), handY(t, true), t]);
+        }
+        rope(m, bear, 0.05, 0x7a6848, 4);
+        rope(m, hi, 0.032, ROPE, 4);
+        rope(m, lo, 0.02, shade(ROPE, 0.85), 3);
+      }
+      // rags knotted on the hand rope by people who got across
+      for (let i = 0; i < Math.round(span / 6); i++) {
+        const t = tA + 3 + rng.next() * (tB - tA - 6);
+        const sx = rng.chance(0.5) ? -1 : 1;
+        const c = rng.pick([0xa8322a, 0xd8ccb4, 0x2f6a6a, 0xe0c070]);
+        const y = handY(t);
+        m.poly([[sx * (hw + 0.1), y, t - 0.05], [sx * (hw + 0.1), y, t + 0.05], [sx * (hw + 0.16), y - 0.42, t + 0.09], [sx * (hw + 0.13), y - 0.34, t - 0.04]], c, 0, 0, true);
+      }
+      // ---- the four posts, their stays and deadmen
+      const ends: [number, number, number][] = [
+        [tA, -1, y0],
+        [tB, 1, y1],
+      ];
+      ends.forEach(([t, dir], e) => {
+        for (const sx of [-1, 1]) {
+          const [wx, wz] = loc(ax, az, yaw, sx * px, t);
+          const gy = g.heightAt(wx, wz) - y0;
+          const top = deckY(t) + 1.75;
+          m.rod([sx * px, gy - 1.2, t], [sx * px, top + 0.2, t], 0.13, 0.1, 6, shade(TIMBER, 0.85 + rng.next() * 0.25), 0);
+          m.cyl(sx * px, top + 0.2, top + 0.24, t, 0.085, 0.085, 6, CUT, 0);
+          lash(m, sx * px, top - 0.12, t, 0.15, 0.2);
+          lash(m, sx * px, deckY(t) + 0.8, t, 0.15, 0.12);
+          lash(m, sx * px, deckY(t) - 0.1, t, 0.16, 0.16);
+          // back stay to a stake driven in behind
+          const [sxw, szw] = loc(ax, az, yaw, sx * (px + 0.9), t + dir * 2.8);
+          const sy = g.heightAt(sxw, szw) - y0;
+          rope(m, [[sx * px, top - 0.1, t], [sx * (px + 0.9), sy + 0.25, t + dir * 2.8]], 0.03, ROPE, 4);
+          m.rod([sx * (px + 0.9), sy - 0.5, t + dir * 2.95], [sx * (px + 0.9), sy + 0.45, t + dir * 2.7], 0.09, 0.07, 5, TIMBER, 0);
+        }
+        // a sill log to step up on, and a lantern off one post
+        const [wx, wz] = loc(ax, az, yaw, 0, t + dir * 0.5);
+        const gy = g.heightAt(wx, wz) - y0;
+        m.rod([-hw - 0.3, gy + 0.03, t + dir * 0.55], [hw + 0.3, gy + 0.03, t + dir * 0.55], 0.11, 0.1, 6, BARK, 0);
+        const lit = o.lamps?.[e] ?? false;
+        const sx = e === 0 ? 1 : -1;
+        m.rod([sx * px, deckY(t) + 1.7, t], [sx * (px + 0.6), deckY(t) + 1.86, t + dir * 0.1], 0.035, 0.03, 4, TIMBER_LT, 0);
+        lantern(d, m, sx * (px + 0.55), deckY(t) + 1.5, t + dir * 0.1, lit, 11);
+      });
+    },
+    y0,
+  );
+  // ---- walkable: level steps along the deck, thin walls along the hand ropes
+  const SEG = 0.8;
+  const ns = Math.ceil(span / SEG);
+  const sl = span / ns;
+  for (let i = 0; i < ns; i++) {
+    const t = -E0 + (i + 0.5) * sl;
+    const y = Math.max(deckY(t - sl / 2), deckY(t + sl / 2));
+    d.solid(ax, az, yaw, y0, 0, y - 0.15, t, hw + 0.12, 0.15, sl / 2 + 0.01);
+  }
+  const nr = Math.ceil((tB - tA) / 2.2);
+  const rl = (tB - tA) / nr;
+  for (let i = 0; i < nr; i++) {
+    const t = tA + (i + 0.5) * rl;
+    for (const sx of [-1, 1]) d.solid(ax, az, yaw, y0, sx * (hw + 0.14), deckY(t) + 0.55, t, 0.05, 0.75, rl / 2);
+  }
+  keep.push({ x: w0[0], z: w0[1], r: 3 }, { x: w1[0], z: w1[1], r: 3 });
+}
+
 // ====================================================================== entry
 
 export function buildCanyonCamps(d: Dresser, keep: KeepOut[]): void {
   buildRosa(d, keep);
+  // Widow's Needle to Rosa's terrace, and the ford under Gate Rock
+  footbridge(d, keep, 298.8, 268.3, 323.2, 295.0, { e0: 1.8, e1: 1.0, lamps: [true, false], seed: 1 });
+  footbridge(d, keep, 149.3, 306, 152.1, 337.9, { e0: 1.6, e1: 1.6, lamps: [true, true], seed: 2 });
 }
