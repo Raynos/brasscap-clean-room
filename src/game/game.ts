@@ -16,6 +16,7 @@ import { CameraRig } from './camera';
 import { Combat } from './combat';
 import { SPAWNS } from './data/spawns';
 import { Mobs } from './mobs/mobs';
+import { Horse } from './horse';
 import { Pickups } from './pickups';
 import { Vfx } from './vfx';
 import { Player } from './player';
@@ -49,6 +50,8 @@ export class Game {
   rpg!: Rpg;
   train!: Train;
   rides!: Rides;
+  /** Kessler's bay: called, ridden, leapt off onto the train. */
+  horse!: Horse;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
   trainFight!: TrainFight;
   /** Level, health, bags, quests: everything that is saved. */
@@ -168,6 +171,8 @@ export class Game {
     g.systems.push(g.trainFight);
     g.rides = new Rides(g);
     g.systems.push(g.rides);
+    g.horse = new Horse(g);
+    g.systems.push(g.horse);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);

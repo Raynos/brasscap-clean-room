@@ -123,6 +123,18 @@ function sample(clip: Clip, u: number, rot: Float32Array, off: Float32Array, w: 
   }
 }
 
+/** In the saddle: the `ride` clip's hips and legs at weight w, risen `post` metres and leaning into it. */
+function seatLegs(rot: Float32Array, off: Float32Array, w: number, post: number): void {
+  for (const tr of CLIPS.ride!.tracks) {
+    if (tr.bone !== -1 && tr.bone !== B.hips && tr.bone < B.thighL) continue;
+    const dst = tr.bone === -1 ? off : rot;
+    const o = tr.bone === -1 ? 0 : tr.bone * 3;
+    for (let c = 0; c < 3; c++) dst[o + c] = dst[o + c]! + (tr.v[c]! - dst[o + c]!) * w;
+  }
+  off[1] = off[1]! + post * w;
+  rot[B.spine * 3] = rot[B.spine * 3]! + post * 3 * w;
+}
+
 // ------------------------------------------------------------------ clips
 //
 // Sign cheat-sheet (see rig.ts): arms -x forward, left +z / right -z out to
@@ -531,6 +543,10 @@ export class HumanAnim {
   flipAngle = 0;
   /** Personal rhythm so a crowd doesn't breathe in step. */
   seed = Math.random() * 100;
+  /** 0..1 in the saddle: the legs hold the `ride` clip's astride pose whatever the arms are doing. */
+  seated = 0;
+  /** Metres the seat rises out of the saddle (posting the trot, up in the stirrups at a gallop). */
+  post = 0;
   /** Phase of the stride, 0..1. `stepped` fires once per footfall. */
   phase = 0;
   stepped: 0 | 1 | 2 = 0;
@@ -847,6 +863,7 @@ export class HumanAnim {
     }
 
     rot[B.hips * 3] += this.flipAngle;
+    if (this.seated > 0.001) seatLegs(rot, off, this.seated, this.post);
 
     // ---------------------------------------------------- head look
     rot[B.neck * 3 + 1] += this.yawSm * 0.4;

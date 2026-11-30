@@ -229,7 +229,8 @@ export class Train implements System {
         enabled: () => {
           const pl = g.player;
           const it = g.rpg.interact.get(`train:${i}`)!;
-          if (pl.mode !== 'move' || !pl.grounded || this.driving) return false;
+          const saddle = pl.mode === 'ride' && !!g.horse?.mounted;
+          if ((pl.mode !== 'move' && !saddle) || !pl.grounded || this.driving) return false;
           this.toLocal(v, pl.pos, _v);
           if (this.riding) {
             // already aboard: the ladders at the car ends go up to the roofs
@@ -242,7 +243,11 @@ export class Train implements System {
           it.label = v.model.kind === 'loco' ? 'Swing up into the cab' : 'Jump aboard';
           return Math.abs(_v.x) < 5.2 && _v.y > -1.5 && _v.y < 6;
         },
-        use: () => (this.riding ? this.climb(v) : this.hopAboard(v)),
+        use: () => {
+          // from the saddle: leave her galloping on and make the leap
+          if (g.horse?.mounted) g.horse.leapFrom();
+          return this.riding ? this.climb(v) : this.hopAboard(v);
+        },
       });
       this.anchors.push(pos);
     }

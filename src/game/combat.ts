@@ -376,7 +376,8 @@ export class Combat implements System {
     this.bloom = Math.max(0, this.bloom - dt * (4 + this.bloom * 2.5));
 
     const busy = pl.mode === 'roll' || pl.mode === 'dead';
-    const riding = pl.mode === 'ride';
+    // in the saddle blades swing and skills work; at a train's throttle they do not
+    const riding = pl.mode === 'ride' && !g.horse?.mounted;
     // ---- stance switches
     if (input.pressed('holster')) this.setStance(this.stance === 'gun' ? 'melee' : 'gun');
     if (input.pressed('melee')) this.setStance('melee');
@@ -477,7 +478,7 @@ export class Combat implements System {
     hud.show('dynamite', !!thrown);
     if (thrown) hud.count('dynamite', st.inv.count(DYNAMITE_ITEM));
     hud.show('lariat', !!st.weapon('tool'));
-    hud.show('mount', !!st.getFlag('has_horse'));
+    hud.show('mount', !!g.horse?.owned);
     hud.cooldown('dodge', pl.stamina >= 1 ? 0 : 1 - (pl.stamina % 1), 0);
   }
 
@@ -529,9 +530,11 @@ export class Combat implements System {
     const m = this.faceTarget(reach);
     // step into it: close the gap, but never through the target
     const gap = m ? Math.hypot(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z) - m.radius - reach * 0.7 : 0.6;
-    pl.lunge = THREE.MathUtils.clamp(gap * 9, 0, 11);
-    pl.mode = 'action';
-    pl.moveScale = 0.12;
+    if (pl.mode !== 'ride') {
+      pl.lunge = THREE.MathUtils.clamp(gap * 9, 0, 11);
+      pl.mode = 'action';
+      pl.moveScale = 0.12;
+    }
     pl.anim.play(clip, { speed: clipDuration(clip) / this.swingDur });
     bus.emit('sfx', { name: w.cls === 'maul' || w.cls === 'pick' ? 'swing_heavy' : 'swing' });
   }
@@ -597,12 +600,12 @@ export class Combat implements System {
         this.startSwing(w);
       } else if (this.swingT >= this.swingDur) {
         this.swinging = false;
-        pl.mode = 'move';
+        if (pl.mode === 'action') pl.mode = 'move';
         pl.moveScale = 1;
         this.comboT = 0.45;
         this.swingI++;
       }
-    } else if (press && !this.multi && !this.dash && pl.mode === 'move') this.startSwing(w);
+    } else if (press && !this.multi && !this.dash && (pl.mode === 'move' || pl.mode === 'ride')) this.startSwing(w);
   }
 
   // ================================================================ guns
@@ -862,9 +865,12 @@ export class Combat implements System {
     const g = this.game;
     const pl = g.player;
     const p = s.params;
+    const saddle = pl.mode === 'ride' && !!g.horse?.mounted;
     const act = (clip: string, speed = 1) => {
-      pl.mode = 'action';
-      pl.moveScale = 0.1;
+      if (!saddle) {
+        pl.mode = 'action';
+        pl.moveScale = 0.1;
+      }
       pl.anim.play(clip, { speed });
       this.armedT = 10;
     };
@@ -873,8 +879,10 @@ export class Combat implements System {
       case 'knife_lunge':
       case 'sabre_charge': {
         this.faceTarget(p.distance ?? 6);
-        const dur = 0.22 + (p.distance ?? 6) * 0.012;
-        this.dash = { t: 0, dur, speed: (p.distance ?? 6) / dur, mult: s.mult, stagger: p.stagger ?? 0.5, hit: false };
+        // from the saddle the horse does the charging, and it lands like a train
+        const dur = (saddle ? 0.9 : 0.22) + (p.distance ?? 6) * 0.012;
+        if (saddle) g.horse.charge(dur + 0.3);
+        this.dash = { t: 0, dur, speed: (p.distance ?? 6) / dur, mult: s.mult * (saddle ? (p.mountedMult ?? 1.5) : 1), stagger: p.stagger ?? 0.5, hit: false };
         act(s.id === 'knife_lunge' ? 'stab_1' : 'slash_3', 0.8);
         break;
       }
