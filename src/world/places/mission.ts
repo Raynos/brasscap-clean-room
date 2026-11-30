@@ -13,8 +13,8 @@ import { buildMissionTop } from './mission-top';
 
 export const STONE: Col = 0xb08d6c;
 export const STONE_D: Col = 0x8a6a50;
-export const STONE_L: Col = 0xcfae88;
-export const ADOBE: Col = 0xc79a72;
+export const STONE_L: Col = 0xb38c66;
+export const ADOBE: Col = 0x9c6742;
 export const BONE: Col = 0xe2d6b8;
 export const BONE_D: Col = 0xb7a888;
 export const IRON: Col = 0x2c2826;
@@ -223,7 +223,38 @@ function dressGateHall(d: Dresser): void {
     },
     y,
   );
-  d.lamps.push({ pos: new THREE.Vector3(121.5, y + 1.0, 238), color: TORCH, radius: 9, flicker: 0.25 });
+  // the padres' door: a wall of dressed stone across the hall, the doorway in it (the leaves are game/mission.ts)
+  const DX = 122;
+  const DZ = 237.92;
+  d.place(
+    DX,
+    DZ,
+    0,
+    (m) => {
+      for (const s of [-1, 1]) {
+        for (let c = 0; c < 9; c++) {
+          const off = c % 2 ? 0.22 : 0;
+          for (let i = 0; i < 3; i++) m.box(0, -0.2 + c * 0.6, s * (1.6 + i * 0.66 + off), 0.72 - 0.04 * ((c + i) % 2), 0.58, 0.64, shade(STONE, 0.8 + 0.24 * hash1(c * 3.1 + i * 7.7 + s)), 0);
+        }
+        // jambs
+        m.box(0.02, 1.6, s * 1.36, 0.86, 3.3, 0.24, STONE_L, 0);
+        m.box(0.02, 0.1, s * 1.4, 0.96, 0.4, 0.36, STONE_D, 0);
+      }
+      for (let c = 0; c < 4; c++) m.box(0, 3.5 + c * 0.6, 0, 0.7, 0.58, 2.6, shade(STONE, 0.84 + 0.12 * (c % 2)), 0);
+      m.box(0.02, 3.32, 0, 0.9, 0.26, 3.1, STONE_L, 0);
+      // over the door: a bell cut in the lintel, and the flock's red hand across it
+      m.taper(0.37, 3.62, 0, 0.04, 0.5, 0.46, 1, 0.45, BRASS, 0.35);
+      m.box(0.37, 3.6, 0, 0.04, 0.07, 0.6, BRASS, 0.35);
+      m.box(0.39, 4.5, 0, 0.03, 0.5, 0.42, CLOTH, 0);
+      for (let i = 0; i < 4; i++) m.box(0.39, 4.9, -0.16 + i * 0.11, 0.03, 0.34 - 0.06 * Math.abs(i - 1.5), 0.07, CLOTH, 0);
+    },
+    y,
+  );
+  for (const s of [-1, 1]) d.solid(DX, DZ, 0, y, 0, 2.4, s * 2.2, 0.36, 2.6, 0.95);
+  d.solid(DX, DZ, 0, y, 0, 4.2, 0, 0.36, 0.9, 1.3);
+  d.lamps.push({ pos: new THREE.Vector3(124.2, y + 1.6, 238), color: TORCH, radius: 10, flicker: 0.25 });
+  d.put('mission_torch', 122.5, y + 2.1, 236.3, Math.PI / 2);
+  d.put('mission_torch', 122.5, y + 2.1, 239.55, Math.PI / 2);
 }
 
 // ====================================================================== the Ossuary

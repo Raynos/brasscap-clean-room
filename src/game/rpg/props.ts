@@ -34,7 +34,6 @@ export interface Placeholder {
 
 /** Quest interact ids → where their stand-in post goes (POI + offset, metres). */
 const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string }> = {
-  mission_gate: { dx: 0, dz: 2.5, label: 'Unlock the gate' },
   wen_cage: { dx: 4.6, dz: -1.2, label: 'Cut Wen Li loose' },
   main_pump: { dx: 3, dz: 0, label: 'Fit the valve wheel' },
   deep_line_points: { dx: 4, dz: 3, label: 'Throw the points' },
@@ -49,6 +48,9 @@ const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string }> = {
   section_crew_tags: { dx: 3, dz: -2, label: 'Search for the tags' },
 };
 
+/** Quest interacts the world has real art (and its own prompt) for: no stand-in post. */
+const BUILT = new Set(['mission_gate']);
+
 /** Hitching posts stand here relative to their POI (Brasscap uses its own rail on Main Street). */
 const TRAVEL_OFFSET = { dx: -3, dz: 3 };
 const BRASSCAP_RAIL = { x: 221.7, z: 79 };
@@ -59,7 +61,7 @@ export const PLACEHOLDERS: Placeholder[] = (() => {
   const seen = new Set<string>();
   for (const q of QUESTS) {
     for (const o of q.objectives) {
-      if (o.type !== 'interact' || seen.has(o.id)) continue;
+      if (o.type !== 'interact' || seen.has(o.id) || BUILT.has(o.id)) continue;
       seen.add(o.id);
       const spec = QUEST_POSTS[o.id] ?? { dx: 2, dz: 2, label: o.text };
       out.push({ id: o.id, kind: 'quest', poi: o.where ?? 'brasscap', dx: spec.dx, dz: spec.dz, label: spec.label });

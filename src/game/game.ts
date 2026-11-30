@@ -14,6 +14,7 @@ import { buildWorld, type World } from '../world/world';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { Combat } from './combat';
+import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
 import { SPAWNS } from './data/spawns';
 import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
@@ -23,6 +24,7 @@ import { Vfx } from './vfx';
 import { Player } from './player';
 import { Carts } from './carts';
 import { Duels } from './duels';
+import { Mission } from './mission';
 import { Rides } from './rides';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
@@ -56,6 +58,7 @@ export class Game {
   rides!: Rides;
   carts!: Carts;
   duels!: Duels;
+  mission!: Mission;
   /** Kessler's bay: called, ridden, leapt off onto the train. */
   horse!: Horse;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
@@ -161,7 +164,7 @@ export class Game {
     g.vfx.setFires(g.world.dresser.fires);
     g.mobs = new Mobs(g);
     // ?peace: an empty zone, for looking at the world and testing rides
-    if (!q.has('peace')) g.mobs.addSpawns(SPAWNS);
+    if (!q.has('peace')) g.mobs.addSpawns([...SPAWNS, ...DUNGEON_SPAWNS]);
     g.pickups = new Pickups(g);
     g.combat = new Combat(g);
     g.mobs.onDrops = (m, drops) => g.pickups.drop(m.wpos, drops);
@@ -183,6 +186,8 @@ export class Game {
     g.systems.push(g.carts);
     g.duels = new Duels(g);
     g.systems.push(g.duels);
+    g.mission = new Mission(g);
+    g.systems.push(g.mission);
     g.horse = new Horse(g);
     g.systems.push(g.horse);
     const feet = new THREE.Vector3();
