@@ -1,12 +1,13 @@
 // Ways across and things on the skyline: the bridges, the telegraph line, the
 // trail heads, the vistas. Everything here stands on the mesa tops (y ~250 and
 // up) and is surveyed against the baked ground at build time.
+import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { WOOD } from '../props/town';
+import { WOOD, barrel, crate, hitchingPost, trough } from '../props/town';
 
 type V3 = [number, number, number];
 interface Frame {
@@ -67,6 +68,32 @@ function sagPts(a: V3, b: V3, sag: number, n: number): V3[] {
   return out;
 }
 
+const _sc = new THREE.Vector3();
+const _sh = new THREE.Vector3();
+const _sq = new THREE.Quaternion();
+const _se = new THREE.Euler();
+/**
+ * A solid slab whose top runs from world point a to world point b (a ramp, a
+ * cambered or sagging deck piece): `hw` half the width, `th` thick, `over`
+ * extra length at each end so neighbours overlap.
+ */
+function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06): void {
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const dz = b[2] - a[2];
+  const run = Math.hypot(dx, dz);
+  const len = Math.hypot(run, dy);
+  if (len < 1e-4) return;
+  _sq.setFromEuler(_se.set(-Math.atan2(dy, run), Math.atan2(dx, dz), 0, 'YXZ'));
+  // the centre sits half a thickness down the slab's own normal
+  _sc.set(0, -th / 2, 0).applyQuaternion(_sq);
+  _sc.x += (a[0] + b[0]) / 2;
+  _sc.y += (a[1] + b[1]) / 2;
+  _sc.z += (a[2] + b[2]) / 2;
+  _sh.set(hw, th / 2, len / 2 + over);
+  d.physics.addBox(_sc, _sh, _sq);
+}
+
 /** A hanging lantern (glass, cap, bail) with its light; `lit` false for a cold one. */
 function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit = true, radius = 11): void {
   m.box(x, y + 0.22, z, 0.02, 0.3, 0.02, IRON, 0.3);
@@ -108,14 +135,59 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
     const [wx, wz] = loc(f, lx, lz);
     return g.heightAt(wx, wz);
   };
+  const wAt = (lx: number, y: number, lz: number): V3 => {
+    const [wx, wz] = loc(f, lx, lz);
+    return [wx, y, wz];
+  };
   const ZN = -3.5;
   const ZS = 59.5;
-  // the NE rim falls away across the road, so that end rides 0.1 m proud of its centre
-  const yN = (gAt(-1.5, ZN) + gAt(0, ZN) + gAt(1.5, ZN)) / 3 + 0.1;
-  const yS = (gAt(-1.5, ZS) + gAt(0, ZS) + gAt(1.5, ZS)) / 3;
-  const Y0 = yN; // the place's base height: everything below is relative to it
-  const deck = (z: number) => yN + ((yS - yN) * (z - ZN)) / (ZS - ZN) - Y0;
   const HW = 2.25; // half the road
+  // the highest ground under the road between two stations
+  const maxG = (z0: number, z1: number) => {
+    let mx = -1e9;
+    for (let z = z0; z <= z1 + 1e-6; z += 0.25) for (let x = -HW - 0.5; x <= HW + 0.51; x += 0.25) mx = Math.max(mx, gAt(x, z));
+    return mx;
+  };
+  // each end clears every bit of rock it lies on (the NE rim falls 0.6 m across the road)
+  const yN = maxG(ZN - 0.4, 1.2) + 0.04;
+  const yS = maxG(55, ZS + 0.4) + 0.04;
+  const Y0 = yN; // the place's base height: everything below is relative to it
+  const CAMBER = 0.3;
+  const deck = (z: number) => {
+    const t = Math.max(0, Math.min(1, (z - ZN) / (ZS - ZN)));
+    return yN + (yS - yN) * t + 4 * CAMBER * t * (1 - t) - Y0;
+  };
+  // the town-side approach: a planked ramp on stone, from the high side of the rim down to the road
+  const RAMP_N = 8;
+  const yToe = maxG(ZN - RAMP_N - 0.6, ZN - RAMP_N + 0.6) + 0.04 - Y0;
+  const ramp: [number, number][] = []; // [z, y] from the deck end outward
+  for (let k = 0; k <= RAMP_N; k++) {
+    const z = ZN - k;
+    const lin = (yToe * k) / RAMP_N;
+    ramp.push([z, k === 0 ? 0 : Math.max(lin, maxG(z - 0.6, z + 0.6) + 0.04 - Y0)]);
+  }
+  ramp.push([ZN - RAMP_N - 3.4, yToe - 0.7]); // the toe dives into the sand
+  // the far side is level rock: a short apron let into it
+  const apron: [number, number][] = [
+    [ZS, deck(ZS)],
+    [ZS + 2.4, deck(ZS) - 0.34],
+  ];
+  /** Planks across the road from station a to station b, pitched to the grade. */
+  const plankRun = (m: MeshBuilder, a: [number, number], b: [number, number], seed: number) => {
+    const dz = b[0] - a[0];
+    const dy = b[1] - a[1];
+    const len = Math.hypot(dz, dy);
+    const n = Math.max(1, Math.round(len / 0.31));
+    m.push().translate(0, a[1], a[0]).rotate(-Math.atan2(dy, Math.abs(dz)), dz < 0 ? Math.PI : 0, 0);
+    for (let k = 0; k < n; k++) {
+      const h = hash1(k * 7.31 + seed * 13.7);
+      const c = h > 0.92 ? shade(0xb08a5a, 0.9 + 0.2 * hash1(k + seed)) : shade(PLANK, 0.7 + 0.34 * h);
+      m.box((hash1(k * 3.3 + seed) - 0.5) * 0.12, -0.05, (k + 0.5) * (len / n), 5.05 + (hash1(k * 1.7 + seed) - 0.5) * 0.2, 0.1, len / n - 0.025, c, 0);
+    }
+    for (const sx of [-1, 1]) m.box(sx * 0.95, 0.025, len / 2, 0.62, 0.05, len - 0.04, shade(0x6e5038, 0.78 + 0.3 * hash1(seed * 5.1 + sx)), 0);
+    for (const sx of [-1, 1]) m.box(sx * (HW + 0.13), 0.13, len / 2, 0.24, 0.24, len - 0.03, shade(TIMBER, 0.85 + 0.25 * hash1(seed * 2.1 + sx)), 0);
+    m.pop();
+  };
   const TX = 2.75; // truss planes
   const CX = 3.08; // cables and hangers
   const T0 = -0.8;
@@ -127,6 +199,10 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
   const TWN = -2.0; // tower stations
   const TWS = 57.6;
   const TH = 13.5; // tower height above the deck
+  const TOLL_X = 5.0; // the toll house front wall, right of the ramp
+  const TOLL_Z = -9.5;
+  const FR_X = 6.6; // freight pile
+  const FR_Z = -13.4;
 
   // where the rock gives out under a line of constant lx, walking from z0 by dir
   const lipZ = (lx: number, z0: number, dir: number, below: number) => {
@@ -164,6 +240,35 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
         for (const sx of [-1, 1]) {
           beam(m, [sx * (HW + 0.13), deck(za) + 0.13, za], [sx * (HW + 0.13), deck(zb) + 0.13, zb], 0.24, 0.24, shade(TIMBER, 0.85 + 0.25 * hash1(p * 2.1 + sx)));
           m.box(sx * (HW + 0.13), deck(za + 2) + 0.27, za + 2, 0.05, 0.03, 0.05, IRON, 0.4);
+        }
+      }
+      // ---------------------------------------------------- the approaches
+      for (let k = 0; k < ramp.length - 1; k++) plankRun(m, ramp[k]!, ramp[k + 1]!, k + 1);
+      plankRun(m, apron[0]!, apron[1]!, 31);
+      // sills where the deck lands, strapped down
+      for (const [z, y] of [
+        [ZN, 0],
+        [ZS, deck(ZS)],
+      ] as [number, number][]) {
+        m.box(0, y - 0.2, z, 2 * CX + 0.9, 0.34, 0.4, shade(TIMBER, 0.8), 0);
+        for (const sx of [-1, 1]) m.box(sx * (CX + 0.3), y - 0.02, z, 0.12, 0.04, 0.46, IRON, 0.4);
+      }
+      // the ramp rides on dressed stone where the rim falls away from under it
+      for (let k = 0; k < ramp.length - 1; k++) {
+        const [za, ya] = ramp[k]!;
+        const [zb, yb] = ramp[k + 1]!;
+        const n = Math.max(1, Math.round(Math.abs(zb - za) / 1.0));
+        for (let i = 0; i < n; i++) {
+          const t = (i + 0.5) / n;
+          const z = za + (zb - za) * t;
+          const top = ya + (yb - ya) * t - 0.1;
+          for (const sx of [-1, 1]) {
+            const gy = gAt(sx * (HW + 0.35), z) - Y0;
+            if (top - gy < 0.03) continue;
+            block(m, sx * (HW + 0.28), (top + gy - 0.4) / 2, z, 0.5, top - gy + 0.4, Math.abs(zb - za) / n - 0.03, k * 17 + i * 3 + sx);
+          }
+          // bearers under the planks, seen from the low side
+          m.box(0, top - 0.09, z, 5.0, 0.16, 0.2, shade(TIMBER, 0.7), 0);
         }
       }
       // stringers under the planks, floor beams at every panel point
@@ -238,11 +343,37 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
             m.box(xx, y, zt, 0.46, 0.3, 0.6, shade(TIMBER, 0.7), 0);
             m.box(xx, y + 0.5, zt, 0.5, 0.08, 0.92, IRON, 0.35);
           }
-          // stone footing
-          block(m, fx, gyF + 0.1, zt, 1.4, 1.0, 1.6, 31 + sx);
-          // the saddle on top
+          // stone footing: three courses stepping in
+          for (let c = 0; c < 3; c++) {
+            const w = 1.9 - c * 0.3;
+            for (const bx of [-1, 1]) for (const bz of [-1, 1]) block(m, fx + (bx * w) / 4, gyF - 0.15 + c * 0.42, zt + (bz * (w + 0.3)) / 4, w / 2 - 0.02, 0.42, (w + 0.3) / 2 - 0.02, 31 + sx * 3 + c * 7 + bx + bz * 2 + zt);
+          }
+          m.box(fx, gyF + 1.12, zt, 0.9, 0.1, 1.25, IRON, 0.35);
+          // the saddle on top, under a shingled cap with a finial
           m.box(sx * CX, ty + 0.05, zt, 0.55, 0.3, 1.0, IRON, 0.4);
           m.cyl(sx * CX, ty + 0.2, ty + 0.36, zt, 0.22, 0.12, 6, IRON, 0.4);
+          for (const dx of [-0.3, 0.3]) for (const dz of [-0.5, 0.5]) m.box(sx * CX + dx, ty + 0.5, zt + dz, 0.08, 0.7, 0.08, TIMBER, 0);
+          m.box(sx * CX, ty + 0.88, zt, 1.1, 0.08, 1.6, shade(TIMBER, 0.8), 0);
+          m.taper(sx * CX, ty + 1.3, zt, 1.3, 0.76, 1.8, 0.08, 0.08, 0x5a4334, 0);
+          m.rod([sx * CX, ty + 1.6, zt], [sx * CX, ty + 2.9, zt], 0.035, 0.02, 4, IRON, 0.4);
+          m.blob(sx * CX, ty + 1.9, zt, 0.1, 0.1, 0.1, 5, 2, BRASS, 0.7);
+          if (sx > 0) {
+            // a pennant, snapped out down the draw
+            const py = ty + 2.8;
+            m.poly(
+              [
+                [sx * CX, py, zt],
+                [sx * CX + 0.5, py - 0.22, zt + 0.75],
+                [sx * CX + 0.9, py - 0.2, zt + 1.5],
+                [sx * CX + 0.45, py - 0.52, zt + 0.7],
+                [sx * CX, py - 0.55, zt],
+              ],
+              zt < 20 ? 0xa83a2a : 0xc9973a,
+              0,
+              0,
+              true,
+            );
+          }
         }
         // the portal over the road: two cross beams, knee braces, an X between
         const yLo = deck(zt) + 6.2;
@@ -261,11 +392,9 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
         const outward = zt < 20 ? -1 : 1;
         m.push().translate(0, yLo + 0.85, zt + outward * 0.22).rotate(0, outward < 0 ? Math.PI : 0, 0);
         m.box(0, 0, -0.03, 4.3, 1.05, 0.06, shade(WOOD.dark, 0.8), 0);
-        d.sign(m, 'Coach Bridge', 0, 0, 0.01, 4.1, 0.9, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'Stagecoach Draw · 1879' });
+        d.sign(m, 'Coach Bridge', 0, 0, 0.01, 4.1, 0.9, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: zt < 20 ? 'Stagecoach Draw · 1879' : 'Walk your horses' });
         m.pop();
-        m.push().translate(0, yLo + 0.85, zt - outward * 0.22).rotate(0, outward < 0 ? 0 : Math.PI, 0);
-        d.sign(m, 'Coach Bridge', 0, 0, 0.01, 4.1, 0.9, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'Walk your horses' });
-        m.pop();
+        m.box(0, yLo + 0.85, zt - outward * 0.2, 4.3, 1.05, 0.05, shade(WOOD.dark, 0.7), 0);
         // a lantern under the portal, over the road
         m.box(0, yLo - 0.35, zt, 0.04, 0.5, 0.04, IRON, 0.3);
         lantern(d, m, 0, yLo - 0.85, zt, true, 13);
@@ -303,6 +432,19 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
           m.rod([sx * CX, yc, z], [sx * CX, deck(z) + BOT - 0.1, z], 0.025, 0.025, 3, CABLE, 0.4);
           m.box(sx * CX, yc, z, 0.16, 0.16, 0.22, IRON, 0.4);
         }
+      }
+
+      // two lanterns out over the drop, on iron standards off the top chords
+      for (const [p, sx] of [
+        [6, 1],
+        [12, -1],
+      ] as [number, number][]) {
+        const z = T0 + p * PL;
+        const y = deck(z) + TOP;
+        m.rod([sx * TX, y, z], [sx * TX, y + 1.45, z], 0.035, 0.03, 4, IRON, 0.35);
+        m.rod([sx * TX, y + 1.45, z], [sx * (TX - 0.5), y + 1.6, z], 0.025, 0.025, 4, IRON, 0.35);
+        m.rod([sx * TX, y + 0.9, z], [sx * (TX - 0.3), y + 1.5, z], 0.018, 0.018, 3, IRON, 0.35);
+        lantern(d, m, sx * (TX - 0.5), y + 1.25, z, true, 12);
       }
 
       // ---------------------------------------------------- abutments: coursed stone to the lip of each rim
@@ -371,65 +513,139 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
       }
 
       // ---------------------------------------------------- the toll house on the town side
-      m.push().translate(5.6, gAt(5.6, -9.5) - Y0, -9.5).rotate(0, -Math.PI / 2, 0);
+      m.push().translate(TOLL_X, gAt(TOLL_X + 1.2, TOLL_Z) - Y0, TOLL_Z).rotate(0, -Math.PI / 2, 0);
       // local frame: +z faces the road (west of the booth)
-      const bw = 2.2;
-      const bd = 2.0;
-      const bh = 2.5;
-      m.box(0, 0.1, -bd / 2, bw + 0.3, 0.3, bd + 0.3, shade(STONE_DK, 0.9), 0);
-      for (let i = 0; i < 6; i++) m.box(-bw / 2 + (i + 0.5) * (bw / 6), bh / 2 + 0.2, -0.02, bw / 6 - 0.02, bh, 0.06, shade(WOOD.grey, 0.8 + 0.3 * hash1(i * 9.1)), 0);
-      for (const sx of [-1, 1]) m.box(sx * bw * 0.5, bh / 2 + 0.2, -bd / 2, 0.06, bh, bd, shade(WOOD.grey, 0.85), 0);
-      m.box(0, bh / 2 + 0.2, -bd, bw, bh, 0.06, shade(WOOD.grey, 0.75), 0);
-      m.taper(0, bh + 0.55, -bd / 2, bw + 0.6, 0.7, bd + 0.7, 0.1, 1, 0x5a4334, 0);
-      // the toll window with a shelf
-      m.box(0, 1.55, 0.03, 1.0, 0.75, 0.04, [1.5, 0.85, 0.34], 0);
-      m.box(0, 1.55, 0.05, 1.16, 0.9, 0.03, WOOD.dark, 0);
-      m.box(0, 1.15, 0.2, 1.2, 0.06, 0.36, WOOD.raw, 0);
-      m.box(0.75, bh + 0.05, 0.25, 0.05, 0.05, 0.5, IRON, 0.3);
-      lantern(d, m, 0.75, bh - 0.25, 0.48, true, 9);
-      // a strong-box and a stool
-      m.box(-0.6, 1.24, 0.22, 0.3, 0.16, 0.22, 0x4a3a2a, 0);
-      m.box(-0.6, 1.33, 0.22, 0.31, 0.02, 0.23, BRASS, 0.6);
-      m.box(-0.9, 0.35, 0.7, 0.4, 0.06, 0.4, WOOD.raw, 0);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(-0.9 + sx * 0.15, 0.17, 0.7 + sz * 0.15, 0.05, 0.34, 0.05, WOOD.dark, 0);
+      const bw = 2.6;
+      const bd = 2.4;
+      const bh = 2.45;
+      // stone footing, stepping out of the slope
+      for (let i = 0; i < 4; i++) for (const zz of [-0.45, -bd + 0.45]) block(m, -bw / 2 + (i + 0.5) * (bw / 4), 0.0, zz, bw / 4 + 0.06, 0.7, 1.0, i * 5 + zz * 3);
+      m.box(0, 0.38, -bd / 2, bw + 0.24, 0.1, bd + 0.24, shade(TIMBER, 0.8), 0);
+      // board-and-batten walls, each board its own shade
+      const wall = (x0: number, x1: number, z: number, along: 'x' | 'z', seed: number, y0 = 0.43, y1 = bh + 0.43) => {
+        const n = Math.max(1, Math.round(Math.abs(x1 - x0) / 0.26));
+        for (let i = 0; i < n; i++) {
+          const u = x0 + ((x1 - x0) * (i + 0.5)) / n;
+          const c = shade(WOOD.grey, 0.74 + 0.3 * hash1(i * 9.1 + seed));
+          const w = Math.abs(x1 - x0) / n - 0.015;
+          if (along === 'x') m.box(u, (y0 + y1) / 2, z, w, y1 - y0, 0.05, c, 0);
+          else m.box(z, (y0 + y1) / 2, u, 0.05, y1 - y0, w, c, 0);
+          if (i % 2 === 0) {
+            if (along === 'x') m.box(u + w / 2, (y0 + y1) / 2, z + 0.03 * Math.sign(z + 0.01), 0.05, y1 - y0, 0.03, shade(WOOD.dark, 0.9), 0);
+            else m.box(z + 0.03 * Math.sign(z), (y0 + y1) / 2, u + w / 2, 0.03, y1 - y0, 0.05, shade(WOOD.dark, 0.9), 0);
+          }
+        }
+      };
+      // front: the toll window between two piers of boards
+      wall(-bw / 2, -0.62, 0, 'x', 1);
+      wall(0.62, bw / 2, 0, 'x', 2);
+      wall(-0.62, 0.62, 0, 'x', 3, 0.43, 1.42);
+      wall(-0.62, 0.62, 0, 'x', 4, 2.3, bh + 0.43);
+      wall(-bw / 2, bw / 2, -bd, 'x', 5);
+      wall(-bd, 0, -bw / 2, 'z', 6);
+      wall(-bd, -1.5, bw / 2, 'z', 7);
+      wall(-0.55, 0, bw / 2, 'z', 8);
+      wall(-1.5, -0.55, bw / 2, 'z', 9, 2.5, bh + 0.43);
+      for (const sx of [-1, 1]) for (const zz of [0, -bd]) m.box((sx * bw) / 2, bh / 2 + 0.43, zz, 0.14, bh, 0.14, shade(WOOD.dark, 0.95), 0);
+      // the keeper's door, ajar, on the bridge side
+      m.push().translate(bw / 2 + 0.02, 0.43, -0.58).rotate(0, 0.5, 0);
+      m.box(0, 1.03, -0.46, 0.05, 2.04, 0.92, shade(WOOD.red, 0.8), 0);
+      for (const yy of [0.35, 1.7]) m.box(0.03, yy, -0.46, 0.02, 0.1, 0.86, IRON, 0.3);
+      m.box(0.05, 1.0, -0.82, 0.04, 0.06, 0.06, BRASS, 0.6);
+      m.pop();
+      m.box(bw / 2 + 0.3, 0.3, -1.0, 0.6, 0.12, 1.1, shade(PLANK, 0.8), 0);
+      m.box(bw / 2 + 0.7, 0.12, -1.0, 0.4, 0.12, 1.0, shade(PLANK, 0.7), 0);
+      // lit window, frame, mullion, shelf on brackets
+      m.box(0, 1.86, -0.06, 1.2, 0.86, 0.02, [2.4, 1.35, 0.5], 0);
+      for (const sx of [-1, 1]) m.box(sx * 0.62, 1.86, 0.03, 0.08, 1.0, 0.06, WOOD.dark, 0);
+      for (const yy of [1.4, 2.32]) m.box(0, yy, 0.03, 1.34, 0.08, 0.06, WOOD.dark, 0);
+      m.box(0, 1.86, 0.02, 0.04, 0.86, 0.04, WOOD.dark, 0);
+      m.box(0, 1.4, 0.24, 1.4, 0.06, 0.42, WOOD.raw, 0);
+      for (const sx of [-1, 1]) m.rod([sx * 0.55, 1.37, 0.4], [sx * 0.55, 1.0, 0.03], 0.025, 0.025, 4, IRON, 0.3);
+      // strong-box, ledger, brass bell on the shelf
+      m.box(-0.42, 1.52, 0.24, 0.32, 0.18, 0.24, 0x4a3a2a, 0);
+      m.box(-0.42, 1.62, 0.24, 0.33, 0.02, 0.25, BRASS, 0.6);
+      m.box(0.2, 1.45, 0.26, 0.3, 0.04, 0.22, 0xd8ccb4, 0);
+      m.cyl(0.52, 1.43, 1.53, 0.3, 0.07, 0.03, 6, BRASS, 0.7);
+      // hip roof with deep eaves, shingled in courses, and a stovepipe
+      const ry = bh + 0.43;
+      m.box(0, ry + 0.04, -bd / 2, bw + 0.2, 0.1, bd + 0.2, shade(TIMBER, 0.85), 0);
+      for (let c = 0; c < 4; c++) {
+        const k0 = 1 - c * 0.24;
+        const k1 = 1 - (c + 1) * 0.24;
+        m.taper(0, ry + 0.2 + c * 0.25, -bd / 2 + 0.15, (bw + 1.3) * k0, 0.27, (bd + 1.5) * k0, (k1 - 0.03) / k0, (k1 - 0.03) / k0, shade(0x5a4334, 0.82 + 0.12 * (c % 2) + 0.08 * hash1(c)), 0);
+      }
+      m.cyl(-0.7, ry + 0.3, ry + 1.75, -bd + 0.6, 0.09, 0.09, 6, IRON, 0.3);
+      m.taper(-0.7, ry + 1.85, -bd + 0.6, 0.34, 0.14, 0.34, 0.2, 0.2, IRON, 0.3);
+      // a lantern on a bracket by the window
+      m.box(0.95, ry - 0.22, 0.3, 0.05, 0.05, 0.62, IRON, 0.3);
+      m.rod([0.95, ry - 0.6, 0.04], [0.95, ry - 0.24, 0.5], 0.015, 0.015, 3, IRON, 0.3);
+      lantern(d, m, 0.95, ry - 0.52, 0.56, true, 10);
+      // the keeper's bench and a scatter-gun leaned in the corner
+      m.push().translate(-0.75, 0, 0.42);
+      m.box(0, 0.45, 0, 1.0, 0.06, 0.36, WOOD.raw, 0);
+      for (const sx of [-1, 1]) m.box(sx * 0.42, 0.22, 0, 0.07, 0.44, 0.3, WOOD.dark, 0);
+      m.pop();
+      m.rod([-1.22, 0.05, 0.3], [-1.26, 1.15, 0.08], 0.022, 0.018, 4, 0x2a2622, 0.5);
+      m.box(-1.22, 0.22, 0.27, 0.05, 0.36, 0.1, 0x5a3a24, 0);
       m.pop();
       // the toll board, square to the road for anyone coming from town
-      m.push().translate(-4.4, gAt(-4.4, -12) - Y0, -12).rotate(0, Math.PI, 0);
+      m.push().translate(-4.6, gAt(-4.6, -13) - Y0, -13).rotate(0, Math.PI, 0);
       signBoard(d, m, 'Coach Bridge', 'Toll · Coach 50¢ · Rider 10¢ · Foot 2¢', 2.6, 0.75, 1.9, { bg: '#e8dcc0', ink: '#2c2420', border: '#5a1c16' }, false);
-      m.push().rotate(0, Math.PI, 0);
-      d.sign(m, 'Pay the keeper', 0, 1.9, 0.07, 2.4, 0.62, { bg: '#2c2420', ink: '#e8dcc0', sub: 'Brasscap ↑ 2 mi' });
-      m.pop();
       m.pop();
       // the barrier pole, swung up, on a post with a counterweight
-      m.push().translate(-3.9, gAt(-3.9, -6.5) - Y0, -6.5);
-      m.box(0, 0.6, 0, 0.26, 1.4, 0.26, WOOD.dark, 0);
-      m.box(0, 1.32, 0, 0.32, 0.08, 0.32, IRON, 0.3);
-      m.push().translate(0, 1.2, 0).rotate(0, 0, -1.25);
+      m.push().translate(-3.5, gAt(-3.5, -6.5) - Y0, -6.5);
+      m.box(0, 0.6, 0, 0.26, 1.6, 0.26, WOOD.dark, 0);
+      m.box(0, 1.42, 0, 0.32, 0.08, 0.32, IRON, 0.3);
+      m.box(0, 1.2, 0.16, 0.34, 0.2, 0.04, IRON, 0.35);
+      m.push().translate(0, 1.2, 0.2).rotate(0, 0, 1.22);
       m.box(1.9, 0, 0, 4.6, 0.12, 0.12, 0xd8ccb4, 0);
       for (let k = 0; k < 4; k++) m.box(0.9 + k * 1.1, 0, 0, 0.5, 0.125, 0.125, 0xa83a2a, 0);
       m.box(-0.6, 0, 0, 0.5, 0.4, 0.3, 0x5a5048, 0);
+      m.rod([4.1, 0, 0], [3.4, -0.9, 0], 0.012, 0.012, 3, ROPE, 0); // the pull rope, hanging
       m.pop();
       m.pop();
-      // freight left for the toll: a crate stack, a barrel, a coil of rope
-      m.push().translate(5.2, gAt(5.2, -13) - Y0, -13);
-      m.box(0, 0.35, 0, 0.7, 0.7, 0.7, WOOD.tan, 0);
-      m.box(0.2, 1.0, 0.1, 0.55, 0.6, 0.55, WOOD.raw, 0);
-      m.cyl(1.0, 0, 0.9, -0.2, 0.33, 0.33, 8, shade(WOOD.raw, 0.9), 0);
-      m.cyl(1.0, 0.25, 0.3, -0.2, 0.345, 0.345, 8, IRON, 0.4);
-      m.cyl(-0.9, 0, 0.18, 0.3, 0.38, 0.32, 8, ROPE, 0);
+      // freight left for the toll: a crate stack, barrels, a coil of rope
+      m.push().translate(FR_X, gAt(FR_X, FR_Z) - Y0, FR_Z);
+      crate(m, 0, 0, 0, 0.75, 0.2);
+      crate(m, 0.15, 0.1, 0.75, 0.55, -0.3, WOOD.raw);
+      crate(m, -0.85, 0.5, 0, 0.6, 0.6, WOOD.raw);
+      barrel(m, 1.0, -0.2);
+      barrel(m, 1.2, 0.6, 0, WOOD.dark);
+      m.cyl(-0.3, 0, 0.16, 1.1, 0.38, 0.32, 8, ROPE, 0);
+      m.cyl(-0.3, 0.16, 0.3, 1.1, 0.32, 0.28, 8, shade(ROPE, 0.9), 0);
+      m.pop();
+      // the far side: a trough and a rail to rest the team before the grade
+      m.push().translate(5.6, gAt(5.6, 64) - Y0, 64);
+      trough(m, 0, 0, Math.PI / 2);
+      hitchingPost(m, 1.6, 0.2, Math.PI / 2, 2.6);
+      barrel(m, -0.2, -2.0);
+      m.pop();
+      // a spare wheel leaned on the far footing
+      m.push().translate(-4.6, gAt(-4.6, 58.6) - Y0, 58.6).rotate(0.25, 0.3, 0);
+      m.push().translate(0, 0.55, 0).rotate(Math.PI / 2, 0, 0);
+      m.cyl(0, -0.04, 0.04, 0, 0.55, 0.55, 10, shade(WOOD.dark, 0.9), 0);
+      m.cyl(0, -0.045, 0.045, 0, 0.42, 0.42, 10, shade(TIMBER_LT, 0.9), 0);
+      m.cyl(0, -0.08, 0.08, 0, 0.1, 0.1, 6, IRON, 0.4);
+      m.pop();
       m.pop();
     },
     Y0,
   );
 
   // ------------------------------------------------------------ collision
-  for (let z = ZN + 1; z < ZS; z += 2) {
-    const zc = Math.min(z, ZS - 1);
-    d.solid(f.x, f.z, f.yaw, Y0, 0, deck(zc) - 0.15, zc, HW + 0.3, 0.15, 1.06);
+  // the road: slabs pitched to the camber, the ramp and the apron
+  for (let z = ZN; z < ZS - 0.01; z += 2) {
+    const zb = Math.min(ZS, z + 2);
+    slab(d, wAt(0, deck(z) + Y0, z), wAt(0, deck(zb) + Y0, zb), HW + 0.3, 0.3);
+    for (const sx of [-1, 1]) slab(d, wAt(sx * (HW + 0.13), deck(z) + Y0 + 0.26, z), wAt(sx * (HW + 0.13), deck(zb) + Y0 + 0.26, zb), 0.12, 0.3);
   }
-  for (let z = ZN + 2; z < ZS + 1; z += 4) {
-    const zc = Math.min(z, ZS - 2);
-    for (const sx of [-1, 1]) d.solid(f.x, f.z, f.yaw, Y0, sx * (HW + 0.13), deck(zc) + 0.13, zc, 0.12, 0.13, 2.05);
+  for (const run of [ramp, apron]) {
+    for (let k = 0; k < run.length - 1; k++) {
+      const [za, ya] = run[k]!;
+      const [zb, yb] = run[k + 1]!;
+      slab(d, wAt(0, ya + Y0, za), wAt(0, yb + Y0, zb), HW + 0.3, 0.5);
+    }
   }
   for (let p = 0; p < NP; p++) {
     const zc = T0 + (p + 0.5) * PL;
@@ -439,7 +655,8 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
     for (const sx of [-1, 1]) {
       const [wx, wz] = loc(f, sx * 3.6, zt);
       const gy = g.heightAt(wx, wz);
-      d.post(wx, gy - 0.5, wz, 0.45, deck(zt) + Y0 + TH - gy + 0.5);
+      d.post(wx, gy - 0.5, wz, 0.5, deck(zt) + Y0 + TH - gy + 0.5);
+      d.solid(wx, wz, f.yaw, gy, 0, 0.5, 0, 0.85, 0.6, 1.0);
     }
     const zd = zt < 20 ? -14 : 71;
     for (const sx of [-1, 1]) {
@@ -448,20 +665,23 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
     }
   }
   {
-    const [bx, bz] = loc(f, 5.6 - 1.0, -9.5);
-    d.solid(bx, bz, f.yaw, g.heightAt(bx, bz), 0, 1.3, 0, 1.0, 1.4, 1.15);
-    const [tx, tz] = loc(f, -4.4, -12);
+    const [bx, bz] = loc(f, TOLL_X + 1.2, TOLL_Z);
+    d.solid(bx, bz, f.yaw, g.heightAt(bx, bz), 0, 1.6, 0, 1.25, 1.9, 1.35);
+    const [tx, tz] = loc(f, -4.6, -13);
     d.solid(tx, tz, f.yaw, g.heightAt(tx, tz), 0, 1.2, 0, 1.4, 1.2, 0.1);
-    const [px, pz] = loc(f, -3.9, -6.5);
-    d.post(px, g.heightAt(px, pz), pz, 0.18, 1.4);
-    const [cx, cz] = loc(f, 5.5, -13);
-    d.solid(cx, cz, f.yaw, g.heightAt(cx, cz), 0, 0.5, 0, 0.9, 0.5, 0.5);
+    const [px, pz] = loc(f, -3.5, -6.5);
+    d.post(px, g.heightAt(px, pz), pz, 0.18, 1.5);
+    const [cx, cz] = loc(f, FR_X + 0.2, FR_Z + 0.2);
+    d.solid(cx, cz, f.yaw, g.heightAt(cx, cz), 0, 0.5, 0, 1.3, 0.5, 0.8);
+    const [hx, hz] = loc(f, 5.6, 64);
+    d.solid(hx, hz, f.yaw, g.heightAt(hx, hz), 0, 0.3, 0, 0.4, 0.3, 1.15);
+    d.solid(hx, hz, f.yaw, g.heightAt(hx, hz), 1.6, 0.5, 0.2, 0.1, 0.5, 1.4);
   }
 
   // ------------------------------------------------------------ keep the scrub off the ends
   for (const [z, r] of [
     [-8, 10],
-    [-14, 4],
+    [-14, 5],
     [2, 6],
     [56, 6],
     [64, 8],
