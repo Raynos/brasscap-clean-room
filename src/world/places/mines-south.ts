@@ -2949,6 +2949,314 @@ function deepDen(d: Dresser): void {
   d.lamps.push({ pos: new THREE.Vector3(355.8, FY + 1.6, 434.4), color: 0x58d8e8, radius: 13, flicker: 0.06 });
 }
 
+// ====================================================================== the gulch adit mouth
+
+/** Where the 160 level comes out in the west wall of Rattlesnake Gulch: the portal, a cribbed apron, the trestle and its tipple over the spoil. */
+function aditMouth(d: Dresser, keep: KeepOut[]): void {
+  const OX = 391.3;
+  const OZ = 404.6;
+  const Y0 = 159.5;
+  const YAW = 2.339; // local +z runs out of the hill (north-east), +x down the slope (north-west)
+  const cs = Math.cos(YAW);
+  const sn = Math.sin(YAW);
+  const W = (lx: number, lz: number): [number, number] => [OX + lx * cs + lz * sn, OZ - lx * sn + lz * cs];
+  /** Ground height in the frame (0 = the adit's sill). */
+  const G = (lx: number, lz: number): number => {
+    const [x, z] = W(lx, lz);
+    return d.ground.heightAt(x, z) - Y0;
+  };
+  const SPOIL: Col = 0x8e7868;
+  const WEATHERED: Col = 0x8a7a68;
+  const PW = 2.3; // half the portal's clear width
+  const AX = 2.7; // half the apron
+  const AZ = 4.8; // its front
+  const T: V3[] = [
+    [0, 0, -4],
+    [0, 0, 2.5],
+    [0.45, 0, 4.2],
+    [1.5, 0, 5.7],
+    [3.0, 0, 6.7],
+    [5.2, 0, 7.3],
+  ];
+  const E = T[T.length - 1]!;
+  const RY = Math.atan2(E[0] - T[4]![0], E[2] - T[4]![2]); // the tipple's own frame: +z on along the track
+  const TP = (x: number, z: number): [number, number] => [E[0] + x * Math.cos(RY) + z * Math.sin(RY), E[2] - x * Math.sin(RY) + z * Math.cos(RY)];
+  const CONE = TP(0, 4.1);
+  {
+    const [kx, kz] = W(3, 5);
+    keep.push({ x: kx, z: kz, r: 12 });
+  }
+  d.place(
+    OX,
+    OZ,
+    YAW,
+    (m) => {
+      // ---- the portal: two heavy sets standing out of the face, lagged over, the board above
+      for (const z of [0.25, 2.5]) {
+        for (const s of [-1, 1]) {
+          const g = Math.min(G(s * PW, z), 0) - 0.3;
+          m.box(s * PW, (3.4 + g) / 2, z, 0.38, 3.4 - g, 0.38, shade(WEATHERED, 0.85 + 0.2 * R(z + s)), 0);
+          m.rod([s * PW, 2.2, z], [s * (PW - 1.0), 3.3, z], 0.09, 0.09, 4, shade(WEATHERED, 0.7), 0);
+        }
+        m.box(0, 3.6, z, 2 * PW + 1.5, 0.4, 0.42, shade(WEATHERED, 1.0), 0);
+        for (const s of [-1, 1]) m.box(s * PW, 3.39, z, 0.5, 0.06, 0.5, shade(WEATHERED, 1.25), 0);
+      }
+      for (const s of [-1, 1]) {
+        m.box(s * (PW + 0.1), 3.86, 1.2, 0.26, 0.2, 3.6, shade(WEATHERED, 0.8), 0);
+        // side lagging, boards missing
+        for (let k = 0; k < 4; k++) if (R(k * 3.3 + s) > 0.2) m.box(s * (PW + 0.22), 0.5 + k * 0.78, 1.35, 0.05, 0.6, 2.5 + 0.2 * R(k), shade(WEATHERED, 0.7 + 0.4 * R(k * 5 + s)), 0);
+      }
+      for (let k = 0; k < 9; k++) m.box((R(k * 3.1) - 0.5) * 0.2, 3.99, -0.5 + k * 0.42, 2 * PW + 1.2 + 0.4 * R(k), 0.06, 0.38, shade(WEATHERED, 0.65 + 0.5 * R(k * 7.7)), 0);
+      rubble(m, -0.6, 4.0, 0.3, 2.0, 0.8, 0.9, 61, 9, 0xb8552f);
+      // the board
+      for (const s of [-1, 1]) m.box(s * 1.9, 4.45, 2.72, 0.12, 1.5, 0.1, shade(WEATHERED, 0.8), 0);
+      m.box(0, 4.6, 2.79, 4.5, 1.16, 0.06, 0x2c2420, 0);
+      d.sign(m, 'Deep Workings', 0, 4.6, 2.83, 4.3, 1.06, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'Consolidated Property' });
+      m.box(1.5, 3.1, 2.95, 0.05, 0.05, 0.6, IRON, 0.4);
+      hang(d, m, 1.5, 2.8, 3.2, 17);
+      // ---- wing cribs holding the face either side
+      for (const s of [-1, 1]) {
+        for (let k = 0; k < 6; k++) {
+          const x0 = s * (PW + 0.3);
+          const x1 = s * (PW + 3.4 - k * 0.3);
+          const g = Math.min(G(x0, 0.3), G(x1, 0.3), 0.4) - 0.2;
+          if (g + k * 0.32 > 2.2) continue;
+          m.rod([x0, g + 0.16 + k * 0.32, 0.45], [x1, g + 0.16 + k * 0.32, 0.1 - 0.5 * R(k + s)], 0.16, 0.15, 5, shade(WEATHERED, 0.7 + 0.4 * R(k * 3 + s * 7)), 0);
+        }
+        for (const x of [PW + 1.2, PW + 2.5]) m.box(s * x, 0.6, 0.7, 0.24, 2.6, 0.24, shade(WEATHERED, 0.8), 0);
+      }
+
+      // ---- the apron: waste tipped level and cribbed up on the low side
+      for (let i = 0; i < 4; i++) {
+        for (let j = 0; j < 4; j++) {
+          const x0 = -AX + (2 * AX * i) / 4;
+          const z0 = 0.2 + ((AZ - 0.2) * j) / 4;
+          flat(m, [x0, -0.02, z0 + (AZ - 0.2) / 8], [x0 + (2 * AX) / 4, -0.02, z0 + (AZ - 0.2) / 8], (AZ - 0.2) / 8, (AZ - 0.2) / 8, shade(SPOIL, 0.72 + 0.3 * R(i * 3.7 + j * 9.1)));
+        }
+      }
+      const crib = (a: [number, number], b: [number, number], seed: number) => {
+        // a wall of logs from the ground up to the apron, headers poking out
+        const g = Math.min(G(a[0], a[1]), G(b[0], b[1])) - 0.3;
+        const n = Math.ceil(-g / 0.34);
+        const dx = b[0] - a[0];
+        const dz = b[1] - a[1];
+        const l = Math.hypot(dx, dz);
+        const ox = dz / l; // outward
+        const oz = -dx / l;
+        for (let k = 0; k < n; k++) {
+          const y = -0.17 - k * 0.34;
+          m.rod([a[0] - (dx / l) * 0.3, y, a[1] - (dz / l) * 0.3], [b[0] + (dx / l) * 0.3, y, b[1] + (dz / l) * 0.3], 0.17, 0.16, 5, shade(WEATHERED, 0.65 + 0.45 * R(seed + k * 3.3)), 0);
+          if (k % 2 === 0) for (let t = 0.12; t < 1; t += 1.5 / l) m.rod([a[0] + dx * t - ox * 0.9, y - 0.17, a[1] + dz * t - oz * 0.9], [a[0] + dx * t + ox * 0.4, y - 0.17, a[1] + dz * t + oz * 0.4], 0.15, 0.15, 5, shade(WEATHERED, 0.9), 0);
+        }
+      };
+      crib([AX, 0.6], [AX, AZ], 1);
+      crib([AX, AZ], [-AX, AZ], 2);
+      // waste spilled over the wall's foot
+      rubble(m, AX + 0.9, G(AX + 0.9, 2.6), 2.6, 1.0, 2.0, 0.9, 63, 10, SPOIL);
+      rubble(m, 0, G(0, AZ + 0.9), AZ + 0.9, 2.2, 0.9, 0.8, 65, 9, SPOIL);
+
+      // ---- the track, out over the trestle to the tipple
+      cartTrack(m, T, 71);
+      oreCart(m, 0.05, 0, 3.0, 0.1, true);
+      for (let i = 2; i < T.length - 1; i++) {
+        const a = T[i]!;
+        const b = T[i + 1]!;
+        const dx = b[0] - a[0];
+        const dz = b[2] - a[2];
+        const l = Math.hypot(dx, dz);
+        const nx = dz / l;
+        const nz = -dx / l;
+        {
+          // stringers and a plank walk
+          for (const s of [-0.5, 0.5]) m.rod([a[0] + nx * s, -0.24, a[2] + nz * s], [b[0] + nx * s, -0.24, b[2] + nz * s], 0.13, 0.13, 4, shade(WEATHERED, 0.8), 0);
+          for (let t = 0.1; t < l; t += 0.34) {
+            if (R(i * 7 + t * 3) < 0.12) continue;
+            const px = a[0] + (dx / l) * t;
+            const pz = a[2] + (dz / l) * t;
+            m.rod([px - nx * 1.15, -0.08, pz - nz * 1.15], [px + nx * (1.1 + 0.15 * R(t * 5)), -0.08, pz + nz * 1.15], 0.045, 0.045, 4, shade(WEATHERED, 0.75 + 0.5 * R(t * 9 + i)), 0);
+          }
+        }
+        // a bent under the far end of each span
+        const g = G(b[0], b[2]) - 0.2;
+        for (const s of [-1, 1]) m.rod([b[0] + nx * s * (1.0 - g * 0.12), g, b[2] + nz * s * (1.0 - g * 0.12)], [b[0] + nx * s * 0.85, -0.36, b[2] + nz * s * 0.85], 0.15, 0.13, 5, shade(WEATHERED, 0.85), 0);
+        m.rod([b[0] - nx * 1.35, -0.42, b[2] - nz * 1.35], [b[0] + nx * 1.35, -0.42, b[2] + nz * 1.35], 0.14, 0.14, 4, shade(WEATHERED, 1.0), 0);
+        if (g < -1.6) {
+          m.rod([b[0] - nx * (1.0 - g * 0.11), g + 0.3, b[2] - nz * (1.0 - g * 0.11)], [b[0] + nx * 0.85, -0.6, b[2] + nz * 0.85], 0.05, 0.05, 4, shade(WEATHERED, 0.7), 0);
+          m.rod([b[0] + nx * (1.0 - g * 0.11), g + 0.3, b[2] + nz * (1.0 - g * 0.11)], [b[0] - nx * 0.85, -0.6, b[2] - nz * 0.85], 0.05, 0.05, 4, shade(WEATHERED, 0.7), 0);
+        }
+      }
+
+      // ---- the tipple
+      m.push().translate(E[0], 0, E[2]).rotate(0, RY, 0);
+      {
+        const HT = 4.3;
+        const legs: [number, number][] = [
+          [-1.5, 0.1],
+          [1.5, 0.1],
+          [-1.5, 2.7],
+          [1.5, 2.7],
+        ];
+        const lg = legs.map(([x, z]) => G(...TP(x, z)) - 0.3);
+        legs.forEach(([x, z], i) => m.rod([x * 1.12, lg[i]!, z + (z > 1 ? 0.5 : -0.3)], [x, HT, z], 0.17, 0.14, 5, shade(WEATHERED, 0.8 + 0.2 * R(i)), 0));
+        for (const z of [0.1, 2.7]) m.box(0, HT + 0.1, z, 3.6, 0.26, 0.26, shade(WEATHERED, 1.0), 0);
+        for (const x of [-1.5, 1.5]) {
+          m.box(x, HT - 0.1, 1.4, 0.22, 0.22, 3.2, shade(WEATHERED, 0.9), 0);
+          m.box(x, -0.3, 1.4, 0.22, 0.26, 3.0, shade(WEATHERED, 0.8), 0);
+          // sway braces down the sides
+          m.rod([x * 1.02, -0.3, 0.1], [x * 1.1, Math.max(lg[2]!, -4.6) * 0.6, 2.9], 0.05, 0.05, 4, shade(WEATHERED, 0.7), 0);
+          m.rod([x, HT - 0.2, 0.1], [x, 0.9, 2.7], 0.06, 0.06, 4, shade(WEATHERED, 0.75), 0);
+          m.rod([x, HT - 0.2, 2.7], [x, 0.9, 0.1], 0.06, 0.06, 4, shade(WEATHERED, 0.7), 0);
+        }
+        m.rod([-1.6, Math.max(lg[2]!, -4.4) * 0.55, 2.95], [1.6, -0.5, 2.75], 0.05, 0.05, 4, shade(WEATHERED, 0.7), 0);
+        m.rod([1.6, Math.max(lg[3]!, -4.4) * 0.55, 2.95], [-1.6, -0.5, 2.75], 0.05, 0.05, 4, shade(WEATHERED, 0.7), 0);
+        // the deck, and a rail on the open sides
+        for (let k = 0; k < 9; k++) m.box((R(k * 3.3) - 0.5) * 0.12, -0.12, -0.2 + k * 0.34, 3.0, 0.06, 0.3, shade(WEATHERED, 0.7 + 0.5 * R(k * 5.1)), 0);
+        for (const x of [-1.5, 1.5]) m.box(x, 1.0, 1.4, 0.08, 0.08, 2.6, shade(WEATHERED, 0.9), 0);
+        m.box(0, 1.0, 2.72, 3.0, 0.1, 0.1, shade(WEATHERED, 0.95), 0);
+        m.box(0, 0.45, 2.72, 3.0, 0.08, 0.08, shade(WEATHERED, 0.8), 0);
+        // the ridge, its sheave and the chain that rights the tub
+        m.box(0, HT + 0.5, 1.4, 0.24, 0.24, 3.6, shade(WEATHERED, 0.9), 0);
+        for (const z of [0.1, 2.7]) for (const s of [-1, 1]) m.rod([s * 0.9, HT + 0.2, z], [0, HT + 0.5, z], 0.06, 0.06, 4, shade(WEATHERED, 0.8), 0);
+        sheave(m, 0, HT + 0.05, 1.7, 0.34);
+        sagLine(m, [0, HT - 0.28, 1.7], [0, 1.25, 1.75], 0, 0.02, IRON, 0.3);
+        // the kick-up at the rail end, and a tub over on its nose
+        for (const s of [-0.3, 0.3]) {
+          m.rod([s, 0.1, 1.9], [s, 0.3, 2.5], 0.04, 0.04, 4, RUST, 0.3);
+          m.rod([s, 0.3, 2.5], [s, 0.8, 2.85], 0.04, 0.04, 4, RUST, 0.3);
+        }
+        m.push().translate(0, 0.5, 1.7).rotate(0.85, 0, 0);
+        oreCart(m, 0, -0.42, 0, 0, false);
+        m.pop();
+        // the chute
+        m.push().translate(0, -0.2, 2.5).rotate(0.72, 0, 0);
+        m.box(0, 0, 1.3, 1.5, 0.06, 2.9, shade(WEATHERED, 0.8), 0);
+        for (const s of [-1, 1]) m.box(s * 0.75, 0.22, 1.3, 0.05, 0.44, 2.9, shade(WEATHERED, 0.65 + 0.1 * s), 0);
+        m.box(0, 0.1, 1.5, 0.9, 0.12, 1.6, shade(SPOIL, 0.9), 0);
+        for (const z of [0.3, 2.4]) m.box(0, -0.08, z, 1.7, 0.1, 0.12, IRON, 0.4);
+        m.pop();
+        m.rod([-0.7, -0.3, 2.7], [-0.7, -1.9, 4.4], 0.06, 0.06, 4, shade(WEATHERED, 0.8), 0);
+        m.rod([0.7, -0.3, 2.7], [0.7, -1.9, 4.4], 0.06, 0.06, 4, shade(WEATHERED, 0.8), 0);
+        // the lamp the night shift tips by
+        m.box(1.5, HT - 0.9, -0.2, 0.05, 0.05, 0.7, IRON, 0.4);
+        hang(d, m, 1.5, HT - 1.2, -0.5, 18);
+      }
+      m.pop();
+
+      // ---- the spoil: a cone under the chute, run out down the slope
+      {
+        const [cx, cz] = CONE;
+        const g0 = G(cx, cz);
+        const apex: V3 = [cx - 0.3, g0 + 3.0, cz - 0.4];
+        const N = 11;
+        const ring = (f: number, lift: number): V3[] =>
+          Array.from({ length: N }, (_, i) => {
+            const a = (i / N) * Math.PI * 2;
+            const r = 3.4 * f * (0.82 + 0.36 * R(i * 3.7 + f * 11));
+            // it runs further where the ground falls away
+            const px = cx + Math.cos(a) * r * (Math.cos(a) > 0 ? 1.35 : 1);
+            const pz = cz + Math.sin(a) * r;
+            return [px, G(px, pz) + lift * (1 + 0.25 * (R(i * 5.3) - 0.5)) - 0.05, pz] as V3;
+          });
+        const mid = ring(0.45, 1.75);
+        const rim = ring(1, 0);
+        for (let i = 0; i < N; i++) {
+          const j = (i + 1) % N;
+          const c0 = shade(SPOIL, 0.62 + 0.4 * R(i * 3.3));
+          const c1 = shade(SPOIL, 0.55 + 0.4 * R(i * 7.1 + 1));
+          m.poly([apex, mid[i]!, mid[j]!], shade(SPOIL, 0.85 + 0.25 * R(i * 9)), 0, 0, true);
+          m.poly([mid[i]!, rim[i]!, rim[j]!], c0, 0, 0, true);
+          m.poly([mid[i]!, rim[j]!, mid[j]!], c1, 0, 0, true);
+        }
+        for (let i = 0; i < 16; i++) {
+          const a = R(i * 3.9) * Math.PI * 2;
+          const r = 1.2 + 3.6 * R(i * 5.7);
+          const px = cx + Math.cos(a) * r * (Math.cos(a) > 0 ? 1.4 : 1);
+          const pz = cz + Math.sin(a) * r;
+          const s = 0.2 + 0.4 * R(i * 7.3);
+          m.push().translate(px, G(px, pz) + Math.max(0, 1.75 * (1 - r / 3.4)) + s * 0.3, pz).rotate(R(i) * 3, R(i * 3) * 6, 0);
+          m.blob(0, 0, 0, s, s * 0.7, s * 0.85, 5, 2, shade(SPOIL, 0.6 + 0.5 * R(i * 11)), 0);
+          m.pop();
+        }
+      }
+
+      // ---- the yard on the high side: a tub off the road, timber for the sets, the powder box, a bench
+      {
+        const y = (x: number, z: number) => Math.max(G(x, z), 0) - 0.03;
+        m.push().translate(-4.3, y(-4.3, 3.6) + 0.35, 3.6).rotate(0.1, 0.8, 1.2);
+        oreCart(m, 0, -0.4, 0, 0, false);
+        m.pop();
+        m.push().translate(-4.6, y(-4.6, 6.6), 6.6).rotate(0, 0.5, 0.0);
+        for (const x of [-1.3, 1.3]) m.box(x, 0.1, 0, 0.2, 0.2, 1.5, TIM_D, 0);
+        for (let l = 0; l < 3; l++) for (let k = 0; k < 4 - l; k++) m.rod([-1.9 + 0.3 * R(k + l), 0.36 + l * 0.3, -0.45 + k * 0.32 + l * 0.16], [1.9 + 0.3 * R(k * 3 + l), 0.36 + l * 0.3, -0.45 + k * 0.32 + l * 0.16], 0.15, 0.14, 5, shade(0x9a7450, 0.75 + 0.4 * R(k * 2.7 + l * 5)), 0);
+        m.pop();
+        // the powder box, red, well away from the lamp
+        m.push().translate(-3.6, y(-3.6, 0.9), 0.9).rotate(0, 0.3, 0);
+        m.box(0, 0.35, 0, 1.0, 0.7, 0.6, 0x8c2a1e, 0);
+        m.box(0, 0.72, 0, 1.08, 0.06, 0.68, 0x6a2018, 0);
+        for (const sx of [-0.35, 0.35]) m.box(sx, 0.35, 0.31, 0.06, 0.7, 0.02, IRON, 0.4);
+        m.box(0, 0.5, 0.32, 0.12, 0.14, 0.04, BRASS, 0.5);
+        m.pop();
+        bench(m, -3.3, 2.6, Math.PI / 2 - 0.2, y(-3.3, 2.6));
+        m.cyl(-3.2, y(-3.2, 3.5), y(-3.2, 3.5) + 0.22, 3.5, 0.09, 0.09, 7, shade(TIN, 0.7), 0.4);
+        barrel(m, -3.0, 4.7, y(-3.0, 4.7), WOOD.dark);
+        // picks leaning on the wing
+        for (let k = 0; k < 3; k++) {
+          m.rod([-PW - 0.9 - k * 0.3, y(-PW - 1, 1) + 0.02, 1.15], [-PW - 0.8 - k * 0.3, y(-PW - 1, 1) + 1.0, 0.75], 0.02, 0.02, 4, 0x8a6a48, 0);
+          m.box(-PW - 0.8 - k * 0.3, y(-PW - 1, 1) + 1.0, 0.75, 0.5, 0.05, 0.05, STEEL, 0.5);
+        }
+      }
+    },
+    Y0,
+  );
+  // ---- what is solid
+  const solid = (lx: number, lz: number, ry: number, y: number, hx: number, hy: number, hz: number) => {
+    const [x, z] = W(lx, lz);
+    d.solid(x, z, YAW + ry, Y0 + y - 2 * hy, 0, hy, 0, hx, hy, hz); // y is the top
+  };
+  const post = (lx: number, lz: number, r: number, y0: number, h: number) => {
+    const [x, z] = W(lx, lz);
+    d.post(x, Y0 + y0, z, r, h);
+  };
+  for (const z of [0.25, 2.5]) for (const s of [-1, 1]) post(s * PW, z, 0.2, -0.5, 4);
+  for (const s of [-1, 1]) solid(s * (PW + 1.7), 0.3, 0, 1.8, 1.5, 1.6, 0.35);
+  solid(0, 0.2 + (AZ - 0.2) / 2, 0, 0, AX + 0.15, 2.0, (AZ - 0.2) / 2 + 0.15);
+  post(0.05, 3.0, 0.62, 0, 1.2);
+  for (let i = 2; i < T.length - 1; i++) {
+    const a = T[i]!;
+    const b = T[i + 1]!;
+    const l = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    solid((a[0] + b[0]) / 2, (a[2] + b[2]) / 2, Math.atan2(b[0] - a[0], b[2] - a[2]), -0.03, 1.15, 0.2, l / 2 + 0.25);
+    {
+      const g = G(b[0], b[2]);
+      const nx = (b[2] - a[2]) / l;
+      const nz = -(b[0] - a[0]) / l;
+      for (const s of [-1, 1]) post(b[0] + nx * s * 0.95, b[2] + nz * s * 0.95, 0.16, g, -g - 0.4);
+    }
+  }
+  {
+    const tp = (x: number, z: number, ry: number, y: number, hx: number, hy: number, hz: number) => {
+      const [lx, lz] = TP(x, z);
+      solid(lx, lz, RY + ry, y, hx, hy, hz);
+    };
+    tp(0, 1.25, 0, -0.03, 1.55, 0.14, 1.6); // the deck
+    for (const x of [-1.5, 1.5]) tp(x, 1.4, 0, 1.1, 0.06, 0.55, 1.35); // rails
+    tp(0, 2.2, 0, 1.3, 0.6, 0.65, 0.75); // the tub on its nose
+    tp(0, 2.74, 0, 1.1, 1.5, 0.55, 0.07); // the end rail
+    for (const [x, z] of [[-1.5, 0.1], [1.5, 0.1], [-1.5, 2.7], [1.5, 2.7]] as [number, number][]) {
+      const [lx, lz] = TP(x, z);
+      const g = G(lx, lz);
+      post(lx, lz, 0.18, g, 4.3 - g);
+    }
+    const g0 = G(CONE[0], CONE[1]);
+    post(CONE[0], CONE[1], 2.3, g0 - 0.5, 1.5);
+    post(CONE[0] - 0.2, CONE[1] - 0.3, 1.1, g0 - 0.5, 2.8);
+  }
+  // the yard
+  solid(-4.3, 3.6, 0.8, 0.9 + Math.max(G(-4.3, 3.6), 0), 0.75, 0.45, 0.6);
+  solid(-4.6, 6.6, 0.5, 1.0 + Math.max(G(-4.6, 6.6), 0), 2.0, 0.5, 0.7);
+  solid(-3.6, 0.9, 0.3, 0.75 + Math.max(G(-3.6, 0.9), 0), 0.52, 0.38, 0.32);
+}
+
 /** Until a chamber has its own dressing: lamp posts round the floor and ore heaps along the walls. */
 function plain(d: Dresser, id: string): void {
   const c = chamber(id);
@@ -2961,8 +3269,9 @@ function plain(d: Dresser, id: string): void {
   }
 }
 
-export function buildMinesSouth(d: Dresser, _keep: KeepOut[]): void {
+export function buildMinesSouth(d: Dresser, keep: KeepOut[]): void {
   kinds(d);
+  aditMouth(d, keep);
   underhalt(d);
   deepCamp(d);
   deepStope(d);
