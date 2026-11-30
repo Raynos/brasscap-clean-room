@@ -5,7 +5,10 @@ import { buildHumanoid, type Humanoid } from '../chars/humanoid';
 import { HumanAnim } from '../chars/humanAnim';
 import { lookFor } from '../chars/looks';
 import { input } from '../input';
-import { GROUPS_PLAYER, RAPIER, type Physics } from '../physics/physics';
+import { GROUP, GROUPS_PLAYER, RAPIER, type Physics } from '../physics/physics';
+
+/** The player's capsule against rock and props only. */
+const GROUPS_PLAYER_GHOST = (GROUP.PLAYER << 16) | GROUP.WORLD;
 import { castsDynamic } from '../render/shadows';
 import { bus } from '../core/events';
 
@@ -57,6 +60,8 @@ export class Player {
   lunge = 0;
   /** Extra velocity from knock-backs and blasts; decays. */
   readonly impulse = new THREE.Vector3();
+  /** While set, platforms (train cars, lifts) do not stop the capsule: a boarding leap passes through a car's side. */
+  ghost = false;
   /** The platform (train car, lift) carrying us this frame, if any. */
   platformVel = new THREE.Vector3();
   human: Humanoid;
@@ -263,7 +268,7 @@ export class Player {
       bus.emit('player:jump', {});
     }
     // release early for a short hop
-    if (!this.grounded && this.vel.y > 3.2 && !input.down('jump')) this.vel.y -= 30 * dt;
+    if (!this.grounded && this.mode !== 'leap' && this.vel.y > 3.2 && !input.down('jump')) this.vel.y -= 30 * dt;
     this.vel.y = Math.max(-MOVE.terminal, this.vel.y - MOVE.gravity * dt);
     if (this.grounded && this.vel.y < 0) this.vel.y = -2;
 
@@ -279,7 +284,7 @@ export class Player {
     this.lunge *= Math.exp(-dt * 9);
     if (this.vel.y > 0.5) this.ctrl.disableSnapToGround();
     else this.ctrl.enableSnapToGround(0.4);
-    this.ctrl.computeColliderMovement(this.collider, _delta, undefined, GROUPS_PLAYER);
+    this.ctrl.computeColliderMovement(this.collider, _delta, undefined, this.ghost ? GROUPS_PLAYER_GHOST : GROUPS_PLAYER);
     const m = this.ctrl.computedMovement();
     const wasGrounded = this.grounded;
     this.grounded = this.ctrl.computedGrounded() && this.vel.y <= 0.5;

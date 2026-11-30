@@ -97,6 +97,10 @@ export class Train implements System {
   private aboard = false;
   private fixed = -1;
   private smokeT = 0;
+  private landY = 0;
+  private boomWas = 4;
+  private anchors: { x: number; y: number; z: number }[] = [];
+  private cabPos = { x: 0, y: 0, z: 0 };
   private beam: THREE.ShaderMaterial;
 
   constructor(g: Game) {
@@ -225,20 +229,14 @@ export class Train implements System {
         enabled: () => {
           const pl = g.player;
           const it = g.rpg.interact.get(`train:${i}`)!;
-          // keep the prompt's anchor beside the drifter, so reach is measured to the car's side
-          this.toLocal(v, pl.pos, _v);
-          _v.x = 0;
-          _v.z = THREE.MathUtils.clamp(_v.z, v.rear, v.front);
-          this.toWorld(v, _v, _w);
-          pos.x = _w.x;
-          pos.z = _w.z;
-          pos.y = pl.pos.y;
           if (pl.mode !== 'move' || !pl.grounded || this.driving) return false;
           this.toLocal(v, pl.pos, _v);
           if (this.riding) {
             // already aboard: the ladders at the car ends go up to the roofs
             const top = v.model.decks[0]!;
             it.label = 'Climb up';
+            // not from inside the cab: the roof is overhead there
+            if (v.model.kind === 'loco' && _v.z > -3.3 && _v.y < 3) return false;
             return top.y > _v.y + 1.3 && Math.abs(_v.x) < 1.7 && _v.z > v.rear - 2.4 && _v.z < v.front + 2.4;
           }
           it.label = v.model.kind === 'loco' ? 'Swing up into the cab' : 'Jump aboard';
@@ -246,6 +244,7 @@ export class Train implements System {
         },
         use: () => (this.riding ? this.climb(v) : this.hopAboard(v)),
       });
+      this.anchors.push(pos);
     }
     // the throttle, once she is yours
     const cabPos = { x: 0, y: 0, z: 0 };
@@ -257,16 +256,11 @@ export class Train implements System {
       label: 'Take the throttle',
       icon: 'interact',
       kind: 'train',
-      priority: 0.6,
-      enabled: () => {
-        this.toWorld(loco, _v.set(...loco.model.cab!), _w);
-        cabPos.x = _w.x;
-        cabPos.y = _w.y;
-        cabPos.z = _w.z;
-        return this.riding === loco && !this.driving && this.owned;
-      },
+      priority: 1,
+      enabled: () => this.riding === loco && !this.driving && this.owned,
       use: () => this.setDriving(true),
     });
+    this.cabPos = cabPos;
   }
 
   /** The reverser pin is yours after the Iron Horse job (or with the cheat). */
@@ -359,9 +353,9 @@ export class Train implements System {
     let ty = b[1];
     let tx = 0;
     if (v.model.kind === 'flatcar' || v.model.kind === 'tender') {
-      tz = THREE.MathUtils.clamp(_v.z, deck.minZ + 0.6, deck.maxZ - 0.6);
       ty = deck.y + 0.05;
-      tx = Math.sign(_v.x) * 0.5;
+      tx = Math.sign(_v.x) * 0.55;
+      tz = this.clearZ(v, deck, tx, _v.z);
     } else if (v.model.kind === 'boxcar') {
       // nothing to stand on but the roof
       tz = THREE.MathUtils.clamp(_v.z, deck.minZ + 0.8, deck.maxZ - 0.8);
@@ -380,6 +374,24 @@ export class Train implements System {
       }
     }
     this.leapTo(v, _w.set(tx, ty, tz));
+  }
+
+  /** The spot along a deck nearest `z` where no freight stands in the way of a pair of boots. */
+  private clearZ(v: Vehicle, deck: { y: number; minZ: number; maxZ: number }, x: number, z: number): number {
+    const lo = deck.minZ + 0.6;
+    const hi = deck.maxZ - 0.6;
+    const z0 = THREE.MathUtils.clamp(z, lo, hi);
+    for (let k = 0; k < 40; k++) {
+      const cz = z0 + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.3;
+      if (cz < lo || cz > hi) continue;
+      let free = true;
+      for (const b of v.model.boxes) {
+        if (b.c[1] + b.h[1] < deck.y + 0.3) continue;
+        if (Math.abs(x - b.c[0]) < b.h[0] + 0.42 && Math.abs(cz - b.c[2]) < b.h[2] + 0.42) free = false;
+      }
+      if (free) return cz;
+    }
+    return z0;
   }
 
   /** From a deck or a platform up the end ladder to the roof. */
@@ -405,6 +417,9 @@ export class Train implements System {
     pl.launch((_d.x - pl.pos.x) / T, vy, (_d.z - pl.pos.z) / T, T + 0.25);
     this.riding = null;
     this.airborneFrom = v;
+    // the car's side must not stop the leap; it turns solid again just above the deck
+    pl.ghost = true;
+    this.landY = _d.y;
     this.g.cam.fovPunch += 0.05;
     this.g.sound.cue('swing_heavy', pl.pos);
   }
@@ -414,6 +429,18 @@ export class Train implements System {
     this.driving = on;
     const pl = this.g.player;
     pl.mode = on ? 'ride' : 'move';
+    // look over the cab roof and down the line
+    const cam = this.g.cam;
+    if (on) {
+      this.boomWas = cam.boom;
+      cam.boom = 10.5;
+      cam.pivotUp = 2.9;
+      cam.yaw = this.loco.yaw;
+      cam.pitch = -0.2;
+    } else {
+      cam.boom = this.boomWas;
+      cam.pivotUp = 0;
+    }
     if (on) {
       bus.emit('toast', { text: 'Stick forward to open her up, back to ease off. Dodge to let go.', kind: 'info' });
       this.pull();
@@ -456,8 +483,21 @@ export class Train implements System {
     const g = this.g;
     const pl = g.player;
 
+    // ---- a boarding leap comes down: the cars are solid again
+    if (pl.ghost && (pl.mode !== 'leap' || (pl.vel.y < 0 && pl.pos.y < this.landY + 0.75))) pl.ghost = false;
+
     // ---- who is aboard
-    const on = pl.grounded ? this.under(pl.pos) : null;
+    let on = pl.grounded ? this.under(pl.pos) : null;
+    if (!on && pl.grounded) {
+      // boots on a coupling, a ledge or a gap the ray fell through: go by where they stand
+      for (const v of this.vehicles) {
+        this.toLocal(v, pl.pos, _v);
+        if (_v.y > 0.9 && _v.y < 5 && Math.abs(_v.x) < 1.75 && _v.z > v.rear - 0.35 && _v.z < v.front + 0.35) {
+          on = v;
+          break;
+        }
+      }
+    }
     if (on) {
       if (this.riding !== on) {
         // any borrowed speed ends here; the deck carries us now
@@ -564,15 +604,15 @@ export class Train implements System {
         _d.multiplyScalar(0.08).setY(10 + hard * 3);
         const k = (0.15 + 0.07 * Math.random()) * (dark ? 0.35 : 1);
         g.vfx.burst(_w, {
-          n: 1,
-          speed: [0.95, 1.25],
+          n: 2,
+          speed: [0.9, 1.3],
           dir: _d,
-          cone: 0.08,
-          life: dark ? [0.9, 1.5] : [2.2, 3.6],
-          size: [0.5, 0.75],
-          grow: dark ? 2.6 : 3.6,
+          cone: 0.1,
+          life: dark ? [0.9, 1.5] : [2.4, 4.2],
+          size: [0.6, 0.95],
+          grow: dark ? 2.6 : 4.2,
           color: [k * 1.12, k, k * 1.1],
-          alpha: 0.42,
+          alpha: 0.55,
           drag: 0.9,
           gravity: -1.2,
           spread: 0.08,
@@ -628,12 +668,30 @@ export class Train implements System {
       }
     }
 
+    // ---- prompts ride with the cars: each anchor sits on the centreline abeam of the drifter
+    for (let i = 0; i < this.vehicles.length; i++) {
+      const v = this.vehicles[i]!;
+      const a = this.anchors[i]!;
+      this.toLocal(v, pl.pos, _v);
+      _v.x = 0;
+      _v.z = THREE.MathUtils.clamp(_v.z, v.rear, v.front);
+      this.toWorld(v, _v, _w);
+      a.x = _w.x;
+      a.z = _w.z;
+      a.y = pl.pos.y;
+    }
+    this.toWorld(loco, _v.set(...loco.model.cab!), _w);
+    this.cabPos.x = _w.x;
+    this.cabPos.y = _w.y;
+    this.cabPos.z = _w.z;
+
     // ---- anyone standing in her way
     this.struck = Math.max(0, this.struck - dt);
     if (!this.riding && !this.airborneFrom && pl.mode !== 'dead') {
       for (const v of this.vehicles) {
         this.toLocal(v, pl.pos, _v);
-        if (_v.y < -1 || _v.y > 3.2 || Math.abs(_v.x) > 1.75) continue;
+        // only someone down on the ballast: anyone higher is aboard or in the air over her
+        if (_v.y < -1 || _v.y > 0.9 || Math.abs(_v.x) > 1.75) continue;
         if (_v.z < v.rear - 0.4 || _v.z > v.front + 0.5) continue;
         const side = _v.x >= 0 ? 1 : -1;
         const cs = Math.cos(v.yaw);
@@ -641,10 +699,11 @@ export class Train implements System {
         if (v === loco && _v.z > v.front - 2.2) {
           if (this.struck <= 0 && pl.iframes <= 0) {
             this.struck = 1.2;
-            g.state.damage(Math.round(g.state.maxHp * 0.35), 'train');
-            pl.impulse.set(sn * this.speed * 1.1 + cs * side * 9, 7, cs * this.speed * 1.1 - sn * side * 9);
-            pl.vel.y = 7;
-            pl.iframes = 0.8;
+            g.state.damage(Math.round(g.state.maxHp * 0.25), 'train');
+            // thrown clear to the side, never carried along on the pilot
+            const fwd = this.speed * 0.7 + 2;
+            pl.launch(sn * fwd + cs * side * 8, 6.5, cs * fwd - sn * side * 8, 0.7);
+            pl.iframes = 1.2;
             g.cam.shake(1);
             g.hitstop(0.09);
             g.sound.cue('hit_heavy', pl.pos);

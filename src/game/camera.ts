@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { noise2 } from '../core/noise';
 import { input } from '../input';
-import { QUERY_WORLD_ONLY, type Physics } from '../physics/physics';
+import { QUERY_SOLID, type Physics } from '../physics/physics';
 import type { Player } from './player';
 
 const _pivot = new THREE.Vector3();
@@ -30,6 +30,9 @@ export class CameraRig {
   adsZoom = 0.78;
   /** Boom length, metres. */
   boom = 4.3;
+  /** Extra height of the look-at point (driving the locomotive looks over the cab roof). */
+  pivotUp = 0;
+  private pivotUpNow = 0;
   private curBoom = 4.3;
   /** 0..1, decays; shakes the view by trauma squared. */
   trauma = 0;
@@ -119,16 +122,17 @@ export class CameraRig {
     const portrait = cam.aspect < 1;
     // ---- third person boom
     const shoulder = portrait ? 0.2 : 0.42;
-    _pivot.set(player.pos.x, player.pos.y + 1.5 * h + this.dip * 0.5, player.pos.z);
+    this.pivotUpNow += (this.pivotUp - this.pivotUpNow) * (1 - Math.exp(-dt * 4));
+    _pivot.set(player.pos.x, player.pos.y + 1.5 * h + this.dip * 0.5 + this.pivotUpNow, player.pos.z);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
     const want = this.boom * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25);
     _back.copy(_dir).multiplyScalar(-1);
     _tp.copy(_pivot).addScaledVector(_right, shoulder).addScaledVector(_back, 0.001);
     // keep the shoulder offset out of walls
-    const side = this.physics.sphereCast(_pivot, _right, 0.2, shoulder, QUERY_WORLD_ONLY);
+    const side = this.physics.sphereCast(_pivot, _right, 0.2, shoulder, QUERY_SOLID);
     _tp.copy(_pivot).addScaledVector(_right, Math.max(0, Math.min(shoulder, side - 0.05)));
     _tp.y += 0.22;
-    const free = this.physics.sphereCast(_tp, _back, 0.24, want, QUERY_WORLD_ONLY);
+    const free = this.physics.sphereCast(_tp, _back, 0.24, want, QUERY_SOLID);
     const target = Math.max(0.35, Math.min(want, free - 0.02));
     // snap in, ease out
     if (target < this.curBoom) this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 30));

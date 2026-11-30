@@ -284,7 +284,8 @@ export function buildLoco(): VehicleModel {
       { c: [0, 2.6, -0.76], h: [1.43, 1.25, 0.08] },
     ],
     decks: [{ y: 3.95, minX: -1.3, maxX: 1.3, minZ: -3.2, maxZ: -0.5 }],
-    board: [0, 1.55, -1.9],
+    // the footplate between cab and tender: the only way in is past the tender's shoulder
+    board: [0, 1.6, -3.75],
     stack: [0, BY + BR + 1.75, 4.55],
     lamp: [0, BY + BR + 0.6, 5.5],
     cab: [0, 1.55, -1.7],

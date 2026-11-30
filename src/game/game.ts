@@ -146,7 +146,8 @@ export class Game {
     g.vfx = new Vfx(g.gfx.scene);
     g.vfx.setFires(g.world.dresser.fires);
     g.mobs = new Mobs(g);
-    g.mobs.addSpawns(SPAWNS);
+    // ?peace: an empty zone, for looking at the world and testing rides
+    if (!q.has('peace')) g.mobs.addSpawns(SPAWNS);
     g.pickups = new Pickups(g);
     g.combat = new Combat(g);
     g.mobs.onDrops = (m, drops) => g.pickups.drop(m.wpos, drops);
