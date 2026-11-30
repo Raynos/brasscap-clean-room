@@ -134,14 +134,23 @@ function kinds(d: Dresser): void {
   d.kind(
     'ms_tincrate',
     (m) => {
-      crate(m, 0, 0, 0, 0.86, 0, 0x7d6648);
+      // boards inside a frame of battens, so the faces are not flat
+      m.box(0, 0.43, 0, 0.8, 0.84, 0.8, 0x7d6648, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 0.39, 0.43, sz * 0.39, 0.09, 0.86, 0.09, 0x57452f, 0);
+      for (const y of [0.05, 0.81]) {
+        for (const sz of [-1, 1]) m.box(0, y, sz * 0.41, 0.7, 0.1, 0.04, 0x614d35, 0);
+        for (const sx of [-1, 1]) m.box(sx * 0.41, y, 0, 0.04, 0.1, 0.7, 0x614d35, 0);
+      }
+      m.box(0.02, 0.862, 0, 0.012, 0.01, 0.78, 0x3a2d20, 0);
       for (const turn of [0, Math.PI / 2]) {
-        m.push().rotate(0, turn, 0).translate(0, 0.4, 0.445);
-        m.box(0, -0.03, 0, 0.21, 0.2, 0.012, TIN, 0.5);
-        for (let k = 0; k < 4; k++) m.box(-0.078 + k * 0.052, 0.16 + (k === 1 || k === 2 ? 0.03 : 0), 0, 0.04, 0.2, 0.012, TIN, 0.5);
-        m.push().translate(-0.15, -0.02, 0).rotate(0, 0, 0.7);
-        m.box(0, 0.03, 0, 0.045, 0.16, 0.012, TIN, 0.5);
+        // the hand, palm out, in tin paint; a consignment bar under it
+        m.push().rotate(0, turn, 0).translate(0.02, 0.4, 0.404);
+        m.box(0, -0.02, 0, 0.25, 0.2, 0.012, TIN, 0.5);
+        for (let k = 0; k < 4; k++) m.box(-0.096 + k * 0.064, 0.17 + (k === 1 || k === 2 ? 0.035 : k === 3 ? -0.03 : 0), 0, 0.048, 0.22, 0.012, TIN, 0.5);
+        m.push().translate(-0.17, -0.01, 0).rotate(0, 0, 0.75);
+        m.box(0, 0.04, 0, 0.055, 0.19, 0.012, TIN, 0.5);
         m.pop();
+        m.box(0, -0.22, 0, 0.5, 0.035, 0.012, 0x2a2420, 0);
         m.pop();
       }
     },
@@ -618,6 +627,39 @@ function underhalt(d: Dresser): void {
       fw.y,
     );
     d.solid(fw.x, fw.z, fw.yaw, fw.y, 5.3, DECK + 0.5, 0.5, 0.6, 0.5, 0.8);
+    // what the men holding each end keep to hand: a loophole plate on the bags, the standard, a rifle, cartridges, a lamp
+    const held = (m: MeshBuilder, xm: number, topH: number, back: number, flagX: number): void => {
+      const bt = DECK + topH;
+      m.push().translate(xm, bt - 0.04, 0).rotate(back * 0.16, 0, 0);
+      m.box(0, 0.29, 0, 1.25, 0.58, 0.04, shade(TIN, 0.3), 0.35);
+      for (const sz of [-1, 1]) m.box(0, 0.34, sz * 0.024, 0.42, 0.07, 0.012, 0x0c0b0a, 0);
+      for (const sx of [-1, 1]) for (const y of [0.07, 0.5]) m.box(sx * 0.56, y, -back * 0.025, 0.05, 0.05, 0.02, IRON, 0.6);
+      m.pop();
+      for (const sx of [-1, 1]) m.rod([xm + sx * 0.5, bt + 0.48, back * 0.1], [xm + sx * 0.56, DECK, back * 0.8], 0.03, 0.03, 4, TIM_D, 0);
+      // the standard: the hand on a black board, facing up the line
+      const fz = back * 0.5;
+      m.box(flagX, DECK + 1.75, fz, 0.08, 3.5, 0.08, TIM_D, 0);
+      m.box(flagX, DECK + 3.05, fz - back * 0.06, 0.66, 0.8, 0.04, 0x2c2420, 0);
+      m.box(flagX, DECK + 2.97, fz - back * 0.09, 0.24, 0.22, 0.02, TIN, 0.5);
+      for (let k = 0; k < 4; k++) m.box(flagX - 0.09 + k * 0.06, DECK + 3.19 + (k === 1 || k === 2 ? 0.03 : 0), fz - back * 0.09, 0.045, 0.22, 0.02, TIN, 0.5);
+      // a rifle stood against the bags
+      m.rod([xm - 0.75, DECK + 0.02, back * 0.62], [xm - 0.77, bt + 0.22, back * 0.27], 0.03, 0.022, 4, 0x3a2416, 0);
+      m.rod([xm - 0.77, bt + 0.22, back * 0.27], [xm - 0.78, bt + 0.62, back * 0.16], 0.014, 0.012, 4, STEEL, 0.6);
+      // cartridges, the lid off
+      m.box(xm + 0.5, DECK + 0.11, back * 0.8, 0.42, 0.22, 0.3, 0x5a4630, 0);
+      m.box(xm + 0.5, DECK + 0.2, back * 0.8, 0.34, 0.05, 0.22, 0xb8893a, 0.6);
+      m.box(xm + 0.5, DECK + 0.16, back * 1.0, 0.42, 0.3, 0.03, 0x4a3a28, 0);
+      m.box(xm + 0.5, DECK + 0.15, back * 0.645, 0.1, 0.09, 0.012, TIN, 0.5);
+      // their lamp on the top course, a bedroll behind
+      m.box(xm + 0.85, bt + 0.03, 0, 0.14, 0.04, 0.14, IRON, 0.4);
+      spark(m, xm + 0.85, bt + 0.17, 0);
+      m.box(xm + 0.85, bt + 0.31, 0, 0.12, 0.04, 0.12, IRON, 0.4);
+      m.push().translate(xm - 0.2, DECK + 0.13, back * 1.25).rotate(0, 0.4, Math.PI / 2);
+      m.cyl(0, -0.36, 0.36, 0, 0.13, 0.13, 7, 0x6a3a30, 0);
+      m.pop();
+    };
+    d.place(fe.x, fe.z, fe.yaw, (m) => held(m, 4.5, 0.9, -1, 5.85), fe.y);
+    d.place(fw.x, fw.z, fw.yaw, (m) => held(m, 3.3, 0.68, 1, 2.45), fw.y);
   }
   // ... and a redoubt on the cavern floor facing the cage: two walls with the way between them
   {
@@ -636,8 +678,8 @@ function underhalt(d: Dresser): void {
           [5.0, 0.7, -0.15],
         ] as V3[]) {
           m.push().translate(x, 0, z).rotate(-0.16, yaw, 0);
-          m.box(-0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.55), 0.5);
-          m.box(0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.48), 0.5);
+          m.box(-0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.36), 0.35);
+          m.box(0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.3), 0.35);
           m.box(0, 1.5, -0.03, 0.5, 0.12, 0.03, 0x0c0b0a, 0);
           for (let k = 0; k < 5; k++) for (const sx of [-0.92, -0.06, 0.06, 0.92]) m.box(sx, 0.2 + k * 0.4, -0.03, 0.05, 0.05, 0.02, IRON, 0.6);
           m.rod([-0.6, 1.5, 0.02], [-0.7, 0, 0.9], 0.04, 0.04, 4, TIM_D, 0);
@@ -717,7 +759,6 @@ function underhalt(d: Dresser): void {
         m.rod([0, 1.0, 0.12], [0.5, 0.9, 0.12], 0.03, 0.03, 4, IRON, 0.4);
         m.box(0.55, 0.9, 0.12, 0.2, 0.2, 0.12, IRON, 0.4);
         m.rod([0.1, 1.0, 0.12], [0.1, 5.7, 0.12], 0.01, 0.01, 3, IRON, 0.3);
-        d.lamps.push({ pos: m.xf(-0.3, 5.7, 0.5), color: 0xff3020, radius: 10, flicker: 0.03 });
       },
       fsg.y,
     );
@@ -1025,8 +1066,22 @@ function underhalt(d: Dresser): void {
   d.solid(303.5, 455.5, 0.3, FY, 0, 0.6, 0, 1.2, 0.6, 2.3);
 
   // ---- light: two wheels of lanterns high over the platform and the yard
-  chandelier(d, 319.5, FY + 9.5, 468.5, 10.5, 48);
-  chandelier(d, 329, FY + 11.5, 452.5, 7.6, 44, 0xffa860);
+  chandelier(d, 319.5, FY + 9.5, 468.5, 10.5, 60, 0xffd9ae);
+  chandelier(d, 329, FY + 11.5, 452.5, 7.6, 56, 0xffe8d2);
+  // and the one cold thing down here: the blue lamp that says the cage is manned, on its post by the landing
+  stage(d, 313.0, 444.4, FY, (m) => {
+    m.box(313.0, 1.5, 444.4, 0.14, 3.0, 0.14, TIM_D, 0);
+    m.box(313.0, 0.2, 444.4, 0.3, 0.4, 0.3, shade(TIM_D, 0.8), 0);
+    m.rod([313.0, 2.9, 444.4], [313.75, 2.9, 444.75], 0.035, 0.035, 4, IRON, 0.4);
+    m.rod([313.0, 2.3, 444.4], [313.55, 2.9, 444.66], 0.025, 0.025, 4, IRON, 0.4);
+    m.box(313.75, 2.82, 444.75, 0.26, 0.05, 0.26, IRON, 0.4);
+    m.box(313.75, 2.6, 444.75, 0.2, 0.36, 0.2, [0.5, 1.9, 6.5], 0);
+    m.box(313.75, 2.4, 444.75, 0.24, 0.05, 0.24, IRON, 0.4);
+    m.box(313.0, 1.7, 444.48, 0.5, 0.3, 0.03, 0x1c2c4a, 0);
+    m.box(313.0, 1.7, 444.5, 0.36, 0.05, 0.012, 0xd8dce0, 0);
+  });
+  d.post(313.0, FY, 444.4, 0.12, 3.0);
+  d.lamps.push({ pos: new THREE.Vector3(313.9, FY + 2.6, 444.95), color: 0x4a98ff, radius: 30, flicker: 0.02 });
 }
 
 // ====================================================================== the Mother Lode
@@ -2095,8 +2150,8 @@ export function toolRack(m: MeshBuilder, x: number, y: number, z: number, yaw: n
 /** A boiler-plate mantlet with a loophole, propped from behind; its face is local -z. */
 function mantlet(m: MeshBuilder, x: number, y: number, z: number, yaw: number): void {
   m.push().translate(x, y, z).rotate(-0.16, yaw, 0);
-  m.box(-0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.55), 0.5);
-  m.box(0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.48), 0.5);
+  m.box(-0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.36), 0.35);
+  m.box(0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.3), 0.35);
   m.box(0, 1.5, -0.03, 0.5, 0.12, 0.03, 0x0c0b0a, 0);
   for (let k = 0; k < 5; k++) for (const sx of [-0.92, -0.06, 0.06, 0.92]) m.box(sx, 0.2 + k * 0.4, -0.03, 0.05, 0.05, 0.02, IRON, 0.6);
   m.rod([-0.6, 1.5, 0.02], [-0.7, 0, 0.9], 0.04, 0.04, 4, TIM_D, 0);
@@ -2265,7 +2320,7 @@ function deepCamp(d: Dresser): void {
     barrel(m, 370.3, 442.6, 0);
     for (let l = 0; l < 4; l++) for (let k = 0; k < 3; k++) m.box(358.8 + (l % 2 ? 0 : (k - 1) * 0.3), 0.1 + l * 0.2, 443.0 + (l % 2 ? (k - 1) * 0.3 : 0) - 0.4, l % 2 ? 1.0 : 0.26, 0.19, l % 2 ? 0.26 : 1.0, shade(0x3b2a20, 0.85 + 0.5 * R(k * 3.3 + l * 7.7)), 0);
     // the handcar, off the rails for good
-    m.push().translate(364.4, 0, 439.9).rotate(0, 0.3, 0);
+    m.push().translate(361.9, 0, 440.95).rotate(0, -0.2, 0);
     m.box(0, 0.5, 0, 1.25, 0.1, 2.1, shade(PLANK, 0.8), 0);
     for (const sx of [-1, 1]) m.box(sx * 0.5, 0.4, 0, 0.1, 0.14, 2.2, TIM_D, 0);
     for (const sz of [-1, 1]) {
@@ -2331,7 +2386,7 @@ function deepCamp(d: Dresser): void {
   d.solid(362.2, 430.0, 0, FY, 0, 0.4, 0, 0.95, 0.4, 0.9);
   d.solid(362.6, 442.9, 0, FY, 0, 0.8, -0.15, 2.1, 0.8, 0.3);
   d.solid(367.0, 441.7, 0.08, FY, 0, 0.3, 0, 2.1, 0.3, 0.6);
-  d.solid(364.4, 439.9, 0.3, FY, 0, 0.5, 0, 0.65, 0.5, 1.1);
+  d.solid(361.9, 440.95, -0.2, FY, 0, 0.5, 0, 0.65, 0.5, 1.1);
   d.post(370.0, FY, 442.2, 0.6, 0.9);
   d.post(361.4, FY, 433.2, 0.35, 0.9);
   {
