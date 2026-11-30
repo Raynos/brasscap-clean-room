@@ -161,7 +161,8 @@ export const HOUSES_SPAWNS: SpawnDef[] = [
 /** The Landing: Ma Hobb in her chair, two of her own by the kegs.  */
 export const LANDING_SPAWNS: SpawnDef[] = [
   { id: 'hanging_houses.landing.hobb', def: 'boss_ma_hobb', x: 84.6, z: 332.4, y: 18.3, yaw: Math.PI, camp: 'hanging_houses.landing', respawn: 0, unlessFlag: 'script:houses:cleared' },
-  ...band('hanging_houses.landing', BRU, [[80.6, 18.3, 334.2, Math.PI], [90.8, 18.3, 331.4, Math.PI]], { unlessFlag: 'script:houses:cleared' }),
+  ...band('hanging_houses.landing', BRU, [[80.6, 18.3, 334.2, Math.PI]], { unlessFlag: 'script:houses:cleared' }),
+  ...band('hanging_houses.landing_b', LOO, [[92.6, 18.3, 338.6, Math.PI]], { unlessFlag: 'script:houses:cleared' }),
 ];
 
 export const DUNGEON_SPAWNS: SpawnDef[] = [...MISSION_SPAWNS, ...HOUSES_SPAWNS, ...LANDING_SPAWNS, ...MINE_SPAWNS];

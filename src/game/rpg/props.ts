@@ -34,7 +34,8 @@ export interface Placeholder {
 
 /** Quest interact ids → where their stand-in post goes (POI + offset, metres). */
 const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string }> = {
-  wen_cage: { dx: 4.6, dz: -1.2, label: 'Cut Wen Li loose' },
+  // at the door of the cage on Ma Hobb's wharf (world/places/houses.ts)
+  wen_cage: { dx: 5.2, dz: -2.5, label: 'Cut Wen Li loose' },
   main_pump: { dx: 3, dz: 0, label: 'Fit the valve wheel' },
   deep_line_points: { dx: 4, dz: 3, label: 'Throw the points' },
   pruitt_cellar: { dx: -4, dz: 3, label: 'Check the root cellar' },

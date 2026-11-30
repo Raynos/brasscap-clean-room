@@ -311,7 +311,7 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     camp('widows_bend', 264, 270, [BRU, SHO, BRU, LOO], { y: 17 }),
     pack('bend_riders', 318, 316, [RID, RID, RID], { y: 17.9 }),
     // west: Gate Rock, the Hanging Houses landing, the west portal
-    camp('houses_approach', 96, 312, [BRU, SHO, LOO], { y: 18 }),
+    // (the foot of the Hanging Houses' hoist and Ma Hobb's Landing are the dungeon's: see dungeon-spawns.ts)
     camp('gate_rock', 128, 378, [BRU, SHO, SHO, LOO], { y: 18, r: 3 }),
     camp('gate_east', 192, 368, [BRU, SHO, LOO], { y: 18, r: 3 }),
     pack('gate_riders', 220, 360, [RID, RID], { y: 18 }),

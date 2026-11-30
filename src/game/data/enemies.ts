@@ -227,7 +227,8 @@ const BOSSES: EnemyDef[] = [
     title: 'Wanted', weapon: 'maul', scale: 1.3, hpMult: 40, dmgMult: 1.8, range: 3, attackEvery: 1.8, speed: 4.5, xpMult: 10,
   }),
   boss('boss_ma_hobb', 'Black-Powder Ma Hobb', 'humanoid', '10-12', {
-    title: 'Wanted', weapon: 'dynamite', hpMult: 40, dmgMult: 2, range: 18, attackEvery: 2.6, speed: 4, xpMult: 10,
+    // she does not get out of her chair for anyone who is not on her wharf
+    title: 'Wanted', weapon: 'dynamite', hpMult: 40, dmgMult: 2, range: 18, attackEvery: 2.6, speed: 4, xpMult: 10, sight: 19,
   }),
   boss('boss_crowe', 'Tinplate Crowe', 'humanoid', '16-18', {
     title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 55, dmgMult: 2, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
