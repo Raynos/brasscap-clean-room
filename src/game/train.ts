@@ -96,6 +96,7 @@ export class Train implements System {
   private steamT = 0;
   private aboard = false;
   private fixed = -1;
+  private held = -1;
   private smokeT = 0;
   private landY = 0;
   private boomWas = 4;
@@ -273,6 +274,11 @@ export class Train implements System {
    * the quest's last step is taking this throttle), and for good after the
    * Running the Gauntlet job (or with the cheat).
    */
+  /** Someone else has the regulator (a set piece): run at this speed, or null to give it back. */
+  hold(speed: number | null): void {
+    this.held = speed === null ? -1 : speed;
+  }
+
   get owned(): boolean {
     const st = this.g.state;
     return !!st.getFlag('train_owned') || !!st.getFlag('script:train:player_owned') || !!st.getFlag('script:train:bess_down') || new URLSearchParams(location.search).has('train');
@@ -561,6 +567,7 @@ export class Train implements System {
       if (ahead) want = THREE.MathUtils.lerp(HALT_SPEED, CRUISE, THREE.MathUtils.smoothstep(near, 30, 140));
     }
     if (this.fixed >= 0 && !this.driving) this.speed = want = this.fixed;
+    if (this.held >= 0) want = this.held;
     const acc = want > this.speed ? 1.6 : 2.6;
     this.speed += THREE.MathUtils.clamp(want - this.speed, -acc * dt, acc * dt);
     const ds = this.speed * dt;

@@ -1,0 +1,95 @@
+// The Silver Queen's hunt, as rules: where along the line she can come up,
+// where the last stand is made, and how much of her is left after a drive-off.
+// No three.js, no DOM.
+
+/** The enemy she is. */
+export const QUEEN = 'boss_silver_queen';
+
+export const HUNT = {
+  /** How far out from the rails she runs, m. */
+  lateral: 19,
+  /** Ground this far over the rail beside the line is a wall, not ground: she stays under. */
+  wall: 5,
+  /** Ground this far under the rail is a trestle. */
+  drop: 8,
+  /** Sato's speed through the tunnels with her behind, and when running for the trestle, m/s. */
+  run: 24,
+  /** And in the open, where she can reach the cars: line speed, straight through the Halt, m/s. */
+  cruise: 12.8,
+  /** The train's brakes, m/s² (game/train.ts slows at this). */
+  brake: 2.6,
+  /** Off the train this long and she gives up the chase, s. */
+  lose: 8,
+  /** Seconds after she falls before the train moves again. */
+  after: 6,
+} as const;
+
+export interface Span {
+  s0: number;
+  s1: number;
+}
+
+/**
+ * The stretches of a closed line where `test` holds, sampled every `step`
+ * metres. A stretch that runs through s = 0 comes back as one span with
+ * s1 > length.
+ */
+export function spans(length: number, step: number, test: (s: number) => boolean): Span[] {
+  const out: Span[] = [];
+  let open: number | null = null;
+  for (let s = 0; s < length; s += step) {
+    const on = test(s);
+    if (on && open === null) open = s;
+    if (!on && open !== null) {
+      out.push({ s0: open, s1: s });
+      open = null;
+    }
+  }
+  if (open !== null) {
+    // runs to the end: join it to one that starts at 0
+    if (out.length && out[0]!.s0 === 0) {
+      const first = out.shift()!;
+      out.push({ s0: open, s1: length + first.s1 });
+    } else out.push({ s0: open, s1: length });
+  }
+  return out;
+}
+
+/** Is s inside a span (on a closed line of this length)? */
+export function inSpan(sp: Span, s: number, length: number): boolean {
+  return (s >= sp.s0 && s <= sp.s1) || (s + length >= sp.s0 && s + length <= sp.s1);
+}
+
+/** Metres from s forward along the line to `to`. */
+export function ahead(s: number, to: number, length: number): number {
+  return (((to - s) % length) + length) % length;
+}
+
+/**
+ * The speed to hold so as to stop at the middle of the next trestle: full
+ * running speed until the brakes are needed, then down to nothing.
+ */
+export function standSpeed(s: number, trestles: Span[], length: number, run: number): { speed: number; on: boolean } {
+  let best = Infinity;
+  for (const t of trestles) {
+    const mid = (t.s0 + t.s1) / 2;
+    const d = ahead(s, mid, length);
+    // just past the middle still counts as there
+    const near = d > length - 4 ? 0 : d;
+    if (near < best) best = near;
+  }
+  if (best === Infinity) return { speed: run, on: false };
+  if (best < 1.5) return { speed: 0, on: true };
+  return { speed: Math.min(run, Math.sqrt(2 * HUNT.brake * 0.8 * best) + 0.6), on: false };
+}
+
+/** What is left of her when a hunt is picked up again: all, two thirds, or the last third. */
+export function healthFor(drivenOff: number): number {
+  // a hair under the line, so picking her up again does not drive her off again
+  return drivenOff >= 2 ? 0.32 : drivenOff === 1 ? 0.65 : 1;
+}
+
+/** Which of her phases that much health is. */
+export function phaseFor(frac: number): number {
+  return frac < 0.33 ? 3 : frac < 0.66 ? 2 : 1;
+}

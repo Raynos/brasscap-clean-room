@@ -1135,66 +1135,50 @@ const croweFight: Fight = (m) => {
 
 const QUEEN_LINES = ['*a shriek like tearing steel*', '*the Queen dives beneath the rails*', '*silver blazing, the Queen rises for the last time*'];
 
+/**
+ * The Silver Queen hunts the train. She does not walk: the hunt (game/queen.ts)
+ * carries her along in the ground beside the line, on the side `mem.side`
+ * says, and sets `mem.blocked` where there is no open ground to come up in.
+ * Up, she rears over the cars and strikes at whoever is on the roofs. Each
+ * third of her health drives her off: under, across, and up on the other side.
+ */
 const queenFight: Fight = (m) => {
   const mem = m.mem;
-  const sp = m.def.speed;
+  mem.side ??= 1;
   const ph = bossPhase(m, [0.66, 0.33], QUEEN_LINES, (m, p) => {
-    if (p >= 2) mem.dive = 1;
+    if (p < 2) return;
+    mem.off = 1;
+    m.script('queen:driven_off', p - 1);
   });
-  mem.hazAt ??= m.time + 8;
-  switch (m.state) {
-    case 'dive':
-      if (m.busy) return;
-      if (!m.burrowed) {
-        if (m.stateTime < 0.1) m.burrow(true);
-        else if (m.stateTime > 2) m.setState('fight');
-        return;
-      }
-      m.moveTo(m.player.x, m.player.z, sp, 1);
-      if (m.stateTime >= (mem.dt ?? 2.5) && !m.player.dead) {
-        if (m.attack({ kind: 'erupt', windup: 1.4, recover: 1.2, radius: 6, mult: 2.2, knockback: 9 })) {
-          m.setState('rise');
-          return;
-        }
-      }
-      if (m.stateTime > 8) {
-        m.burrow(false);
-        m.setState('fight');
-      }
-      return;
-    case 'rise':
-      if ((!m.busy && m.stateTime > 0.2) || m.stateTime > 5) {
-        mem.cd = m.time + 1.5;
-        m.setState('fight');
-      }
-      return;
+  if (m.busy) return;
+  if (mem.off === 1) {
+    if (!m.burrowed) m.burrow(true);
+    if (!m.burrowed) return;
+    mem.off = 2;
+    mem.upAt = m.time + 7;
+    mem.side = -mem.side;
   }
-  if (m.busy || m.staggered) return;
-  if (m.burrowed && m.stateTime > 0.5) m.burrow(false);
-  if (mem.dive === 1) {
-    mem.dive = 0;
-    mem.dt = rand(m, 2.2, 3);
-    m.burrow(true);
-    m.setState('dive');
+  if (mem.off === 2 && m.time >= (mem.upAt ?? 0)) mem.off = 0;
+  if (mem.off === 2 || mem.blocked === 1 || m.player.dead) {
+    if (!m.burrowed) m.burrow(true);
     return;
   }
-  if (m.time >= mem.hazAt && m.los) {
-    mem.hazAt = m.time + (ph >= 3 ? 9 : 13);
-    m.hazard({ kind: 'quake', x: m.player.x, z: m.player.z, radius: 4.5, delay: 1.4, mult: 1.5, knockback: 6 });
-    scatter(m, 6, 2 + ph, { kind: 'rockfall', radius: 2, delay: 1.8, mult: 1.6 }, 0.25);
+  if (m.burrowed) {
+    m.burrow(false);
+    // a breath before the first strike, so the rise can be seen
+    mem.cd = m.time + 1.8;
+    return;
   }
-  if (ready(m) && m.los) {
-    const a = choose(m, [
-      { a: { kind: 'spit', windup: 1.1, recover: 0.9, speed: 16, radius: 1.6, mult: 1.4, count: 5 + Math.floor(m.rng() * 3), fan: 40 + 10 * ph, arc: true }, w: 3, min: 6, max: 45 },
-      { a: { kind: 'charge', windup: 1.5, recover: 1.4, speed: 24, seconds: clamp((m.dist + 25) / 24, 1.5, 3), width: 5, mult: 2.0, knockback: 10 }, w: ph >= 2 ? 2 : 1, min: 12, max: 40 },
-      { a: { kind: 'aoe', anim: 'tail', windup: 1.2, recover: 1.0, radius: 8, mult: 1.8, at: 'self', knockback: 9, armored: true }, w: 2, max: 10 },
-    ]);
-    if (a && fire(m, a, ph >= 3 ? 0.8 : 1)) return;
-  }
-  // she paces alongside, 15-30 m out
-  maybeFlip(m, 6, 10);
-  if (m.dist < 15) retreat(m, sp * 0.7, 0.6);
-  else orbit(m, 22, sp * 0.4);
+  m.facePlayer();
+  if (!ready(m)) return;
+  const e = ph >= 3 ? 0.8 : 1;
+  const a = choose(m, [
+    // silver, lobbed onto the roofs
+    { a: { kind: 'spit', windup: 1.0 * e, recover: 0.8, speed: 20, radius: 1.5, mult: 0.7, count: 3 + ph, fan: 28 + 8 * ph, arc: true }, w: 3, max: 1e3 },
+    // the whole length of her, down across the car
+    { a: { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: 1.1, radius: 3.4, mult: 1.6, at: 'player', knockback: 2.5, armored: true }, w: 3, max: 1e3 },
+  ]);
+  if (a) fire(m, a, ph >= 3 ? 0.7 : 0.9);
 };
 
 const THUNDER_LINES = ['*the mesa trembles*', '*Old Thunder bellows*', '*the High Rim cracks open*'];
@@ -1355,14 +1339,10 @@ function bossSpec(d: EnemyDef): Spec {
     case 'boss_silver_queen':
       return {
         fight: queenFight,
-        start: 'dive',
+        start: 'fight',
         idle: 'burrow',
         barks: ['*the rails sing*'],
         setup: (m) => m.burrow(true),
-        onFight: (m) => {
-          m.mem.dt = 2;
-          if (!m.burrowed) m.setState('fight');
-        },
       };
     case 'boss_old_thunder':
       return thunderSpec(d);

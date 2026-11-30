@@ -632,21 +632,40 @@ describe('bosses', () => {
     expect(m.hazards.some((h) => h.kind === 'steam')).toBe(true);
   });
 
-  it('the Silver Queen dives and erupts at each phase but mostly stays up', () => {
+  it('the Silver Queen strikes at the roofs, and each third of her health drives her off to the other side', () => {
     const { m, b } = setup('boss_silver_queen');
-    m.player.z = 20;
+    m.player.x = 15;
+    m.player.y = 5;
     let up = 0;
     let n = 0;
+    const sides = new Set<number>();
     run(m, b, 120, (mm) => {
       mm.hp = Math.max(0.05, 1 - mm.time / 100);
       n++;
       if (!mm.burrowed) up++;
+      if (mm.mem.side) sides.add(mm.mem.side);
     });
-    expect(m.attacks.filter((x) => x.a.kind === 'erupt').length).toBe(3);
-    expect(up / n).toBeGreaterThan(0.8);
+    expect(m.scripts.filter(([k]) => k === 'queen:driven_off').map(([, v]) => v)).toEqual([1, 2]);
+    expect(sides.size).toBe(2);
+    expect(up / n).toBeGreaterThan(0.7);
     const kinds = new Set(m.attacks.map((x) => x.a.kind));
-    expect(kinds.has('spit')).toBe(true);
-    expect(m.hazards.some((h) => h.kind === 'quake')).toBe(true);
+    expect([...kinds].sort()).toEqual(['aoe', 'spit']);
+  });
+
+  it('the Silver Queen stays under where the hunt says there is no ground to come up in', () => {
+    const { m, b } = setup('boss_silver_queen');
+    m.player.x = 15;
+    run(m, b, 6);
+    expect(m.burrowed).toBe(false);
+    m.mem.blocked = 1;
+    run(m, b, 8);
+    expect(m.burrowed).toBe(true);
+    const before = m.attacks.length;
+    run(m, b, 10);
+    expect(m.attacks.length).toBe(before);
+    m.mem.blocked = 0;
+    run(m, b, 6);
+    expect(m.burrowed).toBe(false);
   });
 
   it('duelists sidestep when shot', () => {

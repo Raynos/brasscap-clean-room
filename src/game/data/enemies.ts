@@ -234,7 +234,8 @@ const BOSSES: EnemyDef[] = [
     title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 55, dmgMult: 2, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
   }),
   boss('boss_silver_queen', 'The Silver Queen', 'serpent', '20', {
-    title: 'Mother of Wyrms', scale: 8, hpMult: 60, dmgMult: 2.2, range: 30, attackEvery: 3, speed: 14, sight: 200, leash: 1000, poise: 1, xpMult: 15,
+    // she is fought from the roofs of a moving train, with guns, between tunnels: half the health her size suggests
+    title: 'Mother of Wyrms', scale: 8, hpMult: 30, dmgMult: 2.2, range: 30, attackEvery: 3, speed: 14, sight: 200, leash: 1000, poise: 1, xpMult: 15,
   }),
   boss('boss_old_thunder', 'Old Thunder', 'serpent', '20', {
     title: 'Elder Wyrm', scale: 4.5, hpMult: 45, dmgMult: 2, range: 8, attackEvery: 2.6, speed: 9, sight: 60, leash: 120, poise: 1, xpMult: 12,

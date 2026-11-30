@@ -278,6 +278,12 @@ export class Mobs implements System, MobHost {
     }
   }
 
+  /** Take one out of the world without a death (a set piece putting its actor away). */
+  despawn(m: Mob): void {
+    if (m.aggro) m.setAggro(false);
+    this.remove(m);
+  }
+
   private remove(m: Mob): void {
     const i = this.list.indexOf(m);
     if (i >= 0) this.list.splice(i, 1);

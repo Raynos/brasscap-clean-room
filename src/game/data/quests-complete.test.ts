@@ -17,6 +17,7 @@ import { SHAFTS } from '../../world/mines';
 import { POIS } from '../../world/pois';
 import type { QuestDef } from '../defs';
 import { DUELS } from '../duel-logic';
+import { QUEEN } from '../queen-logic';
 import type { SpawnDef } from '../mobs/mobs';
 import { EXTRA_ANCHORS, isRecordedScript, parseNpcScript, RegionMap } from '../rpg/logic';
 import { CREW } from '../trainfight';
@@ -40,16 +41,12 @@ interface Gap {
  * same text the checks below produce). Main quest first.
  */
 const GAPS: Readonly<Record<string, Gap>> = {
-  'mq13 script queen:driven_off': { why: 'no Silver Queen chase system: nothing drives her off the cars or emits the script' },
-  'mq13 kill boss_silver_queen': { why: 'the final boss is never spawned: needs the Queen chase on the high trestle (queen:hunt)' },
   'sq_old_thunder kill boss_old_thunder': { why: 'Old Thunder has a brain and loot but no spawn on the High Rim' },
   'act_handcar_intro activity:finished act_handcar': { why: 'act_handcar needs game.handcar, and there is no handcar system' },
 };
 
 /** Recorded world scripts the quests fire that no system reads back yet. */
 const UNREAD_SCRIPTS: Readonly<Record<string, string>> = {
-  'queen:hunt': 'mq13 onAccept: nothing starts the Queen chase',
-  'ending:roll': 'mq13 onComplete: nothing rolls the ending',
   'pumps:running': 'mq11 onComplete: nothing reads it (the Sump does not drain); harmless for completion',
 };
 
@@ -84,7 +81,7 @@ const hf = loadHeightField();
 const regions = hf ? RegionMap.fromPois(POIS, EXTRA_ANCHORS, (x, z) => hf.heightAt(x, z)) : null;
 const POI_REGION = new Map(POIS.map((p) => [p.id, p.region]));
 
-/** Where an enemy can come from: placed spawns (with the region they resolve to), the train crew, the duellists. */
+/** Where an enemy can come from: placed spawns (with the region they resolve to), the train crew, the duellists, the Queen's hunt. */
 interface Source {
   def: string;
   region: string | null;
@@ -98,6 +95,8 @@ const SOURCES_OF_ENEMIES: Source[] = [
   })),
   ...CREW.map((c) => ({ def: c.def, region: null })),
   ...DUELS.map((d) => ({ def: d.enemy, region: null })),
+  // the Silver Queen comes up beside the train (game/queen.ts)
+  { def: QUEEN, region: null },
 ];
 
 const list = (e: string | string[]) => (Array.isArray(e) ? e : [e]);
@@ -191,7 +190,8 @@ function problems(): Map<string, string> {
           } else if (o.event === 'duel:finished') ok = DUELS.some((d) => d.id === key);
           else if (o.event === 'happening:ended') ok = HAPPENINGS.some((h) => h.id === key);
           else if (o.event === 'ride:ended') ok = SHAFTS.some((s) => s.id === key) || ems.some((f) => hasLiteral(f.text, key));
-          else ok = ems.some((f) => hasLiteral(f.text, key));
+          // a boss brain sends its scripts through the mob: m.script('key') (mobs/mobs.ts emits it)
+          else ok = ems.some((f) => hasLiteral(f.text, key)) || (o.event === 'script' && SOURCES.some((f) => new RegExp(`\\.script\\(\\s*'${esc(key)}'`).test(f.text)));
           if (!ok) add(`${o.event} ${key}`, `nothing emits ${o.event} with ${key}`);
           break;
         }
@@ -282,6 +282,8 @@ describe('quests can be completed', () => {
         const read =
           READ.some((r) => r.flag === flag) ||
           gates.has(flag) ||
+          // or heard as it is fired: a system listening on the bus for that key
+          SOURCES.some((f) => /on\(\s*'script'/.test(f.text) && hasLiteral(f.text, k)) ||
           (k.startsWith('duel:open:') && duels.includes('`script:duel:open:${')) ||
           (hap !== null && HAPPENINGS.some((h) => h.id === hap) && (awaited(hap) || hasLiteral(happenings, hap)));
         if (!read) unread.add(k);

@@ -43,6 +43,8 @@ export interface MobFrame {
   maxZ: number;
   /** Footprints (local x/z centre and half extents) of things on the deck to walk round: crates, a cupola. */
   solids?: readonly FrameSolid[];
+  /** World velocity of the frame, if what is thrown from it should carry it (the Queen pacing the train). */
+  vel?: THREE.Vector3;
 }
 
 export interface FrameSolid {
@@ -854,6 +856,7 @@ export class Mob implements MobView {
             // solve the lob so it lands on them
             const vy = (_b.y - _a.y) / time + 0.5 * g * time;
             _c.set(Math.sin(base + off) * a.speed, vy, Math.cos(base + off) * a.speed);
+            if (this.frame?.vel) _c.add(this.frame.vel);
             host.spit(this, _a, _c, a.radius, a.mult, g);
           }
         }
