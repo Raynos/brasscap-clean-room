@@ -102,7 +102,7 @@ const TEMPLATES: Record<WeaponClass, Template> = {
   lever: {
     slot: 'ranged',
     priceMult: 1.1,
-    damage: 14,
+    damage: 12.5,
     critChance: 0.08,
     critMult: 2.2,
     stagger: 0.3,
@@ -157,7 +157,7 @@ const TEMPLATES: Record<WeaponClass, Template> = {
   dynamite: {
     slot: 'thrown',
     priceMult: 0.7,
-    damage: 42,
+    damage: 34,
     critChance: 0,
     critMult: 1,
     stagger: 1,

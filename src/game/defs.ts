@@ -290,7 +290,18 @@ export interface SaveData {
   pos: [number, number, number];
   /** Saddlebags: stack list. */
   bags: { id: string; count: number }[];
-  equipped: { melee: string | null; ranged: string | null; ranged2: string | null; hat: string | null; coat: string | null; boots: string | null; charm: string | null };
+  equipped: {
+    melee: string | null;
+    ranged: string | null;
+    ranged2: string | null;
+    hat: string | null;
+    coat: string | null;
+    boots: string | null;
+    charm: string | null;
+    /** Dynamite (WeaponSlot 'thrown') and lariat (WeaponSlot 'tool'); optional for older saves. */
+    thrown?: string | null;
+    tool?: string | null;
+  };
   ammo: Record<string, number>;
   quests: Record<string, { state: 'active' | 'ready' | 'done'; objective: number; count: number }>;
   flags: Record<string, number | string>;
