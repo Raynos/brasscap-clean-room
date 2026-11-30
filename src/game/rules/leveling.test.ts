@@ -18,19 +18,19 @@ describe('xp curve', () => {
     expect(xpToNext(MAX_LEVEL)).toBe(0);
   });
 
-  it('takes ~12 at-level kills early and ~22 late', () => {
+  it('takes ~16 at-level kills early and ~29 late', () => {
     const kills = (l: number) => xpToNext(l) / killXp(l, l, 1);
-    expect(kills(1)).toBeGreaterThanOrEqual(11);
-    expect(kills(1)).toBeLessThanOrEqual(13);
-    expect(kills(19)).toBeGreaterThanOrEqual(20);
-    expect(kills(19)).toBeLessThanOrEqual(24);
+    expect(kills(1)).toBeGreaterThanOrEqual(15);
+    expect(kills(1)).toBeLessThanOrEqual(17);
+    expect(kills(19)).toBeGreaterThanOrEqual(27);
+    expect(kills(19)).toBeLessThanOrEqual(31);
   });
 
-  it('takes about 300 at-level kills from 1 to 20', () => {
+  it('takes about 400 at-level kills from 1 to 20 (quests pay a good share of it)', () => {
     let kills = 0;
     for (let l = 1; l < MAX_LEVEL; l++) kills += xpToNext(l) / killXp(l, l, 1);
-    expect(kills).toBeGreaterThan(270);
-    expect(kills).toBeLessThan(330);
+    expect(kills).toBeGreaterThan(360);
+    expect(kills).toBeLessThan(440);
   });
 
   it('totals add up', () => {

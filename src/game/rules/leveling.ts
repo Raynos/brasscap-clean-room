@@ -56,10 +56,15 @@ export function armorK(level: number): number {
 
 // ------------------------------------------------------------------ xp
 
-/** Design target: standard at-level kills to clear `level` (12 early, ~22 late). */
+/**
+ * Design target: standard at-level kills to clear `level` (16 early, ~29
+ * late). The zone's quests kill plenty on their own (dungeon bosses, named
+ * elites), so a level costs a few more kills than a bare grind would want;
+ * the main quest's rewards carry the story's bigger jumps (data/pacing.test.ts).
+ */
 export function killsForLevel(level: number): number {
   const t = (clampLevel(level) - 1) / (MAX_LEVEL - 2);
-  return 12 + 10 * Math.pow(t, 1.5);
+  return 16 + 13 * Math.pow(t, 1.5);
 }
 
 /** XP needed to go from `level` to `level + 1` (0 at MAX_LEVEL). */
@@ -92,6 +97,15 @@ export function killXp(enemyLevel: number, playerLevel: number, xpMult = 1): num
 export function questXp(level: number, fraction = 0.25): number {
   const need = xpToNext(Math.min(level, MAX_LEVEL - 1));
   return Math.round((need * fraction) / 10) * 10;
+}
+
+/**
+ * What a quest's reward pays a player of `playerLevel` on hand-in: in full at
+ * or under the quest's level, then shrinking like kill XP the further the
+ * player has outgrown it (nothing at 5 levels over).
+ */
+export function questRewardXp(xp: number, questLevel: number, playerLevel: number): number {
+  return Math.round(xp * Math.min(1, xpFactor(questLevel, playerLevel)));
 }
 
 export type LevelColor = 'grey' | 'green' | 'yellow' | 'orange' | 'red';

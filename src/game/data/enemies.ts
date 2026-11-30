@@ -59,7 +59,7 @@ function rare(id: string, name: string, of: EnemyDef, o: Partial<EnemyDef> = {})
   };
 }
 
-/** Elite: a named one-off, ~4× HP, 1.5× damage, 6× XP, spawned 2 levels over its band. */
+/** Elite: a named one-off, ~4× HP, 1.5× damage, 4× XP (it pays what it takes to kill), spawned 2 levels over its band. */
 function elite(id: string, name: string, base: EnemyDef, o: Partial<EnemyDef> = {}): EnemyDef {
   return {
     ...base,
@@ -69,7 +69,7 @@ function elite(id: string, name: string, base: EnemyDef, o: Partial<EnemyDef> = 
     scale: Math.round(base.scale * 1.2 * 100) / 100,
     hpMult: Math.round(base.hpMult * 4 * 100) / 100,
     dmgMult: Math.round(base.dmgMult * 1.5 * 100) / 100,
-    xpMult: Math.round(base.xpMult * 6 * 100) / 100,
+    xpMult: Math.round(base.xpMult * 4 * 100) / 100,
     poise: Math.min(0.9, base.poise + 0.3),
     sight: base.sight * 1.25,
     leash: base.leash * 1.5,

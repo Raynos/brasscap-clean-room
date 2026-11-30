@@ -17,6 +17,7 @@ import type { DialogLine, ObjectiveDef, QuestDef, SaveData } from '../defs';
 import { getItem, getNpc, LOOT } from '../data';
 import { QUESTS } from '../data/quests';
 import { POIS, type Poi } from '../../world/pois';
+import { questRewardXp } from '../rules/leveling';
 import type { PlayerState } from '../rules/player-state';
 import { BOSS_QUEST_ITEMS } from './boss-items';
 import type {
@@ -237,7 +238,8 @@ export class QuestLog implements IQuestLog {
       objectives,
       current,
       rewards: {
-        xp: def.rewards.xp,
+        // what it pays you now: less once you have outgrown it
+        xp: questRewardXp(def.rewards.xp, def.level, this.state.level),
         money: def.rewards.money,
         items: (def.rewards.items ?? []).map((x) => ({ ...x })),
         choice: [...(def.rewards.choice ?? [])],
@@ -400,7 +402,8 @@ export class QuestLog implements IQuestLog {
     }
     this.save[def.id] = { state: 'done', objective: def.objectives.length, count: 0 };
     this.bump();
-    if (def.rewards.xp > 0) this.state.gainXp(def.rewards.xp);
+    const xp = questRewardXp(def.rewards.xp, def.level, this.state.level);
+    if (xp > 0) this.state.gainXp(xp);
     if (def.rewards.money > 0) this.state.addMoney(def.rewards.money);
     for (const g of gifts) {
       if (this.state.giveItem(g.id, g.count) > 0) bus.emit('toast', { text: 'Saddlebags full: a reward was left behind.', kind: 'warn' });

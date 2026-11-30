@@ -315,9 +315,16 @@ describe('pacing', () => {
     }
   });
 
-  it('pays quest XP as a kicker, never a full level', () => {
+  it('pays side work as a kicker, and a main step never more than the climb to the next one', () => {
     for (const q of QUESTS) {
-      if (q.level < 20) expect(q.rewards.xp, q.id).toBeLessThanOrEqual(xpToNext(q.level) * 0.3);
+      if (q.level >= 20) continue;
+      if (q.kind !== 'main') {
+        expect(q.rewards.xp, q.id).toBeLessThanOrEqual(xpToNext(q.level) * 0.3);
+        continue;
+      }
+      // the levels between this step and the next (mq12 → the Queen is four)
+      const next = main[main.indexOf(q) + 1]!;
+      expect(q.rewards.xp, `${q.id} → ${next.id}`).toBeLessThanOrEqual(xpToNext(q.level) * Math.max(1, next.level - q.level));
     }
   });
 });
