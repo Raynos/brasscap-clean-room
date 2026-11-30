@@ -199,6 +199,9 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
   const TWN = -2.0; // tower stations
   const TWS = 57.6;
   const TH = 13.5; // tower height above the deck
+  // back-stay deadmen [z, x]: the far pair is splayed wide of the graveyard lanes that meet at the bridge end
+  const DEAD_N: [number, number] = [-14, 4.4];
+  const DEAD_S: [number, number] = [67.5, 5.4];
   const TOLL_X = 5.0; // the toll house front wall, right of the ramp
   const TOLL_Z = -9.5;
   const FR_X = 6.6; // freight pile
@@ -399,13 +402,16 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
         m.box(0, yLo - 0.35, zt, 0.04, 0.5, 0.04, IRON, 0.3);
         lantern(d, m, 0, yLo - 0.85, zt, true, 13);
         // back stays to deadmen in the rock
-        const zd = zt < 20 ? -14 : 71;
+        const [zd, xd] = zt < 20 ? DEAD_N : DEAD_S;
         for (const sx of [-1, 1]) {
-          const gy = gAt(sx * 4.4, zd) - Y0;
-          m.rod([sx * CX, ty + 0.2, zt], [sx * 4.4, gy + 0.5, zd], 0.07, 0.07, 4, CABLE, 0.45);
-          block(m, sx * 4.4, gy + 0.2, zd, 1.3, 1.1, 1.3, 7 + sx + zd);
-          block(m, sx * 4.4, gy + 0.85, zd, 0.9, 0.35, 0.9, 9 + sx);
-          m.box(sx * 4.4, gy + 1.1, zd, 0.14, 0.3, 0.3, IRON, 0.4);
+          const gy = gAt(sx * xd, zd) - Y0;
+          m.rod([sx * CX, ty + 0.2, zt], [sx * xd, gy + 0.9, zd], 0.07, 0.07, 4, CABLE, 0.45);
+          for (const bx of [-1, 1]) for (const bz of [-1, 1]) block(m, sx * xd + bx * 0.36, gy + 0.1, zd + bz * 0.36, 0.7, 0.9, 0.7, 7 + sx + zd + bx * 2 + bz * 5);
+          block(m, sx * xd, gy + 0.72, zd, 1.0, 0.36, 1.0, 9 + sx);
+          // the anchor eye and a turnbuckle on the stay
+          m.box(sx * xd, gy + 0.98, zd, 0.14, 0.26, 0.3, IRON, 0.4);
+          const k = 0.12;
+          m.rod([sx * xd + (sx * CX - sx * xd) * (k - 0.035), gy + 0.9 + (ty - gy - 0.7) * (k - 0.035), zd + (zt - zd) * (k - 0.035)], [sx * xd + (sx * CX - sx * xd) * (k + 0.035), gy + 0.9 + (ty - gy - 0.7) * (k + 0.035), zd + (zt - zd) * (k + 0.035)], 0.13, 0.13, 5, IRON, 0.4);
         }
       }
       // the main cables: a parabola from saddle to saddle, low point just over the top chord
@@ -616,13 +622,13 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
       m.cyl(-0.3, 0.16, 0.3, 1.1, 0.32, 0.28, 8, shade(ROPE, 0.9), 0);
       m.pop();
       // the far side: a trough and a rail to rest the team before the grade
-      m.push().translate(5.6, gAt(5.6, 64) - Y0, 64);
+      m.push().translate(-7.2, gAt(-7.2, 62) - Y0, 62);
       trough(m, 0, 0, Math.PI / 2);
-      hitchingPost(m, 1.6, 0.2, Math.PI / 2, 2.6);
-      barrel(m, -0.2, -2.0);
+      hitchingPost(m, -1.6, 0.2, Math.PI / 2, 2.6);
+      barrel(m, 0.2, -2.0);
       m.pop();
       // a spare wheel leaned on the far footing
-      m.push().translate(-4.6, gAt(-4.6, 58.6) - Y0, 58.6).rotate(0.25, 0.3, 0);
+      m.push().translate(4.9, gAt(4.9, 58.4) - Y0, 58.4).rotate(-0.25, -0.3, 0);
       m.push().translate(0, 0.55, 0).rotate(Math.PI / 2, 0, 0);
       m.cyl(0, -0.04, 0.04, 0, 0.55, 0.55, 10, shade(WOOD.dark, 0.9), 0);
       m.cyl(0, -0.045, 0.045, 0, 0.42, 0.42, 10, shade(TIMBER_LT, 0.9), 0);
@@ -658,9 +664,9 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
       d.post(wx, gy - 0.5, wz, 0.5, deck(zt) + Y0 + TH - gy + 0.5);
       d.solid(wx, wz, f.yaw, gy, 0, 0.5, 0, 0.85, 0.6, 1.0);
     }
-    const zd = zt < 20 ? -14 : 71;
+    const [zd, xd] = zt < 20 ? DEAD_N : DEAD_S;
     for (const sx of [-1, 1]) {
-      const [wx, wz] = loc(f, sx * 4.4, zd);
+      const [wx, wz] = loc(f, sx * xd, zd);
       d.solid(wx, wz, f.yaw, g.heightAt(wx, wz), 0, 0.5, 0, 0.65, 0.65, 0.65);
     }
   }
@@ -673,9 +679,9 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
     d.post(px, g.heightAt(px, pz), pz, 0.18, 1.5);
     const [cx, cz] = loc(f, FR_X + 0.2, FR_Z + 0.2);
     d.solid(cx, cz, f.yaw, g.heightAt(cx, cz), 0, 0.5, 0, 1.3, 0.5, 0.8);
-    const [hx, hz] = loc(f, 5.6, 64);
+    const [hx, hz] = loc(f, -7.2, 62);
     d.solid(hx, hz, f.yaw, g.heightAt(hx, hz), 0, 0.3, 0, 0.4, 0.3, 1.15);
-    d.solid(hx, hz, f.yaw, g.heightAt(hx, hz), 1.6, 0.5, 0.2, 0.1, 0.5, 1.4);
+    d.solid(hx, hz, f.yaw, g.heightAt(hx, hz), -1.6, 0.5, 0.2, 0.1, 0.5, 1.4);
   }
 
   // ------------------------------------------------------------ keep the scrub off the ends
@@ -685,7 +691,6 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
     [2, 6],
     [56, 6],
     [64, 8],
-    [71, 4],
   ] as [number, number][]) {
     const [wx, wz] = loc(f, 0, z);
     keep.push({ x: wx, z: wz, r });

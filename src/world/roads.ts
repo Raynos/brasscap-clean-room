@@ -60,12 +60,68 @@ export const ROADS: Road[] = [
     ],
     width: 6,
   },
+  // the coach road: out of the foot of Main Street, past the livery corral and along the rim to the Coach Bridge
+  {
+    id: 'coach_road',
+    pts: [
+      [228, 127],
+      [220, 134.5],
+      [208, 138.5],
+      [188, 138.5],
+      [171, 134.5],
+      [160, 126],
+      [151, 121],
+      [141.5, 130.5],
+    ],
+    width: 6,
+  },
+  // off the far end of the bridge, round the north of Mission Butte through the graves to the west trail head
+  {
+    id: 'coach_west',
+    pts: [
+      [96.9, 175.1],
+      [93.2, 179.1],
+      [80, 181],
+      [64, 188],
+      [50, 201],
+      [40, 218],
+      [37, 236],
+      [36.5, 242],
+      [32, 246],
+      [24, 247],
+      [8, 250],
+      [-30, 254],
+    ],
+    width: 5,
+    wear: 0.9,
+  },
+  // the Boot Hill road: from the bridge along the ledge between the butte and the draw, through the cemetery pass
+  {
+    id: 'boot_hill_road',
+    pts: [
+      [93.2, 179.1],
+      [96, 179],
+      [110, 184],
+      [118, 191],
+      [123, 196.5],
+      [127, 201],
+      [133, 206],
+      [139, 212],
+      [143, 220],
+      [146, 229],
+    ],
+    width: 4.2,
+    wear: 0.8,
+  },
 ];
 
 /** Trampled yards: towns and camps. */
 export const PADS_WORN: { x: number; z: number; r: number; wear: number }[] = [
   { x: 228, z: 88, r: 46, wear: 0.42 },
   { x: 197, z: 118, r: 20, wear: 0.5 },
+  // the toll yard at the Coach Bridge, and the turning ground on the far side
+  { x: 147, z: 126, r: 11, wear: 0.45 },
+  { x: 93, z: 180, r: 9, wear: 0.4 },
 ];
 
 interface Seg {
