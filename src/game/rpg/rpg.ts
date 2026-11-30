@@ -1,0 +1,464 @@
+// The RPG layer, wired into the running game in one place: the quest log,
+// the people of the mesa, talking, the bounty board, quest props, hitching
+// posts and fast travel, the menu panels, the minimap, the quest tracker,
+// discovery and regions, world-script flags and saving.
+//
+//   game.rpg = new Rpg(game);       // after game.combat
+//   game.systems.push(game.rpg);    // world tick (stops while paused)
+//   game.uiSystems.push(game.rpg.ui) // real-time tick (panels, minimap, tags)
+
+import '../../ui/rpg.css';
+import * as THREE from 'three';
+import { bus, type GameEvents } from '../../core/events';
+import { input } from '../../input';
+import { MINI_SPAN } from '../../ui/minimap';
+import { Panels } from '../../ui/panels';
+import { POIS, type Poi } from '../../world/pois';
+import type { Game, System } from '../game';
+import { QuestLog } from '../quests/questlog';
+import { Autosave, defaultStorage } from '../rules/save';
+import {
+  boardConversation,
+  boardMarker,
+  buildConversation,
+  discoveryBanner,
+  EXTRA_ANCHORS,
+  inDiscoverRange,
+  Interactions,
+  isRecordedScript,
+  markerLook,
+  npcFlag,
+  parseNpcScript,
+  REGION_BANDS,
+  REGION_NAMES,
+  RegionMap,
+  type Interactable,
+  type MarkerLook,
+} from './logic';
+import { NpcActors, type NpcActor } from './npcs';
+import { RpgProps } from './props';
+import { Tags, type Tag } from './tags';
+import { Tracker } from './tracker';
+
+/** Where the bounty board stands on Main Street (src/world/places/brasscap.ts). */
+const BOARD_AT = { x: 221.2, z: 64.2 };
+const AUTOSAVE_EVERY = 30;
+const MINIMAP_EVERY = 0.1;
+
+/** What the audio bridge offers for the volume sliders (optional: compiles without it). */
+interface VolumeSink {
+  setVolumes(master: number, music: number, sfx: number): void;
+}
+
+const poiById = new Map(POIS.map((p) => [p.id, p]));
+
+export class Rpg implements System {
+  readonly quests: QuestLog;
+  readonly panels: Panels;
+  /** Everything you can press F / tap the prompt on. Add your own with `rpg.interact.add({...})`. */
+  readonly interact = new Interactions();
+  readonly npcs: NpcActors;
+  readonly props: RpgProps;
+  readonly regions: RegionMap;
+  /** Real-time tick: runs every frame, also while paused. */
+  readonly ui: System;
+  /** Region id the player is in. */
+  region = '';
+
+  private readonly tags: Tags;
+  private readonly npcTags = new Map<NpcActor, Tag>();
+  private readonly boardTag: Tag;
+  private boardMk: MarkerLook = { glyph: '', tone: 'grey' };
+  private readonly boardPos: THREE.Vector3;
+  private readonly tracker: Tracker;
+  private readonly autosave: Autosave | null;
+  private readonly fadeEl: HTMLElement;
+  private readonly miniCtx: CanvasRenderingContext2D | null;
+  private miniSize = 0;
+  private miniDirty = true;
+  private miniT = 0;
+  private rev = -1;
+  private pausedByUs = false;
+  private lastMode: string | null = null;
+  private prompted: Interactable | null = null;
+  private placeT = 0;
+  private pendingRegion = '';
+  private pendingN = 0;
+  private saveT = 0;
+  private readonly discovered: Set<string>;
+  private readonly poiY = new Map<string, number>();
+  private readonly lastSafe = new THREE.Vector3();
+  private travelling = false;
+
+  constructor(private readonly game: Game) {
+    const g = game;
+    const st = g.state;
+
+    // world scripts land as flags first, so nothing the quest log does at start is missed
+    bus.on('script', ({ key }) => this.onScript(key));
+
+    this.regions = RegionMap.fromPois(POIS, EXTRA_ANCHORS, (x, z) => g.terrain.heightAt(x, z));
+    this.quests = new QuestLog(st);
+    this.quests.regionAt = (p) => this.regions.at(p);
+
+    this.panels = new Panels({
+      root: g.hud.panels,
+      state: st,
+      quests: this.quests,
+      terrain: g.terrain,
+      player: g.player,
+      onOpenChange: () => this.syncPause(),
+      travel: (id) => this.travel(id),
+      play: (name) => bus.emit('sfx', { name }),
+      onVolume: (m, mu, s) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s),
+    });
+
+    // ---- people
+    this.tags = new Tags(g.hud.root, g.hud.root.querySelector('.plate'));
+    this.npcs = new NpcActors(g);
+    this.npcs.placeAll((id) => this.quests.stateOf(id));
+    for (const a of this.npcs.list) {
+      this.npcTags.set(a, this.tags.add(a.pos, a.tagHeight, a.def.name, a.def.role));
+      this.interact.add({
+        id: `npc:${a.def.id}`,
+        pos: a.pos,
+        radius: 3,
+        label: `Talk to ${a.def.name}`,
+        icon: 'chat',
+        kind: 'npc',
+        enabled: () => a.built && a.free && a.dist < 8,
+        use: () => this.talkTo(a),
+      });
+    }
+
+    // ---- the bounty board
+    this.boardPos = new THREE.Vector3(BOARD_AT.x, g.terrain.heightAt(BOARD_AT.x, BOARD_AT.z), BOARD_AT.z);
+    this.boardTag = this.tags.add(this.boardPos, 3.1, 'Bounty Board', 'Wanted');
+    this.interact.add({
+      id: 'board',
+      pos: this.boardPos,
+      radius: 2.8,
+      label: 'Read the bounty board',
+      icon: 'quests',
+      kind: 'board',
+      use: () => this.readBoard(),
+    });
+
+    // ---- stand-in props, hitching posts, quest pickups
+    this.props = new RpgProps(g, this.interact, this.quests, (poiId) => this.openMapAt(poiId));
+
+    // ---- HUD
+    this.tracker = new Tracker(g.hud.tracker, this.quests, () => (g.hud.layoutKind === 'desktop' ? 3 : 2));
+    this.fadeEl = document.createElement('div');
+    this.fadeEl.className = 'rpg-fade';
+    g.hud.root.append(this.fadeEl);
+    this.miniCtx = g.hud.miniCanvas.getContext('2d');
+    const onResize = () => (this.miniDirty = true);
+    addEventListener('resize', onResize);
+    addEventListener('orientationchange', onResize);
+
+    // ---- discovery
+    this.discovered = new Set(st.save.discovered);
+    for (const p of POIS) this.poiY.set(p.id, p.y ?? g.terrain.heightAt(p.x, p.z));
+
+    // ---- saving
+    const q = new URLSearchParams(location.search);
+    const cheats = q.has('lvl') || q.has('gear');
+    this.lastSafe.copy(g.player.pos);
+    if (!q.has('at') && !q.has('poi') && !q.has('new') && st.save.playSeconds > 10) this.restorePosition();
+    this.autosave = cheats
+      ? null
+      : new Autosave({
+          storage: defaultStorage(),
+          get: () => {
+            const s = st.save;
+            s.pos = [+this.lastSafe.x.toFixed(2), +this.lastSafe.y.toFixed(2), +this.lastSafe.z.toFixed(2)];
+            return s.hp > 0 ? s : { ...s, hp: 1 };
+          },
+        });
+    const save = () => this.autosave?.request();
+    const evs: (keyof GameEvents)[] = ['quest:accepted', 'quest:objective', 'quest:completed', 'player:levelup', 'poi:discovered', 'item:equipped', 'travel:used'];
+    for (const ev of evs) bus.on(ev, save);
+    const flush = () => this.autosave?.flush(true);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') flush();
+    });
+    addEventListener('pagehide', flush);
+
+    this.ui = { update: (dt) => this.uiUpdate(dt) };
+    this.refresh();
+  }
+
+  // ================================================================== world tick
+
+  update(dt: number): void {
+    const g = this.game;
+    const pl = g.player;
+    this.quests.update(dt, pl.pos);
+    if (this.quests.revision !== this.rev) this.refresh();
+    this.npcs.update(dt);
+    this.props.update(dt);
+    if (pl.grounded && !g.state.dead) this.lastSafe.copy(pl.pos);
+
+    this.placeT -= dt;
+    if (this.placeT <= 0) {
+      this.placeT = 0.25;
+      this.checkDiscovery();
+      this.checkRegion();
+    }
+
+    this.saveT += dt;
+    if (this.saveT >= AUTOSAVE_EVERY) {
+      this.saveT = 0;
+      this.autosave?.request();
+    }
+
+    // the prompt and the interact button
+    let best: Interactable | null = null;
+    if (!this.panels.isOpen && !g.state.dead && !this.travelling) {
+      const f = pl.forward;
+      best = this.interact.pick(pl.pos.x, pl.pos.y, pl.pos.z, f.x, f.z);
+    }
+    if (best !== this.prompted) {
+      this.prompted = best;
+      g.hud.prompt(best ? best.label : null, best?.icon ?? 'interact');
+    }
+    if (best && input.pressed('interact')) this.use(best);
+  }
+
+  /** Quest state moved: markers, Wen's whereabouts, props. */
+  private refresh(): void {
+    this.rev = this.quests.revision;
+    this.npcs.placeAll((id) => this.quests.stateOf(id));
+    for (const [a, tag] of this.npcTags) tag.marker = a.free ? markerLook(this.quests.marker(a.def.id)) : markerLook('none');
+    this.boardMk = markerLook(boardMarker(this.quests.board(), this.game.state.level));
+    this.boardTag.marker = this.boardMk;
+    this.props.refresh();
+  }
+
+  private use(it: Interactable): void {
+    // NPCs, the board and travel announce themselves here; quest props do it in their own use()
+    if (it.kind === 'npc' || it.kind === 'board' || it.kind === 'travel') bus.emit('interact', { id: it.id, kind: it.kind });
+    it.use();
+    this.prompted = null;
+    this.game.hud.prompt(null);
+  }
+
+  // ================================================================== talking
+
+  talkTo(a: NpcActor, chained = false): void {
+    if (this.panels.isOpen) return;
+    const g = this.game;
+    const id = a.def.id;
+    if (!chained) bus.emit('npc:talked', { npcId: id });
+    const conv = buildConversation(this.quests, id, g.state.level);
+    const handIns = conv.turnIns.length > 0;
+    a.talking = true;
+    a.bark = '';
+    a.barkLeft = 0;
+    g.player.yaw = Math.atan2(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z);
+    this.panels.openDialogue(conv, () => {
+      a.talking = false;
+      this.refresh();
+      // a hand-in may have unlocked their next job: offer it straight away
+      if (handIns && !chained && this.quests.marker(id) === 'available') this.talkTo(a, true);
+    });
+  }
+
+  private readBoard(): void {
+    if (this.panels.isOpen) return;
+    this.panels.openDialogue(boardConversation(this.quests, this.game.state.level), () => this.refresh());
+  }
+
+  private openMapAt(poiId: string): void {
+    this.panels.open('map');
+    this.panels.select(poiId);
+  }
+
+  // ================================================================== travel
+
+  travel(poiId: string): void {
+    const g = this.game;
+    const to = poiById.get(poiId);
+    const spot = this.props.travelSpot(poiId);
+    if (!to || !spot || this.travelling) return;
+    let from = '';
+    let fd = Infinity;
+    for (const p of POIS) {
+      if (!p.travel) continue;
+      const d = Math.hypot(p.x - g.player.pos.x, p.z - g.player.pos.z) + Math.abs(this.poiY.get(p.id)! - g.player.pos.y) * 2;
+      if (d < fd) {
+        fd = d;
+        from = p.id;
+      }
+    }
+    this.travelling = true;
+    this.fadeEl.classList.add('on');
+    setTimeout(() => {
+      g.player.teleport(spot.x, spot.y + 0.5, spot.z, spot.yaw);
+      g.cam.yaw = spot.yaw;
+      g.mobs.calm();
+      this.lastSafe.copy(g.player.pos);
+      bus.emit('travel:used', { from, to: poiId });
+      setTimeout(() => {
+        this.fadeEl.classList.remove('on');
+        this.travelling = false;
+      }, 180);
+    }, 320);
+  }
+
+  private restorePosition(): void {
+    const [x, y, z] = this.game.state.save.pos;
+    if (![x, y, z].every(Number.isFinite)) return;
+    this.game.player.teleport(x, y + 0.3, z);
+    this.lastSafe.copy(this.game.player.pos);
+  }
+
+  // ================================================================== discovery, regions, scripts
+
+  private checkDiscovery(): void {
+    const g = this.game;
+    const p = g.player.pos;
+    for (const poi of POIS) {
+      if (this.discovered.has(poi.id)) continue;
+      if (!inDiscoverRange(p.x, p.y, p.z, poi.x, this.poiY.get(poi.id)!, poi.z)) continue;
+      this.discover(poi);
+    }
+  }
+
+  private discover(poi: Poi): void {
+    this.discovered.add(poi.id);
+    const save = this.game.state.save;
+    if (!save.discovered.includes(poi.id)) save.discovered.push(poi.id);
+    bus.emit('poi:discovered', { poiId: poi.id });
+    if (discoveryBanner(poi.kind)) bus.emit('banner', { title: poi.name, sub: poi.travel ? 'Discovered · Hitching post' : 'Discovered' });
+    else bus.emit('toast', { text: `Discovered: ${poi.name}`, kind: 'info' });
+    if (poi.travel) bus.emit('toast', { text: 'Hitching post: ride here from the map', kind: 'info' });
+  }
+
+  private checkRegion(): void {
+    const id = this.regions.at(this.game.player.pos);
+    if (id === this.region) {
+      this.pendingN = 0;
+      return;
+    }
+    // a step over a border has to hold for two checks (no flicker on the line)
+    if (this.region && (id !== this.pendingRegion || ++this.pendingN < 2)) {
+      if (id !== this.pendingRegion) {
+        this.pendingRegion = id;
+        this.pendingN = 1;
+      }
+      return;
+    }
+    this.region = id;
+    this.pendingN = 0;
+    const name = REGION_NAMES[id] ?? id;
+    this.game.hud.setRegion(name);
+    bus.emit('region:entered', { regionId: id });
+    const seen = `seen:${id}`;
+    if (!this.game.state.getFlag(seen)) {
+      this.game.state.setFlag(seen, 1);
+      bus.emit('banner', { title: name, sub: REGION_BANDS[id] });
+    }
+  }
+
+  private onScript(key: string): void {
+    const st = this.game.state;
+    const npc = parseNpcScript(key);
+    if (npc) {
+      st.setFlag(npcFlag(npc[0]), npc[1]);
+      // the quest log may not exist yet while it is being built
+      if (this.npcs && this.quests) this.npcs.placeAll((id) => this.quests.stateOf(id));
+      return;
+    }
+    if (isRecordedScript(key)) st.setFlag(`script:${key}`, 1);
+  }
+
+  // ================================================================== real-time tick
+
+  private syncPause(): void {
+    const mode = this.panels.current;
+    const full = mode !== null;
+    if (full !== this.pausedByUs) {
+      this.pausedByUs = full;
+      this.game.paused = full;
+      this.tags.setHidden(full);
+    }
+    if (this.lastMode === 'shop' && mode !== 'shop') this.autosave?.request();
+    this.lastMode = mode;
+    if (this.panels.isOpen && this.prompted) {
+      this.prompted = null;
+      this.game.hud.prompt(null);
+    }
+  }
+
+  private uiUpdate(dt: number): void {
+    const g = this.game;
+    this.panels.update(dt);
+    this.syncPause();
+    this.tracker.update();
+
+    // tags follow their owners
+    for (const [a, tag] of this.npcTags) {
+      tag.dist = a.built && a.human!.root.visible ? a.dist : Infinity;
+      tag.bark = a.barkLeft > 0 ? a.bark : '';
+      tag.off = a.talking;
+    }
+    const p = g.player.pos;
+    this.boardTag.dist = Math.abs(p.y - this.boardPos.y) > 30 ? Infinity : Math.hypot(p.x - this.boardPos.x, p.z - this.boardPos.z);
+    this.tags.update(g.gfx.camera);
+
+    this.miniT -= dt;
+    if (this.miniT <= 0 && this.miniCtx) {
+      this.miniT = MINIMAP_EVERY;
+      this.drawMinimap(this.miniCtx);
+    }
+  }
+
+  private drawMinimap(ctx: CanvasRenderingContext2D): void {
+    const canvas = this.game.hud.miniCanvas;
+    if (this.miniDirty) {
+      this.miniDirty = false;
+      const css = (canvas.parentElement?.clientWidth ?? 96) || 96;
+      const px = Math.round(css * Math.min(2, devicePixelRatio || 1));
+      if (px !== canvas.width) {
+        canvas.width = px;
+        canvas.height = px;
+      }
+      this.miniSize = px;
+    }
+    const size = this.miniSize;
+    this.panels.drawMinimap(ctx, size);
+
+    // quest markers over people and the board
+    const pl = this.game.player.pos;
+    const R = size / 2;
+    const s = size / MINI_SPAN;
+    const r = Math.max(5, size * 0.055);
+    const lim = R - r - 2;
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.font = `700 ${Math.round(r * 1.5)}px Georgia, serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineWidth = Math.max(1, r * 0.22);
+    for (const [a, tag] of this.npcTags) this.miniMark(ctx, tag.marker, a.pos.x - pl.x, a.pos.z - pl.z, a.pos.y - pl.y, R, s, r, lim);
+    this.miniMark(ctx, this.boardMk, this.boardPos.x - pl.x, this.boardPos.z - pl.z, this.boardPos.y - pl.y, R, s, r, lim);
+  }
+
+  private miniMark(ctx: CanvasRenderingContext2D, m: MarkerLook, dx: number, dz: number, dy: number, R: number, s: number, r: number, lim: number): void {
+    if (!m.glyph || Math.abs(dy) > 40) return;
+    const ox = dx * s;
+    const oz = dz * s;
+    if (ox * ox + oz * oz > lim * lim) return;
+    const x = R + ox;
+    const y = R + oz;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = m.tone === 'gold' ? '#f4b93e' : '#b9b2a6';
+    ctx.strokeStyle = '#2a160d';
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#2a160d';
+    ctx.fillText(m.glyph, x, y + r * 0.08);
+  }
+}

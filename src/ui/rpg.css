@@ -1,0 +1,204 @@
+/* RPG layer on the HUD: floating NPC tags (quest marker, name plate, bark
+   bubble), the quest tracker's placement per layout, and the travel fade.
+   Loaded after hud.css; selectors carry an extra class so they win. */
+
+/* ------------------------------------------------------------ world tags */
+.rpg-tags {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.rt {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.rt-in {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  white-space: nowrap;
+}
+.rt-mk,
+.rt-nm,
+.rt-bk {
+  display: none;
+}
+.rt.mk-on .rt-mk,
+.rt.nm-on .rt-nm,
+.rt.bk-on .rt-bk {
+  display: block;
+}
+.rt-mk {
+  font-family: var(--f-title);
+  font-weight: 700;
+  font-size: 30px;
+  line-height: 30px;
+  color: var(--gold);
+  -webkit-text-stroke: 1.5px #2a160d;
+  text-shadow: 0 0 10px rgba(244, 185, 62, 0.75), 0 2px 3px rgba(0, 0, 0, 0.8);
+  animation: rt-bob 1.6s ease-in-out infinite;
+}
+.rt.grey .rt-mk {
+  color: #c8c0b2;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.8);
+}
+@keyframes rt-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+.rt-nm {
+  text-align: center;
+  padding: 1px 7px 2px;
+  border-radius: 3px;
+  background: rgba(27, 15, 11, 0.55);
+}
+.rt-nm b {
+  display: block;
+  font-family: var(--f-title);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: var(--brass-hi);
+}
+.rt-nm small {
+  display: block;
+  font-size: 9.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.rt-bk {
+  position: relative;
+  max-width: 172px;
+  margin-bottom: 7px;
+  padding: 5px 9px 6px;
+  border-radius: 9px;
+  background: rgba(246, 232, 203, 0.94);
+  color: #2a160d;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.25;
+  white-space: normal;
+  text-align: center;
+  text-shadow: none;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  animation: rt-pop 0.22s ease-out;
+}
+.rt-bk::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  margin-left: -6px;
+  border: 6px solid transparent;
+  border-bottom: 0;
+  border-top-color: rgba(246, 232, 203, 0.94);
+}
+@keyframes rt-pop {
+  from { opacity: 0; transform: translateY(4px) scale(0.92); }
+  to { opacity: 1; transform: none; }
+}
+#ui.desktop .rt-bk {
+  max-width: 220px;
+  font-size: 12.5px;
+}
+
+/* ------------------------------------------------------------ quest tracker */
+/* portrait: right side under the minimap, clear of the menu column (right
+   8..46px, top 132..346px), the boss bar (top 118..153px) and the target frame */
+#ui .tracker.rpg {
+  pointer-events: auto;
+}
+#ui.portrait .tracker.rpg {
+  left: auto;
+  right: calc(56px + var(--sr));
+  top: calc(162px + var(--st));
+  width: 150px;
+  align-items: flex-end;
+  text-align: right;
+  gap: 6px;
+}
+#ui.portrait .tracker.rpg .q {
+  border-left: 0;
+  border-right: 2px solid var(--brass);
+  padding: 1px 7px 2px 0;
+  background: linear-gradient(270deg, rgba(27, 15, 11, 0.55), rgba(27, 15, 11, 0));
+}
+#ui.portrait .tracker.rpg .q.main {
+  border-right-color: var(--gold);
+}
+#ui.portrait .tracker.rpg .q h4 {
+  font-size: 10.5px;
+}
+#ui.portrait .tracker.rpg .q p {
+  font-size: 11px;
+}
+/* landscape: under the menu row, left of the minimap and the button column */
+#ui.landscape .tracker.rpg {
+  left: auto;
+  right: calc(132px + var(--sr));
+  top: calc(96px + var(--st));
+  width: 160px;
+  max-height: 86px;
+  overflow: hidden;
+  align-items: flex-end;
+  text-align: right;
+  gap: 5px;
+}
+#ui.landscape .tracker.rpg .q {
+  border-left: 0;
+  border-right: 2px solid var(--brass);
+  padding: 1px 7px 2px 0;
+  background: linear-gradient(270deg, rgba(27, 15, 11, 0.55), rgba(27, 15, 11, 0));
+}
+#ui.landscape .tracker.rpg .q.main {
+  border-right-color: var(--gold);
+}
+#ui.landscape .tracker.rpg .q h4 {
+  font-size: 10.5px;
+}
+#ui.landscape .tracker.rpg .q p {
+  font-size: 11px;
+}
+.tracker.rpg .q b {
+  color: var(--brass-hi);
+  font-weight: 700;
+}
+.tracker.rpg .q.fa {
+  animation: rpg-flash-a 1.3s ease-out;
+}
+.tracker.rpg .q.fb {
+  animation: rpg-flash-b 1.3s ease-out;
+}
+@keyframes rpg-flash-a {
+  0% { background-color: rgba(244, 185, 62, 0.6); }
+  100% { background-color: rgba(244, 185, 62, 0); }
+}
+@keyframes rpg-flash-b {
+  0% { background-color: rgba(244, 185, 62, 0.6); }
+  100% { background-color: rgba(244, 185, 62, 0); }
+}
+
+/* ------------------------------------------------------------ travel fade */
+.rpg-fade {
+  position: absolute;
+  inset: 0;
+  background: #120a07;
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+}
+.rpg-fade.on {
+  opacity: 1;
+  pointer-events: auto;
+}

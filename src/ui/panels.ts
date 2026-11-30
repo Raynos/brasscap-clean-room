@@ -2094,8 +2094,9 @@ export class Panels {
     const npc = getNpc(t.conv.npc);
     const me = s.k === 'line' && s.who === 'player';
     const who = s.k === 'line' ? (me ? undefined : getNpc(s.who)) : npc;
-    const name = me ? 'You' : (who?.name ?? npc?.name ?? '');
-    const role = me ? '' : (who?.role ?? '');
+    const board = t.conv.npc === 'board';
+    const name = me ? 'You' : (who?.name ?? npc?.name ?? (board ? 'Bounty Board' : ''));
+    const role = me ? '' : (who?.role ?? (board ? 'Wanted' : ''));
     const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('coin')}<span>Trade</span></button>` : '';
     let body = '';
     let acts = '';
