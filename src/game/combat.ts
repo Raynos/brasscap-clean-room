@@ -7,7 +7,7 @@ import { MeshBuilder, type Col } from '../chars/build';
 import { clipDuration, type Carry } from '../chars/humanAnim';
 import { buildWeapon, type WeaponModel } from '../chars/weapons';
 import { input } from '../input';
-import { makeLit } from '../render/lit';
+import { hand, makeLit } from '../render/lit';
 import { POIS } from '../world/pois';
 import { DYNAMITE_ITEM, SKILLS } from './data';
 import type { SkillDef, WeaponClass, WeaponDef } from './defs';
@@ -40,16 +40,28 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ====================================================================== view model
 
+let handMat: THREE.ShaderMaterial | null = null;
+function handMaterial(): THREE.ShaderMaterial {
+  if (!handMat) {
+    handMat = makeLit({ hand: true, rim: 0.35 });
+    handMat.uniforms.uTint!.value.setScalar(0.8);
+  }
+  return handMat;
+}
+
+/** A gloved fist round the grip, a shirt cuff, and a coat sleeve running down out of frame. */
 function buildArm(sleeve: Col, skin: Col, toX: number, toY: number, toZ: number): THREE.Mesh {
   const m = new MeshBuilder();
-  // a fist round the grip, a cuff, and the forearm running back out of frame
-  m.blob(0, -0.045, -0.005, 0.034, 0.05, 0.042, 6, 3, skin, 0);
-  m.box(0, -0.02, 0.03, 0.05, 0.03, 0.03, skin, 0);
-  m.rod([0, -0.06, -0.03], [toX * 0.3, toY * 0.3 - 0.04, toZ * 0.3], 0.036, 0.046, 6, sleeve, 0);
-  m.rod([toX * 0.3, toY * 0.3 - 0.04, toZ * 0.3], [toX, toY, toZ], 0.046, 0.06, 6, sleeve, 0);
-  const mat = makeLit({ wrap: 0.2, rim: 0.3 });
-  mat.uniforms.uTint!.value.setScalar(0.6);
-  const mesh = new THREE.Mesh(m.geometry(), mat);
+  m.blob(0, -0.05, -0.004, 0.03, 0.046, 0.04, 7, 4, skin, 0);
+  m.box(0, -0.028, 0.03, 0.044, 0.026, 0.03, skin, 0);
+  m.blob(-Math.sign(toX) * 0.026, -0.03, 0.006, 0.014, 0.03, 0.02, 5, 3, skin, 0);
+  const wx = toX * 0.16;
+  const wy = -0.085 + toY * 0.1;
+  const wz = -0.02 + toZ * 0.16;
+  m.rod([0, -0.07, -0.012], [wx, wy, wz], 0.03, 0.034, 7, skin, 0);
+  m.rod([wx, wy, wz], [wx + toX * 0.05, wy + toY * 0.05, wz + toZ * 0.05], 0.043, 0.045, 8, 0xd8ccb4, 0);
+  m.rod([wx + toX * 0.04, wy + toY * 0.04, wz + toZ * 0.04], [toX, toY, toZ], 0.047, 0.058, 8, sleeve, 0);
+  const mesh = new THREE.Mesh(m.geometry(), handMaterial());
   mesh.frustumCulled = false;
   return mesh;
 }
@@ -118,8 +130,9 @@ class Viewmodel {
       turn.rotation.y = Math.PI;
       turn.add(w.mesh);
       w.mesh.frustumCulled = false;
+      w.mesh.material = handMaterial();
       const s = mirror ? 1 : -1;
-      turn.add(buildArm(this.sleeve, this.skin, s * 0.1, -0.2, -0.42));
+      turn.add(buildArm(this.sleeve, this.skin, s * 0.13, -0.4, -0.34));
       g.add(turn);
       return w;
     };
@@ -128,7 +141,7 @@ class Viewmodel {
     else {
       // the off hand under the fore-end
       const turn = this.right.children[0]!;
-      const arm = buildArm(this.sleeve, this.skin, 0.2, -0.2, -0.2);
+      const arm = buildArm(this.sleeve, this.skin, 0.26, -0.36, -0.12);
       arm.position.copy(this.gunR.support);
       arm.position.y -= 0.01;
       turn.add(arm);
@@ -408,6 +421,14 @@ export class Combat implements System {
       pl.anim.aimYaw = 0;
     } else if (!this.swinging) pl.anim.aim = 0;
     this.vm.update(dt, { on: gunOut && !busy, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect });
+    if (gunOut) {
+      // light the hands as the head is lit
+      const cg = g.gfx.camera;
+      const sunDir = pl.human.material.uniforms.uSunDir!.value as THREE.Vector3;
+      const lit = g.physics.raycast(_a.copy(cg.position).addScaledVector(sunDir, 0.6), sunDir, 160) ? 0 : 1;
+      hand.sun.value += (lit - hand.sun.value) * Math.min(1, dt * 8);
+      hand.key.value.set(-0.45, 0.7, 0.55).applyQuaternion(cg.quaternion).normalize();
+    }
     const flash = pl.human.material.uniforms.uFlash!;
     flash.value = Math.max(0, flash.value - dt * 5);
 

@@ -112,6 +112,8 @@ export interface LitOpts {
   rim?: number;
   /** Sway in the wind: metres of travel at 1 m above the pivot. */
   wind?: number;
+  /** Held at the eye in first person: lit by `hand`, no shadow-map lookups. */
+  hand?: boolean;
   /** Extra uniform gloss on top of the per-vertex alpha. */
   gloss?: number;
   side?: THREE.Side;
@@ -133,6 +135,9 @@ varying vec4 vCol;
 varying vec3 vN;
 #ifdef MAP
 varying vec2 vUv;
+#endif
+#ifdef HAND
+varying vec3 vVp;
 #endif
 void main() {
   #ifdef MAP
@@ -178,7 +183,14 @@ void main() {
   #endif
   vWp = wp.xyz;
   vN = normalize(mat3(modelMatrix) * nrm);
-  gl_Position = projectionMatrix * viewMatrix * wp;
+  #ifdef HAND
+    // tiny and at the eye: stay in view space, where floats are still fine
+    vec4 vp = modelViewMatrix * vec4(transformed, 1.0);
+    vVp = vp.xyz;
+    gl_Position = projectionMatrix * vp;
+  #else
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  #endif
 }
 `;
 
@@ -195,6 +207,11 @@ uniform vec3 uEmissive;
 uniform vec3 uFlashCol;
 uniform float uFlash;
 uniform float uOpacity;
+#ifdef HAND
+uniform float uHandSun;
+uniform vec3 uHandKey;
+varying vec3 vVp;
+#endif
 varying vec3 vWp;
 varying vec4 vCol;
 varying vec3 vN;
@@ -206,6 +223,8 @@ void main() {
   #ifdef SMOOTH
     vec3 N = normalize(vN);
     if (!gl_FrontFacing) N = -N;
+  #elif defined(HAND)
+    vec3 N = normalize(cross(dFdx(vVp), dFdy(vVp))) * mat3(viewMatrix);
   #else
     vec3 N = normalize(cross(dFdx(vWp), dFdy(vWp)));
   #endif
@@ -220,7 +239,12 @@ void main() {
 
   float ndl = dot(N, uSunDir);
   float dif = clamp((ndl + uWrap) / (1.0 + uWrap), 0.0, 1.0);
-  float sh = bcShadow(vWp, uWrap > 0.0 ? normalize(N + uSunDir * uWrap) : N);
+  #ifdef HAND
+    // things held at the eye: lit as the head is lit, never by their own tiny shadows
+    float sh = uHandSun;
+  #else
+    float sh = bcShadow(vWp, uWrap > 0.0 ? normalize(N + uSunDir * uWrap) : N);
+  #endif
   float sky = bcProbe(vWp);
   // objects keep more of their own hue than the rock does: pull the key
   // light a third of the way to white so cloth and skin don't all go amber
@@ -240,11 +264,19 @@ void main() {
     float toward = max(dot(-V, uSunDir), 0.0);
     col += rim * uRim * (uSunCol * (0.06 + 0.5 * toward * toward) * max(sh, 0.15) + uSkyCol * 0.25) * sky;
   }
+  #ifdef HAND
+    // a soft key over the shoulder so steel and walnut always read
+    float key = max(dot(N, uHandKey), 0.0);
+    col += alb * (vec3(1.0, 0.86, 0.7) * key * 0.55 + uSkyCol * 0.25) * max(sky, 0.35);
+  #endif
   col += emis;
   col = mix(col, uFlashCol, uFlash);
   gl_FragColor = vec4(col, uOpacity);
 }
 `;
+
+/** Lighting for things held in first person, set by whoever owns the view model. */
+export const hand = { sun: { value: 1 }, key: { value: new THREE.Vector3(0, 1, 0) } };
 
 /** A lit, faceted material. Vertex colours are albedo (alpha = gloss). */
 export function makeLit(opts: LitOpts = {}): THREE.ShaderMaterial {
@@ -252,6 +284,7 @@ export function makeLit(opts: LitOpts = {}): THREE.ShaderMaterial {
   if (opts.smooth) defines.SMOOTH = '';
   if (opts.wind) defines.WIND = '';
   if (opts.map) defines.MAP = '';
+  if (opts.hand) defines.HAND = '';
   const mat = new THREE.ShaderMaterial({
     uniforms: {
       ...lighting,
@@ -265,6 +298,8 @@ export function makeLit(opts: LitOpts = {}): THREE.ShaderMaterial {
       uFlash: { value: 0 },
       uOpacity: { value: 1 },
       uMap: { value: opts.map ?? null },
+      uHandSun: hand.sun,
+      uHandKey: hand.key,
     },
     defines,
     vertexShader: VERT,
