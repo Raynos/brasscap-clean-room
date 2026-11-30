@@ -6,6 +6,16 @@
 # Shots land in .shots/<name>.png. Extra JS can be run via LOOK_JS (evaluated before each shot).
 set -euo pipefail
 export AGENT_BROWSER_SESSION="brasscap"
+# One browser at a time: several agents share the single "brasscap" session, so take turns.
+LOCK="$PWD/.shots/.browser.lock"
+mkdir -p "$PWD/.shots"
+waited=0
+until mkdir "$LOCK" 2>/dev/null; do
+  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +8 2>/dev/null)" ]; then rmdir "$LOCK" 2>/dev/null || true; continue; fi
+  sleep 3; waited=$((waited+3))
+  if [ $waited -gt 1200 ]; then echo "browser busy for 20 min, giving up" >&2; exit 1; fi
+done
+trap 'agent-browser close >/dev/null 2>&1 || true; rmdir "$LOCK" 2>/dev/null || true' EXIT
 W=402; H=874; DPR=2
 while getopts "ld" o; do
   case $o in
