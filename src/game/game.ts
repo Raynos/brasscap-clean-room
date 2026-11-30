@@ -11,6 +11,7 @@ import { APRON, ZONE } from '../world/layout';
 import { poi } from '../world/pois';
 import { Terrain, createFarGround } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
+import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { Combat } from './combat';
 import { SPAWNS } from './data/spawns';
@@ -36,6 +37,7 @@ export class Game {
   vfx!: Vfx;
   mobs!: Mobs;
   combat!: Combat;
+  sound!: AudioBridge;
   pickups!: Pickups;
   /** Level, health, bags, quests: everything that is saved. */
   state!: PlayerState;
@@ -117,6 +119,8 @@ export class Game {
     g.combat = new Combat(g);
     g.mobs.onDrops = (m, drops) => g.pickups.drop(m.wpos, drops);
     g.systems.push(g.combat, g.mobs, g.pickups);
+    g.sound = new AudioBridge(g);
+    g.systems.push(g.sound);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);

@@ -1,0 +1,128 @@
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SFX_NAMES } from '../audio/types';
+import { CUES, decideMusic, enemyVoice, missingCues, resolveCue, type MusicInputs } from './audiobridge';
+import { ENEMIES } from './data/enemies';
+import type { WeaponClass } from './defs';
+
+const SFX = new Set<string>(SFX_NAMES);
+const CLASSES: WeaponClass[] = ['knife', 'sabre', 'pick', 'maul', 'hatchet', 'revolvers', 'lever', 'coachgun', 'buffalo', 'dynamite', 'lariat'];
+const GUNS: WeaponClass[] = ['revolvers', 'lever', 'coachgun', 'buffalo'];
+
+function sources(dir: string, out: string[] = []): string[] {
+  for (const f of readdirSync(dir)) {
+    const p = join(dir, f);
+    if (statSync(p).isDirectory()) sources(p, out);
+    else if (/\.ts$/.test(f) && !/\.test\.ts$/.test(f)) out.push(p);
+  }
+  return out;
+}
+
+/** Every cue the game asks for: literal 'sfx' emits, template shot_ cues, panel ui sounds. */
+function emittedCues(): string[] {
+  const cues = new Set<string>();
+  for (const f of sources(join(process.cwd(), 'src'))) {
+    if (f.includes(`${join('src', 'audio')}`)) continue;
+    const text = readFileSync(f, 'utf8');
+    for (const m of text.matchAll(/emit\('sfx', \{ name: '([a-z_]+)'/g)) cues.add(m[1]!);
+    // ternaries: name: cond ? 'a' : 'b'
+    for (const m of text.matchAll(/emit\('sfx', \{ name: ([^'`][^}]*?)(?:, pos:|, vol:| \})/g)) {
+      for (const s of m[1]!.matchAll(/[?:]\s*'([a-z_]+)'/g)) cues.add(s[1]!);
+    }
+    if (text.includes("emit('sfx', { name: `shot_${")) for (const c of GUNS) cues.add(`shot_${c}`);
+    for (const m of text.matchAll(/deps\.play\('([a-z_]+)'\)/g)) cues.add(m[1]!);
+  }
+  return [...cues].sort();
+}
+
+describe('cue resolution', () => {
+  it('finds the cues the game emits', () => {
+    const cues = emittedCues();
+    for (const c of ['draw', 'holster', 'swing', 'swing_heavy', 'hit_blade', 'hit_heavy', 'reload', 'shot_revolvers', 'coin', 'enemy_shot', 'explosion']) {
+      expect(cues).toContain(c);
+    }
+  });
+
+  it('maps every emitted cue to a real sound', () => {
+    missingCues.clear();
+    const bad: string[] = [];
+    for (const c of emittedCues()) {
+      const r = resolveCue(c);
+      if (!r || !SFX.has(r.name)) bad.push(c);
+    }
+    expect(bad).toEqual([]);
+    expect([...missingCues]).toEqual([]);
+  });
+
+  it('every CUES entry is a valid sound', () => {
+    for (const [k, e] of Object.entries(CUES)) {
+      const names = typeof e === 'string' ? [e] : Array.isArray(e) ? e : [e.name];
+      for (const n of names) expect(SFX.has(n), `${k} -> ${n}`).toBe(true);
+    }
+  });
+
+  it('weapon-dependent cues pick the class sound for every class', () => {
+    for (const cls of [...CLASSES, null, undefined]) {
+      for (const c of ['reload', 'reload_done', 'enemy_shot']) {
+        const r = resolveCue(c, cls);
+        expect(r && SFX.has(r.name), `${c} ${cls}`).toBe(true);
+      }
+    }
+    expect(resolveCue('reload', 'revolvers')!.name).toBe('reload_revolver');
+    expect(resolveCue('reload', 'coachgun')!.name).toBe('reload_coachgun');
+    expect(resolveCue('reload_done', 'lever')!.name).toBe('lever_cycle');
+    expect(resolveCue('enemy_shot', 'buffalo')!.name).toBe('shot_buffalo');
+    expect(resolveCue('shot_revolvers')!.name).toBe('shot_revolver');
+    expect(resolveCue('shot_lever')!.name).toBe('shot_lever');
+  });
+
+  it('passes real sound names through and ignores unknown cues', () => {
+    expect(resolveCue('ui_click')).toEqual({ name: 'ui_click', vol: 1, pitch: 1 });
+    missingCues.clear();
+    expect(resolveCue('no_such_cue')).toBeNull();
+    expect(missingCues.has('no_such_cue')).toBe(true);
+    missingCues.clear();
+  });
+
+  it('every enemy has a valid aggro and death voice', () => {
+    for (const d of ENEMIES) {
+      const v = enemyVoice(d);
+      expect(SFX.has(v.aggro.name), d.id).toBe(true);
+      expect(SFX.has(v.death.name), d.id).toBe(true);
+    }
+    expect(enemyVoice(ENEMIES.find((e) => e.id === 'boss_silver_queen')!).aggro.name).toBe('queen_roar');
+    expect(enemyVoice(ENEMIES.find((e) => e.id === 'cave_bat')!).aggro.name).toBe('bat_squeak');
+  });
+});
+
+describe('music state', () => {
+  const base: MusicInputs = { prev: 'explore', dead: false, victory: 0, boss: false, combat: false, sinceCombat: 99, overhead: 0, townDist: Infinity };
+  const m = (o: Partial<MusicInputs>) => decideMusic({ ...base, ...o });
+
+  it('picks by priority', () => {
+    expect(m({})).toBe('explore');
+    expect(m({ townDist: 40 })).toBe('town');
+    expect(m({ overhead: 20 })).toBe('mine');
+    expect(m({ combat: true, townDist: 40 })).toBe('combat');
+    expect(m({ combat: true, boss: true })).toBe('boss');
+    expect(m({ victory: 3, combat: true })).toBe('victory');
+    expect(m({ dead: true, combat: true })).toBe('silence');
+  });
+
+  it('holds combat for a few seconds after the fight', () => {
+    expect(m({ prev: 'combat', sinceCombat: 1 })).toBe('combat');
+    expect(m({ prev: 'boss', sinceCombat: 3.9 })).toBe('boss');
+    expect(m({ prev: 'combat', sinceCombat: 4.1 })).toBe('explore');
+    expect(m({ prev: 'explore', sinceCombat: 1 })).toBe('explore');
+  });
+
+  it('has hysteresis at the mine and town edges', () => {
+    expect(m({ prev: 'explore', overhead: 9 })).toBe('explore');
+    expect(m({ prev: 'mine', overhead: 9 })).toBe('mine');
+    expect(m({ prev: 'mine', overhead: 4 })).toBe('explore');
+    expect(m({ prev: 'explore', townDist: 80 })).toBe('explore');
+    expect(m({ prev: 'town', townDist: 80 })).toBe('town');
+    expect(m({ prev: 'town', townDist: 95 })).toBe('explore');
+  });
+});
