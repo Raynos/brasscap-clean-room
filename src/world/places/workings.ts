@@ -6,7 +6,9 @@ import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
-import { CHAMBERS, GALLERIES, SHAFTS, chamberAt, galleryPath, type Chamber, type Gallery, type MineShaft } from '../mines';
+import { GALLERIES, SHAFTS, chamberAt, galleryPath, type Chamber, type Gallery, type MineShaft } from '../mines';
+import { buildMinesNorth } from './mines-north';
+import { buildMinesSouth } from './mines-south';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, building, crate } from '../props/town';
 
@@ -19,7 +21,7 @@ const FLAME: Col = [6.5, 3.4, 1.0];
 const LAMP = 0xffa550;
 
 /** A miner's lantern hung at a point of the frame `m` is in; lights the rock for `radius` metres. */
-function hang(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, radius = 15, lit = true): void {
+export function hang(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, radius = 15, lit = true): void {
   m.box(x, y + 0.24, z, 0.02, 0.3, 0.02, IRON, 0.3);
   m.box(x, y + 0.1, z, 0.22, 0.04, 0.22, IRON, 0.4);
   m.box(x, y - 0.22, z, 0.2, 0.04, 0.2, IRON, 0.4);
@@ -189,7 +191,7 @@ function dressGallery(d: Dresser, g: Gallery): void {
 }
 
 /** Something cold that glows on the rock where no lamp was ever hung. */
-function glow(d: Dresser, x: number, y: number, z: number, radius: number): void {
+export function glow(d: Dresser, x: number, y: number, z: number, radius: number): void {
   const m = d.at(x, z, hash1(x + z) * 6, y);
   for (let i = 0; i < 5; i++) {
     const a = i * 1.3;
@@ -316,7 +318,7 @@ function dressShaft(d: Dresser, s: MineShaft, keep: KeepOut[]): void {
   }
 }
 
-function sheave(m: MeshBuilder, x: number, y: number, z: number, r: number): void {
+export function sheave(m: MeshBuilder, x: number, y: number, z: number, r: number): void {
   m.push().translate(x, y, z).rotate(0, 0, Math.PI / 2);
   m.cyl(0, -0.09, 0.09, 0, r, r, 14, IRON, 0.5);
   m.cyl(0, -0.14, 0.14, 0, r * 0.8, r * 0.8, 14, 0x4a2a22, 0.2);
@@ -436,7 +438,7 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
 // ====================================================================== chambers
 
 /** Lamp posts standing round a chamber's floor, so no cavern is ever black. */
-function chamberLamps(d: Dresser, c: Chamber, n: number, frac = 0.55, radius = 19): void {
+export function chamberLamps(d: Dresser, c: Chamber, n: number, frac = 0.55, radius = 19): void {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + hash1(c.c[0] + i) * 0.6;
     const x = c.c[0] + Math.cos(a) * c.r[0] * frac;
@@ -461,16 +463,6 @@ export function buildWorkings(d: Dresser, keep: KeepOut[]): void {
   kinds(d);
   for (const g of GALLERIES) dressGallery(d, g);
   for (const s of SHAFTS) dressShaft(d, s, keep);
-  for (const c of CHAMBERS) {
-    if (c.id.startsWith('station')) continue;
-    if (c.silver) continue;
-    chamberLamps(d, c, Math.max(3, Math.round((c.r[0] + c.r[2]) / 9)));
-    // ore heaps along the walls
-    const n = Math.round((c.r[0] + c.r[2]) / 5);
-    for (let i = 0; i < n; i++) {
-      const a = hash1(c.c[0] * 3 + i * 7.7) * Math.PI * 2;
-      const f = 0.62 + 0.2 * hash1(i * 3.3 + c.c[2]);
-      d.put('ore_heap', c.c[0] + Math.cos(a) * c.r[0] * f, c.floorY - 0.05, c.c[2] + Math.sin(a) * c.r[2] * f, a, 0.8 + 0.7 * hash1(i * 9.1), 0.8 + 0.3 * hash1(i));
-    }
-  }
+  buildMinesNorth(d, keep);
+  buildMinesSouth(d, keep);
 }
