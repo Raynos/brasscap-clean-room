@@ -60,6 +60,8 @@ export const ROADS: Road[] = [
     ],
     width: 6,
   },
+  // the lane off the draw road into Hester Pruitt's yard
+  { id: 'pruitt_lane', pts: [[160, 60], [154.5, 63.5], [150, 69], [146.5, 71.5]], width: 3, wear: 0.6 },
   // the coach road: out of the foot of Main Street, past the livery corral and along the rim to the Coach Bridge
   {
     id: 'coach_road',
@@ -122,6 +124,9 @@ export const PADS_WORN: { x: number; z: number; r: number; wear: number }[] = [
   // the toll yard at the Coach Bridge, and the turning ground on the far side
   { x: 147, z: 126, r: 11, wear: 0.45 },
   { x: 93, z: 180, r: 9, wear: 0.4 },
+  // the Pruitt yard, and the firing line at her bottle fence
+  { x: 146.5, z: 69.5, r: 9, wear: 0.42 },
+  { x: 150, z: 80, r: 5.5, wear: 0.36 },
   // the Lazy K yard, and the ground round the Rim Race arch
   { x: 438, z: 244, r: 26, wear: 0.45 },
   { x: 412, z: 263, r: 9, wear: 0.4 },
