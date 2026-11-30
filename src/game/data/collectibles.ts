@@ -144,7 +144,7 @@ export const COLLECTIBLES: CollectSpot[] = [
     [150, 60, 120, S, 'The Hollow', 'mines'],
     [300, 60, 60, W, 'The Pump House', 'mines'],
     [360, 440, 40, N, 'The Deep Workings', 'mines'],
-    [400, 446, 8, E, 'The Mother Lode', 'mines'],
+    [390, 414, 6, E, 'The Mother Lode', 'mines'],
   ]),
   // ------------------------------------------------------------ dime novels (10)
   ...rows('novel', [

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { loadHeightField } from '../../world/heightfield.node';
+import { footingProblems } from '../../world/footing';
 import { POIS } from '../../world/pois';
 import { getDef, getLootTable } from './index';
 import { COLLECT_SETS, COLLECTIBLES, collectiblesOf, getCollectSet } from './collectibles';
@@ -60,6 +61,11 @@ describe('collectible sets: data', () => {
       const d = Math.min(...near.map((p) => Math.hypot(p.x - c.x, p.z - c.z)));
       expect(d, c.id).toBeLessThan(30);
     }
+  });
+
+  it('stands the mine placeholders on a mine floor, not in the rock (density field)', () => {
+    const bad = COLLECTIBLES.filter((c) => c.pending).flatMap((c) => footingProblems(c.x, c.y!, c.z).map((p) => `${c.id} (${c.x}, ${c.y}, ${c.z}): ${p}`));
+    expect(bad).toEqual([]);
   });
 });
 

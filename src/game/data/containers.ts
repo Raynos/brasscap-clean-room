@@ -106,8 +106,8 @@ export const CONTAINERS: ContainerDef[] = (
     // ---- the mines (placed when they are dug)
     ['candlewick_store', 'chest', '13-15', 'hollow', 140, 58, 120, S, { pending: 'mines' }],
     ['pump_house_payroll', 'strongbox', '13-15', 'consolidated', 300, 62, 60, E, { pending: 'mines' }],
-    ['underhalt_mailbag', 'saddlebag', '16-18', 'underhalt', 330, 470, 20, W, { pending: 'mines' }],
-    ['mother_lode_hoard', 'chest', '16-18', 'mother_lode', 400, 446, 8, N, { pending: 'mines', table: 'chest_rich' }],
+    ['underhalt_mailbag', 'saddlebag', '16-18', 'underhalt', 330, 470, 20.36, W, { pending: 'mines' }],
+    ['mother_lode_hoard', 'chest', '16-18', 'mother_lode', 386, 427, 6, N, { pending: 'mines', table: 'chest_rich' }],
   ] as Row[]
 ).map(row);
 
