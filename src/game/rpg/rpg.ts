@@ -178,8 +178,16 @@ export class Rpg implements System {
           },
         });
     const save = () => this.autosave?.request();
-    const evs: (keyof GameEvents)[] = ['quest:accepted', 'quest:objective', 'quest:completed', 'player:levelup', 'poi:discovered', 'item:equipped', 'travel:used'];
+    // every milestone asks for a save; Autosave debounces them into one write
+    const evs: (keyof GameEvents)[] = [
+      'quest:accepted', 'quest:objective', 'quest:completed', 'bounty:claimed', 'player:levelup',
+      'poi:discovered', 'item:equipped', 'travel:used', 'collectible:found', 'chest:opened',
+      'activity:finished', 'duel:finished', 'happening:ended', 'train:captured',
+    ];
     for (const ev of evs) bus.on(ev, save);
+    bus.on('enemy:killed', (e) => {
+      if (e.boss || e.elite) save();
+    });
     const flush = () => this.autosave?.flush(true);
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flush();
