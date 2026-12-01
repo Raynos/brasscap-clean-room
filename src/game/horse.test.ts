@@ -5,7 +5,6 @@ import {
   arc,
   arriveSpeed,
   gaitOf,
-  hoofStep,
   isWinded,
   jumpApex,
   jumpRange,
@@ -259,47 +258,6 @@ describe('calling and dismounting', () => {
     expect(a.vx * T).toBeCloseTo(1.5);
     expect(a.vz * T).toBeCloseTo(-0.4);
     expect(a.vy * T - 0.5 * g * T * T).toBeCloseTo(0.7);
-  });
-});
-
-describe('hoofbeats', () => {
-  const LEG = 1.0475;
-
-  function beats(speed: number, seconds: number): number[] {
-    let p = 0;
-    const out: number[] = [];
-    for (let t = 0; t < seconds; t += 1 / 120) {
-      const h = hoofStep(p, 1 / 120, speed, LEG);
-      p = h.phase;
-      for (let i = 0; i < 4; i++) if (h.struck & (1 << i)) out.push(i);
-    }
-    return out;
-  }
-
-  it('every hoof lands once a stride, faster as she goes faster', () => {
-    const walk = beats(HORSE.walk, 4);
-    const gallop = beats(HORSE.gallop, 4);
-    expect(gallop.length).toBeGreaterThan(walk.length);
-    for (let i = 0; i < 4; i++) {
-      const n = walk.filter((x) => x === i).length;
-      expect(Math.abs(n - walk.length / 4)).toBeLessThanOrEqual(1);
-    }
-  });
-
-  it('stands silent', () => {
-    expect(beats(0, 2)).toEqual([]);
-  });
-
-  it('a trot strikes in diagonal pairs', () => {
-    // near fore (0) with off hind (3), off fore (1) with near hind (2)
-    let p = 0;
-    let pairs = 0;
-    for (let t = 0; t < 3; t += 1 / 240) {
-      const h = hoofStep(p, 1 / 240, HORSE.trot * 0.8, LEG);
-      p = h.phase;
-      if ((h.struck & 9) === 9 || (h.struck & 6) === 6) pairs++;
-    }
-    expect(pairs).toBeGreaterThan(0);
   });
 });
 

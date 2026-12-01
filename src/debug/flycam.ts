@@ -3,7 +3,8 @@ import { Gfx } from '../render/gfx';
 import { createSky } from '../render/sky';
 import { Terrain, createFarGround } from '../world/terrain';
 import { APRON, ZONE } from '../world/layout';
-import { buildHumanoid } from '../chars/humanoid';
+import { B, buildHumanoid } from '../chars/humanoid';
+import { riderPost } from '../game/horse-logic';
 import { lookFor, lookForEnemy } from '../chars/looks';
 import { getEnemy } from '../game/data/enemies';
 import { HumanAnim, type Carry } from '../chars/humanAnim';
@@ -11,6 +12,7 @@ import { castsDynamic } from '../render/shadows';
 import { buildWeapon, stowOnBack } from '../chars/weapons';
 import type { WeaponClass } from '../game/defs';
 import { buildCreature, type Creature, type CreatureAct } from '../chars/creatures';
+import { STEED, Steed } from '../chars/steed';
 
 async function boot() {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -90,8 +92,12 @@ async function boot() {
   }
 
   // --- creature line-up: ?crit=coyote,cougar&cspeed=4&cact=bite&cat=0.4 (a creature key or an enemy id;
-  // turn, alt, scale and cspeed take lists like the people above; scale=def is the enemy's own size)
+  // turn, alt, scale and cspeed take lists like the people above; scale=def is the enemy's own size).
+  // cturn is a yaw rate, cair=1 puts them in the air. Horses also take cphase (pin the stride at 0..1, for
+  // strips of a gait), clook=yaw:pitch, cbrake=0..1, and ride=drifter (a look key, in the saddle; the people
+  // params carry, weapon, aim and pitch then dress and pose the rider).
   const crits: Creature[] = [];
+  const riders: { steed: Steed; h: ReturnType<typeof buildHumanoid>; anim: HumanAnim }[] = [];
   const crit = q.get('crit');
   if (crit) {
     const ks = crit.split(',');
@@ -111,10 +117,41 @@ async function boot() {
       const sc = per('scale', i, '1');
       c.root.scale.setScalar(sc === 'def' ? (foe?.scale ?? 1) : Number(sc));
       c.speed = Number(per('cspeed', i, '0'));
+      c.turn = Number(per('cturn', i, '0'));
+      c.airborne = per('cair', i, '0') === '1';
       c.sunk = 0;
       castsDynamic(c.root);
       gfx.scene.add(c.root);
       crits.push(c);
+      if (c instanceof Steed) {
+        const [ly, lp] = per('clook', i, '0:0').split(':').map(Number);
+        c.lookYaw = ly ?? 0;
+        c.lookPitch = lp ?? 0;
+        c.brake = Number(per('cbrake', i, '0'));
+        const who = per('ride', i, '-');
+        if (who !== '-' && c.seat) {
+          const h = buildHumanoid(lookFor(who), i + 1);
+          const anim = new HumanAnim(h);
+          anim.carry = per('carry', i, 'none') as Carry;
+          anim.aim = Number(per('aim', i, '0'));
+          anim.aimPitch = Number(q.get('pitch') ?? 0);
+          const wk = per('weapon', i, '-');
+          if (wk !== '-') {
+            const wm = buildWeapon(wk as WeaponClass);
+            h.sockets.handR.add(wm.mesh);
+            anim.weapon = wm;
+          }
+          const stow = per('stow', i, '-');
+          if (stow !== '-') stowOnBack(h, stow as WeaponClass);
+          anim.seated = 1;
+          anim.stirrup = new THREE.Vector3(...STEED.ankle);
+          anim.play('ride', { exclusive: false });
+          h.root.scale.setScalar(c.root.scale.x);
+          castsDynamic(h.root);
+          gfx.scene.add(h.root);
+          riders.push({ steed: c, h, anim });
+        }
+      }
     });
     state.y = terrain.heightAt(state.x, state.z) + Number(q.get('eye') ?? 1.5);
   }
@@ -149,10 +186,25 @@ async function boot() {
       if (l.clip) l.anim.scrub(l.clip, l.at);
       l.anim.update(dt);
     }
-    for (const c of crits) {
+    crits.forEach((c, i) => {
       if (cact && cactT === 0) c.act(cact, 0.5, 0.5);
+      const ph = per('cphase', i, '-');
+      if (ph !== '-' && c instanceof Steed) c.stride = Math.floor(c.stride) + Number(ph);
       // hold the one-shot at the asked-for moment
       c.update(cact && cactT + dt > cat ? 0.0001 : dt);
+    });
+    for (const rd of riders) {
+      // as the game seats the drifter: hips on the seat, square to the horse, posting with her stride
+      const { steed, h, anim } = rd;
+      steed.root.updateMatrixWorld(true);
+      steed.seat!.getWorldPosition(h.root.position);
+      h.root.position.y -= STEED.seatDrop * steed.root.scale.x;
+      h.root.rotation.y = steed.root.rotation.y;
+      anim.post = riderPost(steed.speed, (steed.stride - 0.22) * Math.PI * 2);
+      anim.reinGive = steed.reinGive;
+      anim.reins = 1;
+      anim.update(dt);
+      steed.reinTo(h.rig.bones[B.handL]!, h.root, anim.reinHold);
     }
     if (cact) cactT += dt;
     if (q.get('cdead') && dbg.frames === 2) for (const c of crits) c.die();

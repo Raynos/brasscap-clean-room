@@ -1,6 +1,5 @@
 // The horse's feel as plain numbers: gaits, momentum, turning, stamina,
-// jumping, the ground she will and won't take, the hoofbeat clock and the
-// rider's post. No three.js and no physics here, so all of it is tested
+// jumping, the ground she will and won't take, and the rider's post. No three.js and no physics here, so all of it is tested
 // (horse.test.ts); horse.ts does the world side.
 
 export const HORSE = {
@@ -259,42 +258,9 @@ export function spotsBehind(px: number, pz: number, camYaw: number, radii: reado
   return out;
 }
 
-// ------------------------------------------------------------------ hoofbeats
+// ------------------------------------------------------------------ the rider
 //
-// The same clock as the Quadruped's legs (chars/creatures.ts), so every
-// hoofbeat lands when a hoof does: a stride of `legLen * lerp(1.5, 3.4, run)`
-// metres, four legs offset from a trot (diagonal pairs) melting into a
-// gallop, and a hoof touching down as its phase crosses a quarter turn.
-
-/** How far into the run gait the legs are, 0..1 (as the Quadruped reckons it). */
-export function quadRun(speed: number, top = HORSE.gallop): number {
-  return smooth(top * 0.34, top * 0.8, speed);
-}
-
-export function legOffsets(run: number): [number, number, number, number] {
-  return [0, lerp(Math.PI, 0.7, run), lerp(Math.PI, Math.PI + 0.3, run), lerp(0, Math.PI + 1.0, run)];
-}
-
-/**
- * Advance the leg clock. Returns the new phase and a bit per hoof that hit
- * the ground this step (1 near fore, 2 off fore, 4 near hind, 8 off hind).
- * `seed` is the Quadruped's seed (its phase is offset by seed * 1.7).
- */
-export function hoofStep(phase: number, dt: number, speed: number, legLen: number, seed = 1): { phase: number; struck: number } {
-  const run = quadRun(speed);
-  const stride = legLen * lerp(1.5, 3.4, run);
-  const next = phase + (dt * speed * Math.PI * 2) / Math.max(0.3, stride);
-  if (speed < 0.05) return { phase: next, struck: 0 };
-  const offs = legOffsets(run);
-  const TAU = Math.PI * 2;
-  let struck = 0;
-  for (let i = 0; i < 4; i++) {
-    const a0 = phase + seed * 1.7 + offs[i]! - Math.PI / 2;
-    const a1 = next + seed * 1.7 + offs[i]! - Math.PI / 2;
-    if (Math.floor(a0 / TAU) !== Math.floor(a1 / TAU)) struck |= 1 << i;
-  }
-  return { phase: next, struck };
-}
+// (The stride itself, which hoof lands when, is the body's: chars/gait.ts.)
 
 /** The rider's rise out of the saddle (m): posting the trot, standing in the stirrups at a gallop. */
 export function riderPost(speed: number, phase: number): number {

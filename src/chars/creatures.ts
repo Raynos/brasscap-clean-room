@@ -1,173 +1,18 @@
-// Everything that isn't a person: coyotes, cougars, horses and cattle;
-// rattlers and the dust wyrms; vultures and bats; scorpions and the silver
-// crawlers of the deep mines. Each is one skinned mesh on a small skeleton
-// whose bones all rest unrotated (so a pose is plain pitch / yaw / roll in
-// model axes), animated in code. Creatures face +z, left is +x.
+// Everything that isn't a person: coyotes, cougars and cattle; rattlers and
+// the dust wyrms; scorpions and the silver crawlers of the deep mines.
+// (Horses are in steed.ts, vultures and bats in flyers.ts.) Each is one
+// skinned mesh on a small skeleton whose bones all rest unrotated (so a pose
+// is plain pitch / yaw / roll in model axes), animated in code. Creatures
+// face +z, left is +x.
 import * as THREE from 'three';
-import { makeLit } from '../render/lit';
 import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
-import { Rig, type BoneDef } from './rig';
+import { Base, hide, lerp, smooth, zloft } from './creature';
+import type { Creature } from './creature';
+import { Flyer } from './flyers';
+import type { BoneDef } from './rig';
+import { STEEDS, Steed } from './steed';
 
-export type CreatureAct = 'bite' | 'claw' | 'sting' | 'tail' | 'leap' | 'slam' | 'spit' | 'roar' | 'swoop' | 'rear';
-
-export interface Creature {
-  readonly root: THREE.Group;
-  readonly mesh: THREE.SkinnedMesh;
-  readonly material: THREE.ShaderMaterial;
-  readonly rig: Rig;
-  /** Unscaled hit capsule: feet at the root, this tall, this wide. */
-  readonly height: number;
-  readonly radius: number;
-  /** Where a rider sits (horses). */
-  readonly seat?: THREE.Object3D;
-  /** Horizontal speed, m/s (unscaled world speed). */
-  speed: number;
-  /** Yaw rate, rad/s: bodies bend and bank into turns. */
-  turn: number;
-  /** Off the ground (leaping, flying). */
-  airborne: boolean;
-  /** 0 above ground .. 1 fully under (wyrms). */
-  sunk: number;
-  /** Per-creature phase offset so packs don't move in step. */
-  seed: number;
-  dead: boolean;
-  /** Play a one-shot: anticipate for `windup`, strike, settle for `recover`. */
-  act(name: CreatureAct, windup: number, recover: number): void;
-  flinch(strength: number): void;
-  die(): void;
-  update(dt: number): void;
-  /** World position of the head / mouth. */
-  head(out: THREE.Vector3): THREE.Vector3;
-}
-
-const smooth = (a: number, b: number, x: number) => {
-  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
-const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
-
-/** Loft along z: rings are [z, y, halfWidth, halfHeight]. */
-function zloft(m: MeshBuilder, rings: { z: number; y: number; w: number; h: number; col: Col; skin: Skin; gloss?: number }[], sides = 6, phase = 0): void {
-  m.push().rotate(Math.PI / 2, 0, 0);
-  m.loft(
-    rings.map((r) => ({ p: [0, r.z, -r.y] as [number, number, number], rx: r.w, rz: r.h, col: r.col, skin: r.skin, gloss: r.gloss ?? 0 })),
-    sides,
-    true,
-    true,
-    phase,
-  );
-  m.pop();
-}
-
-/**
- * A hide along z: like zloft, but each ring carries three colours, the back, the
- * flank and the belly, so an animal is darker above and pale below without a
- * second piece. Rings run tail to head; the ends should be small (they are open).
- */
-function hide(m: MeshBuilder, rings: { z: number; y: number; w: number; h: number; col: Col; back?: Col; belly?: Col; skin: Skin; gloss?: number }[], sides = 8): void {
-  m.push().rotate(Math.PI / 2, 0, 0);
-  const rows = rings.map((r) => {
-    const row: { p: [number, number, number]; col: Col; gloss: number; skin: Skin }[] = [];
-    for (let i = 0; i < sides; i++) {
-      const a = ((i + 0.5) / sides) * Math.PI * 2;
-      const dn = Math.sin(a); // +1 is straight down
-      const col = dn > 0.6 ? (r.belly ?? r.col) : dn < -0.6 ? (r.back ?? r.col) : r.col;
-      row.push({ p: [Math.cos(a) * r.w, r.z, -r.y + dn * r.h], col, gloss: r.gloss ?? 0, skin: r.skin });
-    }
-    return row;
-  });
-  m.grid(rows, true, false);
-  m.pop();
-}
-
-abstract class Base implements Creature {
-  root = new THREE.Group();
-  mesh!: THREE.SkinnedMesh;
-  material!: THREE.ShaderMaterial;
-  rig!: Rig;
-  height = 1;
-  radius = 0.4;
-  seat?: THREE.Object3D;
-  speed = 0;
-  turn = 0;
-  airborne = false;
-  sunk = 0;
-  seed = 0;
-  dead = false;
-  protected t = 0;
-  protected phase = 0;
-  protected actName: CreatureAct | null = null;
-  protected actT = 0;
-  protected actWind = 0.4;
-  protected actRec = 0.4;
-  protected flinchV = 0;
-  protected flinchX = 0;
-  protected deadT = 0;
-  protected headBone = 0;
-  protected headOff = new THREE.Vector3();
-
-  protected finish(m: MeshBuilder, bones: BoneDef[], tint = 0.7): void {
-    this.rig = new Rig(bones);
-    this.material = makeLit({ wrap: 0.2, rim: 0.4, side: THREE.DoubleSide });
-    this.material.uniforms.uTint!.value.setScalar(tint);
-    this.mesh = new THREE.SkinnedMesh(m.geometry({ skinned: true }), this.material);
-    this.mesh.frustumCulled = false;
-    this.root.add(this.rig.root);
-    this.root.add(this.mesh);
-    this.mesh.bind(this.rig.skeleton);
-  }
-
-  act(name: CreatureAct, windup: number, recover: number): void {
-    this.actName = name;
-    this.actT = 0;
-    this.actWind = Math.max(0.05, windup);
-    this.actRec = Math.max(0.1, recover);
-  }
-
-  flinch(strength: number): void {
-    this.flinchV += 9 * strength;
-  }
-
-  die(): void {
-    this.dead = true;
-    this.deadT = 0;
-    this.actName = null;
-  }
-
-  head(out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(this.headOff).applyMatrix4(this.rig.bones[this.headBone]!.matrixWorld);
-  }
-
-  /** Anticipation `a` (0..1 through the windup) and strike `s` (snaps to 1, settles through the recover). */
-  protected curve(dt: number): { name: CreatureAct | null; a: number; s: number; u: number } {
-    if (!this.actName) return { name: null, a: 0, s: 0, u: 0 };
-    this.actT += dt;
-    const t = this.actT;
-    const name = this.actName;
-    if (t < this.actWind) {
-      const k = t / this.actWind;
-      return { name, a: k * k * (3 - 2 * k), s: 0, u: k * 0.5 };
-    }
-    const v = (t - this.actWind) / this.actRec;
-    if (v >= 1) {
-      this.actName = null;
-      return { name: null, a: 0, s: 0, u: 1 };
-    }
-    return { name, a: 0, s: Math.min(1, (t - this.actWind) / 0.06) * (1 - smooth(0.2, 1, v)), u: 0.5 + v * 0.5 };
-  }
-
-  protected common(dt: number): void {
-    this.t += dt;
-    // a kicked spring for flinches
-    this.flinchV += (-this.flinchX * 160 - this.flinchV * 14) * dt;
-    this.flinchX += this.flinchV * dt;
-    if (this.dead) this.deadT += dt;
-    const f = this.material.uniforms.uFlash!;
-    f.value = Math.max(0, f.value - dt * 7);
-  }
-
-  abstract update(dt: number): void;
-}
+export type { Creature, CreatureAct } from './creature';
 
 // ====================================================================== quadrupeds
 
@@ -184,13 +29,11 @@ export interface QuadSpec {
   head: number;
   headW: number;
   leg: number;
-  ear: 'point' | 'round' | 'horse' | 'horn';
-  tail: 'brush' | 'long' | 'horse' | 'cow';
+  ear: 'point' | 'round' | 'horn';
+  tail: 'brush' | 'long' | 'cow';
   col: Col;
   belly: Col;
   dark: Col;
-  mane?: Col;
-  saddle?: Col;
   /** White on the face. */
   blaze?: boolean;
   /** Darker fur along the spine. */
@@ -263,20 +106,10 @@ export class Quadruped extends Base {
     );
 
     // ---- neck and head
-    const nr = g * (s.ear === 'horse' ? 0.78 : 0.62);
+    const nr = g * 0.62;
     m.rod([neckBase[0], neckBase[1] - g * 0.35, neckBase[2] - g * 0.35], [headPos[0], headPos[1], headPos[2]], nr, Math.max(nr * 0.5, s.headW * 0.9), 6, s.col, 0, Q.neck);
-    if (s.mane !== undefined) {
-      const steps = 5;
-      for (let i = 0; i < steps; i++) {
-        const k = (i + 0.3) / steps;
-        const y = lerp(neckBase[1], headPos[1], k) + nr * 0.75 * neckDir[1] + 0.02;
-        const z = lerp(neckBase[2], headPos[2], k) - nr * 0.75 * neckDir[0];
-        m.box(0, y, z, 0.05, s.neck / steps + 0.07, 0.16, s.mane, 0, Q.neck);
-      }
-      m.box(0, headPos[1] + s.headW * 0.9, headPos[2] + 0.03, 0.06, 0.1, 0.16, s.mane, 0, Q.head); // forelock
-    }
     const hw = s.headW;
-    const droop = s.ear === 'horse' ? 0.55 : 0.18; // how far the nose hangs below the poll
+    const droop = 0.18; // how far the nose hangs below the poll
     const hx = headPos[2];
     const hy = headPos[1];
     // where the eyes sit: [x in head widths, y, z]
@@ -369,7 +202,6 @@ export class Quadruped extends Base {
         if (!torn) m.taper(ex, ey + tall * 0.38, ez + hw * 0.1, hw * 0.34 * E, tall * 0.7, hw * 0.1, 0.1, 0.5, mixCol(s.belly, 0xc98a6a, 0.4), 0, Q.head, sx * hw * 0.1 * E);
       }
       else if (s.ear === 'round') m.blob(ex, ey + hw * 0.12 * E, ez, hw * 0.32 * E, hw * 0.36 * E, hw * 0.14, 5, 2, s.dark, 0, Q.head);
-      else if (s.ear === 'horse') m.taper(ex * 0.8, ey + hw * 0.45, ez, hw * 0.4, hw * 0.9, hw * 0.2, 0.15, 0.6, s.col, 0, Q.head);
       else {
         // longhorn
         m.rod([sx * hw * 0.7, ey - hw * 0.1, ez], [sx * hw * 2.8, ey + hw * 0.3, ez + hw * 0.2], hw * 0.2, hw * 0.12, 5, 0xd9d0bb, 0.3, Q.head);
@@ -435,38 +267,9 @@ export class Quadruped extends Base {
       m.rod(tb, [0, tb[1] - 0.2, tb[2] - 0.24], g * 0.34, g * 0.27, 5, s.col, 0, Q.tail1);
       m.rod([0, tb[1] - 0.2, tb[2] - 0.24], [0, tb[1] - 0.36, tb[2] - 0.56], g * 0.27, g * 0.24, 5, s.col, 0, Q.tail2);
       m.rod([0, tb[1] - 0.36, tb[2] - 0.56], [0, tb[1] - 0.29, tb[2] - 0.84], g * 0.24, g * 0.17, 5, s.dark, 0, Q.tail2);
-    } else if (s.tail === 'horse') {
-      m.rod(tb, [0, tb[1] - 0.2, tb[2] - 0.16], 0.07, 0.1, 5, s.mane ?? s.dark, 0, Q.tail1);
-      m.rod([0, tb[1] - 0.2, tb[2] - 0.16], [0, tb[1] - 0.85, tb[2] - 0.22], 0.11, 0.03, 5, s.mane ?? s.dark, 0, Q.tail2);
     } else {
       m.rod(tb, [0, tb[1] - 0.35, tb[2] - 0.08], 0.035, 0.03, 4, s.col, 0, Q.tail1);
       m.rod([0, tb[1] - 0.35, tb[2] - 0.08], [0, tb[1] - 0.75, tb[2] - 0.1], 0.03, 0.06, 4, s.dark, 0, Q.tail2);
-    }
-
-    // ---- tack
-    if (s.saddle !== undefined) {
-      const sy = H + g * 0.92;
-      m.box(0, sy - 0.03, -0.02, g * 2.1, 0.05, 0.72, 0x8c3a2a, 0, Q.body); // blanket
-      m.box(0, sy - g * 0.5, -0.02, g * 2.08, g * 0.9, 0.7, 0x8c3a2a, 0, Q.body);
-      zloft(
-        m,
-        [
-          { z: -0.32, y: sy + 0.13, w: 0.17, h: 0.07, col: s.saddle, skin: Q.body },
-          { z: -0.22, y: sy + 0.05, w: 0.2, h: 0.06, col: s.saddle, skin: Q.body },
-          { z: 0.1, y: sy + 0.04, w: 0.17, h: 0.05, col: shade(s.saddle, 1.15), skin: Q.body },
-          { z: 0.24, y: sy + 0.1, w: 0.1, h: 0.07, col: s.saddle, skin: Q.body },
-        ],
-        6,
-      );
-      m.cyl(0, sy + 0.12, sy + 0.24, 0.24, 0.03, 0.045, 5, 0xc9973a, 0.8, Q.body); // horn
-      for (const sx of [-1, 1]) {
-        m.box(sx * (g + 0.02), sy - 0.3, 0.02, 0.03, 0.52, 0.09, shade(s.saddle, 0.8), 0, Q.body); // fender
-        m.box(sx * (g + 0.04), sy - 0.6, 0.04, 0.05, 0.1, 0.15, 0x6c747c, 0.7, Q.body); // stirrup
-        m.box(sx * (g + 0.01), sy - 0.12, -0.38, 0.12, 0.3, 0.34, shade(s.saddle, 0.7), 0, Q.body); // saddlebag
-      }
-      // bridle and reins
-      m.box(0, headPos[1] - s.head * droop * 0.55, headPos[2] + s.head * 0.55, hw * 1.5, 0.03, 0.03, 0x2a1c14, 0, Q.head);
-      for (const sx of [-1, 1]) m.rod([sx * hw * 0.5, headPos[1] - s.head * droop * 0.6, headPos[2] + s.head * 0.6], [sx * 0.12, sy + 0.2, 0.26], 0.012, 0.012, 3, 0x2a1c14, 0, [Q.head, Q.body, 0.5]);
     }
 
     const bones: BoneDef[] = [
@@ -490,11 +293,6 @@ export class Quadruped extends Base {
     this.radius = Math.max(g * 1.5, s.len * 0.42);
     this.headBone = Q.head;
     this.headOff.set(0, 0, s.head * 0.6);
-    if (s.saddle !== undefined) {
-      this.seat = new THREE.Object3D();
-      this.seat.position.set(0, g * 0.92 + 0.09, -0.06);
-      this.rig.bones[Q.body]!.add(this.seat);
-    }
   }
 
   update(dt: number): void {
@@ -548,9 +346,9 @@ export class Quadruped extends Base {
     R[Q.head * 3 + 1] = this.lookYaw * 0.5;
     // tail streams out behind at a run
     const wag = Math.sin(this.t * (2 + run * 9) + this.seed) * (0.14 + run * 0.1);
-    R[Q.tail1 * 3] = s.tail === 'horse' || s.tail === 'cow' ? -run * 0.9 : -0.2 - run * 0.5;
+    R[Q.tail1 * 3] = s.tail === 'cow' ? -run * 0.9 : -0.2 - run * 0.5;
     R[Q.tail1 * 3 + 1] = wag;
-    R[Q.tail2 * 3] = s.tail === 'horse' ? -run * 0.5 : -run * 0.3;
+    R[Q.tail2 * 3] = -run * 0.3;
     R[Q.tail2 * 3 + 1] = wag * 1.2;
 
     // ---- one-shots
@@ -619,11 +417,6 @@ export const QUADS: Record<string, QuadSpec> = {
   // a cougar: long, low and heavy in the shoulder, the head carried level, a tail as long as the body
   cougar: { len: 0.95, height: 0.72, girth: 0.17, neck: 0.18, neckUp: 0.14, head: 0.15, headW: 0.112, leg: 0.052, ear: 'round', earSize: 1.25, face: 'cat', tail: 'long', col: 0xa86c38, back: 0x7e4e28, belly: 0xead9b6, dark: 0x2e1c12, tuck: 0.4, run: 9 },
   painted_cougar: { len: 0.95, height: 0.72, girth: 0.17, neck: 0.18, neckUp: 0.14, head: 0.15, headW: 0.112, leg: 0.052, ear: 'round', earSize: 1.25, face: 'cat', tail: 'long', col: 0x2f2a2a, back: 0x161212, belly: 0x6a5850, dark: 0x0e0a0a, tuck: 0.4, eyes: [3.2, 2.4, 0.5], hackles: 0x8a2f28, run: 9 },
-  horse_bay: { len: 1.15, height: 1.52, girth: 0.35, neck: 0.66, neckUp: 0.55, head: 0.5, headW: 0.125, leg: 0.07, ear: 'horse', tail: 'horse', col: 0x6e4226, belly: 0x7a4c2e, dark: 0x1d1512, mane: 0x18120f, saddle: 0x5a3a22, blaze: true, run: 13 },
-  horse_palomino: { len: 1.15, height: 1.52, girth: 0.35, neck: 0.66, neckUp: 0.55, head: 0.5, headW: 0.125, leg: 0.07, ear: 'horse', tail: 'horse', col: 0xc9a05c, belly: 0xd4ae6c, dark: 0x8a6a3a, mane: 0xe9dcc0, saddle: 0x4a2a1a, run: 13 },
-  horse_black: { len: 1.15, height: 1.55, girth: 0.35, neck: 0.66, neckUp: 0.55, head: 0.5, headW: 0.125, leg: 0.07, ear: 'horse', tail: 'horse', col: 0x231c1a, belly: 0x2a2220, dark: 0x0e0b0a, mane: 0x0c0a09, saddle: 0x3a2618, run: 13 },
-  horse_grey: { len: 1.15, height: 1.5, girth: 0.35, neck: 0.66, neckUp: 0.55, head: 0.5, headW: 0.125, leg: 0.07, ear: 'horse', tail: 'horse', col: 0x9a958c, belly: 0xa8a39a, dark: 0x3a3836, mane: 0x4a4744, saddle: 0x5a3a22, blaze: true, run: 13 },
-  horse_wild: { len: 1.15, height: 1.5, girth: 0.35, neck: 0.66, neckUp: 0.55, head: 0.5, headW: 0.125, leg: 0.07, ear: 'horse', tail: 'horse', col: 0x8a5a34, belly: 0x94643c, dark: 0x2a1c14, mane: 0x2a1c14, run: 13 },
   longhorn: { len: 1.25, height: 1.3, girth: 0.34, neck: 0.36, neckUp: 0.12, head: 0.38, headW: 0.13, leg: 0.065, ear: 'horn', tail: 'cow', col: 0x8a4e2c, belly: 0xd8ccb4, dark: 0x3a2618, blaze: true, run: 7 },
   longhorn_pale: { len: 1.25, height: 1.3, girth: 0.34, neck: 0.36, neckUp: 0.12, head: 0.38, headW: 0.13, leg: 0.065, ear: 'horn', tail: 'cow', col: 0xcbbda0, belly: 0xe2d8c2, dark: 0x5a4632, run: 7 },
 };
@@ -959,184 +752,6 @@ export const WYRMS: Record<string, WyrmSpec> = {
   boss_silver_queen: { radius: 0.36, length: 3.6, col: 0x70788a, plate: 0xd0d8e6, maw: 0x2a1028, crystals: [2.0, 2.6, 3.6], gloss: 0.85, horns: 8, hornLen: 1.5, hornCol: [2.0, 2.6, 3.6], eyes: [2.6, 1.2, 3.6] },
 };
 
-// ====================================================================== flyers
-
-const F = { body: 0, head: 1, wl1: 2, wl2: 3, wr1: 4, wr2: 5, tail: 6 };
-
-export class Flyer extends Base {
-  constructor(
-    readonly kind: 'vulture' | 'bat',
-    col: Col,
-    seed = 1,
-    /** Rares: eyes that burn. */
-    eyes: Col | null = null,
-  ) {
-    super();
-    this.seed = seed;
-    const m = new MeshBuilder();
-    const bat = kind === 'bat';
-    const span = bat ? 0.55 : 1.15; // half span
-    const bl = bat ? 0.2 : 0.5;
-    const br = bat ? 0.07 : 0.15;
-    const dark = shade(col, 0.55);
-    zloft(
-      m,
-      [
-        { z: -bl * 0.55, y: 0, w: br * 0.4, h: br * 0.4, col: dark, skin: F.body },
-        { z: -bl * 0.1, y: 0, w: br, h: br * 0.9, col, skin: F.body },
-        { z: bl * 0.35, y: 0.01, w: br * 0.9, h: br * 0.85, col, skin: F.body },
-        { z: bl * 0.55, y: 0.03, w: br * 0.5, h: br * 0.5, col: bat ? col : 0xe8e0d0, skin: F.body },
-      ],
-      6,
-      0.5,
-    );
-    if (bat) {
-      m.blob(0, 0.04, bl * 0.62, br * 0.75, br * 0.7, br * 0.8, 5, 2, col, 0, F.head);
-      for (const sx of [-1, 1]) {
-        m.taper(sx * br * 0.5, br * 1.2, bl * 0.6, br * 0.6, br * 1.3, br * 0.15, 0.1, 0.5, dark, 0, F.head);
-        m.box(sx * br * 0.3, 0.05, bl * 0.62 + br * 0.7, eyes ? 0.02 : 0.012, eyes ? 0.02 : 0.012, 0.012, eyes ?? [3, 0.6, 0.3], 0, F.head);
-      }
-    } else {
-      // a bare red neck and a hooked beak
-      m.rod([0, 0.03, bl * 0.5], [0, 0.07, bl * 0.82], br * 0.3, br * 0.26, 5, 0xa0483a, 0, F.head);
-      m.blob(0, 0.08, bl * 0.9, br * 0.42, br * 0.4, br * 0.5, 5, 2, 0xa0483a, 0, F.head);
-      m.taper(0, 0.05, bl * 0.9 + br * 0.62, br * 0.24, br * 0.3, br * 0.6, 0.3, 0.2, 0xd8c690, 0.4, F.head);
-      for (const sx of [-1, 1]) m.box(sx * br * 0.36, 0.11, bl * 0.95, 0.012, eyes ? 0.03 : 0.022, eyes ? 0.03 : 0.022, eyes ?? 0x100c0a, eyes ? 0 : 0.9, F.head);
-      // ruff
-      m.cyl(0, 0, 0, 0, 0, 0, 3, col, 0, F.body);
-      m.blob(0, 0.03, bl * 0.5, br * 0.7, br * 0.6, br * 0.3, 6, 2, 0xe8e0d0, 0, F.body);
-    }
-    // wings: an inner and an outer panel each side, feathered trailing edge
-    for (const sx of [-1, 1]) {
-      const b1 = sx > 0 ? F.wl1 : F.wr1;
-      const b2 = sx > 0 ? F.wl2 : F.wr2;
-      const x0 = sx * br * 0.6;
-      const x1 = sx * span * 0.5;
-      const x2 = sx * span;
-      const chord = bat ? bl * 1.5 : bl * 0.95;
-      m.poly(
-        [
-          [x0, 0.02, bl * 0.3],
-          [x1, 0.03, bl * 0.42],
-          [x1, 0.02, bl * 0.42 - chord],
-          [x0, 0.01, bl * 0.3 - chord * 0.8],
-        ],
-        col,
-        0,
-        b1,
-        true,
-      );
-      m.poly(
-        [
-          [x1, 0.03, bl * 0.42],
-          [x2, 0.03, bl * 0.2],
-          [x2 * 0.96, 0.02, bl * 0.2 - chord * 0.5],
-          [x1, 0.02, bl * 0.42 - chord],
-        ],
-        dark,
-        0,
-        b2,
-        true,
-      );
-      if (bat) {
-        m.rod([x0, 0.03, bl * 0.3], [x1, 0.04, bl * 0.42], 0.012, 0.01, 3, dark, 0, b1);
-        m.rod([x1, 0.04, bl * 0.42], [x2, 0.04, bl * 0.2], 0.01, 0.004, 3, dark, 0, b2);
-      } else {
-        // primaries: fingers at the tip
-        for (let i = 0; i < 4; i++) {
-          m.poly(
-            [
-              [x2 * (0.8 + i * 0.05), 0.03, bl * 0.25 - i * 0.07],
-              [x2 * (1.12 - i * 0.02), 0.03, bl * 0.1 - i * 0.14],
-              [x2 * (0.82 + i * 0.04), 0.02, bl * 0.12 - i * 0.1],
-            ],
-            shade(col, 0.4),
-            0,
-            b2,
-            true,
-          );
-        }
-      }
-    }
-    if (!bat) {
-      m.poly(
-        [
-          [-br * 0.3, 0, -bl * 0.5],
-          [br * 0.3, 0, -bl * 0.5],
-          [br * 0.9, 0, -bl * 1.0],
-          [-br * 0.9, 0, -bl * 1.0],
-        ],
-        dark,
-        0,
-        F.tail,
-        true,
-      );
-    }
-    const bones: BoneDef[] = [
-      { name: 'body', parent: -1, pos: [0, 0, 0] },
-      { name: 'head', parent: 0, pos: [0, 0.03, bl * 0.5] },
-      { name: 'wl1', parent: 0, pos: [br * 0.6, 0.02, 0] },
-      { name: 'wl2', parent: F.wl1, pos: [span * 0.5 - br * 0.6, 0, 0] },
-      { name: 'wr1', parent: 0, pos: [-br * 0.6, 0.02, 0] },
-      { name: 'wr2', parent: F.wr1, pos: [-(span * 0.5 - br * 0.6), 0, 0] },
-      { name: 'tail', parent: 0, pos: [0, 0, -bl * 0.5] },
-    ];
-    this.finish(m, bones, 0.7);
-    this.height = bat ? 0.4 : 0.7;
-    this.radius = bat ? 0.4 : 0.6;
-    this.headBone = F.head;
-    this.headOff.set(0, 0.05, bl * 0.4);
-  }
-
-  update(dt: number): void {
-    this.common(dt);
-    const r = this.rig;
-    const R = r.rot;
-    const O = r.off;
-    r.clear();
-    const bat = this.kind === 'bat';
-    const c = this.curve(dt);
-    const glide = bat ? 0 : smooth(4, 9, this.speed) * (c.name ? 0 : 1);
-    const rate = bat ? 17 : lerp(7.5, 2.2, glide);
-    this.phase += dt * rate;
-    const a = this.phase + this.seed * 2.3;
-    const amp = bat ? 0.95 : lerp(0.75, 0.14, glide);
-    const flap = Math.sin(a) * amp + (bat ? 0 : 0.12);
-    const tip = Math.sin(a - 0.9) * amp * 0.9;
-    // +z roll raises the left side
-    R[F.wl1 * 3 + 2] = flap;
-    R[F.wl2 * 3 + 2] = tip;
-    R[F.wr1 * 3 + 2] = -flap;
-    R[F.wr2 * 3 + 2] = -tip;
-    O[F.body * 3 + 1] = -Math.sin(a) * (bat ? 0.05 : 0.07 * (1 - glide));
-    R[F.body * 3 + 2] = THREE.MathUtils.clamp(-this.turn * 0.35, -0.7, 0.7);
-    R[F.body * 3] = 0.08;
-    R[F.head * 3] = 0.3;
-    R[F.tail * 3] = Math.sin(a + 1) * 0.1;
-    if (c.name === 'swoop' || c.name === 'bite' || c.name === 'claw') {
-      // fold and dive, then flare
-      const fold = c.a;
-      R[F.body * 3] += fold * 0.7 - c.s * 0.6;
-      R[F.wl1 * 3 + 2] = lerp(R[F.wl1 * 3 + 2]!, 0.5, fold);
-      R[F.wr1 * 3 + 2] = lerp(R[F.wr1 * 3 + 2]!, -0.5, fold);
-      R[F.wl2 * 3 + 2] = lerp(R[F.wl2 * 3 + 2]!, -1.3, fold);
-      R[F.wr2 * 3 + 2] = lerp(R[F.wr2 * 3 + 2]!, 1.3, fold);
-      R[F.head * 3] += fold * 0.3;
-    }
-    R[F.body * 3] += this.flinchX * 1.2;
-    R[F.body * 3 + 2] += this.flinchX * 0.9;
-    if (this.dead) {
-      const k = smooth(0, 0.3, this.deadT);
-      R[F.wl1 * 3 + 2] = lerp(R[F.wl1 * 3 + 2]!, 1.2, k);
-      R[F.wr1 * 3 + 2] = lerp(R[F.wr1 * 3 + 2]!, -0.4, k);
-      R[F.wl2 * 3 + 2] = k * -0.9;
-      R[F.wr2 * 3 + 2] = k * 0.5;
-      R[F.body * 3 + 2] = this.deadT * 5 * (1 - smooth(0.6, 1.4, this.deadT));
-    }
-    r.apply();
-  }
-}
-
 // ====================================================================== crawlers
 
 export interface CrawlerSpec {
@@ -1308,6 +923,7 @@ export const CRAWLERS: Record<string, CrawlerSpec> = {
 
 /** Build the body for an enemy look key (non-humanoid). Returns null if the key is not a creature. */
 export function buildCreature(look: string, seed = 1): Creature | null {
+  if (STEEDS[look]) return new Steed(STEEDS[look]!, seed);
   if (QUADS[look]) return new Quadruped(QUADS[look]!, seed);
   if (look === 'rattler') return new Snake(2.0, 0x94783e, seed);
   if (look === 'diamondback_king') return new Snake(2.3, 0x8a6a3a, seed, 0x2a1c12);

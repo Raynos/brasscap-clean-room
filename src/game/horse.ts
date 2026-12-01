@@ -11,7 +11,8 @@
 // on it: grounded, no fall, no landings, exactly where the seat is.
 import * as THREE from 'three';
 import { audio } from '../audio';
-import { QUADS, Quadruped } from '../chars/creatures';
+import { B } from '../chars/humanoid';
+import { STEED, STEEDS, Steed } from '../chars/steed';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUPS_PLATFORM, GROUPS_PLAYER, QUERY_WORLD_ONLY, RAPIER } from '../physics/physics';
@@ -25,7 +26,6 @@ import {
   arriveSpeed,
   clamp,
   gaitOf,
-  hoofStep,
   isWinded,
   jumpVelocity,
   lerp,
@@ -47,22 +47,17 @@ import {
 } from './horse-logic';
 import { MOVE } from './player';
 
-const SPEC = QUADS.horse_bay!;
-/** Hip to hoof, as the Quadruped builds the legs (its stride is scaled from this). */
-const LEG_LEN = SPEC.height - SPEC.girth - SPEC.girth * 0.35;
 /** Hooves in model space (x left, z forward): near fore, off fore, near hind, off hind. */
-const HOOVES: [number, number][] = [
-  [SPEC.girth * 0.62, SPEC.len * 0.46],
-  [-SPEC.girth * 0.62, SPEC.len * 0.46],
-  [SPEC.girth * 0.62, -SPEC.len * 0.475],
-  [-SPEC.girth * 0.62, -SPEC.len * 0.475],
-];
+const HOOVES = STEED.hooves;
 
 const RADIUS = 0.5;
 const HALF = 0.55;
 const CENTER = RADIUS + HALF;
 /** The seated drifter's feet hang this far under the seat (as the enemy riders sit). */
-const SEAT_DROP = 0.92;
+const SEAT_DROP = STEED.seatDrop;
+const ANKLE = new THREE.Vector3(...STEED.ankle);
+/** Reined in from at least this fast (m/s), the stop ends in a half rear. */
+const HARD_STOP = 9.5;
 const FLOOR_HALF = 0.06;
 const MOUNT_REACH = 2.8;
 /** The mount button reaches further than the prompt: a run and a vault (she stops short at 3 m when called). */
@@ -90,8 +85,8 @@ const _down = new THREE.Vector3(0, -1, 0);
 const _t3 = { x: 0, y: 0, z: 0 };
 
 export class Horse implements System {
-  /** The animal: a saddled Quadruped (its `seat` is where the drifter sits). */
-  readonly body: Quadruped;
+  /** The animal, saddled (its `seat` is where the drifter sits). */
+  readonly body: Steed;
   /** Hooves (ground under her), world. */
   readonly pos = new THREE.Vector3();
   /** Horizontal velocity, m/s. */
@@ -124,7 +119,6 @@ export class Horse implements System {
   private sinceGround = 0;
   private moved = 0;
   private pitch = 0;
-  private legPhase = 0;
   private skidding = false;
   private refused = false;
   private jumpQueued = 0;
@@ -144,6 +138,7 @@ export class Horse implements System {
   private depth = 0;
   private envT = 0;
   private skidFx = 0;
+  private skidFrom = 0;
   private splashT = 0;
   private callCd = 0;
   private voiceCd = 0;
@@ -165,7 +160,7 @@ export class Horse implements System {
   constructor(g: Game) {
     this.g = g;
     this.cheat = new URLSearchParams(location.search).has('horse');
-    this.body = new Quadruped(SPEC, 1);
+    this.body = new Steed(STEEDS.horse_bay!, 1);
     this.body.root.rotation.order = 'YXZ';
     this.body.root.visible = false;
     castsDynamic(this.body.root);
@@ -462,10 +457,15 @@ export class Horse implements System {
     this.floor.setTranslation(_t3);
     this.carried.copy(pl.pos);
     a.seated = 1;
-    a.post = riderPost(this.body.speed, this.legPhase + 1.7);
+    a.stirrup = ANKLE;
+    a.reins = 1;
+    a.reinGive = this.body.reinGive;
+    // up with the bounce of the trot, down on the next beat
+    a.post = riderPost(this.body.speed, (this.body.stride - 0.22) * Math.PI * 2);
     // the player's own update eases bank toward zero before it is drawn; aim a little high
     a.bank = clamp(-this.yawRate * this.speed * 0.012, -0.3, 0.3) / 0.87;
     if (!a.isPlaying('ride')) a.play('ride', { exclusive: false });
+    this.body.reinTo(pl.human.rig.bones[B.handL]!, root, a.reinHold);
   }
 
   /** The camera drifts in behind her when the look stick is left alone; the lens opens at a gallop. */
@@ -500,6 +500,7 @@ export class Horse implements System {
     this.hudUsed = -1;
     this.body.root.updateMatrixWorld(true);
     this.seatRider(0);
+    this.body.load(1);
     bus.emit('mount:changed', { mounted: true });
     if (this.hurry) this.rear();
     else this.voice('snort', 0.6);
@@ -514,7 +515,10 @@ export class Horse implements System {
     this.floor.setEnabled(false);
     a.seated = 0;
     a.post = 0;
+    a.reins = 0;
+    a.stirrup = null;
     a.stop('ride');
+    this.body.load(-0.7);
     if (pl.mode === 'ride') pl.mode = 'move';
     g.cam.boom = this.boomWas;
     this.twist = 0;
@@ -574,6 +578,7 @@ export class Horse implements System {
         break;
       }
       case 'come': {
+        this.body.alert = 1;
         this.look(0, 0, dt);
         const want = arriveSpeed(dist, STOP_SHORT);
         const dYaw = dist > STOP_SHORT ? wrap(Math.atan2(dx, dz) - this.yaw) : 0;
@@ -619,6 +624,7 @@ export class Horse implements System {
 
   /** Standing about: an eye on the drifter when close, grazing when not. */
   private idle(dt: number, dist: number, dx: number, dz: number): void {
+    this.body.alert = dist < 12 ? 0.7 : 0;
     if (dist < 12) {
       this.look(clamp(wrap(Math.atan2(dx, dz) - this.yaw), -1, 1), 0, dt);
       this.grazing = false;
@@ -823,7 +829,12 @@ export class Horse implements System {
     if (this.grounded) {
       const cap = want * slopeScale(rise) * wadeScale(this.depth) * turnCap(this.speed, this.yawRate);
       const r = approach(this.speed, cap, dt, this.skidding, refuse);
-      if (r.skid && !this.skidding && ridden) this.g.cam.shake(0.12);
+      if (r.skid && !this.skidding) {
+        this.skidFrom = this.speed;
+        if (ridden) this.g.cam.shake(0.12);
+      }
+      // hauled up from a flat run she comes off the slide onto her hocks: a half rear, and the drifter keeps the reins
+      if (!r.skid && this.skidding && ridden && this.skidFrom > HARD_STOP && r.speed < 2.5 && want < 0.3 && this.holdT <= 0) this.halfRear();
       this.skidding = r.skid;
       this.speed = r.speed;
     }
@@ -903,6 +914,7 @@ export class Horse implements System {
       if (impact > 7) g.vfx.ring(this.pos, 0.3, 2.6, 0.4, [1.6, 1.1, 0.7]);
     }
     this.speed *= impact > 12 ? 0.75 : 0.93;
+    this.body.load(Math.min(1.6, impact / 9));
     if (ridden) {
       g.cam.land(impact * 0.7);
       if (impact > 12) g.cam.shake(0.25);
@@ -920,6 +932,7 @@ export class Horse implements System {
 
   /** Up on the hind legs, forefeet pawing, a scream: called in a hurry, or spooked at an edge. */
   private rear(): void {
+    this.body.rearHeight = 1;
     this.body.act('rear', 0.28, 0.75);
     this.holdT = 1.0;
     this.speed = Math.min(this.speed, 2);
@@ -927,9 +940,17 @@ export class Horse implements System {
     if (this.mounted) this.g.cam.shake(0.18);
   }
 
+  /** The end of a hard stop: the forehand comes up off the slide and down again. It does not hold her. */
+  private halfRear(): void {
+    this.body.rearHeight = 0.5;
+    this.body.act('rear', 0.2, 0.5);
+    this.voice('whinny', 0.45);
+  }
+
   private voice(name: 'whinny' | 'snort', vol: number): void {
     if (this.voiceCd > 0 && name === 'snort') return;
     this.voiceCd = 1.5;
+    if (name === 'snort') this.body.snort();
     this.g.sound.cue(name, this.body.head(_w), vol);
   }
 
@@ -937,14 +958,15 @@ export class Horse implements System {
   private pose(dt: number, rise: number): void {
     const b = this.body;
     const root = b.root;
-    let want = this.grounded ? Math.atan(clamp(rise, -0.8, 0.8)) * 0.7 : clamp(this.vy * 0.03, -0.3, 0.3);
-    if (this.skidding) want += 0.12;
+    const want = this.grounded ? Math.atan(clamp(rise, -0.8, 0.8)) * 0.7 : clamp(this.vy * 0.03, -0.3, 0.3);
     this.pitch += (want - this.pitch) * (1 - Math.exp(-dt * 8));
     root.position.copy(this.pos);
     root.rotation.set(-this.pitch, this.yaw, 0);
     b.speed = this.grounded ? Math.min(this.moved, this.speed + 1) : this.speed;
     b.turn = this.yawRate;
     b.airborne = !this.grounded && this.sinceGround > 0.06;
+    // reined in hard she sits back on her hocks and slides
+    b.brake = this.skidding && this.grounded ? 1 : 0;
     b.update(dt);
     root.updateMatrixWorld(true);
     if (dt > 0) this.beats(dt);
@@ -954,14 +976,16 @@ export class Horse implements System {
   private beats(dt: number): void {
     const g = this.g;
     const sp = this.body.speed;
-    const h = hoofStep(this.legPhase, dt, sp, LEG_LEN, this.body.seed);
-    this.legPhase = h.phase;
-    if (this.grounded && h.struck) {
+    // the body keeps the stride and says which hooves came down (the forefeet too, out of a rear)
+    const struck = this.body.struck;
+    if (this.body.snorted && !this.mounted) this.g.sound.cue('snort', this.body.head(_w), 0.35);
+    if (this.grounded && struck) {
       const gait = gaitOf(sp);
-      const vol = gait === 'gallop' ? 1 : gait === 'canter' ? 0.8 : gait === 'trot' ? 0.6 : 0.4;
-      const dust = gait === 'gallop' ? 0.34 : gait === 'canter' ? 0.22 : gait === 'trot' ? 0.1 : 0;
+      const stamp = gait === 'stand';
+      const vol = gait === 'gallop' ? 1 : gait === 'canter' ? 0.8 : gait === 'trot' ? 0.6 : stamp ? 0.9 : 0.4;
+      const dust = gait === 'gallop' ? 0.34 : gait === 'canter' ? 0.22 : gait === 'trot' ? 0.1 : stamp ? 0.5 : 0;
       for (let i = 0; i < 4; i++) {
-        if (!(h.struck & (1 << i))) continue;
+        if (!(struck & (1 << i))) continue;
         this.hoof(i, vol, i < 2 ? 1.04 : 0.93);
         this.hoofAt(i, _v);
         if (this.depth > 0.12) {

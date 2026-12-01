@@ -1,13 +1,15 @@
 // One face for every kind of enemy body, so the mob runtime never cares
 // whether it is driving a tin-plated outlaw, a coyote or a wyrm.
 import * as THREE from 'three';
-import { buildCreature, QUADS, Quadruped, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
+import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
 import { HumanAnim, clipDuration, type Carry } from '../../chars/humanAnim';
-import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
+import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { lookForEnemy } from '../../chars/looks';
+import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { buildWeapon, type WeaponModel } from '../../chars/weapons';
 import { castsDynamic } from '../../render/shadows';
 import type { EnemyDef, WeaponClass } from '../defs';
+import { riderPost } from '../horse-logic';
 import type { Attack } from './types';
 
 export interface Body {
@@ -60,6 +62,7 @@ export class HumanBody implements Body {
   readonly weapon: WeaponModel | null;
   private swing = 0;
   private aimAmt = 0;
+  private flinchAt = -1;
 
   constructor(def: EnemyDef, seed: number) {
     const look = lookForEnemy(def);
@@ -119,7 +122,14 @@ export class HumanBody implements Body {
   setSunk(): void {}
 
   flinch(strength: number): void {
-    if (strength > 0.25) this.anim.play('flinch', { speed: 1.1 });
+    // a graze turns a shoulder, a square hit throws him back; and a man already reeling is not thrown
+    // again from the top (a crowd under one blast would otherwise all snap to the same pose, in step)
+    const now = this.anim.clock;
+    if (strength > 0.25 && now - this.flinchAt > 0.16) {
+      this.flinchAt = now;
+      const vary = 0.85 + ((this.anim.seed * 7.31) % 1) * 0.3;
+      this.anim.play('flinch', { speed: 1.05 * vary, gain: Math.min(1, (0.3 + strength * 0.7) * vary) });
+    }
     this.human.material.uniforms.uFlash!.value = Math.min(0.85, 0.35 + strength) * flashFor(this.height);
   }
 
@@ -256,21 +266,23 @@ export class RiderBody implements Body {
   readonly radius: number;
   readonly materials: THREE.ShaderMaterial[];
   readonly armored: boolean;
-  readonly horse: Quadruped;
+  readonly horse: Steed;
   readonly man: HumanBody;
   /** Roped off: the man is on the ground, the horse is its own. */
   private thrown = false;
 
   constructor(def: EnemyDef, seed: number) {
     const coats = ['horse_bay', 'horse_black', 'horse_grey', 'horse_palomino'];
-    this.horse = new Quadruped(QUADS[coats[seed % coats.length]!]!, seed);
+    this.horse = new Steed(STEEDS[coats[seed % coats.length]!]!, seed);
     this.man = new HumanBody({ ...def, scale: 1 }, seed);
     this.root = this.horse.root;
     this.horse.seat!.add(this.man.root);
     // sit the hips on the saddle
-    this.man.root.position.set(0, -0.92, 0);
+    this.man.root.position.set(0, -STEED.seatDrop, 0);
     this.man.anim.play('ride');
     this.man.anim.grounded = true;
+    this.man.anim.seated = 1;
+    this.man.anim.stirrup = new THREE.Vector3(...STEED.ankle);
     this.root.scale.setScalar(def.scale);
     this.height = 2.5 * def.scale;
     this.radius = 0.75 * def.scale;
@@ -336,9 +348,19 @@ export class RiderBody implements Body {
   }
 
   update(dt: number): void {
-    this.horse.update(dt);
-    if (!this.thrown && !this.man.anim.isPlaying('ride') && !this.horse.dead) this.man.anim.play('ride', { exclusive: false });
+    const horse = this.horse;
+    const a = this.man.anim;
+    horse.update(dt);
+    const riding = !this.thrown && !horse.dead;
+    if (riding && !a.isPlaying('ride')) a.play('ride', { exclusive: false });
+    // he rides as the drifter does: posting, leaning with her, a hand on the reins when it is not on the gun
+    a.seated = riding ? 1 : 0;
+    a.reins = riding ? 1 : 0;
+    a.reinGive = horse.reinGive;
+    a.post = riding ? riderPost(horse.speed, (horse.stride - 0.22) * Math.PI * 2) : 0;
+    a.bank = riding ? THREE.MathUtils.clamp(-horse.turn * horse.speed * 0.012, -0.3, 0.3) : 0;
     this.man.update(dt);
+    if (riding) horse.reinTo(this.man.human.rig.bones[B.handL]!, this.man.root, a.reinHold);
   }
 
   head(out: THREE.Vector3): THREE.Vector3 {

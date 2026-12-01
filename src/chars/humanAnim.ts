@@ -537,6 +537,8 @@ interface Playing {
   fired: number; // index of next event
   onEvent?: (name: string) => void;
   mirror: boolean;
+  /** How far the body goes into the clip, 0..1 (a glancing hit flinches less than a square one). */
+  gain: number;
 }
 
 const TAU = Math.PI * 2;
@@ -580,11 +582,26 @@ export class HumanAnim {
   seated = 0;
   /** Metres the seat rises out of the saddle (posting the trot, up in the stirrups at a gallop). */
   post = 0;
+  /**
+   * Where the near stirrup holds the ankle, in the rider's own space (the off one is mirrored). Set on a
+   * horse: the boots then stay in the stirrups whatever the seat does; without it the legs keep the clip.
+   */
+  stirrup: THREE.Vector3 | null = null;
+  /** 0..1: the left hand has the reins, over the horn (given up while both hands are on a long gun). */
+  reins = 0;
+  /** Metres the rein hand goes forward with the horse's head (+) or is drawn back (-). */
+  reinGive = 0;
+  /** How firmly the hand has the reins right now, 0..1 (read by whoever draws them). */
+  reinHold = 0;
   /** Phase of the stride, 0..1. `stepped` fires once per footfall. */
   phase = 0;
   stepped: 0 | 1 | 2 = 0;
 
   private t = 0;
+  /** Seconds this body has been animated. */
+  get clock(): number {
+    return this.t;
+  }
   private playing: Playing[] = [];
   private air = 0;
   private moveBlend = 0;
@@ -596,6 +613,8 @@ export class HumanAnim {
   /** The two panels of a duster's tail, and how far their lower halves trail. */
   private tails = [new Spring(30, 4.4, 0.1, 1.25), new Spring(30, 4.4, 0.1, 1.25)];
   private tailLag = [0, 0];
+  private tumble = 0;
+  private tumbleKick = false;
   private scarf = new Spring(44, 5, 0.15, 1.4);
   /** How fast the body is turning, rad/s (smoothed): cloth swings wide of a turn. */
   private yawRate = 0;
@@ -619,7 +638,7 @@ export class HumanAnim {
   }
 
   /** Start a clip. Returns its duration in seconds (at the given speed). */
-  play(name: string, opts: { speed?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean } = {}): number {
+  play(name: string, opts: { speed?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
     // reactions come from either side, turn about
@@ -629,7 +648,7 @@ export class HumanAnim {
       // new full-body / upper-body action replaces older one-shots
       for (const p of this.playing) if (!p.clip.def.loop || p.name === name) p.done = true;
     }
-    this.playing.push({ clip, name, time: 0, speed: opts.speed ?? 1, weight: 0, done: false, fired: 0, onEvent: opts.onEvent, mirror });
+    this.playing.push({ clip, name, time: 0, speed: opts.speed ?? 1, weight: 0, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1 });
     return clip.def.dur / (opts.speed ?? 1);
   }
 
@@ -946,7 +965,7 @@ export class HumanAnim {
       const def = p.clip.def;
       let u = p.time / def.dur;
       u = def.loop ? u % 1 : Math.min(u, 1);
-      const w = p.weight * p.weight * (3 - 2 * p.weight);
+      const w = p.weight * p.weight * (3 - 2 * p.weight) * p.gain;
       sample(p.clip, u, rot, off, w, !!def.upper && mv > 0.3, p.mirror);
       // the turn is over while there is still clip left to plant the feet and rise in
       if (def.flip) this.flipAngle += def.flip * TAU * easeInOut(sat((u - 0.03) / 0.77)) * (p.done ? 0 : 1);
@@ -1009,6 +1028,17 @@ export class HumanAnim {
         if (i === 2) rot[bones[i]! * 3] += Math.min(0, rot[B.thighR * 3]!) * 0.55;
       }
     }
+    // how hard the body is going over (a roll), 0..1, and the moment it stops
+    const flipping = this.flipAngle > 0.05 && this.flipAngle < TAU - 0.05 ? 1 : 0;
+    const wasTumbling = this.tumble;
+    this.tumble += (flipping - this.tumble) * (1 - Math.exp(-dt * (flipping ? 22 : 9)));
+    const tumble = this.tumble;
+    if (!flipping && wasTumbling > 0.6 && this.tumbleKick) {
+      this.tumbleKick = false;
+      for (const s of this.tails) s.kick(9, 0);
+      this.scarf.kick(7, 0);
+    }
+    if (flipping) this.tumbleKick = true;
     if (parts.tails) {
       // a breath of wind when standing, so the coat is never dead still
       const gust = 0.5 * Math.sin(t * 0.7) + 0.5 * Math.sin(t * 1.93 + 1.3);
@@ -1023,17 +1053,25 @@ export class HumanAnim {
         s.update(dt, this.wp, yaw, 0);
         const flap = mv * (0.35 + run) * (0.09 * Math.sin(ph * 2 + side * 1.1) + 0.05 * Math.sin(t * 11.3 + i * 2.4));
         // streams behind with speed, is carried back by its own leg, and hangs plumb when the body leans
-        let ax = s.ax + flap + Math.max(0, thigh) * 0.55 + 0.03 + gust * 0.03 * (1 - mv) - hipLean * 0.8 + this.seated * 0.5;
+        let ax = s.ax + flap + Math.max(0, thigh) * 0.55 + 0.03 + gust * 0.03 * (1 - mv) - hipLean * 0.8;
         ax = THREE.MathUtils.clamp(ax, -0.22, 1.4);
+        // in the saddle the tails go back over the cantle and lie on the horse's rump, lifting as she runs
+        const sat1 = this.seated;
+        if (sat1 > 0.001) ax = lerp(ax, 1.9 + THREE.MathUtils.clamp(s.ax * 0.35, -0.05, 0.5) + gust * 0.02 + this.post * 1.5, sat1);
+        // going over in a roll the coat is not a board on the hips: it wraps under the tucked legs, each
+        // tail to its own side, and is let go as the body comes up (the spring throws it out behind)
+        if (tumble > 0.001) ax = lerp(ax, THREE.MathUtils.clamp(thigh * 0.62 + 0.25, -1.15, 0.3) + 0.12 * Math.sin(t * 23 + i * 2), tumble);
         // the split opens as the tails lift, and they swing wide of a turn
-        const open = 0.03 + Math.abs(s.ax) * 0.3 + Math.max(0, flap) * 0.5 + Math.abs(swing) * 0.03 + this.seated * 0.32 + Math.max(0, -thigh) * 0.08;
+        const open = 0.03 + Math.abs(s.ax) * 0.3 * (1 - sat1) + Math.max(0, flap) * 0.5 + Math.abs(swing) * 0.03 + sat1 * 0.16 + Math.max(0, -thigh) * 0.08 * (1 - sat1) + tumble * 0.34;
         const az = s.az - swing * 0.035 + side * open;
         rot[b1 * 3] = ax;
         rot[b1 * 3 + 2] = az;
         // the lower half trails the upper: a soft whip
         const lag = (this.tailLag[i] = this.tailLag[i]! + (ax - this.tailLag[i]!) * (1 - Math.exp(-dt * 7)));
-        rot[b2 * 3] = THREE.MathUtils.clamp((lag - ax) * 0.9 + s.ax * 0.22 + mv * (0.3 + run) * 0.08 * Math.sin(ph * 2 + side * 1.1 - 1.3), -0.7, 0.9);
-        rot[b2 * 3 + 2] = side * open * 0.5 - swing * 0.02;
+        rot[b2 * 3] = THREE.MathUtils.clamp((lag - ax) * 0.9 + s.ax * 0.22 + mv * (0.3 + run) * 0.08 * Math.sin(ph * 2 + side * 1.1 - 1.3) + tumble * 0.55, -0.7, 0.9);
+        // (seated: the lower half breaks over the bedroll and follows the slope of her croup)
+        if (sat1 > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, -0.5 + THREE.MathUtils.clamp(s.ax * 0.5, -0.1, 0.6) + 0.03 * Math.sin(t * 9 + i * 2) * Math.min(1, Math.abs(s.ax) * 3), sat1);
+        rot[b2 * 3 + 2] = side * open * 0.5 - swing * 0.02 + side * sat1 * 0.3;
       }
     }
     if (parts.scarf) {
@@ -1055,6 +1093,34 @@ export class HumanAnim {
 
     rig.apply();
     this.solveHands(dt);
+    this.solveSeat(dt);
+  }
+
+  /** In the saddle: boots in the stirrups whatever the seat is doing, the rein hand over the horn. */
+  private solveSeat(dt: number): void {
+    const hold = this.reins * this.seated * (1 - this.supportW) * (this.isPlaying('throw') ? 0 : 1);
+    this.reinHold += (hold - this.reinHold) * (1 - Math.exp(-dt * 10));
+    if (this.seated < 0.002) return;
+    const root = this.human.root;
+    const bones = this.rig.bones;
+    root.updateMatrixWorld(true);
+    if (this.stirrup) {
+      root.getWorldQuaternion(_wq);
+      for (const side of [1, -1]) {
+        const th = side > 0 ? B.thighL : B.thighR;
+        _g.set(this.stirrup.x * side, this.stirrup.y, this.stirrup.z);
+        root.localToWorld(_g);
+        // heels down, toes a little out
+        _e.set(-0.12, side * 0.22, 0, 'YXZ');
+        _hq.setFromEuler(_e).premultiply(_wq);
+        solveLimb(bones[B.hips]!, bones[th]!, bones[th + 1]!, bones[th + 2]!, _g, side > 0 ? KNEE_L : KNEE_R, _hq, this.seated);
+      }
+    }
+    if (this.reinHold > 0.002) {
+      _g.set(0.05, 1.17 + this.post * 0.5, 0.31 + this.reinGive);
+      root.localToWorld(_g);
+      solveLimb(bones[B.chest]!, bones[B.armL]!, bones[B.foreL]!, bones[B.handL]!, _g, POLE_REIN, null, this.reinHold);
+    }
   }
 
   /** Put the hands where the weapon needs them. */
@@ -1066,6 +1132,7 @@ export class HumanAnim {
     const wantSupport = w && w.twoHanded && !this.isPlaying('throw') && !this.isPlaying('interact') ? 1 : 0;
     this.supportW += (wantSupport - this.supportW) * (1 - Math.exp(-dt * 12));
     if (!w || (aimW < 0.002 && this.supportW < 0.002)) return;
+    // (the seat is solved after this, in solveSeat)
     const human = this.human;
     const root = human.root;
     const bones = this.rig.bones;
@@ -1105,6 +1172,9 @@ export class HumanAnim {
 
 const POLE_R = new THREE.Vector3(-0.75, -0.65, -0.15);
 const POLE_L = new THREE.Vector3(0.45, -0.88, -0.1);
+const POLE_REIN = new THREE.Vector3(0.7, -0.6, -0.4);
+const KNEE_L = new THREE.Vector3(0.42, 0, 1);
+const KNEE_R = new THREE.Vector3(-0.42, 0, 1);
 const _e = new THREE.Euler();
 const _wq = new THREE.Quaternion();
 const _hq = new THREE.Quaternion();
