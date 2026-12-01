@@ -120,7 +120,8 @@ export class Coach implements System {
     }
     this.rest -= dt;
     this.checkT -= dt;
-    if (busy || this.rest > 0 || this.checkT > 0) return;
+    // nothing in the first breaths: let the place land first
+    if (busy || this.rest > 0 || this.checkT > 0 || this.age < 3) return;
     this.checkT = 0.5;
     for (const l of LESSONS) {
       if (g.state.getFlag(`coach:${l.id}`) || !l.when(g, this)) continue;
