@@ -137,6 +137,13 @@ export class QuestLog implements IQuestLog {
 
   /** Optional, authoritative: the region id at a world position (else last region entered or nearest POI). */
   regionAt?: (pos: V3) => string | undefined;
+  /**
+   * Optional: where an NPC stands right now (the world's actor). Waypoints to
+   * a person point at them, not at their POI: town folk stand on their own
+   * boardwalk, Wen under the mast at Candlewick, and those can be 7-16 m off
+   * the POI. Without it, the POI.
+   */
+  npcAt?: (npcId: string) => V3 | undefined;
   /** Random source for idle lines (tests may pin it). */
   rng: () => number = Math.random;
 
@@ -694,9 +701,20 @@ export class QuestLog implements IQuestLog {
       const next = this.defs.filter((d) => d.kind === 'main' && this.stateOf(d.id) === 'available').sort((a, b) => this.order(a, b))[0];
       const npc = next ? getNpc(next.giver) : undefined;
       const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
-      if (next && npc && p) out.unshift(at(next.id, `${next.name}: see ${npc.name}`, p, { npc: npc.id }));
+      if (next && npc && p) out.unshift(this.atNpc(at(next.id, `${next.name}: see ${npc.name}`, p, { npc: npc.id })));
     }
     return out;
+  }
+
+  /** A waypoint to a person, moved onto them when the world knows where they stand. */
+  private atNpc(wp: Waypoint): Waypoint {
+    const p = wp.npc ? this.npcAt?.(wp.npc) : undefined;
+    if (p) {
+      wp.x = p.x;
+      wp.z = p.z;
+      wp.y = p.y;
+    }
+    return wp;
   }
 
   private waypointFor(def: QuestDef): Waypoint | undefined {
@@ -708,7 +726,7 @@ export class QuestLog implements IQuestLog {
       }
       const npc = getNpc(def.turnIn);
       const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
-      return npc && p ? at(def.id, `${def.name}: return to ${npc.name}`, p, { npc: npc.id }) : undefined;
+      return npc && p ? this.atNpc(at(def.id, `${def.name}: return to ${npc.name}`, p, { npc: npc.id })) : undefined;
     }
     const o = def.objectives[e.objective];
     if (!o) return undefined;
@@ -720,7 +738,7 @@ export class QuestLog implements IQuestLog {
       case 'talk': {
         const npc = getNpc(o.npc);
         const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
-        return npc && p ? at(def.id, o.text, p, { npc: npc.id }) : undefined;
+        return npc && p ? this.atNpc(at(def.id, o.text, p, { npc: npc.id })) : undefined;
       }
       case 'kill': {
         const p = (o.where ? POI_BY_ID.get(o.where) : undefined) ?? (o.region ? regionPoi(o.region) : undefined);

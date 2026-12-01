@@ -116,6 +116,8 @@ export class Rpg implements System {
     this.tags = new Tags(g.hud.root, g.hud.root.querySelector(':scope > .plate'));
     this.npcs = new NpcActors(g);
     this.npcs.placeAll((id) => this.quests.stateOf(id));
+    // waypoints to a person point at where they stand, not at their place's POI
+    this.quests.npcAt = (id) => this.npcs.get(id)?.pos;
     for (const a of this.npcs.list) {
       this.npcTags.set(a, this.tags.add(a.pos, a.tagHeight, a.def.name, a.def.role));
       this.interact.add({

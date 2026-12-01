@@ -429,6 +429,28 @@ describe('tracking and waypoints', () => {
     expect(log.waypoints()[0]).toMatchObject({ questId: 'w2', npc: 'wicks' });
   });
 
+  it('points a waypoint to a person at where the world says they stand, when it knows', () => {
+    const def = base({ id: 'w', kind: 'main', objectives: [{ type: 'talk', npc: 'jubal', text: 'Jubal' }] });
+    const next = base({ id: 'w2', kind: 'main', giver: 'wicks', requires: ['w'] });
+    const log = new QuestLog(stateAt(1), [def, next]);
+    const spots: Record<string, V3> = { larkin: { x: 219.4, y: 30.3, z: 57.2 }, jubal: { x: 1, y: 2, z: 3 } };
+    log.npcAt = (id) => spots[id];
+    // the giver of the next main quest, on her boardwalk
+    expect(log.waypoints()[0]).toMatchObject({ questId: 'w', npc: 'larkin', poi: 'sheriff_office', x: 219.4, y: 30.3, z: 57.2 });
+    log.accept('w');
+    // a talk objective, on the person
+    expect(log.waypoints()[0]).toMatchObject({ npc: 'jubal', poi: 'perdition', x: 1, y: 2, z: 3 });
+    bus.emit('npc:talked', { npcId: 'jubal' });
+    // the hand-in, on her again
+    expect(log.waypoints()[0]).toMatchObject({ npc: 'larkin', x: 219.4, z: 57.2 });
+    log.turnIn('w');
+    // nobody known for wicks: his POI, as before
+    const wicks = log.waypoints()[0]!;
+    expect(wicks).toMatchObject({ questId: 'w2', npc: 'wicks' });
+    expect(spots.wicks).toBeUndefined();
+    expect(wicks.x).not.toBe(219.4);
+  });
+
   it('lists world pickups for collect objectives no loot table covers', () => {
     const def = base({
       id: 'p',
