@@ -369,6 +369,9 @@ export class TrainFight implements System {
         if (s.diedAt < 0) s.diedAt = m.dead ? g.time : -1;
       } else if (m?.dead && s.diedAt < 0) s.diedAt = g.time;
       if (s.mob && !s.mob.dead) {
+        // the crew's fight is with whoever is aboard, or whoever shot first: not with a
+        // drifter on the platform as the train goes by
+        s.mob.blind = !aboard && !s.mob.aggro;
         // far off and idle: put away (they are back aboard before anyone can see the train)
         if (!s.mob.aggro && nearest > PUT_AWAY) {
           s.mob.gone = true;
@@ -426,6 +429,7 @@ export class TrainFight implements System {
     // her guards first, while the job still counts them
     const shield = !!b && bessShielded(q);
     if (b) {
+      b.blind = !(this.watch.aboard || !!train.riding) && !b.aggro;
       if (shield) {
         b.setInvulnerable(true);
         this.shielding = true;
