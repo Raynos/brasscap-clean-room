@@ -15,9 +15,10 @@ if [ "$1" = "horse" ]; then
     hs_p_trot="$S&cspeed=4.6&cphase=0.3" \
     hs_p_gallop="$S&cspeed=13&cphase=0.62" \
     hs_p_air="$S&cspeed=13&cphase=0.95" \
+    hs_p_slide="$S&cspeed=7&cbrake=1&cphase=0.4" \
     hs_p_rear="$S&cact=rear&cat=0.5" \
     hs_p_back="$G&cspeed=13&cphase=0.3&cturn=0.9" | grep -v '^shot' || true
-  SHEET_W=300 tools/sheet.sh hs_poses hs_p_stand hs_p_walk hs_p_trot hs_p_gallop hs_p_air hs_p_rear hs_p_back
+  SHEET_W=280 tools/sheet.sh hs_poses hs_p_stand hs_p_walk hs_p_trot hs_p_gallop hs_p_air hs_p_slide hs_p_rear hs_p_back
   exit 0
 fi
 if [ "$1" = "fliers" ]; then

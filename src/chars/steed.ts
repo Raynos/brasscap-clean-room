@@ -51,9 +51,9 @@ const GREY: [Col, Col, Col, Col] = [0x5a5650, 0xa89c80, 0x8a2f22, 0x1c1614];
 export const STEEDS: Record<string, SteedSpec> = {
   // Kessler's bay: red-brown with black points, a blaze and one white sock
   horse_bay: { col: 0x66391e, back: 0x522c16, belly: 0x744528, points: 0x1a1412, mane: 0x15100e, muzzle: 0x241a16, hoof: 0x1c1816, blaze: true, socks: 4, tack: { leather: 0x5a3a22, blanket: RED, roll: 0x56626e } },
-  horse_palomino: { col: 0xc9a05c, back: 0xb88e4c, belly: 0xd8b474, points: 0xc09652, mane: 0xeadfc6, muzzle: 0x8a6a4a, hoof: 0x6a5a48, socks: 3, tack: { leather: 0x4a2a1a, blanket: BLUE, roll: 0x8a7a5a } },
+  horse_palomino: { col: 0xae8848, back: 0x9c783c, belly: 0xbc9a5c, points: 0xa47e42, mane: 0xd6cab0, muzzle: 0x8a6a4a, hoof: 0x6a5a48, socks: 3, tack: { leather: 0x4a2a1a, blanket: BLUE, roll: 0x8a7a5a } },
   horse_black: { col: 0x231c1a, back: 0x191413, belly: 0x2c2422, points: 0x120e0d, mane: 0x0c0a09, muzzle: 0x161110, hoof: 0x100d0c, tack: { leather: 0x3a2618, blanket: OCHRE, roll: 0x6a5a48 } },
-  horse_grey: { col: 0x9a958c, back: 0x86817a, belly: 0xb0aba2, points: 0x4a4744, mane: 0x3a3836, muzzle: 0x3a3634, hoof: 0x2a2826, blaze: true, tack: { leather: 0x5a3a22, blanket: GREY, roll: 0x4a5a4a } },
+  horse_grey: { col: 0x8a857c, back: 0x76716a, belly: 0x9e9990, points: 0x4a4744, mane: 0x3a3836, muzzle: 0x3a3634, hoof: 0x2a2826, blaze: true, tack: { leather: 0x5a3a22, blanket: GREY, roll: 0x4a5a4a } },
   horse_wild: { col: 0x8a5a34, back: 0x74482a, belly: 0x9a6a42, points: 0x2a1c14, mane: 0x2a1c14, muzzle: 0x2e2018, hoof: 0x241c16, socks: 9 },
 };
 
