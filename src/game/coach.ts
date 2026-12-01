@@ -4,7 +4,9 @@
 // done the thing, or after a few seconds. Flags `coach:<id>` keep them from
 // coming back. Styles: extras/extras.css (.coach).
 
+import { bus } from '../core/events';
 import { input } from '../input';
+import { getEnemy } from './data/enemies';
 import type { Game, System } from './game';
 
 interface Lesson {
@@ -42,6 +44,14 @@ const LESSONS: Lesson[] = [
     secs: 7,
   },
   {
+    // shot three times standing still: the one thing that makes a gunman miss
+    id: 'underfire',
+    touch: 'Under fire, keep moving. A gunman shoots wide of a running mark, and wider of a roll.',
+    keys: 'Under fire, keep moving. A gunman shoots wide of a running mark, and wider of a roll.',
+    when: (_g, c) => c.shotStill >= 3 && c.age - c.shotAt < 10,
+    secs: 8,
+  },
+  {
     id: 'tonic',
     touch: 'Hurt: tap the bottle to drink a tonic.',
     keys: 'Hurt: H drinks a tonic.',
@@ -70,6 +80,9 @@ export class Coach implements System {
   /** Seconds since this session started, and metres walked in it. */
   age = 0;
   walked = 0;
+  /** Bullets taken standing still, lately. */
+  shotStill = 0;
+  shotAt = -99;
   private el: HTMLElement | null = null;
   private now: Lesson | null = null;
   private left = 0;
@@ -83,6 +96,15 @@ export class Coach implements System {
     this.g = g;
     this.lastX = g.player.pos.x;
     this.lastZ = g.player.pos.z;
+    bus.on('player:damaged', ({ source }) => {
+      const d = getEnemy(source);
+      if (!d || !(d.brain === 'gunner' || (d.brain === 'boss' && d.range >= 12))) return;
+      const v = g.player.vel;
+      if (Math.hypot(v.x, v.z) > 3) return;
+      if (this.age - this.shotAt > 6) this.shotStill = 0;
+      this.shotAt = this.age;
+      this.shotStill++;
+    });
     const ui = typeof document !== 'undefined' ? document.getElementById('ui') : null;
     if (ui) {
       this.el = document.createElement('div');
