@@ -293,9 +293,9 @@ function FEATURES() {
     hap('wanted', 'A wanted man', 'hap_wanted', [330, 30], [300, 36],
       'A wanted man loose on the road, his card on the HUD.', 'A bounty happening.', { where: `The stage road on the North Mesa, the happening started; ${L}.` }),
     // ---------------------------------------------------------- the drifter and the land
-    F('longrope', 'Riding the Longrope', {
+    F('longrope', 'Riding the Longrope', { lens: { l: { dyaw: -0.3 }, d: { dyaw: -0.3 } },
       what: 'The drifter hanging from the trolley, sliding down the Longrope wire over the canyon.', why: 'The ziplines (src/game/zipline.ts) carry the drifter down from the heights.',
-      where: `On the Longrope, taken from its top stand; ${L}.`,
+      where: `On the Longrope, taken from its top stand; ${L}. The landscape and desktop takes turn the camera off a red pennant on the wire.`,
       async setup(M, A) {
         MS.late(A); const zl = A.g.zipline, z = zl.lines.find((l) => l.def.id === 'longrope');
         await A.put(M, z.stand.x, z.stand.z, z.heading(), z.stand.y); M.cam({ yaw: z.heading(), pitch: -0.15, boom: 7, clip: true }); await M.secs(0.3);

@@ -18,15 +18,17 @@
 //                                          pitch (radians, up positive);
 //                                          boom is metres (the game's 4.3);
 //                                          fov (vertical degrees) replaces
-//                                          the rig's own for the layout
-//     A still is shot in three views, so either shape may carry per-view
-//     overrides under p, l and d (and a shot `lens: { l, d }`); camera()
-//     gets the hold already resolved for the view (runner.js, M.lens).
+//                                          the rig's own for the layout; dyaw
+//                                          (radians) turns a held yaw, for
+//                                          a shot's per-view `lens`
 //       { pos: [x,y,z], at: [x,y,z], fov } a fixed lens through the rig's own
 //                                          scripted shot (cam.cine, the one
 //                                          duels, vistas and talk use); pos
 //                                          and at may be functions of the
 //                                          frame for moves
+//     A still is shot in three views, so either shape may carry per-view
+//     overrides under p, l and d (and a shot `lens: { l, d }`); camera()
+//     gets the hold already resolved for the view (runner.js, M.lens).
 //   - The query is empty: no URL flag at all. The game's own test flags
 //     (?lvl, ?gear, ?peace, ?unlock, ?train, ?horse, ?queen) change play, so
 //     the level, the kit and the story are staged from the page instead,
@@ -239,7 +241,7 @@ window.MEDIA_ADAPTER = {
       return;
     }
     if (cam.cine && cam.cine.__media) cam.cine = null;
-    if (h.yaw !== undefined) cam.yaw = h.yaw;
+    if (h.yaw !== undefined) cam.yaw = h.yaw + (h.dyaw ?? 0);
     if (h.pitch !== undefined) cam.pitch = h.pitch;
     if (h.boom !== undefined) cam.boom = h.boom;
     if (snap) { cam.cineW = 0; }
