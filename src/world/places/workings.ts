@@ -102,13 +102,32 @@ export function oreCart(m: MeshBuilder, x: number, y: number, z: number, yaw: nu
   }
   m.box(0, 0.36, 0, 0.7, 0.1, 1.4, TIM_D, 0);
   // the tub: wider at the lip than at the floor
-  m.taper(0, 0.41, 0, 0.78, 0.74, 1.3, 1.22, 1.14, RUST, 0.25);
-  for (const sz of [-1, 1]) m.box(0, 1.14, sz * 0.74, 0.98, 0.06, 0.06, IRON, 0.4);
-  for (const sx of [-1, 1]) m.box(sx * 0.48, 1.14, 0, 0.06, 0.06, 1.5, IRON, 0.4);
   if (full) {
+    m.taper(0, 0.41, 0, 0.78, 0.74, 1.3, 1.22, 1.14, RUST, 0.25);
     m.blob(0, 1.12, 0, 0.42, 0.24, 0.62, 6, 2, 0x6a5a52, 0);
     m.blob(0.12, 1.24, 0.2, 0.18, 0.14, 0.2, 5, 2, 0x9a9aa8, 0.4);
+  } else {
+    // an empty one is hollow, so it reads as a tub and not a block, most of all on its side:
+    // the plates outside, the same plates seen from within, the floor down in the dark
+    const ring = (hx: number, hz: number, y: number): [number, number, number][] => [
+      [-hx, y, -hz],
+      [hx, y, -hz],
+      [hx, y, hz],
+      [-hx, y, hz],
+    ];
+    const ob = ring(0.39, 0.65, 0.41);
+    const ot = ring(0.476, 0.741, 1.15);
+    const it = ring(0.44, 0.705, 1.15);
+    const ib = ring(0.36, 0.62, 0.5);
+    for (let k = 0; k < 4; k++) {
+      const n = (k + 1) % 4;
+      m.poly([ob[k]!, ot[k]!, ot[n]!, ob[n]!], shade(RUST, k % 2 ? 0.92 : 1.05), 0.25, undefined, true);
+      m.poly([ib[k]!, it[k]!, it[n]!, ib[n]!], shade(RUST, k % 2 ? 0.4 : 0.5), 0, undefined, true);
+    }
+    m.poly(ib, shade(RUST, 0.22), 0, undefined, true);
   }
+  for (const sz of [-1, 1]) m.box(0, 1.14, sz * 0.74, 0.98, 0.06, 0.06, IRON, 0.4);
+  for (const sx of [-1, 1]) m.box(sx * 0.48, 1.14, 0, 0.06, 0.06, 1.5, IRON, 0.4);
   m.pop();
 }
 
@@ -138,7 +157,8 @@ function dressGallery(d: Dresser, g: Gallery): void {
     if (open) continue;
     const i = n++;
     d.put('mine_set', p[0], p[1], p[2], yaw, sx, 0.8 + 0.35 * hash1(s * 1.7 + g.w), sy);
-    if (i % 3 === 1) {
+    // (the last of the way down to the Mother Lode is left dark: the first sight of the silver is lit by nothing but itself)
+    if (i % 3 === 1 && !(g.id === 'lode_way' && s > L - 14)) {
       const side = (i / 3) & 1 ? 1 : -1;
       const off = side * 1.25 * sx;
       const lx = p[0] + t[2] * off;
@@ -283,10 +303,10 @@ function dressShaft(d: Dresser, s: MineShaft, keep: KeepOut[]): void {
         (m) => {
           m.box(3.2, 1.5, -3.2, 0.14, 3.0, 0.14, TIM_D, 0);
           m.box(2.9, 2.9, -3.2, 0.7, 0.08, 0.08, TIM_D, 0);
-          hang(d, m, 2.6, 2.6, -3.2, 20);
+          hang(d, m, 2.6, 2.6, -3.2, 27);
           m.box(-3.2, 1.5, 3.2, 0.14, 3.0, 0.14, TIM_D, 0);
           m.box(-2.9, 2.9, 3.2, 0.7, 0.08, 0.08, TIM_D, 0);
-          hang(d, m, -2.6, 2.6, 3.2, 20);
+          hang(d, m, -2.6, 2.6, 3.2, 27);
           m.box(-3.2, 1.1, -3.2, 0.12, 2.2, 0.12, TIM_D, 0);
           m.push().translate(-3.2, 1.9, -3.1).rotate(0, 0.5, 0);
           d.sign(m, `${Math.round(((top - y) * 3.28) / 10) * 10} FT`, 0, 0, 0.06, 1.3, 0.5, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });

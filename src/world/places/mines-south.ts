@@ -124,7 +124,6 @@ function kinds(d: Dresser): void {
       // a slumped burlap bag: fat in the middle, pinched at the tied end
       m.taper(0, 0.06, 0, 0.6, 0.12, 0.34, 1.15, 1.2, 0x74674e, 0);
       m.taper(0, 0.18, 0, 0.69, 0.12, 0.41, 0.8, 0.72, 0x82745a, 0);
-      m.box(0.36, 0.13, 0, 0.1, 0.09, 0.14, 0x5e533e, 0);
     },
     'none',
     false,
@@ -141,16 +140,19 @@ function kinds(d: Dresser): void {
         for (const sz of [-1, 1]) m.box(0, y, sz * 0.41, 0.7, 0.1, 0.04, 0x614d35, 0);
         for (const sx of [-1, 1]) m.box(sx * 0.41, y, 0, 0.04, 0.1, 0.7, 0x614d35, 0);
       }
-      m.box(0.02, 0.862, 0, 0.012, 0.01, 0.78, 0x3a2d20, 0);
+      // paint has no thickness: the stencil is flat cards a hair off the boards (a seventh of the triangles the same marks cost as blocks)
+      const card = (x: number, y: number, w: number, h: number, col: Col, gloss: number): void => {
+        m.poly([[x - w / 2, y - h / 2, 0], [x + w / 2, y - h / 2, 0], [x + w / 2, y + h / 2, 0], [x - w / 2, y + h / 2, 0]], col, gloss);
+      };
       for (const turn of [0, Math.PI / 2]) {
         // the hand, palm out, in tin paint; a consignment bar under it
-        m.push().rotate(0, turn, 0).translate(0.02, 0.4, 0.404);
-        m.box(0, -0.02, 0, 0.25, 0.2, 0.012, TIN, 0.5);
-        for (let k = 0; k < 4; k++) m.box(-0.096 + k * 0.064, 0.17 + (k === 1 || k === 2 ? 0.035 : k === 3 ? -0.03 : 0), 0, 0.048, 0.22, 0.012, TIN, 0.5);
+        m.push().rotate(0, turn, 0).translate(0.02, 0.4, 0.41);
+        card(0, -0.02, 0.25, 0.2, TIN, 0.5);
+        for (let k = 0; k < 4; k++) card(-0.096 + k * 0.064, 0.17 + (k === 1 || k === 2 ? 0.035 : k === 3 ? -0.03 : 0), 0.048, 0.22, TIN, 0.5);
         m.push().translate(-0.17, -0.01, 0).rotate(0, 0, 0.75);
-        m.box(0, 0.04, 0, 0.055, 0.19, 0.012, TIN, 0.5);
+        card(0, 0.04, 0.055, 0.19, TIN, 0.5);
         m.pop();
-        m.box(0, -0.22, 0, 0.5, 0.035, 0.012, 0x2a2420, 0);
+        card(0, -0.22, 0.5, 0.035, 0x2a2420, 0);
         m.pop();
       }
     },
@@ -1146,11 +1148,36 @@ function lodeKinds(d: Dresser): void {
   d.kind(
     'ml_hang',
     (m) => {
-      m.push().rotate(Math.PI, 0, 0);
-      shard(m, 0, -0.3, 0, 0.5, 2.6, 5, { sides: 4, lx: 0, lz: 0, glint: 0 });
-      shard(m, 0.45, -0.3, 0.2, 0.28, 1.3, 6, { sides: 4, glint: 0 });
-      m.pop();
-      m.blob(0, -2.36, 0, 0.05, 0.09, 0.05, 3, 2, GLINT_HOT, 0);
+      // twenty metres over anyone's head: a root in the rock, a waist, a point, and no more rings than that
+      m.loft(
+        [
+          { p: [0, 0.5, 0], rx: 0.58, rz: 0.5, col: shade(SILV, 0.22) },
+          { p: [0.04, -1.5, -0.03], rx: 0.42, rz: 0.36, col: shade(SILV, 0.9), twist: 0.3 },
+          { p: [0, -2.3, 0], rx: 0.03, rz: 0.03, col: shade(SILV, 1.22), twist: 0.4 },
+        ],
+        4,
+        false,
+        false,
+      );
+      m.loft(
+        [
+          { p: [0.45, 0.5, 0.2], rx: 0.32, rz: 0.28, col: shade(SILV, 0.22) },
+          { p: [0.5, -0.9, 0.24], rx: 0.02, rz: 0.02, col: shade(SILV, 1.15), twist: 0.5 },
+        ],
+        3,
+        false,
+        false,
+      );
+      // the spark at the tip: one small point, seen from twenty metres below
+      m.loft(
+        [
+          { p: [0, -2.27, 0], rx: 0.05, rz: 0.05, col: GLINT_HOT },
+          { p: [0, -2.46, 0], rx: 0.004, rz: 0.004, col: GLINT_HOT },
+        ],
+        3,
+        true,
+        false,
+      );
     },
     'none',
     false,
@@ -1168,11 +1195,11 @@ function lodeKinds(d: Dresser): void {
         const dz = Math.sin(a) * Math.cos(el);
         const dy = Math.sin(el);
         const c = mixCol(SILV, [0.7, 0.62, 0.9], R(i * 7));
+        // a needle is one taper from root to spark: the waist it used to have cost half the spray and showed from nowhere
         m.loft(
           [
             { p: [dx * 0.05, -0.1, dz * 0.05], rx: 0.085, rz: 0.085, col: shade(c, 0.55 + 0.3 * R(i)) },
-            { p: [dx * len * 0.8, dy * len * 0.8, dz * len * 0.8], rx: 0.05, rz: 0.05, col: shade(c, 1.1) },
-            { p: [dx * len, dy * len, dz * len], rx: 0.006, rz: 0.006, col: i % 3 ? GLINT : GLINT_HOT },
+            { p: [dx * len, dy * len, dz * len], rx: 0.008, rz: 0.008, col: i % 3 ? GLINT : GLINT_HOT },
           ],
           3,
           false,
@@ -1207,20 +1234,42 @@ function lodeKinds(d: Dresser): void {
   d.kind(
     'ml_glint',
     (m) => {
-      m.loft(
+      // a facet is flat: one diamond, seen from both sides, that flashes as you pass and is gone edge-on
+      m.poly(
         [
-          { p: [0, -0.5, 0], rx: 0.02, rz: 0.02 },
-          { p: [0, 0, 0], rx: 0.42, rz: 0.3 },
-          { p: [0, 0.5, 0], rx: 0.02, rz: 0.02 },
+          [0, -0.5, 0],
+          [0.42, 0, 0],
+          [0, 0.5, 0],
+          [-0.42, 0, 0],
         ],
-        3,
-        false,
-        false,
+        undefined,
+        undefined,
+        undefined,
+        true,
       );
     },
     'none',
     false,
     130,
+  );
+}
+
+/** A rivet head or a stud on a face that looks along local +z: one flat card, since nothing ever sees its sides. */
+function stud(m: MeshBuilder, x: number, y: number, z: number, s: number, col: Col, gloss: number): void {
+  const h = s / 2;
+  m.poly([[x - h, y - h, z + 0.011], [x + h, y - h, z + 0.011], [x + h, y + h, z + 0.011], [x - h, y + h, z + 0.011]], col, gloss);
+}
+
+/** A hoop round a pipe or a barrel: a cylinder with no ends, since the thing it binds hides them. */
+function band(m: MeshBuilder, x: number, y0: number, y1: number, z: number, r: number, sides: number, col: Col, gloss: number): void {
+  m.loft(
+    [
+      { p: [x, y0, z], rx: r, rz: r, col, gloss },
+      { p: [x, y1, z], rx: r, rz: r, col, gloss },
+    ],
+    sides,
+    false,
+    false,
   );
 }
 
@@ -1285,14 +1334,29 @@ function croweDais(d: Dresser, c: Chamber): void {
           const px = -HW + (ix + 0.5) * 1.25;
           const pz = BACK + (iz + 0.5) * DZ;
           if (Math.abs(px) < SW && pz > WELL) continue;
-          m.box(px, H - 0.04 + 0.01 * ((ix + iz) % 2), pz, 1.23, 0.08, DZ - 0.02, shade(PLATE, 0.75 + 0.6 * R(ix * 3.3 + iz * 7.1)), 0.4);
+          // only a plate's top is ever seen: one card each, and three slabs under the lot for the deck's edge
+          const y = H + 0.01 * ((ix + iz) % 2);
+          const hx = 1.23 / 2;
+          const hz = (DZ - 0.02) / 2;
+          m.poly(
+            [
+              [px - hx, y, pz + hz],
+              [px + hx, y, pz + hz],
+              [px + hx, y, pz - hz],
+              [px - hx, y, pz - hz],
+            ],
+            shade(PLATE, 0.75 + 0.6 * R(ix * 3.3 + iz * 7.1)),
+            0.4,
+          );
         }
       }
+      for (const sx of [-1, 1]) m.box((sx * (SW + HW)) / 2, H - 0.05, (FRONT + BACK) / 2, HW - SW, 0.09, FRONT - BACK, shade(PLATE, 0.6), 0.4);
+      m.box(0, H - 0.05, (WELL + BACK) / 2, SW * 2, 0.09, WELL - BACK, shade(PLATE, 0.6), 0.4);
       for (const sx of [-1, 1]) {
         // cribbing under the wings, plated on the face
         for (let k = 0; k < 4; k++) m.box((sx * (SW + HW)) / 2, 0.14 + k * 0.29, FRONT - 0.14, HW - SW, 0.27, 0.26, shade(TIM, 0.75 + 0.4 * R(k * 3 + sx)), 0);
         for (let k = 0; k < 3; k++) m.box(sx * (SW + 0.62 + k * 1.16), 0.6, FRONT + 0.01, 1.08, 0.86, 0.04, shade(PLATE, 0.8 + 0.5 * R(k * 5 + sx * 2)), 0.4);
-        for (let k = 0; k < 4; k++) for (const y of [0.25, 0.95]) m.box(sx * (SW + 0.12 + k * 1.16), y, FRONT + 0.035, 0.05, 0.05, 0.02, 0x5a5856, 0.6);
+        for (let k = 0; k < 4; k++) for (const y of [0.25, 0.95]) stud(m, sx * (SW + 0.12 + k * 1.16), y, FRONT + 0.035, 0.05, 0x5a5856, 0.6);
         m.box(sx * (HW - 0.12), H / 2 - 0.05, (FRONT + BACK) / 2, 0.24, H, FRONT - BACK, shade(TIM, 0.85), 0);
         m.box(sx * (SW + 0.1), H / 2 - 0.05, (FRONT + WELL) / 2, 0.2, H, FRONT - WELL, TIM_D, 0);
         m.box((sx * (SW + HW)) / 2, H + 0.02, FRONT - 0.03, HW - SW, 0.05, 0.08, BRASS, 0.5);
@@ -1336,7 +1400,7 @@ function croweDais(d: Dresser, c: Chamber): void {
       for (let k = 0; k < 6; k++) m.box(-0.4 + k * 0.16, 0.43, 0.79, 0.035, 0.48, 0.03, IRON, 0.5);
       m.box(0, 0.69, 0.79, 1.08, 0.07, 0.06, IRON, 0.5);
       m.box(0, 0.18, 0.79, 1.08, 0.07, 0.06, IRON, 0.5);
-      for (let k = 0; k < 7; k++) for (const sx of [-1, 1]) m.box(sx * (0.62 + (k % 2) * 0.3), 0.14 + Math.floor(k / 2) * 0.2, 0.76, 0.05, 0.05, 0.02, 0x5a5856, 0.6);
+      for (let k = 0; k < 7; k++) for (const sx of [-1, 1]) stud(m, sx * (0.62 + (k % 2) * 0.3), 0.14 + Math.floor(k / 2) * 0.2, 0.76, 0.05, 0x5a5856, 0.6);
       m.box(0, 0.97, 0.12, 1.5, 0.14, 1.16, LEATHER, 0);
       m.box(0, 0.99, 0.72, 1.5, 0.12, 0.08, shade(LEATHER, 0.7), 0);
       for (const sx of [-1, 1]) {
@@ -1344,7 +1408,7 @@ function croweDais(d: Dresser, c: Chamber): void {
         m.box(sx * 0.95, 1.3, 0.05, 0.16, 0.82, 1.4, shade(PLATE, 1.15), 0.4);
         m.push().translate(sx * 0.95, 1.92, 0.0).rotate(Math.PI / 2, 0, 0);
         m.cyl(0, -0.72, 0.72, 0, 0.25, 0.25, 8, 0x4a4642, 0.5);
-        for (const y of [-0.7, -0.05, 0.6]) m.cyl(0, y, y + 0.1, 0, 0.28, 0.28, 8, BRASS, 0.6);
+        for (const y of [-0.7, -0.05, 0.6]) band(m, 0, y, y + 0.1, 0, 0.28, 8, BRASS, 0.6);
         m.cyl(0, 0.72, 0.84, 0, 0.2, 0.13, 8, BRASS, 0.6);
         m.cyl(0, 0.84, 1.2, 0, 0.045, 0.045, 5, STEEL, 0.6);
         m.blob(0, 1.26, 0, 0.11, 0.11, 0.11, 6, 3, BRASS, 0.6);
@@ -1362,7 +1426,7 @@ function croweDais(d: Dresser, c: Chamber): void {
           m.cyl(px, -0.6, hs, pz, 0.19, 0.16, 7, shade(0x4a4642, 0.8 + 0.3 * R(k * 3 + sx)), 0.4);
           m.cyl(px, hs, hs + 0.34, pz, 0.16, 0.27, 7, IRON, 0.4);
           m.cyl(px, hs + 0.3, hs + 0.345, pz, 0.2, 0.2, 7, emit(5, 1.6, 0.3), 0);
-          for (const y of [1.6, hs * 0.55, hs - 0.5]) m.cyl(px, y, y + 0.1, pz, 0.21, 0.21, 7, BRASS, 0.6);
+          for (const y of [1.6, hs * 0.55, hs - 0.5]) band(m, px, y, y + 0.1, pz, 0.21, 7, BRASS, 0.6);
           // steam pipe from the foot of each stack round to the cylinders
           m.rod([px, 1.9 + k * 0.25, pz], [sx * 1.12, 1.9 + k * 0.1, -0.7 + k * 0.1], 0.055, 0.055, 5, COPPER, 0.5);
         }
@@ -1377,9 +1441,9 @@ function croweDais(d: Dresser, c: Chamber): void {
       for (const sx of [-1, 1]) m.rod([sx * 1.16, 0.9, -0.76], [sx * 0.7, 0.9 + BH, -0.76], 0.045, 0.045, 4, BRASS, 0.6);
       m.box(0, 0.9 + BH + 0.02, -0.8, 1.5, 0.09, 0.3, BRASS, 0.6);
       for (const y of [1.5, 2.6, 3.7, 4.8]) m.box(0, y, -0.74, wAt(y) + 0.06, 0.12, 0.05, IRON, 0.5);
-      for (const y of [1.5, 2.6, 3.7, 4.8]) for (let k = 0; k < 5; k++) m.box((k - 2) * wAt(y) * 0.22, y, -0.705, 0.05, 0.05, 0.02, 0x5a5856, 0.6);
+      for (const y of [1.5, 2.6, 3.7, 4.8]) for (let k = 0; k < 5; k++) stud(m, (k - 2) * wAt(y) * 0.22, y, -0.705, 0.05, 0x5a5856, 0.6);
       m.box(0, 2.05, -0.72, 1.3, 1.9, 0.07, LEATHER, 0);
-      for (let k = 0; k < 6; k++) m.box(-0.4 + (k % 3) * 0.4, 1.6 + Math.floor(k / 3) * 0.9, -0.68, 0.06, 0.06, 0.02, BRASS, 0.5);
+      for (let k = 0; k < 6; k++) stud(m, -0.4 + (k % 3) * 0.4, 1.6 + Math.floor(k / 3) * 0.9, -0.68, 0.06, BRASS, 0.5);
       // the Hand
       m.push().translate(0, 4.25, -0.72);
       m.box(0, -0.05, 0, 0.5, 0.46, 0.05, TIN, 0.5);
@@ -1417,7 +1481,26 @@ function croweDais(d: Dresser, c: Chamber): void {
       // the survey: every drift bending to one point, the vein coiled like a serpent
       m.box(0, 0.842, 0, 1.6, 0.012, 0.86, [0.74, 0.66, 0.46], 0);
       const coil = (t: number): V3 => [Math.cos(t * 13) * (0.06 + 0.3 * t) + 0.25, 0.853, Math.sin(t * 13) * (0.05 + 0.27 * t)];
-      for (let i = 0; i < 20; i++) tube(m, coil(i / 20), coil((i + 1) / 20), 0.008, 0xa82a20);
+      // (inked on the sheet: a flat line, drawn as flat)
+      for (let i = 0; i < 20; i++) {
+        const a = coil(i / 20);
+        const b = coil((i + 1) / 20);
+        const l = Math.hypot(b[0] - a[0], b[2] - a[2]) || 1;
+        const nx = ((b[2] - a[2]) / l) * 0.009;
+        const nz = (-(b[0] - a[0]) / l) * 0.009;
+        m.poly(
+          [
+            [a[0] - nx, a[1], a[2] - nz],
+            [a[0] + nx, a[1], a[2] + nz],
+            [b[0] + nx, b[1], b[2] + nz],
+            [b[0] - nx, b[1], b[2] - nz],
+          ],
+          0xa82a20,
+          0,
+          0,
+          true,
+        );
+      }
       for (let i = 0; i < 6; i++) m.rod([-0.72, 0.853, -0.36 + i * 0.14], [0.2 + 0.03 * i, 0.853, -0.05 + i * 0.02], 0.005, 0.005, 3, 0x1a1614, 0);
       m.box(-0.55, 0.875, 0.25, 0.28, 0.05, 0.2, 0x3a2a20, 0);
       m.push().translate(0.75, 0.87, -0.28).rotate(0, 0, Math.PI / 2);
@@ -1660,7 +1743,7 @@ function croweDrill(d: Dresser, c: Chamber): void {
       m.push().translate(-2.7, 0.1, 0.5);
       for (const sz of [-1, 1]) m.box(0, 0.12, sz * 0.6, 2.2, 0.22, 0.24, TIM, 0);
       m.cyl(0, 0.24, 2.7, 0, 0.78, 0.78, 10, 0x3f3b38, 0.4);
-      for (const y of [0.3, 1.1, 1.9, 2.58]) m.cyl(0, y, y + 0.1, 0, 0.81, 0.81, 10, IRON, 0.5);
+      for (const y of [0.3, 1.1, 1.9, 2.58]) band(m, 0, y, y + 0.1, 0, 0.81, 10, IRON, 0.5);
       m.cyl(0, 2.7, 3.0, 0, 0.78, 0.3, 10, shade(0x3f3b38, 0.85), 0.4);
       m.cyl(0, 3.0, 5.0, 0, 0.2, 0.18, 7, IRON, 0.4);
       m.cyl(0, 5.0, 5.4, 0, 0.18, 0.34, 7, IRON, 0.4);
