@@ -280,13 +280,16 @@
 #ui.landscape .b-dodge { --s: 62px; --x: 160px; --y: 22px; }
 #ui.landscape .b-heal { --s: 46px; --x: 242px; --y: 18px; }
 #ui.landscape .b-dynamite { --s: 46px; --x: 296px; --y: 18px; }
-#ui.landscape .b-lariat { --s: 46px; --x: 350px; --y: 18px; }
+/* the small ones arc up the cluster's left side: a long bottom row would
+   run under the rider's boots at the middle of the screen */
+#ui.landscape .b-lariat { --s: 46px; --x: 240px; --y: 150px; }
 #ui.landscape .b-holster { --s: 50px; --x: 28px; --y: 236px; }
 #ui.landscape .b-swap { --s: 44px; --x: 88px; --y: 228px; }
 #ui.landscape .b-reload { --s: 48px; --x: 176px; --y: 176px; }
 #ui.landscape .b-aim { --s: 58px; --x: 232px; --y: 84px; }
-#ui.landscape .b-mount { --s: 46px; --x: 404px; --y: 18px; }
-#ui.landscape .b-fire2 { left: calc(30px + var(--sl)); bottom: calc(232px + var(--sb)); }
+#ui.landscape .b-mount { --s: 46px; --x: 144px; --y: 234px; }
+/* left-thumb trigger: beside the stick, clear of the minimap and tracker */
+#ui.landscape .b-fire2 { left: calc(204px + var(--sl)); bottom: calc(30px + var(--sb)); }
 
 /* first person swaps the blade for the trigger */
 #ui:not(.fp) .only-fp,
@@ -298,51 +301,77 @@
   display: none;
 }
 
-/* desktop hotbar: the same buttons, squared off in a row with key caps */
+/* desktop hotbar: the same buttons, squared off in a row with key caps.
+   --k (set by Hud.layout) scales the whole desktop HUD with the window. */
 #ui.desktop .actions {
   inset: auto;
   left: 50%;
-  bottom: 30px;
+  bottom: 22px;
   transform: translateX(-50%);
+  zoom: var(--k, 1);
   display: flex;
-  gap: 6px;
+  gap: 5px;
   align-items: flex-end;
-  padding: 6px 8px;
-  background: linear-gradient(180deg, rgba(36, 20, 15, 0.72), rgba(20, 11, 8, 0.82));
-  border: 1px solid rgba(214, 169, 78, 0.55);
-  border-radius: 6px;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+  padding: 6px 7px;
+  background: linear-gradient(180deg, rgba(36, 20, 15, 0.78), rgba(20, 11, 8, 0.88));
+  border: 1px solid rgba(214, 169, 78, 0.6);
+  border-radius: 7px;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(0, 0, 0, 0.7), inset 0 1px 0 1px rgba(255, 226, 170, 0.08);
 }
 #ui.desktop .btn {
   position: relative;
   right: auto;
   bottom: auto;
-  --s: 50px;
-  border-radius: 5px;
+  --s: 54px;
+  border-radius: 6px;
   border-width: 1px;
-  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6);
+  border-color: rgba(214, 169, 78, 0.55);
+  background: radial-gradient(circle at 50% 22%, rgba(104, 64, 40, 0.75), rgba(20, 11, 8, 0.9) 78%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 -8px 12px rgba(0, 0, 0, 0.3);
+}
+#ui.desktop .btn.big {
+  border-color: rgba(248, 226, 166, 0.8);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(214, 169, 78, 0.28), inset 0 -8px 12px rgba(0, 0, 0, 0.3);
 }
 #ui.desktop .btn .cd {
-  border-radius: 4px;
+  border-radius: 5px;
 }
 #ui.desktop .btn .key {
   display: block;
   position: absolute;
-  left: 3px;
-  top: 2px;
-  font-size: 10px;
+  left: -1px;
+  top: -1px;
+  min-width: 17px;
+  padding: 2px 4px 1px;
+  border-radius: 5px 0 5px 0;
+  background: rgba(14, 7, 5, 0.86);
+  border: 1px solid rgba(214, 169, 78, 0.5);
+  font-size: 9.5px;
+  line-height: 11px;
   font-weight: 700;
+  text-align: center;
+  text-shadow: none;
   color: var(--brass-hi);
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
+}
+#ui.desktop .btn .key:empty {
+  display: none;
 }
 #ui.desktop .btn .ic {
-  width: 62%;
-  height: 62%;
-  margin-top: 6px;
+  width: 56%;
+  height: 56%;
+  margin-top: 8px;
+}
+#ui.desktop .btn .n {
+  right: 1px;
+  bottom: 1px;
+  border-radius: 5px;
+  border-color: rgba(138, 100, 38, 0.8);
 }
 
 /* ------------------------------------------------------------ player plate */
-.plate {
+/* (#ui > .plate: enemy name plates are also .plate, inside .plates) */
+#ui > .plate {
   position: absolute;
   left: calc(10px + var(--sl));
   top: calc(10px + var(--st));
@@ -444,6 +473,56 @@
   height: 12px;
   color: #dfe3e8;
 }
+/* landscape: beside the minimap, which takes the top-left corner */
+#ui.landscape > .plate {
+  left: calc(116px + var(--sl));
+  top: calc(12px + var(--st));
+}
+/* desktop: the health bar rides on the hotbar, bottom centre */
+#ui.desktop > .plate {
+  left: 50%;
+  top: auto;
+  bottom: 96px;
+  transform: translateX(-50%);
+  zoom: var(--k, 1);
+  gap: 10px;
+  align-items: flex-start;
+}
+#ui.desktop > .plate .lvl {
+  width: 46px;
+  height: 46px;
+  font-size: 19px;
+  margin-top: -4px;
+}
+#ui.desktop > .plate .bars {
+  width: 408px;
+  gap: 5px;
+}
+#ui.desktop > .plate .bar-hp {
+  height: 18px;
+  border-radius: 3px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
+}
+#ui.desktop > .plate .bar-hp span {
+  font-size: 11.5px;
+  line-height: 16px;
+}
+#ui.desktop > .plate .pips {
+  gap: 5px;
+  align-items: center;
+}
+#ui.desktop > .plate .pips i {
+  width: 44px;
+  height: 7px;
+}
+#ui.desktop > .plate .money {
+  margin-left: auto;
+  font-size: 13.5px;
+}
+#ui.desktop > .plate .money .ic {
+  width: 14px;
+  height: 14px;
+}
 .xp {
   position: absolute;
   left: 0;
@@ -483,22 +562,31 @@
   height: 100%;
   display: block;
 }
+/* landscape takes its lead from Genshin: map top-left, menu top-right */
 #ui.landscape .mini {
-  width: 104px;
-  height: 104px;
+  right: auto;
+  left: calc(12px + var(--sl));
+  width: 92px;
+  height: 92px;
 }
 #ui.desktop .mini {
-  width: 190px;
-  height: 190px;
-  right: 16px;
-  top: 16px;
+  width: 200px;
+  height: 200px;
+  right: 18px;
+  top: 18px;
+  zoom: var(--k, 1);
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(0, 0, 0, 0.5), 0 0 0 4px rgba(20, 11, 8, 0.55);
 }
+/* the place name: centred under the map when it fits, and a long one
+   ("Mission of the Brass Bell") runs inward on one line instead of wrapping */
 .region {
   position: absolute;
   right: calc(10px + var(--sr));
   top: calc(110px + var(--st));
-  width: 96px;
+  width: max-content;
+  min-width: 96px;
   text-align: center;
+  white-space: nowrap;
   font-family: var(--f-title);
   font-size: 9.5px;
   letter-spacing: 0.12em;
@@ -506,29 +594,33 @@
   color: var(--cream);
 }
 #ui.landscape .region {
-  top: calc(118px + var(--st));
-  width: 104px;
+  right: auto;
+  left: calc(12px + var(--sl));
+  top: calc(106px + var(--st));
+  min-width: 92px;
 }
 #ui.desktop .region {
-  top: 212px;
-  right: 16px;
-  width: 190px;
+  top: 226px;
+  right: 18px;
+  min-width: 200px;
   font-size: 12px;
+  zoom: var(--k, 1);
 }
 .menu {
   position: absolute;
   right: calc(8px + var(--sr));
-  top: calc(132px + var(--st));
+  top: calc(130px + var(--st));
   display: flex;
   flex-direction: column;
   gap: 6px;
 }
 .menu .mb {
-  width: 38px;
-  height: 38px;
-  border-radius: 8px;
+  width: 44px;
+  height: 44px;
+  border-radius: 9px;
   border: 1px solid rgba(214, 169, 78, 0.6);
-  background: var(--plate);
+  background: radial-gradient(circle at 50% 25%, rgba(92, 56, 36, 0.62), rgba(22, 12, 9, 0.7) 78%);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(0, 0, 0, 0.45);
   color: var(--cream);
   display: flex;
   align-items: center;
@@ -536,6 +628,20 @@
   pointer-events: auto;
   padding: 0;
   position: relative;
+  -webkit-appearance: none;
+  appearance: none;
+}
+#ui .menu .mb .ic {
+  width: 54%;
+  height: 54%;
+}
+.menu .mb kbd {
+  display: none;
+}
+/* on a phone the minimap is the map button */
+#ui.portrait .menu .m-map,
+#ui.landscape .menu .m-map {
+  display: none;
 }
 .menu .mb[data-down] {
   background: rgba(214, 169, 78, 0.45);
@@ -557,16 +663,50 @@
 #ui.landscape .menu {
   flex-direction: row;
   top: calc(10px + var(--st));
-  right: calc(126px + var(--sr));
+  right: calc(12px + var(--sr));
 }
 #ui.desktop .menu {
   flex-direction: row;
   top: auto;
-  bottom: 34px;
-  right: 16px;
+  bottom: 24px;
+  right: 18px;
+  gap: 7px;
+  zoom: var(--k, 1);
+}
+#ui.desktop .menu .mb {
+  width: 46px;
+  height: 46px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+#ui.desktop .menu .mb:hover {
+  border-color: var(--brass-hi);
+  color: var(--brass-hi);
+}
+#ui.desktop .menu .mb .ic {
+  margin-top: 7px;
+  width: 50%;
+  height: 50%;
+}
+#ui.desktop .menu .mb kbd {
+  display: block;
+  position: absolute;
+  left: -1px;
+  top: -1px;
+  min-width: 17px;
+  padding: 2px 4px 1px;
+  border-radius: 6px 0 5px 0;
+  background: rgba(14, 7, 5, 0.86);
+  border: 1px solid rgba(214, 169, 78, 0.5);
+  font: 700 9.5px/11px var(--f-body);
+  letter-spacing: 0.03em;
+  text-align: center;
+  text-shadow: none;
+  color: var(--brass-hi);
 }
 
 /* ------------------------------------------------------------ quest tracker */
+/* (placement per layout is in rpg.css, which the tracker's owner loads) */
 .tracker {
   position: absolute;
   left: calc(12px + var(--sl));
@@ -575,16 +715,35 @@
   display: flex;
   flex-direction: column;
   gap: 7px;
+  transition: opacity 0.25s ease;
 }
-#ui.landscape .tracker {
-  top: calc(62px + var(--st));
-  width: 230px;
+/* a banner owns the upper screen while it is up: the tracker steps aside */
+#ui.bn.portrait .tracker,
+#ui.bn.landscape .tracker {
+  opacity: 0;
 }
 #ui.desktop .tracker {
   left: auto;
-  right: 16px;
-  top: 244px;
-  width: 250px;
+  right: 18px;
+  top: 254px;
+  width: 280px;
+  zoom: var(--k, 1);
+}
+#ui.desktop .tracker .q {
+  border-left: 0;
+  border-right: 2px solid var(--brass);
+  padding: 2px 9px 3px 0;
+  text-align: right;
+  background: linear-gradient(270deg, rgba(27, 15, 11, 0.6), rgba(27, 15, 11, 0));
+}
+#ui.desktop .tracker .q.main {
+  border-right-color: var(--gold);
+}
+#ui.desktop .tracker .q h4 {
+  font-size: 12.5px;
+}
+#ui.desktop .tracker .q p {
+  font-size: 13px;
 }
 .tracker .q {
   border-left: 2px solid var(--brass);
@@ -626,9 +785,27 @@
   top: calc(126px + var(--st));
   width: 46vw;
 }
+/* landscape: second row, under the boss bar when one is up */
+#ui.landscape .target {
+  top: calc(60px + var(--st));
+  width: min(34vw, 300px);
+}
+#ui.landscape:has(.bossbar.on) .target {
+  top: calc(100px + var(--st));
+}
 #ui.desktop .target {
-  top: 24px;
-  width: 360px;
+  top: 22px;
+  width: 380px;
+  zoom: var(--k, 1);
+}
+#ui.desktop .target .nm {
+  font-size: 14.5px;
+}
+#ui.desktop .target .bar-hp {
+  height: 11px;
+}
+#ui.desktop:has(.bossbar.on) .target {
+  top: 84px;
 }
 .target.on {
   opacity: 1;
@@ -638,6 +815,8 @@
   font-size: 12px;
   letter-spacing: 0.1em;
   white-space: nowrap;
+  /* names sit on open sky: a hard edge and a soft halo keep them readable */
+  text-shadow: 0 1px 0 #000, 0 0 4px rgba(0, 0, 0, 0.9), 0 0 10px rgba(0, 0, 0, 0.6);
 }
 .target .nm em {
   font-style: normal;
@@ -700,8 +879,47 @@
   height: 62%;
   filter: none;
 }
+.prompt .k {
+  flex: none;
+}
+/* phones: low enough to leave the rider's head and the target in view,
+   and within a short reach of either thumb. Portrait: in the gap above the
+   button cluster (which is laid out in px from the bottom), never over the
+   crosshair, and narrow enough to pass between the first-person buttons. */
 #ui.portrait .prompt {
-  bottom: calc(47% + var(--sb));
+  bottom: min(calc(315px + var(--sb)), calc(50% - 76px));
+  max-width: calc(100vw - 164px);
+  min-height: 44px;
+}
+#ui.landscape .prompt {
+  bottom: calc(68px + var(--sb));
+  max-width: 300px;
+  min-height: 44px;
+}
+/* landscape, gun up: the aim button owns that spot, so the prompt rides
+   above the crosshair */
+#ui.landscape.fp .prompt {
+  bottom: auto;
+  top: calc(133px + var(--st));
+  max-width: 290px;
+}
+.prompt .tx {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#ui.desktop .prompt {
+  bottom: 30%;
+  zoom: var(--k, 1);
+  padding: 7px 16px 7px 8px;
+  font-size: 15px;
+}
+#ui.desktop .prompt .k {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  background: linear-gradient(180deg, #f6dc98, #d6a94e 60%, #a8782c);
+  box-shadow: inset 0 -2px 0 rgba(90, 58, 18, 0.55), 0 1px 3px rgba(0, 0, 0, 0.5);
+  font-family: var(--f-body);
 }
 .cross {
   position: absolute;
@@ -769,14 +987,24 @@
 .ammo.low b {
   color: var(--red);
 }
+/* landscape: far right, between the menu row and the holster */
 #ui.landscape .ammo {
-  bottom: calc(290px + var(--sb));
-  right: calc(30px + var(--sr));
+  right: calc(14px + var(--sr));
+  bottom: calc(296px + var(--sb));
+  font-size: 24px;
 }
+/* desktop: off the right end of the health bar */
 #ui.desktop .ammo {
-  right: 50%;
-  margin-right: -330px;
-  bottom: 96px;
+  right: auto;
+  left: 50%;
+  margin-left: 250px;
+  bottom: 100px;
+  zoom: var(--k, 1);
+  text-align: left;
+  font-size: 30px;
+}
+#ui.desktop .ammo small {
+  font-size: 14px;
 }
 
 /* ------------------------------------------------------------ toasts, banners, numbers */
@@ -787,16 +1015,28 @@
   display: flex;
   flex-direction: column-reverse;
   gap: 3px;
-  width: 60vw;
+  width: 58vw;
 }
+/* landscape: right of the tracker column and above the prompt, three at most,
+   so the boss bar, the target and the banner keep the top of the screen */
 #ui.landscape .feed {
-  bottom: calc(46% + 6px);
-  left: calc(22px + var(--sl));
+  bottom: calc(120px + var(--sb));
+  left: calc(216px + var(--sl));
+  width: 210px;
+}
+#ui.landscape .feed .t:nth-child(n + 4) {
+  display: none;
 }
 #ui.desktop .feed {
-  left: 16px;
-  bottom: 110px;
-  width: 340px;
+  left: 18px;
+  bottom: 96px;
+  width: 380px;
+  gap: 4px;
+  zoom: var(--k, 1);
+}
+#ui.desktop .feed .t {
+  font-size: 13.5px;
+  padding: 4px 11px 4px 9px;
 }
 .feed .t {
   align-self: flex-start;
@@ -822,9 +1062,35 @@
   left: 0;
   right: 0;
   top: 23%;
+  padding: 0 calc(18px + var(--sr)) 0 calc(18px + var(--sl));
   text-align: center;
   opacity: 0;
   pointer-events: none;
+  /* --n: letters in the title (set by Hud). The type shrinks so a long place
+     name still sits on one line, and below 20 px it wraps instead. */
+  --fit: calc((100vw - 44px - var(--sl) - var(--sr)) / (var(--n, 12) * 0.74));
+  --max: min(7.4vw, 46px);
+}
+/* portrait: under the target frame (the tracker fades while a banner is up),
+   between the screen edge and the menu column. A long name takes two lines
+   rather than shrink to nothing. */
+#ui.portrait .banner {
+  top: calc(170px + var(--st));
+  padding: 0 calc(62px + var(--sr)) 0 calc(62px + var(--sl));
+  --fit: max(24px, calc((100vw - 132px - var(--sl) - var(--sr)) / (var(--n, 12) * 0.74)));
+}
+/* landscape: the lane between the tracker column and the button cluster */
+#ui.landscape .banner {
+  top: 27%;
+  padding: 0 calc(190px + var(--sr)) 0 calc(190px + var(--sl));
+  --fit: calc((100vw - 392px - var(--sl) - var(--sr)) / (var(--n, 12) * 0.74));
+  --max: 30px;
+}
+#ui.landscape:has(.bossbar.on) .banner {
+  top: 34%;
+}
+#ui.desktop .banner {
+  --max: calc(46px * var(--k, 1));
 }
 .banner.on {
   animation: banner 3.8s ease forwards;
@@ -832,8 +1098,12 @@
 .banner h2 {
   margin: 0;
   font-family: var(--f-title);
-  font-size: clamp(24px, 7.4vw, 46px);
+  font-size: clamp(20px, var(--fit), var(--max));
+  line-height: 1.12;
   letter-spacing: 0.14em;
+  /* the trailing letter-space would push the line off centre */
+  padding-left: 0.14em;
+  text-wrap: balance;
   color: var(--brass-hi);
   text-shadow: 0 2px 0 #4a2f10, 0 0 28px rgba(0, 0, 0, 0.9), 0 0 60px rgba(255, 160, 60, 0.35);
 }
@@ -849,8 +1119,14 @@
   margin: 0;
   font-family: var(--f-title);
   letter-spacing: 0.3em;
+  padding-left: 0.3em;
   font-size: 11px;
+  line-height: 1.5;
   text-transform: uppercase;
+  text-wrap: balance;
+}
+#ui.desktop .banner p {
+  font-size: calc(12.5px * var(--k, 1));
 }
 @keyframes banner {
   0% { opacity: 0; transform: translateY(10px) scale(1.04); letter-spacing: 0.1em; }
@@ -920,7 +1196,7 @@
   inset: 0;
   overflow: hidden;
 }
-.plate {
+.plates > .plate {
   position: absolute;
   left: 0;
   top: 0;
@@ -997,7 +1273,7 @@
 .bossbar {
   position: absolute;
   left: calc(14px + var(--sl, 0px));
-  top: calc(46px + var(--st));
+  top: calc(58px + var(--st));
   width: calc(100vw - 124px);
   text-align: left;
   opacity: 0;
@@ -1010,13 +1286,25 @@
   transform: translateX(-50%);
   text-align: center;
 }
+/* landscape: the top row is map, health and menu; the boss takes the second */
 #ui.landscape .bossbar {
-  top: calc(14px + var(--st));
-  width: min(40vw, 420px);
+  top: calc(58px + var(--st));
+  width: min(44vw, 400px);
 }
 #ui.desktop .bossbar {
-  top: 64px;
-  width: min(78vw, 520px);
+  top: 20px;
+  width: 620px;
+  zoom: var(--k, 1);
+}
+#ui.desktop .bossbar .nm {
+  font-size: 16px;
+}
+#ui.desktop .bossbar .nm em {
+  font-size: 21px;
+}
+#ui.desktop .bossbar .hp {
+  height: 16px;
+  margin-top: 6px;
 }
 .bossbar.on {
   opacity: 1;
@@ -1025,13 +1313,26 @@
   font-family: var(--f-title);
   font-size: 13px;
   letter-spacing: 0.14em;
-  color: var(--dim);
+  text-shadow: 0 1px 0 #000, 0 0 4px rgba(0, 0, 0, 0.9), 0 0 12px rgba(0, 0, 0, 0.7);
+  color: #e9dcc0;
   text-transform: uppercase;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .bossbar .nm em {
   font-style: normal;
   color: var(--gold);
   font-size: 15px;
+}
+/* portrait: the bar shares its row with the minimap, so set the name tighter */
+#ui.portrait .bossbar .nm {
+  font-size: 11.5px;
+  letter-spacing: 0.07em;
+}
+#ui.portrait .bossbar .nm em {
+  font-size: 14px;
+  letter-spacing: 0.09em;
 }
 .bossbar .hp {
   position: relative;

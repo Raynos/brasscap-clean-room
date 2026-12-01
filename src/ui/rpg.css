@@ -115,13 +115,13 @@
 
 /* ------------------------------------------------------------ quest tracker */
 /* portrait: right side under the minimap, clear of the menu column (right
-   8..46px, top 132..346px), the boss bar (top 118..153px) and the target frame */
+   8..52px, top 130..324px), the boss bar (top 58..92px) and the target frame */
 #ui .tracker.rpg {
   pointer-events: auto;
 }
 #ui.portrait .tracker.rpg {
   left: auto;
-  right: calc(56px + var(--sr));
+  right: calc(60px + var(--sr));
   top: calc(162px + var(--st));
   width: 150px;
   align-items: flex-end;
@@ -143,32 +143,20 @@
 #ui.portrait .tracker.rpg .q p {
   font-size: 11px;
 }
-/* landscape: under the menu row, left of the minimap and the button column */
+/* landscape: under the minimap in the top-left corner, above the stick */
 #ui.landscape .tracker.rpg {
-  left: auto;
-  right: calc(132px + var(--sr));
-  top: calc(96px + var(--st));
-  width: 160px;
-  max-height: 86px;
+  left: calc(12px + var(--sl));
+  top: calc(126px + var(--st));
+  width: 196px;
+  max-height: 84px;
   overflow: hidden;
-  align-items: flex-end;
-  text-align: right;
   gap: 5px;
-}
-#ui.landscape .tracker.rpg .q {
-  border-left: 0;
-  border-right: 2px solid var(--brass);
-  padding: 1px 7px 2px 0;
-  background: linear-gradient(270deg, rgba(27, 15, 11, 0.55), rgba(27, 15, 11, 0));
-}
-#ui.landscape .tracker.rpg .q.main {
-  border-right-color: var(--gold);
 }
 #ui.landscape .tracker.rpg .q h4 {
   font-size: 10.5px;
 }
 #ui.landscape .tracker.rpg .q p {
-  font-size: 11px;
+  font-size: 11.5px;
 }
 .tracker.rpg .q b {
   color: var(--brass-hi);

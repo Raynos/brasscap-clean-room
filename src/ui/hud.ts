@@ -28,7 +28,7 @@ const BUTTONS: BtnSpec[] = [
   { act: 'skill2', cls: 'b-skill2', ic: 'star', key: 'E' },
   { act: 'reload', cls: 'b-reload', ic: 'reload', key: 'R', size: 'small', only: 'fp' },
   { act: 'dodge', cls: 'b-dodge', ic: 'dodge', key: 'C' },
-  { act: 'jump', cls: 'b-jump', ic: 'jump', key: '␣' },
+  { act: 'jump', cls: 'b-jump', ic: 'jump', key: 'Spc' },
   { act: 'holster', cls: 'b-holster', ic: 'holster', key: 'X', size: 'small' },
   { act: 'ranged', cls: 'b-swap', ic: 'swap', key: '2', size: 'small', only: 'fp' },
   { act: 'heal', cls: 'b-heal', ic: 'heal', key: 'H', size: 'small' },
@@ -38,13 +38,19 @@ const BUTTONS: BtnSpec[] = [
   { act: 'attack', cls: 'b-fire2', ic: 'fire', key: '', only: 'fp', look: true },
 ];
 
-const MENU: { act: Action; ic: string }[] = [
-  { act: 'map', ic: 'map' },
-  { act: 'quests', ic: 'quests' },
-  { act: 'bags', ic: 'bags' },
-  { act: 'character', ic: 'character' },
-  { act: 'pause', ic: 'pause' },
+/** `key` is the desktop key cap. On phones the minimap stands in for the map button. */
+const MENU: { act: Action; ic: string; key: string; label: string }[] = [
+  { act: 'map', ic: 'map', key: 'M', label: 'Map' },
+  { act: 'quests', ic: 'quests', key: 'J', label: 'Journal' },
+  { act: 'bags', ic: 'bags', key: 'B', label: 'Saddlebags' },
+  { act: 'character', ic: 'character', key: 'K', label: 'Rider' },
+  { act: 'pause', ic: 'pause', key: 'Esc', label: 'Pause' },
 ];
+
+/** The desktop HUD is drawn for a 1600 x 900 window and scales with it. */
+export function desktopScale(w: number, h: number): number {
+  return Math.round(Math.max(0.85, Math.min(1.6, Math.min(w / 1600, h / 900))) * 100) / 100;
+}
 
 interface Num {
   el: HTMLSpanElement;
@@ -90,6 +96,7 @@ export class Hud {
   private promptEl!: HTMLElement;
   private promptText!: HTMLElement;
   private promptKey!: HTMLElement;
+  private promptIc = 'interact';
   private cross!: HTMLElement;
   private ammo!: HTMLElement;
   private feed!: HTMLElement;
@@ -103,6 +110,9 @@ export class Hud {
   private last = { hp: -1, max: -1, lvl: -1, money: -1, xp: -1, fp: false, region: '' };
   private bannerQueue: { title: string; sub?: string }[] = [];
   private bannerBusy = 0;
+  private bannerUp = false;
+  private bannerH!: HTMLElement;
+  private bannerP!: HTMLElement;
 
   constructor(root: HTMLElement) {
     this.root = root;
@@ -152,7 +162,9 @@ export class Hud {
     this.region = el('div', 'region');
     const menu = el('div', 'menu');
     for (const m of MENU) {
-      const b = el('button', `mb m-${m.act}`, `${icon(m.ic)}<i class="dot"></i>`);
+      const b = el('button', `mb m-${m.act}`, `${icon(m.ic)}<kbd>${m.key}</kbd><i class="dot"></i>`);
+      b.setAttribute('aria-label', m.label);
+      b.title = `${m.label} (${m.key})`;
       input.bindButton(b, m.act);
       menu.append(b);
     }
@@ -169,6 +181,8 @@ export class Hud {
     // ---- feed, banner, prompt, crosshair, ammo
     this.feed = el('div', 'feed');
     this.banner = el('div', 'banner', '<h2></h2><p></p>');
+    this.bannerH = this.banner.querySelector('h2')!;
+    this.bannerP = this.banner.querySelector('p')!;
     this.promptEl = el('div', 'prompt', `<span class="k"></span><span class="tx"></span>`);
     this.promptKey = this.promptEl.querySelector('.k')!;
     this.promptText = this.promptEl.querySelector('.tx')!;
@@ -227,6 +241,8 @@ export class Hud {
     this.layoutKind = kind;
     this.root.classList.remove('portrait', 'landscape', 'desktop');
     this.root.classList.add(kind);
+    this.root.style.setProperty('--k', String(kind === 'desktop' ? desktopScale(w, h) : 1));
+    if (this.promptEl?.classList.contains('on')) this.promptKey.innerHTML = kind === 'desktop' ? 'F' : icon(this.promptIc);
   }
 
   // ------------------------------------------------------------ messages
@@ -249,8 +265,9 @@ export class Hud {
       this.promptEl.classList.remove('on');
       return;
     }
-    if (this.promptText.textContent !== text) {
+    if (this.promptText.textContent !== text || this.promptIc !== ic) {
       this.promptText.textContent = text;
+      this.promptIc = ic;
       this.promptKey.innerHTML = this.layoutKind === 'desktop' ? 'F' : icon(ic);
     }
     this.promptEl.classList.add('on');
@@ -391,16 +408,23 @@ export class Hud {
       }
     }
 
-    // banners, one at a time
+    // banners, one at a time; `bn` on the root lets the tracker step aside
     this.bannerBusy -= dt;
     if (this.bannerBusy <= 0 && this.bannerQueue.length) {
       const b = this.bannerQueue.shift()!;
-      this.banner.querySelector('h2')!.textContent = b.title;
-      this.banner.querySelector('p')!.textContent = b.sub ?? '';
+      this.bannerH.textContent = b.title;
+      this.bannerP.textContent = b.sub ?? '';
+      // the title's length sets its type size (hud.css: .banner --fit)
+      this.banner.style.setProperty('--n', String(Math.max(8, b.title.length)));
       this.banner.classList.remove('on');
       void this.banner.offsetWidth;
       this.banner.classList.add('on');
       this.bannerBusy = 3.9;
+    }
+    const up = this.bannerBusy > 0.7;
+    if (up !== this.bannerUp) {
+      this.bannerUp = up;
+      this.root.classList.toggle('bn', up);
     }
 
     // world-anchored numbers
