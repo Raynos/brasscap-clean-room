@@ -1723,6 +1723,60 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
 }
 
 /** What was left in the street, and who lives in it now. */
+/**
+ * The street's south lip where no building stands over it: a post and rail the
+ * town put up when it still buried its own. Sagged, not gone: the lower rail
+ * holds everywhere, so a roll in a fight stops at it and not a hundred metres down.
+ */
+function rimRail(d: Dresser): void {
+  const g = d.ground;
+  const RUNS: { pts: [number, number][]; sag: number[] }[] = [
+    // west of the Last Drop, behind the chapel's side of the street
+    { pts: [[147.0, 279.0], [149.6, 281.0], [152.6, 281.1], [155.4, 283.0], [158.6, 283.1]], sag: [1] },
+    // between the gallows pier and the Grand Hotel
+    { pts: [[175.3, 287.3], [178.4, 289.0], [181.6, 289.2], [184.8, 289.2], [187.8, 289.0], [189.3, 287.5]], sag: [2] },
+  ];
+  RUNS.forEach((run, r) => {
+    for (let i = 0; i < run.pts.length; i++) {
+      const [x, z] = run.pts[i]!;
+      const y = g.heightAt(x, z);
+      const nx = run.pts[i + 1];
+      const k = r * 17 + i;
+      d.place(
+        x,
+        z,
+        0,
+        (m) => {
+          const lean = (hash1(k * 3.7 + 0.4) - 0.5) * 0.16;
+          m.rod([0, -0.6, 0], [lean, 1.15, lean * 0.6], 0.08, 0.065, 5, shade(WEATHER, 0.78 + 0.3 * hash1(k * 1.9)), 0);
+          m.blob(0.18, 0.06, -0.14, 0.2, 0.14, 0.18, 5, 2, shade(BONE, 0.88), 0);
+          if (!nx) return;
+          const dx = nx[0] - x;
+          const dz = nx[1] - z;
+          const dy = g.heightAt(nx[0], nx[1]) - y;
+          m.rod([0, 0.55, 0], [dx, dy + 0.55, dz], 0.04, 0.035, 4, shade(WEATHER, 0.8 + 0.25 * hash1(k + 0.55)), 0);
+          if (run.sag.includes(i)) {
+            // the top rail let go at the far post: it hangs from this one, its end in the dust
+            m.rod([lean, 1.0, 0], [dx * 0.62, dy * 0.62 + 0.12, dz * 0.62 - 0.25], 0.04, 0.035, 4, shade(WEATHER, 0.9), 0);
+          } else {
+            m.rod([0, 1.0, 0], [dx, dy + 1.0, dz], 0.04, 0.035, 4, shade(WEATHER, 0.8 + 0.25 * hash1(k + 1)), 0);
+          }
+          // whitewashed kerb stones on the street side
+          const n = Math.max(1, Math.round(Math.hypot(dx, dz) / 1.4));
+          for (let j = 1; j < n; j++) m.blob((dx * j) / n, (dy * j) / n + 0.07, (dz * j) / n - 0.26, 0.2, 0.14, 0.17, 5, 2, shade(BONE, 0.8 + 0.25 * hash1(j * 3.1 + k)), 0);
+        },
+        y,
+      );
+      d.post(x, y - 0.2, z, 0.1, 1.4);
+      if (nx) {
+        const len = Math.hypot(nx[0] - x, nx[1] - z);
+        const y1 = g.heightAt(nx[0], nx[1]);
+        solid(d, (x + nx[0]) / 2, (z + nx[1]) / 2, Math.atan2(nx[0] - x, nx[1] - z), Math.min(y, y1), 0, 0.7 + Math.abs(y1 - y) / 2, 0, 0.05, 0.7 + Math.abs(y1 - y) / 2, len / 2);
+      }
+    }
+  });
+}
+
 function leavings(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
   // ---- the squatters' camp between the chapel and the assay office
@@ -2019,6 +2073,7 @@ export function buildPerdition(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
   benchTrail(d, keep);
   coachRoad(d, keep);
+  rimRail(d);
   leavings(d, keep);
 
   // ------------------------------------------------ north side, backs to the cliff, west to east
