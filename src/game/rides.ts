@@ -49,6 +49,8 @@ export interface LiftDef {
   start: number;
   /** Save flag that unchains the cage (quests hand it out); absent = free to use. */
   lock?: string;
+  /** Save flag that lets the cage be sent DOWN from its top stop (the winding house key); coming up is always free. */
+  lockDown?: string;
 }
 
 /** How fast a cage may be going `left` metres from its stop, to pull up gently. */
@@ -226,6 +228,15 @@ export class Lift {
     return !this.g.state.getFlag(l) && !new URLSearchParams(location.search).has('unlock');
   }
 
+  /** Sent down from the top, by somebody standing up there, without the winding house key? */
+  private keyed(stop: number): boolean {
+    const l = this.def.lockDown;
+    if (!l || stop >= this.at) return false;
+    const top = this.def.stops[this.def.stops.length - 1]!;
+    if (this.g.player.pos.y < top - 8) return false;
+    return !this.g.state.getFlag(l) && !new URLSearchParams(location.search).has('unlock');
+  }
+
   /** Throw a lever in the cage. */
   lever(dir: number): void {
     const n = nextStop(this.def.stops, this.at, dir);
@@ -243,6 +254,11 @@ export class Lift {
     if (this.at < 0 || stop === this.at || stop < 0 || stop >= this.def.stops.length) return;
     if (this.locked()) {
       bus.emit('toast', { text: 'The cage is chained. It wants a lift token.', kind: 'warn' });
+      return;
+    }
+    if (this.keyed(stop)) {
+      bus.emit('toast', { text: 'The winding house is locked. Somebody in town has the key.', kind: 'warn' });
+      this.g.sound.cue('coupler_clank', this.node.position);
       return;
     }
     this.from = this.at;
@@ -340,7 +356,7 @@ export class Rides implements System {
   readonly lifts: Lift[] = [];
 
   constructor(g: Game) {
-    this.lifts.push(new Lift(g, { id: 'long_drop', name: 'The Long Drop', x: LONG_DROP.x, z: LONG_DROP.z, stops: [LONG_DROP.bottom, LONG_DROP.top], sides: [1, -1], speed: 17, head: 7.2, start: 1 }));
+    this.lifts.push(new Lift(g, { id: 'long_drop', name: 'The Long Drop', x: LONG_DROP.x, z: LONG_DROP.z, stops: [LONG_DROP.bottom, LONG_DROP.top], sides: [1, -1], speed: 17, lockDown: 'lift_long_drop', head: 7.2, start: 1 }));
     // the Hanging Houses' powder hoist: off the lowest deck of the Walk, down to the Landing
     this.lifts.push(new Lift(g, { id: 'houses_hoist', name: 'The Powder Hoist', x: HOUSES.hoist.x, z: HOUSES.hoist.z, stops: [HOUSES.hoist.bottom, HOUSES.hoist.top], sides: [1, -1], speed: 15, head: HOUSES.hoist.head, start: 1 }));
     for (const s of SHAFTS) {
