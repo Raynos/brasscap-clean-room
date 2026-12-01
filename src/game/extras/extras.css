@@ -51,13 +51,27 @@
   color: #ff9a80;
 }
 
+/* Landscape: the strip of sky between the health plate and the menu row, above the boss bar. */
 #ui.landscape .xcard {
-  top: calc(100px + var(--st));
+  left: 56%;
+  top: calc(5px + var(--st));
+  padding: 3px 10px 4px;
 }
+#ui.landscape .xcard .xt {
+  font-size: 10px;
+}
+#ui.landscape .xcard .xl {
+  font-size: 11px;
+  margin-top: 0;
+}
+#ui.landscape .xcard .xv {
+  font-size: 17px;
+}
+/* Portrait: under the quest tracker, left of the menu column, clear of the buttons on the right edge. */
 #ui.portrait .xcard {
   left: auto;
-  right: calc(10px + var(--sr));
-  top: calc(360px + var(--st));
+  right: calc(60px + var(--sr));
+  top: calc(234px + var(--st));
   transform: none;
   min-width: 0;
   width: 130px;
