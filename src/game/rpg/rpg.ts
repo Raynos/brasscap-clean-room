@@ -11,6 +11,7 @@ import '../../ui/rpg.css';
 import * as THREE from 'three';
 import { bus, type GameEvents } from '../../core/events';
 import { input } from '../../input';
+import { lights, type PointLight } from '../../render/lit';
 import { MINI_SPAN } from '../../ui/minimap';
 import { Panels } from '../../ui/panels';
 import { POIS, type Poi } from '../../world/pois';
@@ -258,6 +259,8 @@ export class Rpg implements System {
   private talkFrom = new THREE.Vector3();
   private talkAt = new THREE.Vector3();
   private talkTo_ = new THREE.Vector3();
+  /** A lamp held up for a face in the dark, while a conversation lasts. */
+  private talkKey: PointLight | null = null;
 
   talkTo(a: NpcActor, chained = false): void {
     if (this.panels.isOpen) return;
@@ -274,6 +277,8 @@ export class Rpg implements System {
     this.panels.openDialogue(conv, () => {
       a.talking = false;
       if (g.cam.cine?.from === this.talkFrom) g.cam.cine = null;
+      if (this.talkKey) lights.remove(this.talkKey);
+      this.talkKey = null;
       this.refresh();
       // a hand-in may have unlocked their next job: offer it straight away
       if (handIns && !chained && this.quests.marker(id) === 'available') this.talkTo(a, true);
@@ -303,6 +308,12 @@ export class Rpg implements System {
       this.talkTo_.copy(this.talkAt).sub(this.talkFrom).setLength(Math.max(0.1, this.talkFrom.distanceTo(this.talkAt) - 0.6)).add(this.talkFrom);
       if (!g.physics.lineOfSight(this.talkFrom, this.talkTo_)) continue;
       g.cam.cine = { from: this.talkFrom, at: this.talkAt, fov: portrait ? 54 : 34, blend: 5 };
+      // under the rock a face is a shadow under a hat brim: a lamp from the eye's side picks it out
+      if (!this.talkKey && g.terrain.heightAt(a.pos.x, a.pos.z) - a.pos.y > 10) {
+        this.talkTo_.lerpVectors(this.talkFrom, this.talkAt, 0.45);
+        this.talkTo_.y += 0.35;
+        this.talkKey = lights.add(this.talkTo_, 0xffd9a8, 4.2, { priority: 6, intensity: 0.85 });
+      }
       return;
     }
   }
