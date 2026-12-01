@@ -166,6 +166,18 @@ export function mayCrew(o: { aboard: boolean; nearest: number; inView: boolean; 
   return o.nearest > SURE_CLEAR || !o.inView || o.hidden;
 }
 
+/**
+ * A hand who has not been aboard yet (a save loaded beside the train, a rider
+ * who boarded before the crew were up) cannot wait for the drifter to walk a
+ * furlong off: the job would have nobody to fight. They step out wherever the
+ * camera is not looking, and not at arm's length.
+ */
+export function mayFill(o: { boot: boolean; aboard: boolean; nearest: number; seen: boolean; dist: number }): boolean {
+  if (o.nearest > BRING_IN) return false;
+  if (o.boot) return true;
+  return !o.seen && o.dist > (o.aboard ? 14 : 8);
+}
+
 /** Fresh boardings and leavings, from the car underfoot each frame. */
 export class BoardWatch {
   aboard = false;
@@ -368,7 +380,16 @@ export class TrainFight implements System {
       if (done) continue;
       if (s.diedAt >= 0 && g.time - s.diedAt < RESPAWN) continue;
       gate ??= mayCrew({ aboard, nearest, inView: this.inView(), hidden: this.hidden() });
-      if (!gate) continue;
+      if (!gate) {
+        // nobody saw this one fall: they may come up out of the camera's eye
+        if (s.diedAt >= 0) continue;
+        s.frame.node.localToWorld(_v.set(s.spot.x, s.frame.y + 1, s.spot.z));
+        _s.center.copy(_v);
+        _s.radius = 1.5;
+        const cam = g.gfx.camera;
+        _fr.setFromProjectionMatrix(_pm.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
+        if (!mayFill({ boot: g.time < 2.5, aboard, nearest, seen: _fr.intersectsSphere(_s), dist: _v.distanceTo(pl) })) continue;
+      }
       if (s.mob) s.mob.gone = true; // the corpse, out of sight
       const sp = s.spot;
       s.mob = g.mobs.spawn(sp.def, sp.x, s.frame.y, sp.z, sp.yaw, { frame: s.frame, camp: 'train' });

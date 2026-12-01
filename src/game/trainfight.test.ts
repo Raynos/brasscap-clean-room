@@ -19,6 +19,7 @@ import {
   deckAt,
   deckFrame,
   mayCrew,
+  mayFill,
   type CrewQuest,
 } from './trainfight';
 
@@ -183,6 +184,16 @@ describe('pacing', () => {
     expect(bessThrottle(12.8, 2)).toBeGreaterThan(12.8);
     expect(bessThrottle(12.8, 3)).toBeGreaterThan(bessThrottle(12.8, 2));
     expect(bessThrottle(12.8, 3)).toBeLessThanOrEqual(27);
+  });
+
+  it('never leaves a rider on an empty train: fresh hands come up behind the camera', () => {
+    const o = { boot: false, aboard: true, nearest: 3, seen: false, dist: 20 };
+    expect(mayFill(o)).toBe(true);
+    expect(mayFill({ ...o, seen: true })).toBe(false);
+    expect(mayFill({ ...o, dist: 10 })).toBe(false);
+    expect(mayFill({ ...o, aboard: false, dist: 10 })).toBe(true);
+    expect(mayFill({ ...o, seen: true, boot: true })).toBe(true);
+    expect(mayFill({ ...o, nearest: 400, boot: true })).toBe(false);
   });
 
   it('only crews the train where nobody can watch it happen', () => {
