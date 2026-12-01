@@ -232,5 +232,5 @@
 }
 /* A boss bar has the top of a phone: the lesson drops under it and under the target plate. */
 #ui.portrait:has(.bossbar.on) .coach {
-  top: calc(118px + var(--st));
+  top: calc(152px + var(--st));
 }
