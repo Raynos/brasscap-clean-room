@@ -909,7 +909,8 @@ export class Mobs implements System, MobHost {
     } else g.hud.setTarget(null);
     // boss bar
     const b = this.boss;
-    if (b && !b.dead) {
+    // a boss carried off down the line (or left behind) is not the fight any more
+    if (b && !b.dead && b.wpos.distanceToSquared(pp) < 70 * 70) {
       this.bossEl.classList.add('on');
       this.bossFill.style.transform = `scaleX(${b.hpFrac.toFixed(3)})`;
       this.bossGhost.style.transform = `scaleX(${b.hpFrac.toFixed(3)})`;
