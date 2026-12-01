@@ -5,7 +5,7 @@ import { bus } from '../core/events';
 import { Rng } from '../core/noise';
 import { MeshBuilder, type Col } from '../chars/build';
 import { clipDuration, type Carry } from '../chars/humanAnim';
-import { buildWeapon, type WeaponModel } from '../chars/weapons';
+import { buildWeapon, stowOnBack, type WeaponModel } from '../chars/weapons';
 import { input } from '../input';
 import { hand, makeLit } from '../render/lit';
 import { POIS } from '../world/pois';
@@ -332,6 +332,11 @@ export class Combat implements System {
     }
     pl.anim.weapon = this.held;
     pl.anim.carry = w ? (CARRY[w.cls] ?? 'none') : 'none';
+    // what is not in hand is worn: revolvers in the holsters (empty if none are owned), a long gun slung on the back
+    const guns = [g.state.weapon('ranged'), g.state.weapon('ranged2')];
+    pl.anim.gunsOut = w?.cls === 'revolvers' || !guns.some((x) => x?.cls === 'revolvers') ? 2 : 0;
+    const slung = guns.find((x) => x && x !== w && x.cls !== 'revolvers');
+    stowOnBack(pl.human, slung ? slung.cls : null);
     this.vm.set(this.stance === 'gun' && w ? w.cls : null);
     if (this.held) this.trail.reset(pl.pos);
   }

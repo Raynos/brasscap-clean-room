@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { buildCreature, QUADS, Quadruped, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
 import { HumanAnim, clipDuration, type Carry } from '../../chars/humanAnim';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
-import { lookFor } from '../../chars/looks';
+import { lookForEnemy } from '../../chars/looks';
 import { buildWeapon, type WeaponModel } from '../../chars/weapons';
 import { castsDynamic } from '../../render/shadows';
 import type { EnemyDef, WeaponClass } from '../defs';
@@ -62,7 +62,7 @@ export class HumanBody implements Body {
   private aimAmt = 0;
 
   constructor(def: EnemyDef, seed: number) {
-    const look = lookFor(def.look);
+    const look = lookForEnemy(def);
     this.human = buildHumanoid(look, seed);
     this.root = this.human.root;
     this.root.scale.multiplyScalar(def.scale);

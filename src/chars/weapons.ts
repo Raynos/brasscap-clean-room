@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import type { WeaponClass } from '../game/defs';
 import { makeLit } from '../render/lit';
 import { MeshBuilder, shade, type Col } from './build';
+import type { Humanoid } from './humanoid';
 
 export interface WeaponModel {
   cls: WeaponClass;
@@ -426,4 +427,37 @@ export function buildWeapon(cls: WeaponClass, accent: number = BRASS): WeaponMod
   const mesh = new THREE.Mesh(m.geometry(), weaponMaterial());
   mesh.frustumCulled = false;
   return { cls, mesh, tip, base, support, twoHanded, ranged };
+}
+
+const _basis = new THREE.Matrix4();
+const _bx = new THREE.Vector3();
+const _by = new THREE.Vector3();
+const _bz = new THREE.Vector3();
+
+/**
+ * Sling a long gun across a body's back: butt low by the right hip, muzzle up
+ * past the left shoulder (null clears it). It is one more small mesh, so this
+ * is for the player, not for a crowd.
+ */
+export function stowOnBack(h: Humanoid, cls: WeaponClass | null): void {
+  const old = h.stowed;
+  if (old) {
+    if (old.cls === cls) return;
+    old.mesh.removeFromParent();
+    old.mesh.geometry.dispose();
+    h.stowed = undefined;
+  }
+  if (!cls) return;
+  const w = buildWeapon(cls);
+  const lean = 1.1; // radians up from level
+  _bz.set(Math.cos(lean), Math.sin(lean), 0.07).normalize(); // the bore: the butt stands off the back, on the bedroll
+  _by.set(-Math.sin(lean), Math.cos(lean), 0); // sights toward the spine
+  _bx.crossVectors(_by, _bz).normalize();
+  _by.crossVectors(_bz, _bx);
+  w.mesh.quaternion.setFromRotationMatrix(_basis.makeBasis(_bx, _by, _bz));
+  // hang it by its middle
+  w.mesh.position.set(0, 0, 0).addScaledVector(_bz, -(w.tip.z - 0.35) / 2);
+  w.mesh.layers.mask = h.mesh.layers.mask;
+  h.sockets.back.add(w.mesh);
+  h.stowed = w;
 }

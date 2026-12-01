@@ -4,10 +4,11 @@ import { createSky } from '../render/sky';
 import { Terrain, createFarGround } from '../world/terrain';
 import { APRON, ZONE } from '../world/layout';
 import { buildHumanoid } from '../chars/humanoid';
-import { lookFor } from '../chars/looks';
+import { lookFor, lookForEnemy } from '../chars/looks';
+import { getEnemy } from '../game/data/enemies';
 import { HumanAnim, type Carry } from '../chars/humanAnim';
 import { castsDynamic } from '../render/shadows';
-import { buildWeapon } from '../chars/weapons';
+import { buildWeapon, stowOnBack } from '../chars/weapons';
 import type { WeaponClass } from '../game/defs';
 import { buildCreature, type Creature, type CreatureAct } from '../chars/creatures';
 
@@ -35,9 +36,16 @@ async function boot() {
   });
   addEventListener('resize', () => gfx.resize());
 
-  // --- debug line-up: ?show=drifter,tin_bruiser
+  // --- debug line-up: ?show=drifter,tin_bruiser (a look key, or an enemy id for its rank marks).
+  // turn, speed, carry, weapon, anim, at, aim, guns and stow take one value for all or a list, one per body
+  // ('-' = none); spin turns everybody on the spot, rad/s.
   const show = q.get('show');
   const lineup: { h: ReturnType<typeof buildHumanoid>; anim: HumanAnim; clip: string | null; at: number }[] = [];
+  const per = (name: string, i: number, def: string): string => {
+    const v = (q.get(name) ?? def).split(',');
+    return v[i % v.length] ?? def;
+  };
+  const spin = Number(q.get('spin') ?? 0);
   if (show) {
     const keys = show.split(',');
     const yaw0 = (state.yaw * Math.PI) / 180;
@@ -45,32 +53,38 @@ async function boot() {
     const r = new THREE.Vector3(f.z, 0, -f.x);
     const dist = Number(q.get('dist') ?? 4.2);
     keys.forEach((k, i) => {
-      const h = buildHumanoid(lookFor(k), i + 1);
+      const foe = getEnemy(k);
+      const h = buildHumanoid(foe ? lookForEnemy(foe) : lookFor(k), i + 1);
       const off = (i - (keys.length - 1) / 2) * Number(q.get('gap') ?? 0.85);
       const x = state.x + f.x * dist + r.x * off;
       const z = state.z + f.z * dist + r.z * off;
       h.root.position.set(x, terrain.heightAt(x, z), z);
-      h.root.rotation.y = yaw0 + Math.PI + Number(q.get('turn') ?? 0.5);
+      h.root.rotation.y = yaw0 + Math.PI + Number(per('turn', i, '0.5'));
       castsDynamic(h.root);
       gfx.scene.add(h.root);
       const anim = new HumanAnim(h);
-      anim.speed = Number(q.get('speed') ?? 0);
-      anim.carry = (q.get('carry') ?? 'none') as Carry;
-      anim.aim = Number(q.get('aim') ?? 0);
+      anim.speed = Number(per('speed', i, '0'));
+      anim.carry = per('carry', i, 'none') as Carry;
+      anim.aim = Number(per('aim', i, '0'));
+      const guns = per('guns', i, '');
+      if (guns) anim.gunsOut = Number(guns) as 0 | 1 | 2;
+      const stow = per('stow', i, '-');
+      if (stow !== '-') stowOnBack(h, stow as WeaponClass);
       if (q.get('air')) {
         anim.grounded = false;
         anim.vy = Number(q.get('air'));
       }
-      const wk = q.get('weapon');
-      if (wk) {
+      const wk = per('weapon', i, '-');
+      if (wk !== '-') {
         const wm = buildWeapon(wk as WeaponClass);
         h.sockets.handR.add(wm.mesh);
         anim.weapon = wm;
         anim.aimPitch = Number(q.get('pitch') ?? 0);
       }
-      const clip = q.get('anim');
+      const clipName = per('anim', i, '-');
+      const clip = clipName === '-' ? null : clipName;
       if (clip) anim.play(clip, { speed: 0.0001 });
-      lineup.push({ h, anim, clip, at: Number(q.get('at') ?? 0.5) });
+      lineup.push({ h, anim, clip, at: Number(per('at', i, '0.5')) });
     });
     state.y = terrain.heightAt(state.x, state.z) + Number(q.get('eye') ?? 1.5);
   }
@@ -128,6 +142,7 @@ async function boot() {
     gfx.shadowFocus.copy(gfx.camera.position).addScaledVector(fwd, 20);
     terrain.cull(gfx.camera.position);
     for (const l of lineup) {
+      if (spin) l.h.root.rotation.y += spin * dt;
       if (l.clip) l.anim.scrub(l.clip, l.at);
       l.anim.update(dt);
     }
