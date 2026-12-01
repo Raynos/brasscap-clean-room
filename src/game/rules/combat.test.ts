@@ -8,6 +8,7 @@ import {
   levelDiffDealt,
   levelDiffTaken,
   playerHit,
+  reloadSeconds,
   resolveStagger,
 } from './combat';
 import { armorK, enemyBaseHp, playerBaseHp } from './leveling';
@@ -137,6 +138,12 @@ describe('hits', () => {
     const gone = playerHit({ weapon: w, level: 2, targetLevel: 2, distance: 500, rng: mid }).damage;
     expect(far).toBeLessThan(near);
     expect(gone).toBe(0);
+  });
+
+  it('reloads take the weapon time at base speed, less with reload gear', () => {
+    const w = getWeapon('rev_navy')!;
+    expect(reloadSeconds(w, 1)).toBeCloseTo(w.reload!);
+    expect(reloadSeconds(w, 1.25)).toBeCloseTo(w.reload! / 1.25);
   });
 
   it('power and swing multipliers scale damage', () => {

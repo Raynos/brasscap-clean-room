@@ -105,6 +105,16 @@ export function weaponBaseHit(weapon: WeaponDef, level: number, power = 0): numb
   return weapon.damage * weaponLevelFactor(weapon.reqLevel, Math.max(level, weapon.reqLevel)) * (1 + power);
 }
 
+/** A melee combo's next swing may start this far (as a fraction) into the current one. */
+export const COMBO_CHAIN = 0.8;
+/** A held trigger on a gun that is not automatic fires again this long after its cooldown, s. */
+export const TRIGGER_REPEAT = 0.12;
+
+/** Seconds a full reload takes at a reload-speed multiplier (PlayerState.reloadSpeed: 1 = base). */
+export function reloadSeconds(weapon: Pick<WeaponDef, 'reload'>, reloadSpeed = 1): number {
+  return (weapon.reload ?? 2) / Math.max(0.5, reloadSpeed);
+}
+
 /** Tooltip DPS estimate (non-crit average, no reload for melee). */
 export function weaponDps(weapon: WeaponDef, level: number, power = 0): number {
   const hit = weaponBaseHit(weapon, level, power) * (weapon.pellets ?? 1);

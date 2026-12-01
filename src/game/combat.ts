@@ -14,7 +14,7 @@ import type { SkillDef, WeaponClass, WeaponDef } from './defs';
 import type { Game, System } from './game';
 import type { HitInfo } from './mobs/mobs';
 import type { Mob } from './mobs/mob';
-import { playerHit } from './rules';
+import { COMBO_CHAIN, playerHit, reloadSeconds, TRIGGER_REPEAT } from './rules';
 import { Trail } from './vfx';
 
 const SKILL: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
@@ -598,7 +598,7 @@ export class Combat implements System {
         }
       }
       // the next swing may start a little before this one is fully done
-      const chainAt = this.swingDur * 0.8;
+      const chainAt = this.swingDur * COMBO_CHAIN;
       if (this.swingT >= chainAt && this.queued) {
         this.comboT = 1;
         this.swingI++;
@@ -694,7 +694,7 @@ export class Combat implements System {
         bus.emit('sfx', { name: 'reload_done' });
       }
     } else if (!busy && clip < mag && (input.pressed('reload') || (clip <= 0 && (input.down('attack') || this.fireCd < -0.6)))) {
-      this.reloadT = (w.reload ?? 2) / (1 + st.reloadSpeed);
+      this.reloadT = reloadSeconds(w, st.reloadSpeed);
       this.vm.reload(this.reloadT);
       this.burst = null;
       bus.emit('sfx', { name: 'reload' });
@@ -714,7 +714,7 @@ export class Combat implements System {
 
     // ---- trigger
     const auto = w.cls === 'revolvers';
-    const want = auto ? input.down('attack') : input.pressed('attack') || (input.down('attack') && this.fireCd < -0.12);
+    const want = auto ? input.down('attack') : input.pressed('attack') || (input.down('attack') && this.fireCd < -TRIGGER_REPEAT);
     const interval = 60 / ((w.rpm ?? 120) * (this.rapidT > 0 ? 2 : 1));
     if (this.burst) {
       this.burst.t -= dt;
