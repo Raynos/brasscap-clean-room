@@ -183,6 +183,14 @@ void main() {
     vec3 dirt = srgb(216.0, 174.0, 128.0) * (0.74 + 0.42 * scuff);
     float w = smoothstep(0.12, 0.62, road + (nGrain - 0.5) * 0.35);
     alb = mix(alb, dirt, w * 0.9);
+    if (rd.b > 0.03) {
+      // a wagon road: two wheel ruts cut dark either side of a hoof-pocked crown (rd.b is the place across the road)
+      float off = (rd.b - 0.5) * 12.0 + (texture2D(tNoise, wp.xz / 29.0).r - 0.5) * 0.5;
+      float rut = 1.0 - smoothstep(0.13, 0.36, abs(abs(off) - 0.74));
+      rut *= smoothstep(0.2, 0.5, texture2D(tNoise, wp.xz / 8.3).g + 0.2);
+      float crown = (1.0 - smoothstep(0.15, 0.5, abs(off))) * scuff;
+      alb *= 1.0 - w * (0.42 * rut + 0.14 * crown);
+    }
   }
 
   // --- authored materials

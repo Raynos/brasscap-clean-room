@@ -203,8 +203,11 @@ export function roadEdge(x: number, z: number): number {
 /**
  * The mask the terrain shader reads: R = how worn the ground is (0..1),
  * G = height of the road there / 512 so a trail on the rim does not paint the
- * canyon floor beneath it.
+ * canyon floor beneath it, B = on a wagon road, where across it a point lies
+ * (0.5 on the centre line, RUT_SPAN metres from 0 to 1; 0 off the road). The
+ * shader cuts the wheel ruts from B, so they stay sharp however coarse the mask.
  */
+export const RUT_SPAN = 12;
 export function buildRoadMask(heightAt: (x: number, z: number) => number): THREE.CanvasTexture {
   const S = 1024;
   const cv = document.createElement('canvas');
@@ -247,6 +250,37 @@ export function buildRoadMask(heightAt: (x: number, z: number) => number): THREE
     ctx.arc(p.x * k, p.z * k, p.r * k, 0, Math.PI * 2);
     ctx.fill();
   }
+  // wagon roads: a ramp across each one, so the shader knows how far off the centre line it is
+  const cv2 = document.createElement('canvas');
+  cv2.width = cv2.height = S;
+  const c2 = cv2.getContext('2d')!;
+  c2.fillStyle = '#000';
+  c2.fillRect(0, 0, S, S);
+  c2.lineCap = 'round';
+  for (const r of ROADS) {
+    if (r.width < 5 || r.id === 'main_street') continue;
+    for (let i = 0; i < r.pts.length - 1; i++) {
+      const a = r.pts[i]!;
+      const b = r.pts[i + 1]!;
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      const nx = -(b[1] - a[1]) / len;
+      const nz = (b[0] - a[0]) / len;
+      const half = RUT_SPAN / 2;
+      const grad = c2.createLinearGradient((a[0] - nx * half) * k, (a[1] - nz * half) * k, (a[0] + nx * half) * k, (a[1] + nz * half) * k);
+      grad.addColorStop(0, '#000');
+      grad.addColorStop(1, '#fff');
+      c2.strokeStyle = grad;
+      c2.lineWidth = 4.2 * k;
+      c2.beginPath();
+      c2.moveTo(a[0] * k, a[1] * k);
+      c2.lineTo(b[0] * k, b[1] * k);
+      c2.stroke();
+    }
+  }
+  const img = ctx.getImageData(0, 0, S, S);
+  const ramp = c2.getImageData(0, 0, S, S).data;
+  for (let i = 0; i < ramp.length; i += 4) img.data[i + 2] = ramp[i]!;
+  ctx.putImageData(img, 0, 0);
   const tex = new THREE.CanvasTexture(cv);
   tex.colorSpace = THREE.NoColorSpace;
   tex.minFilter = THREE.LinearFilter;
