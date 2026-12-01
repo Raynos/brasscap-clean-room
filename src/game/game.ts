@@ -30,6 +30,7 @@ import { Coach } from './coach';
 import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
+import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
 import { Ziplines } from './zipline';
@@ -221,6 +222,7 @@ export class Game {
     g.systems.push(new Eye(g));
     g.systems.push(new Vistas(g));
     g.systems.push(new Coach(g));
+    g.systems.push(new Governor(g));
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);
