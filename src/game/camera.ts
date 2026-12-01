@@ -32,6 +32,9 @@ export class CameraRig {
   boom = 4.3;
   /** Extra height of the look-at point (driving the locomotive looks over the cab roof). */
   pivotUp = 0;
+  /** The fight camera's own share of the boom and the lift, on top of whoever owns the two above. */
+  boomAdd = 0;
+  pivotAdd = 0;
   private pivotUpNow = 0;
   private curBoom = 4.3;
   /** 0..1, decays; shakes the view by trauma squared. */
@@ -122,10 +125,10 @@ export class CameraRig {
     const portrait = cam.aspect < 1;
     // ---- third person boom
     const shoulder = portrait ? 0.2 : 0.42;
-    this.pivotUpNow += (this.pivotUp - this.pivotUpNow) * (1 - Math.exp(-dt * 4));
+    this.pivotUpNow += (this.pivotUp + this.pivotAdd - this.pivotUpNow) * (1 - Math.exp(-dt * 4));
     _pivot.set(player.pos.x, player.pos.y + 1.5 * h + this.dip * 0.5 + this.pivotUpNow, player.pos.z);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
-    const want = this.boom * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25);
+    const want = (this.boom + this.boomAdd) * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25);
     _back.copy(_dir).multiplyScalar(-1);
     _tp.copy(_pivot).addScaledVector(_right, shoulder).addScaledVector(_back, 0.001);
     // keep the shoulder offset out of walls

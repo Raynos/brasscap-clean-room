@@ -26,6 +26,7 @@ import { Carts } from './carts';
 import { Duels } from './duels';
 import { Ladders } from './ladders';
 import { Lariat } from './lariat';
+import { FightCam } from './fightcam';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
 import { Ziplines } from './zipline';
@@ -69,6 +70,8 @@ export class Game {
   zipline!: Ziplines;
   queen!: QueenHunt;
   handcar!: Handcar;
+  /** Keeps the fight in frame: room for big foes, a turn toward them on a phone. */
+  fightCam!: FightCam;
   /** Kessler's bay: called, ridden, leapt off onto the train. */
   horse!: Horse;
   /** The Tin Hand crew aboard, Boiler Bess, and the capture. */
@@ -210,6 +213,8 @@ export class Game {
     g.systems.push(g.handcar);
     g.horse = new Horse(g);
     g.systems.push(g.horse);
+    g.fightCam = new FightCam(g);
+    g.systems.push(g.fightCam);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);

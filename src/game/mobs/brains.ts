@@ -1185,17 +1185,17 @@ const THUNDER_LINES = ['*the mesa trembles*', '*Old Thunder bellows*', '*the Hig
 
 function thunderKit(d: EnemyDef): WyrmKit {
   return {
-    erupt: () => ({ kind: 'erupt', windup: 1.2, recover: 1.1, radius: 5, mult: 2.0, knockback: 9 }),
+    erupt: () => ({ kind: 'erupt', windup: 1.3, recover: 1.1, radius: 5, mult: 1.45, knockback: 9 }),
     surface: [8, 12],
     track: [1.5, 2.5],
     moves: (m) => {
       const r = m.def.range;
       const ph = m.mem.phase ?? 1;
       const moves: Move[] = [
-        { a: swing('bite', 0.8, 0.8, r, 70, 1.6, { lunge: 2 }), w: 3, max: r + 2 },
-        { a: swing('tail', 1.2, 1.0, r, 240, 1.7, { knockback: 8, armored: true }), w: 2, max: r },
-        { a: { kind: 'spit', windup: 1.0, recover: 0.9, speed: 15, radius: 1.6, mult: 1.4, count: ph >= 2 ? 5 : 3, fan: 40 }, w: 2, min: r + 2, max: 35 },
-        { a: { kind: 'aoe', anim: 'slam', windup: 1.3, recover: 1.0, radius: 6, mult: 1.9, at: 'self', knockback: 9, armored: true }, w: ph >= 3 ? 2 : 0, max: r },
+        { a: swing('bite', 0.85, 0.8, r, 70, 1.15, { lunge: 2 }), w: 3, max: r + 2 },
+        { a: swing('tail', 1.2, 1.0, r, 240, 1.25, { knockback: 8, armored: true }), w: 2, max: r },
+        { a: { kind: 'spit', windup: 1.0, recover: 0.9, speed: 15, radius: 1.6, mult: 0.95, count: ph >= 2 ? 5 : 3, fan: 40 }, w: 2, min: r + 2, max: 35 },
+        { a: { kind: 'aoe', anim: 'slam', windup: 1.4, recover: 1.0, radius: 6, mult: 1.45, at: 'self', knockback: 9, armored: true }, w: ph >= 3 ? 2 : 0, max: r },
       ];
       return moves.filter((mv) => mv.w > 0);
     },
@@ -1205,13 +1205,13 @@ function thunderKit(d: EnemyDef): WyrmKit {
       mem.quakeAt ??= m.time + 4;
       if (m.time < mem.quakeAt) return;
       mem.quakeAt = m.time + (ph >= 3 ? 5 : 7);
-      m.hazard({ kind: 'quake', x: m.player.x, z: m.player.z, radius: 4, delay: 1.4, mult: 1.4, knockback: 6 });
-      if (ph >= 2) ring(m, m.player.x, m.player.z, 7, 6, { kind: 'quake', radius: 2.5, delay: 1.9, mult: 1.3, knockback: 5 });
+      m.hazard({ kind: 'quake', x: m.player.x, z: m.player.z, radius: 4, delay: 1.5, mult: 1.05, knockback: 6 });
+      if (ph >= 2) ring(m, m.player.x, m.player.z, 7, 6, { kind: 'quake', radius: 2.5, delay: 1.9, mult: 0.95, knockback: 5 });
     },
     rose: (m) => {
       const ph = m.mem.phase ?? 1;
       if (ph >= 3) {
-        scatter(m, 7, 5, { kind: 'rockfall', radius: 2, delay: 1.4, mult: 1.6 });
+        scatter(m, 7, 5, { kind: 'rockfall', radius: 2, delay: 1.4, mult: 1.15 });
         // twice in a row: back under almost at once
         if (m.mem.again !== 1) {
           m.mem.again = 1;
