@@ -10,7 +10,8 @@
 //   give:<item>[:n]       put items in the bags
 //   take:<item>[:n]       take them out (if there)
 //   flag:<key>[=<value>]  set a player flag (value 1 when omitted)
-//   accept:<questId>      accept that quest too (ignores its level)
+//   accept:<questId>      accept that quest too (ignores its level); until this
+//                         quest is taken, that one is not offered on its own
 
 import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { DialogLine, ObjectiveDef, QuestDef, SaveData } from '../defs';
@@ -117,6 +118,13 @@ export interface QuestPickup {
 export class QuestLog implements IQuestLog {
   private readonly defs: QuestDef[];
   private readonly byId: Map<string, QuestDef>;
+  /**
+   * Quests another quest takes on with it (`accept:` in its onAccept), by the
+   * quest that takes them: the poster for a main quest's boss. They are not
+   * offered on their own before that quest is taken, so the kill is never
+   * spent early (a duel won for good, a boss that does not come back).
+   */
+  private readonly takenBy = new Map<string, string>();
   private readonly unsubs: (() => void)[] = [];
   private rev = 0;
   private lastPos: V3 | null = null;
@@ -135,6 +143,7 @@ export class QuestLog implements IQuestLog {
   ) {
     this.defs = defs;
     this.byId = new Map(defs.map((d) => [d.id, d]));
+    for (const d of defs) for (const k of d.onAccept ?? []) if (k.startsWith('accept:')) this.takenBy.set(k.slice('accept:'.length), d.id);
 
     const on = <K extends keyof GameEvents>(type: K, fn: (p: GameEvents[K]) => void) => this.unsubs.push(bus.on(type, fn));
     on('enemy:killed', (p) => this.onKill(p.defId, p.pos));
@@ -192,6 +201,8 @@ export class QuestLog implements IQuestLog {
     if (!def) return 'locked';
     const e = this.save[id];
     if (e) return e.state;
+    const taker = this.takenBy.get(id);
+    if (taker && !this.save[taker]) return 'locked';
     return def.requires.every((r) => this.save[r]?.state === 'done') ? 'available' : 'locked';
   }
 

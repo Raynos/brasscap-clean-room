@@ -291,6 +291,19 @@ describe('turn-in, rewards and scripts', () => {
     expect(log.view('poster')!.state).toBe('active');
   });
 
+  it('does not offer a quest another takes along before that one is taken', () => {
+    const defs = [base({ id: 'main', kind: 'main', onAccept: ['accept:poster'] }), base({ id: 'poster', kind: 'bounty', giver: 'board' })];
+    const log = new QuestLog(stateAt(1), defs);
+    expect(log.view('poster')!.state).toBe('locked');
+    expect(log.board()).toEqual([]);
+    expect(log.accept('poster')).toBe(false);
+    log.accept('main');
+    expect(log.view('poster')!.state).toBe('active');
+    // given up with its main quest still in hand, it goes back on the board
+    log.abandon('poster');
+    expect(log.board().map((v) => v.id)).toEqual(['poster']);
+  });
+
   it('abandon forgets progress and hands back quest items it gave out', () => {
     const st = stateAt(1);
     const log = new QuestLog(st, [base({ id: 'q', onAccept: ['give:lift_key'] })]);
