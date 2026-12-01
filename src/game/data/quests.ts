@@ -301,8 +301,8 @@ const MAIN_QUESTS: QuestDef[] = [
       talk('sato', 'Ask the section boss at Brasscap Halt the way to Perdition'),
       reach('perdition', 'Climb the bench trail to Perdition', 30),
       talk('jubal', 'Find Old Jubal among the empty houses'),
-      // (three: as many as work the bench itself, so the hunt is where the waypoint says it is)
-      kill(DUST_WYRMS, 3, 'Hunt the dust wyrms circling Perdition', { where: 'perdition' }),
+      // (three: as many as work the street by the gallows, so the hunt is where the waypoint says it is)
+      kill(DUST_WYRMS, 3, 'Hunt the dust wyrms circling Perdition', { where: 'gallows' }),
       collect('wyrm_spoor', 1, 'Pick up fresh wyrm spoor where one broke ground', 'perdition'),
     ],
     rewards: { xp: story('mq06', 8), money: 70, choice: ['buffalo_big_fifty', 'pick_hard_rock'] },

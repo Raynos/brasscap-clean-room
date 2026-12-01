@@ -269,12 +269,17 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   // to it, and the sand flats under it where Old Jubal hunts dust wyrms.
   // REBAKE: verify heights (bench and ledge groups, see REBAKE_CAMPS).
   region('perdition', '7-9', [
-    camp('west_end', 166, 278, [RIF, DYN, RIF], { y: 124, r: 3 }),
-    // (on the open sand west of the chapel, back from the edge: under its floor they came up on its roof)
-    pack('bench_wyrms', 146, 275.6, [DWY, DWY, DWY], { y: 125.3, r: 2.2 }),
-    pack('gallows_scorpions', 178, 285, [SCO, SCO], { y: 122, r: 2 }),
-    line('east_riflemen', 209, 268, 210, 274, [RIF, RIF], { y: 122.1, yaw: E }),
-    lone('ledge_cougar', 205, 265, COU, { y: 124, yaw: N }),
+    // The street is one long sight line and a rifle sees 40 m: Jubal, his shop
+    // and the hitching post at the east end stay out of every rifle's eye. The
+    // Tin Hand hold the pocket behind the chapel and the ledge from the Draw;
+    // the street itself belongs to what lives in the ground.
+    camp('west_end', 146.5, 275.8, [RIF, DYN, RIF], { y: 125.3, r: 2.2 }),
+    // (in the open street by the gallows, where the hunt's waypoint stands: under
+    // the chapel floor they came up on its roof, and nobody found them there)
+    pack('bench_wyrms', 180.6, 273.4, [DWY, DWY, DWY], { y: 123, r: 2.4 }),
+    pack('gallows_scorpions', 163, 281, [SCO, SCO], { y: 123, r: 2 }),
+    line('east_riflemen', 215, 236, 215, 241, [RIF, RIF], { y: 125.5, yaw: N }),
+    lone('ledge_cougar', 211, 254, COU, { y: 122.5, yaw: N }),
     pack('flat_wyrms', 124, 302, [DWY, DWY, DWY], { y: 18, r: 5 }),
   ]),
 
