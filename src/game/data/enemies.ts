@@ -112,7 +112,8 @@ function boss(
 const coyote = common('coyote', 'Coyote', 'quadruped', 'beast', '1-3', { scale: 0.9 });
 const rattler = common('rattler', 'Rattlesnake', 'serpent', 'snake', '1-3');
 const rustler = common('rustler', 'Rustler', 'humanoid', 'melee', '1-3', { weapon: 'knife', title: 'Rustler', speed: 5.4, attackEvery: 1.4 });
-const rustlerGun = common('rustler_gun', 'Rustler Gunman', 'humanoid', 'gunner', '1-3', { weapon: 'revolvers', title: 'Rustler', range: 14 });
+// (a pistol man does not pick a fight at rifle range: Pruitt's porch is 31 m from the nearest of them)
+const rustlerGun = common('rustler_gun', 'Rustler Gunman', 'humanoid', 'gunner', '1-3', { weapon: 'revolvers', title: 'Rustler', range: 14, sight: 24 });
 
 // ------------------------------------------------------------ 4-6 Lazy K / Boot Hill / Needles
 const tinCutthroat = common('tin_cutthroat', 'Tin Hand Cutthroat', 'humanoid', 'melee', '4-6', {
