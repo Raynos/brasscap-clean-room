@@ -129,6 +129,9 @@ export class Mobs implements System, MobHost {
   private plates: Plate[] = [];
   private platesEl: HTMLElement;
   private bossEl: HTMLElement;
+  private dangerEl: HTMLElement;
+  /** The drifter is standing in a blow that has been painted and not yet landed. */
+  underBlow = false;
   private bossNm: HTMLElement;
   private bossFill: HTMLElement;
   private bossGhost: HTMLElement;
@@ -194,6 +197,10 @@ export class Mobs implements System, MobHost {
     this.bossEl.className = 'bossbar';
     this.bossEl.innerHTML = '<div class="nm"></div><div class="hp"><b></b><i></i></div>';
     hud.append(this.bossEl);
+    this.dangerEl = document.createElement('div');
+    this.dangerEl.className = 'danger';
+    this.dangerEl.innerHTML = '<span>Get clear</span>';
+    hud.append(this.dangerEl);
     this.bossNm = this.bossEl.querySelector('.nm')!;
     this.bossFill = this.bossEl.querySelector('i')!;
     this.bossGhost = this.bossEl.querySelector('b')!;
@@ -444,10 +451,6 @@ export class Mobs implements System, MobHost {
   aggroChanged(m: Mob, on: boolean): void {
     if (on) {
       bus.emit('enemy:aggro', { uid: m.uid, defId: m.def.id });
-      if (m.def.boss) {
-        this.boss = m;
-        this.bossNm.innerHTML = `<em>${m.def.name}</em>${m.def.title ? ` · ${m.def.title}` : ''}`;
-      }
     } else if (this.boss === m) this.boss = null;
   }
 
@@ -698,10 +701,17 @@ export class Mobs implements System, MobHost {
   }
 
   private updateWarns(dt: number): void {
+    const pp = this.game.player.pos;
+    let under = false;
     for (const w of this.warns) {
       if (!w.live) continue;
       w.t += dt;
       const u = w.t / w.life;
+      if (u < 1 && !under) {
+        // boots inside a painted blow: say so on the glass, for the eye that is up on the foe and not on the ground
+        w.mesh.getWorldPosition(_a);
+        under = Math.abs(_a.y - pp.y) < 2.6 && Math.hypot(_a.x - pp.x, _a.z - pp.z) < w.mesh.scale.x + 0.15;
+      }
       const mat = w.mesh.material as THREE.ShaderMaterial;
       if (u >= 1.12) {
         w.live = false;
@@ -710,6 +720,11 @@ export class Mobs implements System, MobHost {
       }
       mat.uniforms.uT!.value = Math.min(1, u);
       mat.uniforms.uA!.value = u < 1 ? Math.min(1, w.t * 8) * (0.75 + 0.25 * Math.sin(w.t * 26)) : 1 - (u - 1) / 0.12;
+    }
+    under = under && !this.game.state.dead;
+    if (under !== this.underBlow) {
+      this.underBlow = under;
+      this.dangerEl.classList.toggle('on', under);
     }
   }
 
@@ -910,9 +925,23 @@ export class Mobs implements System, MobHost {
       g.hud.setTarget({ name: m.def.name, level: m.level, frac: m.hpFrac, kind: m.def.elite ? 'elite' : m.def.rareOf ? 'rare' : '', color: LEVEL_COLORS[levelColor(m.level, g.state.level)] });
     } else g.hud.setTarget(null);
     // boss bar
-    const b = this.boss;
-    // a boss carried off down the line (or left behind) is not the fight any more
-    if (b && !b.dead && b.wpos.distanceToSquared(pp) < 70 * 70) {
+    // the bar is for the boss being fought: the nearest one roused, not one passed on the line or left
+    // behind (and not whichever shouted last)
+    let b: Mob | null = null;
+    let bd = 70 * 70;
+    for (const m of this.list) {
+      if (!m.def.boss || m.dead || !m.aggro) continue;
+      const d = m.wpos.distanceToSquared(pp);
+      if (d < bd) {
+        bd = d;
+        b = m;
+      }
+    }
+    if (b !== this.boss) {
+      this.boss = b;
+      if (b) this.bossNm.innerHTML = `<em>${b.def.name}</em>${b.def.title ? `<span> · ${b.def.title}</span>` : ''}`;
+    }
+    if (b) {
       this.bossEl.classList.add('on');
       this.bossFill.style.transform = `scaleX(${b.hpFrac.toFixed(3)})`;
       this.bossGhost.style.transform = `scaleX(${b.hpFrac.toFixed(3)})`;

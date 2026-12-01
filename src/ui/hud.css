@@ -1358,3 +1358,45 @@
   background: #f8e2a6;
   transition: transform 0.7s 0.25s;
 }
+/* portrait: the bar is the width the minimap leaves, so the boss's name stands alone there */
+#ui.portrait .bossbar .nm span {
+  display: none;
+}
+/* Standing in a painted blow: the edges of the glass burn and a word says what to do. For the eye
+   that is up on the foe (or down a barrel) and not on the ground. */
+.danger {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.1s;
+  box-shadow: inset 0 0 64px 14px rgba(255, 36, 16, 0.55);
+}
+.danger.on {
+  opacity: 1;
+  animation: danger-pulse 0.36s ease-in-out infinite alternate;
+}
+.danger span {
+  position: absolute;
+  left: 50%;
+  top: 61%;
+  transform: translateX(-50%);
+  font-family: var(--f-title);
+  font-size: 16px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  padding: 4px 12px 4px 16px;
+  background: rgba(60, 6, 0, 0.55);
+  border-radius: 3px;
+  color: #ffe2c2;
+  text-shadow: 0 0 10px rgba(255, 70, 20, 0.95), 0 1px 0 #000, 0 0 3px #000;
+}
+@keyframes danger-pulse {
+  from {
+    box-shadow: inset 0 0 48px 6px rgba(255, 36, 16, 0.38), inset 0 0 0 2px rgba(120, 10, 0, 0.5);
+  }
+  to {
+    box-shadow: inset 0 0 84px 24px rgba(255, 44, 18, 0.72), inset 0 0 0 3px rgba(150, 14, 0, 0.8);
+  }
+}
