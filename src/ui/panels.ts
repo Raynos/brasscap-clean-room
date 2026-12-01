@@ -1458,7 +1458,7 @@ export class Panels {
     const SEC: [RecordSection, string, string, string][] = [
       ['pastimes', 'medal', 'Pastimes', r.count.pastimes[0] ? `${medals('gold')} gold · ${medals('silver')} silver · ${medals('bronze')} bronze` : 'No runs on the board yet'],
       ['finds', 'eye', 'Finds', `${setsDone} of ${r.sets.length} sets complete`],
-      ['bounties', 'poster', 'Bounties', taken || posted ? `${taken} taken · ${posted} on the board` : 'Posters claimed'],
+      ['bounties', 'poster', 'Bounties', taken || posted ? `${taken} taken · ${posted} on the board` : r.count.bounties[0] ? 'Every poster up is claimed' : 'No poster on the board yet'],
       ['trophies', 'skull', 'Trophies', `Bosses ${boss.got} of ${boss.rows.length}`],
       ['places', 'compass', 'Places', `${walked} of ${r.regions.length} regions walked`],
     ];
