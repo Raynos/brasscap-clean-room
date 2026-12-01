@@ -27,9 +27,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## Walking down main street
 
-![Walking down main street, portrait 402x874](exploring-p.jpg) ![Walking down main street, landscape 874x402](exploring-l.jpg)
-
-![Walking down main street, desktop 1440x900](exploring-d.jpg)
+<a href="exploring-p.jpg"><img src="exploring-p.jpg" height="180" alt="Walking down main street, portrait 402x874"></a> <a href="exploring-l.jpg"><img src="exploring-l.jpg" height="180" alt="Walking down main street, landscape 874x402"></a> <a href="exploring-d.jpg"><img src="exploring-d.jpg" height="180" alt="Walking down main street, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -39,9 +37,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## In a fight
 
-![In a fight, portrait 402x874](fight-p.jpg) ![In a fight, landscape 874x402](fight-l.jpg)
-
-![In a fight, desktop 1440x900](fight-d.jpg)
+<a href="fight-p.jpg"><img src="fight-p.jpg" height="180" alt="In a fight, portrait 402x874"></a> <a href="fight-l.jpg"><img src="fight-l.jpg" height="180" alt="In a fight, landscape 874x402"></a> <a href="fight-d.jpg"><img src="fight-d.jpg" height="180" alt="In a fight, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -51,9 +47,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## An elite in the target frame
 
-![An elite in the target frame, portrait 402x874](target-p.jpg) ![An elite in the target frame, landscape 874x402](target-l.jpg)
-
-![An elite in the target frame, desktop 1440x900](target-d.jpg)
+<a href="target-p.jpg"><img src="target-p.jpg" height="180" alt="An elite in the target frame, portrait 402x874"></a> <a href="target-l.jpg"><img src="target-l.jpg" height="180" alt="An elite in the target frame, landscape 874x402"></a> <a href="target-d.jpg"><img src="target-d.jpg" height="180" alt="An elite in the target frame, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -63,9 +57,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## A boss bar
 
-![A boss bar, portrait 402x874](boss-bar-p.jpg) ![A boss bar, landscape 874x402](boss-bar-l.jpg)
-
-![A boss bar, desktop 1440x900](boss-bar-d.jpg)
+<a href="boss-bar-p.jpg"><img src="boss-bar-p.jpg" height="180" alt="A boss bar, portrait 402x874"></a> <a href="boss-bar-l.jpg"><img src="boss-bar-l.jpg" height="180" alt="A boss bar, landscape 874x402"></a> <a href="boss-bar-d.jpg"><img src="boss-bar-d.jpg" height="180" alt="A boss bar, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -75,9 +67,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## Aiming down the sights
 
-![Aiming down the sights, portrait 402x874](aiming-p.jpg) ![Aiming down the sights, landscape 874x402](aiming-l.jpg)
-
-![Aiming down the sights, desktop 1440x900](aiming-d.jpg)
+<a href="aiming-p.jpg"><img src="aiming-p.jpg" height="180" alt="Aiming down the sights, portrait 402x874"></a> <a href="aiming-l.jpg"><img src="aiming-l.jpg" height="180" alt="Aiming down the sights, landscape 874x402"></a> <a href="aiming-d.jpg"><img src="aiming-d.jpg" height="180" alt="Aiming down the sights, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -87,9 +77,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## On horseback
 
-![On horseback, portrait 402x874](riding-p.jpg) ![On horseback, landscape 874x402](riding-l.jpg)
-
-![On horseback, desktop 1440x900](riding-d.jpg)
+<a href="riding-p.jpg"><img src="riding-p.jpg" height="180" alt="On horseback, portrait 402x874"></a> <a href="riding-l.jpg"><img src="riding-l.jpg" height="180" alt="On horseback, landscape 874x402"></a> <a href="riding-d.jpg"><img src="riding-d.jpg" height="180" alt="On horseback, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -99,9 +87,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## Driving the train
 
-![Driving the train, portrait 402x874](train-p.jpg) ![Driving the train, landscape 874x402](train-l.jpg)
-
-![Driving the train, desktop 1440x900](train-d.jpg)
+<a href="train-p.jpg"><img src="train-p.jpg" height="180" alt="Driving the train, portrait 402x874"></a> <a href="train-l.jpg"><img src="train-l.jpg" height="180" alt="Driving the train, landscape 874x402"></a> <a href="train-d.jpg"><img src="train-d.jpg" height="180" alt="Driving the train, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -111,9 +97,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## Talking to the sheriff
 
-![Talking to the sheriff, portrait 402x874](talk-p.jpg) ![Talking to the sheriff, landscape 874x402](talk-l.jpg)
-
-![Talking to the sheriff, desktop 1440x900](talk-d.jpg)
+<a href="talk-p.jpg"><img src="talk-p.jpg" height="180" alt="Talking to the sheriff, portrait 402x874"></a> <a href="talk-l.jpg"><img src="talk-l.jpg" height="180" alt="Talking to the sheriff, landscape 874x402"></a> <a href="talk-d.jpg"><img src="talk-d.jpg" height="180" alt="Talking to the sheriff, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -123,9 +107,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## Fitch's Guns
 
-![Fitch's Guns, portrait 402x874](shop-p.jpg) ![Fitch's Guns, landscape 874x402](shop-l.jpg)
-
-![Fitch's Guns, desktop 1440x900](shop-d.jpg)
+<a href="shop-p.jpg"><img src="shop-p.jpg" height="180" alt="Fitch's Guns, portrait 402x874"></a> <a href="shop-l.jpg"><img src="shop-l.jpg" height="180" alt="Fitch's Guns, landscape 874x402"></a> <a href="shop-d.jpg"><img src="shop-d.jpg" height="180" alt="Fitch's Guns, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -135,9 +117,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## Saddlebags
 
-![Saddlebags, portrait 402x874](bags-p.jpg) ![Saddlebags, landscape 874x402](bags-l.jpg)
-
-![Saddlebags, desktop 1440x900](bags-d.jpg)
+<a href="bags-p.jpg"><img src="bags-p.jpg" height="180" alt="Saddlebags, portrait 402x874"></a> <a href="bags-l.jpg"><img src="bags-l.jpg" height="180" alt="Saddlebags, landscape 874x402"></a> <a href="bags-d.jpg"><img src="bags-d.jpg" height="180" alt="Saddlebags, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -147,9 +127,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## The journal
 
-![The journal, portrait 402x874](quests-p.jpg) ![The journal, landscape 874x402](quests-l.jpg)
-
-![The journal, desktop 1440x900](quests-d.jpg)
+<a href="quests-p.jpg"><img src="quests-p.jpg" height="180" alt="The journal, portrait 402x874"></a> <a href="quests-l.jpg"><img src="quests-l.jpg" height="180" alt="The journal, landscape 874x402"></a> <a href="quests-d.jpg"><img src="quests-d.jpg" height="180" alt="The journal, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -159,9 +137,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## The map
 
-![The map, portrait 402x874](map-p.jpg) ![The map, landscape 874x402](map-l.jpg)
-
-![The map, desktop 1440x900](map-d.jpg)
+<a href="map-p.jpg"><img src="map-p.jpg" height="180" alt="The map, portrait 402x874"></a> <a href="map-l.jpg"><img src="map-l.jpg" height="180" alt="The map, landscape 874x402"></a> <a href="map-d.jpg"><img src="map-d.jpg" height="180" alt="The map, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -171,9 +147,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## The rider sheet
 
-![The rider sheet, portrait 402x874](character-p.jpg) ![The rider sheet, landscape 874x402](character-l.jpg)
-
-![The rider sheet, desktop 1440x900](character-d.jpg)
+<a href="character-p.jpg"><img src="character-p.jpg" height="180" alt="The rider sheet, portrait 402x874"></a> <a href="character-l.jpg"><img src="character-l.jpg" height="180" alt="The rider sheet, landscape 874x402"></a> <a href="character-d.jpg"><img src="character-d.jpg" height="180" alt="The rider sheet, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -183,9 +157,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## The pause menu
 
-![The pause menu, portrait 402x874](pause-p.jpg) ![The pause menu, landscape 874x402](pause-l.jpg)
-
-![The pause menu, desktop 1440x900](pause-d.jpg)
+<a href="pause-p.jpg"><img src="pause-p.jpg" height="180" alt="The pause menu, portrait 402x874"></a> <a href="pause-l.jpg"><img src="pause-l.jpg" height="180" alt="The pause menu, landscape 874x402"></a> <a href="pause-d.jpg"><img src="pause-d.jpg" height="180" alt="The pause menu, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -195,9 +167,7 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## A duel
 
-![A duel, portrait 402x874](duel-p.jpg) ![A duel, landscape 874x402](duel-l.jpg)
-
-![A duel, desktop 1440x900](duel-d.jpg)
+<a href="duel-p.jpg"><img src="duel-p.jpg" height="180" alt="A duel, portrait 402x874"></a> <a href="duel-l.jpg"><img src="duel-l.jpg" height="180" alt="A duel, landscape 874x402"></a> <a href="duel-d.jpg"><img src="duel-d.jpg" height="180" alt="A duel, desktop 1440x900"></a>
 
 (portrait 402x874; landscape 874x402; desktop 1440x900)
 
@@ -207,7 +177,9 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## Level up
 
-![Level up](level-up.jpg)
+<a href="level-up-p.jpg"><img src="level-up-p.jpg" height="180" alt="Level up, portrait 402x874"></a> <a href="level-up-l.jpg"><img src="level-up-l.jpg" height="180" alt="Level up, landscape 874x402"></a> <a href="level-up-d.jpg"><img src="level-up-d.jpg" height="180" alt="Level up, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The level-up banner as the drifter reaches level 17.
 - **Where:** Brasscap main street; the late save at level 16, then enough XP for one level.
@@ -215,7 +187,9 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## A happening: the dust storm
 
-![A happening: the dust storm](storm-card.jpg)
+<a href="storm-card-p.jpg"><img src="storm-card-p.jpg" height="180" alt="A happening: the dust storm, portrait 402x874"></a> <a href="storm-card-l.jpg"><img src="storm-card-l.jpg" height="180" alt="A happening: the dust storm, landscape 874x402"></a> <a href="storm-card-d.jpg"><img src="storm-card-d.jpg" height="180" alt="A happening: the dust storm, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The dust storm rolling in on the canyon floor, its happening card on the HUD.
 - **Where:** The Sorrow by Rosa's camp, the dust storm happening started; the late save.
@@ -223,7 +197,9 @@ Re-shoot: `node tools/media/shoot.mjs hud/` (see `../README.md`). Captions live 
 
 ## Down in the dirt
 
-![Down in the dirt](dead.jpg)
+<a href="dead-p.jpg"><img src="dead-p.jpg" height="180" alt="Down in the dirt, portrait 402x874"></a> <a href="dead-l.jpg"><img src="dead-l.jpg" height="180" alt="Down in the dirt, landscape 874x402"></a> <a href="dead-d.jpg"><img src="dead-d.jpg" height="180" alt="Down in the dirt, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The death card, "Gone to Boot Hill: the mesa keeps what it takes", over the drifter down at 0 health.
 - **Where:** The stage road; the late save, a blow larger than the drifter's health.
