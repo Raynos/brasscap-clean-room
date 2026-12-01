@@ -34,6 +34,13 @@ query="$1"; shift
 agent-browser open "${BASE}?${query}" >/dev/null
 agent-browser set viewport $W $H $DPR >/dev/null
 agent-browser open "${BASE}?${query}" >/dev/null
+# The world takes a while to build, longer on a busy machine: wait for the game to be running first.
+for i in $(seq 1 90); do
+  r="$(printf '%s' 'window.__bc && __bc.game && __bc.game.frames > 30 ? 1 : 0' | agent-browser eval --stdin 2>/dev/null || true)"
+  [ "$r" = "1" ] && break
+  agent-browser wait 500 >/dev/null
+done
+alive
 agent-browser wait "${LOOK_WAIT:-4500}" >/dev/null
 for step in "$@"; do
   alive
