@@ -570,7 +570,7 @@ function GOLDEN() {
     ['saloon', 'The Brass Bell', [221, 254, 87], [242, 255, 74], 55, [229, 250.4, 82.3], 'The Brass Bell saloon front across the street, lit windows and balcony, Big Mags Dolan at the door.', 'The most detailed building front in town.'],
     ['depot', 'The depot', [221, 255.5, 110], [262, 249, 152], 55, [229.6, 250.4, 119.6], 'The depot and the south end of town from the street.', 'The town\'s south edge against the open sky.'],
     ['long-drop', 'The Long Drop', [244, 258, 130], [258, 228, 200], 60, [247, 250.5, 144], 'The head of the Long Drop on the rim: the cable frame and the lift line running out over the canyon, the drifter on the track down to it.', 'The drop from mesa top to canyon: the zone\'s height in one frame.'],
-    ['needles', 'The Needles', [440.2, 315, 24], [440, 300, 100], 55, [440.4, 309.8, 37.9], 'Over the drifter\'s shoulder from the Needles, buttes and spires to the south.', 'The spire skyline and the low sun on rock.'],
+    ['needles', 'The Needles', [440.2, 315, 24], [440, 300, 100], 55, [440.4, 309.8, 37.9], 'Over the drifter\'s shoulder from the Needles, buttes and spires to the south.', 'The spire skyline and the low sun on rock.', { wide: 'the landscape and desktop takes aim at (418, 300, 100) with fov 42, off a spire beside the lens', lens: { l: { at: [418, 300, 100], fov: 42 }, d: { at: [418, 300, 100], fov: 42 } } }],
     ['lazy-k', 'The Lazy K', [430, 256.5, 228], [430, 250, 290], 55, [430, 250.6, 243], 'The Lazy K yard and red barn, the drifter in the yard.', 'The ranch, the East Mesa\'s colours.'],
     ['mission-from-boot-hill', 'Mission Butte from Boot Hill', [192, 276, 214], [92, 318, 236], 55, [160, 250.5, 226], 'Mission Butte\'s sheer striped face, the mission\'s bell tower on its top.', 'The West Mesa\'s landmark and the climb to the first dungeon.'],
     ['mission', 'The mission courtyard', [92.2, 342, 257], [92, 330, 190], 55, [92, 337, 243], 'The mission\'s broken walls and well on the butte top, the plain far below.', 'Adobe and height together.'],
@@ -581,13 +581,13 @@ function GOLDEN() {
     ['camp', 'A Tin Hand stockade', [365, 22.5, 203], [419, 15, 169], 55, [376, 18, 196], 'A Tin Hand stockade and watchtower on the canyon floor.', 'The outlaws\' camps, wood against the red wall.'],
     ['west-portal', 'The West Portal', [96.8, 24, 374], [96.8, 16, 438], 55, [97, 20.1, 389], 'The track curving into the tunnel mouth.', 'Rail, rock and the stone portal.'],
     ['hollow', 'The Hollow', [160, 124, 65], [103.4, 116.6, 39.1], 55, [150, 120, 60], 'The Hollow under its lantern strings.', 'The mines\' warm lantern light, the zone\'s other palette.'],
-    ['pump-house', 'The Pump House', [300.2, 64, 81], [300.2, 54.7, 17.2], 55, [300, 60, 67], 'The pump engine\'s flywheel in the dark of the upper mines.', 'Machinery under low light.'],
-    ['mother-lode', 'The Mother Lode', [396, 9.5, 389], [391.4, 17, 452.8], 55, [395.5, 7.7, 402.5], 'The blue crystal cavern of the Mother Lode.', 'The last dungeon\'s cold light, the far end of the palette.'],
+    ['pump-house', 'The Pump House', [300.2, 64, 81], [300.2, 54.7, 17.2], 55, [300, 60, 67], 'The pump engine\'s flywheel in the dark of the upper mines.', 'Machinery under low light.', { wide: 'the landscape and desktop takes narrow to fov 40, so the cave around it fills the frame', lens: { l: { fov: 40 }, d: { fov: 40 } } }],
+    ['mother-lode', 'The Mother Lode', [396, 9.5, 389], [391.4, 17, 452.8], 55, [395.5, 7.7, 402.5], 'The blue crystal cavern of the Mother Lode.', 'The last dungeon\'s cold light, the far end of the palette.', { wide: 'the landscape and desktop takes narrow to fov 40, so the cave around it fills the frame', lens: { l: { fov: 40 }, d: { fov: 40 } } }],
     ['storm', 'The dust storm', [343, 20.5, 309], [300, 40, 255], 55, [336, 19.2, 300], 'The same lens as "golden/widows-needle" in the dust storm.', 'The only weather, against its clear twin.', { weather: 'storm' }],
   ];
   return L.map(([id, title, from, at, fov, park, what, why, extra]) => ({
     id: 'golden/' + id, title, hud: false, horse: false, what, why, ...(extra || {}),
-    where: `Lens from (${from.join(', ')}) at (${at.join(', ')}), fov ${fov}; the drifter parked at (${park.join(', ')}); the late save (main quest done to the Mother Lode, level 16).`,
+    where: `Lens from (${from.join(', ')}) at (${at.join(', ')}), fov ${fov}${extra && extra.wide ? ' (' + extra.wide + ')' : ''}; the drifter parked at (${park.join(', ')}); the late save (main quest done to the Mother Lode, level 16).`,
     async setup(M, A) { MS.late(A); await MS.lens(M, A, from, at, { fov, park }); },
   }));
 }
