@@ -16,6 +16,7 @@ const MS = {
    * turn (camera yaw offset), face (the drifter's own yaw), secs, clip
    */
   async spot(M, A, at, look, o = {}) {
+    o = M.lens(o); at = o.at ?? at; look = o.look ?? look;
     const [x, y, z] = at.length === 3 ? at : [at[0], null, at[1]];
     const yaw = Math.atan2(look[0] - x, look[1] - z);
     await A.put(M, x, z, o.face ?? yaw, y);
@@ -26,19 +27,21 @@ const MS = {
   /**
    * the drifter `dist` m out from `c` ([x, z] or [x, y, z]) on the side the
    * compass bearing `deg` points to (0 = south, 90 = east), facing `c`; the
-   * boom behind. o: dist, boom, pitch, clip, secs
+   * boom behind. o: dist, boom, pitch, turn, clip, secs
    */
   async orbit(M, A, c, deg, o = {}) {
+    o = M.lens(o); deg = o.deg ?? deg;
     const [x, y, z] = c.length === 3 ? c : [c[0], null, c[1]];
     const r = (deg * Math.PI) / 180, d = o.dist ?? 7;
     const px = x + Math.sin(r) * d, pz = z + Math.cos(r) * d, yaw = Math.atan2(-Math.sin(r), -Math.cos(r));
     await A.put(M, px, pz, yaw, y);
-    M.cam({ yaw, pitch: o.pitch ?? -0.14, boom: o.boom ?? 9, clip: o.clip ?? false });
+    M.cam({ yaw: yaw + (o.turn ?? 0), pitch: o.pitch ?? -0.14, boom: o.boom ?? 9, clip: o.clip ?? false });
     await M.secs(o.secs ?? 1.6);
     A.hideClutter();
   },
   /** a fixed lens from `from` at `at` (both [x, y, z]), the drifter parked at `park` ([x, z] or [x, y, z]) */
   async lens(M, A, from, at, o = {}) {
+    o = M.lens(o); from = o.from ?? from; at = o.at ?? at;
     const p = o.park ?? [from[0], from[2]];
     const [x, y, z] = p.length === 3 ? p : [p[0], null, p[1]];
     await A.put(M, x, z, o.face ?? Math.atan2(at[0] - x, at[2] - z), y);
@@ -79,7 +82,7 @@ const MEDIA_SHOTS = [
   Z('store', 'Quint Mercantile', async (M, A) => { MS.late(A); await MS.orbit(M, A, [242, 98], 270); }, {
     what: 'The Quint Mercantile general store, Odalys Quint on the porch.',
     where: 'Brasscap, the east side of main street.', why: 'Tonics, dynamite and kit are bought here.' }),
-  Z('livery', 'Reed Livery', async (M, A) => { MS.late(A); await MS.orbit(M, A, [200, 106], 90); }, {
+  Z('livery', 'Reed Livery', async (M, A) => { MS.late(A); await MS.orbit(M, A, [200, 106], 90); }, { lens: { l: { boom: 6 }, d: { boom: 6 } },
     what: 'The red livery barn and Tobias Reed, the stable master.',
     where: 'Brasscap, the south-west corner of town.', why: 'Where the horse comes from.' }),
   Z('depot', 'Brasscap Depot', async (M, A) => { MS.late(A); await MS.orbit(M, A, [236, 126], 225, { dist: 9 }); }, {
@@ -97,7 +100,7 @@ const MEDIA_SHOTS = [
   Z('telegraph-hill', 'Telegraph Hill', async (M, A) => { MS.late(A); await MS.orbit(M, A, [78, 32], 225, { dist: 16, boom: 10, pitch: -0.05 }); }, {
     what: 'The telegraph line on the hill among saguaros, spires far off.',
     where: 'North Mesa, the north-west corner.', why: 'The level 1-3 area.' }),
-  Z('needles', 'The Needles', async (M, A) => { MS.late(A); await MS.orbit(M, A, [440, 44], 180); }, {
+  Z('needles', 'The Needles', async (M, A) => { MS.late(A); await MS.orbit(M, A, [440, 44], 180); }, { lens: { l: { boom: 5, pitch: -0.2, turn: -0.12 }, d: { boom: 5, pitch: -0.2, turn: -0.12 } },
     what: 'From the Needles: a flat-topped butte and spires over the mesa.',
     where: 'North Mesa, the north-east corner.', why: 'A level 4-6 area of spires.' }),
   Z('coach-bridge', 'Coach Bridge over Stagecoach Draw', async (M, A) => { MS.late(A); await MS.spot(M, A, [150, 116], [138, 132]); }, {
@@ -115,7 +118,7 @@ const MEDIA_SHOTS = [
   Z('boot-hill', 'Boot Hill', async (M, A) => { MS.late(A); await MS.spot(M, A, [160, 226], [128, 238]); }, {
     what: 'The graveyard of crosses and headstones, the mission high on its butte behind.',
     where: 'West Mesa, Boot Hill.', why: 'Brother Ignacio is here; the way up to the mission starts here.' }),
-  Z('mission-gate', 'The Mission Gate', async (M, A) => { MS.late(A); await MS.spot(M, A, [136, 238], [120, 238]); }, {
+  Z('mission-gate', 'The Mission Gate', async (M, A) => { MS.late(A); await MS.spot(M, A, [136, 238], [120, 238]); }, { horse: false,
     what: 'The stair to the mission gate, iron gates open and torches lit.',
     where: 'West Mesa, the foot of Mission Butte.', why: 'The way into the first dungeon, the Mission of the Brass Bell.' }),
   Z('mission', 'Inside the Mission of the Brass Bell', async (M, A) => { MS.late(A); await MS.orbit(M, A, [92, 336, 236], 0); }, {
@@ -127,7 +130,7 @@ const MEDIA_SHOTS = [
   Z('houses-rim', 'The Hanging Houses, from the rim', async (M, A) => { MS.late(A); await MS.orbit(M, A, [96, 276], 0); }, {
     what: 'A shack on stilts at the top of the Hanging Houses.',
     where: 'West Mesa, the rim above the canyon wall.', why: 'The top of the outlaw hideout; quest "The Hanging Houses" climbs it ladder by ladder.' }),
-  Z('hollis', 'Hollis Homestead', async (M, A) => { MS.late(A); await MS.orbit(M, A, [300, 432], 0); }, {
+  Z('hollis', 'Hollis Homestead', async (M, A) => { MS.late(A); await MS.orbit(M, A, [300, 432], 0); }, { lens: { l: { dist: 12, boom: 6, pitch: -0.15 }, d: { dist: 12, boom: 6, pitch: -0.15 } },
     what: 'A homestead with a windmill, a picket fence and a laundry line.',
     where: 'South Mesa.', why: 'The South Mesa homesteads, on the way to the High Rim.' }),
   Z('high-rim', 'The High Rim', async (M, A) => { MS.late(A); await MS.spot(M, A, [400, 372, 478], [300, 400], { pitch: -0.15 }); }, {
@@ -140,7 +143,7 @@ const MEDIA_SHOTS = [
   Z('perdition', 'Perdition, the ghost town on the bench', async (M, A) => { MS.late(A); await MS.orbit(M, A, [178, 123, 279], 90); }, {
     what: 'Perdition\'s white church and the Hanging Houses in the canyon wall behind.',
     where: 'The canyon, the bench halfway down.', why: 'Old Jubal\'s ghost town; the duel at the gallows is here.' }),
-  Z('perdition-street', 'Perdition main street', async (M, A) => { MS.late(A); await MS.orbit(M, A, [178, 123, 279], 270); }, {
+  Z('perdition-street', 'Perdition main street', async (M, A) => { MS.late(A); await MS.orbit(M, A, [178, 123, 279], 270); }, { horse: false,
     what: 'The empty street of Perdition, a campfire and a wagon.',
     where: 'The canyon, the bench.', why: 'The ghost town is the stop halfway down.' }),
   Z('gulch', 'Rattlesnake Gulch', async (M, A) => { MS.late(A); await MS.orbit(M, A, [356, 123, 332], 90); }, {
@@ -189,8 +192,8 @@ const MEDIA_SHOTS = [
   Z('sump', 'The Sump', async (M, A) => { MS.late(A); await MS.spot(M, A, [162, 10.4, 76], [163, 87]); }, {
     what: 'A plank dock over black water at the bottom of the mine. Weak: dark, and the figure on the dock reads small.',
     where: 'Inside the North Mesa, the lowest level.', why: 'The deepest part of the upper mines.' }),
-  Z('underhalt', 'Underhalt station', async (M, A) => { MS.late(A); await MS.orbit(M, A, [330, 20, 470], 90); }, {
-    what: 'Underhalt: the telegraph shack and platform in the cavern, stacked freight on the right. Weak: a red post cuts across the drifter.',
+  Z('underhalt', 'Underhalt station', async (M, A) => { MS.late(A); await MS.orbit(M, A, [330, 20, 470], 90); }, { lens: { l: { dist: 10, boom: 5 }, d: { dist: 10, boom: 5 } },
+    what: 'Underhalt: the telegraph shack and platform in the cavern, stacked freight on the right; the wide takes stand the drifter further back, beside a red boxcar. Weak: in portrait a red post cuts across the drifter.',
     where: 'Inside the South Mesa, on the tunnel loop.', why: 'Where the train is driven to in "The Mother Lode".' }),
   Z('deep-workings', 'The Deep Workings', async (M, A) => { MS.late(A); await MS.spot(M, A, [366, 160, 434], [380, 416]); }, {
     what: 'The Deep Workings: a brazier, timbered drifts and a notice board.',
@@ -226,22 +229,24 @@ function FEATURES() {
   const act = (id, title, actId, at, yaw, what, why, o = {}) => F(id, title, {
     horse: o.horse ?? false, what, why, where: o.where ?? `The start mark of the activity; ${L}.`,
     async setup(M, A) {
+      const q = M.lens(o);
       MS.late(A); A.god();
       const [x, y, z] = at.length === 3 ? at : [at[0], null, at[1]];
-      await A.put(M, x, z, yaw, y); M.cam({ yaw: yaw + (o.turn ?? 0), pitch: o.pitch ?? -0.12, boom: o.boom ?? 6, clip: true }); await M.secs(0.3);
-      if (o.before) await o.before(M, A);
-      A.g.extras.activities.start(actId); await M.secs(o.wait ?? 4.2);
-      if (o.then) await o.then(M, A);
+      await A.put(M, x, z, yaw, y); M.cam({ yaw: yaw + (q.turn ?? 0), pitch: q.pitch ?? -0.12, boom: q.boom ?? 6, clip: true }); await M.secs(0.3);
+      if (q.before) await q.before(M, A);
+      A.g.extras.activities.start(actId); await M.secs(q.wait ?? 4.2);
+      if (q.then) await q.then(M, A);
     } });
   /** a happening started where the drifter stands, the camera turned to it */
   const hap = (id, title, hapId, at, look, what, why, o = {}) => F(id, title, {
     what, why, where: o.where,
     async setup(M, A) {
-      MS.late(A); A.god(); await MS.spot(M, A, at, look, { secs: 0.3, boom: o.boom ?? 7, pitch: o.pitch ?? -0.1, clip: true });
+      const q = M.lens(o);
+      MS.late(A); A.god(); await MS.spot(M, A, at, look, { secs: 0.3, boom: q.boom ?? 7, pitch: q.pitch ?? -0.1, clip: true });
       A.happening(hapId); await M.secs(0.2);
       const r = A.g.extras.happenings.run, p = A.g.player.pos;
-      if (r && r.site && o.face !== false) M.cam({ yaw: Math.atan2(r.site.x - p.x, r.site.z - p.z), pitch: o.pitch ?? -0.1, boom: o.boom ?? 7, clip: true });
-      await M.secs(o.wait ?? 2.5);
+      if (r && r.site && q.face !== false) M.cam({ yaw: Math.atan2(r.site.x - p.x, r.site.z - p.z) + (q.turn ?? 0), pitch: q.pitch ?? -0.1, boom: q.boom ?? 7, clip: true });
+      await M.secs(q.wait ?? 2.5);
     } });
   return [
     // ---------------------------------------------------------- the railroad

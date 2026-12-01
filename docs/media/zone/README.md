@@ -57,7 +57,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Stepping off the stage at the North Trailhead
 
-![Stepping off the stage at the North Trailhead](arrival.jpg)
+<a href="arrival-p.jpg"><img src="arrival-p.jpg" height="180" alt="Stepping off the stage at the North Trailhead, portrait 402x874"></a> <a href="arrival-l.jpg"><img src="arrival-l.jpg" height="180" alt="Stepping off the stage at the North Trailhead, landscape 874x402"></a> <a href="arrival-d.jpg"><img src="arrival-d.jpg" height="180" alt="Stepping off the stage at the North Trailhead, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A new save: level 1, the first quest "End of the Line" on the tracker, the stage road running south into Brasscap.
 - **Where:** North Mesa, the North Trailhead.
@@ -65,7 +67,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Main Street, Brasscap
 
-![Main Street, Brasscap](main-street.jpg)
+<a href="main-street-p.jpg"><img src="main-street-p.jpg" height="180" alt="Main Street, Brasscap, portrait 402x874"></a> <a href="main-street-l.jpg"><img src="main-street-l.jpg" height="180" alt="Main Street, Brasscap, landscape 874x402"></a> <a href="main-street-d.jpg"><img src="main-street-d.jpg" height="180" alt="Main Street, Brasscap, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Brasscap main street: false-front stores with lit windows, the boardwalks, buttes behind.
 - **Where:** North Mesa, Brasscap, at the north end of the street.
@@ -73,7 +77,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Brass Bell Saloon
 
-![The Brass Bell Saloon](saloon.jpg)
+<a href="saloon-p.jpg"><img src="saloon-p.jpg" height="180" alt="The Brass Bell Saloon, portrait 402x874"></a> <a href="saloon-l.jpg"><img src="saloon-l.jpg" height="180" alt="The Brass Bell Saloon, landscape 874x402"></a> <a href="saloon-d.jpg"><img src="saloon-d.jpg" height="180" alt="The Brass Bell Saloon, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The two-storey Brass Bell with its balcony, and Big Mags Dolan at the door.
 - **Where:** Brasscap, the east side of main street.
@@ -81,7 +87,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The sheriff's office and the bounty board
 
-![The sheriff's office and the bounty board](sheriff.jpg)
+<a href="sheriff-p.jpg"><img src="sheriff-p.jpg" height="180" alt="The sheriff's office and the bounty board, portrait 402x874"></a> <a href="sheriff-l.jpg"><img src="sheriff-l.jpg" height="180" alt="The sheriff's office and the bounty board, landscape 874x402"></a> <a href="sheriff-d.jpg"><img src="sheriff-d.jpg" height="180" alt="The sheriff's office and the bounty board, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The bounty board ("Wanted") outside the sheriff's office, with its read prompt on the HUD.
 - **Where:** Brasscap, the west side of main street.
@@ -89,7 +97,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Fitch's Guns
 
-![Fitch's Guns](gunsmith.jpg)
+<a href="gunsmith-p.jpg"><img src="gunsmith-p.jpg" height="180" alt="Fitch's Guns, portrait 402x874"></a> <a href="gunsmith-l.jpg"><img src="gunsmith-l.jpg" height="180" alt="Fitch's Guns, landscape 874x402"></a> <a href="gunsmith-d.jpg"><img src="gunsmith-d.jpg" height="180" alt="Fitch's Guns, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Gideon Fitch at the gunsmith's door, with the talk prompt up.
 - **Where:** Brasscap, the west side of main street.
@@ -97,7 +107,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Quint Mercantile
 
-![Quint Mercantile](store.jpg)
+<a href="store-p.jpg"><img src="store-p.jpg" height="180" alt="Quint Mercantile, portrait 402x874"></a> <a href="store-l.jpg"><img src="store-l.jpg" height="180" alt="Quint Mercantile, landscape 874x402"></a> <a href="store-d.jpg"><img src="store-d.jpg" height="180" alt="Quint Mercantile, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Quint Mercantile general store, Odalys Quint on the porch.
 - **Where:** Brasscap, the east side of main street.
@@ -105,7 +117,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Reed Livery
 
-![Reed Livery](livery.jpg)
+<a href="livery-p.jpg"><img src="livery-p.jpg" height="180" alt="Reed Livery, portrait 402x874"></a> <a href="livery-l.jpg"><img src="livery-l.jpg" height="180" alt="Reed Livery, landscape 874x402"></a> <a href="livery-d.jpg"><img src="livery-d.jpg" height="180" alt="Reed Livery, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The red livery barn and Tobias Reed, the stable master.
 - **Where:** Brasscap, the south-west corner of town.
@@ -113,7 +127,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brasscap Depot
 
-![Brasscap Depot](depot.jpg)
+<a href="depot-p.jpg"><img src="depot-p.jpg" height="180" alt="Brasscap Depot, portrait 402x874"></a> <a href="depot-l.jpg"><img src="depot-l.jpg" height="180" alt="Brasscap Depot, landscape 874x402"></a> <a href="depot-d.jpg"><img src="depot-d.jpg" height="180" alt="Brasscap Depot, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The depot at the south end of town, a wagon by the platform, spires on the skyline.
 - **Where:** Brasscap, the south end of main street.
@@ -121,7 +137,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Consolidated No. 1 Shaft
 
-![Consolidated No. 1 Shaft](consolidated-head.jpg)
+<a href="consolidated-head-p.jpg"><img src="consolidated-head-p.jpg" height="180" alt="Consolidated No. 1 Shaft, portrait 402x874"></a> <a href="consolidated-head-l.jpg"><img src="consolidated-head-l.jpg" height="180" alt="Consolidated No. 1 Shaft, landscape 874x402"></a> <a href="consolidated-head-d.jpg"><img src="consolidated-head-d.jpg" height="180" alt="Consolidated No. 1 Shaft, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Consolidated headframe against the low sun.
 - **Where:** North Mesa, west of town.
@@ -129,7 +147,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Long Drop, from the rim
 
-![The Long Drop, from the rim](long-drop-top.jpg)
+<a href="long-drop-top-p.jpg"><img src="long-drop-top-p.jpg" height="180" alt="The Long Drop, from the rim, portrait 402x874"></a> <a href="long-drop-top-l.jpg"><img src="long-drop-top-l.jpg" height="180" alt="The Long Drop, from the rim, landscape 874x402"></a> <a href="long-drop-top-d.jpg"><img src="long-drop-top-d.jpg" height="180" alt="The Long Drop, from the rim, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The cliff-lift cables running off the rim and down to the canyon floor.
 - **Where:** North Mesa, the south rim behind the depot.
@@ -137,7 +157,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Pruitt Homestead
 
-![Pruitt Homestead](pruitt.jpg)
+<a href="pruitt-p.jpg"><img src="pruitt-p.jpg" height="180" alt="Pruitt Homestead, portrait 402x874"></a> <a href="pruitt-l.jpg"><img src="pruitt-l.jpg" height="180" alt="Pruitt Homestead, landscape 874x402"></a> <a href="pruitt-d.jpg"><img src="pruitt-d.jpg" height="180" alt="Pruitt Homestead, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Hester Pruitt's homestead: the cabin, fence and wagon, a spire behind.
 - **Where:** North Mesa, on the way to Telegraph Hill.
@@ -145,7 +167,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Telegraph Hill
 
-![Telegraph Hill](telegraph-hill.jpg)
+<a href="telegraph-hill-p.jpg"><img src="telegraph-hill-p.jpg" height="180" alt="Telegraph Hill, portrait 402x874"></a> <a href="telegraph-hill-l.jpg"><img src="telegraph-hill-l.jpg" height="180" alt="Telegraph Hill, landscape 874x402"></a> <a href="telegraph-hill-d.jpg"><img src="telegraph-hill-d.jpg" height="180" alt="Telegraph Hill, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The telegraph line on the hill among saguaros, spires far off.
 - **Where:** North Mesa, the north-west corner.
@@ -153,7 +177,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Needles
 
-![The Needles](needles.jpg)
+<a href="needles-p.jpg"><img src="needles-p.jpg" height="180" alt="The Needles, portrait 402x874"></a> <a href="needles-l.jpg"><img src="needles-l.jpg" height="180" alt="The Needles, landscape 874x402"></a> <a href="needles-d.jpg"><img src="needles-d.jpg" height="180" alt="The Needles, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** From the Needles: a flat-topped butte and spires over the mesa.
 - **Where:** North Mesa, the north-east corner.
@@ -161,7 +187,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Coach Bridge over Stagecoach Draw
 
-![Coach Bridge over Stagecoach Draw](coach-bridge.jpg)
+<a href="coach-bridge-p.jpg"><img src="coach-bridge-p.jpg" height="180" alt="Coach Bridge over Stagecoach Draw, portrait 402x874"></a> <a href="coach-bridge-l.jpg"><img src="coach-bridge-l.jpg" height="180" alt="Coach Bridge over Stagecoach Draw, landscape 874x402"></a> <a href="coach-bridge-d.jpg"><img src="coach-bridge-d.jpg" height="180" alt="Coach Bridge over Stagecoach Draw, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Coach Bridge, a timber bridge hung from a frame over Stagecoach Draw.
 - **Where:** North Mesa, its south-west edge.
@@ -169,7 +197,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Lazy K gate
 
-![The Lazy K gate](lazy-k.jpg)
+<a href="lazy-k-p.jpg"><img src="lazy-k-p.jpg" height="180" alt="The Lazy K gate, portrait 402x874"></a> <a href="lazy-k-l.jpg"><img src="lazy-k-l.jpg" height="180" alt="The Lazy K gate, landscape 874x402"></a> <a href="lazy-k-d.jpg"><img src="lazy-k-d.jpg" height="180" alt="The Lazy K gate, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Lazy K ranch gate with its steer skull, the corral fence and saguaros.
 - **Where:** East Mesa, the ranch.
@@ -177,7 +207,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Lazy K barn
 
-![The Lazy K barn](lazy-k-barn.jpg)
+<a href="lazy-k-barn-p.jpg"><img src="lazy-k-barn-p.jpg" height="180" alt="The Lazy K barn, portrait 402x874"></a> <a href="lazy-k-barn-l.jpg"><img src="lazy-k-barn-l.jpg" height="180" alt="The Lazy K barn, landscape 874x402"></a> <a href="lazy-k-barn-d.jpg"><img src="lazy-k-barn-d.jpg" height="180" alt="The Lazy K barn, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The red barn and yard of the Lazy K, spires behind.
 - **Where:** East Mesa, the ranch yard.
@@ -185,7 +217,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Anvil Butte
 
-![Anvil Butte](anvil-butte.jpg)
+<a href="anvil-butte-p.jpg"><img src="anvil-butte-p.jpg" height="180" alt="Anvil Butte, portrait 402x874"></a> <a href="anvil-butte-l.jpg"><img src="anvil-butte-l.jpg" height="180" alt="Anvil Butte, landscape 874x402"></a> <a href="anvil-butte-d.jpg"><img src="anvil-butte-d.jpg" height="180" alt="Anvil Butte, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A broad butte over a row of desert trees.
 - **Where:** East Mesa, south of the ranch.
@@ -193,7 +227,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Boot Hill
 
-![Boot Hill](boot-hill.jpg)
+<a href="boot-hill-p.jpg"><img src="boot-hill-p.jpg" height="180" alt="Boot Hill, portrait 402x874"></a> <a href="boot-hill-l.jpg"><img src="boot-hill-l.jpg" height="180" alt="Boot Hill, landscape 874x402"></a> <a href="boot-hill-d.jpg"><img src="boot-hill-d.jpg" height="180" alt="Boot Hill, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The graveyard of crosses and headstones, the mission high on its butte behind.
 - **Where:** West Mesa, Boot Hill.
@@ -201,7 +237,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Mission Gate
 
-![The Mission Gate](mission-gate.jpg)
+<a href="mission-gate-p.jpg"><img src="mission-gate-p.jpg" height="180" alt="The Mission Gate, portrait 402x874"></a> <a href="mission-gate-l.jpg"><img src="mission-gate-l.jpg" height="180" alt="The Mission Gate, landscape 874x402"></a> <a href="mission-gate-d.jpg"><img src="mission-gate-d.jpg" height="180" alt="The Mission Gate, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The stair to the mission gate, iron gates open and torches lit.
 - **Where:** West Mesa, the foot of Mission Butte.
@@ -209,7 +247,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Inside the Mission of the Brass Bell
 
-![Inside the Mission of the Brass Bell](mission.jpg)
+<a href="mission-p.jpg"><img src="mission-p.jpg" height="180" alt="Inside the Mission of the Brass Bell, portrait 402x874"></a> <a href="mission-l.jpg"><img src="mission-l.jpg" height="180" alt="Inside the Mission of the Brass Bell, landscape 874x402"></a> <a href="mission-d.jpg"><img src="mission-d.jpg" height="180" alt="Inside the Mission of the Brass Bell, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The mission on top of the butte: broken adobe walls, a well, the desert far below.
 - **Where:** West Mesa, the top of Mission Butte.
@@ -217,7 +257,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Preacher
 
-![The Preacher](preacher.jpg)
+<a href="preacher-p.jpg"><img src="preacher-p.jpg" height="180" alt="The Preacher, portrait 402x874"></a> <a href="preacher-l.jpg"><img src="preacher-l.jpg" height="180" alt="The Preacher, landscape 874x402"></a> <a href="preacher-d.jpg"><img src="preacher-d.jpg" height="180" alt="The Preacher, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Preacher, a lone red spire, over a scatter of grave markers.
 - **Where:** West Mesa, its far west edge.
@@ -225,7 +267,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Hanging Houses, from the rim
 
-![The Hanging Houses, from the rim](houses-rim.jpg)
+<a href="houses-rim-p.jpg"><img src="houses-rim-p.jpg" height="180" alt="The Hanging Houses, from the rim, portrait 402x874"></a> <a href="houses-rim-l.jpg"><img src="houses-rim-l.jpg" height="180" alt="The Hanging Houses, from the rim, landscape 874x402"></a> <a href="houses-rim-d.jpg"><img src="houses-rim-d.jpg" height="180" alt="The Hanging Houses, from the rim, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A shack on stilts at the top of the Hanging Houses.
 - **Where:** West Mesa, the rim above the canyon wall.
@@ -233,7 +277,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Hollis Homestead
 
-![Hollis Homestead](hollis.jpg)
+<a href="hollis-p.jpg"><img src="hollis-p.jpg" height="180" alt="Hollis Homestead, portrait 402x874"></a> <a href="hollis-l.jpg"><img src="hollis-l.jpg" height="180" alt="Hollis Homestead, landscape 874x402"></a> <a href="hollis-d.jpg"><img src="hollis-d.jpg" height="180" alt="Hollis Homestead, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A homestead with a windmill, a picket fence and a laundry line.
 - **Where:** South Mesa.
@@ -241,7 +287,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The High Rim
 
-![The High Rim](high-rim.jpg)
+<a href="high-rim-p.jpg"><img src="high-rim-p.jpg" height="180" alt="The High Rim, portrait 402x874"></a> <a href="high-rim-l.jpg"><img src="high-rim-l.jpg" height="180" alt="The High Rim, landscape 874x402"></a> <a href="high-rim-d.jpg"><img src="high-rim-d.jpg" height="180" alt="The High Rim, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** From the High Rim, the highest ground: buttes and the canyon far below.
 - **Where:** South Mesa, the High Rim.
@@ -249,7 +297,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Sentinels
 
-![The Sentinels](sentinels.jpg)
+<a href="sentinels-p.jpg"><img src="sentinels-p.jpg" height="180" alt="The Sentinels, portrait 402x874"></a> <a href="sentinels-l.jpg"><img src="sentinels-l.jpg" height="180" alt="The Sentinels, landscape 874x402"></a> <a href="sentinels-d.jpg"><img src="sentinels-d.jpg" height="180" alt="The Sentinels, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Two tall red spires, the Sentinels.
 - **Where:** South Mesa, the south-east corner.
@@ -257,7 +307,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Perdition, the ghost town on the bench
 
-![Perdition, the ghost town on the bench](perdition.jpg)
+<a href="perdition-p.jpg"><img src="perdition-p.jpg" height="180" alt="Perdition, the ghost town on the bench, portrait 402x874"></a> <a href="perdition-l.jpg"><img src="perdition-l.jpg" height="180" alt="Perdition, the ghost town on the bench, landscape 874x402"></a> <a href="perdition-d.jpg"><img src="perdition-d.jpg" height="180" alt="Perdition, the ghost town on the bench, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Perdition's white church and the Hanging Houses in the canyon wall behind.
 - **Where:** The canyon, the bench halfway down.
@@ -265,7 +317,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Perdition main street
 
-![Perdition main street](perdition-street.jpg)
+<a href="perdition-street-p.jpg"><img src="perdition-street-p.jpg" height="180" alt="Perdition main street, portrait 402x874"></a> <a href="perdition-street-l.jpg"><img src="perdition-street-l.jpg" height="180" alt="Perdition main street, landscape 874x402"></a> <a href="perdition-street-d.jpg"><img src="perdition-street-d.jpg" height="180" alt="Perdition main street, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The empty street of Perdition, a campfire and a wagon.
 - **Where:** The canyon, the bench.
@@ -273,7 +327,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Rattlesnake Gulch
 
-![Rattlesnake Gulch](gulch.jpg)
+<a href="gulch-p.jpg"><img src="gulch-p.jpg" height="180" alt="Rattlesnake Gulch, portrait 402x874"></a> <a href="gulch-l.jpg"><img src="gulch-l.jpg" height="180" alt="Rattlesnake Gulch, landscape 874x402"></a> <a href="gulch-d.jpg"><img src="gulch-d.jpg" height="180" alt="Rattlesnake Gulch, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A slot of the gulch with the Sorrow running far below.
 - **Where:** The canyon, the bench at Rattlesnake Gulch.
@@ -281,7 +337,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Brasscap Halt
 
-![Brasscap Halt](halt.jpg)
+<a href="halt-p.jpg"><img src="halt-p.jpg" height="180" alt="Brasscap Halt, portrait 402x874"></a> <a href="halt-l.jpg"><img src="halt-l.jpg" height="180" alt="Brasscap Halt, landscape 874x402"></a> <a href="halt-d.jpg"><img src="halt-d.jpg" height="180" alt="Brasscap Halt, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The halt platform and its sign, Kenji Sato the section boss on the boards.
 - **Where:** The canyon floor at the foot of the Long Drop.
@@ -289,7 +347,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The trail sign to Perdition
 
-![The trail sign to Perdition](perdition-sign.jpg)
+<a href="perdition-sign-p.jpg"><img src="perdition-sign-p.jpg" height="180" alt="The trail sign to Perdition, portrait 402x874"></a> <a href="perdition-sign-l.jpg"><img src="perdition-sign-l.jpg" height="180" alt="The trail sign to Perdition, landscape 874x402"></a> <a href="perdition-sign-d.jpg"><img src="perdition-sign-d.jpg" height="180" alt="The trail sign to Perdition, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A lamplit signpost: "Perdition, 1 mile, no law", under the striped canyon wall.
 - **Where:** The canyon floor by the trestle, below the bench.
@@ -297,7 +357,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The canyon from the bench shelf
 
-![The canyon from the bench shelf](bench-shelf.jpg)
+<a href="bench-shelf-p.jpg"><img src="bench-shelf-p.jpg" height="180" alt="The canyon from the bench shelf, portrait 402x874"></a> <a href="bench-shelf-l.jpg"><img src="bench-shelf-l.jpg" height="180" alt="The canyon from the bench shelf, landscape 874x402"></a> <a href="bench-shelf-d.jpg"><img src="bench-shelf-d.jpg" height="180" alt="The canyon from the bench shelf, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Looking down on the trestle and the green river from a shelf in the wall.
 - **Where:** The canyon wall above the trestle.
@@ -305,7 +367,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Widow's Needle
 
-![The Widow's Needle](widows-needle.jpg)
+<a href="widows-needle-p.jpg"><img src="widows-needle-p.jpg" height="180" alt="The Widow's Needle, portrait 402x874"></a> <a href="widows-needle-l.jpg"><img src="widows-needle-l.jpg" height="180" alt="The Widow's Needle, landscape 874x402"></a> <a href="widows-needle-d.jpg"><img src="widows-needle-d.jpg" height="180" alt="The Widow's Needle, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Widow's Needle rising over Rosa Vega's wagon on the river flat.
 - **Where:** The canyon floor, by the Sorrow.
@@ -313,7 +377,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Rosa's camp
 
-![Rosa's camp](rosa-camp.jpg)
+<a href="rosa-camp-p.jpg"><img src="rosa-camp-p.jpg" height="180" alt="Rosa's camp, portrait 402x874"></a> <a href="rosa-camp-l.jpg"><img src="rosa-camp-l.jpg" height="180" alt="Rosa's camp, landscape 874x402"></a> <a href="rosa-camp-d.jpg"><img src="rosa-camp-d.jpg" height="180" alt="Rosa's camp, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Rosa Vega's camp: wagon, laundry line and a tarp.
 - **Where:** The canyon floor, by the Sorrow.
@@ -321,7 +387,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Tin Camp: The Narrows
 
-![Tin Camp: The Narrows](camp-narrows.jpg)
+<a href="camp-narrows-p.jpg"><img src="camp-narrows-p.jpg" height="180" alt="Tin Camp: The Narrows, portrait 402x874"></a> <a href="camp-narrows-l.jpg"><img src="camp-narrows-l.jpg" height="180" alt="Tin Camp: The Narrows, landscape 874x402"></a> <a href="camp-narrows-d.jpg"><img src="camp-narrows-d.jpg" height="180" alt="Tin Camp: The Narrows, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A Tin Hand stockade of sharpened logs with a watchtower.
 - **Where:** The canyon floor, east of the halt.
@@ -329,7 +397,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Inside a Tin Hand camp
 
-![Inside a Tin Hand camp](camp-inside.jpg)
+<a href="camp-inside-p.jpg"><img src="camp-inside-p.jpg" height="180" alt="Inside a Tin Hand camp, portrait 402x874"></a> <a href="camp-inside-l.jpg"><img src="camp-inside-l.jpg" height="180" alt="Inside a Tin Hand camp, landscape 874x402"></a> <a href="camp-inside-d.jpg"><img src="camp-inside-d.jpg" height="180" alt="Inside a Tin Hand camp, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Inside the stockade: a cookfire and a spit, the gate behind.
 - **Where:** The canyon floor, the same camp.
@@ -337,7 +407,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Tin Camp: Widow's Bend
 
-![Tin Camp: Widow's Bend](camp-widows-bend.jpg)
+<a href="camp-widows-bend-p.jpg"><img src="camp-widows-bend-p.jpg" height="180" alt="Tin Camp: Widow's Bend, portrait 402x874"></a> <a href="camp-widows-bend-l.jpg"><img src="camp-widows-bend-l.jpg" height="180" alt="Tin Camp: Widow's Bend, landscape 874x402"></a> <a href="camp-widows-bend-d.jpg"><img src="camp-widows-bend-d.jpg" height="180" alt="Tin Camp: Widow's Bend, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Widow's Bend stockade with its red banners, the railroad in front.
 - **Where:** The canyon floor, Widow's Bend.
@@ -345,7 +417,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The East Portal
 
-![The East Portal](east-portal.jpg)
+<a href="east-portal-p.jpg"><img src="east-portal-p.jpg" height="180" alt="The East Portal, portrait 402x874"></a> <a href="east-portal-l.jpg"><img src="east-portal-l.jpg" height="180" alt="The East Portal, landscape 874x402"></a> <a href="east-portal-d.jpg"><img src="east-portal-d.jpg" height="180" alt="The East Portal, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The railroad tunnel's stone portal in the canyon wall.
 - **Where:** The canyon, the east end.
@@ -353,7 +427,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The West Portal
 
-![The West Portal](west-portal.jpg)
+<a href="west-portal-p.jpg"><img src="west-portal-p.jpg" height="180" alt="The West Portal, portrait 402x874"></a> <a href="west-portal-l.jpg"><img src="west-portal-l.jpg" height="180" alt="The West Portal, landscape 874x402"></a> <a href="west-portal-d.jpg"><img src="west-portal-d.jpg" height="180" alt="The West Portal, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The track curving into the West Portal.
 - **Where:** The canyon, the west end.
@@ -361,7 +437,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Hollow
 
-![The Hollow](hollow.jpg)
+<a href="hollow-p.jpg"><img src="hollow-p.jpg" height="180" alt="The Hollow, portrait 402x874"></a> <a href="hollow-l.jpg"><img src="hollow-l.jpg" height="180" alt="The Hollow, landscape 874x402"></a> <a href="hollow-d.jpg"><img src="hollow-d.jpg" height="180" alt="The Hollow, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The underground town lit by strings of lanterns, Wen Li the mine engineer by the path.
 - **Where:** Inside the North Mesa, the Hollow.
@@ -369,7 +447,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Candlewick camp
 
-![Candlewick camp](candlewick.jpg)
+<a href="candlewick-p.jpg"><img src="candlewick-p.jpg" height="180" alt="Candlewick camp, portrait 402x874"></a> <a href="candlewick-l.jpg"><img src="candlewick-l.jpg" height="180" alt="Candlewick camp, landscape 874x402"></a> <a href="candlewick-d.jpg"><img src="candlewick-d.jpg" height="180" alt="Candlewick camp, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** Candlewick camp and its company store under lantern strings.
 - **Where:** Inside the North Mesa, the Hollow.
@@ -377,7 +457,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Pump House
 
-![The Pump House](pump-house.jpg)
+<a href="pump-house-p.jpg"><img src="pump-house-p.jpg" height="180" alt="The Pump House, portrait 402x874"></a> <a href="pump-house-l.jpg"><img src="pump-house-l.jpg" height="180" alt="The Pump House, landscape 874x402"></a> <a href="pump-house-d.jpg"><img src="pump-house-d.jpg" height="180" alt="The Pump House, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The pump engine's great flywheel in the dark.
 - **Where:** Inside the North Mesa, the Consolidated workings.
@@ -385,7 +467,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Sump
 
-![The Sump](sump.jpg)
+<a href="sump-p.jpg"><img src="sump-p.jpg" height="180" alt="The Sump, portrait 402x874"></a> <a href="sump-l.jpg"><img src="sump-l.jpg" height="180" alt="The Sump, landscape 874x402"></a> <a href="sump-d.jpg"><img src="sump-d.jpg" height="180" alt="The Sump, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A plank dock over black water at the bottom of the mine. Weak: dark, and the figure on the dock reads small.
 - **Where:** Inside the North Mesa, the lowest level.
@@ -393,15 +477,19 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## Underhalt station
 
-![Underhalt station](underhalt.jpg)
+<a href="underhalt-p.jpg"><img src="underhalt-p.jpg" height="180" alt="Underhalt station, portrait 402x874"></a> <a href="underhalt-l.jpg"><img src="underhalt-l.jpg" height="180" alt="Underhalt station, landscape 874x402"></a> <a href="underhalt-d.jpg"><img src="underhalt-d.jpg" height="180" alt="Underhalt station, desktop 1440x900"></a>
 
-- **What:** Underhalt: the telegraph shack and platform in the cavern, stacked freight on the right. Weak: a red post cuts across the drifter.
+(portrait 402x874; landscape 874x402; desktop 1440x900)
+
+- **What:** Underhalt: the telegraph shack and platform in the cavern, stacked freight on the right; the wide takes stand the drifter further back, beside a red boxcar. Weak: in portrait a red post cuts across the drifter.
 - **Where:** Inside the South Mesa, on the tunnel loop.
 - **Why:** Where the train is driven to in "The Mother Lode".
 
 ## The Deep Workings
 
-![The Deep Workings](deep-workings.jpg)
+<a href="deep-workings-p.jpg"><img src="deep-workings-p.jpg" height="180" alt="The Deep Workings, portrait 402x874"></a> <a href="deep-workings-l.jpg"><img src="deep-workings-l.jpg" height="180" alt="The Deep Workings, landscape 874x402"></a> <a href="deep-workings-d.jpg"><img src="deep-workings-d.jpg" height="180" alt="The Deep Workings, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Deep Workings: a brazier, timbered drifts and a notice board.
 - **Where:** Inside the South Mesa.
@@ -409,7 +497,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## The Mother Lode
 
-![The Mother Lode](mother-lode.jpg)
+<a href="mother-lode-p.jpg"><img src="mother-lode-p.jpg" height="180" alt="The Mother Lode, portrait 402x874"></a> <a href="mother-lode-l.jpg"><img src="mother-lode-l.jpg" height="180" alt="The Mother Lode, landscape 874x402"></a> <a href="mother-lode-d.jpg"><img src="mother-lode-d.jpg" height="180" alt="The Mother Lode, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** A cavern of blue crystal; the drifter dark against it.
 - **Where:** Inside the South Mesa, at the bottom.
@@ -417,7 +507,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## A dust storm on the Sorrow
 
-![A dust storm on the Sorrow](storm-sorrow.jpg)
+<a href="storm-sorrow-p.jpg"><img src="storm-sorrow-p.jpg" height="180" alt="A dust storm on the Sorrow, portrait 402x874"></a> <a href="storm-sorrow-l.jpg"><img src="storm-sorrow-l.jpg" height="180" alt="A dust storm on the Sorrow, landscape 874x402"></a> <a href="storm-sorrow-d.jpg"><img src="storm-sorrow-d.jpg" height="180" alt="A dust storm on the Sorrow, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The dust storm: the Widow's Needle gone to a shape in the haze, Rosa's wagon in front.
 - **Where:** The canyon floor, by the Sorrow.
@@ -425,7 +517,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## A dust storm over a Tin Hand camp
 
-![A dust storm over a Tin Hand camp](storm-camp.jpg)
+<a href="storm-camp-p.jpg"><img src="storm-camp-p.jpg" height="180" alt="A dust storm over a Tin Hand camp, portrait 402x874"></a> <a href="storm-camp-l.jpg"><img src="storm-camp-l.jpg" height="180" alt="A dust storm over a Tin Hand camp, landscape 874x402"></a> <a href="storm-camp-d.jpg"><img src="storm-camp-d.jpg" height="180" alt="A dust storm over a Tin Hand camp, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The Widow's Bend stockade in the storm, the far wall lost.
 - **Where:** The canyon floor, Widow's Bend.
@@ -433,7 +527,9 @@ Re-shoot: `node tools/media/shoot.mjs zone/` (see `../README.md`). Captions live
 
 ## A dust storm at the Perdition sign
 
-![A dust storm at the Perdition sign](storm-sign.jpg)
+<a href="storm-sign-p.jpg"><img src="storm-sign-p.jpg" height="180" alt="A dust storm at the Perdition sign, portrait 402x874"></a> <a href="storm-sign-l.jpg"><img src="storm-sign-l.jpg" height="180" alt="A dust storm at the Perdition sign, landscape 874x402"></a> <a href="storm-sign-d.jpg"><img src="storm-sign-d.jpg" height="180" alt="A dust storm at the Perdition sign, desktop 1440x900"></a>
+
+(portrait 402x874; landscape 874x402; desktop 1440x900)
 
 - **What:** The same signpost with the canyon wall gone into brown dust.
 - **Where:** The canyon floor by the trestle.

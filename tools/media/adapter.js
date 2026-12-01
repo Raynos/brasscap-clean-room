@@ -12,11 +12,16 @@
 //     faces south (+z). The drifter and the camera rig share it
 //     (src/game/camera.ts, src/game/player.ts).
 //   - M.cam(hold) takes one of two shapes:
-//       { yaw, pitch, boom }               the game's own third-person boom
+//       { yaw, pitch, boom, fov }          the game's own third-person boom
 //                                          (or first person when a gun is
 //                                          out), held at that heading and
 //                                          pitch (radians, up positive);
-//                                          boom is metres (the game's 4.3)
+//                                          boom is metres (the game's 4.3);
+//                                          fov (vertical degrees) replaces
+//                                          the rig's own for the layout
+//     A still is shot in three views, so either shape may carry per-view
+//     overrides under p, l and d (and a shot `lens: { l, d }`); camera()
+//     gets the hold already resolved for the view (runner.js, M.lens).
 //       { pos: [x,y,z], at: [x,y,z], fov } a fixed lens through the rig's own
 //                                          scripted shot (cam.cine, the one
 //                                          duels, vistas and talk use); pos
@@ -136,6 +141,9 @@ window.MEDIA_ADAPTER = {
     // horse: false hides her after her own update, which shows her every frame she is near
     const hu = g.horse.update.bind(g.horse);
     g.horse.update = (dt) => { hu(dt); if (A._noHorse) g.horse.body.root.visible = false; };
+    // a rig hold's `fov` (degrees, vertical) stands in for the rig's own field of view for the layout
+    const base = g.cam.baseFov.bind(g.cam);
+    g.cam.baseFov = () => (A._hold && !A._hold.pos && A._hold.fov ? A._hold.fov : base());
     // shake only when the item keeps it
     const shake = g.cam.shake.bind(g.cam);
     g.cam.shake = (k) => { if (A._shake) shake(k); };
