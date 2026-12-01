@@ -369,10 +369,15 @@ export class Train implements System {
     if (pl.mode !== 'move' && pl.mode !== 'action' && pl.mode !== 'roll') return null;
     this.toLocal(v, pl.pos, _v);
     if (_v.y < this.safe.y - 0.6) return null;
-    // a lower deck of the same car under them is a step down, and theirs to take
+    // a lower deck of the same car under them is a step down, and theirs to take: squarely
+    // over it, that is (off a roof's corner the body goes past the platform's side and under the wheels)
     for (const d of v.model.decks) {
-      if (d.y < this.safe.y - 0.6 && _v.z > d.minZ - 0.15 && _v.z < d.maxZ + 0.15 && _v.x > d.minX - 0.15 && _v.x < d.maxX + 0.15) return null;
+      if (d.y < this.safe.y - 0.6 && _v.z > d.minZ - 0.15 && _v.z < d.maxZ + 0.15 && _v.x > d.minX + 0.4 && _v.x < d.maxX - 0.4) return null;
     }
+    // past the end of the deck they stood on, it is the end that holds, at the corner too
+    const l = this.safe;
+    const deck = v.model.decks.find((d) => Math.abs(d.y - l.y) < 0.5 && l.z > d.minZ - 0.4 && l.z < d.maxZ + 0.4);
+    if (deck && (_v.z > deck.maxZ || _v.z < deck.minZ)) return 'end';
     if (Math.abs(_v.x) > 0.9 && Math.abs(_v.x) >= Math.abs(this.safe.x)) return 'side';
     // off an end without the stride for the gap (knocked back, or the last car): the end holds too
     return 'end';
