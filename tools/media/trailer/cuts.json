@@ -1,26 +1,310 @@
 {
-  "about": "The trailer edits as data, read by trailer/cut.mjs and trailer/audio.ts. bpm is the soundtrack's tempo; every length is in beats. A shot takes `beats` beats of frames from recorded shot `shot` starting at frame `in`, in the landscape or portrait take; `pin` overrides `in` for the portrait take. `card: true` is the title card. `music` lists score states by the beat they start on; `cues` are the game's own sound effects by beat.",
+  "about": "The trailer edits as data, read by trailer/cut.mjs and trailer/audio.ts. bpm is the cut grid's tempo (150, the score's combat state in src/audio/music.ts); every length is in beats (0.4 s, 12 frames). A shot takes `beats` beats of frames from recorded shot `shot` starting at frame `in`. `card: true` is the title card. `music` lists score states by the beat they start on (src/audio/music.ts); `cues` are the game's own sound effects by beat (src/audio/sfx.ts).",
   "fps": 30,
   "bpm": 150,
-  "name": "game",
+  "name": "brasscap",
   "edits": {
     "30": {
       "beats": 75,
       "shots": [
-        { "shot": "establish", "in": 0, "beats": 65 },
-        { "card": true, "beats": 10 }
+        {
+          "shot": "town",
+          "in": 10,
+          "beats": 6
+        },
+        {
+          "shot": "main-street",
+          "in": 0,
+          "beats": 4
+        },
+        {
+          "shot": "gallop",
+          "in": 0,
+          "beats": 4
+        },
+        {
+          "shot": "train",
+          "in": 30,
+          "beats": 6
+        },
+        {
+          "shot": "longrope",
+          "in": 20,
+          "beats": 4
+        },
+        {
+          "shot": "storm",
+          "in": 0,
+          "beats": 4
+        },
+        {
+          "shot": "mother-lode",
+          "in": 66,
+          "beats": 4
+        },
+        {
+          "shot": "maul",
+          "in": 24,
+          "beats": 5
+        },
+        {
+          "shot": "revolvers",
+          "in": 0,
+          "beats": 4
+        },
+        {
+          "shot": "dynamite",
+          "in": 30,
+          "beats": 5
+        },
+        {
+          "shot": "bess",
+          "in": 0,
+          "beats": 5
+        },
+        {
+          "shot": "queen",
+          "in": 20,
+          "beats": 7
+        },
+        {
+          "shot": "duel",
+          "in": 30,
+          "beats": 7
+        },
+        {
+          "card": true,
+          "beats": 10
+        }
       ],
-      "music": [{ "at": 0, "state": "title" }],
-      "cues": []
+      "music": [
+        {
+          "at": 0,
+          "state": "explore"
+        },
+        {
+          "at": 14,
+          "state": "combat"
+        },
+        {
+          "at": 51,
+          "state": "boss"
+        },
+        {
+          "at": 58,
+          "state": "duel"
+        },
+        {
+          "at": 61,
+          "state": "victory"
+        }
+      ],
+      "cues": [
+        {
+          "at": 10.3,
+          "sfx": "hoof",
+          "gain": 0.8
+        },
+        {
+          "at": 11,
+          "sfx": "whinny",
+          "gain": 0.7
+        },
+        {
+          "at": 14,
+          "sfx": "whistle",
+          "gain": 0.9
+        },
+        {
+          "at": 24,
+          "sfx": "wind_gust",
+          "gain": 0.9
+        },
+        {
+          "at": 28.5,
+          "sfx": "drip",
+          "gain": 0.6
+        },
+        {
+          "at": 33.75,
+          "sfx": "maul_slam",
+          "gain": 1
+        },
+        {
+          "at": 37,
+          "sfx": "shot_revolver",
+          "gain": 0.9
+        },
+        {
+          "at": 38.1,
+          "sfx": "shot_revolver",
+          "gain": 0.9
+        },
+        {
+          "at": 39.25,
+          "sfx": "shot_revolver",
+          "gain": 0.9
+        },
+        {
+          "at": 39.6,
+          "sfx": "shot_revolver",
+          "gain": 0.9
+        },
+        {
+          "at": 39.9,
+          "sfx": "shot_revolver",
+          "gain": 0.9
+        },
+        {
+          "at": 43.42,
+          "sfx": "explosion",
+          "gain": 1
+        },
+        {
+          "at": 46.2,
+          "sfx": "shot_revolver",
+          "gain": 0.8
+        },
+        {
+          "at": 47.7,
+          "sfx": "shot_revolver",
+          "gain": 0.8
+        },
+        {
+          "at": 49.2,
+          "sfx": "shot_revolver",
+          "gain": 0.8
+        },
+        {
+          "at": 51.5,
+          "sfx": "queen_roar",
+          "gain": 1
+        },
+        {
+          "at": 59.83,
+          "sfx": "duel_bell",
+          "gain": 0.9
+        },
+        {
+          "at": 60.17,
+          "sfx": "duel_draw",
+          "gain": 0.9
+        },
+        {
+          "at": 60.67,
+          "sfx": "shot_revolver",
+          "gain": 1
+        },
+        {
+          "at": 65,
+          "sfx": "bell_toll",
+          "gain": 0.8
+        }
+      ]
     },
     "15": {
       "beats": 37.5,
       "shots": [
-        { "shot": "establish", "in": 0, "beats": 27.5 },
-        { "card": true, "beats": 10 }
+        {
+          "shot": "town",
+          "in": 10,
+          "beats": 4
+        },
+        {
+          "shot": "train",
+          "in": 30,
+          "beats": 3.5
+        },
+        {
+          "shot": "longrope",
+          "in": 20,
+          "beats": 3
+        },
+        {
+          "shot": "maul",
+          "in": 24,
+          "beats": 4
+        },
+        {
+          "shot": "dynamite",
+          "in": 42,
+          "beats": 4
+        },
+        {
+          "shot": "queen",
+          "in": 20,
+          "beats": 5
+        },
+        {
+          "shot": "duel",
+          "in": 30,
+          "beats": 4
+        },
+        {
+          "card": true,
+          "beats": 10
+        }
       ],
-      "music": [{ "at": 0, "state": "title" }],
-      "cues": []
+      "music": [
+        {
+          "at": 0,
+          "state": "combat"
+        },
+        {
+          "at": 18.5,
+          "state": "boss"
+        },
+        {
+          "at": 23.5,
+          "state": "duel"
+        },
+        {
+          "at": 26.5,
+          "state": "victory"
+        }
+      ],
+      "cues": [
+        {
+          "at": 4,
+          "sfx": "whistle",
+          "gain": 0.9
+        },
+        {
+          "at": 12.25,
+          "sfx": "maul_slam",
+          "gain": 1
+        },
+        {
+          "at": 15.92,
+          "sfx": "explosion",
+          "gain": 1
+        },
+        {
+          "at": 19,
+          "sfx": "queen_roar",
+          "gain": 1
+        },
+        {
+          "at": 25.33,
+          "sfx": "duel_bell",
+          "gain": 0.9
+        },
+        {
+          "at": 25.67,
+          "sfx": "duel_draw",
+          "gain": 0.9
+        },
+        {
+          "at": 26.17,
+          "sfx": "shot_revolver",
+          "gain": 1
+        },
+        {
+          "at": 27.5,
+          "sfx": "bell_toll",
+          "gain": 0.8
+        }
+      ]
     }
   }
 }

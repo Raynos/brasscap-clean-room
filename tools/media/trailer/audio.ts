@@ -1,9 +1,9 @@
 /**
  * The trailer soundtrack, rendered offline from the game's own audio code: its
  * score, its effect recipes and its mix, on an OfflineAudioContext. Nothing
- * recorded, nothing from outside the game. Copy to
- * tools/media/trailer/audio.ts and fill in buildSound() with the game's own
- * modules (FILL IN).
+ * recorded, nothing from outside the game: src/audio's Engine (buses, canyon
+ * echo, compressor), its score (src/audio/music.ts) and its effect recipes
+ * (src/audio/sfx.ts).
  *
  * Served by a Vite dev server as /tools/media/trailer/audio.html;
  * trailer/render.mjs calls `renderEdit('30', postUrl)` and the page posts a
@@ -13,7 +13,8 @@
  * Wall-clock code in the game's audio (setTimeout, performance.now) does not
  * run offline: schedule everything on the context's clock.
  */
-// import { ... } from '../../../src/audio/...'; // FILL IN: the game's audio modules
+import { Engine } from '../../../src/audio/engine';
+import { SFX_NAMES, type MusicState, type SfxName } from '../../../src/audio/types';
 
 const SR = 48000;
 /** a score state takes this long to start after it is set: switch this much early */
@@ -30,10 +31,51 @@ interface Sound {
   music(state: string, until: number): void;
 }
 
-/** FILL IN: build the game's mix (buses, limiter, score, effects) on `ctx` at trailer levels */
+/**
+ * The game's own mix on `ctx` (src/audio/engine.ts: buses, canyon echo,
+ * compressor), at trailer levels: the score up from its in-game 0.55 so it
+ * carries the cut, the effects a little under it.
+ */
 function buildSound(ctx: OfflineAudioContext): Sound {
-  void ctx;
-  throw new Error('audio.ts: buildSound is not filled in');
+  // the engine and the score read currentTime when they schedule: a clock wound by hand
+  let t = 0;
+  const clock = new Proxy(ctx, {
+    get(target, k) {
+      if (k === 'currentTime') return t;
+      const v = Reflect.get(target, k, target);
+      return typeof v === 'function' ? v.bind(target) : v;
+    },
+  }) as unknown as AudioContext;
+  const eng = new Engine(clock);
+  eng.setVolumes({ master: 0.9, sfx: 0.8, music: 0.9 });
+  // The engine frees finished voices by stopping their sources "now", which
+  // offline is the render's position, not the wound clock: a voice the wound
+  // clock calls finished would be cut before it is heard. So the effects are
+  // never swept (an edit has fewer cues than the voice cap) and the score is
+  // pumped on the render's own clock, every 0.1 s, the way the game's frame
+  // loop pumps it.
+  (eng as unknown as { sweep(now: number): void }).sweep = () => {};
+  const Q = 128 / SR, end = ctx.length / SR;
+  const pump = (at: number): void => {
+    const q = Math.round(at / Q) * Q;
+    if (q >= end) return;
+    // a renderEdit score switch may hold this quantum: take the next one
+    ctx.suspend(q).then(() => { t = q; eng.update(); pump(q + 0.1); void ctx.resume(); }, () => pump(q + Q));
+  };
+  pump(0.1);
+  return {
+    cue(name, when, o) {
+      if (!(SFX_NAMES as readonly string[]).includes(name)) return false;
+      t = when;
+      eng.play(name as SfxName, { vol: o.gain, pitch: o.pm });
+      return true;
+    },
+    music(state) {
+      t = ctx.currentTime;
+      eng.setMusic(state as MusicState);
+      eng.update();
+    },
+  };
 }
 
 async function renderEdit(id: string, post: string): Promise<string> {
