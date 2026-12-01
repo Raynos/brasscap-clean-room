@@ -15,7 +15,7 @@
 
 import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { DialogLine, ObjectiveDef, QuestDef, SaveData } from '../defs';
-import { getItem, getNpc, LOOT } from '../data';
+import { getEnemy, getItem, getNpc, LOOT } from '../data';
 import { QUESTS } from '../data/quests';
 import { POIS, type Poi } from '../../world/pois';
 import { questRewardXp } from '../rules/leveling';
@@ -101,6 +101,9 @@ function splitKey(key: string): [string, string] | null {
   const i = key.indexOf(':');
   return i < 0 ? null : [key.slice(0, i), key.slice(i + 1)];
 }
+
+/** Flag kept when a boss a later objective wants dies before its turn: that objective is done when it comes up. */
+export const aheadFlag = (questId: string, objective: number) => `quest_ahead:${questId}:${objective}`;
 
 /** `item[:n]` → [item, n]. */
 function itemArg(arg: string): [string, number] {
@@ -572,6 +575,8 @@ export class QuestLog implements IQuestLog {
         if (have < o.count) return;
       } else if (o.type === 'reach') {
         if (!this.lastPos || !this.near(o.poi, o.radius, this.lastPos)) return;
+      } else if (o.type === 'kill') {
+        if (!this.state.getFlag(aheadFlag(id, e.objective))) return;
       } else {
         return;
       }
@@ -600,10 +605,23 @@ export class QuestLog implements IQuestLog {
   private onKill(defId: string, pos: V3): void {
     for (const id of this.activeIds()) {
       const c = this.current(id);
-      if (c?.o.type !== 'kill' || !enemyMatches(c.o.enemy, defId)) continue;
-      if (c.o.region && !this.inRegion(pos, c.o.region)) continue;
-      this.progress(id, 1);
+      if (c?.o.type === 'kill' && enemyMatches(c.o.enemy, defId) && (!c.o.region || this.inRegion(pos, c.o.region))) this.progress(id, 1);
+      else if (c) this.bossAhead(id, c.e.objective, defId, pos);
     }
+  }
+
+  /**
+   * A placed boss does not come back once killed, so one killed before its
+   * turn (straight past the Deacon's acolytes, down to Ma Hobb before the
+   * rim is cleared) is kept: its objective is done when it comes up.
+   */
+  private bossAhead(id: string, at: number, defId: string, pos: V3): void {
+    if (!getEnemy(defId)?.boss) return;
+    this.byId.get(id)!.objectives.forEach((o, i) => {
+      if (i <= at || o.type !== 'kill' || o.count !== 1 || !enemyMatches(o.enemy, defId)) return;
+      if (o.region && !this.inRegion(pos, o.region)) return;
+      this.state.setFlag(aheadFlag(id, i), 1);
+    });
   }
 
   private onItems(itemId: string): void {

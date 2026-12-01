@@ -216,6 +216,32 @@ describe('objectives', () => {
     expect(log.view('o')!.current).toBe(2);
     expect(log.view('o')!.objectives.every((x) => x.done)).toBe(true);
   });
+
+  it('keeps a boss killed before its turn (it does not come back), and only a boss', () => {
+    const def = base({
+      id: 'o',
+      objectives: [
+        { type: 'kill', enemy: 'acolyte', count: 2, text: 'Acolytes' },
+        { type: 'kill', enemy: 'acolyte', count: 1, text: 'One more' },
+        { type: 'kill', enemy: 'boss_deacon', count: 1, text: 'The Deacon' },
+        { type: 'talk', npc: 'fitch', text: 'Fitch' },
+      ],
+    });
+    const st = stateAt(1);
+    const log = new QuestLog(st, [def]);
+    log.accept('o');
+    kill('boss_deacon');
+    expect(log.view('o')!.current).toBe(0);
+    kill('acolyte');
+    kill('acolyte');
+    // the next acolyte is still to be killed; after it, the Deacon is already down
+    expect(log.view('o')!.current).toBe(1);
+    kill('acolyte');
+    expect(log.view('o')!.current).toBe(3);
+    // and it survives a reload
+    const again = new QuestLog(new PlayerState(JSON.parse(JSON.stringify(st.save)) as SaveData), [def]);
+    expect(again.view('o')!.current).toBe(3);
+  });
 });
 
 describe('turn-in, rewards and scripts', () => {
