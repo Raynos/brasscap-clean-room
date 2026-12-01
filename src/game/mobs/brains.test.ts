@@ -315,7 +315,8 @@ describe('attacks', () => {
   it('only start in range and with line of sight', () => {
     const { m, b } = setup('rustler_gun');
     m.frozen = true;
-    m.player.z = 26;
+    // (seen at 22 m, inside the pistol man's 24 m of notice and outside his 14 m of range)
+    m.player.z = 22;
     run(m, b, 8);
     expect(m.aggro).toBe(true);
     expect(m.attacks.length).toBe(0);
