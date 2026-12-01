@@ -789,9 +789,10 @@ export class Mobs implements System, MobHost {
       } else s.pos.addScaledVector(s.vel, dt);
       carryOut(s);
       g.player.center(_a);
+      let struck = false;
       if (!end && _a.distanceTo(s.pos) < s.radius + 0.45) {
         this.hurtPlayer(s.owner, s.mult, { kind: 'shot', knockback: 3 });
-        end = true;
+        end = struck = true;
       }
       s.mesh.position.copy(s.pos);
       s.mesh.rotation.x += dt * 9;
@@ -802,7 +803,8 @@ export class Mobs implements System, MobHost {
         s.live = false;
         s.mesh.visible = false;
         this.vfx.burst(s.pos, { n: 12, speed: [1, 6], life: [0.2, 0.5], size: [0.06, 0.16], color: [col.r, col.g, col.b], add: true, gravity: 9 });
-        if (s.radius > 0.6 && _a.distanceTo(s.pos) < s.radius * 1.6) this.hurtPlayer(s.owner, s.mult * 0.6, { kind: 'blast' });
+        // the splash is for a near miss: a gob that struck has already done its work
+        if (!struck && s.radius > 0.6 && _a.distanceTo(s.pos) < s.radius * 1.6) this.hurtPlayer(s.owner, s.mult * 0.6, { kind: 'blast' });
       }
     }
   }
