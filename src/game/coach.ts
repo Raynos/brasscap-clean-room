@@ -1,0 +1,133 @@
+// The coach: a handful of one-line lessons, each shown once per save at the
+// moment it is useful (the first steps, the first fight, the first time the
+// health runs low, the first gun). A line leaves as soon as the drifter has
+// done the thing, or after a few seconds. Flags `coach:<id>` keep them from
+// coming back. Styles: extras/extras.css (.coach).
+
+import { input } from '../input';
+import type { Game, System } from './game';
+
+interface Lesson {
+  id: string;
+  /** What to say on a touch screen, and with keys and a mouse. */
+  touch: string;
+  keys: string;
+  /** Time to speak? */
+  when: (g: Game, c: Coach) => boolean;
+  /** Learned: take the line down early. */
+  done?: (g: Game, c: Coach) => boolean;
+  secs?: number;
+}
+
+const near = (g: Game, r: number): boolean => {
+  const p = g.player.pos;
+  for (const m of g.mobs.list) if (!m.dead && m.aggro && Math.hypot(m.wpos.x - p.x, m.wpos.z - p.z) < r) return true;
+  return false;
+};
+
+const LESSONS: Lesson[] = [
+  {
+    id: 'move',
+    touch: 'Left thumb walks. Right thumb looks around.',
+    keys: 'W A S D to walk, the mouse to look, Shift to run.',
+    when: (g, c) => c.age > 2.5 && g.state.level === 1 && c.walked < 3,
+    done: (_g, c) => c.walked > 8,
+    secs: 9,
+  },
+  {
+    id: 'fight',
+    touch: 'The blade button strikes. The arrows roll you clear when a blow winds up.',
+    keys: 'Click to strike. C rolls you clear when a blow winds up.',
+    when: (g) => g.combat.stance === 'melee' && near(g, 9),
+    secs: 7,
+  },
+  {
+    id: 'tonic',
+    touch: 'Hurt: tap the bottle to drink a tonic.',
+    keys: 'Hurt: H drinks a tonic.',
+    when: (g) => !g.state.dead && g.state.hp < g.state.maxHp * 0.45 && !!g.state.bestTonic(),
+    done: (g) => g.state.hp > g.state.maxHp * 0.6,
+    secs: 8,
+  },
+  {
+    id: 'gun',
+    touch: 'You have a gun. The pistol button draws it, and you aim down the barrel.',
+    keys: 'You have a gun. X draws it; hold the right button to aim.',
+    when: (g) => g.combat.stance === 'melee' && !!g.state.weapon('ranged') && !near(g, 14),
+    done: (g) => g.combat.stance === 'gun',
+    secs: 9,
+  },
+  {
+    id: 'map',
+    touch: 'Tap the round map to see the whole mesa and where the work is.',
+    keys: 'M opens the map of the whole mesa and where the work is.',
+    when: (g, c) => c.age > 40 && g.state.level >= 2 && !near(g, 20),
+    secs: 7,
+  },
+];
+
+export class Coach implements System {
+  /** Seconds since this session started, and metres walked in it. */
+  age = 0;
+  walked = 0;
+  private el: HTMLElement | null = null;
+  private now: Lesson | null = null;
+  private left = 0;
+  private rest = 0;
+  private checkT = 1;
+  private lastX = 0;
+  private lastZ = 0;
+  private g: Game;
+
+  constructor(g: Game) {
+    this.g = g;
+    this.lastX = g.player.pos.x;
+    this.lastZ = g.player.pos.z;
+    const ui = typeof document !== 'undefined' ? document.getElementById('ui') : null;
+    if (ui) {
+      this.el = document.createElement('div');
+      this.el.className = 'coach';
+      ui.append(this.el);
+    }
+  }
+
+  private show(l: Lesson | null): void {
+    this.now = l;
+    if (!this.el) return;
+    if (l) this.el.textContent = input.device === 'touch' ? l.touch : l.keys;
+    this.el.classList.toggle('on', !!l);
+  }
+
+  update(dt: number): void {
+    const g = this.g;
+    this.age += dt;
+    const p = g.player.pos;
+    const step = Math.hypot(p.x - this.lastX, p.z - this.lastZ);
+    // a teleport is not a walk
+    if (step < 2) this.walked += step;
+    this.lastX = p.x;
+    this.lastZ = p.z;
+
+    const busy = !!g.cam.cine || g.rpg.panels.isOpen || g.state.dead || g.paused;
+    if (this.now) {
+      this.left -= dt;
+      if (busy || this.left <= 0 || this.now.done?.(g, this)) {
+        this.show(null);
+        // a breath between lessons
+        this.rest = 4;
+      }
+      return;
+    }
+    this.rest -= dt;
+    this.checkT -= dt;
+    if (busy || this.rest > 0 || this.checkT > 0) return;
+    this.checkT = 0.5;
+    for (const l of LESSONS) {
+      if (g.state.getFlag(`coach:${l.id}`) || !l.when(g, this)) continue;
+      g.state.setFlag(`coach:${l.id}`, 1);
+      this.left = l.secs ?? 7;
+      this.show(l);
+      return;
+    }
+  }
+}
