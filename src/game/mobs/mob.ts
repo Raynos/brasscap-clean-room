@@ -122,6 +122,8 @@ export class Mob implements MobView {
   staggerT = 0;
   hurt = 0;
   alerted = false;
+  /** Sees nobody (a train's crew, of someone standing by the line: they are not looking for a fight on the platform). */
+  blind = false;
   allies = 0;
   attackEnded = false;
   lastAttack: Attack['kind'] | null = null;
@@ -479,7 +481,7 @@ export class Mob implements MobView {
     this.losT -= dt;
     if (this.losT <= 0) {
       this.losT = 0.22 + this.random.next() * 0.1;
-      if (this.dist > Math.max(this.def.sight, this.def.leash) * 1.3) this.los = false;
+      if (this.blind || (host.sense.sheltered && !this.aggro) || this.dist > Math.max(this.def.sight, this.def.leash) * 1.3) this.los = false;
       else {
         _a.copy(this.wpos).setY(this.wpos.y + this.body.height * 0.85);
         _b.set(host.sense.x, host.sense.y + 1.3, host.sense.z);

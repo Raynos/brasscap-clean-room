@@ -11,6 +11,10 @@ import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemy
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import type { Hazard, PlayerSense } from './types';
+import { POIS } from '../../world/pois';
+
+/** How near a hitching post is safe ground, metres. */
+const POST_SHELTER = 9;
 
 export interface SpawnDef {
   id: string;
@@ -630,6 +634,30 @@ export class Mobs implements System, MobHost {
     }
   }
 
+  /**
+   * A hitching post is where a drifter rides in and where they wake: within a
+   * few strides of one, nothing that is not already hunting them takes notice.
+   * (Else a post inside rifle sight is a death that repeats.)
+   */
+  private posts: { x: number; y: number; z: number }[] | null = null;
+  private atPost(p: THREE.Vector3): boolean {
+    if (!this.posts) {
+      const props = this.game.rpg?.props;
+      // (the posts are stood up with the world: ask once it has had a moment)
+      if (!props || this.game.time < 1.5) return true;
+      this.posts = [];
+      for (const poi of POIS) {
+        if (!poi.travel) continue;
+        const sp = props.travelSpot(poi.id);
+        if (sp) this.posts.push({ x: sp.post.x, y: sp.y, z: sp.post.z });
+      }
+    }
+    for (const q of this.posts) {
+      if (Math.abs(q.y - p.y) < 6 && Math.hypot(q.x - p.x, q.z - p.z) < POST_SHELTER) return true;
+    }
+    return false;
+  }
+
   // ================================================================ frame
   update(dt: number): void {
     const g = this.game;
@@ -645,6 +673,7 @@ export class Mobs implements System, MobHost {
     s.mounted = pl.mode === 'ride';
     s.rolling = pl.mode === 'roll';
     s.aiming = g.cam.fpTarget > 0.5;
+    s.sheltered = this.atPost(pl.pos);
 
     this.scanT -= dt;
     if (this.scanT <= 0) {

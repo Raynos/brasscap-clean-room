@@ -23,6 +23,8 @@ export interface PlayerSense {
   rolling: boolean;
   /** Has a gun up and pointed. */
   aiming: boolean;
+  /** Standing at a hitching post: nobody who is not already after them takes notice. */
+  sheltered?: boolean;
 }
 
 /** Something a mob does that takes time. Damage = level baseline x def.dmgMult x mult. */
