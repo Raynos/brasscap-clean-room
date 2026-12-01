@@ -99,6 +99,9 @@ export class Train implements System {
   private held = -1;
   private smokeT = 0;
   private landY = 0;
+  /** Where the rider last stood, in the car's own space. */
+  private safe = new THREE.Vector3();
+  private safeOn: Vehicle | null = null;
   private boomWas = 4;
   private anchors: { x: number; y: number; z: number }[] = [];
   private cabPos = { x: 0, y: 0, z: 0 };
@@ -347,6 +350,21 @@ export class Train implements System {
     return out.set(Math.sin(v.yaw) * this.speed, 0, Math.cos(v.yaw) * this.speed);
   }
 
+  /**
+   * Is this a slip over the side of a moving car, not a way off it? Walking and
+   * swinging stay aboard; a jump, a roll, the car's ends and a slow train do not.
+   */
+  private railed(v: Vehicle): boolean {
+    const pl = this.g.player;
+    // (boots may still be on the lip with the body already over the side: grounded says nothing here)
+    if (this.speed < 3 || this.driving || pl.ghost || pl.vel.y > 0.5 || this.safeOn !== v) return false;
+    if (pl.mode !== 'move' && pl.mode !== 'action') return false;
+    this.toLocal(v, pl.pos, _v);
+    // off the end is the way to the next car; only going outward near a side is going over it
+    if (_v.z < v.rear || _v.z > v.front || _v.y < this.safe.y - 0.6) return false;
+    return Math.abs(_v.x) > 0.9 && Math.abs(_v.x) >= Math.abs(this.safe.x);
+  }
+
   /** The vehicle whose deck is under a point, if any. */
   under(pos: THREE.Vector3, reach = 0.7): Vehicle | null {
     _v.set(pos.x, pos.y + 0.5, pos.z);
@@ -503,6 +521,21 @@ export class Train implements System {
 
     // ---- who is aboard
     let on = pl.grounded ? this.under(pl.pos) : null;
+    if (on) {
+      // boots squarely on a deck: the line to be held to
+      this.toLocal(on, pl.pos, this.safe);
+      this.safeOn = on;
+    } else if (this.riding && this.railed(this.riding)) {
+      // walked or was knocked over the side at speed: the roof keeps its rider (a jump or a roll still leaves).
+      // Held to the edge, not stopped: they still go along the car.
+      on = this.riding;
+      this.toLocal(on, pl.pos, _v);
+      this.toWorld(on, _v.set(this.safe.x, this.safe.y, _v.z), _w);
+      pl.carry(_w.x, _w.y, _w.z, 0);
+      pl.vel.y = 0;
+      pl.impulse.set(0, 0, 0);
+      pl.grounded = true;
+    }
     if (!on && pl.grounded) {
       // boots on a coupling, a ledge or a gap the ray fell through: go by where they stand
       for (const v of this.vehicles) {
