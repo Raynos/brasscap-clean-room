@@ -92,6 +92,8 @@ function guessDevice(): Device {
   if (!HAS_DOM) return 'kbm';
   try {
     if (matchMedia('(pointer: coarse)').matches) return 'touch';
+    // ?touch: the phone HUD on a desk, so the words match the buttons on screen
+    if (new URLSearchParams(location.search).has('touch')) return 'touch';
   } catch {
     /* ignore */
   }
