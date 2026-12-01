@@ -210,7 +210,110 @@ const MEDIA_SHOTS = [
     where: 'The canyon floor by the trestle.', why: 'The same view as "The trail sign to Perdition", so the storm reads side by side.' }),
   // ================================================================ golden: fixed lenses, HUD off, the late save
   ...GOLDEN(),
+  // ================================================================ hud
+  ...HUD(),
 ];
+
+/** the HUD section: every context and panel, p / l / d unless an item says otherwise */
+function HUD() {
+  const V = ['p', 'l', 'd'];
+  /** the drifter a few metres off an NPC, facing them */
+  const nearNpc = async (M, A, id, d = 2.6) => {
+    const n = A.g.rpg.npcs.get(id), p = n.pos;
+    const yaw = (n.yaw ?? 0);
+    const x = p.x + Math.sin(yaw) * d, z = p.z + Math.cos(yaw) * d;
+    await MS.spot(M, A, [x, p.y, z], [p.x, p.z], { secs: 0.3, boom: 4.5, pitch: -0.12 });
+    return n;
+  };
+  const panel = (name) => async (M, A) => { MS.late(A); await MS.spot(M, A, [228, 46], [228, 100], { secs: 0.3 }); A.openPanel(name); await M.secs(0.8); };
+  return [
+    { id: 'hud/exploring', views: V, title: 'Walking down main street',
+      what: 'The resting HUD: level badge, health and the money count, the minimap with its place name, the tracked quests, the menu buttons and, on touch, the stick and the action buttons.',
+      where: 'Brasscap main street, walking south; the late save.', why: 'What a player looks at most of the time (src/ui/hud.ts).',
+      async setup(M, A) { MS.late(A); await MS.spot(M, A, [228, 40], [228, 100], { secs: 0.3, boom: 5.5, pitch: -0.12 }); A.stick({ x: 0, y: 1 }); await M.secs(1.2); A.stick(null); await M.secs(0.3); } },
+    { id: 'hud/fight', views: V, title: 'In a fight',
+      what: 'Two Tin Hand outlaws close in, their names, levels and health over their heads; the drifter swings the maul.',
+      where: 'The Lazy K range on the East Mesa, two level 16 Tin Hands spawned 4-5 m ahead; the late save, the drifter made invulnerable.', why: 'Enemy tags and the fight HUD (src/ui/hud.ts).',
+      async setup(M, A) {
+        MS.late(A); A.god(); await MS.spot(M, A, [425, 300], [380, 300], { secs: 0.2, boom: 5.5, pitch: -0.18, clip: true });
+        A.spawn('tin_cutthroat', 420.5, 298.8, { level: 16, aggro: true }); A.spawn('tin_gunhand', 421, 302.6, { level: 16, aggro: true });
+        await M.secs(0.8); for (let i = 0; i < 3; i++) { A.tap('attack'); await M.secs(0.35); } await M.secs(0.3);
+      } },
+    { id: 'hud/target', views: V, title: 'An elite in the target frame',
+      what: 'Three-Finger Hale, an elite outlaw, struck: his name, level and health in the target frame, the elite mark on his plate.',
+      where: 'The Lazy K range on the East Mesa, Hale spawned 3 m ahead at level 16 and hit twice; the late save, the drifter invulnerable.', why: 'The target frame follows what was last hit (src/game/mobs/mobs.ts, hud.setTarget); only bosses get the bar across the top.',
+      async setup(M, A) {
+        MS.late(A); A.god(); await MS.spot(M, A, [425, 300], [380, 300], { secs: 0.2, boom: 5, pitch: -0.15, clip: true });
+        A.spawn('elite_three_finger_hale', 422.3, 300, { level: 16, aggro: true }); await M.secs(0.3); for (let i = 0; i < 2; i++) { A.tap('attack'); await M.secs(0.4); } await M.secs(0.4);
+      } },
+    { id: 'hud/boss-bar', views: V, title: 'A boss bar',
+      what: 'Tinplate Crowe in his steam armour, the boss bar with his name across the top.',
+      where: 'The Mother Lode, Crowe spawned 9 m ahead at level 18; the late save (the quest to fight him taken), the drifter invulnerable.', why: 'The boss bar (src/ui/hud.ts), shown for the nearest boss in the fight.',
+      async setup(M, A) {
+        MS.late(A); A.god(); await MS.spot(M, A, [395.5, 7.2, 402.5], [394, 422], { secs: 0.2, boom: 6, pitch: -0.05 });
+        A.spawn('boss_crowe', 394.5, 411.5, { y: 7, level: 18, aggro: true }); await M.secs(1.6);
+      } },
+    { id: 'hud/aiming', views: V, title: 'Aiming down the sights',
+      what: 'Guns out and aiming: the view goes first person down the revolvers\' sights, the reticle on an outlaw ahead.',
+      where: 'The Lazy K range on the East Mesa, a level 16 Tin Hand rifleman 12 m ahead; the late save.', why: 'The gun stance and aim (src/game/combat.ts).',
+      async setup(M, A) {
+        MS.late(A); A.god(); await MS.spot(M, A, [425, 300], [380, 300], { secs: 0.2, pitch: 0, clip: true });
+        A.spawn('tin_rifleman', 413, 300, { level: 16 }); A.g.combat.setStance('gun'); await M.secs(0.6);
+        A.hold('aim', true); await M.secs(1.0);
+      } },
+    { id: 'hud/riding', views: V, title: 'On horseback',
+      what: 'The drifter at a gallop on the bay mare across the open range, a butte ahead.',
+      where: 'The Lazy K range on the East Mesa, riding west; the late save (the horse owned).', why: 'Riding (src/game/horse.ts).',
+      async setup(M, A) {
+        MS.late(A); await MS.spot(M, A, [420, 300], [380, 300], { secs: 0.2, boom: 7, pitch: -0.12, clip: true });
+        const h = A.g.horse, p = A.g.player.pos; h.warp(p.x + 1.2, p.y, p.z, -Math.PI / 2); await M.frames(3); h.mount(); await M.secs(0.4);
+        A.stick({ x: 0, y: 1 }); await M.secs(1.6);
+      } },
+    { id: 'hud/train', views: V, title: 'Driving the train',
+      what: 'At the locomotive\'s throttle: the camera up over the cab roof, the line ahead, the driving hint on the HUD.',
+      where: 'The railroad on the canyon floor east of Brasscap Halt; the late save (the train is the drifter\'s).', why: 'Driving the train (src/game/train.ts).', keep: true,
+      async setup(M, A) {
+        MS.late(A); A.trainAt(10); await M.frames(4);
+        const t = A.g.train, loco = t.vehicles[0], p = A.onCar(0, 2.6, 0, 0);
+        await A.put(M, p.x, p.z, loco.yaw, p.y); t.hopAboard(loco); await M.secs(0.6);
+        t.setDriving(true); A.stick({ x: 0, y: 1 }); await M.secs(1.6);
+      } },
+    { id: 'hud/talk', views: V, title: 'Talking to the sheriff',
+      what: 'A conversation with Sheriff Ada Larkin: her line and the answers to pick.',
+      where: 'The sheriff\'s office in Brasscap; the late save.', why: 'Dialogue (src/ui/panels.ts, openDialogue).',
+      async setup(M, A) { MS.late(A); const n = await nearNpc(M, A, 'larkin'); A.g.rpg.talkTo(n); await M.secs(1.0); } },
+    { id: 'hud/shop', views: V, title: 'Fitch\'s Guns',
+      what: 'Gideon Fitch\'s shop: guns for sale with their prices and stats.',
+      where: 'Brasscap, the gunsmith\'s shop open; the late save.', why: 'Shops (src/ui/panels.ts, openShop).',
+      async setup(M, A) { MS.late(A); await nearNpc(M, A, 'fitch'); A.openPanel('shop:shop_gunsmith:fitch'); await M.secs(0.8); } },
+    { id: 'hud/bags', views: V, title: 'Saddlebags', setup: panel('bags'),
+      what: 'The saddlebags: a grid of weapons, clothes, tonics and dynamite, 20 slots, the money count.', where: 'The bags panel, standing on main street; the late save.', why: 'Inventory (src/ui/panels.ts).' },
+    { id: 'hud/quests', views: V, title: 'The journal', setup: panel('quests'),
+      what: 'The journal: the active chapter of the main quest ("The Mother Lode") and the bounty on Tinplate Crowe, with tabs for what is available and done.', where: 'The quest panel, standing on main street; the late save.', why: 'Quests (src/ui/panels.ts).' },
+    { id: 'hud/map', views: V, title: 'The map', setup: panel('map'),
+      what: 'The painted map of Brasscap Mesa with every place found, the drifter\'s marker in town and the tracked objectives.', where: 'The map panel, standing on main street; the late save (every place discovered).', why: 'The map (src/ui/panels.ts, src/ui/mappins.ts).' },
+    { id: 'hud/character', views: V, title: 'The rider sheet', setup: panel('character'),
+      what: 'The rider sheet: the outfit slots (hat, coat, boots, charm) round the drifter, and the melee, ranged, throwable and lariat slots.', where: 'The character panel, standing on main street; the late save.', why: 'Gear and stats (src/ui/panels.ts).' },
+    { id: 'hud/pause', views: V, title: 'The pause menu', setup: panel('pause'),
+      what: 'The pause menu: resume, settings, controls and save and quit (the wide layouts open the settings beside it).', where: 'Standing on main street; the late save.', why: 'Settings and the way out (src/ui/panels.ts).' },
+    { id: 'hud/duel', views: V, title: 'A duel', keep: true,
+      what: 'The duel\'s opening card: Dandy Jim Pettibone in close-up, "Sundown on Main Street"; the HUD steps aside.',
+      where: 'Brasscap main street, the Dandy Jim Pettibone duel called; the late save.', why: 'Duels (src/game/duels.ts).',
+      async setup(M, A) { MS.late(A); await MS.spot(M, A, [228, 76], [228, 59], { secs: 0.3 }); A.cameraFree(); A.g.duels.start('act_duel_dandy_jim'); await M.secs(2.5); } },
+    { id: 'hud/level-up', title: 'Level up', keep: true,
+      what: 'The level-up banner as the drifter reaches level 17.',
+      where: 'Brasscap main street; the late save at level 16, then enough XP for one level.', why: 'The level-up card (src/ui/hud.ts).',
+      async setup(M, A) { MS.late(A); await MS.spot(M, A, [228, 46], [228, 100], { secs: 0.3 }); const st = A.g.state, L = st.level; while (st.level === L) st.gainXp(25); await M.secs(0.9); } },
+    { id: 'hud/storm-card', title: 'A happening: the dust storm', keep: true,
+      what: 'The dust storm rolling in on the canyon floor, its happening card on the HUD.',
+      where: 'The Sorrow by Rosa\'s camp, the dust storm happening started; the late save.', why: 'Happenings come with a card (src/game/extras/happenings.ts).',
+      async setup(M, A) { MS.late(A); await MS.spot(M, A, [336, 16.8, 300], [292, 244], { secs: 0.3, pitch: 0.15 }); A.happening('hap_dust_storm'); await M.secs(2.5); } },
+    { id: 'hud/dead', title: 'Down in the dirt', keep: true,
+      what: 'The death card, "Gone to Boot Hill: the mesa keeps what it takes", over the drifter down at 0 health.',
+      where: 'The stage road; the late save, a blow larger than the drifter\'s health.', why: 'Dying and getting back up (src/ui/hud.ts).',
+      async setup(M, A) { MS.late(A); await MS.spot(M, A, [262, 34], [262, 0], { secs: 0.3 }); A.g.state.damage(1e6); await M.secs(2.0); } },
+  ];
+}
 
 /** golden frames: [id, title, from, at, fov, park, what, why, extra] — every one in the late save */
 function GOLDEN() {
