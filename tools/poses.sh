@@ -1,8 +1,36 @@
 #!/bin/bash
 # Character pose sheet: a quick harsh look at the people and their weapons.
-# usage: tools/poses.sh  ->  .shots/poses.png
+# usage: tools/poses.sh         ->  .shots/poses.png
+#        tools/poses.sh horse   ->  .shots/hs_poses.png   the mare under the drifter, gait by gait
+#        tools/poses.sh fliers  ->  .shots/hs_fliers.png  vulture and bat, level and from below
 set -e
 cd "$(dirname "$0")/.."
+if [ "$1" = "horse" ]; then
+  # side on at the height of a man, then from behind and above, where the gameplay camera sits
+  S='cam=236,252,60,120,-6&fov=34&dist=10.5&eye=1.5&crit=horse_bay&ride=drifter&stow=lever&turn=1.57'
+  G='cam=236,252,60,120,-14&fov=40&dist=7&eye=3.4&crit=horse_bay&ride=drifter&stow=lever&turn=3.14'
+  tools/look.sh \
+    hs_p_stand="$S" \
+    hs_p_walk="$S&cspeed=1.9&cphase=0.1" \
+    hs_p_trot="$S&cspeed=4.6&cphase=0.3" \
+    hs_p_gallop="$S&cspeed=13&cphase=0.62" \
+    hs_p_air="$S&cspeed=13&cphase=0.95" \
+    hs_p_rear="$S&cact=rear&cat=0.5" \
+    hs_p_back="$G&cspeed=13&cphase=0.3&cturn=0.9" | grep -v '^shot' || true
+  SHEET_W=300 tools/sheet.sh hs_poses hs_p_stand hs_p_walk hs_p_trot hs_p_gallop hs_p_air hs_p_rear hs_p_back
+  exit 0
+fi
+if [ "$1" = "fliers" ]; then
+  L='cam=236,252,60,120,-4&fov=34&eye=1.6&gap=2.6&alt=1.6'
+  U='cam=236,252,60,120,62&fov=40&eye=1&turn=2.6'
+  tools/look.sh \
+    hs_f_vulture="$L&dist=6&crit=vulture,vulture&cspeed=9,3&turn=0.9,2.4" \
+    hs_f_bat="$L&crit=cave_bat,cave_bat&cspeed=5,5&turn=0.9,2.4&dist=4" \
+    hs_f_below="$U&dist=4&gap=3.2&crit=vulture,cave_bat&alt=9,7&cspeed=9,5" \
+    hs_f_far="$U&dist=11&gap=6&crit=vulture,vulture,cave_bat&alt=22,26,16&cspeed=9,3,5" | grep -v '^shot' || true
+  SHEET_W=400 tools/sheet.sh hs_fliers hs_f_vulture hs_f_bat hs_f_below hs_f_far
+  exit 0
+fi
 Q='cam=236,252,60,120,-6&fov=34&dist=4.6&turn=0.7'
 tools/look.sh \
   p_idle="$Q&show=drifter,larkin" \

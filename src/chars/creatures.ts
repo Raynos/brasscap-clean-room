@@ -442,20 +442,27 @@ export class Snake extends Base {
     const m = new MeshBuilder();
     const seg = length / SNAKE_N;
     this.seg = seg;
-    const r0 = length * 0.04;
+    const r0 = length * 0.046;
     // modelled straight along z, head at +z; bone i sits at z = (N/2 - i) * seg
+    // A diamondback is drawn to be seen on sand from across a wash: a cold drab hide that is darker
+    // than the ground, black diamonds down the spine each edged in bone, a cream belly that shows
+    // where the neck rears, and the black and white banded tail under the rattle.
     const rings = [];
-    const dark = shade(col, 0.3);
-    const pale = mixCol(col, 0xf0e4c4, 0.5);
-    for (let i = 0; i <= SNAKE_N * 2; i++) {
-      const k = i / (SNAKE_N * 2);
+    const dark = shade(col, 0.2);
+    const pale = mixCol(col, 0xf4ecd2, 0.75);
+    const belly = mixCol(col, 0xf0e2bc, 0.8);
+    const N2 = SNAKE_N * 2;
+    for (let i = 0; i <= N2; i++) {
+      const k = i / N2;
       const z = length / 2 - k * length;
       const fat = Math.sin(Math.min(1, k * 1.2 + 0.12) * Math.PI) ** 0.5;
       const bi = Math.min(SNAKE_N - 1, Math.floor(i / 2));
-      rings.push({ z, y: r0 * 0.8, w: r0 * (0.5 + fat * 0.75), h: r0 * (0.45 + fat * 0.5), col: i % 4 === 0 ? dark : i % 4 === 2 ? pale : col, skin: (i % 2 && bi < SNAKE_N - 1 ? [bi, bi + 1, 0.5] : bi) as Skin });
+      const band = i >= N2 - 5; // the coon tail
+      const back = band ? (i % 2 ? 0x16130f : 0xe8e2d0) : i % 4 === 0 ? dark : i % 4 === 2 ? shade(col, 0.55) : pale;
+      rings.push({ z, y: r0 * 0.8, w: r0 * (0.5 + fat * 0.75), h: r0 * (0.45 + fat * 0.5), col: band ? back : i % 4 === 0 ? shade(col, 0.6) : col, back, belly: band ? back : belly, skin: (i % 2 && bi < SNAKE_N - 1 ? [bi, bi + 1, 0.5] : bi) as Skin });
     }
     rings.reverse();
-    zloft(m, rings, 5, 0.5);
+    hide(m, rings, 6);
     // head: a wedge
     zloft(
       m,
@@ -487,8 +494,8 @@ export class Snake extends Base {
       }
     }
     // rattle
-    const rs = king ? 1.7 : 1.15;
-    for (let i = 0; i < (king ? 6 : 4); i++) m.box(0, r0 * 0.8, -length / 2 - i * r0 * 0.9 * rs, r0 * (1.0 - i * 0.12) * rs, r0 * (1.0 - i * 0.12) * rs, r0 * 0.7 * rs, i % 2 ? 0xbfae84 : 0xd8c9a0, 0.3, SNAKE_N - 1);
+    const rs = king ? 1.7 : 1.25;
+    for (let i = 0; i < (king ? 6 : 5); i++) m.box(0, r0 * 0.8, -length / 2 - i * r0 * 0.9 * rs, r0 * (1.0 - i * 0.12) * rs, r0 * (1.0 - i * 0.12) * rs, r0 * 0.7 * rs, i % 2 ? 0xcbbd94 : 0xeadfbc, 0.3, SNAKE_N - 1);
     const bones: BoneDef[] = [];
     // chain from the head back; the Rig wants parents first
     for (let i = 0; i < SNAKE_N; i++) bones.push({ name: `s${i}`, parent: i - 1, pos: i === 0 ? [0, 0, length / 2] : [0, 0, -seg] });
@@ -512,7 +519,7 @@ export class Snake extends Base {
     const coil = 1 - u;
     this.phase += dt * (2 + this.speed * 5);
     // coiled: head reared over a spiral of body; the root (head) is lifted and pulled to the middle
-    const rear = coil * (0.3 + c.a * 0.25) ;
+    const rear = coil * (0.4 + c.a * 0.25);
     O[1] = rear * 0.9 + (this.dead ? 0 : 0);
     O[2] = -coil * this.seg * 4.2 - c.a * 0.12 + c.s * this.seg * 5;
     R[0] = -coil * 0.25 + c.s * 0.3;
@@ -925,8 +932,8 @@ export const CRAWLERS: Record<string, CrawlerSpec> = {
 export function buildCreature(look: string, seed = 1): Creature | null {
   if (STEEDS[look]) return new Steed(STEEDS[look]!, seed);
   if (QUADS[look]) return new Quadruped(QUADS[look]!, seed);
-  if (look === 'rattler') return new Snake(2.0, 0x94783e, seed);
-  if (look === 'diamondback_king') return new Snake(2.3, 0x8a6a3a, seed, 0x2a1c12);
+  if (look === 'rattler') return new Snake(2.0, 0x6c6850, seed);
+  if (look === 'diamondback_king') return new Snake(2.3, 0x5e4a34, seed, 0x2a1c12);
   if (look === 'elite_grandfather_rattler') return new Snake(2.6, 0xd0c4a4, seed, 0x7a2a1c);
   if (WYRMS[look]) return new Wyrm(WYRMS[look]!, seed);
   if (look === 'vulture') return new Flyer('vulture', 0x3a302a, seed);

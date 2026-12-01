@@ -108,6 +108,7 @@ export class Duels implements System {
   private flash: HTMLElement;
   private gun: WeaponModel | null = null;
   private was: { weapon: WeaponModel | null; carry: string } | null = null;
+  private wasOut: 'auto' | 0 | 1 | 2 = 'auto';
   private from = new THREE.Vector3();
   private at = new THREE.Vector3();
   private checkT = 0;
@@ -206,6 +207,10 @@ export class Duels implements System {
     if (a.weapon) a.weapon.mesh.visible = false;
     a.weapon = null;
     a.carry = 'none';
+    // both men start with iron in the leather, whatever was in the hand a moment ago
+    this.wasOut = a.gunsOut;
+    a.gunsOut = 0;
+    this.leather(st, true);
     a.play('duel_ready', { exclusive: false });
     st.body.anim.play('duel_ready', { exclusive: false });
     st.body.aim(0, 0);
@@ -297,7 +302,26 @@ export class Duels implements System {
     pl.human.sockets.handR.add(this.gun.mesh);
     pl.anim.weapon = this.gun;
     pl.anim.carry = 'pistol';
+    pl.anim.gunsOut = 1;
     pl.anim.stop('duel_ready');
+  }
+
+  /** The gun goes home: out of the hand and back in the holster. */
+  private holster(): void {
+    const a = this.g.player.anim;
+    if (a.weapon !== this.gun || !this.gun) return;
+    this.gun.mesh.removeFromParent();
+    a.weapon = null;
+    a.carry = 'none';
+    a.gunsOut = 0;
+  }
+
+  /** His revolver in his holster (if he wears one) or in his hand. */
+  private leather(st: Stand, holstered: boolean): void {
+    const b = st.body;
+    if (!b.weapon || b.weapon.cls !== 'revolvers' || !b.human.parts.guns) return;
+    b.weapon.mesh.visible = !holstered;
+    b.anim.gunsOut = holstered ? 0 : 'auto';
   }
 
   /** A pistol shot from one man toward the other. */
@@ -393,6 +417,8 @@ export class Duels implements System {
     a.stop('duel_ready');
     a.aim = 0;
     if (this.gun) this.gun.mesh.removeFromParent();
+    a.gunsOut = this.wasOut;
+    this.leather(r.stand, true);
     if (this.was) {
       a.weapon = this.was.weapon as typeof a.weapon;
       a.carry = this.was.carry as typeof a.carry;
@@ -485,6 +511,7 @@ export class Duels implements System {
           r.t = 0;
           this.ret.className = 'ret';
           st.body.anim.stop('duel_ready');
+          this.leather(st, false);
           st.body.aim(1, 0);
           break;
         }
@@ -496,6 +523,7 @@ export class Duels implements System {
           g.sound.cue('duel_bell');
           g.slow(0.3, def.draw + 0.3);
           st.body.anim.stop('duel_ready');
+          this.leather(st, false);
         }
         break;
       }
@@ -543,7 +571,9 @@ export class Duels implements System {
         break;
       }
       case 'won': {
-        pl.anim.aim = 1;
+        // the muzzle stays on him while he falls, then comes down and the gun goes home
+        pl.anim.aim = 1 - Math.min(1, Math.max(0, (r.t - 1.75) / 0.4));
+        if (r.t > 2.2) this.holster();
         // stay over the gun: watch it land, pushing in as he goes down
         this.shot(3, Math.min(1, r.t / 1.6));
         if (r.t > 0.05) this.settle(true);
