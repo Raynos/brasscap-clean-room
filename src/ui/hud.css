@@ -1017,7 +1017,8 @@
 .feed {
   position: absolute;
   left: calc(12px + var(--sl));
-  bottom: calc(50% + 10px);
+  /* (never lower than the top of the left-hand trigger, which a short phone's middle is) */
+  bottom: max(calc(50% + 10px), calc(370px + var(--sb)));
   display: flex;
   flex-direction: column-reverse;
   gap: 3px;
