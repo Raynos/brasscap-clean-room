@@ -1,0 +1,10 @@
+(()=>{const g=__bc.game, inp=__bc.input; inp._device='touch'; const T=window.__tf={log:[],kills:0};
+ __bc.bus.on('toast',(e)=>T.log.push('T:'+e.text)); __bc.bus.on('banner',(e)=>T.log.push('B:'+e.title)); __bc.bus.on('enemy:killed',(e)=>{T.kills++; T.log.push('killed '+e.defId)});
+ const vs=g.train.vehicles; const v=vs[vs.length-1]; g.player.teleport(v.pos.x, v.pos.y+4.6, v.pos.z, v.yaw);
+ window.__ti&&clearInterval(window.__ti);
+ const V3=new __bc.THREE.Vector3(); T.tr=[]; T.off=0; window.__tk&&clearInterval(window.__tk); window.__tk=setInterval(()=>{ const P=g.player, rd=g.train.riding; const r0=rd||T.lastRd; let loc='-'; if(r0){ g.train.toLocal(r0,P.pos,V3); loc=V3.x.toFixed(1)+','+V3.y.toFixed(1)+','+V3.z.toFixed(1) } T.tr.push((rd?vs.indexOf(rd):'-')+' '+P.mode+' g'+(P.grounded?1:0)+' vy'+P.vel.y.toFixed(1)+' L'+loc+' hp'+g.state.hp); if(T.tr.length>24) T.tr.shift(); if(rd){ T.lastRd=rd; T.off=0 } else { T.off++; if(T.off===8 && !T.fall) T.fall=T.tr.join(' > ') } },50);
+ window.__ti=setInterval(()=>{ if(g.state.dead){ inp.inject.move(0,0); return } let m=null, md=60; for(const c of g.mobs.list){ if(c.dead||!c.frame) continue; const d=c.wpos.distanceTo(g.player.pos); if(d<md){md=d;m=c} } if(!m){ inp.inject.move(0,0); return }
+   const dx=m.wpos.x-g.player.pos.x, dz=m.wpos.z-g.player.pos.z, d=Math.hypot(dx,dz)||1; const y=g.cam.yaw; const fx=Math.sin(y), fz=Math.cos(y), rx=Math.cos(y), rz=-Math.sin(y);
+   if(d>1.8) inp.inject.move((dx*rx+dz*rz)/d,(dx*fx+dz*fz)/d); else inp.inject.move(0,0); if(d<2.5) inp.inject.tap('attack'); if(m.wpos.y>g.player.pos.y+0.8 && Math.random()<0.3) inp.inject.tap('interact'); if(g.state.hp<g.state.maxHp*0.4) inp.inject.tap('heal'); },100);
+ window.__ts=()=>{const p=g.player.pos; const crew=g.mobs.list.filter(c=>!c.dead&&c.frame).length; return 'pl '+p.x.toFixed(0)+','+p.y.toFixed(1)+','+p.z.toFixed(0)+' riding '+(g.train.riding?vs.indexOf(g.train.riding):'-')+' speed '+g.train.speed.toFixed(1)+' hp '+g.state.hp+'/'+g.state.maxHp+' kills '+T.kills+' crew '+crew+' foe '+(g.fightCam.foe?g.fightCam.foe.def.id:'-')+' | '+T.log.splice(0).join(' | ')};
+ return 'vehicles '+vs.length+' '+window.__ts()})()
