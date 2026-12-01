@@ -37,6 +37,10 @@ export class CameraRig {
   pivotAdd = 0;
   private pivotUpNow = 0;
   private curBoom = 4.3;
+  /** How far behind the drifter the camera actually is right now (walls shorten it). */
+  get boomNow(): number {
+    return this.curBoom;
+  }
   /** 0..1, decays; shakes the view by trauma squared. */
   trauma = 0;
   /** Recoil: offsets that spring back to zero. */

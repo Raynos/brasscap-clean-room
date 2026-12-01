@@ -286,6 +286,7 @@ export class Combat implements System {
   private deadT = -1;
   private outT = 0;
   private regen = 0;
+  private crowded = false;
   private bodyHidden = false;
 
   constructor(private game: Game) {
@@ -413,7 +414,11 @@ export class Combat implements System {
     this.updateTools(dt, busy);
 
     // ---- the body in first person: casts a shadow, but is not in the way of the eyes
-    const hide = cam.fp > 0.55;
+    // (nor is a camera that a wall has pushed into the back of the hat: better no drifter than a screenful of one)
+    const boom = cam.boomNow;
+    if (boom < 0.7) this.crowded = true;
+    else if (boom > 0.95) this.crowded = false;
+    const hide = cam.fp > 0.55 || (this.crowded && !cam.cine);
     if (hide !== this.bodyHidden) {
       this.bodyHidden = hide;
       pl.human.root.traverse((o) => {

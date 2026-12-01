@@ -227,6 +227,7 @@ export class NpcActors {
   update(dt: number): void {
     const g = this.game;
     const p = g.player.pos;
+    const eye = g.gfx.camera.position;
     this.frame++;
     this.barkGap -= dt;
     for (const a of this.list) {
@@ -241,7 +242,9 @@ export class NpcActors {
       }
       if (!a.built && a.dist < BUILD_RANGE) a.build(g);
       if (!a.human) continue;
-      if (!a.human.root.visible) a.human.root.visible = true;
+      // a face filling the lens is no picture: someone the camera has backed into steps out of it
+      const inLens = Math.hypot(eye.x - a.pos.x, eye.z - a.pos.z) < 1.25 && eye.y > a.pos.y - 0.3 && eye.y < a.pos.y + 2.2;
+      if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && a.def.idle.length) {
         a.say(a.def.idle[Math.floor(Math.random() * a.def.idle.length)]!);
