@@ -152,6 +152,10 @@ export const SHOPS: ShopDef[] = [
       s('boots_hobnail', 14),
       s('saddlebag_tooled', 14),
       s('oil_ironhide_strong', 14),
+      // dear, and the only coat and hat past the cuirass a working drifter can buy
+      s('coat_longrider', 15),
+      s('charm_watch_fob', 15),
+      s('hat_silverbelly', 16),
       s('maul_trestle', 16),
       s('tonic_great', 16),
       s('dyn_giant_powder', 17),

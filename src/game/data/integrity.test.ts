@@ -163,8 +163,10 @@ describe('references resolve', () => {
       if (e.boss) {
         expect(e.brain).toBe('boss');
         expect(BOSS_LEVELS[e.id], e.id).toBeDefined();
-        expect(e.hpMult, e.id).toBeGreaterThanOrEqual(30);
-        expect(e.hpMult, e.id).toBeLessThanOrEqual(60);
+        // the dungeon bosses are a minute or two with the kit of their level,
+        // Old Thunder the longest fight in the game (data/balance.test.ts)
+        expect(e.hpMult, e.id).toBeGreaterThanOrEqual(18);
+        expect(e.hpMult, e.id).toBeLessThanOrEqual(75);
       }
       if (e.elite) {
         expect(e.id.startsWith('elite_'), e.id).toBe(true);

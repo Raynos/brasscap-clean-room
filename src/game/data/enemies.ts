@@ -27,6 +27,14 @@ const FAMILY: Record<Rig, string> = {
   crawler: 'crawler',
 };
 
+/**
+ * How much health a band's roster carries over the level baseline, so a fight
+ * with a common lasts a few seconds with the kit a player really has by then
+ * (data/kit.ts; measured in data/balance.test.ts). The steps follow the
+ * upgrades: little to buy in 7-9 and late in the game, a lot in 10-12.
+ */
+const BAND_HP: Record<LevelBand, number> = { '1-3': 1.25, '4-6': 1.3, '7-9': 1.45, '10-12': 1, '13-15': 1.35, '16-18': 1.2, '20': 1 };
+
 function common(
   id: string,
   name: string,
@@ -36,10 +44,16 @@ function common(
   o: Partial<Base> & { weapon?: WeaponClass; title?: string } = {},
 ): EnemyDef {
   const fam = brain === 'snake' ? 'snake' : FAMILY[rig];
-  return { ...DEFAULTS[brain], id, name, rig, brain, band, look: id, loot: `${fam}_${band}`, ...o };
+  const d: EnemyDef = { ...DEFAULTS[brain], id, name, rig, brain, band, look: id, loot: `${fam}_${band}`, ...o };
+  d.hpMult = Math.round(d.hpMult * BAND_HP[band] * 100) / 100;
+  return d;
 }
 
-/** Rare variant: tougher, meaner, bigger, better paid. Replaces its common at `rareChance`. */
+/**
+ * Rare variant: tougher (5x health: a fight of a quarter minute, not a common
+ * that takes a few more hits), meaner, bigger, better paid. Replaces its
+ * common at `rareChance`.
+ */
 function rare(id: string, name: string, of: EnemyDef, o: Partial<EnemyDef> = {}): EnemyDef {
   return {
     ...of,
@@ -47,7 +61,7 @@ function rare(id: string, name: string, of: EnemyDef, o: Partial<EnemyDef> = {})
     name,
     look: of.look,
     scale: Math.round(of.scale * 1.12 * 100) / 100,
-    hpMult: Math.round(of.hpMult * 2.2 * 100) / 100,
+    hpMult: Math.round(of.hpMult * 5 * 100) / 100,
     dmgMult: Math.round(of.dmgMult * 1.25 * 100) / 100,
     xpMult: Math.round(of.xpMult * 3 * 100) / 100,
     poise: Math.min(0.9, of.poise + 0.15),
@@ -59,15 +73,18 @@ function rare(id: string, name: string, of: EnemyDef, o: Partial<EnemyDef> = {})
   };
 }
 
-/** Elite: a named one-off, ~4× HP, 1.5× damage, 4× XP (it pays what it takes to kill), spawned 2 levels over its band. */
-function elite(id: string, name: string, base: EnemyDef, o: Partial<EnemyDef> = {}): EnemyDef {
+/**
+ * Elite: a named one-off, `tough` x its base's HP (5: a fight of 12-25 s with
+ * the kit of its level), 1.5x damage, 4x XP, spawned 2 levels over its band.
+ */
+function elite(id: string, name: string, base: EnemyDef, o: Partial<EnemyDef> = {}, tough = 5): EnemyDef {
   return {
     ...base,
     id,
     name,
     look: base.look,
     scale: Math.round(base.scale * 1.2 * 100) / 100,
-    hpMult: Math.round(base.hpMult * 4 * 100) / 100,
+    hpMult: Math.round(base.hpMult * tough * 100) / 100,
     dmgMult: Math.round(base.dmgMult * 1.5 * 100) / 100,
     xpMult: Math.round(base.xpMult * 4 * 100) / 100,
     poise: Math.min(0.9, base.poise + 0.3),
@@ -120,11 +137,11 @@ const acolyte = common('acolyte', 'Acolyte', 'humanoid', 'melee', '7-9', {
 
 // ------------------------------------------------------------ 10-12 The Sorrow / camps / train / Hanging Houses
 const tinBruiser = common('tin_bruiser', 'Tin Hand Bruiser', 'humanoid', 'melee', '10-12', {
-  weapon: 'maul', title: 'Tin Hand', scale: 1.15, hpMult: 1.6, dmgMult: 1.3, speed: 4, attackEvery: 2.4, poise: 0.6, range: 2.6, xpMult: 1.3,
+  weapon: 'maul', title: 'Tin Hand', scale: 1.15, hpMult: 1.6, dmgMult: 1.2, speed: 4, attackEvery: 2.4, poise: 0.6, range: 2.6, xpMult: 1.3,
 });
 const tinRider = common('tin_rider', 'Tin Hand Rider', 'humanoid', 'rider', '10-12', { weapon: 'lever', title: 'Tin Hand' });
 const tinShotgunner = common('tin_shotgunner', 'Tin Hand Shotgunner', 'humanoid', 'gunner', '10-12', {
-  weapon: 'coachgun', title: 'Train Guard', range: 8, attackEvery: 2.2, dmgMult: 1.4, hpMult: 1, speed: 4.8,
+  weapon: 'coachgun', title: 'Train Guard', range: 8, attackEvery: 2.2, dmgMult: 1.25, hpMult: 1, speed: 4.8,
 });
 const canyonWyrm = common('canyon_wyrm', 'Canyon Wyrm', 'serpent', 'wyrm', '10-12', { scale: 1.6, hpMult: 1.4, dmgMult: 1.25, xpMult: 1.25 });
 const tinLookout = common('tin_lookout', 'Tin Hand Lookout', 'humanoid', 'gunner', '10-12', {
@@ -140,13 +157,13 @@ const blastSapper = common('blast_sapper', 'Blast Sapper', 'humanoid', 'thrower'
 
 // ------------------------------------------------------------ 16-18 Underhalt / Deep Workings / Mother Lode
 const tinplateGuard = common('tinplate_guard', 'Tinplate Guard', 'humanoid', 'melee', '16-18', {
-  weapon: 'maul', title: "Crowe's Own", scale: 1.2, hpMult: 1.7, dmgMult: 1.3, speed: 4.2, attackEvery: 2.3, poise: 0.7, range: 2.6, xpMult: 1.35,
+  weapon: 'maul', title: "Crowe's Own", scale: 1.2, hpMult: 1.7, dmgMult: 1.2, speed: 4.2, attackEvery: 2.3, poise: 0.7, range: 2.6, xpMult: 1.35,
 });
 const tinplateMarksman = common('tinplate_marksman', 'Tinplate Marksman', 'humanoid', 'gunner', '16-18', {
   weapon: 'buffalo', title: "Crowe's Own", range: 45, sight: 55, leash: 30, attackEvery: 3.5, dmgMult: 1.7, hpMult: 0.9,
 });
 const silverbackWyrm = common('silverback_wyrm', 'Silverback Wyrm', 'serpent', 'wyrm', '16-18', {
-  scale: 2.2, hpMult: 2, dmgMult: 1.5, xpMult: 2, range: 3.5, poise: 0.7,
+  scale: 2.2, hpMult: 1.6, dmgMult: 1.4, xpMult: 2, range: 3.5, poise: 0.7,
 });
 const deepCrawler = common('deep_crawler', 'Deep Crawler', 'crawler', 'crawler', '16-18', { scale: 1.3, hpMult: 1.1 });
 
@@ -196,11 +213,11 @@ const RARES: EnemyDef[] = [
 const ELITES: EnemyDef[] = [
   // 1-3
   elite('elite_old_scratch', 'Old Scratch', coyote, { title: 'Pack Alpha' }),
-  elite('elite_grandfather_rattler', 'Grandfather Rattler', rattler, { title: 'Elite', sight: 12 }),
+  elite('elite_grandfather_rattler', 'Grandfather Rattler', rattler, { title: 'Elite', sight: 12 }, 6.5),
   // 4-6 (bounties)
   elite('elite_dandy_jim', 'Dandy Jim Pettibone', { ...tinGunhand, look: 'dandy_jim' }, { title: 'Wanted', speed: 5 }),
   elite('elite_coyote_kate', 'Coyote Kate', { ...rustler, band: '4-6' }, { title: 'Wanted' }),
-  elite('elite_three_finger_hale', 'Three-Finger Hale', tinGunhand, { title: 'Wanted' }),
+  elite('elite_three_finger_hale', 'Three-Finger Hale', tinGunhand, { title: 'Wanted' }, 5.5),
   // 7-9
   elite('elite_one_eyed_ezra', 'One-Eyed Ezra', tinRifleman, { title: 'Wanted', range: 36 }),
   elite('elite_whitlock_cain', 'Cain Whitlock', { ...rustlerGun, band: '7-9' }, {
@@ -211,34 +228,34 @@ const ELITES: EnemyDef[] = [
   elite('elite_lariat_lou', 'Lariat Lou', tinRider, { title: 'Wanted' }),
   elite('elite_tin_marshal', 'The Tin Marshal', tinBruiser, { title: 'Tin Hand', weapon: 'sabre', speed: 4.8, attackEvery: 1.9 }),
   // 13-15
-  elite('elite_sawbones_mccready', 'Sawbones McCready', claimJumper, { title: 'Wanted', weapon: 'knife', attackEvery: 1.2 }),
-  elite('elite_mule_kick_malone', 'Mule-Kick Malone', blastSapper, { title: 'Powder Boss' }),
+  elite('elite_sawbones_mccready', 'Sawbones McCready', claimJumper, { title: 'Wanted', weapon: 'knife', attackEvery: 1.2 }, 6),
+  elite('elite_mule_kick_malone', 'Mule-Kick Malone', blastSapper, { title: 'Powder Boss' }, 6),
   // 16-18
   elite('elite_iron_voss', 'Iron Sergeant Voss', tinplateGuard, { title: "Crowe's Own" }),
-  elite('elite_widowmaker', 'The Widowmaker', silverbackWyrm, { title: 'Elite' }),
+  elite('elite_widowmaker', 'The Widowmaker', silverbackWyrm, { title: 'Elite' }, 4),
 ];
 
 const BOSSES: EnemyDef[] = [
   boss('boss_deacon', 'The Deacon', 'humanoid', '7-9', {
     // he lets you come up the aisle: the fight starts in the nave, not at the top of the stair
-    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 35, dmgMult: 1.4, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9, sight: 15,
+    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 20, dmgMult: 1.15, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9, sight: 15,
   }),
   boss('boss_bess', 'Boiler Bess Maddox', 'humanoid', '10-12', {
-    title: 'Wanted', weapon: 'maul', scale: 1.3, hpMult: 40, dmgMult: 1.8, range: 3, attackEvery: 1.8, speed: 4.5, xpMult: 10,
+    title: 'Wanted', weapon: 'maul', scale: 1.3, hpMult: 34, dmgMult: 1.45, range: 3, attackEvery: 1.8, speed: 4.5, xpMult: 10,
   }),
   boss('boss_ma_hobb', 'Black-Powder Ma Hobb', 'humanoid', '10-12', {
     // she does not get out of her chair for anyone who is not on her wharf
-    title: 'Wanted', weapon: 'dynamite', hpMult: 40, dmgMult: 2, range: 18, attackEvery: 2.6, speed: 4, xpMult: 10, sight: 19,
+    title: 'Wanted', weapon: 'dynamite', hpMult: 24, dmgMult: 2, range: 18, attackEvery: 2.6, speed: 4, xpMult: 10, sight: 19,
   }),
   boss('boss_crowe', 'Tinplate Crowe', 'humanoid', '16-18', {
-    title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 55, dmgMult: 2, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
+    title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 25, dmgMult: 1.7, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
   }),
   boss('boss_silver_queen', 'The Silver Queen', 'serpent', '20', {
     // she is fought from the roofs of a moving train, with guns, between tunnels: half the health her size suggests
-    title: 'Mother of Wyrms', scale: 8, hpMult: 30, dmgMult: 2.2, range: 30, attackEvery: 3, speed: 14, sight: 200, leash: 1000, poise: 1, xpMult: 15,
+    title: 'Mother of Wyrms', scale: 8, hpMult: 48, dmgMult: 2.2, range: 30, attackEvery: 3, speed: 14, sight: 200, leash: 1000, poise: 1, xpMult: 15,
   }),
   boss('boss_old_thunder', 'Old Thunder', 'serpent', '20', {
-    title: 'Elder Wyrm', scale: 4.5, hpMult: 45, dmgMult: 2, range: 8, attackEvery: 2.6, speed: 9, sight: 60, leash: 120, poise: 1, xpMult: 12,
+    title: 'Elder Wyrm', scale: 4.5, hpMult: 72, dmgMult: 2.3, range: 8, attackEvery: 2.6, speed: 9, sight: 60, leash: 120, poise: 1, xpMult: 12,
   }),
   boss('boss_hanged_judge', 'The Hanged Judge', 'humanoid', '20', {
     title: 'Wanted: Dead', weapon: 'revolvers', hpMult: 30, dmgMult: 1.9, range: 20, attackEvery: 1.2, xpMult: 12,
