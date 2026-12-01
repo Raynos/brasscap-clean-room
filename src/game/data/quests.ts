@@ -287,7 +287,7 @@ const MAIN_QUESTS: QuestDef[] = [
       ['wicks', "Down the Long Drop, then up to the bench. Perdition is the town with no one in it. Jubal is the no one."],
       ['sato', "Kenji Sato. Section boss. I have no section and no crew, but I still have the title."],
       ['sato', 'Perdition is up the bench trail, north side of the river. Walk on the ties, not between. The wyrms listen to the gravel.'],
-      ['jubal', "Feel that? No, course you don't, you got boots on. They're circling the town. Get me five, and get me spoor where they come up."],
+      ['jubal', "Feel that? No, course you don't, you got boots on. They're circling the town. Get me three, and get me spoor where they come up."],
       ['jubal', 'Spoor is glass. Sand melted where a wyrm broke ground. Fresh is warm. Warm is bad news, but it reads good.'],
     ),
     complete: d(
@@ -301,7 +301,8 @@ const MAIN_QUESTS: QuestDef[] = [
       talk('sato', 'Ask the section boss at Brasscap Halt the way to Perdition'),
       reach('perdition', 'Climb the bench trail to Perdition', 30),
       talk('jubal', 'Find Old Jubal among the empty houses'),
-      kill(DUST_WYRMS, 5, 'Hunt the dust wyrms circling Perdition', { where: 'perdition' }),
+      // (three: as many as work the bench itself, so the hunt is where the waypoint says it is)
+      kill(DUST_WYRMS, 3, 'Hunt the dust wyrms circling Perdition', { where: 'perdition' }),
       collect('wyrm_spoor', 1, 'Pick up fresh wyrm spoor where one broke ground', 'perdition'),
     ],
     rewards: { xp: story('mq06', 8), money: 70, choice: ['buffalo_big_fifty', 'pick_hard_rock'] },

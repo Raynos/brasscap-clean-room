@@ -213,7 +213,8 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   // The east mesa: the Tin Hand siege round the ranch, wyrmlings in the
   // range, vultures over the Sisters.
   region('lazy_k', '4-6', [
-    camp('siege_north', 480, 232, [CUT, GUN, CUT]),
+    // (eight between the two siege camps: mq03 asks for eight, and nobody should wait on a grave)
+    camp('siege_north', 480, 232, [CUT, GUN, CUT, GUN]),
     camp('siege_south', 420, 300, [CUT, GUN, CUT, GUN]),
     pack('range_wyrmlings', 408, 336, [WYL, WYL], { r: 6 }),
     pack('sisters_vultures', 452, 350, [VUL, VUL, VUL], { r: 6 }),
@@ -269,7 +270,8 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   // REBAKE: verify heights (bench and ledge groups, see REBAKE_CAMPS).
   region('perdition', '7-9', [
     camp('west_end', 166, 278, [RIF, DYN, RIF], { y: 124, r: 3 }),
-    pack('bench_wyrms', 152, 277, [DWY, DWY], { y: 125.3, r: 2 }),
+    // (on the open sand west of the chapel, back from the edge: under its floor they came up on its roof)
+    pack('bench_wyrms', 146, 275.6, [DWY, DWY, DWY], { y: 125.3, r: 2.2 }),
     pack('gallows_scorpions', 178, 285, [SCO, SCO], { y: 122, r: 2 }),
     line('east_riflemen', 209, 268, 210, 274, [RIF, RIF], { y: 122.1, yaw: E }),
     lone('ledge_cougar', 205, 265, COU, { y: 124, yaw: N }),
