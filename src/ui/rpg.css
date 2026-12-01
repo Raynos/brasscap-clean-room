@@ -190,3 +190,8 @@
   opacity: 1;
   pointer-events: auto;
 }
+
+/* A conversation is a close shot of the other party: nothing on the glass but the words. */
+#ui:has(> .pn.talking) > :not(.pn):not(.banner) {
+  visibility: hidden !important;
+}

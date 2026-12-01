@@ -542,7 +542,9 @@ export class QuestLog implements IQuestLog {
     c.e.count = 0;
     this.bump();
     bus.emit('quest:objective', { questId: id, objective: done });
-    if (c.e.objective < c.def.objectives.length) bus.emit('toast', { text: `${c.def.name}: ${c.o.text}`, kind: 'quest' });
+    // what to do next, not what was just done
+    const next = c.def.objectives[c.e.objective];
+    if (next) bus.emit('toast', { text: `${c.def.name}: ${next.text}`, kind: 'quest' });
     this.settle(id);
   }
 

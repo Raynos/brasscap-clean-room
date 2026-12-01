@@ -253,6 +253,10 @@ export class Rpg implements System {
 
   // ================================================================== talking
 
+  private talkFrom = new THREE.Vector3();
+  private talkAt = new THREE.Vector3();
+  private talkTo_ = new THREE.Vector3();
+
   talkTo(a: NpcActor, chained = false): void {
     if (this.panels.isOpen) return;
     const g = this.game;
@@ -264,12 +268,41 @@ export class Rpg implements System {
     a.bark = '';
     a.barkLeft = 0;
     g.player.yaw = Math.atan2(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z);
+    this.frameTalk(a);
     this.panels.openDialogue(conv, () => {
       a.talking = false;
+      if (g.cam.cine?.from === this.talkFrom) g.cam.cine = null;
       this.refresh();
       // a hand-in may have unlocked their next job: offer it straight away
       if (handIns && !chained && this.quests.marker(id) === 'available') this.talkTo(a, true);
     });
+  }
+
+  /**
+   * A conversation is a close shot: the eye comes off the boom to the
+   * drifter's shoulder and looks the other party in the face, with the head
+   * high in a tall frame so the words have the bottom of the screen.
+   */
+  private frameTalk(a: NpcActor): void {
+    const g = this.game;
+    const p = g.player.pos;
+    let dx = a.pos.x - p.x;
+    let dz = a.pos.z - p.z;
+    const d = Math.hypot(dx, dz);
+    if (d < 0.6 || d > 6 || Math.abs(a.pos.y - p.y) > 1.5) return;
+    dx /= d;
+    dz /= d;
+    const fwd = Math.max(-0.2, Math.min(0.5, d - 1.7));
+    const portrait = g.gfx.camera.aspect < 1;
+    this.talkAt.set(a.pos.x, a.pos.y + (portrait ? 1.27 : 1.5), a.pos.z);
+    for (const s of [1, -1]) {
+      this.talkFrom.set(p.x + dx * fwd + dz * 0.5 * s, p.y + 1.6, p.z + dz * fwd - dx * 0.5 * s);
+      // sight to just short of them: their own body is in the way of the last half metre
+      this.talkTo_.copy(this.talkAt).sub(this.talkFrom).setLength(Math.max(0.1, this.talkFrom.distanceTo(this.talkAt) - 0.6)).add(this.talkFrom);
+      if (!g.physics.lineOfSight(this.talkFrom, this.talkTo_)) continue;
+      g.cam.cine = { from: this.talkFrom, at: this.talkAt, fov: portrait ? 54 : 34, blend: 5 };
+      return;
+    }
   }
 
   private readBoard(): void {
