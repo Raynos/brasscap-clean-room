@@ -43,14 +43,14 @@ export interface SteedSpec {
   tack?: SteedTack;
 }
 
-const RED: [Col, Col, Col, Col] = [0x9a2f22, 0xe6d6b0, 0x2c7a78, 0x1c1614];
-const BLUE: [Col, Col, Col, Col] = [0x2f4a6a, 0xe6d6b0, 0xa8402a, 0x1c1614];
-const OCHRE: [Col, Col, Col, Col] = [0xb07a2a, 0x2a2420, 0xe6d6b0, 0x6a2a1c];
-const GREY: [Col, Col, Col, Col] = [0x5a5650, 0xd8ccb0, 0x8a2f22, 0x1c1614];
+const RED: [Col, Col, Col, Col] = [0x8e2a1e, 0xb0a07c, 0x2c7a78, 0x1c1614];
+const BLUE: [Col, Col, Col, Col] = [0x2f4a6a, 0xb0a07c, 0xa8402a, 0x1c1614];
+const OCHRE: [Col, Col, Col, Col] = [0xa06e26, 0x2a2420, 0xb0a07c, 0x6a2a1c];
+const GREY: [Col, Col, Col, Col] = [0x5a5650, 0xa89c80, 0x8a2f22, 0x1c1614];
 
 export const STEEDS: Record<string, SteedSpec> = {
   // Kessler's bay: red-brown with black points, a blaze and one white sock
-  horse_bay: { col: 0x5e341c, back: 0x4a2814, belly: 0x6c4026, points: 0x1a1412, mane: 0x15100e, muzzle: 0x241a16, hoof: 0x1c1816, blaze: true, socks: 4, tack: { leather: 0x5a3a22, blanket: RED, roll: 0x56626e } },
+  horse_bay: { col: 0x66391e, back: 0x522c16, belly: 0x744528, points: 0x1a1412, mane: 0x15100e, muzzle: 0x241a16, hoof: 0x1c1816, blaze: true, socks: 4, tack: { leather: 0x5a3a22, blanket: RED, roll: 0x56626e } },
   horse_palomino: { col: 0xc9a05c, back: 0xb88e4c, belly: 0xd8b474, points: 0xc09652, mane: 0xeadfc6, muzzle: 0x8a6a4a, hoof: 0x6a5a48, socks: 3, tack: { leather: 0x4a2a1a, blanket: BLUE, roll: 0x8a7a5a } },
   horse_black: { col: 0x231c1a, back: 0x191413, belly: 0x2c2422, points: 0x120e0d, mane: 0x0c0a09, muzzle: 0x161110, hoof: 0x100d0c, tack: { leather: 0x3a2618, blanket: OCHRE, roll: 0x6a5a48 } },
   horse_grey: { col: 0x9a958c, back: 0x86817a, belly: 0xb0aba2, points: 0x4a4744, mane: 0x3a3836, muzzle: 0x3a3634, hoof: 0x2a2826, blaze: true, tack: { leather: 0x5a3a22, blanket: GREY, roll: 0x4a5a4a } },
@@ -221,10 +221,10 @@ interface BRing {
 
 // The barrel, tail to breast: a round croup, a tucked flank, the belly deepest behind the elbow, withers to a ridge.
 const BARREL: BRing[] = [
-  { z: -0.8, top: 1.36, bot: 1.12, mid: 1.25, w: 0.09, et: 1, eb: 1 },
-  { z: -0.74, top: 1.44, bot: 0.98, mid: 1.23, w: 0.235, et: 0.8, eb: 0.9 },
-  { z: -0.58, top: 1.5, bot: 0.92, mid: 1.22, w: 0.3, et: 0.7, eb: 0.9 },
-  { z: -0.4, top: 1.51, bot: 0.95, mid: 1.22, w: 0.31, et: 0.7, eb: 1 },
+  { z: -0.8, top: 1.31, bot: 1.1, mid: 1.22, w: 0.1, et: 1, eb: 1 },
+  { z: -0.74, top: 1.405, bot: 0.97, mid: 1.22, w: 0.27, et: 0.8, eb: 0.9 },
+  { z: -0.58, top: 1.495, bot: 0.92, mid: 1.22, w: 0.34, et: 0.7, eb: 0.9 },
+  { z: -0.4, top: 1.515, bot: 0.95, mid: 1.22, w: 0.335, et: 0.7, eb: 1 },
   { z: -0.2, top: 1.48, bot: 0.985, mid: 1.22, w: 0.285, et: 0.9, eb: 1.1 },
   { z: 0.03, top: 1.46, bot: 0.86, mid: 1.16, w: 0.31, et: 1, eb: 0.8 },
   { z: 0.26, top: 1.475, bot: 0.82, mid: 1.14, w: 0.31, et: 1.2, eb: 0.85 },
@@ -369,7 +369,7 @@ function build(s: SteedSpec): Built {
   }
   for (const sx of [-1, 1]) {
     // eyes, set wide, with a brow over each
-    m.box(sx * 0.101, 0.0, 0.165, 0.016, 0.034, 0.05, 0x0c0908, 0.9, S.head);
+    m.box(sx * 0.101, 0.0, 0.165, 0.016, 0.034, 0.05, 0x0c0908, 0.3, S.head);
     m.taper(sx * 0.098, 0.03, 0.16, 0.03, 0.022, 0.085, 0.5, 0.7, s.back, 0, S.head);
     // nostrils
     m.box(sx * 0.04, -0.012, 0.588, 0.026, 0.026, 0.03, 0x0a0706, 0, S.head);
@@ -438,7 +438,7 @@ function build(s: SteedSpec): Built {
         );
       }
       // the bit: a brass ring and shank at the corner of the mouth
-      m.box(sx * 0.076, -0.05, 0.475, 0.012, 0.05, 0.04, 0xc9973a, 0.8, S.head);
+      m.box(sx * 0.076, -0.05, 0.475, 0.01, 0.034, 0.03, 0xb08a3a, 0.5, S.head);
     }
   }
   m.pop();
@@ -498,8 +498,8 @@ function build(s: SteedSpec): Built {
 
   // ---- tail: a short dock, then a fall of hair to the hocks
   const TAIL: { y: number; z: number; w: number; d: number; skin: Skin; c?: Col }[] = [
-    { y: 1.45, z: -0.74, w: 0.045, d: 0.045, skin: S.body, c: s.back },
-    { y: 1.39, z: -0.815, w: 0.058, d: 0.05, skin: S.tail1 },
+    { y: 1.41, z: -0.74, w: 0.045, d: 0.045, skin: S.body, c: s.back },
+    { y: 1.365, z: -0.815, w: 0.058, d: 0.05, skin: S.tail1 },
     { y: 1.22, z: -0.86, w: 0.085, d: 0.06, skin: [S.tail1, S.tail2, 0.6] },
     { y: 1.02, z: -0.87, w: 0.105, d: 0.068, skin: S.tail2 },
     { y: 0.82, z: -0.865, w: 0.1, d: 0.064, skin: [S.tail2, S.tail3, 0.6] },
@@ -582,8 +582,8 @@ function build(s: SteedSpec): Built {
         m,
         [
           { p: [X(0.13), 1.42, -0.5], w: 0.07, up: 0.16, dn: 0.14, u: U, col: s.back, skin: [S.body, f, 0.2] },
-          { p: [X(0.21), 1.2, -0.46], w: 0.13, up: 0.23, dn: 0.26, u: U, col, skin: [S.body, f, 0.6] },
-          { p: [X(0.235), 1.0, -0.42], w: 0.112, up: 0.2, dn: 0.225, u: U, col, skin: f },
+          { p: [X(0.225), 1.2, -0.46], w: 0.135, up: 0.23, dn: 0.26, u: U, col, skin: [S.body, f, 0.6] },
+          { p: [X(0.245), 1.0, -0.42], w: 0.115, up: 0.2, dn: 0.225, u: U, col, skin: f },
           { p: [X(0.225), 0.84, -0.46], w: 0.082, up: 0.13, dn: 0.145, u: U, col, skin: [f, g, 0.5] },
           { p: [X(0.215), 0.7, -0.555], w: 0.058, up: 0.085, dn: 0.09, u: U, col: half, skin: g },
           { p: [X(0.215), 0.615, -0.62], w: 0.047, up: 0.06, dn: 0.08, u: U, col: s.points, skin: [g, c, 0.35] },
@@ -749,7 +749,7 @@ function tack(m: MeshBuilder, t: SteedTack): void {
   const hs = skinAt(0.2);
   m.rod([0, 1.63, 0.185], [0, 1.725, 0.225], 0.024, 0.02, 5, dark, 0, hs);
   m.push().translate(0, 1.73, 0.228).rotate(0.4, 0, 0);
-  m.cyl(0, 0, 0.02, 0, 0.036, 0.03, 6, 0xcdb88a, 0.2, hs);
+  m.cyl(0, 0, 0.02, 0, 0.036, 0.03, 6, 0xa89468, 0.1, hs);
   m.pop();
 
   // ---- fenders and stirrups
@@ -788,7 +788,7 @@ function tack(m: MeshBuilder, t: SteedTack): void {
 
   // ---- cinches: the front one woven and pale, a flank strap behind, a brass ring where each ties off
   const UNDER = [162, 198, 234, 270, 306, 342, 378].map((d) => (d * Math.PI) / 180);
-  band(m, 0.245, 0.31, UNDER, 0.012, 0xcbbf9c);
+  band(m, 0.245, 0.31, UNDER, 0.012, 0x9c8f70);
   band(m, -0.13, -0.095, UNDER, 0.012, dark);
   for (const sx of [-1, 1]) {
     const p = surf(0.28, sx > 0 ? 0.15 : Math.PI - 0.15, 0.022);
@@ -858,12 +858,12 @@ function tack(m: MeshBuilder, t: SteedTack): void {
       { p: [0, -0.27, 0], rx: 0.045, rz: 0.045, col: shade(rc, 0.6), skin: S.body },
       { p: [0, -0.26, 0], rx: 0.074, rz: 0.074, col: shade(rc, 0.8), skin: S.body },
       { p: [0, -0.2, 0], rx: 0.076, rz: 0.076, col: rc, skin: S.body },
-      { p: [0, -0.2, 0], rx: 0.076, rz: 0.076, col: 0xd8ccb0, skin: S.body },
-      { p: [0, -0.17, 0], rx: 0.076, rz: 0.076, col: 0xd8ccb0, skin: S.body },
+      { p: [0, -0.2, 0], rx: 0.076, rz: 0.076, col: 0xa89c80, skin: S.body },
+      { p: [0, -0.17, 0], rx: 0.076, rz: 0.076, col: 0xa89c80, skin: S.body },
       { p: [0, -0.17, 0], rx: 0.076, rz: 0.076, col: rc, skin: S.body },
       { p: [0, 0.17, 0], rx: 0.076, rz: 0.076, col: rc, skin: S.body },
-      { p: [0, 0.17, 0], rx: 0.076, rz: 0.076, col: 0xd8ccb0, skin: S.body },
-      { p: [0, 0.2, 0], rx: 0.076, rz: 0.076, col: 0xd8ccb0, skin: S.body },
+      { p: [0, 0.17, 0], rx: 0.076, rz: 0.076, col: 0xa89c80, skin: S.body },
+      { p: [0, 0.2, 0], rx: 0.076, rz: 0.076, col: 0xa89c80, skin: S.body },
       { p: [0, 0.2, 0], rx: 0.076, rz: 0.076, col: rc, skin: S.body },
       { p: [0, 0.26, 0], rx: 0.074, rz: 0.074, col: shade(rc, 0.8), skin: S.body },
       { p: [0, 0.27, 0], rx: 0.045, rz: 0.045, col: shade(rc, 0.6), skin: S.body },
@@ -890,7 +890,7 @@ function tack(m: MeshBuilder, t: SteedTack): void {
   // ---- a coiled rope hung from the horn on the off side
   {
     const n = 9;
-    const R = 0.09;
+    const R = 0.08;
     const cx = -0.2;
     const cy = 1.47;
     const cz = 0.2;
@@ -910,8 +910,8 @@ function tack(m: MeshBuilder, t: SteedTack): void {
       }
       m.grid(rows, true, false);
     };
-    ring(R, 0, 0xa8905c);
-    ring(R * 0.84, -0.02, 0x8a7448);
+    ring(R, 0, 0x7c6a44);
+    ring(R * 0.82, -0.02, 0x64543a);
   }
 
   // ---- reins: from the bit, down each side of the neck, to wherever the rein bone is
@@ -1377,8 +1377,8 @@ export class Steed extends Base {
     for (let i = 0; i < 2; i++) {
       const b = i === 0 ? S.mane1 : S.mane2;
       const fl = (Math.sin(t * (8.7 + i * 2.3) + i * 1.9) * 0.6 + Math.sin(t * 14.1 + i)) * 0.018 * fly;
-      const back = this.maneB[i]!.step(-0.21 * fly - 0.1 * rear + bk * 0.12, dt);
-      const up = this.maneU[i]!.step(0.17 * smooth(3.5, 13, sp) + fl - bobVel * 0.035 + 0.02 * Math.sin(t * 0.8 + i) * idle, dt);
+      const back = this.maneB[i]!.step(-0.27 * fly - 0.1 * rear + bk * 0.12, dt);
+      const up = this.maneU[i]!.step(0.23 * smooth(3.5, 13, sp) + fl - bobVel * 0.035 + 0.02 * Math.sin(t * 0.8 + i) * idle, dt);
       const side = this.maneS[i]!.step(-this.turn * 0.05 * (0.3 + fly) + 0.07 * fly + shake * 0.03, dt);
       O[b * 3] = side;
       O[b * 3 + 1] = Math.max(-0.03, up);

@@ -21,13 +21,14 @@ if [ "$1" = "horse" ]; then
   exit 0
 fi
 if [ "$1" = "fliers" ]; then
-  L='cam=236,252,60,120,-4&fov=34&eye=1.6&gap=2.6&alt=1.6'
-  U='cam=236,252,60,120,62&fov=40&eye=1&turn=2.6'
+  # a phone is tall and narrow: the birds are stacked up the frame, not side by side
+  L='cam=236,252,60,120,0&fov=34&eye=2.2&gap=0&dist=9'
+  U='cam=236,252,60,120,62&fov=40&eye=1&gap=0&turn=2.6'
   tools/look.sh \
-    hs_f_vulture="$L&dist=6&crit=vulture,vulture&cspeed=9,3&turn=0.9,2.4" \
-    hs_f_bat="$L&crit=cave_bat,cave_bat&cspeed=5,5&turn=0.9,2.4&dist=4" \
-    hs_f_below="$U&dist=4&gap=3.2&crit=vulture,cave_bat&alt=9,7&cspeed=9,5" \
-    hs_f_far="$U&dist=11&gap=6&crit=vulture,vulture,cave_bat&alt=22,26,16&cspeed=9,3,5" | grep -v '^shot' || true
+    hs_f_vulture="$L&crit=vulture,vulture&alt=0.9,3.3&cspeed=9,3&turn=0.9,2.4" \
+    hs_f_bat="$L&crit=cave_bat,cave_bat&alt=1.2,3.2&cspeed=5,5&turn=0.9,2.4&dist=5" \
+    hs_f_below="$U&dist=4&crit=cave_bat,vulture&alt=6.5,11&cspeed=5,9" \
+    hs_f_far="$U&dist=11&crit=cave_bat,vulture,vulture&alt=14,22,30&cspeed=5,9,3" | grep -v '^shot' || true
   SHEET_W=400 tools/sheet.sh hs_fliers hs_f_vulture hs_f_bat hs_f_below hs_f_far
   exit 0
 fi

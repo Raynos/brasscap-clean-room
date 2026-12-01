@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { audio } from '../audio';
 import { B } from '../chars/humanoid';
+import { forwardSeat } from '../chars/gait';
 import { STEED, STEEDS, Steed } from '../chars/steed';
 import { bus } from '../core/events';
 import { input } from '../input';
@@ -462,6 +463,7 @@ export class Horse implements System {
     a.reinGive = this.body.reinGive;
     // up with the bounce of the trot, down on the next beat
     a.post = riderPost(this.body.speed, (this.body.stride - 0.22) * Math.PI * 2);
+    a.forward = forwardSeat(this.body.speed) * (1 - this.body.brake);
     // the player's own update eases bank toward zero before it is drawn; aim a little high
     a.bank = clamp(-this.yawRate * this.speed * 0.012, -0.3, 0.3) / 0.87;
     if (!a.isPlaying('ride')) a.play('ride', { exclusive: false });
@@ -515,6 +517,7 @@ export class Horse implements System {
     this.floor.setEnabled(false);
     a.seated = 0;
     a.post = 0;
+    a.forward = 0;
     a.reins = 0;
     a.stirrup = null;
     a.stop('ride');

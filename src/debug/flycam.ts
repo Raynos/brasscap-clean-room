@@ -13,6 +13,7 @@ import { buildWeapon, stowOnBack } from '../chars/weapons';
 import type { WeaponClass } from '../game/defs';
 import { buildCreature, type Creature, type CreatureAct } from '../chars/creatures';
 import { STEED, Steed } from '../chars/steed';
+import { forwardSeat } from '../chars/gait';
 
 async function boot() {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
@@ -201,6 +202,7 @@ async function boot() {
       h.root.position.y -= STEED.seatDrop * steed.root.scale.x;
       h.root.rotation.y = steed.root.rotation.y;
       anim.post = riderPost(steed.speed, (steed.stride - 0.22) * Math.PI * 2);
+      anim.forward = forwardSeat(steed.speed) * (1 - steed.brake);
       anim.reinGive = steed.reinGive;
       anim.reins = 1;
       anim.update(dt);

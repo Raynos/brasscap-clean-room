@@ -148,15 +148,18 @@ function sample(clip: Clip, u: number, rot: Float32Array, off: Float32Array, w: 
 }
 
 /** In the saddle: the `ride` clip's hips and legs at weight w, risen `post` metres and leaning into it. */
-function seatLegs(rot: Float32Array, off: Float32Array, w: number, post: number): void {
+function seatLegs(rot: Float32Array, off: Float32Array, w: number, post: number, crouch: number): void {
   for (const tr of CLIPS.ride!.tracks) {
     if (tr.bone !== -1 && tr.bone !== B.hips && tr.bone < B.thighL) continue;
     const dst = tr.bone === -1 ? off : rot;
     const o = tr.bone === -1 ? 0 : tr.bone * 3;
     for (let c = 0; c < 3; c++) dst[o + c] = dst[o + c]! + (tr.v[c]! - dst[o + c]!) * w;
   }
-  off[1] = off[1]! + post * w;
-  rot[B.spine * 3] = rot[B.spine * 3]! + post * 3 * w;
+  off[1] = off[1]! + (post + crouch * 0.035) * w;
+  rot[B.spine * 3] = rot[B.spine * 3]! + (post * 3 + crouch * 0.3) * w;
+  // at a gallop he is forward over her neck, weight in the stirrups, chin up to see past her ears
+  rot[B.chest * 3] = rot[B.chest * 3]! + crouch * 0.2 * w;
+  rot[B.head * 3] = rot[B.head * 3]! - crouch * 0.34 * w;
 }
 
 // ------------------------------------------------------------------ clips
@@ -582,6 +585,8 @@ export class HumanAnim {
   seated = 0;
   /** Metres the seat rises out of the saddle (posting the trot, up in the stirrups at a gallop). */
   post = 0;
+  /** In the saddle: 0 sitting tall .. 1 forward over her neck at a gallop. */
+  forward = 0;
   /**
    * Where the near stirrup holds the ankle, in the rider's own space (the off one is mirrored). Set on a
    * horse: the boots then stay in the stirrups whatever the seat does; without it the legs keep the clip.
@@ -975,7 +980,7 @@ export class HumanAnim {
     const hipLean = THREE.MathUtils.clamp(rot[B.hips * 3]!, -0.6, 0.8);
     const chestLean = THREE.MathUtils.clamp(hipLean + rot[B.spine * 3]! + rot[B.chest * 3]!, -0.8, 1.2);
     rot[B.hips * 3] += this.flipAngle;
-    if (this.seated > 0.001) seatLegs(rot, off, this.seated, this.post);
+    if (this.seated > 0.001) seatLegs(rot, off, this.seated, this.post, this.forward);
 
     // ---------------------------------------------------- head look
     rot[B.neck * 3 + 1] += this.yawSm * 0.4;
@@ -1057,7 +1062,7 @@ export class HumanAnim {
         ax = THREE.MathUtils.clamp(ax, -0.22, 1.4);
         // in the saddle the tails go back over the cantle and lie on the horse's rump, lifting as she runs
         const sat1 = this.seated;
-        if (sat1 > 0.001) ax = lerp(ax, 1.9 + THREE.MathUtils.clamp(s.ax * 0.35, -0.05, 0.5) + gust * 0.02 + this.post * 1.5, sat1);
+        if (sat1 > 0.001) ax = lerp(ax, 1.42 + THREE.MathUtils.clamp(s.ax * 0.35, -0.05, 0.5) + gust * 0.02 + this.post * 1.5 + this.forward * 0.25, sat1);
         // going over in a roll the coat is not a board on the hips: it wraps under the tucked legs, each
         // tail to its own side, and is let go as the body comes up (the spring throws it out behind)
         if (tumble > 0.001) ax = lerp(ax, THREE.MathUtils.clamp(thigh * 0.62 + 0.25, -1.15, 0.3) + 0.12 * Math.sin(t * 23 + i * 2), tumble);
@@ -1070,7 +1075,7 @@ export class HumanAnim {
         const lag = (this.tailLag[i] = this.tailLag[i]! + (ax - this.tailLag[i]!) * (1 - Math.exp(-dt * 7)));
         rot[b2 * 3] = THREE.MathUtils.clamp((lag - ax) * 0.9 + s.ax * 0.22 + mv * (0.3 + run) * 0.08 * Math.sin(ph * 2 + side * 1.1 - 1.3) + tumble * 0.55, -0.7, 0.9);
         // (seated: the lower half breaks over the bedroll and follows the slope of her croup)
-        if (sat1 > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, -0.5 + THREE.MathUtils.clamp(s.ax * 0.5, -0.1, 0.6) + 0.03 * Math.sin(t * 9 + i * 2) * Math.min(1, Math.abs(s.ax) * 3), sat1);
+        if (sat1 > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, -0.85 + THREE.MathUtils.clamp(s.ax * 0.5, -0.1, 0.6) + this.forward * 0.3 + 0.03 * Math.sin(t * 9 + i * 2) * Math.min(1, Math.abs(s.ax) * 3), sat1);
         rot[b2 * 3 + 2] = side * open * 0.5 - swing * 0.02 + side * sat1 * 0.3;
       }
     }
@@ -1117,7 +1122,7 @@ export class HumanAnim {
       }
     }
     if (this.reinHold > 0.002) {
-      _g.set(0.05, 1.17 + this.post * 0.5, 0.31 + this.reinGive);
+      _g.set(0.05, 1.17 + this.post * 0.5 - this.forward * 0.05, 0.31 + this.reinGive + this.forward * 0.1);
       root.localToWorld(_g);
       solveLimb(bones[B.chest]!, bones[B.armL]!, bones[B.foreL]!, bones[B.handL]!, _g, POLE_REIN, null, this.reinHold);
     }

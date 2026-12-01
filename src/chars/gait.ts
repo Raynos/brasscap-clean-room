@@ -135,3 +135,9 @@ export class Stride {
     }
   }
 }
+
+/** How far forward out of the saddle a rider goes, 0 sitting tall .. 1 over her neck at a flat gallop. */
+export function forwardSeat(speed: number): number {
+  const t = Math.min(1, Math.max(0, (speed - GAIT_BANDS.trotCanter[1]) / (GAIT_BANDS.canterGallop[1] + 1 - GAIT_BANDS.trotCanter[1])));
+  return t * t * (3 - 2 * t);
+}
