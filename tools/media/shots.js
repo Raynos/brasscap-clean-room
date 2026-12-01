@@ -352,7 +352,7 @@ function COMBAT() {
     } });
   /** enemies of a kind walking in on the drifter at the range */
   const pack = (id, title, list, what, why, o = {}) => C(id, title, {
-    what, why, where: o.where ?? `${W}; spawned ${o.dist ?? '6-9'} m ahead at level ${list[0][3] ?? 16}.`,
+    ...(o.horse === false ? { horse: false } : {}), what, why, where: o.where ?? `${W}; spawned ${o.dist ?? '6-9'} m ahead at level ${list[0][3] ?? 16}.`,
     async setup(M, A) {
       if (o.at) { MS.late(A); A.god(); await MS.spot(M, A, o.at, o.look, { secs: 0.2, boom: o.boom ?? 5.5, pitch: o.pitch ?? -0.12, clip: true }); const p = A.g.player.pos, yaw = Math.atan2(o.look[0] - p.x, o.look[1] - p.z);
         for (const [k, ahead, side, lv] of list) A.spawn(k, p.x + Math.sin(yaw) * ahead + Math.cos(yaw) * side, p.z + Math.cos(yaw) * ahead - Math.sin(yaw) * side, { level: lv ?? 16, aggro: o.aggro ?? true, y: o.at.length === 3 ? o.at[1] : undefined }); }
@@ -413,7 +413,7 @@ function COMBAT() {
     pack('grave-robbers', 'Grave robbers', [['grave_robber', 6, -1, 5], ['grave_robber', 7, 1.4, 5]],
       'Grave robbers with their shovels.', 'Boot Hill\'s enemies.'),
     pack('wyrms', 'Dust wyrms', [['dust_wyrm', 8, -1.5], ['canyon_wyrm', 7, 2]],
-      'Burrowing wyrms breaking up out of the sand.', 'The wyrms that rise as Crowe digs (src/game/mobs/brains.ts).', { secs: 3.4 }),
+      'Burrowing wyrms breaking up out of the sand, the HUD calling "Get clear". Weak: the nearer wyrm stands in front of the drifter and hides the second.', 'The wyrms that rise as Crowe digs (src/game/mobs/brains.ts).', { secs: 3.4, horse: false }),
     pack('acolytes', 'The Deacon\'s acolytes', [['acolyte', 6, -1.2, 8], ['acolyte', 7, 1.2, 8]],
       'Hooded acolytes with their hatchets in the mission courtyard.', 'The Deacon\'s flock, only in the mission.',
       { at: [92, 337, 243], look: [92, 225], where: 'The mission on top of Mission Butte; two level 8 acolytes spawned 6-7 m ahead; the late save, the drifter invulnerable.' }),
