@@ -3046,6 +3046,73 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
   d.solid(284.4, 419.6, 0.2, g.heightAt(284.4, 419.6), 0, 0.6, 0, 0.8, 0.7, 0.6);
   keep.push({ x: 285.4, z: 420, r: 3 });
 
+  // ------------------------------------------------ the cider stand under the orchard fence: where Hollis does his trade (he stands at 303.2, 431.4)
+  {
+    const SX = 303.6;
+    const SZ = 432.75;
+    const sy = g.heightAt(SX, SZ);
+    d.place(
+      SX,
+      SZ,
+      Math.PI,
+      (m) => {
+        // local +z is north, into the yard; +x is west
+        // the trestle table: two boards on sawhorses, a cloth half off it
+        for (const sx of [-0.85, 0.85]) {
+          for (const sz of [-0.28, 0.28]) m.rod([sx, 0, sz * 1.5], [sx, 0.8, sz * 0.5], 0.035, 0.035, 4, WOOD.grey, 0);
+          m.box(sx, 0.8, 0, 0.09, 0.07, 0.6, WOOD.grey, 0);
+        }
+        for (const sz of [-0.17, 0.17]) m.box(0, 0.87, sz, 2.5, 0.05, 0.32, shade(WOOD.tan, sz > 0 ? 0.95 : 1.1), 0);
+        m.box(0.5, 0.9, 0.02, 1.1, 0.012, 0.7, 0xb8ae96, 0);
+        m.box(0.5, 0.72, 0.36, 1.1, 0.36, 0.012, 0xa89e86, 0);
+        // stone jugs, tin cups, a bushel of apples, a cheese under a cloth, the cash tin
+        for (const [jx, jz, s] of [
+          [-0.95, 0.05, 1],
+          [-0.68, -0.1, 0.85],
+          [-0.45, 0.08, 1.1],
+        ] as V3[]) {
+          m.cyl(jx, 0.9, 0.9 + 0.3 * s, jz, 0.1 * s, 0.085 * s, 7, shade(0x8a6a48, 0.8 + 0.3 * s), 0.3);
+          m.cyl(jx, 0.9 + 0.3 * s, 0.9 + 0.4 * s, jz, 0.04 * s, 0.035 * s, 5, 0x5a4636, 0.3);
+        }
+        for (let k = 0; k < 4; k++) m.cyl(-0.1 + k * 0.13, 0.9, 0.98, -0.14 + (k % 2) * 0.1, 0.04, 0.035, 6, TIN, 0.6);
+        m.cyl(0.55, 0.91, 1.12, 0.0, 0.2, 0.26, 8, 0xa88a58, 0);
+        for (let k = 0; k < 7; k++) m.blob(0.55 + Math.cos(k * 0.9) * 0.13, 1.14 + (k % 2) * 0.03, Math.sin(k * 0.9) * 0.13, 0.07, 0.07, 0.07, 4, 2, k % 3 ? 0xb8402a : 0xc9a03a, 0.3);
+        m.cyl(1.0, 0.91, 1.02, 0.08, 0.14, 0.14, 8, 0xd8c070, 0.2);
+        m.box(0.2, 0.95, 0.12, 0.2, 0.09, 0.13, 0x4f6478, 0.5);
+        // the press: a screw in a stout frame over a slatted tub, the pomace heaped by it, a keg under the spout
+        m.push().translate(-2.25, 0, -0.1);
+        for (const sx of [-0.45, 0.45]) m.box(sx, 0.85, 0, 0.12, 1.7, 0.14, WOOD.dark, 0);
+        m.box(0, 1.72, 0, 1.14, 0.14, 0.18, WOOD.dark, 0);
+        m.box(0, 0.3, 0, 1.2, 0.1, 0.7, WOOD.dark, 0);
+        m.cyl(0, 0.35, 0.95, 0, 0.36, 0.4, 10, 0x9a7450, 0);
+        for (const y of [0.5, 0.82]) m.cyl(0, y, y + 0.04, 0, 0.415, 0.415, 10, IRON, 0.4);
+        m.cyl(0, 0.95, 1.0, 0, 0.3, 0.3, 8, WOOD.dark, 0);
+        m.cyl(0, 1.0, 1.95, 0, 0.045, 0.045, 6, IRON, 0.5);
+        m.rod([-0.5, 1.9, 0.1], [0.5, 1.9, -0.1], 0.03, 0.03, 4, IRON, 0.5);
+        m.rod([0, 0.36, 0.36], [0, 0.3, 0.6], 0.03, 0.03, 4, TIN, 0.5);
+        m.cyl(0, 0, 0.36, 0.72, 0.16, 0.18, 8, 0x6a5038, 0);
+        m.blob(-0.85, 0.1, 0.5, 0.4, 0.16, 0.34, 6, 2, 0x8a7a3a, 0);
+        m.pop();
+        // a lamp on a crook over the table, and the price chalked on a slate hung from the pales
+        m.rod([1.5, 0, -0.3], [1.5, 2.2, -0.3], 0.04, 0.035, 4, WOOD.grey, 0);
+        m.rod([1.5, 2.2, -0.3], [1.15, 2.3, -0.2], 0.025, 0.025, 4, IRON, 0.4);
+        lantern(d, m, 1.15, 2.02, -0.2, true, 11);
+        m.box(0.1, 1.0, -0.62, 1.5, 0.5, 0.03, 0x24262a, 0);
+        d.sign(m, 'Cider 5c', 0.1, 1.0, -0.6, 1.4, 0.42, { bg: '#24262a', ink: '#e8e0d0', border: '#5a5a5a', sub: 'Apples · Eggs · Ask Ruth' });
+        // empties and a full keg waiting, windfalls in a crate
+        m.cyl(1.9, 0, 0.5, 0.4, 0.2, 0.2, 8, 0x6a5038, 0);
+        for (const y of [0.1, 0.38]) m.cyl(1.9, y, y + 0.03, 0.4, 0.21, 0.21, 8, IRON, 0.4);
+        crate(m, 1.25, 0.5, 0, 0.5, 0.2, WOOD.tan);
+        for (let k = 0; k < 5; k++) m.blob(1.15 + (k % 3) * 0.1, 0.52, 0.42 + (k % 2) * 0.12, 0.065, 0.065, 0.065, 4, 2, k % 2 ? 0xb8402a : 0xc9a03a, 0.3);
+      },
+      sy,
+    );
+    d.solid(SX, SZ, Math.PI, sy, 0, 0.45, 0, 1.25, 0.45, 0.3);
+    d.solid(SX, SZ, Math.PI, sy, -2.25, 0.9, -0.1, 0.6, 0.9, 0.4);
+    d.post(SX - 1.9, sy, SZ - 0.4, 0.22, 0.5);
+    keep.push({ x: SX + 0.6, z: SZ, r: 3.2 });
+  }
+
   // ------------------------------------------------ the gate on the track up from the rim, and the fence either side
   ranchGate(d, 291, 440.2, -Math.PI / 4, 'Hollis', 'Apples · Cider · Eggs');
   poleFence(d, posts([[288.4, 437.6], [284.6, 434.6], [280.4, 432.4]], 2.5), { rails: [0.5, 1.0], postH: 1.35 });
