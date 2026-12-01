@@ -21,13 +21,13 @@
 //    rare and epic drops are luck and are left out.
 //  - "Improvement" weighs a blade, a gun and staying alive alike: the
 //    geometric mean of melee and gun damage per second, times effective HP.
-//  - Careless: the same drifter, two upgrades behind in every slot (each slot
-//    holds what the well-geared one held two changes ago).
+//  - Careless: the same drifter with every piece two tiers (rarities) lower,
+//    as the catalogue would make it (careless() below).
 //
 // The kit for a level is what is in hand on reaching it, after a trip to the
 // shops.
 
-import type { GearDef, GearSlot, QuestDef, WeaponDef } from '../defs';
+import type { GearDef, GearSlot, QuestDef, Rarity, WeaponClass, WeaponDef } from '../defs';
 import { armorReduction, COMBO_CHAIN, falloffFactor, levelDiffDealt, reloadSeconds, TRIGGER_REPEAT, weaponLevelFactor } from '../rules/combat';
 import { MAX_LEVEL, playerBaseHp } from '../rules/leveling';
 import { getEnemy } from './enemies';
@@ -35,9 +35,10 @@ import { getGear } from './gear';
 import { getItem } from './items';
 import { getLootTable, parseToken } from './loot';
 import { walk } from './progress';
+import { RARITIES, RARITY_DMG, RARITY_RANK, RARITY_STAT } from './rarity';
 import { SHOPS } from './shops';
 import { getSkill } from './skills';
-import { getWeapon, STARTER_WEAPON } from './weapons';
+import { getWeapon, STARTER_WEAPON, WEAPONS } from './weapons';
 
 // ------------------------------------------------------------------ stats
 
@@ -423,32 +424,66 @@ export function wellGeared(level: number): Kit {
   return progress().kits[Math.max(1, Math.min(MAX_LEVEL, Math.round(level)))]!;
 }
 
-/** The same drifter, two upgrades behind in every slot. */
-export function careless(level: number): Kit {
-  const L = Math.max(1, Math.min(MAX_LEVEL, Math.round(level)));
-  const { kits } = progress();
-  const behind = <T extends { id: string }>(get: (k: Kit) => T | undefined): T | undefined => {
-    const seen: T[] = [];
-    for (let l = 1; l <= L; l++) {
-      const x = get(kits[l]!);
-      if (x && seen[seen.length - 1]?.id !== x.id) seen.push(x);
-    }
-    return seen[Math.max(0, seen.length - 3)];
+/** Tiers a careless drifter's kit sits under the well-geared one. */
+export const CARELESS_TIERS = 2;
+
+/** This weapon as the catalogue would make it at another tier (weapons.ts w(): damage, crit, reload, skills). */
+export function weaponAtTier(w: WeaponDef, rarity: Rarity, reqLevel = w.reqLevel): WeaponDef {
+  const from = RARITY_RANK[w.rarity];
+  const to = RARITY_RANK[rarity];
+  const reload = w.reload === undefined ? undefined : (w.reload * (1 - 0.04 * to)) / (1 - 0.04 * from);
+  return {
+    ...w,
+    id: `${w.id}@${rarity}`,
+    rarity,
+    reqLevel,
+    damage: (w.damage * RARITY_DMG[rarity]) / RARITY_DMG[w.rarity],
+    critChance: w.critChance > 0 ? Math.max(0, w.critChance + 0.01 * (to - from)) : 0,
+    ...(reload !== undefined ? { reload } : {}),
+    skills: to === 0 && w.cls !== 'lariat' ? w.skills.slice(0, 1) : w.skills,
   };
+}
+
+/** A class's plainest weapon (its first in the catalogue) made at one tier and level, to set classes side by side. */
+export function classAtTier(cls: WeaponClass, rarity: Rarity, reqLevel: number): WeaponDef {
+  const plain = WEAPONS.find((w) => w.cls === cls)!;
+  return weaponAtTier(plain, rarity, reqLevel);
+}
+
+/** This weapon `by` tiers lower, commons staying common. */
+export function weaponTiersDown(w: WeaponDef, by = CARELESS_TIERS): WeaponDef {
+  return weaponAtTier(w, RARITIES[Math.max(0, RARITY_RANK[w.rarity] - by)]!);
+}
+
+/** This piece as the catalogue would make it `by` tiers lower (gear.ts g(): armour and health scale with the tier). */
+export function gearTiersDown(g: GearDef, by = CARELESS_TIERS): GearDef {
+  const to = RARITIES[Math.max(0, RARITY_RANK[g.rarity] - by)]!;
+  const k = RARITY_STAT[to] / RARITY_STAT[g.rarity];
+  const out: GearDef = { ...g, id: `${g.id}-${RARITY_RANK[g.rarity] - RARITY_RANK[to]}`, rarity: to };
+  if (g.armor) out.armor = Math.round(g.armor * k);
+  if (g.maxHp) out.maxHp = Math.round(g.maxHp * k);
+  return out;
+}
+
+/**
+ * The same drifter, careless: every piece two tiers (rarities) under what the
+ * well-geared one has at this level, commons staying common. A player who
+ * takes what comes to hand and never chases the better roll.
+ */
+export function careless(level: number): Kit {
+  const k = wellGeared(level);
   const gear: Partial<Record<GearSlot, GearDef>> = {};
   for (const slot of SLOTS) {
-    const g = behind((k) => k.gear[slot]);
-    if (g) gear[slot] = g;
+    const g = k.gear[slot];
+    if (g) gear[slot] = gearTiersDown(g);
   }
-  const gun = behind((k) => k.guns[0]);
-  const cur = kits[L]!;
   return {
-    level: L,
-    melee: behind((k) => k.melee) ?? cur.melee,
-    guns: gun ? [gun] : [],
+    level: k.level,
+    melee: weaponTiersDown(k.melee),
+    guns: k.guns.map((g) => weaponTiersDown(g)),
     gear,
-    thrown: cur.thrown,
-    tool: cur.tool,
-    stats: statsOf(L, Object.values(gear).filter((g): g is GearDef => !!g)),
+    thrown: k.thrown,
+    tool: k.tool,
+    stats: statsOf(k.level, Object.values(gear).filter((g): g is GearDef => !!g)),
   };
 }

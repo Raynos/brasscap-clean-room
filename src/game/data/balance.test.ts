@@ -1,6 +1,6 @@
 // Fight balance: how long fights take and how dangerous they are at every
 // level, with the kit a drifter really has (data/kit.ts: well-geared, and a
-// careless one two upgrades behind). A model, not a simulation: the numbers
+// careless one with every piece two tiers down). A model, not a simulation: the numbers
 // come from rules/combat.ts and the data tables; how fights play out comes
 // from the brains (mobs/brains.ts) and the assumptions written down here.
 //
@@ -24,11 +24,11 @@
 //    (kit.ts progress().questLevel), the Silver Queen and Old Thunder at 20
 //    with the kit in hand on reaching it.
 import { describe, expect, it } from 'vitest';
-import type { Brain, EnemyDef } from '../defs';
+import type { Brain, EnemyDef, WeaponClass } from '../defs';
 import { armorReduction, enemyBaseDamage, enemyBaseHp, levelDiffTaken, MAX_LEVEL, bandLevels } from '../rules';
 import { ELITE_LEVEL_BONUS } from '../rules/enemy-level';
 import { BOSS_LEVELS, ELITE_LEVELS, ENEMIES, getEnemy } from './enemies';
-import { careless, gunDps, type Kit, meleeDps, progress, type Range, skillDps, wellGeared } from './kit';
+import { careless, classAtTier, gunDps, type Kit, meleeDps, progress, type Range, skillDps, wellGeared } from './kit';
 
 // ================================================================== the player hitting
 
@@ -505,7 +505,7 @@ function bossFights(): BossFight[] {
     { id: 'boss_ma_hobb', level: questLevelOf('boss_ma_hobb'), gunAt: 15, pelletHit: 0.35, accuracy: 0.6, uptime: 0.3, phases: hobb() },
     { id: 'boss_crowe', level: questLevelOf('boss_crowe'), gunAt: 7, pelletHit: 0.75, accuracy: 0.6, uptime: 0.5, phases: crowe() },
     { id: 'boss_silver_queen', level: MAX_LEVEL, gunAt: 17, pelletHit: 1, accuracy: 0.65, uptime: 0.5, bladeOut: true, phases: queen() },
-    { id: 'boss_old_thunder', level: MAX_LEVEL, gunAt: 10, pelletHit: 1, accuracy: 0.65, uptime: 0.5, phases: thunder() },
+    { id: 'boss_old_thunder', level: MAX_LEVEL, gunAt: 12, pelletHit: 1, accuracy: 0.65, uptime: 0.5, phases: thunder() },
   ];
 }
 
@@ -653,11 +653,47 @@ function bossTable(): string {
 function kitTable(): string {
   return LEVELS.map((l) => {
     const k = wellGeared(l);
-    const c = careless(l);
-    const id = (s: string) => s.slice(0, 16).padEnd(16);
-    const ids = (x: Kit) => `${id(x.melee.id)} ${id(x.guns[0]?.id ?? '-')}`;
-    return `${n0(l, 2)} $${n0(progress().money[l]!, 5)} ${ids(k)} | ${ids(c)}`.trimEnd();
+    const id = (s: string | undefined, w = 16) => (s ?? '-').slice(0, w).padEnd(w);
+    const ids = [k.melee.id, k.guns[0]?.id, k.gear.coat?.id].map((s) => id(s)).join(' ');
+    return `${n0(l, 2)} $${n0(progress().money[l]!, 5)} ${ids} ${id(k.gear.hat?.id, 14)}`.trimEnd();
   }).join('\n');
+}
+
+// ================================================================== classes side by side
+
+const BLADES: WeaponClass[] = ['knife', 'sabre', 'hatchet', 'pick', 'maul'];
+const GUNS: WeaponClass[] = ['revolvers', 'lever', 'coachgun', 'buffalo'];
+const CLASS_LEVELS = [4, 8, 12, 16, 20];
+/** The tier classes are set side by side at. */
+const SIDE_TIER = 'fine';
+
+/** The well-geared kit with one class's plainest weapon at the side-by-side tier and this level in hand. */
+function kitWith(cls: WeaponClass, level: number): Kit {
+  const k = wellGeared(level);
+  const w = classAtTier(cls, SIDE_TIER, level);
+  return GUNS.includes(cls) ? { ...k, guns: [w] } : { ...k, melee: w };
+}
+
+/** Median seconds to kill the commons at a level with one class at the side-by-side tier. */
+function classCommon(cls: WeaponClass, level: number): number {
+  const k = kitWith(cls, level);
+  const ts = commonsAt(level).map((c) => killTime(k, c.def, c.level));
+  return median(ts.map((t) => (GUNS.includes(cls) ? t.gun : t.melee)));
+}
+
+/** Seconds a boss fight takes with one class at the side-by-side tier. */
+function classBoss(cls: WeaponClass, f: BossFight): number {
+  const r = bossResult(kitWith(cls, f.level), f);
+  return GUNS.includes(cls) ? r.gun : r.melee;
+}
+
+const KEEP_AWAY = ['boss_deacon', 'boss_ma_hobb', 'boss_silver_queen'];
+
+function classTable(): string {
+  const fights = bosses.map((b) => b.geared.fight).filter((f) => f.id !== 'boss_silver_queen');
+  const head = `class       ${CLASS_LEVELS.map((l) => `L${l}`.padStart(5)).join('')} |${fights.map((f) => f.id.replace(/boss_(ma_|old_)?/, '').slice(0, 7).padStart(8)).join('')}`;
+  const lines = [...BLADES, ...GUNS].map((c) => `${c.padEnd(11)} ${CLASS_LEVELS.map((l) => n1(classCommon(c, l), 5)).join('')} |${fights.map((f) => n0(classBoss(c, f), 8)).join('')}`);
+  return [`Same tier (${SIDE_TIER}, at level): seconds, commons | bosses`, head, ...lines].join('\n');
 }
 
 /** Every kind at every level it is met (BALANCE=kinds). */
@@ -678,11 +714,13 @@ export function tables(): string {
   return [
     levelTable(geared, 'Well-geared: seconds to kill (melee/gun), to die (still/dodging)'),
     '',
-    levelTable(loose, 'Careless (two upgrades behind)'),
+    levelTable(loose, 'Careless (every piece two tiers down)'),
     '',
     bossTable(),
     '',
-    ' L $money well-geared: melee, gun        | careless: melee, gun',
+    classTable(),
+    '',
+    ' L $money well-geared kit: melee, gun, coat, hat',
     kitTable(),
   ].join('\n');
 }
@@ -696,5 +734,98 @@ describe('fight balance', () => {
 
   it('the tables fit in 80 columns', () => {
     for (const line of tables().split('\n')) expect(line.length, line).toBeLessThanOrEqual(80);
+  });
+
+  /** Both ways of fighting, where the kit has a gun. */
+  const ways = (o: Offense) => (Number.isFinite(o.gun) ? [o.melee, o.gun] : [o.melee]);
+  const best = (o: Offense) => Math.min(o.melee, o.gun);
+
+  it('a common takes 2.5-6 s, and the drifter outlasts 8 of its hits', () => {
+    for (const r of geared) {
+      for (const t of ways(r.common)) {
+        expect(t, `L${r.level}`).toBeGreaterThanOrEqual(2.5);
+        expect(t, `L${r.level}`).toBeLessThanOrEqual(6);
+      }
+      expect(r.hits, `L${r.level}`).toBeGreaterThanOrEqual(8);
+    }
+  });
+
+  it('a rare or an elite takes 12-25 s', () => {
+    for (const r of geared) {
+      for (const o of [r.rare, r.elite]) {
+        if (!o) continue;
+        for (const t of ways(o)) {
+          expect(t, `L${r.level}`).toBeGreaterThanOrEqual(12);
+          expect(t, `L${r.level}`).toBeLessThanOrEqual(25);
+        }
+      }
+    }
+  });
+
+  // about 35%: the biggest is L5 to L6, where the Buffalo Skinner and the Peacemakers come off the shelf
+  it('no level-to-level jump in a common fight past about 35%', () => {
+    for (let i = 1; i < geared.length; i++) {
+      const [a, b] = [geared[i - 1]!.common, geared[i]!.common];
+      for (const [x, y] of [[a.melee, b.melee], [best(a), best(b)]] as const) {
+        expect(Math.max(x, y) / Math.min(x, y), `L${i}->L${i + 1}`).toBeLessThanOrEqual(1.36);
+      }
+    }
+  });
+
+  it('a careless drifter is within 1.6x of a well-geared one', () => {
+    for (let i = 0; i < geared.length; i++) {
+      const [g, c] = [geared[i]!, loose[i]!];
+      for (const [x, y] of [[g.common, c.common], [g.rare, c.rare], [g.elite, c.elite]] as const) {
+        if (!x || !y) continue;
+        expect(y.melee / x.melee, `L${g.level}`).toBeLessThanOrEqual(1.6);
+        if (Number.isFinite(x.gun)) expect(y.gun / x.gun, `L${g.level}`).toBeLessThanOrEqual(1.6);
+      }
+    }
+    for (const b of bosses) {
+      if (!b.geared.fight.bladeOut) expect(b.careless.melee / b.geared.melee, b.geared.fight.id).toBeLessThanOrEqual(1.6);
+      expect(b.careless.gun / b.geared.gun, b.geared.fight.id).toBeLessThanOrEqual(1.6);
+    }
+  });
+
+  const fight = (id: string) => bosses.find((b) => b.geared.fight.id === id)!.geared;
+
+  it('a dungeon boss takes 60-110 s, the Queen 150-240 s, Old Thunder 180-300 s and longer', () => {
+    for (const id of Object.values(QUEST_BOSS)) {
+      const b = fight(id);
+      for (const t of [b.melee, b.gun]) {
+        expect(t, id).toBeGreaterThanOrEqual(60);
+        expect(t, id).toBeLessThanOrEqual(110);
+      }
+    }
+    const queen = fight('boss_silver_queen');
+    expect(queen.gun).toBeGreaterThanOrEqual(150);
+    expect(queen.gun).toBeLessThanOrEqual(240);
+    const thunder = fight('boss_old_thunder');
+    for (const t of [thunder.melee, thunder.gun]) {
+      expect(t).toBeGreaterThanOrEqual(180);
+      expect(t).toBeLessThanOrEqual(300);
+      expect(t).toBeGreaterThan(queen.gun);
+    }
+  });
+
+  it('no telegraphed boss blow takes 40% of a well-geared drifter, no untelegraphed one 12%', () => {
+    for (const b of bosses) {
+      expect(b.geared.surv.tele, b.geared.fight.id).toBeLessThanOrEqual(0.4);
+      expect(b.geared.surv.chip, b.geared.fight.id).toBeLessThanOrEqual(0.12);
+    }
+  });
+
+  it('guns and blades at the same tier are within 25% over a fight; guns win on bosses that keep away', () => {
+    for (const l of CLASS_LEVELS) {
+      const blades = median(BLADES.map((c) => classCommon(c, l)));
+      const guns = median(GUNS.map((c) => classCommon(c, l)));
+      expect(Math.max(blades, guns) / Math.min(blades, guns), `L${l}`).toBeLessThanOrEqual(1.25);
+    }
+    for (const id of KEEP_AWAY) {
+      const b = bosses.find((x) => x.geared.fight.id === id)!.geared;
+      if (b.fight.bladeOut) continue;
+      expect(b.gun, id).toBeLessThanOrEqual(b.melee);
+      expect(classBoss('revolvers', b.fight), id).toBeLessThan(median(BLADES.map((c) => classBoss(c, b.fight))));
+    }
   });
 });
