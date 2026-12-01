@@ -214,7 +214,106 @@ const MEDIA_SHOTS = [
   ...HUD(),
   // ================================================================ combat
   ...COMBAT(),
+  // ================================================================ features
+  ...FEATURES(),
 ];
+
+/** the features section: one showcase per system */
+function FEATURES() {
+  const F = (id, title, o) => ({ id: 'features/' + id, title, keep: true, horse: false, ...o });
+  const L = 'the late save (level 16)';
+  /** the drifter on an activity's start mark, the activity started the game's own way, then `then` */
+  const act = (id, title, actId, at, yaw, what, why, o = {}) => F(id, title, {
+    horse: o.horse ?? false, what, why, where: o.where ?? `The start mark of the activity; ${L}.`,
+    async setup(M, A) {
+      MS.late(A); A.god();
+      const [x, y, z] = at.length === 3 ? at : [at[0], null, at[1]];
+      await A.put(M, x, z, yaw, y); M.cam({ yaw: yaw + (o.turn ?? 0), pitch: o.pitch ?? -0.12, boom: o.boom ?? 6, clip: true }); await M.secs(0.3);
+      if (o.before) await o.before(M, A);
+      A.g.extras.activities.start(actId); await M.secs(o.wait ?? 4.2);
+      if (o.then) await o.then(M, A);
+    } });
+  /** a happening started where the drifter stands, the camera turned to it */
+  const hap = (id, title, hapId, at, look, what, why, o = {}) => F(id, title, {
+    what, why, where: o.where,
+    async setup(M, A) {
+      MS.late(A); A.god(); await MS.spot(M, A, at, look, { secs: 0.3, boom: o.boom ?? 7, pitch: o.pitch ?? -0.1, clip: true });
+      A.happening(hapId); await M.secs(0.2);
+      const r = A.g.extras.happenings.run, p = A.g.player.pos;
+      if (r && r.site && o.face !== false) M.cam({ yaw: Math.atan2(r.site.x - p.x, r.site.z - p.z), pitch: o.pitch ?? -0.1, boom: o.boom ?? 7, clip: true });
+      await M.secs(o.wait ?? 2.5);
+    } });
+  return [
+    // ---------------------------------------------------------- the railroad
+    F('train-roof', 'On the train roof over the trestle', {
+      what: 'The drifter riding a coach roof as the train runs down the Sorrow, the canyon walls either side.', why: 'The train runs its loop on its own; anyone can jump aboard and ride (src/game/train.ts).',
+      where: `On the moving train in the Sorrow; ${L}.`,
+      async setup(M, A) { MS.late(A); A.trainAt(110); await M.frames(3); await A.onRoof(M, 4, 0, 0); const v = A.g.train.vehicles[4]; M.cam({ yaw: v.yaw + 1.9, pitch: -0.12, boom: 11, clip: true }); await M.secs(1.2); } }),
+    act('handcar', 'Pump in Rhythm', 'act_handcar', [264.2, 21.75, 205], 0.8,
+      'The handcar run: the drifter on Kenji Sato\'s handcar at the halt, the course card up.', 'The handcar (src/game/handcar.ts) and its timed run.', { where: `Brasscap Halt, the handcar run started; ${L}.`, boom: 7 }),
+    // ---------------------------------------------------------- activities
+    act('gallery', 'Fitch\'s Shooting Gallery', 'act_gallery', [190, 74], -Math.PI / 2,
+      'The shooting gallery: guns out, the tin targets popping up down the range, the score card on the HUD.', 'Activities have scores and bests (src/game/extras/activities.ts).',
+      { where: `The gallery behind Fitch\'s Guns in Brasscap; ${L}.`, pitch: 0, before: async (M, A) => { A.g.combat.setStance('gun'); }, wait: 4.4 }),
+    act('bottles', 'Pruitt\'s Fence', 'act_bottles', [150, 78], 0,
+      'Bottles on Pruitt\'s fence to shoot, the run card up.', 'A shooting activity on the homestead.',
+      { where: `Pruitt Homestead; ${L}.`, pitch: 0, before: async (M, A) => { A.g.combat.setStance('gun'); }, wait: 4.4 }),
+    act('powder-range', 'The Powder Range', 'act_dynamite', [276, 100], 0,
+      'The powder range: a stick of dynamite thrown at the targets, the run card up.', 'The dynamite activity.',
+      { where: `The Powder Range east of town; ${L}.`, boom: 7, pitch: -0.18, wait: 3.9, then: async (M, A) => { A.tap('dynamite'); await M.secs(1.8); } }),
+    act('rim-run', 'Rim Run', 'act_rim_run', [258, 146], 2.2565,
+      'The Rim Run course: the gates marked along the mesa\'s edge, the clock card up.', 'A foot race course.', { where: `The Rim Run start on the North Mesa\'s south rim; ${L}.`, boom: 7 }),
+    act('horse-race', 'Round the Rim', 'act_horse_race', [413, 262], Math.PI / 2,
+      'The horse race round the Lazy K: mounted at the start, the gates ahead.', 'The horse course (src/game/extras/activities.ts).',
+      { where: `The Lazy K, the race start; ${L} (the horse owned).`, boom: 8, horse: true, before: async (M, A) => { const h = A.g.horse, p = A.g.player.pos; h.warp(p.x + 1.2, p.y, p.z, Math.PI / 2); await M.frames(3); h.mount(); await M.secs(0.5); } }),
+    act('ore-cart', 'Faster Than a Fuse', 'act_ore_cart', [150, 120, 47.6], Math.PI / 2,
+      'The ore-cart run in the Hollow: the drifter in a mine cart on the rails, the run card up.', 'The carts (src/game/carts.ts).',
+      { where: `The Hollow, the ore-cart run; ${L}.`, boom: 6, before: async (M, A) => { A.g.carts.board(); await M.secs(0.4); }, then: async (M, A) => { A.stick({ x: 0, y: 1 }); await M.secs(1.2); } }),
+    act('zipline', 'Down the Wire', 'act_zipline', [108, 60], Math.PI / 2,
+      'The zipline course: the drifter at the wire on Telegraph Hill, the course card up.', 'The ziplines (src/game/zipline.ts).', { where: `Telegraph Hill, the zipline course start; ${L}.`, boom: 7 }),
+    // ---------------------------------------------------------- happenings
+    hap('raid', 'A Tin Hand raid', 'hap_raid', [228, 90], [228, 130],
+      'A Tin Hand raid on Brasscap: the raid card, wave 1 of 3 and its clock, over main street.', 'Happenings roll up on their own as the drifter roams (src/game/extras/happenings.ts).',
+      { where: `Brasscap main street, the raid started; ${L}.` }),
+    hap('stampede', 'A stampede', 'hap_stampede', [430, 255], [450, 240],
+      'The stampede\'s card, "Stampede! Turn the herd before it goes over the rim", with its clock. Weak: the herd is not in the frame yet.', 'The ranch\'s happening.', { where: `The Lazy K range, the stampede started; ${L}.`, boom: 9 }),
+    hap('wyrm-sign', 'Wyrm sign', 'hap_wyrm_sign', [250, 19, 252], [262, 262],
+      'Wyrm sign on the canyon floor: something huge surfacing, the happening card and its clock on the HUD.', 'A level 15 happening on the Sorrow.', { where: `The Sorrow at Widow\'s Bend, the happening started; ${L}.`, wait: 3.4, boom: 9, pitch: 0.05 }),
+    hap('mail-sacks', 'Mail on the line', 'hap_mail_sacks', [250, 19, 252], [262, 262],
+      'Mail sacks thrown from the train along the line, the card on the HUD.', 'A happening along the railroad.', { where: `The canyon floor at Widow\'s Bend, the happening started; ${L}.` }),
+    hap('stranded', 'A stranded stage', 'hap_stranded', [300, 36], [300, 60],
+      'A stagecoach stranded on the road, the card on the HUD.', 'A rescue happening.', { where: `The stage road on the North Mesa, the happening started; ${L}.` }),
+    hap('silver-strike', 'A silver strike', 'hap_silver_strike', [384, 60], [420, 60],
+      'A silver strike: ore breaking the surface, the card on the HUD.', 'A happening on the open mesa.', { where: `The Needles, the happening started; ${L}.` }),
+    hap('wanted', 'A wanted man', 'hap_wanted', [330, 30], [300, 36],
+      'A wanted man loose on the road, his card on the HUD.', 'A bounty happening.', { where: `The stage road on the North Mesa, the happening started; ${L}.` }),
+    // ---------------------------------------------------------- the drifter and the land
+    F('longrope', 'Riding the Longrope', {
+      what: 'The drifter hanging from the trolley, sliding down the Longrope wire over the canyon.', why: 'The ziplines (src/game/zipline.ts) carry the drifter down from the heights.',
+      where: `On the Longrope, taken from its top stand; ${L}.`,
+      async setup(M, A) {
+        MS.late(A); const zl = A.g.zipline, z = zl.lines.find((l) => l.def.id === 'longrope');
+        await A.put(M, z.stand.x, z.stand.z, z.heading(), z.stand.y); M.cam({ yaw: z.heading(), pitch: -0.15, boom: 7, clip: true }); await M.secs(0.3);
+        zl.take(z); await M.secs(3.2);
+      } }),
+    F('train-driving', 'Driving the train', {
+      what: 'The drifter at the throttle, the locomotive opened up across the trestle over the Sorrow.', why: 'Once Bess is down the train is the drifter\'s to drive (src/game/train.ts).',
+      where: `In the locomotive cab, the stick held forward; ${L} (Bess beaten, so the train is owned).`,
+      async setup(M, A) { MS.late(A); const t = A.g.train; A.trainAt(60); await M.frames(3); await A.onRoof(M, 0, 0, 0); await M.frames(5); t.setDriving(true); A.stick({ x: 0, y: 1 }); await M.secs(2.5); } }),
+    F('long-drop-ride', 'Riding the Long Drop', {
+      what: 'The cliff-lift cage on its way down the Long Drop with the drifter aboard, the canyon floor below.', why: 'The lifts (src/game/rides.ts) link the mesa tops, the canyon and the mines.',
+      where: `In the Long Drop's cage, sent down from the rim; ${L}.`,
+      async setup(M, A) {
+        MS.late(A); const lift = A.g.rides.lifts.find((l) => l.def.id === 'long_drop');
+        await A.put(M, lift.def.x, lift.def.z, Math.PI, lift.cy + 0.2); M.cam({ yaw: Math.PI - 0.9, pitch: -0.25, boom: 10, clip: false }); await M.secs(0.3);
+        lift.send(0); await M.secs(3.5);
+      } }),
+    F('chest', 'Opening a chest', {
+      what: 'A chest in the Lazy K bunkhouse opened, its loot spilling out.', why: 'Chests and strongboxes are scattered through every region (src/game/extras/containers.ts).',
+      where: `The Lazy K bunkhouse chest; ${L}.`,
+      async setup(M, A) { MS.late(A); await MS.spot(M, A, [442.5, 235], [445, 235], { secs: 0.3, boom: 4.5, pitch: -0.25 }); A.g.extras.containers.open('lazy_k_bunk'); await M.secs(1.0); } }),
+  ];
+}
 
 /** the combat section: weapons and skills, enemies, elites and bosses */
 function COMBAT() {
