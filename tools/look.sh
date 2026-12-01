@@ -8,9 +8,10 @@ set -euo pipefail
 # One browser at a time, first come, first served (see turn.sh).
 source "$(dirname "$0")/turn.sh"
 W=402; H=874; DPR=2
-while getopts "ld" o; do
+while getopts "lds" o; do
   case $o in
     l) W=874; H=402 ;;
+    s) W=375; H=667 ;;
     d) W=1600; H=900; DPR=1 ;;
   esac
 done
