@@ -38,6 +38,8 @@ interface SpawnState {
   mob: Mob | null;
   nextAt: number;
   ever: boolean;
+  /** Put away alive while the drifter was far off: it stands again when they are back, however near they arrive. */
+  away: boolean;
 }
 
 export interface HitInfo {
@@ -224,7 +226,7 @@ export class Mobs implements System, MobHost {
         console.warn(`spawn ${s.id}: unknown enemy ${s.def}`);
         continue;
       }
-      this.spawns.push({ s, mob: null, nextAt: 0, ever: false });
+      this.spawns.push({ s, mob: null, nextAt: 0, ever: false, away: false });
     }
   }
 
@@ -266,20 +268,24 @@ export class Mobs implements System, MobHost {
         } else if (!st.mob.aggro && (d > 105 || Math.abs(y - p.y) > 70)) {
           this.remove(st.mob);
           st.mob = null;
+          st.away = true;
         }
         continue;
       }
       if (!near || now < st.nextAt) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
       if (s.unlessFlag && g.state.getFlag(s.unlessFlag)) continue;
-      // don't pop into being right in front of the player
-      if (st.ever && d < 26) continue;
+      // don't pop back to life right in front of the player. (One only put away is another
+      // matter: a ride in to a hitching post, or a ladder down onto a landing, must find
+      // whoever lives there at home, or a boss who never comes back is never there at all.)
+      if (st.ever && !st.away && d < 26) continue;
       const gy = s.y ?? g.terrain.heightAt(s.x, s.z);
       const m = this.spawn(s.def, s.x, gy, s.z, s.yaw ?? this.rng.next() * 6.28, { camp: s.camp ?? s.id });
       if (!m) continue;
       m.spawnId = s.id;
       st.mob = m;
       st.ever = true;
+      st.away = false;
       st.nextAt = -1;
     }
     // adds and quest spawns clean themselves up
