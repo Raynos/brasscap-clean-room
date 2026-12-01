@@ -41,7 +41,6 @@ interface Gap {
  * same text the checks below produce). Main quest first.
  */
 const GAPS: Readonly<Record<string, Gap>> = {
-  'act_handcar_intro activity:finished act_handcar': { why: 'act_handcar needs game.handcar, and there is no handcar system' },
 };
 
 /** Recorded world scripts the quests fire that no system reads back yet. */

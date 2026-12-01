@@ -252,6 +252,8 @@ export class Activities {
     if (def.weapon === 'thrown' && !g.state.weapon('thrown')) return say('Equip dynamite first');
     const horse = def.needs === 'horse' ? (g as unknown as { horse?: { mounted: boolean } }).horse : undefined;
     if (def.needs === 'horse' && !horse?.mounted) return say('Mount up first');
+    // Sato wheels the handcar out to the mark, and the drifter gets on
+    if (def.needs === 'handcar' && !g.handcar.riding && !g.handcar.take(true)) return false;
 
     const run: Run = { def, phase: 'count', c: 3.6, t: 0, score: 0, shown: '', course: null, targets: [], next: 1.2, blasts: 0, gave: 0, before: 0, off: 0 };
     this.run = run;
@@ -528,6 +530,7 @@ export class Activities {
       case 'course': {
         const c = run.course!;
         if (def.needs === 'horse' && !(g as unknown as { horse?: { mounted: boolean } }).horse?.mounted) return this.fail('You left the saddle');
+        if (def.needs === 'handcar' && !g.handcar.riding) return this.fail('You left the handcar');
         if (c.step(p.x, p.y, p.z)) {
           g.sound.cue(c.done ? 'duel_bell' : 'target_ding', p);
           if (c.done) return this.finish(run.t);
