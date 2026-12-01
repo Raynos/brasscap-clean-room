@@ -3,6 +3,7 @@
 // touch of the look thumb gives it back at once. Once per save (flag
 // `vista:<id>`). The spots are data: data/vistas.ts.
 
+import * as THREE from 'three';
 import { input } from '../input';
 import { VISTAS, type Vista } from './data/vistas';
 import { wrap } from './fightcam-logic';
@@ -11,12 +12,16 @@ import type { Game, System } from './game';
 const HOLD = 3.4;
 /** How fast the view comes round, per second of the angle left. */
 const RATE = 1.7;
+/** A view more than this far overhead (radians) is not one for a camera behind a hat: the eye goes to it instead. */
+const STEEP = 0.5;
 
 export class Vistas implements System {
   /** The view being shown, if any. */
   now: Vista | null = null;
   private t = 0;
   private checkT = 0;
+  /** The shot for a view overhead, while it is up. */
+  private shot: NonNullable<Game['cam']['cine']> | null = null;
   private g: Game;
 
   constructor(g: Game) {
@@ -25,7 +30,7 @@ export class Vistas implements System {
 
   private free(): boolean {
     const g = this.g;
-    return g.player.mode === 'move' && !g.cam.cine && !g.state.dead && !g.fightCam.foe && !g.rpg.panels.isOpen && g.combat.stance === 'melee';
+    return g.player.mode === 'move' && (!g.cam.cine || g.cam.cine === this.shot) && !g.state.dead && !g.fightCam.foe && !g.rpg.panels.isOpen && g.combat.stance === 'melee';
   }
 
   update(dt: number): void {
@@ -42,6 +47,7 @@ export class Vistas implements System {
         g.state.setFlag(`vista:${v.id}`, 1);
         this.now = v;
         this.t = 0;
+        this.lookUp(v);
         break;
       }
       return;
@@ -51,6 +57,8 @@ export class Vistas implements System {
     const thumb = Math.abs(input.lookX) + Math.abs(input.lookY) > 0.002;
     if (thumb || this.t > (v.hold ?? HOLD) || !this.free()) {
       this.now = null;
+      if (this.shot && g.cam.cine === this.shot) g.cam.cine = null;
+      this.shot = null;
       return;
     }
     const cam = g.cam;
@@ -59,7 +67,24 @@ export class Vistas implements System {
     const dz = v.look[2] - eye.z;
     const k = Math.min(1, dt * RATE);
     cam.yaw = wrap(cam.yaw + wrap(Math.atan2(dx, dz) - cam.yaw) * k);
-    const pitch = Math.max(-0.9, Math.min(0.6, Math.atan2(v.look[1] - eye.y, Math.hypot(dx, dz))));
+    // with the eye shot up, the camera behind only comes round: tipped up as well, it would come back to a hat
+    const pitch = this.shot ? Math.min(cam.pitch, 0.12) : Math.max(-0.9, Math.min(0.6, Math.atan2(v.look[1] - eye.y, Math.hypot(dx, dz))));
     cam.pitch += (pitch - cam.pitch) * k;
+  }
+
+  /**
+   * A view high overhead: the camera leaves the drifter's back and stands a
+   * pace in front of them at eye height, looking up at it.
+   */
+  private lookUp(v: Vista): void {
+    const g = this.g;
+    const p = g.player.pos;
+    const dx = v.look[0] - p.x;
+    const dz = v.look[2] - p.z;
+    const h = Math.hypot(dx, dz) || 1;
+    if (!v.eye && Math.atan2(v.look[1] - (p.y + 1.6), h) < STEEP) return;
+    const from = new THREE.Vector3(p.x + (dx / h) * 0.9, p.y + 1.7, p.z + (dz / h) * 0.9);
+    this.shot = { from, at: new THREE.Vector3(v.look[0], v.look[1], v.look[2]), fov: 60, blend: 1.6, out: 2.4 };
+    g.cam.cine = this.shot;
   }
 }

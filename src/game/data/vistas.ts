@@ -11,6 +11,12 @@ export interface Vista {
   look: [number, number, number];
   /** Seconds the camera holds the view if the thumb leaves it alone. */
   hold?: number;
+  /**
+   * The camera steps in front of the drifter for this one (it does so anyway
+   * for a view high overhead): for tight places where the camera behind them
+   * would show mostly their back.
+   */
+  eye?: boolean;
 }
 
 export const VISTAS: Vista[] = [
@@ -37,5 +43,5 @@ export const VISTAS: Vista[] = [
   // the Hanging Houses landing on the river: the town overhead, deck over deck up the wall
   { id: 'houses_landing', stand: [86, 18.2, 340], r: 4, look: [95, 58, 298] },
   // the last metres of the way down: the Mother Lode, lit by nothing but its own silver
-  { id: 'mother_lode', stand: [395.5, 7.2, 402.5], r: 3, look: [394, 15, 422] },
+  { id: 'mother_lode', stand: [395.5, 7.2, 402.5], r: 3, look: [394, 15, 422], eye: true },
 ];

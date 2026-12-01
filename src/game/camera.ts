@@ -50,7 +50,9 @@ export class CameraRig {
   dip = 0;
   private dipV = 0;
   /** Scripted override: while set, the rig looks from `from` at `at`. */
-  cine: { from: THREE.Vector3; at: THREE.Vector3; fov: number; blend: number } | null = null;
+  /** A scripted shot. It ends on a cut, unless it asks to be eased out of (`out`, a rate like `blend`). */
+  cine: { from: THREE.Vector3; at: THREE.Vector3; fov: number; blend: number; out?: number } | null = null;
+  private cineLast: CameraRig['cine'] = null;
   private cineW = 0;
   private time = 0;
   private eyeY = 1.66;
@@ -180,8 +182,11 @@ export class CameraRig {
     fov += this.sprintFov * (1 - e);
 
     // ---- scripted shots (boss intros, the train's first pass)
-    const c = this.cine;
-    this.cineW += ((c ? 1 : 0) - this.cineW) * (1 - Math.exp(-dt * (c ? c.blend : 3)));
+    const live = this.cine;
+    if (live) this.cineLast = live;
+    // a shot that asked to be eased out of is still the shot while its weight runs down
+    const c = live ?? (this.cineLast?.out && this.cineW > 0.004 ? this.cineLast : null);
+    this.cineW += ((live ? 1 : 0) - this.cineW) * (1 - Math.exp(-dt * (live ? live.blend : (c?.out ?? 3))));
     if (c && this.cineW > 0.001) {
       const w = this.cineW * this.cineW * (3 - 2 * this.cineW);
       _tp.copy(cam.position);
