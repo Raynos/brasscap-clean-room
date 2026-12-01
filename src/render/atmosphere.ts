@@ -46,8 +46,9 @@ vec3 bcSky(vec3 d) {
   float h = max(d.y, 0.0);
   float az = bcSunAz(d);
   vec3 hor = bcHorizon(d);
-  vec3 mid = mix(vec3(0.15, 0.14, 0.38), vec3(0.98, 0.36, 0.34), pow(az, 1.4));
-  vec3 zen = mix(vec3(0.030, 0.045, 0.17), vec3(0.085, 0.075, 0.25), az);
+  // (away from the sun the dusk is lavender, not navy: seen as a strip between canyon walls, navy read as a hole)
+  vec3 mid = mix(vec3(0.25, 0.19, 0.45), vec3(0.98, 0.36, 0.34), pow(az, 1.4));
+  vec3 zen = mix(vec3(0.048, 0.056, 0.215), vec3(0.085, 0.075, 0.25), az);
   vec3 c = mix(hor, mid, smoothstep(0.0, 0.2, h));
   c = mix(c, zen, smoothstep(0.1, 0.72, h));
   float sd = max(dot(d, uSunDir), 0.0);
