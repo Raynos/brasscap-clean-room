@@ -110,6 +110,7 @@ export class Hud {
   private last = { hp: -1, max: -1, lvl: -1, money: -1, xp: -1, fp: false, region: '' };
   private bannerQueue: { title: string; sub?: string; soft?: boolean }[] = [];
   private bannerSoft = false;
+  private bannerNow: { title: string; sub?: string; soft?: boolean } | null = null;
   private bannerBusy = 0;
   private bannerUp = false;
   private bannerH!: HTMLElement;
@@ -424,8 +425,18 @@ export class Hud {
       }
       while (this.bannerQueue[0]?.soft) this.bannerQueue.shift();
     }
-    if (this.bannerBusy <= 0 && this.bannerQueue.length) {
+    // nor does any card sit across the face of whoever is talking: it waits for the panel to close
+    const talk = !!this.game?.rpg.panels.isOpen;
+    if (talk && this.bannerNow && this.bannerBusy > 0.32) {
+      if (this.bannerBusy > 3.4) this.banner.classList.remove('on');
+      else this.banner.classList.add('cut');
+      if (!this.bannerNow.soft) this.bannerQueue.unshift(this.bannerNow);
+      this.bannerBusy = 0.32;
+    }
+    if (this.bannerBusy <= 0) this.bannerNow = null;
+    if (this.bannerBusy <= 0 && this.bannerQueue.length && !talk) {
       const b = this.bannerQueue.shift()!;
+      this.bannerNow = b;
       this.bannerSoft = !!b.soft;
       this.bannerH.textContent = b.title;
       this.bannerP.textContent = b.sub ?? '';
