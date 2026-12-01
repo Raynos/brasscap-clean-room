@@ -987,6 +987,12 @@
 .ammo.low b {
   color: var(--red);
 }
+/* a short phone: the menu column reaches down to here, so the count sits beside it */
+@media (max-height: 740px) {
+  #ui.portrait .ammo {
+    right: calc(66px + var(--sr));
+  }
+}
 /* landscape: far right, between the menu row and the holster */
 #ui.landscape .ammo {
   right: calc(14px + var(--sr));
@@ -1127,6 +1133,13 @@
 }
 #ui.desktop .banner p {
   font-size: calc(12.5px * var(--k, 1));
+}
+.banner.on.cut {
+  animation: banner-cut 0.3s ease forwards;
+}
+@keyframes banner-cut {
+  0% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-6px); }
 }
 @keyframes banner {
   0% { opacity: 0; transform: translateY(10px) scale(1.04); letter-spacing: 0.1em; }
