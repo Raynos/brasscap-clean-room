@@ -2677,6 +2677,84 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
   });
 }
 
+// ====================================================================== the edge of the range
+
+/** Side of the zone (the cube's footprint). */
+const EDGE = 500;
+/** How far inside the edge the wire runs, and where the wall nobody sees stands behind it. */
+const WIRE_IN = 2.3;
+const WALL_IN = 1.9;
+
+/**
+ * The range fence: three strands of wire on cedar posts along the edge of the
+ * map wherever the high ground runs out of it (the trail heads keep their own
+ * rails), and behind it, on all four sides and from the floor of the canyon
+ * to the sky, the wall that keeps a rider in the zone.
+ */
+function rangeFence(d: Dresser): void {
+  const g = d.ground;
+  const BAY = 4;
+  const POST: Col = 0x6a5746;
+  const WIRE: Col = 0x26221f;
+  const steep = (x: number, z: number): boolean => {
+    const h = g.heightAt(x, z);
+    for (const [ox, oz] of [[2, 0], [-2, 0], [0, 2], [0, -2]] as [number, number][]) if (Math.abs(g.heightAt(x + ox, z + oz) - h) > 1.5) return true;
+    return false;
+  };
+  // each edge as a walk along it; `skip` is where a trail head's own fence and gate stand
+  const edges: { at: (t: number, o: number) => [number, number]; skip: [number, number] }[] = [
+    { at: (t, o) => [t, WIRE_IN + o], skip: [230.5, 270.5] },
+    { at: (t, o) => [EDGE - WIRE_IN - o, t], skip: [227, 273.5] },
+    { at: (t, o) => [t, EDGE - WIRE_IN - o], skip: [197.5, 225.5] },
+    { at: (t, o) => [WIRE_IN + o, t], skip: [232, 269] },
+  ];
+  edges.forEach((e, ei) => {
+    let prev: V3 | null = null;
+    for (let t = WIRE_IN; t <= EDGE - WIRE_IN + 0.01; t += BAY) {
+      const q = hash1(t * 3.7 + ei * 91.3);
+      const [x, z] = e.at(t, (q - 0.5) * 0.3);
+      const y = g.heightAt(x, z);
+      if (y < 200 || steep(x, z) || (t > e.skip[0] && t < e.skip[1])) {
+        prev = null;
+        continue;
+      }
+      const lean = (hash1(t * 9.1 + ei) - 0.5) * 0.14;
+      const top: V3 = [x + lean, y + 1.32 + 0.1 * q, z + lean * 0.6];
+      const from = prev;
+      world(d, x, z, (m) => {
+        m.rod([x, y - 0.3, z], top, 0.07, 0.05, 4, shade(POST, 0.75 + 0.4 * q), 0);
+        if (from) {
+          for (const f of [0.34, 0.63, 0.92]) {
+            const a: V3 = [from[0], from[1] - (1 - f) * 1.3, from[2]];
+            const b: V3 = [top[0], top[1] - (1 - f) * 1.3, top[2]];
+            const mid: V3 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 - 0.05 - 0.05 * hash1(t + f * 7), (a[2] + b[2]) / 2];
+            m.rod(a, mid, 0.011, 0.011, 3, WIRE, 0.3);
+            m.rod(mid, b, 0.011, 0.011, 3, WIRE, 0.3);
+          }
+          // now and then a rag on the top wire, a tin on a post, a stay
+          if (q > 0.86) m.box((from[0] + top[0]) / 2, (from[1] + top[1]) / 2 - 0.26, (from[2] + top[2]) / 2, 0.05, 0.3, 0.16, q > 0.93 ? 0xa83a2a : 0xd8ccb4, 0);
+          else if (q < 0.1) m.cyl(top[0], top[1], top[1] + 0.13, top[2], 0.05, 0.05, 6, 0x7f8388, 0.5);
+        } else {
+          // the end of a run: a stay post leaned into the pull
+          m.rod([x, y + 1.0, z], [x + (ei % 2 ? 0 : -1.1), y - 0.2, z + (ei % 2 ? -1.1 : 0)], 0.055, 0.05, 4, shade(POST, 0.8), 0);
+        }
+      });
+      prev = top;
+    }
+  });
+  // the wall behind the wire
+  const H = 270;
+  const L = EDGE / 2 + 60;
+  const q = new THREE.Quaternion();
+  for (const [cx, cz, hx, hz] of [
+    [EDGE / 2, WALL_IN - 0.5, L, 0.5],
+    [EDGE / 2, EDGE - WALL_IN + 0.5, L, 0.5],
+    [WALL_IN - 0.5, EDGE / 2, 0.5, L],
+    [EDGE - WALL_IN + 0.5, EDGE / 2, 0.5, L],
+  ] as [number, number, number, number][])
+    d.physics.addBox(_sc.set(cx, H, cz), _sh.set(hx, H, hz), q);
+}
+
 // ====================================================================== entry
 
 /** The pieces, by name, for offline checks. */
@@ -2687,6 +2765,7 @@ export const PIECES: Record<string, (d: Dresser, keep: KeepOut[]) => void> = {
   telegraphLine,
   longrope,
   trailHeads,
+  rangeFence,
 };
 
 export function buildCrossings(d: Dresser, keep: KeepOut[]): void {
