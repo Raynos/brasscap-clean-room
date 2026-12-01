@@ -212,7 +212,150 @@ const MEDIA_SHOTS = [
   ...GOLDEN(),
   // ================================================================ hud
   ...HUD(),
+  // ================================================================ combat
+  ...COMBAT(),
 ];
+
+/** the combat section: weapons and skills, enemies, elites and bosses */
+function COMBAT() {
+  const C = (id, title, o) => ({ id: 'combat/' + id, title, ...o });
+  // the range: open flat ground on the Lazy K, the drifter facing west
+  const RX = 425, RZ = 300;
+  const arena = async (M, A, o = {}) => {
+    if (o.story) A.story(o.story[0], o.story[1], { take: true }); else MS.late(A);
+    A.god();
+    await MS.spot(M, A, [RX, RZ], [RX - 40, RZ], { secs: 0.2, boom: o.boom ?? 5, pitch: o.pitch ?? -0.15, clip: true });
+  };
+  const arm = (A, id, slot) => { const st = A.g.state; st.giveItem(id, 1); st.equip(id, slot); if (slot === 'ranged') A.g.combat.gunSlot = 'ranged'; };
+  /** foes [kind, metres ahead, metres to the side, level] around the drifter at the range */
+  const foes = (A, list, aggro = true) => list.map(([k, ahead, side, lv]) => A.spawn(k, RX - ahead, RZ + side, { level: lv ?? 16, aggro }));
+  const W = 'The Lazy K range on the East Mesa; the late save at level 16, the drifter made invulnerable';
+  /** a melee weapon's skill against two outlaws */
+  const melee = (id, title, weapon, skill, wait, what, why) => C(id, title, {
+    what, why, where: `${W}; two level 16 Tin Hands spawned 3 m ahead.`,
+    async setup(M, A) {
+      await arena(M, A); arm(A, weapon, 'melee'); A.g.combat.setStance('melee');
+      foes(A, [['tin_cutthroat', 3, -0.8], ['tin_bruiser', 3.4, 1.2]]); await M.secs(0.5);
+      A.tap(skill); await M.secs(wait);
+    } });
+  /** a gun's shot or skill at an outlaw, first person */
+  const gun = (id, title, weapon, act, wait, what, why) => C(id, title, {
+    what, why, where: `${W}; a level 16 Tin Hand spawned 9 m ahead.`,
+    async setup(M, A) {
+      await arena(M, A, { pitch: -0.03 }); arm(A, weapon, 'ranged');
+      foes(A, [['tin_gunhand', 9, 0.5]]); A.g.combat.setStance('gun'); await M.secs(0.7);
+      await act(M, A); await M.secs(wait);
+    } });
+  /** enemies of a kind walking in on the drifter at the range */
+  const pack = (id, title, list, what, why, o = {}) => C(id, title, {
+    what, why, where: o.where ?? `${W}; spawned ${o.dist ?? '6-9'} m ahead at level ${list[0][3] ?? 16}.`,
+    async setup(M, A) {
+      if (o.at) { MS.late(A); A.god(); await MS.spot(M, A, o.at, o.look, { secs: 0.2, boom: o.boom ?? 5.5, pitch: o.pitch ?? -0.12, clip: true }); const p = A.g.player.pos, yaw = Math.atan2(o.look[0] - p.x, o.look[1] - p.z);
+        for (const [k, ahead, side, lv] of list) A.spawn(k, p.x + Math.sin(yaw) * ahead + Math.cos(yaw) * side, p.z + Math.cos(yaw) * ahead - Math.sin(yaw) * side, { level: lv ?? 16, aggro: o.aggro ?? true, y: o.at.length === 3 ? o.at[1] : undefined }); }
+      else { await arena(M, A, { boom: o.boom ?? 5.5, pitch: o.pitch ?? -0.12 }); foes(A, list, o.aggro ?? true); }
+      await M.secs(o.secs ?? 0.9);
+    } });
+  /** a boss in its own place, roused */
+  const boss = (id, title, kind, story, at, look, foe, what, why, o = {}) => C(id, title, {
+    what, why, shake: false,
+    where: o.where,
+    async setup(M, A) {
+      A.story(story[0], story[1], { take: true }); A.god();
+      await MS.spot(M, A, at, look, { secs: 0.2, boom: o.boom ?? 6.5, pitch: o.pitch ?? -0.05, clip: o.clip ?? true });
+      A.spawn(kind, foe[0], foe[foe.length - 1], { y: foe.length === 3 ? foe[1] : undefined, level: o.level ?? story[1] + 2, aggro: true });
+      await M.secs(o.secs ?? 1.6);
+    } });
+  return [
+    // ---------------------------------------------------------- weapons and their skills
+    melee('maul-quake', 'Quake Slam with the maul', 'maul_trestle', 'skill1', 0.55,
+      'The Trestle Breaker maul brought down in Quake Slam: the ground bursts round the drifter, two outlaws caught in it.', 'The maul\'s area skill (src/game/combat.ts, the maul skills).'),
+    melee('maul-spike', 'Spike Driver', 'maul_trestle', 'skill2', 0.45,
+      'Spike Driver: the maul swung low and hard into the nearer outlaw.', 'The maul\'s second skill.'),
+    melee('knife-lunge', 'A knife lunge', 'knife_last_rites', 'skill1', 0.3,
+      'Last Rites, the legendary knife, in a lunge at an outlaw.', 'The knife\'s gap-closer.'),
+    melee('sabre-whirl', 'The sabre\'s Whirl', 'sabre_lightning', 'skill1', 0.4,
+      'The Lightning Brigade sabre in a whirl among the outlaws. Weak: the blade\'s arc does not read in a still.', 'The sabre\'s spin.'),
+    melee('pick-cave-in', 'Cave-In with the pick', 'pick_silvertooth', 'skill2', 0.6,
+      'Silvertooth, a miner\'s pick, driven down in Cave-In: rock bursts up under the outlaws.', 'The pick\'s slam.'),
+    melee('hatchet-flurry', 'Kindling with the hatchets', 'hatchet_gallows', 'skill2', 0.45,
+      'The Gallows Hatchet in Kindling, a flurry of chops.', 'The hatchet\'s flurry.'),
+    gun('revolvers-fan', 'Fanning the hammer', 'rev_ash_and_ember', async (M, A) => { A.tap('skill1'); }, 0.35,
+      'Ash and Ember, the legendary revolvers, in first person fanning the hammer at an outlaw.', 'Guns go first person; Fan the Hammer empties the pair (src/game/combat.ts).'),
+    gun('lever-rifle', 'A lever-action rifle', 'lever_queensbane', async (M, A) => { A.hold('aim', true); await M.secs(0.4); A.tap('attack'); }, 0.15,
+      'Queensbane, the legendary lever-action, aimed down the sights and fired.', 'Aiming and the rifle.'),
+    gun('coach-gun', 'Both barrels', 'coach_boiler_double', async (M, A) => { A.tap('skill1'); }, 0.2,
+      'Crowe\'s Boiler Double, a coach gun, letting go both barrels.', 'The coach gun\'s skill.'),
+    gun('buffalo-rifle', 'Aiming the buffalo rifle', 'buffalo_thunderclap', async (M, A) => { A.hold('aim', true); }, 0.8,
+      'Thunderclap, the buffalo rifle, aimed down its sights at an outlaw.', 'The long gun, aimed.'),
+    C('dynamite', 'A stick of dynamite', {
+      what: 'A thrown stick of Ma\'s Wedding Powder going off among three outlaws.', why: 'Dynamite, the throwable (src/game/combat.ts).',
+      where: `${W}; three level 16 Tin Hands spawned 8-10 m ahead.`,
+      async setup(M, A) { await arena(M, A, { boom: 6, pitch: -0.2 }); foes(A, [['tin_cutthroat', 9, -1], ['tin_bruiser', 10, 1.5], ['tin_gunhand', 8.5, 2.5]], false); await M.secs(0.4); A.tap('dynamite'); await M.secs(1.7); } }),
+    C('dodge', 'A dodge roll', {
+      what: 'The drifter rolling clear as an outlaw swings.', why: 'The dodge (src/game/player.ts).',
+      where: `${W}; a level 16 Tin Hand bruiser 2 m ahead.`,
+      async setup(M, A) { await arena(M, A); foes(A, [['tin_bruiser', 2.2, 0]]); await M.secs(0.6); A.stick({ x: 1, y: 0 }); A.tap('dodge'); await M.secs(0.22); A.stick(null); } }),
+    // ---------------------------------------------------------- enemies
+    pack('coyotes', 'Coyotes and a rattler', [['coyote', 6, -1.5, 3], ['coyote', 7.5, 1.5, 3], ['rattler', 4, 0.5, 3]],
+      'A pair of coyotes and a rattlesnake: the first things that bite on the mesa.', 'The level 1-3 animals (src/game/data/enemies.ts).'),
+    pack('rustlers', 'Rustlers', [['rustler', 6, -1.2, 5], ['rustler_gun', 8, 1.5, 5]],
+      'Rustlers, one with a knife and one with a pistol, coming in.', 'The first outlaws, on the stage road and the range.'),
+    pack('tin-hand', 'The Tin Hand gang', [['tin_rifleman', 8, -2.5], ['tin_dynamiter', 7, 2.5], ['tin_shotgunner', 5.5, 0.5], ['tin_lookout', 9, 0]],
+      'Tin Hand outlaws in hammered tin plate: rifleman, dynamiter, shotgunner and lookout.', 'The main enemy of the zone and its camps.'),
+    pack('tin-rider', 'A Tin Hand rider', [['tin_rider', 9, 0]],
+      'A Tin Hand outlaw on horseback, riding in.', 'Riders patrol the canyon floor.', { secs: 1.1 }),
+    pack('beasts', 'A cougar and a scorpion', [['cougar', 6, -1, 8], ['scorpion', 4.5, 1.2, 8]],
+      'A cougar and a giant scorpion from the draw.', 'The level 7-9 beasts.'),
+    pack('grave-robbers', 'Grave robbers', [['grave_robber', 6, -1, 5], ['grave_robber', 7, 1.4, 5]],
+      'Grave robbers with their shovels.', 'Boot Hill\'s enemies.'),
+    pack('wyrms', 'Dust wyrms', [['dust_wyrm', 8, -1.5], ['canyon_wyrm', 7, 2]],
+      'Burrowing wyrms breaking up out of the sand.', 'The wyrms that rise as Crowe digs (src/game/mobs/brains.ts).', { secs: 3.4 }),
+    pack('acolytes', 'The Deacon\'s acolytes', [['acolyte', 6, -1.2, 8], ['acolyte', 7, 1.2, 8]],
+      'Hooded acolytes with their hatchets in the mission courtyard.', 'The Deacon\'s flock, only in the mission.',
+      { at: [92, 337, 243], look: [92, 225], where: 'The mission on top of Mission Butte; two level 8 acolytes spawned 6-7 m ahead; the late save, the drifter invulnerable.' }),
+    pack('mine-crew', 'Claim jumpers and a blast sapper', [['claim_jumper', 6, -1.2, 14], ['blast_sapper', 7, 1.3, 14], ['cave_bat', 5, 0, 14]],
+      'Claim jumpers, a blast sapper and a cave bat in the lantern light.', 'The upper mines\' enemies.',
+      { at: [150, 120, 60], look: [132, 52], where: 'The Hollow; level 14 enemies spawned 5-7 m ahead; the late save, the drifter invulnerable.' }),
+    pack('tinplate-guards', 'Tinplate guards', [['tinplate_guard', 6, -1.2, 17], ['tinplate_marksman', 8, 1.4, 17]],
+      'Crowe\'s tinplate guards in heavy plate at Underhalt.', 'The level 16-18 guards.',
+      { at: [330, 20, 470], look: [330, 448], where: 'Underhalt; two level 17 guards spawned 6-8 m ahead; the late save, the drifter invulnerable.' }),
+    pack('deep-wyrms', 'The deep\'s crawlers', [['deep_crawler', 6, -1.2, 17], ['silverback_wyrm', 9, 1.5, 17]],
+      'A deep crawler and a silverback wyrm in the Deep Workings.', 'The last mine\'s beasts.',
+      { at: [366, 160, 434], look: [380, 416], secs: 3.4, where: 'The Deep Workings; level 17 beasts spawned 6-9 m ahead; the late save, the drifter invulnerable.' }),
+    // ---------------------------------------------------------- elites
+    pack('elite-lariat-lou', 'Lariat Lou', [['elite_lariat_lou', 5, 0, 12]],
+      'Lariat Lou, an elite outlaw of the Sorrow, coming in with her rope.', 'Elites are named and tougher, with their own loot.', { secs: 1.0, dist: '5' }),
+    pack('elite-whitlocks', 'The Whitlock brothers', [['elite_whitlock_cain', 6, -1.2, 9], ['elite_whitlock_abel', 6.5, 1.2, 9]],
+      'Cain and Abel Whitlock, a pair of elite brothers who fight together.', 'The gulch\'s elite pair.', { dist: '6' }),
+    pack('elite-iron-voss', 'Iron Voss', [['elite_iron_voss', 6, 0, 17]],
+      'Iron Voss in tin armour, an elite of Underhalt.', 'The elite guarding the station.', { dist: '6' }),
+    // ---------------------------------------------------------- bosses
+    boss('boss-deacon', 'The Deacon', 'boss_deacon', ['mq05', 8], [92, 337, 236], [93, 225], [93, 337, 229],
+      'The Deacon, Silas Mourn, in his red coat among the mission ruins with his twin revolvers, barking "Kneel, sinner, and be counted"; the boss bar across the top.', 'The first dungeon\'s boss.',
+      { boom: 7, pitch: -0.08, secs: 1.4, where: 'The mission on Mission Butte; the save at "The Brass Bell" (level 8), the Deacon spawned 7 m ahead at level 10 and roused; the drifter invulnerable.' }),
+    boss('boss-ma-hobb', 'Black-Powder Ma Hobb', 'boss_ma_hobb', ['mq09', 12], [84.6, 18.3, 342], [84.6, 330], [82.4, 18.3, 336.5],
+      'Black-Powder Ma Hobb by her powder kegs on the river landing, Wen Li caged behind her.', 'The Hanging Houses\' boss.',
+      { boom: 7, pitch: -0.1, secs: 1.4, where: 'Hanging Houses Landing; the save at "The Hanging Houses" (level 12), Ma Hobb spawned 7 m ahead at level 14 and roused; the drifter invulnerable.' }),
+    boss('boss-crowe', 'Tinplate Crowe', 'boss_crowe', ['mq12', 16], [395.5, 7.2, 402.5], [394, 422], [394.5, 7, 411.5],
+      'Tinplate Crowe in steam-driven tin armour among the crystals of the Mother Lode. Weak: the cavern is dark and Crowe reads as a silhouette.', 'The last dungeon\'s boss, with maul and coach gun.',
+      { where: 'The Mother Lode; the late save (level 16), Crowe spawned 9 m ahead at level 18 and roused; the drifter invulnerable.' }),
+    C('boss-bess', 'Boiler Bess on the train', {
+      what: 'Boiler Bess Maddox on the tender of her runaway train, "You ain\'t touchin\' my footplate!", a Tin Hand shotgunner beside her; the boss bar across the top.',
+      why: 'The train fight (src/game/trainfight.ts): Bess and her crew ride the cars.',
+      where: 'The railroad in the canyon, on a boxcar roof of the moving train; the save at "Running the Gauntlet" (level 11); the drifter invulnerable.',
+      async setup(M, A) { A.story('mq08', 11, { take: true }); A.god(); A.trainAt(60); await M.frames(3); await A.onRoof(M, 2, 2, 0); const v = A.g.train.vehicles[2]; M.cam({ yaw: v.yaw, pitch: -0.12, boom: 6, clip: true }); await M.secs(1.5); } }),
+    C('boss-silver-queen', 'The Silver Queen', {
+      what: 'The Silver Queen, a great silver serpent, pacing the train beside the line; the boss bar across the top.',
+      why: 'The finale (src/game/queen.ts): she hunts the train from the ground beside it.',
+      where: 'Riding the coach roof of the moving train; the save at "The Silver Queen" (level 20) with the points thrown; the drifter invulnerable.',
+      async setup(M, A) {
+        A.story('mq13', 20, { take: true }); const Q = A.g.rpg.quests; Q.advance('mq13'); Q.advance('mq13'); A.god();
+        A.trainAt(60); await M.frames(3); await A.onRoof(M, 3, 0, 0); await M.secs(2.5);
+        const q = A.g.queen.mob, p = A.g.player.pos; const yaw = q ? Math.atan2(q.wpos.x - p.x, q.wpos.z - p.z) : A.g.train.vehicles[3].yaw;
+        M.cam({ yaw, pitch: 0.05, boom: 7, clip: true }); await M.secs(0.5);
+      } }),
+  ];
+}
 
 /** the HUD section: every context and panel, p / l / d unless an item says otherwise */
 function HUD() {
