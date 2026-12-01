@@ -197,7 +197,7 @@ export class Flyer extends Base {
   private bat(m: MeshBuilder, col: Col, eyes: Col | null): BoneDef[] {
     const dark = shade(col, 0.5);
     // the membrane is thin skin: it takes the light warmer and paler than the fur
-    const web = mixCol(col, 0x9a4a3a, 0.5);
+    const web = mixCol(col, 0x70504a, 0.5);
     const webLo = shade(web, 0.72);
     const ear: Col = mixCol(col, 0xc88a78, 0.55);
     zloft(

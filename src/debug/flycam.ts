@@ -202,7 +202,7 @@ async function boot() {
       h.root.position.y -= STEED.seatDrop * steed.root.scale.x;
       h.root.rotation.y = steed.root.rotation.y;
       anim.post = riderPost(steed.speed, (steed.stride - 0.22) * Math.PI * 2);
-      anim.forward = forwardSeat(steed.speed) * (1 - steed.brake);
+      anim.forward = forwardSeat(steed.speed) * (1 - steed.sliding) - 0.7 * steed.sliding + 0.7 * steed.rearing;
       anim.reinGive = steed.reinGive;
       anim.reins = 1;
       anim.update(dt);

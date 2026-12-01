@@ -624,7 +624,8 @@ export class HumanAnim {
   /** How fast the body is turning, rad/s (smoothed): cloth swings wide of a turn. */
   private yawRate = 0;
   private lastYaw = NaN;
-  private hitSide = false;
+  // (which side the first one comes from is the body's own, so a crowd hit together does not flinch as one)
+  private hitSide = Math.random() < 0.5;
   /** Change of speed, m/s² (smoothed): the body leans into a start and back against a stop. */
   private accel = 0;
   private lastSpeed = 0;
@@ -1040,8 +1041,8 @@ export class HumanAnim {
     const tumble = this.tumble;
     if (!flipping && wasTumbling > 0.6 && this.tumbleKick) {
       this.tumbleKick = false;
-      for (const s of this.tails) s.kick(9, 0);
-      this.scarf.kick(7, 0);
+      for (const s of this.tails) s.kick(5, 0);
+      this.scarf.kick(4.5, 0);
     }
     if (flipping) this.tumbleKick = true;
     if (parts.tails) {

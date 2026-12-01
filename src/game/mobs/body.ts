@@ -359,7 +359,7 @@ export class RiderBody implements Body {
     a.reins = riding ? 1 : 0;
     a.reinGive = horse.reinGive;
     a.post = riding ? riderPost(horse.speed, (horse.stride - 0.22) * Math.PI * 2) : 0;
-    a.forward = riding ? forwardSeat(horse.speed) : 0;
+    a.forward = riding ? forwardSeat(horse.speed) + 0.7 * horse.rearing : 0;
     a.bank = riding ? THREE.MathUtils.clamp(-horse.turn * horse.speed * 0.012, -0.3, 0.3) : 0;
     this.man.update(dt);
     if (riding) horse.reinTo(this.man.human.rig.bones[B.handL]!, this.man.root, a.reinHold);

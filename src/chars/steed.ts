@@ -1091,6 +1091,11 @@ export class Steed extends Base {
     this.st.set(v, this.speed);
   }
 
+  /** 0 running free .. 1 sat back on her hocks in a slide. */
+  get sliding(): number {
+    return this.brakeK;
+  }
+
   /** 0 on all fours .. 1 standing on her hind legs. */
   get rearing(): number {
     return this.rearK;
@@ -1202,10 +1207,10 @@ export class Steed extends Base {
     const restSide = this.restSide || 1;
 
     const lean = THREE.MathUtils.clamp(-this.turn * 0.07 * smooth(2, 12, sp), -0.28, 0.28);
-    R[S.body * 3] = pitch - gather * 0.035 - bk * 0.17 + this.flinchX * 0.4;
+    R[S.body * 3] = pitch - gather * 0.035 - bk * 0.26 + this.flinchX * 0.4;
     R[S.body * 3 + 2] = lean + sway + restSide * rest * 0.03 + this.flinchX * 0.3;
-    O[S.body * 3 + 1] = bob + sag + Math.sin(t * 1.7) * 0.004 * idle - rest * 0.012 - bk * 0.06;
-    O[S.body * 3 + 2] = -bk * 0.05;
+    O[S.body * 3 + 1] = bob + sag + Math.sin(t * 1.7) * 0.004 * idle - rest * 0.012 - bk * 0.1;
+    O[S.body * 3 + 2] = -bk * 0.09;
     R[S.chest * 3] = gather * 0.07 - pitch * 0.2;
     R[S.chest * 3 + 1] = THREE.MathUtils.clamp(this.turn * 0.1, -0.24, 0.24);
     R[S.chest * 3 + 2] = -sway * 1.6;
@@ -1307,7 +1312,7 @@ export class Steed extends Base {
       }
       if (bk > 0.001) {
         // sliding: hind feet under her, forefeet braced out in front
-        const sz = fet[2] + (fore ? 0.2 + 0.03 * Math.sin(this.t * 31 + i * 2) : 0.24);
+        const sz = fet[2] + (fore ? 0.3 + 0.03 * Math.sin(this.t * 31 + i * 2) : 0.36 + (left ? 0.05 : -0.03));
         tz = lerp(tz, sz, bk);
         ty = lerp(ty, fet[1], bk);
         curl *= 1 - bk;

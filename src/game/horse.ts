@@ -463,7 +463,8 @@ export class Horse implements System {
     a.reinGive = this.body.reinGive;
     // up with the bounce of the trot, down on the next beat
     a.post = riderPost(this.body.speed, (this.body.stride - 0.22) * Math.PI * 2);
-    a.forward = forwardSeat(this.body.speed) * (1 - this.body.brake);
+    // (back against the reins when she slides, into her neck when she goes up)
+    a.forward = lerp(forwardSeat(this.body.speed), -0.7, this.body.sliding) + this.body.rearing * 0.7;
     // the player's own update eases bank toward zero before it is drawn; aim a little high
     a.bank = clamp(-this.yawRate * this.speed * 0.012, -0.3, 0.3) / 0.87;
     if (!a.isPlaying('ride')) a.play('ride', { exclusive: false });
