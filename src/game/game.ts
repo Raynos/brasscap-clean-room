@@ -26,6 +26,7 @@ import { Carts } from './carts';
 import { Duels } from './duels';
 import { Ladders } from './ladders';
 import { Lariat } from './lariat';
+import { Eye } from './eye';
 import { FightCam } from './fightcam';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
@@ -215,6 +216,7 @@ export class Game {
     g.systems.push(g.horse);
     g.fightCam = new FightCam(g);
     g.systems.push(g.fightCam);
+    g.systems.push(new Eye(g));
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);
@@ -222,7 +224,7 @@ export class Game {
     bus.on('player:roll', () => g.vfx.dust(feet.copy(g.player.pos), 1.6));
     bus.on('player:jump', () => g.vfx.dust(feet.copy(g.player.pos), 0.6));
     bus.on('player:levelup', ({ level }) => {
-      g.hud.showBanner(`Level ${level}`, 'You feel the mesa give a little');
+      g.hud.showBanner(`Level ${level}`, 'You feel the mesa give a little', true);
       g.vfx.glitter(g.player.center(feet), 50);
       g.vfx.ring(g.player.pos, 0.3, 5, 0.7, [6, 4.4, 1.6]);
       g.slow(0.4, 0.35);
