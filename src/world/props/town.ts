@@ -467,8 +467,9 @@ export function fence(m: MeshBuilder, x0: number, z0: number, x1: number, z1: nu
   }
 }
 
-export function waterTower(d: Dresser, x: number, z: number): void {
-  d.place(x, z, 0.3, (m) => {
+/** `yaw` turns the lettered side (local +z); the name is on the back as well. */
+export function waterTower(d: Dresser, x: number, z: number, yaw = 0.3): void {
+  d.place(x, z, yaw, (m) => {
     const H = 7.5;
     for (const [sx, sz] of [
       [-1, -1],
@@ -508,10 +509,16 @@ export function waterTower(d: Dresser, x: number, z: number): void {
     m.cyl(0, H + 2.4, H + 2.5, 0, 1.79, 1.79, 12, IRON, 0.5);
     m.cyl(0, H + 3.3, H + 4.5, 0, 1.95, 0.1, 12, SHINGLE, 0);
     m.rod([1.2, H + 1.2, 0.9], [2.6, H - 0.6, 1.9], 0.07, 0.06, 4, IRON, 0.4); // spout
-    d.sign(m, 'Brasscap', 0, H + 1.75, 1.78, 3.0, 0.75, { bg: '#7a4a2a' });
+    // the name, lettered big on a board bolted across the staves, both ways the road runs
+    for (const s of [1, -1]) {
+      m.push().rotate(0, s > 0 ? 0 : Math.PI, 0);
+      m.box(0, H + 1.72, 1.74, 3.5, 1.16, 0.08, 0x3a2418, 0);
+      d.sign(m, 'Brasscap', 0, H + 1.72, 1.79, 3.4, 1.06, { bg: '#7a2a1c', ink: '#f3e2b5', border: '#e9d3a0' });
+      m.pop();
+    }
   });
   const y = d.ground.heightAt(x, z);
-  d.solid(x, z, 0.3, y, 0, 4, 0, 1.9, 6, 1.9);
+  d.solid(x, z, yaw, y, 0, 4, 0, 1.9, 6, 1.9);
 }
 
 export function windmill(d: Dresser, x: number, z: number): void {

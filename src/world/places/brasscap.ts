@@ -53,13 +53,24 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     [264, 104, N, WOOD.grey, 16],
     [256, 124, W, WOOD.raw, 17],
     [208, 132, S, WOOD.tan, 18],
-    [246, 36, S, WOOD.grey, 19],
   ];
   for (const [x, z, yaw, col, seed] of shacks) {
     building(d, x, z, yaw, { w: 6 + (seed % 3), d: 6, h: 3.1, wall: col, trim: WOOD.dark, door: 'single', windows: 1, lit: seed % 2 ? 1 : 2, deck: 1.6, chimney: true, roof: seed % 3 === 0 ? 0x7f8388 : undefined, seed });
     keep.push({ x, z, r: 9 });
   }
-  waterTower(d, 240, 41);
+  // the first house a traveller comes to: the stage office, its front and its lamp turned up the road to meet him
+  const STAGE = Math.atan2(250 - 248.5, 8 - 37.5);
+  building(d, 248.5, 37.5, STAGE, { w: 7, d: 6, h: 3.2, wall: WOOD.ochre, trim: WOOD.dark, front: 1.5, frontStyle: 'square', door: 'single', windows: 2, lit: 2, sign: 'Overland Stage', signSub: 'Fort Mercy · Mail · Express', signBg: '#2c2420', deck: 1.6, chimney: true, seed: 19 });
+  keep.push({ x: 248.5, z: 37.5, r: 9 });
+  d.place(248.5, 37.5, STAGE, (m) => {
+    // trunks off the last coach, a mail sack, the bench the driver waits on
+    crate(m, -2.6, 4.2, 0, 0.8, 0.3, WOOD.dark);
+    crate(m, -2.5, 4.1, 0.8, 0.55, -0.2, WOOD.red);
+    barrel(m, 3.0, 4.3);
+    bench(m, 2.2, 3.5, Math.PI, 0.34);
+  });
+  // the tank is lettered toward the stage road in, and back down the street
+  waterTower(d, 240, 41, Math.atan2(250 - 240, 8 - 41));
   keep.push({ x: 240, z: 41, r: 5 });
 
   // ------------------------------------------------ the street

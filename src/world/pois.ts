@@ -29,11 +29,14 @@ export interface Poi {
   known?: boolean;
   /** A hitching post: fast travel once discovered. */
   travel?: boolean;
+  /** Which way a traveller set down here faces (radians, 0 = south), where the first look matters. */
+  yaw?: number;
 }
 
 export const POIS: Poi[] = [
   // ---- North Mesa
-  { id: 'north_trailhead', name: 'North Trailhead', kind: 'trailhead', region: 'stage_road', x: 250, z: 8, known: true },
+  // (a new game opens here: he faces down the stage road, the tank and Main Street ahead of him)
+  { id: 'north_trailhead', name: 'North Trailhead', kind: 'trailhead', region: 'stage_road', x: 250, z: 8, known: true, yaw: -0.37 },
   { id: 'brasscap', name: 'Brasscap', kind: 'town', region: 'brasscap', x: 228, z: 84, known: true, travel: true },
   { id: 'sheriff_office', name: "Sheriff's Office", kind: 'shop', region: 'brasscap', x: 214, z: 62 },
   { id: 'bounty_board', name: 'Bounty Board', kind: 'shop', region: 'brasscap', x: 219, z: 66 },
