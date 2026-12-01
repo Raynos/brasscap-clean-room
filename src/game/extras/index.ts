@@ -53,7 +53,8 @@ export class Extras implements System {
     this.containers = new Containers(g);
     this.happenings = new Happenings(g, this.hud);
     this.activities = new Activities(g, this.hud);
-    this.happenings.busy = () => !!this.activities.run;
+    // nothing new comes up over a race, or over a boss: the Queen's hunt and a boss's fight have the stage
+    this.happenings.busy = () => !!this.activities.run || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
     this.activities.busy = () => !!this.happenings.run;
   }
 
