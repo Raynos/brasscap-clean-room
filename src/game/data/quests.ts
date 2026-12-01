@@ -1213,7 +1213,7 @@ const BOUNTIES: QuestDef[] = [
     text: 'Bring down the Deacon at the Mission',
   }),
   bounty({
-    id: 'bounty_one_eyed_ezra', name: 'One-Eyed Ezra', level: 10, requires: ['mq07'], target: 'elite_one_eyed_ezra', where: 'draw_head', money: 90,
+    id: 'bounty_one_eyed_ezra', name: 'One-Eyed Ezra', level: 10, requires: ['mq07'], target: 'elite_one_eyed_ezra', where: 'draw_bridge', money: 90,
     poster: 'WANTED: ONE-EYED EZRA, Tin Hand rifleman. Has shot four stage drivers in Stagecoach Draw from out of sight. $90.',
     text: 'Bring down One-Eyed Ezra in Stagecoach Draw',
   }),
