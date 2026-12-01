@@ -15,6 +15,7 @@ import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
+import { kitIds, progress, wellGeared } from './data/kit';
 import { SPAWNS } from './data/spawns';
 import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
@@ -161,17 +162,19 @@ export class Game {
     g.player.teleport(sx, sy, sz, yaw);
     g.cam.yaw = yaw;
 
-    // ---- cheats for testing: ?lvl=8&gear=1
+    // ---- cheats for testing: ?lvl=8&gear (the kit a well-geared drifter has at that level, data/kit.ts) or ?gear=id,id
     if (q.has('lvl')) g.state.save.level = Math.max(1, Math.min(20, Number(q.get('lvl'))));
     if (q.has('gear')) {
-      const kit = (q.get('gear') || 'knife_bowie,rev_navy,lever_brass,dyn_blasting').split(',');
+      const level = g.state.save.level;
+      const named = q.get('gear');
+      const kit = named && named !== '1' ? named.split(',') : kitIds(wellGeared(level));
       for (const id of kit) {
         g.state.giveItem(id, 1);
         g.state.equip(id);
       }
       g.state.giveItem('dynamite_stick', 12);
       g.state.giveItem('tonic_small', 5);
-      g.state.addMoney(250);
+      g.state.addMoney(Math.max(250, Math.round(progress().money[level] ?? 0)));
     }
     if (q.has('lvl') || q.has('gear')) g.state.revive(1);
 
