@@ -355,14 +355,18 @@ export class Train implements System {
   }
 
   /**
-   * Is this a slip over the side of a moving car, not a way off it? Walking and
-   * swinging stay aboard; a jump, a roll, the car's ends and a slow train do not.
+   * Is this a slip over the side of a moving car, not a way off it? Walking,
+   * swinging and rolling stay aboard (a roll is how a blow is dodged up here, and
+   * a roof is narrower than a roll is long); a jump does not, nor a train standing
+   * where there is ground beside it.
    */
   private railed(v: Vehicle): 'side' | 'end' | null {
     const pl = this.g.player;
     // (boots may still be on the lip with the body already over the side: grounded says nothing here)
-    if (this.speed < 3 || this.driving || pl.ghost || pl.vel.y > 0.5 || this.safeOn !== v) return null;
-    if (pl.mode !== 'move' && pl.mode !== 'action') return null;
+    if (this.driving || pl.ghost || pl.vel.y > 0.5 || this.safeOn !== v) return null;
+    // a standing train is stepped off freely, unless it stands on a trestle with nothing to step onto
+    if (this.speed < 3 && this.g.terrain.heightAt(pl.pos.x, pl.pos.z) > v.pos.y - 5) return null;
+    if (pl.mode !== 'move' && pl.mode !== 'action' && pl.mode !== 'roll') return null;
     this.toLocal(v, pl.pos, _v);
     if (_v.y < this.safe.y - 0.6) return null;
     // a lower deck of the same car under them is a step down, and theirs to take
@@ -578,7 +582,7 @@ export class Train implements System {
       // (a hop leaves the car: nothing is underfoot until it lands)
       if (this.hopT <= 0 && this.hopAcross(on)) on = null;
     } else if (this.riding && (how = this.railed(this.riding))) {
-      // walked or was knocked over the side at speed: the roof keeps its rider (a jump or a roll still leaves).
+      // walked, rolled or was knocked over the side at speed: the roof keeps its rider (a jump still leaves).
       // Held to the edge, not stopped: they still go along it.
       on = this.riding;
       // (at an end with a stride on, the gap is taken after all)
