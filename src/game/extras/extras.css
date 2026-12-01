@@ -208,9 +208,10 @@
 }
 #ui.landscape .coach {
   top: auto;
-  left: 50%;
-  bottom: calc(18px + var(--sb, 0px));
-  max-width: 44%;
+  /* the strip between the stick and the buttons, clear of the tonic and the reticle */
+  left: 46%;
+  bottom: calc(14px + var(--sb, 0px));
+  max-width: 30%;
   transform: translate(-50%, 6px);
   text-align: center;
 }
