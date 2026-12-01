@@ -607,9 +607,24 @@ export class Mob implements MobView {
       nx += vx * dt;
       nz += vz * dt;
     }
-    const gy = ph.groundY(nx, this.pos.y + 1.3, nz, 12);
+    let gy = ph.groundY(nx, this.pos.y + 1.3, nz, 12);
     // (a burrower goes under walls, so nothing stops it at the knee: a floor or a
-    // footing in its way is a step up it cannot take, or it surfaces on a roof)
+    // footing in its way is a step up it cannot take, or it surfaces on a roof.
+    // It goes round instead, to the side it favours, and changes its mind if that side is shut.)
+    if (this.burrowed && gy > this.pos.y + 0.45 && sp > 0.01) {
+      for (let k = 0; k < 2; k++) {
+        const px = this.pos.x - (vz / sp) * this.skirt * sp * dt;
+        const pz = this.pos.z + (vx / sp) * this.skirt * sp * dt;
+        const g2 = ph.groundY(px, this.pos.y + 1.3, pz, 12);
+        if (g2 > -Infinity && g2 <= this.pos.y + 0.45 && g2 >= this.pos.y - 2.6) {
+          nx = px;
+          nz = pz;
+          gy = g2;
+          break;
+        }
+        this.skirt = -this.skirt;
+      }
+    }
     if (gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45)) {
       // a drop: stay put
       this.blocked = true;
@@ -622,6 +637,9 @@ export class Mob implements MobView {
     this.pos.z = nz;
     this.settle(gy, dt);
   }
+
+  /** Which way round an obstacle a burrower goes. */
+  private skirt = 1;
 
   private settle(gy: number, dt: number): void {
     if (this.pos.y > gy + 0.02) {

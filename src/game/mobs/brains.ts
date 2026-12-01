@@ -750,6 +750,13 @@ function wyrmKit(d: EnemyDef): WyrmKit {
   };
 }
 
+/**
+ * The wyrm that last began to erupt under the drifter, and when by its own
+ * clock (each mob keeps its own). The wall clock is only a stop against a
+ * wyrm that was put away mid-rise and so never ticks again.
+ */
+let erupter: { m: MobView; t: number; wall: number } | null = null;
+
 function wyrmFight(k: WyrmKit): Fight {
   return (m) => {
     const mem = m.mem;
@@ -764,8 +771,12 @@ function wyrmFight(k: WyrmKit): Fight {
         }
         m.moveTo(m.player.x, m.player.z, sp * 1.1, 0.5);
         mem.ut ??= rand(m, k.track[0], k.track[1]);
-        if (m.stateTime >= mem.ut && m.dist < 3.5 && !m.player.dead && m.time >= (mem.cd ?? 0) - 1) {
+        // (a pack comes up one after another: three at once under the same boots is no fight at all)
+        const wall = performance.now();
+        const held = !!erupter && erupter.m !== m && erupter.m.hpFrac > 0 && erupter.m.time < erupter.t + 1.1 && wall < erupter.wall + 3000;
+        if (m.stateTime >= mem.ut && m.dist < 3.5 && !m.player.dead && m.time >= (mem.cd ?? 0) - 1 && !held) {
           if (m.attack(k.erupt())) {
+            erupter = { m, t: m.time, wall };
             m.mem.cd = m.time + m.def.attackEvery * rand(m, 0.6, 0.9);
             m.setState('rise');
             return;
