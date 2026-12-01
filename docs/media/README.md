@@ -67,8 +67,8 @@ In all: 166 stills (zone 48, golden 19, HUD 48, combat 31, features
   never in shot), the lariat still (the rope does not read in a still;
   clips/ has it moving) and Old Thunder (his eruption throws the
   drifter off the High Rim, so the wyrm never read with his bar).
-- Weak captions: the sump and Underhalt zone stills, the knife lunge
-  and sabre whirl, Tinplate Crowe in the dark of the Mother Lode, the
+- Weak captions: the sump and Underhalt zone stills, the sabre
+  whirl, Tinplate Crowe in the dark of the Mother Lode, the
   stampede (its card is up but the herd is not yet in frame).
 - Features tried and dropped: the horse whistle (the mare never came
   into the frame in the stepped run) and the first-sight camera (it
