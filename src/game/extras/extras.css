@@ -235,5 +235,5 @@
 #ui.portrait:has(.bossbar.on) .coach {
   top: calc(152px + var(--st));
   /* down here the tracker has the right half of the row */
-  max-width: 48%;
+  max-width: 44%;
 }
