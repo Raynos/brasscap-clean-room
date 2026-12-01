@@ -608,7 +608,9 @@ export class Mob implements MobView {
       nz += vz * dt;
     }
     const gy = ph.groundY(nx, this.pos.y + 1.3, nz, 12);
-    if (gy === -Infinity || gy < this.pos.y - 2.6) {
+    // (a burrower goes under walls, so nothing stops it at the knee: a floor or a
+    // footing in its way is a step up it cannot take, or it surfaces on a roof)
+    if (gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45)) {
       // a drop: stay put
       this.blocked = true;
       this.vel.x = this.vel.z = 0;
