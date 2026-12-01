@@ -44,9 +44,7 @@ const GAPS: Readonly<Record<string, Gap>> = {
 };
 
 /** Recorded world scripts the quests fire that no system reads back yet. */
-const UNREAD_SCRIPTS: Readonly<Record<string, string>> = {
-  'pumps:running': 'mq11 onComplete: nothing reads it (the Sump does not drain); harmless for completion',
-};
+const UNREAD_SCRIPTS: Readonly<Record<string, string>> = {};
 
 // ------------------------------------------------------------------ the world, read as data and as source
 

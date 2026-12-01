@@ -125,7 +125,7 @@ export class Game {
     let sx = start?.x ?? 250;
     let sz = start?.z ?? 8;
     let sy = g.terrain.heightAt(sx, sz) + 0.5;
-    let yaw = 0;
+    let yaw = start?.yaw ?? 0;
     if (at) {
       const p = at.split(',').map(Number);
       sx = p[0]!;
@@ -295,7 +295,7 @@ export class Game {
       for (const s of this.systems) s.pre?.(dt);
       p.update(dt, this.cam.yaw);
       for (const s of this.systems) s.update(dt);
-      this.world.update(dt, this.gfx.camera.position);
+      this.world.update(dt, this.gfx.camera.position, !!this.state.getFlag('script:pumps:running'));
       this.physics.streamTerrain(p.pos);
       this.physics.step();
       this.cam.update(real, p);

@@ -52,6 +52,9 @@ export class Dresser {
   readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number }[] = [];
   /** Where flames burn (the effects system puts fire and smoke here). */
   readonly fires: THREE.Vector3[] = [];
+  /** Pieces that move after the build (water that drains, what floats on it), by name; filled by `finish`. */
+  readonly movers = new Map<string, THREE.Mesh>();
+  private moving = new Map<string, MeshBuilder>();
 
   constructor(
     readonly physics: Physics,
@@ -72,6 +75,16 @@ export class Dresser {
     if (!m) this.cells.set(key, (m = new MeshBuilder()));
     m.push().translate(x, y ?? this.ground.heightAt(x, z), z).rotate(0, yaw, 0);
     if (scale !== 1) m.scale(scale);
+    return m;
+  }
+
+  /**
+   * A builder of its own, in world space, for something that will move as one
+   * piece: it becomes one mesh, found again in `movers` under its name.
+   */
+  mover(name: string): MeshBuilder {
+    let m = this.moving.get(name);
+    if (!m) this.moving.set(name, (m = new MeshBuilder()));
     return m;
   }
 
@@ -239,6 +252,15 @@ export class Dresser {
       tris += m.idx.length / 3;
     }
     this.cells.clear();
+    for (const [name, m] of this.moving) {
+      if (m.count === 0) continue;
+      const mesh = new THREE.Mesh(m.geometry(), this.propMat);
+      mesh.name = name;
+      this.group.add(mesh);
+      this.movers.set(name, mesh);
+      tris += m.idx.length / 3;
+    }
+    this.moving.clear();
     for (const [, k] of this.kinds) {
       for (const [, cell] of k.cells) {
         const n = cell.m.length / 16;

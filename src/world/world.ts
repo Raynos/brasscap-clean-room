@@ -12,6 +12,7 @@ import { buildPerdition } from './places/perdition';
 import { buildRanches } from './places/ranches';
 import { buildHouses } from './places/houses';
 import { buildLariat } from './places/lariat';
+import { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from './places/mines-north';
 import { buildMission } from './places/mission';
 import { buildWorkings } from './places/workings';
 import { registerNature } from './props/nature';
@@ -25,7 +26,8 @@ export interface World {
   dresser: Dresser;
   rail: Railroad;
   group: THREE.Group;
-  update(dt: number, cam: THREE.Vector3): void;
+  /** `pumps`: the Consolidated's pumps are running, so the Sump stands dry. */
+  update(dt: number, cam: THREE.Vector3, pumps?: boolean): void;
 }
 
 export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: number) => void): World {
@@ -53,12 +55,30 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   group.add(buildRiver((x, z) => terrain.heightAt(x, z)));
   for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker });
   onProgress(1);
+  // the Sump: 0 = flooded, 1 = pumped dry. Unknown until the first frame says which, so a save loads with it already down.
+  let drained = -1;
+  let shown = -1;
   return {
     dresser: d,
     rail,
     group,
-    update(_dt, cam) {
+    update(dt, cam, pumps = false) {
       d.cull(cam);
+      const want = pumps ? 1 : 0;
+      if (drained < 0) drained = want;
+      else if (drained < want) drained = Math.min(want, drained + dt / SUMP_DRAIN_S);
+      else if (drained > want) drained = want;
+      if (drained !== shown) {
+        shown = drained;
+        // ease out: fast at first, the last inch takes its time
+        const fall = (1 - (1 - drained) * (1 - drained)) * SUMP_DROP;
+        for (const p of SUMP_MOVERS) {
+          const mesh = d.movers.get(p.name);
+          if (mesh) mesh.position.y = -Math.min(p.drop, fall);
+        }
+        const water = d.movers.get('sump_water');
+        if (water) water.visible = drained < 1;
+      }
     },
   };
 }

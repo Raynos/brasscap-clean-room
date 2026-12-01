@@ -219,15 +219,38 @@ function kinds(d: Dresser): void {
   d.kind(
     'mn_candles',
     (m) => {
-      m.cyl(0, 0, 0.025, 0, 0.3, 0.24, 6, 0xcfc3a4, 0.25);
+      // there are over a hundred of these in the Hollow: no faces nobody sees (the undersides, the insides),
+      // three-sided stubs, a flame that is one small point
+      const pool: V3[] = [];
+      for (let k = 0; k < 6; k++) pool.push([Math.sin((k / 6) * Math.PI * 2) * 0.3, 0.025, Math.cos((k / 6) * Math.PI * 2) * 0.24]);
+      m.poly(pool, 0xcfc3a4, 0.25);
       for (let i = 0; i < 5; i++) {
         const a = i * 2.4;
         const r = 0.05 + 0.045 * i;
         const x = Math.cos(a) * r;
         const z = Math.sin(a) * r * 0.8;
         const h = 0.07 + 0.22 * R(i + 1);
-        m.box(x, h / 2, z, 0.06, h, 0.06, shade(0xe0d6bc, 0.85 + 0.2 * R(i + 7)), 0.2);
-        m.box(x, h + 0.05, z, 0.04, 0.085, 0.04, CANDLE, 0);
+        const wax = shade(0xe0d6bc, 0.85 + 0.2 * R(i + 7));
+        m.loft(
+          [
+            { p: [x, 0.02, z], rx: 0.04, rz: 0.04, col: shade(wax, 0.85), gloss: 0.2 },
+            { p: [x, h, z], rx: 0.036, rz: 0.036, col: wax, gloss: 0.2 },
+          ],
+          3,
+          false,
+          true,
+          i * 0.3,
+        );
+        m.loft(
+          [
+            { p: [x, h, z], rx: 0.024, rz: 0.024, col: CANDLE, gloss: 0 },
+            { p: [x, h + 0.1, z], rx: 0.003, rz: 0.003, col: CANDLE, gloss: 0 },
+          ],
+          3,
+          false,
+          false,
+          i * 0.3 + 0.5,
+        );
       }
     },
     'none',
@@ -1768,12 +1791,33 @@ function rowboat(m: MeshBuilder, x: number, y: number, z: number, yaw: number): 
   m.pop();
 }
 
+/** How deep the water stands in the Sump before the pumps run. */
+const SUMP_WL = 0.5;
+/**
+ * The parts of the Sump that go down with the water once the pumps run, and
+ * how far each can fall before it grounds: the water itself goes under the
+ * floor, the boat settles on its keel, the flotsam lies where it is left.
+ */
+export const SUMP_MOVERS: { name: string; drop: number }[] = [
+  { name: 'sump_water', drop: SUMP_WL + 0.14 },
+  { name: 'sump_afloat', drop: SUMP_WL - 0.02 },
+  { name: 'sump_boat', drop: SUMP_WL - 0.17 },
+];
+/** How far the water falls in all, and how long the pumps take over it (seconds). */
+export const SUMP_DROP = SUMP_WL + 0.14;
+export const SUMP_DRAIN_S = 45;
+
 /** The Sump: the bottom of the mine, where the water stands. A landing, plank walks, the foot of the pump column, and what the dark has kept. */
 function sump(d: Dresser): void {
   const c = chamber('sump');
   const FY = c.floorY;
-  const WL = 0.5; // the water over the floor
+  const WL = SUMP_WL; // the water over the floor
   const DK = 0.78; // the decks
+  // what goes down when the pumps run (world x/z, y from the floor, like the stage)
+  const lift = (name: string): MeshBuilder => d.mover(name).push().translate(0, FY, 0);
+  const water = lift('sump_water');
+  const afloat = lift('sump_afloat');
+  const boat = lift('sump_boat');
   const roof = (x: number, z: number, cap = 16): number => Math.min((roofY(c, x, z) || FY + cap) - FY, cap);
   const WET: Col = 0x3a2c24;
   const timbers: [number, number, number, number][] = [
@@ -1791,7 +1835,29 @@ function sump(d: Dresser): void {
         const b = bowlY(c, x + 1, z + 1);
         if (Number.isNaN(b) || b - FY > 2.6) continue;
         const q = R(x * 3.7 + z * 9.1);
-        flat(m, [x, WL, z + 1], [x + 2, WL, z + 1], 1, 1, [0.02 + 0.004 * q, 0.03 + 0.005 * q, 0.046 + 0.007 * q]);
+        flat(water, [x, WL, z + 1], [x + 2, WL, z + 1], 1, 1, [0.02 + 0.004 * q, 0.03 + 0.005 * q, 0.046 + 0.007 * q]);
+        // the floor the water leaves: one sheet of grey silt (no seams: it is all one colour)
+        if (b - FY < 0.05) flat(m, [x, 0.035, z + 1], [x + 2, 0.035, z + 1], 1, 1, 0x3c322e);
+      }
+    }
+    // what stands in the lows after: black pools, a rim of slime round each
+    for (const [px, pz, pr, seed] of [
+      [163.6, 75.6, 1.5, 1],
+      [166.4, 79.3, 1.9, 2],
+      [161.9, 82.4, 1.3, 3],
+      [169.2, 83.3, 1.6, 4],
+      [172.6, 77.4, 1.4, 5],
+      [165.4, 85.6, 1.1, 6],
+    ] as [number, number, number, number][]) {
+      const N = 9;
+      const ring = (k: number, f: number, y: number): V3 => {
+        const a = (k / N) * Math.PI * 2;
+        const r = pr * f * (0.75 + 0.5 * R(seed * 7.7 + (k % N) * 3.1));
+        return [px + Math.cos(a) * r * 1.2, y, pz + Math.sin(a) * r * 0.85];
+      };
+      for (let k = 0; k < N; k++) {
+        m.poly([[px, 0.05, pz], ring(k + 1, 0.8, 0.05), ring(k, 0.8, 0.05)], [0.03, 0.04, 0.055], 0.7, undefined, true);
+        m.poly([ring(k, 0.8, 0.048), ring(k + 1, 0.8, 0.048), ring(k + 1, 1.15, 0.04), ring(k, 1.15, 0.04)], 0x2a2422, 0.3, undefined, true);
       }
     }
     for (let i = 0; i < 70; i++) {
@@ -1800,7 +1866,7 @@ function sump(d: Dresser): void {
       const len = 0.08 + 0.28 * R(i * 7.7);
       // warm near the two lanterns, cold elsewhere
       const warm = Math.hypot(x - 164, z - 74) < 3.6 || Math.hypot(x - 160, z - 71) < 3;
-      flat(m, [x - len, WL + 0.012, z], [x + len, WL + 0.012, z + (R(i) - 0.5) * 0.06], 0.012, 0.004, warm ? emit(0.9, 0.5, 0.16) : R(i * 9.1) < 0.2 ? [0.3, 0.4, 0.48] : [0.1, 0.14, 0.18]);
+      flat(water, [x - len, WL + 0.012, z], [x + len, WL + 0.012, z + (R(i) - 0.5) * 0.06], 0.012, 0.004, warm ? emit(0.9, 0.5, 0.16) : R(i * 9.1) < 0.2 ? [0.3, 0.4, 0.48] : [0.1, 0.14, 0.18]);
     }
     for (const [x, z, r] of [
       [161.2, 82.6, 0.5],
@@ -1813,7 +1879,7 @@ function sump(d: Dresser): void {
         for (let i = 0; i < 10; i++) {
           const a0 = (i / 10) * Math.PI * 2;
           const a1 = ((i + 0.8) / 10) * Math.PI * 2;
-          flat(m, [x + Math.cos(a0) * rr, WL + 0.012, z + Math.sin(a0) * rr], [x + Math.cos(a1) * rr, WL + 0.012, z + Math.sin(a1) * rr], 0.009, 0.009, [0.11, 0.15, 0.2]);
+          flat(water, [x + Math.cos(a0) * rr, WL + 0.012, z + Math.sin(a0) * rr], [x + Math.cos(a1) * rr, WL + 0.012, z + Math.sin(a1) * rr], 0.009, 0.009, [0.11, 0.15, 0.2]);
         }
       }
     }
@@ -1822,13 +1888,13 @@ function sump(d: Dresser): void {
       const x = 160.5 + 10 * R(i * 4.1 + 3);
       const z = 74.5 + 12 * R(i * 6.3 + 5);
       if (Math.hypot(x - 162, z - 76) < 1.6 || Math.hypot(x - 164, z - 78) < 1.6) continue;
-      m.push().translate(x, WL + 0.01, z).rotate(0, R(i) * 6, 0);
-      m.box(0, 0, 0, 0.8 + R(i * 3), 0.05, 0.2, shade(PLANK, 0.5 + 0.3 * R(i * 5)), 0);
-      m.pop();
+      afloat.push().translate(x, WL + 0.01, z).rotate(0, R(i) * 6, 0);
+      afloat.box(0, 0, 0, 0.8 + R(i * 3), 0.05, 0.2, shade(PLANK, 0.5 + 0.3 * R(i * 5)), 0);
+      afloat.pop();
     }
-    m.push().translate(170.6, WL - 0.12, 84.0).rotate(0.3, 0.5, 1.2);
-    barrel(m, 0, 0, -0.5, WOOD.dark);
-    m.pop();
+    afloat.push().translate(170.6, WL - 0.12, 84.0).rotate(0.3, 0.5, 1.2);
+    barrel(afloat, 0, 0, -0.5, WOOD.dark);
+    afloat.pop();
 
     // ---- the landing along the west side, where the winze comes in
     planks(m, 156.4, 160.4, 69.6, 79.2, DK, false, 31);
@@ -1841,7 +1907,7 @@ function sump(d: Dresser): void {
     m.box(160.42, 0.98, 73.65, 0.1, 0.16, 7.9, shade(TIM, 1.1), 0);
     // the lantern on the tall post
     m.box(160.1, 2.36, 73.0, 0.7, 0.07, 0.07, TIM_D, 0);
-    hang(d, m, 159.8, 2.05, 73.0, 16);
+    hang(d, m, 159.8, 2.05, 73.0, 21);
     // the crab winch they hauled the tubs with, its rope gone slack into the water
     m.push().translate(159.0, DK, 75.3).rotate(0, -0.2, 0);
     for (const sz of [-0.5, 0.5]) {
@@ -1856,7 +1922,7 @@ function sump(d: Dresser): void {
     m.rod([0, 0.9, 0.62], [0.2, 0.62, 0.62], 0.02, 0.02, 4, IRON, 0.4);
     m.rod([0.2, 0.62, 0.62], [0.2, 0.62, 0.86], 0.025, 0.025, 4, TIM, 0);
     m.pop();
-    sagLine(m, [159.15, DK + 0.9, 75.3], [160.8, WL - 0.05, 75.6], 0.3, 0.02, 0x8a7a5a, 0.5, false);
+    sagLine(m, [159.15, DK + 0.9, 75.3], [160.9, 0.03, 75.7], 0.3, 0.02, 0x8a7a5a, 0.5, false);
     // a grapnel and its line on the boards: someone has been dragging the bottom
     m.push().translate(159.7, DK + 0.05, 77.2).rotate(0, 0.9, Math.PI / 2);
     m.cyl(0, -0.3, 0.3, 0, 0.02, 0.02, 4, IRON, 0.4);
@@ -1899,11 +1965,12 @@ function sump(d: Dresser): void {
     m.rod([163.5, DK + 0.98, 71.62], [164.9, DK + 0.3, 71.5], 0.04, 0.04, 4, shade(TIM, 1.1), 0);
 
     // ---- the boat, made fast to the walk, a lantern on the thwart
-    rowboat(m, 164.2, WL, 73.95, 0.06);
-    m.box(163.85, WL + 0.56, 73.95, 0.12, 0.2, 0.12, FLAME, 0);
-    m.box(163.85, WL + 0.68, 73.95, 0.18, 0.04, 0.18, IRON, 0.4);
-    m.box(163.85, WL + 0.3, 73.95, 0.16, 0.2, 0.16, IRON, 0.4);
-    sagLine(m, [165.7, WL + 0.45, 73.9], [165.1, DK + 0.1, 72.85], 0.12, 0.016, 0x8a7a5a, 0.4, false);
+    rowboat(boat, 164.2, WL, 73.95, 0.06);
+    boat.box(163.85, WL + 0.56, 73.95, 0.12, 0.2, 0.12, FLAME, 0);
+    boat.box(163.85, WL + 0.68, 73.95, 0.18, 0.04, 0.18, IRON, 0.4);
+    boat.box(163.85, WL + 0.3, 73.95, 0.16, 0.2, 0.16, IRON, 0.4);
+    // the painter, made fast to the walk: slack enough for the fall of the water
+    sagLine(m, [165.75, WL + 0.3, 73.9], [165.1, DK + 0.1, 72.85], 0.2, 0.016, 0x8a7a5a, 0.4, false);
 
     // ---- the foot of the pump column on a bank of waste along the north side
     {
@@ -1917,11 +1984,37 @@ function sump(d: Dresser): void {
         const xb = X0 + ((X1 - X0) * (i + 1)) / N;
         const col = shade(BANK, 0.75 + 0.35 * R(i * 3.9));
         m.poly([[xa, 0.7, 66.6], [xa, 0.7, fz(i)], [xb, 0.7, fz(i + 1)], [xb, 0.7, 66.6]], col, 0, undefined, true);
-        m.poly([[xa, 0.7, fz(i)], [xa, WL - 0.2, fz(i) + 0.55], [xb, WL - 0.2, fz(i + 1) + 0.55], [xb, 0.7, fz(i + 1)]], shade(col, 0.7), 0, undefined, true);
+        // the skirt runs to the floor, so it stands right when the water is gone
+        m.poly([[xa, 0.7, fz(i)], [xa, -0.05, fz(i) + 0.9], [xb, -0.05, fz(i + 1) + 0.9], [xb, 0.7, fz(i + 1)]], shade(col, 0.7), 0, undefined, true);
       }
-      m.poly([[X1, 0.7, 66.6], [X1, 0.7, fz(N)], [X1 + 0.6, WL - 0.2, fz(N) + 0.3], [X1 + 0.6, WL - 0.2, 66.6]], shade(BANK, 0.6), 0, undefined, true);
+      m.poly([[X1, 0.7, 66.6], [X1, 0.7, fz(N)], [X1 + 0.9, -0.05, fz(N) + 0.3], [X1 + 0.9, -0.05, 66.6]], shade(BANK, 0.6), 0, undefined, true);
       rubble(m, 162.4, 0.35, 70.7, 1.2, 0.4, 0.5, 41, 6, BANK);
       rubble(m, 167.8, 0.35, 70.8, 1.6, 0.4, 0.5, 43, 7, BANK);
+      // the tail of the bank: a spit of waste just proud of the water, where what lives down here hauls out
+      {
+        const SX = 170.1;
+        const SZ = 73.3;
+        const M = 11;
+        const rim = (k: number, f: number, y: number): V3 => {
+          const a = (k / M) * Math.PI * 2;
+          const r = (3.3 + 0.7 * Math.sin(k * 2.3) + 0.4 * R(k * 5.1)) * f;
+          return [SX + Math.cos(a) * r * 1.05, y, SZ + Math.sin(a) * r * 0.95];
+        };
+        const TOP = WL + 0.1;
+        for (let k = 0; k < M; k++) {
+          const col = shade(BANK, 0.62 + 0.4 * R(k * 7.7));
+          m.poly([rim(k, 1, -0.05), rim(k + 1, 1, -0.05), rim(k + 1, 0.74, TOP - 0.04 * (k % 2)), rim(k, 0.74, TOP - 0.04 * ((k + 1) % 2))], shade(col, 0.72), 0, undefined, true);
+          m.poly([rim(k, 0.74, TOP - 0.04 * ((k + 1) % 2)), rim(k + 1, 0.74, TOP - 0.04 * (k % 2)), [SX, TOP + 0.06, SZ]], col, 0, undefined, true);
+        }
+        rubble(m, SX + 1.4, TOP - 0.12, SZ - 1.2, 1.0, 0.8, 0.4, 47, 5, BANK);
+        rubble(m, SX - 1.6, TOP - 0.14, SZ + 1.1, 0.9, 0.7, 0.35, 49, 4, BANK);
+        // slides in the muck where something long goes in and out
+        for (const [x0, z0, x1, z1] of [
+          [169.2, 74.6, 167.2, 76.2],
+          [171.3, 72.2, 173.3, 71.2],
+        ] as [number, number, number, number][])
+          flat(m, [x0, TOP + 0.05, z0], [x1, 0.2, z1], 0.34, 0.26, [0.07, 0.065, 0.07]);
+      }
     }
     {
       const PX = 165.2;
@@ -1947,7 +2040,7 @@ function sump(d: Dresser): void {
       m.box(PX + 0.62, 2.0, PZ + 0.3, 0.4, 0.4, 0.4, IRON, 0.4);
       valveWheel(m, [PX + 0.62, 2.0, PZ + 0.5], [0, 0, 1], 0.2, 0x9a2a1e, 0.24, false);
       m.box(PX - 1.0, 2.9, PZ + 0.6, 0.06, 0.06, 0.6, IRON, 0.4);
-      hang(d, m, PX - 1.0, 2.6, PZ + 0.9, 15);
+      hang(d, m, PX - 1.0, 2.6, PZ + 0.9, 20);
       m.box(PX - 1.0, 1.45, PZ + 0.35, 0.12, 2.9, 0.12, TIM_D, 0);
       // rusted lengths of main left on the bank, one slid half in
       for (const [x, z, yw] of [
@@ -1959,7 +2052,7 @@ function sump(d: Dresser): void {
         for (const sx of [-1.5, 1.44]) m.rod([sx, 0, 0], [sx + 0.06, 0, 0], 0.36, 0.36, 8, shade(RUST, 0.6), 0.3);
         m.pop();
       }
-      m.rod([162.2, 0.9, 69.9], [163.0, WL - 0.25, 72.0 - 0.6], 0.27, 0.27, 8, shade(RUST, 0.7), 0.3);
+      m.rod([162.2, 0.9, 69.9], [163.25, 0.2, 71.75], 0.27, 0.27, 8, shade(RUST, 0.7), 0.3);
       m.rod([162.2, 0.9, 69.9], [162.22, 0.86, 69.96], 0.36, 0.36, 8, shade(RUST, 0.6), 0.3);
     }
 
@@ -1975,7 +2068,7 @@ function sump(d: Dresser): void {
     });
     m.rod(top(0), top(1), 0.14, 0.14, 5, shade(TIM, 0.8), 0);
     // this cap has lost one post and hangs from the other
-    m.rod(top(2), [169.9, WL - 0.2, 81.2], 0.14, 0.14, 5, shade(TIM, 0.75), 0);
+    m.rod(top(2), [169.9, 0.06, 81.35], 0.14, 0.14, 5, shade(TIM, 0.75), 0);
     m.rod(top(2), top(4), 0.11, 0.11, 5, shade(TIM, 0.7), 0);
     for (let k = 0; k < 4; k++) {
       // lagging, some hanging
@@ -1986,12 +2079,67 @@ function sump(d: Dresser): void {
       m.box(0, k === 2 ? -0.5 : 0, k === 2 ? -0.3 : 0, 0.4, 0.05, 2.4, shade(PLANK, 0.5 + 0.3 * R(k * 7)), 0);
       m.pop();
     }
-    hang(d, m, top(1)[0] - 0.3, top(1)[1] - 0.6, top(1)[2], 11);
+    hang(d, m, top(1)[0] - 0.3, top(1)[1] - 0.6, top(1)[2], 18);
 
     // ---- a tub that went in, and stayed
     m.push().translate(162.6, 0.1, 80.2).rotate(0.3, 0.7, 0.5);
     oreCart(m, 0, -0.2, 0, 0, false);
     m.pop();
+
+    // ---- what the water kept, for whoever sees the floor again: the tub road the flood took, and the man who was on it
+    {
+      const A: V3 = [162.3, 0.07, 79.0];
+      const B: V3 = [168.6, 0.07, 81.6];
+      const dx = B[0] - A[0];
+      const dz = B[2] - A[2];
+      const l = Math.hypot(dx, dz);
+      const nx = -dz / l;
+      const nz = dx / l;
+      for (const s of [-1, 1]) m.rod([A[0] + nx * 0.3 * s, 0.12, A[2] + nz * 0.3 * s], [B[0] + nx * 0.3 * s, 0.1, B[2] + nz * 0.3 * s], 0.035, 0.035, 4, shade(RUST, 0.7), 0.2);
+      for (let k = 0; k < 9; k++) {
+        const t = (k + 0.3) / 9;
+        const q = R(k * 4.3 + 2);
+        if (q < 0.12) continue;
+        m.push().translate(A[0] + dx * t, 0.05, A[2] + dz * t).rotate(0, Math.atan2(nx, nz) + (q - 0.5) * 0.3, 0);
+        m.box(0, 0, 0, 0.16, 0.08, 1.0 + 0.2 * q, shade(WET, 0.8 + 0.5 * q), 0);
+        m.pop();
+      }
+      // he lies where the tub pinned him: hat, ribs, a boot, his pick an arm's length off
+      m.push().translate(164.3, 0.04, 81.5).rotate(0, 0.5, 0);
+      m.blob(0, 0.1, 0, 0.11, 0.1, 0.13, 6, 3, 0xd8d0bc, 0);
+      for (let k = 0; k < 5; k++) m.rod([0.26 + k * 0.1, 0.02, -0.17], [0.26 + k * 0.1, 0.13, 0.0], 0.014, 0.012, 3, 0xcfc6b0, 0);
+      for (let k = 0; k < 5; k++) m.rod([0.26 + k * 0.1, 0.13, 0.0], [0.26 + k * 0.1, 0.02, 0.17], 0.012, 0.014, 3, 0xcfc6b0, 0);
+      m.rod([0.2, 0.03, 0], [0.82, 0.03, 0.02], 0.02, 0.02, 4, 0xcfc6b0, 0);
+      m.rod([0.85, 0.03, 0.08], [1.5, 0.03, 0.2], 0.022, 0.018, 4, 0xbfb6a0, 0);
+      m.rod([0.85, 0.03, -0.08], [1.4, 0.03, -0.34], 0.022, 0.018, 4, 0xbfb6a0, 0);
+      m.box(1.6, 0.09, 0.22, 0.26, 0.16, 0.12, 0x1c1a18, 0);
+      m.cyl(-0.3, 0.02, 0.05, 0.22, 0.2, 0.2, 8, 0x2c2622, 0);
+      m.cyl(-0.3, 0.05, 0.16, 0.22, 0.11, 0.1, 7, 0x2c2622, 0);
+      m.rod([0.3, 0.03, 0.7], [1.2, 0.03, 0.95], 0.02, 0.02, 4, WET, 0);
+      m.rod([1.2, 0.04, 0.7], [1.22, 0.04, 1.2], 0.03, 0.012, 4, shade(RUST, 0.6), 0.3);
+      m.pop();
+      // a ladder that floated off its hooks and sank, kegs burst at the staves, a lamp, bottles
+      ladder(m, [165.6, 0.06, 76.3], [168.4, 0.06, 77.0], -0.24, 0.97);
+      for (const [x, z, r] of [
+        [163.4, 77.2, 0.3],
+        [166.9, 84.0, 1.1],
+        [161.6, 83.9, 2.0],
+      ] as V3[]) {
+        m.push().translate(x, 0.2, z).rotate(Math.PI / 2, r, 0.1);
+        m.cyl(0, -0.3, 0.3, 0, 0.19, 0.19, 7, shade(WET, 1.2), 0);
+        for (const y of [-0.2, 0.2]) m.cyl(0, y - 0.02, y + 0.02, 0, 0.205, 0.205, 7, shade(RUST, 0.5), 0.3);
+        m.pop();
+      }
+      for (let k = 0; k < 6; k++) {
+        const x = 161.5 + 8 * R(k * 3.9 + 11);
+        const z = 75.5 + 9 * R(k * 5.3 + 13);
+        m.push().translate(x, 0.08, z).rotate(Math.PI / 2, R(k) * 6, 0);
+        m.cyl(0, -0.12, 0.12, 0, 0.04, 0.03, 5, k % 2 ? 0x2a4030 : 0x5a3a20, 0.6);
+        m.pop();
+      }
+      m.box(165.0, 0.14, 79.2, 0.16, 0.22, 0.16, shade(RUST, 0.5), 0.3);
+      m.box(165.0, 0.27, 79.2, 0.2, 0.03, 0.2, shade(RUST, 0.4), 0.3);
+    }
 
     // ---- the south walk, towards the way on
     for (let z = 79.3; z < 84.2; z += 0.3) {
@@ -2027,8 +2175,12 @@ function sump(d: Dresser): void {
       m.pop();
     }
   });
+  for (const part of [water, afloat, boat]) part.pop();
   // steps down off the landing, into the water
   flight(d, 161.7, FY, 78.3, -Math.PI / 2, DK, 1.2, 0, 7);
+  // the spit, in two lifts so that what crawls can get up it
+  d.solid(170.1, 73.3, 0, FY, 0, 0.15, 0, 3.0, 0.15, 2.7);
+  d.solid(170.1, 73.3, 0, FY, 0, 0.3, 0, 2.3, 0.3, 2.0);
   // ---- what is solid
   d.solid(158.4, 74.4, 0, FY, 0, DK / 2, 0, 2.0, DK / 2, 4.8);
   for (const z of [69.8, 73.0, 75.5, 79.1]) d.post(160.42, FY, z, 0.14, 1.7);
@@ -2494,6 +2646,10 @@ function drainMouth(d: Dresser, keep: KeepOut[], spout: V3): void {
       }
       m.box(0, -0.34, 3.95, 5.0, 0.22, 0.22, shade(GREY, 0.9), 0);
       m.box(0, -3.4, 0.7, 5.0, 0.24, 0.24, shade(GREY, 0.7), 0);
+      // the gangway back into the mouth: the rock floor falls away short of the face (and there is a slot down the
+      // cliff behind the landing), so the boards run in over it until the rock comes up to meet them
+      for (let k = 0; k < 12; k++) m.box((R(k * 5.3) - 0.5) * 0.08, -0.04, -0.56 - k * 0.3, 4.2, 0.08, 0.28, shade(GREY, 0.6 + 0.4 * R(k * 9.1)), 0);
+      for (const x of [-1.6, 0, 1.6]) m.box(x, -0.2, -2.2, 0.2, 0.24, 3.5, shade(GREY, 0.72), 0);
       // rails: front and north-east side whole, the south-west side open at the stair head
       const post = (x: number, z: number) => m.box(x, 0.55, z, 0.1, 1.1, 0.1, shade(GREY, 0.9), 0);
       for (const x of [-2.4, -0.8, 0.8, 2.4]) post(x, 4.0);
@@ -2619,6 +2775,7 @@ function drainMouth(d: Dresser, keep: KeepOut[], spout: V3): void {
     d.solid(x, z, YAW, Y0 + yTop - 2 * hy, 0, hy, 0, hx, hy, hz);
   };
   solid(0, 1.8, 0, 2.45, 0.15, 2.25);
+  solid(0, -2.2, 0, 2.15, 0.15, 1.8);
   solid(0, 4.0, 1.1, 2.45, 0.55, 0.06);
   solid(2.4, 2.2, 1.1, 0.06, 0.55, 1.85);
   solid(-2.4, 1.3, 1.1, 0.06, 0.55, 0.95);
