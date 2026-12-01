@@ -41,6 +41,52 @@ export class CameraRig {
   get boomNow(): number {
     return this.curBoom;
   }
+  /**
+   * The yaw nearest `yaw` from which there is room behind someone standing at
+   * this spot: an arrival (a ride in, a waking at a post) must not open with the
+   * camera pressed into a fence or a neighbour and the drifter out of the picture.
+   * (Ask once the place's colliders are in: a frame or two after arriving.)
+   */
+  /** Settle an arrival: the camera where there is room, and the drifter's back to it if that is far off the way they faced. */
+  arrive(player: { pos: THREE.Vector3; yaw: number }, yaw: number, avoid?: { x: number; z: number }): void {
+    const a = this.clearYaw(player.pos.x, player.pos.y, player.pos.z, yaw, avoid);
+    this.yaw = a;
+    if (Math.abs(Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw))) > 1) player.yaw = a;
+  }
+
+  clearYaw(x: number, y: number, z: number, yaw: number, avoid?: { x: number; z: number }): number {
+    let best = yaw;
+    let room = -1;
+    for (const off of [0, 0.6, -0.6, 1.2, -1.2, 1.9, -1.9, Math.PI]) {
+      const a = yaw + off;
+      _tp.set(x, y + 1.7, z);
+      _back.set(-Math.sin(a), 0.12, -Math.cos(a)).normalize();
+      let free = this.physics.sphereCast(_tp, _back, 0.24, 4.8, QUERY_SOLID);
+      // (and nothing at the hip between them: a hitching rail across the bottom of the picture)
+      _tp.set(x, y + 0.95, z);
+      _back.set(-Math.sin(a), 0, -Math.cos(a));
+      if (this.physics.sphereCast(_tp, _back, 0.12, 3, QUERY_SOLID) < 2.9) free = Math.min(free, 3);
+      if (avoid) {
+        // (nor the post they arrived at, which has no collider: how near the line back to the camera passes it)
+        const ax = avoid.x - x;
+        const az = avoid.z - z;
+        const along = Math.max(0, Math.min(4.6, ax * _back.x + az * _back.z));
+        if (Math.hypot(ax - _back.x * along, az - _back.z * along) < 1.1) free = Math.min(free, 3.4);
+      }
+      // (and something to see past them: not a rock face at arm's length)
+      _tp.set(x, y + 1.9, z);
+      _back.set(Math.sin(a), 0.05, Math.cos(a)).normalize();
+      const ahead = this.physics.sphereCast(_tp, _back, 0.3, 14, QUERY_SOLID);
+      if (free >= 4.2 && ahead >= 6) return a;
+      const score = Math.min(free, 4.2) * 2 + ahead * 0.5;
+      if (score > room) {
+        room = score;
+        best = a;
+      }
+    }
+    return best;
+  }
+
   /** 0..1, decays; shakes the view by trauma squared. */
   trauma = 0;
   /** Recoil: offsets that spring back to zero. */

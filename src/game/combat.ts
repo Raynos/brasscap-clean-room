@@ -1073,7 +1073,17 @@ export class Combat implements System {
     g.mobs.calm();
     pl.mode = 'move';
     pl.anim.stopAll();
-    pl.teleport(best.x, (best.y ?? g.terrain.heightAt(best.x, best.z)) + 0.5, best.z, 0);
+    // (beside the post and facing the place, as a ride there arrives: the bare
+    // point is where its people stand, and the camera woke inside one of them)
+    const spot = g.rpg.props.travelSpot(best.id);
+    if (spot) {
+      pl.teleport(spot.x, spot.y + 0.5, spot.z, spot.yaw);
+      g.cam.yaw = spot.yaw;
+      // (once the place is solid round them, find the camera some room)
+      setTimeout(() => {
+        if (!g.state.dead) g.cam.arrive(pl, spot.yaw, spot.post);
+      }, 160);
+    } else pl.teleport(best.x, (best.y ?? g.terrain.heightAt(best.x, best.z)) + 0.5, best.z, 0);
     pl.iframes = 2;
     bus.emit('player:respawned', { pos: { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z } });
   }

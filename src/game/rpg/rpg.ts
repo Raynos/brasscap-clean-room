@@ -343,6 +343,8 @@ export class Rpg implements System {
       this.lastSafe.copy(g.player.pos);
       bus.emit('travel:used', { from, to: poiId });
       setTimeout(() => {
+        // (the place is solid by now: find the camera some room before the fade lifts)
+        g.cam.arrive(g.player, spot.yaw, spot.post);
         this.fadeEl.classList.remove('on');
         this.travelling = false;
       }, 180);
