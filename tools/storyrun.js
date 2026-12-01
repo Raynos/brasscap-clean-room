@@ -393,11 +393,37 @@
   const trainCrewKill = async (def, oi, o, row) => {
     const id = def.id;
     const ids = list(o.enemy);
+    const crew = () => g.mobs.list.filter((m) => !m.dead && ids.includes(m.def.id) && g.trainFight.isCrew(m));
+    const anyCrew = () => g.trainFight.crew.filter((s) => s.mob && !s.mob.dead).length;
+    const dTrain = () => Math.min(...train().vehicles.map((v) => v.pos.distanceTo(g.player.pos)));
+    const pre = `before boarding: ${anyCrew()} crew up, train ${f1(dTrain())}m away, riding=${!!train().riding}`;
     const b = await boardTrain();
     await sleep(1500);
-    const crew = () => g.mobs.list.filter((m) => !m.dead && ids.includes(m.def.id) && g.trainFight.isCrew(m));
-    const c0 = crew();
-    const found = `${b}; ${c0.length} live ${ids.join('/')} aboard (crew slots ${g.trainFight.crew.length})`;
+    let c0 = crew();
+    let found = `${pre}; ${b}; ${c0.length} live ${ids.join('/')} aboard (crew slots ${g.trainFight.crew.length})`;
+    if (!c0.length) {
+      // the crew is only brought aboard while you are off the train and 120-270 m from it: step off, out of sight, and wait
+      const tr = train();
+      let n = 0;
+      for (let t = 0; t < 60 && !crew().length; t++) {
+        const v = tr.vehicles[0];
+        const p = g.player.pos;
+        const d = dTrain();
+        if (tr.riding || d < 140 || d > 260) {
+          const a = Math.random() * Math.PI * 2;
+          const x = v.pos.x + Math.sin(a) * 200;
+          const z = v.pos.z + Math.cos(a) * 200;
+          g.player.teleport(x, g.terrain.heightAt(x, z) + 0.3, z, a + Math.PI);
+          n++;
+        }
+        void p;
+        await sleep(500);
+      }
+      c0 = crew();
+      found += `; stepped off ${n}x: ${c0.length} came aboard`;
+      if (c0.length) found += `; ${await boardTrain()}`;
+      await sleep(1000);
+    }
     let real = 0;
     const t0 = now();
     while (!moved(id, oi) && now() - t0 < 45) {
@@ -428,19 +454,21 @@
     let m = null;
     for (let t = 0; t < 40 && !(m = g.queen.mob); t++) await sleep(250);
     const found = `${b}; queen mob ${m ? `up ${f1(hyp(m.wpos, g.player.pos))}m away hp ${m.hp}/${m.maxHp}` : 'absent'}`;
+    const seen = new Set();
     if (m) {
-      for (let t = 0; t < 40 && !moved(id, oi); t++) {
+      for (let t = 0; t < 360 && !moved(id, oi); t++) {
+        seen.add(`${m.burrowed ? 'burrowed' : 'up'}${m.invulnerable ? '+invuln' : ''}`);
         if (!m.dead && !m.burrowed && !m.invulnerable && hit(m)) {
-          row.cheats.push(`${oi}:hp-cheat queen`);
+          row.cheats.push(`${oi}:hp-cheat queen after ${f1(t * 0.25)}s`);
           break;
         }
-        await sleep(500);
+        await sleep(250);
       }
-      if (await waitMoved(id, oi, 3000)) return { found, how: 'damage-cheat' };
+      if (await waitMoved(id, oi, 4000)) return { found: `${found}; seen ${[...seen].join('/')}`, how: 'damage-cheat' };
     }
     emitKill('boss_silver_queen', g.player.pos);
     row.cheats.push(`${oi}:emit queen kill`);
-    return { found, how: 'emit', stall: m ? 'queen never hittable' : 'no queen' };
+    return { found: `${found}; seen ${[...seen].join('/')}`, how: 'emit', stall: m ? 'queen never hittable' : 'no queen' };
   };
 
   // ---- world events
@@ -466,6 +494,26 @@
         if (st) await standBy(st.pos, 0, 3, 800);
         const en = it?.enabled?.();
         const found = `duel stand ${key} ${st ? `${f1(at ? hyp(st.pos, at) : null)}m from wp, shown=${st.shown}, enabled=${en}` : 'missing'}`;
+        // the real draw: call him out, draw on the bell, fire when the sights are on him
+        if (st && en) {
+          let won = null;
+          const off = bus.on('duel:finished', (e) => {
+            if (e.duelId === key) won = e.won;
+          });
+          const r = await useIt(`duel:${key}`, { dist: 2, after: 200 });
+          const ret = () => document.querySelector('.ret');
+          for (let t = 0; r.ok && won === null && t < 600; t++) {
+            const run = g.duels.run;
+            if (run?.phase === 'draw') {
+              if (run.drew < 0) I.inject.tap('attack');
+              else if (run.t >= run.cock && ret()?.classList.contains('hot')) I.inject.tap('attack');
+            }
+            await sleep(30);
+          }
+          if (typeof off === 'function') off();
+          if (won && (await waitMoved(id, oi, 6000))) return { found, how: 'real duel won' };
+          row.cheats.push(`${oi}:duel ${r.ok ? `real draw ${won === false ? 'lost' : 'unfinished'}` : r.why}`);
+        }
         // the walkthrough's won draw: the kill, the flag, the event
         const d = st?.def;
         if (d) {
@@ -569,9 +617,39 @@
             if (r.ok && (await waitMoved(id, oi, 8000))) return { found, how: 'real lariat climb' };
             found += `; climb ${r.ok ? 'did not count' : r.why}`;
           }
+          const throwAt = async (p, dist) => {
+            for (let w = 0; w < 30 && g.lariat.phase !== 'idle'; w++) await sleep(100);
+            await standBy(p, Math.atan2(g.player.pos.x - p.x, g.player.pos.z - p.z) || 0, dist, 500);
+            I.inject.tap('lariat');
+            await sleep(1600);
+          };
+          if (key === 'lariat:post') {
+            const { LARIAT_POSTS } = await import('/src/world/lariat.ts');
+            const posts = LARIAT_POSTS.filter((p) => !at || Math.hypot(p.x - at.x, p.z - at.z) < 60);
+            found += `; ${posts.length} posts within 60m`;
+            let n = 0;
+            const c0 = entry(id).count;
+            for (let k = 0; k < 9 && !moved(id, oi); k++) {
+              const p = posts[k % posts.length];
+              if (!p) break;
+              await throwAt({ x: p.x, y: g.terrain.heightAt(p.x, p.z), z: p.z }, 6);
+              n++;
+            }
+            if (moved(id, oi)) return { found: `${found}; ${n} throws`, how: 'real lariat throws' };
+            found += `; ${n} throws counted ${(entry(id)?.count ?? 0) - c0}`;
+          }
           if (key === 'lariat:unhorse') {
-            const riders = g.mobs.list.filter((m) => !m.dead && m.def.id === 'tin_rider' && (!at || hyp(m.wpos, at) < 100));
-            found += `; ${riders.length} tin riders within 100m`;
+            const riders = () => g.mobs.list.filter((m) => !m.dead && m.def.id === 'tin_rider' && (!at || hyp(m.wpos, at) < 100));
+            found += `; ${riders().length} tin riders within 100m`;
+            let n = 0;
+            for (let k = 0; k < 6 && !moved(id, oi); k++) {
+              const m = riders().sort((a, b) => hyp(a.wpos, g.player.pos) - hyp(b.wpos, g.player.pos))[0];
+              if (!m) break;
+              await throwAt(m.wpos, 7);
+              n++;
+            }
+            if (moved(id, oi)) return { found: `${found}; ${n} throws`, how: 'real lariat unhorse' };
+            found += `; ${n} throws did not unhorse`;
           }
           for (let n = 0; !moved(id, oi) && n < (o.count ?? 1) + 2; n++) {
             bus.emit('script', { key });
@@ -653,6 +731,15 @@
       log(`${id} #${oi} ${o.type} "${o.text}" | ${stall}found: ${r.found} | how: ${r.how} | ${f1(now() - ts)}s${takeEv()}`);
     }
     if (Q.stateOf(id) === 'ready') {
+      // room for the rewards: what a player would sell at the store (a cheat, as the walkthrough's makeRoom)
+      const sold = [];
+      for (const s of [...g.state.save.bags]) {
+        if (g.state.inv.free >= 4) break;
+        if (data.getItem(s.id)?.kind === 'quest') continue;
+        g.state.takeItem(s.id, s.count);
+        sold.push(s.id);
+      }
+      if (sold.length) row.cheats.push(`sold ${sold.length} stacks for bag room`);
       const ts = now();
       const r = await talk(def.turnIn, { accept: 'none', shot: `sr_${id}`, shotFor: id }, id);
       row.handIn = Q.stateOf(id) === 'done';

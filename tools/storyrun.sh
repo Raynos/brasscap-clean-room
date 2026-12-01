@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Play the main quest in the running game with tools/storyrun.js, taking a
 # phone-portrait shot at each main quest's hand-in, then close the browser.
-#   tools/storyrun.sh [-n] [from] [to] [budgetSeconds]
+#   [SR_SAVE=.shots/storyrun.save.after-mq07.json] tools/storyrun.sh [-n] [from] [to] [budgetSeconds]
 #     -n      a new save (otherwise the stored save carries on)
 #     from/to main quest ids (default mq01 mq13); budget default 420 s
 # Log lines go to stdout and .shots/storyrun.log; shots to .shots/sr_*.png.
@@ -21,7 +21,16 @@ BASE="${LOOK_BASE:-http://localhost:5173/}"
 LOG="$ROOT/.shots/storyrun.log"
 query="${NEW}touch"
 ev() { printf '%s' "$1" | agent-browser eval --stdin 2>/dev/null || true; }
-agent-browser open "${BASE}?${query}" >/dev/null
+# The browser does not keep localStorage between runs: carry the save in a
+# file, put back from a page on the same origin that is not the game (the
+# game writes its own save as it unloads).
+SAVE="$ROOT/.shots/storyrun.save.json"
+agent-browser open "${BASE}package.json" >/dev/null
+SAVE_IN="${SR_SAVE:-$SAVE}"
+if [ -z "$NEW" ] && [ -s "$SAVE_IN" ]; then
+  python3 -c 'import json,sys; print("localStorage.setItem(\"brasscap.save\", " + json.dumps(open(sys.argv[1]).read()) + "); 1")' "$SAVE_IN" | agent-browser eval --stdin >/dev/null
+  echo "save restored from ${SAVE_IN#$ROOT/}"
+fi
 agent-browser set viewport 402 874 2 >/dev/null
 agent-browser open "${BASE}?${query}" >/dev/null
 for i in $(seq 1 120); do
@@ -63,5 +72,17 @@ print("@@ %s %d" % (v.get("shot") or "-", 1 if v.get("done") else 0))
   [ "$done_" = "1" ] && break
   agent-browser wait 1500 >/dev/null
 done
+ev '(__bc.game.rpg.autosave && __bc.game.rpg.autosave.flush(true), localStorage.getItem("brasscap.save"))' | python3 -c '
+import json, sys
+raw = sys.stdin.read().strip()
+try:
+    v = json.loads(raw)
+    if isinstance(v, str) and v.startswith("{"):
+        open(sys.argv[1], "w").write(v); open(sys.argv[2], "w").write(v); print("save kept in .shots/storyrun.save.json and " + sys.argv[2].split("/")[-1])
+    else:
+        print("no save to keep")
+except Exception as e:
+    print("save not kept: %s" % e)
+' "$SAVE" "$ROOT/.shots/storyrun.save.after-$TO.json"
 agent-browser errors 2>/dev/null | head -20 || true
 agent-browser close >/dev/null
