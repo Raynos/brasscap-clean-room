@@ -87,6 +87,8 @@ export class Train implements System {
   private chuff: LoopHandle | null = null;
   private wheels: LoopHandle | null = null;
   private lamp: PointLight;
+  private lantern: PointLight;
+  private lanternK = 0;
   private fire: PointLight;
   private whistled = -1;
   private whistleAt: number[] = [];
@@ -217,6 +219,7 @@ export class Train implements System {
     this.vehicles[0]!.node.add(beam);
     this.lamp = lights.add(new THREE.Vector3(), 0xffc470, 26, { priority: 2 });
     this.fire = lights.add(new THREE.Vector3(), 0xff6a20, 7, { flicker: 0.5 });
+    this.lantern = lights.add(new THREE.Vector3(0, -9999, 0), 0xffb86a, 28, { priority: 2, flicker: 0.12 });
 
     // hop aboard from the trackside, the platform, or a horse
     for (let i = 0; i < this.vehicles.length; i++) {
@@ -692,6 +695,16 @@ export class Train implements System {
     bk.value += ((inBore ? 0.22 : 0.1) * seen - bk.value) * Math.min(1, dt * 4);
     this.toWorld(loco, _v.set(0, loco.model.lamp![1] - 0.6, loco.model.lamp![2] + 6.5), this.lamp.pos);
     this.toWorld(loco, _v.set(0, 2.3, -1.9), this.fire.pos);
+    // the brakeman's lantern: under the rock, the car being ridden carries its own light, so a bore is walls
+    // going by and not a black screen
+    const car = this.riding;
+    const under = !!car && g.terrain.heightAt(car.pos.x, car.pos.z) - car.pos.y > 10;
+    this.lanternK += ((under ? 1 : 0) - this.lanternK) * Math.min(1, dt * 2.5);
+    if (car && this.lanternK > 0.02) {
+      // (at roof height, not above it: over the rider's head it would be up in the rock of a low bore)
+      this.toWorld(car, _v.set(0, 4.8, 0), this.lantern.pos);
+      this.lantern.intensity = this.lanternK * 2.1;
+    } else this.lantern.pos.set(0, -9999, 0);
 
     // ---- sound
     this.toWorld(loco, _v.set(0, 2, 2), _w);
