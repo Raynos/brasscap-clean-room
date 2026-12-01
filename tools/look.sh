@@ -11,11 +11,16 @@ LOCK="$PWD/.shots/.browser.lock"
 mkdir -p "$PWD/.shots"
 waited=0
 until mkdir "$LOCK" 2>/dev/null; do
-  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +8 2>/dev/null)" ]; then rmdir "$LOCK" 2>/dev/null || true; continue; fi
+  # A run keeps its lock fresh as it works (alive, below); one untouched for 5 minutes died without letting go.
+  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +5 2>/dev/null)" ]; then rm -rf "$LOCK" 2>/dev/null || true; continue; fi
   sleep 3; waited=$((waited+3))
-  if [ $waited -gt 1200 ]; then echo "browser busy for 20 min, giving up" >&2; exit 1; fi
+  if [ $waited -gt 1800 ]; then echo "browser busy for 30 min, giving up" >&2; exit 1; fi
 done
-trap 'agent-browser close >/dev/null 2>&1 || true; rmdir "$LOCK" 2>/dev/null || true' EXIT
+echo $$ > "$LOCK/owner"
+# Still ours? (If not, another run took it for dead: leave the browser to them.)
+mine() { [ "$(cat "$LOCK/owner" 2>/dev/null)" = "$$" ]; }
+alive() { if mine; then touch "$LOCK"; else echo "lost the browser lock to another run: stopping" >&2; exit 1; fi; }
+trap 'if mine; then agent-browser close >/dev/null 2>&1 || true; rm -rf "$LOCK" 2>/dev/null || true; fi' EXIT
 W=402; H=874; DPR=2
 while getopts "ld" o; do
   case $o in
@@ -37,6 +42,7 @@ for arg in "$@"; do
   # Other agents' edits make the dev server reload the page: wait for the game
   # to be running, settle, and shoot again if it reloaded under us.
   for attempt in 1 2 3; do
+    alive
     agent-browser open "${BASE}?${query}" >/dev/null
     for i in $(seq 1 50); do
       r="$(printf '%s' 'window.__bc && __bc.game.frames > 60 ? 1 : 0' | agent-browser eval --stdin 2>/dev/null || true)"
