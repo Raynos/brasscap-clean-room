@@ -48,8 +48,9 @@ caption says so and starts "Weak:".
 | [clips/](clips/README.md)       | Gameplay videos, 10 s or less         |
 | [trailer/](trailer/README.md)   | Two trailers, landscape and portrait  |
 
-In all: 166 stills (zone 48, golden 19, HUD 48, combat 31, features
-20), 16 clips with their posters and 4 trailers, about 65 MB.
+In all: 136 stills (zone 48, golden 19, HUD 18, combat 31, features
+20), each shot in portrait, landscape and desktop (408 takes), 16
+clips with their posters and 4 trailers, about 89 MB.
 
 ## What is not here yet
 
@@ -67,9 +68,11 @@ In all: 166 stills (zone 48, golden 19, HUD 48, combat 31, features
   never in shot), the lariat still (the rope does not read in a still;
   clips/ has it moving) and Old Thunder (his eruption throws the
   drifter off the High Rim, so the wyrm never read with his bar).
-- Weak captions: the sump and Underhalt zone stills, the sabre
-  whirl, Tinplate Crowe in the dark of the Mother Lode, the
-  stampede (its card is up but the herd is not yet in frame).
+- Weak captions: the sump and Underhalt zone stills (Underhalt in
+  portrait only), the sabre whirl, the dust wyrms (the nearer one
+  hides the drifter and the second), Tinplate Crowe in the dark of
+  the Mother Lode, the stampede (its card is up but the herd is not
+  yet in frame).
 - Features tried and dropped: the horse whistle (the mare never came
   into the frame in the stepped run) and the first-sight camera (it
   did not trigger from a staged walk).
@@ -99,12 +102,19 @@ the touch HUD on desktop). No game source was changed.
 
 ## How it was shot
 
-Everything here was shot from the production build of commit
-`61b5ae6`, served locally, on 2026-12-01.
+The stills were shot from the production build of commit `6bb9a5f`,
+served locally, on 2026-12-01; the clips and trailers from commit
+`61b5ae6` the same day. The game's code is the same at both: the
+commits between them change only this library and its tools.
 
-- **Stills** are JPEG quality 80 at phone size: 402x874 portrait,
-  874x402 landscape (both rendered at device ratio 2 and scaled down),
-  1440x900 desktop.
+- **Stills** are shot three times, once per layout, each with that
+  layout's own HUD: 402x874 portrait and 874x402 landscape (both
+  rendered at device ratio 2 and scaled down), and 1440x900 desktop,
+  JPEG quality 80. Golden frames keep the HUD off in all three. A
+  lens that frames badly in one layout gets a per-view override in
+  `tools/media/shots.js` (`p`, `l` and `d` keys, or a shot's `lens`);
+  the caption says when a take differs. Each section README shows a
+  still's three takes in one row; click a take for its full size.
 - **Clips** are frame-stepped: the page runs on a fixed 60 Hz clock
   (`tools/media/init.js`), the shooter freezes the game every two
   simulation frames, takes a screenshot and thaws it, and ffmpeg
@@ -143,6 +153,7 @@ export MEDIA_SESSION=media-brasscap
 U=http://127.0.0.1:27370
 node tools/media/shoot.mjs list                    # every id
 node tools/media/shoot.mjs --url $U zone/ hud/bags  # sections and/or ids
+node tools/media/shoot.mjs --url $U --view d zone/ # one view (runs < 40)
 node tools/media/shoot.mjs --url $U all            # everything
 
 # 3. captions: edit shots.js / clips.js after looking, then
@@ -168,4 +179,4 @@ what its caption says.
 
 Sizes: this folder is in git, so keep stills at phone resolution (JPEG
 q80), clips under about 3 MB each, trailers under 15 MB, and the whole
-folder under 80 MB.
+folder under 120 MB.
