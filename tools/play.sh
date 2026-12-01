@@ -7,8 +7,10 @@
 set -euo pipefail
 export AGENT_BROWSER_SESSION="brasscap"
 # One browser at a time: several agents share the single "brasscap" session, so take turns.
-LOCK="$PWD/.shots/.browser.lock"
-mkdir -p "$PWD/.shots"
+# Everything is anchored to the repo, not to where the caller happens to stand: one lock for everybody.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+LOCK="$ROOT/.shots/.browser.lock"
+mkdir -p "$ROOT/.shots"
 waited=0
 until mkdir "$LOCK" 2>/dev/null; do
   # A run keeps its lock fresh as it works (alive, below); one untouched for 5 minutes died without letting go.
@@ -49,7 +51,7 @@ for step in "$@"; do
   wait="$(echo "$wait" | tr -d ' ')"; name="$(echo "$name" | tr -d ' ')"
   if [ -n "$(echo "$js" | tr -d ' ')" ]; then out="$(printf '%s' "$js" | agent-browser eval --stdin 2>&1 || true)"; case "$out" in ''|undefined|null|true|false|[0-9]*) ;; *) echo "eval: $out" ;; esac; fi
   [ -n "$wait" ] && agent-browser wait "$wait" >/dev/null
-  if [ -n "$name" ]; then agent-browser screenshot "$PWD/.shots/${name}.png" >/dev/null; echo "shot .shots/${name}.png"; fi
+  if [ -n "$name" ]; then agent-browser screenshot "$ROOT/.shots/${name}.png" >/dev/null; echo "shot .shots/${name}.png"; fi
 done
 agent-browser errors 2>/dev/null | head -20 || true
 agent-browser close >/dev/null

@@ -7,8 +7,10 @@
 set -euo pipefail
 export AGENT_BROWSER_SESSION="brasscap"
 # One browser at a time: several agents share the single "brasscap" session, so take turns.
-LOCK="$PWD/.shots/.browser.lock"
-mkdir -p "$PWD/.shots"
+# Everything is anchored to the repo, not to where the caller happens to stand: one lock for everybody.
+ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+LOCK="$ROOT/.shots/.browser.lock"
+mkdir -p "$ROOT/.shots"
 waited=0
 until mkdir "$LOCK" 2>/dev/null; do
   # A run keeps its lock fresh as it works (alive, below); one untouched for 5 minutes died without letting go.
@@ -51,7 +53,7 @@ for arg in "$@"; do
     done
     agent-browser wait "$WAIT" >/dev/null
     if [ -n "${LOOK_JS:-}" ]; then printf '%s' "$LOOK_JS" | agent-browser eval --stdin >/dev/null; agent-browser wait 400 >/dev/null; fi
-    agent-browser screenshot "$PWD/.shots/${name}.png" >/dev/null
+    agent-browser screenshot "$ROOT/.shots/${name}.png" >/dev/null
     r="$(printf '%s' 'window.__bc && __bc.game.frames > 120 ? 1 : 0' | agent-browser eval --stdin 2>/dev/null || true)"
     [ "$r" = "1" ] && break
   done
