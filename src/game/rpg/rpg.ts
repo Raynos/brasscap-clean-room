@@ -373,7 +373,8 @@ export class Rpg implements System {
     const save = this.game.state.save;
     if (!save.discovered.includes(poi.id)) save.discovered.push(poi.id);
     bus.emit('poi:discovered', { poiId: poi.id });
-    if (discoveryBanner(poi.kind)) bus.emit('banner', { title: poi.name, sub: poi.travel ? 'Discovered · Hitching post' : 'Discovered' });
+    // (a title card across the middle of a fight is in the way: mid-fight, a place found is a line at the side)
+    if (discoveryBanner(poi.kind) && this.game.mobs.inCombat === 0) bus.emit('banner', { title: poi.name, sub: poi.travel ? 'Discovered · Hitching post' : 'Discovered' });
     else bus.emit('toast', { text: `Discovered: ${poi.name}`, kind: 'info' });
     if (poi.travel) bus.emit('toast', { text: 'Hitching post: ride here from the map', kind: 'info' });
   }
@@ -398,7 +399,8 @@ export class Rpg implements System {
     this.game.hud.setRegion(name);
     bus.emit('region:entered', { regionId: id });
     const seen = `seen:${id}`;
-    if (!this.game.state.getFlag(seen)) {
+    // (and a country first entered fighting keeps its card for the next time in)
+    if (!this.game.state.getFlag(seen) && this.game.mobs.inCombat === 0) {
       this.game.state.setFlag(seen, 1);
       bus.emit('banner', { title: name, sub: REGION_BANDS[id] });
     }
