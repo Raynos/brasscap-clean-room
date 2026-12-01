@@ -104,6 +104,7 @@ export class Train implements System {
   /** Where the rider last stood, in the car's own space. */
   private safe = new THREE.Vector3();
   private safeOn: Vehicle | null = null;
+  private hopT = 0;
   private boomWas = 4;
   private anchors: { x: number; y: number; z: number }[] = [];
   private cabPos = { x: 0, y: 0, z: 0 };
@@ -357,15 +358,59 @@ export class Train implements System {
    * Is this a slip over the side of a moving car, not a way off it? Walking and
    * swinging stay aboard; a jump, a roll, the car's ends and a slow train do not.
    */
-  private railed(v: Vehicle): boolean {
+  private railed(v: Vehicle): 'side' | 'end' | null {
     const pl = this.g.player;
     // (boots may still be on the lip with the body already over the side: grounded says nothing here)
-    if (this.speed < 3 || this.driving || pl.ghost || pl.vel.y > 0.5 || this.safeOn !== v) return false;
-    if (pl.mode !== 'move' && pl.mode !== 'action') return false;
+    if (this.speed < 3 || this.driving || pl.ghost || pl.vel.y > 0.5 || this.safeOn !== v) return null;
+    if (pl.mode !== 'move' && pl.mode !== 'action') return null;
     this.toLocal(v, pl.pos, _v);
-    // off the end is the way to the next car; only going outward near a side is going over it
-    if (_v.z < v.rear || _v.z > v.front || _v.y < this.safe.y - 0.6) return false;
-    return Math.abs(_v.x) > 0.9 && Math.abs(_v.x) >= Math.abs(this.safe.x);
+    if (_v.y < this.safe.y - 0.6) return null;
+    // a lower deck of the same car under them is a step down, and theirs to take
+    for (const d of v.model.decks) {
+      if (d.y < this.safe.y - 0.6 && _v.z > d.minZ - 0.15 && _v.z < d.maxZ + 0.15 && _v.x > d.minX - 0.15 && _v.x < d.maxX + 0.15) return null;
+    }
+    if (Math.abs(_v.x) > 0.9 && Math.abs(_v.x) >= Math.abs(this.safe.x)) return 'side';
+    // off an end without the stride for the gap (knocked back, or the last car): the end holds too
+    return 'end';
+  }
+
+  /**
+   * Running off the end of a car toward the next one, at speed: the drifter
+   * takes the gap in stride and lands on the next car's roof or deck. (The gap
+   * is a fall under the wheels otherwise, and nobody means that.)
+   */
+  private hopAcross(v: Vehicle, atEnd = false): boolean {
+    const pl = this.g.player;
+    if (this.speed < 3 || this.driving || pl.mode !== 'move' || (!pl.grounded && !atEnd)) return false;
+    const l = this.safe;
+    const deck = v.model.decks.find((d) => Math.abs(d.y - l.y) < 0.5 && l.z > d.minZ - 0.4 && l.z < d.maxZ + 0.4);
+    if (!deck) return false;
+    // their own speed along the car, toward its head (+) or its tail (-)
+    const along = pl.vel.x * Math.sin(v.yaw) + pl.vel.z * Math.cos(v.yaw);
+    const reach = atEnd ? 1.6 : 0.5;
+    const dir = l.z > deck.maxZ - reach && along > 1.6 ? 1 : l.z < deck.minZ + reach && along < -1.6 ? -1 : 0;
+    if (!dir) return false;
+    // only the deck that runs out at the car's own end leads anywhere
+    if (dir > 0 ? v.front - deck.maxZ > 2.2 : deck.minZ - v.rear > 2.2) return false;
+    const next = this.vehicles[this.vehicles.indexOf(v) - dir];
+    if (!next || !next.model.decks.length) return false;
+    // roof to roof where there is one at about this height, else whatever the near end offers
+    const ds = next.model.decks;
+    let to = ds[0]!;
+    let best = Infinity;
+    for (const d of ds) {
+      const edge = dir > 0 ? d.minZ - next.rear : next.front - d.maxZ;
+      const score = edge * 2 + Math.abs(d.y - deck.y);
+      if (score < best) {
+        best = score;
+        to = d;
+      }
+    }
+    const tx = THREE.MathUtils.clamp(l.x, to.minX + 0.5, to.maxX - 0.5);
+    const tz = this.clearZ(next, to, tx, dir > 0 ? to.minZ + 1.0 : to.maxZ - 1.0);
+    this.hopT = 0.7;
+    this.leapTo(next, _w.set(tx, to.y + 0.05, tz));
+    return true;
   }
 
   /** The vehicle whose deck is under a point, if any. */
@@ -524,16 +569,24 @@ export class Train implements System {
 
     // ---- who is aboard
     let on = pl.grounded ? this.under(pl.pos) : null;
+    let how: 'side' | 'end' | null = null;
     if (on) {
       // boots squarely on a deck: the line to be held to
       this.toLocal(on, pl.pos, this.safe);
       this.safeOn = on;
-    } else if (this.riding && this.railed(this.riding)) {
+      this.hopT -= dt;
+      // (a hop leaves the car: nothing is underfoot until it lands)
+      if (this.hopT <= 0 && this.hopAcross(on)) on = null;
+    } else if (this.riding && (how = this.railed(this.riding))) {
       // walked or was knocked over the side at speed: the roof keeps its rider (a jump or a roll still leaves).
-      // Held to the edge, not stopped: they still go along the car.
+      // Held to the edge, not stopped: they still go along it.
       on = this.riding;
+      // (at an end with a stride on, the gap is taken after all)
+      if (how === 'end' && this.hopT <= 0 && this.hopAcross(on, true)) on = null;
+    }
+    if (on && how) {
       this.toLocal(on, pl.pos, _v);
-      this.toWorld(on, _v.set(this.safe.x, this.safe.y, _v.z), _w);
+      this.toWorld(on, how === 'side' ? _v.set(this.safe.x, this.safe.y, _v.z) : _v.set(_v.x, this.safe.y, this.safe.z), _w);
       pl.carry(_w.x, _w.y, _w.z, 0);
       pl.vel.y = 0;
       pl.impulse.set(0, 0, 0);
