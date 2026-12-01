@@ -82,8 +82,8 @@ export class Vistas implements System {
     const dx = v.look[0] - p.x;
     const dz = v.look[2] - p.z;
     const h = Math.hypot(dx, dz) || 1;
-    if (!v.eye && Math.atan2(v.look[1] - (p.y + 1.6), h) < STEEP) return;
-    const from = new THREE.Vector3(p.x + (dx / h) * 0.9, p.y + 1.7, p.z + (dz / h) * 0.9);
+    if (!v.eye && !v.from && Math.atan2(v.look[1] - (p.y + 1.6), h) < STEEP) return;
+    const from = v.from ? new THREE.Vector3(v.from[0], v.from[1], v.from[2]) : new THREE.Vector3(p.x + (dx / h) * 0.9, p.y + 1.7, p.z + (dz / h) * 0.9);
     this.shot = { from, at: new THREE.Vector3(v.look[0], v.look[1], v.look[2]), fov: 60, blend: 1.6, out: 2.4 };
     g.cam.cine = this.shot;
   }

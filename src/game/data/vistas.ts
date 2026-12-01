@@ -17,6 +17,8 @@ export interface Vista {
    * would show mostly their back.
    */
   eye?: boolean;
+  /** Where that camera stands, when a pace in front of the drifter will not do (a fence in the way). */
+  from?: [number, number, number];
 }
 
 export const VISTAS: Vista[] = [
@@ -33,7 +35,7 @@ export const VISTAS: Vista[] = [
   // the shelf between the two stair towers: the same trestle from thirty metres up, the river under it
   { id: 'bench_shelf', stand: [226.6, 50.0, 277.15], r: 3, look: [229, 19, 318] },
   // a few steps in from the River Stair, clear of the shacks at its head: Perdition's one street, down to the gallows
-  { id: 'perdition', stand: [198, 123.6, 279], r: 4, look: [172, 128, 279] },
+  { id: 'perdition', stand: [198, 123.6, 279], r: 4, look: [172, 128, 279], eye: true, from: [197.3, 125.4, 279.2] },
   // the west tip of Perdition's bench: the Hanging Houses across the gap, up the red wall
   { id: 'houses_from_perdition', stand: [152, 124.1, 281], r: 4, look: [98, 170, 277] },
   // Rosa's camp: the Widow's Needle standing over the rope bridge
