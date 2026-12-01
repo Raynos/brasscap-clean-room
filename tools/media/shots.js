@@ -208,4 +208,36 @@ const MEDIA_SHOTS = [
   Z('storm-sign', 'A dust storm at the Perdition sign', async (M, A) => { MS.late(A); await MS.spot(M, A, [236, 20.1, 282], [227, 322], { pitch: 0.2, clip: true }); }, {
     weather: 'storm', what: 'The same signpost with the canyon wall gone into brown dust.',
     where: 'The canyon floor by the trestle.', why: 'The same view as "The trail sign to Perdition", so the storm reads side by side.' }),
+  // ================================================================ golden: fixed lenses, HUD off, the late save
+  ...GOLDEN(),
 ];
+
+/** golden frames: [id, title, from, at, fov, park, what, why, extra] — every one in the late save */
+function GOLDEN() {
+  const L = [
+    ['main-street', 'Main Street', [228, 257, 28], [228, 250, 100], 55, [228, 250.4, 50], 'Main street end to end: false fronts, lamps and boardwalks, the drifter in the road, buttes beyond the far end.', 'The town at eye height; the street\'s colours and lamps.'],
+    ['town-from-above', 'Brasscap from above', [276, 290, 152], [224, 250, 82], 50, [236, 250.4, 110], 'The whole town from high over the south-east rim: roofs, street and the mesa around it.', 'The town\'s layout and roof colours in one frame.'],
+    ['saloon', 'The Brass Bell', [221, 254, 87], [242, 255, 74], 55, [229, 250.4, 82.3], 'The Brass Bell saloon front across the street, lit windows and balcony, Big Mags Dolan at the door.', 'The most detailed building front in town.'],
+    ['depot', 'The depot', [221, 255.5, 110], [262, 249, 152], 55, [229.6, 250.4, 119.6], 'The depot and the south end of town from the street.', 'The town\'s south edge against the open sky.'],
+    ['long-drop', 'The Long Drop', [244, 258, 130], [258, 228, 200], 60, [247, 250.5, 144], 'The head of the Long Drop on the rim: the cable frame and the lift line running out over the canyon, the drifter on the track down to it.', 'The drop from mesa top to canyon: the zone\'s height in one frame.'],
+    ['needles', 'The Needles', [440.2, 315, 24], [440, 300, 100], 55, [440.4, 309.8, 37.9], 'Over the drifter\'s shoulder from the Needles, buttes and spires to the south.', 'The spire skyline and the low sun on rock.'],
+    ['lazy-k', 'The Lazy K', [430, 256.5, 228], [430, 250, 290], 55, [430, 250.6, 243], 'The Lazy K yard and red barn, the drifter in the yard.', 'The ranch, the East Mesa\'s colours.'],
+    ['mission-from-boot-hill', 'Mission Butte from Boot Hill', [192, 276, 214], [92, 318, 236], 55, [160, 250.5, 226], 'Mission Butte\'s sheer striped face, the mission\'s bell tower on its top.', 'The West Mesa\'s landmark and the climb to the first dungeon.'],
+    ['mission', 'The mission courtyard', [92.2, 342, 257], [92, 330, 190], 55, [92, 337, 243], 'The mission\'s broken walls and well on the butte top, the plain far below.', 'Adobe and height together.'],
+    ['high-rim', 'From the High Rim', [411, 341, 489], [330, 300, 420], 55, [400, 334.8, 478], 'The view north from the highest rim: buttes, the canyon and the far mesas.', 'The widest view in the zone; distance haze and colour.'],
+    ['perdition', 'Perdition', [197, 128, 279], [135, 125, 279], 55, [185, 122.8, 279], 'Perdition\'s street and church on the bench, the Hanging Houses in the wall behind.', 'The ghost town and the canyon wall.'],
+    ['canyon', 'The trestle from the shelf', [225.9, 57, 265], [229.3, 30, 326], 55, [226.6, 50, 277.1], 'The railroad trestle and the green river from a shelf high in the canyon wall.', 'The canyon floor, river and rail from above.'],
+    ['widows-needle', 'The Widow\'s Needle', [343, 20.5, 309], [300, 40, 255], 55, [336, 19.2, 300], 'Rosa\'s wagon on the river flat, the Widow\'s Needle over it.', 'The canyon floor at eye height; the clear twin of "golden/storm".'],
+    ['camp', 'A Tin Hand stockade', [365, 22.5, 203], [419, 15, 169], 55, [376, 18, 196], 'A Tin Hand stockade and watchtower on the canyon floor.', 'The outlaws\' camps, wood against the red wall.'],
+    ['west-portal', 'The West Portal', [96.8, 24, 374], [96.8, 16, 438], 55, [97, 20.1, 389], 'The track curving into the tunnel mouth.', 'Rail, rock and the stone portal.'],
+    ['hollow', 'The Hollow', [160, 124, 65], [103.4, 116.6, 39.1], 55, [150, 120, 60], 'The Hollow under its lantern strings.', 'The mines\' warm lantern light, the zone\'s other palette.'],
+    ['pump-house', 'The Pump House', [300.2, 64, 81], [300.2, 54.7, 17.2], 55, [300, 60, 67], 'The pump engine\'s flywheel in the dark of the upper mines.', 'Machinery under low light.'],
+    ['mother-lode', 'The Mother Lode', [396, 9.5, 389], [391.4, 17, 452.8], 55, [395.5, 7.7, 402.5], 'The blue crystal cavern of the Mother Lode.', 'The last dungeon\'s cold light, the far end of the palette.'],
+    ['storm', 'The dust storm', [343, 20.5, 309], [300, 40, 255], 55, [336, 19.2, 300], 'The same lens as "golden/widows-needle" in the dust storm.', 'The only weather, against its clear twin.', { weather: 'storm' }],
+  ];
+  return L.map(([id, title, from, at, fov, park, what, why, extra]) => ({
+    id: 'golden/' + id, title, hud: false, horse: false, what, why, ...(extra || {}),
+    where: `Lens from (${from.join(', ')}) at (${at.join(', ')}), fov ${fov}; the drifter parked at (${park.join(', ')}); the late save (main quest done to the Mother Lode, level 16).`,
+    async setup(M, A) { MS.late(A); await MS.lens(M, A, from, at, { fov, park }); },
+  }));
+}

@@ -88,6 +88,8 @@ window.MEDIA_ADAPTER = {
   async freshStart(item, view, M) {
     const g = this.g;
     this._shake = !!item.shake;
+    // horse: false keeps the drifter's horse out of a fixed lens (she trails the drifter wherever it is put)
+    this._noHorse = item.horse === false;
     this._god = false;
     this._storm = false;
     this._stick = null;
@@ -131,6 +133,9 @@ window.MEDIA_ADAPTER = {
       }
       return dmg(amount, source);
     };
+    // horse: false hides her after her own update, which shows her every frame she is near
+    const hu = g.horse.update.bind(g.horse);
+    g.horse.update = (dt) => { hu(dt); if (A._noHorse) g.horse.body.root.visible = false; };
     // shake only when the item keeps it
     const shake = g.cam.shake.bind(g.cam);
     g.cam.shake = (k) => { if (A._shake) shake(k); };
