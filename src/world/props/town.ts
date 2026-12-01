@@ -403,10 +403,10 @@ export function bench(m: MeshBuilder, x: number, z: number, yaw: number, y = 0):
   m.pop();
 }
 
-export function lampPost(d: Dresser, m: MeshBuilder, x: number, z: number, lit = true): void {
+export function lampPost(d: Dresser, m: MeshBuilder, x: number, z: number, lit = true, radius = 11): void {
   m.box(x, 1.6, z, 0.14, 3.2, 0.14, WOOD.dark, 0);
   m.box(x + 0.3, 3.1, z, 0.7, 0.08, 0.08, WOOD.dark, 0);
-  lantern(d, m, x + 0.55, 2.78, z, lit, 11);
+  lantern(d, m, x + 0.55, 2.78, z, lit, radius);
 }
 
 export function wagon(m: MeshBuilder, x: number, z: number, yaw: number, covered = false, y = 0): void {

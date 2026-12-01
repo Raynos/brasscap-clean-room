@@ -4,12 +4,16 @@ import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
-import { nearestTrackS, trackFrame } from '../rail';
+import { trackPath } from '../layout';
+import { nearestTrackS, trackFrame, type Railroad } from '../rail';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, building, crate, lampPost, waterTower } from '../props/town';
 
 /** The Long Drop's shaft of air: where the cage hangs, and its two stops (floor heights). */
 export const LONG_DROP = { x: 258, z: 187, top: 250.42, bottom: 22.6 };
+
+/** Down in the canyon's shade a lamp is the brightest thing there is: it throws further than one on the mesa in the sun. */
+const DEEP_LAMP = 20;
 
 const IRON: Col = 0x2f2c2a;
 const PLANK: Col = 0x8a6a48;
@@ -178,7 +182,7 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       m.box(0.1, 1.15, 0.3, 0.5, 0.2, 0.36, 0x7a6a4a, 0);
       m.pop();
       // lamps along the back of the strip
-      for (const z of [-13, -4.2, 6.6, 14.5]) lampPost(d, m.push().translate(-6.1, DECK, z), 0, 0), m.pop();
+      for (const z of [-13, -4.2, 6.6, 14.5]) lampPost(d, m.push().translate(-6.1, DECK, z), 0, 0, true, DEEP_LAMP), m.pop();
       // name boards at both ends, lettered for the driver and for the platform
       for (const [z, turn] of [
         [-15.2, Math.PI],
@@ -249,6 +253,41 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
 }
 
 // ====================================================================== The Long Drop
+
+/**
+ * Lamps along the line where it runs in the open: a switchman's lantern on a
+ * post every forty yards of grade and trestle, left burning for the night
+ * freight. They are what the canyon floor is lit by once the sun is off it.
+ */
+export function buildLineLamps(d: Dresser, rail: Railroad): void {
+  const L = trackPath().length;
+  const halt = nearestTrackS(264, 206);
+  let n = 0;
+  for (let s = 6; s < L; s += 34) {
+    const k = rail.kindAt(s);
+    if (k === 'tunnel' || rail.kindAt(s - 7) === 'tunnel' || rail.kindAt(s + 7) === 'tunnel') continue;
+    // the Halt has its own
+    if (Math.abs(s - halt) < 30) continue;
+    const f = trackFrame(s);
+    const side = n++ % 2 ? 1 : -1;
+    const [x, z] = loc(f, side * (k === 'trestle' ? 2.5 : 3.0), 0);
+    const y = k === 'trestle' ? f.y - 0.2 : d.ground.heightAt(x, z);
+    // on the grade the arm reaches in over the ballast; on a trestle it lies along the walk, clear of the cars
+    const yaw = k === 'trestle' ? f.yaw + Math.PI / 2 : f.yaw + (side > 0 ? Math.PI : 0);
+    d.place(
+      x,
+      z,
+      yaw,
+      (m) => {
+        lampPost(d, m, 0, 0, true, DEEP_LAMP);
+        m.box(0, 1.45, 0.085, 0.46, 0.28, 0.03, 0xd8ccb4, 0);
+        m.box(0, 0.25, 0, 0.3, 0.5, 0.3, shade(TIMBER, 0.8), 0);
+      },
+      y,
+    );
+    if (k !== 'trestle') d.post(x, y, z, 0.14, 3);
+  }
+}
 
 export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
@@ -337,7 +376,7 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       // the hoist rope running back along the jib to the winding drum on the rim
       m.rod([0, DT + HH + 1.5, CAGE - 0.3], [0, 1.6, -5.2], 0.03, 0.03, 4, 0x8a7a5a, 0);
       // lamps at the root and under the headframe
-      lampPost(d, m.push().translate(-1.9, 0, -2.4), 0, 0), m.pop();
+      lampPost(d, m.push().translate(-1.9, 0, -2.4), 0, 0, true, DEEP_LAMP), m.pop();
       m.box(0, DT + HH - 0.5, TIP - 1.4, 0.24, 0.34, 0.24, [6.5, 3.4, 1.0], 0);
       m.box(0, DT + HH - 0.26, TIP - 1.4, 0.3, 0.06, 0.3, IRON, 0.3);
       d.lamps.push({ pos: m.xf(0, DT + HH - 0.8, TIP - 1.4), color: 0xffa040, radius: 14, flicker: 0.1 });
@@ -407,7 +446,7 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       m.push().rotate(0, Math.PI / 2, 0);
       railing(m, HW - 0.06, 0, -HW, HW);
       m.pop();
-      lampPost(d, m.push().translate(HW + 0.4, -0.4, HW + 0.2), 0, 0), m.pop();
+      lampPost(d, m.push().translate(HW + 0.4, -0.4, HW + 0.2), 0, 0, true, DEEP_LAMP), m.pop();
       m.push().translate(-HW - 0.2, 0, HW + 0.4).rotate(0, 0.35, 0);
       for (const sx of [-1, 1]) m.box(sx * 1.2, 0.9, 0, 0.14, 2.6, 0.14, TIMBER, 0);
       d.sign(m, 'THE LONG DROP', 0, 1.75, 0.08, 2.7, 0.7, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'To Brasscap · Ring for the cage' });
