@@ -178,7 +178,7 @@ export interface Humanoid {
   sockets: { handR: THREE.Object3D; handL: THREE.Object3D; hip: THREE.Object3D; back: THREE.Object3D; head: THREE.Object3D };
   look: HumanLook;
   /** What this body has that the animation needs to drive. */
-  parts: { tails: boolean; skirt: boolean; scarf: boolean; guns: 0 | 1 | 2 };
+  parts: { tails: boolean; skirt: boolean; scarf: boolean; cape: boolean; guns: 0 | 1 | 2 };
   /** A long gun slung across the back (see stowOnBack). */
   stowed?: WeaponModel;
 }
@@ -627,6 +627,13 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
       false,
       true,
     );
+    if (gl > 0.5) {
+      // boiler plate: a riveted seam across the belly and a row of rivets under the collar
+      m.box(0, 1.05, az + 0.004, 0.335 * hw, 0.04, 0.012, shade(col, 0.62), gl, B.hips);
+      for (let i = 0; i < 5; i++) m.box((i - 2) * 0.068 * hw, 1.05, az + 0.012, 0.02, 0.02, 0.012, shade(col, 1.35), 0.95, B.hips);
+      for (let i = 0; i < 3; i++) m.box((i - 1) * 0.075 * sw, 1.37, az + 0.006, 0.02, 0.02, 0.012, shade(col, 1.35), 0.95, B.chest);
+      for (const sx of [-1, 1]) m.box(sx * 0.092 * hw, 0.66, az + 0.004, 0.185 * hw, 0.05, 0.012, shade(col, 0.62), gl, [B.hips, sx > 0 ? B.coatL : B.coatR, 0.5]);
+    }
   }
 
   // ---------------------------------------------------------------- tin plate
@@ -810,20 +817,21 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     );
   }
   if (look.mantle !== undefined) {
-    // a short cape: hangs from the nape, swings with the scarf bone
+    // a cape to the back of the knee: gathered at the nape, hangs flat, swings from the scarf bone
     const mc = look.mantle;
     const MN = 5;
     const rows: CV[][] = [];
     const spec: [number, number, number, Skin][] = [
-      [1.51, 0.21, 0.13, B.chest],
-      [1.3, 0.285, 0.215, [B.chest, B.scarf, 0.5]],
-      [1.06, 0.27, 0.245, [B.chest, B.scarf, 0.9]],
+      [1.51, 0.2, 0.13, B.chest],
+      [1.33, 0.25, 0.185, [B.chest, B.scarf, 0.35]],
+      [1.04, 0.25, 0.18, [B.chest, B.scarf, 0.8]],
+      [0.72, 0.29, 0.2, B.scarf],
     ];
     spec.forEach(([y, w, z, sk], k) => {
       const row: CV[] = [];
       for (let i = 0; i < MN; i++) {
         const t = (i / (MN - 1)) * 2 - 1;
-        row.push({ p: [t * w * sw, y + (k === 2 ? 0.05 * t * t : 0), -z * dp * (1 - 0.4 * t * t) + (k === 0 ? 0 : 0)], col: k === 2 ? shade(mc, 0.75) : mc, skin: sk });
+        row.push({ p: [t * w * sw, y + (k === 3 ? 0.07 * t * t : 0), -z * dp * (1 - 0.45 * t * t)], col: k === 3 ? shade(mc, 0.7) : k === 1 ? shade(mc, 1.12) : mc, skin: sk });
       }
       rows.push(row);
     });
@@ -922,16 +930,21 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     const HEMP = 0xa08a5c;
     m.loft(
       [
-        { p: [0, 1.535, 0.004], rx: 0.078, rz: 0.08, col: shade(HEMP, 0.8), skin: [B.chest, B.neck, 0.7] },
-        { p: [0, 1.575, 0.002], rx: 0.07, rz: 0.074, col: HEMP, skin: [B.chest, B.neck, 0.8] },
+        { p: [0, 1.515, 0.004], rx: 0.098, rz: 0.1, col: shade(HEMP, 0.75), skin: [B.chest, B.neck, 0.6] },
+        { p: [0, 1.548, 0.004], rx: 0.104, rz: 0.106, col: HEMP, skin: [B.chest, B.neck, 0.7] },
+        { p: [0, 1.582, 0.002], rx: 0.09, rz: 0.094, col: shade(HEMP, 1.1), skin: [B.chest, B.neck, 0.8] },
       ],
       6,
       false,
       false,
     );
-    m.box(0.07, 1.57, 0.03, 0.04, 0.085, 0.04, HEMP, 0, [B.chest, B.neck, 0.7]);
-    m.rod([0.07, 1.53, 0.04], [0.1, 1.12, 0.165 * dp], 0.016, 0.013, 4, shade(HEMP, 0.9), 0, B.chest);
-    m.rod([0.1, 1.12, 0.165 * dp], [0.09, 1.03, 0.17 * dp], 0.024, 0.006, 4, shade(HEMP, 1.15), 0, [B.spine, B.chest, 0.5]);
+    // the hangman's knot, thirteen turns of it, standing up under the left ear
+    m.push().translate(0.095, 1.6, 0.03).rotate(0, 0, -0.3);
+    m.box(0, 0, 0, 0.06, 0.15, 0.06, HEMP, 0, [B.chest, B.neck, 0.7]);
+    for (let i = 0; i < 3; i++) m.box(0, -0.05 + i * 0.05, 0, 0.068, 0.012, 0.068, shade(HEMP, 0.65), 0, [B.chest, B.neck, 0.7]);
+    m.pop();
+    m.rod([0.09, 1.53, 0.07], [0.12, 1.08, 0.175 * dp], 0.026, 0.022, 4, shade(HEMP, 0.9), 0, B.chest);
+    m.rod([0.12, 1.08, 0.175 * dp], [0.105, 0.9, 0.17 * dp], 0.022, 0.034, 4, shade(HEMP, 1.15), 0, [B.spine, B.chest, 0.5]);
   }
   if (look.sticks) {
     // sticks of dynamite thrust through the belt
@@ -979,6 +992,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     tails: duster,
     skirt: coat === 'dress' || coat === 'poncho' || coat === 'apron' || coat === 'cavalry' || look.stole !== undefined,
     scarf: scarf || look.mantle !== undefined,
+    cape: look.mantle !== undefined,
     guns,
   };
   return { root, mesh, rig, material, sockets, look, parts };

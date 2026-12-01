@@ -1041,8 +1041,10 @@ export class HumanAnim {
       this.rig.bones[B.scarf]!.getWorldPosition(this.wp);
       s.update(dt, this.wp, yaw, 0);
       const fl = mv * (0.4 + run) * (0.16 * Math.sin(t * 13.7) + 0.1 * Math.sin(t * 8.3 + 1)) + 0.03 * Math.sin(t * 1.3);
-      rot[B.scarf * 3] = THREE.MathUtils.clamp(s.ax * 1.5 + fl - chestLean * 0.8, -0.25, 1.6);
-      rot[B.scarf * 3 + 2] = s.az * 1.3 + fl * 0.6 - this.yawRate * 0.03;
+      // a cape is heavy: it lifts and sways a third as far as a neckerchief's ends
+      const wt = parts.cape ? 0.36 : 1;
+      rot[B.scarf * 3] = THREE.MathUtils.clamp((s.ax * 1.5 + fl) * wt - chestLean * 0.8, -0.25, parts.cape ? 0.75 : 1.6);
+      rot[B.scarf * 3 + 2] = (s.az * 1.3 + fl * 0.6 - this.yawRate * 0.03) * wt;
     }
     if (parts.guns) {
       // iron in the hand is not also in the leather

@@ -89,7 +89,8 @@ async function boot() {
     state.y = terrain.heightAt(state.x, state.z) + Number(q.get('eye') ?? 1.5);
   }
 
-  // --- creature line-up: ?crit=coyote,cougar&cspeed=4&cact=bite&cat=0.4
+  // --- creature line-up: ?crit=coyote,cougar&cspeed=4&cact=bite&cat=0.4 (a creature key or an enemy id;
+  // turn, alt, scale and cspeed take lists like the people above; scale=def is the enemy's own size)
   const crits: Creature[] = [];
   const crit = q.get('crit');
   if (crit) {
@@ -99,15 +100,17 @@ async function boot() {
     const r = new THREE.Vector3(f.z, 0, -f.x);
     const dist = Number(q.get('dist') ?? 4.2);
     ks.forEach((k, i) => {
-      const c = buildCreature(k, i + 1);
+      const foe = getEnemy(k);
+      const c = buildCreature(k, i + 1) ?? (foe ? buildCreature(foe.look, i + 1) : null);
       if (!c) return;
       const off = (i - (ks.length - 1) / 2) * Number(q.get('gap') ?? 1.6);
       const x = state.x + f.x * dist + r.x * off;
       const z = state.z + f.z * dist + r.z * off;
-      c.root.position.set(x, terrain.heightAt(x, z) + Number(q.get('alt') ?? 0), z);
-      c.root.rotation.y = yaw0 + Math.PI + Number(q.get('turn') ?? 0.9);
-      c.root.scale.setScalar(Number(q.get('scale') ?? 1));
-      c.speed = Number(q.get('cspeed') ?? 0);
+      c.root.position.set(x, terrain.heightAt(x, z) + Number(per('alt', i, '0')), z);
+      c.root.rotation.y = yaw0 + Math.PI + Number(per('turn', i, '0.9'));
+      const sc = per('scale', i, '1');
+      c.root.scale.setScalar(sc === 'def' ? (foe?.scale ?? 1) : Number(sc));
+      c.speed = Number(per('cspeed', i, '0'));
       c.sunk = 0;
       castsDynamic(c.root);
       gfx.scene.add(c.root);
