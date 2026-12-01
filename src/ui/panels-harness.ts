@@ -5,7 +5,9 @@
 //   ?panel=bags|character|quests|map|pause|shop|dialogue
 //   &layout=portrait|landscape|desktop   force the #ui layout class
 //   &sel=<key>        bag index | slot | quest id | stock id | poi id | settings|controls
-//   &tab=<tab>        active|available|done (journal) · buy|sell (shop)
+//   &sel=<key>        ... | pastimes|finds|bounties|trophies|places (records) | a pin id (map)
+//   &tab=<tab>        active|available|done (journal) · buy|sell (shop) · gear|records (rider)
+//   &zoom=<n>         map: zoom in n times after opening
 //   &shop=<shopId>    which store (default shop_gunsmith)
 //   &dlg=line|reward|offer   step the conversation to that card
 //   &safe=1           fake iPhone safe-area insets
@@ -115,6 +117,22 @@ function midGameSave(): SaveData {
     'needles', 'longrope_north', 'lazy_k', 'race_start', 'anvil_butte', 'east_trailhead', 'boot_hill', 'mission_gate',
     'mission', 'west_trailhead', 'draw_bridge', 'draw_mouth', 'brasscap_halt', 'perdition', 'gallows', 'widow',
   ];
+  // the record book of a rider that far in
+  s.bests = { act_gallery: 410, act_bottles: 5.2, act_rim_run: 26.4, act_dynamite: 190, act_horse_race: 71.8, act_duel_dandy_jim: 0.31 };
+  s.collected = [
+    'brass_cap_01', 'brass_cap_02', 'brass_cap_04', 'brass_cap_05', 'brass_cap_08', 'brass_cap_12', 'brass_cap_15',
+    'novel_01', 'novel_02', 'novel_03', 'novel_05', 'novel_08',
+    'bone_01', 'bone_02', 'vista_01', 'vista_02', 'vista_03', 'epitaph_01', 'epitaph_02', 'epitaph_03',
+  ];
+  Object.assign(s.flags, {
+    'seen:brasscap': 1, 'seen:north_mesa': 1, 'seen:east_mesa': 1, 'seen:west_mesa': 1, 'seen:canyon_floor': 1,
+    'hap_done:hap_raid': 1, 'hap_done:hap_stampede': 1, 'hap_done:hap_mail_sacks': 1,
+    'rec:kills': 318, 'rec:deaths': 7, 'rec:earned': 2140,
+    'rec:k:elite_old_scratch': 2, 'rec:k:elite_grandfather_rattler': 1, 'rec:k:elite_three_finger_hale': 1,
+    'rec:k:elite_dandy_jim': 1, 'rec:k:boss_deacon': 1, 'rec:k:elite_lariat_lou': 3,
+  });
+  for (const id of ['mq01', 'mq02', 'mq03', 'mq04', 'bounty_dandy_jim', 'bounty_deacon']) s.quests[id] = { state: 'done', objective: 0, count: 0 };
+  s.quests.bounty_coyote_kate = { state: 'active', objective: 0, count: 0 };
   return s;
 }
 
@@ -188,6 +206,18 @@ class StubQuests implements IQuestLog {
         rewards: { xp: 1100, money: 70, items: [{ id: 'dynamite_stick', count: 5 }], choice: [] },
       }),
       qv({
+        id: 'sq_powder', name: 'Dry Powder', kind: 'side', level: 8, state: 'available', giver: 'fitch', turnIn: 'fitch',
+        summary: 'Fitch is out of blasting powder and the Consolidated is not selling.',
+        objectives: [ob('Fetch a keg from the Pump House', false)],
+        rewards: { xp: 500, money: 30, items: [], choice: [] },
+      }),
+      qv({
+        id: 'sq_rails', name: 'Night Freight', kind: 'side', level: 13, state: 'available', giver: 'sato', turnIn: 'sato',
+        summary: 'Something rides the night freight that is not on the manifest.',
+        objectives: [ob('Ride the night freight', false)],
+        rewards: { xp: 1500, money: 90, items: [], choice: [] },
+      }),
+      qv({
         id: 'b_ghost', name: 'Bounty: The Grey Ghost', kind: 'bounty', level: 11, state: 'available', giver: 'board', turnIn: 'larkin',
         summary: 'A cougar the size of a pony has taken six calves from the Lazy K. Kessler pays double for the hide.',
         objectives: [ob('Find the Grey Ghost on the East Mesa', false), ob('Kill the Grey Ghost', false)],
@@ -219,8 +249,12 @@ class StubQuests implements IQuestLog {
   tracked() {
     return this.list('active').slice(0, 3);
   }
-  marker(): QuestMarker {
-    return 'none';
+  marker(npc: string): QuestMarker {
+    const all = [...this.q.values()];
+    if (all.some((q) => q.state === 'ready' && q.turnIn === npc)) return 'ready';
+    const offers = all.filter((q) => q.state === 'available' && q.giver === npc);
+    if (offers.some((q) => q.level <= state.level)) return 'available';
+    return offers.length ? 'low' : 'none';
   }
   talk(npc: string): Conversation {
     return {
@@ -351,6 +385,10 @@ function openFromParams(): void {
   if (tab) panels.setTab(tab);
   const sel = P.get('sel');
   if (sel) panels.select(sel);
+  const zoom = Number(P.get('zoom') ?? 0);
+  if (zoom) setTimeout(() => {
+    for (let i = 0; i < Math.abs(zoom); i++) (hud.panels.querySelector(`[data-act="${zoom > 0 ? 'zin' : 'zout'}"]`) as HTMLElement | null)?.click();
+  }, 400);
 }
 openFromParams();
 
@@ -377,9 +415,14 @@ if (!P.get('panel') || P.get('bar') === '1') {
 
 // ------------------------------------------------------------------ frame loop
 
+// tools/look.sh and tools/play.sh wait for `__bc.game.frames` before they shoot
+const clock = { frames: 0 };
+(window as unknown as Record<string, unknown>).__bc = { game: clock, bus, input };
+
 const mini = hud.miniCanvas.getContext('2d')!;
 let last = performance.now();
 function frame(t: number): void {
+  clock.frames++;
   const dt = Math.min(0.1, (t - last) / 1000);
   last = t;
   input.beginFrame(dt);

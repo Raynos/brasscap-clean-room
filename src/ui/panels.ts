@@ -16,7 +16,9 @@ import { buy, sell, sellValue, shopStock } from '../game/rules/shop';
 import { defaultSettings, input, type Device } from '../input';
 import { POIS, type PoiKind } from '../world/pois';
 import { icon } from './icons';
+import { activitiesAt, buildPins, type MapPin } from './mappins';
 import { buildMarks, MapRenderer, poiGlyph, ZONE_M, type MapMark, type MapView } from './minimap';
+import { buildRecords, playTime, trackRecords, type RecordSection, type RecordsView } from './records';
 
 export type PanelName = 'map' | 'bags' | 'quests' | 'character' | 'pause';
 type Mode = PanelName | 'shop';
@@ -424,6 +426,8 @@ export class Panels {
   // per-panel state
   private selBag = -1;
   private selSlot: EquipSlot | null = null;
+  private cTab: 'gear' | 'records' = 'gear';
+  private selRec: RecordSection | null = null;
   private qTab: 'active' | 'available' | 'done' = 'active';
   private selQuest: string | null = null;
   private shop: { id: string; npc: string; tab: 'buy' | 'sell'; sel: string | null } = { id: '', npc: '', tab: 'buy', sel: null };
@@ -447,6 +451,9 @@ export class Panels {
   private marksN = -1;
   private wps: Waypoint[] = [];
   private wpRev = -1;
+  private pins: MapPin[] = [];
+  /** Finds + places when the pins were last built (-1 = build them). */
+  private pinsN = -1;
   private ptrs = new Map<number, { x: number; y: number }>();
   private gest = { d0: 0, s0: 1, mx: 0, my: 0, wx: 0, wz: 0, moved: 0, t0: 0 };
 
@@ -464,6 +471,7 @@ export class Panels {
     this.prefs = lp.prefs;
     this.applyPrefs(lp.saved);
     this.ctlDevice = input.device;
+    trackRecords(deps.state);
 
     this.root.insertAdjacentHTML(
       'beforeend',
@@ -506,7 +514,7 @@ export class Panels {
     this.mapCanvas = this.mapEl.querySelector('canvas')!;
     this.mapCtx = this.mapCanvas.getContext('2d')!;
     const p = deps.player;
-    this.view = { cx: p.pos.x, cz: p.pos.z, scale: 1, dpr: 1, player: p, pois: this.marks, waypoints: this.wps, selected: null };
+    this.view = { cx: p.pos.x, cz: p.pos.z, scale: 1, dpr: 1, player: p, pois: this.marks, waypoints: this.wps, pins: this.pins, selected: null, corner: { w: 64, h: 170 } };
     this.bindMap();
 
     this.root.addEventListener('click', this.onClick);
@@ -540,6 +548,7 @@ export class Panels {
     this.resetTransient();
     if (name === 'map') {
       this.mapFit = true;
+      this.pinsN = -1;
       this.mapDirty = true;
     }
     this.show(was === null);
@@ -618,7 +627,7 @@ export class Panels {
   /** Draw the HUD minimap (e.g. hud.miniCanvas, size = its pixel width). */
   drawMinimap(ctx: CanvasRenderingContext2D, size: number): void {
     this.syncMarks();
-    this.map.drawMini(ctx, size, this.deps.player, this.marks, this.wps);
+    this.map.drawMini(ctx, size, this.deps.player, this.marks, this.wps, this.pins);
   }
 
   /** Harness/debug: select something in the open panel (bag index, slot, quest id, stock id, poi id, settings|controls). */
@@ -628,7 +637,8 @@ export class Panels {
         this.selBag = Number(key);
         break;
       case 'character':
-        this.selSlot = key as EquipSlot;
+        if (this.cTab === 'records') this.selRec = key as RecordSection;
+        else this.selSlot = key as EquipSlot;
         break;
       case 'quests':
         this.selQuest = key;
@@ -647,9 +657,13 @@ export class Panels {
     this.render(false);
   }
 
-  /** Harness/debug: switch the sub-tab (active|available|done, buy|sell). */
+  /** Harness/debug: switch the sub-tab (active|available|done, buy|sell, gear|records). */
   setTab(tab: string): void {
     if (tab === 'active' || tab === 'available' || tab === 'done') this.qTab = tab;
+    if (tab === 'gear' || tab === 'records') {
+      this.cTab = tab;
+      this.selRec = null;
+    }
     if (tab === 'buy' || tab === 'sell') this.shop.tab = tab;
     this.render(false);
   }
@@ -664,6 +678,7 @@ export class Panels {
   private resetTransient(): void {
     this.selBag = -1;
     this.selSlot = null;
+    this.selRec = null;
     this.selQuest = null;
     this.selPoi = null;
     this.legend = false;
@@ -723,7 +738,7 @@ export class Panels {
       case 'bags':
         return this.selBag >= 0;
       case 'character':
-        return this.selSlot !== null;
+        return this.cTab === 'records' ? this.selRec !== null : this.selSlot !== null;
       case 'quests':
         return this.selQuest !== null;
       case 'shop':
@@ -740,6 +755,7 @@ export class Panels {
   private clearSelection(): void {
     this.selBag = -1;
     this.selSlot = null;
+    this.selRec = null;
     this.selQuest = null;
     this.shop.sel = null;
     this.selPoi = null;
@@ -831,6 +847,7 @@ export class Panels {
       case 'tab':
         if (this.mode === 'quests') this.qTab = arg as typeof this.qTab;
         if (this.mode === 'shop') this.shop.tab = arg as 'buy' | 'sell';
+        if (this.mode === 'character') this.cTab = arg as typeof this.cTab;
         this.clearSelection();
         this.deps.play('ui_click');
         this.render(false);
@@ -898,6 +915,9 @@ export class Panels {
       // ---- character
       case 'slot':
         this.pick(() => (this.selSlot = arg as EquipSlot), this.selSlot === arg);
+        return;
+      case 'rec':
+        this.pick(() => (this.selRec = arg as RecordSection), this.selRec === arg);
         return;
       case 'unequip': {
         const r = st.unequip(arg as EquipSlot);
@@ -1137,7 +1157,11 @@ export class Panels {
       case 'character':
         title = 'Rider';
         sub = `Level ${st.level} Drifter`;
-        html = this.charHtml();
+        tabs = this.tabsHtml([
+          ['gear', 'Outfit', -1],
+          ['records', 'Records', -1],
+        ], this.cTab);
+        html = this.cTab === 'records' ? this.recordsHtml() : this.charHtml();
         break;
       case 'quests': {
         title = 'Journal';
@@ -1415,6 +1439,101 @@ export class Panels {
     });
   }
 
+
+  // ------------------------------------------------------------------ records
+
+  private recordsHtml(): string {
+    const r = buildRecords(this.deps.state.save);
+    // wide layouts always have a page open on the right
+    if (this.layout() !== 'portrait' && !this.selRec) this.selRec = 'pastimes';
+    const totals = `<div class="rc-tot">${r.totals
+      .map((t) => `<div class="rc-s"><b>${t.money ? coin(Number(t.value)) : esc(t.value)}</b><span>${esc(t.label)}</span><small>${esc(t.note)}</small></div>`)
+      .join('')}</div>`;
+    const medals = (m: string) => r.pastimes.filter((p) => p.medal === m).length;
+    const setsDone = r.sets.filter((s) => s.done || s.found >= s.total).length;
+    const taken = r.bounties.filter((b) => b.state === 'taken').length;
+    const posted = r.bounties.filter((b) => b.state === 'posted').length;
+    const walked = r.regions.filter((x) => x.seen || x.found > 0).length;
+    const boss = r.trophies.find((g) => g.id === 'boss')!;
+    const SEC: [RecordSection, string, string, string][] = [
+      ['pastimes', 'medal', 'Pastimes', r.count.pastimes[0] ? `${medals('gold')} gold · ${medals('silver')} silver · ${medals('bronze')} bronze` : 'No runs on the board yet'],
+      ['finds', 'eye', 'Finds', `${setsDone} of ${r.sets.length} sets complete`],
+      ['bounties', 'poster', 'Bounties', taken || posted ? `${taken} taken · ${posted} on the board` : 'Posters claimed'],
+      ['trophies', 'skull', 'Trophies', `Bosses ${boss.got} of ${boss.rows.length}`],
+      ['places', 'compass', 'Places', `${walked} of ${r.regions.length} regions walked`],
+    ];
+    const rows = SEC.map(([id, ic, name, sub]) => {
+      const [a, b] = r.count[id];
+      return `<button type="button" class="row rc ${this.selRec === id ? 'on' : ''}" data-act="rec" data-arg="${id}"><span class="pg rcg">${icon(ic)}</span><span class="rw-t"><b>${name}</b><small>${esc(sub)}</small><i class="bar"><i style="transform:scaleX(${(b ? a / b : 0).toFixed(3)})"></i></i></span><span class="rc-n"><b>${a}</b><small>of ${b}</small></span></button>`;
+    }).join('');
+    const sel = this.selRec;
+    return this.split({
+      cls: 'records',
+      list: `${totals}<h5 class="pn-h">Ledger</h5><div class="rows">${rows}</div>`,
+      detail: sel ? this.recordPage(sel, r) : '',
+      key: sel ?? '',
+    });
+  }
+
+  private recordPage(sec: RecordSection, r: RecordsView): string {
+    const head = (title: string, note: string) => `<h4 class="pz-h">${title}</h4><p class="rc-lead">${note}</p>`;
+    const tally = (a: number, b: number) => `<span class="rc-tl"><b>${a}</b> / ${b}</span>`;
+    switch (sec) {
+      case 'pastimes': {
+        const row = (p: RecordsView['pastimes'][number]) =>
+          `<div class="row rcp ${p.best ? '' : 'none'}"><span class="md ${p.medal || (p.best ? 'ran' : '')}">${icon(p.duel ? 'ranged' : 'medal')}</span><span class="rw-t"><b>${esc(p.name)}</b><small>${esc(p.desc)}</small></span><span class="rc-b"><b>${p.best || '–'}</b><small>${esc(p.best ? p.next || (p.duel ? 'Fastest draw' : 'Gold') : p.duel ? 'Not yet won' : p.next)}</small></span></div>`;
+        const acts = r.pastimes.filter((p) => !p.duel);
+        const duels = r.pastimes.filter((p) => p.duel);
+        const haps = r.happenings
+          .map((h) => `<li class="${h.done ? 'got' : ''}"><i>${h.done ? icon('check') : ''}</i>${esc(h.name)}</li>`)
+          .join('');
+        return `${head('Pastimes', 'Every contest keeps your best. Beat it and the board is rewritten.')}
+          <h5 class="pn-h">Contests ${tally(acts.filter((p) => p.best).length, acts.length)}</h5><div class="rows">${acts.map(row).join('')}</div>
+          <h5 class="pn-h">Quick draws ${tally(duels.filter((p) => p.best).length, duels.length)}</h5><div class="rows">${duels.map(row).join('')}</div>
+          <h5 class="pn-h">Happenings ${tally(r.happenings.filter((h) => h.done).length, r.happenings.length)}</h5><ul class="rc-ck">${haps}</ul>`;
+      }
+      case 'finds':
+        return `${head('Finds', 'Things left lying about the mesa, from the high rim to the deepest mine.')}${r.sets
+          .map((s) => {
+            const got = s.finds.filter(Boolean);
+            const left = s.total - s.found;
+            return `<section class="rc-set ${s.found >= s.total ? 'done' : ''}"><h5 class="pn-h">${esc(s.name)} ${tally(s.found, s.total)}</h5><i class="bar"><i style="transform:scaleX(${(s.total ? s.found / s.total : 0).toFixed(3)})"></i></i><p class="rc-d">${esc(s.desc)}</p>${
+              got.length ? `<ul class="rc-fd ${s.kind}">${got.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>` : ''
+            }<p class="pn-none">${left ? `${left} still out there.` : 'All found.'}</p></section>`;
+          })
+          .join('')}`;
+      case 'bounties': {
+        const label = { claimed: 'Claimed', taken: 'Taken', posted: 'On the board', unknown: '' };
+        const known = r.bounties.filter((b) => b.state !== 'unknown');
+        const rest = r.bounties.length - known.length;
+        return `${head('Bounties', "The sheriff's board has a poster for every outlaw worth the paper.")}<div class="rows">${known
+          .map(
+            (b) =>
+              `<div class="row rcb ${b.state}"><span class="pg rcg">${b.state === 'claimed' ? icon('check') : icon('poster')}</span><span class="rw-t"><b>${esc(b.name)}</b><small>${label[b.state]} · Level ${b.level}</small></span>${coin(b.money)}</div>`,
+          )
+          .join('')}</div>${rest ? `<p class="pn-none">${known.length ? `${rest} more ${rest === 1 ? 'poster is' : 'posters are'} not yet printed.` : 'No poster has gone up yet.'}</p>` : ''}`;
+      }
+      case 'trophies':
+        return `${head('Trophies', 'The named and the rare. A name is written here once its owner is in the ground.')}${r.trophies
+          .map(
+            (g) =>
+              `<h5 class="pn-h">${g.name} ${tally(g.got, g.rows.length)}</h5><ul class="rc-tp">${g.rows
+                .filter((t) => t.kills)
+                .map((t) => `<li class="got"><b>${esc(t.name)}</b><small>${t.title ? `${esc(t.title)} · ` : ''}×${t.kills}</small></li>`)
+                .join('')}${'<li>?</li>'.repeat(g.rows.length - g.got)}</ul>`,
+          )
+          .join('')}`;
+      case 'places':
+        return `${head('Places', 'Country you have set foot in, and how much of it you have put a name to.')}<div class="rows">${r.regions
+          .map((x) => {
+            const known = x.seen || x.found > 0;
+            const reg = REGION[x.id];
+            return `<div class="row rcr ${known ? '' : 'none'}"><span class="rw-t"><b>${known ? esc(reg?.[0] ?? x.id) : 'Unexplored country'}</b><small>${known ? esc(reg?.[1] ?? '') : 'Somewhere on the mesa'}</small><i class="bar"><i style="transform:scaleX(${(x.total ? x.found / x.total : 0).toFixed(3)})"></i></i></span><span class="rc-n"><b>${x.found}</b><small>of ${x.total}</small></span></div>`;
+          })
+          .join('')}</div>`;
+    }
+  }
+
   // ------------------------------------------------------------------ quests
 
   private questsHtml(): string {
@@ -1528,6 +1647,15 @@ export class Panels {
       const w = this.deps.quests.waypoints();
       this.wps.length = 0;
       this.wps.push(...w);
+      this.pinsN = -1;
+      this.mapDirty = true;
+    }
+    // pins follow the quest log, finds and places (bests and kills: on opening the map)
+    const save = this.deps.state.save;
+    const n = save.collected.length + disc.length;
+    if (n !== this.pinsN) {
+      this.pinsN = n;
+      buildPins(save, this.deps.quests, this.pins);
       this.mapDirty = true;
     }
   }
@@ -1549,7 +1677,8 @@ export class Panels {
   private mapHtml(): string {
     this.syncMarks();
     const m = this.selPoi ? this.marks.find((x) => x.id === this.selPoi) : undefined;
-    let detail = '';
+    const pin = this.selPoi && !m ? this.pins.find((x) => x.id === this.selPoi) : undefined;
+    let detail = pin ? this.pinHtml(pin) : '';
     let foot = '';
     if (m) {
       const poi = POIS.find((p) => p.id === m.id)!;
@@ -1564,6 +1693,7 @@ export class Panels {
         <p class="poi-d">${here ? `${icon('compass')}You are here` : `${icon('compass')}${Math.round(dist)} m ${this.bearing(poi.x - p.x, poi.z - p.z)}`}</p>
         ${!m.named ? `<p class="pn-none">Something is out here. Ride closer to find out.</p>` : ''}
         ${wpHere.map((w) => `<p class="poi-q">${icon('bang')}${esc(w.label)}</p>`).join('')}
+        ${m.named && m.kind === 'activity' ? activitiesAt(poi.x, poi.z).map((a) => this.bestHtml(a.id)).join('') : ''}
         ${m.travel && !m.discovered ? `<p class="pn-none">Find this hitching post on horseback to ride here from any other.</p>` : ''}
       </div>`;
       if (m.travel && m.discovered && !here) foot = `<button type="button" class="pb pri grow" data-act="ride" data-arg="${m.id}">${icon('horseshoe')}Ride to ${esc(m.name)}</button>`;
@@ -1579,10 +1709,50 @@ export class Panels {
       cls: 'map',
       list: `<div class="mp-host"></div>`,
       detail,
-      key: m?.id ?? '',
+      key: m?.id ?? pin?.id ?? '',
       foot,
       empty: side,
     });
+  }
+
+  /** "Best 420 · Silver · Gold at 500" for an activity, or that it is still to run. */
+  private bestHtml(actId: string): string {
+    const r = buildRecords(this.deps.state.save).pastimes.find((p) => p.id === actId);
+    if (!r) return '';
+    const medal = r.medal ? `<span class="md ${r.medal}">${icon('medal')}</span>` : `<span class="md ${r.best ? 'ran' : ''}">${icon('medal')}</span>`;
+    return `<div class="poi-b">${medal}<span class="rw-t"><b>${r.best ? `Best ${esc(r.best)}` : 'No run on the board'}</b><small>${esc(r.next || 'Gold')}</small></span></div>`;
+  }
+
+  /** The detail card of a pin (someone with work, a pastime, a find, a beaten foe). */
+  private pinHtml(pin: MapPin): string {
+    const p = this.deps.player.pos;
+    const dist = Math.hypot(pin.x - p.x, pin.z - p.z);
+    const where = `<p class="poi-d">${dist < 12 ? `${icon('compass')}You are here` : `${icon('compass')}${Math.round(dist)} m ${this.bearing(pin.x - p.x, pin.z - p.z)}`}</p>`;
+    const head = (cls: string, mark: string, title: string, sub: string) =>
+      `<div class="poi-h"><span class="pg ${cls}">${mark}</span><div><h3>${esc(title)}</h3><p>${esc(sub)}</p></div></div>`;
+    switch (pin.kind) {
+      case 'activity':
+        return `<div class="poi">${head('activity', icon('aim'), pin.name, 'Pastime')}${where}<p class="poi-t">${esc(pin.note)}</p>${this.bestHtml(pin.id.slice(4))}</div>`;
+      case 'find':
+        return `<div class="poi">${head('find', icon(pin.glyph), pin.name, 'Found')}${where}<p class="poi-t read">${esc(pin.note)}</p></div>`;
+      case 'foe':
+        return `<div class="poi">${head('foe', icon('poster'), pin.name, 'Named enemy')}${where}<p class="poi-t">${esc(pin.note.replace(/^./, (ch) => ch.toUpperCase()))}. The likes of this one do not stay buried long.</p></div>`;
+      default: {
+        const q = this.deps.quests;
+        const npc = pin.id === 'board' ? 'board' : pin.id.slice(4);
+        const pay = q.list('ready').filter((x) => x.turnIn === npc);
+        const work = (npc === 'board' ? q.board() : q.list('available')).filter((x) => x.state === 'available' && x.giver === npc);
+        const lvl = this.deps.state.level;
+        const line = (x: QuestView, mark: string, cls: string, tail: string) =>
+          `<p class="poi-q ${cls}"><i class="qm">${mark}</i><span>${esc(x.name)}<small>${tail}</small></span></p>`;
+        const rows = [
+          ...pay.map((x) => line(x, '?', '', 'Pay waiting')),
+          ...work.map((x) => (x.level > lvl ? line(x, '!', 'low', `Level ${x.level} · too green yet`) : line(x, '!', '', `Level ${x.level}`))),
+        ].join('');
+        const mark = pin.kind === 'handin' ? '?' : '!';
+        return `<div class="poi">${head(`qp ${pin.kind}`, mark, pin.name, pin.note)}${where}${rows || `<p class="poi-q"><i class="qm">?</i><span>Wants a word with you</span></p>`}</div>`;
+      }
+    }
   }
 
   private bearing(dx: number, dz: number): string {
@@ -1592,28 +1762,37 @@ export class Panels {
   }
 
   private legendHtml(): string {
-    const item = (cls: string, ic: string, label: string) => `<li><span class="pg ${cls}">${ic === '?' ? '?' : icon(ic)}</span>${label}</li>`;
-    return `<ul class="leg">
-      <li><span class="pg you">${icon('jump')}</span>You</li>
-      <li><span class="pg"><i class="dia main"></i></span>Quest objective</li>
+    const item = (cls: string, ic: string, label: string) => `<li><span class="pg ${cls}">${ic === '?' || ic === '!' ? ic : icon(ic)}</span>${label}</li>`;
+    return `<h6 class="leg-h">Your business</h6><ul class="leg">
+      <li><span class="pg you">${icon('you')}</span>You</li>
+      <li><span class="pg"><i class="dia main"></i></span>Tracked objective</li>
+      ${item('qp offer', '!', 'Work offered')}
+      ${item('qp handin', '?', 'Pay waiting')}
       ${item('tr', 'horseshoe', 'Hitching post')}
+      ${item('activity', 'aim', 'Pastime')}
+    </ul><h6 class="leg-h">The country</h6><ul class="leg">
       ${item('town', 'town', 'Town')}
       ${item('landmark', 'peak', 'Landmark')}
       ${item('camp', 'tent', 'Camp')}
       ${item('dungeon', 'skull', 'Dungeon')}
       ${item('mine', 'pick', 'Mine')}
       ${item('vista', 'eye', 'Vista')}
-      ${item('activity', 'aim', 'Pastime')}
+      ${item('trailhead', 'flag', 'Trailhead')}
       ${item('unk', '?', 'Unexplored')}
+    </ul><h6 class="leg-h">Your marks</h6><ul class="leg">
+      ${item('find', 'coin', 'Find')}
+      ${item('foe', 'poster', 'Named enemy')}
     </ul>`;
   }
 
   private bindMap(): void {
     const cv = this.mapCanvas;
     cv.style.touchAction = 'none';
+    // the desktop sheet is scaled (--k): bring the pointer back to layout px
     const local = (e: PointerEvent | WheelEvent) => {
       const r = cv.getBoundingClientRect();
-      return { x: e.clientX - r.left, y: e.clientY - r.top };
+      const k = r.width > 1 ? cv.offsetWidth / r.width : 1;
+      return { x: (e.clientX - r.left) * k, y: (e.clientY - r.top) * k };
     };
     const rebase = () => {
       const pts = [...this.ptrs.values()];
@@ -1736,7 +1915,9 @@ export class Panels {
     const w = this.mapEl.offsetWidth;
     const h = this.mapEl.offsetHeight;
     if (w < 2 || h < 2) return;
-    const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    // keep the ink sharp when the desktop sheet is scaled up
+    const zoom = Math.max(1, this.mapEl.getBoundingClientRect().width / w);
+    const dpr = Math.min(2.5, (window.devicePixelRatio || 1) * zoom);
     if (w !== this.mapW || h !== this.mapH || dpr !== this.view.dpr) {
       this.mapW = w;
       this.mapH = h;
@@ -1897,10 +2078,7 @@ export class Panels {
   // ------------------------------------------------------------------ pause
 
   private playTime(): string {
-    const s = Math.floor(this.deps.state.save.playSeconds);
-    const h = Math.floor(s / 3600);
-    const m = Math.floor((s % 3600) / 60);
-    return h ? `${h}h ${m}m` : `${m}m`;
+    return playTime(this.deps.state.save.playSeconds);
   }
 
   private pauseHtml(): string {

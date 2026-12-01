@@ -6,6 +6,7 @@ import { hash2, noise2 } from '../core/noise';
 import type { Waypoint } from '../game/quests/types';
 import { POIS, type PoiKind } from '../world/pois';
 import { icon } from './icons';
+import { PIN_GLYPHS, type MapPin, type PinKind } from './mappins';
 
 export const ZONE_M = 500;
 /** Height samples per side (2 m apart). */
@@ -58,7 +59,11 @@ export interface MapView {
   player: MapPlayer;
   pois: readonly MapMark[];
   waypoints: readonly Waypoint[];
+  /** Quest givers, pastimes, finds and beaten foes, bottom first. */
+  pins?: readonly MapPin[];
   selected?: string | null;
+  /** Buttons over the view's top-right corner (CSS px): labels keep out from under them. */
+  corner?: { w: number; h: number };
 }
 
 /** Map marks for every POI given the discovered list. Reuses `out`. */
@@ -105,6 +110,25 @@ function glyphRadius(m: MapMark): number {
   return m.travel ? 12 : 10.5;
 }
 
+// ---- pins
+
+const QUEST_PIN: Partial<Record<PinKind, string>> = { offer: '!', handin: '?', low: '!' };
+const MEDAL_RING: Record<string, string> = { gold: GOLD, silver: '#dfe4e8', bronze: '#d2905a' };
+/** How far above its spot a quest pin's head sits, and the head's radius (px at k = 1). */
+const PIN_RISE = 17;
+const PIN_HEAD = 9.5;
+/** Quest pins closer than this on screen share one (the best) pin. */
+const PIN_CROWD = 17;
+
+/** Finds crowd the trails and beaten foes the camps: only show them zoomed in. */
+function pinVisible(p: MapPin, scale: number): boolean {
+  return p.kind === 'find' ? scale >= 1.5 : p.kind === 'foe' ? scale >= 1.0 : true;
+}
+
+function pinRadius(p: MapPin): number {
+  return p.kind === 'find' ? 7 : p.kind === 'foe' ? 8.5 : p.kind === 'activity' ? 10.5 : PIN_HEAD;
+}
+
 interface Glyph {
   paths: Path2D[];
   rules: CanvasFillRule[];
@@ -144,6 +168,8 @@ export class MapRenderer {
   private vignetteSize = 0;
   /** Label boxes placed this draw (x0, y0, x1, y1). */
   private boxes = new Float32Array(4 * 160);
+  /** Quest pins kept this draw (x, y). */
+  private kept = new Float32Array(2 * 48);
 
   constructor(private terrain: { heightAt(x: number, z: number): number }) {}
 
@@ -157,7 +183,7 @@ export class MapRenderer {
     const t0 = performance.now();
     this.relief = this.paintRelief();
     this.sheet = this.paintSheet(this.relief);
-    for (const name of new Set([...Object.values(KIND_GLYPH), 'horseshoe'])) this.glyphs.set(name, parseGlyph(name));
+    for (const name of new Set([...Object.values(KIND_GLYPH), 'horseshoe', ...PIN_GLYPHS])) this.glyphs.set(name, parseGlyph(name));
     if (import.meta.env?.DEV) console.debug(`[map] built in ${(performance.now() - t0).toFixed(0)} ms`);
   }
 
@@ -528,6 +554,66 @@ export class MapRenderer {
     else this.glyph(c, KIND_GLYPH[m.kind], x, y, r, INK, CREAM, BRASS);
   }
 
+  /**
+   * A quest pin: a drop standing on its spot with "!" or "?" in the head, so
+   * it rides above the place glyph instead of covering it.
+   */
+  private questPin(c: CanvasRenderingContext2D, kind: PinKind, x: number, y: number, k: number, sel: boolean): void {
+    const r = PIN_HEAD * k;
+    const cy = y - PIN_RISE * k;
+    const low = kind === 'low';
+    c.beginPath();
+    c.moveTo(x, y);
+    c.quadraticCurveTo(x - r * 0.35, cy + r * 1.25, x - r * 0.86, cy + r * 0.52);
+    c.arc(x, cy, r, Math.PI - 0.55, 0.55, false);
+    c.quadraticCurveTo(x + r * 0.35, cy + r * 1.25, x, y);
+    c.closePath();
+    c.fillStyle = low ? '#a79a88' : GOLD;
+    c.strokeStyle = INK;
+    c.lineWidth = sel ? 3 : 2;
+    c.lineJoin = 'round';
+    c.stroke();
+    c.fill();
+    if (sel) {
+      c.strokeStyle = '#fff7dc';
+      c.lineWidth = 1.2;
+      c.stroke();
+    }
+    c.fillStyle = INK;
+    c.font = `700 ${Math.round(r * 1.55)}px Copperplate, 'Copperplate Gothic Bold', Rockwell, Georgia, serif`;
+    c.textAlign = 'center';
+    c.textBaseline = 'middle';
+    c.fillText(QUEST_PIN[kind] ?? '!', x, cy + r * 0.08);
+  }
+
+  private pin(c: CanvasRenderingContext2D, p: MapPin, x: number, y: number, k: number, sel: boolean): void {
+    if (QUEST_PIN[p.kind]) {
+      this.questPin(c, p.kind, x, y, k, sel);
+      return;
+    }
+    const r = pinRadius(p) * k;
+    if (sel) {
+      c.strokeStyle = GOLD;
+      c.lineWidth = 2.5;
+      c.beginPath();
+      c.arc(x, y, r + 5, 0, TAU);
+      c.stroke();
+    }
+    if (p.kind === 'find') this.glyph(c, p.glyph, x, y, r, 'rgba(228,207,162,0.92)', INK, 'rgba(42,22,13,0.75)');
+    else if (p.kind === 'foe') this.glyph(c, p.glyph, x, y, r, '#4a1712', '#f0c9a0', '#b9795a');
+    else {
+      this.glyph(c, p.glyph, x, y, r, INK, CREAM, MEDAL_RING[p.medal] ?? BRASS);
+      if (p.medal) {
+        // the medal won: a second ring in its metal
+        c.strokeStyle = MEDAL_RING[p.medal]!;
+        c.lineWidth = 1.6;
+        c.beginPath();
+        c.arc(x, y, r + 2.6, 0, TAU);
+        c.stroke();
+      }
+    }
+  }
+
   private diamond(c: CanvasRenderingContext2D, x: number, y: number, s: number): void {
     c.fillStyle = GOLD;
     c.strokeStyle = INK;
@@ -579,7 +665,7 @@ export class MapRenderer {
    * North-up circular minimap centred on the player, MINI_SPAN metres across,
    * drawn into a square canvas `size` px wide. No allocations.
    */
-  drawMini(c: CanvasRenderingContext2D, size: number, player: MapPlayer, pois: readonly MapMark[], waypoints: readonly Waypoint[]): void {
+  drawMini(c: CanvasRenderingContext2D, size: number, player: MapPlayer, pois: readonly MapMark[], waypoints: readonly Waypoint[], pins?: readonly MapPin[]): void {
     this.build();
     const relief = this.relief!;
     const R = size / 2;
@@ -640,6 +726,18 @@ export class MapRenderer {
       const oz = (m.z - pz) * s;
       if (ox * ox + oz * oz > lim * lim) continue;
       this.mark(c, m, R + ox, R + oz, 0.72 * gk);
+    }
+
+    // who has work or pay, and the pastimes (finds and old foes stay on the big map)
+    if (pins) {
+      for (let i = 0; i < pins.length; i++) {
+        const p = pins[i]!;
+        if (p.kind === 'find' || p.kind === 'foe') continue;
+        const ox = (p.x - px) * s;
+        const oz = (p.z - pz) * s;
+        if (ox * ox + oz * oz > lim * lim) continue;
+        this.pin(c, p, R + ox, R + oz, 0.74 * gk, false);
+      }
     }
 
     // quest waypoints: on the map if in range, else pinned to the rim with an arrow
@@ -753,8 +851,60 @@ export class MapRenderer {
       this.mark(c, m, x, y, k);
     }
 
-    // waypoints
+    // pins: finds and foes under, then pastimes, then who has work. Quest
+    // pins that crowd each other (Main Street, zoomed out) fold into the best one.
+    const pins = view.pins;
+    let nk = 0;
+    if (pins) {
+      for (let i = 0; i < pins.length; i++) {
+        const p = pins[i]!;
+        if (QUEST_PIN[p.kind] || !pinVisible(p, s)) continue;
+        const x = ox + p.x * s;
+        const y = oy + p.z * s;
+        if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
+        this.pin(c, p, x, y, k, p.id === view.selected);
+      }
+      // best first (the list ends with hand-ins), so a "?" beats a "!" in a crowd
+      for (let i = pins.length - 1; i >= 0; i--) {
+        const p = pins[i]!;
+        if (!QUEST_PIN[p.kind]) continue;
+        const x = ox + p.x * s;
+        const y = oy + p.z * s;
+        if (x < -30 || y < -10 || x > w + 30 || y > h + 50) continue;
+        let crowded = false;
+        if (p.id !== view.selected) {
+          for (let b = 0; b < nk && !crowded; b++) {
+            const dx = this.kept[b * 2]! - x;
+            const dy = this.kept[b * 2 + 1]! - y;
+            if (dx * dx + dy * dy < PIN_CROWD * PIN_CROWD) crowded = true;
+          }
+        }
+        if (crowded) continue;
+        if (nk < 48) {
+          this.kept[nk * 2] = x;
+          this.kept[nk * 2 + 1] = y;
+          nk++;
+        }
+        this.questPin(c, p.kind, x, y, k, p.id === view.selected);
+      }
+    }
+
+    // waypoints: a dotted line from the rider to the first, then the diamonds
     const wps = view.waypoints;
+    if (wps.length) {
+      const a = view.player.pos;
+      const b = wps[0]!;
+      c.save();
+      c.setLineDash([2, 7]);
+      c.lineCap = 'round';
+      c.lineWidth = 2.4;
+      c.strokeStyle = 'rgba(42,22,13,0.7)';
+      c.beginPath();
+      c.moveTo(ox + a.x * s, oy + a.z * s);
+      c.lineTo(ox + b.x * s, oy + b.z * s);
+      c.stroke();
+      c.restore();
+    }
     c.font = WP_FONT;
     c.textAlign = 'center';
     c.textBaseline = 'top';
@@ -765,7 +915,24 @@ export class MapRenderer {
       this.diamond(c, x, y, i === 0 ? 11 : 9);
     }
 
+    // the tracked objectives' own labels come first: a place name gives way to them
+    c.font = WP_FONT;
+    for (let i = 0; i < wps.length && nb < 160; i++) {
+      const wp = wps[i]!;
+      const half = c.measureText(wp.label).width / 2 + 3;
+      const x = ox + wp.x * s;
+      const y = oy + wp.z * s + 13;
+      const o = nb * 4;
+      this.boxes[o] = x - half;
+      this.boxes[o + 1] = y - 2;
+      this.boxes[o + 2] = x + half;
+      this.boxes[o + 3] = y + 16;
+      nb++;
+    }
+
     // labels, decluttered: selected and travel points first, then the rest
+    const cw = view.corner ? w - view.corner.w : w;
+    const ch = view.corner ? view.corner.h : 0;
     c.textAlign = 'left';
     c.textBaseline = 'middle';
     c.lineJoin = 'round';
@@ -784,7 +951,8 @@ export class MapRenderer {
         const tw = c.measureText(m.name).width;
         const r = glyphRadius(m) * k;
         let lx = x + r + 5;
-        if (lx + tw > w - 4 && x - r - 5 - tw > 4) lx = x - r - 5 - tw;
+        const edge = y < ch + 9 ? cw : w;
+        if (lx + tw > edge - 4 && x - r - 5 - tw > 4) lx = x - r - 5 - tw;
         const x0 = lx - 2;
         const y0 = y - 9;
         const x1 = lx + tw + 2;
@@ -831,14 +999,26 @@ export class MapRenderer {
     this.arrow(c, ox + p.pos.x * s, oy + p.pos.z * s, p.yaw, 12, true);
   }
 
-  /** The POI under a tap at CSS px (sx, sy), or null. */
-  hitTest(sx: number, sy: number, w: number, h: number, view: MapView): MapMark | null {
+  /** The place or pin under a tap at CSS px (sx, sy), or null. A pin wins a tie: it is drawn on top. */
+  hitTest(sx: number, sy: number, w: number, h: number, view: MapView): MapMark | MapPin | null {
     const s = view.scale;
     const ox = w / 2 - view.cx * s;
     const oy = h / 2 - view.cz * s;
     const k = Math.max(0.85, Math.min(1.25, 0.8 + s * 0.12));
-    let best: MapMark | null = null;
+    let best: MapMark | MapPin | null = null;
     let bestD = Infinity;
+    for (const p of view.pins ?? []) {
+      if (!pinVisible(p, s)) continue;
+      const quest = !!QUEST_PIN[p.kind];
+      const dx = ox + p.x * s - sx;
+      const dy = oy + p.z * s - (quest ? PIN_RISE * k : 0) - sy;
+      const d = Math.hypot(dx, dy);
+      const reach = quest ? 20 : Math.max(16, pinRadius(p) * k + 7);
+      if (d < reach && d - 4 < bestD) {
+        best = p;
+        bestD = d - 4;
+      }
+    }
     for (const m of view.pois) {
       if (!visibleAt(m, s)) continue;
       const dx = ox + m.x * s - sx;
