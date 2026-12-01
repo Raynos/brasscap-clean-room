@@ -193,9 +193,11 @@ export function tinModel(kind: TinKind): THREE.BufferGeometry {
 /** A bottle (amber or green glass, a little lit by the sun). */
 export function bottleModel(): THREE.BufferGeometry {
   const m = new MeshBuilder();
-  m.cyl(0, 0, 0.2, 0, 0.045, 0.045, 7, [0.35, 0.9, 0.35], 0.9);
-  m.cyl(0, 0.2, 0.27, 0, 0.045, 0.016, 7, [0.35, 0.9, 0.35], 0.9);
-  m.cyl(0, 0.27, 0.31, 0, 0.016, 0.016, 6, [0.5, 1.3, 0.5], 0.9);
+  // a stage bottle, not a real one: fat and bright enough to pick out of the brush at twelve metres on a phone
+  m.cyl(0, 0, 0.27, 0, 0.07, 0.07, 7, [0.3, 1.25, 0.45], 0.9);
+  m.cyl(0, 0.1, 0.19, 0, 0.074, 0.074, 7, [1.5, 1.35, 1.0], 0.2);
+  m.cyl(0, 0.27, 0.36, 0, 0.07, 0.026, 7, [0.3, 1.25, 0.45], 0.9);
+  m.cyl(0, 0.36, 0.44, 0, 0.026, 0.026, 6, [0.6, 2.1, 0.8], 0.9);
   return done(m);
 }
 

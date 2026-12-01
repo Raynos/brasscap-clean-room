@@ -177,8 +177,17 @@ export class Activities {
       const m = new MeshBuilder();
       fence(m, x0, z, x1, z, (x, zz) => g.terrain.heightAt(x, zz), 0);
       this.addStatic(m.geometry());
+      // the top rail runs straight from post to post (fence() in world/props/town.ts): stand each bottle on it, not on the ground under it
+      const posts = Math.max(1, Math.round((x1 - x0) / 2.4));
+      const railY = (x: number): number => {
+        const u = ((x - x0) / (x1 - x0)) * posts;
+        const i = Math.min(posts - 1, Math.max(0, Math.floor(u)));
+        const a = g.terrain.heightAt(x0 + ((x1 - x0) * i) / posts, z);
+        const b = g.terrain.heightAt(x0 + ((x1 - x0) * (i + 1)) / posts, z);
+        return a + (b - a) * (u - i) + 1.0;
+      };
       for (const t of ts) {
-        const y = g.terrain.heightAt(t.x, t.z) + 1.045;
+        const y = railY(t.x);
         list.push({ batch: this.bottles, i: this.bottles.add(t.x, y, t.z, mathRandom.next() * 6), t: target(t.x, y, t.z, 0) });
       }
     } else if (def.kind === 'train_bottles') {
@@ -378,13 +387,13 @@ export class Activities {
     if (!run || run.phase !== 'run') return;
     const k = run.def.kind;
     if (k !== 'gallery' && k !== 'bottles' && k !== 'train_bottles') return;
-    const radius = k === 'gallery' ? 0.36 : k === 'bottles' ? 0.28 : 0.4;
+    const radius = k === 'gallery' ? 0.36 : k === 'bottles' ? 0.31 : 0.42;
     let best: Target | null = null;
     let bt = r.far;
     for (const t of run.targets) {
       if (t.hit || (k === 'gallery' && (!t.tin || t.up < 0.6))) continue;
       _c.x = t.x;
-      _c.y = k === 'gallery' ? t.y + TIN_Y[t.tin!] : t.y + 0.16;
+      _c.y = k === 'gallery' ? t.y + TIN_Y[t.tin!] : t.y + 0.22;
       _c.z = t.z;
       const d = rayHitSphere(r.o, r.d, _c, radius);
       if (d >= 0 && d < bt) {
@@ -394,7 +403,7 @@ export class Activities {
     }
     if (!best) return;
     const g = this.g;
-    _v.set(best.x, k === 'gallery' ? best.y + TIN_Y[best.tin!] : best.y + 0.15, best.z);
+    _v.set(best.x, k === 'gallery' ? best.y + TIN_Y[best.tin!] : best.y + 0.22, best.z);
     if (k === 'gallery') {
       const pts = GALLERY_POINTS[best.tin!];
       run.score += pts;
