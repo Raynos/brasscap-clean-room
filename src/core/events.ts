@@ -66,7 +66,8 @@ export interface GameEvents {
   /** Plain text (never HTML); `color` tints it (loot names by rarity). */
   'toast': { text: string; kind?: 'info' | 'loot' | 'quest' | 'warn' | 'level'; color?: string };
   /** `now` puts it up at once, ahead of anything waiting (a title card that has to land on its cut). */
-  'banner': { title: string; sub?: string; now?: boolean };
+  /** `soft`: a place card, which steps aside when a fight starts. */
+  'banner': { title: string; sub?: string; now?: boolean; soft?: boolean };
   'save:written': {};
 }
 

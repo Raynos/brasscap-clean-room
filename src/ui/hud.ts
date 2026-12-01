@@ -108,7 +108,8 @@ export class Hud {
   /** Parent for full-screen panels. */
   readonly panels: HTMLElement;
   private last = { hp: -1, max: -1, lvl: -1, money: -1, xp: -1, fp: false, region: '' };
-  private bannerQueue: { title: string; sub?: string }[] = [];
+  private bannerQueue: { title: string; sub?: string; soft?: boolean }[] = [];
+  private bannerSoft = false;
   private bannerBusy = 0;
   private bannerUp = false;
   private bannerH!: HTMLElement;
@@ -214,7 +215,7 @@ export class Hud {
     root.append(this.panels);
 
     bus.on('toast', (t) => this.toast(t.text, t.kind, t.color));
-    bus.on('banner', (b) => this.showBanner(b.title, b.sub, b.now));
+    bus.on('banner', (b) => this.showBanner(b.title, b.sub, b.now, b.soft));
     this.layout();
   }
 
@@ -255,12 +256,12 @@ export class Hud {
     setTimeout(() => t.remove(), 3700);
   }
 
-  showBanner(title: string, sub?: string, now = false): void {
+  showBanner(title: string, sub?: string, now = false, soft = false): void {
     if (now) {
       this.bannerQueue.length = 0;
       this.bannerBusy = 0;
     }
-    this.bannerQueue.push({ title, sub });
+    this.bannerQueue.push({ title, sub, soft });
   }
 
   /** The interact prompt. Pass null to hide. */
@@ -414,13 +415,23 @@ export class Hud {
 
     // banners, one at a time; `bn` on the root lets the tracker step aside
     this.bannerBusy -= dt;
+    // a place's card is scenery: it steps aside when a fight starts, and does not come up in one
+    const fight = (this.game?.mobs.inCombat ?? 0) > 0;
+    if (fight) {
+      if (this.bannerSoft && this.bannerBusy > 0.9 && this.bannerBusy < 3.4) {
+        this.banner.classList.add('cut');
+        this.bannerBusy = 0.32;
+      }
+      while (this.bannerQueue[0]?.soft) this.bannerQueue.shift();
+    }
     if (this.bannerBusy <= 0 && this.bannerQueue.length) {
       const b = this.bannerQueue.shift()!;
+      this.bannerSoft = !!b.soft;
       this.bannerH.textContent = b.title;
       this.bannerP.textContent = b.sub ?? '';
       // the title's length sets its type size (hud.css: .banner --fit)
       this.banner.style.setProperty('--n', String(Math.max(8, b.title.length)));
-      this.banner.classList.remove('on');
+      this.banner.classList.remove('on', 'cut');
       void this.banner.offsetWidth;
       this.banner.classList.add('on');
       this.bannerBusy = 3.9;
