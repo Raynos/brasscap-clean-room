@@ -1,0 +1,211 @@
+// The still shot list for docs/media (see the kit's shots template for the
+// item fields). Runs in the page after runner.js and adapter.js; node reads
+// it too, so nothing at the top level may touch the page.
+//
+// Positions are game metres (x east, z south, y up); see the conventions at
+// the top of adapter.js. Places are from src/world/pois.ts and the first
+// sights from src/game/data/vistas.ts.
+
+/** staging helpers shared by shots.js and clips.js */
+const MS = {
+  /** a late save: the main quest done up to the Mother Lode, at level 16 */
+  late(A) { A.story('mq12', 16, { take: true }); },
+  /**
+   * the drifter at `at` ([x, z] on the top surface, or [x, y, z] on the floor
+   * under y) looking at `look` ([x, z]); the boom behind, held. o: pitch, boom,
+   * turn (camera yaw offset), face (the drifter's own yaw), secs, clip
+   */
+  async spot(M, A, at, look, o = {}) {
+    const [x, y, z] = at.length === 3 ? at : [at[0], null, at[1]];
+    const yaw = Math.atan2(look[0] - x, look[1] - z);
+    await A.put(M, x, z, o.face ?? yaw, y);
+    M.cam({ yaw: yaw + (o.turn ?? 0), pitch: o.pitch ?? -0.1, boom: o.boom ?? 8, clip: o.clip ?? false });
+    await M.secs(o.secs ?? 1.6);
+    A.hideClutter();
+  },
+  /**
+   * the drifter `dist` m out from `c` ([x, z] or [x, y, z]) on the side the
+   * compass bearing `deg` points to (0 = south, 90 = east), facing `c`; the
+   * boom behind. o: dist, boom, pitch, clip, secs
+   */
+  async orbit(M, A, c, deg, o = {}) {
+    const [x, y, z] = c.length === 3 ? c : [c[0], null, c[1]];
+    const r = (deg * Math.PI) / 180, d = o.dist ?? 7;
+    const px = x + Math.sin(r) * d, pz = z + Math.cos(r) * d, yaw = Math.atan2(-Math.sin(r), -Math.cos(r));
+    await A.put(M, px, pz, yaw, y);
+    M.cam({ yaw, pitch: o.pitch ?? -0.14, boom: o.boom ?? 9, clip: o.clip ?? false });
+    await M.secs(o.secs ?? 1.6);
+    A.hideClutter();
+  },
+  /** a fixed lens from `from` at `at` (both [x, y, z]), the drifter parked at `park` ([x, z] or [x, y, z]) */
+  async lens(M, A, from, at, o = {}) {
+    const p = o.park ?? [from[0], from[2]];
+    const [x, y, z] = p.length === 3 ? p : [p[0], null, p[1]];
+    await A.put(M, x, z, o.face ?? Math.atan2(at[0] - x, at[2] - z), y);
+    M.cam({ pos: from, at, fov: o.fov ?? 50 });
+    await M.secs(o.secs ?? 1.6);
+    A.hideClutter();
+  },
+};
+
+const MEDIA_SECTIONS = {
+  zone: ['The zone, part by part', 'Every part of the map: the mesa tops, the canyon and the mines inside the rock. The HUD is on, as a player sees it. The sun never moves (the zone is one long sunset), so there is no night; the dust storm is the only weather. Most stills stand in a late save (the main quest done up to the Mother Lode, level 16); the few that do not say so.'],
+  golden: ['Golden frames', 'Fixed lenses with the HUD off: the frames every change to the look is measured against. Each names its lens and save, so a re-shoot frames the same picture.'],
+  hud: ['The HUD', 'The HUD in its contexts and every panel, in portrait and landscape (touch) and on desktop. Files end -p, -l or -d for the layout.'],
+  combat: ['Combat', 'Weapons, skills, enemies, elites and bosses, staged with the drifter made invulnerable and the camera held.'],
+  features: ['Features', 'One showcase per system.'],
+  clips: ['Clips', 'Short gameplay videos, each 10 s or less, H.264 at 30 fps with no sound, frame-stepped on a fixed clock.'],
+};
+
+const Z = (id, title, setup, o = {}) => ({ id: 'zone/' + id, title, ...o, setup });
+
+const MEDIA_SHOTS = [
+  // ================================================================ zone: the mesa tops
+  Z('arrival', 'Stepping off the stage at the North Trailhead', async (M, A) => { await MS.spot(M, A, [250, 14], [228, 84]); }, {
+    what: 'A new save: level 1, the first quest "End of the Line" on the tracker, the stage road running south into Brasscap.',
+    where: 'North Mesa, the North Trailhead.', why: 'The first frame a player sees; the only still at level 1.' }),
+  Z('main-street', 'Main Street, Brasscap', async (M, A) => { MS.late(A); await MS.spot(M, A, [228, 46], [228, 100]); }, {
+    what: 'Brasscap main street: false-front stores with lit windows, the boardwalks, buttes behind.',
+    where: 'North Mesa, Brasscap, at the north end of the street.', why: 'The hub town; every errand starts here.' }),
+  Z('saloon', 'The Brass Bell Saloon', async (M, A) => { MS.late(A); await MS.spot(M, A, [225, 80], [242, 74]); }, {
+    what: 'The two-storey Brass Bell with its balcony, and Big Mags Dolan at the door.',
+    where: 'Brasscap, the east side of main street.', why: 'The saloon keeper is a vendor and a quest giver.' }),
+  Z('sheriff', "The sheriff's office and the bounty board", async (M, A) => { MS.late(A); await MS.orbit(M, A, [214, 62], 90); }, {
+    what: 'The bounty board ("Wanted") outside the sheriff\'s office, with its read prompt on the HUD.',
+    where: 'Brasscap, the west side of main street.', why: 'Bounties are the side-content loop; Sheriff Ada Larkin gives the main quest.' }),
+  Z('gunsmith', "Fitch's Guns", async (M, A) => { MS.late(A); await MS.orbit(M, A, [212, 86], 90); }, {
+    what: 'Gideon Fitch at the gunsmith\'s door, with the talk prompt up.',
+    where: 'Brasscap, the west side of main street.', why: 'The weapon shop.' }),
+  Z('store', 'Quint Mercantile', async (M, A) => { MS.late(A); await MS.orbit(M, A, [242, 98], 270); }, {
+    what: 'The Quint Mercantile general store, Odalys Quint on the porch.',
+    where: 'Brasscap, the east side of main street.', why: 'Tonics, dynamite and kit are bought here.' }),
+  Z('livery', 'Reed Livery', async (M, A) => { MS.late(A); await MS.orbit(M, A, [200, 106], 90); }, {
+    what: 'The red livery barn and Tobias Reed, the stable master.',
+    where: 'Brasscap, the south-west corner of town.', why: 'Where the horse comes from.' }),
+  Z('depot', 'Brasscap Depot', async (M, A) => { MS.late(A); await MS.orbit(M, A, [236, 126], 225, { dist: 9 }); }, {
+    what: 'The depot at the south end of town, a wagon by the platform, spires on the skyline.',
+    where: 'Brasscap, the south end of main street.', why: 'The town end of the railroad business; the track itself runs down in the canyon.' }),
+  Z('consolidated-head', 'Consolidated No. 1 Shaft', async (M, A) => { MS.late(A); await MS.spot(M, A, [200, 92], [186, 96]); }, {
+    what: 'The Consolidated headframe against the low sun.',
+    where: 'North Mesa, west of town.', why: 'The lift here goes down into the mines inside the mesa (quest "Going Down").' }),
+  Z('long-drop-top', 'The Long Drop, from the rim', async (M, A) => { MS.late(A); await MS.spot(M, A, [247, 250.6, 144], [258, 187], { boom: 10, pitch: -0.35 }); }, {
+    what: 'The cliff-lift cables running off the rim and down to the canyon floor.',
+    where: 'North Mesa, the south rim behind the depot.', why: 'The Long Drop links the mesa top and the canyon (quest "The Long Drop").' }),
+  Z('pruitt', 'Pruitt Homestead', async (M, A) => { MS.late(A); await MS.orbit(M, A, [142, 72], 180, { dist: 14, boom: 10, pitch: -0.1 }); }, {
+    what: 'Hester Pruitt\'s homestead: the cabin, fence and wagon, a spire behind.',
+    where: 'North Mesa, on the way to Telegraph Hill.', why: 'An early quest giver; the bottle-shooting fence is here.' }),
+  Z('telegraph-hill', 'Telegraph Hill', async (M, A) => { MS.late(A); await MS.orbit(M, A, [78, 32], 225, { dist: 16, boom: 10, pitch: -0.05 }); }, {
+    what: 'The telegraph line on the hill among saguaros, spires far off.',
+    where: 'North Mesa, the north-west corner.', why: 'The level 1-3 area.' }),
+  Z('needles', 'The Needles', async (M, A) => { MS.late(A); await MS.orbit(M, A, [440, 44], 180); }, {
+    what: 'From the Needles: a flat-topped butte and spires over the mesa.',
+    where: 'North Mesa, the north-east corner.', why: 'A level 4-6 area of spires.' }),
+  Z('coach-bridge', 'Coach Bridge over Stagecoach Draw', async (M, A) => { MS.late(A); await MS.spot(M, A, [150, 116], [138, 132]); }, {
+    what: 'Coach Bridge, a timber bridge hung from a frame over Stagecoach Draw.',
+    where: 'North Mesa, its south-west edge.', why: 'The road from town to the West Mesa crosses here.' }),
+  Z('lazy-k', 'The Lazy K gate', async (M, A) => { MS.late(A); await MS.spot(M, A, [470, 250], [500, 250]); }, {
+    what: 'The Lazy K ranch gate with its steer skull, the corral fence and saguaros.',
+    where: 'East Mesa, the ranch.', why: 'Quest "The Lazy K", the horse race and the stampede happen here.' }),
+  Z('lazy-k-barn', 'The Lazy K barn', async (M, A) => { MS.late(A); await MS.orbit(M, A, [430, 250], 180); }, {
+    what: 'The red barn and yard of the Lazy K, spires behind.',
+    where: 'East Mesa, the ranch yard.', why: 'Walt Kessler\'s ranch, the heart of the East Mesa.' }),
+  Z('anvil-butte', 'Anvil Butte', async (M, A) => { MS.late(A); await MS.orbit(M, A, [466, 296], 180, { dist: 12, boom: 10 }); }, {
+    what: 'A broad butte over a row of desert trees.',
+    where: 'East Mesa, south of the ranch.', why: 'Open range between the ranch and the Sisters.' }),
+  Z('boot-hill', 'Boot Hill', async (M, A) => { MS.late(A); await MS.spot(M, A, [160, 226], [128, 238]); }, {
+    what: 'The graveyard of crosses and headstones, the mission high on its butte behind.',
+    where: 'West Mesa, Boot Hill.', why: 'Brother Ignacio is here; the way up to the mission starts here.' }),
+  Z('mission-gate', 'The Mission Gate', async (M, A) => { MS.late(A); await MS.spot(M, A, [136, 238], [120, 238]); }, {
+    what: 'The stair to the mission gate, iron gates open and torches lit.',
+    where: 'West Mesa, the foot of Mission Butte.', why: 'The way into the first dungeon, the Mission of the Brass Bell.' }),
+  Z('mission', 'Inside the Mission of the Brass Bell', async (M, A) => { MS.late(A); await MS.orbit(M, A, [92, 336, 236], 0); }, {
+    what: 'The mission on top of the butte: broken adobe walls, a well, the desert far below.',
+    where: 'West Mesa, the top of Mission Butte.', why: 'The first dungeon, where the Deacon is fought (here after he is beaten).' }),
+  Z('preacher', 'The Preacher', async (M, A) => { MS.late(A); await MS.orbit(M, A, [30, 296], 180, { dist: 45, pitch: 0.15, clip: true }); }, {
+    what: 'The Preacher, a lone red spire, over a scatter of grave markers.',
+    where: 'West Mesa, its far west edge.', why: 'A landmark seen from the mission.' }),
+  Z('houses-rim', 'The Hanging Houses, from the rim', async (M, A) => { MS.late(A); await MS.orbit(M, A, [96, 276], 0); }, {
+    what: 'A shack on stilts at the top of the Hanging Houses.',
+    where: 'West Mesa, the rim above the canyon wall.', why: 'The top of the outlaw hideout; quest "The Hanging Houses" climbs it ladder by ladder.' }),
+  Z('hollis', 'Hollis Homestead', async (M, A) => { MS.late(A); await MS.orbit(M, A, [300, 432], 0); }, {
+    what: 'A homestead with a windmill, a picket fence and a laundry line.',
+    where: 'South Mesa.', why: 'The South Mesa homesteads, on the way to the High Rim.' }),
+  Z('high-rim', 'The High Rim', async (M, A) => { MS.late(A); await MS.spot(M, A, [400, 372, 478], [300, 400], { pitch: -0.15 }); }, {
+    what: 'From the High Rim, the highest ground: buttes and the canyon far below.',
+    where: 'South Mesa, the High Rim.', why: 'The highest walkable ground, and Old Thunder\'s at the end.' }),
+  Z('sentinels', 'The Sentinels', async (M, A) => { MS.late(A); await MS.orbit(M, A, [468, 482], 270, { dist: 45, pitch: 0.15, clip: true }); }, {
+    what: 'Two tall red spires, the Sentinels.',
+    where: 'South Mesa, the south-east corner.', why: 'A landmark at the edge of the zone.' }),
+  // ================================================================ zone: the bench and the canyon
+  Z('perdition', 'Perdition, the ghost town on the bench', async (M, A) => { MS.late(A); await MS.orbit(M, A, [178, 123, 279], 90); }, {
+    what: 'Perdition\'s white church and the Hanging Houses in the canyon wall behind.',
+    where: 'The canyon, the bench halfway down.', why: 'Old Jubal\'s ghost town; the duel at the gallows is here.' }),
+  Z('perdition-street', 'Perdition main street', async (M, A) => { MS.late(A); await MS.orbit(M, A, [178, 123, 279], 270); }, {
+    what: 'The empty street of Perdition, a campfire and a wagon.',
+    where: 'The canyon, the bench.', why: 'The ghost town is the stop halfway down.' }),
+  Z('gulch', 'Rattlesnake Gulch', async (M, A) => { MS.late(A); await MS.orbit(M, A, [356, 123, 332], 90); }, {
+    what: 'A slot of the gulch with the Sorrow running far below.',
+    where: 'The canyon, the bench at Rattlesnake Gulch.', why: 'A level 7-9 area, where the bench drops toward the river.' }),
+  Z('halt', 'Brasscap Halt', async (M, A) => { MS.late(A); await MS.orbit(M, A, [264, 19, 206], 0); }, {
+    what: 'The halt platform and its sign, Kenji Sato the section boss on the boards.',
+    where: 'The canyon floor at the foot of the Long Drop.', why: 'The train stops here; the handcar run starts here.' }),
+  Z('perdition-sign', 'The trail sign to Perdition', async (M, A) => { MS.late(A); await MS.spot(M, A, [236, 20.1, 282], [227, 322], { pitch: 0.2, clip: true }); }, {
+    what: 'A lamplit signpost: "Perdition, 1 mile, no law", under the striped canyon wall.',
+    where: 'The canyon floor by the trestle, below the bench.', why: 'The trail up to the ghost town starts here.' }),
+  Z('bench-shelf', 'The canyon from the bench shelf', async (M, A) => { MS.late(A); await MS.spot(M, A, [226.6, 50, 277.15], [229, 318], { pitch: -0.3 }); }, {
+    what: 'Looking down on the trestle and the green river from a shelf in the wall.',
+    where: 'The canyon wall above the trestle.', why: 'A first-sight view: the river and the rail together.' }),
+  Z('widows-needle', "The Widow's Needle", async (M, A) => { MS.late(A); await MS.spot(M, A, [336, 16.8, 300], [292, 244], { pitch: 0.2 }); }, {
+    what: 'The Widow\'s Needle rising over Rosa Vega\'s wagon on the river flat.',
+    where: 'The canyon floor, by the Sorrow.', why: 'A landmark of the canyon, with Rosa\'s camp below it.' }),
+  Z('rosa-camp', "Rosa's camp", async (M, A) => { MS.late(A); await MS.spot(M, A, [344, 19, 300], [330, 292]); }, {
+    what: 'Rosa Vega\'s camp: wagon, laundry line and a tarp.',
+    where: 'The canyon floor, by the Sorrow.', why: 'Rosa teaches the lariat here (quest "Rope and Iron").' }),
+  Z('camp-narrows', 'Tin Camp: The Narrows', async (M, A) => { MS.late(A); await MS.spot(M, A, [376, 19, 196], [392, 186]); }, {
+    what: 'A Tin Hand stockade of sharpened logs with a watchtower.',
+    where: 'The canyon floor, east of the halt.', why: 'The outlaws\' camps along the railroad are cleared one by one.' }),
+  Z('camp-inside', 'Inside a Tin Hand camp', async (M, A) => { MS.late(A); await MS.orbit(M, A, [392, 19, 186], 0); }, {
+    what: 'Inside the stockade: a cookfire and a spit, the gate behind.',
+    where: 'The canyon floor, the same camp.', why: 'What a camp holds once it is cleared.' }),
+  Z('camp-widows-bend', "Tin Camp: Widow's Bend", async (M, A) => { MS.late(A); await MS.spot(M, A, [250, 19, 252], [262, 262]); }, {
+    what: 'The Widow\'s Bend stockade with its red banners, the railroad in front.',
+    where: 'The canyon floor, Widow\'s Bend.', why: 'A second Tin Hand camp, beside the track.' }),
+  Z('east-portal', 'The East Portal', async (M, A) => { MS.late(A); await MS.orbit(M, A, [447, 20, 191], 180); }, {
+    what: 'The railroad tunnel\'s stone portal in the canyon wall.',
+    where: 'The canyon, the east end.', why: 'The track goes into the rock here and loops under the South Mesa.' }),
+  Z('west-portal', 'The West Portal', async (M, A) => { MS.late(A); await MS.orbit(M, A, [97, 20, 396], 180); }, {
+    what: 'The track curving into the West Portal.',
+    where: 'The canyon, the west end.', why: 'The other mouth of the tunnel loop.' }),
+  // ================================================================ zone: inside the mesas
+  Z('hollow', 'The Hollow', async (M, A) => { MS.late(A); await MS.spot(M, A, [150, 120, 60], [132, 52]); }, {
+    what: 'The underground town lit by strings of lanterns, Wen Li the mine engineer by the path.',
+    where: 'Inside the North Mesa, the Hollow.', why: 'The hub of the mines (quest "Going Down").' }),
+  Z('candlewick', 'Candlewick camp', async (M, A) => { MS.late(A); await MS.spot(M, A, [140, 120, 58], [132, 52]); }, {
+    what: 'Candlewick camp and its company store under lantern strings.',
+    where: 'Inside the North Mesa, the Hollow.', why: 'Agnes Thorne\'s camp; the miners\' vendor.' }),
+  Z('pump-house', 'The Pump House', async (M, A) => { MS.late(A); await MS.orbit(M, A, [300, 60, 60], 0); }, {
+    what: 'The pump engine\'s great flywheel in the dark.',
+    where: 'Inside the North Mesa, the Consolidated workings.', why: 'The upper mines, level 13-15.' }),
+  Z('sump', 'The Sump', async (M, A) => { MS.late(A); await MS.spot(M, A, [162, 10.4, 76], [163, 87]); }, {
+    what: 'A plank dock over black water at the bottom of the mine. Weak: dark, and the figure on the dock reads small.',
+    where: 'Inside the North Mesa, the lowest level.', why: 'The deepest part of the upper mines.' }),
+  Z('underhalt', 'Underhalt station', async (M, A) => { MS.late(A); await MS.orbit(M, A, [330, 20, 470], 90); }, {
+    what: 'Underhalt: the telegraph shack and platform in the cavern, stacked freight on the right. Weak: a red post cuts across the drifter.',
+    where: 'Inside the South Mesa, on the tunnel loop.', why: 'Where the train is driven to in "The Mother Lode".' }),
+  Z('deep-workings', 'The Deep Workings', async (M, A) => { MS.late(A); await MS.spot(M, A, [366, 160, 434], [380, 416]); }, {
+    what: 'The Deep Workings: a brazier, timbered drifts and a notice board.',
+    where: 'Inside the South Mesa.', why: 'The level 16-18 mines, on the way to the Mother Lode.' }),
+  Z('mother-lode', 'The Mother Lode', async (M, A) => { MS.late(A); await MS.spot(M, A, [395.5, 7.2, 402.5], [394, 422], { pitch: 0.15 }); }, {
+    what: 'A cavern of blue crystal; the drifter dark against it.',
+    where: 'Inside the South Mesa, at the bottom.', why: 'The last dungeon, Tinplate Crowe\'s works.' }),
+  // ================================================================ zone: the dust storm
+  Z('storm-sorrow', 'A dust storm on the Sorrow', async (M, A) => { MS.late(A); await MS.spot(M, A, [336, 16.8, 300], [292, 244], { pitch: 0.2 }); }, {
+    weather: 'storm', what: 'The dust storm: the Widow\'s Needle gone to a shape in the haze, Rosa\'s wagon in front.',
+    where: 'The canyon floor, by the Sorrow.', why: 'The only weather; the same view as "The Widow\'s Needle" above.' }),
+  Z('storm-camp', 'A dust storm over a Tin Hand camp', async (M, A) => { MS.late(A); await MS.spot(M, A, [250, 19, 252], [262, 262]); }, {
+    weather: 'storm', what: 'The Widow\'s Bend stockade in the storm, the far wall lost.',
+    where: 'The canyon floor, Widow\'s Bend.', why: 'The same camp as above, so the storm reads side by side.' }),
+  Z('storm-sign', 'A dust storm at the Perdition sign', async (M, A) => { MS.late(A); await MS.spot(M, A, [236, 20.1, 282], [227, 322], { pitch: 0.2, clip: true }); }, {
+    weather: 'storm', what: 'The same signpost with the canyon wall gone into brown dust.',
+    where: 'The canyon floor by the trestle.', why: 'The same view as "The trail sign to Perdition", so the storm reads side by side.' }),
+];
