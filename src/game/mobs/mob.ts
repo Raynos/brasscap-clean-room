@@ -1,6 +1,7 @@
 // A living enemy: the body, the numbers, and the machinery that turns a
 // brain's intentions (types.ts) into movement, telegraphed attacks and hurt.
 import * as THREE from 'three';
+import { bus } from '../../core/events';
 import { Rng } from '../../core/noise';
 import type { Physics } from '../../physics/physics';
 import type { EnemyDef } from '../defs';
@@ -155,6 +156,10 @@ export class Mob implements MobView {
   private fired = false;
   private shots = 0;
   private shotT = 0;
+  /** An aimed shot: where the sights settled, the next wink of the scope, and whether they have settled. */
+  private aimAt = new THREE.Vector3();
+  private winkT = 0;
+  private locked = false;
   private hitDone = false;
   private from = new THREE.Vector3();
   private to = new THREE.Vector3();
@@ -302,6 +307,8 @@ export class Mob implements MobView {
     this.hitDone = false;
     this.shots = 0;
     this.shotT = 0;
+    this.winkT = 0;
+    this.locked = false;
     const p = this.player;
     this.to.set(p.x, p.y, p.z);
     this.from.copy(this.pos);
@@ -678,6 +685,7 @@ export class Mob implements MobView {
         this.facePlayer();
         const pitch = Math.atan2(p.y + 1.1 - (this.pos.y + this.body.height * 0.8), Math.max(1, this.dist));
         this.body.aim(1, pitch);
+        if (a.sight && t < a.windup) this.sightIn(a, a.sight, t, dt);
         if (t >= a.windup) {
           this.shotT -= dt;
           while (this.shots < a.shots && this.shotT <= 0) {
@@ -866,6 +874,26 @@ export class Mob implements MobView {
     }
   }
 
+  /** The long gun settles: the scope winks brighter as it comes, then the aim stops and the spot is painted. */
+  private sightIn(a: Extract<Attack, { kind: 'shot' }>, sight: number, t: number, dt: number): void {
+    const host = this.host;
+    const s = host.sense;
+    const u = t / a.windup;
+    this.winkT -= dt;
+    if (this.winkT <= 0) {
+      this.winkT = 0.11;
+      const k = 0.5 + u * 1.5;
+      host.vfx.burst(this.body.muzzle(_a), { n: 1, speed: [0, 0], life: [0.14, 0.18], size: [k, k * 1.15], color: [6, 3.2 + u * 1.5, 1.6], add: true });
+    }
+    if (this.locked || t < a.windup - sight) return;
+    this.locked = true;
+    this.aimAt.set(s.x, s.y + (s.mounted ? 1.9 : 1.15), s.z);
+    // painted on the world, not on a deck going by under it: from a moving train the spot is left behind
+    host.warn(s.x, s.y, s.z, 1.0, sight, null);
+    bus.emit('sfx', { name: 'hammer_cock', pos: { x: s.x, y: s.y, z: s.z }, vol: 0.9 });
+    host.vfx.tracer(this.body.muzzle(_a), this.aimAt, 0.014, [5, 1.4, 0.7]);
+  }
+
   private fireShot(a: Extract<Attack, { kind: 'shot' }>): void {
     const host = this.host;
     const s = host.sense;
@@ -874,7 +902,8 @@ export class Mob implements MobView {
     const chest = _b.set(s.x, s.y + (s.mounted ? 1.9 : 1.15), s.z);
     const sp = Math.hypot(s.vx, s.vz);
     const spread = a.spread + (sp > 3 ? 1.6 : 0) + (sp > 6.5 ? 1.6 : 0) + (s.rolling ? 14 : 0) + (s.mounted ? 2.5 : 0);
-    const base = _c.subVectors(chest, muzzle);
+    // an aimed shot goes where the sights settled, not where the drifter is now
+    const base = _c.subVectors(a.sight && this.locked ? this.aimAt : chest, muzzle);
     const range = base.length();
     base.normalize();
     this.body.fire();

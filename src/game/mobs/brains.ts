@@ -473,7 +473,7 @@ function gunShot(m: MobView): Attack {
     case 'coachgun':
       return { kind: 'shot', windup: 0.75, recover: 0.9, shots: rare(m.def) && chance(m, 0.5) ? 2 : 1, interval: 0.4, spread: 9, pellets: 6, mult: 1.6 };
     case 'buffalo':
-      return { kind: 'shot', windup: 1.2, recover: 0.9, shots: 1, interval: 0, spread: 0.6, mult: 1.9 };
+      return { kind: 'shot', windup: 1.2, recover: 0.9, shots: 1, interval: 0, spread: 0.6, mult: 1.9, sight: 0.45 };
     case 'revolvers':
       return { kind: 'shot', windup: 0.6, recover: 0.5, shots: 3, interval: 0.28, spread: 4, mult: 0.7 };
     default:

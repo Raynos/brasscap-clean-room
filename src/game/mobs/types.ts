@@ -59,6 +59,12 @@ export type Attack =
       pellets?: number;
       /** Keep moving while firing (riders, strafing gunhands). */
       mobile?: boolean;
+      /**
+       * A long gun's aimed shot: the scope winks all through the windup, and this
+       * many seconds before the trigger the aim stops following. The spot is
+       * painted on the ground; step off it and the round goes where you were.
+       */
+      sight?: number;
     }
   /** A lobbed stick of dynamite (or keg): lands near where the player stands now. */
   | { kind: 'throw'; windup: number; recover: number; fuse: number; radius: number; mult: number; count?: number; scatter?: number }
