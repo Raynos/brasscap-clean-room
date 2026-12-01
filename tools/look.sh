@@ -5,24 +5,8 @@
 # Each query is the URL query string (e.g. 'cam=236,256,40,200,-8').
 # Shots land in .shots/<name>.png. Extra JS can be run via LOOK_JS (evaluated before each shot).
 set -euo pipefail
-export AGENT_BROWSER_SESSION="brasscap"
-# One browser at a time: several agents share the single "brasscap" session, so take turns.
-# Everything is anchored to the repo, not to where the caller happens to stand: one lock for everybody.
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-LOCK="$ROOT/.shots/.browser.lock"
-mkdir -p "$ROOT/.shots"
-waited=0
-until mkdir "$LOCK" 2>/dev/null; do
-  # A run keeps its lock fresh as it works (alive, below); one untouched for 5 minutes died without letting go.
-  if [ -n "$(find "$LOCK" -maxdepth 0 -mmin +5 2>/dev/null)" ]; then rm -rf "$LOCK" 2>/dev/null || true; continue; fi
-  sleep 3; waited=$((waited+3))
-  if [ $waited -gt 1800 ]; then echo "browser busy for 30 min, giving up" >&2; exit 1; fi
-done
-echo $$ > "$LOCK/owner"
-# Still ours? (If not, another run took it for dead: leave the browser to them.)
-mine() { [ "$(cat "$LOCK/owner" 2>/dev/null)" = "$$" ]; }
-alive() { if mine; then touch "$LOCK"; else echo "lost the browser lock to another run: stopping" >&2; exit 1; fi; }
-trap 'if mine; then agent-browser close >/dev/null 2>&1 || true; rm -rf "$LOCK" 2>/dev/null || true; fi' EXIT
+# One browser at a time, first come, first served (see turn.sh).
+source "$(dirname "$0")/turn.sh"
 W=402; H=874; DPR=2
 while getopts "ld" o; do
   case $o in
