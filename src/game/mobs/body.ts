@@ -120,7 +120,7 @@ export class HumanBody implements Body {
 
   flinch(strength: number): void {
     if (strength > 0.25) this.anim.play('flinch', { speed: 1.1 });
-    this.human.material.uniforms.uFlash!.value = Math.min(0.85, 0.35 + strength);
+    this.human.material.uniforms.uFlash!.value = Math.min(0.85, 0.35 + strength) * flashFor(this.height);
   }
 
   stagger(): void {
@@ -158,6 +158,16 @@ export class HumanBody implements Body {
 
 const CREATURE_ANIM: Record<string, CreatureAct> = { bite: 'bite', claw: 'claw', sting: 'sting', tail: 'tail', slam: 'slam', slash: 'claw', heavy: 'slam', stab: 'bite', whirl: 'tail' };
 
+/**
+ * How much of the white hit flash a body of this height takes. A man goes nearly white for a
+ * tenth of a second and that reads as a hit; a twelve-metre wyrm doing the same whites out half
+ * a phone screen, so past three metres the flash thins to a tint (and, fading at the same rate,
+ * is gone sooner: about 40 ms on Old Thunder).
+ */
+function flashFor(height: number): number {
+  return Math.min(1, Math.max(0.28, 3 / Math.max(0.1, height)));
+}
+
 export class CreatureBody implements Body {
   readonly root: THREE.Object3D;
   readonly height: number;
@@ -168,7 +178,8 @@ export class CreatureBody implements Body {
   private fallback: CreatureAct;
 
   constructor(def: EnemyDef, seed: number) {
-    const c = buildCreature(def.look, seed) ?? buildCreature(def.id, seed) ?? buildCreature('coyote', seed)!;
+    // a rare or a named beast has a body of its own if chars/creatures.ts knows its id
+    const c = buildCreature(def.id, seed) ?? buildCreature(def.look, seed) ?? buildCreature('coyote', seed)!;
     this.c = c;
     this.root = c.root;
     c.root.scale.setScalar(def.scale);
@@ -208,7 +219,7 @@ export class CreatureBody implements Body {
 
   flinch(strength: number): void {
     this.c.flinch(Math.min(1, strength * 1.6));
-    this.c.material.uniforms.uFlash!.value = Math.min(0.85, 0.35 + strength);
+    this.c.material.uniforms.uFlash!.value = Math.min(0.85, 0.35 + strength) * flashFor(this.height);
   }
 
   stagger(): void {

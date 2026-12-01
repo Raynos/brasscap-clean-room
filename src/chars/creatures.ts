@@ -59,6 +59,27 @@ function zloft(m: MeshBuilder, rings: { z: number; y: number; w: number; h: numb
   m.pop();
 }
 
+/**
+ * A hide along z: like zloft, but each ring carries three colours, the back, the
+ * flank and the belly, so an animal is darker above and pale below without a
+ * second piece. Rings run tail to head; the ends should be small (they are open).
+ */
+function hide(m: MeshBuilder, rings: { z: number; y: number; w: number; h: number; col: Col; back?: Col; belly?: Col; skin: Skin; gloss?: number }[], sides = 8): void {
+  m.push().rotate(Math.PI / 2, 0, 0);
+  const rows = rings.map((r) => {
+    const row: { p: [number, number, number]; col: Col; gloss: number; skin: Skin }[] = [];
+    for (let i = 0; i < sides; i++) {
+      const a = ((i + 0.5) / sides) * Math.PI * 2;
+      const dn = Math.sin(a); // +1 is straight down
+      const col = dn > 0.6 ? (r.belly ?? r.col) : dn < -0.6 ? (r.back ?? r.col) : r.col;
+      row.push({ p: [Math.cos(a) * r.w, r.z, -r.y + dn * r.h], col, gloss: r.gloss ?? 0, skin: r.skin });
+    }
+    return row;
+  });
+  m.grid(rows, true, false);
+  m.pop();
+}
+
 abstract class Base implements Creature {
   root = new THREE.Group();
   mesh!: THREE.SkinnedMesh;
@@ -172,6 +193,20 @@ export interface QuadSpec {
   saddle?: Col;
   /** White on the face. */
   blaze?: boolean;
+  /** Darker fur along the spine. */
+  back?: Col;
+  /** How far the belly draws up toward the hips (a running dog's waist), 0..1. */
+  tuck?: number;
+  /** Ear size, 1 = as drawn. */
+  earSize?: number;
+  /** A hunter's head: 'dog' a long narrow snout with a dark nose, 'cat' a short broad face with a pale muzzle. */
+  face?: 'dog' | 'cat';
+  /** Eyes that burn (rares and elites): an emissive colour. */
+  eyes?: Col;
+  /** A ridge of raised fur from the poll to the rump: the mark of a rare or an old one. */
+  hackles?: Col;
+  /** Old wounds: a torn ear and pale scars across the flank and muzzle. */
+  scarred?: boolean;
   /** Top speed, for picking the gait. */
   run: number;
 }
@@ -208,22 +243,24 @@ export class Quadruped extends Base {
     const headPos: [number, number, number] = [0, neckBase[1] + neckDir[0] * s.neck, neckBase[2] + neckDir[1] * s.neck];
     const legX = g * 0.62;
 
-    // ---- barrel
-    zloft(
+    // ---- barrel: deep at the chest, drawn up at the waist, dark along the spine and pale underneath
+    const tuck = s.tuck ?? 0;
+    const back = s.back ?? s.col;
+    const under = s.belly;
+    hide(
       m,
       [
-        { z: -hl - g * 0.75, y: H + g * 0.1, w: g * 0.35, h: g * 0.4, col: s.col, skin: Q.body },
-        { z: -hl - g * 0.2, y: H + g * 0.02, w: g * 0.88, h: g * 0.92, col: s.col, skin: Q.body },
-        { z: -hl * 0.3, y: H - g * 0.04, w: g * 0.9, h: g * 0.86, col: mixCol(s.col, s.belly, 0.25), skin: [Q.body, Q.chest, 0.3] },
-        { z: hl * 0.5, y: H - g * 0.06, w: g * 1.0, h: g * 1.02, col: s.col, skin: [Q.body, Q.chest, 0.8] },
-        { z: hl + g * 0.35, y: H + g * 0.06, w: g * 0.86, h: g * 0.95, col: s.col, skin: Q.chest },
-        { z: hl + g * 0.85, y: H + g * 0.2, w: g * 0.4, h: g * 0.5, col: s.col, skin: Q.chest },
+        { z: -hl - g * 0.8, y: H + g * 0.25, w: g * 0.12, h: g * 0.14, col: s.col, back, skin: Q.body },
+        { z: -hl - g * 0.45, y: H + g * 0.08, w: g * 0.66, h: g * 0.72, col: s.col, back, skin: Q.body },
+        { z: -hl * 0.55, y: H + g * (0.02 + tuck * 0.12), w: g * 0.9, h: g * (0.9 - tuck * 0.14), col: s.col, back, belly: under, skin: Q.body },
+        { z: -hl * 0.05, y: H + g * (tuck * 0.1 - 0.02), w: g * (0.88 - tuck * 0.1), h: g * (0.86 - tuck * 0.12), col: s.col, back, belly: under, skin: [Q.body, Q.chest, 0.3] },
+        { z: hl * 0.55, y: H - g * (0.06 + tuck * 0.06), w: g * 1.0, h: g * (1.02 + tuck * 0.08), col: s.col, back, belly: under, skin: [Q.body, Q.chest, 0.8] },
+        { z: hl + g * 0.3, y: H + g * 0.04, w: g * 0.9, h: g * 0.98, col: s.col, back, belly: under, skin: Q.chest },
+        { z: hl + g * 0.75, y: H + g * 0.22, w: g * 0.5, h: g * 0.6, col: s.col, back, skin: Q.chest },
+        { z: hl + g * 0.95, y: H + g * 0.3, w: g * 0.1, h: g * 0.12, col: s.col, skin: Q.chest },
       ],
-      6,
-      0.5,
+      8,
     );
-    // belly stripe
-    m.box(0, H - g * 0.88, 0, g * 0.9, g * 0.12, s.len * 0.8, s.belly, 0, Q.body);
 
     // ---- neck and head
     const nr = g * (s.ear === 'horse' ? 0.78 : 0.62);
@@ -240,27 +277,98 @@ export class Quadruped extends Base {
     }
     const hw = s.headW;
     const droop = s.ear === 'horse' ? 0.55 : 0.18; // how far the nose hangs below the poll
-    zloft(
-      m,
-      [
-        { z: headPos[2] - hw * 0.9, y: headPos[1] + hw * 0.1, w: hw * 0.6, h: hw * 0.7, col: s.col, skin: Q.head },
-        { z: headPos[2], y: headPos[1], w: hw, h: hw * 0.95, col: s.col, skin: Q.head },
-        { z: headPos[2] + s.head * 0.45, y: headPos[1] - s.head * droop * 0.45, w: hw * 0.72, h: hw * 0.7, col: s.col, skin: Q.head },
-        { z: headPos[2] + s.head * 0.9, y: headPos[1] - s.head * droop * 0.9, w: hw * 0.46, h: hw * 0.44, col: s.blaze ? 0xd9d2c4 : mixCol(s.col, s.belly, 0.5), skin: Q.head },
-        { z: headPos[2] + s.head, y: headPos[1] - s.head * droop, w: hw * 0.34, h: hw * 0.32, col: s.dark, skin: Q.head },
-      ],
-      6,
-      0.5,
-    );
+    const hx = headPos[2];
+    const hy = headPos[1];
+    // where the eyes sit: [x in head widths, y, z]
+    let eye: [number, number, number] = [hw * 0.82, hy + hw * 0.22, hx + hw * 0.5];
+    if (s.face === 'dog') {
+      // a wedge of skull with cheek ruffs, a clear stop, then a long narrow snout to a dark nose
+      hide(
+        m,
+        [
+          { z: hx - hw * 0.95, y: hy + hw * 0.1, w: hw * 0.5, h: hw * 0.6, col: s.col, back: s.back, skin: Q.head },
+          { z: hx - hw * 0.1, y: hy, w: hw * 1.02, h: hw * 0.92, col: s.col, back: s.back, belly: s.belly, skin: Q.head },
+          { z: hx + hw * 0.7, y: hy - hw * 0.08, w: hw * 0.8, h: hw * 0.74, col: s.col, back: s.back, belly: s.belly, skin: Q.head },
+          { z: hx + hw * 1.05, y: hy - hw * 0.34, w: hw * 0.44, h: hw * 0.42, col: mixCol(s.col, s.belly, 0.35), belly: s.belly, skin: Q.head },
+          { z: hx + s.head * 0.94, y: hy - hw * 0.44, w: hw * 0.3, h: hw * 0.3, col: mixCol(s.col, s.belly, 0.5), belly: s.belly, skin: Q.head },
+          { z: hx + s.head * 1.02, y: hy - hw * 0.38, w: hw * 0.16, h: hw * 0.16, col: s.dark, skin: Q.head },
+        ],
+        6,
+      );
+      for (const sx of [-1, 1]) m.taper(sx * hw * 0.92, hy - hw * 0.35, hx - hw * 0.05, hw * 0.34, hw * 0.9, hw * 0.75, 0.3, 0.45, s.belly, 0, Q.head);
+      eye = [hw * 0.66, hy + hw * 0.3, hx + hw * 0.62];
+    } else if (s.face === 'cat') {
+      // a round broad skull, wide cheeks, a short pale muzzle
+      hide(
+        m,
+        [
+          { z: hx - hw * 0.95, y: hy + hw * 0.05, w: hw * 0.55, h: hw * 0.6, col: s.col, back: s.back, skin: Q.head },
+          { z: hx - hw * 0.15, y: hy, w: hw * 1.06, h: hw * 0.96, col: s.col, back: s.back, belly: s.belly, skin: Q.head },
+          { z: hx + hw * 0.7, y: hy - hw * 0.06, w: hw * 0.98, h: hw * 0.86, col: s.col, back: s.back, belly: s.belly, skin: Q.head },
+          { z: hx + hw * 1.0, y: hy - hw * 0.32, w: hw * 0.62, h: hw * 0.52, col: s.belly, back: mixCol(s.col, s.dark, 0.3), skin: Q.head },
+          { z: hx + s.head * 0.98, y: hy - hw * 0.36, w: hw * 0.5, h: hw * 0.42, col: s.belly, back: s.dark, skin: Q.head },
+          { z: hx + s.head * 1.03, y: hy - hw * 0.3, w: hw * 0.2, h: hw * 0.16, col: s.dark, skin: Q.head },
+        ],
+        6,
+      );
+      eye = [hw * 0.74, hy + hw * 0.3, hx + hw * 0.66];
+    } else {
+      zloft(
+        m,
+        [
+          { z: headPos[2] - hw * 0.9, y: headPos[1] + hw * 0.1, w: hw * 0.6, h: hw * 0.7, col: s.col, skin: Q.head },
+          { z: headPos[2], y: headPos[1], w: hw, h: hw * 0.95, col: s.col, skin: Q.head },
+          { z: headPos[2] + s.head * 0.45, y: headPos[1] - s.head * droop * 0.45, w: hw * 0.72, h: hw * 0.7, col: s.col, skin: Q.head },
+          { z: headPos[2] + s.head * 0.9, y: headPos[1] - s.head * droop * 0.9, w: hw * 0.46, h: hw * 0.44, col: s.blaze ? 0xd9d2c4 : mixCol(s.col, s.belly, 0.5), skin: Q.head },
+          { z: headPos[2] + s.head, y: headPos[1] - s.head * droop, w: hw * 0.34, h: hw * 0.32, col: s.dark, skin: Q.head },
+        ],
+        6,
+        0.5,
+      );
+    }
     // eyes: a dark facet each side
-    for (const sx of [-1, 1]) m.box(sx * hw * 0.82, headPos[1] + hw * 0.22, headPos[2] + hw * 0.5, 0.025, hw * 0.24, hw * 0.3, 0x14100c, 0.9, Q.head);
+    for (const sx of [-1, 1]) {
+      if (s.eyes !== undefined && !(s.scarred && sx < 0)) m.box(sx * (eye[0] + 0.004), eye[1], eye[2], 0.03, hw * 0.26, hw * 0.34, s.eyes, 0, Q.head);
+      else m.box(sx * eye[0], eye[1], eye[2], 0.025, hw * 0.24, hw * 0.3, s.scarred ? 0xd8d0c0 : 0x14100c, 0.9, Q.head);
+    }
+    if (s.hackles !== undefined) {
+      // raised fur: a row of blades along the neck and back, tallest over the shoulders
+      const n = 7;
+      for (let i = 0; i < n; i++) {
+        const k = i / (n - 1);
+        const onNeck = k < 0.3;
+        const kn = k / 0.3;
+        const y = onNeck ? lerp(headPos[1] + hw * 0.5, neckBase[1] + g * 0.5, kn) : H + g * (0.95 - (k - 0.3) * 0.25);
+        const z = onNeck ? lerp(headPos[2] - hw * 0.6, neckBase[2] - g * 0.5, kn) : lerp(hl * 0.75, -hl * 0.95, (k - 0.3) / 0.7);
+        const tall = g * (0.75 - Math.abs(k - 0.32) * 0.7);
+        m.push().translate(0, y, z).rotate(-0.55, 0, 0);
+        m.taper(0, tall * 0.5, 0, g * 0.16, tall, g * 0.5, 0.2, 0.15, s.hackles, 0, onNeck ? Q.neck : k < 0.6 ? Q.chest : Q.body);
+        m.pop();
+      }
+    }
+    if (s.scarred) {
+      // three pale claw lines down the near flank, one across the muzzle
+      for (let i = 0; i < 3; i++) {
+        m.push().translate(g * 0.93, H + g * 0.1, hl * (0.25 - i * 0.22)).rotate(0.5, 0, 0);
+        m.box(0, 0, 0, g * 0.08, g * 0.9, g * 0.07, 0xe0c8b8, 0, Q.body);
+        m.pop();
+      }
+      m.box(0, headPos[1] - s.head * droop * 0.5 + hw * 0.5, headPos[2] + s.head * 0.5, hw * 1.2, hw * 0.08, hw * 0.12, 0xe0c8b8, 0, Q.head);
+    }
     // ears / horns
     for (const sx of [-1, 1]) {
-      const ex = sx * hw * 0.6;
-      const ey = headPos[1] + hw * 0.8;
+      const E = s.earSize ?? 1;
+      const ex = sx * hw * (s.face === 'cat' ? 0.78 : 0.6);
+      const ey = headPos[1] + hw * (s.face === 'cat' ? 0.7 : 0.8);
       const ez = headPos[2] - hw * 0.25;
-      if (s.ear === 'point') m.taper(ex, ey + hw * 0.5, ez, hw * 0.55, hw * 1.1, hw * 0.22, 0.1, 0.5, s.dark, 0, Q.head);
-      else if (s.ear === 'round') m.blob(ex, ey + hw * 0.1, ez, hw * 0.32, hw * 0.34, hw * 0.12, 5, 2, s.dark, 0, Q.head);
+      if (s.ear === 'point') {
+        const torn = !!s.scarred && sx < 0;
+        const tall = hw * 1.1 * E * (torn ? 0.5 : 1);
+        m.taper(ex, ey + tall * 0.45, ez, hw * 0.6 * E, tall, hw * 0.26, torn ? 0.7 : 0.1, 0.5, s.back ?? s.dark, 0, Q.head, sx * hw * 0.12 * E);
+        // the pale inside of the ear faces forward
+        if (!torn) m.taper(ex, ey + tall * 0.38, ez + hw * 0.1, hw * 0.34 * E, tall * 0.7, hw * 0.1, 0.1, 0.5, mixCol(s.belly, 0xc98a6a, 0.4), 0, Q.head, sx * hw * 0.1 * E);
+      }
+      else if (s.ear === 'round') m.blob(ex, ey + hw * 0.12 * E, ez, hw * 0.32 * E, hw * 0.36 * E, hw * 0.14, 5, 2, s.dark, 0, Q.head);
       else if (s.ear === 'horse') m.taper(ex * 0.8, ey + hw * 0.45, ez, hw * 0.4, hw * 0.9, hw * 0.2, 0.15, 0.6, s.col, 0, Q.head);
       else {
         // longhorn
@@ -274,11 +382,41 @@ export class Quadruped extends Base {
     const leg = (u: number, l: number, x: number, z: number, hind: boolean) => {
       const top = H - g * 0.35;
       const t = s.leg;
-      // a haunch / shoulder mass, then the cannon, then the foot
-      m.rod([x * 0.92, top + g * 0.6, z + (hind ? g * 0.1 : 0)], [x, top - lu * 0.45, z + (hind ? -0.01 : 0.01)], t * (hind ? 2.7 : 2.1), t * (hind ? 1.5 : 1.3), 5, s.col, 0, u);
-      m.rod([x, top - lu * 0.45, z + (hind ? -0.01 : 0.01)], [x, top - lu, z + (hind ? -0.03 : 0.02)], t * (hind ? 1.5 : 1.3), t * 0.95, 5, s.col, 0, u);
-      m.rod([x, top - lu, z + (hind ? -0.03 : 0.02)], [x, top - lu - ll + t * 0.6, z], t * 0.86, t * 0.66, 5, mixCol(s.col, s.dark, 0.6), 0, l);
-      m.box(x, top - lu - ll + t * 0.5, z + t * 0.25, t * 1.5, t * 1.0, t * 1.9, s.dark, 0.2, l);
+      const knee = top - lu; // where the lower bone turns
+      const foot = top - lu - ll;
+      const sock = s.face ? mixCol(s.col, s.belly, 0.35) : mixCol(s.col, s.dark, 0.6);
+      // one skin from the paw to the haunch, so the joints bend instead of sliding: a hind leg goes
+      // forward to the stifle and back to the hock; a fore leg drops straight from an elbow set back
+      const bend = s.face ? 1 : 0.4; // a hoofed leg is straighter than a hunter's
+      if (hind) {
+        m.loft(
+          [
+            { p: [x, foot + t * 0.5, z], rx: t * 0.66, rz: t * 0.72, col: sock, skin: l },
+            { p: [x, foot + ll * 0.56, z - ll * 0.3 * bend], rx: t * 0.74, rz: t * 0.95, col: sock, skin: l },
+            { p: [x, knee + lu * 0.1, z + lu * 0.2 * bend], rx: t * 1.25, rz: t * 1.75, col: s.col, skin: [l, u, 0.6] },
+            { p: [x * 0.96, top - lu * 0.1, z + g * 0.05], rx: t * 1.75, rz: t * 3.0, col: s.col, skin: u },
+            { p: [x * 0.86, top + g * 0.75, z + g * 0.1], rx: t * 1.2, rz: t * 2.3, col: s.back ?? s.col, skin: u },
+          ],
+          5,
+          true,
+          true,
+        );
+      } else {
+        m.loft(
+          [
+            { p: [x, foot + t * 0.5, z + 0.004], rx: t * 0.66, rz: t * 0.7, col: sock, skin: l },
+            { p: [x, knee - ll * 0.08, z - 0.004], rx: t * 0.82, rz: t * 0.88, col: sock, skin: l },
+            { p: [x, knee + lu * 0.12, z - lu * 0.14 * bend], rx: t * 1.1, rz: t * 1.4, col: s.col, skin: [l, u, 0.6] },
+            { p: [x * 0.96, top - lu * 0.05, z + g * 0.06], rx: t * 1.45, rz: t * 2.2, col: s.col, skin: u },
+            { p: [x * 0.86, top + g * 0.7, z], rx: t * 1.1, rz: t * 1.9, col: s.back ?? s.col, skin: u },
+          ],
+          5,
+          true,
+          true,
+        );
+      }
+      if (s.face) m.taper(x, foot + t * 0.45, z + t * 0.5, t * 1.8, t * 0.9, t * 2.5, 0.7, 0.7, sock, 0, l);
+      else m.box(x, foot + t * 0.5, z + t * 0.25, t * 1.5, t * 1.0, t * 1.9, s.dark, 0.2, l);
     };
     leg(Q.flu, Q.fll, legX, hl * 0.92, false);
     leg(Q.fru, Q.frl, -legX, hl * 0.92, false);
@@ -288,11 +426,15 @@ export class Quadruped extends Base {
     // ---- tail
     const tb: [number, number, number] = [0, H + g * 0.4, -hl - g * 0.6];
     if (s.tail === 'brush') {
-      m.rod(tb, [0, tb[1] - 0.1, tb[2] - 0.2], g * 0.3, g * 0.42, 5, s.col, 0, Q.tail1);
-      m.rod([0, tb[1] - 0.1, tb[2] - 0.2], [0, tb[1] - 0.26, tb[2] - 0.46], g * 0.42, 0.02, 5, s.dark, 0, Q.tail2);
+      // a full brush, carried low, black at the tip
+      m.rod(tb, [0, tb[1] - 0.11, tb[2] - 0.2], g * 0.3, g * 0.5, 5, s.back ?? s.col, 0, Q.tail1);
+      m.rod([0, tb[1] - 0.11, tb[2] - 0.2], [0, tb[1] - 0.27, tb[2] - 0.42], g * 0.5, g * 0.4, 5, s.col, 0, Q.tail2);
+      m.rod([0, tb[1] - 0.27, tb[2] - 0.42], [0, tb[1] - 0.36, tb[2] - 0.54], g * 0.4, 0.015, 5, s.dark, 0, Q.tail2);
     } else if (s.tail === 'long') {
-      m.rod(tb, [0, tb[1] - 0.2, tb[2] - 0.3], g * 0.22, g * 0.17, 5, s.col, 0, Q.tail1);
-      m.rod([0, tb[1] - 0.2, tb[2] - 0.3], [0, tb[1] - 0.3, tb[2] - 0.75], g * 0.17, g * 0.13, 5, s.dark, 0, Q.tail2);
+      // a heavy rope of a tail that hangs, then lifts again at its dark tip
+      m.rod(tb, [0, tb[1] - 0.2, tb[2] - 0.24], g * 0.34, g * 0.27, 5, s.col, 0, Q.tail1);
+      m.rod([0, tb[1] - 0.2, tb[2] - 0.24], [0, tb[1] - 0.36, tb[2] - 0.56], g * 0.27, g * 0.24, 5, s.col, 0, Q.tail2);
+      m.rod([0, tb[1] - 0.36, tb[2] - 0.56], [0, tb[1] - 0.29, tb[2] - 0.84], g * 0.24, g * 0.17, 5, s.dark, 0, Q.tail2);
     } else if (s.tail === 'horse') {
       m.rod(tb, [0, tb[1] - 0.2, tb[2] - 0.16], 0.07, 0.1, 5, s.mane ?? s.dark, 0, Q.tail1);
       m.rod([0, tb[1] - 0.2, tb[2] - 0.16], [0, tb[1] - 0.85, tb[2] - 0.22], 0.11, 0.03, 5, s.mane ?? s.dark, 0, Q.tail2);
@@ -467,11 +609,16 @@ export class Quadruped extends Base {
   }
 }
 
+// A rare or elite keeps the len, height and girth of the animal it is drawn from: the hit capsule comes from them.
 export const QUADS: Record<string, QuadSpec> = {
-  coyote: { len: 0.62, height: 0.62, girth: 0.14, neck: 0.2, neckUp: 0.42, head: 0.24, headW: 0.085, leg: 0.036, ear: 'point', tail: 'brush', col: 0xa58258, belly: 0xd9c8a6, dark: 0x5a4632, run: 8 },
-  ghost_coyote: { len: 0.66, height: 0.66, girth: 0.14, neck: 0.2, neckUp: 0.42, head: 0.25, headW: 0.088, leg: 0.036, ear: 'point', tail: 'brush', col: 0xd8d4cc, belly: 0xf2efe8, dark: 0x8f8c88, run: 8 },
-  cougar: { len: 0.95, height: 0.72, girth: 0.17, neck: 0.2, neckUp: 0.3, head: 0.2, headW: 0.105, leg: 0.05, ear: 'round', tail: 'long', col: 0xb88a50, belly: 0xe3cfa8, dark: 0x6b4a2a, run: 9 },
-  painted_cougar: { len: 0.95, height: 0.72, girth: 0.17, neck: 0.2, neckUp: 0.3, head: 0.2, headW: 0.105, leg: 0.05, ear: 'round', tail: 'long', col: 0x2f2a2a, belly: 0x5a4a44, dark: 0x141010, run: 9 },
+  // a coyote: grey-backed and rust-legged so it stands off the sand, all ears and snout, a waist like a greyhound's
+  coyote: { len: 0.62, height: 0.62, girth: 0.14, neck: 0.17, neckUp: 0.3, head: 0.21, headW: 0.08, leg: 0.034, ear: 'point', earSize: 1.75, face: 'dog', tail: 'brush', col: 0x8f7450, back: 0x4a4038, belly: 0xdccdb0, dark: 0x241c16, tuck: 0.85, run: 8 },
+  ghost_coyote: { len: 0.62, height: 0.62, girth: 0.14, neck: 0.18, neckUp: 0.3, head: 0.22, headW: 0.082, leg: 0.034, ear: 'point', earSize: 1.75, face: 'dog', tail: 'brush', col: 0xd8d4cc, back: 0xa6a3a0, belly: 0xf2efe8, dark: 0x6a6866, tuck: 0.85, eyes: [1.4, 2.4, 3.4], hackles: 0xf2efe8, run: 8 },
+  // Old Scratch: black, lean, one eye gone and the other like a coal
+  elite_old_scratch: { len: 0.62, height: 0.62, girth: 0.14, neck: 0.19, neckUp: 0.26, head: 0.23, headW: 0.084, leg: 0.034, ear: 'point', earSize: 1.75, face: 'dog', tail: 'brush', col: 0x34302c, back: 0x141210, belly: 0x5a5048, dark: 0x0c0a08, tuck: 1, eyes: [3.6, 0.7, 0.2], hackles: 0x0c0a08, scarred: true, run: 8 },
+  // a cougar: long, low and heavy in the shoulder, the head carried level, a tail as long as the body
+  cougar: { len: 0.95, height: 0.72, girth: 0.17, neck: 0.18, neckUp: 0.14, head: 0.15, headW: 0.112, leg: 0.052, ear: 'round', earSize: 1.25, face: 'cat', tail: 'long', col: 0xa86c38, back: 0x7e4e28, belly: 0xead9b6, dark: 0x2e1c12, tuck: 0.4, run: 9 },
+  painted_cougar: { len: 0.95, height: 0.72, girth: 0.17, neck: 0.18, neckUp: 0.14, head: 0.15, headW: 0.112, leg: 0.052, ear: 'round', earSize: 1.25, face: 'cat', tail: 'long', col: 0x2f2a2a, back: 0x161212, belly: 0x6a5850, dark: 0x0e0a0a, tuck: 0.4, eyes: [3.2, 2.4, 0.5], hackles: 0x8a2f28, run: 9 },
   horse_bay: { len: 1.15, height: 1.52, girth: 0.35, neck: 0.66, neckUp: 0.55, head: 0.5, headW: 0.125, leg: 0.07, ear: 'horse', tail: 'horse', col: 0x6e4226, belly: 0x7a4c2e, dark: 0x1d1512, mane: 0x18120f, saddle: 0x5a3a22, blaze: true, run: 13 },
   horse_palomino: { len: 1.15, height: 1.52, girth: 0.35, neck: 0.66, neckUp: 0.55, head: 0.5, headW: 0.125, leg: 0.07, ear: 'horse', tail: 'horse', col: 0xc9a05c, belly: 0xd4ae6c, dark: 0x8a6a3a, mane: 0xe9dcc0, saddle: 0x4a2a1a, run: 13 },
   horse_black: { len: 1.15, height: 1.55, girth: 0.35, neck: 0.66, neckUp: 0.55, head: 0.5, headW: 0.125, leg: 0.07, ear: 'horse', tail: 'horse', col: 0x231c1a, belly: 0x2a2220, dark: 0x0e0b0a, mane: 0x0c0a09, saddle: 0x3a2618, run: 13 },
@@ -494,22 +641,25 @@ export class Snake extends Base {
     length = 1.5,
     col: Col = 0xa08a5a,
     seed = 1,
+    /** A king among snakes: horned brows, a crest of raised scales, a rattle twice the size. */
+    king: Col | null = null,
   ) {
     super();
     this.seed = seed;
     const m = new MeshBuilder();
     const seg = length / SNAKE_N;
     this.seg = seg;
-    const r0 = length * 0.034;
+    const r0 = length * 0.04;
     // modelled straight along z, head at +z; bone i sits at z = (N/2 - i) * seg
     const rings = [];
-    const dark = shade(col, 0.45);
+    const dark = shade(col, 0.3);
+    const pale = mixCol(col, 0xf0e4c4, 0.5);
     for (let i = 0; i <= SNAKE_N * 2; i++) {
       const k = i / (SNAKE_N * 2);
       const z = length / 2 - k * length;
       const fat = Math.sin(Math.min(1, k * 1.2 + 0.12) * Math.PI) ** 0.5;
       const bi = Math.min(SNAKE_N - 1, Math.floor(i / 2));
-      rings.push({ z, y: r0 * 0.8, w: r0 * (0.5 + fat * 0.75), h: r0 * (0.45 + fat * 0.5), col: i % 4 < 2 ? col : dark, skin: (i % 2 && bi < SNAKE_N - 1 ? [bi, bi + 1, 0.5] : bi) as Skin });
+      rings.push({ z, y: r0 * 0.8, w: r0 * (0.5 + fat * 0.75), h: r0 * (0.45 + fat * 0.5), col: i % 4 === 0 ? dark : i % 4 === 2 ? pale : col, skin: (i % 2 && bi < SNAKE_N - 1 ? [bi, bi + 1, 0.5] : bi) as Skin });
     }
     rings.reverse();
     zloft(m, rings, 5, 0.5);
@@ -524,9 +674,28 @@ export class Snake extends Base {
       5,
       0.5,
     );
-    for (const sx of [-1, 1]) m.box(sx * r0 * 1.2, r0 * 1.35, length / 2 + r0 * 2.0, r0 * 0.3, r0 * 0.3, r0 * 0.5, [2.6, 1.6, 0.2], 0, 0);
+    for (const sx of [-1, 1]) m.box(sx * r0 * 1.2, r0 * 1.35, length / 2 + r0 * 2.0, r0 * 0.3, r0 * 0.3, r0 * 0.5, king ? [3.4, 0.8, 0.3] : [2.6, 1.6, 0.2], 0, 0);
+    // brow ridges, so the head reads as a viper's from above
+    for (const sx of [-1, 1]) m.taper(sx * r0 * 1.15, r0 * 1.6, length / 2 + r0 * 1.7, r0 * 0.5, r0 * 0.3, r0 * 1.3, 0.5, 0.4, shade(col, 0.7), 0, 0);
+    // a pale belly line under the chin, and the tongue
+    m.box(0, r0 * 0.5, length / 2 + r0 * 3.9, r0 * 0.12, r0 * 0.06, r0 * 0.9, 0x7a1c1c, 0, 0);
+    if (king) {
+      // horns over the eyes and a crest of raised scales down the neck
+      for (const sx of [-1, 1]) {
+        m.push().translate(sx * r0 * 1.2, r0 * 1.7, length / 2 + r0 * 1.4).rotate(-0.7, 0, sx * -0.35);
+        m.taper(0, r0 * 0.7, 0, r0 * 0.4, r0 * 1.5, r0 * 0.4, 0.1, 0.1, king, 0.5, 0);
+        m.pop();
+      }
+      for (let i = 0; i < 5; i++) {
+        const bi = Math.min(SNAKE_N - 1, Math.floor(i * 0.9));
+        m.push().translate(0, r0 * 1.6, length / 2 - 0.05 - i * seg * 0.9).rotate(-0.6, 0, 0);
+        m.taper(0, r0 * 0.5, 0, r0 * 0.3, r0 * (1.3 - i * 0.15), r0 * 0.8, 0.2, 0.15, king, 0.4, bi);
+        m.pop();
+      }
+    }
     // rattle
-    for (let i = 0; i < 4; i++) m.box(0, r0 * 0.8, -length / 2 - i * r0 * 0.9, r0 * (1.0 - i * 0.15), r0 * (1.0 - i * 0.15), r0 * 0.7, 0xd8c9a0, 0.3, SNAKE_N - 1);
+    const rs = king ? 1.7 : 1.15;
+    for (let i = 0; i < (king ? 6 : 4); i++) m.box(0, r0 * 0.8, -length / 2 - i * r0 * 0.9 * rs, r0 * (1.0 - i * 0.12) * rs, r0 * (1.0 - i * 0.12) * rs, r0 * 0.7 * rs, i % 2 ? 0xbfae84 : 0xd8c9a0, 0.3, SNAKE_N - 1);
     const bones: BoneDef[] = [];
     // chain from the head back; the Rig wants parents first
     for (let i = 0; i < SNAKE_N; i++) bones.push({ name: `s${i}`, parent: i - 1, pos: i === 0 ? [0, 0, length / 2] : [0, 0, -seg] });
@@ -590,6 +759,12 @@ export interface WyrmSpec {
   /** Silver crystals along the back (the deep ones, and the Queen). */
   crystals?: Col;
   gloss?: number;
+  /** A crown of swept-back horns behind the jaws: this many, this long (in head radii). Rares, elites, Old Thunder. */
+  horns?: number;
+  hornLen?: number;
+  hornCol?: Col;
+  /** Eyes: a pair of lit pits each side of the head. */
+  eyes?: Col;
 }
 
 const WYRM_N = 9;
@@ -640,7 +815,8 @@ export class Wyrm extends Base {
     // belly: a pale strip down the front
     for (let i = 1; i < WYRM_N - 1; i++) {
       const rad = s.radius * (1.0 - (i / (WYRM_N - 1)) * 0.3);
-      m.box(0, i * seg + seg * 0.5, rad * 0.98, rad * 1.0, seg * 0.7, rad * 0.2, mixCol(s.col, 0xe8d8b8, 0.55), gl, i + 1);
+      // belly scutes: broad shingles that overlap downward, not tiles
+      m.taper(0, i * seg + seg * 0.5, rad * 0.97, rad * 1.25, seg * 0.86, rad * 0.26, 0.62, 0.5, mixCol(s.col, 0xe8d8b8, i % 2 ? 0.42 : 0.5), gl, i + 1);
     }
     // back spines / crystals
     for (let i = 1; i < WYRM_N - 1; i++) {
@@ -682,6 +858,24 @@ export class Wyrm extends Base {
     }
     // a glow down the gullet
     m.blob(0, hy + hr * 1.0, 0, hr * 0.5, hr * 0.3, hr * 0.5, 6, 2, s.crystals ? [1.6, 2.2, 3.4] : [3.2, 1.0, 0.3], 0, H);
+    // a heavy brow plate over the front of the head, and under it the eye pits
+    m.push().translate(0, hy + hr * 0.35, hr * 0.98).rotate(0.25, 0, 0);
+    m.taper(0, 0, 0, hr * 1.5, hr * 0.5, hr * 0.5, 0.7, 0.6, shade(s.plate, 0.85), gl, H);
+    m.pop();
+    for (const sx of [-1, 1]) m.box(sx * hr * 0.72, hy + hr * 0.02, hr * 0.86, hr * 0.26, hr * 0.14, hr * 0.14, s.eyes ?? [3.0, 1.5, 0.3], 0, H);
+    if (s.horns) {
+      // swept back and up from the collar, longest at the back
+      const hl = s.hornLen ?? 1.6;
+      const hc: Col = s.hornCol ?? 0xd8ccb0;
+      for (let i = 0; i < s.horns; i++) {
+        const a = Math.PI * (1.5 + ((i + 0.5) / s.horns - 0.5) * 1.5);
+        const back = Math.abs(Math.sin(a));
+        const len = hr * hl * (0.55 + back * 0.45);
+        m.push().translate(Math.cos(a) * hr * 1.05, hy + hr * 0.2, Math.sin(a) * hr * 1.05).rotate(Math.sin(a) * 1.0, 0, -Math.cos(a) * 1.0);
+        m.taper(0, len * 0.5, 0, hr * 0.34, len, hr * 0.34, 0.08, 0.08, hc, 0.5, H);
+        m.pop();
+      }
+    }
     // the broken ground around the hole
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2 + (i % 2) * 0.2;
@@ -749,17 +943,20 @@ export class Wyrm extends Base {
 
 export const WYRMS: Record<string, WyrmSpec> = {
   wyrmling: { radius: 0.3, length: 2.6, col: 0xb07a4a, plate: 0x8a5632, maw: 0x6a1c14 },
-  albino_wyrmling: { radius: 0.3, length: 2.6, col: 0xe2d6c0, plate: 0xbfae94, maw: 0x8a2a24 },
+  albino_wyrmling: { radius: 0.3, length: 2.6, col: 0xe2d6c0, plate: 0xbfae94, maw: 0x8a2a24, horns: 3, hornLen: 1.2, hornCol: 0xa8483a, eyes: [3.4, 0.6, 0.4] },
   dust_wyrm: { radius: 0.34, length: 3.2, col: 0xa8663a, plate: 0x7a4426, maw: 0x5a1410 },
-  red_wyrm: { radius: 0.34, length: 3.2, col: 0x9a2a1c, plate: 0x5a1410, maw: 0x2a0806 },
+  red_wyrm: { radius: 0.34, length: 3.2, col: 0x9a2a1c, plate: 0x5a1410, maw: 0x2a0806, horns: 4, hornLen: 1.5, hornCol: 0x1c1210 },
   canyon_wyrm: { radius: 0.34, length: 3.4, col: 0x8a6a52, plate: 0x5a4636, maw: 0x5a1410 },
-  river_wyrm: { radius: 0.34, length: 3.4, col: 0x4a6a62, plate: 0x2f4a44, maw: 0x5a1410 },
+  river_wyrm: { radius: 0.34, length: 3.4, col: 0x4a6a62, plate: 0x2f4a44, maw: 0x5a1410, horns: 4, hornLen: 1.5, hornCol: 0xc8d8c8, eyes: [1.0, 3.0, 2.2] },
   tunnel_wyrm: { radius: 0.34, length: 3.2, col: 0x6a6470, plate: 0x45404c, maw: 0x3a1420, crystals: 0xb8c4d8 },
-  blind_wyrm: { radius: 0.34, length: 3.2, col: 0xbcb4b0, plate: 0x8f8884, maw: 0x3a1420, crystals: 0xd8e4f4 },
+  blind_wyrm: { radius: 0.34, length: 3.2, col: 0xbcb4b0, plate: 0x8f8884, maw: 0x3a1420, crystals: 0xd8e4f4, horns: 5, hornLen: 1.3, hornCol: 0xd8e4f4, eyes: 0x8f8884 },
   silverback_wyrm: { radius: 0.32, length: 3.2, col: 0x5a5a66, plate: 0xa8b0bc, maw: 0x2a1420, crystals: 0xdfe8f4, gloss: 0.7 },
-  mirror_wyrm: { radius: 0.32, length: 3.2, col: 0x9aa4b4, plate: 0xdfe6f0, maw: 0x2a1420, crystals: [2.2, 2.6, 3.2], gloss: 0.9 },
-  boss_old_thunder: { radius: 0.34, length: 3.4, col: 0x4a3a34, plate: 0x2a2220, maw: 0x7a1c10, crystals: [3.0, 1.6, 0.4] },
-  boss_silver_queen: { radius: 0.36, length: 3.6, col: 0x70788a, plate: 0xd0d8e6, maw: 0x2a1028, crystals: [2.0, 2.6, 3.6], gloss: 0.85 },
+  mirror_wyrm: { radius: 0.32, length: 3.2, col: 0x9aa4b4, plate: 0xdfe6f0, maw: 0x2a1420, crystals: [2.2, 2.6, 3.2], gloss: 0.9, horns: 5, hornLen: 1.7, hornCol: [2.2, 2.6, 3.2], eyes: [1.6, 2.4, 3.6] },
+  // the Widowmaker: a silverback gone black, its crystals blood red
+  elite_widowmaker: { radius: 0.32, length: 3.2, col: 0x2a2630, plate: 0x4a4654, maw: 0x5a1010, crystals: [3.4, 0.5, 0.3], gloss: 0.7, horns: 6, hornLen: 2.0, hornCol: [3.4, 0.5, 0.3], eyes: [3.6, 0.6, 0.3] },
+  // Old Thunder: storm-dark, crowned with a rack of horns the colour of old bone, lightning in the spines
+  boss_old_thunder: { radius: 0.34, length: 3.4, col: 0x4a3a34, plate: 0x2a2220, maw: 0x7a1c10, crystals: [3.0, 1.6, 0.4], horns: 7, hornLen: 2.4, hornCol: 0xe0d4b4, eyes: [3.4, 2.4, 0.6] },
+  boss_silver_queen: { radius: 0.36, length: 3.6, col: 0x70788a, plate: 0xd0d8e6, maw: 0x2a1028, crystals: [2.0, 2.6, 3.6], gloss: 0.85, horns: 8, hornLen: 1.5, hornCol: [2.0, 2.6, 3.6], eyes: [2.6, 1.2, 3.6] },
 };
 
 // ====================================================================== flyers
@@ -771,6 +968,8 @@ export class Flyer extends Base {
     readonly kind: 'vulture' | 'bat',
     col: Col,
     seed = 1,
+    /** Rares: eyes that burn. */
+    eyes: Col | null = null,
   ) {
     super();
     this.seed = seed;
@@ -795,14 +994,14 @@ export class Flyer extends Base {
       m.blob(0, 0.04, bl * 0.62, br * 0.75, br * 0.7, br * 0.8, 5, 2, col, 0, F.head);
       for (const sx of [-1, 1]) {
         m.taper(sx * br * 0.5, br * 1.2, bl * 0.6, br * 0.6, br * 1.3, br * 0.15, 0.1, 0.5, dark, 0, F.head);
-        m.box(sx * br * 0.3, 0.05, bl * 0.62 + br * 0.7, 0.012, 0.012, 0.012, [3, 0.6, 0.3], 0, F.head);
+        m.box(sx * br * 0.3, 0.05, bl * 0.62 + br * 0.7, eyes ? 0.02 : 0.012, eyes ? 0.02 : 0.012, 0.012, eyes ?? [3, 0.6, 0.3], 0, F.head);
       }
     } else {
       // a bare red neck and a hooked beak
       m.rod([0, 0.03, bl * 0.5], [0, 0.07, bl * 0.82], br * 0.3, br * 0.26, 5, 0xa0483a, 0, F.head);
       m.blob(0, 0.08, bl * 0.9, br * 0.42, br * 0.4, br * 0.5, 5, 2, 0xa0483a, 0, F.head);
       m.taper(0, 0.05, bl * 0.9 + br * 0.62, br * 0.24, br * 0.3, br * 0.6, 0.3, 0.2, 0xd8c690, 0.4, F.head);
-      for (const sx of [-1, 1]) m.box(sx * br * 0.36, 0.11, bl * 0.95, 0.012, 0.022, 0.022, 0x100c0a, 0.9, F.head);
+      for (const sx of [-1, 1]) m.box(sx * br * 0.36, 0.11, bl * 0.95, 0.012, eyes ? 0.03 : 0.022, eyes ? 0.03 : 0.022, eyes ?? 0x100c0a, eyes ? 0 : 0.9, F.head);
       // ruff
       m.cyl(0, 0, 0, 0, 0, 0, 3, col, 0, F.body);
       m.blob(0, 0.03, bl * 0.5, br * 0.7, br * 0.6, br * 0.3, 6, 2, 0xe8e0d0, 0, F.body);
@@ -999,8 +1198,10 @@ export class Crawler extends Base {
       const kz = z + L * 0.34 * Math.sin(-fan);
       const fx = x0 + sx * L * 0.74 * Math.cos(fan);
       const fz = z + L * 0.74 * Math.sin(-fan);
-      m.rod([x0, by, z], [kx, by + L * 0.26, kz], L * 0.04, L * 0.034, 4, s.dark, gl, C.leg0 + i);
-      m.rod([kx, by + L * 0.26, kz], [fx, 0, fz], L * 0.034, L * 0.012, 4, s.col, gl, C.leg0 + i);
+      m.rod([x0, by, z], [kx, by + L * 0.26, kz], L * 0.055, L * 0.044, 4, s.dark, gl, C.leg0 + i);
+      m.rod([kx, by + L * 0.26, kz], [fx, 0, fz], L * 0.046, L * 0.014, 4, s.col, gl, C.leg0 + i);
+      // a knuckle at the knee
+      m.blob(kx, by + L * 0.26, kz, L * 0.05, L * 0.05, L * 0.05, 4, 2, shade(s.col, 0.8), gl, C.leg0 + i);
       bones.push({ name: `leg${i}`, parent: 0, pos: [x0, by, z] });
     }
     // claws
@@ -1108,10 +1309,14 @@ export const CRAWLERS: Record<string, CrawlerSpec> = {
 /** Build the body for an enemy look key (non-humanoid). Returns null if the key is not a creature. */
 export function buildCreature(look: string, seed = 1): Creature | null {
   if (QUADS[look]) return new Quadruped(QUADS[look]!, seed);
-  if (look === 'rattler') return new Snake(2.0, 0xb09a62, seed);
+  if (look === 'rattler') return new Snake(2.0, 0x94783e, seed);
+  if (look === 'diamondback_king') return new Snake(2.3, 0x8a6a3a, seed, 0x2a1c12);
+  if (look === 'elite_grandfather_rattler') return new Snake(2.6, 0xd0c4a4, seed, 0x7a2a1c);
   if (WYRMS[look]) return new Wyrm(WYRMS[look]!, seed);
   if (look === 'vulture') return new Flyer('vulture', 0x3a302a, seed);
+  if (look === 'bone_picker') return new Flyer('vulture', 0xcfc6b4, seed, [3.4, 0.7, 0.3]);
   if (look === 'cave_bat') return new Flyer('bat', 0x4a3a44, seed);
+  if (look === 'ghost_bat') return new Flyer('bat', 0xd4d0dc, seed, [1.4, 2.4, 3.6]);
   if (CRAWLERS[look]) return new Crawler(CRAWLERS[look]!, seed);
   return null;
 }
