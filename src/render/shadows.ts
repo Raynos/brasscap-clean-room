@@ -50,6 +50,12 @@ export class SunShadows {
   /** Half-width of the near shadow box in metres. */
   nearRadius = 44;
   farDirty = true;
+  /**
+   * Redraw the near map every this many frames. It is half the triangles of a
+   * frame, and at 2 a shadow is one frame behind its caster, which nobody sees.
+   */
+  every = 1;
+  private tick = 0;
   private tmp = new THREE.Vector3();
   private m = new THREE.Matrix4();
 
@@ -114,6 +120,8 @@ export class SunShadows {
       this.farDirty = false;
       this.pass(renderer, scene, this.farCam, this.far);
     }
+    // (the map and its matrix are left as they were drawn: they still agree with each other)
+    if (this.tick++ % this.every !== 0) return;
     const cam = this.nearCam;
     const r = this.nearRadius;
     cam.left = -r;

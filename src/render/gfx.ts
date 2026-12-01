@@ -13,15 +13,20 @@ export interface Quality {
   shadowFar: number;
   bloomLevels: number;
   godRays: boolean;
+  /** The near shadow map is redrawn every this many frames (a phone draws it every other one). */
+  shadowEvery: number;
 }
 
-export const isTouch = typeof window !== 'undefined' && (navigator.maxTouchPoints > 0 || 'ontouchstart' in window);
+// (?touch: a desk standing in for a phone gets the phone's picture too, so review shots are honest)
+export const isTouch =
+  typeof window !== 'undefined' &&
+  (navigator.maxTouchPoints > 0 || 'ontouchstart' in window || new URLSearchParams(location.search).has('touch'));
 
 export function pickQuality(): Quality {
   const small = Math.min(window.innerWidth, window.innerHeight) < 600;
-  if (isTouch && small) return { maxDpr: 2, msaa: 4, shadowNear: 2048, shadowFar: 2048, bloomLevels: 5, godRays: true };
-  if (isTouch) return { maxDpr: 1.5, msaa: 4, shadowNear: 2048, shadowFar: 4096, bloomLevels: 5, godRays: true };
-  return { maxDpr: 2, msaa: 4, shadowNear: 2048, shadowFar: 4096, bloomLevels: 6, godRays: true };
+  if (isTouch && small) return { maxDpr: 2, msaa: 4, shadowNear: 2048, shadowFar: 2048, bloomLevels: 5, godRays: true, shadowEvery: 2 };
+  if (isTouch) return { maxDpr: 1.5, msaa: 4, shadowNear: 2048, shadowFar: 4096, bloomLevels: 5, godRays: true, shadowEvery: 2 };
+  return { maxDpr: 2, msaa: 4, shadowNear: 2048, shadowFar: 4096, bloomLevels: 6, godRays: true, shadowEvery: 1 };
 }
 
 const FS_VERT = /* glsl */ `
@@ -261,6 +266,7 @@ export class Gfx {
     this.renderer.info.autoReset = false;
 
     this.shadows = new SunShadows(this.quality.shadowNear, this.quality.shadowFar);
+    this.shadows.every = this.quality.shadowEvery;
 
     this.black = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
     this.black.needsUpdate = true;

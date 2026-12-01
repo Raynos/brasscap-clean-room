@@ -14,6 +14,8 @@ export class Governor implements System {
   private n = 0;
   private span = 0;
   private warm = 6;
+  /** A real phone, not a desk wearing ?touch: review shots keep their sharpness. */
+  private phone = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
   private g: Game;
 
   constructor(g: Game) {
@@ -25,7 +27,7 @@ export class Governor implements System {
     const ms = now - this.last;
     this.last = now;
     // a tab coming back, a panel open, a build hitch: not the phone's steady state
-    if (ms > 120 || ms <= 0 || this.g.paused || input.device !== 'touch') {
+    if (ms > 120 || ms <= 0 || this.g.paused || !this.phone || input.device !== 'touch') {
       this.sum = this.n = this.span = 0;
       return;
     }
