@@ -987,6 +987,7 @@ export class Combat implements System {
   }
 
   // ================================================================ tonic, dynamite
+  private noTonicT = 0;
   private updateTools(dt: number, busy: boolean): void {
     void dt;
     const g = this.game;
@@ -994,8 +995,11 @@ export class Combat implements System {
     const pl = g.player;
     if (input.pressed('heal')) {
       const id = st.bestTonic();
-      if (!id) bus.emit('toast', { text: 'No tonic. Doc Halloran sells it.', kind: 'warn' });
-      else {
+      if (!id) {
+        // (said once, not on every frantic tap)
+        if (g.time > this.noTonicT) bus.emit('toast', { text: 'No tonic. Doc Halloran sells it.', kind: 'warn' });
+        this.noTonicT = g.time + 4;
+      } else {
         const r = st.useItem(id);
         if (r.ok) {
           g.vfx.glitter(pl.center(_a), 14, [1.5, 6, 2]);
