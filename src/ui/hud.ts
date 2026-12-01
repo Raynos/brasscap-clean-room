@@ -214,7 +214,7 @@ export class Hud {
     root.append(this.panels);
 
     bus.on('toast', (t) => this.toast(t.text, t.kind, t.color));
-    bus.on('banner', (b) => this.showBanner(b.title, b.sub));
+    bus.on('banner', (b) => this.showBanner(b.title, b.sub, b.now));
     this.layout();
   }
 
@@ -255,7 +255,11 @@ export class Hud {
     setTimeout(() => t.remove(), 3700);
   }
 
-  showBanner(title: string, sub?: string): void {
+  showBanner(title: string, sub?: string, now = false): void {
+    if (now) {
+      this.bannerQueue.length = 0;
+      this.bannerBusy = 0;
+    }
     this.bannerQueue.push({ title, sub });
   }
 

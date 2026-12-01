@@ -52,6 +52,10 @@ export class QueenHunt implements System {
   private testOff = 0;
   private wasOpen = false;
   private boomWas = -1;
+  private rollT = -1;
+  private rollShot = -1;
+  private rollFrom = new THREE.Vector3();
+  private rollAt = new THREE.Vector3();
 
   constructor(g: Game) {
     this.g = g;
@@ -273,13 +277,71 @@ export class QueenHunt implements System {
     }
   }
 
-  update(_dt: number): void {
+  update(dt: number): void {
+    if (this.rollT >= 0) this.roll(dt);
     // keep what is left of her, in case the drifter comes off the train
     if (this.mob && !this.mob.dead) this.hp = this.mob.hp / this.mob.maxHp;
   }
 
+  /** The ending: three long looks at the mesa with the Queen gone, then the drifter gets it all back. */
   private ending(): void {
-    bus.emit('banner', { title: 'Brasscap Mesa', sub: 'The line runs free from rim to river' });
-    setTimeout(() => bus.emit('toast', { text: 'The mesa is yours to ride. Bounties, courses and Old Thunder are still out there.', kind: 'quest' }), 6000);
+    if (this.rollT >= 0) return;
+    this.rollT = 0;
+    this.rollShot = -1;
+  }
+
+  private roll(dt: number): void {
+    const g = this.g;
+    // not while the sheriff is still talking
+    if (this.rollT < ROLL_LEAD && g.rpg.panels.isOpen) return;
+    this.rollT += dt;
+    let t = this.rollT - ROLL_LEAD;
+    if (t < 0) return;
+    const ui = document.getElementById('ui');
+    let i = 0;
+    while (i < ROLL.length && t >= ROLL[i]!.secs) t -= ROLL[i++]!.secs;
+    if (i >= ROLL.length || g.state.dead) {
+      this.rollT = -1;
+      g.cam.cine = null;
+      ui?.classList.remove('roll');
+      bus.emit('toast', { text: 'The mesa is yours to ride. Bounties, courses and Old Thunder are still out there.', kind: 'quest' });
+      return;
+    }
+    const shot = ROLL[i]!;
+    if (i !== this.rollShot) {
+      this.rollShot = i;
+      ui?.classList.add('roll');
+      const mins = Math.max(1, Math.round(g.state.save.playSeconds / 60));
+      bus.emit('banner', { title: shot.title, sub: shot.sub.replace('{time}', mins >= 120 ? `${Math.round(mins / 60)} hours` : mins === 1 ? 'A minute' : `${mins} minutes`), now: true });
+      if (i === 0) g.sound.cue('quest_complete', undefined, 0.8);
+    }
+    // a slow crane: the eye drifts along its move for the length of the shot
+    const u = t / shot.secs;
+    this.rollFrom.set(shot.from[0] + shot.move[0] * u, shot.from[1] + shot.move[1] * u, shot.from[2] + shot.move[2] * u);
+    this.rollAt.set(shot.at[0], shot.at[1], shot.at[2]);
+    g.cam.cine = { from: this.rollFrom, at: this.rollAt, fov: shot.fov, blend: 2.2 };
   }
 }
+
+/** Seconds after the hand-in before the roll (the reward toasts get their moment first). */
+const ROLL_LEAD = 2.2;
+
+interface RollShot {
+  from: [number, number, number];
+  /** How far the eye travels over the shot. */
+  move: [number, number, number];
+  at: [number, number, number];
+  fov: number;
+  secs: number;
+  title: string;
+  sub: string;
+}
+
+const ROLL: RollShot[] = [
+  // up out of Brasscap's main street at dusk
+  { from: [228.5, 253.4, 122], move: [0, 9, 14], at: [229, 255, 70], fov: 50, secs: 6.5, title: 'Brasscap Mesa', sub: 'The line runs free from rim to river' },
+  // the trestle she died under, and the river going on about its business
+  { from: [262, 38, 300], move: [9, 7, -5], at: [228, 21, 318], fov: 46, secs: 6.5, title: 'The Silver Queen is dead', sub: 'The Brasscap & Sorrow runs on time' },
+  // the long wall of the canyon, the Hanging Houses empty on it
+  { from: [150, 150, 255], move: [15, 12, -15], at: [104, 140, 290], fov: 52, secs: 7, title: 'Thank you for riding', sub: '{time} on the mesa' },
+];

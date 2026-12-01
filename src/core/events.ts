@@ -65,7 +65,8 @@ export interface GameEvents {
   // --- ui
   /** Plain text (never HTML); `color` tints it (loot names by rarity). */
   'toast': { text: string; kind?: 'info' | 'loot' | 'quest' | 'warn' | 'level'; color?: string };
-  'banner': { title: string; sub?: string };
+  /** `now` puts it up at once, ahead of anything waiting (a title card that has to land on its cut). */
+  'banner': { title: string; sub?: string; now?: boolean };
   'save:written': {};
 }
 

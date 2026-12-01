@@ -176,3 +176,8 @@
   letter-spacing: 0.1em;
   text-transform: uppercase;
 }
+
+/* The ending roll: nothing on the glass but the titles. */
+#ui.roll > :not(.banner) {
+  visibility: hidden !important;
+}
