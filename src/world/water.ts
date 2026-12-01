@@ -92,8 +92,9 @@ void main() {
   // foot of the walls, burning sunlit strata above, then the strip of sky
   float deepIn = 1.0 - smoothstep(0.25, 0.75, sky);
   vec3 wallLit = vec3(0.72, 0.3, 0.16);
-  vec3 wallShade = vec3(0.2, 0.11, 0.2);
-  vec3 wall = mix(wallShade, wallLit, smoothstep(0.08, 0.4, R.y));
+  vec3 wallShade = vec3(0.3, 0.15, 0.22);
+  // (from the bank the eye meets the water at a low angle: the burning strata have to reach down into those reflections)
+  vec3 wall = mix(wallShade, wallLit, smoothstep(0.03, 0.3, R.y));
   refl = mix(refl, wall, smoothstep(0.66, 0.3, R.y) * deepIn);
   col = mix(col, refl, clamp(fres * 1.25 + 0.04, 0.0, 1.0));
 

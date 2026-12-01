@@ -1070,6 +1070,19 @@ function underhalt(d: Dresser): void {
   // ---- light: two wheels of lanterns high over the platform and the yard
   chandelier(d, 319.5, FY + 9.5, 468.5, 10.5, 60, 0xffd9ae);
   chandelier(d, 329, FY + 11.5, 452.5, 7.6, 56, 0xffe8d2);
+  // the south-east corner, past the reach of both wheels: the storekeeper's lamps on their posts among the cases
+  for (const [lx, lz] of [
+    [339.5, 466.0],
+    [345.5, 458.5],
+  ] as [number, number][]) {
+    const ly = (bowlY(chamber('underhalt'), lx, lz) || FY) - FY;
+    stage(d, lx, lz, FY, (m) => {
+      m.box(lx, ly + 1.5, lz, 0.14, 3.2, 0.14, TIM_D, 0);
+      m.box(lx - 0.3, ly + 3.0, lz, 0.75, 0.09, 0.09, TIM_D, 0);
+      hang(d, m, lx - 0.6, ly + 2.65, lz, 27);
+    });
+    d.post(lx, FY + ly, lz, 0.14, 3);
+  }
   // and the one cold thing down here: the blue lamp that says the cage is manned, on its post by the landing
   stage(d, 313.0, 444.4, FY, (m) => {
     m.box(313.0, 1.5, 444.4, 0.14, 3.0, 0.14, TIM_D, 0);

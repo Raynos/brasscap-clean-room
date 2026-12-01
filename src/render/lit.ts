@@ -82,8 +82,10 @@ vec3 bcAmbient(vec3 N, float sky, float ao) {
   // anywhere that sees even a sliver of sky also sees sunlit rock: the deep
   // canyon sits in violet shade, never in the dark (mines get none of this)
   float open = smoothstep(0.0, 0.1, sky);
-  float skyEff = sky + 0.62 * open * (1.0 - sky);
-  a += (uGroundCol * 0.5 + uSkyCol * 0.45) * open * (1.0 - sky) * 0.9;
+  // (the fill is the colour of the far wall in the sun, since that is what the floor looks at; with
+  // more of the sky's violet in it the whole canyon floor read as one flat purple on a phone)
+  float skyEff = sky + 0.74 * open * (1.0 - sky);
+  a += (uGroundCol * 0.92 + uSkyCol * 0.3) * open * (1.0 - sky) * 1.1;
   return a * skyEff * ao + vec3(0.010, 0.009, 0.016) * ao;
 }
 
