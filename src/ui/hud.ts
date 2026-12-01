@@ -421,7 +421,8 @@ export class Hud {
       this.banner.classList.add('on');
       this.bannerBusy = 3.9;
     }
-    const up = this.bannerBusy > 0.7;
+    // the banner fades over its last 0.75 s: the tracker waits until it is nearly gone
+    const up = this.bannerBusy > 0.3;
     if (up !== this.bannerUp) {
       this.bannerUp = up;
       this.root.classList.toggle('bn', up);

@@ -452,7 +452,7 @@ export class Panels {
   private wps: Waypoint[] = [];
   private wpRev = -1;
   private pins: MapPin[] = [];
-  /** Finds + places when the pins were last built (-1 = build them). */
+  /** Finds, places and level when the pins were last built (-1 = build them). */
   private pinsN = -1;
   private ptrs = new Map<number, { x: number; y: number }>();
   private gest = { d0: 0, s0: 1, mx: 0, my: 0, wx: 0, wz: 0, moved: 0, t0: 0 };
@@ -1650,9 +1650,9 @@ export class Panels {
       this.pinsN = -1;
       this.mapDirty = true;
     }
-    // pins follow the quest log, finds and places (bests and kills: on opening the map)
+    // pins follow the quest log, finds, places and level (bests and kills: on opening the map)
     const save = this.deps.state.save;
-    const n = save.collected.length + disc.length;
+    const n = save.collected.length + disc.length + save.level * 4096;
     if (n !== this.pinsN) {
       this.pinsN = n;
       buildPins(save, this.deps.quests, this.pins);
