@@ -412,6 +412,25 @@ export function parseNpcScript(key: string): [string, string] | null {
   return m ? [m[1]!, m[2]!] : null;
 }
 
+/**
+ * What the RPG layer does with a `script` event (rpg.ts): an NPC move is kept
+ * as `npc:<id>` = place, a recorded script as `script:<key>` = 1, anything
+ * else is left to whoever listens. Says which it was ('npc' means people
+ * need re-placing).
+ */
+export function recordWorldScript(st: { setFlag(key: string, value: number | string): void }, key: string): 'npc' | 'recorded' | null {
+  const npc = parseNpcScript(key);
+  if (npc) {
+    st.setFlag(npcFlag(npc[0]), npc[1]);
+    return 'npc';
+  }
+  if (isRecordedScript(key)) {
+    st.setFlag(`script:${key}`, 1);
+    return 'recorded';
+  }
+  return null;
+}
+
 // ------------------------------------------------------------------ discovery
 
 /** Metres (horizontal) and vertical tolerance for finding a place. */

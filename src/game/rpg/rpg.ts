@@ -25,10 +25,8 @@ import {
   EXTRA_ANCHORS,
   inDiscoverRange,
   Interactions,
-  isRecordedScript,
   markerLook,
-  npcFlag,
-  parseNpcScript,
+  recordWorldScript,
   REGION_BANDS,
   REGION_NAMES,
   RegionMap,
@@ -372,15 +370,8 @@ export class Rpg implements System {
   }
 
   private onScript(key: string): void {
-    const st = this.game.state;
-    const npc = parseNpcScript(key);
-    if (npc) {
-      st.setFlag(npcFlag(npc[0]), npc[1]);
-      // the quest log may not exist yet while it is being built
-      if (this.npcs && this.quests) this.npcs.placeAll((id) => this.quests.stateOf(id));
-      return;
-    }
-    if (isRecordedScript(key)) st.setFlag(`script:${key}`, 1);
+    // the quest log may not exist yet while it is being built
+    if (recordWorldScript(this.game.state, key) === 'npc' && this.npcs && this.quests) this.npcs.placeAll((id) => this.quests.stateOf(id));
   }
 
   // ================================================================== real-time tick
