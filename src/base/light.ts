@@ -3,10 +3,10 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, dot, float, max, mix, normalWorld, normalize, positionWorld, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, clamp, dot, float, max, mix, normalWorld, normalize, positionWorld, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { lighting, lights } from '../render/lit';
-import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
+import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
 import { APRON, ZONE } from '../world/layout';
 import { air, dial, cloudShade } from './air';
 import { bakePools, poolLight, poolTier } from './pools';
@@ -91,6 +91,14 @@ export interface ShadowTier {
   every: number;
   bias: number;
   normalBias: number;
+  /**
+   * A near map that holds only the casters within this many metres of the focus toward the sun
+   * (and receivers up to `behind` metres past it). Whatever stands further toward the sun shadows
+   * from the zone map, read where the receiver's ray to the sun crosses the near map's front face,
+   * so it still darkens what it always did. Unset: the map runs 380 m toward the sun.
+   */
+  reach?: number;
+  behind?: number;
 }
 
 class TierLight extends THREE.Object3D {
@@ -99,6 +107,33 @@ class TierLight extends THREE.Object3D {
   castShadow = true;
 }
 
+/**
+ * A shadow node on a map that another node draws: the zone map's own node draws it (`slide` unset);
+ * a twin (`slide` set) reads it at the receiver moved toward the sun by `slide`, and never draws.
+ */
+class SharedMapShadow extends THREE.ShadowNode {
+  constructor(
+    light: any,
+    sh: any,
+    private pool: { rt: any },
+    private slide: ((p: any) => any) | null,
+  ) {
+    super(light, sh);
+  }
+  setupRenderTarget(sh: any, builder: any) {
+    return (this.pool.rt ??= super.setupRenderTarget(sh, builder));
+  }
+  setupShadowPosition({ context, material }: any) {
+    const p = material.receivedShadowPositionNode || context.shadowPositionWorld || positionWorld;
+    shadowPositionWorld.assign(this.slide ? this.slide(p) : p);
+  }
+  updateBefore(frame: any) {
+    if (!this.slide) super.updateBefore(frame);
+  }
+}
+
+/** The way to the sun, as a node. */
+const SUN = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z);
 const _o = new THREE.Matrix4();
 const _oi = new THREE.Matrix4();
 const _c = new THREE.Vector3();
@@ -113,7 +148,7 @@ const _z = new THREE.Vector3();
  * itself.
  */
 export class SunShadowNode extends THREE.ShadowBaseNode {
-  readonly tiers: { def: ShadowTier; lw: TierLight; node: any; mat: any; at: THREE.Vector3; drawn: boolean }[] = [];
+  readonly tiers: { def: ShadowTier; lw: TierLight; node: any; mat: any; at: THREE.Vector3; drawn: boolean; beyond?: any }[] = [];
   /** The point the near maps centre on (the drifter). */
   readonly focus = new THREE.Vector3(ZONE / 2, ZONE / 2, ZONE / 2);
   /** Set when the static world has changed (it is built once, so: once). */
@@ -135,9 +170,21 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       sh.needsUpdate = false;
       sh.camera.layers.set(def.radius ? LAYER_SHADOW_NEAR : LAYER_SHADOW_FAR);
       lw.shadow = sh;
-      this.tiers.push({ def, lw, node: shadow(lw, sh), mat: uniform(sh.matrix), at: new THREE.Vector3(1e9, 0, 0), drawn: false });
+      this.tiers.push({ def, lw, node: def.radius ? shadow(lw, sh) : new SharedMapShadow(lw, sh, this.zoneMap, null), mat: uniform(sh.matrix), at: new THREE.Vector3(1e9, 0, 0), drawn: false });
+    }
+    // a near map with a reach reads the zone map for what stands beyond it (see ShadowTier.reach)
+    const zone = this.tiers[this.tiers.length - 1]!;
+    for (const t of this.tiers) {
+      if (!t.def.reach || !t.def.radius) continue;
+      const span = t.def.reach + (t.def.behind ?? 60);
+      // the receiver slid toward the sun onto the map's front face, 2 m short of it (an overlap, not a gap)
+      t.beyond = new SharedMapShadow(zone.lw, zone.lw.shadow, this.zoneMap, (p: any) =>
+        p.add(SUN.mul(clamp(t.mat.mul(vec4(p, 1)).z, 0, 1).mul(span).sub(2).max(0))),
+      );
     }
   }
+  /** The zone map, drawn by its own node and read by the twins. */
+  private zoneMap: { rt: any } = { rt: null };
 
   build(builder: any) {
     builder.addSequentialNode(this); // so `updateBefore` here runs before the maps are drawn
@@ -147,17 +194,28 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   setup() {
     return Fn((builder: any) => {
       this.setupShadowPosition(builder);
-      // how far inside a map the point is: 1 in the middle, 0 at its edge
-      const inside = (m: any) => {
-        const c = m.mul(vec4(shadowPositionWorld, 1)).xyz;
+      const P = vec3(shadowPositionWorld).toVar('sunAt');
+      // how far inside a map the point is: 1 in the middle, 0 at its edge (and, for a map with a
+      // reach, 0 in front of its front face or past its back)
+      const inside = (m: any, deep = false) => {
+        const c = m.mul(vec4(P, 1)).xyz;
         const e = abs(c.xy.sub(0.5)).mul(2);
-        return float(1).sub(smoothstep(0.84, 0.98, max(e.x, e.y)));
+        const k = float(1).sub(smoothstep(0.84, 0.98, max(e.x, e.y)));
+        return deep ? k.mul(smoothstep(0, 0.03, c.z)).mul(smoothstep(1, 0.95, c.z)) : k;
       };
       const n = this.tiers.length;
       // beyond the widest map there is nothing to say: lit. (Read past its edge, the map smeared its
       // last texels into stripes across the far desert.)
       const lit = mix(vec4(1), vec4(this.tiers[n - 1].node), inside(this.tiers[n - 1].mat)).toVar('sunShadow');
-      for (let i = n - 2; i >= 0; i--) lit.assign(mix(lit, vec4(this.tiers[i].node), inside(this.tiers[i].mat)));
+      for (let i = n - 2; i >= 0; i--) {
+        const t = this.tiers[i]!;
+        if (!t.beyond) {
+          lit.assign(mix(lit, vec4(t.node), inside(t.mat)));
+          continue;
+        }
+        const far = vec4(t.beyond).toVar();
+        lit.assign(mix(lit, vec4(t.node).mul(far), inside(t.mat, true)));
+      }
       // no sun underground, whatever the maps think
       return lit.mul(smoothstep(0, 0.03, skyVis)).mul(cloudShade(positionWorld));
     })();
@@ -165,6 +223,13 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
 
   private place(t: any, centre: THREE.Vector3, r: number, depth: number): void {
     const cam = t.lw.shadow.camera;
+    // a map with a reach starts `reach` metres toward the sun from the focus (its bias kept in metres)
+    const reach = t.def.reach;
+    const ahead = reach ? reach + 1 : depth * 0.68;
+    if (reach) {
+      depth = reach + 1 + (t.def.behind ?? 60);
+      t.lw.shadow.bias = (t.def.bias * 559) / (depth - 1);
+    }
     cam.left = -r;
     cam.right = r;
     cam.top = r;
@@ -178,10 +243,17 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     _c.x = Math.round(_c.x / texel) * texel;
     _c.y = Math.round(_c.y / texel) * texel;
     _c.applyMatrix4(_o);
-    t.lw.position.copy(SUN_DIR).multiplyScalar(depth * 0.68).add(_c);
+    t.lw.position.copy(SUN_DIR).multiplyScalar(ahead).add(_c);
     t.lw.target.position.copy(_c);
     t.lw.updateMatrixWorld(true);
     t.lw.target.updateMatrixWorld(true);
+    if (reach) {
+      // the short box leaves out big casters whose box is wide of it (see pickNear)
+      cam.position.copy(t.lw.position);
+      cam.lookAt(_c);
+      cam.updateMatrixWorld(true);
+      pickNear(cam);
+    }
     t.lw.shadow.needsUpdate = true;
     t.at.copy(centre);
     t.drawn = true;
@@ -265,6 +337,10 @@ export class Lamps {
   /** Slots in use last frame. */
   live = 0;
 
+  /** The fill on a face in a talk's close-up (see `portrait`). Always in the scene, dark when unused. */
+  private face = new THREE.PointLight(0xffe2c4, 0, 7, LAMP_DECAY);
+  private faceOn = 0;
+
   constructor(scene: THREE.Scene, n: number) {
     for (let i = 0; i < n; i++) {
       const p = new THREE.PointLight(0xffffff, 0, 1, LAMP_DECAY);
@@ -272,6 +348,34 @@ export class Lamps {
       scene.add(p);
       this.pool.push(p);
     }
+    this.face.position.set(0, -9999, 0);
+    scene.add(this.face);
+  }
+
+  /**
+   * A talk's close-up looks into a face that the low sun is usually behind. Hold a reflector to it:
+   * a soft warm light a little to the camera's side and above, as a photographer would. `head` is
+   * the speaker's head, or null when no talk is up; it eases in and out.
+   */
+  portrait(head: THREE.Vector3 | null, camera: THREE.Camera, dt: number): void {
+    this.faceOn += ((head ? 1 : 0) - this.faceOn) * Math.min(1, dt * 4);
+    if (this.faceOn < 0.01) {
+      if (this.face.intensity !== 0) {
+        this.face.intensity = 0;
+        this.face.position.set(0, -9999, 0);
+      }
+      return;
+    }
+    if (head) {
+      _c.copy(camera.position).sub(head);
+      const far = Math.max(_c.length(), 0.01);
+      _c.multiplyScalar(Math.min(1.7, far * 0.7) / far);
+      // to the camera's right and a little under the eye line, where it reaches in under a hat brim
+      _z.set(_c.z, 0, -_c.x).normalize().multiplyScalar(0.8);
+      this.face.position.copy(head).add(_c).add(_z);
+      this.face.position.y -= 0.2;
+    }
+    this.face.intensity = 16 * this.faceOn;
   }
 
   /** Where the floor under a point is (the game's physics answers); unset, a lamp is taken to hang 2.6 m up. */

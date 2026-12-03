@@ -24,6 +24,7 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { SUN_DIR, atmo } from '../render/atmosphere';
 import { gfxBase, isTouch, pickQuality } from '../render/gfx';
 import { litBase } from '../render/lit';
+import { Blocks } from '../world/blocks';
 import { terrainBase } from '../world/terrain';
 import { air, dial, fall, fogAmount, skyBackground, syncAir } from './air';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
@@ -58,7 +59,8 @@ export function pickTier(): Tier {
       name: 'phone',
       maxDpr: 2,
       shadows: [
-        { radius: 40, size: 2048, every: 2, bias: -0.0004, normalBias: 0.06 },
+        // the near map holds what stands within 40 m of the drifter toward the sun (?reach=0: all of it)
+        { radius: 40, size: 2048, every: 2, bias: -0.0004, normalBias: 0.06, reach: Number(q.get('reach') ?? 40), behind: 60 },
         { radius: 0, size: 2048, every: 0, bias: -0.0006, normalBias: 0.6 },
       ],
       screen: 'none',
@@ -86,6 +88,8 @@ const filmic = (x: any) => clamp(x.mul(x.mul(2.51).add(0.03)).div(x.mul(x.mul(2.
 /** Stands where the game's `Gfx` stood (src/render/gfx.ts): same fields, same calls. */
 const _sun = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
+const _view = new THREE.Frustum();
+const _vp = new THREE.Matrix4();
 
 export class BaseGfx {
   readonly scene = new THREE.Scene();
@@ -290,6 +294,8 @@ export class BaseGfx {
   }
 
   /** The eye's opening: 1 under the sky, more underground. */
+  /** The head of whoever a talk's close-up is on, or null: the base holds a reflector to the face. */
+  portrait: THREE.Vector3 | null = null;
   /** The game says where the floor under a point is; the lamp pools are baked onto it. */
   set floorUnder(f: (p: THREE.Vector3) => number | null) {
     this.lamps.floorUnder = f;
@@ -361,6 +367,7 @@ export class BaseGfx {
     syncAir();
     syncProbe();
     this.lamps.update(dt, this.camera.position, time);
+    this.lamps.portrait(this.portrait, this.camera, dt);
     if (this.stat.frames % 20 === 0) this.adopt();
     const { u, fx, stat } = this;
     // The eye opens up underground: where the camera sees no sky the exposure rises, over a couple
@@ -388,6 +395,13 @@ export class BaseGfx {
     u.sunUv.value.set(_sun.x * 0.5 + 0.5, 0.5 - _sun.y * 0.5);
     u.aspect.value = this.width / Math.max(1, this.height);
     const t0 = performance.now();
+    // far blocks drawn whole leave the picture when their box is out of the view (blocks.ts)
+    if (!q.has('nosee')) {
+      const cam = this.camera;
+      cam.updateMatrixWorld();
+      _view.setFromProjectionMatrix(_vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem);
+      Blocks.seeAll(_view);
+    }
     this.cost?.begin();
     this.pipeline.render();
     if (stat.frames % 8 === 4) this.meter();

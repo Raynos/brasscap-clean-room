@@ -148,6 +148,20 @@ function bucket(pieces: Piece[], size: number): Piece[][] {
   return [...out.values()];
 }
 
+/** 0 when the box is wholly out of the view, 2 when wholly in it, 1 when partly. */
+function boxInView(fr: THREE.Frustum, b: THREE.Box3): 0 | 1 | 2 {
+  let all = true;
+  for (const pl of fr.planes) {
+    const n = pl.normal;
+    // the corner furthest along the plane's normal, and the one furthest against it
+    const far = n.x * (n.x > 0 ? b.max.x : b.min.x) + n.y * (n.y > 0 ? b.max.y : b.min.y) + n.z * (n.z > 0 ? b.max.z : b.min.z) + pl.constant;
+    if (far < 0) return 0;
+    const near = n.x * (n.x > 0 ? b.min.x : b.max.x) + n.y * (n.y > 0 ? b.min.y : b.max.y) + n.z * (n.z > 0 ? b.min.z : b.max.z) + pl.constant;
+    if (near < 0) all = false;
+  }
+  return all ? 2 : 1;
+}
+
 function boxOf(pieces: Piece[]): THREE.Box3 {
   const b = new THREE.Box3();
   for (const p of pieces) b.union(p.box);
@@ -216,24 +230,53 @@ export class Blocks {
       }
     }
     this.open.clear();
+    Blocks.all.push(this);
     return made;
   }
 
   /** Show each block whole or by what is in it, as its pieces' own culls want, for a camera at `cam`. */
   update(cam: THREE.Vector3): void {
-    for (const n of this.roots) this.visit(n, cam);
+    this.cam.copy(cam);
+    for (const n of this.roots) this.visit(n, cam, null);
   }
 
-  private visit(n: Node, cam: THREE.Vector3): void {
-    const s = n.whole ? settle(n.box.distanceToPoint(cam), n.near, n.pieces) : 'inside';
+  /** Where the camera stood at the last update. */
+  private cam = new THREE.Vector3();
+
+  private visit(n: Node, cam: THREE.Vector3, fr: THREE.Frustum | null): void {
+    let s = n.whole ? settle(n.box.distanceToPoint(cam), n.near, n.pieces) : 'inside';
+    let seen = true;
+    if (s === 'whole' && fr) {
+      const k = boxInView(fr, n.box);
+      if (k === 0) seen = false;
+      // (a smallest block partly in view stays whole: at Main Street its pieces cost 80 more draws
+      // a frame to save 100k triangles)
+      else if (k === 1 && n.kids.length) s = 'inside';
+    }
     if (s === 'inside') {
       if (n.whole && n.whole.visible) n.whole.visible = false;
-      if (n.kids.length) for (const k of n.kids) this.visit(k, cam);
+      if (n.kids.length) for (const k of n.kids) this.visit(k, cam, fr);
       else for (const p of n.pieces) show(p.o, p.want, p.sees);
     } else {
       this.hideInside(n);
-      show(n.whole!, s === 'whole', n.pieces[0]!.sees);
+      show(n.whole!, s === 'whole', n.pieces[0]!.sees && seen);
     }
+  }
+
+  /**
+   * Just before the picture is drawn, the blocks again with the view: a whole out of it leaves
+   * the camera's layer (it still casts), and one partly in it is drawn by its smaller blocks
+   * (when it has them), so what is off screen is not drawn with it. (The renderer's own test is a bounding
+   * sphere, which for a block 200 m across reaches far past what a tall phone screen takes in.)
+   */
+  see(fr: THREE.Frustum): void {
+    for (const n of this.roots) this.visit(n, this.cam, fr);
+  }
+
+  /** Every set of far blocks built, for `seeAll`. */
+  static readonly all: Blocks[] = [];
+  static seeAll(fr: THREE.Frustum): void {
+    for (const b of Blocks.all) b.see(fr);
   }
 
   private hideInside(n: Node): void {
