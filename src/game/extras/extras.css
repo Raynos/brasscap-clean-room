@@ -220,9 +220,10 @@
 }
 #ui.desktop .coach {
   top: auto;
-  left: 50%;
-  bottom: 148px;
-  max-width: 520px;
+  /* left of the drifter and over the feed: in the middle it lay across his boots */
+  left: 27%;
+  bottom: 196px;
+  max-width: 420px;
   font-size: 14px;
   transform: translate(-50%, 6px);
   text-align: center;

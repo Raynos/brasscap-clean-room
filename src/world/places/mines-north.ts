@@ -162,7 +162,7 @@ function washing(m: MeshBuilder, a: V3, b: V3, seed: number, sag = 0.22): void {
       m.push().translate(p[0], p[1], p[2]).rotate((R(i * 3 + seed) - 0.5) * 0.25, yaw, 0);
       if (r < 0.3) {
         // a sheet
-        m.box(0, -0.48, 0, 0.74, 0.95, 0.02, shade(CANVAS, 0.8 + 0.25 * R(i)), 0);
+        m.box(0, -0.48, 0, 0.74, 0.95, 0.02, shade(CANVAS, 0.5 + 0.18 * R(i)), 0); // (dingy: bright, a sheet by a lantern read as a lit window)
       } else if (r < 0.62) {
         // a shirt: body and two sleeves
         m.box(0, -0.33, 0, 0.42, 0.62, 0.025, c, 0);
@@ -1297,7 +1297,7 @@ function buildHollow(d: Dresser): void {
 // ====================================================================== the Pump House
 
 const BRICK: Col = 0x8a4a38;
-const STEEL: Col = 0x6f747a;
+const STEEL: Col = 0x4b4f55;
 const ENGINE: Col = 0x1d3229; // the engine's green paint
 const LAGGING: Col = 0xb8ae96;
 const COAL: Col = 0x1b1a1d;
@@ -1534,7 +1534,7 @@ function pumpHouse(d: Dresser): void {
       // the beam's long pin comes out over the wheel at 1.8 m west of centre
       const bx = BX - 1.8 * Math.cos(TILT);
       const by = BY - 1.8 * Math.sin(TILT);
-      m.rod(pin, [bx, by, WZ - 0.3], 0.07, 0.07, 6, [0.8, 0.8, 0.84], 0.7);
+      m.rod(pin, [bx, by, WZ - 0.3], 0.07, 0.07, 6, [0.34, 0.35, 0.38], 0.55); // oiled steel (pale and polished it was the brightest thing in the cave)
       m.blob(pin[0], pin[1], pin[2], 0.13, 0.13, 0.13, 6, 3, BRASS, 0.6);
     }
 

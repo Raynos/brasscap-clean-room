@@ -640,6 +640,8 @@ function cloister(d: Dresser, y: number): void {
         m.push().translate(Math.cos(a) * R, 0, Math.sin(a) * R).rotate(0, -a, 0);
         mbox(m, 0, 0.42, 0, 0.46, 0.84, (2 * Math.PI * R) / N + 0.04, shade(STONE, 0.88 + 0.2 * hash1(i * 2.9)));
         mbox(m, 0, 0.88, 0, 0.56, 0.1, (2 * Math.PI * R) / N + 0.06, STONE_L);
+        // a footing course into the ground: where the yard falls away the ring stood on bare red rock
+        mbox(m, 0, -0.6, 0, 0.6, 1.2, (2 * Math.PI * R) / N + 0.1, shade(STONE, 0.78 + 0.12 * hash1(i * 5.3)));
         m.pop();
       }
       // the dark, and a breath of the green light below

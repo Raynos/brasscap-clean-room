@@ -1047,8 +1047,9 @@
 .feed {
   position: absolute;
   left: calc(12px + var(--sl));
-  /* (never lower than the top of the left-hand trigger, which a short phone's middle is) */
-  bottom: max(calc(50% + 10px), calc(370px + var(--sb)));
+  /* (never lower than the top of the left-hand trigger, which a short phone's middle is; and
+     over the drifter's hat, not across it: at the middle a long line ran through his head) */
+  bottom: max(calc(57% + 10px), calc(370px + var(--sb)));
   display: flex;
   flex-direction: column-reverse;
   gap: 3px;
