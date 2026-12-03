@@ -145,7 +145,7 @@ const river: Port = (m, u) => {
     // the water glows with the strip of sky over the canyon, however deep in shade it runs
     const amb = mix(amb0, vec3(dot(amb0, vec3(0.3, 0.5, 0.2))), 0.6).mul(1.25).add(vec3(0.56, 0.56, 0.5).mul(0.27).mul(open.mul(0.45).add(0.55)));
     const lit = air.sunCol.mul(max(air.sunDir.y, 0)).mul(sh).mul(0.5).add(amb);
-    const col = body.mul(lit).mul(0.55).toVar();
+    const col = body.mul(lit).mul(0.9).toVar();
     // the sky and the lit walls, thrown back from a calmer surface than the highlights use
     const nr = normalize(mix(vec3(0, 1, 0), n, 0.45));
     const R0 = reflect(V.negate(), nr);

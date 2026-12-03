@@ -50,7 +50,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // anywhere that sees a sliver of sky also sees sunlit rock (mines get none of this)
     const open = smoothstep(0, 0.1, skyVis);
     const skyEff = skyVis.add(open.mul(0.74).mul(float(1).sub(skyVis)));
-    a.addAssign(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)).mul(open).mul(float(1).sub(skyVis)).mul(2.9));
+    a.addAssign(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)).mul(open).mul(float(1).sub(skyVis)).mul(5.5));
     builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).mul(Math.PI * dial('amb', 0.8)));
   }
 }
