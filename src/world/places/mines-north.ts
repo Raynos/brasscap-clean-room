@@ -37,7 +37,7 @@ const FILL = 0xffc890;
  * panes above and below it stay amber. (At 6.5, 3.4, 1.0 there was no blue in it at all: every pane
  * burned out to one saturated yellow, and a string of lanterns was a string of yellow blots.)
  */
-const GLASS: Col = [3.15, 2.45, 1.9];
+const GLASS: Col = [3.15, 2.3, 2.0];
 const GLASS_R: Col = [4.2, 1.25, 0.95];
 const CLOTH: Col[] = [0x9a3a2c, 0x4f6478, 0xd8ccb4, 0xb8893a, 0x4f6b54, 0x6e5a7a, 0xc9bfa6, 0x7a4a3a];
 const WALLS: Col[] = [WOOD.grey, WOOD.raw, WOOD.tan, 0x7a5a44, 0x6f6a5c, WOOD.red, 0x8a7a5e];
@@ -1379,7 +1379,7 @@ function buildHollow(d: Dresser): void {
   d.lamps.push({ pos: new THREE.Vector3(151, FY + 11, 54), color: 0xffc0a0, radius: 40, flicker: 0.03 });
   // (and the camp's glow stands on the cave wall behind the strings: the lanterns hung against black)
   for (const [x, y, z] of [[116, 11, 45], [115, 13, 60], [128, 15, 40]] as V3[]) {
-    d.lamps.push({ pos: inAir(c, new THREE.Vector3(x, FY + y, z), 3), color: 0xf090a8, radius: 23, flicker: 0.03, intensity: WALL_GLOW });
+    d.lamps.push({ pos: inAir(c, new THREE.Vector3(x, FY + y, z), 3), color: 0xf088a8, radius: 23, flicker: 0.03, intensity: WALL_GLOW });
   }
   stage(d, 126, 57, FY, (m) => {
     lantern(d, m, 127.3, 2.65, 51.5, 15); // over the store counter
@@ -1584,7 +1584,7 @@ function pumpHouse(d: Dresser): void {
     // the pump rod: a balk of pine strapped in iron, down into the pit
     const topY = BY + HL * Math.sin(TILT);
     // (oiled and smoke-dark: as raw pine, 0x9a7450, it stood beside the boiler lamps as a glowing orange bar)
-    m.box(PX, (topY - 0.6) / 2 - 0.2, BZ, 0.3, topY - 0.6 + 0.4, 0.3, 0x4a1d18, 0);
+    m.box(PX, (topY - 0.6) / 2 - 0.2, BZ, 0.3, topY - 0.6 + 0.4, 0.3, 0x401316, 0);
     for (let y = 1.1; y < topY - 0.8; y += 0.75) m.box(PX, y, BZ, 0.36, 0.14, 0.36, IRON, 0.2);
     m.box(PX, topY - 0.5, BZ, 0.2, 0.9, 0.5, IRON, 0.4);
     // guides for it on a timber frame over the pit
