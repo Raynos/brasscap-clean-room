@@ -1,0 +1,460 @@
+// The guards along the deadly drops (rails-data.ts), as things one sees. The
+// collider of a guard is a thin wall a hip high from a to b (rails-logic.ts);
+// its body stands on that line and stays inside 0.35 m of it, so what blocks
+// is what is seen: boulders and slabs set end to end on a far rim, a mortised
+// post-and-rail on decks and in the workings, boards on posts in a yard,
+// rope through posts at the Hanging Houses. All of it goes into the dresser's
+// cell meshes: no mesh, material or draw of its own.
+import * as THREE from 'three';
+import { type MeshBuilder, mixCol, rgb, shade, type Col } from '../../chars/build';
+import { Rng } from '../../core/noise';
+import { GROUPS_RAIL } from '../../physics/physics';
+import type { Dresser } from '../dress';
+import { RAILS, type RailKind, type RailSegment } from '../rails-data';
+import { HAND_RAILS } from '../rails-hand';
+import { guardBox } from '../rails-logic';
+import { baulk, endGrain, quad, rope, type V3 } from './joinery';
+import { bedColour, rock } from './nature';
+
+type RGB = [number, number, number];
+
+/**
+ * Guards whose collider stands where no body belongs: on the roof of the
+ * wrecked coach on Perdition's coach road, and on top of two great boulders
+ * by the Boot Hill road. Reported (docs/look/guards/README.md), not dressed.
+ */
+export const LEFT_BARE: ReadonlySet<string> = new Set<string>(['draw-96', 'draw-98', 'mission-67', 'mission-101']);
+
+/**
+ * Guards drawn as another kind than the scan gave them. Perdition has its own
+ * pole rail along its street and down the coach road; the scan's guards run
+ * on the lip a pace outside it, where a second rail would read as a mistake
+ * and a line of rim rock does not.
+ */
+const DRAWN_AS: Readonly<Record<string, RailKind>> = Object.fromEntries(
+  ['perdition-10', 'perdition-11', 'perdition-12', 'perdition-13', 'perdition-14', 'perdition-15', 'perdition-20', 'perdition-21', 'perdition-22', 'perdition-23', 'perdition-24', 'perdition-25', 'perdition-26', 'draw-101', 'draw-102', 'draw-105', 'draw-106', 'draw-113', 'draw-114'].map((id) => [id, 'rocks' as RailKind]),
+);
+
+/** Hand-set ropes tied between posts that stand already (the place's own rail, broken through): no posts of their own. */
+const NO_POSTS: ReadonlySet<string> = new Set<string>(['hand-perdition-breach']);
+
+/** The wood of a place: what its decks, stairs and frames are sawn from. */
+const WOOD_OF: Record<string, Col> = {
+  sorrow: 0x5e4030,
+  draw: 0x5e4030,
+  gulch: 0x5e4030,
+  needles: 0x5e4030,
+  perdition: 0x5c4a3a,
+  hanging_houses: 0x7a5c3e,
+  mission: 0x4f3826,
+  boot_hill: 0x7a6a56,
+  brasscap: 0x7c7264,
+  telegraph_hill: 0x7c7264,
+  lazy_k: 0x8c8172,
+  high_rim: 0x7a6a56,
+  mother_lode: 0x6e5438,
+  underhalt: 0x6e5438,
+  hollow: 0x6e5438,
+};
+const WOOD_ELSE: Col = 0x5e4030;
+const HEMP: Col = 0xb39a6c;
+/** Perdition's rails are weathered poles with whitewashed kerb stones (places/perdition.ts). */
+const POLE: Col = 0x756c60;
+const KERB: Col = 0xb9ad98;
+/** Where the place's guards are of its own poles: the town on its ledge and its coach road down from the Draw. */
+const poles = (s: RailSegment): boolean => s.place === 'perdition' || (s.place === 'draw' && s.a[2] > 222 && s.a[0] > 205 && s.a[1] < 135);
+const ROCK_TAN = rgb(0xb07d5c);
+const DUST_FLOOR = rgb(0xc59a88);
+
+/** How far apart posts stand at most (m). */
+const BAY = 2.2;
+
+interface Ctx {
+  d: Dresser;
+  m: MeshBuilder;
+  s: RailSegment;
+  /** The ends, in the builder's frame (the middle of the segment is its origin). */
+  A: V3;
+  B: V3;
+  /** Level run of the segment and its direction and left-hand normal in plan. */
+  run: number;
+  ux: number;
+  uz: number;
+  nx: number;
+  nz: number;
+  /** This segment builds the post or the stone that stands on its a end, its b end. */
+  ownA: boolean;
+  ownB: boolean;
+  /** The line stops at this end (nothing joins it). */
+  endA: boolean;
+  endB: boolean;
+  rng: Rng;
+  wood: Col;
+  /** The middle of the segment in the world. */
+  mid: V3;
+}
+
+/** A point t along the line of the guard, at its feet. */
+const on = (c: Ctx, t: number): V3 => [c.A[0] + (c.B[0] - c.A[0]) * t, c.A[1] + (c.B[1] - c.A[1]) * t, c.A[2] + (c.B[2] - c.A[2]) * t];
+
+/** The mesa's own ground under a point of the line, where the line runs on it (a deck or a ledge in the rock keeps the line's height). */
+function seat(c: Ctx, x: number, y: number, z: number, reach = 0.5): number | null {
+  const h = c.d.ground.heightAt(x + c.mid[0], z + c.mid[2]) - c.mid[1];
+  return Math.abs(h - y) < reach ? h : null;
+}
+
+/** Which side of the line the yard is on: +1 the normal's, -1 the other; 0 where the mesa's ground does not say. */
+function inside(c: Ctx): number {
+  const p = on(c, 0.5);
+  let v = 0;
+  for (const r of [1.2, 2.2]) {
+    const a = c.d.ground.heightAt(c.mid[0] + p[0] + c.nx * r, c.mid[2] + p[2] + c.nz * r);
+    const b = c.d.ground.heightAt(c.mid[0] + p[0] - c.nx * r, c.mid[2] + p[2] - c.nz * r);
+    v += a - b;
+  }
+  return Math.abs(v) < 0.6 ? 0 : v > 0 ? 1 : -1;
+}
+
+/** A post on the line at p: sawn square, dark at the foot where the damp is, its cut top pale. */
+function post(c: Ctx, p: V3, w: number, h: number, k: number): void {
+  const r = c.rng;
+  baulk(c.m, [p[0], p[1] - 0.3, p[2]], [p[0] + r.range(-0.03, 0.03), p[1] + h + r.range(-0.02, 0.06), p[2] + r.range(-0.03, 0.03)], w, w, shade(c.wood, 0.84 + 0.2 * r.next()), { k0: 0.5, k1: 1.1, caps: 2, seed: k * 7 + 3 });
+}
+
+/** Posts at the ends this segment owns and every bay between; returns where they stand. */
+function posts(c: Ctx, w: number, h: number): V3[] {
+  const n = Math.max(1, Math.ceil(c.run / BAY - 0.15));
+  const at: V3[] = [];
+  for (let i = 0; i <= n; i++) {
+    const p = on(c, i / n);
+    at.push(p);
+    if ((i > 0 && i < n) || (i === 0 && c.ownA) || (i === n && c.ownB)) post(c, p, w, h, i);
+  }
+  return at;
+}
+
+/** Post-and-rail: two sawn rails let through the posts. */
+function railBody(c: Ctx): void {
+  const at = posts(c, 0.115, 1.09);
+  for (let i = 0; i < at.length - 1; i++) {
+    const a = at[i]!;
+    const b = at[i + 1]!;
+    const r = c.rng.next();
+    baulk(c.m, [a[0], a[1] + 0.95, a[2]], [b[0], b[1] + 0.95, b[2]], 0.05, 0.12, shade(c.wood, 0.96 + 0.2 * r), { caps: 0, seed: i * 5 + 11 });
+    baulk(c.m, [a[0], a[1] + 0.5, a[2]], [b[0], b[1] + 0.5, b[2]], 0.045, 0.11, shade(c.wood, 0.84 + 0.2 * c.rng.next()), { caps: 0, seed: i * 5 + 12 });
+  }
+}
+
+/** Perdition's own rail, as its street and coach road have it: weathered poles, two thin rails, a whitewashed kerb stone at a foot. */
+function poleBody(c: Ctx): void {
+  const r = c.rng;
+  const n = Math.max(1, Math.ceil(c.run / BAY - 0.15));
+  let a = on(c, 0);
+  for (let i = 0; i <= n; i++) {
+    const p = on(c, i / n);
+    if ((i > 0 && i < n) || (i === 0 && c.ownA) || (i === n && c.ownB)) {
+      const lean = r.range(-0.06, 0.06);
+      c.m.rod([p[0], p[1] - 0.4, p[2]], [p[0] + lean, p[1] + 1.12 + r.range(-0.03, 0.05), p[2] + lean * 0.5], 0.075, 0.06, 5, shade(POLE, 0.8 + 0.3 * r.next()), 0);
+      if (r.chance(0.6) && seat(c, p[0], p[1], p[2], 0.3) !== null) c.m.blob(p[0] + c.ux * 0.2, p[1] + 0.06, p[2] + c.uz * 0.2, 0.19, 0.13, 0.16, 5, 2, shade(KERB, 0.82 + 0.22 * r.next()), 0);
+    }
+    if (i > 0) for (const h of [0.55, 1.0]) c.m.rod([a[0], a[1] + h, a[2]], [p[0], p[1] + h, p[2]], 0.04, 0.035, 4, shade(POLE, 0.8 + 0.25 * r.next()), 0);
+    a = p;
+  }
+}
+
+/** Rope through posts: two lines of hemp that hang between them, tied off where the line stops. */
+function ropeBody(c: Ctx): void {
+  if (NO_POSTS.has(c.s.id)) c.ownA = c.ownB = false;
+  const at = posts(c, 0.13, 1.12);
+  for (let i = 0; i < at.length - 1; i++) {
+    const a = at[i]!;
+    const b = at[i + 1]!;
+    const span = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    for (const [h, sag] of [
+      [0.98, 0.07],
+      [0.55, 0.09],
+    ] as const) {
+      const pts: V3[] = [];
+      const hang = sag * Math.min(1.6, span) * c.rng.range(0.8, 1.3);
+      for (let k = 0; k <= 4; k++) {
+        const t = k / 4;
+        pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + h - hang * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]);
+      }
+      rope(c.m, pts, 0.024, HEMP);
+    }
+  }
+}
+
+/** One board of a fence standing on the line from t0 to t1: both its faces and its top. */
+function board(c: Ctx, t0: number, t1: number, off: number, y0: number, h0: number, h1: number, col: RGB): void {
+  const a = on(c, t0);
+  const b = on(c, t1);
+  const ox = c.nx * off;
+  const oz = c.nz * off;
+  const th = 0.022;
+  const tx = c.nx * th;
+  const tz = c.nz * th;
+  const lo = shade(col, 0.66);
+  const hi = shade(col, 1.06);
+  const f0: V3 = [a[0] + ox + tx, a[1] + y0, a[2] + oz + tz];
+  const f1: V3 = [b[0] + ox + tx, b[1] + y0, b[2] + oz + tz];
+  const f2: V3 = [b[0] + ox + tx, b[1] + h1, b[2] + oz + tz];
+  const f3: V3 = [a[0] + ox + tx, a[1] + h0, a[2] + oz + tz];
+  const g0: V3 = [a[0] + ox - tx, a[1] + y0, a[2] + oz - tz];
+  const g1: V3 = [b[0] + ox - tx, b[1] + y0, b[2] + oz - tz];
+  const g2: V3 = [b[0] + ox - tx, b[1] + h1, b[2] + oz - tz];
+  const g3: V3 = [a[0] + ox - tx, a[1] + h0, a[2] + oz - tz];
+  // the normal's side, then the other; shaded across its width so the joint with the next board is a line
+  quad(c.m, f1, f0, f3, f2, shade(lo, 1.06), shade(lo, 0.86), shade(hi, 0.86), shade(hi, 1.06));
+  quad(c.m, g0, g1, g2, g3, shade(lo, 0.8), shade(lo, 1.0), shade(hi, 1.0), shade(hi, 0.8));
+  const eg = endGrain(col);
+  quad(c.m, f3, g3, g2, f2, eg, eg, eg, eg);
+}
+
+/** A town board fence: posts, two stringers on their yard face, upright boards sawn by eye nailed to those. */
+function boardFence(c: Ctx): void {
+  const side = inside(c) || 1;
+  const at = posts(c, 0.12, 1.02);
+  const so = side * 0.075;
+  for (let i = 0; i < at.length - 1; i++) {
+    const a = at[i]!;
+    const b = at[i + 1]!;
+    for (const h of [0.26, 0.82]) baulk(c.m, [a[0] + c.nx * so, a[1] + h, a[2] + c.nz * so], [b[0] + c.nx * so, b[1] + h, b[2] + c.nz * so], 0.04, 0.09, shade(c.wood, 0.8), { caps: 0, seed: i * 3 + 21 });
+  }
+  const n = Math.max(1, Math.round(c.run / 0.17));
+  const gap = 0.007 / c.run;
+  for (let i = 0; i < n; i++) {
+    const r = c.rng.next();
+    const r2 = c.rng.next();
+    // most boards near the wood's tone, the odd one new and pale or old and dark; one in a dozen broken short
+    const col = r > 0.93 ? mixCol(c.wood, 0xc2ae8e, 0.22) : r < 0.08 ? shade(c.wood, 0.72) : shade(c.wood, 0.88 + 0.26 * r2);
+    const top = r2 < 0.08 ? 0.8 + 0.2 * r : 1.07 + 0.09 * r2;
+    board(c, i / n + gap, (i + 1) / n - gap, side * 0.117, 0.03, top - 0.012 + 0.03 * r, top + 0.012, col);
+  }
+}
+
+/** A ranch fence: three sawn boards nailed along the yard face of the posts. */
+function ranchFence(c: Ctx): void {
+  const side = inside(c) || 1;
+  const at = posts(c, 0.13, 1.14);
+  const off = side * 0.08;
+  for (let i = 0; i < at.length - 1; i++) {
+    const a = at[i]!;
+    const b = at[i + 1]!;
+    // boards run a hand past the post they end on, where the line stops
+    const ea = i === 0 && c.endA ? -0.12 : 0;
+    const eb = i === at.length - 2 && c.endB ? 0.12 : 0;
+    const caps = (ea ? 1 : 0) | (eb ? 2 : 0);
+    for (const h of [0.28, 0.62, 0.97]) {
+      const j = c.rng.range(-0.025, 0.025);
+      const k = c.rng.range(-0.025, 0.025);
+      baulk(
+        c.m,
+        [a[0] + c.nx * off + c.ux * ea, a[1] + h + j, a[2] + c.nz * off + c.uz * ea],
+        [b[0] + c.nx * off + c.ux * eb, b[1] + h + k, b[2] + c.nz * off + c.uz * eb],
+        0.03,
+        0.14,
+        shade(c.wood, 0.84 + 0.3 * c.rng.next()),
+        { caps, seed: i * 9 + Math.round(h * 100) },
+      );
+    }
+  }
+}
+
+/** The colour of a loose rock lying at a height: the bed beside it, weathered toward the dust it lies in. */
+function rockTone(y: number, r: Rng): RGB {
+  return shade(mixCol(bedColour(y + r.range(-6, 3)), y < 60 ? DUST_FLOOR : ROCK_TAN, r.range(0.4, 0.62)), r.range(0.88, 1.08));
+}
+
+/**
+ * A line of rock: boulders, broken blocks and slabs set end to end along the
+ * guard, long the way the line runs and no thicker than a man can lean over,
+ * tall ones and low ones by turns, loose stones at the foot. Nothing regular
+ * in it, and no way through.
+ */
+function rockLine(c: Ctx): void {
+  const r = c.rng;
+  const yaw = Math.atan2(c.ux, c.uz);
+  const slope = (c.B[1] - c.A[1]) / (c.run || 1);
+  let last = 0;
+  const stone = (along: number, half: number, tier: number): void => {
+    const p = on(c, along / c.run);
+    const y0 = seat(c, p[0], p[1], p[2]) ?? p[1];
+    const y = Math.min(y0, p[1] + 0.12);
+    const h = tier === 2 ? r.range(0.82, 1.14) : tier === 1 ? r.range(0.52, 0.8) : r.range(0.3, 0.48);
+    const w = tier === 2 ? r.range(0.27, 0.34) : tier === 1 ? r.range(0.23, 0.31) : r.range(0.25, 0.34);
+    const u = r.next();
+    const style = tier === 0 ? (u < 0.6 ? 'slab' : 'boulder') : u < 0.45 ? 'block' : 'boulder';
+    const col = rockTone(c.mid[1] + y, r);
+    const off = r.range(-0.07, 0.07);
+    c.m.push();
+    c.m.translate(p[0] + c.nx * off, y - Math.abs(slope) * half * 0.5, p[2] + c.nz * off);
+    c.m.rotate(r.range(-0.1, 0.1), yaw + r.range(-0.22, 0.22), r.range(-0.14, 0.14));
+    c.m.scale(w, 1, half);
+    rock(c.m, r, 1, h, 1, col, { style, sink: tier === 0 ? 0.5 : 0.34, cheap: style === 'boulder' && (tier === 0 || u > 0.8), seam: tier === 2 && u > 0.9 ? 0xdcb08a : undefined });
+    c.m.pop();
+    // a loose stone or two at its foot, where the mesa's ground is there to lie on
+    if (r.chance(0.4)) {
+      const sd = r.chance(0.5) ? 1 : -1;
+      const q = r.range(0.38, 0.75);
+      const sx = p[0] + c.nx * sd * q + c.ux * r.range(-0.4, 0.4);
+      const sz = p[2] + c.nz * sd * q + c.uz * r.range(-0.4, 0.4);
+      const sy = seat(c, sx, p[1], sz, 0.3);
+      if (sy !== null) {
+        const k = r.range(0.12, 0.24);
+        c.m.push();
+        c.m.translate(sx, sy, sz);
+        c.m.rotate(r.range(-0.2, 0.2), 0, r.range(-0.2, 0.2));
+        rock(c.m, r, k * r.range(0.9, 1.5), k * r.range(0.35, 0.6), k, mixCol(col, ROCK_TAN, 0.3), { style: 'slab', cheap: true, sink: 0.4 });
+        c.m.pop();
+      }
+    }
+  };
+  // tall, middling and low by turns, never two tall ones together
+  const pick = (): number => {
+    const u = r.next();
+    const t = last === 2 ? (u < 0.55 ? 0 : 1) : u < 0.3 ? 2 : u < 0.68 ? 1 : 0;
+    last = t;
+    return t;
+  };
+  const size = (t: number): number => (t === 2 ? r.range(0.5, 0.72) : t === 1 ? r.range(0.4, 0.56) : r.range(0.42, 0.68));
+  if (c.ownA) stone(0, r.range(0.42, 0.56), (last = r.chance(0.5) ? 2 : 1));
+  const end = c.run - 0.32;
+  let cur = 0.32;
+  while (end - cur > 0.22) {
+    const t = pick();
+    let half = size(t);
+    if (end - cur < half * 1.7) half = (end - cur) / 1.7 + 0.06;
+    stone(cur + half * 0.85, half, half < 0.3 && t === 2 ? 1 : t);
+    cur += half * 1.7;
+  }
+  if (c.ownB) stone(c.run, r.range(0.42, 0.56), last === 2 ? 1 : r.chance(0.5) ? 2 : 1);
+}
+
+/**
+ * The kind each guard is drawn as. The scan names a kind piece by piece, and
+ * on a broken rim that gives a metre of rail, a metre of rock and a metre of
+ * rail again. A run of rail or fence shorter than a wagon that stands on the
+ * mesa's own ground and has more rock than timber for neighbours is drawn as
+ * rock, so the rim reads as one line.
+ */
+function drawnKinds(d: Dresser, segs: readonly RailSegment[], nodes: ReadonlyMap<string, number[]>): RailKind[] {
+  const kinds = segs.map((s) => DRAWN_AS[s.id] ?? s.kind);
+  // runs: segments of one kind joined end to end
+  const run = new Int32Array(segs.length).fill(-1);
+  const runs: number[][] = [];
+  segs.forEach((_, i0) => {
+    if (run[i0]! >= 0 || !nodes.has(key(segs[i0]!.a))) return;
+    const list: number[] = [];
+    const st = [i0];
+    run[i0] = runs.length;
+    while (st.length) {
+      const i = st.pop()!;
+      list.push(i);
+      for (const p of [segs[i]!.a, segs[i]!.b]) for (const j of nodes.get(key(p)) ?? []) if (run[j]! < 0 && kinds[j] === kinds[i]) (run[j] = runs.length), st.push(j);
+    }
+    runs.push(list);
+  });
+  const len = (i: number): number => Math.hypot(segs[i]!.b[0] - segs[i]!.a[0], segs[i]!.b[2] - segs[i]!.a[2]);
+  const total = runs.map((l) => l.reduce((a, i) => a + len(i), 0));
+  const onGround = (p: readonly number[]): boolean => Math.abs(d.ground.heightAt(p[0]!, p[2]!) - p[1]!) < 0.45;
+  const near = (p: readonly number[], q: readonly number[]): boolean => Math.hypot(p[0]! - q[0]!, p[1]! - q[1]!, p[2]! - q[2]!) < 2.6;
+  const out = kinds.slice();
+  runs.forEach((list, k) => {
+    const kind = kinds[list[0]!]!;
+    if (kind === 'rocks' || kind === 'rope' || total[k]! > 4.6) return;
+    if (!list.every((i) => onGround(segs[i]!.a) && onGround(segs[i]!.b))) return;
+    const ends = list.flatMap((i) => [segs[i]!.a, segs[i]!.b]);
+    let rock = 0;
+    let same = total[k]!;
+    runs.forEach((other, o) => {
+      if (o === k) return;
+      const ok = kinds[other[0]!]!;
+      if (ok !== 'rocks' && ok !== kind) return;
+      if (!other.some((j) => ends.some((p) => near(p, segs[j]!.a) || near(p, segs[j]!.b)))) return;
+      if (ok === 'rocks') rock += total[o]!;
+      else same += total[o]!;
+    });
+    if (rock > same) for (const i of list) out[i] = 'rocks';
+  });
+  return out;
+}
+
+const key = (p: readonly number[]): string => `${Math.round(p[0]! * 20)},${Math.round(p[1]! * 20)},${Math.round(p[2]! * 20)}`;
+
+/**
+ * Build the body of every guard into the dresser's cells, but those named in
+ * `leave` (a collider that stands where no body can).
+ */
+export function dressGuards(d: Dresser, segs: readonly RailSegment[], leave: ReadonlySet<string> = new Set()): void {
+  // the ends that segments share: one post or stone stands there, built by the first to come
+  const nodes = new Map<string, number[]>();
+  segs.forEach((s, i) => {
+    if (leave.has(s.id)) return;
+    for (const p of [s.a, s.b]) {
+      const k = key(p);
+      const l = nodes.get(k);
+      if (l) l.push(i);
+      else nodes.set(k, [i]);
+    }
+  });
+  const kinds = drawnKinds(d, segs, nodes);
+  segs.forEach((s, i) => {
+    if (leave.has(s.id)) return;
+    const dx = s.b[0] - s.a[0];
+    const dz = s.b[2] - s.a[2];
+    const run = Math.hypot(dx, dz);
+    if (run < 0.05) return;
+    const mid: V3 = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, (s.a[2] + s.b[2]) / 2];
+    const m = d.at(mid[0], mid[2], 0, mid[1]);
+    const na = nodes.get(key(s.a))!;
+    const nb = nodes.get(key(s.b))!;
+    // where rock meets timber at an end, each builds its own: the stone and the post stand together
+    const stone = kinds[i] === 'rocks';
+    const first = (l: number[]): number => l.find((j) => (kinds[j] === 'rocks') === stone)!;
+    const c: Ctx = {
+      d,
+      m,
+      s,
+      A: [s.a[0] - mid[0], s.a[1] - mid[1], s.a[2] - mid[2]],
+      B: [s.b[0] - mid[0], s.b[1] - mid[1], s.b[2] - mid[2]],
+      run,
+      ux: dx / run,
+      uz: dz / run,
+      nx: dz / run,
+      nz: -dx / run,
+      ownA: first(na) === i,
+      ownB: first(nb) === i,
+      endA: na.length === 1,
+      endB: nb.length === 1,
+      rng: new Rng(i * 7919 + 101),
+      wood: WOOD_OF[s.place] ?? WOOD_ELSE,
+      mid,
+    };
+    const kind = kinds[i]!;
+    if (kind === 'rocks') rockLine(c);
+    else if (kind === 'rail') (poles(s) ? poleBody : railBody)(c);
+    else if (kind === 'rope') ropeBody(c);
+    else if (s.place === 'lazy_k') ranchFence(c);
+    else boardFence(c);
+    m.pop();
+  });
+}
+
+/**
+ * The bodies of the guards: the scan's (their colliders are the dresser's
+ * own, dress.ts `guards`) and those set by hand (rails-hand.ts), which get
+ * the same collider here.
+ */
+export function buildGuards(d: Dresser): void {
+  const c = new THREE.Vector3();
+  const h = new THREE.Vector3();
+  const q = new THREE.Quaternion();
+  for (const s of HAND_RAILS) {
+    const b = guardBox(s.a, s.b);
+    d.physics.addBox(c.set(...b.center), h.set(...b.half), q.set(...b.quat), GROUPS_RAIL);
+  }
+  // ?natoff=guards leaves them bare, as scatter.ts leaves a layer unsown: the before picture, and what they cost
+  if (typeof location !== 'undefined' && (new URLSearchParams(location.search).get('natoff') ?? '').split(',').includes('guards')) return;
+  dressGuards(d, [...RAILS, ...HAND_RAILS], LEFT_BARE);
+}

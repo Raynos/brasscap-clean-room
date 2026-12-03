@@ -16,6 +16,7 @@ import { buildLariat } from './places/lariat';
 import { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from './places/mines-north';
 import { buildMission } from './places/mission';
 import { buildWorkings } from './places/workings';
+import { buildGuards } from './props/guards';
 import { registerNature } from './props/nature';
 import { buildRailroad, type Railroad } from './rail';
 import { buildRoadMask } from './roads';
@@ -54,6 +55,7 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   onProgress(0.2);
   scatterNature(d, keep);
   onProgress(0.8);
+  buildGuards(d);
   const group = d.finish();
   group.add(buildRiver((x, z) => terrain.heightAt(x, z)));
   for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker });
