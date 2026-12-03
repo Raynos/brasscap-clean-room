@@ -10,6 +10,7 @@ import type { Game, System } from '../game';
 import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemyLoot } from '../rules';
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
+import { ATTACKERS, WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import type { Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 
@@ -295,6 +296,18 @@ export class Mobs implements System, MobHost {
     }
   }
 
+  /**
+   * Call one off (a happening that ended): it stops fighting, walks away from
+   * the drifter, and is put away once out of their sight.
+   */
+  dismiss(m: Mob): void {
+    if (m.dead || m.gone || m.leaving) return;
+    m.leaving = true;
+    m.leaveT = 0;
+    m.slot = false;
+    m.setAggro(false);
+  }
+
   /** Take one out of the world without a death (a set piece putting its actor away). */
   despawn(m: Mob): void {
     if (m.aggro) m.setAggro(false);
@@ -461,7 +474,11 @@ export class Mobs implements System, MobHost {
   aggroChanged(m: Mob, on: boolean): void {
     if (on) {
       bus.emit('enemy:aggro', { uid: m.uid, defId: m.def.id });
-    } else if (this.boss === m) this.boss = null;
+    } else {
+      if (this.boss === m) this.boss = null;
+      // brought in for a while: once it gives up the fight it goes, it does not settle there
+      if (m.transient) this.dismiss(m);
+    }
   }
 
   script(key: string, value: number | string): void {
@@ -687,6 +704,7 @@ export class Mobs implements System, MobHost {
       this.scan();
     }
 
+    this.assignSlots();
     let fighting = 0;
     const L = this.list;
     for (let i = 0; i < L.length; i++) {
@@ -695,6 +713,8 @@ export class Mobs implements System, MobHost {
       if (m.aggro && !m.dead) fighting++;
     }
     this.inCombat = fighting;
+    this.updateLeaving();
+    this.updateIncoming(dt);
     // keep bodies from standing inside each other, and off the player
     for (let i = 0; i < L.length; i++) {
       const a = L[i]!;
@@ -734,6 +754,105 @@ export class Mobs implements System, MobHost {
     this.updateHazards(dt);
     this.updatePlates(dt);
   }
+
+  // ================================================================ attack slots
+  /** Attackers allowed on the drifter at once (a bot may raise it to see the old free-for-all). */
+  cap = ATTACKERS;
+  /** The roused and the slotted after the last frame, and the most of each seen (bots read these). */
+  readonly fight = { roused: 0, slotted: 0, peakRoused: 0, peakSlotted: 0 };
+  private slotCands: SlotCandidate[] = [];
+
+  /** Hand out the attack slots for this frame (slots-logic.ts). */
+  private assignSlots(): void {
+    const pp = this.game.player.pos;
+    const cands = this.slotCands;
+    cands.length = 0;
+    for (const m of this.list) {
+      if (!m.aggro || m.dead || m.leaving) {
+        m.slot = false;
+        continue;
+      }
+      cands.push({ uid: m.uid, dist: Math.hypot(m.wpos.x - pp.x, m.wpos.z - pp.z), boss: !!m.def.boss, held: m.slot });
+    }
+    const ok = assignSlots(cands, this.cap);
+    let slotted = 0;
+    for (const m of this.list) {
+      if (!m.aggro || m.dead || m.leaving) continue;
+      m.slot = ok.has(m.uid);
+      if (m.slot) slotted++;
+    }
+    const f = this.fight;
+    f.roused = cands.length;
+    f.slotted = slotted;
+    f.peakRoused = Math.max(f.peakRoused, f.roused);
+    f.peakSlotted = Math.max(f.peakSlotted, slotted);
+  }
+
+  /** The called-off walk away; once out of the drifter's sight (or far, or long gone) they are put away. */
+  private updateLeaving(): void {
+    const pp = this.game.player.pos;
+    const cam = this.game.gfx.camera;
+    for (const m of this.list) {
+      if (!m.leaving || m.dead || m.gone) continue;
+      const d = Math.hypot(m.wpos.x - pp.x, m.wpos.z - pp.z);
+      m.center(_a).project(cam);
+      const onScreen = _a.z < 1 && _a.z > -1 && Math.abs(_a.x) < 1.05 && Math.abs(_a.y) < 1.05;
+      const seen = onScreen && m.los;
+      if ((d > 22 && !seen) || d > 70 || m.leaveT > 30) {
+        if (seen) this.vfx.poof(m.wpos);
+        m.gone = true;
+      }
+    }
+  }
+
+  /** Off-screen blows about to land, by bearing (radians from the view, 0 = ahead), for the edge marks. */
+  readonly incoming: { uid: number; ang: number; t: number }[] = [];
+  private edgeEl: HTMLElement | null = null;
+  private edge: HTMLElement[] = [];
+
+  private updateIncoming(dt: number): void {
+    const g = this.game;
+    const pp = g.player.pos;
+    const cam = g.gfx.camera;
+    const inc = this.incoming;
+    inc.length = 0;
+    if (!g.state.dead) {
+      for (const m of this.list) {
+        if (!m.aggro || m.dead) continue;
+        const t = m.landsIn();
+        if (!(t <= WARN_LEAD)) continue;
+        m.center(_a).project(cam);
+        const onScreen = _a.z < 1 && _a.z > -1 && Math.abs(_a.x) < 1 && Math.abs(_a.y) < 1;
+        if (!edgeWarn(t, onScreen)) continue;
+        inc.push({ uid: m.uid, ang: Math.atan2(m.wpos.x - pp.x, m.wpos.z - pp.z) - g.cam.yaw, t });
+      }
+    }
+    // the HUD's hurt-direction arcs, lit and pulsing ahead of the blow rather than after it
+    if (!this.edgeEl) {
+      if (!inc.length) return;
+      this.edgeEl = document.createElement('div');
+      this.edgeEl.className = 'hurt-dir';
+      for (let i = 0; i < 3; i++) {
+        const e = document.createElement('i');
+        e.style.filter = 'hue-rotate(28deg) brightness(1.35)';
+        this.edgeEl.append(e);
+        this.edge.push(e);
+      }
+      g.hud.root.append(this.edgeEl);
+    }
+    this.edgeT += dt;
+    for (let i = 0; i < this.edge.length; i++) {
+      const e = this.edge[i]!;
+      const w = inc[i];
+      if (!w) {
+        if (e.style.opacity !== '0') e.style.opacity = '0';
+        continue;
+      }
+      e.style.opacity = (0.65 + 0.35 * Math.sin(this.edgeT * 30)).toFixed(2);
+      e.style.transform = `rotate(${w.ang.toFixed(3)}rad)`;
+    }
+  }
+  private edgeT = 0;
 
   private updateWarns(dt: number): void {
     const pp = this.game.player.pos;

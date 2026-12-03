@@ -1,0 +1,84 @@
+// Who may fight the drifter right now. However many are roused, only two
+// hold an attack slot at a time; the rest hang back 10 to 15 m off, facing
+// them, and step in when a slot frees (a holder falls, gives up the chase or
+// drifts too far off). Pure, so the rule is tested without a world.
+//
+// Bosses: a boss never waits. One in the fight (within BOSS_ENGAGE) takes one
+// of the two slots for itself, so its scripted crew (Bess's train hands, the
+// Deacon's acolytes, Voss's Tinplates) bring one at a time beside it. A boss
+// far down the train or across the nave does not count until it closes in.
+import type { Attack } from './types';
+
+/** Attackers on the drifter at once. */
+export const ATTACKERS = 2;
+/** Where those without a slot hold, metres from the drifter. */
+export const HOLD_NEAR = 10;
+export const HOLD_FAR = 15;
+/** A boss this near takes one of the slots. */
+export const BOSS_ENGAGE = 30;
+/** A holder this far off gives its slot up to someone nearer. */
+export const SLOT_DROP = 30;
+/** Seconds before a blow lands that an off-screen attacker is shown at the edge. */
+export const WARN_LEAD = 0.6;
+
+export interface SlotCandidate {
+  uid: number;
+  /** Horizontal metres to the drifter. */
+  dist: number;
+  boss: boolean;
+  /** Held a slot last time. */
+  held: boolean;
+}
+
+/**
+ * The uids that may attack. Bosses always may (and use up a slot when near);
+ * then whoever held one already and is still close; then the nearest.
+ */
+export function assignSlots(cands: readonly SlotCandidate[], cap = ATTACKERS): Set<number> {
+  const out = new Set<number>();
+  let used = 0;
+  for (const c of cands) {
+    if (!c.boss) continue;
+    out.add(c.uid);
+    if (c.dist < BOSS_ENGAGE) used++;
+  }
+  const rest = cands.filter((c) => !c.boss).sort((a, b) => a.dist - b.dist);
+  for (const c of rest) {
+    if (used >= cap) break;
+    if (c.held && c.dist < SLOT_DROP) {
+      out.add(c.uid);
+      used++;
+    }
+  }
+  for (const c of rest) {
+    if (used >= cap) break;
+    if (out.has(c.uid)) continue;
+    out.add(c.uid);
+    used++;
+  }
+  return out;
+}
+
+/**
+ * Seconds from now until an attack `t` seconds in does its harm (negative once
+ * it has). Thrown sticks land when the fuse burns down; spit and swoops take a
+ * moment to arrive after they leave.
+ */
+export function landsIn(a: Attack, t: number): number {
+  switch (a.kind) {
+    case 'leap':
+      return a.windup + a.air - t;
+    case 'throw':
+      return a.windup + a.fuse - t;
+    case 'spit':
+    case 'swoop':
+      return a.windup + 0.4 - t;
+    default:
+      return a.windup - t;
+  }
+}
+
+/** Should the edge show this attacker now? */
+export function edgeWarn(lands: number, onScreen: boolean): boolean {
+  return !onScreen && lands >= 0 && lands <= WARN_LEAD;
+}

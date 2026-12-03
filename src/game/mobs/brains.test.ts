@@ -5,6 +5,7 @@ import { describe, expect, it } from 'vitest';
 import type { EnemyDef } from '../defs';
 import { ENEMIES, getEnemy } from '../data';
 import { brainFor } from './brains';
+import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
 
 const DT = 1 / 30;
@@ -60,6 +61,8 @@ class Fake implements MobView {
   mem: Record<string, number> = {};
   /** Ignore movement (pin the mob in place). */
   frozen = false;
+  /** Holds an attack slot (left true: free to attack, as before slots). */
+  slot = true;
 
   aggro = false;
   invulnerable = false;
@@ -681,6 +684,34 @@ describe('bosses', () => {
       });
       expect(dodged, id).toBe(true);
     }
+  });
+});
+
+describe('attack slots', () => {
+  it('without a slot, hangs back 10-15 m and attacks nothing; with one, steps in', () => {
+    for (const id of ['rustler', 'rustler_gun', 'coyote', 'tin_dynamiter', 'tin_rider', 'cougar', 'scorpion', 'vulture', 'dust_wyrm']) {
+      const { m, b } = setup(id, 3);
+      m.slot = false;
+      m.player.z = 4;
+      m.hurt = 5; // shot at: straight into the fight
+      run(m, b, 8);
+      expect(m.attacks.length, `${id} attacked while waiting`).toBe(0);
+      expect(fighting(m), id).toBe(true);
+      expect(m.dist, `${id} at ${m.dist.toFixed(1)} m`).toBeGreaterThanOrEqual(HOLD_NEAR - 1.5);
+      expect(m.dist, `${id} at ${m.dist.toFixed(1)} m`).toBeLessThanOrEqual(HOLD_FAR + 1.5);
+      m.slot = true;
+      run(m, b, 10);
+      expect(m.attacks.length, `${id} never stepped in`).toBeGreaterThan(0);
+    }
+  });
+
+  it('a boss never waits for a slot', () => {
+    const { m, b } = setup('boss_bess', 2);
+    m.slot = false;
+    m.player.z = 3;
+    m.hurt = 5;
+    run(m, b, 6);
+    expect(m.attacks.length).toBeGreaterThan(0);
   });
 });
 

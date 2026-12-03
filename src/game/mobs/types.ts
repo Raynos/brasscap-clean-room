@@ -130,6 +130,11 @@ export interface MobView {
   readonly lastAttack: Attack['kind'] | null;
   /** The move last frame was stopped by a wall or a drop. */
   readonly blocked: boolean;
+  /**
+   * Holds one of the drifter's attack slots (slots-logic.ts). False: hang
+   * back and wait. Left out (a test body): always free to attack.
+   */
+  readonly slot?: boolean;
   // ---- the player
   readonly player: PlayerSense;
   /** Horizontal distance to the player. */

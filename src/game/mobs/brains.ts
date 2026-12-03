@@ -4,6 +4,7 @@
 // telegraph: basic 0.45-0.8 s, heavy 0.9-1.3 s, so a phone player can read
 // and roll. brainFor(def) hands out a fresh brain per mob.
 import type { EnemyDef } from '../defs';
+import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import type { Attack, Hazard, MobBrain, MobView } from './types';
 
 type Fight = (m: MobView, dt: number) => void;
@@ -226,7 +227,10 @@ class Core implements MobBrain {
         if (m.state === IDLE) this.idle(m);
         else this.notice(m);
         // spotted this frame: start fighting at once
-        if (m.state !== IDLE && m.state !== NOTICE) this.s.fight(m, dt);
+        if (m.state !== IDLE && m.state !== NOTICE) {
+          if (waiting(m)) holdOff(m);
+          else this.s.fight(m, dt);
+        }
         return;
       case RETURN:
         this.goHome(m);
@@ -237,7 +241,8 @@ class Core implements MobBrain {
           return;
         }
         if (m.los) m.mem.seen = m.time;
-        this.s.fight(m, dt);
+        if (waiting(m)) holdOff(m);
+        else this.s.fight(m, dt);
     }
   }
 
@@ -356,6 +361,32 @@ class Core implements MobBrain {
     m.mem.side = chance(m, 0.5) ? 1 : -1;
     m.setState(IDLE);
   }
+}
+
+/** Roused but without an attack slot (slots-logic.ts): a boss never waits. */
+function waiting(m: MobView): boolean {
+  return m.slot === false && !m.def.boss;
+}
+
+/**
+ * No slot: hang back HOLD_NEAR to HOLD_FAR off, facing the drifter, drifting
+ * slowly round, and step in when a slot frees. Nothing is thrown or fired.
+ */
+function holdOff(m: MobView): void {
+  const mem = m.mem;
+  mem.hr ??= rand(m, HOLD_NEAR + 1, HOLD_FAR - 1);
+  if (m.busy || m.staggered) return;
+  const d = m.def;
+  if (d.brain === 'snake') {
+    // a snake does not come out to wait: it coils where it is
+    m.facePlayer();
+    return;
+  }
+  if (d.rig === 'flyer') m.setAltitude(mem.alt || 7);
+  if (d.brain === 'wyrm' && !m.burrowed) m.burrow(true);
+  maybeFlip(m, 2.5, 5);
+  const off = Math.abs(m.dist - mem.hr);
+  orbit(m, mem.hr, d.speed * (off > 3 ? 0.75 : 0.22));
 }
 
 function faceHome(m: MobView): void {

@@ -8,6 +8,7 @@ import type { EnemyDef } from '../defs';
 import { enemyBaseHp } from '../rules';
 import type { Vfx } from '../vfx';
 import { buildBody, type Body } from './body';
+import { landsIn } from './slots-logic';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
 
 /** What a mob needs from the world around it (the Mobs manager provides it). */
@@ -124,6 +125,13 @@ export class Mob implements MobView {
   alerted = false;
   /** Sees nobody (a train's crew, of someone standing by the line: they are not looking for a fight on the platform). */
   blind = false;
+  /** Holds one of the drifter's attack slots (set each frame by the manager, slots-logic.ts). */
+  slot = false;
+  /** Called off (a happening's pack after it ends): walks away from the drifter until out of sight, then goes. */
+  leaving = false;
+  leaveT = 0;
+  /** Brought in for a while (a happening): once it calms down it leaves rather than settle where it stood. */
+  transient = false;
   allies = 0;
   attackEnded = false;
   lastAttack: Attack['kind'] | null = null;
@@ -493,7 +501,8 @@ export class Mob implements MobView {
     // ---- think
     this.wantSpeed = 0;
     this.faceSet = false;
-    this.brain.think(this, dt);
+    if (this.leaving) this.leave(dt);
+    else this.brain.think(this, dt);
     this.hurt = 0;
     this.alerted = false;
     this.attackEnded = false;
@@ -564,6 +573,39 @@ export class Mob implements MobView {
       }
     }
     this.sync();
+  }
+
+  /** Seconds until the attack under way does its harm (Infinity if none, negative once it has). */
+  landsIn(): number {
+    return this.cur && !this.dead ? landsIn(this.cur, this.atkT) : Infinity;
+  }
+
+  /** Called off: drop whatever it was about, and walk away from the drifter (the manager puts it away out of sight). */
+  private leave(dt: number): void {
+    this.leaveT += dt;
+    if (this.cur) {
+      this.cur = null;
+      this.body.aim(0, 0);
+      this.body.setAir(false);
+    }
+    this.invulnerable = false;
+    if (this.wyrm && !this.burrowed) this.burrow(true);
+    if (this.flying) this.alt = Math.max(this.alt, 14);
+    const p = this.player;
+    let dx = this.pos.x - p.x;
+    let dz = this.pos.z - p.z;
+    if (Math.hypot(dx, dz) < 0.5) {
+      dx = Math.sin(this.yaw);
+      dz = Math.cos(this.yaw);
+    }
+    // round a wall rather than into it
+    if (this.blocked) {
+      const s = Math.floor(this.leaveT / 3) % 2 ? 1 : -1;
+      const ox = dx;
+      dx = dx - dz * 1.5 * s;
+      dz = dz + ox * 1.5 * s;
+    }
+    this.move(dx, dz, this.def.speed * (this.rider ? 0.8 : 0.7));
   }
 
   /** Slide along the ground, refusing walls and long drops. */
