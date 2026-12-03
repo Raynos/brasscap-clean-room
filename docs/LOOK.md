@@ -349,6 +349,44 @@ are finer than a pixel, and lamp pools are not read outside the zone.
 A talk's face fill drops to a third when the sun is already on the
 face (found by the HUD lane: Fitch went near white in low sun).
 
+### After the critic's round 5 (mean 6.1 of 10)
+
+The fifth blind round is in `docs/look/critic/r5/`: 6.1, with 16
+things broken and no frame under 5. Most of the 16 had one of five
+causes, each found by measuring and not by guessing.
+
+| Seen | Cause | Fix |
+|---|---|---|
+| Dark triangles on walls | A grazed wall lit by facet | Lit by rounded normal |
+| White band in saw teeth | Blocks picked per triangle | Picked by rounded normal |
+| Zigzag sand edge | Packed earth per triangle | Smooth weight, ragged edge |
+| Rain streaks on banks | Slanted noise projection | Laid on the map |
+| Pale smears on walls | Grey sand on small ledges | Sand takes the rock's colour |
+| No shadows in half shade | Bounce fill on level ground | A third of it on ground |
+| Magenta, dark shade | Contrast bent per channel | Hue kept in dark tones |
+| Cave roof crushed | Cave ambient had no direction | It has one |
+| White cliff at Perdition | Cream bed at street height | Bed lowered 8 m |
+| Ruts read as shadows | Ruts too dark | Half as dark |
+| Dark strip under the HUD | Empty XP track | Faint track |
+| Chasm washed pale | Low haze too thick | A quarter thinner |
+
+Measured after, frame against painting: canyon wall 111,57,65
+against 124,67,70; west portal wall 119,60,66 against 122,62,68; camp
+wall 108,43,57 against 139,57,62; camp ground 161,92,81 against
+177,95,73; Mother Lode 81,75,127 against 87,79,123. Sunlit rock is a
+little paler than the paintings (188,92,58 against 166,73,65).
+
+How the wrong guesses went: the rain streaks took four tries
+(stones, grain, varnish, stone slope) before a flat-colour debug
+switch showed they were in the sand-or-rock choice. The saw teeth
+took three (normals, shadow lookup) before a probe showed the
+neighbouring triangles had normals on either side of the map's
+diagonal. Measure first.
+
+Not done from round 5: clouds with more volume, dressing on bare
+ground, richer windows and roofs, a brighter brightest point, and
+shadows for figures among the Hollow's lanterns.
+
 ## The manual's 92 techniques, on this room
 
 State on 2026-12-02. Done: built and checked. Part: some of it is in.

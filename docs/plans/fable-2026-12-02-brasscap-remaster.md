@@ -104,7 +104,7 @@ The eight steps of its loop:
 | 3 References | Done: codex targets, style A |
 | 4 Cameras | Done: 19 golden lenses |
 | 5 Stage 0, then groups | Base is the default; groups under way |
-| 6 Blind critic | Rounds 1 to 4: 4.0, 4.64, 5.7, 4.9 |
+| 6 Blind critic | Rounds 1 to 5: 4.0, 4.64, 5.7, 4.9, 6.1 |
 | 7 Phone fit | Trimmed to 1.02M triangles; fps to prove |
 | 8 Proof | Not started |
 
@@ -209,13 +209,17 @@ To do:
 4. Critic rounds on the goldens: round 2 scored 4.64 and round 3
    5.7 (16 broken, two frames under 5). What each named and what was
    done is in `docs/LOOK.md`. Round 4, a stricter eye, scored 4.9
-   (14 broken, seven frames under 5); its list is worked and round 5
-   is next. The loop ends at two clean rounds in a row.
+   (14 broken, seven frames under 5). Round 5 scored 6.1 (16 broken,
+   no frame under 5); 12 of its causes are fixed and round 6 is
+   next. The loop ends at two clean rounds in a row.
 5. Targets and a critic for HUD, combat and clips: a blind critic
    read two six-minute recordings of play
    (`docs/look/critic/play1/`): 17 broken; combat readability, hit
-   effects and the camera under 5 on both devices. Three lanes are
-   fixing them (effects, HUD, camera). Then a second play round.
+   effects and the camera under 5 on both devices. Three lanes
+   fixed them (`fixes-effects.md`, `fixes-hud.md`,
+   `fixes-camera.md` beside the critic's report): 16 of 17 fixed,
+   one part fixed (a dark frame mid-roll). A second play round on
+   fresh recordings is next.
 6. Finish round 1: done.
 7. Delete the old renderer: done. Bake and remove the look dials:
    to do when the critic rounds end.
@@ -238,9 +242,6 @@ To do:
 | Lane | Model | Doing |
 |---|---|---|
 | Lead | Fable | Renderer, light, the target loop on the goldens |
-| Effects | Fable | XP line, tracer, arcs, hit effect, gun view, roll |
-| HUD | Fable | Panels, bubbles, banners, labels, posters |
-| Camera | Opus | Plants, walls, death and talk framing |
 | Budget | Opus | Far level for cells, guards' cost, the measure |
 
 Finished: plants (`docs/look/country/`), dungeons
@@ -252,4 +253,6 @@ planted, sole slide at a walk down from 84% to 3% of body speed),
 critic rounds 2 and 3 (`docs/look/critic/`), phone fit, the old
 renderer's deletion, guards and house backs (`docs/look/guards/`),
 first-play logic (`docs/look/play/README.md`), critic round 4, the
-play critic's first round (`docs/look/critic/play1/`).
+play critic's first round (`docs/look/critic/play1/`), critic round
+5, and the three lanes on the play critic's list (effects, HUD,
+camera).
