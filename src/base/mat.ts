@@ -262,7 +262,9 @@ export function terrainNode(): THREE.Material {
     const up = upOf(n);
     const flatness = groundOf(wp, n);
     // (and sand on any slope is half the rock it lies on, so the two never part by much)
-    sand.assign(mix(sand, mix(sand, rock, 0.6), float(1).sub(smoothstep(0.62, 0.9, up))));
+    // (most of the way to it, and on anything short of level: a ledge two metres deep on a canyon
+    // wall, in grey sand at half the rock's colour, lay on the shaded wall like a smear of pale paint)
+    sand.assign(mix(sand, mix(sand, rock, 0.85), float(1).sub(smoothstep(0.78, 0.97, up))));
     const alb = mix(rock, sand, flatness).toVar();
     // roads and trails
     const rd = roadTex.sample(wp.xz.div(500));
