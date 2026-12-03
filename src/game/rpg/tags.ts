@@ -12,6 +12,8 @@ export const NAME_RANGE = 12;
 export const BARK_SHOW = 25;
 
 const _v = new THREE.Vector3();
+/** The phone's column of menu buttons, in screen pixels: a bark's bubble keeps clear of it. */
+const column = { left: Infinity, top: 0, bottom: 0 };
 
 export class Tag {
   /** Feet position (held by reference: the owner moves it). */
@@ -34,6 +36,7 @@ export class Tag {
   private cls = '';
   private glyph = '';
   private barkText = '';
+  private barkW = 0;
 
   constructor(layer: HTMLElement, pos: THREE.Vector3, height: number, name: string, role: string) {
     this.pos = pos;
@@ -91,10 +94,20 @@ export class Tag {
     if (bk && this.barkText !== this.bark) {
       this.barkText = this.bark;
       this.bk.textContent = this.bark;
+      this.barkW = 0;
     }
-    const x = (_v.x * 0.5 + 0.5) * w;
+    let x = (_v.x * 0.5 + 0.5) * w;
     const y = (-_v.y * 0.5 + 0.5) * h;
     const s = Math.max(0.62, Math.min(1.1, 1.18 - d / 55));
+    if (bk) {
+      // a bubble stays whole on the screen and out from under the phone's button column: the speaker
+      // is still plainly whose it is with the bubble a little to one side of the head
+      if (!this.barkW) this.barkW = this.bk.offsetWidth;
+      const half = (this.barkW * s) / 2 + 6;
+      const beside = y > column.top - 4 && y - 96 * s < column.bottom + 4;
+      const right = beside ? Math.min(w, column.left) : w;
+      if (right - half > half) x = Math.max(half, Math.min(right - half, x));
+    }
     if (Math.abs(x - this.sx) > 0.4 || Math.abs(y - this.sy) > 0.4 || Math.abs(s - this.ss) > 0.01) {
       this.sx = x;
       this.sy = y;
@@ -108,6 +121,7 @@ export class Tags {
   readonly layer: HTMLElement;
   private readonly list: Tag[] = [];
   private hidden = false;
+  private tick = 0;
 
   constructor(root: HTMLElement, before: Element | null) {
     this.layer = document.createElement('div');
@@ -134,6 +148,14 @@ export class Tags {
     if (this.hidden) return;
     const w = innerWidth;
     const h = innerHeight;
+    if (this.tick++ % 30 === 0) {
+      const ui = this.layer.parentElement;
+      const m = ui && ui.classList.contains('portrait') ? ui.querySelector('.menu') : null;
+      const r = m ? m.getBoundingClientRect() : null;
+      column.left = r && r.width > 0 ? r.left : Infinity;
+      column.top = r ? r.top : 0;
+      column.bottom = r ? r.bottom : 0;
+    }
     for (const t of this.list) t.update(cam, w, h);
   }
 }

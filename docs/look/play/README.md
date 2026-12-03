@@ -58,7 +58,7 @@ happened. That is fixed in the script; the fight is round 2's.
 | 17 | Only the nearest twelve lamps light anything | Look | Fixed, 6793558 |
 | 18 | "Talk to" sits across the drifter's back | Look | Fixed, da0bc99 |
 | 19 | The camera goes inside the well roof post | Logic | Fixed, 96039ee |
-| 20 | Speech bubbles run under the HUD's button column | Look | Open, small |
+| 20 | Speech bubbles run under the HUD's button column | Look | Fixed |
 
 How each was fixed:
 
@@ -75,6 +75,8 @@ How each was fixed:
   under it. Every lamp in the zone lights its floor for one texture
   read. Big cavern lamps and lights that move or die stay real.
 - 18: the prompt moved to under his boots, over the thumbs' controls.
+- 20: a bubble slides aside to stay whole on the screen and beside
+  the button column, not under it (`src/game/rpg/tags.ts`).
 
 The recorder itself moved on before the talk opened (the camera comes
 round to the speaker first), so round 2 never reached the fight. It
