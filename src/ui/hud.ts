@@ -262,7 +262,22 @@ export class Hud {
       this.bannerQueue.length = 0;
       this.bannerBusy = 0;
     }
+    // a place card for a place already named (its region card and its discovery card) says it once
+    if (soft && (this.bannerQueue.some((b) => b.soft && b.title === title) || (this.bannerNow?.soft && this.bannerNow.title === title && this.bannerBusy > 0))) return;
     this.bannerQueue.push({ title, sub, soft });
+  }
+
+  /**
+   * Take back cards that no longer fit where the drifter stands (a place left
+   * behind by a ride or a step over a border): queued ones go, and one on
+   * screen is cut short.
+   */
+  dropBanners(stale: (b: { title: string; sub?: string; soft?: boolean }) => boolean): void {
+    for (let i = this.bannerQueue.length - 1; i >= 0; i--) if (stale(this.bannerQueue[i]!)) this.bannerQueue.splice(i, 1);
+    if (this.bannerNow && this.bannerBusy > 0.32 && stale(this.bannerNow)) {
+      this.banner.classList.add('cut');
+      this.bannerBusy = 0.32;
+    }
   }
 
   /** The interact prompt. Pass null to hide. */

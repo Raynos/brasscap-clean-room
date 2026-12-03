@@ -113,6 +113,15 @@ export class Train implements System {
   constructor(g: Game) {
     this.g = g;
     this.path = trackPath();
+    // woken somewhere else after dying aboard: the roof no longer holds them (it would pull them back to its edge)
+    bus.on('player:respawned', () => {
+      if (this.driving) this.setDriving(false);
+      this.riding = null;
+      this.airborneFrom = null;
+      this.safeOn = null;
+      this.aboard = false;
+      g.player.platformVel.set(0, 0, 0);
+    });
     const consist: { m: VehicleModel; front?: number; rear?: number; za?: number; zb?: number }[] = [
       { m: buildLoco(), front: 6.8, rear: -3.45, za: 0.25, zb: 4.15 },
       { m: buildTender() },

@@ -43,6 +43,9 @@ import { Tracker } from './tracker';
 /** Where the bounty board stands on Main Street (src/world/places/brasscap.ts). */
 const BOARD_AT = { x: 221.2, z: 64.2 };
 const AUTOSAVE_EVERY = 30;
+const REGION_TITLES = new Set<string>(Object.values(REGION_NAMES));
+/** A region's "you are entering" card (soft, titled with the region's name). */
+const isRegionCard = (b: { title: string }): boolean => REGION_TITLES.has(b.title);
 const MINIMAP_EVERY = 0.1;
 
 /** What the audio bridge offers for the volume sliders (optional: compiles without it). */
@@ -367,6 +370,8 @@ export class Rpg implements System {
     this.travelling = true;
     this.fadeEl.classList.add('on');
     setTimeout(() => {
+      // cards for places on this side of the ride must not come up on the other
+      g.hud.dropBanners((b) => !!b.soft);
       g.player.teleport(spot.x, spot.y + 0.5, spot.z, spot.yaw);
       g.cam.yaw = spot.yaw;
       g.mobs.calm();
@@ -428,6 +433,8 @@ export class Rpg implements System {
     this.region = id;
     this.pendingN = 0;
     const name = REGION_NAMES[id] ?? id;
+    // a card for country already left (still waiting its turn behind others) would name the wrong place
+    this.game.hud.dropBanners((b) => !!b.soft && isRegionCard(b) && b.title !== name);
     this.game.hud.setRegion(name);
     bus.emit('region:entered', { regionId: id });
     const seen = `seen:${id}`;

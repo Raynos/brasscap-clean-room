@@ -1038,10 +1038,15 @@ export class Combat implements System {
   }
 
   // ================================================================ dying
+  /** Died riding the train. */
+  private diedAboard = false;
+
   private onDeath(): void {
     const g = this.game;
     const pl = g.player;
     this.deadT = 0;
+    // (the train will have gone on by the time they wake: they wake where it comes back to)
+    this.diedAboard = !!g.train?.riding;
     this.endSwing();
     this.burst = null;
     pl.mode = 'dead';
@@ -1061,10 +1066,18 @@ export class Combat implements System {
     const g = this.game;
     const pl = g.player;
     this.deadT = -1;
-    // wake at the nearest hitching post you have found
+    // wake at the nearest hitching post you have found; off the train, at the Halt it eases through
     let best = POIS.find((p) => p.id === 'brasscap')!;
     let bd = Infinity;
+    const halt = this.diedAboard ? POIS.find((p) => p.id === 'brasscap_halt') : undefined;
+    if (halt) {
+      best = halt;
+      bd = -1;
+      bus.emit('toast', { text: 'The train comes back round through the Halt.', kind: 'info' });
+    }
+    this.diedAboard = false;
     for (const p of POIS) {
+      if (bd < 0) break;
       if (!p.travel) continue;
       if (p.id !== 'brasscap' && !g.state.save.discovered.includes(p.id)) continue;
       const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) + Math.abs((p.y ?? 250) - pl.pos.y) * 2;
