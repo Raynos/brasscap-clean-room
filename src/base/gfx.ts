@@ -73,8 +73,10 @@ export function pickTier(): Tier {
     name: 'desktop',
     maxDpr: 2,
     shadows: [
-      { radius: 24, size: 2048, every: 1, bias: -0.0003, normalBias: 0.04 },
-      { radius: 100, size: 2048, every: 5, bias: -0.0004, normalBias: 0.14 },
+      // (each near map holds the casters close by, and reads the zone map for the cliffs beyond: that
+      // is what lets the evening glow tell a post's shadow from a mesa's, see SunShadowNode)
+      { radius: 24, size: 2048, every: 1, bias: -0.0003, normalBias: 0.04, reach: 40, behind: 60 },
+      { radius: 100, size: 2048, every: 5, bias: -0.0004, normalBias: 0.14, reach: 70, behind: 110 },
       { radius: 0, size: 4096, every: 0, bias: -0.0006, normalBias: 0.45 },
     ],
     screen: q.has('nopre') ? 'none' : q.has('pre') ? 'two' : 'one',

@@ -217,6 +217,8 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       // beyond the widest map there is nothing to say: lit. (Read past its edge, the map smeared its
       // last texels into stripes across the far desert.)
       const lit = mix(vec4(1), vec4(this.tiers[n - 1].node), inside(this.tiers[n - 1].mat)).toVar('sunShadow');
+      // what the casters close by leave lit, whatever a cliff a furlong off does (maps with a reach only)
+      const local = vec4(1).toVar('sunLocal');
       for (let i = n - 2; i >= 0; i--) {
         const t = this.tiers[i]!;
         if (!t.beyond) {
@@ -224,8 +226,17 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
           continue;
         }
         const far = vec4(t.beyond).toVar();
-        lit.assign(mix(lit, vec4(t.node).mul(far), inside(t.mat, true)));
+        const near = vec4(t.node).toVar();
+        lit.assign(mix(lit, near.mul(far), inside(t.mat, true)));
+        local.assign(mix(local, near, inside(t.mat, true)));
       }
+      // The evening glow. A place in a mesa's shadow is not lit evenly: the whole bright sky round
+      // the sunken sun still shines on it from the sun's side, a broad soft key in rose. So where a
+      // far cliff hides the sun, a part of its light still comes, from the same quarter, and what
+      // stands close by still shadows it. Half the country lies in cliff shadow at this hour; without
+      // the glow nothing there had a lit side, and no post, fence or rider threw a shadow.
+      const glow = vec4(1.05, 1.05, 2.15, 0);
+      lit.addAssign(float(1).sub(lit).mul(local).mul(glow));
       // no sun underground, whatever the maps think
       return lit.mul(smoothstep(0, 0.03, skyVis)).mul(cloudShade(positionWorld));
     })();
