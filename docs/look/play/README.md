@@ -24,16 +24,16 @@ sheriff).
 
 | # | Bug | Kind | State |
 |---|---|---|---|
-| 1 | The sheriff stands in the air above her porch | Logic | Open |
+| 1 | The sheriff stands in the air above her porch | Logic | Fixed, 3cb132c |
 | 2 | The talk stays open while the drifter walks away | Logic | Open |
 | 3 | The drifter walks and rolls through the town well | Logic | Open |
 | 4 | The ride in ends inside the water tower's legs | Logic | Open |
 | 5 | A pole pushes the camera onto the ground (frame 15) | Logic | Open |
 | 6 | Townsfolk walk up and stand nose to nose, blocking | Logic | Open |
-| 7 | Toward the sun the sand and sky burn out to white | Look | Open |
-| 8 | Sprint dust is a pale blob at the foot of the frame | Look | Open |
+| 7 | Toward the sun the sand and sky burn out to white | Look | Fixed, ce28629 |
+| 8 | Sprint dust is a pale blob at the foot of the frame | Look | Fixed, a2772ff |
 | 9 | Coat tails flare out like wings at a sprint | Motion | Open |
-| 10 | HUD and toast text is very small on desktop | Look | Open |
+| 10 | HUD text looked small on the sheet; fine at full size | Look | No bug |
 | 11 | A panel opens at the left, then jumps to the middle | Look | Open |
 | 12 | Dust and smoke drew as dark discs | Look | Fixed, 81eb4cc |
 | 13 | Lamp-lit caves burned out | Look | Fixed, fc088c5 |

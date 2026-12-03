@@ -20,6 +20,7 @@ OUT="${1:-$ROOT/.shots/firstplay}"
 BASE="${LOOK_BASE:-http://127.0.0.1:5203/}"
 export AGENT_BROWSER_SESSION="${FP_SESSION:-brasscap-firstplay}"
 rm -rf "$OUT"; mkdir -p "$OUT"
+OUT="$(cd "$OUT" && pwd)" # the browser saves a shot relative to its own folder, not ours
 ev() { printf '%s' "$1" | agent-browser eval --stdin 2>/dev/null || true; }
 agent-browser open "${BASE}package.json" >/dev/null
 ev 'localStorage.removeItem("brasscap.save"); 1' >/dev/null
