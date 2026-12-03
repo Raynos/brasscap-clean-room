@@ -335,6 +335,7 @@ export class Dresser {
       if (m.count === 0) continue;
       const mesh = new THREE.Mesh(m.geometry(), this.propMat);
       const rock = key.endsWith(',r');
+      mesh.userData.cost = 'props';
       castsStatic(mesh, mesh.geometry.boundingSphere!);
       if (rock) castsFarOnly(mesh);
       const p = rock ? null : piece(mesh, mesh.geometry.boundingBox!);
@@ -362,6 +363,7 @@ export class Dresser {
         im.instanceMatrix.needsUpdate = true;
         im.computeBoundingSphere();
         im.computeBoundingBox();
+        im.userData.cost = `kind:${name}`;
         const rock = key.endsWith(',r');
         if (k.shadow) castsStatic(im, im.boundingSphere!);
         if (k.shadow && rock) castsFarOnly(im);
@@ -377,8 +379,12 @@ export class Dresser {
     const casts = (o: THREE.Object3D) => castsStatic(o, (o as THREE.InstancedMesh).boundingSphere ?? (o as THREE.Mesh).geometry.boundingSphere!);
     for (const whole of blocks.build((group) =>
       group === 'cell' ? { type: 'mesh', made: casts } : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined },
-    ))
+    )) {
+      const geo = (whole as THREE.Mesh).geometry;
+      whole.userData.cost = 'props';
+      for (const [name, k] of this.kinds) if (k.geo === geo) whole.userData.cost = `kind:${name}`;
       this.group.add(whole);
+    }
     this.buildSigns();
     this.tris = tris;
     return this.group;

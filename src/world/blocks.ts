@@ -205,6 +205,7 @@ export class Blocks {
           if (wanted(n)) {
             const o = whole(n);
             o.visible = false;
+            o.userData.block = n.near;
             mk.made?.(o);
             made.push(o);
             n.whole = o;

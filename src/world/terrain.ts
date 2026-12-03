@@ -335,6 +335,7 @@ export class Terrain {
       geo.boundingSphere = new THREE.Sphere(center, radius);
       const mesh = new THREE.Mesh(geo, this.material);
       mesh.matrixAutoUpdate = false;
+      mesh.userData.cost = c.g === 0 ? 'terrain' : 'terrain inside';
       // the rock outside casts in both ranges, and the near pass may skip a chunk whose shadow
       // cannot be seen (shadows.ts); the inside of the mines casts nothing: its walls see no sky,
       // and with no sky there is no sun to shadow (lit.ts), while from outside the rock over them
@@ -344,8 +345,10 @@ export class Terrain {
       this.group.add(mesh);
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
-    for (const whole of this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) })))
+    for (const whole of this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) }))) {
+      whole.userData.cost = 'terrain';
       this.group.add(whole);
+    }
     onProgress?.(1);
   }
 

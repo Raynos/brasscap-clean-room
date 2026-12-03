@@ -27,7 +27,9 @@ import { litBase } from '../render/lit';
 import { terrainBase } from '../world/terrain';
 import { air, dial, fall, fogAmount, skyBackground, syncAir } from './air';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
+import { CostMeter } from './cost';
 import { litNode, surface, terrainNode } from './mat';
+import { poolTier } from './pools';
 import { REPLACED, frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
 const q = new URLSearchParams(location.search);
@@ -233,6 +235,8 @@ export class BaseGfx {
       this.pipeline.render();
     };
 
+    // ?cost: what each frame costs by pass and by source (cost.ts)
+    if (q.has('cost')) this.cost = new CostMeter(renderer, camera, shadows);
     this.stat.backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
     this.stat.tier = tier.name;
     (window as any).__base = this.stat;
@@ -286,11 +290,17 @@ export class BaseGfx {
   }
 
   /** The eye's opening: 1 under the sky, more underground. */
+  /** The game says where the floor under a point is; the lamp pools are baked onto it. */
+  set floorUnder(f: (p: THREE.Vector3) => number | null) {
+    this.lamps.floorUnder = f;
+  }
   private eye = 1;
   /** The picture's middle brightness before exposure, metered a few times a second; 0 until the first reading. */
   seen = 0;
   seenTop = 0;
   private scenePass: any = null;
+  /** Draws and triangles by pass and source, with ?cost (cost.ts). */
+  cost: CostMeter | null = null;
   private meterQuad: any = null;
   private meterTarget: any = null;
   private metering = false;
@@ -378,8 +388,10 @@ export class BaseGfx {
     u.sunUv.value.set(_sun.x * 0.5 + 0.5, 0.5 - _sun.y * 0.5);
     u.aspect.value = this.width / Math.max(1, this.height);
     const t0 = performance.now();
+    this.cost?.begin();
     this.pipeline.render();
     if (stat.frames % 8 === 4) this.meter();
+    this.cost?.end();
     this.cpu.push(performance.now() - t0);
     if (this.cpu.length > 120) this.cpu.shift();
     const info: any = this.renderer.info.render;
@@ -399,6 +411,8 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   renderer.shadowMap.enabled = true;
   installPorts(renderer);
   surface.rich = pickTier().name !== 'phone';
+  // the phone lights its fixed lamps from the baked map and keeps real lights for what moves or dies
+  poolTier.on = q.has('pools') ? q.get('pools') !== '0' : pickTier().name === 'phone';
   litBase.make = litNode;
   terrainBase.make = terrainNode;
   gfxBase.make = () => new BaseGfx(renderer);

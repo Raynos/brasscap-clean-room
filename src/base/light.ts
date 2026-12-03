@@ -9,6 +9,7 @@ import { lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { APRON, ZONE } from '../world/layout';
 import { air, dial, cloudShade } from './air';
+import { bakePools, poolLight, poolTier } from './pools';
 
 // ------------------------------------------------------------ sky visibility
 // The baked probe volume (10 m cells): how much sky a point sees. Terrain
@@ -75,6 +76,8 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // corners, a dim warm dusk that keeps the rock readable between the lamps
     const cave = vec3(0.1, 0.068, 0.06).mul(float(1).sub(open));
     builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * dial('amb', 1.2)));
+    // the fixed lamps, from their baked map (only on a tier that lights by pools: see pools.ts)
+    if (poolTier.on) builder.context.irradiance.addAssign(poolLight().mul(dial('pool', 1)));
   }
 }
 MesaAmbient.registerNode(MesaAmbientNode);
@@ -246,6 +249,11 @@ export function makeSun(defs: ShadowTier[]): { sun: THREE.DirectionalLight; shad
  * take the slots.
  */
 /** Real lights fall off faster than the old painted pools did; this much more keeps a lamp's reach. */
+/**
+ * Which lamps go in the baked pool map: the ones that never move or die and are small enough to be a
+ * pool on a floor. A cavern's arc lamp, which lights the walls and roof forty metres off, stays real.
+ */
+const pooled = (l: any) => l.ttl === Infinity && l.radius < 24;
 const LAMP_GAIN = 1.5;
 /** Softer than the true inverse square: a lamp does not burn out the post it hangs on, and reaches
  *  further. The intensity is matched to the true law at half the lamp's radius. */
@@ -266,11 +274,38 @@ export class Lamps {
     }
   }
 
+  /** Where the floor under a point is (the game's physics answers); unset, a lamp is taken to hang 2.6 m up. */
+  private floorOf: ((p: THREE.Vector3) => number | null) | null = null;
+  set floorUnder(f: (p: THREE.Vector3) => number | null) {
+    this.floorOf = f;
+    this.baked = -1; // lamps baked before the floor was known are baked again
+  }
+  private baked = -1;
+  /** Bake the fixed lamps into the pool map, again whenever their number changes (a place lighting up as it is built). */
+  private bake(): void {
+    let n = 0;
+    for (const l of lights.lights) if (pooled(l)) n++;
+    if (n === this.baked) return;
+    this.baked = n;
+    const fixed = [];
+    for (const l of lights.lights) {
+      if (!pooled(l)) continue;
+      const power = 0.44 * (l.radius / 3) ** 2 * Math.PI * 2.2 * l.intensity * (1 - (l.flicker ?? 0) * 0.5) * LAMP_GAIN * Math.pow(Math.max(l.radius, 2) / 2, LAMP_DECAY - 2);
+      fixed.push({ pos: l.pos, color: l.color, radius: l.radius, power, decay: LAMP_DECAY, floor: this.floorOf ? this.floorOf(l.pos) : null });
+    }
+    this.edge = bakePools(fixed);
+  }
+  /** Fixed lamps standing within 5 m of a band edge of the pool map (see pools.ts). */
+  edge = 0;
+
   update(dt: number, cam: THREE.Vector3, time: number): void {
     lights.update(dt, cam, time); // ages the short-lived ones
     const sc = this.scored;
     sc.length = 0;
+    if (poolTier.on) this.bake();
     for (const l of lights.lights) {
+      // a small lamp that never moves or dies is in the baked map on a tier that lights by pools
+      if (poolTier.on && pooled(l)) continue;
       const d = l.pos.distanceTo(cam);
       if (d > 150 + l.radius) continue;
       sc.push({ l, s: d - l.radius * 1.5 - l.priority * 40 });
