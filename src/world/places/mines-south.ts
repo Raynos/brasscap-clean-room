@@ -1120,8 +1120,8 @@ const COLD = 0xb0c6f0;
  * as plaster.)
  */
 const LODE: [number, V3][] = [
-  [0, [0.03, 0.04, 0.12]],
-  [0.5, [0.11, 0.17, 0.46]],
+  [0, [0.04, 0.06, 0.18]],
+  [0.5, [0.17, 0.28, 0.82]],
   // (the prop tint takes these to 0.78: blue passes 1 under the shoulder and green at the point,
   // so the glow comes up the column from blue to ice and its red stays in the dark)
   [0.82, [0.32, 0.56, 1.6]],
@@ -1991,6 +1991,8 @@ function motherLode(d: Dresser): void {
     ];
     for (const [x, z, r, k] of bosses) {
       const by = (bowlY(c, x, z) || FY + 3) - FY;
+      // each knuckle lights the rock it stands in: without it the lode was blue paint in a dark room
+      d.lamps.push({ pos: new THREE.Vector3(x + (CX - x) * 0.12, FY + by + r * 0.9, z + (CZ - z) * 0.12), color: 0x6f9cff, radius: 9 + r * 2, flicker: 0.02 });
       // a knuckle: fat stubs of it crowding out of one root, like a fist coming through the wall
       m.push().translate(x, by - r * 0.25, z);
       shard(m, 0, 0, 0, r * 0.62, r * 1.15, k * 13, { sides: 6, lx: 0.1, lz: 0.05, glint: 2 });
@@ -2083,13 +2085,14 @@ function motherLode(d: Dresser): void {
       let r = r0;
       let k = 0;
       while (r < r1) {
-        const step = 0.9 + 1.5 * R(seed * 3 + k);
+        // (short steps that jink: in strides of a metre or two a seam was a ruler line across the floor)
+        const step = 0.35 + 0.6 * R(seed * 3 + k);
         r = Math.min(r1, r + step);
-        a += ((R(seed * 5 + k * 1.7) - 0.5) * 1.5) / Math.max(r, 2);
+        a += ((R(seed * 5 + k * 1.7) - 0.5) * 1.1) / Math.max(r, 2);
         const p: V3 = [CX + Math.cos(a) * r, Y, CZ + Math.sin(a) * r];
         const u = (r - r0) / (r1 - r0);
         strip(prev, p, w * (1 - u * 0.75) + 0.012, w * (1 - Math.min(1, u + 0.12) * 0.75) + 0.012, u > 0.8 ? shade(SEAM, 0.9) : SEAM);
-        if (w > 0.03 && R(seed * 7 + k) < 0.3 && r < r1 - 3) crack(a + (R(seed + k) < 0.5 ? 0.5 : -0.5), r, Math.min(r1, r + 2.5 + 3 * R(seed * 9 + k)), seed * 13 + k, w * 0.5);
+        if (w > 0.03 && R(seed * 7 + k) < 0.12 && r < r1 - 3) crack(a + (R(seed + k) < 0.5 ? 0.5 : -0.5), r, Math.min(r1, r + 2.5 + 3 * R(seed * 9 + k)), seed * 13 + k, w * 0.5);
         prev = p;
         k++;
       }
@@ -2131,7 +2134,7 @@ function motherLode(d: Dresser): void {
       const a = A0 + (A1 - A0) * t;
       const r0 = inner(t) + 0.3;
       const rr = r0 + (15.2 - r0) * R(i * 5.1 + 8);
-      const len = 0.25 + 0.9 * R(i * 7.7);
+      const len = 0.15 + 0.45 * R(i * 7.7);
       const px = CX + Math.cos(a) * rr;
       const pz = CZ + Math.sin(a) * rr;
       // dashes lie along the shore, as a light does on water seen from across it

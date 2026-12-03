@@ -84,7 +84,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), vec3(0.5, 0.36, 0.6), 0.85).mul(open).mul(float(1).sub(skyVis)).mul(2.5));
     // underground there is no sky at all: what fills the dark there is lamp light gone round many
     // corners, a dim warm dusk that keeps the rock readable between the lamps
-    const cave = vec3(0.1, 0.068, 0.06).mul(float(1).sub(open));
+    const cave = vec3(0.05, 0.034, 0.03).mul(float(1).sub(open));
     builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * dial('amb', 1.8)));
     // the fixed lamps, from their baked map (only on a tier that lights by pools: see pools.ts)
     if (poolTier.on) builder.context.irradiance.addAssign(poolLight().mul(dial('pool', 1)));
@@ -347,7 +347,7 @@ export function makeSun(defs: ShadowTier[]): { sun: THREE.DirectionalLight; shad
  * pool on a floor. A cavern's arc lamp, which lights the walls and roof forty metres off, stays real.
  */
 const pooled = (l: any) => l.ttl === Infinity && l.radius < 24;
-const LAMP_GAIN = 1.5;
+const LAMP_GAIN = 2.4;
 /** Softer than the true inverse square: a lamp does not burn out the post it hangs on, and reaches
  *  further. The intensity is matched to the true law at half the lamp's radius. */
 const LAMP_DECAY = 1.6;

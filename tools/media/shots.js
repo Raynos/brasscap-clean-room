@@ -581,8 +581,8 @@ function GOLDEN() {
     ['camp', 'A Tin Hand stockade', [365, 22.5, 203], [419, 15, 169], 55, [376, 18, 196], 'A Tin Hand stockade and watchtower on the canyon floor.', 'The outlaws\' camps, wood against the red wall.'],
     ['west-portal', 'The West Portal', [96.8, 24, 374], [96.8, 16, 438], 55, [97, 20.1, 389], 'The track curving into the tunnel mouth.', 'Rail, rock and the stone portal.'],
     ['hollow', 'The Hollow', [160, 124, 65], [103.4, 116.6, 39.1], 55, [150, 120, 60], 'The Hollow under its lantern strings.', 'The mines\' warm lantern light, the zone\'s other palette.'],
-    ['pump-house', 'The Pump House', [308, 62.4, 68.5], [297, 59.6, 48], 55, [300, 60, 67], 'The pump engine\'s flywheel in the dark of the upper mines.', 'Machinery under low light.', { wide: 'the landscape and desktop takes narrow to fov 40, so the cave around it fills the frame', lens: { l: { fov: 40 }, d: { fov: 40 } } }],
-    ['mother-lode', 'The Mother Lode', [396.5, 9.6, 404], [391.4, 14, 452.8], 55, [395.5, 7.7, 402.5], 'The blue crystal cavern of the Mother Lode.', 'The last dungeon\'s cold light, the far end of the palette.', { wide: 'the landscape and desktop takes narrow to fov 40, so the cave around it fills the frame', lens: { l: { fov: 40 }, d: { fov: 40 } } }],
+    ['pump-house', 'The Pump House', [305, 61.6, 70], [297, 62.5, 50], 55, [299.5, 60, 61], 'The pump engine\'s flywheel in the dark of the upper mines.', 'Machinery under low light.', { wide: 'the landscape and desktop takes widen to fov 68: the whole flywheel, its lamps and the drifter beside it', lens: { l: { fov: 68 }, d: { fov: 68 } } }],
+    ['mother-lode', 'The Mother Lode', [398, 10, 408], [388, 12, 450], 55, [394, 7.7, 417], 'The blue crystal cavern of the Mother Lode.', 'The last dungeon\'s cold light, the far end of the palette.'],
     ['storm', 'The dust storm', [343, 20.5, 309], [300, 40, 255], 55, [336, 19.2, 300], 'The same lens as "golden/widows-needle" in the dust storm.', 'The only weather, against its clear twin.', { weather: 'storm' }],
   ];
   return L.map(([id, title, from, at, fov, park, what, why, extra]) => ({
