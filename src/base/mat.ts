@@ -165,7 +165,10 @@ export function terrainNode(): THREE.Material {
     const b3 = N(vec2(0.71, sy.mul(0.29))).b;
     const nearBed = fall(70, 240, length(wp.sub(cameraPosition)));
     const lam = sin(sy.mul(5.5).add(b3.mul(9)));
-    rock.mulAssign(float(1).add(lam.mul(0.2).mul(smoothstep(0.35, 0.6, b2)).mul(nearBed)));
+    // (not within a few paces, and not on worked rock underground: a hand-width lamination seen
+    // close on a sloping face read as rain running down it)
+    const lamOn = smoothstep(12, 45, length(wp.sub(cameraPosition))).mul(step(vMat, 1.5));
+    rock.mulAssign(float(1).add(lam.mul(0.2).mul(smoothstep(0.35, 0.6, b2)).mul(nearBed).mul(lamOn)));
     const parting = fract(sy.mul(0.42).add(b2.mul(1.5)));
     rock.mulAssign(float(1).sub(fall(0.0, 0.09, parting).mul(0.38).mul(nearBed.mul(0.7).add(0.3))));
     rock.mulAssign(float(1).sub(smoothstep(0.3, 0.7, column.r).mul(0.15)));
@@ -188,7 +191,7 @@ export function terrainNode(): THREE.Material {
     // one sand and one rock, a harlequin of diamonds down every bank.
     const flatness = smoothstep(0.5, 0.9, n.y.add(nFine.sub(0.5).mul(0.16)).add(nGrain.sub(0.5).mul(0.3)).add(nMid.sub(0.5).mul(0.24)));
     // (and sand on any slope is half the rock it lies on, so the two never part by much)
-    sand.assign(mix(sand, mix(sand, rock, 0.6), float(1).sub(smoothstep(0.8, 0.97, n.y))));
+    sand.assign(mix(sand, mix(sand, rock, 0.6), float(1).sub(smoothstep(0.62, 0.9, n.y))));
     const alb = mix(rock, sand, flatness).toVar();
     // roads and trails
     const rd = roadTex.sample(wp.xz.div(500));
@@ -225,7 +228,9 @@ export function terrainNode(): THREE.Material {
     alb.mulAssign(float(1).sub(print.mul(0.4)));
     // authored materials: 1 packed earth, 2 mine rock, 3 worked rock, 4 silver-bearing rock
     If(vMat.greaterThan(0.5).and(vMat.lessThan(1.5)), () => {
-      alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness));
+      // (less of it up a bank: there the rock's own facets come through the packed earth's edge in a
+      // sawtooth, and at full strength each tooth was a dark triangle on the rail embankment)
+      alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness.mul(smoothstep(0.7, 0.95, n.y).mul(0.7).add(0.3))));
     })
       .ElseIf(vMat.greaterThan(1.5).and(vMat.lessThan(2.5)), () => {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
@@ -259,6 +264,7 @@ export function terrainNode(): THREE.Material {
     const quiet = float(1).sub(w.mul(0.55));
     const patch = smoothstep(0.35, 0.6, N(wp.xz.div(17).add(0.63)).r); // stones lie in drifts, not evenly
     // x: a pale stone here, y: a dark one, z: its sunward edge, w: the shadow it throws on the ground
+    const level = smoothstep(0.7, 0.9, n.y); // stones lie on ground, not up a wall
     const stone = (scale: number, shift: number, reach: number) => {
       const uv = wp.xz.div(scale).add(shift);
       const here = D(uv).b.sub(0.5);
@@ -279,7 +285,7 @@ export function terrainNode(): THREE.Material {
     const big = stone(8, 0, 0.005).mul(patch.mul(0.75).add(0.25)).add(cobble);
     const mid = stone(5.1, 0.27, 0.006).mul(patch);
     const small = stone(2.7, 0.41, 0.006).mul(near);
-    const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(step(vMat, 3.5));
+    const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(level).mul(step(vMat, 3.5));
     const grey = dot(alb, vec3(0.3, 0.5, 0.2));
     alb.assign(mix(alb, vec3(grey).mul(vec3(1.12, 1.04, 0.96)).add(0.03), clamp(st.x, 0, 1).mul(0.7)));
     alb.mulAssign(float(1).sub(clamp(st.y, 0, 1).mul(0.25)));
@@ -288,7 +294,9 @@ export function terrainNode(): THREE.Material {
     // wind ripples on open sand, in patches, square to the wind
     const rip = sin(dot(wp.xz, vec2(0.83, 0.56)).mul(16).add(N(wp.xz.div(9)).r.mul(22)));
     const ripple = rip.mul(0.07).mul(near).mul(smoothstep(0.52, 0.7, N(wp.xz.div(41).add(0.19)).g)).mul(float(1).sub(w)).mul(smoothstep(0.1, 0.4, skyVis));
-    alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness));
+    // (only on ground that lies level: carried up a slope by the map's own projection, the ripples
+    // ran down a cave wall like rain)
+    alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, n.y))));
     // the river bed, wet and dark near the waterline
     If(vMat.lessThan(1.5).or(vMat.greaterThan(4.5)), () => {
       const wet = fall(RIVER_Y + 0.3, RIVER_Y + 2.6, wp.y);
@@ -316,15 +324,18 @@ export function terrainNode(): THREE.Material {
       const side = normalize(cross(vec3(0, 1, 0), n).add(vec3(1e-4, 0, 0)));
       const turn = slab.g.sub(0.5).mul(1.5).add(column.mul(0.9)).add(course.mul(0.2));
       const lean = slab.b.sub(0.5).mul(1.2).sub(column.mul(0.6)).add(course.mul(0.2));
-      const tilt = side.mul(turn).add(vec3(0, lean, 0));
-      const nw = normalize(n.add(tilt.mul(face).mul(facet * 2)));
+      // (never past a half turn of the face, and less underground: a block turned right away from
+      // a lamp three metres off was a black triangle on the pump house wall)
+      const cap = 0.55;
+      const tilt = side.mul(clamp(turn, -cap, cap)).add(vec3(0, clamp(lean, -cap, cap), 0));
+      const nw = normalize(n.add(tilt.mul(face).mul(facet * 2).mul(smoothstep(0, 0.3, skyVis).mul(0.65).add(0.35))));
       return normalize(cameraViewMatrix.mul(vec4(nw, 0)).xyz);
     })();
   }
   m.roughnessNode = float(1).sub(glossV.mul(0.75));
   // Dry sand and rock have next to no mirror in them. Left at a standard surface's four per cent,
   // the low sun's glancing reflection burned the whole ground toward it out to white.
-  m.specularIntensityNode = mix(float(0.15), float(1), glossV);
+  m.specularIntensityNode = mix(float(0.03), float(1), glossV);
   m.metalnessNode = silverV.mul(0.6);
   m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05);
   m.aoNode = vAo;
