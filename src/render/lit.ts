@@ -286,8 +286,15 @@ void main() {
 /** Lighting for things held in first person, set by whoever owns the view model. */
 export const hand = { sun: { value: 1 }, key: { value: new THREE.Vector3(0, 1, 0) } };
 
+/**
+ * The render base takes over here (src/base): when it has set `make`, every lit
+ * surface is built by it instead of by the hand-written shader below.
+ */
+export const litBase: { make: ((opts: LitOpts) => THREE.Material) | null } = { make: null };
+
 /** A lit, faceted material. Vertex colours are albedo (alpha = gloss). */
 export function makeLit(opts: LitOpts = {}): THREE.ShaderMaterial {
+  if (litBase.make) return litBase.make(opts) as unknown as THREE.ShaderMaterial;
   const defines: Record<string, string> = {};
   if (opts.smooth) defines.SMOOTH = '';
   if (opts.wind) defines.WIND = '';

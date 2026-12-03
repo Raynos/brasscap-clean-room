@@ -31,7 +31,7 @@ export interface TerrainChunk {
 
 // ---------------------------------------------------------------- strata palette
 
-function strataTexture(): THREE.DataTexture {
+export function strataTexture(): THREE.DataTexture {
   const N = 2048;
   const H = 512;
   const beds: [number, number][] = [
@@ -249,7 +249,11 @@ function blackTexture(): THREE.DataTexture {
   return t;
 }
 
+/** The render base takes over here (src/base): when set, it makes the rock's material. */
+export const terrainBase: { make: (() => THREE.Material) | null } = { make: null };
+
 function terrainMaterial(): THREE.ShaderMaterial {
+  if (terrainBase.make) return terrainBase.make() as unknown as THREE.ShaderMaterial;
   return new THREE.ShaderMaterial({
     uniforms: {
       ...lighting,

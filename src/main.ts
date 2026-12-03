@@ -10,7 +10,9 @@ function fail(e: unknown): void {
   document.body.insertAdjacentHTML('beforeend', `<pre style="color:#f88;position:fixed;top:0;left:0;z-index:99;white-space:pre-wrap;font:11px monospace">${msg}</pre>`);
 }
 
-if (q.has('cam') || q.has('show')) {
+if (q.has('spike')) {
+  import('./base/spike').catch(fail);
+} else if (q.has('cam') || q.has('show')) {
   import('./debug/flycam').catch(fail);
 } else {
   import('./game/game')
