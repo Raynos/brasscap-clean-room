@@ -26,6 +26,8 @@ interface ScatterKind {
   mat: THREE.ShaderMaterial;
   shadow: boolean;
   maxDist: number;
+  /** Side of the square its instances are batched by, in metres. */
+  cell: number;
   cells: Map<string, { m: number[]; c: number[] }>;
 }
 
@@ -112,25 +114,34 @@ export class Dresser {
     this.physics.addCylinder(_c, height / 2, radius, GROUPS_WORLD);
   }
 
-  /** Register an instanced kind (a plant, a rock). `sway`: 'leaf' | 'stiff' | 'none'. */
-  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9): void {
+  /**
+   * Register an instanced kind (a plant, a rock). `sway`: 'leaf' | 'stiff' | 'none'.
+   * Each kind is one draw per `cell` square it stands in: a sparse kind takes a
+   * wide square, a dense near one a narrow square so it leaves by small pieces.
+   */
+  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL): void {
     const m = new MeshBuilder();
     build(m);
     const mat = sway === 'leaf' ? this.leafMat : sway === 'stiff' ? this.stiffMat : this.propMat;
-    this.kinds.set(name, { geo: m.geometry(), mat, shadow, maxDist, cells: new Map() });
+    this.kinds.set(name, { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map() });
   }
 
-  /** Drop one instance of a registered kind. */
-  put(name: string, x: number, y: number, z: number, yaw = 0, scale = 1, tint = 1, sy = scale, tilt = 0): void {
+  /**
+   * Drop one instance of a registered kind. `tint` multiplies its colours: one
+   * number, or red, green and blue. `tilt` leans it (and rolls it by 0.6 of
+   * that, unless `roll` says otherwise).
+   */
+  put(name: string, x: number, y: number, z: number, yaw = 0, scale = 1, tint: number | readonly [number, number, number] = 1, sy = scale, tilt = 0, roll = tilt * 0.6): void {
     this.count++;
     const k = this.kinds.get(name);
     if (!k) throw new Error(`unknown scatter kind ${name}`);
-    const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    const key = `${Math.floor(x / k.cell)},${Math.floor(z / k.cell)}`;
     let cell = k.cells.get(key);
     if (!cell) k.cells.set(key, (cell = { m: [], c: [] }));
-    _m.compose(_c.set(x, y, z), _q.setFromEuler(_e.set(tilt, yaw, tilt * 0.6)), _s.set(scale, sy, scale));
+    _m.compose(_c.set(x, y, z), _q.setFromEuler(_e.set(tilt, yaw, roll)), _s.set(scale, sy, scale));
     for (let i = 0; i < 16; i++) cell.m.push(_m.elements[i]!);
-    cell.c.push(tint, tint, tint);
+    if (typeof tint === 'number') cell.c.push(tint, tint, tint);
+    else cell.c.push(tint[0], tint[1], tint[2]);
   }
 
   // ------------------------------------------------------------ painted signs
