@@ -45,8 +45,8 @@ const LOOKOUTS = [
   430, 228, 228, 28, 365, 203, 440, 24, 411, 489, 244, 130, 97, 374, 197, 279, 276, 152, 343, 309, 192, 214, 247, 144, 400, 478, 178, 279, 356, 332, 264, 206, 236, 282, 227, 277, 336, 300,
   344, 300, 376, 196, 392, 186, 250, 252, 447, 191, 97, 396, 150, 60, 140, 58, 300, 60, 330, 470,
 ];
-/** Where a giant saguaro is wanted by name (x then z): by the Lazy K's hay rack, at the head of Main Street. */
-const SENTINELS = [436, 248, 212, 112];
+/** Where a giant saguaro is wanted by name (x then z pairs): by the Lazy K's hay rack. */
+const SENTINELS = [436, 248];
 const ROCK_TAN = rgb(0xb07d5c);
 const DUST_TOP = rgb(0xc08e62);
 const DUST_FLOOR = rgb(0xc59a88);
