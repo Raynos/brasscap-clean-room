@@ -418,6 +418,91 @@ export function rope(m: MeshBuilder, pts: V3[], r: number, col: Col, gloss = 0):
   for (let i = 0; i < pts.length - 1; i++) wire(m, pts[i]!, pts[i + 1]!, r, shade(col, i % 2 ? 0.88 : 1.06), gloss);
 }
 
+/** Tone of a timber's faces by the way they look: [axis][toward minus, toward plus]. The top takes the sky, the underside is in its own shade. */
+const FACE_TONE: [number, number][] = [
+  [0.84, 0.9],
+  [0.62, 1.07],
+  [0.8, 0.95],
+];
+
+/**
+ * A box that is a piece of wood (same arguments and triangle count as
+ * `m.box`): each face its own tone, shaded along the grain, pale sawn end
+ * grain on the two ends of a long member; a board (thin, narrow, long) is
+ * shaded across its width instead, so boards laid side by side show their
+ * joints as lines. Anything with gloss is not wood and is drawn as a plain box.
+ */
+export function tbox(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, d: number, col: Col, gloss = 0): void {
+  if (gloss > 0) {
+    m.box(x, y, z, w, h, d, col, gloss);
+    return;
+  }
+  const hf = [w / 2, h / 2, d / 2];
+  const L = w >= h && w >= d ? 0 : d >= h ? 2 : 1;
+  let T = w <= h && w <= d ? 0 : h <= d ? 1 : 2;
+  if (T === L) T = (L + 1) % 3;
+  const W = 3 - L - T;
+  const len = 2 * hf[L]!;
+  const th = 2 * hf[T]!;
+  const wd = 2 * hf[W]!;
+  const board = th < 0.13 && wd >= 2.2 * th && wd <= 0.5 && len > wd * 1.5;
+  const long = len >= 2.5 * Math.max(th, wd);
+  const base = shade(col, 0.92 + 0.16 * pickAt(x, y, z, len));
+  const eg = shade(endGrain(base), 0.9);
+  const c = [x, y, z];
+  for (let i = 0; i < 3; i++) {
+    for (const s of [-1, 1]) {
+      const j = s > 0 ? (i + 1) % 3 : (i + 2) % 3;
+      const k = s > 0 ? (i + 2) % 3 : (i + 1) % 3;
+      const tn = FACE_TONE[i]![s > 0 ? 1 : 0]!;
+      const isEnd = long && i === L;
+      const at = (sj: number, sk: number): V3 => {
+        const p: V3 = [c[0]!, c[1]!, c[2]!];
+        p[i] = p[i]! + s * hf[i]!;
+        p[j] = p[j]! + sj * hf[j]!;
+        p[k] = p[k]! + sk * hf[k]!;
+        return p;
+      };
+      const g = (sj: number, sk: number): Col => {
+        if (isEnd) return shade(eg, tn);
+        if (board && i === T) return shade(base, tn * ((j === W ? sj : sk) < 0 ? 0.78 : 1.07));
+        const sl = j === L ? sj : k === L ? sk : 0;
+        const lo = L === 1 ? 0.84 : 0.93;
+        return shade(base, tn * (sl < 0 ? lo : sl > 0 ? 1.06 : 1));
+      };
+      quad(m, at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), g(-1, -1), g(1, -1), g(1, 1), g(-1, 1));
+    }
+  }
+}
+
+/**
+ * A wooden member where a rod used to be (radius r0 at a, r1 at b): a sawn
+ * square of the same weight, its faces toned and its ends cut, the arris worn
+ * on the big ones. Never more triangles than the capped rod it stands in for.
+ */
+export function trod(m: MeshBuilder, a: V3, b: V3, r0: number, r1: number, col: Col): void {
+  const w = (r0 + r1) * 0.86;
+  baulk(m, a, b, w, w, col, { arris: w >= 0.3, k0: r0 > r1 * 1.1 ? 0.8 : 0.96, k1: r1 > r0 * 1.1 ? 0.8 : 1.05 });
+}
+
+/** A squared timber from a to b (w across, h up) in the builder's frame; with gloss it is iron and stays a plain box. */
+export function beam(m: MeshBuilder, a: V3, b: V3, w: number, h: number, col: Col, gloss = 0): void {
+  if (gloss <= 0) {
+    baulk(m, a, b, w, h, col);
+    return;
+  }
+  const dx = b[0] - a[0];
+  const dy = b[1] - a[1];
+  const dz = b[2] - a[2];
+  const len = Math.hypot(dx, dy, dz);
+  if (len < 1e-4) return;
+  m.push()
+    .translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
+    .rotate(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0);
+  m.box(0, 0, 0, w, h, len, col, gloss);
+  m.pop();
+}
+
 export { add as addV };
 
 export { mixCol, shade };
