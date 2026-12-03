@@ -22,6 +22,26 @@ const probeInv = uniform(new THREE.Vector3(1, 1, 1));
 /** 0 underground, 1 under open sky, at the fragment being shaded. */
 export const skyVis = probe.sample(positionWorld.sub(probeO).mul(probeInv)).r;
 
+/** How much sky a point sees, read from the probe on the CPU: 0 underground, 1 in the open. */
+export function skyAtPoint(p: THREE.Vector3): number {
+  const img: any = (probe.value as any)?.image;
+  if (!img?.data || img.width < 2) return 1;
+  const { width: nx, height: ny, depth: nz, data } = img;
+  const g = (v: number, o: number, inv: number, n: number) => Math.min(n - 1.001, Math.max(0, (v - o) * inv * n - 0.5));
+  const x = g(p.x, probeO.value.x, probeInv.value.x, nx);
+  const y = g(p.y, probeO.value.y, probeInv.value.y, ny);
+  const z = g(p.z, probeO.value.z, probeInv.value.z, nz);
+  const x0 = Math.floor(x);
+  const y0 = Math.floor(y);
+  const z0 = Math.floor(z);
+  const at = (i: number, j: number, k: number) => data[(k * ny + j) * nx + i] / 255;
+  const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+  const fx = x - x0;
+  const fy = y - y0;
+  const row = (j: number, k: number) => lerp(at(x0, j, k), at(x0 + 1, j, k), fx);
+  return lerp(lerp(row(y0, z0), row(y0 + 1, z0), fy), lerp(row(y0, z0 + 1), row(y0 + 1, z0 + 1), fy), z - z0);
+}
+
 export function syncProbe(): void {
   const t = lighting.uProbe.value;
   if (t && probe.value !== t) probe.value = t;

@@ -26,7 +26,7 @@ import { gfxBase, isTouch, pickQuality } from '../render/gfx';
 import { litBase } from '../render/lit';
 import { terrainBase } from '../world/terrain';
 import { air, dial, fall, fogAmount, skyBackground, syncAir } from './air';
-import { Lamps, MesaAmbient, makeSun, syncProbe, type ShadowTier } from './light';
+import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { litNode, surface, terrainNode } from './mat';
 import { REPLACED, frame, installPorts, particleTwin, unported } from './ports';
 
@@ -280,6 +280,9 @@ export class BaseGfx {
     this.stat.unported = unported.size;
   }
 
+  /** The eye's opening: 1 under the sky, more underground. */
+  private eye = 1;
+
   render(dt: number, time: number): void {
     atmo.uTime.value = time;
     syncAir();
@@ -287,7 +290,11 @@ export class BaseGfx {
     this.lamps.update(dt, this.camera.position, time);
     if (this.stat.frames % 20 === 0) this.adopt();
     const { u, fx, stat } = this;
-    u.exposure.value = fx.exposure;
+    // The eye opens up underground: where the camera sees no sky the exposure rises, over a couple
+    // of seconds, so a mine lit by a few lamps reads without the lamps having to be floodlights.
+    const dark = 1 - THREE.MathUtils.smoothstep(skyAtPoint(this.camera.position), 0.02, 0.3);
+    this.eye += (1 + dark * dial('eye', 0.6) - this.eye) * Math.min(1, dt * 1.5);
+    u.exposure.value = fx.exposure * this.eye;
     u.bloom.value = fx.bloom;
     u.vignette.value = fx.vignette;
     u.damage.value = fx.damage;
