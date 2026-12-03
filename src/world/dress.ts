@@ -84,6 +84,12 @@ export class Dresser {
   readonly propMat = makeLit({ rim: 0.25 });
   readonly leafMat = makeLit({ wind: 0.035, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
   readonly stiffMat = makeLit({ wind: 0.006, wrap: 0.3, rim: 0.3 });
+  /**
+   * Grass and scrub: the leaves' material with the wind turned up. The sway goes by the square of a
+   * plant's height, and the leaves' share is set for a cottonwood: by it a half-metre tuft moved four
+   * millimetres, and the grass stood still.
+   */
+  readonly grassMat = makeLit({ wind: 0.5, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
   /** Fixed lights to register once the scene is built (lanterns, fires). */
   readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number }[] = [];
   /** Where flames burn (the effects system puts fire and smoke here). */
@@ -98,6 +104,7 @@ export class Dresser {
   ) {
     this.propMat.uniforms.uTint!.value.setScalar(0.78);
     this.leafMat.uniforms.uTint!.value.setScalar(0.8);
+    this.grassMat.uniforms.uTint!.value.setScalar(0.8);
     this.stiffMat.uniforms.uTint!.value.setScalar(0.8);
   }
 
@@ -267,17 +274,17 @@ export class Dresser {
   }
 
   /**
-   * Register an instanced kind (a plant, a rock). `sway`: 'leaf' | 'stiff' | 'none'.
+   * Register an instanced kind (a plant, a rock). `sway`: 'leaf' | 'grass' (a low plant: it moves in a light wind) | 'stiff' | 'none'.
    * Each kind is one draw per `cell` square it stands in: a sparse kind takes a
    * wide square, a dense near one a narrow square so it leaves by small pieces.
    * A still one (no sway, casting, no distance) is modelled into the cells
    * instead; with `far`, a still one with a distance is too, as content not
    * drawn past it, named `source` in `?cost` (see `bakeStill`).
    */
-  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string } = {}): void {
+  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string } = {}): void {
     const m = new MeshBuilder();
     build(m);
-    const mat = sway === 'leaf' ? this.leafMat : sway === 'stiff' ? this.stiffMat : this.propMat;
+    const mat = sway === 'leaf' ? this.leafMat : sway === 'grass' ? this.grassMat : sway === 'stiff' ? this.stiffMat : this.propMat;
     this.kinds.set(name, { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map(), far: o.far, source: o.source });
   }
 
