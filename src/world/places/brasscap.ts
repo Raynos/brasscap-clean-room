@@ -202,17 +202,38 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     m.box(0.9, 1.2, 0, 0.12, 2.4, 0.12, WOOD.dark, 0);
     m.box(0, 1.55, 0, 2.0, 1.3, 0.08, WOOD.raw, 0);
     m.taper(0, 2.4, 0, 2.3, 0.3, 0.5, 0.9, 0.2, 0x5a4334, 0);
-    const papers: [number, number, number][] = [
-      [-0.6, 1.8, 0.03],
-      [0.05, 1.75, -0.05],
-      [0.62, 1.82, 0.06],
-      [-0.35, 1.25, -0.04],
-      [0.4, 1.22, 0.05],
+    // Five wanted posters, each a printed sheet: WANTED across the head, a likeness cut in black
+    // (hat, head and shoulders), the name and the price. The names are the board's own bounties
+    // (src/game/data/quests.ts). Each sheet's shape is written out here: nothing is drawn by lot.
+    const INK = 0x2e2018;
+    const posters: { at: [number, number, number]; name: string; pay: string; paper: number; brim: number; crown: number; top: number; head: number; back: number }[] = [
+      { at: [-0.56, 1.86, 0.03], name: 'Dandy Jim', pay: '$40 Reward', paper: 0xe2d4b0, brim: 0.15, crown: 0.06, top: 0.95, head: 0.07, back: 0.22 },
+      { at: [0, 1.85, -0.04], name: 'Coyote Kate', pay: '$55 Reward', paper: 0xdccba2, brim: 0.21, crown: 0.045, top: 0.7, head: 0.065, back: 0.19 },
+      { at: [0.56, 1.87, 0.045], name: 'The Deacon', pay: '$75 Reward', paper: 0xe8dcbc, brim: 0.17, crown: 0.075, top: 0.85, head: 0.068, back: 0.21 },
+      { at: [-0.3, 1.22, -0.035], name: 'One-Eyed Ezra', pay: '$90 Reward', paper: 0xe6d8b4, brim: 0, crown: 0, top: 1, head: 0.078, back: 0.25 },
+      { at: [0.31, 1.21, 0.04], name: 'Three-Finger Hale', pay: '$55 Reward', paper: 0xdfd0a8, brim: 0.19, crown: 0.05, top: 0.6, head: 0.07, back: 0.23 },
     ];
-    for (const [px, py, rot] of papers) {
-      m.push().translate(px, py, 0.05).rotate(0, 0, rot);
-      m.box(0, 0, 0, 0.44, 0.52, 0.01, 0xe2d4b0, 0);
-      m.box(0, 0.05, 0.008, 0.26, 0.22, 0.004, 0x5a4a3a, 0);
+    for (const o of posters) {
+      m.push().translate(o.at[0], o.at[1], 0.05).rotate(0, 0, o.at[2]).scale(0.92);
+      // the sheet and the tack that holds it
+      m.box(0, 0, 0, 0.5, 0.62, 0.01, o.paper, 0);
+      m.box(0, 0.285, 0.012, 0.022, 0.022, 0.014, 0x3a2a20, 0);
+      d.sign(m, 'Wanted', 0, 0.2, 0.012, 0.44, 0.11, { bg: '#2e2018', ink: '#f1e2b8', border: '#2e2018' });
+      // the likeness: a tan ground, the wanted man in black on it
+      const cy = 0.03;
+      m.box(0, cy, 0.008, 0.44, 0.22, 0.008, 0xc7b288, 0);
+      m.taper(0, cy - 0.075, 0.015, o.back, 0.07, 0.008, 0.5, 1, INK, 0);
+      m.box(0, cy - 0.005, 0.015, o.head, 0.085, 0.008, INK, 0);
+      if (o.brim) {
+        m.box(0, cy + 0.036, 0.016, o.brim, 0.016, 0.008, INK, 0);
+        m.taper(0, cy + 0.044 + o.crown / 2, 0.016, 0.1, o.crown, 0.008, o.top, 1, INK, 0);
+      } else {
+        // bare-headed, with a patch over one eye
+        m.box(0, cy + 0.044, 0.015, o.head + 0.012, 0.022, 0.008, INK, 0);
+        m.box(0.012, cy + 0.012, 0.02, 0.03, 0.022, 0.004, o.paper, 0);
+      }
+      d.sign(m, o.name, 0, -0.135, 0.012, 0.44, 0.11, { bg: '#f6ead0', ink: '#2a1a10', border: '#f6ead0' });
+      d.sign(m, o.pay, 0, -0.24, 0.012, 0.36, 0.09, { bg: '#f6ead0', ink: '#8a2a1a', border: '#f6ead0' });
       m.pop();
     }
     d.sign(m, 'Wanted', 0, 2.42, 0.27, 1.5, 0.375, { bg: '#3a2418' });
