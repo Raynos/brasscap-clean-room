@@ -55,6 +55,14 @@ const BOARD_AT = { x: 221.2, z: 64.2 };
 const AUTOSAVE_EVERY = 30;
 /** How far off the drifter's line the talk's lens may stand, in the order tried (m). */
 const TALK_SIDES = [0.5, 0.85, 0.25] as const;
+/** Where the talk shot looks for a clear sight of the speaker: across (metres) and up from the face. */
+const FACE_RAYS: readonly (readonly [number, number])[] = [
+  [0, 0],
+  [-0.14, 0],
+  [0.14, 0],
+  [-0.3, -0.38],
+  [0.3, -0.38],
+];
 const _ray = new THREE.Raycaster();
 const _side = new THREE.Vector3();
 const _aim = new THREE.Vector3();
@@ -448,10 +456,11 @@ export class Rpg implements System {
     const fwd = Math.max(-0.2, Math.min(0.5, d - 1.7));
     const portrait = g.gfx.camera.aspect < 1;
     this.talkAt.set(a.pos.x, a.pos.y + (portrait ? 1.27 : 1.5), a.pos.z);
-    // over either shoulder, then wider or tighter: the first spot whose sight of the face is clear
-    // of colliders and of what is drawn (a porch post has no collider, and stood across Fitch's face).
-    // Failing that, the first clear of colliders, as before.
+    // over either shoulder, then wider or tighter: the first spot whose sight of the face and the
+    // shoulders is clear of colliders and of what is drawn (a porch post has no collider, and stood
+    // across half of Fitch). Failing that, the one that sees most of them, clear of colliders.
     let fallback: THREE.Vector3 | null = null;
+    let best = -1;
     let picked = false;
     for (const side of TALK_SIDES) {
       for (const s of [1, -1]) {
@@ -459,11 +468,15 @@ export class Rpg implements System {
         // sight to just short of them: their own body is in the way of the last half metre
         this.talkTo_.copy(this.talkAt).sub(this.talkFrom).setLength(Math.max(0.1, this.talkFrom.distanceTo(this.talkAt) - 0.6)).add(this.talkFrom);
         if (!g.physics.lineOfSight(this.talkFrom, this.talkTo_)) continue;
-        if (this.faceSeen(this.talkFrom, this.talkAt, a)) {
+        const seen = this.faceSeen(this.talkFrom, this.talkAt, a);
+        if (seen >= FACE_RAYS.length) {
           picked = true;
           break;
         }
-        fallback ??= this.talkFrom.clone();
+        if (seen > best) {
+          best = seen;
+          fallback = (fallback ?? new THREE.Vector3()).copy(this.talkFrom);
+        }
       }
       if (picked) break;
     }
@@ -481,11 +494,12 @@ export class Rpg implements System {
   }
 
   /**
-   * Is the face at `at` in sight from `from` past everything drawn? Three rays,
-   * to the middle of the face and a hand either side, each stopping short of
-   * the head; the two people in the shot do not count against it.
+   * How much of the face at `at` and the shoulders under it is in sight from
+   * `from` past everything drawn: how many of `FACE_RAYS` (the middle of the
+   * face, a hand either side, and the shoulders) get there, each stopping short
+   * of the body; the two people in the shot do not count against it.
    */
-  private faceSeen(from: THREE.Vector3, at: THREE.Vector3, a: NpcActor): boolean {
+  private faceSeen(from: THREE.Vector3, at: THREE.Vector3, a: NpcActor): number {
     const g = this.game;
     const mine = (o: THREE.Object3D | null) => {
       for (; o; o = o.parent) if (o === g.player.human.root || o === a.human?.root) return true;
@@ -494,15 +508,16 @@ export class Rpg implements System {
     _side.subVectors(at, from).setY(0).normalize();
     _side.set(-_side.z, 0, _side.x);
     let seen = 0;
-    for (const u of [0, -0.14, 0.14]) {
+    for (const [u, v] of FACE_RAYS) {
       _aim.copy(at).addScaledVector(_side, u).sub(from);
+      _aim.y += v;
       const far = _aim.length() - 0.35;
       _ray.set(from, _aim.normalize());
       _ray.far = far;
       const hit = _ray.intersectObjects(g.gfx.scene.children, true).some((h) => h.object.visible && (h.object as THREE.Mesh).isMesh && !mine(h.object));
       if (!hit) seen++;
     }
-    return seen >= 2;
+    return seen;
   }
 
   private readBoard(): void {

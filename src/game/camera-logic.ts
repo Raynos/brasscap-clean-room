@@ -21,6 +21,8 @@ export const ARM = {
   steep: 0.8,
   /** How fast the view turns toward the side with room, radians a second. */
   turnRate: 1.6,
+  /** And from an arm shorter than a metre. */
+  turnHurry: 4.5,
 } as const;
 
 export interface ArmIn {
@@ -71,6 +73,101 @@ export function armPlan(i: ArmIn): ArmOut {
   // short whatever way: up over the shoulder as far as costs nothing
   for (const c of i.cranes) if (c.a > crane && reach(c.free) >= best - 0.05) crane = c.a;
   return { crane, turn: 0 };
+}
+
+/**
+ * Which shoulder the arm rises over: the one it is on, unless the other has
+ * clearly more room straight back (a well or a doorpost at his elbow: the eye
+ * over that shoulder starts against it and has no arm at all). `room` is the
+ * straight arm's room over each shoulder, `want` its full length.
+ */
+export const SHOULDER = {
+  /** The other shoulder must give this much more, metres, to be crossed to. */
+  buy: 0.8,
+  /** How fast the eye crosses, per second of the way left (three times that from a short arm). */
+  rate: 5,
+  /** Metres kept between the arm's root and a wall at that shoulder. */
+  wall: 0.14,
+  /** From a straight arm shorter than this, metres, the eye crosses at once. */
+  snap: 1.2,
+} as const;
+export function pickShoulder(cur: -1 | 1, here: number, there: number, want: number): -1 | 1 {
+  const a = Math.min(here, want);
+  const b = Math.min(there, want);
+  return a < Math.min(want, ARM.craneAt) && b > a + SHOULDER.buy ? (-cur as -1 | 1) : cur;
+}
+
+/**
+ * Upright posts the arm meets: a porch post, a lamp post, a cactus trunk. Held
+ * against every one of them the arm pumped in and out down a street; passed
+ * through every one, the eye stood a hand behind a post and the post filled
+ * the picture. The arm passes one that stays at least `clear` in front of the
+ * lens, and stops short of a nearer one; so it is pulled in by no more than
+ * `clear`, and a post in the picture is never nearer the eye than that.
+ */
+export const POST = {
+  /** Metres between the lens and a thin thing it looks past (more on a tall screen, whose picture is narrow). */
+  clear: 2.0,
+  clearTall: 2.6,
+  /** Added to the lens's ball when looking for thin things: one beside the line fills the picture too. */
+  pad: 0.22,
+} as const;
+/** The arm's length given its length `arm` and where it first meets a thin thing (`at`, from the root), passing one `clear` in front of the lens. */
+export function postHold(arm: number, at: number, clear: number = POST.clear): number {
+  if (at >= arm) return arm;
+  return arm - at >= clear ? arm : at;
+}
+
+/**
+ * The fight from the side. A foe in front of the drifter, seen from straight
+ * behind him, is hidden by his body (a coyote at his knees, a gunman behind
+ * his hat). While one is near the middle of the view the arm swings round him
+ * by up to `orbit` radians, to the side the foe already leans to, and the
+ * view turns part way back toward the foe, so both stand in the picture side
+ * by side. The control heading is not touched: the stick and the mouse mean
+ * what they meant.
+ */
+export const SIDE = {
+  /** Radians the arm swings round him at most. */
+  orbit: 0.62,
+  /** Foes off the middle of the view by less than this are hidden, radians; past `open` they are not. */
+  hidden: 0.45,
+  open: 1.0,
+  /** Further than this, metres, the foe stands clear over his shoulder. */
+  far: 11,
+  /** How much of the way from him to the foe the view looks at. */
+  between: 0.42,
+  /** Rate the swing eases at, per second. */
+  rate: 2.2,
+} as const;
+/**
+ * The swing for a foe `off` radians off the control heading (signed, + to
+ * the left) and `dist` metres away; `side` is the side swung to last (-1, 1).
+ * Returns the swing in radians, signed as the yaw is (+ turns the arm left).
+ */
+export function sideSwing(off: number, dist: number, side: -1 | 1): { swing: number; side: -1 | 1 } {
+  const a = Math.abs(off);
+  if (dist > SIDE.far || a >= SIDE.open) return { swing: 0, side };
+  // (dead ahead it keeps the side it had: no flip-flop over a foe straight in front)
+  const s: -1 | 1 = a < 0.08 ? side : off > 0 ? 1 : -1;
+  const w = a <= SIDE.hidden ? 1 : 1 - (a - SIDE.hidden) / (SIDE.open - SIDE.hidden);
+  // close in the whole swing; far off a little is enough
+  const near = Math.min(1, Math.max(0.35, (SIDE.far - dist) / (SIDE.far - 3)));
+  // the heading of the arm turns toward the foe, which puts the eye behind his other shoulder: the
+  // foe comes out from behind him on its own side
+  return { swing: s * SIDE.orbit * w * near, side: s };
+}
+
+/**
+ * People near the lens or between it and the drifter: how see-through, 0..1
+ * (1 whole). `lens` is how far the lens is from their body's surface, metres;
+ * `across` whether the line from the lens to the drifter passes through them.
+ */
+export const BODY = { gone: 0.25, whole: 1.1, across: 0.28 } as const;
+export function bodyAlpha(lens: number, across: boolean): number {
+  const t = Math.min(1, Math.max(0, (lens - BODY.gone) / (BODY.whole - BODY.gone)));
+  const a = t * t * (3 - 2 * t);
+  return across ? Math.min(a, BODY.across) : a;
 }
 
 /** How tight the shot is, 0..1: 1 with the arm craned or a short arm, 0 at a comfortable length. */
@@ -152,4 +249,31 @@ export function deathEl(free: readonly number[], len: number): number {
     if (free[k]! > free[best]!) best = k;
   }
   return DEATH.els[best]!;
+}
+
+/**
+ * The nearest two segments come, metres: p0-p1 and q0-q1, each as six numbers
+ * (x, y, z of one end, then the other). The line from the lens to the
+ * drifter against a body's upright axis.
+ */
+export function segSegDist(p: readonly number[], q: readonly number[]): number {
+  const ux = p[3]! - p[0]!, uy = p[4]! - p[1]!, uz = p[5]! - p[2]!;
+  const vx = q[3]! - q[0]!, vy = q[4]! - q[1]!, vz = q[5]! - q[2]!;
+  const wx = p[0]! - q[0]!, wy = p[1]! - q[1]!, wz = p[2]! - q[2]!;
+  const a = ux * ux + uy * uy + uz * uz;
+  const b = ux * vx + uy * vy + uz * vz;
+  const c = vx * vx + vy * vy + vz * vz;
+  const d = ux * wx + uy * wy + uz * wz;
+  const e = vx * wx + vy * wy + vz * wz;
+  const den = a * c - b * b;
+  let s = den > 1e-9 ? Math.min(1, Math.max(0, (b * e - c * d) / den)) : 0;
+  let t = c > 1e-9 ? (b * s + e) / c : 0;
+  if (t < 0) {
+    t = 0;
+    s = a > 1e-9 ? Math.min(1, Math.max(0, -d / a)) : 0;
+  } else if (t > 1) {
+    t = 1;
+    s = a > 1e-9 ? Math.min(1, Math.max(0, (b - d) / a)) : 0;
+  }
+  return Math.hypot(wx + ux * s - vx * t, wy + uy * s - vy * t, wz + uz * s - vz * t);
 }

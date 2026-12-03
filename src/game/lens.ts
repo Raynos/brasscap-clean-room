@@ -24,15 +24,25 @@ interface Fade {
 }
 
 const isBuilt = (r: Ref | undefined) => !r;
-const canFade = (r: Ref | undefined) => !!r;
 const _m = new THREE.Matrix4();
 const _col = new THREE.Color();
 const ZERO = new Float32Array(16);
 
+/**
+ * A plant this near the lens fades, metres: the arm no longer stops at one, so
+ * the lens may come up to a crown or into it, and it must be gone by then.
+ */
+const LENS_PAD = 0.9;
+/** How near the line from the lens to him a plant may come before it fades, metres. */
+const ACROSS_PAD = 0.4;
 /** Seconds to fade out and back in. */
 const OUT_S = 0.16;
-/** Plants lower than this, metres, are not the arm's business. */
-const LOW = 0.9;
+/**
+ * Plants lower than this, metres, are not the lens's business. (Sage and bunch
+ * grass to the knee are: none holds the arm, but one at the lens filled the
+ * bottom of a phone's picture, and they fade there like the rest.)
+ */
+const LOW = 0.45;
 const IN_S = 0.45;
 
 export class PlantLens {
@@ -57,6 +67,7 @@ export class PlantLens {
     // a see-through copy of each of the dresser's plant materials, made as they were
     this.mats = new Map<THREE.Material, () => THREE.ShaderMaterial>([
       [dresser.leafMat, () => tint(makeLit({ wind: 0.035, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide, transparent: true }), dresser.leafMat)],
+      [dresser.grassMat, () => tint(makeLit({ wind: 0.5, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide, transparent: true }), dresser.grassMat)],
       [dresser.stiffMat, () => tint(makeLit({ wind: 0.006, wrap: 0.3, rim: 0.3, transparent: true }), dresser.stiffMat)],
       [dresser.propMat, () => tint(makeLit({ rim: 0.25, transparent: true }), dresser.propMat)],
     ]);
@@ -74,7 +85,7 @@ export class PlantLens {
         const p = im.geometry.attributes.position;
         fits.set(im.geometry, (fit = p ? fitShape(p.array) : null));
       }
-      // (what is lower than a knee, sage and bunch grass, never reaches the arm: the lens looks over it)
+      // (a tuft lower than this is never in the way: the lens looks over it)
       if (!fit || fit.hi < LOW) return;
       const a = im.instanceMatrix.array;
       for (let i = 0; i < im.count; i++) {
@@ -91,12 +102,14 @@ export class PlantLens {
 
   /**
    * How far a ball of radius `rad` goes from `o` along `d` (unit) before a
-   * plant holds it, up to `len` (lens-logic.ts `holdAt`).
+   * plant holds it, up to `len` (lens-logic.ts `holdAt`). Only a plant built
+   * into the cells holds it: one that can fade fades out of the way instead
+   * (`update`). Held by every yucca and juniper it passed, the arm pumped in
+   * and out across open country.
    */
   sweep(o: THREE.Vector3, d: THREE.Vector3, len: number, rad: number): number {
     const built = this.grid.sweep(o.x, o.y, o.z, d.x, d.y, d.z, len, rad, isBuilt);
-    const fades = this.grid.sweep(o.x, o.y, o.z, d.x, d.y, d.z, len, rad, canFade);
-    return holdAt(len, built, fades);
+    return holdAt(len, built, len);
   }
 
   /**
@@ -109,14 +122,14 @@ export class PlantLens {
     want.clear();
     if (on) {
       const g = this.grid;
-      const x0 = Math.min(lens.x, a.x, b.x) - 0.5;
-      const z0 = Math.min(lens.z, a.z, b.z) - 0.5;
-      const x1 = Math.max(lens.x, a.x, b.x) + 0.5;
-      const z1 = Math.max(lens.z, a.z, b.z) + 0.5;
+      const x0 = Math.min(lens.x, a.x, b.x) - 1.0;
+      const z0 = Math.min(lens.z, a.z, b.z) - 1.0;
+      const x1 = Math.max(lens.x, a.x, b.x) + 1.0;
+      const z1 = Math.max(lens.z, a.z, b.z) + 1.0;
       for (const i of g.near(x0, z0, x1, z1, this.tmp)) {
         if (!g.refs[i]) continue;
         const s = g.shapes[i]!;
-        if (inShape(s, lens.x, lens.y, lens.z, 0.35) || inShape(s, b.x, b.y, b.z, 0.15) || this.across(s, lens, a) || this.across(s, lens, b)) want.add(i);
+        if (inShape(s, lens.x, lens.y, lens.z, LENS_PAD) || inShape(s, b.x, b.y, b.z, 0.15) || this.across(s, lens, a) || this.across(s, lens, b)) want.add(i);
       }
     }
     for (const i of want) if (!this.fades.has(i)) this.start(i);
@@ -137,7 +150,8 @@ export class PlantLens {
     const dz = p.z - lens.z;
     const l = Math.hypot(dx, dy, dz);
     if (l < 1e-3) return false;
-    return sweepShape(s, lens.x, lens.y, lens.z, dx / l, dy / l, dz / l, l, 0) < l - 0.05;
+    // (a hand either side of the line too: a trunk beside it stands across a narrow phone picture)
+    return sweepShape(s, lens.x, lens.y, lens.z, dx / l, dy / l, dz / l, l, ACROSS_PAD) < l - 0.05;
   }
 
   private start(i: number): void {

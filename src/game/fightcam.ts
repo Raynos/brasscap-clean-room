@@ -4,6 +4,7 @@
 // world and nudges the camera.
 
 import { input } from '../input';
+import { BodyLens } from './bodies';
 import { FC, frameFor, shoulder, turnBy, weigh, wrap } from './fightcam-logic';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
@@ -17,6 +18,8 @@ export class FightCam implements System {
 
   constructor(g: Game) {
     this.g = g;
+    // (people fade out of the camera's way rather than hold its arm off: bodies.ts)
+    g.cam.bodies = new BodyLens(g);
   }
 
   /** Bodies are solid: nobody stands inside a foe (a roll still goes through, that is what it is for). */
@@ -76,6 +79,8 @@ export class FightCam implements System {
       }
     }
     this.foe = foe;
+    // the rig frames the fight from the side on this one (camera-logic.ts `SIDE`); a boss frames itself
+    cam.foe = foe && !foe.def.boss && !foe.burrowed ? foe.wpos : null;
 
     let back = 0;
     let up = 0;

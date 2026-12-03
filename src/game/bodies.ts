@@ -1,0 +1,191 @@
+// People and the camera. Townsfolk, named folk, riders on the roads and foes
+// on their feet do not hold the camera's arm off: a passer-by at his back
+// pumped the eye into the drifter's collar. Instead whoever stands at the lens,
+// or across the line from the lens to him, fades out of the way and comes
+// back once clear (rules in camera-logic.ts `bodyAlpha`). The dead are left
+// alone: their own going is someone else's.
+
+import * as THREE from 'three';
+import { bodyAlpha, segDist, segSegDist } from './camera-logic';
+import type { Game } from './game';
+
+/** Someone who can stand in the way: the body's root, its own materials, its feet and its height. */
+interface Who {
+  root: THREE.Object3D;
+  mats: readonly THREE.Material[];
+  x: number;
+  y: number;
+  z: number;
+  h: number;
+  r: number;
+}
+
+interface Faded {
+  who: Who;
+  alpha: number;
+  seen: boolean;
+  hidden: boolean;
+  see: boolean;
+  /** Meshes drawn with a material not the body's own (a shared gun): out of the picture while faint. */
+  others: THREE.Object3D[];
+}
+
+type Mat = THREE.Material & { uniforms?: { uOpacity?: { value: number } }; opacityNode?: unknown };
+
+/** Seconds to fade out, and to come back. */
+const OUT_S = 0.14;
+const IN_S = 0.4;
+/** Only bodies this near the lens are asked about, metres. */
+const NEAR = 9;
+
+const _p: number[] = [0, 0, 0, 0, 0, 0];
+const _q: number[] = [0, 0, 0, 0, 0, 0];
+
+export class BodyLens {
+  private faded = new Map<THREE.Object3D, Faded>();
+  private list: Who[] = [];
+  private frame = 0;
+
+  constructor(private g: Game) {}
+
+  /** Everyone standing who could come between: built bodies near the lens. */
+  private gather(lens: THREE.Vector3): Who[] {
+    const g = this.g;
+    const out = this.list;
+    out.length = 0;
+    const near = (x: number, z: number) => Math.abs(x - lens.x) < NEAR && Math.abs(z - lens.z) < NEAR;
+    const rpg = g.rpg;
+    if (rpg) {
+      for (const a of rpg.npcs.list) {
+        const h = a.human;
+        if (!h || !h.root.visible || !h.root.parent || !near(a.pos.x, a.pos.z)) continue;
+        out.push({ root: h.root, mats: [h.material], x: a.pos.x, y: a.pos.y, z: a.pos.z, h: 1.85 * h.root.scale.y, r: 0.3 });
+      }
+      for (const f of rpg.town.folk) {
+        const h = f.human;
+        if (!h || !f.out || !h.root.visible || !h.root.parent || !near(f.pos.x, f.pos.z)) continue;
+        out.push({ root: h.root, mats: [h.material], x: f.pos.x, y: f.pos.y, z: f.pos.z, h: 1.85 * h.root.scale.y, r: 0.3 });
+      }
+      for (const d of rpg.town.drifters) {
+        const h = d.human;
+        const root = d.root ?? h?.root;
+        if (!h || !root || !d.shown || !root.visible || !root.parent || !near(d.pos.x, d.pos.z)) continue;
+        out.push({ root, mats: [h.material], x: d.pos.x, y: d.pos.y, z: d.pos.z, h: d.steed ? 2.7 : 1.85, r: d.steed ? 0.6 : 0.3 });
+      }
+    }
+    for (const m of g.mobs?.list ?? []) {
+      if (m.dead || m.burrowed || !near(m.wpos.x, m.wpos.z)) continue;
+      const root = m.body.root;
+      if (!root.visible || !root.parent) continue;
+      out.push({ root, mats: m.body.materials, x: m.wpos.x, y: m.wpos.y, z: m.wpos.z, h: Math.max(0.6, m.height), r: Math.max(0.25, m.radius) });
+    }
+    return out;
+  }
+
+  /** Keep the people's colliders out of the camera's arm (physics.ts `people`). */
+  private passPeople(): void {
+    const rpg = this.g.rpg;
+    if (!rpg) return;
+    const set = this.g.physics.people;
+    set.clear();
+    for (const a of rpg.npcs.list) {
+      const c = (a as unknown as { collider: { handle: number } | null }).collider;
+      if (c) set.add(c.handle);
+    }
+  }
+
+  /**
+   * Fade whoever is at the lens or across the line from it to the drifter
+   * (`a` his hips, `b` his head). `on` false (first person) brings all back;
+   * in a set shot (`shot`, a talk) only someone at the lens fades: the one he
+   * talks to is the picture.
+   */
+  update(dt: number, lens: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, on: boolean, shot: boolean): void {
+    if (this.frame++ % 30 === 0) this.passPeople();
+    for (const f of this.faded.values()) f.seen = false;
+    if (on) {
+      // the line from the lens to his chest
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      const cz = (a.z + b.z) / 2;
+      _p[0] = lens.x;
+      _p[1] = lens.y;
+      _p[2] = lens.z;
+      _p[3] = cx;
+      _p[4] = cy;
+      _p[5] = cz;
+      for (const w of this.gather(lens)) {
+        const surf = segDist(lens.x, lens.y, lens.z, w.x, w.y + w.r, w.z, w.x, w.y + w.h - w.r, w.z) - w.r;
+        let across = false;
+        if (!shot) {
+          _q[0] = w.x;
+          _q[1] = w.y + 0.2;
+          _q[2] = w.z;
+          _q[3] = w.x;
+          _q[4] = w.y + w.h;
+          _q[5] = w.z;
+          // (not one he stands against: someone at his elbow is beside him in the picture, not in front)
+          const toHim = Math.hypot(w.x - cx, w.z - cz);
+          across = toHim > w.r + 0.45 && segSegDist(_p, _q) < w.r + 0.12;
+        }
+        const want = bodyAlpha(surf, across);
+        let f = this.faded.get(w.root);
+        if (want >= 1 && !f) continue;
+        if (!f) {
+          f = { who: w, alpha: 1, seen: true, hidden: false, see: false, others: [] };
+          w.root.traverse((o) => {
+            const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+            if ((o as THREE.Mesh).isMesh && m && !w.mats.includes(m)) f!.others.push(o);
+          });
+          this.faded.set(w.root, f);
+        }
+        f.who = w;
+        f.seen = true;
+        const rate = dt / (want < f.alpha ? OUT_S : IN_S);
+        f.alpha = want < f.alpha ? Math.max(want, f.alpha - rate) : Math.min(want, f.alpha + rate);
+      }
+    }
+    for (const [root, f] of this.faded) {
+      if (!f.seen) f.alpha = Math.min(1, f.alpha + dt / IN_S);
+      this.show(f);
+      if (f.alpha >= 1) {
+        this.show(f, true);
+        this.faded.delete(root);
+      }
+    }
+  }
+
+  private show(f: Faded, done = false): void {
+    const a = done ? 1 : f.alpha;
+    const hide = a < 0.04;
+    if (hide !== f.hidden) {
+      f.hidden = hide;
+      f.who.root.traverse((o) => {
+        if (hide) o.layers.disable(0);
+        else o.layers.enable(0);
+      });
+    }
+    // what is not the body's own (a gun from a shared rack) goes while the body is faint
+    const faint = a < 0.5;
+    for (const o of f.others) {
+      if (faint) o.layers.disable(0);
+      else if (!hide) o.layers.enable(0);
+    }
+    const see = !hide && a < 0.98;
+    if (see !== f.see) {
+      f.see = see;
+      for (const m of f.who.mats as Mat[]) {
+        if (!m.uniforms?.uOpacity) continue;
+        m.transparent = see;
+        m.opacityNode = see ? m.uniforms.uOpacity : null;
+        m.needsUpdate = true;
+      }
+    }
+    for (const m of f.who.mats as Mat[]) if (m.uniforms?.uOpacity) m.uniforms.uOpacity.value = see ? a : 1;
+  }
+
+  /** How many people are faded now. */
+  get fading(): number {
+    return this.faded.size;
+  }
+}

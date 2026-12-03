@@ -117,6 +117,7 @@ export class Physics {
     );
     // a pole, a lamp post or a tower's leg stops the drifter, not the camera behind him
     if (radius <= Physics.THIN_R) this.thin.add(c.handle);
+    if (radius <= Physics.POST_R) this.posts.add(c.handle);
     return c;
   }
 
@@ -170,7 +171,18 @@ export class Physics {
   readonly thin = new Set<number>();
   /** Upright posts at or under this radius are thin. */
   static readonly THIN_R = 0.25;
-  private readonly notThin = (c: RAPIER.Collider) => !this.thin.has(c.handle) && !this.around.has(c.handle);
+  /**
+   * People's colliders (the townsfolk who stand at their work): they stop a
+   * body, but a sweep asked to `skipThin` passes them as it passes a post. A
+   * camera held off a passer-by pumped in and out of the drifter's collar;
+   * they fade out of the way instead (camera code).
+   */
+  readonly people = new Set<number>();
+  private readonly notThin = (c: RAPIER.Collider) => !this.thin.has(c.handle) && !this.around.has(c.handle) && !this.people.has(c.handle);
+  /** Upright posts at or under POST_R (a thin pole, a cactus trunk, a well's post): see `sphereCastPosts`. */
+  readonly posts = new Set<number>();
+  static readonly POST_R = 0.6;
+  private readonly onlyPosts = (c: RAPIER.Collider) => this.posts.has(c.handle) && !this.people.has(c.handle);
   /** Lens-only colliders the sweep under way starts inside (see `sphereCast`). */
   private readonly around = new Set<number>();
 
@@ -182,11 +194,19 @@ export class Physics {
     // standing in a juniper's crown is not seen from inside his own collar
     this.around.clear();
     if (skipThin && filter & GROUP.LENS) this.world.intersectionsWithShape(origin, IDENT, shape, (c) => (this.around.add(c.handle), true), undefined, QUERY_LENS_ONLY);
-    const pred = skipThin && (this.thin.size || this.around.size) ? this.notThin : undefined;
+    const pred = skipThin && (this.thin.size || this.around.size || this.people.size) ? this.notThin : undefined;
     const h = this.world.castShape(origin, IDENT, dir, shape, 0, maxDist, true, undefined, filter, undefined, undefined, pred);
     return h ? h.time_of_impact : maxDist;
   }
   private _ball?: RAPIER.Ball;
+
+  /** Sweep a sphere against the upright posts alone (see `posts`; not people); the distance travelled, maxDist if clear. */
+  sphereCastPosts(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number): number {
+    const shape = (this._ball ??= new RAPIER.Ball(radius));
+    shape.radius = radius;
+    const h = this.world.castShape(origin, IDENT, dir, shape, 0, maxDist, true, undefined, QUERY_SOLID, undefined, undefined, this.onlyPosts);
+    return h ? h.time_of_impact : maxDist;
+  }
 
   /** True if nothing solid lies between a and b. */
   lineOfSight(a: THREE.Vector3, b: THREE.Vector3): boolean {

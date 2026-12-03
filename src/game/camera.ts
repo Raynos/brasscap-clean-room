@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import { noise2 } from '../core/noise';
 import { input } from '../input';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
-import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, segDist, tightness } from './camera-logic';
+import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, pickShoulder, POST, postHold, segDist, SHOULDER, SIDE, sideSwing, tightness } from './camera-logic';
+import type { BodyLens } from './bodies';
 import type { PlantLens } from './lens';
 import type { Player } from './player';
 
@@ -24,6 +25,8 @@ const _head = new THREE.Vector3();
 const _hips = new THREE.Vector3();
 const _q0 = new THREE.Quaternion();
 const _UP = new THREE.Vector3(0, 1, 0);
+const _o2 = new THREE.Vector3();
+const _side = new THREE.Vector3();
 
 /** The lens's sphere: wider than the near plane's corners, so a wall it touches is never cut open. */
 const ARM_R = 0.24;
@@ -33,6 +36,9 @@ const ARM_SKIN = 0.03;
 const ARM_FROM = 0.86;
 /** Crane angles tried, radians up from the straight arm. */
 const CRANES = [0.45, 0.8, 1.15];
+/** A wall nearer the lens's side than this, metres, hems it in; and how far the arm then rises, radians. */
+const HEM_AT = 0.55;
+const HEM_CRANE = 0.4;
 /** The drifter's body as the lens keeps off it: a capsule round hips to head, this thick. */
 const BODY_R = 0.3;
 
@@ -140,6 +146,20 @@ export class CameraRig {
   cine: { from: THREE.Vector3; at: THREE.Vector3; fov: number; blend: number; out?: number; cut?: boolean } | null = null;
   /** Plants the arm stops short of and that fade round the lens (lens.ts); set once the world is built. */
   plants: PlantLens | null = null;
+  /** People near the lens or between it and him, faded out of the way (bodies.ts); set once the game is built. */
+  bodies: BodyLens | null = null;
+  /** The foe the fight is framed on (fightcam.ts), or null: the arm swings round him so both are seen. */
+  foe: { x: number; y: number; z: number } | null = null;
+  /** The arm's swing round the drifter for the fight, radians (eased), and the side it went to. */
+  swing = 0;
+  private swingSide: -1 | 1 = 1;
+  /** The shoulder the eye rises over (1 right, -1 left), and where it is on the way across (eased). */
+  private shoulderSide: -1 | 1 = 1;
+  private shoulderNow = 1;
+  /** The lens's step aside from a wall at its elbow, metres along the right (eased). */
+  private aside = 0;
+  /** 0..1 (eased): a wall a hand from the lens's side (between two tents, along a wagon): it rises a little. */
+  private hem = 0;
   /** The drifter's opacity this frame: 1 whole, 0 hidden (camera-logic.ts `heroAlpha`). */
   heroAlpha = 1;
   /** Seconds since the drifter fell (0 alive). */
@@ -214,12 +234,23 @@ export class CameraRig {
     this.trauma = Math.max(0, this.trauma - dt * 1.5);
     this.fovPunch *= Math.exp(-dt * 7);
 
-    const yaw = this.yaw + this.kickYaw;
     const pitch = THREE.MathUtils.clamp(this.pitch + this.kickPitch, -1.5, 1.5);
     const cp = Math.cos(pitch);
+    this.forward.set(Math.sin(this.yaw + this.kickYaw) * cp, Math.sin(pitch), Math.cos(this.yaw + this.kickYaw) * cp);
+    // the fight from the side (camera-logic.ts `SIDE`): the arm swings round him, the controls stay put
+    let swingWant = 0;
+    const foe = this.fp < 0.5 && !this.cine && player.mode !== 'dead' ? this.foe : null;
+    if (foe) {
+      const off = Math.atan2(Math.sin(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw), Math.cos(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw));
+      const sw = sideSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), this.swingSide);
+      swingWant = sw.swing;
+      this.swingSide = sw.side;
+    }
+    this.swing += (swingWant - this.swing) * (1 - Math.exp(-dt * (swingWant !== 0 ? SIDE.rate : SIDE.rate * 1.6)));
+    if (Math.abs(this.swing) < 1e-4) this.swing = 0;
+    const yaw = this.yaw + this.kickYaw + this.swing;
     _dir.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
     _right.set(-Math.cos(yaw), 0, Math.sin(yaw));
-    this.forward.copy(_dir);
 
     const h = player.human.root.scale.y;
     const portrait = cam.aspect < 1;
@@ -237,32 +268,74 @@ export class CameraRig {
     // looking down pulls the pivot back so the body doesn't fill a tall screen
     const want = (this.boom + this.boomAdd) * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25);
     // over the shoulder, then a hand up: each only as far as there is room
-    const side = this.physics.sphereCast(_pivot, _right, ARM_R, shoulder, QUERY_SOLID, true);
-    _tp.copy(_pivot).addScaledVector(_right, Math.max(0, Math.min(shoulder, side - ARM_SKIN)));
-    const lift = this.physics.sphereCast(_tp, _UP, ARM_R, 0.22, QUERY_SOLID, true);
-    _tp.y += Math.max(0, Math.min(0.22, lift - ARM_SKIN));
+    this.shoulderNow += (this.shoulderSide - this.shoulderNow) * (1 - Math.exp(-dt * (this.curBoom < 1.2 ? SHOULDER.rate * 3 : SHOULDER.rate)));
+    this.armRoot(_tp, shoulder * this.shoulderNow);
     // the arm back, stopped by walls and by plants alike (camera-logic.ts `armPlan`): shut in, it
     // cranes up over the hat and looks down, and with no room up either it turns along the wall
     _back.copy(_dir).multiplyScalar(-1);
-    const straight = this.reach(_tp, _back, want);
+    let straight = this.reach(_tp, _back, want);
+    // pressed against a well or a doorpost at his elbow, the eye crosses to the other shoulder if that has room
+    if (straight < Math.min(want, ARM.craneAt) && this.fp < 0.5) {
+      const there = this.reach(this.armRoot(_o2, -shoulder * this.shoulderSide), _back, want);
+      const was = this.shoulderSide;
+      this.shoulderSide = pickShoulder(this.shoulderSide, straight, there, want);
+      // (from an arm already in his collar it crosses at once: easing across, he was out of the picture
+      // for a fifth of a second)
+      if (this.shoulderSide !== was && straight < SHOULDER.snap) {
+        this.shoulderNow = this.shoulderSide;
+        _tp.copy(_o2);
+        straight = there;
+      }
+    }
     let craneWant = 0;
     if (straight < Math.min(want, ARM.craneAt) && this.fp < 0.5) {
       for (const c of this.cranes) c.free = this.reach(_tp, craneArm(_try, _dir, c.a), want);
       for (const sd of this.sides) sd.free = this.sideReach(yaw - sd.turn * sd.a, pitch, want);
       const plan = armPlan({ want, straight, cranes: this.cranes, sides: this.sides });
       craneWant = plan.crane;
-      if (plan.turn && !this.cine && player.mode !== 'dead') this.yaw -= plan.turn * ARM.turnRate * dt;
+      // (from an arm already in his collar the turn hurries: he is out of the picture until it is done)
+      if (plan.turn && !this.cine && player.mode !== 'dead') this.yaw -= plan.turn * (this.curBoom < 1 ? ARM.turnHurry : ARM.turnRate) * dt;
+    }
+    // hemmed in at the lens (a canvas wall a hand from it): up a little, to look over what stands round it,
+    // while that costs the arm nothing
+    if (this.hem > 0.01 && this.fp < 0.5 && craneWant < HEM_CRANE) {
+      const up = this.reach(_tp, craneArm(_try, _dir, HEM_CRANE), want);
+      if (up >= Math.min(want, straight) - 0.1) craneWant = Math.max(craneWant, HEM_CRANE * this.hem);
     }
     this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? (this.curBoom < 1.5 ? 24 : 12) : 2.5)));
     if (this.crane < 0.002) this.crane = 0;
     craneArm(_back, _dir, this.crane);
     const free = Math.max(0, this.reach(_tp, _back, want) - ARM_SKIN);
-    const target = Math.min(want, free);
+    // a post, a lamp post, a cactus trunk, on the arm or beside it: passed while it stays well in front
+    // of the lens, else the lens stops short of it (camera-logic.ts `POST`)
+    const arm = Math.min(want, free);
+    const target = this.fp < 0.5 ? postHold(arm, this.physics.sphereCastPosts(_tp, _back, ARM_R + POST.pad, arm), portrait ? POST.clearTall : POST.clear) : arm;
     // pull in quickly, ease back out slowly; never past what the sweep found clear
     if (target < this.curBoom) this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 18));
     else this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 3.5));
     if (this.curBoom > free) this.curBoom = free;
     _tp.addScaledVector(_back, this.curBoom);
+    // a wall at the lens's elbow fills that side of the picture: the lens steps away from it, as far as
+    // the other side has room
+    let asideWant = 0;
+    if (this.fp < 0.5) {
+      const R = 0.9;
+      _side.copy(_right);
+      const r = this.physics.sphereCast(_tp, _side, ARM_R, R, QUERY_SOLID, true);
+      _side.negate();
+      const l = this.physics.sphereCast(_tp, _side, ARM_R, R, QUERY_SOLID, true);
+      if (r < R && l > r) asideWant = -Math.min(R - r, l - ARM_SKIN) * 0.5;
+      else if (l < R && r > l) asideWant = Math.min(R - l, r - ARM_SKIN) * 0.5;
+      const hemWant = Math.min(r, l) < HEM_AT ? 1 : 0;
+      this.hem += (hemWant - this.hem) * (1 - Math.exp(-dt * (hemWant > this.hem ? 5 : 1.2)));
+    } else this.hem = 0;
+    this.aside += (asideWant - this.aside) * (1 - Math.exp(-dt * 6));
+    if (this.aside !== 0) {
+      // (only as far as is clear from where the lens is)
+      _side.copy(_right).multiplyScalar(Math.sign(this.aside));
+      const room = this.physics.sphereCast(_tp, _side, ARM_R, Math.abs(this.aside) + ARM_SKIN, QUERY_SOLID, true) - ARM_SKIN;
+      _tp.addScaledVector(_side, Math.max(0, Math.min(Math.abs(this.aside), room)));
+    }
 
     // ---- first person eyes
     this.eyeY += ((player.mode === 'roll' ? 1.0 : 1.66) - this.eyeY) * (1 - Math.exp(-dt * 12));
@@ -284,7 +357,15 @@ export class CameraRig {
       sp = (noise2(t, 7.7) - 0.5) * 0.07 * s;
       sr = (noise2(t, 13.1) - 0.5) * 0.08 * s;
     }
-    const y2 = yaw + sy;
+    let y2 = yaw + sy;
+    if (foe && this.swing !== 0 && e < 0.5) {
+      // the view turns from him part of the way toward the foe, so the two share the picture
+      const bx = player.pos.x + (foe.x - player.pos.x) * SIDE.between;
+      const bz = player.pos.z + (foe.z - player.pos.z) * SIDE.between;
+      const to = Math.atan2(bx - cam.position.x, bz - cam.position.z);
+      const w = Math.min(1, Math.abs(this.swing) / SIDE.orbit);
+      y2 += Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw)) * w;
+    }
     // a craned arm looks down a little, to keep the drifter in the picture below it
     let p2 = pitch + sp - this.crane * 0.4 * (1 - e);
     // and a craned or short arm looks down on him as far as it takes to keep him whole above the hotbar
@@ -361,6 +442,7 @@ export class CameraRig {
     this.heroAlpha = e > 0.5 ? 0 : heroAlpha(dist, shot);
     this.showHero(player);
     this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
+    this.bodies?.update(dt, cam.position, _hips, _head, e < 0.5, shot);
 
     const near = e > 0.5 ? 0.04 : 0.12;
     if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== near) {
@@ -376,6 +458,27 @@ export class CameraRig {
   private reach(o: THREE.Vector3, d: THREE.Vector3, len: number): number {
     const f = this.physics.sphereCast(o, d, ARM_R, len, QUERY_SOLID, true);
     return this.plants ? Math.min(f, this.plants.sweep(o, d, f, ARM_R)) : f;
+  }
+
+  /**
+   * Where the arm starts: up from the pivot, over the shoulder `off` metres
+   * along the right, a hand up; each only as far as there is room. A wall at
+   * either elbow pushes it off (a ball that starts against a wall the arm runs
+   * along is stopped by it at once, and he is seen from inside his collar).
+   */
+  private armRoot(out: THREE.Vector3, off: number): THREE.Vector3 {
+    const reach = Math.abs(off) + SHOULDER.wall + 0.2;
+    const r = this.physics.sphereCast(_pivot, _right, ARM_R, reach, QUERY_SOLID, true);
+    _side.copy(_right).negate();
+    const l = this.physics.sphereCast(_pivot, _side, ARM_R, reach, QUERY_SOLID, true);
+    const hi = r - ARM_SKIN - (r < reach ? SHOULDER.wall : 0);
+    const lo = -(l - ARM_SKIN - (l < reach ? SHOULDER.wall : 0));
+    // (in a gap narrower than that, the middle of it)
+    const o = lo > hi ? (lo + hi) / 2 : Math.min(hi, Math.max(lo, off));
+    out.copy(_pivot).addScaledVector(_right, o);
+    const lift = this.physics.sphereCast(out, _UP, ARM_R, 0.22, QUERY_SOLID, true);
+    out.y += Math.max(0, Math.min(0.22, lift - ARM_SKIN));
+    return out;
   }
 
   /** Room on the arm with the view turned to heading `yaw` (the first crane up): is there room that side? */

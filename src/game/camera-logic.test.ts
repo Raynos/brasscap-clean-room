@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, lieYaw, segDist, tightness } from './camera-logic';
+import { ARM, armPlan, BODY, bodyAlpha, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, lieYaw, pickShoulder, POST, postHold, segDist, segSegDist, SIDE, sideSwing, tightness } from './camera-logic';
 
 const cranes = (...free: number[]) => [0.45, 0.8, 1.15].map((a, i) => ({ a, free: free[i]! }));
 /** Room with the view turned: nearer left, nearer right, further left, further right. */
@@ -111,5 +111,76 @@ describe('lieYaw', () => {
     // the nearer way round from a heading a little east of south
     expect(lieYaw(0.3, 0, -1.9)).toBeCloseTo(Math.PI / 2, 5);
     expect(lieYaw(-0.3, 0, -1.9)).toBeCloseTo(-Math.PI / 2, 5);
+  });
+});
+
+describe('pickShoulder', () => {
+  it('stays over the shoulder it is on while that has room', () => {
+    expect(pickShoulder(1, 4.3, 4.3, 4.3)).toBe(1);
+    expect(pickShoulder(-1, ARM.craneAt, 4.3, 4.3)).toBe(-1);
+  });
+  it('crosses to the other shoulder when this one starts against a well and that one has room', () => {
+    expect(pickShoulder(1, 0.06, 4.3, 4.3)).toBe(-1);
+    expect(pickShoulder(-1, 0.3, 2, 4.3)).toBe(1);
+  });
+  it('does not cross for a little more room', () => {
+    expect(pickShoulder(1, 1.5, 1.9, 4.3)).toBe(1);
+  });
+});
+
+describe('postHold', () => {
+  it('passes a post that stays well in front of the lens', () => {
+    expect(postHold(4.3, 1.2)).toBe(4.3);
+    expect(postHold(4.3, 4.3 - POST.clear)).toBe(4.3);
+  });
+  it('stops short of one that would stand at the lens, which is never a lunge', () => {
+    expect(postHold(4.3, 3.6)).toBe(3.6);
+    for (let at = 0; at < 4.3; at += 0.1) expect(postHold(4.3, at)).toBeGreaterThanOrEqual(4.3 - POST.clear);
+  });
+  it('leaves the arm alone with nothing on it', () => {
+    expect(postHold(3, 3)).toBe(3);
+    expect(postHold(3, 9)).toBe(3);
+  });
+});
+
+describe('sideSwing', () => {
+  it('swings the arm round him for a foe hidden straight in front, toward the side it leans to', () => {
+    const l = sideSwing(0.2, 2, 1);
+    expect(l.swing).toBeCloseTo(SIDE.orbit, 6);
+    expect(l.side).toBe(1);
+    const r = sideSwing(-0.2, 2, 1);
+    expect(r.swing).toBeCloseTo(-SIDE.orbit, 6);
+    expect(r.side).toBe(-1);
+  });
+  it('keeps its side for a foe dead ahead', () => {
+    expect(sideSwing(0.01, 2, -1).side).toBe(-1);
+    expect(sideSwing(-0.01, 2, 1).side).toBe(1);
+  });
+  it('lets go of a foe already off to the side, or far off', () => {
+    expect(sideSwing(SIDE.open, 2, 1).swing).toBe(0);
+    expect(sideSwing(0.1, SIDE.far + 1, 1).swing).toBe(0);
+    expect(Math.abs(sideSwing(0.7, 2, 1).swing)).toBeLessThan(SIDE.orbit);
+    expect(Math.abs(sideSwing(0.1, 9, 1).swing)).toBeLessThan(SIDE.orbit);
+  });
+});
+
+describe('bodyAlpha', () => {
+  it('is whole away from the lens and gone at it', () => {
+    expect(bodyAlpha(3, false)).toBe(1);
+    expect(bodyAlpha(BODY.gone, false)).toBe(0);
+    expect(bodyAlpha(0.6, false)).toBeGreaterThan(0);
+    expect(bodyAlpha(0.6, false)).toBeLessThan(1);
+  });
+  it('is faint across the line from the lens to him', () => {
+    expect(bodyAlpha(3, true)).toBe(BODY.across);
+  });
+});
+
+describe('segSegDist', () => {
+  it('measures crossing, parallel and end-to-end segments', () => {
+    expect(segSegDist([0, 0, 0, 2, 0, 0], [1, -1, 0.5, 1, 1, 0.5])).toBeCloseTo(0.5, 6);
+    expect(segSegDist([0, 0, 0, 2, 0, 0], [0, 1, 0, 2, 1, 0])).toBeCloseTo(1, 6);
+    expect(segSegDist([0, 0, 0, 1, 0, 0], [3, 0, 0, 3, 2, 0])).toBeCloseTo(2, 6);
+    expect(segSegDist([0, 0, 0, 0, 0, 0], [1, 0, 0, 1, 1, 0])).toBeCloseTo(1, 6);
   });
 });
