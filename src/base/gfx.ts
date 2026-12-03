@@ -447,7 +447,11 @@ export class BaseGfx {
       this.seen > 0
         ? THREE.MathUtils.clamp(Math.min(dial('key', 0.16) / (this.seen * fx.exposure), dial('keytop', 0.24) / (this.seenTop * fx.exposure)), 0.65, 1.7)
         : 1 + dial('eye', 0.6);
-    this.eye += (1 + dark * (open - 1) - this.eye) * Math.min(1, dt * 1.5);
+    // Under the sky the eye stops down a little for a picture that is nearly all sunlit sand (a
+    // mesa top, a rim): it came out a third brighter than its painting, the path lost in the
+    // ground. Never in a dust storm, which is meant to be a bright veil.
+    const day = this.seen > 0 ? 1 - (1 - THREE.MathUtils.clamp(dial('daykey', 0.42) / (this.seen * fx.exposure), 0.66, 1)) * (1 - Math.min(1, air.dust.value * 2)) : 1;
+    this.eye += ((1 + dark * (open - 1)) * (1 + (1 - dark) * (day - 1)) - this.eye) * Math.min(1, dt * 1.5);
     u.exposure.value = fx.exposure * this.eye;
     u.bloom.value = fx.bloom;
     u.vignette.value = fx.vignette;
