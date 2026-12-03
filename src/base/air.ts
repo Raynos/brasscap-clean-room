@@ -97,7 +97,7 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   const dist = length(v);
   const d = v.div(max(dist, 1e-4));
   const far = max(dist.sub(12), 0);
-  const od = air.fogDensity.mul(dial('fog', 0.45)).add(air.dust.mul(0.011)).mul(far).toVar();
+  const od = air.fogDensity.mul(dial('fog', 0.45)).add(air.dust.mul(dial('dustfog', 0.007))).mul(far).toVar();
   const H = 46;
   const dy = d.y.mul(dist);
   const t = select(abs(dy).greaterThan(0.01), dy.div(H), float(1));
@@ -114,7 +114,9 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   col.addAssign(vec3(1.3, 0.65, 0.2).mul(pow(sd, 12)).mul(0.3).mul(lit));
   col.assign(mix(col, horizon(d).mul(0.92), smoothstep(350, 2600, dist)));
   col.assign(mix(col, stormCol(az.mul(az), d), air.dust.mul(0.85)));
-  return vec4(col, clamp(f, 0, 1));
+  // (never whole: the far side of a chasm or a mesa on the skyline keeps a little of its own red and
+  // its beds, where fogged to the full it was a flat card of one tone)
+  return vec4(col, clamp(f, 0, 0.86));
 });
 
 /**

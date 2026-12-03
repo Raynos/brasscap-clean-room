@@ -98,6 +98,11 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const fill = ground ? mix(vec3(0.85, 0.66, 0.42), vec3(0.8, 0.8, 0.42), deep) : vec3(0.85, 0.66, 0.42);
     const fillK = ground ? pow(float(1).sub(skyVis), 3).mul(dial('wallfill', 27)) : pow(float(1).sub(skyVis), 1.5).mul(dial('propfill', 6.4));
     a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), fill, 0.85).mul(open).mul(fillK).mul(sideways));
+    // In a dust storm the air itself is lit: the low sun is scattered through the dust, so a rock in
+    // a cliff's shade still has a glowing side, toward the sun, and a duller one. Without it the
+    // Needle in a storm was one flat mauve, where its painting burns orange in the veil.
+    const toSun = dot(n, air.sunDir).mul(0.5).add(0.5);
+    a.addAssign(vec3(1.0, 0.5, 0.24).mul(air.dust).mul(toSun.mul(toSun).mul(0.65).add(0.35)).mul(dial('storm', 2)));
     // underground there is no sky at all: what fills the dark there is lamp light gone round many
     // corners, a dim warm dusk that keeps the rock readable between the lamps
     // (violet, not warm: a lamp's pool then stands warm against the shade, where one warm tone
