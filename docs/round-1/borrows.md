@@ -344,3 +344,53 @@ Nothing outside `src/game`, the tests and `tools/bots`. Inside them:
 - **World lane:** `blocks.test.ts` and `rails.test.ts` fail in the shared
   checkout as of this writing. The failures come from the uncommitted
   work in `src/world`, not from this lane's files.
+
+## 3, late gear to spend on
+
+The last open piece of borrow 3. Once the posters and the dungeons pay
+every day, a level 10 to 14 drifter had nothing to buy until the dear
+epics of 18 to 20. Now five purchases sit on the shops that exist,
+priced in days of dailies (`src/game/data/late-tier.ts`, 9 tests in
+`late-tier.test.ts`). Nothing new is drawn: a weapon is drawn by its
+class, the coat wears the duster's look, the bags the saddlebag icon.
+
+| Rung               | Shop        | Lv | Price | Does                      |
+|--------------------|-------------|---:|------:|---------------------------|
+| Cavalry Saddlebags | Reed Livery | 10 |  $750 | 8 more slots (was 6)      |
+| Drover's Greatcoat | Quint's     | 12 | $1150 | epic coat, kit +11% at 12 |
+| Nickel-Plated Pair | Fitch's     | 13 | $1500 | epic revolvers, +8% at 14 |
+| Presentation Sabre | Fitch's     | 14 | $1900 | epic sabre, +12% at 14    |
+| High Rim Repeater  | Fitch's     | 14 | $2250 | epic rifle, +5% at 10 m   |
+
+"Kit +n%" is the balance model's worth of a well-geared drifter's kit
+(blade and gun damage, times effective health) with the piece added.
+The rifle's own gain is its reach, which the model, measured at 10 m,
+does not see.
+
+What a day pays a level-12 drifter whose story has cleared the Mission
+and the Hanging Houses (mq09), from the seeded posters and rules of
+2026-12-03 to 12-12: posters $158 to $160, the two dungeons $255 to
+$430 by their rules, and the kills in them about $510 more. About $750
+is kept, after the quarter the balance model puts on tonics and food.
+
+Days of dailies to buy the ladder out, buying each rung as soon as the
+purse covers it, from 2026-12-03 with nothing saved (keeping 75%):
+
+| Save               | Bags | Coat | Pair | Sabre | Rifle | Rewards only |
+|--------------------|-----:|-----:|-----:|------:|------:|-------------:|
+| Lv 10, Mission     |    2 |    4 |    7 |    11 |    15 |           33 |
+| Lv 12, + Houses    |    1 |    3 |    5 |     7 |    10 |           20 |
+| Lv 14, + Houses    |    1 |    3 |    4 |     7 |     9 |           19 |
+| Lv 20, + Lode      |    1 |    2 |    3 |     4 |     6 |           13 |
+
+"Rewards only" counts the poster and dungeon pay without the loot.
+The level-12 row is the one asked for: ten days of dailies buy the tier
+out, a rung every one to three days. The story's own money is left out
+of the table; the balance model's walk through the story, with no
+dailies, buys none of it before level 16 (the coat at 16), so the
+fight-length bands are unchanged and pass.
+
+Checked in the game: at level 14 Fitch's shows the three weapons at
+their prices and sells the Nickel-Plated Pair ($6000 to $4500, in the
+bags); Reed Livery shows the Cavalry Saddlebags at $750
+(late-tier-fitch.jpg, desktop 1440x900).
