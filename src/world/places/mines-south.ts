@@ -2058,7 +2058,7 @@ function motherLode(d: Dresser): void {
     const o: V3 = [CX, FY + 9, CZ];
     const t = reach(c, o, dir) - 0.15;
     if (t < 6) continue;
-    d.put('ml_glint', o[0] + dir[0] * t, o[1] + dir[1] * t, o[2] + dir[2] * t, R(i) * 6, 0.1 + 0.34 * R(i * 4.4) ** 2, R(i * 6.6) < 0.25 ? 4.5 : 2.2, undefined, R(i * 9) * 3);
+    d.put('ml_glint', o[0] + dir[0] * t, o[1] + dir[1] * t, o[2] + dir[2] * t, R(i) * 6, 0.05 + 0.15 * R(i * 4.4) ** 2, R(i * 6.6) < 0.25 ? 9 : 5, undefined, R(i * 9) * 3);
   }
 
   // ---- the floor: seams of light running out from under the Heart, and a still pool along the west wall
@@ -2147,8 +2147,8 @@ function motherLode(d: Dresser): void {
   });
 
   // ---- light: the Heart's own cold glow, hung high, and a second under the vault
-  d.lamps.push({ pos: new THREE.Vector3(CX, FY + TIP - 1.5, CZ), color: COLD, radius: 50, flicker: 0.02 });
-  d.lamps.push({ pos: new THREE.Vector3(386, FY + 26, 429), color: 0xa9aed0, radius: 40, flicker: 0.02 });
+  d.lamps.push({ pos: new THREE.Vector3(CX, FY + TIP - 1.5, CZ), color: COLD, radius: 50, flicker: 0.02, intensity: 0.4 });
+  d.lamps.push({ pos: new THREE.Vector3(386, FY + 26, 429), color: 0xa9aed0, radius: 40, flicker: 0.02, intensity: 0.4 });
   d.lamps.push({ pos: new THREE.Vector3(380.5, FY + 1.6, 424.5), color: 0x7fd4ff, radius: 14, flicker: 0.03 });
 
   // ---- and against all that cold, Tinplate Crowe's works

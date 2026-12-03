@@ -58,7 +58,7 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   buildGuards(d);
   const group = d.finish();
   group.add(buildRiver((x, z) => terrain.heightAt(x, z)));
-  for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker });
+  for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker, intensity: l.intensity ?? 1 });
   onProgress(1);
   // the Sump: 0 = flooded, 1 = pumped dry. Unknown until the first frame says which, so a save loads with it already down.
   let drained = -1;

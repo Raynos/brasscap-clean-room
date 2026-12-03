@@ -85,7 +85,7 @@ export class Dresser {
   readonly leafMat = makeLit({ wind: 0.035, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
   readonly stiffMat = makeLit({ wind: 0.006, wrap: 0.3, rim: 0.3 });
   /** Fixed lights to register once the scene is built (lanterns, fires). */
-  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number }[] = [];
+  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number }[] = [];
   /** Where flames burn (the effects system puts fire and smoke here). */
   readonly fires: THREE.Vector3[] = [];
   /** Pieces that move after the build (water that drains, what floats on it), by name; filled by `finish`. */
