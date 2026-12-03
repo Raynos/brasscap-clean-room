@@ -55,6 +55,23 @@
   z-index: 50;
   pointer-events: auto;
 }
+/* The title is glass over the live town: the name in the sky, the buttons at the foot. */
+.boot.front {
+  background: linear-gradient(180deg, rgba(18, 10, 14, 0.34) 0%, rgba(18, 10, 14, 0) 34%, rgba(18, 10, 14, 0) 55%, rgba(18, 10, 14, 0.78) 100%);
+  justify-content: space-between;
+  padding: 9vh 0 10vh;
+  box-sizing: border-box;
+}
+.boot.front h1 {
+  text-shadow: 0 2px 0 #5a3a12, 0 4px 18px rgba(20, 8, 10, 0.75), 0 6px 34px rgba(255, 150, 40, 0.5);
+}
+.boot.front .msg {
+  color: var(--cream);
+  text-shadow: 0 1px 6px rgba(10, 4, 6, 0.9);
+}
+.at-title > :not(.boot) {
+  visibility: hidden !important;
+}
 .boot.gone {
   opacity: 0;
   pointer-events: none;

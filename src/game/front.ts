@@ -3,8 +3,9 @@
 // tap or key skips; "Save & Quit to Title" comes back here. Test and tool
 // URLs (any query) go straight to play. The states are in front-logic.ts.
 //
-// The title itself is a stand-in card in the loading card's look, behind one
-// function the real title screen replaces: showTitle().
+// The title is a glass card over the live town: showTitle() puts the name in
+// the sky and the buttons at the foot, and hands the game a slow camera.
+import * as THREE from 'three';
 import { defaultStorage, readSave } from './rules/save';
 import { input } from '../input';
 import { bootState, frontNext, RIDE_IN, type FrontEvent, type FrontState } from './front-logic';
@@ -35,6 +36,27 @@ function move(game: Game, e: FrontEvent, hasSave: boolean): FrontState {
  * title screen replaces: it gets the view and must end in onChoice('continue')
  * or onChoice('new').
  */
+/**
+ * The title's camera: the Main Street hero frame, pushed slowly in and back over a minute and a half
+ * with a slight sway, so the sunset sits behind the name and nothing on screen is ever quite still.
+ */
+function titleDrift(): (real: number, cam: THREE.PerspectiveCamera) => THREE.Vector3 {
+  let t = 0;
+  const focus = new THREE.Vector3();
+  return (real, cam) => {
+    t += real;
+    const u = 0.5 - 0.5 * Math.cos((t / 90) * Math.PI * 2);
+    const sway = Math.sin(t * 0.07);
+    cam.position.set(228 + sway * 2.2, 257.5 - u * 2.2, 26 + u * 26);
+    cam.lookAt(228 - sway * 1.5, 251 + u * 0.6, 100 + u * 16);
+    if (cam.fov !== 55) {
+      cam.fov = 55;
+      cam.updateProjectionMatrix();
+    }
+    return focus.set(228, 251, cam.position.z + 26);
+  };
+}
+
 export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' | 'new') => void): void {
   if (card) return;
   document.exitPointerLock?.();
@@ -42,8 +64,8 @@ export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' 
   el.className = 'boot front';
   el.style.zIndex = '90';
   el.innerHTML = `<h1>Brasscap<small>Mesa</small></h1>
-    <div class="msg"></div>
-    <div style="display:flex;flex-direction:column;gap:12px;width:min(72vw,300px)">
+    <div style="display:flex;flex-direction:column;align-items:stretch;gap:12px;width:min(72vw,300px)">
+      <div class="msg" style="text-align:center;margin-bottom:6px"></div>
       <button type="button" class="pb pri" data-front="continue">Continue</button>
       <button type="button" class="pb" data-front="new">New game</button>
     </div>`;
@@ -56,11 +78,16 @@ export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' 
   }
   card = el;
   game.hud.root.append(el);
+  // the card is glass: behind it the town, from a camera that drifts slowly up Main Street
+  game.hud.root.classList.add('at-title');
+  game.titleCam = titleDrift();
 
   const close = () => {
     removeEventListener('keydown', key, true);
     el.remove();
     card = null;
+    game.hud.root.classList.remove('at-title');
+    game.titleCam = null;
   };
   const go = (what: string | undefined) => {
     if (what === 'continue' && view.hasSave) {

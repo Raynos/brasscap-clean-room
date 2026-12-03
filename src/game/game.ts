@@ -93,6 +93,13 @@ export class Game {
   /** Slow motion multiplier (duels, killing blows); eases back to 1. */
   slowmo = 1;
   private slowmoHold = 0;
+  /**
+   * A camera that takes over while it is set, also while the game is paused: the title's slow drift.
+   * Called with real seconds; it places the camera and returns the point the near shadows centre on.
+   */
+  titleCam: ((real: number, cam: THREE.PerspectiveCamera) => THREE.Vector3) | null = null;
+  /** Real seconds spent under a title camera: the sky and the river keep moving while the game clock is stopped. */
+  private drift = 0;
   readonly systems: System[] = [];
   /** Ticked every frame with real time, also while paused (menus, minimap). */
   readonly uiSystems: System[] = [];
@@ -361,9 +368,13 @@ export class Game {
     }
     for (const s of this.uiSystems) s.update(real);
     this.hud.update(real);
-    this.gfx.shadowFocus.copy(this.player.pos);
+    if (this.titleCam) {
+      this.drift += real;
+      this.gfx.shadowFocus.copy(this.titleCam(real, this.gfx.camera));
+      this.world.dresser.cull(this.gfx.camera.position);
+    } else this.gfx.shadowFocus.copy(this.player.pos);
     this.terrain.cull(this.gfx.camera.position);
-    this.gfx.render(dt, this.time);
+    this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;
     this.frames++;
