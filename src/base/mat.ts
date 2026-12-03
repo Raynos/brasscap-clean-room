@@ -16,7 +16,7 @@ import { strataTexture } from '../world/terrain';
 import { N, air, dial, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
 import { skyVis } from './light';
-import { lodeRock } from './lode';
+import { hewn, lodeGlow, lodeRock } from './lode';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
 const windPos = (amount: any) =>
@@ -221,7 +221,6 @@ export function terrainNode(): THREE.Material {
   const D = (p: any) => texture(detail, p);
   const silverV = float(0).toVar('silver');
   const glossV = float(0).toVar('gloss');
-  const lodeV = vec3(0).toVar('lode');
   m.colorNode = Fn(() => {
     const wp = positionWorld;
     const n = normalWorldGeometry; // the true facet, not the tilted block normal below
@@ -384,14 +383,15 @@ export function terrainNode(): THREE.Material {
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
         const mrock = mix(rock, vec3(dot(rock, vec3(0.3, 0.5, 0.2))), 0.5).mul(vec3(0.6, 0.54, 0.52));
         alb.assign(mix(mrock, srgb(84, 68, 66).mul(nGrain.mul(0.35).add(0.75)), flatness));
+        // a hewn wall is blocks and the fractures between them (lode.ts); only where no sky is seen
+        alb.mulAssign(mix(float(1), hewn(vec2(along, wp.y), D), float(1).sub(flatness).mul(float(1).sub(smoothstep(0, 0.3, skyVis)))));
       })
       .ElseIf(vMat.greaterThan(3.5).and(vMat.lessThan(4.5)), () => {
         // the Mother Lode's rock, slabs and veins and the light the veins throw on it: lode.ts
-        const lode = lodeRock({ wp, n, along, flatness, nFine, nGrain, D });
+        const lode = lodeRock({ wp, n, D });
         silverV.assign(lode.silver);
         alb.assign(lode.alb);
         glossV.assign(lode.gloss);
-        lodeV.assign(lode.glow);
       });
     // (after the authored materials, so a mine floor has its rubble too; no wind underground)
     // Stones and grit on the flats, fewer where wheels and boots pass. Three sizes: cobbles a hand
@@ -501,7 +501,7 @@ export function terrainNode(): THREE.Material {
   // the low sun's glancing reflection burned the whole ground toward it out to white.
   m.specularIntensityNode = mix(float(0.03), float(1), glossV);
   m.metalnessNode = silverV.mul(0.6);
-  m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05).add(lodeV);
+  m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05).add(lodeGlow(vMat, D));
   m.aoNode = vAo;
   // The occlusion pass reads the true facet, not the tilted block above: fed the tilt, it found a
   // crease at the edge of every block and smeared soot over each cliff.
