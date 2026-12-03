@@ -152,15 +152,15 @@ export function buildHat(m: MeshBuilder, look: HumanLook): void {
       m,
       [
         { y: y - 0.002, rx, rz, col: mul(col, 0.82) },
-        { y: y + 0.04, rx: rx - 0.001, rz, col: mul(col, 0.92) },
-        { y: y + 0.085, rx: rx - 0.004, rz: rz + 0.001, col, pinch: 0.14, tilt: 0.004 },
-        { y: y + 0.118, rx: rx - 0.012, rz: rz - 0.003, col: mul(col, 1.08), pinch: 0.34, tilt: 0.01, dent: 0.014 },
-        { y: y + 0.13, rx: rx - 0.034, rz: rz - 0.016, col: mul(col, 1.12), pinch: 0.38, tilt: 0.012 },
-        { y: y + 0.102, rx: 0.028, rz: rz - 0.042, col: mul(col, 0.68), pinch: 0.2 },
+        { y: y + 0.036, rx: rx - 0.002, rz, col: mul(col, 0.92) },
+        { y: y + 0.068, rx: rx - 0.008, rz: rz - 0.001, col, pinch: 0.16, tilt: 0.004 },
+        { y: y + 0.094, rx: rx - 0.018, rz: rz - 0.006, col: mul(col, 1.08), pinch: 0.36, tilt: 0.01, dent: 0.016 },
+        { y: y + 0.104, rx: rx - 0.038, rz: rz - 0.02, col: mul(col, 1.12), pinch: 0.4, tilt: 0.012 },
+        { y: y + 0.078, rx: 0.026, rz: rz - 0.046, col: mul(col, 0.66), pinch: 0.2 },
       ],
-      { y: y + 0.094, col: mul(col, 0.6) },
+      { y: y + 0.07, col: mul(col, 0.58) },
     );
-    band(m, y + 0.003, y + 0.036, rx, rz, bandCol, 0xd8dde2);
+    band(m, y + 0.003, y + 0.032, rx, rz, bandCol, 0x7a6030);
   } else if (style === 'gambler') {
     // a flat telescope crown and a flat brim with a pencil curl
     brim(m, { y, rx: 0.232, rz: 0.244, curl: 0.008, lip: 0.006, col });

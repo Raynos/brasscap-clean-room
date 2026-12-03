@@ -76,9 +76,12 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 export function makeBody(look: HumanLook, seed: number): Body {
   const bulk = look.bulk ?? 1;
   const fem = !!look.female;
-  const sw = (fem ? 0.9 : 1) * bulk;
-  const hw = (fem ? 1.06 : 1) * bulk;
-  const dp = bulk;
+  // no two builds quite alike: a few percent in the shoulders, the hips and the depth of the chest
+  const jr = new Rng(seed * 5351 + 29);
+  const j = () => 1 + (jr.next() + jr.next() - 1) * 0.06;
+  const sw = (fem ? 0.9 : 1) * bulk * j();
+  const hw = (fem ? 1.06 : 1) * bulk * j();
+  const dp = bulk * j();
   const T = torsoTable(fem, bulk, sw, hw, dp);
   const section = (y: number): Section => {
     if (y <= T[0]!.y) return T[0]!;
@@ -164,9 +167,9 @@ export function buildArm(m: MeshBuilder, body: Body, look: HumanLook, side: numb
   const eY = REST.elbowY;
   // y, radius across, radius fore-aft, forward shift, who owns it
   const prof: [number, number, number, number, Skin][] = [
-    [1.522, 0.026, 0.04, 0, arm],
-    [1.496, 0.049, 0.058, 0, arm],
-    [1.45, 0.058, 0.065, 0, arm],
+    [1.506, 0.022, 0.036, 0, arm],
+    [1.486, 0.045, 0.055, 0, arm],
+    [1.44, 0.057, 0.064, 0, arm],
     [1.38, 0.055, 0.061, 0.002, arm],
     [1.3, 0.05, 0.056, 0.004, arm],
     [eY + 0.05, 0.045, 0.05, 0.002, [arm, fore, 0.12]],
@@ -183,7 +186,8 @@ export function buildArm(m: MeshBuilder, body: Body, look: HumanLook, side: numb
     for (let i = 0; i < N; i++) {
       const a = ((i + 0.5) / N) * Math.PI * 2;
       const j = fold ? 1 + (body.rng.next() - 0.5) * fold : 1;
-      const top = k === 0 ? -side * 0.014 : 0;
+      // the head of the arm runs in under the slope of the shoulder, so the sleeve does not stand up in a puff
+      const top = k === 0 ? -side * 0.026 : k === 1 ? -side * 0.008 : 0;
       out.push({ p: [x + top + Math.cos(a) * (rx * b * fem + grow) * j, y, cz + Math.sin(a) * (rz * b * fem + grow) * j], col: mul(col, 1 + (j - 1) * 2.5), gloss, skin: sk });
     }
     return out;
@@ -288,12 +292,14 @@ export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gl
         [-0.04, -0.023, 0.8, 0.006],
       ];
   for (const [z0, z1, len, drop] of fingers) {
+    // the right hand is closed for a grip; the left hangs looser, each finger a little more open than the last
+    const o = side > 0 ? 0.5 + z0 * 4 : 0;
     const path: [number, number, number][] = [
       // lateral, down, half thickness
       [0.027, -0.09 + drop, 0.0105],
-      [0.008, -0.09 + drop - 0.036 * len, 0.0098],
-      [-0.028, -0.09 + drop - 0.028 * len, 0.009],
-      [-0.038, -0.09 + drop - 0.002 * len, 0.0075],
+      [0.008 + 0.01 * o, -0.09 + drop - (0.036 + 0.004 * o) * len, 0.0098],
+      [-0.028 + 0.026 * o, -0.09 + drop - (0.028 + 0.036 * o) * len, 0.009],
+      [-0.038 + 0.02 * o, -0.09 + drop - (0.002 + 0.066 * o) * len, 0.0075],
     ];
     const st: V3[][] = path.map(([x, y, h], i) => {
       const prev = path[Math.max(0, i - 1)]!;
@@ -349,14 +355,14 @@ export function buildLeg(m: MeshBuilder, body: Body, look: HumanLook, side: numb
   const pants = look.pants;
   const prof: [number, number, number, number, Skin][] = [
     [0.95, 0.084 * hwk, 0.094, -0.004, thigh],
-    [0.85, 0.083 * hwk, 0.093, -0.002, thigh],
-    [0.7, 0.07, 0.081, 0.002, thigh],
-    [kY + 0.06, 0.058, 0.067, 0.004, [thigh, shin, 0.12]],
-    [kY, 0.056, 0.065, 0.008, [thigh, shin, 0.5]],
-    [kY - 0.055, 0.052, 0.06, 0.002, [thigh, shin, 0.88]],
-    [0.37, 0.053, 0.066, -0.008, shin],
-    [0.25, 0.045, 0.052, -0.004, shin],
-    [0.15, 0.042, 0.048, 0, shin],
+    [0.85, 0.085 * hwk, 0.097, 0.0, thigh],
+    [0.7, 0.071, 0.084, 0.004, thigh],
+    [kY + 0.06, 0.057, 0.066, 0.006, [thigh, shin, 0.12]],
+    [kY, 0.055, 0.064, 0.013, [thigh, shin, 0.5]],
+    [kY - 0.055, 0.05, 0.058, 0.004, [thigh, shin, 0.88]],
+    [0.36, 0.054, 0.07, -0.012, shin],
+    [0.25, 0.044, 0.052, -0.006, shin],
+    [0.15, 0.04, 0.046, 0, shin],
   ];
   const N = body.lean ? 6 : 8;
   // over the boot the trouser falls a little wide to a hem; tucked in, it stops inside the shaft

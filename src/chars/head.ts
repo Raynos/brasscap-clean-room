@@ -91,6 +91,8 @@ function shapeMask(f: Face): V3[][] {
   // brow
   each([ROW.brow], [0, 1, 2, 3], (p, _r, c) => (p[2] += f.browOut * (c === 3 ? 0.6 : 1)));
   each([ROW.fore], [0, 1, 2, 3], (p) => (p[2] += f.browOut * 0.35));
+  // the sockets are cut well back under the brow
+  each([ROW.eyeB, ROW.eyeT], [1, 2, 3], (p) => (p[2] -= 0.004));
   // eyes apart
   each([ROW.eyeB, ROW.eyeT, ROW.orbit], [1, 2, 3], (p) => (p[0] += f.eyeGap));
   return P;
@@ -167,7 +169,7 @@ function emitMask(m: MeshBuilder, mask: Mask, hidden: (r: number, ca: number, cb
   for (let k = 0; k < N; k++) m.idx.push(top, last + ((k + 1) % N), last + k);
 }
 
-const WHITE: RGB = [0.34, 0.32, 0.295];
+const WHITE: RGB = [0.3, 0.29, 0.28];
 const LASH = 0x17100d;
 
 function eyes(m: MeshBuilder, mask: Mask, look: HumanLook, skin: Col): void {
@@ -209,7 +211,7 @@ function eyes(m: MeshBuilder, mask: Mask, look: HumanLook, skin: Col): void {
       const a = ((i + 0.5) / 8) * Math.PI * 2;
       iris.push([(Math.cos(a) * ir * H) / A - 0.02, Math.max(-0.82, Math.min(0.94, Math.sin(a) * ir + 0.06))]);
     }
-    patch(m, iris.map(([x, y]) => at(x, y, 0.0009)), n, mul(f.iris, 0.9), 0.5, B.head);
+    patch(m, iris.map(([x, y]) => at(x, y, 0.0009)), n, mul(f.iris, 0.62), 0.5, B.head);
     const pr = 0.46;
     const pupil: [number, number][] = [];
     for (let i = 0; i < 6; i++) {

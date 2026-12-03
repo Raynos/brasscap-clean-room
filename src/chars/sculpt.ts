@@ -41,7 +41,7 @@ export const sat = (c: Col, k: number): RGB => {
  * hot for the mesa's gold sun, which turns them to pumpkin, so they are
  * calmed here once for face, neck and hands alike.
  */
-export const flesh = (c: Col): RGB => sat(mul(c, 0.94), 0.74);
+export const flesh = (c: Col): RGB => sat(mul(c, 0.9), 0.64);
 
 export const add = (a: V3, b: V3): V3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 export const sub = (a: V3, b: V3): V3 => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];

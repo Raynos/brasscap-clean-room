@@ -16,7 +16,7 @@ const RED = 0x8a2f28;
 
 /** A beaten plate's own tone at a point: darker low and in the dents, brighter on what stands proud. */
 function beaten(col: Col, rng: Rng): (k?: number) => Col {
-  return (k = 1) => mul(col, k * (0.66 + rng.next() * 0.3));
+  return (k = 1) => mul(col, k * (0.54 + rng.next() * 0.34));
 }
 
 /** Rivets along a line of points, standing off along `n`. */
@@ -30,7 +30,7 @@ function rivets(m: MeshBuilder, pts: V3[], n: V3 | ((p: V3) => V3), col: Col, sk
  */
 export function cuirass(m: MeshBuilder, body: Body, col: Col, rng: Rng): void {
   const tone = beaten(col, rng);
-  const g = 0.026;
+  const g = 0.019;
   for (const face of [1, -1]) {
     const rowsY = face > 0 ? [1.5, 1.44, 1.34, 1.2, 1.085] : [1.505, 1.42, 1.3, 1.14];
     const cols = body.lean ? 5 : 7;
@@ -39,7 +39,7 @@ export function cuirass(m: MeshBuilder, body: Body, col: Col, rng: Rng): void {
       for (let i = 0; i < cols; i++) {
         const t = i / (cols - 1);
         // the front plate spans the chest, the back plate the shoulders; both stop short of the sides
-        const span = k === 0 ? 0.5 : 1.12;
+        const span = k === 0 ? 0.5 : 1.36;
         const a = (face > 0 ? Math.PI / 2 : -Math.PI / 2) + (t - 0.5) * 2 * span;
         const keel = face > 0 ? Math.max(0, 1 - Math.abs(t - 0.5) * 3) * 0.012 * (k > 0 && k < rowsY.length - 1 ? 1 : 0.4) : 0;
         const dent = (rng.next() - 0.5) * 0.007;
@@ -100,7 +100,8 @@ export function pauldron(m: MeshBuilder, body: Body, side: number, ps: number, c
     [-0.012, -0.078, 0.086, 0.094, 1.7, 0.84],
     [-0.066, -0.128, 0.078, 0.086, 1.5, 0.74],
   ];
-  lames.forEach(([y0, y1, R, D, wrap, k], li) => {
+  // a small one (worn over a plated arm) has a single lame under the dome
+  (ps < 1 ? lames.slice(0, 2) : lames).forEach(([y0, y1, R, D, wrap, k], li) => {
     const pts: V3[] = [];
     for (let i = 0; i < N; i++) {
       const th = ((i / (N - 1)) * 2 - 1) * wrap;
@@ -155,7 +156,7 @@ export function greave(m: MeshBuilder, body: Body, side: number, col: Col, rng: 
   const b = 0.85 + 0.15 * body.bulk;
   const tone = beaten(col, rng);
   const ys = [0.5, 0.44, 0.32, 0.2];
-  const rs = [0.062, 0.072, 0.066, 0.058];
+  const rs = [0.062, 0.069, 0.063, 0.055];
   const rows: CV[][] = ys.map((y, k) => {
     const row: CV[] = [];
     for (let i = 0; i < 6; i++) {
@@ -232,7 +233,7 @@ function pot(m: MeshBuilder, rows: PotRow[], col: Col, rng: Rng, top: { y: numbe
       const r = (row.r ?? 1) + d / HX;
       out.push({
         p: sunk ? [c * HX * r * 0.86, row.y, s * HZ * r - 0.022 + (row.z ?? 0)] : [c * HX * r, row.y, s * HZ * r + (row.z ?? 0)],
-        col: sunk ? 0x050404 : mul(col, (row.k ?? 1) * (0.7 + rng.next() * 0.28)),
+        col: sunk ? 0x050404 : mul(col, (row.k ?? 1) * (0.56 + rng.next() * 0.32)),
         gloss: sunk ? 0.05 : 0.82 + d * 10,
         skin: B.head,
       });

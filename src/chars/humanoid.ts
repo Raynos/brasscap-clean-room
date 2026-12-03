@@ -11,7 +11,7 @@ import { buildHat, buildHood } from './hats';
 import { bracer, buildHelm, cuirass, greave, pauldron, tassets } from './tin';
 import { buildHead } from './head';
 import { Rig } from './rig';
-import { flesh, detail } from './sculpt';
+import { flesh, detail, chisel } from './sculpt';
 import { B, BONES, HUMAN } from './skeleton';
 import type { WeaponModel } from './weapons';
 
@@ -133,7 +133,7 @@ export const HEAD_SCALE = 1.08;
 const HEAD_PIVOT = 1.6;
 
 const TIN = 0x6c747c;
-const BRASS = 0xc9973a;
+const BRASS = 0x9a7430;
 const LEATHER = 0x5a3a24;
 const BLUED = 0x23262c;
 const GRIP = 0x6a3d22;
@@ -205,7 +205,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   const tinRng = new Rng(seed * 4099 + 71);
   buildTorso(m, body, look, skin);
   // a gun belt worn over a duster stands in for the trouser belt
-  if (!(duster && guns) && coat !== 'dress' && coat !== 'poncho' && coat !== 'cavalry') belt(m, body);
+  if (!(duster && guns) && coat !== 'dress' && coat !== 'poncho' && coat !== 'cavalry') belt(m, body, guns > 0);
   if (coat !== 'dress' && coat !== 'poncho' && tin < 1) shirtFront(m, body, look, look.bandana === undefined, coat === 'cavalry' ? 1.42 : 1.04);
 
   // ---------------------------------------------------------------- neck + head
@@ -259,31 +259,17 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     buildLeg(m, body, look, side);
     buildBoot(m, body, look, side);
     if (look.spurs) {
-      // a brass shank off the heel and a rowel that catches the sun
-      m.poly(
-        [
-          [x - 0.014, 0.078, -0.07],
-          [x + 0.014, 0.078, -0.07],
-          [x + 0.005, 0.07, -0.128],
-          [x - 0.005, 0.07, -0.128],
-        ],
-        BRASS,
-        0.9,
-        foot,
-        true,
-      );
-      m.poly(
-        [
-          [x, 0.1, -0.142],
-          [x, 0.07, -0.112],
-          [x, 0.04, -0.142],
-          [x, 0.07, -0.172],
-        ],
-        shade(BRASS, 1.25),
-        1,
-        foot,
-        true,
-      );
+      // a spur: a band round the heel, a shank standing back off it, and a small rowel on edge
+      const sc = shade(BRASS, 0.62);
+      chisel(m, [[x - 0.036, 0.074, -0.03], [x + 0.036, 0.074, -0.03], [x - 0.036, 0.058, -0.03], [x + 0.036, 0.058, -0.03], [x - 0.03, 0.076, -0.09], [x + 0.03, 0.076, -0.09], [x - 0.03, 0.06, -0.09], [x + 0.03, 0.06, -0.09]], sc, 0.85, foot);
+      chisel(m, [[x - 0.006, 0.074, -0.086], [x + 0.006, 0.074, -0.086], [x - 0.006, 0.062, -0.086], [x + 0.006, 0.062, -0.086], [x - 0.004, 0.07, -0.122], [x + 0.004, 0.07, -0.122], [x - 0.004, 0.06, -0.122], [x + 0.004, 0.06, -0.122]], sc, 0.85, foot);
+      const rw: [number, number, number][] = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const r = i % 2 ? 0.009 : 0.017;
+        rw.push([x - 0.003, 0.064 + Math.sin(a) * r, -0.128 + Math.cos(a) * r], [x + 0.003, 0.064 + Math.sin(a) * r, -0.128 + Math.cos(a) * r]);
+      }
+      chisel(m, rw, shade(BRASS, 0.9), 0.95, foot);
     }
     if (tin >= 2) greave(m, body, side, tinCol, tinRng);
   }
@@ -333,7 +319,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
       0.5,
     );
     m.pop();
-    m.push().translate(0.01, 1.105, -0.178 * dp).rotate(0, 0, Math.PI / 2 - 0.14);
+    m.push().translate(0.01, 1.105, -0.158 * dp).rotate(0, 0, Math.PI / 2 - 0.14);
     const seg = (y0: number, y1: number, r0: number, r1: number, c: Col, cap0: boolean, cap1: boolean) =>
       m.loft(
         [
