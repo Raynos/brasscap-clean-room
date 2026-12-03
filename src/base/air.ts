@@ -88,19 +88,20 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   const dist = length(v);
   const d = v.div(max(dist, 1e-4));
   const far = max(dist.sub(12), 0);
-  const od = air.fogDensity.mul(dial('fog', 0.55)).add(air.dust.mul(0.02)).mul(far).toVar();
+  const od = air.fogDensity.mul(dial('fog', 0.45)).add(air.dust.mul(0.02)).mul(far).toVar();
   const H = 46;
   const dy = d.y.mul(dist);
   const t = select(abs(dy).greaterThan(0.01), dy.div(H), float(1));
   const k = select(abs(dy).greaterThan(0.01), float(1).sub(exp(t.negate())).div(t), float(1));
-  od.addAssign(air.fogDensity.mul(4.6 * dial('fog', 0.55)).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k));
+  od.addAssign(air.fogDensity.mul(4.6 * dial('fog', 0.45)).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k));
   const f = float(1).sub(exp(od.negate()));
   const az = sunAz(d);
   const sd = max(dot(d, air.sunDir), 0);
   const midY = cam.y.add(dy.mul(0.5));
   const lit = smoothstep(30, 240, midY).mul(0.8).add(0.2);
-  const gold = mix(vec3(0.46, 0.27, 0.27), vec3(1.0, 0.54, 0.2), pow(az, 2.2));
-  const col = mix(vec3(0.27, 0.2, 0.4), gold, lit.mul(az.mul(0.7).add(0.3))).toVar();
+  // away from the sun the haze is warm dust, not violet mist: the targets keep a far mesa orange
+  const gold = mix(vec3(0.7, 0.4, 0.25), vec3(1.0, 0.54, 0.2), pow(az, 2.2));
+  const col = mix(vec3(0.44, 0.27, 0.32), gold, lit.mul(az.mul(0.7).add(0.3))).toVar();
   col.addAssign(vec3(1.3, 0.65, 0.2).mul(pow(sd, 12)).mul(0.3).mul(lit));
   col.assign(mix(col, horizon(d).mul(0.92), smoothstep(350, 2600, dist)));
   col.assign(mix(col, vec3(0.9, 0.5, 0.25).mul(az.mul(0.6).add(0.5)), air.dust.mul(0.8)));

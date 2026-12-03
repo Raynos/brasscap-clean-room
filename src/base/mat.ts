@@ -153,7 +153,7 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(float(1).sub(course.r.mul(dial('joint', 0.5) * 0.6)));
     rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28)));
     // flats: sand by country
-    const sand = mix(srgb(214, 178, 136), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
+    const sand = mix(srgb(198, 146, 104), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
     sand.assign(mix(sand, srgb(203, 140, 92), smoothstep(170, 235, wp.y)));
     sand.assign(mix(sand, srgb(216, 168, 124), smoothstep(290, 350, wp.y)));
     const swathe = N(wp.xz.div(120).add(0.37)).r;
