@@ -6,12 +6,18 @@ import { MeshBuilder } from '../chars/build';
 import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
 import { castsFarOnly, castsStatic } from '../render/shadows';
-import { Blocks, piece, type Piece } from './blocks';
+import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
 import { guardBox } from './rails-logic';
 
 export const CELL = 50;
+
+/**
+ * `?cost`: content a builder names (`far`) is built apart, so the cost table can tell it from the
+ * props (`?cost=inline` keeps it in the props' cells, as it is drawn without the flag).
+ */
+const COST_APART = typeof location !== 'undefined' && new URLSearchParams(location.search).has('cost') && new URLSearchParams(location.search).get('cost') !== 'inline';
 
 export interface Ground {
   heightAt(x: number, z: number): number;
@@ -52,6 +58,9 @@ interface ScatterKind {
   /** Side of the square its instances are batched by, in metres. */
   cell: number;
   cells: Map<string, { m: number[]; c: number[] }>;
+  /** Modelled into the cells as content not drawn past `maxDist` (see `bakeStill`), and its name in `?cost` then. */
+  far?: boolean;
+  source?: string;
 }
 
 /** How a painted board is lettered. */
@@ -69,6 +78,8 @@ const SIGN_MAX_ROWS = 32;
 export class Dresser {
   readonly group = new THREE.Group();
   private cells = new Map<string, MeshBuilder>();
+  /** What of each cell is not drawn far (see `far`): by cell, by distance, its triangles' indices. */
+  private tails = new Map<string, Map<number, number[]>>();
   private kinds = new Map<string, ScatterKind>();
   readonly propMat = makeLit({ rim: 0.25 });
   readonly leafMat = makeLit({ wind: 0.035, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
@@ -114,6 +125,93 @@ export class Dresser {
     if (!m) this.moving.set(name, (m = new MeshBuilder()));
     return m;
   }
+
+  /**
+   * A far level for what is modelled into the cells: everything `fn` models
+   * (through `at` and `place`) is not drawn past `dist` metres. It is kept at
+   * the end of its cell's triangles, and its cell, or the far block the cell is
+   * drawn in, stops short of it once the box of all such content in it is
+   * further than `dist` from the camera, or out of the view of the pass being
+   * drawn (blocks.ts `banded`): no draw of its own, nothing at all far off,
+   * and it never makes the rest of its cell drawn where it would not be. (In
+   * a far block that box is all the block's such content together, so some
+   * of it may be drawn a little past `dist`.) For things too small to read
+   * from afar: a guard's rail, a line of stones. Instances (`put`) keep their
+   * kind's own distance (but see `kind`, `far`).
+   *
+   * `source` names it for `?cost` (src/base/cost.ts): with that flag on, and
+   * only then, it is built into cells and far blocks of its own, tagged so,
+   * and the cost table shows what it draws apart from the props round it (at
+   * the price of a draw for each of its cells and blocks drawn).
+   */
+  far(dist: number, fn: () => void, source?: string): void {
+    const from = new Map<string, number>();
+    for (const [k, m] of this.cells) from.set(k, m.idx.length);
+    fn();
+    for (const [k0, m] of [...this.cells]) {
+      const at = from.get(k0) ?? 0;
+      if (m.idx.length <= at) continue;
+      let idx = m.idx.slice(at);
+      m.idx.length = at;
+      let k = k0;
+      if (source && COST_APART) {
+        // into a cell of the source's own: its vertices copied, the props' left unused
+        k = `${source}|${k0}`;
+        let n = this.cells.get(k);
+        if (!n) this.cells.set(k, (n = new MeshBuilder()));
+        const map = new Map<number, number>();
+        idx = idx.map((v) => {
+          let w = map.get(v);
+          if (w === undefined) {
+            map.set(v, (w = n.count));
+            n.pos.push(m.pos[v * 3]!, m.pos[v * 3 + 1]!, m.pos[v * 3 + 2]!);
+            n.col.push(m.col[v * 4]!, m.col[v * 4 + 1]!, m.col[v * 4 + 2]!, m.col[v * 4 + 3]!);
+          }
+          return w;
+        });
+      }
+      const band = this.band(k, dist);
+      for (const i of idx) band.push(i);
+    }
+  }
+
+  /** The indices of a cell's content not drawn past `far` (see `far`). */
+  private band(key: string, far: number): number[] {
+    let t = this.tails.get(key);
+    if (!t) this.tails.set(key, (t = new Map()));
+    let b = t.get(far);
+    if (!b) t.set(far, (b = []));
+    return b;
+  }
+
+  /** The box of all that is modelled so far into the cell a prop at (x, y, z) goes in, or null (see `heights`). */
+  private bounds(x: number, z: number, y?: number): Readonly<THREE.Box3> | null {
+    const top = this.ground.heightAt(x, z);
+    const gy = y ?? top;
+    const key = cellKey(x, z, this.rockAt(x, gy, z, top), CELL, gy);
+    const m = this.cells.get(key);
+    if (!m || !m.pos.length) return null;
+    let h = this.spans.get(key);
+    if (!h || h.n !== m.pos.length) {
+      const b = new THREE.Box3();
+      for (let i = 0; i < m.pos.length; i += 3) b.expandByPoint(_h.set(m.pos[i]!, m.pos[i + 1]!, m.pos[i + 2]!));
+      this.spans.set(key, (h = { n: m.pos.length, b }));
+    }
+    return h.b;
+  }
+
+  /**
+   * The lowest and highest point of all that is modelled so far into the cell
+   * a prop at (x, y, z) goes in (y by default the ground's height there), or
+   * null when that cell holds nothing yet. A cell is drawn, and casts, by its
+   * box: a builder can ask whether what it is about to add would make it much
+   * taller, and put it elsewhere (props/guards.ts).
+   */
+  heights(x: number, z: number, y?: number): readonly [number, number] | null {
+    const b = this.bounds(x, z, y);
+    return b ? [b.min.y, b.max.y] : null;
+  }
+  private spans = new Map<string, { n: number; b: THREE.Box3 }>();
 
   /** Is a spot in the rock (the mines), to be kept in cells of its own? */
   private rockAt(x: number, y: number, z: number, top: number): boolean {
@@ -172,12 +270,15 @@ export class Dresser {
    * Register an instanced kind (a plant, a rock). `sway`: 'leaf' | 'stiff' | 'none'.
    * Each kind is one draw per `cell` square it stands in: a sparse kind takes a
    * wide square, a dense near one a narrow square so it leaves by small pieces.
+   * A still one (no sway, casting, no distance) is modelled into the cells
+   * instead; with `far`, a still one with a distance is too, as content not
+   * drawn past it, named `source` in `?cost` (see `bakeStill`).
    */
-  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL): void {
+  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string } = {}): void {
     const m = new MeshBuilder();
     build(m);
     const mat = sway === 'leaf' ? this.leafMat : sway === 'stiff' ? this.stiffMat : this.propMat;
-    this.kinds.set(name, { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map() });
+    this.kinds.set(name, { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map(), far: o.far, source: o.source });
   }
 
   /**
@@ -311,10 +412,14 @@ export class Dresser {
    * boulder, a barrel cactus) is the props' own material: model it into the
    * props' cell like any prop instead of a batch of its own. The same
    * triangles, tinted as the batch tinted them, one draw fewer per kind per cell.
+   * One registered `far` that is not drawn past a distance (a guard's stone,
+   * props/guards.ts) goes in as content not drawn past it (`far`): a batch of
+   * 200 m was drawn whole, and cast whole, for any one stone in it in view.
    */
   private bakeStill(): void {
     for (const [, k] of this.kinds) {
-      if (k.mat !== this.propMat || !k.shadow || k.maxDist < 1e8) continue;
+      if (k.mat !== this.propMat || !k.shadow || (k.maxDist < 1e8 && !k.far)) continue;
+      const far = k.maxDist < 1e8 ? k.maxDist : 0;
       const pos = k.geo.attributes.position!.array;
       const col = k.geo.attributes.color!.array;
       const idx = k.geo.index!.array;
@@ -323,7 +428,8 @@ export class Dresser {
         const rock = key.endsWith(',r');
         for (let i = 0; i < cell.m.length / 16; i++) {
           _m.fromArray(cell.m, i * 16);
-          const ck = cellKey(_m.elements[12], _m.elements[14], rock, CELL, _m.elements[13]);
+          let ck = cellKey(_m.elements[12], _m.elements[14], rock, CELL, _m.elements[13]);
+          if (far && k.source && COST_APART) ck = `${k.source}|${ck}`;
           let m = this.cells.get(ck);
           if (!m) this.cells.set(ck, (m = new MeshBuilder()));
           const base = m.count;
@@ -332,7 +438,8 @@ export class Dresser {
             m.pos.push(_h.x, _h.y, _h.z);
             m.col.push(col[v * 4]! * cell.c[i * 3]!, col[v * 4 + 1]! * cell.c[i * 3 + 1]!, col[v * 4 + 2]! * cell.c[i * 3 + 2]!, col[v * 4 + 3]!);
           }
-          for (let j = 0; j < idx.length; j++) m.idx.push(idx[j]! + base);
+          const into = far ? this.band(ck, far) : m.idx;
+          for (let j = 0; j < idx.length; j++) into.push(idx[j]! + base);
         }
       }
       k.cells.clear();
@@ -357,18 +464,39 @@ export class Dresser {
     const blocks = this.blocks;
     for (const [key, m] of this.cells) {
       if (m.count === 0) continue;
+      // what is not drawn far goes last, the band that reaches furthest first (blocks-logic.ts `Reach`)
+      const bands: BoxBand[] = [];
+      const base = m.idx.length;
+      const tails = this.tails.get(key);
+      if (tails)
+        for (const far of [...tails.keys()].sort((a, b) => b - a)) {
+          const box = new THREE.Box3();
+          for (const i of tails.get(far)!) {
+            m.idx.push(i);
+            box.expandByPoint(_h.set(m.pos[i * 3]!, m.pos[i * 3 + 1]!, m.pos[i * 3 + 2]!));
+          }
+          bands.push({ far, end: m.idx.length, box });
+        }
+      const box = new THREE.Box3();
+      for (let i = 0; i < base; i++) box.expandByPoint(_h.set(m.pos[m.idx[i]! * 3]!, m.pos[m.idx[i]! * 3 + 1]!, m.pos[m.idx[i]! * 3 + 2]!));
+      const reach = { base, bands, box, sphere: box.getBoundingSphere(new THREE.Sphere()) };
       const mesh = new THREE.Mesh(m.geometry(), this.propMat);
       const rock = key.endsWith(',r');
-      mesh.userData.cost = 'props';
+      const source = key.includes('|') ? key.slice(0, key.indexOf('|')) : null;
+      mesh.userData.cost = source ?? 'props';
       castsStatic(mesh, mesh.geometry.boundingSphere!);
       if (rock) castsFarOnly(mesh);
-      const p = rock ? null : piece(mesh, mesh.geometry.boundingBox!);
-      if (p) blocks.add('cell', p);
+      const p = rock ? null : piece(mesh, mesh.geometry.boundingBox!, reach);
+      // a cell of nothing but what is not drawn far (stones on a bare butte top) is a far block of
+      // its own kind: in with the rest, it would make a lone cell's block one to draw whole
+      if (p) blocks.add(source ? `cell:${source}` : base ? 'cell' : 'cell far', p);
       this.watch(mesh, p, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, Infinity, rock);
       this.group.add(mesh);
       tris += m.idx.length / 3;
     }
     this.cells.clear();
+    this.tails.clear();
+    this.spans.clear();
     for (const [name, m] of this.moving) {
       if (m.count === 0) continue;
       const mesh = new THREE.Mesh(m.geometry(), this.propMat);
@@ -402,10 +530,14 @@ export class Dresser {
     // far blocks: a block of cells, or of one kind's batches, drawn as one when all of it is far
     const casts = (o: THREE.Object3D) => castsStatic(o, (o as THREE.InstancedMesh).boundingSphere ?? (o as THREE.Mesh).geometry.boundingSphere!);
     for (const whole of blocks.build((group) =>
-      group === 'cell' ? { type: 'mesh', made: casts } : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined },
+      group === 'cell' || group === 'cell far'
+        ? { type: 'mesh', made: casts }
+        : group.startsWith('cell:')
+          ? { type: 'mesh', made: (o) => (casts(o), (o.userData.source = group.slice(5))) }
+          : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined },
     )) {
       const geo = (whole as THREE.Mesh).geometry;
-      whole.userData.cost = 'props';
+      whole.userData.cost = whole.userData.source ?? 'props';
       for (const [name, k] of this.kinds) if (k.geo === geo) whole.userData.cost = `kind:${name}`;
       this.group.add(whole);
     }

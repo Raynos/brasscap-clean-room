@@ -8,7 +8,8 @@
 // of them past 150 m. Nothing about the picture changes; only how many calls
 // it takes. (A third size, 600 m blocks past 350 m, saved few draws and drew
 // far more triangles, since a whole block is drawn even where most of it is
-// off screen: it was taken out.)
+// off screen: it was taken out.) What a builder says is not drawn far
+// (`Reach`) leaves a piece, or a whole, by its own distance.
 
 import { storey } from './cull-logic';
 
@@ -31,6 +32,43 @@ export interface PieceWant {
   want: boolean;
   /** Seen by the camera (layer 0); false still casts (a mesa top from the mines). */
   sees: boolean;
+}
+
+/**
+ * A far level for what a piece holds (dress.ts `far`): small things, a guard's
+ * rail or a line of stones, that need not be drawn past some distance. A piece
+ * (and a whole made of such pieces) keeps them at the end of its triangles:
+ * first the `base`, then bands, the one that reaches furthest first, each
+ * ending `end` indices in. A band is drawn while it is within its `far` of the
+ * camera and in the view of the pass that draws it (blocks.ts); the base is
+ * drawn as it would be without them. What is not drawn costs nothing.
+ */
+export interface Band {
+  far: number;
+  end: number;
+}
+export interface Reach<B extends Band = Band> {
+  base: number;
+  bands: readonly B[];
+}
+
+/**
+ * The one range of its indices (from, to) a piece or whole with `reach` draws,
+ * given whether its base is wanted and which bands are: from the first wanted
+ * to the end of the last (a band between two wanted ones comes along).
+ */
+export function drawnRange<B extends Band>(reach: Reach<B>, base: boolean, wanted: (b: B) => boolean): [number, number] {
+  let lo = base ? 0 : Infinity;
+  let hi = base ? reach.base : 0;
+  let from = reach.base;
+  for (const b of reach.bands) {
+    if (wanted(b)) {
+      if (lo === Infinity) lo = from;
+      hi = b.end;
+    }
+    from = b.end;
+  }
+  return lo === Infinity ? [0, 0] : [lo, hi];
 }
 
 /**

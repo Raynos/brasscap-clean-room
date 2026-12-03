@@ -8,9 +8,9 @@
 import * as THREE from 'three';
 import { MeshBuilder, mixCol, rgb, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
-import { cellKey, storey } from '../cull-logic';
+import { storey } from '../cull-logic';
 import { GROUPS_RAIL } from '../../physics/physics';
-import { CELL, type Dresser } from '../dress';
+import type { Dresser } from '../dress';
 import { RAILS, type RailKind, type RailSegment } from '../rails-data';
 import { HAND_RAILS } from '../rails-hand';
 import { guardBox } from '../rails-logic';
@@ -68,12 +68,19 @@ const ROCK_TAN = rgb(0xb07d5c);
 const DUST_FLOOR = rgb(0xc59a88);
 
 /**
- * The instanced stone of a rim that stands alone, and how far off it is still
- * drawn: a stone under a metre is two pixels at 300 m, so past that the line
- * costs nothing at all.
+ * How far off a guard's body is still drawn (dress.ts `far`): a stone under a
+ * metre is two pixels at 300 m, and a rail's members less than one, so past
+ * that from the camera its cell, or the far block it is in, leaves it out and
+ * it costs nothing at all. (At 200 m the rails along the far rims seen from
+ * High Rim went from the picture: kept to 300.)
+ */
+const FAR = 300;
+/**
+ * The stone of a rim that stands alone, put as instances of one block. The
+ * dresser models the instances into the cell each stands in, as content not
+ * drawn past FAR (dress.ts `bakeStill`).
  */
 const STONE = 'guard_stone';
-const STONE_FAR = 300;
 /** A guard this far (m) above or below everything else in its cell stands alone. */
 const ALONE = 12;
 
@@ -423,34 +430,18 @@ const NOWHERE = new MeshBuilder();
  * built into the cell of the canyon floor under it makes that box a hundred
  * metres taller, and the floor's whole cell is then drawn from wherever the
  * butte's top is in view: at Perdition that was 60 000 triangles a frame for
- * 600 of stone. Such a line is instanced instead (STONE), in batches of its
- * own that leave at STONE_FAR.
+ * 600 of stone. Such a line is put as instances of one stone (STONE), whose
+ * plainer look it keeps. (The dresser now keeps what is not drawn far out of
+ * the reckoning of what a cell's box makes it draw, so the canyon cell no
+ * longer pays for it: blocks.ts `banded`.)
  *
  * Returned is how far (m) a guard at `p` reaches past what the cell holds
- * that a prop at height `as` over the same spot is built into.
- *
- * The dresser has no way to ask what a cell holds, so this reads its cells
- * as they stand when the guards are built, which is last (world.ts).
+ * that a prop at height `as` over the same spot is built into. Asked of the
+ * cells as they stand before any guard is built, which is last (world.ts).
  */
-function standsApart(d: Dresser): (p: V3, as?: number) => number {
-  const dd = d as unknown as { cells?: Map<string, MeshBuilder>; rockAt?: (x: number, y: number, z: number, top: number) => boolean };
-  const cells = dd.cells;
-  if (!cells || !dd.rockAt) return () => 0;
-  const span = new Map<string, [number, number]>();
-  for (const [k, m] of cells) {
-    let lo = Infinity;
-    let hi = -Infinity;
-    for (let i = 1; i < m.pos.length; i += 3) {
-      const y = m.pos[i]!;
-      if (y < lo) lo = y;
-      if (y > hi) hi = y;
-    }
-    span.set(k, [lo, hi]);
-  }
-  return (p, as = p[1]) => {
-    const sp = span.get(cellKey(p[0], p[2], dd.rockAt!(p[0], as, p[2], d.ground.heightAt(p[0], p[2])), CELL, as));
-    return sp ? Math.max(sp[0] - (p[1] - 0.5), p[1] + 1.2 - sp[1], 0) : Infinity;
-  };
+function apart(d: Dresser, p: V3, as = p[1]): number {
+  const sp = d.heights(p[0], p[2], as);
+  return sp ? Math.max(sp[0] - (p[1] - 0.5), p[1] + 1.2 - sp[1], 0) : Infinity;
 }
 
 /** The heights just either side of where the dresser's storeys part (cull-logic.ts `storey`). */
@@ -475,60 +466,71 @@ export function dressGuards(d: Dresser, segs: readonly RailSegment[], leave: Rea
     }
   });
   const kinds = drawnKinds(d, segs, nodes);
-  const apart = standsApart(d);
-  segs.forEach((s, i) => {
-    if (leave.has(s.id)) return;
-    const dx = s.b[0] - s.a[0];
-    const dz = s.b[2] - s.a[2];
-    const run = Math.hypot(dx, dz);
-    if (run < 0.05) return;
+  // where each stands, and which stand alone, all asked of the cells before any guard is in them
+  const where = segs.map((s, i) => {
     const mid: V3 = [(s.a[0] + s.b[0]) / 2, (s.a[1] + s.b[1]) / 2, (s.a[2] + s.b[2]) / 2];
-    const far = apart(mid);
+    if (leave.has(s.id) || Math.hypot(s.b[0] - s.a[0], s.b[2] - s.a[2]) < 0.05) return { mid, alone: false };
+    const far = apart(d, mid);
     const alone = kinds[i] === 'rocks' && far > ALONE;
     // timber that stands apart from its cell is built into the storey over or under it, if that is where its neighbours are
     if (!alone && far > ALONE) {
       let best = far;
       let as = mid[1];
       for (const y of PARTS) {
-        const k = Math.abs(y - mid[1]) < 40 ? apart(mid, y) : Infinity;
+        const k = Math.abs(y - mid[1]) < 40 ? apart(d, mid, y) : Infinity;
         if (k < best - 6) (best = k), (as = y);
       }
       mid[1] = as;
     }
-    const m = alone ? NOWHERE : d.at(mid[0], mid[2], 0, mid[1]);
-    const na = nodes.get(key(s.a))!;
-    const nb = nodes.get(key(s.b))!;
-    // where rock meets timber at an end, each builds its own: the stone and the post stand together
-    const stone = kinds[i] === 'rocks';
-    const first = (l: number[]): number => l.find((j) => (kinds[j] === 'rocks') === stone)!;
-    const c: Ctx = {
-      d,
-      m,
-      s,
-      A: [s.a[0] - mid[0], s.a[1] - mid[1], s.a[2] - mid[2]],
-      B: [s.b[0] - mid[0], s.b[1] - mid[1], s.b[2] - mid[2]],
-      run,
-      ux: dx / run,
-      uz: dz / run,
-      nx: dz / run,
-      nz: -dx / run,
-      ownA: first(na) === i,
-      ownB: first(nb) === i,
-      endA: na.length === 1,
-      endB: nb.length === 1,
-      rng: new Rng(i * 7919 + 101),
-      wood: WOOD_OF[s.place] ?? WOOD_ELSE,
-      mid,
-      alone,
-    };
-    const kind = kinds[i]!;
-    if (kind === 'rocks') rockLine(c);
-    else if (kind === 'rail') (poles(s) ? poleBody : railBody)(c);
-    else if (kind === 'rope') ropeBody(c);
-    else if (s.place === 'lazy_k') ranchFence(c);
-    else boardFence(c);
-    if (!alone) m.pop();
+    return { mid, alone };
   });
+  segs.forEach((s, i) => {
+    if (leave.has(s.id) || Math.hypot(s.b[0] - s.a[0], s.b[2] - s.a[2]) < 0.05) return;
+    const { mid, alone } = where[i]!;
+    // none of it is drawn far off: rails and stones a hand wide are a pixel or two there
+    d.far(FAR, () => build(d, segs, i, mid, alone, kinds, nodes), 'guards');
+  });
+}
+
+/** Model one guard's body: `mid` is where its cell is asked for (dressGuards). */
+function build(d: Dresser, segs: readonly RailSegment[], i: number, mid: V3, alone: boolean, kinds: readonly RailKind[], nodes: ReadonlyMap<string, number[]>): void {
+  const s = segs[i]!;
+  const dx = s.b[0] - s.a[0];
+  const dz = s.b[2] - s.a[2];
+  const run = Math.hypot(dx, dz);
+  const m = alone ? NOWHERE : d.at(mid[0], mid[2], 0, mid[1]);
+  const na = nodes.get(key(s.a))!;
+  const nb = nodes.get(key(s.b))!;
+  // where rock meets timber at an end, each builds its own: the stone and the post stand together
+  const stone = kinds[i] === 'rocks';
+  const first = (l: number[]): number => l.find((j) => (kinds[j] === 'rocks') === stone)!;
+  const c: Ctx = {
+    d,
+    m,
+    s,
+    A: [s.a[0] - mid[0], s.a[1] - mid[1], s.a[2] - mid[2]],
+    B: [s.b[0] - mid[0], s.b[1] - mid[1], s.b[2] - mid[2]],
+    run,
+    ux: dx / run,
+    uz: dz / run,
+    nx: dz / run,
+    nz: -dx / run,
+    ownA: first(na) === i,
+    ownB: first(nb) === i,
+    endA: na.length === 1,
+    endB: nb.length === 1,
+    rng: new Rng(i * 7919 + 101),
+    wood: WOOD_OF[s.place] ?? WOOD_ELSE,
+    mid,
+    alone,
+  };
+  const kind = kinds[i]!;
+  if (kind === 'rocks') rockLine(c);
+  else if (kind === 'rail') (poles(s) ? poleBody : railBody)(c);
+  else if (kind === 'rope') ropeBody(c);
+  else if (s.place === 'lazy_k') ranchFence(c);
+  else boardFence(c);
+  if (!alone) m.pop();
 }
 
 /**
@@ -546,7 +548,7 @@ export function buildGuards(d: Dresser): void {
   }
   // ?natoff=guards leaves them bare, as scatter.ts leaves a layer unsown: the before picture, and what they cost
   if (typeof location !== 'undefined' && (new URLSearchParams(location.search).get('natoff') ?? '').split(',').includes('guards')) return;
-  // a far stone for the rims that stand alone (see `standsApart`): one block, long the way its line runs
+  // a far stone for the rims that stand alone (see `apart`): one block, long the way its line runs
   d.kind(
     STONE,
     (m) => {
@@ -556,8 +558,9 @@ export function buildGuards(d: Dresser): void {
     },
     'none',
     true,
-    STONE_FAR,
+    FAR,
     200,
+    { far: true, source: 'guards' },
   );
   dressGuards(d, [...RAILS, ...HAND_RAILS], LEFT_BARE);
 }

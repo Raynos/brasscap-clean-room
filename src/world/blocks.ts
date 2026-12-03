@@ -7,18 +7,33 @@
 // it, so the triangles are on the GPU once. Instanced scatter gets a second
 // instanced batch per block holding the same instances (16 + 3 floats each).
 import * as THREE from 'three';
-import { blockKey, LEVELS, settle, type PieceWant } from './blocks-logic';
+import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
+import { blockKey, drawnRange, LEVELS, settle, type Band, type PieceWant, type Reach } from './blocks-logic';
+
+/** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
+export interface BoxBand extends Band {
+  box: THREE.Box3;
+}
+
+/** What of a mesh is not drawn far, with the bounds of the rest of it (its base). */
+export interface BoxReach extends Reach<BoxBand> {
+  box: THREE.Box3;
+  sphere: THREE.Sphere;
+}
 
 /** One piece of the static world and what its own cull wants of it this frame. */
 export interface Piece extends PieceWant {
   o: THREE.Object3D;
   /** World bound. */
   box: THREE.Box3;
+  /** What of a mesh piece is not drawn far (blocks-logic.ts), in counts of its own indices. */
+  reach?: BoxReach;
 }
 
 /** A piece standing on its own (no cull of its own: always drawn, always seen). */
-export function piece(o: THREE.Object3D, box: THREE.Box3): Piece {
-  return { o, box: box.clone(), want: true, sees: true };
+export function piece(o: THREE.Object3D, box: THREE.Box3, reach?: BoxReach): Piece {
+  if (!reach || !reach.bands.length) return { o, box: box.clone(), want: true, sees: true };
+  return { o, box: box.clone(), want: true, sees: true, reach };
 }
 
 /**
@@ -111,6 +126,88 @@ function rangeGeometry(whole: THREE.BufferGeometry, start: number, count: number
   return g;
 }
 
+/**
+ * A whole of pieces of which some hold content that is not drawn far (`Reach`): an index of its
+ * own into the merged buffers, every piece's base first, then each band of every piece, the
+ * furthest reaching first, so one draw range takes in what is near enough. Only the indices are
+ * new; the vertices are the merged ones.
+ */
+function bandedGeometry(whole: THREE.BufferGeometry, pieces: Piece[], range: (p: Piece) => [number, number], box: THREE.Box3): { g: THREE.BufferGeometry; reach: BoxReach } {
+  const src = whole.index!.array;
+  const fars = [...new Set(pieces.flatMap((p) => (p.reach?.bands ?? []).map((b) => b.far)))].sort((a, b) => b - a);
+  let n = 0;
+  for (const p of pieces) n += range(p)[1];
+  const out = new (src.constructor as new (n: number) => THREE.TypedArray)(n);
+  let at = 0;
+  const copy = (from: number, to: number) => {
+    for (let i = from; i < to; i++) out[at++] = src[i]!;
+  };
+  const baseBox = new THREE.Box3();
+  for (const p of pieces) {
+    const [start, count] = range(p);
+    copy(start, start + (p.reach ? p.reach.base : count));
+    baseBox.union(p.reach ? p.reach.box : p.box);
+  }
+  const base = at;
+  const bands: BoxBand[] = [];
+  for (const far of fars) {
+    const bb = new THREE.Box3();
+    for (const p of pieces) {
+      if (!p.reach) continue;
+      const start = range(p)[0];
+      let from = p.reach.base;
+      for (const b of p.reach.bands) {
+        if (b.far === far) copy(start + from, start + b.end), bb.union(b.box);
+        from = b.end;
+      }
+    }
+    bands.push({ far, end: at, box: bb });
+  }
+  const g = new THREE.BufferGeometry();
+  for (const k of Object.keys(whole.attributes)) g.setAttribute(k, whole.attributes[k]!);
+  g.setIndex(new THREE.BufferAttribute(out, 1));
+  g.setDrawRange(0, at);
+  g.boundingBox = box.clone();
+  g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+  return { g, reach: { base, bands, box: baseBox, sphere: baseBox.getBoundingSphere(new THREE.Sphere()) } };
+}
+
+const _fr = new THREE.Frustum();
+const _vp = new THREE.Matrix4();
+
+/**
+ * Draw only as much of a mesh's range as each pass needs (blocks-logic.ts `Reach`): a band goes
+ * once it is further than its `far` from the camera of the picture (`eye`, where the cull last
+ * stood), or out of the view of the camera drawing it. So a rail at the edge of a cell is not
+ * drawn into the near shadow map because some other part of the cell is in it, nor on screen
+ * because the cell's other end is. The base is drawn as the renderer would draw the mesh without
+ * the bands (its own sphere in the view; for a big one in the near shadow map, its box: see
+ * render/shadows.ts `pickNear`), so what they add never makes the rest drawn where it was not.
+ * The sun's map of the whole zone, drawn once, takes everything: it keeps every shadow for
+ * wherever the camera goes after.
+ */
+function banded(o: THREE.Object3D, reach: BoxReach, eye: THREE.Vector3): void {
+  let geo: THREE.BufferGeometry | null = null;
+  let start = 0;
+  o.onBeforeRender = (_r, _s, camera, geometry) => {
+    const g = geometry as THREE.BufferGeometry;
+    // where its range starts (a piece's is set where the merge put it, after this was given it)
+    if (g !== geo) (geo = g), (start = g.drawRange.start);
+    const l = camera.layers;
+    const near = !l.isEnabled(0) && l.isEnabled(LAYER_SHADOW_NEAR);
+    const zone = !l.isEnabled(0) && !near && l.isEnabled(LAYER_SHADOW_FAR);
+    let r: [number, number];
+    if (zone) r = [0, reach.bands.length ? reach.bands[reach.bands.length - 1]!.end : reach.base];
+    else {
+      _fr.setFromProjectionMatrix(_vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
+      const base = reach.base > 0 && (near && reach.sphere.radius >= 30 ? boxInView(_fr, reach.box) > 0 : _fr.intersectsSphere(reach.sphere));
+      r = drawnRange(reach, base, (b) => b.box.distanceToPoint(eye) <= b.far && boxInView(_fr, b.box) > 0);
+    }
+    g.drawRange.start = start + r[0];
+    g.drawRange.count = r[1] - r[0];
+  };
+}
+
 /** A block: drawn whole when all far, else by its smaller blocks (`kids`) or, smallest, its pieces. */
 interface Node {
   box: THREE.Box3;
@@ -118,6 +215,7 @@ interface Node {
   pieces: Piece[];
   whole: THREE.Object3D | null;
   kids: Node[];
+
 }
 
 /** How a group's pieces are made whole: merged meshes of one material, or one geometry's instanced batches. */
@@ -139,7 +237,9 @@ function bucket(pieces: Piece[], size: number, storeys: boolean): Piece[][] {
   const out = new Map<string, Piece[]>();
   const c = new THREE.Vector3();
   for (const p of pieces) {
-    p.box.getCenter(c);
+    // by what it holds that is drawn from everywhere: what is not drawn far (a stone on a butte's top
+    // in the cell of the canyon floor under it) does not take a piece into another block or storey
+    (p.reach && p.reach.base ? p.reach.box : p.box).getCenter(c);
     const k = blockKey(c.x, c.z, size, storeys ? c.y : undefined);
     let l = out.get(k);
     if (!l) out.set(k, (l = []));
@@ -202,6 +302,7 @@ export class Blocks {
     };
     for (const [group, all] of this.open) {
       const mk = how(group);
+      for (const p of all) if (p.reach) banded(p.o, p.reach, this.cam);
       for (const top of bucket(all, LEVELS[0]!.size, this.storeys)) {
         const order: Piece[] = [];
         const root = nest(top, 0, order);
@@ -217,6 +318,12 @@ export class Blocks {
           meshes.forEach((m, i) => (m.geometry = merged.parts[i]!));
           const at = new Map(order.map((p, i) => [p, i]));
           whole = (n) => {
+            if (n.pieces.some((p) => p.reach)) {
+              const b = bandedGeometry(merged.whole, n.pieces, (p) => merged.ranges[at.get(p)!]!, n.box);
+              const o = new THREE.Mesh(b.g, mat);
+              banded(o, b.reach, this.cam);
+              return o;
+            }
             const first = merged.ranges[at.get(n.pieces[0]!)!]!;
             const last = merged.ranges[at.get(n.pieces[n.pieces.length - 1]!)!]!;
             return new THREE.Mesh(rangeGeometry(merged.whole, first[0], last[0] + last[1] - first[0], n.box), mat);
@@ -248,7 +355,7 @@ export class Blocks {
   }
 
   /** Where the camera stood at the last update. */
-  private cam = new THREE.Vector3();
+  private readonly cam = new THREE.Vector3();
 
   private visit(n: Node, cam: THREE.Vector3, fr: THREE.Frustum | null): void {
     let s = n.whole ? settle(n.box.distanceToPoint(cam), n.near, n.pieces) : 'inside';
