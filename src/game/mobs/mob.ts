@@ -356,7 +356,7 @@ export class Mob implements MobView {
     this.from.copy(this.pos);
     if (a.kind === 'shot') {
       // a wink of light off the barrel: the tell
-      this.host.vfx.burst(this.body.muzzle(_a), { n: 1, speed: [0, 0], life: [0.16, 0.2], size: [0.5, 0.6], color: [5, 4.4, 3.2], add: true });
+      this.host.vfx.glint(this.body.muzzle(_a), 0.3, 0.18, [4, 3.5, 2.5]);
     } else if (a.kind === 'aoe') {
       const c = a.at === 'self' ? this.pos : this.to;
       if (a.at === 'self') this.to.copy(this.pos);
@@ -988,7 +988,7 @@ export class Mob implements MobView {
     if (this.winkT <= 0) {
       this.winkT = 0.11;
       const k = 0.5 + u * 1.5;
-      host.vfx.burst(this.body.muzzle(_a), { n: 1, speed: [0, 0], life: [0.14, 0.18], size: [k, k * 1.15], color: [6, 3.2 + u * 1.5, 1.6], add: true });
+      host.vfx.glint(this.body.muzzle(_a), k * 0.5, 0.16, [5, 2.7 + u * 1.3, 1.3]);
     }
     if (this.locked || t < a.windup - sight) return;
     this.locked = true;

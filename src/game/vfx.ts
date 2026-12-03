@@ -299,6 +299,8 @@ export interface StarOpts {
   core?: number;
   /** Added light (a flash) rather than a solid cut-out. */
   add?: boolean;
+  /** A fixed turn and cut (0..1) in place of a random one: a glint that keeps its shape from wink to wink. */
+  seed?: number;
 }
 
 const MAX_STARS = 24;
@@ -469,7 +471,7 @@ export class Vfx {
     s.core = o.core ?? 0;
     s.c0 = o.c0;
     s.c1 = o.c1;
-    s.seed = Math.random();
+    s.seed = o.seed ?? Math.random();
     s.add = !!o.add;
   }
 
@@ -490,6 +492,11 @@ export class Vfx {
       c0: taken ? [1.5, 0.3, 0.16] : [1.6, 1.12, 0.4],
       c1: taken ? [1.7, 0.72, 0.5] : [1.6, 0.66, 0.14],
     });
+  }
+
+  /** A glint off a barrel or a scope: a four-point star of light, the tell before a shot. `size` is its reach in metres. */
+  glint(at: THREE.Vector3, size: number, life: number, color: Rgb): void {
+    this.star(at, { n: 4, r: size, w: size * 0.12, life, hole: 0, core: 0.2, c0: color, c1: [color[0] + 1, color[1] + 1, color[2] + 1], add: true, seed: 0.03 });
   }
 
   /** Metal on metal, lead on tin plate. */
@@ -521,7 +528,9 @@ export class Vfx {
     this.star(at, { n: 5, r: k, w: k * 0.2, life: 0.042, hole: 0.12, dir, tongue: k * 1.9, core: 0.42, c0: [7, 3.4, 0.9], c1: [8, 6.4, 3.2], add: true });
     if (smoke) this.burst(at, { n: Math.round(4 * power), speed: [0.8, 3.2], dir, cone: 0.4, life: [0.5, 1.2], size: [0.16, 0.3], grow: 3.2, color: [0.8, 0.76, 0.72], alpha: 0.26, drag: 2.6, gravity: -0.5 });
     else this.burst(_b.copy(at).addScaledVector(dir, 0.5), { n: 2, speed: [2, 5], dir, cone: 0.3, life: [0.3, 0.7], size: [0.06, 0.1], grow: 3, color: [0.8, 0.76, 0.72], alpha: 0.16, drag: 3, gravity: -0.6 });
-    this.sparks(at, dir, Math.round(3 * power));
+    // (sparks from a barrel a hand from the eye are specks, not the lamps they would be at their size across the street)
+    const near = THREE.MathUtils.clamp(at.distanceTo(this.eye) / 6, 0.14, 1);
+    this.burst(at, { n: Math.round(3 * power), speed: [3, 11], dir, cone: 0.7, life: [0.12, 0.3], size: [0.035 * near, 0.07 * near], color: [9, 5.2, 1.6], add: true, gravity: 16, drag: 1.2 });
     lights.add(_v.copy(at), 0xffb45a, 9 * power, { ttl: 0.07, priority: 5, intensity: 2.2 });
   }
 
