@@ -2,6 +2,7 @@
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
+import { brasscapBacks } from '../props/backs';
 import { PAINT, WOOD, barrel, bench, building, campfire, crate, fence, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
 
 const E = Math.PI / 2; // facing east (+x)
@@ -270,5 +271,7 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   tentSolid(192, 90, 1.3);
   tentSolid(191, 95, 1.6);
   keep.push({ x: 192, z: 92, r: 8 });
+  // what stands behind the fronts: back doors, lean-tos, the saloon's outside stair, woodpiles, privies
+  brasscapBacks(d);
   void rng;
 }

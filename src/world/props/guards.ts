@@ -284,14 +284,15 @@ function rockLine(c: Ctx): void {
     const h = tier === 2 ? r.range(0.82, 1.14) : tier === 1 ? r.range(0.52, 0.8) : r.range(0.3, 0.48);
     const w = tier === 2 ? r.range(0.27, 0.34) : tier === 1 ? r.range(0.23, 0.31) : r.range(0.25, 0.34);
     const u = r.next();
-    const style = tier === 0 ? (u < 0.6 ? 'slab' : 'boulder') : u < 0.45 ? 'block' : 'boulder';
+    // low ones lie flat (a slab, a cobble), the rest are broken blocks and boulders; nothing pointed
+    const style = tier === 0 ? (u < 0.55 ? 'slab' : 'cobble') : u < 0.45 ? 'block' : 'boulder';
     const col = rockTone(c.mid[1] + y, r);
     const off = r.range(-0.07, 0.07);
     c.m.push();
     c.m.translate(p[0] + c.nx * off, y - Math.abs(slope) * half * 0.5, p[2] + c.nz * off);
     c.m.rotate(r.range(-0.1, 0.1), yaw + r.range(-0.22, 0.22), r.range(-0.14, 0.14));
     c.m.scale(w, 1, half);
-    rock(c.m, r, 1, h, 1, col, { style, sink: tier === 0 ? 0.5 : 0.34, cheap: style === 'boulder' && (tier === 0 || u > 0.8), seam: tier === 2 && u > 0.9 ? 0xdcb08a : undefined });
+    rock(c.m, r, 1, h, 1, col, { style, sink: tier === 0 ? 0.5 : 0.34, cheap: style === 'slab', seam: tier === 2 && u > 0.9 ? 0xdcb08a : undefined });
     c.m.pop();
     // a loose stone or two at its foot, where the mesa's ground is there to lie on
     if (r.chance(0.4)) {
