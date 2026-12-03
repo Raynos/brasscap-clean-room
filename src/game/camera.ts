@@ -14,6 +14,29 @@ const _tp = new THREE.Vector3();
 const _fp = new THREE.Vector3();
 const _back = new THREE.Vector3();
 const _look = new THREE.Vector3();
+const _arm = new THREE.Vector3();
+const _UP = new THREE.Vector3(0, 1, 0);
+
+/** The lens's sphere: wider than the near plane's corners, so a wall it touches is never cut open. */
+const ARM_R = 0.24;
+/** Kept between the sphere and what it touched. */
+const ARM_SKIN = 0.03;
+/** The arm starts in the middle of the drifter's capsule (player.ts: RADIUS + HALF), which is always clear. */
+const ARM_FROM = 0.86;
+/** A straight arm shorter than this tries craning up over the hat. */
+const CRANE_AT = 1.6;
+/** Crane angles tried, radians up from the straight arm. */
+const CRANES = [0.45, 0.8, 1.15];
+
+/** The arm's direction: straight back from the look (`dir`), raised `a` radians toward the sky on the same heading. */
+export function craneArm(out: THREE.Vector3, dir: THREE.Vector3, a: number): THREE.Vector3 {
+  const hx = -dir.x;
+  const hz = -dir.z;
+  const hl = Math.hypot(hx, hz) || 1;
+  const el = Math.min(1.35, Math.asin(THREE.MathUtils.clamp(-dir.y, -1, 1)) + a);
+  const c = Math.cos(el);
+  return out.set((hx / hl) * c, Math.sin(el), (hz / hl) * c);
+}
 
 export class CameraRig {
   /** Heading: forward = (sin yaw, ., cos yaw). Turning right lowers yaw. */
@@ -37,6 +60,8 @@ export class CameraRig {
   pivotAdd = 0;
   private pivotUpNow = 0;
   private curBoom = 4.3;
+  /** How far the arm is craned up over the hat (radians, eased): a wall close behind. */
+  crane = 0;
   /** How far behind the drifter the camera actually is right now (walls shorten it). */
   get boomNow(): number {
     return this.curBoom;
@@ -175,24 +200,49 @@ export class CameraRig {
 
     const h = player.human.root.scale.y;
     const portrait = cam.aspect < 1;
-    // ---- third person boom
+    // ---- third person boom: a spring arm. Every leg from the drifter's chest to the lens is
+    // swept with the lens's own sphere, so the eye is never inside or behind anything solid.
     const shoulder = portrait ? 0.2 : 0.42;
     this.pivotUpNow += (this.pivotUp + this.pivotAdd - this.pivotUpNow) * (1 - Math.exp(-dt * 4));
-    _pivot.set(player.pos.x, player.pos.y + 1.5 * h + this.dip * 0.5 + this.pivotUpNow, player.pos.z);
+    const head = 1.5 * h + this.dip * 0.5;
+    // up from the middle of the capsule (always clear) to the head: a beam or a low roof stops it
+    _arm.set(player.pos.x, player.pos.y + ARM_FROM, player.pos.z);
+    const rise = Math.max(0, head - ARM_FROM);
+    const upFree = rise > 0 ? this.physics.sphereCast(_arm, _UP, ARM_R, rise, QUERY_SOLID) : 0;
+    // (a lifted look point, as over the locomotive's cab, is placed, not swept)
+    _pivot.set(player.pos.x, player.pos.y + ARM_FROM + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow, player.pos.z);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
     const want = (this.boom + this.boomAdd) * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25);
+    // over the shoulder, then a hand up: each only as far as there is room
+    const side = this.physics.sphereCast(_pivot, _right, ARM_R, shoulder, QUERY_SOLID);
+    _tp.copy(_pivot).addScaledVector(_right, Math.max(0, Math.min(shoulder, side - ARM_SKIN)));
+    const lift = this.physics.sphereCast(_tp, _UP, ARM_R, 0.22, QUERY_SOLID);
+    _tp.y += Math.max(0, Math.min(0.22, lift - ARM_SKIN));
+    // the arm back. Shut in by a wall, it cranes up over the hat rather than into it.
     _back.copy(_dir).multiplyScalar(-1);
-    _tp.copy(_pivot).addScaledVector(_right, shoulder).addScaledVector(_back, 0.001);
-    // keep the shoulder offset out of walls
-    const side = this.physics.sphereCast(_pivot, _right, 0.2, shoulder, QUERY_SOLID);
-    _tp.copy(_pivot).addScaledVector(_right, Math.max(0, Math.min(shoulder, side - 0.05)));
-    _tp.y += 0.22;
-    const free = this.physics.sphereCast(_tp, _back, 0.24, want, QUERY_SOLID);
-    const target = Math.max(0.35, Math.min(want, free - 0.02));
-    // snap in, ease out
-    if (target < this.curBoom) this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 30));
+    const straight = this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID);
+    let craneWant = 0;
+    if (straight < CRANE_AT) {
+      let best = Math.min(straight, want);
+      for (const a of CRANES) {
+        craneArm(_back, _dir, a);
+        const f = Math.min(want, this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID));
+        // a steeper arm must buy real room to be worth the climb
+        if (f > best + 0.35) {
+          best = f;
+          craneWant = a;
+        }
+      }
+    }
+    this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? 6 : 2.5)));
+    if (this.crane < 0.002) this.crane = 0;
+    craneArm(_back, _dir, this.crane);
+    const free = Math.max(0, this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID) - ARM_SKIN);
+    const target = Math.min(want, free);
+    // pull in quickly, ease back out slowly; never past what the sweep found clear
+    if (target < this.curBoom) this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 18));
     else this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 3.5));
-    if (this.curBoom > free) this.curBoom = Math.max(0.35, free);
+    if (this.curBoom > free) this.curBoom = free;
     _tp.addScaledVector(_back, this.curBoom);
 
     // ---- first person eyes
@@ -216,7 +266,8 @@ export class CameraRig {
       sr = (noise2(t, 13.1) - 0.5) * 0.08 * s;
     }
     const y2 = yaw + sy;
-    const p2 = pitch + sp;
+    // a craned arm looks down a little, to keep the drifter in the picture below it
+    const p2 = pitch + sp - this.crane * 0.4 * (1 - e);
     const c2 = Math.cos(p2);
     _look.set(cam.position.x + Math.sin(y2) * c2, cam.position.y + Math.sin(p2), cam.position.z + Math.cos(y2) * c2);
     cam.up.set(0, 1, 0);
