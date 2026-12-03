@@ -132,10 +132,9 @@ export const skyBackground = Fn(() => {
   const disc = smoothstep(0.99905, 0.99945, sd);
   col.addAssign(vec3(34, 20, 7).mul(disc));
   col.addAssign(vec3(5, 2.4, 0.7).mul(pow(max(sd, 0), 900)));
-  // Evening cloud in two decks, both drawn out along the wind toward the sun.
-  // The low deck is long torn bars with hard edges; the sun, almost level,
-  // lights the side of each bar that faces it and its thin fringe, and leaves
-  // the body mauve. The high deck is thin fibres that only catch colour.
+  // Evening cloud in two decks. The low deck is separate puffs with hard, torn edges, a little
+  // longer along the wind; the sun, almost level, lights the side of each puff that faces it and
+  // its thin fringe, and leaves the body mauve. The high deck is thin fibres that only catch colour.
   const s = normalize(air.sunDir.xz);
   const t = air.time.mul(0.0022);
   const deck = (lift: number, sx: number, sy: number, speed: number, off: number) => {
@@ -148,19 +147,19 @@ export const skyBackground = Fn(() => {
     const a = C(uv).r;
     const w = C(uv.mul(vec2(2.6, 3.4)).add(vec2(0.31, 0.17))).g;
     const f = C(uv.mul(vec2(7.3, 9.1)).add(vec2(0.11, 0.53))).r;
-    return a.mul(0.6).add(w.mul(0.28)).add(f.mul(0.12));
+    return a.mul(0.52).add(w.mul(0.28)).add(f.mul(0.2));
   };
-  const uv = deck(0.4, 0.15, 0.44, 1, 0);
+  const uv = deck(0.4, 0.42, 0.6, 1, 0);
   const den = field(uv);
-  const sunward = field(uv.add(vec2(0.02, 0.0))); // the same cloud a little nearer the sun
-  const th = dial('cloud', 0.6);
+  const sunward = field(uv.add(vec2(0.045, 0.0))); // the same cloud a little nearer the sun
+  const th = dial('cloud', 0.63);
   const cover = smoothstep(th, th + 0.045, den);
   const body = smoothstep(th + 0.03, th + 0.2, den);
-  const facing = smoothstep(-0.02, 0.03, den.sub(sunward));
+  const facing = smoothstep(-0.03, 0.05, den.sub(sunward));
   const glow = pow(max(sd, 0), 6);
   const litC = mix(vec3(0.95, 0.36, 0.38), vec3(1.6, 0.6, 0.24), pow(az, 1.5));
   const darkC = mix(vec3(0.2, 0.15, 0.34), vec3(0.6, 0.24, 0.3), pow(az, 1.2));
-  const light = clamp(facing.mul(0.7).add(float(1).sub(body).mul(0.3)), 0, 1);
+  const light = clamp(facing.mul(0.85).add(float(1).sub(body).mul(0.3)).sub(body.mul(0.2)), 0, 1);
   const cl = mix(darkC, litC, light).add(vec3(2.4, 1.1, 0.35).mul(glow).mul(float(1).sub(body)));
   // high fibres
   const hi = C(deck(0.22, 0.05, 0.2, 0.6, 0.4)).g.mul(0.7).add(C(deck(0.22, 0.13, 0.52, 0.8, 0.7)).g.mul(0.3));
