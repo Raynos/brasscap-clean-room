@@ -36,7 +36,7 @@ const GLASS_DIM: Col = [1.35, 0.76, 0.3];
 const GLASS_DARK = 0x2a3340;
 const IRON = 0x33302e;
 const TIN_ROOF = 0x7f8388;
-const SHINGLE = 0x5a4334;
+const SHINGLE = 0x775a41; // weathered cedar: darker and a roof in shade went black from above
 
 export interface BuildingSpec {
   w: number;
