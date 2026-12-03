@@ -146,7 +146,8 @@ export const skyBackground = Fn(() => {
   col.addAssign(vec3(1.2, 1.15, 1.4).mul(star).mul(tw).mul(smoothstep(0.3, 0.8, d.y)).mul(float(1).sub(az)).mul(0.9));
   // the sun
   const sd = dot(d, air.sunDir);
-  const disc = smoothstep(0.99905, 0.99945, sd);
+  // (a small hot disc: at 2.5 degrees across it was a pale plate in the haze, the targets paint a point)
+  const disc = smoothstep(0.99966, 0.9998, sd);
   col.addAssign(vec3(34, 20, 7).mul(disc));
   col.addAssign(vec3(5, 2.4, 0.7).mul(pow(max(sd, 0), 900)));
   // Evening cloud in two decks. The low deck is separate puffs with hard, torn edges, a little

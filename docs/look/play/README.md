@@ -159,7 +159,7 @@ nothing the desktop did not; its hit flash (29) is at 295 and 300.
 | 26 | A porch post hides Fitch's face in his talk | Logic | Fixed, 2f61bc5 |
 | 27 | The camera enters a boulder heap in a fight | Logic | Open |
 | 28 | A timber stack at the mine head has no collider | Logic | Open |
-| 29 | A blow turns the whole drifter white for a frame | Look | Open |
+| 29 | A blow turns the whole drifter white for a frame | Look | Fixed |
 
 - 25: walkers now give way to the drifter and the speaker as one
   (frames 081 to 092 of the desktop run: nobody crosses the shot).
@@ -172,7 +172,10 @@ nothing the desktop did not; its hit flash (29) is at 295 and 300.
 - 28: `solids.sh` also lists a 0.8 m timber stack at the Consolidated
   No. 1 mine head and some rock litter east of the drover camp. Left
   for the art lane, whose props they are.
-- 29: seen at frames 135, 149 and 170 of the first long run.
+- 29: seen at frames 135, 149 and 170 of the first long run. A blow
+  now lights the struck body from its edge inward: white-hot at the
+  silhouette, a faint lift across the middle, so the body keeps its
+  colours and shape (`src/base/mat.ts`).
 
 Played and right: the hand-in pays $10 and the drifter reaches level
 2 (frame 268); Fitch hands over the Navy revolver with his job (269

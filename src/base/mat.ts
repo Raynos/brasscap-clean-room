@@ -99,7 +99,10 @@ export function litNode(opts: any = {}): THREE.Material {
     const key = max(dot(normalWorld, handKey), 0);
     glow = glow.add(min(alb, vec3(1)).mul(vec3(1, 0.86, 0.7).mul(key).mul(0.55).add(air.skyCol.mul(0.25))).mul(max(skyVis, 0.35)));
   }
-  m.emissiveNode = mix(glow, u.uFlashCol, u.uFlash);
+  // A blow lights the struck body from its edge inward: white-hot at the silhouette, a warm lift
+  // across the middle. Flashed whole it was a white paper cut-out for a frame.
+  const edge = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 1.6);
+  m.emissiveNode = mix(glow, u.uFlashCol.mul(edge.mul(0.92).add(0.06)), u.uFlash);
   if (opts.wind) m.positionNode = windPos(u.uWind);
   m.side = opts.side ?? THREE.FrontSide;
   m.transparent = opts.transparent ?? false;
