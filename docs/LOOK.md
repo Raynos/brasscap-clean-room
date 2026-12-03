@@ -461,6 +461,13 @@ paintings' fine detail (2.85 against 3.60) at the same mean light
 | Sunlit sand too yellow | Sand and road a shade pale | A shade deeper |
 | Far plain bare | No scrub past 110 m | Scrub drawn in the shader |
 | Tan smudges on canyon wall | Small level ledges in sun | Left: true sunlight |
+| Timber one flat colour | No grain: one tone a face | Grain along each piece |
+| Masonry blank | Nothing inside a block | Cracks and patches |
+| Roofs pale, shakes huge | Shingle tone, yard-wide | A third darker, grained |
+| Phone edges stair-step | Samples averaged in light | Edge pass on the picture |
+| Flat sky over town | Thin deck overhead | Half again as much cloud |
+| Street bare of tracks | One faint pair of ruts | Deeper, a second pair |
+| Tufts glow in shadow | Grass cream, rock lilac | Dry straw, warmer rock |
 
 Measured after, frame against painting: west portal wall 112,55,66
 against 102,43,52 (was 84,38,52) and its dark slope 72,33,49 (was
@@ -479,11 +486,31 @@ slope, so the fault was the slope. It faces the low sun but stands in
 the far wall's shadow, and the rule that holds bounce back from a
 sunlit face was holding it back there too.
 
+How the grain is made: the mesh builder writes, for every vertex,
+which way its piece's grain runs and whether the piece is timber or
+masonry (the `grain` attribute, four signed bytes). A box or a loft
+much longer than it is wide is timber by its shape; the joinery
+helpers, which lay their own vertices, say it themselves; a roof says
+its shingles run down the slope. The prop material draws streaks and
+the dark lines of the grain along that axis, cracks and flat patches
+on masonry, and faint run marks on anything else upright. Only the
+desktop draws it. The same attribute tells the material which pieces
+are posts: a timber on the line from the lens to the drifter's chest
+is left out on a screen-door pattern (the camera lane's request; a
+ground cell is one draw and cannot fade a post).
+
+More wrong guesses: the tufts were tried as unshadowed wrap light
+three ways before a probe named them (the `bunch` kind, cream by its
+own colour, and its blades stand in the sun above a stake's thin
+shadow, which is true). The phone's stair-steps looked like a missing
+sample count; the count was 4 all along, and the average was taken in
+light, where a sunlit coat outweighs a shaded wall ten to one.
+
 Passed to the caves lane: the Mother Lode's shard, void, floor lines
 and pastel crystals, the Hollow's lanterns, the pump house wall and
-its pipes. Not done from round 7: grain on timber and joints in
-masonry and roofs (a lane has it), a lit face on the Needle, the
-cliff over Perdition, the phone's stair-step edges.
+its pipes. Not done from round 7: a lit face on the Needle (the sun
+does not reach it at this hour; the painting lit it anyway) and the
+cliff over Perdition.
 
 ## The manual's 92 techniques, on this room
 
