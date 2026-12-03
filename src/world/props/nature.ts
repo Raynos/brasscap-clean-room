@@ -1,24 +1,95 @@
-// What grows and what lies about: cactus, scrub, cottonwood, rock.
-// Every kind is modelled once and instanced by the Dresser.
-import { MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
+// What grows and what lies about: grass, scrub, cactus, trees, rock.
+//
+// Two ways to stand in the world. The many small things and whatever sways
+// (grass, stones, scrub, trees) are modelled once here as a kind and instanced
+// by the Dresser. The few big still things (cactus, rock, dead wood) are
+// modelled afresh from a seed for every one that stands, straight into the
+// cell's own mesh: no two match and none costs a draw (see scatter.ts).
+//
+// Style: faceted. Big flat planes, bevels at the shoulders, many small
+// secondary shapes; colour runs dark at the root to pale at the tip so a
+// shape reads without a texture. Greens stay dusty.
+import { MeshBuilder, mixCol, rgb, shade, type Col } from '../../chars/build';
 import { Rng, hash3 } from '../../core/noise';
 import type { Dresser } from '../dress';
 
-const CACTUS = 0x55733f;
-const CACTUS_D = 0x3f5a33;
-const SAGE = 0x8c9670;
-const SAGE_D = 0x6a7556;
-const GRASS = 0xc9a85a;
-const GRASS_D = 0xa6803e;
+type V3 = [number, number, number];
+type RGB = [number, number, number];
+
+const CACTUS = 0x5f7a45;
+const CACTUS_D = 0x3d5634;
+const CACTUS_L = 0x869766;
+const PEAR = 0x6d8650;
+const SAGE = 0x7f8c60;
+const SAGE_D = 0x3f4a34;
+const SAGE_L = 0xa6ad7c;
+const GRASS = 0xcdb064;
+const GRASS_D = 0x7d6238;
+const GRASS_L = 0xe9d691;
 const ROCK = 0x9b5a3a;
 const ROCK_D = 0x71402b;
 const BARK = 0x5a4232;
-const LEAF = 0x6f7f38;
-const LEAF_GOLD = 0xc49a2e;
+const BARK_J = 0x7b5c49;
+const BARK_C = 0xa3927b;
+const DEADWOOD = 0x8f8172;
+const BLEACHED = 0xab9c86;
+const JUNIPER = 0x4c5c36;
+const LEAF = 0x78844a;
+const LEAF_GOLD = 0xa88f4c;
+const MESQUITE = 0x74804f;
+const WILLOW = 0x8a9860;
 const BONE = 0xd9cdb4;
+const DUST = 0xc98f62;
 
-/** Knock a builder's recent vertices about so rocks don't look turned on a lathe. */
-function jitter(m: MeshBuilder, from: number, amt: number, seed: number): void {
+// ---------------------------------------------------------------- strata
+
+/**
+ * The beds of the canyon wall by height, as terrain.ts paints them (a copy:
+ * a rock that fell takes the colour of the bed it fell from).
+ */
+const BEDS: [number, number][] = [
+  [0, 0x33202b],
+  [14, 0x4d2a30],
+  [40, 0x62302f],
+  [60, 0x7c382c],
+  [92, 0x93402b],
+  [116, 0xa24a2e],
+  [119, 0xdcb08a],
+  [127, 0xd3a27a],
+  [130, 0xae4a2a],
+  [165, 0xb8552f],
+  [182, 0xc46236],
+  [200, 0xc96c3e],
+  [218, 0xd4875a],
+  [234, 0xcf7a4a],
+  [237, 0x6f2e22],
+  [251, 0x7c3524],
+  [254, 0xb5522e],
+  [300, 0xc4663a],
+  [334, 0xd99c70],
+  [366, 0xdfae86],
+  [370, 0x74321f],
+  [378, 0x80391f],
+  [382, 0xc05c36],
+  [436, 0xcc7748],
+  [440, 0x8a3823],
+  [470, 0xa8432a],
+  [512, 0x9a3d28],
+];
+const BED_RGB = BEDS.map(([, c]) => rgb(c));
+
+/** The colour of the wall's bed at a height (linear RGB). */
+export function bedColour(y: number): RGB {
+  let b = 0;
+  while (b < BEDS.length - 2 && BEDS[b + 1]![0] <= y) b++;
+  const t = Math.min(1, Math.max(0, (y - BEDS[b]![0]) / (BEDS[b + 1]![0] - BEDS[b]![0])));
+  return mixCol(BED_RGB[b]!, BED_RGB[b + 1]!, t);
+}
+
+// ---------------------------------------------------------------- shapes
+
+/** Knock a builder's recent vertices about so nothing looks turned on a lathe. */
+function jitter(m: MeshBuilder, from: number, amt: number, seed: number, ky = 0.7): void {
   for (let i = from; i < m.count; i++) {
     const x = m.pos[i * 3]!;
     const y = m.pos[i * 3 + 1]!;
@@ -28,219 +99,1004 @@ function jitter(m: MeshBuilder, from: number, amt: number, seed: number): void {
     const qy = Math.round(y * 50);
     const qz = Math.round(z * 50);
     m.pos[i * 3] = x + (hash3(qx + seed, qy, qz) - 0.5) * amt;
-    m.pos[i * 3 + 1] = y + (hash3(qx, qy + seed, qz) - 0.5) * amt * 0.7;
+    m.pos[i * 3 + 1] = y + (hash3(qx, qy + seed, qz) - 0.5) * amt * ky;
     m.pos[i * 3 + 2] = z + (hash3(qx, qy, qz + seed) - 0.5) * amt;
   }
 }
 
-function cactusArm(m: MeshBuilder, ang: number, y0: number, reach: number, rise: number, r: number): void {
-  const c = Math.cos(ang);
-  const s = Math.sin(ang);
-  m.rod([c * 0.2, y0, s * 0.2], [c * reach, y0 + 0.12, s * reach], r, r, 6, CACTUS_D, 0.05);
-  m.loft(
-    [
-      { p: [c * reach, y0 - 0.05, s * reach], rx: r * 1.02, rz: r * 1.02, col: CACTUS_D },
-      { p: [c * reach, y0 + rise * 0.5, s * reach], rx: r, rz: r, col: CACTUS },
-      { p: [c * reach, y0 + rise, s * reach], rx: r * 0.9, rz: r * 0.9, col: shade(CACTUS, 1.12) },
-      { p: [c * reach, y0 + rise + r * 0.8, s * reach], rx: r * 0.45, rz: r * 0.45, col: shade(CACTUS, 1.2) },
-    ],
-    6,
-    true,
-    true,
-  );
+interface TubeOpts {
+  /** Every other vertex of a ring sits at this share of the radius (ribs, flutes, root flare); one number or one per ring. */
+  star?: number | number[];
+  /** How much darker the inner vertices of a star are. */
+  dark?: number;
+  /** Turn of each ring against the one before, radians. */
+  twist?: number;
+  /** Close the far end, pushed out along the path by this share of the last radius. */
+  dome?: number;
+  open?: boolean;
+  gloss?: number;
 }
 
-function saguaro(m: MeshBuilder, h: number, arms: [number, number, number, number][]): void {
-  const r = 0.3;
-  m.loft(
-    [
-      { p: [0, -0.2, 0], rx: r * 0.92, rz: r * 0.92, col: shade(CACTUS_D, 0.85) },
-      { p: [0, h * 0.3, 0], rx: r * 1.05, rz: r * 1.05, col: CACTUS_D },
-      { p: [0, h * 0.75, 0], rx: r, rz: r, col: CACTUS },
-      { p: [0, h, 0], rx: r * 0.86, rz: r * 0.86, col: shade(CACTUS, 1.12) },
-      { p: [0, h + 0.26, 0], rx: r * 0.4, rz: r * 0.4, col: shade(CACTUS, 1.25) },
-    ],
-    7,
-    true,
-    true,
-  );
-  for (const [ang, y0, reach, rise] of arms) cactusArm(m, ang, y0, reach, rise, 0.2);
+/**
+ * A skin along a path: rings of `sides` vertices, each square to the path
+ * where it stands, so a limb can bend and an arm can turn its elbow.
+ */
+function tube(m: MeshBuilder, pts: V3[], rad: number[], sides: number, cols: Col[], o: TubeOpts = {}): void {
+  const n = pts.length;
+  const start = m.count;
+  const gloss = o.gloss ?? 0;
+  let ux = 0;
+  let uy = 0;
+  let uz = 0;
+  let tx = 0;
+  let ty = 1;
+  let tz = 0;
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)]!;
+    const b = pts[Math.min(n - 1, i + 1)]!;
+    tx = b[0] - a[0];
+    ty = b[1] - a[1];
+    tz = b[2] - a[2];
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    tx /= tl;
+    ty /= tl;
+    tz /= tl;
+    if (i === 0) {
+      if (Math.abs(tx) < 0.9) ux = 1;
+      else uz = 1;
+    }
+    const dot = ux * tx + uy * ty + uz * tz;
+    ux -= dot * tx;
+    uy -= dot * ty;
+    uz -= dot * tz;
+    const ul = Math.hypot(ux, uy, uz) || 1;
+    ux /= ul;
+    uy /= ul;
+    uz /= ul;
+    const vx = uy * tz - uz * ty;
+    const vy = uz * tx - ux * tz;
+    const vz = ux * ty - uy * tx;
+    const p = pts[i]!;
+    const r = rad[Math.min(rad.length - 1, i)]!;
+    const st = typeof o.star === 'number' ? o.star : (o.star?.[Math.min(o.star.length - 1, i)] ?? 1);
+    const col = cols[Math.min(cols.length - 1, i)]!;
+    for (let k = 0; k < sides; k++) {
+      const ang = (k / sides) * Math.PI * 2 + (o.twist ?? 0) * i;
+      const inner = k % 2 === 1 && st !== 1;
+      const rr = r * (inner ? st : 1);
+      const c = Math.cos(ang) * rr;
+      const s = Math.sin(ang) * rr;
+      m.vert(p[0] + ux * c + vx * s, p[1] + uy * c + vy * s, p[2] + uz * c + vz * s, inner ? shade(col, o.dark ?? 0.8) : col, gloss);
+    }
+  }
+  for (let k = 0; k < n - 1; k++) {
+    for (let i = 0; i < sides; i++) {
+      const a = start + k * sides + i;
+      const b = start + k * sides + ((i + 1) % sides);
+      m.idx.push(a, a + sides, b, b, a + sides, b + sides);
+    }
+  }
+  if (!o.open) {
+    const p = pts[n - 1]!;
+    const d = (o.dome ?? 0) * rad[Math.min(rad.length - 1, n - 1)]!;
+    const c = m.vert(p[0] + tx * d, p[1] + ty * d, p[2] + tz * d, cols[Math.min(cols.length - 1, n - 1)]!, gloss);
+    const k = n - 1;
+    for (let i = 0; i < sides; i++) m.idx.push(c, start + k * sides + ((i + 1) % sides), start + k * sides + i);
+  }
 }
 
-function pad(m: MeshBuilder, x: number, y: number, z: number, r: number, yaw: number, lean: number, col: Col): void {
-  m.push().translate(x, y, z).rotate(lean, yaw, 0);
-  m.blob(0, r, 0, r * 0.82, r, r * 0.2, 6, 3, col, 0.05);
+/** One flat blade: two root vertices, one tip. Drawn two-sided by the leaf material. */
+function shard(m: MeshBuilder, b: V3, t: V3, w: number, root: Col, tip: Col): void {
+  // across the blade: level, and square to the way it leans
+  let px = -(t[2] - b[2]);
+  let pz = t[0] - b[0];
+  const l = Math.hypot(px, pz);
+  if (l < 1e-4) {
+    px = 1;
+    pz = 0;
+  } else {
+    px /= l;
+    pz /= l;
+  }
+  const i0 = m.vert(b[0] - px * w, b[1], b[2] - pz * w, root, 0);
+  const i1 = m.vert(b[0] + px * w, b[1], b[2] + pz * w, root, 0);
+  const i2 = m.vert(t[0], t[1], t[2], tip, 0);
+  m.tri(i0, i1, i2);
+}
+
+/** A spindle from a base point to a tip, three-sided: a leaf cluster, a bud, a spike. Six triangles. */
+function bud(m: MeshBuilder, b: V3, t: V3, w: number, cBase: Col, cMid: Col, cTip: Col, at = 0.55, spin = 0): void {
+  const dx = t[0] - b[0];
+  const dy = t[1] - b[1];
+  const dz = t[2] - b[2];
+  const len = Math.hypot(dx, dy, dz) || 1;
+  const ax = dx / len;
+  const ay = dy / len;
+  const az = dz / len;
+  // two axes square to the spindle
+  let ux = Math.abs(ay) < 0.9 ? -az : 1;
+  let uy = 0;
+  let uz = Math.abs(ay) < 0.9 ? ax : 0;
+  const d = ux * ax + uy * ay + uz * az;
+  ux -= d * ax;
+  uy -= d * ay;
+  uz -= d * az;
+  const ul = Math.hypot(ux, uy, uz) || 1;
+  ux /= ul;
+  uy /= ul;
+  uz /= ul;
+  const vx = uy * az - uz * ay;
+  const vy = uz * ax - ux * az;
+  const vz = ux * ay - uy * ax;
+  const i0 = m.vert(b[0], b[1], b[2], cBase, 0);
+  const ring: number[] = [];
+  for (let k = 0; k < 3; k++) {
+    const a = spin + (k / 3) * Math.PI * 2;
+    const c = Math.cos(a) * w;
+    const s = Math.sin(a) * w;
+    ring.push(m.vert(b[0] + dx * at + ux * c + vx * s, b[1] + dy * at + uy * c + vy * s, b[2] + dz * at + uz * c + vz * s, cMid, 0));
+  }
+  const i4 = m.vert(t[0], t[1], t[2], cTip, 0);
+  for (let k = 0; k < 3; k++) {
+    const a = ring[k]!;
+    const c = ring[(k + 1) % 3]!;
+    m.tri(i0, a, c);
+    m.tri(i4, c, a);
+  }
+}
+
+// ---------------------------------------------------------------- rock
+
+export interface RockOpts {
+  /** 'boulder' chunky, 'block' square-broken as it fell from a wall, 'slab' a flat plate, 'cobble' river-worn. */
+  style?: 'boulder' | 'block' | 'slab' | 'cobble';
+  /** How much of its height is under the ground, 0..1. */
+  sink?: number;
+  /** A pale seam of another bed through it. */
+  seam?: Col;
+  /** Fewer faces, for scree. */
+  cheap?: boolean;
+}
+
+// a twenty-faced solid to start a rock from, and an eight-faced one for scree
+const T = (1 + Math.sqrt(5)) / 2;
+const ICO_V: V3[] = ([[-1, T, 0], [1, T, 0], [-1, -T, 0], [1, -T, 0], [0, -1, T], [0, 1, T], [0, -1, -T], [0, 1, -T], [T, 0, -1], [T, 0, 1], [-T, 0, -1], [-T, 0, 1]] as V3[]).map((v) => {
+  const l = Math.hypot(v[0], v[1], v[2]);
+  return [v[0] / l, v[1] / l, v[2] / l];
+});
+const ICO_F = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1];
+const OCT_V: V3[] = [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]];
+const OCT_F = [0, 2, 4, 4, 2, 1, 1, 2, 5, 5, 2, 0, 4, 3, 0, 1, 3, 4, 5, 3, 1, 0, 3, 5];
+
+/**
+ * A rock: an irregular solid of flat faces, broken by a few planes, its foot
+ * under the ground. Half extents (rx, rz) and the height it stands above
+ * ground (ry). Every face has vertices of its own and a tone of its own, so
+ * it reads by its planes in shade as much as in sun: dark at the foot, dusty
+ * on top.
+ */
+export function rock(m: MeshBuilder, rng: Rng, rx: number, ry: number, rz: number, col: Col, o: RockOpts = {}): void {
+  const style = o.style ?? 'boulder';
+  const V0 = o.cheap ? OCT_V : ICO_V;
+  const F = o.cheap ? OCT_F : ICO_F;
+  const rough = style === 'cobble' ? 0.1 : style === 'block' ? 0.16 : 0.3;
+  // a random turn, so no two show the same faces
+  const ya = rng.range(0, 6.3);
+  const pa = rng.range(-0.5, 0.5);
+  const cy = Math.cos(ya);
+  const sy = Math.sin(ya);
+  const cp = Math.cos(pa);
+  const sp = Math.sin(pa);
+  const P: V3[] = V0.map((v) => {
+    const k = 1 + rng.range(-rough, rough);
+    const x = v[0] * cy + v[2] * sy;
+    const z0 = -v[0] * sy + v[2] * cy;
+    const y = v[1] * cp - z0 * sp;
+    const z = v[1] * sp + z0 * cp;
+    return [x * k, y * k, z * k];
+  });
+  // break it: planes that cut corners off (a block is mostly planes; a cobble has none)
+  const cuts = style === 'block' ? 5 : style === 'slab' ? 2 : style === 'cobble' ? 0 : o.cheap ? 1 : rng.int(1, 3);
+  for (let c = 0; c < cuts; c++) {
+    let nx: number;
+    let ny: number;
+    let nz: number;
+    if (style === 'block' || style === 'slab') {
+      // near the axes: the joints of the bed it broke from
+      const ax = c % 3;
+      const sg = c < 3 ? 1 : -1;
+      nx = (ax === 0 ? sg : 0) + rng.range(-0.18, 0.18);
+      ny = (ax === 1 ? 1 : 0) + rng.range(-0.18, 0.18);
+      nz = (ax === 2 ? sg : 0) + rng.range(-0.18, 0.18);
+    } else {
+      nx = rng.range(-1, 1);
+      ny = rng.range(-0.2, 1);
+      nz = rng.range(-1, 1);
+    }
+    const nl = Math.hypot(nx, ny, nz) || 1;
+    nx /= nl;
+    ny /= nl;
+    nz /= nl;
+    const dCut = style === 'block' ? rng.range(0.5, 0.66) : rng.range(0.55, 0.8);
+    for (const p of P) {
+      const over = p[0] * nx + p[1] * ny + p[2] * nz - dCut;
+      if (over > 0) {
+        p[0] -= nx * over;
+        p[1] -= ny * over;
+        p[2] -= nz * over;
+      }
+    }
+  }
+  // to size: the solid spans -1..1; lift it so `sink` of its height is underground, and flatten what is below that
+  let lo = 1;
+  let hi = -1;
+  for (const p of P) {
+    lo = Math.min(lo, p[1]);
+    hi = Math.max(hi, p[1]);
+  }
+  const sink = o.sink ?? 0.3;
+  const full = ry * (1 + sink);
+  for (const p of P) {
+    p[0] *= rx;
+    p[2] *= rz;
+    p[1] = ((p[1] - lo) / (hi - lo)) * full - ry * sink;
+    if (p[1] < -ry * sink * 0.6) {
+      // the buried foot spreads a little: it sits in the ground, not on it
+      p[0] *= 1.08;
+      p[2] *= 1.08;
+    }
+  }
+  const base = typeof col === 'number' ? rgb(col) : col;
+  const dusty = mixCol(base, DUST, 0.35);
+  const seamY = ry * rng.range(0.3, 0.6);
+  for (let f = 0; f < F.length; f += 3) {
+    const a = P[F[f]!]!;
+    const b = P[F[f + 1]!]!;
+    const c = P[F[f + 2]!]!;
+    // which way the face looks: up-facing planes carry dust, down-facing ones are in their own shade
+    const ux = b[0] - a[0];
+    const uy = b[1] - a[1];
+    const uz = b[2] - a[2];
+    const vx = c[0] - a[0];
+    const vy = c[1] - a[1];
+    const vz = c[2] - a[2];
+    const ny = uz * vx - ux * vz;
+    const nl = Math.hypot(uy * vz - uz * vy, ny, ux * vy - uy * vx) || 1;
+    const up = ny / nl;
+    const my = (a[1] + b[1] + c[1]) / 3;
+    let tone: RGB = shade(mixCol(base, dusty, Math.max(0, up) * 0.5), (0.88 + 0.14 * up) * rng.range(0.9, 1.1));
+    if (o.seam !== undefined && Math.abs(my - seamY) < ry * 0.14) tone = mixCol(tone, o.seam, 0.4);
+    for (const p of [a, b, c]) {
+      // darker toward the ground it stands in
+      const g = Math.min(1, Math.max(0, (p[1] + ry * 0.05) / (ry * 0.45)));
+      m.vert(p[0], p[1], p[2], shade(tone, 0.62 + 0.38 * g), 0);
+    }
+    const i = m.count - 3;
+    m.tri(i, i + 1, i + 2);
+  }
+}
+
+/** A trail cairn: flat stones stacked, each smaller and a little askew. */
+export function cairn(m: MeshBuilder, rng: Rng, h: number, col: Col): void {
+  let y = -0.08;
+  let r = h * 0.3;
+  let x = 0;
+  let z = 0;
+  const n = rng.int(5, 7);
+  for (let i = 0; i < n; i++) {
+    const t = r * rng.range(0.34, 0.5);
+    m.push().translate(x, y, z).rotate(rng.range(-0.08, 0.08), rng.range(0, 6.3), rng.range(-0.08, 0.08));
+    rock(m, rng, r * rng.range(0.9, 1.15), t, r * rng.range(0.8, 1.05), shade(col, rng.range(0.85, 1.12)), { style: 'slab', sink: 0.05, cheap: i > 2 });
+    m.pop();
+    y += t * 0.92;
+    x += rng.range(-0.1, 0.1) * r;
+    z += rng.range(-0.1, 0.1) * r;
+    r *= rng.range(0.74, 0.86);
+  }
+}
+
+/** A balanced rock: a pedestal of soft beds worn to a waist, hard ledges standing proud of it, a cap block on top. */
+export function balancedRock(m: MeshBuilder, rng: Rng, h: number, y0: number): void {
+  const r = h * rng.range(0.2, 0.25);
+  const lean = rng.range(-0.1, 0.1) * h;
+  const pts: V3[] = [];
+  const rad: number[] = [];
+  const cols: Col[] = [];
+  // [height, radius, hard bed?]
+  const stops = [
+    [-0.1, 1.45, 0],
+    [0.06, 1.2, 0],
+    [0.16, 1.02, 1],
+    [0.2, 0.8, 0],
+    [0.34, 0.66, 0],
+    [0.4, 0.82, 1],
+    [0.45, 0.56, 0],
+    [0.56, 0.44, 0],
+    [0.62, 0.6, 1],
+    [0.66, 0.42, 0],
+  ];
+  const soft = bedColour(y0 - 120);
+  const hard = bedColour(y0 - 2);
+  for (const [t, k, hd] of stops) {
+    pts.push([lean * t!, h * t!, lean * 0.5 * t!]);
+    rad.push(r * k! * rng.range(0.94, 1.06));
+    cols.push(shade(hd ? hard : mixCol(soft, DUST, 0.25), t! < 0 ? 0.6 : rng.range(0.9, 1.08)));
+  }
+  const from = m.count;
+  tube(m, pts, rad, 6, cols, { twist: 0.4, dome: 0.1 });
+  jitter(m, from, r * 0.22, 5, 0.2);
+  m.push().translate(lean * 0.66 + rng.range(-0.1, 0.1) * r, h * 0.64, lean * 0.33);
+  rock(m, rng, r * 1.25, h * 0.36, r * 1.05, shade(hard, 0.95), { style: 'boulder', sink: 0.1 });
   m.pop();
 }
 
-function pricklyPear(m: MeshBuilder, rng: Rng): void {
-  const n = 5 + rng.int(0, 3);
+// ---------------------------------------------------------------- cactus
+
+/** A saguaro: a ribbed column with a bevelled crown, arms that each turn their own elbow. */
+export function saguaro(m: MeshBuilder, rng: Rng, h: number, arms = -1): void {
+  const r = 0.24 + h * 0.024;
+  const hue = rng.next();
+  const C = mixCol(CACTUS, 0x6f8246, hue * 0.6);
+  const D = mixCol(CACTUS_D, 0x4c5a34, hue * 0.6);
+  const L = mixCol(CACTUS_L, 0x9da35c, hue * 0.6);
+  const lx = rng.range(-0.03, 0.03) * h;
+  const lz = rng.range(-0.03, 0.03) * h;
+  tube(
+    m,
+    [
+      [0, -0.3, 0],
+      [lx * 0.3, h * 0.28, lz * 0.3],
+      [lx * 0.75, h * 0.74, lz * 0.75],
+      [lx, h * 0.95, lz],
+      [lx, h, lz],
+    ],
+    [r * 0.9, r * 1.07, r, r * 0.9, r * 0.6],
+    10,
+    [shade(D, 0.7), D, C, mixCol(C, L, 0.5), L],
+    { star: 0.76, dark: 0.66, dome: 0.3, gloss: 0.05 },
+  );
+  const n = arms >= 0 ? arms : h < 3.4 ? 0 : h < 4.8 ? rng.int(0, 2) : h < 6.4 ? rng.int(1, 3) : rng.int(2, 4);
+  let ang = rng.range(0, Math.PI * 2);
   for (let i = 0; i < n; i++) {
-    const a = rng.range(0, Math.PI * 2);
-    const d = rng.range(0, 0.45);
-    const r = rng.range(0.2, 0.32);
-    pad(m, Math.cos(a) * d, 0, Math.sin(a) * d, r, rng.range(0, 3), rng.range(-0.3, 0.3), i % 2 ? CACTUS : shade(CACTUS, 1.12));
-    if (rng.chance(0.6)) {
-      pad(m, Math.cos(a) * d + rng.range(-0.1, 0.1), r * 1.5, Math.sin(a) * d, r * 0.7, rng.range(0, 3), rng.range(-0.4, 0.4), shade(CACTUS, 1.18));
-      if (rng.chance(0.6)) m.blob(Math.cos(a) * d, r * 1.5 + r * 1.45, Math.sin(a) * d, 0.05, 0.06, 0.05, 4, 2, 0xb0305a, 0.2);
+    ang += rng.range(1.5, 2.9);
+    const c = Math.cos(ang);
+    const s = Math.sin(ang);
+    const ar = r * rng.range(0.56, 0.7);
+    const y0 = h * rng.range(0.36, 0.64);
+    const reach = r + ar + rng.range(0.25, 0.6);
+    const rise = Math.min(h * 1.02 - y0, rng.range(0.7, 0.42 * h));
+    const droop = rng.range(-0.18, 0.12);
+    const out = rng.range(-0.08, 0.14);
+    tube(
+      m,
+      [
+        [c * r * 0.4, y0, s * r * 0.4],
+        [c * (reach - ar * 0.9), y0 + droop, s * (reach - ar * 0.9)],
+        [c * reach, y0 + droop + ar * 0.9, s * reach],
+        [c * (reach + out * 0.6), y0 + rise * 0.65, s * (reach + out * 0.6)],
+        [c * (reach + out), y0 + rise, s * (reach + out)],
+      ],
+      [ar * 0.95, ar, ar * 1.04, ar * 0.96, ar * 0.62],
+      6,
+      [D, D, C, mixCol(C, L, 0.5), L],
+      { star: 0.74, dark: 0.66, dome: 0.3, gloss: 0.05 },
+    );
+  }
+  if (rng.chance(0.35)) {
+    // a few pale buds at the crown
+    for (let k = 0; k < 3; k++) {
+      const a = k * 2.1 + ang;
+      bud(m, [lx + Math.cos(a) * r * 0.3, h + r * 0.1, lz + Math.sin(a) * r * 0.3], [lx + Math.cos(a) * r * 0.5, h + r * 0.38, lz + Math.sin(a) * r * 0.5], 0.05, L, 0xe9e2c0, 0xf2ecd2, 0.6);
     }
   }
 }
 
-function sagebrush(m: MeshBuilder, rng: Rng, col: Col, dark: Col): void {
-  // a low dome of spiky clumps on a few woody stems
-  const n = 6;
-  for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + rng.range(-0.3, 0.3);
-    const d = rng.range(0.12, 0.42);
-    const h = rng.range(0.32, 0.62);
-    const r = rng.range(0.2, 0.32);
-    const x = Math.cos(a) * d;
-    const z = Math.sin(a) * d;
-    const from = m.count;
-    m.blob(x, h, z, r, r * 0.8, r, 5, 2, i % 2 ? col : mixCol(col, dark, 0.5), 0);
-    jitter(m, from, 0.12, i * 7 + 3);
-    m.rod([x * 0.3, 0, z * 0.3], [x, h - r * 0.4, z], 0.02, 0.012, 3, BARK, 0);
+/** One pad of a prickly pear in the builder's frame: it stands on its base, flat face toward z. */
+function pad(m: MeshBuilder, rng: Rng, r: number, col: Col): void {
+  const t = r * 0.2;
+  const rim: number[] = [];
+  const edge = mixCol(col, CACTUS_L, 0.55);
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * Math.PI * 2 + 0.52;
+    const up = Math.sin(a);
+    // an egg: narrow at the base it grows from
+    const w = 0.62 + 0.38 * (up * 0.5 + 0.5);
+    rim.push(m.vert(Math.cos(a) * r * 0.8 * w * rng.range(0.9, 1.08), r * 1.08 + up * r * 1.08, 0, up < -0.5 ? shade(col, 0.7) : edge, 0.05));
   }
-  const from = m.count;
-  m.blob(0, 0.5, 0, 0.3, 0.3, 0.3, 5, 2, col, 0);
-  jitter(m, from, 0.14, 11);
+  const f = m.vert(0, r * 1.05, t, col, 0.05);
+  const b = m.vert(0, r * 1.05, -t, shade(col, 0.82), 0.05);
+  for (let k = 0; k < 6; k++) {
+    m.tri(f, rim[k]!, rim[(k + 1) % 6]!);
+    m.tri(b, rim[(k + 1) % 6]!, rim[k]!);
+  }
 }
 
-function grassTuft(m: MeshBuilder, rng: Rng, col: Col, dark: Col, h: number): void {
-  const n = 7;
+/** A prickly pear: pads growing from pads, a few fruits on the top rims. */
+export function pricklyPear(m: MeshBuilder, rng: Rng, size = 1): void {
+  const grow = (r: number, depth: number): void => {
+    pad(m, rng, r, depth % 2 ? PEAR : mixCol(PEAR, CACTUS, 0.6));
+    const kids = depth >= 2 ? 0 : depth === 0 ? rng.int(1, 2) : rng.int(0, 1);
+    for (let i = 0; i < kids; i++) {
+      const side = kids === 1 ? rng.range(-0.5, 0.5) : i === 0 ? rng.range(-0.75, -0.3) : rng.range(0.3, 0.75);
+      m.push()
+        .translate(side * r * 0.7, r * (2.0 - Math.abs(side) * 0.5), 0)
+        .rotate(rng.range(-0.35, 0.35), rng.range(-1.1, 1.1), -side * rng.range(0.5, 0.9));
+      grow(r * rng.range(0.7, 0.9), depth + 1);
+      m.pop();
+    }
+    if (kids === 0 && rng.chance(0.55)) {
+      const x = rng.range(-0.3, 0.3) * r;
+      bud(m, [x, r * 2.05, 0], [x * 1.3, r * 2.05 + 0.13, 0.01], 0.045, 0x7a2848, 0xa23a5c, 0xb8506a, 0.5);
+    }
+  };
+  const base = rng.int(2, 4);
+  let a = rng.range(0, 6.3);
+  for (let i = 0; i < base; i++) {
+    a += (Math.PI * 2) / base + rng.range(-0.5, 0.5);
+    const d = rng.range(0.05, 0.3) * size;
+    m.push()
+      .translate(Math.cos(a) * d, -0.05, Math.sin(a) * d)
+      .rotate(rng.range(0.15, 0.6), -a + Math.PI / 2 + rng.range(-0.5, 0.5), rng.range(-0.25, 0.25));
+    grow(rng.range(0.2, 0.3) * size, i === 0 ? 0 : 1);
+    m.pop();
+  }
+}
+
+/** A barrel cactus: a fat ribbed keg with a ring of flowers. */
+export function barrelCactus(m: MeshBuilder, rng: Rng, h = 0.7): void {
+  const r = h * rng.range(0.42, 0.52);
+  const lean = rng.range(-0.12, 0.12) * h;
+  tube(
+    m,
+    [
+      [0, -0.06, 0],
+      [lean * 0.3, h * 0.35, 0],
+      [lean * 0.8, h * 0.8, 0],
+      [lean, h, 0],
+    ],
+    [r * 0.78, r, r * 0.88, r * 0.42],
+    10,
+    [shade(CACTUS_D, 0.75), CACTUS_D, CACTUS, CACTUS_L],
+    { star: 0.74, dark: 0.62, dome: 0.15, gloss: 0.05 },
+  );
+  const F = rng.chance(0.5) ? 0xd9a13a : 0xc8542e;
+  for (let k = 0; k < 4; k++) {
+    const a = k * 1.57 + rng.range(-0.3, 0.3);
+    bud(m, [lean + Math.cos(a) * r * 0.2, h, Math.sin(a) * r * 0.2], [lean + Math.cos(a) * r * 0.42, h + r * 0.3, Math.sin(a) * r * 0.42], 0.05, shade(F, 0.7), F, shade(F, 1.2), 0.6);
+  }
+}
+
+/** A cholla: a dark stem and stubby pale joints that fork. */
+export function cholla(m: MeshBuilder, rng: Rng, h = 1.3): void {
+  const J = 0xa9a468;
+  const JD = 0x6c7046;
+  const joint = (a: V3, dir: V3, len: number, r: number, depth: number): void => {
+    const b: V3 = [a[0] + dir[0] * len, a[1] + dir[1] * len, a[2] + dir[2] * len];
+    tube(m, [a, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2], b], [r * 0.8, r * 1.1, r * 0.6], 4, [depth > 1 ? BARK : JD, depth > 1 ? JD : J, mixCol(J, 0xe2d9a0, 0.5)], { dome: 0.5, twist: 0.4 });
+    if (depth <= 0) return;
+    const kids = rng.int(2, 3);
+    const a0 = rng.range(0, 6.3);
+    for (let i = 0; i < kids; i++) {
+      const ang = a0 + (i / kids) * Math.PI * 2 + rng.range(-0.4, 0.4);
+      const up = rng.range(0.3, 0.9);
+      const d: V3 = [Math.cos(ang) * Math.cos(up), Math.sin(up), Math.sin(ang) * Math.cos(up)];
+      const from: V3 = [a[0] + dir[0] * len * 0.85, a[1] + dir[1] * len * 0.85, a[2] + dir[2] * len * 0.85];
+      joint(from, d, len * rng.range(0.5, 0.7), r * 0.85, depth - 1);
+    }
+  };
+  joint([0, -0.1, 0], [rng.range(-0.1, 0.1), 1, rng.range(-0.1, 0.1)], h * 0.55, h * 0.07, 2);
+}
+
+// ---------------------------------------------------------------- grass and scrub
+
+/** A bunchgrass tuft: a fan of flat blades, dark at the root. */
+function grassTuft(m: MeshBuilder, rng: Rng, h: number, n: number, col: Col, dark: Col, light: Col, sprigs = 2): void {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + rng.range(-0.4, 0.4);
-    const lean = rng.range(0.1, 0.5);
-    const hh = h * rng.range(0.6, 1.1);
-    const w = 0.035;
-    const bx = Math.cos(a) * 0.05;
-    const bz = Math.sin(a) * 0.05;
-    const tx = Math.cos(a) * (0.05 + lean * hh);
-    const tz = Math.sin(a) * (0.05 + lean * hh);
-    const px = -Math.sin(a) * w;
-    const pz = Math.cos(a) * w;
-    const i0 = m.vert(bx - px, 0, bz - pz, dark, 0);
-    const i1 = m.vert(bx + px, 0, bz + pz, dark, 0);
-    const i2 = m.vert(tx, hh, tz, col, 0);
-    m.tri(i0, i1, i2);
-    m.tri(i1, i0, i2);
+    const lean = rng.range(0.1, 0.75);
+    const hh = h * rng.range(0.55, 1.12) * (1 - lean * 0.25);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    shard(m, [c * 0.03, -0.05, s * 0.03], [c * (0.04 + lean * hh), hh, s * (0.04 + lean * hh)], h * rng.range(0.04, 0.065), dark, i % 3 === 0 ? light : col);
+  }
+  // a few strays beside it, so it has no single point it all springs from
+  for (let i = 0; i < sprigs; i++) {
+    const a = rng.range(0, 6.3);
+    const d = h * rng.range(0.45, 0.9);
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    const hh = h * rng.range(0.35, 0.6);
+    shard(m, [x, -0.04, z], [x + rng.range(-0.1, 0.1), hh, z + rng.range(-0.1, 0.1)], h * 0.05, dark, col);
+  }
+}
+
+/** A big old bunch of grass with a thatch heart: what a meadow looks like from across it. */
+function grassBunch(m: MeshBuilder, rng: Rng): void {
+  const from = m.count;
+  m.loft(
+    [
+      { p: [0, -0.05, 0], rx: 0.17, rz: 0.17, col: shade(GRASS_D, 0.9) },
+      { p: [0, 0.13, 0], rx: 0.09, rz: 0.09, col: mixCol(GRASS_D, GRASS, 0.5) },
+    ],
+    5,
+    false,
+    true,
+  );
+  jitter(m, from, 0.06, 3);
+  grassTuft(m, rng, 0.66, 13, GRASS, GRASS_D, GRASS_L, 0);
+}
+
+/**
+ * A lump of small leaf: a faceted dome open underneath, dark at the skirt and
+ * pale on the crown, its top knocked off centre. Three faces a side.
+ */
+function lump(m: MeshBuilder, rng: Rng, x: number, y: number, z: number, rx: number, ry: number, rz: number, col: Col, dark: Col, light: Col, sides = 5): void {
+  const start = m.count;
+  const a0 = rng.range(0, 6.3);
+  for (let ri = 0; ri < 2; ri++) {
+    for (let k = 0; k < sides; k++) {
+      const a = a0 + ((k + ri * 0.5) / sides) * Math.PI * 2;
+      const rr = (ri === 0 ? 1 : 0.7) * rng.range(0.78, 1.2);
+      const yy = ri === 0 ? rng.range(-0.06, 0.14) : rng.range(0.5, 0.74);
+      m.vert(x + Math.cos(a) * rx * rr, y + yy * ry, z + Math.sin(a) * rz * rr, ri === 0 ? shade(dark, rng.range(0.85, 1.1)) : shade(col, rng.range(0.86, 1.12)), 0);
+    }
+  }
+  for (let i = 0; i < sides; i++) {
+    const a = start + i;
+    const b = start + ((i + 1) % sides);
+    m.idx.push(a, a + sides, b, b, a + sides, b + sides);
+  }
+  const top = m.vert(x + rng.range(-0.3, 0.3) * rx, y + ry * rng.range(0.9, 1.06), z + rng.range(-0.3, 0.3) * rz, light, 0);
+  for (let i = 0; i < sides; i++) m.idx.push(top, start + sides + ((i + 1) % sides), start + sides + i);
+}
+
+/**
+ * A bush: two or three faceted domes of unequal height grown into each other,
+ * so the top is broken and no two sides match, on a few woody stems. `r`, `h`
+ * the size of the biggest dome; `spread` how far the others stand off; `lift`
+ * raises it on its stems (a broom); `twigs` are dry shoots above the crown.
+ */
+function scrub(m: MeshBuilder, rng: Rng, o: { r: number; h: number; n: number; spread: number; lift: number; col: Col; dark: Col; tip: Col; twigs?: number; stems?: number }): void {
+  const a0 = rng.range(0, 6.3);
+  const tops: V3[] = [];
+  for (let i = 0; i < o.n; i++) {
+    const a = a0 + i * 2.3 + rng.range(-0.4, 0.4);
+    const d = i === 0 ? 0 : o.spread * rng.range(0.8, 1.2);
+    const k = i === 0 ? 1 : rng.range(0.55, 0.8);
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    const hh = o.h * (i === 0 ? 1 : rng.range(0.6, 0.92));
+    lump(m, rng, x, o.lift, z, o.r * k, hh, o.r * k * rng.range(0.85, 1.1), shade(o.col, rng.range(0.92, 1.06)), o.dark, i === 1 ? mixCol(o.col, o.tip, 0.5) : o.tip, i === 0 ? 5 : 4);
+    tops.push([x, o.lift + hh, z]);
+  }
+  // sprays of new growth break the outline: short, leaning out of the dome they grow on
+  for (let i = 0; i < (o.twigs ?? 0); i++) {
+    const t = tops[i % tops.length]!;
+    const a = a0 + i * 1.9 + rng.range(-0.3, 0.3);
+    const out = o.r * rng.range(0.35, 0.75);
+    const bx = t[0] + Math.cos(a) * out;
+    const bz = t[2] + Math.sin(a) * out;
+    const by = t[1] - o.h * rng.range(0.3, 0.55);
+    const len = o.h * rng.range(0.35, 0.6);
+    shard(m, [bx, by, bz], [bx + Math.cos(a) * len * 0.45, by + len, bz + Math.sin(a) * len * 0.45], 0.05, o.col, o.tip);
+  }
+  // the woody stems that show under the skirt
+  for (let i = 0; i < (o.stems ?? 2); i++) {
+    const sa = a0 + i * 2.2;
+    shard(m, [rng.range(-0.04, 0.04), -0.05, rng.range(-0.04, 0.04)], [Math.cos(sa) * o.r * 0.5, o.lift + 0.1, Math.sin(sa) * o.r * 0.5], 0.035, shade(BARK, 0.8), BARK);
   }
 }
 
 function yucca(m: MeshBuilder, rng: Rng): void {
-  const n = 12;
+  const n = 13;
+  const D = 0x55653a;
+  const C = 0x8c9a58;
+  const trunk = 0.28;
+  tube(m, [[0, -0.1, 0], [0.02, trunk, 0.01]], [0.12, 0.07], 5, [0x6e5c3c, 0x8f7c50], { open: true, star: 0.7 });
   for (let i = 0; i < n; i++) {
-    const a = (i / n) * Math.PI * 2 + rng.range(-0.2, 0.2);
-    const up = rng.range(0.35, 1.15);
-    const L = rng.range(0.55, 0.85);
+    const a = i * 2.4 + rng.range(-0.2, 0.2);
+    const up = 0.15 + (i / n) * 1.15 + rng.range(-0.1, 0.1);
+    const L = rng.range(0.55, 0.82);
     const c = Math.cos(a);
     const s = Math.sin(a);
-    const tx = c * Math.cos(up) * L;
-    const tz = s * Math.cos(up) * L;
-    const ty = 0.25 + Math.sin(up) * L;
-    const w = 0.045;
-    const i0 = m.vert(-s * w, 0.2, c * w, 0x5d6b3a, 0.1);
-    const i1 = m.vert(s * w, 0.2, -c * w, 0x5d6b3a, 0.1);
-    const i2 = m.vert(tx, ty, tz, 0x93a05a, 0.1);
-    m.tri(i0, i1, i2);
-    m.tri(i1, i0, i2);
+    shard(m, [c * 0.03, trunk - 0.06, s * 0.03], [c * Math.cos(up) * L, trunk + Math.sin(up) * L, s * Math.cos(up) * L], 0.05, D, i % 2 ? C : mixCol(C, 0xc2c890, 0.5));
   }
-  m.cyl(0, 0, 0.3, 0, 0.09, 0.07, 5, BARK, 0);
   // the flower stalk
-  m.rod([0, 0.3, 0], [0.05, 1.9, 0.03], 0.025, 0.014, 4, 0x8a8a52, 0);
-  m.blob(0.05, 2.05, 0.03, 0.13, 0.3, 0.13, 5, 3, 0xe9e2c0, 0);
-}
-
-function foliage(m: MeshBuilder, x: number, y: number, z: number, r: number, col: Col, seed: number): void {
-  const from = m.count;
-  m.blob(x, y, z, r, r * 0.72, r, 6, 3, col, 0);
-  jitter(m, from, r * 0.45, seed);
-}
-
-function juniper(m: MeshBuilder, rng: Rng): void {
-  // a wind-twisted trunk with dense dark crowns
-  const pts: [number, number, number][] = [[0, -0.2, 0]];
-  let x = 0;
-  let z = 0;
-  for (let i = 1; i <= 4; i++) {
-    x += rng.range(-0.35, 0.45);
-    z += rng.range(-0.3, 0.3);
-    pts.push([x, i * 0.75, z]);
+  tube(m, [[0, trunk, 0], [0.04, 1.2, 0.02], [0.07, 1.95, 0.03]], [0.028, 0.022, 0.016], 3, [0x77783f, 0x8a8a52], { open: true });
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.1;
+    const y = 1.55 + i * 0.17;
+    bud(m, [0.06, y, 0.03], [0.07 + Math.cos(a) * 0.12, y + 0.34, 0.03 + Math.sin(a) * 0.12], 0.07, 0xa9a47c, 0xd2cba4, 0xe2dbb8, 0.45, a);
   }
-  for (let i = 0; i < pts.length - 1; i++) m.rod(pts[i]!, pts[i + 1]!, 0.2 - i * 0.035, 0.17 - i * 0.035, 5, i % 2 ? BARK : shade(BARK, 1.25), 0);
-  const top = pts[pts.length - 1]!;
-  const G = 0x4f5a30;
-  foliage(m, top[0], top[1] + 0.3, top[2], 1.25, G, 1);
-  foliage(m, top[0] + 0.9, top[1] - 0.3, top[2] + 0.3, 0.9, shade(G, 0.85), 2);
-  foliage(m, top[0] - 0.8, top[1] - 0.1, top[2] - 0.5, 0.95, shade(G, 1.15), 3);
-  foliage(m, top[0] + 0.1, top[1] + 0.95, top[2] - 0.2, 0.75, shade(G, 1.25), 4);
-  m.rod(pts[2]!, [pts[2]![0] - 0.9, pts[2]![1] + 0.5, pts[2]![2] + 0.6], 0.07, 0.03, 4, shade(BARK, 1.4), 0);
 }
 
-function cottonwood(m: MeshBuilder, rng: Rng, leaf: Col): void {
-  // tall river tree: pale forked trunk, big loose crown
-  const h = 5.2;
-  m.rod([0, -0.3, 0], [0.2, h * 0.45, 0.1], 0.36, 0.26, 6, 0x8a7a66, 0);
-  const forks: [number, number, number][] = [
-    [1.5, h * 0.95, 0.4],
-    [-1.2, h * 1.0, -0.6],
-    [0.2, h * 1.15, -1.3],
-    [-0.4, h * 0.9, 1.4],
-  ];
-  forks.forEach((f, i) => {
-    m.rod([0.2, h * 0.45, 0.1], f, 0.2, 0.08, 5, 0x7a6a58, 0);
-    foliage(m, f[0], f[1] + 0.5, f[2], 1.7 + rng.range(-0.2, 0.3), i % 2 ? leaf : shade(leaf, 1.18), 20 + i);
-  });
-  foliage(m, 0.1, h * 1.32, 0, 1.9, shade(leaf, 1.28), 31);
-  foliage(m, 0.9, h * 0.78, -0.9, 1.2, shade(leaf, 0.8), 32);
+function agave(m: MeshBuilder, rng: Rng): void {
+  const D = 0x4f6452;
+  const C = 0x7d937c;
+  const Lc = 0xa9b99c;
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = i * 2.4 + rng.range(-0.15, 0.15);
+    const up = 0.25 + (i / n) * 1.0;
+    const L = rng.range(0.45, 0.62);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const w = 0.09;
+    // a fat leaf folded along its spine: two faces
+    const b0 = m.vert(-s * w * 0.6, 0.0, c * w * 0.6, D, 0.1);
+    const b1 = m.vert(s * w * 0.6, 0.0, -c * w * 0.6, D, 0.1);
+    const mx = c * Math.cos(up) * L * 0.5;
+    const mz = s * Math.cos(up) * L * 0.5;
+    const my = Math.sin(up) * L * 0.5;
+    const m0 = m.vert(mx - s * w, my + 0.05, mz + c * w, C, 0.1);
+    const m1 = m.vert(mx + s * w, my + 0.05, mz - c * w, C, 0.1);
+    const spine = m.vert(mx, my - 0.03, mz, shade(C, 0.8), 0.1);
+    const tip = m.vert(c * Math.cos(up) * L, Math.sin(up) * L + 0.04, s * Math.cos(up) * L, Lc, 0.1);
+    m.tri(b0, spine, m0).tri(b1, m1, spine).tri(b0, b1, spine);
+    m.tri(m0, spine, tip).tri(spine, m1, tip);
+  }
 }
 
-function deadTree(m: MeshBuilder, rng: Rng): void {
-  const C = 0x6e6257;
-  const grow = (a: [number, number, number], dir: [number, number, number], len: number, r: number, depth: number): void => {
-    const b: [number, number, number] = [a[0] + dir[0] * len, a[1] + dir[1] * len, a[2] + dir[2] * len];
-    m.rod(a, b, r, r * 0.6, depth > 1 ? 5 : 4, depth % 2 ? C : shade(C, 1.2), 0);
-    if (depth <= 0) return;
-    const kids = depth > 1 ? 2 : rng.int(1, 2);
-    for (let i = 0; i < kids; i++) {
-      const d: [number, number, number] = [dir[0] + rng.range(-0.8, 0.8), Math.max(0.2, dir[1] + rng.range(-0.5, 0.2)), dir[2] + rng.range(-0.8, 0.8)];
-      const l = Math.hypot(d[0], d[1], d[2]);
-      grow(b, [d[0] / l, d[1] / l, d[2] / l], len * 0.68, r * 0.58, depth - 1);
-    }
-  };
-  grow([0, -0.2, 0], [0.12, 1, 0.05], 1.9, 0.2, 3);
+function ocotillo(m: MeshBuilder, rng: Rng): void {
+  const n = 8;
+  const D = 0x5a5a40;
+  const C = 0x7f8454;
+  let a = rng.range(0, 6.3);
+  for (let i = 0; i < n; i++) {
+    a += 2.4 + rng.range(-0.4, 0.4);
+    const out = rng.range(0.25, 0.75);
+    const h = rng.range(2.0, 3.4);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const k = rng.range(-0.25, 0.25);
+    const tip: V3 = [c * out * h * 0.5 + s * k, h, s * out * h * 0.5 - c * k];
+    tube(m, [[c * 0.05, -0.1, s * 0.05], [c * out * h * 0.16 - s * k * 0.5, h * 0.45, s * out * h * 0.16 + c * k * 0.5], tip], [0.04, 0.032, 0.012], 3, [D, C, mixCol(C, 0xb9b070, 0.5)], { open: true, twist: 0.5 });
+    if (i % 2 === 0) bud(m, tip, [tip[0] + c * 0.08, tip[1] + 0.26, tip[2] + s * 0.08], 0.045, 0x9c3a22, 0xc8502a, 0xe0703a, 0.4);
+  }
 }
 
-function boulder(m: MeshBuilder, seed: number, rx: number, ry: number, rz: number, col: Col): void {
-  const from = m.count;
-  m.loft(
-    [
-      { p: [0, -ry * 0.35, 0], rx: rx * 0.9, rz: rz * 0.9, col: shade(col, 0.72) },
-      { p: [0, ry * 0.25, 0], rx, rz, col: shade(col, 0.9) },
-      { p: [rx * 0.08, ry * 0.75, -rz * 0.05], rx: rx * 0.72, rz: rz * 0.76, col },
-      { p: [rx * 0.12, ry, 0], rx: rx * 0.3, rz: rz * 0.34, col: shade(col, 1.12) },
-    ],
-    6,
-    false,
-    true,
-    0.3,
-  );
-  jitter(m, from, Math.min(rx, rz) * 0.42, seed);
-}
-
-function pebbles(m: MeshBuilder, rng: Rng): void {
-  for (let i = 0; i < 6; i++) {
+function tumbleweed(m: MeshBuilder, rng: Rng): void {
+  const C = 0xa8946a;
+  const D = 0x6e5c40;
+  const r = 0.38;
+  // hoops of dry stalk, each a flat sliver, crossing through a ball
+  for (let i = 0; i < 12; i++) {
     const a = rng.range(0, 6.3);
-    const d = rng.range(0.1, 0.8);
-    const r = rng.range(0.07, 0.2);
-    const from = m.count;
-    m.blob(Math.cos(a) * d, r * 0.3, Math.sin(a) * d, r, r * 0.6, r * 0.8, 5, 2, i % 2 ? ROCK : ROCK_D, 0);
-    jitter(m, from, r * 0.5, i * 3 + 1);
+    const el = rng.range(-0.9, 1.3);
+    const b = rng.range(0, 6.3);
+    const el2 = rng.range(-0.6, 1.4);
+    const p: V3 = [Math.cos(a) * Math.cos(el) * r, r * 0.95 + Math.sin(el) * r, Math.sin(a) * Math.cos(el) * r];
+    const q: V3 = [Math.cos(b) * Math.cos(el2) * r, r * 0.95 + Math.sin(el2) * r, Math.sin(b) * Math.cos(el2) * r];
+    const i0 = m.vert(p[0], p[1], p[2], D, 0);
+    const i1 = m.vert(p[0] * 0.8 + rng.range(-0.06, 0.06), p[1] + 0.07, p[2] * 0.8, C, 0);
+    const i2 = m.vert(q[0], q[1], q[2], i % 2 ? C : mixCol(C, 0xd8c48e, 0.5), 0);
+    m.tri(i0, i1, i2);
   }
 }
 
-function steerSkull(m: MeshBuilder): void {
+function reeds(m: MeshBuilder, rng: Rng): void {
+  for (let i = 0; i < 11; i++) {
+    const x = rng.range(-0.45, 0.45);
+    const z = rng.range(-0.45, 0.45);
+    const h = rng.range(0.9, 1.8);
+    const lx = rng.range(-0.25, 0.25);
+    const lz = rng.range(-0.25, 0.25);
+    shard(m, [x, -0.2, z], [x + lx, h, z + lz], 0.035, 0x5d7038, i % 2 ? 0x93a04e : 0xa9ad5c);
+    if (i % 4 === 0) bud(m, [x + lx * 0.85, h * 0.85, z + lz * 0.85], [x + lx * 1.05, h + 0.2, z + lz * 1.05], 0.04, 0x4a2e1c, 0x5a3a22, 0x6e4a2c, 0.5);
+  }
+}
+
+// ---------------------------------------------------------------- stones
+
+/** A handful of small stones on the ground: grey, so the instance's tint is their colour. */
+function stones(m: MeshBuilder, rng: Rng, n: number, spread: number, size: number): void {
+  for (let i = 0; i < n; i++) {
+    const a = rng.range(0, 6.3);
+    const d = i === 0 ? rng.range(0, 0.15) * spread : Math.sqrt(rng.range(0.05, 1)) * spread;
+    const r = (i === 0 ? rng.range(0.85, 1.2) : rng.range(0.35, 0.8)) * size;
+    const x = Math.cos(a) * d;
+    const z = Math.sin(a) * d;
+    const yaw = rng.range(0, 6.3);
+    const base: number[] = [];
+    for (let k = 0; k < 4; k++) {
+      const b = yaw + (k / 4) * Math.PI * 2 + rng.range(-0.3, 0.3);
+      const rr = r * rng.range(0.75, 1.15) * (k % 2 ? 0.75 : 1);
+      base.push(m.vert(x + Math.cos(b) * rr, -0.03, z + Math.sin(b) * rr, GREY_LO, 0));
+    }
+    const h = r * rng.range(0.3, 0.5);
+    if (i < 1) {
+      // a ridge: two top vertices, six faces
+      const t0 = m.vert(x + Math.cos(yaw) * r * 0.35, h, z + Math.sin(yaw) * r * 0.35, GREY_HI, 0);
+      const t1 = m.vert(x - Math.cos(yaw) * r * 0.3, h * 0.8, z - Math.sin(yaw) * r * 0.3, GREY_TOP, 0);
+      m.tri(t0, base[1]!, base[0]!).tri(t0, base[0]!, base[3]!);
+      m.tri(t1, base[3]!, base[2]!).tri(t1, base[2]!, base[1]!);
+      m.tri(t0, t1, base[1]!).tri(t0, base[3]!, t1);
+    } else {
+      const t = m.vert(x + rng.range(-0.5, 0.5) * r, h, z + rng.range(-0.5, 0.5) * r, GREY_HI, 0);
+      for (let k = 0; k < 4; k++) m.tri(t, base[(k + 1) % 4]!, base[k]!);
+    }
+  }
+}
+const GREY_LO: RGB = [0.52, 0.5, 0.5];
+const GREY_TOP: RGB = [0.92, 0.9, 0.88];
+const GREY_HI: RGB = [1.06, 1.03, 0.98];
+
+/** One stone the size of a hat or a saddle, grey for tinting, its foot buried. */
+function stone(m: MeshBuilder, rng: Rng): void {
+  // five buried corners, a tilted three-cornered top: nine faces
+  const yaw = rng.range(0, 6.3);
+  const base: number[] = [];
+  for (let k = 0; k < 5; k++) {
+    const a = yaw + (k / 5) * Math.PI * 2 + rng.range(-0.25, 0.25);
+    const r = rng.range(0.26, 0.4) * (k % 2 ? 0.8 : 1);
+    base.push(m.vert(Math.cos(a) * r, -0.08, Math.sin(a) * r * 0.8, GREY_LO, 0));
+  }
+  const top: number[] = [];
+  const h = rng.range(0.2, 0.32);
+  for (let k = 0; k < 3; k++) {
+    const a = yaw + 0.4 + (k / 3) * Math.PI * 2 + rng.range(-0.3, 0.3);
+    const r = rng.range(0.1, 0.2);
+    top.push(m.vert(Math.cos(a) * r, h * (k === 0 ? 1 : rng.range(0.7, 0.9)), Math.sin(a) * r * 0.8, k === 0 ? GREY_HI : GREY_TOP, 0));
+  }
+  m.tri(top[0]!, top[2]!, top[1]!);
+  // sides: base corner k stands under top corner floor(k * 3 / 5)
+  const under = [0, 0, 1, 1, 2];
+  for (let k = 0; k < 5; k++) {
+    const n = (k + 1) % 5;
+    m.tri(top[under[k]!]!, base[n]!, base[k]!);
+    if (under[n] !== under[k]) m.tri(top[under[k]!]!, top[under[n]!]!, base[n]!);
+  }
+}
+
+// ---------------------------------------------------------------- trees
+
+/**
+ * A mass of leaves: a faceted lump, lit on top and dark underneath, each ring
+ * turned half a step against the last so its faces are triangles, not bands.
+ */
+function leafMass(m: MeshBuilder, rng: Rng, x: number, y: number, z: number, rx: number, ry: number, rz: number, col: Col, sides = 6, lean = false): void {
+  const dark = shade(col, 0.55);
+  const light = mixCol(shade(col, 1.25), 0xd8c46a, 0.22);
+  // `lean`: two rings for three, for a mass that sits among others
+  const rings = lean
+    ? [
+        { t: -0.3, s: 0.9, c: shade(col, 0.68) },
+        { t: 0.42, s: 0.88, c: mixCol(col, light, 0.4) },
+      ]
+    : [
+        { t: -0.45, s: 0.62, c: dark },
+        { t: 0.1, s: 1.0, c: shade(col, 0.88) },
+        { t: 0.68, s: 0.66, c: mixCol(col, light, 0.6) },
+      ];
+  const start = m.count;
+  const a0 = rng.range(0, 6.3);
+  rings.forEach((r, ri) => {
+    for (let k = 0; k < sides; k++) {
+      const a = a0 + ((k + ri * 0.5) / sides) * Math.PI * 2;
+      const rr = r.s * rng.range(0.78, 1.18);
+      m.vert(x + Math.cos(a) * rx * rr, y + r.t * ry + rng.range(-0.12, 0.12) * ry, z + Math.sin(a) * rz * rr, shade(r.c, rng.range(0.92, 1.08)), 0);
+    }
+  });
+  for (let k = 0; k < rings.length - 1; k++) {
+    for (let i = 0; i < sides; i++) {
+      const a = start + k * sides + i;
+      const b = start + k * sides + ((i + 1) % sides);
+      m.idx.push(a, a + sides, b, b, a + sides, b + sides);
+    }
+  }
+  const bot = m.vert(x, y - ry * 0.62, z, shade(dark, 0.9), 0);
+  const top = m.vert(x + rng.range(-0.2, 0.2) * rx, y + ry * rng.range(0.95, 1.1), z + rng.range(-0.2, 0.2) * rz, light, 0);
+  const last = start + (rings.length - 1) * sides;
+  for (let i = 0; i < sides; i++) {
+    m.idx.push(bot, start + i, start + ((i + 1) % sides));
+    m.idx.push(top, last + ((i + 1) % sides), last + i);
+  }
+}
+
+/** A trunk with a flare of roots at the foot, along a path. */
+function trunk(m: MeshBuilder, pts: V3[], r0: number, r1: number, sides: number, col: Col, twist = 0): void {
+  const n = pts.length;
+  const p: V3[] = [[pts[0]![0], pts[0]![1] - 0.3, pts[0]![2]], [pts[0]![0], pts[0]![1] + 0.16, pts[0]![2]], ...pts.slice(1)];
+  const rad = [r0 * 1.75, r0 * 1.15];
+  const cols: Col[] = [shade(col, 0.6), shade(col, 0.85)];
+  const star = [0.6, 0.82];
+  for (let i = 1; i < n; i++) {
+    const t = i / (n - 1);
+    rad.push(r0 + (r1 - r0) * t);
+    cols.push(shade(col, i % 2 ? 1.08 : 0.96));
+    star.push(0.9);
+  }
+  tube(m, p, rad, sides, cols, { star, dark: 0.72, twist, open: true });
+}
+
+function limb(m: MeshBuilder, a: V3, b: V3, r0: number, r1: number, col: Col, bend = 0.12, sides = 4): void {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const mid: V3 = [(a[0] + b[0]) / 2 + bend * len * 0.6, (a[1] + b[1]) / 2 + bend * len, (a[2] + b[2]) / 2 - bend * len * 0.5];
+  tube(m, [a, mid, b], [r0, (r0 + r1) / 2, r1], sides, [shade(col, 0.9), col, shade(col, 1.1)], { open: true });
+}
+
+/** A juniper: a short twisted trunk, a dead grey limb, a dense dark crown of many small masses that starts near the ground. */
+function juniper(m: MeshBuilder, rng: Rng): void {
+  const lean = rng.range(0.1, 0.4);
+  const la = rng.range(0, 6.3);
+  const lx = Math.cos(la) * lean;
+  const lz = Math.sin(la) * lean;
+  const h = rng.range(0.8, 1.15);
+  const pts: V3[] = [
+    [0, 0, 0],
+    [lx * 0.6 - lz * 0.45, h * 0.55, lz * 0.6 + lx * 0.45],
+    [lx * 1.3, h, lz * 1.3],
+  ];
+  trunk(m, pts, 0.27, 0.17, 6, BARK_J, 0.7);
+  const top = pts[2]!;
+  const G = mixCol(JUNIPER, 0x5d6a3a, rng.next() * 0.5);
+  const D = shade(G, 0.5);
+  const L = mixCol(shade(G, 1.3), 0xb5ad62, 0.25);
+  const a0 = rng.range(0, 6.3);
+  // the skirt: masses out on the low limbs, one side heavier than the other
+  const low = rng.int(4, 5);
+  for (let i = 0; i < low; i++) {
+    const a = a0 + (i / low) * Math.PI * 2 + rng.range(-0.3, 0.3);
+    const d = rng.range(0.7, 1.15) * (i === 0 ? 1.25 : 1);
+    const e: V3 = [top[0] + Math.cos(a) * d, top[1] + rng.range(-0.3, 0.25), top[2] + Math.sin(a) * d];
+    if (i < 2) tube(m, [[top[0], top[1] - 0.15, top[2]], e], [0.1, 0.05], 3, [shade(BARK_J, 0.9), BARK_J], { open: true });
+    const r = rng.range(0.62, 0.86);
+    lump(m, rng, e[0], e[1] - 0.1, e[2], r, r * rng.range(0.9, 1.2), r * rng.range(0.85, 1.1), shade(G, rng.range(0.8, 1.0)), D, L);
+  }
+  // the shoulders, then the leader off centre: an old juniper has no clean cone
+  const mid = rng.int(2, 3);
+  const ox = rng.range(-0.25, 0.25);
+  const oz = rng.range(-0.25, 0.25);
+  for (let i = 0; i < mid; i++) {
+    const a = a0 + 0.9 + (i / mid) * Math.PI * 2 + rng.range(-0.4, 0.4);
+    const d = rng.range(0.3, 0.55);
+    const r = rng.range(0.6, 0.78);
+    lump(m, rng, top[0] + ox + Math.cos(a) * d, top[1] + rng.range(0.55, 0.9), top[2] + oz + Math.sin(a) * d, r, r * rng.range(1.0, 1.3), r, shade(G, rng.range(0.95, 1.1)), D, L);
+  }
+  lump(m, rng, top[0] + ox * 2, top[1] + rng.range(1.5, 1.8), top[2] + oz * 2, 0.5, rng.range(0.7, 0.95), 0.48, shade(G, 1.12), D, L);
+  // the dead limb every old juniper carries
+  const da = a0 + 1.0;
+  const from = pts[1]!;
+  tube(m, [from, [from[0] + Math.cos(da) * 0.8, from[1] + 0.3, from[2] + Math.sin(da) * 0.8], [from[0] + Math.cos(da) * 1.7, from[1] + 0.85, from[2] + Math.sin(da) * 1.5]], [0.08, 0.055, 0.012], 3, [DEADWOOD, BLEACHED], { open: true });
+}
+
+/** A cottonwood: a tall pale trunk that forks, a big loose crown. */
+function cottonwood(m: MeshBuilder, rng: Rng, leaf: Col): void {
+  const h = rng.range(3.4, 4.2);
+  const lx = rng.range(-0.3, 0.3);
+  const lz = rng.range(-0.3, 0.3);
+  const fork: V3 = [lx, h, lz];
+  trunk(m, [[0, 0, 0], [lx * 0.3 + 0.08, h * 0.5, lz * 0.3], fork], 0.36, 0.25, 6, BARK_C, 0.15);
+  const n = 4;
+  const a0 = rng.range(0, 6.3);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2 + rng.range(-0.35, 0.35);
+    const d = rng.range(1.25, 1.75);
+    const e: V3 = [fork[0] + Math.cos(a) * d, fork[1] + rng.range(1.3, 2.2), fork[2] + Math.sin(a) * d];
+    limb(m, fork, e, 0.17, 0.07, BARK_C, 0.1, i < 2 ? 5 : 4);
+    leafMass(m, rng, e[0] + Math.cos(a) * 0.4, e[1] + 0.6, e[2] + Math.sin(a) * 0.4, rng.range(1.6, 2.0), rng.range(1.25, 1.55), rng.range(1.6, 2.0), shade(leaf, rng.range(0.86, 1.08)));
+    if (i % 2 === 0) {
+      // a lower bough, out and down: the crown has a skirt
+      const f: V3 = [fork[0] + Math.cos(a + 0.8) * (d + 0.9), fork[1] + 0.5, fork[2] + Math.sin(a + 0.8) * (d + 0.9)];
+      limb(m, [fork[0], fork[1] - 0.5, fork[2]], f, 0.1, 0.04, BARK_C, 0.18);
+      leafMass(m, rng, f[0], f[1] + 0.45, f[2], rng.range(1.15, 1.4), 0.95, rng.range(1.15, 1.4), shade(leaf, 0.82), 5);
+    }
+  }
+  leafMass(m, rng, fork[0] + rng.range(-0.4, 0.4), fork[1] + 3.4, fork[2] + rng.range(-0.4, 0.4), 1.9, 1.5, 1.9, shade(leaf, 1.12));
+}
+
+/** A mesquite: two or three leaning trunks under a flat, wide umbrella. */
+function mesquite(m: MeshBuilder, rng: Rng): void {
+  const n = rng.int(2, 3);
+  const a0 = rng.range(0, 6.3);
+  const G = mixCol(MESQUITE, 0x8a8f4e, rng.next() * 0.5);
+  const tops: V3[] = [];
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2 + rng.range(-0.4, 0.4);
+    const d = rng.range(0.7, 1.3);
+    const h = rng.range(1.2, 1.9);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const top: V3 = [c * d, h, s * d];
+    trunk(m, [[c * 0.12, 0, s * 0.12], [c * d * 0.35 - s * 0.2, h * 0.45, s * d * 0.35 + c * 0.2], [c * d * 0.75 + s * 0.12, h * 0.8, s * d * 0.75 - c * 0.12], top], 0.14, 0.07, 5, BARK, 0.3);
+    tops.push(top);
+    leafMass(m, rng, top[0] + c * 0.25, top[1] + 0.55, top[2] + s * 0.25, rng.range(1.0, 1.25), rng.range(0.85, 1.05), rng.range(0.95, 1.2), shade(G, rng.range(0.88, 1.1)), 5);
+    const e: V3 = [top[0] + c * 1.0 - s * 0.6, top[1] + rng.range(-0.5, 0.1), top[2] + s * 1.0 + c * 0.6];
+    limb(m, top, e, 0.06, 0.025, BARK, 0.1, 3);
+    leafMass(m, rng, e[0], e[1] + 0.25, e[2], rng.range(0.75, 0.95), rng.range(0.6, 0.75), rng.range(0.7, 0.9), shade(G, rng.range(0.8, 1.0)), 5);
+  }
+  leafMass(m, rng, rng.range(-0.3, 0.3), 2.75, rng.range(-0.3, 0.3), 1.05, 0.9, 1.0, shade(G, 1.1), 5);
+}
+
+/** A river willow: a vase of thin stems, their heads of leaf leaning out and over. */
+function willow(m: MeshBuilder, rng: Rng): void {
+  const n = 4;
+  const a0 = rng.range(0, 6.3);
+  const G = mixCol(WILLOW, 0x93935e, rng.next() * 0.6);
+  for (let i = 0; i < n; i++) {
+    const a = a0 + (i / n) * Math.PI * 2 + rng.range(-0.4, 0.4);
+    const d = rng.range(0.55, 1.0);
+    const h = rng.range(1.5, 2.4);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    tube(m, [[c * 0.1, -0.2, s * 0.1], [c * d * 0.4, h * 0.55, s * d * 0.4], [c * d, h, s * d]], [0.06, 0.045, 0.02], 3, [shade(BARK, 0.9), 0x7a5a3c], { open: true });
+    leafMass(m, rng, c * (d + 0.25), h + 0.1, s * (d + 0.25), rng.range(0.6, 0.8), rng.range(0.75, 1.0), rng.range(0.6, 0.8), shade(G, rng.range(0.85, 1.08)), 5);
+  }
+  leafMass(m, rng, rng.range(-0.15, 0.15), 2.5, rng.range(-0.15, 0.15), 0.75, 0.95, 0.75, shade(G, 1.1), 5);
+}
+
+// ---------------------------------------------------------------- dead wood and bone
+
+/** A dead tree: a flared, fluted trunk broken off at the top, crooked limbs down to points. */
+export function snag(m: MeshBuilder, rng: Rng, h = 3.4): void {
+  const C = mixCol(0x7f6e5e, 0x66513f, rng.next());
+  const r = h * 0.07;
+  const la = rng.range(0, 6.3);
+  const lean = rng.range(0.05, 0.22) * h;
+  const lx = Math.cos(la) * lean;
+  const lz = Math.sin(la) * lean;
+  const pts: V3[] = [
+    [0, 0, 0],
+    [lx * 0.25 - lz * 0.5, h * 0.34, lz * 0.25 + lx * 0.5],
+    [lx * 0.6 + lz * 0.35, h * 0.68, lz * 0.6 - lx * 0.35],
+    [lx, h, lz],
+  ];
+  // the trunk, to a snapped end
+  const p: V3[] = [[0, -0.3, 0], [0, 0.18, 0], pts[1]!, pts[2]!, pts[3]!];
+  tube(m, p, [r * 1.9, r * 1.2, r * 0.98, r * 0.78, r * 0.4], 5, [shade(C, 0.55), shade(C, 0.8), C, shade(C, 1.1), mixCol(C, BLEACHED, 0.5)], { star: [0.6, 0.8, 0.9, 1, 1], dark: 0.7, twist: 0.45, dome: 1.6 });
+  const n = rng.int(2, 3);
+  let a = la + rng.range(1, 2);
+  for (let i = 0; i < n; i++) {
+    a += rng.range(1.6, 2.6);
+    const t = 0.42 + (i / n) * 0.4 + rng.range(-0.05, 0.05);
+    const seg = t < 0.68 ? 1 : 2;
+    const u = t < 0.68 ? (t - 0.34) / 0.34 : (t - 0.68) / 0.32;
+    const f: V3 = [pts[seg]![0] + (pts[seg + 1]![0] - pts[seg]![0]) * u, pts[seg]![1] + (pts[seg + 1]![1] - pts[seg]![1]) * u, pts[seg]![2] + (pts[seg + 1]![2] - pts[seg]![2]) * u];
+    const L = h * rng.range(0.34, 0.56) * (1.1 - t * 0.4);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const k: V3 = [f[0] + c * L * 0.6, f[1] + L * rng.range(0.1, 0.35), f[2] + s * L * 0.6];
+    const e: V3 = [k[0] + c * L * 0.35 - s * L * 0.2, k[1] + L * rng.range(0.4, 0.7), k[2] + s * L * 0.35 + c * L * 0.2];
+    tube(m, [f, k, e], [r * 0.62, r * 0.42, r * 0.07], 4, [C, shade(C, 1.1), mixCol(C, BLEACHED, 0.5)], { open: true });
+    // a twig off the elbow
+    tube(m, [k, [k[0] + s * L * 0.3 + c * L * 0.15, k[1] + L * 0.3, k[2] - c * L * 0.3 + s * L * 0.15]], [r * 0.26, r * 0.04], 3, [C, mixCol(C, BLEACHED, 0.5)], { open: true });
+  }
+}
+
+/** A bleached log lying where it fell, one stub of a branch left on it. */
+export function log(m: MeshBuilder, rng: Rng, len = 2.4): void {
+  const C = mixCol(BLEACHED, DEADWOOD, rng.next() * 0.6);
+  const r = len * rng.range(0.06, 0.085);
+  const pts: V3[] = [
+    [-len / 2, r * 0.6, 0],
+    [-len * 0.1, r * 0.72, rng.range(-0.1, 0.1) * len],
+    [len * 0.25, r * 0.66, rng.range(-0.06, 0.06) * len],
+    [len / 2, r * 0.5, 0],
+  ];
+  tube(m, pts, [r * 1.15, r, r * 0.85, r * 0.6], 5, [shade(C, 0.8), C, shade(C, 1.06), C], { star: 0.9, dark: 0.75, dome: 0.8 });
+  // the root end, snapped
+  const b = pts[0]!;
+  const c = m.vert(b[0] - r * 0.5, b[1], b[2], shade(C, 0.5), 0);
+  const s0 = m.count - 1 - 5 * 4 - 1;
+  for (let i = 0; i < 5; i++) m.tri(c, s0 + i, s0 + ((i + 1) % 5));
+  const f = pts[1]!;
+  tube(m, [f, [f[0] + 0.15, f[1] + len * 0.2, f[2] + len * 0.12]], [r * 0.4, r * 0.1], 3, [C, BLEACHED], { open: true });
+}
+
+/** A stump with a splintered top. */
+export function stump(m: MeshBuilder, rng: Rng, h = 0.5): void {
+  const C = mixCol(DEADWOOD, BARK, rng.next() * 0.5);
+  const r = rng.range(0.16, 0.24);
+  tube(m, [[0, -0.2, 0], [0, 0.08, 0], [rng.range(-0.04, 0.04), h, rng.range(-0.04, 0.04)]], [r * 1.7, r * 1.15, r * 0.9], 6, [shade(C, 0.55), shade(C, 0.85), C], { star: [0.62, 0.84, 0.94], dark: 0.72, open: true });
+  // the break: a splinter up one side
+  const top = m.count - 6;
+  const sp = m.vert(r * 0.4, h + rng.range(0.15, 0.35), r * 0.2, BLEACHED, 0);
+  const lo = m.vert(-r * 0.2, h - 0.06, -r * 0.1, shade(BLEACHED, 0.7), 0);
+  for (let i = 0; i < 6; i++) m.tri(i < 3 ? sp : lo, top + ((i + 1) % 6), top + i);
+  m.tri(sp, lo, top).tri(sp, top + 3, lo);
+}
+
+export function steerSkull(m: MeshBuilder): void {
   m.taper(0, 0.12, 0, 0.2, 0.16, 0.34, 0.6, 0.5, BONE, 0.1, 0, 0, 0.08);
   m.box(0.07, 0.15, 0.02, 0.05, 0.05, 0.05, 0x1c1410, 0);
   m.box(-0.07, 0.15, 0.02, 0.05, 0.05, 0.05, 0x1c1410, 0);
@@ -250,48 +1106,74 @@ function steerSkull(m: MeshBuilder): void {
   m.rod([-0.42, 0.3, -0.16], [-0.55, 0.46, -0.1], 0.02, 0.004, 4, shade(BONE, 0.9), 0.1);
 }
 
-function reeds(m: MeshBuilder, rng: Rng): void {
-  for (let i = 0; i < 9; i++) {
-    const x = rng.range(-0.4, 0.4);
-    const z = rng.range(-0.4, 0.4);
-    const h = rng.range(0.9, 1.7);
-    const lean = rng.range(-0.2, 0.2);
-    m.rod([x, -0.2, z], [x + lean, h, z + lean * 0.5], 0.018, 0.01, 3, i % 2 ? 0x8a9a4a : 0x6f8240, 0);
-    if (i % 3 === 0) m.rod([x + lean, h, z + lean * 0.5], [x + lean * 1.1, h + 0.22, z + lean * 0.55], 0.035, 0.03, 4, 0x5a3a22, 0);
-  }
-}
+// ---------------------------------------------------------------- the kinds
 
-/** Register every natural kind on the dresser. */
+/** How far each ring of the ground cover is drawn, metres from the camera to the near side of its square. */
+const NEAR = 42;
+const MID = 100;
+const SCRUB = 125;
+
+/**
+ * Register every natural kind on the dresser.
+ *
+ * What a kind costs is one draw for every square of ground it stands in, so
+ * the sown country (scatter.ts) uses few: dense near cover in small squares
+ * that leave by pieces, scrub in the cell's square, trees and the sparse
+ * kinds in wide ones. The other names are kept for the places that set a
+ * bush or a rock by hand.
+ */
 export function registerNature(d: Dresser): void {
   const rng = new Rng(4242);
-  d.kind('saguaro_a', (m) => saguaro(m, 5.4, [[0.3, 2.3, 0.85, 1.9], [3.5, 3.0, 0.75, 1.3]]), 'stiff');
-  d.kind('saguaro_b', (m) => saguaro(m, 4.2, [[1.9, 2.0, 0.8, 1.5]]), 'stiff');
-  d.kind('saguaro_c', (m) => saguaro(m, 6.6, [[0.9, 2.6, 0.9, 2.4], [4.1, 3.4, 0.8, 1.7], [2.6, 4.2, 0.7, 1.0]]), 'stiff');
-  d.kind('saguaro_d', (m) => saguaro(m, 2.6, []), 'stiff');
+  // ---- ground cover, near ring: no shadows, gone past a stone's throw
+  d.kind('grass_a', (m) => grassTuft(m, rng, 0.5, 7, GRASS, GRASS_D, GRASS_L, 1), 'leaf', false, NEAR, 25);
+  d.kind('grass_b', (m) => grassTuft(m, rng, 0.34, 7, 0xd8bd6e, 0x94703a, 0xecd9a0, 1), 'leaf', false, NEAR, 25);
+  d.kind('grass_c', (m) => grassTuft(m, rng, 0.6, 7, 0x9aa04e, 0x5f6a30, 0xbcbf6c, 1), 'leaf', false, NEAR, 25);
+  d.kind('stones', (m) => stones(m, rng, 4, 0.5, 0.12), 'none', false, NEAR, 25);
+  // ---- mid ring
+  d.kind('bunch', (m) => grassBunch(m, rng), 'leaf', false, MID);
+  d.kind('stone', (m) => stone(m, rng), 'none', false, MID);
+  d.kind('tumble', (m) => tumbleweed(m, rng), 'leaf', false, 110, 100);
+  d.kind('reeds', (m) => reeds(m, rng), 'leaf', false, 130);
+  // ---- scrub: the dome, the broom, the mat. Sage by default; the tint makes rabbitbrush, greasewood, blackbrush
+  // (no shadow of their own: a bush is too small for the map, and each kind in a cell would be drawn again by it)
+  d.kind('sage_a', (m) => scrub(m, rng, { r: 0.46, h: 0.56, n: 3, spread: 0.36, lift: 0.02, col: SAGE, dark: SAGE_D, tip: SAGE_L, twigs: 5 }), 'leaf', false, SCRUB);
+  d.kind('sage_b', (m) => scrub(m, rng, { r: 0.34, h: 0.6, n: 2, spread: 0.26, lift: 0.16, col: SAGE, dark: SAGE_D, tip: 0xc4c08e, twigs: 7, stems: 3 }), 'leaf', false, SCRUB);
+  d.kind('sage_c', (m) => scrub(m, rng, { r: 0.5, h: 0.3, n: 2, spread: 0.5, lift: 0, col: SAGE, dark: SAGE_D, tip: SAGE_L, twigs: 4, stems: 1 }), 'leaf', false, SCRUB);
+  d.kind('yucca', (m) => yucca(m, rng), 'leaf', true, 200);
+  d.kind('agave', (m) => agave(m, rng), 'leaf', false, 130, 100);
+  d.kind('ocotillo', (m) => ocotillo(m, rng), 'leaf', true, 220);
+  // ---- trees: they sway, so they are instanced. In the cell's own square: a wide one would put a whole
+  // grove in the near shadow map for one tree in reach (far ones are merged by the Dresser's far blocks)
+  for (const v of ['a', 'b', 'c']) d.kind(`juniper_${v}`, (m) => juniper(m, rng), 'leaf', true);
+  d.kind('cottonwood_a', (m) => cottonwood(m, rng, LEAF), 'leaf', true);
+  d.kind('cottonwood_b', (m) => cottonwood(m, rng, LEAF_GOLD), 'leaf', true);
+  d.kind('cottonwood_c', (m) => cottonwood(m, rng, mixCol(LEAF, LEAF_GOLD, 0.45)), 'leaf', true);
+  d.kind('mesquite_a', (m) => mesquite(m, rng), 'leaf', true);
+  d.kind('mesquite_b', (m) => mesquite(m, rng), 'leaf', true);
+  d.kind('willow_a', (m) => willow(m, rng), 'leaf', true, 260);
+  d.kind('willow_b', (m) => willow(m, rng), 'leaf', true, 260);
+  // ---- kept for the places: what the sown country models afresh each time, as fixed kinds
+  d.kind('saguaro_a', (m) => saguaro(m, rng, 5.4, 2), 'stiff');
+  d.kind('saguaro_b', (m) => saguaro(m, rng, 4.2, 1), 'stiff');
+  d.kind('saguaro_c', (m) => saguaro(m, rng, 6.6, 3), 'stiff');
+  d.kind('saguaro_d', (m) => saguaro(m, rng, 2.6, 0), 'stiff');
   d.kind('pear_a', (m) => pricklyPear(m, rng), 'none');
   d.kind('pear_b', (m) => pricklyPear(m, rng), 'none');
-  d.kind('barrel', (m) => {
-    m.blob(0, 0.3, 0, 0.3, 0.36, 0.3, 7, 3, CACTUS, 0.05);
-    m.blob(0, 0.66, 0, 0.1, 0.05, 0.1, 5, 2, 0xd9a13a, 0.1);
-  });
-  d.kind('sage_a', (m) => sagebrush(m, rng, SAGE, SAGE_D), 'leaf', true, 190);
-  d.kind('sage_b', (m) => sagebrush(m, rng, 0xa39a6a, 0x7a744c), 'leaf', true, 190);
-  d.kind('sage_c', (m) => sagebrush(m, rng, 0x6f7f4f, 0x55653d), 'leaf', true, 190);
-  d.kind('grass_a', (m) => grassTuft(m, rng, GRASS, GRASS_D, 0.5), 'leaf', false, 85);
-  d.kind('grass_b', (m) => grassTuft(m, rng, 0xd8bd6e, 0xb08a44, 0.34), 'leaf', false, 85);
-  d.kind('grass_c', (m) => grassTuft(m, rng, 0x9aa04e, 0x6f7a38, 0.6), 'leaf', false, 85);
-  d.kind('yucca', (m) => yucca(m, rng), 'stiff');
-  d.kind('juniper_a', (m) => juniper(m, rng), 'leaf');
-  d.kind('juniper_b', (m) => juniper(m, rng), 'leaf');
-  d.kind('cottonwood_a', (m) => cottonwood(m, rng, LEAF), 'leaf');
-  d.kind('cottonwood_b', (m) => cottonwood(m, rng, LEAF_GOLD), 'leaf');
-  d.kind('dead_a', (m) => deadTree(m, rng), 'stiff');
-  d.kind('dead_b', (m) => deadTree(m, rng), 'stiff');
-  d.kind('boulder_a', (m) => boulder(m, 1, 0.9, 0.8, 0.7, ROCK));
-  d.kind('boulder_b', (m) => boulder(m, 2, 1.2, 0.6, 0.9, ROCK_D));
-  d.kind('boulder_c', (m) => boulder(m, 3, 0.7, 1.1, 0.75, 0xa8663f));
-  d.kind('slab', (m) => boulder(m, 4, 1.6, 0.35, 1.1, 0x8a4f34));
-  d.kind('pebbles', (m) => pebbles(m, rng), 'none', false, 70);
+  d.kind('barrel', (m) => barrelCactus(m, rng));
+  d.kind('dead_a', (m) => snag(m, rng, 3.4), 'stiff');
+  d.kind('dead_b', (m) => snag(m, rng, 2.8), 'stiff');
+  d.kind('boulder_a', (m) => rock(m, rng, 0.9, 0.8, 0.7, ROCK));
+  d.kind('boulder_b', (m) => rock(m, rng, 1.2, 0.6, 0.9, ROCK_D, { style: 'block' }));
+  d.kind('boulder_c', (m) => rock(m, rng, 0.7, 1.1, 0.75, 0xa8663f));
+  d.kind('slab', (m) => rock(m, rng, 1.6, 0.35, 1.1, 0x8a4f34, { style: 'slab' }));
+  d.kind('pebbles', (m) => {
+    for (let i = 0; i < 4; i++) {
+      const a = rng.range(0, 6.3);
+      const r = rng.range(0.15, 0.7);
+      m.push().translate(Math.cos(a) * r, 0, Math.sin(a) * r);
+      rock(m, rng, rng.range(0.07, 0.18), rng.range(0.05, 0.12), rng.range(0.07, 0.16), i % 2 ? ROCK : ROCK_D, { cheap: true });
+      m.pop();
+    }
+  }, 'none', false, 70);
   d.kind('skull', (m) => steerSkull(m), 'none', false, 90);
-  d.kind('reeds', (m) => reeds(m, rng), 'leaf', false, 120);
 }
