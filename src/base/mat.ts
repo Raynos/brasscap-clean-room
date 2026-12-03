@@ -111,7 +111,7 @@ export function litNode(opts: any = {}): THREE.Material {
 
 /** The ground: strata on the faces, sand on the flats, roads, the mines' rock and silver, the river bed. */
 export function terrainNode(): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial();
+  const m = new THREE.MeshPhysicalNodeMaterial();
   m.flatShading = true;
   const roads = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
   roads.needsUpdate = true;
@@ -279,6 +279,9 @@ export function terrainNode(): THREE.Material {
     })();
   }
   m.roughnessNode = float(1).sub(glossV.mul(0.75));
+  // Dry sand and rock have next to no mirror in them. Left at a standard surface's four per cent,
+  // the low sun's glancing reflection burned the whole ground toward it out to white.
+  m.specularIntensityNode = mix(float(0.15), float(1), glossV);
   m.metalnessNode = silverV.mul(0.6);
   m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05);
   m.aoNode = vAo;
