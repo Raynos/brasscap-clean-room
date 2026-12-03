@@ -9,7 +9,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, fract, instanceIndex, max, mix, mrt, normalView, normalize, positionGeometry,
-  positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, packNormalToRGB,
+  positionView, positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, packNormalToRGB,
 } from 'three/tsl';
 import { air, fall, fogAmount, skyCol } from './air';
 import { skyVis } from './light';
@@ -35,7 +35,10 @@ function glowOnly(m: any): void {
 /** Additive glow from a vec4 vertex colour: sword trails, tracers. */
 const vertexGlow: Port = (m) => {
   const c = attribute('color', 'vec4');
-  m.outputNode = vec4(c.rgb.mul(c.a), 0);
+  // It thins out toward the lens: after a lunge the trail's tail lies where the drifter stood, which
+  // is where the camera now is, and a blade-wide ribbon a hand from the lens was a white bar across the frame.
+  const near = smoothstep(0.8, 2.6, positionView.z.negate());
+  m.outputNode = vec4(c.rgb.mul(c.a).mul(near), 0);
 };
 
 /** Shock rings: one flat colour. */

@@ -915,8 +915,9 @@
    and within a short reach of either thumb. Portrait: in the gap above the
    button cluster (which is laid out in px from the bottom), never over the
    crosshair, and narrow enough to pass between the first-person buttons. */
+/* portrait: under the drifter's boots and over the thumbs' controls, not across his back */
 #ui.portrait .prompt {
-  bottom: min(calc(315px + var(--sb)), calc(50% - 76px));
+  bottom: min(calc(206px + var(--sb)), calc(50% - 76px));
   max-width: calc(100vw - 164px);
   min-height: 44px;
 }

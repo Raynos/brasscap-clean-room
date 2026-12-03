@@ -34,7 +34,7 @@ sheriff).
 | 8 | Sprint dust is a pale blob underfoot | Look | Fixed, a2772ff |
 | 9 | Coat tails flare out like wings at a sprint | Motion | Open |
 | 10 | HUD text looked small on the sheet; fine at full size | Look | No bug |
-| 11 | A panel opens at the left, then jumps to the middle | Look | Open |
+| 11 | A panel opens at the left, then jumps to the middle | Look | Not found |
 | 12 | Dust and smoke drew as dark discs | Look | Fixed, 81eb4cc |
 | 13 | Lamp-lit caves burned out | Look | Fixed, fc088c5 |
 
@@ -45,3 +45,58 @@ beside their codex targets.
 Not reached in round 1: the script used the wrong key to advance the
 talk, so the quest was never taken and the coyote fight never
 happened. That is fixed in the script; the fight is round 2's.
+
+## Round 2, phone portrait: what the sheets showed
+
+`tools/look/firstplay.sh -p` on 2026-12-03, 190 frames.
+
+| # | Bug | Kind | State |
+|---|---|---|---|
+| 14 | A black frame after New game is pressed | Look | Fixed, 0e184ea |
+| 15 | Footstep dust is pale coins in the shade | Look | Fixed, 223f12b |
+| 16 | The face in a talk close-up is dark | Look | Fixed, base |
+| 17 | Only the nearest twelve lamps light anything | Look | Fixed, 6793558 |
+| 18 | "Talk to" sits across the drifter's back | Look | Fixed |
+| 19 | The camera goes inside the well roof post | Logic | Logic lane |
+| 20 | Speech bubbles run under the HUD's button column | Look | Open, small |
+
+How each was fixed:
+
+- 14: the loading picture is the page's own background (`index.html`),
+  so it is there before any script runs.
+- 15: a puff is a faceted shape of five to seven sides, lit from above,
+  in the colour of the light the ground lies in (`src/base/ports.ts`).
+  Left its own tan, it went olive against the red street.
+- 16: in a talk the base holds a reflector to the speaker's face: one
+  soft warm light beside the camera, just under the eye line so it
+  reaches in under a hat brim (`Lamps.portrait`, `src/base/light.ts`).
+- 17: on a phone, small fixed lamps are baked into a top-down map of
+  the zone (`src/base/pools.ts`), each onto the floor the physics finds
+  under it. Every lamp in the zone lights its floor for one texture
+  read. Big cavern lamps and lights that move or die stay real.
+- 18: the prompt moved to under his boots, over the thumbs' controls.
+
+The recorder itself moved on before the talk opened (the camera comes
+round to the speaker first), so round 2 never reached the fight. It
+now waits for the talk.
+
+Row 11 was looked for and not found: each panel's box was traced frame
+by frame as it opened on desktop (map, bags, journal, rider, talk) and
+its left edge never moved more than 5 px from the middle.
+
+## Round 3, phone portrait: the talk and the fight
+
+The same run with the fixes in, 183 frames: the talk opens, the quest
+is taken, and the drifter fights the coyotes at their camp (two down,
+85 health left).
+
+| # | Bug | Kind | State |
+|---|---|---|---|
+| 21 | A white bar across the frame after a lunge | Look | Fixed |
+| 22 | The camera goes into the camp's tents in the fight | Logic | Logic lane |
+| 23 | Pale streaks cross the sky away from the sun | Look | Open |
+
+21 was the blade's trail: after a lunge its tail lies where the
+drifter stood, which is where the camera now is, and a blade-wide
+ribbon a hand from the lens fills the frame. The trail now thins out
+toward the lens (`vertexGlow`, `src/base/ports.ts`).
