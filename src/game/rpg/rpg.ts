@@ -36,6 +36,7 @@ import {
   type MarkerLook,
 } from './logic';
 import { NpcActors, type NpcActor } from './npcs';
+import { TownLife } from './townlife';
 import { RpgProps } from './props';
 import { Tags, type Tag } from './tags';
 import { Tracker } from './tracker';
@@ -61,6 +62,8 @@ export class Rpg implements System {
   /** Everything you can press F / tap the prompt on. Add your own with `rpg.interact.add({...})`. */
   readonly interact = new Interactions();
   readonly npcs: NpcActors;
+  /** Townsfolk on Main Street and drifters on the roads. */
+  readonly town: TownLife;
   readonly props: RpgProps;
   readonly regions: RegionMap;
   /** Real-time tick: runs every frame, also while paused. */
@@ -122,6 +125,7 @@ export class Rpg implements System {
     this.tags = new Tags(g.hud.root, g.hud.root.querySelector(':scope > .plate'));
     this.npcs = new NpcActors(g);
     this.npcs.placeAll((id) => this.quests.stateOf(id));
+    this.town = new TownLife(g, this.tags);
     // waypoints to a person point at where they stand, not at their place's POI
     this.quests.npcAt = (id) => this.npcs.get(id)?.pos;
     for (const a of this.npcs.list) {
@@ -229,6 +233,7 @@ export class Rpg implements System {
     this.quests.update(dt, pl.pos);
     if (this.quests.revision !== this.rev) this.refresh();
     this.npcs.update(dt);
+    this.town.update(dt);
     this.props.update(dt);
     if (pl.grounded && !g.state.dead) this.lastSafe.copy(pl.pos);
 
@@ -262,7 +267,12 @@ export class Rpg implements System {
   private refresh(): void {
     this.rev = this.quests.revision;
     this.npcs.placeAll((id) => this.quests.stateOf(id));
-    for (const [a, tag] of this.npcTags) tag.marker = a.free ? markerLook(this.quests.marker(a.def.id)) : markerLook('none');
+    for (const [a, tag] of this.npcTags) {
+      const mk = a.free ? this.quests.marker(a.def.id) : 'none';
+      tag.marker = markerLook(mk);
+      // a yellow ! or ? stops them on their round and turns them to the drifter
+      a.beckon = mk === 'available' || mk === 'ready';
+    }
     this.boardMk = markerLook(boardMarker(this.quests.board(), this.game.state.level));
     this.boardTag.marker = this.boardMk;
     this.props.refresh();
