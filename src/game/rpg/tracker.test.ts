@@ -42,4 +42,17 @@ describe('quest tracker', () => {
     expect(html).toContain('Pelts &amp; &lt;Hides&gt;');
     expect(trackerHtml([view({ id: 'b', state: 'ready', turnIn: 'board' })])).toContain('the bounty board');
   });
+
+  it('at rest, shows one objective line: the first quest, without its name', () => {
+    const qs = [
+      view({ id: 'a', name: 'First', objectives: [{ text: 'Ride north', done: false }] }),
+      view({ id: 'b', name: 'Second', objectives: [{ text: 'Dig', done: false }] }),
+    ];
+    const one = trackerHtml(qs, Infinity, true);
+    expect(one).toContain('Ride north');
+    expect(one).not.toContain('First');
+    expect(one).not.toContain('Dig');
+    expect(one.match(/<p/g)?.length).toBe(1);
+    expect(trackerHtml(qs)).toContain('Second');
+  });
 });

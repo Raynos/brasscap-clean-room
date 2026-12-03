@@ -2,6 +2,7 @@
 // landscape phone and desktop. Panels (bags, map, quests ...) live elsewhere.
 import * as THREE from 'three';
 import { bus } from '../core/events';
+import { hudShow, ToastQueue, TOAST_HOLD, type HudShow } from './quiet-logic';
 import { input, type Action } from '../input';
 import type { Game } from '../game/game';
 import { icon } from './icons';
@@ -216,6 +217,8 @@ export class Hud {
     this.panels = el('div', 'panels');
     root.append(this.panels);
 
+    // a quest moving opens the tracker out for a while
+    for (const ev of ['quest:accepted', 'quest:progress', 'quest:objective', 'quest:completed'] as const) bus.on(ev, () => (this.questT = 0));
     bus.on('toast', (t) => {
       // loot goes to the chat ledger instead, once a log is listening
       if (this.takeToast?.(t)) return;
@@ -253,14 +256,28 @@ export class Hud {
   }
 
   // ------------------------------------------------------------ messages
+  /** Queue a toast: the slot shows one at a time (update() puts each up in turn). */
   toast(text: string, kind: string = 'info', color?: string): void {
+    this.toasts.push({ text, kind, color });
+  }
+
+  private showToast(text: string, kind: string, color?: string): void {
     const t = el('div', `t ${kind}`);
     t.textContent = text;
     if (color) t.style.color = color;
+    // one slot: the one before steps out for it
+    while (this.feed.firstElementChild) this.feed.firstElementChild.remove();
     this.feed.prepend(t);
-    while (this.feed.childElementCount > 5) this.feed.lastElementChild!.remove();
-    setTimeout(() => t.remove(), 3700);
+    setTimeout(() => t.remove(), (TOAST_HOLD + 0.9) * 1000);
   }
+
+  /** One toast at a time; the rest wait their turn (quiet-logic.ts). */
+  private readonly toasts = new ToastQueue();
+  /** What the quiet HUD shows now: read by the tracker for its one line at rest. */
+  quiet: HudShow = { bars: true, tracker: 'full' };
+  private stirT = Infinity;
+  private questT = Infinity;
+  private lastHp = -1;
 
   /** A taker for toasts (the chat ledger): true means it took the toast and the feed skips it. */
   takeToast: ((t: { text: string; kind?: string; color?: string }) => boolean) | null = null;
@@ -420,6 +437,28 @@ export class Hud {
     if (fp !== this.last.fp) {
       this.last.fp = fp;
       this.root.classList.toggle('fp', fp);
+    }
+    // the quiet HUD: health and dodge pips only when they matter, the tracker one line at rest
+    const t = this.toasts.tick(dt);
+    if (t) this.showToast(t.text, t.kind, t.color);
+    {
+      const fight = (g.mobs?.inCombat ?? 0) > 0;
+      const s = g.state;
+      if (s && Math.ceil(s.hp) !== this.lastHp) {
+        this.lastHp = Math.ceil(s.hp);
+        this.stirT = 0;
+      }
+      this.stirT = fight ? 0 : this.stirT + dt;
+      this.questT += dt;
+      const q = hudShow({ fight, hp: s?.hp ?? 1, hpMax: s?.maxHp ?? 1, stamina: g.player.stamina, staminaMax: 3, sinceStir: this.stirT, sinceQuest: this.questT });
+      if (q.bars !== this.quiet.bars) {
+        // (the class is for whoever styles a fade; hiding is plain visibility, the look unchanged)
+        this.root.classList.toggle('calm', !q.bars);
+        const v = q.bars ? '' : 'hidden';
+        this.hpFill.parentElement!.style.visibility = v;
+        for (const p of this.pips) p.style.visibility = v;
+      }
+      this.quiet = q;
     }
     // dodge charges
     const st = g.player.stamina;

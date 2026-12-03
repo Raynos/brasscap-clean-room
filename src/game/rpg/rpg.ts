@@ -176,7 +176,14 @@ export class Rpg implements System {
     this.props = new RpgProps(g, this.interact, this.quests, (poiId) => this.openMapAt(poiId));
 
     // ---- HUD
-    this.tracker = new Tracker(g.hud.tracker, this.quests, () => (g.hud.layoutKind === 'desktop' ? 3 : 2), () => st.level);
+    this.tracker = new Tracker(
+      g.hud.tracker,
+      this.quests,
+      () => (g.hud.layoutKind === 'desktop' ? 3 : 2),
+      () => st.level,
+      // at rest, one objective line (src/ui/quiet-logic.ts)
+      () => g.hud.quiet.tracker === 'line',
+    );
     this.fadeEl = document.createElement('div');
     this.fadeEl.className = 'rpg-fade';
     g.hud.root.append(this.fadeEl);
