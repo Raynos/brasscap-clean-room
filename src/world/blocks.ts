@@ -58,6 +58,11 @@ export function mergeShared(geos: THREE.BufferGeometry[]): { whole: THREE.Buffer
     let at = 0;
     for (const g of geos) {
       const b = g.attributes[n] as THREE.BufferAttribute;
+      // (a geometry with no grain of its own has none: zeros)
+      if (!b && n === 'grain') {
+        at += g.attributes.position!.count * a.itemSize;
+        continue;
+      }
       if (!b || b.itemSize !== a.itemSize || b.array.constructor !== a.array.constructor) throw new Error(`mergeShared: attribute ${n} differs`);
       out.set(b.array as ArrayLike<number>, at);
       at += b.array.length;

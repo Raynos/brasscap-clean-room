@@ -47,6 +47,11 @@ export class MeshBuilder {
   pos: number[] = [];
   col: number[] = [];
   nrm: number[] = [];
+  /**
+   * What each vertex's piece is made of, for the surface the material draws on it: the way the
+   * grain runs (x, y, z, each -127..127) and 127 for timber, -127 for masonry, 0 for neither.
+   */
+  grn: number[] = [];
   si: number[] = [];
   sw: number[] = [];
   idx: number[] = [];
@@ -57,6 +62,14 @@ export class MeshBuilder {
   skin: Skin = 0;
   color: Col = 0xffffff;
   gloss = 0;
+  /**
+   * What the pieces that follow are made of. 0: the builder judges by shape (a piece much longer
+   * than it is wide is timber, with its grain along it). 1: timber whatever its shape. 2: masonry
+   * (stone, adobe, plaster), which cracks and has no grain.
+   */
+  surf: 0 | 1 | 2 = 0;
+  private g: [number, number, number, number] = [0, 0, 0, 0];
+  private gHeld = false;
   /** When set, all vertices are offset by this much along the bone-space y (used to seat parts). */
 
   get count(): number {
@@ -98,12 +111,76 @@ export class MeshBuilder {
     return out.set(x, y, z).applyMatrix4(this.m);
   }
 
+  /**
+   * The piece about to be made: `long` is how long it is along (ax, ay, az) and `wide` how far
+   * across, both before the transform. Returns whether this call set it (and so must clear it).
+   */
+  private grain(ax: number, ay: number, az: number, long: number, wide: number): boolean {
+    if (this.gHeld) return false;
+    this.gHeld = true;
+    if (this.surf === 2) {
+      this.g = [0, 0, 0, -127];
+      return true;
+    }
+    const e = this.m.elements;
+    const x = e[0]! * ax + e[4]! * ay + e[8]! * az;
+    const y = e[1]! * ax + e[5]! * ay + e[9]! * az;
+    const z = e[2]! * ax + e[6]! * ay + e[10]! * az;
+    const l = Math.hypot(x, y, z);
+    if (l > 1e-9 && (this.surf === 1 || long >= wide * 2.2)) this.g = [Math.round((x / l) * 127), Math.round((y / l) * 127), Math.round((z / l) * 127), 127];
+    return true;
+  }
+  private gStack: [number, number, number, number, boolean][] = [];
+  /**
+   * Say what the vertices that follow are made of, until `grainPop`: timber (1) with its grain
+   * along (x, y, z) in the builder's frame, or masonry (2). For helpers that lay their own
+   * vertices; the builder's own primitives judge for themselves unless one of these holds.
+   */
+  grainPush(kind: 1 | 2, x = 0, y = 1, z = 0): this {
+    this.gStack.push([this.g[0], this.g[1], this.g[2], this.g[3], this.gHeld]);
+    this.gHeld = true;
+    if (kind === 2) this.g = [0, 0, 0, -127];
+    else {
+      const e = this.m.elements;
+      const ax = e[0]! * x + e[4]! * y + e[8]! * z;
+      const ay = e[1]! * x + e[5]! * y + e[9]! * z;
+      const az = e[2]! * x + e[6]! * y + e[10]! * z;
+      const l = 127 / (Math.hypot(ax, ay, az) || 1);
+      this.g = [Math.round(ax * l), Math.round(ay * l), Math.round(az * l), 127];
+    }
+    return this;
+  }
+  grainPop(): this {
+    const w = this.gStack.pop();
+    if (w) {
+      this.g = [w[0], w[1], w[2], w[3]];
+      this.gHeld = w[4];
+    }
+    return this;
+  }
+  private grainEnd(mine: boolean): void {
+    if (!mine) return;
+    this.gHeld = false;
+    this.g = [0, 0, 0, 0];
+  }
+  /** A box's grain: along its longest side, as the transform leaves it. */
+  private grainBox(w: number, h: number, d: number): boolean {
+    const e = this.m.elements;
+    const lx = Math.hypot(e[0]!, e[1]!, e[2]!) * Math.abs(w);
+    const ly = Math.hypot(e[4]!, e[5]!, e[6]!) * Math.abs(h);
+    const lz = Math.hypot(e[8]!, e[9]!, e[10]!) * Math.abs(d);
+    if (lx >= ly && lx >= lz) return this.grain(1, 0, 0, lx, Math.max(ly, lz));
+    if (ly >= lz) return this.grain(0, 1, 0, ly, Math.max(lx, lz));
+    return this.grain(0, 0, 1, lz, Math.max(lx, ly));
+  }
+
   // ---- low level
   vert(x: number, y: number, z: number, col: Col = this.color, gloss = this.gloss, skin: Skin = this.skin): number {
     this.v.set(x, y, z).applyMatrix4(this.m);
     this.pos.push(this.v.x, this.v.y, this.v.z);
     const c = toRgb(col);
     this.col.push(c[0], c[1], c[2], gloss);
+    this.grn.push(this.g[0], this.g[1], this.g[2], this.g[3]);
     if (typeof skin === 'number') {
       this.si.push(skin, 0, 0, 0);
       this.sw.push(1, 0, 0, 0);
@@ -130,7 +207,9 @@ export class MeshBuilder {
     const hy = h / 2;
     const hz = d / 2;
     const v: number[] = [];
+    const mine = this.grainBox(w, h, d);
     for (let i = 0; i < 8; i++) v.push(this.vert(x + (i & 1 ? hx : -hx), y + (i & 2 ? hy : -hy), z + (i & 4 ? hz : -hz), col, gloss, skin));
+    this.grainEnd(mine);
     this.quadI(v[0]!, v[2]!, v[3]!, v[1]!); // -z
     this.quadI(v[4]!, v[5]!, v[7]!, v[6]!); // +z
     this.quadI(v[0]!, v[4]!, v[6]!, v[2]!); // -x
@@ -160,6 +239,7 @@ export class MeshBuilder {
     shiftZ = 0,
   ): this {
     const v: number[] = [];
+    const mine = this.grainBox(w, h, d);
     for (let i = 0; i < 8; i++) {
       const top = (i & 2) !== 0;
       const sx = top ? topScaleX : 1;
@@ -175,6 +255,7 @@ export class MeshBuilder {
         ),
       );
     }
+    this.grainEnd(mine);
     this.quadI(v[0]!, v[2]!, v[3]!, v[1]!);
     this.quadI(v[4]!, v[5]!, v[7]!, v[6]!);
     this.quadI(v[0]!, v[4]!, v[6]!, v[2]!);
@@ -190,6 +271,13 @@ export class MeshBuilder {
    */
   loft(rings: Ring[], sides = 6, capStart = true, capEnd = true, phase = 0): this {
     const start = this.count;
+    const r0 = rings[0]!;
+    const r1 = rings[rings.length - 1]!;
+    let wide = 0;
+    for (const r of rings) wide = Math.max(wide, r.rx, r.rz);
+    const run = Math.hypot(r1.p[0] - r0.p[0], r1.p[1] - r0.p[1], r1.p[2] - r0.p[2]);
+    // (measured against 1.2 of its breadth, not 2.2: a barrel is staves, a stake is a stake)
+    const mine = run > 1e-6 && this.grain((r1.p[0] - r0.p[0]) / run, (r1.p[1] - r0.p[1]) / run, (r1.p[2] - r0.p[2]) / run, run * 2.2, wide * 2.4);
     for (const r of rings) {
       for (let i = 0; i < sides; i++) {
         const a = ((i + phase) / sides) * Math.PI * 2 + (r.twist ?? 0);
@@ -216,6 +304,7 @@ export class MeshBuilder {
       const c = this.vert(r.p[0], r.p[1], r.p[2], r.col ?? this.color, r.gloss ?? this.gloss, r.skin ?? this.skin);
       for (let i = 0; i < sides; i++) this.idx.push(c, start + k * sides + ((i + 1) % sides), start + k * sides + i);
     }
+    this.grainEnd(mine);
     return this;
   }
 
@@ -293,6 +382,17 @@ export class MeshBuilder {
       this.v.set(o.pos[i * 3]!, o.pos[i * 3 + 1]!, o.pos[i * 3 + 2]!).applyMatrix4(this.m);
       this.pos.push(this.v.x, this.v.y, this.v.z);
       this.col.push(o.col[i * 4]!, o.col[i * 4 + 1]!, o.col[i * 4 + 2]!, o.col[i * 4 + 3]!);
+      const gx = o.grn[i * 4] ?? 0;
+      const gy = o.grn[i * 4 + 1] ?? 0;
+      const gz = o.grn[i * 4 + 2] ?? 0;
+      if (gx || gy || gz) {
+        const e = this.m.elements;
+        const x = e[0]! * gx + e[4]! * gy + e[8]! * gz;
+        const y = e[1]! * gx + e[5]! * gy + e[9]! * gz;
+        const z = e[2]! * gx + e[6]! * gy + e[10]! * gz;
+        const l = 127 / (Math.hypot(x, y, z) || 1);
+        this.grn.push(Math.round(x * l), Math.round(y * l), Math.round(z * l), o.grn[i * 4 + 3] ?? 0);
+      } else this.grn.push(0, 0, 0, o.grn[i * 4 + 3] ?? 0);
       if (skin === undefined) {
         this.si.push(o.si[i * 4]!, o.si[i * 4 + 1]!, 0, 0);
         this.sw.push(o.sw[i * 4]!, o.sw[i * 4 + 1]!, 0, 0);
@@ -319,6 +419,7 @@ export class MeshBuilder {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(this.pos), 3));
     g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(this.col), 4));
+    if (!opts.skinned && this.grn.length === this.col.length) g.setAttribute('grain', new THREE.BufferAttribute(new Int8Array(this.grn), 4, true));
     if (opts.skinned) {
       g.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint16Array(this.si), 4));
       g.setAttribute('skinWeight', new THREE.BufferAttribute(new Float32Array(this.sw), 4));

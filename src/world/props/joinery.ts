@@ -145,7 +145,7 @@ export interface PlankOpts {
  * (most near `col`, the odd one new and pale or old and dark), with the dark
  * of the gap between it and the next; one more quad is the dark behind.
  */
-export function planks(m: MeshBuilder, o: V3, u: V3, v: V3, col: Col, seed = 1, opts: PlankOpts = {}): void {
+function planks_(m: MeshBuilder, o: V3, u: V3, v: V3, col: Col, seed = 1, opts: PlankOpts = {}): void {
   const ul = Math.hypot(u[0], u[1], u[2]);
   const vl = Math.hypot(v[0], v[1], v[2]);
   if (ul < 1e-4 || vl < 1e-4) return;
@@ -227,7 +227,7 @@ function frameOf(a: V3, b: V3, up?: V3): { d: V3; s: V3; t: V3; len: number } {
  * shaded along its length, pale end grain on the cut ends. Twelve triangles,
  * as a box is; with `arris` the edges are worn pale (twenty-eight).
  */
-export function baulk(m: MeshBuilder, a: V3, b: V3, w: number, h: number, col: Col, o: BaulkOpts = {}): void {
+function baulk_(m: MeshBuilder, a: V3, b: V3, w: number, h: number, col: Col, o: BaulkOpts = {}): void {
   const { s, t, len } = frameOf(a, b, o.up);
   if (len < 1e-4) return;
   const seed = o.seed ?? Math.round((a[0] + b[1]) * 7.3 + (a[2] + b[0]) * 3.1 + len * 11);
@@ -361,7 +361,7 @@ export interface StaveOpts {
  * its own tone and its own vertices, so the joint between two staves is a
  * line. Coopered things: barrels, tubs, buckets, tanks.
  */
-export function staves(m: MeshBuilder, x: number, z: number, y0: number, y1: number, r0: number, r1: number, n: number, col: Col, seed = 1, o: StaveOpts = {}): void {
+function staves_(m: MeshBuilder, x: number, z: number, y0: number, y1: number, r0: number, r1: number, n: number, col: Col, seed = 1, o: StaveOpts = {}): void {
   const rings: [number, number][] = [[0, r0], ...(o.mid ?? []), [1, r1]];
   const k0 = o.k0 ?? 0.8;
   const k1 = o.k1 ?? 1.06;
@@ -432,7 +432,7 @@ const FACE_TONE: [number, number][] = [
  * shaded across its width instead, so boards laid side by side show their
  * joints as lines. Anything with gloss is not wood and is drawn as a plain box.
  */
-export function tbox(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, d: number, col: Col, gloss = 0): void {
+function tbox_(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, d: number, col: Col, gloss = 0): void {
   if (gloss > 0) {
     m.box(x, y, z, w, h, d, col, gloss);
     return;
@@ -511,7 +511,7 @@ export function beam(m: MeshBuilder, a: V3, b: V3, w: number, h: number, col: Co
  * each upright face has its own tone and is darker toward its foot, where
  * the damp and the dust are.
  */
-export function mbox(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, d: number, col: Col, gloss = 0): void {
+function mbox_(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, d: number, col: Col, gloss = 0): void {
   const hf = [w / 2, h / 2, d / 2];
   const base = shade(col, 0.94 + 0.12 * pickAt(x, y, z, w + d));
   const foot = h > 1.6 ? 0.74 : 0.8;
@@ -562,7 +562,7 @@ export interface PlasterOpts {
  * and there, fallen away under a broken crest and in patches to show the
  * courses of brick behind, each course lit along its top and dark in its joint.
  */
-export function plasterFace(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z: number, s: 1 | -1, o: PlasterOpts): void {
+function plasterFace_(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z: number, s: 1 | -1, o: PlasterOpts): void {
   if (y1 - y0 < 0.04 || x1 - x0 < 0.04) return;
   const seed = o.seed ?? 1;
   const n = Math.max(1, Math.round((x1 - x0) / 0.42));
@@ -649,3 +649,54 @@ export function plasterFace(m: MeshBuilder, x0: number, x1: number, y0: number, 
 export { add as addV };
 
 export { mixCol, shade };
+
+// ------------------------------------------------------------------ what it is made of
+// Each of these lays its own vertices, so each says what they are for the surface the material
+// draws on them (see `built` in src/base/mat.ts): timber with its grain along the piece, or masonry.
+
+/** Boards side by side over the parallelogram o, o+u, o+v, each running along v. */
+export function planks(m: MeshBuilder, o: V3, u: V3, v: V3, col: Col, seed = 1, opts: PlankOpts = {}): void {
+  m.grainPush(1, v[0], v[1], v[2]);
+  planks_(m, o, u, v, col, seed, opts);
+  m.grainPop();
+}
+
+/** A sawn timber from a to b, w across and h up. */
+export function baulk(m: MeshBuilder, a: V3, b: V3, w: number, h: number, col: Col, o: BaulkOpts = {}): void {
+  m.grainPush(1, b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  baulk_(m, a, b, w, h, col, o);
+  m.grainPop();
+}
+
+/** A ring of upright staves (a barrel, a tank, a tub). */
+export function staves(m: MeshBuilder, x: number, z: number, y0: number, y1: number, r0: number, r1: number, n: number, col: Col, seed = 1, o: StaveOpts = {}): void {
+  m.grainPush(1, 0, 1, 0);
+  staves_(m, x, z, y0, y1, r0, r1, n, col, seed, o);
+  m.grainPop();
+}
+
+/** A box that is a piece of timber (with gloss it is iron and has no grain). */
+export function tbox(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, d: number, col: Col, gloss = 0): void {
+  if (gloss > 0) {
+    tbox_(m, x, y, z, w, h, d, col, gloss);
+    return;
+  }
+  const L = w >= h && w >= d ? 0 : d >= h ? 2 : 1;
+  m.grainPush(1, L === 0 ? 1 : 0, L === 1 ? 1 : 0, L === 2 ? 1 : 0);
+  tbox_(m, x, y, z, w, h, d, col, gloss);
+  m.grainPop();
+}
+
+/** A box that is a block of stone, adobe or plastered wall. */
+export function mbox(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, d: number, col: Col, gloss = 0): void {
+  m.grainPush(2);
+  mbox_(m, x, y, z, w, h, d, col, gloss);
+  m.grainPop();
+}
+
+/** One face of a plastered wall. */
+export function plasterFace(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z: number, s: 1 | -1, o: PlasterOpts): void {
+  m.grainPush(2);
+  plasterFace_(m, x0, x1, y0, y1, z, s, o);
+  m.grainPop();
+}

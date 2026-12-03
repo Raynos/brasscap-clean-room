@@ -18,6 +18,8 @@ export interface LitOpts {
   smooth?: boolean;
   /** Albedo texture (sRGB), multiplied with the vertex colour; needs a uv attribute. */
   map?: THREE.Texture;
+  /** Built things: timber takes a grain along each piece and masonry cracks (needs the builder's `grain` attribute). */
+  grain?: boolean;
   /** Wrap lighting amount (soft terminator on characters / foliage). */
   wrap?: number;
   /** Back-light rim strength. */

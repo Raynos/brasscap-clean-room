@@ -81,7 +81,7 @@ export class Dresser {
   /** What of each cell is not drawn far (see `far`): by cell, by distance, its triangles' indices. */
   private tails = new Map<string, Map<number, number[]>>();
   private kinds = new Map<string, ScatterKind>();
-  readonly propMat = makeLit({ rim: 0.25 });
+  readonly propMat = makeLit({ rim: 0.25, grain: true });
   readonly leafMat = makeLit({ wind: 0.035, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
   readonly stiffMat = makeLit({ wind: 0.006, wrap: 0.3, rim: 0.3 });
   /**
@@ -173,6 +173,7 @@ export class Dresser {
             map.set(v, (w = n.count));
             n.pos.push(m.pos[v * 3]!, m.pos[v * 3 + 1]!, m.pos[v * 3 + 2]!);
             n.col.push(m.col[v * 4]!, m.col[v * 4 + 1]!, m.col[v * 4 + 2]!, m.col[v * 4 + 3]!);
+            n.grn.push(m.grn[v * 4] ?? 0, m.grn[v * 4 + 1] ?? 0, m.grn[v * 4 + 2] ?? 0, m.grn[v * 4 + 3] ?? 0);
           }
           return w;
         });
@@ -429,6 +430,7 @@ export class Dresser {
       const far = k.maxDist < 1e8 ? k.maxDist : 0;
       const pos = k.geo.attributes.position!.array;
       const col = k.geo.attributes.color!.array;
+      const grn = k.geo.attributes.grain?.array;
       const idx = k.geo.index!.array;
       const nv = pos.length / 3;
       for (const [key, cell] of k.cells) {
@@ -444,6 +446,12 @@ export class Dresser {
             _h.fromArray(pos, v * 3).applyMatrix4(_m);
             m.pos.push(_h.x, _h.y, _h.z);
             m.col.push(col[v * 4]! * cell.c[i * 3]!, col[v * 4 + 1]! * cell.c[i * 3 + 1]!, col[v * 4 + 2]! * cell.c[i * 3 + 2]!, col[v * 4 + 3]!);
+            // the way its grain runs turns with the thing
+            const gk = grn ? grn[v * 4 + 3]! : 0;
+            if (grn && (grn[v * 4] || grn[v * 4 + 1] || grn[v * 4 + 2])) {
+              _h.set(grn[v * 4]!, grn[v * 4 + 1]!, grn[v * 4 + 2]!).transformDirection(_m);
+              m.grn.push(Math.round(_h.x * 127), Math.round(_h.y * 127), Math.round(_h.z * 127), gk);
+            } else m.grn.push(0, 0, 0, gk);
           }
           const into = far ? this.band(ck, far) : m.idx;
           for (let j = 0; j < idx.length; j++) into.push(idx[j]! + base);
