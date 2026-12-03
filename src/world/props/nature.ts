@@ -20,17 +20,17 @@ const CACTUS = 0x5f7a45;
 const CACTUS_D = 0x3d5634;
 const CACTUS_L = 0x869766;
 const PEAR = 0x6d8650;
-const SAGE = 0x7f8c60;
-const SAGE_D = 0x3f4a34;
-const SAGE_L = 0xa6ad7c;
-const GRASS = 0xcdb064;
-const GRASS_D = 0x7d6238;
-const GRASS_L = 0xe9d691;
+const SAGE = 0x87966c;
+const SAGE_D = 0x4d5840;
+const SAGE_L = 0xb0ba8e;
+const GRASS = 0xd0bd84;
+const GRASS_D = 0x75633f;
+const GRASS_L = 0xe8ddb0;
 const ROCK = 0x9b5a3a;
 const ROCK_D = 0x71402b;
 const BARK = 0x5a4232;
 const BARK_J = 0x7b5c49;
-const BARK_C = 0xa3927b;
+const BARK_C = 0x8f7f6a;
 const DEADWOOD = 0x8f8172;
 const BLEACHED = 0xab9c86;
 const JUNIPER = 0x4c5c36;
@@ -597,7 +597,7 @@ function grassTuft(m: MeshBuilder, rng: Rng, h: number, n: number, col: Col, dar
     const hh = h * rng.range(0.55, 1.12) * (1 - lean * 0.25);
     const c = Math.cos(a);
     const s = Math.sin(a);
-    shard(m, [c * 0.03, -0.05, s * 0.03], [c * (0.04 + lean * hh), hh, s * (0.04 + lean * hh)], h * rng.range(0.04, 0.065), dark, i % 3 === 0 ? light : col);
+    shard(m, [c * 0.03, -0.05, s * 0.03], [c * (0.04 + lean * hh), hh, s * (0.04 + lean * hh)], h * rng.range(0.028, 0.046), dark, i % 3 === 0 ? light : col);
   }
   // a few strays beside it, so it has no single point it all springs from
   for (let i = 0; i < sprigs; i++) {
@@ -630,7 +630,7 @@ function grassBunch(m: MeshBuilder, rng: Rng): void {
  * A lump of small leaf: a faceted dome open underneath, dark at the skirt and
  * pale on the crown, its top knocked off centre. Three faces a side.
  */
-function lump(m: MeshBuilder, rng: Rng, x: number, y: number, z: number, rx: number, ry: number, rz: number, col: Col, dark: Col, light: Col, sides = 5): void {
+function lump(m: MeshBuilder, rng: Rng, x: number, y: number, z: number, rx: number, ry: number, rz: number, col: Col, dark: Col, light: Col, sides = 5, closed = false): void {
   const start = m.count;
   const a0 = rng.range(0, 6.3);
   for (let ri = 0; ri < 2; ri++) {
@@ -648,36 +648,52 @@ function lump(m: MeshBuilder, rng: Rng, x: number, y: number, z: number, rx: num
   }
   const top = m.vert(x + rng.range(-0.3, 0.3) * rx, y + ry * rng.range(0.9, 1.06), z + rng.range(-0.3, 0.3) * rz, light, 0);
   for (let i = 0; i < sides; i++) m.idx.push(top, start + sides + ((i + 1) % sides), start + sides + i);
+  if (closed) {
+    // seen from below (a crown overhead): a dark belly
+    const bot = m.vert(x, y - ry * 0.22, z, shade(dark, 0.8), 0);
+    for (let i = 0; i < sides; i++) m.idx.push(bot, start + i, start + ((i + 1) % sides));
+  }
 }
 
 /**
- * A bush: a dark faceted heart all but hidden under small pale leaves that
- * stand out of it every way, so the outline is a burr and never a stone's,
- * on a few woody stems. `r`, `h` its half width and height; `lift` raises it
- * on its stems (a broom); `up` turns the leaves from outward to upright.
+ * A bush: two faceted heads of unequal size grown into each other on a few
+ * woody stems, and all over them small pale leaves standing a little proud,
+ * so the outline is soft and broken and never a stone's. `r`, `h` its half
+ * width and height; `lift` shows the stems under it (a broom); `up` turns
+ * the leaves from outward to upright.
  */
 function scrub(m: MeshBuilder, rng: Rng, o: { r: number; h: number; lift: number; leaves: number; len: number; up: number; col: Col; dark: Col; tip: Col; stems?: number }): void {
-  lump(m, rng, 0, o.lift, 0, o.r * 0.9, o.h * 0.92, o.r * 0.9, mixCol(o.dark, o.col, 0.7), shade(o.dark, 0.85), o.col, 5);
-  let a = rng.range(0, 6.3);
+  const a0 = rng.range(0, 6.3);
+  // the second head: smaller, lower, off to one side
+  const sx = Math.cos(a0) * o.r * 0.55;
+  const sz = Math.sin(a0) * o.r * 0.55;
+  const body = mixCol(o.dark, o.col, 0.8);
+  lump(m, rng, -sx * 0.35, o.lift, -sz * 0.35, o.r * 0.78, o.h * 0.92, o.r * 0.78, body, mixCol(o.dark, o.col, 0.25), o.col, 4);
+  lump(m, rng, sx, o.lift, sz, o.r * 0.52, o.h * rng.range(0.55, 0.72), o.r * 0.52, shade(body, 0.94), mixCol(o.dark, o.col, 0.25), o.col, 4);
+  let a = a0;
   for (let i = 0; i < o.leaves; i++) {
     a += 2.4 + rng.range(-0.25, 0.25);
-    // from the skirt to the crown, more of them high where they show
-    const el = 0.05 + Math.pow((i + 0.5) / o.leaves, 0.8) * 1.4;
+    // every third leaf belongs to the small head
+    const small = i % 3 === 2;
+    const cx = small ? sx : -sx * 0.35;
+    const cz = small ? sz : -sz * 0.35;
+    const rr = o.r * (small ? 0.52 : 0.78);
+    const hh = o.h * (small ? 0.62 : 0.92);
+    const el = 0.1 + Math.pow(rng.next(), 0.7) * 1.3;
     const c = Math.cos(el);
     const sn = Math.sin(el);
-    const k = rng.range(0.62, 0.86);
-    const bx = Math.cos(a) * c * o.r * k;
-    const bz = Math.sin(a) * c * o.r * k;
-    const by = o.lift + o.h * (0.1 + 0.66 * sn) * rng.range(0.9, 1.05);
+    const k = rng.range(0.7, 0.9);
+    const bx = cx + Math.cos(a) * c * rr * k;
+    const bz = cz + Math.sin(a) * c * rr * k;
+    const by = o.lift + hh * (0.08 + 0.7 * sn);
     const len = o.len * rng.range(0.75, 1.3);
     const out = c * (1 - o.up) + 0.15;
-    const tip = i % 4 === 0 ? mixCol(o.col, o.tip, 0.4) : o.tip;
-    shard(m, [bx, by, bz], [bx + Math.cos(a) * out * len, by + (sn * (1 - o.up) + o.up + 0.25) * len, bz + Math.sin(a) * out * len], len * rng.range(0.4, 0.55), mixCol(o.dark, o.col, 0.8), tip);
+    shard(m, [bx, by, bz], [bx + Math.cos(a) * out * len, by + (sn * (1 - o.up) + o.up + 0.25) * len, bz + Math.sin(a) * out * len], len * rng.range(0.42, 0.58), o.col, i % 4 === 0 ? mixCol(o.col, o.tip, 0.5) : o.tip);
   }
   // the woody stems that show under the skirt
   for (let i = 0; i < (o.stems ?? 2); i++) {
-    const sa = a + i * 2.2;
-    shard(m, [rng.range(-0.04, 0.04), -0.05, rng.range(-0.04, 0.04)], [Math.cos(sa) * o.r * 0.45, o.lift + 0.1, Math.sin(sa) * o.r * 0.45], 0.035, shade(BARK, 0.8), BARK);
+    const sa = a0 + 1 + i * 2.2;
+    shard(m, [rng.range(-0.04, 0.04), -0.05, rng.range(-0.04, 0.04)], [Math.cos(sa) * o.r * 0.4, o.lift + 0.12, Math.sin(sa) * o.r * 0.4], 0.04, shade(BARK, 0.8), BARK);
   }
 }
 
@@ -844,63 +860,20 @@ function stone(m: MeshBuilder, rng: Rng): void {
 
 // ---------------------------------------------------------------- trees
 
-/**
- * A mass of leaves: a faceted lump, lit on top and dark underneath, each ring
- * turned half a step against the last so its faces are triangles, not bands.
- */
-function leafMass(m: MeshBuilder, rng: Rng, x: number, y: number, z: number, rx: number, ry: number, rz: number, col: Col, sides = 6, lean = false): void {
-  const dark = shade(col, 0.55);
-  const light = mixCol(shade(col, 1.25), 0xd8c46a, 0.22);
-  // `lean`: two rings for three, for a mass that sits among others
-  const rings = lean
-    ? [
-        { t: -0.3, s: 0.9, c: shade(col, 0.68) },
-        { t: 0.42, s: 0.88, c: mixCol(col, light, 0.4) },
-      ]
-    : [
-        { t: -0.45, s: 0.62, c: dark },
-        { t: 0.1, s: 1.0, c: shade(col, 0.88) },
-        { t: 0.68, s: 0.66, c: mixCol(col, light, 0.6) },
-      ];
-  const start = m.count;
-  const a0 = rng.range(0, 6.3);
-  rings.forEach((r, ri) => {
-    for (let k = 0; k < sides; k++) {
-      const a = a0 + ((k + ri * 0.5) / sides) * Math.PI * 2;
-      const rr = r.s * rng.range(0.78, 1.18);
-      m.vert(x + Math.cos(a) * rx * rr, y + r.t * ry + rng.range(-0.12, 0.12) * ry, z + Math.sin(a) * rz * rr, shade(r.c, rng.range(0.92, 1.08)), 0);
-    }
-  });
-  for (let k = 0; k < rings.length - 1; k++) {
-    for (let i = 0; i < sides; i++) {
-      const a = start + k * sides + i;
-      const b = start + k * sides + ((i + 1) % sides);
-      m.idx.push(a, a + sides, b, b, a + sides, b + sides);
-    }
-  }
-  const bot = m.vert(x, y - ry * 0.62, z, shade(dark, 0.9), 0);
-  const top = m.vert(x + rng.range(-0.2, 0.2) * rx, y + ry * rng.range(0.95, 1.1), z + rng.range(-0.2, 0.2) * rz, light, 0);
-  const last = start + (rings.length - 1) * sides;
-  for (let i = 0; i < sides; i++) {
-    m.idx.push(bot, start + i, start + ((i + 1) % sides));
-    m.idx.push(top, last + ((i + 1) % sides), last + i);
-  }
-}
-
 /** A trunk with a flare of roots at the foot, along a path. */
 function trunk(m: MeshBuilder, pts: V3[], r0: number, r1: number, sides: number, col: Col, twist = 0): void {
   const n = pts.length;
-  const p: V3[] = [[pts[0]![0], pts[0]![1] - 0.3, pts[0]![2]], [pts[0]![0], pts[0]![1] + 0.16, pts[0]![2]], ...pts.slice(1)];
-  const rad = [r0 * 1.75, r0 * 1.15];
-  const cols: Col[] = [shade(col, 0.6), shade(col, 0.85)];
-  const star = [0.6, 0.82];
+  const p: V3[] = [[pts[0]![0], pts[0]![1] - 0.3, pts[0]![2]], [pts[0]![0], pts[0]![1] + 0.2, pts[0]![2]], ...pts.slice(1)];
+  const rad = [r0 * 2.1, r0 * 1.2];
+  const cols: Col[] = [shade(col, 0.55), shade(col, 0.82)];
+  const star = [0.5, 0.8];
   for (let i = 1; i < n; i++) {
     const t = i / (n - 1);
     rad.push(r0 + (r1 - r0) * t);
-    cols.push(shade(col, i % 2 ? 1.08 : 0.96));
-    star.push(0.9);
+    cols.push(shade(col, i % 2 ? 1.08 : 0.94));
+    star.push(0.88);
   }
-  tube(m, p, rad, sides, cols, { star, dark: 0.72, twist, open: true });
+  tube(m, p, rad, sides, cols, { star, dark: 0.68, twist, open: true });
 }
 
 function limb(m: MeshBuilder, a: V3, b: V3, r0: number, r1: number, col: Col, bend = 0.12, sides = 4): void {
@@ -909,7 +882,23 @@ function limb(m: MeshBuilder, a: V3, b: V3, r0: number, r1: number, col: Col, be
   tube(m, [a, mid, b], [r0, (r0 + r1) / 2, r1], sides, [shade(col, 0.9), col, shade(col, 1.1)], { open: true });
 }
 
-/** A juniper: a short twisted trunk, a dead grey limb, a dense dark crown of many small masses that starts near the ground. */
+/** Sprays of leaf standing out of a mass at (x, y, z): they break its outline. `drop` hangs them instead. */
+function sprays(m: MeshBuilder, rng: Rng, x: number, y: number, z: number, r: number, n: number, len: number, col: Col, tip: Col, drop = 0): void {
+  let a = rng.range(0, 6.3);
+  for (let i = 0; i < n; i++) {
+    a += 2.4 + rng.range(-0.5, 0.5);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const d = r * rng.range(0.6, 0.95);
+    const l = len * rng.range(0.7, 1.3);
+    const by = y + (drop ? rng.range(-0.1, 0.25) * r : rng.range(0.2, 0.6) * r);
+    const up = drop ? -l : l * rng.range(0.5, 0.9);
+    const out = drop ? l * 0.22 : l * 0.6;
+    shard(m, [x + c * d, by, z + s * d], [x + c * (d + out), by + up, z + s * (d + out)], l * (drop ? 0.13 : 0.3), col, tip);
+  }
+}
+
+/** A juniper: a short twisted trunk, a dead grey limb, a dense dark ragged crown of small masses that starts near the ground. */
 function juniper(m: MeshBuilder, rng: Rng): void {
   const lean = rng.range(0.1, 0.4);
   const la = rng.range(0, 6.3);
@@ -935,7 +924,8 @@ function juniper(m: MeshBuilder, rng: Rng): void {
     const e: V3 = [top[0] + Math.cos(a) * d, top[1] + rng.range(-0.3, 0.25), top[2] + Math.sin(a) * d];
     if (i < 2) tube(m, [[top[0], top[1] - 0.15, top[2]], e], [0.1, 0.05], 3, [shade(BARK_J, 0.9), BARK_J], { open: true });
     const r = rng.range(0.62, 0.86);
-    lump(m, rng, e[0], e[1] - 0.1, e[2], r, r * rng.range(0.9, 1.2), r * rng.range(0.85, 1.1), shade(G, rng.range(0.8, 1.0)), D, L);
+    lump(m, rng, e[0], e[1] - 0.25, e[2], r, r * rng.range(1.2, 1.5), r * rng.range(0.85, 1.1), shade(G, rng.range(0.8, 1.0)), D, L);
+    sprays(m, rng, e[0], e[1] + r * 0.2, e[2], r, 2, 0.5, G, L);
   }
   // the shoulders, then the leader off centre: an old juniper has no clean cone
   const mid = rng.int(2, 3);
@@ -945,78 +935,102 @@ function juniper(m: MeshBuilder, rng: Rng): void {
     const a = a0 + 0.9 + (i / mid) * Math.PI * 2 + rng.range(-0.4, 0.4);
     const d = rng.range(0.3, 0.55);
     const r = rng.range(0.6, 0.78);
-    lump(m, rng, top[0] + ox + Math.cos(a) * d, top[1] + rng.range(0.55, 0.9), top[2] + oz + Math.sin(a) * d, r, r * rng.range(1.0, 1.3), r, shade(G, rng.range(0.95, 1.1)), D, L);
+    const y = top[1] + rng.range(0.55, 0.9);
+    lump(m, rng, top[0] + ox + Math.cos(a) * d, y, top[2] + oz + Math.sin(a) * d, r, r * rng.range(1.0, 1.3), r, shade(G, rng.range(0.95, 1.1)), D, L);
+    sprays(m, rng, top[0] + ox + Math.cos(a) * d, y + r * 0.3, top[2] + oz + Math.sin(a) * d, r, 2, 0.5, G, L);
   }
-  lump(m, rng, top[0] + ox * 2, top[1] + rng.range(1.5, 1.8), top[2] + oz * 2, 0.5, rng.range(0.7, 0.95), 0.48, shade(G, 1.12), D, L);
+  const ty = top[1] + rng.range(1.5, 1.8);
+  lump(m, rng, top[0] + ox * 2, ty, top[2] + oz * 2, 0.5, rng.range(0.7, 0.95), 0.48, shade(G, 1.12), D, L);
+  sprays(m, rng, top[0] + ox * 2, ty + 0.3, top[2] + oz * 2, 0.4, 3, 0.5, G, L);
   // the dead limb every old juniper carries
   const da = a0 + 1.0;
   const from = pts[1]!;
   tube(m, [from, [from[0] + Math.cos(da) * 0.8, from[1] + 0.3, from[2] + Math.sin(da) * 0.8], [from[0] + Math.cos(da) * 1.7, from[1] + 0.85, from[2] + Math.sin(da) * 1.5]], [0.08, 0.055, 0.012], 3, [DEADWOOD, BLEACHED], { open: true });
 }
 
-/** A cottonwood: a tall pale trunk that forks, a big loose crown. */
+/** A cottonwood: a stout grey trunk with a wide root flare, three boughs, a tall loose crown with sky between its masses. */
 function cottonwood(m: MeshBuilder, rng: Rng, leaf: Col): void {
-  const h = rng.range(3.4, 4.2);
+  const h = rng.range(2.6, 3.3);
   const lx = rng.range(-0.3, 0.3);
   const lz = rng.range(-0.3, 0.3);
   const fork: V3 = [lx, h, lz];
-  trunk(m, [[0, 0, 0], [lx * 0.3 + 0.08, h * 0.5, lz * 0.3], fork], 0.36, 0.25, 6, BARK_C, 0.15);
-  const n = 4;
+  trunk(m, [[0, 0, 0], [lx * 0.3 + 0.1, h * 0.5, lz * 0.3], fork], 0.44, 0.3, 6, BARK_C, 0.15);
+  const D = shade(leaf, 0.5);
+  const L = mixCol(shade(leaf, 1.25), 0xd8c46a, 0.25);
   const a0 = rng.range(0, 6.3);
-  for (let i = 0; i < n; i++) {
-    const a = a0 + (i / n) * Math.PI * 2 + rng.range(-0.35, 0.35);
-    const d = rng.range(1.25, 1.75);
-    const e: V3 = [fork[0] + Math.cos(a) * d, fork[1] + rng.range(1.3, 2.2), fork[2] + Math.sin(a) * d];
-    limb(m, fork, e, 0.17, 0.07, BARK_C, 0.1, i < 2 ? 5 : 4);
-    leafMass(m, rng, e[0] + Math.cos(a) * 0.4, e[1] + 0.6, e[2] + Math.sin(a) * 0.4, rng.range(1.6, 2.0), rng.range(1.25, 1.55), rng.range(1.6, 2.0), shade(leaf, rng.range(0.86, 1.08)));
-    if (i % 2 === 0) {
-      // a lower bough, out and down: the crown has a skirt
-      const f: V3 = [fork[0] + Math.cos(a + 0.8) * (d + 0.9), fork[1] + 0.5, fork[2] + Math.sin(a + 0.8) * (d + 0.9)];
-      limb(m, [fork[0], fork[1] - 0.5, fork[2]], f, 0.1, 0.04, BARK_C, 0.18);
-      leafMass(m, rng, f[0], f[1] + 0.45, f[2], rng.range(1.15, 1.4), 0.95, rng.range(1.15, 1.4), shade(leaf, 0.82), 5);
-    }
+  for (let i = 0; i < 3; i++) {
+    const a = a0 + (i / 3) * Math.PI * 2 + rng.range(-0.35, 0.35);
+    const c = Math.cos(a);
+    const s = Math.sin(a);
+    const d = rng.range(1.3, 1.8);
+    // a bough out and up, a mass at its end, a smaller one hung below and beyond it
+    const e: V3 = [fork[0] + c * d, fork[1] + rng.range(1.5, 2.3), fork[2] + s * d];
+    limb(m, fork, e, 0.2, 0.08, BARK_C, 0.1, 4);
+    const r = rng.range(1.25, 1.6);
+    lump(m, rng, e[0] + c * 0.3, e[1] - 0.3, e[2] + s * 0.3, r, r * rng.range(1.3, 1.6), r, shade(leaf, rng.range(0.86, 1.02)), D, L, 5, true);
+    const r2 = rng.range(0.95, 1.2);
+    const lowY = fork[1] + rng.range(0.1, 0.6);
+    const fx = fork[0] + Math.cos(a + 0.7) * (d + 0.5);
+    const fz = fork[2] + Math.sin(a + 0.7) * (d + 0.5);
+    tube(m, [[fork[0], fork[1] - 0.4, fork[2]], [fx, lowY + 0.3, fz]], [0.11, 0.04], 3, [BARK_C], { open: true });
+    lump(m, rng, fx, lowY, fz, r2, r2 * 1.2, r2, shade(leaf, 0.8), D, L, 5, true);
+    sprays(m, rng, fx, lowY, fz, r2, 2, 0.8, shade(leaf, 0.8), leaf, 1);
+    // and one higher, nearer the middle
+    const r3 = rng.range(1.05, 1.35);
+    lump(m, rng, fork[0] + Math.cos(a + 1.1) * 0.8, fork[1] + rng.range(2.6, 3.2), fork[2] + Math.sin(a + 1.1) * 0.8, r3, r3 * 1.5, r3, shade(leaf, rng.range(1.0, 1.12)), D, L, 5, true);
   }
-  leafMass(m, rng, fork[0] + rng.range(-0.4, 0.4), fork[1] + 3.4, fork[2] + rng.range(-0.4, 0.4), 1.9, 1.5, 1.9, shade(leaf, 1.12));
+  // the leader
+  const ty = fork[1] + rng.range(4.5, 5.1);
+  tube(m, [fork, [fork[0] + rng.range(-0.3, 0.3), ty, fork[2] + rng.range(-0.3, 0.3)]], [0.16, 0.05], 3, [BARK_C], { open: true });
+  lump(m, rng, fork[0] + rng.range(-0.3, 0.3), ty - 0.6, fork[2] + rng.range(-0.3, 0.3), 1.05, 1.6, 1.05, shade(leaf, 1.15), D, L, 5, true);
 }
 
-/** A mesquite: two or three leaning trunks under a flat, wide umbrella. */
+/** A mesquite: two or three leaning trunks under a low, wide, flat crown with a fringe of hanging leaf. */
 function mesquite(m: MeshBuilder, rng: Rng): void {
   const n = rng.int(2, 3);
   const a0 = rng.range(0, 6.3);
   const G = mixCol(MESQUITE, 0x8a8f4e, rng.next() * 0.5);
-  const tops: V3[] = [];
+  const D = shade(G, 0.5);
+  const L = mixCol(shade(G, 1.25), 0xcfc27a, 0.25);
   for (let i = 0; i < n; i++) {
     const a = a0 + (i / n) * Math.PI * 2 + rng.range(-0.4, 0.4);
-    const d = rng.range(0.7, 1.3);
-    const h = rng.range(1.2, 1.9);
+    const d = rng.range(0.9, 1.5);
+    const h = rng.range(1.1, 1.6);
     const c = Math.cos(a);
     const s = Math.sin(a);
     const top: V3 = [c * d, h, s * d];
-    trunk(m, [[c * 0.12, 0, s * 0.12], [c * d * 0.35 - s * 0.2, h * 0.45, s * d * 0.35 + c * 0.2], [c * d * 0.75 + s * 0.12, h * 0.8, s * d * 0.75 - c * 0.12], top], 0.14, 0.07, 5, BARK, 0.3);
-    tops.push(top);
-    leafMass(m, rng, top[0] + c * 0.25, top[1] + 0.55, top[2] + s * 0.25, rng.range(1.0, 1.25), rng.range(0.85, 1.05), rng.range(0.95, 1.2), shade(G, rng.range(0.88, 1.1)), 5);
-    const e: V3 = [top[0] + c * 1.0 - s * 0.6, top[1] + rng.range(-0.5, 0.1), top[2] + s * 1.0 + c * 0.6];
-    limb(m, top, e, 0.06, 0.025, BARK, 0.1, 3);
-    leafMass(m, rng, e[0], e[1] + 0.25, e[2], rng.range(0.75, 0.95), rng.range(0.6, 0.75), rng.range(0.7, 0.9), shade(G, rng.range(0.8, 1.0)), 5);
+    trunk(m, [[c * 0.12, 0, s * 0.12], [c * d * 0.35 - s * 0.25, h * 0.5, s * d * 0.35 + c * 0.25], top], 0.15, 0.08, 5, BARK, 0.3);
+    const r = rng.range(1.0, 1.3);
+    lump(m, rng, top[0] + c * 0.3, top[1] + 0.1, top[2] + s * 0.3, r, r * 0.85, r, shade(G, rng.range(0.88, 1.05)), D, L, 5, true);
+    sprays(m, rng, top[0] + c * 0.3, top[1] + 0.25, top[2] + s * 0.3, r, 3, 0.7, shade(G, 0.8), G, 1);
+    // a second plate, further out and lower
+    const e: V3 = [top[0] + c * 1.1 - s * 0.7, top[1] + rng.range(-0.3, 0.15), top[2] + s * 1.1 + c * 0.7];
+    tube(m, [top, e], [0.06, 0.025], 3, [BARK], { open: true });
+    const r2 = rng.range(0.7, 0.95);
+    lump(m, rng, e[0], e[1], e[2], r2, r2 * 0.8, r2, shade(G, rng.range(0.8, 0.98)), D, L, 5, true);
+    sprays(m, rng, e[0], e[1] + 0.1, e[2], r2, 2, 0.6, shade(G, 0.8), G, 1);
   }
-  leafMass(m, rng, rng.range(-0.3, 0.3), 2.75, rng.range(-0.3, 0.3), 1.05, 0.9, 1.0, shade(G, 1.1), 5);
+  lump(m, rng, rng.range(-0.3, 0.3), 1.8, rng.range(-0.3, 0.3), 1.15, 1.0, 1.1, shade(G, 1.1), D, L, 5, true);
 }
 
-/** A river willow: a vase of thin stems, their heads of leaf leaning out and over. */
+/** A river willow: a vase of thin stems, each with a narrow head of leaf that hangs long streamers. */
 function willow(m: MeshBuilder, rng: Rng): void {
-  const n = 4;
+  const n = 5;
   const a0 = rng.range(0, 6.3);
   const G = mixCol(WILLOW, 0x93935e, rng.next() * 0.6);
+  const D = shade(G, 0.55);
+  const L = mixCol(shade(G, 1.2), 0xd2d08a, 0.3);
   for (let i = 0; i < n; i++) {
     const a = a0 + (i / n) * Math.PI * 2 + rng.range(-0.4, 0.4);
-    const d = rng.range(0.55, 1.0);
-    const h = rng.range(1.5, 2.4);
+    const d = i === 0 ? 0.15 : rng.range(0.7, 1.2);
+    const h = i === 0 ? rng.range(2.6, 3.2) : rng.range(1.6, 2.5);
     const c = Math.cos(a);
     const s = Math.sin(a);
-    tube(m, [[c * 0.1, -0.2, s * 0.1], [c * d * 0.4, h * 0.55, s * d * 0.4], [c * d, h, s * d]], [0.06, 0.045, 0.02], 3, [shade(BARK, 0.9), 0x7a5a3c], { open: true });
-    leafMass(m, rng, c * (d + 0.25), h + 0.1, s * (d + 0.25), rng.range(0.6, 0.8), rng.range(0.75, 1.0), rng.range(0.6, 0.8), shade(G, rng.range(0.85, 1.08)), 5);
+    tube(m, [[c * 0.1, -0.2, s * 0.1], [c * d * 0.35, h * 0.55, s * d * 0.35], [c * d, h, s * d]], [0.06, 0.045, 0.02], 3, [shade(BARK, 0.9), 0x7a5a3c], { open: true });
+    const r = rng.range(0.45, 0.62);
+    lump(m, rng, c * (d + 0.15), h - 0.2, s * (d + 0.15), r, r * rng.range(1.5, 1.9), r, shade(G, rng.range(0.88, 1.08)), D, L, 4);
+    sprays(m, rng, c * (d + 0.15), h - 0.1, s * (d + 0.15), r, 4, rng.range(0.9, 1.4), G, L, 1);
   }
-  leafMass(m, rng, rng.range(-0.15, 0.15), 2.5, rng.range(-0.15, 0.15), 0.75, 0.95, 0.75, shade(G, 1.1), 5);
 }
 
 // ---------------------------------------------------------------- dead wood and bone
@@ -1103,7 +1117,8 @@ export function steerSkull(m: MeshBuilder): void {
 // ---------------------------------------------------------------- the kinds
 
 /** How far each ring of the ground cover is drawn, metres from the camera to the near side of its square. */
-const NEAR = 42;
+const NEAR = 40;
+const FIELD = 68;
 const MID = 100;
 const SCRUB = 125;
 
@@ -1119,8 +1134,10 @@ const SCRUB = 125;
 export function registerNature(d: Dresser): void {
   const rng = new Rng(4242);
   // ---- ground cover, near ring: no shadows, gone past a stone's throw
-  d.kind('grass_a', (m) => grassTuft(m, rng, 0.5, 7, GRASS, GRASS_D, GRASS_L, 1), 'leaf', false, NEAR, 25);
-  d.kind('grass_b', (m) => grassTuft(m, rng, 0.34, 7, 0xd8bd6e, 0x94703a, 0xecd9a0, 1), 'leaf', false, NEAR, 25);
+  d.kind('grass_a', (m) => grassTuft(m, rng, 0.5, 11, GRASS, GRASS_D, GRASS_L, 1), 'leaf', false, NEAR, 25);
+  // the same grass again, kept twice as far and batched in a square of another size: the field thins in two steps
+  // along two different sets of lines instead of stopping on one
+  d.kind('grass_b', (m) => grassTuft(m, rng, 0.56, 10, GRASS, GRASS_D, GRASS_L, 2), 'leaf', false, FIELD, 35);
   d.kind('grass_c', (m) => grassTuft(m, rng, 0.6, 7, 0x9aa04e, 0x5f6a30, 0xbcbf6c, 1), 'leaf', false, NEAR, 25);
   d.kind('stones', (m) => stones(m, rng, 4, 0.5, 0.12), 'none', false, NEAR, 25);
   // ---- mid ring
@@ -1130,9 +1147,9 @@ export function registerNature(d: Dresser): void {
   d.kind('reeds', (m) => reeds(m, rng), 'leaf', false, 130);
   // ---- scrub: the dome, the broom, the mat. Sage by default; the tint makes rabbitbrush, greasewood, blackbrush
   // (no shadow of their own: a bush is too small for the map, and each kind in a cell would be drawn again by it)
-  d.kind('sage_a', (m) => scrub(m, rng, { r: 0.46, h: 0.56, lift: 0.04, leaves: 24, len: 0.17, up: 0.25, col: SAGE, dark: SAGE_D, tip: SAGE_L }), 'leaf', false, SCRUB);
-  d.kind('sage_b', (m) => scrub(m, rng, { r: 0.34, h: 0.62, lift: 0.16, leaves: 22, len: 0.2, up: 0.7, col: SAGE, dark: SAGE_D, tip: 0xc4c08e, stems: 3 }), 'leaf', false, SCRUB);
-  d.kind('sage_c', (m) => scrub(m, rng, { r: 0.52, h: 0.3, lift: 0, leaves: 20, len: 0.14, up: 0.35, col: SAGE, dark: SAGE_D, tip: SAGE_L, stems: 1 }), 'leaf', false, SCRUB);
+  d.kind('sage_a', (m) => scrub(m, rng, { r: 0.5, h: 0.56, lift: 0.07, leaves: 18, len: 0.16, up: 0.25, col: SAGE, dark: SAGE_D, tip: SAGE_L }), 'leaf', false, SCRUB);
+  d.kind('sage_b', (m) => scrub(m, rng, { r: 0.36, h: 0.64, lift: 0.2, leaves: 16, len: 0.2, up: 0.7, col: SAGE, dark: SAGE_D, tip: 0xc4c08e, stems: 3 }), 'leaf', false, SCRUB);
+  d.kind('sage_c', (m) => scrub(m, rng, { r: 0.56, h: 0.3, lift: 0.02, leaves: 16, len: 0.13, up: 0.35, col: SAGE, dark: SAGE_D, tip: SAGE_L, stems: 1 }), 'leaf', false, SCRUB);
   d.kind('yucca', (m) => yucca(m, rng), 'leaf', true, 200);
   d.kind('agave', (m) => agave(m, rng), 'leaf', false, 130, 100);
   d.kind('ocotillo', (m) => ocotillo(m, rng), 'leaf', true, 220);

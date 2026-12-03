@@ -36,6 +36,15 @@ export interface KeepOut {
 type RGB = [number, number, number];
 /** Layered noise brought to 0..1 (it gathers about 0.5: 0.35 is a low patch, 0.65 a high one). */
 const f01 = (x: number, y: number, octaves: number): number => fbm2(x, y, octaves) * 0.5 + 0.5;
+/**
+ * Where the golden frames are taken from (tools/media/shots.js and the look
+ * lenses), x then z: nothing solid stands within a few strides, so no frame
+ * is shot from inside a boulder or through a trunk.
+ */
+const LOOKOUTS = [
+  430, 228, 228, 28, 365, 203, 440, 24, 411, 489, 244, 130, 97, 374, 197, 279, 276, 152, 343, 309, 192, 214, 247, 144, 400, 478, 178, 279, 356, 332, 264, 206, 236, 282, 227, 277, 336, 300,
+  344, 300, 376, 196, 392, 186, 250, 252, 447, 191, 97, 396, 150, 60, 140, 58, 300, 60, 330, 470,
+];
 const ROCK_TAN = rgb(0xb07d5c);
 const DUST_TOP = rgb(0xc08e62);
 const DUST_FLOOR = rgb(0xc59a88);
@@ -176,7 +185,8 @@ function readLand(g: { heightAt(x: number, z: number): number }, keep: KeepOut[]
     const j1 = Math.min(N - 1, Math.ceil((kp.z + reach + M) / STEP));
     for (let j = j0; j <= j1; j++) {
       for (let i = i0; i <= i1; i++) {
-        const dd = Math.max(0, keepDist(kp, i * STEP - M, j * STEP - M));
+        // (the railway's right of way is a string of rounds: its ballast and bank reach past them)
+        const dd = Math.max(0, keepDist(kp, i * STEP - M, j * STEP - M) - (kp.hx === undefined && kp.r === 5.2 ? 2.6 : 0));
         if (dd < F.KEEP[j * N + i]!) F.KEEP[j * N + i] = dd;
       }
     }
@@ -192,6 +202,7 @@ function readLand(g: { heightAt(x: number, z: number): number }, keep: KeepOut[]
   for (const s of COLLECTIBLES) clear(s.x, s.z, 3);
   for (const s of CONTAINERS) clear(s.x, s.z, 3);
   for (const p of POIS) clear(p.x, p.z, 7);
+  for (let i = 0; i < LOOKOUTS.length; i += 2) clear(LOOKOUTS[i]!, LOOKOUTS[i + 1]!, 6);
   // the low sun: 14.4 degrees up in the west-south-west, and it never moves
   const sx = -0.8 / Math.hypot(0.8, 0.45);
   const sz = 0.45 / Math.hypot(0.8, 0.45);
@@ -301,7 +312,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   // ---- colours
   const tuftTint = (k: number, y: number): RGB => {
     const zn = F.ZN[k]!;
-    const wet = zn === FLOOR ? Math.max(1 - F.WET[k]! / 12, y - RIVER_Y < 2.4 ? 1 : 0) : 0;
+    const wet = zn === FLOOR ? Math.max(1 - F.WET[k]! / 12, y - RIVER_Y < 2.4 ? 1 : 0) : y - RIVER_Y < 4.5 ? 1 : 0;
     const lush = Math.max(wet, F.SHADE[k] && zn !== FLOOR ? 0.3 : 0) * R(0.6, 1);
     const v = R(0.82, 1.14);
     const dead = rng.chance(0.14) ? 1 : 0;
@@ -324,8 +335,10 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     if (!open(x, z)) return;
     const k = at(x, z);
     const y = g.heightAt(x, z);
-    const s = R(0.7, 1.35) * big;
-    d.put('grass_a', x, y - F.SL[k]! * 0.12, z, R(0, 6.3), s, tuftTint(k, y), s * R(0.75, 1.3), R(-0.12, 0.12));
+    const u = rng.next();
+    // three sizes: seedlings, the common run, a few old ones; one in three is of the kind that is kept further
+    const s = (u < 0.25 ? R(0.45, 0.7) : u < 0.9 ? R(0.75, 1.15) : R(1.2, 1.6)) * big;
+    d.put(rng.chance(0.36) ? 'grass_b' : 'grass_a', x, y - F.SL[k]! * 0.12, z, R(0, 6.3), s, tuftTint(k, y), s * R(0.75, 1.3), R(-0.12, 0.12));
     count('tuft');
   };
   const putStones = (x: number, z: number, big = 1): void => {
@@ -337,7 +350,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     // lie along the slope: turn so the kind's x axis points uphill, then roll by the slope
     const flip = rng.chance(0.5);
     const yaw = sl > 0.06 ? Math.atan2(-F.GZ[k]!, F.GX[k]!) + (flip ? Math.PI : 0) : R(0, 6.3);
-    d.put('stones', x, y - 0.01 - sl * 0.04, z, yaw, s, rockCol(k, y, 0.5), s * R(0.8, 1.4), 0, sl > 0.06 ? Math.atan(sl) * (flip ? -1 : 1) : 0);
+    d.put('stones', x, y - 0.01 - sl * 0.04, z, yaw, s, rockCol(k, y, 0.7), s * R(0.8, 1.4), 0, sl > 0.06 ? Math.atan(sl) * (flip ? -1 : 1) : 0);
     count('stones');
   };
   const putStone = (x: number, z: number, big = 1): void => {
@@ -372,14 +385,14 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
 
   const SCRUB_TINT: Record<string, RGB> = {
     sage: [1, 1, 1],
-    pale: [1.08, 1.06, 0.9],
+    pale: [1.04, 1.04, 0.9],
     rabbit: [1.14, 1.04, 0.6],
-    grease: [0.7, 0.92, 0.6],
-    black: [0.7, 0.72, 0.52],
+    grease: [0.84, 0.95, 0.7],
+    black: [0.8, 0.8, 0.6],
     dry: [1.08, 0.98, 0.7],
   };
   const putScrub = (x: number, z: number, kind: 'sage_a' | 'sage_b' | 'sage_c', tint: RGB, big = 1): boolean => {
-    if (!open(x, z, 1.1, 0.6) || taken(x, z, 0.3)) return false;
+    if (!open(x, z, 1.1, 1.0) || taken(x, z, 0.3)) return false;
     const k = at(x, z);
     const y = g.heightAt(x, z);
     const s = R(0.8, 1.5) * big;
@@ -580,7 +593,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         yuc = 0.001;
       } else if (zn === FLOOR) {
         const near = wet < 9 || bank < 2.4;
-        cotton = near ? 0.0075 * (bank > 0.7 ? 1 : 0) : bank < 7 ? 0.0012 : 0.00015;
+        cotton = near ? 0.02 * (bank > 0.5 ? 1 : 0) : bank < 7 ? 0.003 : 0.0003;
         will = wet < 6 || bank < 1.8 ? 0.022 : 0.0008;
         mesq = near ? 0.001 : 0.0016 + 0.003 * smoothstep(0.55, 0.72, grove);
         dead = 0.0011;
@@ -592,6 +605,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         aga = 0.002;
         oco = 0.0012;
         yuc = 0.0008;
+        // the cut bank of the river: willows hold it
+        if (bank < 4.5) will = 0.03;
       } else {
         // the draws and ramps
         juniper = 0.0018;
@@ -607,14 +622,14 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         const giant = rng.chance(0.06);
         trees(`juniper_${rng.pick(['a', 'b', 'c'])}`, x, z, g.heightAt(x, z) - sl * 0.3, (giant ? 1.5 : 1) * R(0.75, 1.2), 0.24, 3, 2.2);
       } else if (u < (acc += cotton)) {
-        if (sl > 0.4 || !openBig(x, z, 3.2, 5)) continue;
+        if (sl > 0.5 || !openBig(x, z, 2.6, 4)) continue;
         const giant = rng.chance(0.08);
         trees(`cottonwood_${rng.pick(['a', 'a', 'b', 'c'])}`, x, z, g.heightAt(x, z), (giant ? 1.45 : 1) * R(0.72, 1.15), 0.34, 4.5, 3.5);
       } else if (u < (acc += mesq)) {
         if (sl > 0.45 || !openBig(x, z, 2, 4.5)) continue;
         trees(`mesquite_${rng.pick(['a', 'b'])}`, x, z, g.heightAt(x, z), R(0.8, 1.3), 0.3, 2.4, 2.6);
       } else if (u < (acc += will)) {
-        if (sl > 0.5 || !open(x, z, 3, 1.5) || taken(x, z, 1)) continue;
+        if (sl > 1.1 || !open(x, z, 3, 1.5) || taken(x, z, 1)) continue;
         const v = R(0.88, 1.1);
         // thickets: a willow rarely stands alone
         const nn = rng.int(1, 3);
@@ -887,6 +902,13 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         bunch = 0.01;
         stonesD = 0.4;
         stoneD = 0.07;
+        const bank = y - RIVER_Y;
+        if (bank < 4.5) {
+          // the cut bank of the river: green to the water, reeds at its edge
+          tuft = 0.9 * fine;
+          bunch = 0.12;
+          reed = bank < 1.6 ? 0.45 : 0;
+        }
       } else {
         tuft = (0.2 + 0.7 * meadow) * fine;
         bunch = 0.015 + 0.05 * meadow;
@@ -895,7 +917,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       }
       tuft *= verge * fence;
       bunch *= (edge < 1.2 ? 0 : 1) * (fence > 1 ? 1.6 : 1);
-      stonesD += shoulder;
+      // gravel lies in patches a few strides across, with bare sand between
+      stonesD = stonesD * (0.2 + 2.0 * smoothstep(0.05, 0.5, noise2(x / 4.5 + 31, z / 4.5 - 17))) + shoulder;
       let acc = 0;
       if (u < (acc += tuft)) {
         if (taken(x, z, 0)) continue;
