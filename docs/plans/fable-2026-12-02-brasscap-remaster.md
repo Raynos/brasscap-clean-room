@@ -224,9 +224,15 @@ To do:
    `fixes-camera.md` beside the critic's report): 16 of 17 fixed,
    one part fixed (a dark frame mid-roll). The second play round
    (`docs/look/critic/play2/`) scored 5.6 on the desktop and 5.9 on
-   the phone, 15 broken, the camera lowest at 3.5; the HUD lane is
-   done (`fixes-hud.md`), the camera and effects lanes are on the
-   rest.
+   the phone, 15 broken, the camera lowest at 3.5. Three lanes
+   worked its list (`fixes-hud.md`, `fixes-camera.md`,
+   `fixes-effects.md` beside the report): the hero no longer leaves
+   the frame (0 frames faded out, from 19 and 39), the arm never
+   under 1.2 m, the dead lie flat and sink, the loot pillar is a
+   ring, hits leave a crescent and a scuff. Left for the lead: built
+   things at the lens cannot fade (the cell is one draw), a grass
+   tuft between lens and hero no longer fades, coins, quest pillars.
+   A third play round has to score it.
 6. Finish round 1: done.
 7. Delete the old renderer: done. Bake and remove the look dials:
    to do when the critic rounds end.
@@ -249,8 +255,6 @@ To do:
 | Lane | Model | Doing |
 |---|---|---|
 | Lead | Fable | Renderer, light, the target loop on the goldens |
-| Camera | Opus | Play round 2: hero in frame, lunges, fades |
-| Effects | Fable | Play round 2: deaths, beam, chevrons, aim view |
 | Caves | Fable | Round 7: Mother Lode, Hollow, pump house |
 
 Finished: plants (`docs/look/country/`), dungeons
@@ -267,5 +271,5 @@ play critic's first round (`docs/look/critic/play1/`), critic round
 camera), the budget lane (`docs/look/guards/README.md`: every golden
 view within 3% of its cost without guards, `npm run budget:check`
 passes), critic round 6, the play critic's second round, critic
-round 7 (`docs/look/critic/r7/`) and the HUD lane on play round 2
-(`docs/look/critic/play2/fixes-hud.md`).
+round 7 (`docs/look/critic/r7/`) and the three lanes on play round
+2 (HUD, camera, effects: `docs/look/critic/play2/fixes-*.md`).
