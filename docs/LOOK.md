@@ -101,9 +101,9 @@ the layout and the train.
 
 ## The render base, 2026-12-02
 
-`src/base/` draws the whole game on three's `WebGPURenderer` when the
-URL is plain; `?old` opens the renderer it replaced, until that is
-deleted. `tools/look/base.sh` shoots it and prints the frame's numbers.
+`src/base/` draws the whole game on three's `WebGPURenderer`; the
+renderer it replaced, and its `?old` flag, are deleted (plan step 7).
+`tools/look/base.sh` shoots it and prints the frame's numbers.
 
 | File | What it owns |
 |---|---|
@@ -149,9 +149,8 @@ Hence the tiers above: shadow maps that are not redrawn, and one pass
 over the scene.
 
 Not yet on the base: the river's real shadow (it reads the probe) and
-the old far-shadow softening. Still to delete: the old renderer
-(`src/render` GLSL, the old post chain, the hooks), once the plants
-lane has landed its before and after shots on it.
+the old far-shadow softening. The old renderer (`src/render` GLSL, the
+old post chain, `?old`) is deleted.
 
 ### Look passes on the base so far
 

@@ -161,7 +161,7 @@ is the same tree for tree.
 
 The far-block merge stays; its third size (600 m blocks drawn whole past
 350 m) is gone (`src/world/blocks-logic.ts`). Measured on the render base,
-which is now the game's default renderer (`?old` is the one it replaced),
+which is now the game's only renderer,
 on the same build either way: the six lenses the merge was judged on, run
 back to back with the 600 m blocks put back by hand and then taken out.
 
