@@ -50,13 +50,19 @@ export const srgb = (r: number, g: number, b: number) => vec3(Math.pow(r / 255, 
 /** 1 toward the sun's compass bearing, 0 directly away. */
 export const sunAz = Fn(([d]: any) => clamp(dot(normalize(d.xz.add(1e-5)), normalize(air.sunDir.xz)).mul(0.5).add(0.5), 0, 1));
 
+/**
+ * The air in a dust storm: peach dust with the low sun in it, brighter toward the sun. One colour
+ * for sky, haze and cloud. (As three near-alike tans it came out olive, and the clouds kept their
+ * clear-evening purple, so a gap in a wall showed a different day.)
+ */
+const stormCol = (k: any) => vec3(1.0, 0.5, 0.3).mul(k.mul(0.55).add(0.68));
+
 /** Colour of the sky right at the horizon in direction d. */
 export const horizon = Fn(([d]: any) => {
   const az = sunAz(d);
   const c = mix(vec3(0.4, 0.25, 0.4), vec3(0.95, 0.44, 0.33), smoothstep(0.05, 0.62, az)).toVar();
   c.assign(mix(c, vec3(1.55, 0.72, 0.2), pow(az, 4)));
-  const storm = vec3(0.95, 0.52, 0.26).mul(az.mul(az).mul(0.6).add(0.55));
-  return mix(c, storm, air.dust.mul(0.85));
+  return mix(c, stormCol(az.mul(az)), air.dust.mul(0.85));
 });
 
 /** Sky radiance for a direction (no sun disc, clouds or far country). */
@@ -74,8 +80,7 @@ export const skyCol = Fn(([d]: any) => {
   // the glow round the sun stays orange: any brighter and the tone curve bleaches a quarter of the sky to cream
   c.addAssign(vec3(1.4, 0.52, 0.14).mul(pow(sd, 7)).mul(0.12));
   c.addAssign(vec3(2.4, 0.95, 0.24).mul(pow(sd, 60)).mul(0.3));
-  const storm = vec3(0.9, 0.5, 0.26).mul(pow(sd, 3).mul(0.7).add(0.5));
-  return mix(c, storm, air.dust.mul(0.8));
+  return mix(c, stormCol(az.mul(az).add(pow(sd, 3).mul(0.4))), air.dust.mul(0.85));
 });
 
 /**
@@ -104,7 +109,7 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   const col = mix(vec3(0.44, 0.27, 0.32), gold, lit.mul(az.mul(0.7).add(0.3))).toVar();
   col.addAssign(vec3(1.3, 0.65, 0.2).mul(pow(sd, 12)).mul(0.3).mul(lit));
   col.assign(mix(col, horizon(d).mul(0.92), smoothstep(350, 2600, dist)));
-  col.assign(mix(col, vec3(0.9, 0.5, 0.25).mul(az.mul(0.6).add(0.5)), air.dust.mul(0.8)));
+  col.assign(mix(col, stormCol(az.mul(az)), air.dust.mul(0.85)));
   return vec4(col, clamp(f, 0, 1));
 });
 
@@ -186,7 +191,9 @@ export const skyBackground = Fn(() => {
   const hiA = smoothstep(0.6, 0.88, hi).mul(smoothstep(0.03, 0.25, d.y)).mul(0.32);
   col.assign(mix(col, mix(vec3(0.8, 0.34, 0.5), vec3(1.7, 0.75, 0.36), pow(az, 2)), hiA));
   const clA = cover.mul(smoothstep(0.008, 0.1, d.y)).mul(0.96);
-  col.assign(mix(col, cl, clA.mul(float(1).sub(disc.mul(0.6)))));
+  // (in a storm a cloud is a paler or darker patch of the same dust)
+  const clS = mix(cl, stormCol(az.mul(az)).mul(light.mul(0.3).add(0.85)), air.dust.mul(0.85));
+  col.assign(mix(col, clS, clA.mul(float(1).sub(disc.mul(0.6)))));
   // far country
   const dxz = normalize(d.xz.add(1e-5));
   const hz = horizon(d);
