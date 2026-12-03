@@ -69,8 +69,9 @@ export const skyCol = Fn(([d]: any) => {
   const c = mix(hor, mid, smoothstep(0, dial('skymid', 0.12), h)).toVar();
   c.assign(mix(c, zen, smoothstep(0.1, dial('skyzen', 0.45), h)));
   const sd = max(dot(d, air.sunDir), 0);
-  c.addAssign(vec3(1.6, 0.7, 0.2).mul(pow(sd, 7)).mul(0.32));
-  c.addAssign(vec3(2.6, 1.3, 0.4).mul(pow(sd, 60)).mul(0.8));
+  // the glow round the sun stays orange: any brighter and the tone curve bleaches a quarter of the sky to cream
+  c.addAssign(vec3(1.4, 0.52, 0.14).mul(pow(sd, 7)).mul(0.12));
+  c.addAssign(vec3(2.4, 0.95, 0.24).mul(pow(sd, 60)).mul(0.3));
   const storm = vec3(0.9, 0.5, 0.26).mul(pow(sd, 3).mul(0.7).add(0.5));
   return mix(c, storm, air.dust.mul(0.8));
 });

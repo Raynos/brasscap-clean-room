@@ -28,7 +28,7 @@ import { terrainBase } from '../world/terrain';
 import { air, dial, fall, fogAmount, skyBackground, syncAir } from './air';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { litNode, surface, terrainNode } from './mat';
-import { REPLACED, frame, installPorts, particleTwin, unported } from './ports';
+import { REPLACED, frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
 const q = new URLSearchParams(location.search);
 
@@ -356,6 +356,7 @@ export class BaseGfx {
     // The eye opens up underground: where the camera sees no sky the exposure rises, over a couple
     // of seconds, so a mine lit by a few lamps reads without the lamps having to be floodlights.
     const dark = 1 - THREE.MathUtils.smoothstep(skyAtPoint(this.camera.position), 0.02, 0.3);
+    fxLight.value = 1 - dark * 0.65;
     // How far is read off the picture itself (see `meter`): a station full of lamps on pale sand
     // needs no help, a dark machine room needs a lot.
     // The middle of the picture is brought toward a key, unless that would burn its bright end out.

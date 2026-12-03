@@ -22,6 +22,8 @@ type Port = (m: any, u: Record<string, any>) => void;
 
 /** Set by the frame: true when the scene pass writes normal and velocity beside its colour. */
 export const frame = { targets: false };
+/** How much daylight reaches the camera (1 in the open, toward 0.3 deep underground): set each frame by the base. */
+export const fxLight = uniform(1);
 
 /** An effect is its own light: no lamps, no haze, and nothing written to the scene's normal and velocity. */
 function glowOnly(m: any): void {
@@ -269,9 +271,12 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
   const cover = abs(vCol.a).mul(fall(0.55, 1, dot(corner, corner)));
   // premultiplied: alpha is coverage, negative alpha marks additive glow
   const veil = select(vCol.a.lessThan(0), float(0), cover);
+  // Dust and smoke are lit by where they hang: full in the open, dim under a roof of rock, and never
+  // brighter than sunlit sand, or a puff at a runner's heels glows like a lamp. Glows are their own light.
+  const lit = select(vCol.a.lessThan(0), vec3(1), vec3(fxLight.mul(0.62)));
   m.outputNode = Fn(() => {
     dot(corner, corner).greaterThan(1).discard();
-    return vec4(vCol.rgb.mul(cover), veil);
+    return vec4(vCol.rgb.mul(lit).mul(cover), veil);
   })();
   // dust and smoke veil the ground under them from the screen's occlusion (see the frame)
   if (frame.targets) m.mrtNode = mrt({ normal: vec4(0, 0, 0, veil), velocity: vec4(0) });
