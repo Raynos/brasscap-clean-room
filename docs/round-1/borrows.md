@@ -394,3 +394,37 @@ Checked in the game: at level 14 Fitch's shows the three weapons at
 their prices and sells the Nickel-Plated Pair ($6000 to $4500, in the
 bags); Reed Livery shows the Cavalry Saddlebags at $750
 (late-tier-fitch.jpg, desktop 1440x900).
+
+## 3, the five rules in play
+
+An earlier report said Mean Drunk applied nothing. It was written before
+4713fc7 put the rules on the foes. Each rule was checked again in the
+running game, not only in the tests, with `tools/bots/rules.js`. For
+each rule it marks the dungeon cleared by the story, takes the
+dungeon's foes out and lets them stand again under that rule, as a new
+day does. It then stands the drifter among them for 9 s and weighs
+every blow that lands against what that foe deals as built (same
+level, armour and roll). Last, it drops the boss with one blow and
+reads the pay toast. The drifter is healed every frame; the foes are
+not touched. Level 12 `?gear` at the Mission, level 16 at the others,
+phone portrait.
+
+| Rule       | Health | Blows on the drifter       | Mission | Houses | Lode |
+|------------|-------:|----------------------------|--------:|-------:|-----:|
+| Thick Hide |  x1.33 | x1.00                      |    $143 |   $182 | $260 |
+| Mean Drunk |  x1.00 | x1.26, x1.25, x1.25        |    $143 |   $182 | $260 |
+| Payday     |  x1.00 | x1.00                      |    $165 |   $210 | $300 |
+| Glass Jaw  |  x0.80 | x1.00                      |     $88 |   $112 | $160 |
+| Bad Day    |  x1.20 | x1.15, x1.16, x1.15        |    $220 |   $280 | $400 |
+
+Health is the mean over the foes standing (12 at the Mission, 3 on Ma
+Hobb's landing, Crowe and his two guards). The blow ratios are the
+damage that really landed, by dungeon: Mean Drunk's 76 against 61 as
+built at the Mission, 60 against 48 at the Houses, 515 against 405 in
+the Lode. Every rule named itself on the way in ("Today: Mean Drunk.
+They hit a quarter harder today.") and paid its multiple once.
+
+Nothing needed fixing. One thing seen on the way: a foe still fighting
+when the rule changes keeps the rule it stood up with. In the game the
+rule changes only at midnight, so this is the probe's concern, and it
+now takes the foes out between rules.
