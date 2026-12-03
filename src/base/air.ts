@@ -176,8 +176,10 @@ export const skyBackground = Fn(() => {
   const light = clamp(facing.mul(0.85).add(float(1).sub(body).mul(0.3)).sub(body.mul(0.2)), 0, 1);
   const cl = mix(darkC, litC, light).add(vec3(2.4, 1.1, 0.35).mul(glow).mul(float(1).sub(body)));
   // high fibres
-  const hi = C(deck(0.22, 0.05, 0.2, 0.6, 0.4)).g.mul(0.7).add(C(deck(0.22, 0.13, 0.52, 0.8, 0.7)).g.mul(0.3));
-  const hiA = smoothstep(0.62, 0.9, hi).mul(smoothstep(0.03, 0.25, d.y)).mul(0.4);
+  // (short and broken: drawn ten times longer than wide they ran ruler-straight across a phone's tall
+  // sky and read as searchlight beams)
+  const hi = C(deck(0.22, 0.11, 0.24, 0.6, 0.4)).g.mul(0.55).add(C(deck(0.22, 0.3, 0.66, 0.8, 0.7)).g.mul(0.45));
+  const hiA = smoothstep(0.6, 0.88, hi).mul(smoothstep(0.03, 0.25, d.y)).mul(0.32);
   col.assign(mix(col, mix(vec3(0.8, 0.34, 0.5), vec3(1.7, 0.75, 0.36), pow(az, 2)), hiA));
   const clA = cover.mul(smoothstep(0.008, 0.1, d.y)).mul(0.96);
   col.assign(mix(col, cl, clA.mul(float(1).sub(disc.mul(0.6)))));
