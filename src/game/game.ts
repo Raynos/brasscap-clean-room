@@ -7,6 +7,8 @@ import { Gfx } from '../render/gfx';
 import { createSky } from '../render/sky';
 import { lights } from '../render/lit';
 import { Hud } from '../ui/hud';
+import { LoadProgress } from './front-logic';
+import { openFrontDoor } from './front';
 import { APRON, ZONE } from '../world/layout';
 import { poi } from '../world/pois';
 import { Terrain, createFarGround } from '../world/terrain';
@@ -105,19 +107,39 @@ export class Game {
     const g = new Game();
     const hud = new Hud(ui);
     g.hud = hud;
-    hud.loading(0.02, 'Saddling up');
+    // the bar follows the load as it really goes (front-logic.ts): each stage says how far it has got
+    const load = new LoadProgress();
+    const show = () => hud.loading(load.fraction, load.label);
+    // (a synchronous stage only shows if the page gets a frame to paint before it)
+    const paint = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+    show();
     g.gfx = new Gfx(canvas);
     const [physics] = await Promise.all([Physics.create()]);
     g.physics = physics;
+    load.done('physics');
+    show();
     g.terrain = new Terrain();
-    await g.terrain.load((f) => hud.loading(0.05 + f * 0.7, 'Raising the mesa'));
+    // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
+    await g.terrain.load((f) => {
+      if (f <= 0.6) load.set('fetch', f / 0.6);
+      else load.set('terrain', (f - 0.6) / 0.4);
+      show();
+    });
+    load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
     g.gfx.scene.add(createFarGround(-APRON, ZONE + APRON));
     g.gfx.scene.add(createSky());
     physics.setTerrain(g.terrain.chunks);
-    hud.loading(0.8, 'Laying track');
-    await new Promise((r) => setTimeout(r, 0));
-    g.world = buildWorld(g.terrain, physics, (f) => hud.loading(0.8 + f * 0.18, 'Raising Brasscap'));
+    load.set('world', 0);
+    show();
+    await paint();
+    g.world = buildWorld(g.terrain, physics, (f) => {
+      load.set('world', f);
+      show();
+    });
+    load.done('world');
+    show();
+    await paint();
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
@@ -255,11 +277,23 @@ export class Game {
       }
     });
 
-    hud.loading(1, 'Ride out');
+    load.done('systems');
+    show();
+    await paint();
+    // shader warm-up: compile every material in the scene now, not on the first frames of play
+    try {
+      await Promise.race([g.gfx.renderer.compileAsync(g.gfx.scene, g.gfx.camera), new Promise((r) => setTimeout(r, 6000))]);
+    } catch {
+      // (a driver without async compile compiles on first use, as before)
+    }
+    load.done('warmup');
+    show();
     (window as unknown as { __bc: unknown }).__bc = { game: g, input, THREE, bus };
     g.last = performance.now();
     requestAnimationFrame(g.frame);
     setTimeout(() => hud.loaded(), 350);
+    // the title, the ride in, or (a tool's address) straight to play
+    openFrontDoor(g);
     return g;
   }
 
