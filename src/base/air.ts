@@ -219,7 +219,7 @@ export const skyBackground = Fn(() => {
   const el = d.y;
   for (let i = 0; i < 3; i++) {
     const h = mesaLine(dxz, 3.7 + i * 11.3, 0.8 - i * 0.2);
-    const top = h.mul(0.07).mul(0.5 + i * 0.25).sub(0.001);
+    const top = h.mul(0.11).mul(0.5 + i * 0.25).sub(0.001);
     const m = fall(top.sub(0.0012), top.add(0.0012), el).mul(step(0.0005, h));
     const rock = mix(vec3(0.2, 0.09, 0.13), vec3(0.42, 0.16, 0.1), az);
     const mc = mix(rock, hz, 0.86 - i * 0.2).add(vec3(1.3, 0.6, 0.2).mul(pow(az, 6)).mul(smoothstep(top.sub(0.012), top, el)).mul(0.22));

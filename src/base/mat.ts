@@ -13,7 +13,7 @@ import {
 import { hand } from '../render/lit';
 import { APRON, RIVER_Y, ZONE } from '../world/layout';
 import { strataTexture } from '../world/terrain';
-import { N, air, dial, fall, fogAmount, srgb, veiledNormal } from './air';
+import { N, air, dial, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
 import { skyVis } from './light';
 
@@ -441,8 +441,13 @@ export function farGroundNode(): THREE.Material {
   m.fog = false;
   m.outputNode = Fn(() => {
     const f = fogAmount(positionWorld, cameraPosition);
-    const far = smoothstep(900, 7000, length(positionWorld.sub(cameraPosition)));
-    return vec4(mix(output.rgb, f.rgb, max(f.a, far)), 1);
+    const dist = length(positionWorld.sub(cameraPosition));
+    const far = smoothstep(900, 7000, dist);
+    // (and by its edge it is the horizon's colour exactly: hazed only to the fog's own red it met
+    // the sky in a hard line, a pale band between the plain and the far mesas)
+    const hz = horizon(normalize(positionWorld.sub(cameraPosition))).mul(0.92);
+    const hazed = mix(output.rgb, mix(f.rgb, hz, 0.6), max(f.a, far));
+    return vec4(mix(hazed, hz, smoothstep(5000, 24000, dist)), 1);
   })();
   // drawn at the far plane, behind all real rock (it runs 30 km out, past the camera's reach)
   m.vertexNode = Fn(() => {
