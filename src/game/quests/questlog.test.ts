@@ -5,8 +5,10 @@ import { getNpc } from '../data';
 import { QUESTS } from '../data/quests';
 import { poi } from '../../world/pois';
 import { newGame, PlayerState } from '../rules/player-state';
-import { totalXpAt } from '../rules/leveling';
+import { killXp, totalXpAt } from '../rules/leveling';
 import { QuestLog } from './questlog';
+import { trackerHtml } from '../rpg/tracker';
+import { getActivity } from '../data/activities';
 
 // ------------------------------------------------------------------ helpers
 
@@ -285,16 +287,39 @@ describe('turn-in, rewards and scripts', () => {
     expect(st.inv.count('rev_navy')).toBe(1);
   });
 
-  it('refuses a hand-in when the bags cannot take the reward', () => {
+  it('full bags never block a hand-in: the reward is held and arrives when there is room', () => {
     const st = stateAt(1);
     st.inv.capacity = st.inv.used;
-    const log = new QuestLog(st, [base({ id: 't', objectives: [{ type: 'interact', id: 'x', text: 'x' }], rewards: { xp: 1, money: 0, items: [{ id: 'lever_brass', count: 1 }] } })]);
+    const log = new QuestLog(st, [base({ id: 't', objectives: [{ type: 'interact', id: 'x', text: 'x' }], rewards: { xp: 1, money: 0, items: [{ id: 'lever_brass', count: 1 }, { id: 'coyote_pelt', count: 2 }] } })]);
     log.accept('t');
     bus.emit('interact', { id: 'x', kind: 'x' });
-    expect(log.turnIn('t')).toBe(false);
-    expect(emitted('toast').some((t) => t.kind === 'warn')).toBe(true);
-    st.inv.capacity += 1;
     expect(log.turnIn('t')).toBe(true);
+    expect(log.view('t')!.state).toBe('done');
+    expect(emitted('toast').some((t) => t.kind === 'warn')).toBe(true);
+    expect(st.owed()).toEqual([{ id: 'lever_brass', count: 1 }, { id: 'coyote_pelt', count: 2 }]);
+    // held in the save, so a reload keeps it
+    expect(st.save.flags['owed:lever_brass']).toBe(1);
+    st.inv.capacity += 1;
+    st.update(1);
+    expect(st.inv.count('lever_brass')).toBe(1);
+    expect(st.owed()).toEqual([{ id: 'coyote_pelt', count: 2 }]);
+    st.inv.capacity += 1;
+    st.update(1);
+    expect(st.inv.count('coyote_pelt')).toBe(2);
+    expect(st.owed()).toEqual([]);
+  });
+
+  it('a quest gift of a gun goes into an empty hand, and waits if the bags are full', () => {
+    const st = stateAt(2);
+    const log = new QuestLog(st, [base({ id: 'g', onAccept: ['give:rev_navy'] })]);
+    log.accept('g');
+    expect(st.save.equipped.ranged).toBe('rev_navy');
+    expect(st.inv.count('rev_navy')).toBe(0);
+    const full = stateAt(2);
+    full.inv.capacity = full.inv.used;
+    const log2 = new QuestLog(full, [base({ id: 'g', onAccept: ['give:rev_navy'] })]);
+    log2.accept('g');
+    expect(full.owed()).toEqual([{ id: 'rev_navy', count: 1 }]);
   });
 
   it('completes auto turn-ins at once and claims bounties', () => {
@@ -449,6 +474,43 @@ describe('tracking and waypoints', () => {
     expect(wicks).toMatchObject({ questId: 'w2', npc: 'wicks' });
     expect(spots.wicks).toBeUndefined();
     expect(wicks.x).not.toBe(219.4);
+  });
+
+  it('mq01 to mq02 from a new game: the tracker names Fitch, the Navies are in hand, the bottles waypoint is on the post', () => {
+    const st = new PlayerState(newGame());
+    const log = new QuestLog(st, QUESTS);
+    log.update(0, at('north_trailhead'));
+    expect(log.tracked()[0]).toMatchObject({ id: 'mq01', state: 'active' });
+    // play mq01 through
+    log.update(0, at('brasscap'));
+    bus.emit('npc:talked', { npcId: 'larkin' });
+    for (let i = 0; i < 6; i++) {
+      kill('coyote', at('north_trailhead'));
+      st.gainXp(killXp(1, st.level)); // what combat pays for a level 1 coyote
+    }
+    expect(log.view('mq01')!.state).toBe('ready');
+    expect(log.turnIn('mq01')).toBe(true);
+    // just after the hand-in the tracker is not blank: it names who gives the next step
+    const next = log.tracked()[0]!;
+    expect(next).toMatchObject({ id: 'mq02', state: 'available', giver: 'fitch' });
+    expect(trackerHtml(log.tracked(), st.level)).toContain('See Gideon Fitch');
+    expect(log.accept('mq02')).toBe(true);
+    // the loaned Navies are in hand, so the fence will take them
+    expect(st.weapon('ranged')?.id).toBe('rev_navy');
+    log.update(0, at('pruitt_homestead'));
+    bus.emit('npc:talked', { npcId: 'pruitt' });
+    expect(log.view('mq02')!.current).toBe(2);
+    // the waypoint stands on the fence's start post, not the middle of the homestead
+    const wp = log.waypoints()[0]!;
+    const post = getActivity('act_bottles')!.start;
+    expect([wp.x, wp.z]).toEqual([post.x, post.z]);
+    bus.emit('activity:finished', { activityId: 'act_bottles', score: 9, best: true });
+    expect(log.view('mq02')!.current).toBe(3);
+  });
+
+  it('the tracker asks for a level when the next main quest wants one', () => {
+    const html = trackerHtml([{ ...new QuestLog(stateAt(1), QUESTS).view('mq03')!, state: 'available' }], 3);
+    expect(html).toContain('Reach level 4, then see Ada Larkin');
   });
 
   it('lists world pickups for collect objectives no loot table covers', () => {

@@ -17,6 +17,7 @@ import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { DialogLine, ObjectiveDef, QuestDef, SaveData } from '../defs';
 import { getEnemy, getItem, getNpc, LOOT } from '../data';
 import { QUESTS } from '../data/quests';
+import { ACTIVITIES } from '../data/activities';
 import { POIS, type Poi } from '../../world/pois';
 import { questRewardXp } from '../rules/leveling';
 import type { PlayerState } from '../rules/player-state';
@@ -179,7 +180,7 @@ export class QuestLog implements IQuestLog {
 
     // Catch up anything the save already satisfies (items in the bags, new auto quests).
     for (const id of Object.keys(this.save)) if (this.save[id]!.state === 'active') this.settle(id);
-    for (const d of defs) if (d.turnIn === 'auto' && this.save[d.id]?.state === 'ready') this.complete(d, undefined, true);
+    for (const d of defs) if (d.turnIn === 'auto' && this.save[d.id]?.state === 'ready') this.complete(d);
     this.restoreBossItems();
     this.autoAccept();
   }
@@ -283,9 +284,17 @@ export class QuestLog implements IQuestLog {
   }
 
   tracked(): QuestView[] {
-    return this.open()
-      .slice(0, 3)
-      .map((d) => this.view(d.id)!);
+    const open = this.open();
+    const out = open.slice(0, 3).map((d) => this.view(d.id)!);
+    // No main quest in hand (just after a hand-in): the tracker names who gives the next one.
+    const next = open.some((d) => d.kind === 'main') ? undefined : this.nextMain();
+    if (next) out.unshift(this.view(next.id)!);
+    return out.slice(0, 3);
+  }
+
+  /** The main quest to pick up next when none is in hand. */
+  private nextMain(): QuestDef | undefined {
+    return this.defs.filter((d) => d.kind === 'main' && this.stateOf(d.id) === 'available').sort((a, b) => this.order(a, b))[0];
   }
 
   board(): QuestView[] {
@@ -403,19 +412,13 @@ export class QuestLog implements IQuestLog {
     return this.complete(def, choice);
   }
 
-  /** Pay out and close a ready quest. `auto` hand-ins never wait on bag space (what does not fit is lost). */
-  private complete(def: QuestDef, choice?: string, auto = false): boolean {
+  /** Pay out and close a ready quest. Never waits on bag space: what does not fit is held (PlayerState.owe). */
+  private complete(def: QuestDef, choice?: string): boolean {
     // Room for the rewards, counting the slots the quest items free up.
     const handIns = def.objectives.filter((o): o is Extract<ObjectiveDef, { type: 'collect' }> => o.type === 'collect' && getItem(o.item)?.kind === 'quest');
     const choices = def.rewards.choice ?? [];
     const picked = choices.length ? (choice && choices.includes(choice) ? choice : choices[0]!) : undefined;
     const gifts = [...(def.rewards.items ?? []), ...(picked ? [{ id: picked, count: 1 }] : [])];
-    const freed = handIns.filter((o) => this.state.inv.count(o.item) <= o.count && this.state.inv.count(o.item) > 0).length;
-    const needSlots = gifts.filter((g) => this.state.inv.spaceFor(g.id) < g.count).length;
-    if (!auto && needSlots > this.state.inv.free + freed) {
-      bus.emit('toast', { text: 'Make room in your saddlebags first.', kind: 'warn' });
-      return false;
-    }
 
     for (const o of handIns) {
       const n = Math.min(o.count, this.state.inv.count(o.item));
@@ -426,9 +429,8 @@ export class QuestLog implements IQuestLog {
     const xp = questRewardXp(def.rewards.xp, def.level, this.state.level);
     if (xp > 0) this.state.gainXp(xp);
     if (def.rewards.money > 0) this.state.addMoney(def.rewards.money);
-    for (const g of gifts) {
-      if (this.state.giveItem(g.id, g.count) > 0) bus.emit('toast', { text: 'Saddlebags full: a reward was left behind.', kind: 'warn' });
-    }
+    // full bags never block a hand-in: what does not fit is held until there is room
+    for (const g of gifts) this.state.grant(g.id, g.count);
 
     bus.emit('quest:completed', { questId: def.id });
     if (def.kind === 'bounty') bus.emit('bounty:claimed', { bountyId: def.id });
@@ -493,7 +495,10 @@ export class QuestLog implements IQuestLog {
         const [op, arg] = s;
         if (op === 'give') {
           const [item, n] = itemArg(arg);
-          this.state.giveItem(item, n);
+          // gear handed over for the job goes straight into an empty slot: a loaned gun is for shooting
+          const left = this.state.giveItem(item, n);
+          if (left > 0) this.state.owe(item, left);
+          else if (n === 1) this.state.equipIfFree(item);
         } else if (op === 'take') {
           const [item, n] = itemArg(arg);
           const have = this.state.inv.count(item);
@@ -567,7 +572,7 @@ export class QuestLog implements IQuestLog {
         e.state = 'ready';
         this.bump();
         if (def.turnIn === 'auto') {
-          this.complete(def, undefined, true);
+          this.complete(def);
         } else {
           const who = def.turnIn === BOARD ? 'the bounty board' : getNpc(def.turnIn)?.name ?? def.turnIn;
           bus.emit('toast', { text: `${def.name}: return to ${who}`, kind: 'quest' });
@@ -698,7 +703,7 @@ export class QuestLog implements IQuestLog {
     }
     // No main quest in hand: point at whoever gives the next one.
     if (!open.some((d) => d.kind === 'main')) {
-      const next = this.defs.filter((d) => d.kind === 'main' && this.stateOf(d.id) === 'available').sort((a, b) => this.order(a, b))[0];
+      const next = this.nextMain();
       const npc = next ? getNpc(next.giver) : undefined;
       const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
       if (next && npc && p) out.unshift(this.atNpc(at(next.id, `${next.name}: see ${npc.name}`, p, { npc: npc.id })));
@@ -745,7 +750,10 @@ export class QuestLog implements IQuestLog {
         return p ? at(def.id, o.text, p) : undefined;
       }
       default: {
+        // a pastime to finish: point at its start post, not the middle of the place
+        const act = o.type === 'event' && o.event === 'activity:finished' ? ACTIVITIES.find((a) => a.id === o.key) : undefined;
         const p = o.where ? POI_BY_ID.get(o.where) : undefined;
+        if (act) return { questId: def.id, label: o.text, x: act.start.x, z: act.start.z, ...(act.start.y !== undefined ? { y: act.start.y } : {}), ...(p ? { poi: p.id } : {}) };
         return p ? at(def.id, o.text, p) : undefined;
       }
     }

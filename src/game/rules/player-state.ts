@@ -13,6 +13,8 @@ export const SAVE_VERSION = 1;
 
 /** Flag key holding the extra saddlebag slots from used upgrades. */
 export const BAG_SLOTS_FLAG = 'bag_slots';
+/** Flag prefix for rewards held while the bags are full. */
+const OWED = 'owed:';
 
 export type BuffStat = NonNullable<ItemDef['buff']>['stat'];
 
@@ -309,6 +311,53 @@ export class PlayerState {
     // Gear changes can lower the caps.
     if (this.save.hp > this.maxHp) this.save.hp = this.maxHp;
     if (this.stamina > this.maxStamina) this.stamina = this.maxStamina;
+    this.owedT -= dt;
+    if (this.owedT <= 0) {
+      this.owedT = 0.5;
+      this.deliverOwed();
+    }
+  }
+
+  // ------------------------------------------------------------ held for you
+  // Rewards that did not fit the bags wait here (in the save's flags, so they
+  // survive a reload) and arrive as soon as there is room. Nothing is lost.
+  private owedT = 0;
+
+  /** Keep `count` of `id` for the drifter until the bags have room. */
+  owe(id: string, count: number): void {
+    if (count <= 0) return;
+    const k = OWED + id;
+    this.save.flags[k] = (Number(this.save.flags[k]) || 0) + count;
+    bus.emit('toast', { text: 'Saddlebags full: the rest is held for you until you make room.', kind: 'warn' });
+  }
+
+  /** What is held for the drifter, by item id. */
+  owed(): { id: string; count: number }[] {
+    const out: { id: string; count: number }[] = [];
+    for (const [k, v] of Object.entries(this.save.flags)) if (k.startsWith(OWED) && Number(v) > 0) out.push({ id: k.slice(OWED.length), count: Number(v) });
+    return out;
+  }
+
+  /** Put what is held into the bags, as far as it fits. */
+  deliverOwed(): void {
+    for (const { id, count } of this.owed()) {
+      const left = this.giveItem(id, count);
+      if (left > 0) this.save.flags[OWED + id] = left;
+      else delete this.save.flags[OWED + id];
+      if (left < count) bus.emit('toast', { text: 'Held reward: in your saddlebags now.', kind: 'loot' });
+    }
+  }
+
+  /** Give with nothing lost: what does not fit is held (see owe). */
+  grant(id: string, count = 1): void {
+    this.owe(id, this.giveItem(id, count));
+  }
+
+  /** Equip `id` from the bags if a slot it fits is empty (a quest's loaned gear). */
+  equipIfFree(id: string): boolean {
+    const check = this.inv.canEquip(id, this.save.level);
+    if (!check.ok || check.previous !== null || !this.inv.has(id)) return false;
+    return this.equip(id, check.slot).ok;
   }
 
   /** Heal-over-time accrues fractions so small ticks are not lost to rounding. */
