@@ -263,7 +263,17 @@ export function terrainNode(): THREE.Material {
       const body = abs(here);
       return vec4(smoothstep(0.06, 0.12, here), smoothstep(0.06, 0.12, here.negate()), max(body.sub(toSun), 0), max(toSun.sub(body), 0));
     };
-    const big = stone(8, 0, 0.005).mul(patch.mul(0.75).add(0.25));
+    // The earth is not one colour: trodden plates a stride across and patches a few paces across,
+    // each its own tone, with only a hair of a crack between (drawn with a dark joint they were
+    // crazy paving). Seen from a rooftop, a street of plain colour was a sheet of card.
+    const mid2 = fall(50, 170, length(wp.sub(cameraPosition)));
+    const clod = D(wp.xz.div(7).add(0.13));
+    const plate = D(wp.xz.div(23).add(0.57));
+    const clods = clod.g.sub(0.5).mul(0.1).add(plate.g.sub(0.5).mul(0.1)).sub(clod.r.mul(0.035)).mul(mid2).mul(flatness).mul(step(vMat, 1.5));
+    alb.mulAssign(clods.add(1));
+    // cobbles: stones a hand or two across, lying in drifts, each with its lit edge and its shadow
+    const cobble = stone(21, 0.63, 0.004).mul(patch.mul(0.85).add(0.15)).mul(mid2);
+    const big = stone(8, 0, 0.005).mul(patch.mul(0.75).add(0.25)).add(cobble);
     const mid = stone(5.1, 0.27, 0.006).mul(patch);
     const small = stone(2.7, 0.41, 0.006).mul(near);
     const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(step(vMat, 3.5));
