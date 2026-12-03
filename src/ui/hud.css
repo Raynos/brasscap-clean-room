@@ -1152,8 +1152,13 @@
 #ui.landscape:has(.bossbar.on) .banner {
   top: 34%;
 }
+/* desktop: the plate keeps to the middle three fifths, short of the tracker on the right */
 #ui.desktop .banner {
   --max: calc(46px * var(--k, 1));
+  --fit: calc((60vw - 136px) / (var(--n, 12) * 0.74));
+}
+#ui.desktop .banner .bn-in {
+  max-width: 60vw;
 }
 .banner.on {
   animation: banner 3.8s ease forwards;
