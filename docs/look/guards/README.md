@@ -267,11 +267,106 @@ jail.
 - The privies show a boarded side to the lane. Their doors face along
   the wall.
 - The four bare colliders above are unseen walls until they are removed.
-- Six lens views are over the +3% triangle limit by up to 0.8 of a
-  point (see Cost).
-- The instanced stones on the six butte tops are one block turned and
-  scaled, so those lines are plainer than the rest, and they are not
-  drawn past 300 m.
-- The rails at the Needles by the Longrope (12 pieces at y 216) and two
-  on Mission Butte's ledge still make their cells 30 m deeper. No lens
-  shows a cost for it.
+- The stones on the six butte tops are one block turned and scaled, so
+  those lines are plainer than the rest.
+- (The six views over +3%, and the rails at the Needles and on Mission
+  Butte's ledge that made their cells deeper: see the next section.)
+
+## Far levels for what a cell holds (budget lane)
+
+Every golden view is now within +3% triangles and +3 draws of the
+same view with `?natoff=guards,backs`, and `npm run budget:check`
+passes. Nothing was taken out of the guards: they are drawn as they
+were, only not past 300 m and not by a pass that cannot see them.
+
+**A far level (ask 1).** `Dresser.far(dist, fn, source)`: what `fn`
+models into the cells is kept at the end of each cell's triangles as a
+band that is not drawn past `dist`. Before each draw of a cell, or of
+the far block it is merged into, the draw range is cut to what that
+pass needs (`blocks.ts` `banded`). A band is drawn while its own box
+is within `dist` of the camera and in the view of the camera that
+draws it: the picture, or the near shadow map. The rest of the cell
+is culled by its own bounds, as tight as three's, so a guard no
+longer makes its cell drawn where it was not. That was most of the
+cost: a rail on the rim above a canyon cell dragged the whole cell
+into the picture and the shadow map. The sun's zone map, drawn once,
+takes everything. It costs no draw, and a far block keeps every
+piece's rest first, then each band, so one range still does.
+
+All guards use 300 m. At 200 m the rails along the far rims seen from
+High Rim go from the picture. `guard_stone` is a kind registered with
+`far: true`, so its instances are modelled into the cells as a 300 m
+band instead of six batches of their own (2 draws fewer at Mission).
+A stone goes into the cell of its own storey, which on a bare butte
+top holds nothing else.
+
+**Asking what a cell holds (ask 2).** `Dresser.heights(x, z, y?)`
+gives the lowest and highest point of the cell a prop at that spot
+goes in, or null. `guards.ts` (`apart`) uses it; the cast to the
+dresser's private fields is gone.
+
+**Order (ask 3).** The measure does not depend on lens order. Each
+lens is a fresh page (`?new`). High-rim, guards off, measured alone
+and then after storm and mother-lode, back to back on one build:
+894 295 and 894 290 triangles on the phone, 1 548 939 and 1 548 940
+on the desktop. The 701 k against 880 k and the desktop flip under
+Cost came from two trees: the guards-off run was at 59c4691 and the
+guards-on run at 1fe86c2, and 6dcf7ec moved the high-rim lens between
+them.
+
+**`?cost` (ask 4).** With `?cost` what a builder names in `far` (and
+`guard_stone`) is built into cells and far blocks of its own, tagged
+`guards`, so the table has `guards` rows. That costs a draw per cell
+drawn, with the flag only. `?cost=inline` keeps them in the props'
+cells, to see the real draw count.
+
+Phone (p) and desktop (d), triangles (k) guards off to on, before
+this lane and after, and the draws after. The rows are the views
+whose share moved by half a point or more. Both runs are
+`tools/budget.sh`, off and on, on one build.
+
+| lens                   | v | before          | after           | draws   |
+|------------------------|---|----------------:|----------------:|--------:|
+| main-street            | p | 1002→1025 +2.3% | 1003→1020 +1.7% | 295→295 |
+| town-from-above        | p |   574→595 +3.6% |   575→586 +2.0% | 229→230 |
+| depot                  | p |   744→769 +3.4% |   745→764 +2.6% | 254→254 |
+| mission-from-boot-hill | p |   353→364 +3.1% |   354→361 +2.0% | 201→204 |
+| mission                | p |   355→368 +3.6% |   355→364 +2.5% | 211→212 |
+| high-rim               | p |   893→916 +2.5% |   894→905 +1.2% | 262→263 |
+| perdition              | p |   423→430 +1.7% |   424→428 +0.9% | 186→189 |
+| widows-needle          | p |   830→849 +2.3% |   830→837 +0.8% | 298→298 |
+| storm                  | p |   830→849 +2.3% |   830→837 +0.8% | 298→298 |
+| main-street            | d | 1607→1642 +2.1% | 1609→1633 +1.5% | 411→413 |
+| saloon                 | d |   590→602 +2.0% |   587→602 +2.5% | 269→270 |
+| depot                  | d |  989→1014 +2.5% |  990→1008 +1.8% | 296→296 |
+| needles                | d | 1223→1245 +1.8% | 1224→1236 +1.0% | 275→276 |
+| mission-from-boot-hill | d |   444→455 +2.5% |   444→451 +1.5% | 213→216 |
+| mission                | d |   606→626 +3.3% |   607→620 +2.3% | 252→253 |
+| high-rim               | d | 1548→1578 +1.9% | 1549→1562 +0.9% | 313→315 |
+| perdition              | d |   562→569 +1.3% |   563→567 +0.6% | 212→214 |
+| widows-needle          | d | 1186→1208 +1.9% | 1186→1197 +0.9% | 356→356 |
+| mother-lode            | d |   517→524 +1.2% |   520→511 -1.7% | 192→192 |
+| storm                  | d | 1186→1208 +1.9% | 1186→1197 +0.9% | 356→356 |
+
+- Draws: the most is +3 (mission-from-boot-hill on both views,
+  perdition on the phone). I take it these are the cells that hold
+  nothing but a butte top's stones, but did not prove it.
+- Saloon on the desktop gained half a point and is +2.5%.
+- Mother-lode on the desktop is 1.7% fewer with the guards than
+  without, in both runs. A far block is drawn by its cells instead of
+  whole; I did not chase it.
+
+**Pictures.** The seven goldens on both views, after this lane, against
+a control: the same tree with only this lane's five files as they were
+before it, shot on one server. RMSE (0 to 1): high-rim 0.0047 (p) and
+0.0038 (d), depot 0.0036 (p), all else 0.0007 or less. Two shots of one
+build differ by up to 0.010 (things that move), so the before shots,
+taken before the latest Base commits, read 0.06 to 0.11 for reasons
+not this lane's. In close crops of high-rim and depot no guard is
+missing; what moved is a few pixels of far rail and a bird.
+
+**Left for others.**
+
+- `src/base/cost.ts` could split one draw into its `userData.reach`
+  ranges and so tell the guards apart without building them apart.
+- Thin members shimmering at distance (renderer ask 2) is untouched.
