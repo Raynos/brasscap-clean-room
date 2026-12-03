@@ -2729,6 +2729,11 @@ ul.leg li {
 #ui.desktop .dl-text {
   font-size: 19px;
 }
+/* (a phone's lines run to three rows: the box holds that height, so it does not jump a row
+   between one line and the next) */
+#ui.portrait .dl-text {
+  min-height: 4.5em;
+}
 .dl-card {
   flex: 0 1 auto;
   min-height: 0;
