@@ -147,6 +147,19 @@ export class Game {
     load.done('world');
     show();
     await paint();
+    // the render base bakes fixed lamp light onto the floor under each lamp: tell it where that floor is
+    // (the lowest of five rays, one straight down and four a metre out: a lamp's own post, or the table
+    // it hangs over, is not its floor)
+    const down = new THREE.Vector3(0, -1, 0);
+    const from = new THREE.Vector3();
+    (g.gfx as { floorUnder?: (p: THREE.Vector3) => number | null }).floorUnder = (p) => {
+      let low: number | null = null;
+      for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
+        const hit = physics.raycast(from.set(p.x + dx, p.y, p.z + dz), down, 24);
+        if (hit && (low === null || hit.point.y < low)) low = hit.point.y;
+      }
+      return low;
+    };
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
