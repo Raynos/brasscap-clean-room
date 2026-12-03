@@ -78,7 +78,7 @@ export function litNode(opts: any = {}): THREE.Material {
     uTint: uniform(new THREE.Color(opts.color ?? 0xffffff)),
     uGloss: uniform(opts.gloss ?? 0),
     uEmissive: uniform(new THREE.Color(opts.emissive ?? 0x000000).multiplyScalar(opts.emissiveStrength ?? 1)),
-    uFlashCol: uniform(new THREE.Color(3, 2.6, 2.2)),
+    uFlashCol: uniform(new THREE.Color(3, 1.9, 1.1)),
     uFlash: uniform(0),
     uOpacity: uniform(1),
     uWrap: uniform(opts.wrap ?? 0),
@@ -121,8 +121,10 @@ export function litNode(opts: any = {}): THREE.Material {
   }
   // A blow lights the struck body from its edge inward: white-hot at the silhouette, a warm lift
   // across the middle. Flashed whole it was a white paper cut-out for a frame.
-  const edge = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 1.6);
-  m.emissiveNode = mix(glow, u.uFlashCol.mul(edge.mul(0.92).add(0.06)), u.uFlash);
+  // (a hot amber rim and next to nothing across the middle: near white with a lift all over, a pale
+  // coat still went to paper, having so little room left above its own colour)
+  const edge = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.6);
+  m.emissiveNode = mix(glow, u.uFlashCol.mul(edge.mul(0.9).add(0.015)), u.uFlash);
   if (opts.wind) m.positionNode = windPos(u.uWind);
   m.side = opts.side ?? THREE.FrontSide;
   m.transparent = opts.transparent ?? false;

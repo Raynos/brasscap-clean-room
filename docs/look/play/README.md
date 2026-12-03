@@ -168,7 +168,7 @@ recorded on a server started after pulling 4639a8a):
 
 | #  | Bug                                              | Kind  | Status   |
 |----|--------------------------------------------------|-------|----------|
-| 30 | A blow still whitens the drifter's pale coat     | Look  | Open     |
+| 30 | A blow still whitens the drifter's pale coat     | Look  | Fixed (amber rim) |
 | 31 | Phone: a small copy of the world over the screen | Look  | Fixed, 63fa983 |
 | 32 | Phone: the title loses the mesas for 4 frames    | Look  | Fixed, 63fa983 |
 | 33 | Phone: the street goes flat purple               | Look  | Fixed, 63fa983 |
