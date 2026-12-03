@@ -138,7 +138,8 @@ Each item is a fault I can point to. Causes are guesses from the picture.
 11. **Chevrons that read as debris.** Flat two-bar chevrons, yellow,
     orange or pink, about 70x80 px, no outline. P440: one at x656-724
     y650-732 lies over the left edge of the pause button (x704-786).
-    P589: one in open sky at x362-442 y572-620. D134: x740-780 y305-335. P435: left edge at x25-80 y870-965.
+    P589: one in open sky at x362-442 y572-620. D134: x740-780
+    y305-335. P435: at the left edge, x25-80 y870-965.
     They seem to point at threats. Nothing says so, and they share no
     style with the brown and gold HUD.
 
