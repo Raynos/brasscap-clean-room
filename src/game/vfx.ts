@@ -725,12 +725,12 @@ export class Vfx {
     // (sized by how far off it is seen: a hand's breadth at the end of the drifter's own barrel, a man's head across the street)
     const dist = at.distanceTo(this.eye);
     const k = THREE.MathUtils.clamp(dist * 0.05, 0.085, 0.34) * power;
-    this.star(at, { n: 5, r: k, w: k * 0.16, life: 0.05, hole: 0.1, dir, tongue: k * 1.9, core: 0.4, c0: [4.2, 2.0, 0.55], c1: [5, 3.6, 1.6], add: true, tip: 0, near: !own });
+    this.star(at, { n: 5, r: k, w: k * 0.16, life: 0.05, hole: 0.1, dir, tongue: k * 1.9, core: 0.28, c0: [4.2, 2.0, 0.55], c1: [5, 3.6, 1.6], add: true, tip: 0, near: !own });
     // Smoke. (The pool's dust is lit in the ground's own colour, as dust should be: gun smoke made of
     // it was sand-coloured on sand, and eight frames of firing showed none. It is cut from flat pale
     // facets of its own.) His own leaves the barrel a hand's breadth across and is thinned to nothing
     // within an arm's length of the lens, so no puff ever blanks the view.
-    if (smoke) this.smoke(at, dir, Math.round(4 * power), 0.09 * power, 0.42 * power, 2.6, 0.5);
+    if (smoke) this.smoke(at, dir, Math.round(3 * power), 0.06 * power, 0.25 * power, 3.4, 0.36, 0.9);
     else this.smoke(_b.copy(at).addScaledVector(dir, 0.35), dir, Math.round(4 * power), 0.03 * power, 0.13 * power, 5, 0.34, 1.5);
     // (sparks from a barrel a hand from the eye are specks, not the lamps they would be at their size across the street)
     const near = THREE.MathUtils.clamp(dist / 6, 0.14, 1);
@@ -1049,7 +1049,8 @@ export class Vfx {
       p.z += p.vz * dt;
       _a.set(p.x, p.y, p.z);
       const dist = _v.subVectors(_a, eye).dot(_f);
-      const al = p.a * Math.min(1, u * 9) * (1 - u) * (1 - u * 0.5) * sstep(0.5, 1.3, dist);
+      // (the bigger the cut, the further off it thins: a gunman's smoke a stride from the lens is a veil over him)
+      const al = p.a * Math.min(1, u * 9) * (1 - u) * (1 - u * 0.5) * sstep(0.5, 0.8 + p.r1 * 5, dist);
       if (al <= 0.004) continue;
       const rad = p.r0 + (p.r1 - p.r0) * (1 - (1 - u) * (1 - u));
       const sides = 5 + Math.floor(p.seed * 3);
@@ -1078,7 +1079,7 @@ export class Vfx {
       const dist = _v.subVectors(eye, s.at).length();
       _a.copy(s.at).addScaledVector(_v, Math.min(0.35, dist * 0.3) / Math.max(dist, 1e-4));
       // Light thrown in a face a hand from the lens is a white sheet over the frame: it thins out there.
-      const sign = (s.add ? -1 : 1) * (s.near ? sstep(0.45, 1.7, dist) : 1);
+      const sign = (s.add ? -1 : 1) * (s.near ? sstep(0.6, 2.4, dist) : 1);
       if (sign === 0) continue;
       // thrown the way the blow went: the fan opens about that line as the screen sees it
       let a0 = 0;
