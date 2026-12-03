@@ -182,9 +182,13 @@ const river: Port = (m, u) => {
     const streak = smoothstep(0.72, 0.9, vnoise(vec2(across.mul(0.7), dot(wp.xz, fl).mul(0.09).sub(t.mul(0.45))))).mul(smoothstep(0.5, 1.6, d)).mul(0.22);
     // crests: thin bright lines where the current breaks, in drifting patches
     const cq = vec2(across.mul(0.55), dot(wp.xz, fl).mul(0.2).sub(t.mul(0.5)));
-    const ridge = float(1).sub(abs(vnoise(cq.mul(2.2)).mul(2).sub(1)));
+    // (the field the crests are cut from is bent by a slower one first: cut straight from value
+    // noise they followed its square lattice, and seen low across the water they were white lines
+    // turning at right angles, boxes and square spirals)
+    const bent = cq.mul(2.2).add(vec2(vnoise(cq.mul(1.3).add(7.7)), vnoise(cq.yx.mul(1.1).add(2.3))).sub(0.5).mul(1.6));
+    const ridge = float(1).sub(abs(vnoise(bent).mul(2).sub(1)));
     const patch = smoothstep(0.42, 0.7, vnoise(cq.mul(0.6).add(3.1)));
-    const crest = smoothstep(0.9, 0.97, ridge).mul(patch).mul(smoothstep(0.4, 1.4, d)).mul(0.75);
+    const crest = smoothstep(0.9, 0.97, ridge).mul(patch).mul(smoothstep(0.4, 1.4, d)).mul(0.55);
     col.assign(mix(col, vec3(0.9, 0.88, 0.82).mul(lit.mul(0.9).add(0.05)), clamp(foam.mul(0.85).add(streak).add(crest), 0, 1)));
     // it writes no depth, so it hazes itself
     const f = fogAmount(wp, cameraPosition);
