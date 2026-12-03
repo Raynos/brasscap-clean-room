@@ -210,6 +210,39 @@ Still short of the targets: see the critic's ranked list in
 are built surfaces (the props lane), rock form (ledges and scree are
 geometry, not shading), and lamps.
 
+### After the critic's round 2 (mean 4.64 of 10)
+
+The second blind round is in `docs/look/critic/r2/`. What it named,
+and what was done about each:
+
+| Named | Cause found | Change |
+|---|---|---|
+| Flat orange rock | Shade filled with the ground's orange | Cool fill |
+| No long shadows | Whole places lie in cliff shade | Evening glow |
+| Checker slopes | Sand or rock chosen per facet | Ragged edge |
+| Black void, camp | Wall closing the canyon mouth | Not drawn |
+| Blot clouds | Round, dark hearts | Thin bars |
+| Bare ground | One colour | Plates, ruts, cobbles |
+| Soot on cliffs | Occlusion read the tilted blocks | True facets |
+| Storm a blank wall | Occlusion drawn over the dust | Fades in haze |
+| Lamps light nothing | Cave fill as bright as a lamp | Dark fill |
+| Matte crystals | No light of their own | Lit knuckles |
+| Ruler floor lines | Seams in two-metre strides | Short jinks |
+| Slivers, high rim | The lens stood inside the rock | Lens moved |
+| Charcoal slabs | Passage rock under open sky | Mesa colour |
+| Dull rails | Rail tops faced down | Turned over |
+
+Evening glow: where the sun is hidden by a far cliff, near things
+still cast a shadow from the sun's side in a rose key. The near
+shadow maps hold only what stands close by, so they tell a post's
+shadow from a mesa's; no extra pass.
+
+A fault this pass made and caught: the rock's own occlusion normal
+went to a second render target the phone's frame does not have, and
+the phone drew no rock at all for five commits (c0c2c8c to dc09c27).
+The phone goldens were not shot after the change. Rule kept from it:
+after any change in `src/base`, shoot one golden on the phone too.
+
 ## The manual's 92 techniques, on this room
 
 State on 2026-12-02. Done: built and checked. Part: some of it is in.
