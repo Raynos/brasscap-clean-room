@@ -21,6 +21,17 @@ export const WOOD = {
   tan: 0xa98860,
   black: 0x2c2420,
 };
+/** House paint, for the fronts that were painted: a town reads by its colours, the bare timber between them. */
+export const PAINT = {
+  mustard: 0xc4922c,
+  red: 0x93302a,
+  green: 0x3d7052,
+  cream: 0xdccfae,
+  blue: 0x4d6a86,
+  /** Trim: pale against a dark wall, mustard on the red saloon. */
+  pale: 0xe2d8bc,
+  gold: 0xc9a03a,
+};
 const GLASS_LIT: Col = [2.5, 1.45, 0.52];
 const GLASS_DIM: Col = [1.35, 0.76, 0.3];
 const GLASS_DARK = 0x2a3340;
@@ -224,7 +235,7 @@ export function roofPlane(
           ? mixCol(col, 0x8a4a2a, 0.45) // a sheet gone to rust
           : shade(col, 0.86 + rng.next() * 0.26)
         : odd > 0.93
-          ? mixCol(col, 0xa89880, 0.45) // split fresh, not yet weathered
+          ? mixCol(col, 0xa89880, 0.2) // split fresh, not yet weathered (pale enough to see close, not a white square from the rim)
           : odd < 0.07
             ? shade(col, 0.62)
             : shade(col, 0.8 + rng.next() * 0.34);
@@ -546,8 +557,8 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
     const l = r * 0.3 + g * 0.5 + b * 0.2;
     return mixCol(mixCol(c, [l, l, l], k), 0x9c8468, k * 0.4);
   };
-  const trim = aged(s.trim, 0.3);
-  const wall = aged(s.wall, 0.28);
+  const trim = aged(s.trim, 0.1);
+  const wall = aged(s.wall, 0.08);
   d.place(
     x,
     z,
