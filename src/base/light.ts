@@ -51,7 +51,10 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const open = smoothstep(0, 0.1, skyVis);
     const skyEff = skyVis.add(open.mul(0.74).mul(float(1).sub(skyVis)));
     a.addAssign(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)).mul(open).mul(float(1).sub(skyVis)).mul(5.5));
-    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).mul(Math.PI * dial('amb', 0.8)));
+    // underground there is no sky at all: what fills the dark there is lamp light gone round many
+    // corners, a dim warm dusk that keeps the rock readable between the lamps
+    const cave = vec3(0.1, 0.068, 0.06).mul(float(1).sub(open));
+    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * dial('amb', 0.8)));
   }
 }
 MesaAmbient.registerNode(MesaAmbientNode);
@@ -220,6 +223,9 @@ export function makeSun(defs: ShadowTier[]): { sun: THREE.DirectionalLight; shad
  * sees never changes; each frame the ones that matter most to the camera
  * take the slots.
  */
+/** Real lights fall off faster than the old painted pools did; this much more keeps a lamp's reach. */
+const LAMP_GAIN = 1.5;
+
 export class Lamps {
   private pool: THREE.PointLight[] = [];
   private scored: { l: any; s: number }[] = [];
@@ -266,7 +272,7 @@ export class Lamps {
       p.color.copy(l.color);
       p.distance = l.radius;
       // as bright a third of the way out as the old painted falloff was
-      p.intensity = 0.44 * (l.radius / 3) ** 2 * Math.PI * 2.2 * k;
+      p.intensity = 0.44 * (l.radius / 3) ** 2 * Math.PI * 2.2 * k * LAMP_GAIN;
     }
     this.live = n;
   }
