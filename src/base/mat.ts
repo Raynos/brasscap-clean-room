@@ -284,7 +284,7 @@ export function terrainNode(): THREE.Material {
   // A cliff is not one smooth skin: it is blocks, each sitting a little off the plane of the face.
   // Every block of the joint pattern tilts its own way, so it takes the sun as its own facet and
   // the face breaks into ledges and slabs.
-  const facet = 0.45;
+  const facet = 0.9;
   if (surface.rich) {
     m.normalNode = Fn(() => {
       const wp = positionWorld;
