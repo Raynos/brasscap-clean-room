@@ -166,15 +166,15 @@ nothing the desktop did not; its hit flash (29) is at 295 and 300.
 Round 5 (one desktop and one phone run, `firstplay.sh -l` and `-p -l`,
 recorded on a server started after pulling 4639a8a):
 
-| #  | Bug                                              | Kind  | Status   |
-|----|--------------------------------------------------|-------|----------|
-| 30 | A blow still whitens the drifter's pale coat     | Look  | Fixed (amber rim) |
-| 31 | Phone: a small copy of the world over the screen | Look  | Fixed, 63fa983 |
-| 32 | Phone: the title loses the mesas for 4 frames    | Look  | Fixed, 63fa983 |
-| 33 | Phone: the street goes flat purple               | Look  | Fixed, 63fa983 |
-| 34 | The camera goes into a prickly pear              | Logic | Open     |
-| 35 | Back to a covered wagon, the eye is in his head  | Logic | Open     |
-| 36 | The recorder's talk opens nothing (twice)  | Logic | Fixed, 1c15ea0 |
+| #  | Bug                                        | Kind  | Status            |
+|----|--------------------------------------------|-------|-------------------|
+| 30 | A blow still whitens the pale coat         | Look  | Fixed (amber rim) |
+| 31 | Phone: a small copy of the world on screen | Look  | Fixed, 63fa983    |
+| 32 | Phone: the title loses the mesas, 4 frames | Look  | Fixed, 63fa983    |
+| 33 | Phone: the street goes flat purple         | Look  | Fixed, 63fa983    |
+| 34 | The camera goes into a prickly pear        | Logic | Fixed, 12f83c9    |
+| 35 | Back to a covered wagon, eye in his head   | Logic | Fixed, 12f83c9    |
+| 36 | The recorder's talk opens nothing (twice)  | Logic | Fixed, 1c15ea0    |
 
 Rows 31 to 33 were one fault. The phone recording of round 5 was taken
 at 01:59 on 2026-12-03, inside the 21 minutes (c0c2c8c to 63fa983) when
@@ -243,12 +243,26 @@ title, solid ground and no stray world in any frame.
   floor holds it in a low pear's middle. Left Open: a pear wants a
   lower floor than a crown, or none, and that is worth a look of its
   own before it ships.
+  Fixed (camera lane, 12f83c9): every plant, instanced or built into
+  the cells, is now a camera-only cylinder fitted to what it draws
+  (`src/world/lens-logic.ts`, no physics colliders; the juniper and
+  mesquite LENS boxes are gone). A pear cannot fade, so the arm stops
+  short of it (never nearer than 1.2 m) and cranes up over it; a crown
+  holds the arm no nearer than 2.2 m and fades out instead while the
+  lens or the drifter is in it (`src/game/lens.ts`). See
+  `docs/look/critic/play1/fixes-camera.md`.
 - 35: desktop 081. With his back to the covered wagon by the depot
   the arm has no room and no crane clears the 2.6 m canvas, so the
   lens comes into his head (a probe round the wagon: 36 of 240
   samples). Left Open: the way out is a camera choice (swing the arm
   round the drifter, or hand over to the first-person eyes), not a
   missing collider.
+  Fixed (camera lane, 12f83c9): the choice is to swing. An arm left
+  under 2.2 m cranes up when that buys room; else the view turns
+  along the wall toward a side that has room (0.75 or 1.5 rad round
+  him, `armPlan`, `src/game/camera-logic.ts`); else the highest crane
+  that loses nothing. By the wagon the view turns a radian and he
+  stands whole beside the canvas.
 - 36: at Fitch (desktop 352 to 366) and the sheriff (phone 104 to
   112) the recorder stopped short (a walker, a trough) and its one
   interact opened nothing, so the run went on without the gun or the
