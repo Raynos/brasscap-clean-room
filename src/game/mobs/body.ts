@@ -22,6 +22,10 @@ export interface Body {
   /** Humanoids in tin plate ring when shot. */
   readonly armored: boolean;
   setMove(speed: number, turn: number, moveAngle: number): void;
+  /** Where the head should turn, against the body's facing, radians (bodies with a neck to turn). */
+  look?(yaw: number): void;
+  /** Its feet find the ground themselves, so it is told its true speed even through a lunge it does not walk. */
+  readonly strides?: boolean;
   /** Start the animation for an attack whose blow lands after `a.windup`. */
   attack(a: Attack): void;
   /** Guns: bring the weapon up (0..1) at a pitch. */
@@ -90,6 +94,12 @@ export class HumanBody implements Body {
     this.anim.moveAngle = moveAngle;
   }
 
+  readonly strides = true;
+
+  look(yaw: number): void {
+    this.anim.lookYaw = Math.abs(yaw) < 2 ? Math.max(-1.1, Math.min(1.1, yaw)) : 0;
+  }
+
   attack(a: Attack): void {
     const an = this.anim;
     let clip = 'slash_1';
@@ -141,6 +151,7 @@ export class HumanBody implements Body {
   die(forward: boolean): void {
     this.anim.stopAll();
     this.anim.play(forward ? 'death_fwd' : 'death_back');
+    this.anim.lookYaw = 0;
     this.aimAmt = 0;
   }
 

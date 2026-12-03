@@ -373,6 +373,10 @@ export class Player {
       rel = Math.atan2(Math.sin(rel), Math.cos(rel));
       a.moveAngle = rel;
     } else a.moveAngle = 0;
+    // his head goes where the player is looking, as far as a neck turns (not over his own back)
+    const look = Math.atan2(Math.sin(camYaw - this.yaw), Math.cos(camYaw - this.yaw));
+    const turned = Math.abs(look);
+    a.lookYaw = this.mode === 'move' && turned < 2.1 ? THREE.MathUtils.clamp(look, -1.1, 1.1) * Math.min(1, (2.1 - turned) / 0.8) : 0;
     const root = this.human.root;
     root.position.copy(this.pos);
     root.rotation.y = this.yaw;

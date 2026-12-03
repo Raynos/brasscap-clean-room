@@ -124,6 +124,8 @@ export class Mob implements MobView {
   /** Corpse has sunk away; the manager should drop it. */
   gone = false;
   aggro = false;
+  /** Metres a second an attack's lunge is carrying the body this frame, straight ahead. */
+  private carried = 0;
   invulnerable = false;
   burrowed = false;
   staggerT = 0;
@@ -597,7 +599,11 @@ export class Mob implements MobView {
     const hs = Math.hypot(this.vel.x, this.vel.z);
     let ma = 0;
     if (hs > 0.3) ma = wrap(Math.atan2(this.vel.x, this.vel.z) - this.yaw);
-    this.body.setMove(scripted ? (this.cur?.kind === 'charge' ? 8 : 0) : hs, this.turnRate, ma);
+    // (a body whose feet find the ground is told how fast a lunge carries it, so they keep up)
+    this.body.setMove(scripted ? (this.cur?.kind === 'charge' ? 8 : this.body.strides ? Math.max(hs, this.carried) : 0) : hs, this.turnRate, ma);
+    this.carried = 0;
+    // eyes on the drifter once he is seen, whichever way the feet are going
+    if (this.body.look) this.body.look(this.aggro && this.los ? wrap(Math.atan2(this.player.x - this.pos.x, this.player.z - this.pos.z) - this.yaw) : 0);
     this.body.update(dt);
     if (this.burrowed && hs > 0.5) {
       this.dustT -= dt;
@@ -770,6 +776,7 @@ export class Mob implements MobView {
             this.step(dt, Math.sin(this.yaw) * v, Math.cos(this.yaw) * v);
             this.vel.set(0, 0, 0);
             this.body.setMove(0, 0, 0);
+            this.carried = v;
             return 'scripted';
           }
         } else if (!this.fired) {
