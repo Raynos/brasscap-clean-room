@@ -52,6 +52,14 @@ const ROCK_TAN = rgb(0xb07d5c);
 const DUST_TOP = rgb(0xc08e62);
 const DUST_FLOOR = rgb(0xc59a88);
 
+/**
+ * A fallen rock in the tone the base draws the wall it fell from. The base darkens a bed's colour
+ * and turns it toward red-violet for rock (base/mat.ts); a fallen rock kept the bed's raw colour,
+ * so in a cliff's shade a boulder was twice as bright and far more orange than the slope under it,
+ * as if the sun were on it alone.
+ */
+const fallen = (c: RGB): RGB => [c[0] * 0.46, c[1] * 0.42, c[2] * 0.84];
+
 /** How far outside a keep-out a point is (0 or less: inside it). */
 function keepDist(k: KeepOut, x: number, z: number): number {
   const dx = x - k.x;
@@ -330,7 +338,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     // weathered: a fallen rock is duller and dustier than the fresh face of its bed
     const c = shade(mixCol(bedColour(y + up), zn === FLOOR ? DUST_FLOOR : ROCK_TAN, R(0.4, 0.62)), R(0.9, 1.1));
     // small stones have weathered further, toward the dust they lie in
-    return dust ? mixCol(c, zn === FLOOR ? DUST_FLOOR : DUST_TOP, dust * R(0.7, 1.1)) : c;
+    return dust ? mixCol(fallen(c), zn === FLOOR ? DUST_FLOOR : DUST_TOP, dust * R(0.7, 1.1)) : fallen(c);
   };
 
   // ---- small things, used by every layer for skirts
@@ -1153,7 +1161,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       const r = p < big ? R(0.8, 1.5) : p < big + 0.36 ? R(0.38, 0.8) : R(0.16, 0.38);
       if (taken(x, z, r * 0.5)) continue;
       // under the bed it fell from, dusted more the smaller it has broken
-      const col = shade(mixCol(bedColour(y + R(0, 1) ** 1.6 * Math.min(tall, 90)), F.ZN[foot]! === FLOOR ? DUST_FLOOR : ROCK_TAN, R(0.35, 0.6) + (r < 0.4 ? 0.12 : 0)), R(0.88, 1.08));
+      const col = fallen(shade(mixCol(bedColour(y + R(0, 1) ** 1.6 * Math.min(tall, 90)), F.ZN[foot]! === FLOOR ? DUST_FLOOR : ROCK_TAN, R(0.35, 0.6) + (r < 0.4 ? 0.12 : 0)), R(0.88, 1.08)));
       build(
         x,
         z,
