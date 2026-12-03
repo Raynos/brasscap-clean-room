@@ -204,6 +204,10 @@ golden views are under the ceiling. On the phone the three caves draw:
 | hollow      | 154   | 214,081   |
 | pump-house  | 145   | 170,105   |
 
+The check ran one small edit before the final build. After it, crystal
+tones, the mains' colour and one lamp changed, and more crystal faces took
+a streak of inner light: no draws, and a few thousand triangles at most.
+
 ## What did not work
 
 - The vein light was tuned by dials while none of it reached the screen. It
