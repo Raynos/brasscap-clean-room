@@ -1,0 +1,78 @@
+#!/usr/bin/env bash
+# Record the first two minutes of a new game, played through the game's own
+# input (tools/look/firstplay.js): the title, New game, the ride in, a walk
+# and a sprint down Main Street, a look around, jumps, the blade, the gun,
+# every panel, the horse, the sheriff, and a real coyote fight.
+#
+#   tools/look/firstplay.sh [-p] [out-dir]
+#     -p       phone portrait (402x874 @2, touch) instead of desktop 1440x900
+#     out-dir  default .shots/firstplay (frames NNN.png, sheet-NN.jpg, log.txt)
+#
+# A frame is shot every half second or so and labelled with the script's step
+# and the second it was taken; twelve frames go on each contact sheet. Look at
+# the sheets, fix what is wrong, run it again.
+# Server: LOOK_BASE (default http://127.0.0.1:5203/), without hot reload.
+set -uo pipefail
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+VIEW="1440 900 1"; Q=""; CELL="640x400"; TILE="3x4"
+if [ "${1:-}" = "-p" ]; then VIEW="402 874 2"; Q="&touch"; CELL="300x652"; TILE="6x2"; shift; fi
+OUT="${1:-$ROOT/.shots/firstplay}"
+BASE="${LOOK_BASE:-http://127.0.0.1:5203/}"
+export AGENT_BROWSER_SESSION="${FP_SESSION:-brasscap-firstplay}"
+rm -rf "$OUT"; mkdir -p "$OUT"
+ev() { printf '%s' "$1" | agent-browser eval --stdin 2>/dev/null || true; }
+agent-browser open "${BASE}package.json" >/dev/null
+ev 'localStorage.removeItem("brasscap.save"); 1' >/dev/null
+agent-browser set viewport $VIEW >/dev/null
+agent-browser open "${BASE}?title${Q}" >/dev/null
+T0=$SECONDS; n=0
+shot() {
+  n=$((n + 1))
+  local f; f="$OUT/$(printf %03d "$n").png"
+  agent-browser screenshot "$f" >/dev/null 2>&1
+  echo "$(printf %03d "$n") $((SECONDS - T0))s $1" >> "$OUT/log.txt"
+}
+for i in 1 2 3 4 5 6; do shot "title"; agent-browser wait 900 >/dev/null; done
+ev 'document.querySelector("[data-front=new]").click(); 1' >/dev/null
+for i in 1 2 3 4 5 6 7 8; do
+  shot "loading"
+  [ "$(ev 'window.__bc && __bc.game && __bc.game.frames > 20 ? 1 : 0')" = "1" ] && break
+  agent-browser wait 400 >/dev/null
+done
+agent-browser eval --stdin < "$ROOT/tools/look/firstplay.js" >/dev/null
+for i in $(seq 1 420); do
+  s="$(ev '__fp.done ? "DONE" : __fp.step' | tr -d '"')"
+  [ "$s" = "DONE" ] && break
+  shot "$s"
+  agent-browser wait 250 >/dev/null
+done
+shot "end"
+{
+  echo "--- notes"
+  ev 'JSON.stringify(__fp.notes, null, 1)'
+  echo "--- console errors"
+  agent-browser errors 2>&1 | head -20
+} >> "$OUT/log.txt"
+agent-browser close >/dev/null 2>&1
+# contact sheets, each frame labelled with its number, second and step
+cd "$OUT" || exit 1
+FONT="${FP_FONT:-/System/Library/Fonts/Supplemental/Arial.ttf}"
+k=0; batch=()
+per=12
+flush() {
+  [ ${#batch[@]} -eq 0 ] && return
+  k=$((k + 1))
+  magick montage "${batch[@]}" -tile "$TILE" -geometry "${CELL}+2+2" -background '#111' -quality 80 "sheet-$(printf %02d "$k").jpg"
+  batch=()
+}
+for f in [0-9][0-9][0-9].png; do
+  id="${f%.png}"
+  label="$(grep "^$id " log.txt | head -1)"
+  magick "$f" -resize "$CELL" -font "$FONT" -gravity NorthWest -fill white -undercolor '#000a' -pointsize 15 -annotate +4+4 " $label " "lab-$id.png"
+  batch+=("lab-$id.png")
+  [ ${#batch[@]} -eq $per ] && flush
+done
+flush
+rm -f lab-*.png
+echo "$n frames, $k sheets in $OUT"
+sed -n '/^--- notes/,$p' log.txt
