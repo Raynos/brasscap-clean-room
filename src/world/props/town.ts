@@ -31,8 +31,8 @@ export const PAINT = {
   /** Trim: off-white, so a sunlit post or rail sits under a lit window and never goes neon. */
   pale: 0xc6bca0,
 };
-const GLASS_LIT: Col = [2.5, 1.45, 0.52];
-const GLASS_DIM: Col = [1.35, 0.76, 0.3];
+const GLASS_LIT: Col = [2.05, 1.02, 0.3]; // deeper: at 2.5,1.45,0.52 a pane came out 249,181,90, flat yellow, where the painting's is 224,130,44
+const GLASS_DIM: Col = [1.2, 0.58, 0.19];
 const GLASS_DARK = 0x2a3340;
 const IRON = 0x33302e;
 const TIN_ROOF = 0x7f8388;
@@ -404,7 +404,7 @@ export function windowAt(m: MeshBuilder, x: number, y: number, z: number, w: num
     }
   }
   // ---- the sashes: bars dark against the room
-  const bar = lit ? mixCol(shade(trim, 0.3), shade(glass, 0.04), 0.4) : shade(trim, 0.45);
+  const bar = lit ? mixCol(shade(trim, 0.12), shade(glass, 0.03), 0.4) : shade(trim, 0.45);
   const zb = zg + 0.03;
   const yM = y + h * 0.04;
   pane(m, x - 0.024, x + 0.024, y0, y1, zb, bar);
