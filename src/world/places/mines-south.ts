@@ -1,4 +1,5 @@
 // The south workings under the High Rim: Underhalt, the Deep Workings, the Mother Lode.
+import { tbox } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder, Ring } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
@@ -198,8 +199,8 @@ function steps(d: Dresser, x: number, z: number, yaw: number, yTop: number, yBot
     yaw,
     (m) => {
       for (let i = 1; i < n; i++) {
-        m.box(0, -i * rise - 0.04, (i - 0.5) * RUN, width, 0.08, RUN + 0.04, shade(PLANK, 0.78 + 0.3 * hash1(i * 3.1 + x)), 0);
-        m.box(0, -i * rise - 0.04 - rise / 2, (i - 1) * RUN + 0.02, width - 0.1, rise, 0.03, shade(TIM_D, 0.9), 0);
+        tbox(m, 0, -i * rise - 0.04, (i - 0.5) * RUN, width, 0.08, RUN + 0.04, shade(PLANK, 0.78 + 0.3 * hash1(i * 3.1 + x)));
+        tbox(m, 0, -i * rise - 0.04 - rise / 2, (i - 1) * RUN + 0.02, width - 0.1, rise, 0.03, shade(TIM_D, 0.9));
       }
       const zEnd = (n - 1) * RUN;
       const yEnd = -(n - 1) * rise;
@@ -208,8 +209,8 @@ function steps(d: Dresser, x: number, z: number, yaw: number, yTop: number, yBot
         if (rail === 2 || rail === sx) {
           const rx = (sx * width) / 2;
           m.rod([rx, 0.95, 0], [rx, yEnd - rise + 0.95, zEnd + 0.3], 0.045, 0.045, 4, shade(TIM, 1.2), 0);
-          m.box(rx, 0.45, 0, 0.09, 1.0, 0.09, TIM, 0);
-          m.box(rx, yEnd - rise + 0.45, zEnd + 0.3, 0.09, 1.0, 0.09, TIM, 0);
+          tbox(m, rx, 0.45, 0, 0.09, 1.0, 0.09, TIM);
+          tbox(m, rx, yEnd - rise + 0.45, zEnd + 0.3, 0.09, 1.0, 0.09, TIM);
         }
       }
     },
@@ -246,7 +247,7 @@ function cartTrack(m: MeshBuilder, pts: V3[], seed = 1): void {
     for (let k = 0; k < nt; k++) {
       const u = (k + 0.5) / nt;
       m.push().translate(a[0] + dx * u, a[1] + (b[1] - a[1]) * u + 0.05, a[2] + dz * u).rotate(0, Math.atan2(dx, dz), 0);
-      m.box(0, 0, 0, 1.05, 0.09, 0.17, shade(TIM_D, 0.8 + 0.4 * hash1(k * 3.1 + i * 7 + seed)), 0);
+      tbox(m, 0, 0, 0, 1.05, 0.09, 0.17, shade(TIM_D, 0.8 + 0.4 * hash1(k * 3.1 + i * 7 + seed)));
       m.pop();
     }
   }
@@ -297,12 +298,12 @@ function underhalt(d: Dresser): void {
       fs.yaw,
       (m) => {
         planks(m, 1.95, 6.25, -SEG / 2, SEG / 2, DECK, 'x', i * 17.3);
-        m.box(2.0, DECK - 0.2, 0, 0.24, 0.3, SEG + 0.05, shade(TIM, 0.9), 0);
+        tbox(m, 2.0, DECK - 0.2, 0, 0.24, 0.3, SEG + 0.05, shade(TIM, 0.9));
         m.box(2.02, DECK + 0.005, 0, 0.16, 0.012, SEG + 0.05, 0xcfc3a4, 0);
-        for (const lx of [2.25, 4.2, 6.1]) m.box(lx, (DECK - 0.15 + fl) / 2 - 0.1, 0, 0.2, DECK - 0.15 - fl + 0.2, 0.2, shade(TIM, 0.85 + 0.2 * hash1(lx + i)), 0);
-        m.box(4.2, DECK - 0.24, 0, 4.1, 0.22, 0.2, TIM, 0);
+        for (const lx of [2.25, 4.2, 6.1]) tbox(m, lx, (DECK - 0.15 + fl) / 2 - 0.1, 0, 0.2, DECK - 0.15 - fl + 0.2, 0.2, shade(TIM, 0.85 + 0.2 * hash1(lx + i)));
+        tbox(m, 4.2, DECK - 0.24, 0, 4.1, 0.22, 0.2, TIM);
         // the face toward the track is boarded in
-        for (let k = 0; k < 3; k++) m.box(2.1, fl + 0.2 + k * 0.33, 0, 0.05, 0.28, SEG, shade(TIM_D, 0.8 + 0.25 * hash1(k + i * 3)), 0);
+        for (let k = 0; k < 3; k++) tbox(m, 2.1, fl + 0.2 + k * 0.33, 0, 0.05, 0.28, SEG, shade(TIM_D, 0.8 + 0.25 * hash1(k + i * 3)));
       },
       fs.y,
     );
@@ -325,16 +326,16 @@ function underhalt(d: Dresser): void {
       planks(m, X0, X1, Z0, Z1, DECK, 'x', 3.3);
       for (let iz = 0; iz < 6; iz++) {
         const z = Z0 + 0.25 + (iz * (Z1 - Z0 - 0.5)) / 5;
-        for (const x of [X0 + 0.3, (X0 + X1) / 2, X1 - 0.2]) m.box(x, (DECK - 0.15 + fl) / 2 - 0.1, z, 0.22, DECK - 0.15 - fl + 0.2, 0.22, shade(TIM, 0.85 + 0.2 * hash1(x * 3 + iz)), 0);
-        m.box((X0 + X1) / 2, DECK - 0.24, z, X1 - X0, 0.24, 0.2, TIM, 0);
+        for (const x of [X0 + 0.3, (X0 + X1) / 2, X1 - 0.2]) tbox(m, x, (DECK - 0.15 + fl) / 2 - 0.1, z, 0.22, DECK - 0.15 - fl + 0.2, 0.22, shade(TIM, 0.85 + 0.2 * hash1(x * 3 + iz)));
+        tbox(m, (X0 + X1) / 2, DECK - 0.24, z, X1 - X0, 0.24, 0.2, TIM);
         if (iz < 5) {
           const z2 = Z0 + 0.25 + ((iz + 1) * (Z1 - Z0 - 0.5)) / 5;
           m.rod([X1 - 0.2, DECK - 0.35, z], [X1 - 0.2, fl + 0.1, z2], 0.05, 0.05, 4, shade(TIM, 0.8), 0);
           m.rod([X1 - 0.2, fl + 0.1, z], [X1 - 0.2, DECK - 0.35, z2], 0.05, 0.05, 4, shade(TIM, 0.8), 0);
         }
       }
-      m.box(X1 - 0.02, DECK - 0.16, (Z0 + Z1) / 2, 0.08, 0.3, Z1 - Z0, TIM_D, 0);
-      m.box((X0 + X1) / 2, DECK - 0.16, Z1 - 0.02, X1 - X0, 0.3, 0.08, TIM_D, 0);
+      tbox(m, X1 - 0.02, DECK - 0.16, (Z0 + Z1) / 2, 0.08, 0.3, Z1 - Z0, TIM_D);
+      tbox(m, (X0 + X1) / 2, DECK - 0.16, Z1 - 0.02, X1 - X0, 0.3, 0.08, TIM_D);
       // rails round the open sides, gaps at the stairs
       railing(m, X1 - 0.08, DECK, Z0, STAIR_Z - STAIR_W / 2);
       railing(m, X1 - 0.08, DECK, STAIR_Z + STAIR_W / 2, Z1);
@@ -346,10 +347,10 @@ function underhalt(d: Dresser): void {
 
       // ---- the name board on a gantry over the back of the strip, lettered for the train and for the cavern
       for (const z of [-0.6, 5.0]) {
-        m.box(X0 + 0.1, DECK + 2.1, z, 0.18, 4.2, 0.18, TIM_D, 0);
+        tbox(m, X0 + 0.1, DECK + 2.1, z, 0.18, 4.2, 0.18, TIM_D);
         m.rod([X0 + 0.1, DECK + 3.0, z + (z < 0 ? 0.1 : -0.1)], [X0 + 0.1, DECK + 4.05, z + (z < 0 ? 1.0 : -1.0)], 0.05, 0.05, 4, TIM_D, 0);
       }
-      m.box(X0 + 0.1, DECK + 4.2, 2.2, 0.2, 0.22, 6.4, shade(TIM, 1.1), 0);
+      tbox(m, X0 + 0.1, DECK + 4.2, 2.2, 0.2, 0.22, 6.4, shade(TIM, 1.1));
       m.box(X0 + 0.1, DECK + 3.42, 2.2, 0.1, 1.0, 5.3, 0x2c2420, 0);
       for (const turn of [Math.PI / 2, -Math.PI / 2]) {
         m.push().translate(X0 + 0.1, DECK + 3.42, 2.2).rotate(0, turn, 0);
@@ -390,16 +391,16 @@ function underhalt(d: Dresser): void {
         }
         for (const sx of [-1, 1]) {
           m.box((sx * HW) / 2 - sx * 0.03, 1.55, 0, 0.03, 0.9, 1.1, [3.4, 2.0, 0.75], 0);
-          m.box((sx * HW) / 2 + sx * 0.02, 1.55, 0, 0.05, 0.94, 0.05, WOOD.dark, 0);
-          m.box((sx * HW) / 2 + sx * 0.02, 1.55, 0, 0.05, 0.05, 1.14, WOOD.dark, 0);
-          m.box((sx * HW) / 2 + sx * 0.04, 1.07, 0, 0.12, 0.06, 1.3, WOOD.dark, 0);
+          tbox(m, (sx * HW) / 2 + sx * 0.02, 1.55, 0, 0.05, 0.94, 0.05, WOOD.dark);
+          tbox(m, (sx * HW) / 2 + sx * 0.02, 1.55, 0, 0.05, 0.05, 1.14, WOOD.dark);
+          tbox(m, (sx * HW) / 2 + sx * 0.04, 1.07, 0, 0.12, 0.06, 1.3, WOOD.dark);
         }
         // door, ajar
         m.push().translate(0.5, 0, HD / 2).rotate(0, -0.5, 0);
         m.box(-0.45, 1.0, 0, 0.9, 2.0, 0.05, shade(WOOD.green, 0.9), 0);
         m.box(-0.8, 1.0, 0.04, 0.05, 0.12, 0.05, 0xb8893a, 0.6);
         m.pop();
-        for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box((sx * HW) / 2, HH / 2, (sz * HD) / 2, 0.12, HH + 0.1, 0.12, WOOD.dark, 0);
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, (sx * HW) / 2, HH / 2, (sz * HD) / 2, 0.12, HH + 0.1, 0.12, WOOD.dark);
         // a tin shed roof, and the stove pipe
         m.push().translate(0, HH + 0.22, 0).rotate(0, 0, -0.1);
         for (let k = 0; k < 6; k++) m.box(0, (k % 2) * 0.02, -HD / 2 - 0.2 + (k + 0.5) * ((HD + 0.4) / 6), HW + 0.5, 0.05, (HD + 0.4) / 6 - 0.02, shade(0x7f8388, 0.75 + 0.3 * hash1(k * 3.3)), 0.35);
@@ -434,8 +435,8 @@ function underhalt(d: Dresser): void {
       }
       // a baggage barrow
       m.push().translate(4.6, DECK, -1.6).rotate(0, 1.2, 0);
-      m.box(0, 0.62, 0, 1.0, 0.08, 1.9, PLANK, 0);
-      m.box(0, 0.95, -0.92, 1.0, 0.7, 0.06, shade(PLANK, 0.9), 0);
+      tbox(m, 0, 0.62, 0, 1.0, 0.08, 1.9, PLANK);
+      tbox(m, 0, 0.95, -0.92, 1.0, 0.7, 0.06, shade(PLANK, 0.9));
       for (const sx of [-1, 1]) {
         m.push().translate(sx * 0.56, 0.34, 0.1).rotate(0, 0, Math.PI / 2);
         m.cyl(0, -0.03, 0.03, 0, 0.34, 0.34, 8, WOOD.dark, 0);
@@ -446,8 +447,8 @@ function underhalt(d: Dresser): void {
       m.box(0.1, 1.15, 0.3, 0.5, 0.2, 0.36, 0x7a6a4a, 0);
       m.pop();
       // a green starting signal at the west end of the strip
-      m.box(5.9, DECK + 1.5, -7.2, 0.14, 3.0, 0.14, TIM_D, 0);
-      m.box(5.6, DECK + 2.9, -7.2, 0.7, 0.08, 0.08, TIM_D, 0);
+      tbox(m, 5.9, DECK + 1.5, -7.2, 0.14, 3.0, 0.14, TIM_D);
+      tbox(m, 5.6, DECK + 2.9, -7.2, 0.7, 0.08, 0.08, TIM_D);
       spark(m, 5.3, DECK + 2.6, -7.2, GREEN_LENS);
     },
     f.y,
@@ -483,7 +484,7 @@ function underhalt(d: Dresser): void {
       m.translate(0, fl, 0); // y = 0 is the cavern floor from here on
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
-          m.box(BX + sx * 1.5, BH / 2, BZ + sz * 1.5, 0.28, BH + 0.3, 0.28, shade(TIM, 0.9 + 0.1 * sx), 0);
+          tbox(m, BX + sx * 1.5, BH / 2, BZ + sz * 1.5, 0.28, BH + 0.3, 0.28, shade(TIM, 0.9 + 0.1 * sx));
           // knee braces under the hopper
           m.rod([BX + sx * 1.5, 2.6, BZ + sz * 1.5], [BX + sx * 0.5, 4.1, BZ + sz * 1.5], 0.07, 0.07, 4, TIM_D, 0);
         }
@@ -493,8 +494,8 @@ function underhalt(d: Dresser): void {
         m.rod([BX - 1.5, 0.3, BZ + sx * 1.5], [BX + 1.5, 3.7, BZ + sx * 1.5], 0.06, 0.06, 4, shade(TIM, 0.8), 0);
         m.rod([BX + 1.5, 0.3, BZ + sx * 1.5], [BX - 1.5, 3.7, BZ + sx * 1.5], 0.06, 0.06, 4, shade(TIM, 0.8), 0);
         for (const y of [3.9, BH - 0.1]) {
-          m.box(BX + sx * 1.5, y, BZ, 0.2, 0.24, 3.3, shade(TIM, 1.1), 0);
-          m.box(BX, y, BZ + sx * 1.5, 3.3, 0.24, 0.2, shade(TIM, 1.1), 0);
+          tbox(m, BX + sx * 1.5, y, BZ, 0.2, 0.24, 3.3, shade(TIM, 1.1));
+          tbox(m, BX, y, BZ + sx * 1.5, 3.3, 0.24, 0.2, shade(TIM, 1.1));
         }
       }
       // the hopper: staves, iron bands, a heap of ore on top
@@ -519,17 +520,17 @@ function underhalt(d: Dresser): void {
       m.blob(-3.4, 0.12, 0.1, 0.3, 0.1, 0.25, 5, 2, 0x8a8a96, 0.3);
       m.pop();
       // chute hangers off a post on the back of the strip
-      m.box(6.05, 2.4, BZ + 0.3, 0.18, 4.9, 0.18, TIM_D, 0);
-      m.box(4.8, 4.75, BZ + 0.3, 2.9, 0.14, 0.14, TIM_D, 0);
+      tbox(m, 6.05, 2.4, BZ + 0.3, 0.18, 4.9, 0.18, TIM_D);
+      tbox(m, 4.8, 4.75, BZ + 0.3, 2.9, 0.14, 0.14, TIM_D);
       for (const x of [3.6, 5.6]) m.rod([x, 4.7, BZ + 0.3], [x, 4.0 - (x - 2.3) * -0.14, BZ + 0.3], 0.015, 0.015, 3, IRON, 0.3);
       // gate lever
       m.rod([BX - 0.95, 4.5, BZ - 0.3], [BX - 1.4, 3.0, BZ - 0.5], 0.03, 0.03, 4, IRON, 0.4);
 
       // ---- tipping deck over the bin, and the incline down to the floor
       planks(m, BX - 1.8, BX + 1.6, BZ - 1.0, BZ + 1.0, BH + 0.12, 'z', 9.1, shade(PLANK, 0.85));
-      m.box(BX - 1.75, BH + 0.5, BZ, 0.2, 0.7, 1.5, TIM_D, 0); // the stop block
-      for (const sz of [-1, 1]) m.box(BX, BH + 1.1, BZ + sz * 1.0, 3.3, 0.07, 0.07, shade(TIM, 1.15), 0);
-      for (const sz of [-1, 1]) for (const x of [BX - 1.6, BX, BX + 1.5]) m.box(x, BH + 0.6, BZ + sz * 1.0, 0.09, 1.0, 0.09, TIM, 0);
+      tbox(m, BX - 1.75, BH + 0.5, BZ, 0.2, 0.7, 1.5, TIM_D); // the stop block
+      for (const sz of [-1, 1]) tbox(m, BX, BH + 1.1, BZ + sz * 1.0, 3.3, 0.07, 0.07, shade(TIM, 1.15));
+      for (const sz of [-1, 1]) for (const x of [BX - 1.6, BX, BX + 1.5]) tbox(m, x, BH + 0.6, BZ + sz * 1.0, 0.09, 1.0, 0.09, TIM);
       const x0 = BX + 1.5;
       const hAt = (x: number) => (BH * (footX - x)) / RUNX;
       // stringers, rails and ties
@@ -546,12 +547,12 @@ function underhalt(d: Dresser): void {
       for (let x = x0 + 3.1; x < footX - 3; x += 3.1) {
         const h = hAt(x);
         for (const sz of [-1, 1]) m.rod([x, -0.2, BZ + sz * (0.75 + h * 0.07)], [x, h - 0.1, BZ + sz * 0.6], 0.12, 0.1, 5, shade(TIM, 0.85 + 0.25 * hash1(x)), 0);
-        m.box(x, h - 0.2, BZ, 0.2, 0.2, 1.7, shade(TIM, 1.1), 0);
+        tbox(m, x, h - 0.2, BZ, 0.2, 0.2, 1.7, shade(TIM, 1.1));
         if (h > 2.2) {
           m.rod([x, 0.3, BZ - 0.75 - h * 0.06], [x, h - 0.5, BZ + 0.6], 0.045, 0.045, 4, shade(TIM, 0.8), 0);
           m.rod([x, 0.3, BZ + 0.75 + h * 0.06], [x, h - 0.5, BZ - 0.6], 0.045, 0.045, 4, shade(TIM, 0.8), 0);
         }
-        if (h > 3.6) m.box(x, h * 0.5, BZ, 0.12, 0.14, 1.6 + h * 0.07, TIM_D, 0);
+        if (h > 3.6) tbox(m, x, h * 0.5, BZ, 0.12, 0.14, 1.6 + h * 0.07, TIM_D);
       }
       // carts: one tipping into the bin, one on its way up
       m.push().translate(BX - 0.75, BH + 0.22, BZ).rotate(0.5, -Math.PI / 2, 0);
@@ -637,7 +638,7 @@ function underhalt(d: Dresser): void {
       for (const sx of [-1, 1]) m.rod([xm + sx * 0.5, bt + 0.48, back * 0.1], [xm + sx * 0.56, DECK, back * 0.8], 0.03, 0.03, 4, TIM_D, 0);
       // the standard: the hand on a black board, facing up the line
       const fz = back * 0.5;
-      m.box(flagX, DECK + 1.75, fz, 0.08, 3.5, 0.08, TIM_D, 0);
+      tbox(m, flagX, DECK + 1.75, fz, 0.08, 3.5, 0.08, TIM_D);
       m.box(flagX, DECK + 3.05, fz - back * 0.06, 0.66, 0.8, 0.04, 0x2c2420, 0);
       m.box(flagX, DECK + 2.97, fz - back * 0.09, 0.24, 0.22, 0.02, TIN, 0.5);
       for (let k = 0; k < 4; k++) m.box(flagX - 0.09 + k * 0.06, DECK + 3.19 + (k === 1 || k === 2 ? 0.03 : 0), fz - back * 0.09, 0.045, 0.22, 0.02, TIN, 0.5);
@@ -804,9 +805,9 @@ function underhalt(d: Dresser): void {
     469.3,
     0.07,
     (m) => {
-      for (const x of [-3.2, 0, 3.2]) m.box(x, 0.09, 0, 0.22, 0.18, 1.5, TIM_D, 0);
+      for (const x of [-3.2, 0, 3.2]) tbox(m, x, 0.09, 0, 0.22, 0.18, 1.5, TIM_D);
       for (let l = 0; l < 3; l++) {
-        if (l > 0) for (const x of [-2.6, 2.6]) m.box(x, 0.18 + l * 0.22 - 0.02, 0, 0.1, 0.04, 1.3, TIM, 0);
+        if (l > 0) for (const x of [-2.6, 2.6]) tbox(m, x, 0.18 + l * 0.22 - 0.02, 0, 0.1, 0.04, 1.3, TIM);
         for (let k = 0; k < 6 - l; k++) {
           const z = -0.55 + k * 0.22 + l * 0.11;
           const y = 0.18 + l * 0.22;
@@ -913,7 +914,7 @@ function underhalt(d: Dresser): void {
       m.taper(0, 0.2, 0, 1.5, 0.3, 0.9, 0.3, 0.5, 0x2a2018, 0);
       m.taper(0, 0.4, 0, 1.5, 0.1, 0.9, 0.3, 0.5, 0x4a3020, 0);
       m.pop();
-      for (const sz of [-1, 1]) m.box(-2.1, 0.5, -1.6 + sz * 0.4, 0.1, 1.0, 0.1, TIM_D, 0);
+      for (const sz of [-1, 1]) tbox(m, -2.1, 0.5, -1.6 + sz * 0.4, 0.1, 1.0, 0.1, TIM_D);
       m.rod([-2.3, 1.5, -1.6], [-0.6, 2.6, -0.6], 0.03, 0.03, 4, TIM_D, 0);
       // the anvil on its stump, hammer laid across it
       m.cyl(0.3, 0, 0.6, 0.4, 0.34, 0.3, 7, 0x5a4634, 0);
@@ -927,22 +928,22 @@ function underhalt(d: Dresser): void {
       m.cyl(1.5, 0.9, 0.93, 0.2, 0.3, 0.3, 8, 0x1c2a30, 0.9);
       m.rod([0.9, 1.0, -1.4], [1.7, 1.1, -0.7], 0.018, 0.018, 4, [5, 1.4, 0.3], 0);
       // bench with a vise, and drill steels racked for sharpening
-      m.box(2.9, 0.82, -1.0, 0.8, 0.08, 2.2, shade(PLANK, 0.8), 0);
-      for (const sz of [-1, 1]) for (const sx of [-1, 1]) m.box(2.9 + sx * 0.32, 0.4, -1.0 + sz * 1.0, 0.09, 0.8, 0.09, TIM_D, 0);
+      tbox(m, 2.9, 0.82, -1.0, 0.8, 0.08, 2.2, shade(PLANK, 0.8));
+      for (const sz of [-1, 1]) for (const sx of [-1, 1]) tbox(m, 2.9 + sx * 0.32, 0.4, -1.0 + sz * 1.0, 0.09, 0.8, 0.09, TIM_D);
       m.box(2.9, 0.98, -0.2, 0.2, 0.24, 0.3, IRON, 0.5);
       m.rod([2.9, 1.02, -0.4], [2.9, 1.02, 0.15], 0.015, 0.015, 4, STEEL, 0.6);
       m.box(2.8, 0.9, -1.5, 0.3, 0.08, 0.14, IRON, 0.4);
       m.box(3.0, 0.9, -1.8, 0.1, 0.06, 0.36, STEEL, 0.5);
-      for (const sz of [-2.6, -0.4]) m.box(4.0, 0.9, sz, 0.1, 1.8, 0.1, TIM_D, 0);
-      m.box(4.0, 1.5, -1.5, 0.08, 0.1, 2.3, TIM_D, 0);
-      m.box(4.0, 0.25, -1.5, 0.3, 0.1, 2.3, TIM_D, 0);
+      for (const sz of [-2.6, -0.4]) tbox(m, 4.0, 0.9, sz, 0.1, 1.8, 0.1, TIM_D);
+      tbox(m, 4.0, 1.5, -1.5, 0.08, 0.1, 2.3, TIM_D);
+      tbox(m, 4.0, 0.25, -1.5, 0.3, 0.1, 2.3, TIM_D);
       for (let k = 0; k < 8; k++) m.rod([3.92, 0.3, -2.4 + k * 0.26], [3.7 - 0.02 * k, 2.0 + 0.2 * hash1(k * 5), -2.4 + k * 0.26], 0.018, 0.018, 4, k % 3 ? STEEL : RUST, 0.5);
       // pick heads and horseshoes on a board, coal in a bin
-      m.box(-0.6, 1.5, 2.2, 1.8, 0.9, 0.05, shade(PLANK, 0.7), 0);
-      for (const sx of [-1, 1]) m.box(-0.6 + sx * 0.85, 0.95, 2.2, 0.09, 1.9, 0.09, TIM_D, 0);
+      tbox(m, -0.6, 1.5, 2.2, 1.8, 0.9, 0.05, shade(PLANK, 0.7));
+      for (const sx of [-1, 1]) tbox(m, -0.6 + sx * 0.85, 0.95, 2.2, 0.09, 1.9, 0.09, TIM_D);
       for (let k = 0; k < 4; k++) m.box(-1.2 + k * 0.4, 1.55, 2.16, 0.3, 0.06, 0.03, STEEL, 0.5);
       for (let k = 0; k < 4; k++) m.box(-1.2 + k * 0.4, 1.3, 2.16, 0.05, 0.3, 0.03, 0x8a6a48, 0);
-      m.box(-2.3, 0.3, 0.8, 1.0, 0.6, 0.8, shade(TIM_D, 0.9), 0);
+      tbox(m, -2.3, 0.3, 0.8, 1.0, 0.6, 0.8, shade(TIM_D, 0.9));
       m.blob(-2.3, 0.6, 0.8, 0.42, 0.14, 0.32, 6, 2, 0x0e0c0c, 0.2);
       // a lean-to of posts and tin over the work
       for (const [x, z] of [
@@ -950,9 +951,9 @@ function underhalt(d: Dresser): void {
         [4.4, -2.9],
         [-2.9, 2.6],
         [4.4, 2.6],
-      ] as [number, number][]) m.box(x, 1.75, z, 0.16, 3.6, 0.16, TIM_D, 0);
-      m.box(0.75, 3.5, -2.7, 7.6, 0.16, 0.16, TIM, 0);
-      m.box(0.75, 3.5, 2.6, 7.6, 0.16, 0.16, TIM, 0);
+      ] as [number, number][]) tbox(m, x, 1.75, z, 0.16, 3.6, 0.16, TIM_D);
+      tbox(m, 0.75, 3.5, -2.7, 7.6, 0.16, 0.16, TIM);
+      tbox(m, 0.75, 3.5, 2.6, 7.6, 0.16, 0.16, TIM);
       spark(m, 3.3, 3.1, 2.6);
     },
     FY,
@@ -1054,9 +1055,9 @@ function underhalt(d: Dresser): void {
     0.3,
     (m) => {
       // spare timber for sets, stacked on bolsters; lagging boards; a row of empties
-      for (const z of [-1.6, 1.6]) m.box(0, 0.1, z, 2.4, 0.2, 0.22, TIM_D, 0);
-      for (let l = 0; l < 3; l++) for (let k = 0; k < 6 - l; k++) m.box(-0.85 + k * 0.34 + l * 0.17, 0.36 + l * 0.3, (hash1(k * 3 + l) - 0.5) * 0.4, 0.3, 0.28, 4.4, shade(TIM, 0.8 + 0.4 * hash1(k * 2.7 + l * 5)), 0);
-      for (let k = 0; k < 7; k++) m.box(2.6, 0.06 + k * 0.07, 0.3 + (hash1(k) - 0.5) * 0.3, 0.9, 0.06, 3.2, shade(PLANK, 0.7 + 0.4 * hash1(k * 3.9)), 0);
+      for (const z of [-1.6, 1.6]) tbox(m, 0, 0.1, z, 2.4, 0.2, 0.22, TIM_D);
+      for (let l = 0; l < 3; l++) for (let k = 0; k < 6 - l; k++) tbox(m, -0.85 + k * 0.34 + l * 0.17, 0.36 + l * 0.3, (hash1(k * 3 + l) - 0.5) * 0.4, 0.3, 0.28, 4.4, shade(TIM, 0.8 + 0.4 * hash1(k * 2.7 + l * 5)));
+      for (let k = 0; k < 7; k++) tbox(m, 2.6, 0.06 + k * 0.07, 0.3 + (hash1(k) - 0.5) * 0.3, 0.9, 0.06, 3.2, shade(PLANK, 0.7 + 0.4 * hash1(k * 3.9)));
       oreCart(m, -3.4, 0, -4.2, 0.9, false);
       oreCart(m, -2.2, 0, -5.4, 0.7, false);
     },
@@ -1074,16 +1075,16 @@ function underhalt(d: Dresser): void {
   ] as [number, number][]) {
     const ly = (bowlY(chamber('underhalt'), lx, lz) || FY) - FY;
     stage(d, lx, lz, FY, (m) => {
-      m.box(lx, ly + 1.5, lz, 0.14, 3.2, 0.14, TIM_D, 0);
-      m.box(lx - 0.3, ly + 3.0, lz, 0.75, 0.09, 0.09, TIM_D, 0);
+      tbox(m, lx, ly + 1.5, lz, 0.14, 3.2, 0.14, TIM_D);
+      tbox(m, lx - 0.3, ly + 3.0, lz, 0.75, 0.09, 0.09, TIM_D);
       hang(d, m, lx - 0.6, ly + 2.65, lz, 27);
     });
     d.post(lx, FY + ly, lz, 0.14, 3);
   }
   // and the one cold thing down here: the blue lamp that says the cage is manned, on its post by the landing
   stage(d, 313.0, 444.4, FY, (m) => {
-    m.box(313.0, 1.5, 444.4, 0.14, 3.0, 0.14, TIM_D, 0);
-    m.box(313.0, 0.2, 444.4, 0.3, 0.4, 0.3, shade(TIM_D, 0.8), 0);
+    tbox(m, 313.0, 1.5, 444.4, 0.14, 3.0, 0.14, TIM_D);
+    tbox(m, 313.0, 0.2, 444.4, 0.3, 0.4, 0.3, shade(TIM_D, 0.8));
     m.rod([313.0, 2.9, 444.4], [313.75, 2.9, 444.75], 0.035, 0.035, 4, IRON, 0.4);
     m.rod([313.0, 2.3, 444.4], [313.55, 2.9, 444.66], 0.025, 0.025, 4, IRON, 0.4);
     m.box(313.75, 2.82, 444.75, 0.26, 0.05, 0.26, IRON, 0.4);
@@ -1112,13 +1113,37 @@ const SEAM = emit(0.5, 0.95, 1.8);
 const COLD = 0xb0c6f0;
 
 /**
+ * Native silver as it stands in the dark, root to point: blue-black where it
+ * leaves the rock, steel blue up the shaft, and a cold light of its own at the
+ * tip. (Mossgate's crystals: deep and saturated at the root, lit at the point,
+ * never chalk. Pale all the way up, a column took the lamps' orange and read
+ * as plaster.)
+ */
+const LODE: [number, V3][] = [
+  [0, [0.03, 0.04, 0.12]],
+  [0.5, [0.11, 0.17, 0.46]],
+  // (the prop tint takes these to 0.78: blue passes 1 under the shoulder and green at the point,
+  // so the glow comes up the column from blue to ice and its red stays in the dark)
+  [0.82, [0.32, 0.56, 1.6]],
+  [1, [0.95, 1.55, 2.3]],
+];
+function lode(t: number, k = 1): V3 {
+  let i = 1;
+  while (i < LODE.length - 1 && t > LODE[i]![0]) i++;
+  const a = LODE[i - 1]!;
+  const b = LODE[i]!;
+  const u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
+  return shade(mixCol(a[1], b[1], u), k);
+}
+
+/**
  * A column of native silver standing on (x, y, z): a few-sided prism, pinched
- * and twisted, with a chisel tip, dark at the root and pale at the point.
- * Bright edges catch a light that isn't there (nothing glints underground).
+ * and twisted, with a chisel tip, dark at the root and alight at the point.
+ * Its faces are bright metal, so each takes the lamps on its own; a hot one
+ * has a bright edge besides.
  */
 export function shard(m: MeshBuilder, x: number, y: number, z: number, r: number, h: number, seed: number, o: { sides?: number; lx?: number; lz?: number; glint?: number; col?: Col; hot?: boolean } = {}): void {
   const n = o.sides ?? 5;
-  const col = o.col ?? SILV;
   const q = (k: number) => R(seed * 7.13 + k * 1.7);
   const lx = (o.lx ?? (q(1) - 0.5) * 0.16) * h;
   const lz = (o.lz ?? (q(2) - 0.5) * 0.16) * h;
@@ -1129,15 +1154,29 @@ export function shard(m: MeshBuilder, x: number, y: number, z: number, r: number
   const T = [(-0.6 * r) / h, 0.72, 0.9, 1];
   const RR = [1.16, 0.88, 0.56, 0.04];
   const SH = [0.22, 0.88, 1.05, 1.22];
+  // where each ring sits on the way from root to point, and how much of the lamps it throws back
+  const AT = [0, 0.5, 0.82, 1];
+  const GL = [0.2, 0.55, 0.65, 0.5];
   const OFF = [0, 0, 0.45, 1];
-  const rings: Ring[] = T.map((t, k) => ({ p: [x + lx * t + tx * OFF[k]!, y + h * t, z + lz * t + tz * OFF[k]!], rx: r * RR[k]!, rz: r * RR[k]! * ez, col: shade(col, SH[k]!), twist: tw * t }));
+  // no two columns quite the same blue: some lean to violet, some to ice
+  const hue = q(7);
+  const tint = (c: V3): V3 => [c[0] * (0.86 + 0.5 * hue), c[1] * (1.06 - 0.16 * hue), c[2]];
+  const rings: Ring[] = T.map((t, k) => ({
+    p: [x + lx * t + tx * OFF[k]!, y + h * t, z + lz * t + tz * OFF[k]!],
+    rx: r * RR[k]!,
+    rz: r * RR[k]! * ez,
+    col: o.col ? shade(o.col, SH[k]!) : tint(lode(AT[k]!, o.hot && k === 3 ? 1.25 : 1)),
+    gloss: GL[k]!,
+    twist: tw * t,
+  }));
   m.loft(rings, n, false, true);
-  const g = o.glint ?? 1;
+  // (a bar down the edge of every column read as chalk marks: only the hot ones keep theirs, high up and short)
+  const g = o.hot ? Math.min(o.glint ?? 1, 2) : 0;
   for (let e = 0; e < g; e++) {
     const i = Math.floor(q(8 + e * 3) * n);
-    // a bright edge: part of the way up one arris of the prism
-    const u0 = 0.2 + 0.4 * q(9 + e);
-    const u1 = Math.min(1, u0 + 0.3 + 0.3 * q(10 + e));
+    // a bright edge: the upper part of one arris of the prism
+    const u0 = 0.55 + 0.25 * q(9 + e);
+    const u1 = Math.min(1, u0 + 0.14 + 0.16 * q(10 + e));
     const v = (u: number): V3 => {
       const r0 = rings[0]!;
       const r1 = rings[1]!;
@@ -1147,7 +1186,7 @@ export function shard(m: MeshBuilder, x: number, y: number, z: number, r: number
       const p1: V3 = [r1.p[0] + Math.cos(a1) * r1.rx, r1.p[1], r1.p[2] + Math.sin(a1) * r1.rz];
       return [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u, p0[2] + (p1[2] - p0[2]) * u];
     };
-    m.rod(v(u0), v(u1), 0.03 * r + 0.012, 0.016 * r + 0.008, 3, o.hot ? GLINT_HOT : GLINT, 0);
+    m.rod(v(u0), v(u1), 0.018 * r + 0.008, 0.008 * r + 0.004, 3, GLINT, 0);
   }
 }
 
@@ -1161,9 +1200,9 @@ function lodeKinds(d: Dresser): void {
       // twenty metres over anyone's head: a root in the rock, a waist, a point, and no more rings than that
       m.loft(
         [
-          { p: [0, 0.5, 0], rx: 0.58, rz: 0.5, col: shade(SILV, 0.22) },
-          { p: [0.04, -1.5, -0.03], rx: 0.42, rz: 0.36, col: shade(SILV, 0.9), twist: 0.3 },
-          { p: [0, -2.3, 0], rx: 0.03, rz: 0.03, col: shade(SILV, 1.22), twist: 0.4 },
+          { p: [0, 0.5, 0], rx: 0.58, rz: 0.5, col: lode(0), gloss: 0.2 },
+          { p: [0.04, -1.5, -0.03], rx: 0.42, rz: 0.36, col: lode(0.62), gloss: 0.8, twist: 0.3 },
+          { p: [0, -2.3, 0], rx: 0.03, rz: 0.03, col: lode(1), twist: 0.4 },
         ],
         4,
         false,
@@ -1171,8 +1210,8 @@ function lodeKinds(d: Dresser): void {
       );
       m.loft(
         [
-          { p: [0.45, 0.5, 0.2], rx: 0.32, rz: 0.28, col: shade(SILV, 0.22) },
-          { p: [0.5, -0.9, 0.24], rx: 0.02, rz: 0.02, col: shade(SILV, 1.15), twist: 0.5 },
+          { p: [0.45, 0.5, 0.2], rx: 0.32, rz: 0.28, col: lode(0), gloss: 0.2 },
+          { p: [0.5, -0.9, 0.24], rx: 0.02, rz: 0.02, col: lode(0.95), twist: 0.5 },
         ],
         3,
         false,
@@ -1181,7 +1220,7 @@ function lodeKinds(d: Dresser): void {
       // the spark at the tip: one small point, seen from twenty metres below
       m.loft(
         [
-          { p: [0, -2.27, 0], rx: 0.05, rz: 0.05, col: GLINT_HOT },
+          { p: [0, -2.27, 0], rx: 0.07, rz: 0.07, col: GLINT_HOT },
           { p: [0, -2.46, 0], rx: 0.004, rz: 0.004, col: GLINT_HOT },
         ],
         3,
@@ -1204,7 +1243,7 @@ function lodeKinds(d: Dresser): void {
         const dx = Math.cos(a) * Math.cos(el);
         const dz = Math.sin(a) * Math.cos(el);
         const dy = Math.sin(el);
-        const c = mixCol(SILV, [0.7, 0.62, 0.9], R(i * 7));
+        const c = mixCol(lode(0.7), [0.56, 0.36, 0.95], R(i * 7));
         // a needle is one taper from root to spark: the waist it used to have cost half the spray and showed from nowhere
         m.loft(
           [
@@ -1364,11 +1403,11 @@ function croweDais(d: Dresser, c: Chamber): void {
       m.box(0, H - 0.05, (WELL + BACK) / 2, SW * 2, 0.09, WELL - BACK, shade(PLATE, 0.6), 0.4);
       for (const sx of [-1, 1]) {
         // cribbing under the wings, plated on the face
-        for (let k = 0; k < 4; k++) m.box((sx * (SW + HW)) / 2, 0.14 + k * 0.29, FRONT - 0.14, HW - SW, 0.27, 0.26, shade(TIM, 0.75 + 0.4 * R(k * 3 + sx)), 0);
+        for (let k = 0; k < 4; k++) tbox(m, (sx * (SW + HW)) / 2, 0.14 + k * 0.29, FRONT - 0.14, HW - SW, 0.27, 0.26, shade(TIM, 0.75 + 0.4 * R(k * 3 + sx)));
         for (let k = 0; k < 3; k++) m.box(sx * (SW + 0.62 + k * 1.16), 0.6, FRONT + 0.01, 1.08, 0.86, 0.04, shade(PLATE, 0.8 + 0.5 * R(k * 5 + sx * 2)), 0.4);
         for (let k = 0; k < 4; k++) for (const y of [0.25, 0.95]) stud(m, sx * (SW + 0.12 + k * 1.16), y, FRONT + 0.035, 0.05, 0x5a5856, 0.6);
-        m.box(sx * (HW - 0.12), H / 2 - 0.05, (FRONT + BACK) / 2, 0.24, H, FRONT - BACK, shade(TIM, 0.85), 0);
-        m.box(sx * (SW + 0.1), H / 2 - 0.05, (FRONT + WELL) / 2, 0.2, H, FRONT - WELL, TIM_D, 0);
+        tbox(m, sx * (HW - 0.12), H / 2 - 0.05, (FRONT + BACK) / 2, 0.24, H, FRONT - BACK, shade(TIM, 0.85));
+        tbox(m, sx * (SW + 0.1), H / 2 - 0.05, (FRONT + WELL) / 2, 0.2, H, FRONT - WELL, TIM_D);
         m.box((sx * (SW + HW)) / 2, H + 0.02, FRONT - 0.03, HW - SW, 0.05, 0.08, BRASS, 0.5);
         // stanchions and chain along the edge
         const posts = [SW + 0.25, (SW + HW) / 2 + 0.1, HW - 0.2];
@@ -1383,7 +1422,7 @@ function croweDais(d: Dresser, c: Chamber): void {
       for (let i = 0; i < N; i++) {
         const y = ((i + 1) * H) / N;
         const z = FRONT - (i + 0.5) * RUN;
-        m.box(0, y - 0.04, z, 2 * SW - 0.2, 0.08, RUN + 0.04, shade(PLANK, 0.7 + 0.3 * R(i * 3)), 0);
+        tbox(m, 0, y - 0.04, z, 2 * SW - 0.2, 0.08, RUN + 0.04, shade(PLANK, 0.7 + 0.3 * R(i * 3)));
         m.box(0, y - H / N / 2 - 0.04, z + RUN / 2 - 0.01, 2 * SW - 0.2, H / N, 0.04, shade(PLATE, 0.9), 0.4);
         m.box(0, y + 0.006, z, 1.1, 0.012, RUN + 0.05, shade(LEATHER, 0.9 + 0.2 * (i % 2)), 0);
       }
@@ -1485,9 +1524,9 @@ function croweDais(d: Dresser, c: Chamber): void {
 
       // ---- the south wing: his survey table
       m.push().translate(3.65, H, 2.0).rotate(0, 0.22, 0);
-      m.box(0, 0.8, 0, 2.0, 0.07, 1.05, shade(PLANK, 0.8), 0);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 0.88, 0.4, sz * 0.42, 0.09, 0.8, 0.09, TIM_D, 0);
-      m.box(0, 0.3, 0, 1.7, 0.05, 0.05, TIM_D, 0);
+      tbox(m, 0, 0.8, 0, 2.0, 0.07, 1.05, shade(PLANK, 0.8));
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, sx * 0.88, 0.4, sz * 0.42, 0.09, 0.8, 0.09, TIM_D);
+      tbox(m, 0, 0.3, 0, 1.7, 0.05, 0.05, TIM_D);
       // the survey: every drift bending to one point, the vein coiled like a serpent
       m.box(0, 0.842, 0, 1.6, 0.012, 0.86, [0.74, 0.66, 0.46], 0);
       const coil = (t: number): V3 => [Math.cos(t * 13) * (0.06 + 0.3 * t) + 0.25, 0.853, Math.sin(t * 13) * (0.05 + 0.27 * t)];
@@ -1536,7 +1575,7 @@ function croweDais(d: Dresser, c: Chamber): void {
       m.push().translate(2.4, H, 3.0).rotate(0, 2.7, 0);
       m.box(0, 0.45, 0, 0.46, 0.05, 0.44, shade(LEATHER, 1.2), 0);
       m.box(0, 0.8, -0.2, 0.46, 0.5, 0.04, shade(LEATHER, 1.2), 0);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 0.2, 0.22, sz * 0.19, 0.04, 0.45, 0.04, TIM_D, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, sx * 0.2, 0.22, sz * 0.19, 0.04, 0.45, 0.04, TIM_D);
       m.pop();
 
       // ---- the north wing: what the lode has paid him so far
@@ -1620,7 +1659,7 @@ function croweFurnace(d: Dresser, c: Chamber): void {
       px.forEach((x, i) => {
         for (const z of [Z1 - 0.12, -0.2]) {
           const b = under(x, z);
-          if (b < HF - 0.3) m.box(x, (HF + b) / 2 - 0.25, z, 0.22, HF - b + 0.3, 0.22, shade(TIM, 0.8 + 0.3 * R(i * 3 + z)), 0);
+          if (b < HF - 0.3) tbox(m, x, (HF + b) / 2 - 0.25, z, 0.22, HF - b + 0.3, 0.22, shade(TIM, 0.8 + 0.3 * R(i * 3 + z)));
         }
         if (i > 0) {
           const x0 = px[i - 1]!;
@@ -1631,10 +1670,10 @@ function croweFurnace(d: Dresser, c: Chamber): void {
           }
         }
       });
-      m.box((X0 + X1) / 2, HF - 0.22, Z1 - 0.12, X1 - X0 + 0.2, 0.24, 0.2, shade(TIM, 1.1), 0);
-      m.box((X0 + X1) / 2, HF - 0.22, -0.2, X1 - X0 + 0.2, 0.24, 0.2, TIM, 0);
-      for (const x of [X0, X1]) m.box(x, HF - 0.22, (Z0 + Z1) / 2, 0.2, 0.24, Z1 - Z0, TIM, 0);
-      m.box((X0 + X1) / 2, HF + 0.06, Z1 - 0.04, X1 - X0, 0.12, 0.06, TIM_D, 0);
+      tbox(m, (X0 + X1) / 2, HF - 0.22, Z1 - 0.12, X1 - X0 + 0.2, 0.24, 0.2, shade(TIM, 1.1));
+      tbox(m, (X0 + X1) / 2, HF - 0.22, -0.2, X1 - X0 + 0.2, 0.24, 0.2, TIM);
+      for (const x of [X0, X1]) tbox(m, x, HF - 0.22, (Z0 + Z1) / 2, 0.2, 0.24, Z1 - Z0, TIM);
+      tbox(m, (X0 + X1) / 2, HF + 0.06, Z1 - 0.04, X1 - X0, 0.12, 0.06, TIM_D);
 
       // ---- the furnace
       for (let k = 0; k < 6; k++) m.box(FX, HF + 0.18 + k * 0.36, FZ, 2.7 - (k % 2) * 0.05, 0.345, 2.1 - (k % 2) * 0.05, shade(BRICK, 0.7 + 0.4 * R(k * 3.7)), 0);
@@ -1659,7 +1698,7 @@ function croweFurnace(d: Dresser, c: Chamber): void {
       // the tap, the pour, and a row of moulds going from white heat to silver
       m.box(FX + 1.5, HF + 0.95, FZ + 0.6, 0.4, 0.14, 0.2, IRON, 0.4);
       m.rod([FX + 1.66, HF + 0.93, FZ + 0.6], [FX + 1.9, HF + 0.42, FZ + 0.62], 0.028, 0.02, 4, [10, 6.5, 2.2], 0);
-      m.box(FX + 2.6, HF + 0.13, FZ + 0.62, 2.0, 0.26, 0.74, TIM_D, 0);
+      tbox(m, FX + 2.6, HF + 0.13, FZ + 0.62, 2.0, 0.26, 0.74, TIM_D);
       const fill: Col[] = [emit(12, 7, 2.2), emit(8, 3.2, 0.8), emit(3, 1.0, 0.3), shade(SILV, 0.9), shade(SILV, 1.05)];
       for (let k = 0; k < 5; k++) {
         const x = FX + 1.9 + k * 0.36;
@@ -1667,8 +1706,8 @@ function croweFurnace(d: Dresser, c: Chamber): void {
         m.box(x, HF + 0.385, FZ + 0.62, 0.22, 0.012, 0.48, fill[k]!, 0);
       }
       // the crucible on its crane
-      m.box(X1 - 0.3, HF + 1.7, Z0 + 0.5, 0.16, 3.4, 0.16, TIM_D, 0);
-      m.box(X1 - 1.0, HF + 3.3, Z0 + 0.5, 1.8, 0.14, 0.14, TIM_D, 0);
+      tbox(m, X1 - 0.3, HF + 1.7, Z0 + 0.5, 0.16, 3.4, 0.16, TIM_D);
+      tbox(m, X1 - 1.0, HF + 3.3, Z0 + 0.5, 1.8, 0.14, 0.14, TIM_D);
       m.rod([X1 - 0.3, HF + 2.3, Z0 + 0.5], [X1 - 1.5, HF + 3.25, Z0 + 0.5], 0.04, 0.04, 4, IRON, 0.4);
       sagLine(m, [X1 - 1.7, HF + 3.25, Z0 + 0.5], [X1 - 1.7, HF + 1.75, Z0 + 0.5], 0, 0.02, IRON, 0.16);
       m.taper(X1 - 1.7, HF + 1.45, Z0 + 0.5, 0.4, 0.5, 0.4, 1.35, 1.35, PLATE, 0.4);
@@ -1679,8 +1718,8 @@ function croweFurnace(d: Dresser, c: Chamber): void {
       m.taper(0, 0.17, 0, 1.3, 0.26, 0.8, 0.3, 0.5, 0x2a2018, 0);
       m.taper(0, 0.35, 0, 1.3, 0.1, 0.8, 0.3, 0.5, 0x4a3020, 0);
       m.pop();
-      for (const sz of [-1, 1]) m.box(X0 + 0.6, HF + 0.42, FZ + 0.1 + sz * 0.5, 0.1, 0.84, 0.1, TIM_D, 0);
-      m.box(X0 + 0.6, HF + 0.28, Z1 - 0.6, 0.9, 0.56, 0.8, shade(TIM_D, 0.9), 0);
+      for (const sz of [-1, 1]) tbox(m, X0 + 0.6, HF + 0.42, FZ + 0.1 + sz * 0.5, 0.1, 0.84, 0.1, TIM_D);
+      tbox(m, X0 + 0.6, HF + 0.28, Z1 - 0.6, 0.9, 0.56, 0.8, shade(TIM_D, 0.9));
       m.blob(X0 + 0.6, HF + 0.56, Z1 - 0.6, 0.38, 0.14, 0.34, 6, 2, 0x0e0c0c, 0.2);
       m.rod([X0 + 1.2, HF + 0.02, Z1 - 0.3], [X0 + 1.05, HF + 1.3, Z1 - 0.9], 0.02, 0.02, 4, 0x8a6a48, 0);
       m.rod([FX + 0.9, HF + 0.02, Z1 - 0.2], [FX + 1.1, HF + 1.2, FZ + 1.1], 0.016, 0.016, 4, STEEL, 0.5);
@@ -1713,7 +1752,7 @@ function croweDrill(d: Dresser, c: Chamber): void {
     (m) => {
       m.translate(0, base, 0);
       // a mat of sleepers to stand it on
-      for (let k = 0; k < 9; k++) m.box(-0.6, 0.02, -0.75 + k * 0.42, 5.6 + 0.4 * R(k), 0.16, 0.36, shade(TIM_D, 0.8 + 0.45 * R(k * 3.1)), 0);
+      for (let k = 0; k < 9; k++) tbox(m, -0.6, 0.02, -0.75 + k * 0.42, 5.6 + 0.4 * R(k), 0.16, 0.36, shade(TIM_D, 0.8 + 0.45 * R(k * 3.1)));
       // ---- the derrick: three legs to a head block
       const feet: V3[] = [
         [-1.7, 0, -0.5],
@@ -1751,7 +1790,7 @@ function croweDrill(d: Dresser, c: Chamber): void {
       m.cyl(0, 0.1, 0.24, 1.1, 0.3, 0.2, 6, IRON, 0.4);
       // ---- the boiler on its skid
       m.push().translate(-2.7, 0.1, 0.5);
-      for (const sz of [-1, 1]) m.box(0, 0.12, sz * 0.6, 2.2, 0.22, 0.24, TIM, 0);
+      for (const sz of [-1, 1]) tbox(m, 0, 0.12, sz * 0.6, 2.2, 0.22, 0.24, TIM);
       m.cyl(0, 0.24, 2.7, 0, 0.78, 0.78, 10, 0x3f3b38, 0.4);
       for (const y of [0.3, 1.1, 1.9, 2.58]) band(m, 0, y, y + 0.1, 0, 0.81, 10, IRON, 0.5);
       m.cyl(0, 2.7, 3.0, 0, 0.78, 0.3, 10, shade(0x3f3b38, 0.85), 0.4);
@@ -1805,7 +1844,7 @@ function croweDrill(d: Dresser, c: Chamber): void {
       m.pop();
       // picks and steels against a leg, and the lamp they work by
       for (let k = 0; k < 4; k++) m.rod([1.55 + k * 0.12, 0.1, -0.35], [1.35 + k * 0.05, 1.9 + 0.3 * R(k), -0.42], 0.018, 0.018, 4, k % 2 ? STEEL : RUST, 0.5);
-      m.box(1.25, 4.0, 0.3, 0.7, 0.06, 0.06, TIM_D, 0);
+      tbox(m, 1.25, 4.0, 0.3, 0.7, 0.06, 0.06, TIM_D);
       hang(d, m, 1.5, 3.7, 0.3, 15);
     },
     FY,
@@ -1913,7 +1952,7 @@ function motherLode(d: Dresser): void {
         // roots: knuckles of silver where it leaves the rock
         for (let i = 0; i < 7; i++) {
           const a = i * 0.9;
-          m.blob(Math.cos(a) * 6.5, 0.6, Math.sin(a) * 6.5, 3.4, 2.2, 3.0, 6, 3, shade(SILV, 0.36 + 0.14 * R(i)), 0);
+          m.blob(Math.cos(a) * 6.5, 0.6, Math.sin(a) * 6.5, 3.4, 2.2, 3.0, 6, 3, lode(0.22 + 0.16 * R(i)), 0.5);
         }
       },
       top,
@@ -2128,8 +2167,8 @@ function motherLode(d: Dresser): void {
     const pz = 431.3;
     const py = (bowlY(c, px, pz) || FY) - FY;
     stage(d, px, pz, FY, (m) => {
-      m.box(px, py + 1.5, pz, 0.14, 3.3, 0.14, TIM_D, 0);
-      m.box(px + 0.3, py + 3.0, pz, 0.75, 0.09, 0.09, TIM_D, 0);
+      tbox(m, px, py + 1.5, pz, 0.14, 3.3, 0.14, TIM_D);
+      tbox(m, px + 0.3, py + 3.0, pz, 0.75, 0.09, 0.09, TIM_D);
       m.rod([px, py + 2.3, pz], [px + 0.5, py + 2.95, pz], 0.04, 0.04, 4, TIM_D, 0);
       hang(d, m, px + 0.6, py + 2.65, pz, 14);
     });
@@ -2164,11 +2203,11 @@ export function flat(m: MeshBuilder, a: V3, b: V3, w0: number, w1: number, col: 
 /** A two-high miner's bunk, 2 m long along local x. */
 function bunk(m: MeshBuilder, x: number, y: number, z: number, yaw: number, seed: number): void {
   m.push().translate(x, y, z).rotate(0, yaw, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 0.96, 0.95, sz * 0.4, 0.09, 1.9, 0.09, shade(TIM_D, 0.9 + 0.2 * R(seed + sx + sz * 3)), 0);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, sx * 0.96, 0.95, sz * 0.4, 0.09, 1.9, 0.09, shade(TIM_D, 0.9 + 0.2 * R(seed + sx + sz * 3)));
   for (let k = 0; k < 2; k++) {
     const by = 0.42 + k * 0.9;
-    m.box(0, by, 0, 1.92, 0.06, 0.8, shade(PLANK, 0.65 + 0.3 * R(seed * 3 + k)), 0);
-    for (const sz of [-1, 1]) m.box(0, by + 0.09, sz * 0.41, 1.92, 0.16, 0.04, TIM, 0);
+    tbox(m, 0, by, 0, 1.92, 0.06, 0.8, shade(PLANK, 0.65 + 0.3 * R(seed * 3 + k)));
+    for (const sz of [-1, 1]) tbox(m, 0, by + 0.09, sz * 0.41, 1.92, 0.16, 0.04, TIM);
     if (R(seed * 5 + k) > 0.22) {
       // a straw tick, a blanket thrown back, a pillow
       m.box(-0.04, by + 0.09, 0, 1.76, 0.1, 0.72, 0x7a705c, 0);
@@ -2181,8 +2220,8 @@ function bunk(m: MeshBuilder, x: number, y: number, z: number, yaw: number, seed
     }
   }
   // the ladder at the foot
-  for (const sz of [-0.2, 0.2]) m.box(1.03, 0.9, sz, 0.04, 1.8, 0.04, TIM, 0);
-  for (let k = 0; k < 4; k++) m.box(1.03, 0.3 + k * 0.38, 0, 0.03, 0.03, 0.4, shade(PLANK, 0.9), 0);
+  for (const sz of [-0.2, 0.2]) tbox(m, 1.03, 0.9, sz, 0.04, 1.8, 0.04, TIM);
+  for (let k = 0; k < 4; k++) tbox(m, 1.03, 0.3 + k * 0.38, 0, 0.03, 0.03, 0.4, shade(PLANK, 0.9));
   // boots under it
   m.box(-0.5 + 0.6 * R(seed), 0.09, 0.56, 0.11, 0.18, 0.26, 0x2a1e18, 0);
   m.box(-0.34 + 0.6 * R(seed), 0.09, 0.6, 0.11, 0.18, 0.26, 0x2a1e18, 0);
@@ -2210,11 +2249,11 @@ export function potStove(m: MeshBuilder, x: number, y: number, z: number, pipeTo
 export function toolRack(m: MeshBuilder, x: number, y: number, z: number, yaw: number, len: number, seed: number): void {
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   for (const sx of [-1, 1]) {
-    m.box((sx * len) / 2, 0.9, 0, 0.1, 1.8, 0.1, TIM_D, 0);
+    tbox(m, (sx * len) / 2, 0.9, 0, 0.1, 1.8, 0.1, TIM_D);
     m.rod([(sx * len) / 2, 0, 0.55], [(sx * len) / 2, 1.2, 0.04], 0.04, 0.04, 4, TIM_D, 0);
   }
-  m.box(0, 1.45, 0, len + 0.2, 0.09, 0.09, TIM, 0);
-  m.box(0, 0.12, 0.3, len, 0.07, 0.34, TIM_D, 0);
+  tbox(m, 0, 1.45, 0, len + 0.2, 0.09, 0.09, TIM);
+  tbox(m, 0, 0.12, 0.3, len, 0.07, 0.34, TIM_D);
   const n = Math.floor((len - 0.3) / 0.3);
   for (let i = 0; i < n; i++) {
     const tx = -len / 2 + 0.3 + i * 0.3;
@@ -2271,8 +2310,8 @@ export function rubble(m: MeshBuilder, x: number, y: number, z: number, rx: numb
 export function stull(m: MeshBuilder, x: number, y0: number, y1: number, z: number, r = 0.15, seed = 1): void {
   const lean = (R(seed) - 0.5) * 0.3;
   m.rod([x, y0 - 0.2, z], [x + lean, y1, z + (R(seed * 3) - 0.5) * 0.3], r, r * 0.85, 5, shade(TIM, 0.8 + 0.3 * R(seed * 5)), 0);
-  m.box(x + lean, y1 - 0.02, z, r * 5.5, 0.12, r * 3.2, shade(TIM, 0.7), 0);
-  m.box(x, y0 + 0.04, z, r * 4, 0.08, r * 4, TIM_D, 0);
+  tbox(m, x + lean, y1 - 0.02, z, r * 5.5, 0.12, r * 3.2, shade(TIM, 0.7));
+  tbox(m, x, y0 + 0.04, z, r * 4, 0.08, r * 4, TIM_D);
 }
 
 /** A ladder from a to b with its rungs running along (nx, nz). */
@@ -2311,20 +2350,20 @@ function deepCamp(d: Dresser): void {
     oreCart(m, 0, -0.5, 0, 0, false);
     m.pop();
     // the Tin Hand's standard
-    m.box(360.9, 1.7, 434.0, 0.08, 3.4, 0.08, TIM_D, 0);
+    tbox(m, 360.9, 1.7, 434.0, 0.08, 3.4, 0.08, TIM_D);
     m.push().translate(360.9, 3.0, 434.0).rotate(0, -Math.PI / 2, 0);
     m.box(0, 0, 0.06, 0.66, 0.8, 0.04, 0x2c2420, 0);
     m.box(0, -0.08, 0.09, 0.24, 0.22, 0.02, TIN, 0.5);
     for (let k = 0; k < 4; k++) m.box(-0.09 + k * 0.06, 0.14 + (k === 1 || k === 2 ? 0.03 : 0), 0.09, 0.045, 0.22, 0.02, TIN, 0.5);
     m.pop();
-    m.box(360.8, 1.5, 441.0, 0.12, 3.0, 0.12, TIM_D, 0);
-    m.box(361.05, 2.9, 441.0, 0.6, 0.07, 0.07, TIM_D, 0);
+    tbox(m, 360.8, 1.5, 441.0, 0.12, 3.0, 0.12, TIM_D);
+    tbox(m, 361.05, 2.9, 441.0, 0.6, 0.07, 0.07, TIM_D);
     spark(m, 361.3, 2.6, 441.0);
     // the guard's fire
     brazier(m, 362.0, 0, 438.4, 1.1);
     d.lamps.push({ pos: m.xf(362.0, 1.7, 438.4), color: 0xff8a3a, radius: 16, flicker: 0.22 });
     d.fires.push(m.xf(362.0, 1.4, 438.4));
-    m.box(363.0, 0.25, 438.9, 0.5, 0.5, 0.5, shade(WOOD.dark, 0.9), 0);
+    tbox(m, 363.0, 0.25, 438.9, 0.5, 0.5, 0.5, shade(WOOD.dark, 0.9));
     crate(m, 362.4, 440.4, 0, 0.6, 0.4, WOOD.green);
     barrel(m, 361.4, 433.2, 0, WOOD.dark);
 
@@ -2360,15 +2399,15 @@ function deepCamp(d: Dresser): void {
         );
       }
       for (const x of [X0, 364.0, X1]) {
-        m.box(x, 1.4, 427.95, 0.09, 2.8, 0.09, TIM_D, 0);
+        tbox(m, x, 1.4, 427.95, 0.09, 2.8, 0.09, TIM_D);
         m.rod([x, 2.78, 427.95], [x + (x - 364) * 0.12, 0, 429.3], 0.012, 0.012, 3, 0x8a7a5a, 0);
       }
-      m.box((X0 + X1) / 2, 2.78, 427.95, X1 - X0 + 0.3, 0.07, 0.07, TIM, 0);
+      tbox(m, (X0 + X1) / 2, 2.78, 427.95, X1 - X0 + 0.3, 0.07, 0.07, TIM);
     }
     // a kit box and a lamp on a post between them
     crate(m, 362.5, 427.3, 0, 0.5, 0.2, WOOD.dark);
-    m.box(365.35, 1.3, 426.9, 0.1, 2.6, 0.1, TIM_D, 0);
-    m.box(365.35, 2.5, 427.15, 0.07, 0.07, 0.6, TIM_D, 0);
+    tbox(m, 365.35, 1.3, 426.9, 0.1, 2.6, 0.1, TIM_D);
+    tbox(m, 365.35, 2.5, 427.15, 0.07, 0.07, 0.6, TIM_D);
     hang(d, m, 365.35, 2.2, 427.4, 15);
     // coats on pegs
     for (let k = 0; k < 3; k++) m.box(365.42, 1.5 - 0.02 * k, 426.75 - k * 0.13, 0.06, 0.7, 0.3, shade(BLANKETS[k]!, 0.7), 0);
@@ -2376,8 +2415,8 @@ function deepCamp(d: Dresser): void {
     // ---- the stove and the mess table
     const roofS = (roofY(c, 364.8, 429.0) || FY + 12) - FY;
     potStove(m, 364.8, 0, 429.0, Math.min(roofS + 0.5, 14));
-    m.box(362.2, 0.76, 430.0, 1.9, 0.06, 0.85, shade(PLANK, 0.85), 0);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(362.2 + sx * 0.85, 0.37, 430.0 + sz * 0.34, 0.08, 0.75, 0.08, TIM_D, 0);
+    tbox(m, 362.2, 0.76, 430.0, 1.9, 0.06, 0.85, shade(PLANK, 0.85));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, 362.2 + sx * 0.85, 0.37, 430.0 + sz * 0.34, 0.08, 0.75, 0.08, TIM_D);
     bench(m, 362.2, 430.85, Math.PI, 0);
     bench(m, 362.2, 429.15, 0, 0);
     for (let k = 0; k < 4; k++) {
@@ -2392,11 +2431,11 @@ function deepCamp(d: Dresser): void {
 
     // ---- the south wall: the gang's tools, rail and ties, the handcar
     toolRack(m, 362.6, 0, 442.9, Math.PI, 4.0, 5);
-    m.box(365.2, 1.5, 442.8, 0.12, 3.0, 0.12, TIM_D, 0);
-    m.box(365.2, 2.9, 442.5, 0.07, 0.07, 0.7, TIM_D, 0);
+    tbox(m, 365.2, 1.5, 442.8, 0.12, 3.0, 0.12, TIM_D);
+    tbox(m, 365.2, 2.9, 442.5, 0.07, 0.07, 0.7, TIM_D);
     hang(d, m, 365.2, 2.6, 442.2, 15);
     m.push().translate(367.0, 0, 441.7).rotate(0, 0.08, 0);
-    for (const x of [-1.5, 0, 1.5]) m.box(x, 0.08, 0, 0.2, 0.16, 1.3, TIM_D, 0);
+    for (const x of [-1.5, 0, 1.5]) tbox(m, x, 0.08, 0, 0.2, 0.16, 1.3, TIM_D);
     for (let l = 0; l < 2; l++) {
       for (let k = 0; k < 5 - l; k++) {
         const z = -0.45 + k * 0.22 + l * 0.11;
@@ -2414,8 +2453,8 @@ function deepCamp(d: Dresser): void {
     for (let l = 0; l < 4; l++) for (let k = 0; k < 3; k++) m.box(358.8 + (l % 2 ? 0 : (k - 1) * 0.3), 0.1 + l * 0.2, 443.0 + (l % 2 ? (k - 1) * 0.3 : 0) - 0.4, l % 2 ? 1.0 : 0.26, 0.19, l % 2 ? 0.26 : 1.0, shade(0x3b2a20, 0.85 + 0.5 * R(k * 3.3 + l * 7.7)), 0);
     // the handcar, off the rails for good
     m.push().translate(361.9, 0, 440.95).rotate(0, -0.2, 0);
-    m.box(0, 0.5, 0, 1.25, 0.1, 2.1, shade(PLANK, 0.8), 0);
-    for (const sx of [-1, 1]) m.box(sx * 0.5, 0.4, 0, 0.1, 0.14, 2.2, TIM_D, 0);
+    tbox(m, 0, 0.5, 0, 1.25, 0.1, 2.1, shade(PLANK, 0.8));
+    for (const sx of [-1, 1]) tbox(m, sx * 0.5, 0.4, 0, 0.1, 0.14, 2.2, TIM_D);
     for (const sz of [-1, 1]) {
       for (const sx of [-1, 1]) {
         m.push().translate(sx * 0.6, 0.26, sz * 0.7).rotate(0, 0, Math.PI / 2);
@@ -2434,7 +2473,7 @@ function deepCamp(d: Dresser): void {
 
     // ---- the tag board: eleven brass tags still on the DOWN side
     m.push().translate(370.8, 0, 431.4).rotate(0, -1.245, 0);
-    for (const sx of [-1, 1]) m.box(sx * 0.8, 1.15, 0, 0.1, 2.3, 0.1, TIM_D, 0);
+    for (const sx of [-1, 1]) tbox(m, sx * 0.8, 1.15, 0, 0.1, 2.3, 0.1, TIM_D);
     m.box(0, 1.4, 0.02, 1.7, 0.95, 0.05, 0x2c2420, 0);
     m.box(0, 1.4, 0.05, 0.02, 0.9, 0.01, 0xcfc3a4, 0);
     d.sign(m, 'Section Gang No. 7', 0, 2.08, 0.06, 1.7, 0.32, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
@@ -2446,12 +2485,12 @@ function deepCamp(d: Dresser): void {
     }
     for (let i = 0; i < 12; i++) m.box(0.16 + (i % 4) * 0.19, 1.79 - Math.floor(i / 4) * 0.27, 0.055, 0.02, 0.02, 0.03, IRON, 0.4);
     // lunch pails on the shelf under it, a hat on the post
-    m.box(0, 0.8, 0.14, 1.7, 0.05, 0.26, shade(PLANK, 0.8), 0);
+    tbox(m, 0, 0.8, 0.14, 1.7, 0.05, 0.26, shade(PLANK, 0.8));
     for (let k = 0; k < 4; k++) {
       m.cyl(-0.6 + k * 0.36, 0.83, 1.05, 0.14, 0.09, 0.09, 7, shade(TIN, 0.7 + 0.2 * R(k)), 0.4);
       m.rod([-0.69 + k * 0.36, 1.05, 0.14], [-0.51 + k * 0.36, 1.05, 0.14], 0.008, 0.008, 3, IRON, 0.3);
     }
-    m.box(-0.8, 2.5, 0.2, 0.06, 0.06, 0.5, TIM_D, 0);
+    tbox(m, -0.8, 2.5, 0.2, 0.06, 0.06, 0.5, TIM_D);
     hang(d, m, -0.8, 2.2, 0.4, 12);
     m.cyl(0.8, 2.3, 2.34, 0, 0.2, 0.2, 8, 0x4a3a2a, 0);
     m.cyl(0.8, 2.34, 2.46, 0, 0.11, 0.1, 7, 0x4a3a2a, 0);
@@ -2521,13 +2560,13 @@ function deepStope(d: Dresser): void {
           const px = X0 + S * i;
           const pz = Z0 + S * j;
           const q = R(i * 3.1 + j * 7.7 + k * 13.3);
-          if (node(i, j, k)) m.box(px, y1 - S / 2, pz, 0.2, S, 0.2, shade(TIM, 0.72 + 0.4 * q), 0);
+          if (node(i, j, k)) tbox(m, px, y1 - S / 2, pz, 0.2, S, 0.2, shade(TIM, 0.72 + 0.4 * q));
           // caps run in to the wall, girts along the face
-          if (i < NX && (open(i, j - 1, k) || open(i, j, k))) m.box(px + S / 2, y1 - 0.1, pz, S, 0.2, 0.2, shade(TIM, 0.85 + 0.35 * q), 0);
-          if (j < NZ && (open(i - 1, j, k) || open(i, j, k))) m.box(px, y1 - 0.12, pz + S / 2, 0.18, 0.18, S, shade(TIM, 0.7 + 0.35 * q), 0);
+          if (i < NX && (open(i, j - 1, k) || open(i, j, k))) tbox(m, px + S / 2, y1 - 0.1, pz, S, 0.2, 0.2, shade(TIM, 0.85 + 0.35 * q));
+          if (j < NZ && (open(i - 1, j, k) || open(i, j, k))) tbox(m, px, y1 - 0.12, pz + S / 2, 0.18, 0.18, S, shade(TIM, 0.7 + 0.35 * q));
           // a floor of lagging on most sets, left open where the ore is drawn down
           if (open(i, j, k) && (R(i * 5.3 + j * 3.9 + k * 2.1) < 0.62 || !open(i, j, k + 1)) && !(i === NX - 1 && (j === 1 || j === 4) && k < 2)) {
-            for (let p = 0; p < 4; p++) m.box(px + S / 2, y1 + 0.03, pz + 0.25 + p * 0.5, S - 0.04, 0.05, 0.46, shade(PLANK, 0.6 + 0.4 * R(i + j * 3 + k * 5 + p * 1.7)), 0);
+            for (let p = 0; p < 4; p++) tbox(m, px + S / 2, y1 + 0.03, pz + 0.25 + p * 0.5, S - 0.04, 0.05, 0.46, shade(PLANK, 0.6 + 0.4 * R(i + j * 3 + k * 5 + p * 1.7)));
             // broken ore lying on it
             if (R(i * 9.1 + j * 4.3 + k * 6.7) < 0.3) m.blob(px + 1, y1 + 0.3, pz + 1, 0.7, 0.3, 0.6, 5, 2, shade(0xb89a7a, 0.7 + 0.3 * q), 0);
           }
@@ -2545,15 +2584,15 @@ function deepStope(d: Dresser): void {
     for (const j of [1, 4]) {
       const zc = Z0 + S * j + 1;
       m.push().translate(XF - 0.4, S * 2 - 0.3, zc).rotate(0, 0, -0.62);
-      m.box(1.5, 0, 0, 3.2, 0.06, 0.95, shade(PLANK, 0.7), 0);
-      for (const sz of [-1, 1]) m.box(1.5, 0.22, sz * 0.47, 3.2, 0.44, 0.05, shade(PLANK, 0.6 + 0.1 * sz), 0);
+      tbox(m, 1.5, 0, 0, 3.2, 0.06, 0.95, shade(PLANK, 0.7));
+      for (const sz of [-1, 1]) tbox(m, 1.5, 0.22, sz * 0.47, 3.2, 0.44, 0.05, shade(PLANK, 0.6 + 0.1 * sz));
       for (const x of [0.5, 2.6]) m.box(x, 0.2, 0, 0.07, 0.5, 1.06, IRON, 0.4);
       m.box(3.05, 0.25, 0, 0.05, 0.46, 0.9, RUST, 0.3);
       m.blob(1.2, 0.2, 0, 0.9, 0.14, 0.34, 5, 2, 0xa88a6e, 0);
       m.pop();
       // the gate's lever and the posts that carry the lip
-      for (const sz of [-1, 1]) m.box(XF + 1.9, 1.05, zc + sz * 0.6, 0.14, 2.1, 0.14, TIM_D, 0);
-      m.box(XF + 1.9, 2.05, zc, 0.14, 0.14, 1.4, TIM, 0);
+      for (const sz of [-1, 1]) tbox(m, XF + 1.9, 1.05, zc + sz * 0.6, 0.14, 2.1, 0.14, TIM_D);
+      tbox(m, XF + 1.9, 2.05, zc, 0.14, 0.14, 1.4, TIM);
       m.rod([XF + 2.1, 2.3, zc + 0.5], [XF + 2.7, 1.5, zc + 0.75], 0.025, 0.025, 4, IRON, 0.4);
     }
     // ---- the track along the face, round to the cage
@@ -2589,12 +2628,12 @@ function deepStope(d: Dresser): void {
     oreCart(m, 345.6, 0, 447.0, Math.PI / 2, true);
     // ---- new timber for the next lift, framed and stacked by the north wall
     m.push().translate(343.6, 0, 436.5).rotate(0, 0.06, 0);
-    for (const x of [-1.2, 1.2]) m.box(x, 0.09, 0, 0.2, 0.18, 1.5, TIM_D, 0);
+    for (const x of [-1.2, 1.2]) tbox(m, x, 0.09, 0, 0.2, 0.18, 1.5, TIM_D);
     for (let l = 0; l < 3; l++) for (let k = 0; k < 5 - l; k++) m.box((R(k * 3 + l) - 0.5) * 0.3, 0.29 + l * 0.22, -0.5 + k * 0.25 + l * 0.12, 3.4, 0.2, 0.2, shade(0x9a7450, 0.75 + 0.4 * R(k * 2.7 + l * 5)), 0);
     m.pop();
     // wedges, a saw horse, the framer's adze
     m.push().translate(341.2, 0, 437.3).rotate(0, 0.7, 0);
-    m.box(0, 0.7, 0, 1.4, 0.1, 0.12, TIM, 0);
+    tbox(m, 0, 0.7, 0, 1.4, 0.1, 0.12, TIM);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.rod([sx * 0.55, 0.7, 0], [sx * 0.6, 0, sz * 0.3], 0.03, 0.03, 4, TIM_D, 0);
     m.box(0.1, 0.85, 0, 0.9, 0.2, 0.2, shade(0x9a7450, 1.0), 0);
     m.pop();
@@ -2663,10 +2702,10 @@ function deepFlooded(d: Dresser): void {
       if (q < 0.1) continue;
       const drift = x > 363 ? (q - 0.5) * 0.5 : (q - 0.5) * 0.1;
       m.push().translate(x, 0.1 + (x > 361 ? -0.02 : 0), WZ + drift).rotate(0, (q - 0.5) * (x > 363 ? 0.5 : 0.08), 0);
-      m.box(0, 0, 0, 0.36, 0.05, 1.5 + 0.2 * q, shade(PLANK, 0.5 + 0.35 * R(x * 9.1)), 0);
+      tbox(m, 0, 0, 0, 0.36, 0.05, 1.5 + 0.2 * q, shade(PLANK, 0.5 + 0.35 * R(x * 9.1)));
       m.pop();
     }
-    for (const sz of [-1, 1]) m.box(358.2, 0.04, WZ + sz * 0.5, 8.0, 0.08, 0.12, TIM_D, 0);
+    for (const sz of [-1, 1]) tbox(m, 358.2, 0.04, WZ + sz * 0.5, 8.0, 0.08, 0.12, TIM_D);
 
     // ---- the travelling way's sets: those still standing are cracked and shored on jacks
     const post = (x: number, z: number, h: number, cracked: boolean, seed: number) => {
@@ -2677,14 +2716,14 @@ function deepFlooded(d: Dresser): void {
       m.rod([x - 0.3, 0.34, z], [x + 0.3, 0.34, z], 0.018, 0.018, 4, STEEL, 0.5);
       m.cyl(x, 0.42, 0.48, z, 0.2, 0.2, 6, IRON, 0.4);
       if (!cracked) {
-        m.box(x, 0.48 + (h - 0.48) / 2, z, 0.26, h - 0.48, 0.26, shade(TIM, 0.8 + 0.3 * R(seed)), 0);
+        tbox(m, x, 0.48 + (h - 0.48) / 2, z, 0.26, h - 0.48, 0.26, shade(TIM, 0.8 + 0.3 * R(seed)));
         return;
       }
       // split a third of the way up: the top has slipped, splinters stand out of the break, a chain is cinched round it
       const b = 0.48 + (h - 0.48) * (0.3 + 0.25 * R(seed));
-      m.box(x, (0.48 + b) / 2, z, 0.26, b - 0.48, 0.26, shade(TIM, 0.8), 0);
+      tbox(m, x, (0.48 + b) / 2, z, 0.26, b - 0.48, 0.26, shade(TIM, 0.8));
       m.push().translate(x + 0.07, b, z + 0.03).rotate(0.03, 0.1, -0.05);
-      m.box(0, (h - b) / 2, 0, 0.26, h - b, 0.26, shade(TIM, 0.95), 0);
+      tbox(m, 0, (h - b) / 2, 0, 0.26, h - b, 0.26, shade(TIM, 0.95));
       m.pop();
       for (let k = 0; k < 4; k++) m.taper(x + (k - 1.5) * 0.07, b + 0.14, z + (R(k + seed) - 0.5) * 0.2, 0.05, 0.4, 0.04, 0.1, 0.3, 0xb89a6a, 0);
       m.box(x + 0.03, b - 0.2, z, 0.34, 0.07, 0.34, IRON, 0.4);
@@ -2697,15 +2736,15 @@ function deepFlooded(d: Dresser): void {
       if (!fallen) {
         post(x, WZ - W, H, i !== 0, i * 3 + 1);
         post(x, WZ + W, H, i === 1 || i === 4, i * 3 + 2);
-        m.box(x, H + 0.14, WZ, 0.3, 0.28, 2 * W + 0.7, shade(TIM, 1.05), 0);
-        for (const sz of [-1, 1]) m.box(x, H + 0.02, WZ + sz * (W - 0.1), 0.34, 0.08, 0.36, shade(TIM, 1.3), 0);
+        tbox(m, x, H + 0.14, WZ, 0.3, 0.28, 2 * W + 0.7, shade(TIM, 1.05));
+        for (const sz of [-1, 1]) tbox(m, x, H + 0.02, WZ + sz * (W - 0.1), 0.34, 0.08, 0.36, shade(TIM, 1.3));
         // a raking shore against the cap from the dry side
         if (i === 1 || i === 4) m.rod([x - 1.6, 0, WZ + W + 0.9], [x - 0.15, H - 0.1, WZ + W - 0.4], 0.1, 0.09, 5, shade(0x9a7450, 0.9), 0);
       } else {
         // under the fall: the south post stands, the cap is snapped and lies with one end on the rock
         post(x, WZ + W, H * (i === 2 ? 1 : 0.62), true, i * 3 + 2);
         m.push().translate(x, i === 2 ? H * 0.72 : 1.15, WZ + (i === 2 ? 0.3 : 0.5)).rotate(i === 2 ? 0.52 : -0.3, i === 2 ? 0.1 : 0.25, 0);
-        m.box(0, 0, 0, 0.3, 0.28, i === 2 ? 2.6 : 2.2, shade(TIM, 0.9), 0);
+        tbox(m, 0, 0, 0, 0.3, 0.28, i === 2 ? 2.6 : 2.2, shade(TIM, 0.9));
         m.taper(0, 0, i === 2 ? -1.45 : 1.25, 0.26, 0.24, 0.5, 0.2, 0.3, 0xb89a6a, 0);
         m.pop();
       }
@@ -2714,14 +2753,14 @@ function deepFlooded(d: Dresser): void {
         const x1 = setsAt[i + 1]!;
         for (let k = 0; k < 6; k++) {
           if (R(i * 7 + k * 3) < 0.25) continue;
-          m.box((x + x1) / 2, H + 0.32, WZ - 1.5 + k * 0.6, x1 - x + 0.3, 0.06, 0.5, shade(PLANK, 0.5 + 0.4 * R(i * 3 + k * 5)), 0);
+          tbox(m, (x + x1) / 2, H + 0.32, WZ - 1.5 + k * 0.6, x1 - x + 0.3, 0.06, 0.5, shade(PLANK, 0.5 + 0.4 * R(i * 3 + k * 5)));
         }
       }
     });
     // lagging boards hanging by one end over the gap
     for (let k = 0; k < 4; k++) {
       m.push().translate(358.3 + k * 0.1, H + 0.25, WZ - 1.2 + k * 0.8).rotate(0, 0, -0.9 - 0.3 * R(k));
-      m.box(1.0, 0, 0, 2.0, 0.06, 0.45, shade(PLANK, 0.5 + 0.3 * R(k * 5)), 0);
+      tbox(m, 1.0, 0, 0, 2.0, 0.06, 0.45, shade(PLANK, 0.5 + 0.3 * R(k * 5)));
       m.pop();
     }
 
@@ -2764,7 +2803,7 @@ function deepFlooded(d: Dresser): void {
       }
       m.box(0, 0.3, sz * 0.75, 0.95, 0.07, 0.07, IRON, 0.4);
     }
-    m.box(0, 0.52, 0, 1.0, 0.16, 2.3, shade(TIM_D, 0.9), 0);
+    tbox(m, 0, 0.52, 0, 1.0, 0.16, 2.3, shade(TIM_D, 0.9));
     m.box(0, 0.63, 0, 1.06, 0.06, 2.36, RUST, 0.3);
     m.cyl(0, 0.6, 2.9, 0.5, 0.1, 0.09, 6, shade(RUST, 1.1), 0.3);
     m.cyl(0, 0.6, 0.8, 0.5, 0.26, 0.2, 6, IRON, 0.4);
@@ -2787,17 +2826,17 @@ function deepFlooded(d: Dresser): void {
     // ---- the powder magazine in the south-west wall: a strapped door, a board, the red lamp
     m.push().translate(352.4, 0, 447.6).rotate(0, Math.PI - 0.25, 0);
     for (const sx of [-1, 1]) {
-      m.box(sx * 1.15, 1.25, 0, 0.3, 2.6, 0.34, shade(TIM, 0.9 + 0.1 * sx), 0);
+      tbox(m, sx * 1.15, 1.25, 0, 0.3, 2.6, 0.34, shade(TIM, 0.9 + 0.1 * sx));
       // cribs of rock either side, to turn a blast
       for (let k = 0; k < 4; k++) {
-        m.box(sx * 2.25, 0.16 + k * 0.4, 0.05, 1.6, 0.2, 0.22, shade(TIM_D, 0.85 + 0.3 * R(k + sx)), 0);
-        m.box(sx * 1.6, 0.36 + k * 0.4, -0.5, 0.2, 0.2, 1.3, shade(TIM_D, 0.8 + 0.3 * R(k * 3 + sx)), 0);
-        m.box(sx * 2.95, 0.36 + k * 0.4, -0.5, 0.2, 0.2, 1.3, shade(TIM_D, 0.8 + 0.3 * R(k * 5 + sx)), 0);
+        tbox(m, sx * 2.25, 0.16 + k * 0.4, 0.05, 1.6, 0.2, 0.22, shade(TIM_D, 0.85 + 0.3 * R(k + sx)));
+        tbox(m, sx * 1.6, 0.36 + k * 0.4, -0.5, 0.2, 0.2, 1.3, shade(TIM_D, 0.8 + 0.3 * R(k * 3 + sx)));
+        tbox(m, sx * 2.95, 0.36 + k * 0.4, -0.5, 0.2, 0.2, 1.3, shade(TIM_D, 0.8 + 0.3 * R(k * 5 + sx)));
       }
       rubble(m, sx * 2.25, 0.2, -0.55, 0.55, 0.45, 1.5, sx + 3, 7, ROCK3);
     }
-    m.box(0, 2.7, 0, 3.0, 0.34, 0.4, shade(TIM, 1.1), 0);
-    m.box(0, 3.02, -0.3, 3.4, 0.12, 1.0, TIM_D, 0);
+    tbox(m, 0, 2.7, 0, 3.0, 0.34, 0.4, shade(TIM, 1.1));
+    tbox(m, 0, 3.02, -0.3, 3.4, 0.12, 1.0, TIM_D);
     // the door: tarred plank, three iron straps, a hasp and a padlock the size of a fist
     for (let k = 0; k < 5; k++) m.box(-0.8 + k * 0.4, 1.2, 0.06, 0.38, 2.4, 0.08, shade(0x2c2620, 0.9 + 0.4 * R(k * 3.3)), 0);
     for (const y of [0.4, 1.25, 2.1]) m.box(0, y, 0.11, 2.0, 0.12, 0.03, IRON, 0.5);
@@ -2837,7 +2876,7 @@ function deepFlooded(d: Dresser): void {
       [369.2, 436.6],
     ];
     props.forEach(([x, z], i) => stull(m, x, 0, Math.min((roofY(c, x, z) || FY + 7) - FY + 0.1, 12), z, 0.16, i + 11));
-    m.box(366.4, 2.6, WZ + W + 0.1, 0.06, 0.06, 0.6, TIM_D, 0);
+    tbox(m, 366.4, 2.6, WZ + W + 0.1, 0.06, 0.06, 0.6, TIM_D);
     hang(d, m, 366.4, 2.3, WZ + W + 0.35, 16);
     hang(d, m, 355.4, 2.7, WZ, 17);
   });
@@ -2881,7 +2920,7 @@ function deepDen(d: Dresser): void {
   stage(d, 354, 440, FY, (m) => {
     posts.forEach(([x, z, h, s]) => {
       m.rod([x, -0.2, z], [x + (R(s) - 0.5) * 0.3, h, z], 0.16, 0.13, 5, shade(TIM, 0.55 + 0.25 * R(s * 5)), 0);
-      m.box(x + (R(s) - 0.5) * 0.3, h + 0.05, z, 0.9, 0.14, 0.5, shade(TIM, 0.5), 0);
+      tbox(m, x + (R(s) - 0.5) * 0.3, h + 0.05, z, 0.9, 0.14, 0.5, shade(TIM, 0.5));
     });
     // two caps still up
     m.rod(head(2), head(3), 0.13, 0.13, 5, shade(TIM, 0.6), 0);
@@ -3331,7 +3370,7 @@ function aditMouth(d: Dresser, keep: KeepOut[]): void {
         oreCart(m, 0, -0.4, 0, 0, false);
         m.pop();
         m.push().translate(-4.6, y(-4.6, 6.6), 6.6).rotate(0, 0.5, 0.0);
-        for (const x of [-1.3, 1.3]) m.box(x, 0.1, 0, 0.2, 0.2, 1.5, TIM_D, 0);
+        for (const x of [-1.3, 1.3]) tbox(m, x, 0.1, 0, 0.2, 0.2, 1.5, TIM_D);
         for (let l = 0; l < 3; l++) for (let k = 0; k < 4 - l; k++) m.rod([-1.9 + 0.3 * R(k + l), 0.36 + l * 0.3, -0.45 + k * 0.32 + l * 0.16], [1.9 + 0.3 * R(k * 3 + l), 0.36 + l * 0.3, -0.45 + k * 0.32 + l * 0.16], 0.15, 0.14, 5, shade(0x9a7450, 0.75 + 0.4 * R(k * 2.7 + l * 5)), 0);
         m.pop();
         // the powder box, red, well away from the lamp
@@ -3437,10 +3476,10 @@ export function shaftStation(d: Dresser, id: string, at: { board: Spot; bench: S
       z,
       yaw,
       (m) => {
-        for (const sx of [-1, 1]) m.box(sx * 1.0, 1.25, -0.06, 0.12, 2.5, 0.12, shade(TIM_D, 0.9 + 0.1 * sx), 0);
+        for (const sx of [-1, 1]) tbox(m, sx * 1.0, 1.25, -0.06, 0.12, 2.5, 0.12, shade(TIM_D, 0.9 + 0.1 * sx));
         m.box(0, 1.55, 0, 2.1, 1.3, 0.05, 0x241c18, 0);
-        m.box(0, 2.24, 0, 2.2, 0.09, 0.09, TIM, 0);
-        m.box(0, 0.88, 0.04, 2.1, 0.06, 0.14, TIM, 0);
+        tbox(m, 0, 2.24, 0, 2.2, 0.09, 0.09, TIM);
+        tbox(m, 0, 0.88, 0.04, 2.1, 0.06, 0.14, TIM);
         // the headings, painted: white for in, red for out, and the rule between
         m.box(-0.52, 2.06, 0.03, 0.5, 0.1, 0.012, 0xd8ccb4, 0);
         m.box(0.52, 2.06, 0.03, 0.5, 0.1, 0.012, 0xa82a20, 0);
@@ -3484,12 +3523,12 @@ export function shaftStation(d: Dresser, id: string, at: { board: Spot; bench: S
       z,
       yaw,
       (m) => {
-        for (let k = 0; k < 2; k++) m.box(0, 0.46, -0.11 + k * 0.22, 2.3, 0.05, 0.2, shade(PLANK, 0.8 + 0.25 * R(seed + k)), 0);
+        for (let k = 0; k < 2; k++) tbox(m, 0, 0.46, -0.11 + k * 0.22, 2.3, 0.05, 0.2, shade(PLANK, 0.8 + 0.25 * R(seed + k)));
         for (const sx of [-0.95, 0, 0.95]) {
-          m.box(sx, 0.22, 0, 0.09, 0.44, 0.38, TIM_D, 0);
-          m.box(sx, 0.72, -0.2, 0.08, 0.56, 0.06, TIM_D, 0);
+          tbox(m, sx, 0.22, 0, 0.09, 0.44, 0.38, TIM_D);
+          tbox(m, sx, 0.72, -0.2, 0.08, 0.56, 0.06, TIM_D);
         }
-        m.box(0, 0.9, -0.2, 2.3, 0.16, 0.04, shade(PLANK, 0.75), 0);
+        tbox(m, 0, 0.9, -0.2, 2.3, 0.16, 0.04, shade(PLANK, 0.75));
         // dinner pails: the tall round kind, a cup for a lid and a wire bail
         const pail = (px: number, py: number, pz: number, lean: number, k: number): void => {
           m.push().translate(px, py, pz).rotate(0, k * 1.3, lean);
@@ -3525,7 +3564,7 @@ export function shaftStation(d: Dresser, id: string, at: { board: Spot; bench: S
       z,
       yaw,
       (m) => {
-        for (const sx of [-1, 1]) m.box(sx * 0.32, 0.05, 0, 0.12, 0.1, 0.66, TIM_D, 0);
+        for (const sx of [-1, 1]) tbox(m, sx * 0.32, 0.05, 0, 0.12, 0.1, 0.66, TIM_D);
         m.box(0, 0.36, 0, 1.0, 0.52, 0.6, 0x8a2a20, 0);
         m.push().translate(0, 0.62, -0.3).rotate(0.14, 0, 0);
         m.box(0, 0.03, 0.31, 1.06, 0.06, 0.66, 0x7a241c, 0);
@@ -3568,7 +3607,7 @@ export function shaftStation(d: Dresser, id: string, at: { board: Spot; bench: S
       (m) => {
         for (const sx of [-1, 1]) m.box(sx * 0.3, 0.07, 0, 0.05, 0.07, 3.0, STEEL, 0.5);
         for (let k = 0; k < 5; k++) m.box(0, 0.02, -1.3 + k * 0.65, 1.0, 0.06, 0.16, shade(0x3b2a20, 0.85 + 0.3 * R(seed + k * 2.1)), 0);
-        m.box(0, 0.2, 1.52, 0.9, 0.3, 0.14, TIM, 0);
+        tbox(m, 0, 0.2, 1.52, 0.9, 0.3, 0.14, TIM);
         oreCart(m, 0, 0.1, 0.15, 0, at.full);
         m.rod([0.48, 0.1, -0.5], [0.12, 0.34, 0.05], 0.03, 0.03, 4, PLANK, 0);
         m.box(0.62, 0.05, 0.9, 0.3, 0.1, 0.24, 0x5a4a3a, 0);
