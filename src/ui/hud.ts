@@ -121,7 +121,7 @@ export class Hud {
   constructor(root: HTMLElement) {
     this.root = root;
     // ---- loading card
-    this.boot = el('div', 'boot', `<h1>Brasscap<small>Mesa</small></h1><div class="bar"><i></i></div><div class="msg"></div>`);
+    this.boot = el('div', 'boot', `<h1>Brasscap<small>Mesa</small></h1><div class="foot"><div class="bar"><i></i></div><div class="msg"></div></div>`);
     this.bootBar = this.boot.querySelector('.bar i')!;
     this.bootMsg = this.boot.querySelector('.msg')!;
     root.append(this.boot);

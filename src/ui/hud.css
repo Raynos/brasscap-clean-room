@@ -45,29 +45,40 @@
 .boot {
   position: absolute;
   inset: 0;
-  background: radial-gradient(120% 80% at 50% 70%, #5a2416 0%, #2a1210 45%, #120a0e 100%);
+  /* Main Street as the title's camera first sees it, baked from the game itself (public/loading-*.jpg:
+     re-shoot when the look changes), so loading, title and play are one picture. */
+  background:
+    linear-gradient(180deg, rgba(18, 10, 14, 0.34) 0%, rgba(18, 10, 14, 0) 34%, rgba(18, 10, 14, 0) 55%, rgba(18, 10, 14, 0.78) 100%),
+    url('/loading-d.jpg') center / cover no-repeat,
+    #2a1210;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
+  padding: 9vh 0 10vh;
+  box-sizing: border-box;
   gap: 18px;
   transition: opacity 0.9s ease;
   z-index: 50;
   pointer-events: auto;
 }
+@media (orientation: portrait) {
+  .boot {
+    background:
+      linear-gradient(180deg, rgba(18, 10, 14, 0.34) 0%, rgba(18, 10, 14, 0) 34%, rgba(18, 10, 14, 0) 55%, rgba(18, 10, 14, 0.78) 100%),
+      url('/loading-p.jpg') center / cover no-repeat,
+      #2a1210;
+  }
+}
+.boot .foot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
 /* The title is glass over the live town: the name in the sky, the buttons at the foot. */
 .boot.front {
   background: linear-gradient(180deg, rgba(18, 10, 14, 0.34) 0%, rgba(18, 10, 14, 0) 34%, rgba(18, 10, 14, 0) 55%, rgba(18, 10, 14, 0.78) 100%);
-  justify-content: space-between;
-  padding: 9vh 0 10vh;
-  box-sizing: border-box;
-}
-.boot.front h1 {
-  text-shadow: 0 2px 0 #5a3a12, 0 4px 18px rgba(20, 8, 10, 0.75), 0 6px 34px rgba(255, 150, 40, 0.5);
-}
-.boot.front .msg {
-  color: var(--cream);
-  text-shadow: 0 1px 6px rgba(10, 4, 6, 0.9);
 }
 .at-title > :not(.boot) {
   visibility: hidden !important;
@@ -83,7 +94,7 @@
   letter-spacing: 0.16em;
   margin: 0;
   color: var(--brass-hi);
-  text-shadow: 0 2px 0 #5a3a12, 0 6px 26px rgba(255, 150, 40, 0.45);
+  text-shadow: 0 2px 0 #5a3a12, 0 4px 18px rgba(20, 8, 10, 0.75), 0 6px 34px rgba(255, 150, 40, 0.5);
   text-align: center;
 }
 .boot h1 small {
@@ -111,7 +122,8 @@
   font-family: var(--f-title);
   letter-spacing: 0.28em;
   font-size: 11px;
-  color: var(--dim);
+  color: var(--cream);
+  text-shadow: 0 1px 6px rgba(10, 4, 6, 0.9);
   text-transform: uppercase;
 }
 
