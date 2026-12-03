@@ -84,7 +84,9 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), vec3(0.62, 0.52, 0.47), 0.85).mul(open).mul(float(1).sub(skyVis)).mul(2.5));
     // underground there is no sky at all: what fills the dark there is lamp light gone round many
     // corners, a dim warm dusk that keeps the rock readable between the lamps
-    const cave = vec3(0.05, 0.034, 0.03).mul(float(1).sub(open));
+    // (violet, not warm: a lamp's pool then stands warm against the shade, where one warm tone
+    // everywhere made a mine a single orange)
+    const cave = vec3(0.088, 0.058, 0.18).mul(float(1).sub(open));
     builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * dial('amb', 1.8)));
     // the fixed lamps, from their baked map (only on a tier that lights by pools: see pools.ts)
     if (poolTier.on) builder.context.irradiance.addAssign(poolLight().mul(dial('pool', 1)));

@@ -1298,7 +1298,7 @@ function buildHollow(d: Dresser): void {
 
 const BRICK: Col = 0x8a4a38;
 const STEEL: Col = 0x6f747a;
-const ENGINE: Col = 0x2c4a3e; // the engine's green paint
+const ENGINE: Col = 0x1d3229; // the engine's green paint
 const LAGGING: Col = 0xb8ae96;
 const COAL: Col = 0x1b1a1d;
 const FIRE: Col = [7.5, 3.2, 0.8];
