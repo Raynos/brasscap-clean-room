@@ -1,0 +1,44 @@
+{
+ "lede": "Every golden lens three ways: the game on 1 December, the game now, and the painting it aims at. The \"now\" frames are the re-shot media in docs/media/golden, taken on 3 December after the last fixes. The critic's score beside each name is from blind round 8, read just before those last fixes, so it does not count the blocked rock or the amber lanterns.",
+ "scores": {
+  "saloon": "7.5",
+  "depot": "7.0",
+  "main-street": "6.5",
+  "perdition": "6.5",
+  "mission-from-boot-hill": "6.0",
+  "needles": "6.0",
+  "camp": "5.5",
+  "canyon": "5.5",
+  "hollow": "5.5",
+  "lazy-k": "5.5",
+  "long-drop": "5.5",
+  "mission": "5.5",
+  "mother-lode": "5.5",
+  "widows-needle": "5.5",
+  "pump-house": "5.0",
+  "town-from-above": "5.0",
+  "west-portal": "5.0",
+  "high-rim": "4.5",
+  "storm": "4.5"
+ },
+ "stands": [
+  "Blind critic, round 8: <b>5.7 of 10</b> across 21 frames, 19 faults named. Rounds so far: 4.0, 4.64, 5.7, 4.9, 6.1, 6.0, 5.5, 5.7. The eye got stricter each round, so the scores understate the change you see below.",
+  "The plan's done test is two blind rounds in a row with nothing from the hunt list. <b>That is not met.</b>",
+  "All tests pass (1,387). Every golden view is under the draw and triangle ceilings on phone and desktop.",
+  "All the media is re-shot on this look: 136 stills in three views, 16 clips and the four trailers (docs/media)."
+ ],
+ "changed": [
+  "A new renderer (three's WebGPURenderer) with shadows, ambient occlusion, bloom, fog, god rays and a graded picture; the old one is deleted.",
+  "A fixed sunset under a lavender sky with painted clouds, and a dust storm.",
+  "Rock laid in courses with joints, strata and scree; grain on timber, cracks in masonry; ruts and scrub on the ground.",
+  "The three caves rebuilt: crystals and veins in the Mother Lode, lantern strings in the Hollow, a lit pump house.",
+  "People, plants, props and houses rebuilt in the faceted style; the camera, HUD, hits, deaths and loot reworked from two blind reads of play."
+ ],
+ "open": [
+  "The far land is empty and the far mesas are stacked boxes (high rim, the mission, the town from above).",
+  "The Needle has no lit flank and the storm is one muddy value.",
+  "One ground plant, evenly spread; box rocks; built things one colour to a face.",
+  "60 fps on your iPhone in the worst view is not proven: it needs the device.",
+  "The second score against REVIEW-R1 is not done."
+ ]
+}

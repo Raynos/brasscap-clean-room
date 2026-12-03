@@ -50,7 +50,7 @@ caption says so and starts "Weak:".
 
 In all: 136 stills (zone 48, golden 19, HUD 18, combat 31, features
 20), each shot in portrait, landscape and desktop (408 takes), 16
-clips with their posters and 4 trailers, about 89 MB.
+clips with their posters and 4 trailers, about 109 MB.
 
 ## What is not here yet
 
