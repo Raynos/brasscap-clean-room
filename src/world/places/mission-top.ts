@@ -35,7 +35,7 @@ export const MISSION_TOP = {
 
 const WALL = 0.9;
 const TILE: Col = 0x8f3f2a;
-const PLASTER: Col = 0xbd8e62;
+const PLASTER: Col = 0xb97243;
 const SOOT: Col = 0x3a2a22;
 
 interface Opening {

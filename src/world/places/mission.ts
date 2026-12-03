@@ -12,10 +12,10 @@ import { MISSION, OCULUS, WINDOWS, room, stairPath } from '../mission';
 import type { KeepOut } from '../scatter';
 import { buildMissionTop } from './mission-top';
 
-export const STONE: Col = 0xb08d6c;
-export const STONE_D: Col = 0x8a6a50;
-export const STONE_L: Col = 0xb38c66;
-export const ADOBE: Col = 0x9c6742;
+export const STONE: Col = 0xac7149;
+export const STONE_D: Col = 0x875536;
+export const STONE_L: Col = 0xaf7045;
+export const ADOBE: Col = 0x9c573a; // redder: at 0x9c6742 a sunlit wall was 207,120,54 where the painting's is 203,91,43
 export const BONE: Col = 0xe2d6b8;
 export const BONE_D: Col = 0xb7a888;
 export const IRON: Col = 0x2c2826;
