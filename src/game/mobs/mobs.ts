@@ -709,7 +709,7 @@ export class Mobs implements System, MobHost {
     s.rolling = pl.mode === 'roll';
     s.aiming = g.cam.fpTarget > 0.5;
     s.sheltered = this.atPost(pl.pos);
-    s.aboard = !!g.trainFight?.aboard;
+    s.aboard = this.lineBlind && !!g.trainFight?.aboard;
 
     this.scanT -= dt;
     if (this.scanT <= 0) {
@@ -769,6 +769,8 @@ export class Mobs implements System, MobHost {
   }
 
   // ================================================================ attack slots
+  /** Foes on the ground take no notice of a drifter aboard the train (a bot may turn it off to see how it was). */
+  lineBlind = true;
   /** Attackers allowed on the drifter at once (a bot may raise it to see the old free-for-all). */
   cap = ATTACKERS;
   /** The roused and the slotted after the last frame, and the most of each seen (bots read these). */
