@@ -3,7 +3,7 @@
 // A cave in the painting is ledges of blue-black stone with bright veins through
 // them, and each vein lights the rock beside it. Drawn as one dark tone with
 // hard white lines it was a void with lines.
-import { Fn, If, abs, atan, clamp, dFdx, dFdy, dot, float, floor, fract, length, max, min, mix, normalWorldGeometry, positionWorld, sin, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { Fn, If, abs, atan, clamp, dot, float, floor, fract, length, max, min, mix, normalWorldGeometry, positionWorld, sin, smoothstep, step, vec2, vec3 } from 'three/tsl';
 import { N, fall, srgb } from './air';
 
 const hash = (p: any) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453));
@@ -69,10 +69,10 @@ export const lodeRock = (s: { wp: any; n: any; D: (p: any) => any }) => {
   const dark = mix(under.add(ends), floorJoint.mul(0.6), level);
   // (and the wall is not one evenness of beds: whole reaches of it stand lighter or lie in the dark)
   const reach = smoothstep(0.3, 0.7, N(wall.div(vec2(64, 41)).add(0.37)).g);
-  const stone = mix(srgb(15, 13, 30), srgb(126, 119, 168), tone.mul(tone.mul(0.6).add(0.4)))
+  const stone = mix(srgb(15, 13, 30), mix(srgb(158, 148, 206), srgb(126, 119, 168), level), tone.mul(mix(tone.mul(0.95).add(0.2), tone.mul(0.6).add(0.4), level)))
     .mul(mix(lip, float(0), level).add(1))
     .mul(float(1).sub(min(dark, 0.85)))
-    .mul(mix(reach.mul(0.85).add(0.4), float(1.3), level))
+    .mul(mix(reach.mul(0.8).add(0.36), float(1.3), level))
     .mul(nGrain.mul(0.34).add(0.8))
     .mul(nFine.mul(0.2).add(0.9))
     // chips and grit lie on a floor: a pale fleck here, a dark one there
@@ -83,20 +83,23 @@ export const lodeRock = (s: { wp: any; n: any; D: (p: any) => any }) => {
   const plan = step(0.6, abs(n.y));
   // (up a wall the field is read by one slanted run of the map for every wall, so it does not jump
   // where a wall turns a corner)
-  const vuv = mix(vec2(wp.x.add(wp.z).mul(0.7), wp.y).div(150).add(wp.zx.div(330)), wp.xz.div(130).add(0.3), plan);
-  const F = N(vuv).r.add(N(vuv.mul(7.3)).g.sub(0.5).mul(0.035)).mul(9);
+  // (the field is read fine, a texel of it a hand's breadth: read broad, a texel half a metre, its
+  // lines ran in stairs along the texture's own squares)
+  const vuv = mix(vec2(wp.x.add(wp.z).mul(0.7), wp.y).div(75).add(wp.zx.div(165)), wp.xz.div(65).add(0.3), plan);
+  const F = N(vuv).r.add(N(vuv.mul(5.3)).g.sub(0.5).mul(0.028)).mul(5);
   // How far this point is from the nearest line, in metres: the field's distance over its slope.
   // (Taken in the field's own units a vein was a hair where the field ran steep and a pale worm
-  // a metre broad where it lay flat.)
-  const perPx = max(length(dFdx(wp)), length(dFdy(wp)));
-  const slope = max(abs(dFdx(F)), abs(dFdy(F))).div(max(perPx, 1e-4));
-  // (where two facets read the field by different coordinates the slope between them is a cliff: no vein there)
-  const sound = fall(2.2, 4, slope);
+  // a metre broad where it lay flat.) The slope is measured across three texels of the field. (Asked
+  // of the screen, it was one number per texel and another in the next, and the light beside a vein
+  // was combed into hatching.)
+  const e = 1.5 / 256;
+  const rise = vec2(N(vuv.add(vec2(e, 0))).r.sub(N(vuv.sub(vec2(e, 0))).r), N(vuv.add(vec2(0, e))).r.sub(N(vuv.sub(vec2(0, e))).r));
+  const slope = length(rise).mul(5 / (2 * e)).div(mix(float(75), float(65), plan));
   const dist = abs(fract(F).sub(0.5)).div(max(slope, 0.05));
   const bears = smoothstep(0.26, 0.48, N(wp.xz.div(53).add(wp.y.div(31)).add(0.4)).r);
-  const run = smoothstep(0.24, 0.46, N(vuv.mul(4.3).add(0.71)).g).mul(bears).mul(sound);
+  const run = smoothstep(0.24, 0.46, N(vuv.mul(2.1).add(0.71)).g).mul(bears);
   // (no two stretches one width: a thread here, two fingers' breadth there)
-  const wide = N(vuv.mul(11)).b.mul(0.09).add(0.02);
+  const wide = N(vuv.mul(5.5)).b.mul(0.09).add(0.02);
   const core = fall(wide.mul(0.35), wide, dist).mul(run);
   // (the light a vein throws reaches a stride and no further)
   const halo = fall(wide, 0.6, dist);
@@ -138,3 +141,21 @@ export const lodeGlow = (mat: any, D: (p: any) => any) =>
     });
     return e;
   })();
+
+/**
+ * What a hewn wall of the mines is, as a tone to multiply its rock by: blocks the shots left, each
+ * its own shade, parted by dark fractures, the great ones and the lesser ones within them. `wall`
+ * is the point along the wall and up it, in metres. (As one mottled tone a cave wall behind the
+ * pump house had half the detail of its painting however it was lit.)
+ */
+export const hewn = (wall: any, D: (p: any) => any) => {
+  // (bent only a little: bent far, the fractures ran in curves and the wall was cracked mud)
+  const w = wall.add(N(wall.div(vec2(53, 37)).add(0.23)).rg.sub(0.5).mul(vec2(1.6, 0.9)));
+  const a = D(w.div(vec2(54, 25)).add(0.13));
+  const b = D(w.div(vec2(17, 9)).add(0.57));
+  const tone = a.g.sub(0.5).mul(0.55).add(b.g.sub(0.5).mul(0.3)).add(1.04);
+  const joint = max(smoothstep(0.6, 0.95, a.r).mul(0.6), smoothstep(0.72, 0.97, b.r).mul(0.34));
+  // (a block is a shade lighter along the edge above a fracture: the edge catches the lamps)
+  const edge = D(w.div(vec2(54, 25)).add(vec2(0.13, 0.13 - 0.004))).r.sub(a.r).max(0).mul(0.5);
+  return tone.mul(float(1).sub(joint)).add(edge);
+};
