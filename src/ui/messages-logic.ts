@@ -184,10 +184,12 @@ export class Messages {
     if (this.now?.kind === 'banner' && this.age > 0.5 && this.left > 0.32 && stale(this.now.banner)) this.end('cut');
   }
 
-  /** A fresh start (waking after a death): what is up goes at once, and every card still waiting (it belongs to the fall). */
+  /** A fresh start (waking after a death): what is up goes at once, and every card and line still waiting (they belong to
+   * the fall: "A long way down." was said over the town he woke in). */
   clear(): void {
     if (this.now && this.now.kind !== 'hint') this.end('gone');
     this.bq.length = 0;
+    this.tq.length = 0;
   }
 
   /** Make way: a line, a hint or a place card on screen goes now, so what comes next (a death's card) is up at once. */

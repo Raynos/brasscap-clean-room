@@ -186,6 +186,7 @@ describe('one queue for what the HUD says', () => {
     expect(p.now).toMatchObject({ kind: 'banner', banner: { title: 'Gone to Boot Hill' } });
     // the wake clears it, and nothing that waited through the fall comes up over the town
     p.banner({ title: 'End of the Line', sub: 'Quest complete' });
+    p.toast({ text: 'A long way down.', kind: 'info' });
     p.clear();
     expect(run(p, 6)).toEqual([]);
   });
