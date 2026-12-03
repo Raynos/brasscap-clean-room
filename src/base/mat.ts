@@ -182,7 +182,7 @@ export function terrainNode(): THREE.Material {
     sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, swathe).mul(0.45)));
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, nLow).mul(0.55)));
     // a deeper, redder earth than the old flat sand: under this sun the pale one bleached to cream
-    sand.mulAssign(vec3(1.0, 0.9, 0.84).mul(dial('sand', 0.84)));
+    sand.mulAssign(vec3(1.0, 0.94, 0.9).mul(dial('sand', 0.84)));
     sand.mulAssign(nMid.mul(0.16).add(nGrain.mul(0.14)).add(0.86));
     // clods: patches a couple of metres across, each its own tone
     sand.mulAssign(D(wp.xz.div(38)).g.mul(0.12).add(0.94));
@@ -235,7 +235,7 @@ export function terrainNode(): THREE.Material {
       .ElseIf(vMat.greaterThan(1.5).and(vMat.lessThan(2.5)), () => {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
         // on Mission Butte lay as charcoal slabs across the courtyard)
-        const under = float(1).sub(smoothstep(0.3, 0.7, skyVis));
+        const under = max(float(1).sub(smoothstep(0.3, 0.7, skyVis)), float(1).sub(flatness).mul(0.6)); // a shaft's walls stay dark
         alb.assign(mix(alb, mix(rock.mul(vec3(0.42, 0.4, 0.42)), srgb(92, 74, 62).mul(nGrain.mul(0.3).add(0.8)), flatness), under));
       })
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
@@ -355,11 +355,19 @@ export function farGroundNode(): THREE.Material {
   m.colorNode = Fn(() => {
     const wp = positionWorld;
     const sand = srgb(203, 140, 92).toVar();
-    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, N(wp.xz.div(120).add(0.37)).r).mul(0.7)));
-    sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, N(wp.xz.div(310)).r).mul(0.55)));
+    // Rolling waves, not the noise map: stretched over a plain this size the map's own texels
+    // showed, a net of ruled lines crossing the desert.
+    const roll = (p: any) =>
+      sin(p.x.mul(6.283).add(sin(p.y.mul(4.1).add(0.7)).mul(2.1)))
+        .add(sin(p.y.mul(8.23).add(sin(p.x.mul(5.3).add(2.9)).mul(1.7))))
+        .mul(0.25)
+        .add(0.5);
+    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, roll(wp.xz.div(120).add(0.37))).mul(0.45)));
+    sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, roll(wp.xz.div(310))).mul(0.55)));
     // long shadows of country we never see
     sand.mulAssign(vec3(1.0, 0.9, 0.84).mul(dial('sand', 0.84)));
-    return vec4(sand.mul(float(1).sub(smoothstep(0.46, 0.6, N(wp.xz.div(900).add(0.11)).r).mul(0.6))), 1);
+    // (soft and faint: hard-edged and dark, seen edge-on from a rim, they were smeared bands)
+    return vec4(sand.mul(float(1).sub(smoothstep(0.38, 0.74, roll(wp.xz.div(900).add(0.11))).mul(0.34))), 1);
   })();
   m.roughnessNode = float(1);
   m.metalnessNode = float(0);

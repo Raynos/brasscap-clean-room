@@ -1796,6 +1796,8 @@ function buildRimRace(d: Dresser, keep: KeepOut[]): void {
     tbox(m, 0, 2.24, 0, 2.5, 0.1, 0.12, WOOD.raw);
     tbox(m, 0, 0.66, 0.04, 2.3, 0.07, 0.16, WOOD.raw);
     m.taper(0, 2.92, 0, 2.7, 0.24, 0.5, 0.92, 0.2, SHINGLE, 0);
+    // (a plank behind the heading: with open air behind it, the lettering read back to front from the yard)
+    m.box(0, 2.52, 0.03, 2.24, 0.5, 0.05, 0x3a2418, 0);
     d.sign(m, 'Best Times', 0, 2.52, 0.07, 2.2, 0.46, { bg: '#3a2418', ink: '#f0dca8', border: '#b8893a' });
     // chalked names and times: rows of scrawl, some rubbed out
     for (let r = 0; r < 6; r++) {
