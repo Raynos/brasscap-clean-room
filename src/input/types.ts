@@ -26,6 +26,8 @@ export type Action =
   | 'bags'
   | 'quests'
   | 'character'
+  /** The chat log. */
+  | 'chat'
   | 'pause'
   | 'confirm'
   | 'cancel';
@@ -35,12 +37,12 @@ export type Device = 'kbm' | 'touch' | 'pad';
 export const ACTIONS: readonly Action[] = [
   'jump', 'dodge', 'sprint', 'attack', 'aim', 'skill1', 'skill2', 'reload',
   'interact', 'holster', 'melee', 'ranged', 'dynamite', 'lariat', 'heal',
-  'mount', 'map', 'bags', 'quests', 'character', 'pause', 'confirm', 'cancel',
+  'mount', 'map', 'bags', 'quests', 'character', 'chat', 'pause', 'confirm', 'cancel',
 ];
 
 /** Actions that still fire while gameplay input is disabled (menus open). */
 export const UI_ACTIONS: ReadonlySet<Action> = new Set<Action>([
-  'map', 'bags', 'quests', 'character', 'pause', 'confirm', 'cancel',
+  'map', 'bags', 'quests', 'character', 'chat', 'pause', 'confirm', 'cancel',
 ]);
 
 export function isUiAction(a: Action): boolean {

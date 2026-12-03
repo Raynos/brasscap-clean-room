@@ -28,6 +28,7 @@ export const KEY_ACTIONS: Readonly<Record<string, Action>> = {
   KeyI: 'bags',
   KeyJ: 'quests',
   KeyK: 'character',
+  KeyL: 'chat',
   Enter: 'confirm',
   NumpadEnter: 'confirm',
 };

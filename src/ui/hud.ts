@@ -44,6 +44,7 @@ const MENU: { act: Action; ic: string; key: string; label: string }[] = [
   { act: 'quests', ic: 'quests', key: 'J', label: 'Journal' },
   { act: 'bags', ic: 'bags', key: 'B', label: 'Saddlebags' },
   { act: 'character', ic: 'character', key: 'K', label: 'Rider' },
+  { act: 'chat', ic: 'chat', key: 'L', label: 'Talk' },
   { act: 'pause', ic: 'pause', key: 'Esc', label: 'Pause' },
 ];
 
@@ -215,7 +216,11 @@ export class Hud {
     this.panels = el('div', 'panels');
     root.append(this.panels);
 
-    bus.on('toast', (t) => this.toast(t.text, t.kind, t.color));
+    bus.on('toast', (t) => {
+      // loot goes to the chat ledger instead, once a log is listening
+      if (this.takeToast?.(t)) return;
+      this.toast(t.text, t.kind, t.color);
+    });
     bus.on('banner', (b) => this.showBanner(b.title, b.sub, b.now, b.soft));
     this.layout();
   }
@@ -255,6 +260,24 @@ export class Hud {
     this.feed.prepend(t);
     while (this.feed.childElementCount > 5) this.feed.lastElementChild!.remove();
     setTimeout(() => t.remove(), 3700);
+  }
+
+  /** A taker for toasts (the chat ledger): true means it took the toast and the feed skips it. */
+  takeToast: ((t: { text: string; kind?: string; color?: string }) => boolean) | null = null;
+
+  /**
+   * The chat button's badge: lines meant for the drifter not yet read. The
+   * existing dot shows when there are any; the count is on the button's title
+   * and in data-n for whoever styles a number.
+   */
+  chatBadge(n: number): void {
+    const b = this.root.querySelector<HTMLElement>('.menu .m-chat');
+    if (!b) return;
+    b.classList.toggle('new', n > 0);
+    b.dataset.n = n > 0 ? String(n) : '';
+    const label = n > 0 ? `Talk (L): ${n} for you` : 'Talk (L)';
+    b.title = label;
+    b.setAttribute('aria-label', label);
   }
 
   showBanner(title: string, sub?: string, now = false, soft = false): void {

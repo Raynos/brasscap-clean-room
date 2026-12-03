@@ -14,6 +14,7 @@ import { levelColor, type LevelColor } from '../game/rules/leveling';
 import type { PlayerState } from '../game/rules/player-state';
 import { buy, sell, sellValue, shopStock } from '../game/rules/shop';
 import { defaultSettings, input, type Device } from '../input';
+import { QUICK, type ChatLog, type ChatTab } from '../game/rpg/chat-logic';
 import { POIS, type PoiKind } from '../world/pois';
 import { icon } from './icons';
 import { activitiesAt, buildPins, type MapPin } from './mappins';
@@ -25,7 +26,7 @@ function tapWord(): string {
   return input.device === 'touch' ? 'Tap' : 'Click';
 }
 
-export type PanelName = 'map' | 'bags' | 'quests' | 'character' | 'pause';
+export type PanelName = 'map' | 'bags' | 'quests' | 'character' | 'chat' | 'pause';
 type Mode = PanelName | 'shop';
 
 export interface PanelDeps {
@@ -45,6 +46,17 @@ export interface PanelDeps {
   onVolume?: (master: number, music: number, sfx: number) => void;
   /** "Save & Quit to title". Defaults to location.reload(). */
   quit?: () => void;
+  /** The chat log (src/game/rpg/chat.ts). */
+  chat?: ChatDeps;
+}
+
+/** What the chat panel reads and does. */
+export interface ChatDeps {
+  readonly log: ChatLog;
+  /** Bumped on every new line. */
+  readonly revision: number;
+  quick(id: string): void;
+  setOpen(on: boolean): void;
 }
 
 // ------------------------------------------------------------------ names
@@ -167,6 +179,7 @@ const NAV: { id: PanelName; ic: string; label: string; key: string }[] = [
   { id: 'quests', ic: 'quests', label: 'Journal', key: 'J' },
   { id: 'bags', ic: 'bags', label: 'Bags', key: 'B' },
   { id: 'character', ic: 'character', label: 'Rider', key: 'K' },
+  { id: 'chat', ic: 'chat', label: 'Talk', key: 'L' },
   { id: 'pause', ic: 'gear', label: 'System', key: 'Esc' },
 ];
 
@@ -434,6 +447,9 @@ export class Panels {
   private cTab: 'gear' | 'records' = 'gear';
   private selRec: RecordSection | null = null;
   private qTab: 'active' | 'available' | 'done' = 'active';
+  private chatTab: ChatTab = 'talk';
+  private chatRev = -1;
+  private chatOn = false;
   private selQuest: string | null = null;
   private shop: { id: string; npc: string; tab: 'buy' | 'sell'; sel: string | null } = { id: '', npc: '', tab: 'buy', sel: null };
   private qty = 1;
@@ -609,7 +625,8 @@ export class Panels {
       if (input.pressed('confirm') || input.pressed('cancel')) this.dlgKey();
       return;
     }
-    for (const a of ['map', 'bags', 'quests', 'character'] as const) {
+    for (const a of ['map', 'bags', 'quests', 'character', 'chat'] as const) {
+      if (a === 'chat' && !this.deps.chat) continue;
       if (input.pressed(a)) {
         if (this.mode === a) this.close();
         else this.open(a);
@@ -620,6 +637,13 @@ export class Panels {
       else this.open('pause');
     }
     if (this.mode && input.pressed('cancel')) this.back();
+    // the chat log knows when it is being read; it redraws as lines come in
+    const chat = this.deps.chat;
+    if (chat && (this.mode === 'chat') !== this.chatOn) {
+      this.chatOn = this.mode === 'chat';
+      chat.setOpen(this.chatOn);
+    }
+    if (chat && this.mode === 'chat' && chat.revision !== this.chatRev) this.dirty = true;
 
     if (!this.mode) return;
     if (this.dirty || this.deps.quests.revision !== this.qRev) {
@@ -855,12 +879,17 @@ export class Panels {
         if (this.mode === 'quests') this.qTab = arg as typeof this.qTab;
         if (this.mode === 'shop') this.shop.tab = arg as 'buy' | 'sell';
         if (this.mode === 'character') this.cTab = arg as typeof this.cTab;
+        if (this.mode === 'chat') this.chatTab = arg as ChatTab;
         this.clearSelection();
         this.deps.play('ui_click');
         this.render(false);
         return;
       case 'deselect':
         this.deselect();
+        return;
+      case 'quick':
+        this.deps.chat?.quick(arg);
+        this.deps.play('ui_click');
         return;
       case 'mok':
         this.modalConfirm();
@@ -1204,6 +1233,22 @@ export class Panels {
         html = this.shopHtml();
         break;
       }
+      case 'chat': {
+        const chat = this.deps.chat;
+        title = 'Talk';
+        sub = 'Folk within earshot';
+        if (chat) {
+          this.chatRev = chat.revision;
+          tabs = this.tabsHtml([
+            ['talk', 'Talk', chat.log.tab('talk').length],
+            ['ledger', 'Ledger', chat.log.tab('ledger').length],
+          ], this.chatTab);
+          // quick replies and emotes over the talk, in the tab strip's own look
+          const quick = `<div class="seg">${QUICK.map((q) => `<button type="button" data-act="quick" data-arg="${q.id}">${esc(q.label)}</button>`).join('')}</div>`;
+          html = (this.chatTab === 'talk' ? quick : '') + this.chatHtml(chat);
+        }
+        break;
+      }
       case 'pause':
         title = 'Paused';
         sub = `Played ${this.playTime()}`;
@@ -1371,6 +1416,25 @@ export class Panels {
       foot,
       empty: this.emptyHtml('bags', 'Saddlebags', `${tapWord()} an item to inspect it, use it or put it on.`),
     });
+  }
+
+  /** The chat log: newest first, in the ledger's row style. */
+  private chatHtml(chat: ChatDeps): string {
+    const lines = chat.log.tab(this.chatTab).slice().reverse();
+    if (!lines.length) {
+      return this.chatTab === 'talk'
+        ? this.emptyHtml('chat', 'Quiet', 'Nobody has said anything yet. Folk nearby talk now and then; say howdy.')
+        : this.emptyHtml('bags', 'Nothing yet', 'Loot and money picked up on the road are written down here.');
+    }
+    const rows = lines
+      .map((l) => {
+        const who = l.who ? `<b>${esc(l.who)}${l.forYou ? ' · to you' : ''}</b>` : '';
+        const text = l.emote ? `<i>${esc(l.text)}</i>` : esc(l.text);
+        const tint = l.color ? ` style="color:${esc(l.color)}"` : '';
+        return `<div class="row"><span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
+      })
+      .join('');
+    return `<div class="rows">${rows}</div>`;
   }
 
   private emptyHtml(ic: string, title: string, text: string): string {

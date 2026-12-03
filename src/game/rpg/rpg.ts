@@ -37,6 +37,7 @@ import {
 } from './logic';
 import { NpcActors, type NpcActor } from './npcs';
 import { TownLife } from './townlife';
+import { Chat } from './chat';
 import { RpgProps } from './props';
 import { Tags, type Tag } from './tags';
 import { Tracker } from './tracker';
@@ -64,6 +65,8 @@ export class Rpg implements System {
   readonly npcs: NpcActors;
   /** Townsfolk on Main Street and drifters on the roads. */
   readonly town: TownLife;
+  /** Talk near the drifter, answers to their quick replies, and the loot and money ledger. */
+  readonly chat: Chat;
   readonly props: RpgProps;
   readonly regions: RegionMap;
   /** Real-time tick: runs every frame, also while paused. */
@@ -107,6 +110,8 @@ export class Rpg implements System {
     this.quests = new QuestLog(st);
     this.quests.regionAt = (p) => this.regions.at(p);
 
+    // eslint-disable-next-line @typescript-eslint/no-this-alias
+    const self = this;
     this.panels = new Panels({
       root: g.hud.panels,
       state: st,
@@ -118,6 +123,17 @@ export class Rpg implements System {
       play: (name) => bus.emit('sfx', { name }),
       onVolume: (m, mu, s) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s),
       quit: () => quitToTitle(g),
+      // (the chat is made once the people are; the panel only asks once it is open)
+      chat: {
+        get log() {
+          return self.chat.log;
+        },
+        get revision() {
+          return self.chat.revision;
+        },
+        quick: (id) => self.chat.quick(id),
+        setOpen: (on) => self.chat.setOpen(on),
+      },
     });
 
     // ---- people
@@ -126,6 +142,7 @@ export class Rpg implements System {
     this.npcs = new NpcActors(g);
     this.npcs.placeAll((id) => this.quests.stateOf(id));
     this.town = new TownLife(g, this.tags);
+    this.chat = new Chat(g, () => this.npcs.list, this.town);
     // waypoints to a person point at where they stand, not at their place's POI
     this.quests.npcAt = (id) => this.npcs.get(id)?.pos;
     for (const a of this.npcs.list) {
@@ -234,6 +251,7 @@ export class Rpg implements System {
     if (this.quests.revision !== this.rev) this.refresh();
     this.npcs.update(dt);
     this.town.update(dt);
+    this.chat.update(dt);
     this.props.update(dt);
     if (pl.grounded && !g.state.dead) this.lastSafe.copy(pl.pos);
 
@@ -480,6 +498,7 @@ export class Rpg implements System {
 
   private uiUpdate(dt: number): void {
     const g = this.game;
+    this.chat.tick(dt);
     this.panels.update(dt);
     this.syncPause();
     this.tracker.update();
