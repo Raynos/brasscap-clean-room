@@ -199,34 +199,6 @@ export function terrainNode(): THREE.Material {
     // hoof and boot prints down the middle of a road: small dark dents, thickest between the ruts
     const print = fall(0.34, 0.42, D(wp.xz.div(5.3).add(0.21)).b).mul(fall(0.2, 1.3, abs(off))).mul(onRoad);
     alb.mulAssign(float(1).sub(print.mul(0.3)));
-    // Stones and grit on the flats, fewer where wheels and boots pass. Three sizes: cobbles a hand
-    // across, pebbles, and a fine fleck; each stone is lit on its sunward edge and dark on the other,
-    // which is what makes it stand on the ground instead of being a spot of paint.
-    const sunXZ = normalize(air.sunDir.xz);
-    const near = fall(14, 60, length(wp.sub(cameraPosition))); // the small sizes only shimmer far off
-    const quiet = float(1).sub(w.mul(0.55));
-    const patch = smoothstep(0.35, 0.6, N(wp.xz.div(17).add(0.63)).r); // stones lie in drifts, not evenly
-    // x: a pale stone here, y: a dark one, z: its sunward edge, w: the shadow it throws on the ground
-    const stone = (scale: number, shift: number, reach: number) => {
-      const uv = wp.xz.div(scale).add(shift);
-      const here = D(uv).b.sub(0.5);
-      const toSun = abs(D(uv.add(sunXZ.mul(reach))).b.sub(0.5));
-      const body = abs(here);
-      return vec4(smoothstep(0.06, 0.12, here), smoothstep(0.06, 0.12, here.negate()), max(body.sub(toSun), 0), max(toSun.sub(body), 0));
-    };
-    const big = stone(8, 0, 0.005).mul(patch.mul(0.75).add(0.25));
-    const mid = stone(5.1, 0.27, 0.006).mul(patch);
-    const small = stone(2.7, 0.41, 0.006).mul(near);
-    const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(dial('stones', 1));
-    const grey = dot(alb, vec3(0.3, 0.5, 0.2));
-    alb.assign(mix(alb, vec3(grey).mul(vec3(1.12, 1.04, 0.96)).add(0.03), clamp(st.x, 0, 1).mul(0.7)));
-    alb.mulAssign(float(1).sub(clamp(st.y, 0, 1).mul(0.25)));
-    alb.mulAssign(float(1).add(clamp(st.z, 0, 0.5).mul(0.9)).sub(clamp(st.w, 0, 0.5).mul(0.9)));
-    const fleck = D(wp.xz.div(6)).a.sub(0.5).mul(0.2).mul(near);
-    // wind ripples on open sand, in patches, square to the wind
-    const rip = sin(dot(wp.xz, vec2(0.83, 0.56)).mul(16).add(N(wp.xz.div(9)).r.mul(22)));
-    const ripple = rip.mul(0.07).mul(near).mul(smoothstep(0.52, 0.7, N(wp.xz.div(41).add(0.19)).g)).mul(float(1).sub(w));
-    alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness));
     // authored materials: 1 packed earth, 2 mine rock, 3 worked rock, 4 silver-bearing rock
     If(vMat.greaterThan(0.5).and(vMat.lessThan(1.5)), () => {
       alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness));
@@ -245,6 +217,35 @@ export function terrainNode(): THREE.Material {
         alb.assign(mix(srgb(62, 58, 72).mul(nGrain.mul(0.3).add(0.8)), srgb(208, 216, 236), silverV));
         glossV.assign(silverV.mul(0.75).add(0.2));
       });
+    // (after the authored materials, so a mine floor has its rubble too; no wind underground)
+    // Stones and grit on the flats, fewer where wheels and boots pass. Three sizes: cobbles a hand
+    // across, pebbles, and a fine fleck; each stone is lit on its sunward edge and dark on the other,
+    // which is what makes it stand on the ground instead of being a spot of paint.
+    const sunXZ = normalize(air.sunDir.xz);
+    const near = fall(14, 60, length(wp.sub(cameraPosition))); // the small sizes only shimmer far off
+    const quiet = float(1).sub(w.mul(0.55));
+    const patch = smoothstep(0.35, 0.6, N(wp.xz.div(17).add(0.63)).r); // stones lie in drifts, not evenly
+    // x: a pale stone here, y: a dark one, z: its sunward edge, w: the shadow it throws on the ground
+    const stone = (scale: number, shift: number, reach: number) => {
+      const uv = wp.xz.div(scale).add(shift);
+      const here = D(uv).b.sub(0.5);
+      const toSun = abs(D(uv.add(sunXZ.mul(reach))).b.sub(0.5));
+      const body = abs(here);
+      return vec4(smoothstep(0.06, 0.12, here), smoothstep(0.06, 0.12, here.negate()), max(body.sub(toSun), 0), max(toSun.sub(body), 0));
+    };
+    const big = stone(8, 0, 0.005).mul(patch.mul(0.75).add(0.25));
+    const mid = stone(5.1, 0.27, 0.006).mul(patch);
+    const small = stone(2.7, 0.41, 0.006).mul(near);
+    const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(step(vMat, 3.5));
+    const grey = dot(alb, vec3(0.3, 0.5, 0.2));
+    alb.assign(mix(alb, vec3(grey).mul(vec3(1.12, 1.04, 0.96)).add(0.03), clamp(st.x, 0, 1).mul(0.7)));
+    alb.mulAssign(float(1).sub(clamp(st.y, 0, 1).mul(0.25)));
+    alb.mulAssign(float(1).add(clamp(st.z, 0, 0.5).mul(0.9)).sub(clamp(st.w, 0, 0.5).mul(0.9)));
+    const fleck = D(wp.xz.div(6)).a.sub(0.5).mul(0.2).mul(near);
+    // wind ripples on open sand, in patches, square to the wind
+    const rip = sin(dot(wp.xz, vec2(0.83, 0.56)).mul(16).add(N(wp.xz.div(9)).r.mul(22)));
+    const ripple = rip.mul(0.07).mul(near).mul(smoothstep(0.52, 0.7, N(wp.xz.div(41).add(0.19)).g)).mul(float(1).sub(w)).mul(smoothstep(0.1, 0.4, skyVis));
+    alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness));
     // the river bed, wet and dark near the waterline
     If(vMat.lessThan(1.5).or(vMat.greaterThan(4.5)), () => {
       const wet = fall(RIVER_Y + 0.3, RIVER_Y + 2.6, wp.y);

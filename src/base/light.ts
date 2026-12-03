@@ -225,6 +225,9 @@ export function makeSun(defs: ShadowTier[]): { sun: THREE.DirectionalLight; shad
  */
 /** Real lights fall off faster than the old painted pools did; this much more keeps a lamp's reach. */
 const LAMP_GAIN = 1.5;
+/** Softer than the true inverse square: a lamp does not burn out the post it hangs on, and reaches
+ *  further. The intensity is matched to the true law at half the lamp's radius. */
+const LAMP_DECAY = 1.6;
 
 export class Lamps {
   private pool: THREE.PointLight[] = [];
@@ -234,7 +237,7 @@ export class Lamps {
 
   constructor(scene: THREE.Scene, n: number) {
     for (let i = 0; i < n; i++) {
-      const p = new THREE.PointLight(0xffffff, 0, 1, 2);
+      const p = new THREE.PointLight(0xffffff, 0, 1, LAMP_DECAY);
       p.position.set(0, -9999, 0);
       scene.add(p);
       this.pool.push(p);
@@ -272,7 +275,7 @@ export class Lamps {
       p.color.copy(l.color);
       p.distance = l.radius;
       // as bright a third of the way out as the old painted falloff was
-      p.intensity = 0.44 * (l.radius / 3) ** 2 * Math.PI * 2.2 * k * LAMP_GAIN;
+      p.intensity = 0.44 * (l.radius / 3) ** 2 * Math.PI * 2.2 * k * LAMP_GAIN * Math.pow(Math.max(l.radius, 2) / 2, LAMP_DECAY - 2);
     }
     this.live = n;
   }
