@@ -31,6 +31,26 @@ const windPos = (amount: any) =>
     return p.add(vec3(gust.add(flutter).mul(amt).mul(0.8), 0, gust.mul(0.6).add(flutter).mul(amt).mul(-0.5)));
   })();
 
+/**
+ * The cliff's blocks: a face breaks into upright columns some eleven metres across, each cut
+ * into lengths of its own, every joint bent a little. x, y: two numbers of the
+ * block's own, 0 to 1; z: how near this point is to the block's edge, 0 at the joint.
+ */
+const blockOf = (along: any, y: any) => {
+  const h = (p: any) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453));
+  const warp = N(vec2(along.div(190), y.div(150))).rg.sub(0.5);
+  // columns first (the rock joints upright), each cut into lengths of its own
+  const u = along.div(11).add(warp.x.mul(2.2));
+  const col = floor(u);
+  const tall = h(vec2(col, 9.1)).mul(26).add(16);
+  const v = y.div(tall).add(warp.y.mul(0.8)).add(h(vec2(col, 3.7)).mul(5.3));
+  const cell = vec2(col, floor(v));
+  const fu = fract(u);
+  const fv = fract(v);
+  const edge = min(min(fu, float(1).sub(fu)).mul(11), min(fv, float(1).sub(fv)).mul(tall));
+  return vec3(h(cell), h(cell.add(vec2(17.7, 5.1))), edge);
+};
+
 /** Set by the frame's tier before any material is made: false on the phone, where a facet stays one flat colour. */
 export const surface = { rich: true, targets: false };
 
@@ -157,6 +177,14 @@ export function terrainNode(): THREE.Material {
     const course = D(vec2(along.div(22), wp.y.div(10)));
     rock.mulAssign(column.g.mul(0.3).add(0.85));
     rock.mulAssign(course.g.mul(0.2).add(0.9));
+    // each slab's own turn to the sun shows in its colour too: gold where it faces the light, a
+    // deeper red where it turns away, and a dark hair of a joint between
+    const blk = blockOf(along, wp.y);
+    const sideC = normalize(cross(vec3(0, 1, 0), n).add(vec3(1e-4, 0, 0)));
+    const toSun = dot(sideC, air.sunDir).mul(blk.x.sub(0.5)).mul(2).add(blk.y.sub(0.5).mul(air.sunDir.y).mul(2));
+    const faceC = float(1).sub(smoothstep(0.45, 0.85, n.y));
+    rock.mulAssign(mix(vec3(1), mix(vec3(0.84, 0.74, 0.8), vec3(1.12, 1.2, 1.02), smoothstep(-0.5, 0.5, toSun)), faceC));
+    rock.mulAssign(float(1).sub(fall(0.0, 0.35, blk.z).mul(0.22).mul(faceC)));
     // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
     // leaves about a metre apart in some beds and not others, and a dark parting a hand high between
     // one bed and the next. They run along the strata, so the eye reads laid rock, not paving.
@@ -315,15 +343,15 @@ export function terrainNode(): THREE.Material {
       const wp = positionWorld;
       const n = normalWorldGeometry;
       const along = select(abs(n.x).greaterThan(abs(n.z)), wp.z, wp.x);
-      // three sizes: slabs a dozen metres across, the jointed columns of the colour above, and
+      // three sizes: the upright blocks (blockOf), the jointed columns of the colour above, and
       // (faintly, or the face turns to brickwork) its courses
-      const slab = D(vec2(along.div(210), wp.y.div(290)).add(0.37));
       const column = D(vec2(along.div(64), wp.y.div(110))).g.sub(0.5);
       const course = D(vec2(along.div(22), wp.y.div(10))).g.sub(0.5);
       const face = float(1).sub(smoothstep(0.45, 0.85, n.y));
       const side = normalize(cross(vec3(0, 1, 0), n).add(vec3(1e-4, 0, 0)));
-      const turn = slab.g.sub(0.5).mul(1.5).add(column.mul(0.9)).add(course.mul(0.2));
-      const lean = slab.b.sub(0.5).mul(1.2).sub(column.mul(0.6)).add(course.mul(0.2));
+      const blk = blockOf(along, wp.y);
+      const turn = blk.x.sub(0.5).mul(1.5).add(column.mul(0.35)).add(course.mul(0.2));
+      const lean = blk.y.sub(0.5).mul(1.1).sub(column.mul(0.25)).add(course.mul(0.2));
       // (never past a half turn of the face, and less underground: a block turned right away from
       // a lamp three metres off was a black triangle on the pump house wall)
       const cap = 0.55;
