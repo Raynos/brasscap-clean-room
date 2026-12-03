@@ -42,7 +42,7 @@ case "$what" in
        n_aimp="$C&turn=0.9&eye=1.42&aim=1&carry=pistol&weapon=revolvers&fov=14" | q
     montage .shots/n_idle.png .shots/n_idle2.png .shots/n_pistol.png .shots/n_maul.png .shots/n_aim.png .shots/n_aimp.png -tile 2x3 -geometry 800x+4+4 -background '#000' ".shots/pp_hands_$who$tag.png"; echo ".shots/pp_hands_$who$tag.png" ;;
   town)
-    C="cam=236,252,60,120,-3&fov=30&dist=6.2&eye=1.25&gap=0.8&turn=0.35"
+    C="cam=236,252,60,120,-3&fov=30&dist=6.2&eye=1.25&gap=0.64&turn=0.35"
     $L -d w_a="$C&show=larkin,fitch,odalys,mags,tobias,wicks,doc,pruitt,kessler" \
           w_b="$C&show=june,ignacio,jubal,rosa,sato,wen,agnes,pim,miner" | q
     montage .shots/w_a.png .shots/w_b.png -tile 1x2 -geometry +0+4 -background '#000' ".shots/pp_town$tag.png"; echo ".shots/pp_town$tag.png" ;;
@@ -52,7 +52,7 @@ case "$what" in
           f_c="$C&show=rosa,sato,wen,agnes,townsman_a,townswoman_a" | q
     montage .shots/f_a.png .shots/f_b.png .shots/f_c.png -tile 1x3 -geometry +0+4 -background '#000' ".shots/pp_faces$tag.png"; echo ".shots/pp_faces$tag.png" ;;
   foes)
-    C="cam=236,252,60,120,-3&fov=30&dist=6.6&eye=1.3&gap=0.95&turn=0.35"
+    C="cam=236,252,60,120,-3&fov=30&dist=6.6&eye=1.3&gap=0.78&turn=0.35"
     $L -d e_a="$C&show=rustler,rustler_gun,grave_robber,acolyte,claim_jumper,blast_sapper,tin_cutthroat,tin_gunhand" \
           e_b="$C&show=tin_rifleman,tin_dynamiter,tin_bruiser,tin_rider,tin_shotgunner,tin_lookout,tinplate_guard,tinplate_marksman" \
           e_c="$C&show=boss_deacon,boss_bess,boss_ma_hobb,boss_crowe,boss_hanged_judge,boss_gentleman_ash,dandy_jim,tin_sergeant" | q

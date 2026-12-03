@@ -36,6 +36,8 @@ export interface Body {
   section(y: number): Section;
   /** A point on the torso at height y and angle a (0 = left, pi/2 = front), `grow` metres off the surface. */
   at(y: number, a: number, grow?: number): V3;
+  /** The angle at which the front of the torso is `x` metres left of the middle (mirror it for the right). */
+  angleAt(y: number, x: number): number;
   /** Which bones own the torso at a height. */
   skinAt(y: number): Skin;
   /** Sleeves: to the wrist, rolled to the elbow, or none. */
@@ -93,6 +95,10 @@ export function makeBody(look: HumanLook, seed: number): Body {
     const [x, z] = oval(a, s.rx + grow, s.zf + grow, s.zb + grow, s.e);
     return [x, y, s.cz + z];
   };
+  const angleAt = (y: number, x: number): number => {
+    const s = section(y);
+    return Math.acos(Math.pow(Math.max(0, Math.min(1, x / s.rx)), 1 / s.e));
+  };
   const skinAt = (y: number): Skin => (y < 1.0 ? B.hips : y < 1.07 ? [B.hips, B.spine, 0.5] : y < 1.17 ? B.spine : y < 1.3 ? [B.spine, B.chest, 0.5] : B.chest);
   const coat = look.coat ?? 'none';
   const sleeved = coat === 'duster' || coat === 'cavalry';
@@ -100,7 +106,7 @@ export function makeBody(look: HumanLook, seed: number): Body {
   const rng = new Rng(seed * 7919 + 13);
   const sleeves: Body['sleeves'] = look.sleeves ?? (bare ? 'bare' : sleeved || coat === 'dress' || coat === 'poncho' ? 'long' : coat === 'vest' || coat === 'apron' ? 'rolled' : 'long');
   const tucked = look.tucked ?? (!!look.spurs || coat === 'duster' || (look.tin ?? 0) >= 2);
-  return { fem, bulk, sw, hw, dp, skin: mul(look.skin, 1), armX: HUMAN.shoulderX * sw, legX: HUMAN.hipX * hw, section, at, skinAt, sleeves, tucked, rng };
+  return { fem, bulk, sw, hw, dp, skin: mul(look.skin, 1), armX: HUMAN.shoulderX * sw, legX: HUMAN.hipX * hw, section, at, angleAt, skinAt, sleeves, tucked, rng };
 }
 
 /** A ring of the torso at a height, in loft order, `grow` metres off the body. */
@@ -155,9 +161,9 @@ export function buildArm(m: MeshBuilder, body: Body, look: HumanLook, side: numb
   const eY = REST.elbowY;
   // y, radius across, radius fore-aft, forward shift, who owns it
   const prof: [number, number, number, number, Skin][] = [
-    [1.528, 0.03, 0.044, 0, arm],
-    [1.498, 0.057, 0.064, 0, arm],
-    [1.452, 0.064, 0.069, 0, arm],
+    [1.522, 0.026, 0.04, 0, arm],
+    [1.496, 0.049, 0.058, 0, arm],
+    [1.45, 0.058, 0.065, 0, arm],
     [1.38, 0.055, 0.061, 0.002, arm],
     [1.3, 0.05, 0.056, 0.004, arm],
     [eY + 0.05, 0.045, 0.05, 0.002, [arm, fore, 0.12]],
@@ -198,7 +204,7 @@ export function buildArm(m: MeshBuilder, body: Body, look: HumanLook, side: numb
     const g = 0.008 * fat + (fat > 1 ? 0.006 : 0);
     const to = sleeves === 'rolled' ? 7 : prof.length - 1;
     const rr: CV[][] = [];
-    for (let k = 0; k <= to; k++) rr.push(ring(k, g + (k >= 5 && k <= 7 ? 0.003 : 0), mul(sleeveCol, k === 0 ? 1.06 : k === 6 ? 0.9 : 1), 0, k > 1 ? 0.1 : 0));
+    for (let k = 0; k <= to; k++) rr.push(ring(k, (k <= 2 ? g * 0.55 : g) + (k >= 5 && k <= 7 ? 0.003 : 0), mul(sleeveCol, k === 0 ? 1.06 : k === 6 ? 0.9 : 1), 0, k > 1 ? 0.1 : 0));
     tube(m, rr, true, true);
     if (sleeves === 'rolled') {
       // the roll: two thick turns of cloth, lighter where the inside of the sleeve shows

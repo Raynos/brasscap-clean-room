@@ -6,6 +6,8 @@ import { makeLit } from '../render/lit';
 import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
 import { faceFor, type Face } from './face';
 import { buildArm, buildBoot, buildHand, buildLeg, buildTorso, makeBody } from './figure';
+import { apron, bandana, belt, coatCuff, dress, duster as dusterCoat, frock, gunbelt, poncho, shirtFront, star, vest } from './garb';
+import { buildHat, buildHood } from './hats';
 import { buildHead } from './head';
 import { Rig } from './rig';
 import { flesh } from './sculpt';
@@ -123,6 +125,10 @@ export interface Humanoid {
   stowed?: WeaponModel;
 }
 
+/** The head is drawn this much larger than the skeleton's, about the top of the neck. */
+export const HEAD_SCALE = 1.08;
+const HEAD_PIVOT = 1.6;
+
 const TIN = 0x6c747c;
 const BRASS = 0xc9973a;
 const LEATHER = 0x5a3a24;
@@ -186,84 +192,32 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   const coatCol = look.coatCol ?? 0x6b4a2f;
   const duster = coat === 'duster';
   const sleeved = duster || coat === 'cavalry';
-  const sleeveCol: Col = sleeved ? coatCol : shirt;
+  const sleeveCol: Col = sleeved || coat === 'dress' ? coatCol : shirt;
   const sleeveFat = sleeved ? 1.16 : 1;
   const guns: 0 | 1 | 2 = look.gunbelt ? (look.holsters ?? 1) : 0;
 
   // ---------------------------------------------------------------- torso
   const body = makeBody(look, seed);
   buildTorso(m, body, look, skin);
-  // belt + buckle (a gun belt worn over a duster stands in for it)
-  if (!(duster && guns)) {
-    m.loft(
-      [
-        { p: [0, 0.975, 0], rx: 0.18 * hw, rz: 0.13 * dp, col: LEATHER, skin: B.hips },
-        { p: [0, 1.02, 0], rx: 0.168 * hw, rz: 0.122 * dp, col: LEATHER, skin: B.hips },
-      ],
-      8,
-      false,
-      false,
-      0.5,
-    );
-    m.box(0, 0.998, 0.125 * dp, 0.055, 0.045, 0.02, BRASS, 0.8, B.hips);
-  }
+  // a gun belt worn over a duster stands in for the trouser belt
+  if (!(duster && guns) && coat !== 'dress' && coat !== 'poncho') belt(m, body);
+  if (coat !== 'dress' && coat !== 'poncho' && tin < 1) shirtFront(m, body, look, look.bandana === undefined, coat === 'cavalry' ? 1.42 : 1.04);
 
   // ---------------------------------------------------------------- neck + head
   const helm = tin >= 3;
+  // the head is a little larger than life so a face reads across a street; hats and helms grow with it
+  const headK = HEAD_SCALE * ((look.height ?? 1) < 0.8 ? 1.2 : 1); // a child's head is big for the body
+  m.push().translate(0, HEAD_PIVOT, 0).scale(headK).translate(0, -HEAD_PIVOT, 0);
   if (helm) buildHelm(m, look, rng, tinCol);
   else if (look.hat === 'hood') buildHood(m, look);
   else {
     buildHead(m, look, faceFor(look, seed), { hatted: (look.hat ?? 'none') !== 'none' });
     buildHat(m, look);
   }
+  m.pop();
 
   // neckerchief
-  const scarf = look.bandana !== undefined && !helm && !!look.scarfTails;
-  if (look.bandana !== undefined && !helm) {
-    const kc = look.bandana;
-    m.loft(
-      [
-        { p: [0, 1.5, 0.01], rx: 0.085, rz: 0.085, col: kc, skin: B.chest },
-        { p: [0, 1.575, 0.0], rx: 0.064, rz: 0.068, col: shade(kc, 0.9), skin: [B.chest, B.neck, 0.6] },
-      ],
-      6,
-      false,
-      false,
-    );
-    m.poly(
-      [
-        [-0.075, 1.525, 0.085],
-        [0, 1.385, 0.14],
-        [0.075, 1.525, 0.085],
-      ],
-      kc,
-      0,
-      B.chest,
-      true,
-    );
-    if (scarf) {
-      // the knot rides behind the right ear, over the collar; its two ends hang down the back
-      m.box(-0.035, 1.6, -0.115, 0.045, 0.04, 0.035, shade(kc, 0.8), 0, B.chest);
-      const tail = (x1: number, x2: number, y2: number, w: number) => {
-        const rows: CV[][] = [];
-        const pts: [number, number, number][] = [
-          [-0.035, 1.6, -0.128],
-          [(x1 - 0.035) / 2, (1.6 + y2) / 2 + 0.01, -0.176],
-          [x2, y2, -0.196],
-        ];
-        pts.forEach((p, k) => {
-          const hw2 = (k === 0 ? 0.014 : k === 1 ? w * 0.9 : w) / 2;
-          rows.push([
-            { p: [p[0] - hw2, p[1], p[2]], col: k === 2 ? shade(kc, 0.85) : kc, skin: B.scarf },
-            { p: [p[0] + hw2, p[1], p[2]], col: k === 2 ? shade(kc, 0.85) : kc, skin: B.scarf },
-          ]);
-        });
-        cloth(m, rows, shade(kc, 0.62));
-      };
-      tail(-0.09, -0.1, 1.41, 0.06);
-      tail(0.0, -0.005, 1.37, 0.05);
-    }
-  }
+  const scarf = look.bandana !== undefined && !helm && look.hat !== 'hood' ? bandana(m, body, look) : false;
 
   // ---------------------------------------------------------------- arms
   for (const side of [1, -1]) {
@@ -279,17 +233,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     if (plated) {
       m.blob(x + side * 0.012, 1.49, 0, 0.09, 0.062, 0.09, 6, 2, shade(tinCol, 1.08), 0.9, arm);
     } else if (sleeved) {
-      // a turned-back cuff
-      const trim = look.coatTrim ?? shade(coatCol, 0.72);
-      m.loft(
-        [
-          { p: [x, 0.935, 0], rx: 0.05 * f, rz: 0.052 * f, col: shade(trim, 0.9), skin: fore },
-          { p: [x, 1.0, 0], rx: 0.057 * f, rz: 0.06 * f, col: trim, skin: fore },
-        ],
-        6,
-        false,
-        false,
-      );
+      coatCuff(m, body, side, look.coatTrim ?? shade(coatCol, 0.72), sleeveFat);
     }
     buildHand(m, body, side, hc, plated ? 0.85 : look.gloves !== undefined ? 0.08 : 0, look.gloves !== undefined && !plated && !sleeved);
     if (tin >= 2) {
@@ -360,135 +304,14 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     }
   }
 
-  // ---------------------------------------------------------------- dress
-  if (skirt) {
-    const col = look.coatCol ?? shirt;
-    const trim = look.coatTrim ?? shade(col, 0.75);
-    const N = 10;
-    const rows: { p: [number, number, number]; col?: Col; skin?: Skin }[][] = [];
-    const ys = [1.02, 0.8, 0.5, 0.16];
-    const rs = [0.17, 0.25, 0.33, 0.4];
-    ys.forEach((y, k) => {
-      const row: { p: [number, number, number]; col?: Col; skin?: Skin }[] = [];
-      for (let i = 0; i < N; i++) {
-        const a = (i / N) * Math.PI * 2;
-        const cb = sectorBone(a);
-        row.push({
-          p: [Math.cos(a) * rs[k]! * hw, y, Math.sin(a) * rs[k]! * 0.9],
-          col: k === ys.length - 1 ? trim : col,
-          skin: k === 0 ? B.hips : [B.hips, cb, Math.min(1, k * 0.45)],
-        });
-      }
-      rows.push(row);
-    });
-    m.grid(rows, true, true);
-  }
-
   // ---------------------------------------------------------------- coats
-  if (duster) {
-    buildDuster(m, look, sw, hw, dp, coatCol, look.coatTrim ?? shade(coatCol, 0.72));
-  } else if (coat === 'cavalry' || coat === 'vest') {
-    const col = coatCol;
-    const trim = look.coatTrim ?? shade(col, 0.72);
-    const hem = coat === 'vest' ? 1.04 : 0.74;
-    const gap = coat === 'vest' ? 0.5 : 0.3; // radians of open front either side of +z
-    const N = 11;
-    const ys = coat === 'vest' ? [1.505, 1.38, 1.2, hem] : [1.505, 1.38, 1.2, 1.03, (1.03 + hem) / 2, hem];
-    const rx = coat === 'vest' ? [0.205, 0.222, 0.19, 0.172] : [0.21, 0.228, 0.196, 0.2, 0.225, 0.26];
-    const rz = coat === 'vest' ? [0.122, 0.15, 0.135, 0.125] : [0.125, 0.152, 0.138, 0.15, 0.17, 0.2];
-    const rows: { p: [number, number, number]; col?: Col; skin?: Skin }[][] = [];
-    ys.forEach((y, k) => {
-      const row: { p: [number, number, number]; col?: Col; skin?: Skin }[] = [];
-      for (let i = 0; i < N; i++) {
-        const a = Math.PI / 2 + gap + (i / (N - 1)) * (Math.PI * 2 - gap * 2);
-        let sk: Skin;
-        if (y > 1.3) sk = B.chest;
-        else if (y > 1.1) sk = [B.spine, B.chest, 0.5];
-        else if (y > 1.0) sk = B.hips;
-        else sk = [B.hips, sectorBone(a), Math.min(1, (1.03 - y) / (1.03 - hem) + 0.25)];
-        const edge = i === 0 || i === N - 1;
-        row.push({
-          p: [Math.cos(a) * rx[k]! * sw, y, Math.sin(a) * rz[k]! * dp + (y > 1.3 ? 0.008 : 0)],
-          col: edge || k === ys.length - 1 ? trim : col,
-          skin: sk,
-        });
-      }
-      rows.push(row);
-    });
-    m.grid(rows, false, true);
-    // collar
-    m.loft(
-      [
-        { p: [0, 1.5, -0.01], rx: 0.12, rz: 0.1, col: trim, skin: B.chest },
-        { p: [0, 1.57, -0.02], rx: 0.085, rz: 0.08, col: col, skin: B.chest },
-      ],
-      6,
-      false,
-      false,
-    );
-    if (coat === 'cavalry') {
-      for (let i = 0; i < 4; i++) m.box(0.06, 1.42 - i * 0.09, 0.145 * dp, 0.022, 0.022, 0.012, BRASS, 0.9, i < 2 ? B.chest : B.spine);
-    }
-  } else if (coat === 'poncho') {
-    const col = coatCol;
-    const trim = look.coatTrim ?? 0xd9c9a3;
-    const N = 10;
-    const rows: { p: [number, number, number]; col?: Col; skin?: Skin }[][] = [];
-    const spec: [number, number, number, Col][] = [
-      [1.55, 0.08, 0.078, col],
-      [1.49, 0.25, 0.15, col],
-      [1.36, 0.31, 0.2, trim],
-      [1.3, 0.325, 0.21, col],
-      [1.16, 0.345, 0.225, shade(col, 0.8)],
-      [1.08, 0.35, 0.23, trim],
-      [1.0, 0.35, 0.235, col],
-    ];
-    spec.forEach(([y, rxv, rzv, c], k) => {
-      const row: { p: [number, number, number]; col?: Col; skin?: Skin }[] = [];
-      for (let i = 0; i < N; i++) {
-        const a = (i / N) * Math.PI * 2;
-        // front and back hang to a point
-        const point = Math.pow(Math.abs(Math.sin(a)), 3) * (k / (spec.length - 1)) * 0.2;
-        const sway = k / (spec.length - 1);
-        row.push({
-          p: [Math.cos(a) * rxv * sw, y - point, Math.sin(a) * rzv * dp],
-          col: c,
-          skin: k < 2 ? B.chest : [B.chest, sectorBone(a), sway * 0.55],
-        });
-      }
-      rows.push(row);
-    });
-    m.grid(rows, true, true);
-  } else if (coat === 'apron') {
-    const col = coatCol;
-    const gl = look.coatGloss ?? 0;
-    const az = (tin >= 1 ? 0.172 : 0.14) * dp;
-    m.grid(
-      [
-        [
-          { p: [-0.11 * sw, 1.42, az], col, gloss: gl, skin: B.chest },
-          { p: [0.11 * sw, 1.42, az], col, gloss: gl, skin: B.chest },
-        ],
-        [
-          { p: [-0.16 * hw, 1.05, az - 0.005], col, gloss: gl, skin: B.hips },
-          { p: [0.16 * hw, 1.05, az - 0.005], col, gloss: gl, skin: B.hips },
-        ],
-        [
-          { p: [-0.18 * hw, 0.62, az], col: shade(col, 0.85), gloss: gl, skin: [B.hips, B.coatR, 0.5] },
-          { p: [0.18 * hw, 0.62, az], col: shade(col, 0.85), gloss: gl, skin: [B.hips, B.coatL, 0.5] },
-        ],
-      ],
-      false,
-      true,
-    );
-    if (gl > 0.5) {
-      // boiler plate: a riveted seam across the belly and a row of rivets under the collar
-      m.box(0, 1.05, az + 0.004, 0.335 * hw, 0.04, 0.012, shade(col, 0.62), gl, B.hips);
-      for (let i = 0; i < 5; i++) m.box((i - 2) * 0.068 * hw, 1.05, az + 0.012, 0.02, 0.02, 0.012, shade(col, 1.35), 0.95, B.hips);
-      for (let i = 0; i < 3; i++) m.box((i - 1) * 0.075 * sw, 1.37, az + 0.006, 0.02, 0.02, 0.012, shade(col, 1.35), 0.95, B.chest);
-      for (const sx of [-1, 1]) m.box(sx * 0.092 * hw, 0.66, az + 0.004, 0.185 * hw, 0.05, 0.012, shade(col, 0.62), gl, [B.hips, sx > 0 ? B.coatL : B.coatR, 0.5]);
-    }
-  }
+  const trimCol: Col = look.coatTrim ?? shade(coatCol, 0.72);
+  if (duster) dusterCoat(m, body, look, coatCol, trimCol);
+  else if (coat === 'vest') vest(m, body, look, coatCol, trimCol);
+  else if (coat === 'cavalry') frock(m, body, look, coatCol, trimCol);
+  else if (coat === 'poncho') poncho(m, body, look, coatCol, look.coatTrim ?? 0xd9c9a3);
+  else if (coat === 'apron') apron(m, body, look, coatCol, tin);
+  else if (coat === 'dress') dress(m, body, look, look.coatCol ?? shirt, look.coatTrim ?? shade(look.coatCol ?? shirt, 0.75));
 
   // ---------------------------------------------------------------- tin plate
   if (tin >= 1) {
@@ -516,69 +339,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   }
 
   // ---------------------------------------------------------------- kit
-  if (guns) {
-    // worn over a duster, low on the hips; two guns hang from two crossed belts
-    const brx = (duster ? 0.214 : 0.192) * hw;
-    const brz = (duster ? 0.166 : 0.14) * dp;
-    const belt = shade(LEATHER, 0.72);
-    const ring = (tilt: number, y: number) => {
-      m.push().translate(0, y, 0).rotate(0, 0, tilt);
-      m.loft(
-        [
-          { p: [0, -0.026, 0], rx: brx, rz: brz, col: belt, skin: B.hips },
-          { p: [0, 0.026, 0], rx: brx * 0.975, rz: brz * 0.975, col: shade(belt, 1.25), skin: B.hips },
-        ],
-        8,
-        false,
-        false,
-        0.5,
-      );
-      // cartridges in their loops across the small of the back
-      const z = -brz * 0.924 - 0.007;
-      for (let i = 0; i < 5; i++) {
-        const cx = (i - 2) * 0.03;
-        m.poly(
-          [
-            [cx - 0.009, -0.021, z],
-            [cx - 0.009, 0.021, z],
-            [cx + 0.009, 0.021, z],
-            [cx + 0.009, -0.021, z],
-          ],
-          BRASS,
-          0.9,
-          B.hips,
-        );
-      }
-      m.pop();
-    };
-    if (guns === 2) {
-      ring(0.17, 0.955);
-      ring(-0.17, 0.955);
-    } else ring(0.2, 0.95);
-    m.box(0, 0.955, brz + 0.004, 0.06, 0.06, 0.018, BRASS, 0.85, B.hips);
-    for (const s of guns === 2 ? [-1, 1] : [-1]) {
-      const thigh = s > 0 ? B.thighL : B.thighR;
-      const gun = s > 0 ? B.gunL : B.gunR;
-      const x = s * (HUMAN.hipX * hw + (duster ? 0.158 : 0.115));
-      // the pouch, its dark mouth, and the iron in it
-      m.taper(x, 0.8, 0.012, 0.048, 0.22, 0.082, 1.22, 1.25, shade(LEATHER, 0.9), 0.1, thigh);
-      m.poly(
-        [
-          [x - 0.024, 0.9115, -0.034],
-          [x - 0.024, 0.9115, 0.058],
-          [x + 0.024, 0.9115, 0.058],
-          [x + 0.024, 0.9115, -0.034],
-        ],
-        0x0e0907,
-        0,
-        thigh,
-      );
-      m.box(x, 0.925, 0.016, 0.036, 0.045, 0.08, BLUED, 0.8, gun);
-      m.push().translate(x, 0.938, -0.022).rotate(-0.55, 0, 0);
-      m.taper(0, 0.042, 0, 0.032, 0.09, 0.046, 0.95, 1.2, GRIP, 0.3, gun);
-      m.pop();
-    }
-  }
+  if (guns) gunbelt(m, body, look, guns, duster ? 0.03 : coat === 'cavalry' ? 0.03 : coat === 'vest' ? 0.004 : 0);
   if (look.bandolier) {
     m.push().translate(0, 1.3, 0).rotate(0, 0, 0.62);
     m.loft(
@@ -628,7 +389,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     seg(0.085, 0.16, 0.058, 0.05, wool, false, true);
     m.pop();
   }
-  if (look.star) m.box(0.1 * sw, 1.4, 0.14 * dp + (coat !== 'none' ? 0.02 : 0), 0.05, 0.05, 0.012, 0xe8c66a, 1, B.chest);
+  if (look.star) star(m, body, coat === 'none' ? 0.002 : coat === 'vest' ? 0.016 : 0.028);
   if (look.tassets) {
     // plates hung from the belt: one over each thigh, one on each hip
     for (const s of [1, -1]) {
@@ -855,98 +616,6 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   return { root, mesh, rig, material, sockets, look, parts };
 }
 
-/** The long coat: storm collar, shoulder cape, a body open down the front, and a tail split to the belt for the saddle. */
-function buildDuster(m: MeshBuilder, look: HumanLook, sw: number, hw: number, dp: number, col: Col, trim: Col): void {
-  const lining = shade(col, 0.4);
-  // ---- body, collar base to the belt
-  const N = 11;
-  const ys = [1.505, 1.38, 1.2, 1.05, 0.975];
-  const rx = [0.21, 0.23, 0.198, 0.2, 0.206];
-  const rz = [0.125, 0.154, 0.14, 0.15, 0.158];
-  const gaps = [0.5, 0.4, 0.33, 0.36, 0.6]; // radians of open front either side of +z
-  const body: CV[][] = [];
-  ys.forEach((y, k) => {
-    const row: CV[] = [];
-    const sk: Skin = k <= 1 ? B.chest : k === 2 ? [B.spine, B.chest, 0.5] : k === 3 ? [B.hips, B.spine, 0.4] : B.hips;
-    const w = k <= 2 ? sw : hw;
-    for (let i = 0; i < N; i++) {
-      const a = Math.PI / 2 + gaps[k]! + (i / (N - 1)) * (TAU - gaps[k]! * 2);
-      const edge = i === 0 || i === N - 1;
-      row.push({ p: [Math.cos(a) * rx[k]! * w, y, Math.sin(a) * rz[k]! * dp + (k <= 1 ? 0.008 : 0) + (edge ? 0.006 : 0)], col: edge ? trim : k === 2 ? shade(col, 0.93) : col, skin: sk });
-    }
-    body.push(row);
-  });
-  cloth(m, body);
-
-  // ---- tail: two panels from the small of the back round to the hip bones, parted up the middle
-  const sy = [0.975, 0.85, 0.69, 0.52, 0.36];
-  const srx = [0.206, 0.23, 0.255, 0.277, 0.295];
-  const srz = [0.158, 0.185, 0.215, 0.24, 0.262];
-  const vent = [0, 0.03, 0.06, 0.085, 0.11]; // the split opens toward the hem
-  const front = [2.45, 2.36, 2.26, 2.16, 2.06]; // how far round from the back each panel reaches
-  const M = 7;
-  for (const side of [1, -1]) {
-    const b1 = side > 0 ? B.tailL : B.tailR;
-    const b2 = side > 0 ? B.tailL2 : B.tailR2;
-    const rows: CV[][] = [];
-    sy.forEach((y, k) => {
-      const row: CV[] = [];
-      const sk: Skin = k === 0 ? B.hips : k === 1 ? [B.hips, b1, 0.7] : k === 2 ? [b1, b2, 0.4] : b2;
-      for (let j = 0; j < M; j++) {
-        // columns must run anticlockwise: the left panel from the back forward, the right panel from the front back
-        const t = side > 0 ? j / (M - 1) : 1 - j / (M - 1);
-        const a = -Math.PI / 2 + side * (vent[k]! + t * (front[k]! - vent[k]!));
-        const hemUp = k === sy.length - 1 ? 0.09 * t * t : 0;
-        const edge = t === 0 || t === 1;
-        row.push({
-          p: [Math.cos(a) * srx[k]! * hw, y + hemUp, Math.sin(a) * srz[k]! * dp],
-          col: k === sy.length - 1 || (edge && k > 0) ? trim : k === 1 ? shade(col, 0.92) : col,
-          skin: sk,
-        });
-      }
-      rows.push(row);
-    });
-    cloth(m, rows, lining);
-  }
-
-  // ---- storm collar: stands up round the back of the neck, points open at the throat
-  const CN = 9;
-  const cg = 0.62;
-  const top: CV[] = [];
-  const bot: CV[] = [];
-  for (let i = 0; i < CN; i++) {
-    const a = Math.PI / 2 + cg + (i / (CN - 1)) * (TAU - cg * 2);
-    const backness = Math.max(0, -Math.sin(a));
-    const edge = i === 0 || i === CN - 1;
-    top.push({ p: [Math.cos(a) * (edge ? 0.145 : 0.128), 1.585 + 0.035 * backness - (edge ? 0.03 : 0), Math.sin(a) * 0.122 - 0.012 + (edge ? 0.02 : 0)], col: edge ? trim : col, skin: [B.chest, B.neck, 0.3] });
-    bot.push({ p: [Math.cos(a) * 0.1, 1.5, Math.sin(a) * 0.092 - 0.006], col: shade(col, 0.9), skin: B.chest });
-  }
-  cloth(m, [top, bot], shade(trim, 0.8));
-
-  // ---- shoulder cape
-  if (look.yoke) {
-    const YN = 11;
-    const yg = 0.52;
-    const rows: CV[][] = [[], [], []];
-    for (let i = 0; i < YN; i++) {
-      const a = Math.PI / 2 + yg + (i / (YN - 1)) * (TAU - yg * 2);
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      const sideness = Math.abs(c);
-      const arm = c > 0 ? B.armL : B.armR;
-      const over = sideness > 0.75;
-      rows[0]!.push({ p: [c * 0.125, 1.515, s * 0.1 - 0.006], col, skin: B.chest });
-      rows[1]!.push({ p: [c * 0.262 * sw, 1.49 - 0.012 * sideness, s * 0.158 * dp], col, skin: over ? [B.chest, arm, 0.3] : B.chest });
-      rows[2]!.push({
-        p: [c * (0.262 + 0.052 * sideness) * sw, 1.355 + 0.045 * sideness, s * 0.184 * dp + (s > 0 ? -0.012 : 0)],
-        col: trim,
-        skin: over ? [B.chest, arm, 0.5] : B.chest,
-      });
-    }
-    cloth(m, rows, lining);
-  }
-}
-
 /** A tin helm: a riveted pot with one dark slit, and whatever its rank adds. */
 function buildHelm(m: MeshBuilder, look: HumanLook, rng: Rng, tinCol: Col): void {
   const style = look.helm ?? 'bucket';
@@ -1058,31 +727,6 @@ function buildHelm(m: MeshBuilder, look: HumanLook, rng: Rng, tinCol: Col): void
   }
 }
 
-/** A cowl: the face is a dark hollow with a mask in it. */
-function buildHood(m: MeshBuilder, look: HumanLook): void {
-  const col = look.hatCol ?? look.coatCol ?? 0x24201f;
-  m.skin = B.head;
-  const rings: [number, number, number, number, Col][] = [
-    [1.52, 0.15, 0.125, 0, shade(col, 0.85)],
-    [1.63, 0.118, 0.122, 0.004, col],
-    [1.77, 0.122, 0.132, 0, col],
-    [1.87, 0.094, 0.118, -0.02, shade(col, 1.1)],
-    [1.945, 0.03, 0.04, -0.075, shade(col, 0.9)],
-  ];
-  m.loft(
-    rings.map(([y, rx, rz, z, c], k) => ({ p: [0, y, z] as [number, number, number], rx, rz, col: c, skin: (k === 0 ? [B.chest, B.head, 0.3] : B.head) as Skin })),
-    8,
-    false,
-    true,
-    0.5,
-  );
-  // the hollow, and what shows in it
-  wrapBand(m, 1.625, 1.8, 0.119, 0.129, 0.002, [56, 67.5, 112.5, 124], 0x080606, 0);
-  if (look.bandana !== undefined) wrapBand(m, 1.63, 1.705, 0.119, 0.126, 0.006, [62, 67.5, 112.5, 118], look.bandana, 0);
-  else wrapBand(m, 1.63, 1.7, 0.119, 0.126, 0.006, [62, 67.5, 112.5, 118], shade(look.skin, 0.6), 0);
-  for (const sx of [-1, 1]) m.box(sx * 0.03, 1.74, 0.128, 0.022, 0.01, 0.006, [1.5, 1.3, 0.9], 0);
-}
-
 /**
  * A strip hugging the front of an 8-sided loft (phase 0.5): `degs` are angles
  * round the ring (90 = straight ahead), following the facets, not the circle.
@@ -1098,167 +742,6 @@ function wrapBand(m: MeshBuilder, y0: number, y1: number, rx: number, rz: number
   const top = degs.map((d) => ({ p: [pt(d)[0], y1, pt(d)[1]] as [number, number, number], col, gloss }));
   const bot = degs.map((d) => ({ p: [pt(d)[0], y0, pt(d)[1]] as [number, number, number], col, gloss }));
   cloth(m, [top, bot]);
-}
-
-/** Which coat bone owns a point at angle `a` round the waist. */
-function sectorBone(a: number): number {
-  const s = Math.sin(a);
-  const c = Math.cos(a);
-  if (s < -0.35) return B.coatB;
-  return c > 0 ? B.coatL : B.coatR;
-}
-
-function buildHat(m: MeshBuilder, look: HumanLook): void {
-  const style = look.hat ?? 'none';
-  if (style === 'none') return;
-  const col = look.hatCol ?? 0x4a3524;
-  const band = look.hatBand ?? shade(col, 0.55);
-  m.skin = B.head;
-  /** A brim: `curl` lifts the sides, `dip` drops the front (and the back, less). */
-  const brim = (r: number, rz: number, y: number, curl: number, sides = 10, dip = 0.004) => {
-    const rows: CV[][] = [[], [], []];
-    for (let i = 0; i < sides; i++) {
-      const a = (i / sides) * TAU;
-      const side = Math.abs(Math.cos(a));
-      const s = Math.sin(a);
-      const fall = dip * (s > 0 ? s * s : 0.5 * s * s);
-      rows[0]!.push({ p: [Math.cos(a) * 0.095, y, s * 0.105 - 0.004], col: shade(col, 0.8) });
-      rows[1]!.push({ p: [Math.cos(a) * r * 0.7, y - 0.006 - fall * 0.5 + curl * 0.12 * side, s * rz * 0.7 - 0.004], col });
-      rows[2]!.push({ p: [Math.cos(a) * r * (1 - 0.06 * side * (curl > 0.05 ? 1 : 0)), y + curl * side * side - fall, s * rz - 0.004], col: shade(col, 0.9) });
-    }
-    cloth(m, rows, shade(col, 0.5), true);
-  };
-  /** A crown through rings [y, rx, rz, colour, front pinch, forward tilt], with a cap. */
-  const crown = (rings: [number, number, number, Col, number?, number?][], cap: [number, Col], sides = 8) => {
-    const rows: CV[][] = rings.map(([y, rx, rz, c, pinch = 0, tilt = 0]) => {
-      const row: CV[] = [];
-      for (let i = 0; i < sides; i++) {
-        const a = ((i + 0.5) / sides) * TAU;
-        const s = Math.sin(a);
-        row.push({ p: [Math.cos(a) * rx * (1 - pinch * Math.max(0, s)), y + tilt * s, s * rz - 0.004], col: c });
-      }
-      return row;
-    });
-    shell(m, rows, { p: [0, cap[0], -0.006], col: cap[1] });
-  };
-  if (style === 'stetson') {
-    // a cattleman's crown: creased down the middle, pinched at the front, the brim rolled at the sides
-    brim(0.255, 0.285, 1.812, 0.075, 12, 0.022);
-    crown(
-      [
-        [1.803, 0.1, 0.11, band],
-        [1.838, 0.099, 0.109, band],
-        [1.839, 0.098, 0.108, col],
-        [1.895, 0.097, 0.11, col, 0.16, 0.004],
-        [1.936, 0.084, 0.104, shade(col, 1.08), 0.38, 0.01],
-        [1.908, 0.036, 0.072, shade(col, 0.7), 0.3],
-      ],
-      [1.902, shade(col, 0.62)],
-    );
-    // a concho on the band
-    m.box(0.097, 1.821, 0.03, 0.012, 0.026, 0.026, 0xd8dde2, 1);
-  } else if (style === 'gambler') {
-    brim(0.23, 0.24, 1.812, 0.012);
-    crown(
-      [
-        [1.805, 0.1, 0.108, band],
-        [1.838, 0.1, 0.108, band],
-        [1.84, 0.1, 0.108, col],
-        [1.905, 0.104, 0.112, col],
-        [1.895, 0.08, 0.088, shade(col, 0.8)],
-      ],
-      [1.893, shade(col, 0.75)],
-    );
-  } else if (style === 'bowler') {
-    brim(0.15, 0.16, 1.812, 0.03, 10, 0);
-    crown(
-      [
-        [1.805, 0.1, 0.108, band],
-        [1.832, 0.1, 0.108, band],
-        [1.834, 0.1, 0.108, col],
-        [1.9, 0.09, 0.098, col],
-        [1.935, 0.05, 0.056, shade(col, 1.1)],
-      ],
-      [1.942, shade(col, 1.1)],
-    );
-  } else if (style === 'cavalry') {
-    crown(
-      [
-        [1.8, 0.102, 0.11, band],
-        [1.83, 0.1, 0.108, col],
-        [1.9, 0.085, 0.09, col, 0, 0.02],
-      ],
-      [1.9, shade(col, 0.9)],
-    );
-    m.taper(0, 1.805, 0.14, 0.17, 0.012, 0.09, 0.7, 1, shade(col, 0.5), 0.5);
-    m.box(0, 1.84, 0.108, 0.04, 0.03, 0.012, BRASS, 0.9);
-  } else if (style === 'sombrero') {
-    brim(0.37, 0.37, 1.8, 0.07, 12);
-    crown(
-      [
-        [1.8, 0.1, 0.108, band],
-        [1.835, 0.098, 0.106, col],
-        [1.96, 0.062, 0.066, col],
-        [2.0, 0.03, 0.032, shade(col, 0.85)],
-      ],
-      [2.005, shade(col, 0.85)],
-    );
-  } else if (style === 'miner') {
-    crown(
-      [
-        [1.795, 0.104, 0.114, shade(col, 0.7)],
-        [1.84, 0.102, 0.11, col],
-        [1.895, 0.07, 0.08, col],
-      ],
-      [1.9, col],
-    );
-    m.taper(0, 1.8, 0.13, 0.15, 0.012, 0.07, 0.75, 1, shade(col, 0.6), 0);
-    // carbide lamp: glows (colour > 1 is emissive)
-    m.box(0, 1.855, 0.112, 0.04, 0.045, 0.03, BRASS, 0.9);
-    m.box(0, 1.855, 0.132, 0.026, 0.026, 0.012, [3.2, 2.2, 0.9], 0);
-  } else if (style === 'top') {
-    // an undertaker's stovepipe
-    brim(0.165, 0.175, 1.812, 0.028, 10, 0);
-    crown(
-      [
-        [1.805, 0.1, 0.108, band],
-        [1.845, 0.099, 0.107, band],
-        [1.847, 0.098, 0.106, col],
-        [2.03, 0.106, 0.114, shade(col, 1.1)],
-      ],
-      [2.035, shade(col, 0.9)],
-    );
-  } else if (style === 'parson') {
-    // a preacher's hat: a wide dead-flat brim and a low round crown
-    brim(0.285, 0.285, 1.812, 0, 12, 0);
-    crown(
-      [
-        [1.805, 0.1, 0.108, band],
-        [1.835, 0.1, 0.108, band],
-        [1.837, 0.1, 0.108, col],
-        [1.89, 0.094, 0.102, col],
-        [1.915, 0.06, 0.066, shade(col, 1.15)],
-      ],
-      [1.92, shade(col, 1.15)],
-    );
-  } else if (style === 'engineer') {
-    // a railroad cap: a soft pleated crown and a short peak
-    crown(
-      [
-        [1.798, 0.102, 0.11, band],
-        [1.832, 0.103, 0.111, band],
-        [1.834, 0.106, 0.114, col],
-        [1.895, 0.118, 0.126, shade(col, 1.1)],
-        [1.915, 0.085, 0.092, col],
-      ],
-      [1.918, shade(col, 0.92)],
-    );
-    m.taper(0, 1.803, 0.15, 0.16, 0.012, 0.09, 0.7, 1, shade(col, 0.45), 0.4);
-  }
-  if (look.plume !== undefined) {
-    // a quill stuck in the band, raked back
-    m.rod([0.094, 1.825, -0.02], [0.2, 2.07, -0.15], 0.036, 0.005, 3, look.plume, 0);
-  }
 }
 
 export { mixCol };

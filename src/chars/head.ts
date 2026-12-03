@@ -165,7 +165,7 @@ function emitMask(m: MeshBuilder, mask: Mask): void {
   for (let k = 0; k < N; k++) m.idx.push(top, last + ((k + 1) % N), last + k);
 }
 
-const WHITE: RGB = [0.5, 0.475, 0.44];
+const WHITE: RGB = [0.34, 0.32, 0.295];
 const LASH = 0x17100d;
 
 function eyes(m: MeshBuilder, mask: Mask, look: HumanLook, skin: Col): void {
@@ -216,7 +216,7 @@ function eyes(m: MeshBuilder, mask: Mask, look: HumanLook, skin: Col): void {
     }
     patch(m, pupil.map(([x, y]) => at(x, y, 0.0016)), n, 0x060404, 0.7, B.head);
     const gx = -0.02 - (0.4 * H) / A;
-    patch(m, [at(gx, 0.5, 0.0022), at(gx + (0.26 * H) / A, 0.56, 0.0022), at(gx + (0.08 * H) / A, 0.24, 0.0022)], n, [1.9, 1.8, 1.65], 1, B.head);
+    patch(m, [at(gx, 0.5, 0.0022), at(gx + (0.26 * H) / A, 0.56, 0.0022), at(gx + (0.08 * H) / A, 0.24, 0.0022)], n, [1.3, 1.24, 1.14], 1, B.head);
     // the upper lid: a fold of skin over the top of the eye, a dark line of lash under it
     const drop = f.lid;
     const lidCol = mul(skin, 0.8, 0.76, 0.76);
