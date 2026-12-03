@@ -154,7 +154,9 @@ window.MEDIA_ADAPTER = {
     const up = g.cam.update.bind(g.cam), ph = g.physics, cast = ph.sphereCast.bind(ph);
     g.cam.update = (dt, p) => {
       A.applyHold(false);
-      if (A._hold && A._hold.clip === false) { ph.sphereCast = () => 1e6; try { up(dt, p); } finally { ph.sphereCast = cast; } }
+      // (free for the cast's own length, not for a million metres: the rig's shoulder and crane rules
+      // read a cast's answer as room to move into, and the lens left the map)
+      if (A._hold && A._hold.clip === false) { ph.sphereCast = (o, d, r, len) => len; try { up(dt, p); } finally { ph.sphereCast = cast; } }
       else up(dt, p);
     };
     // the game's own timers of 100 ms or more on the fixed clock
