@@ -147,8 +147,32 @@ four cascades redrawn every frame and a prepass, 4,810 draws and 27 ms.
 Hence the tiers above: shadow maps that are not redrawn, and one pass
 over the scene.
 
-Not yet on the base: god rays, wrap lighting on leaves and cloth, the
-river's real shadow (it reads the probe), the old far-shadow softening.
+Not yet on the base: wrap lighting on leaves and cloth, the river's
+real shadow (it reads the probe), the old far-shadow softening.
+
+### Look passes on the base so far
+
+Each is one commit, shot at the golden lenses against its style-A
+target. The old renderer is untouched except where a pass is geometry.
+
+| Pass | What is now true | Where |
+|---|---|---|
+| Tone | Cooler sun on paint, less haze, more contrast | `base/light.ts` |
+| Rock, ground | Jointed blocks, stones, clods, rutted roads | `base/mat.ts` |
+| Buildings | Clapboard, batten, shingle, seamed tin, trim | `props/town.ts` |
+| Sky | Two decks of crisp cloud, lit on the sun side | `base/air.ts` |
+| Water | Jade to teal, crests, boils; writes depth | `base/ports.ts` |
+| Surfaces | Painted facets are blotched and toothed | `base/mat.ts` |
+| Shafts | Sun shafts cut by buttes and rooflines | `base/gfx.ts` |
+
+Buildings are geometry, so they show on both renderers; the rest is
+base only. The water writing depth fixed occlusion blackening the
+river (it was shading the hidden bed).
+
+Still short of the targets, in order of size: timber (trestle,
+scaffolds and decks are flat boxes with no planks), ground cover in
+town, building backs, lamps' pools on the street, sunward frames
+(washed), and people and plants (their own lanes).
 
 ## Targets
 
