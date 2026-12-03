@@ -12,8 +12,8 @@ the loop's state.
 | 2 Declare | Done: the ten lines below |
 | 3 References | Codex targets in `docs/look/target/`, style A |
 | 4 Cameras | The 19 golden lenses in `tools/media/shots.js` |
-| 5 Stage 0 | Game runs on the base behind `?base`; Jake's go pending |
-| 6 Blind critic | Not started |
+| 5 Stage 0 | Jake said go: the base is the default, `?old` the way back |
+| 6 Blind critic | Round 1 running: `docs/look/critic/r1/` |
 | 7 Phone fit | Not started |
 | 8 Proof | Not started |
 
@@ -147,8 +147,10 @@ four cascades redrawn every frame and a prepass, 4,810 draws and 27 ms.
 Hence the tiers above: shadow maps that are not redrawn, and one pass
 over the scene.
 
-Not yet on the base: wrap lighting on leaves and cloth, the river's
-real shadow (it reads the probe), the old far-shadow softening.
+Not yet on the base: the river's real shadow (it reads the probe) and
+the old far-shadow softening. Still to delete: the old renderer
+(`src/render` GLSL, the old post chain, the hooks), once the plants
+lane has landed its before and after shots on it.
 
 ### Look passes on the base so far
 
