@@ -17,8 +17,8 @@ export const LONG_DROP = { x: 258, z: 187, top: 250.42, bottom: 22.6 };
 const DEEP_LAMP = 20;
 
 const IRON: Col = 0x2f2c2a;
-const PLANK: Col = 0x7a573c;
-const TIMBER: Col = 0x54372a;
+const PLANK: Col = 0x58392f;
+const TIMBER: Col = 0x3c2421;
 
 type Frame = ReturnType<typeof trackFrame>;
 

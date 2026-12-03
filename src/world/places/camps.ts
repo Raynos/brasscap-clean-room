@@ -1089,8 +1089,8 @@ const PATCHES: Col[] = [0x6a2a22, 0x6a5a3a, 0x24262c, 0x7a6a52];
 const BONE: Col = 0xd8ccb0;
 
 /** A palisade log: warm brown bark (a cold grey wall with chalk-white points read as plastic) and an axe-cut point in raw wood. */
-const PALE_BARK: Col = 0x553624;
-const PALE_CUT: Col = 0xb38a58;
+const PALE_BARK: Col = 0x3d241b;
+const PALE_CUT: Col = 0x815b41;
 
 /** Instanced pieces: palisade logs and the sharpened stakes in front of them. */
 function registerCampKinds(d: Dresser): void {

@@ -19,9 +19,9 @@ interface Frame {
 }
 
 const IRON: Col = 0x2f2c2a;
-const PLANK: Col = 0x7a573c;
-const TIMBER: Col = 0x54372a;
-const TIMBER_LT: Col = 0x6a4a34;
+const PLANK: Col = 0x58392f;
+const TIMBER: Col = 0x3c2421;
+const TIMBER_LT: Col = 0x4c3129;
 const STONE: Col = 0x8e6f5c;
 const STONE_DK: Col = 0x6e5446;
 const ROPE: Col = 0x9a8460;
