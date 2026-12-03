@@ -194,16 +194,20 @@ class Viewmodel {
     const by = Math.abs(Math.sin(this.bob)) * 0.014 * mv;
     const breathe = Math.sin(this.bob * 0.4) * 0.0025;
     const down = 1 - this.drawT;
-    // reload: drop out of sight, a shuffle of the hands, back up
+    // reload: the muzzle tips up and the gun cants in where the eye can see the work, the hand
+    // feeds it round by round (a dip and a twist for each), and it comes back down on the target
     let rl = 0;
     let rlRoll = 0;
+    let rlDip = 0;
     if (this.reloadT >= 0) {
       this.reloadT += dt;
       const u = this.reloadT / this.reloadDur;
       if (u >= 1) this.reloadT = -1;
       else {
-        rl = Math.min(1, u * 6) * Math.min(1, (1 - u) * 5);
+        const a = Math.min(1, u * 6) * Math.min(1, (1 - u) * 5);
+        rl = a * a * (3 - 2 * a);
         rlRoll = Math.sin(u * Math.PI * 5) * 0.12 * rl;
+        rlDip = Math.abs(Math.sin(u * Math.PI * 5)) * rl;
       }
     }
     let lever = 0;
@@ -226,14 +230,14 @@ class Viewmodel {
       let x = THREE.MathUtils.lerp(hx, isLeft ? -0.24 : def.ads.x, k);
       let y = THREE.MathUtils.lerp(hipY, isLeft ? -0.36 - halfH * 0.5 : def.ads.y, k);
       let z = THREE.MathUtils.lerp(def.hip.z, isLeft ? -0.3 : def.ads.z, k);
-      x += bx * side + this.swayX * 0.5;
-      y += by + breathe - down * 0.4 - rl * 0.3 - sprint * 0.06 + this.swayY * 0.5;
+      x += bx * side + this.swayX * 0.5 - rl * hx * 0.3;
+      y += by + breathe - down * 0.4 - rl * 0.07 - rlDip * 0.022 - sprint * 0.06 + this.swayY * 0.5;
       z += kick * 0.05 + lever * 0.03;
       g.position.set(x, y, z);
       g.rotation.set(
-        THREE.MathUtils.lerp(def.hip.rx, 0, k) + kick * 0.26 - down * 0.9 - rl * 0.8 + this.swayY - lever * 0.22,
+        THREE.MathUtils.lerp(def.hip.rx, 0, k) + kick * 0.26 - down * 0.9 + rl * 0.5 - rlDip * 0.07 + this.swayY - lever * 0.22,
         THREE.MathUtils.lerp(def.hip.ry * side, 0, k) + this.swayX * side * 0 + this.swayX + sprint * 0.5 * side,
-        THREE.MathUtils.lerp(def.hip.rz * side, 0, k) + rlRoll + sprint * 0.3 * side + lever * 0.25,
+        THREE.MathUtils.lerp(def.hip.rz * side, 0, k) + rlRoll + rl * 0.55 * side + sprint * 0.3 * side + lever * 0.25,
       );
     };
     place(this.right, 1, this.kick[0]!, false);
