@@ -144,6 +144,7 @@ export function terrainNode(): THREE.Material {
   const att = attribute('att', 'vec4');
   const vAo = varying(att.x);
   const vMat = varying(floor(att.z.mul(255).add(0.5))).setInterpolation('flat');
+  const vEarth = varying(max(float(1).sub(abs(att.z.mul(255).sub(1))), 0));
   // The ground's rounded normal (terrain.ts): what tells ground from wall, and what loose sand is
   // lit by. Asked of the facet, each triangle of a slope answered for itself, and a bank of scree
   // came out a harlequin of sand and rock, lit and unlit.
@@ -290,12 +291,13 @@ export function terrainNode(): THREE.Material {
     const trod = fall(0.37, 0.43, D(wp.xz.div(4.1).add(0.53)).b).mul(w).mul(fall(25, 70, length(wp.sub(cameraPosition))));
     alb.mulAssign(float(1).sub(trod.mul(0.3)));
     // authored materials: 1 packed earth, 2 mine rock, 3 worked rock, 4 silver-bearing rock
-    If(vMat.greaterThan(0.5).and(vMat.lessThan(1.5)), () => {
-      // (less of it up a bank: there the rock's own facets come through the packed earth's edge in a
-      // sawtooth, and at full strength each tooth was a dark triangle on the rail embankment)
-      alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness.mul(smoothstep(0.7, 0.95, up).mul(0.7).add(0.3))));
-    })
-      .ElseIf(vMat.greaterThan(1.5).and(vMat.lessThan(2.5)), () => {
+    // Packed earth is laid by how much of it each corner of a triangle has, and its edge is ragged
+    // by the grain of the ground. Given whole to one triangle and not to the next, a yard of it
+    // ended in a zigzag of saw teeth two metres long.
+    // (less of it up a bank: there the rock's own facets come through the packed earth's edge)
+    const earthK = smoothstep(0.32, 0.68, vEarth.add(nGrain.sub(0.5).mul(0.5)).add(N(wp.xz.div(9).add(0.17)).g.sub(0.5).mul(0.5)));
+    alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), earthK.mul(flatness.mul(smoothstep(0.7, 0.95, up).mul(0.7).add(0.3)))));
+    If(vMat.greaterThan(1.5).and(vMat.lessThan(2.5)), () => {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
         // on Mission Butte lay as charcoal slabs across the courtyard)
         const under = max(float(1).sub(smoothstep(0.3, 0.7, skyVis)), float(1).sub(flatness).mul(0.92)); // a shaft's walls stay dark
