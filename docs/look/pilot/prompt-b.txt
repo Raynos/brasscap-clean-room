@@ -1,0 +1,17 @@
+The attached image golden.png is a screenshot of a stylised third-person Western action game running in a browser. The place is a railroad town on a red-rock mesa above a deep canyon, at the end of a long sunset.
+
+Use your image generation tool to create a "shipped PS5 remaster" paint-over of this exact frame and save it as mockup.png in the current directory, in the same aspect ratio and orientation.
+
+Keep exactly: the camera position and lens, the composition, every building, landmark, prop and character in the same place and pose, the low sun direction and the long shadows, and the palette (hot gold sunlight, red-orange rock with pale strata bands, violet-purple shade, brass and lamp-yellow accents). Add no new gameplay elements, no new text, no logo and no HUD beyond what the frame already shows.
+
+Raise only the rendering quality:
+- light: soft ambient occlusion in every joint and under every object, warm bounce light from the sunlit ground, a dark contact line where things meet the ground, windows and lamps that glow as real light sources with a room visible behind the glass
+- air: dust hanging in the low sun, depth haze that sorts the frame into planes, a sunset sky with layered clouds lit gold from below
+- ground: packed dirt and sand with wagon ruts, hoof prints, pebbles and drifted edges; dry grass tufts, sagebrush and cactus thinning toward the paths; no bare flat colour
+- rock: eroded layered sandstone with ledges, cracks and talus at the foot of every cliff
+- buildings: plank siding, trim, shingles, tin and adobe that show their material and their wear; every prop sits in the ground
+- people and animals: believable proportions, a sculpted face and hands, layered clothing and gear
+
+Art style: hand-painted stylised AAA, like a modern stylised open-world action game on a console. Forms are sculpted with chiselled planes and clean silhouettes; materials are painted with real surface detail (wood grain, weathered paint, rusted tin, layered sandstone). Stay stylised; do not make it photorealistic.
+
+After saving, reply with one line stating the file path and its size in pixels. If you have no image generation tool available, say so plainly and do not draw the image with code.

@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brasscap style pilots</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* Layout: one row per golden frame, three columns (now, style A, style B); the pictures are the page. */
+:root {
+  color-scheme: dark;
+  --ground: #17131a;      /* canyon shade */
+  --panel: #221c26;
+  --line: #3a3140;
+  --ink: #efe6da;
+  --dim: #a99c96;
+  --brass: #e2a544;       /* the game's lamp accent */
+  --pick: #7fd1b9;        /* recommendation marker */
+  --display: "Zilla Slab", Rockwell, Georgia, serif;
+  --body: "IBM Plex Sans", "Helvetica Neue", Arial, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--ground); color: var(--ink); font-family: var(--body); font-size: 16px; line-height: 1.5; }
+main { max-width: 1560px; margin: 0 auto; padding: 28px 20px 64px; display: flex; flex-direction: column; gap: 36px; }
+h1 { font-family: var(--display); font-weight: 700; font-size: 34px; line-height: 1.1; margin: 0 0 10px; text-wrap: balance; }
+h2 { font-family: var(--display); font-weight: 700; font-size: 22px; margin: 0; text-wrap: balance; }
+p { margin: 0; max-width: 68ch; }
+.lede { color: var(--dim); }
+.ask { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 16px 18px; display: flex; flex-direction: column; gap: 8px; }
+.card h3 { font-family: var(--display); font-size: 19px; margin: 0; }
+.card.rec { border-color: var(--pick); }
+.tag { font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: var(--brass); }
+.rec .tag { color: var(--pick); }
+.card ul { margin: 0; padding-left: 18px; color: var(--dim); }
+.frame { display: flex; flex-direction: column; gap: 12px; }
+.frame > p { color: var(--dim); }
+.row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.row.tall { max-width: 1100px; }
+figure { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+figure img { width: 100%; height: auto; display: block; border-radius: 4px; border: 1px solid var(--line); }
+figure a:focus-visible { outline: 2px solid var(--brass); outline-offset: 3px; }
+figcaption { font-size: 13px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--dim); }
+figcaption.a, figcaption.b { color: var(--brass); }
+.settled { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px 24px; padding: 0; margin: 0; list-style: none; }
+.settled li { border-top: 1px solid var(--line); padding-top: 8px; color: var(--dim); }
+.settled b { color: var(--ink); font-weight: 600; display: block; }
+@media (max-width: 760px) {
+  h1 { font-size: 27px; }
+  .row, .row.tall { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Brasscap Mesa: pick the remaster's style</h1>
+    <p class="lede">Four golden frames from the game as it is, each painted over by codex in two styles. The camera, layout, sun and palette are held; only the rendering changes. These are direction, not a promise: an image model paints detail a phone cannot draw at 60 fps.</p>
+  </header>
+
+  <section class="ask">
+    <div class="card rec">
+      <span class="tag">Style A · my pick</span>
+      <h3>Faceted, but rich</h3>
+      <p>Flat planes and strong low-poly shapes stay. Edges get bevels, every surface gets small secondary shapes and grain, and light does the rest.</p>
+      <ul>
+        <li>Matches the zone spec: "low-poly and faceted".</li>
+        <li>People with chiselled planes are buildable in code; see the sheriff.</li>
+        <li>Cheapest on a phone: form and light, little texture.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="tag">Style B</span>
+      <h3>Painted stylised</h3>
+      <p>Sculpted forms with painted material detail: wood grain, rusted tin, cracked and eroded sandstone, cloth folds, a soft realistic face.</p>
+      <ul>
+        <li>The bigger jump from today, closest to a console open-world game.</li>
+        <li>Faces, cloth and rock at this level are the hardest things to make in code; expect codex-painted textures as the fallback.</li>
+        <li>Heavier: more triangles and texture memory.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <span class="tag">Or a mix</span>
+      <h3>Hybrid</h3>
+      <p>Rock, terrain and people from A; buildings, props and ground from B. Tell me which parts of which you want and I will write the look doc from that.</p>
+    </div>
+  </section>
+
+  <section class="frame">
+    <h2>Main Street</h2>
+    <p>The hub at eye height. Both add ruts and hoof prints, plank and shingle, scrub at the edges, a real sunset sky. B weathers every board; A keeps cleaner colour blocks.</p>
+    <div class="row">
+      <figure><a href="main-street-now.jpg"><img src="main-street-now.jpg" alt="Main Street as the game renders it today"></a><figcaption>Now</figcaption></figure>
+      <figure><a href="main-street-a.jpg"><img src="main-street-a.jpg" alt="Main Street, style A"></a><figcaption class="a">A · faceted, rich</figcaption></figure>
+      <figure><a href="main-street-b.jpg"><img src="main-street-b.jpg" alt="Main Street, style B"></a><figcaption class="b">B · painted</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="frame">
+    <h2>The Lazy K</h2>
+    <p>The clearest split. In A the near cliff is still made of facets, with ledges and talus added. In B it is eroded, cracked rock.</p>
+    <div class="row">
+      <figure><a href="lazy-k-now.jpg"><img src="lazy-k-now.jpg" alt="The Lazy K ranch as the game renders it today"></a><figcaption>Now</figcaption></figure>
+      <figure><a href="lazy-k-a.jpg"><img src="lazy-k-a.jpg" alt="The Lazy K, style A"></a><figcaption class="a">A · faceted, rich</figcaption></figure>
+      <figure><a href="lazy-k-b.jpg"><img src="lazy-k-b.jpg" alt="The Lazy K, style B"></a><figcaption class="b">B · painted</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="frame">
+    <h2>A Tin Hand stockade</h2>
+    <p>The canyon floor. Today it is one flat pink plane; both targets give it a wagon track, scrub, rocks and a wall that steps back in ledges.</p>
+    <div class="row">
+      <figure><a href="camp-now.jpg"><img src="camp-now.jpg" alt="A Tin Hand stockade as the game renders it today"></a><figcaption>Now</figcaption></figure>
+      <figure><a href="camp-a.jpg"><img src="camp-a.jpg" alt="The stockade, style A"></a><figcaption class="a">A · faceted, rich</figcaption></figure>
+      <figure><a href="camp-b.jpg"><img src="camp-b.jpg" alt="The stockade, style B"></a><figcaption class="b">B · painted</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="frame">
+    <h2>Sheriff Ada Larkin, talking</h2>
+    <p>The review's worst frame: slab face, brick hands. A is a chiselled low-poly person; B is a painted, near-realistic one.</p>
+    <div class="row tall">
+      <figure><a href="talk-now.jpg"><img src="talk-now.jpg" alt="The sheriff's talk close-up as the game renders it today"></a><figcaption>Now</figcaption></figure>
+      <figure><a href="talk-a.jpg"><img src="talk-a.jpg" alt="The sheriff, style A"></a><figcaption class="a">A · faceted, rich</figcaption></figure>
+      <figure><a href="talk-b.jpg"><img src="talk-b.jpg" alt="The sheriff, style B"></a><figcaption class="b">B · painted</figcaption></figure>
+    </div>
+  </section>
+
+  <section class="frame">
+    <h2>Already settled</h2>
+    <ul class="settled">
+      <li><b>Renderer</b>Spike Main Street on three's newer renderer, measure, then decide.</li>
+      <li><b>Assets</b>Made in code first; a codex-painted texture only as a listed fallback.</li>
+      <li><b>Time of day</b>The one long sunset and the dust storm stay.</li>
+      <li><b>World</b>Reshape terrain and dressing inside the existing layout.</li>
+      <li><b>Phone</b>Measured in a phone-sized desktop viewport for now.</li>
+      <li><b>Check-ins</b>This pick, the renderer spike, the final before and after.</li>
+    </ul>
+  </section>
+</main>
+</body>
+</html>
