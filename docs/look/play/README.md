@@ -159,8 +159,8 @@ nothing the desktop did not; its hit flash (29) is at 295 and 300.
 |---|---|---|---|
 | 25 | Walkers cross between the drifter and his talk | Logic | Fixed, a3732ce |
 | 26 | A porch post hides Fitch's face in his talk | Logic | Fixed, 2f61bc5 |
-| 27 | The camera enters a boulder heap in a fight | Logic | Open |
-| 28 | A timber stack at the mine head has no collider | Logic | Open |
+| 27 | The camera goes into a juniper's crown | Logic | Fixed, 4639a8a |
+| 28 | The mine head's timber stack has no collider | Logic | Fixed, 8bcaa18 |
 | 29 | A blow turns the whole drifter white for a frame | Look | Fixed |
 
 - 25: walkers now give way to the drifter and the speaker as one
@@ -168,12 +168,24 @@ nothing the desktop did not; its hit flash (29) is at 295 and 300.
 - 26: the talk's lens tries either shoulder, wider and tighter, until
   nothing drawn stands across the face; colliders alone missed the
   post, which has none.
-- 27: heaps of rock under 0.95 m have no collider so the drifter is
-  not snagged on them, and the arm only meets colliders. Left: the fix
-  is a collider the camera meets and the body does not.
-- 28: `solids.sh` also lists a 0.8 m timber stack at the Consolidated
-  No. 1 mine head and some rock litter east of the drover camp. Left
-  for the art lane, whose props they are.
+- 27: it was not rock. A probe walked the drifter over the coyote
+  ground for 90 s with the camera swinging and cast from his head to
+  the lens through what is drawn: 16 of 17 hits were juniper crowns,
+  none rock (rocks under 0.95 m sit below the arm). A juniper or a
+  mesquite now carries a box over its crown in a new collision group,
+  LENS, that only the camera's arm meets (`GROUPS_LENS`,
+  `Dresser.lens`): the drifter and a bullet go through the leaves. The
+  arm stops at the crown but never nearer than 1.3 m behind him, and a
+  sweep that starts inside a crown (he stands in it) passes it. Over
+  14 trees, 1343 samples each, the crown hid him from the lens 283
+  times before and 168 after; the lens on his body 37 both times. A
+  stricter rule took the lens out of the leaves almost entirely but put
+  it in his head 82 times, so the 1.3 m floor stays.
+- 28: the timber stack at the Consolidated No. 1 mine head, the two
+  ore carts, the barrel and the crate in its yard now stop the
+  drifter, at every open shaft head (`src/world/places/workings.ts`).
+  The rock litter east of the drover camp keeps no collider: by 27's
+  rule it needs none, as the arm passes over it (0 rock hits).
 - 29: seen at frames 135, 149 and 170 of the first long run. A blow
   now lights the struck body from its edge inward: white-hot at the
   silhouette, a faint lift across the middle, so the body keeps its
