@@ -54,9 +54,9 @@ happened. That is fixed in the script; the fight is round 2's.
 |---|---|---|---|
 | 14 | A black frame after New game is pressed | Look | Fixed, 0e184ea |
 | 15 | Footstep dust is pale coins in the shade | Look | Fixed, 223f12b |
-| 16 | The face in a talk close-up is dark | Look | Fixed, base |
+| 16 | The face in a talk close-up is dark | Look | Fixed, 5c81364 |
 | 17 | Only the nearest twelve lamps light anything | Look | Fixed, 6793558 |
-| 18 | "Talk to" sits across the drifter's back | Look | Fixed |
+| 18 | "Talk to" sits across the drifter's back | Look | Fixed, da0bc99 |
 | 19 | The camera goes inside the well roof post | Logic | Logic lane |
 | 20 | Speech bubbles run under the HUD's button column | Look | Open, small |
 
@@ -92,9 +92,9 @@ is taken, and the drifter fights the coyotes at their camp (two down,
 
 | # | Bug | Kind | State |
 |---|---|---|---|
-| 21 | A white bar across the frame after a lunge | Look | Fixed |
+| 21 | A white bar across the frame after a lunge | Look | Fixed, da0bc99 |
 | 22 | The camera goes into the camp's tents in the fight | Logic | Logic lane |
-| 23 | Pale streaks cross the sky away from the sun | Look | Open |
+| 23 | Pale streaks cross the sky away from the sun | Look | Fixed, 24d79dd |
 
 21 was the blade's trail: after a lunge its tail lies where the
 drifter stood, which is where the camera now is, and a blade-wide
@@ -105,7 +105,7 @@ Round 3 on desktop (133 frames) added one more:
 
 | # | Bug | Kind | State |
 |---|---|---|---|
-| 24 | A blow's flash is a flat cream disc over the coyote | Look | Fixed |
+| 24 | A blow's flash is a flat disc over the coyote | Look | Fixed, 84e7c1d |
 
 A glow is now a hot core that falls away, the blade's trail is an edge
 of light at the tip instead of a cream sheet, and every particle thins
