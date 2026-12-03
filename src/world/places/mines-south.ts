@@ -1121,11 +1121,11 @@ const COLD = 0xb0c6f0;
  */
 const LODE: [number, V3][] = [
   [0, [0.04, 0.06, 0.18]],
-  [0.5, [0.17, 0.28, 0.82]],
+  [0.5, [0.25, 0.33, 0.74]],
   // (the prop tint takes these to 0.78: blue passes 1 under the shoulder and green at the point,
   // so the glow comes up the column from blue to ice and its red stays in the dark)
-  [0.82, [0.32, 0.56, 1.6]],
-  [1, [0.95, 1.55, 2.3]],
+  [0.82, [0.6, 0.8, 1.55]],
+  [1, [1.7, 2.1, 2.5]],
 ];
 function lode(t: number, k = 1): V3 {
   let i = 1;
