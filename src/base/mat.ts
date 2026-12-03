@@ -14,7 +14,7 @@ import { hand } from '../render/lit';
 import { RIVER_Y } from '../world/layout';
 import { strataTexture } from '../world/terrain';
 import { N, air, dial, fall, srgb } from './air';
-import { detailTexture } from './detail';
+import { cloudTexture, detailTexture } from './detail';
 import { skyVis } from './light';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
@@ -30,6 +30,22 @@ const windPos = (amount: any) =>
     const amt = amount.mul(hgt).mul(hgt).mul(0.5);
     return p.add(vec3(gust.add(flutter).mul(amt).mul(0.8), 0, gust.mul(0.6).add(flutter).mul(amt).mul(-0.5)));
   })();
+
+/** Set by the frame's tier before any material is made: false on the phone, where a facet stays one flat colour. */
+export const surface = { rich: true };
+
+/**
+ * No painted thing is one flat colour. Within a facet the paint is a little
+ * blotched (sun, dust, the hand that mixed it) and has a fine tooth. The field
+ * is fixed to the model, not the world, so it rides along on anything that moves.
+ */
+const mottle = (amount: number) => {
+  const c = cloudTexture();
+  const p = positionGeometry;
+  const blotch = texture(c, vec2(p.x.add(p.z.mul(0.37)), p.y.add(p.z.mul(0.61))).div(2.3)).r;
+  const tooth = texture(c, vec2(p.z.add(p.x.mul(0.43)), p.y.sub(p.x.mul(0.29))).div(0.47)).b;
+  return float(1).add(blotch.sub(0.55).mul(0.3 * amount)).add(tooth.sub(0.5).mul(0.2 * amount));
+};
 
 const handSun = uniform(1).onRenderUpdate(() => hand.sun.value);
 const handKey = uniform(hand.key.value);
@@ -52,7 +68,8 @@ export function litNode(opts: any = {}): THREE.Material {
   const vc = vertexColor();
   let alb: any = vc.rgb.mul(u.uTint);
   if (opts.map) alb = alb.mul(pow(texture(opts.map, uv()).rgb, vec3(2.2)));
-  m.colorNode = vec4(min(alb, vec3(1)), 1);
+  const k = opts.rim ? 0.55 : 1.4;
+  m.colorNode = surface.rich && k > 0 && !opts.transparent ? vec4(min(alb, vec3(1)).mul(mottle(k)), 1) : vec4(min(alb, vec3(1)), 1);
   const gloss = clamp(vc.a.add(u.uGloss), 0, 1);
   m.roughnessNode = float(1).sub(gloss.mul(0.72));
   m.metalnessNode = float(0);

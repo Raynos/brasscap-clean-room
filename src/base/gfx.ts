@@ -26,7 +26,7 @@ import { litBase } from '../render/lit';
 import { terrainBase } from '../world/terrain';
 import { air, dial, fogAmount, skyBackground, syncAir } from './air';
 import { Lamps, MesaAmbient, makeSun, syncProbe, type ShadowTier } from './light';
-import { litNode, terrainNode } from './mat';
+import { litNode, surface, terrainNode } from './mat';
 import { REPLACED, frame, installPorts, particleTwin, unported } from './ports';
 
 const q = new URLSearchParams(location.search);
@@ -273,6 +273,7 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   installPorts(renderer);
+  surface.rich = pickTier().name !== 'phone';
   litBase.make = litNode;
   terrainBase.make = terrainNode;
   gfxBase.make = () => new BaseGfx(renderer);
