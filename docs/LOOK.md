@@ -330,6 +330,25 @@ Left from round 4, on purpose: the Lazy K yard has no long shadows
 (it lies in the mesa's shade at this hour); the church at Perdition
 is pale against a pale bed of the cliff behind it.
 
+The far plain, after round 4. Past 5 km the plain now blends into
+the sky's own horizon colour, so no line shows where ground ends, and
+the far mesas stand a little taller over it.
+
+On the phone the plain was a grid of short dashes from the rim to the
+haze. The cause was its normal. The plain is one flat sheet, shaded
+by facet, and a facet's normal comes from the screen's own slopes.
+At 30 km those slopes lose their precision on the phone tier and the
+normal broke into blocks. The low sun then lit each block differently.
+The plain now states a level normal of its own. Checked by turning
+each light off in turn: pools off, dashes stay; sun off, dashes go.
+
+Three smaller things were fixed on the way, none of them the cause:
+the ground's fine tones and the cloud shadows fade out before they
+are finer than a pixel, and lamp pools are not read outside the zone.
+
+A talk's face fill drops to a third when the sun is already on the
+face (found by the HUD lane: Fitch went near white in low sun).
+
 ## The manual's 92 techniques, on this room
 
 State on 2026-12-02. Done: built and checked. Part: some of it is in.
