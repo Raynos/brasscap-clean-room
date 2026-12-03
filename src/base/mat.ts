@@ -293,11 +293,11 @@ export function terrainNode(): THREE.Material {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
         // on Mission Butte lay as charcoal slabs across the courtyard)
         const under = max(float(1).sub(smoothstep(0.3, 0.7, skyVis)), float(1).sub(flatness).mul(0.92)); // a shaft's walls stay dark
-        alb.assign(mix(alb, mix(rock.mul(vec3(0.42, 0.4, 0.42)), srgb(72, 60, 61).mul(nGrain.mul(0.3).add(0.8)), flatness), under));
+        alb.assign(mix(alb, mix(rock.mul(vec3(0.42, 0.4, 0.42)), srgb(94, 78, 74).mul(nGrain.mul(0.3).add(0.8)), flatness), under));
       })
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
         const mrock = mix(rock, vec3(dot(rock, vec3(0.3, 0.5, 0.2))), 0.5).mul(vec3(0.6, 0.54, 0.52));
-        alb.assign(mix(mrock, srgb(80, 67, 68).mul(nGrain.mul(0.35).add(0.75)), flatness));
+        alb.assign(mix(mrock, srgb(104, 87, 82).mul(nGrain.mul(0.35).add(0.75)), flatness));
       })
       .ElseIf(vMat.greaterThan(3.5).and(vMat.lessThan(4.5)), () => {
         // Silver runs in a few long seams with a pocket here and there, in the parts of the rock that

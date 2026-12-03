@@ -1120,11 +1120,13 @@ const COLD = 0xb0c6f0;
  * as plaster.)
  */
 const LODE: [number, V3][] = [
-  [0, [0.04, 0.06, 0.18]],
-  [0.5, [0.25, 0.33, 0.74]],
+  [0, [0.04, 0.05, 0.12]],
+  // (greyer and darker up the shaft: at 0.25, 0.33, 0.74 a wall of them was one sheet of blue,
+  // 81,103,212 in the frame where the painting's stand at 66,55,101)
+  [0.5, [0.17, 0.18, 0.36]],
   // (the prop tint takes these to 0.78: blue passes 1 under the shoulder and green at the point,
   // so the glow comes up the column from blue to ice and its red stays in the dark)
-  [0.82, [0.6, 0.8, 1.55]],
+  [0.82, [0.5, 0.6, 1.1]],
   [1, [1.7, 2.1, 2.5]],
 ];
 function lode(t: number, k = 1): V3 {
@@ -1156,7 +1158,7 @@ export function shard(m: MeshBuilder, x: number, y: number, z: number, r: number
   const SH = [0.22, 0.88, 1.05, 1.22];
   // where each ring sits on the way from root to point, and how much of the lamps it throws back
   const AT = [0, 0.5, 0.82, 1];
-  const GL = [0.2, 0.55, 0.65, 0.5];
+  const GL = [0.1, 0.22, 0.28, 0.3]; // (duller: at 0.55 and up every face threw back all the lamps at once and the stand was one sheet of light)
   const OFF = [0, 0, 0.45, 1];
   // no two columns quite the same blue: some lean to violet, some to ice
   const hue = q(7);
@@ -1992,7 +1994,7 @@ function motherLode(d: Dresser): void {
     for (const [x, z, r, k] of bosses) {
       const by = (bowlY(c, x, z) || FY + 3) - FY;
       // each knuckle lights the rock it stands in: without it the lode was blue paint in a dark room
-      d.lamps.push({ pos: new THREE.Vector3(x + (CX - x) * 0.12, FY + by + r * 0.9, z + (CZ - z) * 0.12), color: 0x6f9cff, radius: 9 + r * 2, flicker: 0.02 });
+      d.lamps.push({ pos: new THREE.Vector3(x + (CX - x) * 0.12, FY + by + r * 0.9, z + (CZ - z) * 0.12), color: 0xa2b6f0, radius: 8 + r * 2, flicker: 0.02 });
       // a knuckle: fat stubs of it crowding out of one root, like a fist coming through the wall
       m.push().translate(x, by - r * 0.25, z);
       shard(m, 0, 0, 0, r * 0.62, r * 1.15, k * 13, { sides: 6, lx: 0.1, lz: 0.05, glint: 2 });
@@ -2146,7 +2148,7 @@ function motherLode(d: Dresser): void {
 
   // ---- light: the Heart's own cold glow, hung high, and a second under the vault
   d.lamps.push({ pos: new THREE.Vector3(CX, FY + TIP - 1.5, CZ), color: COLD, radius: 50, flicker: 0.02 });
-  d.lamps.push({ pos: new THREE.Vector3(386, FY + 26, 429), color: 0x7f9ae6, radius: 50, flicker: 0.02 });
+  d.lamps.push({ pos: new THREE.Vector3(386, FY + 26, 429), color: 0xa9aed0, radius: 40, flicker: 0.02 });
   d.lamps.push({ pos: new THREE.Vector3(380.5, FY + 1.6, 424.5), color: 0x7fd4ff, radius: 14, flicker: 0.03 });
 
   // ---- and against all that cold, Tinplate Crowe's works

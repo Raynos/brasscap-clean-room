@@ -1473,7 +1473,7 @@ function pumpHouse(d: Dresser): void {
     }
     for (const x of [-HL, -1.8, 0, 1.8, HL]) {
       m.push().translate(x, 0, 0).rotate(Math.PI / 2, 0, 0);
-      m.cyl(0, x === -1.8 ? -0.3 : -0.34, x === -1.8 ? 1.95 : 0.34, 0, x === 0 ? 0.26 : 0.1, x === 0 ? 0.26 : 0.1, 8, x === 0 ? BRASS : STEEL, 0.6);
+      m.cyl(0, x === -1.8 ? -0.3 : -0.34, x === -1.8 ? 1.95 : 0.34, 0, x === 0 ? 0.26 : 0.1, x === 0 ? 0.26 : 0.1, 8, x === 0 ? BRASS : STEEL, x === 0 ? 0.6 : 0.12);
       m.pop();
     }
     // the parallel motion over the cylinder
@@ -1534,7 +1534,7 @@ function pumpHouse(d: Dresser): void {
       // the beam's long pin comes out over the wheel at 1.8 m west of centre
       const bx = BX - 1.8 * Math.cos(TILT);
       const by = BY - 1.8 * Math.sin(TILT);
-      m.rod(pin, [bx, by, WZ - 0.3], 0.07, 0.07, 6, [0.34, 0.35, 0.38], 0.55); // oiled steel (pale and polished it was the brightest thing in the cave)
+      m.rod(pin, [bx, by, WZ - 0.3], 0.07, 0.07, 6, [0.1, 0.105, 0.12], 0.12); // oiled steel, dull (pale or polished, a rod took the lamp along its whole length and was the brightest thing in the cave)
       m.blob(pin[0], pin[1], pin[2], 0.13, 0.13, 0.13, 6, 3, BRASS, 0.6);
     }
 
