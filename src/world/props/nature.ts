@@ -651,39 +651,33 @@ function lump(m: MeshBuilder, rng: Rng, x: number, y: number, z: number, rx: num
 }
 
 /**
- * A bush: two or three faceted domes of unequal height grown into each other,
- * so the top is broken and no two sides match, on a few woody stems. `r`, `h`
- * the size of the biggest dome; `spread` how far the others stand off; `lift`
- * raises it on its stems (a broom); `twigs` are dry shoots above the crown.
+ * A bush: a dark faceted heart all but hidden under small pale leaves that
+ * stand out of it every way, so the outline is a burr and never a stone's,
+ * on a few woody stems. `r`, `h` its half width and height; `lift` raises it
+ * on its stems (a broom); `up` turns the leaves from outward to upright.
  */
-function scrub(m: MeshBuilder, rng: Rng, o: { r: number; h: number; n: number; spread: number; lift: number; col: Col; dark: Col; tip: Col; twigs?: number; stems?: number }): void {
-  const a0 = rng.range(0, 6.3);
-  const tops: V3[] = [];
-  for (let i = 0; i < o.n; i++) {
-    const a = a0 + i * 2.3 + rng.range(-0.4, 0.4);
-    const d = i === 0 ? 0 : o.spread * rng.range(0.8, 1.2);
-    const k = i === 0 ? 1 : rng.range(0.55, 0.8);
-    const x = Math.cos(a) * d;
-    const z = Math.sin(a) * d;
-    const hh = o.h * (i === 0 ? 1 : rng.range(0.6, 0.92));
-    lump(m, rng, x, o.lift, z, o.r * k, hh, o.r * k * rng.range(0.85, 1.1), shade(o.col, rng.range(0.92, 1.06)), o.dark, i === 1 ? mixCol(o.col, o.tip, 0.5) : o.tip, i === 0 ? 5 : 4);
-    tops.push([x, o.lift + hh, z]);
-  }
-  // sprays of new growth break the outline: short, leaning out of the dome they grow on
-  for (let i = 0; i < (o.twigs ?? 0); i++) {
-    const t = tops[i % tops.length]!;
-    const a = a0 + i * 1.9 + rng.range(-0.3, 0.3);
-    const out = o.r * rng.range(0.35, 0.75);
-    const bx = t[0] + Math.cos(a) * out;
-    const bz = t[2] + Math.sin(a) * out;
-    const by = t[1] - o.h * rng.range(0.3, 0.55);
-    const len = o.h * rng.range(0.35, 0.6);
-    shard(m, [bx, by, bz], [bx + Math.cos(a) * len * 0.45, by + len, bz + Math.sin(a) * len * 0.45], 0.05, o.col, o.tip);
+function scrub(m: MeshBuilder, rng: Rng, o: { r: number; h: number; lift: number; leaves: number; len: number; up: number; col: Col; dark: Col; tip: Col; stems?: number }): void {
+  lump(m, rng, 0, o.lift, 0, o.r * 0.9, o.h * 0.92, o.r * 0.9, mixCol(o.dark, o.col, 0.7), shade(o.dark, 0.85), o.col, 5);
+  let a = rng.range(0, 6.3);
+  for (let i = 0; i < o.leaves; i++) {
+    a += 2.4 + rng.range(-0.25, 0.25);
+    // from the skirt to the crown, more of them high where they show
+    const el = 0.05 + Math.pow((i + 0.5) / o.leaves, 0.8) * 1.4;
+    const c = Math.cos(el);
+    const sn = Math.sin(el);
+    const k = rng.range(0.62, 0.86);
+    const bx = Math.cos(a) * c * o.r * k;
+    const bz = Math.sin(a) * c * o.r * k;
+    const by = o.lift + o.h * (0.1 + 0.66 * sn) * rng.range(0.9, 1.05);
+    const len = o.len * rng.range(0.75, 1.3);
+    const out = c * (1 - o.up) + 0.15;
+    const tip = i % 4 === 0 ? mixCol(o.col, o.tip, 0.4) : o.tip;
+    shard(m, [bx, by, bz], [bx + Math.cos(a) * out * len, by + (sn * (1 - o.up) + o.up + 0.25) * len, bz + Math.sin(a) * out * len], len * rng.range(0.4, 0.55), mixCol(o.dark, o.col, 0.8), tip);
   }
   // the woody stems that show under the skirt
   for (let i = 0; i < (o.stems ?? 2); i++) {
-    const sa = a0 + i * 2.2;
-    shard(m, [rng.range(-0.04, 0.04), -0.05, rng.range(-0.04, 0.04)], [Math.cos(sa) * o.r * 0.5, o.lift + 0.1, Math.sin(sa) * o.r * 0.5], 0.035, shade(BARK, 0.8), BARK);
+    const sa = a + i * 2.2;
+    shard(m, [rng.range(-0.04, 0.04), -0.05, rng.range(-0.04, 0.04)], [Math.cos(sa) * o.r * 0.45, o.lift + 0.1, Math.sin(sa) * o.r * 0.45], 0.035, shade(BARK, 0.8), BARK);
   }
 }
 
@@ -1136,9 +1130,9 @@ export function registerNature(d: Dresser): void {
   d.kind('reeds', (m) => reeds(m, rng), 'leaf', false, 130);
   // ---- scrub: the dome, the broom, the mat. Sage by default; the tint makes rabbitbrush, greasewood, blackbrush
   // (no shadow of their own: a bush is too small for the map, and each kind in a cell would be drawn again by it)
-  d.kind('sage_a', (m) => scrub(m, rng, { r: 0.46, h: 0.56, n: 3, spread: 0.36, lift: 0.02, col: SAGE, dark: SAGE_D, tip: SAGE_L, twigs: 5 }), 'leaf', false, SCRUB);
-  d.kind('sage_b', (m) => scrub(m, rng, { r: 0.34, h: 0.6, n: 2, spread: 0.26, lift: 0.16, col: SAGE, dark: SAGE_D, tip: 0xc4c08e, twigs: 7, stems: 3 }), 'leaf', false, SCRUB);
-  d.kind('sage_c', (m) => scrub(m, rng, { r: 0.5, h: 0.3, n: 2, spread: 0.5, lift: 0, col: SAGE, dark: SAGE_D, tip: SAGE_L, twigs: 4, stems: 1 }), 'leaf', false, SCRUB);
+  d.kind('sage_a', (m) => scrub(m, rng, { r: 0.46, h: 0.56, lift: 0.04, leaves: 24, len: 0.17, up: 0.25, col: SAGE, dark: SAGE_D, tip: SAGE_L }), 'leaf', false, SCRUB);
+  d.kind('sage_b', (m) => scrub(m, rng, { r: 0.34, h: 0.62, lift: 0.16, leaves: 22, len: 0.2, up: 0.7, col: SAGE, dark: SAGE_D, tip: 0xc4c08e, stems: 3 }), 'leaf', false, SCRUB);
+  d.kind('sage_c', (m) => scrub(m, rng, { r: 0.52, h: 0.3, lift: 0, leaves: 20, len: 0.14, up: 0.35, col: SAGE, dark: SAGE_D, tip: SAGE_L, stems: 1 }), 'leaf', false, SCRUB);
   d.kind('yucca', (m) => yucca(m, rng), 'leaf', true, 200);
   d.kind('agave', (m) => agave(m, rng), 'leaf', false, 130, 100);
   d.kind('ocotillo', (m) => ocotillo(m, rng), 'leaf', true, 220);
