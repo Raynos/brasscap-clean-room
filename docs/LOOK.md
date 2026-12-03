@@ -358,11 +358,11 @@ causes, each found by measuring and not by guessing.
 | Seen | Cause | Fix |
 |---|---|---|
 | Dark triangles on walls | A grazed wall lit by facet | Lit by rounded normal |
-| White band in saw teeth | Blocks picked per triangle | Picked by rounded normal |
+| White band in saw teeth | Blocks picked per triangle | By rounded normal |
 | Zigzag sand edge | Packed earth per triangle | Smooth weight, ragged edge |
 | Rain streaks on banks | Slanted noise projection | Laid on the map |
-| Pale smears on walls | Grey sand on small ledges | Sand takes the rock's colour |
-| No shadows in half shade | Bounce fill on level ground | A third of it on ground |
+| Pale smears on walls | Grey sand on small ledges | Sand takes rock's colour |
+| No shadows in half shade | Bounce fill on level ground | A third of it there |
 | Magenta, dark shade | Contrast bent per channel | Hue kept in dark tones |
 | Cave roof crushed | Cave ambient had no direction | It has one |
 | White cliff at Perdition | Cream bed at street height | Bed lowered 8 m |
