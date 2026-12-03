@@ -621,7 +621,9 @@ export function poncho(m: MeshBuilder, body: Body, look: HumanLook, col: Col, tr
 /** A work apron: a bib on a neck strap, tied at the back, to the knee. In boiler plate it is riveted. */
 export function apron(m: MeshBuilder, body: Body, look: HumanLook, col: Col, tin: number): void {
   const gl = look.coatGloss ?? 0;
-  const off = tin >= 1 ? 0.036 : 0.012;
+  const off = tin >= 1 ? 0.03 : 0.012;
+  // over a breastplate the apron is a skirt of plate hung from its lower edge
+  const over = tin >= 1;
   const plate = gl > 0.5;
   const rowAt = (y: number, w: number, k: number, sk: Skin | ((s: number) => Skin)): CV[] => {
     const out: CV[] = [];
@@ -638,11 +640,12 @@ export function apron(m: MeshBuilder, body: Body, look: HumanLook, col: Col, tin
     return out.reverse();
   };
   const legSk = (t: number): Skin => [B.hips, t > 0 ? B.coatL : B.coatR, 0.55];
-  const rows: CV[][] = [rowAt(1.43, 0.085 * body.sw, 1.06, B.chest), rowAt(1.3, 0.11 * body.sw, 1, B.chest), rowAt(1.1, 0.15 * body.hw, 0.96, [B.hips, B.spine, 0.6]), rowAt(1.0, 0.165 * body.hw, 1, B.hips), rowAt(0.82, 0.18 * body.hw, 0.94, legSk), rowAt(0.6, 0.19 * body.hw, 0.86, legSk)];
+  const bib: CV[][] = over ? [rowAt(1.13, 0.14 * body.hw, 1.06, [B.hips, B.spine, 0.7])] : [rowAt(1.43, 0.085 * body.sw, 1.06, B.chest), rowAt(1.3, 0.11 * body.sw, 1, B.chest)];
+  const rows: CV[][] = [...bib, rowAt(1.1, 0.15 * body.hw, 0.96, [B.hips, B.spine, 0.6]), rowAt(1.0, 0.165 * body.hw, 1, B.hips), rowAt(0.82, 0.18 * body.hw, 0.94, legSk), rowAt(0.6, 0.19 * body.hw, 0.86, legSk)];
   sheet(m, rows, { thick: plate ? 0.008 : 0.006, rim: { left: true, right: true, top: true, bottom: true }, rimCol: mul(col, 0.7), lining: mul(col, 0.5), axis: (p) => [p[0] * 0.9, p[1], p[2] - 0.2] });
   // neck strap and waist tie
   const strapCol = plate ? mul(col, 0.6) : mul(col, 0.8);
-  for (const s of [1, -1]) {
+  for (const s of over ? [] : [1, -1]) {
     const a: V3 = [s * 0.08 * body.sw, 1.43, rows[0]![0]!.p[2]];
     const b: V3 = [s * 0.07, 1.545, 0.02];
     const c: V3 = [s * 0.05, 1.555, -0.06];
@@ -669,7 +672,7 @@ export function apron(m: MeshBuilder, body: Body, look: HumanLook, col: Col, tin
       patch(m, [l, c, add(c, [0, -0.008, 0.001]), add(l, [0, -0.008, 0])], [0, 0, 1], mul(col, 0.55), gl, sk);
       patch(m, [c, r, add(r, [0, -0.008, 0]), add(c, [0, -0.008, 0.001])], [0, 0, 1], mul(col, 0.55), gl, sk);
     }
-    for (let i = -1; i <= 1; i++) stud(m, z(1.385, i * 0.06 * body.sw), [0, 0, 1], 0.009, 0.007, riv, 0.95, B.chest, 5);
+    if (!over) for (let i = -1; i <= 1; i++) stud(m, z(1.385, i * 0.06 * body.sw), [0, 0, 1], 0.009, 0.007, riv, 0.95, B.chest, 5);
   } else {
     // a pocket across the front
     const p0 = rows[3]![1]!.p;

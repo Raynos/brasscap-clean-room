@@ -8,6 +8,7 @@ import { faceFor, type Face } from './face';
 import { buildArm, buildBoot, buildHand, buildLeg, buildTorso, makeBody } from './figure';
 import { apron, bandana, belt, coatCuff, dress, duster as dusterCoat, frock, gunbelt, poncho, shirtFront, star, vest } from './garb';
 import { buildHat, buildHood } from './hats';
+import { bracer, buildHelm, cuirass, greave, pauldron, tassets } from './tin';
 import { buildHead } from './head';
 import { Rig } from './rig';
 import { flesh } from './sculpt';
@@ -198,6 +199,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
 
   // ---------------------------------------------------------------- torso
   const body = makeBody(look, seed);
+  const tinRng = new Rng(seed * 4099 + 71);
   buildTorso(m, body, look, skin);
   // a gun belt worn over a duster stands in for the trouser belt
   if (!(duster && guns) && coat !== 'dress' && coat !== 'poncho') belt(m, body);
@@ -208,7 +210,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   // the head is a little larger than life so a face reads across a street; hats and helms grow with it
   const headK = HEAD_SCALE * ((look.height ?? 1) < 0.8 ? 1.2 : 1); // a child's head is big for the body
   m.push().translate(0, HEAD_PIVOT, 0).scale(headK).translate(0, -HEAD_PIVOT, 0);
-  if (helm) buildHelm(m, look, rng, tinCol);
+  if (helm) buildHelm(m, look, tinRng, tinCol);
   else if (look.hat === 'hood') buildHood(m, look);
   else {
     buildHead(m, look, faceFor(look, seed), { hatted: (look.hat ?? 'none') !== 'none' });
@@ -231,27 +233,15 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     buildArm(m, body, look, side, skin, sleeveCol, sleeveFat, plated ? { col: tinCol } : null);
     const hc: Col = plated ? shade(tinCol, 1.1) : (look.gloves ?? skin);
     if (plated) {
-      m.blob(x + side * 0.012, 1.49, 0, 0.09, 0.062, 0.09, 6, 2, shade(tinCol, 1.08), 0.9, arm);
+      if (tin < 2) pauldron(m, body, side, 0.9, tinCol, tinRng);
     } else if (sleeved) {
       coatCuff(m, body, side, look.coatTrim ?? shade(coatCol, 0.72), sleeveFat);
     }
     buildHand(m, body, side, hc, plated ? 0.85 : look.gloves !== undefined ? 0.08 : 0, look.gloves !== undefined && !plated && !sleeved);
     if (tin >= 2) {
       const ps = look.pauldrons ?? 1;
-      if (!look.pauldronSide || look.pauldronSide === (side > 0 ? 'L' : 'R')) {
-        // a hammered dome with a rolled lip
-        m.blob(x + side * 0.015 * ps, 1.485 + 0.012 * (ps - 1), 0, 0.095 * ps, 0.07 * ps, 0.1 * ps, 6, 2, tinCol, 0.85, arm);
-        m.taper(x + side * 0.055 * ps, 1.43, 0, 0.05 * ps, 0.045, 0.19 * ps, 1, 0.82, shade(tinCol, 0.7), 0.8, arm, -side * 0.03 * ps);
-      }
-      m.loft(
-        [
-          { p: [x, 1.13, 0], rx: 0.06, rz: 0.062, col: shade(tinCol, 0.9), gloss: 0.8, skin: fore },
-          { p: [x, 0.97, 0], rx: 0.052, rz: 0.054, col: tinCol, gloss: 0.8, skin: fore },
-        ],
-        6,
-        false,
-        false,
-      );
+      if (!look.pauldronSide || look.pauldronSide === (side > 0 ? 'L' : 'R')) pauldron(m, body, side, ps, tinCol, tinRng);
+      if (!plated) bracer(m, body, side, tinCol, tinRng);
     }
   }
 
@@ -291,17 +281,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
         true,
       );
     }
-    if (tin >= 2) {
-      m.loft(
-        [
-          { p: [x, 0.47, 0.012], rx: 0.07, rz: 0.074, col: tinCol, gloss: 0.8, skin: shin },
-          { p: [x, 0.2, 0.012], rx: 0.064, rz: 0.068, col: shade(tinCol, 0.85), gloss: 0.8, skin: shin },
-        ],
-        6,
-        false,
-        false,
-      );
-    }
+    if (tin >= 2) greave(m, body, side, tinCol, tinRng);
   }
 
   // ---------------------------------------------------------------- coats
@@ -314,29 +294,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   else if (coat === 'dress') dress(m, body, look, look.coatCol ?? shirt, look.coatTrim ?? shade(look.coatCol ?? shirt, 0.75));
 
   // ---------------------------------------------------------------- tin plate
-  if (tin >= 1) {
-    const dent = () => 1 + (rng.next() - 0.5) * 0.07;
-    m.loft(
-      [
-        { p: [0, 1.085, 0.004], rx: 0.185 * sw * dent(), rz: 0.138 * dp * dent(), col: shade(tinCol, 0.78), gloss: 0.75, skin: [B.spine, B.chest, 0.3] },
-        { p: [0, 1.22, 0.008], rx: 0.2 * sw * dent(), rz: 0.152 * dp * dent(), col: tinCol, gloss: 0.85, skin: [B.spine, B.chest, 0.6] },
-        { p: [0, 1.38, 0.014], rx: 0.228 * sw * dent(), rz: 0.162 * dp * dent(), col: shade(tinCol, 1.06), gloss: 0.9, skin: B.chest },
-        { p: [0, 1.5, 0.004], rx: 0.2 * sw * dent(), rz: 0.134 * dp * dent(), col: shade(tinCol, 0.9), gloss: 0.8, skin: B.chest },
-      ],
-      8,
-      false,
-      true,
-      0.5,
-    );
-    // straps and rivets
-    for (const sx of [-1, 1]) {
-      m.box(sx * 0.12 * sw, 1.512, 0, 0.035, 0.016, 0.25 * dp, shade(LEATHER, 0.6), 0, B.chest);
-      m.box(sx * 0.15 * sw, 1.42, 0.14 * dp, 0.02, 0.02, 0.02, shade(tinCol, 1.25), 0.9, B.chest);
-      m.box(sx * 0.13 * sw, 1.16, 0.142 * dp, 0.02, 0.02, 0.02, shade(tinCol, 1.25), 0.9, B.spine);
-    }
-    // the hand: a brand hammered into the plate
-    m.box(0, 1.34, 0.168 * dp, 0.07, 0.085, 0.012, shade(tinCol, 0.55), 0.6, B.chest);
-  }
+  if (tin >= 1) cuirass(m, body, tinCol, tinRng);
 
   // ---------------------------------------------------------------- kit
   if (guns) gunbelt(m, body, look, guns, duster ? 0.03 : coat === 'cavalry' ? 0.03 : coat === 'vest' ? 0.004 : 0);
@@ -390,14 +348,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     m.pop();
   }
   if (look.star) star(m, body, coat === 'none' ? 0.002 : coat === 'vest' ? 0.016 : 0.028);
-  if (look.tassets) {
-    // plates hung from the belt: one over each thigh, one on each hip
-    for (const s of [1, -1]) {
-      const thigh = s > 0 ? B.thighL : B.thighR;
-      m.taper(s * 0.1 * hw, 0.86, 0.105 * dp, 0.15 * hw, 0.24, 0.022, 1.1, 1, tinCol, 0.85, [B.hips, thigh, 0.75]);
-      m.taper(s * 0.2 * hw, 0.88, 0, 0.022, 0.2, 0.17 * dp, 1, 1.1, shade(tinCol, 0.82), 0.8, [B.hips, thigh, 0.6]);
-    }
-  }
+  if (look.tassets) tassets(m, body, tinCol, tinRng);
   if (look.sash !== undefined) {
     const sc = look.sash;
     m.loft(
@@ -614,117 +565,6 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     guns,
   };
   return { root, mesh, rig, material, sockets, look, parts };
-}
-
-/** A tin helm: a riveted pot with one dark slit, and whatever its rank adds. */
-function buildHelm(m: MeshBuilder, look: HumanLook, rng: Rng, tinCol: Col): void {
-  const style = look.helm ?? 'bucket';
-  m.skin = B.head;
-  const dent = () => 1 + (rng.next() - 0.5) * 0.05;
-  const kelly = style === 'kelly';
-  // radius of the pot at the eye slit, and the height of its crown
-  const er = kelly ? 0.137 : 0.129;
-  const top = kelly ? 1.915 : 1.885;
-  if (kelly) {
-    m.loft(
-      [
-        { p: [0, 1.545, 0], rx: 0.132 * dent(), rz: 0.137 * dent(), col: shade(tinCol, 0.78), gloss: 0.75 },
-        { p: [0, 1.7, 0], rx: 0.137 * dent(), rz: 0.142 * dent(), col: tinCol, gloss: 0.85 },
-        { p: [0, 1.81, 0], rx: 0.138 * dent(), rz: 0.143 * dent(), col: shade(tinCol, 1.05), gloss: 0.85 },
-        { p: [0, 1.915, 0], rx: 0.134 * dent(), rz: 0.139 * dent(), col: shade(tinCol, 0.88), gloss: 0.8 },
-      ],
-      8,
-      true,
-      true,
-      0.5,
-    );
-    // a riveted browband over the slit
-    m.loft(
-      [
-        { p: [0, 1.762, 0], rx: 0.147, rz: 0.152, col: shade(tinCol, 0.62), gloss: 0.7 },
-        { p: [0, 1.806, 0], rx: 0.146, rz: 0.151, col: shade(tinCol, 0.72), gloss: 0.7 },
-      ],
-      8,
-      false,
-      false,
-      0.5,
-    );
-  } else {
-    m.loft(
-      [
-        { p: [0, 1.555, 0], rx: 0.123 * dent(), rz: 0.128 * dent(), col: shade(tinCol, 0.8), gloss: 0.75 },
-        { p: [0, 1.66, 0], rx: 0.128 * dent(), rz: 0.134 * dent(), col: tinCol, gloss: 0.85 },
-        { p: [0, 1.78, 0], rx: 0.127 * dent(), rz: 0.132 * dent(), col: shade(tinCol, 1.05), gloss: 0.85 },
-        { p: [0, 1.87, 0], rx: 0.118 * dent(), rz: 0.123 * dent(), col: shade(tinCol, 0.92), gloss: 0.8 },
-        { p: [0, 1.885, 0], rx: 0.07, rz: 0.075, col: shade(tinCol, 0.85), gloss: 0.8 },
-      ],
-      8,
-      true,
-      true,
-      0.5,
-    );
-  }
-  wrapBand(m, 1.722, 1.752, er, er * 1.045, 0, [32, 67.5, 112.5, 148], 0x050404, 0.1); // eye slit
-  m.box(0, 1.68, er + 0.001, 0.022, 0.13, 0.016, shade(tinCol, 0.7), 0.7); // nose bar
-  for (const sx of [-1, 1]) {
-    m.box(sx * 0.1, 1.79, er * 0.66, 0.016, 0.016, 0.016, shade(tinCol, 1.2), 0.9);
-    m.box(sx * 0.1, 1.61, er * 0.66, 0.016, 0.016, 0.016, shade(tinCol, 1.2), 0.9);
-  }
-  const plume = look.plume ?? 0x8a2f28;
-  if (style === 'visor') {
-    // a peak like a railroad man's cap, and his hatband
-    m.taper(0, 1.776, 0.185, 0.21, 0.014, 0.13, 0.72, 1, shade(tinCol, 0.6), 0.7);
-    if (look.hatBand !== undefined) {
-      m.loft(
-        [
-          { p: [0, 1.79, 0], rx: 0.131, rz: 0.136, col: look.hatBand },
-          { p: [0, 1.83, 0], rx: 0.127, rz: 0.132, col: look.hatBand },
-        ],
-        8,
-        false,
-        false,
-        0.5,
-      );
-    }
-  } else if (style === 'crown') {
-    // a ring of points hammered up from the rim
-    for (let i = 0; i < 6; i++) {
-      const a = ((i + 0.5) / 6) * TAU;
-      const c = Math.cos(a);
-      const s = Math.sin(a);
-      m.poly(
-        [
-          [c * 0.12 - s * 0.034, 1.862, s * 0.125 + c * 0.034],
-          [c * 0.12 + s * 0.034, 1.862, s * 0.125 - c * 0.034],
-          [c * 0.142, 1.965, s * 0.148],
-        ],
-        shade(tinCol, 1.12),
-        0.9,
-        B.head,
-        true,
-      );
-    }
-  } else if (style === 'beak') {
-    // a crow's bill hammered out of the face plate
-    m.rod([0, 1.705, 0.105], [0, 1.6, 0.33], 0.075, 0.004, 4, shade(tinCol, 0.55), 0.8);
-  }
-  if (style === 'crest' || style === 'beak' || (look.plume !== undefined && style !== 'visor')) {
-    // a comb of horsehair, front to back, with a tail down the neck
-    m.push().rotate(Math.PI / 2, 0, 0);
-    m.loft(
-      [
-        { p: [0, -0.25, -(top - 0.16)], rx: 0.012, rz: 0.05, col: shade(plume, 0.7) },
-        { p: [0, -0.14, -(top + 0.03)], rx: 0.032, rz: 0.09, col: plume },
-        { p: [0, 0.0, -(top + 0.06)], rx: 0.03, rz: 0.075, col: plume },
-        { p: [0, 0.105, -(top - 0.01)], rx: 0.014, rz: 0.02, col: shade(plume, 0.8) },
-      ],
-      4,
-      true,
-      true,
-      0.5,
-    );
-    m.pop();
-  }
 }
 
 /**
