@@ -103,4 +103,321 @@ export function pickAt(x: number, y: number, z: number, salt = 0): number {
   return hash1(Math.round((x * 12.9898 + y * 78.233 + z * 37.719 + salt * 4.1414) * 1000));
 }
 
+// ------------------------------------------------------------------ timber
+
+const add = (a: V3, b: V3, k = 1): V3 => [a[0] + b[0] * k, a[1] + b[1] * k, a[2] + b[2] * k];
+const cross = (a: V3, b: V3): V3 => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (a: V3): V3 => {
+  const l = Math.hypot(a[0], a[1], a[2]) || 1;
+  return [a[0] / l, a[1] / l, a[2] / l];
+};
+const hsh = (seed: number, k: number): number => hash1(Math.round(seed * 131.7 + k * 977.3 + 17));
+
+/** Fresh-sawn end grain of a timber of this colour: paler, a little yellow. */
+export const endGrain = (col: Col): [number, number, number] => mixCol(shade(col, 1.12), 0xc9a878, 0.34);
+
+export interface PlankOpts {
+  /** Board width (the run is divided into whole boards near this). */
+  bw?: number;
+  /** The gap between boards. */
+  gap?: number;
+  /** Thickness: how far the dark behind the gaps sits back, and the depth of ends and edges when those are drawn. */
+  th?: number;
+  /** Boards run this much (metres) past either end of v, each differently: sawn by eye. */
+  uneven?: number;
+  /** End grain drawn at the start (1) and the end (2) of the boards, or both (3). */
+  ends?: number;
+  /** The outer edges of the first and last board drawn too. */
+  edges?: boolean;
+  /** No dark sheet behind the gaps (something else is behind them). */
+  open?: boolean;
+  /** A dark underside (decks seen from below). */
+  under?: boolean;
+  /** Tone at the start and end of each board's length (weather, trodden dust). */
+  k0?: number;
+  k1?: number;
+  gloss?: number;
+}
+
+/**
+ * Boards laid side by side over the rectangle o, o+u, o+u+v, o+v: across u,
+ * running along v, facing u x v. Each board is two triangles of its own tone
+ * (most near `col`, the odd one new and pale or old and dark), with the dark
+ * of the gap between it and the next; one more quad is the dark behind.
+ */
+export function planks(m: MeshBuilder, o: V3, u: V3, v: V3, col: Col, seed = 1, opts: PlankOpts = {}): void {
+  const ul = Math.hypot(u[0], u[1], u[2]);
+  const vl = Math.hypot(v[0], v[1], v[2]);
+  if (ul < 1e-4 || vl < 1e-4) return;
+  const n = Math.max(1, Math.round(ul / (opts.bw ?? 0.2)));
+  const N = norm(cross(u, v));
+  const th = opts.th ?? 0.03;
+  const gap = Math.min(0.4, (opts.gap ?? 0.016) / (ul / n)) / n;
+  const gl = opts.gloss ?? 0;
+  const k0 = opts.k0 ?? 0.94;
+  const k1 = opts.k1 ?? 1.04;
+  const un = (opts.uneven ?? 0) / vl;
+  const P = (t: number, w: number, lift = 0): V3 => [o[0] + u[0] * t + v[0] * w + N[0] * lift, o[1] + u[1] * t + v[1] * w + N[1] * lift, o[2] + u[2] * t + v[2] * w + N[2] * lift];
+  if (!opts.open) {
+    const dk = shade(col, 0.26);
+    quad(m, P(0, 0, -Math.min(th, 0.02)), P(1, 0, -Math.min(th, 0.02)), P(1, 1, -Math.min(th, 0.02)), P(0, 1, -Math.min(th, 0.02)), dk, dk, dk, dk, gl);
+  }
+  if (opts.under) {
+    const dk = shade(col, 0.42);
+    quad(m, P(0, 0, -th), P(0, 1, -th), P(1, 1, -th), P(1, 0, -th), dk, dk, shade(dk, 0.8), shade(dk, 0.8), gl);
+  }
+  const ends = opts.ends ?? 0;
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n + gap / 2;
+    const t1 = (i + 1) / n - gap / 2;
+    const r = hsh(seed, i);
+    const r2 = hsh(seed, i + 0.37);
+    const c = r > 0.92 ? mixCol(col, 0xc2ae8e, 0.42) : r < 0.07 ? shade(col, 0.7) : shade(col, 0.86 + 0.28 * r2);
+    const w0 = un ? -un * hsh(seed, i + 0.61) : 0;
+    const w1 = un ? 1 + un * hsh(seed, i + 0.83) : 1;
+    const a = P(t0, w0);
+    const b = P(t1, w0);
+    const cc = P(t1, w1);
+    const d = P(t0, w1);
+    const ca = shade(c, k0);
+    const cb = shade(c, k1);
+    quad(m, a, b, cc, d, ca, ca, cb, cb, gl);
+    if (ends) {
+      const eg = shade(endGrain(c), 0.86);
+      if (ends & 1) quad(m, P(t0, w0, -th), P(t1, w0, -th), b, a, shade(eg, 0.7), shade(eg, 0.7), eg, eg, gl);
+      if (ends & 2) quad(m, d, cc, P(t1, w1, -th), P(t0, w1, -th), eg, eg, shade(eg, 0.7), shade(eg, 0.7), gl);
+    }
+    if (opts.edges) {
+      const sd = shade(c, 0.78);
+      if (i === 0) quad(m, P(t0, w0, -th), a, d, P(t0, w1, -th), sd, sd, sd, sd, gl);
+      if (i === n - 1) quad(m, b, P(t1, w0, -th), P(t1, w1, -th), cc, sd, sd, sd, sd, gl);
+    }
+  }
+}
+
+export interface BaulkOpts {
+  seed?: number;
+  /** End grain at a (1), at b (2), both (3, the default), neither (0). */
+  caps?: number;
+  /** A worn, paler arris: the four edges chamfered (big members seen close). */
+  arris?: boolean;
+  /** Which way the timber's h runs (default up; for an upright, +z). */
+  up?: V3;
+  /** Tone at a and at b (a post stained dark at its foot, bleached at its head). */
+  k0?: number;
+  k1?: number;
+  gloss?: number;
+}
+
+/** The section frame of a member from a to b: its axis d, its width's direction s and its depth's direction t. */
+function frameOf(a: V3, b: V3, up?: V3): { d: V3; s: V3; t: V3; len: number } {
+  const dd: V3 = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const len = Math.hypot(dd[0], dd[1], dd[2]);
+  const d = norm(dd);
+  let h: V3 = up ?? [0, 1, 0];
+  if (Math.abs(d[0] * h[0] + d[1] * h[1] + d[2] * h[2]) > 0.96) h = Math.abs(d[1]) > 0.9 ? [0, 0, 1] : [0, 1, 0];
+  const s = norm(cross(d, h));
+  const t = cross(s, d);
+  return { d, s, t, len };
+}
+
+/**
+ * A sawn timber from a to b, `w` wide and `h` deep: four faces each with its
+ * own tone (the top takes the sky, the underside sits in its own shade),
+ * shaded along its length, pale end grain on the cut ends. Twelve triangles,
+ * as a box is; with `arris` the edges are worn pale (twenty-eight).
+ */
+export function baulk(m: MeshBuilder, a: V3, b: V3, w: number, h: number, col: Col, o: BaulkOpts = {}): void {
+  const { s, t, len } = frameOf(a, b, o.up);
+  if (len < 1e-4) return;
+  const seed = o.seed ?? Math.round((a[0] + b[1]) * 7.3 + (a[2] + b[0]) * 3.1 + len * 11);
+  const j = 0.92 + 0.16 * hsh(seed, 1);
+  const k0 = (o.k0 ?? 0.96) * j;
+  const k1 = (o.k1 ?? 1.04) * j;
+  const gl = o.gloss ?? 0;
+  const caps = o.caps ?? 3;
+  const hw = w / 2;
+  const hh = h / 2;
+  const at = (p: V3, x: number, y: number): V3 => [p[0] + s[0] * x + t[0] * y, p[1] + s[1] * x + t[1] * y, p[2] + s[2] * x + t[2] * y];
+  // a face's tone from how much sky it sees
+  const tone = (n: V3, k: number): number => 0.88 + 0.2 * Math.max(0, n[1]) - 0.26 * Math.max(0, -n[1]) + 0.07 * (hsh(seed, k) - 0.5);
+  const face = (x0: number, y0: number, x1: number, y1: number, n: V3, k: number, c: Col = col) => {
+    const tn = tone(n, k);
+    const c0 = shade(c, k0 * tn);
+    const c1 = shade(c, k1 * tn);
+    quad(m, at(a, x0, y0), at(a, x1, y1), at(b, x1, y1), at(b, x0, y0), c0, c0, c1, c1, gl);
+  };
+  const ns: V3 = [-s[0], -s[1], -s[2]];
+  const nt: V3 = [-t[0], -t[1], -t[2]];
+  if (!o.arris) {
+    face(-hw, hh, hw, hh, t, 2);
+    face(hw, hh, hw, -hh, s, 3);
+    face(hw, -hh, -hw, -hh, nt, 4);
+    face(-hw, -hh, -hw, hh, ns, 5);
+    const eg = endGrain(col);
+    if (caps & 1) quad(m, at(a, -hw, -hh), at(a, hw, -hh), at(a, hw, hh), at(a, -hw, hh), shade(eg, k0 * 0.8), shade(eg, k0 * 0.8), shade(eg, k0), shade(eg, k0), gl);
+    if (caps & 2) quad(m, at(b, -hw, -hh), at(b, -hw, hh), at(b, hw, hh), at(b, hw, -hh), shade(eg, k1 * 0.8), shade(eg, k1), shade(eg, k1), shade(eg, k1 * 0.8), gl);
+    return;
+  }
+  const c = Math.min(w, h) * 0.16;
+  const worn = mixCol(shade(col, 1.18), 0xc8ac84, 0.3);
+  const d2 = (p: V3, q: V3): V3 => norm([p[0] + q[0], p[1] + q[1], p[2] + q[2]]);
+  face(-hw + c, hh, hw - c, hh, t, 2);
+  face(hw - c, hh, hw, hh - c, d2(s, t), 6, worn);
+  face(hw, hh - c, hw, -hh + c, s, 3);
+  face(hw, -hh + c, hw - c, -hh, d2(s, nt), 7, worn);
+  face(hw - c, -hh, -hw + c, -hh, nt, 4);
+  face(-hw + c, -hh, -hw, -hh + c, d2(ns, nt), 8, worn);
+  face(-hw, -hh + c, -hw, hh - c, ns, 5);
+  face(-hw, hh - c, -hw + c, hh, d2(ns, t), 9, worn);
+  const eg = endGrain(col);
+  const ring: [number, number][] = [
+    [-hw + c, -hh],
+    [hw - c, -hh],
+    [hw, -hh + c],
+    [hw, hh - c],
+    [hw - c, hh],
+    [-hw + c, hh],
+    [-hw, hh - c],
+    [-hw, -hh + c],
+  ];
+  for (const [end, bit, k] of [
+    [a, 1, k0],
+    [b, 2, k1],
+  ] as const) {
+    if (!(caps & bit)) continue;
+    const ids = ring.map(([x, y]) => {
+      const p = at(end, x, y);
+      return m.vert(p[0], p[1], p[2], shade(eg, k * (0.84 + (0.16 * (y + hh)) / h)), gl);
+    });
+    for (let i = 1; i < 7; i++) {
+      if (bit === 1) m.tri(ids[0]!, ids[i]!, ids[i + 1]!);
+      else m.tri(ids[0]!, ids[i + 1]!, ids[i]!);
+    }
+  }
+}
+
+/**
+ * An iron plate bolted flat on a face: centred on c, facing n, `w` along u and
+ * `h` across it, with up to four bolt heads that catch the light.
+ */
+export function plate(m: MeshBuilder, c: V3, n: V3, u: V3, w: number, h: number, bolts = 4, col: Col = IRON_DARK): void {
+  const N = norm(n);
+  const U = norm(u);
+  const V = cross(N, U);
+  const P = (x: number, y: number, lift: number): V3 => [c[0] + U[0] * x + V[0] * y + N[0] * lift, c[1] + U[1] * x + V[1] * y + N[1] * lift, c[2] + U[2] * x + V[2] * y + N[2] * lift];
+  const rust = mixCol(col, IRON_RUST, 0.45);
+  quad(m, P(-w / 2, -h / 2, 0.014), P(w / 2, -h / 2, 0.014), P(w / 2, h / 2, 0.014), P(-w / 2, h / 2, 0.014), rust, col, col, rust, 0.35);
+  if (!bolts) return;
+  const b = Math.min(w, h) * 0.13;
+  const hi = mixCol(col, 0x8a8480, 0.55);
+  const spots: [number, number][] = bolts === 1 ? [[0, 0]] : bolts === 2 ? [[-w * 0.3, 0], [w * 0.3, 0]] : [[-w * 0.3, -h * 0.3], [w * 0.3, -h * 0.3], [w * 0.3, h * 0.3], [-w * 0.3, h * 0.3]];
+  for (const [x, y] of spots) quad(m, P(x - b, y - b, 0.03), P(x + b, y - b, 0.03), P(x + b, y + b, 0.03), P(x - b, y + b, 0.03), col, hi, hi, hi, 0.5);
+}
+
+/** An iron strap round a timber from a to b (section w by h) at `at` along it (0..1), `band` wide. */
+export function strap(m: MeshBuilder, a: V3, b: V3, w: number, h: number, at: number, band = 0.07, col: Col = IRON_DARK, up?: V3): void {
+  const { d, s, t } = frameOf(a, b, up);
+  const hw = w / 2 + 0.012;
+  const hh = h / 2 + 0.012;
+  const c: V3 = [a[0] + (b[0] - a[0]) * at, a[1] + (b[1] - a[1]) * at, a[2] + (b[2] - a[2]) * at];
+  const P = (x: number, y: number, z: number): V3 => [c[0] + s[0] * x + t[0] * y + d[0] * z, c[1] + s[1] * x + t[1] * y + d[1] * z, c[2] + s[2] * x + t[2] * y + d[2] * z];
+  const z0 = -band / 2;
+  const z1 = band / 2;
+  const rust = mixCol(col, IRON_RUST, 0.4);
+  const ring: [number, number][] = [
+    [-hw, hh],
+    [hw, hh],
+    [hw, -hh],
+    [-hw, -hh],
+  ];
+  for (let i = 0; i < 4; i++) {
+    const p = ring[i]!;
+    const q = ring[(i + 1) % 4]!;
+    quad(m, P(p[0], p[1], z0), P(q[0], q[1], z0), P(q[0], q[1], z1), P(p[0], p[1], z1), col, rust, rust, col, 0.35);
+  }
+}
+
+/** Two timbers crossed in an X over the rectangle from corner p to corner q (given as its four corners), bolted where they cross. */
+export function xBrace(m: MeshBuilder, p0: V3, p1: V3, p2: V3, p3: V3, w: number, h: number, col: Col, seed = 1, up?: V3): void {
+  baulk(m, p0, p2, w, h, col, { seed, caps: 0, up });
+  baulk(m, p1, p3, w, h, shade(col, 0.92), { seed: seed + 5, caps: 0, up });
+}
+
+export interface StaveOpts {
+  /** Rings between foot and head as [height 0..1, radius]: a barrel's bilge. */
+  mid?: [number, number][];
+  /** Turn of the first stave, in staves. */
+  phase?: number;
+  k0?: number;
+  k1?: number;
+  gloss?: number;
+  /** Faces turned inward (the inside of a tub). */
+  inside?: boolean;
+}
+
+/**
+ * Staves round the y axis from (y0, r0) to (y1, r1), `n` of them, each with
+ * its own tone and its own vertices, so the joint between two staves is a
+ * line. Coopered things: barrels, tubs, buckets, tanks.
+ */
+export function staves(m: MeshBuilder, x: number, z: number, y0: number, y1: number, r0: number, r1: number, n: number, col: Col, seed = 1, o: StaveOpts = {}): void {
+  const rings: [number, number][] = [[0, r0], ...(o.mid ?? []), [1, r1]];
+  const k0 = o.k0 ?? 0.8;
+  const k1 = o.k1 ?? 1.06;
+  const ph = o.phase ?? 0;
+  const gl = o.gloss ?? 0;
+  for (let i = 0; i < n; i++) {
+    const a0 = ((i + ph) / n) * Math.PI * 2;
+    const a1 = ((i + 1 + ph) / n) * Math.PI * 2;
+    const r = hsh(seed, i);
+    const c = r > 0.9 ? mixCol(col, 0xc2ae8e, 0.35) : r < 0.1 ? shade(col, 0.74) : shade(col, 0.86 + 0.26 * hsh(seed, i + 0.5));
+    let pa = -1;
+    let pb = -1;
+    for (const [f, rr] of rings) {
+      const y = y0 + (y1 - y0) * f;
+      const cc = shade(c, k0 + (k1 - k0) * f);
+      // shaded across its width, so the joint with the next stave is a line and not only a change of tone
+      const ia = m.vert(x + Math.cos(a0) * rr, y, z + Math.sin(a0) * rr, shade(cc, 0.76), gl);
+      const ib = m.vert(x + Math.cos(a1) * rr, y, z + Math.sin(a1) * rr, shade(cc, 1.06), gl);
+      if (pa >= 0) {
+        if (o.inside) m.tri(pa, pb, ia).tri(pb, ib, ia);
+        else m.tri(pa, ia, pb).tri(pb, ia, ib);
+      }
+      pa = ia;
+      pb = ib;
+    }
+  }
+}
+
+/** An iron hoop round the y axis at height y: a band `w` deep standing a little proud of radius r. */
+export function hoop(m: MeshBuilder, x: number, z: number, y: number, r: number, n: number, w = 0.05, col: Col = IRON_DARK, phase = 0): void {
+  const R = r + 0.008;
+  const rust = mixCol(col, IRON_RUST, 0.5);
+  for (let i = 0; i < n; i++) {
+    const a0 = ((i + phase) / n) * Math.PI * 2;
+    const a1 = ((i + 1 + phase) / n) * Math.PI * 2;
+    const c = i % 3 === 0 ? rust : col;
+    quad(
+      m,
+      [x + Math.cos(a0) * R, y - w / 2, z + Math.sin(a0) * R],
+      [x + Math.cos(a0) * R, y + w / 2, z + Math.sin(a0) * R],
+      [x + Math.cos(a1) * R, y + w / 2, z + Math.sin(a1) * R],
+      [x + Math.cos(a1) * R, y - w / 2, z + Math.sin(a1) * R],
+      c,
+      c,
+      c,
+      c,
+      0.4,
+    );
+  }
+}
+
+/** A rope or chain through points: short lengths of wire, each a touch lighter or darker than the last. */
+export function rope(m: MeshBuilder, pts: V3[], r: number, col: Col, gloss = 0): void {
+  for (let i = 0; i < pts.length - 1; i++) wire(m, pts[i]!, pts[i + 1]!, r, shade(col, i % 2 ? 0.88 : 1.06), gloss);
+}
+
+export { add as addV };
+
 export { mixCol, shade };

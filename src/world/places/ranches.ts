@@ -8,7 +8,7 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, campfire, crate, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
+import { WOOD, barrel, campfire, cartWheel, crate, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
 import { stairs } from './canyon';
 
 const E = Math.PI / 2; // facing east (+x)
@@ -622,15 +622,7 @@ function hayStack(m: MeshBuilder, r: number, h: number): void {
 
 function wheel(m: MeshBuilder, x: number, y: number, z: number, r: number, yaw = 0, lean = 0): void {
   m.push().translate(x, y, z).rotate(0, yaw, lean);
-  m.push().rotate(0, 0, Math.PI / 2);
-  m.cyl(0, -0.045, 0.045, 0, r, r, 10, shade(WOOD.dark, 0.9), 0);
-  m.cyl(0, -0.06, 0.06, 0, r * 0.84, r * 0.84, 10, 0x15110f, 0);
-  m.cyl(0, -0.1, 0.1, 0, 0.11, 0.11, 6, IRON, 0.4);
-  m.pop();
-  for (let i = 0; i < 5; i++) {
-    const a = (i / 5) * Math.PI;
-    for (const sx of [-0.07, 0.07]) m.rod([sx, Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9], [sx, -Math.cos(a) * r * 0.9, -Math.sin(a) * r * 0.9], 0.028, 0.028, 3, WOOD.tan, 0);
-  }
+  cartWheel(m, r);
   m.pop();
 }
 

@@ -9,7 +9,7 @@ import { Rng, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, campfire, crate, lanternBody, trough } from '../props/town';
+import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, trough } from '../props/town';
 import { shed, stoneChimney } from './ranches';
 
 type V3 = [number, number, number];
@@ -446,18 +446,7 @@ function coil(m: MeshBuilder, x: number, y: number, z: number, r = 0.22, up = fa
 /** A spoked wagon wheel standing in the local YZ plane (axle along x) at (x, y, z). */
 function wheel(m: MeshBuilder, x: number, y: number, z: number, r: number, col: Col = TIMBER): void {
   m.push().translate(x, y, z);
-  const N = 10;
-  const chord = 2 * r * Math.sin(Math.PI / N) * 1.08;
-  for (let i = 0; i < N; i++) {
-    m.push().rotate((i / N) * Math.PI * 2, 0, 0);
-    m.box(0, r - 0.04, 0, 0.07, 0.09, chord, shade(col, 0.85 + (i % 3) * 0.08), 0);
-    if (i % 2 === 0) m.box(0, r - 0.005, 0, 0.075, 0.02, chord, IRON, 0.4);
-    m.box(0, r * 0.5, 0, 0.035, r - 0.1, 0.045, WOOD.tan, 0);
-    m.pop();
-  }
-  m.push().rotate(0, 0, Math.PI / 2);
-  m.cyl(0, -0.1, 0.1, 0, 0.1, 0.1, 6, IRON, 0.4);
-  m.pop();
+  cartWheel(m, r, col);
   m.pop();
 }
 
