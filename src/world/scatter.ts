@@ -58,7 +58,7 @@ const DUST_FLOOR = rgb(0xc59a88);
  * so in a cliff's shade a boulder was twice as bright and far more orange than the slope under it,
  * as if the sun were on it alone.
  */
-const fallen = (c: RGB): RGB => [c[0] * 0.46, c[1] * 0.42, c[2] * 0.84];
+const fallen = (c: RGB): RGB => [c[0] * 0.36, c[1] * 0.33, c[2] * 0.66];
 
 /** How far outside a keep-out a point is (0 or less: inside it). */
 function keepDist(k: KeepOut, x: number, z: number): number {

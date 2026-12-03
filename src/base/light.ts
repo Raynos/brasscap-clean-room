@@ -87,7 +87,10 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const sideways = mix(float(0.3), float(1), float(1).sub(abs(n.y)))
       // (and from the sunlit rock, which a wall turned to the sun has its back to: that wall looks
       // at the shaded side of everything, and given the whole fill a sunlit cliff went pale yellow)
-      .mul(mix(float(1), float(builder.material?.userData?.ground ? 0.3 : 0.4), smoothstep(-0.2, 0.5, dot(n, air.sunDir))));
+      // (deep in a canyon less is held back: a slope there that faces the low sun stands in the far
+      // wall's shadow all the same, and cut like a sunlit face it was a near-black wedge, 54,22,40,
+      // under the west portal with every fallen rock on it glowing)
+      .mul(mix(float(1), builder.material?.userData?.ground ? mix(float(0.3), float(0.62), float(1).sub(smoothstep(0.25, 0.5, skyVis))) : float(0.4), smoothstep(-0.2, 0.5, dot(n, air.sunDir))));
     // (a canyon's own wall takes more of it, and warmer, than a thing standing out on the floor: a
     // shaded wall was a fifth darker and more magenta than its painting, while a stockade's logs and
     // a trestle's posts, upright and so given the whole of it, stood ochre against that dark rock)
@@ -96,7 +99,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // share it had, or the sunlit buttes go yellow)
     const deep = float(1).sub(smoothstep(0.25, 0.5, skyVis));
     const fill = ground ? mix(vec3(0.85, 0.66, 0.42), vec3(0.8, 0.8, 0.42), deep) : vec3(0.85, 0.66, 0.42);
-    const fillK = ground ? pow(float(1).sub(skyVis), 3).mul(dial('wallfill', 27)) : pow(float(1).sub(skyVis), 1.5).mul(dial('propfill', 6.4));
+    const fillK = ground ? pow(float(1).sub(skyVis), 3).mul(dial('wallfill', 30)) : pow(float(1).sub(skyVis), 1.5).mul(dial('propfill', 5.2));
     a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), fill, 0.85).mul(open).mul(fillK).mul(sideways));
     // In a dust storm the air itself is lit: the low sun is scattered through the dust, so a rock in
     // a cliff's shade still has a glowing side, toward the sun, and a duller one. Without it the
