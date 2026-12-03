@@ -14,8 +14,8 @@
 // (no screen-space effects), noao, notraa, lamps=N, noclust.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, max, mix, mrt, normalView, output, packNormalToRGB, pass,
-  positionWorld, sample, screenCoordinate, screenUV, sin, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
+  Fn, If, Loop, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, mrt, normalView, output, packNormalToRGB, pass,
+  positionWorld, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -174,6 +174,7 @@ export class BaseGfx {
       }
       if (!q.has('notraa')) hdr = traa(hdr, depth, scenePass.getTextureNode('velocity'), camera);
     }
+    this.scenePass = scenePass;
     const glow = bloom(hdr, 0.22, 0.7, 1.15);
     const u = this.u;
     // Shafts of sun: from each pixel, walk toward the sun on the screen and count how much of the way
@@ -286,6 +287,64 @@ export class BaseGfx {
 
   /** The eye's opening: 1 under the sky, more underground. */
   private eye = 1;
+  /** The picture's middle brightness before exposure, metered a few times a second; 0 until the first reading. */
+  seen = 0;
+  seenTop = 0;
+  private scenePass: any = null;
+  private meterQuad: any = null;
+  private meterTarget: any = null;
+  private metering = false;
+
+  /**
+   * A light meter: the lit picture drawn very small (each of 16 by 9 cells the mean log brightness of
+   * sixteen taps), read back off the card, and its mean kept. A reading arrives a few frames late,
+   * which the eye's own slowness hides.
+   */
+  private meter(): void {
+    if (this.metering) return;
+    if (!this.meterQuad) {
+      const rt = this.scenePass.renderTarget;
+      const src = texture(rt.textures.find((t: any) => t.name === 'output') ?? rt.texture);
+      let sum: any = float(0);
+      for (let i = 0; i < 16; i++) {
+        const o = vec2(((i % 4) - 1.5) / 4 / 16, (Math.floor(i / 4) - 1.5) / 4 / 9);
+        sum = sum.add(log2(max(dot(src.sample(screenUV.add(o)).rgb, vec3(0.3, 0.5, 0.2)), 0.002)));
+      }
+      const m = new THREE.NodeMaterial();
+      m.outputNode = vec4(vec3(sum.div(16).div(16).add(0.6)), 1);
+      this.meterQuad = new THREE.QuadMesh(m);
+      this.meterTarget = new THREE.RenderTarget(16, 9, { depthBuffer: false });
+    }
+    const r: any = this.renderer;
+    const was = r.getRenderTarget();
+    r.setRenderTarget(this.meterTarget);
+    this.meterQuad.render(r);
+    r.setRenderTarget(was);
+    this.metering = true;
+    r.readRenderTargetPixelsAsync(this.meterTarget, 0, 0, 16, 9)
+      .then((px: Uint8Array) => {
+        let sum = 0;
+        // the middle of the frame counts double: that is where the player is looking
+        let w = 0;
+        const cells: number[] = [];
+        for (let y = 0; y < 9; y++)
+          for (let x = 0; x < 16; x++) {
+            const k = x > 3 && x < 12 && y > 1 && y < 7 ? 2 : 1;
+            const v = (px[(y * 16 + x) * 4] / 255 - 0.6) * 16;
+            cells.push(v);
+            sum += v * k;
+            w += k;
+          }
+        cells.sort((a, b) => a - b);
+        this.seen = Math.pow(2, sum / w);
+        // the bright end: the mean of the brightest eighth of the picture
+        let top = 0;
+        for (let i = 126; i < 144; i++) top += cells[i] / 18;
+        this.seenTop = Math.pow(2, top);
+      })
+      .catch(() => (this.seen = 0))
+      .finally(() => (this.metering = false));
+  }
 
   render(dt: number, time: number): void {
     atmo.uTime.value = time;
@@ -297,7 +356,14 @@ export class BaseGfx {
     // The eye opens up underground: where the camera sees no sky the exposure rises, over a couple
     // of seconds, so a mine lit by a few lamps reads without the lamps having to be floodlights.
     const dark = 1 - THREE.MathUtils.smoothstep(skyAtPoint(this.camera.position), 0.02, 0.3);
-    this.eye += (1 + dark * dial('eye', 0.6) - this.eye) * Math.min(1, dt * 1.5);
+    // How far is read off the picture itself (see `meter`): a station full of lamps on pale sand
+    // needs no help, a dark machine room needs a lot.
+    // The middle of the picture is brought toward a key, unless that would burn its bright end out.
+    const open =
+      this.seen > 0
+        ? THREE.MathUtils.clamp(Math.min(dial('key', 0.16) / (this.seen * fx.exposure), dial('keytop', 0.24) / (this.seenTop * fx.exposure)), 0.65, 1.7)
+        : 1 + dial('eye', 0.6);
+    this.eye += (1 + dark * (open - 1) - this.eye) * Math.min(1, dt * 1.5);
     u.exposure.value = fx.exposure * this.eye;
     u.bloom.value = fx.bloom;
     u.vignette.value = fx.vignette;
@@ -312,6 +378,7 @@ export class BaseGfx {
     u.aspect.value = this.width / Math.max(1, this.height);
     const t0 = performance.now();
     this.pipeline.render();
+    if (stat.frames % 8 === 4) this.meter();
     this.cpu.push(performance.now() - t0);
     if (this.cpu.length > 120) this.cpu.shift();
     const info: any = this.renderer.info.render;
