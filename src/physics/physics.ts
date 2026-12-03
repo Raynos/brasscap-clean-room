@@ -13,6 +13,7 @@ export const GROUP = {
   PLAYER: 0x0004,
   SENSOR: 0x0008,
   RAIL: 0x0010, // thin guards (cage bars, chains): stop the body, never the camera or a bullet
+  LENS: 0x0020, // what the eye must not go into (a juniper's crown): stops the camera's arm, never a body or a bullet
 } as const;
 
 /** membership << 16 | filter */
@@ -24,6 +25,15 @@ export const GROUPS_RAIL = groups(GROUP.RAIL, GROUP.PLAYER);
 /** Query filter: hit the solid world (rock, props, platforms). */
 export const QUERY_SOLID = groups(0xffff, GROUP.WORLD | GROUP.PLATFORM);
 export const QUERY_WORLD_ONLY = groups(0xffff, GROUP.WORLD);
+/**
+ * A lens-only collider: it filters nothing out itself, but nothing else's
+ * filter takes LENS (the drifter's, a horse's, QUERY_SOLID for bullets and
+ * the ground), so only the camera's query meets it.
+ */
+export const GROUPS_LENS = groups(GROUP.LENS, 0xffff);
+/** The camera's arm: the solid world and what the eye must not go into. */
+export const QUERY_LENS = groups(0xffff, GROUP.WORLD | GROUP.PLATFORM | GROUP.LENS);
+const QUERY_LENS_ONLY = groups(0xffff, GROUP.LENS);
 
 export interface RayHit {
   dist: number;
@@ -160,13 +170,19 @@ export class Physics {
   readonly thin = new Set<number>();
   /** Upright posts at or under this radius are thin. */
   static readonly THIN_R = 0.25;
-  private readonly notThin = (c: RAPIER.Collider) => !this.thin.has(c.handle);
+  private readonly notThin = (c: RAPIER.Collider) => !this.thin.has(c.handle) && !this.around.has(c.handle);
+  /** Lens-only colliders the sweep under way starts inside (see `sphereCast`). */
+  private readonly around = new Set<number>();
 
   /** Sweep a sphere; returns the distance travelled before touching (maxDist if clear). */
   sphereCast(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number, filter = QUERY_SOLID, skipThin = false): number {
     const shape = (this._ball ??= new RAPIER.Ball(radius));
     shape.radius = radius;
-    const pred = skipThin && this.thin.size ? this.notThin : undefined;
+    // a lens-only collider the sweep starts in is passed, not stopped at: the drifter
+    // standing in a juniper's crown is not seen from inside his own collar
+    this.around.clear();
+    if (skipThin && filter & GROUP.LENS) this.world.intersectionsWithShape(origin, IDENT, shape, (c) => (this.around.add(c.handle), true), undefined, QUERY_LENS_ONLY);
+    const pred = skipThin && (this.thin.size || this.around.size) ? this.notThin : undefined;
     const h = this.world.castShape(origin, IDENT, dir, shape, 0, maxDist, true, undefined, filter, undefined, undefined, pred);
     return h ? h.time_of_impact : maxDist;
   }

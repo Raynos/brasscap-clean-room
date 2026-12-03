@@ -3,7 +3,7 @@
 // vegetation and clutter are instanced per cell so they can sway and cull.
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
-import { GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
+import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
 import { castsFarOnly, castsStatic } from '../render/shadows';
 import { Blocks, piece, type Piece } from './blocks';
@@ -136,6 +136,30 @@ export class Dresser {
     _h.set(hx, hy, hz);
     _q.setFromEuler(_e.set(0, yaw, 0));
     this.physics.addBox(_c, _h, _q, GROUPS_WORLD);
+  }
+
+  /**
+   * A box over the crown of an instance of kind `name` (put at x, y, z, turned
+   * `yaw`, scaled `scale`) that only the camera's arm meets: the drifter and a
+   * bullet go through the leaves, the eye stays out of them. It covers `k` of
+   * the kind's drawn footprint (a ragged crown's outer sprays stick out past a
+   * round one), from `y0` to `y1` of its height.
+   */
+  lens(name: string, x: number, y: number, z: number, yaw: number, scale: number, y0: number, y1: number, k = 1): void {
+    const kind = this.kinds.get(name);
+    if (!kind) return;
+    if (!kind.geo.boundingBox) kind.geo.computeBoundingBox();
+    const b = kind.geo.boundingBox!;
+    const ox = ((b.min.x + b.max.x) / 2) * scale;
+    const oz = ((b.min.z + b.max.z) / 2) * scale;
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    const lo = y + y0 * b.max.y * scale;
+    const hi = y + y1 * b.max.y * scale;
+    _c.set(x + ox * c + oz * s, (lo + hi) / 2, z - ox * s + oz * c);
+    _h.set(((b.max.x - b.min.x) / 2) * k * scale, (hi - lo) / 2, ((b.max.z - b.min.z) / 2) * k * scale);
+    _q.setFromEuler(_e.set(0, yaw, 0));
+    this.physics.addBox(_c, _h, _q, GROUPS_LENS);
   }
 
   /** A solid upright post / trunk. */

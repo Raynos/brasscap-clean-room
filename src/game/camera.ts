@@ -4,7 +4,7 @@
 import * as THREE from 'three';
 import { noise2 } from '../core/noise';
 import { input } from '../input';
-import { QUERY_SOLID, type Physics } from '../physics/physics';
+import { QUERY_LENS, QUERY_SOLID, type Physics } from '../physics/physics';
 import type { Player } from './player';
 
 const _pivot = new THREE.Vector3();
@@ -25,6 +25,8 @@ const ARM_SKIN = 0.03;
 const ARM_FROM = 0.86;
 /** A straight arm shorter than this tries craning up over the hat. */
 const CRANE_AT = 1.6;
+/** The shortest arm a crown of leaves (a lens-only collider) may pull the eye in to, in metres. */
+const LENS_MIN = 1.3;
 /** Crane angles tried, radians up from the straight arm. */
 const CRANES = [0.45, 0.8, 1.15];
 
@@ -237,7 +239,11 @@ export class CameraRig {
     this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? 6 : 2.5)));
     if (this.crane < 0.002) this.crane = 0;
     craneArm(_back, _dir, this.crane);
-    const free = Math.max(0, this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID, true) - ARM_SKIN);
+    let free = Math.max(0, this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID, true) - ARM_SKIN);
+    // leaves (a juniper's crown) hold the eye off too, but never nearer than LENS_MIN: with a
+    // crown at his back the eye waits in its outer sprays, not in his head nor behind the whole tree
+    const leaf = this.physics.sphereCast(_tp, _back, ARM_R, free + ARM_SKIN, QUERY_LENS, true) - ARM_SKIN;
+    if (leaf < free) free = Math.max(leaf, Math.min(LENS_MIN, free));
     const target = Math.min(want, free);
     // pull in quickly, ease back out slowly; never past what the sweep found clear
     if (target < this.curBoom) this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 18));

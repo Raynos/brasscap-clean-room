@@ -578,8 +578,13 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   const TREE_STEP = 4;
   const trees = (name: string, x: number, z: number, y: number, s: number, trunkR: number, trunkH: number, crown: number): void => {
     const v = R(0.9, 1.1);
-    d.put(name, x, y, z, R(0, 6.3), s, [v * R(0.94, 1.06), v, v * R(0.92, 1.05)], s * R(0.88, 1.15), R(-0.05, 0.05));
+    // (drawn in the same order as ever: the turn is the first draw after v)
+    const yaw = R(0, 6.3);
+    d.put(name, x, y, z, yaw, s, [v * R(0.94, 1.06), v, v * R(0.92, 1.05)], s * R(0.88, 1.15), R(-0.05, 0.05));
     d.post(x, y, z, trunkR * s, trunkH * s);
+    // a crown that reaches down to the camera's height keeps the eye out of it (the drifter walks through)
+    if (name.startsWith('juniper')) d.lens(name, x, y, z, yaw, s, 0.12, 0.85);
+    else if (name.startsWith('mesquite')) d.lens(name, x, y, z, yaw, s, 0.45, 0.95);
     claim(x, z, trunkR * s + 0.5);
     // the litter under a tree: grass in its lee, a stone or two
     skirt(x, z, 0.4, rng.int(2, 5), 1);
