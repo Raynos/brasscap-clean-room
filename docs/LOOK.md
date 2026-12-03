@@ -404,7 +404,7 @@ things broken and two frames under 5 (Mother Lode and the pump house,
 | Mother Lode white quads | Glints too large | Smaller and hotter |
 | Wall shade magenta, dark | Bounce fill weak on walls | Fill split in two |
 | Sunlit ground too bright | Eye fixed at 1 outdoors | It stops down by day |
-| Cream beds lilac in shade | Pale beds took the cool tone | Warm tone for pale rock |
+| Cream beds lilac in shade | Pale beds took the cool tone | Warm tone for them |
 | Far cliffs one flat tone | Haze reached the full | Capped at 0.86 |
 | Storm is one tone | Dust near as thick as far | Thinner near, lit side |
 | Mission adobe pale cream | Stone and plaster tan | The painting's orange |
