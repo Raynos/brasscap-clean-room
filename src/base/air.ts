@@ -149,7 +149,10 @@ export const cloudShade = Fn(([wp]: any) => {
   const p = wp.xz.add(air.sunDir.xz.div(max(air.sunDir.y, 0.05)).mul(float(700).sub(wp.y))).div(260);
   const q = vec2(dot(p, s), dot(p, vec2(s.y.negate(), s.x)));
   const den = C(q.mul(vec2(0.42, 0.6)).add(vec2(air.time.mul(0.006), 0.31))).r;
-  return float(1).sub(smoothstep(0.52, 0.68, den).mul(dial('cshade', 0.5)));
+  // (only as far as the screen can draw it: a few kilometres out a pixel of the plain covers the
+  // whole map)
+  const near = fall(1200, 4200, length(wp.sub(cameraPosition)));
+  return float(1).sub(mix(float(0.22), smoothstep(0.52, 0.68, den), near).mul(dial('cshade', 0.5)));
 });
 
 export const skyBackground = Fn(() => {

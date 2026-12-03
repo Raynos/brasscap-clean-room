@@ -114,6 +114,9 @@ export const poolLight = Fn(() => {
   const near = float(1).div(dy.mul(dy).mul(0.012).add(1));
   // floors take it in full, walls about half, a ceiling a third (the lamp is beside or under them)
   const facing = mix(0.4, 1, smoothstep(-0.7, 0.7, normalWorld.y));
-  return t.rgb.mul(near).mul(facing).mul(poolsOn);
+  // (no lamp stands outside the zone, and the map's edge is not to be read out there)
+  const uvw = wp.xz.div(ZONE);
+  const inside = step(0, uvw.x).mul(step(uvw.x, 1)).mul(step(0, uvw.y)).mul(step(uvw.y, 1));
+  return t.rgb.mul(near).mul(facing).mul(poolsOn).mul(inside);
 });
 

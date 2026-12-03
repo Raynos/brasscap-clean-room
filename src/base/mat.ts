@@ -227,18 +227,20 @@ export function terrainNode(): THREE.Material {
     const sand = mix(srgb(140, 104, 96), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
     sand.assign(mix(sand, srgb(203, 140, 92), smoothstep(170, 235, wp.y)));
     sand.assign(mix(sand, srgb(172, 131, 102), smoothstep(290, 350, wp.y)));
+    // (every layer of the ground's tone fades out before it is finer than the screen can draw)
+    const gd = length(wp.sub(cameraPosition));
     const swathe = N(wp.xz.div(120).add(0.37)).r;
-    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, swathe).mul(0.45)));
+    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, swathe).mul(0.45).mul(fall(2500, 8000, gd))));
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, nLow).mul(0.55)));
     // a deeper, redder earth than the old flat sand: under this sun the pale one bleached to cream
     sand.mulAssign(vec3(0.97, 0.94, 0.97).mul(dial('sand', 0.8)));
-    sand.mulAssign(nMid.mul(0.16).add(nGrain.mul(0.14)).add(0.86));
+    sand.mulAssign(mix(float(0.5), nMid, fall(900, 3000, gd)).mul(0.16).add(mix(float(0.5), nGrain, fall(90, 360, gd)).mul(0.14)).add(0.86));
     // drifts of darker, redder earth, a few paces to a few dozen across: where the dust lies thin
     // and the hardpan shows (one even tone from wall to wall was a sheet of card)
-    const drift = smoothstep(0.42, 0.68, N(wp.xz.div(37).add(0.71)).g).mul(0.6).add(smoothstep(0.46, 0.64, N(wp.xz.div(12.5).add(0.23)).r).mul(0.4));
+    const drift = smoothstep(0.42, 0.68, N(wp.xz.div(37).add(0.71)).g).mul(0.6).mul(fall(800, 2600, gd)).add(smoothstep(0.46, 0.64, N(wp.xz.div(12.5).add(0.23)).r).mul(0.4).mul(fall(280, 900, gd)));
     sand.mulAssign(mix(vec3(1), vec3(0.72, 0.62, 0.58), drift));
     // clods: patches a couple of metres across, each its own tone
-    sand.mulAssign(D(wp.xz.div(38)).g.mul(0.12).add(0.94));
+    sand.mulAssign(mix(float(0.5), D(wp.xz.div(38)).g, fall(700, 2400, gd)).mul(0.12).add(0.94));
     // Where sand gives way to rock is ragged, by the grain of the ground and not by the triangle: a
     // slope's two triangles to the quad lean a little apart, and decided facet by facet they came out
     // one sand and one rock, a harlequin of diamonds down every bank.
@@ -427,12 +429,14 @@ export function farGroundNode(): THREE.Material {
         .add(sin(p.y.mul(8.23).add(sin(p.x.mul(5.3).add(2.9)).mul(1.7))))
         .mul(0.25)
         .add(0.5);
-    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, roll(wp.xz.div(120).add(0.37))).mul(0.45)));
-    sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, roll(wp.xz.div(310))).mul(0.55)));
+    // (each wave fades out before it is finer than the screen can draw)
+    const away = length(wp.sub(cameraPosition));
+    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, roll(wp.xz.div(120).add(0.37))).mul(0.45).mul(fall(900, 2600, away))));
+    sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, roll(wp.xz.div(310))).mul(0.55).mul(fall(2400, 7000, away))));
     // long shadows of country we never see
     sand.mulAssign(vec3(0.97, 0.9, 0.905).mul(dial('sand', 0.8)));
     // (soft and faint: hard-edged and dark, seen edge-on from a rim, they were smeared bands)
-    return vec4(sand.mul(float(1).sub(smoothstep(0.38, 0.74, roll(wp.xz.div(900).add(0.11))).mul(0.34))), 1);
+    return vec4(sand.mul(float(1).sub(smoothstep(0.38, 0.74, roll(wp.xz.div(900).add(0.11))).mul(0.34).mul(fall(7000, 20000, away)))), 1);
   })();
   m.roughnessNode = float(1);
   m.metalnessNode = float(0);
@@ -449,6 +453,11 @@ export function farGroundNode(): THREE.Material {
     const hazed = mix(output.rgb, mix(f.rgb, hz, 0.6), max(f.a, far));
     return vec4(mix(hazed, hz, smoothstep(5000, 24000, dist)), 1);
   })();
+  // The plain is level, and says so itself. Left to find its facet from the screen's own slopes,
+  // 30 km out, the normal broke into blocks on the phone tier and the low sun on them drew a grid
+  // of dashes to the horizon.
+  m.flatShading = false;
+  m.normalNode = normalize(cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz);
   // drawn at the far plane, behind all real rock (it runs 30 km out, past the camera's reach)
   m.vertexNode = Fn(() => {
     const p = modelViewProjection;
