@@ -213,9 +213,11 @@ To do:
    no frame under 5). Round 6 scored 6.0 (15 broken, two frames
    under 5); 17 causes were fixed. Round 7 scored 5.5 (24 broken,
    three frames under 5: the new sky brought its own faults, and the
-   set carries 79% of the paintings' fine detail); ten causes are
-   fixed, a lane has the caves and a lane has built surfaces. The
-   loop ends at two clean rounds in a row.
+   set carries 79% of the paintings' fine detail); 19 of its 24 are
+   fixed (grain on timber, cracks in masonry, the phone's edges, the
+   sky, the caves by a lane: `docs/look/caves/README.md`), and
+   `npm run budget:check` passes after them. Round 8 is with the
+   critic. The loop ends at two clean rounds in a row.
 5. Targets and a critic for HUD, combat and clips: a blind critic
    read two six-minute recordings of play
    (`docs/look/critic/play1/`): 17 broken; combat readability, hit
@@ -229,10 +231,10 @@ To do:
    `fixes-effects.md` beside the report): the hero no longer leaves
    the frame (0 frames faded out, from 19 and 39), the arm never
    under 1.2 m, the dead lie flat and sink, the loot pillar is a
-   ring, hits leave a crescent and a scuff. Left for the lead: built
-   things at the lens cannot fade (the cell is one draw), a grass
-   tuft between lens and hero no longer fades, coins, quest pillars.
-   A third play round has to score it.
+   ring, hits leave a crescent and a scuff. The lead did what they
+   left: a timber between lens and hero is left out on a screen-door
+   pattern, a tuft fades again, coins are gold, a quest pillar draws
+   down near the lens. A third play round has to score it.
 6. Finish round 1: done.
 7. Delete the old renderer: done. Bake and remove the look dials:
    to do when the critic rounds end.
@@ -255,7 +257,7 @@ To do:
 | Lane | Model | Doing |
 |---|---|---|
 | Lead | Fable | Renderer, light, the target loop on the goldens |
-| Caves | Fable | Round 7: Mother Lode, Hollow, pump house |
+| Critic | Fable | Round 8, blind, on the goldens |
 
 Finished: plants (`docs/look/country/`), dungeons
 (`round-1/borrows.md`), people (`docs/look/people/`), critic round 1,
@@ -271,5 +273,6 @@ play critic's first round (`docs/look/critic/play1/`), critic round
 camera), the budget lane (`docs/look/guards/README.md`: every golden
 view within 3% of its cost without guards, `npm run budget:check`
 passes), critic round 6, the play critic's second round, critic
-round 7 (`docs/look/critic/r7/`) and the three lanes on play round
-2 (HUD, camera, effects: `docs/look/critic/play2/fixes-*.md`).
+round 7 (`docs/look/critic/r7/`), the three lanes on play round
+2 (HUD, camera, effects: `docs/look/critic/play2/fixes-*.md`) and
+the caves lane on round 7 (`docs/look/caves/README.md`).
