@@ -47,6 +47,11 @@ import { Tracker } from './tracker';
 /** Where the bounty board stands on Main Street (src/world/places/brasscap.ts). */
 const BOARD_AT = { x: 221.2, z: 64.2 };
 const AUTOSAVE_EVERY = 30;
+/** How far off the drifter's line the talk's lens may stand, in the order tried (m). */
+const TALK_SIDES = [0.5, 0.85, 0.25] as const;
+const _ray = new THREE.Raycaster();
+const _side = new THREE.Vector3();
+const _aim = new THREE.Vector3();
 const REGION_TITLES = new Set<string>(Object.values(REGION_NAMES));
 /** A region's "you are entering" card (soft, titled with the region's name). */
 const isRegionCard = (b: { title: string }): boolean => REGION_TITLES.has(b.title);
@@ -405,11 +410,27 @@ export class Rpg implements System {
     const fwd = Math.max(-0.2, Math.min(0.5, d - 1.7));
     const portrait = g.gfx.camera.aspect < 1;
     this.talkAt.set(a.pos.x, a.pos.y + (portrait ? 1.27 : 1.5), a.pos.z);
-    for (const s of [1, -1]) {
-      this.talkFrom.set(p.x + dx * fwd + dz * 0.5 * s, p.y + 1.6, p.z + dz * fwd - dx * 0.5 * s);
-      // sight to just short of them: their own body is in the way of the last half metre
-      this.talkTo_.copy(this.talkAt).sub(this.talkFrom).setLength(Math.max(0.1, this.talkFrom.distanceTo(this.talkAt) - 0.6)).add(this.talkFrom);
-      if (!g.physics.lineOfSight(this.talkFrom, this.talkTo_)) continue;
+    // over either shoulder, then wider or tighter: the first spot whose sight of the face is clear
+    // of colliders and of what is drawn (a porch post has no collider, and stood across Fitch's face).
+    // Failing that, the first clear of colliders, as before.
+    let fallback: THREE.Vector3 | null = null;
+    let picked = false;
+    for (const side of TALK_SIDES) {
+      for (const s of [1, -1]) {
+        this.talkFrom.set(p.x + dx * fwd + dz * side * s, p.y + 1.6, p.z + dz * fwd - dx * side * s);
+        // sight to just short of them: their own body is in the way of the last half metre
+        this.talkTo_.copy(this.talkAt).sub(this.talkFrom).setLength(Math.max(0.1, this.talkFrom.distanceTo(this.talkAt) - 0.6)).add(this.talkFrom);
+        if (!g.physics.lineOfSight(this.talkFrom, this.talkTo_)) continue;
+        if (this.faceSeen(this.talkFrom, this.talkAt, a)) {
+          picked = true;
+          break;
+        }
+        fallback ??= this.talkFrom.clone();
+      }
+      if (picked) break;
+    }
+    if (!picked && fallback) this.talkFrom.copy(fallback);
+    if (picked || fallback) {
       g.cam.cine = { from: this.talkFrom, at: this.talkAt, fov: portrait ? 54 : 34, blend: 5 };
       // under the rock a face is a shadow under a hat brim: a lamp from the eye's side picks it out
       if (!this.talkKey && g.terrain.heightAt(a.pos.x, a.pos.z) - a.pos.y > 10) {
@@ -419,6 +440,31 @@ export class Rpg implements System {
       }
       return;
     }
+  }
+
+  /**
+   * Is the face at `at` in sight from `from` past everything drawn? Three rays,
+   * to the middle of the face and a hand either side, each stopping short of
+   * the head; the two people in the shot do not count against it.
+   */
+  private faceSeen(from: THREE.Vector3, at: THREE.Vector3, a: NpcActor): boolean {
+    const g = this.game;
+    const mine = (o: THREE.Object3D | null) => {
+      for (; o; o = o.parent) if (o === g.player.human.root || o === a.human?.root) return true;
+      return false;
+    };
+    _side.subVectors(at, from).setY(0).normalize();
+    _side.set(-_side.z, 0, _side.x);
+    let seen = 0;
+    for (const u of [0, -0.14, 0.14]) {
+      _aim.copy(at).addScaledVector(_side, u).sub(from);
+      const far = _aim.length() - 0.35;
+      _ray.set(from, _aim.normalize());
+      _ray.far = far;
+      const hit = _ray.intersectObjects(g.gfx.scene.children, true).some((h) => h.object.visible && (h.object as THREE.Mesh).isMesh && !mine(h.object));
+      if (!hit) seen++;
+    }
+    return seen >= 2;
   }
 
   private readBoard(): void {
