@@ -172,7 +172,9 @@ export const skyBackground = Fn(() => {
     const f = C(uv.mul(vec2(7.3, 9.1)).add(vec2(0.11, 0.53))).r;
     return a.mul(0.52).add(w.mul(0.28)).add(f.mul(0.2));
   };
-  const uv = deck(0.4, 0.42, 0.6, 1, 0);
+  // (drawn out across the line to the sun, four times as long as deep: evening cloud lies in thin
+  // bars, and as round puffs with dark hearts it read as blots)
+  const uv = deck(0.4, 0.92, 0.27, 1, 0);
   const den = field(uv);
   const sunward = field(uv.add(vec2(0.045, 0.0))); // the same cloud a little nearer the sun
   const th = dial('cloud', 0.63);
@@ -181,7 +183,7 @@ export const skyBackground = Fn(() => {
   const facing = smoothstep(-0.03, 0.05, den.sub(sunward));
   const glow = pow(max(sd, 0), 6);
   const litC = mix(vec3(0.95, 0.36, 0.38), vec3(1.6, 0.6, 0.24), pow(az, 1.5));
-  const darkC = mix(vec3(0.2, 0.15, 0.34), vec3(0.6, 0.24, 0.3), pow(az, 1.2));
+  const darkC = mix(mix(vec3(0.2, 0.15, 0.34), vec3(0.6, 0.24, 0.3), pow(az, 1.2)), skyCol(d), 0.5);
   const light = clamp(facing.mul(0.85).add(float(1).sub(body).mul(0.3)).sub(body.mul(0.2)), 0, 1);
   const cl = mix(darkC, litC, light).add(vec3(2.4, 1.1, 0.35).mul(glow).mul(float(1).sub(body)));
   // high fibres
