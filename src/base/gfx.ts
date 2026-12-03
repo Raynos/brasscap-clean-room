@@ -215,7 +215,8 @@ export class BaseGfx {
       col.mulAssign(float(1).sub(r2.mul(u.vignette)));
       col.assign(mix(col, vec3(0.55, 0.02, 0), clamp(r2.mul(2.6), 0, 1).mul(u.damage)));
       const g = fract(sin(dot(screenCoordinate.xy.add(fract(air.time).mul(61)), vec2(12.9898, 78.233))).mul(43758.5453));
-      col.addAssign(g.sub(0.5).mul(0.018));
+      // enough to break banding in the dark; more only where the picture is bright enough to hide it
+      col.addAssign(g.sub(0.5).mul(dot(col, vec3(0.3, 0.5, 0.2)).mul(0.012).add(0.005)));
       col.mulAssign(float(1).sub(u.fade));
       return vec4(max(col, 0), 1);
     })();
