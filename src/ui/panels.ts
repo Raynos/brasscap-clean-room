@@ -1243,9 +1243,9 @@ export class Panels {
             ['talk', 'Talk', chat.log.tab('talk').length],
             ['ledger', 'Ledger', chat.log.tab('ledger').length],
           ], this.chatTab);
-          // quick replies and emotes over the talk, in the tab strip's own look
-          const quick = `<div class="seg">${QUICK.map((q) => `<button type="button" data-act="quick" data-arg="${q.id}">${esc(q.label)}</button>`).join('')}</div>`;
-          html = (this.chatTab === 'talk' ? quick : '') + this.chatHtml(chat);
+          // quick replies and emotes over the talk: a row of chips inside the frame, the lines in a list under it
+          const quick = `<div class="pn-ltop ct-quick"><span class="lbl">Say</span>${QUICK.map((q) => `<button type="button" class="ct-chip" data-act="quick" data-arg="${q.id}">${esc(q.label)}</button>`).join('')}</div>`;
+          html = `<div class="pn-list ct">${this.chatTab === 'talk' ? quick : ''}<div class="pn-scroll" data-scroll="list">${this.chatHtml(chat)}</div></div>`;
         }
         break;
       }
@@ -1431,10 +1431,12 @@ export class Panels {
         const who = l.who ? `<b>${esc(l.who)}${l.forYou ? ' · to you' : ''}</b>` : '';
         const text = l.emote ? `<i>${esc(l.text)}</i>` : esc(l.text);
         const tint = l.color ? ` style="color:${esc(l.color)}"` : '';
-        return `<div class="row"><span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
+        return `<div class="row ct-row${l.forYou ? ' you' : ''}"><span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
       })
       .join('');
-    return `<div class="rows">${rows}</div>`;
+    // (a short log does not leave the page looking unfinished: a line says that is all of it)
+    const end = this.chatTab === 'talk' ? 'That is all anyone has said. Folk nearby talk now and then.' : 'That is all you have picked up so far.';
+    return `<div class="rows">${rows}</div><p class="ct-end">${end}</p>`;
   }
 
   private emptyHtml(ic: string, title: string, text: string): string {
@@ -2005,6 +2007,8 @@ export class Panels {
     }
     this.view.scale = this.clampScale(this.view.scale);
     this.clampView();
+    // (a phone has the zoom buttons at the foot of the map: panels.css .mp-ctl)
+    if (this.view.corner) this.view.corner.bottom = this.layout() !== 'desktop';
   }
 
   private drawMap(): void {

@@ -181,7 +181,9 @@
   box-shadow: 0 30px 90px rgba(0, 0, 0, 0.72), 0 0 0 1px rgba(0, 0, 0, 0.85), inset 0 0 0 4px rgba(20, 11, 8, 0.9),
     inset 0 0 0 5px rgba(214, 169, 78, 0.26);
   transform: translate(-50%, calc(-50% + 16px)) scale(0.985);
-  grid-template-columns: minmax(0, 1fr) auto auto;
+  /* the title takes the width of its word and the tab row what is left: with the tabs at their
+     full width first, "Saddlebags" was left 148 px and broke as "SADDLEBA / GS" */
+  grid-template-columns: auto minmax(0, 1fr) auto;
   grid-template-rows: auto auto minmax(0, 1fr);
   grid-template-areas: 'head nav x' 'tabs tabs tabs' 'body body body';
 }
@@ -274,6 +276,12 @@
 }
 #ui.desktop .pn-title {
   font-size: 22px;
+  display: block;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+#ui.desktop .pn-sub {
+  overflow: visible;
 }
 #ui.desktop .pn-x {
   width: 42px;
@@ -385,15 +393,16 @@
 }
 #ui.desktop .pn-nav {
   align-self: center;
-  gap: 4px;
+  justify-content: flex-end;
+  gap: 2px;
   padding: 0 4px;
 }
 #ui.desktop .nv {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
   flex-direction: row;
   min-height: 40px;
-  gap: 7px;
-  padding: 0 12px 0 10px;
+  gap: 6px;
+  padding: 0 10px 0 9px;
   border-radius: 20px;
   border: 1px solid transparent;
   font-size: 11px;
@@ -640,6 +649,13 @@
 }
 .pn-scroll::-webkit-scrollbar {
   display: none;
+}
+/* A list longer than its page fades out at the foot instead of being cut through the middle of a
+   row's letters by the tab bar (the rider's stat row was); the padding under the last row keeps
+   the end of the list clear of the fade. */
+.pn-list > .pn-scroll {
+  -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(180deg, #000 calc(100% - 22px), transparent 100%);
 }
 .pn-sheet.nonav .pn-scroll {
   padding-bottom: calc(22px + var(--sb));
@@ -1831,6 +1847,9 @@ button.row:active {
   padding: 0;
   overflow: hidden;
   touch-action: none;
+  /* (the map is a picture, not a list: no fade at its foot) */
+  -webkit-mask-image: none;
+  mask-image: none;
 }
 .mp-host {
   position: absolute;
@@ -1859,6 +1878,13 @@ button.row:active {
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+/* A phone has them at the foot of the map, under the thumb: at the top the compass button sat on
+   the last letters of the sheet's own title whenever the north edge was in view. */
+#ui.portrait .mp-ctl,
+#ui.landscape .mp-ctl {
+  top: auto;
+  bottom: 14px;
 }
 .mp-ctl .mb,
 .mp-legbtn {
@@ -3116,6 +3142,105 @@ ul.leg li {
 #ui.desktop .pn-split.records,
 #ui.landscape .pn-split.records {
   grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+
+/* ------------------------------------------------------------ talk */
+/* The talk log: quick replies as chips in a ruled row, the lines in a padded list under it, all
+   inside the frame (the chips were a full-width strip run under the border, the rows flush on it). */
+.ct {
+  position: absolute;
+  inset: 0;
+}
+.ct-quick {
+  flex-wrap: wrap;
+  gap: 8px;
+}
+/* (in line with the tab strip over them) */
+#ui.desktop .ct > .pn-ltop,
+#ui.desktop .ct > .pn-scroll {
+  padding-left: 28px;
+  padding-right: 28px;
+}
+.ct-quick .lbl {
+  margin-right: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+.ct-chip {
+  min-height: 38px;
+  padding: 0 16px;
+  border-radius: 19px;
+  border: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(92, 56, 36, 0.4), rgba(0, 0, 0, 0.34));
+  box-shadow: inset 0 1px 0 rgba(248, 226, 166, 0.08), 0 1px 3px rgba(0, 0, 0, 0.4);
+  color: var(--cream);
+  font-family: var(--f-title);
+  font-weight: 700;
+  font-size: 11.5px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.ct-chip:active {
+  background: rgba(214, 169, 78, 0.24);
+  border-color: var(--brass);
+}
+#ui.desktop .ct-chip {
+  cursor: pointer;
+}
+#ui.desktop .ct-chip:hover {
+  border-color: var(--line-hi);
+  color: var(--brass-hi);
+}
+.row.ct-row {
+  min-height: 0;
+  padding: 10px 14px 11px 16px;
+}
+.row.ct-row.you {
+  border-color: var(--line);
+  box-shadow: inset 3px 0 0 var(--brass);
+}
+.ct-row .rw-t {
+  gap: 3px;
+}
+.ct-row .rw-t b {
+  font-family: var(--f-title);
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--brass-hi);
+}
+/* (what was said is a sentence to read: its own case, and it wraps) */
+.ct-row .rw-t small {
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+  line-height: 1.35;
+  text-transform: none;
+  white-space: normal;
+  overflow: visible;
+  color: var(--cream);
+}
+.ct-row .rw-t small i {
+  color: var(--dim);
+}
+.ct-end {
+  margin: 16px 0 0;
+  text-align: center;
+  font-style: italic;
+  font-size: 13px;
+  color: var(--dim);
+}
+.ct-end::before {
+  content: '';
+  display: block;
+  width: 120px;
+  height: 1px;
+  margin: 0 auto 12px;
+  background: linear-gradient(90deg, transparent, var(--line), transparent);
 }
 
 /* ------------------------------------------------------------ motion */

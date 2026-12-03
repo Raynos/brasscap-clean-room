@@ -62,8 +62,8 @@ export interface MapView {
   /** Quest givers, pastimes, finds and beaten foes, bottom first. */
   pins?: readonly MapPin[];
   selected?: string | null;
-  /** Buttons over the view's top-right corner (CSS px): labels keep out from under them. */
-  corner?: { w: number; h: number };
+  /** Buttons over the view's top-right corner (CSS px), or its bottom-right one: labels keep out from under them. */
+  corner?: { w: number; h: number; bottom?: boolean };
 }
 
 /** Map marks for every POI given the discovered list. Reuses `out`. */
@@ -951,7 +951,7 @@ export class MapRenderer {
         const tw = c.measureText(m.name).width;
         const r = glyphRadius(m) * k;
         let lx = x + r + 5;
-        const edge = y < ch + 9 ? cw : w;
+        const edge = (view.corner?.bottom ? y > h - ch - 9 : y < ch + 9) ? cw : w;
         if (lx + tw > edge - 4 && x - r - 5 - tw > 4) lx = x - r - 5 - tw;
         const x0 = lx - 2;
         const y0 = y - 9;
