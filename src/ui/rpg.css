@@ -18,6 +18,12 @@
   transform-origin: 0 0;
   will-change: transform;
 }
+/* (the screen inside its insets: tags.ts reads its box to keep words on the glass) */
+.rt-safe {
+  position: absolute;
+  inset: calc(6px + var(--st)) calc(6px + var(--sr)) calc(6px + var(--sb)) calc(6px + var(--sl));
+  visibility: hidden;
+}
 .rt-in {
   position: absolute;
   left: 0;
@@ -28,6 +34,17 @@
   align-items: center;
   gap: 1px;
   white-space: nowrap;
+}
+/* no clear place for it (under a banner, or its owner behind the HUD's own pieces) */
+.rt-mk,
+.rt-nm,
+.rt-bk {
+  transition: opacity 0.14s ease;
+}
+.rt.hid .rt-mk,
+.rt.hid .rt-nm,
+.rt.bk-hid .rt-bk {
+  opacity: 0;
 }
 .rt-mk,
 .rt-nm,
@@ -77,18 +94,23 @@
   text-transform: uppercase;
   color: var(--dim);
 }
+/* The bubble is as wide as its words up to a cap: sized by the column it was the width of the name
+   under it, or with no name of its longest word, eight lines tall. */
 .rt-bk {
   position: relative;
-  max-width: 172px;
+  width: max-content;
+  min-width: 64px;
+  max-width: 190px;
   margin-bottom: 7px;
   padding: 5px 9px 6px;
   border-radius: 9px;
   background: rgba(246, 232, 203, 0.94);
   color: #2a160d;
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 600;
   line-height: 1.25;
   white-space: normal;
+  text-wrap: balance;
   text-align: center;
   text-shadow: none;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
@@ -97,7 +119,7 @@
 .rt-bk::after {
   content: '';
   position: absolute;
-  left: 50%;
+  left: calc(50% + var(--tail, 0px));
   bottom: -6px;
   margin-left: -6px;
   border: 6px solid transparent;
@@ -109,8 +131,8 @@
   to { opacity: 1; transform: none; }
 }
 #ui.desktop .rt-bk {
-  max-width: 220px;
-  font-size: 12.5px;
+  max-width: 250px;
+  font-size: 13.5px;
 }
 
 /* ------------------------------------------------------------ quest tracker */
