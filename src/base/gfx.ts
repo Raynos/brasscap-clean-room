@@ -14,12 +14,13 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, Loop, attribute, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, mrt, normalView, output, packNormalToRGB, pass,
-  positionGeometry, positionWorld, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
+  positionGeometry, positionWorld, pow, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
@@ -66,7 +67,7 @@ export function pickTier(): Tier {
         { radius: 0, size: 2048, every: 0, bias: -0.0006, normalBias: 0.6 },
       ],
       screen: 'none',
-      samples: 4,
+      samples: Number(q.get("samples") ?? 4),
       lamps: 12,
       clustered: false,
     };
@@ -210,7 +211,7 @@ export class BaseGfx {
       });
       return rays;
     });
-    pipeline.outputNode = Fn(() => {
+    const graded = Fn(([grain]: any) => {
       const lin = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
       if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(shafts()).mul(dial('god', 0.7)));
       const col = lin.mul(u.exposure.mul(dial('exposure', 0.58))).toVar();
@@ -245,10 +246,23 @@ export class BaseGfx {
       col.assign(mix(col, vec3(0.55, 0.02, 0), clamp(r2.mul(2.6), 0, 1).mul(u.damage)));
       const g = fract(sin(dot(screenCoordinate.xy.add(fract(air.time).mul(61)), vec2(12.9898, 78.233))).mul(43758.5453));
       // enough to break banding in the dark; more only where the picture is bright enough to hide it
-      col.addAssign(g.sub(0.5).mul(dot(col, vec3(0.3, 0.5, 0.2)).mul(0.012).add(0.005)));
+      col.addAssign(g.sub(0.5).mul(dot(col, vec3(0.3, 0.5, 0.2)).mul(0.012).add(0.005)).mul(grain));
       col.mulAssign(float(1).sub(u.fade));
       return vec4(max(col, 0), 1);
-    })();
+    });
+    // The phone's edges are smoothed twice. Its four samples are averaged while the picture is
+    // still in light, not in tones: a sunlit coat against a wall in shade is ten to one, the
+    // average of an edge pixel is the coat's, and every outline in the sun was a staircase one
+    // pixel to the step (the critic's "stair-step edges on the hero"). So the finished picture,
+    // in tones, is gone over once more for its edges. (?nofxaa: without.)
+    if (tier.screen === 'none' && !q.has('nofxaa')) {
+      const toned = graded(0);
+      const smooth = fxaa(vec4(pow(toned.rgb, vec3(1 / 2.2)), 1));
+      // (the grain that breaks banding goes on after: laid on before, every speck of it is an edge)
+      const out = pow(max(smooth.rgb, 0), vec3(2.2));
+      const g = fract(sin(dot(screenCoordinate.xy.add(fract(air.time).mul(61)), vec2(12.9898, 78.233))).mul(43758.5453));
+      pipeline.outputNode = vec4(max(out.add(g.sub(0.5).mul(dot(out, vec3(0.3, 0.5, 0.2)).mul(0.012).add(0.005)).mul(float(1).sub(u.fade))), 0), 1);
+    } else pipeline.outputNode = graded(1);
 
     // the game warms its shaders up before the first frame. Three's own warm-up compiles for the
     // canvas, which this frame never draws the scene to; drawing one whole frame compiles what is used.
