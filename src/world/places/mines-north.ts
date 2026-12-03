@@ -1407,7 +1407,7 @@ function drainMain(d: Dresser, r: number): V3 {
     const o = run[0]!;
     const m = d.at(o[0], o[2], 0, o[1]);
     m.translate(-o[0], -o[1], -o[2]);
-    pipeRun(m, run, r, RUST, 3.6);
+    pipeRun(m, run, r, shade(RUST, 0.5), 3.6);
     // a strap up to the roof at each joint
     for (const q of run.slice(1)) m.box(q[0], q[1] + r + 0.4, q[2], 0.05, 0.8, 0.05, IRON, 0.3);
     m.pop();
@@ -1485,7 +1485,8 @@ function pumpHouse(d: Dresser): void {
     m.pop();
     // the pump rod: a balk of pine strapped in iron, down into the pit
     const topY = BY + HL * Math.sin(TILT);
-    m.box(PX, (topY - 0.6) / 2 - 0.2, BZ, 0.3, topY - 0.6 + 0.4, 0.3, 0x9a7450, 0);
+    // (oiled and smoke-dark: as raw pine, 0x9a7450, it stood beside the boiler lamps as a glowing orange bar)
+    m.box(PX, (topY - 0.6) / 2 - 0.2, BZ, 0.3, topY - 0.6 + 0.4, 0.3, 0x533828, 0);
     for (let y = 1.4; y < topY - 1; y += 1.5) m.box(PX, y, BZ, 0.36, 0.16, 0.36, IRON, 0.4);
     m.box(PX, topY - 0.5, BZ, 0.2, 0.9, 0.5, IRON, 0.4);
     // guides for it on a timber frame over the pit
@@ -1567,7 +1568,7 @@ function pumpHouse(d: Dresser): void {
     // ---- the rising main: up out of the pit, across the floor on bents, along the east wall to the drain
     const MY = 5.0;
     const EX = 320.3;
-    pipeRun(m, [[PX + 0.75, 0.1, BZ], [PX + 0.75, MY, BZ], [EX, MY, BZ], [EX, MY, 63.0], [319.5, 3.4, 64.7], [319.1, 2.36, 65.4]], 0.3, RUST, 2.4);
+    pipeRun(m, [[PX + 0.75, 0.1, BZ], [PX + 0.75, MY, BZ], [EX, MY, BZ], [EX, MY, 63.0], [319.5, 3.4, 64.7], [319.1, 2.36, 65.4]], 0.3, shade(RUST, 0.5), 2.4); // (darker: full rust beside the lamps was a glowing orange bar across the cave)
     // the main stop valve on the riser
     m.box(PX + 0.75, 2.0, BZ, 0.8, 0.8, 0.8, IRON, 0.4);
     m.box(PX + 0.75, 2.6, BZ, 0.3, 0.5, 0.3, IRON, 0.4);
