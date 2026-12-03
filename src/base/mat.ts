@@ -212,6 +212,10 @@ export function terrainNode(): THREE.Material {
     // a deeper, redder earth than the old flat sand: under this sun the pale one bleached to cream
     sand.mulAssign(vec3(1.0, 0.94, 0.9).mul(dial('sand', 0.84)));
     sand.mulAssign(nMid.mul(0.16).add(nGrain.mul(0.14)).add(0.86));
+    // drifts of darker, redder earth, a few paces to a few dozen across: where the dust lies thin
+    // and the hardpan shows (one even tone from wall to wall was a sheet of card)
+    const drift = smoothstep(0.42, 0.68, N(wp.xz.div(37).add(0.71)).g).mul(0.6).add(smoothstep(0.46, 0.64, N(wp.xz.div(12.5).add(0.23)).r).mul(0.4));
+    sand.mulAssign(mix(vec3(1), vec3(0.72, 0.62, 0.58), drift));
     // clods: patches a couple of metres across, each its own tone
     sand.mulAssign(D(wp.xz.div(38)).g.mul(0.12).add(0.94));
     // Where sand gives way to rock is ragged, by the grain of the ground and not by the triangle: a
@@ -306,7 +310,7 @@ export function terrainNode(): THREE.Material {
     const mid2 = fall(50, 170, length(wp.sub(cameraPosition)));
     const clod = D(wp.xz.div(7).add(0.13));
     const plate = D(wp.xz.div(23).add(0.57));
-    const clods = clod.g.sub(0.5).mul(0.1).add(plate.g.sub(0.5).mul(0.1)).sub(clod.r.mul(0.035)).mul(mid2).mul(flatness).mul(step(vMat, 1.5));
+    const clods = clod.g.sub(0.5).mul(0.1).add(plate.g.sub(0.5).mul(0.1)).sub(clod.r.mul(0.035)).mul(1.5).mul(mid2).mul(flatness).mul(step(vMat, 1.5));
     alb.mulAssign(clods.add(1));
     // cobbles: stones a hand or two across, lying in drifts, each with its lit edge and its shadow
     const cobble = stone(21, 0.63, 0.004).mul(patch.mul(0.85).add(0.15)).mul(mid2);

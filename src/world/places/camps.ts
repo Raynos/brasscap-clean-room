@@ -1088,11 +1088,15 @@ const TIN: Col = 0xa9aeb2;
 const PATCHES: Col[] = [0x6a2a22, 0x6a5a3a, 0x24262c, 0x7a6a52];
 const BONE: Col = 0xd8ccb0;
 
+/** A palisade log: warm brown bark (a cold grey wall with chalk-white points read as plastic) and an axe-cut point in raw wood. */
+const PALE_BARK: Col = 0x553624;
+const PALE_CUT: Col = 0xb38a58;
+
 /** Instanced pieces: palisade logs and the sharpened stakes in front of them. */
 function registerCampKinds(d: Dresser): void {
   d.kind('cc_pale', (m) => {
-    m.cyl(0, -0.7, 3.0, 0, 0.21, 0.17, 6, BARK, 0);
-    m.cyl(0, 3.0, 3.6, 0, 0.17, 0.02, 6, CUT, 0);
+    m.cyl(0, -0.7, 3.0, 0, 0.21, 0.17, 6, PALE_BARK, 0);
+    m.cyl(0, 3.0, 3.6, 0, 0.17, 0.02, 6, PALE_CUT, 0);
     m.cyl(0, 2.2, 2.34, 0, 0.19, 0.185, 6, shade(BARK, 0.6), 0);
   });
   d.kind('cc_stake', (m) => {
@@ -1433,6 +1437,13 @@ function palisadeArc(d: Dresser, cx: number, cz: number, r: number, a0: number, 
           lash(m, pa[0], 1.02, pa[2], 0.1, 0.12);
           lash(m, pa[0], 2.28, pa[2], 0.1, 0.12);
           if (shore) trod(m, [inx * 2, 2.1, inz * 2], [inx * 9, -0.2, inz * 9], 0.07, 0.06, TIMBER);
+          // a lantern on an iron hook outside the wall, every few chords: the wall is found by its lights at dusk
+          if ((i / per) % 4 === 2) {
+            const ox = -inx * 2.3;
+            const oz = -inz * 2.3;
+            m.box(ox * 0.75, 2.62, oz * 0.75, Math.abs(ox) * 0.6 + 0.04, 0.035, Math.abs(oz) * 0.6 + 0.04, IRON, 0.4);
+            lantern(d, m, ox, 2.56, oz, true, 9);
+          }
         },
         gy,
       );
@@ -2344,7 +2355,10 @@ function sluiceClaim(d: Dresser, keep: KeepOut[]): void {
     // the notice
     m.push().translate(2.8, h(2.8, -5.8), -5.8).rotate(0, 2.2, 0);
     trod(m, [0, -0.3, 0], [0.02, 1.9, 0], 0.05, 0.04, TIMBER);
-    tbox(m, 0, 1.45, 0.04, 1.4, 0.72, 0.04, shade(PLANK, 0.8));
+    // (three weathered planks on two battens: its back, which the trail sees first, was one blank pale sheet)
+    for (let i = 0; i < 3; i++) tbox(m, i === 1 ? 0.03 : -0.01, 1.21 + i * 0.24, 0.04, 1.4 - (i === 2 ? 0.08 : 0), 0.235, 0.04, shade(TIMBER, 0.92 + 0.16 * ((i * 7) % 3) * 0.5));
+    for (const sx of [-1, 1]) tbox(m, sx * 0.48, 1.45, 0.005, 0.09, 0.66, 0.035, shade(TIMBER, 0.72));
+    for (const sx of [-1, 1]) for (let i = 0; i < 3; i++) m.box(sx * 0.48, 1.21 + i * 0.24, -0.016, 0.03, 0.03, 0.012, IRON, 0.4);
     d.sign(m, 'Claim No. 9', 0, 1.45, 0.064, 1.3, 0.62, { bg: '#cfc3a4', ink: '#3a2a20', border: '#3a2a20', sub: 'E. Marsh · Keep off · This means you' });
     m.pop();
     // his boots and hat at the water, a pan gone in
