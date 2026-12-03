@@ -36,9 +36,19 @@ export function inRock(y: number, top: number, sky: number): boolean {
   return y < top - UNDER && sky <= NO_SKY;
 }
 
-/** The cell a spot falls in: 50 m squares, the rock's cells apart from the surface's. */
-export function cellKey(x: number, z: number, rock: boolean, size: number): string {
-  return `${Math.floor(x / size)},${Math.floor(z / size)}${rock ? ',r' : ''}`;
+/**
+ * The storey a height is in: under the rim (the canyon and its benches), the mesa tops, or the
+ * buttes over them. A cell and a far block hold one storey each, so a camp on the canyon floor is
+ * not bound in one box with the town on the rim over it: the boxes stay shallow, so the view and
+ * the near shadow map leave out more of what they cannot see (blocks.ts, render/shadows.ts).
+ */
+export function storey(y: number): string {
+  return y < 180 ? ',b0' : y < 300 ? '' : ',b2';
+}
+
+/** The cell a spot falls in: 50 m squares, by storey (at height `y`), the rock's cells apart from the surface's. */
+export function cellKey(x: number, z: number, rock: boolean, size: number, y?: number): string {
+  return `${Math.floor(x / size)},${Math.floor(z / size)}${y === undefined ? '' : storey(y)}${rock ? ',r' : ''}`;
 }
 
 /** Is a rock cell (bound centre `dist` from the camera, radius `r`) close enough to be seen? */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { cellKey, INTERIOR_SEE, inRock, MESA_BELOW, MESA_TOP, mesaHidden, NO_SKY, rockSeen, UNDER } from './cull-logic';
+import { cellKey, INTERIOR_SEE, inRock, MESA_BELOW, MESA_TOP, mesaHidden, NO_SKY, rockSeen, storey, UNDER } from './cull-logic';
 
 describe('dresser cells', () => {
   it('puts a prop well under the ground and out of the sky in the rock; on it, a little under (a cellar, a ditch) or under an overhang, on the surface', () => {
@@ -14,6 +14,14 @@ describe('dresser cells', () => {
     expect(cellKey(120, 60, false, 50)).toBe('2,1');
     expect(cellKey(120, 60, true, 50)).toBe('2,1,r');
     expect(cellKey(-1, 49.9, false, 50)).toBe('-1,0');
+  });
+
+  it('keys a cell by storey, so the canyon floor is not one cell with the rim over it', () => {
+    expect(cellKey(120, 60, false, 50, 250)).toBe('2,1');
+    expect(cellKey(120, 60, false, 50, 40)).toBe('2,1,b0');
+    expect(cellKey(120, 60, true, 50, 40)).toBe('2,1,b0,r');
+    expect(cellKey(120, 60, false, 50, 340)).toBe('2,1,b2');
+    expect(storey(179)).not.toBe(storey(181));
   });
 
   it('shows a rock cell only from close, as the rock interior is', () => {

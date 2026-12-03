@@ -10,6 +10,8 @@
 // far more triangles, since a whole block is drawn even where most of it is
 // off screen: it was taken out.)
 
+import { storey } from './cull-logic';
+
 /** The sizes of block, biggest first: side in metres, and how far all of it must be to draw whole. */
 export const LEVELS: readonly { size: number; near: number }[] = [
   { size: 200, near: 150 },
@@ -18,9 +20,9 @@ export const LEVELS: readonly { size: number; near: number }[] = [
 /** The nearest a block is ever drawn whole. */
 export const NEAR = 75;
 
-/** The block a piece belongs to at one size, by its centre. */
-export function blockKey(x: number, z: number, size: number): string {
-  return `${Math.floor(x / size)},${Math.floor(z / size)}`;
+/** The block a piece belongs to at one size, by its centre (and its storey, cull-logic.ts, given its height). */
+export function blockKey(x: number, z: number, size: number, y?: number): string {
+  return `${Math.floor(x / size)},${Math.floor(z / size)}${y === undefined ? '' : storey(y)}`;
 }
 
 /** What one piece of a block would show on its own this frame. */

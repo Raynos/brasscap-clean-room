@@ -140,7 +140,7 @@ function bucket(pieces: Piece[], size: number): Piece[][] {
   const c = new THREE.Vector3();
   for (const p of pieces) {
     p.box.getCenter(c);
-    const k = blockKey(c.x, c.z, size);
+    const k = blockKey(c.x, c.z, size, c.y);
     let l = out.get(k);
     if (!l) out.set(k, (l = []));
     l.push(p);

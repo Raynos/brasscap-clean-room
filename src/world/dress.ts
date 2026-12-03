@@ -97,7 +97,7 @@ export class Dresser {
   at(x: number, z: number, yaw = 0, y?: number, scale = 1): MeshBuilder {
     const top = this.ground.heightAt(x, z);
     const gy = y ?? top;
-    const key = cellKey(x, z, this.rockAt(x, gy, z, top), CELL);
+    const key = cellKey(x, z, this.rockAt(x, gy, z, top), CELL, gy);
     let m = this.cells.get(key);
     if (!m) this.cells.set(key, (m = new MeshBuilder()));
     m.push().translate(x, gy, z).rotate(0, yaw, 0);
@@ -165,7 +165,7 @@ export class Dresser {
     this.count++;
     const k = this.kinds.get(name);
     if (!k) throw new Error(`unknown scatter kind ${name}`);
-    const key = cellKey(x, z, this.rockAt(x, y, z, this.ground.heightAt(x, z)), k.cell);
+    const key = cellKey(x, z, this.rockAt(x, y, z, this.ground.heightAt(x, z)), k.cell, y);
     let cell = k.cells.get(key);
     if (!cell) k.cells.set(key, (cell = { m: [], c: [] }));
     _m.compose(_c.set(x, y, z), _q.setFromEuler(_e.set(tilt, yaw, roll)), _s.set(scale, sy, scale));
@@ -299,7 +299,7 @@ export class Dresser {
         const rock = key.endsWith(',r');
         for (let i = 0; i < cell.m.length / 16; i++) {
           _m.fromArray(cell.m, i * 16);
-          const ck = cellKey(_m.elements[12], _m.elements[14], rock, CELL);
+          const ck = cellKey(_m.elements[12], _m.elements[14], rock, CELL, _m.elements[13]);
           let m = this.cells.get(ck);
           if (!m) this.cells.set(ck, (m = new MeshBuilder()));
           const base = m.count;
