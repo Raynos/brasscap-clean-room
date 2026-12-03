@@ -32,7 +32,7 @@ Fix first, eleven items:
 | 3 | No band leaks | Done | `round-1/combat.md` |
 | 4 | Failed pack leaves | Done | `round-1/combat.md` |
 | 5 | Second step, tracker | Done | `round-1/systems.md` |
-| 6 | Rails at deadly drops | Running | World-design lane |
+| 6 | Rails at deadly drops | Partial | Guards lane dresses them |
 | 7 | Snags on approaches | Done | `round-1/systems.md` |
 | 8 | Camera in rock | Done | `round-1/systems.md` |
 | 9 | Aim toggle, hint words | Done | `round-1/systems.md` |
@@ -51,20 +51,22 @@ Five borrows:
 
 Borrow 3: daily posters and daily dungeons are in, and the repeat
 runs are proven in play (`round-1/borrows.md`, "3, finished"). The
-blue hour was skipped on Jake's word. Late gear to spend on is with
-the round 1 close-out lane.
+blue hour was skipped on Jake's word. Late gear is in: five buys at
+the shops that exist, priced against what a day pays
+(`round-1/borrows.md`).
 
 Borrow 5: the title is a glass card over the live town, from a camera
 that drifts up Main Street, and the loading screen is that camera's
 first frame, baked.
 
-Left for round 1 to count as done:
-
-- `docs/ROUND-1.md`: every item done, partial or skipped, with its
-  commit and shot.
-- A fresh run to the ending card, phone portrait and desktop.
-- Camps no longer join train fights (done). The five daily rules each
-  have a test; the close-out lane checks them in play.
+Round 1 is written up in `docs/ROUND-1.md` (d116029): ten of eleven
+fix-first items done, rails partial; a fresh run reaches the ending
+card on phone and desktop (about 370 s each, all 13 main quests, no
+stalls); the five daily rules are proven in play in all three
+dungeons. Left: the 1014 guards at drops are colliders being given
+bodies (guards lane), and 41 pieces need rails built by hand. One
+question for Jake is in that file: should a daily run ever be harder
+than the story fight just before it.
 
 ## 2. Review R1 (`docs/REVIEW-R1.md`)
 
@@ -191,17 +193,24 @@ To do:
 
 ## Order of work from here
 
-1. The critic's top items on the goldens: rock, the dark places,
-   light balance, sky (lead, under way); timber, props, windows and
-   lanterns (props lane); plants and ground cover (plants lane).
-2. Sibling pass, strongest first: Signal Dunes, Mossgate, Nalati.
-3. Critic round 2 on the goldens.
-4. Targets and a critic for HUD, combat and clips; then the HUD,
-   title and loading look, effects, and motion.
-5. Finish round 1: late gear, `docs/ROUND-1.md`, the fresh run.
-6. Delete the old renderer. Bake and remove the look dials.
-7. Phone fit: trim to the triangle ceiling, hold 60 fps.
-8. Re-shoot all media. Second score against the review. The board.
+1. The critic's top items on the goldens: done for round 1 of the
+   critic (rock, dark places, light balance, sky, timber, props,
+   windows, plants).
+2. Sibling pass: studied (`docs/look/siblings/`); recipe 1, baked
+   lamp pools, is in on the phone tier. Recipes 2 to 8 are the
+   lead's, as time allows.
+3. The play loop (added 2026-12-02 on Jake's word): record the first
+   two minutes of real play, read the sheets, fix what a player
+   meets. `docs/look/play/README.md` keeps the list: 20 found, 13
+   fixed, the rest with the logic and motion lanes.
+4. Critic round 2 on the goldens, when a Fable slot frees.
+5. Targets and a critic for HUD, combat and clips; then the HUD,
+   title and loading look, effects, and motion (motion lane running).
+6. Finish round 1: done but for the rails.
+7. Delete the old renderer. Bake and remove the look dials.
+8. Phone fit: trim to the triangle ceiling, hold 60 fps (lane
+   running).
+9. Re-shoot all media. Second score against the review. The board.
 
 ## Jake's gates
 
@@ -211,15 +220,18 @@ To do:
 | 2 Renderer | Passed: go, the base is the default |
 | 3 Before and after | Not reached |
 
-## Lanes running, 2026-12-02
+## Lanes running, 2026-12-03
 
 | Lane | Model | Doing |
 |---|---|---|
-| Lead | Fable | Renderer, light, sky, rock, title |
-| Props and timber | Fable | Windows, lanterns, props, trestle |
-| Sibling rooms | Fable | Study the eight, port what beats ours |
-| Round 1 close-out | Opus | Late gear, fresh run, `ROUND-1.md` |
-| World design | Opus | Budget trim, drops, design data |
+| Lead | Fable | Renderer, light, the play loop's look bugs |
+| Guards and masonry | Fable | Bodies for the guards, hand rails |
+| Motion | Fable | Strips of every move, group G fixes |
+| First-play logic | Opus | The play loop's logic bugs |
+| Phone fit | Opus | Where the triangles go, then the trim |
 
 Finished: plants (`docs/look/country/`), dungeons
-(`round-1/borrows.md`), people (`docs/look/people/`), critic round 1.
+(`round-1/borrows.md`), people (`docs/look/people/`), critic round 1,
+props and timber (`docs/look/props/`), sibling study
+(`docs/look/siblings/`), world design (`round-1/world.md`), round 1
+close-out (`docs/ROUND-1.md`).
