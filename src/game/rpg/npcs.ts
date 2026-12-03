@@ -31,6 +31,7 @@ const findPoi = (id: string) => poiById.get(id);
 const _c = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
+const DOWN = new THREE.Vector3(0, -1, 0);
 const rand = () => Math.random();
 /** The animator clip for each act at a station (all of them existing clips). */
 const ACT_CLIP: Record<Act, string | null> = { idle: null, work: 'work', lean: 'lean', talk: 'talk', interact: 'interact' };
@@ -143,7 +144,7 @@ export class NpcActor {
   settle(game: Game): void {
     if (this.settled) return;
     this.settleTries++;
-    const gy = game.physics.groundY(this.pos.x, this.baseY + 2.4, this.pos.z, 9);
+    const gy = this.floorUnder(game, this.baseY + 2.4, 9);
     if (gy > -Infinity) {
       this.pos.y = gy;
       this.groundY = gy;
@@ -155,6 +156,17 @@ export class NpcActor {
       _c.set(this.pos.x, this.pos.y + 0.95, this.pos.z);
       this.collider = game.physics.addCylinder(_c, 0.85, 0.3);
     }
+  }
+
+  /**
+   * The first solid surface under their feet, not counting their own body: a
+   * probe that starts inside their collider stops at once, and a walking one
+   * stood on it (1.6 to 1.9 m up in the air) until this left it out.
+   */
+  private floorUnder(game: Game, fromY: number, drop: number): number {
+    _a.set(this.pos.x, fromY, this.pos.z);
+    const h = game.physics.raycast(_a, DOWN, drop, undefined, this.collider ?? undefined);
+    return h ? h.point.y : -Infinity;
   }
 
   get isSettled(): boolean {
@@ -175,7 +187,7 @@ export class NpcActor {
       this.groundT -= dt;
       if (this.groundT <= 0 || (frame + this.index) % 4 === 0) {
         this.groundT = 0.25;
-        const gy = game.physics.groundY(this.pos.x, this.baseY + 1.6, this.pos.z, 4);
+        const gy = this.floorUnder(game, this.baseY + 1.6, 4);
         if (gy > -Infinity) this.groundY = gy;
       }
       this.pos.y += (this.groundY - this.pos.y) * Math.min(1, dt * 10);
