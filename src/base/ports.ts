@@ -13,7 +13,6 @@ import {
 } from 'three/tsl';
 import { air, fall, fogAmount, skyCol } from './air';
 import { skyVis } from './light';
-import { farGroundNode } from './mat';
 
 /** A uniform that follows the old material's `{ value }` every frame (objects are shared, numbers copied). */
 const follow = (u: any) => (typeof u.value === 'number' ? uniform(u.value).onRenderUpdate(() => u.value) : uniform(u.value));
@@ -204,11 +203,6 @@ const PORTS: [string, Port][] = [
   ['position.z / 30.0', headlamp],
   ['abs(r - 0.78)', reticle],
   ['vec3(2.6, 0.5, 0.16)', warning],
-];
-
-/** Shaders the base replaces outright: found on a mesh, the mesh gets this material instead. */
-export const REPLACED: [string, () => THREE.Material | null][] = [
-  ['long shadows of country we never see', () => farGroundNode()],
 ];
 
 export const unported = new Set<string>();
