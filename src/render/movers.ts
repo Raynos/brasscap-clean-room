@@ -22,6 +22,18 @@ const WORN_MAX = 1.5;
 
 type Bounded = THREE.Mesh & { boundingSphere?: THREE.Sphere | null };
 
+/**
+ * Where each body in the scene stands, as it is this frame: x, lowest bone's y, z, and half its
+ * breadth, four numbers to a body. The frame lays a soft shade on the ground under each
+ * (base/gfx.ts), which is what seats a figure where only lamps light it and nothing casts.
+ */
+export const footprints: number[] = [];
+
+function shown(o: THREE.Object3D): boolean {
+  for (let p: THREE.Object3D | null = o; p; p = p.parent) if (!p.visible) return false;
+  return true;
+}
+
 function inScene(o: THREE.Object3D, scene: THREE.Scene): boolean {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === scene) return true;
   return false;
@@ -63,6 +75,7 @@ export function boundMovers(scene: THREE.Scene, frame: number): void {
         m.frustumCulled = true;
       });
   }
+  footprints.length = 0;
   for (const [m, pad] of bodies) {
     if (!inScene(m, scene)) {
       release(m);
@@ -71,6 +84,7 @@ export function boundMovers(scene: THREE.Scene, frame: number): void {
     }
     _box.makeEmpty();
     for (const b of m.skeleton.bones) _box.expandByPoint(_p.setFromMatrixPosition(b.matrixWorld));
+    if (shown(m)) footprints.push((_box.min.x + _box.max.x) / 2, _box.min.y, (_box.min.z + _box.max.z) / 2, Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / 2);
     // into the mesh's own space (the sphere is read with its matrixWorld)
     const s = m.boundingSphere!;
     _box.getBoundingSphere(s);

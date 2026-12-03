@@ -13,8 +13,8 @@
 // (no screen-space effects), noao, notraa, lamps=N, noclust.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, Loop, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, mrt, normalView, output, packNormalToRGB, pass,
-  positionWorld, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
+  Fn, If, Loop, attribute, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, mrt, normalView, output, packNormalToRGB, pass,
+  positionGeometry, positionWorld, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -23,7 +23,7 @@ import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
-import { boundMovers } from '../render/movers';
+import { boundMovers, footprints } from '../render/movers';
 import { terrainBase } from '../world/terrain';
 import { air, dial, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './air';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
@@ -93,6 +93,8 @@ const _sun = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _view = new THREE.Frustum();
 const _vp = new THREE.Matrix4();
+const _footM = new THREE.Matrix4();
+const _footP = new THREE.Vector3();
 
 /** The game's renderer and frame (`game.gfx`), made by `newGfx`. */
 export class BaseGfx {
@@ -309,6 +311,60 @@ export class BaseGfx {
   /** The game says where the floor under a point is; the lamp pools are baked onto it. */
   set floorUnder(f: (p: THREE.Vector3) => number | null) {
     this.lamps.floorUnder = f;
+    this.floorOf = f;
+  }
+  private floorOf: ((p: THREE.Vector3) => number | null) | null = null;
+
+  // A soft shade on the ground under every figure near the camera. The sun's shadow seats a figure
+  // in the sun, and the evening glow's in a cliff's shade; where only lamps light a place (the
+  // Hollow, a mine) nothing casts, and people stood on the ground like cut-outs laid on a picture.
+  private feet = (() => {
+    const g = new THREE.CircleGeometry(1, 20);
+    g.rotateX(-Math.PI / 2);
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    m.colorNode = vec3(0.05, 0.02, 0.05);
+    g.setAttribute('k', new THREE.InstancedBufferAttribute(new Float32Array(16), 1));
+    m.opacityNode = float(1).sub(smoothstep(0.05, 1, length(positionGeometry.xz))).mul(attribute('k', 'float'));
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = -3;
+    m.polygonOffsetUnits = -3;
+    const mesh = new THREE.InstancedMesh(g, m, 16);
+    mesh.frustumCulled = false;
+    // all sixteen are always drawn (three sizes an instanced mesh's matrices when it first draws
+    // it); one with no figure to stand under has no size
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.renderOrder = 1;
+    mesh.name = 'feet';
+    return mesh;
+  })();
+  private placeFeet(): void {
+    const cam = this.camera.position;
+    const near: number[][] = [];
+    const k = this.feet.geometry.attributes.k;
+    for (let i = 0; i < footprints.length; i += 4) {
+      const d = Math.hypot(footprints[i] - cam.x, footprints[i + 1] - cam.y, footprints[i + 2] - cam.z);
+      if (d < 45) near.push([d, footprints[i], footprints[i + 1], footprints[i + 2], footprints[i + 3]]);
+    }
+    near.sort((a, b) => a[0] - b[0]);
+    let n = 0;
+    for (const [d, x, y, z, half] of near) {
+      if (n === 16) break;
+      const floor = this.floorOf ? this.floorOf(_footP.set(x, y + 0.6, z)) : null;
+      const fy = floor ?? y;
+      const up = y - fy; // how far the lowest bone is off the floor: a jump, a fall
+      if (up > 2.5 || up < -1) continue;
+      // smaller and fainter the higher it is, and gone before it is too far to matter
+      const r = THREE.MathUtils.clamp(half * 1.3 + 0.2, 0.42, 1.8) * (1 - Math.max(up, 0) / 2.5) * (1 - THREE.MathUtils.smoothstep(d, 34, 45));
+      if (r < 0.05) continue;
+      _footM.makeScale(r, 1, r).setPosition(x, fy + 0.03, z);
+      // under the sky the sun's own shadow does most of the work
+      k.setX(n, 0.78 * (1 - 0.55 * skyAtPoint(_footP.set(x, fy + 1, z))));
+      this.feet.setMatrixAt(n++, _footM);
+    }
+    _footM.makeScale(0, 0, 0);
+    while (n < 16) this.feet.setMatrixAt(n++, _footM);
+    this.feet.instanceMatrix.needsUpdate = true;
+    k.needsUpdate = true;
   }
   private eye = 1;
   /** The picture's middle brightness before exposure, metered a few times a second; 0 until the first reading. */
@@ -413,7 +469,11 @@ export class BaseGfx {
       Blocks.seeAll(_view);
     }
     // the skinned bodies culled by a bound about their bones (render/movers.ts)
-    if (!q.has('nobound')) boundMovers(this.scene, stat.frames);
+    if (!q.has('nobound')) {
+      boundMovers(this.scene, stat.frames);
+      if (!this.feet.parent) this.scene.add(this.feet);
+      this.placeFeet();
+    }
     this.cost?.begin();
     this.pipeline.render();
     if (stat.frames % 8 === 4) this.meter();
