@@ -100,6 +100,7 @@ export class Game {
   titleCam: ((real: number, cam: THREE.PerspectiveCamera) => THREE.Vector3) | null = null;
   /** Real seconds spent under a title camera: the sky and the river keep moving while the game clock is stopped. */
   private drift = 0;
+  private face = new THREE.Vector3();
   readonly systems: System[] = [];
   /** Ticked every frame with real time, also while paused (menus, minimap). */
   readonly uiSystems: System[] = [];
@@ -386,6 +387,9 @@ export class Game {
       this.gfx.shadowFocus.copy(this.titleCam(real, this.gfx.camera));
       this.world.dresser.cull(this.gfx.camera.position);
     } else this.gfx.shadowFocus.copy(this.player.pos);
+    // a talk's close-up: the render base holds a reflector to the speaker's face
+    const partner = this.rpg.talkPartner;
+    (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();

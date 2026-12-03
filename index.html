@@ -10,6 +10,8 @@
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="theme-color" content="#1a0d12" />
+    <link rel="preload" as="image" href="/loading-d.jpg" media="(orientation: landscape)" />
+    <link rel="preload" as="image" href="/loading-p.jpg" media="(orientation: portrait)" />
     <title>Brasscap Mesa</title>
     <style>
       html,
@@ -24,6 +26,22 @@
         user-select: none;
         -webkit-touch-callout: none;
         -webkit-tap-highlight-color: transparent;
+      }
+      /* The loading picture is on the page before any script runs (the same one the loading screen
+         then lays over it: src/ui/hud.css .boot), so New game's reload never shows a black frame. */
+      body {
+        background:
+          linear-gradient(180deg, rgba(18, 10, 14, 0.34) 0%, rgba(18, 10, 14, 0) 34%, rgba(18, 10, 14, 0) 55%, rgba(18, 10, 14, 0.78) 100%),
+          url('/loading-d.jpg') center / cover no-repeat,
+          #2a1210;
+      }
+      @media (orientation: portrait) {
+        body {
+          background:
+            linear-gradient(180deg, rgba(18, 10, 14, 0.34) 0%, rgba(18, 10, 14, 0) 34%, rgba(18, 10, 14, 0) 55%, rgba(18, 10, 14, 0.78) 100%),
+            url('/loading-p.jpg') center / cover no-repeat,
+            #2a1210;
+        }
       }
       #game {
         position: fixed;
