@@ -43,7 +43,9 @@ const blockOf = (along: any, y: any) => {
   // columns first (the rock joints upright), each cut into lengths of its own
   const u = along.div(11).add(warp.x.mul(2.2));
   const col = floor(u);
-  const tall = h(vec2(col, 9.1)).mul(26).add(16);
+  // (courses, not pillars: at 16 to 42 m a block was taller than a house and a butte was a row of
+  // upright smears, where every painting lays its rock in beds a few metres deep)
+  const tall = h(vec2(col, 9.1)).mul(8).add(5);
   const v = y.div(tall).add(warp.y.mul(0.8)).add(h(vec2(col, 3.7)).mul(5.3));
   const cell = vec2(col, floor(v));
   const fu = fract(u);
@@ -341,9 +343,12 @@ export function terrainNode(): THREE.Material {
     const blk = blockOf(along, wp.y);
     const sideC = normalize(cross(vec3(0, 1, 0), sn).add(vec3(1e-4, 0, 0)));
     const toSun = dot(sideC, air.sunDir).mul(blk.x.sub(0.5)).mul(2).add(blk.y.sub(0.5).mul(air.sunDir.y).mul(2));
-    const faceC = float(1).sub(smoothstep(0.45, 0.85, n.y));
+    const faceC = float(1).sub(smoothstep(0.58, 0.9, n.y));
     rock.mulAssign(mix(vec3(1), mix(vec3(0.84, 0.74, 0.8), vec3(1.12, 1.2, 1.02), smoothstep(-0.5, 0.5, toSun)), faceC));
-    rock.mulAssign(float(1).sub(fall(0.0, 0.35, blk.z).mul(0.22).mul(faceC)));
+    // (the joint is as wide as it has to be to show: a hand's width near, and never under a pixel
+    // or so at any range, or a butte across the plain has tones and no blocks)
+    const jointW = max(float(0.3), length(wp.sub(cameraPosition)).mul(0.0035));
+    rock.mulAssign(float(1).sub(fall(0.0, jointW, blk.z).mul(0.4).mul(faceC)));
     // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
     // leaves about a metre apart in some beds and not others, and a dark parting a hand high between
     // one bed and the next. They run along the strata, so the eye reads laid rock, not paving.
@@ -358,12 +363,12 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(float(1).add(lam.mul(0.2).mul(smoothstep(0.35, 0.6, b2)).mul(nearBed).mul(lamOn)));
     const parting = fract(sy.mul(0.42).add(b2.mul(1.5)));
     rock.mulAssign(float(1).sub(fall(0.0, 0.09, parting).mul(0.38).mul(nearBed.mul(0.7).add(0.3))));
-    rock.mulAssign(float(1).sub(smoothstep(0.3, 0.7, column.r).mul(0.15)));
+    rock.mulAssign(float(1).sub(smoothstep(0.3, 0.7, column.r).mul(0.08)));
     rock.mulAssign(float(1).sub(course.r.mul(0.09)));
     // (varnish runs down a cliff that stands under the sky. Underground, and on any face that leans
     // well back, the same streaks ran down the slope like rain.)
     const varnished = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(float(1).sub(smoothstep(0.3, 0.6, sn.y)));
-    rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28).mul(varnished)));
+    rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.14).mul(varnished)));
     // flats: sand by country
     const sand = mix(srgb(140, 104, 96), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
     sand.assign(mix(sand, srgb(186, 114, 80), smoothstep(170, 235, wp.y)));
@@ -548,7 +553,7 @@ export function terrainNode(): THREE.Material {
       // (faintly, or the face turns to brickwork) its courses
       const column = D(vec2(along.div(64), wp.y.div(110))).g.sub(0.5);
       const course = D(vec2(along.div(22), wp.y.div(10))).g.sub(0.5);
-      const face = float(1).sub(smoothstep(0.45, 0.85, n.y));
+      const face = float(1).sub(smoothstep(0.58, 0.9, n.y));
       const side = normalize(cross(vec3(0, 1, 0), n).add(vec3(1e-4, 0, 0)));
       const blk = blockOf(along, wp.y);
       const turn = blk.x.sub(0.5).mul(1.5).add(column.mul(0.35)).add(course.mul(0.2));
