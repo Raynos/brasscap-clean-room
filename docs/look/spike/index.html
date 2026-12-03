@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Brasscap renderer spike</title>
+<title>Brasscap renderer: old against new</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zilla+Slab:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -53,61 +53,72 @@ li + li { margin-top: 6px; }
 <body>
 <main>
   <header>
-    <h1>Renderer spike: the world on three's WebGPURenderer</h1>
-    <p class="dim">The game's whole static world (terrain, every place, 64 lamps as real lights), rebuilt on node materials with cascaded sun shadows, occlusion on indirect light, stable anti-aliasing and bloom. One afternoon's port; no art has changed yet.</p>
+    <h1>The whole game on three's WebGPURenderer</h1>
+    <p class="dim">Since the first spike (static world, one lens), the render base has been built: the game runs on it end to end behind a <code>?base</code> flag, with people, fights, effects, the river and the mines. The old renderer is still the default. No art has changed; this page shows the two renderers drawing the same game.</p>
   </header>
 
   <section class="verdict">
     <span class="tag">Recommendation: go</span>
-    <p>The picture holds on the new renderer, and it fits the frame once three things are engineered into the base. Each draw costs about twice what it does today, as the research notes warned, so the base has to draw less.</p>
+    <p>The picture is at parity above ground and better underground, and the frame cost is now in reach on both tiers. The first spike cost 27 ms a frame; two changes brought the desktop frame to 9 ms at the same lens.</p>
     <ol>
-      <li><b>Cache the far shadow cascades.</b> The sun never moves here, so only the nearest cascade is redrawn each frame. Measured: 27 ms falls to 14.5 ms.</li>
-      <li><b>One geometry pass on the phone.</b> Occlusion and anti-aliasing want a second pass over the scene; desktop keeps it, the phone gets occlusion a cheaper way. Measured: 14.5 ms falls to 6.7 ms.</li>
-      <li><b>Batch the world's cells.</b> About 750 draws per pass today; the target is under 200. Not yet built.</li>
+      <li><b>Shadow maps that are not redrawn.</b> Three maps round the drifter: 24 m every frame, 100 m every fifth frame, the whole zone once (the sun never moves).</li>
+      <li><b>One pass over the scene.</b> Occlusion and stable anti-aliasing read normal and velocity that the scene pass writes beside its colour, instead of drawing the scene twice.</li>
+      <li><b>Still to do: batch the world's cells.</b> A draw costs two to three times what it does today, so fewer draws is the lever that is left. Target: under 200 a pass.</li>
     </ol>
   </section>
 
   <section>
-    <h2>Main Street, old renderer and new</h2>
+    <h2>Main Street</h2>
     <div class="pair">
-      <figure><a href="main-street-old.jpg"><img src="main-street-old.jpg" alt="Main Street on the old renderer"></a><figcaption>Today · WebGLRenderer, hand-written shaders</figcaption></figure>
-      <figure><a href="main-street-new.jpg"><img src="main-street-new.jpg" alt="Main Street on the new renderer"></a><figcaption class="new">Spike · WebGPURenderer, node materials</figcaption></figure>
-    </div>
-    <p class="dim" style="margin-top:10px">The spike has no people, effects or water yet (static world only). What is already different: soft shadow edges that hold to the horizon, occlusion under the awnings and eaves, lamps that light the boardwalks, no shimmer on the wires.</p>
-  </section>
-
-  <section>
-    <h2>Three more lenses on the new renderer</h2>
-    <div class="three">
-      <figure><a href="lazy-k-new.jpg"><img src="lazy-k-new.jpg" alt="The Lazy K on the new renderer"></a><figcaption class="new">The Lazy K</figcaption></figure>
-      <figure><a href="camp-new.jpg"><img src="camp-new.jpg" alt="A Tin Hand stockade on the new renderer"></a><figcaption class="new">A Tin Hand stockade</figcaption></figure>
-      <figure><a href="canyon-new.jpg"><img src="canyon-new.jpg" alt="The trestle on the new renderer"></a><figcaption class="new">The trestle (river not ported)</figcaption></figure>
+      <figure><a href="main-street-old.jpg"><img src="main-street-old.jpg" alt="Main Street on the old renderer"></a><figcaption>Today · WebGLRenderer</figcaption></figure>
+      <figure><a href="main-street-new.jpg"><img src="main-street-new.jpg" alt="Main Street on the render base"></a><figcaption class="new">Base · WebGPURenderer</figcaption></figure>
     </div>
   </section>
 
   <section>
-    <h2>Frame cost, Main Street, 1440 × 900</h2>
-    <div class="scroll">
-    <table>
-      <thead><tr><th>Frame</th><th>Draws</th><th>Triangles</th><th>CPU per frame</th><th>Per draw</th></tr></thead>
-      <tbody>
-        <tr class="old"><td>Today, WebGLRenderer</td><td>1,188</td><td>2.36M</td><td>3.3 ms</td><td>2.8 µs</td></tr>
-        <tr><td>Spike, everything on, nothing cached</td><td>4,810</td><td>9.36M</td><td class="bad">27.4 ms</td><td>5.7 µs</td></tr>
-        <tr><td>Spike, far cascades cached</td><td>1,870</td><td>3.74M</td><td>14.5 ms</td><td>7.8 µs</td></tr>
-        <tr><td>Spike, cached, one geometry pass</td><td>1,116</td><td>2.35M</td><td class="good">6.7 ms</td><td>6.0 µs</td></tr>
-        <tr><td>Spike on its WebGL2 backend, everything on</td><td>4,806</td><td>9.36M</td><td class="bad">27.6 ms</td><td>5.7 µs</td></tr>
-      </tbody>
-    </table>
+    <h2>In play, with the HUD</h2>
+    <div class="pair">
+      <figure><a href="play-old.jpg"><img src="play-old.jpg" alt="The Stage Road in play on the old renderer"></a><figcaption>Today</figcaption></figure>
+      <figure><a href="play-new.jpg"><img src="play-new.jpg" alt="The Stage Road in play on the render base"></a><figcaption class="new">Base</figcaption></figure>
     </div>
-    <h2 style="margin-top:22px">Same lens, phone-sized viewport, 804 × 1748</h2>
+  </section>
+
+  <section>
+    <h2>The Hollow: 48 lamps as real lights, where there were 8</h2>
+    <div class="pair">
+      <figure><a href="hollow-old.jpg"><img src="hollow-old.jpg" alt="The Hollow on the old renderer"></a><figcaption>Today</figcaption></figure>
+      <figure><a href="hollow-new.jpg"><img src="hollow-new.jpg" alt="The Hollow on the render base"></a><figcaption class="new">Base</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>The canyon and the river</h2>
+    <div class="pair">
+      <figure><a href="canyon-old.jpg"><img src="canyon-old.jpg" alt="The trestle on the old renderer"></a><figcaption>Today</figcaption></figure>
+      <figure><a href="canyon-new.jpg"><img src="canyon-new.jpg" alt="The trestle on the render base"></a><figcaption class="new">Base</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Phone tier, 402 × 874</h2>
+    <div class="pair" style="max-width:720px">
+      <figure><a href="phone-old.jpg"><img src="phone-old.jpg" alt="Phone view on the old renderer"></a><figcaption>Today</figcaption></figure>
+      <figure><a href="phone-new.jpg"><img src="phone-new.jpg" alt="Phone view on the render base"></a><figcaption class="new">Base</figcaption></figure>
+    </div>
+  </section>
+
+  <section>
+    <h2>Frame cost</h2>
     <div class="scroll">
     <table>
-      <thead><tr><th>Frame</th><th>Draws</th><th>Triangles</th><th>CPU per frame</th></tr></thead>
+      <thead><tr><th>Frame</th><th>Draws today</th><th>Draws on the base</th><th>CPU on the base</th></tr></thead>
       <tbody>
-        <tr class="old"><td>Today, WebGLRenderer</td><td>856</td><td>2.02M</td><td>2.6 ms</td></tr>
-        <tr><td>Spike, everything on, nothing cached</td><td>2,956</td><td>6.73M</td><td>15.4 ms</td></tr>
-        <tr><td>Spike, far cascades cached</td><td>812</td><td>2.48M</td><td>6.6 ms</td></tr>
-        <tr><td>Spike, cached, one geometry pass</td><td>509</td><td>1.62M</td><td class="good">4.3 ms</td></tr>
+        <tr><td>Main Street, 1440 × 900</td><td>1,081</td><td>944</td><td class="good">9.0 ms</td></tr>
+        <tr><td>Same lens, first spike (four cascades, prepass)</td><td></td><td>4,810</td><td class="bad">27.4 ms</td></tr>
+        <tr><td>Stage Road in play</td><td>1,042</td><td>955</td><td>9.9 ms</td></tr>
+        <tr><td>Stockade fight</td><td>462</td><td>902</td><td>5.0 ms</td></tr>
+        <tr><td>Main Street, phone tier</td><td>856</td><td>541 to 750</td><td>4.3 to 6.7 ms</td></tr>
+        <tr><td>Stage Road, phone tier</td><td>798</td><td>852</td><td>6.9 ms</td></tr>
       </tbody>
     </table>
     </div>
@@ -116,21 +127,21 @@ li + li { margin-top: 6px; }
   <section>
     <h2>How to read the numbers</h2>
     <ul>
-      <li>CPU per frame is the median time of the render call over 120 frames, in a headless desktop browser on this Mac while two other agents were running game bots. Treat it as relative, not absolute.</li>
-      <li>This is not a phone. A phone's processor is several times slower per draw, which is why draws have to come down to about 200 before the phone tier is real. The phone has to be measured on the device.</li>
-      <li>Graphics-chip time from the browser's timers was too noisy on a shared machine to print. It needs a quiet run.</li>
-      <li>The two backends of the new renderer cost the same here, so falling back to its WebGL2 backend on a phone buys nothing by itself.</li>
+      <li>CPU is the median time of the frame's render call over 120 frames, in a headless desktop browser on this Mac while other agents ran game bots. The old renderer's own call takes 3.3 ms at Main Street and 2.6 ms in the phone viewport. Treat all of it as relative.</li>
+      <li>This is not a phone. The phone tier has been measured only in a phone-sized desktop viewport; the device is still to do.</li>
+      <li>Graphics-chip time was too noisy on a shared machine to print.</li>
+      <li>Phone-tier draws swing because the near shadow map is redrawn every other frame.</li>
     </ul>
   </section>
 
   <section>
-    <h2>What "go" commits to</h2>
+    <h2>What is not on the base yet</h2>
     <ul>
-      <li>Port the remaining hand-written shaders to node materials: characters, creatures, effects, water, the first-person view model, pickups. The lit world (most of the picture) already went through one function.</li>
-      <li>Build the base in <code>src/base/</code>: renderer, materials, light, atmosphere, post, tiers. The old path stays behind a flag until a parity board matches, then it is deleted.</li>
-      <li>Then the look work starts on a base that has contact shadows, bounce light, clustered lamps and a stable image to build on.</li>
+      <li>God rays (the warm shaft glow toward the sun in today's frames).</li>
+      <li>Wrap lighting on leaves and cloth, and the river's real shadow (it reads the baked sky probe for now).</li>
+      <li>A staged check of every effect (dust, tracers, rings, warning discs) against the old renderer, and the first-person view model.</li>
     </ul>
-    <p class="dim" style="margin-top:10px">The other road is to stay on today's renderer: visible gains from day one, but no stable anti-aliasing, screen-space bounce or reflections from three's shipped passes, and each would be weeks of hand-written work.</p>
+    <p class="dim" style="margin-top:10px">If the answer is no-go, the base stays behind its flag and costs nothing; the people and country work now under way is geometry and holds on either renderer.</p>
   </section>
 </main>
 </body>
