@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
   normalize, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, select, sin, smoothstep, step, texture, uniform,
-  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy,
+  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract,
 } from 'three/tsl';
 import { hand } from '../render/lit';
 import { RIVER_Y } from '../world/layout';
@@ -152,6 +152,17 @@ export function terrainNode(): THREE.Material {
     const course = D(vec2(along.div(22), wp.y.div(10)));
     rock.mulAssign(column.g.mul(0.3).add(0.85));
     rock.mulAssign(course.g.mul(0.2).add(0.9));
+    // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
+    // leaves about a metre apart in some beds and not others, and a dark parting a hand high between
+    // one bed and the next. They run along the strata, so the eye reads laid rock, not paving.
+    const sy = yy.add(dot(wp.xz, vec2(0.035, 0.022)));
+    const b2 = N(vec2(0.37, sy.mul(0.071))).g;
+    const b3 = N(vec2(0.71, sy.mul(0.29))).b;
+    const nearBed = fall(70, 240, length(wp.sub(cameraPosition)));
+    const lam = sin(sy.mul(5.5).add(b3.mul(9)));
+    rock.mulAssign(float(1).add(lam.mul(0.2).mul(smoothstep(0.35, 0.6, b2)).mul(nearBed)));
+    const parting = fract(sy.mul(0.42).add(b2.mul(1.5)));
+    rock.mulAssign(float(1).sub(fall(0.0, 0.09, parting).mul(0.38).mul(nearBed.mul(0.7).add(0.3))));
     rock.mulAssign(float(1).sub(smoothstep(0.3, 0.7, column.r).mul(0.15)));
     rock.mulAssign(float(1).sub(course.r.mul(0.09)));
     rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28)));
