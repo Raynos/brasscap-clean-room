@@ -102,7 +102,7 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   const dy = d.y.mul(dist);
   const t = select(abs(dy).greaterThan(0.01), dy.div(H), float(1));
   const k = select(abs(dy).greaterThan(0.01), float(1).sub(exp(t.negate())).div(t), float(1));
-  od.addAssign(air.fogDensity.mul(4.6 * dial('fog', 0.45)).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k));
+  od.addAssign(air.fogDensity.mul(3.3 * dial('fog', 0.45)).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k));
   const f = float(1).sub(exp(od.negate()));
   const az = sunAz(d);
   const sd = max(dot(d, air.sunDir), 0);
