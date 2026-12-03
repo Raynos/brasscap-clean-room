@@ -23,9 +23,9 @@ const PEAR = 0x6c7858;
 const SAGE = 0x8a8a76; // (greyer: under the gold sun the greens came out lime, 129,126,51 where the paintings' brush is 127,78,57)
 const SAGE_D = 0x4d5840;
 const SAGE_L = 0xb0ae96;
-const GRASS = 0xd0bd84;
+const GRASS = 0xb8a268; // (dry straw: at 0xd0bd84 with tips of 0xe8ddb0 a tuft in the evening light on red earth read as lit from inside)
 const GRASS_D = 0x75633f;
-const GRASS_L = 0xe8ddb0;
+const GRASS_L = 0xcdbb84;
 const ROCK = 0x9b5a3a;
 const ROCK_D = 0x71402b;
 const BARK = 0x5a4232;
@@ -1307,7 +1307,9 @@ export function registerNature(d: Dresser): void {
   // ---- ground cover, near ring: no shadows, gone past a stone's throw
   d.kind('grass_a', (m) => grassTuft(m, rng, 0.5, 11, GRASS, GRASS_D, GRASS_L, 1), 'grass', false, NEAR, 25);
   // (the sown country uses grass_a alone, and bunches past it: the other two are for a place that wants a short or a green tuft)
-  d.kind('grass_b', (m) => grassTuft(m, rng, 0.34, 10, 0xd8c890, 0x8a7444, 0xece2b8, 1), 'grass', false, NEAR, 25);
+  // (dry straw, not cream: at 0xd8c890 with tips of 0xece2b8 it was the palest thing on the ground,
+  // and where the evening's rose light fell on red earth a tuft of it read as lit from inside)
+  d.kind('grass_b', (m) => grassTuft(m, rng, 0.34, 10, 0xb39a5e, 0x7a6238, 0xc9b177, 1), 'grass', false, NEAR, 25);
   d.kind('grass_c', (m) => grassTuft(m, rng, 0.6, 7, 0x9aa04e, 0x5f6a30, 0xbcbf6c, 1), 'grass', false, NEAR, 25);
   d.kind('stones', (m) => stones(m, rng, 4, 0.5, 0.12), 'none', false, NEAR, 25);
   // ---- mid ring
