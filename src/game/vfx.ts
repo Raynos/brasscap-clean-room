@@ -396,7 +396,7 @@ export interface StarOpts {
   near?: boolean;
   /**
    * With `dir`: a crescent of flat cream facets thrown out ahead of the blow, this half-angle wide
-   * (radians), thinning as it opens. A blow that goes straight into the screen throws a whole ring.
+   * (radians), thinning as it opens. A blow that goes straight into the screen opens it to one side.
    */
   arc?: number;
 }
@@ -656,7 +656,8 @@ export class Vfx {
     this.burst(at, { n: big ? 16 : 9, speed: [1.5, big ? 8 : 5.5], dir, cone: 0.7, life: [0.22, 0.5], size: [0.05, 0.12], color: [0.75, 0.07, 0.04], gravity: 13, drag: 1.6, alpha: 0.95 });
     this.star(at, {
       n: big ? 4 : 3,
-      r: big ? 0.66 : 0.5,
+      // (the one he takes is drawn on him: smaller, so it is a cut and not a cover)
+      r: (big ? 0.66 : 0.5) * (taken ? 0.72 : 1),
       w: big ? 0.034 : 0.028,
       life: big ? 0.17 : 0.14,
       hole: 0.5,
@@ -1109,11 +1110,15 @@ export class Vfx {
       }
       if (s.arc > 0) {
         // the crescent: widest in the middle, run out to a point at each end, two tones a cut
-        const ring = fan <= 0;
-        const half = ring ? Math.PI : s.arc;
-        const segs = ring ? 10 : 6;
+        // (A blow that goes straight into the screen has no side to open toward. It threw a whole
+        // ring, and a ring of flat cream facets beside the drifter was a paper plate: it opens to
+        // one side of its own choosing, thinner.)
+        const blind = fan <= 0;
+        const half = s.arc * (blind ? 0.8 : 1);
+        const segs = 6;
+        if (blind) a0 = s.seed * 6.2832;
         const rr = s.r * (0.34 + 0.5 * e);
-        const th = s.r * 0.3 * (1 - u) * (ring ? 0.55 : 1);
+        const th = s.r * 0.3 * (1 - u) * (blind ? 0.6 : 1);
         const al = (u < 0.4 ? 0.88 : u < 0.7 ? 0.6 : 0.34) * Math.abs(sign);
         const dim: Rgb = [s.c1[0] * 0.86, s.c1[1] * 0.78, s.c1[2] * 0.62];
         for (let i = 0; i < segs; i++) {
@@ -1121,8 +1126,8 @@ export class Vfx {
           const f1 = (i + 1) / segs;
           const b0 = a0 - half + f0 * 2 * half;
           const b1 = a0 - half + f1 * 2 * half;
-          const t0 = ring ? th : th * Math.sin(f0 * Math.PI);
-          const t1 = ring ? th : th * Math.sin(f1 * Math.PI);
+          const t0 = th * Math.sin(f0 * Math.PI);
+          const t1 = th * Math.sin(f1 * Math.PI);
           _b.copy(_r).multiplyScalar(Math.cos(b0)).addScaledVector(_u, Math.sin(b0));
           _side.copy(_r).multiplyScalar(Math.cos(b1)).addScaledVector(_u, Math.sin(b1));
           _p0.copy(_a).addScaledVector(_b, rr + t0 * 0.6);
