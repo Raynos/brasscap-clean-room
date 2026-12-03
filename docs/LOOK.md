@@ -512,6 +512,62 @@ its pipes. Not done from round 7: a lit face on the Needle (the sun
 does not reach it at this hour; the painting lit it anyway) and the
 cliff over Perdition.
 
+### After the critic's round 8 (mean 5.7 of 10)
+
+The eighth blind round is in `docs/look/critic/r8/`: 5.7, with 19
+things broken. No frame is under 4.5; the saloon is 7.5 and has
+nothing from the hunt list. The critic's main finding is scale: the
+paintings carry three sizes of information on every rock, roof and
+stretch of ground, and the frames carry one or two (whole-frame
+detail is under the painting's in 18 of 21 frames).
+
+Done from its list, before the session's time ran out:
+
+| Seen | Cause | Fix |
+|---|---|---|
+| Rock smeared, no blocks | Blocks 16 to 42 m tall | Courses 5 to 13 m deep |
+| No joints at range | A joint 0.35 m wide | As wide as a pixel needs |
+| Leaning rock smooth | Blocks only on upright rock | Up to a 45 degree lean |
+| Shaded cliff one skin | Fill light from all sides | Fill has a direction |
+| Lanterns burn white | Glass 3.15, 2.3, 2.0 | Amber: 3.0, 2.05, 1.05 |
+
+Measures (box detail, the critic's own boxes): Main Street's butte
+2.87 before, 3.85 after, 3.80 in the painting. The near cliffs at
+the Lazy K and Perdition gained planes but not detail (1.84 against
+3.77, 2.66 against 4.27): they want ledges and rubble in the mesh,
+which no shader gives.
+
+The shaded fill's direction went in between rounds 7 and 8 (the
+round 8 frames do not have it): each block of a shaded cliff takes
+the fill by its own turn from the face it is part of, so the cliff
+over Perdition, the Needle and the west portal's wall show planes
+and a wall's tone as a whole holds.
+
+The look dials are baked: every `dial('name', value)` is now its
+value, and the `?k=` mechanism is deleted. The four frames shot
+before and after the bake differ by 0.5 to 1.4%, which is the
+shaded-fill change and noise.
+
+Not done from round 8, in the critic's order of worth:
+
+1. The far land is empty (high rim, the town from above, the
+   mission): scatter stops short, one kind of cactus.
+2. Far mesas are stacked boxes, and the haze at the Needles ends on
+   a ruled line.
+3. The Needle has no lit flank; the storm is one muddy value with
+   no sky.
+4. One ground plant, evenly spread; bushes read as rock shards; box
+   rocks at the camp.
+5. Caves: the Mother Lode's wall is a diamond chequer and too
+   light; the pump house's floor is empty and evenly lit.
+6. Built things are one colour to a face (mission blocks, the
+   Hollow's store front, Perdition's jail); roofs from above are a
+   chequer.
+7. Small: hay that reads as floating at the Lazy K, white stripes
+   on the canyon's water, the mission well's glow, the Long Drop's
+   ground at full saturation, no contact shadow under the hero on
+   the phone.
+
 ## The manual's 92 techniques, on this room
 
 State on 2026-12-02. Done: built and checked. Part: some of it is in.
