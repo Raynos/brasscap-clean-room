@@ -30,7 +30,7 @@ Real-play boss checks (bots that shoot, roll and drink, no damage cheats):
 1. **Play it on a real iPhone.** Frame rate, heat, touch feel and sound
    are all unchecked on hardware. The frame-rate governor
    (`src/game/governor.ts`, real phones only) and the every-other-frame
-   near shadow pass (`Quality.shadowEvery` in `src/render/gfx.ts`) have
+   near shadow pass (the phone tier's `every: 2` in `src/base/gfx.ts`) have
    only run in a desktop browser.
 2. **If it runs slow: chunk the world geometry.** World meshes are merged
    with bounds of about 130 m, so little is culled. Measured in a phone

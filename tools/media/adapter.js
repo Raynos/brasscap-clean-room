@@ -40,7 +40,7 @@
 //     (toasts, the slam skills' impact, the travel fade, the respawn camera)
 //     is moved onto it. Shorter timers (the kit's own waits) stay real.
 //   - The phone tier everywhere: init.js makes the page a touch phone, which
-//     is what picks the game's phone quality (src/render/gfx.ts). For the
+//     is what picks the game's phone quality (src/base/gfx.ts). For the
 //     desktop view the HUD layout and the input device are switched live.
 window.MEDIA_ADAPTER = {
   // ======================================================== node side (data)

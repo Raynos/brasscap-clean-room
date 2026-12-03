@@ -1,8 +1,7 @@
 // @ts-nocheck
 // The render base (docs/REMASTER-MANUAL.md, stage 0): one renderer, one frame.
-// `installBase` readies three's WebGPURenderer and takes over the three places
-// the game asks for a renderer or a material (`Gfx`, `makeLit`, the terrain);
-// from then on everything is drawn here. Open the game with ?base to use it.
+// `installBase` readies three's WebGPURenderer and hands the game its lit
+// materials (`makeLit`, render/lit.ts); `newGfx` is the game's frame.
 //
 // The frame: sun shadow maps (drawn only as they change) -> the scene in
 // linear HDR, hazed in the materials, writing normal and velocity beside its
@@ -22,7 +21,6 @@ import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
 import { SUN_DIR, atmo } from '../render/atmosphere';
-import { gfxBase, isTouch, pickQuality } from '../render/gfx';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { boundMovers } from '../render/movers';
@@ -35,6 +33,9 @@ import { poolTier } from './pools';
 import { REPLACED, frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
 const q = new URLSearchParams(location.search);
+
+// (?touch: a desk standing in for a phone gets the phone's picture too, so review shots are honest)
+const isTouch = navigator.maxTouchPoints > 0 || 'ontouchstart' in window || q.has('touch');
 
 export interface Tier {
   name: 'phone' | 'desktop';
@@ -88,16 +89,15 @@ export function pickTier(): Tier {
 
 const filmic = (x: any) => clamp(x.mul(x.mul(2.51).add(0.03)).div(x.mul(x.mul(2.43).add(0.59)).add(0.14)), 0, 1);
 
-/** Stands where the game's `Gfx` stood (src/render/gfx.ts): same fields, same calls. */
 const _sun = new THREE.Vector3();
 const _fwd = new THREE.Vector3();
 const _view = new THREE.Frustum();
 const _vp = new THREE.Matrix4();
 
+/** The game's renderer and frame (`game.gfx`), made by `newGfx`. */
 export class BaseGfx {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 1600);
-  readonly quality = pickQuality();
   readonly tier: Tier;
   /** The sun's shadow maps; the game sets `farDirty` when the static world is built. */
   readonly shadows: any;
@@ -422,7 +422,9 @@ export class BaseGfx {
   }
 }
 
-/** Ready the renderer (it starts asynchronously) and stand the base in for the old one. */
+let ready: THREE.WebGPURenderer | null = null;
+
+/** Ready the renderer (it starts asynchronously); main.ts waits for it before the game or the fly camera starts. */
 export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance' });
   await renderer.init();
@@ -438,5 +440,11 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   // the phone draws far blocks of rock coarser (?farlod=a,b: the error allowed past 75 and 150 m; 0 for none)
   const farlod = (q.get('farlod') ?? '0.15,0.3').split(',').map(Number);
   terrainBase.far = pickTier().name === 'phone' && farlod[0]! > 0 ? { 75: farlod[0]!, 150: farlod[1] ?? farlod[0]! } : null;
-  gfxBase.make = () => new BaseGfx(renderer);
+  ready = renderer;
+}
+
+/** The game's frame, on the renderer `installBase` readied. */
+export function newGfx(): BaseGfx {
+  if (!ready) throw new Error('newGfx before installBase');
+  return new BaseGfx(ready);
 }
