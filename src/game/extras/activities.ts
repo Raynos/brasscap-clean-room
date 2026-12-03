@@ -17,7 +17,7 @@ import { bottleModel, gateModel, kegModel, postModel, startPostModel, tinModel, 
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onExplosion, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
 import type { ExtrasHud } from './hud';
-import { beats, CourseRun, dynamitePoints, formatScore, formatTime, GALLERY_POINTS, galleryPick, mathRandom, medalFor, rayHitSphere, type P3 } from './logic';
+import { beats, CourseRun, dynamitePoints, earnsPay, formatScore, formatTime, GALLERY_POINTS, galleryPick, mathRandom, medalFor, rayHitSphere, type P3 } from './logic';
 
 const TINS: TinKind[] = ['duck', 'outlaw', 'deacon'];
 const TIN_Y: Record<TinKind, number> = { duck: 1.2, outlaw: 1.22, deacon: 1.22 };
@@ -358,6 +358,12 @@ export class Activities {
     const def = run.def;
     this.clearRun();
     const old = g.state.best(def.id);
+    if (!earnsPay(def, score)) {
+      // a round with nothing hit: no pay, no best, and no quest counts it
+      this.hud.showResult({ title: def.name, score: formatScore(def, score), medal: '', best: old === undefined ? 'No best yet' : `Best ${formatScore(def, old)}`, isNew: false, sub: 'Nothing hit, nothing paid' });
+      g.sound.cue('dry_fire');
+      return;
+    }
     const isNew = g.state.setBest(def.id, score, def.higherIsBetter) && beats(def, score, old);
     const medal = medalFor(def, score);
     let sub = '';

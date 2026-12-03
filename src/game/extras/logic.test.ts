@@ -9,6 +9,7 @@ import {
   containerReady,
   CourseRun,
   dynamitePoints,
+  earnsPay,
   eligibleHappenings,
   formatClock,
   formatScore,
@@ -154,5 +155,14 @@ describe('levels, money, refills', () => {
     expect(containerReady(5, undefined, 1e6)).toBe(false);
     expect(containerReady(5, 100, 50)).toBe(false);
     expect(containerReady(5, 100, 106)).toBe(true);
+  });
+});
+
+describe('earnsPay', () => {
+  it('a points round with nothing hit pays nothing; a clock finish always counts', () => {
+    const gallery = getActivity('act_gallery')!;
+    expect(earnsPay(gallery, 0)).toBe(false);
+    expect(earnsPay(gallery, 10)).toBe(true);
+    expect(earnsPay(getActivity('act_bottles')!, 7.4)).toBe(true);
   });
 });

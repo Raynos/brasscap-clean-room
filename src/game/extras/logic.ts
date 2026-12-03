@@ -59,6 +59,11 @@ export function medalFor(def: Pick<ActivityDef, 'medals' | 'higherIsBetter'>, sc
   return ok(g) ? 'gold' : ok(s) ? 'silver' : ok(b) ? 'bronze' : '';
 }
 
+/** Does a finished run count (pay, best, quests)? A points or count round must hit something; a clock only stops on a finish. */
+export function earnsPay(def: Pick<ActivityDef, 'score'>, score: number): boolean {
+  return def.score === 'time' || score > 0;
+}
+
 /** Would `score` beat `best` (no best yet = yes)? Same rule as PlayerState.setBest. */
 export function beats(def: Pick<ActivityDef, 'higherIsBetter'>, score: number, best: number | undefined): boolean {
   return best === undefined || (def.higherIsBetter ? score > best : score < best);
