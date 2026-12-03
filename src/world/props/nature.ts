@@ -16,13 +16,13 @@ import type { Dresser } from '../dress';
 type V3 = [number, number, number];
 type RGB = [number, number, number];
 
-const CACTUS = 0x5f7a45;
+const CACTUS = 0x5e6e4a;
 const CACTUS_D = 0x3d5634;
-const CACTUS_L = 0x869766;
-const PEAR = 0x6d8650;
-const SAGE = 0x87966c;
+const CACTUS_L = 0x868e6c;
+const PEAR = 0x6c7858;
+const SAGE = 0x8a8a76; // (greyer: under the gold sun the greens came out lime, 129,126,51 where the paintings' brush is 127,78,57)
 const SAGE_D = 0x4d5840;
-const SAGE_L = 0xb0ba8e;
+const SAGE_L = 0xb0ae96;
 const GRASS = 0xd0bd84;
 const GRASS_D = 0x75633f;
 const GRASS_L = 0xe8ddb0;
@@ -33,11 +33,11 @@ const BARK_J = 0x7b5c49;
 const BARK_C = 0x8f7f6a;
 const DEADWOOD = 0x8f8172;
 const BLEACHED = 0xab9c86;
-const JUNIPER = 0x4c5c36;
-const LEAF = 0x78844a;
+const JUNIPER = 0x4c543c;
+const LEAF = 0x7a7652;
 const LEAF_GOLD = 0xa88f4c;
-const MESQUITE = 0x74804f;
-const WILLOW = 0x6c8a48;
+const MESQUITE = 0x74745a;
+const WILLOW = 0x626848;
 const BONE = 0xd9cdb4;
 const DUST = 0xc98f62;
 
@@ -520,7 +520,7 @@ export function balancedRock(m: MeshBuilder, rng: Rng, h: number, y0: number): v
 export function saguaro(m: MeshBuilder, rng: Rng, h: number, arms = -1): void {
   const r = 0.24 + h * 0.024;
   const hue = rng.next();
-  const C = mixCol(CACTUS, 0x6f8246, hue * 0.6);
+  const C = mixCol(CACTUS, 0x6c7a4e, hue * 0.6);
   const D = mixCol(CACTUS_D, 0x4c5a34, hue * 0.6);
   const L = mixCol(CACTUS_L, 0x9da35c, hue * 0.6);
   const lx = rng.range(-0.03, 0.03) * h;
@@ -792,7 +792,7 @@ function scrub(m: MeshBuilder, rng: Rng, o: { r: number; h: number; lift: number
 function yucca(m: MeshBuilder, rng: Rng): void {
   const n = 13;
   const D = 0x55653a;
-  const C = 0x8c9a58;
+  const C = 0x8a8e62;
   const trunk = 0.28;
   tube(m, [[0, -0.1, 0], [0.02, trunk, 0.01]], [0.12, 0.07], 5, [0x6e5c3c, 0x8f7c50], { open: true, star: 0.7 });
   for (let i = 0; i < n; i++) {
@@ -883,7 +883,7 @@ function reeds(m: MeshBuilder, rng: Rng): void {
     const h = rng.range(0.9, 1.8);
     const lx = rng.range(-0.25, 0.25);
     const lz = rng.range(-0.25, 0.25);
-    shard(m, [x, -0.2, z], [x + lx, h, z + lz], 0.035, 0x5d7038, i % 2 ? 0x93a04e : 0xa9ad5c);
+    shard(m, [x, -0.2, z], [x + lx, h, z + lz], 0.035, 0x5c6840, i % 2 ? 0x8e9258 : 0xa6a66a);
     if (i % 4 === 0) bud(m, [x + lx * 0.85, h * 0.85, z + lz * 0.85], [x + lx * 1.05, h + 0.2, z + lz * 1.05], 0.04, 0x4a2e1c, 0x5a3a22, 0x6e4a2c, 0.5);
   }
 }
@@ -1112,9 +1112,9 @@ function mesquite(m: MeshBuilder, rng: Rng): void {
 function willow(m: MeshBuilder, rng: Rng): void {
   const n = 5;
   const a0 = rng.range(0, 6.3);
-  const G = mixCol(WILLOW, 0x8c9a4c, rng.next() * 0.6);
+  const G = mixCol(WILLOW, 0x7c7c50, rng.next() * 0.6);
   const D = shade(G, 0.55);
-  const L = mixCol(shade(G, 1.2), 0xd2d08a, 0.3);
+  const L = mixCol(shade(G, 1.2), 0xb8b48c, 0.3);
   for (let i = 0; i < n; i++) {
     const a = a0 + (i / n) * Math.PI * 2 + rng.range(-0.4, 0.4);
     const d = i === 0 ? 0.15 : rng.range(0.7, 1.2);

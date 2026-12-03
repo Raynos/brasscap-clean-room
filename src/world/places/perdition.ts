@@ -900,9 +900,19 @@ function jail(d: Dresser, keep: KeepOut[]): void {
       for (let i = 0; i < 5; i++) m.cyl(0.98 + i * 0.185, 1.2, 2.25, -T / 2, 0.022, 0.022, 4, IRON, 0.4);
       for (let i = 0; i < 4; i++) m.cyl(1.08 + i * 0.18, 1.95, 2.75, -D + T / 2, 0.022, 0.022, 4, IRON, 0.4);
       m.push().translate(DOOR - 0.5, -0.1, 0.02).rotate(0, -1.9, 0).rotate(0, 0, -0.06);
-      m.box(0.5, 1.1, 0, 1.0, 2.15, 0.05, shade(RUST, 0.8), 0.25);
-      for (const yy of [0.35, 1.1, 1.85]) m.box(0.5, yy, 0.03, 1.0, 0.09, 0.02, IRON, 0.4);
-      m.box(0.5, 1.5, 0.03, 0.4, 0.3, 0.02, 0x15110f, 0);
+      // (three plates between straps on both faces, a rim, rivets and the hatch: seen from behind it
+      // was one flat red slab)
+      for (let i = 0; i < 3; i++) m.box(0.18 + i * 0.32, 1.1, 0, 0.31, 2.15, 0.05, shade(RUST, 0.62 + 0.14 * ((i * 7) % 3)), 0.25);
+      for (const sz of [-0.03, 0.03]) {
+        for (const yy of [0.35, 1.1, 1.85]) {
+          m.box(0.5, yy, sz, 1.0, 0.09, 0.02, IRON, 0.4);
+          for (let k = 0; k < 5; k++) m.box(0.1 + k * 0.2, yy, sz * 1.5, 0.035, 0.035, 0.02, shade(IRON, 1.5), 0.5);
+        }
+        for (const sx of [0.02, 0.98]) m.box(sx, 1.1, sz, 0.05, 2.15, 0.02, IRON, 0.4);
+        for (const yy of [0.04, 2.16]) m.box(0.5, yy, sz, 1.0, 0.05, 0.02, IRON, 0.4);
+        m.box(0.5, 1.5, sz, 0.4, 0.3, 0.02, 0x15110f, 0);
+        for (const bx of [0.4, 0.5, 0.6]) m.box(bx, 1.5, sz * 1.4, 0.018, 0.3, 0.018, IRON, 0.4);
+      }
       m.pop();
       // ---- the roof: vigas, the west ones burnt through; planks left over the east end
       for (let k = 0; k < 5; k++) {
