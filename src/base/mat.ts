@@ -283,7 +283,7 @@ export function terrainNode(): THREE.Material {
     const span = max(length(dFdx(wp.xz)), length(dFdy(wp.xz)));
     const steady = fall(1.8, 3.2, max(abs(dFdx(ramp)), abs(dFdy(ramp))).div(max(span, 1e-4)));
     const onRoad = w.mul(step(0.03, rd.b)).mul(inside).mul(steady);
-    alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.42).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.12)));
+    alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.2).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.1)));
     // hoof and boot prints down the middle of a road: small dark dents, thickest between the ruts
     const print = fall(0.34, 0.42, D(wp.xz.div(5.3).add(0.21)).b).mul(fall(0.2, 1.3, abs(off))).mul(onRoad);
     alb.mulAssign(float(1).sub(print.mul(0.4)));
