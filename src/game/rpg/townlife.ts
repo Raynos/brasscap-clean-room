@@ -21,6 +21,7 @@ import {
   DOORS,
   DRIFTERS,
   drifterShown,
+  giveWay,
   lineLength,
   MAIN_STREET,
   mayGoOut,
@@ -193,11 +194,11 @@ export class TownLife {
       const dx = tgt.x - f.pos.x;
       const dz = tgt.z - f.pos.z;
       const d = Math.hypot(dx, dz);
-      // give way to the drifter: stop a moment rather than walk through them
+      // give way to the drifter: walk round him, never up to him (waiting only when right on him)
       const px = p.x - f.pos.x;
       const pz = p.z - f.pos.z;
-      const blocked = px * px + pz * pz < 1.4 * 1.4 && px * dx + pz * dz > 0;
-      const step = blocked ? 0 : f.pace * dt;
+      const way = d > 1e-4 && Math.abs(p.y - f.pos.y) < 3 ? giveWay(dx / d, dz / d, px, pz) : { x: dx / (d || 1), z: dz / (d || 1), wait: false };
+      const step = way.wait ? 0 : f.pace * dt;
       if (d <= step) {
         f.pos.x = tgt.x;
         f.pos.z = tgt.z;
@@ -207,10 +208,10 @@ export class TownLife {
           continue;
         }
       } else if (step > 0) {
-        f.pos.x += (dx / d) * step;
-        f.pos.z += (dz / d) * step;
+        f.pos.x += way.x * step;
+        f.pos.z += way.z * step;
       }
-      f.yaw = turnToward(f.yaw, Math.atan2(dx, dz), 7, dt);
+      f.yaw = turnToward(f.yaw, Math.atan2(way.x, way.z), 7, dt);
       f.groundT -= dt;
       if (f.groundT <= 0) {
         f.groundT = 0.25;

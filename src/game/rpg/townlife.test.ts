@@ -31,6 +31,8 @@ import {
   WALK,
   type RoundInput,
   type Station,
+  giveWay,
+  BERTH,
 } from './townlife-logic';
 
 const fixed = (v: number) => () => v;
@@ -240,5 +242,40 @@ describe('a town with hours: drifters on the roads', () => {
   it('gives bodies only to the nearest few in range', () => {
     expect(drifterShown([10, 500, 20, 30, 40, 50], 4, 130)).toEqual([true, false, true, true, true, false]);
     expect(drifterShown([200, 300], 4, 130)).toEqual([false, false]);
+  });
+});
+
+describe('a town with hours: giving the drifter room', () => {
+  /** A walker from (0, 0) to (0, 20) at walking pace, the drifter standing at (sx, sz). */
+  function pass(sx: number, sz: number) {
+    let x = 0;
+    let z = 0;
+    let near = Infinity;
+    let t = 0;
+    const dt = 1 / 30;
+    for (; t < 40 && Math.hypot(x, 20 - z) > 0.1; t += dt) {
+      const d = Math.hypot(-x, 20 - z);
+      const w = giveWay(-x / d, (20 - z) / d, sx - x, sz - z);
+      if (!w.wait) {
+        x += w.x * WALK * dt;
+        z += w.z * WALK * dt;
+      }
+      near = Math.min(near, Math.hypot(sx - x, sz - z));
+    }
+    return { t, near, x, z };
+  }
+
+  it('walks round someone standing square in the way, never up to his nose', () => {
+    for (const sx of [0, 0.3, -0.5, 0.9]) {
+      const r = pass(sx, 8);
+      expect(r.near).toBeGreaterThan(BERTH.stop + 0.2);
+      // and still gets there, not long after
+      expect(r.t).toBeLessThan(20 / WALK + 4);
+    }
+  });
+
+  it('keeps a straight line past someone off to the side or behind', () => {
+    expect(giveWay(0, 1, 2, 3)).toEqual({ x: 0, z: 1, wait: false });
+    expect(giveWay(0, 1, 0, -2)).toEqual({ x: 0, z: 1, wait: false });
   });
 });

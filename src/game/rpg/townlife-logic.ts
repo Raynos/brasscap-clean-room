@@ -433,3 +433,29 @@ export function ringStations(home: { x: number; z: number; yaw: number }): Stati
 export function turnStation(home: { x: number; z: number; yaw: number }): Station {
   return { x: home.x, z: home.z, yaw: home.yaw + Math.PI / 2, act: 'work', label: 'seeing to things', dwell: [8, 13] };
 }
+
+/** How wide a berth a walker on Main Street gives the drifter (metres, side to side), and how far ahead they look. */
+export const BERTH = { room: 1.3, ahead: 4, stop: 0.75 } as const;
+
+/**
+ * A walker's way past the drifter. `tx, tz` is the unit way to where they are
+ * going, `px, pz` the drifter from them. Someone standing in the way is walked
+ * round on the side away from him, more sharply the nearer he is, so nobody
+ * walks up and stops nose to nose; only right on top of him do they wait.
+ * Returns a unit direction and whether to wait.
+ */
+export function giveWay(tx: number, tz: number, px: number, pz: number): { x: number; z: number; wait: boolean } {
+  const ahead = px * tx + pz * tz;
+  // + is toward (tz, -tx), the walker's right
+  const lat = px * tz - pz * tx;
+  const d = Math.hypot(px, pz);
+  if (ahead < -0.3 || ahead > BERTH.ahead || Math.abs(lat) >= BERTH.room) return { x: tx, z: tz, wait: false };
+  if (d < BERTH.stop && ahead > 0) return { x: tx, z: tz, wait: true };
+  const side = lat >= 0 ? -1 : 1;
+  // the nearer and the more square in the way, the harder the turn
+  const k = (1 - Math.abs(lat) / BERTH.room) * (1.6 - Math.max(0, ahead) / BERTH.ahead);
+  const x = tx + side * tz * k;
+  const z = tz - side * tx * k;
+  const l = Math.hypot(x, z) || 1;
+  return { x: x / l, z: z / l, wait: false };
+}
