@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
-  normalize, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, select, sin, smoothstep, step, texture, uniform,
+  normalize, positionGeometry, positionLocal, reflect, positionViewDirection, positionWorld, pow, select, sin, smoothstep, step, texture, uniform,
   uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, Discard, mrt, normalFlat,
 } from 'three/tsl';
 import { hand } from '../render/lit';
@@ -101,6 +101,19 @@ export function litNode(opts: any = {}): THREE.Material {
   m.metalnessNode = float(0);
   // colour over 1 is a light source (lamp glass, windows), as it always was here
   let glow: any = max(alb.sub(1), 0).mul(5).add(u.uEmissive);
+  if (!opts.transparent && !opts.rim) {
+    // Underground a bright thing (native silver, brass, wet iron) shows the dark round it face on and
+    // the lights of the cave along its edges: a face turned nearly edge-on to the eye glows in its own
+    // colour, and one seen square stays deep. Without it a stand of silver columns was matte pastel,
+    // every face one flat tone.
+    // (and each face mirrors a different part of the cave: a few lit patches in a dark vault, so one
+    // facet is bright and its neighbour deep, and they trade as the eye moves)
+    const edge = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.5);
+    const under = float(1).sub(smoothstep(0.02, 0.3, skyVis));
+    const R = reflect(normalize(positionWorld.sub(cameraPosition)), normalWorld);
+    const vault = max(sin(R.x.mul(3.1).add(R.y.mul(2.3))).mul(sin(R.z.mul(2.7).sub(R.y.mul(1.9)))), 0);
+    glow = glow.add(min(alb, vec3(1)).mul(3).add(0.12).mul(edge.add(vault.mul(vault))).mul(gloss).mul(under).mul(6));
+  }
   if (opts.rim) {
     // a back-light rim from the low sun and the sky, so figures lift off the ground behind them
     const V = normalize(cameraPosition.sub(positionWorld));
@@ -319,7 +332,7 @@ export function terrainNode(): THREE.Material {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
         // on Mission Butte lay as charcoal slabs across the courtyard)
         const under = max(float(1).sub(smoothstep(0.3, 0.7, skyVis)), float(1).sub(flatness).mul(0.92)); // a shaft's walls stay dark
-        alb.assign(mix(alb, mix(rock.mul(vec3(0.42, 0.4, 0.42)), srgb(78, 63, 62).mul(nGrain.mul(0.3).add(0.8)), flatness), under));
+        alb.assign(mix(alb, mix(rock.mul(vec3(0.8, 0.7, 0.7)), srgb(78, 63, 62).mul(nGrain.mul(0.3).add(0.8)), flatness), under));
       })
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
         const mrock = mix(rock, vec3(dot(rock, vec3(0.3, 0.5, 0.2))), 0.5).mul(vec3(0.6, 0.54, 0.52));
@@ -335,7 +348,7 @@ export function terrainNode(): THREE.Material {
         const bears = smoothstep(0.46, 0.66, N(wp.xz.div(53).add(wp.y.div(31)).add(0.4)).r);
         const seam = fall(0.005, 0.022, abs(v1.sub(0.5)));
         silverV.assign(max(seam, smoothstep(0.8, 0.88, v2).mul(0.6)).mul(bears).mul(nFine.mul(0.5).add(0.75)));
-        alb.assign(mix(srgb(62, 58, 72).mul(nGrain.mul(0.3).add(0.8)), srgb(184, 194, 220), silverV));
+        alb.assign(mix(srgb(44, 40, 56).mul(nGrain.mul(0.3).add(0.8)), srgb(184, 194, 220), silverV));
         glossV.assign(silverV.mul(0.75).add(0.2));
       });
     // (after the authored materials, so a mine floor has its rubble too; no wind underground)
