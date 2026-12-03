@@ -8,12 +8,12 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
   normalize, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, select, sin, smoothstep, step, texture, uniform,
-  uv, varying, vec2, vec3, vec4, vertexColor,
+  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length,
 } from 'three/tsl';
 import { hand } from '../render/lit';
 import { RIVER_Y } from '../world/layout';
 import { strataTexture } from '../world/terrain';
-import { N, air, dial, fall, srgb } from './air';
+import { N, air, dial, fall, fogAmount, srgb } from './air';
 import { cloudTexture, detailTexture } from './detail';
 import { skyVis } from './light';
 
@@ -126,7 +126,7 @@ export function terrainNode(): THREE.Material {
   const glossV = float(0).toVar('gloss');
   m.colorNode = Fn(() => {
     const wp = positionWorld;
-    const n = normalWorld;
+    const n = normalWorldGeometry; // the true facet, not the tilted block normal below
     const nLow = N(wp.xz.div(310)).r;
     const nMid = N(wp.xz.div(46)).g;
     const cliffUv = vec2(wp.x.add(wp.z), wp.y);
@@ -136,6 +136,10 @@ export function terrainNode(): THREE.Material {
     // rock faces: strata by height
     const yy = wp.y.add(nLow.sub(0.5).mul(16)).add(nMid.sub(0.5).mul(3)).add(nFine.sub(0.5).mul(0.9));
     const rock = texture(strata, vec2(0.5, yy.div(512))).rgb.toVar();
+    // calmer than the raw strata: terracotta, not neon, and the pale caps do not bleach to white in the sun
+    rock.mulAssign(vec3(0.86, 0.74, 0.78));
+    const pale = dot(rock, vec3(0.3, 0.5, 0.2));
+    rock.mulAssign(float(1).sub(smoothstep(0.3, 0.62, pale).mul(0.3)));
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.42)));
     rock.mulAssign(nFine.mul(0.28).add(0.86));
     // the face is built of blocks: tall jointed columns, and within them ledgy courses, each block its
@@ -145,7 +149,7 @@ export function terrainNode(): THREE.Material {
     const course = D(vec2(along.div(22), wp.y.div(10)));
     rock.mulAssign(column.g.mul(0.3).add(0.85));
     rock.mulAssign(course.g.mul(0.2).add(0.9));
-    rock.mulAssign(float(1).sub(column.r.mul(dial('joint', 0.5))));
+    rock.mulAssign(float(1).sub(smoothstep(0.3, 0.7, column.r).mul(dial('joint', 0.4))));
     rock.mulAssign(float(1).sub(course.r.mul(dial('joint', 0.5) * 0.6)));
     rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28)));
     // flats: sand by country
@@ -208,6 +212,29 @@ export function terrainNode(): THREE.Material {
     });
     return vec4(alb, 1);
   })();
+  // A cliff is not one smooth skin: it is blocks, each sitting a little off the plane of the face.
+  // Every block of the joint pattern tilts its own way, so it takes the sun as its own facet and
+  // the face breaks into ledges and slabs.
+  const facet = 0.45;
+  if (surface.rich) {
+    m.normalNode = Fn(() => {
+      const wp = positionWorld;
+      const n = normalWorldGeometry;
+      const along = select(abs(n.x).greaterThan(abs(n.z)), wp.z, wp.x);
+      // three sizes: slabs a dozen metres across, the jointed columns of the colour above, and
+      // (faintly, or the face turns to brickwork) its courses
+      const slab = D(vec2(along.div(210), wp.y.div(290)).add(0.37));
+      const column = D(vec2(along.div(64), wp.y.div(110))).g.sub(0.5);
+      const course = D(vec2(along.div(22), wp.y.div(10))).g.sub(0.5);
+      const face = float(1).sub(smoothstep(0.45, 0.85, n.y));
+      const side = normalize(cross(vec3(0, 1, 0), n).add(vec3(1e-4, 0, 0)));
+      const turn = slab.g.sub(0.5).mul(1.5).add(column.mul(0.9)).add(course.mul(0.2));
+      const lean = slab.b.sub(0.5).mul(1.2).sub(column.mul(0.6)).add(course.mul(0.2));
+      const tilt = side.mul(turn).add(vec3(0, lean, 0));
+      const nw = normalize(n.add(tilt.mul(face).mul(facet * 2)));
+      return normalize(cameraViewMatrix.mul(vec4(nw, 0)).xyz);
+    })();
+  }
   m.roughnessNode = float(1).sub(glossV.mul(0.75));
   m.metalnessNode = silverV.mul(0.6);
   m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05);
@@ -231,6 +258,14 @@ export function farGroundNode(): THREE.Material {
   })();
   m.roughnessNode = float(1);
   m.metalnessNode = float(0);
+  // hazed here (the scene's haze does not reach a surface drawn at the far plane): by the horizon
+  // the plain is the sky's own colour, so the world has no edge
+  m.fog = false;
+  m.outputNode = Fn(() => {
+    const f = fogAmount(positionWorld, cameraPosition);
+    const far = smoothstep(900, 7000, length(positionWorld.sub(cameraPosition)));
+    return vec4(mix(output.rgb, f.rgb, max(f.a, far)), 1);
+  })();
   // drawn at the far plane, behind all real rock (it runs 30 km out, past the camera's reach)
   m.vertexNode = Fn(() => {
     const p = modelViewProjection;
