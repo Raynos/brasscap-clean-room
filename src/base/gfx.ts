@@ -7,24 +7,25 @@
 // The frame: sun shadow maps (drawn only as they change) -> the scene in
 // linear HDR, hazed in the materials, writing normal and velocity beside its
 // colour on the desktop tier -> occlusion -> stable anti-aliasing -> bloom ->
+// shafts of sun through the dust ->
 // the room's filmic grade.
 //
 // Flags: gl (the WebGL2 backend), tier=phone|desktop, pre (a prepass), nopre
 // (no screen-space effects), noao, notraa, lamps=N, noclust.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, builtinAOContext, cameraPosition, clamp, dot, float, fract, max, mix, mrt, normalView, output, packNormalToRGB, pass,
+  Fn, If, Loop, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, max, mix, mrt, normalView, output, packNormalToRGB, pass,
   positionWorld, sample, screenCoordinate, screenUV, sin, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
 import { ao } from 'three/addons/tsl/display/GTAONode.js';
 import { traa } from 'three/addons/tsl/display/TRAANode.js';
-import { atmo } from '../render/atmosphere';
+import { SUN_DIR, atmo } from '../render/atmosphere';
 import { gfxBase, isTouch, pickQuality } from '../render/gfx';
 import { litBase } from '../render/lit';
 import { terrainBase } from '../world/terrain';
-import { air, dial, fogAmount, skyBackground, syncAir } from './air';
+import { air, dial, fall, fogAmount, skyBackground, syncAir } from './air';
 import { Lamps, MesaAmbient, makeSun, syncProbe, type ShadowTier } from './light';
 import { litNode, surface, terrainNode } from './mat';
 import { REPLACED, frame, installPorts, particleTwin, unported } from './ports';
@@ -81,6 +82,9 @@ export function pickTier(): Tier {
 const filmic = (x: any) => clamp(x.mul(x.mul(2.51).add(0.03)).div(x.mul(x.mul(2.43).add(0.59)).add(0.14)), 0, 1);
 
 /** Stands where the game's `Gfx` stood (src/render/gfx.ts): same fields, same calls. */
+const _sun = new THREE.Vector3();
+const _fwd = new THREE.Vector3();
+
 export class BaseGfx {
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 1600);
@@ -99,7 +103,7 @@ export class BaseGfx {
 
   private lamps: Lamps;
   private pipeline: any;
-  private u = { exposure: uniform(1), bloom: uniform(0.8), vignette: uniform(0.75), damage: uniform(0), desat: uniform(0), fade: uniform(0) };
+  private u = { exposure: uniform(1), bloom: uniform(0.8), vignette: uniform(0.75), damage: uniform(0), desat: uniform(0), fade: uniform(0), god: uniform(0), sunUv: uniform(new THREE.Vector2(0.5, 0.5)), aspect: uniform(1) };
   private cpu: number[] = [];
 
   constructor(readonly renderer: THREE.WebGPURenderer) {
@@ -125,6 +129,7 @@ export class BaseGfx {
     const pipeline = (this.pipeline = new THREE.RenderPipeline(renderer));
     const scenePass = pass(scene, camera, tier.screen === 'none' ? { samples: tier.samples } : {});
     let hdr: any = scenePass;
+    let skyDepth: any = null;
     const occlusion = (depth: any, normal: any) => {
       const occ = ao(depth, normal, camera);
       occ.resolutionScale = 0.5;
@@ -141,11 +146,13 @@ export class BaseGfx {
       const preDepth = pre.getTextureNode('depth');
       if (!q.has('noao')) scenePass.contextNode = builtinAOContext(occlusion(preDepth, sample((uv: any) => unpackRGBToNormal(pre.getTextureNode().sample(uv)))));
       if (!q.has('notraa')) hdr = traa(scenePass, preDepth, pre.getTextureNode('velocity'), camera);
+      skyDepth = preDepth;
     } else if (tier.screen === 'one') {
       // the scene itself writes normal and velocity beside its colour; occlusion is laid over the lit
       // picture, fading out of what the sun or a lamp lights brightly (the cheap road: no second pass)
       scenePass.setMRT(mrt({ output, normal: packNormalToRGB(normalView), velocity }));
       const depth = scenePass.getTextureNode('depth');
+      skyDepth = depth;
       const lit: any = scenePass.getTextureNode('output');
       hdr = lit;
       if (!q.has('noao')) {
@@ -157,8 +164,32 @@ export class BaseGfx {
     }
     const glow = bloom(hdr, 0.22, 0.7, 1.15);
     const u = this.u;
+    // Shafts of sun: from each pixel, walk toward the sun on the screen and count how much of the way
+    // is open sky. Whatever stands between (a butte, a roofline, a rider) cuts its shape out of the glow.
+    const shafts = Fn(() => {
+      const rays = float(0).toVar();
+      If(u.god.greaterThan(0.002), () => {
+        const asp = vec2(u.aspect, 1);
+        const dv = u.sunUv.sub(screenUV);
+        const jit = fract(sin(dot(screenCoordinate.xy, vec2(12.9898, 78.233))).mul(43758.5453));
+        const acc = float(0).toVar();
+        const w = float(1).toVar();
+        const ws = float(0).toVar();
+        Loop(24, ({ i }: any) => {
+          const at = screenUV.add(dv.mul(float(i).add(jit).div(24)).mul(0.96));
+          const open = smoothstep(0.999985, 0.999999, skyDepth.sample(at).r);
+          acc.addAssign(open.mul(w).mul(fall(0.0, 0.42, length(at.sub(u.sunUv).mul(asp)))));
+          ws.addAssign(w);
+          w.mulAssign(0.965);
+        });
+        rays.assign(acc.div(ws).mul(fall(0.1, 1.1, length(dv.mul(asp)))).mul(u.god));
+      });
+      return rays;
+    });
     pipeline.outputNode = Fn(() => {
-      const col = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).mul(u.exposure.mul(dial('exposure', 0.9))).toVar();
+      const lin = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
+      if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(shafts()).mul(dial('god', 1.0)));
+      const col = lin.mul(u.exposure.mul(dial('exposure', 0.9))).toVar();
       // tone map with hue kept: map the peak channel, scale the others
       const peak = max(col.r, max(col.g, col.b));
       col.assign(mix(filmic(col), col.mul(filmic(peak).div(max(peak, 1e-4))), 0.55));
@@ -253,6 +284,12 @@ export class BaseGfx {
     u.damage.value = fx.damage;
     u.desat.value = fx.desat;
     u.fade.value = fx.fade;
+    // the sun's place on the screen, and how squarely the camera faces it
+    _sun.copy(SUN_DIR).multiplyScalar(1000).add(this.camera.position).project(this.camera);
+    const facing = this.camera.getWorldDirection(_fwd).dot(SUN_DIR);
+    u.god.value = facing > 0.05 && _sun.z < 1 ? fx.god * THREE.MathUtils.smoothstep(facing, 0.05, 0.45) : 0;
+    u.sunUv.value.set(_sun.x * 0.5 + 0.5, 0.5 - _sun.y * 0.5);
+    u.aspect.value = this.width / Math.max(1, this.height);
     const t0 = performance.now();
     this.pipeline.render();
     this.cpu.push(performance.now() - t0);
