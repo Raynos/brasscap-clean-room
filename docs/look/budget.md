@@ -34,70 +34,99 @@ tables below by hand, only the ceilings.
   of the shadow passes within them, ms med and p95 the median and
   95th percentile frame time; "aft" is the same after the cull work.
 
-## Baseline
+## Baseline and after the cull work
 
-Baseline measured at commit 5c54264 on 2026-12-02.
+Baseline measured at commit 865f513 on 2026-12-02.
+"after" measured on the same commit with the cull work on top (then
+uncommitted), on 2026-12-02.
 
 ### Phone, 402x874 at dpr 2
 
-| lens            | draws | shadow |  tris | ms med | ms p95 |
-|-----------------|------:|-------:|------:|-------:|-------:|
-| main-street     |   706 |    325 | 1.79M |   16.6 |   19.1 |
-| town-from-above |   558 |    352 | 1.38M |   16.6 |   19.1 |
-| saloon          |   572 |    343 | 1.36M |   16.4 |   21.8 |
-| depot           |   664 |    358 | 1.50M |   16.2 |   21.1 |
-| long-drop       |   629 |    329 | 1.58M |   16.5 |   21.5 |
-| needles         |   527 |    162 | 0.91M |   16.7 |   24.5 |
-| lazy-k          |   445 |    202 | 1.05M |   16.4 |   23.9 |
-| boot-hill view  |   432 |    254 | 0.96M |   16.5 |   23.7 |
-| mission         |   382 |    134 | 0.87M |   16.4 |   23.3 |
-| high-rim        |   588 |     89 | 1.41M |   16.9 |   23.2 |
-| perdition       |   338 |    191 | 0.90M |   16.7 |   20.7 |
-| canyon          |   401 |    258 | 1.01M |   16.8 |   21.3 |
-| widows-needle   |   655 |    259 | 1.42M |   16.7 |   19.5 |
-| camp            |   483 |    298 | 0.96M |   16.6 |   19.1 |
-| west-portal     |   335 |    204 | 0.60M |   16.6 |   19.0 |
-| hollow          |   274 |    137 | 0.63M |   16.7 |   18.6 |
-| pump-house      |   293 |    160 | 0.65M |   16.7 |   18.7 |
-| mother-lode     |   288 |    133 | 0.53M |   16.7 |   18.3 |
-| storm           |   655 |    259 | 1.42M |   16.5 |   19.0 |
+| lens            | draw | aft | shad | aft |  tris |   aft |  p95 |  aft |
+|-----------------|-----:|----:|-----:|----:|------:|------:|-----:|-----:|
+| main-street     |  720 | 609 |  332 | 226 | 1.88M | 1.34M | 21.1 | 22.7 |
+| town-from-above |  572 | 455 |  359 | 238 | 1.49M | 0.97M | 19.8 | 22.9 |
+| saloon          |  584 | 580 |  349 | 344 | 1.45M | 1.33M | 18.7 | 22.6 |
+| depot           |  678 | 522 |  365 | 218 | 1.60M | 1.02M | 18.7 | 22.1 |
+| long-drop       |  643 | 541 |  336 | 243 | 1.67M | 1.16M | 18.0 | 25.4 |
+| needles         |  527 | 455 |  162 |  99 | 0.96M | 0.71M | 18.3 | 23.5 |
+| lazy-k          |  445 | 398 |  202 | 153 | 1.11M | 0.85M | 22.6 | 22.4 |
+| boot-hill view  |  440 | 348 |  258 | 169 | 1.01M | 0.57M | 23.1 | 23.4 |
+| mission         |  382 | 345 |  134 | 101 | 0.94M | 0.66M | 23.3 | 21.0 |
+| high-rim        |  590 | 563 |   89 |  74 | 1.47M | 1.15M | 22.6 | 20.5 |
+| perdition       |  338 | 281 |  191 | 136 | 0.95M | 0.61M | 23.3 | 21.5 |
+| canyon          |  401 | 309 |  258 | 166 | 1.08M | 0.71M | 22.1 | 19.1 |
+| widows-needle   |  655 | 608 |  259 | 217 | 1.50M | 1.21M | 21.0 | 22.9 |
+| camp            |  483 | 473 |  298 | 287 | 1.04M | 0.93M | 21.2 | 23.4 |
+| west-portal     |  335 | 281 |  204 | 148 | 0.66M | 0.38M | 19.5 | 22.4 |
+| hollow          |  274 | 233 |  137 |  98 | 0.69M | 0.37M | 21.3 | 24.9 |
+| pump-house      |  293 | 263 |  160 | 131 | 0.76M | 0.50M | 21.3 | 24.3 |
+| mother-lode     |  288 | 255 |  133 | 100 | 0.62M | 0.41M | 21.5 | 23.5 |
+| storm           |  655 | 608 |  259 | 217 | 1.50M | 1.21M | 22.8 | 23.7 |
 
-All phone lenses together: 9225 draws, 20.93M triangles.
+All phone lenses together: 9303 draws, 22.37M triangles; after, 8127 draws,
+16.10M triangles.
 
-Over the ceiling, 16 of 19: main-street (draws, tris); town-from-above
+Over the ceiling after, 14 of 19: main-street (draws, tris); town-from-above
 (draws, tris); saloon (draws, tris); depot (draws, tris); long-drop (draws,
-tris); needles (draws, tris); lazy-k (draws, tris); boot-hill view (draws,
-tris); mission (draws); high-rim (draws, tris); perdition (draws); canyon
-(draws, tris); widows-needle (draws, tris); camp (draws, tris); west-portal
-(draws); storm (draws, tris).
+tris); needles (draws); lazy-k (draws); boot-hill view (draws); mission
+(draws); high-rim (draws, tris); canyon (draws); widows-needle (draws,
+tris); camp (draws, tris); storm (draws, tris).
 
 ### Desktop, 1440x900 at dpr 1
 
-| lens            | draws | shadow |  tris | ms med | ms p95 |
-|-----------------|------:|-------:|------:|-------:|-------:|
-| main-street     |  1160 |    325 | 2.33M |   16.6 |   21.8 |
-| town-from-above |   712 |    352 | 1.64M |   15.8 |   23.3 |
-| saloon          |   674 |    343 | 1.53M |   14.7 |   23.7 |
-| depot           |   862 |    358 | 1.77M |   16.2 |   23.4 |
-| long-drop       |   952 |    329 | 2.00M |   16.5 |   23.4 |
-| needles         |   823 |    162 | 1.45M |   16.6 |   20.4 |
-| lazy-k          |   602 |    202 | 1.25M |   16.6 |   20.2 |
-| boot-hill view  |   485 |    254 | 1.06M |   16.8 |   20.2 |
-| mission         |   548 |    134 | 1.07M |   16.7 |   20.9 |
-| high-rim        |  1008 |     89 | 1.91M |   16.6 |   21.6 |
-| perdition       |   400 |    191 | 1.00M |   16.8 |   21.9 |
-| canyon          |   451 |    258 | 1.12M |   16.3 |   23.1 |
-| widows-needle   |   843 |    259 | 1.61M |   16.3 |   23.6 |
-| camp            |   517 |    298 | 0.98M |   16.0 |   24.0 |
-| west-portal     |   364 |    204 | 0.63M |   16.4 |   23.6 |
-| hollow          |   276 |    137 | 0.62M |   16.3 |   22.8 |
-| pump-house      |   295 |    160 | 0.64M |   16.4 |   21.1 |
-| mother-lode     |   295 |    133 | 0.54M |   16.4 |   20.6 |
-| storm           |   843 |    259 | 1.61M |   16.3 |   21.6 |
+| lens            | draw |  aft | shad | aft |  tris |   aft |  p95 |  aft |
+|-----------------|-----:|-----:|-----:|----:|------:|------:|-----:|-----:|
+| main-street     | 1174 | 1073 |  332 | 240 | 2.42M | 1.94M | 22.1 | 22.5 |
+| town-from-above |  726 |  645 |  359 | 270 | 1.74M | 1.39M | 21.2 | 20.8 |
+| saloon          |  688 |  684 |  350 | 344 | 1.63M | 1.50M | 21.4 | 20.8 |
+| depot           |  876 |  737 |  365 | 236 | 1.88M | 1.34M | 20.6 | 20.2 |
+| long-drop       |  966 |  862 |  336 | 245 | 2.09M | 1.58M | 20.5 | 20.3 |
+| needles         |  818 |  741 |  157 |  94 | 1.48M | 1.16M | 20.5 | 19.3 |
+| lazy-k          |  602 |  566 |  202 | 163 | 1.30M | 1.09M | 20.8 | 18.9 |
+| boot-hill view  |  492 |  402 |  257 | 170 | 1.10M | 0.70M | 20.6 | 17.9 |
+| mission         |  548 |  534 |  134 | 122 | 1.14M | 0.94M | 21.8 | 17.8 |
+| high-rim        | 1006 |  986 |   83 |  77 | 1.84M | 1.65M | 20.5 | 18.9 |
+| perdition       |  400 |  344 |  191 | 136 | 1.05M | 0.70M | 22.2 | 23.0 |
+| canyon          |  451 |  368 |  258 | 176 | 1.19M | 0.88M | 22.3 | 22.7 |
+| widows-needle   |  843 |  797 |  259 | 220 | 1.69M | 1.40M | 22.9 | 22.7 |
+| camp            |  517 |  507 |  298 | 286 | 1.06M | 0.95M | 22.8 | 24.5 |
+| west-portal     |  364 |  312 |  204 | 151 | 0.69M | 0.42M | 21.5 | 24.1 |
+| hollow          |  276 |  235 |  137 |  98 | 0.69M | 0.37M | 20.4 | 20.9 |
+| pump-house      |  291 |  263 |  156 | 127 | 0.74M | 0.49M | 19.5 | 20.3 |
+| mother-lode     |  295 |  263 |  133 | 100 | 0.63M | 0.42M | 19.7 | 21.5 |
+| storm           |  843 |  797 |  259 | 220 | 1.69M | 1.40M | 19.3 | 22.0 |
 
-All desktop lenses together: 12110 draws, 24.75M triangles.
+All desktop lenses together: 12176 draws, 26.04M triangles; after, 11116
+draws, 20.32M triangles.
 
-Over the ceiling, 10 of 19: main-street (draws, tris); town-from-above
-(draws); saloon (draws); depot (draws); long-drop (draws, tris); needles
-(draws); lazy-k (draws); high-rim (draws); widows-needle (draws); storm
-(draws).
+Over the ceiling after, 9 of 19: main-street (draws); town-from-above
+(draws); saloon (draws); depot (draws); long-drop (draws); needles (draws);
+high-rim (draws); widows-needle (draws); storm (draws).
+
+## Notes
+
+The cull work (same commit as these notes), none of it visible:
+
+- The near sun shadow map now leaves out every static caster whose shadow
+  cannot fall inside the camera's view: the shadow is followed 600 m away
+  from the sun from the caster's bound, with 12 m of slack for a turn of
+  the camera since the last frame (src/render/shadows.ts, `shadowSeen`).
+- Dressing below the ground and out of the sky (the mines) is batched in
+  cells of its own, casts no near shadow (nothing there sees the sun) and
+  is drawn only within 150 m of its cell. The inside chunks of the
+  terrain cast nothing for the same reason. Mesa-top cells leave the
+  camera's layer when the eye is deep in the rock below them, and still
+  cast (src/world/cull-logic.ts, dress.ts, terrain.ts).
+
+Same picture, checked on the phone view: each golden lens shot before
+and after with tools/look.sh, against `magick compare -metric RMSE` of
+two shots of the same build (the noise: the dust, the people, the
+birds). After is within that noise at all four.
+
+| lens        | before vs before | before vs after |
+|-------------|-----------------:|----------------:|
+| main-street |           0.0095 |          0.0097 |
+| canyon      |           0.0193 |          0.0180 |
+| west-portal |           0.0281 |          0.0246 |
+| hollow      |           0.0652 |          0.0344 |

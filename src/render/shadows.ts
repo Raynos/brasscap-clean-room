@@ -10,12 +10,52 @@ export const LAYER_SHADOW_NEAR = 1;
 /** Objects on this layer cast into the far (static) shadow map. */
 export const LAYER_SHADOW_FAR = 2;
 
-/** Mark a static object as a shadow caster in both ranges. */
-export function castsStatic(o: THREE.Object3D): void {
+/**
+ * Static casters with a bound: the near pass leaves one out while its
+ * shadow cannot fall anywhere the camera sees (see `SunShadows.pickCasters`).
+ */
+const bounded: { o: THREE.Object3D; s: THREE.Sphere }[] = [];
+
+/**
+ * Mark a static object as a shadow caster in both ranges. With `bound` (its
+ * world bounding sphere, for a single mesh that never moves) the near pass
+ * may leave it out when its shadow cannot be seen.
+ */
+export function castsStatic(o: THREE.Object3D, bound?: THREE.Sphere): void {
   o.traverse((c) => {
     c.layers.enable(LAYER_SHADOW_NEAR);
     c.layers.enable(LAYER_SHADOW_FAR);
   });
+  if (bound) bounded.push({ o, s: bound.clone() });
+}
+
+/** Take a static caster out of the near pass for good (it can never shadow what is seen: the mines, cull-logic.ts). */
+export function castsFarOnly(o: THREE.Object3D): void {
+  o.traverse((c) => c.layers.disable(LAYER_SHADOW_NEAR));
+  for (let i = bounded.length - 1; i >= 0; i--) if (bounded[i]!.o === o) bounded.splice(i, 1);
+}
+
+/** How far a shadow is followed from its caster (past the near map's depth: everything it can reach). */
+const SHADOW_RUN = 600;
+/**
+ * Slack on every caster's bound: the camera is caught as the last frame drew,
+ * so a turn of the view since then must not uncover a shadow that was left out.
+ */
+const PICK_PAD = 12;
+
+/**
+ * Can a caster (bound `s`) shadow anything inside the frustum? Its shadow
+ * lies in the capsule swept from it away from the sun; if that capsule is
+ * wholly outside any one plane of the frustum, nothing it darkens is seen.
+ */
+export function shadowSeen(fr: THREE.Frustum, s: THREE.Sphere, away: THREE.Vector3, run = SHADOW_RUN, pad = 0): boolean {
+  const r = s.radius + pad;
+  for (const pl of fr.planes) {
+    const d0 = pl.distanceToPoint(s.center);
+    const d1 = d0 + pl.normal.dot(away) * run;
+    if (d0 < -r && d1 < -r) return false;
+  }
+  return true;
 }
 /** Mark a moving object as a caster in the near range only. */
 export function castsDynamic(o: THREE.Object3D): void {
@@ -58,6 +98,13 @@ export class SunShadows {
   private tick = 0;
   private tmp = new THREE.Vector3();
   private m = new THREE.Matrix4();
+  /** The camera the scene was last drawn for (caught as the scene is rendered: see `watchView`). */
+  private view: THREE.PerspectiveCamera | null = null;
+  private watching: THREE.Scene | null = null;
+  private fr = new THREE.Frustum();
+  private away = SUN_DIR.clone().negate();
+  /** Bounded casters the last near pass drew, of all it might have (for the budget tool). */
+  readonly picked = { drawn: 0, of: 0 };
 
   constructor(nearSize: number, farSize: number) {
     this.nearSize = nearSize;
@@ -114,8 +161,46 @@ export class SunShadows {
     scene.background = prevBg;
   }
 
+  /**
+   * Learn the camera the picture is drawn with, without being handed it:
+   * the renderer tells a scene's onBeforeRender which camera each pass uses,
+   * and the picture is the one perspective camera among them. It is the same
+   * camera object every frame, its matrices updated before the shadows draw.
+   */
+  private watchView(scene: THREE.Scene): void {
+    if (this.watching === scene) return;
+    this.watching = scene;
+    const prev = scene.onBeforeRender;
+    scene.onBeforeRender = (renderer, sc, camera, target, material, group) => {
+      if ((camera as THREE.PerspectiveCamera).isPerspectiveCamera) this.view = camera as THREE.PerspectiveCamera;
+      prev.call(scene, renderer, sc, camera, target, material, group);
+    };
+  }
+
+  /** Leave out of the near pass every bounded static caster whose shadow the camera cannot see. */
+  private pickCasters(): void {
+    const v = this.view;
+    let drawn = 0;
+    if (!v) {
+      for (const b of bounded) b.o.layers.enable(LAYER_SHADOW_NEAR);
+      this.picked.drawn = this.picked.of = bounded.length;
+      return;
+    }
+    this.fr.setFromProjectionMatrix(this.m.multiplyMatrices(v.projectionMatrix, v.matrixWorldInverse));
+    for (const b of bounded) {
+      const on = shadowSeen(this.fr, b.s, this.away, SHADOW_RUN, PICK_PAD);
+      if (on) {
+        b.o.layers.enable(LAYER_SHADOW_NEAR);
+        drawn++;
+      } else b.o.layers.disable(LAYER_SHADOW_NEAR);
+    }
+    this.picked.drawn = drawn;
+    this.picked.of = bounded.length;
+  }
+
   /** Render the shadow maps. `focus` is the point the near map centres on. */
   render(renderer: THREE.WebGLRenderer, scene: THREE.Scene, focus: THREE.Vector3): void {
+    this.watchView(scene);
     if (this.farDirty) {
       this.farDirty = false;
       this.pass(renderer, scene, this.farCam, this.far);
@@ -146,6 +231,7 @@ export class SunShadows {
     cam.matrixWorldInverse.copy(cam.matrixWorld).invert();
     this.m.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
     lighting.uShNearMat.value.multiplyMatrices(BIAS, this.m);
+    this.pickCasters();
     this.pass(renderer, scene, cam, this.near);
   }
 }

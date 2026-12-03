@@ -5,12 +5,30 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
 import { GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
-import { castsStatic } from '../render/shadows';
+import { castsFarOnly, castsStatic } from '../render/shadows';
+import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 
 export const CELL = 50;
 
 export interface Ground {
   heightAt(x: number, z: number): number;
+  /** Sky a point sees, 0..1 (the terrain's baked probes); culling only. */
+  skyAt?(x: number, y: number, z: number): number;
+}
+
+/** A built cell the cull looks after each frame (see cull-logic.ts). */
+interface Watched {
+  o: THREE.Object3D;
+  /** Bound centre and radius. */
+  c: THREE.Vector3;
+  r: number;
+  /** Hidden past this from the camera (small scatter), else Infinity. */
+  d: number;
+  /** In the rock: drawn only from close. */
+  rock: boolean;
+  /** On a mesa top: hidden from deep in the rock under it. */
+  mesa: boolean;
+  minY: number;
 }
 
 const _c = new THREE.Vector3();
@@ -72,10 +90,12 @@ export class Dresser {
    * local space (x right, y up, z = facing), then call `done(m)`.
    */
   at(x: number, z: number, yaw = 0, y?: number, scale = 1): MeshBuilder {
-    const key = `${Math.floor(x / CELL)},${Math.floor(z / CELL)}`;
+    const top = this.ground.heightAt(x, z);
+    const gy = y ?? top;
+    const key = cellKey(x, z, this.rockAt(x, gy, z, top), CELL);
     let m = this.cells.get(key);
     if (!m) this.cells.set(key, (m = new MeshBuilder()));
-    m.push().translate(x, y ?? this.ground.heightAt(x, z), z).rotate(0, yaw, 0);
+    m.push().translate(x, gy, z).rotate(0, yaw, 0);
     if (scale !== 1) m.scale(scale);
     return m;
   }
@@ -88,6 +108,11 @@ export class Dresser {
     let m = this.moving.get(name);
     if (!m) this.moving.set(name, (m = new MeshBuilder()));
     return m;
+  }
+
+  /** Is a spot in the rock (the mines), to be kept in cells of its own? */
+  private rockAt(x: number, y: number, z: number, top: number): boolean {
+    return inRock(y, top, this.ground.skyAt ? this.ground.skyAt(x, y + 1, z) : 1);
   }
 
   /** Model something at a spot: `fn` gets the builder (already transformed) and the ground height. */
@@ -135,7 +160,7 @@ export class Dresser {
     this.count++;
     const k = this.kinds.get(name);
     if (!k) throw new Error(`unknown scatter kind ${name}`);
-    const key = `${Math.floor(x / k.cell)},${Math.floor(z / k.cell)}`;
+    const key = cellKey(x, z, this.rockAt(x, y, z, this.ground.heightAt(x, z)), k.cell);
     let cell = k.cells.get(key);
     if (!cell) k.cells.set(key, (cell = { m: [], c: [] }));
     _m.compose(_c.set(x, y, z), _q.setFromEuler(_e.set(tilt, yaw, roll)), _s.set(scale, sy, scale));
@@ -255,10 +280,13 @@ export class Dresser {
   /** Build everything into meshes. */
   finish(): THREE.Group {
     let tris = 0;
-    for (const [, m] of this.cells) {
+    for (const [key, m] of this.cells) {
       if (m.count === 0) continue;
       const mesh = new THREE.Mesh(m.geometry(), this.propMat);
-      castsStatic(mesh);
+      const rock = key.endsWith(',r');
+      castsStatic(mesh, mesh.geometry.boundingSphere!);
+      if (rock) castsFarOnly(mesh);
+      this.watch(mesh, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, Infinity, rock);
       this.group.add(mesh);
       tris += m.idx.length / 3;
     }
@@ -273,7 +301,7 @@ export class Dresser {
     }
     this.moving.clear();
     for (const [, k] of this.kinds) {
-      for (const [, cell] of k.cells) {
+      for (const [key, cell] of k.cells) {
         const n = cell.m.length / 16;
         const im = new THREE.InstancedMesh(k.geo, k.mat, n);
         im.instanceMatrix.array.set(cell.m);
@@ -281,8 +309,10 @@ export class Dresser {
         im.instanceMatrix.needsUpdate = true;
         im.computeBoundingSphere();
         im.computeBoundingBox();
-        if (k.shadow) castsStatic(im);
-        if (k.maxDist < 1e8) this.fading.push({ o: im, c: im.boundingSphere!.center.clone(), r: im.boundingSphere!.radius, d: k.maxDist });
+        const rock = key.endsWith(',r');
+        if (k.shadow) castsStatic(im, im.boundingSphere!);
+        if (k.shadow && rock) castsFarOnly(im);
+        this.watch(im, im.boundingSphere!, im.boundingBox!, k.maxDist < 1e8 ? k.maxDist : Infinity, rock);
         this.group.add(im);
         tris += (k.geo.index!.count / 3) * n;
       }
@@ -294,10 +324,33 @@ export class Dresser {
   }
   tris = 0;
   count = 0;
-  private fading: { o: THREE.Object3D; c: THREE.Vector3; r: number; d: number }[] = [];
+  private watched: Watched[] = [];
 
-  /** Hide small clutter that is too far to read. */
+  /**
+   * Note a built cell for the cull. (A cell in the rock casts no near shadow,
+   * above: nothing ever reads it, cull-logic.ts. The far, static map keeps it.)
+   */
+  private watch(o: THREE.Object3D, s: THREE.Sphere, b: THREE.Box3, d: number, rock: boolean): void {
+    const mesa = !rock && b.min.y >= MESA_TOP;
+    if (d === Infinity && !rock && !mesa) return;
+    this.watched.push({ o, c: s.center.clone(), r: s.radius, d, rock, mesa, minY: b.min.y });
+  }
+
+  /**
+   * Hide what the camera cannot be seeing: small clutter too far to read,
+   * the mines from afar, the mesa tops from deep in the rock. Distance and
+   * rock hide a cell outright (it casts nothing the picture needs then); a
+   * mesa top only leaves the camera's own layer, so it still casts.
+   */
   cull(cam: THREE.Vector3): void {
-    for (const f of this.fading) f.o.visible = f.c.distanceTo(cam) - f.r < f.d;
+    const sky = this.ground.skyAt ? this.ground.skyAt(cam.x, cam.y, cam.z) : 1;
+    for (const f of this.watched) {
+      const dist = f.c.distanceTo(cam);
+      f.o.visible = dist - f.r < f.d && (!f.rock || rockSeen(dist, f.r));
+      if (f.mesa) {
+        if (mesaHidden(f.minY, cam.y, sky)) f.o.layers.disable(0);
+        else f.o.layers.enable(0);
+      }
+    }
   }
 }

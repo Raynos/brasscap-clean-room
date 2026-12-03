@@ -6,7 +6,7 @@ import { RIVER_Y } from './layout';
 import { FOG_GLSL } from '../render/atmosphere';
 import { LIGHT_GLSL, lighting } from '../render/lit';
 import { noiseTexture } from '../render/noiseTex';
-import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
+import { castsStatic } from '../render/shadows';
 
 export interface TerrainManifest {
   cell: number;
@@ -273,6 +273,8 @@ export class Terrain {
   readonly chunks: TerrainChunk[] = [];
   manifest!: TerrainManifest;
   private heights!: Float32Array;
+  /** The baked sky visibility, 0..254 a probe (kept for culling: `skyAt`). */
+  private sky: Uint8Array | null = null;
   material!: THREE.ShaderMaterial;
 
   /** Paint roads onto the ground (see world/roads.ts). */
@@ -298,7 +300,8 @@ export class Terrain {
 
     // sky-visibility probes
     const p = m.probe;
-    const probe = new THREE.Data3DTexture(new Uint8Array(probeBuf), p.nx, p.ny, p.nz);
+    this.sky = new Uint8Array(probeBuf);
+    const probe = new THREE.Data3DTexture(this.sky, p.nx, p.ny, p.nz);
     probe.format = THREE.RedFormat;
     probe.type = THREE.UnsignedByteType;
     probe.minFilter = THREE.LinearFilter;
@@ -329,8 +332,11 @@ export class Terrain {
       geo.boundingSphere = new THREE.Sphere(center, radius);
       const mesh = new THREE.Mesh(geo, this.material);
       mesh.matrixAutoUpdate = false;
-      mesh.layers.enable(LAYER_SHADOW_NEAR);
-      if (c.g === 0) mesh.layers.enable(LAYER_SHADOW_FAR);
+      // the rock outside casts in both ranges, and the near pass may skip a chunk whose shadow
+      // cannot be seen (shadows.ts); the inside of the mines casts nothing: its walls see no sky,
+      // and with no sky there is no sun to shadow (lit.ts), while from outside the rock over them
+      // is nearer the sun
+      if (c.g === 0) castsStatic(mesh, geo.boundingSphere);
       this.group.add(mesh);
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
@@ -352,6 +358,33 @@ export class Terrain {
     const c = H[(iz + 1) * h.nx + ix]!;
     const d = H[(iz + 1) * h.nx + ix + 1]!;
     return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
+  }
+
+  /**
+   * How much sky a point sees, 0..1, from the baked probes (as the shaders
+   * read it: trilinear between probes 10 m apart). 1 before the world loads.
+   */
+  skyAt(x: number, y: number, z: number): number {
+    const S = this.sky;
+    if (!S) return 1;
+    const p = this.manifest.probe;
+    const fx = Math.min(p.nx - 1.001, Math.max(0, (x - p.x0) / p.cell));
+    const fy = Math.min(p.ny - 1.001, Math.max(0, (y - p.y0) / p.cell));
+    const fz = Math.min(p.nz - 1.001, Math.max(0, (z - p.z0) / p.cell));
+    const i = Math.floor(fx);
+    const j = Math.floor(fy);
+    const k = Math.floor(fz);
+    const tx = fx - i;
+    const ty = fy - j;
+    const tz = fz - k;
+    const at = (a: number, b: number, c: number) => S[((k + c) * p.ny + (j + b)) * p.nx + (i + a)]!;
+    const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
+    const v = lerp(
+      lerp(lerp(at(0, 0, 0), at(1, 0, 0), tx), lerp(at(0, 1, 0), at(1, 1, 0), tx), ty),
+      lerp(lerp(at(0, 0, 1), at(1, 0, 1), tx), lerp(at(0, 1, 1), at(1, 1, 1), tx), ty),
+      tz,
+    );
+    return v / 255;
   }
 
   /** Hide underground chunks that the camera cannot be seeing. */

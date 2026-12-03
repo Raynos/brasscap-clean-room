@@ -136,7 +136,12 @@ function write() {
   out.push('  95th percentile frame time; "aft" is the same after the cull work.', '');
   out.push(`## Baseline${after ? ' and after the cull work' : ''}`, '');
   out.push(`Baseline measured at commit ${base.commit} on ${base.date}.`);
-  if (after) out.push(`"after" measured at commit ${after.commit} on ${after.date}.`);
+  if (after)
+    out.push(
+      after.commit === base.commit
+        ? `"after" measured on the same commit with the cull work on top (then\nuncommitted), on ${after.date}.`
+        : `"after" measured at commit ${after.commit} on ${after.date}.`,
+    );
   out.push('');
   for (const v of ['p', 'd']) {
     const t = viewTable(v, base, after);
