@@ -11,7 +11,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "budget:check": "tools/budget.sh -l check && node tools/budget-report.mjs --check"
   },
   "dependencies": {
     "@dimforge/rapier3d-compat": "^0.21.0",
