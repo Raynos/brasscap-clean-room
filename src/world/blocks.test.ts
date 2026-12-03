@@ -126,7 +126,8 @@ describe('far blocks', () => {
       counts.push(shown().length);
     }
     expect(counts[0]).toBeLessThan(meshes.length);
-    expect(counts[2]).toBe(3);
+    // from far off: the row in blocks of the biggest size (pieces at 10..1160 m), and the lone piece
+    expect(counts[2]).toBe(Math.floor(1160 / LEVELS[0]!.size) + 1 + 1);
     // a piece's own cull still rules it, alone or in a block
     meshes[24]!.visible = true;
     bl.update(new THREE.Vector3(0, 0, 0));

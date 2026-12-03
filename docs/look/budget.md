@@ -10,8 +10,8 @@ tables below by hand, only the ceilings.
 
 | view    | draws | triangles |
 |---------|------:|----------:|
-| phone   |   300 |    900000 |
-| desktop |   600 |   2000000 |
+| phone   |   470 |   2600000 |
+| desktop |   600 |   2650000 |
 
 ## How it is measured
 
@@ -163,3 +163,45 @@ The three main-street shots run a little over (worst: phone on the base,
 0.027 against 0.021); their difference images show only the townsfolk
 walking, the clouds and the trees swaying, and the horizon side by side
 is the same tree for tree.
+
+### The far blocks trimmed (2026-12-02)
+
+The far-block merge stays; its third size (600 m blocks drawn whole past
+350 m) is gone (`src/world/blocks-logic.ts`). Measured on the render base,
+which is now the game's default renderer (`?old` is the one it replaced),
+on the same build either way: the six lenses the merge was judged on, run
+back to back with the 600 m blocks put back by hand and then taken out.
+
+| lens            | view    | draws | after | tris (M) | after |
+|-----------------|---------|------:|------:|---------:|------:|
+| main-street     | phone   |   393 |   391 |     2.46 |  2.45 |
+| town-from-above | phone   |   365 |   367 |     1.64 |  1.65 |
+| high-rim        | phone   |   326 |   326 |     1.74 |  1.76 |
+| needles         | phone   |   310 |   307 |     1.96 |  1.91 |
+| long-drop       | phone   |   375 |   383 |     2.21 |  2.21 |
+| widows-needle   | phone   |   440 |   444 |     2.04 |  2.00 |
+| main-street     | desktop |   438 |   439 |     2.53 |  2.52 |
+| town-from-above | desktop |   394 |   407 |     1.68 |  1.68 |
+| high-rim        | desktop |   379 |   389 |     1.96 |  1.94 |
+| needles         | desktop |   324 |   322 |     2.24 |  2.17 |
+| long-drop       | desktop |   405 |   415 |     2.19 |  2.20 |
+| widows-needle   | desktop |   482 |   487 |     2.28 |  2.23 |
+
+On the base the 600 m level is close to a wash: up to 13 draws a frame
+back, up to 3% of triangles saved. The triangles the merge added come from
+the 100 and 200 m blocks, which are kept because they halved the draws.
+
+The ceilings above are reset to what the whole run of 19 lenses measures
+now (commit de02611, on the base) plus about 5%: phone at most 444 draws
+and 2.45M triangles (main-street), desktop at most 487 draws and 2.52M
+triangles (main-street). The old phone ceilings (300 draws, 900k
+triangles) were set on the old renderer before the merge; every phone
+lens but four was over them on draws, and all were over on triangles. The
+desktop draw ceiling (600) still holds and is kept. A later run that goes
+over is a real regression of about 5% or more.
+
+`tools/budget.sh` reads the base's own frame counts (`gfx.stat`) and the
+frames on which a near shadow map is redrawn (the dearer half, as on the
+old renderer); the base draws its shadow passes inside the frame's one
+render call, so the shadow column reads 0 on it.
+

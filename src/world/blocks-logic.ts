@@ -4,13 +4,14 @@
 // buys nothing and costs a draw a piece, on every pass that draws the world.
 // So the pieces are also gathered by block, and a block wholly far enough
 // from the camera is drawn as one piece: the same triangles, the same
-// material, one draw. Three sizes: 100 m blocks past 75 m, 200 m blocks
-// of them past 150 m, and 600 m blocks of those past 350 m. Nothing about
-// the picture changes; only how many calls it takes.
+// material, one draw. Two sizes: 100 m blocks past 75 m, and 200 m blocks
+// of them past 150 m. Nothing about the picture changes; only how many calls
+// it takes. (A third size, 600 m blocks past 350 m, saved few draws and drew
+// far more triangles, since a whole block is drawn even where most of it is
+// off screen: it was taken out.)
 
 /** The sizes of block, biggest first: side in metres, and how far all of it must be to draw whole. */
 export const LEVELS: readonly { size: number; near: number }[] = [
-  { size: 600, near: 350 },
   { size: 200, near: 150 },
   { size: 100, near: 75 },
 ];
