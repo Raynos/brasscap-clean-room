@@ -440,6 +440,51 @@ Not done from round 6: grain and gaps on timber and adobe, more
 uneven ground dressing on the far plain, the hero's back, a richer
 phone grade.
 
+### After the critic's round 7 (mean 5.5 of 10)
+
+The seventh blind round is in `docs/look/critic/r7/`: 5.5, with 24
+things broken. It is lower than round 6 because the new sky brought
+its own faults (clouds built of visible discs, far mesas from one
+mould), and the critic measured more: the set carries 79% of the
+paintings' fine detail (2.85 against 3.60) at the same mean light
+(0.396 against 0.403). Lowest: Mother Lode 4.0, camp and canyon 4.5.
+
+| Seen | Cause | Fix |
+|---|---|---|
+| Cloud discs with arcs | Each lobe shaded by itself | Lit by height and noise |
+| Far mesas one mould | A thresholded noise line | A mesa or butte a cell |
+| Hard-topped gold band | One far plateau a mile wide | Gone with the mould |
+| Saguaro black in sun | Dark green under violet fill | Fill half grey, lifted |
+| Rocks glow, west portal | Slope cut as a sunlit face | Canyons keep bounce |
+| Square foam on the river | Crests on the noise lattice | Field bent first |
+| No brightest point | Grade stopped at 0.93 | Top tenth carried up |
+| Sunlit sand too yellow | Sand and road a shade pale | A shade deeper |
+| Far plain bare | No scrub past 110 m | Scrub drawn in the shader |
+| Tan smudges on canyon wall | Small level ledges in sun | Left: true sunlight |
+
+Measured after, frame against painting: west portal wall 112,55,66
+against 102,43,52 (was 84,38,52) and its dark slope 72,33,49 (was
+54,22,40); camp wall 118,52,65 against 121,53,68; the Needle
+133,60,66 against 147,48,54 (was 121,54,62); canyon wall 125,55,64
+against 119,50,60. Frame peaks rose from 0.85-0.93 to 0.89-0.97
+(paintings 0.95-1.0).
+
+How the wrong guesses went: the canyon's tan smudges were taken for
+dust sprites; nothing see-through lies on those rays, and a ray to
+the sun from each is clear for 45 m or more, so they are small ledges
+that the sun does reach. Softening their normals changed nothing and
+was taken out. The west portal's rocks were tried through each fill
+dial in turn: with the prop fill off they were still three times the
+slope, so the fault was the slope. It faces the low sun but stands in
+the far wall's shadow, and the rule that holds bounce back from a
+sunlit face was holding it back there too.
+
+Passed to the caves lane: the Mother Lode's shard, void, floor lines
+and pastel crystals, the Hollow's lanterns, the pump house wall and
+its pipes. Not done from round 7: grain on timber and joints in
+masonry and roofs (a lane has it), a lit face on the Needle, the
+cliff over Perdition, the phone's stair-step edges.
+
 ## The manual's 92 techniques, on this room
 
 State on 2026-12-02. Done: built and checked. Part: some of it is in.

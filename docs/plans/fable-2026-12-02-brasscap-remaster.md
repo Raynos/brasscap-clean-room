@@ -104,7 +104,7 @@ The eight steps of its loop:
 | 3 References | Done: codex targets, style A |
 | 4 Cameras | Done: 19 golden lenses |
 | 5 Stage 0, then groups | Base is the default; groups under way |
-| 6 Blind critic | Rounds 1 to 6: 4.0, 4.64, 5.7, 4.9, 6.1, 6.0 |
+| 6 Blind critic | Rounds 1 to 7: 4.0, 4.64, 5.7, 4.9, 6.1, 6.0, 5.5 |
 | 7 Phone fit | Trimmed to 1.02M triangles; fps to prove |
 | 8 Proof | Not started |
 
@@ -211,8 +211,11 @@ To do:
    done is in `docs/LOOK.md`. Round 4, a stricter eye, scored 4.9
    (14 broken, seven frames under 5). Round 5 scored 6.1 (16 broken,
    no frame under 5). Round 6 scored 6.0 (15 broken, two frames
-   under 5); 17 causes are fixed and round 7 is being read. The loop
-   ends at two clean rounds in a row.
+   under 5); 17 causes were fixed. Round 7 scored 5.5 (24 broken,
+   three frames under 5: the new sky brought its own faults, and the
+   set carries 79% of the paintings' fine detail); ten causes are
+   fixed, a lane has the caves and a lane has built surfaces. The
+   loop ends at two clean rounds in a row.
 5. Targets and a critic for HUD, combat and clips: a blind critic
    read two six-minute recordings of play
    (`docs/look/critic/play1/`): 17 broken; combat readability, hit
@@ -221,8 +224,9 @@ To do:
    `fixes-camera.md` beside the critic's report): 16 of 17 fixed,
    one part fixed (a dark frame mid-roll). The second play round
    (`docs/look/critic/play2/`) scored 5.6 on the desktop and 5.9 on
-   the phone, 15 broken, the camera lowest at 3.5; three lanes are
-   on its list (camera, HUD, effects).
+   the phone, 15 broken, the camera lowest at 3.5; the HUD lane is
+   done (`fixes-hud.md`), the camera and effects lanes are on the
+   rest.
 6. Finish round 1: done.
 7. Delete the old renderer: done. Bake and remove the look dials:
    to do when the critic rounds end.
@@ -246,9 +250,8 @@ To do:
 |---|---|---|
 | Lead | Fable | Renderer, light, the target loop on the goldens |
 | Camera | Opus | Play round 2: hero in frame, lunges, fades |
-| HUD | Opus | Play round 2: one message queue, edges, respawn |
 | Effects | Fable | Play round 2: deaths, beam, chevrons, aim view |
-| Critic | Fable | Round 7 on the goldens |
+| Caves | Fable | Round 7: Mother Lode, Hollow, pump house |
 
 Finished: plants (`docs/look/country/`), dungeons
 (`round-1/borrows.md`), people (`docs/look/people/`), critic round 1,
@@ -263,4 +266,6 @@ play critic's first round (`docs/look/critic/play1/`), critic round
 5, the three lanes on the play critic's list (effects, HUD,
 camera), the budget lane (`docs/look/guards/README.md`: every golden
 view within 3% of its cost without guards, `npm run budget:check`
-passes), critic round 6 and the play critic's second round.
+passes), critic round 6, the play critic's second round, critic
+round 7 (`docs/look/critic/r7/`) and the HUD lane on play round 2
+(`docs/look/critic/play2/fixes-hud.md`).
