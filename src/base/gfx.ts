@@ -25,6 +25,7 @@ import { SUN_DIR, atmo } from '../render/atmosphere';
 import { gfxBase, isTouch, pickQuality } from '../render/gfx';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
+import { boundMovers } from '../render/movers';
 import { terrainBase } from '../world/terrain';
 import { air, dial, fall, fogAmount, skyBackground, syncAir } from './air';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
@@ -402,6 +403,8 @@ export class BaseGfx {
       _view.setFromProjectionMatrix(_vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem);
       Blocks.seeAll(_view);
     }
+    // the skinned bodies culled by a bound about their bones (render/movers.ts)
+    if (!q.has('nobound')) boundMovers(this.scene, stat.frames);
     this.cost?.begin();
     this.pipeline.render();
     if (stat.frames % 8 === 4) this.meter();
