@@ -7,13 +7,14 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
-  normalize, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, sin, smoothstep, step, texture, uniform,
+  normalize, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, select, sin, smoothstep, step, texture, uniform,
   uv, varying, vec2, vec3, vec4, vertexColor,
 } from 'three/tsl';
 import { hand } from '../render/lit';
 import { RIVER_Y } from '../world/layout';
 import { strataTexture } from '../world/terrain';
-import { N, air, fall, srgb } from './air';
+import { N, air, dial, fall, srgb } from './air';
+import { detailTexture } from './detail';
 import { skyVis } from './light';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
@@ -91,6 +92,8 @@ export function terrainNode(): THREE.Material {
   const vAo = varying(att.x);
   const vMat = varying(floor(att.z.mul(255).add(0.5))).setInterpolation('flat');
   const strata = strataTexture();
+  const detail = detailTexture();
+  const D = (p: any) => texture(detail, p);
   const silverV = float(0).toVar('silver');
   const glossV = float(0).toVar('gloss');
   m.colorNode = Fn(() => {
@@ -107,14 +110,26 @@ export function terrainNode(): THREE.Material {
     const rock = texture(strata, vec2(0.5, yy.div(512))).rgb.toVar();
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.42)));
     rock.mulAssign(nFine.mul(0.28).add(0.86));
+    // the face is built of blocks: tall jointed columns, and within them ledgy courses, each block its
+    // own tone with a dark joint round it; dark streaks of varnish run down from the rim
+    const along = select(abs(n.x).greaterThan(abs(n.z)), wp.z, wp.x);
+    const column = D(vec2(along.div(64), wp.y.div(110)));
+    const course = D(vec2(along.div(22), wp.y.div(10)));
+    rock.mulAssign(column.g.mul(0.3).add(0.85));
+    rock.mulAssign(course.g.mul(0.2).add(0.9));
+    rock.mulAssign(float(1).sub(column.r.mul(dial('joint', 0.5))));
+    rock.mulAssign(float(1).sub(course.r.mul(dial('joint', 0.5) * 0.6)));
+    rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28)));
     // flats: sand by country
     const sand = mix(srgb(214, 178, 136), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
     sand.assign(mix(sand, srgb(203, 140, 92), smoothstep(170, 235, wp.y)));
     sand.assign(mix(sand, srgb(216, 168, 124), smoothstep(290, 350, wp.y)));
     const swathe = N(wp.xz.div(120).add(0.37)).r;
-    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, swathe).mul(0.7)));
+    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, swathe).mul(0.45)));
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, nLow).mul(0.55)));
     sand.mulAssign(nMid.mul(0.16).add(nGrain.mul(0.14)).add(0.86));
+    // clods: patches a couple of metres across, each its own tone
+    sand.mulAssign(D(wp.xz.div(38)).g.mul(0.12).add(0.94));
     const flatness = smoothstep(0.5, 0.9, n.y.add(nFine.sub(0.5).mul(0.16)));
     sand.assign(mix(sand, mix(sand, rock, 0.55), float(1).sub(smoothstep(0.82, 0.97, n.y)).mul(step(wp.y, 60))));
     const alb = mix(rock, sand, flatness).toVar();
@@ -123,13 +138,19 @@ export function terrainNode(): THREE.Material {
     const inZone = step(0, wp.x).mul(step(wp.x, 500)).mul(step(0, wp.z)).mul(step(wp.z, 500));
     const road = rd.r.mul(step(abs(wp.y.sub(rd.g.mul(512))), 8)).mul(flatness).mul(inZone);
     const scuff = N(wp.xz.div(1.9)).g;
-    const dirt = srgb(216, 174, 128).mul(scuff.mul(0.42).add(0.74));
-    const w = smoothstep(0.12, 0.62, road.add(nGrain.sub(0.5).mul(0.35))).mul(step(0.01, road));
-    alb.assign(mix(alb, dirt, w.mul(0.9)));
+    // a road is the same earth, packed and a little paler, with a soft ragged edge
+    const dirt = srgb(208, 162, 120).mul(scuff.mul(0.34).add(0.8));
+    const w = smoothstep(0.08, 0.8, road.add(nMid.sub(0.5).mul(0.5)).add(nGrain.sub(0.5).mul(0.2))).mul(step(0.01, road));
+    alb.assign(mix(alb, dirt, w.mul(0.72)));
     const off = rd.b.sub(0.5).mul(12).add(N(wp.xz.div(29)).r.sub(0.5).mul(0.5));
-    const rut = float(1).sub(smoothstep(0.13, 0.36, abs(abs(off).sub(0.74)))).mul(smoothstep(0.2, 0.5, N(wp.xz.div(8.3)).g.add(0.2)));
+    // wheel ruts: two broad worn tracks, broken where the ground is hard
+    const rut = fall(0.16, 0.5, abs(abs(off).sub(0.74))).mul(smoothstep(0.3, 0.62, N(wp.xz.div(6.1)).g.add(N(wp.xz.div(1.7)).b.mul(0.3))));
     const crown = float(1).sub(smoothstep(0.15, 0.5, abs(off))).mul(scuff);
-    alb.mulAssign(float(1).sub(w.mul(step(0.03, rd.b)).mul(rut.mul(0.42).add(crown.mul(0.14)))));
+    alb.mulAssign(float(1).sub(w.mul(step(0.03, rd.b)).mul(rut.mul(0.26).add(crown.mul(0.1)))));
+    // stones and grit on the flats, fewer where wheels and boots pass
+    const grit = D(wp.xz.div(8));
+    const stones = grit.b.sub(0.5).mul(dial('stones', 1.5)).mul(float(1).sub(w.mul(0.45)));
+    alb.mulAssign(mix(float(1), stones.add(1).mul(grit.a.mul(0.1).add(0.95)), flatness));
     // authored materials: 1 packed earth, 2 mine rock, 3 worked rock, 4 silver-bearing rock
     If(vMat.greaterThan(0.5).and(vMat.lessThan(1.5)), () => {
       alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness));

@@ -191,9 +191,20 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
   }
 }
 
+/**
+ * The sun's colour on surfaces: the room's deep gold, pulled part of the way
+ * to white so that paint, cloth and leaves keep their own hue in it (lit by
+ * the pure gold, every surface in the zone lands on the same orange).
+ */
+function sunColour(): THREE.Color {
+  const c = new THREE.Color(5.4, 3.0, 1.25);
+  const grey = c.r * 0.3 + c.g * 0.5 + c.b * 0.2;
+  return c.lerp(new THREE.Color(grey, grey, grey), dial('sunwhite', 0.35));
+}
+
 /** The sun and its shadow. */
 export function makeSun(defs: ShadowTier[]): { sun: THREE.DirectionalLight; shadows: SunShadowNode } {
-  const sun = new THREE.DirectionalLight(new THREE.Color(5.4, 3.0, 1.25), Math.PI * dial('sun', 1));
+  const sun = new THREE.DirectionalLight(sunColour(), Math.PI * dial('sun', 1));
   sun.position.copy(SUN_DIR).multiplyScalar(600).add(new THREE.Vector3(ZONE / 2, ZONE / 2, ZONE / 2));
   sun.target.position.set(ZONE / 2, ZONE / 2, ZONE / 2);
   sun.castShadow = true;
