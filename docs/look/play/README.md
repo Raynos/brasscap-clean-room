@@ -100,3 +100,15 @@ is taken, and the drifter fights the coyotes at their camp (two down,
 drifter stood, which is where the camera now is, and a blade-wide
 ribbon a hand from the lens fills the frame. The trail now thins out
 toward the lens (`vertexGlow`, `src/base/ports.ts`).
+
+Round 3 on desktop (133 frames) added one more:
+
+| # | Bug | Kind | State |
+|---|---|---|---|
+| 24 | A blow's flash is a flat cream disc over the coyote | Look | Fixed |
+
+A glow is now a hot core that falls away, the blade's trail is an edge
+of light at the tip instead of a cream sheet, and every particle thins
+out within an arm's length of the lens (`src/base/ports.ts`). The
+black line across two fight frames is the barbed wire fence seen from
+exactly its own height, not a fault.

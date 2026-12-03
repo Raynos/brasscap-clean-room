@@ -38,7 +38,9 @@ const vertexGlow: Port = (m) => {
   // It thins out toward the lens: after a lunge the trail's tail lies where the drifter stood, which
   // is where the camera now is, and a blade-wide ribbon a hand from the lens was a white bar across the frame.
   const near = smoothstep(0.8, 2.6, positionView.z.negate());
-  m.outputNode = vec4(c.rgb.mul(c.a).mul(near), 0);
+  // And it is an edge of light, not a sheet: brightest along the blade's tip, gone a third of the way
+  // down the blade (alpha squared), where the plain ramp filled the whole swept band with cream.
+  m.outputNode = vec4(c.rgb.mul(c.a.mul(c.a)).mul(near), 0);
 };
 
 /** Shock rings: one flat colour. */
@@ -270,6 +272,7 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
     return vec4(clip.xy.add(corner.mul(px).div(screenSize).mul(clip.w)), clip.z, clip.w);
   })();
   const vCol = varying(iCol);
+  const vNear = varying(smoothstep(0.5, 1.6, cameraViewMatrix.mul(vec4(iPos, 1)).z.negate()));
   // A puff is a cut stone of dust, not a coin: five to seven sides, each turned its own way, lit from
   // above. (A flat pale disc at a walker's heels on a shaded street read as a lens fault.) A glow stays round.
   const glow = vCol.a.lessThan(0);
@@ -278,7 +281,11 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
   const ang = atan(corner.y, corner.x).add(seed.mul(40)).add(Math.PI * 8);
   const reach = cos(seg.mul(0.5)).div(cos(ang.sub(floor(ang.div(seg)).add(0.5).mul(seg))));
   const r2 = select(glow, dot(corner, corner), dot(corner, corner).div(reach.mul(reach)));
-  const cover = abs(vCol.a).mul(fall(0.55, 1, r2));
+  // a glow is a hot core that falls away (a flat disc of it hid the coyote a blow landed on); dust is
+  // a body with a soft rim. Both thin out within an arm's length of the lens.
+  const core = float(1).sub(r2.min(1));
+  const shape = select(glow, core.mul(core).mul(core), fall(0.55, 1, r2));
+  const cover = abs(vCol.a).mul(shape).mul(vNear);
   // premultiplied: alpha is coverage, negative alpha marks additive glow
   const veil = select(glow, float(0), cover);
   // Dust and smoke are lit by where they hang: full in the open, dim under a roof of rock, and never
