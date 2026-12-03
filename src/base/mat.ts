@@ -152,10 +152,12 @@ export function terrainNode(): THREE.Material {
   const upOf = (n: any) => mix(n.y, normalize(vSn).y, 0.85);
   /** How much this point is ground a boot could stand on (sand, earth), 0 on a rock face. */
   const groundOf = (wp: any, n: any) => {
-    const cliffUv = vec2(wp.x.add(wp.z), wp.y);
+    // (all of it laid on the map. Two of these were laid by slanted projections, and a bank that
+    // leaned along one's blind direction had its edge of sand and rock drawn out in long streaks:
+    // rain down the pump house's cave wall, and smears on the canyon's near rock.)
     const nMid = N(wp.xz.div(46)).g;
-    const nFine = N(cliffUv.div(5).add(wp.zx.div(7))).b;
-    const nGrain = N(wp.xz.div(3.3).add(wp.y.div(4.1))).b;
+    const nFine = N(wp.xz.div(5).add(0.31)).b;
+    const nGrain = N(wp.xz.div(3.3).add(0.17)).b;
     return smoothstep(0.5, 0.9, upOf(n).add(nFine.sub(0.5).mul(0.16)).add(nGrain.sub(0.5).mul(0.3)).add(nMid.sub(0.5).mul(0.24)));
   };
   const strata = strataTexture();
@@ -175,8 +177,14 @@ export function terrainNode(): THREE.Material {
     const nMid = N(wp.xz.div(46)).g;
     const cliffUv = vec2(wp.x.add(wp.z), wp.y);
     const nFace = N(cliffUv.mul(vec2(1 / 23, 1 / 90))).g;
-    const nFine = N(cliffUv.div(5).add(wp.zx.div(7))).b;
-    const nGrain = N(wp.xz.div(3.3).add(wp.y.div(4.1))).b;
+    // The fine grain is laid the way the surface lies: on the map for ground, along the wall and up
+    // it for a wall. Laid by one slanted projection for everything, any wall that leaned along that
+    // projection's blind direction had its grain drawn out in long streaks, like rain down the
+    // pump house's cave wall and the canyon's near rock.
+    const sn = normalize(vSn);
+    const grainUv = select(sn.y.greaterThan(0.65), wp.xz, vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y));
+    const nFine = N(grainUv.div(5).add(0.31)).b;
+    const nGrain = N(grainUv.div(3.3).add(0.17)).b;
     // rock faces: strata by height
     const yy = wp.y.add(nLow.sub(0.5).mul(16)).add(nMid.sub(0.5).mul(3)).add(nFine.sub(0.5).mul(0.9));
     const rock = texture(strata, vec2(0.5, yy.div(512))).rgb.toVar();
@@ -197,7 +205,6 @@ export function terrainNode(): THREE.Material {
     // (which way a wall runs is asked of its rounded normal. Asked of each triangle, on a wall that
     // runs corner to corner of the map neighbours answered differently, each took its blocks from
     // another pattern, and a band of the cliff was torn into saw teeth of two tones.)
-    const sn = normalize(vSn);
     const along = select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x);
     const column = D(vec2(along.div(64), wp.y.div(110)));
     const course = D(vec2(along.div(22), wp.y.div(10)));
@@ -227,7 +234,10 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(float(1).sub(fall(0.0, 0.09, parting).mul(0.38).mul(nearBed.mul(0.7).add(0.3))));
     rock.mulAssign(float(1).sub(smoothstep(0.3, 0.7, column.r).mul(0.15)));
     rock.mulAssign(float(1).sub(course.r.mul(0.09)));
-    rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28)));
+    // (varnish runs down a cliff that stands under the sky. Underground, and on any face that leans
+    // well back, the same streaks ran down the slope like rain.)
+    const varnished = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(float(1).sub(smoothstep(0.3, 0.6, sn.y)));
+    rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28).mul(varnished)));
     // flats: sand by country
     const sand = mix(srgb(140, 104, 96), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
     sand.assign(mix(sand, srgb(203, 140, 92), smoothstep(170, 235, wp.y)));
@@ -329,7 +339,11 @@ export function terrainNode(): THREE.Material {
     const quiet = float(1).sub(w.mul(0.3));
     const patch = smoothstep(0.35, 0.6, N(wp.xz.div(17).add(0.63)).r); // stones lie in drifts, not evenly
     // x: a pale stone here, y: a dark one, z: its sunward edge, w: the shadow it throws on the ground
-    const level = smoothstep(0.7, 0.9, up); // stones lie on ground, not up a wall
+    const level = smoothstep(0.8, 0.93, up); // stones lie on ground, not up a wall or a bank
+    // (and all of this is laid on the map, so it is asked of the triangle too: where a bank's rounded
+    // normal called it ground and the triangle itself stood steep, the stones and clods were drawn
+    // out down it in long streaks, like rain on a cave wall)
+    const lie = smoothstep(0.55, 0.8, n.y);
     const stone = (scale: number, shift: number, reach: number) => {
       const uv = wp.xz.div(scale).add(shift);
       const here = D(uv).b.sub(0.5);
@@ -343,14 +357,14 @@ export function terrainNode(): THREE.Material {
     const mid2 = fall(50, 170, length(wp.sub(cameraPosition)));
     const clod = D(wp.xz.div(7).add(0.13));
     const plate = D(wp.xz.div(23).add(0.57));
-    const clods = clod.g.sub(0.5).mul(0.1).add(plate.g.sub(0.5).mul(0.1)).sub(clod.r.mul(0.035)).mul(2.4).mul(mid2).mul(flatness).mul(step(vMat, 1.5));
+    const clods = clod.g.sub(0.5).mul(0.1).add(plate.g.sub(0.5).mul(0.1)).sub(clod.r.mul(0.035)).mul(2.4).mul(mid2).mul(flatness).mul(lie).mul(step(vMat, 1.5));
     alb.mulAssign(clods.add(1));
     // cobbles: stones a hand or two across, lying in drifts, each with its lit edge and its shadow
     const cobble = stone(21, 0.63, 0.004).mul(patch.mul(0.85).add(0.15)).mul(mid2);
     const big = stone(8, 0, 0.005).mul(patch.mul(0.75).add(0.25)).add(cobble);
     const mid = stone(5.1, 0.27, 0.006).mul(patch);
     const small = stone(2.7, 0.41, 0.006).mul(near);
-    const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(level).mul(step(vMat, 3.5)).mul(1.6);
+    const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(level).mul(lie).mul(step(vMat, 3.5)).mul(1.6);
     const grey = dot(alb, vec3(0.3, 0.5, 0.2));
     alb.assign(mix(alb, vec3(grey).mul(vec3(1.12, 1.04, 0.96)).add(0.03), clamp(st.x, 0, 1).mul(0.7)));
     alb.mulAssign(float(1).sub(clamp(st.y, 0, 1).mul(0.25)));
@@ -361,7 +375,7 @@ export function terrainNode(): THREE.Material {
     const ripple = rip.mul(0.07).mul(near).mul(smoothstep(0.52, 0.7, N(wp.xz.div(41).add(0.19)).g)).mul(float(1).sub(w)).mul(smoothstep(0.1, 0.4, skyVis));
     // (only on ground that lies level: carried up a slope by the map's own projection, the ripples
     // ran down a cave wall like rain)
-    alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, up))));
+    alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, up)).mul(lie)));
     // the river bed, wet and dark near the waterline
     If(vMat.lessThan(1.5).or(vMat.greaterThan(4.5)), () => {
       const wet = fall(RIVER_Y + 0.3, RIVER_Y + 2.6, wp.y);
