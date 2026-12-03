@@ -81,39 +81,61 @@ const _v = new THREE.Vector3();
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _side = new THREE.Vector3();
+const _f = new THREE.Vector3();
+const _r = new THREE.Vector3();
+const _u = new THREE.Vector3();
+const _p0 = new THREE.Vector3();
+const _p1 = new THREE.Vector3();
+const _p2 = new THREE.Vector3();
+const _p3 = new THREE.Vector3();
+const _p4 = new THREE.Vector3();
+const _p5 = new THREE.Vector3();
+const _p6 = new THREE.Vector3();
+const _p7 = new THREE.Vector3();
 
-export class Trail {
+type Rgb = [number, number, number];
+const sstep = (a: number, b: number, x: number) => {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+const hash = (i: number, seed: number) => {
+  const x = Math.sin(i * 12.9898 + seed * 78.233) * 43758.5453;
+  return x - Math.floor(x);
+};
+
+/**
+ * Hard-edged triangles in flat colour: the blade's arc, the star of a blow, a
+ * muzzle flash, a bullet's streak. The world here is cut from flat facets, and
+ * its effects are cut the same way (a soft glow disc at a blow hid the body it
+ * landed on; a smooth-shaded ribbon behind the blade read as a banana).
+ * Colour is premultiplied by alpha; alpha below zero is added light. Drawn by
+ * the render base's `facets` port (src/base/ports.ts).
+ */
+class Facets {
   readonly mesh: THREE.Mesh;
   private pos: Float32Array;
   private col: Float32Array;
-  private n: number;
-  private head = 0;
-  private age: Float32Array;
-  private live = 0;
-  on = false;
+  private n = 0;
   constructor(
     scene: THREE.Scene,
-    private color: [number, number, number] = [3.0, 2.3, 1.4],
-    n = 14,
+    private max: number,
+    order: number,
   ) {
-    this.n = n;
-    this.pos = new Float32Array(n * 2 * 3);
-    this.col = new Float32Array(n * 2 * 4);
-    this.age = new Float32Array(n).fill(9);
+    this.pos = new Float32Array(max * 9);
+    this.col = new Float32Array(max * 12);
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
     g.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
-    const idx: number[] = [];
-    for (let i = 0; i < n - 1; i++) idx.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
-    g.setIndex(idx);
     this.mesh = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
-        vertexShader: `attribute vec4 color; varying vec4 vC; void main(){ vC = color; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `precision highp float; varying vec4 vC; void main(){ gl_FragColor = vec4(vC.rgb * vC.a, 0.0); }`,
+        vertexShader: `attribute vec4 color; varying vec4 vF; void main(){ vF = color; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
+        fragmentShader: `precision highp float; varying vec4 vF; void main(){ gl_FragColor = vec4(vF.rgb * abs(vF.a), max(vF.a, 0.0)); }`,
         blending: THREE.CustomBlending,
         blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneFactor,
+        blendDst: THREE.OneMinusSrcAlphaFactor,
+        blendSrcAlpha: THREE.OneFactor,
+        blendDstAlpha: THREE.OneMinusSrcAlphaFactor,
         depthWrite: false,
         side: THREE.DoubleSide,
         transparent: true,
@@ -121,61 +143,165 @@ export class Trail {
     );
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;
-    this.mesh.renderOrder = 20;
+    this.mesh.renderOrder = order;
     scene.add(this.mesh);
   }
 
-  /** Feed the two ends of the edge each frame while `on`. */
-  update(dt: number, base: THREE.Vector3, tip: THREE.Vector3): void {
+  begin(): void {
+    this.n = 0;
+  }
+
+  /** One triangle, one colour over all of it unless the corners are given their own alpha. */
+  tri(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, col: Rgb, aa: number, ab = aa, ac = aa): void {
+    if (this.n >= this.max) return;
+    const o = this.n * 9;
+    const p = this.pos;
+    p[o] = a.x;
+    p[o + 1] = a.y;
+    p[o + 2] = a.z;
+    p[o + 3] = b.x;
+    p[o + 4] = b.y;
+    p[o + 5] = b.z;
+    p[o + 6] = c.x;
+    p[o + 7] = c.y;
+    p[o + 8] = c.z;
+    const q = this.n * 12;
+    const k = this.col;
+    for (let i = 0; i < 3; i++) {
+      k[q + i * 4] = col[0];
+      k[q + i * 4 + 1] = col[1];
+      k[q + i * 4 + 2] = col[2];
+    }
+    k[q + 3] = aa;
+    k[q + 7] = ab;
+    k[q + 11] = ac;
+    this.n++;
+  }
+
+  end(): void {
+    this.mesh.visible = this.n > 0;
+    if (!this.n) return;
+    this.mesh.geometry.setDrawRange(0, this.n * 3);
+    (this.mesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    (this.mesh.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+  }
+}
+
+/** How long a cut of the blade's arc stays in the air, seconds: five frames, so the arc is the swing and nothing after it. */
+const ARC_LIFE = 0.085;
+
+/**
+ * The arc a blade cuts: a short fan of flat facets behind the edge, widest at
+ * the blade and run out to a point where the swing was a moment ago. It is fed
+ * while the blow travels and is gone within `ARC_LIFE` of the blow ending.
+ */
+export class Trail {
+  readonly mesh: THREE.Mesh;
+  private facets: Facets;
+  private base: Float32Array;
+  private tip: Float32Array;
+  private age: Float32Array;
+  private n: number;
+  private count = 0;
+  on = false;
+  constructor(
+    scene: THREE.Scene,
+    private color: Rgb = [1.35, 1.1, 0.7],
+    n = 8,
+  ) {
+    this.n = n;
+    this.base = new Float32Array(n * 3);
+    this.tip = new Float32Array(n * 3);
+    this.age = new Float32Array(n).fill(9);
+    this.facets = new Facets(scene, (n - 1) * 2, 20);
+    this.mesh = this.facets.mesh;
+  }
+
+  /** Feed the two ends of the edge each frame while `on`; `eye` is the camera, which the arc thins out toward. */
+  update(dt: number, base: THREE.Vector3, tip: THREE.Vector3, eye?: THREE.Vector3): void {
     const n = this.n;
     for (let i = 0; i < n; i++) this.age[i] = this.age[i]! + dt;
     if (this.on) {
-      // shift history
-      this.pos.copyWithin(6, 0, (n - 1) * 6);
+      this.base.copyWithin(3, 0, (n - 1) * 3);
+      this.tip.copyWithin(3, 0, (n - 1) * 3);
       this.age.copyWithin(1, 0, n - 1);
-      this.pos[0] = base.x;
-      this.pos[1] = base.y;
-      this.pos[2] = base.z;
-      this.pos[3] = tip.x;
-      this.pos[4] = tip.y;
-      this.pos[5] = tip.z;
+      base.toArray(this.base, 0);
+      tip.toArray(this.tip, 0);
       this.age[0] = 0;
-      this.live = 0.22;
-    } else this.live -= dt;
-    if (this.live <= 0) {
-      this.mesh.visible = false;
-      return;
+      this.count = Math.min(n, this.count + 1);
     }
-    this.mesh.visible = true;
+    const f = this.facets;
+    f.begin();
     const [r, g, b] = this.color;
-    for (let i = 0; i < n; i++) {
-      const a = Math.max(0, 1 - this.age[i]! / 0.16);
-      const k = a * a;
-      const o = i * 8;
-      this.col[o] = r * 0.4;
-      this.col[o + 1] = g * 0.3;
-      this.col[o + 2] = b * 0.3;
-      this.col[o + 3] = k * 0.15;
-      this.col[o + 4] = r;
-      this.col[o + 5] = g;
-      this.col[o + 6] = b;
-      this.col[o + 7] = k;
+    for (let i = 0; i + 1 < this.count; i++) {
+      if (this.age[i + 1]! >= ARC_LIFE) break;
+      const k0 = 1 - this.age[i]! / ARC_LIFE;
+      const k1 = 1 - this.age[i + 1]! / ARC_LIFE;
+      // the outer edge is the blade's tip; the inner edge closes on it as the cut ages, so the fan ends in a point
+      _p0.fromArray(this.tip, i * 3);
+      _p1.fromArray(this.tip, i * 3 + 3);
+      _p2.fromArray(this.base, i * 3).lerp(_p0, 1 - 0.62 * k0);
+      _p3.fromArray(this.base, i * 3 + 3).lerp(_p1, 1 - 0.62 * Math.max(0, k1));
+      // It thins out toward the lens: after a lunge the arc's tail lies where the drifter stood, which
+      // is where the camera now is, and a blade-wide facet a hand from the lens bars the frame.
+      const near = eye ? sstep(0.8, 2.6, _a.addVectors(_p0, _p1).multiplyScalar(0.5).distanceTo(eye)) : 1;
+      // two flat tones a cut, stepping down with age: facets, not a gradient
+      const al = (k1 > 0.55 ? 0.78 : k1 > 0.25 ? 0.5 : 0.28) * near;
+      if (al <= 0.01) continue;
+      f.tri(_p0, _p2, _p1, [r, g, b], al);
+      f.tri(_p2, _p3, _p1, [r * 0.86, g * 0.78, b * 0.62], al * 0.8);
     }
-    (this.mesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (this.mesh.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
-    void this.head;
+    f.end();
   }
 
-  /** Forget the history (weapon changed hands, teleport). */
-  reset(p: THREE.Vector3): void {
-    for (let i = 0; i < this.n * 2; i++) {
-      this.pos[i * 3] = p.x;
-      this.pos[i * 3 + 1] = p.y;
-      this.pos[i * 3 + 2] = p.z;
-    }
+  /** Forget the history (weapon changed hands, teleport, the blow is over). */
+  reset(_p?: THREE.Vector3): void {
     this.age.fill(9);
+    this.count = 0;
+    this.facets.begin();
+    this.facets.end();
   }
 }
+
+interface Star {
+  live: boolean;
+  at: THREE.Vector3;
+  dir: THREE.Vector3;
+  t: number;
+  life: number;
+  n: number;
+  r: number;
+  w: number;
+  /** How far out from the centre the spikes start, as a share of their reach: the middle stays open. */
+  hole: number;
+  /** A long spike along `dir` (a muzzle's tongue), metres; 0 for none. */
+  tongue: number;
+  /** A hot polygon at the centre (a muzzle's flash), as a share of the reach; 0 for none. */
+  core: number;
+  c0: Rgb;
+  c1: Rgb;
+  seed: number;
+  add: boolean;
+}
+
+export interface StarOpts {
+  n: number;
+  /** Reach of the longest spike, metres. */
+  r: number;
+  /** Half-width of a spike at its root, metres. */
+  w: number;
+  life: number;
+  c0: Rgb;
+  c1: Rgb;
+  hole?: number;
+  dir?: THREE.Vector3;
+  tongue?: number;
+  core?: number;
+  /** Added light (a flash) rather than a solid cut-out. */
+  add?: boolean;
+}
+
+const MAX_STARS = 24;
 
 export class Vfx {
   private ps: P[] = [];
@@ -188,10 +314,11 @@ export class Vfx {
   private points: THREE.Points;
   private mat: THREE.ShaderMaterial;
   // tracers
-  private tPos: Float32Array;
-  private tCol: Float32Array;
   private tracers: { a: THREE.Vector3; b: THREE.Vector3; t: number; life: number; w: number; r: number; g: number; bl: number; live: boolean }[] = [];
-  private tMesh: THREE.Mesh;
+  private facets: Facets;
+  /** Where the camera was last frame: effects that are sized on screen ask it. */
+  private eye = new THREE.Vector3();
+  private stars: Star[] = [];
   // rings
   private rings: { mesh: THREE.Mesh; t: number; life: number; r0: number; r1: number; live: boolean }[] = [];
   private fires: THREE.Vector3[] = [];
@@ -228,32 +355,11 @@ export class Vfx {
     this.points.renderOrder = 10;
     scene.add(this.points);
 
-    // tracers: camera-facing streaks
-    this.tPos = new Float32Array(MAX_TRACERS * 4 * 3);
-    this.tCol = new Float32Array(MAX_TRACERS * 4 * 4);
-    const tg = new THREE.BufferGeometry();
-    tg.setAttribute('position', new THREE.BufferAttribute(this.tPos, 3).setUsage(THREE.DynamicDrawUsage));
-    tg.setAttribute('color', new THREE.BufferAttribute(this.tCol, 4).setUsage(THREE.DynamicDrawUsage));
-    const idx: number[] = [];
-    for (let i = 0; i < MAX_TRACERS; i++) idx.push(i * 4, i * 4 + 1, i * 4 + 2, i * 4, i * 4 + 2, i * 4 + 3);
-    tg.setIndex(idx);
-    this.tMesh = new THREE.Mesh(
-      tg,
-      new THREE.ShaderMaterial({
-        vertexShader: `attribute vec4 color; varying vec4 vC; void main(){ vC = color; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0); }`,
-        fragmentShader: `precision highp float; varying vec4 vC; void main(){ gl_FragColor = vec4(vC.rgb * vC.a, 0.0); }`,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneFactor,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-        transparent: true,
-      }),
-    );
-    this.tMesh.frustumCulled = false;
-    this.tMesh.renderOrder = 21;
-    scene.add(this.tMesh);
+    // stars, flashes and bullet streaks: flat facets, rebuilt each frame
+    this.facets = new Facets(scene, MAX_TRACERS * 6 + MAX_STARS * 14, 21);
     for (let i = 0; i < MAX_TRACERS; i++) this.tracers.push({ a: new THREE.Vector3(), b: new THREE.Vector3(), t: 0, life: 0.1, w: 0.03, r: 1, g: 1, bl: 1, live: false });
+    for (let i = 0; i < MAX_STARS; i++)
+      this.stars.push({ live: false, at: new THREE.Vector3(), dir: new THREE.Vector3(), t: 0, life: 0.1, n: 5, r: 0.3, w: 0.04, hole: 0.3, tongue: 0, core: 0, c0: [1, 1, 1], c1: [1, 1, 1], seed: 0, add: false });
 
     // shock rings
     const ringGeo = new THREE.RingGeometry(0.82, 1, 28, 1);
@@ -346,17 +452,50 @@ export class Vfx {
     this.burst(at, { n, speed: [3, 11], dir, cone: 1.0, life: [0.12, 0.34], size: [0.035, 0.07], color: [9, 5.2, 1.6], add: true, gravity: 16, drag: 1.2 });
   }
 
-  /** A hit on something alive: a brick-red spray and a puff. */
-  hit(at: THREE.Vector3, dir: THREE.Vector3, big = false): void {
+  /** A burst of flat spikes that face the camera, thrown out from a point and gone in a few frames. */
+  star(at: THREE.Vector3, o: StarOpts): void {
+    const s = this.stars.find((x) => !x.live);
+    if (!s) return;
+    s.live = true;
+    s.at.copy(at);
+    if (o.dir) s.dir.copy(o.dir).normalize();
+    s.t = 0;
+    s.life = o.life;
+    s.n = o.n;
+    s.r = o.r;
+    s.w = o.w;
+    s.hole = o.hole ?? 0.3;
+    s.tongue = o.dir ? (o.tongue ?? 0) : 0;
+    s.core = o.core ?? 0;
+    s.c0 = o.c0;
+    s.c1 = o.c1;
+    s.seed = Math.random();
+    s.add = !!o.add;
+  }
+
+  /**
+   * A hit on something alive: a brick-red spray, a small puff and a star of
+   * hard spikes thrown out from the blow, open in the middle so the body it
+   * landed on stays in view. Warm for the drifter's blows, red for the ones he takes.
+   */
+  hit(at: THREE.Vector3, dir: THREE.Vector3, big = false, taken = false): void {
     this.burst(at, { n: big ? 16 : 9, speed: [1.5, big ? 8 : 5.5], dir, cone: 0.7, life: [0.22, 0.5], size: [0.05, 0.12], color: [0.75, 0.07, 0.04], gravity: 13, drag: 1.6, alpha: 0.95 });
-    this.burst(at, { n: big ? 5 : 3, speed: [0.3, 1.4], life: [0.25, 0.5], size: [0.2, 0.36], grow: 2, color: [0.6, 0.12, 0.08], alpha: 0.3, drag: 3 });
-    this.burst(at, { n: 1, speed: [0, 0], life: [0.07, 0.09], size: [big ? 1.1 : 0.7, big ? 1.3 : 0.8], color: [4.5, 3.2, 2.0], add: true, alpha: 0.9 });
+    this.burst(at, { n: big ? 3 : 2, speed: [0.3, 1.2], life: [0.22, 0.4], size: [0.1, 0.18], grow: 1.7, color: [0.6, 0.12, 0.08], alpha: 0.24, drag: 3 });
+    this.star(at, {
+      n: big ? 7 : 6,
+      r: big ? 0.56 : 0.44,
+      w: big ? 0.065 : 0.052,
+      life: big ? 0.13 : 0.11,
+      hole: 0.36,
+      c0: taken ? [1.5, 0.3, 0.16] : [1.6, 1.12, 0.4],
+      c1: taken ? [1.7, 0.72, 0.5] : [1.6, 0.66, 0.14],
+    });
   }
 
   /** Metal on metal, lead on tin plate. */
   clang(at: THREE.Vector3, dir: THREE.Vector3): void {
     this.sparks(at, dir, 14);
-    this.burst(at, { n: 1, speed: [0, 0], life: [0.06, 0.08], size: [0.9, 1.0], color: [5, 4.4, 3.4], add: true });
+    this.star(at, { n: 4, r: 0.36, w: 0.035, life: 0.08, hole: 0.2, c0: [2.2, 2.1, 1.9], c1: [1.8, 1.5, 1.0] });
   }
 
   /** A bullet striking the world. */
@@ -375,10 +514,11 @@ export class Vfx {
     if (kind === 'rock') this.sparks(at, normal, 3);
   }
 
-  /** Muzzle blast: flash, smoke, a wink of light. */
+  /** Muzzle blast: a cut star of fire for two frames, smoke, a wink of light. */
   muzzle(at: THREE.Vector3, dir: THREE.Vector3, power = 1, smoke = true): void {
-    this.burst(at, { n: 1, speed: [0, 0], life: [0.045, 0.06], size: [0.55 * power, 0.7 * power], color: [8, 5.4, 2.2], add: true });
-    this.burst(at, { n: 5, speed: [6, 18], dir, cone: 0.22, life: [0.04, 0.09], size: [0.16 * power, 0.3 * power], color: [8, 4.4, 1.4], add: true });
+    // (sized by how far off it is seen: a hand's breadth at the end of the drifter's own barrel, a man's head across the street)
+    const k = THREE.MathUtils.clamp(at.distanceTo(this.eye) * 0.05, 0.085, 0.34) * power;
+    this.star(at, { n: 5, r: k, w: k * 0.2, life: 0.042, hole: 0.12, dir, tongue: k * 1.9, core: 0.42, c0: [7, 3.4, 0.9], c1: [8, 6.4, 3.2], add: true });
     if (smoke) this.burst(at, { n: Math.round(4 * power), speed: [0.8, 3.2], dir, cone: 0.4, life: [0.5, 1.2], size: [0.16, 0.3], grow: 3.2, color: [0.8, 0.76, 0.72], alpha: 0.26, drag: 2.6, gravity: -0.5 });
     else this.burst(_b.copy(at).addScaledVector(dir, 0.5), { n: 2, speed: [2, 5], dir, cone: 0.3, life: [0.3, 0.7], size: [0.06, 0.1], grow: 3, color: [0.8, 0.76, 0.72], alpha: 0.16, drag: 3, gravity: -0.6 });
     this.sparks(at, dir, Math.round(3 * power));
@@ -491,54 +631,125 @@ export class Vfx {
     (this.geo.attributes.aCol as THREE.BufferAttribute).needsUpdate = true;
     (this.geo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
 
-    // tracers
-    let any = false;
-    for (let i = 0; i < MAX_TRACERS; i++) {
-      const t = this.tracers[i]!;
-      const o = i * 12;
-      const c = i * 16;
-      if (!t.live) {
-        for (let k = 0; k < 16; k++) this.tCol[c + k] = 0;
-        continue;
-      }
+    // ---- facets: bullet streaks and stars
+    const fc = this.facets;
+    fc.begin();
+    const scale = this.mat.uniforms.uScale!.value as number; // pixels a metre spans, one metre off
+    const eye = this.eye.copy(camera.position);
+    camera.getWorldDirection(_f);
+    _r.setFromMatrixColumn(camera.matrixWorld, 0);
+    _u.setFromMatrixColumn(camera.matrixWorld, 1);
+    for (const t of this.tracers) {
+      if (!t.live) continue;
       t.t += dt;
       const u = t.t / t.life;
       if (u >= 1) {
         t.live = false;
-        for (let k = 0; k < 16; k++) this.tCol[c + k] = 0;
         continue;
       }
-      any = true;
       // the streak runs from a moving tail to the head
       _a.lerpVectors(t.a, t.b, Math.min(1, u * 1.6));
       _b.lerpVectors(t.a, t.b, Math.min(1, u * 1.6 + 0.35));
+      // A shot that passes the lens is cut off a little in front of it: carried on behind the eye, its
+      // far end came back round as a wedge across the frame.
+      const NEAR = 0.3;
+      let da = _v.subVectors(_a, eye).dot(_f);
+      let db = _v.subVectors(_b, eye).dot(_f);
+      if (da < NEAR && db < NEAR) continue;
+      if (da < NEAR) {
+        _a.lerp(_b, (NEAR - da) / (db - da));
+        da = NEAR;
+      } else if (db < NEAR) {
+        _b.lerp(_a, (NEAR - db) / (da - db));
+        db = NEAR;
+      }
       _v.subVectors(_b, _a);
-      _side.subVectors(camera.position, _a).cross(_v).normalize().multiplyScalar(t.w * (1 + _a.distanceTo(camera.position) * 0.02));
-      this.tPos[o] = _a.x - _side.x;
-      this.tPos[o + 1] = _a.y - _side.y;
-      this.tPos[o + 2] = _a.z - _side.z;
-      this.tPos[o + 3] = _a.x + _side.x;
-      this.tPos[o + 4] = _a.y + _side.y;
-      this.tPos[o + 5] = _a.z + _side.z;
-      this.tPos[o + 6] = _b.x + _side.x;
-      this.tPos[o + 7] = _b.y + _side.y;
-      this.tPos[o + 8] = _b.z + _side.z;
-      this.tPos[o + 9] = _b.x - _side.x;
-      this.tPos[o + 10] = _b.y - _side.y;
-      this.tPos[o + 11] = _b.z - _side.z;
-      const a = 1 - u;
-      for (let k = 0; k < 4; k++) {
-        this.tCol[c + k * 4] = t.r;
-        this.tCol[c + k * 4 + 1] = t.g;
-        this.tCol[c + k * 4 + 2] = t.bl;
-        this.tCol[c + k * 4 + 3] = k < 2 ? a * 0.15 : a;
+      _side.subVectors(eye, _a).cross(_v);
+      if (_side.lengthSq() < 1e-10) continue;
+      _side.normalize();
+      // Its width is held on screen, not in the world: a hot core a pixel or two wide inside a soft
+      // edge of its own colour, never more than a dozen pixels across however near the lens it passes
+      // (in metres with no limit it was a milky band 60 to 120 px wide beside the drifter).
+      const px = (d: number, lo: number, hi: number, k: number) => (THREE.MathUtils.clamp(((t.w * scale) / d) * k, lo, hi) * d) / scale;
+      const ca = px(da, 0.5, 1.3, 0.3);
+      const cb = px(db, 0.75, 1.8, 0.5);
+      const ha = px(da, 1.4, 4, 1);
+      const hb = px(db, 2.2, 6, 1.6);
+      const fade = 1 - u;
+      const col: Rgb = [t.r, t.g, t.bl];
+      const hot: Rgb = [t.r + 1.5, t.g + 1.5, t.bl + 1.5];
+      _p0.copy(_a).addScaledVector(_side, -ha);
+      _p1.copy(_a).addScaledVector(_side, -ca);
+      _p2.copy(_a).addScaledVector(_side, ca);
+      _p3.copy(_a).addScaledVector(_side, ha);
+      _p4.copy(_b).addScaledVector(_side, -hb);
+      _p5.copy(_b).addScaledVector(_side, -cb);
+      _p6.copy(_b).addScaledVector(_side, cb);
+      _p7.copy(_b).addScaledVector(_side, hb);
+      const eh = -0.3 * fade; // the soft edge where it meets the core, at the head; nothing at its rim and at the tail
+      fc.tri(_p0, _p1, _p5, col, 0, -0.02 * fade, eh);
+      fc.tri(_p0, _p5, _p4, col, 0, eh, 0);
+      fc.tri(_p2, _p3, _p7, col, -0.02 * fade, 0, 0);
+      fc.tri(_p2, _p7, _p6, col, -0.02 * fade, 0, eh);
+      fc.tri(_p1, _p2, _p6, hot, -0.08 * fade, -0.08 * fade, -fade);
+      fc.tri(_p1, _p6, _p5, hot, -0.08 * fade, -fade, -fade);
+    }
+    for (const s of this.stars) {
+      if (!s.live) continue;
+      s.t += dt;
+      const u = s.t / s.life;
+      if (u >= 1) {
+        s.live = false;
+        continue;
+      }
+      const e = 1 - (1 - u) * (1 - u);
+      // stand it a little toward the eye, clear of the body it was struck from
+      const dist = _v.subVectors(eye, s.at).length();
+      _a.copy(s.at).addScaledVector(_v, Math.min(0.35, dist * 0.3) / Math.max(dist, 1e-4));
+      const sign = s.add ? -1 : 1;
+      for (let i = 0; i < s.n; i++) {
+        const ang = s.seed * 6.2832 + ((i + 0.4 * hash(i, s.seed)) / s.n) * 6.2832;
+        const reach = s.r * (0.55 + 0.45 * hash(i + 17, s.seed));
+        const r0 = reach * (s.hole + (0.62 - s.hole) * e);
+        const r1 = reach * (0.6 + 0.4 * e);
+        const hw = s.w * (1 - u * 0.9);
+        const cx = Math.cos(ang);
+        const sy = Math.sin(ang);
+        _b.copy(_r).multiplyScalar(cx).addScaledVector(_u, sy);
+        _side.copy(_r).multiplyScalar(-sy).addScaledVector(_u, cx);
+        _p0.copy(_a).addScaledVector(_b, r0).addScaledVector(_side, hw);
+        _p1.copy(_a).addScaledVector(_b, r0).addScaledVector(_side, -hw);
+        _p2.copy(_a).addScaledVector(_b, r1);
+        fc.tri(_p0, _p1, _p2, i % 2 ? s.c1 : s.c0, sign);
+      }
+      if (s.tongue > 0) {
+        _side.subVectors(eye, _a).cross(s.dir);
+        if (_side.lengthSq() > 1e-8) {
+          _side.normalize();
+          const hw = s.w * 1.5 * (1 - u * 0.7);
+          _p0.copy(_a).addScaledVector(_side, hw);
+          _p1.copy(_a).addScaledVector(_side, -hw);
+          _p2.copy(_a).addScaledVector(s.dir, s.tongue * (0.7 + 0.3 * e));
+          fc.tri(_p0, _p1, _p2, s.c0, sign);
+          _p0.copy(_a).addScaledVector(_side, hw * 0.45);
+          _p1.copy(_a).addScaledVector(_side, -hw * 0.45);
+          _p2.copy(_a).addScaledVector(s.dir, s.tongue * 0.55);
+          fc.tri(_p0, _p1, _p2, s.c1, sign);
+        }
+      }
+      if (s.core > 0) {
+        // the heart of a flash: a five-sided cut of white fire
+        const cr = s.r * s.core * (1 - u * 0.6);
+        for (let i = 0; i < 5; i++) {
+          const a0 = s.seed * 3 + (i / 5) * 6.2832;
+          const a1 = s.seed * 3 + ((i + 1) / 5) * 6.2832;
+          _p0.copy(_a).addScaledVector(_r, Math.cos(a0) * cr).addScaledVector(_u, Math.sin(a0) * cr);
+          _p1.copy(_a).addScaledVector(_r, Math.cos(a1) * cr).addScaledVector(_u, Math.sin(a1) * cr);
+          fc.tri(_a, _p0, _p1, i % 2 ? s.c1 : [s.c1[0] * 0.8, s.c1[1] * 0.8, s.c1[2] * 0.8], sign);
+        }
       }
     }
-    this.tMesh.visible = any;
-    if (any) {
-      (this.tMesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-      (this.tMesh.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
-    }
+    fc.end();
 
     // rings
     for (const r of this.rings) {

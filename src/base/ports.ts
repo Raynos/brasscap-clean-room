@@ -42,6 +42,15 @@ const vertexGlow: Port = (m) => {
   m.outputNode = vec4(c.rgb.mul(c.a.mul(c.a)).mul(near), 0);
 };
 
+/**
+ * Hard-edged facets (the blade's arc, the star of a blow, a muzzle flash, a bullet's streak:
+ * game/vfx.ts `Facets`): the vertex colour as it is, premultiplied; alpha below zero is added light.
+ */
+const facets: Port = (m) => {
+  const c = attribute('color', 'vec4');
+  m.outputNode = vec4(c.rgb.mul(abs(c.a)), max(c.a, 0));
+};
+
 /** Shock rings: one flat colour. */
 const ring: Port = (m, u) => {
   const c = follow(u.uCol);
@@ -196,6 +205,7 @@ const nothing: Port = (m) => {
 const PORTS: [string, Port][] = [
   ['tBed', river],
   ['vC.rgb * vC.a', vertexGlow],
+  ['vF.rgb * abs(vF.a)', facets],
   ['uCol.rgb * uCol.a', ring],
   ['position.y / 5.0 + 0.5', pillar(5, 0.5, 1.6, 0.55, 3.0, 9.0, 2.2)],
   ['position.y / 4.0 + 0.5', pillar(4, 0.5, 1.8, 0.5, 2.6, 8.0, 1.8)],

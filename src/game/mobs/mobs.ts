@@ -359,7 +359,7 @@ export class Mobs implements System, MobHost {
     g.cam.shake(0.3 + heavy * 0.5);
     g.hitstop(0.03 + heavy * 0.05);
     _n.set(pl.pos.x - from.x, 0, pl.pos.z - from.z).normalize();
-    this.vfx.hit(_a, _n, heavy > 0.5);
+    this.vfx.hit(_a, _n, heavy > 0.5, true);
     if (knockback > 0) {
       pl.impulse.x += _n.x * knockback;
       pl.impulse.z += _n.z * knockback;
@@ -651,7 +651,8 @@ export class Mobs implements System, MobHost {
     const xp = killXp(m.level, g.state.level, d.xpMult);
     if (xp > 0) {
       g.state.gainXp(xp);
-      g.hud.number(m.center(_a).setY(m.wpos.y + m.height + 0.5), `+${xp} XP`, 'xp');
+      // (over the head, clear of the killing blow's own number)
+      g.hud.number(m.center(_a).setY(m.wpos.y + m.height + 0.85), `+${xp} XP`, 'xp');
     }
     let drops = rollEnemyLoot(d, m.level, this.rand);
     // a daily run is fought for the pay and the loot: the story's quest items were had the first time
