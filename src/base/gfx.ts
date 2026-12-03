@@ -429,5 +429,8 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   poolTier.on = q.has('pools') ? q.get('pools') !== '0' : pickTier().name === 'phone';
   litBase.make = litNode;
   terrainBase.make = terrainNode;
+  // the phone draws far blocks of rock coarser (?farlod=a,b: the error allowed past 75 and 150 m; 0 for none)
+  const farlod = (q.get('farlod') ?? '0.15,0.3').split(',').map(Number);
+  terrainBase.far = pickTier().name === 'phone' && farlod[0]! > 0 ? { 75: farlod[0]!, 150: farlod[1] ?? farlod[0]! } : null;
   gfxBase.make = () => new BaseGfx(renderer);
 }

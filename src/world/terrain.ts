@@ -54,8 +54,12 @@ export function strataTexture(): THREE.DataTexture {
     [251, 0x7c3524],
     [254, 0xb5522e],
     [300, 0xc4663a],
-    [334, 0xd99c70],
-    [366, 0xdfae86],
+    // (the top sixty metres of the town's mesas stay red rock under one thin cream bed: run pale from
+    // 334 up, half of every mesa over Main Street was a pink sheet where the targets paint orange)
+    [334, 0xc96e3e],
+    [358, 0xcf7c48],
+    [361, 0xdfae86],
+    [366, 0xdcaa80],
     [370, 0x74321f],
     [378, 0x80391f],
     [382, 0xc05c36],
@@ -250,8 +254,56 @@ function blackTexture(): THREE.DataTexture {
   return t;
 }
 
-/** The render base takes over here (src/base): when set, it makes the rock's material. */
-export const terrainBase: { make: (() => THREE.Material) | null } = { make: null };
+/**
+ * The render base takes over here (src/base): when set, `make` makes the rock's material, and
+ * `far` (on the phone) gives each far block's whole a coarser body: the error allowed, in metres,
+ * by how near the block may be drawn whole (blocks-logic.ts LEVELS).
+ */
+export const terrainBase: { make: (() => THREE.Material) | null; far: Record<number, number> | null } = { make: null, far: null };
+
+/**
+ * A coarser body for each far block of the rock: its triangles simplified (meshoptimizer) to within
+ * `err` metres of the full one, with the block's edge held where it is, so it meets its neighbours,
+ * whole or in pieces, without a crack. The pieces stay full: only what is drawn from afar changes.
+ * The baked chunks repeat a vertex where two meet; welded first, so a seam inside a block is free to go.
+ */
+async function coarsen(wholes: THREE.Object3D[], far: Record<number, number>): Promise<number> {
+  // @ts-expect-error three ships the simplifier without types
+  const { MeshoptSimplifier: S } = await import('three/addons/libs/meshopt_simplifier.module.js');
+  await S.ready;
+  const welds = new Map<ArrayLike<number>, Uint32Array>();
+  const weld = (pos: Float32Array): Uint32Array => {
+    let w = welds.get(pos);
+    if (w) return w;
+    w = new Uint32Array(pos.length / 3);
+    const seen = new Map<string, number>();
+    for (let i = 0; i < w.length; i++) {
+      const k = `${pos[i * 3]},${pos[i * 3 + 1]},${pos[i * 3 + 2]}`;
+      const j = seen.get(k);
+      if (j === undefined) seen.set(k, (w[i] = i));
+      else w[i] = j;
+    }
+    welds.set(pos, w);
+    return w;
+  };
+  let saved = 0;
+  for (const o of wholes) {
+    const err = far[o.userData.block as number];
+    if (!err) continue;
+    const geo = (o as THREE.Mesh).geometry;
+    const pos = geo.attributes.position!.array as Float32Array;
+    const w = weld(pos);
+    const src = geo.index!.array;
+    const { start, count } = geo.drawRange;
+    const idx = new Uint32Array(count);
+    for (let i = 0; i < count; i++) idx[i] = w[src[start + i]!]!;
+    const [out] = S.simplify(idx, pos, 3, 0, err, ['LockBorder', 'ErrorAbsolute']);
+    saved += (count - out.length) / 3;
+    geo.setIndex(new THREE.BufferAttribute(out, 1));
+    geo.setDrawRange(0, Infinity);
+  }
+  return saved;
+}
 
 function terrainMaterial(): THREE.ShaderMaterial {
   if (terrainBase.make) return terrainBase.make() as unknown as THREE.ShaderMaterial;
@@ -345,9 +397,15 @@ export class Terrain {
       this.group.add(mesh);
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
-    for (const whole of this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) }))) {
+    const wholes = this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) }));
+    for (const whole of wholes) {
       whole.userData.cost = 'terrain';
       this.group.add(whole);
+    }
+    if (terrainBase.far) {
+      const t0 = performance.now();
+      const saved = await coarsen(wholes, terrainBase.far);
+      console.info(`terrain: far blocks coarsened by ${Math.round(saved / 1000)}k triangles in ${Math.round(performance.now() - t0)} ms`);
     }
     onProgress?.(1);
   }
