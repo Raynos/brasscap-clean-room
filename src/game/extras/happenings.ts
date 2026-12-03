@@ -251,13 +251,13 @@ export class Happenings {
     for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.clear();
     this.quake?.stop(1);
     this.quake = null;
-    // whoever is left and not fighting rides off
+    // A failed one's pack breaks off and goes, and is put away out of sight
+    // (else it settles where it stood, on a lesson or a road). After a win,
+    // whoever is still fighting may finish it, then goes the same way.
     for (const m of run.mobs) {
       if (m.dead || m.gone) continue;
-      if (!m.aggro || m.wpos.distanceTo(g.player.pos) > 45) {
-        g.vfx.poof(m.wpos);
-        m.gone = true;
-      }
+      m.transient = true;
+      if (!success || !m.aggro || m.wpos.distanceTo(g.player.pos) > 45) g.mobs.dismiss(m);
     }
     this.readyAt.set(def.id, this.time + def.cooldown);
     this.nextAuto = this.time + GAP_MIN + mathRandom.next() * (GAP_MAX - GAP_MIN);
