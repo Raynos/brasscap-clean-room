@@ -856,20 +856,13 @@ export class Mobs implements System, MobHost {
     if (!this.edgeEl) {
       if (!inc.length) return;
       this.edgeEl = document.createElement('div');
-      this.edgeEl.className = 'hurt-dir';
+      // the hurt mark's chevron, but bigger, further out and amber with a dark rim (hud.css,
+      // `.hurt-dir.warn`): a hurt is red, a warning has to read on sunlit red rock.
+      // (It was a soft half-ellipse of amber gradient 132 px long: a banana hanging in the air.)
+      this.edgeEl.className = 'hurt-dir warn';
       for (let i = 0; i < 3; i++) {
         const e = document.createElement('i');
-        // the hurt arc's shape, but bigger, further out and amber with a dark rim: a hurt is red
-        // and soft, a warning has to read on sunlit red rock
-        Object.assign(e.style, {
-          left: '-66px',
-          top: '-190px',
-          width: '132px',
-          height: '34px',
-          transformOrigin: '66px 190px',
-          background: 'radial-gradient(60% 100% at 50% 100%, rgba(255, 236, 120, 1), rgba(255, 170, 20, 0.95) 45%, transparent 72%)',
-          filter: 'drop-shadow(0 0 2px rgba(25, 10, 0, 1)) drop-shadow(0 0 1px rgba(25, 10, 0, 1))',
-        });
+        e.append(document.createElement('b'));
         this.edgeEl.append(e);
         this.edge.push(e);
       }

@@ -1307,7 +1307,11 @@
   color: #f3ead6;
 }
 
-/* edge-of-screen warnings */
+/* Where a blow came from, and where one is coming from: a flat chevron of two facets on a ring
+   about the middle of the screen, its point toward the threat. Red after a blow lands; amber with
+   a dark rim, further out and pulsing, before one does (mobs.ts).
+   (Each was a soft half-ellipse of gradient, and the amber one, 132 px long with nothing near it,
+   read as a glossy banana hanging in the air.) */
 .hurt-dir {
   position: absolute;
   left: 50%;
@@ -1317,14 +1321,31 @@
 }
 .hurt-dir i {
   position: absolute;
-  left: -46px;
+  left: -20px;
   top: -150px;
-  width: 92px;
-  height: 26px;
-  border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-  background: radial-gradient(60% 100% at 50% 100%, rgba(255, 60, 30, 0.85), transparent 70%);
-  transform-origin: 46px 150px;
+  width: 40px;
+  height: 24px;
+  transform-origin: 20px 150px;
   opacity: 0;
+  /* (the rim is drawn round the cut shape: a filter on the cut element itself is cut away with it) */
+  filter: drop-shadow(0 0 1.5px #1a0a00) drop-shadow(0 0 1px #1a0a00);
+}
+.hurt-dir i b {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(90deg, #ff7450 50%, #cf2f17 50%);
+  clip-path: polygon(50% 0, 100% 70%, 84% 100%, 50% 46%, 16% 100%, 0 70%);
+}
+.hurt-dir.warn i {
+  left: -24px;
+  top: -190px;
+  width: 48px;
+  height: 28px;
+  transform-origin: 24px 190px;
+}
+.hurt-dir.warn i b {
+  background: linear-gradient(90deg, #ffe07a 50%, #ee9418 50%);
 }
 
 /* ------------------------------------------------------------ enemy name plates */

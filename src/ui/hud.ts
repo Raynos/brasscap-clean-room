@@ -140,6 +140,7 @@ export class Hud {
     const hd = el('div', 'hurt-dir');
     for (let i = 0; i < 4; i++) {
       const e = el('i', '');
+      e.append(el('b', ''));
       hd.append(e);
       this.hurt.push({ el: e, t: 0, ang: 0 });
     }
