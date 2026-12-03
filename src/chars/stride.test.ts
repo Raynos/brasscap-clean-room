@@ -87,6 +87,17 @@ describe('stride', () => {
     }
   });
 
+  it('standing, the left foot steps out to a mark ahead and back again, the right stays', () => {
+    const st = new Stride();
+    for (let k = 0; k < 40; k++) st.update(DT, 0, 0, 0, 0, 0, 0, 0, 0.25);
+    expect(st.feet[0].down).toBe(true);
+    expect(st.feet[0].z).toBeCloseTo(0.25, 5);
+    expect(st.feet[1].z).toBe(0);
+    for (let k = 0; k < 40; k++) st.update(DT, 0, 0, 0, 0, 0, 0, 0, 0);
+    expect(st.feet[0].z).toBeCloseTo(0, 5);
+    expect(st.unsettled).toBe(false);
+  });
+
   it('a foot leaves the ground at once on a start from rest', () => {
     for (let p = 0; p < 1; p += 0.125) {
       const st = new Stride();

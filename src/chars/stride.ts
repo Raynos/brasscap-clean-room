@@ -73,15 +73,18 @@ export class Stride {
    * @param dyaw      how far the body turned this update, radians
    * @param turn      how far the hips are turned into the travel, radians
    * @param run       0 walk .. 1 run
+   * @param lead      standing: metres ahead of its mark the left foot belongs (a body that leans into a
+   *                  blow steps into it)
    */
-  update(dt: number, phase: number, speed: number, moveAngle: number, dyaw: number, turn: number, run: number, sprint: number): void {
+  update(dt: number, phase: number, speed: number, moveAngle: number, dyaw: number, turn: number, run: number, sprint: number, lead = 0): void {
     const feet = this.feet;
     const moving = speed > 0.25;
     const dx = Math.sin(moveAngle);
     const dz = Math.cos(moveAngle);
     const hz = cadence(speed, sprint);
     // the ground a planted foot can cover under the hip
-    const reach = 0.86 + 0.04 * run;
+    // (less at a run: the hips ride lower through the stance and the leg behind has to stay on the ground it has)
+    const reach = 0.86 - 0.07 * run;
     const duty = moving ? Math.min(0.62, Math.max(0.2, (reach * hz) / speed)) : 0.6;
     this.duty = duty;
     const S = moving ? (speed * duty) / hz : 0;
@@ -109,7 +112,7 @@ export class Stride {
       const wrapped = u < f.u;
       // its mark under the hip, and where it must strike
       const nx = side * w * ch;
-      const nz = -side * w * sh;
+      const nz = -side * w * sh + (moving || i === 1 ? 0 : lead);
       const tx = nx + dx * front;
       const tz = nz + dz * front;
       if (f.down) {
@@ -124,7 +127,8 @@ export class Stride {
         if (moving) lift = (u >= duty && !wrapped && (o.down || o.s > 0.45 || along < -0.5)) || along < -REAR;
         else {
           const far = Math.hypot(f.x - nx, f.z - nz);
-          lift = far > OFF && o.down && far >= Math.hypot(o.x + nx, o.z + nz);
+          // (the one further from its mark goes first; the other's mark is this one's mirrored)
+          lift = far > OFF && o.down && far >= Math.hypot(o.x + nx, o.z - side * w * sh - (i === 1 ? lead : 0));
           if (far > OFF) unsettled = true;
         }
         if (moving) {

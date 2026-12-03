@@ -118,10 +118,12 @@ for (const [l, r] of [
 }
 
 /** Sample a clip at normalised time u into rot/off, blended by weight w (mirrored left for right if asked). */
-function sample(clip: Clip, u: number, rot: Float32Array, off: Float32Array, w: number, upperOnly: boolean, mirror = false, noLegs = false): void {
+function sample(clip: Clip, u: number, rot: Float32Array, off: Float32Array, w0: number, upperOnly: boolean, mirror = false, legK = 1): void {
   for (const tr of clip.tracks) {
     if (upperOnly && (tr.bone === -1 || tr.bone === B.hips || tr.bone >= B.thighL)) continue;
-    if (noLegs && tr.bone >= B.thighL && tr.bone <= B.footR) continue;
+    // (legK: how far the clip's own leg poses are taken)
+    const w = tr.bone >= B.thighL && tr.bone <= B.footR ? w0 * legK : w0;
+    if (w <= 0) continue;
     const n = tr.t.length;
     let i = 0;
     while (i < n - 1 && tr.t[i + 1]! <= u) i++;
@@ -337,8 +339,10 @@ const C: Record<string, ClipDef> = {
     fadeIn: 0.04,
     hold: true,
     keys: [
-      { t: 0, r: { chest: [-0.5, 0.2, 0], spine: [-0.3, 0, 0], head: [-0.5, 0, 0], armL: [0.6, 0, 1.0], armR: [0.5, 0, -1.0], thighL: [0.3, 0, 0], shinL: [0.4, 0, 0], thighR: [-0.3, 0, 0], shinR: [0.7, 0, 0] }, hips: [0, -0.05, -0.1] },
-      { t: 0.45, ease: 'in', r: { hips: [-0.9, 0.15, 0], chest: [-0.3, 0.2, 0], spine: [-0.2, 0, 0], head: [-0.4, 0.2, 0], armL: [-0.4, 0, 1.4], foreL: [-0.5, 0, 0], armR: [-0.8, 0, -1.3], foreR: [-0.7, 0, 0], thighL: [-0.2, 0, 0.2], shinL: [1.1, 0, 0], thighR: [0.4, 0, -0.15], shinR: [0.9, 0, 0] }, hips: [0, -0.45, -0.4] },
+      { t: 0, r: { chest: [-0.5, 0.2, 0], spine: [-0.3, 0, 0], head: [-0.5, 0, 0], armL: [0.6, 0, 1.0], armR: [0.5, 0, -1.0], thighL: [0.3, 0, 0], shinL: [0.4, 0, 0], footL: [0, 0, 0], thighR: [-0.3, 0, 0], shinR: [0.7, 0, 0], footR: [0, 0, 0] }, hips: [0, -0.05, -0.1] },
+      // the knees go first: he sits back onto his heels over feet that have not moved, and then goes over
+      { t: 0.24, ease: 'out', r: { hips: [-0.25, 0.1, 0], chest: [-0.3, 0.25, 0.05], spine: [-0.15, 0, 0], head: [-0.15, 0.1, 0], armL: [0.3, 0, 1.2], foreL: [-0.5, 0, 0], armR: [0.1, 0, -1.1], foreR: [-0.6, 0, 0], thighL: [-0.85, 0, 0.1], shinL: [1.65, 0, 0], footL: [-0.4, 0, 0], thighR: [-0.75, 0, -0.1], shinR: [1.5, 0, 0], footR: [-0.4, 0, 0] }, hips: [0, -0.3, -0.18] },
+      { t: 0.45, ease: 'in', r: { hips: [-0.9, 0.15, 0], chest: [-0.3, 0.2, 0], spine: [-0.2, 0, 0], head: [-0.4, 0.2, 0], armL: [-0.4, 0, 1.4], foreL: [-0.5, 0, 0], armR: [-0.8, 0, -1.3], foreR: [-0.7, 0, 0], thighL: [-0.2, 0, 0.2], shinL: [1.1, 0, 0], footL: [0, 0, 0], thighR: [0.4, 0, -0.15], shinR: [0.9, 0, 0], footR: [0, 0, 0] }, hips: [0, -0.45, -0.4] },
       { t: 0.7, ease: 'in', r: { hips: [-1.52, 0.2, 0], chest: [0.05, 0.1, 0], spine: [0.05, 0, 0], head: [0.1, 0.5, 0], armL: [-0.2, 0, 1.5], foreL: [-0.3, 0, 0], armR: [-0.5, 0, -1.2], foreR: [-0.9, 0, 0], thighL: [0.1, 0, 0.25], shinL: [0.6, 0, 0], thighR: [0.35, 0, -0.2], shinR: [0.2, 0, 0] }, hips: [0, -0.84, -0.75] },
       { t: 0.82, ease: 'out', r: { hips: [-1.45, 0.2, 0], chest: [0.1, 0.1, 0], head: [0.15, 0.5, 0], shinL: [0.75, 0, 0] }, hips: [0, -0.8, -0.78] },
       { t: 1, r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.05, 0.6, 0], armL: [-0.1, 0, 1.45], foreL: [-0.35, 0, 0], armR: [-0.4, 0, -1.15], foreR: [-1.0, 0, 0], thighL: [0.12, 0, 0.25], shinL: [0.5, 0, 0], thighR: [0.33, 0, -0.2], shinR: [0.15, 0, 0] }, hips: [0, -0.86, -0.8] },
@@ -560,6 +564,8 @@ interface Playing {
 const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+/** The middle one of three. */
+const mid3 = (a: number, b: number, c: number) => Math.max(Math.min(a, b), Math.min(Math.max(a, b), c));
 
 // ---- the planted legs (stride.ts says where the feet are; this turns that into leg angles)
 /** The sole under the ankle, and how far the heel and the ball of the foot are behind and ahead of it, metres. */
@@ -692,6 +698,10 @@ export class HumanAnim {
   private gaitW = 0;
   /** Metres the hips have come down so that the planted feet reach the ground. */
   private drop = 0;
+  /** Metres the left foot's mark is ahead of it, standing. */
+  private lunge = 0;
+  /** The travel of the last two frames, body frame, m/s (x, x, z, z). */
+  private tv = new Float32Array(4);
   /** Each ankle's place as seen from its hip, body frame (scratch). */
   private footAt = new Float32Array(6);
   /**
@@ -753,7 +763,8 @@ export class HumanAnim {
 
   /** Jolt from a landing (m/s of impact). */
   land(impact: number): void {
-    this.crouchVel -= Math.min(4.2, impact * 0.3);
+    // (the knees take it: the planted legs fold as far as the hips come down)
+    this.crouchVel -= Math.min(5.5, impact * 0.45);
     // cloth carries on down, then flies up
     const k = Math.min(7, impact * 0.5);
     for (const s of this.tails) s.kick(-k, 0);
@@ -770,25 +781,39 @@ export class HumanAnim {
     rig.clear();
     this.stepped = 0;
     const yawNow = this.human.root.rotation.y;
+    // The travel as the owner measured it this frame is what the ground did to the body, and that
+    // has odd single frames in it (a sprint down a bare street reads 70 degrees off, or stopped,
+    // for one frame in fifty). The legs go by the middle of the last three, so one such frame is
+    // not a change of direction; a real one is seen a frame late.
+    const tvx = Math.sin(this.moveAngle) * this.speed;
+    const tvz = Math.cos(this.moveAngle) * this.speed;
+    const gx = mid3(tvx, this.tv[0]!, this.tv[1]!);
+    const gz = mid3(tvz, this.tv[2]!, this.tv[3]!);
+    const speed = Math.hypot(gx, gz);
+    const moveAngle = speed > 0.05 ? Math.atan2(gx, gz) : 0;
     let dyaw = 0;
     if (dt > 0) {
+      this.tv[1] = this.tv[0]!;
+      this.tv[0] = tvx;
+      this.tv[3] = this.tv[2]!;
+      this.tv[2] = tvz;
       if (this.lastYaw === this.lastYaw) {
         let dy = yawNow - this.lastYaw;
         dy -= Math.round(dy / TAU) * TAU;
         dyaw = dy;
         this.yawRate += (THREE.MathUtils.clamp(dy / dt, -12, 12) - this.yawRate) * (1 - Math.exp(-dt * 12));
       }
-      this.accel += (THREE.MathUtils.clamp((this.speed - this.lastSpeed) / dt, -30, 30) - this.accel) * (1 - Math.exp(-dt * 8));
-      this.lastSpeed = this.speed;
+      this.accel += (THREE.MathUtils.clamp((speed - this.lastSpeed) / dt, -30, 30) - this.accel) * (1 - Math.exp(-dt * 8));
+      this.lastSpeed = speed;
     }
     this.lastYaw = yawNow;
 
     // ---------------------------------------------------- blends
     const k = 1 - Math.exp(-dt * 10);
-    const moving = this.speed > 0.25 ? 1 : 0;
+    const moving = speed > 0.25 ? 1 : 0;
     this.moveBlend += (moving - this.moveBlend) * k;
-    this.runBlend += (sat((this.speed - 2.2) / 2.6) - this.runBlend) * k;
-    const sprint = sat((this.speed - 5.4) / 2.2);
+    this.runBlend += (sat((speed - 2.2) / 2.6) - this.runBlend) * k;
+    const sprint = sat((speed - 5.4) / 2.2);
     this.air += ((this.grounded ? 0 : 1) - this.air) * (1 - Math.exp(-dt * (this.grounded ? 14 : 9)));
     this.aimSm += (this.aim - this.aimSm) * (1 - Math.exp(-dt * 14));
     this.yawSm += (this.lookYaw - this.yawSm) * (1 - Math.exp(-dt * 7));
@@ -803,14 +828,14 @@ export class HumanAnim {
     // ---------------------------------------------------- stride
     // The cadence is the clock; where the feet are is the stride's business (stride.ts): each stays
     // where it lands while the body passes over it, so the step is as long as the ground covered.
-    const back = Math.abs(this.moveAngle) > 2.0;
-    const hz = this.speed < 0.25 ? 0 : cadence(this.speed, sprint);
+    const back = Math.abs(moveAngle) > 2.0;
+    const hz = speed < 0.25 ? 0 : cadence(speed, sprint);
     this.phase = (this.phase + dt * hz) % 1;
     // (backing or strafing, the hips turn into the travel and the chest stays square)
-    const hipYaw = THREE.MathUtils.clamp(back ? this.moveAngle - Math.sign(this.moveAngle) * Math.PI : this.moveAngle, -0.9, 0.9) * mv;
+    const hipYaw = THREE.MathUtils.clamp(back ? moveAngle - Math.sign(moveAngle) * Math.PI : moveAngle, -0.9, 0.9) * mv;
     const st = this.stride;
     if (dt > 0 && (this.plantW > 0.002 || moving)) {
-      st.update(dt, this.phase, this.speed, this.moveAngle, dyaw, hipYaw, run, sprint);
+      st.update(dt, this.phase, speed, moveAngle, dyaw, hipYaw, run, sprint, this.lunge);
       this.stepped = st.stepped;
     } else st.unsettled = false;
     const ph = this.phase * TAU;
@@ -824,7 +849,7 @@ export class HumanAnim {
     const sway = Math.sin(t * 0.55);
     // a hip-shot stance: the weight settles on one leg, the other knee soft, and every so
     // often it shifts across (ws: +1 on the left leg, -1 on the right, dwelling at each)
-    const ws = THREE.MathUtils.clamp(Math.sin(t * 0.21 + 1.2 + 0.7 * Math.sin(t * 0.093)) * 3.5, -1, 1);
+    const ws = THREE.MathUtils.clamp(Math.sin(t * 0.36 + 1.2 + 0.7 * Math.sin(t * 0.093)) * 3.5, -1, 1);
     const wsS = ws * (1.5 - 0.5 * ws * ws); // eased through the middle
     const onL = Math.max(0, wsS) * idle;
     const onR = Math.max(0, -wsS) * idle;
@@ -832,8 +857,9 @@ export class HumanAnim {
     off[0] = (0.018 * wsS + 0.006 * sway) * idle;
     off[1] = -0.012 * (1 - Math.abs(wsS)) * idle;
     rot[B.spine * 3 + 2] = -0.03 * wsS * idle;
-    rot[B.spine * 3] = -0.008 * breath * idle;
-    rot[B.chest * 3] = (0.02 + 0.02 * breath) * idle;
+    // (the breath is a breath: the ribs lift and the small of the back gives, a couple of centimetres at the shoulder)
+    rot[B.spine * 3] = -0.016 * breath * idle;
+    rot[B.chest * 3] = (0.02 + 0.04 * breath) * idle;
     rot[B.chest * 3 + 2] = -0.025 * wsS * idle;
     rot[B.thighL * 3] = -0.1 * onR;
     rot[B.thighL * 3 + 2] = 0.02 * onL + 0.1 * onR;
@@ -846,10 +872,16 @@ export class HumanAnim {
     rot[B.footR * 3] = -0.08 * onL;
     rot[B.footR * 3 + 1] = -0.18 * onR - 0.25 * onL;
     // the shoulders ride the breath; the head stays level and wanders
-    off[B.armL * 3 + 1] = 0.005 * breath * idle;
-    off[B.armR * 3 + 1] = 0.005 * breath * idle;
-    rot[B.head * 3 + 1] = 0.12 * Math.sin(t * 0.31) * idle;
-    rot[B.head * 3] = (0.03 * Math.sin(t * 0.43 + 1) - 0.012 * breath) * idle;
+    off[B.armL * 3 + 1] = 0.011 * breath * idle;
+    off[B.armR * 3 + 1] = 0.011 * breath * idle;
+    // ...and every so often something off to one side gets a proper look, quick there and slow back
+    const g1 = Math.sin(t * 0.39 + 2);
+    const glance = g1 > 0.72 ? (g1 - 0.72) / 0.28 : 0;
+    const gl = glance * glance * (3 - 2 * glance) * (Math.sin(t * 0.13 + 0.5) > 0 ? 1 : -1);
+    rot[B.neck * 3 + 1] = 0.2 * gl * idle;
+    rot[B.head * 3 + 1] = (0.12 * Math.sin(t * 0.31) + 0.34 * gl) * idle;
+    rot[B.head * 3] = (0.03 * Math.sin(t * 0.43 + 1) - 0.024 * breath) * idle;
+    rot[B.chest * 3 + 1] = 0.07 * gl * idle;
 
     // ---------------------------------------------------- locomotion
     if (mv > 0.001) {
@@ -901,7 +933,7 @@ export class HumanAnim {
 
     // bank into turns (the owner's lean, plus what the turn rate asks for at this speed),
     // and lean into a start, back against a stop
-    const bank = this.bank + THREE.MathUtils.clamp(-this.yawRate * Math.min(this.speed, 8) * 0.011, -0.24, 0.24) * mv;
+    const bank = this.bank + THREE.MathUtils.clamp(-this.yawRate * Math.min(speed, 8) * 0.011, -0.24, 0.24) * mv;
     rot[B.hips * 3 + 2] += bank * 0.5;
     rot[B.chest * 3 + 2] += bank * 0.5;
     rot[B.head * 3 + 2] += -bank * 0.4;
@@ -1045,11 +1077,12 @@ export class HumanAnim {
       u = def.loop ? u % 1 : Math.min(u, 1);
       const w = p.weight * p.weight * (3 - 2 * p.weight) * p.gain;
       const upperOnly = !!def.upper && mv > 0.3;
-      const noLegs = !!def.stride && mv > 0.3;
-      sample(p.clip, u, rot, off, w, upperOnly, p.mirror, noLegs);
+      // (a standing lunge's legs give way to the stride as the body gets going, by degrees)
+      const legK = def.stride ? 1 - sat((mv - 0.15) / 0.5) : 1;
+      sample(p.clip, u, rot, off, w, upperOnly, p.mirror, legK);
       if (!upperOnly) {
-        if (p.clip.legs && !noLegs) legW = Math.max(legW, w);
-        else if (p.clip.hips) hipW = Math.max(hipW, w);
+        if (p.clip.legs) legW = Math.max(legW, w * legK);
+        if (p.clip.hips && (!p.clip.legs || legK < 1)) hipW = Math.max(hipW, w * (p.clip.legs ? 1 - legK : 1));
       }
       // the turn is over while there is still clip left to plant the feet and rise in
       if (def.flip) this.flipAngle += def.flip * TAU * easeInOut(sat((u - 0.03) / 0.77)) * (p.done ? 0 : 1);
@@ -1099,6 +1132,8 @@ export class HumanAnim {
     // On the ground the legs are not the pose's: they go from the hips, wherever all of the above has
     // put them, to the feet where the stride has them on the ground. A clip that poses the legs
     // itself (a roll, a fall, a lunge) keeps them; one that only moves the hips gets the knees for free.
+    // (hips that a clip throws forward take the left foot with them, a step into the blow: next frame's mark)
+    this.lunge = 2.2 * Math.max(0, off[2]! - 0.02) * hipW;
     const gaitOn = moving || st.unsettled ? 1 : 0;
     this.gaitW += (gaitOn - this.gaitW) * (1 - Math.exp(-dt * (gaitOn ? 30 : 8)));
     this.plantLegs(dt, Math.max(this.gaitW, hipW) * (1 - legW) * (1 - this.air) * (this.seated > 0.001 ? 0 : 1), hipYaw);
@@ -1117,7 +1152,7 @@ export class HumanAnim {
         const flap = mv * (0.1 + 0.08 * Math.sin(ph * 2 + i * 2.1)) * (0.4 + run);
         // the back panel streams behind; the fronts open outward
         rot[bones[i]! * 3] = (i === 0 ? 1 : 0.55) * (s.ax + flap) + (i === 0 ? 0.04 : -0.02);
-        rot[bones[i]! * 3 + 2] = s.az + (i === 1 ? 0.5 : i === 2 ? -0.5 : 0) * (Math.abs(s.ax) * 0.5 + flap * 0.4);
+        rot[bones[i]! * 3 + 2] = THREE.MathUtils.clamp(s.az * 0.6, -0.25, 0.25) + (i === 1 ? 0.35 : i === 2 ? -0.35 : 0) * (Math.min(Math.abs(s.ax), 0.7) * 0.5 + flap * 0.4);
         // legs push the coat fronts
         if (i === 1) rot[bones[i]! * 3] += Math.min(0, rot[B.thighL * 3]!) * 0.55;
         if (i === 2) rot[bones[i]! * 3] += Math.min(0, rot[B.thighR * 3]!) * 0.55;
@@ -1159,7 +1194,8 @@ export class HumanAnim {
         // the split opens as the tails lift, and they swing wide of a turn
         // (a little: tails that stream out behind a runner lie together in his wake, they do not spread like wings)
         const open = 0.03 + Math.min(Math.abs(s.ax), 0.6) * 0.09 * (1 - sat1) + Math.max(0, flap) * 0.18 + Math.abs(swing) * 0.03 + sat1 * 0.16 + Math.max(0, -thigh) * 0.05 * (1 - sat1) + tumble * 0.34;
-        const az = s.az - swing * 0.035 + side * open;
+        // (the sway of a stride moves the hips under them more than it throws them out sideways)
+        const az = THREE.MathUtils.clamp(s.az * 0.55, -0.2, 0.2) - swing * 0.035 + side * open;
         rot[b1 * 3] = ax;
         rot[b1 * 3 + 2] = az;
         // the lower half trails the upper: a soft whip
@@ -1241,7 +1277,8 @@ export class HumanAnim {
       tg[i * 3 + 2] = dz;
       if (f.down) need = Math.max(need, -dy - Math.sqrt(Math.max(REACH * REACH - dx * dx - dz * dz, 0.16)));
     }
-    this.drop += (Math.min(need, 0.3) - this.drop) * (1 - Math.exp(-dt * 24));
+    // (no further than a braced knee: a foot left far behind by a dead stop trails until it steps up)
+    this.drop += (Math.min(need, 0.1) - this.drop) * (1 - Math.exp(-dt * 24));
     off[1] = off[1]! - this.drop * w;
     for (let i = 0; i < 2; i++) {
       const side = i === 0 ? 1 : -1;
