@@ -1,6 +1,7 @@
 # Remaster Brasscap Mesa
 
-> **State:** in progress, 2026-12-03.
+> **State:** paused on Jake's word, 2026-12-03, after a two-hour
+> landing. Not complete: see "Where it stopped" below.
 
 Jake's order: remaster and improve this clean room. Pump up the
 graphics first (the biggest win), fix the bugs, the game and the world
@@ -104,7 +105,7 @@ The eight steps of its loop:
 | 3 References | Done: codex targets, style A |
 | 4 Cameras | Done: 19 golden lenses |
 | 5 Stage 0, then groups | Base is the default; groups under way |
-| 6 Blind critic | Rounds 1 to 7: 4.0, 4.64, 5.7, 4.9, 6.1, 6.0, 5.5 |
+| 6 Blind critic | Rounds 1 to 8: last three 6.0, 5.5, 5.7 |
 | 7 Phone fit | Trimmed to 1.02M triangles; fps to prove |
 | 8 Proof | Not started |
 
@@ -188,8 +189,9 @@ To do:
    the hunt list (sliding feet, snapping poses, hits with no pause).
    This is where group G gets its list.
 4. Re-shoot the whole kit on the new renderer with `tools/media/`:
-   all stills, the 16 clips, the 4 trailers.
-5. The before-and-after board, from the same cameras, for Jake.
+   done 2026-12-03 (all stills, the 16 clips, the 4 trailers).
+5. The before-and-after board, from the same cameras, for Jake:
+   published, see "Where it stopped".
 
 ## Order of work from here
 
@@ -216,8 +218,12 @@ To do:
    set carries 79% of the paintings' fine detail); 19 of its 24 are
    fixed (grain on timber, cracks in masonry, the phone's edges, the
    sky, the caves by a lane: `docs/look/caves/README.md`), and
-   `npm run budget:check` passes after them. Round 8 is with the
-   critic. The loop ends at two clean rounds in a row.
+   `npm run budget:check` passes after them. Round 8 scored 5.7
+   (19 broken, no frame under 4.5, the saloon clean at 7.5); five
+   of its causes are fixed (rock in courses with joints, leaning
+   rock, a direction to the shaded fill, amber lanterns) and the
+   rest are listed in `docs/LOOK.md`. The loop ends at two clean
+   rounds in a row: not reached.
 5. Targets and a critic for HUD, combat and clips: a blind critic
    read two six-minute recordings of play
    (`docs/look/critic/play1/`): 17 broken; combat readability, hit
@@ -234,15 +240,55 @@ To do:
    ring, hits leave a crescent and a scuff. The lead did what they
    left: a timber between lens and hero is left out on a screen-door
    pattern, a tuft fades again, coins are gold, a quest pillar draws
-   down near the lens. A third play round has to score it.
+   down near the lens. The third play round
+   (`docs/look/critic/play3/`) scored 5.8 on the desktop and 5.9 on
+   the phone, 27 broken: nothing from it is fixed yet.
 6. Finish round 1: done.
 7. Delete the old renderer: done. Bake and remove the look dials:
-   to do when the critic rounds end.
+   done (26 dials, the `?k=` mechanism deleted).
 8. Phone fit: trimmed (Main Street 1.02M triangles against a 900k
    aim; ceilings 314 draws, 1,075,000 triangles). To do: prove 60 fps
    in the worst view, and bring the six views the guards put 3 to 9%
    over back under.
-9. Re-shoot all media. Second score against the review. The board.
+9. Re-shoot all media: done (stills, clips, trailers). Second
+   score against the review: not done. The board: published for
+   Jake, not yet signed.
+
+## Where it stopped, 2026-12-03
+
+Jake asked for the biggest impact in two hours and then a stop. The
+two hours went on landing what was built, not on more critic rounds.
+
+Landed:
+
+- One more fix pass from round 8 (above), then the dials baked.
+- The loading pictures re-shot on the finished look.
+- The media harness shoots again: an unclipped camera hold told
+  the new camera rig it had a million metres of room, and every
+  shot on a short boom hung the page (`tools/media/adapter.js`).
+- All the media re-shot on the finished look with `tools/media/`: 136
+  stills in three views (408 takes), the 16 clips and the 4
+  trailers, with sound. `node tools/media/check.mjs` passes and
+  `docs/media` is 109 MB.
+- The before-and-after board, every golden lens as 1 December, now
+  and its painting: https://claude.ai/artifact/PGQrgmTFdSCbNkEY4vPiuU
+- All 1,387 tests pass. `npm run budget:check` passes on
+  the final build (all 38 golden views under the ceilings).
+
+Not done, in order of worth:
+
+1. The done test. Two blind rounds in a row with nothing from the
+   hunt list. Round 8 named 19 things; `docs/LOOK.md` lists the 17
+   left in the critic's order (empty far land, box mesas, the
+   Needle's flank and the storm, one ground plant, the caves'
+   leftovers, flat built faces, small breaks).
+2. Play: the 27 things in `docs/look/critic/play3/README.md`. Its
+   top four: frame a fight from the side, keep the lens out of
+   tents and props, fix the first-person guns, thin the phone's top
+   band.
+3. The phone at 60 fps in the worst view, on Jake's iPhone.
+4. The second score against `docs/REVIEW-R1.md` by a fresh reviewer.
+5. Jake's sign-off on the board (gate 3).
 
 ## Jake's gates
 
@@ -250,14 +296,13 @@ To do:
 |---|---|
 | 1 Style pick | Passed: A, faceted but rich |
 | 2 Renderer | Passed: go, the base is the default |
-| 3 Before and after | Not reached |
+| 3 Before and after | Board published; Jake to sign |
 
 ## Lanes, 2026-12-03
 
 | Lane | Model | Doing |
 |---|---|---|
-| Lead | Fable | Renderer, light, the target loop on the goldens |
-| Critic | Fable | Round 8, blind, on the goldens |
+| Lead | Fable | Stopped after the landing |
 
 Finished: plants (`docs/look/country/`), dungeons
 (`round-1/borrows.md`), people (`docs/look/people/`), critic round 1,
@@ -275,4 +320,6 @@ view within 3% of its cost without guards, `npm run budget:check`
 passes), critic round 6, the play critic's second round, critic
 round 7 (`docs/look/critic/r7/`), the three lanes on play round
 2 (HUD, camera, effects: `docs/look/critic/play2/fixes-*.md`) and
-the caves lane on round 7 (`docs/look/caves/README.md`).
+the caves lane on round 7 (`docs/look/caves/README.md`), critic
+round 8 (`docs/look/critic/r8/`) and the play critic's third round
+(`docs/look/critic/play3/`).
