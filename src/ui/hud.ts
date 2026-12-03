@@ -2,7 +2,9 @@
 // landscape phone and desktop. Panels (bags, map, quests ...) live elsewhere.
 import * as THREE from 'three';
 import { bus } from '../core/events';
-import { hudShow, ToastQueue, TOAST_HOLD, type HudShow } from './quiet-logic';
+import { hudShow, type HudShow } from './quiet-logic';
+import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
+import { clampLabel, placeNumber } from './spread-logic';
 import { input, type Action } from '../input';
 import type { Game } from '../game/game';
 import { icon } from './icons';
@@ -39,6 +41,9 @@ const BUTTONS: BtnSpec[] = [
   { act: 'attack', cls: 'b-fire2', ic: 'fire', key: '', only: 'fp', look: true },
 ];
 
+/** Buttons whose cooldown keeps the quiet desktop HUD up. */
+const STIRS = new Set(['skill1', 'skill2', 'heal', 'dynamite', 'lariat']);
+
 /** `key` is the desktop key cap. On phones the minimap stands in for the map button. */
 const MENU: { act: Action; ic: string; key: string; label: string }[] = [
   { act: 'map', ic: 'map', key: 'M', label: 'Map' },
@@ -63,6 +68,14 @@ interface Num {
   vy: number;
   live: boolean;
   big: boolean;
+  /** Where it was put to stand clear of the others (screen px from its point), and its size. */
+  ox: number;
+  oy: number;
+  w: number;
+  h: number;
+  /** Where it was last drawn (its centre). */
+  sx: number;
+  sy: number;
 }
 
 const _p = new THREE.Vector3();
@@ -110,10 +123,11 @@ export class Hud {
   /** Parent for full-screen panels. */
   readonly panels: HTMLElement;
   private last = { hp: -1, max: -1, lvl: -1, money: -1, xp: -1, fp: false, region: '' };
-  private bannerQueue: { title: string; sub?: string; soft?: boolean }[] = [];
-  private bannerSoft = false;
-  private bannerNow: { title: string; sub?: string; soft?: boolean } | null = null;
-  private bannerBusy = 0;
+  /** One queue for the banner, the toast line and the coach's hints (messages-logic.ts). */
+  readonly messages = new Messages();
+  /** What was put up and when (seconds of page time): read by the look tools to count lines a minute. */
+  readonly said: { t: number; kind: string; text: string }[] = [];
+  private msgRev = -1;
   private bannerUp = false;
   private bannerH!: HTMLElement;
   private bannerP!: HTMLElement;
@@ -223,9 +237,13 @@ export class Hud {
     bus.on('toast', (t) => {
       // loot goes to the chat ledger instead, once a log is listening
       if (this.takeToast?.(t)) return;
-      this.toast(t.text, t.kind, t.color);
+      this.toast(t.text, t.kind, t.color, t.key);
     });
     bus.on('banner', (b) => this.showBanner(b.title, b.sub, b.now, b.soft));
+    this.messages.onShow = (kind, text) => {
+      this.said.push({ t: Math.round(performance.now()) / 1000, kind, text });
+      if (this.said.length > 400) this.said.splice(0, 100);
+    };
     this.layout();
   }
 
@@ -257,23 +275,24 @@ export class Hud {
   }
 
   // ------------------------------------------------------------ messages
-  /** Queue a toast: the slot shows one at a time (update() puts each up in turn). */
-  toast(text: string, kind: string = 'info', color?: string): void {
-    this.toasts.push({ text, kind, color });
+  /** Queue a toast: one thing is said at a time (update() puts each up in turn). */
+  toast(text: string, kind: string = 'info', color?: string, key?: string): void {
+    this.messages.toast({ text, kind, color, key });
   }
 
-  private showToast(text: string, kind: string, color?: string): void {
-    const t = el('div', `t ${kind}`);
+  private showToast(text: string, kind: string, color?: string, same = false): void {
+    const t = el('div', `t ${kind}${same ? ' same' : ''}`);
     t.textContent = text;
     if (color) t.style.color = color;
     // one slot: the one before steps out for it
-    while (this.feed.firstElementChild) this.feed.firstElementChild.remove();
+    this.clearFeed();
     this.feed.prepend(t);
     setTimeout(() => t.remove(), (TOAST_HOLD + 0.9) * 1000);
   }
 
-  /** One toast at a time; the rest wait their turn (quiet-logic.ts). */
-  private readonly toasts = new ToastQueue();
+  private clearFeed(): void {
+    while (this.feed.firstElementChild) this.feed.firstElementChild.remove();
+  }
   /** What the quiet HUD shows now: read by the tracker for its one line at rest. */
   quiet: HudShow = { bars: true, tracker: 'full' };
   private stirT = Infinity;
@@ -298,14 +317,9 @@ export class Hud {
     b.setAttribute('aria-label', label);
   }
 
-  showBanner(title: string, sub?: string, now = false, soft = false): void {
-    if (now) {
-      this.bannerQueue.length = 0;
-      this.bannerBusy = 0;
-    }
-    // a place card for a place already named (its region card and its discovery card) says it once
-    if (soft && (this.bannerQueue.some((b) => b.soft && b.title === title) || (this.bannerNow?.soft && this.bannerNow.title === title && this.bannerBusy > 0))) return;
-    this.bannerQueue.push({ title, sub, soft });
+  /** `level`: a level up ("Level 2"), which rides on a quest's card that comes with it. */
+  showBanner(title: string, sub?: string, now = false, soft = false, level = /^Level \d+$/.test(title)): void {
+    this.messages.banner({ title, sub, now, soft, level });
   }
 
   /**
@@ -313,11 +327,24 @@ export class Hud {
    * behind by a ride or a step over a border): queued ones go, and one on
    * screen is cut short.
    */
-  dropBanners(stale: (b: { title: string; sub?: string; soft?: boolean }) => boolean): void {
-    for (let i = this.bannerQueue.length - 1; i >= 0; i--) if (stale(this.bannerQueue[i]!)) this.bannerQueue.splice(i, 1);
-    if (this.bannerNow && this.bannerBusy > 0.32 && stale(this.bannerNow)) {
-      this.banner.classList.add('cut');
-      this.bannerBusy = 0.32;
+  dropBanners(stale: (b: Banner) => boolean): void {
+    this.messages.drop(stale);
+  }
+
+  /**
+   * A fresh start (waking after a death): the banner and the line go at once,
+   * place cards waiting go, and the target bar and every floating number go.
+   */
+  reset(): void {
+    this.messages.clear();
+    this.setTarget(null);
+    for (const n of this.nums) {
+      n.live = false;
+      n.el.style.display = 'none';
+    }
+    for (const h of this.hurt) {
+      h.t = 0;
+      h.el.style.opacity = '0';
     }
   }
 
@@ -372,6 +399,8 @@ export class Hud {
     const b = this.btns.get(name);
     if (!b) return;
     b.style.setProperty('--cd', frac.toFixed(3));
+    // a skill, a tonic or a stick of dynamite used: the hotbar stays up while it comes back
+    if (frac > 0.001 && STIRS.has(name)) this.stirT = 0;
     (b.querySelector('.cdn') as HTMLElement).textContent = secs > 0.95 ? String(Math.ceil(secs)) : '';
   }
 
@@ -401,6 +430,31 @@ export class Hud {
     this.region.textContent = name;
   }
 
+  /** Put up what the queue holds now, and take down what it no longer does. */
+  private drawMessage(): void {
+    const m = this.messages;
+    const n = m.now;
+    if (n?.kind === 'banner') {
+      const b = n.banner;
+      this.clearFeed();
+      this.bannerH.textContent = b.title;
+      this.bannerP.textContent = b.sub ?? '';
+      // the title's length sets its type size (hud.css: .banner --fit)
+      this.banner.style.setProperty('--n', String(Math.max(8, b.title.length)));
+      this.banner.classList.remove('on', 'cut');
+      void this.banner.offsetWidth;
+      this.banner.classList.add('on');
+      return;
+    }
+    // the banner is down: by its own fade, cut short (a fight), or gone at once (a talk, a wake: no ghost)
+    if (this.banner.classList.contains('on')) {
+      if (m.ended === 'gone') this.banner.classList.remove('on', 'cut');
+      else if (m.ended === 'cut') this.banner.classList.add('cut');
+    }
+    if (n?.kind === 'toast') this.showToast(n.toast.text, n.toast.kind, n.toast.color, n.same);
+    else if (m.ended !== 'fade') this.clearFeed();
+  }
+
   /** A number that pops out of the world at `pos`. */
   number(pos: THREE.Vector3, text: string, kind: '' | 'crit' | 'hurt' | 'heal' | 'xp' | 'miss' = ''): void {
     let n = this.nums.find((x) => !x.live);
@@ -408,25 +462,49 @@ export class Hud {
       if (this.nums.length >= 28) return;
       const e = document.createElement('span');
       this.numsEl.append(e);
-      n = { el: e, t: 0, life: 1, pos: new THREE.Vector3(), vx: 0, vy: 0, live: false, big: false };
+      n = { el: e, t: 0, life: 1, pos: new THREE.Vector3(), vx: 0, vy: 0, live: false, big: false, ox: 0, oy: 0, w: 0, h: 0, sx: 0, sy: 0 };
       this.nums.push(n);
     }
     n.live = true;
     n.t = 0;
     n.life = kind === 'crit' ? 1.15 : 0.85;
     n.pos.copy(pos);
-    n.vx = (Math.random() - 0.5) * 70;
     n.vy = -(120 + Math.random() * 50);
     if (kind === 'xp') {
       // the kill's pay rises straight up off the body, slower than a blow's number
       n.life = 1.3;
-      n.vx = 0;
       n.vy = -110;
     }
     n.big = kind === 'crit';
     n.el.className = kind;
     n.el.textContent = text;
     n.el.style.display = '';
+    n.el.style.opacity = '0';
+    // Clear of the others: in a scrum blows land at one point, and the drifter's own hurt lands on
+    // his back where the foes' numbers are. His goes out to his left; each takes the first clear place
+    // on a fan about its point, and drifts on away from it (spread-logic.ts).
+    const cam = this.game?.gfx.camera;
+    n.w = n.el.offsetWidth * 1.2;
+    n.h = n.el.offsetHeight * 0.8;
+    n.ox = 0;
+    n.oy = 0;
+    if (cam) {
+      _p.copy(pos).project(cam);
+      const w = innerWidth;
+      const h = innerHeight;
+      const k = this.layoutKind === 'desktop' ? 1.5 : 1;
+      const px = (_p.x * 0.5 + 0.5) * w + (kind === 'hurt' ? -70 * k : 0);
+      const py = (-_p.y * 0.5 + 0.5) * h;
+      const live: { x: number; y: number; w: number; h: number }[] = [];
+      for (const o of this.nums) if (o !== n && o.live && o.t < 0.6) live.push({ x: o.sx, y: o.sy, w: o.w, h: o.h });
+      const at = placeNumber(px, py, n.w, n.h, live, w, h, k);
+      n.ox = at.x - (_p.x * 0.5 + 0.5) * w;
+      n.oy = at.y - py;
+      n.sx = at.x;
+      n.sy = at.y;
+    }
+    // (it drifts on the way it was put: out from the point, a little)
+    n.vx = kind === 'xp' ? 0 : Math.sign(n.ox || Math.random() - 0.5) * (14 + Math.random() * 22);
   }
 
   /** Flash an arc toward where the hurt came from (angle relative to view, radians, 0 = ahead). */
@@ -446,8 +524,6 @@ export class Hud {
       this.root.classList.toggle('fp', fp);
     }
     // the quiet HUD: health and dodge pips only when they matter, the tracker one line at rest
-    const t = this.toasts.tick(dt);
-    if (t) this.showToast(t.text, t.kind, t.color);
     {
       const fight = (g.mobs?.inCombat ?? 0) > 0;
       const s = g.state;
@@ -457,10 +533,11 @@ export class Hud {
       }
       this.stirT = fight ? 0 : this.stirT + dt;
       this.questT += dt;
-      const q = hudShow({ fight, hp: s?.hp ?? 1, hpMax: s?.maxHp ?? 1, stamina: g.player.stamina, staminaMax: 3, sinceStir: this.stirT, sinceQuest: this.questT });
+      const armed = g.combat?.stance === 'gun' || fp;
+      const q = hudShow({ fight, hp: s?.hp ?? 1, hpMax: s?.maxHp ?? 1, stamina: g.player.stamina, staminaMax: 3, sinceStir: this.stirT, sinceQuest: this.questT, armed });
       if (q.bars !== this.quiet.bars) {
         // (hud.css decides what the class puts away: a phone's bar and pips, with the purse drawn in
-        // beside the badge; the desktop keeps its bar, which is the plate)
+        // beside the badge; on a desktop the plate and the hotbar both, as the street's painting has it)
         this.root.classList.toggle('calm', !q.bars);
       }
       this.quiet = q;
@@ -482,10 +559,13 @@ export class Hud {
         this.hpText.textContent = `${hp} / ${max}`;
       }
       if (s.level !== this.last.lvl) {
+        // (a new level or a coin earned brings the plate up a moment to show it)
+        if (this.last.lvl >= 0) this.stirT = 0;
         this.last.lvl = s.level;
         this.lvl.textContent = String(s.level);
       }
       if (s.money !== this.last.money) {
+        if (this.last.money >= 0) this.stirT = 0;
         this.last.money = s.money;
         this.money.textContent = String(s.money);
       }
@@ -496,42 +576,17 @@ export class Hud {
       }
     }
 
-    // banners, one at a time; `bn` on the root lets the tracker step aside
-    this.bannerBusy -= dt;
-    // a place's card is scenery: it steps aside when a fight starts, and does not come up in one
-    const fight = (this.game?.mobs.inCombat ?? 0) > 0;
-    if (fight) {
-      if (this.bannerSoft && this.bannerBusy > 0.9 && this.bannerBusy < 3.4) {
-        this.banner.classList.add('cut');
-        this.bannerBusy = 0.32;
-      }
-      while (this.bannerQueue[0]?.soft) this.bannerQueue.shift();
-    }
-    // nor does any card sit across the face of whoever is talking: it waits for the panel to close
-    const talk = !!this.game?.rpg.panels.isOpen;
-    if (talk && this.bannerNow && this.bannerBusy > 0.32) {
-      if (this.bannerBusy > 3.4) this.banner.classList.remove('on');
-      else this.banner.classList.add('cut');
-      if (!this.bannerNow.soft) this.bannerQueue.unshift(this.bannerNow);
-      this.bannerBusy = 0.32;
-    }
-    if (this.bannerBusy <= 0) this.bannerNow = null;
-    if (this.bannerBusy <= 0 && this.bannerQueue.length && !talk) {
-      const b = this.bannerQueue.shift()!;
-      this.bannerNow = b;
-      this.bannerSoft = !!b.soft;
-      this.bannerH.textContent = b.title;
-      this.bannerP.textContent = b.sub ?? '';
-      // the title's length sets its type size (hud.css: .banner --fit)
-      this.banner.style.setProperty('--n', String(Math.max(8, b.title.length)));
-      this.banner.classList.remove('on', 'cut');
-      void this.banner.offsetWidth;
-      this.banner.classList.add('on');
-      this.bannerBusy = 3.9;
+    // what the HUD says: one thing at a time (messages-logic.ts). A talk, a fight and a full panel
+    // are what it needs to know.
+    const msg = this.messages;
+    msg.tick(dt, { talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0 });
+    if (msg.rev !== this.msgRev) {
+      this.msgRev = msg.rev;
+      this.drawMessage();
     }
     // the banner fades over its last 0.75 s: the tracker (and the names and bubbles under it) wait
     // until it is gone, not nearly gone, so the two never cross
-    const up = this.bannerBusy > 0.12;
+    const up = msg.now?.kind === 'banner';
     if (up !== this.bannerUp) {
       this.bannerUp = up;
       this.root.classList.toggle('bn', up);
@@ -555,8 +610,11 @@ export class Hud {
         n.el.style.opacity = '0';
         continue;
       }
-      const x = (_p.x * 0.5 + 0.5) * w + n.vx * u;
-      const y = (-_p.y * 0.5 + 0.5) * h + n.vy * (1 - (1 - u) * (1 - u)) * 0.5;
+      // (kept whole on the glass: a "+20 XP" at the left edge lost its plus)
+      const x = clampLabel((_p.x * 0.5 + 0.5) * w + n.ox + n.vx * u, n.w, w);
+      const y = (-_p.y * 0.5 + 0.5) * h + n.oy + n.vy * (1 - (1 - u) * (1 - u)) * 0.5;
+      n.sx = x;
+      n.sy = y;
       const pop = u < 0.12 ? 0.6 + (u / 0.12) * (n.big ? 0.9 : 0.6) : (n.big ? 1.5 : 1.2) - Math.min(1, (u - 0.12) * 3) * (n.big ? 0.5 : 0.2);
       n.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-50%) scale(${pop.toFixed(2)})`;
       n.el.style.opacity = u > 0.7 ? ((1 - u) / 0.3).toFixed(2) : '1';

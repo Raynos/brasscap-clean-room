@@ -64,7 +64,8 @@ export interface GameEvents {
   'sfx': { name: string; pos?: V3; vol?: number };
   // --- ui
   /** Plain text (never HTML); `color` tints it (loot names by rarity). */
-  'toast': { text: string; kind?: 'info' | 'loot' | 'quest' | 'warn' | 'level'; color?: string };
+  /** `key`: lines with one key are one line (a running count): a newer one takes the older one's place. */
+  'toast': { text: string; kind?: 'info' | 'loot' | 'quest' | 'warn' | 'level'; color?: string; key?: string };
   /** `now` puts it up at once, ahead of anything waiting (a title card that has to land on its cut). */
   /** `soft`: a place card, which steps aside when a fight starts. */
   'banner': { title: string; sub?: string; now?: boolean; soft?: boolean };

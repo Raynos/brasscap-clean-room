@@ -448,6 +448,18 @@ export function discoveryBanner(kind: Poi['kind']): boolean {
   return kind !== 'shop' && kind !== 'trailhead';
 }
 
+/**
+ * Places found on one walk, said in one line: "Discovered: Telegraph Office,
+ * Sheriff's Office and 2 more". A hitching post among them says what it is
+ * for, the first time (`teach`).
+ */
+export function discoveryLine(found: readonly { name: string; post: boolean }[], teach: boolean): string {
+  const names = found.map((f) => f.name);
+  const list = names.length <= 3 ? names.slice(0, -1).join(', ') + (names.length > 1 ? ' and ' : '') + names[names.length - 1] : `${names.slice(0, 2).join(', ')} and ${names.length - 2} more`;
+  const post = found.find((f) => f.post);
+  return `Discovered: ${list}${post && teach ? `. ${names.length > 1 ? `${post.name} has a hitching post` : 'A hitching post'}: ride here from the map` : ''}`;
+}
+
 // ------------------------------------------------------------------ a talk holds
 
 /** A talk holds the drifter where it began (the stick does nothing while the words are up). */

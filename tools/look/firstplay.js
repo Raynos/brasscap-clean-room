@@ -28,9 +28,15 @@
     last = now;
     if (spin) g.cam.yaw += spin * dt;
     if (goal) {
-      // a hand on the mouse turns the view toward where it is going, and the stick is held forward
+      // a hand on the mouse turns the view toward where it is going, and the stick points there from
+      // wherever the view has got to. (It was held straight forward: on a phone the fight camera turns
+      // the view toward a foe while the right thumb is still, and the drifter ran wherever the view
+      // pointed, round and round a happening's coyotes, and never went back to the sheriff.)
       const d = turnTo(goal.x, goal.z, 2.4, dt);
-      I.inject.move(0, d > (goal.near ?? 1.5) ? 1 : 0);
+      const p = g.player.pos;
+      const a = Math.atan2(goal.x - p.x, goal.z - p.z) - g.cam.yaw;
+      if (d > (goal.near ?? 1.5)) I.inject.move(-Math.sin(a), Math.cos(a));
+      else I.inject.move(0, 0);
     }
     requestAnimationFrame(tick);
   };
@@ -87,6 +93,8 @@
 
   (async () => {
     step('ride in');
+    // (the HUD's log of what it said is timed from here: firstplay.sh counts the first minute's lines)
+    fp.t0 = performance.now() / 1000;
     for (let i = 0; i < 40 && g.paused; i++) await sleep(0.25);
     await sleep(8.2);
 

@@ -554,9 +554,8 @@ export class QuestLog implements IQuestLog {
     c.e.count = 0;
     this.bump();
     bus.emit('quest:objective', { questId: id, objective: done });
-    // what to do next, not what was just done
-    const next = c.def.objectives[c.e.objective];
-    if (next) bus.emit('toast', { text: `${c.def.name}: ${next.text}`, kind: 'quest' });
+    // (what to do next is the tracker's to say: it opens out and flashes when an objective moves,
+    // and a line in the feed as well said it twice)
     this.settle(id);
   }
 
@@ -574,8 +573,7 @@ export class QuestLog implements IQuestLog {
         if (def.turnIn === 'auto') {
           this.complete(def);
         } else {
-          const who = def.turnIn === BOARD ? 'the bounty board' : getNpc(def.turnIn)?.name ?? def.turnIn;
-          bus.emit('toast', { text: `${def.name}: return to ${who}`, kind: 'quest' });
+          // (who to go back to is the tracker's line, which opens out and flashes for it: not the feed's too)
         }
         return;
       }

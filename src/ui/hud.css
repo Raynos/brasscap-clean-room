@@ -335,7 +335,7 @@
 #ui.desktop .actions {
   inset: auto;
   left: 50%;
-  bottom: 22px;
+  bottom: 16px;
   transform: translateX(-50%);
   zoom: var(--k, 1);
   display: flex;
@@ -516,6 +516,20 @@
 #ui.calm:not(.desktop) > .plate .pips {
   padding-left: 0;
 }
+/* A desktop at rest (calm: full health, no fight, the gun put away) shows what the street's painting
+   shows: the map and the tracker, the menu, a line when there is one. The plate and the hotbar ease
+   out, and come back with a fight, a hurt, a coin or a skill used. (At rest they were two of seven
+   groups on the glass, and the full bar lay across the drifter's boots.) */
+#ui.desktop > .plate,
+#ui.desktop .actions {
+  transition: opacity 0.35s ease, translate 0.35s ease;
+}
+#ui.desktop.calm > .plate,
+#ui.desktop.calm .actions {
+  opacity: 0;
+  translate: 0 8px;
+  pointer-events: none;
+}
 /* landscape: beside the minimap, which takes the top-left corner */
 #ui.landscape > .plate {
   left: calc(116px + var(--sl));
@@ -525,7 +539,7 @@
 #ui.desktop > .plate {
   left: 50%;
   top: auto;
-  bottom: 96px;
+  bottom: 88px;
   transform: translateX(-50%);
   zoom: var(--k, 1);
   gap: 10px;
@@ -1115,6 +1129,14 @@
 .feed .t.quest { border-left-color: var(--gold); color: var(--brass-hi); }
 .feed .t.warn { border-left-color: var(--red); color: #ffb8a6; }
 .feed .t.level { border-left-color: #fff; color: #fff; }
+/* the same line with new words (a running count): no second entrance */
+.feed .t.same {
+  animation-name: toast-same;
+}
+@keyframes toast-same {
+  0%, 82% { opacity: 1; }
+  100% { opacity: 0; }
+}
 @keyframes toast {
   0% { opacity: 0; transform: translateX(-14px); }
   7% { opacity: 1; transform: none; }
@@ -1261,6 +1283,10 @@
   font-weight: 700;
   font-size: 19px;
   color: #fff3d2;
+  /* A dark rim drawn under the letters holds them on anything: on the drifter's cream coat a white
+     number with only a soft shadow read at 2.5 to 1. */
+  -webkit-text-stroke: 4px #1d0f08;
+  paint-order: stroke fill;
   text-shadow: 0 0 3px #000, 0 2px 0 rgba(0, 0, 0, 0.8);
   will-change: transform, opacity;
   white-space: nowrap;
@@ -1288,6 +1314,7 @@
    size were 14 px on it; "DODGE" was lost against the sand. */
 #ui.desktop .nums span {
   font-size: 29px;
+  -webkit-text-stroke-width: 6px;
   text-shadow: 0 0 4px #000, 0 2px 0 rgba(0, 0, 0, 0.85);
 }
 /* (red on red sand: the blow he takes gets a hotter red and a harder edge) */

@@ -25,6 +25,13 @@
 .xcard.on {
   opacity: 1;
 }
+/* One thing said at a time: while a banner is up the card waits, and comes in as the banner goes.
+   (An event opened with a banner of its own name beside a card of the same name, and on a phone
+   the card lay over the banner's last line.) */
+#ui.bn .xcard.on {
+  opacity: 0;
+  transition-duration: 0.1s;
+}
 .xcard .xt {
   font-family: var(--f-title);
   font-size: 12px;
@@ -220,17 +227,21 @@
 }
 #ui.desktop .coach {
   top: auto;
-  /* left of the drifter and over the feed: in the middle it lay across his boots */
-  left: 27%;
-  bottom: 196px;
-  max-width: 420px;
-  font-size: 14px;
-  transform: translate(-50%, 6px);
-  text-align: center;
+  /* In the feed's own place, bottom left: one thing is said at a time (ui/messages-logic.ts), so a
+     lesson and a line never share it. (It floated mid-left at 11 px, apart from everything; in the
+     middle it lay across his boots.) */
+  left: 18px;
+  bottom: 96px;
+  max-width: 470px;
+  font-size: 18px;
+  line-height: 1.3;
+  padding: 7px 14px 8px 12px;
+  transform: translateX(-10px);
+  text-align: left;
   zoom: var(--k, 1);
 }
 #ui.desktop .coach.on {
-  transform: translate(-50%, 0);
+  transform: none;
 }
 /* A boss bar has the top of a phone: the lesson drops under it and under the target plate. */
 #ui.portrait:has(.bossbar.on) .coach {

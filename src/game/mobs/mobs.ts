@@ -14,6 +14,7 @@ import { Mob, type MobFrame, type MobHost } from './mob';
 import { ATTACKERS, WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import type { Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
+import { clampLabel, stackPlates } from '../../ui/spread-logic';
 
 /** How near a hitching post is safe ground, metres. */
 const POST_SHELTER = 9;
@@ -1044,6 +1045,19 @@ export class Mobs implements System, MobHost {
     }
   }
 
+  /** The drifter's body on the glass (feet to hat, a shoulder's width either side), or null off screen. */
+  private heroBox(cam: THREE.Camera, W: number, H: number): { l: number; r: number; t: number; b: number } | null {
+    const p = this.game.player.pos;
+    _a.copy(p).project(cam);
+    if (_a.z > 1 || _a.z < -1) return null;
+    const fx = (_a.x * 0.5 + 0.5) * W;
+    const fy = (-_a.y * 0.5 + 0.5) * H;
+    _a.set(p.x, p.y + 1.85, p.z).project(cam);
+    const hy = (-_a.y * 0.5 + 0.5) * H;
+    const half = Math.max(12, (fy - hy) * 0.2);
+    return { l: fx - half, r: fx + half, t: hy, b: fy };
+  }
+
   private updatePlates(dt: number): void {
     const g = this.game;
     const cam = g.gfx.camera;
@@ -1076,6 +1090,15 @@ export class Mobs implements System, MobHost {
       free.nm.innerHTML = `<em style="color:${col}">${m.level}</em>${d.name}`;
       free.el.className = `plate${d.boss ? ' boss' : d.elite ? ' elite' : d.rareOf ? ' rare' : ''}`;
     }
+    // Each plate stays over its own foe, whole on the glass; where foes stand one behind another the
+    // nearer keeps his place and the farther's plate is lifted clear above it (spread-logic.ts). A
+    // foe behind the drifter's body has his plate dimmed, so it does not read as the drifter's own.
+    const desk = g.hud.layoutKind === 'desktop';
+    const pw = desk ? 150 : 96;
+    const ph = desk ? 30 : 20;
+    const sayH = desk ? 24 : 18;
+    const hero = this.heroBox(cam, W, H);
+    const shown: { pl: Plate; x: number; y: number; sc: number; d: number; w: number; h: number; behind: boolean }[] = [];
     for (const pl of this.plates) {
       const m = pl.mob;
       if (!m) {
@@ -1091,12 +1114,23 @@ export class Mobs implements System, MobHost {
       pl.el.style.display = '';
       const d = m.wpos.distanceTo(pp);
       const sc = THREE.MathUtils.clamp(1.15 - d / 55, 0.62, 1);
-      pl.el.style.transform = `translate3d(${((_a.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-_a.y * 0.5 + 0.5) * H).toFixed(1)}px,0) translate(-50%,-100%) scale(${sc.toFixed(2)})`;
-      pl.el.style.opacity = m.aggro || m === this.focus ? '1' : '0.72';
-      pl.fill.style.transform = `scaleX(${m.hpFrac.toFixed(3)})`;
       const bark = this.barks.get(m.uid);
       const text = bark ? bark.text : '';
       if (pl.say.textContent !== text) pl.say.textContent = text;
+      const w = pw * sc;
+      const x = clampLabel((_a.x * 0.5 + 0.5) * W, w, W);
+      const y = (-_a.y * 0.5 + 0.5) * H;
+      const behind = !!hero && m.wpos.distanceToSquared(cam.position) > pp.distanceToSquared(cam.position) && x > hero.l && x < hero.r && y > hero.t && y < hero.b;
+      shown.push({ pl, x, y, sc, d, w, h: (ph + (text ? sayH : 0)) * sc, behind });
+    }
+    shown.sort((a, b) => a.d - b.d);
+    const lift = stackPlates(shown);
+    for (let i = 0; i < shown.length; i++) {
+      const { pl, x, y, sc, behind } = shown[i]!;
+      const m = pl.mob!;
+      pl.el.style.transform = `translate3d(${x.toFixed(1)}px,${(y - lift[i]!).toFixed(1)}px,0) translate(-50%,-100%) scale(${sc.toFixed(2)})`;
+      pl.el.style.opacity = behind ? '0.5' : m.aggro || m === this.focus ? '1' : '0.72';
+      pl.fill.style.transform = `scaleX(${m.hpFrac.toFixed(3)})`;
     }
     // target frame
     this.focusT -= dt;

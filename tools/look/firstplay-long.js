@@ -105,6 +105,18 @@
     await tonicIfLow();
     note(`mq01 is ${quest('mq01')}, level ${g.state.level}, hp ${hp()}, $${g.state.money}`);
 
+    // whatever is still after him (a happening's pack turns up on the stage road) is seen off first,
+    // as a player does: else it chases him back to town and bites the whole way
+    const hunted = () => g.mobs.list.some((o) => !o.dead && o.aggro && Math.hypot(o.wpos.x - g.player.pos.x, o.wpos.z - g.player.pos.z) < 25);
+    if (hunted()) {
+      step((now = 'see off what is still after him'));
+      await fight(g.player.pos.x, g.player.pos.z, 45, async () => {
+        await tonicIfLow();
+        return hunted() ? null : 'stop';
+      });
+      note(`saw them off: hp ${hp()}, still hunted: ${hunted()}`);
+    }
+
     step('hand in to the sheriff');
     const run = __bc.input.inject;
     run.hold('sprint', true);

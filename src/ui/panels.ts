@@ -1092,8 +1092,8 @@ export class Panels {
         const s = t?.steps[t.i];
         if (!t || s?.k !== 'offer') return;
         if (this.deps.quests.accept(s.q.id)) {
+          // (the quest log says it once: its card, or a line if a card is already up)
           this.deps.play('ui_equip');
-          bus.emit('toast', { text: `Quest accepted: ${s.q.name}`, kind: 'quest' });
         } else this.deps.play('ui_error');
         this.nextStep();
         return;

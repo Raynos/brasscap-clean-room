@@ -63,6 +63,9 @@ shot "end"
 {
   echo "--- notes"
   ev 'JSON.stringify(__fp.notes, null, 1)'
+  # what the HUD put up (banners, toasts, hints), seconds from the ride in, and the first minute's count
+  echo "--- said"
+  ev '(() => { const s = (__bc.game.hud.said || []).map((x) => ({ t: x.t - (__fp.t0 || 0), kind: x.kind, text: x.text })); const m = s.filter((x) => x.t >= 0 && x.t < 60); return [...s.map((x) => x.t.toFixed(1) + " " + x.kind + " " + x.text), "first minute: " + m.filter((x) => x.kind === "toast").length + " toast lines, " + m.filter((x) => x.kind === "banner").length + " banners, " + m.filter((x) => x.kind === "hint").length + " hints"].join("\n"); })()' | python3 -c 'import sys, json; t = sys.stdin.read().strip(); print(json.loads(t) if t else "")'
   echo "--- console errors"
   agent-browser errors 2>&1 | head -20
 } >> "$OUT/log.txt"

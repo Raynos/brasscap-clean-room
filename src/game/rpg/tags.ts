@@ -126,13 +126,16 @@ export class Tag {
     const hx = (_v.x * 0.5 + 0.5) * w;
     const hy = (-_v.y * 0.5 + 0.5) * h;
     // The name and mark slide out from under the HUD's own pieces (the phone's button column, the map,
-    // the tracker) while their owner is within reach, and are put out past that or under a banner.
+    // the tracker) and in from the screen's edges while their owner is within reach, and are put out
+    // past that or under a banner.
     let x = hx;
     let y = hy;
     let hid = false;
     if (mk || nm) {
-      const fit = fitTag(hx, hy, this.lw * s, this.lh * s, safe, blocks, false, (this.lw * s) / 2 + 18);
-      hid = fit.hide;
+      // Whole on the glass while its owner's head is (a name cut by the left edge read "MMETT WICKS"),
+      // and out once the head has gone past the edge, rather than left standing there without him.
+      const fit = fitTag(hx, hy, this.lw * s, this.lh * s, safe, blocks, true, (this.lw * s) / 2 + 18);
+      hid = fit.hide || hx < safe.left || hx > safe.right;
       if (!hid) {
         x = fit.x;
         y = fit.y;

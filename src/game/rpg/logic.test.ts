@@ -7,6 +7,7 @@ import { QuestLog } from '../quests/questlog';
 import { newGame, PlayerState } from '../rules/player-state';
 import { POIS, poi } from '../../world/pois';
 import {
+  discoveryLine,
   boardConversation,
   talkHolds,
   TALK,
@@ -310,5 +311,20 @@ describe('a talk holds', () => {
     expect(talkHolds({ ...still, hurt: true })).toBe(false);
     expect(talkHolds({ ...still, fight: true })).toBe(false);
     expect(talkHolds({ ...still, dead: true })).toBe(false);
+  });
+});
+
+describe('places found on a walk are said in one line', () => {
+  it('names one, two or three, and counts the rest', () => {
+    expect(discoveryLine([{ name: 'Telegraph Office', post: false }], true)).toBe('Discovered: Telegraph Office');
+    expect(discoveryLine([{ name: 'A', post: false }, { name: 'B', post: false }], true)).toBe('Discovered: A and B');
+    expect(discoveryLine([{ name: 'A', post: false }, { name: 'B', post: false }, { name: 'C', post: false }], true)).toBe('Discovered: A, B and C');
+    expect(discoveryLine(['A', 'B', 'C', 'D', 'E'].map((name) => ({ name, post: false })), true)).toBe('Discovered: A, B and 3 more');
+  });
+
+  it('says what a hitching post is for, the first time only', () => {
+    expect(discoveryLine([{ name: 'North Trailhead', post: true }], true)).toBe('Discovered: North Trailhead. A hitching post: ride here from the map');
+    expect(discoveryLine([{ name: 'North Trailhead', post: true }], false)).toBe('Discovered: North Trailhead');
+    expect(discoveryLine([{ name: 'A', post: false }, { name: 'B', post: true }], true)).toBe('Discovered: A and B. B has a hitching post: ride here from the map');
   });
 });

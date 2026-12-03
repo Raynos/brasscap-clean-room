@@ -24,6 +24,7 @@ import {
   boardMarker,
   buildConversation,
   discoveryBanner,
+  discoveryLine,
   EXTRA_ANCHORS,
   inDiscoverRange,
   Interactions,
@@ -45,6 +46,11 @@ import { Tags, type Tag } from './tags';
 import { Tracker } from './tracker';
 
 /** Where the bounty board stands on Main Street (src/world/places/brasscap.ts). */
+/** Places found are said together: after this long with no other found, or this long after the first. */
+const FOUND_QUIET = 3.5;
+const FOUND_MAX = 12;
+/** combat.ts wakes the dead this long after the fall (its slowed clock): the black goes down just before. */
+const WAKE = 3.4;
 const BOARD_AT = { x: 221.2, z: 64.2 };
 const AUTOSAVE_EVERY = 30;
 /** How far off the drifter's line the talk's lens may stand, in the order tried (m). */
@@ -100,6 +106,12 @@ export class Rpg implements System {
   private lastMode: string | null = null;
   private prompted: Interactable | null = null;
   private placeT = 0;
+  /** Seconds since a death on combat.ts's slowed clock, or -1 (the wake's fade). */
+  private dyingT = -1;
+  /** Places found and not yet said: one line for a walk past several (discoveryLine). */
+  private found: { name: string; post: boolean }[] = [];
+  private foundT = 0;
+  private foundAge = 0;
   private pendingRegion = '';
   private pendingN = 0;
   private saveT = 0;
@@ -117,6 +129,22 @@ export class Rpg implements System {
     // a blow landing ends a talk (talkHolds)
     bus.on('player:damaged', () => {
       if (this.talkWith) this.talkHurt = true;
+    });
+    // A death: the line on screen makes way for the death card at once, and the wake is a fade through
+    // black (it was a hard cut, with the card's ghost and the target bar over the town). The black is
+    // down before combat.ts moves him (WAKE of its slowed clock), and lifts once the camera has its room.
+    bus.on('player:died', () => {
+      this.dyingT = 0;
+      g.hud.messages.hush();
+    });
+    bus.on('player:respawned', () => {
+      this.dyingT = -1;
+      // the HUD starts clean under the black: no banner, no target bar, the place he wakes in
+      g.hud.reset();
+      g.mobs.focus = null;
+      this.found = [];
+      this.checkRegion(true);
+      setTimeout(() => this.blackout(false), 420);
     });
 
     this.regions = RegionMap.fromPois(POIS, EXTRA_ANCHORS, (x, z) => g.terrain.heightAt(x, z));
@@ -276,12 +304,22 @@ export class Rpg implements System {
     this.chat.update(dt);
     this.props.update(dt);
     if (pl.grounded && !g.state.dead) this.lastSafe.copy(pl.pos);
+    if (this.dyingT >= 0) {
+      this.dyingT += dt / Math.max(0.2, g.slowmo);
+      if (this.dyingT > WAKE - 0.45) this.blackout(true);
+    }
 
     this.placeT -= dt;
     if (this.placeT <= 0) {
       this.placeT = 0.25;
       this.checkDiscovery();
       this.checkRegion();
+    }
+    // the places found on a walk are said in one line, once the walk has gone a few seconds without another
+    if (this.found.length) {
+      this.foundT += dt;
+      this.foundAge += dt;
+      if (this.foundT > FOUND_QUIET || this.foundAge > FOUND_MAX) this.sayFound();
     }
 
     this.saveT += dt;
@@ -539,18 +577,35 @@ export class Rpg implements System {
     bus.emit('poi:discovered', { poiId: poi.id });
     // (a title card across the middle of a fight is in the way: mid-fight, a place found is a line at the side)
     if (discoveryBanner(poi.kind) && this.game.mobs.inCombat === 0) bus.emit('banner', { title: poi.name, sub: poi.travel ? 'Discovered · Hitching post' : 'Discovered', soft: true });
-    else bus.emit('toast', { text: `Discovered: ${poi.name}`, kind: 'info' });
-    if (poi.travel) bus.emit('toast', { text: 'Hitching post: ride here from the map', kind: 'info' });
+    else {
+      // (a walk down Main Street finds five places in half a minute: they are one line, not five)
+      if (!this.found.length) this.foundAge = 0;
+      this.found.push({ name: poi.name, post: !!poi.travel });
+      this.foundT = 0;
+    }
   }
 
-  private checkRegion(): void {
+  private sayFound(): void {
+    const text = discoveryLine(this.found, !this.game.state.getFlag('tip:hitch'));
+    if (this.found.some((f) => f.post)) this.game.state.setFlag('tip:hitch', 1);
+    this.found = [];
+    bus.emit('toast', { text, kind: 'info' });
+  }
+
+  /** Black over everything while `on` (a ride, a wake after a death). */
+  blackout(on: boolean): void {
+    if (this.travelling) return;
+    this.fadeEl.classList.toggle('on', on);
+  }
+
+  private checkRegion(now = false): void {
     const id = this.regions.at(this.game.player.pos);
     if (id === this.region) {
       this.pendingN = 0;
       return;
     }
     // a step over a border has to hold for two checks (no flicker on the line)
-    if (this.region && (id !== this.pendingRegion || ++this.pendingN < 2)) {
+    if (!now && this.region && (id !== this.pendingRegion || ++this.pendingN < 2)) {
       if (id !== this.pendingRegion) {
         this.pendingRegion = id;
         this.pendingN = 1;

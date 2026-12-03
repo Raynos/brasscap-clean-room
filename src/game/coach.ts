@@ -3,6 +3,10 @@
 // health runs low, the first gun). A line leaves as soon as the drifter has
 // done the thing, or after a few seconds. Flags `coach:<id>` keep them from
 // coming back. Styles: extras/extras.css (.coach).
+//
+// A lesson is one of the things the HUD says (ui/messages-logic.ts): it
+// speaks only into quiet, and gives way to a banner or a line that waits. A
+// lesson taken down before it could be read comes back later.
 
 import { bus } from '../core/events';
 import { input, type Device } from '../input';
@@ -81,6 +85,9 @@ export function lessonText(l: Pick<Lesson, 'touch' | 'keys'>, device: Device): s
   return device === 'touch' ? l.touch : l.keys;
 }
 
+/** A lesson cut before it was up this long was not read. */
+const HINT_READ = 2.5;
+
 export class Coach implements System {
   /** Seconds since this session started, and metres walked in it. */
   age = 0;
@@ -143,8 +150,17 @@ export class Coach implements System {
       // the hand moved to another device: say it in that device's words
       if (input.device !== this.shownFor) this.show(this.now);
       this.left -= dt;
+      const msg = g.hud.messages;
+      if (!msg.hintUp) {
+        // something waiting took the slot: a lesson not yet read comes back another time
+        if ((this.now.secs ?? 7) - this.left < HINT_READ) g.state.setFlag(`coach:${this.now.id}`, 0);
+        this.show(null);
+        this.rest = 4;
+        return;
+      }
       if (busy || this.left <= 0 || this.now.done?.(g, this)) {
         this.show(null);
+        msg.hintEnd();
         // a breath between lessons
         this.rest = 4;
       }
@@ -157,6 +173,8 @@ export class Coach implements System {
     this.checkT = 0.5;
     for (const l of LESSONS) {
       if (g.state.getFlag(`coach:${l.id}`) || !l.when(g, this)) continue;
+      // one thing said at a time: the lesson waits for quiet
+      if (!g.hud.messages.hintStart()) return;
       g.state.setFlag(`coach:${l.id}`, 1);
       this.left = l.secs ?? 7;
       this.show(l);
