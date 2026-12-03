@@ -1015,15 +1015,18 @@ function juniper(m: MeshBuilder, rng: Rng): void {
   const mid = rng.int(2, 3);
   const ox = rng.range(-0.25, 0.25);
   const oz = rng.range(-0.25, 0.25);
+  let crown = 0;
   for (let i = 0; i < mid; i++) {
     const a = a0 + 0.9 + (i / mid) * Math.PI * 2 + rng.range(-0.4, 0.4);
     const d = rng.range(0.3, 0.55);
     const r = rng.range(0.6, 0.78);
     const y = top[1] + rng.range(0.55, 0.9);
+    crown = Math.max(crown, y);
     lump(m, rng, top[0] + ox + Math.cos(a) * d, y, top[2] + oz + Math.sin(a) * d, r, r * rng.range(1.0, 1.3), r, shade(G, rng.range(0.95, 1.1)), D, L);
     sprays(m, rng, top[0] + ox + Math.cos(a) * d, y + r * 0.3, top[2] + oz + Math.sin(a) * d, r, 2, 0.3, G, L);
   }
-  const ty = top[1] + rng.range(1.5, 1.8);
+  // (the leader sits down into the shoulders: set by the trunk alone it hung in the air over a low crown)
+  const ty = crown + rng.range(1.5, 1.8) * 0.36;
   lump(m, rng, top[0] + ox * 2, ty, top[2] + oz * 2, 0.5, rng.range(0.7, 0.95), 0.48, shade(G, 1.12), D, L);
   sprays(m, rng, top[0] + ox * 2, ty + 0.3, top[2] + oz * 2, 0.4, 2, 0.3, G, L);
   // the dead limb every old juniper carries
