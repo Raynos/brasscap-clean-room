@@ -19,7 +19,7 @@ const PLANK: Col = 0x8a6a48;
 const IRON: Col = 0x2f2c2a;
 const RUST: Col = 0x6a3d2a;
 /** The pump house's mains: cast iron in red lead, gone dark. */
-const RED_LEAD: Col = 0x6a1f1c;
+const RED_LEAD: Col = 0x5e1b19;
 const TIN: Col = 0x7f8388;
 const CANVAS: Col = 0xcfc3a4;
 const ROCK: Col = 0x8a7462;
@@ -1857,7 +1857,7 @@ function pumpHouse(d: Dresser): void {
     d.lamps.push({ pos: inAir(c, new THREE.Vector3(x, FY + y, z), 1.8), color: 0xffa868, radius: 23, flicker: 0.04, intensity: WASH_K });
   }
   // (and the engine keeps a light of its own on the side it is seen from)
-  d.lamps.push({ pos: new THREE.Vector3(306, FY + 8.5, 63), color: 0xffe2bc, radius: 26, flicker: 0.03, intensity: 0.55 });
+  d.lamps.push({ pos: new THREE.Vector3(305, FY + 6.5, 65), color: 0xffe2bc, radius: 24, flicker: 0.03, intensity: 0.45 });
   d.lamps.push({ pos: new THREE.Vector3(314.6, FY + 1.7, 47.9), color: 0x8fe8b8, radius: 11, flicker: 0.03 });
 }
 

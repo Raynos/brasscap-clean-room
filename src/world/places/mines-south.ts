@@ -1204,12 +1204,12 @@ export function shard(m: MeshBuilder, x: number, y: number, z: number, r: number
     // this face's own tone: bright on the column's lit side, deep on the other, and never quite its neighbour's
     const c = Math.cos(((i + 0.5) / n) * Math.PI * 2 - key);
     // (and face about, light and deep: lit by the lamps alone, two faces side by side came out one tone)
-    const f = (0.55 + 0.75 * ((c + 1) / 2) ** 1.3) * (i % 2 ? 0.3 : 1.4) + 0.16 * (q(20 + i * 3) - 0.5);
+    const f = (0.44 + 0.9 * ((c + 1) / 2) ** 1.4) * (i % 2 ? 0.3 : 1.4) + 0.16 * (q(20 + i * 3) - 0.5);
     // the far side of the stone shows through as a second plane, lighter or deeper, parted on a slant
     const g = q(50 + i * 3) < 0.5 ? 0.42 : 1.35;
     const s0 = 0.24 + 0.52 * q(30 + i * 3);
     const s1 = 0.24 + 0.52 * q(40 + i * 3);
-    const streak = !o.col && q(60 + i * 3) < (o.hot ? 0.5 : 0.28) ? 0.025 + 0.035 * q(61 + i * 3) : 0;
+    const streak = !o.col && q(60 + i * 3) < (o.hot ? 0.6 : 0.42) ? 0.025 + 0.035 * q(61 + i * 3) : 0;
     const face = (k: number, u: number, col: Col) => {
       const p = lerp(P[k]![i]!, P[k]![j]!, u);
       return m.vert(p[0], p[1], p[2], col, GL[k]!);
