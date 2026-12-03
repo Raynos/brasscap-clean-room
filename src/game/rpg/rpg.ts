@@ -47,8 +47,8 @@ import { Tracker } from './tracker';
 
 /** Where the bounty board stands on Main Street (src/world/places/brasscap.ts). */
 /** Places found are said together: after this long with no other found, or this long after the first. */
-const FOUND_QUIET = 3.5;
-const FOUND_MAX = 12;
+const FOUND_QUIET = 6;
+const FOUND_MAX = 16;
 /** combat.ts wakes the dead this long after the fall (its slowed clock): the black goes down just before. */
 const WAKE = 3.4;
 const BOARD_AT = { x: 221.2, z: 64.2 };

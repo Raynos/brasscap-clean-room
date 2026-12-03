@@ -176,6 +176,18 @@ describe('one queue for what the HUD says', () => {
     m.banner({ title: 'Gone to Boot Hill', sub: 'The mesa keeps what it takes' });
     m.tick(0.05, calm);
     expect(m.now).toMatchObject({ kind: 'banner', banner: { title: 'Gone to Boot Hill' } });
+    // and a place card up when he fell (he went over into a draw) gives way too
+    const p = new Messages();
+    p.banner({ title: 'Stagecoach Draw', sub: 'Lv 7-9', soft: true });
+    p.tick(0.05, calm);
+    p.banner({ title: 'Gone to Boot Hill', sub: 'The mesa keeps what it takes' });
+    p.hush();
+    run(p, 0.5);
+    expect(p.now).toMatchObject({ kind: 'banner', banner: { title: 'Gone to Boot Hill' } });
+    // the wake clears it, and nothing that waited through the fall comes up over the town
+    p.banner({ title: 'End of the Line', sub: 'Quest complete' });
+    p.clear();
+    expect(run(p, 6)).toEqual([]);
   });
 
   it('clears for a wake: what is up goes at once', () => {

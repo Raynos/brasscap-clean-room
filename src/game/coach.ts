@@ -153,7 +153,8 @@ export class Coach implements System {
       const msg = g.hud.messages;
       if (!msg.hintUp) {
         // something waiting took the slot: a lesson not yet read comes back another time
-        if ((this.now.secs ?? 7) - this.left < HINT_READ) g.state.setFlag(`coach:${this.now.id}`, 0);
+        // (not one cut by a death: "keep moving under fire" is not for the town he wakes in)
+        if ((this.now.secs ?? 7) - this.left < HINT_READ && !g.state.dead) g.state.setFlag(`coach:${this.now.id}`, 0);
         this.show(null);
         this.rest = 4;
         return;

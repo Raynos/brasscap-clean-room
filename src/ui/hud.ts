@@ -606,7 +606,8 @@ export class Hud {
         continue;
       }
       _p.copy(n.pos).project(cam);
-      if (_p.z > 1) {
+      // (a blow landed off the glass shows nothing: kept whole, it stood at the edge with no one there)
+      if (_p.z > 1 || Math.abs(_p.x) > 1.08) {
         n.el.style.opacity = '0';
         continue;
       }

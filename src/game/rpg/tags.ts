@@ -150,9 +150,12 @@ export class Tag {
     if (bk) {
       const top = y - this.lh * s;
       const fit = fitTag(x, top, this.bw * s, this.bh * s, safe, blocks, true, (this.bw * s) / 2 + 70);
-      if (fit.hide !== this.bkHid) {
-        this.bkHid = fit.hide;
-        this.el.classList.toggle('bk-hid', fit.hide);
+      // (and goes with its owner's head past the edge: whole at the edge with nobody under it, it
+      // pointed its tail off the glass)
+      const out = fit.hide || hx < safe.left || hx > safe.right;
+      if (out !== this.bkHid) {
+        this.bkHid = out;
+        this.el.classList.toggle('bk-hid', out);
       }
       if (!fit.hide) {
         const bx = Math.round((fit.x - x) / s);
@@ -212,15 +215,20 @@ export class Tags {
     if (on === this.hidden) return;
     this.hidden = on;
     this.layer.style.display = on ? 'none' : '';
+    // (back on the glass: read where things are at once, not up to half a second later)
+    if (!on) this.tick = 0;
   }
 
   /** Read where the HUD's pieces are: twice a second, and at once when a banner comes up or goes. */
   private measure(ui: HTMLElement, banner: boolean): void {
     const r = this.probe.getBoundingClientRect();
-    safe.left = r.left;
-    safe.top = r.top;
-    safe.right = r.right;
-    safe.bottom = r.bottom;
+    // (a probe not laid out, as in the frame a hidden layer comes back, reads as a screen of no size,
+    // and a bubble then was clamped to nothing and ran off the left edge: the window stands in)
+    const ok = r.width > 40 && r.height > 40;
+    safe.left = ok ? r.left : 0;
+    safe.top = ok ? r.top : 0;
+    safe.right = ok ? r.right : innerWidth;
+    safe.bottom = ok ? r.bottom : innerHeight;
     blocks.length = 0;
     for (const e of ui.querySelectorAll(BLOCKS)) {
       const b = e.getBoundingClientRect();

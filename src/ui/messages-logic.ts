@@ -184,15 +184,16 @@ export class Messages {
     if (this.now?.kind === 'banner' && this.age > 0.5 && this.left > 0.32 && stale(this.now.banner)) this.end('cut');
   }
 
-  /** A fresh start (waking after a death): what is up goes at once and place cards waiting go. */
+  /** A fresh start (waking after a death): what is up goes at once, and every card still waiting (it belongs to the fall). */
   clear(): void {
     if (this.now && this.now.kind !== 'hint') this.end('gone');
-    for (let i = this.bq.length - 1; i >= 0; i--) if (this.bq[i]!.soft) this.bq.splice(i, 1);
+    this.bq.length = 0;
   }
 
-  /** Make way: a line or a hint on screen goes now, so what comes next (a death's card) is up at once. */
+  /** Make way: a line, a hint or a place card on screen goes now, so what comes next (a death's card) is up at once. */
   hush(): void {
-    if (this.now && this.now.kind !== 'banner') {
+    for (let i = this.bq.length - 1; i >= 0; i--) if (this.bq[i]!.soft) this.bq.splice(i, 1);
+    if (this.now && (this.now.kind !== 'banner' || this.now.banner.soft)) {
       this.end('cut');
       this.gap = 0;
     }
