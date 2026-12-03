@@ -1289,6 +1289,11 @@
   font-size: 29px;
   text-shadow: 0 0 4px #000, 0 2px 0 rgba(0, 0, 0, 0.85);
 }
+/* (red on red sand: the blow he takes gets a hotter red and a harder edge) */
+#ui.desktop .nums span.hurt {
+  color: #ff5a40;
+  text-shadow: 0 0 2px #000, 0 0 5px #000, 0 2px 0 #000;
+}
 #ui.desktop .nums span.crit {
   font-size: 42px;
 }
