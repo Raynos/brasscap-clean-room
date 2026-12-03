@@ -8,7 +8,7 @@
 // before. When the old renderer is deleted these move to where they are used.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, float, floor, fract, max, mix, mrt, normalView, normalize, positionGeometry,
+  Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, fract, instanceIndex, max, mix, mrt, normalView, normalize, positionGeometry,
   positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, packNormalToRGB,
 } from 'three/tsl';
 import { air, fall, fogAmount, skyCol } from './air';
@@ -267,15 +267,25 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
     return vec4(clip.xy.add(corner.mul(px).div(screenSize).mul(clip.w)), clip.z, clip.w);
   })();
   const vCol = varying(iCol);
-  // a soft-edged facet rather than a fuzzy blob: reads as low-poly dust
-  const cover = abs(vCol.a).mul(fall(0.55, 1, dot(corner, corner)));
+  // A puff is a cut stone of dust, not a coin: five to seven sides, each turned its own way, lit from
+  // above. (A flat pale disc at a walker's heels on a shaded street read as a lens fault.) A glow stays round.
+  const glow = vCol.a.lessThan(0);
+  const seed = varying(fract(float(instanceIndex).mul(0.731)));
+  const seg = float(Math.PI * 2).div(floor(seed.mul(3)).add(5));
+  const ang = atan(corner.y, corner.x).add(seed.mul(40)).add(Math.PI * 8);
+  const reach = cos(seg.mul(0.5)).div(cos(ang.sub(floor(ang.div(seg)).add(0.5).mul(seg))));
+  const r2 = select(glow, dot(corner, corner), dot(corner, corner).div(reach.mul(reach)));
+  const cover = abs(vCol.a).mul(fall(0.55, 1, r2));
   // premultiplied: alpha is coverage, negative alpha marks additive glow
-  const veil = select(vCol.a.lessThan(0), float(0), cover);
+  const veil = select(glow, float(0), cover);
   // Dust and smoke are lit by where they hang: full in the open, dim under a roof of rock, and never
   // brighter than sunlit sand, or a puff at a runner's heels glows like a lamp. Glows are their own light.
-  const lit = select(vCol.a.lessThan(0), vec3(1), vec3(fxLight.mul(0.62)));
+  // (and it hangs in the same light the ground lies in: at sunset a tan puff left its own colour went
+  // olive against the red street)
+  const hue = air.groundCol.div(max(max(air.groundCol.r, air.groundCol.g), max(air.groundCol.b, 0.001)));
+  const lit = select(glow, vec3(1), mix(vec3(1), hue, 0.75).mul(fxLight.mul(0.7)).mul(mix(0.62, 1.06, corner.y.mul(0.5).add(0.5))));
   m.outputNode = Fn(() => {
-    dot(corner, corner).greaterThan(1).discard();
+    r2.greaterThan(1).discard();
     return vec4(vCol.rgb.mul(lit).mul(cover), veil);
   })();
   // dust and smoke veil the ground under them from the screen's occlusion (see the frame)
