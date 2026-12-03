@@ -15,6 +15,14 @@ const EAST_X = 238.6;
 
 export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   const rng = new Rng(1881);
+  // what the street furniture stops: a trough (2.2 x 0.7, 0.6 high, local x along it), an A tent
+  // (3.2 long, 3 wide at the foot, 1.9 to the ridge: a wide low box and a narrow high one)
+  const troughSolid = (x: number, z: number, yaw: number) => d.solid(x, z, yaw, d.ground.heightAt(x, z), 0, 0.3, 0, 1.15, 0.3, 0.38);
+  const tentSolid = (x: number, z: number, yaw: number) => {
+    const gy = d.ground.heightAt(x, z);
+    d.solid(x, z, yaw, gy, 0, 0.4, 0, 1.15, 0.4, 1.6);
+    d.solid(x, z, yaw, gy, 0, 1.25, 0, 0.5, 0.5, 1.6);
+  };
   keep.push({ x: 228, z: 88, r: 50 });
 
   // ------------------------------------------------ west side, north to south
@@ -43,8 +51,26 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     fence(m, 184, 132, 184, 119, g, 0);
     fence(m, 184, 119, 189, 119, g, 0);
   }, 0);
+  // the rails stop a body, panel by panel as the ground goes
+  const fenceSolid = (x0: number, z0: number, x1: number, z1: number) => {
+    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2.4));
+    for (let i = 0; i < n; i++) {
+      const ax = x0 + ((x1 - x0) * i) / n;
+      const az = z0 + ((z1 - z0) * i) / n;
+      const bx = x0 + ((x1 - x0) * (i + 1)) / n;
+      const bz = z0 + ((z1 - z0) * (i + 1)) / n;
+      const mx = (ax + bx) / 2;
+      const mz = (az + bz) / 2;
+      d.solid(mx, mz, Math.atan2(bx - ax, bz - az), d.ground.heightAt(mx, mz), 0, 0.6, 0, 0.09, 0.7, Math.hypot(bx - ax, bz - az) / 2 + 0.07);
+    }
+  };
+  fenceSolid(206, 119, 206, 132);
+  fenceSolid(206, 132, 184, 132);
+  fenceSolid(184, 132, 184, 119);
+  fenceSolid(184, 119, 189, 119);
   windmill(d, 188, 122);
   d.place(193, 124, 0.4, (m) => trough(m, 0, 0, 0));
+  troughSolid(193, 124, 0.4);
   // houses and shacks behind the fronts
   const shacks: [number, number, number, number, number][] = [
     [200, 56, S, WOOD.grey, 13],
@@ -69,14 +95,22 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     barrel(m, 3.0, 4.3);
     bench(m, 2.2, 3.5, Math.PI, 0.34);
   });
+  {
+    const gy = d.ground.heightAt(248.5, 37.5);
+    d.solid(248.5, 37.5, STAGE, gy, -2.55, 0.68, 4.15, 0.45, 0.68, 0.45);
+    d.solid(248.5, 37.5, STAGE, gy, 3.0, 0.45, 4.3, 0.36, 0.45, 0.36);
+    // (the bench stands on the deck; turned half round in the frame, so its box is too)
+    d.solid(248.5, 37.5, STAGE, gy, 2.2, 0.34 + 0.3, 3.5, 0.85, 0.3, 0.25);
+  }
   // the tank is lettered toward the stage road in, and back down the street
   waterTower(d, 240, 41, Math.atan2(250 - 240, 8 - 41));
   keep.push({ x: 240, z: 41, r: 5 });
 
   // ------------------------------------------------ the street
   d.place(228, 88, 0, (m) => well(m, 0, 0));
-  // round, as the stones are: a box's flat face stopped a walker dead and its corners caught
-  d.post(228, d.ground.heightAt(228, 88) - 0.1, 88, 1.12, 1.3);
+  // round, as the stones are: a box's flat face stopped a walker dead and its corners caught.
+  // Up to the roof: a lid at 1.2 m (over a 0.9 m rim) was a step a jump landed on, in the shaft
+  d.post(228, d.ground.heightAt(228, 88) - 0.1, 88, 1.12, 2.7);
   const lampsAt: [number, number][] = [
     [221.6, 50],
     [234.4, 66.5],
@@ -108,6 +142,8 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   }
   d.place(234.2, 68.5, E, (m) => trough(m, 0, 0, 0));
   d.place(221.8, 84.5, E, (m) => trough(m, 0, 0, 0));
+  troughSolid(234.2, 68.5, E);
+  troughSolid(221.8, 84.5, E);
   // wagons
   d.place(224.2, 100.5, 0.25, (m) => wagon(m, 0, 0, 0, false));
   d.solid(224.2, 100.5, 0.25, d.ground.heightAt(224.2, 100.5), 0, 0.9, 0, 0.9, 0.9, 1.8);
@@ -134,6 +170,12 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
         crate(m, 0.85, 0, FL, 0.7, 0.1);
       }
     });
+    // what is stacked on the boardwalk is solid: one box over each group (local x along the wall)
+    const gy = d.ground.heightAt(x, z);
+    if (kind === 0) d.solid(x, z, yaw, gy, 0.4, FL + 0.9, 0.07, 0.75, 0.9, 0.42);
+    else if (kind === 1) d.solid(x, z, yaw, gy, 0.4, FL + 0.68, 0.02, 0.8, 0.68, 0.42);
+    else if (kind === 2) d.solid(x, z, yaw, gy, 0, FL + 0.53, -0.03, 0.86, 0.53, 0.28);
+    else d.solid(x, z, yaw, gy, 0.42, FL + 0.44, 0, 0.78, 0.44, 0.37);
   };
   // (x just inside the porch, facing the street)
   clutter(WEST_X + 0.7, 54.6, E, 2);
@@ -213,12 +255,18 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     crate(m, -1.8, 3.2, 0, 0.6, 0.4);
     barrel(m, 5.6, 4.6);
   });
+  tentSolid(262, 26, 0.5);
+  tentSolid(266.2, 27.5, -0.4);
+  d.solid(260.2, 29.2, 0.4, d.ground.heightAt(260.2, 29.2), 0, 0.3, 0, 0.3, 0.3, 0.3);
+  d.post(267.6, d.ground.heightAt(267.6, 30.6), 30.6, 0.36, 0.9);
   keep.push({ x: 264, z: 28, r: 8 });
   d.place(192, 90, 0, (m) => {
     tent(m, 0, 0, 1.3, 0xc8bb98);
     tent(m, -1, 5, 1.6);
     campfire(d, m, 3.6, 2.6);
   });
+  tentSolid(192, 90, 1.3);
+  tentSolid(191, 95, 1.6);
   keep.push({ x: 192, z: 92, r: 8 });
   void rng;
 }

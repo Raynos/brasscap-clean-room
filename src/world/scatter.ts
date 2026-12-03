@@ -546,6 +546,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         const h = R(3.4, 5.6);
         build(x, z, y, (m) => balancedRock(m, rng, h, y));
         d.post(x, y, z, h * 0.22, h);
+        // and its foot: the two lowest beds stand out to 0.4 h, twice the waist (a body walked into them)
+        d.post(x, y - 0.3, z, h * 0.36, h * 0.27 + 0.3);
         claim(x, z, h * 0.34);
         for (let i = 0; i < 5; i++) {
           const a = R(0, 6.3);
