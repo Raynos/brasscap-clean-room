@@ -102,8 +102,8 @@ the layout and the train.
 ## The render base, 2026-12-02
 
 `src/base/` draws the whole game on three's `WebGPURenderer` when the
-URL has `?base` (the old renderer is still the default until Jake says
-go). `tools/look/base.sh` shoots it and prints the frame's numbers.
+URL is plain; `?old` opens the renderer it replaced, until that is
+deleted. `tools/look/base.sh` shoots it and prints the frame's numbers.
 
 | File | What it owns |
 |---|---|
@@ -167,15 +167,182 @@ target. The old renderer is untouched except where a pass is geometry.
 | Water | Jade to teal, crests, boils; writes depth | `base/ports.ts` |
 | Surfaces | Painted facets are blotched and toothed | `base/mat.ts` |
 | Shafts | Sun shafts cut by buttes and rooflines | `base/gfx.ts` |
+| Fill | Faces and cloth lit in shade; dust not black | `base/mat.ts` |
+| Mines | A warm dusk underground; softer lamp falloff | `base/light.ts` |
+| Rock 2 | Slabs tilt as facets; calmer colour | `base/mat.ts` |
+| Sky 2 | Separate lit puffs; no horizon line | `base/air.ts` |
+| Balance | Open shade half as bright again | `base/light.ts` |
+| Ground 2 | Lit stones, ruts, prints, ripples | `base/mat.ts` |
+| Grain | A third of the grain in the dark | `base/gfx.ts` |
 
 Buildings are geometry, so they show on both renderers; the rest is
 base only. The water writing depth fixed occlusion blackening the
 river (it was shading the hidden bed).
 
-Still short of the targets, in order of size: timber (trestle,
-scaffolds and decks are flat boxes with no planks), ground cover in
-town, building backs, lamps' pools on the street, sunward frames
-(washed), and people and plants (their own lanes).
+Still short of the targets: see the critic's ranked list in
+`docs/look/critic/r1/README.md` and the tick list below. The largest
+are built surfaces (the props lane), rock form (ledges and scree are
+geometry, not shading), and lamps.
+
+## The manual's 92 techniques, on this room
+
+State on 2026-12-02. Done: built and checked. Part: some of it is in.
+No: not started. Running: a lane has it. Skip: not for this room.
+Unjudged: nobody has looked yet.
+
+Totals: Part 42, Unjudged 19, Done 12, No 11, Skip 5, Running 3.
+
+### A Direction
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 1 | Style commitment | Done | Painted light, style A |
+| 2 | Hero frames | Part | Seven named; greyscale check not run |
+| 3 | Time-of-day keys | Skip | One sunset and the storm, Jake's pick |
+| 4 | Colour script | Part | Ten lines; not enforced in code |
+| 5 | Reference numbers | Part | Painted targets, no numbers |
+
+### B Light
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 6 | Linear, wide-range | Done | Clip check not run yet |
+| 7 | Sun shadows | Done | Three tiers and a zone map |
+| 8 | Contact | Part | Occlusion only; no capsule shadows |
+| 9 | Occlusion on indirect only | Part | Over the lit frame; none on phone |
+| 10 | Bounce light | Part | Sky probe grid; no lightmaps |
+| 11 | Tinted shadows | Done | Violet shade, gold sun |
+| 12 | Local lights | Part | 48 clustered; no lamp shadows |
+| 13 | Reflections | No | River reflects the sky only |
+| 14 | Light through thin things | Part | Cloth and faces; leaves not yet |
+| 15 | Cloud shadows | No |  |
+
+### C Atmosphere, sky, weather
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 16 | One atmosphere model | Part | One module; an analytic fit |
+| 17 | Aerial perspective | Done |  |
+| 18 | Directed fog | Done | Haze warms toward the sun |
+| 19 | Clouds | Part | The phone rung on both tiers |
+| 20 | Night sky | Skip | No night here |
+| 21 | Light in the air | Part | Radial shafts; no volume, no motes |
+| 22 | Weather as one table | Part | Storm not checked on the base |
+| 23 | Rain, snow and drying | Skip | Dry country |
+
+### D Surfaces
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 24 | Three scales on a surface | Part | Ground and rock; props have one |
+| 25 | No repeat | Part | Not checked from the hero cameras |
+| 26 | Wear with a cause | Part | Houses weather; props do not |
+| 27 | Material identity | Part | One gloss value per vertex |
+| 28 | Relief | Part | Rock facets; ground is flat |
+| 29 | Edges that catch light | No | No bevels yet |
+| 30 | Ground blends by cause | Part | Roads and ruts; no skirts |
+| 31 | Wet surfaces | Skip | Only the river bed |
+| 32 | Decals and signs | Part | Signs; no stains or posters |
+| 33 | Windows with rooms | Running | Props lane |
+
+### E Form, terrain, plants, water, distance
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 34 | Silhouette first | Part | Not checked in black |
+| 35 | World laid out on purpose | Running | World-design lane |
+| 36 | Buildings by grammar | Done | `building()` in town.ts |
+| 37 | Props from profiles | Running | Props lane |
+| 38 | Density where the eye goes | Part | Country done; town running |
+| 39 | Terrain with a history | Part | No erosion, no ledges or scree |
+| 40 | Ground that takes a mark | No |  |
+| 41 | Grass as a lit field | Part | Blade rings; far tint not matched |
+| 42 | An ecosystem | Done | Six zones of species |
+| 43 | Trees with volume | Part | Juniper and willow read heavy |
+| 44 | Wind that has weight | Part | Sway only; short grass is still |
+| 45 | Water | Part | The phone rung |
+| 46 | Far distance | Part | Merged blocks; no stand-ins |
+| 47 | Interiors | Part | Mine dusk; exposure does not adapt |
+
+### F Characters
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 48 | Bodies in code | Done | People lane |
+| 49 | People as numbers | Unjudged |  |
+| 50 | A head for a close-up | Part | Chiselled planes; brow shade fixed |
+| 51 | Eyes | Unjudged |  |
+| 52 | A face that acts | No |  |
+| 53 | Skin, hair, cloth, metal | Part | Skin option asked for |
+| 54 | Character light | Part | Fill and rim; no hair shadow |
+| 55 | Cloth and hair that move | Unjudged |  |
+| 56 | Enemies as designed shapes | Unjudged |  |
+| 57 | Townsfolk who live there | Part | Work rounds from round 1 |
+| 58 | Crowds | Skip | Thirty people at most |
+
+### G Motion
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 59 | Walk by distance | Unjudged | The clip critic judges group G |
+| 60 | Weight | Unjudged |  |
+| 61 | Feet, hands, eyes on target | Unjudged |  |
+| 62 | Blends that never pop | Unjudged |  |
+| 63 | Attack anatomy | Unjudged |  |
+| 64 | The hit chain | Unjudged |  |
+| 65 | Mass sets timing | Unjudged |  |
+| 66 | Nothing idles frozen | Unjudged |  |
+| 67 | Response | Unjudged |  |
+
+### H Combat and effects
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 68 | One telegraph grammar | Part | Edge arrows from round 1 |
+| 69 | Effects with a shape | Unjudged | Carried over from the old shaders |
+| 70 | Particles | Part | Instanced quads, CPU driven |
+| 71 | Heat, glass and shock | No |  |
+| 72 | The world answers | No |  |
+| 73 | Sound follows the picture | Unjudged |  |
+
+### I Camera and lens
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 74 | Spring arm | Done | Round 1 |
+| 75 | Composed follow | Unjudged |  |
+| 76 | Shake as trauma | Unjudged |  |
+| 77 | A real lens | No |  |
+| 78 | Directed moments | Part | The ride in |
+
+### J HUD and presentation
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 79 | A quiet HUD | Part | Logic done; look to do |
+| 80 | HUD in the world's language | No |  |
+| 81 | Interface in motion | Unjudged |  |
+| 82 | Feedback with a hierarchy | Part | One toast slot |
+| 83 | The first ten seconds | Part | Title logic; loading art to do |
+
+### K The image
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 84 | Stable and sharp | Done | History on desktop, 4x on phone |
+| 85 | Exposure that adapts | No | Fixed exposure |
+| 86 | Tone map and grade | Done |  |
+| 87 | Bloom as a lens | Part | Still has a threshold |
+
+### L Budget
+
+| # | Technique | State | Note |
+|---|---|---|---|
+| 88 | Budget first | Part | Ceilings written; triangles over |
+| 89 | One draw per kind | Part | Cells merged; far blocks merged |
+| 90 | Half-resolution and history | Part | Occlusion at half size |
+| 91 | Governors and warm-up | Unjudged |  |
+| 92 | Measure on the phone | No | Desktop phone tier only so far |
 
 ## Targets
 

@@ -16,7 +16,7 @@ path. Round 1's write-ups are in `docs/round-1/`.
 |---|---|---|
 | Borrow R1 | Mostly done | Drops, write-up, fresh run |
 | Review R1 | Gaps mapped below | A second score at the end |
-| Remaster manual | Loop followed | A tick list of its techniques |
+| Remaster manual | Loop and tick list | 30 techniques not begun |
 | Remaster skill | Followed | Its done test is not met yet |
 | Eight sibling rooms | Not planned before | The whole pass, below |
 | Look loop and media | Goldens only | Other stills, clips, trailers |
@@ -100,8 +100,9 @@ The eight steps of its loop:
 | 7 Phone fit | Not started |
 | 8 Proof | Not started |
 
-Its technique groups, coarsely. A tick list of the 92 techniques is
-missing and is the next thing to add to `docs/LOOK.md`.
+Its technique groups, coarsely. The tick list of all 92 techniques
+is in `docs/LOOK.md`: 12 done, 42 part, 11 not started, 3 running,
+19 not judged yet, 5 skipped for this room.
 
 | Group | State |
 |---|---|
