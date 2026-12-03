@@ -14,6 +14,7 @@ import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { MISSION, OCULUS } from '../mission';
 import type { KeepOut } from '../scatter';
+import { lanternBody } from '../props/town';
 import { ADOBE, BONE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull } from './mission';
 
 /** Where things stand on the top (world x, z). Game code reads this for the boss, spawns and posts. */
@@ -710,8 +711,7 @@ function stairMouth(d: Dresser, y: number): void {
       m.box(0, 4.15, 0, 0.4, 0.06, 0.06, IRON, 0.3);
       // a lantern hung in the arch, to find the way down by
       m.rod([0, 3.7, 0], [0, 3.2, 0], 0.01, 0.01, 3, IRON, 0.3);
-      m.box(0, 3.05, 0, 0.16, 0.26, 0.16, FLAME, 0);
-      m.box(0, 3.2, 0, 0.22, 0.04, 0.22, IRON, 0.3);
+      lanternBody(m, 0, 2.9, 0, true, 0, 1.15);
     },
     y,
   );

@@ -6,7 +6,7 @@ import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { chamber, galleryPath } from '../mines';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, bench, crate } from '../props/town';
+import { WOOD, barrel, bench, crate, lanternBody } from '../props/town';
 import { bowlY, emit, flat, reach, roofY, rubble, sagLine, shaftStation, toolRack, tube } from './mines-south';
 import { chamberLamps, hang, oreCart } from './workings';
 
@@ -208,10 +208,7 @@ function sack(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, col: Col
 
 function kinds(d: Dresser): void {
   const bulb = (glass: Col) => (m: MeshBuilder) => {
-    m.box(0, -0.1, 0, 0.016, 0.2, 0.016, IRON, 0.3);
-    m.box(0, -0.2, 0, 0.17, 0.03, 0.17, IRON, 0.4);
-    m.box(0, -0.33, 0, 0.13, 0.22, 0.13, glass, 0);
-    m.box(0, -0.46, 0, 0.15, 0.03, 0.15, IRON, 0.4);
+    lanternBody(m, 0, -0.36, 0, true, 0.02, 1, glass);
   };
   d.kind('mn_bulb', bulb(FLAME), 'none', false, 190);
   d.kind('mn_bulb_r', bulb([6.2, 1.2, 0.5]), 'none', false, 190);
@@ -447,8 +444,7 @@ function companyStore(d: Dresser, m: MeshBuilder, W: number, h: number, seed: nu
   m.pop();
   m.box(1.1, 1.14, -0.35, 0.3, 0.16, 0.2, 0x4a4e52, 0.5);
   m.cyl(1.8, 1.07, 1.37, -0.3, 0.1, 0.1, 7, 0x9a5a4a, 0.7);
-  m.box(2.4, 1.2, -0.4, 0.12, 0.26, 0.12, FLAME, 0);
-  m.box(2.4, 1.08, -0.4, 0.16, 0.04, 0.16, IRON, 0.4);
+  lanternBody(m, 2.4, 1.28, -0.4, true, 0);
   // hung from the joists: lanterns, a coil of fuse, a side of bacon
   for (const x of [-1.9, 0.4, 2.2]) put(d, m, 'mn_bulb', x, h - 0.02, -0.75, 1.05);
   m.cyl(-0.8, h - 0.5, h - 0.42, -1.2, 0.2, 0.2, 7, 0x2a221c, 0);
@@ -818,9 +814,7 @@ function messTable(d: Dresser, m: MeshBuilder, len: number, seed: number): void 
   }
   m.cyl(0.4, 0.81, 1.05, 0, 0.2, 0.17, 8, 0x333336, 0.5);
   m.blob(-0.9, 0.88, 0.02, 0.2, 0.08, 0.12, 6, 3, 0xb8894a, 0);
-  m.box(-0.3, 0.94, 0, 0.11, 0.24, 0.11, FLAME, 0);
-  m.box(-0.3, 0.83, 0, 0.15, 0.04, 0.15, IRON, 0.4);
-  m.box(-0.3, 1.08, 0, 0.14, 0.04, 0.14, IRON, 0.4);
+  lanternBody(m, -0.3, 1.03, 0, true, 0);
   put(d, m, 'mn_candle', len / 2 - 0.9, 0.81, 0.05, 1);
 }
 
@@ -1966,9 +1960,8 @@ function sump(d: Dresser): void {
 
     // ---- the boat, made fast to the walk, a lantern on the thwart
     rowboat(boat, 164.2, WL, 73.95, 0.06);
-    boat.box(163.85, WL + 0.56, 73.95, 0.12, 0.2, 0.12, FLAME, 0);
-    boat.box(163.85, WL + 0.68, 73.95, 0.18, 0.04, 0.18, IRON, 0.4);
     boat.box(163.85, WL + 0.3, 73.95, 0.16, 0.2, 0.16, IRON, 0.4);
+    lanternBody(boat, 163.85, WL + 0.62, 73.95, true, 0);
     // the painter, made fast to the walk: slack enough for the fall of the water
     sagLine(m, [165.75, WL + 0.3, 73.9], [165.1, DK + 0.1, 72.85], 0.2, 0.016, 0x8a7a5a, 0.4, false);
 

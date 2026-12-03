@@ -8,7 +8,7 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, campfire, crate, hitchingPost, tent, trough, well } from '../props/town';
+import { WOOD, barrel, campfire, crate, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
 import { stairs } from './canyon';
 
 const E = Math.PI / 2; // facing east (+x)
@@ -232,10 +232,7 @@ function doorAt(m: MeshBuilder, u: number, y0: number, w: number, h: number, col
 
 /** A hanging lantern; lit ones join the light list. */
 function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit = true, radius = 10): void {
-  m.box(x, y + 0.2, z, 0.02, 0.3, 0.02, IRON, 0.3);
-  m.box(x, y + 0.05, z, 0.2, 0.03, 0.2, IRON, 0.4);
-  m.box(x, y - 0.24, z, 0.18, 0.03, 0.18, IRON, 0.4);
-  m.box(x, y - 0.1, z, 0.13, 0.25, 0.13, lit ? FLAME : 0x3a3a32, 0);
+  lanternBody(m, x, y - 0.1, z, lit, 0.11);
   if (lit) d.lamps.push({ pos: m.xf(x, y - 0.1, z), color: 0xffa040, radius, flicker: 0.12 });
 }
 

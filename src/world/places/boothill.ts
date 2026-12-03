@@ -19,7 +19,7 @@ import { shade, type Col } from '../../chars/build';
 import { fbm2, hash1, hash2, noise2 } from '../../core/noise';
 import { GROUPS_WORLD } from '../../physics/physics';
 import type { Dresser } from '../dress';
-import { WOOD, barrel, building, crate } from '../props/town';
+import { WOOD, barrel, building, crate, lanternBody } from '../props/town';
 import { roadEdge } from '../roads';
 import type { KeepOut } from '../scatter';
 
@@ -277,10 +277,7 @@ function pick(m: MeshBuilder, x: number, y: number, z: number, yaw: number, lean
 
 /** A storm lantern stood on y. Lit ones register a lamp. */
 function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit: boolean, radius = 9): void {
-  m.box(x, y + 0.02, z, 0.17, 0.04, 0.17, IRON, 0.4);
-  m.box(x, y + 0.15, z, 0.11, 0.22, 0.11, lit ? CANDLE : 0x3c3a30, lit ? 0 : 0.6);
-  m.box(x, y + 0.28, z, 0.18, 0.04, 0.18, IRON, 0.4);
-  m.box(x, y + 0.36, z, 0.03, 0.12, 0.12, IRON, 0.4);
+  lanternBody(m, x, y + 0.22, z, lit, 0);
   if (lit) d.lamps.push({ pos: m.xf(x, y + 0.35, z), color: 0xffa040, radius, flicker: 0.14 });
 }
 
@@ -1066,9 +1063,7 @@ function buildArch(d: Dresser): void {
     m.pop();
     // the lantern on its chain, lit for late funerals
     m.rod([-1.55, 4.8, 0], [-1.55, 4.1, 0], 0.012, 0.012, 3, IRON, 0.4);
-    m.box(-1.55, 4.06, 0, 0.24, 0.04, 0.24, IRON, 0.4);
-    m.box(-1.55, 3.88, 0, 0.16, 0.3, 0.16, CANDLE, 0);
-    m.box(-1.55, 3.71, 0, 0.22, 0.04, 0.22, IRON, 0.4);
+    lanternBody(m, -1.55, 3.7, 0, true, 0, 1.2);
     d.lamps.push({ pos: m.xf(-1.55, 3.7, 0.3), color: 0xffa040, radius: 13, flicker: 0.12 });
     // a length of hemp somebody left on the other side
     m.rod([1.7, 4.8, 0.05], [1.74, 3.5, 0.05], 0.018, 0.018, 3, 0x9a8760, 0);

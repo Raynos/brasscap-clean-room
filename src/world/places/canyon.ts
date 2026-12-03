@@ -7,7 +7,7 @@ import type { Dresser } from '../dress';
 import { trackPath } from '../layout';
 import { nearestTrackS, trackFrame, type Railroad } from '../rail';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, bench, building, crate, lampPost, waterTower } from '../props/town';
+import { WOOD, barrel, bench, building, crate, lampPost, lanternBody, waterTower } from '../props/town';
 
 /** The Long Drop's shaft of air: where the cage hangs, and its two stops (floor heights). */
 export const LONG_DROP = { x: 258, z: 187, top: 250.42, bottom: 22.6 };
@@ -377,8 +377,7 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       m.rod([0, DT + HH + 1.5, CAGE - 0.3], [0, 1.6, -5.2], 0.03, 0.03, 4, 0x8a7a5a, 0);
       // lamps at the root and under the headframe
       lampPost(d, m.push().translate(-1.9, 0, -2.4), 0, 0, true, DEEP_LAMP), m.pop();
-      m.box(0, DT + HH - 0.5, TIP - 1.4, 0.24, 0.34, 0.24, [6.5, 3.4, 1.0], 0);
-      m.box(0, DT + HH - 0.26, TIP - 1.4, 0.3, 0.06, 0.3, IRON, 0.3);
+      lanternBody(m, 0, DT + HH - 0.6, TIP - 1.4, true, 0.06, 1.5);
       d.lamps.push({ pos: m.xf(0, DT + HH - 0.8, TIP - 1.4), color: 0xffa040, radius: 14, flicker: 0.1 });
       // a painted board over the way in
       m.push().translate(0, DT + 3.4, -2.6);

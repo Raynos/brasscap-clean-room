@@ -9,7 +9,7 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng, hash1, noise2 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { campfire, wagon } from '../props/town';
+import { campfire, lanternBody, wagon } from '../props/town';
 import { stairs } from './canyon';
 import { gangway, stairTower } from './crossings';
 
@@ -1515,10 +1515,7 @@ function benchTrail(d: Dresser, keep: KeepOut[]): void {
     m.pop();
     m.box(-0.3, 2.85, 0, 0.6, 0.05, 0.05, IRON, 0.4);
     // a lantern on the arm
-    m.box(-0.55, 2.7, 0, 0.02, 0.26, 0.02, IRON, 0.3);
-    m.box(-0.55, 2.42, 0, 0.16, 0.26, 0.16, [6.5, 3.4, 1.0], 0);
-    m.box(-0.55, 2.58, 0, 0.22, 0.05, 0.22, IRON, 0.4);
-    m.box(-0.55, 2.27, 0, 0.2, 0.04, 0.2, IRON, 0.4);
+    lanternBody(m, -0.55, 2.42, 0, true, 0.07);
     d.lamps.push({ pos: m.xf(-0.55, 2.42, 0), color: 0xffa040, radius: 12, flicker: 0.12 });
     // a steer skull nailed under the board
     m.blob(0.05, 1.62, 0.1, 0.14, 0.11, 0.12, 6, 2, 0xd8d0bc, 0);
@@ -1545,10 +1542,7 @@ function benchTrail(d: Dresser, keep: KeepOut[]): void {
 
 /** A hanging lantern with its light (or a cold one). */
 function hangLamp(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit: boolean): void {
-  m.box(x, y + 0.26, z, 0.02, 0.26, 0.02, IRON, 0.3);
-  m.box(x, y, z, 0.16, 0.26, 0.16, lit ? [6.5, 3.4, 1.0] : GLASS, 0);
-  m.box(x, y + 0.16, z, 0.22, 0.05, 0.22, IRON, 0.4);
-  m.box(x, y - 0.15, z, 0.2, 0.04, 0.2, IRON, 0.4);
+  lanternBody(m, x, y, z, lit, 0.05);
   if (lit) d.lamps.push({ pos: m.xf(x, y, z), color: 0xffa040, radius: 12, flicker: 0.12 });
 }
 

@@ -9,7 +9,7 @@ import { Rng, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, campfire, crate, trough } from '../props/town';
+import { WOOD, barrel, campfire, crate, lanternBody, trough } from '../props/town';
 import { shed, stoneChimney } from './ranches';
 
 type V3 = [number, number, number];
@@ -77,12 +77,7 @@ function lash(m: MeshBuilder, x: number, y: number, z: number, r = 0.15, h = 0.1
 
 /** A hanging lantern (glass, cap, bail) with its light; `lit` false for a cold one. */
 function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit = true, radius = 10): void {
-  m.box(x, y + 0.22, z, 0.02, 0.3, 0.02, IRON, 0.3);
-  m.box(x, y + 0.06, z, 0.22, 0.04, 0.22, IRON, 0.4);
-  m.taper(x, y + 0.12, z, 0.2, 0.08, 0.2, 0.4, 0.4, IRON, 0.4);
-  m.box(x, y - 0.24, z, 0.2, 0.04, 0.2, IRON, 0.4);
-  m.box(x, y - 0.09, z, 0.14, 0.26, 0.14, lit ? FLAME : 0x3a3a32, 0);
-  for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(x + sx * 0.085, y - 0.09, z + sz * 0.085, 0.025, 0.3, 0.025, IRON, 0.3);
+  lanternBody(m, x, y - 0.09, z, lit, 0.12);
   if (lit) d.lamps.push({ pos: m.xf(x, y - 0.1, z), color: 0xffa040, radius, flicker: 0.12 });
 }
 

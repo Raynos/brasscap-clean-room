@@ -10,7 +10,7 @@ import { GALLERIES, SHAFTS, chamberAt, galleryPath, type Chamber, type Gallery, 
 import { buildMinesNorth } from './mines-north';
 import { buildMinesSouth } from './mines-south';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, building, crate } from '../props/town';
+import { WOOD, barrel, building, crate, lanternBody } from '../props/town';
 
 const TIM: Col = 0x5a4130;
 const TIM_D: Col = 0x46321f;
@@ -22,10 +22,7 @@ const LAMP = 0xffa550;
 
 /** A miner's lantern hung at a point of the frame `m` is in; lights the rock for `radius` metres. */
 export function hang(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, radius = 15, lit = true): void {
-  m.box(x, y + 0.24, z, 0.02, 0.3, 0.02, IRON, 0.3);
-  m.box(x, y + 0.1, z, 0.22, 0.04, 0.22, IRON, 0.4);
-  m.box(x, y - 0.22, z, 0.2, 0.04, 0.2, IRON, 0.4);
-  m.box(x, y - 0.06, z, 0.14, 0.27, 0.14, lit ? FLAME : 0x3a3a32, 0);
+  lanternBody(m, x, y - 0.06, z, lit, 0.11);
   if (lit) d.lamps.push({ pos: m.xf(x, y - 0.06, z), color: LAMP, radius, flicker: 0.14 });
 }
 
@@ -52,10 +49,7 @@ function kinds(d: Dresser): void {
   d.kind(
     'mine_lamp',
     (m) => {
-      m.rod([0, 0, 0], [0, -0.3, 0], 0.012, 0.012, 3, IRON, 0.3);
-      m.box(0, -0.32, 0, 0.22, 0.04, 0.22, IRON, 0.4);
-      m.box(0, -0.48, 0, 0.14, 0.27, 0.14, FLAME, 0);
-      m.box(0, -0.64, 0, 0.2, 0.04, 0.2, IRON, 0.4);
+      lanternBody(m, 0, -0.46, 0, true, 0.12);
     },
     'none',
     false,

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
+import { pane, pickAt, quad, slab, wire } from './joinery';
 
 export const WOOD = {
   raw: 0x8a6642,
@@ -264,23 +265,149 @@ export function roofPlane(
   }
 }
 
-function windowAt(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, trim: Col, glass: Col, glassGloss: number, shutter?: Col): void {
-  // casing, standing proud of the boards
-  m.box(x, y, z + 0.045, w + 0.24, h + 0.24, 0.09, trim, 0);
-  m.box(x, y, z + 0.075, w, h, 0.04, glass, glassGloss);
-  // a half curtain behind the lower sash of a lit window
-  if (glassGloss === 0) m.box(x, y - h * 0.22, z + 0.098, w * 0.96, h * 0.5, 0.006, shade(glass, 0.5), 0);
-  m.box(x, y, z + 0.1, 0.05, h, 0.025, trim, 0);
-  m.box(x, y + h * 0.04, z + 0.1, w, 0.055, 0.025, trim, 0);
-  m.box(x, y - h / 2 - 0.15, z + 0.11, w + 0.4, 0.07, 0.2, shade(trim, 1.1), 0); // sill
-  m.box(x, y - h / 2 - 0.22, z + 0.07, w + 0.2, 0.08, 0.1, shade(trim, 0.8), 0); // apron
-  m.box(x, y + h / 2 + 0.17, z + 0.1, w + 0.44, 0.07, 0.2, shade(trim, 1.05), 0); // drip cap
-  m.box(x, y + h / 2 + 0.11, z + 0.08, w + 0.3, 0.06, 0.13, shade(trim, 0.82), 0);
+/** How lamplight comes through cloth: the glass's glow, taken toward the cloth's colour. */
+function through(glass: Col, cloth: number, k: number): [number, number, number] {
+  const g = shade(glass, 1);
+  const c = shade(cloth, 1);
+  const top = Math.max(c[0], c[1], c[2], 0.001);
+  const t = (i: 0 | 1 | 2) => g[i] * k * (0.45 + (0.55 * c[i]) / top);
+  return [t(0), t(1), t(2)];
+}
+const CLOTHS = [0xa8483a, 0xd8c8a0, 0x5a7a5c, 0xc8b890, 0x6a6a8c, 0xb89a5a];
+
+/**
+ * A sash window on the local XY plane at z, facing +z: a casing with the glass
+ * set back in it, sill, apron and drip cap. A lit one (`glassGloss` 0) shows
+ * its room: the lamplit wall above, the dark of the furniture below, the lamp
+ * itself, now and then somebody's head and hat, and whatever hangs in it
+ * (drapes tied back, a blind half drawn, a half curtain on a rod). A dark one
+ * holds the sky.
+ */
+export function windowAt(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, trim: Col, glass: Col, glassGloss: number, shutter?: Col): void {
+  const lit = glassGloss === 0;
+  const x0 = x - w / 2;
+  const x1 = x + w / 2;
+  const y0 = y - h / 2;
+  const y1 = y + h / 2;
+  const fw = 0.12;
+  const zf = z + 0.09;
+  const zg = z + 0.03;
+  const r = pickAt(x, y, w, m.count * 0.01);
+  const r2 = pickAt(x, y, w, 7 + m.count * 0.01);
+  const r3 = pickAt(x, y, w, 13 + m.count * 0.01);
+  // ---- casing: four boards proud of the wall, the glass set back between them
+  const tS = shade(trim, 0.8);
+  pane(m, x0 - fw, x0, y0, y1, zf, shade(trim, 0.94), trim);
+  pane(m, x1, x1 + fw, y0, y1, zf, shade(trim, 0.94), trim);
+  pane(m, x0 - fw, x1 + fw, y1, y1 + fw, zf, trim);
+  pane(m, x0 - fw, x1 + fw, y0 - fw, y0, zf, shade(trim, 0.92));
+  quad(m, [x0 - fw, y0 - fw, z], [x0 - fw, y0 - fw, zf], [x0 - fw, y1 + fw, zf], [x0 - fw, y1 + fw, z], tS);
+  quad(m, [x1 + fw, y0 - fw, z], [x1 + fw, y1 + fw, z], [x1 + fw, y1 + fw, zf], [x1 + fw, y0 - fw, zf], tS);
+  // the reveal: in its own shade under the head, catching the room's light on a lit window
+  const rv = lit ? mixCol(shade(trim, 0.5), shade(glass, 0.16), 0.5) : shade(trim, 0.5);
+  quad(m, [x0, y0, zg], [x0, y1, zg], [x0, y1, zf], [x0, y0, zf], rv, rv, shade(trim, 0.7), shade(trim, 0.7));
+  quad(m, [x1, y0, zg], [x1, y0, zf], [x1, y1, zf], [x1, y1, zg], rv, shade(trim, 0.7), shade(trim, 0.7), rv);
+  quad(m, [x0, y1, zg], [x1, y1, zg], [x1, y1, zf], [x0, y1, zf], shade(rv, 0.8), shade(rv, 0.8), shade(trim, 0.5), shade(trim, 0.5));
+  quad(m, [x0, y0, zg], [x0, y0, zf], [x1, y0, zf], [x1, y0, zg], rv, shade(trim, 0.9), shade(trim, 0.9), rv);
+
+  if (lit) {
+    const g = (k: number) => shade(glass, k);
+    const zc = zg + 0.006;
+    const side = r2 < 0.5 ? -1 : 1; // which side of the room the lamp stands
+    const kL = side < 0 ? 1.1 : 0.8;
+    const kR = side < 0 ? 0.8 : 1.1;
+    const yW = y0 + h * (0.3 + 0.1 * r3);
+    // below the lamplight: a counter, chair backs, the floor
+    quad(m, [x0, y0, zg], [x, y0, zg], [x, yW, zg], [x0, yW, zg], g(0.2 * kL), g(0.2), g(0.44), g(0.44 * kL));
+    quad(m, [x, y0, zg], [x1, y0, zg], [x1, yW, zg], [x, yW, zg], g(0.2), g(0.2 * kR), g(0.44 * kR), g(0.44));
+    // the lamplit wall, brightest toward the lamp and the ceiling
+    quad(m, [x0, yW, zg], [x, yW, zg], [x, y1, zg], [x0, y1, zg], g(0.78 * kL), g(0.78), g(1.08), g(1.08 * kL));
+    quad(m, [x, yW, zg], [x1, yW, zg], [x1, y1, zg], [x, y1, zg], g(0.78), g(0.78 * kR), g(1.08 * kR), g(1.08));
+    const kind = r < 0.36 ? 0 : r < 0.66 ? 1 : 2;
+    if (kind !== 1) {
+      // the lamp itself, on its bracket
+      const lx = x + side * w * 0.26;
+      const ly = yW + (y1 - yW) * 0.52;
+      pane(m, lx - w * 0.045, lx + w * 0.045, ly - h * 0.05, ly + h * 0.06, zg + 0.003, g(1.5), g(1.9));
+    }
+    if (r3 > 0.62) {
+      // somebody inside, hat on
+      const px = x - side * w * 0.2;
+      const dk = g(0.12);
+      const zp = zg + 0.003;
+      quad(m, [px - w * 0.2, yW - h * 0.04, zp], [px + w * 0.2, yW - h * 0.04, zp], [px + w * 0.13, yW + h * 0.13, zp], [px - w * 0.13, yW + h * 0.13, zp], dk);
+      pane(m, px - w * 0.065, px + w * 0.065, yW + h * 0.13, yW + h * 0.27, zp, dk);
+      pane(m, px - w * 0.15, px + w * 0.15, yW + h * 0.25, yW + h * 0.275, zp + 0.001, dk);
+      pane(m, px - w * 0.07, px + w * 0.07, yW + h * 0.275, yW + h * 0.34, zp, dk);
+    }
+    const cloth = CLOTHS[Math.floor(r2 * 5.99)]!;
+    if (kind === 0) {
+      // drapes, tied back
+      const c = (k: number) => through(glass, cloth, 0.62 * k);
+      const yT = y0 + h * 0.4;
+      for (const sx of [-1, 1]) {
+        const xo = sx < 0 ? x0 : x1;
+        const p = (f: number, yy: number, k: number) => m.vert(xo - sx * w * f, yy, zc, c(k), 0);
+        const A = p(0, y1, 0.95);
+        const E = p(0, y0, 0.6);
+        const D = p(0.16, y0, 0.5);
+        const C = p(0.1, yT, 0.8);
+        const B = p(0.3, y1, 1.1);
+        if (sx < 0) m.tri(A, E, D).tri(A, D, C).tri(A, C, B);
+        else m.tri(A, D, E).tri(A, C, D).tri(A, B, C);
+      }
+    } else if (kind === 1) {
+      // a blind, part drawn: the lamp behind it is a glow on the cloth
+      const yB = y0 + h * (0.42 + 0.3 * r3);
+      pane(m, x0, x1, yB, y1, zc, through(glass, 0xd8c8a0, 0.84), through(glass, 0xd8c8a0, 1.0));
+      pane(m, x0, x1, yB - 0.03, yB, zc, g(0.3));
+    } else {
+      // a half curtain on a rod across the lower sash
+      const yC = y0 + h * 0.5;
+      const c = (k: number) => through(glass, cloth, 0.6 * k);
+      quad(m, [x0, y0, zc], [x, y0, zc], [x, yC, zc], [x0, yC, zc], c(0.62), c(0.9), c(1.1), c(0.8));
+      quad(m, [x, y0, zc], [x1, y0, zc], [x1, yC, zc], [x, yC, zc], c(0.9), c(0.62), c(0.8), c(1.1));
+    }
+  } else {
+    // a dark pane holds the sky: pale toward its head
+    const sky = mixCol(glass, 0x9a7a96, 0.42);
+    pane(m, x0, x1, y0, y1, zg, shade(glass, 0.7), sky, glassGloss);
+    if (r < 0.45) {
+      const yB = y0 + h * (0.35 + 0.4 * r3);
+      pane(m, x0, x1, yB, y1, zg + 0.006, 0x6e6252, 0x5a5044);
+    }
+  }
+  // ---- the sashes: bars dark against the room
+  const bar = lit ? mixCol(shade(trim, 0.3), shade(glass, 0.04), 0.4) : shade(trim, 0.45);
+  const zb = zg + 0.03;
+  const yM = y + h * 0.04;
+  pane(m, x - 0.024, x + 0.024, y0, y1, zb, bar);
+  pane(m, x0, x1, yM - 0.032, yM + 0.032, zb + 0.004, bar);
+  if (h > 1.1) {
+    pane(m, x0, x1, (y0 + yM) / 2 - 0.016, (y0 + yM) / 2 + 0.016, zb, bar);
+    pane(m, x0, x1, (y1 + yM) / 2 - 0.016, (y1 + yM) / 2 + 0.016, zb, bar);
+  }
+  // ---- sill and apron, drip cap and its bed mould
+  slab(m, x, y0 - 0.15, z + 0.11, w + 0.4, 0.07, 0.2, shade(trim, 1.06), 'xXyYZ');
+  slab(m, x, y0 - 0.22, z + 0.07, w + 0.2, 0.08, 0.1, shade(trim, 0.84), 'xXyZ');
+  slab(m, x, y1 + 0.17, z + 0.1, w + 0.44, 0.07, 0.2, shade(trim, 1.02), 'xXyYZ');
+  slab(m, x, y1 + 0.11, z + 0.08, w + 0.3, 0.06, 0.13, shade(trim, 0.86), 'xXyZ');
   if (shutter) {
     for (const sx of [-1, 1]) {
+      const sw = w * 0.4;
       const cx = x + sx * (w / 2 + 0.12 + w * 0.2);
-      m.box(cx, y, z + 0.05, w * 0.4, h + 0.06, 0.04, shutter, 0);
-      for (let i = 0; i < 5; i++) m.box(cx, y - h * 0.4 + (h * 0.8 * i) / 4, z + 0.074, w * 0.32, 0.05, 0.015, shade(shutter, 0.72), 0);
+      const zs = z + 0.07;
+      slab(m, cx, y, z + 0.035, sw, h + 0.06, 0.07, shutter, 'xXyY');
+      // stiles and rails round a field of louvres, each a slat tipped to shed rain
+      const st = sw * 0.14;
+      pane(m, cx - sw / 2, cx - sw / 2 + st, y0 - 0.03, y1 + 0.03, zs, shutter);
+      pane(m, cx + sw / 2 - st, cx + sw / 2, y0 - 0.03, y1 + 0.03, zs, shutter);
+      const n = 7;
+      const lh = (h + 0.06) / n;
+      for (let i = 0; i < n; i++) {
+        const ya = y0 - 0.03 + i * lh;
+        pane(m, cx - sw / 2 + st, cx + sw / 2 - st, ya, ya + lh, zs - 0.004, shade(shutter, i === 0 || i === n - 1 ? 0.96 : 1.02), shade(shutter, i === 0 || i === n - 1 ? 0.96 : 0.5));
+      }
     }
   }
 }
@@ -333,11 +460,71 @@ function railing(m: MeshBuilder, x0: number, x1: number, y: number, z: number, c
   for (let i = 0; i <= n; i++) m.box(x0 + ((x1 - x0) * i) / n, y + 0.56, z, 0.045, 0.74, 0.045, shade(col, 0.9), 0);
 }
 
+const FLAME_HOT: Col = [7.6, 4.3, 1.4];
+const FLAME_LOW: Col = [3.2, 1.4, 0.35];
+const BRASS = 0x8a6a2c;
+
+/**
+ * A barn lantern, its glass centred on (x, y, z): an oil font and burner pan,
+ * a tapered glass chimney brightest at the flame, four cage bars and a guard
+ * wire round it, a vented cap, and a wire bail over the top. `hang` is the
+ * length of hook above the bail (0: it stands, or is carried). The glow is the
+ * glass alone. No light: the caller registers that.
+ */
+export function lanternBody(m: MeshBuilder, x: number, y: number, z: number, lit = true, hang = 0.12, s = 1, flame?: Col): void {
+  m.push().translate(x, y, z).scale(s);
+  // font and pan
+  m.taper(0, -0.185, 0, 0.11, 0.07, 0.11, 1.5, 1.5, BRASS, 0.6);
+  slab(m, 0, -0.14, 0, 0.2, 0.025, 0.2, IRON, 'xXyYzZ', 0.4);
+  // the glass: four panes, wider to the top, the flame low in it
+  const lo: Col = !lit ? 0x2c2e2a : flame ? shade(flame, 0.5) : FLAME_LOW;
+  const mid: Col = !lit ? 0x4a4c44 : flame ? shade(flame, 1.15) : FLAME_HOT;
+  const hi: Col = !lit ? 0x3a3c36 : flame ? shade(flame, 0.64) : [4.2, 2.0, 0.55];
+  const gg = lit ? 0 : 0.7;
+  const ring = (yy: number, hw: number, c: Col) => [m.vert(-hw, yy, -hw, c, gg), m.vert(hw, yy, -hw, c, gg), m.vert(hw, yy, hw, c, gg), m.vert(-hw, yy, hw, c, gg)];
+  const r0 = ring(-0.127, 0.05, lo);
+  const r1 = ring(-0.035, 0.064, mid);
+  const r2 = ring(0.115, 0.074, hi);
+  for (const [a, b] of [
+    [r0, r1],
+    [r1, r2],
+  ] as const) {
+    for (let i = 0; i < 4; i++) {
+      const j = (i + 1) % 4;
+      m.tri(a[i]!, b[i]!, a[j]!).tri(a[j]!, b[i]!, b[j]!);
+    }
+  }
+  // the cage: a bar up each corner, a guard wire round the middle
+  for (let i = 0; i < 4; i++) {
+    const sx = i === 0 || i === 3 ? -1 : 1;
+    const sz = i < 2 ? -1 : 1;
+    wire(m, [sx * 0.082, -0.13, sz * 0.082], [sx * 0.09, 0.118, sz * 0.09], 0.011, IRON, 0.4);
+  }
+  const gw = 0.074;
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const b = ((i + 1) / 4) * Math.PI * 2 + Math.PI / 4;
+    const ax = Math.cos(a) * gw * 1.414;
+    const az = Math.sin(a) * gw * 1.414;
+    const bx = Math.cos(b) * gw * 1.414;
+    const bz = Math.sin(b) * gw * 1.414;
+    quad(m, [ax, -0.008, az], [ax, 0.008, az], [bx, 0.008, bz], [bx, -0.008, bz], IRON, IRON, IRON, IRON, 0.4);
+  }
+  // cap, vent and its little lid
+  m.taper(0, 0.152, 0, 0.22, 0.07, 0.22, 0.42, 0.42, IRON, 0.45);
+  slab(m, 0, 0.212, 0, 0.07, 0.05, 0.07, shade(IRON, 0.8), 'xXzZ', 0.4);
+  m.taper(0, 0.25, 0, 0.12, 0.028, 0.12, 0.3, 0.3, IRON, 0.45);
+  // the bail, and the hook it hangs by
+  for (const sx of [-1, 1]) {
+    wire(m, [sx * 0.11, -0.13, 0], [sx * 0.125, 0.2, 0], 0.007, IRON, 0.4);
+    wire(m, [sx * 0.125, 0.2, 0], [0, 0.34, 0], 0.007, IRON, 0.4);
+  }
+  if (hang > 0) wire(m, [0, 0.33, 0], [0, 0.34 + hang / s, 0], 0.009, IRON, 0.4);
+  m.pop();
+}
+
 function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit = true, radius = 9): void {
-  m.box(x, y + 0.2, z, 0.02, 0.3, 0.02, IRON, 0.3);
-  m.box(x, y + 0.05, z, 0.2, 0.03, 0.2, IRON, 0.4);
-  m.box(x, y - 0.24, z, 0.18, 0.03, 0.18, IRON, 0.4);
-  m.box(x, y - 0.1, z, 0.13, 0.25, 0.13, lit ? [6.5, 3.4, 1.0] : 0x3a3a32, 0);
+  lanternBody(m, x, y - 0.1, z, lit, 0.11);
   if (lit) d.lamps.push({ pos: m.xf(x, y - 0.1, z), color: 0xffa040, radius, flicker: 0.12 });
 }
 
@@ -610,9 +797,31 @@ export function bench(m: MeshBuilder, x: number, z: number, yaw: number, y = 0):
 }
 
 export function lampPost(d: Dresser, m: MeshBuilder, x: number, z: number, lit = true, radius = 11): void {
-  m.box(x, 1.6, z, 0.14, 3.2, 0.14, WOOD.dark, 0);
-  m.box(x + 0.3, 3.1, z, 0.7, 0.08, 0.08, WOOD.dark, 0);
-  lantern(d, m, x + 0.55, 2.78, z, lit, radius);
+  m.push().translate(x, 0, z);
+  // a squared post chamfered above the foot, weathered pale up top, dark where boots and dust reach
+  const P = WOOD.dark;
+  slab(m, 0, 0.3, 0, 0.2, 0.9, 0.2, shade(P, 0.78), 'xXzZ');
+  m.taper(0, 0.8, 0, 0.2, 0.1, 0.2, 0.62, 0.62, shade(P, 0.9), 0);
+  m.loft(
+    [
+      { p: [0, 0.85, 0], rx: 0.088, rz: 0.088, col: shade(P, 0.92) },
+      { p: [0, 3.14, 0], rx: 0.07, rz: 0.07, col: mixCol(P, WOOD.grey, 0.45) },
+    ],
+    6,
+    false,
+    false,
+    0.5,
+  );
+  m.taper(0, 3.2, 0, 0.19, 0.1, 0.19, 0.3, 0.3, IRON, 0.4);
+  slab(m, 0, 2.62, 0, 0.17, 0.05, 0.17, IRON, 'xXzZ', 0.4);
+  // an iron bracket: the arm, a stay under it, a curl at the end for the hook
+  wire(m, [0.06, 3.02, 0], [0.62, 3.06, 0], 0.016, IRON, 0.4);
+  wire(m, [0.07, 2.64, 0], [0.42, 3.03, 0], 0.012, IRON, 0.4);
+  wire(m, [0.62, 3.06, 0], [0.66, 3.0, 0], 0.014, IRON, 0.4);
+  wire(m, [0.66, 3.0, 0], [0.6, 2.95, 0], 0.012, IRON, 0.4);
+  m.pop();
+  lanternBody(m, x + 0.55, 2.6, z, lit, 0.08, 1.2);
+  if (lit) d.lamps.push({ pos: m.xf(x + 0.55, 2.68, z), color: 0xffa040, radius, flicker: 0.12 });
 }
 
 export function wagon(m: MeshBuilder, x: number, z: number, yaw: number, covered = false, y = 0): void {

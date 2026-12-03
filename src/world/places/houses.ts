@@ -8,6 +8,7 @@ import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { HATCH_Z, HOUSES, LADDERS, hatchX, type Ladder } from '../houses';
+import { lanternBody } from '../props/town';
 import type { KeepOut } from '../scatter';
 
 const TIM: Col = 0x5c4230;
@@ -57,10 +58,7 @@ function lipZ(x: number): number {
 
 /** A hanging lantern on its bail at (x, y, z) in the current frame; registers the light in world space. */
 function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, wx: number, wy: number, wz: number, radius = 11): void {
-  m.rod([x, y + 0.34, z], [x, y + 0.16, z], 0.008, 0.008, 3, IRON, 0.3);
-  m.box(x, y + 0.14, z, 0.16, 0.03, 0.16, IRON, 0.3);
-  m.box(x, y, z, 0.11, 0.2, 0.11, FLAME, 0);
-  m.box(x, y - 0.13, z, 0.14, 0.04, 0.14, IRON, 0.3);
+  lanternBody(m, x, y, z, true, 0.02, 0.9);
   d.lamps.push({ pos: new THREE.Vector3(wx, wy, wz), color: LANTERN, radius, flicker: 0.15 });
 }
 
@@ -625,10 +623,7 @@ function buildAlcove(d: Dresser): void {
     ] as const) {
       m.rod([x - 96, yy - 2.3, z - 276 - 0.5], [x - 96, yy + 0.4, z - 276 - 0.5], 0.04, 0.035, 4, TIM_D, 0);
       m.rod([x - 96, yy + 0.36, z - 276 - 0.5], [x - 96, yy + 0.36, z - 276], 0.02, 0.02, 3, IRON, 0.3);
-      m.rod([x - 96, yy + 0.34, z - 276], [x - 96, yy + 0.16, z - 276], 0.008, 0.008, 3, IRON, 0.3);
-      m.box(x - 96, yy + 0.14, z - 276, 0.16, 0.03, 0.16, IRON, 0.3);
-      m.box(x - 96, yy, z - 276, 0.11, 0.2, 0.11, FLAME, 0);
-      m.box(x - 96, yy - 0.13, z - 276, 0.14, 0.04, 0.14, IRON, 0.3);
+      lanternBody(m, x - 96, yy, z - 276, true, 0.02, 0.9);
     }
   }, y);
 
@@ -981,7 +976,7 @@ function buildLanding(d: Dresser): void {
     for (let i = 0; i < 10; i++) keg(m, -0.7 + (i % 3) * 0.7, 0.63, -3.2 + Math.floor(i / 3) * 0.75, 1, i % 4 !== 3);
     m.box(0.2, 1.0, 1.9, 2.0, 0.7, 2.6, shade(0x7a6a50, 0.9), 0);
     m.cyl(-1.2, 0.63, 2.2, 3.6, 0.06, 0.06, 5, TIM_D, 0);
-    m.box(-1.2, 2.1, 3.6, 0.14, 0.2, 0.14, FLAME, 0);
+    lanternBody(m, -1.2, 2.3, 3.6, true, 0);
     m.pop();
     // a skiff tied alongside
     m.push().translate(-w / 2 + 6.5, by, dp / 2 + 2.2).rotate(0, 1.35, 0);

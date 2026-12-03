@@ -5,7 +5,7 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { fbm3, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
-import { WOOD, barrel, bench, crate, telegraphPole } from '../props/town';
+import { WOOD, barrel, bench, crate, lanternBody, telegraphPole } from '../props/town';
 import { nearestTrackS, trackFrame } from '../rail';
 import type { KeepOut } from '../scatter';
 import { chamberLamps, hang, oreCart, sheave } from './workings';
@@ -111,10 +111,7 @@ function loc(f: { x: number; z: number; yaw: number }, lx: number, lz: number): 
 
 /** A lantern that glows but lights nothing (the renderer only has eight real lights to spend). */
 function spark(m: MeshBuilder, x: number, y: number, z: number, col: Col = FLAME): void {
-  m.box(x, y + 0.24, z, 0.02, 0.3, 0.02, IRON, 0.3);
-  m.box(x, y + 0.1, z, 0.22, 0.04, 0.22, IRON, 0.4);
-  m.box(x, y - 0.22, z, 0.2, 0.04, 0.2, IRON, 0.4);
-  m.box(x, y - 0.06, z, 0.14, 0.27, 0.14, col, 0);
+  lanternBody(m, x, y - 0.06, z, true, 0.11, 1, col);
 }
 
 function kinds(d: Dresser): void {
@@ -3053,10 +3050,7 @@ function deepDen(d: Dresser): void {
     m.pop();
     // the lantern he dropped, on its side and still burning
     m.push().translate(352.4, 0.12, 446.6).rotate(0, 0.7, 1.35);
-    m.box(0, 0.16, 0, 0.22, 0.04, 0.22, IRON, 0.4);
-    m.box(0, -0.16, 0, 0.2, 0.04, 0.2, IRON, 0.4);
-    m.box(0, 0, 0, 0.14, 0.28, 0.14, FLAME, 0);
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 0.09, 0, sz * 0.09, 0.015, 0.3, 0.015, IRON, 0.4);
+    lanternBody(m, 0, 0, 0, true, 0);
     m.pop();
     d.lamps.push({ pos: m.xf(352.4, 0.6, 446.5), color: 0xffa040, radius: 17, flicker: 0.35 });
 
