@@ -6,6 +6,7 @@ import { MeshBuilder } from '../chars/build';
 import { GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
 import { castsFarOnly, castsStatic } from '../render/shadows';
+import { Blocks, piece, type Piece } from './blocks';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 
 export const CELL = 50;
@@ -19,6 +20,8 @@ export interface Ground {
 /** A built cell the cull looks after each frame (see cull-logic.ts). */
 interface Watched {
   o: THREE.Object3D;
+  /** Its piece of a far block (not for a cell in the rock: that is never far and seen). */
+  p: Piece | null;
   /** Bound centre and radius. */
   c: THREE.Vector3;
   r: number;
@@ -277,16 +280,53 @@ export class Dresser {
     this.group.add(mesh);
   }
 
+  /**
+   * Scatter that neither sways, fades nor stands back from the shadows (a
+   * boulder, a barrel cactus) is the props' own material: model it into the
+   * props' cell like any prop instead of a batch of its own. The same
+   * triangles, tinted as the batch tinted them, one draw fewer per kind per cell.
+   */
+  private bakeStill(): void {
+    for (const [, k] of this.kinds) {
+      if (k.mat !== this.propMat || !k.shadow || k.maxDist < 1e8) continue;
+      const pos = k.geo.attributes.position!.array;
+      const col = k.geo.attributes.color!.array;
+      const idx = k.geo.index!.array;
+      const nv = pos.length / 3;
+      for (const [key, cell] of k.cells) {
+        const rock = key.endsWith(',r');
+        for (let i = 0; i < cell.m.length / 16; i++) {
+          _m.fromArray(cell.m, i * 16);
+          const ck = cellKey(_m.elements[12], _m.elements[14], rock, CELL);
+          let m = this.cells.get(ck);
+          if (!m) this.cells.set(ck, (m = new MeshBuilder()));
+          const base = m.count;
+          for (let v = 0; v < nv; v++) {
+            _h.fromArray(pos, v * 3).applyMatrix4(_m);
+            m.pos.push(_h.x, _h.y, _h.z);
+            m.col.push(col[v * 4]! * cell.c[i * 3]!, col[v * 4 + 1]! * cell.c[i * 3 + 1]!, col[v * 4 + 2]! * cell.c[i * 3 + 2]!, col[v * 4 + 3]!);
+          }
+          for (let j = 0; j < idx.length; j++) m.idx.push(idx[j]! + base);
+        }
+      }
+      k.cells.clear();
+    }
+  }
+
   /** Build everything into meshes. */
   finish(): THREE.Group {
     let tris = 0;
+    this.bakeStill();
+    const blocks = this.blocks;
     for (const [key, m] of this.cells) {
       if (m.count === 0) continue;
       const mesh = new THREE.Mesh(m.geometry(), this.propMat);
       const rock = key.endsWith(',r');
       castsStatic(mesh, mesh.geometry.boundingSphere!);
       if (rock) castsFarOnly(mesh);
-      this.watch(mesh, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, Infinity, rock);
+      const p = rock ? null : piece(mesh, mesh.geometry.boundingBox!);
+      if (p) blocks.add('cell', p);
+      this.watch(mesh, p, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, Infinity, rock);
       this.group.add(mesh);
       tris += m.idx.length / 3;
     }
@@ -300,7 +340,7 @@ export class Dresser {
       tris += m.idx.length / 3;
     }
     this.moving.clear();
-    for (const [, k] of this.kinds) {
+    for (const [name, k] of this.kinds) {
       for (const [key, cell] of k.cells) {
         const n = cell.m.length / 16;
         const im = new THREE.InstancedMesh(k.geo, k.mat, n);
@@ -312,12 +352,20 @@ export class Dresser {
         const rock = key.endsWith(',r');
         if (k.shadow) castsStatic(im, im.boundingSphere!);
         if (k.shadow && rock) castsFarOnly(im);
-        this.watch(im, im.boundingSphere!, im.boundingBox!, k.maxDist < 1e8 ? k.maxDist : Infinity, rock);
+        const p = rock ? null : piece(im, im.boundingBox!);
+        if (p) blocks.add(`kind:${name}`, p);
+        this.watch(im, p, im.boundingSphere!, im.boundingBox!, k.maxDist < 1e8 ? k.maxDist : Infinity, rock);
         this.group.add(im);
         tris += (k.geo.index!.count / 3) * n;
       }
       k.cells.clear();
     }
+    // far blocks: a block of cells, or of one kind's batches, drawn as one when all of it is far
+    const casts = (o: THREE.Object3D) => castsStatic(o, (o as THREE.InstancedMesh).boundingSphere ?? (o as THREE.Mesh).geometry.boundingSphere!);
+    for (const whole of blocks.build((group) =>
+      group === 'cell' ? { type: 'mesh', made: casts } : { type: 'instanced', made: this.kinds.get(group.slice(5))!.shadow ? casts : undefined },
+    ))
+      this.group.add(whole);
     this.buildSigns();
     this.tris = tris;
     return this.group;
@@ -325,15 +373,17 @@ export class Dresser {
   tris = 0;
   count = 0;
   private watched: Watched[] = [];
+  /** The far blocks of the cells and the scatter (blocks.ts). */
+  readonly blocks = new Blocks();
 
   /**
    * Note a built cell for the cull. (A cell in the rock casts no near shadow,
    * above: nothing ever reads it, cull-logic.ts. The far, static map keeps it.)
    */
-  private watch(o: THREE.Object3D, s: THREE.Sphere, b: THREE.Box3, d: number, rock: boolean): void {
+  private watch(o: THREE.Object3D, p: Piece | null, s: THREE.Sphere, b: THREE.Box3, d: number, rock: boolean): void {
     const mesa = !rock && b.min.y >= MESA_TOP;
     if (d === Infinity && !rock && !mesa) return;
-    this.watched.push({ o, c: s.center.clone(), r: s.radius, d, rock, mesa, minY: b.min.y });
+    this.watched.push({ o, p, c: s.center.clone(), r: s.radius, d, rock, mesa, minY: b.min.y });
   }
 
   /**
@@ -346,11 +396,14 @@ export class Dresser {
     const sky = this.ground.skyAt ? this.ground.skyAt(cam.x, cam.y, cam.z) : 1;
     for (const f of this.watched) {
       const dist = f.c.distanceTo(cam);
-      f.o.visible = dist - f.r < f.d && (!f.rock || rockSeen(dist, f.r));
-      if (f.mesa) {
-        if (mesaHidden(f.minY, cam.y, sky)) f.o.layers.disable(0);
-        else f.o.layers.enable(0);
-      }
+      const want = dist - f.r < f.d && (!f.rock || rockSeen(dist, f.r));
+      const sees = !f.mesa || !mesaHidden(f.minY, cam.y, sky);
+      if (f.p) {
+        f.p.want = want;
+        f.p.sees = sees;
+      } else f.o.visible = want;
     }
+    // then each block is shown whole or by its pieces, as they want
+    this.blocks.update(cam);
   }
 }

@@ -7,6 +7,7 @@ import { FOG_GLSL } from '../render/atmosphere';
 import { LIGHT_GLSL, lighting } from '../render/lit';
 import { noiseTexture } from '../render/noiseTex';
 import { castsStatic } from '../render/shadows';
+import { Blocks, piece } from './blocks';
 
 export interface TerrainManifest {
   cell: number;
@@ -273,6 +274,8 @@ export class Terrain {
   readonly chunks: TerrainChunk[] = [];
   manifest!: TerrainManifest;
   private heights!: Float32Array;
+  /** The outside chunks gathered by far block, each drawn whole when all far (blocks.ts). */
+  readonly blocks = new Blocks();
   /** The baked sky visibility, 0..254 a probe (kept for culling: `skyAt`). */
   private sky: Uint8Array | null = null;
   material!: THREE.ShaderMaterial;
@@ -337,9 +340,12 @@ export class Terrain {
       // and with no sky there is no sun to shadow (lit.ts), while from outside the rock over them
       // is nearer the sun
       if (c.g === 0) castsStatic(mesh, geo.boundingSphere);
+      if (c.g === 0) this.blocks.add('ground', piece(mesh, geo.boundingBox));
       this.group.add(mesh);
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
+    for (const whole of this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) })))
+      this.group.add(whole);
     onProgress?.(1);
   }
 
@@ -387,12 +393,13 @@ export class Terrain {
     return v / 255;
   }
 
-  /** Hide underground chunks that the camera cannot be seeing. */
+  /** Hide underground chunks that the camera cannot be seeing; draw far blocks of the outside whole. */
   cull(cam: THREE.Vector3): void {
     for (const c of this.chunks) {
       if (!c.interior) continue;
       c.mesh.visible = c.center.distanceTo(cam) < c.radius + 150;
     }
+    this.blocks.update(cam);
   }
 }
 

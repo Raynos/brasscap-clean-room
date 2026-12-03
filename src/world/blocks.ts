@@ -1,0 +1,246 @@
+// Far blocks (see blocks-logic.ts): pieces of the static world gathered by
+// block, each block also built as one whole that is drawn instead of its
+// pieces once it is all far from the camera.
+//
+// Plain meshes (prop cells, terrain chunks) share one set of buffers: the
+// whole is the merged geometry and each piece draws its own index range of
+// it, so the triangles are on the GPU once. Instanced scatter gets a second
+// instanced batch per block holding the same instances (16 + 3 floats each).
+import * as THREE from 'three';
+import { blockKey, LEVELS, settle, type PieceWant } from './blocks-logic';
+
+/** One piece of the static world and what its own cull wants of it this frame. */
+export interface Piece extends PieceWant {
+  o: THREE.Object3D;
+  /** World bound. */
+  box: THREE.Box3;
+}
+
+/** A piece standing on its own (no cull of its own: always drawn, always seen). */
+export function piece(o: THREE.Object3D, box: THREE.Box3): Piece {
+  return { o, box: box.clone(), want: true, sees: true };
+}
+
+/**
+ * Merge indexed geometries with the same attributes into one. Each part
+ * returned shares the whole's buffers and draws only its own index range,
+ * with its own bounds, so it culls as the geometry it replaces did.
+ */
+export function mergeShared(geos: THREE.BufferGeometry[]): { whole: THREE.BufferGeometry; parts: THREE.BufferGeometry[]; ranges: [number, number][] } {
+  const first = geos[0]!;
+  const names = Object.keys(first.attributes);
+  let verts = 0;
+  let idx = 0;
+  for (const g of geos) {
+    verts += g.attributes.position!.count;
+    idx += g.index!.count;
+  }
+  const whole = new THREE.BufferGeometry();
+  for (const n of names) {
+    const a = first.attributes[n] as THREE.BufferAttribute;
+    const Arr = a.array.constructor as new (n: number) => THREE.TypedArray;
+    const out = new Arr(verts * a.itemSize);
+    let at = 0;
+    for (const g of geos) {
+      const b = g.attributes[n] as THREE.BufferAttribute;
+      if (!b || b.itemSize !== a.itemSize || b.array.constructor !== a.array.constructor) throw new Error(`mergeShared: attribute ${n} differs`);
+      out.set(b.array as ArrayLike<number>, at);
+      at += b.array.length;
+    }
+    whole.setAttribute(n, new THREE.BufferAttribute(out, a.itemSize, a.normalized));
+  }
+  const index = verts > 65535 ? new Uint32Array(idx) : new Uint16Array(idx);
+  const parts: THREE.BufferGeometry[] = [];
+  const ranges: [number, number][] = [];
+  let base = 0;
+  let at = 0;
+  for (const g of geos) {
+    const src = g.index!.array;
+    for (let i = 0; i < src.length; i++) index[at + i] = src[i]! + base;
+    ranges.push([at, src.length]);
+    at += src.length;
+    base += g.attributes.position!.count;
+  }
+  whole.setIndex(new THREE.BufferAttribute(index, 1));
+  const box = new THREE.Box3();
+  geos.forEach((g, i) => {
+    if (!g.boundingBox) g.computeBoundingBox();
+    if (!g.boundingSphere) g.computeBoundingSphere();
+    const p = new THREE.BufferGeometry();
+    for (const n of names) p.setAttribute(n, whole.attributes[n]!);
+    p.setIndex(whole.index);
+    p.setDrawRange(ranges[i]![0], ranges[i]![1]);
+    p.boundingBox = g.boundingBox!.clone();
+    p.boundingSphere = g.boundingSphere!.clone();
+    box.union(p.boundingBox);
+    parts.push(p);
+  });
+  whole.boundingBox = box;
+  whole.computeBoundingSphere();
+  return { whole, parts, ranges };
+}
+
+/** One instanced batch holding every instance of the given batches (same geometry and material). */
+export function mergeInstanced(ims: THREE.InstancedMesh[]): THREE.InstancedMesh {
+  const first = ims[0]!;
+  let n = 0;
+  for (const im of ims) n += im.count;
+  const out = new THREE.InstancedMesh(first.geometry, first.material, n);
+  const colors = first.instanceColor ? new Float32Array(n * 3) : null;
+  let at = 0;
+  for (const im of ims) {
+    out.instanceMatrix.array.set(im.instanceMatrix.array.subarray(0, im.count * 16), at * 16);
+    if (colors && im.instanceColor) colors.set(im.instanceColor.array.subarray(0, im.count * 3), at * 3);
+    at += im.count;
+  }
+  if (colors) out.instanceColor = new THREE.InstancedBufferAttribute(colors, 3);
+  out.instanceMatrix.needsUpdate = true;
+  out.computeBoundingSphere();
+  out.computeBoundingBox();
+  return out;
+}
+
+/** Bits of one merged geometry: a range of its index, its own bounds, the same buffers. */
+function rangeGeometry(whole: THREE.BufferGeometry, start: number, count: number, box: THREE.Box3): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  for (const n of Object.keys(whole.attributes)) g.setAttribute(n, whole.attributes[n]!);
+  g.setIndex(whole.index);
+  g.setDrawRange(start, count);
+  g.boundingBox = box.clone();
+  g.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+  return g;
+}
+
+/** A block: drawn whole when all far, else by its smaller blocks (`kids`) or, smallest, its pieces. */
+interface Node {
+  box: THREE.Box3;
+  near: number;
+  pieces: Piece[];
+  whole: THREE.Object3D | null;
+  kids: Node[];
+}
+
+/** How a group's pieces are made whole: merged meshes of one material, or one geometry's instanced batches. */
+export interface Make {
+  type: 'mesh' | 'instanced';
+  /** Called with each whole made (to make it cast, say, as its pieces do). */
+  made?(o: THREE.Object3D): void;
+}
+
+function show(o: THREE.Object3D, on: boolean, sees: boolean): void {
+  o.visible = on;
+  if (o.layers.isEnabled(0) !== sees) {
+    if (sees) o.layers.enable(0);
+    else o.layers.disable(0);
+  }
+}
+
+function bucket(pieces: Piece[], size: number): Piece[][] {
+  const out = new Map<string, Piece[]>();
+  const c = new THREE.Vector3();
+  for (const p of pieces) {
+    p.box.getCenter(c);
+    const k = blockKey(c.x, c.z, size);
+    let l = out.get(k);
+    if (!l) out.set(k, (l = []));
+    l.push(p);
+  }
+  return [...out.values()];
+}
+
+function boxOf(pieces: Piece[]): THREE.Box3 {
+  const b = new THREE.Box3();
+  for (const p of pieces) b.union(p.box);
+  return b;
+}
+
+/** The far blocks of one kind of world (props and scatter, or the terrain). */
+export class Blocks {
+  private open = new Map<string, Piece[]>();
+  private roots: Node[] = [];
+
+  /** Note a piece. Pieces of one `group` must be able to make one whole (same material, same geometry kind). */
+  add(group: string, p: Piece): void {
+    let list = this.open.get(group);
+    if (!list) this.open.set(group, (list = []));
+    list.push(p);
+  }
+
+  /**
+   * Build the blocks and their wholes, at each size of LEVELS. Returns the
+   * wholes made, for the caller to put in the scene; each starts hidden.
+   * A mesh piece's geometry is swapped for its range of the merged one.
+   */
+  build(how: (group: string) => Make): THREE.Object3D[] {
+    const made: THREE.Object3D[] = [];
+    // pieces into blocks within blocks; a block's pieces end up side by side in `order`
+    const nest = (pieces: Piece[], level: number, order: Piece[]): Node => {
+      const kids = level + 1 < LEVELS.length ? bucket(pieces, LEVELS[level + 1]!.size).map((sp) => nest(sp, level + 1, order)) : [];
+      if (!kids.length) order.push(...pieces);
+      return { box: boxOf(pieces), near: LEVELS[level]!.near, pieces: kids.length ? kids.flatMap((k) => k.pieces) : pieces, whole: null, kids };
+    };
+    for (const [group, all] of this.open) {
+      const mk = how(group);
+      for (const top of bucket(all, LEVELS[0]!.size)) {
+        const order: Piece[] = [];
+        const root = nest(top, 0, order);
+        // a block gets a whole when it holds more than one piece and is not just its one smaller block
+        const wanted = (n: Node) => n.pieces.length > 1 && n.kids.length !== 1;
+        this.roots.push(root);
+        if (order.length < 2) continue;
+        let whole: (n: Node) => THREE.Object3D;
+        if (mk.type === 'mesh') {
+          const meshes = order.map((p) => p.o as THREE.Mesh);
+          const mat = meshes[0]!.material;
+          const merged = mergeShared(meshes.map((m) => m.geometry));
+          meshes.forEach((m, i) => (m.geometry = merged.parts[i]!));
+          const at = new Map(order.map((p, i) => [p, i]));
+          whole = (n) => {
+            const first = merged.ranges[at.get(n.pieces[0]!)!]!;
+            const last = merged.ranges[at.get(n.pieces[n.pieces.length - 1]!)!]!;
+            return new THREE.Mesh(rangeGeometry(merged.whole, first[0], last[0] + last[1] - first[0], n.box), mat);
+          };
+        } else whole = (n) => mergeInstanced(n.pieces.map((p) => p.o as THREE.InstancedMesh));
+        const fill = (n: Node) => {
+          if (wanted(n)) {
+            const o = whole(n);
+            o.visible = false;
+            mk.made?.(o);
+            made.push(o);
+            n.whole = o;
+          }
+          n.kids.forEach(fill);
+        };
+        fill(root);
+      }
+    }
+    this.open.clear();
+    return made;
+  }
+
+  /** Show each block whole or by what is in it, as its pieces' own culls want, for a camera at `cam`. */
+  update(cam: THREE.Vector3): void {
+    for (const n of this.roots) this.visit(n, cam);
+  }
+
+  private visit(n: Node, cam: THREE.Vector3): void {
+    const s = n.whole ? settle(n.box.distanceToPoint(cam), n.near, n.pieces) : 'inside';
+    if (s === 'inside') {
+      if (n.whole && n.whole.visible) n.whole.visible = false;
+      if (n.kids.length) for (const k of n.kids) this.visit(k, cam);
+      else for (const p of n.pieces) show(p.o, p.want, p.sees);
+    } else {
+      this.hideInside(n);
+      show(n.whole!, s === 'whole', n.pieces[0]!.sees);
+    }
+  }
+
+  private hideInside(n: Node): void {
+    if (n.kids.length)
+      for (const k of n.kids) {
+        if (k.whole && k.whole.visible) k.whole.visible = false;
+        this.hideInside(k);
+      }
+    else for (const p of n.pieces) if (p.o.visible) p.o.visible = false;
+  }
+}

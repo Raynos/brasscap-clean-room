@@ -130,3 +130,36 @@ birds). After is within that noise at all four.
 | canyon      |           0.0193 |          0.0180 |
 | west-portal |           0.0281 |          0.0246 |
 | hollow      |           0.0652 |          0.0344 |
+
+### Far blocks
+
+Later, for the render base (where a draw costs two to three times what
+it does on the old renderer): the static world's pieces are also
+gathered in blocks of 100, 200 and 600 m, and a block is drawn as one
+piece once all of it is past 75, 150 or 350 m from the camera, if all its
+pieces would show (src/world/blocks.ts). Merged meshes share one set of
+buffers with their pieces, which draw their own index range of it.
+Scatter that neither sways nor fades and casts (boulders, slabs, barrel
+cactus) is modelled into the prop cells. At Main Street (desktop) the
+scene pass draws about 206 static pieces instead of about 550.
+
+Draws per frame, mean of 150 frames at commit 5f93ef0, before and with
+the far blocks, on the base (`?base`) and the old renderer:
+
+| lens            | view    | base | after | old  | after | tris after |
+|-----------------|---------|-----:|------:|-----:|------:|-----------:|
+| main-street     | desktop | 1179 |   601 | 1070 |   501 |      x1.41 |
+| town-from-above | desktop |  714 |   532 |  642 |   467 |      x1.47 |
+| high-rim        | desktop | 1030 |   423 | 1012 |   409 |      x1.35 |
+| main-street     | phone   |  539 |   347 |  494 |   306 |      x1.75 |
+| town-from-above | phone   |  376 |   307 |  334 |   277 |      x1.61 |
+| high-rim        | phone   |  542 |   292 |  544 |   295 |      x1.58 |
+
+Triangles go up (the last column, base, median frame): a far block is
+drawn whole even where part of it is off screen. The picture is the same
+on both renderers, phone and desktop: RMSE between a before and an after
+shot is within the RMSE between two before shots at nine of the twelve.
+The three main-street shots run a little over (worst: phone on the base,
+0.027 against 0.021); their difference images show only the townsfolk
+walking, the clouds and the trees swaying, and the horizon side by side
+is the same tree for tree.
