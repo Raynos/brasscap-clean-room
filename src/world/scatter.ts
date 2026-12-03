@@ -20,7 +20,7 @@ import type { Dresser } from './dress';
 import { RIVER_Y, ZONE } from './layout';
 import { POIS } from './pois';
 import { findKitGround, layKit } from './props/kit-sheet';
-import { balancedRock, barrelCactus, bedColour, cairn, cholla, log, pricklyPear, rock, saguaro, snag, steerSkull, stump, type RockOpts } from './props/nature';
+import { balancedRock, barrelCactus, bedColour, cairn, cholla, log, longhorn, pricklyPear, rock, saguaro, snag, steerSkull, stump, type RockOpts } from './props/nature';
 import { roadEdge } from './roads';
 
 export interface KeepOut {
@@ -406,13 +406,28 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     const yaw = R(0, 6.3);
     d.put(kind, x, y - F.SL[k]! * 0.2, z, yaw, s, t, s * R(0.8, 1.25), R(-0.1, 0.1));
     count(kind);
+    // (a bush claims no ground, but what is set down last should not stand in one)
+    const b = bucket(x, z);
+    let a = brush.get(b);
+    if (!a) brush.set(b, (a = []));
+    a.push(x, z);
     return true;
+  };
+  const brush = new Map<number, number[]>();
+  const inBrush = (x: number, z: number, r: number): boolean => {
+    for (let dz = -4; dz <= 4; dz += 4) {
+      for (let dx = -4; dx <= 4; dx += 4) {
+        const a = brush.get(bucket(x + dx, z + dz));
+        if (!a) continue;
+        for (let i = 0; i < a.length; i += 2) if (Math.hypot(a[i]! - x, a[i + 1]! - z) < r) return true;
+      }
+    }
+    return false;
   };
 
   // ---- static things, modelled afresh each time into the cell's mesh
-  const build = (x: number, z: number, y: number, fn: (m: MeshBuilder) => void, tiltToSlope = 0): void => {
+  const build = (x: number, z: number, y: number, fn: (m: MeshBuilder) => void, tiltToSlope = 0, yaw = R(0, 6.3)): void => {
     const k = at(x, z);
-    const yaw = R(0, 6.3);
     d.place(
       x,
       z,
@@ -999,5 +1014,189 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     count('skull');
   }
 
-  if (typeof location !== 'undefined' && location.search.includes('natlog')) (globalThis as unknown as { __country: unknown }).__country = TALLY;
+  // ================================================================ after the sibling rooms
+  // What three sibling rooms do that this country lacked (docs/look/siblings): a dressed water's edge
+  // (Driftwood), fallen rock banked up the foot of the wall itself (Signal Dunes), and a herd (Nalati).
+  // All of it is sown last, after every number the layers above draw, so nothing above moves by a hair.
+  const sib = !off.includes('sib');
+
+  // ---- the river's bars: worn cobbles in drifts along the water's edge and out into the shallows,
+  // wet and dark at the waterline, and above them the strand line where the last flood left its wood
+  const shoal = (i: number, j: number): boolean => {
+    for (let dj = -2; dj <= 2; dj++) {
+      for (let di = -2; di <= 2; di++) {
+        const ii = i + di;
+        const jj = j + dj;
+        if (ii < 0 || jj < 0 || ii >= N || jj >= N) continue;
+        const zq = F.ZN[jj * N + ii]!;
+        if (zq !== WATER && zq !== CLIFF) return true;
+      }
+    }
+    return false;
+  };
+  const WORN: RGB[] = [
+    [0.56, 0.52, 0.5],
+    [0.36, 0.34, 0.37],
+    [0.68, 0.61, 0.52],
+    [0.47, 0.4, 0.36],
+  ];
+  const BAR_STEP = 0.5;
+  for (let gz = 0; gz < (sib ? ZONE : 0); gz += BAR_STEP) {
+    for (let gx = 0; gx < ZONE; gx += BAR_STEP) {
+      const i = Math.round((gx + M) / STEP);
+      const j = Math.round((gz + M) / STEP);
+      const k = j * N + i;
+      const zn = F.ZN[k]!;
+      const wet = zn === WATER;
+      if (wet ? !shoal(i, j) : zn === CLIFF || F.WET[k]! > 5 || F.H[k]! - RIVER_Y > 4) continue;
+      const x = gx + R(0, BAR_STEP);
+      const z = gz + R(0, BAR_STEP);
+      const u = rng.next();
+      const p = rng.next();
+      // bars, a dozen strides long, with bare sand between them
+      const bar = smoothstep(0.4, 0.6, f01(x / 13 + 5, z / 13 - 9, 2));
+      if (bar <= 0 || F.KEEP[at(x, z)]! < 1.5 || roadEdge(x, z) < 1) continue;
+      const y = g.heightAt(x, z);
+      const bank = y - RIVER_Y;
+      if (bank < -0.5 || bank > 1.5 || F.SL[at(x, z)]! > 1.1) continue;
+      // thickest at the waterline, thinning up the bank and out under the water
+      const dens = bar * (bank < 0 ? 2.4 * (1 + bank / 0.5) : 3.4 * (1 - bank / 1.5));
+      if (u > dens * 1.5 * BAR_STEP * BAR_STEP) continue;
+      // many the size of a fist, a few the size of a saddle
+      const r = Math.min(0.7, 0.13 / Math.pow(1 - p * 0.975, 0.5));
+      const damp = bank < 0.12 ? 0.62 : bank < 0.3 ? 0.82 : 1;
+      const col = shade(mixCol(bedColour(y + R(0, 70)), rng.pick(WORN), R(0.5, 0.8)), damp * R(0.9, 1.1));
+      build(x, z, y - r * 0.12, (m) => rock(m, rng, r * R(0.9, 1.25), r * R(0.5, 0.8), r * R(0.8, 1.1), col, { style: 'cobble', sink: 0.35, cheap: r < 0.3 }), 0.5);
+      count('cobble');
+    }
+  }
+  for (let gz = 0; gz < (sib ? ZONE : 0); gz += 3) {
+    for (let gx = 0; gx < ZONE; gx += 3) {
+      const x = gx + R(0, 3);
+      const z = gz + R(0, 3);
+      const u = rng.next();
+      const k = at(x, z);
+      const zn = F.ZN[k]!;
+      if (zn === WATER || zn === CLIFF || F.WET[k]! > 7 || F.SL[k]! > 0.9 || F.KEEP[k]! < 2 || F.CLR[k]) continue;
+      const y = g.heightAt(x, z);
+      const bank = y - RIVER_Y;
+      if (bank < 0.3 || bank > 2.2 || roadEdge(x, z) < 2) continue;
+      if (u > 0.12 + 0.3 * smoothstep(0.45, 0.65, f01(x / 21 - 14, z / 21 + 6, 2))) continue;
+      // a jam: a few logs left lying along the bank where the water dropped them, now and then a whole snag
+      const along = Math.atan2(-F.GZ[k]!, F.GX[k]!) + Math.PI / 2;
+      const nn = rng.int(1, 4);
+      for (let n = 0; n < nn; n++) {
+        const yaw = along + R(-0.4, 0.4) + (rng.chance(0.5) ? Math.PI : 0);
+        const lx = x + (n ? R(-1.3, 1.3) : 0);
+        const lz = z + (n ? R(-1.3, 1.3) : 0);
+        const kk = at(lx, lz);
+        if (F.ZN[kk]! === WATER || F.ZN[kk]! === CLIFF || taken(lx, lz, 0.15)) continue;
+        const ly = g.heightAt(lx, lz);
+        if (ly - RIVER_Y < 0.15 || ly - RIVER_Y > 2.6) continue;
+        if (n === 0 && rng.chance(0.3)) {
+          const h = R(2.6, 4.4);
+          build(lx, lz, ly + h * 0.05, (m) => (m.rotate(0, 0, 1.42), snag(m, rng, h)), 1, yaw);
+        } else {
+          const L = R(2.2, 5.4);
+          build(lx, lz, ly - 0.03 + n * 0.02, (m) => log(m, rng, L), 1, yaw);
+        }
+        count('driftwood');
+      }
+    }
+  }
+
+  // ---- talus banked up the wall: the fallen rock does not stop where the ground turns steep. Blocks
+  // lie on the lowest few metres of the face itself, thick at its foot and thinning upward, heaviest
+  // under the chutes, so the wall rises out of its own rubble and not out of swept sand.
+  const BANK_STEP = 1.3;
+  for (let gz = -M; gz < (sib ? ZONE + M : -M); gz += BANK_STEP) {
+    for (let gx = -M; gx < ZONE + M; gx += BANK_STEP) {
+      const x = gx + R(0, BANK_STEP);
+      const z = gz + R(0, BANK_STEP);
+      const u = rng.next();
+      const p = rng.next();
+      const k = at(x, z);
+      const zc = F.ZN[k]!;
+      if (!(zc === CLIFF || (zc === STEEP && F.SL[k]! > 0.8)) || F.KEEP[k]! < 3 || F.CLR[k]) continue;
+      // down the fall line to the ground at the wall's foot
+      const sl = F.SL[k]!;
+      const ux = -F.GX[k]! / sl;
+      const uz = -F.GZ[k]! / sl;
+      let foot = -1;
+      for (let s = 1; s <= 5 && foot < 0; s++) {
+        const q = at(x + ux * s * STEP, z + uz * s * STEP);
+        if (F.ZN[q]! === WATER) break;
+        if (F.ZN[q]! >= FLOOR) foot = q;
+      }
+      if (foot < 0 || F.KEEP[foot]! < 2.5) continue;
+      const tall = Math.max(F.WALL[foot]!, F.H[at(x - ux * 24, z - uz * 24)]!) - F.H[foot]!;
+      if (tall < 9) continue;
+      const y = g.heightAt(x, z);
+      const reach = Math.min(4, 1.2 + tall * 0.04);
+      const t = (y - F.H[foot]! - 0.2) / reach;
+      if (t < 0 || t > 1 || sl > 2.3 || roadEdge(x, z) < 3) continue;
+      const chute = 0.35 + 1.3 * smoothstep(0.35, 0.7, noise2(x / 9 + 50, z / 9 - 20) * 0.5 + 0.5);
+      if (u > 0.8 * Math.pow(1 - t, 2) * chute) continue;
+      const big = 0.12 * (1 - t) * (1 - t);
+      const r = p < big ? R(0.8, 1.5) : p < big + 0.36 ? R(0.38, 0.8) : R(0.16, 0.38);
+      if (taken(x, z, r * 0.5)) continue;
+      // under the bed it fell from, dusted more the smaller it has broken
+      const col = shade(mixCol(bedColour(y + R(0, 1) ** 1.6 * Math.min(tall, 90)), F.ZN[foot]! === FLOOR ? DUST_FLOOR : ROCK_TAN, R(0.35, 0.6) + (r < 0.4 ? 0.12 : 0)), R(0.88, 1.08));
+      build(
+        x,
+        z,
+        y - r * (0.35 + 0.25 * t),
+        (m) => {
+          m.rotate(R(-0.2, 0.2), 0, R(-0.2, 0.2));
+          rock(m, rng, r * R(0.85, 1.25), r * R(0.6, 1.05), r * R(0.75, 1.1), col, { style: rng.chance(0.75) ? 'block' : 'boulder', sink: 0.45, cheap: r < 0.45 });
+        },
+        0.5,
+      );
+      claim(x, z, r * 0.8);
+      if (r >= 0.95) d.post(x, y - 0.6, z, r * 0.75, r + 0.6);
+      count('banked');
+    }
+  }
+
+  // ---- cattle: the Lazy K's longhorns, at the feed in the pen and loose on the range beside the yard.
+  // They stand, graze and lie; none of them walks (see `longhorn`).
+  const steer = (x: number, z: number, yaw: number, pose: 'graze' | 'stand' | 'lie'): void => {
+    const y = g.heightAt(x, z);
+    build(x, z, y, (m) => longhorn(m, rng, pose), pose === 'lie' ? 1 : 0.35, yaw);
+    d.post(x, y, z, 0.5, pose === 'lie' ? 0.8 : 1.4);
+    claim(x, z, 1.1);
+    count('steer');
+  };
+  if (sib) {
+    // in the pen (x 424.5..436.6, z 230.5..236): one at the trough, one at the rack, one lying by the gate
+    steer(431.6, 233.2, Math.PI * 0.96, 'graze');
+    steer(435.8, 233.5, -1.9, 'stand');
+    steer(426.4, 235.0, 1.2, 'lie');
+    // bunches on open ground: x, z, head count, how far they have spread
+    for (const [bx, bz, n, spread] of [
+      [425, 254, 5, 7],
+      [438, 265, 4, 6],
+      [491, 262, 5, 10],
+    ] as const) {
+      // a bunch grazes one way, more or less
+      const face = R(0, 6.3);
+      let got = 0;
+      for (let t = 0; t < 140 && got < n; t++) {
+        const a = R(0, 6.3);
+        const dd = spread * Math.sqrt(R(0.02, 1));
+        const x = bx + Math.cos(a) * dd;
+        const z = bz + Math.sin(a) * dd;
+        const k = at(x, z);
+        if (F.ZN[k]! !== TOP || F.SL[k]! > 0.25 || F.RIM[k]! < 4 || !openBig(x, z, 1.3, 2.5) || inBrush(x, z, 1.1)) continue;
+        const w = rng.next();
+        steer(x, z, face + R(-0.9, 0.9), w < 0.55 ? 'graze' : w < 0.8 ? 'stand' : 'lie');
+        got++;
+      }
+    }
+  }
+
+  if (typeof location !== 'undefined' && location.search.includes('natlog')) {
+    (globalThis as unknown as { __country: unknown }).__country = TALLY;
+    console.warn(`country: ${JSON.stringify(TALLY)}`);
+  }
 }

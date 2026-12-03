@@ -1198,6 +1198,83 @@ export function steerSkull(m: MeshBuilder): void {
   m.rod([-0.42, 0.3, -0.16], [-0.55, 0.46, -0.1], 0.02, 0.004, 4, shade(BONE, 0.9), 0.1);
 }
 
+const HIDES: [number, number][] = [
+  [0x8a5a3a, 0xd8cbb0],
+  [0x5a3a26, 0x9a6a46],
+  [0xb08a5c, 0xe2d6bc],
+  [0x6e4630, 0xd8cbb0],
+  [0x3a2a22, 0x6a5240],
+  [0x2e2420, 0xd8cbb0],
+];
+
+/**
+ * A longhorn at rest, facing +z, modelled into the ground it stands on: the
+ * stampede's steer (src/game/extras/art.ts) in three still poses. It grazes
+ * with its head in the grass, stands with its head up, or lies with its legs
+ * folded under it. Hides differ, and most carry a pale patch. About 200
+ * triangles; nothing in it moves (a herd that walks wants the gait in the
+ * vertex shader: docs/look/siblings, "For the lead" 5).
+ */
+export function longhorn(m: MeshBuilder, rng: Rng, pose: 'graze' | 'stand' | 'lie'): void {
+  const [hide, pale] = rng.pick(HIDES);
+  const lie = pose === 'lie';
+  const by = lie ? 0.4 : 1.0;
+  const leg = shade(hide, 0.76);
+  m.push().scale(rng.range(0.9, 1.08));
+  // the barrel, a deeper chest, the ridge of the shoulder, the hips
+  m.box(0, by, 0, 0.66, 0.58, 1.5, hide, 0.1);
+  m.box(0, by - 0.05, 0.42, 0.7, 0.64, 0.62, shade(hide, 0.93), 0.1);
+  m.box(0, by + 0.3, 0.46, 0.3, 0.12, 0.56, shade(hide, 1.06), 0.1);
+  m.box(0, by + 0.22, -0.62, 0.56, 0.2, 0.3, shade(hide, 0.97), 0.1);
+  // most carry a pale belt over the back, or a blaze of it on the flank
+  if (rng.chance(0.7)) {
+    const soft = mixCol(hide, pale, rng.range(0.55, 0.9));
+    const pz = rng.range(-0.45, 0.05);
+    const pl = rng.range(0.3, 0.62);
+    if (rng.chance(0.55)) m.box(0, by + 0.12, pz, 0.69, 0.38, pl, soft, 0.1);
+    else m.box(rng.chance(0.5) ? 0.02 : -0.02, by + rng.range(-0.1, 0.04), pz, 0.66, rng.range(0.3, 0.44), pl, soft, 0.1);
+  }
+  // legs: four under it, or folded alongside
+  if (lie) {
+    for (const sx of [-1, 1]) {
+      m.box(sx * 0.37, 0.11, 0.5, 0.13, 0.2, 0.56, leg, 0);
+      m.box(sx * 0.39, 0.13, -0.46, 0.15, 0.24, 0.6, leg, 0);
+    }
+  } else {
+    for (const [x, z] of [
+      [0.22, 0.56],
+      [-0.22, 0.56],
+      [0.23, -0.6],
+      [-0.23, -0.6],
+    ] as const) {
+      const dz = rng.range(-0.12, 0.12);
+      m.rod([x, by - 0.2, z], [x, 0.36, z + dz * 0.6], 0.085, 0.06, 4, leg, 0);
+      m.rod([x, 0.36, z + dz * 0.6], [x, 0, z + dz], 0.058, 0.066, 4, shade(leg, 0.8), 0);
+    }
+  }
+  // the tail: hanging, or laid out behind
+  const sw = rng.range(-0.12, 0.12);
+  m.rod([0, by + 0.2, -0.76], [sw, lie ? 0.06 : by - 0.56, lie ? -1.25 : -0.84], 0.035, 0.022, 3, hide, 0);
+  m.box(sw, lie ? 0.07 : by - 0.64, lie ? -1.32 : -0.85, 0.07, lie ? 0.07 : 0.2, lie ? 0.2 : 0.07, shade(hide, 0.5), 0);
+  // neck and head, by what it is doing
+  const down = pose === 'graze';
+  const turn = down ? rng.range(-0.25, 0.25) : rng.range(-0.7, 0.7);
+  const hx = Math.sin(turn) * 0.3;
+  const head: V3 = down ? [hx, 0.34, 1.18] : [hx, by + 0.4, 1.08];
+  m.rod([0, by + 0.08, 0.66], head, 0.21, 0.14, 5, shade(hide, 0.98), 0.1);
+  m.push().translate(head[0], head[1], head[2]).rotate(down ? 1.0 : 0.3, turn, 0);
+  m.box(0, 0, 0.16, 0.25, 0.27, 0.46, hide, 0.1);
+  m.box(0, -0.03, 0.42, 0.2, 0.18, 0.1, pale, 0.1);
+  for (const sx of [-1, 1]) {
+    // the horns: out, then up and a little forward
+    m.rod([sx * 0.1, 0.12, -0.02], [sx * 0.62, 0.2, 0.0], 0.045, 0.032, 4, 0xe8dcc0, 0.4);
+    m.rod([sx * 0.62, 0.2, 0.0], [sx * 0.88, 0.42, 0.08], 0.032, 0.006, 4, 0xd9cdb4, 0.4);
+    m.box(sx * 0.19, 0.04, -0.06, 0.13, 0.05, 0.08, shade(hide, 0.85), 0);
+  }
+  m.pop();
+  m.pop();
+}
+
 // ---------------------------------------------------------------- the kinds
 
 /** How far each ring of the ground cover is drawn, metres from the camera to the near side of its square. */
