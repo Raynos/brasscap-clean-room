@@ -11,7 +11,8 @@ from a fresh save, on a no-reload server.
 | 2 Chat as a log         | done    | e342b96 | borrow-2-chat-log.jpg    |
 | 4 Quiet HUD (logic)     | done    | 6aeed94 | borrow-4-quiet-hud.jpg   |
 | 5 Front door (logic)    | done    | 4ec79cb | borrow-5-*.jpg           |
-| 3 Reasons to ride back  | partial | 7506f6c | borrow-3-daily-posters   |
+| 3 Reasons to ride back  | done    | 7506f6c | borrow-3-daily-posters   |
+|                         |         | 4713fc7 | dungeon-*.jpg, see below |
 
 ## 1 A town with hours
 
@@ -141,15 +142,16 @@ The blue hour is skipped, as asked.
   Gear now reaches level 20. The balance tests still pass. Four
   mid-level weapons were tried on the shelves and pulled, because they
   broke the fight-length bands.
-- **Not done (why partial):** making the dungeons actually repeat, and
-  putting the rule's numbers on their foes. Both live in the spawner
+- **Not done here, finished later** (see "3, finished" at the end):
+  making the dungeons actually repeat, and putting the rule's numbers on
+  their foes. Both live in the spawner
   (`src/game/mobs/`, the combat lane's area): bosses there never come
   back, and their clears are permanent story flags. The hook it needs:
   - `Daily.ruleFor(id)` gives `foeHp` and `foeDamage` for the day;
   - `DAILY_DUNGEONS` names each boss;
   - the dungeon camps must come back once the day changes.
 
-  Until then the daily reward is paid on the first clear.
+  Until then the daily reward was paid on the first clear.
 - **Checked:**
   - The board shows three posters for a level-1 drifter (rustlers,
     rattlers, coyotes).
@@ -169,3 +171,176 @@ The blue hour is skipped, as asked.
 - `src/game/data/gear.ts`, `weapons.ts`, `rarity.ts`, `shops.ts`: five
   new dear epics and their shelves. The balance tests are unchanged and
   pass.
+
+## 3, finished: dungeons that come back, and train fights
+
+The spawner half of borrow 3, and three leftovers from the combat lane.
+Checked in the game on a no-reload server at phone portrait, from fresh
+saves, with the story flags set by hand where a run starts after a
+clear. No damage cheats in the bot fights.
+
+| Item                              | Status | Commits                   |
+|-----------------------------------|--------|---------------------------|
+| 1 Dungeons repeat once a day      | done   | 4713fc7                   |
+| 2 The day's rule on the foes      | done   | 4713fc7                   |
+| 3 Camps stay out of train fights  | done   | 4713fc7, e55eaee, 4956938 |
+| 4 Bands, balance, story run       | pass   | (nothing to change)       |
+| Frame stop with a gun out (base)  | fixed  | fc3a6d0                   |
+
+### 1 Dungeons repeat
+
+- **When:** each daily dungeon names the save flag its story clear sets
+  (`DAILY_DUNGEONS[].story` in `daily-logic.ts`). Once that flag is set,
+  the dungeon opens once a calendar day. Clearing it shuts it until the
+  day turns.
+- **Who comes back** (`reopensToday`): the spawns the story put away for
+  good, which are those inside the dungeon gated by its story flag:
+  - the Mission's whole flock and the Deacon;
+  - Ma Hobb and her two on the Landing;
+  - Crowe and his two guards.
+
+  Old Thunder does not come back, and no outdoor camp is touched.
+  `Mobs.scan` asks `Daily.reopens()`. A boss's spent spawn (respawn 0)
+  is armed again when the day turns.
+- **Pay:** the story kill pays the reward as built ("first clear"). A
+  daily run pays it under the day's rule, then toasts "cleared for
+  today".
+- **The story is left alone:** no story flag or quest state is ever
+  written. A daily kill drops no quest items (the ledger, the
+  spectacles, the switch key, the survey), because the story already
+  gave them.
+- **Fixed on the way:** the Hanging Houses' daily boss was Boiler Bess,
+  who is fought on the train. It is now Ma Hobb, who is in the Houses.
+- **Old saves:** nothing new is saved. A save whose story is done opens
+  its dungeons from its next day key on. Tested with a save shaped like
+  the old ones: story flags, yesterday's day key, and an old claim from a
+  Bess kill.
+- **The way in** names the rule only once the story has cleared the
+  dungeon. The story run is fought as built.
+
+### 2 The day's rule
+
+There are five rules (`DUNGEON_RULES`). `Mob.underRule` puts one on a
+foe at spawn: it sets the foe's health and `Mob.dmgMult`. Everything a
+foe deals goes through `dmgMult`: blows, shots, spit, bombs and hazards.
+Adds called in by a ruled foe fight under the same rule.
+
+| Rule       | Foes inside                   | Reward |
+|------------|-------------------------------|-------:|
+| Thick Hide | health x1.33                  |   x1.3 |
+| Mean Drunk | blows x1.25                   |   x1.3 |
+| Payday     | as built                      |   x1.5 |
+| Glass Jaw  | health x0.8                   |   x0.8 |
+| Bad Day    | health x1.2, blows x1.15      |     x2 |
+
+Tests are in `src/game/mobs/daily-runs.test.ts`:
+
+- one test per rule, on a real `Mob` with the game's hit formula;
+- a guard that fails if a sixth rule arrives without its own test;
+- the reopening, the day turning, an old save, and the train rule.
+
+Today's rules (2026-12-02), measured in the game:
+
+| Dungeon, rule             | Boss health      | Story pay | Daily pay |
+|---------------------------|------------------|----------:|----------:|
+| Mission, Bad Day          | 2250 -> 2700     |      $110 |      $220 |
+| Hanging Houses, Glass Jaw | 4536 -> 3629     |      $140 |      $112 |
+| Mother Lode, Mean Drunk   | 8850, blows x1.25|         - |      $260 |
+
+The Deacon under Bad Day with `tools/bots/boss.js` (rolls from 60%,
+drinks below 80%, kept to the nave):
+
+| Drifter   | Outcome                        | Lowest  | Bitters |
+|-----------|--------------------------------|--------:|--------:|
+| L9 ?gear  | dies at 85 s, Deacon 2475/2700 |       0 |  7 of 8 |
+| L12 ?gear | Deacon dies at 70 s            | 245/325 |  3 of 8 |
+
+At L9 the bot spends the fight on the flock and the bell ringers. A Bad
+Day run straight after the story is meant to be hard: it pays double.
+
+The next day was simulated by dropping the Daily's cached day and
+putting the save's day key back one. The Deacon and his flock stood
+again under the rule, and "Today: Bad Day ..." showed on the way in
+(dungeon-mission-nextday.jpg).
+
+Evidence: dungeon-houses-glass.jpg, dungeon-lode-mean.jpg.
+
+### 3 Train fights
+
+What was broken: a foe on the ground saw a drifter riding past on the
+train, so the canyon camps along the Sorrow took up every fight aboard.
+Now `blindToTrain` (`slots-logic.ts`) means a foe on the ground does not
+see, or hear a shout about, a drifter who is aboard. A leap between cars
+counts as aboard. Unchanged:
+
+- the crew on the cars;
+- a ground foe already fighting;
+- a ground foe shot from the train, which still fights back.
+
+`Mobs.lineBlind = false` puts the old behaviour back, for measuring.
+
+Measured with an L11 `?gear` drifter. `tools/bots/tender.js` sets them
+down on the tender behind Bess, `tools/bots/trainwatch.js` counts, and
+`boss.js` (Bess, rolls from 60%, drinks below 80%) fights:
+
+| Fight     | Aboard | Ground woke | At once | Camps | Outcome          |
+|-----------|-------:|------------:|--------:|------:|------------------|
+| Before    |  182 s |          75 |      23 |    17 | dies 179 s, Bess |
+|           |        |             |         |       | 1061/4250, 8 of  |
+|           |        |             |         |       | 8 bitters        |
+| After     |  142 s |           0 |       0 |     0 | dies 142 s, Bess |
+|           |        |             |         |       | 550/4250, 5 of 8 |
+
+Before the fix, the camps that came were every Sorrow camp, all four
+Underhalt packs and Ma Hobb's Landing. Bess came aboard 40 to 80 s into
+the runs. After the fix, she ended lower (13% against 25%) with fewer
+bitters used. On foot beside the Sorrow rail guards, both woke at 8 and
+12 m.
+
+Evidence: train-camps-before.jpg, train-camps-after.jpg.
+
+### 4 Bands, balance and the story run
+
+- **Bands and balance:** `balance.test.ts` and `bands.test.ts` pass
+  unchanged. No enemy numbers changed: the rule is put on foes only in
+  daily runs, outside the model.
+- **The model under a rule:** a boss's time to kill scales with the
+  rule's health. At the story level, the Deacon's 91 s becomes 121 s
+  under Thick Hide and 73 s under Glass Jaw. Daily runs come after the
+  story, at higher levels.
+- **Story run:** `tools/storyrun.sh -n mq01 mq13 540` completes all 13
+  main quests, from level 1 to 20, with no stalls. The quests took 348 s
+  of the 540 s budget (the systems lane measured about 349 s). On the
+  way, Ma Hobb's story kill paid "The Hanging Houses, first clear:
+  +$140". Passing the Mother Lode aboard the train in mq13 toasted that
+  dungeon's rule; the way-in toast is now skipped while aboard.
+
+### A frame stop on the render base
+
+With a gun out, `Combat.update` read a sun uniform (`uSunDir`) that the
+render base's body material does not have. The frame then stopped there
+every tick: no damage was dealt or taken, and the HUD froze. It now
+leaves the hands' light as it is when there is no sun uniform
+(`src/game/combat.ts`, fc3a6d0).
+
+### Changed outside the lane's own area
+
+Nothing outside `src/game`, the tests and `tools/bots`. Inside them:
+
+- `src/game/combat.ts`: the guard above;
+- `src/game/trainfight.ts`: `aboard` is now public;
+- `daily-logic.ts`, `daily.ts`: the hooks the spawner reads.
+
+### Asks
+
+- **Render lead:** the base's human material has no sun direction.
+  Combat used it to light the first-person hands in sun and in shade.
+  Either give the material a `uSunDir` handle, or say where the game
+  should read the sun from.
+- **Owner:** decide whether a daily run should ever be harder than the
+  story fight right after the clear. A Bad Day Deacon beat the L9 bot.
+  One answer: put the harder rules only on dungeons cleared two or more
+  levels ago.
+- **World lane:** `blocks.test.ts` and `rails.test.ts` fail in the shared
+  checkout as of this writing. The failures come from the uncommitted
+  work in `src/world`, not from this lane's files.

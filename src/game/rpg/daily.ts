@@ -107,7 +107,8 @@ export class Daily {
   private entered(regionId: string): void {
     const dg = DAILY_DUNGEONS.find((d) => d.id === regionId);
     // the story run is fought as built: the rule is for the daily runs after it
-    if (!dg || !storyCleared(this.flags, dg)) return;
+    // (and a train running past the dungeon's rock is not a way in)
+    if (!dg || !storyCleared(this.flags, dg) || this.game.trainFight?.aboard) return;
     const r = this.ruleFor(dg.id);
     const paid = this.flags[dungeonPaidKey(dg.id)] ? ' Cleared today: back tomorrow.' : '';
     bus.emit('toast', { text: `Today: ${r.name}. ${r.text}${paid}`, kind: 'info' });
