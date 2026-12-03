@@ -17,6 +17,9 @@
 //   --at x,z[,yaw]  put the mark somewhere else, and turn the line of travel
 //              (the default is ST.X, ST.Z and ST.H in strips.js)
 //   --tag s    appended to the sheet's file name, for a before beside an after
+//   --pre js   run in the page once the strip is set up (A the adapter, g the
+//              game), e.g. "g.player.anim.constructor.planted = false" for the
+//              legs as they were before the feet were planted
 //
 // It is the media kit with a different lens (tools/media/README.md): the
 // same fixed 60 Hz clock (init.js), the same runner and adapter verbs, a
@@ -48,6 +51,7 @@ const COLS = Number(opt('cols', 6));
 const KEEP = flag('frames');
 const AT = opt('at', '').split(',').map(Number).filter((n) => Number.isFinite(n));
 const TAG = opt('tag', '');
+const PRE = opt('pre', '');
 const SESSION = process.env.MEDIA_SESSION || 'brasscap-motion';
 const FONT = process.env.STRIP_FONT || '/System/Library/Fonts/Supplemental/Arial.ttf';
 
@@ -114,6 +118,7 @@ async function one(item) {
   if (!(await stage(item))) { console.error('FAILED', item.name); failed++; return; }
   const tmp = mkdtempSync(join(tmpdir(), 'strip-'));
   const w = item.fp ? Math.round(CH * 1.5 * 1.6) : VW;
+  if (PRE) await P.eval(`(() => { const A = MEDIA.A, g = A.g; ${PRE} })()`);
   await P.eval('MEDIA.act()');
   if (item.lead) await P.eval(`MEDIA.step(${item.lead})`);
   if (item.from) {

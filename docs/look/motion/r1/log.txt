@@ -1,0 +1,43 @@
+idle	10 x 30	travel 0.00 m at 0.00 m/s; the supporting foot slides 0.01 m/s (standing)
+walk	12 x 5	travel 4.30 m at 1.78 m/s; the supporting foot slides 1.64 m/s (92% of body speed)
+walk-start-stop	12 x 6	travel 1.20 m at 1.09 m/s; the supporting foot slides 1.28 m/s (117% of body speed)
+run	12 x 3	travel 10.69 m at 5.22 m/s; the supporting foot slides 1.70 m/s (33% of body speed)
+run-start-stop	12 x 5	travel 3.11 m at 3.40 m/s; the supporting foot slides 1.76 m/s (52% of body speed)
+sprint	12 x 3	travel 14.11 m at 7.49 m/s; the supporting foot slides 4.31 m/s (58% of body speed)
+sprint-back	10 x 3	travel 13.32 m at 7.47 m/s; the supporting foot slides 3.48 m/s (47% of body speed)
+run-back	10 x 4	travel 10.96 m at 5.22 m/s; the supporting foot slides 1.70 m/s (33% of body speed)
+turn	12 x 4	travel 7.91 m at 5.05 m/s; the supporting foot slides 2.00 m/s (40% of body speed)
+jump	12 x 5	travel 8.17 m at 5.16 m/s; the supporting foot slides 2.98 m/s (58% of body speed)
+jump-stand	12 x 5	travel 0.00 m at 0.00 m/s; the supporting foot slides 0.64 m/s (standing)
+roll	12 x 4	travel 10.48 m at 7.15 m/s; the supporting foot slides 4.90 m/s (69% of body speed)
+slash-1	12 x 3	travel 0.00 m at 0.00 m/s; the supporting foot slides 0.50 m/s (standing)
+slash-2	12 x 3	travel 0.13 m at 0.13 m/s; the supporting foot slides 0.72 m/s (standing)
+slash-3	12 x 4	travel 0.25 m at 0.15 m/s; the supporting foot slides 0.75 m/s (standing)
+stab	12 x 3	travel 0.04 m at 0.03 m/s; the supporting foot slides 0.63 m/s (standing)
+combo	12 x 8	travel 0.25 m at 0.17 m/s; the supporting foot slides 0.86 m/s (standing)
+slash-air	12 x 3	travel 0.64 m at 1.16 m/s; the supporting foot slides 1.79 m/s (155% of body speed)
+whirl	12 x 4	travel 0.00 m at 0.00 m/s; the supporting foot slides 0.13 m/s (standing)
+charge	12 x 3	travel 10.28 m at 18.70 m/s; the supporting foot slides 22.90 m/s (122% of body speed)
+revolver-draw	10 x 3	
+revolver-fire	12 x 3	
+revolver-reload	12 x 9	
+rifle-draw	10 x 3	
+rifle-fire	12 x 3	
+rifle-reload	12 x 9	
+revolver-body	12 x 4	travel 0.00 m at 0.00 m/s; the supporting foot slides 0.01 m/s (standing)
+rifle-body	12 x 4	travel 0.00 m at 0.00 m/s; the supporting foot slides 0.01 m/s (standing)
+hit	12 x 2	travel 0.00 m at 0.00 m/s; the supporting foot slides 0.03 m/s (standing)
+death	12 x 12	travel 0.00 m at 0.00 m/s; the supporting foot slides 0.25 m/s (standing)
+mount	12 x 5	travel 2.61 m at 2.85 m/s; the supporting foot slides 3.87 m/s (136% of body speed)
+dismount	12 x 4	travel 1.44 m at 1.96 m/s; the supporting foot slides 1.64 m/s (84% of body speed)
+trot	12 x 3	travel 12.15 m at 3.98 m/s
+gallop	12 x 2	travel 15.62 m at 6.60 m/s
+townsperson	12 x 5	travel 1.30 m at 1.42 m/s; the supporting foot slides 1.70 m/s (119% of body speed)	[walker: mags]
+coyote-run	12 x 2	travel 2.46 m at 6.41 m/s
+coyote-bite	12 x 3	travel 1.08 m at 1.90 m/s
+tin-walk	12 x 4	travel 1.70 m at 1.50 m/s; the supporting foot slides 1.25 m/s (83% of body speed)
+tin-swing	12 x 3	travel 1.55 m at 2.73 m/s; the supporting foot slides 3.20 m/s (117% of body speed)
+tin-shot	12 x 4	travel 0.08 m at 0.11 m/s; the supporting foot slides 0.78 m/s (standing)
+tin-flinch	12 x 6	travel 1.20 m at 1.09 m/s; the supporting foot slides 1.82 m/s (167% of body speed)
+jump	12 x 5	travel 8.17 m at 5.16 m/s; the sole on the ground slides 3.53 m/s (68% of body speed)
+jump-stand	12 x 5	travel 0.00 m at 0.00 m/s; the sole on the ground slides 1.05 m/s (standing)

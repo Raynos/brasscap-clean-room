@@ -102,9 +102,8 @@ const ST = {
     g.gfx.scene.add(grp);
   },
   /**
-   * Every frame of the action: how far the supporting foot travelled over
-   * the ground. The supporting foot is the lower of the two ankles; while it
-   * carries the body it should not move, so its travel is slide.
+   * Every frame of the action: how far the body went, and how far the part
+   * of a sole that bore it travelled over the ground meanwhile.
    */
   tick(M, A) {
     const s = ST.s;
@@ -116,17 +115,20 @@ const ST = {
     s.frames++;
     if (!hm) return;
     const T = A.THREE, b = hm.rig.bones, sc = hm.root.scale.y || 1;
-    if (!s.feet) { s.feet = [new T.Vector3(), new T.Vector3()]; s.v = [new T.Vector3(), new T.Vector3()]; }
-    // the support foot is the lower one; while the same foot stays the lower, its travel is slide
-    let low = 0, lowY = 1e9;
-    for (let i = 0; i < 2; i++) {
-      b[i === 0 ? 13 : 16].getWorldPosition(s.v[i]);
+    if (!s.feet) { s.feet = [0, 1, 2, 3].map(() => new T.Vector3()); s.v = [0, 1, 2, 3].map(() => new T.Vector3()); }
+    // Four points of the soles: each foot's heel and the ball of it. The one
+    // that bears the body is the lowest, if it is on the ground at all; while
+    // the same one bears it, it should not move (a foot rolls from the heel to
+    // the ball, so the ankle may), and what it travels is slide.
+    let low = -1, lowY = 1e9;
+    for (let i = 0; i < 4; i++) {
+      b[i < 2 ? 13 : 16].localToWorld(s.v[i].set(0, -0.07, i % 2 ? 0.15 : -0.06));
       if (s.v[i].y < lowY) { lowY = s.v[i].y; low = i; }
     }
-    const up = (lowY - hm.root.position.y) / sc;
-    if (low === s.low && up < 0.14) { s.slide += Math.hypot(s.v[low].x - s.feet[low].x, s.v[low].z - s.feet[low].z); s.planted++; }
+    if ((lowY - hm.root.position.y) / sc > 0.04) low = -1;
+    if (low >= 0 && low === s.low) { s.slide += Math.hypot(s.v[low].x - s.feet[low].x, s.v[low].z - s.feet[low].z); s.planted++; }
     s.low = low;
-    s.feet[0].copy(s.v[0]); s.feet[1].copy(s.v[1]);
+    for (let i = 0; i < 4; i++) s.feet[i].copy(s.v[i]);
   },
   /** the numbers for the strip's log line */
   report() {
@@ -136,7 +138,7 @@ const ST = {
     const out = ['travel ' + s.dist.toFixed(2) + ' m at ' + v.toFixed(2) + ' m/s'];
     if (s.planted > 4) {
       const fv = (s.slide / s.planted) * 60;
-      out.push('the supporting foot slides ' + fv.toFixed(2) + ' m/s (' + (v > 0.2 ? Math.round((fv / v) * 100) + '% of body speed' : 'standing') + ')');
+      out.push('the sole on the ground slides ' + fv.toFixed(2) + ' m/s (' + (v > 0.2 ? Math.round((fv / v) * 100) + '% of body speed' : 'standing') + ')');
     }
     return out.join('; ');
   },
@@ -258,9 +260,9 @@ const LOOK_STRIPS = (() => {
     S('turn', 'Run, then a hard turn to the left', { n: 12, step: 4, lead: 50, tag: v,
       setup: range({ side: 'quarter', span: 3.6, mid: 1.0 }), async act(M, A) { A.stick({ x: 0, y: 1 }); await M.frames(62); A.stick({ x: -1, y: 0 }); await M.secs(2); } }),
     S('jump', 'Jump from a run, and the landing', { n: 12, step: 5, lead: 40, tag: (A) => (pl(A).grounded ? 'ground' : 'air'),
-      setup: range({ span: 4.4, mid: 1.6 }), async act(M, A) { A.stick({ x: 0, y: 1 }); await M.frames(43); A.hold('jump', true); await M.frames(30); A.hold('jump', false); await M.secs(2); } }),
+      setup: range({ span: 4.4, mid: 1.6, fov: 32 }), async act(M, A) { A.stick({ x: 0, y: 1 }); await M.frames(43); A.hold('jump', true); await M.frames(30); A.hold('jump', false); await M.secs(2); } }),
     S('jump-stand', 'Standing jump and the landing', { n: 12, step: 5, tag: (A) => (pl(A).grounded ? 'ground' : 'air'),
-      setup: range({ span: 4.4, mid: 1.6 }), async act(M, A) { await M.frames(3); A.hold('jump', true); await M.frames(30); A.hold('jump', false); await M.secs(2); } }),
+      setup: range({ span: 4.4, mid: 1.6, fov: 32 }), async act(M, A) { await M.frames(3); A.hold('jump', true); await M.frames(30); A.hold('jump', false); await M.secs(2); } }),
     S('roll', 'Dodge roll from a run', { n: 12, step: 4, lead: 44, tag: (A) => pl(A).mode,
       setup: range({ span: 3.0, mid: 0.9 }), async act(M, A) { A.stick({ x: 0, y: 1 }); await M.frames(46); A.tap('dodge'); await M.secs(2); } }),
     // ------------------------------------------------------------ the blade
