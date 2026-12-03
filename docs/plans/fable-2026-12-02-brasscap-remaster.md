@@ -201,9 +201,14 @@ To do:
    lead's, as time allows.
 3. The play loop (added 2026-12-02 on Jake's word): record the first
    two minutes of real play, read the sheets, fix what a player
-   meets. `docs/look/play/README.md` keeps the list: 20 found, 13
-   fixed, the rest with the logic and motion lanes.
-4. Critic round 2 on the goldens, when a Fable slot frees.
+   meets. `docs/look/play/README.md` keeps the list: 29 found over
+   four rounds (the last plays on to minute six), 24 fixed. Open: two
+   small collider rows (logic lane), coat tails part fixed, speech
+   bubbles under the phone's button column.
+4. Critic round 2 on the goldens: running. Before it, the lead laid
+   every golden beside its target and fixed what measured wrong (sky,
+   shade, haze, upper mesa beds, rock joints, silver, storm dust,
+   roofs, sun disc).
 5. Targets and a critic for HUD, combat and clips; then the HUD,
    title and loading look, effects, and motion (motion lane running).
 6. Finish round 1: done but for the rails.
@@ -224,14 +229,15 @@ To do:
 
 | Lane | Model | Doing |
 |---|---|---|
-| Lead | Fable | Renderer, light, the play loop's look bugs |
+| Lead | Fable | Renderer, light, the target loop on the goldens |
+| Critic round 2 | Fable | Blind read of the goldens against targets |
 | Guards and masonry | Fable | Bodies for the guards, hand rails |
-| Motion | Fable | Strips of every move, group G fixes |
-| First-play logic | Opus | The play loop's logic bugs |
+| First-play logic | Opus | Two collider rows, a fresh recording |
 | Phone fit | Opus | Where the triangles go, then the trim |
 
 Finished: plants (`docs/look/country/`), dungeons
 (`round-1/borrows.md`), people (`docs/look/people/`), critic round 1,
 props and timber (`docs/look/props/`), sibling study
 (`docs/look/siblings/`), world design (`round-1/world.md`), round 1
-close-out (`docs/ROUND-1.md`).
+close-out (`docs/ROUND-1.md`), motion (`docs/look/motion/`: feet stay
+planted, sole slide at a walk down from 84% to 3% of body speed).
