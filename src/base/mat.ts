@@ -7,7 +7,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
-  normalize, positionGeometry, positionLocal, reflect, positionViewDirection, positionWorld, pow, select, sin, smoothstep, step, texture, uniform,
+  normalize, positionGeometry, positionLocal, reflect, positionViewDirection, positionWorld, pow, select, sin, smoothstep, sqrt, step, texture, uniform,
   uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, Discard, mrt, normalFlat,
 } from 'three/tsl';
 import { hand } from '../render/lit';
@@ -16,6 +16,7 @@ import { strataTexture } from '../world/terrain';
 import { N, air, dial, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
 import { skyVis } from './light';
+import { lodeRock } from './lode';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
 const windPos = (amount: any) =>
@@ -158,8 +159,14 @@ export function litNode(opts: any = {}): THREE.Material {
     const ndl = dot(normalWorld, air.sunDir);
     const round = clamp(ndl.add(u.uWrap).div(u.uWrap.add(1)), 0, 1).sub(max(ndl, 0));
     const open = max(skyVis, 0.15);
-    const fill = air.skyCol.mul(0.55).add(air.groundCol.mul(0.6)).mul(u.uWrap).mul(2.6);
-    glow = glow.add(base.mul(air.sunCol.mul(round).mul(0.35).mul(smoothstep(0.5, 0.9, skyVis)).add(fill.mul(open))));
+    // (The fill is half grey, and a dark leaf takes more of it than its colour alone would: under a
+    // violet sky and off red ground a dark green had nothing to answer with, and the shaded side of
+    // a saguaro was black, 44,29,31 in full daylight. And less of it over all: at 2.6 a pale tuft
+    // in a cast shadow stood half again brighter than the ground it grew from.)
+    const fill0 = air.skyCol.mul(0.55).add(air.groundCol.mul(0.6));
+    const fill = mix(fill0, vec3(dot(fill0, vec3(0.2126, 0.7152, 0.0722))), 0.5).mul(u.uWrap).mul(dial('leaffill', 1.7));
+    const lift = mix(base, sqrt(base), 0.5);
+    glow = glow.add(base.mul(air.sunCol.mul(round).mul(0.35).mul(smoothstep(0.5, 0.9, skyVis))).add(lift.mul(fill).mul(open)));
   }
   if (opts.hand) {
     // held at the eye: lit as the head is lit, never by its own tiny shadow, with a soft key over the shoulder
@@ -214,6 +221,7 @@ export function terrainNode(): THREE.Material {
   const D = (p: any) => texture(detail, p);
   const silverV = float(0).toVar('silver');
   const glossV = float(0).toVar('gloss');
+  const lodeV = vec3(0).toVar('lode');
   m.colorNode = Fn(() => {
     const wp = positionWorld;
     const n = normalWorldGeometry; // the true facet, not the tilted block normal below
@@ -378,17 +386,12 @@ export function terrainNode(): THREE.Material {
         alb.assign(mix(mrock, srgb(84, 68, 66).mul(nGrain.mul(0.35).add(0.75)), flatness));
       })
       .ElseIf(vMat.greaterThan(3.5).and(vMat.lessThan(4.5)), () => {
-        // Silver runs in a few long seams with a pocket here and there, in the parts of the rock that
-        // bear it, and the rest is plain dark stone. Drawn as every contour of a fine noise it was a
-        // white net over the whole cave that out-shouted the crystals.
-        // (on a floor the seams wander in plan; read by the wall's coordinates they ran ruler-straight)
-        const v1 = N(mix(cliffUv.div(37).add(wp.zx.div(64)), wp.xz.div(27).add(0.3), step(0.6, n.y))).g;
-        const v2 = N(wp.xz.div(9).add(wp.y.div(6))).r;
-        const bears = smoothstep(0.46, 0.66, N(wp.xz.div(53).add(wp.y.div(31)).add(0.4)).r);
-        const seam = fall(0.005, 0.022, abs(v1.sub(0.5)));
-        silverV.assign(max(seam, smoothstep(0.8, 0.88, v2).mul(0.6)).mul(bears).mul(nFine.mul(0.5).add(0.75)));
-        alb.assign(mix(srgb(44, 40, 56).mul(nGrain.mul(0.3).add(0.8)), srgb(184, 194, 220), silverV));
-        glossV.assign(silverV.mul(0.75).add(0.2));
+        // the Mother Lode's rock, slabs and veins and the light the veins throw on it: lode.ts
+        const lode = lodeRock({ wp, n, along, flatness, nFine, nGrain, D });
+        silverV.assign(lode.silver);
+        alb.assign(lode.alb);
+        glossV.assign(lode.gloss);
+        lodeV.assign(lode.glow);
       });
     // (after the authored materials, so a mine floor has its rubble too; no wind underground)
     // Stones and grit on the flats, fewer where wheels and boots pass. Three sizes: cobbles a hand
@@ -498,7 +501,7 @@ export function terrainNode(): THREE.Material {
   // the low sun's glancing reflection burned the whole ground toward it out to white.
   m.specularIntensityNode = mix(float(0.03), float(1), glossV);
   m.metalnessNode = silverV.mul(0.6);
-  m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05);
+  m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05).add(lodeV);
   m.aoNode = vAo;
   // The occlusion pass reads the true facet, not the tilted block above: fed the tilt, it found a
   // crease at the edge of every block and smeared soot over each cliff.
