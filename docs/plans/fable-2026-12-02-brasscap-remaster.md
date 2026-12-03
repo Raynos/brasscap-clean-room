@@ -126,8 +126,7 @@ is in `docs/LOOK.md`: 12 done, 42 part, 11 not started, 3 running,
 | K The image | Tone, bloom, anti-aliasing in; grain to fix |
 | L Budget | Far blocks merged; triangles over the ceiling |
 
-Still to delete: the old renderer (`src/render`, the hooks, `?old`),
-once the plants lane has its before and after shots.
+The old renderer (`src/render` GLSL and post, `?old`) is deleted.
 
 ## 4. The remaster skill (`.claude/skills/remaster-room`)
 

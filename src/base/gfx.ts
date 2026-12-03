@@ -28,9 +28,9 @@ import { terrainBase } from '../world/terrain';
 import { air, dial, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './air';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
-import { litNode, surface, terrainNode } from './mat';
+import { litNode, surface } from './mat';
 import { poolTier } from './pools';
-import { REPLACED, frame, fxLight, installPorts, particleTwin, unported } from './ports';
+import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
 const q = new URLSearchParams(location.search);
 
@@ -270,7 +270,7 @@ export class BaseGfx {
   /**
    * Things the game adds to the scene know nothing of the base. Every so often:
    * whatever is on a shadow layer casts, everything receives, the effects'
-   * point cloud gets its quads, and the two meshes the base replaces are swapped.
+   * point cloud gets its quads.
    */
   private adopt(): void {
     const twins: [THREE.Object3D, THREE.Points][] = [];
@@ -279,15 +279,9 @@ export class BaseGfx {
       const mat = o.material;
       o.castShadow = (o.layers.mask & 6) !== 0 && !(mat && mat.transparent);
       o.receiveShadow = true;
-      if (!mat || !mat.isShaderMaterial || o.userData.based) return;
+      if (!o.isPoints || !mat || !mat.isShaderMaterial || o.userData.based) return;
       o.userData.based = true;
-      if (o.isPoints) return void twins.push([o.parent, o]);
-      const src = mat.fragmentShader ?? '';
-      const hit = REPLACED.find(([k]) => src.includes(k));
-      if (!hit) return;
-      const m = hit[1]();
-      if (m) o.material = m;
-      else o.visible = false;
+      twins.push([o.parent, o]);
     });
     for (const [parent, pts] of twins) {
       parent.add(particleTwin(pts));
@@ -436,7 +430,6 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   // the phone lights its fixed lamps from the baked map and keeps real lights for what moves or dies
   poolTier.on = q.has('pools') ? q.get('pools') !== '0' : pickTier().name === 'phone';
   litBase.make = litNode;
-  terrainBase.make = terrainNode;
   // the phone draws far blocks of rock coarser (?farlod=a,b: the error allowed past 75 and 150 m; 0 for none)
   const farlod = (q.get('farlod') ?? '0.15,0.3').split(',').map(Number);
   terrainBase.far = pickTier().name === 'phone' && farlod[0]! > 0 ? { 75: farlod[0]!, 150: farlod[1] ?? farlod[0]! } : null;

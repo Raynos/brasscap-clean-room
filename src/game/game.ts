@@ -134,7 +134,7 @@ export class Game {
     });
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
-    g.gfx.scene.add(createFarGround(-APRON, ZONE + APRON));
+    g.gfx.scene.add(await createFarGround(-APRON, ZONE + APRON));
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();
