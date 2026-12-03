@@ -38,6 +38,7 @@ import {
 import { NpcActors, type NpcActor } from './npcs';
 import { TownLife } from './townlife';
 import { Chat } from './chat';
+import { Daily } from './daily';
 import { RpgProps } from './props';
 import { Tags, type Tag } from './tags';
 import { Tracker } from './tracker';
@@ -67,6 +68,8 @@ export class Rpg implements System {
   readonly town: TownLife;
   /** Talk near the drifter, answers to their quick replies, and the loot and money ledger. */
   readonly chat: Chat;
+  /** Today's posters and the dungeons' daily rules. */
+  readonly daily: Daily;
   readonly props: RpgProps;
   readonly regions: RegionMap;
   /** Real-time tick: runs every frame, also while paused. */
@@ -143,6 +146,7 @@ export class Rpg implements System {
     this.npcs.placeAll((id) => this.quests.stateOf(id));
     this.town = new TownLife(g, this.tags);
     this.chat = new Chat(g, () => this.npcs.list, this.town);
+    this.daily = new Daily(g);
     // waypoints to a person point at where they stand, not at their place's POI
     this.quests.npcAt = (id) => this.npcs.get(id)?.pos;
     for (const a of this.npcs.list) {
@@ -377,7 +381,7 @@ export class Rpg implements System {
 
   private readBoard(): void {
     if (this.panels.isOpen) return;
-    this.panels.openDialogue(boardConversation(this.quests, this.game.state.level), () => this.refresh());
+    this.panels.openDialogue(this.daily.atBoard(boardConversation(this.quests, this.game.state.level)), () => this.refresh());
   }
 
   private openMapAt(poiId: string): void {

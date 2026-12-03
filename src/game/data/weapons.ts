@@ -7,7 +7,7 @@
 // free. Dynamite throws spend `dynamite_stick` items from the saddlebags.
 
 import type { Rarity, WeaponClass, WeaponDef, WeaponSlot } from '../defs';
-import { equipWorth, RARITY_DMG, RARITY_RANK } from './rarity';
+import { DEAR, equipWorth, RARITY_DMG, RARITY_RANK } from './rarity';
 import { CLASS_SKILLS } from './skills';
 
 type Template = Omit<WeaponDef, 'id' | 'name' | 'desc' | 'cls' | 'rarity' | 'reqLevel' | 'price' | 'skills' | 'slot'> & {
@@ -288,6 +288,10 @@ export const WEAPONS: WeaponDef[] = [
     { reload: 1.4 }),
   w('revolvers', 'rev_engraved', 'Silver-Engraved Pair', 'epic', 16,
     'Scrollwork to the muzzle and a trigger like a held breath. Made for a governor; carried by better men.'),
+  // sold dear in Brasscap: a late drifter's money has somewhere to go
+  w('revolvers', 'rev_cattle_baron', "Cattle Baron's Pair", 'epic', 19,
+    'Gold inlay, stag grips, and a gunsmith who would not take less. Fitch keeps them under glass.',
+    { price: Math.round(equipWorth(19, 'epic', TEMPLATES.revolvers.priceMult) * DEAR) }),
   w('revolvers', 'rev_ash_and_ember', 'Ash and Ember', 'legendary', 20,
     'Gentleman Ash never drew second. Ivory grips, blued steel, and not one notch. He never kept count.',
     { rpm: 170, critChance: 0.16 }),
@@ -303,6 +307,9 @@ export const WEAPONS: WeaponDef[] = [
   w('lever', 'lever_express', 'Express Repeater', 'epic', 15,
     'A long barrel and a heavy load. Kicks like the rifle it wants to be.',
     { falloff: [60, 170], recoil: 2.6 }),
+  w('lever', 'lever_centennial', 'Centennial Repeater', 'epic', 18,
+    'Made for the Exposition and never shown. Fitch had it off a man who needed the money more than the rifle.',
+    { falloff: [60, 170], recoil: 2.6, price: Math.round(equipWorth(18, 'epic', TEMPLATES.lever.priceMult) * DEAR) }),
   w('lever', 'lever_queensbane', 'Queensbane', 'legendary', 20,
     'Brass receiver, silver bore, and a measure of the Mother Lode in every round. Made for one job.',
     { pierce: 1, falloff: [60, 180] }),

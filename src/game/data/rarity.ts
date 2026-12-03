@@ -31,6 +31,9 @@ export const RARITY_STAT: Record<Rarity, number> = { common: 1, fine: 1.1, rare:
 
 export const RARITY_PRICE: Record<Rarity, number> = { common: 1, fine: 1.7, rare: 2.8, epic: 4.5, legendary: 7 };
 
+/** Shop markup on the dear late pieces sold in Brasscap (the last money a drifter makes goes here). */
+export const DEAR = 2;
+
 /** What a weapon or piece of gear of this level and tier is worth in dollars. */
 export function equipWorth(level: number, rarity: Rarity, mult = 1): number {
   const raw = 12 + 9 * Math.pow(Math.max(1, level), 1.5) * RARITY_PRICE[rarity] * mult;

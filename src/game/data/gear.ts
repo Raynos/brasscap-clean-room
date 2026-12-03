@@ -5,7 +5,7 @@
 
 import type { GearDef, GearSlot, Rarity } from '../defs';
 import { armorK, playerBaseHp } from '../rules/leveling';
-import { equipWorth, RARITY_STAT } from './rarity';
+import { DEAR, equipWorth, RARITY_STAT } from './rarity';
 
 const ARMOR_W: Record<GearSlot, number> = { hat: 0.11, coat: 0.22, boots: 0.12, charm: 0 };
 const PRICE_W: Record<GearSlot, number> = { hat: 0.8, coat: 1, boots: 0.8, charm: 1.1 };
@@ -22,6 +22,9 @@ interface Extra {
   reloadSpeed?: number;
   price?: number;
 }
+
+/** A dear epic's price: its worth with the shop's markup. */
+const dear = (level: number, slot: GearSlot) => Math.round(equipWorth(level, 'epic', PRICE_W[slot]) * DEAR);
 
 function g(
   id: string,
@@ -77,6 +80,9 @@ export const GEAR: GearDef[] = [
   g('hat_silverbelly', "Marshal's Silverbelly", 'hat', 'hat_stetson', 'epic', 16,
     'Pale felt, silver band. A lawman wore it into the Hollow and it came out alone.',
     { crit: 0.04, hpW: 0.04 }),
+  g('hat_cattle_baron', "Cattle Baron's Stetson", 'hat', 'hat_stetson', 'epic', 18,
+    'Beaver felt, a band of hammered gold, and a price that keeps the riff-raff in bowlers.',
+    { crit: 0.04, hpW: 0.05, price: dear(18, 'hat') }),
   g('hat_ash_flatbrim', "Gentleman's Flat-Brim", 'hat', 'hat_gambler', 'legendary', 20,
     "Gentleman Ash's black hat. Not a speck of dust on it, even now.",
     { crit: 0.06, power: 0.04 }),
@@ -130,6 +136,9 @@ export const GEAR: GearDef[] = [
   g('boots_hobnail', 'Hobnailed Mine Boots', 'boots', 'boots_plain', 'fine', 14,
     'Iron studs that bite into wet rock. Heavy, and worth it in the galleries.',
     { armorW: 0.15, maxStamina: 15 }),
+  g('boots_cattle_baron', "Cattle Baron's Boots", 'boots', 'boots_spurs', 'epic', 19,
+    'Calfskin to the knee and silver rowels. They have never stood in anything a cow left.',
+    { moveSpeed: 0.05, hpW: 0.04, price: dear(19, 'boots') }),
   g('boots_gallows', 'Gallowsdancer Boots', 'boots', 'boots_spurs', 'epic', 17,
     'Taken from under the Perdition gallows. Whoever wore them danced a long while.',
     { moveSpeed: 0.06, crit: 0.02 }),
@@ -156,6 +165,9 @@ export const GEAR: GearDef[] = [
   g('charm_canary_feather', 'Canary Feather', 'charm', 'charm', 'fine', 13,
     'Pim gave it to you. The bird lived. That is the point.',
     { maxStamina: 20 }),
+  g('charm_golden_spike', 'The Golden Spike', 'charm', 'charm', 'epic', 20,
+    'A sliver off the last spike, set in a fob. The railroad would like it back.',
+    { power: 0.05, crit: 0.03, price: dear(20, 'charm') }),
   g('charm_watch_fob', 'Silver Watch Fob', 'charm', 'charm', 'rare', 15,
     'A nugget on a chain and a dead man\'s watch that keeps perfect time.',
     { reloadSpeed: 0.1, crit: 0.02 }),

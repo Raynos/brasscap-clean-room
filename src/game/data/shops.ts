@@ -25,6 +25,9 @@ export const SHOPS: ShopDef[] = [
       s('buffalo_creedmoor', 12),
       s('coach_train_guard', 14),
       s('oil_hawkeye', 6),
+      // dear: the last money a drifter makes has somewhere to go
+      s('lever_centennial', 18),
+      s('rev_cattle_baron', 19),
     ],
   },
   {
@@ -159,6 +162,9 @@ export const SHOPS: ShopDef[] = [
       s('maul_trestle', 16),
       s('tonic_great', 16),
       s('dyn_giant_powder', 17),
+      s('hat_cattle_baron', 18),
+      s('boots_cattle_baron', 19),
+      s('charm_golden_spike', 20),
     ],
   },
 ];
