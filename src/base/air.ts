@@ -5,7 +5,7 @@
 // keeps writing to `atmo` there and `syncAir` carries them over each frame.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, clamp, dot, exp, float, floor, fract, length, max, mix, normalWorldGeometry, normalize, pow, select, sin, smoothstep,
+  Fn, abs, atan, clamp, dot, exp, float, floor, fract, length, max, min, mix, normalWorldGeometry, normalize, pow, select, sin, smoothstep, sqrt,
   step, texture, uniform, vec2, vec3, vec4, cameraPosition, packNormalToRGB, positionWorld,
 } from 'three/tsl';
 import { atmo } from '../render/atmosphere';
@@ -214,6 +214,55 @@ export const skyBackground = Fn(() => {
   const hi = C(deck(0.22, 0.11, 0.24, 0.6, 0.4)).g.mul(0.55).add(C(deck(0.22, 0.3, 0.66, 0.8, 0.7)).g.mul(0.45));
   const hiA = smoothstep(0.6, 0.88, hi).mul(smoothstep(0.03, 0.25, d.y)).mul(0.32);
   col.assign(mix(col, mix(vec3(0.8, 0.34, 0.5), vec3(1.7, 0.75, 0.36), pow(az, 2)), hiA));
+  // Evening cumulus in three ranks toward the horizon. Each cloud is a heap of round lobes standing
+  // on one level base: a lobe's crown takes the low sun as cream and gold, its underside and the
+  // base stay mauve. The paintings' skies are built of these; with only the torn puffs overhead
+  // ours was a flat pink with a few slanted wisps. (Laid by compass bearing in a whole number of
+  // cells round the sky, so no seam. Drawn first as a height line over the base they were mountain
+  // ranges, whatever the noise: a cloud's outline is circles, and a height line has none.)
+  const brg = atan(d.z, d.x).mul(1 / (2 * Math.PI));
+  const C0 = (p: any) => texture(cloudTex, p, float(0));
+  const lobeRnd = (x: any, o: number) => fract(sin(x.mul(12.9898).add(o)).mul(43758.5453));
+  const heapTh = dial('heap', 0.46);
+  for (let k = 0; k < 3; k++) {
+    const N = [120, 80, 48][k];
+    const w = (2 * Math.PI) / N;
+    const y0 = [0.05, 0.105, 0.2][k];
+    const u = brg.mul(N).add(t.mul(N * 0.02 * (1 + k * 0.5))).add(k * 13.7);
+    const c0 = floor(u);
+    const best = float(-1).toVar();
+    const crown = float(0).toVar();
+    for (let jj = -1; jj <= 1; jj++) {
+      const cell = c0.add(jj);
+      const cw = cell.sub(floor(cell.div(N)).mul(N));
+      const m = smoothstep(heapTh, heapTh + 0.16, C0(vec2(cw.add(0.5).div(N), 0.13 + k * 0.31)).r);
+      const r = m.mul(lobeRnd(cw, k * 7.1 + 1.3).mul(0.75).add(0.45)).mul(w);
+      const cx = cell.add(0.5).add(lobeRnd(cw, k * 3.7 + 5.1).sub(0.5).mul(0.5));
+      for (let l = 0; l < 2; l++) {
+        // (the second lobe is smaller and rides the first one's shoulder)
+        const rr = l ? r.mul(0.62) : r;
+        const lx = l ? cx.add(lobeRnd(cw, k * 5.3 + 9.7).sub(0.5).mul(0.8)) : cx;
+        const ly = l ? r.mul(0.95).add(y0) : r.mul(0.3).add(y0);
+        const dx = u.sub(lx).mul(w);
+        const dy = d.y.sub(ly);
+        const sj = float(1).sub(length(vec2(dx, dy)).div(max(rr, 1e-4)));
+        crown.assign(select(sj.greaterThan(best), dy.div(max(rr, 1e-4)), crown));
+        best.assign(max(best, sj));
+      }
+    }
+    // (a little noise on the edge, so a heap is lumpy and not a row of clean circles; and no bright
+    // line round each lobe: outlined, they were soap bubbles)
+    const lump = C0(vec2(brg.mul(24).add(t.mul(0.5)), d.y.mul(4).add(k * 0.37))).r.sub(0.5).mul(0.6)
+      .add(C0(vec2(brg.mul(72).add(t.mul(0.9)), d.y.mul(12).add(k * 0.61))).r.sub(0.5).mul(0.3));
+    const inside = smoothstep(0, 0.1, best.add(lump.mul(smoothstep(-0.45, 0.05, best)))).mul(smoothstep(0, 0.004 + k * 0.002, d.y.sub(y0)));
+    const lightK = clamp(crown.mul(0.2).add(clamp(d.y.sub(y0).div(w * 1.3), 0, 1).mul(0.8)).add(lump.mul(0.7)).sub(0.05), 0, 1);
+    const warm = pow(az, 1.2);
+    const under = mix(vec3(0.4, 0.24, 0.47), vec3(0.78, 0.36, 0.4), warm);
+    const mid = mix(vec3(0.98, 0.47, 0.46), vec3(1.3, 0.6, 0.4), warm);
+    const top = mix(vec3(1.5, 0.86, 0.6), vec3(1.9, 1.05, 0.5), warm);
+    const heap = mix(mix(under, mid, smoothstep(0, 0.5, lightK)), top, smoothstep(0.45, 1, lightK));
+    col.assign(mix(col, mix(heap, stormCol(az.mul(az), d), air.dust.mul(0.85)), inside.mul(0.95).mul(float(1).sub(disc.mul(0.6)))));
+  }
   const clA = cover.mul(smoothstep(0.008, 0.1, d.y)).mul(0.96);
   // (in a storm a cloud is a paler or darker patch of the same dust)
   const clS = mix(cl, stormCol(az.mul(az), d).mul(light.mul(0.3).add(0.85)), air.dust.mul(0.85));
