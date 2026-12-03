@@ -1041,7 +1041,7 @@ export class Panels {
         return;
       }
       case 'quit':
-        this.confirm('Save & quit to title?', 'Your progress is saved at the last hitching post you passed.', 'Quit', () => {
+        this.confirm('Save & quit to title?', 'Your progress is saved where you stand.', 'Quit', () => {
           if (this.deps.quit) this.deps.quit();
           else location.reload();
         }, true);

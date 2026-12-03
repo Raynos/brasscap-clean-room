@@ -17,7 +17,8 @@ import { Panels } from '../../ui/panels';
 import { POIS, type Poi } from '../../world/pois';
 import type { Game, System } from '../game';
 import { QuestLog } from '../quests/questlog';
-import { Autosave, defaultStorage } from '../rules/save';
+import { Autosave, defaultStorage, deleteSave } from '../rules/save';
+import { quitToTitle } from '../front';
 import {
   boardConversation,
   boardMarker,
@@ -110,6 +111,7 @@ export class Rpg implements System {
       travel: (id) => this.travel(id),
       play: (name) => bus.emit('sfx', { name }),
       onVolume: (m, mu, s) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s),
+      quit: () => quitToTitle(g),
     });
 
     // ---- people
@@ -150,7 +152,7 @@ export class Rpg implements System {
     this.props = new RpgProps(g, this.interact, this.quests, (poiId) => this.openMapAt(poiId));
 
     // ---- HUD
-    this.tracker = new Tracker(g.hud.tracker, this.quests, () => (g.hud.layoutKind === 'desktop' ? 3 : 2));
+    this.tracker = new Tracker(g.hud.tracker, this.quests, () => (g.hud.layoutKind === 'desktop' ? 3 : 2), () => st.level);
     this.fadeEl = document.createElement('div');
     this.fadeEl.className = 'rpg-fade';
     g.hud.root.append(this.fadeEl);
@@ -178,7 +180,9 @@ export class Rpg implements System {
             return s.hp > 0 ? s : { ...s, hp: 1 };
           },
         });
-    const save = () => this.autosave?.request();
+    const save = () => {
+      if (!this.forgotten) this.autosave?.request();
+    };
     // every milestone asks for a save; Autosave debounces them into one write
     const evs: (keyof GameEvents)[] = [
       'quest:accepted', 'quest:objective', 'quest:completed', 'bounty:claimed', 'player:levelup',
@@ -189,7 +193,9 @@ export class Rpg implements System {
     bus.on('enemy:killed', (e) => {
       if (e.boss || e.elite) save();
     });
-    const flush = () => this.autosave?.flush(true);
+    const flush = () => {
+      if (!this.forgotten) this.autosave?.flush(true);
+    };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flush();
     });
@@ -198,6 +204,19 @@ export class Rpg implements System {
     this.ui = { update: (dt) => this.uiUpdate(dt) };
     this.refresh();
   }
+
+  /** Write the save now (Save & Quit). */
+  saveNow(): void {
+    this.autosave?.flush(true);
+  }
+
+  /** Wipe the save and stop writing it (New game, just before the page reloads). */
+  forgetSave(): void {
+    this.autosave?.dispose();
+    this.forgotten = true;
+    deleteSave(defaultStorage());
+  }
+  private forgotten = false;
 
   // ================================================================== world tick
 
