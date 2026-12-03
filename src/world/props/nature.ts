@@ -539,7 +539,7 @@ export function saguaro(m: MeshBuilder, rng: Rng, h: number, arms = -1): void {
     [shade(D, 0.7), D, C, mixCol(C, L, 0.5), L],
     { star: 0.76, dark: 0.66, dome: 0.3, gloss: 0.05 },
   );
-  const n = arms >= 0 ? arms : h < 3.4 ? 0 : h < 4.8 ? rng.int(0, 2) : h < 6.4 ? rng.int(1, 3) : rng.int(2, 4);
+  const n = arms >= 0 ? arms : h < 3.4 ? 0 : h < 4.8 ? rng.int(1, 2) : h < 6.4 ? rng.int(1, 3) : rng.int(2, 4);
   let ang = rng.range(0, Math.PI * 2);
   for (let i = 0; i < n; i++) {
     ang += rng.range(1.5, 2.9);
