@@ -433,15 +433,17 @@ export class Combat implements System {
     } else if (!this.swinging) pl.anim.aim = 0;
     this.vm.update(dt, { on: gunOut && !busy, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect });
     if (gunOut) {
-      // light the hands as the head is lit
+      // light the hands as the head is lit (the render base's body has no sun uniform: the hands keep their light)
       const cg = g.gfx.camera;
-      const sunDir = pl.human.material.uniforms.uSunDir!.value as THREE.Vector3;
-      const lit = g.physics.raycast(_a.copy(cg.position).addScaledVector(sunDir, 0.6), sunDir, 160) ? 0 : 1;
-      hand.sun.value += (lit - hand.sun.value) * Math.min(1, dt * 8);
+      const sunDir = pl.human.material.uniforms.uSunDir?.value as THREE.Vector3 | undefined;
+      if (sunDir) {
+        const lit = g.physics.raycast(_a.copy(cg.position).addScaledVector(sunDir, 0.6), sunDir, 160) ? 0 : 1;
+        hand.sun.value += (lit - hand.sun.value) * Math.min(1, dt * 8);
+      }
       hand.key.value.set(-0.45, 0.7, 0.55).applyQuaternion(cg.quaternion).normalize();
     }
-    const flash = pl.human.material.uniforms.uFlash!;
-    flash.value = Math.max(0, flash.value - dt * 5);
+    const flash = pl.human.material.uniforms.uFlash;
+    if (flash) flash.value = Math.max(0, flash.value - dt * 5);
 
     // ---- blade trail
     if (this.held && !this.held.ranged) {
