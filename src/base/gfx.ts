@@ -231,6 +231,11 @@ export class BaseGfx {
       const byLight = col.mul(lc.mul(lc.mul(-2).add(3)));
       const dark = float(1).sub(smoothstep(0.16, 0.42, lc));
       col.assign(mix(col, mix(byChannel, byLight, dark), dial('contrast', 0.5)));
+      // The top of the range is used: the brightest tenth of the picture (the sun's edge on a cloud,
+      // a lit window, a rim of rock) is carried on up to white. The curve above tops out near 0.9,
+      // and with nothing brighter than that no frame had a brightest point.
+      const hi = max(dot(col, vec3(0.2126, 0.7152, 0.0722)).sub(0.66), 0);
+      col.mulAssign(hi.mul(dial('peak', 1)).add(1));
       // hurt and death
       const l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col.assign(mix(col, vec3(l2).mul(vec3(1, 0.9, 0.86)), u.desat));

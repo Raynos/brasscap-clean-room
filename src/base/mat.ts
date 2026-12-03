@@ -245,8 +245,10 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(vec3(0.86, 0.65, 0.78));
     const pale = dot(rock, vec3(0.3, 0.5, 0.2));
     const paleK = smoothstep(0.2, 0.44, pale);
-    rock.mulAssign(mix(vec3(0.5, 0.86, 1.36), vec3(0.74, 0.66, 0.6), paleK));
-    rock.mulAssign(float(1).sub(paleK.mul(0.44)));
+    // (and deeper still in the sun: at 0.74,0.66,0.6 less 0.44 a chasm wall of broad beds stood
+    // cream, 206,108,67 where its painting has 157,66,60)
+    rock.mulAssign(mix(vec3(0.5, 0.86, 1.36), vec3(0.74, 0.62, 0.54), paleK));
+    rock.mulAssign(float(1).sub(paleK.mul(dial('palebed', 0.54))));
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.42)));
     rock.mulAssign(nFine.mul(0.28).add(0.86));
     // the face is built of blocks: tall jointed columns, and within them ledgy courses, each block its
@@ -289,7 +291,7 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28).mul(varnished)));
     // flats: sand by country
     const sand = mix(srgb(140, 104, 96), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
-    sand.assign(mix(sand, srgb(203, 140, 92), smoothstep(170, 235, wp.y)));
+    sand.assign(mix(sand, srgb(192, 126, 88), smoothstep(170, 235, wp.y)));
     sand.assign(mix(sand, srgb(172, 131, 102), smoothstep(290, 350, wp.y)));
     // (every layer of the ground's tone fades out before it is finer than the screen can draw)
     const gd = length(wp.sub(cameraPosition));
@@ -328,7 +330,7 @@ export function terrainNode(): THREE.Material {
     const road = rd.r.mul(step(abs(wp.y.sub(rd.g.mul(512))), 8)).mul(flatness).mul(inZone);
     const scuff = N(wp.xz.div(1.9)).g;
     // a road is the same earth, packed and a little paler, with a soft ragged edge
-    const dirt = srgb(194, 148, 114).mul(scuff.mul(0.34).add(0.8));
+    const dirt = srgb(190, 142, 110).mul(scuff.mul(0.34).add(0.8));
     const w = smoothstep(0.08, 0.8, road.add(nMid.sub(0.5).mul(0.5)).add(nGrain.sub(0.5).mul(0.2))).mul(step(0.01, road));
     alb.assign(mix(alb, dirt, w.mul(0.72)));
     const off = rd.b.sub(0.5).mul(12).add(N(wp.xz.div(29)).r.sub(0.5).mul(0.5));
