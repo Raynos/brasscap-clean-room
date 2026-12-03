@@ -477,9 +477,15 @@ export class Dresser {
           }
           bands.push({ far, end: m.idx.length, box });
         }
+      // the bounds of the rest, the sphere as three makes a geometry's (the box's centre, out to the
+      // furthest point): a looser one would draw the cell where it was culled without the bands
       const box = new THREE.Box3();
-      for (let i = 0; i < base; i++) box.expandByPoint(_h.set(m.pos[m.idx[i]! * 3]!, m.pos[m.idx[i]! * 3 + 1]!, m.pos[m.idx[i]! * 3 + 2]!));
-      const reach = { base, bands, box, sphere: box.getBoundingSphere(new THREE.Sphere()) };
+      const at = (i: number) => _h.set(m.pos[m.idx[i]! * 3]!, m.pos[m.idx[i]! * 3 + 1]!, m.pos[m.idx[i]! * 3 + 2]!);
+      for (let i = 0; i < base; i++) box.expandByPoint(at(i));
+      const sphere = new THREE.Sphere(box.getCenter(new THREE.Vector3()), 0);
+      for (let i = 0; i < base; i++) sphere.radius = Math.max(sphere.radius, sphere.center.distanceToSquared(at(i)));
+      sphere.radius = Math.sqrt(sphere.radius);
+      const reach = { base, bands, box, sphere };
       const mesh = new THREE.Mesh(m.geometry(), this.propMat);
       const rock = key.endsWith(',r');
       const source = key.includes('|') ? key.slice(0, key.indexOf('|')) : null;

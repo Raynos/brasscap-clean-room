@@ -189,6 +189,7 @@ const _vp = new THREE.Matrix4();
 function banded(o: THREE.Object3D, reach: BoxReach, eye: THREE.Vector3): void {
   let geo: THREE.BufferGeometry | null = null;
   let start = 0;
+  o.userData.reach = reach; // for tools that ask what a mesh leaves out
   o.onBeforeRender = (_r, _s, camera, geometry) => {
     const g = geometry as THREE.BufferGeometry;
     // where its range starts (a piece's is set where the merge put it, after this was given it)
@@ -237,9 +238,7 @@ function bucket(pieces: Piece[], size: number, storeys: boolean): Piece[][] {
   const out = new Map<string, Piece[]>();
   const c = new THREE.Vector3();
   for (const p of pieces) {
-    // by what it holds that is drawn from everywhere: what is not drawn far (a stone on a butte's top
-    // in the cell of the canyon floor under it) does not take a piece into another block or storey
-    (p.reach && p.reach.base ? p.reach.box : p.box).getCenter(c);
+    p.box.getCenter(c);
     const k = blockKey(c.x, c.z, size, storeys ? c.y : undefined);
     let l = out.get(k);
     if (!l) out.set(k, (l = []));
