@@ -259,7 +259,7 @@ export const skyBackground = Fn(() => {
     const warm = pow(az, 1.2);
     const under = mix(vec3(0.4, 0.24, 0.47), vec3(0.78, 0.36, 0.4), warm);
     const mid = mix(vec3(0.98, 0.47, 0.46), vec3(1.3, 0.6, 0.4), warm);
-    const top = mix(vec3(1.5, 0.86, 0.6), vec3(1.9, 1.05, 0.5), warm);
+    const top = mix(vec3(1.48, 0.8, 0.46), vec3(1.9, 1.0, 0.42), warm);
     const heap = mix(mix(under, mid, smoothstep(0, 0.5, lightK)), top, smoothstep(0.45, 1, lightK));
     col.assign(mix(col, mix(heap, stormCol(az.mul(az), d), air.dust.mul(0.85)), inside.mul(0.95).mul(float(1).sub(disc.mul(0.6)))));
   }
@@ -275,7 +275,15 @@ export const skyBackground = Fn(() => {
     const h = mesaLine(dxz, 3.7 + i * 11.3, 0.8 - i * 0.2);
     const top = h.mul(0.11).mul(0.5 + i * 0.25).sub(0.001);
     const m = fall(top.sub(0.0012), top.add(0.0012), el).mul(step(0.0005, h));
-    const rock = mix(vec3(0.2, 0.09, 0.13), vec3(0.42, 0.16, 0.1), az);
+    // A far mesa has faces and beds like a near one: upright faces by turns lit and in shade, and
+    // two pale beds at the same height across the whole rank. (As one flat tone each rank was a
+    // paper cut-out; the haze over it still thins all of this with distance.)
+    const hN = el.div(0.11 * (0.5 + i * 0.25));
+    const face = smoothstep(0.1, 0.9, sin(dxz.x.mul(83 + i * 17).add(dxz.y.mul(47)).add(i * 2.1)).mul(sin(dxz.y.mul(31 + i * 9).sub(dxz.x.mul(19)))).mul(0.5).add(0.5));
+    const bed = float(1).sub(smoothstep(0.012, 0.03, abs(hN.sub(0.34)))).mul(0.55)
+      .add(float(1).sub(smoothstep(0.008, 0.022, abs(hN.sub(0.52)))).mul(0.4));
+    const rock0 = mix(vec3(0.2, 0.09, 0.13), vec3(0.42, 0.16, 0.1), az);
+    const rock = mix(rock0.mul(mix(vec3(0.7, 0.66, 0.88), vec3(1.4, 1.22, 1.02), face)), vec3(0.95, 0.7, 0.6), bed);
     const mc = mix(rock, hz, 0.86 - i * 0.2).add(vec3(1.3, 0.6, 0.2).mul(pow(az, 6)).mul(smoothstep(top.sub(0.012), top, el)).mul(0.22));
     col.assign(mix(col, mc, m));
   }
