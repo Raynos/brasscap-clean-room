@@ -24,7 +24,7 @@ import { atmo } from '../render/atmosphere';
 import { gfxBase, isTouch, pickQuality } from '../render/gfx';
 import { litBase } from '../render/lit';
 import { terrainBase } from '../world/terrain';
-import { air, fogAmount, skyBackground, syncAir } from './air';
+import { air, dial, fogAmount, skyBackground, syncAir } from './air';
 import { Lamps, MesaAmbient, makeSun, syncProbe, type ShadowTier } from './light';
 import { litNode, terrainNode } from './mat';
 import { REPLACED, frame, installPorts, particleTwin, unported } from './ports';
@@ -158,16 +158,16 @@ export class BaseGfx {
     const glow = bloom(hdr, 0.22, 0.7, 1.15);
     const u = this.u;
     pipeline.outputNode = Fn(() => {
-      const col = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).mul(u.exposure).toVar();
+      const col = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).mul(u.exposure.mul(dial('exposure', 0.9))).toVar();
       // tone map with hue kept: map the peak channel, scale the others
       const peak = max(col.r, max(col.g, col.b));
       col.assign(mix(filmic(col), col.mul(filmic(peak).div(max(peak, 1e-4))), 0.55));
       // grade: purple shadows, gold highlights, a little extra punch
       const l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col.assign(mix(vec3(l), col, 1.14));
+      col.assign(mix(vec3(l), col, dial('sat', 1.1)));
       col.addAssign(vec3(0.022, 0, 0.05).mul(float(1).sub(smoothstep(0, 0.35, l))));
       col.mulAssign(mix(vec3(1), vec3(1.05, 1, 0.92), smoothstep(0.4, 1, l)));
-      col.assign(mix(col, col.mul(col).mul(col.mul(-2).add(3)), 0.22));
+      col.assign(mix(col, col.mul(col).mul(col.mul(-2).add(3)), dial('contrast', 0.5)));
       // hurt and death
       const l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col.assign(mix(col, vec3(l2).mul(vec3(1, 0.9, 0.86)), u.desat));

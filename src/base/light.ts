@@ -8,7 +8,7 @@ import { SUN_DIR } from '../render/atmosphere';
 import { lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { APRON, ZONE } from '../world/layout';
-import { air } from './air';
+import { air, dial } from './air';
 
 // ------------------------------------------------------------ sky visibility
 // The baked probe volume (10 m cells): how much sky a point sees. Terrain
@@ -51,7 +51,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const open = smoothstep(0, 0.1, skyVis);
     const skyEff = skyVis.add(open.mul(0.74).mul(float(1).sub(skyVis)));
     a.addAssign(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)).mul(open).mul(float(1).sub(skyVis)).mul(1.1));
-    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).mul(Math.PI));
+    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).mul(Math.PI * dial('amb', 0.65)));
   }
 }
 MesaAmbient.registerNode(MesaAmbientNode);
@@ -193,7 +193,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
 
 /** The sun and its shadow. */
 export function makeSun(defs: ShadowTier[]): { sun: THREE.DirectionalLight; shadows: SunShadowNode } {
-  const sun = new THREE.DirectionalLight(new THREE.Color(5.4, 3.0, 1.25), Math.PI);
+  const sun = new THREE.DirectionalLight(new THREE.Color(5.4, 3.0, 1.25), Math.PI * dial('sun', 1));
   sun.position.copy(SUN_DIR).multiplyScalar(600).add(new THREE.Vector3(ZONE / 2, ZONE / 2, ZONE / 2));
   sun.target.position.set(ZONE / 2, ZONE / 2, ZONE / 2);
   sun.castShadow = true;

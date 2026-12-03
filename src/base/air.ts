@@ -11,6 +11,13 @@ import {
 import { atmo } from '../render/atmosphere';
 import { noiseTexture } from '../render/noiseTex';
 
+/**
+ * A look dial read from the URL while tuning (?k=exposure:0.8,fog:0.7), else
+ * its default. A dial that has found its value is baked in and deleted.
+ */
+const dials = new Map((new URLSearchParams(location.search).get('k') ?? '').split(',').filter(Boolean).map((p) => p.split(':') as [string, string]));
+export const dial = (name: string, d: number): number => (dials.has(name) ? Number(dials.get(name)) : d);
+
 export const air = {
   sunDir: uniform(atmo.uSunDir.value),
   sunCol: uniform(atmo.uSunCol.value),
@@ -56,8 +63,8 @@ export const skyCol = Fn(([d]: any) => {
   const hor = horizon(d);
   const mid = mix(vec3(0.25, 0.19, 0.45), vec3(0.98, 0.36, 0.34), pow(az, 1.4));
   const zen = mix(vec3(0.048, 0.056, 0.215), vec3(0.085, 0.075, 0.25), az);
-  const c = mix(hor, mid, smoothstep(0, 0.2, h)).toVar();
-  c.assign(mix(c, zen, smoothstep(0.1, 0.72, h)));
+  const c = mix(hor, mid, smoothstep(0, dial('skymid', 0.12), h)).toVar();
+  c.assign(mix(c, zen, smoothstep(0.1, dial('skyzen', 0.45), h)));
   const sd = max(dot(d, air.sunDir), 0);
   c.addAssign(vec3(1.6, 0.7, 0.2).mul(pow(sd, 7)).mul(0.32));
   c.addAssign(vec3(2.6, 1.3, 0.4).mul(pow(sd, 60)).mul(0.8));
@@ -75,12 +82,12 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   const dist = length(v);
   const d = v.div(max(dist, 1e-4));
   const far = max(dist.sub(12), 0);
-  const od = air.fogDensity.add(air.dust.mul(0.02)).mul(far).toVar();
+  const od = air.fogDensity.mul(dial('fog', 0.55)).add(air.dust.mul(0.02)).mul(far).toVar();
   const H = 46;
   const dy = d.y.mul(dist);
   const t = select(abs(dy).greaterThan(0.01), dy.div(H), float(1));
   const k = select(abs(dy).greaterThan(0.01), float(1).sub(exp(t.negate())).div(t), float(1));
-  od.addAssign(air.fogDensity.mul(4.6).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k));
+  od.addAssign(air.fogDensity.mul(4.6 * dial('fog', 0.55)).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k));
   const f = float(1).sub(exp(od.negate()));
   const az = sunAz(d);
   const sd = max(dot(d, air.sunDir), 0);
