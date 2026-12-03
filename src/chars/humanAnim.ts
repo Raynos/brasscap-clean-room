@@ -1188,10 +1188,13 @@ export class HumanAnim {
         // in the saddle the tails go back over the cantle and lie on the horse's rump, lifting as she runs
         const sat1 = this.seated;
         if (sat1 > 0.001) ax = lerp(ax, 1.42 + THREE.MathUtils.clamp(s.ax * 0.35, -0.05, 0.5) + gust * 0.02 + this.post * 1.5 + this.forward * 0.25, sat1);
-        // Going over in a roll the coat is not a board on the hips: each tail lies on the back of its
-        // own thigh, folded with it, and is let go as the body comes up (the spring throws it out behind).
-        // (Carried part of the way and spread wide it stood off the tuck as two flat ears, dark lining out.)
-        if (tumble > 0.001) ax = lerp(ax, THREE.MathUtils.clamp(thigh * 0.94, -2.05, 0.3) + 0.04 * Math.sin(t * 23 + i * 2), tumble);
+        // Going over in a roll the coat is not a board on the hips: each tail folds in two round its own
+        // leg, the upper half over the seat and the lower half on along the back of the thigh, and is
+        // let go as the body comes up (the spring throws it out behind).
+        // (Carried part of the way in one piece and spread wide, the tails stood off the tuck as two flat
+        // ears, dark lining out; carried all the way with the thigh they left the seat bare.)
+        const tuck = THREE.MathUtils.clamp(thigh * 0.56, -1.2, 0.3);
+        if (tumble > 0.001) ax = lerp(ax, tuck + 0.04 * Math.sin(t * 23 + i * 2), tumble);
         // the split opens as the tails lift, and they swing wide of a turn
         // (a little: tails that stream out behind a runner lie together in his wake, they do not spread like wings)
         const open = 0.03 + Math.min(Math.abs(s.ax), 0.6) * 0.09 * (1 - sat1) + Math.max(0, flap) * 0.18 + Math.abs(swing) * 0.03 + sat1 * 0.16 + Math.max(0, -thigh) * 0.05 * (1 - sat1) * (1 - tumble) + tumble * 0.05;
@@ -1202,8 +1205,8 @@ export class HumanAnim {
         // the lower half trails the upper: a soft whip
         const lag = (this.tailLag[i] = this.tailLag[i]! + (ax - this.tailLag[i]!) * (1 - Math.exp(-dt * 7)));
         rot[b2 * 3] = THREE.MathUtils.clamp((lag - ax) * 0.9 * (1 - tumble) + s.ax * 0.22 + mv * (0.3 + run) * 0.08 * Math.sin(ph * 2 + side * 1.1 - 1.3), -0.7, 0.9);
-        // (in the tuck the lower half breaks at the knee and lies back along the shin)
-        if (tumble > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, THREE.MathUtils.clamp(rot[(i === 0 ? B.shinL : B.shinR) * 3]! * 0.7, 0, 1.7), tumble);
+        // (in the tuck the lower half goes on round with the thigh)
+        if (tumble > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, THREE.MathUtils.clamp((thigh - tuck) * 0.95, -1.1, 0.2), tumble);
         // (seated: the lower half breaks over the bedroll and follows the slope of her croup)
         if (sat1 > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, -0.85 + THREE.MathUtils.clamp(s.ax * 0.5, -0.1, 0.6) + this.forward * 0.3 + 0.03 * Math.sin(t * 9 + i * 2) * Math.min(1, Math.abs(s.ax) * 3), sat1);
         rot[b2 * 3 + 2] = side * open * 0.5 - swing * 0.02 + side * sat1 * 0.3;

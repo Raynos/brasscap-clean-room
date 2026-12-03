@@ -394,7 +394,7 @@ export function star(m: MeshBuilder, body: Body, grow: number): void {
 export function duster(m: MeshBuilder, body: Body, look: HumanLook, col: Col, trim: Col): void {
   // (the inside of the tails is what shows when the wearer goes over in a roll: near black, it made
   // a tucked body one dark lump; it is the same cloth in its own shade)
-  const lining = mul(col, 0.64);
+  const lining = mul(col, 0.74);
   const g = 0.022;
   // ---- body, collar base to the belt
   wrap(

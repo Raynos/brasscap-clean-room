@@ -64,9 +64,11 @@ function blade(m: MeshBuilder, outline: [number, number][], thick: number, col: 
 }
 
 function revolver(m: MeshBuilder, accent: Col): { tip: number } {
-  // grip: raked back and down
+  // grip: raked back and down, from the frame to the butt cap
+  // (a taper is centred on its y: set at the cap's height the grip hung a finger's width under the
+  // frame, joined to nothing, and stood out below the fist as a red block with a brass band round it)
   m.push().translate(0, -0.012, -0.012).rotate(0.42, 0, 0);
-  m.taper(0, -0.105, 0, 0.03, 0.115, 0.046, 1.15, 0.85, WOOD, 0.3);
+  m.taper(0, -0.05, 0, 0.03, 0.11, 0.046, 1.15, 0.85, WOOD, 0.3);
   m.box(0, -0.108, 0, 0.034, 0.012, 0.05, accent, 0.9);
   m.pop();
   // frame
