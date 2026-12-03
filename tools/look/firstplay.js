@@ -68,6 +68,22 @@
     await sleep(wait);
   };
   const step = (s) => (fp.step = s);
+  // the hands, for a script that plays on after this one (firstplay-long.js)
+  fp.h = {
+    sleep,
+    note,
+    walk,
+    tap,
+    step,
+    here,
+    aim: (x) => (goal = x),
+    spin: (r) => (spin = r),
+    restart: () => {
+      fp.done = false;
+      last = performance.now();
+      requestAnimationFrame(tick);
+    },
+  };
 
   (async () => {
     step('ride in');
@@ -133,11 +149,15 @@
     await walk(lp.x + 3.2, lp.z, 22, 1.2);
     await walk(lp.x + 1.6, lp.z, 4, 0.6);
     step('talk to the sheriff');
-    await tap('interact', 1.6);
-    if (!g.rpg.panels.current) note('interact opened nothing beside the sheriff');
-    // read each line for a second, then confirm, as a player clicks through
-    for (let i = 0; i < 12 && g.rpg.panels.current; i++) await tap('confirm', 1.2);
-    if (g.rpg.panels.current) {
+    await tap('interact', 0.4);
+    // (a talk is not a panel: panels.current stays null while it is up; isOpen is true. The camera
+    // comes round to the speaker first, so the talk can take a few seconds to open.)
+    for (let i = 0; i < 20 && !g.rpg.panels.isOpen; i++) await sleep(0.25);
+    if (!g.rpg.panels.isOpen) note('interact opened nothing beside the sheriff');
+    await sleep(1.2);
+    // read each line for a second, then confirm, as a player clicks through (confirm on an offer takes it)
+    for (let i = 0; i < 12 && g.rpg.panels.isOpen; i++) await tap('confirm', 1.2);
+    if (g.rpg.panels.isOpen) {
       note('the talk was still open after twelve confirms');
       g.rpg.panels.close();
     }
@@ -146,6 +166,10 @@
     step('ride out to the coyotes');
     const wp = g.rpg.quests.waypoints()[0] ?? { x: 250, z: 8 };
     I.inject.hold('sprint', true);
+    // out by the street and the stage road, as a player steers (not a beeline through the telegraph office)
+    await walk(229, 48, 14, 3);
+    await walk(236, 36, 10, 3);
+    await walk(245, 24, 10, 3);
     await walk(wp.x, wp.z + 26, 24, 4);
     I.inject.hold('sprint', false);
 

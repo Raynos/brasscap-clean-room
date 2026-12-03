@@ -4,8 +4,11 @@
 # and a sprint down Main Street, a look around, jumps, the blade, the gun,
 # every panel, the horse, the sheriff, and a real coyote fight.
 #
-#   tools/look/firstplay.sh [-p] [out-dir]
+#   tools/look/firstplay.sh [-p] [-l] [out-dir]
 #     -p       phone portrait (402x874 @2, touch) instead of desktop 1440x900
+#     -l       play on to minute six (tools/look/firstplay-long.js): hand in,
+#              Fitch's gun and shop, the bounty board, hurt, healed, dead,
+#              Save & Quit and Continue
 #     out-dir  default .shots/firstplay (frames NNN.png, sheet-NN.jpg, log.txt)
 #
 # A frame is shot every half second or so and labelled with the script's step
@@ -16,6 +19,8 @@ set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 VIEW="1440 900 1"; Q=""; CELL="640x400"; TILE="3x4"
 if [ "${1:-}" = "-p" ]; then VIEW="402 874 2"; Q="&touch"; CELL="300x652"; TILE="6x2"; shift; fi
+LONG=""
+if [ "${1:-}" = "-l" ]; then LONG=1; shift; fi
 OUT="${1:-$ROOT/.shots/firstplay}"
 BASE="${LOOK_BASE:-http://127.0.0.1:5203/}"
 export AGENT_BROWSER_SESSION="${FP_SESSION:-brasscap-firstplay}"
@@ -40,13 +45,20 @@ for i in 1 2 3 4 5 6 7 8; do
   [ "$(ev 'window.__bc && __bc.game && __bc.game.frames > 20 ? 1 : 0')" = "1" ] && break
   agent-browser wait 400 >/dev/null
 done
-agent-browser eval --stdin < "$ROOT/tools/look/firstplay.js" >/dev/null
-for i in $(seq 1 420); do
-  s="$(ev '__fp.done ? "DONE" : __fp.step' | tr -d '"')"
-  [ "$s" = "DONE" ] && break
-  shot "$s"
-  agent-browser wait 250 >/dev/null
-done
+play() {
+  agent-browser eval --stdin < "$ROOT/tools/look/$1" >/dev/null
+  local lost=0
+  for i in $(seq 1 "$2"); do
+    s="$(ev '__fp.done ? "DONE" : __fp.step' | tr -d '"')"
+    [ "$s" = "DONE" ] && break
+    # the script is gone (the page reloaded under it): say so and stop
+    if [ -z "$s" ]; then lost=$((lost + 1)); else lost=0; fi
+    if [ "$lost" -ge 6 ]; then echo "--- the page lost the script (reloaded?) at frame $n" >> "$OUT/log.txt"; return 1; fi
+    shot "$s"
+    agent-browser wait 250 >/dev/null
+  done
+}
+play firstplay.js 420 && [ -n "$LONG" ] && play firstplay-long.js 700
 shot "end"
 {
   echo "--- notes"
