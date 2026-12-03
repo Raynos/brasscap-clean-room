@@ -9,7 +9,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, float, floor, fract, max, mix, mrt, normalView, normalize, positionGeometry,
-  positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
+  positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, packNormalToRGB,
 } from 'three/tsl';
 import { air, fall, fogAmount, skyCol } from './air';
 import { skyVis } from './light';
@@ -106,6 +106,11 @@ const river: Port = (m, u) => {
   const bedTex = texture(u.tBed.value);
   const bedBox = uniform(u.uBed.value);
   const flow = attribute('flow', 'vec2');
+  // The water is the surface the screen passes should see, not the bed under
+  // it (occlusion worked out on the hidden trench of the bed blackened the
+  // river): it writes its depth, and its own level normal where there is one to write.
+  m.depthWrite = true;
+  if (frame.targets) m.mrtNode = mrt({ normal: vec4(packNormalToRGB(normalView), 1), velocity: vec4(0) });
   m.outputNode = Fn(() => {
     const wp = positionWorld;
     const fl = normalize(flow.add(1e-4));
@@ -131,13 +136,16 @@ const river: Port = (m, u) => {
     const fres = pow(float(1).sub(max(dot(n, V), 0)), 5).mul(0.97).add(0.03);
     // the canyon floor is in the mesa's shadow almost everywhere the river runs; the probe says how open it is
     const sh = smoothstep(0.55, 0.9, skyVis);
-    const body = mix(vec3(0.3, 0.38, 0.27), vec3(0.035, 0.15, 0.14), smoothstep(0.2, 3.2, d)).toVar();
-    body.mulAssign(vnoise(wp.xz.mul(0.21).sub(fl.mul(t).mul(0.25))).mul(0.24).add(0.88));
+    // snowmelt green: pale jade over the sand of the shallows, deep teal in the channel
+    const body = mix(vec3(0.34, 0.56, 0.36), vec3(0.02, 0.25, 0.2), smoothstep(0.2, 3.2, d)).toVar();
+    // the current is not one colour: slow dark boils drift down it
+    body.mulAssign(vnoise(wp.xz.mul(0.21).sub(fl.mul(t).mul(0.25))).mul(0.34).add(0.8).mul(vnoise(wp.xz.mul(0.06).sub(fl.mul(t).mul(0.1))).mul(0.5).add(0.72)));
     const open = smoothstep(0, 0.1, skyVis);
     const amb0 = air.skyCol.add(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)).mul(open).mul(float(1).sub(skyVis)).mul(1.1)).mul(skyVis.add(open.mul(0.74).mul(float(1).sub(skyVis))));
-    const amb = mix(amb0, vec3(dot(amb0, vec3(0.3, 0.5, 0.2))), 0.6).mul(1.25);
+    // the water glows with the strip of sky over the canyon, however deep in shade it runs
+    const amb = mix(amb0, vec3(dot(amb0, vec3(0.3, 0.5, 0.2))), 0.6).mul(1.25).add(vec3(0.56, 0.56, 0.5).mul(0.27).mul(open.mul(0.45).add(0.55)));
     const lit = air.sunCol.mul(max(air.sunDir.y, 0)).mul(sh).mul(0.5).add(amb);
-    const col = body.mul(lit).toVar();
+    const col = body.mul(lit).mul(0.55).toVar();
     // the sky and the lit walls, thrown back from a calmer surface than the highlights use
     const nr = normalize(mix(vec3(0, 1, 0), n, 0.45));
     const R0 = reflect(V.negate(), nr);
@@ -145,7 +153,7 @@ const river: Port = (m, u) => {
     const deepIn = float(1).sub(smoothstep(0.25, 0.75, skyVis));
     const wall = mix(vec3(0.3, 0.15, 0.22), vec3(0.72, 0.3, 0.16), smoothstep(0.03, 0.3, R.y));
     const refl = mix(skyCol(R), wall, fall(0.3, 0.66, R.y).mul(deepIn));
-    col.assign(mix(col, refl, clamp(fres.mul(1.25).add(0.04), 0, 1)));
+    col.assign(mix(col, refl, clamp(fres.mul(1.1).add(0.03), 0, 1).mul(0.8)));
     // the sun on the water, and glitter
     const H = normalize(V.add(air.sunDir));
     const nh = max(dot(n, H), 0);
@@ -157,7 +165,12 @@ const river: Port = (m, u) => {
     const foam = edge.mul(smoothstep(0.42, 0.8, lace.add(edge.mul(0.45))));
     const across = dot(wp.xz, vec2(fl.y.negate(), fl.x));
     const streak = smoothstep(0.72, 0.9, vnoise(vec2(across.mul(0.7), dot(wp.xz, fl).mul(0.09).sub(t.mul(0.45))))).mul(smoothstep(0.5, 1.6, d)).mul(0.22);
-    col.assign(mix(col, vec3(0.9, 0.86, 0.8).mul(lit.mul(0.9).add(0.05)), clamp(foam.mul(0.85).add(streak), 0, 1)));
+    // crests: thin bright lines where the current breaks, in drifting patches
+    const cq = vec2(across.mul(0.55), dot(wp.xz, fl).mul(0.2).sub(t.mul(0.5)));
+    const ridge = float(1).sub(abs(vnoise(cq.mul(2.2)).mul(2).sub(1)));
+    const patch = smoothstep(0.42, 0.7, vnoise(cq.mul(0.6).add(3.1)));
+    const crest = smoothstep(0.9, 0.97, ridge).mul(patch).mul(smoothstep(0.4, 1.4, d)).mul(0.75);
+    col.assign(mix(col, vec3(0.9, 0.88, 0.82).mul(lit.mul(0.9).add(0.05)), clamp(foam.mul(0.85).add(streak).add(crest), 0, 1)));
     // it writes no depth, so it hazes itself
     const f = fogAmount(wp, cameraPosition);
     col.assign(mix(col, f.rgb, f.a));
