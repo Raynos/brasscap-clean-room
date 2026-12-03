@@ -147,13 +147,13 @@ function stair(m: MeshBuilder, xl: number, dir: number, top: number, wall: Col, 
 /** Split firewood stacked against the wall between two stakes, cut ends out. */
 function woodpile(m: MeshBuilder, x0: number, rng: Rng): void {
   // each billet split from the round and thrown on as it came: no two the same size or the same way up
-  for (let r = 0; r < 4; r++) {
+  for (let r = 0; r < 3; r++) {
     let cx = x0 - 0.78 + (r % 2) * 0.07;
     const end = x0 + 0.8 - r * 0.07;
     for (let i = 0; cx < end; i++) {
-      const s = rng.range(0.12, 0.21);
+      const s = rng.range(0.16, 0.26);
       cx += s * 0.62;
-      m.push().translate(cx, 0.09 + r * 0.17 + rng.range(-0.015, 0.03), 0.08).rotate(rng.range(-0.05, 0.05), rng.range(-0.06, 0.06), rng.range(0, Math.PI / 2));
+      m.push().translate(cx, 0.11 + r * 0.21 + rng.range(-0.015, 0.03), 0.08).rotate(rng.range(-0.05, 0.05), rng.range(-0.06, 0.06), rng.range(0, Math.PI / 2));
       baulk(m, [0, 0, 0], [0, 0, 0.44 + rng.range(-0.07, 0.08)], s, s * rng.range(0.55, 1.0), shade(mixCol(WOOD.raw, WOOD.dark, rng.range(0.25, 0.75)), rng.range(0.78, 1.08)), { caps: 2, seed: r * 9 + i });
       m.pop();
       cx += s * 0.62;

@@ -289,7 +289,7 @@ const CLOTHS = [0xa8483a, 0xd8c8a0, 0x5a7a5c, 0xc8b890, 0x6a6a8c, 0xb89a5a];
  * A sash window on the local XY plane at z, facing +z: a casing with the glass
  * set back in it, sill, apron and drip cap. A lit one (`glassGloss` 0) shows
  * its room: the lamplit wall above, the dark of the furniture below, the lamp
- * itself, now and then somebody's head and hat, and whatever hangs in it
+ * itself, now and then somebody's shadow on that wall, and whatever hangs in it
  * (drapes tied back, a blind half drawn, a half curtain on a rod). A dark one
  * holds the sky.
  */
@@ -341,15 +341,30 @@ export function windowAt(m: MeshBuilder, x: number, y: number, z: number, w: num
       pane(m, lx - w * 0.045, lx + w * 0.045, ly - h * 0.05, ly + h * 0.06, zg + 0.003, g(1.5), g(1.9));
     }
     if (r3 > 0.62) {
-      // somebody inside, hat on
+      // somebody inside: no more than their shadow on the lamplit wall, head and shoulders, dark
+      // down the middle and gone into the wall's own light at every edge
       const px = x - side * w * 0.2;
-      const dk = g(0.12);
       const zp = zg + 0.003;
       const k = Math.min(1, w / 1.2);
-      quad(m, [px - k * 0.21, yW - 0.06, zp], [px + k * 0.21, yW - 0.06, zp], [px + k * 0.16, yW + 0.13, zp], [px - k * 0.16, yW + 0.13, zp], dk);
-      pane(m, px - k * 0.075, px + k * 0.075, yW + 0.13, yW + 0.33, zp, dk);
-      pane(m, px - k * 0.17, px + k * 0.17, yW + 0.3, yW + 0.325, zp + 0.001, dk);
-      pane(m, px - k * 0.085, px + k * 0.085, yW + 0.325, yW + 0.41, zp, dk);
+      const wallAt = (xx: number, yy: number) => {
+        const t = Math.max(0, Math.min(1, (yy - yW) / (y1 - yW)));
+        const kx = xx < x ? 1 + (kL - 1) * ((x - xx) / (x - x0)) : 1 + (kR - 1) * ((xx - x) / (x1 - x));
+        return g((0.78 + 0.3 * t) * kx);
+      };
+      const half = [[0.29, 0], [0.27, 0.1], [0.16, 0.17], [0.1, 0.21], [0.13, 0.3], [0.1, 0.39], [0, 0.43]] as const;
+      const line = [...half, ...half.slice(0, -1).reverse().map(([a, b]) => [-a, b] as const)];
+      const core = m.vert(px, yW + 0.12, zp, g(0.3), 0);
+      const inner = line.map(([a, b]) => m.vert(px + k * a * 0.45, yW + b * 0.93, zp, g(0.34), 0));
+      const outer = line.map(([a, b]) => {
+        const vx = Math.max(x0, Math.min(x1, px + k * a));
+        return m.vert(vx, yW + b, zp, wallAt(vx, yW + b), 0);
+      });
+      for (let i = 0; i < line.length - 1; i++) {
+        m.tri(core, inner[i]!, inner[i + 1]!);
+        m.tri(inner[i]!, outer[i]!, outer[i + 1]!);
+        m.tri(inner[i]!, outer[i + 1]!, inner[i + 1]!);
+      }
+      m.tri(core, inner[line.length - 1]!, inner[0]!);
     }
     const cloth = CLOTHS[Math.floor(r2 * 5.99)]!;
     if (kind === 0) {

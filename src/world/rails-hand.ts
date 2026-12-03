@@ -14,6 +14,10 @@ import type { RailSegment } from './rails-data';
 export const HAND_RAILS: RailSegment[] = [
   // the Rim Run: a step between two scanned pieces, and the open side of the pen round the notch in the rim
   { id: 'hand-brasscap-1', place: 'brasscap', a: [308.29, 250.94, 128.79], b: [307.79, 250.59, 129.79], kind: 'rocks', why: 'rim beside the Rim Run course, 71 m fall' },
+  // the Rim Run: the square pit in the open ground, 27 m deep, which the scan guarded on its south side alone (brasscap-39)
+  { id: 'hand-brasscap-2', place: 'brasscap', a: [316.79, 250.83, 125.21], b: [316.79, 250.8, 122.79], kind: 'rail', why: 'the pit beside the Rim Run course, 28 m fall' },
+  { id: 'hand-brasscap-3', place: 'brasscap', a: [316.79, 250.8, 122.79], b: [319.21, 250.61, 122.79], kind: 'rail', why: 'the pit beside the Rim Run course, 28 m fall' },
+  { id: 'hand-brasscap-4', place: 'brasscap', a: [319.21, 250.61, 122.79], b: [319.21, 250.48, 125.21], kind: 'rail', why: 'the pit beside the Rim Run course, 28 m fall' },
   { id: 'hand-needles-1', place: 'needles', a: [341, 250.25, 112.2], b: [340.79, 250.32, 111.29], kind: 'rail', why: 'the notch in the rim beside the Rim Run course, 38 m fall' },
   // the top of Mission Butte
   { id: 'hand-mission-1', place: 'mission', a: [67.21, 335.63, 229.71], b: [66.21, 335.11, 229.71], kind: 'rocks', why: 'rim of the top of mission butte, 61 m fall' },

@@ -67,7 +67,7 @@ const ROCK_TAN = rgb(0xb07d5c);
 const DUST_FLOOR = rgb(0xc59a88);
 
 /** How far apart posts stand at most (m). */
-const BAY = 2.2;
+const BAY = 2.5;
 
 interface Ctx {
   d: Dresser;
@@ -133,15 +133,40 @@ function posts(c: Ctx, w: number, h: number): V3[] {
   return at;
 }
 
+/**
+ * A sawn rail or board on edge from a to b (its middle line), h tall and th
+ * thick, set off the guard's line by `off`: its two faces and its top, which
+ * is all a walker sees of it. Six triangles: every guard in the world is
+ * drawn from far off as well as near, so each member is as cheap as it reads.
+ */
+function lath(c: Ctx, a: V3, b: V3, th: number, h: number, col: Col, off = 0, ea = 0, eb = 0, top = true): void {
+  const ax = a[0] - c.ux * ea;
+  const az = a[2] - c.uz * ea;
+  const bx = b[0] + c.ux * eb;
+  const bz = b[2] + c.uz * eb;
+  const ox = c.nx * (off + th / 2);
+  const oz = c.nz * (off + th / 2);
+  const px = c.nx * (off - th / 2);
+  const pz = c.nz * (off - th / 2);
+  const lo = shade(col, 0.8);
+  const hi = shade(col, 1.04);
+  const y0 = -h / 2;
+  const y1 = h / 2;
+  quad(c.m, [bx + ox, b[1] + y0, bz + oz], [ax + ox, a[1] + y0, az + oz], [ax + ox, a[1] + y1, az + oz], [bx + ox, b[1] + y1, bz + oz], lo, lo, hi, hi);
+  quad(c.m, [ax + px, a[1] + y0, az + pz], [bx + px, b[1] + y0, bz + pz], [bx + px, b[1] + y1, bz + pz], [ax + px, a[1] + y1, az + pz], shade(lo, 0.84), shade(lo, 0.84), shade(hi, 0.84), shade(hi, 0.84));
+  if (!top) return;
+  const t = shade(col, 1.16);
+  quad(c.m, [ax + ox, a[1] + y1, az + oz], [ax + px, a[1] + y1, az + pz], [bx + px, b[1] + y1, bz + pz], [bx + ox, b[1] + y1, bz + oz], t);
+}
+
 /** Post-and-rail: two sawn rails let through the posts. */
 function railBody(c: Ctx): void {
   const at = posts(c, 0.115, 1.09);
   for (let i = 0; i < at.length - 1; i++) {
     const a = at[i]!;
     const b = at[i + 1]!;
-    const r = c.rng.next();
-    baulk(c.m, [a[0], a[1] + 0.95, a[2]], [b[0], b[1] + 0.95, b[2]], 0.05, 0.12, shade(c.wood, 0.96 + 0.2 * r), { caps: 0, seed: i * 5 + 11 });
-    baulk(c.m, [a[0], a[1] + 0.5, a[2]], [b[0], b[1] + 0.5, b[2]], 0.045, 0.11, shade(c.wood, 0.84 + 0.2 * c.rng.next()), { caps: 0, seed: i * 5 + 12 });
+    lath(c, [a[0], a[1] + 0.95, a[2]], [b[0], b[1] + 0.95, b[2]], 0.05, 0.12, shade(c.wood, 0.96 + 0.2 * c.rng.next()));
+    lath(c, [a[0], a[1] + 0.5, a[2]], [b[0], b[1] + 0.5, b[2]], 0.045, 0.11, shade(c.wood, 0.84 + 0.2 * c.rng.next()), 0, 0, 0, false);
   }
 }
 
@@ -154,10 +179,10 @@ function poleBody(c: Ctx): void {
     const p = on(c, i / n);
     if ((i > 0 && i < n) || (i === 0 && c.ownA) || (i === n && c.ownB)) {
       const lean = r.range(-0.06, 0.06);
-      c.m.rod([p[0], p[1] - 0.4, p[2]], [p[0] + lean, p[1] + 1.12 + r.range(-0.03, 0.05), p[2] + lean * 0.5], 0.075, 0.06, 5, shade(POLE, 0.8 + 0.3 * r.next()), 0);
-      if (r.chance(0.6) && seat(c, p[0], p[1], p[2], 0.3) !== null) c.m.blob(p[0] + c.ux * 0.2, p[1] + 0.06, p[2] + c.uz * 0.2, 0.19, 0.13, 0.16, 5, 2, shade(KERB, 0.82 + 0.22 * r.next()), 0);
+      c.m.rod([p[0], p[1] - 0.4, p[2]], [p[0] + lean, p[1] + 1.12 + r.range(-0.03, 0.05), p[2] + lean * 0.5], 0.075, 0.06, 4, shade(POLE, 0.8 + 0.3 * r.next()), 0);
+      if (r.chance(0.35) && seat(c, p[0], p[1], p[2], 0.3) !== null) c.m.blob(p[0] + c.ux * 0.2, p[1] + 0.06, p[2] + c.uz * 0.2, 0.19, 0.13, 0.16, 5, 2, shade(KERB, 0.82 + 0.22 * r.next()), 0);
     }
-    if (i > 0) for (const h of [0.55, 1.0]) c.m.rod([a[0], a[1] + h, a[2]], [p[0], p[1] + h, p[2]], 0.04, 0.035, 4, shade(POLE, 0.8 + 0.25 * r.next()), 0);
+    if (i > 0) for (const h of [0.55, 1.0]) c.m.rod([a[0], a[1] + h, a[2]], [p[0], p[1] + h, p[2]], 0.04, 0.035, 3, shade(POLE, 0.8 + 0.25 * r.next()), 0);
     a = p;
   }
 }
@@ -176,8 +201,8 @@ function ropeBody(c: Ctx): void {
     ] as const) {
       const pts: V3[] = [];
       const hang = sag * Math.min(1.6, span) * c.rng.range(0.8, 1.3);
-      for (let k = 0; k <= 4; k++) {
-        const t = k / 4;
+      for (let k = 0; k <= 3; k++) {
+        const t = k / 3;
         pts.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + h - hang * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t]);
       }
       rope(c.m, pts, 0.024, HEMP);
@@ -185,7 +210,7 @@ function ropeBody(c: Ctx): void {
   }
 }
 
-/** One board of a fence standing on the line from t0 to t1: both its faces and its top. */
+/** One board of a fence standing on the line from t0 to t1: its two faces. */
 function board(c: Ctx, t0: number, t1: number, off: number, y0: number, h0: number, h1: number, col: RGB): void {
   const a = on(c, t0);
   const b = on(c, t1);
@@ -207,8 +232,6 @@ function board(c: Ctx, t0: number, t1: number, off: number, y0: number, h0: numb
   // the normal's side, then the other; shaded across its width so the joint with the next board is a line
   quad(c.m, f1, f0, f3, f2, shade(lo, 1.06), shade(lo, 0.86), shade(hi, 0.86), shade(hi, 1.06));
   quad(c.m, g0, g1, g2, g3, shade(lo, 0.8), shade(lo, 1.0), shade(hi, 1.0), shade(hi, 0.8));
-  const eg = endGrain(col);
-  quad(c.m, f3, g3, g2, f2, eg, eg, eg, eg);
 }
 
 /** A town board fence: posts, two stringers on their yard face, upright boards sawn by eye nailed to those. */
@@ -219,9 +242,9 @@ function boardFence(c: Ctx): void {
   for (let i = 0; i < at.length - 1; i++) {
     const a = at[i]!;
     const b = at[i + 1]!;
-    for (const h of [0.26, 0.82]) baulk(c.m, [a[0] + c.nx * so, a[1] + h, a[2] + c.nz * so], [b[0] + c.nx * so, b[1] + h, b[2] + c.nz * so], 0.04, 0.09, shade(c.wood, 0.8), { caps: 0, seed: i * 3 + 21 });
+    for (const h of [0.26, 0.82]) lath(c, [a[0], a[1] + h, a[2]], [b[0], b[1] + h, b[2]], 0.04, 0.09, shade(c.wood, 0.8), so, 0, 0, false);
   }
-  const n = Math.max(1, Math.round(c.run / 0.17));
+  const n = Math.max(1, Math.round(c.run / 0.21));
   const gap = 0.007 / c.run;
   for (let i = 0; i < n; i++) {
     const r = c.rng.next();
@@ -244,19 +267,10 @@ function ranchFence(c: Ctx): void {
     // boards run a hand past the post they end on, where the line stops
     const ea = i === 0 && c.endA ? -0.12 : 0;
     const eb = i === at.length - 2 && c.endB ? 0.12 : 0;
-    const caps = (ea ? 1 : 0) | (eb ? 2 : 0);
     for (const h of [0.28, 0.62, 0.97]) {
       const j = c.rng.range(-0.025, 0.025);
       const k = c.rng.range(-0.025, 0.025);
-      baulk(
-        c.m,
-        [a[0] + c.nx * off + c.ux * ea, a[1] + h + j, a[2] + c.nz * off + c.uz * ea],
-        [b[0] + c.nx * off + c.ux * eb, b[1] + h + k, b[2] + c.nz * off + c.uz * eb],
-        0.03,
-        0.14,
-        shade(c.wood, 0.84 + 0.3 * c.rng.next()),
-        { caps, seed: i * 9 + Math.round(h * 100) },
-      );
+      lath(c, [a[0], a[1] + h + j, a[2]], [b[0], b[1] + h + k, b[2]], 0.03, 0.14, shade(c.wood, 0.84 + 0.3 * c.rng.next()), off, -ea, eb);
     }
   }
 }
@@ -285,17 +299,17 @@ function rockLine(c: Ctx): void {
     const w = tier === 2 ? r.range(0.27, 0.34) : tier === 1 ? r.range(0.23, 0.31) : r.range(0.25, 0.34);
     const u = r.next();
     // low ones lie flat (a slab, a cobble), the rest are broken blocks and boulders; nothing pointed
-    const style = tier === 0 ? (u < 0.55 ? 'slab' : 'cobble') : u < 0.45 ? 'block' : 'boulder';
+    const style = tier === 0 ? 'slab' : u < 0.9 ? 'block' : 'boulder';
     const col = rockTone(c.mid[1] + y, r);
     const off = r.range(-0.07, 0.07);
     c.m.push();
     c.m.translate(p[0] + c.nx * off, y - Math.abs(slope) * half * 0.5, p[2] + c.nz * off);
     c.m.rotate(r.range(-0.1, 0.1), yaw + r.range(-0.22, 0.22), r.range(-0.14, 0.14));
     c.m.scale(w, 1, half);
-    rock(c.m, r, 1, h, 1, col, { style, sink: tier === 0 ? 0.5 : 0.34, cheap: style === 'slab', seam: tier === 2 && u > 0.9 ? 0xdcb08a : undefined });
+    rock(c.m, r, 1, h, 1, col, { style, sink: tier === 0 ? 0.5 : 0.34, cheap: style !== 'boulder', seam: tier === 2 && u > 0.9 ? 0xdcb08a : undefined });
     c.m.pop();
     // a loose stone or two at its foot, where the mesa's ground is there to lie on
-    if (r.chance(0.4)) {
+    if (r.chance(0.12)) {
       const sd = r.chance(0.5) ? 1 : -1;
       const q = r.range(0.38, 0.75);
       const sx = p[0] + c.nx * sd * q + c.ux * r.range(-0.4, 0.4);
@@ -318,18 +332,17 @@ function rockLine(c: Ctx): void {
     last = t;
     return t;
   };
-  const size = (t: number): number => (t === 2 ? r.range(0.5, 0.72) : t === 1 ? r.range(0.4, 0.56) : r.range(0.42, 0.68));
-  if (c.ownA) stone(0, r.range(0.42, 0.56), (last = r.chance(0.5) ? 2 : 1));
-  const end = c.run - 0.32;
-  let cur = 0.32;
+  const size = (t: number): number => (t === 2 ? r.range(0.58, 0.86) : t === 1 ? r.range(0.5, 0.74) : r.range(0.52, 0.84));
+  // the stones of a piece run its whole length and meet the next piece's at the joint, and a little past where the line stops
+  const end = c.run + (c.endB ? 0.2 : 0.08);
+  let cur = c.endA ? -0.2 : -0.08;
   while (end - cur > 0.22) {
     const t = pick();
     let half = size(t);
-    if (end - cur < half * 1.7) half = (end - cur) / 1.7 + 0.06;
-    stone(cur + half * 0.85, half, half < 0.3 && t === 2 ? 1 : t);
-    cur += half * 1.7;
+    if (end - cur < half * 1.76) half = (end - cur) / 1.76 + 0.06;
+    stone(cur + half * 0.88, half, half < 0.3 && t === 2 ? 1 : t);
+    cur += half * 1.76;
   }
-  if (c.ownB) stone(c.run, r.range(0.42, 0.56), last === 2 ? 1 : r.chance(0.5) ? 2 : 1);
 }
 
 /**
