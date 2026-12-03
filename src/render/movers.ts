@@ -6,17 +6,37 @@ import * as THREE from 'three';
  * drawn in every pass, off screen or not, and cast into the near shadow map from hundreds of
  * metres away. Here each is given a sphere about its bones as they stand (one frame old, so it is
  * padded), and culled again: the view and the shadow maps leave out the bodies they cannot see.
- * A body taken out of the scene gets its old setting back.
+ * What a body wears or holds (a hat, a gun on a bone), also made unculled, takes the body's
+ * sphere, so long as it stays small (a tracer or a rope that reaches far keeps its own setting).
+ * Anything taken out of the scene gets its old setting back.
  */
-const tracked = new Map<THREE.SkinnedMesh, number>();
+const bodies = new Map<THREE.SkinnedMesh, number>();
+const worn = new Map<THREE.Mesh, THREE.SkinnedMesh>();
 let lastScan = -1e9;
 const _p = new THREE.Vector3();
 const _box = new THREE.Box3();
 const _inv = new THREE.Matrix4();
+const _s = new THREE.Sphere();
+/** The most a worn thing may reach from its own centre and still go with the body (m). */
+const WORN_MAX = 1.5;
+
+type Bounded = THREE.Mesh & { boundingSphere?: THREE.Sphere | null };
 
 function inScene(o: THREE.Object3D, scene: THREE.Scene): boolean {
   for (let p: THREE.Object3D | null = o; p; p = p.parent) if (p === scene) return true;
   return false;
+}
+
+function reach(m: THREE.Mesh): number {
+  const g = m.geometry;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  return g.boundingSphere!.radius * m.matrixWorld.getMaxScaleOnAxis();
+}
+
+function release(m: Bounded): void {
+  m.frustumCulled = false;
+  // a plain mesh reads its geometry's bound again
+  if (!(m as THREE.SkinnedMesh).isSkinnedMesh) delete m.boundingSphere;
 }
 
 /** Call once a frame before the scene is drawn. */
@@ -25,19 +45,28 @@ export function boundMovers(scene: THREE.Scene, frame: number): void {
     lastScan = frame;
     scene.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
-      if (!m.isSkinnedMesh || m.frustumCulled || tracked.has(m) || !m.skeleton) return;
+      if (!m.isSkinnedMesh || m.frustumCulled || bodies.has(m) || !m.skeleton) return;
       const g = m.geometry;
       if (!g.boundingSphere) g.computeBoundingSphere();
       // a limb's flesh about its bone: a share of the body's size, at least a metre
-      tracked.set(m, Math.max(1, g.boundingSphere!.radius * 0.35));
+      bodies.set(m, Math.max(1, g.boundingSphere!.radius * 0.35));
       m.boundingSphere = new THREE.Sphere();
       m.frustumCulled = true;
     });
+    // what each body wears or holds (things come and go: a drawn gun)
+    for (const b of bodies.keys())
+      b.parent?.traverse((o) => {
+        const m = o as Bounded;
+        if (!m.isMesh || (m as THREE.SkinnedMesh).isSkinnedMesh || m.frustumCulled || worn.has(m) || reach(m) > WORN_MAX) return;
+        worn.set(m, b);
+        m.boundingSphere = new THREE.Sphere();
+        m.frustumCulled = true;
+      });
   }
-  for (const [m, pad] of tracked) {
+  for (const [m, pad] of bodies) {
     if (!inScene(m, scene)) {
-      m.frustumCulled = false;
-      tracked.delete(m);
+      release(m);
+      bodies.delete(m);
       continue;
     }
     _box.makeEmpty();
@@ -47,5 +76,16 @@ export function boundMovers(scene: THREE.Scene, frame: number): void {
     _box.getBoundingSphere(s);
     s.radius += pad + 0.5;
     s.applyMatrix4(_inv.copy(m.matrixWorld).invert());
+  }
+  for (const [m, b] of worn) {
+    if (!bodies.has(b) || !inScene(m, scene) || reach(m) > WORN_MAX) {
+      release(m);
+      worn.delete(m);
+      continue;
+    }
+    // the body's sphere in the world, padded by what this thing reaches, in this thing's space
+    _s.copy(b.boundingSphere!).applyMatrix4(b.matrixWorld);
+    _s.radius += reach(m);
+    (m as Bounded).boundingSphere!.copy(_s).applyMatrix4(_inv.copy(m.matrixWorld).invert());
   }
 }

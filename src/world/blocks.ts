@@ -135,12 +135,12 @@ function show(o: THREE.Object3D, on: boolean, sees: boolean): void {
   }
 }
 
-function bucket(pieces: Piece[], size: number): Piece[][] {
+function bucket(pieces: Piece[], size: number, storeys: boolean): Piece[][] {
   const out = new Map<string, Piece[]>();
   const c = new THREE.Vector3();
   for (const p of pieces) {
     p.box.getCenter(c);
-    const k = blockKey(c.x, c.z, size, c.y);
+    const k = blockKey(c.x, c.z, size, storeys ? c.y : undefined);
     let l = out.get(k);
     if (!l) out.set(k, (l = []));
     l.push(p);
@@ -173,6 +173,13 @@ export class Blocks {
   private open = new Map<string, Piece[]>();
   private roots: Node[] = [];
 
+  /**
+   * @param storeys keep each block to one storey (cull-logic.ts): for the dressing, where a camp
+   *   on the canyon floor and the town on the rim over it would share a box; not for the rock,
+   *   whose chunks run up the canyon walls (split by storey, it makes more blocks for nothing)
+   */
+  constructor(private readonly storeys = true) {}
+
   /** Note a piece. Pieces of one `group` must be able to make one whole (same material, same geometry kind). */
   add(group: string, p: Piece): void {
     let list = this.open.get(group);
@@ -189,13 +196,13 @@ export class Blocks {
     const made: THREE.Object3D[] = [];
     // pieces into blocks within blocks; a block's pieces end up side by side in `order`
     const nest = (pieces: Piece[], level: number, order: Piece[]): Node => {
-      const kids = level + 1 < LEVELS.length ? bucket(pieces, LEVELS[level + 1]!.size).map((sp) => nest(sp, level + 1, order)) : [];
+      const kids = level + 1 < LEVELS.length ? bucket(pieces, LEVELS[level + 1]!.size, this.storeys).map((sp) => nest(sp, level + 1, order)) : [];
       if (!kids.length) order.push(...pieces);
       return { box: boxOf(pieces), near: LEVELS[level]!.near, pieces: kids.length ? kids.flatMap((k) => k.pieces) : pieces, whole: null, kids };
     };
     for (const [group, all] of this.open) {
       const mk = how(group);
-      for (const top of bucket(all, LEVELS[0]!.size)) {
+      for (const top of bucket(all, LEVELS[0]!.size, this.storeys)) {
         const order: Piece[] = [];
         const root = nest(top, 0, order);
         // a block gets a whole when it holds more than one piece and is not just its one smaller block

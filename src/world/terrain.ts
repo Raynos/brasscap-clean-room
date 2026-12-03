@@ -327,7 +327,7 @@ export class Terrain {
   manifest!: TerrainManifest;
   private heights!: Float32Array;
   /** The outside chunks gathered by far block, each drawn whole when all far (blocks.ts). */
-  readonly blocks = new Blocks();
+  readonly blocks = new Blocks(false);
   /** The baked sky visibility, 0..254 a probe (kept for culling: `skyAt`). */
   private sky: Uint8Array | null = null;
   material!: THREE.ShaderMaterial;
