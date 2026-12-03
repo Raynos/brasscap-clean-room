@@ -108,7 +108,7 @@ const river: Port = (m, u) => {
   const flow = attribute('flow', 'vec2');
   // The water is the surface the screen passes should see, not the bed under
   // it (occlusion worked out on the hidden trench of the bed blackened the
-  // river): it writes its depth, and its own level normal where there is one to write.
+  // river): it writes its depth, and a full veil over the bed's normal (see the frame).
   m.depthWrite = true;
   if (frame.targets) m.mrtNode = mrt({ normal: vec4(packNormalToRGB(normalView), 1), velocity: vec4(0) });
   m.outputNode = Fn(() => {
@@ -265,14 +265,16 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
     return vec4(clip.xy.add(corner.mul(px).div(screenSize).mul(clip.w)), clip.z, clip.w);
   })();
   const vCol = varying(iCol);
+  // a soft-edged facet rather than a fuzzy blob: reads as low-poly dust
+  const cover = abs(vCol.a).mul(fall(0.55, 1, dot(corner, corner)));
+  // premultiplied: alpha is coverage, negative alpha marks additive glow
+  const veil = select(vCol.a.lessThan(0), float(0), cover);
   m.outputNode = Fn(() => {
-    const d = dot(corner, corner);
-    d.greaterThan(1).discard();
-    // a soft-edged facet rather than a fuzzy blob: reads as low-poly dust
-    const cover = abs(vCol.a).mul(fall(0.55, 1, d));
-    // premultiplied: alpha is coverage, negative alpha marks additive glow
-    return vec4(vCol.rgb.mul(cover), select(vCol.a.lessThan(0), float(0), cover));
+    dot(corner, corner).greaterThan(1).discard();
+    return vec4(vCol.rgb.mul(cover), veil);
   })();
+  // dust and smoke veil the ground under them from the screen's occlusion (see the frame)
+  if (frame.targets) m.mrtNode = mrt({ normal: vec4(0, 0, 0, veil), velocity: vec4(0) });
   m.transparent = true;
   m.depthWrite = false;
   m.blending = THREE.CustomBlending;

@@ -150,15 +150,23 @@ export class BaseGfx {
     } else if (tier.screen === 'one') {
       // the scene itself writes normal and velocity beside its colour; occlusion is laid over the lit
       // picture, fading out of what the sun or a lamp lights brightly (the cheap road: no second pass)
-      scenePass.setMRT(mrt({ output, normal: packNormalToRGB(normalView), velocity }));
+      // The normal's alpha is a veil: solid things write 0, and whatever is drawn over them without
+      // depth (dust, smoke, the river) adds its own coverage there. Occlusion belongs to the ground
+      // underneath, so it fades out under the veil instead of blackening a pale puff of dust.
+      scenePass.setMRT(mrt({ output, normal: vec4(packNormalToRGB(normalView), 0), velocity }));
       const depth = scenePass.getTextureNode('depth');
       skyDepth = depth;
       const lit: any = scenePass.getTextureNode('output');
       hdr = lit;
       if (!q.has('noao')) {
-        const occ = occlusion(depth, sample((uv: any) => unpackRGBToNormal(scenePass.getTextureNode('normal').sample(uv))));
+        const nrm: any = scenePass.getTextureNode('normal');
+        // a veiled normal was scaled down by what covers it; dividing the veil out restores it
+        const occ = occlusion(depth, sample((uv: any) => {
+          const t = nrm.sample(uv);
+          return unpackRGBToNormal(t.rgb.div(max(float(1).sub(t.a), 0.02)));
+        }));
         const luma = dot(lit.rgb, vec3(0.3, 0.5, 0.2));
-        hdr = vec4(lit.rgb.mul(mix(occ, float(1), smoothstep(0.35, 1.6, luma).mul(0.75))), lit.a);
+        hdr = vec4(lit.rgb.mul(mix(occ, float(1), max(smoothstep(0.35, 1.6, luma).mul(0.75), nrm.a))), lit.a);
       }
       if (!q.has('notraa')) hdr = traa(hdr, depth, scenePass.getTextureNode('velocity'), camera);
     }
