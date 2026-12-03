@@ -330,7 +330,8 @@ const LOOK_STRIPS = (() => {
         let who = null;
         for (let i = 0; i < 2400 && !who; i++) {
           await M.frames(1);
-          who = list.find((n) => n.anim && n.human && n.anim.speed > 0.3 && Math.hypot(n.pos.x - 228, n.pos.z - 96) < 60) || null;
+          // (out on the street for choice: a boardwalk's posts stand between the lens and its walker)
+          who = list.find((n) => n.anim && n.human && n.anim.speed > 0.3 && Math.hypot(n.pos.x - 228, n.pos.z - 96) < 60 && (i > 900 || Math.abs(n.pos.x - 228) < 5.5)) || null;
         }
         if (!who) throw new Error('nobody walked within forty seconds');
         this.npc = who;

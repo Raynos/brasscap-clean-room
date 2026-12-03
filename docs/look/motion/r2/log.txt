@@ -1,0 +1,31 @@
+idle	10 x 30	travel 0.00 m at 0.00 m/s; the sole on the ground slides 0.03 m/s (standing)
+walk	12 x 5	travel 4.30 m at 1.78 m/s; the sole on the ground slides 0.06 m/s (3% of body speed)
+walk-start-stop	12 x 6	travel 1.20 m at 1.09 m/s; the sole on the ground slides 0.22 m/s (20% of body speed)
+run	12 x 3	travel 10.69 m at 5.22 m/s; the sole on the ground slides 0.66 m/s (13% of body speed)
+run-start-stop	12 x 5	travel 3.11 m at 3.40 m/s; the sole on the ground slides 0.47 m/s (14% of body speed)
+sprint	12 x 3	travel 14.11 m at 7.49 m/s; the sole on the ground slides 1.53 m/s (20% of body speed)
+sprint-back	10 x 3	travel 13.32 m at 7.47 m/s; the sole on the ground slides 1.47 m/s (20% of body speed)
+run-back	10 x 4	travel 10.96 m at 5.22 m/s; the sole on the ground slides 0.66 m/s (13% of body speed)
+turn	12 x 4	travel 7.91 m at 5.05 m/s; the sole on the ground slides 0.70 m/s (14% of body speed)
+jump	12 x 5	travel 8.17 m at 5.16 m/s; the sole on the ground slides 2.89 m/s (56% of body speed)
+jump-stand	12 x 5	travel 0.00 m at 0.00 m/s; the sole on the ground slides 1.04 m/s (standing)
+roll	12 x 4	travel 10.48 m at 7.15 m/s; the sole on the ground slides 4.09 m/s (57% of body speed)
+slash-1	12 x 3	travel 0.00 m at 0.00 m/s; the sole on the ground slides 0.16 m/s (standing)
+slash-2	12 x 3	travel 0.13 m at 0.13 m/s; the sole on the ground slides 0.12 m/s (standing)
+slash-3	12 x 4	travel 0.25 m at 0.15 m/s; the sole on the ground slides 0.49 m/s (standing)
+stab	12 x 3	travel 0.04 m at 0.03 m/s; the sole on the ground slides 0.11 m/s (standing)
+combo	12 x 8	travel 0.25 m at 0.17 m/s; the sole on the ground slides 0.54 m/s (standing)
+slash-air	12 x 3	travel 0.64 m at 1.16 m/s; the sole on the ground slides 0.38 m/s (32% of body speed)
+whirl	12 x 4	travel 0.00 m at 0.00 m/s; the sole on the ground slides 3.27 m/s (standing)
+charge	12 x 3	travel 10.28 m at 18.70 m/s; the sole on the ground slides 2.82 m/s (15% of body speed)
+revolver-draw	10 x 3	
+revolver-fire	12 x 3	
+revolver-reload	12 x 9	
+rifle-draw	10 x 3	
+rifle-fire	12 x 3	
+rifle-reload	12 x 9	
+revolver-body	12 x 4	travel 0.00 m at 0.00 m/s; the sole on the ground slides 0.01 m/s (standing)
+rifle-body	12 x 4	travel 0.00 m at 0.00 m/s; the sole on the ground slides 0.01 m/s (standing)
+hit	12 x 2	travel 0.00 m at 0.00 m/s; the sole on the ground slides 0.01 m/s (standing)
+death	12 x 12	travel 0.00 m at 0.00 m/s; the sole on the ground slides 0.26 m/s (standing)
+mount	12 x 5	travel 2.61 m at 2.85 m/s; the sole on the ground slides 3.93 m/s (138% of body speed)

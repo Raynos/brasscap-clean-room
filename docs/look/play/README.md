@@ -32,7 +32,7 @@ sheriff).
 | 6 | Townsfolk walk up nose to nose, blocking | Logic | Fixed, 2af8b0f |
 | 7 | Sand and sky burn out to white toward the sun | Look | Fixed, ce28629 |
 | 8 | Sprint dust is a pale blob underfoot | Look | Fixed, a2772ff |
-| 9 | Coat tails flare out like wings at a sprint | Motion | Open |
+| 9 | Coat tails flare out like wings at a sprint | Motion | Part, 2b0a2f2 |
 | 10 | HUD text looked small on the sheet; fine at full size | Look | No bug |
 | 11 | A panel opens at the left, then jumps to the middle | Look | Not found |
 | 12 | Dust and smoke drew as dark discs | Look | Fixed, 81eb4cc |
