@@ -38,7 +38,18 @@
     if (!a) return note(`${id} is not in the world`);
     await walk(a.pos.x + 2.6, a.pos.z, 30, 1.2);
     await walk(a.pos.x + 1.5, a.pos.z, 5, 0.6);
-    await tap('interact', 1.4);
+    // a townsman walks on while the drifter comes up (and a walker can hold him off), so
+    // a second try goes again to where they stand now
+    for (let t = 0; t < 2 && !P.isOpen; t++) {
+      if (t) {
+        // straight at them from where he stands (a trough or a walker can hold the far side)
+        const p = g.player.pos;
+        const d = Math.hypot(p.x - a.pos.x, p.z - a.pos.z) || 1;
+        await walk(a.pos.x + ((p.x - a.pos.x) / d) * 1.2, a.pos.z + ((p.z - a.pos.z) / d) * 1.2, 5, 0.5);
+      }
+      await tap('interact', 0.4);
+      for (let i = 0; i < 12 && !P.isOpen; i++) await sleep(0.25);
+    }
     if (!P.isOpen) {
       note(`interact opened nothing beside ${id} (${what}) at ${here()}`);
       return false;
@@ -115,10 +126,14 @@
     // and his shop: talk again and take the Trade button
     step('Fitch\'s shop');
     const f = g.rpg.npcs.get('fitch');
-    await tap('interact', 1.4);
-    if (!P.isOpen) {
+    const opened = async () => {
+      await tap('interact', 0.4);
+      for (let i = 0; i < 20 && !P.isOpen; i++) await sleep(0.25);
+      return P.isOpen;
+    };
+    if (!(await opened())) {
       await walk(f.pos.x + 1.5, f.pos.z, 4, 0.6);
-      await tap('interact', 1.4);
+      await opened();
     }
     if (click('.pn-dlg [data-act=trade]')) {
       await sleep(1.6);
