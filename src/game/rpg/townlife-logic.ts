@@ -438,22 +438,25 @@ export function turnStation(home: { x: number; z: number; yaw: number }): Statio
 export const BERTH = { room: 1.3, ahead: 4, stop: 0.75 } as const;
 
 /**
- * A walker's way past the drifter. `tx, tz` is the unit way to where they are
+ * A walker's way past the drifter (or, `room` wider, past a talk: the drifter
+ * and whoever he is talking to, taken as one, so nobody walks between them
+ * through the close shot). `tx, tz` is the unit way to where they are
  * going, `px, pz` the drifter from them. Someone standing in the way is walked
  * round on the side away from him, more sharply the nearer he is, so nobody
  * walks up and stops nose to nose; only right on top of him do they wait.
  * Returns a unit direction and whether to wait.
  */
-export function giveWay(tx: number, tz: number, px: number, pz: number): { x: number; z: number; wait: boolean } {
+export function giveWay(tx: number, tz: number, px: number, pz: number, room: number = BERTH.room): { x: number; z: number; wait: boolean } {
   const ahead = px * tx + pz * tz;
   // + is toward (tz, -tx), the walker's right
   const lat = px * tz - pz * tx;
   const d = Math.hypot(px, pz);
-  if (ahead < -0.3 || ahead > BERTH.ahead || Math.abs(lat) >= BERTH.room) return { x: tx, z: tz, wait: false };
-  if (d < BERTH.stop && ahead > 0) return { x: tx, z: tz, wait: true };
+  const look = BERTH.ahead + room - BERTH.room;
+  if (ahead < -0.3 || ahead > look || Math.abs(lat) >= room) return { x: tx, z: tz, wait: false };
+  if (d < BERTH.stop + room - BERTH.room && ahead > 0) return { x: tx, z: tz, wait: true };
   const side = lat >= 0 ? -1 : 1;
   // the nearer and the more square in the way, the harder the turn
-  const k = (1 - Math.abs(lat) / BERTH.room) * (1.6 - Math.max(0, ahead) / BERTH.ahead);
+  const k = (1 - Math.abs(lat) / room) * (1.6 - Math.max(0, ahead) / look);
   const x = tx + side * tz * k;
   const z = tz - side * tx * k;
   const l = Math.hypot(x, z) || 1;

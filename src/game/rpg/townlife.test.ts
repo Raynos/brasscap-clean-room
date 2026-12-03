@@ -274,6 +274,29 @@ describe('a town with hours: giving the drifter room', () => {
     }
   });
 
+  it('goes round a talk, never between the drifter and whoever he is talking to', () => {
+    // the drifter at (-0.8, 8) talking to someone at (0.8, 8): the walker's line runs between them
+    let x = 0;
+    let z = 0;
+    let near = Infinity;
+    let t = 0;
+    const dt = 1 / 30;
+    const room = BERTH.room + 0.8 + 0.6;
+    for (; t < 40 && Math.hypot(x, 20 - z) > 0.1; t += dt) {
+      const d = Math.hypot(-x, 20 - z);
+      const w = giveWay(-x / d, (20 - z) / d, 0 - x, 8 - z, room);
+      if (!w.wait) {
+        x += w.x * WALK * dt;
+        z += w.z * WALK * dt;
+      }
+      // how near the walker comes to the line between the two
+      const cx = Math.max(-0.8, Math.min(0.8, x));
+      near = Math.min(near, Math.hypot(x - cx, z - 8));
+    }
+    expect(near).toBeGreaterThan(0.9);
+    expect(t).toBeLessThan(20 / WALK + 6);
+  });
+
   it('keeps a straight line past someone off to the side or behind', () => {
     expect(giveWay(0, 1, 2, 3)).toEqual({ x: 0, z: 1, wait: false });
     expect(giveWay(0, 1, 0, -2)).toEqual({ x: 0, z: 1, wait: false });

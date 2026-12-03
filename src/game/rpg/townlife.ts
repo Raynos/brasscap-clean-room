@@ -22,6 +22,7 @@ import {
   DRIFTERS,
   drifterShown,
   giveWay,
+  BERTH,
   lineLength,
   MAIN_STREET,
   mayGoOut,
@@ -194,10 +195,20 @@ export class TownLife {
       const dx = tgt.x - f.pos.x;
       const dz = tgt.z - f.pos.z;
       const d = Math.hypot(dx, dz);
-      // give way to the drifter: walk round him, never up to him (waiting only when right on him)
+      // give way to the drifter: walk round him, never up to him (waiting only when right on him);
+      // in a talk, round him and whoever he is talking to, never between them
       const px = p.x - f.pos.x;
       const pz = p.z - f.pos.z;
-      const way = d > 1e-4 && Math.abs(p.y - f.pos.y) < 3 ? giveWay(dx / d, dz / d, px, pz) : { x: dx / (d || 1), z: dz / (d || 1), wait: false };
+      const talk = g.rpg.talkPartner;
+      let ox = px;
+      let oz = pz;
+      let room: number = BERTH.room;
+      if (talk) {
+        ox = (p.x + talk.pos.x) / 2 - f.pos.x;
+        oz = (p.z + talk.pos.z) / 2 - f.pos.z;
+        room = BERTH.room + Math.hypot(talk.pos.x - p.x, talk.pos.z - p.z) / 2 + 0.6;
+      }
+      const way = d > 1e-4 && Math.abs(p.y - f.pos.y) < 3 ? giveWay(dx / d, dz / d, ox, oz, room) : { x: dx / (d || 1), z: dz / (d || 1), wait: false };
       const step = way.wait ? 0 : f.pace * dt;
       if (d <= step) {
         f.pos.x = tgt.x;

@@ -325,6 +325,10 @@ export class Rpg implements System {
 
   /** Who the drifter is talking to, where the talk began, and whether a blow or a fight has broken it. */
   private talkWith: NpcActor | null = null;
+  /** Whoever the drifter is talking to now (walkers keep out from between them). */
+  get talkPartner(): NpcActor | null {
+    return this.talkWith;
+  }
   private talkStart = new THREE.Vector3();
   private talkHurt = false;
   private talkFight = false;
