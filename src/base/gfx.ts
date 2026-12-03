@@ -153,7 +153,11 @@ export class BaseGfx {
       // The normal's alpha is a veil: solid things write 0, and whatever is drawn over them without
       // depth (dust, smoke, the river) adds its own coverage there. Occlusion belongs to the ground
       // underneath, so it fades out under the veil instead of blackening a pale puff of dust.
-      scenePass.setMRT(mrt({ output, normal: vec4(packNormalToRGB(normalView), 0), velocity }));
+      // (three blends only the colour target unless told: without this a puff of dust overwrote the
+      // normal under it with nothing, and occlusion drew every puff as a dark disc)
+      const targets = mrt({ output, normal: vec4(packNormalToRGB(normalView), 0), velocity });
+      targets.setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending));
+      scenePass.setMRT(targets);
       const depth = scenePass.getTextureNode('depth');
       skyDepth = depth;
       const lit: any = scenePass.getTextureNode('output');
