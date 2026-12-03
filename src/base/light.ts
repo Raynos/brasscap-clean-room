@@ -363,6 +363,7 @@ export class Lamps {
   /** The fill on a face in a talk's close-up (see `portrait`). Always in the scene, dark when unused. */
   private face = new THREE.PointLight(0xffe2c4, 0, 7, LAMP_DECAY);
   private faceOn = 0;
+  private faceNeed = 1;
 
   constructor(scene: THREE.Scene, n: number) {
     for (let i = 0; i < n; i++) {
@@ -397,8 +398,12 @@ export class Lamps {
       _z.set(_c.z, 0, -_c.x).normalize().multiplyScalar(0.8);
       this.face.position.copy(head).add(_c).add(_z);
       this.face.position.y -= 0.2;
+      // A face the sun is already on needs a third of it: with the camera between the sun and the
+      // speaker, under open sky, the whole fill on top of the sun took a face and a shirt to white.
+      const sunOnIt = THREE.MathUtils.smoothstep(_c.normalize().dot(SUN_DIR), 0.1, 0.6) * skyAtPoint(head);
+      this.faceNeed = 1 - 0.67 * sunOnIt;
     }
-    this.face.intensity = 16 * this.faceOn;
+    this.face.intensity = 16 * this.faceOn * this.faceNeed;
   }
 
   /** Where the floor under a point is (the game's physics answers); unset, a lamp is taken to hang 2.6 m up. */
