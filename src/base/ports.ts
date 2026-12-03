@@ -8,7 +8,7 @@
 // before. When the old renderer is deleted these move to where they are used.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, float, floor, fract, max, mix, normalView, normalize, positionGeometry,
+  Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, float, floor, fract, max, mix, mrt, normalView, normalize, positionGeometry,
   positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { air, fall, fogAmount, skyCol } from './air';
@@ -20,16 +20,26 @@ const follow = (u: any) => (typeof u.value === 'number' ? uniform(u.value).onRen
 
 type Port = (m: any, u: Record<string, any>) => void;
 
+/** Set by the frame: true when the scene pass writes normal and velocity beside its colour. */
+export const frame = { targets: false };
+
+/** An effect is its own light: no lamps, no haze, and nothing written to the scene's normal and velocity. */
+function glowOnly(m: any): void {
+  m.lights = false;
+  m.fog = false;
+  if (frame.targets) m.mrtNode = mrt({ normal: vec4(0), velocity: vec4(0) });
+}
+
 /** Additive glow from a vec4 vertex colour: sword trails, tracers. */
 const vertexGlow: Port = (m) => {
   const c = attribute('color', 'vec4');
-  m.fragmentNode = vec4(c.rgb.mul(c.a), 0);
+  m.outputNode = vec4(c.rgb.mul(c.a), 0);
 };
 
 /** Shock rings: one flat colour. */
 const ring: Port = (m, u) => {
   const c = follow(u.uCol);
-  m.fragmentNode = vec4(c.rgb.mul(c.a), 0);
+  m.outputNode = vec4(c.rgb.mul(c.a), 0);
 };
 
 /** A pillar of light over loot and quest posts; `foot` is the y the geometry starts at over its height. */
@@ -40,7 +50,7 @@ const pillar =
     const t = follow(u.uT);
     const y = positionGeometry.y.div(height).add(foot);
     const a = pow(max(float(1).sub(y), 0), power).mul(sin(t.mul(speed).add(y.mul(freq))).mul(0.2).add(lo));
-    m.fragmentNode = vec4(col.mul(a).mul(gain), 0);
+    m.outputNode = vec4(col.mul(a).mul(gain), 0);
   };
 
 /** The locomotive's headlamp: a cone of lit dust. */
@@ -49,7 +59,7 @@ const headlamp: Port = (m, u) => {
   const vT = positionGeometry.z.div(30);
   const edge = smoothstep(0, 0.7, abs(dot(normalView, positionViewDirection)));
   const a = pow(max(float(1).sub(vT), 0), 2).mul(smoothstep(0, 0.1, vT)).mul(edge).mul(k);
-  m.fragmentNode = vec4(vec3(1, 0.78, 0.45).mul(a), 0);
+  m.outputNode = vec4(vec3(1, 0.78, 0.45).mul(a), 0);
 };
 
 /** The lariat's target ring: a turning dashed circle. */
@@ -62,7 +72,7 @@ const reticle: Port = (m, u) => {
   const ang = atan(p.y, p.x).add(t.mul(1.4));
   const dash = smoothstep(0.1, 0.35, abs(sin(ang.mul(3))));
   const a = band.mul(dash).mul(al).mul(sin(t.mul(5)).mul(0.25).add(0.75));
-  m.fragmentNode = vec4(vec3(1.9, 1.35, 0.5).mul(a), 0);
+  m.outputNode = vec4(vec3(1.9, 1.35, 0.5).mul(a), 0);
 };
 
 /** The red disc on the ground that says where a blow will land, filling as it comes. */
@@ -76,7 +86,7 @@ const warning: Port = (m, u) => {
   const fill = filled.mul(r.mul(0.3).add(0.34));
   const spokes = step(0.86, fract(atan(p.y, p.x).mul(3.8197))).mul(filled).mul(0.25);
   const a = edge.mul(0.95).add(fill).add(spokes).add(0.07).mul(al);
-  m.fragmentNode = vec4(vec3(2.6, 0.5, 0.16).mul(a), a.mul(0.5));
+  m.outputNode = vec4(vec3(2.6, 0.5, 0.16).mul(a), a.mul(0.5));
 };
 
 const h21 = (p0: any) => {
@@ -96,7 +106,7 @@ const river: Port = (m, u) => {
   const bedTex = texture(u.tBed.value);
   const bedBox = uniform(u.uBed.value);
   const flow = attribute('flow', 'vec2');
-  m.fragmentNode = Fn(() => {
+  m.outputNode = Fn(() => {
     const wp = positionWorld;
     const fl = normalize(flow.add(1e-4));
     const t = air.time;
@@ -158,7 +168,7 @@ const river: Port = (m, u) => {
 
 /** Nothing: the old sky dome (the base paints the sky as the scene's background). */
 const nothing: Port = (m) => {
-  m.fragmentNode = vec4(0, 0, 0, 0);
+  m.outputNode = vec4(0, 0, 0, 0);
   m.colorWrite = false;
   m.depthWrite = false;
 };
@@ -191,6 +201,7 @@ class ShaderPort extends THREE.NodeMaterial {
   setup(builder: any) {
     const src = (this.fragmentShader ?? '') + (this.vertexShader ?? '');
     const hit = PORTS.find(([k]) => src.includes(k));
+    glowOnly(this);
     if (hit) hit[1](this, this.uniforms ?? {});
     else {
       const key = src.replace(/\s+/g, ' ').slice(0, 90);
@@ -229,6 +240,7 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
   const old: any = points.material;
   const scale = follow(old.uniforms.uScale);
   const m = new THREE.NodeMaterial();
+  glowOnly(m);
   const iPos = attribute('iposition', 'vec3');
   const iCol = attribute('iaCol', 'vec4');
   const iSize = attribute('iaSize', 'float');
@@ -240,7 +252,7 @@ export function particleTwin(points: THREE.Points): THREE.Mesh {
     return vec4(clip.xy.add(corner.mul(px).div(screenSize).mul(clip.w)), clip.z, clip.w);
   })();
   const vCol = varying(iCol);
-  m.fragmentNode = Fn(() => {
+  m.outputNode = Fn(() => {
     const d = dot(corner, corner);
     d.greaterThan(1).discard();
     // a soft-edged facet rather than a fuzzy blob: reads as low-poly dust

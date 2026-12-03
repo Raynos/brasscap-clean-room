@@ -12,7 +12,7 @@ the loop's state.
 | 2 Declare | Done: the ten lines below |
 | 3 References | Codex targets in `docs/look/target/`, style A |
 | 4 Cameras | The 19 golden lenses in `tools/media/shots.js` |
-| 5 Stage 0 | Spike done (below); waiting on Jake's go |
+| 5 Stage 0 | Game runs on the base behind `?base`; Jake's go pending |
 | 6 Blind critic | Not started |
 | 7 Phone fit | Not started |
 | 8 Proof | Not started |
@@ -98,37 +98,57 @@ the layout and the train.
   `src/world/props/town.ts`; props are functions beside it. Raising
   the grammar, the prop kit and the builder raises every place at once.
 
-## The renderer spike, 2026-12-02
+## The render base, 2026-12-02
 
-`src/base/spike.ts` (open with `?spike`; `tools/look/spike.sh` shoots
-it and prints the numbers). The static world on `WebGPURenderer`: node
-materials through the `litBase` and `terrainBase` hooks, `CSMShadowNode`
-with four cascades at 2048, `ao()` at half size on indirect light,
-`traa()`, `bloom()`, `ClusteredLighting` with 64 lamps, the old sky,
-fog and grade ported to nodes. The picture matches the golden frames at
-four lenses (`docs/look/spike/`).
+`src/base/` draws the whole game on three's `WebGPURenderer` when the
+URL has `?base` (the old renderer is still the default until Jake says
+go). `tools/look/base.sh` shoots it and prints the frame's numbers.
 
-Main Street lens, 1440x900, median CPU time of the render call, on a
-shared desktop (relative numbers only):
+| File | What it owns |
+|---|---|
+| `gfx.ts` | The renderer, the tiers, the frame, `installBase` |
+| `air.ts` | Sky, haze and the sunset's numbers, as node functions |
+| `light.ts` | Painted ambient, sun shadow maps, lamps as lights |
+| `mat.ts` | The lit surface, the ground, the far desert |
+| `ports.ts` | The game's small effect shaders, carried over |
 
-| Frame | Draws | Tris | CPU |
+How it takes over without touching the game: `Gfx`, `makeLit` and the
+terrain material each have a hook the base sets; a `ShaderMaterial` the
+renderer meets is rebuilt from nodes by `ShaderPort`; things added to
+the scene are adopted every 20 frames (shadow casters by layer, the
+particle cloud as quads).
+
+The frame: sun shadow maps in tiers round the drifter (24 m every
+frame, 100 m every fifth frame, the whole zone once) -> the scene in
+linear HDR, writing normal and velocity beside its colour -> occlusion
+-> stable anti-aliasing -> bloom -> the room's grade. The phone tier
+has one 40 m map every other frame and the zone map, 12 lamps, 4x
+multisampling and no screen-space passes.
+
+Numbers, a shared desktop, median CPU time of the frame's render call
+(relative only). Old is today's `WebGLRenderer`.
+
+| Frame | Old draws | Base draws | Base CPU |
 |---|---:|---:|---:|
-| Today, `WebGLRenderer` | 1,188 | 2.36M | 3.3 ms |
-| Spike, all on, nothing cached | 4,810 | 9.36M | 27.4 ms |
-| Spike, far cascades cached | 1,870 | 3.74M | 14.5 ms |
-| Spike, cached, one geometry pass | 1,116 | 2.35M | 6.7 ms |
-| Spike, WebGL2 backend, all on | 4,806 | 9.36M | 27.6 ms |
+| Main Street, 1440x900 | 1,081 | 944 | 9.0 ms |
+| Same, with a prepass (`pre`) | | 1,674 | 15.8 ms |
+| Stage Road in play | 1,042 | 955 | 9.9 ms |
+| Stockade fight | 462 | 902 | 5.0 ms |
+| Main Street, phone tier | 856 | 541 | 6.7 ms |
+| Stage Road, phone tier | 798 | 852 | 6.9 ms |
 
-At 804x1748 (phone-sized): today 856 draws and 2.6 ms; the spike 2,956
-draws and 15.4 ms with all on, 812 and 6.6 ms cached, 509 and 4.3 ms
-cached with one geometry pass.
+The old renderer's own render call takes 3.3 ms at Main Street and 2.6
+ms on the phone viewport: a draw costs two to three times as much on
+the new one, on both of its backends. Fewer draws is the lever
+(batching the world's cells; target under 200 a pass).
 
-What it says: a draw costs about twice what it does today (5.7 against
-2.8 microseconds), on both backends. The base must therefore cache the
-far cascades (the sun never moves), keep the phone tier to one geometry
-pass, and batch the world's cells from about 750 draws a pass to under
-200. Not ported in the spike: characters, effects, water, wind, the
-far static shadow beyond 420 m, god rays.
+What the spike before it found (first port, static world only): with
+four cascades redrawn every frame and a prepass, 4,810 draws and 27 ms.
+Hence the tiers above: shadow maps that are not redrawn, and one pass
+over the scene.
+
+Not yet on the base: god rays, wrap lighting on leaves and cloth, the
+river's real shadow (it reads the probe), the old far-shadow softening.
 
 ## Targets
 

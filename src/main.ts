@@ -14,9 +14,7 @@ const canvas = document.getElementById('game') as HTMLCanvasElement;
 // ?base: the render base (src/base) draws everything, on three's WebGPURenderer
 const base = q.has('base') ? import('./base/gfx').then((b) => b.installBase(canvas)) : Promise.resolve();
 
-if (q.has('spike')) {
-  import('./base/spike').catch(fail);
-} else if (q.has('cam') || q.has('show')) {
+if (q.has('cam') || q.has('show')) {
   base.then(() => import('./debug/flycam')).catch(fail);
 } else {
   base

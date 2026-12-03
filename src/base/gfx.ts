@@ -4,13 +4,13 @@
 // the game asks for a renderer or a material (`Gfx`, `makeLit`, the terrain);
 // from then on everything is drawn here. Open the game with ?base to use it.
 //
-// The frame: sun shadow maps (drawn only as they change) -> on the desktop
-// tier a depth, normal and velocity prepass feeding occlusion of indirect
-// light -> the scene in linear HDR, hazed in the materials -> stable
-// anti-aliasing -> bloom -> the room's filmic grade.
+// The frame: sun shadow maps (drawn only as they change) -> the scene in
+// linear HDR, hazed in the materials, writing normal and velocity beside its
+// colour on the desktop tier -> occlusion -> stable anti-aliasing -> bloom ->
+// the room's filmic grade.
 //
-// Flags: gl (the WebGL2 backend), tier=phone|desktop, noao, notraa, nopre,
-// lamps=N, noclust.
+// Flags: gl (the WebGL2 backend), tier=phone|desktop, pre (a prepass), nopre
+// (no screen-space effects), noao, notraa, lamps=N, noclust.
 import * as THREE from 'three/webgpu';
 import {
   Fn, builtinAOContext, cameraPosition, clamp, dot, float, fract, max, mix, mrt, normalView, output, packNormalToRGB, pass,
@@ -27,7 +27,7 @@ import { terrainBase } from '../world/terrain';
 import { air, fogAmount, skyBackground, syncAir } from './air';
 import { Lamps, MesaAmbient, makeSun, syncProbe, type ShadowTier } from './light';
 import { litNode, terrainNode } from './mat';
-import { REPLACED, installPorts, particleTwin, unported } from './ports';
+import { REPLACED, frame, installPorts, particleTwin, unported } from './ports';
 
 const q = new URLSearchParams(location.search);
 
@@ -35,9 +35,13 @@ export interface Tier {
   name: 'phone' | 'desktop';
   maxDpr: number;
   shadows: ShadowTier[];
-  /** A depth, normal and velocity prepass: buys occlusion and stable anti-aliasing for one more pass over the scene. */
-  prepass: boolean;
-  /** Multisampling of the scene when there is no prepass to anti-alias from. */
+  /**
+   * Where occlusion and stable anti-aliasing get depth, normal and velocity:
+   * 'two' a prepass (occlusion on indirect light only, at the cost of drawing
+   * the scene twice), 'one' the scene pass itself, 'none' neither effect.
+   */
+  screen: 'two' | 'one' | 'none';
+  /** Multisampling of the scene when 'none'. */
   samples: number;
   lamps: number;
   clustered: boolean;
@@ -54,7 +58,7 @@ export function pickTier(): Tier {
         { radius: 40, size: 2048, every: 2, bias: -0.0004, normalBias: 0.06 },
         { radius: 0, size: 2048, every: 0, bias: -0.0006, normalBias: 0.6 },
       ],
-      prepass: false,
+      screen: 'none',
       samples: 4,
       lamps: 12,
       clustered: false,
@@ -67,7 +71,7 @@ export function pickTier(): Tier {
       { radius: 100, size: 2048, every: 5, bias: -0.0004, normalBias: 0.14 },
       { radius: 0, size: 4096, every: 0, bias: -0.0006, normalBias: 0.45 },
     ],
-    prepass: !q.has('nopre'),
+    screen: q.has('nopre') ? 'none' : q.has('pre') ? 'two' : 'one',
     samples: 4,
     lamps: Number(q.get('lamps') ?? 48),
     clustered: !q.has('noclust'),
@@ -101,6 +105,7 @@ export class BaseGfx {
   constructor(readonly renderer: THREE.WebGPURenderer) {
     const tier = (this.tier = pickTier());
     const { scene, camera } = this;
+    frame.targets = tier.screen === 'one';
     if (tier.clustered) renderer.lighting = new ClusteredLighting(256, 32, 24, 32);
 
     scene.backgroundNode = skyBackground();
@@ -118,23 +123,37 @@ export class BaseGfx {
 
     // the frame
     const pipeline = (this.pipeline = new THREE.RenderPipeline(renderer));
-    const scenePass = pass(scene, camera, tier.prepass ? {} : { samples: tier.samples });
+    const scenePass = pass(scene, camera, tier.screen === 'none' ? { samples: tier.samples } : {});
     let hdr: any = scenePass;
-    if (tier.prepass) {
+    const occlusion = (depth: any, normal: any) => {
+      const occ = ao(depth, normal, camera);
+      occ.resolutionScale = 0.5;
+      occ.useTemporalFiltering = !q.has('notraa');
+      occ.radius.value = 1.2;
+      occ.thickness.value = 1.5;
+      return occ.getTextureNode().sample(screenUV).r;
+    };
+    if (tier.screen === 'two') {
+      // depth, normal and velocity first: occlusion then falls on indirect light only, as it should
       const pre = pass(scene, camera);
       pre.setMRT(mrt({ output: packNormalToRGB(normalView), velocity }));
       pre.transparent = false; // glows, water and dust have no depth to give
-      const preNormal = sample((uv: any) => unpackRGBToNormal(pre.getTextureNode().sample(uv)));
       const preDepth = pre.getTextureNode('depth');
-      if (!q.has('noao')) {
-        const occ = ao(preDepth, preNormal, camera);
-        occ.resolutionScale = 0.5;
-        occ.useTemporalFiltering = !q.has('notraa');
-        occ.radius.value = 1.2;
-        occ.thickness.value = 1.5;
-        scenePass.contextNode = builtinAOContext(occ.getTextureNode().sample(screenUV).r);
-      }
+      if (!q.has('noao')) scenePass.contextNode = builtinAOContext(occlusion(preDepth, sample((uv: any) => unpackRGBToNormal(pre.getTextureNode().sample(uv)))));
       if (!q.has('notraa')) hdr = traa(scenePass, preDepth, pre.getTextureNode('velocity'), camera);
+    } else if (tier.screen === 'one') {
+      // the scene itself writes normal and velocity beside its colour; occlusion is laid over the lit
+      // picture, fading out of what the sun or a lamp lights brightly (the cheap road: no second pass)
+      scenePass.setMRT(mrt({ output, normal: packNormalToRGB(normalView), velocity }));
+      const depth = scenePass.getTextureNode('depth');
+      const lit: any = scenePass.getTextureNode('output');
+      hdr = lit;
+      if (!q.has('noao')) {
+        const occ = occlusion(depth, sample((uv: any) => unpackRGBToNormal(scenePass.getTextureNode('normal').sample(uv))));
+        const luma = dot(lit.rgb, vec3(0.3, 0.5, 0.2));
+        hdr = vec4(lit.rgb.mul(mix(occ, float(1), smoothstep(0.35, 1.6, luma).mul(0.75))), lit.a);
+      }
+      if (!q.has('notraa')) hdr = traa(hdr, depth, scenePass.getTextureNode('velocity'), camera);
     }
     const glow = bloom(hdr, 0.22, 0.7, 1.15);
     const u = this.u;
@@ -162,11 +181,11 @@ export class BaseGfx {
       return vec4(max(col, 0), 1);
     })();
 
-    // the game warms its shaders up before the first frame: adopt the scene before that too
-    const warm = renderer.compileAsync.bind(renderer);
-    renderer.compileAsync = (...a: any[]) => {
+    // the game warms its shaders up before the first frame. Three's own warm-up compiles for the
+    // canvas, which this frame never draws the scene to; drawing one whole frame compiles what is used.
+    renderer.compileAsync = async () => {
       this.adopt();
-      return warm(...a);
+      this.pipeline.render();
     };
 
     this.stat.backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
