@@ -439,7 +439,9 @@ window.MEDIA_ADAPTER = {
     if (!g) return;
     for (const t of document.querySelectorAll('#ui .feed > .t')) t.remove();
     const h = g.hud;
-    h.bannerQueue.length = 0;
+    // (the HUD's queue has had two shapes: an array of banners, then one Messages queue)
+    if (h.bannerQueue) h.bannerQueue.length = 0;
+    if (h.messages && h.messages.clear) h.messages.clear();
     h.bannerBusy = 0;
     h.bannerNow = null;
     h.banner.classList.remove('on', 'cut');
