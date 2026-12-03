@@ -9,10 +9,14 @@
 # Sets ROOT. Gives the caller `alive` (call it between steps: it keeps the lock
 # fresh, and stops the run if another run took the lock for dead) and closes
 # the browser and frees the lock on exit.
-export AGENT_BROWSER_SESSION="brasscap"
+# A lane that looks often may name itself (LOOK_LANE=art): it gets a browser
+# session and a queue of its own, so its looks do not wait behind another
+# lane's ten-minute bot fight. Runs inside one lane still take turns.
+LANE="${LOOK_LANE:+-$LOOK_LANE}"
+export AGENT_BROWSER_SESSION="brasscap$LANE"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-LOCK="$ROOT/.shots/.browser.lock"
-QUEUE="$ROOT/.shots/.browser.queue"
+LOCK="$ROOT/.shots/.browser$LANE.lock"
+QUEUE="$ROOT/.shots/.browser$LANE.queue"
 mkdir -p "$QUEUE"
 TICKET="$(date +%s)-$$"
 : > "$QUEUE/$TICKET"
