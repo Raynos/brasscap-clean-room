@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
-import { MeshBuilder, type Col } from '../chars/build';
+import { MeshBuilder, mixCol, type Col } from '../chars/build';
 import { clipDuration, type Carry } from '../chars/humanAnim';
 import { buildWeapon, stowOnBack, type WeaponModel } from '../chars/weapons';
 import { input } from '../input';
@@ -44,24 +44,39 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 let handMat: THREE.ShaderMaterial | null = null;
 function handMaterial(): THREE.ShaderMaterial {
   if (!handMat) {
-    handMat = makeLit({ hand: true, rim: 0.35 });
-    handMat.uniforms.uTint!.value.setScalar(0.8);
+    // Lit as the drifter's body is (the same wrap, so a sleeve turned from the sun is filled by sky and
+    // ground and stays the coat's dust colour: without it the arms went brick red and the gloves black
+    // beside a cream coat), and less glossy than a gun on a hip: a flat of blued steel a hand from the
+    // eye took the whole sun and showed as a blank cream box.
+    handMat = makeLit({ hand: true, rim: 0.35, wrap: 0.22, gloss: -0.7 });
+    handMat.uniforms.uTint!.value.setScalar(1);
   }
   return handMat;
 }
 
-/** A gloved fist round the grip, a shirt cuff, and a coat sleeve running down out of frame. */
-function buildArm(sleeve: Col, skin: Col, toX: number, toY: number, toZ: number): THREE.Mesh {
+/** A gloved fist round the grip, the glove's short gauntlet, the coat's turned cuff, and its sleeve running down out of frame. */
+function buildArm(sleeve: Col, skin: Col, toX: number, toY: number, toZ: number, rake = 0): THREE.Mesh {
   const m = new MeshBuilder();
-  m.blob(0, -0.05, -0.004, 0.03, 0.046, 0.04, 7, 4, skin, 0);
+  // the fist lies along the grip it holds: a revolver's is raked back (chars/weapons.ts), and a fist
+  // set upright left the grip standing out behind it
+  m.push();
+  if (rake) m.translate(0, -0.012, -0.012).rotate(rake, 0, 0);
+  m.blob(0, -0.05, -0.004, 0.03, 0.05, 0.04, 7, 4, skin, 0);
   m.box(0, -0.028, 0.03, 0.044, 0.026, 0.03, skin, 0);
   m.blob(-Math.sign(toX) * 0.026, -0.03, 0.006, 0.014, 0.03, 0.02, 5, 3, skin, 0);
-  const wx = toX * 0.16;
-  const wy = -0.085 + toY * 0.1;
-  const wz = -0.02 + toZ * 0.16;
-  m.rod([0, -0.07, -0.012], [wx, wy, wz], 0.03, 0.034, 7, skin, 0);
-  m.rod([wx, wy, wz], [wx + toX * 0.05, wy + toY * 0.05, wz + toZ * 0.05], 0.043, 0.045, 8, 0xd8ccb4, 0);
-  m.rod([wx + toX * 0.04, wy + toY * 0.04, wz + toZ * 0.04], [toX, toY, toZ], 0.047, 0.058, 8, sleeve, 0);
+  const w0 = m.xf(0, -0.07, -0.012);
+  m.pop();
+  // (the sleeve starts a hand's breadth under the fist: with a long glove and the sleeve out of frame
+  // the arm was all glove, and the hero's cream coat was nowhere in his own hands)
+  const wx = w0.x + toX * 0.07;
+  const wy = w0.y - 0.008 + toY * 0.045;
+  const wz = w0.z - 0.004 + toZ * 0.07;
+  m.rod([w0.x, w0.y, w0.z], [wx, wy, wz], 0.03, 0.035, 7, skin, 0);
+  // The coat's cloth, paled toward the cream it shows in the sun on his back: a hand from the eye and
+  // turned from the light, the coat's own dust colour came out brick orange.
+  const cloth = mixCol(sleeve, 0xe6d8bc, 0.32);
+  m.rod([wx, wy, wz], [wx + toX * 0.035, wy + toY * 0.035, wz + toZ * 0.035], 0.045, 0.047, 8, cloth, 0);
+  m.rod([wx + toX * 0.03, wy + toY * 0.03, wz + toZ * 0.03], [toX, toY, toZ], 0.043, 0.058, 8, cloth, 0);
   const mesh = new THREE.Mesh(m.geometry(), handMaterial());
   mesh.frustumCulled = false;
   return mesh;
@@ -76,11 +91,14 @@ interface Pose {
   rz: number;
 }
 const pose = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): Pose => ({ x, y, z, rx, ry, rz });
+// Aimed, the gun comes up under the eye and a little to the right, canted in, its muzzle short of the
+// crosshair: the sight line and the man at the end of it stay clear. (Held dead centre under the
+// crosshair it was seen from straight behind, a hexagon of cylinder on a fist over the target's body.)
 const VM: Record<string, { hip: Pose; ads: Pose }> = {
-  revolvers: { hip: pose(0.2, -0.2, -0.62, 0.02, 0.07, -0.04), ads: pose(0, -0.094, -0.5) },
-  lever: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0, -0.1, -0.52) },
-  coachgun: { hip: pose(0.16, -0.2, -0.56, 0.02, 0.07, -0.06), ads: pose(0, -0.094, -0.52) },
-  buffalo: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0, -0.1, -0.5) },
+  revolvers: { hip: pose(0.2, -0.2, -0.62, 0.02, 0.07, -0.04), ads: pose(0.1, -0.15, -0.6, 0.03, 0.1, -0.14) },
+  lever: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
+  coachgun: { hip: pose(0.16, -0.2, -0.56, 0.02, 0.07, -0.06), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
+  buffalo: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
 };
 
 class Viewmodel {
@@ -133,7 +151,7 @@ class Viewmodel {
       w.mesh.frustumCulled = false;
       w.mesh.material = handMaterial();
       const s = mirror ? 1 : -1;
-      turn.add(buildArm(this.sleeve, this.skin, s * 0.13, -0.4, -0.34));
+      turn.add(buildArm(this.sleeve, this.skin, s * 0.13, -0.4, -0.34, cls === 'revolvers' ? 0.42 : 0));
       g.add(turn);
       return w;
     };
@@ -151,7 +169,9 @@ class Viewmodel {
     this.reloadT = -1;
   }
 
-  fire(strength: number): void {
+  fire(strength: number, aimed = false): void {
+    // aimed, the left revolver is down out of the frame: the one in view does the shooting, so its flash is seen
+    if (aimed) this.side = 0;
     const i = this.cls === 'revolvers' ? this.side : 0;
     this.kickV[i]! += 13 * strength;
     if (this.cls === 'revolvers') this.side = 1 - this.side;
@@ -235,9 +255,9 @@ class Viewmodel {
       z += kick * 0.05 + lever * 0.03;
       g.position.set(x, y, z);
       g.rotation.set(
-        THREE.MathUtils.lerp(def.hip.rx, 0, k) + kick * 0.26 - down * 0.9 + rl * 0.5 - rlDip * 0.07 + this.swayY - lever * 0.22,
-        THREE.MathUtils.lerp(def.hip.ry * side, 0, k) + this.swayX * side * 0 + this.swayX + sprint * 0.5 * side,
-        THREE.MathUtils.lerp(def.hip.rz * side, 0, k) + rlRoll + rl * 0.55 * side + sprint * 0.3 * side + lever * 0.25,
+        THREE.MathUtils.lerp(def.hip.rx, isLeft ? 0 : def.ads.rx, k) + kick * 0.26 - down * 0.9 + rl * 0.5 - rlDip * 0.07 + this.swayY - lever * 0.22,
+        THREE.MathUtils.lerp(def.hip.ry * side, isLeft ? 0 : def.ads.ry, k) + this.swayX * side * 0 + this.swayX + sprint * 0.5 * side,
+        THREE.MathUtils.lerp(def.hip.rz * side, isLeft ? 0 : def.ads.rz, k) + rlRoll + rl * 0.55 * side + sprint * 0.3 * side + lever * 0.25,
       );
     };
     place(this.right, 1, this.kick[0]!, false);
@@ -298,7 +318,9 @@ export class Combat implements System {
     const g = game;
     g.gfx.scene.add(g.gfx.camera);
     const look = g.player.human.look;
-    this.vm = new Viewmodel(g.gfx.camera, look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves ?? look.skin);
+    // (gloves are dulled toward a grey-brown: saddle leather lit a hand from the eye came out orange,
+    // where on the body his hands are near black)
+    this.vm = new Viewmodel(g.gfx.camera, look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin);
     this.trail = new Trail(g.gfx.scene);
     bus.on('player:died', () => this.onDeath());
     bus.on('item:equipped', () => this.refreshHands(true));
@@ -451,7 +473,7 @@ export class Combat implements System {
       const mw = this.held.mesh.matrixWorld;
       const u = this.swingT / this.swingDur;
       this.trail.on = (this.swinging && u > 0.22 && u < 0.72) || !!this.multi || (!!this.dash && this.dash.t > 0.05);
-      this.trail.update(dt, _a.copy(this.held.base).applyMatrix4(mw), _b.copy(this.held.tip).applyMatrix4(mw));
+      this.trail.update(dt, _a.copy(this.held.base).applyMatrix4(mw), _b.copy(this.held.tip).applyMatrix4(mw), g.gfx.camera.position);
     } else {
       this.trail.on = false;
       this.trail.update(dt, _a, _a);
@@ -754,7 +776,7 @@ export class Combat implements System {
     this.nextShot = null;
     const pellets = special?.slug ? 1 : (w.pellets ?? 1);
     const maxDist = w.falloff?.[1] ?? 80;
-    this.vm.fire(Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16));
+    this.vm.fire(Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16), cam.ads > 0.5);
     const muzzle = this.vm.muzzle(cg, new THREE.Vector3());
     g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false);
     const right = new THREE.Vector3().crossVectors(base, cg.up).normalize();
