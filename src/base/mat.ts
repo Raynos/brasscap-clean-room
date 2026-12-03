@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
   normalize, positionGeometry, positionLocal, reflect, positionViewDirection, positionWorld, pow, select, sin, smoothstep, sqrt, step, texture, uniform,
-  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, Discard, mrt, normalFlat,
+  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, Discard, mrt, normalFlat, screenCoordinate,
 } from 'three/tsl';
 import { hand } from '../render/lit';
 import { APRON, RIVER_Y, ZONE } from '../world/layout';
@@ -97,6 +97,72 @@ const mottle = (amount: number) => {
   return float(1).add(blotch.sub(0.55).mul(0.3 * amount)).add(tooth.sub(0.5).mul(0.2 * amount));
 };
 
+/**
+ * What a built thing is made of, drawn on it. The builder says which way each piece's grain runs
+ * and whether it is timber or masonry (the `grain` attribute); a face of one flat colour was the
+ * critic's "timber one colour per face" and "masonry blank".
+ *   timber: streaks along the piece, and the dark lines of the grain itself, which are the
+ *           contours of a field drawn out thirty to one, so they run long and close on themselves
+ *           the way flat-sawn grain does; the end of a piece is darker.
+ *   masonry: a few cracks and the flat patches between them, here and there, not all over.
+ *   anything else that stands upright: the faint run marks of weather down it.
+ */
+const built = (gloss: any) => {
+  const c = cloudTexture();
+  const d = detailTexture();
+  const g4 = attribute('grain', 'vec4');
+  const p = positionGeometry;
+  const nG = normalize(cross(dFdx(p), dFdy(p)));
+  const dull = float(1).sub(smoothstep(0.12, 0.4, gloss));
+  // timber
+  const ax = normalize(g4.xyz.add(vec3(0, 1e-4, 0)));
+  const along = dot(p, ax);
+  const across = dot(p, cross(ax, nG));
+  const end = smoothstep(0.75, 0.95, abs(dot(ax, nG)));
+  // (the cloud's coarsest cell is a quarter of its tile: across a hand's breadth of timber the
+  // tile has to pass several times, or a beam holds one soft blot and no grain at all)
+  const streak = texture(c, vec2(along.mul(0.23), across.mul(6.1))).r.sub(0.5);
+  const field = texture(c, vec2(along.mul(0.1).add(0.37), across.mul(3.3).add(0.21))).b;
+  const f = fract(field.mul(6));
+  const line = float(1).sub(smoothstep(0.04, 0.13, min(f, float(1).sub(f))));
+  const timberK = max(g4.w, 0).mul(dull);
+  const timber = float(1).add(streak.mul(0.62)).mul(float(1).sub(line.mul(0.32))).mul(float(1).sub(end.mul(0.22)));
+  // masonry, and the weather on anything upright
+  const flat = abs(nG.y).greaterThan(0.7);
+  const q = select(flat, p.xz, vec2(select(abs(nG.x).greaterThan(abs(nG.z)), p.z, p.x), p.y));
+  const D = texture(d, q.div(14));
+  const where = smoothstep(0.54, 0.66, texture(c, q.div(7.3).add(0.63)).r);
+  const stoneK = max(g4.w.negate(), 0);
+  const stone = float(1).sub(D.r.mul(where).mul(0.3)).mul(float(1).add(D.g.sub(0.5).mul(0.22).mul(where.mul(0.8).add(0.2))));
+  const runs = texture(c, vec2(q.x.mul(0.8), q.y.mul(0.06))).b.sub(0.5).mul(select(flat, float(0), float(0.2)));
+  const other = float(1).add(runs.mul(dull));
+  return mix(mix(other, timber, timberK), stone.mul(float(1).add(runs.mul(0.6))), stoneK);
+};
+
+/**
+ * A post between the lens and the drifter. The ground's cells are each one draw, so a hitching
+ * post or a telegraph pole in one cannot be faded as a plant is; instead the timbers (and only
+ * those: a wall with a hole in it shows the nothing inside the house) are left out of the picture,
+ * on a screen-door pattern, where they stand on the line from the lens to his chest or hard up
+ * against the lens. Their shadows stay: this is the picture's mask, not the shadow's.
+ */
+const lensMask = () => {
+  const g4 = attribute('grain', 'vec4');
+  const eye = air.lensAt.xyz;
+  const to = air.lensTo.sub(eye);
+  const len = max(length(to), 1e-3);
+  const dir = to.div(len);
+  const rel = positionWorld.sub(eye);
+  const t = dot(rel, dir);
+  const across = length(rel.sub(dir.mul(t)));
+  const between = smoothstep(-0.2, 0.1, t).mul(float(1).sub(smoothstep(len.sub(0.9), len.sub(0.45), t)));
+  const onLine = float(1).sub(smoothstep(0.45, 0.8, across)).mul(between);
+  const atLens = float(1).sub(smoothstep(0.5, 1.0, length(rel)));
+  const gone = max(onLine, atLens).mul(max(g4.w, 0)).mul(air.lensAt.w);
+  const door = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
+  return gone.mul(1.02).lessThanEqual(door);
+};
+
 const handSun = uniform(1).onRenderUpdate(() => hand.sun.value);
 const handKey = uniform(hand.key.value);
 
@@ -125,7 +191,9 @@ export function litNode(opts: any = {}): THREE.Material {
   const pale = dot(min(alb, vec3(1)), vec3(0.2126, 0.7152, 0.0722));
   const drawn = float(1).div(max(pale.sub(0.3), 0).mul(2 * dial('white', 1)).add(1));
   const k = opts.rim ? 0.55 : 1.4;
-  m.colorNode = surface.rich && k > 0 && !opts.transparent ? vec4(min(alb, vec3(1)).mul(drawn).mul(mottle(k)), 1) : vec4(min(alb, vec3(1)).mul(drawn), 1);
+  const made = opts.grain && surface.rich && !opts.transparent ? built(vc.a) : float(1);
+  if (opts.grain && !opts.transparent) m.maskNode = lensMask();
+  m.colorNode = surface.rich && k > 0 && !opts.transparent ? vec4(min(alb, vec3(1)).mul(drawn).mul(mottle(k)).mul(made), 1) : vec4(min(alb, vec3(1)).mul(drawn), 1);
   const gloss = clamp(vc.a.add(u.uGloss), 0, 1);
   m.roughnessNode = float(1).sub(gloss.mul(0.72));
   m.metalnessNode = float(0);
@@ -345,7 +413,12 @@ export function terrainNode(): THREE.Material {
     // metre broad they were stains, not tracks)
     const worn = smoothstep(0.3, 0.62, N(wp.xz.div(6.1)).g.add(N(wp.xz.div(1.7)).b.mul(0.3)));
     const track = abs(abs(off).sub(0.74));
-    const rut = fall(0.04, 0.2, track).mul(worn);
+    // (a street broad enough for two wagons has a second pair either side, wandering by itself:
+    // one pair down the middle of Main Street, at a fifth, was all a street 12 m wide had)
+    const off2 = abs(off.add(N(wp.xz.div(17).add(0.4)).g.sub(0.5).mul(0.9))).sub(2.7);
+    const track2 = abs(abs(off2).sub(0.74));
+    const worn2 = smoothstep(0.36, 0.66, N(wp.xz.div(7.3).add(0.31)).g.add(N(wp.xz.div(1.7)).b.mul(0.3)));
+    const rut = max(fall(0.04, 0.2, track).mul(worn), fall(0.04, 0.17, track2).mul(worn2).mul(0.8));
     // the earth a wheel pushes out stands as a pale ridge either side of its rut
     const berm = fall(0.06, 0.2, abs(track.sub(0.36))).mul(worn);
     const crown = float(1).sub(smoothstep(0.15, 0.5, abs(off))).mul(scuff);
@@ -360,10 +433,10 @@ export function terrainNode(): THREE.Material {
     const span = max(length(dFdx(wp.xz)), length(dFdy(wp.xz)));
     const steady = fall(1.8, 3.2, max(abs(dFdx(ramp)), abs(dFdy(ramp))).div(max(span, 1e-4)));
     const onRoad = w.mul(step(0.03, rd.b)).mul(inside).mul(steady);
-    alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.2).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.1)));
+    alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.36).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.12)));
     // hoof and boot prints down the middle of a road: small dark dents, thickest between the ruts
     const print = fall(0.34, 0.42, D(wp.xz.div(5.3).add(0.21)).b).mul(fall(0.2, 1.3, abs(off))).mul(onRoad);
-    alb.mulAssign(float(1).sub(print.mul(0.4)));
+    alb.mulAssign(float(1).sub(print.mul(0.5)));
     // (and all over a street or a yard, thinner: trodden earth is pocked wherever people walk)
     const trod = fall(0.37, 0.43, D(wp.xz.div(4.1).add(0.53)).b).mul(w).mul(fall(25, 70, length(wp.sub(cameraPosition))));
     alb.mulAssign(float(1).sub(trod.mul(0.3)));

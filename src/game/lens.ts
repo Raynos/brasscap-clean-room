@@ -5,6 +5,7 @@
 // juniper never fills the picture; only instances can fade (a cell is drawn
 // whole), and the arm keeps the lens out of the rest.
 import * as THREE from 'three';
+import { atmo } from '../render/atmosphere';
 import { makeLit } from '../render/lit';
 import type { Dresser } from '../world/dress';
 import { BUILT_PLANTS, fitShape, holdAt, inShape, placeShape, PLANT_KIND, ShapeGrid, sweepShape, type LensShape } from '../world/lens-logic';
@@ -120,6 +121,10 @@ export class PlantLens {
   update(dt: number, lens: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, on = true): void {
     const want = this.want;
     want.clear();
+    // what is built into the ground's cells cannot be faded here (a cell is one draw): the material
+    // is told where the lens and his chest are, and leaves out the timbers on the line between them
+    atmo.uLensAt.value.set(lens.x, lens.y, lens.z, on ? 1 : 0);
+    atmo.uLensTo.value.set((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
     if (on) {
       const g = this.grid;
       const x0 = Math.min(lens.x, a.x, b.x) - 1.0;
