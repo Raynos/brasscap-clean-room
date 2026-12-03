@@ -88,8 +88,14 @@ export function litNode(opts: any = {}): THREE.Material {
   const vc = vertexColor();
   let alb: any = vc.rgb.mul(u.uTint);
   if (opts.map) alb = alb.mul(pow(texture(opts.map, uv()).rgb, vec3(2.2)));
+  // Nothing painted is as white as its paint pot. Whitewash, canvas and a signal post took four or
+  // five times the light the red rock round them did, so in a cliff's shade they stood out as if
+  // lit from inside. Pale colours are drawn in: a white is under half of itself, a mid tone is left.
+  // (Over 1 is a light source and keeps its glow, below.)
+  const pale = dot(min(alb, vec3(1)), vec3(0.2126, 0.7152, 0.0722));
+  const drawn = float(1).div(max(pale.sub(0.3), 0).mul(2 * dial('white', 1)).add(1));
   const k = opts.rim ? 0.55 : 1.4;
-  m.colorNode = surface.rich && k > 0 && !opts.transparent ? vec4(min(alb, vec3(1)).mul(mottle(k)), 1) : vec4(min(alb, vec3(1)), 1);
+  m.colorNode = surface.rich && k > 0 && !opts.transparent ? vec4(min(alb, vec3(1)).mul(drawn).mul(mottle(k)), 1) : vec4(min(alb, vec3(1)).mul(drawn), 1);
   const gloss = clamp(vc.a.add(u.uGloss), 0, 1);
   m.roughnessNode = float(1).sub(gloss.mul(0.72));
   m.metalnessNode = float(0);
