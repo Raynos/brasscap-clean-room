@@ -1,6 +1,6 @@
 # Remaster Brasscap Mesa
 
-> **State:** in progress, 2026-12-02.
+> **State:** in progress, 2026-12-03.
 
 Jake's order: remaster and improve this clean room. Pump up the
 graphics first (the biggest win), fix the bugs, the game and the world
@@ -32,7 +32,7 @@ Fix first, eleven items:
 | 3 | No band leaks | Done | `round-1/combat.md` |
 | 4 | Failed pack leaves | Done | `round-1/combat.md` |
 | 5 | Second step, tracker | Done | `round-1/systems.md` |
-| 6 | Rails at deadly drops | Partial | Guards lane dresses them |
+| 6 | Rails at deadly drops | Done | `docs/look/guards/` |
 | 7 | Snags on approaches | Done | `round-1/systems.md` |
 | 8 | Camera in rock | Done | `round-1/systems.md` |
 | 9 | Aim toggle, hint words | Done | `round-1/systems.md` |
@@ -63,10 +63,11 @@ Round 1 is written up in `docs/ROUND-1.md` (d116029): ten of eleven
 fix-first items done, rails partial; a fresh run reaches the ending
 card on phone and desktop (about 370 s each, all 13 main quests, no
 stalls); the five daily rules are proven in play in all three
-dungeons. Left: the 1014 guards at drops are colliders being given
-bodies (guards lane), and 41 pieces need rails built by hand. One
-question for Jake is in that file: should a daily run ever be harder
-than the story fight just before it.
+dungeons. The guards at drops now have bodies: 1,025 pieces drawn as
+rim rock, rail, fence or rope by place, and 15 set by hand
+(`docs/look/guards/`). Four colliders stand where no body belongs and
+are left bare. One question for Jake is in `docs/ROUND-1.md`: should a
+daily run ever be harder than the story fight just before it.
 
 ## 2. Review R1 (`docs/REVIEW-R1.md`)
 
@@ -77,7 +78,7 @@ ten gaps:
 |---|---|---|
 | 1 | Fair fights | Done |
 | 2 | Band leaks, event remnants | Done |
-| 3 | Unguarded edges | Running (world-design lane) |
+| 3 | Unguarded edges | Done (guards have bodies) |
 | 4 | The world is not alive | Done (town with hours) |
 | 5 | No chat | Done |
 | 6 | Camera in geometry | Done; two golden cameras fixed today |
@@ -103,8 +104,8 @@ The eight steps of its loop:
 | 3 References | Done: codex targets, style A |
 | 4 Cameras | Done: 19 golden lenses |
 | 5 Stage 0, then groups | Base is the default; groups under way |
-| 6 Blind critic | Round 1 done: 4.0 of 10 |
-| 7 Phone fit | Not started |
+| 6 Blind critic | Rounds 1 to 3: 4.0, 4.64, 5.7; 4 running |
+| 7 Phone fit | Trimmed to 1.02M triangles; fps to prove |
 | 8 Proof | Not started |
 
 Its technique groups, coarsely. The tick list of all 92 techniques
@@ -116,15 +117,15 @@ is in `docs/LOOK.md`: 12 done, 42 part, 11 not started, 3 running,
 | A Direction | Done |
 | B Light | Shadows, ambient, lamps, fill in; balance open |
 | C Sky and weather | Sky, cloud, haze, shafts in; storm unchecked |
-| D Surfaces | Rock, ground, houses in; timber, props running |
-| E Form, plants, water | Water in; plants running; ledges open |
+| D Surfaces | Rock, ground, houses, timber, props in |
+| E Form, plants, water | Water, plants in; ledges open |
 | F Characters | People rebuilt; three asks open |
-| G Motion | Not started |
+| G Motion | Feet planted; clip critic to come |
 | H Combat effects | Carried over; not judged yet |
 | I Camera and lens | Spring arm in; lens not started |
 | J HUD and presentation | Logic in; look not started |
 | K The image | Tone, bloom, anti-aliasing in; grain to fix |
-| L Budget | Far blocks merged; triangles over the ceiling |
+| L Budget | Phone under its ceiling; six views +3 to +9% |
 
 The old renderer (`src/render` GLSL and post, `?old`) is deleted.
 
@@ -167,7 +168,7 @@ target, fix the worst item, shoot again.
 
 | Media set | Count | Targets | Critic |
 |---|---|---|---|
-| Golden frames | 19 | All painted | Round 1 done |
+| Golden frames | 19 | All painted | Round 3 done |
 | Phone play frames | 9 | All painted | Not judged |
 | Zone stills | 48 | 7 painted | Not judged |
 | HUD stills | 18 | 2 more painted | Not judged |
@@ -201,19 +202,24 @@ To do:
 3. The play loop (added 2026-12-02 on Jake's word): record the first
    two minutes of real play, read the sheets, fix what a player
    meets. `docs/look/play/README.md` keeps the list: 29 found over
-   four rounds (the last plays on to minute six), 24 fixed. Open: two
-   small collider rows (logic lane), coat tails part fixed, speech
-   bubbles under the phone's button column.
-4. Critic round 2 on the goldens: running. Before it, the lead laid
-   every golden beside its target and fixed what measured wrong (sky,
-   shade, haze, upper mesa beds, rock joints, silver, storm dust,
-   roofs, sun disc).
+   five rounds (the last plays on to minute six), 34 fixed. Open: the
+   camera in a prickly pear and with his back to the covered wagon
+   (both need a camera rule chosen, not a collider), coat tails part
+   fixed.
+4. Critic rounds on the goldens: round 2 scored 4.64 and round 3
+   5.7 (16 broken, two frames under 5). What each named and what was
+   done is in `docs/LOOK.md`. Round 4 is running; the loop ends at two
+   clean rounds in a row.
 5. Targets and a critic for HUD, combat and clips; then the HUD,
-   title and loading look, effects, and motion (motion lane running).
-6. Finish round 1: done but for the rails.
-7. Delete the old renderer. Bake and remove the look dials.
-8. Phone fit: trim to the triangle ceiling, hold 60 fps (lane
-   running).
+   title and loading look, effects, and motion. A fresh six-minute
+   recording is being made for that critic.
+6. Finish round 1: done.
+7. Delete the old renderer: done. Bake and remove the look dials:
+   to do when the critic rounds end.
+8. Phone fit: trimmed (Main Street 1.02M triangles against a 900k
+   aim; ceilings 314 draws, 1,075,000 triangles). To do: prove 60 fps
+   in the worst view, and bring the six views the guards put 3 to 9%
+   over back under.
 9. Re-shoot all media. Second score against the review. The board.
 
 ## Jake's gates
@@ -224,19 +230,19 @@ To do:
 | 2 Renderer | Passed: go, the base is the default |
 | 3 Before and after | Not reached |
 
-## Lanes running, 2026-12-03
+## Lanes, 2026-12-03
 
 | Lane | Model | Doing |
 |---|---|---|
 | Lead | Fable | Renderer, light, the target loop on the goldens |
-| Critic round 2 | Fable | Blind read of the goldens against targets |
-| Guards and masonry | Fable | Bodies for the guards, hand rails |
-| First-play logic | Opus | Two collider rows, a fresh recording |
-| Phone fit | Opus | Where the triangles go, then the trim |
+| Critic round 4 | Fable | Blind read of the goldens against targets |
 
 Finished: plants (`docs/look/country/`), dungeons
 (`round-1/borrows.md`), people (`docs/look/people/`), critic round 1,
 props and timber (`docs/look/props/`), sibling study
 (`docs/look/siblings/`), world design (`round-1/world.md`), round 1
 close-out (`docs/ROUND-1.md`), motion (`docs/look/motion/`: feet stay
-planted, sole slide at a walk down from 84% to 3% of body speed).
+planted, sole slide at a walk down from 84% to 3% of body speed),
+critic rounds 2 and 3 (`docs/look/critic/`), phone fit, the old
+renderer's deletion, guards and house backs (`docs/look/guards/`),
+first-play logic (`docs/look/play/README.md`).
