@@ -1,0 +1,189 @@
+// @ts-nocheck
+// The render base's surfaces: one physically based model for everything lit.
+// `litNode` is what `makeLit` hands out (vertex colour is albedo, vertex alpha
+// is gloss, facets are flat); `terrainNode` is the ground; `farGroundNode` the
+// desert beyond the zone. All three take the same sun, shadow, ambient and
+// lamps, because they are the same material class.
+import * as THREE from 'three/webgpu';
+import {
+  Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
+  normalize, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, sin, smoothstep, step, texture, uniform,
+  uv, varying, vec2, vec3, vec4, vertexColor,
+} from 'three/tsl';
+import { hand } from '../render/lit';
+import { RIVER_Y } from '../world/layout';
+import { strataTexture } from '../world/terrain';
+import { N, air, fall, srgb } from './air';
+import { skyVis } from './light';
+
+/** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
+const windPos = (amount: any) =>
+  Fn(() => {
+    const p = positionLocal;
+    const wp = modelWorldMatrix.mul(vec4(p, 1)).xyz;
+    const hgt = max(positionGeometry.y, 0);
+    const ph = wp.x.mul(0.13).add(wp.z.mul(0.17));
+    const t = air.time;
+    const gust = sin(t.mul(1.3).add(ph)).mul(0.6).add(sin(t.mul(2.9).add(ph.mul(1.7))).mul(0.4));
+    const flutter = sin(t.mul(7).add(wp.x.mul(2.1)).add(wp.z.mul(1.7))).mul(0.12);
+    const amt = amount.mul(hgt).mul(hgt).mul(0.5);
+    return p.add(vec3(gust.add(flutter).mul(amt).mul(0.8), 0, gust.mul(0.6).add(flutter).mul(amt).mul(-0.5)));
+  })();
+
+const handSun = uniform(1).onRenderUpdate(() => hand.sun.value);
+const handKey = uniform(hand.key.value);
+
+/** A lit, faceted surface (see LitOpts in render/lit.ts). */
+export function litNode(opts: any = {}): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial();
+  m.flatShading = !opts.smooth;
+  const u = {
+    uTint: uniform(new THREE.Color(opts.color ?? 0xffffff)),
+    uGloss: uniform(opts.gloss ?? 0),
+    uEmissive: uniform(new THREE.Color(opts.emissive ?? 0x000000).multiplyScalar(opts.emissiveStrength ?? 1)),
+    uFlashCol: uniform(new THREE.Color(3, 2.6, 2.2)),
+    uFlash: uniform(0),
+    uOpacity: uniform(1),
+    uWrap: uniform(opts.wrap ?? 0),
+    uRim: uniform(opts.rim ?? 0),
+    uWind: uniform(opts.wind ?? 0),
+  };
+  const vc = vertexColor();
+  let alb: any = vc.rgb.mul(u.uTint);
+  if (opts.map) alb = alb.mul(pow(texture(opts.map, uv()).rgb, vec3(2.2)));
+  m.colorNode = vec4(min(alb, vec3(1)), 1);
+  const gloss = clamp(vc.a.add(u.uGloss), 0, 1);
+  m.roughnessNode = float(1).sub(gloss.mul(0.72));
+  m.metalnessNode = float(0);
+  // colour over 1 is a light source (lamp glass, windows), as it always was here
+  let glow: any = max(alb.sub(1), 0).mul(5).add(u.uEmissive);
+  if (opts.rim) {
+    // a back-light rim from the low sun and the sky, so figures lift off the ground behind them
+    const V = normalize(cameraPosition.sub(positionWorld));
+    const rim = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 3);
+    const toward = max(dot(V.negate(), air.sunDir), 0);
+    glow = glow.add(air.sunCol.mul(toward.mul(toward).mul(0.5).add(0.06)).mul(0.6).add(air.skyCol.mul(0.25)).mul(rim).mul(u.uRim).mul(skyVis));
+  }
+  if (opts.hand) {
+    // held at the eye: lit as the head is lit, never by its own tiny shadow, with a soft key over the shoulder
+    m.receivedShadowNode = () => handSun;
+    const key = max(dot(normalWorld, handKey), 0);
+    glow = glow.add(min(alb, vec3(1)).mul(vec3(1, 0.86, 0.7).mul(key).mul(0.55).add(air.skyCol.mul(0.25))).mul(max(skyVis, 0.35)));
+  }
+  m.emissiveNode = mix(glow, u.uFlashCol, u.uFlash);
+  if (opts.wind) m.positionNode = windPos(u.uWind);
+  m.side = opts.side ?? THREE.FrontSide;
+  m.transparent = opts.transparent ?? false;
+  if (m.transparent) m.opacityNode = u.uOpacity;
+  m.depthWrite = opts.depthWrite ?? true;
+  m.uniforms = u; // the handles the game pokes (tint, flash, opacity)
+  return m;
+}
+
+/** The ground: strata on the faces, sand on the flats, roads, the mines' rock and silver, the river bed. */
+export function terrainNode(): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial();
+  m.flatShading = true;
+  const roads = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+  roads.needsUpdate = true;
+  const roadTex = texture(roads);
+  const att = attribute('att', 'vec4');
+  const vAo = varying(att.x);
+  const vMat = varying(floor(att.z.mul(255).add(0.5))).setInterpolation('flat');
+  const strata = strataTexture();
+  const silverV = float(0).toVar('silver');
+  const glossV = float(0).toVar('gloss');
+  m.colorNode = Fn(() => {
+    const wp = positionWorld;
+    const n = normalWorld;
+    const nLow = N(wp.xz.div(310)).r;
+    const nMid = N(wp.xz.div(46)).g;
+    const cliffUv = vec2(wp.x.add(wp.z), wp.y);
+    const nFace = N(cliffUv.mul(vec2(1 / 23, 1 / 90))).g;
+    const nFine = N(cliffUv.div(5).add(wp.zx.div(7))).b;
+    const nGrain = N(wp.xz.div(3.3).add(wp.y.div(4.1))).b;
+    // rock faces: strata by height
+    const yy = wp.y.add(nLow.sub(0.5).mul(16)).add(nMid.sub(0.5).mul(3)).add(nFine.sub(0.5).mul(0.9));
+    const rock = texture(strata, vec2(0.5, yy.div(512))).rgb.toVar();
+    rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.42)));
+    rock.mulAssign(nFine.mul(0.28).add(0.86));
+    // flats: sand by country
+    const sand = mix(srgb(214, 178, 136), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
+    sand.assign(mix(sand, srgb(203, 140, 92), smoothstep(170, 235, wp.y)));
+    sand.assign(mix(sand, srgb(216, 168, 124), smoothstep(290, 350, wp.y)));
+    const swathe = N(wp.xz.div(120).add(0.37)).r;
+    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, swathe).mul(0.7)));
+    sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, nLow).mul(0.55)));
+    sand.mulAssign(nMid.mul(0.16).add(nGrain.mul(0.14)).add(0.86));
+    const flatness = smoothstep(0.5, 0.9, n.y.add(nFine.sub(0.5).mul(0.16)));
+    sand.assign(mix(sand, mix(sand, rock, 0.55), float(1).sub(smoothstep(0.82, 0.97, n.y)).mul(step(wp.y, 60))));
+    const alb = mix(rock, sand, flatness).toVar();
+    // roads and trails
+    const rd = roadTex.sample(wp.xz.div(500));
+    const inZone = step(0, wp.x).mul(step(wp.x, 500)).mul(step(0, wp.z)).mul(step(wp.z, 500));
+    const road = rd.r.mul(step(abs(wp.y.sub(rd.g.mul(512))), 8)).mul(flatness).mul(inZone);
+    const scuff = N(wp.xz.div(1.9)).g;
+    const dirt = srgb(216, 174, 128).mul(scuff.mul(0.42).add(0.74));
+    const w = smoothstep(0.12, 0.62, road.add(nGrain.sub(0.5).mul(0.35))).mul(step(0.01, road));
+    alb.assign(mix(alb, dirt, w.mul(0.9)));
+    const off = rd.b.sub(0.5).mul(12).add(N(wp.xz.div(29)).r.sub(0.5).mul(0.5));
+    const rut = float(1).sub(smoothstep(0.13, 0.36, abs(abs(off).sub(0.74)))).mul(smoothstep(0.2, 0.5, N(wp.xz.div(8.3)).g.add(0.2)));
+    const crown = float(1).sub(smoothstep(0.15, 0.5, abs(off))).mul(scuff);
+    alb.mulAssign(float(1).sub(w.mul(step(0.03, rd.b)).mul(rut.mul(0.42).add(crown.mul(0.14)))));
+    // authored materials: 1 packed earth, 2 mine rock, 3 worked rock, 4 silver-bearing rock
+    If(vMat.greaterThan(0.5).and(vMat.lessThan(1.5)), () => {
+      alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness));
+    })
+      .ElseIf(vMat.greaterThan(1.5).and(vMat.lessThan(2.5)), () => {
+        alb.assign(mix(rock.mul(vec3(0.42, 0.4, 0.42)), srgb(92, 74, 62).mul(nGrain.mul(0.3).add(0.8)), flatness));
+      })
+      .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
+        const mrock = mix(rock, vec3(dot(rock, vec3(0.3, 0.5, 0.2))), 0.5).mul(vec3(0.6, 0.54, 0.52));
+        alb.assign(mix(mrock, srgb(104, 86, 72).mul(nGrain.mul(0.35).add(0.75)), flatness));
+      })
+      .ElseIf(vMat.greaterThan(3.5).and(vMat.lessThan(4.5)), () => {
+        const v1 = N(cliffUv.div(13).add(wp.zx.div(31))).g;
+        const v2 = N(wp.xz.div(9).add(wp.y.div(6))).r;
+        silverV.assign(max(fall(0.012, 0.05, abs(v1.sub(0.5))), smoothstep(0.7, 0.8, v2).mul(0.85)).mul(nFine.mul(0.5).add(0.75)));
+        alb.assign(mix(srgb(62, 58, 72).mul(nGrain.mul(0.3).add(0.8)), srgb(208, 216, 236), silverV));
+        glossV.assign(silverV.mul(0.75).add(0.2));
+      });
+    // the river bed, wet and dark near the waterline
+    If(vMat.lessThan(1.5).or(vMat.greaterThan(4.5)), () => {
+      const wet = fall(RIVER_Y + 0.3, RIVER_Y + 2.6, wp.y);
+      const bed = mix(srgb(84, 66, 54), srgb(138, 116, 90), nGrain).mul(mix(0.55, 1.0, smoothstep(4, 9, wp.y)));
+      alb.assign(mix(alb, bed, wet));
+      glossV.assign(max(glossV, wet.mul(0.25)));
+    });
+    return vec4(alb, 1);
+  })();
+  m.roughnessNode = float(1).sub(glossV.mul(0.75));
+  m.metalnessNode = silverV.mul(0.6);
+  m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05);
+  m.aoNode = vAo;
+  m.uniforms = { tRoads: roadTex };
+  return m;
+}
+
+/** The desert beyond the zone's apron, out to the horizon. */
+export function farGroundNode(): THREE.Material {
+  const m = new THREE.MeshStandardNodeMaterial();
+  m.flatShading = true;
+  m.colorNode = Fn(() => {
+    const wp = positionWorld;
+    const sand = srgb(203, 140, 92).toVar();
+    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, N(wp.xz.div(120).add(0.37)).r).mul(0.7)));
+    sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, N(wp.xz.div(310)).r).mul(0.55)));
+    // long shadows of country we never see
+    return vec4(sand.mul(float(1).sub(smoothstep(0.46, 0.6, N(wp.xz.div(900).add(0.11)).r).mul(0.6))), 1);
+  })();
+  m.roughnessNode = float(1);
+  m.metalnessNode = float(0);
+  // drawn at the far plane, behind all real rock (it runs 30 km out, past the camera's reach)
+  m.vertexNode = Fn(() => {
+    const p = modelViewProjection;
+    return vec4(p.xy, p.w.mul(0.99999), p.w);
+  })();
+  m.depthWrite = false;
+  return m;
+}

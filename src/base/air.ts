@@ -1,0 +1,159 @@
+// @ts-nocheck
+// The render base's atmosphere: the one long sunset as node functions. Sky,
+// fog, ambient and every lit material read these same values, so they always
+// agree. The numbers are the room's own (src/render/atmosphere.ts); the game
+// keeps writing to `atmo` there and `syncAir` carries them over each frame.
+import * as THREE from 'three/webgpu';
+import {
+  Fn, abs, clamp, dot, exp, float, floor, fract, length, max, mix, normalWorldGeometry, normalize, pow, select, sin, smoothstep,
+  step, texture, uniform, vec2, vec3, vec4,
+} from 'three/tsl';
+import { atmo } from '../render/atmosphere';
+import { noiseTexture } from '../render/noiseTex';
+
+export const air = {
+  sunDir: uniform(atmo.uSunDir.value),
+  sunCol: uniform(atmo.uSunCol.value),
+  skyCol: uniform(atmo.uSkyCol.value),
+  groundCol: uniform(atmo.uGroundCol.value),
+  dust: uniform(0),
+  fogDensity: uniform(0.00046),
+  /** game time, seconds */
+  time: uniform(0),
+};
+
+/** Copy the numbers the game animates (vectors and colours are shared by reference). */
+export function syncAir(): void {
+  air.dust.value = atmo.uDust.value;
+  air.fogDensity.value = atmo.uFogDensity.value;
+  air.time.value = atmo.uTime.value;
+}
+
+const noise = noiseTexture();
+/** The room's tiling noise: r low, g mid, b fine, a white. */
+export const N = (p: any) => texture(noise, p);
+/** 1 below `a`, 0 above `b`, a < b (WGSL leaves smoothstep with reversed edges undefined). */
+export const fall = (a: any, b: any, x: any) => float(1).sub(smoothstep(a, b, x));
+/** An sRGB byte colour as a linear constant. */
+export const srgb = (r: number, g: number, b: number) => vec3(Math.pow(r / 255, 2.2), Math.pow(g / 255, 2.2), Math.pow(b / 255, 2.2));
+
+/** 1 toward the sun's compass bearing, 0 directly away. */
+export const sunAz = Fn(([d]: any) => clamp(dot(normalize(d.xz.add(1e-5)), normalize(air.sunDir.xz)).mul(0.5).add(0.5), 0, 1));
+
+/** Colour of the sky right at the horizon in direction d. */
+export const horizon = Fn(([d]: any) => {
+  const az = sunAz(d);
+  const c = mix(vec3(0.4, 0.25, 0.4), vec3(0.95, 0.44, 0.33), smoothstep(0.05, 0.62, az)).toVar();
+  c.assign(mix(c, vec3(1.55, 0.72, 0.2), pow(az, 4)));
+  const storm = vec3(0.95, 0.52, 0.26).mul(az.mul(az).mul(0.6).add(0.55));
+  return mix(c, storm, air.dust.mul(0.85));
+});
+
+/** Sky radiance for a direction (no sun disc, clouds or far country). */
+export const skyCol = Fn(([d]: any) => {
+  const h = max(d.y, 0);
+  const az = sunAz(d);
+  const hor = horizon(d);
+  const mid = mix(vec3(0.25, 0.19, 0.45), vec3(0.98, 0.36, 0.34), pow(az, 1.4));
+  const zen = mix(vec3(0.048, 0.056, 0.215), vec3(0.085, 0.075, 0.25), az);
+  const c = mix(hor, mid, smoothstep(0, 0.2, h)).toVar();
+  c.assign(mix(c, zen, smoothstep(0.1, 0.72, h)));
+  const sd = max(dot(d, air.sunDir), 0);
+  c.addAssign(vec3(1.6, 0.7, 0.2).mul(pow(sd, 7)).mul(0.32));
+  c.addAssign(vec3(2.6, 1.3, 0.4).mul(pow(sd, 60)).mul(0.8));
+  const storm = vec3(0.9, 0.5, 0.26).mul(pow(sd, 3).mul(0.7).add(0.5));
+  return mix(c, storm, air.dust.mul(0.8));
+});
+
+/**
+ * Aerial perspective: rgb is the haze colour, a how much of it lies between
+ * the eye and the point. A thin evening haze everywhere plus dust that hangs
+ * low in the canyon; gold where the sun reaches it, violet in shadow.
+ */
+export const fogAmount = Fn(([wp, cam]: any) => {
+  const v = wp.sub(cam);
+  const dist = length(v);
+  const d = v.div(max(dist, 1e-4));
+  const far = max(dist.sub(12), 0);
+  const od = air.fogDensity.add(air.dust.mul(0.02)).mul(far).toVar();
+  const H = 46;
+  const dy = d.y.mul(dist);
+  const t = select(abs(dy).greaterThan(0.01), dy.div(H), float(1));
+  const k = select(abs(dy).greaterThan(0.01), float(1).sub(exp(t.negate())).div(t), float(1));
+  od.addAssign(air.fogDensity.mul(4.6).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k));
+  const f = float(1).sub(exp(od.negate()));
+  const az = sunAz(d);
+  const sd = max(dot(d, air.sunDir), 0);
+  const midY = cam.y.add(dy.mul(0.5));
+  const lit = smoothstep(30, 240, midY).mul(0.8).add(0.2);
+  const gold = mix(vec3(0.46, 0.27, 0.27), vec3(1.0, 0.54, 0.2), pow(az, 2.2));
+  const col = mix(vec3(0.27, 0.2, 0.4), gold, lit.mul(az.mul(0.7).add(0.3))).toVar();
+  col.addAssign(vec3(1.3, 0.65, 0.2).mul(pow(sd, 12)).mul(0.3).mul(lit));
+  col.assign(mix(col, horizon(d).mul(0.92), smoothstep(350, 2600, dist)));
+  col.assign(mix(col, vec3(0.9, 0.5, 0.25).mul(az.mul(0.6).add(0.5)), air.dust.mul(0.8)));
+  return vec4(col, clamp(f, 0, 1));
+});
+
+const mesaLine = (dxz: any, seed: number, freq: number) => {
+  const c = dxz.mul(freq).add(seed);
+  const n = N(c.mul(0.31)).r;
+  const m = N(c.mul(1.37).add(0.4)).g;
+  const b = N(c.mul(4.1).add(0.7)).g;
+  const mesa = smoothstep(0.47, 0.515, n).mul(smoothstep(0.56, 0.6, n).mul(0.3).add(0.4));
+  const butte = smoothstep(0.585, 0.63, m).mul(smoothstep(0.66, 0.69, m).mul(0.22).add(0.5));
+  const spire = smoothstep(0.7, 0.715, b).mul(0.62).mul(step(0.5, n));
+  return max(max(mesa, butte), spire);
+};
+
+/** The whole sky as a background node: sun, streaked cloud, stars, three ranks of far mesas. */
+export const skyBackground = Fn(() => {
+  const d = normalize(normalWorldGeometry);
+  const az = sunAz(d);
+  const col = skyCol(d).toVar();
+  // stars, only high and away from the sun
+  const sp = d.mul(190);
+  const cell = floor(sp);
+  const rnd = fract(sin(dot(cell, vec3(12.9898, 78.233, 37.719))).mul(43758.5453));
+  const star = step(0.9975, rnd).mul(fall(0.15, 0.5, length(fract(sp).sub(0.5))));
+  const tw = sin(air.time.mul(2).add(rnd.mul(90))).mul(0.3).add(0.7);
+  col.addAssign(vec3(1.2, 1.15, 1.4).mul(star).mul(tw).mul(smoothstep(0.3, 0.8, d.y)).mul(float(1).sub(az)).mul(0.9));
+  // the sun
+  const sd = dot(d, air.sunDir);
+  const disc = smoothstep(0.99905, 0.99945, sd);
+  col.addAssign(vec3(34, 20, 7).mul(disc));
+  col.addAssign(vec3(5, 2.4, 0.7).mul(pow(max(sd, 0), 900)));
+  // long streaks of evening cloud running toward the sun, lit from below
+  const p = d.xz.div(max(d.y, 0.0).add(0.11));
+  const s = normalize(air.sunDir.xz);
+  const qq = vec2(dot(p, s), dot(p, vec2(s.y.negate(), s.x)));
+  const t = air.time.mul(0.0035);
+  const a = N(qq.mul(vec2(0.035, 0.11)).add(vec2(t, 0))).r;
+  const b = N(qq.mul(vec2(0.09, 0.26)).add(vec2(t.mul(1.7), 0.3))).g;
+  const c = N(qq.mul(vec2(0.3, 0.6)).sub(vec2(t.mul(2), 0))).g;
+  const den = a.mul(0.62).add(b.mul(0.3)).add(c.mul(0.14));
+  const cover = smoothstep(0.5, 0.74, den);
+  const thick = smoothstep(0.52, 0.86, den);
+  const litC = mix(vec3(1.25, 0.5, 0.42), vec3(3.2, 1.55, 0.5), pow(az, 1.7));
+  const darkC = mix(vec3(0.24, 0.17, 0.36), vec3(0.62, 0.26, 0.3), pow(az, 1.2));
+  const cl = mix(litC, darkC, thick.mul(0.92)).add(vec3(2.8, 1.5, 0.5).mul(pow(max(sd, 0), 10)).mul(float(1).sub(thick)).mul(0.8));
+  const clA = cover.mul(smoothstep(0.012, 0.13, d.y)).mul(0.92);
+  col.assign(mix(col, cl, clA.mul(float(1).sub(disc.mul(0.6)))));
+  // far country
+  const dxz = normalize(d.xz.add(1e-5));
+  const hz = horizon(d);
+  const el = d.y;
+  for (let i = 0; i < 3; i++) {
+    const h = mesaLine(dxz, 3.7 + i * 11.3, 0.8 - i * 0.2);
+    const top = h.mul(0.07).mul(0.5 + i * 0.25).sub(0.001);
+    const m = fall(top.sub(0.0012), top.add(0.0012), el).mul(step(0.0005, h));
+    const rock = mix(vec3(0.2, 0.09, 0.13), vec3(0.42, 0.16, 0.1), az);
+    const mc = mix(rock, hz, 0.86 - i * 0.2).add(vec3(1.3, 0.6, 0.2).mul(pow(az, 6)).mul(smoothstep(top.sub(0.012), top, el)).mul(0.22));
+    col.assign(mix(col, mc, m));
+  }
+  // below the horizon: the desert floor lost in dust
+  const floorCol = mix(hz.mul(vec3(0.62, 0.5, 0.56)), hz.mul(vec3(0.3, 0.22, 0.34)), fall(-0.4, 0.0, el));
+  col.assign(mix(col, floorCol, fall(-0.002, 0.002, el)));
+  return col;
+});
+
+export { THREE };

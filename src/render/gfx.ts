@@ -219,12 +219,18 @@ void main() {
   gl_FragColor = vec4(col, 1.0);
 }`;
 
+/**
+ * The render base takes over here (src/base): when it has set `make`, `new Gfx`
+ * hands back the base's frame, which has the same fields and calls.
+ */
+export const gfxBase: { make: ((canvas: HTMLCanvasElement) => unknown) | null } = { make: null };
+
 export class Gfx {
-  readonly renderer: THREE.WebGLRenderer;
+  readonly renderer!: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 1600);
-  readonly quality: Quality;
-  readonly shadows: SunShadows;
+  readonly quality!: Quality;
+  readonly shadows!: SunShadows;
   /** Point the near shadow map follows (usually the player). */
   readonly shadowFocus = new THREE.Vector3();
   width = 1;
@@ -237,12 +243,12 @@ export class Gfx {
   private rtGod!: THREE.WebGLRenderTarget;
   private bloomDown: THREE.WebGLRenderTarget[] = [];
   private bloomUp: THREE.WebGLRenderTarget[] = [];
-  private fogPass: FsPass;
-  private godPass: FsPass;
-  private downPass: FsPass;
-  private upPass: FsPass;
-  private finalPass: FsPass;
-  private black: THREE.DataTexture;
+  private fogPass!: FsPass;
+  private godPass!: FsPass;
+  private downPass!: FsPass;
+  private upPass!: FsPass;
+  private finalPass!: FsPass;
+  private black!: THREE.DataTexture;
   private tmpV = new THREE.Vector3();
   private vp = new THREE.Matrix4();
 
@@ -250,6 +256,7 @@ export class Gfx {
   readonly fx = { exposure: 1.0, bloom: 0.8, god: 0.28, vignette: 0.75, damage: 0, desat: 0, fade: 0 };
 
   constructor(canvas: HTMLCanvasElement) {
+    if (gfxBase.make) return gfxBase.make(canvas) as Gfx;
     this.quality = pickQuality();
     this.renderer = new THREE.WebGLRenderer({
       canvas,

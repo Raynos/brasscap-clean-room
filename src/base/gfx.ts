@@ -1,0 +1,260 @@
+// @ts-nocheck
+// The render base (docs/REMASTER-MANUAL.md, stage 0): one renderer, one frame.
+// `installBase` readies three's WebGPURenderer and takes over the three places
+// the game asks for a renderer or a material (`Gfx`, `makeLit`, the terrain);
+// from then on everything is drawn here. Open the game with ?base to use it.
+//
+// The frame: sun shadow maps (drawn only as they change) -> on the desktop
+// tier a depth, normal and velocity prepass feeding occlusion of indirect
+// light -> the scene in linear HDR, hazed in the materials -> stable
+// anti-aliasing -> bloom -> the room's filmic grade.
+//
+// Flags: gl (the WebGL2 backend), tier=phone|desktop, noao, notraa, nopre,
+// lamps=N, noclust.
+import * as THREE from 'three/webgpu';
+import {
+  Fn, builtinAOContext, cameraPosition, clamp, dot, float, fract, max, mix, mrt, normalView, output, packNormalToRGB, pass,
+  positionWorld, sample, screenCoordinate, screenUV, sin, smoothstep, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
+} from 'three/tsl';
+import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
+import { bloom } from 'three/addons/tsl/display/BloomNode.js';
+import { ao } from 'three/addons/tsl/display/GTAONode.js';
+import { traa } from 'three/addons/tsl/display/TRAANode.js';
+import { atmo } from '../render/atmosphere';
+import { gfxBase, isTouch, pickQuality } from '../render/gfx';
+import { litBase } from '../render/lit';
+import { terrainBase } from '../world/terrain';
+import { air, fogAmount, skyBackground, syncAir } from './air';
+import { Lamps, MesaAmbient, makeSun, syncProbe, type ShadowTier } from './light';
+import { litNode, terrainNode } from './mat';
+import { REPLACED, installPorts, particleTwin, unported } from './ports';
+
+const q = new URLSearchParams(location.search);
+
+export interface Tier {
+  name: 'phone' | 'desktop';
+  maxDpr: number;
+  shadows: ShadowTier[];
+  /** A depth, normal and velocity prepass: buys occlusion and stable anti-aliasing for one more pass over the scene. */
+  prepass: boolean;
+  /** Multisampling of the scene when there is no prepass to anti-alias from. */
+  samples: number;
+  lamps: number;
+  clustered: boolean;
+}
+
+export function pickTier(): Tier {
+  const small = Math.min(innerWidth, innerHeight) < 600;
+  const phone = q.get('tier') ? q.get('tier') === 'phone' : isTouch && small;
+  if (phone)
+    return {
+      name: 'phone',
+      maxDpr: 2,
+      shadows: [
+        { radius: 40, size: 2048, every: 2, bias: -0.0004, normalBias: 0.06 },
+        { radius: 0, size: 2048, every: 0, bias: -0.0006, normalBias: 0.6 },
+      ],
+      prepass: false,
+      samples: 4,
+      lamps: 12,
+      clustered: false,
+    };
+  return {
+    name: 'desktop',
+    maxDpr: 2,
+    shadows: [
+      { radius: 24, size: 2048, every: 1, bias: -0.0003, normalBias: 0.04 },
+      { radius: 100, size: 2048, every: 5, bias: -0.0004, normalBias: 0.14 },
+      { radius: 0, size: 4096, every: 0, bias: -0.0006, normalBias: 0.45 },
+    ],
+    prepass: !q.has('nopre'),
+    samples: 4,
+    lamps: Number(q.get('lamps') ?? 48),
+    clustered: !q.has('noclust'),
+  };
+}
+
+const filmic = (x: any) => clamp(x.mul(x.mul(2.51).add(0.03)).div(x.mul(x.mul(2.43).add(0.59)).add(0.14)), 0, 1);
+
+/** Stands where the game's `Gfx` stood (src/render/gfx.ts): same fields, same calls. */
+export class BaseGfx {
+  readonly scene = new THREE.Scene();
+  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 1600);
+  readonly quality = pickQuality();
+  readonly tier: Tier;
+  /** The sun's shadow maps; the game sets `farDirty` when the static world is built. */
+  readonly shadows: any;
+  readonly shadowFocus: THREE.Vector3;
+  width = 1;
+  height = 1;
+  resScale = 1;
+  /** Final-pass controls driven by the game. */
+  readonly fx = { exposure: 1.0, bloom: 0.8, god: 0.28, vignette: 0.75, damage: 0, desat: 0, fade: 0 };
+  /** What the last frame cost. */
+  readonly stat = { draws: 0, tris: 0, cpu: 0, frames: 0, lamps: 0, backend: '', tier: '', unported: 0 };
+
+  private lamps: Lamps;
+  private pipeline: any;
+  private u = { exposure: uniform(1), bloom: uniform(0.8), vignette: uniform(0.75), damage: uniform(0), desat: uniform(0), fade: uniform(0) };
+  private cpu: number[] = [];
+
+  constructor(readonly renderer: THREE.WebGPURenderer) {
+    const tier = (this.tier = pickTier());
+    const { scene, camera } = this;
+    if (tier.clustered) renderer.lighting = new ClusteredLighting(256, 32, 24, 32);
+
+    scene.backgroundNode = skyBackground();
+    // aerial perspective, in every material that takes fog
+    scene.fogNode = Fn(() => {
+      const f = fogAmount(positionWorld, cameraPosition);
+      return vec4(mix(output.rgb, f.rgb, f.a), output.a);
+    })();
+
+    const { sun, shadows } = makeSun(tier.shadows);
+    this.shadows = shadows;
+    this.shadowFocus = shadows.focus;
+    scene.add(sun, sun.target, new MesaAmbient());
+    this.lamps = new Lamps(scene, tier.lamps);
+
+    // the frame
+    const pipeline = (this.pipeline = new THREE.RenderPipeline(renderer));
+    const scenePass = pass(scene, camera, tier.prepass ? {} : { samples: tier.samples });
+    let hdr: any = scenePass;
+    if (tier.prepass) {
+      const pre = pass(scene, camera);
+      pre.setMRT(mrt({ output: packNormalToRGB(normalView), velocity }));
+      pre.transparent = false; // glows, water and dust have no depth to give
+      const preNormal = sample((uv: any) => unpackRGBToNormal(pre.getTextureNode().sample(uv)));
+      const preDepth = pre.getTextureNode('depth');
+      if (!q.has('noao')) {
+        const occ = ao(preDepth, preNormal, camera);
+        occ.resolutionScale = 0.5;
+        occ.useTemporalFiltering = !q.has('notraa');
+        occ.radius.value = 1.2;
+        occ.thickness.value = 1.5;
+        scenePass.contextNode = builtinAOContext(occ.getTextureNode().sample(screenUV).r);
+      }
+      if (!q.has('notraa')) hdr = traa(scenePass, preDepth, pre.getTextureNode('velocity'), camera);
+    }
+    const glow = bloom(hdr, 0.22, 0.7, 1.15);
+    const u = this.u;
+    pipeline.outputNode = Fn(() => {
+      const col = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).mul(u.exposure).toVar();
+      // tone map with hue kept: map the peak channel, scale the others
+      const peak = max(col.r, max(col.g, col.b));
+      col.assign(mix(filmic(col), col.mul(filmic(peak).div(max(peak, 1e-4))), 0.55));
+      // grade: purple shadows, gold highlights, a little extra punch
+      const l = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col.assign(mix(vec3(l), col, 1.14));
+      col.addAssign(vec3(0.022, 0, 0.05).mul(float(1).sub(smoothstep(0, 0.35, l))));
+      col.mulAssign(mix(vec3(1), vec3(1.05, 1, 0.92), smoothstep(0.4, 1, l)));
+      col.assign(mix(col, col.mul(col).mul(col.mul(-2).add(3)), 0.22));
+      // hurt and death
+      const l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      col.assign(mix(col, vec3(l2).mul(vec3(1, 0.9, 0.86)), u.desat));
+      const p = screenUV.sub(0.5);
+      const r2 = dot(p, p);
+      col.mulAssign(float(1).sub(r2.mul(u.vignette)));
+      col.assign(mix(col, vec3(0.55, 0.02, 0), clamp(r2.mul(2.6), 0, 1).mul(u.damage)));
+      const g = fract(sin(dot(screenCoordinate.xy.add(fract(air.time).mul(61)), vec2(12.9898, 78.233))).mul(43758.5453));
+      col.addAssign(g.sub(0.5).mul(0.018));
+      col.mulAssign(float(1).sub(u.fade));
+      return vec4(max(col, 0), 1);
+    })();
+
+    // the game warms its shaders up before the first frame: adopt the scene before that too
+    const warm = renderer.compileAsync.bind(renderer);
+    renderer.compileAsync = (...a: any[]) => {
+      this.adopt();
+      return warm(...a);
+    };
+
+    this.stat.backend = renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl2';
+    this.stat.tier = tier.name;
+    (window as any).__base = this.stat;
+    this.resize();
+  }
+
+  /** Call when the canvas' CSS size or the render scale changes. */
+  resize(): void {
+    const canvas = this.renderer.domElement;
+    const cw = canvas.clientWidth || innerWidth;
+    const ch = canvas.clientHeight || innerHeight;
+    const dpr = Math.min(devicePixelRatio || 1, this.tier.maxDpr) * this.resScale;
+    const w = Math.max(2, Math.round(cw * dpr));
+    const h = Math.max(2, Math.round(ch * dpr));
+    if (w === this.width && h === this.height) return;
+    this.width = w;
+    this.height = h;
+    this.renderer.setPixelRatio(1);
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
+  /**
+   * Things the game adds to the scene know nothing of the base. Every so often:
+   * whatever is on a shadow layer casts, everything receives, the effects'
+   * point cloud gets its quads, and the two meshes the base replaces are swapped.
+   */
+  private adopt(): void {
+    const twins: [THREE.Object3D, THREE.Points][] = [];
+    this.scene.traverse((o: any) => {
+      if (!o.isMesh && !o.isPoints) return;
+      const mat = o.material;
+      o.castShadow = (o.layers.mask & 6) !== 0 && !(mat && mat.transparent);
+      o.receiveShadow = true;
+      if (!mat || !mat.isShaderMaterial || o.userData.based) return;
+      o.userData.based = true;
+      if (o.isPoints) return void twins.push([o.parent, o]);
+      const src = mat.fragmentShader ?? '';
+      const hit = REPLACED.find(([k]) => src.includes(k));
+      if (!hit) return;
+      const m = hit[1]();
+      if (m) o.material = m;
+      else o.visible = false;
+    });
+    for (const [parent, pts] of twins) {
+      parent.add(particleTwin(pts));
+      pts.visible = false;
+    }
+    this.stat.unported = unported.size;
+  }
+
+  render(dt: number, time: number): void {
+    atmo.uTime.value = time;
+    syncAir();
+    syncProbe();
+    this.lamps.update(dt, this.camera.position, time);
+    if (this.stat.frames % 20 === 0) this.adopt();
+    const { u, fx, stat } = this;
+    u.exposure.value = fx.exposure;
+    u.bloom.value = fx.bloom;
+    u.vignette.value = fx.vignette;
+    u.damage.value = fx.damage;
+    u.desat.value = fx.desat;
+    u.fade.value = fx.fade;
+    const t0 = performance.now();
+    this.pipeline.render();
+    this.cpu.push(performance.now() - t0);
+    if (this.cpu.length > 120) this.cpu.shift();
+    const info: any = this.renderer.info.render;
+    stat.draws = info.drawCalls;
+    stat.tris = info.triangles;
+    stat.lamps = this.lamps.live;
+    stat.frames++;
+    if (stat.frames % 30 === 0) stat.cpu = [...this.cpu].sort((a, b) => a - b)[this.cpu.length >> 1];
+  }
+}
+
+/** Ready the renderer (it starts asynchronously) and stand the base in for the old one. */
+export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance' });
+  await renderer.init();
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.shadowMap.enabled = true;
+  installPorts(renderer);
+  litBase.make = litNode;
+  terrainBase.make = terrainNode;
+  gfxBase.make = () => new BaseGfx(renderer);
+}

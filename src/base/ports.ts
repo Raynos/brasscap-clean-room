@@ -1,0 +1,267 @@
+// @ts-nocheck
+// The game's small hand-written shaders (beams, rings, trails, warnings, the
+// river), carried onto the render base without touching the files that own
+// them. The renderer asks its library for a node material whenever it meets a
+// `ShaderMaterial`; `ShaderPort` answers, recognises the shader by a phrase in
+// its source and builds the same look from nodes. The original material stays
+// on the mesh, so the game keeps poking its uniforms and its blend state as
+// before. When the old renderer is deleted these move to where they are used.
+import * as THREE from 'three/webgpu';
+import {
+  Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, float, floor, fract, max, mix, normalView, normalize, positionGeometry,
+  positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4,
+} from 'three/tsl';
+import { air, fall, fogAmount, skyCol } from './air';
+import { skyVis } from './light';
+import { farGroundNode } from './mat';
+
+/** A uniform that follows the old material's `{ value }` every frame (objects are shared, numbers copied). */
+const follow = (u: any) => (typeof u.value === 'number' ? uniform(u.value).onRenderUpdate(() => u.value) : uniform(u.value));
+
+type Port = (m: any, u: Record<string, any>) => void;
+
+/** Additive glow from a vec4 vertex colour: sword trails, tracers. */
+const vertexGlow: Port = (m) => {
+  const c = attribute('color', 'vec4');
+  m.fragmentNode = vec4(c.rgb.mul(c.a), 0);
+};
+
+/** Shock rings: one flat colour. */
+const ring: Port = (m, u) => {
+  const c = follow(u.uCol);
+  m.fragmentNode = vec4(c.rgb.mul(c.a), 0);
+};
+
+/** A pillar of light over loot and quest posts; `foot` is the y the geometry starts at over its height. */
+const pillar =
+  (height: number, foot: number, power: number, lo: number, speed: number, freq: number, gain: number): Port =>
+  (m, u) => {
+    const col = follow(u.uCol);
+    const t = follow(u.uT);
+    const y = positionGeometry.y.div(height).add(foot);
+    const a = pow(max(float(1).sub(y), 0), power).mul(sin(t.mul(speed).add(y.mul(freq))).mul(0.2).add(lo));
+    m.fragmentNode = vec4(col.mul(a).mul(gain), 0);
+  };
+
+/** The locomotive's headlamp: a cone of lit dust. */
+const headlamp: Port = (m, u) => {
+  const k = follow(u.uK);
+  const vT = positionGeometry.z.div(30);
+  const edge = smoothstep(0, 0.7, abs(dot(normalView, positionViewDirection)));
+  const a = pow(max(float(1).sub(vT), 0), 2).mul(smoothstep(0, 0.1, vT)).mul(edge).mul(k);
+  m.fragmentNode = vec4(vec3(1, 0.78, 0.45).mul(a), 0);
+};
+
+/** The lariat's target ring: a turning dashed circle. */
+const reticle: Port = (m, u) => {
+  const t = follow(u.uT);
+  const al = follow(u.uA);
+  const p = uv().mul(2).sub(1);
+  const r = p.length();
+  const band = fall(0, 0.1, abs(r.sub(0.78)));
+  const ang = atan(p.y, p.x).add(t.mul(1.4));
+  const dash = smoothstep(0.1, 0.35, abs(sin(ang.mul(3))));
+  const a = band.mul(dash).mul(al).mul(sin(t.mul(5)).mul(0.25).add(0.75));
+  m.fragmentNode = vec4(vec3(1.9, 1.35, 0.5).mul(a), 0);
+};
+
+/** The red disc on the ground that says where a blow will land, filling as it comes. */
+const warning: Port = (m, u) => {
+  const t = follow(u.uT);
+  const al = follow(u.uA);
+  const p = positionGeometry.xz;
+  const r = p.length();
+  const edge = smoothstep(0.9, 0.97, r).mul(float(1).sub(smoothstep(0.985, 1, r)));
+  const filled = float(1).sub(smoothstep(t.sub(0.03), t, r));
+  const fill = filled.mul(r.mul(0.3).add(0.34));
+  const spokes = step(0.86, fract(atan(p.y, p.x).mul(3.8197))).mul(filled).mul(0.25);
+  const a = edge.mul(0.95).add(fill).add(spokes).add(0.07).mul(al);
+  m.fragmentNode = vec4(vec3(2.6, 0.5, 0.16).mul(a), a.mul(0.5));
+};
+
+const h21 = (p0: any) => {
+  const p = fract(p0.mul(vec2(123.34, 456.21))).toVar();
+  p.addAssign(dot(p, p.add(45.32)));
+  return fract(p.x.mul(p.y));
+};
+const vnoise = Fn(([p]: any) => {
+  const i = floor(p);
+  const f0 = fract(p);
+  const f = f0.mul(f0).mul(f0.mul(-2).add(3));
+  return mix(mix(h21(i), h21(i.add(vec2(1, 0))), f.x), mix(h21(i.add(vec2(0, 1))), h21(i.add(vec2(1, 1))), f.x), f.y);
+});
+
+/** The Sorrow. Lit by hand as before (it is its own surface), with the base's sky and probe. */
+const river: Port = (m, u) => {
+  const bedTex = texture(u.tBed.value);
+  const bedBox = uniform(u.uBed.value);
+  const flow = attribute('flow', 'vec2');
+  m.fragmentNode = Fn(() => {
+    const wp = positionWorld;
+    const fl = normalize(flow.add(1e-4));
+    const t = air.time;
+    const ripple = (p: any) => {
+      const q = p.sub(fl.mul(t).mul(1.6));
+      const a = vnoise(q.mul(0.55).add(vec2(0, t.mul(0.12))));
+      const b = vnoise(q.mul(1.7).sub(fl.mul(t).mul(0.9)).add(7.3));
+      const c = vnoise(q.mul(4.3).add(vec2(t.mul(0.5), t.mul(-0.4))));
+      return a.mul(0.55).add(b.mul(0.3)).add(c.mul(0.15));
+    };
+    // depth of water over the ground, smooth across the mesh so the shoreline has no teeth
+    const bed = bedTex.sample(wp.xz.sub(bedBox.xy).mul(bedBox.zw)).r;
+    const dRaw = float(6.5).sub(bed.mul(8));
+    const d = max(dRaw, 0);
+    const e = 0.35;
+    const h0 = ripple(wp.xz);
+    const hx = ripple(wp.xz.add(vec2(e, 0)));
+    const hz = ripple(wp.xz.add(vec2(0, e)));
+    const amp = smoothstep(0, 1.2, d).mul(0.55);
+    const n = normalize(vec3(hx.sub(h0).div(e).mul(amp).negate(), 1, hz.sub(h0).div(e).mul(amp).negate()));
+    const V = normalize(cameraPosition.sub(wp));
+    const fres = pow(float(1).sub(max(dot(n, V), 0)), 5).mul(0.97).add(0.03);
+    // the canyon floor is in the mesa's shadow almost everywhere the river runs; the probe says how open it is
+    const sh = smoothstep(0.55, 0.9, skyVis);
+    const body = mix(vec3(0.3, 0.38, 0.27), vec3(0.035, 0.15, 0.14), smoothstep(0.2, 3.2, d)).toVar();
+    body.mulAssign(vnoise(wp.xz.mul(0.21).sub(fl.mul(t).mul(0.25))).mul(0.24).add(0.88));
+    const open = smoothstep(0, 0.1, skyVis);
+    const amb0 = air.skyCol.add(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)).mul(open).mul(float(1).sub(skyVis)).mul(1.1)).mul(skyVis.add(open.mul(0.74).mul(float(1).sub(skyVis))));
+    const amb = mix(amb0, vec3(dot(amb0, vec3(0.3, 0.5, 0.2))), 0.6).mul(1.25);
+    const lit = air.sunCol.mul(max(air.sunDir.y, 0)).mul(sh).mul(0.5).add(amb);
+    const col = body.mul(lit).toVar();
+    // the sky and the lit walls, thrown back from a calmer surface than the highlights use
+    const nr = normalize(mix(vec3(0, 1, 0), n, 0.45));
+    const R0 = reflect(V.negate(), nr);
+    const R = vec3(R0.x, abs(R0.y), R0.z);
+    const deepIn = float(1).sub(smoothstep(0.25, 0.75, skyVis));
+    const wall = mix(vec3(0.3, 0.15, 0.22), vec3(0.72, 0.3, 0.16), smoothstep(0.03, 0.3, R.y));
+    const refl = mix(skyCol(R), wall, fall(0.3, 0.66, R.y).mul(deepIn));
+    col.assign(mix(col, refl, clamp(fres.mul(1.25).add(0.04), 0, 1)));
+    // the sun on the water, and glitter
+    const H = normalize(V.add(air.sunDir));
+    const nh = max(dot(n, H), 0);
+    col.addAssign(air.sunCol.mul(pow(nh, 220)).mul(sh).mul(2.2));
+    col.addAssign(air.sunCol.mul(step(0.985, vnoise(wp.xz.mul(9).sub(fl.mul(t).mul(3)))).mul(pow(nh, 24))).mul(sh).mul(1.5));
+    // foam where the water runs thin over the bank, and streaks in the current
+    const edge = fall(0.05, 0.9, d);
+    const lace = vnoise(wp.xz.mul(2.6).sub(fl.mul(t).mul(1.3))).mul(0.7).add(vnoise(wp.xz.mul(7).add(t.mul(0.4))).mul(0.3));
+    const foam = edge.mul(smoothstep(0.42, 0.8, lace.add(edge.mul(0.45))));
+    const across = dot(wp.xz, vec2(fl.y.negate(), fl.x));
+    const streak = smoothstep(0.72, 0.9, vnoise(vec2(across.mul(0.7), dot(wp.xz, fl).mul(0.09).sub(t.mul(0.45))))).mul(smoothstep(0.5, 1.6, d)).mul(0.22);
+    col.assign(mix(col, vec3(0.9, 0.86, 0.8).mul(lit.mul(0.9).add(0.05)), clamp(foam.mul(0.85).add(streak), 0, 1)));
+    // it writes no depth, so it hazes itself
+    const f = fogAmount(wp, cameraPosition);
+    col.assign(mix(col, f.rgb, f.a));
+    const alpha = clamp(smoothstep(0, 1.5, d).mul(smoothstep(0.6, 2.4, d).mul(0.3).add(0.7)).add(fres.mul(0.5)).add(foam.mul(0.8)), 0, 1).mul(smoothstep(0, 0.5, dRaw));
+    return vec4(col, alpha);
+  })();
+};
+
+/** Nothing: the old sky dome (the base paints the sky as the scene's background). */
+const nothing: Port = (m) => {
+  m.fragmentNode = vec4(0, 0, 0, 0);
+  m.colorWrite = false;
+  m.depthWrite = false;
+};
+
+/** A phrase that occurs in exactly one shader's source, and the port for it. First match wins. */
+const PORTS: [string, Port][] = [
+  ['tBed', river],
+  ['vC.rgb * vC.a', vertexGlow],
+  ['uCol.rgb * uCol.a', ring],
+  ['position.y / 5.0 + 0.5', pillar(5, 0.5, 1.6, 0.55, 3.0, 9.0, 2.2)],
+  ['position.y / 4.0 + 0.5', pillar(4, 0.5, 1.8, 0.5, 2.6, 8.0, 1.8)],
+  ['vY = position.y / 4.0;', pillar(4, 0, 1.8, 0.5, 2.6, 8.0, 1.8)],
+  ['position.z / 30.0', headlamp],
+  ['abs(r - 0.78)', reticle],
+  ['vec3(2.6, 0.5, 0.16)', warning],
+];
+
+/** Shaders the base replaces outright: found on a mesh, the mesh gets this material instead. */
+export const REPLACED: [string, () => THREE.Material | null][] = [
+  ['vec3(34.0, 20.0, 7.0)', () => null], // the sky dome: hidden
+  ['long shadows of country we never see', () => farGroundNode()],
+];
+
+export const unported = new Set<string>();
+
+class ShaderPort extends THREE.NodeMaterial {
+  static get type() {
+    return 'ShaderPort';
+  }
+  setup(builder: any) {
+    const src = (this.fragmentShader ?? '') + (this.vertexShader ?? '');
+    const hit = PORTS.find(([k]) => src.includes(k));
+    if (hit) hit[1](this, this.uniforms ?? {});
+    else {
+      const key = src.replace(/\s+/g, ' ').slice(0, 90);
+      if (!unported.has(key)) {
+        unported.add(key);
+        console.warn('base: no port for a ShaderMaterial, drawn as nothing:', key);
+      }
+      nothing(this, {});
+    }
+    return super.setup(builder);
+  }
+}
+
+export function installPorts(renderer: THREE.WebGPURenderer): void {
+  renderer.library.addMaterial(ShaderPort, 'ShaderMaterial');
+}
+
+// ------------------------------------------------------------ particles
+/**
+ * The effects' point sprites. WebGPU draws a point one pixel wide, so the
+ * game's `Points` cloud is drawn instead as camera-facing quads, one instance
+ * a particle, reading the very buffers the game writes.
+ */
+export function particleTwin(points: THREE.Points): THREE.Mesh {
+  const src = points.geometry;
+  const g = new THREE.InstancedBufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
+  g.setIndex([0, 1, 2, 0, 2, 3]);
+  const mk = (name: string, size: number) => {
+    const a = new THREE.InstancedBufferAttribute(src.attributes[name].array, size);
+    a.setUsage(THREE.DynamicDrawUsage);
+    g.setAttribute('i' + name, a);
+    return a;
+  };
+  const attrs = [mk('position', 3), mk('aCol', 4), mk('aSize', 1)];
+  const old: any = points.material;
+  const scale = follow(old.uniforms.uScale);
+  const m = new THREE.NodeMaterial();
+  const iPos = attribute('iposition', 'vec3');
+  const iCol = attribute('iaCol', 'vec4');
+  const iSize = attribute('iaSize', 'float');
+  const corner = positionGeometry.xy;
+  m.vertexNode = Fn(() => {
+    const mv = cameraViewMatrix.mul(vec4(iPos, 1));
+    const px = iSize.mul(scale).div(max(mv.z.negate(), 0.05)).min(420);
+    const clip = cameraProjectionMatrix.mul(mv);
+    return vec4(clip.xy.add(corner.mul(px).div(screenSize).mul(clip.w)), clip.z, clip.w);
+  })();
+  const vCol = varying(iCol);
+  m.fragmentNode = Fn(() => {
+    const d = dot(corner, corner);
+    d.greaterThan(1).discard();
+    // a soft-edged facet rather than a fuzzy blob: reads as low-poly dust
+    const cover = abs(vCol.a).mul(fall(0.55, 1, d));
+    // premultiplied: alpha is coverage, negative alpha marks additive glow
+    return vec4(vCol.rgb.mul(cover), select(vCol.a.lessThan(0), float(0), cover));
+  })();
+  m.transparent = true;
+  m.depthWrite = false;
+  m.blending = THREE.CustomBlending;
+  m.blendSrc = THREE.OneFactor;
+  m.blendDst = THREE.OneMinusSrcAlphaFactor;
+  m.blendSrcAlpha = THREE.OneFactor;
+  m.blendDstAlpha = THREE.OneMinusSrcAlphaFactor;
+  const mesh = new THREE.Mesh(g, m);
+  mesh.frustumCulled = false;
+  mesh.renderOrder = points.renderOrder;
+  mesh.onBeforeRender = () => {
+    const n = Math.min(src.drawRange.count, src.attributes.aSize.count);
+    g.instanceCount = Number.isFinite(n) ? n : 0;
+    for (const a of attrs) a.needsUpdate = true;
+  };
+  return mesh;
+}
