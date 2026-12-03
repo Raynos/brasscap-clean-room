@@ -47,19 +47,24 @@ Five borrows:
 | 2 | Chat icon and badge | Done | Nothing |
 | 3 | Reasons to ride back | Partial | See below |
 | 4 | A quiet HUD | Logic done | The look of it |
-| 5 | The front door | Logic done | Title and loading art |
+| 5 | The front door | Done | Nothing |
 
-Borrow 3: daily posters and daily dungeons are in. The dungeons lane
-is proving the repeat runs now. The blue hour was skipped on Jake's
-word. Late gear to spend on is not started.
+Borrow 3: daily posters and daily dungeons are in, and the repeat
+runs are proven in play (`round-1/borrows.md`, "3, finished"). The
+blue hour was skipped on Jake's word. Late gear to spend on is with
+the round 1 close-out lane.
+
+Borrow 5: the title is a glass card over the live town, from a camera
+that drifts up Main Street, and the loading screen is that camera's
+first frame, baked.
 
 Left for round 1 to count as done:
 
 - `docs/ROUND-1.md`: every item done, partial or skipped, with its
   commit and shot.
 - A fresh run to the ending card, phone portrait and desktop.
-- Known leftovers: the "Mean Drunk" rule applies nothing; canyon camps
-  joining train fights (the dungeons lane has this).
+- Camps no longer join train fights (done). The five daily rules each
+  have a test; the close-out lane checks them in play.
 
 ## 2. Review R1 (`docs/REVIEW-R1.md`)
 
@@ -74,7 +79,7 @@ ten gaps:
 | 4 | The world is not alive | Done (town with hours) |
 | 5 | No chat | Done |
 | 6 | Camera in geometry | Done; two golden cameras fixed today |
-| 7 | Title, loading, dead Quit | Logic done; art to do |
+| 7 | Title, loading, dead Quit | Done |
 | 8 | No reasons to return | Partial (borrow 3) |
 | 9 | Faces and hands | Done (people rebuilt) |
 | 10 | Combat HUD clutter | Logic done; look to do |
@@ -163,10 +168,10 @@ target, fix the worst item, shoot again.
 |---|---|---|---|
 | Golden frames | 19 | All painted | Round 1 done |
 | Phone play frames | 9 | All painted | Not judged |
-| Zone stills | 48 | None | Not judged |
-| HUD stills | 18 | None | Not judged |
-| Combat stills | 31 | None | Not judged |
-| Feature stills | 20 | None | Not judged |
+| Zone stills | 48 | 7 painted | Not judged |
+| HUD stills | 18 | 2 more painted | Not judged |
+| Combat stills | 31 | 6 painted | Not judged |
+| Feature stills | 20 | 3 painted | Not judged |
 | Clips | 16 | None | Not judged |
 | Trailers | 4 | None | Not judged |
 
@@ -210,8 +215,11 @@ To do:
 
 | Lane | Model | Doing |
 |---|---|---|
-| Lead | Fable | Renderer, light, sky, rock |
-| Plants | Fable | Trees, brush, grass, rocks |
+| Lead | Fable | Renderer, light, sky, rock, title |
 | Props and timber | Fable | Windows, lanterns, props, trestle |
-| Dungeons | Opus | Daily repeats proven in play |
+| Sibling rooms | Fable | Study the eight, port what beats ours |
+| Round 1 close-out | Opus | Late gear, fresh run, `ROUND-1.md` |
 | World design | Opus | Budget trim, drops, design data |
+
+Finished: plants (`docs/look/country/`), dungeons
+(`round-1/borrows.md`), people (`docs/look/people/`), critic round 1.
