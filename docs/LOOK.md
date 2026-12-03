@@ -179,6 +179,32 @@ Buildings are geometry, so they show on both renderers; the rest is
 base only. The water writing depth fixed occlusion blackening the
 river (it was shading the hidden bed).
 
+### Passes of 2026-12-03, from play and from the targets
+
+Two loops ran this day. The play loop (`docs/look/play/`) recorded
+the first two minutes on desktop and phone and fixed what a player
+meets. The target loop laid each golden beside its painting and
+measured where they part.
+
+| Pass | What changed | Where |
+|---|---|---|
+| Light meter | Exposure from what the frame shows | `base/gfx.ts` |
+| Lamp pools | Phone: small fixed lamps baked to a map | `base/pools.ts` |
+| Talk reflector | A soft light on the speaker's face | `base/light.ts` |
+| Particles | Faceted dust, glows with a core, near fade | `base/ports.ts` |
+| Sky | Dusk lavender overhead, short wisps up high | `base/air.ts` |
+| Shade | Filled by the lavender sky, a third lighter | `base/light.ts` |
+| Haze | Warm dust away from the sun, a little thinner | `base/air.ts` |
+| Rock | Faint joints, red upper beds, tan canyon sand | `base/mat.ts` |
+| Silver | A few seams in dark stone, not a net | `base/mat.ts` |
+| Roofs | Cedar shingle a shade lighter | `props/town.ts` |
+
+The measure behind sky, shade and haze: the top of the sky in all
+twelve outdoor targets is a warm pink-violet about as light as the
+rock (near 180, 115, 125), ours was indigo (92, 61, 124); shade on
+red earth in the targets is red-brown at about 0.6 of the lit ground,
+ours was purple at about 0.35.
+
 Still short of the targets: see the critic's ranked list in
 `docs/look/critic/r1/README.md` and the tick list below. The largest
 are built surfaces (the props lane), rock form (ledges and scree are
