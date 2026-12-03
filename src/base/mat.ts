@@ -183,8 +183,12 @@ export function terrainNode(): THREE.Material {
     sand.mulAssign(nMid.mul(0.16).add(nGrain.mul(0.14)).add(0.86));
     // clods: patches a couple of metres across, each its own tone
     sand.mulAssign(D(wp.xz.div(38)).g.mul(0.12).add(0.94));
-    const flatness = smoothstep(0.5, 0.9, n.y.add(nFine.sub(0.5).mul(0.16)));
-    sand.assign(mix(sand, mix(sand, rock, 0.55), float(1).sub(smoothstep(0.82, 0.97, n.y)).mul(step(wp.y, 60))));
+    // Where sand gives way to rock is ragged, by the grain of the ground and not by the triangle: a
+    // slope's two triangles to the quad lean a little apart, and decided facet by facet they came out
+    // one sand and one rock, a harlequin of diamonds down every bank.
+    const flatness = smoothstep(0.5, 0.9, n.y.add(nFine.sub(0.5).mul(0.16)).add(nGrain.sub(0.5).mul(0.3)).add(nMid.sub(0.5).mul(0.24)));
+    // (and sand on any slope is half the rock it lies on, so the two never part by much)
+    sand.assign(mix(sand, mix(sand, rock, 0.6), float(1).sub(smoothstep(0.8, 0.97, n.y))));
     const alb = mix(rock, sand, flatness).toVar();
     // roads and trails
     const rd = roadTex.sample(wp.xz.div(500));
