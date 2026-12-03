@@ -502,6 +502,20 @@
   height: 12px;
   color: #dfe3e8;
 }
+/* At rest (calm: full health, no fight) a phone puts the bar and the dodge pips away, and the purse
+   draws in beside the badge so the two are one piece, not a badge and a coin 150 px apart. The
+   desktop keeps its bar: there it is the plate, and without it the badge and the coin count stood
+   370 px apart over the hotbar with nothing between. */
+#ui.calm:not(.desktop) > .plate .bar-hp,
+#ui.calm:not(.desktop) > .plate .pips > i {
+  display: none;
+}
+#ui.calm:not(.desktop) > .plate .bars {
+  width: auto;
+}
+#ui.calm:not(.desktop) > .plate .pips {
+  padding-left: 0;
+}
 /* landscape: beside the minimap, which takes the top-left corner */
 #ui.landscape > .plate {
   left: calc(116px + var(--sl));
@@ -527,14 +541,16 @@
   width: 408px;
   gap: 5px;
 }
+/* (desktop type is read from an arm away: the count on the bar, the purse, the tracker and the
+   toasts were 9 px and under on a 1440 window) */
 #ui.desktop > .plate .bar-hp {
-  height: 18px;
+  height: 22px;
   border-radius: 3px;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5);
 }
 #ui.desktop > .plate .bar-hp span {
-  font-size: 11.5px;
-  line-height: 16px;
+  font-size: 15px;
+  line-height: 20px;
 }
 #ui.desktop > .plate .pips {
   gap: 5px;
@@ -546,11 +562,12 @@
 }
 #ui.desktop > .plate .money {
   margin-left: auto;
-  font-size: 13.5px;
+  font-size: 17px;
+  gap: 5px;
 }
 #ui.desktop > .plate .money .ic {
-  width: 14px;
-  height: 14px;
+  width: 17px;
+  height: 17px;
 }
 /* (#ui > .xp: the bar only. A floating "+45 XP" is a span.xp in .nums, and took this rule's
    track with it: a dark line the width of the screen at the height of every kill.) */
@@ -634,7 +651,7 @@
   top: 226px;
   right: 18px;
   min-width: 200px;
-  font-size: 12px;
+  font-size: 13.5px;
   zoom: var(--k, 1);
 }
 .menu {
@@ -758,8 +775,8 @@
 #ui.desktop .tracker {
   left: auto;
   right: 18px;
-  top: 254px;
-  width: 280px;
+  top: 256px;
+  width: 330px;
   zoom: var(--k, 1);
 }
 #ui.desktop .tracker .q {
@@ -773,10 +790,10 @@
   border-right-color: var(--gold);
 }
 #ui.desktop .tracker .q h4 {
-  font-size: 12.5px;
+  font-size: 15px;
 }
 #ui.desktop .tracker .q p {
-  font-size: 13px;
+  font-size: 16.5px;
 }
 .tracker .q {
   border-left: 2px solid var(--brass);
@@ -1076,13 +1093,13 @@
 #ui.desktop .feed {
   left: 18px;
   bottom: 96px;
-  width: 380px;
+  width: 470px;
   gap: 4px;
   zoom: var(--k, 1);
 }
 #ui.desktop .feed .t {
-  font-size: 13.5px;
-  padding: 4px 11px 4px 9px;
+  font-size: 17px;
+  padding: 5px 13px 5px 10px;
 }
 .feed .t {
   align-self: flex-start;

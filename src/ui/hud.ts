@@ -458,11 +458,9 @@ export class Hud {
       this.questT += dt;
       const q = hudShow({ fight, hp: s?.hp ?? 1, hpMax: s?.maxHp ?? 1, stamina: g.player.stamina, staminaMax: 3, sinceStir: this.stirT, sinceQuest: this.questT });
       if (q.bars !== this.quiet.bars) {
-        // (the class is for whoever styles a fade; hiding is plain visibility, the look unchanged)
+        // (hud.css decides what the class puts away: a phone's bar and pips, with the purse drawn in
+        // beside the badge; the desktop keeps its bar, which is the plate)
         this.root.classList.toggle('calm', !q.bars);
-        const v = q.bars ? '' : 'hidden';
-        this.hpFill.parentElement!.style.visibility = v;
-        for (const p of this.pips) p.style.visibility = v;
       }
       this.quiet = q;
     }
