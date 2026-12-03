@@ -1,6 +1,7 @@
 // The Brasscap & Sorrow Railroad: one loop of iron. Ballast, ties and rail
 // along the canyon floor, timber trestles where the river is in the way,
 // stone portals where the line goes into the rock.
+import { baulk, plate, quad, tbox } from './props/joinery';
 import type { MeshBuilder } from '../chars/build';
 import { shade, type Col } from '../chars/build';
 import { hash1 } from '../core/noise';
@@ -292,9 +293,9 @@ function trestle(d: Dresser, s0: number, s1: number): void {
   const BENT = 4.8;
   const count = Math.max(2, Math.round((s1 - s0) / BENT));
   const step = (s1 - s0) / count;
-  const timber: Col = 0x5a4130;
-  const timberLt: Col = 0x74563c;
-  const plank: Col = 0x8a6a48;
+  const timber: Col = 0x54372a;
+  const timberLt: Col = 0x6a4a34;
+  const plank: Col = 0x7a573c;
   const capY = -RAIL_H - 0.18 - 0.42; // under ties and stringers
   for (let i = 0; i <= count; i++) {
     const s = s0 + i * step;
@@ -303,7 +304,7 @@ function trestle(d: Dresser, s0: number, s1: number): void {
     // ---- the bent: local x across the track, z along it
     const groundAt = (lx: number) => g.heightAt(f.x + f.nx * lx, f.z + f.nz * lx) - f.y;
     const tone = 0.82 + 0.3 * hash1(i * 5.1 + s0);
-    m.box(0, capY - 0.19, 0, 5.4, 0.38, 0.42, shade(timber, tone), 0);
+    tbox(m, 0, capY - 0.19, 0, 5.4, 0.38, 0.42, shade(timber, tone));
     const tops = [-2.1, -0.72, 0.72, 2.1];
     const batter = [-0.2, -0.04, 0.04, 0.2];
     let deepest = 0;
@@ -319,21 +320,23 @@ function trestle(d: Dresser, s0: number, s1: number): void {
       }
       feet.push([bx, by]);
       deepest = Math.min(deepest, by);
-      m.rod([tops[k]!, capY - 0.38, 0], [bx, by, 0], 0.17, 0.2, 6, shade(k % 2 ? timber : timberLt, tone), 0);
+      // a squared post, bleached at the cap and dark where the river wets it, strapped to the cap in iron
+      baulk(m, [tops[k]!, capY - 0.38, 0], [bx, by, 0], 0.34, 0.34, shade(k % 2 ? timber : timberLt, tone), { caps: 0, k0: 1.06, k1: 0.6, up: [0, 0, 1] });
+      for (const sz of [-1, 1]) plate(m, [tops[k]!, capY - 0.32, sz * 0.212], [0, 0, sz], [1, 0, 0], 0.26, 0.5, 2);
     }
     // sashes and sway braces every storey
     const xAt = (k: number, y: number) => tops[k]! + batter[k]! * (capY - y);
     const STOREY = 3.6;
     for (let y = capY - 1.2, level = 0; y > Math.max(feet[0]![1], feet[3]![1]) + 1.2; y -= STOREY, level++) {
       const w = xAt(3, y) - xAt(0, y);
-      m.box(0, y, 0.2, w + 0.5, 0.26, 0.09, shade(timberLt, tone), 0);
-      m.box(0, y, -0.2, w + 0.5, 0.26, 0.09, shade(timberLt, tone), 0);
+      tbox(m, 0, y, 0.2, w + 0.5, 0.26, 0.09, shade(timberLt, tone));
+      tbox(m, 0, y, -0.2, w + 0.5, 0.26, 0.09, shade(timberLt, tone));
       const y2 = y - STOREY;
       if (y2 > Math.max(feet[0]![1], feet[3]![1]) + 0.4) {
         const a = level % 2 ? 0 : 3;
         const b = 3 - a;
-        m.rod([xAt(a, y), y, 0.23], [xAt(b, y2), y2, 0.23], 0.07, 0.07, 4, shade(timber, tone * 0.9), 0);
-        m.rod([xAt(b, y), y, -0.23], [xAt(a, y2), y2, -0.23], 0.07, 0.07, 4, shade(timber, tone * 0.9), 0);
+        baulk(m, [xAt(a, y), y, 0.25], [xAt(b, y2), y2, 0.25], 0.18, 0.06, shade(timber, tone * 0.9), { caps: 0, up: [0, 0, 1] });
+        baulk(m, [xAt(b, y), y, -0.25], [xAt(a, y2), y2, -0.25], 0.18, 0.06, shade(timber, tone * 0.82), { caps: 0, up: [0, 0, 1] });
       }
     }
     // ---- deck between this bent and the next
@@ -350,7 +353,7 @@ function trestle(d: Dresser, s0: number, s1: number): void {
       const far = (ox: number): [number, number] => [lx + ox * cs, lz - ox * sn];
       const beam = (ox: number, y: number, w: number, h: number, col: Col) => {
         const [bx, bz] = far(ox);
-        m.rod([ox, y, 0], [bx, y, bz], Math.max(w, h) * 0.5, Math.max(w, h) * 0.5, 4, col, 0);
+        baulk(m, [ox, y, 0], [bx, y, bz], w, h, col, { caps: 0 });
       };
       // stringers under each rail, and the outer ones carrying the walks
       for (const ox of [-GAUGE / 2, GAUGE / 2]) beam(ox, -RAIL_H - 0.18 - 0.21, 0.3, 0.42, shade(timber, tone));
@@ -360,7 +363,7 @@ function trestle(d: Dresser, s0: number, s1: number): void {
         for (const k of [0, 3]) {
           const ax = xAt(k, y);
           const [bx, bz] = far(ax);
-          m.rod([ax, y, 0], [bx, y, bz], 0.09, 0.09, 4, shade(timber, tone * 0.92), 0);
+          baulk(m, [ax, y, 0], [bx, y, bz], 0.14, 0.2, shade(timber, tone * 0.92), { caps: 0 });
         }
       }
       // plank walks either side of the ties, a curb at the edge
@@ -370,7 +373,7 @@ function trestle(d: Dresser, s0: number, s1: number): void {
         const [b0x, b0z] = far(a0);
         const [b1x, b1z] = far(a1);
         const y = -RAIL_H - 0.06;
-        const NP = 6;
+        const NP = 12;
         for (let p = 0; p < NP; p++) {
           const u0 = p / NP + 0.01;
           const u1 = (p + 1) / NP - 0.01;
@@ -380,10 +383,15 @@ function trestle(d: Dresser, s0: number, s1: number): void {
           const v1 = q(u1, a0, b0x, b0z);
           const v2 = q(u1, a1, b1x, b1z);
           const v3 = q(u0, a1, b1x, b1z);
-          m.poly(sx > 0 ? [v0, v1, v2, v3] : [v3, v2, v1, v0], c, 0, 0, true);
+          // each board shaded across its width (the joints read as lines), dark from underneath
+          const lo = shade(c, 0.78);
+          const hi = shade(c, 1.07);
+          const un = shade(c, 0.42);
+          if (sx > 0) quad(m, v0, v1, v2, v3, lo, hi, hi, lo), quad(m, v3, v2, v1, v0, un);
+          else quad(m, v3, v2, v1, v0, lo, hi, hi, lo), quad(m, v0, v1, v2, v3, un);
         }
         const [cx, cz] = far(sx * 2.6);
-        m.rod([sx * 2.6, y + 0.08, 0], [cx, y + 0.08, cz], 0.07, 0.07, 4, shade(timber, tone), 0);
+        baulk(m, [sx * 2.6, y + 0.08, 0], [cx, y + 0.08, cz], 0.12, 0.14, shade(timber, tone), { caps: 0 });
       }
       // you can walk it
       const midx = lx / 2;

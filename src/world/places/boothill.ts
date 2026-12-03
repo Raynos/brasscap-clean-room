@@ -13,6 +13,7 @@
 // fence, the undertaker's with its coffin shop and hearse, the little chapel
 // ruin and its ossuary wall, and the Mission Gate at the head of a stone
 // stair up the butte's foot. Out among the rows are the graves with a story.
+import { tbox } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
@@ -263,7 +264,7 @@ function shovel(m: MeshBuilder, x: number, y: number, z: number, yaw: number, le
   m.push().translate(x, y, z).rotate(lean, yaw, 0);
   m.box(0, 0.1, 0, 0.2, 0.3, 0.02, 0x4a4744, 0.5);
   m.rod([0, 0.22, 0], [0, 1.32, 0], 0.022, 0.02, 4, WOOD.tan, 0);
-  m.box(0, 1.35, 0, 0.15, 0.04, 0.04, WOOD.tan, 0);
+  tbox(m, 0, 1.35, 0, 0.15, 0.04, 0.04, WOOD.tan);
   m.pop();
 }
 
@@ -1220,7 +1221,7 @@ function buildUndertaker(d: Dresser): void {
       m.taper(0, 1.74, 0, 0.6, 0.52, 0.03, 0.6, 1, 0x8a6642, 0);
       m.pop();
       for (const z of [-1.7, -3.3]) {
-        m.box(X1 + 0.95, 0.72, z, 1.2, 0.08, 0.1, WOOD.raw, 0);
+        tbox(m, X1 + 0.95, 0.72, z, 1.2, 0.08, 0.1, WOOD.raw);
         for (const sx of [-1, 1]) {
           m.rod([X1 + 0.95 + sx * 0.5, 0.72, z], [X1 + 0.95 + sx * 0.62, 0, z - 0.25], 0.035, 0.035, 4, WOOD.raw, 0);
           m.rod([X1 + 0.95 + sx * 0.5, 0.72, z], [X1 + 0.95 + sx * 0.62, 0, z + 0.25], 0.035, 0.035, 4, WOOD.raw, 0);
@@ -1248,8 +1249,8 @@ function buildUndertaker(d: Dresser): void {
       }
       // on the porch: a bench with a measuring stick, a crate of lamp oil
       crate(m, -W / 2 + 0.5, 1.0, 0.34, 0.6, 0.3, WOOD.dark);
-      m.box(W / 2 - 1.1, 0.34 + 0.45, 0.5, 1.5, 0.07, 0.4, WOOD.raw, 0);
-      for (const sx of [-0.6, 0.6]) m.box(W / 2 - 1.1 + sx, 0.34 + 0.22, 0.5, 0.07, 0.45, 0.36, WOOD.dark, 0);
+      tbox(m, W / 2 - 1.1, 0.34 + 0.45, 0.5, 1.5, 0.07, 0.4, WOOD.raw);
+      for (const sx of [-0.6, 0.6]) tbox(m, W / 2 - 1.1 + sx, 0.34 + 0.22, 0.5, 0.07, 0.45, 0.36, WOOD.dark);
       m.rod([W / 2 - 1.75, 0.34 + 0.5, 0.42], [W / 2 - 0.45, 0.34 + 0.5, 0.56], 0.015, 0.015, 3, 0xd8c890, 0);
       // ---- the hearse, drawn up along the south wall with its pole to the yard
       m.push().translate(W / 2 + 2.9, 0, -2.5).rotate(0, 0.06, 0);
@@ -1434,8 +1435,8 @@ function buildChapel(d: Dresser): void {
       d.lamps.push({ pos: m.xf(AX + 0.5, 1.5, AZ + 0.3), color: 0xffa040, radius: 9, flicker: 0.2 });
       // a pew on its side, a hymn board, wax on the floor
       m.push().translate(1.45, 0.24, -0.9).rotate(0, 1.45, 1.35);
-      m.box(0, 0, 0, 1.6, 0.07, 0.42, WOOD.raw, 0);
-      m.box(0, 0.38, -0.2, 1.6, 0.4, 0.06, WOOD.raw, 0);
+      tbox(m, 0, 0, 0, 1.6, 0.07, 0.42, WOOD.raw);
+      tbox(m, 0, 0.38, -0.2, 1.6, 0.4, 0.06, WOOD.raw);
       m.box(-0.75, 0.1, 0, 0.07, 0.8, 0.42, DARKWOOD, 0);
       m.box(0.75, 0.1, 0, 0.07, 0.8, 0.42, DARKWOOD, 0);
       m.pop();
@@ -1909,12 +1910,12 @@ function buildOpenGraves(d: Dresser): void {
       pick(m, 0.4, 0.42, 2.0, 0.3, 0.4);
       // a ladder up out of the middle one
       m.push().translate(0.1, 0.02, 0.3).rotate(-0.5, 0.2, 0);
-      for (const sx of [-1, 1]) m.box(sx * 0.2, 0.9, 0, 0.05, 1.9, 0.04, WOOD.raw, 0);
-      for (let r = 0; r < 6; r++) m.box(0, 0.25 + r * 0.3, 0, 0.4, 0.04, 0.03, WOOD.raw, 0);
+      for (const sx of [-1, 1]) tbox(m, sx * 0.2, 0.9, 0, 0.05, 1.9, 0.04, WOOD.raw);
+      for (let r = 0; r < 6; r++) tbox(m, 0, 0.25 + r * 0.3, 0, 0.4, 0.04, 0.03, WOOD.raw);
       m.pop();
       // the first tenant, waiting on two battens with his lid nailed down
-      m.box(-3.5, 0.06, -0.55, 0.9, 0.1, 0.1, WOOD.raw, 0);
-      m.box(-3.5, 0.06, 0.65, 0.9, 0.1, 0.1, WOOD.raw, 0);
+      tbox(m, -3.5, 0.06, -0.55, 0.9, 0.1, 0.1, WOOD.raw);
+      tbox(m, -3.5, 0.06, 0.65, 0.9, 0.1, 0.1, WOOD.raw);
       m.push().translate(-3.5, 0.12 + 0.18, -1.0).rotate(Math.PI / 2, 0, 0).rotate(0, 0, 0.04);
       coffin(m, 2.05, 0x8a6642);
       m.pop();
@@ -2103,7 +2104,7 @@ function buildRobbersDig(d: Dresser): void {
     m.cyl(-1.7, 0.03, 0.06, 2.42, 0.05, 0.05, 6, BRASS, 0.9);
     // the next two on the list, already marked with rags
     for (const [px, pz] of [[2.6, 2.4], [-2.8, -2.2]] as const) {
-      m.box(px, 0.5, pz, 0.05, 1.1, 0.05, WOOD.raw, 0);
+      tbox(m, px, 0.5, pz, 0.05, 1.1, 0.05, WOOD.raw);
       m.box(px + 0.1, 0.92, pz, 0.2, 0.14, 0.02, 0x8c3a2a, 0);
     }
     // a whisky bottle

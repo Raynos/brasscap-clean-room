@@ -1,6 +1,7 @@
 // Inside the mesas: the timber, track, lamps and machinery of the mines.
 // The rock itself is cut by the bake from world/mines.ts; this file stands
 // the works in it.
+import { baulk, planks, plate, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
@@ -32,15 +33,15 @@ function kinds(d: Dresser): void {
     'mine_set',
     (m) => {
       for (const sx of [-1, 1]) {
-        m.rod([sx * 2.28, -0.35, 0], [sx * 1.86, 3.3, 0], 0.15, 0.13, 5, TIM, 0);
-        m.rod([sx * 2.0, 2.3, 0], [sx * 1.15, 3.3, 0], 0.07, 0.07, 4, shade(TIM, 0.85), 0);
-        m.box(sx * 1.98, 3.36, 0.0, 0.3, 0.1, 0.3, shade(TIM, 1.25), 0);
+        trod(m, [sx * 2.28, -0.35, 0], [sx * 1.86, 3.3, 0], 0.15, 0.13, TIM);
+        trod(m, [sx * 2.0, 2.3, 0], [sx * 1.15, 3.3, 0], 0.07, 0.07, shade(TIM, 0.85));
+        tbox(m, sx * 1.98, 3.36, 0.0, 0.3, 0.1, 0.3, shade(TIM, 1.25));
       }
-      m.box(0, 3.46, 0, 4.5, 0.27, 0.3, shade(TIM, 1.1), 0);
+      tbox(m, 0, 3.46, 0, 4.5, 0.27, 0.3, shade(TIM, 1.1));
       // lagging boards jammed between cap and rock
-      m.box(-1.1, 3.64, 0.1, 0.8, 0.07, 1.5, shade(TIM, 0.75), 0);
-      m.box(0.2, 3.66, -0.1, 0.7, 0.07, 1.3, shade(TIM, 0.9), 0);
-      m.box(1.2, 3.63, 0.15, 0.75, 0.07, 1.6, shade(TIM, 0.8), 0);
+      tbox(m, -1.1, 3.64, 0.1, 0.8, 0.07, 1.5, shade(TIM, 0.75));
+      tbox(m, 0.2, 3.66, -0.1, 0.7, 0.07, 1.3, shade(TIM, 0.9));
+      tbox(m, 1.2, 3.63, 0.15, 0.75, 0.07, 1.6, shade(TIM, 0.8));
     },
     'none',
     false,
@@ -60,9 +61,9 @@ function kinds(d: Dresser): void {
     'shaft_crib',
     (m) => {
       for (const s of [-1, 1]) {
-        m.box(0, 0, s * 2.7, 5.9, 0.24, 0.24, shade(TIM, 0.9 + 0.1 * s), 0);
-        m.box(s * 2.7, 0.2, 0, 0.24, 0.24, 5.9, shade(TIM, 1.0 - 0.1 * s), 0);
-        m.box(s * 1.48, 0.1, 0, 0.3, 0.2, 5.4, TIM_D, 0);
+        tbox(m, 0, 0, s * 2.7, 5.9, 0.24, 0.24, shade(TIM, 0.9 + 0.1 * s));
+        tbox(m, s * 2.7, 0.2, 0, 0.24, 0.24, 5.9, shade(TIM, 1.0 - 0.1 * s));
+        tbox(m, s * 1.48, 0.1, 0, 0.3, 0.2, 5.4, TIM_D);
       }
     },
     'none',
@@ -94,7 +95,7 @@ export function oreCart(m: MeshBuilder, x: number, y: number, z: number, yaw: nu
     }
     m.box(0, 0.2, sz * 0.48, 0.74, 0.06, 0.06, IRON, 0.4);
   }
-  m.box(0, 0.36, 0, 0.7, 0.1, 1.4, TIM_D, 0);
+  tbox(m, 0, 0.36, 0, 0.7, 0.1, 1.4, TIM_D);
   // the tub: wider at the lip than at the floor
   if (full) {
     m.taper(0, 0.41, 0, 0.78, 0.74, 1.3, 1.22, 1.14, RUST, 0.25);
@@ -193,7 +194,7 @@ function dressGallery(d: Dresser, g: Gallery): void {
             const ty = prev[1] + (cur[1] - prev[1]) * u - 0.09;
             const tz = prev[2] + (cur[2] - prev[2]) * u;
             m.push().translate(tx, ty, tz).rotate(0, Math.atan2(t[0], t[2]), 0);
-            m.box(0, 0, 0, 1.05, 0.09, 0.17, shade(TIM_D, 0.8 + 0.4 * hash1(s * 3.1 + u)), 0);
+            tbox(m, 0, 0, 0, 1.05, 0.09, 0.17, shade(TIM_D, 0.8 + 0.4 * hash1(s * 3.1 + u)));
             m.pop();
           }
         }
@@ -233,20 +234,20 @@ function collar(d: Dresser, s: MineShaft, y: number, raised: number): void {
         const z = -R + (k + 0.5) * ((2 * R) / N);
         const col = shade(PLANK, 0.72 + 0.34 * hash1(k * 5.3 + s.x));
         if (Math.abs(z) < HOLE) {
-          for (const sx of [-1, 1]) m.box((sx * (R + HOLE)) / 2, TOP - 0.05, z, R - HOLE, 0.1, (2 * R) / N - 0.02, col, 0);
-        } else m.box(0, TOP - 0.05, z, 2 * R, 0.1, (2 * R) / N - 0.02, col, 0);
+          for (const sx of [-1, 1]) tbox(m, (sx * (R + HOLE)) / 2, TOP - 0.05, z, R - HOLE, 0.1, (2 * R) / N - 0.02, col);
+        } else tbox(m, 0, TOP - 0.05, z, 2 * R, 0.1, (2 * R) / N - 0.02, col);
       }
       // the bearers under them
       for (const sx of [-1, 1]) {
-        m.box(sx * (HOLE + 0.12), TOP - 0.24, 0, 0.26, 0.3, 2 * R + 0.2, TIM, 0);
-        m.box(0, TOP - 0.24, sx * (HOLE + 0.12), 2 * R + 0.2, 0.3, 0.26, TIM, 0);
-        m.box(sx * (R - 0.1), TOP - 0.24, 0, 0.22, 0.3, 2 * R, TIM_D, 0);
+        tbox(m, sx * (HOLE + 0.12), TOP - 0.24, 0, 0.26, 0.3, 2 * R + 0.2, TIM);
+        tbox(m, 0, TOP - 0.24, sx * (HOLE + 0.12), 2 * R + 0.2, 0.3, 0.26, TIM);
+        tbox(m, sx * (R - 0.1), TOP - 0.24, 0, 0.22, 0.3, 2 * R, TIM_D);
       }
       if (raised > 0.1) {
         // a skirt and a step up all round
         for (const sx of [-1, 1]) {
-          m.box(sx * R, TOP - 0.05 - raised / 2, 0, 0.1, raised + 0.1, 2 * R, TIM_D, 0);
-          m.box(0, TOP - 0.05 - raised / 2, sx * R, 2 * R, raised + 0.1, 0.1, TIM_D, 0);
+          tbox(m, sx * R, TOP - 0.05 - raised / 2, 0, 0.1, raised + 0.1, 2 * R, TIM_D);
+          tbox(m, 0, TOP - 0.05 - raised / 2, sx * R, 2 * R, raised + 0.1, 0.1, TIM_D);
         }
       }
     },
@@ -270,7 +271,7 @@ function dressShaft(d: Dresser, s: MineShaft, keep: KeepOut[]): void {
     0,
     (m) => {
       const h = top + head - bottom;
-      for (const sx of [-1, 1]) m.box(sx * 1.48, h / 2, 0, 0.14, h, 0.16, TIM_D, 0);
+      for (const sx of [-1, 1]) tbox(m, sx * 1.48, h / 2, 0, 0.14, h, 0.16, TIM_D);
     },
     bottom,
   );
@@ -295,13 +296,13 @@ function dressShaft(d: Dresser, s: MineShaft, keep: KeepOut[]): void {
         s.z,
         0,
         (m) => {
-          m.box(3.2, 1.5, -3.2, 0.14, 3.0, 0.14, TIM_D, 0);
-          m.box(2.9, 2.9, -3.2, 0.7, 0.08, 0.08, TIM_D, 0);
+          tbox(m, 3.2, 1.5, -3.2, 0.14, 3.0, 0.14, TIM_D);
+          tbox(m, 2.9, 2.9, -3.2, 0.7, 0.08, 0.08, TIM_D);
           hang(d, m, 2.6, 2.6, -3.2, 27);
-          m.box(-3.2, 1.5, 3.2, 0.14, 3.0, 0.14, TIM_D, 0);
-          m.box(-2.9, 2.9, 3.2, 0.7, 0.08, 0.08, TIM_D, 0);
+          tbox(m, -3.2, 1.5, 3.2, 0.14, 3.0, 0.14, TIM_D);
+          tbox(m, -2.9, 2.9, 3.2, 0.7, 0.08, 0.08, TIM_D);
           hang(d, m, -2.6, 2.6, 3.2, 27);
-          m.box(-3.2, 1.1, -3.2, 0.12, 2.2, 0.12, TIM_D, 0);
+          tbox(m, -3.2, 1.1, -3.2, 0.12, 2.2, 0.12, TIM_D);
           m.push().translate(-3.2, 1.9, -3.1).rotate(0, 0.5, 0);
           d.sign(m, `${Math.round(((top - y) * 3.28) / 10) * 10} FT`, 0, 0, 0.06, 1.3, 0.5, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a' });
           m.pop();
@@ -319,10 +320,10 @@ function dressShaft(d: Dresser, s: MineShaft, keep: KeepOut[]): void {
       0,
       (m) => {
         for (const sx of [-1, 1]) {
-          m.rod([sx * 3.0, 0, 0.9], [sx * 1.7, head + 0.8, 0.2], 0.17, 0.14, 5, TIM, 0);
-          m.rod([sx * 3.0, 0, -0.9], [sx * 1.7, head + 0.8, -0.2], 0.17, 0.14, 5, TIM, 0);
+          trod(m, [sx * 3.0, 0, 0.9], [sx * 1.7, head + 0.8, 0.2], 0.17, 0.14, TIM);
+          trod(m, [sx * 3.0, 0, -0.9], [sx * 1.7, head + 0.8, -0.2], 0.17, 0.14, TIM);
         }
-        m.box(0, head + 0.9, 0, 4.0, 0.3, 0.6, shade(TIM, 1.1), 0);
+        tbox(m, 0, head + 0.9, 0, 4.0, 0.3, 0.6, shade(TIM, 1.1));
         sheave(m, 0, head + 0.25, 0, 0.6);
         hang(d, m, 1.2, head + 0.3, 0.5, 15);
       },
@@ -358,10 +359,10 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
       // local +z points at the hoist house
       for (const sx of [-1, 1]) {
         // front legs (away from the hoist) nearly plumb, back legs raking
-        m.rod([sx * 3.3, base - 0.5, -3.4], [sx * 1.25, HY + 0.2, -0.75], 0.24, 0.17, 6, TIM, 0);
-        m.rod([sx * 3.3, base - 0.5, 3.2], [sx * 1.25, HY + 0.2, 0.75], 0.24, 0.17, 6, TIM, 0);
+        baulk(m, [sx * 3.3, base - 0.5, -3.4], [sx * 1.25, HY + 0.2, -0.75], 0.4, 0.4, TIM, { arris: true, k0: 0.7, k1: 1.08, caps: 2, up: [0, 0, 1] });
+        baulk(m, [sx * 3.3, base - 0.5, 3.2], [sx * 1.25, HY + 0.2, 0.75], 0.4, 0.4, TIM, { arris: true, k0: 0.7, k1: 1.08, caps: 2, up: [0, 0, 1] });
         // back-stays toward the hoist
-        m.rod([sx * 1.6, base - 0.5, 10.5], [sx * 1.0, HY + 0.1, 0.9], 0.2, 0.15, 6, shade(TIM, 0.9), 0);
+        baulk(m, [sx * 1.6, base - 0.5, 10.5], [sx * 1.0, HY + 0.1, 0.9], 0.32, 0.32, shade(TIM, 0.9), { k0: 0.7, k1: 1.06, caps: 0 });
         // girts and cross braces, three tiers
         for (let k = 1; k <= 3; k++) {
           const u = k / 4;
@@ -369,32 +370,34 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
           const hx = 3.3 + (1.25 - 3.3) * u;
           const zf = -3.4 + (-0.75 + 3.4) * u;
           const zb = 3.2 + (0.75 - 3.2) * u;
-          m.box(sx * hx, y, (zf + zb) / 2, 0.16, 0.18, zb - zf, shade(TIM, 1.1), 0);
+          tbox(m, sx * hx, y, (zf + zb) / 2, 0.16, 0.18, zb - zf, shade(TIM, 1.1));
+          for (const zz of [zf, zb]) plate(m, [sx * (hx + 0.215), y, zz], [sx, 0, 0], [0, 0, 1], 0.34, 0.3, 4);
           if (sx > 0) {
-            m.box(0, y, zf, 2 * hx, 0.18, 0.16, shade(TIM, 1.1), 0);
-            m.box(0, y, zb, 2 * hx, 0.18, 0.16, shade(TIM, 1.1), 0);
+            tbox(m, 0, y, zf, 2 * hx, 0.18, 0.16, shade(TIM, 1.1));
+            tbox(m, 0, y, zb, 2 * hx, 0.18, 0.16, shade(TIM, 1.1));
           }
           const u0 = (k - 1) / 4;
           const y0 = base + (HY - base) * u0;
           const hx0 = 3.3 + (1.25 - 3.3) * u0;
           const zf0 = -3.4 + (-0.75 + 3.4) * u0;
           const zb0 = 3.2 + (0.75 - 3.2) * u0;
-          m.rod([sx * hx0, y0, zf0], [sx * hx, y, zb], 0.06, 0.06, 4, shade(TIM, 0.8), 0);
-          m.rod([sx * hx0, y0, zb0], [sx * hx, y, zf], 0.06, 0.06, 4, shade(TIM, 0.8), 0);
+          baulk(m, [sx * hx0, y0, zf0], [sx * hx, y, zb], 0.07, 0.14, shade(TIM, 0.8), { caps: 0, up: [sx, 0, 0] });
+          baulk(m, [sx * hx0, y0, zb0], [sx * hx, y, zf], 0.07, 0.14, shade(TIM, 0.74), { caps: 0, up: [sx, 0, 0] });
         }
       }
       // the sheave deck and its little tin roof
-      m.box(0, HY - 0.35, 0, 3.2, 0.2, 2.2, PLANK, 0);
+      tbox(m, 0, HY - 0.35, 0, 3.2, 0.2, 2.2, shade(PLANK, 0.6));
+      planks(m, [-1.6, HY - 0.228, -1.1], [0, 0, 2.2], [3.2, 0, 0], PLANK, Math.round(s.x), { bw: 0.3, th: 0.02, uneven: 0.12 });
       for (const sx of [-1, 1]) m.box(sx * 0.42, HY + 0.05, 0, 0.16, 0.7, 0.8, IRON, 0.3);
       sheave(m, 0, HY, 0, 1.25);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 1.4, HY + 1.0, sz * 0.95, 0.1, 2.6, 0.1, TIM_D, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, sx * 1.4, HY + 1.0, sz * 0.95, 0.1, 2.6, 0.1, TIM_D);
       m.taper(0, HY + 2.3, 0, 3.6, 0.7, 2.8, 0.3, 0.3, 0x7f8388, 0.4);
       // a ladder up the front
       for (let y = base + 0.4; y < HY - 0.6; y += 0.42) {
         const u = (y - base) / (HY - base);
-        m.box(0, y, -3.4 + 2.65 * u - 0.05, 0.5, 0.05, 0.05, TIM_D, 0);
+        tbox(m, 0, y, -3.4 + 2.65 * u - 0.05, 0.5, 0.05, 0.05, TIM_D);
       }
-      for (const sx of [-1, 1]) m.rod([sx * 0.27, base, -3.45], [sx * 0.27, HY - 0.4, -0.8], 0.035, 0.035, 4, TIM_D, 0);
+      for (const sx of [-1, 1]) trod(m, [sx * 0.27, base, -3.45], [sx * 0.27, HY - 0.4, -0.8], 0.035, 0.035, TIM_D);
       // the rope from the sheave to the drum
       m.rod([0, HY + 1.2, 0.3], [0, base + 1.9, 13.2], 0.03, 0.03, 4, 0x8a7a5a, 0);
       // lamps on the frame
@@ -402,14 +405,14 @@ function headframe(d: Dresser, s: MineShaft, top: number, head: number, keep: Ke
       hang(d, m, 0, HY - 0.9, 0.9, 12);
       // ---- the yard: ore bin, a couple of carts on a spur, timber stack
       m.push().translate(-7.4, base, 2.0);
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * 1.5, 1.3, sz * 1.3, 0.22, 2.6, 0.22, TIM, 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) tbox(m, sx * 1.5, 1.3, sz * 1.3, 0.22, 2.6, 0.22, TIM);
       m.taper(0, 1.5, 0, 2.2, 1.9, 2.2, 1.55, 1.4, shade(PLANK, 0.8), 0);
-      m.box(0, 3.45, 0, 3.6, 0.1, 3.2, TIM_D, 0);
+      tbox(m, 0, 3.45, 0, 3.6, 0.1, 3.2, TIM_D);
       m.blob(0, 3.5, 0, 1.4, 0.5, 1.2, 6, 2, 0x6a5a52, 0);
       m.pop();
       oreCart(m, -4.6, base, 4.6, 0.25, true);
       oreCart(m, -4.2, base, 6.6, 0.25, false);
-      for (let i = 0; i < 7; i++) m.box(5.2 + (i % 3) * 0.34, base + 0.14 + Math.floor(i / 3) * 0.27, -1.0 + (i % 2) * 0.1, 0.3, 0.25, 4.6, shade(TIM, 0.8 + 0.35 * hash1(i * 2.7)), 0);
+      for (let i = 0; i < 7; i++) tbox(m, 5.2 + (i % 3) * 0.34, base + 0.14 + Math.floor(i / 3) * 0.27, -1.0 + (i % 2) * 0.1, 0.3, 0.25, 4.6, shade(TIM, 0.8 + 0.35 * hash1(i * 2.7)));
       barrel(m, 4.6, 5.2, base);
       crate(m, 5.6, 5.0, base, 0.8, 0.3);
     },
@@ -462,9 +465,9 @@ export function chamberLamps(d: Dresser, c: Chamber, n: number, frac = 0.55, rad
       z,
       a,
       (m) => {
-        m.box(0, 1.7, 0, 0.15, 3.4, 0.15, TIM_D, 0);
-        m.box(0.3, 3.2, 0, 0.75, 0.09, 0.09, TIM_D, 0);
-        m.rod([0, 2.4, 0], [0.5, 3.15, 0], 0.04, 0.04, 4, TIM_D, 0);
+        tbox(m, 0, 1.7, 0, 0.15, 3.4, 0.15, TIM_D);
+        tbox(m, 0.3, 3.2, 0, 0.75, 0.09, 0.09, TIM_D);
+        trod(m, [0, 2.4, 0], [0.5, 3.15, 0], 0.04, 0.04, TIM_D);
         hang(d, m, 0.6, 2.85, 0, radius);
       },
       c.floorY,

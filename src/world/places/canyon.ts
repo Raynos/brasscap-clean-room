@@ -1,5 +1,6 @@
 // Down in the Sorrow: Brasscap Halt on the line, and the Long Drop that
 // hangs its cage off the rim above it.
+import { baulk, tbox, trod } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
@@ -16,8 +17,8 @@ export const LONG_DROP = { x: 258, z: 187, top: 250.42, bottom: 22.6 };
 const DEEP_LAMP = 20;
 
 const IRON: Col = 0x2f2c2a;
-const PLANK: Col = 0x8a6a48;
-const TIMBER: Col = 0x5a4130;
+const PLANK: Col = 0x7a573c;
+const TIMBER: Col = 0x54372a;
 
 type Frame = ReturnType<typeof trackFrame>;
 
@@ -50,18 +51,18 @@ export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: numb
     (m) => {
       for (let i = 0; i < n; i++) {
         const y = -(i + 1) * RISE;
-        m.box(0, y - 0.04, (i + 0.5) * RUN, width, 0.08, RUN + 0.04, shade(PLANK, 0.8 + 0.3 * hash1(i * 3.1 + x)), 0);
+        tbox(m, 0, y - 0.04, (i + 0.5) * RUN, width, 0.08, RUN + 0.04, shade(PLANK, 0.8 + 0.3 * hash1(i * 3.1 + x)));
       }
       const zEnd = n * RUN;
       const yEnd = -n * RISE;
       for (const sx of [-1, 1]) {
-        m.rod([(sx * width) / 2, -0.2, 0], [(sx * width) / 2, yEnd - 0.2, zEnd], 0.09, 0.09, 4, TIMBER, 0);
-        m.box((sx * width) / 2, yEnd / 2 - 1.2, zEnd * 0.5, 0.12, Math.abs(yEnd) + 0.6, 0.12, TIMBER, 0);
+        baulk(m, [(sx * width) / 2, -0.2, 0], [(sx * width) / 2, yEnd - 0.2, zEnd], 0.09, 0.26, TIMBER);
+        tbox(m, (sx * width) / 2, yEnd / 2 - 1.2, zEnd * 0.5, 0.12, Math.abs(yEnd) + 0.6, 0.12, TIMBER);
       }
       // hand rail
       const rx = width / 2;
-      m.rod([rx, 0.95, 0], [rx, yEnd + 0.95, zEnd], 0.045, 0.045, 4, shade(TIMBER, 1.2), 0);
-      for (let i = 0; i <= n; i += 4) m.box(rx, -i * RISE + 0.45, i * RUN, 0.08, 1.0, 0.08, TIMBER, 0);
+      baulk(m, [rx, 0.95, 0], [rx, yEnd + 0.95, zEnd], 0.1, 0.07, shade(TIMBER, 1.2));
+      for (let i = 0; i <= n; i += 4) tbox(m, rx, -i * RISE + 0.45, i * RUN, 0.08, 1.0, 0.08, TIMBER);
     },
     yTop,
   );
@@ -95,19 +96,19 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       (m) => {
         for (let k = 0; k < 15; k++) {
           const z = -2.2 + (k + 0.5) * (4.4 / 15);
-          m.box(-4.25, DECK - 0.05, z, 4.7, 0.1, 4.4 / 15 - 0.02, shade(PLANK, 0.78 + 0.3 * hash1(i * 17.3 + k * 3.7)), 0);
+          tbox(m, -4.25, DECK - 0.05, z, 4.7, 0.1, 4.4 / 15 - 0.02, shade(PLANK, 0.78 + 0.3 * hash1(i * 17.3 + k * 3.7)));
         }
         // edge timber with a worn white line, and the joists
-        m.box(-2.0, DECK - 0.2, 0, 0.24, 0.3, 4.5, shade(TIMBER, 0.9), 0);
+        tbox(m, -2.0, DECK - 0.2, 0, 0.24, 0.3, 4.5, shade(TIMBER, 0.9));
         m.box(-2.02, DECK + 0.005, 0, 0.16, 0.012, 4.5, 0xcfc3a4, 0);
         for (const lx of [-2.3, -4.3, -6.3]) {
           const [wx, wz] = loc(fs, lx, 0);
           const gy = Math.min(g.heightAt(wx, wz) - fs.y, DECK - 0.6);
-          m.box(lx, (DECK - 0.15 + gy) / 2 - 0.15, 0, 0.2, DECK - 0.15 - gy + 0.3, 0.2, TIMBER, 0);
+          tbox(m, lx, (DECK - 0.15 + gy) / 2 - 0.15, 0, 0.2, DECK - 0.15 - gy + 0.3, 0.2, TIMBER);
         }
-        m.box(-4.3, DECK - 0.24, 0, 4.2, 0.22, 0.2, TIMBER, 0);
-        m.rod([-2.3, DECK - 0.4, 0], [-4.3, -1.2, 0], 0.05, 0.05, 4, shade(TIMBER, 0.85), 0);
-        m.rod([-6.3, DECK - 0.4, 0], [-4.3, -1.2, 0], 0.05, 0.05, 4, shade(TIMBER, 0.85), 0);
+        tbox(m, -4.3, DECK - 0.24, 0, 4.2, 0.22, 0.2, TIMBER);
+        trod(m, [-2.3, DECK - 0.4, 0], [-4.3, -1.2, 0], 0.05, 0.05, shade(TIMBER, 0.85));
+        trod(m, [-6.3, DECK - 0.4, 0], [-4.3, -1.2, 0], 0.05, 0.05, shade(TIMBER, 0.85));
       },
       fs.y,
     );
@@ -127,7 +128,7 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       const nb = Math.round((X1 - X0) / 0.44);
       for (let k = 0; k < nb; k++) {
         const x = X0 + (k + 0.5) * ((X1 - X0) / nb);
-        m.box(x, DECK - 0.05, 0, (X1 - X0) / nb - 0.02, 0.1, Z1 - Z0, shade(PLANK, 0.76 + 0.3 * hash1(k * 5.9)), 0);
+        tbox(m, x, DECK - 0.05, 0, (X1 - X0) / nb - 0.02, 0.1, Z1 - Z0, shade(PLANK, 0.76 + 0.3 * hash1(k * 5.9)));
       }
       // the frame underneath: posts to the ground, girts and braces
       for (let ix = 0; ix < 4; ix++) {
@@ -136,16 +137,16 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
           const z = Z0 + 0.3 + (iz * (Z1 - Z0 - 0.6)) / 5;
           const [wx, wz] = loc(f, x, z);
           const gy = Math.min(g.heightAt(wx, wz) - f.y, DECK - 0.8);
-          m.box(x, (DECK - 0.15 + gy) / 2 - 0.2, z, 0.22, DECK - 0.15 - gy + 0.4, 0.22, shade(TIMBER, 0.85 + 0.2 * hash1(ix * 3 + iz)), 0);
+          tbox(m, x, (DECK - 0.15 + gy) / 2 - 0.2, z, 0.22, DECK - 0.15 - gy + 0.4, 0.22, shade(TIMBER, 0.85 + 0.2 * hash1(ix * 3 + iz)));
           if (iz < 5 && (ix === 0 || ix === 3)) {
             const z2 = Z0 + 0.3 + ((iz + 1) * (Z1 - Z0 - 0.6)) / 5;
-            m.rod([x, DECK - 0.4, z], [x, gy + 0.2, z2], 0.05, 0.05, 4, shade(TIMBER, 0.8), 0);
-            m.rod([x, gy + 0.2, z], [x, DECK - 0.4, z2], 0.05, 0.05, 4, shade(TIMBER, 0.8), 0);
+            trod(m, [x, DECK - 0.4, z], [x, gy + 0.2, z2], 0.05, 0.05, shade(TIMBER, 0.8));
+            trod(m, [x, gy + 0.2, z], [x, DECK - 0.4, z2], 0.05, 0.05, shade(TIMBER, 0.8));
           }
         }
-        m.box(x, DECK - 0.26, 0, 0.2, 0.26, Z1 - Z0, TIMBER, 0);
+        tbox(m, x, DECK - 0.26, 0, 0.2, 0.26, Z1 - Z0, TIMBER);
       }
-      for (const z of [Z0 + 0.3, Z1 - 0.3]) m.box((X0 + X1) / 2, -1.0, z, X1 - X0, 0.16, 0.12, shade(TIMBER, 0.9), 0);
+      for (const z of [Z0 + 0.3, Z1 - 0.3]) tbox(m, (X0 + X1) / 2, -1.0, z, X1 - X0, 0.16, 0.12, shade(TIMBER, 0.9));
       // rails round the open sides (gaps for the two stairs)
       railing(m, X0 + 0.08, DECK, Z0, -7.2);
       railing(m, X0 + 0.08, DECK, -4.8, Z1);
@@ -170,8 +171,8 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       barrel(m, -4.4, -13.2, DECK);
       // a baggage barrow
       m.push().translate(-5.2, DECK, -9.2).rotate(0, 0.3, 0);
-      m.box(0, 0.62, 0, 1.0, 0.08, 1.9, PLANK, 0);
-      m.box(0, 0.95, -0.92, 1.0, 0.7, 0.06, shade(PLANK, 0.9), 0);
+      tbox(m, 0, 0.62, 0, 1.0, 0.08, 1.9, PLANK);
+      tbox(m, 0, 0.95, -0.92, 1.0, 0.7, 0.06, shade(PLANK, 0.9));
       for (const sx of [-1, 1]) {
         m.push().translate(sx * 0.56, 0.34, 0.1).rotate(0, 0, Math.PI / 2);
         m.cyl(0, -0.03, 0.03, 0, 0.34, 0.34, 8, WOOD.dark, 0);
@@ -189,7 +190,7 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
         [15.2, 0],
       ] as [number, number][]) {
         m.push().translate(-4.2, DECK, z).rotate(0, turn, 0);
-        for (const sx of [-1, 1]) m.box(sx * 1.5, 1.25, 0, 0.12, 2.5, 0.12, WOOD.dark, 0);
+        for (const sx of [-1, 1]) tbox(m, sx * 1.5, 1.25, 0, 0.12, 2.5, 0.12, WOOD.dark);
         d.sign(m, 'BRASSCAP HALT', 0, 2.05, 0.08, 3.2, 0.7, { bg: '#e8dcc0', ink: '#2c2420', border: '#2c2420' });
         m.push().rotate(0, Math.PI, 0);
         d.sign(m, 'BRASSCAP HALT', 0, 2.05, 0.08, 3.2, 0.7, { bg: '#e8dcc0', ink: '#2c2420', border: '#2c2420' });
@@ -281,7 +282,7 @@ export function buildLineLamps(d: Dresser, rail: Railroad): void {
       (m) => {
         lampPost(d, m, 0, 0, true, DEEP_LAMP);
         m.box(0, 1.45, 0.085, 0.46, 0.28, 0.03, 0xd8ccb4, 0);
-        m.box(0, 0.25, 0, 0.3, 0.5, 0.3, shade(TIMBER, 0.8), 0);
+        tbox(m, 0, 0.25, 0, 0.3, 0.5, 0.3, shade(TIMBER, 0.8));
       },
       y,
     );
@@ -305,23 +306,23 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
     0,
     (m) => {
       // ---- the pier: two great stringers and a plank deck out over nothing
-      for (const sx of [-1, 1]) m.box(sx * 1.25, DT - 0.34, (TIP - 3) / 2, 0.34, 0.5, TIP + 3, shade(TIMBER, 0.9), 0);
+      for (const sx of [-1, 1]) tbox(m, sx * 1.25, DT - 0.34, (TIP - 3) / 2, 0.34, 0.5, TIP + 3, shade(TIMBER, 0.9));
       const np = Math.round((TIP + 3) / 0.36);
       for (let k = 0; k < np; k++) {
         const z = -3 + (k + 0.5) * ((TIP + 3) / np);
-        m.box(0, DT - 0.05, z, 3.3, 0.1, (TIP + 3) / np - 0.02, shade(PLANK, 0.76 + 0.32 * hash1(k * 4.3)), 0);
+        tbox(m, 0, DT - 0.05, z, 3.3, 0.1, (TIP + 3) / np - 0.02, shade(PLANK, 0.76 + 0.32 * hash1(k * 4.3)));
       }
-      for (let z = 1.5; z < TIP; z += 3.0) m.box(0, DT - 0.62, z, 3.6, 0.2, 0.24, TIMBER, 0);
+      for (let z = 1.5; z < TIP; z += 3.0) tbox(m, 0, DT - 0.62, z, 3.6, 0.2, 0.24, TIMBER);
       railing(m, -1.6, DT, -3, TIP - 0.1, TIMBER, 1.1);
       railing(m, 1.6, DT, -3, TIP - 0.1, TIMBER, 1.1);
 
       // ---- the mast on the rim, and the iron stays that hold the pier up
       const MH = 17;
       for (const sx of [-1, 1]) {
-        m.rod([sx * 3.4, -0.6, 0.6], [sx * 0.25, MH, 0.6], 0.28, 0.2, 6, TIMBER, 0);
-        m.rod([sx * 3.4, -0.4, 0.6], [sx * 5.2, -0.4, -6], 0.1, 0.1, 4, TIMBER, 0);
+        trod(m, [sx * 3.4, -0.6, 0.6], [sx * 0.25, MH, 0.6], 0.28, 0.2, TIMBER);
+        trod(m, [sx * 3.4, -0.4, 0.6], [sx * 5.2, -0.4, -6], 0.1, 0.1, TIMBER);
       }
-      m.box(0, MH * 0.52, 0.6, 3.3, 0.3, 0.3, shade(TIMBER, 1.1), 0);
+      tbox(m, 0, MH * 0.52, 0.6, 3.3, 0.3, 0.3, shade(TIMBER, 1.1));
       m.box(0, MH + 0.1, 0.6, 1.0, 0.5, 0.6, IRON, 0.3);
       for (const z of [8, 14, 20, TIP - 0.6]) {
         for (const sx of [-1, 1]) m.rod([sx * 0.2, MH, 0.6], [sx * 1.55, DT - 0.2, z], 0.035, 0.035, 4, IRON, 0.4);
@@ -339,33 +340,33 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       ] as [number, number][]) {
         for (const sx of [-1, 1]) {
           const fy = g.heightAt(X + sx * 1.3, ZR + zf) - ry;
-          m.rod([sx * 1.3, DT - 0.6, zt], [sx * 1.5, fy - 0.5, zf], 0.2, 0.24, 5, shade(TIMBER, 0.85), 0);
+          trod(m, [sx * 1.3, DT - 0.6, zt], [sx * 1.5, fy - 0.5, zf], 0.2, 0.24, shade(TIMBER, 0.85));
         }
         const fy = g.heightAt(X, ZR + zf) - ry;
         for (let k = 1; k < 4; k++) {
           const u = k / 4;
           const y = DT - 0.6 + (fy - 0.5 - (DT - 0.6)) * u;
-          m.box(0, y, zt + (zf - zt) * u, 2.9, 0.16, 0.16, TIMBER, 0);
+          tbox(m, 0, y, zt + (zf - zt) * u, 2.9, 0.16, 0.16, TIMBER);
         }
       }
 
       // ---- the headframe at the tip: a gallows over the cage, the sheave in its jaws
       const HH = 6.2;
       for (const sx of [-1, 1]) {
-        m.box(sx * 1.55, DT + HH / 2, TIP - 0.2, 0.3, HH, 0.3, TIMBER, 0);
-        m.box(sx * 1.55, DT + HH / 2, TIP - 2.6, 0.26, HH, 0.26, TIMBER, 0);
+        tbox(m, sx * 1.55, DT + HH / 2, TIP - 0.2, 0.3, HH, 0.3, TIMBER);
+        tbox(m, sx * 1.55, DT + HH / 2, TIP - 2.6, 0.26, HH, 0.26, TIMBER);
         // the jib reaching out over the cage, and its brace
-        m.box(sx * 1.2, DT + HH, CAGE - 1.2, 0.3, 0.36, 6.2, shade(TIMBER, 1.1), 0);
-        m.rod([sx * 1.55, DT + 2.8, TIP - 0.2], [sx * 1.2, DT + HH - 0.2, CAGE + 1.5], 0.12, 0.12, 4, shade(TIMBER, 0.85), 0);
-        m.rod([sx * 1.55, DT + 3.4, TIP - 2.6], [sx * 1.55, DT + HH - 0.3, TIP - 0.2], 0.09, 0.09, 4, shade(TIMBER, 0.85), 0);
+        tbox(m, sx * 1.2, DT + HH, CAGE - 1.2, 0.3, 0.36, 6.2, shade(TIMBER, 1.1));
+        trod(m, [sx * 1.55, DT + 2.8, TIP - 0.2], [sx * 1.2, DT + HH - 0.2, CAGE + 1.5], 0.12, 0.12, shade(TIMBER, 0.85));
+        trod(m, [sx * 1.55, DT + 3.4, TIP - 2.6], [sx * 1.55, DT + HH - 0.3, TIP - 0.2], 0.09, 0.09, shade(TIMBER, 0.85));
         // stays from the mast to the jib's nose
         m.rod([sx * 0.2, MH, 0.6], [sx * 1.2, DT + HH + 0.2, CAGE + 1.7], 0.03, 0.03, 4, IRON, 0.4);
         // guide wires all the way to the canyon floor
         m.rod([sx * 1.32, DT + HH - 0.2, CAGE], [sx * 1.32, LONG_DROP.bottom - ry - 0.5, CAGE], 0.03, 0.03, 4, IRON, 0.4);
       }
-      m.box(0, DT + HH, TIP - 0.2, 3.4, 0.3, 0.3, TIMBER, 0);
-      m.box(0, DT + HH, TIP - 2.6, 3.4, 0.26, 0.26, TIMBER, 0);
-      m.box(0, DT + HH + 0.05, CAGE + 1.7, 2.7, 0.3, 0.3, TIMBER, 0);
+      tbox(m, 0, DT + HH, TIP - 0.2, 3.4, 0.3, 0.3, TIMBER);
+      tbox(m, 0, DT + HH, TIP - 2.6, 3.4, 0.26, 0.26, TIMBER);
+      tbox(m, 0, DT + HH + 0.05, CAGE + 1.7, 2.7, 0.3, 0.3, TIMBER);
       // the sheave
       m.push().translate(0, DT + HH + 0.55, CAGE).rotate(0, 0, Math.PI / 2);
       m.cyl(0, -0.1, 0.1, 0, 1.0, 1.0, 14, IRON, 0.5);
@@ -381,7 +382,7 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       d.lamps.push({ pos: m.xf(0, DT + HH - 0.8, TIP - 1.4), color: 0xffa040, radius: 14, flicker: 0.1 });
       // a painted board over the way in
       m.push().translate(0, DT + 3.4, -2.6);
-      for (const sx of [-1, 1]) m.box(sx * 1.75, -1.5, 0, 0.2, 3.9, 0.2, TIMBER, 0);
+      for (const sx of [-1, 1]) tbox(m, sx * 1.75, -1.5, 0, 0.2, 3.9, 0.2, TIMBER);
       m.push().rotate(0, Math.PI, 0);
       d.sign(m, 'THE LONG DROP', 0, 0, 0.08, 3.5, 0.8, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'Brasscap Halt · 750 ft down' });
       m.pop();
@@ -395,7 +396,7 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       m.cyl(0, -1.12, -1.0, 0, 1.05, 1.05, 12, IRON, 0.4);
       m.cyl(0, 1.0, 1.12, 0, 1.05, 1.05, 12, IRON, 0.4);
       m.pop();
-      for (const sx of [-1, 1]) m.box(sx * 1.3, 1.0, 0, 0.3, 1.2, 0.9, TIMBER, 0);
+      for (const sx of [-1, 1]) tbox(m, sx * 1.3, 1.0, 0, 0.3, 1.2, 0.9, TIMBER);
       m.push().translate(3.2, 0, 0.2);
       m.cyl(0, 0.4, 2.6, 0, 0.8, 0.8, 10, IRON, 0.5);
       m.cyl(0, 2.6, 2.95, 0, 0.8, 0.5, 10, IRON, 0.5);
@@ -429,13 +430,13 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
     (m) => {
       const HW = 2.3;
       const np = 12;
-      for (let k = 0; k < np; k++) m.box(0, -0.05, -HW + (k + 0.5) * ((2 * HW) / np), 2 * HW, 0.1, (2 * HW) / np - 0.02, shade(PLANK, 0.76 + 0.3 * hash1(k * 7.7 + 2)), 0);
+      for (let k = 0; k < np; k++) tbox(m, 0, -0.05, -HW + (k + 0.5) * ((2 * HW) / np), 2 * HW, 0.1, (2 * HW) / np - 0.02, shade(PLANK, 0.76 + 0.3 * hash1(k * 7.7 + 2)));
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
           const gy = g.heightAt(X + sx * (HW - 0.2), LONG_DROP.z + sz * (HW - 0.2)) - by;
-          m.box(sx * (HW - 0.2), (gy - 0.1) / 2 - 0.3, sz * (HW - 0.2), 0.26, Math.abs(gy) + 0.8, 0.26, TIMBER, 0);
+          tbox(m, sx * (HW - 0.2), (gy - 0.1) / 2 - 0.3, sz * (HW - 0.2), 0.26, Math.abs(gy) + 0.8, 0.26, TIMBER);
         }
-        m.box(sx * (HW - 0.1), -0.22, 0, 0.2, 0.26, 2 * HW, TIMBER, 0);
+        tbox(m, sx * (HW - 0.1), -0.22, 0, 0.2, 0.26, 2 * HW, TIMBER);
       }
       // buffers the cage settles onto
       for (const sx of [-1, 1]) m.box(sx * 0.7, 0.1, 0, 0.3, 0.2, 2.2, 0x3b2a20, 0);
@@ -447,7 +448,7 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       m.pop();
       lampPost(d, m.push().translate(HW + 0.4, -0.4, HW + 0.2), 0, 0, true, DEEP_LAMP), m.pop();
       m.push().translate(-HW - 0.2, 0, HW + 0.4).rotate(0, 0.35, 0);
-      for (const sx of [-1, 1]) m.box(sx * 1.2, 0.9, 0, 0.14, 2.6, 0.14, TIMBER, 0);
+      for (const sx of [-1, 1]) tbox(m, sx * 1.2, 0.9, 0, 0.14, 2.6, 0.14, TIMBER);
       d.sign(m, 'THE LONG DROP', 0, 1.75, 0.08, 2.7, 0.7, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'To Brasscap · Ring for the cage' });
       m.pop();
     },

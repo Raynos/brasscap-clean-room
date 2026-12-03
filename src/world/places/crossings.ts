@@ -1,6 +1,7 @@
 // Ways across and things on the skyline: the bridges, the telegraph line, the
 // trail heads, the vistas. Everything here stands on the mesa tops (y ~250 and
 // up) and is surveyed against the baked ground at build time.
+import { baulk, beam, plate, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
@@ -18,9 +19,9 @@ interface Frame {
 }
 
 const IRON: Col = 0x2f2c2a;
-const PLANK: Col = 0x8a6a48;
-const TIMBER: Col = 0x5a4130;
-const TIMBER_LT: Col = 0x74563c;
+const PLANK: Col = 0x7a573c;
+const TIMBER: Col = 0x54372a;
+const TIMBER_LT: Col = 0x6a4a34;
 const STONE: Col = 0x8e6f5c;
 const STONE_DK: Col = 0x6e5446;
 const ROPE: Col = 0x9a8460;
@@ -38,20 +39,6 @@ function loc(f: Frame, lx: number, lz: number): [number, number] {
 /** Frame at (ax, az) looking toward (bx, bz). */
 function facing(ax: number, az: number, bx: number, bz: number): Frame {
   return { x: ax, z: az, yaw: Math.atan2(bx - ax, bz - az) };
-}
-
-/** A squared timber from a to b (w across, h up), in the builder's current frame. */
-function beam(m: MeshBuilder, a: V3, b: V3, w: number, h: number, col: Col, gloss = 0): void {
-  const dx = b[0] - a[0];
-  const dy = b[1] - a[1];
-  const dz = b[2] - a[2];
-  const len = Math.hypot(dx, dy, dz);
-  if (len < 1e-4) return;
-  m.push()
-    .translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2)
-    .rotate(-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0);
-  m.box(0, 0, 0, w, h, len, col, gloss);
-  m.pop();
 }
 
 /** A rope or wire through points (one rod per piece). */
@@ -109,8 +96,8 @@ function block(m: MeshBuilder, x: number, y: number, z: number, w: number, h: nu
 
 /** A board on two legs facing local +z, lettered both sides. */
 function signBoard(d: Dresser, m: MeshBuilder, text: string, sub: string | undefined, w: number, h: number, y: number, style: { bg?: string; ink?: string; border?: string } = {}, back = true): void {
-  for (const sx of [-1, 1]) m.box((sx * (w + 0.1)) / 2, (y + h / 2 + 0.15) / 2, 0, 0.13, y + h / 2 + 0.15, 0.13, shade(WOOD.dark, 0.9 + 0.1 * sx), 0);
-  m.box(0, y, -0.02, w + 0.1, h + 0.1, 0.05, shade(WOOD.dark, 0.8), 0);
+  for (const sx of [-1, 1]) tbox(m, (sx * (w + 0.1)) / 2, (y + h / 2 + 0.15) / 2, 0, 0.13, y + h / 2 + 0.15, 0.13, shade(WOOD.dark, 0.9 + 0.1 * sx));
+  tbox(m, 0, y, -0.02, w + 0.1, h + 0.1, 0.05, shade(WOOD.dark, 0.8));
   m.taper(0, y + h / 2 + 0.1, -0.02, w + 0.3, 0.08, 0.22, 0.85, 1, WOOD.dark, 0);
   d.sign(m, text, 0, y, 0.012, w, h, { ...style, sub });
   if (back) {
@@ -181,7 +168,7 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
       m.box((hash1(k * 3.3 + seed) - 0.5) * 0.12, -0.05, (k + 0.5) * (len / n), 5.05 + (hash1(k * 1.7 + seed) - 0.5) * 0.2, 0.1, len / n - 0.025, c, 0);
     }
     for (const sx of [-1, 1]) m.box(sx * 0.95, 0.025, len / 2, 0.62, 0.05, len - 0.04, shade(0x6e5038, 0.78 + 0.3 * hash1(seed * 5.1 + sx)), 0);
-    for (const sx of [-1, 1]) m.box(sx * (HW + 0.13), 0.13, len / 2, 0.24, 0.24, len - 0.03, shade(TIMBER, 0.85 + 0.25 * hash1(seed * 2.1 + sx)), 0);
+    for (const sx of [-1, 1]) tbox(m, sx * (HW + 0.13), 0.13, len / 2, 0.24, 0.24, len - 0.03, shade(TIMBER, 0.85 + 0.25 * hash1(seed * 2.1 + sx)));
     m.pop();
   };
   const TX = 2.75; // truss planes
@@ -249,7 +236,7 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
         [ZN, 0],
         [ZS, deck(ZS)],
       ] as [number, number][]) {
-        m.box(0, y - 0.2, z, 2 * CX + 0.9, 0.34, 0.4, shade(TIMBER, 0.8), 0);
+        tbox(m, 0, y - 0.2, z, 2 * CX + 0.9, 0.34, 0.4, shade(TIMBER, 0.8));
         for (const sx of [-1, 1]) m.box(sx * (CX + 0.3), y - 0.02, z, 0.12, 0.04, 0.46, IRON, 0.4);
       }
       // the ramp rides on dressed stone where the rim falls away from under it
@@ -267,7 +254,7 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
             block(m, sx * (HW + 0.28), (top + gy - 0.4) / 2, z, 0.5, top - gy + 0.4, Math.abs(zb - za) / n - 0.03, k * 17 + i * 3 + sx);
           }
           // bearers under the planks, seen from the low side
-          m.box(0, top - 0.09, z, 5.0, 0.16, 0.2, shade(TIMBER, 0.7), 0);
+          tbox(m, 0, top - 0.09, z, 5.0, 0.16, 0.2, shade(TIMBER, 0.7));
         }
       }
       // stringers under the planks, floor beams at every panel point
@@ -278,7 +265,7 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
       }
       for (let p = 0; p <= NP; p++) {
         const z = T0 + p * PL;
-        m.box(0, deck(z) + BOT, z, 2 * CX + 0.5, 0.36, 0.32, shade(TIMBER, 0.85 + 0.2 * hash1(p * 1.9)), 0);
+        tbox(m, 0, deck(z) + BOT, z, 2 * CX + 0.5, 0.36, 0.32, shade(TIMBER, 0.85 + 0.2 * hash1(p * 1.9)));
       }
       // lateral X bracing under the floor, seen from the draw
       for (let p = 0; p < NP; p++) {
@@ -311,14 +298,14 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
           const end = p === 0 || p === NP;
           if (end) {
             // heavy end posts
-            m.box(x, deck(z) + (TOP + BOT) / 2, z, 0.36, TOP - BOT + 0.3, 0.36, shade(TIMBER, 0.9), 0);
+            tbox(m, x, deck(z) + (TOP + BOT) / 2, z, 0.36, TOP - BOT + 0.3, 0.36, shade(TIMBER, 0.9));
           } else {
             // Howe verticals: paired iron rods with nuts on the chords
             for (const dz of [-0.09, 0.09]) m.rod([x, deck(z) + BOT - 0.24, z + dz], [x, deck(z) + TOP + 0.2, z + dz], 0.028, 0.028, 3, IRON, 0.35);
           }
           // angle blocks and bolt plates at the joints
-          m.box(x, deck(z) + TOP, z, 0.38, 0.36, 0.42, shade(TIMBER, 0.7), 0);
-          m.box(x, deck(z) + BOT, z, 0.4, 0.42, 0.42, shade(TIMBER, 0.7), 0);
+          tbox(m, x, deck(z) + TOP, z, 0.38, 0.36, 0.42, shade(TIMBER, 0.7));
+          tbox(m, x, deck(z) + BOT, z, 0.4, 0.42, 0.42, shade(TIMBER, 0.7));
           for (const yy of [TOP + 0.21, BOT - 0.24]) m.box(x, deck(z) + yy, z, 0.42, 0.05, 0.36, IRON, 0.35);
           // knee braces from the floor beam ends, every other panel
           if (!end && p % 2 === 0) beam(m, [sx * (CX + 0.12), deck(z) + BOT + 0.1, z], [x + sx * 0.16, deck(z) + TOP - 0.5, z], 0.13, 0.13, shade(TIMBER, 0.85));
@@ -334,12 +321,12 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
           const gyF = Math.min(gAt(fx, zt - 0.45), gAt(fx, zt + 0.45)) - Y0;
           // a leg of two posts tied with blocks and iron straps
           for (const dz of [-0.32, 0.32]) {
-            m.rod([fx, gyF - 0.4, zt + dz], [sx * CX, ty - 0.15, zt + dz * 0.6], 0.2, 0.17, 6, shade(TIMBER, 0.85 + 0.15 * (dz > 0 ? 1 : 0)), 0);
+            trod(m, [fx, gyF - 0.4, zt + dz], [sx * CX, ty - 0.15, zt + dz * 0.6], 0.2, 0.17, shade(TIMBER, 0.85 + 0.15 * (dz > 0 ? 1 : 0)));
           }
           for (let y = gyF + 1.2; y < ty - 0.8; y += 2.4) {
             const u = (y - gyF) / (ty - gyF);
             const xx = fx + (sx * CX - fx) * u;
-            m.box(xx, y, zt, 0.46, 0.3, 0.6, shade(TIMBER, 0.7), 0);
+            tbox(m, xx, y, zt, 0.46, 0.3, 0.6, shade(TIMBER, 0.7));
             m.box(xx, y + 0.5, zt, 0.5, 0.08, 0.92, IRON, 0.35);
           }
           // stone footing: three courses stepping in
@@ -351,8 +338,8 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
           // the saddle on top, under a shingled cap with a finial
           m.box(sx * CX, ty + 0.05, zt, 0.55, 0.3, 1.0, IRON, 0.4);
           m.cyl(sx * CX, ty + 0.2, ty + 0.36, zt, 0.22, 0.12, 6, IRON, 0.4);
-          for (const dx of [-0.3, 0.3]) for (const dz of [-0.5, 0.5]) m.box(sx * CX + dx, ty + 0.5, zt + dz, 0.08, 0.7, 0.08, TIMBER, 0);
-          m.box(sx * CX, ty + 0.88, zt, 1.1, 0.08, 1.6, shade(TIMBER, 0.8), 0);
+          for (const dx of [-0.3, 0.3]) for (const dz of [-0.5, 0.5]) tbox(m, sx * CX + dx, ty + 0.5, zt + dz, 0.08, 0.7, 0.08, TIMBER);
+          tbox(m, sx * CX, ty + 0.88, zt, 1.1, 0.08, 1.6, shade(TIMBER, 0.8));
           m.taper(sx * CX, ty + 1.3, zt, 1.3, 0.76, 1.8, 0.08, 0.08, 0x5a4334, 0);
           m.rod([sx * CX, ty + 1.6, zt], [sx * CX, ty + 2.9, zt], 0.035, 0.02, 4, IRON, 0.4);
           m.blob(sx * CX, ty + 1.9, zt, 0.1, 0.1, 0.1, 5, 2, BRASS, 0.7);
@@ -390,10 +377,10 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
         // name board on the lower beam, facing whoever comes on
         const outward = zt < 20 ? -1 : 1;
         m.push().translate(0, yLo + 0.85, zt + outward * 0.22).rotate(0, outward < 0 ? Math.PI : 0, 0);
-        m.box(0, 0, -0.03, 4.3, 1.05, 0.06, shade(WOOD.dark, 0.8), 0);
+        tbox(m, 0, 0, -0.03, 4.3, 1.05, 0.06, shade(WOOD.dark, 0.8));
         d.sign(m, 'Coach Bridge', 0, 0, 0.01, 4.1, 0.9, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: zt < 20 ? 'Stagecoach Draw · 1879' : 'Walk your horses' });
         m.pop();
-        m.box(0, yLo + 0.85, zt - outward * 0.2, 4.3, 1.05, 0.05, shade(WOOD.dark, 0.7), 0);
+        tbox(m, 0, yLo + 0.85, zt - outward * 0.2, 4.3, 1.05, 0.05, shade(WOOD.dark, 0.7));
         // a lantern under the portal, over the road
         m.box(0, yLo - 0.35, zt, 0.04, 0.5, 0.04, IRON, 0.3);
         lantern(d, m, 0, yLo - 0.85, zt, true, 13);
@@ -501,7 +488,7 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
             const zt = T0 + p * PL;
             const zw = lipZ(x, z0, dir, below);
             const yw = deck(zw) - below;
-            m.rod([x, yw, zw - dir * 0.5], [x, deck(zt) + BOT - 0.15, zt], 0.19, 0.22, 6, shade(TIMBER, 0.8 + 0.1 * sx), 0);
+            trod(m, [x, yw, zw - dir * 0.5], [x, deck(zt) + BOT - 0.15, zt], 0.19, 0.22, shade(TIMBER, 0.8 + 0.1 * sx));
             m.box(x, yw + 0.1, zw - dir * 0.55, 0.6, 0.5, 0.6, STONE_DK, 0);
           }
           // a tie halfway along the long strut, braced to its partner
@@ -522,7 +509,7 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
       const bh = 2.45;
       // stone footing, stepping out of the slope
       for (let i = 0; i < 4; i++) for (const zz of [-0.45, -bd + 0.45]) block(m, -bw / 2 + (i + 0.5) * (bw / 4), 0.0, zz, bw / 4 + 0.06, 0.7, 1.0, i * 5 + zz * 3);
-      m.box(0, 0.38, -bd / 2, bw + 0.24, 0.1, bd + 0.24, shade(TIMBER, 0.8), 0);
+      tbox(m, 0, 0.38, -bd / 2, bw + 0.24, 0.1, bd + 0.24, shade(TIMBER, 0.8));
       // board-and-batten walls, each board its own shade
       const wall = (x0: number, x1: number, z: number, along: 'x' | 'z', seed: number, y0 = 0.43, y1 = bh + 0.43) => {
         const n = Math.max(1, Math.round(Math.abs(x1 - x0) / 0.26));
@@ -533,8 +520,8 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
           if (along === 'x') m.box(u, (y0 + y1) / 2, z, w, y1 - y0, 0.05, c, 0);
           else m.box(z, (y0 + y1) / 2, u, 0.05, y1 - y0, w, c, 0);
           if (i % 2 === 0) {
-            if (along === 'x') m.box(u + w / 2, (y0 + y1) / 2, z + 0.03 * Math.sign(z + 0.01), 0.05, y1 - y0, 0.03, shade(WOOD.dark, 0.9), 0);
-            else m.box(z + 0.03 * Math.sign(z), (y0 + y1) / 2, u + w / 2, 0.03, y1 - y0, 0.05, shade(WOOD.dark, 0.9), 0);
+            if (along === 'x') tbox(m, u + w / 2, (y0 + y1) / 2, z + 0.03 * Math.sign(z + 0.01), 0.05, y1 - y0, 0.03, shade(WOOD.dark, 0.9));
+            else tbox(m, z + 0.03 * Math.sign(z), (y0 + y1) / 2, u + w / 2, 0.03, y1 - y0, 0.05, shade(WOOD.dark, 0.9));
           }
         }
       };
@@ -548,21 +535,21 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
       wall(-bd, -1.5, bw / 2, 'z', 7);
       wall(-0.55, 0, bw / 2, 'z', 8);
       wall(-1.5, -0.55, bw / 2, 'z', 9, 2.5, bh + 0.43);
-      for (const sx of [-1, 1]) for (const zz of [0, -bd]) m.box((sx * bw) / 2, bh / 2 + 0.43, zz, 0.14, bh, 0.14, shade(WOOD.dark, 0.95), 0);
+      for (const sx of [-1, 1]) for (const zz of [0, -bd]) tbox(m, (sx * bw) / 2, bh / 2 + 0.43, zz, 0.14, bh, 0.14, shade(WOOD.dark, 0.95));
       // the keeper's door, ajar, on the bridge side
       m.push().translate(bw / 2 + 0.02, 0.43, -0.58).rotate(0, 0.5, 0);
       m.box(0, 1.03, -0.46, 0.05, 2.04, 0.92, shade(WOOD.red, 0.8), 0);
       for (const yy of [0.35, 1.7]) m.box(0.03, yy, -0.46, 0.02, 0.1, 0.86, IRON, 0.3);
       m.box(0.05, 1.0, -0.82, 0.04, 0.06, 0.06, BRASS, 0.6);
       m.pop();
-      m.box(bw / 2 + 0.3, 0.3, -1.0, 0.6, 0.12, 1.1, shade(PLANK, 0.8), 0);
-      m.box(bw / 2 + 0.7, 0.12, -1.0, 0.4, 0.12, 1.0, shade(PLANK, 0.7), 0);
+      tbox(m, bw / 2 + 0.3, 0.3, -1.0, 0.6, 0.12, 1.1, shade(PLANK, 0.8));
+      tbox(m, bw / 2 + 0.7, 0.12, -1.0, 0.4, 0.12, 1.0, shade(PLANK, 0.7));
       // lit window, frame, mullion, shelf on brackets
       m.box(0, 1.86, -0.06, 1.2, 0.86, 0.02, [2.4, 1.35, 0.5], 0);
-      for (const sx of [-1, 1]) m.box(sx * 0.62, 1.86, 0.03, 0.08, 1.0, 0.06, WOOD.dark, 0);
-      for (const yy of [1.4, 2.32]) m.box(0, yy, 0.03, 1.34, 0.08, 0.06, WOOD.dark, 0);
-      m.box(0, 1.86, 0.02, 0.04, 0.86, 0.04, WOOD.dark, 0);
-      m.box(0, 1.4, 0.24, 1.4, 0.06, 0.42, WOOD.raw, 0);
+      for (const sx of [-1, 1]) tbox(m, sx * 0.62, 1.86, 0.03, 0.08, 1.0, 0.06, WOOD.dark);
+      for (const yy of [1.4, 2.32]) tbox(m, 0, yy, 0.03, 1.34, 0.08, 0.06, WOOD.dark);
+      tbox(m, 0, 1.86, 0.02, 0.04, 0.86, 0.04, WOOD.dark);
+      tbox(m, 0, 1.4, 0.24, 1.4, 0.06, 0.42, WOOD.raw);
       for (const sx of [-1, 1]) m.rod([sx * 0.55, 1.37, 0.4], [sx * 0.55, 1.0, 0.03], 0.025, 0.025, 4, IRON, 0.3);
       // strong-box, ledger, brass bell on the shelf
       m.box(-0.42, 1.52, 0.24, 0.32, 0.18, 0.24, 0x4a3a2a, 0);
@@ -571,7 +558,7 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
       m.cyl(0.52, 1.43, 1.53, 0.3, 0.07, 0.03, 6, BRASS, 0.7);
       // hip roof with deep eaves, shingled in courses, and a stovepipe
       const ry = bh + 0.43;
-      m.box(0, ry + 0.04, -bd / 2, bw + 0.2, 0.1, bd + 0.2, shade(TIMBER, 0.85), 0);
+      tbox(m, 0, ry + 0.04, -bd / 2, bw + 0.2, 0.1, bd + 0.2, shade(TIMBER, 0.85));
       for (let c = 0; c < 4; c++) {
         const k0 = 1 - c * 0.24;
         const k1 = 1 - (c + 1) * 0.24;
@@ -585,8 +572,8 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
       lantern(d, m, 0.95, ry - 0.52, 0.56, true, 10);
       // the keeper's bench and a scatter-gun leaned in the corner
       m.push().translate(-0.75, 0, 0.42);
-      m.box(0, 0.45, 0, 1.0, 0.06, 0.36, WOOD.raw, 0);
-      for (const sx of [-1, 1]) m.box(sx * 0.42, 0.22, 0, 0.07, 0.44, 0.3, WOOD.dark, 0);
+      tbox(m, 0, 0.45, 0, 1.0, 0.06, 0.36, WOOD.raw);
+      for (const sx of [-1, 1]) tbox(m, sx * 0.42, 0.22, 0, 0.07, 0.44, 0.3, WOOD.dark);
       m.pop();
       m.rod([-1.22, 0.05, 0.3], [-1.26, 1.15, 0.08], 0.022, 0.018, 4, 0x2a2622, 0.5);
       m.box(-1.22, 0.22, 0.27, 0.05, 0.36, 0.1, 0x5a3a24, 0);
@@ -597,7 +584,7 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
       m.pop();
       // the barrier pole, swung up, on a post with a counterweight
       m.push().translate(-3.5, gAt(-3.5, -6.5) - Y0, -6.5);
-      m.box(0, 0.6, 0, 0.26, 1.6, 0.26, WOOD.dark, 0);
+      tbox(m, 0, 0.6, 0, 0.26, 1.6, 0.26, WOOD.dark);
       m.box(0, 1.42, 0, 0.32, 0.08, 0.32, IRON, 0.3);
       m.box(0, 1.2, 0.16, 0.34, 0.2, 0.04, IRON, 0.35);
       m.push().translate(0, 1.2, 0.2).rotate(0, 0, 1.22);
@@ -778,9 +765,9 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
         const n = Math.round((z1 - z0) / 0.3);
         for (let k = 0; k < n; k++) {
           const z = z0 + (k + 0.5) * ((z1 - z0) / n);
-          m.box((hash1(k * 3.1 + seed) - 0.5) * 0.08, y - 0.035, z, 1.7 + (hash1(k * 1.9 + seed) - 0.5) * 0.14, 0.07, (z1 - z0) / n - 0.03, shade(PLANK, 0.66 + 0.36 * hash1(k * 7.3 + seed * 11)), 0);
+          tbox(m, (hash1(k * 3.1 + seed) - 0.5) * 0.08, y - 0.035, z, 1.7 + (hash1(k * 1.9 + seed) - 0.5) * 0.14, 0.07, (z1 - z0) / n - 0.03, shade(PLANK, 0.66 + 0.36 * hash1(k * 7.3 + seed * 11)));
         }
-        for (const sx of [-1, 1]) m.rod([sx * 0.7, y - 0.17, z0 - 0.15], [sx * 0.7, y - 0.17, z1 + 0.15], 0.1, 0.1, 5, shade(TIMBER, 0.85 + 0.1 * sx), 0);
+        for (const sx of [-1, 1]) trod(m, [sx * 0.7, y - 0.17, z0 - 0.15], [sx * 0.7, y - 0.17, z1 + 0.15], 0.1, 0.1, shade(TIMBER, 0.85 + 0.1 * sx));
         for (let k = 0; k < 4; k++) {
           const z = z0 + 0.3 + k * ((z1 - z0 - 0.6) / 3);
           for (const sx of [-1, 1]) {
@@ -794,7 +781,7 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
         m.blob(0.05, gAt(0, zs) - Y0 + 0.02, zs, 0.6, 0.12, 0.42, 6, 2, shade(STONE, 0.9), 0);
         // the sill log the ropes bear on, at the brink
         const zb = seed === 1 ? z1 : z0;
-        m.rod([-1.15, y - 0.12, zb], [1.15, y - 0.12, zb], 0.13, 0.13, 6, shade(TIMBER, 0.75), 0);
+        trod(m, [-1.15, y - 0.12, zb], [1.15, y - 0.12, zb], 0.13, 0.13, shade(TIMBER, 0.75));
       }
 
       // ---------------------------------------------------- the span: three foot ropes, planks lashed across
@@ -869,7 +856,7 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
           const px = sx * 1.02;
           const gy = gAt(px, zp) - Y0;
           const top: V3 = [px + sx * 0.1, yl + 4.5, zp + out * 0.25];
-          m.rod([px, gy - 0.7, zp], top, 0.18, 0.11, 6, shade(TIMBER, 0.82 + 0.16 * hash1(seed * 3 + sx)), 0);
+          trod(m, [px, gy - 0.7, zp], top, 0.18, 0.11, shade(TIMBER, 0.82 + 0.16 * hash1(seed * 3 + sx)));
           // stones wedged round the foot
           for (let k = 0; k < 5; k++) {
             const a = k * 1.3 + seed;
@@ -886,7 +873,7 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
           const dgy = gAt(dx, dz) - Y0;
           m.rod([top[0], yl + 4.15, top[2]], [dx, dgy + 0.35, dz], 0.03, 0.03, 4, ROPE, 0);
           m.rod([px, yl + HP, zp], [dx, dgy + 0.3, dz], 0.03, 0.03, 4, shade(ROPE, 0.85), 0);
-          m.rod([dx - 0.6, dgy + 0.22, dz - out * 0.1], [dx + 0.6, dgy + 0.3, dz + out * 0.1], 0.13, 0.13, 5, shade(TIMBER, 0.7), 0);
+          trod(m, [dx - 0.6, dgy + 0.22, dz - out * 0.1], [dx + 0.6, dgy + 0.3, dz + out * 0.1], 0.13, 0.13, shade(TIMBER, 0.7));
           for (let k = 0; k < 6; k++) {
             const a = k * 1.05 + seed * 2 + sx;
             m.blob(dx + Math.cos(a) * 0.42, dgy + 0.12 + (k % 2) * 0.16, dz + Math.sin(a) * 0.36 + out * 0.2, 0.3, 0.2, 0.26, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3 + seed + sx)), 0);
@@ -907,10 +894,10 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
           }
         }
         // the lintel, lashed on, with the warning hung under it
-        m.rod([-1.5, yl + 3.25, zp + out * 0.16], [1.5, yl + 3.32, zp + out * 0.16], 0.1, 0.09, 6, shade(TIMBER, 0.9), 0);
+        trod(m, [-1.5, yl + 3.25, zp + out * 0.16], [1.5, yl + 3.32, zp + out * 0.16], 0.1, 0.09, shade(TIMBER, 0.9));
         for (const sx of [-1, 1]) m.cyl(sx * 1.1, yl + 3.1, yl + 3.46, zp + out * 0.12, 0.17, 0.17, 5, shade(ROPE, 0.75), 0);
         m.push().translate(0, yl + 2.78, zp + out * 0.2).rotate(0.06, out < 0 ? Math.PI : 0, 0.02);
-        m.box(0, 0, -0.025, 1.56, 0.44, 0.04, shade(WOOD.grey, 0.8), 0);
+        tbox(m, 0, 0, -0.025, 1.56, 0.44, 0.04, shade(WOOD.grey, 0.8));
         for (const sx of [-1, 1]) m.rod([sx * 0.66, 0.2, -0.02], [sx * 0.7, 0.5, -0.02], 0.012, 0.012, 3, ROPE, 0);
         d.sign(m, 'One at a time', 0, 0, 0.002, 1.5, 0.4, { bg: '#d8ccb4', ink: '#5a1c16', border: '#5a1c16' });
         m.pop();
@@ -935,7 +922,7 @@ function gulchBridge(d: Dresser, keep: KeepOut[]): void {
           const gy = gAt(lx, zl) - Y0;
           if (gy < -2.5) continue;
           m.rod([sx * 0.62, deck(zq) - 0.08, zq], [lx, gy + 0.25, zl], 0.022, 0.022, 3, shade(ROPE, 0.8), 0);
-          m.rod([lx - sx * 0.12, gy - 0.3, zl], [lx + sx * 0.14, gy + 0.5, zl], 0.06, 0.045, 5, shade(TIMBER, 0.8), 0);
+          trod(m, [lx - sx * 0.12, gy - 0.3, zl], [lx + sx * 0.14, gy + 0.5, zl], 0.06, 0.045, shade(TIMBER, 0.8));
           m.blob(lx - sx * 0.25, gy + 0.08, zl + 0.2, 0.26, 0.18, 0.22, 5, 2, STONE_DK, 0);
         }
       }
@@ -1033,8 +1020,8 @@ function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER): voi
     const t = k / n;
     m.box(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t + 0.5, a[2] + (b[2] - a[2]) * t, 0.09, 1.1, 0.09, shade(col, 0.85 + 0.25 * hash1(k * 3.3 + a[0] + a[2])), 0);
   }
-  m.rod([a[0], a[1] + 1.02, a[2]], [b[0], b[1] + 1.02, b[2]], 0.045, 0.045, 4, shade(col, 1.2), 0);
-  m.rod([a[0], a[1] + 0.52, a[2]], [b[0], b[1] + 0.52, b[2]], 0.035, 0.035, 4, shade(col, 1.0), 0);
+  baulk(m, [a[0], a[1] + 1.02, a[2]], [b[0], b[1] + 1.02, b[2]], 0.1, 0.07, shade(col, 1.2), { caps: 0 });
+  baulk(m, [a[0], a[1] + 0.52, a[2]], [b[0], b[1] + 0.52, b[2]], 0.05, 0.09, shade(col, 1.0), { caps: 0 });
   // upright walls only: a tilted slab would poke an unseen corner out past the head of a flight
   const ns = Math.max(1, Math.ceil(Math.abs(b[1] - a[1]) / 1.0));
   for (let k = 0; k < ns; k++) {
@@ -1178,7 +1165,7 @@ function hillStair(d: Dresser, keep: KeepOut[]): void {
       const yT = yTop(i);
       const yB = yTop(i + 1);
       const run = (xB - xT) / (NS - 1);
-      for (let s = 0; s < NS - 1; s++) m.box(xT + run * (s + 0.5), yT - (s + 1) * RISE - 0.03, zc, Math.abs(run) + 0.03, 0.06, LANE - 0.16, shade(PLANK, 0.7 + 0.4 * hash1(i * 17 + s * 3.1)), 0);
+      for (let s = 0; s < NS - 1; s++) tbox(m, xT + run * (s + 0.5), yT - (s + 1) * RISE - 0.03, zc, Math.abs(run) + 0.03, 0.06, LANE - 0.16, shade(PLANK, 0.7 + 0.4 * hash1(i * 17 + s * 3.1)));
       for (const sz of [-1, 1]) {
         const z = zc + sz * (LANE / 2 - 0.07);
         beam(m, [xT, yT - 0.26, z], [xB, yB - 0.26, z], 0.07, 0.26, tcol(i * 5 + sz), 0);
@@ -1192,7 +1179,7 @@ function hillStair(d: Dresser, keep: KeepOut[]): void {
       const z0 = ZE(L.j0);
       const z1 = ZE(L.j1);
       const n = Math.round((z1 - z0) / 0.27);
-      for (let k = 0; k < n; k++) m.box((L.xa + L.xb) / 2 + (hash1(k * 3.3 + li) - 0.5) * 0.05, L.y - 0.035, z0 + ((k + 0.5) * (z1 - z0)) / n, L.xb - L.xa - 0.04, 0.07, (z1 - z0) / n - 0.02, shade(PLANK, 0.68 + 0.4 * hash1(k * 5.1 + li * 9)), 0);
+      for (let k = 0; k < n; k++) tbox(m, (L.xa + L.xb) / 2 + (hash1(k * 3.3 + li) - 0.5) * 0.05, L.y - 0.035, z0 + ((k + 0.5) * (z1 - z0)) / n, L.xb - L.xa - 0.04, 0.07, (z1 - z0) / n - 0.02, shade(PLANK, 0.68 + 0.4 * hash1(k * 5.1 + li * 9)));
       for (const x of [L.xa + 0.22, L.xb - 0.22]) beam(m, [x, L.y - 0.16, z0], [x, L.y - 0.16, z1], 0.1, 0.18, tcol(li * 3 + x), 0);
       for (const z of [z0, z1]) beam(m, [L.xa, L.y - 0.16, z], [L.xb, L.y - 0.16, z], 0.1, 0.18, tcol(li * 7 + z), 0);
       d.solid((L.xa + L.xb) / 2, (z0 + z1) / 2, 0, L.y, 0, -0.15, 0, (L.xb - L.xa) / 2, 0.15, (z1 - z0) / 2);
@@ -1210,7 +1197,7 @@ function hillStair(d: Dresser, keep: KeepOut[]): void {
     gz -= 0.3;
     {
       const n = Math.round((zN - gz) / 0.27);
-      for (let k = 0; k < n; k++) m.box(93.8, TOP - 0.035, gz + ((k + 0.5) * (zN - gz)) / n, LANE - 0.04, 0.07, (zN - gz) / n - 0.02, shade(PLANK, 0.68 + 0.4 * hash1(k * 4.7)), 0);
+      for (let k = 0; k < n; k++) tbox(m, 93.8, TOP - 0.035, gz + ((k + 0.5) * (zN - gz)) / n, LANE - 0.04, 0.07, (zN - gz) / n - 0.02, shade(PLANK, 0.68 + 0.4 * hash1(k * 4.7)));
       for (const x of [X0 + 0.1, XA - 0.1]) {
         beam(m, [x, TOP - 0.17, gz], [x, TOP - 0.17, zN], 0.12, 0.2, tcol(x), 0);
         guard(d, m, [x, TOP, gz + 0.4], [x, TOP, zN]);
@@ -1231,7 +1218,7 @@ function hillStair(d: Dresser, keep: KeepOut[]): void {
       for (let s = 0; s < n; s++) {
         const z = TZ0 + run * (s + 0.5);
         const y = FOOT - ((s + 1) * drop) / (n + 1);
-        m.box(93.8, y - 0.04, z, LANE - 0.1, 0.08, run + 0.04, shade(PLANK, 0.7 + 0.4 * hash1(s * 2.7)), 0);
+        tbox(m, 93.8, y - 0.04, z, LANE - 0.1, 0.08, run + 0.04, shade(PLANK, 0.7 + 0.4 * hash1(s * 2.7)));
         if (s % 3 === 1) for (const sx of [-1, 1]) m.box(93.8 + sx * 0.72, (y + g.heightAt(93.8 + sx * 0.72, z)) / 2 - 0.3, z, 0.12, Math.max(0.3, y - g.heightAt(93.8 + sx * 0.72, z)) + 0.6, 0.12, tcol(s), 0);
       }
       for (const sx of [-1, 1]) {
@@ -1267,13 +1254,13 @@ function hillStair(d: Dresser, keep: KeepOut[]): void {
           true,
         );
       }
-      m.box(93.8, cy + 0.12, ZE(0) + 0.8, 1.9, 0.08, 0.08, TIMBER, 0);
+      tbox(m, 93.8, cy + 0.12, ZE(0) + 0.8, 1.9, 0.08, 0.08, TIMBER);
       lantern(d, m, 93.8, cy - 0.35, ZE(0) + 1.0, true, 14);
       // the davit: a boom over the east end, its fall hanging the height of the cliff to the sling at the bottom
       const bx = X1 + 1.5;
       const bz = ZE(1);
       beam(m, [X1 - 1.4, TOP + 1.25, bz], [bx, TOP + 1.9, bz], 0.14, 0.16, TIMBER_LT, 0);
-      m.rod([X1, TOP + 0.2, bz], [bx - 0.3, TOP + 1.7, bz], 0.05, 0.05, 4, TIMBER, 0);
+      trod(m, [X1, TOP + 0.2, bz], [bx - 0.3, TOP + 1.7, bz], 0.05, 0.05, TIMBER);
       m.cyl(bx - 0.1, TOP + 1.62, TOP + 1.84, bz, 0.14, 0.14, 7, IRON, 0.5);
       const gyb = g.heightAt(bx, bz);
       m.rod([bx - 0.1, TOP + 1.62, bz], [bx - 0.1, gyb + 3.4, bz], 0.014, 0.014, 3, ROPE, 0);
@@ -1290,13 +1277,13 @@ function hillStair(d: Dresser, keep: KeepOut[]): void {
       m.pop();
     }
     // lanterns at the turn of the tower onto the trestles, and at the foot
-    m.box(X0 + 0.05, yTop(8) + 1.9, ZE(1) + 0.1, 0.09, 1.8, 0.09, TIMBER, 0);
-    m.box(X0 + 0.35, yTop(8) + 2.7, ZE(1) + 0.1, 0.7, 0.07, 0.07, TIMBER, 0);
+    tbox(m, X0 + 0.05, yTop(8) + 1.9, ZE(1) + 0.1, 0.09, 1.8, 0.09, TIMBER);
+    tbox(m, X0 + 0.35, yTop(8) + 2.7, ZE(1) + 0.1, 0.7, 0.07, 0.07, TIMBER);
     lantern(d, m, X0 + 0.6, yTop(8) + 2.35, ZE(1) + 0.1, true, 12);
     const fz = TZ1 + 0.5;
     const fy = g.heightAt(95.0, fz);
-    m.box(95.0, fy + 1.3, fz, 0.13, 3.0, 0.13, TIMBER, 0);
-    m.box(95.3, fy + 2.7, fz, 0.7, 0.07, 0.07, TIMBER, 0);
+    tbox(m, 95.0, fy + 1.3, fz, 0.13, 3.0, 0.13, TIMBER);
+    tbox(m, 95.3, fy + 2.7, fz, 0.7, 0.07, 0.07, TIMBER);
     lantern(d, m, 95.55, fy + 2.35, fz, true, 12);
   });
   d.post(95.0, g.heightAt(95.0, TZ1 + 0.5), TZ1 + 0.5, 0.12, 2.6);
@@ -1400,7 +1387,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
   const TOWN: [number, number] = [243.5, 47];
   // a junction arm on the town pole, square to the rim line
   d.place(TOWN[0], TOWN[1], 0, (m) => {
-    m.box(0, 5.35, 0.12, 0.11, 0.11, 2.0, shade(TIMBER, 0.9), 0);
+    tbox(m, 0, 5.35, 0.12, 0.11, 0.11, 2.0, shade(TIMBER, 0.9));
     for (const oz of [-0.8, 0.8]) m.cyl(0, 5.4, 5.56, oz + 0.12, 0.05, 0.035, 5, GLASS, 0.85);
     for (const sz of [-1, 1]) m.rod([0, 4.8, 0.12], [0, 5.3, 0.12 + sz * 0.6], 0.025, 0.025, 3, IRON, 0.4);
   });
@@ -1464,7 +1451,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
         [MH - 1.5, 1.1, [-0.9, -0.4, 0.4, 0.9]],
         [MH - 2.3, 0.85, [-0.65, 0.65]],
       ] as [number, number, number[]][]) {
-        m.box(0, ay, 0.12, half * 2, 0.13, 0.13, shade(TIMBER, 0.85), 0);
+        tbox(m, 0, ay, 0.12, half * 2, 0.13, 0.13, shade(TIMBER, 0.85));
         for (const sx of [-1, 1]) m.rod([0, ay - 0.7, 0.12], [sx * half * 0.75, ay - 0.05, 0.12], 0.028, 0.028, 3, IRON, 0.4);
         for (const ox of ins) {
           m.cyl(ox, ay + 0.06, ay + 0.12, 0.12, 0.024, 0.024, 4, IRON, 0.4);
@@ -1473,10 +1460,10 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
       }
       // the crow's nest and the pegs up to it
       const NY = 8.6;
-      for (let k = 0; k < 5; k++) m.box(-0.64 + k * 0.32, NY, 0, 0.3, 0.06, 1.5, shade(PLANK, 0.7 + 0.35 * hash1(k * 2.9)), 0);
+      for (let k = 0; k < 5; k++) tbox(m, -0.64 + k * 0.32, NY, 0, 0.3, 0.06, 1.5, shade(PLANK, 0.7 + 0.35 * hash1(k * 2.9)));
       for (const sx of [-1, 1]) {
-        m.rod([sx * 0.7, NY - 0.05, 0], [0, NY - 1.5, 0], 0.045, 0.045, 4, TIMBER, 0);
-        for (const sz of [-1, 1]) m.box(sx * 0.74, NY + 0.5, sz * 0.7, 0.06, 1.0, 0.06, TIMBER, 0);
+        trod(m, [sx * 0.7, NY - 0.05, 0], [0, NY - 1.5, 0], 0.045, 0.045, TIMBER);
+        for (const sz of [-1, 1]) tbox(m, sx * 0.74, NY + 0.5, sz * 0.7, 0.06, 1.0, 0.06, TIMBER);
         m.rod([sx * 0.74, NY + 0.98, -0.7], [sx * 0.74, NY + 0.98, 0.7], 0.025, 0.025, 4, TIMBER_LT, 0);
       }
       for (const sz of [-1, 1]) m.rod([-0.74, NY + 0.98, sz * 0.7], [0.74, NY + 0.98, sz * 0.7], 0.025, 0.025, 4, TIMBER_LT, 0);
@@ -1578,11 +1565,11 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
     // the stove pipe, a window square with a lamp behind it, the bench under it
     m.cyl(1.1, 2.2, 3.5, -2.0, 0.09, 0.09, 6, IRON, 0.4);
     m.cyl(1.1, 3.5, 3.62, -2.0, 0.17, 0.07, 6, IRON, 0.4);
-    m.box(0.75, 1.5, 0.02, 0.78, 0.7, 0.06, WOOD.dark, 0);
+    tbox(m, 0.75, 1.5, 0.02, 0.78, 0.7, 0.06, WOOD.dark);
     m.box(0.75, 1.5, 0.045, 0.62, 0.54, 0.03, [3.4, 2.0, 0.75], 0);
-    m.box(0.75, 1.5, 0.065, 0.04, 0.54, 0.02, WOOD.dark, 0);
-    m.box(0.75, 0.45, 0.4, 1.3, 0.06, 0.34, shade(PLANK, 0.9), 0);
-    for (const sx of [-0.55, 0.55]) m.box(0.75 + sx, 0.22, 0.4, 0.07, 0.44, 0.3, TIMBER, 0);
+    tbox(m, 0.75, 1.5, 0.065, 0.04, 0.54, 0.02, WOOD.dark);
+    tbox(m, 0.75, 0.45, 0.4, 1.3, 0.06, 0.34, shade(PLANK, 0.9));
+    for (const sx of [-0.55, 0.55]) tbox(m, 0.75 + sx, 0.22, 0.4, 0.07, 0.44, 0.3, TIMBER);
     // a reel of wire on its side, a coil, a coffee pot on a cold ring of stones
     m.push().translate(2.6, 0.5, -0.6).rotate(0, 0.4, 0);
     for (const sx of [-0.3, 0.3]) {
@@ -1634,7 +1621,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
   d.place(RX, RZ, 0, (m) => {
     lantern(d, m, 0.2, FL + 1.9, 1.3, true, 11);
     // the battery shelf under the window: a row of glass jars, the lead-in wire down the wall
-    m.box(1.1, FL + 0.62, 0.22, 1.5, 0.05, 0.3, shade(PLANK, 0.9), 0);
+    tbox(m, 1.1, FL + 0.62, 0.22, 1.5, 0.05, 0.3, shade(PLANK, 0.9));
     for (let k = 0; k < 5; k++) {
       m.cyl(0.5 + k * 0.3, FL + 0.65, FL + 0.9, 0.22, 0.09, 0.09, 6, GLASS, 0.85);
       m.cyl(0.5 + k * 0.3, FL + 0.9, FL + 0.95, 0.22, 0.03, 0.03, 4, BRASS, 0.7);
@@ -1646,16 +1633,16 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
     m.cyl(-1.2, 4.3, 4.42, -2.4, 0.17, 0.07, 6, IRON, 0.4);
     m.cyl(-0.1, FL, FL + 0.46, 0.9, 0.16, 0.14, 7, shade(PLANK, 0.85), 0);
     // against the east wall: a ladder, spare cross-arms, a crate of insulators
-    for (const sx of [-0.2, 0.2]) m.rod([2.9, 0, -1.6 + sx], [2.36, 3.0, -1.6 + sx], 0.035, 0.035, 4, WOOD.grey, 0);
+    for (const sx of [-0.2, 0.2]) trod(m, [2.9, 0, -1.6 + sx], [2.36, 3.0, -1.6 + sx], 0.035, 0.035, WOOD.grey);
     for (let k = 1; k < 9; k++) m.rod([2.9 - k * 0.06, k * 0.33, -1.8], [2.9 - k * 0.06, k * 0.33, -1.4], 0.02, 0.02, 3, WOOD.tan, 0);
-    for (let k = 0; k < 4; k++) m.box(2.75, 0.07 + k * 0.12, -2.9 + (k % 2) * 0.08, 0.11, 0.11, 1.9, shade(TIMBER, 0.8 + 0.2 * hash1(k)), 0);
+    for (let k = 0; k < 4; k++) tbox(m, 2.75, 0.07 + k * 0.12, -2.9 + (k % 2) * 0.08, 0.11, 0.11, 1.9, shade(TIMBER, 0.8 + 0.2 * hash1(k)));
     crate(m, 2.9, -0.2, 0, 0.6, 0.2);
     for (let k = 0; k < 5; k++) m.cyl(2.72 + (k % 3) * 0.17, 0.6, 0.72, -0.34 + Math.floor(k / 3) * 0.2, 0.05, 0.035, 5, GLASS, 0.85);
     // out front: a great reel of wire on its trestle, a barrel
     m.push().translate(-3.6, 0, 1.6).rotate(0, -0.3, 0);
     for (const sx of [-0.45, 0.45]) {
-      m.rod([sx, 0, -0.5], [sx, 0.85, 0], 0.045, 0.045, 4, TIMBER, 0);
-      m.rod([sx, 0, 0.5], [sx, 0.85, 0], 0.045, 0.045, 4, TIMBER, 0);
+      trod(m, [sx, 0, -0.5], [sx, 0.85, 0], 0.045, 0.045, TIMBER);
+      trod(m, [sx, 0, 0.5], [sx, 0.85, 0], 0.045, 0.045, TIMBER);
       m.push().translate(sx * 0.82, 0.85, 0).rotate(0, 0, Math.PI / 2);
       m.cyl(0, -0.03, 0.03, 0, 0.62, 0.62, 10, shade(PLANK, 0.85), 0);
       m.pop();
@@ -1694,14 +1681,14 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
       // a back stay against the pull of the long wire, and a strut
       m.rod([0, h, 0], [0, 0.1, -4.4], 0.016, 0.016, 3, CABLE, 0.3);
       m.rod([0, 0.4, -4.3], [0, -0.3, -4.5], 0.04, 0.035, 4, IRON, 0.5);
-      m.rod([0, h * 0.55, 0], [0, -0.3, 2.3], 0.08, 0.08, 5, TIMBER_LT, 0);
-      m.box(0, h - 0.5, 0.1, 1.5, 0.11, 0.11, shade(TIMBER, 0.85), 0);
+      trod(m, [0, h * 0.55, 0], [0, -0.3, 2.3], 0.08, 0.08, TIMBER_LT);
+      tbox(m, 0, h - 0.5, 0.1, 1.5, 0.11, 0.11, shade(TIMBER, 0.85));
       for (const ox of [-0.6, 0.6]) m.cyl(ox, h - 0.42, h - 0.28, 0.1, 0.05, 0.035, 5, GLASS, 0.85);
       m.box(0, h, 0.14, 0.14, 0.16, 0.2, IRON, 0.5);
       // the riders' perch: pegs up the pole to a board, a hand bar on its strap waiting on the wire
       for (let k = 0; k < 13; k++) m.rod([0, 0.9 + k * 0.5, 0], [(k % 2 ? 1 : -1) * 0.32, 0.92 + k * 0.5, 0], 0.018, 0.018, 3, IRON, 0.4);
-      m.box(0, h - 2.1, 0.5, 0.9, 0.06, 0.9, shade(PLANK, 0.9), 0);
-      m.rod([0, h - 2.15, 0.9], [0, h - 2.9, 0.05], 0.035, 0.035, 4, TIMBER, 0);
+      tbox(m, 0, h - 2.1, 0.5, 0.9, 0.06, 0.9, shade(PLANK, 0.9));
+      trod(m, [0, h - 2.15, 0.9], [0, h - 2.9, 0.05], 0.035, 0.035, TIMBER);
       m.rod([0, h - 0.1, 0.9], [0, h - 0.75, 0.9], 0.012, 0.012, 3, 0x5a3a2a, 0.2);
       m.rod([-0.16, h - 0.75, 0.9], [0.16, h - 0.75, 0.9], 0.022, 0.022, 4, WOOD.tan, 0);
       m.cyl(0, h - 0.16, h - 0.04, 0.9, 0.07, 0.07, 6, IRON, 0.6);
@@ -1714,8 +1701,8 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
   wire(d, armPt(foot.x, foot.y, foot.z, foot.yaw, -0.8), [zx, zy - 0.2, zz], 0.8);
   // spare poles on bearers behind it
   d.place(104.6, 57.2, 0.25, (m) => {
-    for (const sx of [-1.6, 1.6]) m.box(sx, 0.12, 0, 0.2, 0.24, 1.3, TIMBER, 0);
-    for (let k = 0; k < 3; k++) m.rod([-3.4, 0.36 + (k === 2 ? 0.24 : 0), -0.3 + (k % 2) * 0.34 + (k === 2 ? 0.14 : 0)], [3.5, 0.36 + (k === 2 ? 0.24 : 0), -0.26 + (k % 2) * 0.34 + (k === 2 ? 0.14 : 0)], 0.14, 0.1, 6, shade(TIMBER, 0.85 + 0.12 * k), 0);
+    for (const sx of [-1.6, 1.6]) tbox(m, sx, 0.12, 0, 0.2, 0.24, 1.3, TIMBER);
+    for (let k = 0; k < 3; k++) trod(m, [-3.4, 0.36 + (k === 2 ? 0.24 : 0), -0.3 + (k % 2) * 0.34 + (k === 2 ? 0.14 : 0)], [3.5, 0.36 + (k === 2 ? 0.24 : 0), -0.26 + (k % 2) * 0.34 + (k === 2 ? 0.14 : 0)], 0.14, 0.1, shade(TIMBER, 0.85 + 0.12 * k));
   });
   d.solid(104.6, 57.2, 0.25, g.heightAt(104.6, 57.2), 0, 0.3, 0, 3.5, 0.34, 0.4);
   keep.push({ x: 105.6, z: 58.4, r: 3.4 });
@@ -1884,7 +1871,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
         m.box(0, y - 0.1, z, 0.08, 0.3, 0.34, IRON, 0.5);
         for (const sz of [-0.12, 0.12]) m.cyl(0, y - 0.05, y + 0.07, z + sz, 0.07, 0.07, 6, IRON, 0.6);
         for (const sx of [-0.3, 0.3]) m.rod([0, y - 0.25, z], [sx, y - 1.5, z], 0.014, 0.014, 3, ROPE, 0);
-        m.box(0, y - 1.52, z, 0.72, 0.04, 0.26, shade(PLANK, 0.8), 0);
+        tbox(m, 0, y - 1.52, z, 0.72, 0.04, 0.26, shade(PLANK, 0.8));
         m.rod([0.22, cab(z) - 0.35 - 6 * (z / LEN) * (1 - z / LEN), z], [0, y - 0.25, z], 0.014, 0.014, 3, ROPE, 0);
       }
     });
@@ -1896,9 +1883,9 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
     const n = Math.round((z1 - z0) / 0.3);
     for (let k = 0; k < n; k++) {
       const z = z0 + (k + 0.5) * ((z1 - z0) / n);
-      m.box((hash1(k * 3.1 + out) - 0.5) * 0.08, y - 0.035, z, 1.76 + (hash1(k * 1.9 + out) - 0.5) * 0.14, 0.07, (z1 - z0) / n - 0.03, shade(PLANK, 0.66 + 0.36 * hash1(k * 7.3 + out * 11)), 0);
+      tbox(m, (hash1(k * 3.1 + out) - 0.5) * 0.08, y - 0.035, z, 1.76 + (hash1(k * 1.9 + out) - 0.5) * 0.14, 0.07, (z1 - z0) / n - 0.03, shade(PLANK, 0.66 + 0.36 * hash1(k * 7.3 + out * 11)));
     }
-    for (const sx of [-1, 1]) m.rod([sx * 0.72, y - 0.17, z0 - 0.15], [sx * 0.72, y - 0.17, z1 + 0.15], 0.1, 0.1, 5, shade(TIMBER, 0.85 + 0.1 * sx), 0);
+    for (const sx of [-1, 1]) trod(m, [sx * 0.72, y - 0.17, z0 - 0.15], [sx * 0.72, y - 0.17, z1 + 0.15], 0.1, 0.1, shade(TIMBER, 0.85 + 0.1 * sx));
     for (let k = 0; k < 4; k++) {
       const z = z0 + 0.3 + k * ((z1 - z0 - 0.6) / 3);
       for (const sx of [-1, 1]) {
@@ -1910,7 +1897,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
     // the sill log at the brink, the cable tails run back over it to the post feet
     const zb = out < 0 ? z1 : z0;
     const zl = out < 0 ? z0 : z1;
-    m.rod([-1.2, y - 0.12, zb], [1.2, y - 0.12, zb], 0.14, 0.14, 6, shade(TIMBER, 0.75), 0);
+    trod(m, [-1.2, y - 0.12, zb], [1.2, y - 0.12, zb], 0.14, 0.14, shade(TIMBER, 0.75));
     for (const x of [-0.62, 0, 0.62]) m.rod([x, y - 0.08, zb], [x * 1.5, y - 0.1, zl], 0.04, 0.04, 4, CABLE, 0.2);
     for (const sx of [-1, 1]) {
       const pts: V3[] = [];
@@ -1923,7 +1910,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       const px = sx * 1.02;
       const gy = gAt(px, zp);
       const top: V3 = [px + sx * 0.08, lintelY + 1.2, zp];
-      m.rod([px, gy - 0.8, zp], top, 0.2, 0.12, 6, shade(TIMBER, 0.82 + 0.16 * hash1(out * 3 + sx)), 0);
+      trod(m, [px, gy - 0.8, zp], top, 0.2, 0.12, shade(TIMBER, 0.82 + 0.16 * hash1(out * 3 + sx)));
       for (let k = 0; k < 5; k++) {
         const a = k * 1.3 + out;
         m.blob(px + Math.cos(a) * 0.36, gy + 0.08, zp + Math.sin(a) * 0.36, 0.22, 0.17, 0.2, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + out)), 0);
@@ -1953,10 +1940,10 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       }
     }
     // the lintel with the name under it, a lantern on the canyon side
-    m.rod([-1.5, lintelY, zp], [1.5, lintelY + 0.06, zp], 0.11, 0.1, 6, shade(TIMBER, 0.9), 0);
+    trod(m, [-1.5, lintelY, zp], [1.5, lintelY + 0.06, zp], 0.11, 0.1, shade(TIMBER, 0.9));
     for (const sx of [-1, 1]) m.cyl(sx * 1.08, lintelY - 0.16, lintelY + 0.2, zp, 0.18, 0.18, 5, shade(ROPE, 0.75), 0);
     m.push().translate(0, lintelY - 0.52, zp + out * 0.14).rotate(0.05, out < 0 ? Math.PI : 0, 0.015);
-    m.box(0, 0, -0.025, 1.76, 0.56, 0.04, shade(WOOD.dark, 0.85), 0);
+    tbox(m, 0, 0, -0.025, 1.76, 0.56, 0.04, shade(WOOD.dark, 0.85));
     for (const sx of [-1, 1]) m.rod([sx * 0.74, 0.26, -0.02], [sx * 0.78, 0.52, -0.02], 0.012, 0.012, 3, ROPE, 0);
     d.sign(m, text, 0, 0, 0.002, 1.7, 0.5, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub });
     m.pop();
@@ -1987,7 +1974,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
     for (const sx of [-1, 1]) {
       for (const lz of [LZS, LZN]) {
         const gy = gAt(sx * LEGX, lz);
-        m.rod([sx * LEGX, gy - 0.9, lz], [sx * LEGX, TD + 1.15, lz], 0.19, 0.14, 6, shade(TIMBER, 0.8 + 0.2 * hash1(sx * 3 + lz)), 0);
+        trod(m, [sx * LEGX, gy - 0.9, lz], [sx * LEGX, TD + 1.15, lz], 0.19, 0.14, shade(TIMBER, 0.8 + 0.2 * hash1(sx * 3 + lz)));
         for (let k = 0; k < 5; k++) m.blob(sx * LEGX + Math.cos(k * 1.3) * 0.38, gy + 0.1, lz + Math.sin(k * 1.3) * 0.38, 0.24, 0.2, 0.22, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + lz)), 0);
       }
     }
@@ -2016,13 +2003,13 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
     // ---- the flights and their landings
     for (const [i, fl] of flights.entries()) {
       for (const sx of [-1, 1]) beam(m, [fl.x + sx * 0.7, fl.ya - 0.14, fl.za], [fl.x + sx * 0.7, fl.yb - 0.14, fl.zb], 0.07, 0.26, shade(TIMBER, 0.9 + 0.1 * sx), 0);
-      for (let k = 1; k < NR; k++) m.box(fl.x, fl.ya + (H * k) / NR - 0.025, fl.za + ((fl.zb - fl.za) * k) / NR, 1.42, 0.05, 0.31, shade(PLANK, 0.6 + 0.4 * hash1(k * 3.7 + i * 11)), 0);
+      for (let k = 1; k < NR; k++) tbox(m, fl.x, fl.ya + (H * k) / NR - 0.025, fl.za + ((fl.zb - fl.za) * k) / NR, 1.42, 0.05, 0.31, shade(PLANK, 0.6 + 0.4 * hash1(k * 3.7 + i * 11)));
       if (i < 3) {
         // the landing at this flight's head
         const zc = i % 2 === 0 ? (ZN + LZN - 0.8) / 2 : (ZS + 0) / 2;
         const hz = i % 2 === 0 ? (ZN - (LZN - 0.8)) / 2 : (0 - ZS) / 2;
-        for (let k = 0; k < 5; k++) m.box(0, fl.yb - 0.03, zc - hz + (k + 0.5) * ((2 * hz) / 5), 2 * LEGX + 0.1 + (hash1(k + i) - 0.5) * 0.1, 0.06, (2 * hz) / 5 - 0.02, shade(PLANK, 0.62 + 0.38 * hash1(k * 5.1 + i * 3)), 0);
-        for (const sx of [-1.5, 0, 1.5]) m.box(sx, fl.yb - 0.14, zc, 0.1, 0.16, 2 * hz + 0.1, TIMBER, 0);
+        for (let k = 0; k < 5; k++) tbox(m, 0, fl.yb - 0.03, zc - hz + (k + 0.5) * ((2 * hz) / 5), 2 * LEGX + 0.1 + (hash1(k + i) - 0.5) * 0.1, 0.06, (2 * hz) / 5 - 0.02, shade(PLANK, 0.62 + 0.38 * hash1(k * 5.1 + i * 3)));
+        for (const sx of [-1.5, 0, 1.5]) tbox(m, sx, fl.yb - 0.14, zc, 0.1, 0.16, 2 * hz + 0.1, TIMBER);
       }
     }
     // ---- the loading deck (the stair comes up through the west side)
@@ -2030,16 +2017,16 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       const z = LZN - 0.8 + (k + 0.5) * 0.3;
       const hole = z > ZN && z < ZS;
       const x0 = hole ? -0.75 : -2.5;
-      m.box((x0 + 2.5) / 2 + (hash1(k * 2.1) - 0.5) * 0.05, TD - 0.03, z, 2.5 - x0, 0.06, 0.28, shade(PLANK, 0.6 + 0.4 * hash1(k * 4.7 + 1)), 0);
+      tbox(m, (x0 + 2.5) / 2 + (hash1(k * 2.1) - 0.5) * 0.05, TD - 0.03, z, 2.5 - x0, 0.06, 0.28, shade(PLANK, 0.6 + 0.4 * hash1(k * 4.7 + 1)));
     }
-    for (const x of [-2.3, -0.75, 0.9, 2.3]) m.box(x, TD - 0.15, (LZN - 0.8 + 0.4) / 2, 0.1, 0.18, 0.4 - (LZN - 0.8), TIMBER, 0);
+    for (const x of [-2.3, -0.75, 0.9, 2.3]) tbox(m, x, TD - 0.15, (LZN - 0.8 + 0.4) / 2, 0.1, 0.18, 0.4 - (LZN - 0.8), TIMBER);
     // ---- the gallows over the brink edge of the deck: the saddle the cable rides in, the lamp
     for (const sx of [-1, 1]) {
-      m.box(sx * 0.9, TD + 1.55, 0.15, 0.16, 3.1, 0.16, shade(TIMBER, 0.9), 0);
+      tbox(m, sx * 0.9, TD + 1.55, 0.15, 0.16, 3.1, 0.16, shade(TIMBER, 0.9));
       beam(m, [sx * 0.9, TD + 2.2, 0.15], [sx * 0.3, TD + 2.95, 0.15], 0.08, 0.1, TIMBER_LT, 0);
       beam(m, [sx * 0.9, TD + 1.6, 0.15], [sx * 0.9, TD + 0.1, -1.2], 0.08, 0.1, TIMBER_LT, 0);
     }
-    m.box(0, TD + 3.02, 0.15, 2.5, 0.18, 0.18, shade(TIMBER, 0.8), 0);
+    tbox(m, 0, TD + 3.02, 0.15, 2.5, 0.18, 0.18, shade(TIMBER, 0.8));
     m.box(0, TD + 2.74, 0.05, 0.1, 0.4, 0.36, IRON, 0.5);
     m.box(0, TD + 2.56, 0.05, 0.16, 0.06, 0.44, IRON, 0.5);
     m.box(0.72, TD + 2.86, 0.15, 0.02, 0.3, 0.02, IRON, 0.3);
@@ -2050,29 +2037,29 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       const y = cab(z);
       m.box(0, y - 0.12, z, 0.08, 0.3, 0.34, IRON, 0.5);
       for (const sx of [-0.3, 0.3]) m.rod([0, y - 0.25, z], [sx, y - 1.75, z], 0.014, 0.014, 3, ROPE, 0);
-      m.box(0, y - 1.77, z, 0.72, 0.04, 0.26, shade(PLANK, 0.8), 0);
+      tbox(m, 0, y - 1.77, z, 0.72, 0.04, 0.26, shade(PLANK, 0.8));
       m.rod([0, y - 0.3, z], [0, TD + 1.05, 0.42], 0.012, 0.012, 3, ROPE, 0);
     }
     // ---- sheer legs over the back of the deck, the boom, the cable up from its anchor
-    for (const sx of [-1, 1]) m.rod([sx * LEGX, TD + 1.0, LZN], [sx * 0.08, APEX[1], APEX[2]], 0.13, 0.085, 6, shade(TIMBER, 0.85), 0);
-    m.rod(APEX, [0, TD + 3.1, 0.15], 0.09, 0.07, 5, TIMBER_LT, 0);
+    for (const sx of [-1, 1]) trod(m, [sx * LEGX, TD + 1.0, LZN], [sx * 0.08, APEX[1], APEX[2]], 0.13, 0.085, shade(TIMBER, 0.85));
+    trod(m, APEX, [0, TD + 3.1, 0.15], 0.09, 0.07, TIMBER_LT);
     m.cyl(0, APEX[1] - 0.3, APEX[1] + 0.12, APEX[2], 0.2, 0.2, 6, shade(ROPE, 0.75), 0);
     line(m, [ANCH, [0, APEX[1] + 0.05, APEX[2]], [0, TD + 2.6, 0]], 0.05, CABLE, 6, 0.4);
     for (const sx of [-1, 1]) {
       const a: V3 = [sx * 3.8, gAt(sx * 3.8, -12.6) + 0.3, -12.6];
       m.rod([0, APEX[1], APEX[2]], a, 0.022, 0.022, 3, CABLE, 0.3);
-      m.rod([a[0] - 0.6, a[1] - 0.08, a[2] - 0.1], [a[0] + 0.6, a[1], a[2] + 0.1], 0.14, 0.14, 5, shade(TIMBER, 0.7), 0);
+      trod(m, [a[0] - 0.6, a[1] - 0.08, a[2] - 0.1], [a[0] + 0.6, a[1], a[2] + 0.1], 0.14, 0.14, shade(TIMBER, 0.7));
       for (let k = 0; k < 6; k++) m.blob(a[0] + Math.cos(k * 1.05 + sx) * 0.44, a[1] - 0.18 + (k % 2) * 0.16, a[2] + Math.sin(k * 1.05 + sx) * 0.38 - 0.2, 0.32, 0.22, 0.28, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3 + sx)), 0);
     }
     // the main anchor: a crib of logs loaded with rock
     for (let k = 0; k < 4; k++) {
       const y = ANCH[1] - 0.35 + 0.12 + k * 0.2;
-      if (k % 2) for (const sz of [-0.7, 0.7]) m.rod([-1.1, y, ANCH[2] + sz], [1.1, y, ANCH[2] + sz], 0.11, 0.11, 5, shade(TIMBER, 0.7 + 0.1 * k), 0);
-      else for (const sx of [-0.8, 0.8]) m.rod([sx, y, ANCH[2] - 1.0], [sx, y, ANCH[2] + 1.0], 0.11, 0.11, 5, shade(TIMBER, 0.75 + 0.1 * k), 0);
+      if (k % 2) for (const sz of [-0.7, 0.7]) trod(m, [-1.1, y, ANCH[2] + sz], [1.1, y, ANCH[2] + sz], 0.11, 0.11, shade(TIMBER, 0.7 + 0.1 * k));
+      else for (const sx of [-0.8, 0.8]) trod(m, [sx, y, ANCH[2] - 1.0], [sx, y, ANCH[2] + 1.0], 0.11, 0.11, shade(TIMBER, 0.75 + 0.1 * k));
     }
     for (let k = 0; k < 9; k++) m.blob(Math.cos(k * 2.1) * 0.45, ANCH[1] + 0.2 + (k % 3) * 0.12, ANCH[2] + Math.sin(k * 1.7) * 0.5, 0.34, 0.24, 0.3, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.8 + 0.25 * hash1(k * 3.3)), 0);
     // a pennant staff at the apex
-    m.rod([0, APEX[1], APEX[2]], [0, APEX[1] + 2.0, APEX[2]], 0.035, 0.02, 4, TIMBER, 0);
+    trod(m, [0, APEX[1], APEX[2]], [0, APEX[1] + 2.0, APEX[2]], 0.035, 0.02, TIMBER);
     m.poly(
       [
         [0, APEX[1] + 1.95, APEX[2]],
@@ -2089,9 +2076,9 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
     // ---- the winch on the deck, its haul rope up to the gallows
     m.push().translate(1.45, TD, -3.4);
     for (const sx of [-0.42, 0.42]) {
-      m.rod([sx, 0, -0.4], [sx, 0.72, 0], 0.05, 0.05, 4, TIMBER, 0);
-      m.rod([sx, 0, 0.4], [sx, 0.72, 0], 0.05, 0.05, 4, TIMBER, 0);
-      m.box(sx, 0.04, 0, 0.1, 0.08, 1.0, TIMBER, 0);
+      trod(m, [sx, 0, -0.4], [sx, 0.72, 0], 0.05, 0.05, TIMBER);
+      trod(m, [sx, 0, 0.4], [sx, 0.72, 0], 0.05, 0.05, TIMBER);
+      tbox(m, sx, 0.04, 0, 0.1, 0.08, 1.0, TIMBER);
     }
     m.rod([-0.36, 0.72, 0], [0.36, 0.72, 0], 0.2, 0.2, 8, shade(ROPE, 0.85), 0);
     m.rod([-0.62, 0.72, 0], [0.62, 0.72, 0], 0.03, 0.03, 4, IRON, 0.5);
@@ -2122,7 +2109,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
     m.box(0, by - Y0, ZPB - 0.02, 0.2, 0.16, 0.26, IRON, 0.5);
     for (let k = 0; k < 3; k++) m.blob(-0.3 + k * 0.3, LY + 0.36, ZPB - 0.16, 0.2, 0.26, 0.14, 6, 2, shade(0xb8a27a, 0.8 + 0.12 * k), 0);
     // raking struts behind the posts (no room for guys: the bunkhouse is at their backs)
-    for (const sx of [-1, 1]) m.rod([sx * 1.04, deck(LB0) + 2.7, ZPB], [sx * 1.25, gAt(sx * 1.25, ZPB + 2.2) - 0.3, ZPB + 2.2], 0.08, 0.08, 5, TIMBER_LT, 0);
+    for (const sx of [-1, 1]) trod(m, [sx * 1.04, deck(LB0) + 2.7, ZPB], [sx * 1.25, gAt(sx * 1.25, ZPB + 2.2) - 0.3, ZPB + 2.2], 0.08, 0.08, TIMBER_LT);
     // a cairn with rags, the ranch's own warning nailed to a stake
     m.push().translate(-2.4, gAt(-2.4, LEN + 0.6), LEN + 0.6);
     let y = 0;
@@ -2285,12 +2272,17 @@ export function stairTower(d: Dresser, x: number, z: number, yaw: number, s: Sta
       for (const [lx, lz] of legs) {
         const gy = gl(lx, lz);
         if (gy > topY - 1) continue;
-        m.rod([lx, gy - 0.9, lz], [lx, topY, lz], 0.2, 0.14, 6, shade(TIMBER, 0.8 + 0.2 * hash1(lx * 3 + lz + x)), 0);
+        baulk(m, [lx, gy - 0.9, lz], [lx, topY, lz], 0.32, 0.32, shade(TIMBER, 0.8 + 0.2 * hash1(lx * 3 + lz + x)), { arris: true, k0: 0.66, k1: 1.08, caps: 2 });
         for (let k = 0; k < 5; k++) m.blob(lx + Math.cos(k * 1.3) * 0.38, gy + 0.1, lz + Math.sin(k * 1.3) * 0.38, 0.24, 0.2, 0.22, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + lz)), 0);
       }
       const clear = (lx: number, lz: number, y: number) => gl(lx, lz) < y - 0.3;
       for (let L = L0; L <= s.n; L++) {
         const y = lvl(L) - 0.2;
+        for (const [lx, lz] of legs) {
+          if (!clear(lx, lz, y)) continue;
+          plate(m, [lx + Math.sign(lx) * 0.165, y, lz], [Math.sign(lx), 0, 0], [0, 0, 1], 0.3, 0.26, 4);
+          plate(m, [lx, y, lz + (lz > -2 ? 0.165 : -0.165)], [0, 0, lz > -2 ? 1 : -1], [1, 0, 0], 0.3, 0.26, 4);
+        }
         for (const sx of [-1, 1]) {
           if (clear(sx * ST_LEGX, ZF + ST_LD, y) || clear(sx * ST_LEGX, ZB - ST_LD, y)) beam(m, [sx * ST_LEGX, y, ZB - ST_LD], [sx * ST_LEGX, y, ZF + ST_LD], 0.12, 0.18, shade(TIMBER, 0.95), 0);
           if (L < s.n && clear(sx * ST_LEGX, ZF + ST_LD, y) && clear(sx * ST_LEGX, ZB - ST_LD, y)) {
@@ -2321,14 +2313,14 @@ export function stairTower(d: Dresser, x: number, z: number, yaw: number, s: Sta
         for (const sx of [-1, 1]) beam(m, [fl.x + sx * 0.7, fl.ya - 0.14, fl.za], [fl.x + sx * 0.7, fl.yb - 0.14, fl.zb], 0.07, 0.26, shade(TIMBER, 0.9 + 0.1 * sx), 0);
         for (let k = 1; k < NR; k++) {
           if (hash1(k * 7.1 + i * 13.3 + x) < 0.03) continue; // a tread gone
-          m.box(fl.x, fl.ya + (H * k) / NR - 0.025, fl.za + ((fl.zb - fl.za) * k) / NR, 1.42, 0.05, 0.31, shade(PLANK, 0.55 + 0.45 * hash1(k * 3.7 + i * 11)), 0);
+          tbox(m, fl.x, fl.ya + (H * k) / NR - 0.025, fl.za + ((fl.zb - fl.za) * k) / NR, 1.42, 0.05, 0.31, shade(PLANK, 0.55 + 0.45 * hash1(k * 3.7 + i * 11)));
         }
       }
       for (let L = L0; L <= s.n; L++) {
         const [za, zb] = span(L);
         const y = lvl(L);
-        for (let k = 0; k < 5; k++) m.box(0, y - 0.03, za + (k + 0.5) * 0.3, 2 * ST_LEGX + 0.1 + (hash1(k + L) - 0.5) * 0.1, 0.06, 0.28, shade(PLANK, 0.58 + 0.42 * hash1(k * 5.1 + L * 3)), 0);
-        for (const sx of [-1.5, 0, 1.5]) m.box(sx, y - 0.14, (za + zb) / 2, 0.1, 0.16, zb - za + 0.1, TIMBER, 0);
+        for (let k = 0; k < 5; k++) tbox(m, 0, y - 0.03, za + (k + 0.5) * 0.3, 2 * ST_LEGX + 0.1 + (hash1(k + L) - 0.5) * 0.1, 0.06, 0.28, shade(PLANK, 0.58 + 0.42 * hash1(k * 5.1 + L * 3)));
+        for (const sx of [-1.5, 0, 1.5]) tbox(m, sx, y - 0.14, (za + zb) / 2, 0.1, 0.16, zb - za + 0.1, TIMBER);
         if (s.lamps?.includes(L)) {
           const lz = L % 2 ? za : zb;
           m.box(ST_LEGX - 0.3, y + 2.5, lz, 0.6, 0.05, 0.05, IRON, 0.4);
@@ -2390,9 +2382,9 @@ export function gangway(d: Dresser, a: V3, b: V3, hw = 0.75, rails: 'both' | 'no
     const slope = (b[1] - a[1]) / len;
     for (let k = 0; k < n; k++) {
       const t = ((k + 0.5) / n) * len;
-      m.box((hash1(k * 3.1 + a[0]) - 0.5) * 0.06, t * slope - 0.03, t, 2 * hw + 0.1 + (hash1(k * 1.9 + a[2]) - 0.5) * 0.12, 0.06, len / n - 0.03, shade(PLANK, 0.58 + 0.42 * hash1(k * 7.3 + a[0])), 0);
+      tbox(m, (hash1(k * 3.1 + a[0]) - 0.5) * 0.06, t * slope - 0.03, t, 2 * hw + 0.1 + (hash1(k * 1.9 + a[2]) - 0.5) * 0.12, 0.06, len / n - 0.03, shade(PLANK, 0.58 + 0.42 * hash1(k * 7.3 + a[0])));
     }
-    for (const sx of [-1, 1]) m.rod([sx * (hw - 0.1), -0.16, -0.1], [sx * (hw - 0.1), len * slope - 0.16, len + 0.1], 0.09, 0.09, 5, shade(TIMBER, 0.85 + 0.1 * sx), 0);
+    for (const sx of [-1, 1]) baulk(m, [sx * (hw - 0.1), -0.16, -0.1], [sx * (hw - 0.1), len * slope - 0.16, len + 0.1], 0.14, 0.2, shade(TIMBER, 0.85 + 0.1 * sx));
     m.pop();
     if (rails === 'both') {
       for (const sx of [-1, 1]) {
@@ -2446,7 +2438,7 @@ function trailGate(d: Dresser, x: number, z: number, yaw: number, hw: number, te
       // the board on two chains
       const bw = Math.min(2 * hw - 1.6, 4.4);
       m.push().translate(0, H - 0.72, 0.06).rotate(0.04, 0, 0.01);
-      m.box(0, 0, -0.03, bw + 0.14, 0.86, 0.05, shade(WOOD.dark, 0.85), 0);
+      tbox(m, 0, 0, -0.03, bw + 0.14, 0.86, 0.05, shade(WOOD.dark, 0.85));
       m.taper(0, 0.47, -0.03, bw + 0.3, 0.07, 0.2, 0.9, 1, WOOD.dark, 0);
       for (const sx of [-1, 1]) m.rod([sx * (bw / 2 - 0.2), 0.43, -0.03], [sx * (bw / 2 - 0.15), 0.72, -0.05], 0.014, 0.014, 3, IRON, 0.4);
       d.sign(m, text, 0, 0, 0.002, bw, 0.76, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub });
@@ -2455,8 +2447,8 @@ function trailGate(d: Dresser, x: number, z: number, yaw: number, hw: number, te
       lantern(d, m, hw - 0.55, H - 0.72, 0.1, o.lit !== false, 14);
       if (o.bar === 'gate') {
         // a five-bar gate, shut and chained
-        for (let k = 0; k < 5; k++) m.rod([-hw + 0.2, 0.3 + k * 0.27, 0.05], [hw - 0.2, 0.3 + k * 0.27 + 0.03, 0.05], 0.04, 0.035, 4, shade(WOOD.grey, 0.8 + 0.25 * hash1(k * 3.1)), 0);
-        for (const u of [-hw + 0.3, 0, hw - 0.3]) m.box(u, 0.82, 0.05, 0.08, 1.3, 0.06, WOOD.grey, 0);
+        for (let k = 0; k < 5; k++) trod(m, [-hw + 0.2, 0.3 + k * 0.27, 0.05], [hw - 0.2, 0.3 + k * 0.27 + 0.03, 0.05], 0.04, 0.035, shade(WOOD.grey, 0.8 + 0.25 * hash1(k * 3.1)));
+        for (const u of [-hw + 0.3, 0, hw - 0.3]) tbox(m, u, 0.82, 0.05, 0.08, 1.3, 0.06, WOOD.grey);
         beam(m, [-hw + 0.3, 0.25, 0.09], [hw - 0.3, 1.4, 0.09], 0.05, 0.08, shade(WOOD.grey, 0.85), 0);
         m.cyl(hw - 0.22, 0.95, 1.05, 0.05, 0.14, 0.14, 6, IRON, 0.5);
       } else {
@@ -2497,8 +2489,8 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
   shed(d, 243.2, 8.6, Math.PI / 2, { w: 4.2, dep: 2.4, hf: 2.7, hb: 2.2, wall: shade(WOOD.grey, 0.95), front: 'open' });
   d.place(243.2, 8.6, Math.PI / 2, (m) => {
     // the waiting bench, a trunk and a carpet bag nobody came back for, the mail sack on its hook
-    m.box(0, 0.45, -1.7, 3.2, 0.06, 0.4, shade(PLANK, 0.9), 0);
-    for (const sx of [-1.4, 0, 1.4]) m.box(sx, 0.22, -1.7, 0.07, 0.44, 0.36, TIMBER, 0);
+    tbox(m, 0, 0.45, -1.7, 3.2, 0.06, 0.4, shade(PLANK, 0.9));
+    for (const sx of [-1.4, 0, 1.4]) tbox(m, sx, 0.22, -1.7, 0.07, 0.44, 0.36, TIMBER);
     m.box(-1.3, 0.3, -0.7, 0.9, 0.6, 0.55, 0x5a3a2a, 0.2);
     for (const sx of [-0.3, 0.3]) m.box(-1.3 + sx, 0.3, -0.7, 0.05, 0.62, 0.57, BRASS, 0.6);
     m.blob(-0.4, 0.2, -0.75, 0.3, 0.22, 0.2, 6, 2, 0x7a3a5a, 0);
@@ -2567,7 +2559,7 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
   d.place(7.4, 244.6, 0, (m) => {
     // the keeper's stool, his tin cash box on a shelf under the hatch, a tally of crosses chalked on the wall
     m.cyl(1.6, 0, 0.46, 0.5, 0.16, 0.14, 7, shade(PLANK, 0.85), 0);
-    m.box(-0.75, 1.1, 0.14, 0.5, 0.04, 0.26, shade(PLANK, 0.9), 0);
+    tbox(m, -0.75, 1.1, 0.14, 0.5, 0.04, 0.26, shade(PLANK, 0.9));
     m.box(-0.75, 1.2, 0.16, 0.3, 0.16, 0.2, 0x7f8388, 0.6);
     for (let k = 0; k < 7; k++) m.box(0.62 + (k % 4) * 0.09, 1.7 - Math.floor(k / 4) * 0.2, 0.012, 0.012, 0.14, 0.004, 0xd8ccb4, 0);
     m.cyl(0.9, 2.3, 3.2, -1.4, 0.07, 0.07, 6, IRON, 0.4);
@@ -2590,11 +2582,11 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
       // the signal: three poles lashed over a cairn, a quartered target at the truck
       for (let k = 0; k < 3; k++) {
         const a = k * 2.094 + 0.4;
-        m.rod([Math.cos(a) * 2.3, -0.3, Math.sin(a) * 2.3], [Math.cos(a) * 0.08, 7.4, Math.sin(a) * 0.08], 0.11, 0.06, 5, shade(TIMBER, 0.85 + 0.1 * k), 0);
+        trod(m, [Math.cos(a) * 2.3, -0.3, Math.sin(a) * 2.3], [Math.cos(a) * 0.08, 7.4, Math.sin(a) * 0.08], 0.11, 0.06, shade(TIMBER, 0.85 + 0.1 * k));
         m.blob(Math.cos(a) * 2.3, 0.1, Math.sin(a) * 2.3 + 0.2, 0.3, 0.22, 0.26, 5, 2, STONE_DK, 0);
       }
       m.cyl(0, 6.9, 7.2, 0, 0.16, 0.16, 6, shade(ROPE, 0.8), 0);
-      m.rod([0, 7.2, 0], [0, 9.2, 0], 0.045, 0.03, 4, TIMBER, 0);
+      trod(m, [0, 7.2, 0], [0, 9.2, 0], 0.045, 0.03, TIMBER);
       for (const [qx, qy, c] of [
         [-0.3, 8.9, 0xd8ccb4],
         [0.3, 8.9, 0xa83a2a],
@@ -2626,7 +2618,7 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
         0,
         true,
       );
-      for (const px of [2.0, 4.8]) m.rod([px, 0, -0.75], [px, 1.95, -0.75], 0.035, 0.035, 4, TIMBER_LT, 0);
+      for (const px of [2.0, 4.8]) trod(m, [px, 0, -0.75], [px, 1.95, -0.75], 0.035, 0.035, TIMBER_LT);
       m.rod([2.0, 1.9, -0.8], [4.8, 1.9, -0.6], 0.03, 0.03, 4, TIMBER_LT, 0);
       crate(m, 3.0, 0.2, 0, 0.6, 0.2);
       m.box(4.0, 0.06, 0.4, 0.75, 0.12, 1.8, 0x4f6478, 0);
@@ -2649,7 +2641,7 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
       const x = xs[i]!;
       const z = 499.3 + (hash1(i * 3.3) - 0.5) * 0.3;
       const y = g.heightAt(x, z);
-      m.rod([x, y - 0.3, z], [x + 0.03, y + 1.15, z], 0.035, 0.03, 4, WOOD.grey, 0);
+      trod(m, [x, y - 0.3, z], [x + 0.03, y + 1.15, z], 0.035, 0.03, WOOD.grey);
       pennant(m, x, y + 1.12, z, i * 4.1, 0.6);
       const nx = xs[i + 1];
       if (nx) line(m, sagPts([x, y + 1.0, z], [nx, g.heightAt(nx, 499.3) + 1.0, 499.3 + (hash1((i + 1) * 3.3) - 0.5) * 0.3], 0.12, 4), 0.014, ROPE, 3);
@@ -2659,7 +2651,7 @@ function trailHeads(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: SX - 1, z: SZ, r: 5.5 });
   // the far station: a target on the lip of the wall, for the transit to sight on
   d.place(247.2, 492, -2.2, (m) => {
-    m.rod([0, -0.4, 0], [0, 6.2, 0], 0.09, 0.05, 5, TIMBER, 0);
+    trod(m, [0, -0.4, 0], [0, 6.2, 0], 0.09, 0.05, TIMBER);
     for (const [qx, qy, c] of [
       [-0.45, 5.9, 0xd8ccb4],
       [0.45, 5.9, 0xa83a2a],
