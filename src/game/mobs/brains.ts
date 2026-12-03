@@ -1077,7 +1077,7 @@ const bessFight: Fight = (m) => {
       { a: swing('heavy', 1.0 * e, 0.8, r + 0.2, 120, 1.6, { knockback: 5 }), w: 2, max: r + 0.4 },
       { a: swing('slash', Math.max(0.45, 0.6 * e), 0.5, r, 90, 1.0), w: 2, max: r + 0.2 },
       { a: { kind: 'aoe', anim: 'slam', windup: 1.2 * e, recover: 1.0, radius: 3.8, mult: 1.8, at: 'self', knockback: 7, armored: true }, w: ph >= 2 ? 2 : 1, max: 3.6 },
-      { a: { kind: 'spit', windup: Math.max(0.6, 0.8 * e), recover: 0.7, speed: 10, radius: 1.1, mult: 1.1, count: ph >= 2 ? 5 : 3, fan: 40, arc: true }, w: 3, min: 4, max: 16 },
+      { a: { kind: 'spit', windup: Math.max(0.6, 0.8 * e), recover: 0.7, speed: 10, radius: 1.1, mult: 0.8, count: ph >= 2 ? 4 : 3, fan: 40, arc: true }, w: 3, min: 4, max: 16 },
     ]);
     if (a && fire(m, a, ph >= 3 ? 0.7 : 1)) return;
   }

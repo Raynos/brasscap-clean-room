@@ -239,10 +239,13 @@ const ELITES: EnemyDef[] = [
 const BOSSES: EnemyDef[] = [
   boss('boss_deacon', 'The Deacon', 'humanoid', '7-9', {
     // he lets you come up the aisle: the fight starts in the nave, not at the top of the stair
-    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 20, dmgMult: 1.15, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9, sight: 15,
+    // (a moving drifter of his level, guns out, outlasts him on bitters: he was a wall at x1.15)
+    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 18, dmgMult: 0.85, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9, sight: 15,
   }),
   boss('boss_bess', 'Boiler Bess Maddox', 'humanoid', '10-12', {
-    title: 'Wanted', weapon: 'maul', scale: 1.3, hpMult: 34, dmgMult: 1.45, range: 3, attackEvery: 1.8, speed: 4.5, xpMult: 10,
+    // fought on a deck three metres wide that a drifter cannot back away down: she hits as a
+    // big hand, not a boss, and less often, so a moving drifter outlasts her on bitters
+    title: 'Wanted', weapon: 'maul', scale: 1.3, hpMult: 25, dmgMult: 0.8, range: 3, attackEvery: 2.2, speed: 4.5, xpMult: 10,
   }),
   boss('boss_ma_hobb', 'Black-Powder Ma Hobb', 'humanoid', '10-12', {
     // she does not get out of her chair for anyone who is not on her wharf
