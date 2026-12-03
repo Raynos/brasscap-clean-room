@@ -387,6 +387,59 @@ Not done from round 5: clouds with more volume, dressing on bare
 ground, richer windows and roofs, a brighter brightest point, and
 shadows for figures among the Hollow's lanterns.
 
+### After the critic's round 6 (mean 6.0 of 10)
+
+The sixth blind round is in `docs/look/critic/r6/`: 6.0, with 15
+things broken and two frames under 5 (Mother Lode and the pump house,
+4.5 each). What it named, what the cause was, and what was done:
+
+| Seen | Cause | Fix |
+|---|---|---|
+| Sunlit boulders in shade | Scatter rock kept bed colour | Fallen-rock tone |
+| Hero floats on the ground | No contact shade | A soft disc per body |
+| Pale blocks glow | Pale colour took full ambient | Pale drawn in |
+| Timber a flat ochre | Timber too light | A quarter darker, redder |
+| Cave walls crushed | Mine rock half as light as rock | Walls twice as light |
+| Mother Lode has no dark | Two big cold lamps flood it | Lamps at 0.4 |
+| Mother Lode white quads | Glints too large | Smaller and hotter |
+| Wall shade magenta, dark | Bounce fill weak on walls | Fill split in two |
+| Sunlit ground too bright | Eye fixed at 1 outdoors | It stops down by day |
+| Cream beds lilac in shade | Pale beds took the cool tone | Warm tone for pale rock |
+| Far cliffs one flat tone | Haze reached the full | Capped at 0.86 |
+| Storm is one tone | Dust near as thick as far | Thinner near, lit side |
+| Mission adobe pale cream | Stone and plaster tan | The painting's orange |
+| Sky flat, clouds wisps | One torn deck overhead | Three ranks of cumulus |
+| Far mesas cut-outs | One tone a rank | Faces and two beds |
+| Windows flat yellow | Glass three times over white | Deep orange, dark bars |
+| Pump rod glows | Raw pine and rust by lamps | Oiled timber, dark iron |
+
+Measured after, frame against painting: mission wall 197,91,30
+against 204,92,43; widow's needle pale band 185,111,80 (was
+189,125,100); main street mesa 174,89,59 against 158,80,67; camp
+palisade 128,67,56 against 115,58,45; storm frame sd 0.081 against
+0.105 (was 0.073).
+
+How the wrong guesses went: the contact shade was invisible because
+`positionLocal` on an instanced mesh already holds the instance's
+matrix, so its falloff was zero everywhere (`positionGeometry` is the
+raw shape). The west portal's boulders were tried as glow and as lamp
+light before `k=amb:0` showed it was ambient on a pale colour. The
+Mother Lode's pastel look was tried as missing sheen before `lamps=0`
+showed two lamps did it. The clouds took five tries: level bars were
+streaks, a height line over a base was a mountain range whatever the
+noise, plain circles were soap bubbles; what reads is a heap of round
+lobes on a level base with noise on the outline and no outline drawn.
+
+Left as it is: the signal post at the west portal is truly in the sun
+(the rock that would shade it lies outside the zone's shadow map).
+Perdition's band behind the gallows is the sky at the horizon toward
+the sun and the far plain under it, both gold; the cumulus now breaks
+the sky above it.
+
+Not done from round 6: grain and gaps on timber and adobe, more
+uneven ground dressing on the far plain, the hero's back, a richer
+phone grade.
+
 ## The manual's 92 techniques, on this room
 
 State on 2026-12-02. Done: built and checked. Part: some of it is in.
