@@ -284,6 +284,52 @@ no-rock fault above, recorded inside its 21 minutes; a fresh phone
 run is clean. A blow's flash is now an amber rim, so the pale coat
 keeps its shape.
 
+### After the critic's round 4 (mean 4.9 of 10)
+
+The fourth blind round is in `docs/look/critic/r4/`. A fresh, stricter
+eye: 4.9, with 14 things broken and seven frames under 5. It measured
+colour against the paintings, so most of this pass is measured too.
+
+| Named | Cause found | Change |
+|---|---|---|
+| Triangle faults on banks | Sand or rock by the facet | Rounded normals |
+| Rock too red, waxy | Pure orange albedo | Dusty terracotta |
+| Lilac pale beds | Beds dusted with the red | Beds keep cream |
+| Violet cliff shade | Cool, weak canyon fill | Warm, stronger |
+| Flat rose cloud | Lit by one step | Lit by thickness |
+| Storm hides the butte | Dust 0.026 a metre | 0.011 |
+| Card ground, orange | Hot sand, few stones | Cooler, stones, pocks |
+| Lime plants | Greens under gold sun | Sage and olive |
+| Sheet-blue crystals | Blue lights, gloss | Paler, duller |
+| Dark cave floors | Floor albedo too low | Lifted a third |
+| White-hot pump rods | Gloss took the lamp | Dull steel |
+| Bright laundry | Clean canvas by a lamp | Dingy |
+| Red slab under well | Ring stood on bare rock | Footing course |
+| Jail door a slab | One plate, bare back | Plates, straps |
+| Hint over the boots | Centred over the hotbar | Left of the hero |
+| Toast across the hat | Feed at mid-screen | Raised |
+
+Measured after, frame against painting (R,G,B): the Main Street mesa
+181,89,63 against 158,80,67 (it was 203,81,47); the street 208,117,79
+against 202,122,83; the Lazy K yard 204,109,70 against 195,108,71; the
+camp's ground 186,95,81 against 177,95,73; four shaded walls within a
+tenth; the lode's crystals 70,68,145 against 66,55,101 (they were
+81,103,212).
+
+Rounded normals: each rock vertex carries, beside its facet, the
+normal of all the faces that meet there. Ground is told from wall by
+it and loose sand is lit by it, so a bank grades from sand to rock.
+The facets still light the rock.
+
+Not found: a pale disc 13 px across on a butte in the view from above.
+It is a round sunlit patch in a cast shadow at (93, 286, 43), 160 m
+from the town. It is not a lamp, a prop or a vertex value, and a
+larger shadow bias does not move it. Left for now.
+
+Left from round 4, on purpose: the Lazy K yard has no long shadows
+(it lies in the mesa's shade at this hour); the church at Perdition
+is pale against a pale bed of the cliff behind it.
+
 ## The manual's 92 techniques, on this room
 
 State on 2026-12-02. Done: built and checked. Part: some of it is in.

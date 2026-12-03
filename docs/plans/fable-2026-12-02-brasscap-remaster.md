@@ -104,7 +104,7 @@ The eight steps of its loop:
 | 3 References | Done: codex targets, style A |
 | 4 Cameras | Done: 19 golden lenses |
 | 5 Stage 0, then groups | Base is the default; groups under way |
-| 6 Blind critic | Rounds 1 to 3: 4.0, 4.64, 5.7; 4 running |
+| 6 Blind critic | Rounds 1 to 4: 4.0, 4.64, 5.7, 4.9 |
 | 7 Phone fit | Trimmed to 1.02M triangles; fps to prove |
 | 8 Proof | Not started |
 
@@ -116,7 +116,7 @@ is in `docs/LOOK.md`: 12 done, 42 part, 11 not started, 3 running,
 |---|---|
 | A Direction | Done |
 | B Light | Shadows, ambient, lamps, fill in; balance open |
-| C Sky and weather | Sky, cloud, haze, shafts in; storm unchecked |
+| C Sky and weather | Sky, lit cloud, haze, shafts, storm in |
 | D Surfaces | Rock, ground, houses, timber, props in |
 | E Form, plants, water | Water, plants in; ledges open |
 | F Characters | People rebuilt; three asks open |
@@ -168,13 +168,13 @@ target, fix the worst item, shoot again.
 
 | Media set | Count | Targets | Critic |
 |---|---|---|---|
-| Golden frames | 19 | All painted | Round 3 done |
+| Golden frames | 19 | All painted | Round 4 done |
 | Phone play frames | 9 | All painted | Not judged |
 | Zone stills | 48 | 7 painted | Not judged |
 | HUD stills | 18 | 2 more painted | Not judged |
 | Combat stills | 31 | 6 painted | Not judged |
 | Feature stills | 20 | 3 painted | Not judged |
-| Clips | 16 | None | Not judged |
+| Clips | 16 | None | Play critic, round 1 |
 | Trailers | 4 | None | Not judged |
 
 To do:
@@ -208,11 +208,14 @@ To do:
    fixed.
 4. Critic rounds on the goldens: round 2 scored 4.64 and round 3
    5.7 (16 broken, two frames under 5). What each named and what was
-   done is in `docs/LOOK.md`. Round 4 is running; the loop ends at two
-   clean rounds in a row.
-5. Targets and a critic for HUD, combat and clips; then the HUD,
-   title and loading look, effects, and motion. A fresh six-minute
-   recording is being made for that critic.
+   done is in `docs/LOOK.md`. Round 4, a stricter eye, scored 4.9
+   (14 broken, seven frames under 5); its list is worked and round 5
+   is next. The loop ends at two clean rounds in a row.
+5. Targets and a critic for HUD, combat and clips: a blind critic
+   read two six-minute recordings of play
+   (`docs/look/critic/play1/`): 17 broken; combat readability, hit
+   effects and the camera under 5 on both devices. Three lanes are
+   fixing them (effects, HUD, camera). Then a second play round.
 6. Finish round 1: done.
 7. Delete the old renderer: done. Bake and remove the look dials:
    to do when the critic rounds end.
@@ -235,7 +238,10 @@ To do:
 | Lane | Model | Doing |
 |---|---|---|
 | Lead | Fable | Renderer, light, the target loop on the goldens |
-| Critic round 4 | Fable | Blind read of the goldens against targets |
+| Effects | Fable | XP line, tracer, arcs, hit effect, gun view, roll |
+| HUD | Fable | Panels, bubbles, banners, labels, posters |
+| Camera | Opus | Plants, walls, death and talk framing |
+| Budget | Opus | Far level for cells, guards' cost, the measure |
 
 Finished: plants (`docs/look/country/`), dungeons
 (`round-1/borrows.md`), people (`docs/look/people/`), critic round 1,
@@ -245,4 +251,5 @@ close-out (`docs/ROUND-1.md`), motion (`docs/look/motion/`: feet stay
 planted, sole slide at a walk down from 84% to 3% of body speed),
 critic rounds 2 and 3 (`docs/look/critic/`), phone fit, the old
 renderer's deletion, guards and house backs (`docs/look/guards/`),
-first-play logic (`docs/look/play/README.md`).
+first-play logic (`docs/look/play/README.md`), critic round 4, the
+play critic's first round (`docs/look/critic/play1/`).
