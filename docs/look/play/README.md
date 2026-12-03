@@ -30,8 +30,8 @@ sheriff).
 | 4 | The ride in ends inside the water tower's legs | Logic | Open |
 | 5 | A pole pushes the camera onto the ground (frame 15) | Logic | Open |
 | 6 | Townsfolk walk up and stand nose to nose, blocking | Logic | Open |
-| 7 | Toward the sun the sand and sky burn out to white | Look | Fixed, ce28629 |
-| 8 | Sprint dust is a pale blob at the foot of the frame | Look | Fixed, a2772ff |
+| 7 | Sand and sky burn out to white toward the sun | Look | Fixed, ce28629 |
+| 8 | Sprint dust is a pale blob underfoot | Look | Fixed, a2772ff |
 | 9 | Coat tails flare out like wings at a sprint | Motion | Open |
 | 10 | HUD text looked small on the sheet; fine at full size | Look | No bug |
 | 11 | A panel opens at the left, then jumps to the middle | Look | Open |
