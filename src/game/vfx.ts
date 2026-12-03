@@ -92,6 +92,8 @@ const _p4 = new THREE.Vector3();
 const _p5 = new THREE.Vector3();
 const _p6 = new THREE.Vector3();
 const _p7 = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _q1 = new THREE.Quaternion();
 
 type Rgb = [number, number, number];
 const sstep = (a: number, b: number, x: number) => {
@@ -194,6 +196,12 @@ const ARC_LIFE = 0.085;
  * The arc a blade cuts: a short fan of flat facets behind the edge, widest at
  * the blade and run out to a point where the swing was a moment ago. It is fed
  * while the blow travels and is gone within `ARC_LIFE` of the blow ending.
+ *
+ * The cuts are kept about the swinger (`anchor`), not in the world: a lunge or a
+ * roll carries the blade six metres in a third of a second, and an arc left in
+ * the world behind it was a gold crescent a metre long hanging where he had been.
+ * And a frame in which the blade turned far is filled in round the hand, so on a
+ * slow frame the arc is still an arc and not one flat plank from shoulder to hand.
  */
 export class Trail {
   readonly mesh: THREE.Mesh;
@@ -203,11 +211,12 @@ export class Trail {
   private age: Float32Array;
   private n: number;
   private count = 0;
+  private at = new THREE.Vector3();
   on = false;
   constructor(
     scene: THREE.Scene,
     private color: Rgb = [1.35, 1.1, 0.7],
-    n = 8,
+    n = 16,
   ) {
     this.n = n;
     this.base = new Float32Array(n * 3);
@@ -217,18 +226,53 @@ export class Trail {
     this.mesh = this.facets.mesh;
   }
 
-  /** Feed the two ends of the edge each frame while `on`; `eye` is the camera, which the arc thins out toward. */
-  update(dt: number, base: THREE.Vector3, tip: THREE.Vector3, eye?: THREE.Vector3): void {
+  private push(base: THREE.Vector3, tip: THREE.Vector3, age: number): void {
+    const n = this.n;
+    this.base.copyWithin(3, 0, (n - 1) * 3);
+    this.tip.copyWithin(3, 0, (n - 1) * 3);
+    this.age.copyWithin(1, 0, n - 1);
+    base.toArray(this.base, 0);
+    tip.toArray(this.tip, 0);
+    this.age[0] = age;
+    this.count = Math.min(n, this.count + 1);
+  }
+
+  /**
+   * Feed the two ends of the edge each frame while `on`; `eye` is the camera, which the arc thins
+   * out toward; `anchor` is where the swinger stands, which the arc is carried with.
+   */
+  update(dt: number, base: THREE.Vector3, tip: THREE.Vector3, eye?: THREE.Vector3, anchor?: THREE.Vector3): void {
     const n = this.n;
     for (let i = 0; i < n; i++) this.age[i] = this.age[i]! + dt;
+    // (left out, the arc stays about where he last was)
+    if (anchor) this.at.copy(anchor);
+    _p7.copy(this.at);
     if (this.on) {
-      this.base.copyWithin(3, 0, (n - 1) * 3);
-      this.tip.copyWithin(3, 0, (n - 1) * 3);
-      this.age.copyWithin(1, 0, n - 1);
-      base.toArray(this.base, 0);
-      tip.toArray(this.tip, 0);
-      this.age[0] = 0;
-      this.count = Math.min(n, this.count + 1);
+      _p4.copy(base).sub(_p7);
+      _p5.copy(tip).sub(_p7);
+      const was = this.age[0]!;
+      if (this.count > 0 && was < ARC_LIFE) {
+        // the blade as it was a frame ago, and the turn from there to here
+        _p0.fromArray(this.base, 0);
+        _p1.fromArray(this.tip, 0);
+        const steps = Math.min(4, Math.ceil(Math.max(_p1.distanceTo(_p5), _p0.distanceTo(_p4)) / 0.2));
+        if (steps > 1) {
+          _p2.subVectors(_p1, _p0);
+          _p3.subVectors(_p5, _p4);
+          const l0 = _p2.length();
+          const l1 = _p3.length();
+          if (l0 > 1e-4 && l1 > 1e-4) {
+            _q1.setFromUnitVectors(_p2.divideScalar(l0), _p3.divideScalar(l1));
+            for (let j = 1; j < steps; j++) {
+              const f = j / steps;
+              _a.lerpVectors(_p0, _p4, f);
+              _b.copy(_p2).applyQuaternion(_q.identity().slerp(_q1, f)).multiplyScalar(l0 + (l1 - l0) * f).add(_a);
+              this.push(_a, _b, was * (1 - f));
+            }
+          }
+        }
+      }
+      this.push(_p4, _p5, 0);
     }
     const f = this.facets;
     f.begin();
@@ -238,10 +282,10 @@ export class Trail {
       const k0 = 1 - this.age[i]! / ARC_LIFE;
       const k1 = 1 - this.age[i + 1]! / ARC_LIFE;
       // the outer edge is the blade's tip; the inner edge closes on it as the cut ages, so the fan ends in a point
-      _p0.fromArray(this.tip, i * 3);
-      _p1.fromArray(this.tip, i * 3 + 3);
-      _p2.fromArray(this.base, i * 3).lerp(_p0, 1 - 0.62 * k0);
-      _p3.fromArray(this.base, i * 3 + 3).lerp(_p1, 1 - 0.62 * Math.max(0, k1));
+      _p0.fromArray(this.tip, i * 3).add(_p7);
+      _p1.fromArray(this.tip, i * 3 + 3).add(_p7);
+      _p2.fromArray(this.base, i * 3).add(_p7).lerp(_p0, 1 - 0.62 * k0);
+      _p3.fromArray(this.base, i * 3 + 3).add(_p7).lerp(_p1, 1 - 0.62 * Math.max(0, k1));
       // It thins out toward the lens: after a lunge the arc's tail lies where the drifter stood, which
       // is where the camera now is, and a blade-wide facet a hand from the lens bars the frame.
       const near = eye ? sstep(0.8, 2.6, _a.addVectors(_p0, _p1).multiplyScalar(0.5).distanceTo(eye)) : 1;

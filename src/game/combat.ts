@@ -461,7 +461,7 @@ export class Combat implements System {
       const mw = this.held.mesh.matrixWorld;
       const u = this.swingT / this.swingDur;
       this.trail.on = (this.swinging && u > 0.22 && u < 0.72) || !!this.multi || (!!this.dash && this.dash.t > 0.05);
-      this.trail.update(dt, _a.copy(this.held.base).applyMatrix4(mw), _b.copy(this.held.tip).applyMatrix4(mw), g.gfx.camera.position);
+      this.trail.update(dt, _a.copy(this.held.base).applyMatrix4(mw), _b.copy(this.held.tip).applyMatrix4(mw), g.gfx.camera.position, pl.pos);
     } else {
       this.trail.on = false;
       this.trail.update(dt, _a, _a);
