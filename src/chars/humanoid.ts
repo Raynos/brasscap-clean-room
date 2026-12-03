@@ -284,7 +284,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   else if (coat === 'dress') dress(m, body, look, look.coatCol ?? shirt, look.coatTrim ?? shade(look.coatCol ?? shirt, 0.75));
 
   // ---------------------------------------------------------------- tin plate
-  if (tin >= 1 && coat !== 'poncho') cuirass(m, body, tinCol, tinRng);
+  if (tin >= 1 && coat !== 'poncho') cuirass(m, body, tinCol, tinRng, duster ? 0.02 : coat === 'cavalry' ? 0.016 : coat === 'vest' ? 0.012 : 0);
 
   // ---------------------------------------------------------------- kit
   if (guns) gunbelt(m, body, look, guns, duster ? 0.03 : coat === 'cavalry' ? 0.03 : coat === 'vest' ? 0.004 : 0);

@@ -28,9 +28,10 @@ function rivets(m: MeshBuilder, pts: V3[], n: V3 | ((p: V3) => V3), col: Col, sk
  * Breast and back: two plates hung from shoulder straps and buckled at the
  * sides, a keel down the front, and the hand painted on it.
  */
-export function cuirass(m: MeshBuilder, body: Body, col: Col, rng: Rng): void {
+export function cuirass(m: MeshBuilder, body: Body, col: Col, rng: Rng, over = 0): void {
   const tone = beaten(col, rng);
-  const g = 0.019;
+  // `over` is the thickness of the coat it is strapped on top of
+  const g = 0.019 + over;
   for (const face of [1, -1]) {
     const rowsY = face > 0 ? [1.5, 1.44, 1.34, 1.2, 1.085] : [1.505, 1.42, 1.3, 1.14];
     const cols = body.lean ? 5 : 7;
@@ -168,7 +169,7 @@ export function greave(m: MeshBuilder, body: Body, side: number, col: Col, rng: 
     }
     return row;
   });
-  sheet(m, rows.map((r) => r.slice().reverse()), { thick: 0.008, rim: { left: true, right: true, top: true, bottom: true }, rimCol: mul(col, 0.95), axis: (p) => [x, p[1], -0.004] });
+  sheet(m, rows, { thick: 0.008, rim: { left: true, right: true, top: true, bottom: true }, rimCol: mul(col, 0.95), axis: (p) => [x, p[1], -0.004] });
   for (const y of body.lean ? [0.34] : [0.42, 0.26]) slab(m, [x, y, -0.062 * b], 0.1 * b, 0.018, 0.012, LEATHER, 0.05, shin);
 }
 
