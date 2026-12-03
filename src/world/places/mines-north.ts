@@ -8,7 +8,7 @@ import type { Dresser } from '../dress';
 import { chamber, galleryPath } from '../mines';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, crate, lanternBody } from '../props/town';
-import { bowlY, emit, flat, reach, roofY, rubble, sagLine, shaftStation, toolRack, tube } from './mines-south';
+import { bowlY, emit, flat, inAir, reach, roofY, rubble, sagLine, shaftStation, toolRack, tube } from './mines-south';
 import { chamberLamps, hang, oreCart } from './workings';
 
 type V3 = [number, number, number];
@@ -18,6 +18,8 @@ const TIM_D: Col = 0x46321f;
 const PLANK: Col = 0x8a6a48;
 const IRON: Col = 0x2f2c2a;
 const RUST: Col = 0x6a3d2a;
+/** The pump house's mains: cast iron in red lead, gone dark. */
+const RED_LEAD: Col = 0x6a1f1c;
 const TIN: Col = 0x7f8388;
 const CANVAS: Col = 0xcfc3a4;
 const ROCK: Col = 0x8a7462;
@@ -30,6 +32,13 @@ const GLOW: Col = [3.4, 2.0, 0.75];
 const GLOW_DIM: Col = [1.7, 0.95, 0.36];
 const EMBER: Col = [5.5, 1.7, 0.4];
 const FILL = 0xffc890;
+/**
+ * Lantern glass, amber and red: the middle of it burns pale, with some blue in its light, and the
+ * panes above and below it stay amber. (At 6.5, 3.4, 1.0 there was no blue in it at all: every pane
+ * burned out to one saturated yellow, and a string of lanterns was a string of yellow blots.)
+ */
+const GLASS: Col = [3.15, 2.45, 1.9];
+const GLASS_R: Col = [4.2, 1.25, 0.95];
 const CLOTH: Col[] = [0x9a3a2c, 0x4f6478, 0xd8ccb4, 0xb8893a, 0x4f6b54, 0x6e5a7a, 0xc9bfa6, 0x7a4a3a];
 const WALLS: Col[] = [WOOD.grey, WOOD.raw, WOOD.tan, 0x7a5a44, 0x6f6a5c, WOOD.red, 0x8a7a5e];
 const DOORS: Col[] = [0x4f6b54, 0x4f6478, 0x8c3a2a, 0xb8893a, 0x3d5a5e, 0x6a4a34];
@@ -44,6 +53,12 @@ function stage(d: Dresser, x: number, z: number, y: number, fn: (m: MeshBuilder)
   m.translate(-x, 0, -z);
   fn(m);
   m.pop();
+}
+
+/** A lit lantern hung at a point of the frame, with its light: the workings' `hang`, with glass that keeps its colour. */
+function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, radius = 15): void {
+  lanternBody(m, x, y - 0.06, z, true, 0.11, 1, GLASS);
+  d.lamps.push({ pos: m.xf(x, y - 0.06, z), color: 0xffa550, radius, flicker: 0.14 });
 }
 
 /** Drop an instance of a kind at a point of the frame `m` is in. */
@@ -138,7 +153,7 @@ function swag(d: Dresser, a: V3, b: V3, sag: number, step = 1.5, seed = 1, red =
     const t = i / n;
     const p: V3 = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t - sag * 4 * t * (1 - t), a[2] + (b[2] - a[2]) * t];
     m.rod(prev, p, 0.018, 0.018, 3, 0x2a221c, 0);
-    if (i < n) d.put(R(seed * 5.1 + i * 3.3) < red ? 'mn_bulb_r' : 'mn_bulb', p[0], p[1], p[2], R(i + seed) * 6, 0.9 + 0.45 * R(seed * 2.7 + i * 1.3));
+    if (i < n) d.put(R(seed * 5.1 + i * 3.3) < red ? 'mn_bulb_r' : 'mn_bulb', p[0], p[1], p[2], R(i + seed) * 6, 1.05 + 0.5 * R(seed * 2.7 + i * 1.3));
     prev = p;
   }
   m.pop();
@@ -211,8 +226,8 @@ function kinds(d: Dresser): void {
   const bulb = (glass: Col) => (m: MeshBuilder) => {
     lanternBody(m, 0, -0.36, 0, true, 0.02, 1, glass);
   };
-  d.kind('mn_bulb', bulb(FLAME), 'none', false, 190);
-  d.kind('mn_bulb_r', bulb([6.2, 1.2, 0.5]), 'none', false, 190);
+  d.kind('mn_bulb', bulb(GLASS), 'none', false, 190);
+  d.kind('mn_bulb_r', bulb(GLASS_R), 'none', false, 190);
   // a clutch of candle stubs in their own spilt wax
   d.kind(
     'mn_candles',
@@ -445,7 +460,7 @@ function companyStore(d: Dresser, m: MeshBuilder, W: number, h: number, seed: nu
   m.pop();
   m.box(1.1, 1.14, -0.35, 0.3, 0.16, 0.2, 0x4a4e52, 0.5);
   m.cyl(1.8, 1.07, 1.37, -0.3, 0.1, 0.1, 7, 0x9a5a4a, 0.7);
-  lanternBody(m, 2.4, 1.28, -0.4, true, 0);
+  lanternBody(m, 2.4, 1.28, -0.4, true, 0, 1, GLASS);
   // hung from the joists: lanterns, a coil of fuse, a side of bacon
   for (const x of [-1.9, 0.4, 2.2]) put(d, m, 'mn_bulb', x, h - 0.02, -0.75, 1.05);
   m.cyl(-0.8, h - 0.5, h - 0.42, -1.2, 0.2, 0.2, 7, 0x2a221c, 0);
@@ -747,7 +762,7 @@ function cookhouse(d: Dresser, FY: number): void {
       sack(m, -2.9, 0.06, -3.2, 0.3);
       sack(m, -2.85, 0.4, -3.15, 1.4, 0xcfc3a4);
       sack(m, -0.2, 0.06, -3.3, 2.0);
-      hang(d, m, 1.0, 2.5, -1.2, 15);
+      lantern(d, m, 1.0, 2.5, -1.2, 15);
       put(d, m, 'mn_bulb', -2.35, 2.72, 0.3, 1.1);
       put(d, m, 'mn_candles', 3.2, 1.09, 0.2, 0.8);
 
@@ -815,7 +830,7 @@ function messTable(d: Dresser, m: MeshBuilder, len: number, seed: number): void 
   }
   m.cyl(0.4, 0.81, 1.05, 0, 0.2, 0.17, 8, 0x333336, 0.5);
   m.blob(-0.9, 0.88, 0.02, 0.2, 0.08, 0.12, 6, 3, 0xb8894a, 0);
-  lanternBody(m, -0.3, 1.03, 0, true, 0);
+  lanternBody(m, -0.3, 1.03, 0, true, 0, 1, GLASS);
   put(d, m, 'mn_candle', len / 2 - 0.9, 0.81, 0.05, 1);
 }
 
@@ -904,7 +919,7 @@ function oreDock(d: Dresser, FY: number): void {
       m.box(1.9, 2.0, TZ + 0.2, 0.08, 0.3, 0.08, 0x8c2a22, 0);
       // a tin hat over it
       m.taper(0, 7.35, TZ, 3.7, 0.7, 3.7, 0.2, 1.0, shade(TIN, 0.75), 0.35);
-      hang(d, m, -1.9, 3.3, TZ - 1.45, 19);
+      lantern(d, m, -1.9, 3.3, TZ - 1.45, 19);
       tbox(m, -1.62, 3.55, TZ - 1.45, 0.6, 0.07, 0.07, TIM_D);
 
       // ---- the high trestle from the upper drift, where the muck comes in
@@ -1179,6 +1194,10 @@ function candleLedges(d: Dresser, FY: number, cx: number, cz: number, sites: [nu
   });
 }
 
+/** How strong a string of lanterns' pool on the ground is. */
+const POOL = 1.3;
+const WALL_GLOW = 1.0;
+
 function buildHollow(d: Dresser): void {
   const c = chamber('hollow');
   const FY = c.floorY;
@@ -1277,19 +1296,95 @@ function buildHollow(d: Dresser): void {
     [[134.6, FY + 4.3, 70.2], 2.0],
   ];
   anchors.forEach(([p, sag], i) => swag(d, MAST, p, sag, 1.45, i + 1));
+  // Each string throws a pool of warm light on the ground under its belly. (The lanterns were glass
+  // that glowed and lit nothing: the camp's floor lay a third darker than its painting.)
+  anchors.forEach(([p, sag], i) => {
+    const t = 0.42 + 0.16 * R(i * 7.3);
+    const x = MAST[0] + (p[0] - MAST[0]) * t;
+    const z = MAST[2] + (p[2] - MAST[2]) * t;
+    const y = MAST[1] + (p[1] - MAST[1]) * t - sag * 4 * t * (1 - t) - 0.9;
+    d.lamps.push({ pos: new THREE.Vector3(x, Math.max(y, FY + 3.2), z), color: 0xffb8a0, radius: 18, flicker: 0.05, intensity: POOL });
+  });
   swag(d, [126.5, FY + 10.7, 66.5], [134.6, FY + 4.3, 70.2], 1.2, 1.5, 21);
   swag(d, [160.6, FY + 6.5, 50.5], [162.5, FY + 6.0, 62.0], 1.5, 1.5, 23);
+
+  // ---- the camp's ground is used ground: the ruts of the ore carts from the hopper round to the
+  // way out, the earth they threw up beside them, and stones kicked clear of the walk. (Bare, the
+  // floor in front of the camp was one even field of sand with half its painting's detail.)
+  stage(d, 148, 64, FY, (m) => {
+    const walk = (x: number, z: number): number => {
+      // how far a point is from the line of the board walk
+      const ax = 157, az = 64.2, bx = 145.5, bz = 58.2;
+      const t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / ((bx - ax) ** 2 + (bz - az) ** 2)));
+      return Math.hypot(x - ax - (bx - ax) * t, z - az - (bz - az) * t);
+    };
+    const ruts: [number, number][][] = [
+      [[137.5, 71.6], [141.5, 69.4], [145.8, 67.3], [150.2, 66.1], [154.6, 66.0], [158.6, 67.2]],
+      [[140.2, 62.2], [143.6, 63.6], [146.8, 65.6], [149.4, 68.4], [151.0, 71.6]],
+    ];
+    ruts.forEach((knots, li) => {
+      // the line drawn fine through its knots: laid knot to knot it was a bent rail on the ground
+      const line: [number, number][] = [];
+      for (let k = 0; k < knots.length - 1; k++) {
+        const p0 = knots[Math.max(0, k - 1)]!;
+        const p1 = knots[k]!;
+        const p2 = knots[k + 1]!;
+        const p3 = knots[Math.min(knots.length - 1, k + 2)]!;
+        for (let u = 0; u < 1; u += 0.125) {
+          const u2 = u * u;
+          const u3 = u2 * u;
+          const cr = (a: number, b: number, c: number, e: number) => 0.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - e) * u2 + (3 * b - a - 3 * c + e) * u3);
+          line.push([cr(p0[0], p1[0], p2[0], p3[0]), cr(p0[1], p1[1], p2[1], p3[1])]);
+        }
+      }
+      line.push(knots[knots.length - 1]!);
+      for (const side of [-1, 1]) {
+        let prev: V3 | null = null;
+        for (let i = 0; i < line.length; i++) {
+          const a = line[Math.max(0, i - 1)]!;
+          const b = line[Math.min(line.length - 1, i + 1)]!;
+          const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+          const nx = -(b[1] - a[1]) / l;
+          const nz = (b[0] - a[0]) / l;
+          const cur: V3 = [line[i]![0] + nx * 0.55 * side, 0.014, line[i]![1] + nz * 0.55 * side];
+          // (a rut comes and goes: deep where the ground was soft, nothing where it was hard)
+          const deep = R(li * 13 + Math.floor(i / 3) * 3.1 + side);
+          if (prev && deep > 0.22) {
+            const w = 0.045 + 0.05 * deep;
+            flat(m, prev, cur, w, w, shade(0x33241f, 0.8 + 0.4 * R(i * 5.3 + li)));
+            if (R(li * 17 + i * 2.7 + side * 3) > 0.62) {
+              const o = 0.13 * side;
+              flat(m, [prev[0] + nx * o, 0.018, prev[2] + nz * o], [cur[0] + nx * o, 0.018, cur[2] + nz * o], 0.03, 0.02, 0x6e5852);
+            }
+          }
+          prev = cur;
+        }
+      }
+    });
+    for (let i = 0; i < 150; i++) {
+      const x = 138.5 + 18.5 * R(i * 3.7 + 1);
+      const z = 59.5 + 12.5 * R(i * 5.9 + 2);
+      if (walk(x, z) < 1.25) continue;
+      const r = 0.05 + 0.13 * R(i * 7.1 + 3) ** 2;
+      const tone = R(i * 2.3 + 4);
+      m.blob(x, r * 0.3, z, r * (0.8 + 0.5 * R(i + 5)), r * 0.55, r, 5, 2, shade(ROCK, tone < 0.5 ? 0.4 + 0.5 * tone : 1.0 + 0.7 * (tone - 0.5)), 0);
+    }
+  });
 
   // ---- candle stubs on every ledge
   candleLedges(d, FY, c.c[0], c.c[2], HOLLOW_LEDGES, 5, 0.12);
 
   // ---- light: two soft fills hung high (the glow of the whole camp), the rest is local
   d.lamps.push({ pos: new THREE.Vector3(133, FY + 12.5, 56), color: FILL, radius: 46, flicker: 0.03 });
-  d.lamps.push({ pos: new THREE.Vector3(151, FY + 11, 54), color: 0xffb878, radius: 40, flicker: 0.03 });
+  d.lamps.push({ pos: new THREE.Vector3(151, FY + 11, 54), color: 0xffc0a0, radius: 40, flicker: 0.03 });
+  // (and the camp's glow stands on the cave wall behind the strings: the lanterns hung against black)
+  for (const [x, y, z] of [[116, 11, 45], [115, 13, 60], [128, 15, 40]] as V3[]) {
+    d.lamps.push({ pos: inAir(c, new THREE.Vector3(x, FY + y, z), 3), color: 0xf090a8, radius: 23, flicker: 0.03, intensity: WALL_GLOW });
+  }
   stage(d, 126, 57, FY, (m) => {
-    hang(d, m, 127.3, 2.65, 51.5, 15); // over the store counter
+    lantern(d, m, 127.3, 2.65, 51.5, 15); // over the store counter
     tbox(m, 127.0, 2.92, 51.5, 0.9, 0.06, 0.06, TIM_D);
-    hang(d, m, 126.9, 5.7, 61.0, 14); // on the first-floor walk
+    lantern(d, m, 126.9, 5.7, 61.0, 14); // on the first-floor walk
     tbox(m, 126.7, 5.97, 61.0, 0.6, 0.06, 0.06, TIM_D);
   });
 }
@@ -1314,21 +1409,21 @@ function brick(m: MeshBuilder, cx: number, y0: number, y1: number, cz: number, w
 }
 
 /** A flanged iron pipe through the given points. */
-function pipeRun(m: MeshBuilder, pts: V3[], r: number, col: Col, every = 2.6): void {
+function pipeRun(m: MeshBuilder, pts: V3[], r: number, col: Col, every = 2.6, gloss = 0.35): void {
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i]!;
     const b = pts[i + 1]!;
     const l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
     if (l < 0.01) continue;
     const at = (t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-    m.rod(a, b, r, r, 8, shade(col, 0.9 + 0.2 * R(i * 3.3 + a[0])), 0.35);
+    m.rod(a, b, r, r, 8, shade(col, 0.9 + 0.2 * R(i * 3.3 + a[0])), gloss);
     const n = Math.max(1, Math.round(l / every));
     for (let k = i > 0 ? 1 : 0; k <= n; k++) {
       const t = k / n;
       const u = Math.min(0.5, (r * 0.22) / l);
-      m.rod(at(Math.max(0, t - u)), at(Math.min(1, t + u)), r * 1.34, r * 1.34, 8, shade(col, 0.75), 0.35);
+      m.rod(at(Math.max(0, t - u)), at(Math.min(1, t + u)), r * 1.34, r * 1.34, 8, shade(col, 0.75), gloss);
     }
-    if (i > 0) m.blob(a[0], a[1], a[2], r * 1.14, r * 1.14, r * 1.14, 8, 4, col, 0.35);
+    if (i > 0) m.blob(a[0], a[1], a[2], r * 1.14, r * 1.14, r * 1.14, 8, 4, col, gloss);
   }
 }
 
@@ -1407,13 +1502,16 @@ function drainMain(d: Dresser, r: number): V3 {
     const o = run[0]!;
     const m = d.at(o[0], o[2], 0, o[1]);
     m.translate(-o[0], -o[1], -o[2]);
-    pipeRun(m, run, r, shade(RUST, 0.5), 3.6);
+    pipeRun(m, run, r, RED_LEAD, 3.6, 0.12);
     // a strap up to the roof at each joint
     for (const q of run.slice(1)) m.box(q[0], q[1] + r + 0.4, q[2], 0.05, 0.8, 0.05, IRON, 0.3);
     m.pop();
   }
   return pts[pts.length - 1]!;
 }
+
+const FILL_K = 0.6;
+const WASH_K = 1.7;
 
 function pumpHouse(d: Dresser): void {
   const c = chamber('pump_house');
@@ -1486,8 +1584,8 @@ function pumpHouse(d: Dresser): void {
     // the pump rod: a balk of pine strapped in iron, down into the pit
     const topY = BY + HL * Math.sin(TILT);
     // (oiled and smoke-dark: as raw pine, 0x9a7450, it stood beside the boiler lamps as a glowing orange bar)
-    m.box(PX, (topY - 0.6) / 2 - 0.2, BZ, 0.3, topY - 0.6 + 0.4, 0.3, 0x533828, 0);
-    for (let y = 1.4; y < topY - 1; y += 1.5) m.box(PX, y, BZ, 0.36, 0.16, 0.36, IRON, 0.4);
+    m.box(PX, (topY - 0.6) / 2 - 0.2, BZ, 0.3, topY - 0.6 + 0.4, 0.3, 0x4a1d18, 0);
+    for (let y = 1.1; y < topY - 0.8; y += 0.75) m.box(PX, y, BZ, 0.36, 0.14, 0.36, IRON, 0.2);
     m.box(PX, topY - 0.5, BZ, 0.2, 0.9, 0.5, IRON, 0.4);
     // guides for it on a timber frame over the pit
     for (const z of [BZ - 1.3, BZ + 1.3]) tbox(m, PX + 0.5, 1.9, z, 0.2, 3.8, 0.2, TIM);
@@ -1562,13 +1660,13 @@ function pumpHouse(d: Dresser): void {
       m.box(SX + 0.07, 0.98, SZ + 0.62, 0.1, 0.14, 0.01, 0xe0d8c0, 0);
       tbox(m, SX + 1.25, 1.5, SZ + 0.1, 0.1, 3.0, 0.1, TIM_D);
       tbox(m, SX + 0.95, 2.9, SZ + 0.1, 0.7, 0.07, 0.07, TIM_D);
-      hang(d, m, SX + 0.65, 2.6, SZ + 0.1, 15);
+      lantern(d, m, SX + 0.65, 2.6, SZ + 0.1, 15);
     }
 
     // ---- the rising main: up out of the pit, across the floor on bents, along the east wall to the drain
     const MY = 5.0;
     const EX = 320.3;
-    pipeRun(m, [[PX + 0.75, 0.1, BZ], [PX + 0.75, MY, BZ], [EX, MY, BZ], [EX, MY, 63.0], [319.5, 3.4, 64.7], [319.1, 2.36, 65.4]], 0.3, shade(RUST, 0.5), 2.4); // (darker: full rust beside the lamps was a glowing orange bar across the cave)
+    pipeRun(m, [[PX + 0.75, 0.1, BZ], [PX + 0.75, MY, BZ], [EX, MY, BZ], [EX, MY, 63.0], [319.5, 3.4, 64.7], [319.1, 2.36, 65.4]], 0.3, RED_LEAD, 2.4, 0.12); // (dark red iron, and dull: as rust, glossy, it took the fill lamp along its whole length and was a tan bar across the cave)
     // the main stop valve on the riser
     m.box(PX + 0.75, 2.0, BZ, 0.8, 0.8, 0.8, IRON, 0.4);
     m.box(PX + 0.75, 2.6, BZ, 0.3, 0.5, 0.3, IRON, 0.4);
@@ -1719,8 +1817,8 @@ function pumpHouse(d: Dresser): void {
     // lanterns by the two ways in on foot
     tbox(m, 294.9, 1.5, 60.4, 0.1, 3.0, 0.1, TIM_D);
     tbox(m, 295.2, 2.9, 60.4, 0.7, 0.07, 0.07, TIM_D);
-    hang(d, m, 295.5, 2.6, 60.4, 14);
-    hang(d, m, 318.3, 2.5, 64.6, 13);
+    lantern(d, m, 295.5, 2.6, 60.4, 14);
+    lantern(d, m, 318.3, 2.5, 64.6, 13);
     m.box(318.3, 2.9, 64.6, 0.05, 0.3, 0.05, IRON, 0.3);
   });
   // ---- what is solid
@@ -1750,7 +1848,16 @@ function pumpHouse(d: Dresser): void {
   d.post(294.9, FY, 60.4, 0.08, 3);
   // ---- light: the fire door, one high warm fill, the stand's lantern, the desk's green shade
   d.lamps.push({ pos: new THREE.Vector3(301.2, FY + 1.0, 48.3), color: 0xff7a30, radius: 15, flicker: 0.22 });
-  d.lamps.push({ pos: new THREE.Vector3(306, FY + 10, 60), color: 0xffe2bc, radius: 62, flicker: 0.03 });
+  // (the fill hangs under the roof, as far from the mains and the pump rod as from the walls: at ten
+  // metres up over the floor it stood a few metres from the rising main, which took ten times the
+  // light the cave wall did; and the west wall has a wash of its own from the lanterns' side)
+  d.lamps.push({ pos: new THREE.Vector3(301, FY + 18, 58), color: 0xffd2a8, radius: 62, flicker: 0.03, intensity: FILL_K });
+  // (each wash hangs close to the wall at one end of it and rakes along it, so each facet of the rock takes its own light)
+  for (const [x, y, z] of [[287.5, 8, 66.5], [293, 11, 47.5]] as V3[]) {
+    d.lamps.push({ pos: inAir(c, new THREE.Vector3(x, FY + y, z), 1.8), color: 0xffa868, radius: 23, flicker: 0.04, intensity: WASH_K });
+  }
+  // (and the engine keeps a light of its own on the side it is seen from)
+  d.lamps.push({ pos: new THREE.Vector3(306, FY + 8.5, 63), color: 0xffe2bc, radius: 26, flicker: 0.03, intensity: 0.55 });
   d.lamps.push({ pos: new THREE.Vector3(314.6, FY + 1.7, 47.9), color: 0x8fe8b8, radius: 11, flicker: 0.03 });
 }
 
