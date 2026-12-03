@@ -201,6 +201,13 @@ export function roofPlane(
   const len = _e.length();
   const run = _s.length();
   const gloss = tin ? 0.5 : 0;
+  // A shingle is split timber and its grain runs down the slope: the material draws that on each
+  // one, which is what breaks a course of yard-wide shakes into the narrow shingles of a real roof.
+  // And a third darker: in the sun the roofs stood at 175,110,72 where their painting has 91,55,56.
+  if (!tin) {
+    col = shade(col, 0.66);
+    m.grainPush(1, s[0], s[1], s[2]);
+  }
   const v = (base: THREE.Vector3, t: number, lift: number, c: Col) => {
     _p.copy(base).addScaledVector(_e, t).addScaledVector(_n, lift);
     return m.vert(_p.x, _p.y, _p.z, c, gloss);
@@ -273,6 +280,7 @@ export function roofPlane(
     m.tri(u0, u2, u1);
     m.tri(u0, u3, u2);
   }
+  if (!tin) m.grainPop();
 }
 
 /** How lamplight comes through cloth: the glass's glow, taken toward the cloth's colour. */
