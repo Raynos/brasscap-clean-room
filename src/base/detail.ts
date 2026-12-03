@@ -90,3 +90,71 @@ export function detailTexture(): THREE.DataTexture {
   tex.needsUpdate = true;
   return tex;
 }
+
+// Cloud, for the sky. Three tiling fields, each stretched to the full range:
+//   r  billow: soft-edged masses, five octaves
+//   g  wisp: ridged, the torn fibres of high cloud
+//   b  a second billow, unrelated to the first, for warping and breaking up
+const CSIZE = 512;
+let cloud: THREE.DataTexture | null = null;
+
+export function cloudTexture(): THREE.DataTexture {
+  if (cloud) return cloud;
+  const val = (x: number, y: number, cells: number, seed: number): number => {
+    const u = x * cells;
+    const v = y * cells;
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const fx = u - i;
+    const fy = v - j;
+    const sx = fx * fx * fx * (fx * (fx * 6 - 15) + 10);
+    const sy = fy * fy * fy * (fy * (fy * 6 - 15) + 10);
+    const w = (a: number) => ((a % cells) + cells) % cells;
+    const a = hash(w(i), w(j), seed);
+    const b = hash(w(i + 1), w(j), seed);
+    const c = hash(w(i), w(j + 1), seed);
+    const e = hash(w(i + 1), w(j + 1), seed);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + e) * sx * sy;
+  };
+  const f = [new Float32Array(CSIZE * CSIZE), new Float32Array(CSIZE * CSIZE), new Float32Array(CSIZE * CSIZE)];
+  for (let y = 0; y < CSIZE; y++) {
+    for (let x = 0; x < CSIZE; x++) {
+      const u = x / CSIZE;
+      const v = y / CSIZE;
+      let r = 0;
+      let g = 0;
+      let b = 0;
+      let amp = 0.5;
+      for (let o = 0; o < 6; o++) {
+        const cells = 4 << o;
+        r += amp * val(u, v, cells, 20 + o);
+        g += amp * (1 - Math.abs(val(u, v, cells, 40 + o) * 2 - 1));
+        b += amp * val(u, v, cells, 60 + o);
+        amp *= 0.5;
+      }
+      const k = y * CSIZE + x;
+      f[0][k] = r;
+      f[1][k] = g;
+      f[2][k] = b;
+    }
+  }
+  const d = new Uint8Array(CSIZE * CSIZE * 4);
+  f.forEach((ch, c) => {
+    let lo = 9;
+    let hi = -9;
+    for (let k = 0; k < ch.length; k++) {
+      if (ch[k] < lo) lo = ch[k];
+      if (ch[k] > hi) hi = ch[k];
+    }
+    for (let k = 0; k < ch.length; k++) d[k * 4 + c] = Math.round(((ch[k] - lo) / (hi - lo)) * 255);
+  });
+  for (let k = 0; k < CSIZE * CSIZE; k++) d[k * 4 + 3] = 255;
+  cloud = new THREE.DataTexture(d, CSIZE, CSIZE, THREE.RGBAFormat);
+  cloud.wrapS = cloud.wrapT = THREE.RepeatWrapping;
+  cloud.magFilter = THREE.LinearFilter;
+  cloud.minFilter = THREE.LinearMipmapLinearFilter;
+  cloud.generateMipmaps = true;
+  cloud.anisotropy = 8;
+  cloud.needsUpdate = true;
+  return cloud;
+}

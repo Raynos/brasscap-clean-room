@@ -10,6 +10,7 @@ import {
 } from 'three/tsl';
 import { atmo } from '../render/atmosphere';
 import { noiseTexture } from '../render/noiseTex';
+import { cloudTexture } from './detail';
 
 /**
  * A look dial read from the URL while tuning (?k=exposure:0.8,fog:0.7), else
@@ -37,6 +38,8 @@ export function syncAir(): void {
 }
 
 const noise = noiseTexture();
+const cloudTex = cloudTexture();
+const C = (p: any) => texture(cloudTex, p);
 /** The room's tiling noise: r low, g mid, b fine, a white. */
 export const N = (p: any) => texture(noise, p);
 /** 1 below `a`, 0 above `b`, a < b (WGSL leaves smoothstep with reversed edges undefined). */
@@ -129,21 +132,41 @@ export const skyBackground = Fn(() => {
   const disc = smoothstep(0.99905, 0.99945, sd);
   col.addAssign(vec3(34, 20, 7).mul(disc));
   col.addAssign(vec3(5, 2.4, 0.7).mul(pow(max(sd, 0), 900)));
-  // long streaks of evening cloud running toward the sun, lit from below
-  const p = d.xz.div(max(d.y, 0.0).add(0.11));
+  // Evening cloud in two decks, both drawn out along the wind toward the sun.
+  // The low deck is long torn bars with hard edges; the sun, almost level,
+  // lights the side of each bar that faces it and its thin fringe, and leaves
+  // the body mauve. The high deck is thin fibres that only catch colour.
   const s = normalize(air.sunDir.xz);
-  const qq = vec2(dot(p, s), dot(p, vec2(s.y.negate(), s.x)));
-  const t = air.time.mul(0.0035);
-  const a = N(qq.mul(vec2(0.035, 0.11)).add(vec2(t, 0))).r;
-  const b = N(qq.mul(vec2(0.09, 0.26)).add(vec2(t.mul(1.7), 0.3))).g;
-  const c = N(qq.mul(vec2(0.3, 0.6)).sub(vec2(t.mul(2), 0))).g;
-  const den = a.mul(0.62).add(b.mul(0.3)).add(c.mul(0.14));
-  const cover = smoothstep(0.5, 0.74, den);
-  const thick = smoothstep(0.52, 0.86, den);
-  const litC = mix(vec3(1.25, 0.5, 0.42), vec3(3.2, 1.55, 0.5), pow(az, 1.7));
-  const darkC = mix(vec3(0.24, 0.17, 0.36), vec3(0.62, 0.26, 0.3), pow(az, 1.2));
-  const cl = mix(litC, darkC, thick.mul(0.92)).add(vec3(2.8, 1.5, 0.5).mul(pow(max(sd, 0), 10)).mul(float(1).sub(thick)).mul(0.8));
-  const clA = cover.mul(smoothstep(0.012, 0.13, d.y)).mul(0.92);
+  const t = air.time.mul(0.0022);
+  const deck = (lift: number, sx: number, sy: number, speed: number, off: number) => {
+    const p = d.xz.div(max(d.y, 0.0).add(lift));
+    const q = vec2(dot(p, s), dot(p, vec2(s.y.negate(), s.x)));
+    const warp = C(q.mul(vec2(sx * 0.31, sy * 0.27)).add(vec2(t.mul(speed * 0.4), off))).b.sub(0.5);
+    return q.mul(vec2(sx, sy)).add(vec2(t.mul(speed), warp.mul(0.22).add(off)));
+  };
+  const field = (uv: any) => {
+    const a = C(uv).r;
+    const w = C(uv.mul(vec2(2.6, 3.4)).add(vec2(0.31, 0.17))).g;
+    const f = C(uv.mul(vec2(7.3, 9.1)).add(vec2(0.11, 0.53))).r;
+    return a.mul(0.6).add(w.mul(0.28)).add(f.mul(0.12));
+  };
+  const uv = deck(0.4, 0.15, 0.44, 1, 0);
+  const den = field(uv);
+  const sunward = field(uv.add(vec2(0.02, 0.0))); // the same cloud a little nearer the sun
+  const th = dial('cloud', 0.6);
+  const cover = smoothstep(th, th + 0.045, den);
+  const body = smoothstep(th + 0.03, th + 0.2, den);
+  const facing = smoothstep(-0.02, 0.03, den.sub(sunward));
+  const glow = pow(max(sd, 0), 6);
+  const litC = mix(vec3(0.95, 0.36, 0.38), vec3(1.6, 0.6, 0.24), pow(az, 1.5));
+  const darkC = mix(vec3(0.2, 0.15, 0.34), vec3(0.6, 0.24, 0.3), pow(az, 1.2));
+  const light = clamp(facing.mul(0.7).add(float(1).sub(body).mul(0.3)), 0, 1);
+  const cl = mix(darkC, litC, light).add(vec3(2.4, 1.1, 0.35).mul(glow).mul(float(1).sub(body)));
+  // high fibres
+  const hi = C(deck(0.22, 0.05, 0.2, 0.6, 0.4)).g.mul(0.7).add(C(deck(0.22, 0.13, 0.52, 0.8, 0.7)).g.mul(0.3));
+  const hiA = smoothstep(0.62, 0.9, hi).mul(smoothstep(0.03, 0.25, d.y)).mul(0.4);
+  col.assign(mix(col, mix(vec3(0.8, 0.34, 0.5), vec3(1.7, 0.75, 0.36), pow(az, 2)), hiA));
+  const clA = cover.mul(smoothstep(0.008, 0.1, d.y)).mul(0.96);
   col.assign(mix(col, cl, clA.mul(float(1).sub(disc.mul(0.6)))));
   // far country
   const dxz = normalize(d.xz.add(1e-5));
