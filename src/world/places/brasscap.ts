@@ -111,6 +111,8 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   // round, as the stones are: a box's flat face stopped a walker dead and its corners caught.
   // Up to the roof: a lid at 1.2 m (over a 0.9 m rim) was a step a jump landed on, in the shaft
   d.post(228, d.ground.heightAt(228, 88) - 0.1, 88, 1.12, 2.7);
+  // and its roof, past the posts' tops and out to the eaves, so a camera craned over a hat stays out of it
+  d.solid(228, 88, 0, d.ground.heightAt(228, 88), 0, 2.98, 0, 1.45, 0.34, 1.02);
   const lampsAt: [number, number][] = [
     [221.6, 50],
     [234.4, 66.5],
