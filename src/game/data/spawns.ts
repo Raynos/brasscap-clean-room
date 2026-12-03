@@ -176,10 +176,13 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     lone('trail_rattler', 218, 8, RAT),
     camp('north_rustlers', 312, 12, [RUS, RGN, RUS]),
     pack('west_coyotes', 202, 12, [COY, COY, COY], { yaw: E }),
-    named('old_scratch', 346, 34, 'elite_old_scratch', [COY, COY, COY], { r: 5, yaw: W }),
+    // the east flats, off the coyote hunt: coyotes only, and Old Scratch's pack out on
+    // the south-east rim, past where a drifter roams after the first hunt's quarry
+    // (ELITE_HUNT_CLEAR, bands.test.ts) yet a short ride from the trailhead his poster names
+    pack('flats_coyotes', 346, 34, [COY, COY, COY], { r: 4, yaw: W }),
     pack('east_rattlers', 312, 96, [RAT, RAT, RAT], { r: 6 }),
     camp('east_rustlers', 322, 114, [RUS, RGN, RGN]),
-    pack('rim_coyotes', 296, 124, [COY, COY, COY], { r: 4, yaw: N }),
+    named('old_scratch', 290, 127, 'elite_old_scratch', [COY, COY, COY], { r: 5, yaw: N }),
     // the mesa tip south of town, between the Draw and the cliff lift
     camp('lift_rustlers', 206, 160, [RUS, RGN, RUS], { r: 3.5 }),
   ]),
@@ -188,7 +191,8 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   // The north-west mesa: Pruitt's fence, the hill, the Chimney, the Draw road.
   region('telegraph_hill', '1-3', [
     pack('corner_coyotes', 26, 10, [COY, COY, COY], { yaw: SE }),
-    named('grandfather', 162, 40, 'elite_grandfather_rattler', [RAT, RAT], { r: 5 }),
+    // (up in the rocks north of the hill road, off the walk to Pruitt's gun lesson)
+    named('grandfather', 128, 4, 'elite_grandfather_rattler', [RAT, RAT], { r: 5 }),
     camp('road_rustlers', 108, 68, [RUS, RGN, RUS]),
     pack('draw_rim_coyotes', 94, 86, [COY, COY, COY, COY], { yaw: NE }),
     camp('pruitt_rustlers', 122, 98, [RGN, RUS, RGN]),
@@ -245,9 +249,11 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
     pack('lower_cougars', 162, 182, [COU, COU], { y: 160, r: 3 }),
     pack('floor_scorpions', 132, 168, [SCO, SCO, SCO], { y: 176.6, r: 3 }),
     named('one_eyed_ezra', 112, 148, 'elite_one_eyed_ezra', [RIF, RIF], { y: 190.5, r: 2.5 }),
-    line('bridge_riflemen', 146, 138, 152, 142, [RIF, RIF]),
+    // down on the switchbacks under the Coach Bridge, not up on the mesa in sight of Pruitt's
+    pack('bridge_riflemen', 129, 141, [RIF, RIF], { y: 185, r: 1.5, yaw: NE }),
     camp('dynamiters', 86, 124, [DYN, RIF, DYN], { y: 207.3, r: 3 }),
-    pack('head_cougars', 36, 72, [COU, COU, COU], { y: 233, r: 3 }),
+    // at the head of the Staircase itself, out of the homestead's 120 m
+    pack('head_cougars', 16, 62, [COU, COU, COU], { y: 237, r: 3 }),
     // REBAKE: verify heights — the coach ledge out of the Draw mouth
     lone('mouth_ledge', 212, 228, RIF, { y: 129, yaw: E }),
   ]),

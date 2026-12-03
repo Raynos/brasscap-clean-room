@@ -153,7 +153,9 @@ const BRU = 'tin_bruiser';
  * ladder down to each deck comes in at one end; they stand at the other.
  */
 export const HOUSES_SPAWNS: SpawnDef[] = [
-  ...band('hanging_houses.ledge', LOO, [[93.2, 260.3, 276.4, 1.4]]),
+  // (the ledge lookout watches from the back roof, under the rim: up on the ledge his rifle
+  // reached the Mission Gate and Boot Hill, where a level 6 drifter walks)
+  ...band('hanging_houses.ledge', LOO, [[97.3, 218.6, 272.1, -1.57]]),
   ...band('hanging_houses.back_roof', LOO, [[101.2, 218.6, 271.6, -1.57]]),
   ...band('hanging_houses.back_roof_b', BRU, [[93.4, 218.6, 272.6, -1.57]]),
   ...band('hanging_houses.front_roof_b', BRU, [[97.8, 215.1, 276.9, 1.57]]),

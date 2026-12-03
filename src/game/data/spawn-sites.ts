@@ -117,3 +117,95 @@ export function groundProblems(hf: HeightField, s: Site, beast: boolean): string
   if (beast && g > 200 && roadCentreDist(s.x, s.z) < ROAD_CLEAR_BEAST) out.push(`beast ${roadCentreDist(s.x, s.z).toFixed(1)} m from a road`);
   return out;
 }
+
+// ------------------------------------------------------------------ bands round the early quests
+
+/**
+ * A quest step keeps foes two bands above its quest this far off (horizontal
+ * metres). A foe more than OTHER_LEVEL above or below the step is on another
+ * level (a canyon floor or bench under a mesa top, a house hung on the cliff,
+ * a mine) and does not count.
+ */
+export const BAND_CLEAR = 120;
+export const OTHER_LEVEL = 30;
+/** Quests at or under this level are the early ones the band rule guards. */
+export const EARLY_QUEST_LEVEL = 6;
+/** No elite this near the first quest road (the walk from the stage to Pruitt's gun lesson). */
+export const ELITE_ROAD_CLEAR = 50;
+/** Nor this near the first hunt's waypoint (mq01's coyotes off the stage): a drifter roams that far round it looking for the quarry. */
+export const ELITE_HUNT_CLEAR = 120;
+
+const BAND_ORDER = ['1-3', '4-6', '7-9', '10-12', '13-15', '16-18', '20'];
+/** Band index of a level: 0 for 1-3, 1 for 4-6 ... */
+export function bandIndex(level: number): number {
+  if (level >= 19) return BAND_ORDER.length - 1;
+  return Math.max(0, Math.floor((level - 1) / 3));
+}
+
+export interface StepSite {
+  /** "mq02 reach pruitt_homestead" */
+  what: string;
+  level: number;
+  x: number;
+  z: number;
+  y: number;
+}
+
+export interface FoeSite {
+  id: string;
+  /** The highest level it can stand at (rares and elites counted). */
+  top: number;
+  elite: boolean;
+  /** Enemy ids a hunt for it would name (itself). */
+  def: string;
+  x: number;
+  z: number;
+  y: number;
+}
+
+/** Foes two bands or more above an early step's quest, within BAND_CLEAR of the step. */
+export function bandLeaks(steps: readonly StepSite[], foes: readonly FoeSite[]): string[] {
+  const out: string[] = [];
+  for (const s of steps) {
+    if (s.level > EARLY_QUEST_LEVEL) continue;
+    const band = bandIndex(s.level);
+    for (const f of foes) {
+      if (bandIndex(f.top) - band < 2) continue;
+      if (Math.abs(f.y - s.y) > OTHER_LEVEL) continue;
+      const d = Math.hypot(f.x - s.x, f.z - s.z);
+      if (d < BAND_CLEAR) out.push(`${f.id} (L${f.top}) ${d.toFixed(0)} m from ${s.what} (L${s.level})`);
+    }
+  }
+  return out;
+}
+
+/** Horizontal distance from a point to a polyline. */
+export function polylineDist(x: number, z: number, pts: readonly (readonly [number, number])[]): number {
+  let best = Infinity;
+  for (let i = 0; i < pts.length - 1; i++) best = Math.min(best, segDist(x, z, pts[i]![0], pts[i]![1], pts[i + 1]![0], pts[i + 1]![1]));
+  return best;
+}
+
+/**
+ * Elites near the first quest road (on its level, `roadY`), or near the first
+ * hunt's waypoint (save a hunt for that very elite).
+ */
+export function eliteLeaks(
+  road: readonly (readonly [number, number])[],
+  roadY: number,
+  hunts: readonly { x: number; z: number; y: number; what: string; quarry: readonly string[] }[],
+  foes: readonly FoeSite[],
+): string[] {
+  const out: string[] = [];
+  for (const f of foes) {
+    if (!f.elite) continue;
+    const d = polylineDist(f.x, f.z, road);
+    if (d < ELITE_ROAD_CLEAR && Math.abs(f.y - roadY) <= OTHER_LEVEL) out.push(`${f.id} ${d.toFixed(0)} m from the first quest road`);
+    for (const h of hunts) {
+      if (h.quarry.includes(f.def) || Math.abs(f.y - h.y) > OTHER_LEVEL) continue;
+      const dh = Math.hypot(f.x - h.x, f.z - h.z);
+      if (dh < ELITE_HUNT_CLEAR) out.push(`${f.id} ${dh.toFixed(0)} m from ${h.what}`);
+    }
+  }
+  return out;
+}
