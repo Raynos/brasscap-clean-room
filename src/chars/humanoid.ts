@@ -4,83 +4,14 @@ import * as THREE from 'three';
 import { Rng } from '../core/noise';
 import { makeLit } from '../render/lit';
 import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
-import { Rig, type BoneDef } from './rig';
+import { faceFor, type Face } from './face';
+import { buildHead } from './head';
+import { Rig } from './rig';
+import { flesh } from './sculpt';
+import { B, BONES, HUMAN } from './skeleton';
 import type { WeaponModel } from './weapons';
 
-export const B = {
-  hips: 0,
-  spine: 1,
-  chest: 2,
-  neck: 3,
-  head: 4,
-  armL: 5,
-  foreL: 6,
-  handL: 7,
-  armR: 8,
-  foreR: 9,
-  handR: 10,
-  thighL: 11,
-  shinL: 12,
-  footL: 13,
-  thighR: 14,
-  shinR: 15,
-  footR: 16,
-  coatB: 17,
-  coatL: 18,
-  coatR: 19,
-  // the split tail of a duster: two panels, two joints each
-  tailL: 20,
-  tailL2: 21,
-  tailR: 22,
-  tailR2: 23,
-  // the revolvers riding in the holsters (scaled away when they are in the hand)
-  gunL: 24,
-  gunR: 25,
-  // loose ends of a neckerchief
-  scarf: 26,
-} as const;
-
-export const HUMAN = {
-  hipY: 0.98,
-  thigh: 0.45,
-  shin: 0.43,
-  upperArm: 0.29,
-  foreArm: 0.26,
-  shoulderX: 0.215,
-  shoulderY: 1.47,
-  hipX: 0.1,
-  eyeY: 1.72,
-};
-
-const BONES: BoneDef[] = [
-  { name: 'hips', parent: -1, pos: [0, HUMAN.hipY, 0] },
-  { name: 'spine', parent: 0, pos: [0, 0.11, 0] },
-  { name: 'chest', parent: 1, pos: [0, 0.19, 0] },
-  { name: 'neck', parent: 2, pos: [0, 0.25, 0] },
-  { name: 'head', parent: 3, pos: [0, 0.08, 0] },
-  { name: 'armL', parent: 2, pos: [HUMAN.shoulderX, 0.19, 0] },
-  { name: 'foreL', parent: 5, pos: [0, -HUMAN.upperArm, 0] },
-  { name: 'handL', parent: 6, pos: [0, -HUMAN.foreArm, 0] },
-  { name: 'armR', parent: 2, pos: [-HUMAN.shoulderX, 0.19, 0] },
-  { name: 'foreR', parent: 8, pos: [0, -HUMAN.upperArm, 0] },
-  { name: 'handR', parent: 9, pos: [0, -HUMAN.foreArm, 0] },
-  { name: 'thighL', parent: 0, pos: [HUMAN.hipX, -0.03, 0] },
-  { name: 'shinL', parent: 11, pos: [0, -HUMAN.thigh, 0] },
-  { name: 'footL', parent: 12, pos: [0, -HUMAN.shin, 0] },
-  { name: 'thighR', parent: 0, pos: [-HUMAN.hipX, -0.03, 0] },
-  { name: 'shinR', parent: 14, pos: [0, -HUMAN.thigh, 0] },
-  { name: 'footR', parent: 15, pos: [0, -HUMAN.shin, 0] },
-  { name: 'coatB', parent: 0, pos: [0, 0.04, -0.1] },
-  { name: 'coatL', parent: 0, pos: [0.15, 0.04, 0.02] },
-  { name: 'coatR', parent: 0, pos: [-0.15, 0.04, 0.02] },
-  { name: 'tailL', parent: 0, pos: [0.1, -0.02, -0.08] },
-  { name: 'tailL2', parent: 20, pos: [0, -0.3, -0.03] },
-  { name: 'tailR', parent: 0, pos: [-0.1, -0.02, -0.08] },
-  { name: 'tailR2', parent: 22, pos: [0, -0.3, -0.03] },
-  { name: 'gunL', parent: 11, pos: [0.15, -0.1, 0] },
-  { name: 'gunR', parent: 14, pos: [-0.15, -0.1, 0] },
-  { name: 'scarf', parent: 2, pos: [-0.035, 0.32, -0.12] },
-];
+export { B, HUMAN };
 
 export type HatStyle = 'none' | 'stetson' | 'gambler' | 'bowler' | 'cavalry' | 'sombrero' | 'miner' | 'top' | 'parson' | 'hood' | 'engineer';
 export type CoatStyle = 'none' | 'duster' | 'poncho' | 'vest' | 'cavalry' | 'apron' | 'dress';
@@ -166,6 +97,10 @@ export interface HumanLook {
   bulk?: number;
   /** Overall scale (1 = 1.83 m). */
   height?: number;
+  /** 0 = twenty, 1 = seventy. Left out, it is read from the grey in the hair and the seed. */
+  age?: number;
+  /** This person's own face, laid over the one the seed deals (see face.ts). */
+  face?: Partial<Face>;
 }
 
 export interface Humanoid {
@@ -236,7 +171,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   const sw = (fem ? 0.9 : 1) * bulk; // shoulder / torso width
   const hw = (fem ? 1.06 : 1) * bulk; // hip width
   const dp = bulk; // depth
-  const skin = look.skin;
+  const skin: Col = flesh(look.skin);
   const shirt = look.shirt;
   const pants = look.pants;
   const boots = look.boots;
@@ -296,7 +231,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   if (helm) buildHelm(m, look, rng, tinCol);
   else if (look.hat === 'hood') buildHood(m, look);
   else {
-    buildHead(m, look);
+    buildHead(m, look, faceFor(look, seed), { hatted: (look.hat ?? 'none') !== 'none' });
     buildHat(m, look);
   }
 
@@ -1224,112 +1159,6 @@ function buildHood(m: MeshBuilder, look: HumanLook): void {
   if (look.bandana !== undefined) wrapBand(m, 1.63, 1.705, 0.119, 0.126, 0.006, [62, 67.5, 112.5, 118], look.bandana, 0);
   else wrapBand(m, 1.63, 1.7, 0.119, 0.126, 0.006, [62, 67.5, 112.5, 118], shade(look.skin, 0.6), 0);
   for (const sx of [-1, 1]) m.box(sx * 0.03, 1.74, 0.128, 0.022, 0.01, 0.006, [1.5, 1.3, 0.9], 0);
-}
-
-/** Skull, face and hair. The head faces +z; everything rides the head bone. */
-function buildHead(m: MeshBuilder, look: HumanLook): void {
-  const skin = look.skin;
-  const hair = look.hair ?? 0x3a2a1c;
-  const fem = !!look.female;
-  const bald = look.hairStyle === 'bald';
-  const jaw: Col = look.stubble ? mixCol(skin, hair, 0.32) : skin;
-  const top: Col = bald ? skin : hair;
-  m.skin = B.head;
-  m.loft(
-    [
-      { p: [0, 1.598, 0.018], rx: 0.056, rz: 0.064, col: jaw },
-      { p: [0, 1.655, 0.012], rx: 0.085, rz: 0.096, col: jaw },
-      { p: [0, 1.74, 0.002], rx: 0.097, rz: 0.108, col: skin },
-      { p: [0, 1.815, -0.004], rx: 0.086, rz: 0.098, col: top },
-      { p: [0, 1.85, -0.006], rx: 0.05, rz: 0.06, col: top },
-    ],
-    8,
-    true,
-    true,
-    0.5,
-  );
-  // brow: a ridge the eyes sit under
-  m.taper(0, 1.757, 0.095, 0.142, 0.022, 0.032, 0.92, 0.6, mixCol(skin, hair, 0.6), 0);
-  // eyes: dark slits that wrap the corners of the face, with a fleck of light
-  if (look.specs) {
-    // round spectacles: two panes that catch the light, a wire across the nose
-    wrapBand(m, 1.712, 1.75, 0.097, 0.108, 0.006, [52, 67.5, 84], 0xcfd8dc, 1);
-    wrapBand(m, 1.712, 1.75, 0.097, 0.108, 0.006, [96, 112.5, 128], 0xcfd8dc, 1);
-    wrapBand(m, 1.728, 1.737, 0.097, 0.108, 0.008, [84, 96], BRASS, 0.9);
-  } else {
-    if (look.patch) wrapBand(m, 1.703, 1.757, 0.097, 0.108, 0.006, [45, 67.5, 86], 0x0c0a09, 0.2);
-    else wrapBand(m, 1.722, 1.744, 0.097, 0.108, 0.003, [50, 67.5, 83], 0x150f0b, 0.5);
-    wrapBand(m, 1.722, 1.744, 0.097, 0.108, 0.003, [97, 112.5, 130], 0x150f0b, 0.5);
-  }
-  if (look.smoke) {
-    // a cheroot in the corner of the mouth, lit
-    m.box(-0.03, 1.652, 0.125, 0.012, 0.012, 0.06, 0x3a2a1c, 0);
-    m.box(-0.03, 1.652, 0.158, 0.014, 0.014, 0.01, [5, 1.8, 0.4], 0);
-  }
-  // nose
-  m.taper(0, 1.702, 0.11, fem ? 0.028 : 0.036, 0.062, fem ? 0.036 : 0.05, 0.5, 0.45, shade(skin, 0.92), 0);
-  const covered = !!look.mask && look.bandana !== undefined;
-  if (!covered && !look.beard) {
-    // mouth, and a jaw with some corner to it
-    wrapBand(m, 1.65, 1.66, 0.085, 0.096, 0.012, [74, 106], shade(skin, 0.5), 0);
-    if (!fem) m.taper(0, 1.622, 0.042, 0.082, 0.05, 0.094, 1.32, 1.08, jaw, 0);
-  }
-  // ears
-  for (const sx of [-1, 1]) m.taper(sx * 0.099, 1.715, -0.002, 0.02, 0.055, 0.032, 1, 0.7, shade(skin, 0.9), 0);
-  if (!bald) {
-    // hair at the back and sides
-    m.loft(
-      [
-        { p: [0, 1.6, -0.05], rx: 0.058, rz: 0.05, col: shade(hair, 0.8) },
-        { p: [0, 1.665, -0.034], rx: 0.097, rz: 0.088, col: shade(hair, 0.92) },
-        { p: [0, 1.78, -0.03], rx: 0.103, rz: 0.094, col: hair },
-      ],
-      6,
-      true,
-      true,
-    );
-    if (look.hairStyle === 'long') {
-      m.loft(
-        [
-          { p: [0, 1.5, -0.075], rx: 0.085, rz: 0.04, col: hair, skin: B.chest },
-          { p: [0, 1.62, -0.07], rx: 0.1, rz: 0.055, col: hair, skin: [B.chest, B.head, 0.6] },
-          { p: [0, 1.74, -0.06], rx: 0.1, rz: 0.06, col: hair },
-        ],
-        6,
-        true,
-        false,
-      );
-    } else if (look.hairStyle === 'bun') {
-      m.blob(0, 1.76, -0.115, 0.05, 0.05, 0.05, 6, 3, hair);
-    }
-  }
-  if (look.moustache) m.box(0, 1.672, 0.103, 0.085, 0.022, 0.03, shade(hair, 0.9));
-  if (look.beard) {
-    m.loft(
-      [
-        { p: [0, 1.575, 0.035], rx: 0.05, rz: 0.05, col: hair },
-        { p: [0, 1.63, 0.03], rx: 0.085, rz: 0.085, col: hair },
-        { p: [0, 1.675, 0.03], rx: 0.094, rz: 0.088, col: hair },
-      ],
-      6,
-      true,
-      false,
-    );
-  }
-  if (covered) {
-    const kc = look.bandana!;
-    m.loft(
-      [
-        { p: [0, 1.585, 0.03], rx: 0.07, rz: 0.075, col: kc },
-        { p: [0, 1.65, 0.022], rx: 0.096, rz: 0.104, col: kc },
-        { p: [0, 1.712, 0.016], rx: 0.099, rz: 0.108, col: shade(kc, 0.85) },
-      ],
-      8,
-      true,
-      false,
-      0.5,
-    );
-  }
 }
 
 /**
