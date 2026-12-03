@@ -215,9 +215,9 @@ export function terrainNode(): THREE.Material {
     // hung on the cliff)
     rock.mulAssign(vec3(0.86, 0.65, 0.78));
     const pale = dot(rock, vec3(0.3, 0.5, 0.2));
-    const paleK = smoothstep(0.3, 0.62, pale);
-    rock.mulAssign(mix(vec3(0.5, 0.86, 1.36), vec3(0.76, 0.74, 0.72), paleK));
-    rock.mulAssign(float(1).sub(paleK.mul(0.38)));
+    const paleK = smoothstep(0.2, 0.44, pale);
+    rock.mulAssign(mix(vec3(0.5, 0.86, 1.36), vec3(0.74, 0.66, 0.6), paleK));
+    rock.mulAssign(float(1).sub(paleK.mul(0.44)));
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.42)));
     rock.mulAssign(nFine.mul(0.28).add(0.86));
     // the face is built of blocks: tall jointed columns, and within them ledgy courses, each block its
