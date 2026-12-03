@@ -464,7 +464,7 @@ paintings' fine detail (2.85 against 3.60) at the same mean light
 | Timber one flat colour | No grain: one tone a face | Grain along each piece |
 | Masonry blank | Nothing inside a block | Cracks and patches |
 | Roofs pale, shakes huge | Shingle tone, yard-wide | A third darker, grained |
-| Phone edges stair-step | Samples averaged in light | Edge pass on the picture |
+| Phone edges stair-step | Samples averaged in light | An edge pass after |
 | Flat sky over town | Thin deck overhead | Half again as much cloud |
 | Street bare of tracks | One faint pair of ruts | Deeper, a second pair |
 | Tufts glow in shadow | Grass cream, rock lilac | Dry straw, warmer rock |
