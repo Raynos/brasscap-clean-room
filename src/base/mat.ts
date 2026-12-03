@@ -366,7 +366,7 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28).mul(varnished)));
     // flats: sand by country
     const sand = mix(srgb(140, 104, 96), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
-    sand.assign(mix(sand, srgb(192, 126, 88), smoothstep(170, 235, wp.y)));
+    sand.assign(mix(sand, srgb(186, 114, 80), smoothstep(170, 235, wp.y)));
     sand.assign(mix(sand, srgb(172, 131, 102), smoothstep(290, 350, wp.y)));
     // (every layer of the ground's tone fades out before it is finer than the screen can draw)
     const gd = length(wp.sub(cameraPosition));
@@ -591,7 +591,7 @@ export function farGroundNode(): THREE.Material {
   m.flatShading = true;
   m.colorNode = Fn(() => {
     const wp = positionWorld;
-    const sand = srgb(203, 140, 92).toVar();
+    const sand = srgb(197, 128, 86).toVar();
     // Rolling waves, not the noise map: stretched over a plain this size the map's own texels
     // showed, a net of ruled lines crossing the desert.
     const roll = (p: any) =>
