@@ -8,12 +8,12 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
   normalize, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, select, sin, smoothstep, step, texture, uniform,
-  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, Discard,
+  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, Discard, mrt, normalFlat,
 } from 'three/tsl';
 import { hand } from '../render/lit';
 import { APRON, RIVER_Y, ZONE } from '../world/layout';
 import { strataTexture } from '../world/terrain';
-import { N, air, dial, fall, fogAmount, srgb } from './air';
+import { N, air, dial, fall, fogAmount, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
 import { skyVis } from './light';
 
@@ -325,6 +325,9 @@ export function terrainNode(): THREE.Material {
   m.metalnessNode = silverV.mul(0.6);
   m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05);
   m.aoNode = vAo;
+  // The occlusion pass reads the true facet, not the tilted block above: fed the tilt, it found a
+  // crease at the edge of every block and smeared soot over each cliff.
+  m.mrtNode = mrt({ normal: veiledNormal(normalFlat) });
   m.uniforms = { tRoads: roadTex };
   return m;
 }

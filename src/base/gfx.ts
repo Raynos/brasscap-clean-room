@@ -27,7 +27,7 @@ import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { boundMovers } from '../render/movers';
 import { terrainBase } from '../world/terrain';
-import { air, dial, fall, fogAmount, skyBackground, syncAir } from './air';
+import { air, dial, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './air';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
 import { litNode, surface, terrainNode } from './mat';
@@ -164,7 +164,7 @@ export class BaseGfx {
       // underneath, so it fades out under the veil instead of blackening a pale puff of dust.
       // (three blends only the colour target unless told: without this a puff of dust overwrote the
       // normal under it with nothing, and occlusion drew every puff as a dark disc)
-      const targets = mrt({ output, normal: vec4(packNormalToRGB(normalView), 0), velocity });
+      const targets = mrt({ output, normal: veiledNormal(normalView), velocity });
       targets.setBlendMode('normal', new THREE.BlendMode(THREE.MaterialBlending));
       scenePass.setMRT(targets);
       const depth = scenePass.getTextureNode('depth');
