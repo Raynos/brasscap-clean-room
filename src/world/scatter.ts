@@ -325,7 +325,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     // a rock lies under the bed it fell from: somewhere up the wall beside it, or the cap rock of the flat it sits on
     const up = wall > y + 4 ? R(0, 1) ** 1.6 * Math.min(wall - y, 90) : zn === FLOOR ? R(0, 60) : R(-6, 3);
     // weathered: a fallen rock is duller and dustier than the fresh face of its bed
-    const c = shade(mixCol(bedColour(y + up), ROCK_TAN, R(0.3, 0.55)), R(0.86, 1.08));
+    const c = shade(mixCol(bedColour(y + up), zn === FLOOR ? DUST_FLOOR : ROCK_TAN, R(0.4, 0.62)), R(0.9, 1.1));
     // small stones have weathered further, toward the dust they lie in
     return dust ? mixCol(c, zn === FLOOR ? DUST_FLOOR : DUST_TOP, dust * R(0.7, 1.1)) : c;
   };
@@ -336,9 +336,9 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     const k = at(x, z);
     const y = g.heightAt(x, z);
     const u = rng.next();
-    // three sizes: seedlings, the common run, a few old ones; one in three is of the kind that is kept further
+    // three sizes: seedlings, the common run, a few old ones
     const s = (u < 0.25 ? R(0.45, 0.7) : u < 0.9 ? R(0.75, 1.15) : R(1.2, 1.6)) * big;
-    d.put(rng.chance(0.36) ? 'grass_b' : 'grass_a', x, y - F.SL[k]! * 0.12, z, R(0, 6.3), s, tuftTint(k, y), s * R(0.75, 1.3), R(-0.12, 0.12));
+    d.put('grass_a', x, y - F.SL[k]! * 0.12, z, R(0, 6.3), s, tuftTint(k, y), s * R(0.75, 1.3), R(-0.12, 0.12));
     count('tuft');
   };
   const putStones = (x: number, z: number, big = 1): void => {
@@ -358,7 +358,10 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     const k = at(x, z);
     const y = g.heightAt(x, z);
     const s = R(0.6, 1.5) * big;
-    d.put('stone', x, y - F.SL[k]! * 0.15, z, R(0, 6.3), s, rockCol(k, y, 0.3), s * R(0.7, 1.25), R(-0.2, 0.2), R(-0.2, 0.2));
+    // modelled into the cell, not a kind of its own: a still thing costs no draw there
+    const col = rockCol(k, y, 0.3);
+    const flat = rng.chance(0.6);
+    build(x, z, y - F.SL[k]! * 0.15, (m) => rock(m, rng, 0.34 * s, (flat ? 0.16 : 0.27) * s * R(0.8, 1.25), 0.27 * s, col, { style: flat ? 'slab' : 'boulder', sink: 0.35, cheap: true }), 0.7);
     count('stone');
   };
   const putBunch = (x: number, z: number): void => {
@@ -452,7 +455,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   /** A block pile: one rock, smaller ones leaning on it, stones and grass at its foot. */
   const rockGroup = (x: number, z: number, r: number, o: RockOpts & { solid?: boolean; roadPad?: number; col?: RGB } = {}): void => {
     putRock(x, z, r, o);
-    const kids = r > 0.5 ? rng.int(0, 3) + (r > 1.2 ? 2 : 0) : rng.chance(0.4) ? 1 : 0;
+    const kids = r > 0.5 ? rng.int(2, 4) + (r > 1.2 ? 2 : 0) : rng.int(0, 2);
     const a0 = R(0, 6.3);
     for (let i = 0; i < kids; i++) {
       const a = a0 + i * R(1.2, 2.6);
@@ -463,7 +466,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       if (!open(cx, cz, (o.roadPad ?? 2) + cr, 1 + cr)) continue;
       putRock(cx, cz, cr, { style: o.style === 'cobble' ? 'cobble' : rng.chance(0.5) ? 'block' : 'boulder' });
     }
-    if (r > 0.45) skirt(x, z, r, rng.int(1, 3 + Math.floor(r * 2)), rng.int(1, 2 + Math.floor(r * 2)));
+    if (r > 0.45) skirt(x, z, r, rng.int(1, 3 + Math.floor(r * 2)), rng.int(2, 4 + Math.floor(r * 3)));
   };
 
   // ================================================================ landmarks
@@ -486,7 +489,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       if (edge > 1.3 && edge < 2.8 && u < 0.5 && F.KEEP[k]! > 4 && farFromMarks(x, z, 70) && openBig(x, z, 0.5, 0.6)) {
         // a trail cairn at the roadside
         const y = g.heightAt(x, z);
-        const h = R(1.0, 1.6);
+        const h = R(0.65, 1.05);
         build(x, z, y, (m) => cairn(m, rng, h, rockCol(k, y)));
         d.post(x, y, z, h * 0.26, h * 0.8);
         claim(x, z, h * 0.35);
@@ -624,7 +627,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       } else if (u < (acc += cotton)) {
         if (sl > 0.5 || !openBig(x, z, 2.6, 4)) continue;
         const giant = rng.chance(0.08);
-        trees(`cottonwood_${rng.pick(['a', 'a', 'b', 'c'])}`, x, z, g.heightAt(x, z), (giant ? 1.45 : 1) * R(0.72, 1.15), 0.34, 4.5, 3.5);
+        trees(`cottonwood_${rng.pick(['a', 'a', 'b'])}`, x, z, g.heightAt(x, z), (giant ? 1.45 : 1) * R(0.72, 1.15), 0.34, 4.5, 3.5);
       } else if (u < (acc += mesq)) {
         if (sl > 0.45 || !openBig(x, z, 2, 4.5)) continue;
         trees(`mesquite_${rng.pick(['a', 'b'])}`, x, z, g.heightAt(x, z), R(0.8, 1.3), 0.3, 2.4, 2.6);
@@ -638,7 +641,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
           const wz = z + (i ? R(-2.2, 2.2) : 0);
           if (!open(wx, wz, 3, 1.5) || F.ZN[at(wx, wz)]! === WATER) continue;
           const s = R(0.7, 1.35);
-          d.put(`willow_${rng.pick(['a', 'b'])}`, wx, g.heightAt(wx, wz), wz, R(0, 6.3), s, [v, v * R(0.95, 1.05), v * R(0.85, 1.1)], s * R(0.85, 1.2), R(-0.06, 0.06));
+          d.put('willow_a', wx, g.heightAt(wx, wz), wz, R(0, 6.3), s, [v, v * R(0.95, 1.05), v * R(0.85, 1.1)], s * R(0.85, 1.2), R(-0.06, 0.06));
           claim(wx, wz, 0.5);
           count('willow');
         }
@@ -741,11 +744,11 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       const rim = F.RIM[k]!;
       const y = F.H[k]!;
       const bank = y - RIVER_Y;
-      const dens = zn === STEEP ? 0.03 : zn === TOP ? 0.0014 + 0.008 * stony + (rim < 7 ? 0.012 : 0) : zn === BENCH ? 0.006 + 0.01 * stony : zn === FLOOR ? 0.003 + 0.009 * stony + (bank < 1.6 ? 0.012 : 0) : zn === HIGH ? 0.008 : 0.006 + 0.01 * stony;
+      const dens = zn === STEEP ? 0.014 : zn === TOP ? 0.0006 + 0.006 * stony + (rim < 7 ? 0.008 : 0) : zn === BENCH ? 0.003 + 0.008 * stony : zn === FLOOR ? 0.0012 + 0.007 * stony + (bank < 1.6 ? 0.012 : 0) : zn === HIGH ? 0.005 : 0.003 + 0.008 * stony;
       if (u >= dens) continue;
       // sizes by a power law: many small, a few great
       const p = rng.next();
-      const r = Math.min(2.1, 0.28 / Math.pow(1 - p * 0.985, 0.55));
+      const r = Math.min(2.3, 0.4 / Math.pow(1 - p * 0.985, 0.55));
       const style = zn === FLOOR && bank < 2.2 ? 'cobble' : zn === TOP && rim < 7 ? 'slab' : rng.chance(0.2) ? 'slab' : rng.chance(0.45) ? 'block' : 'boulder';
       const solid = r >= 0.95;
       if (solid ? !openBig(x, z, r, 3.5) : !open(x, z, 1.5 + r, 1 + r) || taken(x, z, r * 0.6)) continue;
@@ -768,13 +771,15 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       if (t > 1) continue;
       // patchy along the wall: chutes shed more than buttresses
       const chute = 0.35 + 1.3 * smoothstep(0.35, 0.7, noise2(x / 9 + 50, z / 9 - 20) * 0.5 + 0.5);
-      if (u > 0.3 * Math.pow(1 - t, 1.6) * chute) continue;
+      if (u > 0.5 * Math.pow(1 - t, 1.5) * chute) continue;
       const p = rng.next();
-      const r = p < 0.5 ? R(0.2, 0.4) : p < 0.88 ? R(0.4, 0.85) * (0.7 + t * 0.6) : R(0.85, 1.8) * (0.6 + t * 0.7);
+      // the great blocks lie against the wall, and it fines outward to cobbles
+      const big = 0.16 * (1 - t) * (1 - t);
+      const r = p < big ? R(0.9, 2.3) : p < big + 0.4 * (1 - t * 0.6) ? R(0.4, 0.9) : R(0.18, 0.4);
       const solid = r >= 0.95;
       if (solid ? !openBig(x, z, r, 3.5) : !open(x, z, 1.2 + r, 0.8 + r) || taken(x, z, r * 0.5)) continue;
-      putRock(x, z, r, { style: rng.chance(0.6) ? 'block' : 'boulder', solid, sink: 0.4 });
-      if (r > 0.5) skirt(x, z, r, rng.int(0, 2), 2);
+      if (r > 0.6) rockGroup(x, z, r, { style: 'block', solid, sink: 0.4 });
+      else putRock(x, z, r, { style: rng.chance(0.75) ? 'block' : 'boulder', sink: 0.4 });
     }
   }
 
@@ -821,9 +826,10 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         else if (v < 0.75) (kind = 'sage_b'), (tint = SCRUB_TINT.dry!);
         else (kind = 'sage_a'), (tint = SCRUB_TINT.pale!);
       } else if (zn === FLOOR) {
+        // (two kinds down here, not three: every kind in a cell is a draw)
         if (v < 0.45) (kind = 'sage_b'), (tint = SCRUB_TINT.grease!);
         else if (v < 0.8) (kind = 'sage_a'), (tint = SCRUB_TINT.sage!);
-        else (kind = 'sage_c'), (tint = SCRUB_TINT.black!);
+        else (kind = 'sage_a'), (tint = SCRUB_TINT.black!);
       } else {
         if (v < 0.35) (kind = 'sage_b'), (tint = SCRUB_TINT.rabbit!);
         else (kind = 'sage_a'), (tint = SCRUB_TINT.sage!);
@@ -866,7 +872,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       // grass keeps off the road, then grows best on its verge where the run-off goes
       const verge = edge < 0.5 ? 0 : edge < 3.2 ? 1.7 : 1;
       const shoulder = edge < 1.8 ? 0.22 : 0;
-      const fence = keepD < 3 ? 2.4 : 1;
+      const fence = keepD < 3 ? 1.5 : 1;
       const foot = F.FOOT[k]!;
       const talus = foot < 12 ? 1 - foot / 12 : 0;
       const rim = F.RIM[k]! < 6 ? 1 : 0;
@@ -879,13 +885,13 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       let tumble = 0;
       if (zn === TOP || zn === HIGH) {
         tuft = (0.2 + 1.3 * meadow) * fine * (shadeK ? 1.35 : 1) * (1 - 0.6 * rim);
-        bunch = 0.012 + 0.11 * meadow * fine;
+        bunch = 0.03 + 0.2 * meadow * fine;
         stonesD = 0.045 + 0.5 * stony + 0.6 * rim + 0.7 * talus;
         stoneD = 0.006 + 0.05 * stony + 0.05 * rim + 0.08 * talus;
         tumble = keepD < 2.5 ? 0.012 : 0.0006;
       } else if (zn === BENCH) {
         tuft = (0.14 + 0.6 * meadow) * fine;
-        bunch = 0.01 + 0.04 * meadow;
+        bunch = 0.025 + 0.08 * meadow;
         stonesD = 0.2 + 0.4 * stony + 0.7 * talus;
         stoneD = 0.025 + 0.05 * stony + 0.08 * talus;
         tumble = 0.002;
@@ -893,7 +899,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         const bank = y - RIVER_Y;
         const wet = Math.max(1 - F.WET[k]! / 10, bank < 2.2 ? 1 : 0);
         tuft = (0.22 + 1.0 * meadow + 1.1 * wet) * fine;
-        bunch = 0.02 + 0.08 * meadow + 0.1 * wet;
+        bunch = 0.04 + 0.15 * meadow + 0.15 * wet;
         stonesD = 0.1 + 0.35 * stony + 0.7 * talus + (bank < 1.2 ? 0.5 : 0);
         stoneD = 0.012 + 0.04 * stony + 0.08 * talus + (bank < 1.2 ? 0.05 : 0);
         reed = bank < 1.5 && F.SL[k]! < 0.5 ? 0.3 : 0;
@@ -911,14 +917,16 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         }
       } else {
         tuft = (0.2 + 0.7 * meadow) * fine;
-        bunch = 0.015 + 0.05 * meadow;
+        bunch = 0.03 + 0.1 * meadow;
         stonesD = 0.15 + 0.4 * stony + 0.7 * talus;
         stoneD = 0.02 + 0.05 * stony + 0.08 * talus;
       }
       tuft *= verge * fence;
       bunch *= (edge < 1.2 ? 0 : 1) * (fence > 1 ? 1.6 : 1);
       // gravel lies in patches a few strides across, with bare sand between
-      stonesD = stonesD * (0.2 + 2.0 * smoothstep(0.05, 0.5, noise2(x / 4.5 + 31, z / 4.5 - 17))) + shoulder;
+      const gravel = smoothstep(0.05, 0.5, noise2(x / 4.5 + 31, z / 4.5 - 17));
+      stonesD = stonesD * (0.15 + 2.2 * gravel) + shoulder;
+      stoneD *= 0.1 + 2.2 * gravel;
       let acc = 0;
       if (u < (acc += tuft)) {
         if (taken(x, z, 0)) continue;
