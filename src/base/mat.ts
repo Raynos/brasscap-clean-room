@@ -32,7 +32,7 @@ const windPos = (amount: any) =>
   })();
 
 /** Set by the frame's tier before any material is made: false on the phone, where a facet stays one flat colour. */
-export const surface = { rich: true };
+export const surface = { rich: true, targets: false };
 
 /**
  * No painted thing is one flat colour. Within a facet the paint is a little
@@ -330,7 +330,9 @@ export function terrainNode(): THREE.Material {
   m.aoNode = vAo;
   // The occlusion pass reads the true facet, not the tilted block above: fed the tilt, it found a
   // crease at the edge of every block and smeared soot over each cliff.
-  m.mrtNode = mrt({ normal: veiledNormal(normalFlat) });
+  // (only where the frame has that second target: a material that brings its own outputs to a frame
+  // without them draws nothing at all, and the phone lost every rock)
+  if (surface.targets) m.mrtNode = mrt({ normal: veiledNormal(normalFlat) });
   m.uniforms = { tRoads: roadTex };
   return m;
 }

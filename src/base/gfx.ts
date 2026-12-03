@@ -430,6 +430,7 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   renderer.shadowMap.enabled = true;
   installPorts(renderer);
   surface.rich = pickTier().name !== 'phone';
+  surface.targets = pickTier().screen !== 'none';
   // the phone lights its fixed lamps from the baked map and keeps real lights for what moves or dies
   poolTier.on = q.has('pools') ? q.get('pools') !== '0' : pickTier().name === 'phone';
   litBase.make = litNode;
