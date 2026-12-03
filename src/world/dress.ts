@@ -3,11 +3,13 @@
 // vegetation and clutter are instanced per cell so they can sway and cull.
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
-import { GROUPS_WORLD, type Physics } from '../physics/physics';
+import { GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
 import { castsFarOnly, castsStatic } from '../render/shadows';
 import { Blocks, piece, type Piece } from './blocks';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
+import { RAILS } from './rails-data';
+import { guardBox } from './rails-logic';
 
 export const CELL = 50;
 
@@ -313,8 +315,19 @@ export class Dresser {
     }
   }
 
+  /** The guards along the deadly drops (rails-data.ts): colliders only, the art lane dresses them. */
+  guards(): void {
+    for (const s of RAILS) {
+      const b = guardBox(s.a, s.b);
+      _c.set(...b.center);
+      _h.set(...b.half);
+      this.physics.addBox(_c, _h, _q.set(...b.quat), GROUPS_RAIL);
+    }
+  }
+
   /** Build everything into meshes. */
   finish(): THREE.Group {
+    this.guards();
     let tris = 0;
     this.bakeStill();
     const blocks = this.blocks;
