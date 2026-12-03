@@ -4,8 +4,7 @@
 #     -p  phone portrait 402x874 at dpr 2 (default: desktop 1440x900 at dpr 1)
 # Each shot opens ?<query> (the base is the default renderer), waits for the game to run 240 frames, prints
 # tier, backend, draws, triangles, the median CPU ms of the render call, lamps
-# lit and shaders with no port, then saves .shots/base-<name>.png. Add `old`
-# as a name prefix (old-name=...) to shoot the same query on the old renderer.
+# lit and shaders with no port, then saves .shots/base-<name>.png.
 # Its own browser session, closed at the end. BASE_URL picks the server
 # (default http://127.0.0.1:5203/).
 set -euo pipefail
@@ -20,12 +19,12 @@ done
 shift $((OPTIND-1))
 URL="${BASE_URL:-http://127.0.0.1:5203/}"
 trap 'agent-browser close >/dev/null 2>&1 || true' EXIT
-JS='(()=>{const g=window.__bc&&__bc.game; if(!g||g.frames<240) return ""; const s=window.__base; if(!s){const i=g.gfx.renderer.info.render; return "old  draws "+i.calls+"  tris "+i.triangles;} return [s.tier,s.backend,"draws "+s.draws,"tris "+s.tris,"cpu "+s.cpu.toFixed(1)+"ms","lamps "+s.lamps,"unported "+s.unported].join("  ")})()'
+JS='(()=>{const g=window.__bc&&__bc.game; if(!g||g.frames<240) return ""; const s=window.__base; if(!s) return ""; return [s.tier,s.backend,"draws "+s.draws,"tris "+s.tris,"cpu "+s.cpu.toFixed(1)+"ms","lamps "+s.lamps,"unported "+s.unported].join("  ")})()'
 first=1
 for arg in "$@"; do
   name="${arg%%=*}"; query="${arg#*=}"
   [ "$query" = "$arg" ] && query=""
-  case "$name" in old-*) url="${URL}?old&${query}" ;; *) url="${URL}?${query}" ;; esac
+  url="${URL}?${query}"
   if [ $first = 1 ]; then
     agent-browser open "$url" >/dev/null
     agent-browser set viewport $W $H $DPR >/dev/null

@@ -44,17 +44,13 @@ if [ $# -gt 0 ]; then
   for id in "$@"; do pick+="$(printf '%s\n' "$LENSES" | grep "^$id|" || true)"$'\n'; done
   LENSES="$(printf '%s' "$pick" | sed '/^$/d')"
 fi
-# Every frame for 5 s: the frame time, and renderer.info as Gfx.render left it
-# (it resets once per frame, so it holds one whole frame: shadows, scene and
-# post), plus the draws of the shadow passes alone (read as they finish).
-# A phone redraws the near shadow map every other frame: its draws and
-# triangles are read from the frames that do (the dearer half).
-# On the render base (src/base, the default renderer; ?old is the one it
-# replaced) the frame's counts are the base's own (gfx.stat), the near maps'
-# redraws are caught where the sun's shadow node places them, and the shadow
-# passes cannot be told apart from the rest: their column reads 0.
-SAMPLE_BASE='(()=>{const G=__bc.game.gfx,sh=G.shadows;const S=window.__bud={ft:[],calls:[],tris:[],shad:[],done:0,near:0};if(!sh.__bud){const p0=sh.place.bind(sh);sh.place=(t,...a)=>{p0(t,...a);if(t.def.radius>0&&window.__bud)window.__bud.near=1};sh.__bud=1}let last=performance.now();const t0=last;const f=()=>{const now=performance.now();S.ft.push(now-last);last=now;S.calls.push(G.stat.draws);S.tris.push(G.stat.tris);S.shad.push(S.near);S.near=0;if(now-t0<5000)requestAnimationFrame(f);else S.done=1};requestAnimationFrame(f);return 1})()'
-SAMPLE='(()=>{const G=__bc.game.gfx;if(G.stat)return 0;const r=G.renderer,sh=G.shadows;if(!sh.__bud){const f0=sh.render.bind(sh);sh.render=(...a)=>{f0(...a);sh.__bud=r.info.render.calls};sh.__bud=0}const S=window.__bud={ft:[],calls:[],tris:[],shad:[],done:0};let last=performance.now();const t0=last;const f=()=>{const now=performance.now();S.ft.push(now-last);last=now;S.calls.push(r.info.render.calls);S.tris.push(r.info.render.triangles);S.shad.push(sh.__bud);if(now-t0<5000)requestAnimationFrame(f);else S.done=1};requestAnimationFrame(f);return 1})()'
+# Every frame for 5 s: the frame time, and the frame's draws and triangles as
+# the render base (src/base) counts them (gfx.stat: one whole frame, shadows,
+# scene and post). A phone redraws the near shadow map every other frame: its
+# draws and triangles are read from the frames that do (the dearer half),
+# caught where the sun's shadow node places the near maps. The shadow passes
+# cannot be told apart from the rest: their column reads 0.
+SAMPLE='(()=>{const G=__bc.game.gfx,sh=G.shadows;const S=window.__bud={ft:[],calls:[],tris:[],shad:[],done:0,near:0};if(!sh.__bud){const p0=sh.place.bind(sh);sh.place=(t,...a)=>{p0(t,...a);if(t.def.radius>0&&window.__bud)window.__bud.near=1};sh.__bud=1}let last=performance.now();const t0=last;const f=()=>{const now=performance.now();S.ft.push(now-last);last=now;S.calls.push(G.stat.draws);S.tris.push(G.stat.tris);S.shad.push(S.near);S.near=0;if(now-t0<5000)requestAnimationFrame(f);else S.done=1};requestAnimationFrame(f);return 1})()'
 READ='(()=>{const S=window.__bud;const q=(a,p)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(p*(s.length-1)))]};const ft=S.ft.slice(2);const k=S.shad.map((v,i)=>v>0?i:-1).filter(i=>i>=0);const pick=(a)=>k.length?k.map(i=>a[i]):a;return [S.done,ft.length,q(pick(S.calls),0.5),q(pick(S.tris),0.5),q(ft,0.5).toFixed(1),q(ft,0.95).toFixed(1),"near" in S?0:q(pick(S.shad),0.5)].join(" ")})()'
 echo "# $(git -C "$ROOT" rev-parse --short HEAD) $(date +%Y-%m-%d)" > "$OUT.part"
 for view in $VIEWS; do
@@ -86,8 +82,7 @@ for view in $VIEWS; do
       printf '%s' "(()=>{const h=__bc.game.extras.happenings;const k=()=>{h.storm=1;requestAnimationFrame(k)};k();return 1})()" | agent-browser eval --stdin >/dev/null
     fi
     agent-browser wait "$SETTLE" >/dev/null
-    on="$(printf '%s' "$SAMPLE" | agent-browser eval --stdin)"
-    [ "$on" = 0 ] && printf '%s' "$SAMPLE_BASE" | agent-browser eval --stdin >/dev/null
+    printf '%s' "$SAMPLE" | agent-browser eval --stdin >/dev/null
     agent-browser wait 5400 >/dev/null
     res="$(printf '%s' "$READ" | agent-browser eval --stdin | tr -d '"')"
     set -- $res
