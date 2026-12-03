@@ -447,3 +447,23 @@ export function inDiscoverRange(px: number, py: number, pz: number, x: number, y
 export function discoveryBanner(kind: Poi['kind']): boolean {
   return kind !== 'shop' && kind !== 'trailhead';
 }
+
+// ------------------------------------------------------------------ a talk holds
+
+/** A talk holds the drifter where it began (the stick does nothing while the words are up). */
+export const TALK = {
+  /** Carried further than this from where it began (a blow, a platform, a horse), the talk is over. */
+  slip: 2.5,
+  /** And further than this from whoever they were talking to (who may have been moved by a script). */
+  apart: 6.5,
+} as const;
+
+/**
+ * Is a talk still on? It holds the drifter, so nothing he does ends it but the
+ * words or the close button: what ends it here is the world carrying the two
+ * apart, a blow landing, a fight starting close by, or death. (A talk box that
+ * stayed up while its speaker was thirty metres off was the bug.)
+ */
+export function talkHolds(t: { moved: number; apart: number; hurt: boolean; fight: boolean; dead: boolean }): boolean {
+  return !t.dead && !t.hurt && !t.fight && t.moved <= TALK.slip && t.apart <= TALK.apart;
+}

@@ -8,6 +8,8 @@ import { newGame, PlayerState } from '../rules/player-state';
 import { POIS, poi } from '../../world/pois';
 import {
   boardConversation,
+  talkHolds,
+  TALK,
   boardMarker,
   buildConversation,
   inDiscoverRange,
@@ -293,5 +295,20 @@ describe('NPC looks and places', () => {
     expect(inDiscoverRange(0, 0, 0, 20, 0, 5)).toBe(true);
     expect(inDiscoverRange(0, 0, 0, 30, 0, 0)).toBe(false);
     expect(inDiscoverRange(0, 0, 0, 5, 40, 0)).toBe(false);
+  });
+});
+
+describe('a talk holds', () => {
+  const still = { moved: 0, apart: 1.6, hurt: false, fight: false, dead: false };
+  it('stays on while the two stand where it began', () => {
+    expect(talkHolds(still)).toBe(true);
+    expect(talkHolds({ ...still, moved: TALK.slip - 0.1 })).toBe(true);
+  });
+  it('ends when the drifter is carried off, they come apart, a blow lands, a fight starts or he dies', () => {
+    expect(talkHolds({ ...still, moved: TALK.slip + 0.1 })).toBe(false);
+    expect(talkHolds({ ...still, apart: TALK.apart + 0.1 })).toBe(false);
+    expect(talkHolds({ ...still, hurt: true })).toBe(false);
+    expect(talkHolds({ ...still, fight: true })).toBe(false);
+    expect(talkHolds({ ...still, dead: true })).toBe(false);
   });
 });

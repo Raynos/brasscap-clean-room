@@ -32,6 +32,7 @@ import {
   REGION_BANDS,
   REGION_NAMES,
   RegionMap,
+  talkHolds,
   type Interactable,
   type MarkerLook,
 } from './logic';
@@ -108,6 +109,10 @@ export class Rpg implements System {
 
     // world scripts land as flags first, so nothing the quest log does at start is missed
     bus.on('script', ({ key }) => this.onScript(key));
+    // a blow landing ends a talk (talkHolds)
+    bus.on('player:damaged', () => {
+      if (this.talkWith) this.talkHurt = true;
+    });
 
     this.regions = RegionMap.fromPois(POIS, EXTRA_ANCHORS, (x, z) => g.terrain.heightAt(x, z));
     this.quests = new QuestLog(st);
@@ -261,6 +266,7 @@ export class Rpg implements System {
     this.quests.update(dt, pl.pos);
     if (this.quests.revision !== this.rev) this.refresh();
     this.npcs.update(dt);
+    this.holdTalk();
     this.town.update(dt);
     this.chat.update(dt);
     this.props.update(dt);
@@ -317,6 +323,32 @@ export class Rpg implements System {
 
   // ================================================================== talking
 
+  /** Who the drifter is talking to, where the talk began, and whether a blow or a fight has broken it. */
+  private talkWith: NpcActor | null = null;
+  private talkStart = new THREE.Vector3();
+  private talkHurt = false;
+  private talkFight = false;
+
+  /** A talk holds the drifter; the world carrying the two apart, a blow or a new fight ends it. */
+  private holdTalk(): void {
+    const a = this.talkWith;
+    if (!a) return;
+    if (!a.talking) {
+      this.talkWith = null;
+      return;
+    }
+    const g = this.game;
+    const p = g.player.pos;
+    const holds = talkHolds({
+      moved: Math.hypot(p.x - this.talkStart.x, p.z - this.talkStart.z),
+      apart: Math.hypot(p.x - a.pos.x, p.z - a.pos.z),
+      hurt: this.talkHurt,
+      fight: !this.talkFight && (g.mobs?.inCombat ?? 0) > 0,
+      dead: g.state.dead,
+    });
+    if (!holds) this.panels.close();
+  }
+
   private talkFrom = new THREE.Vector3();
   private talkAt = new THREE.Vector3();
   private talkTo_ = new THREE.Vector3();
@@ -331,12 +363,18 @@ export class Rpg implements System {
     const conv = buildConversation(this.quests, id, g.state.level);
     const handIns = conv.turnIns.length > 0;
     a.talking = true;
+    this.talkWith = a;
+    this.talkStart.copy(g.player.pos);
+    this.talkHurt = false;
+    // (a fight already on when it began does not end it; one starting does)
+    this.talkFight = (g.mobs?.inCombat ?? 0) > 0;
     a.bark = '';
     a.barkLeft = 0;
     g.player.yaw = Math.atan2(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z);
     this.frameTalk(a);
     this.panels.openDialogue(conv, () => {
       a.talking = false;
+      if (this.talkWith === a) this.talkWith = null;
       if (g.cam.cine?.from === this.talkFrom) g.cam.cine = null;
       if (this.talkKey) lights.remove(this.talkKey);
       this.talkKey = null;
