@@ -127,6 +127,10 @@ export class Mob implements MobView {
   blind = false;
   /** Holds one of the drifter's attack slots (set each frame by the manager, slots-logic.ts). */
   slot = false;
+  /** Own clock: when it last took a slot, began an attack, was hit by the drifter. */
+  slotAt = 0;
+  attackAt = -99;
+  hitAt = -99;
   /** Called off (a happening's pack after it ends): walks away from the drifter until out of sight, then goes. */
   leaving = false;
   leaveT = 0;
@@ -312,6 +316,7 @@ export class Mob implements MobView {
     if (a.kind !== 'erupt' && this.burrowed) return false;
     if (a.kind === 'swoop' && !this.flying) return false;
     this.cur = a;
+    this.attackAt = this.time;
     this.atkT = 0;
     this.fired = false;
     this.hitDone = false;
@@ -396,6 +401,7 @@ export class Mob implements MobView {
     }
     this.hp -= amount;
     this.hurt += amount;
+    this.hitAt = this.time;
     this.body.flinch(Math.max(0.2, shove.amount));
     if (this.hp <= 0) {
       this.hp = 0;

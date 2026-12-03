@@ -18,6 +18,14 @@ export const HOLD_FAR = 15;
 export const BOSS_ENGAGE = 30;
 /** A holder this far off gives its slot up to someone nearer. */
 export const SLOT_DROP = 30;
+/**
+ * A holder that has not swung, fired or thrown for this long (it cannot reach:
+ * another car of the train, no line, a wall) gives its slot up when someone
+ * is waiting.
+ */
+export const SLOT_IDLE = 6;
+/** A waiting one the drifter has hit this recently is first in line for a free slot. */
+export const HIT_FIRST = 3;
 /** Seconds before a blow lands that an off-screen attacker is shown at the edge. */
 export const WARN_LEAD = 0.6;
 
@@ -28,11 +36,17 @@ export interface SlotCandidate {
   boss: boolean;
   /** Held a slot last time. */
   held: boolean;
+  /** Seconds since it last began an attack, or took its slot, whichever is later (holders). */
+  idle?: number;
+  /** Seconds since the drifter last hit it. */
+  hitAgo?: number;
 }
 
 /**
  * The uids that may attack. Bosses always may (and use up a slot when near);
- * then whoever held one already and is still close; then the nearest.
+ * then whoever held one already, is still close and still at work (an idle
+ * holder keeps it only while nobody waits); then whoever the drifter has just
+ * hit; then the nearest.
  */
 export function assignSlots(cands: readonly SlotCandidate[], cap = ATTACKERS): Set<number> {
   const out = new Set<number>();
@@ -43,14 +57,23 @@ export function assignSlots(cands: readonly SlotCandidate[], cap = ATTACKERS): S
     if (c.dist < BOSS_ENGAGE) used++;
   }
   const rest = cands.filter((c) => !c.boss).sort((a, b) => a.dist - b.dist);
+  const waiting = rest.some((c) => !c.held);
   for (const c of rest) {
     if (used >= cap) break;
-    if (c.held && c.dist < SLOT_DROP) {
+    if (c.held && c.dist < SLOT_DROP && (!waiting || (c.idle ?? 0) < SLOT_IDLE)) {
       out.add(c.uid);
       used++;
     }
   }
   for (const c of rest) {
+    if (used >= cap) break;
+    if (out.has(c.uid) || c.held || (c.hitAgo ?? Infinity) > HIT_FIRST) continue;
+    out.add(c.uid);
+    used++;
+  }
+  // (an idle holder steps back behind the others who wait, not in front of them)
+  const order = [...rest.filter((c) => !c.held), ...rest.filter((c) => c.held)];
+  for (const c of order) {
     if (used >= cap) break;
     if (out.has(c.uid)) continue;
     out.add(c.uid);

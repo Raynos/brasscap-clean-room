@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ATTACKERS, BOSS_ENGAGE, SLOT_DROP, WARN_LEAD, assignSlots, edgeWarn, landsIn, type SlotCandidate } from './slots-logic';
+import { ATTACKERS, BOSS_ENGAGE, HIT_FIRST, SLOT_DROP, SLOT_IDLE, WARN_LEAD, assignSlots, edgeWarn, landsIn, type SlotCandidate } from './slots-logic';
 
 const c = (uid: number, dist: number, o: Partial<SlotCandidate> = {}): SlotCandidate => ({ uid, dist, boss: false, held: false, ...o });
 
@@ -20,6 +20,21 @@ describe('attack slots', () => {
     // holder 1 is gone from the list (dead or calmed); holder 2 has drifted too far
     const s = assignSlots([c(2, SLOT_DROP + 1, { held: true }), c(3, 11), c(4, 13), c(5, 40)]);
     expect([...s].sort()).toEqual([3, 4]);
+  });
+
+  it('takes the slot off a holder that has not attacked in a while, when someone waits (a hand on another car)', () => {
+    const s = assignSlots([c(1, 6, { held: true, idle: SLOT_IDLE + 1 }), c(2, 4, { held: true, idle: 1 }), c(3, 12), c(4, 14)]);
+    expect([...s].sort()).toEqual([2, 3]);
+    // nobody waiting: the idle one keeps it
+    expect([...assignSlots([c(1, 6, { held: true, idle: 99 }), c(2, 4, { held: true, idle: 1 })])].sort()).toEqual([1, 2]);
+  });
+
+  it('puts one the drifter has just hit first in line for a free slot', () => {
+    const s = assignSlots([c(1, 3, { held: true, idle: 1 }), c(2, 5), c(3, 13, { hitAgo: 1 })]);
+    expect([...s].sort()).toEqual([1, 3]);
+    // but it does not push a working holder out
+    expect([...assignSlots([c(1, 3, { held: true, idle: 1 }), c(2, 5, { held: true, idle: 2 }), c(3, 13, { hitAgo: 0.5 })])].sort()).toEqual([1, 2]);
+    expect(HIT_FIRST).toBeGreaterThan(0);
   });
 
   it('gives a boss in the fight one slot, so her crew come one at a time', () => {

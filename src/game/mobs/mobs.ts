@@ -772,13 +772,22 @@ export class Mobs implements System, MobHost {
         m.slot = false;
         continue;
       }
-      cands.push({ uid: m.uid, dist: Math.hypot(m.wpos.x - pp.x, m.wpos.z - pp.z), boss: !!m.def.boss, held: m.slot });
+      cands.push({
+        uid: m.uid,
+        dist: Math.hypot(m.wpos.x - pp.x, m.wpos.z - pp.z),
+        boss: !!m.def.boss,
+        held: m.slot,
+        idle: m.time - Math.max(m.attackAt, m.slotAt),
+        hitAgo: m.time - m.hitAt,
+      });
     }
     const ok = assignSlots(cands, this.cap);
     let slotted = 0;
     for (const m of this.list) {
       if (!m.aggro || m.dead || m.leaving) continue;
+      const had = m.slot;
       m.slot = ok.has(m.uid);
+      if (m.slot && !had) m.slotAt = m.time;
       if (m.slot) slotted++;
     }
     const f = this.fight;
