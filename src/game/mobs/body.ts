@@ -45,6 +45,8 @@ export interface Body {
 const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'blade', hatchet: 'blade', pick: 'heavy', maul: 'heavy', revolvers: 'pistol', lever: 'rifle', coachgun: 'rifle', buffalo: 'rifle' };
 const HIT_AT: Record<string, number> = { slash_1: 0.4, slash_2: 0.4, slash_3: 0.5, stab_1: 0.42, heavy_1: 0.55, heavy_2: 0.5, slam: 0.52, whirl: 0.4, throw: 0.5 };
 
+const _e = new THREE.Euler();
+
 function disposeTree(o: THREE.Object3D): void {
   o.removeFromParent();
   o.traverse((c) => {
@@ -68,6 +70,13 @@ export class HumanBody implements Body {
   private swing = 0;
   private aimAmt = 0;
   private flinchAt = -1;
+  /** In a saddle: what he holds stays in his hand when he dies (the ground is not under his own feet). */
+  mounted = false;
+  /** Seconds since he died with something in his hand, or -1; and the thing's fall once the hand lets go. */
+  private dropT = -1;
+  private dropV = new THREE.Vector3();
+  private dropTo = new THREE.Quaternion();
+  private dropSpin = 0;
 
   constructor(def: EnemyDef, seed: number) {
     const look = lookForEnemy(def);
@@ -153,6 +162,49 @@ export class HumanBody implements Body {
     this.anim.play(forward ? 'death_fwd' : 'death_back');
     this.anim.lookYaw = 0;
     this.aimAmt = 0;
+    if (this.weapon && !this.mounted && this.dropT < 0) this.dropT = 0;
+  }
+
+  /**
+   * A dead hand holds nothing. As the knees go the hand opens: the gun or the blade leaves it,
+   * turns once in the air and lies on its side in the dirt beside him. (Held, a dead gunman lay
+   * for seven seconds with his pistol pointed at the sky.) It is the body's own from then on, so
+   * it lies as the body lies and goes when the body goes.
+   */
+  private drop(dt: number): void {
+    const w = this.weapon!.mesh;
+    const was = this.dropT;
+    this.dropT += dt;
+    const LET_GO = 0.2;
+    if (this.dropT < LET_GO) return;
+    if (was < LET_GO) {
+      this.root.attach(w);
+      this.anim.weapon = null;
+      this.anim.carry = 'none';
+      // out to the gun side and a little on, the way the arm was swinging
+      const s = ((this.anim.seed * 3.7) % 1) - 0.5;
+      this.dropV.set(-0.3 + s * 0.4, 0.9, 0.15 + s * 0.5);
+      // at rest it lies on its side, pointing wherever it fell
+      this.dropTo.setFromEuler(_e.set(0, s * 5, Math.PI / 2 + s * 0.2, 'YXZ'));
+      this.dropSpin = 1;
+    }
+    if (this.dropSpin <= 0) return;
+    const REST = 0.03;
+    this.dropV.y -= 9.8 * dt;
+    w.position.addScaledVector(this.dropV, dt);
+    w.quaternion.slerp(this.dropTo, Math.min(1, dt * 9));
+    if (w.position.y <= REST && this.dropV.y < 0) {
+      w.position.y = REST;
+      if (this.dropV.y < -1.2) {
+        // one short skip
+        this.dropV.y *= -0.28;
+        this.dropV.x *= 0.4;
+        this.dropV.z *= 0.4;
+      } else {
+        this.dropSpin = 0;
+        w.quaternion.copy(this.dropTo);
+      }
+    }
   }
 
   update(dt: number): void {
@@ -161,6 +213,7 @@ export class HumanBody implements Body {
     const f = this.human.material.uniforms.uFlash!;
     f.value = Math.max(0, f.value - dt * 6);
     an.update(dt);
+    if (this.dropT >= 0) this.drop(dt);
   }
 
   head(out: THREE.Vector3): THREE.Vector3 {
@@ -287,6 +340,7 @@ export class RiderBody implements Body {
     const coats = ['horse_bay', 'horse_black', 'horse_grey', 'horse_palomino'];
     this.horse = new Steed(STEEDS[coats[seed % coats.length]!]!, seed);
     this.man = new HumanBody({ ...def, scale: 1 }, seed);
+    this.man.mounted = true;
     this.root = this.horse.root;
     this.horse.seat!.add(this.man.root);
     // sit the hips on the saddle
@@ -350,6 +404,7 @@ export class RiderBody implements Body {
     this.man.root.position.set(0.35, 0, -1.7);
     this.man.root.rotation.set(0, 0.5, 0);
     this.man.anim.stop('ride');
+    this.man.mounted = false;
     this.man.die(false);
   }
 

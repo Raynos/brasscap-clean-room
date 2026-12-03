@@ -98,6 +98,9 @@ const DEG = Math.PI / 180;
 let nextUid = 1;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+/** How long the dead lie where they fell, and how long the ground takes to have them, seconds. */
+const CORPSE_LIES = 6;
+const CORPSE_SINKS = 3.2;
 
 export class Mob implements MobView {
   readonly uid = nextUid++;
@@ -123,6 +126,7 @@ export class Mob implements MobView {
   deadT = 0;
   /** Corpse has sunk away; the manager should drop it. */
   gone = false;
+  private dustAcc = 0;
   aggro = false;
   /** Metres a second an attack's lunge is carrying the body this frame, straight ahead. */
   private carried = 0;
@@ -465,6 +469,47 @@ export class Mob implements MobView {
     return this.frame ? this.frame.node.localToWorld(v) : v;
   }
 
+  /** The lie of the ground under the dead, as a lean forward and a lean aside in the body's own frame; eased to. */
+  private lean = [0, 0];
+  private leanTo = [0, 0];
+  private leanAt = -1;
+
+  /**
+   * The dead lie on the ground they fell on, not level in the air above a slope or half inside it:
+   * the fall tips the body to the lie of the land as it goes down.
+   */
+  private lie(dt: number): void {
+    if (this.frame || this.def.rig === 'serpent') return;
+    // sounded as the body slides to rest, then left alone
+    if (this.deadT < 1.4 && this.deadT - this.leanAt > 0.2) {
+      this.leanAt = this.deadT;
+      const ph = this.host.physics;
+      const { x, y, z } = this.pos;
+      const e = 0.6;
+      const g0 = ph.groundY(x, y + 0.7, z, 3);
+      const gx = ph.groundY(x + e, y + 0.7, z, 3);
+      const gz = ph.groundY(x, y + 0.7, z + e, 3);
+      if (g0 > -Infinity && Math.abs(g0 - y) < 0.8) {
+        // the ground's normal, turned into the body's frame
+        const nx = Math.abs(gx - g0) < 0.7 ? (g0 - gx) / e : 0;
+        const nz = Math.abs(gz - g0) < 0.7 ? (g0 - gz) / e : 0;
+        const c = Math.cos(this.yaw);
+        const s = Math.sin(this.yaw);
+        const lx = nx * c - nz * s;
+        const lz = nx * s + nz * c;
+        this.leanTo[0] = Math.atan(lz);
+        this.leanTo[1] = -Math.atan(lx);
+      }
+    }
+    const k = Math.min(1, dt * 7) * Math.min(1, this.deadT / 0.5);
+    this.lean[0] = this.lean[0]! + (this.leanTo[0]! - this.lean[0]!) * k;
+    this.lean[1] = this.lean[1]! + (this.leanTo[1]! - this.lean[1]!) * k;
+    const r = this.body.root;
+    r.rotation.order = 'YXZ';
+    r.rotation.x = this.lean[0]!;
+    r.rotation.z = this.lean[1]!;
+  }
+
   private sync(): void {
     const r = this.body.root;
     r.position.copy(this.pos);
@@ -494,8 +539,38 @@ export class Mob implements MobView {
         const gy = host.physics.groundY(this.pos.x, this.pos.y + 0.5, this.pos.z, 60);
         if (gy > -Infinity && this.pos.y > gy) this.pos.y = Math.max(gy, this.pos.y - (4 + this.deadT * 14) * dt);
       }
-      if (this.deadT > 7) this.pos.y -= dt * 0.5;
-      if (this.deadT > 9.5) this.gone = true;
+      // (one killed in the air comes down, and one that slides on a slope stays on it)
+      if (!this.frame && !this.flying && this.deadT < 1.5) {
+        const gy = host.physics.groundY(this.pos.x, this.pos.y + 0.6, this.pos.z, 30);
+        if (gy > -Infinity) this.settle(gy, dt);
+      }
+      this.lie(dt);
+      // The dead lie a while and then the dust takes them, slowly and all of a piece: the whole body
+      // goes under in three seconds, with dust rising off it, and it leaves a dark patch where it lay.
+      // (It went down at half a metre a second: a lying man was gone in one half-second frame, his hat
+      // and his raised pistol a frame after him.)
+      if (this.deadT > CORPSE_LIES) {
+        const depth = Math.max(0.56 * this.def.scale, this.body.radius * 1.4);
+        const u = (this.deadT - CORPSE_LIES) / CORPSE_SINKS;
+        this.pos.y -= dt * (depth / CORPSE_SINKS) * Math.min(1, 0.35 + u * 1.3);
+        if (!this.frame) {
+          const vfx = host.vfx;
+          // somewhere along the body, from its feet to its head
+          this.body.head(_a);
+          if (this.deadT - dt <= CORPSE_LIES) {
+            _b.copy(this.wpos).lerp(_a, 0.5).setY(this.wpos.y + 0.3);
+            _c.subVectors(_a, this.wpos).setY(0);
+            vfx.mark('stain', _b, _c, Math.max(0.55, _c.length() * 0.55), 9, 1);
+          }
+          this.dustAcc += dt;
+          if (this.dustAcc > 0.16 && u < 0.85) {
+            this.dustAcc = 0;
+            _b.copy(this.wpos).lerp(_a, Math.random()).setY(this.wpos.y + depth * 0.6 + 0.1);
+            vfx.dust(_b, 0.45);
+          }
+        }
+      }
+      if (this.deadT > CORPSE_LIES + CORPSE_SINKS + 0.3) this.gone = true;
       this.body.setMove(0, 0, 0);
       this.body.update(dt);
       this.sync();

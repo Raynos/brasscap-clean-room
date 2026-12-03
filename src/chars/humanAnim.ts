@@ -335,17 +335,22 @@ const C: Record<string, ClipDef> = {
     ],
   },
   death_back: {
-    dur: 0.95,
+    dur: 1.1,
     fadeIn: 0.04,
     hold: true,
     keys: [
       { t: 0, r: { chest: [-0.5, 0.2, 0], spine: [-0.3, 0, 0], head: [-0.5, 0, 0], armL: [0.6, 0, 1.0], armR: [0.5, 0, -1.0], thighL: [0.3, 0, 0], shinL: [0.4, 0, 0], footL: [0, 0, 0], thighR: [-0.3, 0, 0], shinR: [0.7, 0, 0], footR: [0, 0, 0] }, hips: [0, -0.05, -0.1] },
       // the knees go first: he sits back onto his heels over feet that have not moved, and then goes over
-      { t: 0.24, ease: 'out', r: { hips: [-0.25, 0.1, 0], chest: [-0.3, 0.25, 0.05], spine: [-0.15, 0, 0], head: [-0.15, 0.1, 0], armL: [0.3, 0, 1.2], foreL: [-0.5, 0, 0], armR: [0.1, 0, -1.1], foreR: [-0.6, 0, 0], thighL: [-0.85, 0, 0.1], shinL: [1.65, 0, 0], footL: [-0.4, 0, 0], thighR: [-0.75, 0, -0.1], shinR: [1.5, 0, 0], footR: [-0.4, 0, 0] }, hips: [0, -0.3, -0.18] },
-      { t: 0.45, ease: 'in', r: { hips: [-0.9, 0.15, 0], chest: [-0.3, 0.2, 0], spine: [-0.2, 0, 0], head: [-0.4, 0.2, 0], armL: [-0.4, 0, 1.4], foreL: [-0.5, 0, 0], armR: [-0.8, 0, -1.3], foreR: [-0.7, 0, 0], thighL: [-0.2, 0, 0.2], shinL: [1.1, 0, 0], footL: [0, 0, 0], thighR: [0.4, 0, -0.15], shinR: [0.9, 0, 0], footR: [0, 0, 0] }, hips: [0, -0.45, -0.4] },
-      { t: 0.7, ease: 'in', r: { hips: [-1.52, 0.2, 0], chest: [0.05, 0.1, 0], spine: [0.05, 0, 0], head: [0.1, 0.5, 0], armL: [-0.2, 0, 1.5], foreL: [-0.3, 0, 0], armR: [-0.5, 0, -1.2], foreR: [-0.9, 0, 0], thighL: [0.1, 0, 0.25], shinL: [0.6, 0, 0], thighR: [0.35, 0, -0.2], shinR: [0.2, 0, 0] }, hips: [0, -0.84, -0.75] },
-      { t: 0.82, ease: 'out', r: { hips: [-1.45, 0.2, 0], chest: [0.1, 0.1, 0], head: [0.15, 0.5, 0], shinL: [0.75, 0, 0] }, hips: [0, -0.8, -0.78] },
-      { t: 1, r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.05, 0.6, 0], armL: [-0.1, 0, 1.45], foreL: [-0.35, 0, 0], armR: [-0.4, 0, -1.15], foreR: [-1.0, 0, 0], thighL: [0.12, 0, 0.25], shinL: [0.5, 0, 0], thighR: [0.33, 0, -0.2], shinR: [0.15, 0, 0] }, hips: [0, -0.86, -0.8] },
+      { t: 0.21, ease: 'out', r: { hips: [-0.25, 0.1, 0], chest: [-0.3, 0.25, 0.05], spine: [-0.15, 0, 0], head: [-0.15, 0.1, 0], armL: [0.3, 0, 1.2], foreL: [-0.5, 0, 0], armR: [0.1, 0, -1.1], foreR: [-0.6, 0, 0], thighL: [-0.85, 0, 0.1], shinL: [1.65, 0, 0], footL: [-0.4, 0, 0], thighR: [-0.75, 0, -0.1], shinR: [1.5, 0, 0], footR: [-0.4, 0, 0] }, hips: [0, -0.3, -0.18] },
+      { t: 0.39, ease: 'in', r: { hips: [-0.9, 0.15, 0], chest: [-0.3, 0.2, 0], spine: [-0.2, 0, 0], head: [-0.4, 0.2, 0], armL: [-0.4, 0, 1.4], foreL: [-0.5, 0, 0], armR: [-0.8, 0, -1.3], foreR: [-0.7, 0, 0], thighL: [-0.2, 0, 0.2], shinL: [1.1, 0, 0], footL: [0, 0, 0], thighR: [0.4, 0, -0.15], shinR: [0.9, 0, 0], footR: [0, 0, 0] }, hips: [0, -0.45, -0.4] },
+      // the back lands, and the arms and the head are still on their way down
+      { t: 0.6, ease: 'in', r: { hips: [-1.52, 0.2, 0], chest: [0.08, 0.1, 0], spine: [0.06, 0, 0], head: [0.3, 0.4, 0], armL: [-0.5, 0, 1.4], foreL: [-0.5, 0, 0], armR: [-0.8, 0.3, -1.2], foreR: [-0.9, 0, 0], thighL: [-0.35, 0.1, 0.25], shinL: [0.7, 0, 0], thighR: [-0.5, -0.2, -0.2], shinR: [0.6, 0, 0] }, hips: [0, -0.84, -0.75] },
+      { t: 0.7, ease: 'out', r: { hips: [-1.45, 0.2, 0], chest: [0.1, 0.1, 0], spine: [0.04, 0, 0], head: [0.12, 0.5, 0], armL: [-0.2, 0.1, 1.42], foreL: [-0.35, 0, 0], armR: [-0.4, 0.8, -1.1], foreR: [-0.95, 0, 0], thighL: [-0.2, 0.2, 0.3], shinL: [0.4, 0, 0], thighR: [-0.5, -0.4, -0.3], shinR: [0.8, 0, 0] }, hips: [0, -0.8, -0.78] },
+      // the hands hit the dirt a beat after the shoulders, and lift once
+      { t: 0.8, ease: 'in', r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.0, 0.62, 0], armL: [0.07, 0.25, 1.36], foreL: [-0.12, 0, 0], armR: [0.08, 1.57, -1.0], foreR: [-1.0, 0, 0], thighL: [-0.06, 0.3, 0.3], shinL: [0.14, 0, 0], thighR: [-0.36, -0.6, -0.36], shinR: [0.72, 0, 0] }, hips: [0, -0.86, -0.8] },
+      { t: 0.89, ease: 'out', r: { hips: [-1.54, 0.2, 0], head: [0.06, 0.6, 0], armL: [-0.04, 0.25, 1.33], foreL: [-0.22, 0, 0], armR: [-0.03, 1.5, -0.98], foreR: [-1.08, 0, 0], thighR: [-0.4, -0.6, -0.36], shinR: [0.78, 0, 0] }, hips: [0, -0.86, -0.8] },
+      // at rest: on his back, one arm flung wide, the gun hand open by his head, a knee fallen out
+      { t: 1, ease: 'in', r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.02, 0.64, 0], armL: [0.07, 0.25, 1.3], foreL: [-0.16, 0, 0], handL: [0, 0, 0.2], armR: [0.09, 1.57, -0.98], foreR: [-1.05, 0, 0], handR: [-0.2, 0, 0], thighL: [-0.06, 0.3, 0.3], shinL: [0.14, 0, 0], footL: [0.5, 0.3, 0], thighR: [-0.34, -0.6, -0.36], shinR: [0.7, 0, 0], footR: [0.4, -0.3, 0] }, hips: [0, -0.86, -0.8] },
     ],
   },
   death_fwd: {
