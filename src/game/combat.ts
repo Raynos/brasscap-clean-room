@@ -257,7 +257,8 @@ class Viewmodel {
       g.position.set(x, y, z);
       g.rotation.set(
         THREE.MathUtils.lerp(def.hip.rx, isLeft ? 0 : def.ads.rx, k) + kick * 0.26 - down * 0.9 + rl * 0.5 - rlDip * 0.07 + this.swayY - lever * 0.22,
-        THREE.MathUtils.lerp(def.hip.ry * side, isLeft ? 0 : def.ads.ry, k) + this.swayX * side * 0 + this.swayX + sprint * 0.5 * side,
+        // (turned in at the crosshair, the pair crossed like shears when tipped up to reload: they open out for it)
+        THREE.MathUtils.lerp(def.hip.ry * side * (1 - rl), isLeft ? 0 : def.ads.ry, k) + this.swayX * side * 0 + this.swayX + sprint * 0.5 * side,
         THREE.MathUtils.lerp(def.hip.rz * side, isLeft ? 0 : def.ads.rz, k) + rlRoll + rl * 0.55 * side + sprint * 0.3 * side + lever * 0.25,
       );
     };
