@@ -193,7 +193,11 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(nFine.mul(0.28).add(0.86));
     // the face is built of blocks: tall jointed columns, and within them ledgy courses, each block its
     // own tone with a dark joint round it; dark streaks of varnish run down from the rim
-    const along = select(abs(n.x).greaterThan(abs(n.z)), wp.z, wp.x);
+    // (which way a wall runs is asked of its rounded normal. Asked of each triangle, on a wall that
+    // runs corner to corner of the map neighbours answered differently, each took its blocks from
+    // another pattern, and a band of the cliff was torn into saw teeth of two tones.)
+    const sn = normalize(vSn);
+    const along = select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x);
     const column = D(vec2(along.div(64), wp.y.div(110)));
     const course = D(vec2(along.div(22), wp.y.div(10)));
     rock.mulAssign(column.g.mul(0.3).add(0.85));
@@ -201,7 +205,7 @@ export function terrainNode(): THREE.Material {
     // each slab's own turn to the sun shows in its colour too: gold where it faces the light, a
     // deeper red where it turns away, and a dark hair of a joint between
     const blk = blockOf(along, wp.y);
-    const sideC = normalize(cross(vec3(0, 1, 0), n).add(vec3(1e-4, 0, 0)));
+    const sideC = normalize(cross(vec3(0, 1, 0), sn).add(vec3(1e-4, 0, 0)));
     const toSun = dot(sideC, air.sunDir).mul(blk.x.sub(0.5)).mul(2).add(blk.y.sub(0.5).mul(air.sunDir.y).mul(2));
     const faceC = float(1).sub(smoothstep(0.45, 0.85, n.y));
     rock.mulAssign(mix(vec3(1), mix(vec3(0.84, 0.74, 0.8), vec3(1.12, 1.2, 1.02), smoothstep(-0.5, 0.5, toSun)), faceC));
@@ -369,11 +373,25 @@ export function terrainNode(): THREE.Material {
   // Every block of the joint pattern tilts its own way, so it takes the sun as its own facet and
   // the face breaks into ledges and slabs.
   const facet = 0.9;
+  // Where a wall only grazes the sun, each small triangle of it falls one side or the other of the
+  // light by its own slight turn, and the wall was strewn with hard dark triangles in bow-tie
+  // pairs. There the wall is lit by its rounded normal, and the terminator is a grade.
+  const grazed = (n: any) => {
+    const sn = normalize(vSn);
+    const a = dot(n, air.sunDir);
+    const b = dot(sn, air.sunDir);
+    const k = float(1).sub(smoothstep(0.1, 0.42, abs(b)));
+    // (and anywhere, a triangle that disagrees with the slope it is part of about which side of the
+    // sun it is on: one dark triangle on a lit bank, or one lit on a dark)
+    const lone = float(1).sub(smoothstep(-0.08, 0.14, a)).mul(smoothstep(0.02, 0.24, b)).add(smoothstep(-0.14, 0.08, a).mul(float(1).sub(smoothstep(-0.24, -0.02, b))));
+    return normalize(mix(n, sn, max(k, lone)));
+  };
   if (surface.rich) {
     m.normalNode = Fn(() => {
       const wp = positionWorld;
-      const n = normalWorldGeometry;
-      const along = select(abs(n.x).greaterThan(abs(n.z)), wp.z, wp.x);
+      const n = grazed(normalWorldGeometry);
+      const sn = normalize(vSn);
+      const along = select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x);
       // three sizes: the upright blocks (blockOf), the jointed columns of the colour above, and
       // (faintly, or the face turns to brickwork) its courses
       const column = D(vec2(along.div(64), wp.y.div(110))).g.sub(0.5);
@@ -394,7 +412,7 @@ export function terrainNode(): THREE.Material {
     })();
   } else {
     m.normalNode = Fn(() => {
-      const n = normalWorldGeometry;
+      const n = grazed(normalWorldGeometry);
       const soft = normalize(mix(n, normalize(vSn), groundOf(positionWorld, n).mul(0.85)));
       return normalize(cameraViewMatrix.mul(vec4(soft, 0)).xyz);
     })();
