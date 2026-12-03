@@ -20,8 +20,8 @@ export const WOOD = {
   tan: 0xa98860,
   black: 0x2c2420,
 };
-const GLASS_LIT: Col = [3.4, 2.0, 0.75];
-const GLASS_DIM: Col = [1.5, 0.85, 0.34];
+const GLASS_LIT: Col = [2.5, 1.45, 0.52];
+const GLASS_DIM: Col = [1.35, 0.76, 0.3];
 const GLASS_DARK = 0x2a3340;
 const IRON = 0x33302e;
 const TIN_ROOF = 0x7f8388;
@@ -52,6 +52,8 @@ export interface BuildingSpec {
   chimney?: boolean;
   /** Boardwalk depth in front (0 = none). */
   deck?: number;
+  /** How the walls are boarded; left out, the seed picks (barns are always board and batten). */
+  siding?: 'clap' | 'batten';
   seed?: number;
 }
 
@@ -75,12 +77,212 @@ function boards(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, 
   }
 }
 
-function windowAt(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, trim: Col, glass: Col, glassGloss: number): void {
-  m.box(x, y, z + 0.03, w + 0.22, h + 0.22, 0.07, trim, 0);
-  m.box(x, y, z + 0.06, w, h, 0.04, glass, glassGloss);
-  m.box(x, y, z + 0.085, 0.05, h, 0.02, trim, 0);
-  m.box(x, y, z + 0.085, w, 0.05, 0.02, trim, 0);
-  m.box(x, y - h / 2 - 0.14, z + 0.1, w + 0.34, 0.07, 0.16, trim, 0); // sill
+/** Sun, dust and rain on a wall: dark and stained by the ground, bleached toward the eave. */
+function weather(col: Col, y: number, y0: number, y1: number): [number, number, number] {
+  const t = Math.min(1, Math.max(0, (y - y0) / Math.max(0.01, y1 - y0)));
+  const splash = Math.max(0, 1 - (y - y0) / 0.7);
+  return mixCol(shade(col, 0.9 + 0.16 * t - 0.2 * splash * splash), 0x9a7a5e, 0.1 * splash + 0.06 * t);
+}
+
+/**
+ * Clapboard on the local XY plane at z, facing +z: horizontal boards, each
+ * leaning out to its lower edge and lapping the one below, so every course
+ * throws a line of shade. Boards are cut to length; joints fall where they fall.
+ */
+function clapboard(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z: number, col: Col, rng: Rng, bh = 0.21): void {
+  const n = Math.max(1, Math.round((y1 - y0) / bh));
+  const h = (y1 - y0) / n;
+  const lap = 0.03;
+  {
+    // the sheathing behind the boards: closes the laps, so no light leaks through a wall into its shadow
+    const dk = shade(col, 0.4);
+    const k0 = m.vert(x0, y0, z, dk, 0);
+    const k1 = m.vert(x1, y0, z, dk, 0);
+    const k2 = m.vert(x1, y1, z, dk, 0);
+    const k3 = m.vert(x0, y1, z, dk, 0);
+    m.tri(k0, k1, k2);
+    m.tri(k0, k2, k3);
+  }
+  for (let i = 0; i < n; i++) {
+    const ya = y0 + i * h;
+    const yb = ya + h;
+    let a = x0;
+    while (a < x1 - 0.01) {
+      let b = a + 2.2 + rng.next() * 2.6;
+      if (b > x1 - 0.5) b = x1;
+      // most boards are near the wall's colour; now and then one is a newer, paler or older, darker plank
+      const odd = rng.next();
+      const c = weather(odd > 0.93 ? mixCol(col, 0xb8a68c, 0.4) : odd < 0.06 ? shade(col, 0.74) : shade(col, 0.9 + rng.next() * 0.2), ya, y0, y1);
+      const lo = shade(c, 1.04);
+      const hi = shade(c, 0.66); // under the lap of the board above
+      const i0 = m.vert(a, ya, z + lap, lo, 0);
+      const i1 = m.vert(b, ya, z + lap, lo, 0);
+      const i2 = m.vert(b, yb, z + 0.004, hi, 0);
+      const i3 = m.vert(a, yb, z + 0.004, hi, 0);
+      m.tri(i0, i1, i2);
+      m.tri(i0, i2, i3);
+      a = b;
+    }
+  }
+}
+
+/** Board and batten on the local XY plane at z, facing +z: wide upright boards, a narrow strip over every joint. */
+function batten(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z: number, col: Col, rng: Rng, bw = 0.36): void {
+  const n = Math.max(1, Math.round((x1 - x0) / bw));
+  const w = (x1 - x0) / n;
+  for (let i = 0; i < n; i++) {
+    const a = x0 + i * w;
+    const b = a + w;
+    const odd = rng.next();
+    const c = odd > 0.92 ? mixCol(col, 0xb8a68c, 0.4) : odd < 0.07 ? shade(col, 0.72) : shade(col, 0.88 + rng.next() * 0.24);
+    // boards are sawn a little uneven at the foot
+    const foot = y0 - rng.next() * 0.05;
+    const i0 = m.vert(a, foot, z, weather(c, y0, y0, y1), 0);
+    const i1 = m.vert(b, foot, z, weather(c, y0, y0, y1), 0);
+    const i2 = m.vert(b, y1, z, weather(c, y1, y0, y1), 0);
+    const i3 = m.vert(a, y1, z, weather(c, y1, y0, y1), 0);
+    m.tri(i0, i1, i2);
+    m.tri(i0, i2, i3);
+    if (i > 0) {
+      // the batten over the joint: a low ridge, lit on one side and shaded on the other
+      const bc = shade(col, 0.8 + rng.next() * 0.14);
+      const l0 = m.vert(a - 0.035, y0, z, shade(bc, 1.1), 0);
+      const t0 = m.vert(a, y0, z + 0.03, shade(bc, 1.1), 0);
+      const r0 = m.vert(a + 0.035, y0, z, shade(bc, 0.7), 0);
+      const l1 = m.vert(a - 0.035, y1, z, shade(bc, 1.1), 0);
+      const t1 = m.vert(a, y1, z + 0.03, shade(bc, 1.1), 0);
+      const r1 = m.vert(a + 0.035, y1, z, shade(bc, 0.7), 0);
+      m.tri(l0, t0, t1);
+      m.tri(l0, t1, l1);
+      m.tri(t0, r0, r1);
+      m.tri(t0, r1, t1);
+    }
+  }
+}
+
+const _e = new THREE.Vector3();
+const _s = new THREE.Vector3();
+const _n = new THREE.Vector3();
+const _a0 = new THREE.Vector3();
+const _a1 = new THREE.Vector3();
+const _p = new THREE.Vector3();
+
+/**
+ * One plane of a roof, in the builder's local frame. `o` is a lower corner,
+ * `e` runs the length of the eave and `s` up the slope to the ridge (both
+ * full-length); the outside is the side e x s points to. Wooden roofs are laid
+ * in courses of split shingles, each a little proud of the one above it; tin
+ * is in long sheets with a standing seam between them.
+ */
+export function roofPlane(
+  m: MeshBuilder,
+  o: [number, number, number],
+  e: [number, number, number],
+  s: [number, number, number],
+  col: Col,
+  rng: Rng,
+  tin = false,
+  underside = false,
+): void {
+  _e.set(e[0], e[1], e[2]);
+  _s.set(s[0], s[1], s[2]);
+  _n.crossVectors(_e, _s).normalize();
+  const len = _e.length();
+  const run = _s.length();
+  const gloss = tin ? 0.5 : 0;
+  const v = (base: THREE.Vector3, t: number, lift: number, c: Col) => {
+    _p.copy(base).addScaledVector(_e, t).addScaledVector(_n, lift);
+    return m.vert(_p.x, _p.y, _p.z, c, gloss);
+  };
+  const nc = tin ? Math.max(1, Math.round(run / 2.4)) : Math.max(2, Math.round(run / 0.44));
+  for (let c = 0; c < nc; c++) {
+    _a0.set(o[0], o[1], o[2]).addScaledVector(_s, c / nc);
+    _a1.set(o[0], o[1], o[2]).addScaledVector(_s, (c + 1) / nc);
+    const sw = tin ? 0.66 : 0.62;
+    {
+      // the butts of the course: one dark line along its lower edge
+      const dk = shade(col, 0.42);
+      const r0 = v(_a0, 0, 0, dk);
+      const r1 = v(_a0, 1, 0, dk);
+      const r2 = v(_a0, 1, tin ? 0.012 : 0.045, dk);
+      const r3 = v(_a0, 0, tin ? 0.012 : 0.045, dk);
+      m.tri(r0, r1, r2);
+      m.tri(r0, r2, r3);
+    }
+    let t = tin ? 0 : -rng.next() * sw;
+    while (t < len - 0.01) {
+      const ta = Math.max(0, t);
+      let tb = t + (tin ? sw : sw * (0.7 + rng.next() * 0.6));
+      if (tb > len - 0.12) tb = len;
+      t = tb;
+      const a = ta / len;
+      const b = tb / len;
+      const odd = rng.next();
+      const cc = tin
+        ? odd < 0.12
+          ? mixCol(col, 0x8a4a2a, 0.45) // a sheet gone to rust
+          : shade(col, 0.86 + rng.next() * 0.26)
+        : odd > 0.93
+          ? mixCol(col, 0xa89880, 0.45) // split fresh, not yet weathered
+          : odd < 0.07
+            ? shade(col, 0.62)
+            : shade(col, 0.8 + rng.next() * 0.34);
+      const th = tin ? 0.012 : 0.045;
+      const lo = v(_a0, a, th, cc);
+      const lo1 = v(_a0, b, th, cc);
+      const hi1 = v(_a1, b, 0, shade(cc, tin ? 0.94 : 0.78));
+      const hi = v(_a1, a, 0, shade(cc, tin ? 0.94 : 0.78));
+      m.tri(lo, lo1, hi1);
+      m.tri(lo, hi1, hi);
+      if (tin && tb < len) {
+        // a standing seam: a small ridge where two sheets meet
+        const sc = shade(col, 0.9);
+        const k = 0.035 / len;
+        const b0 = v(_a0, b - k, 0.012, sc);
+        const t0 = v(_a0, b, 0.05, shade(sc, 1.12));
+        const c0 = v(_a0, b + k, 0.012, shade(sc, 0.7));
+        const b1 = v(_a1, b - k, 0, sc);
+        const t1 = v(_a1, b, 0.038, shade(sc, 1.12));
+        const c1 = v(_a1, b + k, 0, shade(sc, 0.7));
+        m.tri(b0, t0, t1);
+        m.tri(b0, t1, b1);
+        m.tri(t0, c0, c1);
+        m.tri(t0, c1, t1);
+      }
+    }
+  }
+  if (underside) {
+    _a0.set(o[0], o[1], o[2]);
+    _a1.copy(_a0).add(_s);
+    const dk = shade(col, 0.5);
+    const u0 = v(_a0, 0, -0.01, dk);
+    const u1 = v(_a0, 1, -0.01, dk);
+    const u2 = v(_a1, 1, -0.01, shade(dk, 0.8));
+    const u3 = v(_a1, 0, -0.01, shade(dk, 0.8));
+    m.tri(u0, u2, u1);
+    m.tri(u0, u3, u2);
+  }
+}
+
+function windowAt(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, trim: Col, glass: Col, glassGloss: number, shutter?: Col): void {
+  // casing, standing proud of the boards
+  m.box(x, y, z + 0.045, w + 0.24, h + 0.24, 0.09, trim, 0);
+  m.box(x, y, z + 0.075, w, h, 0.04, glass, glassGloss);
+  // a half curtain behind the lower sash of a lit window
+  if (glassGloss === 0) m.box(x, y - h * 0.22, z + 0.098, w * 0.96, h * 0.5, 0.006, shade(glass, 0.5), 0);
+  m.box(x, y, z + 0.1, 0.05, h, 0.025, trim, 0);
+  m.box(x, y + h * 0.04, z + 0.1, w, 0.055, 0.025, trim, 0);
+  m.box(x, y - h / 2 - 0.15, z + 0.11, w + 0.4, 0.07, 0.2, shade(trim, 1.1), 0); // sill
+  m.box(x, y - h / 2 - 0.22, z + 0.07, w + 0.2, 0.08, 0.1, shade(trim, 0.8), 0); // apron
+  m.box(x, y + h / 2 + 0.17, z + 0.1, w + 0.44, 0.07, 0.2, shade(trim, 1.05), 0); // drip cap
+  m.box(x, y + h / 2 + 0.11, z + 0.08, w + 0.3, 0.06, 0.13, shade(trim, 0.82), 0);
+  if (shutter) {
+    for (const sx of [-1, 1]) {
+      const cx = x + sx * (w / 2 + 0.12 + w * 0.2);
+      m.box(cx, y, z + 0.05, w * 0.4, h + 0.06, 0.04, shutter, 0);
+      for (let i = 0; i < 5; i++) m.box(cx, y - h * 0.4 + (h * 0.8 * i) / 4, z + 0.074, w * 0.32, 0.05, 0.015, shade(shutter, 0.72), 0);
+    }
+  }
 }
 
 function doorAt(m: MeshBuilder, kind: BuildingSpec['door'], x: number, z: number, trim: Col, wall: Col, y0: number): void {
@@ -151,7 +353,14 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
   const two = h > 5;
   const lit = s.lit ?? 1;
   const roofCol = s.roof ?? SHINGLE;
-  const trim = s.trim;
+  // paint that has stood years of this sun: every colour a little toward dust
+  const aged = (c: Col, k: number): [number, number, number] => {
+    const [r, g, b] = shade(c, 1);
+    const l = r * 0.3 + g * 0.5 + b * 0.2;
+    return mixCol(mixCol(c, [l, l, l], k), 0x9c8468, k * 0.4);
+  };
+  const trim = aged(s.trim, 0.3);
+  const wall = aged(s.wall, 0.28);
   d.place(
     x,
     z,
@@ -178,61 +387,71 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
           : s.frontStyle === 'peak'
             ? (px: number) => top + Math.max(0, 1 - Math.abs(px) / (w * 0.5)) * 1.3
             : undefined;
-      boards(m, -w / 2, w / 2, fl, top, 0, s.wall, rng, 0.42, frontTop);
+      const clap = (s.siding ?? (s.door === 'barn' || rng.chance(0.35) ? 'batten' : 'clap')) === 'clap';
+      const side = clap ? clapboard : batten;
+      side(m, -w / 2, w / 2, fl, top, 0, wall, rng);
+      // a shaped false front rises above the boarding in upright planks
+      if (frontTop) boards(m, -w / 2, w / 2, top, top, 0, shade(wall, 0.96), rng, 0.3, frontTop);
+      // a skirt board along the foot of the wall
+      m.box(0, fl + 0.11, 0.03, w + 0.06, 0.22, 0.06, shade(trim, 0.86), 0);
       if (s.front) {
         // the false front has a back, and a cornice to finish it
         m.push().translate(0, 0, -0.16).rotate(0, Math.PI, 0);
-        boards(m, -w / 2, w / 2, h - 0.2, top, 0, shade(s.wall, 0.7), rng, 0.6, frontTop);
+        boards(m, -w / 2, w / 2, h - 0.2, top, 0, shade(wall, 0.7), rng, 0.6, frontTop);
         m.pop();
         if (!frontTop || s.frontStyle === 'stepped') {
           m.box(0, top + 0.09, 0.06, w + 0.36, 0.18, 0.42, trim, 0);
           m.box(0, top - 0.14, 0.1, w + 0.2, 0.1, 0.3, shade(trim, 0.8), 0);
+          // brackets under the cornice
+          const nb = Math.max(3, Math.round(w / 0.9));
+          for (let i = 0; i <= nb; i++) m.box(-w / 2 + 0.12 + ((w - 0.24) * i) / nb, top - 0.3, 0.14, 0.1, 0.24, 0.2, shade(trim, 0.92), 0);
           if (s.frontStyle === 'stepped') m.box(0, top + 0.79, 0.06, w * 0.48 + 0.3, 0.18, 0.42, trim, 0);
         }
       }
       // corner boards
-      m.box(-w / 2, (fl + h) / 2, 0.02, 0.2, h - fl, 0.12, trim, 0);
-      m.box(w / 2, (fl + h) / 2, 0.02, 0.2, h - fl, 0.12, trim, 0);
+      const ct = s.front ? top : h;
+      m.box(-w / 2, (fl + ct) / 2, 0.02, 0.2, ct - fl, 0.14, trim, 0);
+      m.box(w / 2, (fl + ct) / 2, 0.02, 0.2, ct - fl, 0.14, trim, 0);
       // sides and back
       const ridge = h + w * 0.2;
       m.push().translate(-w / 2, 0, -dep / 2).rotate(0, -Math.PI / 2, 0);
-      boards(m, -dep / 2, dep / 2, fl, h, 0, shade(s.wall, 0.9), rng, 0.5);
+      side(m, -dep / 2, dep / 2, fl, h, 0, shade(wall, 0.9), rng);
+      m.box(dep / 2, (fl + h) / 2, 0.02, 0.16, h - fl, 0.1, trim, 0);
       m.pop();
       m.push().translate(w / 2, 0, -dep / 2).rotate(0, Math.PI / 2, 0);
-      boards(m, -dep / 2, dep / 2, fl, h, 0, shade(s.wall, 0.9), rng, 0.5);
+      side(m, -dep / 2, dep / 2, fl, h, 0, shade(wall, 0.9), rng);
+      m.box(-dep / 2, (fl + h) / 2, 0.02, 0.16, h - fl, 0.1, trim, 0);
       m.pop();
       m.push().translate(0, 0, -dep).rotate(0, Math.PI, 0);
-      boards(m, -w / 2, w / 2, fl, h, 0, shade(s.wall, 0.82), rng, 0.5, (px) => h + (1 - Math.abs(px) / (w / 2)) * (ridge - h));
+      side(m, -w / 2, w / 2, fl, h, 0, shade(wall, 0.82), rng);
+      boards(m, -w / 2, w / 2, h, h, 0, shade(wall, 0.8), rng, 0.3, (px) => h + (1 - Math.abs(px) / (w / 2)) * (ridge - h));
       m.pop();
       if (!s.front) {
         // an honest gable on the street
-        boards(m, -w / 2, w / 2, h - 0.01, h, 0.001, s.wall, rng, 0.42, (px) => h + (1 - Math.abs(px) / (w / 2)) * (ridge - h));
+        boards(m, -w / 2, w / 2, h - 0.01, h, 0.001, wall, rng, 0.3, (px) => h + (1 - Math.abs(px) / (w / 2)) * (ridge - h));
       }
 
-      // ---- roof: two slopes with a little overhang, in courses
+      // ---- roof: two slopes with a little overhang, shingled or in tin
       const ov = 0.35;
-      const courses = 4;
-      for (const sx of [-1, 1]) {
-        for (let c = 0; c < courses; c++) {
-          const u0 = c / courses;
-          const u1 = (c + 1) / courses;
-          const xa = sx * (w / 2 + ov) * (1 - u0);
-          const xb = sx * (w / 2 + ov) * (1 - u1);
-          const ya = h - 0.1 + (ridge - h + 0.1) * u0 - (c === 0 ? 0.12 : 0);
-          const yb = h - 0.1 + (ridge - h + 0.1) * u1;
-          const col = shade(roofCol, 0.82 + rng.next() * 0.3);
-          const z0 = s.front ? -0.16 : ov;
-          const z1 = -dep - ov;
-          const i0 = m.vert(xa, ya, z0, col, roofCol === TIN_ROOF ? 0.5 : 0);
-          const i1 = m.vert(xb, yb + 0.04, z0, col, roofCol === TIN_ROOF ? 0.5 : 0);
-          const i2 = m.vert(xb, yb + 0.04, z1, shade(col, 0.9), roofCol === TIN_ROOF ? 0.5 : 0);
-          const i3 = m.vert(xa, ya, z1, shade(col, 0.9), roofCol === TIN_ROOF ? 0.5 : 0);
-          if (sx > 0) {
-            m.tri(i0, i2, i1);
-            m.tri(i0, i3, i2);
-          } else {
-            m.tri(i0, i1, i2);
-            m.tri(i0, i2, i3);
+      const tin = roofCol === TIN_ROOF;
+      {
+        const z0 = s.front ? -0.16 : ov;
+        const z1 = -dep - ov;
+        const ex = w / 2 + ov;
+        const ey = h - 0.22;
+        // (east slope: eave runs back along -z; west slope: forward, so each plane faces out)
+        roofPlane(m, [ex, ey, z0], [0, 0, z1 - z0], [-ex, ridge + 0.04 - ey, 0], roofCol, rng, tin);
+        roofPlane(m, [-ex, ey, z1], [0, 0, z0 - z1], [ex, ridge + 0.04 - ey, 0], roofCol, rng, tin);
+        // fascia along both eaves, and bargeboards on an honest gable
+        for (const sx of [-1, 1]) m.box(sx * (ex - 0.04), ey - 0.08, (z0 + z1) / 2, 0.06, 0.2, z0 - z1, shade(trim, 0.85), 0);
+        if (!s.front) {
+          const rise = ridge - ey;
+          const ang = Math.atan2(rise, ex);
+          const bl = Math.hypot(rise, ex);
+          for (const sx of [-1, 1]) {
+            m.push().translate((sx * ex) / 2, ey + rise / 2 - 0.04, z0 - 0.03).rotate(0, 0, -sx * ang);
+            m.box(0, 0, 0, bl, 0.2, 0.06, shade(trim, 0.92), 0);
+            m.pop();
           }
         }
       }
@@ -246,11 +465,13 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
 
       // ---- door and windows
       const doorKind = s.door ?? 'single';
-      doorAt(m, doorKind, 0, 0, trim, s.wall, fl);
+      doorAt(m, doorKind, 0, 0, trim, wall, fl);
       const doorHalf = doorKind === 'none' ? 0 : doorKind === 'barn' ? 1.7 : doorKind === 'double' ? 1.15 : doorKind === 'batwing' ? 0.95 : 0.75;
       const nw = s.windows ?? 2;
       const span = w / 2 - doorHalf - 0.35;
       const perSide = Math.ceil(nw / 2);
+      const shutters = rng.chance(0.4);
+      const shutterCol = shade(trim, 0.9);
       const glassFor = () => (lit === 2 || (lit === 1 && rng.chance(0.6)) ? (rng.chance(0.5) ? GLASS_LIT : GLASS_DIM) : GLASS_DARK);
       for (let i = 0; i < nw; i++) {
         const side = i % 2 ? 1 : -1;
@@ -258,7 +479,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         const cx = side * (doorHalf + 0.35 + (span * (k + 0.5)) / perSide);
         const ww = Math.min(1.5, (span / perSide) * 0.62);
         const g = glassFor();
-        windowAt(m, cx, fl + 1.5, 0, ww, 1.35, trim, g, g === GLASS_DARK ? 0.8 : 0);
+        windowAt(m, cx, fl + 1.5, 0, ww, 1.35, trim, g, g === GLASS_DARK ? 0.8 : 0, shutters && span / perSide > ww * 1.9 ? shutterCol : undefined);
       }
       if (two) {
         const nu = s.upper ?? 3;
@@ -303,28 +524,13 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
           m.push().translate(w / 2, 0, deck / 2).rotate(0, Math.PI / 2, 0);
           railing(m, -deck / 2, deck / 2, py + fl + 0.17, 0, trim);
           m.pop();
-          doorAt(m, 'single', 0, 0, trim, s.wall, py + fl + 0.2);
+          doorAt(m, 'single', 0, 0, trim, wall, py + fl + 0.2);
         } else {
-          // shed roof in three courses
+          // a shed roof over the walk, shingled like the house, seen from below as well
           const y1 = py + fl + 0.75;
           const y0 = py + fl + 0.12;
-          for (let c = 0; c < 3; c++) {
-            const u0 = c / 3;
-            const u1 = (c + 1) / 3;
-            const col = shade(roofCol, 0.85 + rng.next() * 0.28);
-            const za = (deck + 0.3) * (1 - u0);
-            const zb = (deck + 0.3) * (1 - u1);
-            const ya = y0 + (y1 - y0) * u0;
-            const yb = y0 + (y1 - y0) * u1 + 0.03;
-            const i0 = m.vert(-w / 2 - 0.3, ya, za, col, 0);
-            const i1 = m.vert(w / 2 + 0.3, ya, za, col, 0);
-            const i2 = m.vert(w / 2 + 0.3, yb, zb, shade(col, 0.92), 0);
-            const i3 = m.vert(-w / 2 - 0.3, yb, zb, shade(col, 0.92), 0);
-            m.tri(i0, i1, i2);
-            m.tri(i0, i2, i3);
-            m.tri(i0, i2, i1);
-            m.tri(i0, i3, i2);
-          }
+          roofPlane(m, [-w / 2 - 0.3, y0, deck + 0.3], [w + 0.6, 0, 0], [0, y1 - y0, -(deck + 0.3)], roofCol, rng, tin, true);
+          m.box(0, y0 - 0.05, deck + 0.28, w + 0.6, 0.14, 0.05, shade(trim, 0.85), 0);
         }
         lantern(d, m, (rng.chance(0.5) ? -1 : 1) * (doorHalf + 0.5), py + fl - 0.45, deck - 0.3, lit > 0);
       }
