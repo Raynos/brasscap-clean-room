@@ -266,6 +266,11 @@ export class TrainFight implements System {
     });
   }
 
+  /** Is the drifter aboard (a leap between cars included; off once on the dirt, or dead)? */
+  get aboard(): boolean {
+    return this.watch.aboard;
+  }
+
   /** Does this enemy live on one of the train's decks? */
   isCrew(m: Mob): boolean {
     return !!m.frame && this.frames.has(m.frame);

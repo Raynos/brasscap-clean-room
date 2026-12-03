@@ -1,11 +1,11 @@
 // Reasons to ride back, wired in: today's three posters are read at the
 // bounty board and paid there once done; kills count toward them as they
-// fall; a daily dungeon names its rule for the day on the way in and pays
-// its reward once a day when its boss falls. The logic is in daily-logic.ts.
+// fall; a daily dungeon, once the story has cleared it, opens once a day,
+// names its rule for the day on the way in and pays its reward when its boss
+// falls. The logic is in daily-logic.ts.
 //
-// Not here: the rule's numbers on the dungeon's foes and the boss coming
-// back for a second day. Both are the spawner's (src/game/mobs/), which reads
-// dungeonRule() and DAILY_DUNGEONS when it takes them up.
+// The spawner (mobs/mobs.ts) asks reopens() whether a boss and his own stand
+// again today, and ruleOverCamp() for the numbers it puts on them.
 
 import { bus } from '../../core/events';
 import { getEnemy } from '../data';
@@ -13,6 +13,7 @@ import { xpToNext } from '../rules/leveling';
 import type { Conversation } from '../quests/types';
 import type { Game } from '../game';
 import {
+  AS_BUILT,
   claimDungeon,
   claimPoster,
   countPoster,
@@ -25,7 +26,10 @@ import {
   dungeonRule,
   posterCount,
   posterPaidKey,
+  reopensToday,
   rollDay,
+  ruleOver,
+  storyCleared,
   type DailyPoster,
   type DungeonRule,
 } from './daily-logic';
@@ -63,6 +67,19 @@ export class Daily {
     return dungeonRule(this.today(), dungeonId);
   }
 
+  /** For the spawner: does a spawn the story put away for good stand again today? */
+  reopens(s: { camp?: string; unlessFlag?: string }): boolean {
+    this.today();
+    return reopensToday(s, this.flags);
+  }
+
+  /** For the spawner: the rule over a camp's foes right now (a daily dungeon the story has cleared), or null. */
+  ruleOverCamp(camp: string | undefined): DungeonRule | null {
+    this.today();
+    const d = ruleOver(camp, this.flags);
+    return d ? this.ruleFor(d.id) : null;
+  }
+
   private killed(defId: string): void {
     const look = getEnemy(defId)?.look;
     for (const p of this.posters()) {
@@ -72,8 +89,11 @@ export class Daily {
     }
     const dg = DAILY_DUNGEONS.find((d) => d.boss === defId);
     if (dg && claimDungeon(this.flags, dg.id)) {
-      const rule = this.ruleFor(dg.id);
-      this.pay(dungeonPay(dg, rule), `${dg.name} (${rule.name})`);
+      // the story clear pays as built; a daily run (the story flag already set) under the day's rule
+      const daily = storyCleared(this.flags, dg);
+      const rule = daily ? this.ruleFor(dg.id) : AS_BUILT;
+      this.pay(dungeonPay(dg, rule), daily ? `${dg.name} (${rule.name})` : `${dg.name}, first clear`);
+      if (daily) bus.emit('toast', { text: `${dg.name}: cleared for today. They are back tomorrow.`, kind: 'info' });
     }
   }
 
@@ -86,9 +106,10 @@ export class Daily {
 
   private entered(regionId: string): void {
     const dg = DAILY_DUNGEONS.find((d) => d.id === regionId);
-    if (!dg) return;
+    // the story run is fought as built: the rule is for the daily runs after it
+    if (!dg || !storyCleared(this.flags, dg)) return;
     const r = this.ruleFor(dg.id);
-    const paid = this.flags[dungeonPaidKey(dg.id)] ? ' Paid out today.' : '';
+    const paid = this.flags[dungeonPaidKey(dg.id)] ? ' Cleared today: back tomorrow.' : '';
     bus.emit('toast', { text: `Today: ${r.name}. ${r.text}${paid}`, kind: 'info' });
   }
 

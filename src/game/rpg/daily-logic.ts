@@ -101,17 +101,29 @@ export function countsFor(p: PosterTemplate, defId: string, look?: string): bool
 export interface DungeonDaily {
   id: string;
   name: string;
-  /** The boss whose fall pays the daily reward. */
+  /** The boss whose fall pays the daily reward (the one placed in the dungeon). */
   boss: string;
   /** The band's floor (the reward scales from it). */
   level: number;
+  /**
+   * The save flag its story clear sets, which keeps the boss and his own away
+   * for good (their spawns' unlessFlag). Once it is set the dungeon runs daily.
+   */
+  story: string;
 }
 
 export const DAILY_DUNGEONS: DungeonDaily[] = [
-  { id: 'mission', name: 'Mission of the Brass Bell', boss: 'boss_deacon', level: 7 },
-  { id: 'hanging_houses', name: 'The Hanging Houses', boss: 'boss_bess', level: 10 },
-  { id: 'mother_lode', name: 'The Mother Lode', boss: 'boss_crowe', level: 16 },
+  { id: 'mission', name: 'Mission of the Brass Bell', boss: 'boss_deacon', level: 7, story: 'script:mission:bell_silenced' },
+  // (Ma Hobb on the Landing is the Houses' own boss: Boiler Bess is fought on the train)
+  { id: 'hanging_houses', name: 'The Hanging Houses', boss: 'boss_ma_hobb', level: 10, story: 'script:houses:cleared' },
+  { id: 'mother_lode', name: 'The Mother Lode', boss: 'boss_crowe', level: 16, story: 'script:queen:wakes' },
 ];
+
+/** The daily dungeon a spawn camp stands in (camp ids are `<region>.<camp>`). */
+export function dungeonOfCamp(camp: string | undefined): DungeonDaily | undefined {
+  if (!camp) return undefined;
+  return DAILY_DUNGEONS.find((d) => camp === d.id || camp.startsWith(`${d.id}.`));
+}
 
 export interface DungeonRule {
   id: string;
@@ -185,3 +197,39 @@ export function claimDungeon(flags: Flags, id: string): boolean {
   flags[dungeonPaidKey(id)] = 1;
   return true;
 }
+
+// ------------------------------------------------------------------ the daily run
+
+/** Has the story cleared it? From then on it is a daily dungeon under the day's rule. */
+export function storyCleared(flags: Flags, d: DungeonDaily): boolean {
+  return !!flags[d.story];
+}
+
+/** Is today's run open: cleared in the story, not yet cleared today. */
+export function dailyOpen(flags: Flags, d: DungeonDaily): boolean {
+  return storyCleared(flags, d) && !flags[dungeonPaidKey(d.id)];
+}
+
+/**
+ * Does a spawn the story put away for good stand again today? Only the
+ * dungeon's own (its camp is in the dungeon and its gate is the dungeon's
+ * story flag), and only while today's run is open.
+ */
+export function reopensToday(s: { camp?: string; unlessFlag?: string }, flags: Flags): boolean {
+  const d = dungeonOfCamp(s.camp);
+  return !!d && s.unlessFlag === d.story && dailyOpen(flags, d);
+}
+
+/** The rule on a spawn's foes: the day's rule inside a dungeon the story has cleared, else none. */
+export function ruleOver(camp: string | undefined, flags: Flags): DungeonDaily | undefined {
+  const d = dungeonOfCamp(camp);
+  return d && storyCleared(flags, d) ? d : undefined;
+}
+
+/** A foe under a rule: its health and the weight of its blows. */
+export function ruledFoe(maxHp: number, dmgMult: number, rule: Pick<DungeonRule, 'foeHp' | 'foeDamage'>): { maxHp: number; dmgMult: number } {
+  return { maxHp: Math.max(1, Math.round(maxHp * rule.foeHp)), dmgMult: dmgMult * rule.foeDamage };
+}
+
+/** The story clear pays the reward as built; a daily run pays it under the day's rule. */
+export const AS_BUILT: DungeonRule = { id: 'story', name: 'first clear', text: '', foeHp: 1, foeDamage: 1, pay: 1 };

@@ -25,6 +25,8 @@ export interface PlayerSense {
   aiming: boolean;
   /** Standing at a hitching post: nobody who is not already after them takes notice. */
   sheltered?: boolean;
+  /** Aboard the train (a leap between cars included): the ground does not take notice of them going by. */
+  aboard?: boolean;
 }
 
 /** Something a mob does that takes time. Damage = level baseline x def.dmgMult x mult. */

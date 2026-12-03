@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { bus } from '../../core/events';
 import { Rng } from '../../core/noise';
 import { getEnemy, raresOf } from '../data/enemies';
+import { getItem } from '../data/items';
 import type { EnemyDef } from '../defs';
 import type { Game, System } from '../game';
 import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemyLoot } from '../rules';
@@ -252,6 +253,7 @@ export class Mobs implements System, MobHost {
     const g = this.game;
     const p = g.player.pos;
     const now = g.time;
+    const daily = g.rpg?.daily;
     for (const st of this.spawns) {
       const s = st.s;
       const y = s.y ?? p.y;
@@ -273,9 +275,12 @@ export class Mobs implements System, MobHost {
         }
         continue;
       }
+      // a daily dungeon's boss and his own, put away for good by the story, stand again for today's run
+      // (once a day: today's clear shuts it until the day turns)
+      if (st.nextAt === Infinity && s.unlessFlag && daily?.reopens(s)) st.nextAt = 0;
       if (!near || now < st.nextAt) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
-      if (s.unlessFlag && g.state.getFlag(s.unlessFlag)) continue;
+      if (s.unlessFlag && g.state.getFlag(s.unlessFlag) && !daily?.reopens(s)) continue;
       // don't pop back to life right in front of the player. (One only put away is another
       // matter: a ride in to a hitching post, or a ladder down onto a landing, must find
       // whoever lives there at home, or a boss who never comes back is never there at all.)
@@ -283,6 +288,9 @@ export class Mobs implements System, MobHost {
       const gy = s.y ?? g.terrain.heightAt(s.x, s.z);
       const m = this.spawn(s.def, s.x, gy, s.z, s.yaw ?? this.rng.next() * 6.28, { camp: s.camp ?? s.id });
       if (!m) continue;
+      // inside a daily dungeon the story has cleared, the day's rule is on everyone
+      const rule = daily?.ruleOverCamp(s.camp ?? s.id);
+      if (rule) m.underRule(rule);
       m.spawnId = s.id;
       st.mob = m;
       st.ever = true;
@@ -330,7 +338,7 @@ export class Mobs implements System, MobHost {
 
   // ================================================================ MobHost
   hurtPlayer(m: Mob, mult: number, o: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' } = {}): boolean {
-    return this.hurtPlayerRaw(m.level, m.def.dmgMult, mult, m.wpos, m.def.id, o.knockback ?? 0);
+    return this.hurtPlayerRaw(m.level, m.dmgMult, mult, m.wpos, m.def.id, o.knockback ?? 0);
   }
 
   private hurtPlayerRaw(level: number, dmgMult: number, mult: number, from: THREE.Vector3, source: string, knockback: number): boolean {
@@ -454,6 +462,8 @@ export class Mobs implements System, MobHost {
   spawnAdd(m: Mob, defId: string, x: number, z: number): void {
     const add = this.spawn(defId, x, m.pos.y, z, m.yaw, { camp: m.camp, frame: m.frame ?? undefined, level: Math.max(1, m.level - 1), rare: false });
     if (!add) return;
+    // called in under the day's rule, it fights under it
+    if (m.rule) add.underRule({ id: m.rule, foeHp: m.hpScale, foeDamage: m.dmgScale });
     add.alerted = true;
     this.vfx.poof(add.center(_a), [0.9, 0.6, 0.4], 1);
   }
@@ -643,7 +653,9 @@ export class Mobs implements System, MobHost {
       g.state.gainXp(xp);
       g.hud.number(m.center(_a).setY(m.wpos.y + m.height + 0.5), `+${xp} XP`, 'xp');
     }
-    const drops = rollEnemyLoot(d, m.level, this.rand);
+    let drops = rollEnemyLoot(d, m.level, this.rand);
+    // a daily run is fought for the pay and the loot: the story's quest items were had the first time
+    if (m.rule) drops = drops.filter((x) => getItem(x.id)?.kind !== 'quest');
     this.onDrops(m, drops);
     bus.emit('enemy:killed', { uid: m.uid, defId: d.id, level: m.level, pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, rare: !!d.rareOf, elite: !!d.elite, boss: !!d.boss });
     // a rare or better goes down with ceremony
@@ -697,6 +709,7 @@ export class Mobs implements System, MobHost {
     s.rolling = pl.mode === 'roll';
     s.aiming = g.cam.fpTarget > 0.5;
     s.sheltered = this.atPost(pl.pos);
+    s.aboard = !!g.trainFight?.aboard;
 
     this.scanT -= dt;
     if (this.scanT <= 0) {
@@ -911,7 +924,7 @@ export class Mobs implements System, MobHost {
     if (owner) {
       if (pd < radius + 0.4 && this.physics.lineOfSight(_b.copy(pos).setY(pos.y + 0.4), _a)) {
         const fall = 1 - 0.5 * Math.min(1, pd / radius);
-        this.hurtPlayerRaw(owner.level, owner.def.dmgMult, mult * fall, pos, owner.def.id, 9);
+        this.hurtPlayerRaw(owner.level, owner.dmgMult, mult * fall, pos, owner.def.id, 9);
       }
     } else {
       const hit: Mob[] = [];
@@ -1028,7 +1041,7 @@ export class Mobs implements System, MobHost {
         if (Math.hypot(p.x - z.pos.x, p.z - z.pos.z) < h.radius && Math.abs(p.y - z.pos.y) < 2.6) {
           if (z.owner.dead && linger > 0) {
             /* the vent dies with its master */
-          } else this.hurtPlayerRaw(z.owner.level, z.owner.def.dmgMult, first ? h.mult : h.mult * 0.5, z.pos, z.owner.def.id, first ? (h.knockback ?? 0) : 0);
+          } else this.hurtPlayerRaw(z.owner.level, z.owner.dmgMult, first ? h.mult : h.mult * 0.5, z.pos, z.owner.def.id, first ? (h.knockback ?? 0) : 0);
         }
       }
       if (z.t >= h.delay + linger) this.hazards.splice(i, 1);

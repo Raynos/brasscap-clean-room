@@ -6,9 +6,10 @@ import { Rng } from '../../core/noise';
 import type { Physics } from '../../physics/physics';
 import type { EnemyDef } from '../defs';
 import { enemyBaseHp } from '../rules';
+import { ruledFoe } from '../rpg/daily-logic';
 import type { Vfx } from '../vfx';
 import { buildBody, type Body } from './body';
-import { landsIn } from './slots-logic';
+import { blindToTrain, landsIn } from './slots-logic';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
 
 /** What a mob needs from the world around it (the Mobs manager provides it). */
@@ -101,8 +102,13 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export class Mob implements MobView {
   readonly uid = nextUid++;
   readonly body: Body;
-  readonly maxHp: number;
+  /** As built, unless a daily dungeon's rule changed it at spawn (underRule). */
+  maxHp: number;
   hp: number;
+  /** The daily dungeon rule this one fights under ('' = none), and what it does to it. */
+  rule = '';
+  hpScale = 1;
+  dmgScale = 1;
   /** Feet, in the mob's frame. */
   readonly pos = new THREE.Vector3();
   /** Feet, in the world. */
@@ -210,6 +216,21 @@ export class Mob implements MobView {
     this.losT = this.random.next() * 0.3;
   }
 
+  /** The weight of its blows: the kind's, times the day's rule (every hurt it deals goes by this). */
+  get dmgMult(): number {
+    return this.def.dmgMult * this.dmgScale;
+  }
+
+  /** Put a daily dungeon's rule on a fresh foe (before it is hurt): more or less to kill, heavier blows. */
+  underRule(rule: { id: string; foeHp: number; foeDamage: number }): void {
+    const base = Math.max(1, Math.round(enemyBaseHp(this.level) * this.def.hpMult));
+    const r = ruledFoe(base, 1, rule);
+    this.rule = rule.id;
+    this.hpScale = rule.foeHp;
+    this.dmgScale = r.dmgMult;
+    this.maxHp = this.hp = r.maxHp;
+  }
+
   place(x: number, y: number, z: number, yaw: number, frame: MobFrame | null = null): void {
     this.frame = frame;
     this.pos.set(x, y, z);
@@ -254,6 +275,10 @@ export class Mob implements MobView {
   }
   rng(): number {
     return this.random.next();
+  }
+  /** On the ground while the drifter is aboard the train: it does not see them go by. */
+  get trainBlind(): boolean {
+    return blindToTrain({ onFrame: !!this.frame, aboard: !!this.host.sense.aboard, aggro: this.aggro });
   }
   /** Can the player hit it right now? */
   get targetable(): boolean {
@@ -495,7 +520,7 @@ export class Mob implements MobView {
     this.losT -= dt;
     if (this.losT <= 0) {
       this.losT = 0.22 + this.random.next() * 0.1;
-      if (this.blind || (host.sense.sheltered && !this.aggro) || this.dist > Math.max(this.def.sight, this.def.leash) * 1.3) this.los = false;
+      if (this.blind || (host.sense.sheltered && !this.aggro) || this.trainBlind || this.dist > Math.max(this.def.sight, this.def.leash) * 1.3) this.los = false;
       else {
         _a.copy(this.wpos).setY(this.wpos.y + this.body.height * 0.85);
         _b.set(host.sense.x, host.sense.y + 1.3, host.sense.z);
@@ -505,6 +530,9 @@ export class Mob implements MobView {
     }
 
     // ---- think
+    // a camp by the line does not take up a fight the train carries past it: a shout off a car
+    // does not rouse it (a shot into it still does)
+    if (this.trainBlind && this.hurt <= 0) this.alerted = false;
     this.wantSpeed = 0;
     this.faceSet = false;
     if (this.leaving) this.leave(dt);

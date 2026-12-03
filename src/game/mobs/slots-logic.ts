@@ -105,3 +105,13 @@ export function landsIn(a: Attack, t: number): number {
 export function edgeWarn(lands: number, onScreen: boolean): boolean {
   return !onScreen && lands >= 0 && lands <= WARN_LEAD;
 }
+
+/**
+ * Who takes up a fight at all: a foe on the ground does not see a drifter the
+ * train carries past (canyon camps along the Sorrow would otherwise all come
+ * to a fight on the train). The crew on the cars do, and so does one already
+ * fighting them (it lost them once the train has gone, as anyone does).
+ */
+export function blindToTrain(o: { onFrame: boolean; aboard: boolean; aggro: boolean }): boolean {
+  return !o.onFrame && o.aboard && !o.aggro;
+}
