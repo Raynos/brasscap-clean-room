@@ -8,7 +8,7 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
   normalize, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, select, sin, smoothstep, step, texture, uniform,
-  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length,
+  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy,
 } from 'three/tsl';
 import { hand } from '../render/lit';
 import { RIVER_Y } from '../world/layout';
@@ -178,13 +178,55 @@ export function terrainNode(): THREE.Material {
     alb.assign(mix(alb, dirt, w.mul(0.72)));
     const off = rd.b.sub(0.5).mul(12).add(N(wp.xz.div(29)).r.sub(0.5).mul(0.5));
     // wheel ruts: two broad worn tracks, broken where the ground is hard
-    const rut = fall(0.16, 0.5, abs(abs(off).sub(0.74))).mul(smoothstep(0.3, 0.62, N(wp.xz.div(6.1)).g.add(N(wp.xz.div(1.7)).b.mul(0.3))));
+    const worn = smoothstep(0.3, 0.62, N(wp.xz.div(6.1)).g.add(N(wp.xz.div(1.7)).b.mul(0.3)));
+    const track = abs(abs(off).sub(0.74));
+    const rut = fall(0.08, 0.5, track).mul(worn);
+    // the earth a wheel pushes out stands as a pale ridge either side of its rut
+    const berm = fall(0.12, 0.34, abs(track.sub(0.62))).mul(worn);
     const crown = float(1).sub(smoothstep(0.15, 0.5, abs(off))).mul(scuff);
-    alb.mulAssign(float(1).sub(w.mul(step(0.03, rd.b)).mul(rut.mul(0.26).add(crown.mul(0.1)))));
-    // stones and grit on the flats, fewer where wheels and boots pass
-    const grit = D(wp.xz.div(8));
-    const stones = grit.b.sub(0.5).mul(dial('stones', 1.5)).mul(float(1).sub(w.mul(0.45)));
-    alb.mulAssign(mix(float(1), stones.add(1).mul(grit.a.mul(0.1).add(0.95)), flatness));
+    // The ramp across a wagon road falls to nothing in one texel at its edge, and on the way down it
+    // passes through every value: read there, it drew a pair of hair-thin false ruts along one side
+    // of every road. Only trust it where its neighbours are on the road too.
+    const rb = (x: number, z: number) => roadTex.sample(wp.xz.add(vec2(x, z)).div(500)).b;
+    const inside = step(0.03, min(min(rb(0.8, 0), rb(-0.8, 0)), min(rb(0, 0.8), rb(0, -0.8))));
+    // and where the ramp runs true, a metre to the metre: at a bend one stretch's ramp is cut off
+    // by the next, and the jump drew lines and zigzags
+    const ramp = rd.b.mul(12);
+    const span = max(length(dFdx(wp.xz)), length(dFdy(wp.xz)));
+    const steady = fall(1.8, 3.2, max(abs(dFdx(ramp)), abs(dFdy(ramp))).div(max(span, 1e-4)));
+    const onRoad = w.mul(step(0.03, rd.b)).mul(inside).mul(steady);
+    alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.3).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.08)));
+    // hoof and boot prints down the middle of a road: small dark dents, thickest between the ruts
+    const print = fall(0.34, 0.42, D(wp.xz.div(5.3).add(0.21)).b).mul(fall(0.2, 1.3, abs(off))).mul(onRoad);
+    alb.mulAssign(float(1).sub(print.mul(0.3)));
+    // Stones and grit on the flats, fewer where wheels and boots pass. Three sizes: cobbles a hand
+    // across, pebbles, and a fine fleck; each stone is lit on its sunward edge and dark on the other,
+    // which is what makes it stand on the ground instead of being a spot of paint.
+    const sunXZ = normalize(air.sunDir.xz);
+    const near = fall(14, 60, length(wp.sub(cameraPosition))); // the small sizes only shimmer far off
+    const quiet = float(1).sub(w.mul(0.55));
+    const patch = smoothstep(0.35, 0.6, N(wp.xz.div(17).add(0.63)).r); // stones lie in drifts, not evenly
+    // x: a pale stone here, y: a dark one, z: its sunward edge, w: the shadow it throws on the ground
+    const stone = (scale: number, shift: number, reach: number) => {
+      const uv = wp.xz.div(scale).add(shift);
+      const here = D(uv).b.sub(0.5);
+      const toSun = abs(D(uv.add(sunXZ.mul(reach))).b.sub(0.5));
+      const body = abs(here);
+      return vec4(smoothstep(0.06, 0.12, here), smoothstep(0.06, 0.12, here.negate()), max(body.sub(toSun), 0), max(toSun.sub(body), 0));
+    };
+    const big = stone(8, 0, 0.005).mul(patch.mul(0.75).add(0.25));
+    const mid = stone(5.1, 0.27, 0.006).mul(patch);
+    const small = stone(2.7, 0.41, 0.006).mul(near);
+    const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(dial('stones', 1));
+    const grey = dot(alb, vec3(0.3, 0.5, 0.2));
+    alb.assign(mix(alb, vec3(grey).mul(vec3(1.12, 1.04, 0.96)).add(0.03), clamp(st.x, 0, 1).mul(0.7)));
+    alb.mulAssign(float(1).sub(clamp(st.y, 0, 1).mul(0.25)));
+    alb.mulAssign(float(1).add(clamp(st.z, 0, 0.5).mul(0.9)).sub(clamp(st.w, 0, 0.5).mul(0.9)));
+    const fleck = D(wp.xz.div(6)).a.sub(0.5).mul(0.2).mul(near);
+    // wind ripples on open sand, in patches, square to the wind
+    const rip = sin(dot(wp.xz, vec2(0.83, 0.56)).mul(16).add(N(wp.xz.div(9)).r.mul(22)));
+    const ripple = rip.mul(0.07).mul(near).mul(smoothstep(0.52, 0.7, N(wp.xz.div(41).add(0.19)).g)).mul(float(1).sub(w));
+    alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness));
     // authored materials: 1 packed earth, 2 mine rock, 3 worked rock, 4 silver-bearing rock
     If(vMat.greaterThan(0.5).and(vMat.lessThan(1.5)), () => {
       alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness));
