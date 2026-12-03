@@ -8,7 +8,8 @@
 import * as THREE from 'three';
 import { defaultStorage, readSave } from './rules/save';
 import { input } from '../input';
-import { bootState, frontNext, RIDE_IN, type FrontEvent, type FrontState } from './front-logic';
+import { ROADS } from '../world/roads';
+import { bootState, frontNext, RIDE_IN, rideHeading, type FrontEvent, type FrontState } from './front-logic';
 import type { Game } from './game';
 
 let card: HTMLElement | null = null;
@@ -164,6 +165,10 @@ export function openFrontDoor(game: Game): void {
  * The ride in: a few seconds of the drifter walking in down the stage road
  * toward Brasscap, the game's own body and camera, any tap or key ending it.
  */
+const STAGE_ROAD = ROADS.find((r) => r.id === 'stage_north')!.pts;
+/** How fast the ride in's camera turns with the road (radians a second). */
+const RIDE_TURN = 0.9;
+
 function rideIn(game: Game): void {
   state = 'ridein';
   game.paused = false;
@@ -183,9 +188,14 @@ function rideIn(game: Game): void {
   const tick = () => {
     if (state !== 'ridein') return;
     const now = performance.now();
-    t += Math.min(0.1, (now - last) / 1000);
+    const dt = Math.min(0.1, (now - last) / 1000);
+    t += dt;
     last = now;
-    // walk on down the road the way the camera looks (the trail head faces them toward town)
+    // walk on down the stage road the way the camera looks, the camera turning with the road
+    const p = game.player.pos;
+    const want = rideHeading(p.x, p.z, STAGE_ROAD);
+    const d = Math.atan2(Math.sin(want - game.cam.yaw), Math.cos(want - game.cam.yaw));
+    game.cam.yaw += Math.max(-RIDE_TURN * dt, Math.min(RIDE_TURN * dt, d));
     input.inject.move(0, 1);
     if (t >= RIDE_IN) end('arrived');
     else requestAnimationFrame(tick);
