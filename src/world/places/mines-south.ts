@@ -1,5 +1,5 @@
 // The south workings under the High Rim: Underhalt, the Deep Workings, the Mother Lode.
-import { tbox } from '../props/joinery';
+import { baulk, planks as boards, tbox } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder, Ring } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
@@ -57,6 +57,17 @@ export function roofY(c: Chamber, x: number, z: number): number {
 export function reach(c: Chamber, o: V3, dir: V3, max = 70): number {
   for (let t = 0.3; t < max; t += 0.3) if (rockDist(c, o[0] + dir[0] * t, o[1] + dir[1] * t, o[2] + dir[2] * t) > 0) return t;
   return max;
+}
+
+/**
+ * A lamp's place, moved toward the middle of its chamber until it hangs in clear air, `clear`
+ * metres from any rock. (A lamp set in the wall, or a hand off it, lights the rock round it from
+ * behind: the facets it sits against come out black in a ring of light.)
+ */
+export function inAir(c: Chamber, p: THREE.Vector3, clear = 1.4): THREE.Vector3 {
+  const to = new THREE.Vector3(c.c[0] - p.x, c.c[1] - p.y, c.c[2] - p.z).normalize().multiplyScalar(0.3);
+  for (let i = 0; i < 40 && rockDist(c, p.x, p.y, p.z) > -clear; i++) p.add(to);
+  return p;
 }
 
 /** The builder with world x/z as its own x/z and y measured up from `y` (a chamber's floor). */
@@ -1120,13 +1131,13 @@ const COLD = 0xb0c6f0;
  * as plaster.)
  */
 const LODE: [number, V3][] = [
-  [0, [0.04, 0.05, 0.12]],
-  // (greyer and darker up the shaft: at 0.25, 0.33, 0.74 a wall of them was one sheet of blue,
-  // 81,103,212 in the frame where the painting's stand at 66,55,101)
-  [0.5, [0.17, 0.18, 0.36]],
+  [0, [0.13, 0.14, 0.3]],
+  // (each face has its own tone now, so the shaft can be the painting's pale ice: at one tone a wall
+  // of them was one sheet of blue, 81,103,212 in the frame where the painting's stand at 98,102,155)
+  [0.5, [0.4, 0.42, 0.63]],
   // (the prop tint takes these to 0.78: blue passes 1 under the shoulder and green at the point,
   // so the glow comes up the column from blue to ice and its red stays in the dark)
-  [0.82, [0.5, 0.6, 1.1]],
+  [0.82, [0.6, 0.67, 1.02]],
   [1, [1.7, 2.1, 2.5]],
 ];
 function lode(t: number, k = 1): V3 {
@@ -1137,12 +1148,19 @@ function lode(t: number, k = 1): V3 {
   const u = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0])));
   return shade(mixCol(a[1], b[1], u), k);
 }
+/** The light inside a column, seen as a streak through a face; and the light along an edge. */
+const INNER = emit(0.35, 0.6, 1.2);
+const ARRIS = emit(0.34, 0.56, 1.05);
+const ARRIS_LOW = emit(0.1, 0.18, 0.42);
 
 /**
  * A column of native silver standing on (x, y, z): a few-sided prism, pinched
  * and twisted, with a chisel tip, dark at the root and alight at the point.
- * Its faces are bright metal, so each takes the lamps on its own; a hot one
- * has a bright edge besides.
+ * It is built face by face, as a cut stone is: every face has its own tone, from
+ * a bright side round to a dark one, and is parted by a slanting line into two
+ * planes (the far side of the stone, seen through it); some carry a streak of
+ * the light inside, and some edges catch it. (Lofted as one skin, each column
+ * was a single flat pastel from root to shoulder.)
  */
 export function shard(m: MeshBuilder, x: number, y: number, z: number, r: number, h: number, seed: number, o: { sides?: number; lx?: number; lz?: number; glint?: number; col?: Col; hot?: boolean } = {}): void {
   const n = o.sides ?? 5;
@@ -1153,42 +1171,89 @@ export function shard(m: MeshBuilder, x: number, y: number, z: number, r: number
   const ez = 0.72 + 0.3 * q(4);
   const tx = (q(5) - 0.5) * r * 1.1;
   const tz = (q(6) - 0.5) * r * 1.1;
-  const T = [(-0.6 * r) / h, 0.72, 0.9, 1];
-  const RR = [1.16, 0.88, 0.56, 0.04];
-  const SH = [0.22, 0.88, 1.05, 1.22];
+  const t0 = (-0.6 * r) / h;
+  // rings: root, belly, shoulder, neck, point
+  const T = [t0, 0.28, 0.6, 0.86, 1];
+  // (a long point: the last two fifths of it taper, as a quartz does; shouldered at seven tenths it was a pencil)
+  const RR = [1.16, 1.16 - (0.26 * (0.28 - t0)) / (0.6 - t0), 0.9, 0.5, 0.03];
+  const SH = [0.22, 0.6, 0.88, 1.05, 1.22];
   // where each ring sits on the way from root to point, and how much of the lamps it throws back
-  const AT = [0, 0.5, 0.82, 1];
-  const GL = [0.1, 0.22, 0.28, 0.3]; // (duller: at 0.55 and up every face threw back all the lamps at once and the stand was one sheet of light)
-  const OFF = [0, 0, 0.45, 1];
+  const AT = [0, 0.26, 0.5, 0.82, 1];
+  const GL = [0.1, 0.18, 0.22, 0.28, 0.3]; // (duller: at 0.55 and up every face threw back all the lamps at once and the stand was one sheet of light)
+  const OFF = [0, 0, 0, 0.45, 1];
   // no two columns quite the same blue: some lean to violet, some to ice
   const hue = q(7);
   const tint = (c: V3): V3 => [c[0] * (0.86 + 0.5 * hue), c[1] * (1.06 - 0.16 * hue), c[2]];
-  const rings: Ring[] = T.map((t, k) => ({
-    p: [x + lx * t + tx * OFF[k]!, y + h * t, z + lz * t + tz * OFF[k]!],
-    rx: r * RR[k]!,
-    rz: r * RR[k]! * ez,
-    col: o.col ? shade(o.col, SH[k]!) : tint(lode(AT[k]!, o.hot && k === 3 ? 1.25 : 1)),
-    gloss: GL[k]!,
-    twist: tw * t,
-  }));
-  m.loft(rings, n, false, true);
-  // (a bar down the edge of every column read as chalk marks: only the hot ones keep theirs, high up and short)
-  const g = o.hot ? Math.min(o.glint ?? 1, 2) : 0;
-  for (let e = 0; e < g; e++) {
-    const i = Math.floor(q(8 + e * 3) * n);
-    // a bright edge: the upper part of one arris of the prism
-    const u0 = 0.55 + 0.25 * q(9 + e);
-    const u1 = Math.min(1, u0 + 0.14 + 0.16 * q(10 + e));
-    const v = (u: number): V3 => {
-      const r0 = rings[0]!;
-      const r1 = rings[1]!;
-      const a0 = (i / n) * Math.PI * 2 + (r0.twist ?? 0);
-      const a1 = (i / n) * Math.PI * 2 + (r1.twist ?? 0);
-      const p0: V3 = [r0.p[0] + Math.cos(a0) * r0.rx, r0.p[1], r0.p[2] + Math.sin(a0) * r0.rz];
-      const p1: V3 = [r1.p[0] + Math.cos(a1) * r1.rx, r1.p[1], r1.p[2] + Math.sin(a1) * r1.rz];
-      return [p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u, p0[2] + (p1[2] - p0[2]) * u];
+  const base = (k: number): V3 => (o.col ? shade(o.col, SH[k]!) : tint(lode(AT[k]!, o.hot && k === 4 ? 1.25 : 1)));
+  // the corners of each ring
+  const P: V3[][] = T.map((t, k) => {
+    const cx = x + lx * t + tx * OFF[k]!;
+    const cz = z + lz * t + tz * OFF[k]!;
+    const rx = r * RR[k]!;
+    const out: V3[] = [];
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + tw * t;
+      out.push([cx + Math.cos(a) * rx, y + h * t, cz + Math.sin(a) * rx * ez]);
+    }
+    return out;
+  });
+  const lerp = (a: V3, b: V3, u: number): V3 => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u];
+  const key = q(11) * Math.PI * 2;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    // this face's own tone: bright on the column's lit side, deep on the other, and never quite its neighbour's
+    const c = Math.cos(((i + 0.5) / n) * Math.PI * 2 - key);
+    // (and face about, light and deep: lit by the lamps alone, two faces side by side came out one tone)
+    const f = (0.55 + 0.75 * ((c + 1) / 2) ** 1.3) * (i % 2 ? 0.3 : 1.4) + 0.16 * (q(20 + i * 3) - 0.5);
+    // the far side of the stone shows through as a second plane, lighter or deeper, parted on a slant
+    const g = q(50 + i * 3) < 0.5 ? 0.42 : 1.35;
+    const s0 = 0.24 + 0.52 * q(30 + i * 3);
+    const s1 = 0.24 + 0.52 * q(40 + i * 3);
+    const streak = !o.col && q(60 + i * 3) < (o.hot ? 0.5 : 0.28) ? 0.025 + 0.035 * q(61 + i * 3) : 0;
+    const face = (k: number, u: number, col: Col) => {
+      const p = lerp(P[k]![i]!, P[k]![j]!, u);
+      return m.vert(p[0], p[1], p[2], col, GL[k]!);
     };
-    m.rod(v(u0), v(u1), 0.018 * r + 0.008, 0.008 * r + 0.004, 3, GLINT, 0);
+    // (the point keeps its own light whatever the face's tone)
+    const tone = (k: number, mul: number): V3 => shade(base(k), k === 4 ? 1 : mul);
+    for (let k = 0; k < 3; k++) {
+      const sa = s0 + ((s1 - s0) * k) / 3;
+      const sb = s0 + ((s1 - s0) * (k + 1)) / 3;
+      const cols: [number, number, number][] = streak ? [[0, -streak, f], [streak, 1, f * g]] : [[0, 0, f], [0, 1, f * g]];
+      for (const [d0, d1, mul] of cols) {
+        // one plane of the face, from the edge (or the split) to the split (or the far edge)
+        const a0 = d1 === 1 ? sa + d0 : 0;
+        const a1 = d1 === 1 ? 1 : sa + d1;
+        const b0 = d1 === 1 ? sb + d0 : 0;
+        const b1 = d1 === 1 ? 1 : sb + d1;
+        // (a plane is a shade lighter toward the edge it shares with the next face: the edge catches the light)
+        const e0 = d1 === 1 ? 1 : 1.25;
+        const e1 = d1 === 1 ? 1.25 : 1;
+        m.quadI(face(k, a0, tone(k, mul * e0)), face(k + 1, b0, tone(k + 1, mul * e0)), face(k + 1, b1, tone(k + 1, mul * e1)), face(k, a1, tone(k, mul * e1)));
+      }
+      if (streak) {
+        // the light inside: nothing at the root, full at the shoulder
+        const lo: Col = k === 0 ? tone(0, f) : k === 1 ? mixCol(tone(1, f), INNER, 0.55) : INNER;
+        const hi: Col = k === 0 ? mixCol(tone(1, f), INNER, 0.55) : k === 1 ? INNER : mixCol(tone(3, f), INNER, 0.4);
+        m.quadI(face(k, sa - streak, lo), face(k + 1, sb - streak, hi), face(k + 1, sb + streak, hi), face(k, sa + streak, lo));
+      }
+    }
+    // neck to point: one plane
+    m.quadI(face(3, 0, tone(3, f)), face(4, 0, tone(4, f)), face(4, 1, tone(4, f)), face(3, 1, tone(3, f * g)));
+    // an edge that catches the light: thin, and dying away toward the root
+    if (!o.col && q(70 + i * 3) < (o.hot ? 0.8 : 0.5)) {
+      // (two pixels broad from across the cave: a hair of it broke into dashes)
+      const w = 0.02 * r + 0.008;
+      m.rod(P[1]![i]!, P[2]![i]!, w * 0.5, w, 3, ARRIS_LOW, 0);
+      m.rod(P[2]![i]!, P[3]![i]!, w, w * 0.8, 3, ARRIS, 0);
+    }
+  }
+  // the point is shut (the Heart hangs point down over the floor); the root is in the rock
+  const pc = m.vert(x + lx + tx, y + h, z + lz + tz, base(4), GL[4]!);
+  for (let i = 0; i < n; i++) {
+    const a = P[4]![(i + 1) % n]!;
+    const b = P[4]![i]!;
+    m.tri(pc, m.vert(a[0], a[1], a[2], base(4), GL[4]!), m.vert(b[0], b[1], b[2], base(4), GL[4]!));
   }
 }
 
@@ -1199,26 +1264,17 @@ function lodeKinds(d: Dresser): void {
   d.kind(
     'ml_hang',
     (m) => {
-      // twenty metres over anyone's head: a root in the rock, a waist, a point, and no more rings than that
-      m.loft(
-        [
-          { p: [0, 0.5, 0], rx: 0.58, rz: 0.5, col: lode(0), gloss: 0.2 },
-          { p: [0.04, -1.5, -0.03], rx: 0.42, rz: 0.36, col: lode(0.62), gloss: 0.8, twist: 0.3 },
-          { p: [0, -2.3, 0], rx: 0.03, rz: 0.03, col: lode(1), twist: 0.4 },
-        ],
-        4,
-        false,
-        false,
-      );
-      m.loft(
-        [
-          { p: [0.45, 0.5, 0.2], rx: 0.32, rz: 0.28, col: lode(0), gloss: 0.2 },
-          { p: [0.5, -0.9, 0.24], rx: 0.02, rz: 0.02, col: lode(0.95), twist: 0.5 },
-        ],
-        3,
-        false,
-        false,
-      );
+      // A point of the same silver, cut face by face as the columns are, with two lesser ones
+      // crowding its root and a knuckle of the roof's own stone round all three. (A bare spike with
+      // an open top, hung by the roof's height at one spot, stood clear of a sloping roof and
+      // floated in the dark.)
+      m.push().rotate(Math.PI, 0, 0);
+      shard(m, 0, -0.7, 0, 0.52, 3.0, 31, { sides: 5, lx: 0.012, lz: -0.01 });
+      shard(m, 0.5, -0.7, 0.22, 0.3, 1.7, 32, { sides: 4, lx: 0.12, lz: 0.05 });
+      shard(m, -0.42, -0.7, -0.3, 0.26, 1.3, 33, { sides: 4, lx: -0.13, lz: -0.09 });
+      m.pop();
+      m.blob(0.05, 0.62, 0, 1.15, 0.55, 1.05, 6, 2, [0.034, 0.031, 0.058], 0);
+      m.blob(-0.7, 0.7, 0.45, 0.6, 0.4, 0.55, 5, 2, [0.05, 0.046, 0.082], 0);
       // the spark at the tip: one small point, seen from twenty metres below
       m.loft(
         [
@@ -1921,8 +1977,28 @@ function silverStand(d: Dresser, c: Chamber, x: number, z: number, h: number, se
       // the satellites lean away from the tall one
       shard(m, px, by - FY, pz, r, hh, seed * 11 + i, { sides: main ? 6 : 5, lx: main ? undefined : Math.cos(a) * 0.14, lz: main ? undefined : Math.sin(a) * 0.14, glint: main ? 2 : 1, hot: main });
       if (r > 0.4) d.post(px, by - 0.3, pz, r * 0.92, Math.min(hh * 0.7, 5));
+      // broken rock and a chip or two of the silver at the foot of the tall one
+      if (main) {
+        rubble(m, px, by - FY - 0.1, pz, 1.1 + h * 0.12, 1.1 + h * 0.12, 0.5, seed * 3 + 1, 7, [0.07, 0.066, 0.115]);
+        for (let j = 0; j < 3; j++) {
+          const ca = seed + j * 2.3;
+          const cr = 0.9 + 0.5 * R(seed * 9 + j) + h * 0.06;
+          const cx = px + Math.cos(ca) * cr;
+          const cz = pz + Math.sin(ca) * cr;
+          const cy = bowlY(c, cx, cz);
+          if (!Number.isNaN(cy)) shard(m, cx, cy - FY, cz, 0.1 + 0.06 * R(seed + j * 5), 0.5 + 0.5 * R(seed * 5 + j), seed * 17 + j, { sides: 4, lx: Math.cos(ca) * 0.3, lz: Math.sin(ca) * 0.3 });
+        }
+      }
     }
   });
+  // each stand lights the rock and the floor about its foot (without it the silver lit nothing but itself)
+  const fy = bowlY(c, x, z);
+  if (!Number.isNaN(fy)) {
+    const dx = c.c[0] - x;
+    const dz = c.c[2] - z;
+    const l = Math.hypot(dx, dz) || 1;
+    d.lamps.push({ pos: inAir(c, new THREE.Vector3(x + (dx / l) * 1.6, fy + 1.4 + h * 0.12, z + (dz / l) * 1.6)), color: 0x8fb2ff, radius: 7.5 + h * 0.45, flicker: 0.02, intensity: 0.8 });
+  }
 }
 
 function motherLode(d: Dresser): void {
@@ -1994,7 +2070,7 @@ function motherLode(d: Dresser): void {
     for (const [x, z, r, k] of bosses) {
       const by = (bowlY(c, x, z) || FY + 3) - FY;
       // each knuckle lights the rock it stands in: without it the lode was blue paint in a dark room
-      d.lamps.push({ pos: new THREE.Vector3(x + (CX - x) * 0.12, FY + by + r * 0.9, z + (CZ - z) * 0.12), color: 0xa2b6f0, radius: 8 + r * 2, flicker: 0.02 });
+      d.lamps.push({ pos: inAir(c, new THREE.Vector3(x + (CX - x) * 0.12, FY + by + r * 0.9, z + (CZ - z) * 0.12)), color: 0xa2b6f0, radius: 8 + r * 2, flicker: 0.02 });
       // a knuckle: fat stubs of it crowding out of one root, like a fist coming through the wall
       m.push().translate(x, by - r * 0.25, z);
       shard(m, 0, 0, 0, r * 0.62, r * 1.15, k * 13, { sides: 6, lx: 0.1, lz: 0.05, glint: 2 });
@@ -2017,6 +2093,8 @@ function motherLode(d: Dresser): void {
   const kept = (x: number, z: number, grow = 0) => KEEP.some(([kx, kz, kr]) => Math.hypot(x - kx, z - kz) < kr + grow);
 
   // ---- the walls and the roof: columns standing out of the slope, sprays, hanging points, bright facets
+  const axis = new THREE.Vector3();
+  const lean = new THREE.Euler();
   for (let i = 0; i < 46; i++) {
     const a = R(i * 3.1) * Math.PI * 2;
     const h = 2.5 + 15 * R(i * 5.3 + 1);
@@ -2027,7 +2105,24 @@ function motherLode(d: Dresser): void {
     // leave the doors and the works alone
     if (kept(x, z, 1) && h < 9) continue;
     const s = 0.9 + 1.9 * R(i * 7.7);
-    d.put(i % 3 ? 'ml_shard' : 'ml_shard6', x, FY + h - 0.8, z, a * 3, s, 0.8 + 0.4 * R(i), s * (0.8 + 0.9 * R(i * 9)), (R(i * 11) - 0.5) * 0.7);
+    // A column stands in the cave's air, all of it. (Leaning into an overhanging wall, or with its
+    // point up in the roof, one showed only a wedge of its dark root: a spike of nothing, afloat.)
+    const yaw = a * 3;
+    const tall = i % 3 ? 3 : 2.2;
+    const fits = (tilt: number, sy: number): boolean => {
+      axis.set(0, 1, 0).applyEuler(lean.set(tilt, yaw, tilt * 0.6));
+      for (const f of [0.4, 0.7, 1]) {
+        const l = tall * sy * f;
+        if (rockDist(c, x + axis.x * l, FY + h - 0.8 + axis.y * l, z + axis.z * l) > -0.25 * s) return false;
+      }
+      return true;
+    };
+    let tilt = (R(i * 11) - 0.5) * 0.7;
+    let sy = s * (0.8 + 0.9 * R(i * 9));
+    if (!fits(tilt, sy)) tilt = 0;
+    for (let k = 0; k < 6 && !fits(tilt, sy); k++) sy *= 0.82;
+    if (!fits(tilt, sy)) continue;
+    d.put(i % 3 ? 'ml_shard' : 'ml_shard6', x, FY + h - 0.8, z, yaw, s, 0.95 + 0.4 * R(i), sy, tilt);
   }
   for (let i = 0; i < 70; i++) {
     const a = R(i * 2.3 + 40) * Math.PI * 2;
@@ -2049,7 +2144,17 @@ function motherLode(d: Dresser): void {
     const ry = roofY(c, x, z);
     if (Number.isNaN(ry) || ry < FY + 12) continue;
     const s = 0.8 + 2.4 * R(i * 5.9) ** 2;
-    d.put('ml_hang', x, ry + 0.4, z, a * 7, s, 0.8 + 0.4 * R(i * 2), s * (1 + 1.4 * R(i * 8.3)));
+    // hung from the highest rock about it, so the root is in the roof all the way round; and none
+    // where the roof falls too steeply to hang anything from
+    let hi = ry;
+    let lo = ry;
+    for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]] as [number, number][]) {
+      const r2 = roofY(c, x + ox * s * 0.7, z + oz * s * 0.7);
+      hi = Math.max(hi, Number.isNaN(r2) ? 1e9 : r2);
+      lo = Math.min(lo, Number.isNaN(r2) ? -1e9 : r2);
+    }
+    if (hi - lo > 2.2 + s) continue;
+    d.put('ml_hang', x, hi + 0.1, z, a * 7, s, 0.8 + 0.4 * R(i * 2), s * (1 + 1.4 * R(i * 8.3)));
   }
   for (let i = 0; i < 170; i++) {
     const a = R(i * 1.3 + 200) * Math.PI * 2;
@@ -2093,13 +2198,17 @@ function motherLode(d: Dresser): void {
         a += ((R(seed * 5 + k * 1.7) - 0.5) * 1.1) / Math.max(r, 2);
         const p: V3 = [CX + Math.cos(a) * r, Y, CZ + Math.sin(a) * r];
         const u = (r - r0) / (r1 - r0);
-        strip(prev, p, w * (1 - u * 0.75) + 0.012, w * (1 - Math.min(1, u + 0.12) * 0.75) + 0.012, u > 0.8 ? shade(SEAM, 0.9) : SEAM);
+        // (it thins and dims to nothing as it runs out)
+        const wide = 0.6 + 0.9 * R(seed * 11 + k * 2.3);
+        strip(prev, p, w * wide * (1 - u * 0.9) + 0.006, w * wide * (1 - Math.min(1, u + 0.12) * 0.9) + 0.006, mixCol(SEAM, [0.2, 0.24, 0.42], Math.min(1, u * 1.15)));
         if (w > 0.03 && R(seed * 7 + k) < 0.12 && r < r1 - 3) crack(a + (R(seed + k) < 0.5 ? 0.5 : -0.5), r, Math.min(r1, r + 2.5 + 3 * R(seed * 9 + k)), seed * 13 + k, w * 0.5);
         prev = p;
         k++;
       }
     };
-    for (let i = 0; i < 9; i++) crack((i / 9) * Math.PI * 2 + R(i) * 0.5, 1.2 + 1.4 * R(i * 3), 12.4 + 1.8 * R(i * 5), i + 1, 0.05);
+    // (short, from the socket only: run out to the walls as bright strips of one width, they were lines
+    // ruled on a dark floor. The rock's own plates part and hold the light now: base/lode.ts)
+    for (let i = 0; i < 9; i++) crack((i / 9) * Math.PI * 2 + R(i) * 0.5, 1.2 + 1.4 * R(i * 3), 3.2 + 2.6 * R(i * 5), i + 1, 0.05);
     // the socket they run from: a ring of light directly under the point
     for (let i = 0; i < 10; i++) {
       const a0 = (i / 10) * Math.PI * 2;
@@ -2147,8 +2256,8 @@ function motherLode(d: Dresser): void {
   });
 
   // ---- light: the Heart's own cold glow, hung high, and a second under the vault
-  d.lamps.push({ pos: new THREE.Vector3(CX, FY + TIP - 1.5, CZ), color: COLD, radius: 50, flicker: 0.02, intensity: 0.4 });
-  d.lamps.push({ pos: new THREE.Vector3(386, FY + 26, 429), color: 0xa9aed0, radius: 40, flicker: 0.02, intensity: 0.4 });
+  d.lamps.push({ pos: new THREE.Vector3(CX, FY + TIP - 1.5, CZ), color: COLD, radius: 50, flicker: 0.02, intensity: 0.5 });
+  d.lamps.push({ pos: new THREE.Vector3(386, FY + 26, 429), color: 0xa9aed0, radius: 40, flicker: 0.02, intensity: 0.7 });
   d.lamps.push({ pos: new THREE.Vector3(380.5, FY + 1.6, 424.5), color: 0x7fd4ff, radius: 14, flicker: 0.03 });
 
   // ---- and against all that cold, Tinplate Crowe's works
@@ -2178,6 +2287,61 @@ function motherLode(d: Dresser): void {
       hang(d, m, px + 0.6, py + 2.65, pz, 14);
     });
     d.post(px, FY + py, pz, 0.14, 3);
+  }
+
+  // ---- the back door's mouth in the chamber wall: a timbered portal, lagged to either side and
+  // overhead with boards that lean back with the rock. (Bare, the passage's own dark rock came
+  // through the silver wall in a ragged black patch of saw teeth, lit by nothing.)
+  {
+    const path = galleryPath('back_door');
+    const p: V3 = [0, 0, 0];
+    const t: V3 = [0, 0, 0];
+    path.at(0, p);
+    path.tangent(0.5, t);
+    const yaw = Math.atan2(t[0], t[2]);
+    const fr = { x: p[0], z: p[2], yaw };
+    const Y0 = p[1];
+    // how far along the heading the chamber's wall stands, at a point across the mouth and a height
+    const face = (lx: number, ly: number): number => {
+      for (let lz = -9; lz < 3; lz += 0.1) {
+        const [wx, wz] = loc(fr, lx, lz);
+        if (rockDist(c, wx, Y0 + ly, wz) > -0.3) return lz;
+      }
+      return 3;
+    };
+    d.place(
+      p[0],
+      p[2],
+      yaw,
+      (m) => {
+        const LO = 0.4;
+        const HEAD = 3.25;
+        const TOP = 4.9;
+        const at = (lx: number, ly: number, out = 0): V3 => [lx, ly, face(lx, Math.max(ly, LO)) - out];
+        // a sheet of boards from the wall's line at one height to its line at another
+        const sheet = (x0: number, x1: number, y0: number, y1: number, seed: number, tone: number): void => {
+          const o = at(x1, y0);
+          const a = at(x0, y0);
+          const b = at(x1, y1);
+          boards(m, o, [a[0] - o[0], 0, a[2] - o[2]], [0, y1 - y0, b[2] - o[2]], shade(TIM, tone), seed, { bw: 0.3, gap: 0.03, th: 0.05, uneven: 0.12 });
+        };
+        sheet(1.6, 2.9, -1.2, TOP, 3, 0.95);
+        sheet(2.9, 4.3, -1.2, TOP - 0.5, 4, 0.82);
+        sheet(-2.9, -1.6, -1.2, TOP, 5, 0.88);
+        sheet(-4.3, -2.9, -1.2, TOP - 0.4, 6, 1.0);
+        sheet(-1.6, 1.6, HEAD, TOP, 7, 0.8);
+        // the set that carries it: posts at the door, a cap across them, a waler over the boards
+        for (const sx of [-1, 1]) {
+          baulk(m, at(sx * 1.78, -0.8, 0.2), at(sx * 1.6, HEAD + 0.1, 0.2), 0.34, 0.34, TIM, { arris: true, k0: 0.75, up: [0, 0, 1] });
+          baulk(m, at(sx * 4.3, -0.8, 0.14), at(sx * 4.3, TOP - 0.7, 0.14), 0.26, 0.26, shade(TIM, 0.9), { k0: 0.75, up: [0, 0, 1] });
+          baulk(m, at(sx * 1.66, 2.3, 0.26), at(sx * 0.75, HEAD + 0.1, 0.26), 0.16, 0.16, shade(TIM, 0.85));
+        }
+        baulk(m, at(-2.3, HEAD + 0.28, 0.24), at(2.3, HEAD + 0.28, 0.24), 0.38, 0.36, shade(TIM, 1.08), { arris: true });
+        baulk(m, at(-4.5, TOP - 1.0, 0.12), at(-1.9, TOP - 0.2, 0.12), 0.2, 0.2, shade(TIM, 0.92));
+        baulk(m, at(1.9, TOP - 0.2, 0.12), at(4.5, TOP - 1.1, 0.12), 0.2, 0.2, shade(TIM, 0.92));
+      },
+      Y0,
+    );
   }
 }
 
