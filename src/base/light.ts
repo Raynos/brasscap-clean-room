@@ -81,7 +81,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const skyEff = skyVis.add(open.mul(0.74).mul(float(1).sub(skyVis)));
     // (mostly as the lavender of the sky it sees past that rock: lit by the rock's own orange at full
     // strength, a canyon in shade glowed the same red as the mesa in the sun above it)
-    a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), vec3(0.62, 0.52, 0.47), 0.85).mul(open).mul(float(1).sub(skyVis)).mul(2.5));
+    a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), vec3(0.85, 0.66, 0.42), 0.85).mul(open).mul(float(1).sub(skyVis)).mul(3.0));
     // underground there is no sky at all: what fills the dark there is lamp light gone round many
     // corners, a dim warm dusk that keeps the rock readable between the lamps
     // (violet, not warm: a lamp's pool then stands warm against the shade, where one warm tone

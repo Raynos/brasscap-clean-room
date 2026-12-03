@@ -180,9 +180,15 @@ export function terrainNode(): THREE.Material {
     const yy = wp.y.add(nLow.sub(0.5).mul(16)).add(nMid.sub(0.5).mul(3)).add(nFine.sub(0.5).mul(0.9));
     const rock = texture(strata, vec2(0.5, yy.div(512))).rgb.toVar();
     // calmer than the raw strata: terracotta, not neon, and the pale caps do not bleach to white in the sun
+    // (and dustier: measured against the paintings the lit mesa was a quarter too red and a third
+    // short of blue, 203,81,47 where they have 158,80,67; a wax red, the critic said)
+    // (the pale beds keep their cream: taken dustier with the red they went lilac-white, a cloth
+    // hung on the cliff)
     rock.mulAssign(vec3(0.86, 0.74, 0.78));
     const pale = dot(rock, vec3(0.3, 0.5, 0.2));
-    rock.mulAssign(float(1).sub(smoothstep(0.3, 0.62, pale).mul(0.3)));
+    const paleK = smoothstep(0.3, 0.62, pale);
+    rock.mulAssign(mix(vec3(0.5, 0.86, 1.36), vec3(0.76, 0.74, 0.72), paleK));
+    rock.mulAssign(float(1).sub(paleK.mul(0.38)));
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.42)));
     rock.mulAssign(nFine.mul(0.28).add(0.86));
     // the face is built of blocks: tall jointed columns, and within them ledgy courses, each block its
@@ -218,9 +224,9 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(float(1).sub(course.r.mul(0.09)));
     rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28)));
     // flats: sand by country
-    const sand = mix(srgb(198, 146, 104), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
+    const sand = mix(srgb(150, 108, 86), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
     sand.assign(mix(sand, srgb(203, 140, 92), smoothstep(170, 235, wp.y)));
-    sand.assign(mix(sand, srgb(216, 168, 124), smoothstep(290, 350, wp.y)));
+    sand.assign(mix(sand, srgb(172, 131, 102), smoothstep(290, 350, wp.y)));
     const swathe = N(wp.xz.div(120).add(0.37)).r;
     sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, swathe).mul(0.45)));
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, nLow).mul(0.55)));
