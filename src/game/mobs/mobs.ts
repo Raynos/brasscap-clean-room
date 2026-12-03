@@ -354,8 +354,9 @@ export class Mobs implements System, MobHost {
     const dmg = enemyHit({ enemyLevel: level, dmgMult, playerLevel: g.state.level, armor: g.state.armor, attackMult: mult, rng: this.rand });
     g.state.damage(dmg, source);
     g.hud.number(_b.copy(_a).setY(_a.y + 0.7), String(dmg), 'hurt');
-    const ang = Math.atan2(from.x - pl.pos.x, from.z - pl.pos.z) - g.cam.yaw;
-    g.hud.hurtFrom(ang);
+    // (the pointer that warned of the blow turns red where it landed: `updateIncoming`)
+    this.struck.push({ x: from.x, z: from.z, t: 1 });
+    if (this.struck.length > 3) this.struck.shift();
     const heavy = Math.min(1, dmg / Math.max(1, g.state.maxHp) / 0.25);
     g.cam.shake(0.3 + heavy * 0.5);
     g.hitstop(0.03 + heavy * 0.05);
@@ -831,11 +832,27 @@ export class Mobs implements System, MobHost {
     }
   }
 
-  /** Off-screen blows about to land, by bearing (radians from the view, 0 = ahead), for the edge marks. */
+  /** Off-screen blows about to land, by bearing (radians from the view, 0 = ahead, + to the left), for the pointers. */
   readonly incoming: { uid: number; ang: number; t: number }[] = [];
+  /** Blows that have just landed: where each came from, and how much of its mark is left (1..0). */
+  private struck: { x: number; z: number; t: number }[] = [];
   private edgeEl: HTMLElement | null = null;
-  private edge: HTMLElement[] = [];
+  private edge: { el: HTMLElement; core: SVGPathElement; red: boolean }[] = [];
+  private edgeT = 0;
 
+  /**
+   * The threat pointers: a small dart on a ring about the drifter, its point toward the one who is
+   * about to hit him from where he cannot see (gold, quickening as the blow comes) or who has just
+   * hit him (red, fading). Each is a plate of the HUD's own dark leather with its brass hairline
+   * and a core of the HUD's gold or red.
+   *
+   * They were flat two-bar chevrons with no rim, on a ring of fixed size about the middle of the
+   * screen: on a phone that ring ran under the pause button, and with the drifter low in the frame
+   * a chevron hung in open sky with nothing to say what it was. And they were drawn on the wrong
+   * side: a blow from the left showed on the right (a bearing grows to the left here, a CSS turn
+   * to the right). The ring is now about the drifter himself and small enough to clear every
+   * button, so a pointer is plainly his.
+   */
   private updateIncoming(dt: number): void {
     const g = this.game;
     const pp = g.player.pos;
@@ -853,35 +870,72 @@ export class Mobs implements System, MobHost {
         inc.push({ uid: m.uid, ang: Math.atan2(m.wpos.x - pp.x, m.wpos.z - pp.z) - g.cam.yaw, t });
       }
     }
-    // the HUD's hurt-direction arcs, lit and pulsing ahead of the blow rather than after it
+    const struck = this.struck;
+    for (let i = struck.length - 1; i >= 0; i--) {
+      struck[i]!.t -= dt * 1.4;
+      if (struck[i]!.t <= 0 || g.state.dead) struck.splice(i, 1);
+    }
+    if (typeof document === 'undefined') return;
     if (!this.edgeEl) {
-      if (!inc.length) return;
+      if (!inc.length && !struck.length) return;
       this.edgeEl = document.createElement('div');
-      // the hurt mark's chevron, but bigger, further out and amber with a dark rim (hud.css,
-      // `.hurt-dir.warn`): a hurt is red, a warning has to read on sunlit red rock.
-      // (It was a soft half-ellipse of amber gradient 132 px long: a banana hanging in the air.)
-      this.edgeEl.className = 'hurt-dir warn';
-      for (let i = 0; i < 3; i++) {
+      this.edgeEl.style.cssText = 'position:absolute;inset:0;overflow:hidden;pointer-events:none';
+      for (let i = 0; i < 4; i++) {
         const e = document.createElement('i');
-        e.append(document.createElement('b'));
+        e.style.cssText = 'position:absolute;left:0;top:0;width:40px;height:36px;margin:-18px 0 0 -20px;opacity:0;will-change:transform,opacity;filter:drop-shadow(0 1px 2px rgba(0,0,0,.75))';
+        // the plate (leather, brass hairline) and the core (gold or red), as one dart with its point up
+        e.innerHTML =
+          '<svg width="40" height="36" viewBox="0 0 40 36"><path d="M20 2 37 29 20 21.5 3 29Z" fill="#24140f" stroke="#d6a94e" stroke-width="1.5" stroke-linejoin="round"/><path d="M20 8.6 30.6 25 20 20.2 9.4 25Z" fill="#f4b93e"/></svg>';
         this.edgeEl.append(e);
-        this.edge.push(e);
+        this.edge.push({ el: e, core: e.querySelector('path:last-child') as SVGPathElement, red: false });
       }
       g.hud.root.append(this.edgeEl);
     }
     this.edgeT += dt;
+    // the ring: about the drifter where the screen has him, held to the middle of the frame, and
+    // sized by the screen's short side so that on a phone it stays inside the columns of buttons
+    const w = innerWidth;
+    const h = innerHeight;
+    g.player.center(_a).project(cam);
+    const seen = _a.z > -1 && _a.z < 1;
+    const cx = THREE.MathUtils.clamp(seen ? (_a.x * 0.5 + 0.5) * w : w / 2, w * 0.36, w * 0.64);
+    const cy = THREE.MathUtils.clamp(seen ? (0.5 - _a.y * 0.5) * h : h / 2, h * 0.4, h * 0.6);
+    const R = THREE.MathUtils.clamp(Math.min(w, h) * 0.27, 96, 172);
+    // (a dart a thumb wide on a phone is a speck on a monitor)
+    const big = THREE.MathUtils.clamp(Math.min(w, h) / 620, 1, 1.5);
     for (let i = 0; i < this.edge.length; i++) {
       const e = this.edge[i]!;
-      const w = inc[i];
-      if (!w) {
-        if (e.style.opacity !== '0') e.style.opacity = '0';
+      // the newest blows that landed first, then the ones coming
+      const hit = struck[struck.length - 1 - i];
+      const warn = hit ? undefined : inc[i - struck.length];
+      if (!hit && !warn) {
+        if (e.el.style.opacity !== '0') e.el.style.opacity = '0';
         continue;
       }
-      e.style.opacity = (0.65 + 0.35 * Math.sin(this.edgeT * 30)).toFixed(2);
-      e.style.transform = `rotate(${w.ang.toFixed(3)}rad)`;
+      const ang = hit ? Math.atan2(hit.x - pp.x, hit.z - pp.z) - g.cam.yaw : warn!.ang;
+      if (e.red !== !!hit) {
+        e.red = !!hit;
+        e.core.setAttribute('fill', hit ? '#d8442c' : '#f4b93e');
+      }
+      let scale: number;
+      let op: number;
+      if (hit) {
+        // struck: it jumps and settles, then fades
+        scale = 1 + 0.45 * Math.max(0, hit.t - 0.7) / 0.3;
+        op = Math.min(1, hit.t * 2.2);
+      } else {
+        // coming: it beats, faster as the blow nears
+        const beat = 0.5 + 0.5 * Math.sin(this.edgeT * (16 + 26 * (1 - warn!.t / WARN_LEAD)));
+        scale = 1 + 0.16 * beat;
+        op = 0.82 + 0.18 * beat;
+      }
+      // (a bearing grows to the left; the screen's x grows to the right)
+      const x = cx - Math.sin(ang) * R;
+      const y = cy - Math.cos(ang) * R;
+      e.el.style.opacity = op.toFixed(2);
+      e.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${(-ang).toFixed(3)}rad) scale(${(scale * big).toFixed(2)})`;
     }
   }
-  private edgeT = 0;
 
   private updateWarns(dt: number): void {
     const pp = this.game.player.pos;
