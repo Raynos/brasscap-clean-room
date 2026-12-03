@@ -96,7 +96,7 @@ const pose = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): Pose => 
 // crosshair: the sight line and the man at the end of it stay clear. (Held dead centre under the
 // crosshair it was seen from straight behind, a hexagon of cylinder on a fist over the target's body.)
 const VM: Record<string, { hip: Pose; ads: Pose }> = {
-  revolvers: { hip: pose(0.2, -0.2, -0.62, 0.02, 0.07, -0.04), ads: pose(0.1, -0.15, -0.6, 0.03, 0.1, -0.14) },
+  revolvers: { hip: pose(0.3, -0.21, -0.62, 0.17, 0.3, -0.1), ads: pose(0.1, -0.15, -0.6, 0.03, 0.1, -0.14) },
   lever: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
   coachgun: { hip: pose(0.16, -0.2, -0.56, 0.02, 0.07, -0.06), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
   buffalo: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
@@ -152,7 +152,7 @@ class Viewmodel {
       w.mesh.frustumCulled = false;
       w.mesh.material = handMaterial();
       const s = mirror ? 1 : -1;
-      turn.add(buildArm(this.sleeve, this.skin, s * 0.13, -0.4, -0.34, cls === 'revolvers' ? 0.42 : 0));
+      turn.add(buildArm(this.sleeve, this.skin, s * (cls === 'revolvers' ? 0.02 : 0.13), -0.4, -0.34, cls === 'revolvers' ? 0.42 : 0));
       g.add(turn);
       return w;
     };
@@ -321,6 +321,14 @@ export class Combat implements System {
     // where on the body his hands are near black)
     this.vm = new Viewmodel(g.gfx.camera, look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin);
     this.trail = new Trail(g.gfx.scene);
+    // what the fight leaves on the ground (scuffs, holes, prints: vfx.ts) lies on whatever is solid under it
+    g.vfx.ground = (x, y, z) => g.physics.groundY(x, y + 0.5, z, 4);
+    bus.on('player:step', ({ speed }) => {
+      const pl = g.player;
+      // prints in the dirt, at more than a stroll: not on boards, and not on a floor laid over the mesa
+      if (speed < 2 || Math.abs(g.terrain.heightAt(pl.pos.x, pl.pos.z) - pl.pos.y) > 0.25) return;
+      g.vfx.print(pl.pos, pl.yaw, pl.anim.stepped === 1);
+    });
     bus.on('player:died', () => this.onDeath());
     bus.on('item:equipped', () => this.refreshHands(true));
     this.refreshHands(true);
@@ -821,7 +829,7 @@ export class Combat implements System {
         from = dist + 0.6;
       }
       _c.copy(eye).addScaledVector(dir, end);
-      if (i < 5) g.vfx.tracer(muzzle, _c, special ? 0.05 : 0.028, special ? [8, 6, 3] : [6, 4.2, 2]);
+      if (i < 5) g.vfx.tracer(muzzle, _c, special ? 0.05 : 0.028, special ? [8, 6, 3] : [6, 4.2, 2], true);
       if (end === wallDist && wallN) g.vfx.impact(_c, wallN, 'rock');
     }
     if (hits) g.hud.hitMarker(kills > 0);
