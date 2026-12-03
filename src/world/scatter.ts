@@ -45,6 +45,8 @@ const LOOKOUTS = [
   430, 228, 228, 28, 365, 203, 440, 24, 411, 489, 244, 130, 97, 374, 197, 279, 276, 152, 343, 309, 192, 214, 247, 144, 400, 478, 178, 279, 356, 332, 264, 206, 236, 282, 227, 277, 336, 300,
   344, 300, 376, 196, 392, 186, 250, 252, 447, 191, 97, 396, 150, 60, 140, 58, 300, 60, 330, 470,
 ];
+/** Where a giant saguaro is wanted by name (x then z): by the Lazy K's hay rack, at the head of Main Street. */
+const SENTINELS = [436, 248, 212, 112];
 const ROCK_TAN = rgb(0xb07d5c);
 const DUST_TOP = rgb(0xc08e62);
 const DUST_FLOOR = rgb(0xc59a88);
@@ -477,6 +479,33 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     for (let i = 0; i < marks.length; i += 2) if (Math.hypot(marks[i]! - x, marks[i + 1]! - z) < r) return false;
     return true;
   };
+  // a giant saguaro stands sentinel where a yard wants one, a young one in its lee: the nearest open ground to each spot
+  for (let i = 0; i < SENTINELS.length && !off.includes('trees'); i += 2) {
+    for (let t = 0; t < 90; t++) {
+      const a = t * 2.4;
+      const dd = 0.2 * t;
+      const x = SENTINELS[i]! + Math.cos(a) * dd;
+      const z = SENTINELS[i + 1]! + Math.sin(a) * dd;
+      if (F.SL[at(x, z)]! > 0.4 || !openBig(x, z, 1.1, 3)) continue;
+      const y = g.heightAt(x, z);
+      const h = R(6.6, 7.6);
+      build(x, z, y, (m) => saguaro(m, rng, h, 3));
+      d.post(x, y, z, 0.45, 3);
+      claim(x, z, 0.9);
+      skirt(x, z, 0.4, 3, 3);
+      const cx = x + Math.cos(a + 2) * 2.6;
+      const cz = z + Math.sin(a + 2) * 2.6;
+      if (openBig(cx, cz, 0.6, 3)) {
+        const ch = R(1.8, 2.6);
+        const cy = g.heightAt(cx, cz);
+        build(cx, cz, cy, (m) => saguaro(m, rng, ch, 0));
+        d.post(cx, cy, cz, 0.3, ch);
+        claim(cx, cz, 0.6);
+      }
+      count('sentinel');
+      break;
+    }
+  }
   for (let gz = 0; gz < (off.includes('rock') ? 0 : ZONE); gz += 9) {
     for (let gx = 0; gx < ZONE; gx += 9) {
       const x = gx + R(0, 9);
