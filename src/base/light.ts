@@ -3,7 +3,7 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, clamp, dot, float, max, min, mix, normalWorld, normalize, positionWorld, pow, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, clamp, dot, float, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
@@ -100,7 +100,14 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const deep = float(1).sub(smoothstep(0.25, 0.5, skyVis));
     const fill = ground ? mix(vec3(0.85, 0.66, 0.42), vec3(0.8, 0.8, 0.42), deep) : vec3(0.85, 0.66, 0.42);
     const fillK = ground ? pow(float(1).sub(skyVis), 3).mul(dial('wallfill', 30)) : pow(float(1).sub(skyVis), 1.5).mul(dial('propfill', 5.2));
-    a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), fill, 0.85).mul(open).mul(fillK).mul(sideways));
+    // The fill has a direction: it comes off the sunlit rock across the way and the lit ground below
+    // it. Even from all sides, every block of a shaded cliff took the same of it however it was
+    // turned, and the cliff over Perdition and the Needle in the west wall's shadow were one smooth
+    // skin with lines drawn on. Only the block's turn from the face it is part of counts, so a
+    // wall's tone as a whole is what it was.
+    const from = normalize(vec3(air.sunDir.x.negate(), -0.4, air.sunDir.z.negate()));
+    const relief = ground ? clamp(dot(n.sub(normalWorldGeometry), from).mul(dial('relief', 1)).add(1.07), 0.66, 1.5) : float(1);
+    a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), fill, 0.85).mul(open).mul(fillK).mul(sideways).mul(relief));
     // In a dust storm the air itself is lit: the low sun is scattered through the dust, so a rock in
     // a cliff's shade still has a glowing side, toward the sun, and a duller one. Without it the
     // Needle in a storm was one flat mauve, where its painting burns orange in the veil.
