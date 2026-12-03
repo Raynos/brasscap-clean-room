@@ -169,12 +169,20 @@ recorded on a server started after pulling 4639a8a):
 | #  | Bug                                              | Kind  | Status   |
 |----|--------------------------------------------------|-------|----------|
 | 30 | A blow still whitens the drifter's pale coat     | Look  | Open     |
-| 31 | Phone: a small copy of the world over the screen | Look  | Open     |
-| 32 | Phone: the title loses the mesas for 4 frames    | Look  | Open     |
-| 33 | Phone: the street goes flat purple               | Look  | Open     |
+| 31 | Phone: a small copy of the world over the screen | Look  | Fixed, 63fa983 |
+| 32 | Phone: the title loses the mesas for 4 frames    | Look  | Fixed, 63fa983 |
+| 33 | Phone: the street goes flat purple               | Look  | Fixed, 63fa983 |
 | 34 | The camera goes into a prickly pear              | Logic | Open     |
 | 35 | Back to a covered wagon, the eye is in his head  | Logic | Open     |
 | 36 | The recorder's talk opens nothing (twice)  | Logic | Fixed, 1c15ea0 |
+
+Rows 31 to 33 were one fault. The phone recording of round 5 was taken
+at 01:59 on 2026-12-03, inside the 21 minutes (c0c2c8c to 63fa983) when
+the phone drew no rock at all: with the ground and the mesas gone, the
+river, the mission tower and every far prop showed where the rock
+should have hidden them. A fresh phone run on the fixed code
+(`.shots/firstplay-lead6-phone`, 183 frames) has the mesas on the
+title, solid ground and no stray world in any frame.
 
 - 25: walkers now give way to the drifter and the speaker as one
   (frames 081 to 092 of the desktop run: nobody crosses the shot).
