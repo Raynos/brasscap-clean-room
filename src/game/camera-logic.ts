@@ -129,6 +129,21 @@ export function deathWeight(t: number): number {
   return u * u * (3 - 2 * u);
 }
 
+/**
+ * Which way a drifter who falls on a slope faces as he goes down (he falls
+ * on his back): along the slope's contour, the way nearer his own heading,
+ * so he lies on the ground and not into the hill (lying back up a steep
+ * slope, as off the canyon rim, buried him to the hat). `gx`, `gz` the
+ * ground's rise per metre east and south; on ground flatter than `flat`
+ * he keeps his heading.
+ */
+export function lieYaw(yaw: number, gx: number, gz: number, flat = 0.25): number {
+  if (Math.hypot(gx, gz) < flat) return yaw;
+  const a = Math.atan2(gz, -gx);
+  const d = Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw));
+  return Math.abs(d) <= Math.PI / 2 ? a : Math.atan2(-gz, gx);
+}
+
 /** The death arm's rise: the lowest that has room for most of its length, else the one with most room. */
 export function deathEl(free: readonly number[], len: number): number {
   let best = 0;

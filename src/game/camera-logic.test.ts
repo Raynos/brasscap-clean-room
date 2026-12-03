@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, segDist, tightness } from './camera-logic';
+import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, lieYaw, segDist, tightness } from './camera-logic';
 
 const cranes = (...free: number[]) => [0.45, 0.8, 1.15].map((a, i) => ({ a, free: free[i]! }));
 /** Room with the view turned: nearer left, nearer right, further left, further right. */
@@ -94,5 +94,22 @@ describe('the death shot', () => {
     expect(deathEl([6, 6, 6], 5.4)).toBe(DEATH.els[0]);
     expect(deathEl([1, 5, 6], 5.4)).toBe(DEATH.els[1]);
     expect(deathEl([1, 2, 1.5], 5.4)).toBe(DEATH.els[1]);
+  });
+});
+
+describe('lieYaw', () => {
+  it('keeps his heading on flat ground', () => {
+    expect(lieYaw(1.2, 0.1, -0.1)).toBe(1.2);
+  });
+
+  it('turns him along the contour of a steep slope, the nearer way', () => {
+    // the ground rises to the north (-z): facing south (yaw 0), down the hill
+    const a = lieYaw(0, 0, -1.9);
+    // along the contour: no step up or down the slope
+    expect(Math.cos(a) * -1.9).toBeCloseTo(0, 5);
+    expect(Math.abs(Math.sin(a))).toBeCloseTo(1, 5);
+    // the nearer way round from a heading a little east of south
+    expect(lieYaw(0.3, 0, -1.9)).toBeCloseTo(Math.PI / 2, 5);
+    expect(lieYaw(-0.3, 0, -1.9)).toBeCloseTo(-Math.PI / 2, 5);
   });
 });

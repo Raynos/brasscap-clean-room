@@ -253,7 +253,7 @@ export class CameraRig {
       craneWant = plan.crane;
       if (plan.turn && !this.cine && player.mode !== 'dead') this.yaw -= plan.turn * ARM.turnRate * dt;
     }
-    this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? 12 : 2.5)));
+    this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? (this.curBoom < 1.5 ? 24 : 12) : 2.5)));
     if (this.crane < 0.002) this.crane = 0;
     craneArm(_back, _dir, this.crane);
     const free = Math.max(0, this.reach(_tp, _back, want) - ARM_SKIN);

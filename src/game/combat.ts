@@ -9,6 +9,7 @@ import { buildWeapon, stowOnBack, type WeaponModel } from '../chars/weapons';
 import { input } from '../input';
 import { atmo } from '../render/atmosphere';
 import { hand, makeLit } from '../render/lit';
+import { lieYaw } from './camera-logic';
 import { POIS } from '../world/pois';
 import { DYNAMITE_ITEM, SKILLS } from './data';
 import type { SkillDef, WeaponClass, WeaponDef } from './defs';
@@ -1062,6 +1063,10 @@ export class Combat implements System {
     this.endSwing();
     this.burst = null;
     pl.mode = 'dead';
+    // on a slope he goes down along it, not on his back into the hill (camera-logic.ts `lieYaw`)
+    const T = g.terrain;
+    const { x, z } = pl.pos;
+    pl.yaw = lieYaw(pl.yaw, (T.heightAt(x + 1, z) - T.heightAt(x - 1, z)) / 2, (T.heightAt(x, z + 1) - T.heightAt(x, z - 1)) / 2);
     pl.anim.stopAll();
     pl.anim.play('death_back');
     g.cam.fpTarget = 0;
