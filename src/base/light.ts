@@ -435,7 +435,7 @@ export class Lamps {
       if (poolTier.on && pooled(l)) continue;
       const d = l.pos.distanceTo(cam);
       if (d > 150 + l.radius) continue;
-      sc.push({ l, s: d - l.radius * 1.5 - l.priority * 40 });
+      sc.push({ l, s: d - l.radius * 1.5 - l.priority * 40, d });
     }
     sc.sort((a, b) => a.s - b.s);
     const n = Math.min(this.pool.length, sc.length);
@@ -449,7 +449,9 @@ export class Lamps {
         continue;
       }
       const l = sc[i].l;
-      let k = l.intensity;
+      // a far lamp comes up over 50 m instead of at a line: at the line its pool stood on a cliff 160 m
+      // off as a pale disc, with the lantern and its stair too far to be drawn
+      let k = l.intensity * (1 - THREE.MathUtils.smoothstep(sc[i].d - l.radius, 100, 150));
       if (l.ttl !== Infinity) k *= Math.pow(Math.max(l.ttl / l.life, 0), 1.6);
       if (l.flicker > 0) {
         const ph = l.pos.x * 3.1 + l.pos.z * 1.7;

@@ -224,14 +224,14 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(float(1).sub(course.r.mul(0.09)));
     rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28)));
     // flats: sand by country
-    const sand = mix(srgb(150, 108, 86), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
+    const sand = mix(srgb(140, 104, 96), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
     sand.assign(mix(sand, srgb(203, 140, 92), smoothstep(170, 235, wp.y)));
     sand.assign(mix(sand, srgb(172, 131, 102), smoothstep(290, 350, wp.y)));
     const swathe = N(wp.xz.div(120).add(0.37)).r;
     sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, swathe).mul(0.45)));
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, nLow).mul(0.55)));
     // a deeper, redder earth than the old flat sand: under this sun the pale one bleached to cream
-    sand.mulAssign(vec3(1.0, 0.94, 0.9).mul(dial('sand', 0.84)));
+    sand.mulAssign(vec3(0.97, 0.94, 0.97).mul(dial('sand', 0.8)));
     sand.mulAssign(nMid.mul(0.16).add(nGrain.mul(0.14)).add(0.86));
     // drifts of darker, redder earth, a few paces to a few dozen across: where the dust lies thin
     // and the hardpan shows (one even tone from wall to wall was a sheet of card)
@@ -253,7 +253,7 @@ export function terrainNode(): THREE.Material {
     const road = rd.r.mul(step(abs(wp.y.sub(rd.g.mul(512))), 8)).mul(flatness).mul(inZone);
     const scuff = N(wp.xz.div(1.9)).g;
     // a road is the same earth, packed and a little paler, with a soft ragged edge
-    const dirt = srgb(208, 162, 120).mul(scuff.mul(0.34).add(0.8));
+    const dirt = srgb(194, 148, 114).mul(scuff.mul(0.34).add(0.8));
     const w = smoothstep(0.08, 0.8, road.add(nMid.sub(0.5).mul(0.5)).add(nGrain.sub(0.5).mul(0.2))).mul(step(0.01, road));
     alb.assign(mix(alb, dirt, w.mul(0.72)));
     const off = rd.b.sub(0.5).mul(12).add(N(wp.xz.div(29)).r.sub(0.5).mul(0.5));
@@ -280,6 +280,9 @@ export function terrainNode(): THREE.Material {
     // hoof and boot prints down the middle of a road: small dark dents, thickest between the ruts
     const print = fall(0.34, 0.42, D(wp.xz.div(5.3).add(0.21)).b).mul(fall(0.2, 1.3, abs(off))).mul(onRoad);
     alb.mulAssign(float(1).sub(print.mul(0.4)));
+    // (and all over a street or a yard, thinner: trodden earth is pocked wherever people walk)
+    const trod = fall(0.37, 0.43, D(wp.xz.div(4.1).add(0.53)).b).mul(w).mul(fall(25, 70, length(wp.sub(cameraPosition))));
+    alb.mulAssign(float(1).sub(trod.mul(0.3)));
     // authored materials: 1 packed earth, 2 mine rock, 3 worked rock, 4 silver-bearing rock
     If(vMat.greaterThan(0.5).and(vMat.lessThan(1.5)), () => {
       // (less of it up a bank: there the rock's own facets come through the packed earth's edge in a
@@ -315,7 +318,7 @@ export function terrainNode(): THREE.Material {
     // which is what makes it stand on the ground instead of being a spot of paint.
     const sunXZ = normalize(air.sunDir.xz);
     const near = fall(14, 60, length(wp.sub(cameraPosition))); // the small sizes only shimmer far off
-    const quiet = float(1).sub(w.mul(0.55));
+    const quiet = float(1).sub(w.mul(0.3));
     const patch = smoothstep(0.35, 0.6, N(wp.xz.div(17).add(0.63)).r); // stones lie in drifts, not evenly
     // x: a pale stone here, y: a dark one, z: its sunward edge, w: the shadow it throws on the ground
     const level = smoothstep(0.7, 0.9, up); // stones lie on ground, not up a wall
@@ -332,14 +335,14 @@ export function terrainNode(): THREE.Material {
     const mid2 = fall(50, 170, length(wp.sub(cameraPosition)));
     const clod = D(wp.xz.div(7).add(0.13));
     const plate = D(wp.xz.div(23).add(0.57));
-    const clods = clod.g.sub(0.5).mul(0.1).add(plate.g.sub(0.5).mul(0.1)).sub(clod.r.mul(0.035)).mul(1.5).mul(mid2).mul(flatness).mul(step(vMat, 1.5));
+    const clods = clod.g.sub(0.5).mul(0.1).add(plate.g.sub(0.5).mul(0.1)).sub(clod.r.mul(0.035)).mul(2.4).mul(mid2).mul(flatness).mul(step(vMat, 1.5));
     alb.mulAssign(clods.add(1));
     // cobbles: stones a hand or two across, lying in drifts, each with its lit edge and its shadow
     const cobble = stone(21, 0.63, 0.004).mul(patch.mul(0.85).add(0.15)).mul(mid2);
     const big = stone(8, 0, 0.005).mul(patch.mul(0.75).add(0.25)).add(cobble);
     const mid = stone(5.1, 0.27, 0.006).mul(patch);
     const small = stone(2.7, 0.41, 0.006).mul(near);
-    const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(level).mul(step(vMat, 3.5));
+    const st = big.add(mid).add(small).mul(quiet).mul(flatness).mul(level).mul(step(vMat, 3.5)).mul(1.6);
     const grey = dot(alb, vec3(0.3, 0.5, 0.2));
     alb.assign(mix(alb, vec3(grey).mul(vec3(1.12, 1.04, 0.96)).add(0.03), clamp(st.x, 0, 1).mul(0.7)));
     alb.mulAssign(float(1).sub(clamp(st.y, 0, 1).mul(0.25)));
@@ -427,7 +430,7 @@ export function farGroundNode(): THREE.Material {
     sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, roll(wp.xz.div(120).add(0.37))).mul(0.45)));
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, roll(wp.xz.div(310))).mul(0.55)));
     // long shadows of country we never see
-    sand.mulAssign(vec3(1.0, 0.9, 0.84).mul(dial('sand', 0.84)));
+    sand.mulAssign(vec3(0.97, 0.9, 0.905).mul(dial('sand', 0.8)));
     // (soft and faint: hard-edged and dark, seen edge-on from a rim, they were smeared bands)
     return vec4(sand.mul(float(1).sub(smoothstep(0.38, 0.74, roll(wp.xz.div(900).add(0.11))).mul(0.34))), 1);
   })();

@@ -97,7 +97,7 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   const dist = length(v);
   const d = v.div(max(dist, 1e-4));
   const far = max(dist.sub(12), 0);
-  const od = air.fogDensity.mul(dial('fog', 0.45)).add(air.dust.mul(0.026)).mul(far).toVar();
+  const od = air.fogDensity.mul(dial('fog', 0.45)).add(air.dust.mul(0.011)).mul(far).toVar();
   const H = 46;
   const dy = d.y.mul(dist);
   const t = select(abs(dy).greaterThan(0.01), dy.div(H), float(1));
@@ -184,21 +184,24 @@ export const skyBackground = Fn(() => {
     const a = C(uv).r;
     const w = C(uv.mul(vec2(2.6, 3.4)).add(vec2(0.31, 0.17))).g;
     const f = C(uv.mul(vec2(7.3, 9.1)).add(vec2(0.11, 0.53))).r;
-    return a.mul(0.52).add(w.mul(0.28)).add(f.mul(0.2));
+    return a.mul(0.56).add(w.mul(0.3)).add(f.mul(0.14));
   };
   // (drawn out across the line to the sun, four times as long as deep: evening cloud lies in thin
   // bars, and as round puffs with dark hearts it read as blots)
-  const uv = deck(0.4, 0.92, 0.27, 1, 0);
+  const uv = deck(0.4, 0.8, 0.33, 1, 0);
   const den = field(uv);
-  const sunward = field(uv.add(vec2(0.045, 0.0))); // the same cloud a little nearer the sun
-  const th = dial('cloud', 0.63);
-  const cover = smoothstep(th, th + 0.045, den);
-  const body = smoothstep(th + 0.03, th + 0.2, den);
-  const facing = smoothstep(-0.03, 0.05, den.sub(sunward));
+  const th = dial('cloud', 0.63) - 0.02;
+  const cover = smoothstep(th, th + 0.09, den);
+  const body = smoothstep(th + 0.02, th + 0.22, den);
+  // how much cloud lies between this point and the sun: two more looks at the field, nearer the
+  // sun. The side toward it is thin that way and takes the gold; the heart and the far side are
+  // behind the whole mass and stay mauve. (Lit by a single step it was all one cream, a paper shape.)
+  const thick = max(field(uv.add(vec2(0.03, 0.0))).sub(th), 0).add(max(field(uv.add(vec2(0.085, 0.006))).sub(th), 0));
+  const light = exp(thick.mul(-22)).mul(float(1).sub(body.mul(0.35)));
   const glow = pow(max(sd, 0), 6);
-  const litC = mix(vec3(0.95, 0.36, 0.38), vec3(1.6, 0.6, 0.24), pow(az, 1.5));
-  const darkC = mix(mix(vec3(0.2, 0.15, 0.34), vec3(0.6, 0.24, 0.3), pow(az, 1.2)), skyCol(d), 0.5);
-  const light = clamp(facing.mul(0.85).add(float(1).sub(body).mul(0.3)).sub(body.mul(0.2)), 0, 1);
+  // (the paintings' clouds average 241,168,132; ours, all rose, 196,123,139)
+  const litC = mix(vec3(1.15, 0.6, 0.52), vec3(1.75, 0.95, 0.46), pow(az, 1.2));
+  const darkC = mix(mix(vec3(0.3, 0.2, 0.42), vec3(0.62, 0.29, 0.38), pow(az, 1.2)), skyCol(d), 0.3);
   const cl = mix(darkC, litC, light).add(vec3(2.4, 1.1, 0.35).mul(glow).mul(float(1).sub(body)));
   // high fibres
   // (short and broken: drawn ten times longer than wide they ran ruler-straight across a phone's tall
