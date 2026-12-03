@@ -353,6 +353,11 @@ export class Game {
       }
     }
 
+    // A blow's flash on the drifter fades on the clock, not the game's: faded by game time it stayed lit
+    // through hit-stop, slow motion and his whole death, and hid the flinch and the fall.
+    const flash = this.player.human.material.uniforms.uFlash;
+    if (flash && !this.paused) flash.value = Math.max(0, flash.value - real * 5);
+
     if (dt > 0) {
       this.time += dt;
       const p = this.player;

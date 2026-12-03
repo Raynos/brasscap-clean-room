@@ -445,8 +445,6 @@ export class Combat implements System {
       hand.sun.value += (lit - hand.sun.value) * Math.min(1, dt * 8);
       hand.key.value.set(-0.45, 0.7, 0.55).applyQuaternion(cg.quaternion).normalize();
     }
-    const flash = pl.human.material.uniforms.uFlash;
-    if (flash) flash.value = Math.max(0, flash.value - dt * 5);
 
     // ---- blade trail
     if (this.held && !this.held.ranged) {
