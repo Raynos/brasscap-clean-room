@@ -54,7 +54,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // underground there is no sky at all: what fills the dark there is lamp light gone round many
     // corners, a dim warm dusk that keeps the rock readable between the lamps
     const cave = vec3(0.1, 0.068, 0.06).mul(float(1).sub(open));
-    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * dial('amb', 0.8)));
+    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * dial('amb', 1.2)));
   }
 }
 MesaAmbient.registerNode(MesaAmbientNode);

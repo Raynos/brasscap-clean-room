@@ -181,7 +181,10 @@ export const skyBackground = Fn(() => {
   }
   // below the horizon: the desert floor lost in dust
   const floorCol = mix(hz.mul(vec3(0.62, 0.5, 0.56)), hz.mul(vec3(0.3, 0.22, 0.34)), fall(-0.4, 0.0, el));
-  col.assign(mix(col, floorCol, fall(-0.002, 0.002, el)));
+  // just under the horizon the floor is the far desert's own hazed colour: the desert's sheet stops
+  // 30 km out, a hair short of the horizon, and a darker floor showed there as a hard line
+  const lip = mix(floorCol, hz.mul(0.92), smoothstep(-0.03, -0.004, el));
+  col.assign(mix(col, lip, fall(-0.002, 0.002, el)));
   return col;
 });
 
