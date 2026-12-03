@@ -144,6 +144,8 @@ export function terrainNode(): THREE.Material {
     const swathe = N(wp.xz.div(120).add(0.37)).r;
     sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, swathe).mul(0.45)));
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, nLow).mul(0.55)));
+    // a deeper, redder earth than the old flat sand: under this sun the pale one bleached to cream
+    sand.mulAssign(vec3(1.0, 0.9, 0.84).mul(dial('sand', 0.84)));
     sand.mulAssign(nMid.mul(0.16).add(nGrain.mul(0.14)).add(0.86));
     // clods: patches a couple of metres across, each its own tone
     sand.mulAssign(D(wp.xz.div(38)).g.mul(0.12).add(0.94));
@@ -213,6 +215,7 @@ export function farGroundNode(): THREE.Material {
     sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, N(wp.xz.div(120).add(0.37)).r).mul(0.7)));
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, N(wp.xz.div(310)).r).mul(0.55)));
     // long shadows of country we never see
+    sand.mulAssign(vec3(1.0, 0.9, 0.84).mul(dial('sand', 0.84)));
     return vec4(sand.mul(float(1).sub(smoothstep(0.46, 0.6, N(wp.xz.div(900).add(0.11)).r).mul(0.6))), 1);
   })();
   m.roughnessNode = float(1);

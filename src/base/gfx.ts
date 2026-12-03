@@ -189,7 +189,7 @@ export class BaseGfx {
     pipeline.outputNode = Fn(() => {
       const lin = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
       if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(shafts()).mul(dial('god', 1.0)));
-      const col = lin.mul(u.exposure.mul(dial('exposure', 0.9))).toVar();
+      const col = lin.mul(u.exposure.mul(dial('exposure', 0.64))).toVar();
       // tone map with hue kept: map the peak channel, scale the others
       const peak = max(col.r, max(col.g, col.b));
       col.assign(mix(filmic(col), col.mul(filmic(peak).div(max(peak, 1e-4))), 0.55));
