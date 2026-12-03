@@ -149,8 +149,8 @@ export function terrainNode(): THREE.Material {
     const course = D(vec2(along.div(22), wp.y.div(10)));
     rock.mulAssign(column.g.mul(0.3).add(0.85));
     rock.mulAssign(course.g.mul(0.2).add(0.9));
-    rock.mulAssign(float(1).sub(smoothstep(0.3, 0.7, column.r).mul(dial('joint', 0.4))));
-    rock.mulAssign(float(1).sub(course.r.mul(dial('joint', 0.5) * 0.6)));
+    rock.mulAssign(float(1).sub(smoothstep(0.3, 0.7, column.r).mul(0.15)));
+    rock.mulAssign(float(1).sub(course.r.mul(0.09)));
     rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.28)));
     // flats: sand by country
     const sand = mix(srgb(198, 146, 104), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
