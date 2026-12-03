@@ -102,9 +102,12 @@ export class Physics {
   }
 
   addCylinder(center: THREE.Vector3, halfHeight: number, radius: number, group = GROUPS_WORLD): RAPIER.Collider {
-    return this.world.createCollider(
+    const c = this.world.createCollider(
       RAPIER.ColliderDesc.cylinder(halfHeight, radius).setTranslation(center.x, center.y, center.z).setCollisionGroups(group),
     );
+    // a pole, a lamp post or a tower's leg stops the drifter, not the camera behind him
+    if (radius <= Physics.THIN_R) this.thin.add(c.handle);
+    return c;
   }
 
   addTrimesh(positions: Float32Array, indices: Uint32Array, group = GROUPS_WORLD): RAPIER.Collider {
@@ -149,11 +152,22 @@ export class Physics {
     return h ? y - h.timeOfImpact : -Infinity;
   }
 
+  /**
+   * Colliders too thin to hold a camera off (a telegraph pole, a lamp post, a
+   * tower's leg: any upright post at or under THIN_R): they stop a body and a
+   * bullet like anything solid, but a sweep asked to `skipThin` passes through them.
+   */
+  readonly thin = new Set<number>();
+  /** Upright posts at or under this radius are thin. */
+  static readonly THIN_R = 0.25;
+  private readonly notThin = (c: RAPIER.Collider) => !this.thin.has(c.handle);
+
   /** Sweep a sphere; returns the distance travelled before touching (maxDist if clear). */
-  sphereCast(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number, filter = QUERY_SOLID): number {
+  sphereCast(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number, filter = QUERY_SOLID, skipThin = false): number {
     const shape = (this._ball ??= new RAPIER.Ball(radius));
     shape.radius = radius;
-    const h = this.world.castShape(origin, IDENT, dir, shape, 0, maxDist, true, undefined, filter);
+    const pred = skipThin && this.thin.size ? this.notThin : undefined;
+    const h = this.world.castShape(origin, IDENT, dir, shape, 0, maxDist, true, undefined, filter, undefined, undefined, pred);
     return h ? h.time_of_impact : maxDist;
   }
   private _ball?: RAPIER.Ball;

@@ -86,11 +86,11 @@ export class CameraRig {
       const a = yaw + off;
       _tp.set(x, y + 1.7, z);
       _back.set(-Math.sin(a), 0.12, -Math.cos(a)).normalize();
-      let free = this.physics.sphereCast(_tp, _back, 0.24, 4.8, QUERY_SOLID);
+      let free = this.physics.sphereCast(_tp, _back, 0.24, 4.8, QUERY_SOLID, true);
       // (and nothing at the hip between them: a hitching rail across the bottom of the picture)
       _tp.set(x, y + 0.95, z);
       _back.set(-Math.sin(a), 0, -Math.cos(a));
-      if (this.physics.sphereCast(_tp, _back, 0.12, 3, QUERY_SOLID) < 2.9) free = Math.min(free, 3);
+      if (this.physics.sphereCast(_tp, _back, 0.12, 3, QUERY_SOLID, true) < 2.9) free = Math.min(free, 3);
       if (avoid) {
         // (nor the post they arrived at, which has no collider: how near the line back to the camera passes it)
         const ax = avoid.x - x;
@@ -101,7 +101,7 @@ export class CameraRig {
       // (and something to see past them: not a rock face at arm's length)
       _tp.set(x, y + 1.9, z);
       _back.set(Math.sin(a), 0.05, Math.cos(a)).normalize();
-      const ahead = this.physics.sphereCast(_tp, _back, 0.3, 14, QUERY_SOLID);
+      const ahead = this.physics.sphereCast(_tp, _back, 0.3, 14, QUERY_SOLID, true);
       if (free >= 4.2 && ahead >= 6) return a;
       const score = Math.min(free, 4.2) * 2 + ahead * 0.5;
       if (score > room) {
@@ -208,25 +208,25 @@ export class CameraRig {
     // up from the middle of the capsule (always clear) to the head: a beam or a low roof stops it
     _arm.set(player.pos.x, player.pos.y + ARM_FROM, player.pos.z);
     const rise = Math.max(0, head - ARM_FROM);
-    const upFree = rise > 0 ? this.physics.sphereCast(_arm, _UP, ARM_R, rise, QUERY_SOLID) : 0;
+    const upFree = rise > 0 ? this.physics.sphereCast(_arm, _UP, ARM_R, rise, QUERY_SOLID, true) : 0;
     // (a lifted look point, as over the locomotive's cab, is placed, not swept)
     _pivot.set(player.pos.x, player.pos.y + ARM_FROM + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow, player.pos.z);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
     const want = (this.boom + this.boomAdd) * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25);
     // over the shoulder, then a hand up: each only as far as there is room
-    const side = this.physics.sphereCast(_pivot, _right, ARM_R, shoulder, QUERY_SOLID);
+    const side = this.physics.sphereCast(_pivot, _right, ARM_R, shoulder, QUERY_SOLID, true);
     _tp.copy(_pivot).addScaledVector(_right, Math.max(0, Math.min(shoulder, side - ARM_SKIN)));
-    const lift = this.physics.sphereCast(_tp, _UP, ARM_R, 0.22, QUERY_SOLID);
+    const lift = this.physics.sphereCast(_tp, _UP, ARM_R, 0.22, QUERY_SOLID, true);
     _tp.y += Math.max(0, Math.min(0.22, lift - ARM_SKIN));
     // the arm back. Shut in by a wall, it cranes up over the hat rather than into it.
     _back.copy(_dir).multiplyScalar(-1);
-    const straight = this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID);
+    const straight = this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID, true);
     let craneWant = 0;
     if (straight < CRANE_AT) {
       let best = Math.min(straight, want);
       for (const a of CRANES) {
         craneArm(_back, _dir, a);
-        const f = Math.min(want, this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID));
+        const f = Math.min(want, this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID, true));
         // a steeper arm must buy real room to be worth the climb
         if (f > best + 0.35) {
           best = f;
@@ -237,7 +237,7 @@ export class CameraRig {
     this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? 6 : 2.5)));
     if (this.crane < 0.002) this.crane = 0;
     craneArm(_back, _dir, this.crane);
-    const free = Math.max(0, this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID) - ARM_SKIN);
+    const free = Math.max(0, this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID, true) - ARM_SKIN);
     const target = Math.min(want, free);
     // pull in quickly, ease back out slowly; never past what the sweep found clear
     if (target < this.curBoom) this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 18));
