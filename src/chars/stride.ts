@@ -1,0 +1,174 @@
+// Where a walking body's feet are. The stride is matched to the distance
+// covered: a foot that is down stays where it is on the ground while the body
+// passes over it, and the other is carried to where the next one must land.
+// Pure arithmetic in the body's own frame (x to its left, z ahead, metres at
+// its own scale), no three.js: humanAnim.ts turns the result into leg angles.
+//
+// The cadence is the clock (HumanAnim.phase, cycles per second from the
+// speed); the left foot strikes when the phase passes 0.25, the right at
+// 0.75. How long a foot stays down (the duty) follows from how far a leg can
+// reach: at a walk the feet overlap on the ground, at a run there is a
+// flight between them.
+
+export interface Foot {
+  /** Where the foot is flat on the ground, body frame, metres (the point under the ankle). */
+  x: number;
+  z: number;
+  /** Lift off the ground, metres. */
+  y: number;
+  /** Toe down (+) or up (-), radians: the roll from heel to toe. */
+  pitch: number;
+  down: boolean;
+  /** Swing, 0 at lift-off to 1 at the strike. */
+  s: number;
+  /** Where it left the ground, and its pitch then. */
+  lx: number;
+  lz: number;
+  lp: number;
+  /** Its own phase last update, 0 at its strike. */
+  u: number;
+}
+
+const foot = (x: number): Foot => ({ x, z: 0, y: 0, pitch: 0, down: true, s: 0, lx: x, lz: 0, lp: 0, u: 0 });
+const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
+
+/** Cycles per second at a speed (m/s); `sprint` 0..1. */
+export function cadence(speed: number, sprint: number): number {
+  return 0.86 + 0.13 * Math.min(speed, 7.5) + sprint * 0.12;
+}
+
+/** Half the width between the feet's marks when standing, metres. */
+const STAND = 0.125;
+/** A standing foot further than this from its mark steps back onto it, metres. */
+const OFF = 0.09;
+/** Seconds a settling step takes. */
+const SETTLE = 0.22;
+/** A foot this far behind its hip has to come up whatever the clock says, metres. */
+const REAR = 0.72;
+
+export class Stride {
+  readonly feet: [Foot, Foot] = [foot(STAND), foot(-STAND)];
+  /** A foot struck the ground this update: 1 left, 2 right. */
+  stepped: 0 | 1 | 2 = 0;
+  /** A foot is in the air or off its mark: the body has not come to rest. */
+  unsettled = false;
+  /** Fraction of the cycle a foot is down. */
+  duty = 0.6;
+
+  /** Put a foot where the pose already has it (while the legs are not planted). */
+  capture(i: 0 | 1, x: number, z: number): void {
+    const f = this.feet[i];
+    f.x = x;
+    f.z = z;
+    f.y = 0;
+    f.pitch = 0;
+    f.down = true;
+    f.s = 0;
+  }
+
+  /**
+   * @param phase     the cadence clock, 0..1
+   * @param speed     m/s over the ground
+   * @param moveAngle direction of travel against the facing, radians (0 ahead, positive to the left)
+   * @param dyaw      how far the body turned this update, radians
+   * @param turn      how far the hips are turned into the travel, radians
+   * @param run       0 walk .. 1 run
+   */
+  update(dt: number, phase: number, speed: number, moveAngle: number, dyaw: number, turn: number, run: number, sprint: number): void {
+    const feet = this.feet;
+    const moving = speed > 0.25;
+    const dx = Math.sin(moveAngle);
+    const dz = Math.cos(moveAngle);
+    const hz = cadence(speed, sprint);
+    // the ground a planted foot can cover under the hip
+    const reach = 0.86 + 0.04 * run;
+    const duty = moving ? Math.min(0.62, Math.max(0.2, (reach * hz) / speed)) : 0.6;
+    this.duty = duty;
+    const S = moving ? (speed * duty) / hz : 0;
+    // a walker's heel lands well ahead of the hip, a runner's foot nearly under it
+    const front = (0.38 - 0.08 * run) * S;
+    const w = moving ? 0.085 - 0.03 * run : STAND;
+    const ch = Math.cos(turn);
+    const sh = Math.sin(turn);
+    // which way the foot rolls: heel to toe going ahead, toe to heel backing
+    const roll = moving ? Math.cos(moveAngle - turn) : 1;
+    const toeUp = -0.3 * roll * (1 - 0.6 * run);
+    const heelUp = (0.55 + 0.35 * run) * roll;
+    // a planted foot stays in the world while the body turns over it (a snap of the facing is not a turn)
+    const ry = Math.abs(dyaw) < 0.5 ? -dyaw : 0;
+    const cy = Math.cos(ry);
+    const sy = Math.sin(ry);
+    const T = moving ? (1 - duty) / hz : 0;
+    this.stepped = 0;
+    let unsettled = false;
+    for (let i = 0; i < 2; i++) {
+      const f = feet[i]!;
+      const o = feet[1 - i]!;
+      const side = i === 0 ? 1 : -1;
+      const u = (phase - (i === 0 ? 0.25 : 0.75) + 1) % 1;
+      const wrapped = u < f.u;
+      // its mark under the hip, and where it must strike
+      const nx = side * w * ch;
+      const nz = -side * w * sh;
+      const tx = nx + dx * front;
+      const tz = nz + dz * front;
+      if (f.down) {
+        // the ground carries it back under the body
+        const x = f.x - dx * speed * dt;
+        const z = f.z - dz * speed * dt;
+        f.x = x * cy + z * sy;
+        f.z = -x * sy + z * cy;
+        const along = (f.x - nx) * dx + (f.z - nz) * dz;
+        let lift: boolean;
+        // (from a standstill the two do not leave together: one waits for the other to be well through)
+        if (moving) lift = (u >= duty && !wrapped && (o.down || o.s > 0.45 || along < -0.5)) || along < -REAR;
+        else {
+          const far = Math.hypot(f.x - nx, f.z - nz);
+          lift = far > OFF && o.down && far >= Math.hypot(o.x + nx, o.z + nz);
+          if (far > OFF) unsettled = true;
+        }
+        if (moving) {
+          // heel first, flat under the hip, then up onto the toe as it falls behind
+          const up = front > 0.02 ? sat((along - front * 0.45) / (front * 0.55)) : 0;
+          const off = sat((-along - 0.1) / 0.36);
+          f.pitch = toeUp * up + heelUp * off * off * (3 - 2 * off);
+        } else f.pitch *= Math.exp(-dt * 14);
+        f.y = 0;
+        if (lift) {
+          f.down = false;
+          f.s = 0;
+          f.lx = f.x;
+          f.lz = f.z;
+          f.lp = f.pitch;
+        }
+      } else {
+        unsettled = true;
+        if (moving) f.s = wrapped ? 1 : f.s + (1 - f.s) * sat((u - f.u) / Math.max(1e-4, 1 - f.u));
+        else f.s += dt / SETTLE;
+        if (f.s >= 1) {
+          f.down = true;
+          f.s = 0;
+          f.x = tx;
+          f.z = tz;
+          f.y = 0;
+          f.pitch = moving ? toeUp : 0;
+          this.stepped = i === 0 ? 1 : 2;
+        } else {
+          const s = f.s;
+          const h = s * s * (3 - 2 * s);
+          // it leaves the ground still going back with it and lands already coming back to meet it,
+          // so neither end of the swing is a jerk
+          const m = speed * T * (0.35 * s * (1 - s) * (1 - s) + 0.55 * s * s * (s - 1));
+          f.x = f.lx + (tx - f.lx) * h - dx * m;
+          f.z = f.lz + (tz - f.lz) * h - dz * m;
+          const H = moving ? 0.07 + 0.23 * run + 0.1 * sprint : 0.05;
+          f.y = H * Math.sin(Math.PI * Math.pow(s, 0.8));
+          // a runner's heel flicks up behind before the knee comes through
+          f.pitch = f.lp + ((moving ? toeUp : 0) - f.lp) * h + 0.5 * run * Math.sin(Math.PI * s) * (1 - s) * roll;
+        }
+      }
+      f.u = u;
+    }
+    this.unsettled = unsettled;
+  }
+}

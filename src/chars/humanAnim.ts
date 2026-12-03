@@ -3,7 +3,8 @@
 // layered on top, plus cloth springs. No baked animation data anywhere.
 import * as THREE from 'three';
 import { B, HUMAN, type Humanoid } from './humanoid';
-import { Rig, Spring, solveLimb } from './rig';
+import { Rig, Spring, solveLimb, twoBone } from './rig';
+import { Stride, cadence } from './stride';
 import type { WeaponModel } from './weapons';
 
 type BoneName = keyof typeof B;
@@ -35,6 +36,10 @@ export interface ClipDef {
   hold?: boolean;
   /** Full turns of the whole body about the sideways axis over the clip (rolls). */
   flip?: number;
+  /** Full turns of the whole body about the upright axis over the clip (+ to the left): a spinning cut. */
+  spin?: number;
+  /** The clip's legs are a standing pose: a body on the move keeps its stride under it instead. */
+  stride?: boolean;
 }
 
 interface Track {
@@ -47,6 +52,9 @@ interface Track {
 interface Clip {
   def: ClipDef;
   tracks: Track[];
+  /** It poses the legs itself / it moves the hips. */
+  legs: boolean;
+  hips: boolean;
 }
 
 const EASE = { lin: 0, in: 1, out: 2, io: 3, snap: 4 } as const;
@@ -90,7 +98,8 @@ function compile(def: ClipDef): Clip {
     });
     tracks.push({ bone, t, v, ease: es });
   }
-  return { def, tracks };
+  const leg = (tr: Track) => tr.bone >= B.thighL && tr.bone <= B.footR;
+  return { def, tracks, legs: tracks.some(leg), hips: tracks.some((tr) => tr.bone === -1 || tr.bone === B.hips) };
 }
 
 /** Left for right: a mirrored clip plays its left-side tracks on the right-side bones. */
@@ -109,9 +118,10 @@ for (const [l, r] of [
 }
 
 /** Sample a clip at normalised time u into rot/off, blended by weight w (mirrored left for right if asked). */
-function sample(clip: Clip, u: number, rot: Float32Array, off: Float32Array, w: number, upperOnly: boolean, mirror = false): void {
+function sample(clip: Clip, u: number, rot: Float32Array, off: Float32Array, w: number, upperOnly: boolean, mirror = false, noLegs = false): void {
   for (const tr of clip.tracks) {
     if (upperOnly && (tr.bone === -1 || tr.bone === B.hips || tr.bone >= B.thighL)) continue;
+    if (noLegs && tr.bone >= B.thighL && tr.bone <= B.footR) continue;
     const n = tr.t.length;
     let i = 0;
     while (i < n - 1 && tr.t[i + 1]! <= u) i++;
@@ -200,6 +210,7 @@ const C: Record<string, ClipDef> = {
     dur: 0.62,
     fadeIn: 0.06,
     fadeOut: 0.22,
+    stride: true,
     events: [{ t: 0.5, name: 'hit' }],
     keys: [
       { t: 0, r: { chest: [-0.1, -0.2, 0], spine: [-0.05, -0.1, 0], armR: [-1.6, 0, -0.5], foreR: [-1.2, 0, 0], armL: [-0.6, 0, 0.5], foreL: [-0.8, 0, 0] }, hips: [0, -0.02, -0.02] },
@@ -227,6 +238,7 @@ const C: Record<string, ClipDef> = {
     dur: 0.78,
     fadeIn: 0.08,
     fadeOut: 0.25,
+    stride: true,
     events: [{ t: 0.55, name: 'hit' }],
     keys: [
       { t: 0, r: { chest: [0, -0.3, 0], armR: [-0.9, 0, -0.3], foreR: [-1.2, 0, 0], armL: [-0.9, 0, 0.3], foreL: [-1.3, 0, 0] } },
@@ -265,11 +277,12 @@ const C: Record<string, ClipDef> = {
       { t: 1, r: { chest: [0.3, 0, 0], spine: [0.15, 0, 0], armR: [-0.8, 0, -0.2], foreR: [-1.0, 0, 0], armL: [-0.8, 0, 0.25], foreL: [-1.1, 0, 0], thighL: [-0.4, 0, 0], shinL: [0.6, 0, 0], thighR: [0, 0, 0], shinR: [0.3, 0, 0] }, hips: [0, -0.14, 0.08] },
     ],
   },
-  // --- whirl (sabre skill): the body spin is applied by the caller
+  // --- whirl (sabre skill): one whole turn to the left on the spot, the blade out flat
   whirl: {
     dur: 0.7,
     fadeIn: 0.06,
     fadeOut: 0.2,
+    spin: 1,
     events: [
       { t: 0.25, name: 'hit' },
       { t: 0.55, name: 'hit' },
@@ -548,7 +561,51 @@ const TAU = Math.PI * 2;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
+// ---- the planted legs (stride.ts says where the feet are; this turns that into leg angles)
+/** The sole under the ankle, and how far the heel and the ball of the foot are behind and ahead of it, metres. */
+const ANKLE = HUMAN.hipY - 0.03 - HUMAN.thigh - HUMAN.shin;
+const HEEL = 0.06;
+const BALL = 0.15;
+/** The furthest a planted ankle is let get from its hip: just short of a locked knee. */
+const REACH = HUMAN.thigh + HUMAN.shin - 0.008;
+const _tb = { root: 0, mid: 0 };
+let _x = 0;
+let _y = 0;
+let _z = 0;
+/** (x, y, z) turned by a bone's pose (ZXY, as Rig.apply builds it), into _x _y _z. */
+function turned(x: number, y: number, z: number, rx: number, ry: number, rz: number): void {
+  let c = Math.cos(ry);
+  let s = Math.sin(ry);
+  const x1 = x * c + z * s;
+  const z1 = -x * s + z * c;
+  c = Math.cos(rx);
+  s = Math.sin(rx);
+  const y2 = y * c - z1 * s;
+  _z = y * s + z1 * c;
+  c = Math.cos(rz);
+  s = Math.sin(rz);
+  _x = x1 * c - y2 * s;
+  _y = x1 * s + y2 * c;
+}
+/** The other way: a vector in the parent's space seen from inside the bone. */
+function unturned(x: number, y: number, z: number, rx: number, ry: number, rz: number): void {
+  let c = Math.cos(rz);
+  let s = Math.sin(rz);
+  const x1 = x * c + y * s;
+  const y1 = -x * s + y * c;
+  c = Math.cos(rx);
+  s = Math.sin(rx);
+  _y = y1 * c + z * s;
+  const z2 = -y1 * s + z * c;
+  c = Math.cos(ry);
+  s = Math.sin(ry);
+  _x = x1 * c - z2 * s;
+  _z = x1 * s + z2 * c;
+}
+
 export class HumanAnim {
+  /** A tool's switch: false leaves every body's legs to the pose (the swung cycle), for a before beside an after. */
+  static planted = true;
   readonly rig: Rig;
   // ---- inputs (set every frame by whoever drives the body)
   /** Horizontal speed, m/s. */
@@ -629,6 +686,14 @@ export class HumanAnim {
   /** Change of speed, m/s² (smoothed): the body leans into a start and back against a stop. */
   private accel = 0;
   private lastSpeed = 0;
+  /** Where the feet are on the ground, and how far the legs are held to that (0 the pose's own legs .. 1 planted). */
+  private stride = new Stride();
+  private plantW = 0;
+  private gaitW = 0;
+  /** Metres the hips have come down so that the planted feet reach the ground. */
+  private drop = 0;
+  /** Each ankle's place as seen from its hip, body frame (scratch). */
+  private footAt = new Float32Array(6);
   /**
    * Revolvers out of their holsters. 'auto' empties the right one while a
    * revolver is in the hand; a number says how many are out (a body that owns
@@ -705,10 +770,12 @@ export class HumanAnim {
     rig.clear();
     this.stepped = 0;
     const yawNow = this.human.root.rotation.y;
+    let dyaw = 0;
     if (dt > 0) {
       if (this.lastYaw === this.lastYaw) {
         let dy = yawNow - this.lastYaw;
         dy -= Math.round(dy / TAU) * TAU;
+        dyaw = dy;
         this.yawRate += (THREE.MathUtils.clamp(dy / dt, -12, 12) - this.yawRate) * (1 - Math.exp(-dt * 12));
       }
       this.accel += (THREE.MathUtils.clamp((this.speed - this.lastSpeed) / dt, -30, 30) - this.accel) * (1 - Math.exp(-dt * 8));
@@ -734,18 +801,21 @@ export class HumanAnim {
     const run = this.runBlend;
 
     // ---------------------------------------------------- stride
+    // The cadence is the clock; where the feet are is the stride's business (stride.ts): each stays
+    // where it lands while the body passes over it, so the step is as long as the ground covered.
     const back = Math.abs(this.moveAngle) > 2.0;
-    const hz = this.speed < 0.25 ? 0 : 0.86 + 0.13 * Math.min(this.speed, 7.5) + sprint * 0.12;
-    const prev = this.phase;
-    this.phase = (this.phase + dt * hz * (back ? -1 : 1) + 1) % 1;
-    if (mv > 0.5) {
-      const a = prev < 0.25 !== this.phase < 0.25;
-      const b = prev < 0.75 !== this.phase < 0.75;
-      if (a && Math.abs(prev - this.phase) < 0.5) this.stepped = 1;
-      else if (b && Math.abs(prev - this.phase) < 0.5) this.stepped = 2;
-    }
+    const hz = this.speed < 0.25 ? 0 : cadence(this.speed, sprint);
+    this.phase = (this.phase + dt * hz) % 1;
+    // (backing or strafing, the hips turn into the travel and the chest stays square)
+    const hipYaw = THREE.MathUtils.clamp(back ? this.moveAngle - Math.sign(this.moveAngle) * Math.PI : this.moveAngle, -0.9, 0.9) * mv;
+    const st = this.stride;
+    if (dt > 0 && (this.plantW > 0.002 || moving)) {
+      st.update(dt, this.phase, this.speed, this.moveAngle, dyaw, hipYaw, run, sprint);
+      this.stepped = st.stepped;
+    } else st.unsettled = false;
     const ph = this.phase * TAU;
-    const sL = Math.sin(ph);
+    // the trunk and the arms answer the legs: backing, the leg that strikes is the one behind
+    const sL = Math.sin(ph) * (back ? -1 : 1);
     const cL = Math.cos(ph);
 
     // ---------------------------------------------------- idle (weight 1 - mv)
@@ -795,10 +865,10 @@ export class HumanAnim {
       rot[B.shinR * 3] += (K * swingR + lerp(0.1, 0.26, run)) * mv;
       rot[B.footL * 3] += (-0.34 * sL - 0.25 * swingL + 0.1) * mv;
       rot[B.footR * 3] += (0.34 * sL - 0.25 * swingR + 0.1) * mv;
-      // hips: bob, twist, sway
-      const walkBob = -0.028 * (1 - Math.abs(cL));
-      const runBob = 0.055 * (Math.abs(sL) - 0.55);
-      off[1] += lerp(walkBob, runBob, run) * mv - lerp(0.01, 0.045, run) * mv;
+      // hips: bob, twist, sway. A walker's hips fall as the feet spread (the planted legs do that
+      // themselves, by their reach); a runner sinks onto each foot and rises through the flight.
+      const midStance = this.phase - 0.25 - st.duty * 0.5;
+      off[1] += (-0.042 * Math.cos(2 * TAU * midStance) - 0.03) * run * mv;
       rot[B.hips * 3 + 1] += -0.16 * A * sL * mv;
       rot[B.hips * 3 + 2] += 0.05 * cL * (1 - run * 0.5) * mv;
       rot[B.hips * 3] += lean * 0.45 * mv;
@@ -817,8 +887,6 @@ export class HumanAnim {
       rot[B.foreL * 3] += -(elbow + 0.3 * Math.max(0, -sL) * run) * mv;
       rot[B.foreR * 3] += -(elbow + 0.3 * Math.max(0, sL) * run) * mv;
       // strafing: turn the hips into the direction of travel, keep the chest square
-      const ma = back ? this.moveAngle - Math.sign(this.moveAngle) * Math.PI : this.moveAngle;
-      const hipYaw = THREE.MathUtils.clamp(ma, -0.9, 0.9) * mv;
       rot[B.hips * 3 + 1] += hipYaw;
       rot[B.spine * 3 + 1] += -hipYaw * 0.5;
       rot[B.chest * 3 + 1] += -hipYaw * 0.5;
@@ -967,15 +1035,28 @@ export class HumanAnim {
       }
       p.weight = sat(p.weight);
     }
+    // how far the clips pose the legs themselves, and how far they only move the hips over them
+    let legW = 0;
+    let hipW = 0;
+    let spin = 0;
     for (const p of this.playing) {
       const def = p.clip.def;
       let u = p.time / def.dur;
       u = def.loop ? u % 1 : Math.min(u, 1);
       const w = p.weight * p.weight * (3 - 2 * p.weight) * p.gain;
-      sample(p.clip, u, rot, off, w, !!def.upper && mv > 0.3, p.mirror);
+      const upperOnly = !!def.upper && mv > 0.3;
+      const noLegs = !!def.stride && mv > 0.3;
+      sample(p.clip, u, rot, off, w, upperOnly, p.mirror, noLegs);
+      if (!upperOnly) {
+        if (p.clip.legs && !noLegs) legW = Math.max(legW, w);
+        else if (p.clip.hips) hipW = Math.max(hipW, w);
+      }
       // the turn is over while there is still clip left to plant the feet and rise in
       if (def.flip) this.flipAngle += def.flip * TAU * easeInOut(sat((u - 0.03) / 0.77)) * (p.done ? 0 : 1);
+      // (a whole turn is no turn, so the clip can fade out of it)
+      if (def.spin) spin += def.spin * TAU * easeInOut(sat((u - 0.06) / 0.8));
     }
+    rot[B.hips * 3 + 1] += spin;
 
     // how far the trunk is tipped, for cloth that hangs plumb whatever the body does
     const hipLean = THREE.MathUtils.clamp(rot[B.hips * 3]!, -0.6, 0.8);
@@ -1013,6 +1094,14 @@ export class HumanAnim {
 
     // keep the feet from sinking: hips never lower than a deep crouch
     off[1] = Math.max(off[1]!, -0.9);
+
+    // ---------------------------------------------------- planted legs
+    // On the ground the legs are not the pose's: they go from the hips, wherever all of the above has
+    // put them, to the feet where the stride has them on the ground. A clip that poses the legs
+    // itself (a roll, a fall, a lunge) keeps them; one that only moves the hips gets the knees for free.
+    const gaitOn = moving || st.unsettled ? 1 : 0;
+    this.gaitW += (gaitOn - this.gaitW) * (1 - Math.exp(-dt * (gaitOn ? 30 : 8)));
+    this.plantLegs(dt, Math.max(this.gaitW, hipW) * (1 - legW) * (1 - this.air) * (this.seated > 0.001 ? 0 : 1), hipYaw);
 
     // ---------------------------------------------------- cloth
     const human = this.human;
@@ -1068,7 +1157,8 @@ export class HumanAnim {
         // tail to its own side, and is let go as the body comes up (the spring throws it out behind)
         if (tumble > 0.001) ax = lerp(ax, THREE.MathUtils.clamp(thigh * 0.62 + 0.25, -1.15, 0.3) + 0.12 * Math.sin(t * 23 + i * 2), tumble);
         // the split opens as the tails lift, and they swing wide of a turn
-        const open = 0.03 + Math.abs(s.ax) * 0.3 * (1 - sat1) + Math.max(0, flap) * 0.5 + Math.abs(swing) * 0.03 + sat1 * 0.16 + Math.max(0, -thigh) * 0.08 * (1 - sat1) + tumble * 0.34;
+        // (a little: tails that stream out behind a runner lie together in his wake, they do not spread like wings)
+        const open = 0.03 + Math.min(Math.abs(s.ax), 0.6) * 0.09 * (1 - sat1) + Math.max(0, flap) * 0.18 + Math.abs(swing) * 0.03 + sat1 * 0.16 + Math.max(0, -thigh) * 0.05 * (1 - sat1) + tumble * 0.34;
         const az = s.az - swing * 0.035 + side * open;
         rot[b1 * 3] = ax;
         rot[b1 * 3 + 2] = az;
@@ -1100,6 +1190,81 @@ export class HumanAnim {
     rig.apply();
     this.solveHands(dt);
     this.solveSeat(dt);
+  }
+
+  /**
+   * The legs from the hips to the planted feet, at weight w, written into the pose (so it costs a
+   * dozen sines, no matrices). At w = 0 the pose keeps its own legs and the stride is told where
+   * they have the feet, so that the next step starts from there.
+   */
+  private plantLegs(dt: number, w: number, footYaw: number): void {
+    const rot = this.rig.rot;
+    const off = this.rig.off;
+    const st = this.stride;
+    if (!HumanAnim.planted) w = 0;
+    this.plantW = w;
+    const hx = rot[B.hips * 3]!;
+    const hy = rot[B.hips * 3 + 1]!;
+    const hz = rot[B.hips * 3 + 2]!;
+    const px = off[0]!;
+    const pz = off[2]!;
+    if (w < 0.002) {
+      for (let i = 0; i < 2; i++) {
+        const th = i === 0 ? B.thighL : B.thighR;
+        const knee = rot[(th + 1) * 3]!;
+        turned(0, -HUMAN.thigh - HUMAN.shin * Math.cos(knee), -HUMAN.shin * Math.sin(knee), rot[th * 3]!, rot[th * 3 + 1]!, rot[th * 3 + 2]!);
+        turned((i === 0 ? HUMAN.hipX : -HUMAN.hipX) + _x, -0.03 + _y, _z, hx, hy, hz);
+        st.capture(i as 0 | 1, px + _x, pz + _z);
+      }
+      this.drop = 0;
+      return;
+    }
+    const fs = Math.sin(footYaw);
+    const fc = Math.cos(footYaw);
+    const tg = this.footAt;
+    // where each ankle must be (a foot rolls over its heel and then over the ball of the foot), and
+    // how far the hips must come down for the ones on the ground to be within reach
+    let need = 0;
+    for (let i = 0; i < 2; i++) {
+      const f = st.feet[i]!;
+      const p = f.pitch;
+      const c = Math.cos(p);
+      const s = Math.sin(p);
+      const along = (p >= 0 ? BALL : -HEEL) * (1 - c) + ANKLE * s;
+      const up = (p >= 0 ? BALL : -HEEL) * s + ANKLE * c + f.y;
+      turned(i === 0 ? HUMAN.hipX : -HUMAN.hipX, -0.03, 0, hx, hy, hz);
+      const dx = f.x + fs * along - px - _x;
+      const dz = f.z + fc * along - pz - _z;
+      const dy = up - (HUMAN.hipY + off[1]! + _y);
+      tg[i * 3] = dx;
+      tg[i * 3 + 1] = dy;
+      tg[i * 3 + 2] = dz;
+      if (f.down) need = Math.max(need, -dy - Math.sqrt(Math.max(REACH * REACH - dx * dx - dz * dz, 0.16)));
+    }
+    this.drop += (Math.min(need, 0.3) - this.drop) * (1 - Math.exp(-dt * 24));
+    off[1] = off[1]! - this.drop * w;
+    for (let i = 0; i < 2; i++) {
+      const side = i === 0 ? 1 : -1;
+      const th = i === 0 ? B.thighL : B.thighR;
+      const f = st.feet[i]!;
+      // the ankle as the hips see it
+      unturned(tg[i * 3]!, tg[i * 3 + 1]! + this.drop * w, tg[i * 3 + 2]!, hx, hy, hz);
+      const lat = Math.hypot(_x, _y);
+      twoBone(HUMAN.thigh, HUMAN.shin, Math.hypot(lat, _z), _tb);
+      const out = Math.atan2(_x, -_y);
+      const thigh = Math.atan2(-_z, lat) - _tb.root;
+      const o = th * 3;
+      rot[o] = lerp(rot[o]!, thigh, w);
+      rot[o + 1] = lerp(rot[o + 1]!, 0, w);
+      rot[o + 2] = lerp(rot[o + 2]!, out, w);
+      rot[o + 3] = lerp(rot[o + 3]!, _tb.mid, w);
+      rot[o + 4] = lerp(rot[o + 4]!, 0, w);
+      rot[o + 5] = lerp(rot[o + 5]!, 0, w);
+      // the sole at the pitch the stride asks, level across, toes a little out of the line of travel
+      rot[o + 6] = lerp(rot[o + 6]!, f.pitch - hx - thigh - _tb.mid, w);
+      rot[o + 7] = lerp(rot[o + 7]!, footYaw - hy + side * 0.07, w);
+      rot[o + 8] = lerp(rot[o + 8]!, -hz - out, w);
+    }
   }
 
   /** In the saddle: boots in the stirrups whatever the seat is doing, the rein hand over the horn. */
