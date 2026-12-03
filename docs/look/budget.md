@@ -10,7 +10,7 @@ tables below by hand, only the ceilings.
 
 | view    | draws | triangles |
 |---------|------:|----------:|
-| phone   |   470 |   2600000 |
+| phone   |   314 |   1075000 |
 | desktop |   600 |   2650000 |
 
 ## How it is measured
@@ -36,73 +36,66 @@ tables below by hand, only the ceilings.
 
 ## Baseline and after the cull work
 
-Baseline measured at commit 865f513 on 2026-12-02.
-"after" measured on the same commit with the cull work on top (then
-uncommitted), on 2026-12-02.
+Baseline measured at commit ba6cc08 on 2026-12-03.
+"after" measured at commit 653a65f on 2026-12-03.
 
 ### Phone, 402x874 at dpr 2
 
 | lens            | draw | aft | shad | aft |  tris |   aft |  p95 |  aft |
 |-----------------|-----:|----:|-----:|----:|------:|------:|-----:|-----:|
-| main-street     |  720 | 609 |  332 | 226 | 1.88M | 1.34M | 21.1 | 22.7 |
-| town-from-above |  572 | 455 |  359 | 238 | 1.49M | 0.97M | 19.8 | 22.9 |
-| saloon          |  584 | 580 |  349 | 344 | 1.45M | 1.33M | 18.7 | 22.6 |
-| depot           |  678 | 522 |  365 | 218 | 1.60M | 1.02M | 18.7 | 22.1 |
-| long-drop       |  643 | 541 |  336 | 243 | 1.67M | 1.16M | 18.0 | 25.4 |
-| needles         |  527 | 455 |  162 |  99 | 0.96M | 0.71M | 18.3 | 23.5 |
-| lazy-k          |  445 | 398 |  202 | 153 | 1.11M | 0.85M | 22.6 | 22.4 |
-| boot-hill view  |  440 | 348 |  258 | 169 | 1.01M | 0.57M | 23.1 | 23.4 |
-| mission         |  382 | 345 |  134 | 101 | 0.94M | 0.66M | 23.3 | 21.0 |
-| high-rim        |  590 | 563 |   89 |  74 | 1.47M | 1.15M | 22.6 | 20.5 |
-| perdition       |  338 | 281 |  191 | 136 | 0.95M | 0.61M | 23.3 | 21.5 |
-| canyon          |  401 | 309 |  258 | 166 | 1.08M | 0.71M | 22.1 | 19.1 |
-| widows-needle   |  655 | 608 |  259 | 217 | 1.50M | 1.21M | 21.0 | 22.9 |
-| camp            |  483 | 473 |  298 | 287 | 1.04M | 0.93M | 21.2 | 23.4 |
-| west-portal     |  335 | 281 |  204 | 148 | 0.66M | 0.38M | 19.5 | 22.4 |
-| hollow          |  274 | 233 |  137 |  98 | 0.69M | 0.37M | 21.3 | 24.9 |
-| pump-house      |  293 | 263 |  160 | 131 | 0.76M | 0.50M | 21.3 | 24.3 |
-| mother-lode     |  288 | 255 |  133 | 100 | 0.62M | 0.41M | 21.5 | 23.5 |
-| storm           |  655 | 608 |  259 | 217 | 1.50M | 1.21M | 22.8 | 23.7 |
+| main-street     |  392 | 296 |    0 |   0 | 2.51M | 1.02M | 22.6 | 21.6 |
+| town-from-above |  367 | 231 |    0 |   0 | 1.68M | 0.61M | 19.5 | 21.5 |
+| saloon          |  363 | 231 |    0 |   0 | 1.53M | 0.52M | 21.5 | 21.7 |
+| depot           |  381 | 254 |    0 |   0 | 2.14M | 0.77M | 21.5 | 22.0 |
+| long-drop       |  384 | 222 |    0 |   0 | 2.26M | 0.69M | 21.3 | 22.3 |
+| needles         |  307 | 209 |    0 |   0 | 1.96M | 0.46M | 22.2 | 22.1 |
+| lazy-k          |  352 | 254 |    0 |   0 | 1.68M | 0.50M | 22.5 | 23.3 |
+| boot-hill view  |  307 | 202 |    0 |   0 | 1.61M | 0.36M | 22.6 | 23.2 |
+| mission         |  293 | 213 |    0 |   0 | 1.31M | 0.36M | 21.2 | 23.2 |
+| high-rim        |  320 | 230 |    0 |   0 | 1.80M | 0.87M | 21.2 | 21.9 |
+| perdition       |  311 | 189 |    0 |   0 | 1.71M | 0.49M | 20.9 | 21.2 |
+| canyon          |  356 | 223 |    0 |   0 | 1.57M | 0.52M | 19.7 | 19.8 |
+| widows-needle   |  444 | 299 |    0 |   0 | 2.05M | 0.85M | 20.6 | 20.2 |
+| camp            |  404 | 238 |    0 |   0 | 1.68M | 0.42M | 21.2 | 20.8 |
+| west-portal     |  305 | 199 |    0 |   0 | 1.11M | 0.33M | 20.2 | 20.0 |
+| hollow          |  255 | 151 |    0 |   0 | 0.73M | 0.21M | 18.5 | 18.9 |
+| pump-house      |  283 | 144 |    0 |   0 | 1.05M | 0.17M | 19.0 | 18.4 |
+| mother-lode     |  266 | 156 |    0 |   0 | 0.84M | 0.24M | 19.6 | 18.3 |
+| storm           |  444 | 299 |    0 |   0 | 2.05M | 0.85M | 18.5 | 21.4 |
 
-All phone lenses together: 9303 draws, 22.37M triangles; after, 8127 draws,
-16.10M triangles.
+All phone lenses together: 6534 draws, 31.26M triangles; after, 4240 draws,
+10.25M triangles.
 
-Over the ceiling after, 14 of 19: main-street (draws, tris); town-from-above
-(draws, tris); saloon (draws, tris); depot (draws, tris); long-drop (draws,
-tris); needles (draws); lazy-k (draws); boot-hill view (draws); mission
-(draws); high-rim (draws, tris); canyon (draws); widows-needle (draws,
-tris); camp (draws, tris); storm (draws, tris).
+Every lens is under the ceiling.
 
 ### Desktop, 1440x900 at dpr 1
 
-| lens            | draw |  aft | shad | aft |  tris |   aft |  p95 |  aft |
-|-----------------|-----:|-----:|-----:|----:|------:|------:|-----:|-----:|
-| main-street     | 1174 | 1073 |  332 | 240 | 2.42M | 1.94M | 22.1 | 22.5 |
-| town-from-above |  726 |  645 |  359 | 270 | 1.74M | 1.39M | 21.2 | 20.8 |
-| saloon          |  688 |  684 |  350 | 344 | 1.63M | 1.50M | 21.4 | 20.8 |
-| depot           |  876 |  737 |  365 | 236 | 1.88M | 1.34M | 20.6 | 20.2 |
-| long-drop       |  966 |  862 |  336 | 245 | 2.09M | 1.58M | 20.5 | 20.3 |
-| needles         |  818 |  741 |  157 |  94 | 1.48M | 1.16M | 20.5 | 19.3 |
-| lazy-k          |  602 |  566 |  202 | 163 | 1.30M | 1.09M | 20.8 | 18.9 |
-| boot-hill view  |  492 |  402 |  257 | 170 | 1.10M | 0.70M | 20.6 | 17.9 |
-| mission         |  548 |  534 |  134 | 122 | 1.14M | 0.94M | 21.8 | 17.8 |
-| high-rim        | 1006 |  986 |   83 |  77 | 1.84M | 1.65M | 20.5 | 18.9 |
-| perdition       |  400 |  344 |  191 | 136 | 1.05M | 0.70M | 22.2 | 23.0 |
-| canyon          |  451 |  368 |  258 | 176 | 1.19M | 0.88M | 22.3 | 22.7 |
-| widows-needle   |  843 |  797 |  259 | 220 | 1.69M | 1.40M | 22.9 | 22.7 |
-| camp            |  517 |  507 |  298 | 286 | 1.06M | 0.95M | 22.8 | 24.5 |
-| west-portal     |  364 |  312 |  204 | 151 | 0.69M | 0.42M | 21.5 | 24.1 |
-| hollow          |  276 |  235 |  137 |  98 | 0.69M | 0.37M | 20.4 | 20.9 |
-| pump-house      |  291 |  263 |  156 | 127 | 0.74M | 0.49M | 19.5 | 20.3 |
-| mother-lode     |  295 |  263 |  133 | 100 | 0.63M | 0.42M | 19.7 | 21.5 |
-| storm           |  843 |  797 |  259 | 220 | 1.69M | 1.40M | 19.3 | 22.0 |
+| lens            | draw | aft | shad | aft |  tris |   aft |  p95 |  aft |
+|-----------------|-----:|----:|-----:|----:|------:|------:|-----:|-----:|
+| main-street     |  439 | 412 |    0 |   0 | 2.58M | 1.65M | 22.8 | 22.6 |
+| town-from-above |  407 | 292 |    0 |   0 | 1.71M | 0.71M | 22.6 | 23.0 |
+| saloon          |  362 | 270 |    0 |   0 | 1.54M | 0.60M | 23.4 | 23.2 |
+| depot           |  381 | 296 |    0 |   0 | 2.13M | 1.02M | 23.2 | 22.6 |
+| long-drop       |  415 | 319 |    0 |   0 | 2.25M | 1.28M | 22.3 | 22.6 |
+| needles         |  322 | 275 |    0 |   0 | 2.22M | 1.24M | 21.8 | 22.6 |
+| lazy-k          |  373 | 297 |    0 |   0 | 2.02M | 0.68M | 22.1 | 21.6 |
+| boot-hill view  |  310 | 214 |    0 |   0 | 1.52M | 0.45M | 22.2 | 21.7 |
+| mission         |  322 | 255 |    0 |   0 | 1.57M | 0.63M | 22.0 | 21.8 |
+| high-rim        |  389 | 310 |    0 |   0 | 1.98M | 1.52M | 22.1 | 21.5 |
+| perdition       |  328 | 214 |    0 |   0 | 1.68M | 0.61M | 22.3 | 22.0 |
+| canyon          |  382 | 259 |    0 |   0 | 1.71M | 0.68M | 21.3 | 22.0 |
+| widows-needle   |  487 | 357 |    0 |   0 | 2.28M | 1.21M | 21.4 | 21.4 |
+| camp            |  407 | 262 |    0 |   0 | 1.54M | 0.46M | 22.5 | 21.8 |
+| west-portal     |  329 | 235 |    0 |   0 | 1.04M | 0.38M | 22.0 | 22.1 |
+| hollow          |  241 | 149 |    0 |   0 | 0.61M | 0.21M | 22.2 | 20.0 |
+| pump-house      |  273 | 153 |    0 |   0 | 0.90M | 0.20M | 21.5 | 20.9 |
+| mother-lode     |  270 | 170 |    0 |   0 | 0.87M | 0.26M | 21.6 | 21.5 |
+| storm           |  487 | 357 |    0 |   0 | 2.28M | 1.21M | 21.0 | 20.8 |
 
-All desktop lenses together: 12176 draws, 26.04M triangles; after, 11116
-draws, 20.32M triangles.
+All desktop lenses together: 6924 draws, 32.45M triangles; after, 5096
+draws, 15.00M triangles.
 
-Over the ceiling after, 9 of 19: main-street (draws); town-from-above
-(draws); saloon (draws); depot (draws); long-drop (draws); needles (draws);
-high-rim (draws); widows-needle (draws); storm (draws).
+Every lens is under the ceiling.
 
 ## Notes
 
@@ -205,3 +198,103 @@ frames on which a near shadow map is redrawn (the dearer half, as on the
 old renderer); the base draws its shadow passes inside the frame's one
 render call, so the shadow column reads 0 on it.
 
+### Phone fit (2026-12-03)
+
+The tables above now hold this work: "base" is commit ba6cc08 (the
+phone tier as it was, with the `?cost` meter), "after" is 653a65f. The
+phone ceilings are what "after" measures plus 5%: 299 draws (widows-
+needle, storm) and 1.023M triangles (main-street). The desktop ceilings
+are left as they were; every desktop lens went down.
+
+Where a frame goes, from `?cost` (read `__bc.game.gfx.cost.table()`):
+thousands of triangles / draws per frame, on the phone frames that
+redraw the near shadow map, "view" the camera's pass and "sun" the near
+sun map (the post passes, 13 draws, are left out). rock is the terrain
+near the camera, r far its far blocks, p far the dressing's far blocks,
+plant the scatter kinds, folk the people and what they hold.
+
+Before (ba6cc08):
+
+| lens    |   rock |  r far |  props |  p far |  plant |   folk |  other |
+|---------|-------:|-------:|-------:|-------:|-------:|-------:|-------:|
+| main st |  38/12 | 530/10 | 173/18 | 684/11 |  94/57 |  86/61 |  15/17 |
+|   sun   |  53/22 |  242/7 | 140/17 | 378/10 |  69/66 |  86/60 |   7/11 |
+| lazy-k  |  50/14 |  168/5 | 130/23 |  112/6 | 109/81 |  68/60 |   9/10 |
+|   sun   |  44/16 |  334/9 | 119/16 | 498/11 |  27/25 |  68/59 |    1/5 |
+| camp    |   29/7 |   73/4 | 120/13 |   58/5 |  70/69 | 104/89 |  14/10 |
+|   sun   |  85/23 | 338/10 | 238/19 | 471/11 |  24/39 | 103/88 |    5/4 |
+| canyon  |   36/8 |   60/2 | 195/19 |  110/5 |  52/56 |  90/76 |  11/11 |
+|   sun   |  96/27 |  318/8 | 251/19 | 343/12 |  25/22 |  90/75 |    2/6 |
+| depot   |   25/9 | 388/12 | 110/11 | 475/10 |  78/55 |  91/63 |  15/13 |
+|   sun   |  54/16 |  226/9 | 138/14 | 423/12 |  73/73 |  90/62 |    6/8 |
+| hollow  |    7/4 |   13/3 |   80/9 |      - |  35/18 |  81/83 |    9/6 |
+|   sun   |   12/3 |  237/8 |   99/7 |   69/4 |  41/15 |  81/82 |    0/1 |
+
+After:
+
+| lens    |   rock |  r far |  props |  p far |  plant |   folk |  other |
+|---------|-------:|-------:|-------:|-------:|-------:|-------:|-------:|
+| main st |  38/13 | 110/14 | 159/19 | 365/22 |  54/56 |  67/50 |  12/16 |
+|   sun   |   16/8 |      - | 100/11 |   29/1 |   4/12 |  65/51 |    3/9 |
+| lazy-k  |  50/15 |   39/5 |  99/22 |   62/7 |  52/49 |  46/50 |   9/10 |
+|   sun   |  23/10 |      - |   55/7 |    5/1 |    2/7 |  58/53 |    1/5 |
+| camp    |   29/7 |   32/5 |  60/10 |    5/1 |  54/54 |  44/49 |   11/9 |
+|   sun   |   35/9 |      - |  77/11 |      - |   8/10 |  55/56 |    5/4 |
+| canyon  |   36/8 |   15/1 | 165/19 |    1/1 |  40/47 |  33/41 |  11/11 |
+|   sun   |  42/12 |      - |  124/9 |      - |    5/8 |  45/48 |    2/5 |
+| depot   |  26/11 |  91/12 | 105/16 | 247/15 |  38/41 |  34/41 |  11/12 |
+|   sun   |   24/7 |      - |  94/10 |   26/2 |   2/11 |  70/55 |    5/8 |
+| hollow  |    7/4 |    1/1 |   67/9 |      - |  34/17 |  40/46 |    9/5 |
+|   sun   |      - |      - |      - |      - |      - |  51/54 |    0/1 |
+
+The cuts, biggest first (savings per frame on the phone):
+
+- The near sun map is 40 m deep instead of reaching back to the far
+  side of the world (`reach`, src/base/light.ts). A caster past it
+  shades from the zone map, which is drawn once, read where the
+  receiver's line to the sun leaves the near map. The near map now
+  leaves out every big caster whose box misses its own (`pickNear`,
+  src/render/shadows.ts), and a far block out of the view leaves the
+  view and still casts (`Blocks.see`). Together: Main Street 392 to
+  311 draws and 2.59M to 1.26M triangles; the sun pass at camp 1.26M
+  to 0.27M.
+- The rock's far blocks are simplified on the phone (meshoptimizer,
+  their edges held) to within 0.15 m past 75 m and 0.3 m past 150 m
+  (`?farlod=a,b`, src/world/terrain.ts): 145k at Main Street, 123k at
+  the depot.
+- Dressing cells and far blocks keep to one storey (canyon floor, mesa
+  tops, buttes; src/world/cull-logic.ts), so a camp in the canyon is no
+  longer one box with the town on the rim: camp 108k and 19 draws,
+  lazy-k 76k and 29 draws, canyon 55k.
+- People, horses and creatures (and what they hold) are culled by a
+  sphere about their bones instead of drawn in every pass wherever they
+  are (src/render/movers.ts), both passes: camp 72 draws and 108k,
+  hollow 65 and 71k, canyon 62 and 102k, Main Street 20 and 40k.
+
+Tried and left out: hiding far blocks behind the rock by a walk through
+the height map (45k at Main Street; a sightline through an arch or a
+tunnel is hard to get right), dropping a far block's specks (a few
+thousand), and drawing a block partly in view by its smaller blocks (80
+more draws to save 100k).
+
+Same picture: the six lenses shot before (`?reach=0&nosee&farlod=0`)
+and after on the phone, side by side, and each later cut against the
+shots before it: shadows, horizon and skyline the same. The RMSE between
+before and after is 0.008 to 0.018 at five lenses, where only people,
+dust and clouds move; at camp 0.069, all of it the worm's swing.
+`tools/look/firstplay.sh -p` before and after: no block, prop, person or
+shadow pops in.
+
+Frame time is not measured on a phone. In the shared headless browser
+both builds hold 60 fps (median 16.2 to 16.5 ms, p95 20 to 24 ms) and
+the render call's CPU time (`stat.cpu`) is 2.7 to 3.6 ms either way; a
+4x CPU throttle (CDP `Emulation.setCPUThrottlingRate`) did not move
+either number, so it is no stand-in for a phone here.
+
+Main Street is still over the 900k the plan asks for (1.02M, 295 draws).
+What would get the rest: a coarser body for the dressing's far blocks
+(boot hill, the tin camp basin and the deep workings are 230k at Main
+Street, flat-shaded, so the rock's simplifier does not fit), fewer and
+merged parts per person (folk is 130k and 100 draws there, the chars
+lane's), and the near sun map left out on frames where nothing in it
+moves.
