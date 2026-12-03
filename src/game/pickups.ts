@@ -69,7 +69,18 @@ export class Pickups implements System {
 
   constructor(private game: Game) {
     const geo = new THREE.CylinderGeometry(0.075, 0.075, 0.018, 8);
-    this.coinMesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 1.9, 1.3) }), MAX_COINS);
+    // gold, with a paler boss at the middle of each face and a dark milled edge. (At 2.2, 1.9, 1.3 all
+    // over, the grade burned a coin to a white disc, and a white disc on its edge was a white stick.)
+    const nrm = geo.attributes.normal!;
+    const pos = geo.attributes.position!;
+    const tone = new Float32Array(nrm.count * 3);
+    for (let i = 0; i < nrm.count; i++) {
+      const face = Math.abs(nrm.getY(i)) > 0.5;
+      const boss = face && Math.hypot(pos.getX(i), pos.getZ(i)) < 0.01;
+      tone.fill(boss ? 1.3 : face ? 0.82 : 0.36, i * 3, i * 3 + 3);
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(tone, 3));
+    this.coinMesh = new THREE.InstancedMesh(geo, new THREE.MeshBasicMaterial({ color: new THREE.Color(1.75, 1.08, 0.3), vertexColors: true }), MAX_COINS);
     this.coinMesh.count = 0;
     this.coinMesh.frustumCulled = false;
     game.gfx.scene.add(this.coinMesh);

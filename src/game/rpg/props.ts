@@ -94,6 +94,8 @@ interface Prop {
   /** Shown at all (quest posts and pickups come and go). */
   live: boolean;
   glow: boolean;
+  /** Its pillar of light, drawn down as the lens comes near. */
+  beam?: THREE.Mesh;
 }
 
 function beamMaterial(color: THREE.ColorRepresentation): THREE.ShaderMaterial {
@@ -189,7 +191,8 @@ export class RpgProps {
     const x = p.x + ph.dx;
     const z = p.z + ph.dz;
     const prop = this.makeProp(ph.id, x, this.groundAt(p, ph.dx, ph.dz), z, false, true);
-    prop.group.add(this.solid(this.postGeo, this.wood), this.solid(this.capGeo, this.brass), this.beam());
+    prop.beam = this.beam();
+    prop.group.add(this.solid(this.postGeo, this.wood), this.solid(this.capGeo, this.brass), prop.beam);
     prop.group.rotation.y = Math.atan2(p.x - x, p.z - z);
     this.placed.set(ph.id, prop.pos);
     this.interact.add({
@@ -310,7 +313,8 @@ export class RpgProps {
         const dx = Math.cos(a) * 4;
         const dz = Math.sin(a) * 4;
         prop = this.makeProp(key, p.x + dx, this.groundAt(p, dx, dz), p.z + dz, true, true);
-        prop.group.add(this.solid(this.bagGeo, this.brass), this.beam());
+        prop.beam = this.beam();
+        prop.group.add(this.solid(this.bagGeo, this.brass), prop.beam);
         prop.group.rotation.y = a;
         this.pickups.set(key, prop);
         const item = pk.item;
@@ -355,12 +359,23 @@ export class RpgProps {
     const k = 0.7 + 0.5 * Math.sin(this.t * 3.2);
     (this.brass.uniforms.uEmissive!.value as THREE.Color).setRGB(1 * k, 0.69 * k, 0.25 * k);
     const pl = this.game.player.pos;
+    const eye = this.game.gfx.camera.position;
     for (let i = 0; i < this.props.length; i++) {
       const p = this.props[i]!;
       const dx = pl.x - p.pos.x;
       const dz = pl.z - p.pos.z;
       const near = p.live && dx * dx + dz * dz < SHOW_RANGE * SHOW_RANGE && Math.abs(pl.y - p.pos.y) < 40;
       if (near !== p.group.visible) p.group.visible = near;
+      if (near && p.beam) {
+        // The pillar is a mark to find the thing by from across a yard. Stood beside it, four metres
+        // of light lay across the drifter and, on a phone, his controls: it draws down to a short
+        // flame over the post as the lens comes within a few strides.
+        const d = Math.hypot(eye.x - p.pos.x, eye.z - p.pos.z);
+        const u = Math.min(1, Math.max(0, (d - 4) / 12));
+        const k = 0.3 + 0.7 * u * u * (3 - 2 * u);
+        p.beam.scale.y = k;
+        p.beam.position.y = 0.6 + 2 * k;
+      }
       if (!near || p.settled || (this.frame + i) % 8 !== 0) continue;
       p.tries++;
       const gy = this.game.physics.groundY(p.pos.x, p.baseY + 3, p.pos.z, 10);
