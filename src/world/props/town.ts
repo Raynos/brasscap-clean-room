@@ -518,7 +518,16 @@ export function waterTower(d: Dresser, x: number, z: number, yaw = 0.3): void {
     }
   });
   const y = d.ground.heightAt(x, z);
-  d.solid(x, z, yaw, y, 0, 4, 0, 1.9, 6, 1.9);
+  // solid where the timber is: four legs (in two lengths, as they lean in) and the tank. One box
+  // round the lot stopped a walker in the open space between the legs.
+  const s = Math.sin(yaw);
+  const c = Math.cos(yaw);
+  for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]] as const) {
+    for (const [r, y0, len] of [[1.76, -0.3, 4.1], [1.48, 3.8, 3.8]] as const) {
+      d.post(x + sx * r * c + sz * r * s, y + y0, z - sx * r * s + sz * r * c, 0.2, len);
+    }
+  }
+  d.post(x, y + 7.5, z, 1.85, 4.6);
 }
 
 export function windmill(d: Dresser, x: number, z: number): void {

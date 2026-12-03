@@ -47,6 +47,7 @@ import {
   type Gait,
 } from './horse-logic';
 import { MOVE } from './player';
+import { pickSide as pickRound, ROUND, roundStep, type SideRoom } from './stride-logic';
 
 /** Hooves in model space (x left, z forward): near fore, off fore, near hind, off hind. */
 const HOOVES = STEED.hooves;
@@ -864,7 +865,24 @@ export class Horse implements System {
     if (this.vy > 0.5) this.ctrl.disableSnapToGround();
     else this.ctrl.enableSnapToGround(0.5);
     this.ctrl.computeColliderMovement(this.collider, _d, undefined, GROUPS_PLAYER, this.notFloor);
-    const m = this.ctrl.computedMovement();
+    let m = this.ctrl.computedMovement();
+    // stopped by something narrow (a post, a trough, a porch's corner): she goes round it, turning as she goes
+    let rounding = false;
+    const step = Math.hypot(_d.x, _d.z);
+    if (this.grounded && this.speed > 1 && step > 1e-4 && Math.hypot(m.x, m.z) < step * ROUND.stopped) {
+      const dx = _d.x / step;
+      const dz = _d.z / step;
+      const side = this.wayRound(dx, dz);
+      if (side !== 0) {
+        const r = roundStep(dx, dz, side, step);
+        _d.x = r.x;
+        _d.z = r.z;
+        this.ctrl.computeColliderMovement(this.collider, _d, undefined, GROUPS_PLAYER, this.notFloor);
+        m = this.ctrl.computedMovement();
+        this.yaw = wrap(this.yaw - side * Math.min(1, dt * 3)); // (yaw grows toward +x; side +1 is toward (-dz, dx))
+        rounding = true;
+      }
+    }
     const was = this.grounded;
     this.grounded = this.ctrl.computedGrounded() && this.vy <= 0.5;
     this.pos.x += m.x;
@@ -875,7 +893,7 @@ export class Horse implements System {
     this.moved = dt > 0 ? Math.hypot(m.x, m.z) * inv : 0;
     // ran into something
     const along = (m.x * fx + m.z * fz) * inv;
-    if (dt > 0 && this.grounded && was && this.speed > 3 && along < this.speed * 0.45) this.bump(Math.max(0, along), ridden);
+    if (dt > 0 && this.grounded && was && this.speed > 3 && !rounding && along < this.speed * 0.45) this.bump(Math.max(0, along), ridden);
     // falls and landings
     if (!this.grounded) this.fall = Math.max(this.fall, -this.vy);
     else if (!was) {
@@ -884,6 +902,32 @@ export class Horse implements System {
     }
     this.syncBody();
     this.pose(dt, rise);
+  }
+
+  private roundSide: -1 | 0 | 1 = 0;
+  private roundAt = -1;
+
+  /** Which way round what stopped her (travelling along unit (dx, dz)), or 0 for a wall. */
+  private wayRound(dx: number, dz: number): -1 | 0 | 1 {
+    const ph = this.g.physics;
+    const r = RADIUS * 0.9;
+    const room = (s: 1 | -1): SideRoom => {
+      _w.set(this.pos.x, this.pos.y + RADIUS + HALF + 0.05, this.pos.z);
+      _v.set(-dz * s, 0, dx * s);
+      // (the world only: the rider's boot-plate rides on her back)
+      const side = ph.sphereCast(_w, _v, r, ROUND.lateral, QUERY_WORLD_ONLY);
+      if (side < ROUND.sideNeed) return { side, ahead: 0 };
+      _w.addScaledVector(_v, ROUND.sideNeed);
+      _v.set(dx, 0, dz);
+      return { side, ahead: ph.sphereCast(_w, _v, r, ROUND.ahead, QUERY_WORLD_ONLY) };
+    };
+    const t = this.g.time;
+    const s = pickRound(room(1), room(-1), t - this.roundAt < 0.5 ? this.roundSide : 0);
+    if (s !== 0) {
+      this.roundSide = s;
+      this.roundAt = t;
+    }
+    return s;
   }
 
   /** Ground height ahead, probing from high enough to see over a climbable rise. */

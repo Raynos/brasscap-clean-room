@@ -11,6 +11,7 @@ import { GROUP, GROUPS_PLAYER, RAPIER, type Physics } from '../physics/physics';
 const GROUPS_PLAYER_GHOST = (GROUP.PLAYER << 16) | GROUP.WORLD;
 import { castsDynamic } from '../render/shadows';
 import { bus } from '../core/events';
+import { pickSide, ROUND, roundStep, type SideRoom } from './stride-logic';
 
 const RADIUS = 0.3;
 const HALF = 0.56;
@@ -39,6 +40,8 @@ export type PlayerMode = 'move' | 'roll' | 'action' | 'dead' | 'ride' | 'leap';
 const _delta = new THREE.Vector3();
 const _want = new THREE.Vector3();
 const _v = { x: 0, y: 0, z: 0 };
+const _o = new THREE.Vector3();
+const _d = new THREE.Vector3();
 
 export class Player {
   /** Feet. */
@@ -166,6 +169,33 @@ export class Player {
     this.body.setTranslation(_v, true);
   }
 
+  /** Side last chosen for going round something, held a moment so the choice does not flicker. */
+  private roundSide: -1 | 0 | 1 = 0;
+  private roundT = 0;
+
+  /** Which way round what stopped us (travelling along unit (dx, dz)), or 0 for a wall. */
+  private wayRound(dx: number, dz: number): -1 | 0 | 1 {
+    const ph = this.physics;
+    const room = (s: 1 | -1): SideRoom => {
+      _o.set(this.pos.x, this.pos.y + CENTER + 0.05, this.pos.z);
+      _d.set(-dz * s, 0, dx * s);
+      const side = ph.sphereCast(_o, _d, RADIUS * 0.9, ROUND.lateral);
+      if (side < ROUND.sideNeed) return { side, ahead: 0 };
+      _o.addScaledVector(_d, ROUND.sideNeed);
+      _d.set(dx, 0, dz);
+      return { side, ahead: ph.sphereCast(_o, _d, RADIUS * 0.9, ROUND.ahead) };
+    };
+    const left = room(1);
+    const right = room(-1);
+    const lean = this.roundT > 0 ? this.roundSide : 0;
+    const s = pickSide(left, right, lean);
+    if (s !== 0) {
+      this.roundSide = s;
+      this.roundT = 0.5;
+    }
+    return s;
+  }
+
   /** Begin a dodge roll if able. Returns true if it started. */
   tryRoll(dirX: number, dirZ: number): boolean {
     if (this.mode === 'dead' || this.mode === 'ride' || this.mode === 'roll') return false;
@@ -284,8 +314,26 @@ export class Player {
     this.lunge *= Math.exp(-dt * 9);
     if (this.vel.y > 0.5) this.ctrl.disableSnapToGround();
     else this.ctrl.enableSnapToGround(0.4);
-    this.ctrl.computeColliderMovement(this.collider, _delta, undefined, this.ghost ? GROUPS_PLAYER_GHOST : GROUPS_PLAYER);
-    const m = this.ctrl.computedMovement();
+    const groups = this.ghost ? GROUPS_PLAYER_GHOST : GROUPS_PLAYER;
+    this.ctrl.computeColliderMovement(this.collider, _delta, undefined, groups);
+    let m = this.ctrl.computedMovement();
+    // stopped dead by something narrow (the well, a post, a barrel, a corner): step round it
+    this.roundT = Math.max(0, this.roundT - dt);
+    if (this.mode === 'move' && this.ctrl.computedGrounded() && mag > 0.3) {
+      const want = Math.hypot(_delta.x, _delta.z);
+      if (want > 1e-4 && Math.hypot(m.x, m.z) < want * ROUND.stopped) {
+        const dx = _delta.x / want;
+        const dz = _delta.z / want;
+        const side = this.wayRound(dx, dz);
+        if (side !== 0) {
+          const r = roundStep(dx, dz, side, want);
+          _delta.x = r.x;
+          _delta.z = r.z;
+          this.ctrl.computeColliderMovement(this.collider, _delta, undefined, groups);
+          m = this.ctrl.computedMovement();
+        }
+      }
+    }
     const wasGrounded = this.grounded;
     this.grounded = this.ctrl.computedGrounded() && this.vel.y <= 0.5;
     this.pos.x += m.x;

@@ -75,7 +75,8 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
 
   // ------------------------------------------------ the street
   d.place(228, 88, 0, (m) => well(m, 0, 0));
-  d.solid(228, 88, 0, d.ground.heightAt(228, 88), 0, 0.5, 0, 1.1, 0.6, 1.1);
+  // round, as the stones are: a box's flat face stopped a walker dead and its corners caught
+  d.post(228, d.ground.heightAt(228, 88) - 0.1, 88, 1.12, 1.3);
   const lampsAt: [number, number][] = [
     [221.6, 50],
     [234.4, 66.5],
