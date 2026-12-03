@@ -28,6 +28,9 @@ export const air = {
   fogDensity: uniform(0.00046),
   /** game time, seconds */
   time: uniform(0),
+  /** the lens (w: 1 while it follows the drifter) and his chest: timbers on the line between them are not drawn */
+  lensAt: uniform(atmo.uLensAt.value),
+  lensTo: uniform(atmo.uLensTo.value),
 };
 
 /** Copy the numbers the game animates (vectors and colours are shared by reference). */
@@ -212,7 +215,7 @@ export const skyBackground = Fn(() => {
   // bars, and as round puffs with dark hearts it read as blots)
   const uv = deck(0.4, 0.8, 0.33, 1, 0);
   const den = field(uv);
-  const th = dial('cloud', 0.63) - 0.02;
+  const th = dial('cloud', 0.5) - 0.02;
   const cover = smoothstep(th, th + 0.09, den);
   const body = smoothstep(th + 0.02, th + 0.22, den);
   // how much cloud lies between this point and the sun: two more looks at the field, nearer the
@@ -229,7 +232,7 @@ export const skyBackground = Fn(() => {
   // (short and broken: drawn ten times longer than wide they ran ruler-straight across a phone's tall
   // sky and read as searchlight beams)
   const hi = C(deck(0.22, 0.11, 0.24, 0.6, 0.4)).g.mul(0.55).add(C(deck(0.22, 0.3, 0.66, 0.8, 0.7)).g.mul(0.45));
-  const hiA = smoothstep(0.6, 0.88, hi).mul(smoothstep(0.03, 0.25, d.y)).mul(0.32);
+  const hiA = smoothstep(0.52, 0.84, hi).mul(smoothstep(0.03, 0.25, d.y)).mul(0.46);
   col.assign(mix(col, mix(vec3(0.8, 0.34, 0.5), vec3(1.7, 0.75, 0.36), pow(az, 2)), hiA));
   // Evening cumulus in three ranks toward the horizon. Each cloud is a heap of round lobes standing
   // on one level base: a lobe's crown takes the low sun as cream and gold, its underside and the
