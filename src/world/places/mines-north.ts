@@ -37,7 +37,7 @@ const FILL = 0xffc890;
  * panes above and below it stay amber. (At 6.5, 3.4, 1.0 there was no blue in it at all: every pane
  * burned out to one saturated yellow, and a string of lanterns was a string of yellow blots.)
  */
-const GLASS: Col = [3.15, 2.3, 2.0];
+const GLASS: Col = [3.0, 2.05, 1.05]; // (amber: at 3.15, 2.3, 2.0 the critic read the glass as white, 251,226,200 against a painted 242,201,99)
 const GLASS_R: Col = [4.2, 1.25, 0.95];
 const CLOTH: Col[] = [0x9a3a2c, 0x4f6478, 0xd8ccb4, 0xb8893a, 0x4f6b54, 0x6e5a7a, 0xc9bfa6, 0x7a4a3a];
 const WALLS: Col[] = [WOOD.grey, WOOD.raw, WOOD.tan, 0x7a5a44, 0x6f6a5c, WOOD.red, 0x8a7a5e];
