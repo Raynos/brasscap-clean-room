@@ -156,6 +156,7 @@ export function litNode(opts: any = {}): THREE.Material {
 /** The ground: strata on the faces, sand on the flats, roads, the mines' rock and silver, the river bed. */
 export function terrainNode(): THREE.Material {
   const m = new THREE.MeshPhysicalNodeMaterial();
+  m.userData.ground = true; // the ambient gives the country and the things that stand on it different shares (light.ts)
   m.flatShading = true;
   const roads = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
   roads.needsUpdate = true;

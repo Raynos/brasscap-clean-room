@@ -69,7 +69,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const up = n.y.mul(0.5).add(0.5);
     // the sky that fills a shadow is the lavender one overhead, not a blue one: shade on red earth
     // is red-brown in every target, and under a blue fill it went purple and a third too dark
-    const a = mix(air.groundCol, vec3(0.5, 0.36, 0.6), up.mul(up).mul(up.mul(-2).add(3))).toVar();
+    const a = mix(air.groundCol, vec3(0.62, 0.41, 0.54), up.mul(up).mul(up.mul(-2).add(3))).toVar();
     // Light bounced off sunlit walls and ground reaches a wall in shade, but only a little: given a
     // third of the ground's glow, a face turned from the sun was as orange as one turned to it, and
     // no mesa had a lit side and a shaded side.
@@ -87,8 +87,17 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const sideways = mix(float(0.3), float(1), float(1).sub(abs(n.y)))
       // (and from the sunlit rock, which a wall turned to the sun has its back to: that wall looks
       // at the shaded side of everything, and given the whole fill a sunlit cliff went pale yellow)
-      .mul(mix(float(1), float(0.4), smoothstep(-0.2, 0.5, dot(n, air.sunDir))));
-    a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), vec3(0.85, 0.66, 0.42), 0.85).mul(open).mul(pow(float(1).sub(skyVis), 1.5)).mul(10.6).mul(sideways));
+      .mul(mix(float(1), float(builder.material?.userData?.ground ? 0.3 : 0.4), smoothstep(-0.2, 0.5, dot(n, air.sunDir))));
+    // (a canyon's own wall takes more of it, and warmer, than a thing standing out on the floor: a
+    // shaded wall was a fifth darker and more magenta than its painting, while a stockade's logs and
+    // a trestle's posts, upright and so given the whole of it, stood ochre against that dark rock)
+    const ground = !!builder.material?.userData?.ground;
+    // (deep in a canyon, that is: a mesa's side out in the open sees half the sky and keeps the
+    // share it had, or the sunlit buttes go yellow)
+    const deep = float(1).sub(smoothstep(0.25, 0.5, skyVis));
+    const fill = ground ? mix(vec3(0.85, 0.66, 0.42), vec3(0.8, 0.8, 0.42), deep) : vec3(0.85, 0.66, 0.42);
+    const fillK = ground ? pow(float(1).sub(skyVis), 3).mul(dial('wallfill', 27)) : pow(float(1).sub(skyVis), 1.5).mul(dial('propfill', 6.4));
+    a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), fill, 0.85).mul(open).mul(fillK).mul(sideways));
     // underground there is no sky at all: what fills the dark there is lamp light gone round many
     // corners, a dim warm dusk that keeps the rock readable between the lamps
     // (violet, not warm: a lamp's pool then stands warm against the shade, where one warm tone
@@ -250,7 +259,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       // the glow nothing there had a lit side, and no post, fence or rider threw a shadow.
       // (twice the sun's own strength, and less blue than it was: a wall in shade was a third darker
       // and more magenta than its painting)
-      const glow = vec4(2.1, 2.1, 3.4, 0);
+      const glow = vec4(2.8, 3.0, 3.7, 0);
       lit.addAssign(float(1).sub(lit).mul(local).mul(glow));
       // no sun underground, whatever the maps think
       return lit.mul(smoothstep(0, 0.03, skyVis)).mul(cloudShade(positionWorld));
