@@ -16,7 +16,10 @@
 # 3. rails.ts: which brinks get a guard and which are left (see its rules),
 #    as segments; check.js, in the game, picks for each the set-back from the
 #    lip that stands on the game's own collision; rails.ts writes the data.
-# 4. map.ts: .shots/scan/map.png, reached ground, brinks and guards, to look at.
+# 4. occ.js and things.js, in the game: what stands on the ground (2 m map),
+#    the lamps and the buildings' boxes; sight.ts: blocked views, bare flats,
+#    blank backs and mine runs with no landmark (src/world/design-notes.ts).
+# 5. map.ts: .shots/scan/map.png, reached ground, brinks and guards, to look at.
 #
 # Needs a no-reload server (tools/vite.nohmr.mjs) at LOOK_BASE (default
 # http://127.0.0.1:5201/). Uses its own browser session and closes it.
@@ -49,4 +52,7 @@ npx tsx tools/scan/rails.ts "$DIR" src/world/rails-data.ts
 node -e 'const fs=require("fs");const d=process.argv[1];const j=JSON.parse(fs.readFileSync(d+"/segs.json","utf8"));fs.writeFileSync(d+"/check.run.js","window.__SEGS = "+JSON.stringify(j.segs)+";\n"+fs.readFileSync(process.argv[2],"utf8"))' "$DIR" "$ROOT/tools/scan/check.js"
 agent-browser eval --stdin < "$DIR/check.run.js" | node -e 'let s="";process.stdin.on("data",(d)=>(s+=d)).on("end",()=>require("fs").writeFileSync(process.argv[1],JSON.stringify(JSON.parse(JSON.parse(s)))))' "$DIR/chosen.json"
 npx tsx tools/scan/rails.ts "$DIR" src/world/rails-data.ts
+agent-browser eval --stdin < "$ROOT/tools/scan/occ.js" > "$DIR/occ.json"
+agent-browser eval --stdin < "$ROOT/tools/scan/things.js" > "$DIR/things.json"
+npx tsx tools/scan/sight.ts "$DIR" src/world/design-notes.ts
 npx tsx tools/scan/map.ts "$DIR" && magick "$DIR/map.ppm" "$DIR/map.png" && echo "wrote .shots/scan/map.png"

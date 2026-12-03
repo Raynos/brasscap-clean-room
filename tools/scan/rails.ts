@@ -123,8 +123,11 @@ function tag(e: E): Tag | null {
 // ---------------------------------------------------------------- pick, chain, cut
 interface N { e: E; t: Tag }
 const picked: N[] = [];
-let open = 0, gapped = 0, bank = 0;
+let open = 0, gapped = 0, bank = 0, holes = 0;
 for (const e of E0) {
+  // a fall to nothing at all is a hole in the scan, not in the world: the scan's rays slipped
+  // through a seam of the rock there, and the game's own rays find the floor (checked)
+  if (e[3] > 1000) { holes++; continue; }
   if (inGap(e[0], e[1], e[2])) { gapped++; continue; }
   const t = tag(e);
   if (!t) { if (e[6] < RIVER_Y + 0.6 && e[3] < 15 && e[7] === -1) bank++; else open++; continue; }
@@ -249,7 +252,7 @@ segs.sort((s, t) => (s.place < t.place ? -1 : s.place > t.place ? 1 : s.a[0] - t
 const count = new Map<string, number>();
 for (const s of segs) { const n = (count.get(s.place) ?? 0) + 1; count.set(s.place, n); s.id = `${s.place}-${n}`; }
 let total = segs.reduce((s, g) => s + Math.hypot(g.b[0] - g.a[0], g.b[2] - g.a[2]), 0);
-console.error(`brinks ${E0.length}: railed ${picked.length}, in gaps ${gapped}, riverbank ${bank}, open ${open}; segments ${segs.length}, ${total.toFixed(0)} m; ${unsound} pieces on no sound ground`);
+console.error(`brinks ${E0.length}: ${holes} scan holes, railed ${picked.length}, in gaps ${gapped}, riverbank ${bank}, open ${open}; segments ${segs.length}, ${total.toFixed(0)} m; ${unsound} pieces on no sound ground`);
 const byKind: Record<string, number> = {};
 for (const s of segs) byKind[s.kind] = (byKind[s.kind] ?? 0) + 1;
 console.error(JSON.stringify(byKind), JSON.stringify([...count]));
@@ -298,7 +301,7 @@ if (existsSync(DIR + '/chosen.json')) {
   count.clear();
   for (const s of segs) { const n = (count.get(s.place) ?? 0) + 1; count.set(s.place, n); s.id = `${s.place}-${n}`; }
   total = segs.reduce((t, g) => t + Math.hypot(g.b[0] - g.a[0], g.b[2] - g.a[2]), 0);
-  console.error(`checked in the game: ${refused} pieces stand on nothing there and are left out; ${segs.length} segments`);
+  console.error(`checked in the game: ${refused} pieces stand on nothing there, or by no fall, and are left out; ${segs.length} segments`);
 }
 
 const f = (v: number) => (Math.round(v * 100) / 100).toString();
@@ -315,8 +318,9 @@ lines.push(`// ${segs.length} segments, ${Math.round(total)} m, from ${E0.length
 lines.push(`// deck, a lookout or underground; ${gapped} left open in the gaps below; ${bank} over the`);
 lines.push(`// river (a fall that hurts, not one that kills); ${open} on open rim far from`);
 lines.push('// any route, left as the land made them (docs/round-1/world.md).');
-lines.push(`// ${refused + unsound} short pieces found no footing in the game's collision or the`);
-lines.push('// baked rock and are left out: listed as gaps to close by hand in world.md.');
+lines.push(`// ${refused + unsound} short pieces are left out: no footing in the game's collision or`);
+lines.push('// the baked rock, or no fall beside them in the game (the scan missed a');
+lines.push('// surface there). Those with a real fall are listed in world.md, to rail by hand.');
 lines.push('');
 lines.push("export type RailKind = 'fence' | 'rail' | 'rope' | 'rocks';");
 lines.push('');

@@ -1,3 +1,7 @@
+// In the game, for each piece of guard rails.ts proposes (window.__SEGS, each
+// with its set-backs from the lip): the first set-back that stands on the
+// game's own collision, or each half alone; none where the game sees no fall
+// beside it (the scan missed a surface there), so no guard stands in the open.
 ;(async () => {
   const g = __bc.game, ph = g.physics;
   ph.streamTerrain = () => {};
@@ -25,6 +29,14 @@
     }
     return [r2(A), r2(B)];
   };
+  // the ground falls away beside it: more than 4 m down within 1.5-3.5 m, one side or the other
+  const SOLIDS = (0xffff << 16) | 0x03;
+  const deep = (x, y, z) => { R.origin.x = x; R.origin.y = y + 1.5; R.origin.z = z; R.dir.x = 0; R.dir.y = -1; R.dir.z = 0; const h = ph.world.castRay(R, 400, true, undefined, SOLIDS); return h ? y + 1.5 - h.timeOfImpact : -1e4; };
+  const falls = (A, B) => {
+    const m = lerp(A, B, 0.5), dx = B[0] - A[0], dz = B[2] - A[2], L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L;
+    for (const sd of [1, -1]) for (const d of [1.5, 2.5, 3.5]) if (m[1] - deep(m[0] + nx * sd * d, m[1], m[2] + nz * sd * d) > 4) return true;
+    return false;
+  };
   const out = {};
   for (const s of window.__SEGS) {
     let got = null;
@@ -39,7 +51,7 @@
       }
       got = halves;
     }
-    out[s.id] = got;
+    out[s.id] = got.filter((p) => falls(p[0], p[1]));
   }
   return JSON.stringify(out);
 })()
