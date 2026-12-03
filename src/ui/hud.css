@@ -577,7 +577,8 @@
   right: 0;
   bottom: 0;
   height: 3px;
-  background: rgba(14, 7, 5, 0.6);
+  /* (a faint track: at 0.6 an empty bar was a dark strip along the whole bottom edge of the picture) */
+  background: rgba(14, 7, 5, 0.22);
 }
 #ui > .xp i {
   display: block;
