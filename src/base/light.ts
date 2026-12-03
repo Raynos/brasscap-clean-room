@@ -8,7 +8,7 @@ import { SUN_DIR } from '../render/atmosphere';
 import { lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { APRON, ZONE } from '../world/layout';
-import { air, dial } from './air';
+import { air, dial, cloudShade } from './air';
 
 // ------------------------------------------------------------ sky visibility
 // The baked probe volume (10 m cells): how much sky a point sees. Terrain
@@ -131,10 +131,12 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         return float(1).sub(smoothstep(0.84, 0.98, max(e.x, e.y)));
       };
       const n = this.tiers.length;
-      const lit = vec4(this.tiers[n - 1].node).toVar('sunShadow');
+      // beyond the widest map there is nothing to say: lit. (Read past its edge, the map smeared its
+      // last texels into stripes across the far desert.)
+      const lit = mix(vec4(1), vec4(this.tiers[n - 1].node), inside(this.tiers[n - 1].mat)).toVar('sunShadow');
       for (let i = n - 2; i >= 0; i--) lit.assign(mix(lit, vec4(this.tiers[i].node), inside(this.tiers[i].mat)));
       // no sun underground, whatever the maps think
-      return lit.mul(smoothstep(0, 0.03, skyVis));
+      return lit.mul(smoothstep(0, 0.03, skyVis)).mul(cloudShade(positionWorld));
     })();
   }
 

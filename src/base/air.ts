@@ -116,6 +116,19 @@ const mesaLine = (dxz: any, seed: number, freq: number) => {
 };
 
 /** The whole sky as a background node: sun, streaked cloud, stars, three ranks of far mesas. */
+/**
+ * Cloud shadow on the ground: 1 in the open, less under a cloud. One read of the same field the sky's
+ * low deck is drawn from, laid out as a sheet 700 m up and drifting with it, so patches of shade a
+ * hundred metres or so across cross the mesa with the wind.
+ */
+export const cloudShade = Fn(([wp]: any) => {
+  const s = normalize(air.sunDir.xz);
+  const p = wp.xz.add(air.sunDir.xz.div(max(air.sunDir.y, 0.05)).mul(float(700).sub(wp.y))).div(260);
+  const q = vec2(dot(p, s), dot(p, vec2(s.y.negate(), s.x)));
+  const den = C(q.mul(vec2(0.42, 0.6)).add(vec2(air.time.mul(0.006), 0.31))).r;
+  return float(1).sub(smoothstep(0.52, 0.68, den).mul(dial('cshade', 0.5)));
+});
+
 export const skyBackground = Fn(() => {
   const d = normalize(normalWorldGeometry);
   const az = sunAz(d);
