@@ -211,10 +211,16 @@ export function terrainNode(): THREE.Material {
         alb.assign(mix(mrock, srgb(104, 86, 72).mul(nGrain.mul(0.35).add(0.75)), flatness));
       })
       .ElseIf(vMat.greaterThan(3.5).and(vMat.lessThan(4.5)), () => {
-        const v1 = N(cliffUv.div(13).add(wp.zx.div(31))).g;
+        // Silver runs in a few long seams with a pocket here and there, in the parts of the rock that
+        // bear it, and the rest is plain dark stone. Drawn as every contour of a fine noise it was a
+        // white net over the whole cave that out-shouted the crystals.
+        // (on a floor the seams wander in plan; read by the wall's coordinates they ran ruler-straight)
+        const v1 = N(mix(cliffUv.div(37).add(wp.zx.div(64)), wp.xz.div(27).add(0.3), step(0.6, n.y))).g;
         const v2 = N(wp.xz.div(9).add(wp.y.div(6))).r;
-        silverV.assign(max(fall(0.012, 0.05, abs(v1.sub(0.5))), smoothstep(0.7, 0.8, v2).mul(0.85)).mul(nFine.mul(0.5).add(0.75)));
-        alb.assign(mix(srgb(62, 58, 72).mul(nGrain.mul(0.3).add(0.8)), srgb(208, 216, 236), silverV));
+        const bears = smoothstep(0.46, 0.66, N(wp.xz.div(53).add(wp.y.div(31)).add(0.4)).r);
+        const seam = fall(0.005, 0.022, abs(v1.sub(0.5)));
+        silverV.assign(max(seam, smoothstep(0.8, 0.88, v2).mul(0.6)).mul(bears).mul(nFine.mul(0.5).add(0.75)));
+        alb.assign(mix(srgb(62, 58, 72).mul(nGrain.mul(0.3).add(0.8)), srgb(184, 194, 220), silverV));
         glossV.assign(silverV.mul(0.75).add(0.2));
       });
     // (after the authored materials, so a mine floor has its rubble too; no wind underground)
