@@ -176,13 +176,14 @@ export function ovalRing(cx: number, y: number, cz: number, n: number, rx: numbe
 }
 
 /**
- * A skin through rings of points. Each ring runs anticlockwise seen from the
- * end the rings climb toward (the loft's order), so the faces look outward.
- * Ends are capped with a fan about the ring's middle.
+ * A skin through rings of points, every ring wound the same way; the faces
+ * are turned outward whichever way that is. Ends are capped with a fan about
+ * the ring's middle. Positions must be final (no transform on the builder).
  */
 export function tube(m: MeshBuilder, rings: CV[][], capStart = true, capEnd = true): void {
   const n = rings[0]!.length;
   const start = m.count;
+  const i0 = m.idx.length;
   m.grid(rings, true, false);
   const cap = (k: number, flip: boolean) => {
     const ring = rings[k]!;
@@ -204,6 +205,31 @@ export function tube(m: MeshBuilder, rings: CV[][], capStart = true, capEnd = tr
   };
   if (capStart) cap(0, true);
   if (capEnd) cap(rings.length - 1, false);
+  // whichever way the rings were given, the skin faces out: flip it if its volume came out negative
+  const mid = rings[rings.length >> 1]![0]!.p;
+  const first = rings[0]!;
+  const lastR = rings[rings.length - 1]!;
+  const o: V3 = [0, 0, 0];
+  for (const r of [first, lastR]) for (const v of r) { o[0] += v.p[0] / (2 * n); o[1] += v.p[1] / (2 * n); o[2] += v.p[2] / (2 * n); }
+  void mid;
+  let vol = 0;
+  const P = m.pos;
+  for (let i = i0; i < m.idx.length; i += 3) {
+    const a = m.idx[i]! * 3;
+    const b = m.idx[i + 1]! * 3;
+    const c = m.idx[i + 2]! * 3;
+    const ax = P[a]! - o[0], ay = P[a + 1]! - o[1], az = P[a + 2]! - o[2];
+    const bx = P[b]! - o[0], by = P[b + 1]! - o[1], bz = P[b + 2]! - o[2];
+    const cx = P[c]! - o[0], cy = P[c + 1]! - o[1], cz = P[c + 2]! - o[2];
+    vol += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+  }
+  if (vol < 0) {
+    for (let i = i0; i < m.idx.length; i += 3) {
+      const t = m.idx[i + 1]!;
+      m.idx[i + 1] = m.idx[i + 2]!;
+      m.idx[i + 2] = t;
+    }
+  }
 }
 
 /** Rings from plain points with one colour, gloss and skin per ring. */

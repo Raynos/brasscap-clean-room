@@ -5,6 +5,7 @@ import { Rng } from '../core/noise';
 import { makeLit } from '../render/lit';
 import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
 import { faceFor, type Face } from './face';
+import { buildArm, buildBoot, buildHand, buildLeg, buildTorso, makeBody } from './figure';
 import { buildHead } from './head';
 import { Rig } from './rig';
 import { flesh } from './sculpt';
@@ -99,6 +100,10 @@ export interface HumanLook {
   height?: number;
   /** 0 = twenty, 1 = seventy. Left out, it is read from the grey in the hair and the seed. */
   age?: number;
+  /** Sleeves: to the wrist, rolled to the elbow, or none. Left out, the coat decides. */
+  sleeves?: 'long' | 'rolled' | 'bare';
+  /** Trousers tucked into tall boots (riders), or worn over them. */
+  tucked?: boolean;
   /** This person's own face, laid over the one the seed deals (see face.ts). */
   face?: Partial<Face>;
 }
@@ -186,22 +191,8 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   const guns: 0 | 1 | 2 = look.gunbelt ? (look.holsters ?? 1) : 0;
 
   // ---------------------------------------------------------------- torso
-  const torsoCol: Col = coat === 'dress' ? (look.coatCol ?? shirt) : shirt;
-  m.loft(
-    [
-      { p: [0, 0.88, 0], rx: 0.13 * hw, rz: 0.1 * dp, col: pants, skin: B.hips },
-      { p: [0, 0.99, 0], rx: 0.172 * hw, rz: 0.122 * dp, col: pants, skin: B.hips },
-      { p: [0, 1.06, 0], rx: (fem ? 0.135 : 0.152) * bulk, rz: 0.105 * dp, col: torsoCol, skin: [B.hips, B.spine, 0.6] },
-      { p: [0, 1.2, 0.005], rx: 0.172 * sw, rz: 0.118 * dp, col: torsoCol, skin: [B.spine, B.chest, 0.5] },
-      { p: [0, 1.37, 0.012], rx: 0.205 * sw, rz: 0.132 * dp, col: torsoCol, skin: B.chest },
-      { p: [0, 1.485, 0], rx: 0.198 * sw, rz: 0.112 * dp, col: torsoCol, skin: B.chest },
-      { p: [0, 1.545, -0.005], rx: 0.07, rz: 0.066, col: torsoCol, skin: [B.chest, B.neck, 0.5] },
-    ],
-    8,
-    true,
-    true,
-    0.5,
-  );
+  const body = makeBody(look, seed);
+  buildTorso(m, body, look, skin);
   // belt + buckle (a gun belt worn over a duster stands in for it)
   if (!(duster && guns)) {
     m.loft(
@@ -219,15 +210,6 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
 
   // ---------------------------------------------------------------- neck + head
   const helm = tin >= 3;
-  m.loft(
-    [
-      { p: [0, 1.52, -0.005], rx: 0.052, rz: 0.055, col: skin, skin: B.neck },
-      { p: [0, 1.64, 0], rx: 0.05, rz: 0.055, col: skin, skin: [B.neck, B.head, 0.6] },
-    ],
-    6,
-    false,
-    false,
-  );
   if (helm) buildHelm(m, look, rng, tinCol);
   else if (look.hat === 'hood') buildHood(m, look);
   else {
@@ -288,25 +270,11 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     const arm = side > 0 ? B.armL : B.armR;
     const fore = side > 0 ? B.foreL : B.foreR;
     const hand = side > 0 ? B.handL : B.handR;
-    const x = side * HUMAN.shoulderX * sw;
+    const x = side * body.armX;
     const f = sleeveFat * bulk;
     // one arm all in plate: the Tin Hand's own mark
     const plated = look.tinArm === (side > 0 ? 'L' : 'R');
-    const sc: Col = plated ? tinCol : sleeveCol;
-    const sg = plated ? 0.85 : 0;
-    m.loft(
-      [
-        { p: [x - side * 0.01, 1.515, 0], rx: 0.05 * f, rz: 0.055 * f, col: sc, gloss: sg, skin: arm },
-        { p: [x, 1.46, 0], rx: 0.07 * f, rz: 0.072 * f, col: sc, gloss: sg, skin: arm },
-        { p: [x, 1.32, 0], rx: 0.057 * f, rz: 0.06 * f, col: plated ? shade(tinCol, 0.8) : sc, gloss: sg, skin: arm },
-        { p: [x, 1.18, 0], rx: 0.05 * f, rz: 0.052 * f, col: sc, gloss: sg, skin: [arm, fore, 0.5] },
-        { p: [x, 1.05, 0], rx: 0.048 * f, rz: 0.05 * f, col: plated ? shade(tinCol, 0.8) : sc, gloss: sg, skin: fore },
-        { p: [x, 0.945, 0], rx: 0.04 * f, rz: 0.042 * f, col: sc, gloss: sg, skin: fore },
-      ],
-      6,
-      true,
-      true,
-    );
+    buildArm(m, body, look, side, skin, sleeveCol, sleeveFat, plated ? { col: tinCol } : null);
     const hc: Col = plated ? shade(tinCol, 1.1) : (look.gloves ?? skin);
     if (plated) {
       m.blob(x + side * 0.012, 1.49, 0, 0.09, 0.062, 0.09, 6, 2, shade(tinCol, 1.08), 0.9, arm);
@@ -322,20 +290,8 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
         false,
         false,
       );
-    } else if (look.gloves !== undefined) {
-      // a gauntlet's flared cuff
-      m.loft(
-        [
-          { p: [x, 0.93, 0], rx: 0.043 * f, rz: 0.045 * f, col: hc, skin: fore },
-          { p: [x, 0.995, 0], rx: 0.056 * f, rz: 0.058 * f, col: shade(hc, 1.15), skin: fore },
-        ],
-        6,
-        false,
-        false,
-      );
     }
-    m.taper(x, 0.865, 0.008, 0.05, 0.13, 0.085, 0.9, 0.8, hc, plated ? 0.85 : 0, hand);
-    m.box(x - side * 0.006, 0.89, 0.058, 0.03, 0.06, 0.03, shade(hc, 0.95), plated ? 0.85 : 0, hand); // thumb
+    buildHand(m, body, side, hc, plated ? 0.85 : look.gloves !== undefined ? 0.08 : 0, look.gloves !== undefined && !plated && !sleeved);
     if (tin >= 2) {
       const ps = look.pauldrons ?? 1;
       if (!look.pauldronSide || look.pauldronSide === (side > 0 ? 'L' : 'R')) {
@@ -361,46 +317,9 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     const thigh = side > 0 ? B.thighL : B.thighR;
     const shin = side > 0 ? B.shinL : B.shinR;
     const foot = side > 0 ? B.footL : B.footR;
-    const x = side * HUMAN.hipX * hw;
-    m.loft(
-      [
-        { p: [x, 0.96, 0], rx: 0.088 * hw, rz: 0.094 * dp, col: pants, skin: thigh },
-        { p: [x, 0.74, 0], rx: 0.077 * bulk, rz: 0.082 * bulk, col: pants, skin: thigh },
-        { p: [x, 0.5, 0.004], rx: 0.064 * bulk, rz: 0.068 * bulk, col: pants, skin: [thigh, shin, 0.5] },
-        { p: [x, 0.36, 0], rx: 0.058 * bulk, rz: 0.062 * bulk, col: pants, skin: shin },
-      ],
-      6,
-      true,
-      true,
-    );
-    // boot: a shaft with a pale pull at the top, a pointed foot, a stacked heel
-    m.loft(
-      [
-        { p: [x, 0.42, 0], rx: 0.07 * bulk, rz: 0.074 * bulk, col: shade(boots, 1.35), skin: shin },
-        { p: [x, 0.25, 0], rx: 0.062 * bulk, rz: 0.066 * bulk, col: boots, skin: shin },
-        { p: [x, 0.085, 0.0], rx: 0.055 * bulk, rz: 0.064 * bulk, col: boots, skin: [shin, foot, 0.6] },
-      ],
-      6,
-      true,
-      true,
-    );
-    m.skin = foot;
-    m.push().rotate(Math.PI / 2, 0, 0);
-    const fw = 1.414 * bulk;
-    m.loft(
-      [
-        { p: [x, -0.078, -0.062], rx: 0.04 * fw, rz: 0.055, col: shade(boots, 0.9), gloss: 0.1 },
-        { p: [x, 0.0, -0.068], rx: 0.048 * fw, rz: 0.07, col: boots, gloss: 0.1 },
-        { p: [x, 0.115, -0.04], rx: 0.05 * fw, rz: 0.05, col: boots, gloss: 0.15 },
-        { p: [x, 0.205, -0.028], rx: 0.02 * fw, rz: 0.026, col: shade(boots, 1.2), gloss: 0.2 },
-      ],
-      4,
-      true,
-      true,
-      0.5,
-    );
-    m.pop();
-    m.taper(x, 0.02, -0.048, 0.07 * bulk, 0.045, 0.062, 1.12, 1.1, shade(boots, 0.65), 0, foot);
+    const x = side * body.legX;
+    buildLeg(m, body, look, side);
+    buildBoot(m, body, look, side);
     if (look.spurs) {
       // a brass shank off the heel and a rowel that catches the sun
       m.poly(
@@ -892,7 +811,10 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   }
 
   // ---------------------------------------------------------------- assemble
-  const rig = new Rig(BONES);
+  // the joints of a broad build sit where its shoulders and hips are, so hands still close on what they hold
+  const rig = new Rig(
+    BONES.map((d, i) => (i === B.armL || i === B.armR ? { ...d, pos: [Math.sign(d.pos[0]) * body.armX, d.pos[1], d.pos[2]] as [number, number, number] } : i === B.thighL || i === B.thighR ? { ...d, pos: [Math.sign(d.pos[0]) * body.legX, d.pos[1], d.pos[2]] as [number, number, number] } : d)),
+  );
   const geo = m.geometry({ skinned: true });
   const material = makeLit({ wrap: 0.22, rim: 0.55 });
   // the evening sun is fierce: keep cloth from burning out to white
