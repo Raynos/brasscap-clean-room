@@ -13,7 +13,8 @@ const BRASS = 0xc9973a;
 const SEAT = 1.798;
 const HX = 0.098;
 const HZ = 0.109;
-const N = 14;
+/** Sides of a hat: fewer on a lean build. */
+let N = 14;
 
 interface Loop {
   y: number;
@@ -31,7 +32,8 @@ interface Loop {
   gloss?: number;
 }
 
-function loopPts(l: Loop, n = N): CV[] {
+function loopPts(l: Loop): CV[] {
+  const n = N;
   const out: CV[] = [];
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * TAU;
@@ -97,7 +99,7 @@ function brim(m: MeshBuilder, b: Brim): void {
     put(5, [mid[0], mid[1] - t, mid[2]], under);
     put(6, [c * HX * 0.96, b.y - t, s * HZ * 0.96], mul(under, 0.8));
   }
-  tube(m, loops, false, false);
+  tube(m, N < 14 ? [loops[0]!, loops[1]!, loops[2]!, loops[4]!, loops[6]!] : loops, false, false);
 }
 
 /** A band round the crown, a hair proud of it, with a keeper on the left. */
@@ -134,6 +136,7 @@ function visor(m: MeshBuilder, y: number, w: number, reach: number, col: Col, gl
 }
 
 export function buildHat(m: MeshBuilder, look: HumanLook): void {
+  N = look.lean ? 10 : 14;
   const style = look.hat ?? 'none';
   if (style === 'none' || style === 'hood') return;
   const col = look.hatCol ?? 0x4a3524;

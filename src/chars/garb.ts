@@ -8,7 +8,7 @@ import { MeshBuilder, type Col, type Skin } from './build';
 import type { Body } from './figure';
 import type { HumanLook } from './humanoid';
 import { B, REST } from './skeleton';
-import { add, bevelBox, chisel, chunk, facing, links, mul, norm3, patch, sheet, stud, sub, tube, type CV, type V3 } from './sculpt';
+import { add, bevelBox, chisel, chunk, facing, links, mul, norm3, patch, sheet, slab, stud, sub, tube, type CV, type V3 } from './sculpt';
 
 const TAU = Math.PI * 2;
 const BRASS = 0xb0842f;
@@ -56,7 +56,7 @@ function wrap(
   rows: WrapRow[],
   o: { col: Col; n?: number; thick?: number; lining?: Col; edgeCol?: Col; hemCol?: Col; gloss?: number; skin?: (y: number, a: number, k: number) => Skin; rimTop?: boolean },
 ): CV[][] {
-  const n = o.n ?? 13;
+  const n = body.lean ? 11 : (o.n ?? 13);
   const hem = rows[rows.length - 1]!.y;
   const out: CV[][] = rows.map((r, k) => {
     const row: CV[] = [];
@@ -72,8 +72,14 @@ function wrap(
     }
     return row;
   });
-  sheet(m, out, { thick: o.thick ?? 0.01, rim: { left: true, right: true, bottom: true, top: !!o.rimTop }, lining: o.lining, rimCol: o.edgeCol });
+  // the inside is only drawn where a skirt hangs open below the belt
+  sheet(m, out, { thick: o.thick ?? 0.01, rim: { left: true, right: true, bottom: true, top: !!o.rimTop }, lining: hem < 0.9 && !body.lean ? o.lining : undefined, rimCol: o.edgeCol });
   return out;
+}
+
+/** The inside of a closed garment, seen up a skirt or under a hem: a coarse skin through a few of its rows, facing in. */
+function inside(m: MeshBuilder, rows: CV[][], col: Col): void {
+  m.grid(rows.map((r) => r.map((v) => ({ p: [v.p[0] * 0.97, v.p[1], v.p[2] * 0.97] as V3, col, skin: v.skin }))), true, false);
 }
 
 // ------------------------------------------------------------------ shirt
@@ -179,11 +185,11 @@ export function vest(m: MeshBuilder, body: Body, look: HumanLook, col: Col, trim
   for (const s of [1, -1]) {
     const a = body.angleAt(1.125, 0.09 * body.sw);
     const p = body.at(1.125, s > 0 ? a : Math.PI - a, g + 0.003);
-    bevelBox(m, [p[0], p[1], p[2]], 0.062, 0.014, 0.008, 0.003, mul(col, 1.3), 0, body.skinAt(1.125));
+    slab(m, [p[0], p[1], p[2]], 0.062, 0.014, 0.008, mul(col, 1.3), 0, body.skinAt(1.125));
   }
   const bz = body.at(1.12, -Math.PI / 2, g + 0.004)[2];
-  bevelBox(m, [0, 1.12, bz], 0.13 * body.sw, 0.024, 0.006, 0.002, mul(col, 0.7), 0, B.spine);
-  bevelBox(m, [0, 1.12, bz - 0.004], 0.03, 0.032, 0.008, 0.003, mul(BRASS, 0.8), 0.8, B.spine);
+  slab(m, [0, 1.12, bz], 0.13 * body.sw, 0.024, 0.006, mul(col, 0.7), 0, B.spine);
+  slab(m, [0, 1.12, bz - 0.004], 0.03, 0.032, 0.008, mul(BRASS, 0.8), 0.8, B.spine);
 }
 
 // ------------------------------------------------------------------ neckerchief
@@ -245,13 +251,13 @@ export function bandana(m: MeshBuilder, body: Body, look: HumanLook): boolean {
 /** A buckle: a brass frame with a dark middle and a prong. */
 function buckle(m: MeshBuilder, c: V3, w: number, h: number, skin: Skin, col: Col = BRASS): void {
   bevelBox(m, c, w, h, 0.014, 0.005, (_p, n) => facing(col, n, 0.2, 0.25), 0.85, skin);
-  bevelBox(m, [c[0], c[1], c[2] + 0.004], w * 0.56, h * 0.52, 0.01, 0.003, mul(col, 0.34), 0.5, skin);
-  bevelBox(m, [c[0] + w * 0.06, c[1], c[2] + 0.008], w * 0.6, h * 0.12, 0.006, 0.002, mul(col, 1.2), 0.95, skin);
+  slab(m, [c[0], c[1], c[2] + 0.004], w * 0.56, h * 0.52, 0.01, mul(col, 0.34), 0.5, skin);
+  slab(m, [c[0] + w * 0.06, c[1], c[2] + 0.008], w * 0.6, h * 0.12, 0.006, mul(col, 1.2), 0.95, skin);
 }
 
 /** A band round the body between two heights, `grow` off it, with a bevel top and bottom. `tilt` lowers it toward the left (+) or right (-). */
 function strap(m: MeshBuilder, body: Body, y0: number, y1: number, grow: number, col: Col, skin: Skin | ((a: number) => Skin), tilt = 0, sag = 0, gloss = 0.06): (a: number, t: number, off?: number) => V3 {
-  const n = 12;
+  const n = body.lean ? 10 : 12;
   const at = (a: number, t: number, off = 0): V3 => {
     const yy = y0 + (y1 - y0) * t - tilt * Math.cos(a) - sag * Math.max(0, Math.sin(a));
     const p = body.at(Math.max(HIP_Y - 0.02, y0 + (y1 - y0) * t), a, grow + off);
@@ -274,9 +280,9 @@ export function belt(m: MeshBuilder, body: Body): void {
   const f = at(Math.PI / 2, 0.5, 0.003);
   buckle(m, [0, f[1], f[2]], 0.05, 0.05, B.hips);
   // loops of the trousers
-  for (const a of [0.55, Math.PI - 0.55, -1.1, Math.PI + 1.1]) {
+  for (const a of body.lean ? [] : [0.55, Math.PI - 0.55, -1.1, Math.PI + 1.1]) {
     const p = at(a, 0.5, 0.004);
-    bevelBox(m, p, 0.014, 0.056, 0.014, 0.004, mul(LEATHER, 0.6), 0, B.hips);
+    slab(m, p, 0.014, 0.056, 0.014, mul(LEATHER, 0.6), 0, B.hips);
   }
 }
 
@@ -291,9 +297,9 @@ export function gunbelt(m: MeshBuilder, body: Body, look: HumanLook, guns: 1 | 2
   const skinA = (a: number): Skin => B.hips;
   const tilt = guns === 2 ? 0 : -0.028;
   const at = strap(m, body, 0.925, 0.982, grow, leather, skinA, tilt, guns === 2 ? 0.02 : 0.008, 0.08);
-  if (guns === 2) strap(m, body, 0.94, 0.985, grow + 0.006, mul(leather, 0.9), skinA, 0, -0.015, 0.08);
+  if (guns === 2 && !body.lean) strap(m, body, 0.94, 0.985, grow + 0.006, mul(leather, 0.9), skinA, 0, -0.015, 0.08);
   // cartridges across the small of the back
-  for (let i = -3; i <= 3; i++) {
+  for (let i = -3; i <= 3; i += body.lean ? 2 : 1) {
     const a = -Math.PI / 2 + i * 0.16;
     const p = at(a, 0.5, 0.006);
     const n = norm3([Math.cos(a) * 0.5, 0, Math.sin(a)]);
@@ -330,7 +336,7 @@ export function gunbelt(m: MeshBuilder, body: Body, look: HumanLook, guns: 1 | 2
     ];
     chunk(m, pouch, (_p, n) => facing(n[1] > 0.7 ? 0x0e0907 : hol, n, 0.1, 0.25), 0.1, thigh);
     // stitching edge: a lighter welt down the front of the pouch
-    chisel(m, [[x + s * 0.036, yM + 0.012, 0.062], [x + s * 0.042, yM - 0.05, 0.06], [x + s * 0.036, yM - 0.1, 0.062], [x + s * 0.022, yM - 0.198, 0.048], [x + s * 0.03, yM + 0.012, 0.07], [x + s * 0.03, yM - 0.1, 0.068], [x + s * 0.016, yM - 0.198, 0.052], [x + s * 0.02, yM - 0.1, 0.05]], mul(hol, 1.3), 0.1, thigh, 0.1, 0.2);
+    if (!body.lean) chisel(m, [[x + s * 0.036, yM + 0.012, 0.062], [x + s * 0.042, yM - 0.05, 0.06], [x + s * 0.036, yM - 0.1, 0.062], [x + s * 0.022, yM - 0.198, 0.048], [x + s * 0.03, yM + 0.012, 0.07], [x + s * 0.03, yM - 0.1, 0.068], [x + s * 0.016, yM - 0.198, 0.052], [x + s * 0.02, yM - 0.1, 0.05]], mul(hol, 1.3), 0.1, thigh, 0.1, 0.2);
     // the tie-down round the thigh
     const ty = yM - 0.17;
     const ring = (yy: number, r: number, k: number): CV[] => {
@@ -341,7 +347,8 @@ export function gunbelt(m: MeshBuilder, body: Body, look: HumanLook, guns: 1 | 2
       }
       return out;
     };
-    tube(m, [ring(ty - 0.008, 0.002, 0.7), ring(ty - 0.006, 0.007, 1), ring(ty + 0.006, 0.007, 1.15), ring(ty + 0.008, 0.002, 0.8)], false, false);
+    if (body.lean) tube(m, [ring(ty - 0.007, 0.006, 0.8), ring(ty + 0.007, 0.006, 1.1)], false, false);
+    else tube(m, [ring(ty - 0.008, 0.002, 0.7), ring(ty - 0.006, 0.007, 1), ring(ty + 0.006, 0.007, 1.15), ring(ty + 0.008, 0.002, 0.8)], false, false);
     // the iron: frame, hammer and a walnut grip standing out of the mouth
     chisel(m, [[x - s * 0.012, yM + 0.005, -0.02], [x + s * 0.016, yM + 0.005, -0.02], [x - s * 0.012, yM + 0.005, 0.05], [x + s * 0.016, yM + 0.005, 0.05], [x - s * 0.012, yM + 0.05, 0.0], [x + s * 0.016, yM + 0.05, 0.0], [x - s * 0.012, yM + 0.046, 0.05], [x + s * 0.016, yM + 0.046, 0.05], [x + s * 0.002, yM + 0.064, 0.012]], BLUED, 0.8, gun, 0.3, 0.2);
     chisel(m, [[x - s * 0.013, yM + 0.04, -0.012], [x + s * 0.017, yM + 0.04, -0.012], [x - s * 0.013, yM + 0.044, 0.016], [x + s * 0.017, yM + 0.044, 0.016], [x - s * 0.016, yM + 0.1, -0.064], [x + s * 0.02, yM + 0.1, -0.064], [x - s * 0.016, yM + 0.125, -0.04], [x + s * 0.02, yM + 0.125, -0.04], [x - s * 0.012, yM + 0.08, -0.004], [x + s * 0.016, yM + 0.08, -0.004]], GRIP, 0.3, gun, 0.15, 0.25);
@@ -404,7 +411,7 @@ export function duster(m: MeshBuilder, body: Body, look: HumanLook, col: Col, tr
   const fl = [0.006, 0.03, 0.058, 0.082, 0.102];
   const vent = [0, 0.03, 0.06, 0.085, 0.11];
   const front = [2.45, 2.36, 2.26, 2.16, 2.06];
-  const M = 7;
+  const M = body.lean ? 5 : 6;
   for (const side of [1, -1]) {
     const b1 = side > 0 ? B.tailL : B.tailR;
     const b2 = side > 0 ? B.tailL2 : B.tailR2;
@@ -463,7 +470,7 @@ export function duster(m: MeshBuilder, body: Body, look: HumanLook, col: Col, tr
   sheet(m, [top, mid, bot], { thick: 0.01, lining: mul(trim, 0.8), rim: { top: true, left: true, right: true }, rimCol: trim, axis: (p) => [0, p[1] - 0.004, -0.006] });
   // ---- shoulder cape
   if (look.yoke) {
-    const YN = 13;
+    const YN = body.lean ? 9 : 11;
     const yg = 0.52;
     const rows: CV[][] = [[], [], []];
     for (let i = 0; i < YN; i++) {
@@ -478,7 +485,7 @@ export function duster(m: MeshBuilder, body: Body, look: HumanLook, col: Col, tr
       rows[1]!.push({ p: [c * 0.272 * sx, 1.498 - 0.012 * sideness, s * 0.166 * body.dp], col, skin: over ? [B.chest, arm, 0.3] : B.chest });
       rows[2]!.push({ p: [c * (0.272 + 0.058 * sideness) * sx, 1.35 + 0.05 * sideness + (i % 2 ? 0.006 : 0), s * 0.196 * body.dp + (s > 0 ? -0.012 : 0)], col: mul(col, 0.94), skin: over ? [B.chest, arm, 0.5] : B.chest });
     }
-    sheet(m, rows, { thick: 0.012, lining, rim: { bottom: true, left: true, right: true }, rimCol: trim });
+    sheet(m, rows, { thick: 0.012, rim: { bottom: true, left: true, right: true }, rimCol: trim });
   }
   // ---- buttons down the left front, a flap over each hip pocket
   for (const y of [1.3, 1.2, 1.1]) {
@@ -603,13 +610,14 @@ export function poncho(m: MeshBuilder, body: Body, look: HumanLook, col: Col, tr
     }
     return row;
   });
-  sheet(m, rows, { closed: true, thick: 0.012, lining: mul(col, 0.45), rim: { bottom: true, top: true }, rimCol: trim });
+  sheet(m, rows, { closed: true, thick: 0.012, rim: { bottom: true, top: true }, rimCol: trim });
+  inside(m, [rows[1]!, rows[6]!, rows[rows.length - 1]!], mul(col, 0.45));
   // the fringe: a tassel at every corner of the hem
   const hem = rows[rows.length - 1]!;
   for (let i = 0; i < n; i++) {
     const p = hem[i]!.p;
     const q = hem[(i + 1) % n]!.p;
-    for (const t of [0.25, 0.75]) {
+    for (const t of body.lean ? [0.5] : [0.25, 0.75]) {
       const c: V3 = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t];
       chisel(m, [add(c, [-0.008, 0, 0]), add(c, [0.008, 0, 0]), add(c, [0, 0, 0.006]), add(c, [0, 0, -0.006]), add(c, [0, -0.03, 0])], mul(trim, 0.8), 0, hem[i]!.skin!, 0.1, 0.2);
     }
@@ -698,7 +706,8 @@ export function dress(m: MeshBuilder, body: Body, look: HumanLook, col: Col, tri
     }
     return row;
   });
-  sheet(m, rows, { closed: true, thick: 0.012, lining: mul(col, 0.4), rim: { bottom: true }, rimCol: trim });
+  sheet(m, rows, { closed: true, thick: 0.012, rim: { bottom: true }, rimCol: trim });
+  inside(m, [rows[1]!, rows[3]!, rows[rows.length - 1]!], mul(col, 0.4));
   // the waistband, and a collar lying on the shoulders
   strap(m, body, 1.035, 1.075, 0.008, trim, [B.hips, B.spine, 0.5], 0, 0, 0);
   const cn = 10;

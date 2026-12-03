@@ -7,7 +7,7 @@ import { MeshBuilder, type Col, type Skin } from './build';
 import type { Body } from './figure';
 import type { HumanLook } from './humanoid';
 import { B, REST } from './skeleton';
-import { add, bevelBox, chisel, chunk, facing, mul, norm3, patch, sheet, stud, sub, tube, type CV, type V3 } from './sculpt';
+import { add, chisel, chunk, facing, mul, norm3, patch, sheet, slab, stud, sub, tube, type CV, type V3 } from './sculpt';
 
 const TAU = Math.PI * 2;
 const LEATHER = 0x3a2618;
@@ -33,7 +33,7 @@ export function cuirass(m: MeshBuilder, body: Body, col: Col, rng: Rng): void {
   const g = 0.026;
   for (const face of [1, -1]) {
     const rowsY = face > 0 ? [1.5, 1.44, 1.34, 1.2, 1.085] : [1.505, 1.42, 1.3, 1.14];
-    const cols = 7;
+    const cols = body.lean ? 5 : 7;
     const rows: CV[][] = rowsY.map((y, k) => {
       const row: CV[] = [];
       for (let i = 0; i < cols; i++) {
@@ -48,11 +48,11 @@ export function cuirass(m: MeshBuilder, body: Body, col: Col, rng: Rng): void {
       }
       return row;
     });
-    sheet(m, rows, { thick: 0.01, rim: { left: true, right: true, top: true, bottom: true }, rimCol: mul(col, 0.95), lining: mul(col, 0.4) });
+    sheet(m, rows, { thick: 0.01, rim: { left: true, right: true, top: true, bottom: true }, rimCol: mul(col, 0.95) });
     // rivets along the top and bottom edges
     for (const k of [0, rowsY.length - 1]) {
       const row = rows[k]!;
-      const pts = row.filter((_v, i) => i % 2 === 1 || k > 0).map((v) => add(v.p, [0, k === 0 ? -0.016 : 0.018, 0]));
+      const pts = row.filter((_v, i) => i % 2 === 1 || (k > 0 && !body.lean)).map((v) => add(v.p, [0, k === 0 ? -0.016 : 0.018, 0]));
       rivets(m, pts, (p) => norm3([p[0], 0, p[2]]), col, (p) => body.skinAt(p[1]));
     }
   }
@@ -64,8 +64,8 @@ export function cuirass(m: MeshBuilder, body: Body, col: Col, rng: Rng): void {
     chisel(m, [add(f, [-0.018, 0, 0]), add(f, [0.018, 0, 0]), add(top, [-0.018, 0, 0]), add(top, [0.018, 0, 0]), add(b, [-0.018, 0, 0]), add(b, [0.018, 0, 0]), add(top, [-0.016, -0.012, 0]), add(top, [0.016, -0.012, 0])], LEATHER, 0.05, B.chest);
     for (const y of [1.36, 1.17]) {
       const p = body.at(y, s > 0 ? 0 : Math.PI, g - 0.004);
-      bevelBox(m, p, 0.012, 0.034, 0.1 * body.dp, 0.004, LEATHER, 0.05, body.skinAt(y));
-      bevelBox(m, [p[0] + s * 0.006, p[1], p[2] + 0.02], 0.01, 0.042, 0.03, 0.003, mul(col, 1.2), 0.9, body.skinAt(y));
+      slab(m, p, 0.012, 0.034, 0.1 * body.dp, LEATHER, 0.05, body.skinAt(y));
+      if (!body.lean) slab(m, [p[0] + s * 0.006, p[1], p[2] + 0.02], 0.01, 0.042, 0.03, mul(col, 1.2), 0.9, body.skinAt(y));
     }
   }
   // the hand: daubed on the plate in the gang's red, the one mark to aim for
@@ -93,7 +93,7 @@ export function pauldron(m: MeshBuilder, body: Body, side: number, ps: number, c
   const x = side * body.armX;
   const cy = REST.shoulderY;
   const tone = beaten(col, rng);
-  const N = 7;
+  const N = body.lean ? 5 : 7;
   // top, bottom (from the joint), reach, half depth, wrap half-angle, tone
   const lames: [number, number, number, number, number, number][] = [
     [0.07, -0.022, 0.094, 0.102, 1.95, 1],
@@ -136,15 +136,16 @@ export function bracer(m: MeshBuilder, body: Body, side: number, col: Col, rng: 
   ];
   const rr: CV[][] = lay.map(([y, r, k]) => {
     const row: CV[] = [];
-    for (let i = 0; i < 8; i++) {
-      const a = ((i + 0.5) / 8) * TAU;
+    const BN = body.lean ? 6 : 8;
+    for (let i = 0; i < BN; i++) {
+      const a = ((i + 0.5) / BN) * TAU;
       const d = (rng.next() - 0.5) * 0.004;
       row.push({ p: [x + Math.cos(a) * (r * b + d), y, Math.sin(a) * (r * b * 1.05 + d)], col: tone(k), gloss: 0.82, skin: fore });
     }
     return row;
   });
   tube(m, rr, false, false);
-  for (const y of [1.075, 1.0]) bevelBox(m, [x - side * 0.058 * b, y, 0], 0.012, 0.02, 0.07, 0.003, LEATHER, 0.05, fore);
+  for (const y of body.lean ? [1.04] : [1.075, 1.0]) slab(m, [x - side * 0.058 * b, y, 0], 0.012, 0.02, 0.07, LEATHER, 0.05, fore);
 }
 
 /** A greave: a plate over the shin and the top of the boot. */
@@ -166,8 +167,8 @@ export function greave(m: MeshBuilder, body: Body, side: number, col: Col, rng: 
     }
     return row;
   });
-  sheet(m, rows.map((r) => r.slice().reverse()), { thick: 0.008, rim: { left: true, right: true, top: true, bottom: true }, rimCol: mul(col, 0.95), lining: mul(col, 0.4), axis: (p) => [x, p[1], -0.004] });
-  for (const y of [0.42, 0.26]) bevelBox(m, [x, y, -0.062 * b], 0.1 * b, 0.018, 0.012, 0.003, LEATHER, 0.05, shin);
+  sheet(m, rows.map((r) => r.slice().reverse()), { thick: 0.008, rim: { left: true, right: true, top: true, bottom: true }, rimCol: mul(col, 0.95), axis: (p) => [x, p[1], -0.004] });
+  for (const y of body.lean ? [0.34] : [0.42, 0.26]) slab(m, [x, y, -0.062 * b], 0.1 * b, 0.018, 0.012, LEATHER, 0.05, shin);
 }
 
 /** Tassets: plates hung from the belt, one over each thigh and one on each hip. */
@@ -205,7 +206,8 @@ export function tassets(m: MeshBuilder, body: Body, col: Col, rng: Rng): void {
 
 const HX = 0.117;
 const HZ = 0.132;
-const HN = 14;
+/** Sides of a helm: fewer on a lean build. */
+let HN = 14;
 
 interface PotRow {
   y: number;
@@ -262,6 +264,7 @@ function hoop(m: MeshBuilder, y0: number, y1: number, r: number, col: Col, rivet
 /** A tin helm: a riveted pot with one dark slit, and whatever its rank adds. Built round the skull's own numbers; the caller scales it with the head. */
 export function buildHelm(m: MeshBuilder, look: HumanLook, rng: Rng, col: Col): void {
   const style = look.helm ?? 'bucket';
+  HN = look.lean ? 10 : 14;
   m.skin = B.head;
   const kelly = style === 'kelly';
   const plume = look.plume ?? RED;

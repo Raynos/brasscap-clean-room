@@ -44,6 +44,8 @@ export interface Body {
   sleeves: 'long' | 'rolled' | 'bare';
   /** Trousers tucked into tall boots. */
   tucked: boolean;
+  /** Built to an enemy's budget. */
+  lean: boolean;
   rng: Rng;
 }
 
@@ -106,7 +108,7 @@ export function makeBody(look: HumanLook, seed: number): Body {
   const rng = new Rng(seed * 7919 + 13);
   const sleeves: Body['sleeves'] = look.sleeves ?? (bare ? 'bare' : sleeved || coat === 'dress' || coat === 'poncho' ? 'long' : coat === 'vest' || coat === 'apron' ? 'rolled' : 'long');
   const tucked = look.tucked ?? (!!look.spurs || coat === 'duster' || (look.tin ?? 0) >= 2);
-  return { fem, bulk, sw, hw, dp, skin: mul(look.skin, 1), armX: HUMAN.shoulderX * sw, legX: HUMAN.hipX * hw, section, at, angleAt, skinAt, sleeves, tucked, rng };
+  return { fem, bulk, sw, hw, dp, skin: mul(look.skin, 1), armX: HUMAN.shoulderX * sw, legX: HUMAN.hipX * hw, section, at, angleAt, skinAt, sleeves, tucked, lean: !!look.lean, rng };
 }
 
 /** A ring of the torso at a height, in loft order, `grow` metres off the body. */
@@ -124,7 +126,7 @@ export function buildTorso(m: MeshBuilder, body: Body, look: HumanLook, skin: Co
   const rr: CV[][] = ys.map((y, k) => {
     const col: Col = y < 1.02 ? mul(pants, y < 0.9 ? 0.85 : 1) : mul(top, k === 4 ? 0.92 : k >= 8 ? 1.05 : 1);
     const sk: Skin = y > 1.54 ? [B.chest, B.neck, 0.5] : body.skinAt(y);
-    return torsoRing(body, y).map((p) => ({ p, col, skin: sk }));
+    return torsoRing(body, y, 0, body.lean ? 10 : TORSO_SIDES).map((p) => ({ p, col, skin: sk }));
   });
   tube(m, rr, true, true);
   // the neck: a column with a lean, wider at the root where the shoulders run into it
@@ -137,8 +139,9 @@ export function buildTorso(m: MeshBuilder, body: Body, look: HumanLook, skin: Co
     { y: 1.65, r: nr * 0.98, z: 0.004, sk: B.head as Skin, k: 0.74 },
   ].map((r) => {
     const ring: CV[] = [];
-    for (let i = 0; i < 8; i++) {
-      const a = ((i + 0.5) / 8) * Math.PI * 2;
+    const NN = body.lean ? 6 : 8;
+    for (let i = 0; i < NN; i++) {
+      const a = ((i + 0.5) / NN) * Math.PI * 2;
       const [x, z] = oval(a, r.r, r.r * 1.08, r.r * 1.12, 0.9);
       // the two cords at the front of the throat stand a little proud
       ring.push({ p: [x, r.y, r.z + z], col: mul(skin, r.k * (Math.sin(a) > 0.5 ? 0.94 : 1)), skin: r.sk });
@@ -173,7 +176,7 @@ export function buildArm(m: MeshBuilder, body: Body, look: HumanLook, side: numb
     [1.0, 0.04, 0.043, 0.002, fore],
     [0.94, 0.03, 0.036, 0, fore],
   ];
-  const N = 8;
+  const N = body.lean ? 6 : 8;
   const ring = (k: number, grow: number, col: Col, gloss = 0, fold = 0): CV[] => {
     const [y, rx, rz, cz, sk] = prof[k]!;
     const out: CV[] = [];
@@ -271,13 +274,19 @@ export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gl
     hand,
   );
   // four fingers: knuckle, down and under the grip, up the far side, the tip turned back in
-  const fingers: [number, number, number, number][] = [
-    // z0, z1, length scale, knuckle drop
-    [0.016, 0.037, 0.96, -0.002],
-    [-0.004, 0.0155, 1.0, 0],
-    [-0.0225, -0.0045, 0.95, 0.002],
-    [-0.04, -0.023, 0.8, 0.006],
-  ];
+  const fingers: [number, number, number, number][] = body.lean
+    ? [
+        // lean: the forefinger, and the other three as one block
+        [0.016, 0.037, 0.96, -0.002],
+        [-0.04, 0.0145, 0.94, 0.002],
+      ]
+    : [
+        // z0, z1, length scale, knuckle drop
+        [0.016, 0.037, 0.96, -0.002],
+        [-0.004, 0.0155, 1.0, 0],
+        [-0.0225, -0.0045, 0.95, 0.002],
+        [-0.04, -0.023, 0.8, 0.006],
+      ];
   for (const [z0, z1, len, drop] of fingers) {
     const path: [number, number, number][] = [
       // lateral, down, half thickness
@@ -295,7 +304,9 @@ export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gl
       const nx = (-dy / l) * h;
       const ny = (dx / l) * h;
       const zi = (z1 - z0) * 0.06;
-      return [P(x + nx, y + ny, z0 + zi), P(x - nx, y - ny, z0 + zi), P(x + nx, y + ny, z1 - zi), P(x - nx, y - ny, z1 - zi), P(x + nx * 0.6, y + ny * 0.6, z0), P(x + nx * 0.6, y + ny * 0.6, z1)];
+      const sq: V3[] = [P(x + nx, y + ny, z0 + zi), P(x - nx, y - ny, z0 + zi), P(x + nx, y + ny, z1 - zi), P(x - nx, y - ny, z1 - zi)];
+      // the back of a finger is two planes meeting in a ridge
+      return body.lean ? sq : [...sq, P(x + nx * 1.22, y + ny * 1.22, (z0 + z1) / 2)];
     });
     links(m, st, (p, n) => facing(n[1] > 0.6 ? dark : col, n, 0.12, 0.26), gloss, hand);
   }
@@ -307,13 +318,12 @@ export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gl
     [-0.028, -0.068, 0.036, 0.008],
   ];
   const ts: V3[][] = tp.map(([x, y, z, h]) => [P(x, y + h, z - h * 0.6), P(x, y - h, z - h * 0.6), P(x + h * 0.5, y, z + h), P(x - h * 0.9, y + h * 0.3, z + h * 0.4), P(x - h * 0.6, y - h * 0.5, z - h)]);
-  links(m, ts, tone(col), gloss, hand);
+  links(m, body.lean ? [ts[0]!, ts[2]!, ts[3]!] : ts, tone(col), gloss, hand);
   if (gloved) {
     // a gauntlet: the cuff flares up the forearm, a strap across the wrist
     const N = 8;
     const cuff: CV[][] = [
       [0.012, 0.0, 0.9],
-      [0.03, 0.006, 1.0],
       [0.085, 0.017, 1.12],
       [0.088, 0.013, 0.7],
     ].map(([dy, grow, kk]) => {
@@ -348,7 +358,7 @@ export function buildLeg(m: MeshBuilder, body: Body, look: HumanLook, side: numb
     [0.25, 0.045, 0.052, -0.004, shin],
     [0.15, 0.042, 0.048, 0, shin],
   ];
-  const N = 8;
+  const N = body.lean ? 6 : 8;
   // over the boot the trouser falls a little wide to a hem; tucked in, it stops inside the shaft
   const tucked = body.tucked;
   const rr: CV[][] = [];
@@ -397,7 +407,7 @@ export function buildBoot(m: MeshBuilder, body: Body, look: HumanLook, side: num
   const b = 0.85 + 0.15 * body.bulk;
   const col = look.boots;
   const sole = mul(col, 0.5);
-  const N = 8;
+  const N = body.lean ? 6 : 8;
   // the shaft
   const tall = body.tucked;
   const topY = tall ? 0.43 : 0.3;
@@ -425,7 +435,7 @@ export function buildBoot(m: MeshBuilder, body: Body, look: HumanLook, side: num
     // the dark mouth of the boot, and a pull strap each side
     const mouth: CV[] = shaft[shaft.length - 1]!.map((v) => ({ p: [x + (v.p[0] - x) * 0.86, v.p[1] - 0.012, v.p[2] * 0.86] as V3, col: mul(col, 0.35), skin: shin }));
     tube(m, [shaft[shaft.length - 1]!.map((v) => ({ ...v, col: mul(col, 0.7) })), mouth], false, true);
-    for (const s of [1, -1]) {
+    for (const s of body.lean ? [] : [1, -1]) {
       chunk(m, [
         [x + s * 0.06 * b, topY - 0.012, -0.022],
         [x + s * 0.06 * b, topY - 0.012, 0.012],

@@ -148,8 +148,8 @@ export function lookFor(key: string): HumanLook {
 export function lookForEnemy(def: { id: string; look: string; rareOf?: string; elite?: boolean }): HumanLook {
   const base = LOOKS[def.id] ?? LOOKS[def.look] ?? LOOKS.townsman_a!;
   const own = OWN[def.id];
-  if (!own && !def.rareOf && !def.elite) return base;
-  const look: HumanLook = { ...base, ...own };
+  // the rank and file are built lean; a boss is one of a kind and keeps the full cut
+  const look: HumanLook = { ...base, ...own, lean: !def.id.startsWith('boss_') };
   if (def.elite) {
     if (look.plume === undefined) look.plume = 0xb23a2a;
     if (look.mantle === undefined) look.mantle = 0x7a1f1c;

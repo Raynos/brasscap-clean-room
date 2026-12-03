@@ -130,7 +130,8 @@ export function makeMask(f: Face, skin: Col, stubble?: Col): Mask {
 /** Ring index (0..13, the loft's order starting at the front) to the mask's column and side. */
 const ringCol = (k: number): [number, number] => (k <= 7 ? [k, -1] : [14 - k, 1]);
 
-function emitMask(m: MeshBuilder, mask: Mask): void {
+/** The skin of the head. `hidden(row, colA, colB)` names the cells nobody can see (under hair, a hat, a mask): they are not drawn. */
+function emitMask(m: MeshBuilder, mask: Mask, hidden: (r: number, ca: number, cb: number) => boolean, crown: boolean): void {
   const N = 14;
   const start = m.count;
   for (let r = 0; r < ROWS; r++) {
@@ -151,6 +152,7 @@ function emitMask(m: MeshBuilder, mask: Mask): void {
       const d = b + N;
       const [ca] = ringCol(k);
       const [cb] = ringCol(k1);
+      if (hidden(r, ca, cb)) continue;
       const pa = mask.at(r, ca, 1);
       const pb = mask.at(r, cb, 1);
       const pc = mask.at(r + 1, ca, 1);
@@ -159,7 +161,7 @@ function emitMask(m: MeshBuilder, mask: Mask): void {
       else m.idx.push(a, c, d, a, d, b);
     }
   }
-  // crown
+  if (!crown) return;
   const top = m.vert(0, 1.853, 0.004, mask.tone(ROW.top, 0), 0, B.head);
   const last = start + (ROWS - 1) * N;
   for (let k = 0; k < N; k++) m.idx.push(top, last + ((k + 1) % N), last + k);
@@ -214,9 +216,9 @@ function eyes(m: MeshBuilder, mask: Mask, look: HumanLook, skin: Col): void {
       const a = (i / 6) * Math.PI * 2;
       pupil.push([(Math.cos(a) * pr * H) / A - 0.02, Math.sin(a) * pr + 0.06]);
     }
-    patch(m, pupil.map(([x, y]) => at(x, y, 0.0016)), n, 0x060404, 0.7, B.head);
+    if (!look.lean) patch(m, pupil.map(([x, y]) => at(x, y, 0.0016)), n, 0x060404, 0.7, B.head);
     const gx = -0.02 - (0.4 * H) / A;
-    patch(m, [at(gx, 0.5, 0.0022), at(gx + (0.26 * H) / A, 0.56, 0.0022), at(gx + (0.08 * H) / A, 0.24, 0.0022)], n, [1.3, 1.24, 1.14], 1, B.head);
+    if (!look.lean) patch(m, [at(gx, 0.5, 0.0022), at(gx + (0.26 * H) / A, 0.56, 0.0022), at(gx + (0.08 * H) / A, 0.24, 0.0022)], n, [1.3, 1.24, 1.14], 1, B.head);
     // the upper lid: a fold of skin over the top of the eye, a dark line of lash under it
     const drop = f.lid;
     const lidCol = mul(skin, 0.8, 0.76, 0.76);
@@ -237,7 +239,7 @@ function eyes(m: MeshBuilder, mask: Mask, look: HumanLook, skin: Col): void {
     const lt = 0.3 * lash;
     for (const [x, y] of top) ll.push(at(x, y - (Math.abs(x) > 0.9 ? 0 : drop) + lt * (Math.abs(x) > 0.9 ? 0.5 : 1), 0.0034));
     for (const [x, y] of [...top].reverse()) ll.push(at(x, y - (Math.abs(x) > 0.9 ? 0 : drop) - (Math.abs(x) > 0.9 ? 0.02 : 0.06), 0.0034));
-    lashStrip(m, ll, n);
+    if (!look.lean) lashStrip(m, ll, n);
     // the lower lid: a thin lip of skin
     const low: [number, number][] = [
       [-0.9, -0.3],
@@ -246,7 +248,7 @@ function eyes(m: MeshBuilder, mask: Mask, look: HumanLook, skin: Col): void {
       [1.0, 0.0],
     ];
     const lowSt: V3[][] = low.map(([x, y]) => [at(x, y + 0.08, 0.0018), at(x, y - 0.5, 0.0012), at(x, y - 0.2, -0.002)]);
-    links(m, lowSt, (_p, nn) => facing(mul(skin, 0.93, 0.89, 0.89), nn, 0.08, 0.1), 0, B.head);
+    if (!look.lean) links(m, lowSt, (_p, nn) => facing(mul(skin, 0.93, 0.89, 0.89), nn, 0.08, 0.1), 0, B.head);
   }
 }
 
@@ -258,7 +260,7 @@ function lashStrip(m: MeshBuilder, outline: V3[], n: V3): void {
   }
 }
 
-function brows(m: MeshBuilder, mask: Mask, hair: Col): void {
+function brows(m: MeshBuilder, mask: Mask, hair: Col, lean: boolean): void {
   const f = mask.face;
   const col = mul(hair, 0.82);
   for (const s of [1, -1]) {
@@ -283,7 +285,7 @@ function brows(m: MeshBuilder, mask: Mask, hair: Col): void {
         [p[0], y, p[2] - 0.006],
       ] as V3[];
     });
-    links(m, st, (_p, n) => facing(col, n, 0.1, 0.25), 0, B.head);
+    links(m, lean ? [st[0]!, st[2]!, st[3]!] : st, (_p, n) => facing(col, n, 0.1, 0.25), 0, B.head);
   }
 }
 
@@ -475,32 +477,49 @@ type Cover = (row: number, col: number) => number;
  * off the skull by that many times `thick`, elsewhere it dives under the skin,
  * so the hairline is a real edge with a wall to it.
  */
-function hairShell(m: MeshBuilder, mask: Mask, hair: Col, cover: Cover, thick: number, fromRow: number): void {
+function hairShell(m: MeshBuilder, mask: Mask, hair: Col, cover: Cover, thick: number, fromRow: number, hatted: boolean): void {
   const N = 14;
-  const rows: CV[][] = [];
+  const start = m.count;
+  const w: number[][] = [];
+  const ys: number[][] = [];
   for (let r = fromRow; r < ROWS; r++) {
-    const row: CV[] = [];
+    const wr: number[] = [];
+    const yr: number[] = [];
     for (let k = 0; k < N; k++) {
       const [c, s] = ringCol(k);
       const p = mask.at(r, c, s);
-      const w = cover(r, c);
+      const cw = cover(r, c);
       const up = r >= ROW.hair ? (r === ROW.top ? 1.2 : 0.55) : 0.08;
       const n = norm3([p[0], up * 0.1, p[2] + 0.004]);
-      const d = w > 0 ? thick * w : -0.006;
+      const d = cw > 0 ? thick * cw : -0.006;
       // lighter on top where the sun combs it, darker at the nape
       const t = (r - fromRow) / (ROWS - 1 - fromRow);
       const jig = ((r * 5 + c * 3) % 4) * 0.035 - 0.05;
-      row.push({ p: [p[0] + n[0] * d, p[1] + n[1] * d + (r >= ROW.hair ? d * 0.6 : 0), p[2] + n[2] * d], col: mul(hair, 0.82 + 0.3 * t + jig), gloss: 0.12, skin: B.head });
+      m.vert(p[0] + n[0] * d, p[1] + n[1] * d + (r >= ROW.hair ? d * 0.6 : 0), p[2] + n[2] * d, mul(hair, 0.82 + 0.3 * t + jig), 0.12, B.head);
+      wr.push(cw);
+      yr.push(p[1]);
     }
-    rows.push(row);
+    w.push(wr);
+    ys.push(yr);
   }
-  m.grid(rows, true, false);
+  // only what shows: not the cells that lie wholly under the skin, nor those wholly inside a hat's crown
+  const HID = 1.835;
+  const R = w.length;
+  for (let k = 0; k < R - 1; k++) {
+    for (let i = 0; i < N; i++) {
+      const j = (i + 1) % N;
+      if (w[k]![i]! <= 0 && w[k]![j]! <= 0 && w[k + 1]![i]! <= 0 && w[k + 1]![j]! <= 0) continue;
+      if (hatted && ys[k]![i]! > HID && ys[k]![j]! > HID) continue;
+      const a = start + k * N + i;
+      const b = start + k * N + j;
+      m.idx.push(a, a + N, b, b, a + N, b + N);
+    }
+  }
+  if (hatted) return;
   // the crown
-  const topRow = rows[rows.length - 1]!;
   const ci = m.vert(0, 1.853 + thick * cover(ROW.top, 0) * 1.1, 0.002, mul(hair, 1.15), 0.12, B.head);
-  const base = m.count - 1 - N;
+  const base = ci - N;
   for (let k = 0; k < N; k++) m.idx.push(ci, base + ((k + 1) % N), base + k);
-  void topRow;
 }
 
 function hairCover(look: HumanLook, f: Face, hatted: boolean): { cover: Cover; from: number; thick: number } | null {
@@ -549,7 +568,7 @@ function hairDo(m: MeshBuilder, mask: Mask, look: HumanLook, hair: Col, hatted: 
   const style = look.hairStyle ?? 'short';
   const fem = !!look.female;
   const hc = hairCover(look, f, hatted);
-  if (hc) hairShell(m, mask, hair, hc.cover, hc.thick, hc.from);
+  if (hc) hairShell(m, mask, hair, hc.cover, hc.thick, hc.from, hatted);
   const dark = mul(hair, 0.78);
   if (style !== 'bald') {
     const receding = !fem && f.age > 0.55 && f.cut[2] > 0.35;
@@ -710,9 +729,9 @@ function bandanaMask(m: MeshBuilder, mask: Mask, kc: Col): void {
     return [p[0] + n[0] * o, p[1] + dy, p[2] + n[2] * o];
   };
   const pts: V3[] = [];
-  const tipZ = mask.at(ROW.nose, 0)[2] + 0.034 + mask.face.noseOut + 0.004;
+  const tipZ = mask.at(ROW.nose, 0)[2] + 0.034 + mask.face.noseOut + 0.012 + Math.max(0, mask.face.noseHook);
   const ny = mask.at(ROW.nose, 0)[1];
-  pts.push([0, ny + 0.03, tipZ - 0.016], [0, ny + 0.012, tipZ], [0, ny - 0.004, tipZ - 0.004]);
+  pts.push([0, ny + 0.036, tipZ - 0.012], [0, ny + 0.012, tipZ], [0, ny - 0.006, tipZ - 0.004]);
   for (const s of [1, -1]) {
     pts.push(P(ROW.orbit, 2, s, -0.002), P(ROW.orbit, 3, s, -0.002), P(ROW.orbit, 4, s, 0.002), P(ROW.nose, 5, s, 0.012));
     pts.push(P(ROW.nose, 4, s), P(ROW.mouth, 4, s), P(ROW.mouth, 5, s), P(ROW.chin, 3, s), P(ROW.chin, 4, s), P(ROW.chin, 5, s));
@@ -802,14 +821,23 @@ export function buildHead(m: MeshBuilder, look: HumanLook, f: Face, o: HeadOpts)
   const covered = !!look.mask && look.bandana !== undefined;
   const mask = makeMask(f, skin, look.stubble || (look.beard && !look.female) ? hair : undefined);
   m.skin = B.head;
-  emitMask(m, mask);
+  // what the hair, a hat or a pulled-up neckerchief covers is not drawn
+  const hc = hairCover(look, f, o.hatted);
+  const hidden = (r: number, ca: number, cb: number): boolean => {
+    if (o.hatted && r >= ROW.hair) return true;
+    if (covered && r < ROW.nose && ca <= 4 && cb <= 4) return true;
+    if (hc && hc.cover(r, ca) > 0 && hc.cover(r, cb) > 0 && hc.cover(r + 1, ca) > 0 && hc.cover(r + 1, cb) > 0) return true;
+    return false;
+  };
+  emitMask(m, mask, hidden, !o.hatted && !(hc && hc.cover(ROW.top, 0) > 0));
   eyes(m, mask, look, skin);
   if (look.patch) eyePatch(m, mask);
-  brows(m, mask, hair);
+  brows(m, mask, hair, !!look.lean);
   nose(m, mask, skin);
   ears(m, mask, skin);
-  lines(m, mask, skin);
-  const mo = mouth(m, mask, skin);
+  if (!look.lean) lines(m, mask, skin);
+  // under a pulled-up neckerchief there is no mouth to cut
+  const mo = covered ? { y: 0, z: 0, w: 0 } : mouth(m, mask, skin);
   hairDo(m, mask, look, hair, o.hatted);
   if (covered) bandanaMask(m, mask, look.bandana!);
   else {

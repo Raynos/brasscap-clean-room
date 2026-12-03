@@ -11,7 +11,7 @@ import { buildHat, buildHood } from './hats';
 import { bracer, buildHelm, cuirass, greave, pauldron, tassets } from './tin';
 import { buildHead } from './head';
 import { Rig } from './rig';
-import { flesh } from './sculpt';
+import { flesh, detail } from './sculpt';
 import { B, BONES, HUMAN } from './skeleton';
 import type { WeaponModel } from './weapons';
 
@@ -55,6 +55,8 @@ export interface HumanLook {
   scarfTails?: boolean;
   /** 0 none, 1 breastplate, 2 + pauldrons and bracers, 3 + bucket helm. */
   tin?: 0 | 1 | 2 | 3;
+  /** Built to an enemy's budget: fewer sides, no small parts. Set by lookForEnemy; a face seen in a fight, not in a talk. */
+  lean?: boolean;
   tinCol?: number;
   helm?: HelmStyle;
   /** Shoulder plates: a size (1 = the usual pair), and optionally only one. */
@@ -178,6 +180,7 @@ function shell(m: MeshBuilder, rings: CV[][], cap?: CV): void {
 export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   const rng = new Rng(seed * 7919 + 13);
   const m = new MeshBuilder();
+  detail.lean = !!look.lean;
   const bulk = look.bulk ?? 1;
   const fem = !!look.female;
   const sw = (fem ? 0.9 : 1) * bulk; // shoulder / torso width
@@ -202,7 +205,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   const tinRng = new Rng(seed * 4099 + 71);
   buildTorso(m, body, look, skin);
   // a gun belt worn over a duster stands in for the trouser belt
-  if (!(duster && guns) && coat !== 'dress' && coat !== 'poncho') belt(m, body);
+  if (!(duster && guns) && coat !== 'dress' && coat !== 'poncho' && coat !== 'cavalry') belt(m, body);
   if (coat !== 'dress' && coat !== 'poncho' && tin < 1) shirtFront(m, body, look, look.bandana === undefined, coat === 'cavalry' ? 1.42 : 1.04);
 
   // ---------------------------------------------------------------- neck + head
@@ -240,7 +243,8 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
     buildHand(m, body, side, hc, plated ? 0.85 : look.gloves !== undefined ? 0.08 : 0, look.gloves !== undefined && !plated && !sleeved);
     if (tin >= 2) {
       const ps = look.pauldrons ?? 1;
-      if (!look.pauldronSide || look.pauldronSide === (side > 0 ? 'L' : 'R')) pauldron(m, body, side, ps, tinCol, tinRng);
+      // under a poncho the plate on the shoulders and chest does not show, so it is not built
+      if (coat !== 'poncho' && (!look.pauldronSide || look.pauldronSide === (side > 0 ? 'L' : 'R'))) pauldron(m, body, side, ps, tinCol, tinRng);
       if (!plated) bracer(m, body, side, tinCol, tinRng);
     }
   }
@@ -294,7 +298,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   else if (coat === 'dress') dress(m, body, look, look.coatCol ?? shirt, look.coatTrim ?? shade(look.coatCol ?? shirt, 0.75));
 
   // ---------------------------------------------------------------- tin plate
-  if (tin >= 1) cuirass(m, body, tinCol, tinRng);
+  if (tin >= 1 && coat !== 'poncho') cuirass(m, body, tinCol, tinRng);
 
   // ---------------------------------------------------------------- kit
   if (guns) gunbelt(m, body, look, guns, duster ? 0.03 : coat === 'cavalry' ? 0.03 : coat === 'vest' ? 0.004 : 0);
@@ -527,6 +531,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   const rig = new Rig(
     BONES.map((d, i) => (i === B.armL || i === B.armR ? { ...d, pos: [Math.sign(d.pos[0]) * body.armX, d.pos[1], d.pos[2]] as [number, number, number] } : i === B.thighL || i === B.thighR ? { ...d, pos: [Math.sign(d.pos[0]) * body.legX, d.pos[1], d.pos[2]] as [number, number, number] } : d)),
   );
+  detail.lean = false;
   const geo = m.geometry({ skinned: true });
   const material = makeLit({ wrap: 0.22, rim: 0.55 });
   // the evening sun is fierce: keep cloth from burning out to white

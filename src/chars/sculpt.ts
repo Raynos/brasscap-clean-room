@@ -141,6 +141,13 @@ export function bevelBox(m: MeshBuilder, c: V3, w: number, h: number, d: number,
   chunk(m, pts, col, gloss, skin);
 }
 
+/** A plain block, shaded by plane: the cheap stand-in for a bevelled one where nobody will get close. */
+export function slab(m: MeshBuilder, c: V3, w: number, h: number, d: number, col: Col, gloss = m.gloss, skin: SkinFn = m.skin): void {
+  const pts: V3[] = [];
+  for (const sx of [-1, 1]) for (const sy of [-1, 1]) for (const sz of [-1, 1]) pts.push([c[0] + (sx * w) / 2, c[1] + (sy * h) / 2, c[2] + (sz * d) / 2]);
+  chunk(m, pts, (_p, n) => facing(col, n, 0.1, 0.2), gloss, skin);
+}
+
 /** n points round a centre in the xz plane, in loft order (anticlockwise seen from above). `r(a)` gives [rx, rz] or a radius at angle a. */
 export function ringOf(cx: number, y: number, cz: number, n: number, r: (a: number, i: number) => number | [number, number], phase = 0): V3[] {
   const out: V3[] = [];
@@ -238,6 +245,13 @@ export function rings(spec: { pts: V3[]; col?: Col; gloss?: number; skin?: Skin 
 }
 
 /**
+ * How fine to cut. A lean body (an enemy's budget) is seen across a fight,
+ * never in a close-up: its sheets have no turned edges and its studs fewer
+ * sides. Set by buildHumanoid for the length of one build.
+ */
+export const detail = { lean: false };
+
+/**
  * A sheet of cloth, leather or plate with thickness. Rows run top to bottom
  * and columns anticlockwise seen from above (the face is outside). The open
  * edges asked for in `rim` are turned in by `thick` toward `axis` (a point
@@ -264,7 +278,7 @@ export function sheet(
       m.idx.push(a, b, c, b, d, c);
     }
   }
-  const thick = o.thick ?? 0;
+  const thick = detail.lean ? 0 : (o.thick ?? 0);
   const axis = o.axis ?? ((p: V3): V3 => [0, p[1], 0]);
   const inward = (v: CV): V3 => {
     const ax = axis(v.p);
@@ -313,6 +327,7 @@ export function sheet(
 
 /** A small hard stud standing off a surface at `p` along `n`: a rivet, a button, a concho. */
 export function stud(m: MeshBuilder, p: V3, n: V3, r: number, h: number, col: Col, gloss: number, skin: Skin = m.skin, sides = 4): void {
+  if (detail.lean) sides = Math.min(sides, 3);
   const nn = norm3(n);
   const ref: V3 = Math.abs(nn[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0];
   const u = norm3(cross(ref, nn));
