@@ -64,10 +64,12 @@ export const skyCol = Fn(([d]: any) => {
   const h = max(d.y, 0);
   const az = sunAz(d);
   const hor = horizon(d);
-  const mid = mix(vec3(0.25, 0.19, 0.45), vec3(0.98, 0.36, 0.34), pow(az, 1.4));
-  const zen = mix(vec3(0.048, 0.056, 0.215), vec3(0.085, 0.075, 0.25), az);
+  // The top of the sky is dusk lavender, not night indigo: all twelve outdoor targets paint it a warm
+  // pink-violet about as light as the rock, and a deep blue lid made every frame heavier than its target.
+  const mid = mix(vec3(0.4, 0.26, 0.5), vec3(0.98, 0.38, 0.36), pow(az, 1.4));
+  const zen = mix(vec3(0.15, 0.115, 0.34), vec3(0.27, 0.15, 0.36), az).mul(1.3);
   const c = mix(hor, mid, smoothstep(0, dial('skymid', 0.12), h)).toVar();
-  c.assign(mix(c, zen, smoothstep(0.1, dial('skyzen', 0.45), h)));
+  c.assign(mix(c, zen, smoothstep(0.12, dial('skyzen', 0.7), h)));
   const sd = max(dot(d, air.sunDir), 0);
   // the glow round the sun stays orange: any brighter and the tone curve bleaches a quarter of the sky to cream
   c.addAssign(vec3(1.4, 0.52, 0.14).mul(pow(sd, 7)).mul(0.12));
