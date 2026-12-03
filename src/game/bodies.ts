@@ -82,11 +82,23 @@ export class BodyLens {
     return out;
   }
 
-  /** Keep the people's colliders out of the camera's arm (physics.ts `people`). */
+  private veiled = false;
+
+  /** Keep the people's colliders, and the world's undrawn edge walls, out of the camera's arm (physics.ts `people`, `veils`). */
   private passPeople(): void {
+    const ph = this.g.physics;
+    if (!this.veiled) {
+      // (the edge walls stand hundreds of metres high: nothing drawn is a box that tall; asked again
+      // until the world has built them)
+      ph.world.forEachCollider((c) => {
+        const he = (c.shape as { halfExtents?: { y: number } }).halfExtents;
+        if (he && he.y > 100) ph.veils.add(c.handle);
+      });
+      this.veiled = ph.veils.size > 0;
+    }
     const rpg = this.g.rpg;
     if (!rpg) return;
-    const set = this.g.physics.people;
+    const set = ph.people;
     set.clear();
     for (const a of rpg.npcs.list) {
       const c = (a as unknown as { collider: { handle: number } | null }).collider;

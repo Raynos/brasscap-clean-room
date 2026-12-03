@@ -163,7 +163,7 @@ export function sideSwing(off: number, dist: number, side: -1 | 1): { swing: num
  * (1 whole). `lens` is how far the lens is from their body's surface, metres;
  * `across` whether the line from the lens to the drifter passes through them.
  */
-export const BODY = { gone: 0.25, whole: 1.1, across: 0.28 } as const;
+export const BODY = { gone: 0.3, whole: 1.5, across: 0.28 } as const;
 export function bodyAlpha(lens: number, across: boolean): number {
   const t = Math.min(1, Math.max(0, (lens - BODY.gone) / (BODY.whole - BODY.gone)));
   const a = t * t * (3 - 2 * t);
