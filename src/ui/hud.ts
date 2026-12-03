@@ -184,7 +184,7 @@ export class Hud {
 
     // ---- feed, banner, prompt, crosshair, ammo
     this.feed = el('div', 'feed');
-    this.banner = el('div', 'banner', '<h2></h2><p></p>');
+    this.banner = el('div', 'banner', '<div class="bn-in"><h2></h2><p></p></div>');
     this.bannerH = this.banner.querySelector('h2')!;
     this.bannerP = this.banner.querySelector('p')!;
     this.promptEl = el('div', 'prompt', `<span class="k"></span><span class="tx"></span>`);
@@ -416,6 +416,12 @@ export class Hud {
     n.pos.copy(pos);
     n.vx = (Math.random() - 0.5) * 70;
     n.vy = -(120 + Math.random() * 50);
+    if (kind === 'xp') {
+      // the kill's pay rises straight up off the body, slower than a blow's number
+      n.life = 1.3;
+      n.vx = 0;
+      n.vy = -110;
+    }
     n.big = kind === 'crit';
     n.el.className = kind;
     n.el.textContent = text;
@@ -524,8 +530,9 @@ export class Hud {
       this.banner.classList.add('on');
       this.bannerBusy = 3.9;
     }
-    // the banner fades over its last 0.75 s: the tracker waits until it is nearly gone
-    const up = this.bannerBusy > 0.3;
+    // the banner fades over its last 0.75 s: the tracker (and the names and bubbles under it) wait
+    // until it is gone, not nearly gone, so the two never cross
+    const up = this.bannerBusy > 0.12;
     if (up !== this.bannerUp) {
       this.bannerUp = up;
       this.root.classList.toggle('bn', up);

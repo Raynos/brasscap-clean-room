@@ -552,7 +552,9 @@
   width: 14px;
   height: 14px;
 }
-.xp {
+/* (#ui > .xp: the bar only. A floating "+45 XP" is a span.xp in .nums, and took this rule's
+   track with it: a dark line the width of the screen at the height of every kill.) */
+#ui > .xp {
   position: absolute;
   left: 0;
   right: 0;
@@ -560,7 +562,7 @@
   height: 3px;
   background: rgba(14, 7, 5, 0.6);
 }
-.xp i {
+#ui > .xp i {
   display: block;
   height: 100%;
   width: 100%;
@@ -568,7 +570,7 @@
   background: linear-gradient(90deg, var(--brass-lo), var(--brass-hi));
   transition: transform 0.4s ease;
 }
-#ui.desktop .xp {
+#ui.desktop > .xp {
   height: 5px;
 }
 
@@ -750,6 +752,8 @@
 #ui.bn.portrait .tracker,
 #ui.bn.landscape .tracker {
   opacity: 0;
+  /* (gone before the banner's letters are up: the two crossed for a frame) */
+  transition: opacity 0.1s ease;
 }
 #ui.desktop .tracker {
   left: auto;
@@ -828,10 +832,14 @@
   zoom: var(--k, 1);
 }
 #ui.desktop .target .nm {
-  font-size: 14.5px;
+  font-size: 21px;
 }
 #ui.desktop .target .bar-hp {
-  height: 11px;
+  height: 15px;
+  margin-top: 5px;
+}
+#ui.desktop .target.boss .bar-hp {
+  height: 19px;
 }
 #ui.desktop:has(.bossbar.on) .target {
   top: 84px;
@@ -1106,7 +1114,7 @@
   pointer-events: none;
   /* --n: letters in the title (set by Hud). The type shrinks so a long place
      name still sits on one line, and below 20 px it wraps instead. */
-  --fit: calc((100vw - 44px - var(--sl) - var(--sr)) / (var(--n, 12) * 0.74));
+  --fit: calc((100vw - 172px - var(--sl) - var(--sr)) / (var(--n, 12) * 0.74));
   --max: min(7.4vw, 46px);
 }
 /* portrait: under the target frame (the tracker fades while a banner is up),
@@ -1115,13 +1123,13 @@
 #ui.portrait .banner {
   top: calc(170px + var(--st));
   padding: 0 calc(62px + var(--sr)) 0 calc(62px + var(--sl));
-  --fit: max(24px, calc((100vw - 132px - var(--sl) - var(--sr)) / (var(--n, 12) * 0.74)));
+  --fit: max(22px, calc((100vw - 176px - var(--sl) - var(--sr)) / (var(--n, 12) * 0.74)));
 }
 /* landscape: the lane between the tracker column and the button cluster */
 #ui.landscape .banner {
   top: 27%;
   padding: 0 calc(190px + var(--sr)) 0 calc(190px + var(--sl));
-  --fit: calc((100vw - 392px - var(--sl) - var(--sr)) / (var(--n, 12) * 0.74));
+  --fit: calc((100vw - 444px - var(--sl) - var(--sr)) / (var(--n, 12) * 0.74));
   --max: 30px;
 }
 #ui.landscape:has(.bossbar.on) .banner {
@@ -1132,6 +1140,40 @@
 }
 .banner.on {
   animation: banner 3.8s ease forwards;
+}
+/* The banner owns its strip: a dark plate ruled in brass under the letters, so they read over a red
+   sign, a lit window or the sky alike. World names and bubbles under it are put out (tags.ts). */
+.banner .bn-in {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  padding: 11px clamp(26px, 6vw, 64px) 10px;
+  background: linear-gradient(90deg, rgba(22, 11, 8, 0) 0%, rgba(22, 11, 8, 0.8) 17%, rgba(22, 11, 8, 0.8) 83%, rgba(22, 11, 8, 0) 100%);
+}
+.banner .bn-in::before,
+.banner .bn-in::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 6%, rgba(214, 169, 78, 0.75) 26%, rgba(248, 226, 166, 0.9) 50%, rgba(214, 169, 78, 0.75) 74%, transparent 94%);
+}
+.banner .bn-in::before {
+  top: 0;
+}
+.banner .bn-in::after {
+  bottom: 0;
+}
+#ui.portrait .banner .bn-in {
+  padding: 9px 22px 8px;
+}
+#ui.landscape .banner .bn-in {
+  padding: 8px 26px 7px;
+}
+/* (a title alone has the plate's own rules: no third under it) */
+.banner h2:has(+ p:empty)::after {
+  display: none;
 }
 .banner h2 {
   margin: 0;
@@ -1152,6 +1194,9 @@
   width: min(60vw, 320px);
   height: 2px;
   background: linear-gradient(90deg, transparent, var(--brass), transparent);
+}
+.banner p:empty {
+  display: none;
 }
 .banner p {
   margin: 0;
@@ -1175,6 +1220,7 @@
 }
 @keyframes banner {
   0% { opacity: 0; transform: translateY(10px) scale(1.04); letter-spacing: 0.1em; }
+  3% { opacity: 0; }
   12% { opacity: 1; transform: none; }
   80% { opacity: 1; }
   100% { opacity: 0; transform: translateY(-6px); }
@@ -1207,12 +1253,30 @@
   color: #9be37c;
 }
 .nums span.xp {
-  color: #d9c7ff;
+  color: var(--brass-hi);
   font-size: 14px;
+  letter-spacing: 0.04em;
 }
 .nums span.miss {
   color: #c9c1b0;
   font-size: 14px;
+}
+/* desktop: half as big again. A 1440 window is read from an arm away, and the numbers at phone
+   size were 14 px on it; "DODGE" was lost against the sand. */
+#ui.desktop .nums span {
+  font-size: 29px;
+  text-shadow: 0 0 4px #000, 0 2px 0 rgba(0, 0, 0, 0.85);
+}
+#ui.desktop .nums span.crit {
+  font-size: 42px;
+}
+#ui.desktop .nums span.xp {
+  font-size: 20px;
+}
+#ui.desktop .nums span.miss {
+  font-size: 22px;
+  letter-spacing: 0.1em;
+  color: #f3ead6;
 }
 
 /* edge-of-screen warnings */
@@ -1296,6 +1360,28 @@
 .plate.boss .hp {
   height: 7px;
   border-color: var(--brass-hi);
+}
+/* desktop: the label and its bar half as big again (they were 8 px caps over a hairline) */
+#ui.desktop .plates > .plate {
+  width: 150px;
+}
+#ui.desktop .plates .nm {
+  font-size: 15px;
+  gap: 6px;
+  text-shadow: 0 1px 0 #000, 0 0 4px rgba(0, 0, 0, 0.9), 0 0 9px rgba(0, 0, 0, 0.6);
+}
+#ui.desktop .plates .nm::before {
+  font-size: 12px;
+}
+#ui.desktop .plates .hp {
+  height: 8px;
+  margin: 3px 22px 0;
+  border-color: rgba(214, 169, 78, 0.8);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+#ui.desktop .plates .elite .hp,
+#ui.desktop .plates .boss .hp {
+  height: 11px;
 }
 .plate .say {
   font-size: 11px;
