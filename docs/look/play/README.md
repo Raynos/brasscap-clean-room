@@ -161,7 +161,20 @@ nothing the desktop did not; its hit flash (29) is at 295 and 300.
 | 26 | A porch post hides Fitch's face in his talk | Logic | Fixed, 2f61bc5 |
 | 27 | The camera goes into a juniper's crown | Logic | Fixed, 4639a8a |
 | 28 | The mine head's timber stack has no collider | Logic | Fixed, 8bcaa18 |
-| 29 | A blow turns the whole drifter white for a frame | Look | Fixed |
+| 29 | A blow turns the whole drifter white | Look | Fixed, 576bd06 |
+
+Round 5 (one desktop and one phone run, `firstplay.sh -l` and `-p -l`,
+recorded on a server started after pulling 4639a8a):
+
+| #  | Bug                                              | Kind  | Status   |
+|----|--------------------------------------------------|-------|----------|
+| 30 | A blow still whitens the drifter's pale coat     | Look  | Open     |
+| 31 | Phone: a small copy of the world over the screen | Look  | Open     |
+| 32 | Phone: the title loses the mesas for 4 frames    | Look  | Open     |
+| 33 | Phone: the street goes flat purple               | Look  | Open     |
+| 34 | The camera goes into a prickly pear              | Logic | Open     |
+| 35 | Back to a covered wagon, the eye is in his head  | Logic | Open     |
+| 36 | The recorder's talk opens nothing (twice)  | Logic | Fixed, 1c15ea0 |
 
 - 25: walkers now give way to the drifter and the speaker as one
   (frames 081 to 092 of the desktop run: nobody crosses the shot).
@@ -177,10 +190,13 @@ nothing the desktop did not; its hit flash (29) is at 295 and 300.
   `Dresser.lens`): the drifter and a bullet go through the leaves. The
   arm stops at the crown but never nearer than 1.3 m behind him, and a
   sweep that starts inside a crown (he stands in it) passes it. Over
-  14 trees, 1343 samples each, the crown hid him from the lens 283
-  times before and 168 after; the lens on his body 37 both times. A
-  stricter rule took the lens out of the leaves almost entirely but put
-  it in his head 82 times, so the 1.3 m floor stays.
+  14 trees, 1343 samples in all, a crown hid him from the lens 283
+  times before and 168 after; the lens sat in leaves 24 times before
+  and 39 after (the floor holds it in a crown's outer sprays); on his
+  body 37 both times. A stricter rule took the lens out of the leaves
+  almost entirely but put it in his head 82 times, so the 1.3 m floor
+  stays. Round 5 still shows a crown between them in a fight: desktop
+  frames 136 to 139 and 429 to 432, phone 163 to 165 and 323.
 - 28: the timber stack at the Consolidated No. 1 mine head, the two
   ore carts, the barrel and the crate in its yard now stop the
   drifter, at every open shaft head (`src/world/places/workings.ts`).
@@ -189,7 +205,48 @@ nothing the desktop did not; its hit flash (29) is at 295 and 300.
 - 29: seen at frames 135, 149 and 170 of the first long run. A blow
   now lights the struck body from its edge inward: white-hot at the
   silhouette, a faint lift across the middle, so the body keeps its
-  colours and shape (`src/base/mat.ts`).
+  colours and shape (`src/base/mat.ts`). Round 5 confirms it on a
+  dark body (desktop 149, 189: a lit edge, the colours kept); a pale
+  coat is 30.
+
+- 26 and 29 confirmed in round 5: Fitch's face is clear in his talk
+  (desktop 367, 368; phone 239, 240).
+- 30: desktop 178, 222, 444 and 457. The edge light reaches across
+  the coat, hat and face of the drifter's pale duster, which reads
+  near-white for a frame (boots, belt and bandolier keep their
+  colour). Dark bodies are right (149, 189).
+- 31: phone only, frames 009 to 034, 101, 125 to 165 and 291 to 327:
+  a miniature of the country (teal river, red rock, buildings, a rail
+  ladder) drawn at the lower left of the screen, and a small orange
+  tower in the sky (101, 209, 317 to 327). It holds its place on the
+  screen as the camera turns, so it is not in the world. The desktop
+  run, from the same server, has none.
+- 32: phone frames 003 to 006: the title shot's mesas are gone and
+  the sky is a pink haze; 001, 002, 007 and 008 have them.
+- 33: phone frames 080 to 123 and 247 to 290: the street and the flat
+  around town are one purple, no dirt; it comes and goes with the
+  view (orange again in 125 to 160).
+- 34: desktop 280: the lens in a prickly pear's pads, the drifter
+  hidden. Pears and chollas stand as high as the arm and have nothing
+  it meets. Tried and taken out: 27's rule, a LENS box over what each
+  draws (0.8 of its width). Over 24 cacti near the stage road, 1152
+  samples: a pear hid him 18 times without and 3 with, but the lens
+  sat inside a pear's box 8 times without and 56 with, as the 1.3 m
+  floor holds it in a low pear's middle. Left Open: a pear wants a
+  lower floor than a crown, or none, and that is worth a look of its
+  own before it ships.
+- 35: desktop 081. With his back to the covered wagon by the depot
+  the arm has no room and no crane clears the 2.6 m canvas, so the
+  lens comes into his head (a probe round the wagon: 36 of 240
+  samples). Left Open: the way out is a camera choice (swing the arm
+  round the drifter, or hand over to the first-person eyes), not a
+  missing collider.
+- 36: at Fitch (desktop 352 to 366) and the sheriff (phone 104 to
+  112) the recorder stopped short (a walker, a trough) and its one
+  interact opened nothing, so the run went on without the gun or the
+  job. The game was right: the talk opens in range. The recorder now
+  waits for the talk, then walks straight at the speaker and tries
+  again.
 
 Played and right: the hand-in pays $10 and the drifter reaches level
 2 (frame 268); Fitch hands over the Navy revolver with his job (269
