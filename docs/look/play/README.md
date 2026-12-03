@@ -150,6 +150,8 @@ the coyotes finished, a tonic when hurt, the hand-in, Fitch's gun and
 shop, the gun fired, the bounty board, a side job, the rustlers, a
 death off the canyon rim and the wake at Boot Hill, Save & Quit, and
 Continue. Desktop run on 2026-12-03, 417 frames; all of it played.
+The phone run (`-p -l`, 350 frames) played all of it too and showed
+nothing the desktop did not; its hit flash (29) is at 295 and 300.
 
 | # | Bug | Kind | State |
 |---|---|---|---|
