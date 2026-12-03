@@ -9,8 +9,8 @@ import { type MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
 import { GROUPS_WORLD } from '../../physics/physics';
 import type { Dresser } from '../dress';
-import { baulk, IRON_DARK, planks, quad, tbox, type V3 } from './joinery';
-import { barrel, crate, PAINT, roofPlane, WOOD } from './town';
+import { baulk, endGrain, IRON_DARK, planks, quad, tbox, type V3 } from './joinery';
+import { crate, PAINT, roofPlane, WOOD } from './town';
 
 /** Floor height of a building over its ground (town.ts `building`). */
 const FL = 0.34;
@@ -56,10 +56,13 @@ function backDoor(m: MeshBuilder, x0: number, y0: number, wall: Col, trim: Col, 
   const dh = 2.02;
   const col = shade(mixCol(wall, WOOD.dark, 0.6), 0.92);
   planks(m, [x0 - dw / 2, y0, 0.035], [dw, 0, 0], [0, dh, 0], col, seedOf(rng), { bw: 0.23, gap: 0.012, th: 0.02, k0: 0.78, k1: 1.05 });
-  for (const yy of [0.28, 1.74]) tbox(m, x0, y0 + yy, 0.06, dw - 0.08, 0.12, 0.03, shade(col, 0.8));
+  // (the ledges and the latch are a face each: nobody sees the edge of a board a thumb thick)
+  const face = (cx: number, cy: number, z: number, w: number, h: number, c: Col, gloss = 0): void =>
+    quad(m, [cx - w / 2, cy - h / 2, z], [cx + w / 2, cy - h / 2, z], [cx + w / 2, cy + h / 2, z], [cx - w / 2, cy + h / 2, z], shade(c, 0.9), shade(c, 0.9), c, c, gloss);
+  for (const yy of [0.28, 1.74]) face(x0, y0 + yy, 0.075, dw - 0.08, 0.12, shade(col, 0.8));
   for (const sx of [-1, 1]) tbox(m, x0 + sx * (dw / 2 + 0.05), y0 + dh / 2 + 0.03, 0.045, 0.1, dh + 0.06, 0.09, trim);
   tbox(m, x0, y0 + dh + 0.09, 0.05, dw + 0.32, 0.13, 0.1, trim);
-  m.box(x0 + dw / 2 - 0.11, y0 + 1.02, 0.09, 0.04, 0.15, 0.03, IRON_DARK, 0.4);
+  face(x0 + dw / 2 - 0.11, y0 + 1.02, 0.08, 0.04, 0.15, IRON_DARK, 0.4);
 }
 
 /** The stoop under a back door: a landing at the sill and one step down, on bearers that go into the ground. */
@@ -68,10 +71,64 @@ function stoop(m: MeshBuilder, x0: number, dy: number): void {
   tbox(m, x0, FL - 0.03, 0.43, 1.34, 0.06, 0.8, col);
   tbox(m, x0, FL / 2 - 0.03, 1.0, 1.22, 0.055, 0.34, shade(col, 0.9));
   const low = Math.min(0, dy) - 0.3;
+  // a bearer shows its outer face and its end: the rest is under the boards
+  const bearer = (sx: number, top: number, z0: number, z1: number, c: Col): void => {
+    const xo = x0 + sx + Math.sign(sx) * 0.04;
+    const xi = x0 + sx - Math.sign(sx) * 0.04;
+    const dk = shade(c, 0.7);
+    if (sx > 0) quad(m, [xo, low, z1], [xo, low, z0], [xo, top, z0], [xo, top, z1], dk, dk, c, c);
+    else quad(m, [xo, low, z0], [xo, low, z1], [xo, top, z1], [xo, top, z0], dk, dk, c, c);
+    const l = Math.min(xo, xi);
+    quad(m, [l, low, z1], [l + 0.08, low, z1], [l + 0.08, top, z1], [l, top, z1], dk, dk, c, c);
+  };
   for (const sx of [-0.57, 0.57]) {
-    tbox(m, x0 + sx, (FL - 0.06 + low) / 2, 0.43, 0.08, FL - 0.06 - low, 0.76, shade(WOOD.dark, 0.8));
-    tbox(m, x0 + sx, (FL / 2 - 0.06 + low) / 2, 1.0, 0.08, FL / 2 - 0.06 - low, 0.3, shade(WOOD.dark, 0.74));
+    bearer(sx, FL - 0.06, 0.05, 0.81, shade(WOOD.dark, 0.8));
+    bearer(sx, FL / 2 - 0.06, 0.85, 1.15, shade(WOOD.dark, 0.74));
   }
+}
+
+/** A rain barrel standing at (x, z): staves with a bilge, an iron hoop at each chime, the head down inside. */
+function rainBarrel(m: MeshBuilder, x: number, z: number, y: number, rng: Rng): void {
+  const N = 7;
+  const ph = rng.range(0, 1);
+  const ring: [number, number][] = [
+    [0, 0.29],
+    [0.07, 0.3],
+    [0.46, 0.36],
+    [0.85, 0.3],
+    [0.92, 0.29],
+  ];
+  const iron = shade(IRON_DARK, 1.5);
+  const head = m.vert(x, y + 0.87, z, shade(WOOD.raw, 0.6), 0);
+  for (let i = 0; i < N; i++) {
+    const a0 = ((i + ph) / N) * Math.PI * 2;
+    const a1 = ((i + 1 + ph) / N) * Math.PI * 2;
+    const p = (a: number, k: number): V3 => [x + Math.cos(a) * ring[k]![1], y + ring[k]![0], z + Math.sin(a) * ring[k]![1]];
+    const st = shade(WOOD.raw, rng.range(0.82, 1.08));
+    for (let k = 0; k < 4; k++) {
+      const hoop = k === 0 || k === 3;
+      const lo = hoop ? iron : shade(st, k === 1 ? 0.7 : 1);
+      const hi = hoop ? iron : shade(st, k === 1 ? 1 : 0.92);
+      quad(m, p(a1, k), p(a0, k), p(a0, k + 1), p(a1, k + 1), lo, lo, hi, hi, hoop ? 0.3 : 0);
+    }
+    const hc = shade(WOOD.raw, i < N / 2 ? 0.66 : 0.54);
+    m.tri(head, m.vert(x + Math.cos(a1) * 0.27, y + 0.87, z + Math.sin(a1) * 0.27, hc, 0), m.vert(x + Math.cos(a0) * 0.27, y + 0.87, z + Math.sin(a0) * 0.27, hc, 0));
+  }
+}
+
+/** A billet of split firewood lying along +z from the origin: three faces and its cut end. */
+function billet(m: MeshBuilder, s: number, len: number, col: Col, rng: Rng): void {
+  const a0 = rng.range(0, 6.3);
+  const at = (k: number, z: number): V3 => {
+    const a = a0 + (k * Math.PI * 2) / 3 + (k === 1 ? 0.25 : 0);
+    return [Math.cos(a) * s * 0.62, Math.sin(a) * s * 0.62, z];
+  };
+  for (let k = 0; k < 3; k++) {
+    const c = shade(col, k === 0 ? 1.05 : k === 1 ? 0.8 : 0.92);
+    quad(m, at(k, 0), at(k + 1, 0), at(k + 1, len), at(k, len), c);
+  }
+  const eg = endGrain(col);
+  m.tri(m.vert(...at(0, len), eg, 0), m.vert(...at(1, len), eg, 0), m.vert(...at(2, len), shade(eg, 0.86), 0));
 }
 
 /** A lean-to shed against the wall: upright boards, a plank door, a tin roof falling away from the wall. */
@@ -153,8 +210,8 @@ function woodpile(m: MeshBuilder, x0: number, rng: Rng): void {
     for (let i = 0; cx < end; i++) {
       const s = rng.range(0.16, 0.26);
       cx += s * 0.62;
-      m.push().translate(cx, 0.11 + r * 0.21 + rng.range(-0.015, 0.03), 0.08).rotate(rng.range(-0.05, 0.05), rng.range(-0.06, 0.06), rng.range(0, Math.PI / 2));
-      baulk(m, [0, 0, 0], [0, 0, 0.44 + rng.range(-0.07, 0.08)], s, s * rng.range(0.55, 1.0), shade(mixCol(WOOD.raw, WOOD.dark, rng.range(0.25, 0.75)), rng.range(0.78, 1.08)), { caps: 2, seed: r * 9 + i });
+      m.push().translate(cx, 0.11 + r * 0.21 + rng.range(-0.015, 0.03), 0.08).rotate(rng.range(-0.05, 0.05), rng.range(-0.06, 0.06), 0);
+      billet(m, s * rng.range(0.85, 1.05), 0.44 + rng.range(-0.07, 0.08), shade(mixCol(WOOD.raw, WOOD.dark, rng.range(0.25, 0.75)), rng.range(0.78, 1.08)), rng);
       m.pop();
       cx += s * 0.62;
     }
@@ -245,10 +302,9 @@ export function back(d: Dresser, b: BackOf, seed = 1): void {
         const cx = kit.crates;
         const dy = lie(cx, 0.5);
         crate(m, cx, 0.5, dy, 0.72, 0.1, WOOD.tan);
-        crate(m, cx + 0.8, 0.52, dy, 0.6, -0.16, WOOD.raw);
-        crate(m, cx + 0.22, 0.5, dy + 0.72, 0.54, 0.34, WOOD.grey);
+        crate(m, cx + 0.1, 0.5, dy + 0.72, 0.54, 0.34, WOOD.grey);
       }
-      if (kit.barrel !== undefined) barrel(m, kit.barrel, 0.44, lie(kit.barrel, 0.44));
+      if (kit.barrel !== undefined) rainBarrel(m, kit.barrel, 0.44, lie(kit.barrel, 0.44), rng);
       if (kit.privy) {
         const [px, out] = kit.privy;
         m.push().translate(px, lie(px, out), out);
@@ -272,8 +328,8 @@ export function back(d: Dresser, b: BackOf, seed = 1): void {
   if (kit.woodpile !== undefined) solid(kit.woodpile, 0.4 + lie(kit.woodpile, 0.3), 0.3, 0.95, 0.45, 0.28);
   if (kit.crates !== undefined) {
     const dy = lie(kit.crates, 0.5);
-    solid(kit.crates + 0.38, 0.36 + dy, 0.5, 0.78, 0.36, 0.38);
-    solid(kit.crates + 0.22, 0.99 + dy, 0.5, 0.29, 0.27, 0.29);
+    solid(kit.crates, 0.36 + dy, 0.5, 0.4, 0.36, 0.4);
+    solid(kit.crates + 0.1, 0.99 + dy, 0.5, 0.31, 0.27, 0.31);
   }
   if (kit.barrel !== undefined) {
     const p = wp(kit.barrel, lie(kit.barrel, 0.44), 0.44);
