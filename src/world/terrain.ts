@@ -119,6 +119,60 @@ export const terrainBase: { far: Record<number, number> | null } = { far: null }
  * whole or in pieces, without a crack. The pieces stay full: only what is drawn from afar changes.
  * The baked chunks repeat a vertex where two meet; welded first, so a seam inside a block is free to go.
  */
+/**
+ * The ground's rounded normals, one to a vertex (x, y, z in a signed byte each): the mean of the
+ * faces that meet there, by area. The rock is drawn by its true facets; these are for what is not
+ * faceted in life, loose sand and scree, and for telling ground from wall without the answer
+ * jumping from one triangle to the next. The baked chunks repeat a vertex where two meet, so the
+ * sums are pooled by place first: no seam shows at a chunk's edge.
+ */
+function roundedNormals(pos: Float32Array, idx: Uint16Array, chunks: { vo: number; v: number; io: number; i: number }[]): Int8Array {
+  const n = pos.length / 3;
+  const acc = new Float32Array(n * 3);
+  for (const c of chunks) {
+    for (let t = c.io; t < c.io + c.i; t += 3) {
+      const a = c.vo + idx[t]!;
+      const b = c.vo + idx[t + 1]!;
+      const d = c.vo + idx[t + 2]!;
+      const ax = pos[a * 3]!, ay = pos[a * 3 + 1]!, az = pos[a * 3 + 2]!;
+      const ux = pos[b * 3]! - ax, uy = pos[b * 3 + 1]! - ay, uz = pos[b * 3 + 2]! - az;
+      const vx = pos[d * 3]! - ax, vy = pos[d * 3 + 1]! - ay, vz = pos[d * 3 + 2]! - az;
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      for (const k of [a, b, d]) {
+        acc[k * 3] += nx;
+        acc[k * 3 + 1] += ny;
+        acc[k * 3 + 2] += nz;
+      }
+    }
+  }
+  // pool the sums of vertices that stand at one place (to a sixteenth of a metre)
+  const first = new Map<number, number>();
+  const rep = new Uint32Array(n);
+  for (let i = 0; i < n; i++) {
+    const key = (Math.round(pos[i * 3]! * 16) + 8192) * 1073741824 + (Math.round(pos[i * 3 + 1]! * 16) + 4096) * 32768 + (Math.round(pos[i * 3 + 2]! * 16) + 8192);
+    const j = first.get(key);
+    if (j === undefined) {
+      first.set(key, i);
+      rep[i] = i;
+    } else {
+      rep[i] = j;
+      acc[j * 3] += acc[i * 3]!;
+      acc[j * 3 + 1] += acc[i * 3 + 1]!;
+      acc[j * 3 + 2] += acc[i * 3 + 2]!;
+    }
+  }
+  const out = new Int8Array(n * 4);
+  for (let i = 0; i < n; i++) {
+    const j = rep[i]!;
+    const x = acc[j * 3]!, y = acc[j * 3 + 1]!, z = acc[j * 3 + 2]!;
+    const l = Math.hypot(x, y, z) || 1;
+    out[i * 4] = Math.round((x / l) * 127);
+    out[i * 4 + 1] = Math.round((y / l) * 127);
+    out[i * 4 + 2] = Math.round((z / l) * 127);
+  }
+  return out;
+}
+
 async function coarsen(wholes: THREE.Object3D[], far: Record<number, number>): Promise<number> {
   // @ts-expect-error three ships the simplifier without types
   const { MeshoptSimplifier: S } = await import('three/addons/libs/meshopt_simplifier.module.js');
@@ -212,12 +266,16 @@ export class Terrain {
     const pos = new Float32Array(posBuf);
     const att = new Uint8Array(attBuf);
     const idx = new Uint16Array(idxBuf);
+    const t0 = performance.now();
+    const sn = roundedNormals(pos, idx, m.chunks);
+    console.info(`terrain: rounded normals for ${pos.length / 3} vertices in ${Math.round(performance.now() - t0)} ms`);
     for (const c of m.chunks) {
       const positions = pos.subarray(c.vo * 3, (c.vo + c.v) * 3);
       const indices = idx.subarray(c.io, c.io + c.i);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geo.setAttribute('att', new THREE.BufferAttribute(att.subarray(c.vo * 4, (c.vo + c.v) * 4), 4, true));
+      geo.setAttribute('sn', new THREE.BufferAttribute(sn.subarray(c.vo * 4, (c.vo + c.v) * 4), 4, true));
       geo.setIndex(new THREE.BufferAttribute(indices, 1));
       const min = new THREE.Vector3().fromArray(c.min);
       const max = new THREE.Vector3().fromArray(c.max);

@@ -144,6 +144,19 @@ export function terrainNode(): THREE.Material {
   const att = attribute('att', 'vec4');
   const vAo = varying(att.x);
   const vMat = varying(floor(att.z.mul(255).add(0.5))).setInterpolation('flat');
+  // The ground's rounded normal (terrain.ts): what tells ground from wall, and what loose sand is
+  // lit by. Asked of the facet, each triangle of a slope answered for itself, and a bank of scree
+  // came out a harlequin of sand and rock, lit and unlit.
+  const vSn = varying(attribute('sn', 'vec4').xyz);
+  const upOf = (n: any) => mix(n.y, normalize(vSn).y, 0.85);
+  /** How much this point is ground a boot could stand on (sand, earth), 0 on a rock face. */
+  const groundOf = (wp: any, n: any) => {
+    const cliffUv = vec2(wp.x.add(wp.z), wp.y);
+    const nMid = N(wp.xz.div(46)).g;
+    const nFine = N(cliffUv.div(5).add(wp.zx.div(7))).b;
+    const nGrain = N(wp.xz.div(3.3).add(wp.y.div(4.1))).b;
+    return smoothstep(0.5, 0.9, upOf(n).add(nFine.sub(0.5).mul(0.16)).add(nGrain.sub(0.5).mul(0.3)).add(nMid.sub(0.5).mul(0.24)));
+  };
   const strata = strataTexture();
   const detail = detailTexture();
   const D = (p: any) => texture(detail, p);
@@ -223,9 +236,10 @@ export function terrainNode(): THREE.Material {
     // Where sand gives way to rock is ragged, by the grain of the ground and not by the triangle: a
     // slope's two triangles to the quad lean a little apart, and decided facet by facet they came out
     // one sand and one rock, a harlequin of diamonds down every bank.
-    const flatness = smoothstep(0.5, 0.9, n.y.add(nFine.sub(0.5).mul(0.16)).add(nGrain.sub(0.5).mul(0.3)).add(nMid.sub(0.5).mul(0.24)));
+    const up = upOf(n);
+    const flatness = groundOf(wp, n);
     // (and sand on any slope is half the rock it lies on, so the two never part by much)
-    sand.assign(mix(sand, mix(sand, rock, 0.6), float(1).sub(smoothstep(0.62, 0.9, n.y))));
+    sand.assign(mix(sand, mix(sand, rock, 0.6), float(1).sub(smoothstep(0.62, 0.9, up))));
     const alb = mix(rock, sand, flatness).toVar();
     // roads and trails
     const rd = roadTex.sample(wp.xz.div(500));
@@ -264,7 +278,7 @@ export function terrainNode(): THREE.Material {
     If(vMat.greaterThan(0.5).and(vMat.lessThan(1.5)), () => {
       // (less of it up a bank: there the rock's own facets come through the packed earth's edge in a
       // sawtooth, and at full strength each tooth was a dark triangle on the rail embankment)
-      alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness.mul(smoothstep(0.7, 0.95, n.y).mul(0.7).add(0.3))));
+      alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness.mul(smoothstep(0.7, 0.95, up).mul(0.7).add(0.3))));
     })
       .ElseIf(vMat.greaterThan(1.5).and(vMat.lessThan(2.5)), () => {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
@@ -298,7 +312,7 @@ export function terrainNode(): THREE.Material {
     const quiet = float(1).sub(w.mul(0.55));
     const patch = smoothstep(0.35, 0.6, N(wp.xz.div(17).add(0.63)).r); // stones lie in drifts, not evenly
     // x: a pale stone here, y: a dark one, z: its sunward edge, w: the shadow it throws on the ground
-    const level = smoothstep(0.7, 0.9, n.y); // stones lie on ground, not up a wall
+    const level = smoothstep(0.7, 0.9, up); // stones lie on ground, not up a wall
     const stone = (scale: number, shift: number, reach: number) => {
       const uv = wp.xz.div(scale).add(shift);
       const here = D(uv).b.sub(0.5);
@@ -330,7 +344,7 @@ export function terrainNode(): THREE.Material {
     const ripple = rip.mul(0.07).mul(near).mul(smoothstep(0.52, 0.7, N(wp.xz.div(41).add(0.19)).g)).mul(float(1).sub(w)).mul(smoothstep(0.1, 0.4, skyVis));
     // (only on ground that lies level: carried up a slope by the map's own projection, the ripples
     // ran down a cave wall like rain)
-    alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, n.y))));
+    alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, up))));
     // the river bed, wet and dark near the waterline
     If(vMat.lessThan(1.5).or(vMat.greaterThan(4.5)), () => {
       const wet = fall(RIVER_Y + 0.3, RIVER_Y + 2.6, wp.y);
@@ -363,7 +377,15 @@ export function terrainNode(): THREE.Material {
       const cap = 0.55;
       const tilt = side.mul(clamp(turn, -cap, cap)).add(vec3(0, clamp(lean, -cap, cap), 0));
       const nw = normalize(n.add(tilt.mul(face).mul(facet * 2).mul(smoothstep(0, 0.3, skyVis).mul(0.65).add(0.35))));
-      return normalize(cameraViewMatrix.mul(vec4(nw, 0)).xyz);
+      // loose ground is not faceted: sand and scree take the rounded normal
+      const soft = normalize(mix(nw, normalize(vSn), groundOf(wp, n).mul(0.85)));
+      return normalize(cameraViewMatrix.mul(vec4(soft, 0)).xyz);
+    })();
+  } else {
+    m.normalNode = Fn(() => {
+      const n = normalWorldGeometry;
+      const soft = normalize(mix(n, normalize(vSn), groundOf(positionWorld, n).mul(0.85)));
+      return normalize(cameraViewMatrix.mul(vec4(soft, 0)).xyz);
     })();
   }
   m.roughnessNode = float(1).sub(glossV.mul(0.75));
