@@ -2,7 +2,8 @@
 
 The remaster's look doc. The method is `docs/REMASTER-MANUAL.md`; this
 room's starting point is `docs/REMASTER.md`. The top of this file is
-the loop's state.
+the loop's state. The whole plan (round 1, the review, the sibling
+rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
 
 ## State of the loop
 
@@ -13,7 +14,7 @@ the loop's state.
 | 3 References | Codex targets in `docs/look/target/`, style A |
 | 4 Cameras | The 19 golden lenses in `tools/media/shots.js` |
 | 5 Stage 0 | Jake said go: the base is the default, `?old` the way back |
-| 6 Blind critic | Round 1 running: `docs/look/critic/r1/` |
+| 6 Blind critic | Round 1: 4.0 of 10, `docs/look/critic/r1/` |
 | 7 Phone fit | Not started |
 | 8 Proof | Not started |
 
