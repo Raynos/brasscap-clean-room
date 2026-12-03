@@ -180,12 +180,13 @@ export function terrainNode(): THREE.Material {
     const w = smoothstep(0.08, 0.8, road.add(nMid.sub(0.5).mul(0.5)).add(nGrain.sub(0.5).mul(0.2))).mul(step(0.01, road));
     alb.assign(mix(alb, dirt, w.mul(0.72)));
     const off = rd.b.sub(0.5).mul(12).add(N(wp.xz.div(29)).r.sub(0.5).mul(0.5));
-    // wheel ruts: two broad worn tracks, broken where the ground is hard
+    // wheel ruts: two thin worn lines a wheel's width, broken where the ground is hard (drawn half a
+    // metre broad they were stains, not tracks)
     const worn = smoothstep(0.3, 0.62, N(wp.xz.div(6.1)).g.add(N(wp.xz.div(1.7)).b.mul(0.3)));
     const track = abs(abs(off).sub(0.74));
-    const rut = fall(0.08, 0.5, track).mul(worn);
+    const rut = fall(0.04, 0.2, track).mul(worn);
     // the earth a wheel pushes out stands as a pale ridge either side of its rut
-    const berm = fall(0.12, 0.34, abs(track.sub(0.62))).mul(worn);
+    const berm = fall(0.06, 0.2, abs(track.sub(0.36))).mul(worn);
     const crown = float(1).sub(smoothstep(0.15, 0.5, abs(off))).mul(scuff);
     // The ramp across a wagon road falls to nothing in one texel at its edge, and on the way down it
     // passes through every value: read there, it drew a pair of hair-thin false ruts along one side
@@ -198,10 +199,10 @@ export function terrainNode(): THREE.Material {
     const span = max(length(dFdx(wp.xz)), length(dFdy(wp.xz)));
     const steady = fall(1.8, 3.2, max(abs(dFdx(ramp)), abs(dFdy(ramp))).div(max(span, 1e-4)));
     const onRoad = w.mul(step(0.03, rd.b)).mul(inside).mul(steady);
-    alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.3).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.08)));
+    alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.42).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.12)));
     // hoof and boot prints down the middle of a road: small dark dents, thickest between the ruts
     const print = fall(0.34, 0.42, D(wp.xz.div(5.3).add(0.21)).b).mul(fall(0.2, 1.3, abs(off))).mul(onRoad);
-    alb.mulAssign(float(1).sub(print.mul(0.3)));
+    alb.mulAssign(float(1).sub(print.mul(0.4)));
     // authored materials: 1 packed earth, 2 mine rock, 3 worked rock, 4 silver-bearing rock
     If(vMat.greaterThan(0.5).and(vMat.lessThan(1.5)), () => {
       alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness));
