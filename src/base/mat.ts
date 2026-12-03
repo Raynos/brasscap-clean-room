@@ -82,6 +82,17 @@ export function litNode(opts: any = {}): THREE.Material {
     const toward = max(dot(V.negate(), air.sunDir), 0);
     glow = glow.add(air.sunCol.mul(toward.mul(toward).mul(0.5).add(0.06)).mul(0.6).add(air.skyCol.mul(0.25)).mul(rim).mul(u.uRim).mul(skyVis));
   }
+  if (opts.wrap) {
+    // Flesh, cloth and leaves are not stone: light gets round them. The sun reaches a little past the
+    // terminator, and the side turned from it is filled by the sky and the bright ground, so a face
+    // under a hat brim is in shade, not in a hole.
+    const base = min(alb, vec3(1));
+    const ndl = dot(normalWorld, air.sunDir);
+    const round = clamp(ndl.add(u.uWrap).div(u.uWrap.add(1)), 0, 1).sub(max(ndl, 0));
+    const open = max(skyVis, 0.15);
+    const fill = air.skyCol.mul(0.55).add(air.groundCol.mul(0.6)).mul(u.uWrap).mul(2.6);
+    glow = glow.add(base.mul(air.sunCol.mul(round).mul(0.35).mul(smoothstep(0.5, 0.9, skyVis)).add(fill.mul(open))));
+  }
   if (opts.hand) {
     // held at the eye: lit as the head is lit, never by its own tiny shadow, with a soft key over the shoulder
     m.receivedShadowNode = () => handSun;
