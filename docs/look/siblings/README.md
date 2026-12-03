@@ -682,4 +682,93 @@ catching light, not chalk.
 
 # What was ported
 
-Nothing yet: this section is filled in as each port lands.
+![What was ported](ported.jpg)
+
+Four things, in two commits. None of them adds a draw: all of it is
+modelled into the cell meshes or into kinds that were there already.
+
+**Mother Lode crystals, after Mossgate** (fdade87,
+`src/world/places/mines-south.ts`). `shard` no longer shades one pale
+silver. A new table `LODE` and `lode(t)` run each column from blue-black
+at the root (`0.03, 0.04, 0.12`) through steel blue to a colour over 1
+at the point (`0.95, 1.55, 2.3`), so the tip glows blue to ice and the
+red stays dark. Each column leans a little to violet or to ice, and its
+faces carry gloss, so they take the lamps as metal. The bright bar down
+one edge is kept only on the hot columns, short and high up. The hanging
+points, the sprays and the Heart's roots use the same table. No
+triangles added (most of the bars are gone). Collision is untouched.
+
+**Cobble bars and driftwood, after Driftwood** (a9607be,
+`src/world/scatter.ts`). Along the river, in bars a dozen strides long
+with bare sand between, worn cobbles lie from 0.5 m under the water to
+1.5 m up the bank, thickest at the waterline, dark where they are wet.
+Above them, on the strand line, logs lie along the bank in jams of one
+to four, now and then a whole snag on its side. Zone-wide: 1,956
+cobbles in 19,716 triangles, 16 pieces of driftwood in 822.
+
+**Talus banked up the wall, after Signal Dunes** (a9607be). The fallen
+rock used to stop where the ground turned steep. Now blocks lie on the
+lowest metres of the face itself (up to `min(4, 1.2 + height * 0.04)`
+m), thick at the foot and thinning as the square of the height,
+heaviest under the chutes, each sunk deeper the higher it sits. It
+counts steep flanks (slope over 0.8) as walls, which the older talus
+does not, so buttes have rubble at their feet at last. Zone-wide: 626
+blocks in 7,508 triangles. A first pass reached 7.5 m up and read as
+plates glued to the face; this one keeps to where a rock could rest.
+
+**Longhorns, after Nalati** (a9607be, `longhorn` in
+`src/world/props/nature.ts`). The stampede's box steer in three still
+poses (grazing, standing, lying), six hides, most with a pale belt or
+blaze. Three stand in the Lazy K's pen, which had a trough, a feed
+rack, a salt lick and dung but no cattle; the rest were tried in three
+bunches (by the butte, in front of the barn, on the range by the gate)
+and stand wherever the sowing found open ground off the roads, which in
+the yard itself is little. Twelve head, 3,840 triangles, each with a
+post to bump into. From the Lazy K lens one shows by the well. They do not move: see "For the lead" 5.
+
+Everything in a9607be is sown after the last number the older layers
+draw, so not one bush or stone that was there before has moved.
+`?natoff=sib` leaves the new layers out; `?natlog` now also prints the
+tally to the console.
+
+## Budget after
+
+`tools/budget.sh -l sib-after lazy-k main-street camp hollow`:
+
+| View | Lens | Draws | Triangles | Change |
+|---|---|---:|---:|---:|
+| phone | lazy-k | 352 (+0) | 1,675,526 | +2.2% |
+| phone | main-street | 391 (-1) | 2,510,695 | +2.4% |
+| phone | camp | 403 (+0) | 1,681,640 | +2.2% |
+| phone | hollow | 254 (+1) | 732,620 | +3.8% |
+| desktop | lazy-k | 373 (+0) | 2,024,308 | +2.5% |
+| desktop | main-street | 439 (+0) | 2,578,501 | +2.5% |
+| desktop | camp | 407 (+0) | 1,543,641 | +2.5% |
+| desktop | hollow | 241 (+0) | 610,293 | +0.1% |
+
+Every lens is inside the allowance of 8% and 10 draws. The rise is not
+all this lane's: other lanes landed timber, props and effects between
+the two runs. This lane's whole addition to the zone is about 32,000
+triangles, so it cannot be more than 2% of any lens.
+
+## What is still weak, and what went wrong
+
+- The cobble bars are honest but thin. The bank is wide and gentle, and
+  the stones are a line at the water, not yet a bar you would notice
+  from the trestle. They want the pale shore band of "For the lead" 4
+  under them, and could take three times the count.
+- The banked talus only shows from close. From across the canyon the
+  wall still meets the sand in a clean line; that wants the ledge and
+  apron in the density function ("For the lead" 2).
+- The cattle are statues. From forty metres they read as a herd, from
+  five they do not.
+- The Mother Lode's crystals now stand against a wall that is as busy as
+  they are ("For the lead" 8).
+- Roof glints for the Hollow (Mossgate's glowworms, as small bright
+  facets in the cell mesh) were not done: `mines-north.ts` was under
+  another lane's hands the whole time.
+- Commit fdade87 carries more than its message says. Another lane was
+  part way through changing `m.box` to `tbox` in `mines-south.ts` in the
+  same checkout, and committing the file took their unfinished edit with
+  it. It compiles and the tests pass, but the timber change in that file
+  is theirs and is recorded under this lane's message.
