@@ -41,6 +41,8 @@ Raise only the rendering quality:
 
 Art style: premium low-poly. Forms stay faceted and planar, with visible flat facets on rock and simple strong silhouettes, but done richly: bevelled edges that catch the light, many more small facets and secondary shapes, a subtle gradient and grain inside each facet. No painted brush texture and no smooth organic sculpting. Stay stylised; do not make it photorealistic.
 
+Save the generated image itself as mockup.png. Do not composite, mask or paste any part of golden.png into it, not even to restore the HUD or text: an imperfect HUD in the painting is fine.
+
 After saving, reply with one line stating the file path and its size in pixels. If you have no image generation tool available, say so plainly and do not draw the image with code.
 """
 
@@ -77,6 +79,15 @@ def paint(frame: str, scratch: pathlib.Path, force: bool) -> str:
         )
     if not mock.exists():
         return f'FAILED {frame} (see {d / "codex.log"})'
+    # codex sometimes "restores the HUD" by pasting the original frame back over its own painting, and
+    # hands back the screenshot it was given; a target that close to its source is not a target
+    diff = subprocess.run(['magick', 'compare', '-metric', 'RMSE', str(d / 'golden.png'), str(mock), 'null:'], capture_output=True, text=True).stderr
+    try:
+        same = float(diff.strip().split('(')[-1].rstrip(')')) < 0.03
+    except ValueError:
+        same = False
+    if same:
+        return f'FAILED {frame}: the result is the source frame unchanged (see {d / "codex.log"})'
     size = subprocess.run(['magick', 'identify', '-format', '%wx%h', str(src)], capture_output=True, text=True).stdout
     w, h = (int(v) for v in size.split('x'))
     # portrait stills are stored at 402x874: keep the target at twice that so it can be read
