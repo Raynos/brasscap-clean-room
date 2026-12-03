@@ -9,8 +9,8 @@ the loop's state.
 | Step | State |
 |---|---|
 | 1 Baseline | Stills at `549e32a` in `docs/media/`; numbers below |
-| 2 Declare | Waiting on the style pick (pilot board) |
-| 3 References | Codex targets, four pilots so far |
+| 2 Declare | Done: the ten lines below |
+| 3 References | Codex targets in `docs/look/target/`, style A |
 | 4 Cameras | The 19 golden lenses in `tools/media/shots.js` |
 | 5 Stage 0 | Spike on Main Street in progress |
 | 6 Blind critic | Not started |
@@ -24,7 +24,8 @@ and 184 draws.
 
 ## Jake's picks, 2026-12-02
 
-- **Style:** picked from the pilot board, `docs/look/pilot/` (pending).
+- **Style:** A, faceted but rich, picked from the pilot board
+  (`docs/look/pilot/`).
 - **Renderer:** spike one view on three's `WebGPURenderer`, measure,
   then decide before porting the rest.
 - **Assets:** made in code first. A codex-painted image may ship only
@@ -42,6 +43,34 @@ and 184 draws.
 - **Codex mockups** are the targets. This overrides the manual's rule
   that references are never generated images. A target is direction;
   where it paints what a phone cannot draw, the budget wins.
+
+## The look in ten lines
+
+1. **Place:** a railroad town on a red mesa over a deep canyon, with
+   silver mines in the rock, at the end of a sunset that never ends.
+2. **Feeling:** the greatest Western never filmed: heat going out of
+   the day, long shadows, lamps coming on, a long drop under every rim.
+3. **Style:** painted light on faceted form. Flat planes and strong
+   low-poly shapes stay; bevels, small secondary shapes and grain
+   inside each facet carry the detail. Nothing is sculpted smooth and
+   nothing is painted with a brush.
+4. **People:** chiselled planes: a real jaw, brow, nose and hands, in
+   layered clothes, never a box with a painted face.
+5. **Key:** one. The sun sits 14.4 degrees up in the west-south-west;
+   shadows run about four times the height of what casts them. The
+   dust storm is the only weather.
+6. **Hue:** red-orange rock in gold light, with violet shade. Shade is
+   never grey and never black.
+7. **Accent:** lamp yellow and brass. The brightest warm points in a
+   frame are lamps, windows and the sun; raw silver is the one cold
+   accent, underground only.
+8. **Hero frames:** Main Street, the Lazy K, the canyon from the
+   trestle, a Tin Hand stockade, the sheriff's close-up, the Hollow by
+   lamplight, and a fight at phone size.
+9. **Dials:** realism 4, density 7, life 7.
+10. **Budget beats target:** a target paints what a phone cannot draw;
+    where they disagree, the phone's 60 fps wins and the form is
+    simplified, never the light.
 
 ## What the baseline fails, by the six reads
 
@@ -75,11 +104,13 @@ Painted by codex from the golden frames with one shared brief
 (`docs/look/pilot/prompt-a.txt`, `prompt-b.txt`): same camera, layout,
 sun and palette; only the rendering rises.
 
-| Frame | Now | Style A | Style B |
-|---|---|---|---|
-| Main Street | `main-street-now.jpg` | `main-street-a.jpg` | `main-street-b.jpg` |
-| The Lazy K | `lazy-k-now.jpg` | `lazy-k-a.jpg` | `lazy-k-b.jpg` |
-| Stockade | `camp-now.jpg` | `camp-a.jpg` | `camp-b.jpg` |
-| Sheriff talk | `talk-now.jpg` | `talk-a.jpg` | `talk-b.jpg` |
+| Frame | Files in `docs/look/pilot/` |
+|---|---|
+| Main Street | `main-street-now.jpg`, `-a.jpg`, `-b.jpg` |
+| The Lazy K | `lazy-k-now.jpg`, `-a.jpg`, `-b.jpg` |
+| Stockade | `camp-now.jpg`, `-a.jpg`, `-b.jpg` |
+| Sheriff talk | `talk-now.jpg`, `-a.jpg`, `-b.jpg` |
 
-All in `docs/look/pilot/`.
+Style A is the pick. Its targets for every golden lens and the phone
+frames a player lives in are in `docs/look/target/`, painted by
+`tools/look/target.py` (one image takes about four minutes).
