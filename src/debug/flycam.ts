@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { Gfx } from '../render/gfx';
-import { createSky } from '../render/sky';
+import { newGfx } from '../base/gfx';
 import { Terrain, createFarGround } from '../world/terrain';
 import { APRON, ZONE } from '../world/layout';
 import { B, buildHumanoid } from '../chars/humanoid';
@@ -17,12 +16,11 @@ import { forwardSeat } from '../chars/gait';
 
 async function boot() {
   const canvas = document.getElementById('game') as HTMLCanvasElement;
-  const gfx = new Gfx(canvas);
+  const gfx = newGfx();
   const terrain = new Terrain();
   await terrain.load();
   gfx.scene.add(terrain.group);
   gfx.scene.add(createFarGround(-APRON, ZONE + APRON));
-  gfx.scene.add(createSky());
 
   // --- debug fly camera (replaced by the player rig once the game is in)
   const q = new URLSearchParams(location.search);

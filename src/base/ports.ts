@@ -186,7 +186,7 @@ const river: Port = (m, u) => {
   })();
 };
 
-/** Nothing: the old sky dome (the base paints the sky as the scene's background). */
+/** Nothing: what a shader with no port is drawn as. */
 const nothing: Port = (m) => {
   m.outputNode = vec4(0, 0, 0, 0);
   m.colorWrite = false;
@@ -208,7 +208,6 @@ const PORTS: [string, Port][] = [
 
 /** Shaders the base replaces outright: found on a mesh, the mesh gets this material instead. */
 export const REPLACED: [string, () => THREE.Material | null][] = [
-  ['vec3(34.0, 20.0, 7.0)', () => null], // the sky dome: hidden
   ['long shadows of country we never see', () => farGroundNode()],
 ];
 

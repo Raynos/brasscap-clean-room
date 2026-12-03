@@ -3,8 +3,7 @@ import * as THREE from 'three';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { Physics } from '../physics/physics';
-import { Gfx } from '../render/gfx';
-import { createSky } from '../render/sky';
+import { newGfx, type BaseGfx } from '../base/gfx';
 import { lights } from '../render/lit';
 import { Hud } from '../ui/hud';
 import { LoadProgress } from './front-logic';
@@ -52,7 +51,7 @@ export interface System {
 }
 
 export class Game {
-  gfx!: Gfx;
+  gfx!: BaseGfx;
   physics!: Physics;
   terrain!: Terrain;
   world!: World;
@@ -121,7 +120,7 @@ export class Game {
     // (a synchronous stage only shows if the page gets a frame to paint before it)
     const paint = () => new Promise<void>((r) => requestAnimationFrame(() => setTimeout(r, 0)));
     show();
-    g.gfx = new Gfx(canvas);
+    g.gfx = newGfx();
     const [physics] = await Promise.all([Physics.create()]);
     g.physics = physics;
     load.done('physics');
@@ -136,7 +135,6 @@ export class Game {
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
     g.gfx.scene.add(createFarGround(-APRON, ZONE + APRON));
-    g.gfx.scene.add(createSky());
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();
