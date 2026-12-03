@@ -843,7 +843,17 @@ export class Mobs implements System, MobHost {
       this.edgeEl.className = 'hurt-dir';
       for (let i = 0; i < 3; i++) {
         const e = document.createElement('i');
-        e.style.filter = 'hue-rotate(28deg) brightness(1.35)';
+        // the hurt arc's shape, but bigger, further out and amber with a dark rim: a hurt is red
+        // and soft, a warning has to read on sunlit red rock
+        Object.assign(e.style, {
+          left: '-66px',
+          top: '-190px',
+          width: '132px',
+          height: '34px',
+          transformOrigin: '66px 190px',
+          background: 'radial-gradient(60% 100% at 50% 100%, rgba(255, 236, 120, 1), rgba(255, 170, 20, 0.95) 45%, transparent 72%)',
+          filter: 'drop-shadow(0 0 2px rgba(25, 10, 0, 1)) drop-shadow(0 0 1px rgba(25, 10, 0, 1))',
+        });
         this.edgeEl.append(e);
         this.edge.push(e);
       }
