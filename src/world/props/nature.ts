@@ -539,8 +539,15 @@ export function saguaro(m: MeshBuilder, rng: Rng, h: number, arms = -1): void {
     [shade(D, 0.7), D, C, mixCol(C, L, 0.5), L],
     { star: 0.76, dark: 0.66, dome: 0.3, gloss: 0.05 },
   );
-  const n = arms >= 0 ? arms : h < 3.4 ? 0 : h < 4.8 ? rng.int(1, 2) : h < 6.4 ? rng.int(1, 3) : rng.int(2, 4);
+  const drawn = arms >= 0 ? arms : h < 3.4 ? 0 : h < 4.8 ? rng.int(0, 2) : h < 6.4 ? rng.int(1, 3) : rng.int(2, 4);
   let ang = rng.range(0, Math.PI * 2);
+  // Past a young spear's height a saguaro always carries an arm (a tall bare column read as a dark
+  // post). The arm it was not dealt is drawn from a stream of its own: every plant in the world is
+  // scattered off the one stream, and a single extra draw here moved them all.
+  const forced = arms < 0 && drawn === 0 && h >= 3.4;
+  const n = forced ? 1 : drawn;
+  const shared = rng;
+  if (forced) rng = new Rng(Math.floor(h * 7919) + 13);
   for (let i = 0; i < n; i++) {
     ang += rng.range(1.5, 2.9);
     const c = Math.cos(ang);
@@ -566,6 +573,7 @@ export function saguaro(m: MeshBuilder, rng: Rng, h: number, arms = -1): void {
       { star: 0.74, dark: 0.66, dome: 0.3, gloss: 0.05 },
     );
   }
+  rng = shared;
   if (rng.chance(0.35)) {
     // a few pale buds at the crown
     for (let k = 0; k < 3; k++) {

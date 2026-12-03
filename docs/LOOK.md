@@ -242,6 +242,48 @@ the phone drew no rock at all for five commits (c0c2c8c to dc09c27).
 The phone goldens were not shot after the change. Rule kept from it:
 after any change in `src/base`, shoot one golden on the phone too.
 
+### After the critic's round 3 (mean 5.7 of 10)
+
+The third blind round is in `docs/look/critic/r3/`: up from 4.64,
+with 16 things it called broken and two frames under 5 (the pump
+house 4, the mission from Boot Hill 4.5). What was done about them:
+
+| Named | Cause found | Change |
+|---|---|---|
+| Glassy pale sheets | Rock had a mirror | Next to none |
+| Black triangles | Block tilt past the lamp | Tilt capped |
+| Rain streaks | Ripples carried up walls | Level ground only |
+| Mirrored heading | Sign seen from behind | Plank behind it |
+| Red rock, mission | Shaft walls took mesa colour | Walls stay dark |
+| Ruled far plain | Noise map's texels showing | Rolling waves |
+| Straight rim line | Lens too far from the edge | Lens moved |
+| Blurred floor lip | Lens grazed the ground | Lens raised |
+| Blotchy cliffs | Tone by soft noise | Upright columns |
+| Magenta shade | Violet fill in canyons | Warm stone fill |
+| Blank signboard | The back of a notice | Three planks |
+| No camp lanterns | None on the palisade | Hung every few logs |
+| Card ground | One tone wall to wall | Dark drifts |
+| Orange mines | Warm shade, warm floor | Violet shade |
+| Chalk-blue silver | One blue to the tip | Pales to ice |
+| Bare tall saguaro | Arms by chance | Always one |
+
+Upright columns: a cliff face is cut into columns about eleven metres
+across, each in lengths of its own (16 to 42 m), every joint bent by
+noise. One number for each block turns its normal and, by the same
+turn, its colour: gold where it faces the sun, deeper red where it
+turns away, with a hair of a dark joint. Tone and light then agree,
+which soft noise never did.
+
+Left from round 3, on purpose: the pale ledge sheet and crate on the
+Lazy K cliff (a real ledge), the shard at the Mother Lode's roof
+(rooted above the frame), one sand facet on the west portal's wall.
+
+Three rows the play recording added on the phone (a small copy of
+the world on screen, no mesas on the title, a purple street) were the
+no-rock fault above, recorded inside its 21 minutes; a fresh phone
+run is clean. A blow's flash is now an amber rim, so the pale coat
+keeps its shape.
+
 ## The manual's 92 techniques, on this room
 
 State on 2026-12-02. Done: built and checked. Part: some of it is in.
