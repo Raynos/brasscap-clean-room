@@ -3,7 +3,7 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, clamp, dot, float, max, min, mix, normalWorld, normalize, positionWorld, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, clamp, dot, float, max, min, mix, normalWorld, normalize, positionWorld, pow, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
@@ -81,7 +81,14 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const skyEff = skyVis.add(open.mul(0.74).mul(float(1).sub(skyVis)));
     // (mostly as the lavender of the sky it sees past that rock: lit by the rock's own orange at full
     // strength, a canyon in shade glowed the same red as the mesa in the sun above it)
-    a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), vec3(0.85, 0.66, 0.42), 0.85).mul(open).mul(float(1).sub(skyVis)).mul(3.0));
+    // (and it comes in sideways, off the walls, so a wall takes it whole and level ground a part of
+    // it: at full strength on the ground of a half-open place it was many times the low sun's own
+    // light there, and no post, cart or rider at Perdition or the stockade threw a shadow)
+    const sideways = mix(float(0.3), float(1), float(1).sub(abs(n.y)))
+      // (and from the sunlit rock, which a wall turned to the sun has its back to: that wall looks
+      // at the shaded side of everything, and given the whole fill a sunlit cliff went pale yellow)
+      .mul(mix(float(1), float(0.4), smoothstep(-0.2, 0.5, dot(n, air.sunDir))));
+    a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), vec3(0.85, 0.66, 0.42), 0.85).mul(open).mul(pow(float(1).sub(skyVis), 1.5)).mul(10.6).mul(sideways));
     // underground there is no sky at all: what fills the dark there is lamp light gone round many
     // corners, a dim warm dusk that keeps the rock readable between the lamps
     // (violet, not warm: a lamp's pool then stands warm against the shade, where one warm tone
@@ -237,7 +244,9 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       // far cliff hides the sun, a part of its light still comes, from the same quarter, and what
       // stands close by still shadows it. Half the country lies in cliff shadow at this hour; without
       // the glow nothing there had a lit side, and no post, fence or rider threw a shadow.
-      const glow = vec4(1.05, 1.05, 2.15, 0);
+      // (twice the sun's own strength, and less blue than it was: a wall in shade was a third darker
+      // and more magenta than its painting)
+      const glow = vec4(2.1, 2.1, 3.4, 0);
       lit.addAssign(float(1).sub(lit).mul(local).mul(glow));
       // no sun underground, whatever the maps think
       return lit.mul(smoothstep(0, 0.03, skyVis)).mul(cloudShade(positionWorld));

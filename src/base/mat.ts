@@ -185,7 +185,7 @@ export function terrainNode(): THREE.Material {
     // short of blue, 203,81,47 where they have 158,80,67; a wax red, the critic said)
     // (the pale beds keep their cream: taken dustier with the red they went lilac-white, a cloth
     // hung on the cliff)
-    rock.mulAssign(vec3(0.86, 0.74, 0.78));
+    rock.mulAssign(vec3(0.86, 0.65, 0.78));
     const pale = dot(rock, vec3(0.3, 0.5, 0.2));
     const paleK = smoothstep(0.3, 0.62, pale);
     rock.mulAssign(mix(vec3(0.5, 0.86, 1.36), vec3(0.76, 0.74, 0.72), paleK));

@@ -218,9 +218,17 @@ export class BaseGfx {
       // grade: purple shadows, gold highlights, a little extra punch
       const l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col.assign(mix(vec3(l), col, dial('sat', 1.1)));
-      col.addAssign(vec3(0.022, 0, 0.05).mul(float(1).sub(smoothstep(0, 0.35, l))));
+      col.addAssign(vec3(0.01, 0, 0.0225).mul(float(1).sub(smoothstep(0, 0.35, l))));
       col.mulAssign(mix(vec3(1), vec3(1.05, 1, 0.92), smoothstep(0.4, 1, l)));
-      col.assign(mix(col, col.mul(col).mul(col.mul(-2).add(3)), dial('contrast', 0.5)));
+      // Contrast. In the dark tones it goes by brightness, with the hue kept: bent channel by
+      // channel, a dark red lost what green it had and kept its blue, every wall in shade went
+      // magenta and a third darker than its painting, and the roof of a cave was crushed to one
+      // plum. In the light tones it stays by channel, which is what makes sunlit rock a deep red.
+      const byChannel = col.mul(col).mul(col.mul(-2).add(3));
+      const lc = dot(col, vec3(0.2126, 0.7152, 0.0722));
+      const byLight = col.mul(lc.mul(lc.mul(-2).add(3)));
+      const dark = float(1).sub(smoothstep(0.16, 0.42, lc));
+      col.assign(mix(col, mix(byChannel, byLight, dark), dial('contrast', 0.5)));
       // hurt and death
       const l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col.assign(mix(col, vec3(l2).mul(vec3(1, 0.9, 0.86)), u.desat));
@@ -251,6 +259,11 @@ export class BaseGfx {
   }
 
   /** Call when the canvas' CSS size or the render scale changes. */
+  /** How much sky a point sees (the baked probe): 0 underground, 1 in the open. For looking into a place's light. */
+  skyAt(x: number, y: number, z: number): number {
+    return skyAtPoint(_sun.set(x, y, z));
+  }
+
   resize(): void {
     const canvas = this.renderer.domElement;
     const cw = canvas.clientWidth || innerWidth;
