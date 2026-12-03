@@ -4,7 +4,9 @@
 import * as THREE from 'three';
 import { noise2 } from '../core/noise';
 import { input } from '../input';
-import { QUERY_LENS, QUERY_SOLID, type Physics } from '../physics/physics';
+import { QUERY_SOLID, type Physics } from '../physics/physics';
+import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, segDist, tightness } from './camera-logic';
+import type { PlantLens } from './lens';
 import type { Player } from './player';
 
 const _pivot = new THREE.Vector3();
@@ -15,6 +17,12 @@ const _fp = new THREE.Vector3();
 const _back = new THREE.Vector3();
 const _look = new THREE.Vector3();
 const _arm = new THREE.Vector3();
+const _try = new THREE.Vector3();
+const _sdir = new THREE.Vector3();
+const _body = new THREE.Vector3();
+const _head = new THREE.Vector3();
+const _hips = new THREE.Vector3();
+const _q0 = new THREE.Quaternion();
 const _UP = new THREE.Vector3(0, 1, 0);
 
 /** The lens's sphere: wider than the near plane's corners, so a wall it touches is never cut open. */
@@ -23,12 +31,10 @@ const ARM_R = 0.24;
 const ARM_SKIN = 0.03;
 /** The arm starts in the middle of the drifter's capsule (player.ts: RADIUS + HALF), which is always clear. */
 const ARM_FROM = 0.86;
-/** A straight arm shorter than this tries craning up over the hat. */
-const CRANE_AT = 1.6;
-/** The shortest arm a crown of leaves (a lens-only collider) may pull the eye in to, in metres. */
-const LENS_MIN = 1.3;
 /** Crane angles tried, radians up from the straight arm. */
 const CRANES = [0.45, 0.8, 1.15];
+/** The drifter's body as the lens keeps off it: a capsule round hips to head, this thick. */
+const BODY_R = 0.3;
 
 /** The arm's direction: straight back from the look (`dir`), raised `a` radians toward the sky on the same heading. */
 export function craneArm(out: THREE.Vector3, dir: THREE.Vector3, a: number): THREE.Vector3 {
@@ -127,8 +133,23 @@ export class CameraRig {
   dip = 0;
   private dipV = 0;
   /** Scripted override: while set, the rig looks from `from` at `at`. */
-  /** A scripted shot. It ends on a cut, unless it asks to be eased out of (`out`, a rate like `blend`). */
-  cine: { from: THREE.Vector3; at: THREE.Vector3; fov: number; blend: number; out?: number } | null = null;
+  /**
+   * A scripted shot. It ends on a cut, unless it asks to be eased out of (`out`, a rate like `blend`).
+   * `cut`: it opens on a cut too (a talk: eased in from the boom, the lens swept through his head).
+   */
+  cine: { from: THREE.Vector3; at: THREE.Vector3; fov: number; blend: number; out?: number; cut?: boolean } | null = null;
+  /** Plants the arm stops short of and that fade round the lens (lens.ts); set once the world is built. */
+  plants: PlantLens | null = null;
+  /** The drifter's opacity this frame: 1 whole, 0 hidden (camera-logic.ts `heroAlpha`). */
+  heroAlpha = 1;
+  /** Seconds since the drifter fell (0 alive). */
+  private deathT = 0;
+  private deathEl = DEATH.els[0]!;
+  private heroHidden = false;
+  private heroMats: THREE.Material[] | null = null;
+  private heroSeeThrough = false;
+  private readonly cranes = CRANES.map((a) => ({ a, free: 0 }));
+  private readonly sides = ARM.sides.flatMap((a) => [-1, 1].map((turn) => ({ a, turn: turn as -1 | 1, free: 0 })));
   private cineLast: CameraRig['cine'] = null;
   private cineW = 0;
   private time = 0;
@@ -220,30 +241,22 @@ export class CameraRig {
     _tp.copy(_pivot).addScaledVector(_right, Math.max(0, Math.min(shoulder, side - ARM_SKIN)));
     const lift = this.physics.sphereCast(_tp, _UP, ARM_R, 0.22, QUERY_SOLID, true);
     _tp.y += Math.max(0, Math.min(0.22, lift - ARM_SKIN));
-    // the arm back. Shut in by a wall, it cranes up over the hat rather than into it.
+    // the arm back, stopped by walls and by plants alike (camera-logic.ts `armPlan`): shut in, it
+    // cranes up over the hat and looks down, and with no room up either it turns along the wall
     _back.copy(_dir).multiplyScalar(-1);
-    const straight = this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID, true);
+    const straight = this.reach(_tp, _back, want);
     let craneWant = 0;
-    if (straight < CRANE_AT) {
-      let best = Math.min(straight, want);
-      for (const a of CRANES) {
-        craneArm(_back, _dir, a);
-        const f = Math.min(want, this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID, true));
-        // a steeper arm must buy real room to be worth the climb
-        if (f > best + 0.35) {
-          best = f;
-          craneWant = a;
-        }
-      }
+    if (straight < Math.min(want, ARM.craneAt) && this.fp < 0.5) {
+      for (const c of this.cranes) c.free = this.reach(_tp, craneArm(_try, _dir, c.a), want);
+      for (const sd of this.sides) sd.free = this.sideReach(yaw - sd.turn * sd.a, pitch, want);
+      const plan = armPlan({ want, straight, cranes: this.cranes, sides: this.sides });
+      craneWant = plan.crane;
+      if (plan.turn && !this.cine && player.mode !== 'dead') this.yaw -= plan.turn * ARM.turnRate * dt;
     }
-    this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? 6 : 2.5)));
+    this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? 12 : 2.5)));
     if (this.crane < 0.002) this.crane = 0;
     craneArm(_back, _dir, this.crane);
-    let free = Math.max(0, this.physics.sphereCast(_tp, _back, ARM_R, want, QUERY_SOLID, true) - ARM_SKIN);
-    // leaves (a juniper's crown) hold the eye off too, but never nearer than LENS_MIN: with a
-    // crown at his back the eye waits in its outer sprays, not in his head nor behind the whole tree
-    const leaf = this.physics.sphereCast(_tp, _back, ARM_R, free + ARM_SKIN, QUERY_LENS, true) - ARM_SKIN;
-    if (leaf < free) free = Math.max(leaf, Math.min(LENS_MIN, free));
+    const free = Math.max(0, this.reach(_tp, _back, want) - ARM_SKIN);
     const target = Math.min(want, free);
     // pull in quickly, ease back out slowly; never past what the sweep found clear
     if (target < this.curBoom) this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 18));
@@ -273,12 +286,43 @@ export class CameraRig {
     }
     const y2 = yaw + sy;
     // a craned arm looks down a little, to keep the drifter in the picture below it
-    const p2 = pitch + sp - this.crane * 0.4 * (1 - e);
+    let p2 = pitch + sp - this.crane * 0.4 * (1 - e);
+    // and a craned or short arm looks down on him as far as it takes to keep him whole above the hotbar
+    // (not after a body faded out of the picture: looking down on where he is hidden shows only the ground)
+    const tight = tightness(this.crane, this.curBoom) * (1 - e) * this.heroAlpha;
+    if (tight > 0) {
+      const elev = Math.atan2(player.pos.y + 1.0 * h - cam.position.y, Math.hypot(player.pos.x - cam.position.x, player.pos.z - cam.position.z));
+      p2 = THREE.MathUtils.lerp(p2, keepPitch(p2, elev, THREE.MathUtils.degToRad(this.baseFov()) / 2), tight);
+    }
     const c2 = Math.cos(p2);
     _look.set(cam.position.x + Math.sin(y2) * c2, cam.position.y + Math.sin(p2), cam.position.z + Math.cos(y2) * c2);
     cam.up.set(0, 1, 0);
     cam.lookAt(_look);
     if (sr !== 0) cam.rotateZ(sr);
+
+    // ---- fallen: the body held in the middle of the picture from up and back (camera-logic.ts `DEATH`)
+    player.human.rig.bones[0]!.getWorldPosition(_hips);
+    if (player.mode === 'dead') this.deathT += dt;
+    else this.deathT = 0;
+    if (this.deathT > 0) {
+      const len = portrait ? DEATH.lenPortrait : DEATH.len;
+      // (swept from a hand above the body: from on the ground the ball starts in the sand)
+      _body.copy(_hips);
+      _body.y += 0.45;
+      const arm = (el: number) => _sdir.set(-Math.sin(this.yaw) * Math.cos(el), Math.sin(el), -Math.cos(this.yaw) * Math.cos(el));
+      let room = this.reach(_body, arm(this.deathEl), len);
+      if (this.deathT <= dt || room < len * 0.5) {
+        this.deathEl = deathEl(DEATH.els.map((el) => this.reach(_body, arm(el), len)), len);
+        room = this.reach(_body, arm(this.deathEl), len);
+      }
+      const w = deathWeight(this.deathT);
+      _tp.copy(cam.position);
+      _q0.copy(cam.quaternion);
+      cam.position.copy(_body).addScaledVector(arm(this.deathEl), Math.max(0.5, room - ARM_SKIN));
+      cam.lookAt(_hips);
+      cam.position.lerpVectors(_tp, cam.position, w);
+      cam.quaternion.slerpQuaternions(_q0, cam.quaternion.clone(), w);
+    }
 
     // ---- lens
     let fov = this.baseFov() * THREE.MathUtils.lerp(1, 1.04, e);
@@ -291,6 +335,10 @@ export class CameraRig {
     // ---- scripted shots (boss intros, the train's first pass)
     const live = this.cine;
     if (live) this.cineLast = live;
+    // a shot that opens on a cut is all there from its first frame
+    if (live?.cut && this.cineCut !== live) this.cineW = 1;
+    this.cineCut = live?.cut ? live : null;
+    if (!live && this.cineLast?.cut) this.cineW = 0;
     // a shot that asked to be eased out of is still the shot while its weight runs down
     const c = live ?? (this.cineLast?.out && this.cineW > 0.004 ? this.cineLast : null);
     this.cineW += ((live ? 1 : 0) - this.cineW) * (1 - Math.exp(-dt * (live ? live.blend : (c?.out ?? 3))));
@@ -306,6 +354,14 @@ export class CameraRig {
       fov = THREE.MathUtils.lerp(fov, c.fov, w);
     }
 
+    // ---- the drifter, by how near the lens is to him; and the plants round the lens
+    player.human.sockets.head.getWorldPosition(_head);
+    const shot = !!c && this.cineW > 0.5;
+    const dist = segDist(cam.position.x, cam.position.y, cam.position.z, _hips.x, _hips.y, _hips.z, _head.x, _head.y, _head.z) - BODY_R;
+    this.heroAlpha = e > 0.5 ? 0 : heroAlpha(dist, shot);
+    this.showHero(player);
+    this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
+
     const near = e > 0.5 ? 0.04 : 0.12;
     if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== near) {
       cam.fov = fov;
@@ -314,4 +370,54 @@ export class CameraRig {
     }
   }
   private sprintFov = 0;
+  private cineCut: CameraRig['cine'] = null;
+
+  /** How far the lens's ball goes from `o` along `d` before it meets anything solid or a plant. */
+  private reach(o: THREE.Vector3, d: THREE.Vector3, len: number): number {
+    const f = this.physics.sphereCast(o, d, ARM_R, len, QUERY_SOLID, true);
+    return this.plants ? Math.min(f, this.plants.sweep(o, d, f, ARM_R)) : f;
+  }
+
+  /** Room on the arm with the view turned to heading `yaw` (the first crane up): is there room that side? */
+  private sideReach(yaw: number, pitch: number, want: number): number {
+    const cp = Math.cos(pitch);
+    _sdir.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
+    return this.reach(_tp, craneArm(_try, _sdir, CRANES[0]!), want);
+  }
+
+  /**
+   * Show the drifter as `heroAlpha` says: whole, see-through, or out of the
+   * picture (he still casts his shadow). See-through is only while he fades:
+   * his materials are opaque the rest of the time.
+   */
+  private showHero(player: Player): void {
+    const a = this.heroAlpha;
+    const hide = a < 0.02;
+    const root = player.human.root;
+    if (hide !== this.heroHidden) {
+      this.heroHidden = hide;
+      root.traverse((o) => {
+        if (hide) o.layers.disable(0);
+        else o.layers.enable(0);
+      });
+    }
+    if (!this.heroMats) {
+      const mats = new Set<THREE.Material>();
+      root.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if (m && !Array.isArray(m) && (m as THREE.ShaderMaterial).uniforms?.uOpacity && (m as { isNodeMaterial?: boolean }).isNodeMaterial) mats.add(m);
+      });
+      this.heroMats = [...mats];
+    }
+    const see = !hide && a < 0.98;
+    if (see !== this.heroSeeThrough) {
+      this.heroSeeThrough = see;
+      for (const m of this.heroMats) {
+        m.transparent = see;
+        (m as unknown as { opacityNode: unknown }).opacityNode = see ? (m as THREE.ShaderMaterial).uniforms.uOpacity : null;
+        m.needsUpdate = true;
+      }
+    }
+    if (see) for (const m of this.heroMats) (m as THREE.ShaderMaterial).uniforms.uOpacity!.value = a;
+  }
 }

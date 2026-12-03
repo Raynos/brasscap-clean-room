@@ -431,7 +431,7 @@ export class Rpg implements System {
     }
     if (!picked && fallback) this.talkFrom.copy(fallback);
     if (picked || fallback) {
-      g.cam.cine = { from: this.talkFrom, at: this.talkAt, fov: portrait ? 54 : 34, blend: 5 };
+      g.cam.cine = { from: this.talkFrom, at: this.talkAt, fov: portrait ? 54 : 34, blend: 5, cut: true };
       // under the rock a face is a shadow under a hat brim: a lamp from the eye's side picks it out
       if (!this.talkKey && g.terrain.heightAt(a.pos.x, a.pos.z) - a.pos.y > 10) {
         this.talkTo_.lerpVectors(this.talkFrom, this.talkAt, 0.45);

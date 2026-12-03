@@ -21,6 +21,7 @@ import { RIVER_Y, ZONE } from './layout';
 import { POIS } from './pois';
 import { findKitGround, layKit } from './props/kit-sheet';
 import { balancedRock, barrelCactus, bedColour, cairn, cholla, log, longhorn, pricklyPear, rock, saguaro, snag, steerSkull, stump, type RockOpts } from './props/nature';
+import { notePlant } from './lens-logic';
 import { roadEdge } from './roads';
 
 export interface KeepOut {
@@ -426,6 +427,12 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   };
 
   // ---- static things, modelled afresh each time into the cell's mesh
+  /** Model a plant into its cell and note what it drew for the camera's arm (lens-logic.ts); draws nothing random. */
+  const plant = (m: MeshBuilder, fn: () => void): void => {
+    const from = m.count;
+    fn();
+    notePlant(m.pos, from);
+  };
   const build = (x: number, z: number, y: number, fn: (m: MeshBuilder) => void, tiltToSlope = 0, yaw = R(0, 6.3)): void => {
     const k = at(x, z);
     d.place(
@@ -504,7 +511,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       if (F.SL[at(x, z)]! > 0.4 || !openBig(x, z, 1.1, 3)) continue;
       const y = g.heightAt(x, z);
       const h = R(6.6, 7.6);
-      build(x, z, y, (m) => saguaro(m, rng, h, 3));
+      build(x, z, y, (m) => plant(m, () => saguaro(m, rng, h, 3)));
       d.post(x, y, z, 0.45, 3);
       claim(x, z, 0.9);
       skirt(x, z, 0.4, 3, 3);
@@ -513,7 +520,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       if (openBig(cx, cz, 0.6, 3)) {
         const ch = R(1.8, 2.6);
         const cy = g.heightAt(cx, cz);
-        build(cx, cz, cy, (m) => saguaro(m, rng, ch, 0));
+        build(cx, cz, cy, (m) => plant(m, () => saguaro(m, rng, ch, 0)));
         d.post(cx, cy, cz, 0.3, ch);
         claim(cx, cz, 0.6);
       }
@@ -582,9 +589,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     const yaw = R(0, 6.3);
     d.put(name, x, y, z, yaw, s, [v * R(0.94, 1.06), v, v * R(0.92, 1.05)], s * R(0.88, 1.15), R(-0.05, 0.05));
     d.post(x, y, z, trunkR * s, trunkH * s);
-    // a crown that reaches down to the camera's height keeps the eye out of it (the drifter walks through)
-    if (name.startsWith('juniper')) d.lens(name, x, y, z, yaw, s, 0.12, 0.85);
-    else if (name.startsWith('mesquite')) d.lens(name, x, y, z, yaw, s, 0.45, 0.95);
+    // (the camera's arm keeps out of its crown by what it draws, as of every plant: game/lens.ts)
     claim(x, z, trunkR * s + 0.5);
     // the litter under a tree: grass in its lee, a stone or two
     skirt(x, z, 0.4, rng.int(2, 5), 1);
@@ -703,7 +708,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         const h = R(2.4, 4.4) * (rng.chance(0.08) ? 1.4 : 1);
         const what = rng.next();
         if (what < 0.62) {
-          build(x, z, yy - sl * 0.2, (m) => snag(m, rng, h));
+          build(x, z, yy - sl * 0.2, (m) => plant(m, () => snag(m, rng, h)));
           d.post(x, yy, z, h * 0.07, h * 0.8);
           claim(x, z, 0.6);
           skirt(x, z, 0.3, 2, 2);
@@ -724,7 +729,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         if (sl > 0.4 || !openBig(x, z, 1.1, 3.5)) continue;
         const yy = g.heightAt(x, z);
         const h = rng.chance(0.07) ? R(7, 8.6) : R(0, 1) < 0.3 ? R(1.6, 3.2) : R(3.6, 6.4);
-        build(x, z, yy, (m) => saguaro(m, rng, h));
+        build(x, z, yy, (m) => plant(m, () => saguaro(m, rng, h)));
         d.post(x, yy, z, 0.3 + h * 0.02, Math.min(h, 3));
         claim(x, z, 0.8);
         // a young one or two in the lee of an old one
@@ -735,7 +740,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
           if (openBig(cx, cz, 0.6, 3.5)) {
             const ch = R(1.2, 2.6);
             const cy = g.heightAt(cx, cz);
-            build(cx, cz, cy, (m) => saguaro(m, rng, ch, 0));
+            build(cx, cz, cy, (m) => plant(m, () => saguaro(m, rng, ch, 0)));
             d.post(cx, cy, cz, 0.3, ch);
             claim(cx, cz, 0.6);
             count('saguaro');
@@ -753,9 +758,9 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
           const cz = z + (i ? R(-2.4, 2.4) : 0);
           if (i && (!open(cx, cz, 2, 1.2) || taken(cx, cz, 0.6))) continue;
           const cy = g.heightAt(cx, cz) - F.SL[at(cx, cz)]! * 0.15;
-          if (pick < pear) build(cx, cz, cy, (m) => pricklyPear(m, rng, R(0.85, 1.5)));
-          else if (pick < pear + barrel) build(cx, cz, cy, (m) => barrelCactus(m, rng, R(0.45, 0.95)));
-          else build(cx, cz, cy, (m) => cholla(m, rng, R(0.9, 1.7)));
+          if (pick < pear) build(cx, cz, cy, (m) => plant(m, () => pricklyPear(m, rng, R(0.85, 1.5))));
+          else if (pick < pear + barrel) build(cx, cz, cy, (m) => plant(m, () => barrelCactus(m, rng, R(0.45, 0.95))));
+          else build(cx, cz, cy, (m) => plant(m, () => cholla(m, rng, R(0.9, 1.7))));
           claim(cx, cz, 0.55);
           if (rng.chance(0.6)) skirt(cx, cz, 0.4, 1, 1);
           count(pick < pear ? 'pear' : pick < pear + barrel ? 'barrel' : 'cholla');

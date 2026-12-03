@@ -14,6 +14,7 @@ import { Terrain, createFarGround } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
+import { PlantLens } from './lens';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
 import { kitIds, progress, wellGeared } from './data/kit';
@@ -164,6 +165,7 @@ export class Game {
 
     g.player = new Player(physics, g.gfx.scene);
     g.cam = new CameraRig(g.gfx.camera, physics);
+    g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
     const q = new URLSearchParams(location.search);
     g.state = new PlayerState(q.has('new') ? newGame() : loadOrNew(defaultStorage()));
     const at = q.get('at');
