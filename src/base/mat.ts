@@ -8,10 +8,10 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
   normalize, positionGeometry, positionLocal, positionViewDirection, positionWorld, pow, select, sin, smoothstep, step, texture, uniform,
-  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract,
+  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, Discard,
 } from 'three/tsl';
 import { hand } from '../render/lit';
-import { RIVER_Y } from '../world/layout';
+import { APRON, RIVER_Y, ZONE } from '../world/layout';
 import { strataTexture } from '../world/terrain';
 import { N, air, dial, fall, fogAmount, srgb } from './air';
 import { cloudTexture, detailTexture } from './detail';
@@ -130,6 +130,11 @@ export function terrainNode(): THREE.Material {
   m.colorNode = Fn(() => {
     const wp = positionWorld;
     const n = normalWorldGeometry; // the true facet, not the tilted block normal below
+    // The baked rock ends 110 m past the zone, and where a canyon runs out through that edge the
+    // mesher shuts its mouth with a wall, unlit: a black tower in the gap behind the camp. A canyon's
+    // mouth shows the country beyond, so that wall is not drawn.
+    const rim = max(abs(wp.x.sub(ZONE / 2)), abs(wp.z.sub(ZONE / 2)));
+    Discard(rim.greaterThan(ZONE / 2 + APRON - 0.6).and(abs(n.y).lessThan(0.5)));
     const nLow = N(wp.xz.div(310)).r;
     const nMid = N(wp.xz.div(46)).g;
     const cliffUv = vec2(wp.x.add(wp.z), wp.y);

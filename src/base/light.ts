@@ -3,7 +3,7 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, clamp, dot, float, max, mix, normalWorld, normalize, positionWorld, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, clamp, dot, float, max, min, mix, normalWorld, normalize, positionWorld, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
@@ -21,7 +21,12 @@ const probe = texture3D(blank);
 const probeO = uniform(new THREE.Vector3());
 const probeInv = uniform(new THREE.Vector3(1, 1, 1));
 /** 0 underground, 1 under open sky, at the fragment being shaded. */
-export const skyVis = probe.sample(positionWorld.sub(probeO).mul(probeInv)).r;
+// (The probes cover the zone. Rock that stands past its edge read the edge cell, and where that
+// cell lay inside a cliff the rock beyond it was unlit: a black tower in the gap behind the camp.
+// Out there it is open country.)
+const probeAt = positionWorld.sub(probeO).mul(probeInv);
+const probeIn = smoothstep(-0.02, 0.0, min(min(probeAt.x, float(1).sub(probeAt.x)), min(probeAt.z, float(1).sub(probeAt.z))));
+export const skyVis = mix(float(1), probe.sample(probeAt).r, probeIn);
 
 /** How much sky a point sees, read from the probe on the CPU: 0 underground, 1 in the open. */
 export function skyAtPoint(p: THREE.Vector3): number {
@@ -65,15 +70,18 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // the sky that fills a shadow is the lavender one overhead, not a blue one: shade on red earth
     // is red-brown in every target, and under a blue fill it went purple and a third too dark
     const a = mix(air.groundCol, vec3(0.5, 0.36, 0.6), up.mul(up).mul(up.mul(-2).add(3))).toVar();
-    // light bounced off the sunlit walls reaches faces turned from the sun
+    // Light bounced off sunlit walls and ground reaches a wall in shade, but only a little: given a
+    // third of the ground's glow, a face turned from the sun was as orange as one turned to it, and
+    // no mesa had a lit side and a shaded side.
     const back = max(dot(n.xz, normalize(air.sunDir.xz)).negate(), 0);
-    a.addAssign(air.groundCol.mul(back).mul(0.35));
-    // and every wall catches the glow of the bright ground in front of it
-    a.addAssign(air.groundCol.mul(float(1).sub(abs(n.y))).mul(0.42));
+    a.addAssign(air.groundCol.mul(back).mul(0.05));
+    a.addAssign(air.groundCol.mul(float(1).sub(abs(n.y))).mul(0.06));
     // anywhere that sees a sliver of sky also sees sunlit rock (mines get none of this)
     const open = smoothstep(0, 0.1, skyVis);
     const skyEff = skyVis.add(open.mul(0.74).mul(float(1).sub(skyVis)));
-    a.addAssign(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)).mul(open).mul(float(1).sub(skyVis)).mul(5.5));
+    // (mostly as the lavender of the sky it sees past that rock: lit by the rock's own orange at full
+    // strength, a canyon in shade glowed the same red as the mesa in the sun above it)
+    a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), vec3(0.5, 0.36, 0.6), 0.85).mul(open).mul(float(1).sub(skyVis)).mul(2.5));
     // underground there is no sky at all: what fills the dark there is lamp light gone round many
     // corners, a dim warm dusk that keeps the rock readable between the lamps
     const cave = vec3(0.1, 0.068, 0.06).mul(float(1).sub(open));
