@@ -19,18 +19,18 @@ const S = 0; // facing south (+z)
 const N = Math.PI;
 
 // Sun-bleached wood, bone and the odd faded paint.
-const BONE: Col = 0xb9ad98;
+const BONE: Col = 0xa6957a;
 const ASH: Col = 0x8d8576;
 const SILVER: Col = 0xa29c8e;
 const WEATHER: Col = 0x756c60;
 const DARK: Col = 0x3d332b;
 const TIMBER: Col = 0x5c4a3a;
-const FADED = { red: 0x94604f, green: 0x71806c, blue: 0x6b7c8c, ochre: 0xa88e5a, white: 0xcbc2ae };
+const FADED = { red: 0x94604f, green: 0x71806c, blue: 0x6b7c8c, ochre: 0xa88e5a, white: 0xb3a488 };
 const IRON: Col = 0x33302e;
 const RUST: Col = 0x744a31;
 const ROPE: Col = 0xb09a6c;
 const SAND: Col = 0xe29562;
-const STONE: Col = 0xa08e7a;
+const STONE: Col = 0x988268;
 const SHINGLE: Col = 0x62564c;
 const GLASS: Col = 0x26303a;
 /** The corpse-light that burns in Perdition's windows. */

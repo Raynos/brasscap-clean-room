@@ -37,7 +37,7 @@ const JUNIPER = 0x4c5c36;
 const LEAF = 0x78844a;
 const LEAF_GOLD = 0xa88f4c;
 const MESQUITE = 0x74804f;
-const WILLOW = 0x8a9860;
+const WILLOW = 0x6c8a48;
 const BONE = 0xd9cdb4;
 const DUST = 0xc98f62;
 
@@ -1104,7 +1104,7 @@ function mesquite(m: MeshBuilder, rng: Rng): void {
 function willow(m: MeshBuilder, rng: Rng): void {
   const n = 5;
   const a0 = rng.range(0, 6.3);
-  const G = mixCol(WILLOW, 0x93935e, rng.next() * 0.6);
+  const G = mixCol(WILLOW, 0x8c9a4c, rng.next() * 0.6);
   const D = shade(G, 0.55);
   const L = mixCol(shade(G, 1.2), 0xd2d08a, 0.3);
   for (let i = 0; i < n; i++) {

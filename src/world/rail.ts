@@ -137,7 +137,7 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
   const SUB = 2;
   const pieces = Math.ceil(L / PIECE);
   const railSide: Col = 0x4b3a33;
-  const railTop: Col = 0xa9a6a8;
+  const railTop: Col = 0xd6d8e2;
   for (let pi = 0; pi < pieces; pi++) {
     const s0 = pi * PIECE;
     const f0 = frame(s0);
@@ -157,8 +157,8 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
           { p: local(f, c + 0.06, -RAIL_H), col: railSide, gloss: 0.15 },
         ]);
         top.push([
-          { p: local(f, c - 0.034, 0.004), col: railTop, gloss: 0.85 },
-          { p: local(f, c + 0.034, 0.004), col: railTop, gloss: 0.85 },
+          { p: local(f, c + 0.045, 0.004), col: railTop, gloss: 0.85 },
+          { p: local(f, c - 0.045, 0.004), col: railTop, gloss: 0.85 },
         ]);
       }
       m.grid(body, false, false);
@@ -179,8 +179,8 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
       }
       const f = frame(s);
       const v = 0.86 + 0.28 * hash1(Math.floor(s / SUB) * 1.37);
-      const stone: Col = k === 'tunnel' ? shade(0x5a4f49, v) : shade(0x8a7a6c, v);
-      const edge: Col = k === 'tunnel' ? shade(0x4a403b, v) : shade(0x9a8068, v);
+      const stone: Col = k === 'tunnel' ? shade(0x5a4f49, v) : shade(0x67615f, v);
+      const edge: Col = k === 'tunnel' ? shade(0x4a403b, v) : shade(0x776b63, v);
       const top = -RAIL_H - 0.05;
       bal.push([
         { p: local(f, -4.3, -BALLAST - 0.35), col: edge, gloss: 0 },

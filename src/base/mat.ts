@@ -228,7 +228,10 @@ export function terrainNode(): THREE.Material {
       alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), flatness));
     })
       .ElseIf(vMat.greaterThan(1.5).and(vMat.lessThan(2.5)), () => {
-        alb.assign(mix(rock.mul(vec3(0.42, 0.4, 0.42)), srgb(92, 74, 62).mul(nGrain.mul(0.3).add(0.8)), flatness));
+        // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
+        // on Mission Butte lay as charcoal slabs across the courtyard)
+        const under = float(1).sub(smoothstep(0.3, 0.7, skyVis));
+        alb.assign(mix(alb, mix(rock.mul(vec3(0.42, 0.4, 0.42)), srgb(92, 74, 62).mul(nGrain.mul(0.3).add(0.8)), flatness), under));
       })
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
         const mrock = mix(rock, vec3(dot(rock, vec3(0.3, 0.5, 0.2))), 0.5).mul(vec3(0.6, 0.54, 0.52));
