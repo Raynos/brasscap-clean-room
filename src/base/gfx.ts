@@ -26,7 +26,7 @@ import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
 import { boundMovers, footprints } from '../render/movers';
 import { terrainBase } from '../world/terrain';
-import { air, dial, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './air';
+import { air, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './air';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
 import { litNode, surface } from './mat';
@@ -213,14 +213,14 @@ export class BaseGfx {
     });
     const graded = Fn(([grain]: any) => {
       const lin = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
-      if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(shafts()).mul(dial('god', 0.7)));
-      const col = lin.mul(u.exposure.mul(dial('exposure', 0.58))).toVar();
+      if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(shafts()).mul(0.7));
+      const col = lin.mul(u.exposure.mul(0.58)).toVar();
       // tone map with hue kept: map the peak channel, scale the others
       const peak = max(col.r, max(col.g, col.b));
       col.assign(mix(filmic(col), col.mul(filmic(peak).div(max(peak, 1e-4))), 0.55));
       // grade: purple shadows, gold highlights, a little extra punch
       const l = dot(col, vec3(0.2126, 0.7152, 0.0722));
-      col.assign(mix(vec3(l), col, dial('sat', 1.1)));
+      col.assign(mix(vec3(l), col, 1.1));
       col.addAssign(vec3(0.01, 0, 0.0225).mul(float(1).sub(smoothstep(0, 0.35, l))));
       col.mulAssign(mix(vec3(1), vec3(1.05, 1, 0.92), smoothstep(0.4, 1, l)));
       // Contrast. In the dark tones it goes by brightness, with the hue kept: bent channel by
@@ -231,12 +231,12 @@ export class BaseGfx {
       const lc = dot(col, vec3(0.2126, 0.7152, 0.0722));
       const byLight = col.mul(lc.mul(lc.mul(-2).add(3)));
       const dark = float(1).sub(smoothstep(0.16, 0.42, lc));
-      col.assign(mix(col, mix(byChannel, byLight, dark), dial('contrast', 0.5)));
+      col.assign(mix(col, mix(byChannel, byLight, dark), 0.5));
       // The top of the range is used: the brightest tenth of the picture (the sun's edge on a cloud,
       // a lit window, a rim of rock) is carried on up to white. The curve above tops out near 0.9,
       // and with nothing brighter than that no frame had a brightest point.
       const hi = max(dot(col, vec3(0.2126, 0.7152, 0.0722)).sub(0.66), 0);
-      col.mulAssign(hi.mul(dial('peak', 1)).add(1));
+      col.mulAssign(hi.add(1));
       // hurt and death
       const l2 = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col.assign(mix(col, vec3(l2).mul(vec3(1, 0.9, 0.86)), u.desat));
@@ -464,12 +464,12 @@ export class BaseGfx {
     // The middle of the picture is brought toward a key, unless that would burn its bright end out.
     const open =
       this.seen > 0
-        ? THREE.MathUtils.clamp(Math.min(dial('key', 0.16) / (this.seen * fx.exposure), dial('keytop', 0.24) / (this.seenTop * fx.exposure)), 0.65, 1.7)
-        : 1 + dial('eye', 0.6);
+        ? THREE.MathUtils.clamp(Math.min(0.16 / (this.seen * fx.exposure), 0.24 / (this.seenTop * fx.exposure)), 0.65, 1.7)
+        : 1.6;
     // Under the sky the eye stops down a little for a picture that is nearly all sunlit sand (a
     // mesa top, a rim): it came out a third brighter than its painting, the path lost in the
     // ground. Never in a dust storm, which is meant to be a bright veil.
-    const day = this.seen > 0 ? 1 - (1 - THREE.MathUtils.clamp(dial('daykey', 0.42) / (this.seen * fx.exposure), 0.66, 1)) * (1 - Math.min(1, air.dust.value * 2)) : 1;
+    const day = this.seen > 0 ? 1 - (1 - THREE.MathUtils.clamp(0.42 / (this.seen * fx.exposure), 0.66, 1)) * (1 - Math.min(1, air.dust.value * 2)) : 1;
     this.eye += ((1 + dark * (open - 1)) * (1 + (1 - dark) * (day - 1)) - this.eye) * Math.min(1, dt * 1.5);
     u.exposure.value = fx.exposure * this.eye;
     u.bloom.value = fx.bloom;

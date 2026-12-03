@@ -8,7 +8,7 @@ import { SUN_DIR } from '../render/atmosphere';
 import { lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
 import { APRON, ZONE } from '../world/layout';
-import { air, dial, cloudShade } from './air';
+import { air, cloudShade } from './air';
 import { bakePools, poolLight, poolTier } from './pools';
 
 // ------------------------------------------------------------ sky visibility
@@ -99,20 +99,20 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // share it had, or the sunlit buttes go yellow)
     const deep = float(1).sub(smoothstep(0.25, 0.5, skyVis));
     const fill = ground ? mix(vec3(0.85, 0.66, 0.42), vec3(0.8, 0.8, 0.42), deep) : vec3(0.85, 0.66, 0.42);
-    const fillK = ground ? pow(float(1).sub(skyVis), 3).mul(dial('wallfill', 30)) : pow(float(1).sub(skyVis), 1.5).mul(dial('propfill', 5.2));
+    const fillK = ground ? pow(float(1).sub(skyVis), 3).mul(30) : pow(float(1).sub(skyVis), 1.5).mul(5.2);
     // The fill has a direction: it comes off the sunlit rock across the way and the lit ground below
     // it. Even from all sides, every block of a shaded cliff took the same of it however it was
     // turned, and the cliff over Perdition and the Needle in the west wall's shadow were one smooth
     // skin with lines drawn on. Only the block's turn from the face it is part of counts, so a
     // wall's tone as a whole is what it was.
     const from = normalize(vec3(air.sunDir.x.negate(), -0.4, air.sunDir.z.negate()));
-    const relief = ground ? clamp(dot(n.sub(normalWorldGeometry), from).mul(dial('relief', 1)).add(1.07), 0.66, 1.5) : float(1);
+    const relief = ground ? clamp(dot(n.sub(normalWorldGeometry), from).add(1.07), 0.66, 1.5) : float(1);
     a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), fill, 0.85).mul(open).mul(fillK).mul(sideways).mul(relief));
     // In a dust storm the air itself is lit: the low sun is scattered through the dust, so a rock in
     // a cliff's shade still has a glowing side, toward the sun, and a duller one. Without it the
     // Needle in a storm was one flat mauve, where its painting burns orange in the veil.
     const toSun = dot(n, air.sunDir).mul(0.5).add(0.5);
-    a.addAssign(vec3(1.0, 0.5, 0.24).mul(air.dust).mul(toSun.mul(toSun).mul(0.65).add(0.35)).mul(dial('storm', 2)));
+    a.addAssign(vec3(1.0, 0.5, 0.24).mul(air.dust).mul(toSun.mul(toSun).mul(0.65).add(0.35)).mul(2));
     // underground there is no sky at all: what fills the dark there is lamp light gone round many
     // corners, a dim warm dusk that keeps the rock readable between the lamps
     // (violet, not warm: a lamp's pool then stands warm against the shade, where one warm tone
@@ -122,9 +122,9 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // so each block of the wall has a lighter face and a darker)
     const caveSide = dot(n, vec3(0.62, -0.45, 0.64)).mul(0.5).add(0.5);
     const cave = mix(vec3(0.05, 0.03, 0.13), vec3(0.12, 0.095, 0.21), caveSide.mul(caveSide)).mul(float(1).sub(open));
-    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * dial('amb', 1.8)));
+    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8));
     // the fixed lamps, from their baked map (only on a tier that lights by pools: see pools.ts)
-    if (poolTier.on) builder.context.irradiance.addAssign(poolLight().mul(dial('pool', 1)));
+    if (poolTier.on) builder.context.irradiance.addAssign(poolLight());
   }
 }
 MesaAmbient.registerNode(MesaAmbientNode);
@@ -359,12 +359,12 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
 function sunColour(): THREE.Color {
   const c = new THREE.Color(5.4, 3.0, 1.25);
   const grey = c.r * 0.3 + c.g * 0.5 + c.b * 0.2;
-  return c.lerp(new THREE.Color(grey, grey, grey), dial('sunwhite', 0.35));
+  return c.lerp(new THREE.Color(grey, grey, grey), 0.35);
 }
 
 /** The sun and its shadow. */
 export function makeSun(defs: ShadowTier[]): { sun: THREE.DirectionalLight; shadows: SunShadowNode } {
-  const sun = new THREE.DirectionalLight(sunColour(), Math.PI * dial('sun', 1));
+  const sun = new THREE.DirectionalLight(sunColour(), Math.PI);
   sun.position.copy(SUN_DIR).multiplyScalar(600).add(new THREE.Vector3(ZONE / 2, ZONE / 2, ZONE / 2));
   sun.target.position.set(ZONE / 2, ZONE / 2, ZONE / 2);
   sun.castShadow = true;

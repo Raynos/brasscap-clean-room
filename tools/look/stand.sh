@@ -6,7 +6,7 @@
 #   tools/look/stand.sh [-p] name=x,y,z,yaw[,pitch][:query] ...
 #     -p     phone portrait, touch
 #     yaw    radians, 0 looks toward +z, turning right lowers it
-#     query  extra address terms, e.g. k=god:0
+#     query  extra address terms, e.g. storm
 # Shots go to .shots/stand-<name>.png. Server: LOOK_BASE (default port 5203).
 set -uo pipefail
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"

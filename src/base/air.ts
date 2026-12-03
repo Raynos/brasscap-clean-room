@@ -12,13 +12,6 @@ import { atmo } from '../render/atmosphere';
 import { noiseTexture } from '../render/noiseTex';
 import { cloudTexture } from './detail';
 
-/**
- * A look dial read from the URL while tuning (?k=exposure:0.8,fog:0.7), else
- * its default. A dial that has found its value is baked in and deleted.
- */
-const dials = new Map((new URLSearchParams(location.search).get('k') ?? '').split(',').filter(Boolean).map((p) => p.split(':') as [string, string]));
-export const dial = (name: string, d: number): number => (dials.has(name) ? Number(dials.get(name)) : d);
-
 export const air = {
   sunDir: uniform(atmo.uSunDir.value),
   sunCol: uniform(atmo.uSunCol.value),
@@ -81,8 +74,8 @@ export const skyCol = Fn(([d]: any) => {
   // pink-violet about as light as the rock, and a deep blue lid made every frame heavier than its target.
   const mid = mix(vec3(0.4, 0.26, 0.5), vec3(0.98, 0.38, 0.36), pow(az, 1.4));
   const zen = mix(vec3(0.15, 0.115, 0.34), vec3(0.27, 0.15, 0.36), az).mul(1.3);
-  const c = mix(hor, mid, smoothstep(0, dial('skymid', 0.12), h)).toVar();
-  c.assign(mix(c, zen, smoothstep(0.12, dial('skyzen', 0.7), h)));
+  const c = mix(hor, mid, smoothstep(0, 0.12, h)).toVar();
+  c.assign(mix(c, zen, smoothstep(0.12, 0.7, h)));
   const sd = max(dot(d, air.sunDir), 0);
   // the glow round the sun stays orange: any brighter and the tone curve bleaches a quarter of the sky to cream
   c.addAssign(vec3(1.4, 0.52, 0.14).mul(pow(sd, 7)).mul(0.12));
@@ -100,12 +93,12 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   const dist = length(v);
   const d = v.div(max(dist, 1e-4));
   const far = max(dist.sub(12), 0);
-  const od = air.fogDensity.mul(dial('fog', 0.45)).add(air.dust.mul(dial('dustfog', 0.007))).mul(far).toVar();
+  const od = air.fogDensity.mul(0.45).add(air.dust.mul(0.007)).mul(far).toVar();
   const H = 46;
   const dy = d.y.mul(dist);
   const t = select(abs(dy).greaterThan(0.01), dy.div(H), float(1));
   const k = select(abs(dy).greaterThan(0.01), float(1).sub(exp(t.negate())).div(t), float(1));
-  od.addAssign(air.fogDensity.mul(3.3 * dial('fog', 0.45)).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k));
+  od.addAssign(air.fogDensity.mul(1.485).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k));
   const f = float(1).sub(exp(od.negate()));
   const az = sunAz(d);
   const sd = max(dot(d, air.sunDir), 0);
@@ -174,7 +167,7 @@ export const cloudShade = Fn(([wp]: any) => {
   // (only as far as the screen can draw it: a few kilometres out a pixel of the plain covers the
   // whole map)
   const near = fall(1200, 4200, length(wp.sub(cameraPosition)));
-  return float(1).sub(mix(float(0.22), smoothstep(0.52, 0.68, den), near).mul(dial('cshade', 0.5)));
+  return float(1).sub(mix(float(0.22), smoothstep(0.52, 0.68, den), near).mul(0.5));
 });
 
 export const skyBackground = Fn(() => {
@@ -215,7 +208,7 @@ export const skyBackground = Fn(() => {
   // bars, and as round puffs with dark hearts it read as blots)
   const uv = deck(0.4, 0.8, 0.33, 1, 0);
   const den = field(uv);
-  const th = dial('cloud', 0.5) - 0.02;
+  const th = 0.48;
   const cover = smoothstep(th, th + 0.09, den);
   const body = smoothstep(th + 0.02, th + 0.22, den);
   // how much cloud lies between this point and the sun: two more looks at the field, nearer the
@@ -243,7 +236,7 @@ export const skyBackground = Fn(() => {
   const brg = atan(d.z, d.x).mul(1 / (2 * Math.PI));
   const C0 = (p: any) => texture(cloudTex, p, float(0));
   const lobeRnd = (x: any, o: number) => fract(sin(x.mul(12.9898).add(o)).mul(43758.5453));
-  const heapTh = dial('heap', 0.46);
+  const heapTh = 0.46;
   for (let k = 0; k < 3; k++) {
     const N = [120, 80, 48][k];
     const w = (2 * Math.PI) / N;

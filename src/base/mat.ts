@@ -13,7 +13,7 @@ import {
 import { hand } from '../render/lit';
 import { APRON, RIVER_Y, ZONE } from '../world/layout';
 import { strataTexture } from '../world/terrain';
-import { N, air, dial, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
+import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
 import { skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
@@ -189,7 +189,7 @@ export function litNode(opts: any = {}): THREE.Material {
   // lit from inside. Pale colours are drawn in: a white is under half of itself, a mid tone is left.
   // (Over 1 is a light source and keeps its glow, below.)
   const pale = dot(min(alb, vec3(1)), vec3(0.2126, 0.7152, 0.0722));
-  const drawn = float(1).div(max(pale.sub(0.3), 0).mul(2 * dial('white', 1)).add(1));
+  const drawn = float(1).div(max(pale.sub(0.3), 0).mul(2).add(1));
   const k = opts.rim ? 0.55 : 1.4;
   const made = opts.grain && surface.rich && !opts.transparent ? built(vc.a) : float(1);
   if (opts.grain && !opts.transparent) m.maskNode = lensMask();
@@ -232,7 +232,7 @@ export function litNode(opts: any = {}): THREE.Material {
     // a saguaro was black, 44,29,31 in full daylight. And less of it over all: at 2.6 a pale tuft
     // in a cast shadow stood half again brighter than the ground it grew from.)
     const fill0 = air.skyCol.mul(0.55).add(air.groundCol.mul(0.6));
-    const fill = mix(fill0, vec3(dot(fill0, vec3(0.2126, 0.7152, 0.0722))), 0.5).mul(u.uWrap).mul(dial('leaffill', 1.7));
+    const fill = mix(fill0, vec3(dot(fill0, vec3(0.2126, 0.7152, 0.0722))), 0.5).mul(u.uWrap).mul(1.7);
     const lift = mix(base, sqrt(base), 0.5);
     glow = glow.add(base.mul(air.sunCol.mul(round).mul(0.35).mul(smoothstep(0.5, 0.9, skyVis))).add(lift.mul(fill).mul(open)));
   }
@@ -323,7 +323,7 @@ export function terrainNode(): THREE.Material {
     // (and deeper still in the sun: at 0.74,0.66,0.6 less 0.44 a chasm wall of broad beds stood
     // cream, 206,108,67 where its painting has 157,66,60)
     rock.mulAssign(mix(vec3(0.5, 0.86, 1.36), vec3(0.74, 0.62, 0.54), paleK));
-    rock.mulAssign(float(1).sub(paleK.mul(dial('palebed', 0.54))));
+    rock.mulAssign(float(1).sub(paleK.mul(0.54)));
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.42)));
     rock.mulAssign(nFine.mul(0.28).add(0.86));
     // the face is built of blocks: tall jointed columns, and within them ledgy courses, each block its
@@ -374,7 +374,7 @@ export function terrainNode(): THREE.Material {
     sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, swathe).mul(0.45).mul(fall(2500, 8000, gd))));
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, nLow).mul(0.55)));
     // a deeper, redder earth than the old flat sand: under this sun the pale one bleached to cream
-    sand.mulAssign(vec3(0.97, 0.94, 0.97).mul(dial('sand', 0.8)));
+    sand.mulAssign(vec3(0.97, 0.94, 0.97).mul(0.8));
     sand.mulAssign(mix(float(0.5), nMid, fall(900, 3000, gd)).mul(0.16).add(mix(float(0.5), nGrain, fall(90, 360, gd)).mul(0.14)).add(0.86));
     // drifts of darker, redder earth, a few paces to a few dozen across: where the dust lies thin
     // and the hardpan shows (one even tone from wall to wall was a sheet of card)
@@ -604,7 +604,7 @@ export function farGroundNode(): THREE.Material {
     sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, roll(wp.xz.div(120).add(0.37))).mul(0.45).mul(fall(900, 2600, away))));
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, roll(wp.xz.div(310))).mul(0.55).mul(fall(2400, 7000, away))));
     // long shadows of country we never see
-    sand.mulAssign(vec3(0.97, 0.9, 0.905).mul(dial('sand', 0.8)));
+    sand.mulAssign(vec3(0.97, 0.9, 0.905).mul(0.8));
     // brush and juniper, by the clump: near ones a few metres apart, far ones the size of a grove,
     // each with its shadow (a plain with nothing growing on it was bare card to the horizon)
     for (const [cell, n0, n1, f0, f1] of [[11, 160, 320, 1300, 2600], [34, 900, 1800, 4500, 9000]] as const) {
