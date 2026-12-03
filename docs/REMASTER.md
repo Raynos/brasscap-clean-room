@@ -1,32 +1,34 @@
 # Remaster: Brasscap Mesa
 
-A graphics remaster takes this room to the maximum look and feel. The
-method is `docs/REMASTER-MANUAL.md`; the `remaster-room` skill is the
-way in. It starts when Jake says to remaster this room, not before.
-The audit and the research notes behind the manual are in `docs/` and
-`docs/reference/`.
+A graphics remaster takes this room to the maximum look and feel, by
+`docs/HOW-TO-GRAPHICS-BIBLE.md`: its ten laws first, then each area's
+section whole before building in it. A next round starts when Jake
+says so, not before. This room has had one remaster already (the night
+of 2026-12-02, `390b2ef` to `55cc218`); much of the bible's proven
+code comes from it. Start from where it left off, below.
 
 ## Keep
 
 The long sunset and its long shadows, the world's layout and the train.
-The sun never moves here, so the manual's time-of-day keys come down to
+The sun never moves here, so the time-of-day keys come down to
 one key and the dust storm.
 
 ## What reads as prototype
 
-Graphics scored 6.7 of 10 at `549e32a`. The audit's read: no texture,
-bare ground, toy trees. The weakest groups of the manual's §7 are
-**D** (surfaces), **E** (form, terrain, vegetation, distance) and
-**F** (characters).
+Graphics scored 6.7 of 10 at `549e32a` before the remaster; the blind
+re-review after it scored graphics 7.00 and the room 6.82. What it
+still names: rock that reads as a flagstone stencil, far mesas with
+painted edges, an empty far plain, a dust storm of one muddy value,
+plants that do not read as leaves, no contact shadow on the phone.
 
 ## Where the picture is made today
 
-- `src/render/`: `gfx.ts` (the renderer and the post chain: fog, god
-  rays, bloom, grade), `lit.ts` (hand-written lighting), `shadows.ts`,
-  `sky.ts`, `atmosphere.ts`.
-- 51 hand-written `ShaderMaterial` uses in 23 files, on three's
-  `WebGLRenderer`, three 0.187. Stage 0 (manual §4) replaces all of
-  them with one shared render base before any technique is built.
+- `src/base/`: the render base on `WebGPURenderer` (`gfx.ts`: tiers,
+  pipeline, post; `light.ts`: sun tiers, fill light, lamps; `mat.ts`:
+  the lit node material; `air.ts`: sky, fog, clouds; `ports.ts`: the
+  bridge for old shaders, ten of which remain).
+- `tools/bake`: the terrain bake (density, sky visibility, AO). Form
+  changes to rock belong there, not in `mat.ts`.
 
 ## Numbers to beat
 
@@ -50,7 +52,31 @@ bare ground, toy trees. The weakest groups of the manual's §7 are
 - A bake of the room's own code may ship.
 - One licensed font family is the only outside file.
 
-## First steps
+## First five from the bible
 
-Manual §6, steps 1 to 4: the baseline, the ten declared lines in
-`docs/LOOK.md`, the references, the cameras. Then stage 0.
+1. **Bible §5.13, ledges in the mesh**: push hard beds out of the
+   wall in the bake's density function (the dunes room's recipe); this
+   is law 1 and the re-review's first fault.
+2. **Bible §5.13, impostor far mesas**: render the zone's own buttes
+   into cards or keep low-poly meshes on a ring, in the same fog.
+3. **Bible §5.13, far scatter**: an `InstancedMesh` per species to
+   2 km, in clumps, for the empty plain.
+4. **Bible §3.7, the storm as depth bands**: near dark, far bright, a
+   sun lobe and a sky gap, instead of one colour (law 8).
+5. **Bible §2.4, contact on the phone**: a stronger disc or capsule
+   shadows, measured on the phone tier (law 10).
+
+## Traps that apply
+
+- Rock relief in `mat.ts` again (bible §4.2): it failed eight rounds.
+- Tuning shade colour to the paintings (law 3, bible §2.5).
+- The bridge as a home (bible §1.6): port the last ten old shaders.
+
+## One night, in order
+
+1. Read the bible's §11 and write the read receipt for §5 and §3.
+2. Ledges in the bake; re-bake; shoot the canyon and the Needle.
+3. Far mesas as geometry; far scatter; shoot the high rim.
+4. The storm as bands; shoot the storm frame.
+5. Phone contact; shoot the phone tier at every hero frame.
+6. A blind critic round; hand over per §11.1.
