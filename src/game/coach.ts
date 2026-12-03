@@ -5,7 +5,7 @@
 // coming back. Styles: extras/extras.css (.coach).
 
 import { bus } from '../core/events';
-import { input } from '../input';
+import { input, type Device } from '../input';
 import { getEnemy } from './data/enemies';
 import type { Game, System } from './game';
 
@@ -27,7 +27,7 @@ const near = (g: Game, r: number): boolean => {
   return false;
 };
 
-const LESSONS: Lesson[] = [
+export const LESSONS: Lesson[] = [
   {
     id: 'move',
     touch: 'Left thumb walks. Right thumb looks around.',
@@ -62,7 +62,7 @@ const LESSONS: Lesson[] = [
   {
     id: 'gun',
     touch: 'You have a gun. The pistol button draws it, and you aim down the barrel.',
-    keys: 'You have a gun. X draws it; hold the right button to aim.',
+    keys: 'You have a gun. X draws it; right-click to aim, and again to stop.',
     when: (g) => g.combat.stance === 'melee' && !!g.state.weapon('ranged') && !near(g, 14),
     done: (g) => g.combat.stance === 'gun',
     secs: 9,
@@ -75,6 +75,11 @@ const LESSONS: Lesson[] = [
     secs: 7,
   },
 ];
+
+/** A lesson's words for the device in hand: thumbs on a touch screen, keys and mouse otherwise. */
+export function lessonText(l: Pick<Lesson, 'touch' | 'keys'>, device: Device): string {
+  return device === 'touch' ? l.touch : l.keys;
+}
 
 export class Coach implements System {
   /** Seconds since this session started, and metres walked in it. */
@@ -115,10 +120,13 @@ export class Coach implements System {
 
   private show(l: Lesson | null): void {
     this.now = l;
+    this.shownFor = input.device;
     if (!this.el) return;
-    if (l) this.el.textContent = input.device === 'touch' ? l.touch : l.keys;
+    if (l) this.el.textContent = lessonText(l, this.shownFor);
     this.el.classList.toggle('on', !!l);
   }
+  /** The device the line on screen was worded for. */
+  private shownFor: Device = 'touch';
 
   update(dt: number): void {
     const g = this.g;
@@ -132,6 +140,8 @@ export class Coach implements System {
 
     const busy = !!g.cam.cine || g.rpg.panels.isOpen || g.state.dead || g.paused;
     if (this.now) {
+      // the hand moved to another device: say it in that device's words
+      if (input.device !== this.shownFor) this.show(this.now);
       this.left -= dt;
       if (busy || this.left <= 0 || this.now.done?.(g, this)) {
         this.show(null);

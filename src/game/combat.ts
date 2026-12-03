@@ -629,8 +629,8 @@ export class Combat implements System {
     if (this.clips[w.id] === undefined) this.clips[w.id] = mag;
     let clip = this.clips[w.id]!;
 
-    // ---- aim down sights: hold on mouse, toggle under a thumb
-    if (touch) {
+    // ---- aim down sights: a click or a tap toggles it (the camera rule); a pad's trigger is held
+    if (input.device !== 'pad') {
       if (input.pressed('aim')) {
         this.adsOn = !this.adsOn;
         if (this.adsOn) this.snapT = 0.2;

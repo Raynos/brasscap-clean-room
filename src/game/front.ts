@@ -2,6 +2,7 @@
 // stand-in card (the loading card's look) with Continue and New game, behind
 // one function the real title screen replaces. The game is saved before the
 // card shows and stays paused under it.
+import { input } from '../input';
 import type { Game } from './game';
 
 let card: HTMLElement | null = null;
@@ -40,7 +41,7 @@ export function quitToTitle(game: Game): void {
       // one tap to arm, a second to wipe: a stray tap must not lose a save
       if (b.dataset.armed !== '1') {
         b.dataset.armed = '1';
-        b.textContent = 'Tap again: the old save is lost';
+        b.textContent = `${input.device === 'touch' ? 'Tap' : 'Click'} again: the old save is lost`;
         b.classList.add('danger');
         return;
       }

@@ -20,6 +20,11 @@ import { activitiesAt, buildPins, type MapPin } from './mappins';
 import { buildMarks, MapRenderer, poiGlyph, ZONE_M, type MapMark, type MapView } from './minimap';
 import { buildRecords, playTime, trackRecords, type RecordSection, type RecordsView } from './records';
 
+/** The word for pressing on screen, in the device in hand's terms. */
+function tapWord(): string {
+  return input.device === 'touch' ? 'Tap' : 'Click';
+}
+
 export type PanelName = 'map' | 'bags' | 'quests' | 'character' | 'pause';
 type Mode = PanelName | 'shop';
 
@@ -551,6 +556,8 @@ export class Panels {
       this.pinsN = -1;
       this.mapDirty = true;
     }
+    // the controls page opens on the device in hand
+    if (name === 'pause') this.ctlDevice = input.device;
     this.show(was === null);
   }
 
@@ -1362,7 +1369,7 @@ export class Panels {
       detail,
       key: s ? `b${this.selBag}:${s.id}` : '',
       foot,
-      empty: this.emptyHtml('bags', 'Saddlebags', 'Tap an item to inspect it, use it or put it on.'),
+      empty: this.emptyHtml('bags', 'Saddlebags', `${tapWord()} an item to inspect it, use it or put it on.`),
     });
   }
 
@@ -1435,7 +1442,7 @@ export class Panels {
       detail,
       key: s ?? '',
       foot,
-      empty: this.emptyHtml('character', 'Equipment', 'Tap a slot to see what you carry there, or to put something else on.'),
+      empty: this.emptyHtml('character', 'Equipment', `${tapWord()} a slot to see what you carry there, or to put something else on.`),
     });
   }
 
@@ -2158,7 +2165,7 @@ export class Panels {
         ['Shift', 'Run'],
         ['Mouse', 'Look'],
         ['Left click', 'Swing / fire'],
-        ['Right click', 'Aim'],
+        ['Right click', 'Aim (again to stop)'],
         ['Space', 'Jump'],
         ['C', 'Dodge roll'],
         ['Q · E', 'Weapon skills'],
@@ -2281,7 +2288,7 @@ export class Panels {
     if (s.k === 'line') {
       body = `<p class="dl-text"><span class="a"></span><span class="b"></span></p>`;
       const last = t.i === t.steps.length - 1;
-      acts = `${trade}<span class="dl-more">${last ? 'Tap to finish' : 'Tap to continue'}<i></i></span>`;
+      acts = `${trade}<span class="dl-more">${tapWord()} ${last ? 'to finish' : 'to continue'}<i></i></span>`;
     } else if (s.k === 'offer') {
       body = `<div class="dl-card">${this.questCard(s.q, true)}</div>`;
       acts = `${trade}<span class="grow"></span><button type="button" class="pb ghost" data-act="later">Later</button><button type="button" class="pb pri" data-act="accept">Accept</button>`;
