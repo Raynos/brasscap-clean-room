@@ -25,6 +25,10 @@ export const SHOPS: ShopDef[] = [
       s('buffalo_creedmoor', 12),
       s('coach_train_guard', 14),
       s('oil_hawkeye', 6),
+      // the late tier (late-tier.ts): saved for over a few days of dailies
+      s('rev_nickel', 13),
+      s('sabre_presentation', 14),
+      s('lever_high_rim', 14),
       // dear: the last money a drifter makes has somewhere to go
       s('lever_centennial', 18),
       s('rev_cattle_baron', 19),
@@ -54,6 +58,8 @@ export const SHOPS: ShopDef[] = [
       s('hat_campaign', 9),
       s('beans', 9),
       s('dyn_railroad', 9),
+      // the late tier (late-tier.ts)
+      s('coat_drover', 12),
     ],
   },
   {
@@ -95,6 +101,8 @@ export const SHOPS: ShopDef[] = [
       s('saddlebag_pouch', 6),
       s('boots_tracker', 9),
       s('saddlebag_tooled', 14),
+      // the late tier (late-tier.ts)
+      s('saddlebag_cavalry', 10),
     ],
   },
   {

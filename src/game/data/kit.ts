@@ -273,7 +273,8 @@ export function bestKit(level: number, owned: Iterable<string>): Kit {
   };
 }
 
-function kitWorth(k: Kit): number {
+/** What a kit is worth in a fight: the geometric mean of blade and gun damage per second, times effective HP. */
+export function kitWorth(k: Kit): number {
   return worth(k.melee, k.guns[0], k.stats);
 }
 

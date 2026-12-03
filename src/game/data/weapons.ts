@@ -7,6 +7,7 @@
 // free. Dynamite throws spend `dynamite_stick` items from the saddlebags.
 
 import type { Rarity, WeaponClass, WeaponDef, WeaponSlot } from '../defs';
+import { latePrice } from './late-tier';
 import { DEAR, equipWorth, RARITY_DMG, RARITY_RANK } from './rarity';
 import { CLASS_SKILLS } from './skills';
 
@@ -236,6 +237,10 @@ export const WEAPONS: WeaponDef[] = [
     'Heavier in the point. Built to open a man from the saddle.'),
   w('sabre', 'sabre_tin_officer', "Tin Officer's Sword", 'rare', 13,
     "Crowe's lieutenants carried these, hilts wrapped in hammered tin. Spoils, now."),
+  // late tier (late-tier.ts): Fitch keeps one back for a drifter with daily money
+  w('sabre', 'sabre_presentation', 'Presentation Sabre', 'epic', 14,
+    'Given to a colonel by his town and sold by his widow. Gilt on the guard, and an edge nobody gilded.',
+    { price: latePrice('sabre_presentation') }),
   w('sabre', 'sabre_lightning', 'Lightning Brigade', 'legendary', 18,
     'Carried in the last charge of a war nobody here remembers. The blade has not forgotten.',
     { arc: 170, swingMults: [1, 1.15, 1.8] }),
@@ -286,6 +291,10 @@ export const WEAPONS: WeaponDef[] = [
   w('revolvers', 'rev_schofield', 'Schofield Top-Breaks', 'rare', 12,
     'Break, dump, reload. Cavalry guns, quick as gossip.',
     { reload: 1.4 }),
+  // late tier (late-tier.ts)
+  w('revolvers', 'rev_nickel', 'Nickel-Plated Pair', 'epic', 13,
+    'Bright as two new dimes, so the other man sees them coming and has time to think again. Most do.',
+    { reload: 1.4, price: latePrice('rev_nickel') }),
   w('revolvers', 'rev_engraved', 'Silver-Engraved Pair', 'epic', 16,
     'Scrollwork to the muzzle and a trigger like a held breath. Made for a governor; carried by better men.'),
   // sold dear in Brasscap: a late drifter's money has somewhere to go
@@ -304,6 +313,10 @@ export const WEAPONS: WeaponDef[] = [
     { spread: 1.6 }),
   w('lever', 'lever_tin_repeater', 'Tin Hand Repeater', 'rare', 11,
     'Crowe buys his rifles by the crate. This one came off a rider who does not need it now.'),
+  // late tier (late-tier.ts)
+  w('lever', 'lever_high_rim', 'High Rim Repeater', 'epic', 14,
+    'Octagon barrel, a tang sight and a case-hardened frame. Made to reach across the Rim and still land.',
+    { falloff: [55, 160], critChance: 0.14, reload: 1.5, price: latePrice('lever_high_rim') }),
   w('lever', 'lever_express', 'Express Repeater', 'epic', 15,
     'A long barrel and a heavy load. Kicks like the rifle it wants to be.',
     { falloff: [60, 170], recoil: 2.6 }),

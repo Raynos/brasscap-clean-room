@@ -5,6 +5,7 @@
 
 import type { GearDef, GearSlot, Rarity } from '../defs';
 import { armorK, playerBaseHp } from '../rules/leveling';
+import { latePrice } from './late-tier';
 import { DEAR, equipWorth, RARITY_STAT } from './rarity';
 
 const ARMOR_W: Record<GearSlot, number> = { hat: 0.11, coat: 0.22, boots: 0.12, charm: 0 };
@@ -105,6 +106,10 @@ export const GEAR: GearDef[] = [
   g('coat_brocade_vest', "Brocade Gambler's Vest", 'coat', 'coat_vest', 'rare', 12,
     'Silk brocade and a watch pocket that never held a watch. The hands inside it learn to hurry.',
     { armorW: 0.16, reloadSpeed: 0.1, crit: 0.02 }),
+  // late tier (late-tier.ts): what a drifter with daily money wears past the cuirass
+  g('coat_drover', "Drover's Greatcoat", 'coat', 'coat_duster', 'epic', 12,
+    'Heavy wool with a cape at the shoulders and leather at the seams. It has turned rain, hail and a Tin Hand knife.',
+    { armorW: 0.28, hpW: 0.05, price: latePrice('coat_drover') }),
   g('coat_oilskin', 'Consolidated Oilskin', 'coat', 'coat_miner', 'fine', 13,
     'Company issue for the wet galleries. Smells of lamp oil and other men.',
     { hpW: 0.05, maxStamina: 10 }),

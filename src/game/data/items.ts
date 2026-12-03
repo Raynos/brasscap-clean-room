@@ -2,6 +2,7 @@
 // skins and scrap to sell, quest items, collectibles and saddlebag upgrades.
 
 import type { ItemDef } from '../defs';
+import { latePrice } from './late-tier';
 
 type C = Omit<ItemDef, 'kind'>;
 const consumable = (d: C): ItemDef => ({ ...d, kind: 'consumable' });
@@ -229,8 +230,9 @@ export const ITEMS: ItemDef[] = [
     desc: 'Mexican leather, hand-tooled and deep. Six more slots. Use to fit.',
   }),
   consumable({
-    id: 'saddlebag_cavalry', name: 'Cavalry Saddlebags', rarity: 'epic', stack: 1, price: 0, value: 0, icon: 'saddlebag',
-    desc: 'Army issue, found where the army left it. Six more slots. Use to fit.',
+    // late tier (late-tier.ts): Reed sells a set to a drifter with daily money
+    id: 'saddlebag_cavalry', name: 'Cavalry Saddlebags', rarity: 'epic', stack: 1, price: latePrice('saddlebag_cavalry'), value: 0, icon: 'saddlebag',
+    desc: 'Army issue, double-buckled and deep, found where the army left them or bought off Reed. Eight more slots. Use to fit.',
   }),
 ];
 
@@ -239,7 +241,7 @@ export const BAG_UPGRADE_SLOTS: Readonly<Record<string, number>> = {
   saddlebag_strap: 4,
   saddlebag_pouch: 4,
   saddlebag_tooled: 6,
-  saddlebag_cavalry: 6,
+  saddlebag_cavalry: 8,
 };
 
 export const ITEM_BY_ID: ReadonlyMap<string, ItemDef> = new Map(ITEMS.map((x) => [x.id, x]));
