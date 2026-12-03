@@ -51,6 +51,35 @@ const blockOf = (along: any, y: any) => {
   return vec3(h(cell), h(cell.add(vec2(17.7, 5.1))), edge);
 };
 
+/**
+ * Scrub seen from far, painted on the ground: x how much of this point is bush, y how much is in a
+ * bush's long shadow (thrown away from the sun), z a number of the bush's own. One bush to a cell
+ * `cell` metres across, in some cells and not others, thick in some stretches of country.
+ */
+const farScrub = (wp: any, cell: number, k: any) => {
+  const sg = wp.xz.div(cell);
+  const sc = floor(sg);
+  const sf = fract(sg);
+  const h1 = fract(sin(dot(sc, vec2(127.1, 311.7))).mul(43758.5453));
+  const h2 = fract(sin(dot(sc, vec2(269.5, 183.3))).mul(43758.5453));
+  const at = sf.sub(vec2(h2, fract(h1.mul(7.31))).mul(0.3).add(0.35));
+  const thick = smoothstep(0.38, 0.62, N(wp.xz.div(cell * 14).add(0.53)).r);
+  const has = step(float(0.86).sub(thick.mul(0.5)), h1).mul(k);
+  const size = h2.mul(0.11).add(0.12);
+  // A bush stands up; paint on the ground lies down, and seen from a rim a round dot was a hair
+  // one pixel deep. So the dot is drawn out along the line of sight by as much as the ground is
+  // foreshortened, and on the screen it is round again.
+  const toEye = cameraPosition.sub(wp);
+  const sinE = clamp(abs(toEye.y).div(max(length(toEye), 1e-3)), 0.55, 1);
+  const view = normalize(toEye.xz.add(vec2(1e-4, 0)));
+  const bush = float(1).sub(smoothstep(size.mul(0.7), size, length(vec2(dot(at, vec2(view.y.negate(), view.x)), dot(at, view).mul(sinE))))).mul(has);
+  const sun = normalize(air.sunDir.xz);
+  const away = dot(at, sun).negate();
+  const across = dot(at, vec2(sun.y.negate(), sun.x));
+  const shade = fall(size.mul(0.6), size.mul(0.95), abs(across)).mul(smoothstep(0, 0.04, away)).mul(fall(size.mul(2.2), size.mul(4), away)).mul(has);
+  return vec3(bush, shade, h2);
+};
+
 /** Set by the frame's tier before any material is made: false on the phone, where a facet stays one flat colour. */
 export const surface = { rich: true, targets: false };
 
@@ -276,6 +305,13 @@ export function terrainNode(): THREE.Material {
     sand.mulAssign(mix(vec3(1), vec3(0.72, 0.62, 0.58), drift));
     // clods: patches a couple of metres across, each its own tone
     sand.mulAssign(mix(float(0.5), D(wp.xz.div(38)).g, fall(700, 2400, gd)).mul(0.12).add(0.94));
+    // Scrub seen from far: past where the real bushes are drawn, the flats still carry them, as a
+    // grey-green dot and the long shadow it throws away from the sun, thick in some stretches and
+    // none in others. (Without them a plain a few hundred metres off was bare card: the critic
+    // measured a quarter of the painting's detail there.)
+    const scrub = farScrub(wp, 4.3, smoothstep(110, 200, gd).mul(fall(900, 1900, gd)));
+    sand.assign(mix(sand, sand.mul(vec3(0.5, 0.44, 0.62)), scrub.y.mul(0.75)));
+    sand.assign(mix(sand, mix(srgb(80, 90, 62), srgb(112, 104, 66), scrub.z), scrub.x));
     // Where sand gives way to rock is ragged, by the grain of the ground and not by the triangle: a
     // slope's two triangles to the quad lean a little apart, and decided facet by facet they came out
     // one sand and one rock, a harlequin of diamonds down every bank.
@@ -491,6 +527,13 @@ export function farGroundNode(): THREE.Material {
     sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, roll(wp.xz.div(310))).mul(0.55).mul(fall(2400, 7000, away))));
     // long shadows of country we never see
     sand.mulAssign(vec3(0.97, 0.9, 0.905).mul(dial('sand', 0.8)));
+    // brush and juniper, by the clump: near ones a few metres apart, far ones the size of a grove,
+    // each with its shadow (a plain with nothing growing on it was bare card to the horizon)
+    for (const [cell, n0, n1, f0, f1] of [[11, 160, 320, 1300, 2600], [34, 900, 1800, 4500, 9000]] as const) {
+      const scrub = farScrub(wp, cell, smoothstep(n0, n1, away).mul(fall(f0, f1, away)));
+      sand.assign(mix(sand, sand.mul(vec3(0.5, 0.44, 0.62)), scrub.y.mul(0.7)));
+      sand.assign(mix(sand, mix(srgb(80, 90, 62), srgb(112, 104, 66), scrub.z), scrub.x));
+    }
     // (soft and faint: hard-edged and dark, seen edge-on from a rim, they were smeared bands)
     return vec4(sand.mul(float(1).sub(smoothstep(0.38, 0.74, roll(wp.xz.div(900).add(0.11))).mul(0.34).mul(fall(7000, 20000, away)))), 1);
   })();
