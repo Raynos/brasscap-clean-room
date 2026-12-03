@@ -13,10 +13,10 @@
 // fence, the undertaker's with its coffin shop and hearse, the little chapel
 // ruin and its ossuary wall, and the Mission Gate at the head of a stone
 // stair up the butte's foot. Out among the rows are the graves with a story.
-import { tbox } from '../props/joinery';
+import { mbox, tbox } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
-import { shade, type Col } from '../../chars/build';
+import { mixCol, shade, type Col } from '../../chars/build';
 import { fbm2, hash1, hash2, noise2 } from '../../core/noise';
 import { GROUPS_WORLD } from '../../physics/physics';
 import type { Dresser } from '../dress';
@@ -392,7 +392,8 @@ function masonry(m: MeshBuilder, x0: number, x1: number, base: (x: number) => nu
       if (h < 0.14) continue;
       const u = rnd(seed * 1.7 + r * 3.3 + k * 9.1);
       const v = rnd(seed * 0.7 + r * 5.9 + k * 2.3);
-      m.box(cx, y + h / 2, (v - 0.5) * 0.06, b - a, h, t + (u - 0.5) * 0.08, shade(col, 0.8 + 0.32 * u), 0);
+      // each block lit along its top and dark in its bed joint; the courses near the ground are stained by it
+      mbox(m, cx, y + h / 2, (v - 0.5) * 0.06, b - a, h, t + (u - 0.5) * 0.08, mixCol(shade(col, 0.86 + 0.2 * u), 0x8a4a30, 0.4 * Math.max(0, 1 - (y - base(cx)) / 1.2)));
     }
   }
 }
@@ -451,8 +452,8 @@ function stoneFlight(d: Dresser, x: number, z: number, yaw: number, yTop: number
         const y = -(i + 1) * rise;
         const split = (rnd(seed * 1.3 + i * 7.1) - 0.5) * width * 0.5;
         const zc = (i + 0.5) * run;
-        m.box((-width / 2 + split) / 2, y - 0.3, zc, width / 2 + split, 0.6, run + 0.05, shade(SANDSTONE, 0.92 + 0.3 * rnd(seed + i * 3.1)), 0);
-        m.box((width / 2 + split) / 2, y - 0.3 - 0.015, zc + 0.01, width / 2 - split, 0.6, run + 0.05, shade(SANDSTONE, 0.92 + 0.3 * rnd(seed + i * 5.7)), 0);
+        mbox(m, (-width / 2 + split) / 2, y - 0.3, zc, width / 2 + split, 0.6, run + 0.05, shade(SANDSTONE, 0.92 + 0.3 * rnd(seed + i * 3.1)));
+        mbox(m, (width / 2 + split) / 2, y - 0.3 - 0.015, zc + 0.01, width / 2 - split, 0.6, run + 0.05, shade(SANDSTONE, 0.92 + 0.3 * rnd(seed + i * 5.7)));
       }
     },
     yTop,
@@ -595,7 +596,7 @@ function registerMarkers(d: Dresser): void {
   }, 'none', true, FAR);
   // stone slab on a plinth: 40 tris
   d.kind('bh_stone', (m) => {
-    m.box(0, 0.02, 0, 0.7, 0.2, 0.28, shade(STONE, 0.85), 0);
+    mbox(m, 0, 0.02, 0, 0.7, 0.2, 0.28, shade(STONE, 0.85));
     m.push().translate(0, 0.1, 0);
     roundTop(m, 0.56, 0.84, 0.14, STONE);
     m.pop();
@@ -1032,7 +1033,7 @@ function buildArch(d: Dresser): void {
       // a stone collar the post was set in, and a strut out to a deadman
       m.taper(px, fy + 0.22, 0, 1.0, 0.6, 1.0, 0.66, 0.66, shade(STONE_D, 0.95), 0);
       m.rod([px + sx * 1.5, fy - 0.2, 0], [px + sx * 0.12, 3.4, 0], 0.09, 0.08, 5, shade(DARKWOOD, 0.9), 0);
-      m.box(px + sx * 1.5, fy + 0.1, 0, 0.5, 0.4, 0.5, STONE_D, 0);
+      mbox(m, px + sx * 1.5, fy + 0.1, 0, 0.5, 0.4, 0.5, STONE_D);
       // knee brace under the beam
       m.rod([px - sx * 0.1, 3.7, 0], [px - sx * 1.25, 4.82, 0], 0.075, 0.075, 4, DARKWOOD, 0);
       // iron straps
@@ -1343,7 +1344,7 @@ function buildBellPost(d: Dresser): void {
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * 6.283;
       m.push().translate(Math.cos(a) * 0.36, 0.1, Math.sin(a) * 0.36).rotate(0, a, 0.2);
-      m.box(0, 0, 0, 0.36, 0.28, 0.3, shade(STONE_D, 0.8 + 0.3 * rnd(i * 2.1)), 0);
+      mbox(m, 0, 0, 0, 0.36, 0.28, 0.3, shade(STONE_D, 0.8 + 0.3 * rnd(i * 2.1)));
       m.pop();
     }
     m.box(0, 2.0, 0, 0.22, 4.6, 0.22, DARKWOOD, 0);
@@ -1417,13 +1418,13 @@ function buildChapel(d: Dresser): void {
       // ---- the altar: a stone block, and the slab on it that has been lifted before
       const AX = -0.6; // z 230.4, behind the key
       const AZ = -0.78;
-      m.box(AX, 0.45, AZ, 1.7, 0.9, 0.66, STONE, 0);
-      m.box(AX, 0.1, AZ, 1.86, 0.2, 0.8, STONE_D, 0);
-      m.box(AX, 0.5, AZ + 0.335, 0.5, 0.5, 0.02, shade(STONE, 0.75), 0);
-      m.box(AX, 0.5, AZ + 0.35, 0.08, 0.36, 0.02, shade(STONE, 1.1), 0);
-      m.box(AX, 0.56, AZ + 0.35, 0.26, 0.08, 0.02, shade(STONE, 1.1), 0);
+      mbox(m, AX, 0.45, AZ, 1.7, 0.9, 0.66, STONE);
+      mbox(m, AX, 0.1, AZ, 1.86, 0.2, 0.8, STONE_D);
+      mbox(m, AX, 0.5, AZ + 0.335, 0.5, 0.5, 0.02, shade(STONE, 0.75));
+      mbox(m, AX, 0.5, AZ + 0.35, 0.08, 0.36, 0.02, shade(STONE, 1.1));
+      mbox(m, AX, 0.56, AZ + 0.35, 0.26, 0.08, 0.02, shade(STONE, 1.1));
       m.push().translate(AX + 0.05, 0.9, AZ + 0.04).rotate(0, 0.13, 0.02);
-      m.box(0, 0.07, 0, 1.96, 0.14, 0.86, shade(MARBLE, 0.95), 0.15);
+      mbox(m, 0, 0.07, 0, 1.96, 0.14, 0.86, shade(MARBLE, 0.95), 0.15);
       m.pop();
       // the frayed altar cloth, candles, a tin cross
       m.box(AX - 0.3, 0.74, AZ + 0.44, 0.7, 0.56, 0.02, 0x7a2a26, 0);
@@ -1460,9 +1461,9 @@ function buildChapel(d: Dresser): void {
           const y = 0.62 + row * 1.0;
           const s = row * 3 + col;
           m.box(x, y + 0.34, OF + 0.035, 0.7, 0.68, 0.03, DARK, 0);
-          m.box(x, y + 0.72, OF + 0.06, 0.82, 0.1, 0.1, shade(STONE, 0.9), 0); // lintel
-          m.box(x, y - 0.03, OF + 0.12, 0.84, 0.07, 0.26, STONE, 0); // sill
-          for (const sx of [-1, 1]) m.box(x + sx * 0.38, y + 0.34, OF + 0.05, 0.07, 0.7, 0.06, shade(STONE, 0.82), 0);
+          mbox(m, x, y + 0.72, OF + 0.06, 0.82, 0.1, 0.1, shade(STONE, 0.9)); // lintel
+          mbox(m, x, y - 0.03, OF + 0.12, 0.84, 0.07, 0.26, STONE); // sill
+          for (const sx of [-1, 1]) mbox(m, x + sx * 0.38, y + 0.34, OF + 0.05, 0.07, 0.7, 0.06, shade(STONE, 0.82));
           // the tenants
           skull(m, x - 0.2, y, OF + 0.12, 0.2 * (rnd(s * 3.1) - 0.5) * 4, 1.05);
           skull(m, x + 0.19, y, OF + 0.1, 0.2 * (rnd(s * 4.7) - 0.5) * 4, 1.0);
@@ -1477,9 +1478,9 @@ function buildChapel(d: Dresser): void {
       m.box(-0.5, 1.85, 0, 1.0, 0.04, 0.03, RUST, 0.3);
       m.pop();
       // a shelf of candles and a brass dish for whatever is brought back
-      m.box(OX0 + 1.4, 0.3, OF + 0.22, 2.3, 0.08, 0.34, STONE_D, 0);
-      m.box(OX0 + 0.45, 0.14, OF + 0.22, 0.2, 0.3, 0.3, STONE_D, 0);
-      m.box(OX0 + 2.35, 0.14, OF + 0.22, 0.2, 0.3, 0.3, STONE_D, 0);
+      mbox(m, OX0 + 1.4, 0.3, OF + 0.22, 2.3, 0.08, 0.34, STONE_D);
+      mbox(m, OX0 + 0.45, 0.14, OF + 0.22, 0.2, 0.3, 0.3, STONE_D);
+      mbox(m, OX0 + 2.35, 0.14, OF + 0.22, 0.2, 0.3, 0.3, STONE_D);
       candles(m, OX0 + 0.9, 0.34, OF + 0.22, 6, 33, 0.5, 0.1);
       m.cyl(OX0 + 2.0, 0.34, 0.4, OF + 0.24, 0.1, 0.17, 7, BRASS, 0.8);
       skull(m, OX0 + 2.75, 0.02, OF + 0.5, -0.6);
@@ -1532,26 +1533,26 @@ function buildMissionGate(d: Dresser): void {
         const a = -th0 + ((i + 0.5) / NV) * 2 * th0;
         m.push().translate(0, cy, 0).rotate(0, 0, -a);
         const key = i === (NV - 1) / 2;
-        m.box(0, R + (key ? 0.36 : 0.28), 0, (2 * th0 * (R + 0.3)) / NV + 0.01, key ? 0.72 : 0.56, TH + (key ? 0.26 : 0.14), shade(STONE, key ? 1.08 : 0.82 + 0.2 * rnd(i * 3.3)), 0);
+        mbox(m, 0, R + (key ? 0.36 : 0.28), 0, (2 * th0 * (R + 0.3)) / NV + 0.01, key ? 0.72 : 0.56, TH + (key ? 0.26 : 0.14), shade(STONE, key ? 1.08 : 0.82 + 0.2 * rnd(i * 3.3)));
         m.pop();
       }
       // impost blocks the ring springs from
-      for (const sx of [-1, 1]) m.box(sx * (HALF + 0.22), SPRING - 0.12, 0, 0.6, 0.26, TH + 0.2, shade(STONE, 0.9), 0);
+      for (const sx of [-1, 1]) mbox(m, sx * (HALF + 0.22), SPRING - 0.12, 0, 0.6, 0.26, TH + 0.2, shade(STONE, 0.9));
       // a string course, broken off with the shoulder
-      m.box(-0.65, 6.5, 0, 6.3, 0.16, TH + 0.22, shade(STONE, 0.86), 0);
-      m.box(0, 8.26, 0, 2.3, 0.14, TH + 0.2, shade(STONE, 0.9), 0);
-      for (const sx of [-1, 1]) m.box(sx * 1.55, 7.41, 0, 1.1, 0.12, TH + 0.16, shade(STONE, 0.84), 0);
+      mbox(m, -0.65, 6.5, 0, 6.3, 0.16, TH + 0.22, shade(STONE, 0.86));
+      mbox(m, 0, 8.26, 0, 2.3, 0.14, TH + 0.2, shade(STONE, 0.9));
+      for (const sx of [-1, 1]) mbox(m, sx * 1.55, 7.41, 0, 1.1, 0.12, TH + 0.16, shade(STONE, 0.84));
       // the bell niche, empty: the Deacon took the bell up top
       m.box(0, 7.2, TH / 2 + 0.03, 0.74, 1.0, 0.03, DARK, 0);
-      m.box(0, 7.74, TH / 2 + 0.05, 0.9, 0.1, 0.08, shade(STONE, 0.9), 0);
-      m.box(0, 6.66, TH / 2 + 0.07, 0.96, 0.08, 0.14, shade(STONE, 0.9), 0);
+      mbox(m, 0, 7.74, TH / 2 + 0.05, 0.9, 0.1, 0.08, shade(STONE, 0.9));
+      mbox(m, 0, 6.66, TH / 2 + 0.07, 0.96, 0.08, 0.14, shade(STONE, 0.9));
       m.rod([-0.3, 7.52, TH / 2 + 0.06], [0.3, 7.52, TH / 2 + 0.06], 0.035, 0.035, 4, DARKWOOD, 0);
       m.rod([0.05, 7.5, TH / 2 + 0.07], [0.09, 6.85, TH / 2 + 0.09], 0.012, 0.012, 3, 0x9a8760, 0);
       // the cross on top, one arm shot away
       m.push().translate(0, 8.32, 0).rotate(0, 0, -0.05);
-      m.box(0, 0.75, 0, 0.3, 1.5, 0.24, MARBLE, 0);
-      m.box(-0.36, 0.98, 0, 0.5, 0.26, 0.22, shade(MARBLE, 0.94), 0);
-      m.box(0.2, 0.98, 0, 0.14, 0.22, 0.2, shade(MARBLE, 0.8), 0);
+      mbox(m, 0, 0.75, 0, 0.3, 1.5, 0.24, MARBLE);
+      mbox(m, -0.36, 0.98, 0, 0.5, 0.26, 0.22, shade(MARBLE, 0.94));
+      mbox(m, 0.2, 0.98, 0, 0.14, 0.22, 0.2, shade(MARBLE, 0.8));
       m.pop();
       crow(m, -1.5, 7.47, 0.1, 0.4);
       m.pop();
@@ -1593,9 +1594,9 @@ function buildMissionGate(d: Dresser): void {
       m.box(HALF - 0.17, 0.82, 0.1, 0.12, 0.16, 0.05, BRASS, 0.7);
 
       // ---- votive candles: a ledge on the north pier and wax down the stones
-      m.box(2.75, 1.05, 0.2, 1.3, 0.1, 0.34, shade(STONE, 0.9), 0);
-      m.box(2.3, 0.9, 0.16, 0.12, 0.24, 0.22, STONE_D, 0);
-      m.box(3.2, 0.9, 0.16, 0.12, 0.24, 0.22, STONE_D, 0);
+      mbox(m, 2.75, 1.05, 0.2, 1.3, 0.1, 0.34, shade(STONE, 0.9));
+      mbox(m, 2.3, 0.9, 0.16, 0.12, 0.24, 0.22, STONE_D);
+      mbox(m, 3.2, 0.9, 0.16, 0.12, 0.24, 0.22, STONE_D);
       m.box(2.75, 1.75, 0.07, 0.56, 0.9, 0.03, DARK, 0);
       m.box(2.75, 1.78, 0.1, 0.07, 0.56, 0.03, 0x9aa0a4, 0.7);
       m.box(2.75, 1.9, 0.1, 0.3, 0.07, 0.03, 0x9aa0a4, 0.7);
@@ -1611,7 +1612,7 @@ function buildMissionGate(d: Dresser): void {
       for (const sx of [-1, 1]) m.box(-2.75 + sx * 0.76, 2.26, 0.12, 0.04, 0.04, 0.03, IRON, 0.5);
       // the cross's lost arm, where it landed
       m.push().translate(1.1, 0.12, 2.3).rotate(0.2, 0.8, 0.1);
-      m.box(0, 0, 0, 0.52, 0.24, 0.22, shade(MARBLE, 0.9), 0);
+      mbox(m, 0, 0, 0, 0.52, 0.24, 0.22, shade(MARBLE, 0.9));
       m.pop();
     },
     T,
@@ -1672,7 +1673,7 @@ function buildMissionGate(d: Dresser): void {
   for (const sx of [-1, 1]) {
     const px = FXc + sx * (W2 / 2 + 0.22);
     d.place(px, fz, 0, (m) => {
-      m.box(0, 0.5, 0, 0.6, 1.4, 0.6, shade(STONE, 0.9), 0);
+      mbox(m, 0, 0.5, 0, 0.6, 1.4, 0.6, shade(STONE, 0.9));
       m.taper(0, 1.32, 0, 0.72, 0.24, 0.72, 0.5, 0.5, STONE, 0);
       if (sx > 0) skull(m, 0, 1.44, 0, 0.3, 1.2);
     });
@@ -1697,8 +1698,8 @@ function buildFamilyPlot(d: Dresser): void {
     yaw,
     (m) => {
       // kerb
-      for (const sz of [-1, 1]) m.box(0, 0.06, sz * HD, HW * 2 + 0.3, 0.26, 0.26, shade(STONE_D, 0.95), 0);
-      for (const sx of [-1, 1]) m.box(sx * HW, 0.06, 0, 0.26, 0.26, HD * 2 + 0.3, shade(STONE_D, 0.88), 0);
+      for (const sz of [-1, 1]) mbox(m, 0, 0.06, sz * HD, HW * 2 + 0.3, 0.26, 0.26, shade(STONE_D, 0.95));
+      for (const sx of [-1, 1]) mbox(m, sx * HW, 0.06, 0, 0.26, 0.26, HD * 2 + 0.3, shade(STONE_D, 0.88));
       // corner posts with ball tops
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
@@ -1725,11 +1726,11 @@ function buildFamilyPlot(d: Dresser): void {
       m.box(0.52, 1.2, 0, 1.05, 0.04, 0.03, IRON, 0.45);
       m.pop();
       // the obelisk for the father
-      m.box(-1.2, 0.2, 0.6, 1.1, 0.4, 1.1, STONE_D, 0);
-      m.box(-1.2, 0.6, 0.6, 0.8, 0.5, 0.8, MARBLE, 0);
+      mbox(m, -1.2, 0.2, 0.6, 1.1, 0.4, 1.1, STONE_D);
+      mbox(m, -1.2, 0.6, 0.6, 0.8, 0.5, 0.8, MARBLE);
       m.taper(-1.2, 1.9, 0.6, 0.58, 2.1, 0.58, 0.62, 0.62, MARBLE, 0.1);
       m.taper(-1.2, 3.08, 0.6, 0.36, 0.3, 0.36, 0.05, 0.05, shade(MARBLE, 1.05), 0.1);
-      m.box(-1.2, 0.62, 0.6 - 0.41, 0.5, 0.26, 0.02, shade(MARBLE, 0.7), 0);
+      mbox(m, -1.2, 0.62, 0.6 - 0.41, 0.5, 0.26, 0.02, shade(MARBLE, 0.7));
       // the mother, the sons
       const stone = (sx: number, sz: number, w: number, h: number, c: Col, t: number): void => {
         m.push().translate(sx, 0.05, sz).rotate(t, Math.PI, t * 0.5);
@@ -1768,11 +1769,11 @@ function buildAngel(d: Dresser): void {
     z,
     yaw,
     (m) => {
-      m.box(0, 0.12, 0, 1.7, 0.36, 1.7, STONE_D, 0);
-      m.box(0, 0.45, 0, 1.3, 0.34, 1.3, shade(STONE, 0.95), 0);
-      m.box(0, 1.05, 0, 1.0, 0.9, 1.0, MARBLE, 0);
-      m.box(0, 1.56, 0, 1.2, 0.14, 1.2, shade(MARBLE, 0.92), 0);
-      m.box(0, 1.05, 0.51, 0.62, 0.5, 0.02, shade(MARBLE, 0.72), 0);
+      mbox(m, 0, 0.12, 0, 1.7, 0.36, 1.7, STONE_D);
+      mbox(m, 0, 0.45, 0, 1.3, 0.34, 1.3, shade(STONE, 0.95));
+      mbox(m, 0, 1.05, 0, 1.0, 0.9, 1.0, MARBLE);
+      mbox(m, 0, 1.56, 0, 1.2, 0.14, 1.2, shade(MARBLE, 0.92));
+      mbox(m, 0, 1.05, 0.51, 0.62, 0.5, 0.02, shade(MARBLE, 0.72));
       const B = 1.63;
       // robe
       m.loft(
@@ -1795,7 +1796,7 @@ function buildAngel(d: Dresser): void {
         m.rod([sx * 0.3, B + 1.56, 0.06], [sx * 0.26, B + 1.2, 0.2], 0.075, 0.065, 5, shade(MARBLE, 0.95), 0);
         m.rod([sx * 0.26, B + 1.2, 0.2], [sx * 0.03, B + 1.4, 0.34], 0.06, 0.05, 5, MARBLE, 0);
       }
-      m.box(0, B + 1.44, 0.36, 0.1, 0.16, 0.1, shade(MARBLE, 1.05), 0);
+      mbox(m, 0, B + 1.44, 0.36, 0.1, 0.16, 0.1, shade(MARBLE, 1.05));
       // the whole wing: three ranks of feathers
       const wing = (sx: number): void => {
         m.push().translate(sx * 0.16, B + 1.5, -0.2).rotate(0.12, sx * 0.5, sx * -0.22);
@@ -1815,7 +1816,7 @@ function buildAngel(d: Dresser): void {
       m.taper(0.3, 0.2, -0.03, 0.36, 1.2, 0.08, 0.3, 0.6, shade(MARBLE, 0.78), 0, 0, 0.05, 0);
       m.pop();
       m.push().translate(0.9, 0.1, -1.0).rotate(0.3, 2.0, 0.4);
-      m.box(0, 0, 0, 0.34, 0.2, 0.26, shade(MARBLE, 0.8), 0);
+      mbox(m, 0, 0, 0, 0.34, 0.2, 0.26, shade(MARBLE, 0.8));
       m.pop();
       crow(m, -0.14, B + 2.14, 0.08, 0.9);
     },
@@ -1833,11 +1834,11 @@ function buildChildGrave(d: Dresser): void {
     const run = (ax: number, az: number, bx: number, bz: number, seed: number): void => {
       const len = Math.hypot(bx - ax, bz - az);
       m.push().translate(ax, 0, az).rotate(0, Math.atan2(-(bz - az), bx - ax), 0);
-      m.box(len / 2, 0.36, 0, len, 0.04, 0.03, shade(PLASTER, 0.9), 0);
+      mbox(m, len / 2, 0.36, 0, len, 0.04, 0.03, shade(PLASTER, 0.9));
       const n = Math.round(len / 0.17);
       for (let i = 0; i <= n; i++) {
         if (rnd(seed + i * 3.1) < 0.12) continue;
-        m.box((i / n) * len, 0.26, 0.02, 0.07, 0.52 + 0.06 * rnd(seed + i), 0.02, shade(PLASTER, 0.82 + 0.2 * rnd(seed * 2 + i)), 0);
+        mbox(m, (i / n) * len, 0.26, 0.02, 0.07, 0.52 + 0.06 * rnd(seed + i), 0.02, shade(PLASTER, 0.82 + 0.2 * rnd(seed * 2 + i)));
       }
       m.pop();
     };
@@ -2132,17 +2133,17 @@ function buildCrypt(d: Dresser): void {
       m.pop();
       // pilasters, lintel, pediment and its cross
       for (const sx of [-1, 1]) {
-        m.box(sx * 0.78, 1.15, 0.05, 0.3, 2.3, 0.22, shade(MARBLE, 0.9), 0);
-        m.box(sx * 0.78, 0.12, 0.08, 0.4, 0.24, 0.3, shade(MARBLE, 0.8), 0);
-        m.box(sx * 0.78, 2.26, 0.08, 0.4, 0.14, 0.3, shade(MARBLE, 0.95), 0);
+        mbox(m, sx * 0.78, 1.15, 0.05, 0.3, 2.3, 0.22, shade(MARBLE, 0.9));
+        mbox(m, sx * 0.78, 0.12, 0.08, 0.4, 0.24, 0.3, shade(MARBLE, 0.8));
+        mbox(m, sx * 0.78, 2.26, 0.08, 0.4, 0.14, 0.3, shade(MARBLE, 0.95));
       }
-      m.box(0, 2.48, 0.06, 2.2, 0.3, 0.3, MARBLE, 0);
-      m.box(0, 2.48, 0.215, 1.3, 0.16, 0.02, shade(MARBLE, 0.7), 0);
-      m.box(0, H + 0.08, -0.3, HW * 2 + 0.4, 0.18, 0.95, shade(STONE, 0.9), 0);
+      mbox(m, 0, 2.48, 0.06, 2.2, 0.3, 0.3, MARBLE);
+      mbox(m, 0, 2.48, 0.215, 1.3, 0.16, 0.02, shade(MARBLE, 0.7));
+      mbox(m, 0, H + 0.08, -0.3, HW * 2 + 0.4, 0.18, 0.95, shade(STONE, 0.9));
       m.taper(0, H + 0.62, -0.3, HW * 2 + 0.2, 0.9, 0.8, 0.04, 0.9, shade(STONE, 1.02), 0);
       m.push().translate(0, H + 1.05, -0.3).rotate(0, 0, 0.06);
-      m.box(0, 0.4, 0, 0.16, 0.9, 0.14, MARBLE, 0);
-      m.box(0, 0.52, 0, 0.56, 0.15, 0.14, MARBLE, 0);
+      mbox(m, 0, 0.4, 0, 0.16, 0.9, 0.14, MARBLE);
+      mbox(m, 0, 0.52, 0, 0.56, 0.15, 0.14, MARBLE);
       m.pop();
       // the dark inside, and the door hanging open on it
       m.box(0, 1.1, -0.2, 1.24, 2.2, 0.06, DARK, 0);
@@ -2157,8 +2158,8 @@ function buildCrypt(d: Dresser): void {
         m.taper(0, 1.3, zc, HW * 2 - 0.2, 2.9, 1.02, 0.62, 1, shade(STONE_D, 0.85 + 0.2 * rnd(i * 3.1)), 0);
       }
       // two steps, urns either side (one down), a candle someone still lights
-      m.box(0, 0.06, 0.55, 2.3, 0.2, 0.6, STONE_D, 0);
-      m.box(0, -0.06, 1.05, 2.9, 0.2, 0.6, shade(STONE_D, 0.9), 0);
+      mbox(m, 0, 0.06, 0.55, 2.3, 0.2, 0.6, STONE_D);
+      mbox(m, 0, -0.06, 1.05, 2.9, 0.2, 0.6, shade(STONE_D, 0.9));
       m.cyl(-1.45, 0, 0.5, 0.35, 0.2, 0.14, 6, STONE, 0);
       m.cyl(-1.45, 0.5, 1.0, 0.35, 0.14, 0.3, 6, MARBLE, 0);
       m.push().translate(1.6, 0.2, 0.9).rotate(0, 0.4, 1.45);

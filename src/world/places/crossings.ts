@@ -1,7 +1,7 @@
 // Ways across and things on the skyline: the bridges, the telegraph line, the
 // trail heads, the vistas. Everything here stands on the mesa tops (y ~250 and
 // up) and is surveyed against the baked ground at build time.
-import { baulk, beam, plate, tbox, trod } from '../props/joinery';
+import { baulk, beam, mbox, plate, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
@@ -489,7 +489,7 @@ function coachBridge(d: Dresser, keep: KeepOut[]): void {
             const zw = lipZ(x, z0, dir, below);
             const yw = deck(zw) - below;
             trod(m, [x, yw, zw - dir * 0.5], [x, deck(zt) + BOT - 0.15, zt], 0.19, 0.22, shade(TIMBER, 0.8 + 0.1 * sx));
-            m.box(x, yw + 0.1, zw - dir * 0.55, 0.6, 0.5, 0.6, STONE_DK, 0);
+            mbox(m, x, yw + 0.1, zw - dir * 0.55, 0.6, 0.5, 0.6, STONE_DK);
           }
           // a tie halfway along the long strut, braced to its partner
           const zt = T0 + pB * PL;

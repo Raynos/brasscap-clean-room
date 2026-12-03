@@ -3,7 +3,7 @@
 // Everything here stands on the mesa tops outside Brasscap. The game runs
 // routes through these yards (the stampede, the Rim Race, the wire ride, the
 // bottle fence), so each spread is laid out round its routes, never on them.
-import { tbox } from '../props/joinery';
+import { mbox, tbox } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
@@ -301,7 +301,7 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
     yaw,
     (m) => {
       // ---- footing
-      m.box(0, fl / 2 - 0.4, -dep / 2, w + 0.14, fl + 0.8, dep + 0.14, shade(STONE, 0.62), 0);
+      mbox(m, 0, fl / 2 - 0.4, -dep / 2, w + 0.14, fl + 0.8, dep + 0.14, shade(STONE, 0.62));
 
       // ---- four walls, each modelled in its own outward-facing frame
       const walls = [
@@ -915,7 +915,7 @@ function smithy(d: Dresser, x: number, z: number, yaw: number, lit: boolean): vo
       const fx = -w / 2 + 1.25;
       const fz = -dep + 0.95;
       for (let k = 0; k < 3; k++) {
-        for (let i = 0; i < 3; i++) m.box(fx - 0.55 + i * 0.55 + (k % 2) * 0.1, 0.15 + k * 0.3, fz, 0.56, 0.3, 1.3, vary(STONE, 0.7, 0.36), 0);
+        for (let i = 0; i < 3; i++) mbox(m, fx - 0.55 + i * 0.55 + (k % 2) * 0.1, 0.15 + k * 0.3, fz, 0.56, 0.3, 1.3, vary(STONE, 0.7, 0.36));
       }
       m.box(fx, 0.93, fz, 1.5, 0.08, 1.2, 0x1c1815, 0);
       m.blob(fx, 0.98, fz, 0.42, 0.1, 0.36, 6, 2, lit ? [3.2, 0.9, 0.16] : 0x2a1a14, 0);
@@ -1016,7 +1016,7 @@ function barn(d: Dresser, x: number, z: number, yaw: number): void {
     yaw,
     (m) => {
       const F = 0.3;
-      m.box(0, -0.2, -dep / 2, w + 0.2, 1.0, dep + 0.2, shade(STONE, 0.66), 0);
+      mbox(m, 0, -0.2, -dep / 2, w + 0.2, 1.0, dep + 0.2, shade(STONE, 0.66));
       // ---- walls
       boardsV(m, -w / 2, w / 2, F, h, RED, 0.25, top);
       m.push().translate(0, 0, -dep).rotate(0, Math.PI, 0);
@@ -1982,13 +1982,13 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
         while (a < half - 0.05) {
           const b = Math.min(half, a + 0.32 + rg.next() * 0.38);
           const mid = (a + b) / 2;
-          if (!(Math.abs(mid) < 0.72 && y < 1.75)) m.box(mid, y + CH / 2, -0.26 + (rg.next() - 0.5) * 0.05, b - a + 0.01, CH + 0.01, 0.52, vary(rg.chance(0.3) ? 0x9a8468 : STONE, 0.72, 0.4), 0);
+          if (!(Math.abs(mid) < 0.72 && y < 1.75)) mbox(m, mid, y + CH / 2, -0.26 + (rg.next() - 0.5) * 0.05, b - a + 0.01, CH + 0.01, 0.52, vary(rg.chance(0.3) ? 0x9a8468 : STONE, 0.72, 0.4));
           a = b;
         }
       }
       // wing walls stepping down either side of the dug way
       for (const sx of [-1, 1]) {
-        for (let k = 0; k < 3; k++) m.box(sx * 0.98, 0.42 - k * 0.24, 0.42 + k * 0.52, 0.42, 1.15 - k * 0.3, 0.56, vary(STONE, 0.7, 0.36), 0);
+        for (let k = 0; k < 3; k++) mbox(m, sx * 0.98, 0.42 - k * 0.24, 0.42 + k * 0.52, 0.42, 1.15 - k * 0.3, 0.56, vary(STONE, 0.7, 0.36));
       }
       // lintel, jambs, and the door leaning back into the bank
       tbox(m, 0, 1.84, -0.12, 2.1, 0.22, 0.4, vary(WOOD.dark, 0.85, 0.2));
@@ -2862,7 +2862,7 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
           const h = (FL + 0.9) / 3;
           for (let k = 0; k < n; k++) {
             const t = (k + 0.5 + (row % 2 ? 0.25 : -0.25) * (k > 0 && k < n - 1 ? 1 : 0)) / n;
-            m.box(x0 + (x1 - x0) * t, -0.9 + (row + 0.5) * h, z0 + (z1 - z0) * t, alongX ? len / n - 0.04 : 0.46, h - 0.04, alongX ? 0.46 : len / n - 0.04, shade(STONE, 0.72 + 0.4 * r.next()), 0);
+            mbox(m, x0 + (x1 - x0) * t, -0.9 + (row + 0.5) * h, z0 + (z1 - z0) * t, alongX ? len / n - 0.04 : 0.46, h - 0.04, alongX ? 0.46 : len / n - 0.04, shade(STONE, 0.72 + 0.4 * r.next()));
           }
         }
       };

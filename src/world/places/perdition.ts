@@ -4,7 +4,7 @@
 // metres deep: the north row of buildings backs onto the cliff, the south row
 // stands half out over the drop on stilts. The sun sets down the street, so the
 // gallows pier is on the south rim where the arriving rider sees it in the sun.
-import { tbox, trod } from '../props/joinery';
+import { mbox, tbox, trod } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng, hash1, noise2 } from '../../core/noise';
@@ -723,7 +723,8 @@ function stoneWall(m: MeshBuilder, rng: Rng, len: number, y0: number, h: number,
         u += bl;
         if (b - a < 0.06) continue;
         if (blown && blown((a + b) / 2, yc)) continue;
-        m.box((a + b) / 2, yc, 0, b - a, yb - ya, t * rng.range(0.9, 1.08), shade(col, 0.76 + rng.next() * 0.36), 0);
+        // each stone lit along its top and dark in its bed joint; the low courses carry the red of the ground
+        mbox(m, (a + b) / 2, yc, 0, b - a, yb - ya, t * rng.range(0.9, 1.08), mixCol(shade(col, 0.84 + rng.next() * 0.22), 0x8a4a30, 0.42 * Math.max(0, 1 - (ya - y0) / 1.4)));
       }
     }
   }
@@ -780,7 +781,7 @@ function chapel(d: Dresser, keep: KeepOut[]): void {
       m.push().translate(0, 0, 0.08);
       stoneWall(m, rng, Wd + 0.3, -2.4, 0.3, 0.2, STONE);
       m.pop();
-      for (let i = 0; i < 3; i++) m.box(0, 0.34 - 0.11 - i * 0.22, 0.25 + i * 0.3, 2.3, 0.22, 0.34 + i * 0.6, shade(STONE, 0.86 + 0.1 * i), 0);
+      for (let i = 0; i < 3; i++) mbox(m, 0, 0.34 - 0.11 - i * 0.22, 0.25 + i * 0.3, 2.3, 0.22, 0.34 + i * 0.6, shade(STONE, 0.86 + 0.1 * i));
 
       // ---- the belfry on the front gable: boarded base, open stage, a spire of bare hips, a leaning cross
       const B = 0.72;
@@ -942,7 +943,7 @@ function jail(d: Dresser, keep: KeepOut[]): void {
         const lz = -D / 2 + BR + rng.range(-1.7, 1.7);
         const [wx, wz] = loc(fr, lx, lz);
         m.push().translate(lx, d.ground.heightAt(wx, wz) - gy + 0.1, lz).rotate(rng.range(-0.5, 0.5), rng.range(0, 3), rng.range(-0.4, 0.4));
-        m.box(0, 0, 0, rng.range(0.4, 0.95), rng.range(0.28, 0.46), rng.range(0.3, 0.45), shade(STONE, 0.7 + rng.next() * 0.4), 0);
+        mbox(m, 0, 0, 0, rng.range(0.4, 0.95), rng.range(0.28, 0.46), rng.range(0.3, 0.45), shade(STONE, 0.7 + rng.next() * 0.4));
         m.pop();
       }
       for (let i = 0; i < 6; i++) {
@@ -950,7 +951,7 @@ function jail(d: Dresser, keep: KeepOut[]): void {
         const lz = -D / 2 + BR + rng.range(-1.3, 1.3);
         const [wx, wz] = loc(fr, lx, lz);
         m.push().translate(lx, d.ground.heightAt(wx, wz) - gy + 0.08, lz).rotate(rng.range(-0.4, 0.4), rng.range(0, 3), 0);
-        m.box(0, 0, 0, rng.range(0.3, 0.7), 0.3, rng.range(0.25, 0.4), shade(STONE, 0.7 + rng.next() * 0.3), 0);
+        mbox(m, 0, 0, 0, rng.range(0.3, 0.7), 0.3, rng.range(0.25, 0.4), shade(STONE, 0.7 + rng.next() * 0.3));
         m.pop();
       }
     },
@@ -1069,7 +1070,7 @@ function bank(d: Dresser, keep: KeepOut[]): void {
       trod(m, [Wd / 2, hAt(Wd / 2, -2.6), -2.6], [Wd / 2 + 0.9, 2.9, -2.9], 0.07, 0.07, TIMBER);
       trod(m, [Wd / 2, hAt(Wd / 2, -1.4), -1.4], [Wd / 2 - 0.3, 3.6, -1.2], 0.07, 0.07, TIMBER);
       // a stone stoop, sand drifted against the walls
-      m.box(0, -0.12, 0.45, 2.2, 0.4, 0.8, shade(STONE, 0.9), 0);
+      mbox(m, 0, -0.12, 0.45, 2.2, 0.4, 0.8, shade(STONE, 0.9));
       drift(m, 2.0, hAt(2, -5.5), -5.6, 1.3, 2.0, 0.45);
       drift(m, -2.2, hAt(-2.2, -0.9), -0.8, 1.0, 1.4, 0.3);
     },

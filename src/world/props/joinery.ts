@@ -503,6 +503,149 @@ export function beam(m: MeshBuilder, a: V3, b: V3, w: number, h: number, col: Co
   m.pop();
 }
 
+// ------------------------------------------------------------------ masonry
+
+/**
+ * A box that is a block of stone, adobe or plastered wall (same arguments and
+ * triangle count as `m.box`): the top takes the light, the underside is dark,
+ * each upright face has its own tone and is darker toward its foot, where
+ * the damp and the dust are.
+ */
+export function mbox(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, d: number, col: Col, gloss = 0): void {
+  const hf = [w / 2, h / 2, d / 2];
+  const base = shade(col, 0.94 + 0.12 * pickAt(x, y, z, w + d));
+  const foot = h > 1.6 ? 0.74 : 0.8;
+  const c = [x, y, z];
+  for (let i = 0; i < 3; i++) {
+    for (const s of [-1, 1]) {
+      const j = s > 0 ? (i + 1) % 3 : (i + 2) % 3;
+      const k = s > 0 ? (i + 2) % 3 : (i + 1) % 3;
+      const tn = i === 1 ? (s > 0 ? 1.1 : 0.58) : FACE_TONE[i]![s > 0 ? 1 : 0]! + 0.05;
+      const at = (sj: number, sk: number): V3 => {
+        const p: V3 = [c[0]!, c[1]!, c[2]!];
+        p[i] = p[i]! + s * hf[i]!;
+        p[j] = p[j]! + sj * hf[j]!;
+        p[k] = p[k]! + sk * hf[k]!;
+        return p;
+      };
+      const g = (sj: number, sk: number): Col => {
+        const sy = i === 1 ? 0 : j === 1 ? sj : sk;
+        return shade(base, tn * (sy < 0 ? foot : sy > 0 ? 1.05 : 1));
+      };
+      quad(m, at(-1, -1), at(1, -1), at(1, 1), at(-1, 1), g(-1, -1), g(1, -1), g(1, 1), g(-1, 1), gloss);
+    }
+  }
+}
+
+export interface PlasterOpts {
+  plaster: Col;
+  /** The adobe brick (or stone) under the plaster. */
+  brick: Col;
+  /** What has soaked into the foot of the wall (default a red earth). */
+  stain?: Col;
+  seed?: number;
+  /** The top of this face is the wall's broken crest: the plaster has let go below it. */
+  crest?: boolean;
+  /** How much plaster has fallen, 0 (a kept wall) to 1 (a ruin). */
+  bare?: number;
+  /** Course height of the brick. */
+  course?: number;
+  /** How far the plaster stands off the brick. */
+  proud?: number;
+  /** How high the stain climbs. */
+  stainH?: number;
+}
+
+/**
+ * One face of a plastered wall over x0..x1, y0..y1 at depth z, facing +z
+ * (s = 1) or -z (s = -1): a skin of plaster stained at its foot, cracked here
+ * and there, fallen away under a broken crest and in patches to show the
+ * courses of brick behind, each course lit along its top and dark in its joint.
+ */
+export function plasterFace(m: MeshBuilder, x0: number, x1: number, y0: number, y1: number, z: number, s: 1 | -1, o: PlasterOpts): void {
+  if (y1 - y0 < 0.04 || x1 - x0 < 0.04) return;
+  const seed = o.seed ?? 1;
+  const n = Math.max(1, Math.round((x1 - x0) / 0.42));
+  const cw = (x1 - x0) / n;
+  const proud = o.proud ?? 0.035;
+  const ch = o.course ?? 0.2;
+  const bare = o.bare ?? 0.4;
+  const stain = o.stain ?? 0x7a3c28;
+  const zp = z + s * proud;
+  const q = (xa: number, xb: number, ya: number, yb: number, zz: number, lo: Col, hi: Col): void => {
+    if (yb - ya < 0.01) return;
+    if (s > 0) quad(m, [xa, ya, zz], [xb, ya, zz], [xb, yb, zz], [xa, yb, zz], lo, lo, hi, hi);
+    else quad(m, [xb, ya, zz], [xa, ya, zz], [xa, yb, zz], [xb, yb, zz], lo, lo, hi, hi);
+  };
+  // the edge of the plaster where it stops: seen from above (up) or from below
+  const lip = (xa: number, xb: number, y: number, up: boolean, col: Col): void => {
+    if (up === s > 0) quad(m, [xa, y, zp], [xb, y, zp], [xb, y, z], [xa, y, z], col);
+    else quad(m, [xb, y, zp], [xa, y, zp], [xa, y, z], [xb, y, z], col);
+  };
+  for (let i = 0; i < n; i++) {
+    const xa = x0 + i * cw;
+    const xb = xa + cw;
+    const key = Math.round(xa * 9.7) + seed * 57 + (s > 0 ? 0 : 331);
+    const r = (k: number): number => hash1(key * 13 + k * 101);
+    // a patch is shared by a few strips side by side, so it reads as one fall of plaster
+    const pk = Math.floor((xa + seed * 3.3) / 1.3) + seed * 91 + (s > 0 ? 0 : 17);
+    const rp = (k: number): number => hash1(pk * 29 + k * 211);
+    const tone = 0.97 + 0.06 * Math.sin(xa * 0.9 + seed * 1.7) + 0.03 * (r(1) - 0.5);
+    const P = shade(o.plaster, tone);
+    const pTop = Math.max(y0, o.crest ? y1 - bare * (0.15 + 1.6 * r(2) * r(2)) : y1);
+    let ha = pTop;
+    let hb = pTop;
+    if (rp(1) < bare * 0.9 && pTop - y0 > 1.7) {
+      const yc = y0 + 0.9 + rp(2) * (pTop - y0 - 1.5);
+      const hh = 0.18 + 0.4 * rp(3) * (0.5 + r(3));
+      ha = Math.max(y0 + 0.5, yc - hh);
+      hb = Math.min(pTop - 0.15, yc + hh);
+      if (hb - ha < 0.12) ha = hb = pTop;
+    }
+    const brick = (ya: number, yb: number): void => {
+      for (let c = Math.floor(ya / ch + 1e-6); c * ch < yb - 0.01; c++) {
+        const a = Math.max(ya, c * ch);
+        const b = Math.min(yb, (c + 1) * ch);
+        const rb = hash1(key * 7 + c * 53 + (c % 2) * 17);
+        const bk = rb > 0.9 ? shade(mixCol(o.brick, stain, 0.3), 0.9) : shade(o.brick, 0.84 + 0.16 * rb);
+        q(xa, xb, a, b, z, shade(bk, 0.66), shade(bk, 1.0));
+      }
+    };
+    const skin = (ya: number, yb: number, foot: boolean): void => {
+      let a = ya;
+      if (foot) {
+        const yS = Math.min(yb, ya + (o.stainH ?? 1.0) * (0.75 + 0.5 * r(6)));
+        q(xa, xb, ya, yS, zp, shade(mixCol(P, stain, 0.74), 0.78), mixCol(P, stain, 0.08));
+        a = yS;
+      }
+      q(xa, xb, a, yb, zp, shade(P, 0.97), shade(P, 1.07));
+      // a crack up the plaster
+      if (yb - a > 1.1 && r(7) > 0.6) {
+        const dk = shade(P, 0.5);
+        const px = [xa + cw * (0.2 + 0.6 * r(8)), xa + cw * (0.2 + 0.6 * r(9)), xa + cw * (0.2 + 0.6 * r(10))];
+        const py = [a + 0.15, a + (yb - a) * (0.35 + 0.3 * r(11)), yb - 0.12];
+        const zc = zp + s * 0.004;
+        for (let k = 0; k < 2; k++) {
+          const w = 0.022;
+          if (s > 0) quad(m, [px[k]! - w, py[k]!, zc], [px[k]! + w, py[k]!, zc], [px[k + 1]! + w, py[k + 1]!, zc], [px[k + 1]! - w, py[k + 1]!, zc], dk);
+          else quad(m, [px[k]! + w, py[k]!, zc], [px[k]! - w, py[k]!, zc], [px[k + 1]! - w, py[k + 1]!, zc], [px[k + 1]! + w, py[k + 1]!, zc], dk);
+        }
+      }
+    };
+    skin(y0, ha, true);
+    if (hb > ha) {
+      lip(xa, xb, ha, true, shade(P, 1.12));
+      brick(ha, hb);
+      lip(xa, xb, hb, false, shade(P, 0.5));
+      skin(hb, pTop, false);
+    }
+    if (pTop < y1 - 0.01) {
+      if (pTop > y0 + 0.01) lip(xa, xb, pTop, true, shade(P, 1.12));
+      brick(pTop, y1);
+    }
+  }
+}
+
 export { add as addV };
 
 export { mixCol, shade };

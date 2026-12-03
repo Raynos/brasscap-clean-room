@@ -15,6 +15,7 @@ import type { Dresser } from '../dress';
 import { MISSION, OCULUS } from '../mission';
 import type { KeepOut } from '../scatter';
 import { lanternBody } from '../props/town';
+import { mbox, plasterFace, slab } from '../props/joinery';
 import { ADOBE, BONE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull } from './mission';
 
 /** Where things stand on the top (world x, z). Game code reads this for the boss, spawns and posts. */
@@ -72,24 +73,21 @@ function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: num
         const op = openings.find((o) => u > o.u0 && u < o.u1);
         const piece = (y0: number, y1: number): void => {
           if (y1 - y0 < 0.08) return;
-          m.box(x, (y0 + y1) / 2, 0, cw + 0.02, y1 - y0, th, col, 0);
-          // plaster still holding, in patches, on both faces
-          if (hash1(i * 1.37 + seed + y0) > 0.45 && y1 - y0 > 0.9) {
-            const p0 = y0 + (y1 - y0) * 0.15 * hash1(i + seed * 3);
-            const p1 = y1 - (y1 - y0) * 0.3 * hash1(i * 2 + seed);
-            for (const s of [-1, 1]) if (hash1(i * 5.1 + s + seed) > 0.35) m.box(x, (p0 + p1) / 2, s * (th / 2 + 0.012), cw + 0.02, p1 - p0, 0.03, shade(PLASTER, 0.9 + 0.14 * k), 0);
-          }
+          // the brick core where it shows (the broken top, the ends where the wall steps), and a skin of plaster on both faces:
+          // stained at the foot, cracked, fallen under the crest and in patches to the courses behind
+          slab(m, x, (y0 + y1) / 2, 0, cw + 0.02, y1 - y0, th, shade(col, 0.86), y0 > 0.01 ? 'xXyY' : 'xXY');
+          for (const s of [1, -1] as const) plasterFace(m, x - cw / 2 - 0.01, x + cw / 2 + 0.01, y0, y1, (s * th) / 2, s, { plaster: PLASTER, brick: ADOBE, seed, crest: y1 > h - 0.01, bare: 0.3, stainH: 1.5 });
         };
         if (op) {
           piece(0, Math.min(h, op.y0));
           if (h > op.y1 + 0.25) piece(op.y1, h);
         } else piece(0, h);
         // footing
-        if (!op || op.y0 > 0.3) m.box(x, 0.2, 0, cw + 0.02, 0.56, th + 0.24, shade(STONE_D, 0.9 + 0.2 * k), 0);
+        if (!op || op.y0 > 0.3) mbox(m, x, 0.2, 0, cw + 0.02, 0.56, th + 0.24, shade(STONE_D, 0.9 + 0.2 * k));
         // the broken top: a course or two of loose brick
         if (!op || h > op.y1 + 0.25) {
-          if (k > 0.3) m.box(x + 0.08 * (k - 0.5), h + 0.09, 0.05 * (k - 0.5), cw * (0.5 + 0.4 * k), 0.18, th * 0.8, shade(ADOBE, 0.74 + 0.2 * k), 0);
-          if (k > 0.72) m.box(x - 0.1, h + 0.27, 0, cw * 0.4, 0.18, th * 0.6, shade(ADOBE, 0.7), 0);
+          if (k > 0.3) mbox(m, x + 0.08 * (k - 0.5), h + 0.09, 0.05 * (k - 0.5), cw * (0.5 + 0.4 * k), 0.18, th * 0.8, shade(ADOBE, 0.74 + 0.2 * k));
+          if (k > 0.72) mbox(m, x - 0.1, h + 0.27, 0, cw * 0.4, 0.18, th * 0.6, shade(ADOBE, 0.7));
         }
       }
       // lintels and sills
@@ -97,7 +95,7 @@ function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: num
         const x = (o.u0 + o.u1) / 2 - len / 2;
         const w = o.u1 - o.u0;
         if (height((o.u0 + o.u1) / 2) > o.y1 + 0.25) m.box(x, o.y1 + 0.1, 0, w + 0.5, 0.22, th + 0.1, TIMBER, 0);
-        if (o.y0 > 0.3) m.box(x, o.y0 - 0.06, 0, w + 0.3, 0.14, th + 0.16, STONE_L, 0);
+        if (o.y0 > 0.3) mbox(m, x, o.y0 - 0.06, 0, w + 0.3, 0.14, th + 0.16, STONE_L);
       }
     },
     y,
@@ -130,7 +128,7 @@ function buttress(d: Dresser, x: number, z: number, yaw: number, y: number, h: n
     (m) => {
       m.taper(0, 0, 0.75, 1.3, h * 0.55, 1.5, 0.9, 0.62, shade(ADOBE, 0.9), 0);
       m.taper(0, h * 0.55, 0.47, 1.17, h * 0.45, 0.93, 0.85, 0.4, shade(ADOBE, 0.98), 0);
-      m.box(0, 0.22, 0.8, 1.5, 0.5, 1.7, STONE_D, 0);
+      mbox(m, 0, 0.22, 0.8, 1.5, 0.5, 1.7, STONE_D);
     },
     y,
   );
@@ -143,7 +141,7 @@ function archX(m: MeshBuilder, x: number, spring: number, z: number, w: number, 
   for (let i = 0; i < n; i++) {
     const a = ((i + 0.5) / n) * Math.PI;
     m.push().translate(x + Math.cos(a) * R, spring + Math.sin(a) * R, z).rotate(0, 0, a - Math.PI / 2);
-    m.box(0, 0, 0, (Math.PI * R) / n + 0.05, 0.44, depth, shade(i === (n - 1) / 2 ? STONE_L : col, 0.88 + 0.2 * hash1(i * 3.3 + x)), 0);
+    mbox(m, 0, 0, 0, (Math.PI * R) / n + 0.05, 0.44, depth, shade(i === (n - 1) / 2 ? STONE_L : col, 0.88 + 0.2 * hash1(i * 3.3 + x)));
     m.pop();
   }
 }
@@ -255,9 +253,9 @@ function church(d: Dresser, y: number): void {
       const zf = WALL / 2 + 0.1;
       // door surround: jambs, a round arch over the timber lintel, the tympanum bricked
       for (const sx of [-1, 1]) {
-        m.box(sx * 1.6, 1.6, zf, 0.5, 3.2, 0.36, STONE, 0);
-        m.box(sx * 1.6, 3.28, zf, 0.62, 0.18, 0.46, STONE_L, 0);
-        m.box(sx * 1.6, 0.2, zf, 0.66, 0.4, 0.5, STONE_D, 0);
+        mbox(m, sx * 1.6, 1.6, zf, 0.5, 3.2, 0.36, STONE);
+        mbox(m, sx * 1.6, 3.28, zf, 0.62, 0.18, 0.46, STONE_L);
+        mbox(m, sx * 1.6, 0.2, zf, 0.66, 0.4, 0.5, STONE_D);
       }
       archX(m, 0, 3.36, zf, 2.7, 0.4, STONE);
       // one leaf of the door still hangs; the other lies in the dust
@@ -272,7 +270,7 @@ function church(d: Dresser, y: number): void {
       for (let i = 0; i < 14; i++) {
         const a = (i / 14) * Math.PI * 2;
         m.push().translate(Math.cos(a) * 1.05, 6.6 + Math.sin(a) * 1.05, zf - 0.05).rotate(0, 0, a);
-        m.box(0, 0, 0, 0.3, 0.46, 0.3, shade(i % 2 ? STONE : STONE_L, 0.95), 0);
+        mbox(m, 0, 0, 0, 0.3, 0.46, 0.3, shade(i % 2 ? STONE : STONE_L, 0.95));
         m.pop();
       }
       for (const a of [0, Math.PI / 2]) {
@@ -283,14 +281,14 @@ function church(d: Dresser, y: number): void {
       // niches either side, a saint in one, the other empty
       for (const sx of [-1, 1]) {
         m.box(sx * 3.45, 4.2, zf - 0.02, 0.9, 1.7, 0.1, 0x241a16, 0);
-        m.box(sx * 3.45, 3.28, zf + 0.06, 1.1, 0.14, 0.3, STONE_L, 0);
+        mbox(m, sx * 3.45, 3.28, zf + 0.06, 1.1, 0.14, 0.3, STONE_L);
         archX(m, sx * 3.45, 5.05, zf, 0.66, 0.2, STONE, 7);
       }
       m.taper(-3.45, 3.36, zf + 0.06, 0.36, 1.1, 0.26, 0.6, 0.7, PLASTER, 0);
       m.blob(-3.45, 4.6, zf + 0.06, 0.12, 0.14, 0.12, 5, 3, PLASTER, 0);
       // string courses and the cross on the gable
-      m.box(0, 5.2, zf, fw, 0.16, 0.2, STONE_L, 0);
-      m.box(0, 8.25, zf, 5.8, 0.14, 0.2, STONE_L, 0);
+      mbox(m, 0, 5.2, zf, fw, 0.16, 0.2, STONE_L);
+      mbox(m, 0, 8.25, zf, 5.8, 0.14, 0.2, STONE_L);
       m.box(0, 11.4, 0, 0.16, 1.9, 0.16, IRON, 0.3);
       m.box(0, 11.75, 0, 0.9, 0.14, 0.14, IRON, 0.3);
       // the flock's colours down the front
@@ -325,7 +323,7 @@ function church(d: Dresser, y: number): void {
         const rz = half - 0.4 - 1.5 * hash1(i * 5.9) ** 2;
         const s = 0.2 + 0.32 * hash1(i * 9.3);
         m.push().translate(rx, s * 0.4, rz).rotate(hash1(i) * 2, hash1(i * 3) * 6, 0);
-        m.box(0, 0, 0, s * 1.6, s, s * 1.1, shade(ADOBE, 0.72 + 0.3 * hash1(i * 4.4)), 0);
+        mbox(m, 0, 0, 0, s * 1.6, s, s * 1.1, shade(ADOBE, 0.72 + 0.3 * hash1(i * 4.4)));
         m.pop();
       }
     },
@@ -378,11 +376,11 @@ function church(d: Dresser, y: number): void {
     -Math.PI / 2, // local +z = west, down the nave; local x runs north
     (m) => {
       const w = N.z1 - N.z0;
-      m.box(0, 0.09, 2.1, w, 0.18, 4.2, STONE, 0);
-      m.box(0, 0.27, 1.8, w, 0.18, 3.6, STONE_L, 0);
+      mbox(m, 0, 0.09, 2.1, w, 0.18, 4.2, STONE);
+      mbox(m, 0, 0.27, 1.8, w, 0.18, 3.6, STONE_L);
       // the altar: a stone table, its cloth, the Deacon's ledger and a hand bell
-      m.box(0, 0.86, 1.8, 2.8, 1.0, 1.0, shade(STONE, 0.94), 0);
-      m.box(0, 1.39, 1.8, 3.1, 0.07, 1.16, STONE_L, 0);
+      mbox(m, 0, 0.86, 1.8, 2.8, 1.0, 1.0, shade(STONE, 0.94));
+      mbox(m, 0, 1.39, 1.8, 3.1, 0.07, 1.16, STONE_L);
       m.box(0, 1.2, 2.32, 2.6, 0.5, 0.03, CLOTH, 0);
       m.taper(0.9, 1.43, 1.8, 0.2, 0.24, 0.2, 0.4, 0.4, BRASS, 0.4);
       // the retablo: three tiers of carved wood, the gilt mostly gone, a figure in every niche but one
@@ -438,32 +436,32 @@ function tower(d: Dresser, y: number): void {
     (m) => {
       // the shaft: three stages, each a little narrower, a string course between
       const stage = (y0: number, h: number, w: number, k: number): void => {
-        m.box(0, y0 + h / 2, 0, w, h, w, shade(ADOBE, k), 0);
-        m.box(0, y0 + h + 0.09, 0, w + 0.3, 0.2, w + 0.3, STONE_L, 0);
+        mbox(m, 0, y0 + h / 2, 0, w, h, w, shade(ADOBE, k));
+        mbox(m, 0, y0 + h + 0.09, 0, w + 0.3, 0.2, w + 0.3, STONE_L);
         // plaster fields and slit windows on each face
         for (let f = 0; f < 4; f++) {
           m.push().rotate(0, (f * Math.PI) / 2, 0);
-          if (hash1(f * 3.1 + y0) > 0.3) m.box(0.3 * (hash1(f + y0) - 0.5) * w, y0 + h * 0.55, w / 2 + 0.012, w * 0.6, h * 0.7, 0.03, shade(PLASTER, 0.92), 0);
+          plasterFace(m, -w / 2, w / 2, y0, y0 + h, w / 2 + 0.002, 1, { plaster: shade(PLASTER, 0.96), brick: shade(ADOBE, k), seed: Math.round(f * 7 + y0 * 3), bare: 0.32, stainH: y0 < 1 ? 1.5 : 0 });
           m.box(0, y0 + h * 0.6, w / 2 + 0.03, 0.34, 1.3, 0.06, 0x17100e, 0);
           m.pop();
         }
       };
-      m.box(0, 0.4, 0, W + 0.6, 0.8, W + 0.6, STONE_D, 0);
+      mbox(m, 0, 0.4, 0, W + 0.6, 0.8, W + 0.6, STONE_D);
       stage(0.8, 5.4, W, 0.94);
       stage(6.4, 4.6, W - 0.4, 1.0);
       stage(11.2, 2.6, W - 0.8, 0.96);
       // the belfry: four corner piers, an arch on every side, the Brass Bell in the middle of it
       const by = 14.0;
       const bw = W - 0.9;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) m.box(sx * (bw / 2 - 0.5), by + 1.7, sz * (bw / 2 - 0.5), 1.0, 3.4, 1.0, shade(ADOBE, 0.98), 0);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) mbox(m, sx * (bw / 2 - 0.5), by + 1.7, sz * (bw / 2 - 0.5), 1.0, 3.4, 1.0, shade(ADOBE, 0.98));
       for (let f = 0; f < 4; f++) {
         m.push().rotate(0, (f * Math.PI) / 2, 0);
         archX(m, 0, by + 2.3, bw / 2 - 0.5, bw - 2.2, 0.9, ADOBE, 9);
-        m.box(0, by + 0.5, bw / 2 - 0.5, bw - 2.0, 0.16, 0.5, STONE_L, 0);
+        mbox(m, 0, by + 0.5, bw / 2 - 0.5, bw - 2.0, 0.16, 0.5, STONE_L);
         m.pop();
       }
-      m.box(0, by + 4.25, 0, bw + 0.1, 1.0, bw + 0.1, shade(ADOBE, 0.92), 0);
-      m.box(0, by + 4.85, 0, bw + 0.5, 0.22, bw + 0.5, STONE_L, 0);
+      mbox(m, 0, by + 4.25, 0, bw + 0.1, 1.0, bw + 0.1, shade(ADOBE, 0.92));
+      mbox(m, 0, by + 4.85, 0, bw + 0.5, 0.22, bw + 0.5, STONE_L);
       // the bell: headstock, crown, waist, lip, and the low sun on its shoulder
       m.box(0, by + 3.35, 0, bw - 1.2, 0.3, 0.34, TIMBER, 0);
       m.cyl(0, by + 2.95, by + 3.25, 0, 0.3, 0.2, 8, shade(BRASS, 0.8), 0.5);
@@ -480,7 +478,7 @@ function tower(d: Dresser, y: number): void {
       m.blob(0, by + 7.8, 0, 0.26, 0.26, 0.26, 6, 4, BRASS, 0.4);
       m.box(0, by + 9.0, 0, 0.14, 2.2, 0.14, IRON, 0.3);
       m.box(0, by + 9.4, 0, 1.1, 0.14, 0.14, IRON, 0.3);
-      m.box(bw / 2 + 0.1, by + 4.85, -bw / 2 - 0.1, 1.1, 0.3, 1.1, shade(ADOBE, 0.6), 0);
+      mbox(m, bw / 2 + 0.1, by + 4.85, -bw / 2 - 0.1, 1.1, 0.3, 1.1, shade(ADOBE, 0.6));
       // crows on the cornice
       for (let i = 0; i < 5; i++) {
         const a = hash1(i * 3.7) * Math.PI * 2;
@@ -507,10 +505,10 @@ function atrium(d: Dresser, y: number): void {
     C.z,
     0,
     (m) => {
-      for (let i = 0; i < 3; i++) m.box(0, 0.15 + i * 0.3, 0, 2.6 - i * 0.7, 0.3, 2.6 - i * 0.7, shade(STONE, 0.9 + 0.08 * i), 0);
-      m.box(0, 2.9, 0, 0.36, 4.0, 0.36, STONE_L, 0);
-      m.box(0, 3.9, 0, 0.36, 0.36, 1.9, STONE_L, 0);
-      m.box(0, 4.92, 0, 0.5, 0.1, 0.5, STONE, 0);
+      for (let i = 0; i < 3; i++) mbox(m, 0, 0.15 + i * 0.3, 0, 2.6 - i * 0.7, 0.3, 2.6 - i * 0.7, shade(STONE, 0.9 + 0.08 * i));
+      mbox(m, 0, 2.9, 0, 0.36, 4.0, 0.36, STONE_L);
+      mbox(m, 0, 3.9, 0, 0.36, 0.36, 1.9, STONE_L);
+      mbox(m, 0, 4.92, 0, 0.5, 0.1, 0.5, STONE);
       // the flock have hung it with bells and tied it with red
       for (const s of [-1, 1]) {
         m.rod([0, 3.74, s * 0.8], [0, 3.2, s * 0.8], 0.008, 0.008, 3, 0x9a8a70, 0);
@@ -565,9 +563,9 @@ function cloister(d: Dresser, y: number): void {
   const G = MISSION_TOP.garth;
   // ---- the arcade: the east walk still stands, the south walk is drums in the weeds
   const column = (m: MeshBuilder, x: number, z: number, h = 2.7): void => {
-    m.box(x, 0.15, z, 0.74, 0.3, 0.74, STONE_D, 0);
+    mbox(m, x, 0.15, z, 0.74, 0.3, 0.74, STONE_D);
     m.cyl(x, 0.3, h, z, 0.27, 0.23, 8, shade(STONE, 0.92 + 0.14 * hash1(x * 3 + z)), 0);
-    if (h > 2.6) m.box(x, h + 0.1, z, 0.7, 0.2, 0.7, STONE_L, 0);
+    if (h > 2.6) mbox(m, x, h + 0.1, z, 0.7, 0.2, 0.7, STONE_L);
   };
   const ex = G.x1 + 0.3;
   d.place(
@@ -582,7 +580,7 @@ function cloister(d: Dresser, y: number): void {
         if (i === 3) continue; // one arch has dropped out
         m.push().translate(ex, 0, G.z0 + 0.5 + (i + 0.5) * step).rotate(0, Math.PI / 2, 0);
         archX(m, 0, 2.9, 0, step - 0.75, 0.6, ADOBE, 9);
-        m.box(0, 2.9 + step / 2 + 0.36, 0, step + 0.1, 0.5, 0.6, shade(ADOBE, 0.9), 0);
+        mbox(m, 0, 2.9 + step / 2 + 0.36, 0, step + 0.1, 0.5, 0.6, shade(ADOBE, 0.9));
         m.pop();
       }
       // the walk's back wall and what is left of its roof poles
@@ -602,8 +600,8 @@ function cloister(d: Dresser, y: number): void {
         const gx = G.x0 + 1.4 + i * 1.5;
         const gz = G.z0 + 2.4;
         m.box(gx, 0.08, gz + 0.9, 0.7, 0.16, 1.7, shade(0x9a7458, 0.9 + 0.1 * (i % 2)), 0);
-        m.box(gx, 0.55, gz, 0.12, 1.1, 0.1, STONE_L, 0);
-        m.box(gx, 0.78, gz, 0.5, 0.12, 0.1, STONE_L, 0);
+        mbox(m, gx, 0.55, gz, 0.12, 1.1, 0.1, STONE_L);
+        mbox(m, gx, 0.78, gz, 0.5, 0.12, 0.1, STONE_L);
       }
       const tx = G.x0 + 3.2;
       const tz = G.z1 - 4.2;
@@ -640,8 +638,8 @@ function cloister(d: Dresser, y: number): void {
       for (let i = 0; i < N; i++) {
         const a = ((i + 0.5) / N) * Math.PI * 2;
         m.push().translate(Math.cos(a) * R, 0, Math.sin(a) * R).rotate(0, -a, 0);
-        m.box(0, 0.42, 0, 0.46, 0.84, (2 * Math.PI * R) / N + 0.04, shade(STONE, 0.88 + 0.2 * hash1(i * 2.9)), 0);
-        m.box(0, 0.88, 0, 0.56, 0.1, (2 * Math.PI * R) / N + 0.06, STONE_L, 0);
+        mbox(m, 0, 0.42, 0, 0.46, 0.84, (2 * Math.PI * R) / N + 0.04, shade(STONE, 0.88 + 0.2 * hash1(i * 2.9)));
+        mbox(m, 0, 0.88, 0, 0.56, 0.1, (2 * Math.PI * R) / N + 0.06, STONE_L);
         m.pop();
       }
       // the dark, and a breath of the green light below
@@ -701,7 +699,7 @@ function stairMouth(d: Dresser, y: number): void {
     225.9,
     0.42,
     (m) => {
-      for (const sx of [-1, 1]) m.box(sx * 2.0, 1.4, 0, 0.3, 2.8, 0.3, STONE, 0);
+      for (const sx of [-1, 1]) mbox(m, sx * 2.0, 1.4, 0, 0.3, 2.8, 0.3, STONE);
       for (let i = 0; i < 9; i++) {
         const a0 = (i / 9) * Math.PI;
         const a1 = ((i + 1) / 9) * Math.PI;

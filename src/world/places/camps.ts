@@ -3,7 +3,7 @@
 // Everything down in the Sorrow that is not the railroad or the Halt. Each
 // prop stands on the baked ground at its own spot; positions are surveyed
 // against the height map and the game's spawn / chest / post tables.
-import { beam, tbox, trod } from '../props/joinery';
+import { beam, mbox, tbox, trod } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { Rng, hash1 } from '../../core/noise';
@@ -2555,7 +2555,7 @@ function chimneyRuin(d: Dresser, keep: KeepOut[]): void {
     const stone = (x: number, z: number): void => {
       if (r.next() < 0.14) return;
       const s = 0.26 + 0.14 * r.next();
-      m.box(x, s * 0.4, z, 0.5 + 0.2 * r.next(), s, 0.36, shade(r.next() < 0.3 ? CHAR : ROCK_DK, 0.75 + 0.4 * r.next()), 0);
+      mbox(m, x, s * 0.4, z, 0.5 + 0.2 * r.next(), s, 0.36, shade(r.next() < 0.3 ? CHAR : ROCK_DK, 0.75 + 0.4 * r.next()));
     };
     for (let x = -HXW; x <= HXW + 0.01; x += 0.64) {
       if (Math.abs(x) > 0.9) stone(x, ZN);
