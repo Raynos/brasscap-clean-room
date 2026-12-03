@@ -11,8 +11,9 @@ function fail(e: unknown): void {
 }
 
 const canvas = document.getElementById('game') as HTMLCanvasElement;
-// ?base: the render base (src/base) draws everything, on three's WebGPURenderer
-const base = q.has('base') ? import('./base/gfx').then((b) => b.installBase(canvas)) : Promise.resolve();
+// The render base (src/base) draws everything, on three's WebGPURenderer. ?old
+// opens the game on the renderer it replaced, until that is deleted.
+const base = q.has('old') ? Promise.resolve() : import('./base/gfx').then((b) => b.installBase(canvas));
 
 if (q.has('cam') || q.has('show')) {
   base.then(() => import('./debug/flycam')).catch(fail);

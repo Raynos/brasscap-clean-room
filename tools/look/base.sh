@@ -2,7 +2,7 @@
 # Look at the game on the render base (src/base) and read the frame's numbers.
 #   tools/look/base.sh [-p] name='query' name2='query' ...
 #     -p  phone portrait 402x874 at dpr 2 (default: desktop 1440x900 at dpr 1)
-# Each shot opens ?base&<query>, waits for the game to run 240 frames, prints
+# Each shot opens ?<query> (the base is the default renderer), waits for the game to run 240 frames, prints
 # tier, backend, draws, triangles, the median CPU ms of the render call, lamps
 # lit and shaders with no port, then saves .shots/base-<name>.png. Add `old`
 # as a name prefix (old-name=...) to shoot the same query on the old renderer.
@@ -25,7 +25,7 @@ first=1
 for arg in "$@"; do
   name="${arg%%=*}"; query="${arg#*=}"
   [ "$query" = "$arg" ] && query=""
-  case "$name" in old-*) url="${URL}?${query}" ;; *) url="${URL}?base&${query}" ;; esac
+  case "$name" in old-*) url="${URL}?old&${query}" ;; *) url="${URL}?${query}" ;; esac
   if [ $first = 1 ]; then
     agent-browser open "$url" >/dev/null
     agent-browser set viewport $W $H $DPR >/dev/null
