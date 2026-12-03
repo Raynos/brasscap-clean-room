@@ -39,10 +39,12 @@ export function strataTexture(): THREE.DataTexture {
     [40, 0x62302f],
     [60, 0x7c382c],
     [92, 0x93402b],
-    [116, 0xa24a2e],
-    [119, 0xdcb08a],
-    [127, 0xd3a27a],
-    [130, 0xae4a2a],
+    // (the cream bed lies 8 m lower than it did: at 119 to 127 it ran at the height of Perdition's
+    // street, and the cliff foot behind the pale church was a white wall with nothing to stand off)
+    [108, 0xa24a2e],
+    [111, 0xdcb08a],
+    [119, 0xd3a27a],
+    [122, 0xae4a2a],
     [165, 0xb8552f],
     [182, 0xc46236],
     [200, 0xc96c3e],
