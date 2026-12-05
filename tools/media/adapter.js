@@ -51,6 +51,15 @@ window.MEDIA_ADAPTER = {
 
   init: { touch: true, virtualNow: true },
 
+  // staging frames pumped back to back (the kit README, "Faster takes"):
+  // checked 2026-12-05 on 34 stills from every section, three views, against
+  // two plain runs and the library: mean pixel difference max 36.3 (plain
+  // against plain 37.2, features/stampede and raid, which move run to run);
+  // staging 5.6 s to 1.8 s a take. Where fast takes differ from plain ones
+  // (hud/train, hud/storm-card, features/horse-race) they match the library:
+  // a browser capped at 30 fps runs the HUD's CSS fades on the wall clock.
+  fastPump: true,
+
   inject: [],
 
   // ====================================================== page side (verbs)
