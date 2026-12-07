@@ -101,6 +101,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 /** How long the dead lie where they fell, and how long the ground takes to have them, seconds. */
 const CORPSE_LIES = 6;
 const CORPSE_SINKS = 3.2;
+/** Height of the feeler that stops a walker at a wall, metres over the feet. */
+const KNEE = 0.55;
 
 export class Mob implements MobView {
   readonly uid = nextUid++;
@@ -750,7 +752,7 @@ export class Mob implements MobView {
     let nz = this.pos.z;
     if (sp > 0.01) {
       // a feeler at knee height stops them walking into buildings and rock
-      _a.set(this.pos.x, this.pos.y + 0.55, this.pos.z);
+      _a.set(this.pos.x, this.pos.y + KNEE, this.pos.z);
       _b.set(vx / sp, 0, vz / sp);
       const reach = this.body.radius + sp * dt + 0.15;
       const h = this.burrowed ? null : ph.raycast(_a, _b, reach);
@@ -761,12 +763,20 @@ export class Mob implements MobView {
           vx -= h.normal.x * into;
           vz -= h.normal.z * into;
           this.blocked = Math.hypot(vx, vz) < sp * 0.35;
+          // the way it slides must be clear too: along one face it ran into the next (a corner, a
+          // lip), and the body went into the rock
+          const ss = Math.hypot(vx, vz);
+          const h2 = ss > 0.01 ? ph.raycast(_a, _b.set(vx / ss, 0, vz / ss), this.body.radius + ss * dt + 0.15) : null;
+          if (h2 && h2.normal.y < 0.6) {
+            vx = vz = 0;
+            this.blocked = true;
+          }
         }
       }
       nx += vx * dt;
       nz += vz * dt;
     }
-    let gy = ph.groundY(nx, this.pos.y + 1.3, nz, 12);
+    let gy = this.burrowed ? ph.groundY(nx, this.pos.y + 1.3, nz, 12) : this.ground(nx, nz);
     // (a burrower goes under walls, so nothing stops it at the knee: a floor or a
     // footing in its way is a step up it cannot take, or it surfaces on a roof.
     // It goes round instead, to the side it favours, and changes its mind if that side is shut.)
@@ -784,11 +794,11 @@ export class Mob implements MobView {
         this.skirt = -this.skirt;
       }
     }
-    if (gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45)) {
-      // a drop: stay put
+    if (gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || this.roofed) {
+      // a drop, or rock hanging too low to walk under: stay put
       this.blocked = true;
       this.vel.x = this.vel.z = 0;
-      const here = ph.groundY(this.pos.x, this.pos.y + 1.3, this.pos.z, 12);
+      const here = this.burrowed ? ph.groundY(this.pos.x, this.pos.y + 1.3, this.pos.z, 12) : this.ground(this.pos.x, this.pos.z);
       if (here > -Infinity) this.settle(here, dt);
       return;
     }
@@ -799,6 +809,32 @@ export class Mob implements MobView {
 
   /** Which way round an obstacle a burrower goes. */
   private skirt = 1;
+
+  /** The last `ground` found rock hanging over open ground lower than the probe starts. */
+  private roofed = false;
+
+  /**
+   * The ground at (x, z) for feet at pos.y: the first surface down from 1.3 m over the feet, so a
+   * body set a little into a slope climbs out of it. But where rock hangs over open ground lower
+   * than that (a shelf's lip, a ledge, a low cave roof: the knee feeler passes under it), that
+   * first surface is the rock's underside. Settled onto it, the body was lifted up into the rock,
+   * every probe after started inside it, and it stayed there. So when the surface found is over
+   * the knee and there is a floor under the knee, that floor is the ground and `roofed` is set.
+   */
+  private ground(x: number, z: number): number {
+    const ph = this.host.physics;
+    const y = this.pos.y;
+    const gy = ph.groundY(x, y + 1.3, z, 12);
+    this.roofed = false;
+    if (gy > y + KNEE) {
+      const floor = ph.groundY(x, y + KNEE, z, KNEE + 1);
+      if (floor > -Infinity) {
+        this.roofed = true;
+        return floor;
+      }
+    }
+    return gy;
+  }
 
   private settle(gy: number, dt: number): void {
     if (this.pos.y > gy + 0.02) {
