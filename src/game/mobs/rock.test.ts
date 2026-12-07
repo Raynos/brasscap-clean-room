@@ -75,6 +75,23 @@ describe('a walker and the rock', () => {
       expect(m.pos.z, `t=${t.toFixed(2)}`).toBeLessThan(3);
     }
   });
+
+  it('a wyrm that surfaced under a shelf still moves once it burrows', async () => {
+    const ph = await Physics.create();
+    rockBox(ph, -20, -2, -20, 20, 0, 20);
+    rockBox(ph, -20, 1, 4, 20, 4, 8); // a shelf, its underside a metre up
+    ph.step();
+    const def = getEnemy('tunnel_wyrm')!;
+    const brain: MobBrain = { think: (m) => void m.moveTo(12, 6, def.speed) };
+    const m = new Mob(def, 5, brain, hostFor(ph, far), 7);
+    m.place(0, 0, 6, 0); // under the shelf
+    m.burrow(false);
+    m.update(DT); // a walker here is roofed and stays put
+    expect(m.pos.x).toBeCloseTo(0);
+    m.burrow(true); // a burrower goes under it
+    for (let t = 0; t < 2; t += DT) m.update(DT);
+    expect(m.pos.x).toBeGreaterThan(1);
+  });
 });
 
 /** The baked rock, as the game collides with it (world/terrain.ts, physics.ts). */
