@@ -794,8 +794,9 @@ export class Mob implements MobView {
         this.skirt = -this.skirt;
       }
     }
-    if (gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || this.roofed) {
-      // a drop, or rock hanging too low to walk under: stay put
+    if (gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || (!this.burrowed && this.roofed)) {
+      // a drop, or rock hanging too low to walk under: stay put (`roofed` is a walker's; a burrower
+      // goes under the rock, and the flag it surfaced with would hold it there)
       this.blocked = true;
       this.vel.x = this.vel.z = 0;
       const here = this.burrowed ? ph.groundY(this.pos.x, this.pos.y + 1.3, this.pos.z, 12) : this.ground(this.pos.x, this.pos.z);
