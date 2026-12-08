@@ -35,10 +35,10 @@ ev() { printf '%s' "$1" | agent-browser eval --stdin 2>/dev/null || true; }
 # game writes its own save as it unloads).
 SAVE="$ROOT/.shots/storyrun.save.json"
 agent-browser open "${BASE}package.json" >/dev/null
-if [ -n "$NEW" ]; then ev 'localStorage.removeItem("brasscap.save"); 1' >/dev/null; fi
+if [ -n "$NEW" ]; then ev 'localStorage.removeItem("brasscap.save.v2"); 1' >/dev/null; fi
 SAVE_IN="${SR_SAVE:-$SAVE}"
 if [ -z "$NEW" ] && [ -s "$SAVE_IN" ]; then
-  python3 -c 'import json,sys; print("localStorage.setItem(\"brasscap.save\", " + json.dumps(open(sys.argv[1]).read()) + "); 1")' "$SAVE_IN" | agent-browser eval --stdin >/dev/null
+  python3 -c 'import json,sys; print("localStorage.setItem(\"brasscap.save.v2\", " + json.dumps(open(sys.argv[1]).read()) + "); 1")' "$SAVE_IN" | agent-browser eval --stdin >/dev/null
   echo "save restored from ${SAVE_IN#$ROOT/}"
 fi
 agent-browser set viewport $VIEW >/dev/null
@@ -65,7 +65,7 @@ if [ -n "$FRONT" ]; then
   shoot sr_ridein
   p0="$(ev 'JSON.stringify([__bc.game.player.pos.x.toFixed(1), __bc.game.player.pos.z.toFixed(1)])')"
   agent-browser wait 8000 >/dev/null
-  echo "front: ride in from $p0 to $(ev 'JSON.stringify([__bc.game.player.pos.x.toFixed(1), __bc.game.player.pos.z.toFixed(1)])'), saves: $(ev 'localStorage.getItem("brasscap.save") ? "one" : "none"')" | tee -a "$LOG"
+  echo "front: ride in from $p0 to $(ev 'JSON.stringify([__bc.game.player.pos.x.toFixed(1), __bc.game.player.pos.z.toFixed(1)])'), saves: $(ev 'localStorage.getItem("brasscap.save.v2") ? "one" : "none"')" | tee -a "$LOG"
 else
   agent-browser open "${BASE}?${query}" >/dev/null
   booted
@@ -129,10 +129,10 @@ if [ -n "$FRONT" ]; then
   agent-browser wait 500 >/dev/null
   ev 'document.querySelector("[data-act=mok]").click(); 1' >/dev/null
   agent-browser wait 1500 >/dev/null
-  echo "quit: $(ev 'JSON.stringify({ title: [...document.querySelectorAll("[data-front]")].map((b) => b.textContent), msg: (document.querySelector(".front .msg") || {}).textContent, paused: __bc.game.paused, save: !!localStorage.getItem("brasscap.save") })')" | tee -a "$LOG"
+  echo "quit: $(ev 'JSON.stringify({ title: [...document.querySelectorAll("[data-front]")].map((b) => b.textContent), msg: (document.querySelector(".front .msg") || {}).textContent, paused: __bc.game.paused, save: !!localStorage.getItem("brasscap.save.v2") })')" | tee -a "$LOG"
   shoot sr_quit
 fi
-ev '(__bc.game.rpg.autosave && __bc.game.rpg.autosave.flush(true), localStorage.getItem("brasscap.save"))' | python3 -c '
+ev '(__bc.game.rpg.autosave && __bc.game.rpg.autosave.flush(true), localStorage.getItem("brasscap.save.v2"))' | python3 -c '
 import json, sys
 raw = sys.stdin.read().strip()
 try:

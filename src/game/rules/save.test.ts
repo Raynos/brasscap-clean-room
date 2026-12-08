@@ -4,17 +4,22 @@ import { newGame, PlayerState } from './player-state';
 import {
   Autosave,
   deleteSave,
+  LEGACY_KEYS,
   loadOrNew,
   MemoryStorage,
   MIGRATIONS,
   migrate,
+  nukeLegacySaves,
   readSave,
   SAVE_KEY,
   SAVE_VERSION,
+  SaveDropped,
   writeSave,
 } from './save';
 
 beforeEach(() => bus.clear());
+
+const WORLD = 'c198a87d3ec986d4';
 
 describe('save round trip', () => {
   it('writes and reads back the same game', () => {
@@ -29,10 +34,21 @@ describe('save round trip', () => {
     p.save.discovered.push('brasscap');
     p.save.collected.push('brass_cap_03');
     p.save.pos = [1, 2, 3];
-    writeSave(store, p.save);
-    const back = readSave(store);
+    writeSave(store, p.save, WORLD);
+    const back = readSave(store, SAVE_KEY, WORLD);
     expect(back.source).toBe('main');
     expect(back.data).toEqual(p.save);
+    expect(back.spot).toEqual([1, 2, 3]);
+    expect(back.stale).toBe(false);
+  });
+
+  it('stores the envelope: version, world stamp, when', () => {
+    const store = new MemoryStorage();
+    writeSave(store, newGame(), WORLD);
+    const env = JSON.parse(store.getItem(SAVE_KEY)!);
+    expect(env.v).toBe(SAVE_VERSION);
+    expect(env.world).toBe(WORLD);
+    expect(typeof env.savedAt).toBe('number');
   });
 
   it('starts fresh when there is nothing', () => {
@@ -45,27 +61,29 @@ describe('save round trip', () => {
     const store = new MemoryStorage();
     const a = newGame();
     a.money = 111;
-    writeSave(store, a);
+    writeSave(store, a, WORLD);
     const b = newGame();
     b.money = 222;
-    writeSave(store, b); // a becomes the backup
+    writeSave(store, b, WORLD); // a becomes the backup
     store.setItem(SAVE_KEY, '{"level": 3, "bags": [');
     const r = readSave(store);
     expect(r.source).toBe('backup');
     expect(r.data?.money).toBe(111);
     expect(r.error).toBeTruthy();
+    // the corrupt one is gone, not kept to fail on every boot
+    expect(store.getItem(SAVE_KEY)).toBeNull();
   });
 
   it('never backs up a corrupt save over a good one', () => {
     const store = new MemoryStorage();
     const a = newGame();
     a.money = 111;
-    writeSave(store, a);
-    writeSave(store, a);
+    writeSave(store, a, WORLD);
+    writeSave(store, a, WORLD);
     store.setItem(SAVE_KEY, 'garbage');
     const b = newGame();
     b.money = 333;
-    writeSave(store, b);
+    writeSave(store, b, WORLD);
     store.setItem(SAVE_KEY, 'garbage again');
     expect(readSave(store).data?.money).toBe(111);
   });
@@ -84,7 +102,8 @@ describe('save round trip', () => {
     store.setItem(
       SAVE_KEY,
       JSON.stringify({
-        version: SAVE_VERSION,
+        v: SAVE_VERSION,
+        world: WORLD,
         level: 99,
         bags: [{ id: 'jerky', count: 2 }, { id: 5 }, null],
         equipped: { melee: 'knife_bowie' },
@@ -99,6 +118,81 @@ describe('save round trip', () => {
     expect(d.equipped.thrown).toBeNull();
     expect(d.flags).toEqual({});
   });
+
+  it('drops ids this build does not know: items, quests, places', () => {
+    const store = new MemoryStorage();
+    const s = newGame();
+    s.bags.push({ id: 'item_cut_in_a_remaster', count: 3 });
+    s.equipped.hat = 'hat_cut_in_a_remaster';
+    s.quests.mq01 = { state: 'active', objective: 99, count: 0 };
+    s.quests.quest_cut_in_a_remaster = { state: 'active', objective: 0, count: 0 };
+    s.discovered.push('brasscap', 'place_cut_in_a_remaster');
+    writeSave(store, s, WORLD);
+    const d = readSave(store).data!;
+    expect(d.bags.some((b) => b.id === 'item_cut_in_a_remaster')).toBe(false);
+    expect(d.equipped.hat).toBeNull();
+    expect(Object.keys(d.quests)).toEqual(['mq01']);
+    expect(d.quests.mq01!.objective).toBeLessThan(99);
+    expect(d.discovered).toEqual(['brasscap']);
+  });
+});
+
+describe('the world stamp', () => {
+  it('a save from another world loads its progress, not its spot', () => {
+    const store = new MemoryStorage();
+    const s = newGame();
+    s.money = 77;
+    s.pos = [120, 250, 40];
+    writeSave(store, s, 'the-world-before-the-remaster');
+    const r = readSave(store, SAVE_KEY, WORLD);
+    expect(r.data?.money).toBe(77);
+    expect(r.stale).toBe(true);
+    expect(r.spot).toBeNull();
+  });
+
+  it('a save from this world gives its spot (still to be checked for open ground)', () => {
+    const store = new MemoryStorage();
+    const s = newGame();
+    s.pos = [120, 250, 40];
+    writeSave(store, s, WORLD);
+    expect(readSave(store, SAVE_KEY, WORLD).spot).toEqual([120, 250, 40]);
+  });
+
+  it('a save with no stamp is dropped and its key removed', () => {
+    const store = new MemoryStorage();
+    store.setItem(SAVE_KEY, JSON.stringify({ ...newGame(), v: SAVE_VERSION }));
+    const r = readSave(store, SAVE_KEY, WORLD);
+    expect(r.data).toBeNull();
+    expect(store.getItem(SAVE_KEY)).toBeNull();
+  });
+});
+
+describe('the saves from before the stamp', () => {
+  // as every shipped build from V1 (c374dea) to V2 (56b7058) wrote it: no envelope, a raw spot
+  const v1 = () => JSON.stringify({ ...newGame(), version: 1, level: 6, money: 300, pos: [228, 251, 60] });
+
+  it('are removed on boot, both keys, and nothing else', () => {
+    const store = new MemoryStorage();
+    store.setItem('brasscap.save', v1());
+    store.setItem('brasscap.save.bak', v1());
+    store.setItem('brasscap.prefs', '{"music":0.2}');
+    store.setItem('driftwood-save-v1', '{"x":1}'); // another room on the same origin
+    expect(nukeLegacySaves(store)).toEqual([...LEGACY_KEYS]);
+    expect(store.getItem('brasscap.save')).toBeNull();
+    expect(store.getItem('brasscap.save.bak')).toBeNull();
+    expect(store.getItem('brasscap.prefs')).toBe('{"music":0.2}');
+    expect(store.getItem('driftwood-save-v1')).toBe('{"x":1}');
+    // so the title has nothing to Continue
+    expect(readSave(store).source).toBe('none');
+  });
+
+  it('under the new key are dropped too (version 1, no migration), the key removed', () => {
+    const store = new MemoryStorage();
+    store.setItem(SAVE_KEY, v1());
+    const r = readSave(store, SAVE_KEY, WORLD);
+    expect(r.source).toBe('none');
+    expect(store.getItem(SAVE_KEY)).toBeNull();
+  });
 });
 
 describe('migration', () => {
@@ -107,17 +201,27 @@ describe('migration', () => {
   });
 
   it('runs registered steps up to the current version', () => {
-    MIGRATIONS[0] = (old) => ({ ...old, money: 7 });
-    const out = migrate({ level: 2, bags: [], equipped: {} });
+    MIGRATIONS[SAVE_VERSION - 1] = (old) => ({ ...old, money: 7 });
+    const out = migrate({ v: SAVE_VERSION - 1, level: 2, bags: [], equipped: {} });
+    expect(out.v).toBe(SAVE_VERSION);
     expect(out.version).toBe(SAVE_VERSION);
     expect(out.money).toBe(7);
   });
 
-  it('rejects saves from the future', () => {
-    expect(() => migrate({ version: SAVE_VERSION + 1 })).toThrow();
+  it('drops a save of another version with no migration: never half-loaded', () => {
+    expect(() => migrate({ v: SAVE_VERSION - 1 })).toThrow(SaveDropped);
     const store = new MemoryStorage();
-    store.setItem(SAVE_KEY, JSON.stringify({ ...newGame(), version: SAVE_VERSION + 1 }));
+    store.setItem(SAVE_KEY, JSON.stringify({ ...newGame(), v: SAVE_VERSION - 1, version: SAVE_VERSION - 1, world: WORLD }));
+    expect(readSave(store, SAVE_KEY, WORLD).data).toBeNull();
+    expect(store.getItem(SAVE_KEY)).toBeNull();
+  });
+
+  it('drops saves from the future', () => {
+    expect(() => migrate({ v: SAVE_VERSION + 1 })).toThrow(SaveDropped);
+    const store = new MemoryStorage();
+    store.setItem(SAVE_KEY, JSON.stringify({ ...newGame(), v: SAVE_VERSION + 1, world: WORLD }));
     expect(readSave(store).source).toBe('none');
+    expect(store.getItem(SAVE_KEY)).toBeNull();
   });
 });
 
@@ -130,7 +234,7 @@ describe('autosave', () => {
     const s = newGame();
     let written = 0;
     bus.on('save:written', () => written++);
-    const auto = new Autosave({ storage: store, get: () => s, delayMs: 1000, maxWaitMs: 5000 });
+    const auto = new Autosave({ storage: store, get: () => s, world: WORLD, delayMs: 1000, maxWaitMs: 5000 });
     auto.request();
     vi.advanceTimersByTime(500);
     s.money = 50;
@@ -141,13 +245,14 @@ describe('autosave', () => {
     vi.advanceTimersByTime(200);
     expect(written).toBe(1);
     expect(readSave(store).data?.money).toBe(50);
+    expect(JSON.parse(store.getItem(SAVE_KEY)!).world).toBe(WORLD);
   });
 
   it('writes within maxWait under constant requests', () => {
     const store = new MemoryStorage();
     let written = 0;
     bus.on('save:written', () => written++);
-    const auto = new Autosave({ storage: store, get: () => newGame(), delayMs: 1000, maxWaitMs: 3000 });
+    const auto = new Autosave({ storage: store, get: () => newGame(), world: WORLD, delayMs: 1000, maxWaitMs: 3000 });
     for (let t = 0; t < 3500; t += 500) {
       auto.request();
       vi.advanceTimersByTime(500);
@@ -158,7 +263,7 @@ describe('autosave', () => {
 
   it('flushes on demand', () => {
     const store = new MemoryStorage();
-    const auto = new Autosave({ storage: store, get: () => newGame() });
+    const auto = new Autosave({ storage: store, get: () => newGame(), world: WORLD });
     expect(auto.flush()).toBe(false);
     auto.request();
     expect(auto.pending).toBe(true);

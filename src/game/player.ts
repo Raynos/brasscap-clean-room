@@ -117,7 +117,13 @@ export class Player {
     return out.set(this.pos.x, this.pos.y + 1.05, this.pos.z);
   }
 
-  teleport(x: number, y: number, z: number, yaw = this.yaw): void {
+  /**
+   * Put the drifter at (x, y, z). `settle` drops him onto the first ground
+   * under a point 2 m over that; leave it off for a spot already checked as
+   * open ground (unstuck.ts): under a low roof or a gallery's ceiling the
+   * settle lands him on top of it, or in it.
+   */
+  teleport(x: number, y: number, z: number, yaw = this.yaw, settle = true): void {
     this.pos.set(x, y, z);
     this.vel.set(0, 0, 0);
     this.impulse.set(0, 0, 0);
@@ -128,7 +134,7 @@ export class Player {
     this.physics.streamTerrain(this.pos, true);
     this.physics.step();
     // settle onto whatever is below
-    const gy = this.physics.groundY(x, y + 2, z, 80);
+    const gy = settle ? this.physics.groundY(x, y + 2, z, 80) : -Infinity;
     if (gy > -Infinity) this.pos.y = gy;
     this.syncBody();
     this.human.root.position.copy(this.pos);

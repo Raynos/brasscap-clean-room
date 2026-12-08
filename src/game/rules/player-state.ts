@@ -9,7 +9,8 @@ import { poi } from '../../world/pois';
 import { BASE_BAG_SLOTS, type EquipResult, type EquipSlot, Inventory } from './inventory';
 import { MAX_LEVEL, playerBaseHp, playerBaseStamina, xpToNext } from './leveling';
 
-export const SAVE_VERSION = 1;
+/** The save's version (rules/save.ts): 2 is the enveloped save with its world stamp. */
+export const SAVE_VERSION = 2;
 
 /** Flag key holding the extra saddlebag slots from used upgrades. */
 export const BAG_SLOTS_FLAG = 'bag_slots';

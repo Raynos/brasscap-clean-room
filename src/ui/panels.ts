@@ -46,6 +46,8 @@ export interface PanelDeps {
   onVolume?: (master: number, music: number, sfx: number) => void;
   /** "Save & Quit to title". Defaults to location.reload(). */
   quit?: () => void;
+  /** "Unstuck": the nearest open ground, or pressed again soon after, the hitching post (game/unstuck.ts). */
+  unstuck?: () => void;
   /** The chat log (src/game/rpg/chat.ts). */
   chat?: ChatDeps;
 }
@@ -1076,6 +1078,11 @@ export class Panels {
         this.render(false);
         return;
       }
+      case 'unstuck':
+        // out of the menu and into the world first, so the move is seen
+        this.close();
+        this.deps.unstuck?.();
+        return;
       case 'quit':
         this.confirm('Save & quit to title?', 'Your progress is saved where you stand.', 'Quit', () => {
           if (this.deps.quit) this.deps.quit();
@@ -2164,6 +2171,7 @@ export class Panels {
       ${btn('resume', '', 'jump', 'Resume', 'pri')}
       ${btn('page', 'settings', 'gear', 'Settings')}
       ${btn('page', 'controls', this.ctlDevice === 'kbm' ? 'keyboard' : this.ctlDevice === 'pad' ? 'gamepad' : 'interact', 'Controls')}
+      ${this.deps.unstuck ? btn('unstuck', '', 'compass', 'Unstuck', 'quiet') : ''}
       ${btn('quit', '', 'close', 'Save &amp; Quit to Title', 'quiet')}
     </div><p class="pz-ver">Brasscap Mesa · Level ${this.deps.state.level} · ${this.playTime()}</p>`;
     const detail = page === 'controls' ? this.controlsHtml() : this.settingsHtml();

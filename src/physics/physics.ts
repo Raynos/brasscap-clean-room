@@ -3,6 +3,7 @@
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { TerrainChunk } from '../world/terrain';
+import { RockColumns } from './rock';
 
 export { RAPIER };
 
@@ -54,6 +55,10 @@ export class Physics {
   private pending: TerrainChunk[] = [];
   /** Arbitrary data attached to colliders (platform owners, surface kinds). */
   readonly userData = new Map<number, unknown>();
+  /** Handles of the streamed rock's colliders (the world stamp hashes the baked rock itself instead). */
+  readonly terrainHandles = new Set<number>();
+  /** Inside the rock or not, from every baked chunk, streamed in or not (rock.ts). */
+  rock: RockColumns = new RockColumns([]);
 
   static async create(): Promise<Physics> {
     await RAPIER.init();
@@ -66,6 +71,30 @@ export class Physics {
 
   setTerrain(chunks: TerrainChunk[]): void {
     this.chunks = chunks;
+    this.rock = new RockColumns(chunks);
+  }
+
+  /** Every baked chunk (the world stamp hashes them all, built or not). */
+  get terrainChunks(): readonly TerrainChunk[] {
+    return this.chunks;
+  }
+
+  /**
+   * Build the rock within `near` of `pos` now, dropping none (a spot checked
+   * away from the drifter: a save's, an unstuck search's). True if any was added.
+   */
+  ensureTerrain(pos: { x: number; y: number; z: number }, near = 40): boolean {
+    let added = false;
+    for (const c of this.chunks) {
+      if (this.chunkColliders.has(c)) continue;
+      const d = Math.hypot(c.center.x - pos.x, c.center.y - pos.y, c.center.z - pos.z) - c.radius;
+      if (d < near) {
+        this.addChunk(c);
+        added = true;
+      }
+    }
+    if (added) this.world.step();
+    return added;
   }
 
   /**
@@ -82,7 +111,9 @@ export class Physics {
         if (blocking && d < near) this.addChunk(c);
         else this.pending.push(c);
       } else if (has && d > drop) {
-        this.world.removeCollider(this.chunkColliders.get(c)!, false);
+        const col = this.chunkColliders.get(c)!;
+        this.terrainHandles.delete(col.handle);
+        this.world.removeCollider(col, false);
         this.chunkColliders.delete(c);
       }
     }
@@ -98,7 +129,9 @@ export class Physics {
     const desc = RAPIER.ColliderDesc.trimesh(new Float32Array(c.positions), new Uint32Array(c.indices))
       .setCollisionGroups(GROUPS_WORLD)
       .setFriction(0.9);
-    this.chunkColliders.set(c, this.world.createCollider(desc));
+    const col = this.world.createCollider(desc);
+    this.terrainHandles.add(col.handle);
+    this.chunkColliders.set(c, col);
   }
 
   // ------------------------------------------------------------ static props
@@ -133,7 +166,7 @@ export class Physics {
   // ------------------------------------------------------------ queries
 
   /** Nearest solid hit along a ray, or null. The returned object is reused. */
-  raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number, filter = QUERY_SOLID, exclude?: RAPIER.Collider): RayHit | null {
+  raycast(origin: THREE.Vector3, dir: THREE.Vector3, maxDist: number, filter = QUERY_SOLID, exclude?: RAPIER.Collider, solid = true): RayHit | null {
     const r = this.ray;
     r.origin.x = origin.x;
     r.origin.y = origin.y;
@@ -141,7 +174,7 @@ export class Physics {
     r.dir.x = dir.x;
     r.dir.y = dir.y;
     r.dir.z = dir.z;
-    const h = this.world.castRayAndGetNormal(r, maxDist, true, undefined, filter, exclude);
+    const h = this.world.castRayAndGetNormal(r, maxDist, solid, undefined, filter, exclude);
     if (!h) return null;
     _hit.dist = h.timeOfImpact;
     _hit.point.set(origin.x + dir.x * h.timeOfImpact, origin.y + dir.y * h.timeOfImpact, origin.z + dir.z * h.timeOfImpact);

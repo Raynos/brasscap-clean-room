@@ -1,22 +1,56 @@
-// Versioned saves. localStorage in the browser, anything Storage-like in
-// tests. Every write keeps the previous good save as a backup; a corrupt or
-// unreadable main save falls back to it, then to nothing.
+// Versioned saves (docs/SAVES.md). localStorage in the browser, anything
+// Storage-like in tests. Every write keeps the previous good save as a backup;
+// a corrupt or unreadable main save falls back to it, then to nothing.
+//
+// A save is an envelope: { v, world, savedAt, ...progress }. `v` is
+// SAVE_VERSION: a save of another version is migrated by MIGRATIONS if a step
+// exists for every version between, else dropped (its key removed), never half
+// loaded. `world` is the world stamp (physics/stamp.ts) of the world it was
+// written in: under any other stamp the progress loads but the saved spot does
+// not (the drifter wakes at a hitching post instead).
 
 import { bus } from '../../core/events';
+import { POIS } from '../../world/pois';
+import { getDef } from '../data';
+import { getQuest } from '../data/quests';
 import type { SaveData } from '../defs';
 import { MAX_LEVEL } from './leveling';
 import { newGame, SAVE_VERSION } from './player-state';
 
 export { SAVE_VERSION };
 
-export const SAVE_KEY = 'brasscap.save';
+/** The save's key. The version in it moved with the envelope: no save from before the world stamp is ever read. */
+export const SAVE_KEY = 'brasscap.save.v2';
 const backupKey = (key: string) => `${key}.bak`;
+
+/**
+ * Keys the builds before the world stamp wrote, holding a raw position and
+ * the progress made in that world: removed on boot, before anything reads a
+ * save, so every player starts clean once. (brasscap.prefs is preferences
+ * only and stays.)
+ */
+export const LEGACY_KEYS = ['brasscap.save', 'brasscap.save.bak'] as const;
 
 /** The parts of the Web Storage API we use. */
 export interface StorageLike {
   getItem(key: string): string | null;
   setItem(key: string, value: string): void;
   removeItem(key: string): void;
+}
+
+/** Remove this room's pre-stamp saves (only its own keys: nine rooms share one origin). Returns what was removed. */
+export function nukeLegacySaves(storage: StorageLike): string[] {
+  const gone: string[] = [];
+  for (const k of LEGACY_KEYS) {
+    try {
+      if (storage.getItem(k) === null) continue;
+      storage.removeItem(k);
+      gone.push(k);
+    } catch {
+      // blocked storage: nothing to remove
+    }
+  }
+  return gone;
 }
 
 /** In-memory storage (tests, private browsing, server-side). */
@@ -51,17 +85,28 @@ export function defaultStorage(): StorageLike {
 
 // ------------------------------------------------------------------ migration
 
-/** MIGRATIONS[v] upgrades a version-v save object to version v+1. */
+/** A save that is not loaded and does not stay: unreadable, no envelope, or another version with no migration. */
+export class SaveDropped extends Error {}
+
+/**
+ * MIGRATIONS[v] upgrades a version-v save object to version v+1. Change the
+ * progress schema: bump SAVE_VERSION and add the step, or add none and every
+ * older save is dropped.
+ */
 export const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
 
+/** Bring a save up to SAVE_VERSION, or throw SaveDropped when no chain of steps does. */
 export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   let data = raw;
-  let v = typeof data.version === 'number' ? data.version : 0;
-  if (v > SAVE_VERSION) throw new Error(`save is from a newer version (${v} > ${SAVE_VERSION})`);
+  let v = typeof data.v === 'number' ? data.v : typeof data.version === 'number' ? data.version : NaN;
+  if (!Number.isInteger(v)) throw new SaveDropped('save has no version');
+  if (v > SAVE_VERSION) throw new SaveDropped(`save is from a newer version (${v} > ${SAVE_VERSION})`);
   while (v < SAVE_VERSION) {
     const step = MIGRATIONS[v];
-    data = step ? step(data) : { ...data };
+    if (!step) throw new SaveDropped(`no migration from save version ${v}`);
+    data = step(data);
     v += 1;
+    data.v = v;
     data.version = v;
   }
   return data;
@@ -69,12 +114,14 @@ export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
 
 // ------------------------------------------------------------------ validation
 
+const POI_IDS = new Set(POIS.map((p) => p.id));
 const isObj = (x: unknown): x is Record<string, unknown> => typeof x === 'object' && x !== null && !Array.isArray(x);
 const num = (x: unknown, fallback: number) => (typeof x === 'number' && Number.isFinite(x) ? x : fallback);
 
 /**
  * Coerce a parsed object into a well-formed SaveData, filling anything
- * missing from a new game. Throws if it is not recognisably a save.
+ * missing from a new game and dropping ids this build does not know (an
+ * item, a quest, a place). Throws if it is not recognisably a save.
  */
 export function normalizeSave(raw: unknown): SaveData {
   if (!isObj(raw)) throw new Error('save is not an object');
@@ -84,7 +131,8 @@ export function normalizeSave(raw: unknown): SaveData {
   const d = newGame();
   const level = Math.max(1, Math.min(MAX_LEVEL, Math.floor(num(raw.level, 1))));
   const eq = raw.equipped as Record<string, unknown>;
-  const slot = (k: keyof SaveData['equipped']) => (typeof eq[k] === 'string' ? (eq[k] as string) : null);
+  // an item this build no longer has is dropped, worn or carried
+  const slot = (k: keyof SaveData['equipped']) => (typeof eq[k] === 'string' && getDef(eq[k] as string) ? (eq[k] as string) : null);
   const pos = Array.isArray(raw.pos) && raw.pos.length === 3 && raw.pos.every((n) => typeof n === 'number' && Number.isFinite(n))
     ? (raw.pos as [number, number, number])
     : d.pos;
@@ -96,15 +144,18 @@ export function normalizeSave(raw: unknown): SaveData {
   };
   const flags: SaveData['flags'] = {};
   if (isObj(raw.flags)) {
-    for (const [k, v] of Object.entries(raw.flags)) if (typeof v === 'number' || typeof v === 'string') flags[k] = v;
+    for (const [k, v] of Object.entries(raw.flags)) if ((typeof v === 'number' && Number.isFinite(v)) || typeof v === 'string') flags[k] = v;
   }
   const quests: SaveData['quests'] = {};
   if (isObj(raw.quests)) {
     for (const [k, v] of Object.entries(raw.quests)) {
-      if (!isObj(v)) continue;
+      // a quest this build no longer has is dropped, and a step past its last is its last
+      const def = getQuest(k);
+      if (!isObj(v) || !def) continue;
       const state = v.state === 'active' || v.state === 'ready' || v.state === 'done' ? v.state : null;
       if (!state) continue;
-      quests[k] = { state, objective: num(v.objective, 0), count: num(v.count, 0) };
+      const objective = Math.max(0, Math.min(def.objectives.length, Math.floor(num(v.objective, 0))));
+      quests[k] = { state, objective, count: Math.max(0, num(v.count, 0)) };
     }
   }
   return {
@@ -115,7 +166,10 @@ export function normalizeSave(raw: unknown): SaveData {
     money: Math.max(0, Math.floor(num(raw.money, 0))),
     pos,
     bags: (raw.bags as unknown[])
-      .filter((s): s is { id: string; count: number } => isObj(s) && typeof s.id === 'string' && typeof s.count === 'number' && s.count > 0)
+      .filter(
+        (s): s is { id: string; count: number } =>
+          isObj(s) && typeof s.id === 'string' && !!getDef(s.id) && typeof s.count === 'number' && Number.isFinite(s.count) && s.count > 0,
+      )
       .map((s) => ({ id: s.id, count: Math.floor(s.count) })),
     equipped: {
       melee: slot('melee'),
@@ -131,24 +185,46 @@ export function normalizeSave(raw: unknown): SaveData {
     ammo: numRec(raw.ammo),
     quests,
     flags,
-    discovered: strArr(raw.discovered),
+    discovered: strArr(raw.discovered).filter((id) => POI_IDS.has(id)),
     collected: strArr(raw.collected),
     bests: numRec(raw.bests),
     playSeconds: Math.max(0, num(raw.playSeconds, 0)),
   };
 }
 
-function parse(text: string | null): SaveData | null {
+/** A save as stored: the progress, its version, the stamp of the world it was written in, and when. */
+export type SaveEnvelope = SaveData & { v: number; world: string; savedAt: number };
+
+interface Parsed {
+  data: SaveData;
+  world: string;
+}
+
+function parse(text: string | null): Parsed | null {
   if (text === null) return null;
-  const raw: unknown = JSON.parse(text);
-  if (!isObj(raw)) throw new Error('save is not an object');
-  return normalizeSave(migrate(raw));
+  let raw: unknown;
+  try {
+    raw = JSON.parse(text);
+  } catch {
+    throw new SaveDropped('save is not JSON');
+  }
+  if (!isObj(raw)) throw new SaveDropped('save is not an object');
+  if (typeof raw.world !== 'string' || !raw.world) throw new SaveDropped('save has no world stamp');
+  const world = raw.world;
+  const up = migrate(raw);
+  try {
+    return { data: normalizeSave(up), world };
+  } catch (e) {
+    throw new SaveDropped(e instanceof Error ? e.message : String(e));
+  }
 }
 
 // ------------------------------------------------------------------ read / write
 
-export function writeSave(storage: StorageLike, data: SaveData, key = SAVE_KEY): void {
-  const text = JSON.stringify({ ...data, version: SAVE_VERSION });
+/** Write `data` as written in the world stamped `world`. Its pos must be open ground (game/unstuck.ts gives it). */
+export function writeSave(storage: StorageLike, data: SaveData, world: string, key = SAVE_KEY): void {
+  const env: SaveEnvelope = { ...data, version: SAVE_VERSION, v: SAVE_VERSION, world, savedAt: Date.now() };
+  const text = JSON.stringify(env);
   const previous = storage.getItem(key);
   if (previous !== null) {
     // Only keep a backup that is itself readable.
@@ -168,21 +244,43 @@ export interface LoadResult {
   source: 'main' | 'backup' | 'none';
   /** Why the main save was not used, when it existed but failed. */
   error?: string;
+  /**
+   * The saved spot, when the save was written in this very world (its stamp
+   * matches `world`); still to be checked for open ground. Null when the world
+   * has changed since, or no stamp was asked about.
+   */
+  spot?: [number, number, number] | null;
+  /** Written in another world (a remaster since): the progress loads, the spot does not. */
+  stale?: boolean;
 }
 
-export function readSave(storage: StorageLike, key = SAVE_KEY): LoadResult {
+/** Read the save; `world` is the stamp of the world just built (leave it out to ask only whether there is one). */
+export function readSave(storage: StorageLike, key = SAVE_KEY, world?: string): LoadResult {
   let error: string | undefined;
+  const found = (p: Parsed, source: 'main' | 'backup'): LoadResult => {
+    const same = world !== undefined && p.world === world;
+    return { data: p.data, source, error, spot: same ? p.data.pos : null, stale: world !== undefined && !same };
+  };
+  // a save that cannot be read is removed, not kept to fail again on every boot
+  const drop = (k: string, e: unknown) => {
+    try {
+      storage.removeItem(k);
+    } catch {
+      // blocked storage
+    }
+    return e instanceof Error ? e.message : String(e);
+  };
   try {
     const main = parse(storage.getItem(key));
-    if (main) return { data: main, source: 'main' };
+    if (main) return found(main, 'main');
   } catch (e) {
-    error = e instanceof Error ? e.message : String(e);
+    error = drop(key, e);
   }
   try {
     const bak = parse(storage.getItem(backupKey(key)));
-    if (bak) return { data: bak, source: 'backup', error };
-  } catch {
-    // Backup is no good either.
+    if (bak) return found(bak, 'backup');
+  } catch (e) {
+    drop(backupKey(key), e);
   }
   return { data: null, source: 'none', error };
 }
@@ -201,8 +299,10 @@ export function deleteSave(storage: StorageLike, key = SAVE_KEY): void {
 
 export interface AutosaveOptions {
   storage: StorageLike;
-  /** Returns the live save to write. */
+  /** Returns the live save to write (its pos open ground: game/unstuck.ts). */
   get: () => SaveData;
+  /** The stamp of the world the game runs in (physics/stamp.ts). */
+  world: string;
   /** Quiet time before a requested save is written (ms). */
   delayMs?: number;
   /** Longest a request may wait under constant requests (ms). */
@@ -245,7 +345,7 @@ export class Autosave {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     try {
-      writeSave(this.opts.storage, this.opts.get(), this.opts.key ?? SAVE_KEY);
+      writeSave(this.opts.storage, this.opts.get(), this.opts.world, this.opts.key ?? SAVE_KEY);
     } catch {
       // Quota or blocked storage: the next request tries again.
       return false;

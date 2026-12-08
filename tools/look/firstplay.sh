@@ -28,7 +28,7 @@ rm -rf "$OUT"; mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)" # the browser saves a shot relative to its own folder, not ours
 ev() { printf '%s' "$1" | agent-browser eval --stdin 2>/dev/null || true; }
 agent-browser open "${BASE}package.json" >/dev/null
-ev 'localStorage.removeItem("brasscap.save"); 1' >/dev/null
+ev 'localStorage.removeItem("brasscap.save.v2"); 1' >/dev/null
 agent-browser set viewport $VIEW >/dev/null
 agent-browser open "${BASE}?title${Q}" >/dev/null
 T0=$SECONDS; n=0

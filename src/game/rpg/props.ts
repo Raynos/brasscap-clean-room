@@ -20,6 +20,7 @@ import { QUESTS } from '../data/quests';
 import type { Game } from '../game';
 import type { QuestLog } from '../quests/questlog';
 import type { Interactions } from './logic';
+import { BRASSCAP_RAIL, TRAVEL_AT, TRAVEL_OFFSET, travelSpotAt, type TravelSpot } from './posts';
 
 export interface Placeholder {
   /** Quest interact id, or `travel:<poi>`. */
@@ -55,11 +56,7 @@ const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string }> = {
 /** Quest interacts the world has real art (and its own prompt) for: no stand-in post. */
 const BUILT = new Set(['mission_gate']);
 
-/** Hitching posts stand here relative to their POI (Brasscap uses its own rail on Main Street). */
-const TRAVEL_OFFSET = { dx: -3, dz: 3 };
-/** ...except where that is a spire's talus: the Needles' post stands out on the level, looking at them. */
-const TRAVEL_AT: Record<string, { dx: number; dz: number }> = { needles: { dx: -8, dz: 10 } };
-const BRASSCAP_RAIL = { x: 221.7, z: 79 };
+// (where the hitching posts stand, and where a ride to one sets the drifter down: posts.ts)
 
 /** Every stand-in the RPG layer places, as POI + offset. */
 export const PLACEHOLDERS: Placeholder[] = (() => {
@@ -248,44 +245,10 @@ export class RpgProps {
   }
 
   /** Where the player stands after riding to a hitching post. */
-  travelSpot(poiId: string): { x: number; y: number; z: number; yaw: number; post: { x: number; z: number } } | null {
-    const p = poiById.get(poiId);
-    if (!p) return null;
+  travelSpot(poiId: string): TravelSpot | null {
     const post = this.placed.get(`travel:${poiId}`);
-    const px = post?.x ?? p.x;
-    const pz = post?.z ?? p.z;
-    // beside the post, on the side toward the place itself
-    const dx = p.x - px;
-    const dz = p.z - pz;
-    const d = Math.hypot(dx, dz) || 1;
-    let x = px + (dx / d) * 2.2;
-    let z = pz + (dz / d) * 2.2;
-    if (p.y === undefined) {
-      // under open sky the place may be a spire and that side of the post its
-      // talus: stand on whichever side of the post is the level ground
-      const t = this.game.terrain;
-      const toward = t.heightAt(x, z);
-      let low = toward;
-      let lx = x;
-      let lz = z;
-      for (let k = 1; k < 8; k++) {
-        const a = Math.atan2(dx, dz) + (k * Math.PI) / 4;
-        const cx = px + Math.sin(a) * 2.2;
-        const cz = pz + Math.cos(a) * 2.2;
-        const h = t.heightAt(cx, cz);
-        if (h < low) {
-          low = h;
-          lx = cx;
-          lz = cz;
-        }
-      }
-      if (toward - low > 0.6) {
-        x = lx;
-        z = lz;
-      }
-    }
-    const y = p.y ?? this.game.terrain.heightAt(x, z);
-    return { x, y, z, yaw: Math.atan2(p.x - x, p.z - z), post: { x: px, z: pz } };
+    const t = this.game.terrain;
+    return travelSpotAt(poiId, (x, z) => t.heightAt(x, z), post ? { x: post.x, z: post.z } : null);
   }
 
   /** Quest state changed: which posts are needed, which pickups lie in the world. */

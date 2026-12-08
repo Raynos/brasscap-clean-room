@@ -42,7 +42,9 @@ import { Rides } from './rides';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
-import { PlayerState, defaultStorage, loadOrNew, newGame } from './rules';
+import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readSave } from './rules';
+import { brasscapStamp } from '../physics/stamp';
+import { Unstuck } from './unstuck';
 
 /** Anything that wants a tick. */
 export interface System {
@@ -85,6 +87,12 @@ export class Game {
   trainFight!: TrainFight;
   /** Level, health, bags, quests: everything that is saved. */
   state!: PlayerState;
+  /** The stamp of the world as built at boot (physics/stamp.ts): a save's spot is kept only under the same stamp. */
+  worldStamp = '';
+  /** The loaded save's spot, when written in this very world (still to be checked for open ground), and the spot it held at all. */
+  loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean } = { spot: null, was: null, stale: false };
+  /** Never stuck in the world: the safe spot, the stuck watch, the Unstuck button. */
+  unstuck!: Unstuck;
   /** Game clock (seconds), stops while paused. */
   time = 0;
   paused = false;
@@ -113,6 +121,8 @@ export class Game {
 
   static async boot(canvas: HTMLCanvasElement, ui: HTMLElement): Promise<Game> {
     const g = new Game();
+    // the builds before the world stamp saved a raw spot under other keys: gone, before anything reads a save
+    nukeLegacySaves(defaultStorage());
     const hud = new Hud(ui);
     g.hud = hud;
     // the bar follows the load as it really goes (front-logic.ts): each stage says how far it has got
@@ -145,6 +155,8 @@ export class Game {
       show();
     });
     load.done('world');
+    // the world stamp: every static solid buildWorld placed and the baked rock, before a save is read
+    g.worldStamp = brasscapStamp(physics, (x, z) => g.terrain.heightAt(x, z));
     show();
     await paint();
     // the render base bakes fixed lamp light onto the floor under each lamp: tell it where that floor is
@@ -167,7 +179,9 @@ export class Game {
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
     const q = new URLSearchParams(location.search);
-    g.state = new PlayerState(q.has('new') ? newGame() : loadOrNew(defaultStorage()));
+    const saved = q.has('new') ? null : readSave(defaultStorage(), undefined, g.worldStamp);
+    g.state = new PlayerState(saved?.data ?? newGame());
+    g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale };
     const at = q.get('at');
     const start = poi(q.get('poi') ?? 'north_trailhead');
     let sx = start?.x ?? 250;
@@ -204,6 +218,7 @@ export class Game {
     }
     g.player.teleport(sx, sy, sz, yaw);
     g.cam.yaw = yaw;
+    g.unstuck = new Unstuck(g);
 
     // ---- cheats for testing: ?lvl=8&gear (the kit a well-geared drifter has at that level, data/kit.ts) or ?gear=id,id
     if (q.has('lvl')) g.state.save.level = Math.max(1, Math.min(20, Number(q.get('lvl'))));
@@ -269,6 +284,8 @@ export class Game {
     g.systems.push(new Vistas(g));
     g.systems.push(new Coach(g));
     g.systems.push(new Governor(g));
+    // last: judged after everything that moves or carries the drifter has had its turn
+    g.systems.push(g.unstuck);
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);

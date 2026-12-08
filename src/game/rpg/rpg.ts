@@ -125,7 +125,6 @@ export class Rpg implements System {
   private saveT = 0;
   private readonly discovered: Set<string>;
   private readonly poiY = new Map<string, number>();
-  private readonly lastSafe = new THREE.Vector3();
   private travelling = false;
 
   constructor(private readonly game: Game) {
@@ -172,6 +171,7 @@ export class Rpg implements System {
       play: (name) => bus.emit('sfx', { name }),
       onVolume: (m, mu, s) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s),
       quit: () => quitToTitle(g),
+      unstuck: () => g.unstuck.press(),
       // (the chat is made once the people are; the panel only asks once it is open)
       chat: {
         get log() {
@@ -249,15 +249,19 @@ export class Rpg implements System {
     // ---- saving
     const q = new URLSearchParams(location.search);
     const cheats = q.has('lvl') || q.has('gear');
-    this.lastSafe.copy(g.player.pos);
+    // the posts where the props stand them (the unstuck facility wakes the drifter at one)
+    g.unstuck.posts = (id) => this.props.travelSpot(id);
+    g.unstuck.safe.record(g.player.pos.x, g.player.pos.y, g.player.pos.z);
     if (!q.has('at') && !q.has('poi') && !q.has('new') && st.save.playSeconds > 10) this.restorePosition();
     this.autosave = cheats
       ? null
       : new Autosave({
           storage: defaultStorage(),
+          world: g.worldStamp,
           get: () => {
             const s = st.save;
-            s.pos = [+this.lastSafe.x.toFixed(2), +this.lastSafe.y.toFixed(2), +this.lastSafe.z.toFixed(2)];
+            // never the spot he is in now (a car's roof, a crease, the rock): the last open ground, else the post
+            s.pos = g.unstuck.spotToSave();
             return s.hp > 0 ? s : { ...s, hp: 1 };
           },
         });
@@ -311,7 +315,6 @@ export class Rpg implements System {
     this.town.update(dt);
     this.chat.update(dt);
     this.props.update(dt);
-    if (pl.grounded && !g.state.dead) this.lastSafe.copy(pl.pos);
     if (this.dyingT >= 0) {
       this.dyingT += dt / Math.max(0.2, g.slowmo);
       if (this.dyingT > WAKE - 0.45) this.blackout(true);
@@ -555,7 +558,7 @@ export class Rpg implements System {
       g.player.teleport(spot.x, spot.y + 0.5, spot.z, spot.yaw);
       g.cam.yaw = spot.yaw;
       g.mobs.calm();
-      this.lastSafe.copy(g.player.pos);
+      g.unstuck.safe.record(g.player.pos.x, g.player.pos.y, g.player.pos.z);
       bus.emit('travel:used', { from, to: poiId });
       setTimeout(() => {
         // (the place is solid by now: find the camera some room before the fade lifts)
@@ -566,11 +569,15 @@ export class Rpg implements System {
     }, 320);
   }
 
+  /**
+   * Back where the save was written: its spot when the world is the one it was
+   * written in and the spot is open ground, else the nearest open ground to it,
+   * else the post nearest to it (docs/SAVES.md). A remastered world never takes
+   * a raw spot from an old one.
+   */
   private restorePosition(): void {
-    const [x, y, z] = this.game.state.save.pos;
-    if (![x, y, z].every(Number.isFinite)) return;
-    this.game.player.teleport(x, y + 0.3, z);
-    this.lastSafe.copy(this.game.player.pos);
+    const l = this.game.loaded;
+    this.game.unstuck.placeLoaded(l.spot, l.was);
   }
 
   // ================================================================== discovery, regions, scripts

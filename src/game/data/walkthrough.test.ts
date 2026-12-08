@@ -80,7 +80,7 @@ import { rollEnemyLevel } from '../rules/enemy-level';
 import { killXp, MAX_LEVEL, questXp } from '../rules/leveling';
 import { rollEnemyLoot } from '../rules/loot-roll';
 import { newGame, PlayerState } from '../rules/player-state';
-import { MemoryStorage, readSave, writeSave } from '../rules/save';
+import { MemoryStorage, readSave, SAVE_KEY, writeSave } from '../rules/save';
 import type { RandomSource } from '../rules/combat';
 import { BESS, BESS_DOWN, bessShielded, CAPTURED, CAR, CREW, crewDone, QUEST as TRAIN_QUEST, THROTTLE_KEY } from '../trainfight';
 import { ACTIVITIES } from './activities';
@@ -192,8 +192,8 @@ interface WalkOptions {
 /** The save as Autosave would write it (rules/save.ts). */
 function written(save: SaveData): string {
   const store = new MemoryStorage();
-  writeSave(store, save);
-  return store.getItem('brasscap.save')!;
+  writeSave(store, save, 'test-world');
+  return store.getItem(SAVE_KEY)!;
 }
 
 class Walk {
@@ -814,7 +814,7 @@ class Walk {
 
 function load(text: string): SaveData {
   const store = new MemoryStorage();
-  store.setItem('brasscap.save', text);
+  store.setItem(SAVE_KEY, text);
   const r = readSave(store);
   if (!r.data) throw new Error(`save did not load: ${r.error}`);
   return r.data;

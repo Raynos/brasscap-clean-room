@@ -18,6 +18,7 @@ import type { HitInfo } from './mobs/mobs';
 import type { Mob } from './mobs/mob';
 import { COMBO_CHAIN, playerHit, reloadSeconds, TRIGGER_REPEAT } from './rules';
 import { Trail } from './vfx';
+import { wakePost } from './rpg/posts';
 
 const SKILL: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
 const DEG = Math.PI / 180;
@@ -1093,25 +1094,11 @@ export class Combat implements System {
     const pl = g.player;
     this.deadT = -1;
     // wake at the nearest hitching post you have found; off the train, at the Halt it eases through
-    let best = POIS.find((p) => p.id === 'brasscap')!;
-    let bd = Infinity;
+    // (the nearest found post: rpg/posts.ts, which the unstuck facility wakes at too)
     const halt = this.diedAboard ? POIS.find((p) => p.id === 'brasscap_halt') : undefined;
-    if (halt) {
-      best = halt;
-      bd = -1;
-      bus.emit('toast', { text: 'The train comes back round through the Halt.', kind: 'info' });
-    }
+    if (halt) bus.emit('toast', { text: 'The train comes back round through the Halt.', kind: 'info' });
     this.diedAboard = false;
-    for (const p of POIS) {
-      if (bd < 0) break;
-      if (!p.travel) continue;
-      if (p.id !== 'brasscap' && !g.state.save.discovered.includes(p.id)) continue;
-      const d = Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) + Math.abs((p.y ?? 250) - pl.pos.y) * 2;
-      if (d < bd) {
-        bd = d;
-        best = p;
-      }
-    }
+    const best = halt ?? wakePost(pl.pos, g.state.save.discovered);
     g.state.revive(1);
     g.mobs.calm();
     pl.mode = 'move';
