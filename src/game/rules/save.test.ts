@@ -14,6 +14,7 @@ import {
   SAVE_KEY,
   SAVE_VERSION,
   SaveDropped,
+  SaveNewer,
   writeSave,
 } from './save';
 
@@ -216,10 +217,28 @@ describe('migration', () => {
     expect(store.getItem(SAVE_KEY)).toBeNull();
   });
 
-  it('drops saves from the future', () => {
-    expect(() => migrate({ v: SAVE_VERSION + 1 })).toThrow(SaveDropped);
+  it('leaves a save from a newer build alone: not loaded, not removed, never written over, not offered', () => {
+    expect(() => migrate({ v: SAVE_VERSION + 1 })).toThrow(SaveNewer);
     const store = new MemoryStorage();
-    store.setItem(SAVE_KEY, JSON.stringify({ ...newGame(), v: SAVE_VERSION + 1, world: WORLD }));
+    const newer = JSON.stringify({ ...newGame(), money: 999, v: SAVE_VERSION + 1, world: WORLD });
+    store.setItem(SAVE_KEY, newer);
+    // an older backup is not loaded in its place either: a write would put it over the newer save
+    store.setItem(`${SAVE_KEY}.bak`, JSON.stringify({ ...newGame(), money: 5, v: SAVE_VERSION, version: SAVE_VERSION, world: WORLD }));
+    const r = readSave(store, SAVE_KEY, WORLD);
+    expect(r.data).toBeNull();
+    expect(r.newer).toBe(true);
+    expect(r.source).toBe('none'); // (the title's Continue is shown only for a source other than none)
+    expect(store.getItem(SAVE_KEY)).toBe(newer);
+    expect(writeSave(store, newGame(), WORLD)).toBe(false);
+    expect(new Autosave({ storage: store, get: () => newGame(), world: WORLD }).flush(true)).toBe(false);
+    deleteSave(store); // New game
+    expect(store.getItem(SAVE_KEY)).toBe(newer);
+    expect(store.getItem(`${SAVE_KEY}.bak`)).toBeNull(); // the older backup goes
+  });
+
+  it('still drops an older save with no migration', () => {
+    const store = new MemoryStorage();
+    store.setItem(SAVE_KEY, JSON.stringify({ ...newGame(), v: SAVE_VERSION - 1, version: SAVE_VERSION - 1, world: WORLD }));
     expect(readSave(store).source).toBe('none');
     expect(store.getItem(SAVE_KEY)).toBeNull();
   });

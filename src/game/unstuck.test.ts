@@ -158,7 +158,7 @@ describe('the last safe spot (what a save writes)', () => {
     const { u, pl } = game(r);
     pl.teleport(0, G, 0, 0, false);
     run(u, pl, r.ph, 0.5);
-    pl.teleport(-10, G + 0.2, -10, 0, false); // dropped into the crate
+    pl.placeUnchecked(-10, G + 0.2, -10); // a crate grown round him
     run(u, pl, r.ph, 0.15);
     const [x, y, z] = u.spotToSave();
     expect(checkSpot(r.probe, x, y, z).ok).toBe(true);
@@ -169,7 +169,7 @@ describe('the stuck watch at run time (the real drifter)', () => {
   it('buried in the rock: out onto open ground in about half a second', async () => {
     const r = await world();
     const { u, pl } = game(r);
-    pl.teleport(15, G + 4, 0, 0, false);
+    pl.placeUnchecked(15, G + 4, 0); // (a teleport would set him on open ground at once: below)
     run(u, pl, r.ph, 1);
     expect(u.last?.kind).toBe('buried');
     expect(checkSpot(r.probe, pl.pos.x, pl.pos.y, pl.pos.z).ok).toBe(true);
@@ -178,7 +178,7 @@ describe('the stuck watch at run time (the real drifter)', () => {
   it('buried in a prop: out onto open ground', async () => {
     const r = await world();
     const { u, pl } = game(r);
-    pl.teleport(-10, G + 0.2, -10, 0, false);
+    pl.placeUnchecked(-10, G + 0.2, -10);
     run(u, pl, r.ph, 1);
     expect(u.last?.kind).toBe('buried');
     expect(checkSpot(r.probe, pl.pos.x, pl.pos.y, pl.pos.z).ok).toBe(true);
@@ -197,16 +197,23 @@ describe('the stuck watch at run time (the real drifter)', () => {
     }
   });
 
-  it('out of the world, or fallen under it: back to the last safe spot', async () => {
+  it('out of the world, or fallen under it: back to the last safe spot (open ground he walked off)', async () => {
     for (const [x, y] of [[OPEN.max + 50, G], [0, -60]] as const) {
       const r = await world();
       const { u, pl } = game(r);
       pl.teleport(4, G, 4, 0, false);
-      run(u, pl, r.ph, 0.5);
-      pl.teleport(x, y, 4, 0, false);
+      input.inject.move(0, 1);
+      run(u, pl, r.ph, 1.5);
+      input.inject.move(0, 0);
+      run(u, pl, r.ph, 0.4);
+      const safe = u.safe.get()!;
+      expect(safe).not.toBeNull();
+      pl.placeUnchecked(x, y, 4); // (not a teleport: a teleport forgets the safe spot)
       run(u, pl, r.ph, 0.1);
       expect(u.last?.kind).toBe(y < 0 ? 'fallen' : 'bounds');
-      expect(pl.pos.x).toBeCloseTo(4, 0);
+      expect(u.last?.how).toBe('safe');
+      expect(pl.pos.x).toBeCloseTo(safe.x, 0);
+      expect(pl.pos.z).toBeCloseTo(safe.z, 0);
       expect(pl.pos.y).toBeCloseTo(G, 0);
     }
   });
@@ -229,6 +236,136 @@ describe('the stuck watch at run time (the real drifter)', () => {
     input.inject.move(0, 1);
     run(u, pl, r.ph, 3);
     expect(pl.pos.z).toBeGreaterThan(-5.5);
+    expect(u.last).toBeNull();
+  });
+});
+
+/** A ring of thin posts round (x, z), too close for the drifter to pass, too far for any body test to touch: a trap nothing sees. */
+function postCage(ph: Physics, x: number, z: number, r = 0.42, n = 10): void {
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2;
+    ph.addCylinder(new THREE.Vector3(x + Math.sin(a) * r, G + 1.25, z + Math.cos(a) * r), 1.25, 0.06);
+  }
+  ph.step();
+}
+
+/** Push the stick (x, y) for `seconds`, the watch running; true if anything moved him by itself (a rescue). */
+function push(u: Unstuck, pl: Player, ph: Physics, x: number, y: number, seconds: number, jumpEvery = 0): void {
+  input.inject.move(x, y);
+  let jt = 0;
+  for (let t = 0; t < seconds; t += DT) {
+    if (jumpEvery && (jt += DT) >= jumpEvery) {
+      jt = 0;
+      input.inject.tap('jump');
+    }
+    input.beginFrame(DT);
+    pl.update(DT, 0);
+    u.update(DT);
+    ph.step();
+    input.endFrame();
+  }
+  input.inject.move(0, 0);
+}
+
+describe('every spot he is put on goes through open ground', () => {
+  it('a teleport into the rock or a crate sets him on open ground at once', async () => {
+    const r = await world();
+    const { u, pl } = game(r);
+    for (const [x, y, z] of [[15, G + 4, 0], [-10, G + 0.2, -10]] as const) {
+      pl.teleport(x, y, z, 0, false);
+      expect(checkSpot(r.probe, pl.pos.x, pl.pos.y, pl.pos.z).ok, `${x},${y},${z}`).toBe(true);
+      expect(Math.abs(checkSpot(r.probe, pl.pos.x, pl.pos.y, pl.pos.z).ok ? 0 : 1)).toBe(0);
+    }
+    expect(u.last).toBeNull(); // (no rescue needed: the teleport itself put him right)
+  });
+
+  it('the end of a ride (a horse, a ladder, a zipline) that leaves him in a crate: open ground the same frame', async () => {
+    const r = await world();
+    const { u, pl } = game(r);
+    pl.teleport(0, G, 0, 0, false);
+    pl.mode = 'ride';
+    run(u, pl, r.ph, 0.1);
+    pl.placeUnchecked(-10, G + 0.3, -10);
+    pl.mode = 'move';
+    u.update(DT);
+    expect(checkSpot(r.probe, pl.pos.x, pl.pos.y, pl.pos.z).ok).toBe(true);
+  });
+
+  it('a teleport forgets the last safe spot (it may be a world away): the spot he lands on waits to be walked off', async () => {
+    const r = await world();
+    const { u, pl } = game(r);
+    pl.teleport(0, G, -25, 0, false);
+    push(u, pl, r.ph, 0, 1, 1.5);
+    run(u, pl, r.ph, 0.4);
+    expect(u.safe.get()).not.toBeNull();
+    pl.teleport(-25, G, 0, 0, false);
+    expect(u.safe.get()).toBeNull();
+    expect(u.safe.pending()).toMatchObject({ x: -25, z: 0 });
+  });
+});
+
+describe('feet sunk, the chest clear (a crate top grown round the feet)', () => {
+  it('is buried: freed onto open ground, standing still', async () => {
+    for (const d of [0.1, 0.2, 0.27]) {
+      const r = await world();
+      const { u, pl } = game(r);
+      pl.placeUnchecked(-10, G + 2 - d, -10); // the crate's top is at G + 2
+      run(u, pl, r.ph, 1.2);
+      expect(u.last?.kind, `sunk ${d}`).toBe('buried');
+      expect(checkSpot(r.probe, pl.pos.x, pl.pos.y, pl.pos.z).ok, `sunk ${d}`).toBe(true);
+    }
+  });
+});
+
+describe('the no-progress watch: a trap no test sees is freed, a wall never is', () => {
+  it('a cage of thin posts: freed when the stick swings back, onto open ground outside it', async () => {
+    const r = await world();
+    const { u, pl } = game(r);
+    postCage(r.ph, -25, 10);
+    pl.teleport(-25, G, 10, 0, false);
+    // nothing geometric sees it: the spot reads as open ground
+    expect(checkSpot(r.probe, -25, G, 10).ok).toBe(true);
+    push(u, pl, r.ph, 0, 1, 1.0);
+    expect(u.last).toBeNull(); // one way, held: could be a wall
+    // a spot going nowhere is not kept as safe nor saved
+    expect(u.spotToSave()).toEqual([POST.x, POST.y, POST.z]);
+    push(u, pl, r.ph, 0, -1, 1.5);
+    expect(u.last?.kind).toBe('trapped');
+    expect(Math.hypot(pl.pos.x + 25, pl.pos.z - 10)).toBeGreaterThan(0.6);
+    expect(checkSpot(r.probe, pl.pos.x, pl.pos.y, pl.pos.z).ok).toBe(true);
+  });
+
+  it('10 s pushing into a wall: never moved', async () => {
+    const r = await world();
+    const { u, pl } = game(r);
+    pl.teleport(15, G, -8, 0, false); // the rock block's face at z -5
+    push(u, pl, r.ph, 0, 1, 10);
+    expect(u.last).toBeNull();
+    expect(pl.pos.z).toBeGreaterThan(-5.5);
+    expect(Math.abs(pl.pos.x - 15)).toBeLessThan(0.5);
+  });
+
+  it('a corner, pushed into both ways and between, again and again: never moved', async () => {
+    const r = await world();
+    const { u, pl } = game(r);
+    r.ph.addBox(new THREE.Vector3(26, G + 1.5, 27.2), new THREE.Vector3(2, 1.5, 0.2)); // a wall along x
+    r.ph.addBox(new THREE.Vector3(27.2, G + 1.5, 26), new THREE.Vector3(0.2, 1.5, 2)); // a wall along z
+    r.ph.step();
+    pl.teleport(26.5, G, 26.5, 0, false);
+    for (let k = 0; k < 3; k++) {
+      push(u, pl, r.ph, -0.7, 0.7, 1.2); // into the corner (stick x is the camera's right: -x pushes +x)
+      push(u, pl, r.ph, 0, 1, 1.2); // along x's wall
+      push(u, pl, r.ph, -1, 0, 1.2); // into the other wall
+    }
+    expect(u.last).toBeNull();
+    expect(Math.hypot(pl.pos.x - 26.7, pl.pos.z - 26.7)).toBeLessThan(0.3); // in the corner still
+  });
+
+  it('jumping at a wall, pushing into it: never moved', async () => {
+    const r = await world();
+    const { u, pl } = game(r);
+    pl.teleport(15, G, -8, 0, false);
+    push(u, pl, r.ph, 0, 1, 6, 0.6);
     expect(u.last).toBeNull();
   });
 });

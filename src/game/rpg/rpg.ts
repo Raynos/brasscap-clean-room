@@ -252,7 +252,7 @@ export class Rpg implements System {
     // the posts where the props stand them (the unstuck facility wakes the drifter at one)
     g.unstuck.posts = (id) => this.props.travelSpot(id);
     g.unstuck.safe.record(g.player.pos.x, g.player.pos.y, g.player.pos.z);
-    if (!q.has('at') && !q.has('poi') && !q.has('new') && st.save.playSeconds > 10) this.restorePosition();
+    // (the saved spot itself is placed by Game.boot once every solid is built: placeSaved)
     this.autosave = cheats
       ? null
       : new Autosave({
@@ -575,7 +575,15 @@ export class Rpg implements System {
    * else the post nearest to it (docs/SAVES.md). A remastered world never takes
    * a raw spot from an old one.
    */
-  private restorePosition(): void {
+  /**
+   * Set the drifter down where the save left him (docs/SAVES.md). Game.boot
+   * calls it after every system with a solid is built (the lift cages and
+   * their landing blocks, the mission door): checked before them, a spot in a
+   * shaft or a doorway reads as open and he wakes inside a block or the door.
+   */
+  placeSaved(): void {
+    const q = new URLSearchParams(location.search);
+    if (q.has('at') || q.has('poi') || q.has('new') || this.game.state.save.playSeconds <= 10) return;
     const l = this.game.loaded;
     this.game.unstuck.placeLoaded(l.spot, l.was);
   }

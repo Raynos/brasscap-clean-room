@@ -6,13 +6,11 @@ import { audio, type LoopHandle } from '../audio';
 import { MeshBuilder, shade, type Col } from '../chars/build';
 import { bus } from '../core/events';
 import { hash1 } from '../core/noise';
-import { GROUP, GROUPS_PLATFORM, GROUPS_RAIL, GROUPS_WORLD, RAPIER } from '../physics/physics';
+import { GROUP, RAPIER } from '../physics/physics';
 import { lights, makeLit, type PointLight } from '../render/lit';
 import { castsDynamic } from '../render/shadows';
-import { HOUSES } from '../world/houses';
-import { SHAFTS } from '../world/mines';
-import { LONG_DROP } from '../world/places/canyon';
 import type { Game, System } from './game';
+import { CAGE_H, CAGE_HW, LIFTS, liftSolids, syncLiftSolids, type LiftDef, type LiftSolids } from './ride-solids';
 
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
 const _v = new THREE.Vector3();
@@ -32,26 +30,7 @@ export function rideMaterial(): THREE.ShaderMaterial {
   return mat;
 }
 
-export interface LiftDef {
-  id: string;
-  name: string;
-  x: number;
-  z: number;
-  /** Floor heights of the stops, bottom first. */
-  stops: number[];
-  /** Per stop, the open side of the cage: +1 south (+z), -1 north (-z), 0 both. */
-  sides: number[];
-  /** Top speed, m/s. */
-  speed: number;
-  /** Height of the sheave above the top stop (where the rope comes from). */
-  head: number;
-  /** Stop the cage waits at on a new game. */
-  start: number;
-  /** Save flag that unchains the cage (quests hand it out); absent = free to use. */
-  lock?: string;
-  /** Save flag that lets the cage be sent DOWN from its top stop (the winding house key); coming up is always free. */
-  lockDown?: string;
-}
+export type { LiftDef };
 
 /** How fast a cage may be going `left` metres from its stop, to pull up gently. */
 export function liftSpeed(left: number, gone: number, top: number, accel = 5): number {
@@ -66,8 +45,8 @@ export function nextStop(stops: readonly number[], at: number, dir: number): num
   return n >= 0 && n < stops.length ? n : -1;
 }
 
-const HW = 1.2;
-const H = 2.5;
+const HW = CAGE_HW;
+const H = CAGE_H;
 
 export class Lift {
   readonly def: LiftDef;
@@ -82,8 +61,7 @@ export class Lift {
   v = 0;
   riding = false;
   private body: RAPIER.RigidBody;
-  private gates: RAPIER.Collider[] = [];
-  private blocks: RAPIER.Collider[] = [];
+  private solids: LiftSolids;
   private chains: THREE.Object3D[] = [];
   private floor: RAPIER.Collider;
   private rope: THREE.Mesh;
@@ -155,21 +133,12 @@ export class Lift {
     g.gfx.scene.add(this.node);
     this.lamp = lights.add(new THREE.Vector3(def.x + 0.6, this.y + 2.0, def.z - 0.6), 0xffa550, 11, { flicker: 0.12, priority: 0.4 });
 
-    // ---- solid
-    const w = g.physics.world;
-    this.body = w.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(def.x, this.y, def.z));
-    let grp = GROUPS_PLATFORM;
-    const box = (hx: number, hy: number, hz: number, x: number, y: number, z: number) => w.createCollider(RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setCollisionGroups(grp).setFriction(1), this.body);
-    this.floor = box(HW + 0.05, 0.12, HW + 0.05, 0, -0.12, 0);
-    // everything above the floor only fences the rider in: the camera looks straight through it
-    grp = GROUPS_RAIL;
-    box(0.06, 0.6, HW, -(HW - 0.06), 0.6, 0);
-    box(0.06, 0.6, HW, HW - 0.06, 0.6, 0);
-    box(HW + 0.1, 0.1, HW + 0.1, 0, H + 0.15, 0);
-    this.gates.push(box(HW, 0.6, 0.05, 0, 0.6, -(HW - 0.03)), box(HW, 0.6, 0.05, 0, 0.6, HW - 0.03));
+    // ---- solid (ride-solids.ts: the open-ground check and the tests build the same)
+    this.solids = liftSolids(g.physics.world, def, this.y);
+    this.body = this.solids.body;
+    this.floor = this.solids.floor;
     // at each landing: a block in the shaft while the cage is away, and a chain you can see
     for (const sy of def.stops) {
-      this.blocks.push(w.createCollider(RAPIER.ColliderDesc.cuboid(HW + 0.3, 0.7, HW + 0.3).setTranslation(def.x, sy + 0.7, def.z).setCollisionGroups(GROUPS_WORLD)));
       const c = new MeshBuilder();
       for (const s of [-1, 1]) {
         c.box(0, 0.95, s * (HW + 0.22), 2 * HW + 0.5, 0.05, 0.05, 0xb53a2a, 0.2);
@@ -274,17 +243,9 @@ export class Lift {
   }
 
   private syncSolids(): void {
-    const side = this.at >= 0 ? (this.def.sides[this.at] ?? 0) : 2;
-    // gate 0 is the north side, gate 1 the south
-    const shut = [side === 2 || side === 1, side === 2 || side === -1];
-    for (let i = 0; i < 2; i++) {
-      this.gates[i]!.setEnabled(shut[i]!);
-      this.gateBars[i]!.visible = shut[i]!;
-    }
-    for (let i = 0; i < this.blocks.length; i++) {
-      this.blocks[i]!.setEnabled(this.at !== i);
-      this.chains[i]!.visible = this.at !== i;
-    }
+    const shut = syncLiftSolids(this.solids, this.def, this.at);
+    for (let i = 0; i < 2; i++) this.gateBars[i]!.visible = shut[i]!;
+    for (let i = 0; i < this.chains.length; i++) this.chains[i]!.visible = this.at !== i;
   }
 
   /** Before the drifter moves: the colliders are where we last asked; carry the rider there. */
@@ -356,25 +317,7 @@ export class Rides implements System {
   readonly lifts: Lift[] = [];
 
   constructor(g: Game) {
-    this.lifts.push(new Lift(g, { id: 'long_drop', name: 'The Long Drop', x: LONG_DROP.x, z: LONG_DROP.z, stops: [LONG_DROP.bottom, LONG_DROP.top], sides: [1, -1], speed: 17, lockDown: 'lift_long_drop', head: 7.2, start: 1 }));
-    // the Hanging Houses' powder hoist: off the lowest deck of the Walk, down to the Landing
-    this.lifts.push(new Lift(g, { id: 'houses_hoist', name: 'The Powder Hoist', x: HOUSES.hoist.x, z: HOUSES.hoist.z, stops: [HOUSES.hoist.bottom, HOUSES.hoist.top], sides: [1, -1], speed: 15, head: HOUSES.hoist.head, start: 1 }));
-    for (const s of SHAFTS) {
-      this.lifts.push(
-        new Lift(g, {
-          id: s.id,
-          name: s.name,
-          x: s.x,
-          z: s.z,
-          stops: s.stops,
-          sides: s.stops.map(() => 0),
-          speed: s.speed,
-          head: s.open ? 9.2 : 4.6,
-          start: s.stops.length - 1,
-          lock: s.id === 'consolidated_cage' ? 'lift_consolidated' : undefined,
-        }),
-      );
-    }
+    for (const def of LIFTS) this.lifts.push(new Lift(g, def));
   }
 
   lift(id: string): Lift | undefined {

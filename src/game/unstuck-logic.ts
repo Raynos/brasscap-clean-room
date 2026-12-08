@@ -16,7 +16,7 @@
 // drifter in the air who does not move is held by something.
 import { OPEN } from '../physics/open-ground';
 
-export type StuckKind = 'nan' | 'bounds' | 'fallen' | 'buried' | 'wedged' | 'crease';
+export type StuckKind = 'nan' | 'bounds' | 'fallen' | 'buried' | 'wedged' | 'crease' | 'trapped';
 
 export interface StuckSample {
   x: number;

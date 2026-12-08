@@ -46,29 +46,68 @@ The rules:
 - Change the save schema: bump `SAVE_VERSION` and add a step to
   `MIGRATIONS`, or add none and every older save is dropped (its key
   removed). A save is never half loaded.
+- A save of a NEWER version (a newer build wrote it; an older cached
+  build can still run on the shared origin) is left alone: not loaded,
+  not removed (not by a load, not by New game), never written over, and
+  the title's Continue does not offer it. Only older saves are dropped.
 - `STAMP_SALT` exists to throw every saved spot out on purpose. It
   is rarely needed.
 
-## Load-time checks
+## Open ground, and the load
 
-Even under a matching stamp a spot is checked (`physics/open-ground.ts`
-`checkSpot`). Open ground means:
+One check judges every spot (`physics/open-ground.ts` `checkSpot`):
+a load, a save, the last safe spot, every rescue's target, every
+teleport, the end of every ride. Open ground means:
 
 - finite numbers, inside the baked world;
-- the body clear: no prop in the capsule, and neither knees nor chest
-  inside the rock. The rock is a surface, so Rapier cannot see a body
-  wholly inside it; `physics/rock.ts` reads the baked triangles: the
-  first surface straight above a point faces up only when the point
-  is in the rock;
+- not in a lift shaft (`game/ride-solids.ts` `inShaft`): the cage and
+  the landing blocks take turns in it, and where the cage stands is
+  not saved, so no spot in a shaft is ever kept, saved or loaded;
+- the body clear (`buried`): no prop in its test capsule, no prop in a
+  ball at the feet (r 0.2, 0.25 m over the feet, 5 cm inside the
+  drifter's capsule: feet sunk into a crate's top with the chest
+  clear), neither the feet, the knees nor the chest inside the rock
+  (the rock is a surface, so Rapier cannot see a body wholly inside it;
+  `physics/rock.ts` reads the baked triangles: the first surface
+  straight above a point faces up only when the point is in the rock),
+  and not inside any other closed mesh (`physics/never-stuck.ts`
+  `insideMesh`, ray-crossing parity per mesh; no prop is a mesh today);
 - walkable ground under the feet within 1.2 m (a fixed collider, not
-  a car, no steeper than 54°);
+  a car, no steeper than 54°); the body is tested where a capsule would
+  stand on it (on a slope the feet sit over the ground under the axis);
 - the head not under the river.
+
+The rock test stands in for "under the terrain height": the height map
+is the surface over the mines, so being under it is normal there; the
+baked triangles say exactly where the rock is.
+
+**Every teleport goes through open ground.** `Player.teleport` calls the
+facility (`onPlaced`): a drifter put in a solid (a settle ray that
+starts inside a deck sets the feet 0.25 m into it, as the Brasscap Halt
+post did) goes up onto its top, or to the nearest open ground he can
+reach. The end of every ride (a horse, a ladder, a zipline, a cart, a
+leap) goes through the same check. Designed spots (every hitching post
+at the height a ride or a waking sets him, every ladder end, every lift
+stop's step-off) are tested at that exact height.
+
+The saved spot is placed by `Game.boot` after every system with a solid
+is built (`Rpg.placeSaved`, after `Rides` and `Mission`). Checked before
+them, a spot on a cage floor or in the mission doorway read as open, and
+the drifter woke inside a landing block or the door.
 
 A spot that is not open goes to the nearest open ground within 10 m,
 else the post. Unknown item, quest and place ids are dropped, numbers
-are clamped, enums checked. A save only ever writes the last safe spot
-(`SafeSpot`: recorded on open ground, on foot, never on a train car or
-a lift, never buried), else the post.
+are clamped, enums checked. A save only ever writes the last safe spot,
+else the post.
+
+## The last safe spot
+
+`SafeSpot` keeps open ground the drifter stood on, on foot (never on a
+train car, a lift cage, in a leap), and walked off: a spot he stands on
+waits until he is 0.5 m off it, so a trap no check sees (he never leaves
+it) is never kept. Never while buried or going nowhere (the no-progress
+watch's `suspect`). A teleport forgets it (it may be a world away). A
+loaded save's spot and the new game's start are kept at once.
 
 ## Nuked keys
 
@@ -82,17 +121,33 @@ title's Continue only shows when the new key holds a save.
 `src/game/unstuck.ts` runs last among the systems each frame. Its
 watch (`unstuck-logic.ts`) catches these cases:
 
-| State        | Caught when                        | Goes to        |
-| ------------ | ---------------------------------- | -------------- |
-| nan          | a position or velocity is NaN      | the post       |
-| bounds       | outside the baked world            | last safe spot |
-| fallen       | under y -4 (through the rock)      | last safe spot |
-| buried       | rock or prop in the body, 0.5 s    | nearest open   |
-| wedged       | pushing, unsupported, still, 0.6 s | nearest open   |
-| crease       | unsupported and still, 1 s         | nearest open   |
+| State   | Caught when                             | Goes to        |
+| ------- | --------------------------------------- | -------------- |
+| nan     | a position or velocity is NaN           | the post       |
+| bounds  | outside the baked world                 | last safe spot |
+| fallen  | under y -4 (through the rock)           | last safe spot |
+| buried  | rock or prop in the body or feet, 0.5 s | nearest open   |
+| wedged  | pushing, unsupported, still, 0.6 s      | nearest open   |
+| crease  | unsupported and still, 1 s              | nearest open   |
+| trapped | no progress (below), 1.5 s              | nearest open   |
 
-If the last safe spot is missing, the drifter goes to the post. If
-nothing is open nearby, he goes to the last safe spot, then the post.
+**No progress** (`physics/never-stuck.ts` `NoProgressWatch`, the same
+file in every room) does not look at the geometry: on foot, nothing
+carrying him and the stick his own (not an attack's), pushed 1.5 s
+within 0.2 m, with dead pushes (under 5 cm moved) at least 135° apart,
+or a dead jump. A wall, a fence, a corner or a person lets him go back
+or along it, so one push into them is never a trap; a cage of posts no
+body test touches is.
+
+Nearest open means the nearest open ground he can **reach**: nothing
+solid on the straight lines at the knees and the chest from him to it
+(a wall, a gate, the mission door, a cliff), but the solids he stands
+in; a spot within 0.9 m is reachable (no wall fits between). Else the
+ground he stood on a moment ago (wedged, crease), else the last safe
+spot, else the post. A second rescue within 3 s skips the nearby look
+(it may be the same trap).
+
+If the last safe spot is missing, the drifter goes to the post.
 Unsupported means not standing on walkable ground. Someone pushing
 into a wall on the street is never stuck. A V-notch or a gap between
 props, where he hangs instead of falling, is. Nothing is judged while
@@ -102,24 +157,33 @@ The river has no swimming, so it never holds him under. He walks the
 bed and out.
 
 The pause menu has an **Unstuck** button. One press goes to the
-nearest open ground at least a metre away. Pressing again within 10 s
-(or when nothing is open nearby) goes to the nearest found hitching
-post.
+nearest open ground he can reach, at least a metre away. Pressing again
+within 10 s (or when nothing is open nearby) goes to the nearest found
+hitching post.
 
 ## Tests
 
 - `rules/save.test.ts`: the envelope, stale and matching stamps, the
-  nuke, version drops, unknown ids.
-- `unstuck.test.ts`: real Rapier geometry and the real drifter. It
-  covers rock, a prop, a V-notch, the world edge, falling under the
-  world, NaN, a wall that is not stuck, the button, and the safe spot
-  never being buried.
+  nuke, older versions dropped, a newer one left alone, unknown ids.
+- `unstuck.test.ts`: real Rapier geometry and the real drifter. Rock,
+  a prop, a V-notch, the world edge, falling under the world, NaN, the
+  button, the safe spot never buried; a teleport and a ride's end into
+  a solid set him on open ground; feet sunk 0.1-0.27 m into a crate;
+  the no-progress watch: a cage of posts freed when the stick swings
+  back, and 10 s into a wall, a corner both ways, a jump at a wall:
+  never moved.
+- `unstuck.world.test.ts`: the world as built, with the lifts and the
+  door as `Rides` and `Mission` build them (`ride-solids.ts`). The load
+  order; no spot on any cage floor is open; a save written on a cage
+  loads outside the shaft; riding a cage never makes it the safe spot;
+  every cage at every stop stepped off to open ground; Unstuck and
+  rescues beside the locked door never cross it; feet sunk into every
+  sampled crate top freed; every post at its exact travel height and
+  every ladder end open.
 - `physics/stamp.test.ts`: the stamp is the same on rebuild. It
   changes when a solid is added, moved or resized, or the rock
   changes. It does not follow the drifter, the streamed rock or
   people. Every hitching post and the new-game start are open ground.
-  That test is the one that catches a remaster dropping a rock on a
-  post.
 
 ## Audit, 2026-12-08
 
@@ -139,3 +203,20 @@ Two more holes:
   unchanged world.
 - The saved spot was taken while standing on a train car (grounded on
   a moving platform), so a save could hold a spot on the line.
+
+## Second audit, 2026-12-08
+
+An adversarial review of the first fix (9cdeecd) found four holes. Its
+probes, rerun on the fix (before -> after):
+
+- The saved spot was placed before the lifts and the door were built.
+  A save on a cage floor at the bottom stop: 5 of 5 lifts loaded inside
+  the landing block -> 0 (no spot in a shaft is open; placed after).
+- Unstuck beside the locked mission door: 3 of 60 presses crossed it
+  -> 0 (rescues must reach their target).
+- Feet sunk 0.05-0.28 m into a crate top: 11-12 of 35 held 4 s -> 0.
+- Hitching posts: the Brasscap Halt's travel set the feet 0.25 m into
+  its deck (the settle ray started inside it) -> set on the deck.
+- The ladder walk_4's top step ended inside the deck 3 shack's solid:
+  it steps off to the side now.
+- Load deleted a save of a newer version: it is left alone now.

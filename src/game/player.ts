@@ -67,6 +67,10 @@ export class Player {
   ghost = false;
   /** The platform (train car, lift) carrying us this frame, if any. */
   platformVel = new THREE.Vector3();
+  /** Seconds since something last carried us (carry(): a lift, a car, a horse): the unstuck watch leaves a carried body be. */
+  sinceCarried = Infinity;
+  /** Called after every teleport (the unstuck facility: every spot he is put on goes through open ground, docs/SAVES.md). */
+  onPlaced: (() => void) | null = null;
   human: Humanoid;
   anim: HumanAnim;
   /** Horizontal speed after collision, m/s. */
@@ -139,6 +143,22 @@ export class Player {
     this.syncBody();
     this.human.root.position.copy(this.pos);
     this.human.root.rotation.y = this.yaw;
+    this.onPlaced?.();
+  }
+
+  /**
+   * Put the feet at (x, y, z) as they are: no settle, no open-ground check.
+   * What a solid growing round him, a platform carrying him into a block or an
+   * old build's save does; the unstuck facility (after its own check) and tests.
+   */
+  placeUnchecked(x: number, y: number, z: number): void {
+    this.pos.set(x, y, z);
+    this.vel.set(0, 0, 0);
+    this.impulse.set(0, 0, 0);
+    this.fallSpeed = 0;
+    this.syncBody();
+    this.physics.world.propagateModifiedBodyPositionsToColliders();
+    this.human.root.position.copy(this.pos);
   }
 
   /**
@@ -146,6 +166,7 @@ export class Player {
    * heading, and tell the capsule now so this frame's collision starts there.
    */
   carry(x: number, y: number, z: number, dyaw: number): void {
+    this.sinceCarried = 0;
     this.pos.set(x, y, z);
     this.yaw += dyaw;
     this.syncBody();
@@ -224,6 +245,7 @@ export class Player {
    */
   update(dt: number, camYaw: number): void {
     const a = this.anim;
+    this.sinceCarried += dt;
     this.iframes = Math.max(0, this.iframes - dt);
     this.rollCd = Math.max(0, this.rollCd - dt);
     this.stamina = Math.min(3, this.stamina + dt / 1.7);

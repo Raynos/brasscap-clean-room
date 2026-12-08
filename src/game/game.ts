@@ -286,6 +286,8 @@ export class Game {
     g.systems.push(new Governor(g));
     // last: judged after everything that moves or carries the drifter has had its turn
     g.systems.push(g.unstuck);
+    // the saved spot, now every solid is built (the lifts' landing blocks, the mission door): never before
+    g.rpg.placeSaved();
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
       if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);

@@ -114,7 +114,10 @@ function ladders(): Ladder[] {
   const ys = [H.floor, ...H.walk.ys];
   for (let i = 0; i + 1 < ys.length; i++) {
     const x = hatchX(i);
-    out.push({ id: `walk_${i + 1}`, x, z: HATCH_Z, y0: ys[i + 1]!, y1: ys[i]!, yaw: N, bottom: [x, ys[i + 1]!, HATCH_Z + 1.0], top: [x, ys[i]!, HATCH_Z - 1.15] });
+    // off the top toward the rock, except on deck 3, where the shack stands 0.8 m behind the hatch: off to the
+    // side there (the step toward the rock ended inside the shack's solid, docs/SAVES.md)
+    const top: P3 = i === 3 ? [x - 1.1, ys[i]!, HATCH_Z] : [x, ys[i]!, HATCH_Z - 1.15];
+    out.push({ id: `walk_${i + 1}`, x, z: HATCH_Z, y0: ys[i + 1]!, y1: ys[i]!, yaw: N, bottom: [x, ys[i + 1]!, HATCH_Z + 1.0], top });
   }
   return out;
 }

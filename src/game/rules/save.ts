@@ -5,7 +5,9 @@
 // A save is an envelope: { v, world, savedAt, ...progress }. `v` is
 // SAVE_VERSION: a save of another version is migrated by MIGRATIONS if a step
 // exists for every version between, else dropped (its key removed), never half
-// loaded. `world` is the world stamp (physics/stamp.ts) of the world it was
+// loaded. A save of a NEWER version (written by a newer build: nine rooms share
+// one origin, and an older cached build can still run) is left alone: not
+// loaded, not removed, never written over, and Continue does not offer it. `world` is the world stamp (physics/stamp.ts) of the world it was
 // written in: under any other stamp the progress loads but the saved spot does
 // not (the drifter wakes at a hitching post instead).
 
@@ -85,8 +87,23 @@ export function defaultStorage(): StorageLike {
 
 // ------------------------------------------------------------------ migration
 
-/** A save that is not loaded and does not stay: unreadable, no envelope, or another version with no migration. */
+/** A save that is not loaded and does not stay: unreadable, no envelope, or an older version with no migration. */
 export class SaveDropped extends Error {}
+
+/** A save from a newer build: not loaded, and left where it is (this build neither removes nor overwrites it). */
+export class SaveNewer extends Error {}
+
+/** Is `text` a save written by a newer build than this one? */
+export function isNewerSave(text: string | null): boolean {
+  if (text === null) return false;
+  try {
+    const raw = JSON.parse(text) as Record<string, unknown> | null;
+    const v = raw && typeof raw === 'object' ? (typeof raw.v === 'number' ? raw.v : raw.version) : NaN;
+    return typeof v === 'number' && v > SAVE_VERSION;
+  } catch {
+    return false;
+  }
+}
 
 /**
  * MIGRATIONS[v] upgrades a version-v save object to version v+1. Change the
@@ -100,7 +117,7 @@ export function migrate(raw: Record<string, unknown>): Record<string, unknown> {
   let data = raw;
   let v = typeof data.v === 'number' ? data.v : typeof data.version === 'number' ? data.version : NaN;
   if (!Number.isInteger(v)) throw new SaveDropped('save has no version');
-  if (v > SAVE_VERSION) throw new SaveDropped(`save is from a newer version (${v} > ${SAVE_VERSION})`);
+  if (v > SAVE_VERSION) throw new SaveNewer(`save is from a newer version (${v} > ${SAVE_VERSION})`);
   while (v < SAVE_VERSION) {
     const step = MIGRATIONS[v];
     if (!step) throw new SaveDropped(`no migration from save version ${v}`);
@@ -221,8 +238,13 @@ function parse(text: string | null): Parsed | null {
 
 // ------------------------------------------------------------------ read / write
 
-/** Write `data` as written in the world stamped `world`. Its pos must be open ground (game/unstuck.ts gives it). */
-export function writeSave(storage: StorageLike, data: SaveData, world: string, key = SAVE_KEY): void {
+/**
+ * Write `data` as written in the world stamped `world`. Its pos must be open
+ * ground (game/unstuck.ts gives it). False, and nothing written, when the slot
+ * holds a newer build's save.
+ */
+export function writeSave(storage: StorageLike, data: SaveData, world: string, key = SAVE_KEY): boolean {
+  if (isNewerSave(storage.getItem(key))) return false;
   const env: SaveEnvelope = { ...data, version: SAVE_VERSION, v: SAVE_VERSION, world, savedAt: Date.now() };
   const text = JSON.stringify(env);
   const previous = storage.getItem(key);
@@ -236,6 +258,7 @@ export function writeSave(storage: StorageLike, data: SaveData, world: string, k
     }
   }
   storage.setItem(key, text);
+  return true;
 }
 
 export interface LoadResult {
@@ -252,6 +275,8 @@ export interface LoadResult {
   spot?: [number, number, number] | null;
   /** Written in another world (a remaster since): the progress loads, the spot does not. */
   stale?: boolean;
+  /** The slot holds a newer build's save: nothing loads, and it is left alone. */
+  newer?: boolean;
 }
 
 /** Read the save; `world` is the stamp of the world just built (leave it out to ask only whether there is one). */
@@ -274,13 +299,15 @@ export function readSave(storage: StorageLike, key = SAVE_KEY, world?: string): 
     const main = parse(storage.getItem(key));
     if (main) return found(main, 'main');
   } catch (e) {
+    // (a newer build's save: not ours to read, nor to remove; and not the backup either, which a write would put over it)
+    if (e instanceof SaveNewer) return { data: null, source: 'none', error: e.message, newer: true };
     error = drop(key, e);
   }
   try {
     const bak = parse(storage.getItem(backupKey(key)));
     if (bak) return found(bak, 'backup');
   } catch (e) {
-    drop(backupKey(key), e);
+    if (!(e instanceof SaveNewer)) drop(backupKey(key), e);
   }
   return { data: null, source: 'none', error };
 }
@@ -290,9 +317,9 @@ export function loadOrNew(storage: StorageLike, key = SAVE_KEY): SaveData {
   return readSave(storage, key).data ?? newGame();
 }
 
+/** Remove the save and its backup (New game), but never a newer build's. */
 export function deleteSave(storage: StorageLike, key = SAVE_KEY): void {
-  storage.removeItem(key);
-  storage.removeItem(backupKey(key));
+  for (const k of [key, backupKey(key)]) if (!isNewerSave(storage.getItem(k))) storage.removeItem(k);
 }
 
 // ------------------------------------------------------------------ autosave
@@ -345,7 +372,7 @@ export class Autosave {
     if (this.timer !== null) clearTimeout(this.timer);
     this.timer = null;
     try {
-      writeSave(this.opts.storage, this.opts.get(), this.opts.world, this.opts.key ?? SAVE_KEY);
+      if (!writeSave(this.opts.storage, this.opts.get(), this.opts.world, this.opts.key ?? SAVE_KEY)) return false;
     } catch {
       // Quota or blocked storage: the next request tries again.
       return false;

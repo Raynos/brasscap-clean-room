@@ -5,15 +5,15 @@
 import * as THREE from 'three';
 import { MeshBuilder, shade, type Col } from '../chars/build';
 import { bus } from '../core/events';
-import { GROUPS_WORLD, RAPIER } from '../physics/physics';
+import type { RAPIER } from '../physics/physics';
 import { castsDynamic } from '../render/shadows';
 import { MISSION } from '../world/mission';
 import { MISSION_TOP } from '../world/places/mission-top';
 import type { Game, System } from './game';
 import { rideMaterial } from './rides';
+import { MISSION_DOOR, missionDoorBar } from './ride-solids';
 
-/** The door stands across the gate hall here (see places/mission.ts, which builds the wall round it). */
-export const MISSION_DOOR = { x: 122, y: 264.9, z: 237.92, half: 1.25, height: 3.2 } as const;
+export { MISSION_DOOR };
 const OPEN_FLAG = 'mission:gate_open';
 const SILENCED = 'script:mission:bell_silenced';
 
@@ -67,9 +67,7 @@ export class Mission implements System {
       g.gfx.scene.add(leaf);
       this.leaves.push(leaf);
     }
-    this.bar = g.physics.world.createCollider(
-      RAPIER.ColliderDesc.cuboid(0.12, D.height / 2, D.half).setTranslation(D.x, D.y + D.height / 2, D.z).setCollisionGroups(GROUPS_WORLD),
-    );
+    this.bar = missionDoorBar(g.physics.world);
 
     g.rpg.interact.add({
       id: 'mission_gate',

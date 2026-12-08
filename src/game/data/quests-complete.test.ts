@@ -13,7 +13,7 @@ import { join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadHeightField } from '../../world/heightfield.node';
-import { SHAFTS } from '../../world/mines';
+import { LIFTS } from '../ride-solids';
 import { POIS } from '../../world/pois';
 import type { QuestDef } from '../defs';
 import { DUELS } from '../duel-logic';
@@ -185,7 +185,7 @@ function problems(): Map<string, string> {
             ok = !!a && (!a.needs || new RegExp(`^\\s+${a.needs}[!?]?:`, 'm').test(gameText));
           } else if (o.event === 'duel:finished') ok = DUELS.some((d) => d.id === key);
           else if (o.event === 'happening:ended') ok = HAPPENINGS.some((h) => h.id === key);
-          else if (o.event === 'ride:ended') ok = SHAFTS.some((s) => s.id === key) || ems.some((f) => hasLiteral(f.text, key));
+          else if (o.event === 'ride:ended') ok = LIFTS.some((l) => l.id === key) || ems.some((f) => hasLiteral(f.text, key));
           // a boss brain sends its scripts through the mob: m.script('key') (mobs/mobs.ts emits it)
           else ok = ems.some((f) => hasLiteral(f.text, key)) || (o.event === 'script' && SOURCES.some((f) => new RegExp(`\\.script\\(\\s*'${esc(key)}'`).test(f.text)));
           if (!ok) add(`${o.event} ${key}`, `nothing emits ${o.event} with ${key}`);
