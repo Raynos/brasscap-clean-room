@@ -93,12 +93,21 @@ None. Every section meets its floor (`tools/media/floors.json`). The
 sun never moves in this game (`zone.night` would be empty): there is
 no night to shoot, and the zone section says so instead.
 
+One cap is raised, not lowered: the polished 30 s trailer,
+`trailer/brasscap-trailer-30s.mp4`, runs at about 10 Mbps so water,
+dust and fast moves never block, which makes it about 39 MB. Its own
+45 MB cap is in `floors.json` (`trailers.files`), read by `check.mjs`;
+every other trailer keeps the 15 MB cap.
+
 ## Hooks added
 
 None. Everything is page-side, in `tools/media/adapter.js`: the game is
 reached through `window.__bc`, which the game sets itself, and its
 systems are patched from the page (the camera hold, the hidden horse,
-the touch HUD on desktop). No game source was changed.
+the touch HUD on desktop; for the polished trailer, guns and thrown
+dynamite aimed from the drifter in third person, the lariat's aim ring
+and the ground danger rings off, the townsfolk off the street for the
+duel). No game source was changed.
 
 ## How it was shot
 

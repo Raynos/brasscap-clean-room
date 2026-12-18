@@ -12,10 +12,50 @@ are spawned, the drifter cannot die, lenses are held.
 
 | File                                                     | Length |
 |----------------------------------------------------------|--------|
+| [brasscap-trailer-30s.mp4](brasscap-trailer-30s.mp4) (new) | 30 s |
 | [brasscap-30s.mp4](brasscap-30s.mp4)                     | 30 s   |
 | [brasscap-30s-portrait.mp4](brasscap-30s-portrait.mp4)   | 30 s   |
 | [brasscap-15s.mp4](brasscap-15s.mp4)                     | 15 s   |
 | [brasscap-15s-portrait.mp4](brasscap-15s-portrait.mp4)   | 15 s   |
+
+## The new polished 30 s cut
+
+![Poster, polished 30 s](brasscap-trailer-30s-poster.jpg)
+
+New, landscape only, and meant to replace the 30 s cut below once it
+is approved; the older cuts stay until then. 1920x1080 at about
+10 Mbps, AAC at -14 LUFS, a sound-design layer under the game's own
+score and effects (`tools/media/trailer/polish.mjs`,
+`tools/media/trailer/design-30.json`), every cut and impact on a beat.
+
+The rim and the town, the train over the trestle, the Mission butte,
+the Mother Lode's silver cavern; then a gallop down main street, the
+Longrope, the handcar, a dust storm through Perdition, the lariat on
+the Lazy K, the bottles on Pruitt's fence, the maul in a Tin Hand
+camp, dynamite at the barn; then Bess's crew on the train roof, the
+Silver Queen beside the line, the draw on Dandy Jim, and the card over
+the High Rim. The drifter faces the lens or flanks it in every shot
+he is in; no world marks, no first-person guns.
+
+- What, shot by shot, and the list of what the room is proud of:
+  `TRAILER-30.md`, with the bar it is held to.
+- Where: the `t30-` scenes in `tools/media/trailer/shots.js`, the
+  `"trailer-30"` edit in `tools/media/trailer/cuts.json`.
+- Card: the game's own title type (Copperplate in brass), no white
+  flash; the words are `trailer.card` in `tools/media/adapter.js`.
+- Weak: no shot of driving the locomotive, the mine lifts or ore
+  carts (see `TRAILER-30.md`).
+
+Re-cut it with:
+
+```sh
+node tools/media/trailer/render.mjs trailer-30
+node tools/media/trailer/cut.mjs <frames> <cut-dir> trailer-30 --aspect l
+node tools/media/trailer/polish.mjs --video <cut-dir>/brasscap-trailer-30s.mp4 \
+  --score <frames>/trailer-trailer-30.wav \
+  --design tools/media/trailer/design-30.json --out <out>.mp4
+node tools/media/trailer/review.mjs <out>.mp4 --out <review-dir> --card 26
+```
 
 ## The 30 s cut
 

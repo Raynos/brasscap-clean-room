@@ -340,7 +340,7 @@
         {
           "shot": "t30-gallop",
           "in": 40,
-          "beats": 5
+          "beats": 4
         },
         {
           "shot": "t30-zip",
@@ -348,9 +348,14 @@
           "beats": 4
         },
         {
+          "shot": "t30-handcar",
+          "in": 48,
+          "beats": 3
+        },
+        {
           "shot": "t30-storm",
           "in": 60,
-          "beats": 5
+          "beats": 4
         },
         {
           "shot": "t30-lariat",
@@ -360,7 +365,7 @@
         {
           "shot": "t30-bottles",
           "in": 1,
-          "beats": 4
+          "beats": 3
         },
         {
           "shot": "t30-maul",
@@ -446,42 +451,47 @@
           "gain": 0.8
         },
         {
-          "at": 25,
+          "at": 24,
           "sfx": "creak",
           "gain": 0.8
         },
         {
-          "at": 29,
+          "at": 28,
+          "sfx": "coupler_clank",
+          "gain": 0.8
+        },
+        {
+          "at": 31,
           "sfx": "wind_gust",
           "gain": 1
         },
         {
-          "at": 34,
+          "at": 35,
           "sfx": "lariat_throw",
           "gain": 0.9
         },
         {
-          "at": 36,
+          "at": 37,
           "sfx": "lariat_snap",
           "gain": 1
         },
         {
-          "at": 38,
+          "at": 39,
           "sfx": "shot_revolver",
           "gain": 0.9
         },
         {
-          "at": 38,
+          "at": 39,
           "sfx": "glass_break",
           "gain": 0.7
         },
         {
-          "at": 40,
+          "at": 41,
           "sfx": "shot_revolver",
           "gain": 0.9
         },
         {
-          "at": 40,
+          "at": 41,
           "sfx": "glass_break",
           "gain": 0.7
         },
