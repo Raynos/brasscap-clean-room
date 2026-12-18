@@ -25,14 +25,19 @@ const opt = (n, d) => {
   return v;
 };
 const OUT = resolve(opt('out', 'tmp/trailer-review'));
-// (opt() takes the flag out of args, so it is read once)
-const CARD_AT = opt('card');
-const CARD = CARD_AT !== undefined ? Number(CARD_AT) : null;
+// read --card once: opt() removes the flag, so a second call would return the default (0) and
+// mark every shot as the card, switching off the long-shot and freeze checks
+const CARD_ARG = opt('card');
+const CARD = CARD_ARG !== undefined ? Number(CARD_ARG) : null;
 const WANT = Number(opt('len', 30));
 const MIN_MBPS = Number(opt('min-mbps', 7));
+// --cuts 2,4,6.0,...: the edit's own cut times (cut.mjs prints them). Scene detection misses cuts
+// between shots of one palette (an arena, a yard) and so merges them into one long shot; given the
+// list, the shots are its cuts plus any detected cut more than 0.1 s from one (a flash, a glitch).
+const KNOWN = (opt('cuts') || '').split(',').filter(Boolean).map(Number).filter((t) => t > 0.05);
 const FILE = args[0];
 if (!FILE) {
-  console.error('usage: review.mjs <trailer.mp4> --out <dir> [--card <s>] [--len 30] [--min-mbps 7]');
+  console.error('usage: review.mjs <trailer.mp4> --out <dir> [--card <s>] [--cuts <t,t,...>] [--len 30] [--min-mbps 7]');
   process.exit(1);
 }
 rmSync(OUT, { recursive: true, force: true });
@@ -93,9 +98,10 @@ for (const [s, e] of r.freezes) if (CARD === null || s < CARD - 0.05) fails.push
 
 const sc = log(['-i', FILE, '-an', '-vf', "select='gt(scene,0.28)',showinfo", '-f', 'null', '-']);
 const cuts = [...sc.matchAll(/pts_time:([\d.]+)/g)].map((m) => Number(m[1])).filter((t) => t > 0.05);
-// the card's start is a known cut even when the card's backdrop looks like the shot before it
-const edges = [0, ...new Set([...cuts.filter((t) => CARD === null || Math.abs(t - CARD) > 0.1), ...(CARD !== null && CARD < dur ? [CARD] : [])])].sort((x, y) => x - y);
-edges.push(dur);
+// the card's start is a known cut too, even when its backdrop looks like the shot before it
+const known = [...KNOWN, ...(CARD !== null && CARD < dur && KNOWN.every((k) => Math.abs(k - CARD) > 0.1) ? [CARD] : [])];
+const extra = cuts.filter((t) => known.every((k) => Math.abs(k - t) > 0.1));
+const edges = [0, ...[...known, ...extra].sort((x, y) => x - y), dur];
 r.shots = edges.slice(0, -1).map((s, i) => ({ at: +s.toFixed(2), secs: +(edges[i + 1] - s).toFixed(2) }));
 for (const s of r.shots) {
   const isCard = CARD !== null && s.at >= CARD - 0.1;

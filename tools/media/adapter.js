@@ -115,6 +115,8 @@ window.MEDIA_ADAPTER = {
     this._third = false;
     this._noMarks = false;
     this._emptyStreet = false;
+    this._key = false;
+    if (this.g.gfx.portrait === this._keyAt) this.g.gfx.portrait = null;
     this.patch();
     // the loading card leaves on a wall-clock timer: take it now
     for (const e of document.querySelectorAll('#ui > .boot')) e.remove();
@@ -169,6 +171,9 @@ window.MEDIA_ADAPTER = {
     g.cam.update = (dt, p) => {
       A.applyHold(false);
       if (A._third) { g.cam.fpTarget = 0; g.cam.fp = 0; cb.vm.root.visible = false; }
+      // a key light on the drifter's face (A.key()): the game's own portrait fill (src/base/light.ts),
+      // which a talk's close-up holds to a speaker's head, held to his
+      if (A._key) { const pp = g.player.pos; A._keyAt = A._keyAt || new A.THREE.Vector3(); g.gfx.portrait = A._keyAt.set(pp.x, pp.y + 1.62, pp.z); }
       // (free for the cast's own length, not for a million metres: the rig's shoulder and crane rules
       // read a cast's answer as room to move into, and the lens left the map)
       if (A._hold && A._hold.clip === false) { ph.sphereCast = (o, d, r, len) => len; try { up(dt, p); } finally { ph.sphereCast = cast; } }
@@ -331,6 +336,22 @@ window.MEDIA_ADAPTER = {
 
   /** the townsfolk hidden (true) or back (false) */
   emptyStreet(on = true) { this._emptyStreet = on; },
+
+  /** a soft key light on the drifter's face for the shot */
+  key(on = true) { this._key = on; if (!on && this.g.gfx.portrait === this._keyAt) this.g.gfx.portrait = null; },
+
+  /** the activity props without their stage glow: the bottles in plain bottle glass, the green start
+   *  post hidden (src/game/extras/art.ts makes both bright enough to read at 12 m on a phone) */
+  calm() {
+    const ac = this.g.extras.activities, col = ac.bottles.mesh.geometry.getAttribute('color');
+    if (col && !col._calm) {
+      for (let i = 0; i < col.count; i++) { const r = col.getX(i), gg = col.getY(i), b = col.getZ(i), m = Math.max(r, gg, b); if (m > 0.75) col.setXYZ(i, r * 0.75 / m, gg * 0.75 / m, b * 0.75 / m); }
+      col.needsUpdate = true; col._calm = true;
+    }
+    const pb = ac.postBatch;
+    if (!pb._calm) { const pu = pb.update.bind(pb); pb.update = (...u) => { pu(...u); pb.mesh.visible = false; }; pb._calm = true; }
+    pb.mesh.visible = false;
+  },
 
   /** world-space marks on (true) or off (false): the lariat's aim ring, the danger rings on the ground */
   marks(on) { this._noMarks = !on; },
@@ -550,9 +571,9 @@ window.MEDIA_ADAPTER = {
       for (const id of ['hat_trail_stetson', 'coat_canvas_duster']) { st.giveItem(id, 1); st.equip(id); }
       st.giveItem('knife_bowie', 1); st.equip('knife_bowie', 'melee');
       A._noHorse = true; A.marks(false);
-      await A.put(M, 378.1, 455.3, Math.atan2(330 - 378.1, 380 - 455.3), 372.3);
+      await A.put(M, 378.1, 455.3, Math.atan2(336 - 378.1, 470 - 455.3), 372.3);
       let f0 = null;
-      M.cam({ pos: (fr) => { if (f0 === null) f0 = fr; const t = Math.min(1, (fr - f0) / 330), e = t * (2 - t); return [384.5 - e * 1.6, 376.4 - e * 0.5, 458.5 - e * 2.2]; }, at: [334, 352, 386], fov: 58 });
+      M.cam({ pos: (fr) => { if (f0 === null) f0 = fr; const t = Math.min(1, (fr - f0) / 330), e = t * (2 - t); return [384.5 - e * 0.8, 376.4 - e * 0.25, 458.5 - e * 1.1]; }, at: [334, 352, 386], fov: 58 });
       await M.secs(0.5);
       A.hideClutter();
     },

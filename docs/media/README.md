@@ -107,7 +107,10 @@ systems are patched from the page (the camera hold, the hidden horse,
 the touch HUD on desktop; for the polished trailer, guns and thrown
 dynamite aimed from the drifter in third person, the lariat's aim ring
 and the ground danger rings off, the townsfolk off the street for the
-duel). No game source was changed.
+duel, the game's own face fill light used as a key light on the
+drifter (`gfx.portrait`), and the glow taken off the bottles and the
+range's start post so they read as plain glass and wood). No game
+source was changed.
 
 ## How it was shot
 

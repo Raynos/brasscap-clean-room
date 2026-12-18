@@ -328,69 +328,69 @@
           "beats": 5
         },
         {
-          "shot": "t30-butte",
+          "shot": "t30-perdition",
           "in": 20,
           "beats": 4
         },
         {
           "shot": "t30-lode",
-          "in": 30,
+          "in": 15,
           "beats": 5
         },
         {
           "shot": "t30-gallop",
           "in": 40,
-          "beats": 4
+          "beats": 5
         },
         {
           "shot": "t30-zip",
           "in": 30,
-          "beats": 4
-        },
-        {
-          "shot": "t30-handcar",
-          "in": 48,
-          "beats": 3
-        },
-        {
-          "shot": "t30-storm",
-          "in": 60,
-          "beats": 4
+          "beats": 6
         },
         {
           "shot": "t30-lariat",
           "in": 4,
-          "beats": 4
+          "beats": 5
         },
         {
           "shot": "t30-bottles",
-          "in": 1,
-          "beats": 3
+          "in": 61,
+          "beats": 5
         },
         {
           "shot": "t30-maul",
-          "in": 12,
-          "beats": 4
+          "in": 26,
+          "beats": 6
         },
         {
           "shot": "t30-dyn",
-          "in": 11,
-          "beats": 4
+          "in": 23,
+          "beats": 3
         },
         {
           "shot": "t30-bess",
           "in": 12,
-          "beats": 5
+          "beats": 3
         },
         {
           "shot": "t30-queen",
           "in": 20,
-          "beats": 5
+          "beats": 3
         },
         {
-          "shot": "t30-duel",
-          "in": 13,
-          "beats": 5
+          "shot": "t30-queen-fight",
+          "in": 6,
+          "beats": 3
+        },
+        {
+          "shot": "t30-duel-draw",
+          "in": 37,
+          "beats": 3
+        },
+        {
+          "shot": "t30-duel-two",
+          "in": 48,
+          "beats": 3
         },
         {
           "card": true,
@@ -407,11 +407,11 @@
           "state": "combat"
         },
         {
-          "at": 46,
+          "at": 47,
           "state": "boss"
         },
         {
-          "at": 60,
+          "at": 59,
           "state": "duel"
         },
         {
@@ -421,94 +421,134 @@
       ],
       "cues": [
         {
+          "at": 1,
+          "sfx": "coyote_howl",
+          "gain": 0.45
+        },
+        {
+          "at": 3,
+          "sfx": "vulture_screech",
+          "gain": 0.45
+        },
+        {
           "at": 6,
           "sfx": "whistle",
-          "gain": 0.8
+          "gain": 0.9
         },
         {
           "at": 15,
+          "sfx": "pick_clink",
+          "gain": 0.8
+        },
+        {
+          "at": 16,
+          "sfx": "step_rock",
+          "gain": 0.6
+        },
+        {
+          "at": 17,
+          "sfx": "step_rock",
+          "gain": 0.6
+        },
+        {
+          "at": 17,
           "sfx": "drip",
+          "gain": 0.8
+        },
+        {
+          "at": 18,
+          "sfx": "step_rock",
+          "gain": 0.6
+        },
+        {
+          "at": 19,
+          "sfx": "step_rock",
           "gain": 0.6
         },
         {
           "at": 20,
           "sfx": "hoof",
-          "gain": 0.9
+          "gain": 1
         },
         {
           "at": 21,
           "sfx": "hoof",
-          "gain": 0.8
+          "gain": 0.9
         },
         {
           "at": 22,
           "sfx": "whinny",
-          "gain": 0.7
+          "gain": 0.8
         },
         {
           "at": 23,
           "sfx": "hoof",
-          "gain": 0.8
+          "gain": 0.9
         },
         {
           "at": 24,
+          "sfx": "hoof",
+          "gain": 0.9
+        },
+        {
+          "at": 25,
+          "sfx": "creak",
+          "gain": 0.9
+        },
+        {
+          "at": 28,
           "sfx": "creak",
           "gain": 0.8
         },
         {
-          "at": 28,
-          "sfx": "coupler_clank",
-          "gain": 0.8
-        },
-        {
           "at": 31,
-          "sfx": "wind_gust",
+          "sfx": "lariat_throw",
           "gain": 1
         },
         {
-          "at": 35,
-          "sfx": "lariat_throw",
-          "gain": 0.9
-        },
-        {
-          "at": 37,
+          "at": 33,
           "sfx": "lariat_snap",
           "gain": 1
         },
         {
+          "at": 37,
+          "sfx": "shot_revolver",
+          "gain": 1
+        },
+        {
+          "at": 37,
+          "sfx": "glass_break",
+          "gain": 0.5
+        },
+        {
           "at": 39,
           "sfx": "shot_revolver",
-          "gain": 0.9
+          "gain": 1
         },
         {
           "at": 39,
           "sfx": "glass_break",
-          "gain": 0.7
+          "gain": 0.5
         },
         {
-          "at": 41,
-          "sfx": "shot_revolver",
-          "gain": 0.9
-        },
-        {
-          "at": 41,
-          "sfx": "glass_break",
-          "gain": 0.7
-        },
-        {
-          "at": 44,
+          "at": 42,
           "sfx": "swing_heavy",
-          "gain": 0.8
+          "gain": 0.9
         },
         {
-          "at": 45,
+          "at": 43,
           "sfx": "maul_slam",
           "gain": 1
         },
         {
-          "at": 46,
+          "at": 44,
+          "sfx": "grunt",
+          "gain": 0.7
+        },
+        {
+          "at": 47,
           "sfx": "fuse_light",
-          "gain": 0.8
+          "gain": 0.9
         },
         {
           "at": 49,
@@ -518,32 +558,42 @@
         {
           "at": 51,
           "sfx": "shot_revolver",
-          "gain": 0.8
+          "gain": 0.9
         },
         {
           "at": 53,
-          "sfx": "shot_revolver",
-          "gain": 0.8
-        },
-        {
-          "at": 55,
           "sfx": "queen_roar",
           "gain": 1
         },
         {
-          "at": 58,
+          "at": 54,
           "sfx": "wyrm_burst",
-          "gain": 0.8
+          "gain": 0.9
+        },
+        {
+          "at": 57,
+          "sfx": "shot_lever",
+          "gain": 1
         },
         {
           "at": 60,
-          "sfx": "duel_bell",
+          "sfx": "duel_draw",
           "gain": 0.9
+        },
+        {
+          "at": 60,
+          "sfx": "shot_revolver",
+          "gain": 1
         },
         {
           "at": 63,
           "sfx": "shot_revolver",
           "gain": 1
+        },
+        {
+          "at": 63,
+          "sfx": "impact_flesh",
+          "gain": 0.9
         },
         {
           "at": 65,
