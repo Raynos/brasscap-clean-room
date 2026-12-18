@@ -305,6 +305,242 @@
           "gain": 0.8
         }
       ]
+    },
+    "trailer-30": {
+      "file": "brasscap-trailer-30s",
+      "aspects": [
+        "l"
+      ],
+      "crf": 17,
+      "maxrate": "10M",
+      "bufsize": "20M",
+      "poster": 0,
+      "beats": 75,
+      "shots": [
+        {
+          "shot": "t30-rim",
+          "in": 0,
+          "beats": 6
+        },
+        {
+          "shot": "t30-train",
+          "in": 30,
+          "beats": 5
+        },
+        {
+          "shot": "t30-butte",
+          "in": 20,
+          "beats": 4
+        },
+        {
+          "shot": "t30-lode",
+          "in": 30,
+          "beats": 5
+        },
+        {
+          "shot": "t30-gallop",
+          "in": 40,
+          "beats": 5
+        },
+        {
+          "shot": "t30-zip",
+          "in": 30,
+          "beats": 4
+        },
+        {
+          "shot": "t30-storm",
+          "in": 60,
+          "beats": 5
+        },
+        {
+          "shot": "t30-lariat",
+          "in": 4,
+          "beats": 4
+        },
+        {
+          "shot": "t30-bottles",
+          "in": 1,
+          "beats": 4
+        },
+        {
+          "shot": "t30-maul",
+          "in": 12,
+          "beats": 4
+        },
+        {
+          "shot": "t30-dyn",
+          "in": 11,
+          "beats": 4
+        },
+        {
+          "shot": "t30-bess",
+          "in": 12,
+          "beats": 5
+        },
+        {
+          "shot": "t30-queen",
+          "in": 20,
+          "beats": 5
+        },
+        {
+          "shot": "t30-duel",
+          "in": 13,
+          "beats": 5
+        },
+        {
+          "card": true,
+          "beats": 10
+        }
+      ],
+      "music": [
+        {
+          "at": 0,
+          "state": "explore"
+        },
+        {
+          "at": 20,
+          "state": "combat"
+        },
+        {
+          "at": 46,
+          "state": "boss"
+        },
+        {
+          "at": 60,
+          "state": "duel"
+        },
+        {
+          "at": 65,
+          "state": "victory"
+        }
+      ],
+      "cues": [
+        {
+          "at": 6,
+          "sfx": "whistle",
+          "gain": 0.8
+        },
+        {
+          "at": 15,
+          "sfx": "drip",
+          "gain": 0.6
+        },
+        {
+          "at": 20,
+          "sfx": "hoof",
+          "gain": 0.9
+        },
+        {
+          "at": 21,
+          "sfx": "hoof",
+          "gain": 0.8
+        },
+        {
+          "at": 22,
+          "sfx": "whinny",
+          "gain": 0.7
+        },
+        {
+          "at": 23,
+          "sfx": "hoof",
+          "gain": 0.8
+        },
+        {
+          "at": 25,
+          "sfx": "creak",
+          "gain": 0.8
+        },
+        {
+          "at": 29,
+          "sfx": "wind_gust",
+          "gain": 1
+        },
+        {
+          "at": 34,
+          "sfx": "lariat_throw",
+          "gain": 0.9
+        },
+        {
+          "at": 36,
+          "sfx": "lariat_snap",
+          "gain": 1
+        },
+        {
+          "at": 38,
+          "sfx": "shot_revolver",
+          "gain": 0.9
+        },
+        {
+          "at": 38,
+          "sfx": "glass_break",
+          "gain": 0.7
+        },
+        {
+          "at": 40,
+          "sfx": "shot_revolver",
+          "gain": 0.9
+        },
+        {
+          "at": 40,
+          "sfx": "glass_break",
+          "gain": 0.7
+        },
+        {
+          "at": 44,
+          "sfx": "swing_heavy",
+          "gain": 0.8
+        },
+        {
+          "at": 45,
+          "sfx": "maul_slam",
+          "gain": 1
+        },
+        {
+          "at": 46,
+          "sfx": "fuse_light",
+          "gain": 0.8
+        },
+        {
+          "at": 49,
+          "sfx": "explosion",
+          "gain": 1
+        },
+        {
+          "at": 51,
+          "sfx": "shot_revolver",
+          "gain": 0.8
+        },
+        {
+          "at": 53,
+          "sfx": "shot_revolver",
+          "gain": 0.8
+        },
+        {
+          "at": 55,
+          "sfx": "queen_roar",
+          "gain": 1
+        },
+        {
+          "at": 58,
+          "sfx": "wyrm_burst",
+          "gain": 0.8
+        },
+        {
+          "at": 60,
+          "sfx": "duel_bell",
+          "gain": 0.9
+        },
+        {
+          "at": 63,
+          "sfx": "shot_revolver",
+          "gain": 1
+        },
+        {
+          "at": 65,
+          "sfx": "bell_toll",
+          "gain": 0.8
+        }
+      ]
     }
   }
 }

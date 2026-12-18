@@ -100,6 +100,8 @@ window.MEDIA_ADAPTER = {
   _timers: [],
   _hold: null,
   _stick: null,
+  _third: false,
+  _noMarks: false,
 
   async freshStart(item, view, M) {
     const g = this.g;
@@ -110,6 +112,9 @@ window.MEDIA_ADAPTER = {
     this._storm = false;
     this._stick = null;
     this._hold = null;
+    this._third = false;
+    this._noMarks = false;
+    this._emptyStreet = false;
     this.patch();
     // the loading card leaves on a wall-clock timer: take it now
     for (const e of document.querySelectorAll('#ui > .boot')) e.remove();
@@ -163,10 +168,45 @@ window.MEDIA_ADAPTER = {
     const up = g.cam.update.bind(g.cam), ph = g.physics, cast = ph.sphereCast.bind(ph);
     g.cam.update = (dt, p) => {
       A.applyHold(false);
+      if (A._third) { g.cam.fpTarget = 0; g.cam.fp = 0; cb.vm.root.visible = false; }
       // (free for the cast's own length, not for a million metres: the rig's shoulder and crane rules
       // read a cast's answer as room to move into, and the lens left the map)
       if (A._hold && A._hold.clip === false) { ph.sphereCast = (o, d, r, len) => len; try { up(dt, p); } finally { ph.sphereCast = cast; } }
       else up(dt, p);
+    };
+    // no world-space marks (A.marks(false)): the lariat's aim ring over a foe or an anchor is the
+    // only HUD the game draws into the 3D scene (damage numbers and name plates are page markup)
+    const lr = g.lariat, lu = lr.update.bind(lr);
+    lr.update = (dt) => { lu(dt); if (A._noMarks) lr.reticle.visible = false; };
+    // an empty street (A.emptyStreet()): the townsfolk walking Brasscap's boardwalks kept out of the frame
+    // (src/game/rpg/townlife.ts), as a street clears for a duel
+    const tw = g.rpg.town, tu = tw.update.bind(tw);
+    tw.update = (dt) => { tu(dt); if (A._emptyStreet) for (const f of [...tw.folk, ...tw.drifters]) if (f.human) f.human.root.visible = false; };
+    // and the danger rings a fuse or a heavy blow paints on the ground under it (src/game/mobs/mobs.ts warn)
+    const mw = g.mobs.warn.bind(g.mobs);
+    g.mobs.warn = (...w) => { if (!A._noMarks) mw(...w); };
+    // third-person guns (A.third(true)): the gun stance keeps the body in view instead of going to the
+    // eyes, the first-person hands are hidden, and each shot still leaves from the drifter's eyes
+    // along the rig's heading (not from wherever a held lens is), its flash at the gun in his hand
+    const cb = g.combat, shoot = cb.shoot.bind(cb), cg = g.gfx.camera;
+    cb.shoot = (...a) => {
+      if (!A._third) return shoot(...a);
+      const T = A.THREE, pl = g.player, vm = cb.vm, mz = vm.muzzle;
+      const p0 = cg.position.clone(), q0 = cg.quaternion.clone();
+      const pitch = g.cam.pitch, yaw = g.cam.yaw;
+      const dir = new T.Vector3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+      cg.position.set(pl.pos.x, pl.pos.y + 1.55, pl.pos.z);
+      cg.lookAt(cg.position.clone().add(dir));
+      cg.updateMatrixWorld(true);
+      vm.muzzle = (c, out) => {
+        const left = vm.cls === 'revolvers' && vm.side === 0;
+        pl.human.sockets[left ? 'handL' : 'handR'].getWorldPosition(out);
+        return out.addScaledVector(dir, 0.3);
+      };
+      try { return shoot(...a); } finally {
+        vm.muzzle = mz;
+        cg.position.copy(p0); cg.quaternion.copy(q0); cg.updateMatrixWorld(true);
+      }
     };
     // the game's own timers of 100 ms or more on the fixed clock
     const realST = window.setTimeout.bind(window), realCT = window.clearTimeout.bind(window);
@@ -285,6 +325,29 @@ window.MEDIA_ADAPTER = {
   // ----------------------------------------------------------- the drifter
 
   god(on = true) { this._god = on; },
+
+  /** guns drawn in third person: the body stays in a held lens's view (see patch) */
+  third(on = true) { this._third = on; },
+
+  /** the townsfolk hidden (true) or back (false) */
+  emptyStreet(on = true) { this._emptyStreet = on; },
+
+  /** world-space marks on (true) or off (false): the lariat's aim ring, the danger rings on the ground */
+  marks(on) { this._noMarks = !on; },
+
+  /**
+   * A stick of dynamite thrown at (x, y, z), the way the game throws one (src/game/combat.ts),
+   * but aimed at a point instead of along the camera, so a held lens can stand anywhere.
+   */
+  throwAt(x, y, z, o = {}) {
+    const g = this.g, pl = g.player, T = this.THREE, st = g.state;
+    pl.yaw = Math.atan2(x - pl.pos.x, z - pl.pos.z); pl.human.root.rotation.y = pl.yaw; g.cam.yaw = pl.yaw;
+    pl.anim.play('throw', { speed: 1.5 });
+    if (st.inv.has('dynamite_stick')) st.takeItem('dynamite_stick', 1);
+    const from = pl.center(new T.Vector3()).setY(pl.pos.y + 1.5);
+    g.mobs.bomb(null, from, new T.Vector3(x, y, z), o.fuse ?? 1.4, o.radius ?? 5, 0, o.dmg ?? 900);
+    window.__bc.bus.emit('sfx', { name: 'fuse' });
+  },
 
   /** the top surface's height at (x, z): the mesa, the bench or the canyon floor */
   ground(x, z) { return this.g.terrain.heightAt(x, z); },
@@ -477,13 +540,21 @@ window.MEDIA_ADAPTER = {
       const A = window.MEDIA_ADAPTER;
       if (A.g) { A.cameraFree(); A.stick(null); }
     },
-    card: { title: 'BRASSCAP MESA', sub: 'A railroad town at the end of a long sunset', end: 'Take the sheriff’s dollar.' },
+    card: { title: 'BRASSCAP', small: 'MESA', sub: 'A railroad town at the end of a long sunset', end: 'Take the sheriff’s dollar.' },
+    // the High Rim, the widest view in the zone: the drifter at the edge looking out over the buttes and the
+    // canyon, the lens easing in over his shoulder (the vista is the subject); the name sits in the sky
     async cardScene(M, A) {
       A.clear();
-      await A.put(M, 236, 110, Math.PI);
-      let n = 0;
-      M.cam({ pos: () => { const t = n++ / 60; return [262 - t * 1.4, 262 + t * 0.12, 150 - t * 0.6]; }, at: [222, 256, 70], fov: 48 });
+      A.story('mq12', 16, { take: true });
+      const st = A.g.state;
+      for (const id of ['hat_trail_stetson', 'coat_canvas_duster']) { st.giveItem(id, 1); st.equip(id); }
+      st.giveItem('knife_bowie', 1); st.equip('knife_bowie', 'melee');
+      A._noHorse = true; A.marks(false);
+      await A.put(M, 378.1, 455.3, Math.atan2(330 - 378.1, 380 - 455.3), 372.3);
+      let f0 = null;
+      M.cam({ pos: (fr) => { if (f0 === null) f0 = fr; const t = Math.min(1, (fr - f0) / 330), e = t * (2 - t); return [384.5 - e * 1.6, 376.4 - e * 0.5, 458.5 - e * 2.2]; }, at: [334, 352, 386], fov: 58 });
       await M.secs(0.5);
+      A.hideClutter();
     },
   },
 };

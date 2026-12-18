@@ -1,0 +1,59 @@
+{
+  "about": "The sound-design layer under the trailer-30 edit, for trailer/polish.mjs; times are seconds on the cut (a beat is 0.4 s, every hit on a beat). Booms on the first frame, the turn into action at 8 s and the blast; risers into both; whooshes into the act-two and act-three cuts; hits on the maul, the Queen and the duel's shot; a duck for the stand-off; the sting under the card.",
+  "booms": [
+    [
+      0,
+      0.9
+    ],
+    [
+      8.0,
+      1.0
+    ],
+    [
+      19.6,
+      0.9
+    ]
+  ],
+  "risers": [
+    [
+      8.0,
+      2.4
+    ],
+    [
+      19.6,
+      1.6
+    ]
+  ],
+  "whooshes": [
+    10.0,
+    11.6,
+    13.6,
+    15.2,
+    16.8,
+    18.4,
+    20.0,
+    22.0
+  ],
+  "hits": [
+    [
+      18.0,
+      0.8
+    ],
+    [
+      22.0,
+      0.9
+    ],
+    [
+      25.2,
+      0.9
+    ]
+  ],
+  "sting": 26.0,
+  "duck": [
+    [
+      24.0,
+      25.1,
+      -4
+    ]
+  ]
+}

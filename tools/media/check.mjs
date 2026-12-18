@@ -316,7 +316,9 @@ if (probeOk) {
       if (len === undefined) fail('trailers', `${rel(f)}: ${p.secs.toFixed(2)} s, want one of ${(TR.lengths || []).join(', ')} s`);
       const size = p.w + 'x' + p.h;
       if (TR.sizes && !TR.sizes.includes(size)) fail('trailers', `${rel(f)}: ${size}, want one of ${TR.sizes.join(', ')}`);
-      if (TR.maxMB && mb > TR.maxMB) fail('trailers', `${rel(f)}: ${mb.toFixed(1)} MB, over ${TR.maxMB} MB`);
+      // a file may carry its own cap (trailers.files in floors.json), as the high-rate 30 s cut does
+      const capMB = TR.files?.[basename(f)]?.maxMB ?? TR.maxMB;
+      if (capMB && mb > capMB) fail('trailers', `${rel(f)}: ${mb.toFixed(1)} MB, over ${capMB} MB`);
       const poster = f.replace(/\.[^.]+$/, '') + (TR.poster ?? '-poster') + '.jpg';
       if (!existsSync(poster)) fail('trailers', `${rel(f)}: no poster ${basename(poster)}`);
       else { const s = jpegSize(poster); if (s && s.join('x') !== size) fail('trailers', `${rel(poster)}: ${s.join('x')}, want the trailer's ${size}`); }

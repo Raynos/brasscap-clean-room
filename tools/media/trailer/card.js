@@ -23,17 +23,19 @@
         if (A.trailer.hud) A.trailer.hud(false);
         await A.trailer.cardScene(M, A);
         const css = document.createElement('style');
-        css.textContent = '.tcard{position:fixed;inset:0;z-index:99999;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2vh;font-family:system-ui,sans-serif;color:#fff;text-align:center}'
-          + ' .tcard .tc-title{font-size:clamp(44px,11vw,120px);font-weight:900;letter-spacing:.04em;text-shadow:0 4px 18px #000a;animation:tc-in .5s cubic-bezier(.2,1.4,.4,1) both}'
-          + ' .tcard .tc-sub{font-size:clamp(14px,2.4vw,24px);font-weight:700;letter-spacing:.2em;text-transform:uppercase;opacity:.9;animation:tc-fade .8s .3s both}'
-          + ' .tcard .tc-end{font-size:clamp(12px,1.9vw,17px);font-weight:800;letter-spacing:.3em;text-transform:uppercase;animation:tc-fade .8s .6s both}'
-          + ' .tcard .tc-flash{position:absolute;inset:0;background:#fff;animation:tc-flash .5s ease-out both}'
-          + ' @keyframes tc-flash{0%{opacity:1}100%{opacity:0}}'
-          + ' @keyframes tc-in{0%{transform:scale(1.35);opacity:0}35%{opacity:1}100%{transform:scale(1);opacity:1}}'
-          + ' @keyframes tc-fade{0%{opacity:0}100%{opacity:.95}}';
+        // the game's own title type and colours (src/ui/hud.css: .boot h1, --brass-hi, --cream), no flash:
+        // the name in Copperplate brass with "Mesa" spaced small under it, inside a centred safe area
+        css.textContent = '.tcard{position:fixed;inset:0;z-index:99999;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0 12vw;box-sizing:border-box;gap:1.6vh;text-align:center;color:#f6e8cb;'
+          + 'font-family:Copperplate,"Copperplate Gothic Bold",Rockwell,"Hoefler Text",Georgia,serif;background:radial-gradient(ellipse 62% 46% at 50% 47%,rgba(18,10,14,.42),rgba(18,10,14,0) 72%)}'
+          + ' .tcard .tc-title{font-size:min(9.6vw,15vh);font-weight:700;letter-spacing:.16em;margin-right:-.16em;line-height:1;color:#f8e2a6;text-shadow:0 .03em 0 #5a3a12,0 .06em .25em rgba(20,8,10,.75),0 .1em .5em rgba(255,150,40,.5);animation:tc-in .9s cubic-bezier(.2,.9,.3,1) both}'
+          + ' .tcard .tc-small{font-size:min(3.3vw,5.2vh);font-weight:700;letter-spacing:.5em;margin-right:-.5em;color:#f6e8cb;opacity:.9;text-shadow:0 2px 10px rgba(20,8,10,.8);animation:tc-fade .8s .25s both}'
+          + ' .tcard .tc-sub{margin-top:2.4vh;font-family:"Avenir Next Condensed","Avenir Next","Helvetica Neue",sans-serif;font-size:min(2.9vw,4.8vh);font-weight:700;letter-spacing:.16em;text-transform:uppercase;text-shadow:0 2px 3px rgba(10,4,6,.95),0 0 22px rgba(20,8,10,.9),0 0 46px rgba(20,8,10,.7);animation:tc-fade .8s .55s both}'
+          + ' .tcard .tc-end{font-family:"Avenir Next Condensed","Avenir Next","Helvetica Neue",sans-serif;font-size:min(2.3vw,3.8vh);font-weight:700;letter-spacing:.24em;text-transform:uppercase;color:#f8e2a6;margin-top:1.2vh;text-shadow:0 2px 3px rgba(10,4,6,.95),0 0 22px rgba(20,8,10,.9),0 0 46px rgba(20,8,10,.7);animation:tc-fade .8s .85s both}'
+          + ' @keyframes tc-in{0%{transform:scale(1.12);opacity:0;letter-spacing:.3em}100%{transform:scale(1);opacity:1;letter-spacing:.16em}}'
+          + ' @keyframes tc-fade{0%{opacity:0;transform:translateY(.4em)}100%{opacity:.95;transform:none}}';
         document.head.appendChild(css);
         const root = document.createElement('div'); root.className = 'tcard';
-        root.innerHTML = `<div class="tc-title">${esc(W.title)}</div><div class="tc-sub">${esc(W.sub)}</div><div class="tc-end">${esc(W.end)}</div><div class="tc-flash"></div>`;
+        root.innerHTML = `<div class="tc-title">${esc(W.title)}</div>${W.small ? `<div class="tc-small">${esc(W.small)}</div>` : ''}<div class="tc-sub">${esc(W.sub)}</div><div class="tc-end">${esc(W.end)}</div>`;
         document.body.appendChild(root);
         await M.secs(0.5);
         H.freeze();
