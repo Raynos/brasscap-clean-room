@@ -109,7 +109,11 @@ dynamite aimed from the drifter in third person, the lariat's aim ring
 and the ground danger rings off, the townsfolk off the street for the
 duel, the game's own face fill light used as a key light on the
 drifter (`gfx.portrait`), and the glow taken off the bottles and the
-range's start post so they read as plain glass and wood). No game
+range's start post so they read as plain glass and wood, foes held at
+striking range and thrown when a blow kills them, no loot spilling into
+a fight, the Silver Queen tinted silver and kept from attacking, the
+locomotive's sand-dome lid set down on its dome, and one far tree taken
+out behind the train). No game
 source was changed.
 
 ## How it was shot

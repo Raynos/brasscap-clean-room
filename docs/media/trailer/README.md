@@ -29,14 +29,14 @@ score and effects (`tools/media/trailer/polish.mjs`,
 `tools/media/trailer/design-30.json`), every cut and impact on a beat.
 
 A crane over the town's roofs, the train over the trestle, Perdition's
-gallows street, a run through the Mother Lode's silver cavern; then a
-gallop down main street, the Longrope, the lariat on a cutthroat, the
-bottles off Pruitt's fence over the drifter's shoulder, the maul in a
-Tin Hand camp, dynamite on Boot Hill; then firing from the moving
-train, the Silver Queen and the drifter on the train firing on her,
-the draw on Dandy Jim and him going down, and the card over the High
-Rim. Every fight is close, on a moving lens, and every hit lands on a
-foe in frame; no world marks, no glowing props, no first-person guns.
+gallows street, the lone butte, a run through the Mother Lode's silver
+cavern; then a gallop down main street, the Longrope, the locomotive
+with the drifter on its roof, the lariat, four bottles off Pruitt's
+fence, the maul in a Tin Hand camp, dynamite in Perdition's street;
+then a shoot-out on the train's roof, the Silver Queen and the drifter
+firing up at her, the draw on Dandy Jim, and the card over the High
+Rim. Every hit lands on something in frame; no world marks, no glowing
+props, no first-person guns.
 
 - What, shot by shot, and the list of what the room is proud of:
   `TRAILER-30.md`, with the bar it is held to.
@@ -44,7 +44,7 @@ foe in frame; no world marks, no glowing props, no first-person guns.
   `"trailer-30"` edit in `tools/media/trailer/cuts.json`.
 - Card: the game's own title type (Copperplate in brass), no white
   flash; the words are `trailer.card` in `tools/media/adapter.js`.
-- Weak: no handcar, dust storm, locomotive driving, mine lifts or
+- Not shown: the handcar, dust storm, the throttle, mine lifts or
   hideout (see `TRAILER-30.md`).
 
 Re-cut it with:
@@ -54,9 +54,11 @@ node tools/media/trailer/render.mjs trailer-30
 node tools/media/trailer/cut.mjs <frames> <cut-dir> trailer-30 --aspect l
 node tools/media/trailer/polish.mjs --video <cut-dir>/brasscap-trailer-30s.mp4 \
   --score <frames>/trailer-trailer-30.wav \
+  --design tools/media/trailer/design-30.json --out <polished>.mp4
+node tools/media/trailer/levels.mjs <polished>.mp4 \
   --design tools/media/trailer/design-30.json --out <out>.mp4
 node tools/media/trailer/review.mjs <out>.mp4 --out <review-dir> --card 26 \
-  --cuts 2.4,4.4,6.0,8.0,10.0,12.4,14.4,16.4,18.8,20.0,21.2,22.4,23.6,24.8,26.0
+  --cuts 2.4,4.0,5.2,6.4,8.0,10.0,11.6,13.2,14.4,16.4,17.6,19.2,20.8,22.0,24.0,24.8,26.0
 ```
 
 ## The 30 s cut
