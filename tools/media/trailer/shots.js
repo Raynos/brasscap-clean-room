@@ -177,6 +177,27 @@
     const at = (d, sl, h) => [m[0] + nx * d + ux * sl, m[1] + h, m[2] + nz * d + uz * sl];
     move(M, at(o.d0, o.s0 ?? 0, o.h ?? 1.6), at(o.d1, o.s1 ?? o.s0 ?? 0, o.h1 ?? o.h ?? 1.6), [m[0], m[1] + (o.ah ?? 1.1), m[2]], [m[0], m[1] + (o.ah ?? 1.1), m[2]], o.secs ?? 4.4, o.fov ?? 48);
   };
+  /** the Silver Queen in tarnished silver: her plates are near white in the game's own light, which a wide lens burns to blank */
+  /** the locomotive's sand-dome lid hangs 0.39 m clear of its dome: set it down for a lens this close */
+  const lid = (A) => A.g.gfx.scene.traverse((o) => {
+    const p = o.isMesh && o.geometry.attributes.position; if (!p || p.count !== 1610 || o.geometry._lid) return;
+    o.geometry._lid = true;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) > 4.0 && p.getY(i) < 4.2 && Math.abs(p.getZ(i) - 3) < 0.25 && Math.abs(p.getX(i)) < 0.25) p.setY(i, p.getY(i) - 0.39);
+    p.needsUpdate = true;
+  });
+  /** one tree taken out of the background: its trunk is lost against the cliff and the crown reads as a blob */
+  const fell = (A, x, y, z, r) => A.g.gfx.scene.traverse((o) => {
+    const p = o.isMesh && !o.isInstancedMesh && o.geometry.attributes.position; if (!p || p.count !== 141687) return;
+    const v = new A.THREE.Vector3(); let n = 0;
+    for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y > y && Math.hypot(v.x - x, v.z - z) < r) { p.setXYZ(i, 0, -500, 0); n++; } }
+    p.needsUpdate = true; if (n) T.note('felled ' + n);
+  });
+  const silver = (A) => A.after(() => { const q = A.g.queen.mob, u = q && q.body.c.material.uniforms; if (u) { u.uTint.value.setRGB(0.21, 0.27, 0.42); u.uGloss.value = 0.25; } });
+  /** foe m thrown by a blast or a bullet from (x, z): off his feet in an arc `far` metres out and `up` high, over `secs` */
+  const toss = (A, m, x, z, far, up, secs = 0.7, fall = 0) => {
+    const r = m.body.root, w = m.wpos, dx = w.x - x, dz = w.z - z, l = Math.hypot(dx, dz) || 1, n = secs * 60; let f = 0;
+    A.after(() => { f++; const k = Math.min(1, f / n), e = k * (2 - k); r.position.x += dx / l * far * e; r.position.z += dz / l * far * e; r.position.y += up * 4 * k * (1 - k) - fall * k * k; r.updateMatrixWorld(true); });
+  };
   // the combat range: open flat ground on the Lazy K, the drifter facing west, into the low sun
   const RX = 425, RZ = 300;
 
@@ -202,6 +223,12 @@
       move(M, [157, 143, 309], [164, 134, 300], [180, 124, 276], [181, 125, 278], 3.6, 50);
       await M.secs(1.2); A.hideClutter();
     } },
+    // Mission Butte, the bell tower on its top, against the low sun: a crane up
+    { name: 't30-butte', dur: 3.5, async setup(M, A) {
+      save(A); await A.put(M, 236, 110, Math.PI, 250.4);
+      move(M, [204, 260, 209], [190, 280, 215], [92, 312, 236], [92, 322, 236], 3.6, 52);
+      await M.secs(0.3); A.hideClutter();
+    } },
     // the Mother Lode: the silver cavern inside the rock, the drifter running out of it at the lens, a key light on his face
     { name: 't30-lode', dur: 4, async setup(M, A) {
       save(A); A.key(); await A.put(M, 393, 428, Math.PI, 7.7); const yaw = face(A, 396, 410);
@@ -225,6 +252,14 @@
       ride(M, () => ({ p: P(A), yaw: z.heading() }), [2.6, -1.2, 6.5], [0, 0.2, 0], { off1: [3.4, -1.6, 5], secs: 4, fov: 55 });
       A.hideClutter();
     } },
+    // the locomotive taken: the drifter at the throttle, the lens ahead of the engine looking back
+    { name: 't30-drive', dur: 4, async setup(M, A) {
+      save(A); A.key(); const t = A.g.train; lid(A); A.trainAt(66); await M.frames(3); await A.onRoof(M, 0, 0, 0); await M.frames(5);
+      t.setDriving(true); A.g.cam.yaw = t.vehicles[0].yaw; A.stick({ x: 0, y: 1 }); await M.secs(1.5);
+      const v = t.vehicles[0];
+      ride(M, () => ({ p: [v.pos.x, v.pos.y, v.pos.z], yaw: v.yaw }), [-6.5, 4.6, 8.5], [0, 3.2, 0.5], { off1: [-3.9, 5.1, 4.2], look1: [0, 4.4, -1.2], secs: 3, fov: 50, yawK: 0.05 });
+      A.hideClutter();
+    }, async action(M, A) { A.g.cam.yaw = A.g.train.vehicles[0].yaw; await M.secs(0.4); A.g.train.pull(); } },
     // the Lazy K: the drifter spins the lariat and ropes a bandit off his feet, the lens pushing in on the pair
     { name: 't30-lariat', dur: 4, async setup(M, A, T2, c) {
       save(A); A.god(); A.third(); A.key(); await A.put(M, 440, 240, Math.PI / 2);
@@ -234,99 +269,132 @@
       two(M, [440, gy, 240], [447, gy, 240.4], { side: -1, d0: 6.2, d1: 4.6, s0: 0.2, s1: 0.8, lean: -0.8, h: 1.6, h1: 1.5, ah: 1.1, fov: 46, secs: 4.4 });
       await M.secs(0.2); A.hideClutter();
     }, async action(M, A) { await M.secs(0.2); A.tap('lariat'); } },
-    // Pruitt's fence: over the drifter's shoulder as he fans Ash and Ember down the rail, the bottles bursting
-    { name: 't30-bottles', dur: 5, async setup(M, A, T2, c) {
-      save(A); A.god(); A.third(); A.calm(); await A.put(M, 150, 78, 0); arm(A, 'rev_ash_and_ember', 'ranged');
-      A.g.extras.activities.start('act_bottles'); await M.secs(3.6);
-      await A.put(M, 150, 84, 0); A.calm();
-      A.g.combat.setStance('gun'); await M.secs(0.5);
-      const gy = A.ground(150, 84), p = P(A);
-      c.aim = (x, z) => { const y = A.ground(x, z) + 1.12, dx = x - p[0], dz = z - p[2]; A.g.cam.yaw = Math.atan2(dx, dz); A.g.cam.pitch = Math.atan2(y - (p[1] + 1.55), Math.hypot(dx, dz)); };
-      c.aim(152, 90);
-      move(M, [148.9, gy + 1.8, 81.9], [149.2, gy + 1.72, 82.8], [150.9, gy + 1.15, 90], [150.9, gy + 1.15, 90], 4.4, 40);
+    // Pruitt's fence: the drifter three-quarter to the lens, fanning his revolver down the rail, the bottles between them bursting one by one
+    { name: 't30-bottles', dur: 4, async setup(M, A, T2, c) {
+      save(A); A.god(); A.third(); A.key(); A.calm(); await A.put(M, 150, 78, 0); arm(A, 'rev_ash_and_ember', 'ranged');
+      A.g.extras.activities.start('act_bottles'); A.g.extras.activities.run.def.stay = 20; await M.secs(3.8);
+      await A.put(M, 150, 85.4, 0); A.calm();
+      A.g.combat.setStance('gun'); await M.secs(0.4);
+      const gy = A.ground(150, 85.4), p = P(A); c.ts = A.g.extras.activities.run.targets;
+      c.aim = (t) => { const y = t.y + 0.2, dx = t.x - p[0], dz = t.z - p[2]; A.g.cam.yaw = Math.atan2(dx, dz); A.g.cam.pitch = Math.atan2(y - (p[1] + 1.55), Math.hypot(dx, dz)); };
+      c.aim(c.ts[4]); A.g.mobs && c.ts[5] && A.g.extras.activities.props.get('act_bottles').forEach((q) => { if (q.t.x > 151) { q.t.hit = true; q.batch.show(q.i, false); } });
+      move(M, [153.8, gy + 1.6, 88.8], [153.3, gy + 1.5, 88.6], [149.67, gy + 1.2, 87.9], [149.5, gy + 1.25, 87.9], 2.6, 49);
       A.hideClutter();
     }, async action(M, A, T2, c) {
-      for (const x of [152, 150.5, 153.5, 149, 155, 147.5, 146, 144.5]) { c.aim(x, 90); await M.frames(2); A.tap('attack'); await M.secs(0.4 - 2 / 60); }
+      const G = { n: 40, speed: [1.5, 6], life: [0.45, 0.9], size: [0.06, 0.17], color: [0.6, 1.6, 0.7], gravity: 9, up: 1.5 };
+      await M.secs(0.3);
+      for (const i of [4, 3, 2, 1]) {
+        const t = c.ts[i], at = new A.THREE.Vector3(t.x, t.y + 0.2, t.z);
+        c.aim(t); await M.secs(0.2); c.aim(t); A._tracerTo = at;
+        A.tap('attack'); for (let k = 0; k < 12 && !t.hit; k++) await M.frames(1);
+        A.g.vfx.burst(at, G); T.note('bottle ' + i + ' ' + t.hit); A._tracerTo = null; await M.secs(0.2);
+      }
     } },
     // the maul's Quake Slam through a gang, the drifter three-quarter to the lens
-    { name: 't30-maul', dur: 4.5, async setup(M, A) {
+    { name: 't30-maul', dur: 4.5, async setup(M, A, T2, c) {
       // inside a Tin Hand camp down in the canyon
       const CX = 392, CZ = 186;
       save(A); A.god(); A.key(); await A.put(M, CX, CZ, -Math.PI / 2); arm(A, 'maul_trestle', 'melee'); A.g.combat.setStance('melee');
       const gy = A.ground(CX, CZ);
-      for (const [k, x, z] of [['tin_cutthroat', 2.2, -0.4], ['tin_cutthroat', 2.6, -1.6]]) A.spawn(k, CX - x, CZ + z, { level: 16, aggro: true });
+      c.f = [['tin_cutthroat', 2.2, -0.4], ['tin_bruiser', 2.9, -1.5]].map(([k, x, z]) => A.spawn(k, CX - x, CZ + z, { level: 16, aggro: true }));
+      // both held where the maul's head comes down, so the blow meets a body and neither man hides the other
+      c.hold = true; A.after(() => { if (c.hold) { const p = A.g.player.pos; c.f.forEach((m, i) => { m.pos.x = p.x - (i ? 2.9 : 1.2); m.pos.z = p.z - (i ? 1.4 : 0.3); }); } });
       face(A, CX - 3, CZ - 0.6);
       two(M, [CX, gy, CZ], [CX - 2.4, gy, CZ - 1.0], { side: -1, d0: 4.2, d1: 3.2, s0: 0.6, s1: 1.2, h: 2.0, h1: 1.8, ah: 1.0, fov: 54, secs: 4.8 });
       await M.secs(0.2); A.hideClutter();
-    }, async action(M, A) { A.tap('attack'); await M.secs(0.55); A.tap('attack'); await M.secs(0.5); A.tap('skill1'); await M.secs(1.6); A.tap('skill2'); } },
-    // Boot Hill: a gang comes at the drifter through the graves and he lobs a stick into them, the lens pushing in on the throw
-    { name: 't30-dyn', dur: 4, async setup(M, A) {
-      save(A); A.god(); A.key(); await A.put(M, 160, 226, -Math.PI / 2); A.g.cam.pitch = -0.1;
-      const gy = A.ground(160, 226);
-      for (const [k, x, z] of [['tin_cutthroat', 7.4, -0.8], ['tin_bruiser', 8.2, 0.6], ['tin_gunhand', 7.0, 1.6]]) A.spawn(k, 160 - x, 226 + z, { level: 16, aggro: true });
-      face(A, 153, 226.3);
-      two(M, [160, gy, 226], [154, gy, 226.3], { side: 1, d0: 5.6, d1: 4.0, s0: 0.6, s1: 1.0, lean: 0.2, h: 1.7, h1: 1.5, ah: 1.0, fov: 56, secs: 4.4 });
-      await M.secs(0.3); A.hideClutter();
-    }, async action(M, A) { await M.secs(0.3); A.throwAt(154.2, A.ground(154.2, 226.3), 226.3, { fuse: 1.3 }); } },
-    // Boiler Bess and her crew on the runaway train, the drifter on the roof, guns out, from the side
-    { name: 't30-bess', dur: 4.5, async setup(M, A, T2, c) {
+    }, async action(M, A, T2, c) {
+      A.tap('attack'); await M.secs(0.55); A.tap('attack'); await M.secs(0.5); A.tap('skill1'); await M.frames(33);
+      // the head is in him: down he goes, thrown back past his mate
+      const m = c.f[0]; c.hold = false; A.g.mobs.damage(m, 1e7, { dir: new A.THREE.Vector3(-1, 0, 0), kind: 'melee' });
+      toss(A, m, m.wpos.x + 3, m.wpos.z - 0.6, 2.2, 0.5); T.note('slam ' + m.dead); await M.secs(1.5);
+    } },
+    // Perdition's dead street: the drifter big in front, three-quarter, winds up and lobs a stick; it lands in the gang running at him
+    { name: 't30-dyn', dur: 4, async setup(M, A, T2, c) {
+      save(A); A.god(); A.key(); await A.put(M, 178, 279, 0, 123.5); A.g.cam.pitch = -0.1;
+      const gy = A.g.player.pos.y;
+      c.f = [['tin_cutthroat', -1.2, 8.6], ['tin_bruiser', 0.1, 9.0], ['tin_gunhand', 1.5, 8.4]].map(([k, x, z]) => A.spawn(k, 178 + x, 279 + z, { level: 16 }));
+      face(A, 178, 285); A.g.player.human.sockets.handR.children.forEach((o) => { if (o.isMesh) o.visible = false; });
+      move(M, [183.5, gy + 1.7, 282.3], [182.9, gy + 1.5, 281.9], [178, gy + 0.7, 282.6], [178, gy + 0.7, 282.6], 2.6, 54);
+      for (const m of c.f) m.setAggro(true);
+      await M.secs(0.5); A.hideClutter();
+    }, async action(M, A, T2, c) {
+      await M.secs(0.2); T.note('at throw ' + c.f.map((m) => m.wpos.z.toFixed(1)).join(' '));
+      A.throwAt(178.2, A.ground(178.2, 284.6), 284.6, { speed: 1.2, hand: 16, fuse: 0.54, radius: 5 });
+      for (let i = 0; i < 120 && !c.f.some((m) => m.dead); i++) await M.frames(1);
+      T.note('blast ' + c.f.map((m) => [m.def.id, m.dead, m.wpos.x.toFixed(1), m.wpos.z.toFixed(1)].join(' ')).join(', '));
+      c.f.forEach((m, i) => { if (!m.dead) A.g.mobs.damage(m, 1e5, { dir: new A.THREE.Vector3(0, 0, 1), kind: 'blast' }); toss(A, m, 178.2, 283.4, 2.6 + i * 0.5, 0.9 + i * 0.25); });
+    } },
+    // the train's roof at line speed: the drifter three-quarter to the lens, a bandit down the roof from him, the shot that takes him off the side
+    { name: 't30-bess', dur: 4, async setup(M, A, T2, c) {
       A.story('mq08', 11, { take: true }); dress(A); A.marks(false); A._noHorse = true; A.god(); A.third(); A.key();
-      A.trainAt(95); await M.frames(3); await A.onRoof(M, 2, 2, 0);
-      const t = A.g.train, v = t.vehicles[2]; A.g.cam.yaw = v.yaw; A.g.cam.pitch = -0.05; await M.secs(1.0);
-      A.g.combat.setStance('gun');
-      ride(M, () => ({ p: P(A), yaw: v.yaw }), [-2.6, 2.3, 3.4], [0, 1.1, 0.6], { off1: [-2.4, 2.1, 2.6], secs: 4.5, fov: 55, yawK: 0.05 });
+      A.trainAt(112); await M.frames(3); await A.onRoof(M, 2, -3.2, 0);
+      const t = A.g.train, v = t.vehicles[2]; fell(A, 157, 22, 300.5, 8);
+      const fr = [...A.g.systems.find((x) => x.slots && x.byCar).frames].find((f) => f.node === v.node && f.y > 3) ; A.g.systems.find((x) => x.slots && x.byCar).slots.length = 0; A.clear();
+      c.m = A.g.mobs.spawn('tin_gunhand', 0, fr.y, 1.3, Math.PI, { frame: fr, camp: 'media', level: 11 });
+      c.v = v; c.hold = true; A.after(() => { if (c.hold) { c.m.pos.set(0, fr.y, 1.3); c.m.vel && c.m.vel.set(0, 0, 0); } });
+      A.g.cam.yaw = v.yaw; A.g.cam.pitch = -0.02; A.g.combat.setStance('gun'); await M.secs(1.0);
+      ride(M, () => ({ p: A.onCar(2, 0, 4.1, 0).toArray(), yaw: v.yaw }), [4.3, 1.6, 0.4], [0, 1.0, -0.9], { off1: [3.8, 1.5, 0.0], look1: [0, 1.0, -0.8], secs: 3, fov: 54, yawK: 0.05 });
       A.hideClutter();
-    }, async action(M, A) { const v = A.g.train.vehicles[2]; for (let i = 0; i < 10; i++) { A.g.cam.yaw = v.yaw; A.tap('attack'); await M.secs(0.4); } } },
+    }, async action(M, A, T2, c) {
+      const aim = () => { const w = c.m.wpos, p = A.g.player.pos; A.g.cam.yaw = Math.atan2(w.x - p.x, w.z - p.z); A.g.cam.pitch = Math.atan2(w.y + 1.2 - p.y - 1.55, Math.hypot(w.x - p.x, w.z - p.z)); };
+      A.every(aim); await M.secs(0.4); c.m.hp = c.m.maxHp *= 20; A.tap('attack'); await M.secs(0.4); A.tap('attack'); await M.frames(3); A.g.mobs.damage(c.m, 1e7, { dir: new A.THREE.Vector3(Math.sin(c.v.yaw), 0, Math.cos(c.v.yaw)), kind: 'bullet' });
+      c.hold = false; const v = c.v, p = P(A); toss(A, c.m, c.m.wpos.x + Math.cos(v.yaw) * 3 - Math.sin(v.yaw) * 1.5, c.m.wpos.z - Math.sin(v.yaw) * 3 - Math.cos(v.yaw) * 1.5, 4.5, 0.9, 0.9, 3);
+      T.note('dead ' + c.m.dead);
+    } },
     // the Silver Queen bursting up beside the line as the train runs, the drifter's fire streaming into her from the roof
     { name: 't30-queen', dur: 4.5, async setup(M, A, T2, c) {
       A.story('mq13', 20, { take: true }); dress(A); A.marks(false); A._noHorse = true;
       const Q = A.g.rpg.quests; Q.advance('mq13'); Q.advance('mq13'); A.god(); A.third();
       A.trainAt(60); await M.frames(3); await A.onRoof(M, 3, 0, 0); await M.secs(1.6);
       A.g.combat.setStance('gun');
-      c.q = () => A.g.queen.mob;
+      c.q = () => A.g.queen.mob; silver(A);
       move(M, [266, 30, 322], [263, 27, 314], [250, 26, 276], [249, 26, 288], 4.6, 55);
       A.hideClutter(); T.note('queen ' + (c.q() ? 'up' : 'none'));
     }, async action(M, A, T2, c) {
       for (let i = 0; i < 12; i++) { const q = c.q(), p = A.g.player.pos; if (q) A.g.cam.yaw = Math.atan2(q.wpos.x - p.x, q.wpos.z - p.z); A.tap('attack'); await M.secs(0.6); }
     } },
-    // the Queen fought from the train: the lens rides the roof at the drifter's side, his rifle on her, the Queen towering beyond
+    // the Queen fought from the train: on the drifter's face as he fires up past the lens, then round over his shoulder to her, struck, coming down at him
     { name: 't30-queen-fight', dur: 4.5, async setup(M, A, T2, c) {
       A.story('mq13', 20, { take: true }); dress(A); A.marks(false); A._noHorse = true;
       const Q = A.g.rpg.quests; Q.advance('mq13'); Q.advance('mq13'); A.god(); A.third(); A.key();
-      A.trainAt(60); await M.frames(3); await A.onRoof(M, 3, 0, 0); await M.secs(1.6);
+      A.trainAt(60); await M.frames(3); await A.onRoof(M, c.car ?? 2, 0, 0); await M.secs(1.8);
       A.g.combat.setStance('gun');
-      c.q = () => A.g.queen.mob;
-      let at = -1, u = null, cache = null, f0 = null;
+      c.q = () => A.g.queen.mob; silver(A);
+      const u0 = () => { const q = c.q(), p = P(A), dx = q.wpos.x - p[0], dz = q.wpos.z - p[2]; return Math.atan2(dx, dz); };
+      c.aim = () => { const q = c.q(); if (!q) return; const p = P(A), h = q.body.head(new A.THREE.Vector3()); A.g.cam.yaw = u0(); A.g.cam.pitch = Math.min(0.5, Math.atan2(h.y - 3 - p[1] - 1.55, Math.hypot(h.x - p[0], h.z - p[2]))); A._tracerTo = h.clone(); A._tracerTo.y -= 3; };
+      A.every(c.aim); c.q().attack = () => false;
+      let at = -1, cache = null, f0 = null, yaw = u0();
       const step = (fr) => {
         if (fr === at) return cache;
-        at = fr; if (f0 === null) f0 = fr; const e = ease(Math.min(1, (fr - f0) / 270));
-        const q = c.q(), p = P(A), w = q ? [q.wpos.x - p[0], q.wpos.z - p[2]] : [1, 0], l = Math.hypot(w[0], w[1]) || 1, v = [w[0] / l, w[1] / l];
-        u = u ? [u[0] + (v[0] - u[0]) * 0.05, u[1] + (v[1] - u[1]) * 0.05] : v;
-        const ul = Math.hypot(u[0], u[1]), ux = u[0] / ul, uz = u[1] / ul, nx = -uz, nz = ux, s = lerp(3.4, 2.8, e);
-        cache = { pos: [p[0] + nx * s - ux * 0.9, p[1] + 2.3, p[2] + nz * s - uz * 0.9], at: [p[0] + ux * 2.2, p[1] + 2.5, p[2] + uz * 2.2] };
+        at = fr; if (f0 === null) f0 = fr; const t = (fr - f0) / 60, e = ease(Math.max(0, Math.min(1, (t - 0.75) / 0.75)));
+        yaw += (u0() - yaw) * 0.08;
+        const p = P(A), b = yaw + lerp(0.75, Math.PI - 0.5, e), d = lerp(2.5, 3.2, e), l = lerp(0, 7, e * e);
+        cache = { pos: [p[0] + Math.sin(b) * d, p[1] + lerp(1.35, 0.85, e), p[2] + Math.cos(b) * d], at: [p[0] + Math.sin(yaw) * l, p[1] + lerp(1.5, 5.6, e), p[2] + Math.cos(yaw) * l] };
         return cache;
       };
-      M.cam({ pos: (fr) => step(fr).pos, at: (fr) => step(fr).at, fov: 64 });
+      M.cam({ pos: (fr) => step(fr).pos, at: (fr) => step(fr).at, fov: 60 });
       A.hideClutter(); T.note('queen ' + (c.q() ? 'up' : 'none'));
     }, async action(M, A, T2, c) {
-      for (let i = 0; i < 12; i++) { const q = c.q(), p = A.g.player.pos; if (q) A.g.cam.yaw = Math.atan2(q.wpos.x - p.x, q.wpos.z - p.z); A.tap('attack'); await M.secs(0.6); }
+      const hit = () => { const q = c.q(); if (q) { q.body.flinch(0.12); A.g.vfx.burst(A._tracerTo, { n: 26, speed: [4, 12], life: [0.25, 0.6], size: [0.12, 0.3], color: [4, 5, 7], add: true, gravity: 9 }); } };
+      for (let i = 0; i < 8; i++) { A.tap('attack'); await M.secs(0.1); hit(); await M.secs(0.3); }
     } },
-    // the draw: the drifter's face and his hand, the lens pushing in as he draws and fires
-    { name: 't30-duel-draw', dur: 5, async setup(M, A, T2, c) {
+    // the draw, in close: the hand at the holster, the gun up in one snap, the shot past the lens; staged on the duel's own street with
+    // the duel's own gun and clips, held on the draw (the stand-off is t30-duel-two's)
+    { name: 't30-duel-draw', dur: 3.5, async setup(M, A, T2, c) {
       save(A); A.third(); A.key(); A.emptyStreet(); await A.put(M, 228, 76, Math.PI); A.cameraFree();
       const d = A.g.duels; d.start('act_duel_dandy_jim'); A.hideClutter();
       for (let i = 0; i < 900 && !(d.run && d.run.phase === 'steady'); i++) await M.frames(1);
-      const p = P(A), j = d.run ? d.run.stand.pos : { x: 228, y: p[1], z: 60 };
-      // down the street from behind Dandy Jim and off his shoulder: Jim whole in the near left, the drifter facing the lens beyond him
-      const dx = p[0] - j.x, dz = p[2] - j.z, dl = Math.hypot(dx, dz) || 1, ux = dx / dl, uz = dz / dl;
-      move(M, [p[0] - ux * 3.4 + uz * 0.9, p[1] + 1.5, p[2] - uz * 3.4 - ux * 0.9], [p[0] - ux * 2.6 + uz * 0.7, p[1] + 1.45, p[2] - uz * 2.6 - ux * 0.7], [p[0], p[1] + 1.2, p[2]], [p[0], p[1] + 1.25, p[2]], 5.2, 34);
-      c.bell = d.run ? d.run.bell : 2; await M.secs(Math.max(0, c.bell - 1.4));
-      A.hideClutter();
+      const p = P(A), j = d.run.stand.pos, dx = j.x - p[0], dz = j.z - p[2], l = Math.hypot(dx, dz), ux = dx / l, uz = dz / l;
+      c.u = new A.THREE.Vector3(ux, 0, uz); d.update = () => { const pl = A.g.player; pl.vel.x = pl.vel.z = 0; pl.yaw = Math.atan2(ux, uz); };
+      const at = (f, r, h) => [p[0] + ux * f + uz * r, p[1] + h, p[2] + uz * f - ux * r];
+      c.cam = () => move(M, at(1.9, -1.0, 1.05), at(2.3, -0.85, 1.5), at(0, -0.1, 1.15), at(0, -0.05, 1.42), 0.8, 42);
+      c.cam(); A.hideClutter();
     }, async action(M, A, T2, c) {
-      const d = A.g.duels;
-      for (let i = 0; i < 300 && !(d.run && d.run.phase === 'draw'); i++) await M.frames(1);
-      await M.secs(0.12); A.tap('attack');
-      for (let k = 0; k < 8 && d.run && d.run.phase === 'draw'; k++) { await M.secs(0.12); A.tap('attack'); }
+      const d = A.g.duels, a = A.g.player.anim; await M.secs(0.2); c.cam();
+      a.play('draw', { speed: 0.75 }); await M.frames(8); d.arm(); a.aim = 0.5;
+      let n = 0; A.every(() => { n++; a.aim = Math.min(1, 0.5 + n / 10); a.aimPitch = 0; }); await M.frames(16);
+      const tip = new A.THREE.Vector3();
+      for (let k = 0; k < 4; k++) { a.fire(1.3); A.gunTip(tip); A.flash(tip, c.u, 0.3, tip.clone().addScaledVector(c.u, 14)); T.note('fire'); await M.secs(0.4); }
     } },
     // the shot lands: over the drifter's shoulder down the street, his gun hand up, Dandy Jim taking it and going down
     { name: 't30-duel-two', dur: 5, async setup(M, A, T2, c) {

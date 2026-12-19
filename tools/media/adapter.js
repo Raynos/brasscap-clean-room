@@ -102,6 +102,9 @@ window.MEDIA_ADAPTER = {
   _stick: null,
   _third: false,
   _noMarks: false,
+  _every: [],
+  _after: [],
+  _tracerTo: null,
 
   async freshStart(item, view, M) {
     const g = this.g;
@@ -116,6 +119,9 @@ window.MEDIA_ADAPTER = {
     this._noMarks = false;
     this._emptyStreet = false;
     this._key = false;
+    this._every = [];
+    this._after = [];
+    this._tracerTo = null;
     if (this.g.gfx.portrait === this._keyAt) this.g.gfx.portrait = null;
     this.patch();
     // the loading card leaves on a wall-clock timer: take it now
@@ -203,16 +209,23 @@ window.MEDIA_ADAPTER = {
       cg.position.set(pl.pos.x, pl.pos.y + 1.55, pl.pos.z);
       cg.lookAt(cg.position.clone().add(dir));
       cg.updateMatrixWorld(true);
-      vm.muzzle = (c, out) => {
-        const left = vm.cls === 'revolvers' && vm.side === 0;
-        pl.human.sockets[left ? 'handL' : 'handR'].getWorldPosition(out);
-        return out.addScaledVector(dir, 0.3);
-      };
+      // (one gun is drawn in the third-person body, in the right hand, even of a pair: every shot leaves its barrel)
+      vm.muzzle = (c, out) => A.gunTip(out) || pl.human.sockets.handR.getWorldPosition(out).addScaledVector(dir, 0.3);
+      // (without the game's flash lamp: a lens an arm's length off sees it paint him yellow)
+      const vmz = g.vfx.muzzle; g.vfx.muzzle = (at, d) => A.flash(at, d, 0.2);
       try { return shoot(...a); } finally {
-        vm.muzzle = mz;
+        vm.muzzle = mz; g.vfx.muzzle = vmz;
         cg.position.copy(p0); cg.quaternion.copy(q0); cg.updateMatrixWorld(true);
       }
     };
+    // a shot's own per-frame work after the enemies have moved (A.after(fn)), and a tracer drawn to the thing hit
+    // rather than along the eye's line past it (A._tracerTo)
+    const mu = g.mobs.update.bind(g.mobs);
+    g.mobs.update = (...a) => { mu(...a); for (const f of A._after) f(); };
+    // no loot chests spilling into a trailer's fight (A.marks(false))
+    const od = g.mobs.onDrops; g.mobs.onDrops = (...a) => { if (!A._noMarks) od(...a); };
+    const tr = g.vfx.tracer.bind(g.vfx);
+    g.vfx.tracer = (from, to, ...o) => tr(from, A._tracerTo || to, ...o);
     // the game's own timers of 100 ms or more on the fixed clock
     const realST = window.setTimeout.bind(window), realCT = window.clearTimeout.bind(window);
     let tid = 1e7;
@@ -315,6 +328,7 @@ window.MEDIA_ADAPTER = {
     if (!g) return;
     // the dust held at full while the storm is asked for
     if (this._storm) { const hp = g.extras.happenings; hp.storm = 1; }
+    for (const f of this._every) f();
     // a held stick: { x, y } in the game's own move axes (y forward)
     if (this._stick) this.I.inject.move(this._stick.x, this._stick.y);
     // god mode tops the drifter back up between blows
@@ -333,6 +347,27 @@ window.MEDIA_ADAPTER = {
 
   /** guns drawn in third person: the body stays in a held lens's view (see patch) */
   third(on = true) { this._third = on; },
+
+  /** run fn before (every) or after (after) the game's own frame, until the next shot */
+  every(fn) { this._every.push(fn); },
+  after(fn) { this._after.push(fn); },
+
+  /** the end of the barrel in the drifter's hand, in the world; null with empty hands */
+  gunTip(out) {
+    const w = this.g.player.anim.weapon;
+    if (!w || !w.mesh.parent) return null;
+    w.mesh.updateWorldMatrix(true, false);
+    return w.mesh.localToWorld(out.copy(w.tip));
+  },
+
+  /** a muzzle flash, smoke and a tracer without the game's flash lamp, which paints a man at arm's length yellow all over */
+  flash(at, dir, k = 0.3, to = null) {
+    const v = this.g.vfx;
+    v.star(at, { n: 5, r: k, w: k * 0.16, life: 0.05, hole: 0.1, dir, tongue: k * 1.9, core: 0.28, c0: [4.2, 2.0, 0.55], c1: [5, 3.6, 1.6], add: true, tip: 0, near: true });
+    v.smoke(at, dir, 3, 0.05, 0.22, 3.4, 0.36, 0.9);
+    v.burst(at, { n: 4, speed: [3, 11], dir, cone: 0.7, life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5.2, 1.6], add: true, gravity: 16, drag: 1.2 });
+    if (to) v.tracer(at, to, 0.035);
+  },
 
   /** the townsfolk hidden (true) or back (false) */
   emptyStreet(on = true) { this._emptyStreet = on; },
@@ -363,11 +398,21 @@ window.MEDIA_ADAPTER = {
   throwAt(x, y, z, o = {}) {
     const g = this.g, pl = g.player, T = this.THREE, st = g.state;
     pl.yaw = Math.atan2(x - pl.pos.x, z - pl.pos.z); pl.human.root.rotation.y = pl.yaw; g.cam.yaw = pl.yaw;
-    pl.anim.play('throw', { speed: 1.5 });
+    pl.anim.play('throw', { speed: o.speed ?? 1.5 });
     if (st.inv.has('dynamite_stick')) st.takeItem('dynamite_stick', 1);
-    const from = pl.center(new T.Vector3()).setY(pl.pos.y + 1.5);
-    g.mobs.bomb(null, from, new T.Vector3(x, y, z), o.fuse ?? 1.4, o.radius ?? 5, 0, o.dmg ?? 900);
-    window.__bc.bus.emit('sfx', { name: 'fuse' });
+    const go = (from) => { g.mobs.bomb(null, from, new T.Vector3(x, y, z), o.fuse ?? 1.4, o.radius ?? 5, 0, o.dmg ?? 900); window.__bc.bus.emit('sfx', { name: 'fuse' }); };
+    if (!o.hand) { go(pl.center(new T.Vector3()).setY(pl.pos.y + 1.5)); return; }
+    // o.hand: the stick is in his hand, fizzing, through the wind-up and leaves it as the arm comes over (frames of the 60 Hz clock)
+    const big = o.big ?? 1.6, stick = new T.Mesh(new T.CylinderGeometry(0.035 * big, 0.035 * big, 0.26 * big, 6), new T.MeshBasicMaterial({ color: 0xc2301e }));
+    stick.position.set(0, 0.02, 0.08); stick.rotation.x = Math.PI / 2.4; pl.human.sockets.handR.add(stick);
+    stick.layers.mask = pl.human.mesh.layers.mask;
+    let n = 0; const at = new T.Vector3();
+    this.every(() => {
+      if (n > o.hand) { for (const b of g.mobs.bombs) if (b.live) b.mesh.scale.setScalar(big); return; }
+      stick.getWorldPosition(at);
+      g.vfx.burst(at, { n: 2, speed: [0.5, 2.5], life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5, 1.6], add: true, gravity: 6 });
+      if (n++ === o.hand) { stick.removeFromParent(); go(at.clone()); }
+    });
   },
 
   /** the top surface's height at (x, z): the mesa, the bench or the canyon floor */

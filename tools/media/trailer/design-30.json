@@ -1,16 +1,24 @@
 {
-  "about": "The sound-design layer under the trailer-30 edit, for trailer/polish.mjs; times are seconds on the cut (a beat is 0.4 s, every hit on a beat). Booms on the first frame, the turn into the play at 8 s and the spectacle at 18.8 s; risers into both; whooshes into the fast cuts; hits on the maul, the blast, the Queen, the draw and the shot that lands; the score lifted under the cover's boom and through the play; the sting under the card.",
+  "about": "The sound-design layer under the trailer-30 edit, for trailer/polish.mjs, then trailer/levels.mjs; times are seconds on the cut (a beat is 0.4 s, every hit on a beat). Booms on the first frame, the turn into the play at 8 s, the blast and the spectacle at 19.2 s; risers into the turns; whooshes into the fast cuts; hits on every blow that lands; the sting under the card. `levels` is the shape of the whole: a breath before each turn, and the last act over the first.",
   "booms": [
     [
       0,
-      0.9
-    ],
-    [
-      8.0,
       1.0
     ],
     [
-      18.8,
+      8.0,
+      1.8
+    ],
+    [
+      18.4,
+      1.6
+    ],
+    [
+      19.2,
+      1.5
+    ],
+    [
+      23.2,
       1.0
     ]
   ],
@@ -20,41 +28,54 @@
       2.4
     ],
     [
-      18.8,
-      1.6
+      19.2,
+      1.2
+    ],
+    [
+      24.0,
+      1.0
     ]
   ],
   "whooshes": [
     10.0,
-    12.4,
+    11.6,
+    13.2,
     14.4,
     16.4,
-    20.0,
-    21.2,
-    22.4,
-    23.6,
+    17.6,
+    20.8,
+    22.0,
+    22.8,
     24.8
   ],
   "hits": [
     [
-      17.2,
-      0.8
+      8.0,
+      1.0
     ],
     [
-      19.6,
+      17.2,
       0.9
     ],
     [
-      21.2,
+      18.4,
+      1.0
+    ],
+    [
+      20.0,
       0.8
     ],
     [
-      24.0,
-      0.8
+      20.8,
+      0.9
+    ],
+    [
+      24.4,
+      0.9
     ],
     [
       25.2,
-      0.9
+      1.2
     ]
   ],
   "sting": 26.0,
@@ -62,22 +83,86 @@
     [
       0.3,
       2.6,
-      5
-    ],
-    [
-      6.0,
-      8.0,
       4
     ],
     [
-      8.0,
-      18.8,
+      24.0,
+      26.0,
       5
+    ]
+  ],
+  "levels": [
+    [
+      0,
+      1
     ],
     [
-      23.6,
-      25.4,
+      2.4,
+      0
+    ],
+    [
+      7.0,
+      0
+    ],
+    [
+      7.85,
+      -4
+    ],
+    [
+      8.0,
+      3
+    ],
+    [
+      9.4,
+      1
+    ],
+    [
+      10.0,
+      3
+    ],
+    [
+      12.0,
+      2
+    ],
+    [
+      17.9,
+      3
+    ],
+    [
+      18.35,
+      -1
+    ],
+    [
+      18.4,
       4
+    ],
+    [
+      19.0,
+      2
+    ],
+    [
+      19.1,
+      -2
+    ],
+    [
+      19.2,
+      3.5
+    ],
+    [
+      25.8,
+      3.5
+    ],
+    [
+      26.0,
+      3.5
+    ],
+    [
+      27.5,
+      1.5
+    ],
+    [
+      30,
+      1
     ]
   ]
 }
