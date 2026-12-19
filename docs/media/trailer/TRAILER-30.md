@@ -69,15 +69,15 @@ Times are seconds on the cut; beats count from 0.
 | 8.0-10.0  | 20-25 | t30-gallop      | A gallop down main street      |
 | 10.0-11.6 | 25-29 | t30-zip         | The Longrope over the canyon   |
 | 11.6-13.2 | 29-33 | t30-drive       | Riding the locomotive's roof   |
-| 13.2-14.4 | 33-36 | t30-lariat      | The lariat on a cutthroat      |
-| 14.4-16.4 | 36-41 | t30-bottles     | Bottles off Pruitt's fence     |
-| 16.4-17.6 | 41-44 | t30-maul        | The maul in a Tin Hand camp    |
+| 13.2-14.8 | 33-37 | t30-lariat      | The lariat on a cutthroat      |
+| 14.8-16.8 | 37-42 | t30-bottles     | Bottles off Pruitt's fence     |
+| 16.8-17.6 | 42-44 | t30-maul        | The maul in a Tin Hand camp    |
 | 17.6-19.2 | 44-48 | t30-dyn         | Dynamite in Perdition          |
 | 19.2-20.8 | 48-52 | t30-bess        | A shot on the train roof       |
 | 20.8-22.0 | 52-55 | t30-queen       | The Silver Queen bursts up     |
-| 22.0-24.0 | 55-60 | t30-queen-fight | The drifter fires up at her    |
+| 22.0-24.0 | 55-60 | t30-queen-fight | She comes down at the drifter  |
 | 24.0-24.8 | 60-62 | t30-duel-draw   | The draw, three-quarter        |
-| 24.8-26.0 | 62-65 | t30-duel-two    | Dandy Jim takes the shot       |
+| 24.8-26.0 | 62-65 | t30-duel-two    | Dandy Jim shot down            |
 | 26.0-30.0 | 65-75 | card            | BRASSCAP over the High Rim     |
 
 The camera, the drifter and the sound, shot by shot:
@@ -91,17 +91,18 @@ The camera, the drifter and the sound, shot by shot:
 - **t30-butte**: a slow rise on the lone butte, the mission at its
   foot, the sun at its edge. The mission's bell.
 - **t30-lode**: the drifter runs at the lens through the silver
-  cavern, the lens backing away. The riser into the 8 s turn.
+  cavern, a warm key light on his face, the lens backing away. The riser into the 8 s turn.
 - **t30-gallop**: the horse up main street at the lens. The big boom
   on beat 20, the score turns to combat; hooves and a whinny.
 - **t30-zip**: the Longrope across the frame, the lens flanking.
 - **t30-drive**: the locomotive leaves the bank for the trestle, the
   drifter on the cab roof; the lens pushes along the boiler to him.
   Whistle on beat 29.
-- **t30-lariat**: a two-shot, the throw on beat 33 and the snap on 35.
+- **t30-lariat**: a two-shot, the bandit in frame from the start; the
+  throw on beat 33, the snap on 35, and he is hauled off his feet.
 - **t30-bottles**: the drifter three-quarter to the lens on the right,
-  the fence running away from us on the left; four shots on beats 37
-  to 40, each tracer from the muzzle to a bottle that bursts.
+  the fence running away from us on the left; four shots on beats 38
+  to 41, each tracer from the muzzle to a bottle that bursts.
 - **t30-maul**: he leaps and brings the maul down on a cutthroat on
   beat 43, who is thrown back past a tin-helmeted bruiser.
 - **t30-dyn**: the drifter throws from the front; the stick crosses
@@ -110,13 +111,14 @@ The camera, the drifter and the sound, shot by shot:
   a hit on beat 49, and the one on beat 50 takes the bandit off the
   side. The score has turned to boss on beat 48.
 - **t30-queen**: the Queen bursts up beside the line; roar on beat 52.
-- **t30-queen-fight**: the drifter three-quarter front, firing up from
-  the roof; the lens swings round behind him, low, and the Queen's
-  head comes down over him. Shots on beats 56 to 59.
+- **t30-queen-fight**: from the train's flank, the drifter on the roof
+  at the left and the Queen arched over him from the right, both in
+  frame throughout. Bullets spark off her on beats 55, 56 and 57, then
+  she comes down at him, mouth open; roar on beat 58.
 - **t30-duel-draw**: hand at the holster, the gun up and the shot on
   beat 61.
-- **t30-duel-two**: over his shoulder down the street, Dandy Jim
-  takes the shot on beat 63.
+- **t30-duel-two**: over his shoulder down the street, Dandy Jim takes
+  the shot on beat 63 and goes down at full speed.
 - **card**: BRASSCAP MESA and "A railroad town at the end of a long
   sunset / Take the sheriff's dollar" over a slow push across the
   High Rim, the drifter small in profile at the lower left. Victory
@@ -140,20 +142,20 @@ a stranger would. Weak means a stranger could mark it down.
 | B4  | Frame 0 is a full, bright cover      | Pass    | Over the roofs      |
 | B5  | No black, white or flat frame        | Pass    |                     |
 | B6  | No freeze; shots 0.4-4.2 s           | Pass    | 0.8-2.4 s shots     |
-| B7  | The hero faces the lens or flanks it | Weak    | Back: duel, Queen   |
+| B7  | The hero faces the lens or flanks it | Pass    | Back: last duel     |
 | B8  | No moonwalking                       | Pass    |                     |
 | B9  | Staged: feet down, weapon in hand    | Pass    | Contacts checked    |
 | B10 | Each shot reads in under a second    | Pass    | Storm dropped       |
 | B11 | Nothing off screen, no idle foes     | Pass    | Hits land in frame  |
 | B12 | No HUD or glow in the world          | Pass    | Glows off           |
 | B13 | No camera clipping                   | Pass    |                     |
-| B14 | No pop-in, holes or seams            | Pass    | Queen shaded silver |
+| B14 | No pop-in, holes or seams            | Pass    | Queen: ore hide     |
 | B15 | No empty frames                      | Pass    |                     |
 | B16 | Every shot new                       | Pass    | One barn, one rock  |
 | B17 | Every shot moves on purpose          | Pass    | Push-ins, two-shots |
 | B18 | Composition, headroom, text band     | Pass    | Two-shots, no crops |
 | B19 | Motion flows across cuts             | Pass    |                     |
-| B20 | Light at its best                    | Weak    | Cave face is dim    |
+| B20 | Light at its best                    | Pass    | Cave key light on   |
 | B21 | World, 8 s hit, play, spectacle      | Pass    | 5 / 7 / 5 / card    |
 | B22 | Cuts and impacts on the beat         | Pass    | Every hit on a beat |
 | B23 | Cut on action                        | Pass    | In on the move      |
@@ -165,8 +167,12 @@ a stranger would. Weak means a stranger could mark it down.
 | B29 | Score and effects follow the acts    | Pass    | Seen sounds only    |
 | B30 | Sound design under the game          | Pass    | +6 dB at 8 s        |
 
-What a stranger could still mark down: the drifter's face reads only
-dimly in the blue cavern; he is small on the card and from behind at
-the end of the Queen shot and in the last duel shot; the Queen is the
-game's own plain segments, tinted and lit, with no more detail than
-that; and he rides the locomotive rather than drives it.
+For these shots only, the Queen is dressed for a close lens: her flat
+facets are cut into small ore-like ones, tinted and rim-lit, and in the
+fight she stands nearer and smaller than she hunts, her neck posed by
+hand. The shape, spines and colours are the game's own.
+
+What a stranger could still mark down: the drifter is small on the
+card and has his back to us in the last duel shot; he stands stiffly
+on the cab roof and rides the locomotive rather than drives it; the
+fireball is soft discs; the horse reads as a trot.

@@ -58,7 +58,7 @@ node tools/media/trailer/polish.mjs --video <cut-dir>/brasscap-trailer-30s.mp4 \
 node tools/media/trailer/levels.mjs <polished>.mp4 \
   --design tools/media/trailer/design-30.json --out <out>.mp4
 node tools/media/trailer/review.mjs <out>.mp4 --out <review-dir> --card 26 \
-  --cuts 2.4,4.0,5.2,6.4,8.0,10.0,11.6,13.2,14.4,16.4,17.6,19.2,20.8,22.0,24.0,24.8,26.0
+  --cuts 2.4,4.0,5.2,6.4,8.0,10.0,11.6,13.2,14.8,16.8,17.6,19.2,20.8,22.0,24.0,24.8,26.0
 ```
 
 ## The 30 s cut
