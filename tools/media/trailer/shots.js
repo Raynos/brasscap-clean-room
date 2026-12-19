@@ -207,9 +207,9 @@
       const P3 = [0, 1, 2].map((c) => [0, 1, 2].map((k) => at.position.getComponent(t + c, k))), C3 = [0, 1, 2].map((c) => Array.from({ length: cs }, (_, k) => at.color.getComponent(t + c, k)));
       const glow = Math.max(...C3[0].slice(0, 3)) > 1.2;
       const vert = (i, j) => { const b = i / N, c = j / N, a = 1 - b - c, mix = (Q, k) => Q[0][k] * a + Q[1][k] * b + Q[2][k] * c; const p = [0, 1, 2].map((k) => mix(P3, k)); const d = glow ? 0 : (noise(p[0] * 16, p[1] * 16, p[2] * 16) - 0.5) * 0.045 + (noise(p[0] * 40 + 9, p[1] * 40, p[2] * 40) - 0.5) * 0.016; const r = Math.hypot(p[0], p[2]) || 1; return { p: [p[0] + p[0] / r * d, p[1], p[2] + p[2] / r * d], c: Array.from({ length: cs }, (_, k) => mix(C3, k)), w: bones.map((q, k) => (bones.indexOf(q) === k ? (w[0][q] || 0) * a + (w[1][q] || 0) * b + (w[2][q] || 0) * c : 0)), q: p }; };
-      const tri = (A0, B0, C0) => {
-        const m = A0.q.map((v, k) => (v + B0.q[k] + C0.q[k]) / 3), seam = Math.abs(noise(m[0] * 9 + 3, m[1] * 9, m[2] * 9) - 0.5), fl = hash(m[0] * 3.1, m[1] * 2.7, m[2] * 3.3), s = glow ? 1 : (seam < 0.015 ? 0.72 : 0.92 + noise(m[0] * 14, m[1] * 14, m[2] * 14) * 0.16) * (fl > 0.98 ? 1.35 : 1);
-        for (const v of [A0, B0, C0]) { out.position.push(...v.p); v.c.forEach((q, k) => out.color.push(k < 3 ? q * s : q)); out.skinIndex.push(...bones); out.skinWeight.push(...v.w); }
+      const tri = (va, vb, vc) => {
+        const m = va.q.map((v, k) => (v + vb.q[k] + vc.q[k]) / 3), seam = Math.abs(noise(m[0] * 9 + 3, m[1] * 9, m[2] * 9) - 0.5), fl = hash(m[0] * 3.1, m[1] * 2.7, m[2] * 3.3), s = glow ? 1 : (seam < 0.015 ? 0.72 : 0.92 + noise(m[0] * 14, m[1] * 14, m[2] * 14) * 0.16) * (fl > 0.98 ? 1.35 : 1);
+        for (const v of [va, vb, vc]) { out.position.push(...v.p); v.c.forEach((q, k) => out.color.push(k < 3 ? q * s : q)); out.skinIndex.push(...bones); out.skinWeight.push(...v.w); }
       };
       for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { tri(vert(i, j), vert(i + 1, j), vert(i, j + 1)); if (i + j < N - 1) tri(vert(i + 1, j), vert(i + 1, j + 1), vert(i, j + 1)); }
     }
