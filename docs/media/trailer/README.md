@@ -27,8 +27,10 @@ tall screen.
 
 The loop stops one frame short of 26 s, at 779 frames. This master holds
 899 frames, not 900, and its card comes up on frame 779, one frame
-early. A loop of 780 frames would flash the card at its end, so do not
-cut it again from this master at 26 s.
+early. So do not make the loop again from this master with `make.mjs
+--copies`: it counts 780 frames, and the card would flash at the end. A
+whole remake does not have this, as `cut.mjs` now keeps all 900 frames
+with the card on frame 780.
 
 - What: 17 shots and a card in three acts: the world (the town, the
   train on its trestle, Perdition, the lone butte, the Mother Lode),
@@ -53,14 +55,15 @@ cut it again from this master at 26 s.
 
 ## Remaking it
 
+One command, with `serve.mjs` running on a build ("Re-shooting it" in
+`../README.md`):
+
 ```sh
-node tools/media/trailer/render.mjs trailer-30
-node tools/media/trailer/cut.mjs <frames> <cut-dir> trailer-30 --aspect l
-node tools/media/trailer/polish.mjs --video <cut-dir>/brasscap-trailer-30s.mp4 \
-  --score <frames>/trailer-trailer-30.wav \
-  --design tools/media/trailer/design-30.json --out <polished>.mp4
-node tools/media/trailer/levels.mjs <polished>.mp4 \
-  --design tools/media/trailer/design-30.json --out <out>.mp4
-node tools/media/trailer/review.mjs <out>.mp4 --out <review-dir> --card 26 \
-  --cuts 2.4,4.0,5.2,6.4,8.0,10.0,11.6,13.2,14.8,16.8,17.6,19.2,20.8,22.0,24.0,24.8,26.0
+node tools/media/shoot.mjs trailer
 ```
+
+It records the shots and the card, renders the score, cuts, masters and
+reviews, and replaces the four files here only when the review passes.
+After a change to the edit or the sound alone, `trailer/make.mjs --from
+<frames>` does the same from frames already recorded, in under two
+minutes.

@@ -153,10 +153,10 @@ stops short on the side job at a hay wagon.
 
 `docs/media` was re-shot on 2026-12-03 at the paused look (136 stills
 in three views, 16 clips) and has one 30 s trailer, shot 2026-12-18
-(`node tools/media/check.mjs` passes; 133 MB). After more look work, shoot it
-again. The stills and clips shoot from the no-reload dev server in
-about 40 minutes; the trailers need a build and `serve.mjs` (about
-8 minutes) as `docs/media/README.md` says.
+(`node tools/media/check.mjs` passes; 133 MB). After more look work,
+shoot it again. The stills and clips shoot from the no-reload dev server
+in about 40 minutes; the trailer needs a build and `serve.mjs`, then one
+command, `shoot.mjs trailer`, as `docs/media/README.md` says.
 
 ```sh
 node tools/media/shoot.mjs --url http://127.0.0.1:5203 all

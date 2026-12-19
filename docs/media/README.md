@@ -175,12 +175,21 @@ node tools/media/shoot.mjs --url $U all            # everything
 # 3. captions: edit shots.js / clips.js after looking, then
 node tools/media/readme.mjs
 
-# 4. the trailer: see trailer/README.md, "Remaking it"
+# 4. the trailer, all of it: records its 17 shots and the card, then the
+#    score, the cut, the sound design, the review, the web copy and loop
+AUDIO_PORT=27371 node tools/media/shoot.mjs --url $U --workers 2 trailer
+#    again from the same frames, after a change to the edit or the sound
+AUDIO_PORT=27371 node tools/media/trailer/make.mjs \
+  --from "$TMPDIR/brasscap-media-frames"
 
 # 5. check, then clean up
 node tools/media/check.mjs
 kill %1; rm -rf "$TMPDIR"/brasscap-media-*
 ```
+
+The trailer's files change only when its review passes; its strips are
+in `tmp/trailer-make/review`. Add `--out tmp/try` to step 4 to try it
+away from this folder.
 
 Judge every picture before committing it: reject a black or loading
 frame, a clipped hero, debug overlays, or a frame that does not show
