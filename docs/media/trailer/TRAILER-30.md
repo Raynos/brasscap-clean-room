@@ -1,5 +1,7 @@
 # The polished 30 s trailer
 
+What ships beside it, and how to remake it, is in [README.md](README.md).
+
 `brasscap-trailer-30s.mp4`: 1920x1080, 30 fps, H.264 High at about
 10 Mbps, AAC at -14 LUFS, 30.0 s. Seventeen shots and the card, cut to
 the score's 150 bpm grid (a beat is 0.4 s, twelve frames), every cut

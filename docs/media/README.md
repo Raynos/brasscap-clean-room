@@ -46,11 +46,12 @@ caption says so and starts "Weak:".
 | [combat/](combat/README.md)     | Weapons, enemies, elites, bosses      |
 | [features/](features/README.md) | One showcase per system               |
 | [clips/](clips/README.md)       | Gameplay videos, 10 s or less         |
-| [trailer/](trailer/README.md)   | Two trailers, landscape and portrait  |
+| [trailer/](trailer/README.md)   | The 30 s trailer, with sound          |
 
 In all: 136 stills (zone 48, golden 19, HUD 18, combat 31, features
 20), each shot in portrait, landscape and desktop (408 takes), 16
-clips with their posters and 4 trailers, about 109 MB.
+clips with their posters, and one trailer in three files (the master, a
+web copy and a silent loop); about 133 MB.
 
 ## What is not here yet
 
@@ -84,7 +85,7 @@ clips with their posters and 4 trailers, about 109 MB.
   script (see "How it was shot"); most fights are on the open Lazy K
   range, not where each enemy lives, because it is wide, flat and
   clear. The captions say where each one lives in play.
-- Sound in the clips: clips are silent by spec. The trailers carry the
+- Sound in the clips: clips are silent by spec. The trailer carries the
   game's own score and effects, rendered offline.
 
 ## Below the floor
@@ -93,18 +94,12 @@ None. Every section meets its floor (`tools/media/floors.json`). The
 sun never moves in this game (`zone.night` would be empty): there is
 no night to shoot, and the zone section says so instead.
 
-One cap is raised, not lowered: the polished 30 s trailer,
-`trailer/brasscap-trailer-30s.mp4`, runs at about 10 Mbps so water,
-dust and fast moves never block, which makes it about 39 MB. Its own
-45 MB cap is in `floors.json` (`trailers.files`), read by `check.mjs`;
-every other trailer keeps the 15 MB cap.
-
 ## Hooks added
 
 None. Everything is page-side, in `tools/media/adapter.js`: the game is
 reached through `window.__bc`, which the game sets itself, and its
 systems are patched from the page (the camera hold, the hidden horse,
-the touch HUD on desktop; for the polished trailer, guns and thrown
+the touch HUD on desktop; for the trailer, guns and thrown
 dynamite aimed from the drifter in third person, the lariat's aim ring
 and the ground danger rings off, the townsfolk off the street for the
 duel, the game's own face fill light used as a key light on the
@@ -122,9 +117,10 @@ source was changed.
 ## How it was shot
 
 The stills were shot from the production build of commit `6bb9a5f`,
-served locally, on 2026-12-01; the clips and trailers from commit
-`61b5ae6` the same day. The game's code is the same at both: the
-commits between them change only this library and its tools.
+served locally, on 2026-12-01, and the clips from commit `61b5ae6` the
+same day. The game's code is the same at both: the commits between them
+change only this library and its tools. The trailer was shot the same
+way from commit `0826da9` on 2026-12-18.
 
 - **Stills** are shot three times, once per layout, each with that
   layout's own HUD: 402x874 portrait and 874x402 landscape (both
@@ -140,10 +136,11 @@ commits between them change only this library and its tools.
   assembles the frames at 30 fps (libx264, CRF 28, `+faststart`, no
   audio). CSS animations are paused with the game between frames;
   timers on the wall clock are not, so toasts may leave early.
-- **Trailers** are recorded from the canvas alone (no HUD), 1920x1080
-  and 1080x1920, cut to the beat of the game's combat score, with the
-  game's own score and effects rendered offline
-  (`tools/media/trailer/audio.ts`).
+- **The trailer** is recorded from the canvas alone (no HUD) at
+  1920x1080, cut to the 150 bpm beat of the game's combat score, scored
+  offline from the game's own audio code
+  (`tools/media/trailer/audio.ts`), and mastered over a layer of booms,
+  risers and hits (`tools/media/trailer/design-30.json`).
 - Every shot starts from a fresh save, a seeded RNG and no URL flag at
   all (the game's own test flags change play). Most stage the scene
   directly: the story stepped through the game's save and quest log,
@@ -178,14 +175,7 @@ node tools/media/shoot.mjs --url $U all            # everything
 # 3. captions: edit shots.js / clips.js after looking, then
 node tools/media/readme.mjs
 
-# 4. trailers: record both aspects, the card, the sound, then cut
-F="$TMPDIR/brasscap-media-frames"
-node tools/media/trailer/shoot.mjs l --url $U all
-node tools/media/trailer/shoot.mjs p --url $U all
-node tools/media/trailer/shoot.mjs l --url $U --frames "$F" card
-node tools/media/trailer/shoot.mjs p --url $U --frames "$F" card
-MEDIA_URL=$U AUDIO_PORT=27371 node tools/media/trailer/render.mjs
-node tools/media/trailer/cut.mjs "$F" docs/media/trailer
+# 4. the trailer: see trailer/README.md, "Remaking it"
 
 # 5. check, then clean up
 node tools/media/check.mjs
@@ -197,5 +187,7 @@ frame, a clipped hero, debug overlays, or a frame that does not show
 what its caption says.
 
 Sizes: this folder is in git, so keep stills at phone resolution (JPEG
-q80), clips under about 3 MB each, trailers under 15 MB, and the whole
-folder under 120 MB.
+q80), clips under about 3 MB each, and the whole folder under 150 MB.
+The trailer runs at about 10 Mbps so water, dust and fast moves never
+block. `tools/media/floors.json` (`trailers.files`) caps the master at
+45 MB, the web copy at 24 MB and the loop at 8 MB.
