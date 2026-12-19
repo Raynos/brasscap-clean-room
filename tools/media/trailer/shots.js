@@ -192,7 +192,33 @@
     for (let i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y > y && Math.hypot(v.x - x, v.z - z) < r) { p.setXYZ(i, 0, -500, 0); n++; } }
     p.needsUpdate = true; if (n) T.note('felled ' + n);
   });
-  const silver = (A) => A.after(() => { const q = A.g.queen.mob, u = q && q.body.c.material.uniforms; if (u) { u.uTint.value.setRGB(0.21, 0.27, 0.42); u.uGloss.value = 0.25; } });
+  /**
+   * The Queen's hide for a close lens: each big flat facet cut into small ones, pushed in and out by a steady noise and
+   * marked with dark seams and bright flecks, so she reads as a thing of silver ore. The recording's page only.
+   */
+  const ore = (mesh, cut = 3) => {
+    const g0 = mesh.geometry; if (g0._ore) return; const G = g0.index ? g0.toNonIndexed() : g0, at = G.attributes, n = at.position.count, N = 2 ** cut;
+    const hash = (x, y, z) => { const s = Math.sin(x * 127.1 + y * 311.7 + z * 74.7) * 43758.5453; return s - Math.floor(s); };
+    const noise = (x, y, z) => { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = ease(x - X), v = ease(y - Y), w = ease(z - Z); let r = 0; for (let i = 0; i < 8; i++) { const a = i & 1, b = (i >> 1) & 1, c = i >> 2; r += hash(X + a, Y + b, Z + c) * (a ? u : 1 - u) * (b ? v : 1 - v) * (c ? w : 1 - w); } return r; };
+    const T3 = g0.constructor, out = { position: [], color: [], skinIndex: [], skinWeight: [] }, cs = at.color.itemSize;
+    for (let t = 0; t < n; t += 3) {
+      const bones = [], w = [0, 1, 2].map((c) => { const m = {}; for (let k = 0; k < 4; k++) { const wt = at.skinWeight.getComponent(t + c, k), b = at.skinIndex.getComponent(t + c, k); if (wt > 0) { m[b] = (m[b] || 0) + wt; if (!bones.includes(b)) bones.push(b); } } return m; });
+      while (bones.length < 4) bones.push(0);
+      const P3 = [0, 1, 2].map((c) => [0, 1, 2].map((k) => at.position.getComponent(t + c, k))), C3 = [0, 1, 2].map((c) => Array.from({ length: cs }, (_, k) => at.color.getComponent(t + c, k)));
+      const glow = Math.max(...C3[0].slice(0, 3)) > 1.2;
+      const vert = (i, j) => { const b = i / N, c = j / N, a = 1 - b - c, mix = (Q, k) => Q[0][k] * a + Q[1][k] * b + Q[2][k] * c; const p = [0, 1, 2].map((k) => mix(P3, k)); const d = glow ? 0 : (noise(p[0] * 16, p[1] * 16, p[2] * 16) - 0.5) * 0.045 + (noise(p[0] * 40 + 9, p[1] * 40, p[2] * 40) - 0.5) * 0.016; const r = Math.hypot(p[0], p[2]) || 1; return { p: [p[0] + p[0] / r * d, p[1], p[2] + p[2] / r * d], c: Array.from({ length: cs }, (_, k) => mix(C3, k)), w: bones.map((q, k) => (bones.indexOf(q) === k ? (w[0][q] || 0) * a + (w[1][q] || 0) * b + (w[2][q] || 0) * c : 0)), q: p }; };
+      const tri = (A0, B0, C0) => {
+        const m = A0.q.map((v, k) => (v + B0.q[k] + C0.q[k]) / 3), seam = Math.abs(noise(m[0] * 9 + 3, m[1] * 9, m[2] * 9) - 0.5), fl = hash(m[0] * 3.1, m[1] * 2.7, m[2] * 3.3), s = glow ? 1 : (seam < 0.015 ? 0.72 : 0.92 + noise(m[0] * 14, m[1] * 14, m[2] * 14) * 0.16) * (fl > 0.98 ? 1.35 : 1);
+        for (const v of [A0, B0, C0]) { out.position.push(...v.p); v.c.forEach((q, k) => out.color.push(k < 3 ? q * s : q)); out.skinIndex.push(...bones); out.skinWeight.push(...v.w); }
+      };
+      for (let i = 0; i < N; i++) for (let j = 0; j < N - i; j++) { tri(vert(i, j), vert(i + 1, j), vert(i, j + 1)); if (i + j < N - 1) tri(vert(i + 1, j), vert(i + 1, j + 1), vert(i, j + 1)); }
+    }
+    const g = new T3(), mk = (arr, size, Ty) => { const q = at.position.clone(); q.array = new Ty(arr); q.itemSize = size; q.count = arr.length / size; q.normalized = false; return q; };
+    g.setAttribute('position', mk(out.position, 3, Float32Array)); g.setAttribute('color', mk(out.color, cs, Float32Array)); g.setAttribute('skinIndex', mk(out.skinIndex, 4, Uint32Array)); g.setAttribute('skinWeight', mk(out.skinWeight, 4, Float32Array));
+    for (const k of Object.keys(at)) if (!g.attributes[k]) T.note('ore: no ' + k);
+    g.boundingSphere = g0.boundingSphere; g.boundingBox = g0.boundingBox; g._ore = true; mesh.geometry = g;
+  };
+  const silver = (A) => A.after(() => { const q = A.g.queen.mob, u = q && q.body.c.material.uniforms; if (u) { q.body.root.traverse((o) => { if (o.isSkinnedMesh) ore(o); }); u.uTint.value.setRGB(0.21, 0.27, 0.42); u.uGloss.value = 0.25; } });
   /** foe m thrown by a blast or a bullet from (x, z): off his feet in an arc `far` metres out and `up` high, over `secs` */
   const toss = (A, m, x, z, far, up, secs = 0.7, fall = 0) => {
     const r = m.body.root, w = m.wpos, dx = w.x - x, dz = w.z - z, l = Math.hypot(dx, dz) || 1, n = secs * 60; let f = 0;
@@ -231,7 +257,7 @@
     } },
     // the Mother Lode: the silver cavern inside the rock, the drifter running out of it at the lens, a key light on his face
     { name: 't30-lode', dur: 4, async setup(M, A) {
-      save(A); A.key(); await A.put(M, 393, 428, Math.PI, 7.7); const yaw = face(A, 396, 410);
+      save(A); A.key(true, 1.5); await A.put(M, 393, 428, Math.PI, 7.7); const yaw = face(A, 396, 410);
       A.stick({ x: 0, y: 1 }); await M.secs(0.5);
       ride(M, () => ({ p: P(A), yaw }), [1.0, 1.35, 3.6], [0, 1.3, 0], { off1: [1.8, 1.6, 4.8], look1: [0, 1.4, -1.5], secs: 4.2, fov: 52, yawK: 0 });
       A.hideClutter();
@@ -254,21 +280,26 @@
     } },
     // the locomotive taken: the drifter at the throttle, the lens ahead of the engine looking back
     { name: 't30-drive', dur: 4, async setup(M, A) {
-      save(A); A.key(); const t = A.g.train; lid(A); A.trainAt(66); await M.frames(3); await A.onRoof(M, 0, 0, 0); await M.frames(5);
+      save(A); A.key(); A._softSmoke = true; const t = A.g.train; lid(A); A.trainAt(66); await M.frames(3); await A.onRoof(M, 0, 0, 0); await M.frames(5);
       t.setDriving(true); A.g.cam.yaw = t.vehicles[0].yaw; A.stick({ x: 0, y: 1 }); await M.secs(1.5);
       const v = t.vehicles[0];
       ride(M, () => ({ p: [v.pos.x, v.pos.y, v.pos.z], yaw: v.yaw }), [-6.5, 4.6, 8.5], [0, 3.2, 0.5], { off1: [-3.9, 5.1, 4.2], look1: [0, 4.4, -1.2], secs: 3, fov: 50, yawK: 0.05 });
       A.hideClutter();
-    }, async action(M, A) { A.g.cam.yaw = A.g.train.vehicles[0].yaw; await M.secs(0.4); A.g.train.pull(); } },
+    }, async action(M, A) { A.g.cam.yaw = A.g.train.vehicles[0].yaw; await M.secs(0.4); A.g.train.pull(); await M.secs(3); A._softSmoke = false; } },
     // the Lazy K: the drifter spins the lariat and ropes a bandit off his feet, the lens pushing in on the pair
     { name: 't30-lariat', dur: 4, async setup(M, A, T2, c) {
       save(A); A.god(); A.third(); A.key(); await A.put(M, 440, 240, Math.PI / 2);
       const gy = A.ground(443, 240);
       c.m = A.spawn('tin_cutthroat', 447, 240.4, { level: 16, aggro: true });
       face(A, 447, 240.4);
-      two(M, [440, gy, 240], [447, gy, 240.4], { side: -1, d0: 6.2, d1: 4.6, s0: 0.2, s1: 0.8, lean: -0.8, h: 1.6, h1: 1.5, ah: 1.1, fov: 46, secs: 4.4 });
+      two(M, [440, gy, 240], [447, gy, 240.4], { side: -1, d0: 6.2, d1: 5.2, s0: 0.2, s1: 0.5, lean: 0.1, h: 1.6, h1: 1.5, ah: 1.1, fov: 46, secs: 4.4 });
       await M.secs(0.2); A.hideClutter();
-    }, async action(M, A) { await M.secs(0.2); A.tap('lariat'); } },
+    }, async action(M, A, T2, c) {
+      await M.secs(0.4); A.tap('lariat');
+      // the loop closes on him and he is hauled off his feet toward the drifter
+      const m = c.m, hp = m.hp; for (let i = 0; i < 120 && m.hp >= hp; i++) await M.frames(1);
+      await M.frames(3); A.g.mobs.damage(m, 1e7, { dir: new A.THREE.Vector3(1, 0, 0), kind: 'melee' }); toss(A, m, m.wpos.x + 3, m.wpos.z, 2.6, 0.12, 0.8); T.note('roped ' + m.dead);
+    } },
     // Pruitt's fence: the drifter three-quarter to the lens, fanning his revolver down the rail, the bottles between them bursting one by one
     { name: 't30-bottles', dur: 4, async setup(M, A, T2, c) {
       save(A); A.god(); A.third(); A.key(); A.calm(); await A.put(M, 150, 78, 0); arm(A, 'rev_ash_and_ember', 'ranged');
@@ -353,30 +384,43 @@
     }, async action(M, A, T2, c) {
       for (let i = 0; i < 12; i++) { const q = c.q(), p = A.g.player.pos; if (q) A.g.cam.yaw = Math.atan2(q.wpos.x - p.x, q.wpos.z - p.z); A.tap('attack'); await M.secs(0.6); }
     } },
-    // the Queen fought from the train: on the drifter's face as he fires up past the lens, then round over his shoulder to her, struck, coming down at him
-    { name: 't30-queen-fight', dur: 4.5, async setup(M, A, T2, c) {
+    // the Queen fought from the train, in profile: the drifter on the roof at the left, her neck arched over him from the right, spines lit;
+    // two bullets spark off her, then she comes down at him with her mouth open
+    { name: 't30-queen-fight', dur: 4, async setup(M, A, T2, c) {
       A.story('mq13', 20, { take: true }); dress(A); A.marks(false); A._noHorse = true;
       const Q = A.g.rpg.quests; Q.advance('mq13'); Q.advance('mq13'); A.god(); A.third(); A.key();
-      A.trainAt(60); await M.frames(3); await A.onRoof(M, c.car ?? 2, 0, 0); await M.secs(1.8);
+      A.trainAt(44); await M.frames(3); await A.onRoof(M, 2, 0, 0); await M.secs(1.5);
       A.g.combat.setStance('gun');
-      c.q = () => A.g.queen.mob; silver(A);
-      const u0 = () => { const q = c.q(), p = P(A), dx = q.wpos.x - p[0], dz = q.wpos.z - p[2]; return Math.atan2(dx, dz); };
-      c.aim = () => { const q = c.q(); if (!q) return; const p = P(A), h = q.body.head(new A.THREE.Vector3()); A.g.cam.yaw = u0(); A.g.cam.pitch = Math.min(0.5, Math.atan2(h.y - 3 - p[1] - 1.55, Math.hypot(h.x - p[0], h.z - p[2]))); A._tracerTo = h.clone(); A._tracerTo.y -= 3; };
-      A.every(c.aim); c.q().attack = () => false;
-      let at = -1, cache = null, f0 = null, yaw = u0();
+      const q = A.g.queen.mob, C = q.body.c, root = q.body.root, g = A.g; c.q = q; c.C = C; silver(A); q.attack = () => false;
+      const bone = (i, out) => out.setFromMatrixPosition(C.rig.bones[i].matrixWorld), n = C.rig.rot.length / 3;
+      // nearer and smaller than she hunts, so one lens holds her whole: 4.6 of her 8, 13.5 m out; her neck posed by hand
+      c.t = 0; c.lunge = Infinity; c.kick = 0; c.hit = new A.THREE.Vector3();
+      A.after(() => {
+        const p = g.player.pos, w = q.wpos, dx = p.x - w.x, dz = p.z - w.z, l = Math.hypot(dx, dz), D = 13.5;
+        root.position.set(dx / l * (l - D), p.y - 7.8 - w.y, dz / l * (l - D)); root.scale.setScalar(4.6); C.material.uniforms.uRim.value = 1; C.sunk = 0; C.sunkNow = 0; C.rig.off[4] = 0; c.t++; c.kick *= 0.86;
+        const u = Math.min(1, Math.max(0, (c.t - c.lunge) / 80)), back = ease(Math.min(1, u / 0.4)), down = ease(Math.min(1, Math.max(0, (u - 0.4) / 0.6)));
+        const b = 0.06 - 0.01 * back + 0.03 * down - c.kick * 0.03, t = 0.26 - 0.05 * back + 0.12 * down - c.kick * 0.05, R = C.rig.rot;
+        for (let i = 1; i < n; i++) { const k = i / (n - 1); R[i * 3] = b * (1 - k) + t * k + Math.sin(c.t * 0.05 + i * 0.7) * 0.012; R[i * 3 + 2] = Math.sin(c.t * 0.04 + i * 0.5) * 0.02; }
+        C.rig.apply(); root.updateMatrixWorld(true);
+        bone(n - 1, c.hit); const yaw = Math.atan2(c.hit.x - p.x, c.hit.z - p.z); const sy0 = Math.sin(yaw), cy0 = Math.cos(yaw); c.hit.x += -sy0 * 0.5 - cy0 * 0.95; c.hit.z += -cy0 * 0.5 + sy0 * 0.95; c.hit.y -= 0.2;
+        g.cam.yaw = yaw; g.cam.pitch = Math.min(0.6, Math.atan2(c.hit.y - p.y - 1.55, Math.hypot(c.hit.x - p.x, c.hit.z - p.z))); A._tracerTo = c.hit;
+      });
+      let at = -1, cache = null, f0 = null, sy = null;
       const step = (fr) => {
-        if (fr === at) return cache;
-        at = fr; if (f0 === null) f0 = fr; const t = (fr - f0) / 60, e = ease(Math.max(0, Math.min(1, (t - 0.75) / 0.75)));
-        yaw += (u0() - yaw) * 0.08;
-        const p = P(A), b = yaw + lerp(0.75, Math.PI - 0.5, e), d = lerp(2.5, 3.2, e), l = lerp(0, 7, e * e);
-        cache = { pos: [p[0] + Math.sin(b) * d, p[1] + lerp(1.35, 0.85, e), p[2] + Math.cos(b) * d], at: [p[0] + Math.sin(yaw) * l, p[1] + lerp(1.5, 5.6, e), p[2] + Math.cos(yaw) * l] };
+        if (fr === at) return cache; at = fr; if (f0 === null) f0 = fr;
+        const p = g.player.pos, w = q.wpos, y = Math.atan2(w.x - p.x, w.z - p.z); sy = sy === null ? y : sy + (y - sy) * 0.1;
+        const e = ease(Math.min(1, (fr - f0) / 200)), u = [Math.sin(sy), Math.cos(sy)], f = lerp(2.4, 2.6, e), d = lerp(-5.0, -4.1, e);
+        cache = { pos: [p.x + u[0] * f + u[1] * d, p.y + 1.2, p.z + u[1] * f - u[0] * d], at: [p.x + u[0] * 2.6, p.y + lerp(3.2, 2.5, e), p.z + u[1] * 2.6] };
         return cache;
       };
-      M.cam({ pos: (fr) => step(fr).pos, at: (fr) => step(fr).at, fov: 60 });
-      A.hideClutter(); T.note('queen ' + (c.q() ? 'up' : 'none'));
+      M.cam({ pos: (fr) => step(fr).pos, at: (fr) => step(fr).at, fov: 62 });
+      await M.secs(0.5); A.hideClutter();
     }, async action(M, A, T2, c) {
-      const hit = () => { const q = c.q(); if (q) { q.body.flinch(0.12); A.g.vfx.burst(A._tracerTo, { n: 26, speed: [4, 12], life: [0.25, 0.6], size: [0.12, 0.3], color: [4, 5, 7], add: true, gravity: 9 }); } };
-      for (let i = 0; i < 8; i++) { A.tap('attack'); await M.secs(0.1); hit(); await M.secs(0.3); }
+      const V = A.g.vfx;
+      const tip = new A.THREE.Vector3(), dir = new A.THREE.Vector3();
+      const struck = () => { c.kick = 1; if (A.gunTip(tip)) A.flash(tip, dir.copy(c.hit).sub(tip).normalize(), 0.5); V.star(c.hit, { n: 7, r: 1.3, w: 0.09, life: 0.12, hole: 0.15, core: 0.3, tip: 0, add: true, c0: [5, 6, 9], c1: [3, 4, 7] }); V.burst(c.hit, { n: 40, speed: [3, 12], life: [0.3, 0.8], size: [0.06, 0.16], color: [5, 6, 9], add: true, gravity: 11 }); };
+      await M.secs(0.4);
+      for (let i = 0; i < 3; i++) { A.tap('attack'); await M.frames(2); struck(); T.note('shot'); if (i === 1) c.lunge = c.t; await M.frames(22); }
     } },
     // the draw, in close: the hand at the holster, the gun up in one snap, the shot past the lens; staged on the duel's own street with
     // the duel's own gun and clips, held on the draw (the stand-off is t30-duel-two's)
@@ -409,9 +453,16 @@
       A.hideClutter();
     }, async action(M, A, T2, c) {
       const d = A.g.duels;
+      // the shot lands at full speed and he falls: no slow motion, no freeze, no slash mark across his chest, no white flash
+      const g = A.g, was = [g.slow, g.hitstop, g.vfx.hit, g.vfx.smoke]; g.slow = g.hitstop = g.vfx.smoke = () => {};
+      g.vfx.hit = (at, dir) => g.vfx.burst(at, { n: 14, speed: [1.5, 7], dir, cone: 0.6, life: [0.25, 0.55], size: [0.05, 0.11], color: [0.75, 0.3, 0.16], gravity: 12, drag: 1.4 });
+      A.after(() => { const m = d.run && d.run.stand.mob; if (!m) return; for (const q of m.body.materials) q.uniforms.uFlash.value *= 0.12;
+        // his chin down as he goes, or the hat brim swings up behind his face like a head of hair
+        const r = m.body.human.rig, k = r.bones.findIndex((b) => b.name === 'head'); if (k < 0) return; r.bones[k].rotation.x = Math.max(r.bones[k].rotation.x, 0.15); r.bones[k - 1].rotation.x = Math.max(r.bones[k - 1].rotation.x, 0.1); r.bones[k - 1].updateMatrixWorld(true); });
       for (let i = 0; i < 300 && !(d.run && d.run.phase === 'draw'); i++) await M.frames(1);
       await M.secs(0.12); A.tap('attack');
       for (let k = 0; k < 8 && d.run && d.run.phase === 'draw'; k++) { await M.secs(0.12); A.tap('attack'); }
+      await M.secs(1.8); [g.slow, g.hitstop, g.vfx.hit, g.vfx.smoke] = was;
     } },
   );
 })();

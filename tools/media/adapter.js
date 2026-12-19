@@ -121,7 +121,7 @@ window.MEDIA_ADAPTER = {
     this._key = false;
     this._every = [];
     this._after = [];
-    this._tracerTo = null;
+    this._tracerTo = null; this._keyPower = 0; this._softSmoke = false;
     if (this.g.gfx.portrait === this._keyAt) this.g.gfx.portrait = null;
     this.patch();
     // the loading card leaves on a wall-clock timer: take it now
@@ -224,6 +224,13 @@ window.MEDIA_ADAPTER = {
     g.mobs.update = (...a) => { mu(...a); for (const f of A._after) f(); };
     // no loot chests spilling into a trailer's fight (A.marks(false))
     const od = g.mobs.onDrops; g.mobs.onDrops = (...a) => { if (!A._noMarks) od(...a); };
+    // the key light at a given strength (A.key(true, 1.5) in the silver cave, where his face is black); the game's talk code clears
+    // gfx.portrait on every frame, so a plain A.key() never lights: the fill is driven here instead
+    const lm = g.gfx.lamps, pt = lm.portrait.bind(lm);
+    lm.portrait = (head, ...a) => { const on = A._key && A._keyPower > 0; pt(on ? A._keyAt : head, ...a); if (on) lm.face.intensity *= A._keyPower; };
+    // the locomotive's plume as one soft trail instead of a string of dark balls (A._softSmoke)
+    const bu = g.vfx.burst.bind(g.vfx);
+    g.vfx.burst = (at, o) => bu(at, A._softSmoke && o.grow === 4.2 && o.size[0] === 0.6 ? { ...o, n: 5, spread: 0.7, speed: [0.6, 2.2], grow: 5.5, alpha: 0.13, color: [0.5, 0.46, 0.5] } : o);
     const tr = g.vfx.tracer.bind(g.vfx);
     g.vfx.tracer = (from, to, ...o) => tr(from, A._tracerTo || to, ...o);
     // the game's own timers of 100 ms or more on the fixed clock
@@ -373,7 +380,7 @@ window.MEDIA_ADAPTER = {
   emptyStreet(on = true) { this._emptyStreet = on; },
 
   /** a soft key light on the drifter's face for the shot */
-  key(on = true) { this._key = on; if (!on && this.g.gfx.portrait === this._keyAt) this.g.gfx.portrait = null; },
+  key(on = true, power = 0) { this._key = on; this._keyPower = power; if (!on && this.g.gfx.portrait === this._keyAt) this.g.gfx.portrait = null; },
 
   /** the activity props without their stage glow: the bottles in plain bottle glass, the green start
    *  post hidden (src/game/extras/art.ts makes both bright enough to read at 12 m on a phone) */

@@ -360,7 +360,7 @@
         {
           "shot": "t30-lariat",
           "in": 4,
-          "beats": 3
+          "beats": 4
         },
         {
           "shot": "t30-bottles",
@@ -369,8 +369,8 @@
         },
         {
           "shot": "t30-maul",
-          "in": 23,
-          "beats": 3
+          "in": 35,
+          "beats": 2
         },
         {
           "shot": "t30-dyn",
@@ -389,7 +389,7 @@
         },
         {
           "shot": "t30-queen-fight",
-          "in": 13,
+          "in": 1,
           "beats": 5
         },
         {
@@ -526,16 +526,6 @@
           "gain": 1
         },
         {
-          "at": 37,
-          "sfx": "shot_revolver",
-          "gain": 1
-        },
-        {
-          "at": 37,
-          "sfx": "glass_break",
-          "gain": 1
-        },
-        {
           "at": 38,
           "sfx": "shot_revolver",
           "gain": 1
@@ -552,16 +542,26 @@
         },
         {
           "at": 39,
+          "sfx": "glass_break",
+          "gain": 1
+        },
+        {
+          "at": 40,
+          "sfx": "shot_revolver",
+          "gain": 1
+        },
+        {
+          "at": 40,
           "sfx": "glass_break",
           "gain": 0.9
         },
         {
-          "at": 40,
+          "at": 41,
           "sfx": "shot_revolver",
           "gain": 1
         },
         {
-          "at": 40,
+          "at": 41,
           "sfx": "glass_break",
           "gain": 0.8
         },
@@ -616,6 +616,11 @@
           "gain": 0.9
         },
         {
+          "at": 55,
+          "sfx": "shot_lever",
+          "gain": 1
+        },
+        {
           "at": 56,
           "sfx": "shot_lever",
           "gain": 1
@@ -627,17 +632,7 @@
         },
         {
           "at": 58,
-          "sfx": "shot_lever",
-          "gain": 1
-        },
-        {
-          "at": 58,
           "sfx": "queen_roar",
-          "gain": 1
-        },
-        {
-          "at": 59,
-          "sfx": "shot_lever",
           "gain": 1
         },
         {
