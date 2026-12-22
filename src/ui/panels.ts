@@ -563,6 +563,12 @@ export class Panels {
     return this.mode;
   }
 
+  /** A job is on the table: offered, or handed in with its pay to choose. The world waits for the answer. */
+  get asking(): boolean {
+    const k = this.talk?.steps[this.talk.i]?.k;
+    return k === 'offer' || k === 'reward';
+  }
+
   open(name: PanelName): void {
     if (this.talk) return;
     const was = this.mode;

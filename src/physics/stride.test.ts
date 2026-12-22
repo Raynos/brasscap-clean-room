@@ -90,13 +90,14 @@ describe('getting along', () => {
     expect(me.pos.z).toBeLessThan(5);
   });
 
-  it('does not vault while a prompt is up', () => {
-    box(0, 0.4, 5, 30, 0.4, 0.2);
+  it('with a prompt up he leans on the counter most of a second before he goes over it', () => {
+    box(0, 0.4, 3, 30, 0.4, 0.2);
     start();
-    me.player.noVault = true;
-    run(2);
-    expect(me.pos.z).toBeLessThan(5);
-    me.player.noVault = false;
+    me.player.hasPrompt = true;
+    run(1.3);
+    expect(me.pos.z).toBeLessThan(3);
+    run(1.2);
+    expect(me.pos.z).toBeGreaterThan(3);
   });
 
   it('in a corner he stands: no trembling', () => {

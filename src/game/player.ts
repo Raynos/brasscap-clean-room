@@ -38,6 +38,8 @@ export const MOVE = {
   vault: 1.3,
   /** Walking up to something he looks at it this long, seconds, before he climbs it. */
   vaultSlow: 0.4,
+  /** ...and this long with a prompt up. */
+  vaultMindful: 0.9,
 };
 
 export type PlayerMode = 'move' | 'roll' | 'action' | 'dead' | 'ride' | 'leap';
@@ -206,8 +208,8 @@ export class Player {
 
   /** Going along, round and over what is in the way (physics/stride.ts). */
   readonly stride: Stride;
-  /** Set while something here is waiting for a word from him (a prompt is up): he does not climb the counter he came to talk over. */
-  noVault = false;
+  /** A prompt is up: he came here for that, so he leans a while on what is in the way before he goes over it (rpg.ts sets it). */
+  hasPrompt = false;
   /** What the last step met: nothing, a slide along, a way round, or a wall that stopped him. */
   get met(): 'free' | 'slide' | 'round' | 'wall' {
     return this.stride.got.how;
@@ -406,7 +408,7 @@ export class Player {
       _ask.dt = dt;
       _ask.groups = groups;
       _ask.push = this.mode === 'move' && mag > 0.3 && this.platformVel.lengthSq() < 1e-4;
-      _ask.vaultAfter = this.strafe || this.noVault || this.ghost || this.moveScale < 0.5 || mag < 0.5 ? 0 : this.ranT < 0.4 ? 1 : MOVE.vaultSlow;
+      _ask.vaultAfter = this.strafe || this.ghost || this.moveScale < 0.5 || mag < 0.5 ? 0 : this.hasPrompt ? MOVE.vaultMindful : this.ranT < 0.4 ? 1 : MOVE.vaultSlow;
       const m = this.stride.step(this.pos, _delta.x, _delta.y, _delta.z, _ask);
       const wasGrounded = this.grounded;
       this.grounded = m.grounded && this.vel.y <= 0.5;
