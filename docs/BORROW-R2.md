@@ -1,50 +1,52 @@
-# Round 2: Brasscap
+# Round 2: Brasscap Mesa
 
-Scored 6.8/10 as an MMO zone (evidence in `docs/REVIEW-R2.md`). Aim
-for 7 in every category; polish (6.3) and animation (6.6) are weakest.
-Keep the Silver Queen train fight, the canyon crossings and the timed
-happenings.
+Scored 6.82/10 (evidence in `docs/REVIEW-R2.md`); aim for 7 in
+every category. Weakest: polish 6.33, animation 6.62, UI 6.70. Keep the
+sunset, train, Queen and town.
 
 ## Fix first (confirm each is still broken)
 
-1. Talk close-ups miss Fitch and Wen; the drifter stands inside Hester.
-2. Phone shop: stepper and mid-slide taps are lost.
-3. The prompt hides under reload; guns splay off the aim mark.
-4. The Deacon is out of reach from the nave floor.
-5. Stranded Stage hits with four at once; wyrms erupt under shacks.
-6. Rosa's hand-in and Wen's first offer stall until reload.
-7. The hunt marker sits between packs; the level-4 gate hides the daily.
-8. Touch hints say "H" or "click".
-9. Porches and fences snag; the Deacon's forecourt has an unrailed drop.
+1. Deacon: hittable from the nave floor; a level-8 bot wins 3 of 5.
+2. Wyrms surface 2 m clear of walls after 1 s of dust; 50 of 50.
+3. Happenings: never a third attacker, nearby camps included.
+4. Rosa's hand-in and Wen's offer need no reload.
+5. Interact prompt clear of reload, both ways up.
+6. Sell steppers and mid-slide taps work.
+7. Talk close-ups show all 17 speakers; bodies apart.
+8. Board opens on its daily; the level-4 gate points there.
+9. First hunt marks a living pack; one counter.
+10. First-person barrels meet the aim mark.
+11. Touch hints never name keys.
+12. Mission forecourt railed; level signs before harder country.
+13. Perdition's console stays clean; unbaked worlds say so.
 
-## Five borrows, in order
+## Borrow
 
-1. **A lens out of the scenery.** The camera pulls in past walls and
-   back out in 0.3 s; thin props ghost; a fight keeps foe and drifter
-   in the middle 70 %. Walls slide the drifter and the mare. Each fork
-   shows its next landmark.
-2. **Fights you can read.** At most two attackers outdoors, one in the
-   first hunts. Every blow over a quarter of health has a 1.2 s tell.
-   Each named elite asks one answer, then opens for 2 s.
-3. **The station bell.** A shift every 6 minutes; givers and townsfolk
-   work three posts each. Ten named drifters ride, fight, join
-   happenings and talk about the session. Four gestures per giver.
-4. **A quiet phone HUD, a full desktop one.** Seven fixed fight
-   buttons, the rest in a wheel; the screen's middle clear; one chip,
-   one 2.5 s toast. Desktop: hotbar, bars, effects, tabbed Talk,
-   15 px type.
-5. **Weight on boots and hooves.** Under 5 cm of foot slide on stops
-   and turns; landings take weight for 0.2 s. The mare gathers her
-   jumps, turns in hoof steps and blends gaits over 0.3 s.
+1. **Nothing catches.** The lens pulls in before any solid; thin things
+   fade; fights are framed from the side. Drifter and mare slide along
+   walls and fences. Done: full turns at 20 spots, no frame inside a
+   solid; 18 straight runs, no snag over 0.5 s.
+2. **No bare side.** Frame the high rim, Perdition road and Mother Lode
+   approaches first. Then eight far landforms, a dressed plain, four
+   mesa-top grounds, no plain blocks. Done: 12 spots, a landmark in
+   four of six compass stills.
+3. **Weight.** Four gaits for the mare, overlapping silver plates on the
+   Queen in play, planted boots, knockback, four falls. Done: gaits read
+   unlabelled; planted boots never slide a hand's width.
+4. **A quiet screen.** Four thumb buttons at rest, seven in a fight, one
+   quest line, one toast. Desktop gets an effects row and Talk window;
+   the Rider panel shows the real drifter. Done: counts hold in every
+   stance; the middle stays clear.
+5. **The train is the clock.** A minimap dial counts to the next pass;
+   signals open the handcar; a silver run every ten minutes.
+   Townsfolk work by hand, two riders join fights, talk is acted. Done:
+   dial within 2 s over five laps; eight people seen working.
 
 ## Not this round
 
-The far plain, effects, loading, the Queen's close-up, a late-game
-shop.
+Late money, loading screen, tunnel legs, storm and river, finishers.
 
-## Done means
+## Projected
 
-Each item checked in a real browser, phone portrait and desktop, from a
-fresh save, with a shot in `docs/media/`; then a fresh run to the ending
-card. Write `docs/ROUND-2.md`: each item done, partial or skipped, with
-its commit and shot.
+Graphics 7.17, world 7.42, MMO 7.08, animation 7.00, UI 7.10, polish
+7.00, overall 7.13.
