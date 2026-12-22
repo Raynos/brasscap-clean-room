@@ -22,11 +22,17 @@ merges first, alone.
 
 - three.js 0.188 (World).
 - Fair fights, honest skill cards, hit reactions, parry, perfect dodge
-  (Beasts, first part). 833 tests pass.
+  (Beasts, first part).
+- Walking that slides, rounds and vaults, proved by 80 runs; Talk beats Mount
+  (Solid, first part).
+- Hand-keyed gun draw, barrels on the mark, reload round by round (Beasts).
+- 862 tests pass; one is marked as an expected failure.
 
 ## Waiting
 
-- **Story must not merge before its opening works.** Its new quest 1 starts on
-  the train roof; without the roof run the game cannot be finished.
+- **Story waits for a full fresh start.** The roof run was played by the lead
+  and works; roof to quest 2 with real controls is not proved yet. Faults sent
+  back: message over quest text, hint over health, canyon too dark, one face
+  too dark. `v3/story` conflicts with Solid in `player.ts` (imports only).
 - `tmp/wt/integrate` (branch `v3/integrate`, port 5300) is where merges are
   tested before they reach `main`.
