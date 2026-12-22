@@ -15,6 +15,7 @@ import type { DialogLine, ObjectiveDef, QuestDef } from '../defs';
 import { questXp } from '../rules/leveling';
 import { getEnemy } from './enemies';
 import { FIRST_REVOLVER } from './weapons';
+import { scriptLine } from '../../story/script';
 
 /** Quest items the content needs that items.ts does not have yet (none right now). */
 export const MISSING_ITEMS: readonly { id: string; name: string; desc: string }[] = [];
@@ -23,6 +24,10 @@ export const MISSING_ITEMS: readonly { id: string; name: string; desc: string }[
 
 type Line = [who: string, text: string];
 const d = (...lines: Line[]): DialogLine[] => lines.map(([who, text]) => ({ who, text }));
+/** Lines of the spoken script (src/story/script.ts), by number: the voice maker reads the same ones. */
+const say = (...ids: string[]): DialogLine[] => ids.map((id) => ({ who: scriptLine(id).who, text: scriptLine(id).text, id }));
+/** A story scene as an objective: the director plays it, and its outcome is what completes this. */
+const scene = (id: string, text: string, where?: string): ObjectiveDef => event('script', `scene:${id}`, text, where ? { where } : {});
 
 type Where = { region?: string; where?: string };
 const kill = (enemy: string | string[], count: number, text: string, o: Where = {}): ObjectiveDef => ({ type: 'kill', enemy, count, text, ...o });
@@ -46,6 +51,8 @@ const items = (...list: [string, number][]) => list.map(([id, count]) => ({ id, 
 const SIDE = 0.15;
 const BOUNTY = 0.1;
 const ACTIVITY = 0.05;
+/** The hunts after the Queen: the climb from her level to the cap. */
+const HUNT = 0.29;
 const xp = (level: number, f: number) => questXp(level, f);
 
 /**
@@ -57,18 +64,19 @@ const xp = (level: number, f: number) => questXp(level, f);
  * mq06, mq10) or the four up to the Queen (mq12) pays more than a bar.
  */
 const STORY: Readonly<Record<string, number>> = {
-  mq01: 0.65,
-  mq02: 1.45,
+  mq01: 1,
+  mq02: 1.67,
   mq03: 0.5,
-  mq04: 0.25,
+  mq04: 0.3,
   mq05: 0.25,
-  mq06: 1.05,
-  mq07: 0.2,
-  mq08: 0.2,
+  mq06: 1.5,
+  mq07: 0.25,
+  mq08: 0.46,
   mq09: 0.1,
-  mq10: 1.35,
-  mq11: 0.55,
-  mq12: 1.6,
+  mq10: 1.27,
+  mq11: 0.38,
+  mq12: 0.34,
+  mq13: 1.2,
 };
 const story = (id: string, level: number) => questXp(level, STORY[id]!);
 
@@ -113,22 +121,20 @@ const MAIN_QUESTS: QuestDef[] = [
     requires: [],
     giver: 'auto',
     turnIn: 'larkin',
-    summary: 'The stage dropped you at the North Trailhead with five dollars and a knife. Brasscap has a sheriff, and the sheriff is hiring.',
-    offer: d(['player', 'End of the line. Town ought to be just down the road.']),
-    progress: d(
-      ['larkin', "You came in on the stage. Driver says you didn't flinch when the coyotes ran at the team. That's more than he did."],
-      ['larkin', "Ada Larkin. Sheriff, jailer, and lately the whole of the law on this mesa."],
-      ['player', 'I heard you were paying.'],
-      ['larkin', "A dollar a day. First day starts now: coyotes on the stage road, bold as tax men. Thin them out."],
-    ),
-    complete: d(
-      ['larkin', "Road's quiet. Stage driver will be sober by Thursday, maybe."],
-      ['larkin', "You'll want a gun for what comes next. Gideon Fitch, across the street. Tell him I sent you; he'll grumble and do it anyway."],
-    ),
+    summary: 'Sam is on the mine train, in chains, and you are on its roof. Get to the engine.',
+    offer: d(['player', 'Eight cars. Sam is on the first one.']),
+    progress: [
+      ...say('1.10', '1.11', '1.12', '1.13', '1.14', '1.15'),
+      ...say('1.20', '1.21', '1.22', '1.23', '1.24', '1.25'),
+    ],
+    complete: say('1.40', '1.41', '1.42', '1.43', '1.44', '1.45', '1.46'),
     objectives: [
-      reach('brasscap', 'Follow the stage road into Brasscap', 45),
-      talk('larkin', "Find Sheriff Larkin at her office"),
-      kill(COYOTES, 6, 'Clear the coyotes off the stage road', { region: 'stage_road', where: 'north_trailhead' }),
+      event('script', 'opening:hand', 'Get along the roofs to the engine'),
+      talk('sato', 'Sit with the one who pulled you out'),
+      event('ride:ended', 'long_drop', 'Ride the lift up, while it is paid for', { where: 'brasscap_halt' }),
+      talk('amos', 'Take the coffee'),
+      reach('saloon', 'Go up Main Street to the sheriff', 16),
+      talk('larkin', 'Tell the sheriff what Sato counted'),
     ],
     rewards: { xp: story('mq01', 1), money: 10, items: items(['tonic_small', 3]) },
     onComplete: ['flag:deputized'],
@@ -141,30 +147,22 @@ const MAIN_QUESTS: QuestDef[] = [
     requires: ['mq01'],
     giver: 'fitch',
     turnIn: 'larkin',
-    summary: 'Fitch loaned you a pair of old Navies. Learn them on the Pruitt fence, then use them on the rustlers working Telegraph Hill.',
-    offer: d(
-      ['fitch', 'Larkin sent you. Of course she did. She sends me all the strays with good teeth.'],
-      ['fitch', 'Navy pair. Cap-and-ball, converted. They pull left. Everything out here pulls left.'],
-      ['fitch', "Go shoot Hester Pruitt's bottles until they stop pulling. Then go shoot the men stealing her cattle."],
-    ),
-    progress: d(
-      ['fitch', "Bottles first. A man who misses glass will miss a rustler, and the rustler won't."],
-      ['pruitt', 'Fitch sent you. Fine. Bottles are on the fence, the fence is mine. Hit one and not the other.'],
-      ['pruitt', 'When you can, go up the hill. They took nine head and my husband\'s saddle.'],
-      ['larkin', "Pruitt's place is west, Telegraph Hill past it. Come back when it's quiet."],
-    ),
-    complete: d(
-      ['larkin', 'Pruitt sent word by her boy. Said you shot well and swore worse. Both are useful.'],
-      ['larkin', "Week's pay in advance. Don't spend it on Mags's whiskey; it'll strip the bluing off those Navies."],
-    ),
+    summary: 'Fitch loaned you a pair of old Navies. Learn them on Hester Pruitt\'s fence, against Amos, for a dollar. Then use them.',
+    offer: say('2.01', '2.02', '2.03'),
+    progress: say('2.04', '2.10', '2.11', '2.12', '2.13', '2.14'),
+    complete: say('2.40', '2.41'),
     objectives: [
-      reach('pruitt_homestead', 'Ride out to the Pruitt homestead', 20),
+      kill(COYOTES, 3, 'Try the Navies on the coyotes north of town', { region: 'stage_road', where: 'north_trailhead' }),
+      reach('pruitt_homestead', 'Walk out to the Pruitt place', 20),
       talk('pruitt', 'Ask Hester Pruitt for the use of her fence'),
-      event('activity:finished', 'act_bottles', "Shoot the bottles off Pruitt's fence", { where: 'pruitt_homestead' }),
-      kill(RUSTLERS, 6, 'Run the rustlers off Telegraph Hill', { region: 'telegraph_hill', where: 'telegraph_hill' }),
+      event('activity:finished', 'act_bottles', 'Outshoot Amos: the bottles on the fence', { where: 'pruitt_homestead' }),
+      kill(RUSTLERS, 6, 'Rustlers! Keep them off the Pruitt place', { region: 'telegraph_hill', where: 'pruitt_homestead' }),
+      scene('rim', 'Walk home by the rim with Amos', 'cliff_lift_top'),
     ],
     rewards: { xp: story('mq02', 2), money: 15, items: items(['tonic_small', 2]) },
-    onAccept: [`give:${FIRST_REVOLVER}`],
+    onAccept: [`give:${FIRST_REVOLVER}`, 'npc:amos:amos_fence'],
+    onStep: { 5: ['npc:amos:amos_rim'] },
+    onComplete: ['npc:amos:amos_office'],
   },
   {
     id: 'mq03',
@@ -175,28 +173,19 @@ const MAIN_QUESTS: QuestDef[] = [
     giver: 'larkin',
     turnIn: 'kessler',
     summary: 'The Tin Hand have Walt Kessler penned in his own ranch house. Cross the Longrope past the Needles and break the siege.',
-    offer: d(
-      ['larkin', "Rider came in off the east road with an arrow in his hat. Tin Hand don't use arrows. They want us to think it's somebody else."],
-      ['larkin', "Walt Kessler's holed up at the Lazy K with his girl and a scattergun. Crowe wants his deed."],
-      ['larkin', "Take the Longrope past the Needles. Don't look down. Kessler pays in horseflesh, and you could use the legs."],
-    ),
-    progress: d(
-      ['larkin', 'Past the Needles, across the Longrope. The ranch is the only roof out there with smoke still coming out the right hole.'],
-      ['kessler', "Still standing, by God. Clear the yard and find that paper. Their foreman took it off my table with a gun at June's head."],
-    ),
-    complete: d(
-      ['kessler', 'Forty years on this range and I never asked a stranger for nothing. Not asking now, either. Paying.'],
-      ['kessler', 'The bay in the corral. Steady as a church and twice as stubborn. She is yours.'],
-      ['player', 'I can work for her.'],
-      ['kessler', 'You did. Now get off my porch before June sees I got sentimental.'],
-    ),
+    offer: say('3.01', '3.02', '3.03', '3.04'),
+    progress: say('3.05', '3.10'),
+    complete: say('3.20', '3.21', '3.22', '3.23'),
     objectives: [
       reach('longrope_north', 'Head east past the Needles to the Longrope', 18),
       reach('lazy_k', 'Cross the Longrope to the Lazy K', 30),
       kill(TIN_46, 8, 'Break the Tin Hand siege on the ranch house', { region: 'lazy_k', where: 'lazy_k' }),
-      collect('lazy_k_deed', 1, "Take Kessler's deed back from the foreman's saddlebag", 'lazy_k'),
+      event('script', 'foreman:caught', 'Take the bay and run the foreman down', { where: 'lazy_k' }),
+      collect('lazy_k_deed', 1, "Take Kessler's deed out of the foreman's saddlebag", 'lazy_k'),
     ],
     rewards: { xp: story('mq03', 4), money: 30, choice: ['sabre_cavalry', 'lever_brass'] },
+    // the bay is thrown to you for the chase; the hand-in only makes her yours
+    onStep: { 3: ['flag:has_horse', 'horse:granted'] },
     onComplete: ['flag:has_horse', 'horse:granted'],
   },
   {
@@ -207,28 +196,19 @@ const MAIN_QUESTS: QuestDef[] = [
     requires: ['mq03'],
     giver: 'larkin',
     turnIn: 'larkin',
-    summary: "Dandy Jim Pettibone shot a deputy and drinks free at the Brass Bell. He will not come quietly, so meet him on Main Street at sundown and draw first.",
-    offer: d(
-      ['larkin', 'Dandy Jim Pettibone. Shot my deputy in the back over a hand of faro, then sat down and finished the hand.'],
-      ['larkin', "He drinks at Mags's on Crowe's tab. He'll take a challenge in the street; his kind can't stand an audience they don't get to shoot."],
-      ['larkin', "Here's his poster. The county pays on top of me. Hands loose, eyes on his shoulders, not his gun."],
-    ),
-    progress: d(
-      ['larkin', "Mags'll know when he's drunk enough to be brave and sober enough to stand. Ask her."],
-      ['mags', "Jim? He's at the corner table admiring himself in the brass. Wait for the sun to hit the street. He likes it in his opponent's eyes."],
-      ['player', 'Then I stand facing west.'],
-      ['mags', "Then you're smarter than the last four. I'll keep the glass out of the window."],
-    ),
-    complete: d(
-      ['larkin', "Whole street saw it. Half of them will tell it wrong by Sunday and you'll be ten feet tall."],
-      ['larkin', 'Jim had friends with tin on their chests. They know your face now. Good. Let them come up the street one at a time.'],
-    ),
+    summary: "Dandy Jim Pettibone deals faro on Mags's porch and never loses. Amos wants to watch his hands. Sit in, and lose politely.",
+    offer: say('4.01', '4.02', '4.03'),
+    progress: say('4.04', '4.05'),
+    complete: say('4.20', '4.21', '4.22', '4.23', '4.24', '4.25'),
     objectives: [
-      talk('mags', 'Ask Big Mags when Dandy Jim will be ready to stand'),
-      event('duel:finished', 'act_duel_dandy_jim', 'Face Dandy Jim on Main Street at sundown and draw first', { where: 'saloon' }),
+      talk('mags', 'Ask Big Mags where Dandy Jim is dealing'),
+      scene('dollar', 'Sit in at the porch table', 'saloon'),
+      event('duel:finished', 'act_duel_dandy_jim', 'Dandy Jim', { where: 'saloon' }),
     ],
     rewards: { xp: story('mq04', 5), money: 40, choice: ['rev_peacemaker', 'coach_sawn_off'] },
-    onAccept: ['accept:bounty_dandy_jim', 'duel:open:act_duel_dandy_jim'],
+    onAccept: ['npc:amos:amos_porch'],
+    // the poster goes up after the shot, not when the job is taken
+    onStep: { 2: ['npc:amos:gone', 'accept:bounty_dandy_jim', 'duel:open:act_duel_dandy_jim'] },
   },
   {
     id: 'mq05',
@@ -238,24 +218,10 @@ const MAIN_QUESTS: QuestDef[] = [
     requires: ['mq04'],
     giver: 'larkin',
     turnIn: 'larkin',
-    summary: 'The mission bell on Mission Butte rings for the Deacon now, and every toll sends a soul to the Tin Hand. Climb from Boot Hill to the bell tower and stop it.',
-    offer: d(
-      ['larkin', "Jim had a letter on him. Paid out of the mission. Signed with a cross and a dollar sign, if you can credit that."],
-      ['larkin', "Silas Mourn. Called himself the Deacon. Sells drifters and debtors to the Tin Hand mines and rings the bell to count them."],
-      ['larkin', 'Brother Ignacio on Boot Hill knows the way up. Bring me whatever the Deacon kept his accounts in.'],
-    ),
-    progress: d(
-      ['larkin', 'Boot Hill, west across the mesa. Ignacio will be among the crosses. He usually is.'],
-      ['ignacio', 'You have come about the bell. Everyone who comes up this hill alive has come about the bell.'],
-      ['ignacio', 'The gate key is under the altar stone in the little chapel. I hid it from him. God forgive me, I hid it from everyone.'],
-      ['player', 'And past the gate?'],
-      ['ignacio', 'His flock. They were my flock first. Be quick with them, my son. It is the only mercy left.'],
-    ),
-    complete: d(
-      ['larkin', 'Bell stopped at noon. Folks in town took their hats off and did not know why.'],
-      ['larkin', "Shipments, names, prices... Crowe. And the halt. Everything goes down the Long Drop to Brasscap Halt."],
-      ['larkin', "Emmett Wicks has been sitting on the key to the lift house since the Tin Hand took the canyon. Go see him."],
-    ),
+    summary: 'The mission bell rings once for every soul the Deacon sells. He keeps a book. Bring Ada the book.',
+    offer: say('5.01', '5.02', '5.03', '5.04'),
+    progress: say('5.05', '5.10', '5.11', '5.12', '5.13'),
+    complete: say('5.30', '5.31', '5.32', '5.33', '5.34'),
     objectives: [
       talk('ignacio', 'Find Brother Ignacio on Boot Hill'),
       collect('mission_key', 1, 'Lift the gate key from under the altar stone in the Boot Hill chapel', 'boot_hill'),
@@ -264,8 +230,9 @@ const MAIN_QUESTS: QuestDef[] = [
       kill(FLOCK, 8, "Fight through the Deacon's flock to the bell tower", { region: 'mission', where: 'mission' }),
       kill('boss_deacon', 1, 'Silence the Deacon in the bell tower', { where: 'mission' }),
       collect('deacons_ledger', 1, "Take the Deacon's ledger", 'mission'),
+      scene('ledger', 'Read the page', 'mission'),
     ],
-    rewards: { xp: story('mq05', 6), money: 60, items: items(['dynamite_stick', 6]), choice: ['maul_spike', 'dyn_blasting'] },
+    rewards: { xp: story('mq05', 6), money: 130, items: items(['dynamite_stick', 6]), choice: ['maul_spike', 'dyn_blasting'] },
     onAccept: ['accept:bounty_deacon'],
     onComplete: ['mission:bell_silenced'],
   },
@@ -277,15 +244,15 @@ const MAIN_QUESTS: QuestDef[] = [
     requires: ['mq05'],
     giver: 'wicks',
     turnIn: 'jubal',
-    summary: "Take the cliff lift down into the canyon. At the bottom, find Old Jubal in Perdition: he knows why the wyrms are rising.",
+    summary: 'Everything Crowe buys goes down the Long Drop. Get below the rim, and find Old Jubal in Perdition, who knows what the wyrms are running from.',
     offer: d(
-      ['wicks', 'The lift key? I, well. Yes. I have it. I had it. I have had it the whole time, and nobody asked, and the Tin Hand never thought to.'],
-      ['wicks', "The canyon wire still ticks now and again. Old Jubal, from Perdition. Same message for a month: WYRMS RISING STOP SEND POWDER STOP."],
-      ['wicks', 'Here. Do not let the winding man charge you. He works for Crowe, but he is afraid of heights, so he will not follow you down.'],
+      ['wicks', 'The lift key? I, well. Yes. They changed the locks the morning after somebody came up. One key came here, in case of fire. Nobody asked.'],
+      ['wicks', "The wire spoke at six. Crowe's own hand, to every camp: COUNT IS SHORT STOP KEEP THEM BELOW. He pays by the word, so he meant it."],
+      ['wicks', 'And Old Jubal in Perdition, same as every day for a month: WYRMS RISING STOP SEND POWDER STOP. Here. Mind the winding man.'],
     ),
     progress: d(
       ['wicks', "Down the Long Drop, then up to the bench. Perdition is the town with no one in it. Jubal is the no one."],
-      ['sato', "Kenji Sato. Section boss. I have no section and no crew, but I still have the title."],
+      ['sato', 'You again. Dry, this time. The winding man gave me my four dollars back. He was crying. I kept two.'],
       ['sato', 'Perdition is up the bench trail, north side of the river. Walk on the ties, not between. The wyrms listen to the gravel.'],
       ['jubal', "Feel that? No, course you don't, you got boots on. They're circling the town. Get me three, and get me spoor where they come up."],
       ['jubal', 'Spoor is glass. Sand melted where a wyrm broke ground. Fresh is warm. Warm is bad news, but it reads good.'],
@@ -293,7 +260,7 @@ const MAIN_QUESTS: QuestDef[] = [
     complete: d(
       ['jubal', 'Warm. Warm as a biscuit. Twenty years I been saying it and nobody listens to a man with no teeth.'],
       ['jubal', "They ain't rising. They're running. Something down below is waking up, and every wyrm in this canyon is getting out of its road."],
-      ['jubal', "And Crowe's digging toward it with a train and four hundred men. You want to stop him, go see Rosa Vega on the river. You'll need a rope."],
+      ['jubal', "And Crowe's digging toward it with a train and every soul he could buy. You want to stop him, go see Rosa Vega on the river. You'll need a rope."],
     ),
     objectives: [
       reach('cliff_lift_top', 'Take the lift key to the Long Drop winding house', 15),
@@ -305,7 +272,7 @@ const MAIN_QUESTS: QuestDef[] = [
       kill(DUST_WYRMS, 3, 'Hunt the dust wyrms circling Perdition', { where: 'gallows' }),
       collect('wyrm_spoor', 1, 'Pick up fresh wyrm spoor where one broke ground', 'perdition'),
     ],
-    rewards: { xp: story('mq06', 8), money: 70, choice: ['buffalo_big_fifty', 'pick_hard_rock'] },
+    rewards: { xp: story('mq06', 8), money: 250, choice: ['buffalo_big_fifty', 'pick_hard_rock'] },
     onAccept: ['give:lift_key', 'flag:lift_long_drop'],
     onComplete: ['take:lift_key'],
   },
@@ -321,7 +288,9 @@ const MAIN_QUESTS: QuestDef[] = [
     offer: d(
       ['rosa', "Jubal sent you. He sends me everyone who cannot get onto a moving train. Which is everyone."],
       ['rosa', "This is my father's reata. Sixty feet of rawhide. You will not lose it, or I will rope you and drag you to Sonora."],
-      ['rosa', 'Posts first. Then the bluff. Then a man on a horse. The man is the easiest part. Men do not watch the rope.'],
+      ['rosa', 'You read the preacher\'s book. Was there a Vega in it?'],
+      ['player', 'Mateo. Thirty-five dollars.'],
+      ['rosa', 'My cousin. He owed it for a mule. So. Posts first, then the bluff, then a man on a horse.'],
     ),
     progress: d(
       ['rosa', 'Throw where it will be, not where it is. The post will not move. It is still good practice for patience.'],
@@ -349,7 +318,7 @@ const MAIN_QUESTS: QuestDef[] = [
     requires: ['mq07'],
     giver: 'sato',
     turnIn: 'sato',
-    summary: 'The Tin Hand run the train as a rolling fort. Gallop alongside, leap aboard, fight car to car and take the locomotive from Boiler Bess.',
+    summary: 'The same roofs, the same gap, the same tunnel. This time you have a gun, a horse and a rope. Take the engine from Boiler Bess, and Sam out of the cab.',
     offer: d(
       ['sato', 'Every ninety seconds she comes out of the east tunnel. Every ninety seconds I count the cars and think about my rails.'],
       ['sato', "Boiler Bess Maddox drives. She stokes with a maul and she will hit you with it. Get the throttle key off her and the engine is ours."],
@@ -361,16 +330,18 @@ const MAIN_QUESTS: QuestDef[] = [
       ['sato', 'Open the throttle and do not stop for the camps. They will shoot. Trains are bigger than bullets.'],
     ),
     complete: d(
-      ['sato', 'Listen to her. No Tin Hand on the whistle. That is a free whistle.'],
-      ['sato', 'I will keep the reverser pin safe in the halt. The train is yours whenever you need her. She will not stop, but she will listen.'],
+      ['sato', 'I heard it. Long, short, short, long. So that was you, and not the valve.'],
+      ['player', 'The cuff was open. There was nobody in it.'],
+      ['sato', 'Then somebody moved your friend, and somebody knows where. I will keep her rolling. A train standing still is a building. They can take a building.'],
     ),
     objectives: [
       reach('widow', "Wait for the train at the Widow's Needle", 25),
       event('train:boarded', undefined, 'Gallop alongside the train and leap aboard', { where: 'widow' }),
-      kill(GUARDS, 6, 'Fight car to car toward the locomotive'),
+      event('script', 'train:engine', 'Fight car to car to the engine'),
       kill('boss_bess', 1, 'Take the locomotive from Boiler Bess'),
       collect('throttle_key', 1, "Take the throttle key from Bess's belt"),
       event('train:captured', undefined, 'Open the throttle and run the gauntlet past the Tin camps'),
+      scene('cord', 'Pull the whistle cord'),
     ],
     rewards: { xp: story('mq08', 11), money: 120, choice: ['lever_tin_repeater', 'coat_tin_cuirass'] },
     onAccept: ['accept:bounty_bess'],
@@ -386,9 +357,9 @@ const MAIN_QUESTS: QuestDef[] = [
     turnIn: 'rosa',
     summary: "Ma Hobb holds Crowe's mine engineer in the cliff dwellings of the west wall. Go down from the rim, ladder by ladder, and bring Wen Li out.",
     offer: d(
-      ['rosa', "The train's coal tender had a girl's lunch pail in it. Chinese writing, and a mine company number."],
+      ['rosa', "There was a lunch pail in the coal tender. A name in Chinese, and a mine company number."],
       ['rosa', "Crowe's engineer. Wen Li. Ma Hobb keeps her in the Hanging Houses, in the west wall, where the old people built when the river was higher."],
-      ['rosa', 'My cousin hauled powder for Ma one summer. He drew this. Do not trust the third ladder.'],
+      ['rosa', 'Mateo hauled powder for Ma one summer, before the mule. He drew this. Do not trust the third ladder.'],
     ),
     progress: d(
       ['rosa', 'In from the rim and down. Lookouts on every ledge. They see the river, not the sky above them.'],
@@ -397,7 +368,9 @@ const MAIN_QUESTS: QuestDef[] = [
     ),
     complete: d(
       ['rosa', 'Wen Li walked past me with a rifle on her shoulder and said thank you in three languages. She is going home to the mines.'],
-      ['rosa', "She dropped this. Ma Hobb's powder kegs, stamped Consolidated. The Tin Hand are getting everything from below, now."],
+      ['rosa', 'She said to ask you something. "They moved the stoker below, the day somebody tried for the cab. Was that you?"'],
+      ['player', 'Yes.'],
+      ['rosa', 'She thought so. She said: then he was alive to be moved. Go and see Larkin.'],
     ),
     objectives: [
       reach('houses_rim', 'Find the way in at the rim above the Hanging Houses', 18),
@@ -427,22 +400,26 @@ const MAIN_QUESTS: QuestDef[] = [
     progress: d(
       ['larkin', 'The No. 1 Shaft, by the livery. Candlewick is the lamps at the bottom.'],
       ['agnes', "So you're the drifter. You're bigger in Wen's story. Everyone is."],
+      ['player', 'Somebody knocked. In the shaft. Long, short, short, long.'],
+      ['agnes', "That's the deep crew, asking who's alive. Since spring they knock it that way. Somebody taught them. You knock back, whoever you are. Everybody counts. That's how."],
       ['agnes', "She's at the far lamp, squinting. Ma Hobb took her eyes. Tell me you've got them."],
     ),
     complete: d(
       ['wen', 'Hold still. I can see you. Oh. You look more tired than you sounded.'],
-      ['wen', "Crowe made me read the rock for him. Every shaft I surveyed bends toward the same point under the south mesa. Veins do not do that."],
-      ['wen', 'First things first. The pumps have stopped. If the lower galleries flood, there is no way down at all.'],
+      ['player', "We tossed a coin for it, Sam and me. It came down tails. I said heads."],
+      ['wen', 'I am an engineer. I do not have a word for that. I have work. Do you want the work?'],
+      ['wen', 'Every shaft I surveyed bends to one point under the south mesa, and he has them all digging there. Your friend too. And the pumps have stopped. If the lower galleries flood, there is no way down at all.'],
     ),
     objectives: [
       reach('consolidated_head', 'Go to the Consolidated No. 1 Shaft at the edge of town', 15),
       event('ride:ended', 'consolidated_cage', 'Ride the cage down into the dark', { where: 'consolidated_head' }),
+      scene('knock', 'Something is knocking on the rail. Knock back', 'consolidated_head'),
       kill(DRIFT, 8, 'Fight through the drift into the Hollow', { region: 'hollow', where: 'hollow' }),
       reach('candlewick', 'Find the lamps of Candlewick', 20),
       talk('agnes', 'Report to Agnes Thorne, shift boss'),
       collect('engineers_spectacles', 1, "Give Wen Li back her spectacles (Ma Hobb had them)"),
     ],
-    rewards: { xp: story('mq10', 13), money: 120, choice: ['coat_oilskin', 'boots_hobnail'] },
+    rewards: { xp: story('mq10', 13), money: 200, choice: ['coat_oilskin', 'boots_hobnail'] },
     onAccept: ['give:lift_token', 'flag:lift_consolidated'],
     onComplete: ['take:lift_token', 'flag:hollow_open'],
   },
@@ -467,8 +444,9 @@ const MAIN_QUESTS: QuestDef[] = [
     ),
     complete: d(
       ['agnes', "Hear that? Every pump on the Consolidated, thumping like a drum. First time since spring."],
-      ['agnes', "I sent Pim down to look at what came out of the galleries. He came back white as his canary. Says there's silver on the walls that grew there."],
-      ['agnes', "Company store's yours at cost. Don't tell the company. The company is me."],
+      ['player', 'Eleven tags. They were on a ledge, laid out in a row.'],
+      ['agnes', "The section crew. Crowe stopped these pumps with them still under. He was told. He said water was cheaper than wages. Take them to Kenji Sato. He punched those numbers himself."],
+      ['agnes', "Pim's been down behind the water. Came back white as his canary. Says the rock there has scales."],
     ),
     objectives: [
       event('ride:ended', 'ore_cart', 'Ride the ore railway to the Pump House', { where: 'candlewick' }),
@@ -477,6 +455,7 @@ const MAIN_QUESTS: QuestDef[] = [
       collect('pump_valve', 1, 'Fish the valve wheel out of the Sump', 'sump'),
       interact('main_pump', 'Fit the wheel and restart the main pump', 'pump_house'),
       kill(GALLERY, 8, 'Clear the galleries as the water drops', { region: 'hollow', where: 'sump' }),
+      interact('section_crew_tags', 'See what the water left on the ledge', 'sump'),
     ],
     rewards: { xp: story('mq11', 15), money: 180, choice: ['lever_express', 'maul_trestle'] },
     onComplete: ['flag:pumps_running', 'pumps:running'],
@@ -488,24 +467,32 @@ const MAIN_QUESTS: QuestDef[] = [
     level: 16,
     requires: ['mq11'],
     giver: 'wen',
-    turnIn: 'wen',
-    summary: "Drive your train through the south tunnel to Underhalt, fight shaft by shaft down to the silver cavern, and end Tinplate Crowe.",
+    turnIn: 'sam',
+    summary: "Give Sato his eleven tags. Then drive the train to Underhalt, go down shaft by shaft to the silver cavern, end Tinplate Crowe, and bring everybody up.",
     offer: d(
       ['wen', 'With the pumps on, the deep line is dry. It runs from the south tunnel to Underhalt, and from Underhalt down to where Crowe is digging.'],
       ['wen', "He is not mining. He is excavating. The vein is shaped like a body, coiled. It is warm. Rock is not warm."],
       ['wen', 'Take the train. Sato says she is yours. Stop him before he finishes the cut.'],
     ),
     progress: d(
+      ['sato', 'Four. Nine. Twelve. Thirteen. Yes. All eleven. I know every number.'],
+      ['sato', 'I told them the work was safe. I will drive you to Underhalt. I would like to be asked to do something difficult.'],
       ['wen', 'Underhalt, then the Deep Workings, then the cavern. His own men guard it, the tinplate ones. They will not break.'],
       ['player', 'And Crowe?'],
       ['wen', 'Steam armour. Boilers on his back. Hit the pipes, not the man; the man is mostly pipes now.'],
+      ['sam', "You're late."],
+      ['player', 'The coin. It came down tails. I said heads.'],
+      ['sam', 'I know. I was looking right at it.'],
+      ['player', 'Then why did you go?'],
+      ['sam', "You'd have been dead in a week, down here. You never could keep time. Forty-nine of us. Help me with the gate."],
     ),
     complete: d(
-      ['wen', 'You felt it too. When he fell. The whole mesa breathed in.'],
-      ['wen', "This survey... he knew. He was not digging for silver. He was digging her out. The Silver Queen."],
-      ['wen', 'She is awake. She is in the loop tunnels, following the rails. She is following the train.'],
+      ['sam', "That's forty-nine. I counted them on, and I counted them again."],
+      ['sato', 'Nobody move your feet.'],
+      ['sam', "The whole rock's breathing. She's awake, and she's between us and the road out."],
     ),
     objectives: [
+      talk('sato', 'Put the eleven tags in Sato\'s hand'),
       event('train:boarded', undefined, 'Board your train at Brasscap Halt', { where: 'brasscap_halt' }),
       reach('underhalt', 'Drive her through the south tunnel to Underhalt', 25),
       kill(CROWES_OWN, 8, "Take the Underhalt platforms from Crowe's Own", { region: 'underhalt', where: 'underhalt' }),
@@ -514,45 +501,50 @@ const MAIN_QUESTS: QuestDef[] = [
       reach('mother_lode', 'Reach the cavern walled in raw silver', 25),
       kill('boss_crowe', 1, 'End Tinplate Crowe', { where: 'mother_lode' }),
       collect('crowe_survey', 1, "Take Crowe's survey from the wreck of his armour", 'mother_lode'),
+      talk('sam', 'Sam is at the winch'),
+      reach('underhalt', 'She is awake. Get everyone up to the platform', 25),
     ],
-    rewards: { xp: story('mq12', 16), money: 300, choice: ['rev_engraved', 'coach_howdah'] },
+    rewards: { xp: story('mq12', 16), money: 480, items: items(['pick_silvertooth', 1]), choice: ['rev_engraved', 'coach_howdah'] },
     onAccept: ['accept:bounty_crowe'],
+    onStep: { 9: ['npc:sam:sam_winch'], 10: ['npc:sam:sam_platform', 'npc:sato:sato_platform'] },
     onComplete: ['queen:wakes', 'happening:hap_wyrm_sign'],
   },
   {
     id: 'mq13',
     name: 'The Silver Queen',
     kind: 'main',
-    level: 20,
+    level: 17,
     requires: ['mq12'],
-    giver: 'sato',
+    giver: 'auto',
     turnIn: 'larkin',
-    summary: 'The Queen hunts the shake of the rails. Throw the deep-line points, take the train round the loop with her on your heels, and finish her on the high trestle.',
+    summary: 'Every seat on the train is full, and the Silver Queen is under the whole of the loop. Take them out over the high trestle, where there is no ground for her to hide in.',
     offer: d(
-      ['sato', 'She follows the train. Round and round, tunnel to tunnel, like a clock. So we wind the clock.'],
-      ['sato', "Crowe's switch key opens the points at Underhalt. Throw them and the loop runs over the high trestle. Out in the open. In the light."],
+      ['sato', 'The two rear cars are empty. I walked them myself. She may have those.'],
+      ['sato', "Crowe's switch key opens the points here. Throw them and the loop runs over the high trestle. Out in the open. In the light."],
       ['sato', 'Ride the roofs. Rifle, dynamite, whatever you have. I will drive. I have always wanted to drive.'],
     ),
     progress: d(
-      ['sato', 'Points first, at Underhalt. Then back to the halt and aboard. She will come when she hears us.'],
+      ['sato', 'Points first, then aboard. She will come when she hears us.'],
       ['player', 'And if she catches the train?'],
       ['sato', 'Then you will be the first person to see the Silver Queen up close. Do not let that be the last thing you are.'],
+      ['sam', 'She comes to iron. Hit the brass on the side you want her. Not the side with people on it.'],
     ),
     complete: d(
       ['larkin', "Heard the whistle from Main Street. Then the trestle. Then nothing, for a long time. Then the whistle again."],
-      ['larkin', 'Town turned out. Mags is pouring the good rye for free, and she wants it known that it is a one-time event.'],
       ['larkin', "A dollar a day. I owe you for a few months, by my count. Stay on, drifter. The mesa could stand a little more law."],
     ),
     objectives: [
       collect('switch_key', 1, "Bring Crowe's switch key"),
       interact('deep_line_points', 'Throw the points at Underhalt onto the high loop', 'underhalt'),
-      event('train:boarded', undefined, 'Board the train at Brasscap Halt', { where: 'brasscap_halt' }),
+      event('train:boarded', undefined, 'Get aboard with everybody', { where: 'underhalt' }),
       event('script', 'queen:driven_off', 'Drive her off the cars from the roofs with rifle and dynamite', { count: 2 }),
       kill('boss_silver_queen', 1, 'Finish the Silver Queen on the high trestle'),
+      scene('count', 'Take them home to the Halt', 'brasscap_halt'),
     ],
-    rewards: { xp: xp(20, 1), money: 1000, choice: ['coat_silver_serape', 'sabre_lightning'] },
+    rewards: { xp: story('mq13', 17), money: 1000, choice: ['coat_silver_serape', 'sabre_lightning'] },
     onAccept: ['queen:hunt'],
-    onComplete: ['flag:queen_dead', 'ending:roll'],
+    onStep: { 5: ['npc:larkin:larkin_halt', 'npc:sam:sam_halt', 'npc:sato:brasscap_halt'] },
+    onComplete: ['flag:queen_dead', 'npc:larkin:sheriff_office'],
   },
 ];
 
@@ -560,29 +552,6 @@ const MAIN_QUESTS: QuestDef[] = [
 
 const SIDE_QUESTS: QuestDef[] = [
   // ---- mesa tops
-  {
-    id: 'sq_root_cellar',
-    name: 'Snakes in the Root Cellar',
-    kind: 'side',
-    level: 2,
-    requires: ['mq02'],
-    giver: 'pruitt',
-    turnIn: 'pruitt',
-    summary: "Rattlers have moved into the Pruitt root cellar and the hill behind it. Hester wants them gone before the winter potatoes are.",
-    offer: d(
-      ['pruitt', "Rattlers. In the cellar, in the woodpile, on the hill. They like the warm and they like my potatoes."],
-      ['pruitt', "I would do it myself, but I need both hands for the next forty years. Clear them out."],
-    ),
-    progress: d(['pruitt', 'Hill first, then the cellar. Do not step where you cannot see. That is good advice generally.']),
-    complete: d(
-      ['pruitt', 'Quiet down there. My husband swore by that nail. It did not save him, but he never got bit.'],
-    ),
-    objectives: [
-      kill(RATTLERS, 6, 'Kill the rattlers nesting on the hill', { region: 'telegraph_hill', where: 'pruitt_homestead' }),
-      interact('pruitt_cellar', 'Check the root cellar is clear', 'pruitt_homestead'),
-    ],
-    rewards: { xp: xp(2, SIDE), money: 12, items: items(['charm_horseshoe_nail', 1]) },
-  },
   {
     id: 'sq_dead_air',
     name: 'Dead Air',
@@ -671,7 +640,7 @@ const SIDE_QUESTS: QuestDef[] = [
       ['ignacio', 'I cannot stop them. I can only pray, and they are not listening to prayer. Perhaps they will listen to you.'],
     ),
     progress: d(
-      ['ignacio', 'The vultures follow them, my son. Where the birds circle, the digging is fresh.'],
+      ['ignacio', 'The vultures follow them, friend. Where the birds circle, the digging is fresh.'],
     ),
     complete: d(
       ['ignacio', 'I will put the lockets back. I know which grave each one came from. I know all of them.'],
@@ -717,7 +686,7 @@ const SIDE_QUESTS: QuestDef[] = [
     name: 'The Hollis Place',
     kind: 'side',
     level: 9,
-    requires: ['sq_root_cellar', 'mq06'],
+    requires: ['mq06'],
     giver: 'pruitt',
     turnIn: 'pruitt',
     summary: "Hester's sister's family on the High Rim has not come down for supplies. The Tin Hand have been seen up there.",
@@ -771,7 +740,7 @@ const SIDE_QUESTS: QuestDef[] = [
     name: 'Old Thunder',
     kind: 'side',
     level: 19,
-    requires: ['mq12'],
+    requires: ['mq12', 'mq13'],
     giver: 'jubal',
     turnIn: 'jubal',
     summary: "The oldest wyrm on the mesa has come up on the High Rim. Jubal has been waiting forty years for somebody to kill it.",
@@ -786,37 +755,11 @@ const SIDE_QUESTS: QuestDef[] = [
       ['jubal', "I thought I'd feel better. I feel old. Here, take the money. I was saving it for his funeral, and he don't need one now."],
     ),
     objectives: [kill('boss_old_thunder', 1, 'Kill Old Thunder on the High Rim', { where: 'high_rim' })],
-    rewards: { xp: xp(19, SIDE), money: 300, items: items(['tonic_great', 3]) },
+    rewards: { xp: xp(19, HUNT), money: 300, items: items(['tonic_great', 3]) },
     // he lies on the rim from the Queen's waking (mq12) until this is handed in (dungeon-spawns.ts RIM_SPAWNS)
     onComplete: ['thunder:slain'],
   },
   // ---- the canyon
-  {
-    id: 'sq_stingers',
-    name: 'Venom for the Doc',
-    kind: 'side',
-    level: 8,
-    requires: ['mq06'],
-    giver: 'doc',
-    turnIn: 'doc',
-    summary: 'Doc Halloran needs scorpion venom from Rattlesnake Gulch for a new tonic. He will not say what it does.',
-    offer: d(
-      ['doc', 'Scorpion venom. Fresh. Four stingers from the big ones in Rattlesnake Gulch.'],
-      ['player', 'What for?'],
-      ['doc', 'A tonic. Medicinal. Hold still, you are bleeding on my floor. See, already you need a tonic.'],
-    ),
-    progress: d(['doc', 'The gulch, off the South Mesa road. Wear thick boots. Wear thicker boots than that.']),
-    complete: d(
-      ['doc', 'Lovely. Still twitching. Perfect.'],
-      ['doc', 'Take these. Free. The first batch of anything is always free; that is how a man builds a practice.'],
-    ),
-    objectives: [
-      kill(SCORPIONS, 5, 'Kill giant scorpions in Rattlesnake Gulch', { region: 'gulch', where: 'gulch_mouth' }),
-      collect('scorpion_stinger', 4, 'Bring Doc four scorpion stingers'),
-    ],
-    rewards: { xp: xp(8, SIDE), money: 50, items: items(['tonic', 4], ['oil_hawkeye', 2]) },
-    onComplete: ['take:scorpion_stinger:4'],
-  },
   {
     id: 'sq_devils_staircase',
     name: "The Devil's Staircase",
@@ -926,14 +869,14 @@ const SIDE_QUESTS: QuestDef[] = [
     name: 'The Hanged Judge',
     kind: 'side',
     level: 19,
-    requires: ['mq12'],
+    requires: ['mq12', 'mq13'],
     giver: 'ignacio',
     turnIn: 'ignacio',
     summary: "A judge who hanged half of Perdition was hanged himself. Now he stands at the gallows at dusk and calls the living out to draw.",
     offer: d(
-      ['ignacio', 'Judge Amos Whitcomb hanged forty men in Perdition. Then the town hanged him. Then the town died.'],
+      ['ignacio', 'Judge Horace Whitcomb hanged forty men in Perdition. Then the town hanged him. Then the town died.'],
       ['ignacio', 'Now, at dusk, he stands at the gallows. He calls men out to draw. None has won.'],
-      ['ignacio', 'I do not know what he is. I know he should rest. Go to Perdition, my son. Draw first.'],
+      ['ignacio', 'I do not know what he is. I know he should rest. Go to Perdition, friend. Draw first.'],
     ),
     progress: d(['ignacio', 'He keeps the old rules. Ten paces, the bell, the draw. Do not look at the rope.']),
     complete: d(
@@ -944,7 +887,7 @@ const SIDE_QUESTS: QuestDef[] = [
       reach('gallows', 'Go to the Perdition gallows at dusk', 15),
       kill('boss_hanged_judge', 1, 'Outdraw the Hanged Judge', { where: 'gallows' }),
     ],
-    rewards: { xp: xp(19, SIDE), money: 300, items: items(['whiskey_rye', 3]) },
+    rewards: { xp: xp(19, HUNT), money: 300, items: items(['whiskey_rye', 3]) },
     onAccept: ['duel:open:act_duel_hanged_judge'],
   },
   // ---- the mines
@@ -975,89 +918,11 @@ const SIDE_QUESTS: QuestDef[] = [
     rewards: { xp: xp(13, SIDE), money: 60, items: items(['charm_canary_feather', 1]) },
   },
   {
-    id: 'sq_company_business',
-    name: 'Company Business',
-    kind: 'side',
-    level: 14,
-    requires: ['mq10'],
-    giver: 'agnes',
-    turnIn: 'agnes',
-    summary: "Claim jumpers have overrun the upper Consolidated workings and sat down on the payroll strongbox. Agnes wants it back.",
-    offer: d(
-      ['agnes', "The Consolidated owes my shift four months' pay. The strongbox is in the upper workings, by the Pump House."],
-      ['agnes', 'Claim jumpers moved in when the company moved out. They think possession is nine-tenths.'],
-      ['agnes', 'Show them the other tenth.'],
-    ),
-    progress: d(['agnes', "Pump House road, east. They'll be in the side drifts with picks. They don't fight fair, so don't you."]),
-    complete: d(
-      ['agnes', "Every dollar. I'll count it twice anyway. Habit."],
-      ['agnes', 'Take your pick from stores. The company insists. The company is me. I keep saying it; it never stops being funny.'],
-    ),
-    objectives: [
-      kill(JUMPERS, 8, 'Clear the claim jumpers from the upper workings', { region: 'consolidated', where: 'pump_house' }),
-      interact('payroll_strongbox', 'Recover the Candlewick payroll strongbox', 'pump_house'),
-    ],
-    rewards: { xp: xp(14, SIDE), money: 120, choice: ['hat_lamp_cap', 'pick_consolidated'] },
-  },
-  {
-    id: 'sq_deep_tonic',
-    name: 'Something From the Hollow',
-    kind: 'side',
-    level: 16,
-    requires: ['mq12'],
-    giver: 'doc',
-    turnIn: 'doc',
-    summary: "Doc Halloran's Miracle Elixir needs silver-crusted shell from the deep crawlers. He is short on miracles.",
-    offer: d(
-      ['doc', 'The Miracle Elixir. You have tasted it. You have lived. Both of those require crawler plate from the deep.'],
-      ['doc', 'Four plates. The silvered kind. Off the crawlers below the Deep Workings.'],
-      ['player', 'You put that in the tonic?'],
-      ['doc', 'I put everything in the tonic. That is why it works.'],
-    ),
-    progress: d(['doc', 'Below Underhalt. Deep. Wear the hat with the lamp. Do not lick anything.']),
-    complete: d(
-      ['doc', 'Oh, these are beautiful. Silver all through. No wonder they are so hard to kill.'],
-      ['doc', 'Three bottles, first pressing. And the double-strength liniment. You smell like a saddle now, but a living one.'],
-    ),
-    objectives: [
-      kill(DEEP_CRAWLERS, 6, 'Kill deep crawlers in the Deep Workings', { region: 'deep_workings', where: 'deep_workings' }),
-      collect('crawler_plate', 4, 'Bring Doc four crawler plates'),
-    ],
-    rewards: { xp: xp(16, SIDE), money: 100, items: items(['tonic_great', 3], ['oil_ironhide_strong', 2]) },
-    onComplete: ['take:crawler_plate:4'],
-  },
-  {
-    id: 'sq_lost_crew',
-    name: 'The Section Crew',
-    kind: 'side',
-    level: 17,
-    requires: ['mq12'],
-    giver: 'sato',
-    turnIn: 'sato',
-    summary: "Sato's section crew went down the Consolidated and never came up. With Crowe's men holding the Deep Workings, it is time to find out why.",
-    offer: d(
-      ['sato', 'My crew went down the Consolidated in the spring. Eleven men. Crowe said they needed track-layers in the deep.'],
-      ['sato', 'They did not come up. Nobody comes up. The tinplate men still guard the Deep Workings.'],
-      ['sato', 'Find them. Bring me the tags. I would like to write to their families, and I would like to have something to say.'],
-    ),
-    progress: d(['sato', 'Each man carried a brass tag with his number. I punched them myself. Eleven numbers.']),
-    complete: d(
-      ['sato', 'Eleven. All of them.'],
-      ['sato', 'Thank you. Take this. I took it off a tinplate man myself, the day they came for my crew. I have not had a use for it until now.'],
-    ),
-    objectives: [
-      reach('deep_workings', 'Go down into the Deep Workings', 25),
-      kill(TINPLATE_MELEE, 5, "Break Crowe's guards holding the old track gang camp", { region: 'deep_workings', where: 'deep_workings' }),
-      interact('section_crew_tags', "Find the section crew's brass tags", 'deep_workings'),
-    ],
-    rewards: { xp: xp(17, SIDE), money: 200, choice: ['pick_silvertooth', 'dyn_giant_powder'] },
-  },
-  {
     id: 'sq_widowmaker',
     name: 'The Widowmaker',
     kind: 'side',
     level: 18,
-    requires: ['mq12'],
+    requires: ['mq12', 'mq13'],
     giver: 'wen',
     turnIn: 'wen',
     summary: 'A silverback wyrm the miners call the Widowmaker hunts the Deep Workings now the Queen is awake. Wen wants it dead before the next shift goes down.',
@@ -1072,7 +937,7 @@ const SIDE_QUESTS: QuestDef[] = [
       ['wen', 'Agnes paid the bounty out of the payroll. She says not to mention it. I am mentioning it to you because I think she should be thanked.'],
     ),
     objectives: [kill('elite_widowmaker', 1, 'Kill the Widowmaker in the Deep Workings', { where: 'deep_workings' })],
-    rewards: { xp: xp(18, SIDE), money: 250, choice: ['lariat_silver_honda', 'boots_gallows'] },
+    rewards: { xp: xp(18, HUNT), money: 250, choice: ['lariat_silver_honda', 'boots_gallows'] },
   },
 ];
 
@@ -1248,7 +1113,7 @@ const BOUNTIES: QuestDef[] = [
     text: 'Bring down Tinplate Crowe in the Mother Lode',
   }),
   bounty({
-    id: 'bounty_gentleman_ash', name: 'Gentleman Ash', level: 20, requires: ['mq12'], target: 'boss_gentleman_ash', where: 'saloon', money: 500,
+    id: 'bounty_gentleman_ash', name: 'Gentleman Ash', level: 20, requires: ['mq13'], target: 'boss_gentleman_ash', where: 'saloon', money: 500,
     poster: "WANTED: GENTLEMAN ASH, the Tin Hand's last gun. Has never drawn second. Will meet any challenger on Main Street. $500.",
     text: 'Outdraw Gentleman Ash on Main Street', onAccept: ['duel:open:act_duel_gentleman_ash'],
   }),
@@ -1262,4 +1127,9 @@ export const QUESTS_BY_ID: ReadonlyMap<string, QuestDef> = new Map(QUESTS.map((q
 
 export function getQuest(id: string): QuestDef | undefined {
   return QUESTS_BY_ID.get(id);
+}
+
+/** Every script key a quest fires, in order: taken, step by step, handed in. */
+export function questScripts(q: QuestDef): string[] {
+  return [...(q.onAccept ?? []), ...Object.values(q.onStep ?? {}).flat(), ...(q.onComplete ?? [])];
 }

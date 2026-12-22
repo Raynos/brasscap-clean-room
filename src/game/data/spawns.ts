@@ -338,4 +338,13 @@ export const SPAWN_REGIONS: SpawnRegion[] = [
   ]),
 ];
 
-export const SPAWNS: SpawnDef[] = SPAWN_REGIONS.flatMap((r) => r.spawns);
+/**
+ * The river leaves a level 1 drifter at Brasscap Halt in the opening, with no
+ * gun: nothing of the canyon's stands within this of the platform until the
+ * Long Drop is their job (its flag, set as mq06 is taken).
+ */
+const HALT = { x: 264, z: 206, clear: 125, flag: 'lift_long_drop' };
+
+export const SPAWNS: SpawnDef[] = SPAWN_REGIONS.flatMap((r) => r.spawns).map((s) =>
+  s.y !== undefined && s.y < 60 && !s.ifFlag && Math.hypot(s.x - HALT.x, s.z - HALT.z) < HALT.clear ? { ...s, ifFlag: HALT.flag } : s,
+);

@@ -1,7 +1,7 @@
 // Level pacing: a player who follows the main quest and does about half of the
 // side work open to them along the way (and kills only what the objectives
-// ask) reaches every main quest at or above its level, and 20 by mq13; one
-// who does all of it is never far over-levelled. Kills XP as the game pays it
+// ask) reaches every main quest at or above its level, the Queen (17) as Crowe
+// falls, and 20 on the hunts after her; one who does all of it is never far over-levelled. Kills XP as the game pays it
 // (rules/leveling.ts killXp at the player's level of the moment, commons at
 // the average of their band, elites and bosses at their fixed level); quest
 // XP as handed in (questRewardXp: less for a quest you have outgrown). Side
@@ -11,8 +11,8 @@
 //
 // PACING=1 npx vitest run src/game/data/pacing.test.ts prints the table.
 import { describe, expect, it } from 'vitest';
-import { MAX_LEVEL } from '../rules/leveling';
-import { MAINS, walk, type Taste } from './progress';
+import { MAX_LEVEL, questRewardXp, totalXpAt } from '../rules/leveling';
+import { killPay, levelOf, MAINS, walk, type Taste } from './progress';
 
 function table(): string {
   const runs = (['none', 'even', 'odd', 'all'] as Taste[]).map((t) => walk(t));
@@ -36,9 +36,23 @@ describe('level pacing', () => {
       const run = walk(taste);
       const short = MAINS.map((m, i) => ({ m, at: run.arrive[i]! })).filter(({ m, at }) => Math.floor(at + 1e-9) < m.level);
       expect(short.map(({ m, at }) => `${m.id} wants ${m.level}, arrives at ${at.toFixed(2)}`), table()).toEqual([]);
-      expect(Math.floor(run.arrive.at(-1)!), 'level 20 by mq13').toBe(MAX_LEVEL);
+      expect(run.arrive.at(-1)!, 'the cap is still well ahead at mq13').toBeLessThan(MAX_LEVEL - 1);
+      expect(Math.floor(run.final), 'level 20 after the hunts').toBe(MAX_LEVEL);
     });
   }
+
+  it('finishing the Mother Lode always gives the Queen her level: she comes up on the spot', () => {
+    // the worst case: taken on at the bare floor of its level, and nothing killed but what it asks
+    const q = MAINS.find((m) => m.id === 'mq12')!;
+    let xp = totalXpAt(q.level);
+    for (const o of q.objectives) {
+      if (o.type !== 'kill') continue;
+      const id = Array.isArray(o.enemy) ? o.enemy[0]! : o.enemy;
+      for (let i = 0; i < o.count; i++) xp += killPay(id, levelOf(xp));
+    }
+    xp += questRewardXp(q.rewards.xp, q.level, levelOf(xp));
+    expect(levelOf(xp)).toBeGreaterThanOrEqual(MAINS.at(-1)!.level);
+  });
 
   it('with all the side work, is never more than 1.5 levels over a main quest on arrival', () => {
     const run = walk('all');

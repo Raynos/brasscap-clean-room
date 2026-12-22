@@ -17,6 +17,7 @@ import { getDef } from '../data';
 import { getQuest } from '../data/quests';
 import type { SaveData } from '../defs';
 import { MAX_LEVEL } from './leveling';
+import { toV3 } from './migrate-v3';
 import { newGame, SAVE_VERSION } from './player-state';
 
 export { SAVE_VERSION };
@@ -110,7 +111,10 @@ export function isNewerSave(text: string | null): boolean {
  * progress schema: bump SAVE_VERSION and add the step, or add none and every
  * older save is dropped.
  */
-export const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {};
+export const MIGRATIONS: Record<number, (old: Record<string, unknown>) => Record<string, unknown>> = {
+  // The Count: the quests' steps moved, four errands went (migrate-v3.ts)
+  2: toV3,
+};
 
 /** Bring a save up to SAVE_VERSION, or throw SaveDropped when no chain of steps does. */
 export function migrate(raw: Record<string, unknown>): Record<string, unknown> {

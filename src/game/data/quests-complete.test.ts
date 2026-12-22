@@ -25,7 +25,7 @@ import { ACTIVITIES } from './activities';
 import { DUNGEON_SPAWNS } from './dungeon-spawns';
 import { getEnemy } from './enemies';
 import { HAPPENINGS } from './happenings';
-import { QUESTS } from './quests';
+import { QUESTS, questScripts } from './quests';
 import { SPAWNS } from './spawns';
 
 // ------------------------------------------------------------------ the known gaps
@@ -41,6 +41,15 @@ interface Gap {
  * same text the checks below produce). Main quest first.
  */
 const GAPS: Readonly<Record<string, Gap>> = {
+  'mq01 script opening:hand': { why: 'the opening (story/opening.ts)', wip: true },
+  'mq02 script scene:rim': { why: 'the scene director', wip: true },
+  'mq03 script foreman:caught': { why: 'the chase (story/chase.ts)', wip: true },
+  'mq04 script scene:dollar': { why: 'the scene director', wip: true },
+  'mq05 script scene:ledger': { why: 'the scene director', wip: true },
+  'mq08 script train:engine': { why: 'the story system', wip: true },
+  'mq08 script scene:cord': { why: 'the scene director', wip: true },
+  'mq10 script scene:knock': { why: 'the scene director', wip: true },
+  'mq13 script scene:count': { why: 'the ending', wip: true },
 };
 
 /** Recorded world scripts the quests fire that no system reads back yet. */
@@ -97,7 +106,7 @@ const SOURCES_OF_ENEMIES: Source[] = [
 
 const list = (e: string | string[]) => (Array.isArray(e) ? e : [e]);
 const named = (id: string) => !!(getEnemy(id)?.boss || getEnemy(id)?.elite);
-const scriptKeys = (q: QuestDef) => [...(q.onAccept ?? []), ...(q.onComplete ?? [])];
+const scriptKeys = questScripts;
 
 // ------------------------------------------------------------------ flags: who writes them
 
@@ -239,7 +248,7 @@ describe('quests can be completed', () => {
       expect(killer.map((q) => q.id), `${s.def} is killed by one main or side quest`).toHaveLength(1);
       expect(killer[0]!.onComplete ?? [], `${killer[0]!.id} sets ${key} when done`).toContain(key);
       // a bounty on it is taken with that quest, so the one kill pays both
-      for (const b of kills.filter((q) => q.kind === 'bounty')) expect(killer[0]!.onAccept ?? [], `${b.id} comes with ${killer[0]!.id}`).toContain(`accept:${b.id}`);
+      for (const b of kills.filter((q) => q.kind === 'bounty')) expect(scriptKeys(killer[0]!), `${b.id} comes with ${killer[0]!.id}`).toContain(`accept:${b.id}`);
       // and it is out there while that quest can be taken: no ifFlag, or one set by a quest the killer requires
       if (s.ifFlag) {
         const opener = s.ifFlag.slice('script:'.length);
@@ -266,7 +275,7 @@ describe('quests can be completed', () => {
   it('opens every duel from a quest, and reads it back with the script: prefix', () => {
     const duels = SOURCES.find((f) => f.path.endsWith('game/duels.ts'))!.text;
     expect(duels).toContain('getFlag(`script:duel:open:');
-    for (const d of DUELS) expect(QUESTS.some((q) => (q.onAccept ?? []).includes(`duel:open:${d.id}`)), d.id).toBe(true);
+    for (const d of DUELS) expect(QUESTS.some((q) => scriptKeys(q).includes(`duel:open:${d.id}`)), d.id).toBe(true);
   });
 
   it('acts on every quest script key: engine ops, NPC moves, or recorded scripts something reads', () => {
