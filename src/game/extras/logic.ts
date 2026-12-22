@@ -155,15 +155,16 @@ export function weightedPick<T extends { weight: number }>(list: readonly T[], r
 
 /**
  * A site near the player but not on top of them: horizontal distance in
- * [minD, maxD], within `maxDy` metres of their height. Random among those.
+ * [minD, maxD], within `maxDy` metres of their height, and not where `avoid`
+ * says (beside a living camp). Random among those.
  */
-export function pickSite<T extends ExtraSite>(sites: readonly T[], p: P3, minD: number, maxD: number, rng: RandomLike, groundAt: (x: number, z: number) => number, maxDy = 25): T | null {
+export function pickSite<T extends ExtraSite>(sites: readonly T[], p: P3, minD: number, maxD: number, rng: RandomLike, groundAt: (x: number, z: number) => number, maxDy = 25, avoid?: (x: number, z: number) => boolean): T | null {
   const ok: T[] = [];
   for (const s of sites) {
     const d = Math.hypot(s.x - p.x, s.z - p.z);
     if (d < minD || d > maxD) continue;
     const y = s.y ?? groundAt(s.x, s.z);
-    if (Math.abs(y - p.y) > maxDy) continue;
+    if (Math.abs(y - p.y) > maxDy || avoid?.(s.x, s.z)) continue;
     ok.push(s);
   }
   if (!ok.length) return null;

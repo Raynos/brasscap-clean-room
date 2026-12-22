@@ -1,5 +1,6 @@
 // The drifter's hands: blade combos in third person, guns in first person
 // with a proper view model, skills, dynamite, dying and getting back up.
+import { askew, BUFFER, closeSpeed, contactOf, FINISH, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
 import * as THREE from 'three';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
@@ -29,7 +30,8 @@ const MELEE_CLIPS: Partial<Record<WeaponClass, string[]>> = {
   pick: ['heavy_1', 'heavy_2'],
   maul: ['heavy_1', 'slam'],
 };
-const HIT_AT: Record<string, number> = { slash_1: 0.4, slash_2: 0.4, slash_3: 0.5, stab_1: 0.42, heavy_1: 0.55, heavy_2: 0.5, slam: 0.52, whirl: 0.4 };
+/** The clip a held blow comes down with, and a finisher. */
+const HEAVY_CLIP: Partial<Record<WeaponClass, string>> = { knife: 'slash_3', hatchet: 'slash_3', sabre: 'slash_3', pick: 'heavy_1', maul: 'slam' };
 const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'blade', hatchet: 'blade', pick: 'heavy', maul: 'heavy', revolvers: 'pistol', lever: 'rifle', coachgun: 'rifle', buffalo: 'rifle' };
 
 const _a = new THREE.Vector3();
@@ -39,6 +41,7 @@ const _d = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _hit: HitInfo = { mob: null as unknown as Mob, dist: 0, point: new THREE.Vector3(), head: false };
 const _mobs: Mob[] = [];
+const UP = new THREE.Vector3(0, 1, 0);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 
 // ====================================================================== view model
@@ -268,6 +271,47 @@ class Viewmodel {
   }
 }
 
+// ====================================================================== dead eye's marks
+
+interface Mark {
+  mob: Mob;
+  /** Where on them, in their own frame. */
+  at: THREE.Vector3;
+  head: boolean;
+}
+
+/** Red crosses hung on the marked, the same size on the glass however far off. */
+class EyeMarks {
+  private mesh: THREE.Mesh[] = [];
+  constructor(private scene: THREE.Scene) {}
+
+  show(at: readonly THREE.Vector3[], cam: THREE.PerspectiveCamera): void {
+    while (this.mesh.length < at.length) {
+      const g = new THREE.BufferGeometry();
+      // two bars, crossed
+      const p: number[] = [];
+      for (const a of [Math.PI / 4, -Math.PI / 4]) {
+        const [c, s] = [Math.cos(a), Math.sin(a)];
+        const q = (x: number, y: number) => p.push(x * c - y * s, x * s + y * c, 0);
+        q(-1, -0.17), q(1, -0.17), q(1, 0.17), q(-1, -0.17), q(1, 0.17), q(-1, 0.17);
+      }
+      g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+      const m = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.12, 0.06), depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide }));
+      m.renderOrder = 30;
+      m.frustumCulled = false;
+      this.scene.add(m);
+      this.mesh.push(m);
+    }
+    this.mesh.forEach((m, i) => {
+      m.visible = i < at.length;
+      if (!m.visible) return;
+      m.position.copy(at[i]!);
+      m.quaternion.copy(cam.quaternion);
+      m.scale.setScalar(0.016 * cam.position.distanceTo(at[i]!));
+    });
+  }
+}
+
 // ====================================================================== combat
 
 type Stance = 'melee' | 'gun';
@@ -291,6 +335,20 @@ export class Combat implements System {
   private queued = false;
   private comboT = 0;
   private armedT = 0;
+  /** Who the swing under way is meant for, how it stands off them, and what it is worth if not an ordinary one. */
+  private mark: Mob | null = null;
+  private standOff = 0.8;
+  private skew = 0;
+  private special: { mult: number; stagger: number; finish: boolean } | null = null;
+  /** The button: seconds it has been down, seconds since it last went down, and a press kept from when the hands were busy. */
+  private heldFor = 0;
+  private sincePress = 9;
+  private kept = 0;
+  private keptSkill = { i: -1, t: 0 };
+  /** A heavy blow drawn back: seconds so far. */
+  private drawn = -1;
+  /** An answer to a dodge or a parry: this long to use it. */
+  private counterT = 0;
   // --- guns
   private vm: Viewmodel;
   private clips: Record<string, number> = {};
@@ -302,14 +360,22 @@ export class Combat implements System {
   private assist: Mob | null = null;
   // --- skills & tools
   private cds: Record<string, number> = {};
-  private nextShot: { mult: number; pierce: number; crit: number; slug: boolean } | null = null;
+  private nextShot: { mult: number; pierce: number; crit: number; slug: boolean; walls: number; stagger?: number; push: number; reach: number } | null = null;
   private rapidT = 0;
   private steadyT = 0;
-  private deadeyeT = 0;
   private burst: { n: number; t: number; interval: number; spread: number; mult: number } | null = null;
-  private multi: { n: number; t: number; interval: number; radius: number; mult: number; clip: string } | null = null;
-  private dash: { t: number; dur: number; speed: number; mult: number; stagger: number; hit: boolean } | null = null;
+  private multi: { n: number; t: number; interval: number; radius: number; mult: number; clip: string; pierceArmor?: number; on?: (m: Mob, damage: number) => void } | null = null;
+  private dash: { t: number; dur: number; speed: number; mult: number; stagger: number; hit: boolean; on?: (m: Mob, damage: number) => void } | null = null;
   private throwCd = 0;
+  /** Things that happen a moment from now, on the game's clock (they were setTimeout, and went off in a pause). */
+  private soon: { t: number; run: () => void }[] = [];
+  /** Dead Eye: real seconds left to mark, the marks made, and the shots being let go. */
+  private eye: { left: number; marks: Mark[]; same: number; last: Mob | null; firing: boolean; next: number; mult: number; max: number } | null = null;
+  private eyeMarks: EyeMarks;
+  /** Hatchets lying where they struck. */
+  private stuck: { pos: THREE.Vector3; mob: Mob | null; at: THREE.Vector3; mesh: THREE.Object3D; t: number; reach: number }[] = [];
+  /** A lit stick in the hand: seconds held, and how many sticks it has become. */
+  private cook: { t: number; sticks: number; def: WeaponDef } | null = null;
   // --- life
   private deadT = -1;
   private outT = 0;
@@ -323,6 +389,7 @@ export class Combat implements System {
     // where on the body his hands are near black)
     this.vm = new Viewmodel(g.gfx.camera, look.coat && look.coat !== 'none' && look.coat !== 'vest' ? (look.coatCol ?? look.shirt) : look.shirt, look.gloves !== undefined ? mixCol(look.gloves, 0x332d2a, 0.65) : look.skin);
     this.trail = new Trail(g.gfx.scene);
+    this.eyeMarks = new EyeMarks(g.gfx.scene);
     // what the fight leaves on the ground (scuffs, holes, prints: vfx.ts) lies on whatever is solid under it
     g.vfx.ground = (x, y, z) => g.physics.groundY(x, y + 0.5, z, 4);
     bus.on('player:step', ({ speed }) => {
@@ -386,6 +453,7 @@ export class Combat implements System {
     if (s === this.stance) return;
     this.stance = s;
     this.endSwing();
+    this.endEye();
     this.reloadT = 0;
     this.vm.cancelReload();
     this.adsOn = false;
@@ -412,10 +480,17 @@ export class Combat implements System {
     for (const k in this.cds) if (this.cds[k]! > 0) this.cds[k] = this.cds[k]! - dt;
     this.fireCd -= dt;
     this.throwCd -= dt;
+    this.counterT -= dt;
     this.rapidT -= dt;
     this.steadyT -= dt;
-    this.deadeyeT -= dt;
     this.bloom = Math.max(0, this.bloom - dt * (4 + this.bloom * 2.5));
+    for (let i = this.soon.length - 1; i >= 0; i--) {
+      const q = this.soon[i]!;
+      if ((q.t -= dt) > 0) continue;
+      this.soon.splice(i, 1);
+      q.run();
+    }
+    this.updateStuck(dt);
 
     const busy = pl.mode === 'roll' || pl.mode === 'dead';
     // in the saddle blades swing and skills work; at a train's throttle they do not
@@ -518,8 +593,16 @@ export class Combat implements System {
   // ================================================================ melee
   private endSwing(): void {
     const pl = this.game.player;
+    if (this.drawn >= 0) {
+      this.drawn = -1;
+      pl.anim.stopAll();
+      if (pl.mode === 'action') pl.mode = 'move';
+      pl.moveScale = 1;
+    }
+    this.special = null;
     if (this.swinging || this.multi || this.dash) {
       this.swinging = false;
+      pl.lunge = 0;
       this.multi = null;
       this.dash = null;
       if (pl.mode === 'action') pl.mode = 'move';
@@ -559,21 +642,39 @@ export class Combat implements System {
     this.swinging = true;
     this.queued = false;
     this.armedT = 10;
-    const reach = w.reach ?? 2;
-    const m = this.faceTarget(reach);
-    // step into it: close the gap, but never through the target
-    const gap = m ? Math.hypot(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z) - m.radius - reach * 0.7 : 0.6;
-    if (pl.mode !== 'ride') {
-      pl.lunge = THREE.MathUtils.clamp(gap * 9, 0, 11);
-      pl.mode = 'action';
-      pl.moveScale = 0.12;
-    }
+    this.aimSwing(w, clip);
     pl.anim.play(clip, { speed: clipDuration(clip) / this.swingDur });
     bus.emit('sfx', { name: w.cls === 'maul' || w.cls === 'pick' ? 'swing_heavy' : 'swing' });
   }
 
+  /** Turn to whoever a swing is for, and set off to be the blade's length from them when it lands (`stepIn`). */
+  private aimSwing(w: WeaponDef, clip: string, at?: Mob): void {
+    const pl = this.game.player;
+    this.mark = at ?? this.faceTarget(w.reach ?? 2);
+    this.standOff = contactOf(w.cls, clip);
+    this.skew = askew(clip);
+    if (pl.mode === 'ride') return;
+    if (!this.mark) pl.lunge = 5;
+    pl.mode = 'action';
+    pl.moveScale = 0.12;
+  }
+
+  /** Steer the last of the way: the blow lands on them, not short of them and not through them. */
+  private stepIn(): void {
+    const pl = this.game.player;
+    // (one who has come into reach since it was begun will do)
+    const m = (this.mark ??= this.game.mobs.nearest(pl.pos, 3, pl.yaw, 120));
+    if (!m || m.dead || m.burrowed || pl.mode === 'ride' || this.didHit) return;
+    const dx = m.wpos.x - pl.pos.x;
+    const dz = m.wpos.z - pl.pos.z;
+    const gap = Math.hypot(dx, dz) - m.radius;
+    if (gap - this.standOff > 3) return;
+    pl.yaw = Math.atan2(dx, dz) - this.skew;
+    pl.lunge = closeSpeed(gap, this.standOff, this.swingHit - this.swingT, 14);
+  }
+
   /** Everything in the arc takes the blow. Returns how many were struck. */
-  private strike(w: WeaponDef, mult: number, o: { reach?: number; arc?: number; stagger?: number; radius?: number } = {}): number {
+  private strike(w: WeaponDef, mult: number, o: { reach?: number; arc?: number; stagger?: number; radius?: number; pierceArmor?: number; on?: (m: Mob, damage: number) => void; finish?: Mob } = {}): number {
     const g = this.game;
     const pl = g.player;
     const st = g.state;
@@ -582,14 +683,19 @@ export class Combat implements System {
     let n = 0;
     let crit = false;
     let kill = false;
+    // (the answer to a parry or a dodge made at the last instant)
+    const answer = this.counterT > 0 && list.length > 0;
+    if (answer) this.counterT = 0;
     for (const m of [...list]) {
       if (!m.targetable) continue;
-      const r = playerHit({ weapon: w, level: st.level, targetLevel: m.level, power: st.power, critBonus: st.crit, swingMult: mult, rng: this.rand });
+      const end = o.finish === m;
+      const worth = (end ? (m.def.boss ? FINISH.boss : FINISH.common) : mult) * (answer ? REPRIEVE.mult : 1);
+      const r = playerHit({ weapon: w, level: st.level, targetLevel: m.level, power: st.power, critBonus: st.crit + (answer || end ? 1 : 0), swingMult: worth, rng: this.rand });
       _dir.set(m.wpos.x - pl.pos.x, 0, m.wpos.z - pl.pos.z).normalize();
       m.center(_b);
-      _b.addScaledVector(_dir, -m.radius * 0.7);
-      _b.y = Math.min(m.wpos.y + m.height * 0.8, pl.pos.y + 1.2);
-      if (g.mobs.damage(m, r.damage, { crit: r.crit, stagger: o.stagger ?? w.stagger, staggerMult: mult, dir: _dir.clone(), point: _b.clone(), kind: 'melee' })) kill = true;
+      this.touch(m, _b);
+      if (g.mobs.damage(m, r.damage, { crit: r.crit, stagger: o.stagger ?? w.stagger, staggerMult: mult, dir: _dir.clone(), point: _b.clone(), kind: 'melee', pierceArmor: o.pierceArmor, finish: end, flat: end })) kill = true;
+      else o.on?.(m, r.damage);
       crit ||= r.crit;
       n++;
     }
@@ -603,42 +709,193 @@ export class Combat implements System {
     return n;
   }
 
+  /** The point of a body the blade is on: from the nearest of the blade's edge to the nearest of them. */
+  private touch(m: Mob, out: THREE.Vector3): THREE.Vector3 {
+    const pl = this.game.player;
+    const y1 = m.wpos.y + m.height * 0.92;
+    if (this.held && !this.held.ranged) {
+      const mw = this.held.mesh.matrixWorld;
+      _c.copy(this.held.base).applyMatrix4(mw);
+      _d.copy(this.held.tip).applyMatrix4(mw).sub(_c);
+      // along the edge to where it passes nearest their middle
+      const l2 = _d.x * _d.x + _d.z * _d.z;
+      const t = l2 > 1e-6 ? THREE.MathUtils.clamp(((m.wpos.x - _c.x) * _d.x + (m.wpos.z - _c.z) * _d.z) / l2, 0, 1) : 1;
+      out.copy(_c).addScaledVector(_d, t);
+    } else out.copy(pl.pos).setY(pl.pos.y + 1.2);
+    const y = THREE.MathUtils.clamp(out.y, Math.min(y1, m.wpos.y + 0.1), y1);
+    const dx = out.x - m.wpos.x;
+    const dz = out.z - m.wpos.z;
+    const d = Math.hypot(dx, dz);
+    const k = d > 1e-3 ? Math.min(d, m.radius) / d : 0;
+    return out.set(m.wpos.x + dx * k, y, m.wpos.z + dz * k);
+  }
+
+  /** A dodge or a parry made at the last instant: the next blow lands sure and heavier. */
+  answer(seconds: number): void {
+    this.counterT = Math.max(this.counterT, seconds);
+  }
+
+  /** The press that meets a blow: thrown aside, and the one who threw it left open. */
+  private parry(f: Mob): void {
+    const g = this.game;
+    const pl = g.player;
+    this.endSwing();
+    pl.yaw = Math.atan2(f.wpos.x - pl.pos.x, f.wpos.z - pl.pos.z);
+    pl.anim.play('parry');
+    pl.iframes = Math.max(pl.iframes, 0.3);
+    f.stun(1);
+    if (f.strainBy(f.def.boss ? 0.3 : 0.6)) g.mobs.opened(f);
+    this.answer(REPRIEVE.counter);
+    _dir.set(f.wpos.x - pl.pos.x, 0, f.wpos.z - pl.pos.z).normalize();
+    pl.center(_a).addScaledVector(_dir, 0.7).setY(pl.pos.y + 1.35);
+    g.vfx.clang(_a, _b.copy(_dir).multiplyScalar(-1));
+    g.vfx.glint(_a, 1.1, 0.22, [8, 8, 8]);
+    g.hud.number(_a, 'PARRY', 'crit');
+    g.hitstop(0.1);
+    g.cam.shake(0.3);
+    bus.emit('sfx', { name: 'hit_blade' });
+  }
+
+  /** A guard that stands open: one blow, all of it. */
+  private finisher(w: WeaponDef, m: Mob): void {
+    const g = this.game;
+    this.beginHeavy(w, 0, m);
+    this.special = { mult: 1, stagger: 1, finish: true };
+    g.slow(0.45, 0.25);
+    g.cam.fovPunch = -3;
+  }
+
+  /** The held blow let go: it lands HEAVY.strike seconds from now, worth what it was held for. */
+  private beginHeavy(w: WeaponDef, held: number, at?: Mob): void {
+    const pl = this.game.player;
+    const clip = HEAVY_CLIP[w.cls] ?? 'slash_3';
+    const wasDrawn = this.drawn >= 0;
+    this.drawn = -1;
+    this.swingHit = wasDrawn ? HEAVY.strike : 0.24;
+    this.swingDur = this.swingHit + 0.4;
+    this.swingT = 0;
+    this.didHit = this.queued = false;
+    this.swinging = true;
+    this.armedT = 10;
+    this.special = { mult: heavyMult(held), stagger: Math.min(1, (w.stagger ?? 0.3) * 1.8 + 0.15), finish: false };
+    this.aimSwing(w, clip, at);
+    if (wasDrawn) pl.anim.strike(clip, HEAVY.strike);
+    else pl.anim.play(clip, { land: { at: this.swingHit, hit: HIT_AT[clip]! } });
+    bus.emit('sfx', { name: 'swing_heavy' });
+  }
+
+  /** Whoever stands open near enough to finish. */
+  private openFoe(w: WeaponDef): Mob | null {
+    const p = this.game.player.pos;
+    let best: Mob | null = null;
+    let near = (w.reach ?? 2) + 2;
+    for (const m of this.game.mobs.list) {
+      if (m.openT <= 0.15 || !m.targetable) continue;
+      const d = Math.hypot(m.wpos.x - p.x, m.wpos.z - p.z) - m.radius;
+      if (d < near && Math.abs(m.wpos.y - p.y) < 2.5) {
+        near = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
   private updateMelee(dt: number, w: WeaponDef, busy: boolean): void {
     const g = this.game;
     const pl = g.player;
     this.comboT -= dt;
     this.armedT -= dt;
-    if (busy) {
-      if (this.swinging) this.endSwing();
+    let press = input.pressed('attack');
+    // a press alone meets a blow; a thumb drumming on the button does not
+    const clean = press && this.sincePress > 0.5;
+    this.sincePress = press ? 0 : this.sincePress + dt;
+    this.heldFor = input.down('attack') ? this.heldFor + dt : 0;
+    this.kept -= dt;
+    if (busy || this.multi || this.dash) {
+      // kept through a roll, and done as it ends
+      if (press) this.kept = BUFFER;
+      if (busy && (this.swinging || this.drawn >= 0)) this.endSwing();
       return;
     }
-    const press = input.pressed('attack');
+    if (clean && pl.mode !== 'ride') {
+      const f = g.mobs.turnable(pl.pos);
+      if (f) {
+        this.parry(f);
+        return;
+      }
+    }
+    const free = pl.mode === 'move' || pl.mode === 'ride';
+    if (this.kept > 0 && free) press = true;
+    if (press) this.kept = 0;
+
+    // ---- drawn back, and held
+    if (this.drawn >= 0) {
+      const was = this.drawn;
+      this.drawn += dt;
+      const m = g.mobs.nearest(pl.pos, (w.reach ?? 2) + 4.5, pl.yaw, 200);
+      if (m) pl.yaw = Math.atan2(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z);
+      if (was < HEAVY.full && this.drawn >= HEAVY.full && this.held) {
+        g.vfx.glint(_a.copy(this.held.tip).applyMatrix4(this.held.mesh.matrixWorld), 0.6, 0.2, [8, 6, 2.4]);
+        bus.emit('sfx', { name: 'hammer_cock' });
+      }
+      if (!input.down('attack') || this.drawn > HEAVY.most) this.beginHeavy(w, this.drawn);
+      return;
+    }
+
     if (this.swinging) {
       this.swingT += dt;
       if (press) this.queued = true;
       if (!this.didHit && this.swingT >= this.swingHit) {
         this.didHit = true;
-        const mult = (w.swingMults ?? [1])[this.swingI] ?? 1;
-        if (!this.strike(w, mult) && (w.cls === 'maul' || w.cls === 'pick')) {
+        const sp = this.special;
+        const mult = sp ? sp.mult : ((w.swingMults ?? [1])[this.swingI] ?? 1);
+        const n = this.strike(w, mult, sp ? { stagger: sp.stagger, finish: sp.finish && this.mark ? this.mark : undefined } : {});
+        pl.lunge = 0;
+        if (sp?.finish && n) {
+          g.slow(0.3, 0.22);
+          g.cam.fovPunch = 5;
+        }
+        if (!n && (w.cls === 'maul' || w.cls === 'pick')) {
           // a miss with a heavy weapon still bites the ground
           g.vfx.dust(_a.copy(pl.pos).addScaledVector(pl.forward, 1.6), 1.5);
           g.cam.shake(0.12);
         }
-      }
+      } else this.stepIn();
       // the next swing may start a little before this one is fully done
       const chainAt = this.swingDur * COMBO_CHAIN;
-      if (this.swingT >= chainAt && this.queued) {
+      const over = this.swingT >= this.swingDur;
+      if (this.swingT >= chainAt && this.didHit && this.queued) {
         this.comboT = 1;
-        this.swingI++;
-        this.startSwing(w);
-      } else if (this.swingT >= this.swingDur) {
+        if (!this.special) this.swingI++;
+        this.special = null;
+        const open = this.openFoe(w);
+        if (open) this.finisher(w, open);
+        else this.startSwing(w);
+      } else if (this.swingT >= chainAt && this.didHit && this.heldFor >= HEAVY.from) {
+        // the button never came up: draw the next one back and hold it
         this.swinging = false;
+        this.special = null;
+        this.drawn = 0;
+        const clip = HEAVY_CLIP[w.cls] ?? 'slash_3';
+        // (`land` is far off, so it waits there: anim.strike lets it go)
+        pl.anim.play(clip, { land: { at: 60, hit: HIT_AT[clip]!, draw: 0.25 / 60 } });
+        if (pl.mode !== 'ride') {
+          pl.mode = 'action';
+          pl.moveScale = 0.4;
+        }
+      } else if (over) {
+        this.swinging = false;
+        this.special = null;
         if (pl.mode === 'action') pl.mode = 'move';
         pl.moveScale = 1;
         this.comboT = 0.45;
         this.swingI++;
       }
-    } else if (press && !this.multi && !this.dash && (pl.mode === 'move' || pl.mode === 'ride')) this.startSwing(w);
+    } else if (press && free) {
+      const open = this.openFoe(w);
+      if (open && pl.mode !== 'ride') this.finisher(w, open);
+      else this.startSwing(w);
+    }
   }
 
   // ================================================================ guns
@@ -665,8 +922,9 @@ export class Combat implements System {
     }
     if (busy || this.reloadT > 0) this.adsOn = false;
     cam.adsTarget = this.adsOn ? 1 : 0;
-    const zoom = (w.zoom ?? 0.8) * (this.steadyT > 0 ? 0.7 : 1);
+    const zoom = (w.zoom ?? 0.8) * (this.steadyT > 0 ? SKILL.buffalo_steady!.params.zoomMult! : 1);
     cam.adsZoom = zoom;
+    this.updateEye(w);
 
     // ---- aim assist: slow the thumb on a target, lean toward it, pull on scope-in
     const fwd = _dir.copy(cam.forward);
@@ -732,7 +990,7 @@ export class Combat implements System {
     const pl = g.player;
     const ads = cam.ads;
     let spread = THREE.MathUtils.lerp(w.spread ?? 2, w.spreadAimed ?? 0.5, ads) + this.bloom;
-    if (this.steadyT > 0) spread = Math.min(spread, 0.05);
+    if (this.steadyT > 0) spread = SKILL.buffalo_steady!.params.sway!;
     else {
       spread += Math.min(1, pl.speed / 5.4) * 1.5 * (1 - ads * 0.5);
       if (!pl.grounded) spread += 3;
@@ -742,11 +1000,12 @@ export class Combat implements System {
 
     // ---- trigger
     const auto = w.cls === 'revolvers';
-    const want = auto ? input.down('attack') : input.pressed('attack') || (input.down('attack') && this.fireCd < -TRIGGER_REPEAT);
-    const interval = 60 / ((w.rpm ?? 120) * (this.rapidT > 0 ? 2 : 1));
+    const want = this.eye ? false : auto ? input.down('attack') : input.pressed('attack') || (input.down('attack') && this.fireCd < -TRIGGER_REPEAT);
+    const interval = 60 / ((w.rpm ?? 120) * (this.rapidT > 0 ? SKILL.lever_rapid!.params.rpmMult! : 1));
     if (this.burst) {
       this.burst.t -= dt;
       while (this.burst && this.burst.t <= 0) {
+        this.clips[w.id] = clip = Math.max(0, clip - 1);
         this.shoot(w, spread * this.burst.spread, this.burst.mult, false);
         this.burst.t += this.burst.interval;
         if (--this.burst.n <= 0) this.burst = null;
@@ -761,7 +1020,7 @@ export class Combat implements System {
   }
 
   /** One pull of the trigger: every pellet, every effect. */
-  private shoot(w: WeaponDef, spread: number, mult: number, kick: boolean): void {
+  private shoot(w: WeaponDef, spread: number, mult: number, kick: boolean, push = 0, at?: THREE.Vector3): void {
     const g = this.game;
     const cam = g.cam;
     const cg = g.gfx.camera;
@@ -769,11 +1028,14 @@ export class Combat implements System {
     const touch = input.device === 'touch';
     const eye = cg.position;
     cg.getWorldDirection(_dir);
+    if (at) _dir.copy(at);
     const base = _dir.clone();
     const special = this.nextShot;
     this.nextShot = null;
     const pellets = special?.slug ? 1 : (w.pellets ?? 1);
-    const maxDist = w.falloff?.[1] ?? 80;
+    const maxDist = (w.falloff?.[1] ?? 80) * (special?.reach ?? 1);
+    const shoved = new Set<Mob>();
+    if (this.steadyT > 0) mult *= SKILL.buffalo_steady!.mult;
     this.vm.fire(Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16), cam.ads > 0.5);
     const muzzle = this.vm.muzzle(cg, new THREE.Vector3());
     g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false);
@@ -796,8 +1058,19 @@ export class Combat implements System {
         if (a2 < (cam.ads > 0.5 ? 1.1 : 1.8) * DEG) dir.copy(_b).divideScalar(d);
       }
       const wall = g.physics.raycast(eye, dir, maxDist);
-      const wallDist = wall ? wall.dist : maxDist;
+      let wallDist = wall ? wall.dist : maxDist;
       const wallN = wall ? wall.normal.clone() : null;
+      if (wall && special?.walls) {
+        // a double charge goes on through one wall, if there is air again behind it within `walls` metres
+        const in_ = wallDist;
+        _c.copy(eye).addScaledVector(dir, in_ + special.walls + 0.05);
+        const back = g.physics.raycast(_c, _d.copy(dir).multiplyScalar(-1), special.walls, undefined, undefined, false);
+        if (back && back.dist > 0.01) {
+          const on = g.physics.raycast(_c, dir, Math.max(0.1, maxDist - in_));
+          wallDist = on ? in_ + special.walls + 0.05 + on.dist : maxDist;
+          g.vfx.impact(_a.copy(eye).addScaledVector(dir, in_), wallN!, 'rock');
+        }
+      }
       let pierce = (special?.pierce ?? 0) + (w.pierce ?? 0);
       let from = 0;
       let end = wallDist;
@@ -805,7 +1078,12 @@ export class Combat implements System {
       for (;;) {
         _c.copy(eye).addScaledVector(dir, from);
         const h = g.mobs.raycast(_c, dir, wallDist - from, _hit);
-        if (!h || struck.has(h.mob)) break;
+        if (!h) break;
+        // still inside the last man: on out through his back (stopping here is why nothing ever went through)
+        if (struck.has(h.mob)) {
+          from += Math.max(0, h.dist) + 0.3;
+          continue;
+        }
         struck.add(h.mob);
         const dist = from + h.dist;
         const r = playerHit({
@@ -813,16 +1091,17 @@ export class Combat implements System {
           level: st.level,
           targetLevel: h.mob.level,
           power: st.power,
-          critBonus: st.crit + (special?.crit ?? 0) + (this.deadeyeT > 0 ? 1 : 0),
+          critBonus: st.crit + (special?.crit ?? 0),
           headshot: h.head,
-          distance: special?.slug ? dist / 3 : dist,
+          distance: dist / (special?.reach ?? 1),
           extraMult: mult * (special?.mult ?? 1) * (special?.slug ? (w.pellets ?? 1) * 0.6 : 1),
           rng: this.rand,
         });
         if (r.damage > 0) {
           hits++;
           head ||= h.head;
-          if (g.mobs.damage(h.mob, r.damage, { crit: r.crit, stagger: w.stagger, staggerMult: special ? 1.6 : 1, dir: dir.clone(), point: h.point.clone(), kind: 'bullet', head: h.head })) kills++;
+          if (g.mobs.damage(h.mob, r.damage, { crit: r.crit, stagger: special?.stagger ?? w.stagger, staggerMult: special ? 1.6 : 1, dir: dir.clone(), point: h.point.clone(), kind: 'bullet', head: h.head, flat: special?.slug, push: shoved.has(h.mob) ? 0 : (special?.push ?? push) })) kills++;
+          shoved.add(h.mob);
         }
         if (pierce-- <= 0) {
           end = dist;
@@ -839,7 +1118,7 @@ export class Combat implements System {
     bus.emit('sfx', { name: `shot_${w.cls}` });
     if (hits) bus.emit('sfx', { name: head ? 'hit_head' : 'hit_bullet' });
     if (kick) {
-      const rc = (w.recoil ?? 2) * DEG * (1 - cam.ads * 0.35) * (this.rapidT > 0 ? 1.4 : 1);
+      const rc = (w.recoil ?? 2) * DEG * (1 - cam.ads * 0.35) * (this.rapidT > 0 ? SKILL.lever_rapid!.params.recoilMult! : 1);
       cam.kick(rc * 0.55, (this.rng.next() - 0.5) * rc * 0.4);
       cam.fovPunch = Math.min(4, 0.6 + (w.recoil ?? 2) * 0.35);
       cam.shake(Math.min(0.35, (w.recoil ?? 2) * 0.035));
@@ -856,11 +1135,11 @@ export class Combat implements System {
     if (this.dash) {
       const d = this.dash;
       d.t += dt;
-      pl.lunge = d.speed;
+      pl.lunge = d.t < d.dur ? d.speed : 0;
       pl.iframes = Math.max(pl.iframes, 0.1);
       if (w && !d.hit && (d.t >= d.dur || g.mobs.nearest(pl.pos, (w.reach ?? 2) * 0.8, pl.yaw, 120))) {
         d.hit = true;
-        this.strike(w, d.mult, { stagger: d.stagger, arc: 140 });
+        this.strike(w, d.mult, { stagger: d.stagger, arc: 140, on: d.on });
       }
       if (d.t >= d.dur + 0.12) {
         pl.lunge = 0;
@@ -873,18 +1152,23 @@ export class Combat implements System {
       m.t -= dt;
       if (m.t <= 0) {
         m.t += m.interval;
-        this.strike(w, m.mult, m.radius ? { radius: m.radius } : {});
+        this.strike(w, m.mult, { radius: m.radius || undefined, pierceArmor: m.pierceArmor, on: m.on });
         if (--m.n <= 0) this.endSwing();
       }
     }
+    const ks = this.keptSkill;
+    ks.t -= dt;
+    for (let i = 0; i < 2; i++) if (input.pressed(i === 0 ? 'skill1' : 'skill2')) Object.assign(ks, { i, t: BUFFER });
     if (!w || busy) return;
     for (let i = 0; i < 2; i++) {
-      if (!input.pressed(i === 0 ? 'skill1' : 'skill2')) continue;
+      // (a press while the hands were busy is kept a moment, and done as they come free)
+      if (ks.i !== i || ks.t <= 0) continue;
       const id = w.skills[i];
       const def = id ? SKILL[id] : undefined;
       if (!def || !id) continue;
       if ((this.cds[id] ?? 0) > 0) continue;
-      if (this.swinging || this.dash || this.multi) continue;
+      if (this.swinging || this.drawn >= 0 || this.dash || this.multi) continue;
+      ks.t = 0;
       if (!g.state.spendStamina(def.cost)) {
         bus.emit('toast', { text: 'Winded', kind: 'warn' });
         continue;
@@ -915,7 +1199,8 @@ export class Combat implements System {
         // from the saddle the horse does the charging, and it lands like a train
         const dur = (saddle ? 0.9 : 0.22) + (p.distance ?? 6) * 0.012;
         if (saddle) g.horse.charge(dur + 0.3);
-        this.dash = { t: 0, dur, speed: (p.distance ?? 6) / dur, mult: s.mult * (saddle ? (p.mountedMult ?? 1.5) : 1), stagger: p.stagger ?? 0.5, hit: false };
+        const cut = p.bleedFrac ? (m: Mob, dmg: number) => m.cut(dmg * p.bleedFrac!, p.bleedSeconds!) : undefined;
+        this.dash = { t: 0, dur, speed: (p.distance ?? 6) / dur, mult: s.mult * (saddle ? (p.mountedMult ?? 1.5) : 1), stagger: p.stagger ?? 0.5, hit: false, on: cut };
         act(s.id === 'knife_lunge' ? 'stab_1' : 'slash_3', 0.8);
         break;
       }
@@ -931,14 +1216,19 @@ export class Combat implements System {
       case 'maul_spike': {
         this.faceTarget(w.reach ?? 2);
         act('heavy_2', 1.2);
-        this.multi = { n: 1, t: 0.3, interval: 1, radius: 0, mult: s.mult, clip: 'heavy_2' };
+        // (`p` is read when it lands: the plate splits, or the man inside it stops)
+        const on = (m: Mob) => {
+          if (p.armorBreak) m.sunder(p.armorBreak, p.poiseBreak ?? 0, p.seconds ?? 8);
+          if (p.stun) m.stun(p.stun);
+        };
+        this.multi = { n: 1, t: 0.3, interval: 1, radius: 0, mult: s.mult, clip: 'heavy_2', pierceArmor: p.armorPierce, on };
         break;
       }
       case 'pick_cave_in':
       case 'maul_quake': {
         act('slam', 1.15);
         const radius = p.radius ?? 4;
-        setTimeout(() => {
+        this.later(0.43, () => {
           if (g.state.dead) return;
           const at = _a.copy(pl.pos).addScaledVector(pl.forward, s.id === 'maul_quake' ? 0.8 : 1.8).clone();
           g.vfx.ring(at, 0.4, radius * 1.1, 0.4, [5, 3.4, 1.6]);
@@ -947,12 +1237,16 @@ export class Combat implements System {
           g.cam.shake(0.6);
           const hit: Mob[] = [];
           for (const m of g.mobs.inRadius(at, radius, hit)) {
-            const r = playerHit({ weapon: w, level: g.state.level, targetLevel: m.level, power: g.state.power, critBonus: g.state.crit, swingMult: s.mult, rng: this.rand });
-            g.mobs.damage(m, r.damage, { crit: r.crit, stagger: 1, staggerMult: 1.5, dir: new THREE.Vector3(m.wpos.x - at.x, 0.4, m.wpos.z - at.z).normalize(), kind: 'blast' });
+            // full at the middle, `falloffEdge` of it at the rim
+            const u = Math.min(1, Math.max(0, Math.hypot(m.wpos.x - at.x, m.wpos.z - at.z) - m.radius) / radius);
+            const r = playerHit({ weapon: w, level: g.state.level, targetLevel: m.level, power: g.state.power, critBonus: g.state.crit, swingMult: s.mult * (1 - (1 - (p.falloffEdge ?? 1)) * u), rng: this.rand });
+            const flat = s.id === 'maul_quake';
+            g.mobs.damage(m, r.damage, { crit: r.crit, stagger: p.stagger ?? 0.5, flat, push: flat ? 3 : 0, dir: new THREE.Vector3(m.wpos.x - at.x, 0.4, m.wpos.z - at.z).normalize(), kind: 'blast' });
+            if (p.stun) m.stun(p.stun);
           }
           g.hitstop(0.09);
           this.endSwing();
-        }, 430);
+        });
         break;
       }
       case 'knife_throw':
@@ -967,36 +1261,40 @@ export class Combat implements System {
         const end = from.clone().addScaledVector(dir, h ? h.dist : wall ? wall.dist : range);
         g.vfx.tracer(from, end, 0.06, [5, 5, 5.5]);
         if (h) {
-          const r = playerHit({ weapon: w, level: g.state.level, targetLevel: h.mob.level, power: g.state.power, critBonus: g.state.crit, headshot: h.head, swingMult: s.mult, rng: this.rand });
-          g.mobs.damage(h.mob, r.damage, { crit: r.crit, stagger: p.stagger ?? 0.4, dir, point: h.point.clone(), kind: 'bullet', head: h.head });
+          const r = playerHit({ weapon: w, level: g.state.level, targetLevel: h.mob.level, power: g.state.power, critBonus: g.state.crit, headshot: h.head, swingMult: s.mult * (h.head ? (p.headshotMult ?? 1) : 1), rng: this.rand });
+          const mob = h.mob;
+          g.mobs.damage(mob, r.damage, { crit: r.crit, stagger: p.stagger ?? 0.4, dir, point: h.point.clone(), kind: 'bullet', head: h.head });
+          if (p.bleedFrac) mob.cut(r.damage * p.bleedFrac, p.bleedSeconds!);
           g.hitstop(0.05);
         }
+        if (p.pickup) this.stick(end, h ? h.mob : null, p.pickup);
         break;
       }
       case 'rev_fan':
-        this.burst = { n: p.shots ?? 6, t: 0, interval: p.interval ?? 0.08, spread: p.spreadMult ?? 2, mult: s.mult };
+        // every round that is in them, up to both cylinders' worth
+        this.burst = { n: Math.min(p.shots ?? 12, this.clips[w.id] ?? w.mag ?? 12), t: 0, interval: p.interval ?? 0.08, spread: p.spreadMult ?? 2, mult: s.mult };
         break;
       case 'rev_deadeye':
-        this.deadeyeT = (p.seconds ?? 4) * (p.timeScale ?? 0.3);
-        g.slow(p.timeScale ?? 0.3, (p.seconds ?? 4) * (p.timeScale ?? 0.3));
+        this.eye = { left: p.seconds ?? 4, marks: [], same: 0, last: null, firing: false, next: 0, mult: s.mult, max: Math.min(p.marks ?? 6, this.clips[w.id] ?? w.mag ?? 6) };
+        g.slow(p.timeScale ?? 0.3, p.seconds ?? 4);
         break;
       case 'lever_rapid':
         this.rapidT = p.seconds ?? 4;
         break;
       case 'lever_crack':
       case 'buffalo_big_fifty':
-        this.nextShot = { mult: s.mult, pierce: p.pierce ?? 1, crit: p.critBonus ?? 0.3, slug: false };
+        this.nextShot = { mult: s.mult, pierce: p.pierce ?? 1, crit: p.critBonus ?? 0.3, slug: false, walls: p.walls ? (p.wallDepth ?? 1) : 0, stagger: p.stagger, push: 0, reach: 1 };
         bus.emit('toast', { text: `${s.name}: next shot`, kind: 'info' });
         break;
       case 'coach_slug':
-        this.nextShot = { mult: s.mult, pierce: p.pierce ?? 1, crit: 0.2, slug: true };
+        this.nextShot = { mult: s.mult, pierce: p.pierce ?? 1, crit: 0.2, slug: true, walls: 0, push: p.knockback ?? 0, reach: p.falloffMult ?? 1 };
         bus.emit('toast', { text: 'Slug loaded', kind: 'info' });
         break;
       case 'coach_both': {
         const clip = this.clips[w.id] ?? 0;
         const n = Math.max(1, Math.min(2, clip));
         this.clips[w.id] = Math.max(0, clip - n);
-        for (let i = 0; i < n; i++) this.shoot(w, (w.spread ?? 8) * 1.2, 1, i === 0);
+        for (let i = 0; i < n; i++) this.shoot(w, (w.spread ?? 8) * 1.2, 1, i === 0, p.knockback);
         pl.impulse.addScaledVector(pl.forward, -(p.selfPush ?? 3));
         g.cam.shake(0.4);
         break;
@@ -1012,7 +1310,6 @@ export class Combat implements System {
   // ================================================================ tonic, dynamite
   private noTonicT = 0;
   private updateTools(dt: number, busy: boolean): void {
-    void dt;
     const g = this.game;
     const st = g.state;
     const pl = g.player;
@@ -1032,31 +1329,172 @@ export class Combat implements System {
       }
     }
     const thrown = st.weapon('thrown');
-    if (thrown && input.pressed('dynamite') && !busy && this.throwCd <= 0) {
-      if (!st.inv.has(DYNAMITE_ITEM)) {
-        bus.emit('toast', { text: 'Out of dynamite', kind: 'warn' });
-        return;
+    if (!this.cook) {
+      if (thrown && input.pressed('dynamite') && !busy && this.throwCd <= 0) {
+        if (!st.inv.has(DYNAMITE_ITEM)) {
+          bus.emit('toast', { text: 'Out of dynamite', kind: 'warn' });
+          return;
+        }
+        // lit in the hand: let go at once and it is an ordinary throw, hold it and the fuse burns (Cook the Fuse)
+        this.cook = { t: 0, sticks: 1, def: thrown };
+        bus.emit('sfx', { name: 'fuse' });
       }
-      st.takeItem(DYNAMITE_ITEM, 1);
-      this.throwCd = 1.1;
-      const cg = g.gfx.camera;
+      return;
+    }
+    const c = this.cook;
+    if (busy) {
+      this.lob(c);
+      return;
+    }
+    c.t += dt;
+    const bundle = SKILL.dyn_bundle!;
+    const had = this.cds.dyn_bundle ?? 0;
+    if (c.sticks === 1 && c.t >= bundle.params.holdSeconds! && had <= 0 && st.inv.count(DYNAMITE_ITEM) >= bundle.params.sticks! && st.spendStamina(bundle.cost)) {
+      c.sticks = bundle.params.sticks!;
+      this.cds.dyn_bundle = bundle.cooldown;
+      bus.emit('toast', { text: 'Three wired together', kind: 'info' });
+    }
+    if (c.t > SKILL.dyn_cook!.params.holdFrom! && Math.random() < 0.6) {
+      g.player.human.sockets.handR.getWorldPosition(_a);
+      g.vfx.burst(_a, { n: 1, speed: [0.5, 2.5], life: [0.12, 0.3], size: [0.03, 0.06], color: [9, 5, 1.6], add: true, gravity: 6 });
+    }
+    if (!input.down('dynamite') || this.fuseOf(c.def) - c.t <= SKILL.dyn_cook!.params.minFuse!) this.lob(c);
+  }
+
+  private fuseOf(w: WeaponDef): number {
+    return Math.min(w.fuse ?? 2.4, 1.7);
+  }
+
+  /** Let the stick go, with whatever fuse it has left. */
+  private lob(c: { t: number; sticks: number; def: WeaponDef }): void {
+    const g = this.game;
+    const st = g.state;
+    const pl = g.player;
+    const thrown = c.def;
+    this.cook = null;
+    st.takeItem(DYNAMITE_ITEM, c.sticks);
+    this.throwCd = 1.1;
+    const cooked = c.t > SKILL.dyn_cook!.params.holdFrom!;
+    const cg = g.gfx.camera;
+    cg.getWorldDirection(_dir);
+    // where the eye is looking, twenty-odd paces out at most
+    const wall = g.physics.raycast(cg.position, _dir, 26);
+    const to = new THREE.Vector3().copy(cg.position).addScaledVector(_dir, wall ? wall.dist : 20);
+    if (!wall) {
+      const gy = g.physics.groundY(to.x, to.y + 4, to.z, 40);
+      if (gy > -Infinity) to.y = gy;
+    }
+    const from = pl.center(new THREE.Vector3()).setY(pl.pos.y + 1.5);
+    if (g.cam.fp < 0.5) {
+      pl.yaw = Math.atan2(_dir.x, _dir.z);
+      pl.anim.play('throw', { speed: 1.5 });
+    }
+    const r = playerHit({ weapon: thrown, level: st.level, targetLevel: st.level, power: st.power, extraMult: c.sticks * (cooked ? SKILL.dyn_cook!.mult : 1), rng: this.rand });
+    const fuse = Math.max(SKILL.dyn_cook!.params.minFuse!, this.fuseOf(thrown) - (cooked ? c.t : 0));
+    g.mobs.bomb(null, from, to, fuse, thrown.radius ?? 5, 0, r.damage);
+    g.mobs.warn(to.x, to.y, to.z, thrown.radius ?? 5, fuse);
+  }
+
+  /** Do something `seconds` from now, on the game's clock. */
+  private later(seconds: number, run: () => void): void {
+    this.soon.push({ t: seconds, run });
+  }
+
+  // ================================================================ dead eye
+  /** While the world crawls: a mark on whoever the eye passes over; then the hammers fall, a shot to a mark. */
+  private updateEye(w: WeaponDef): void {
+    const e = this.eye;
+    if (!e) return;
+    const g = this.game;
+    const cam = g.cam;
+    const cg = g.gfx.camera;
+    const real = g.realDt;
+    const p = SKILL.rev_deadeye!.params;
+    // a mark on the dead is no mark
+    e.marks = e.marks.filter((k) => !k.mob.dead && !k.mob.burrowed);
+    const at = (k: Mark, out: THREE.Vector3) => out.copy(k.at).applyAxisAngle(UP, k.mob.yaw).add(k.mob.wpos);
+    if (!e.firing) {
+      e.left -= real;
+      e.same -= real;
       cg.getWorldDirection(_dir);
-      // where the eye is looking, twenty-odd paces out at most
-      const wall = g.physics.raycast(cg.position, _dir, 26);
-      const to = new THREE.Vector3().copy(cg.position).addScaledVector(_dir, wall ? wall.dist : 20);
-      if (!wall) {
-        const gy = g.physics.groundY(to.x, to.y + 4, to.z, 40);
-        if (gy > -Infinity) to.y = gy;
+      const eye = cg.position;
+      const wall = g.physics.raycast(eye, _dir, w.falloff?.[1] ?? 60);
+      const h = g.mobs.raycast(eye, _dir, wall ? wall.dist : (w.falloff?.[1] ?? 60), _hit);
+      // the same man again only after a moment on him
+      if (h && e.marks.length < e.max && (h.mob !== e.last || e.same <= 0)) {
+        e.last = h.mob;
+        e.same = 0.4;
+        e.marks.push({ mob: h.mob, at: h.point.clone().sub(h.mob.wpos).applyAxisAngle(UP, -h.mob.yaw), head: h.head });
+        bus.emit('sfx', { name: 'hammer_cock' });
       }
-      const from = pl.center(new THREE.Vector3()).setY(pl.pos.y + 1.5);
-      if (g.cam.fp < 0.5) {
-        pl.yaw = Math.atan2(_dir.x, _dir.z);
-        pl.anim.play('throw', { speed: 1.5 });
+      if (!h) e.last = null;
+      if (e.left <= 0 || e.marks.length >= e.max || (input.pressed('attack') && e.left < p.seconds! - 0.15)) {
+        if (!e.marks.length) return this.endEye();
+        e.firing = true;
+        e.next = 0;
+        // the hammers fall in the slow, so it is seen
+        g.slow(p.timeScale!, 0.12 * e.marks.length + 0.1);
       }
-      const r = playerHit({ weapon: thrown, level: st.level, targetLevel: st.level, power: st.power, rng: this.rand });
-      g.mobs.bomb(null, from, to, Math.min(thrown.fuse ?? 2.4, 1.7), thrown.radius ?? 5, 0, r.damage);
-      g.mobs.warn(to.x, to.y, to.z, thrown.radius ?? 5, Math.min(thrown.fuse ?? 2.4, 1.7));
-      bus.emit('sfx', { name: 'fuse' });
+    } else {
+      e.next -= real;
+      if (e.next <= 0) {
+        const k = e.marks.shift();
+        if (!k) return this.endEye();
+        e.next = 0.12;
+        at(k, _a).sub(cg.position);
+        cam.yaw = Math.atan2(_a.x, _a.z);
+        cam.pitch = Math.atan2(_a.y, Math.hypot(_a.x, _a.z));
+        this.clips[w.id] = Math.max(0, (this.clips[w.id] ?? 0) - 1);
+        this.shoot(w, 0, e.mult, false, 0, _a.normalize().clone());
+        if (!e.marks.length) return this.endEye();
+      }
+    }
+    this.eyeMarks.show(e.marks.map((k) => at(k, new THREE.Vector3())), cg);
+  }
+
+  private endEye(): void {
+    if (!this.eye) return;
+    this.eye = null;
+    this.eyeMarks.show([], this.game.gfx.camera);
+  }
+
+  // ================================================================ hatchets left standing
+  private stick(at: THREE.Vector3, mob: Mob | null, reach: number): void {
+    const g = this.game;
+    const w = buildWeapon('hatchet');
+    g.gfx.scene.add(w.mesh);
+    w.mesh.position.copy(at);
+    w.mesh.rotation.set(0.5, Math.random() * 6, 2.2);
+    this.stuck.push({ pos: at.clone(), mob, at: mob ? at.clone().sub(mob.wpos) : new THREE.Vector3(), mesh: w.mesh, t: 14, reach });
+    if (this.stuck.length > 3) this.dropStuck(0);
+  }
+
+  private dropStuck(i: number): void {
+    const s = this.stuck[i]!;
+    s.mesh.removeFromParent();
+    (s.mesh as THREE.Mesh).geometry?.dispose();
+    this.stuck.splice(i, 1);
+  }
+
+  /** It goes where the man it struck goes, falls to the dirt when he does, and is picked up in passing. */
+  private updateStuck(dt: number): void {
+    const g = this.game;
+    for (let i = this.stuck.length - 1; i >= 0; i--) {
+      const s = this.stuck[i]!;
+      s.t -= dt;
+      if (s.mob && !s.mob.dead && !s.mob.gone) s.pos.copy(s.mob.wpos).add(s.at);
+      else {
+        s.mob = null;
+        const gy = g.physics.groundY(s.pos.x, s.pos.y + 0.2, s.pos.z, 20);
+        if (gy > -Infinity) s.pos.y = Math.max(gy + 0.12, s.pos.y - dt * 7);
+      }
+      s.mesh.position.copy(s.pos);
+      const p = g.player.pos;
+      if (s.t < 13.5 && Math.hypot(p.x - s.pos.x, p.z - s.pos.z) < s.reach && Math.abs(p.y - s.pos.y) < 2.2) {
+        this.cds.hatchet_throw = 0;
+        bus.emit('sfx', { name: 'draw' });
+        this.dropStuck(i);
+      } else if (s.t <= 0) this.dropStuck(i);
     }
   }
 
@@ -1071,6 +1509,9 @@ export class Combat implements System {
     // (the train will have gone on by the time they wake: they wake where it comes back to)
     this.diedAboard = !!g.train?.riding;
     this.endSwing();
+    this.endEye();
+    this.cook = null;
+    this.soon.length = 0;
     this.burst = null;
     pl.mode = 'dead';
     // on a slope he goes down along it, not on his back into the hill (camera-logic.ts `lieYaw`)
@@ -1110,9 +1551,9 @@ export class Combat implements System {
       pl.teleport(spot.x, spot.y + 0.5, spot.z, spot.yaw);
       g.cam.yaw = spot.yaw;
       // (once the place is solid round them, find the camera some room)
-      setTimeout(() => {
+      this.later(0.16, () => {
         if (!g.state.dead) g.cam.arrive(pl, spot.yaw, spot.post);
-      }, 160);
+      });
     } else pl.teleport(best.x, (best.y ?? g.terrain.heightAt(best.x, best.z)) + 0.5, best.z, 0);
     pl.iframes = 2;
     bus.emit('player:respawned', { pos: { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z } });
