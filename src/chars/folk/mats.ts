@@ -1,0 +1,356 @@
+// @ts-nocheck
+// What people are made of, in the game's own light (src/base): one material for skin, eyes and the inside of the
+// mouth, one for hair, brows and lashes, and one for everything worn. Written for a phone: no extra pass, no
+// screen-space trick, one shine per light.
+import * as THREE from 'three/webgpu';
+import {
+  Fn, If, abs, atan, min, attribute, cameraPosition, cameraWorldMatrix, clamp, cross, dFdx, dFdy, diffuseColor, dot, float, fract, fwidth, length, max, mix, mx_noise_float,
+  normalView, normalViewGeometry, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, pow, reflect, screenCoordinate, select, sin, smoothstep, sqrt,
+  step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4,
+} from 'three/tsl';
+import { air, skyCol } from '../../base/air';
+import { skyVis } from '../../base/light';
+import { fabric } from './grain';
+
+/** what a person's materials ask of the person each frame */
+export function handles(info) {
+  const eye = (i) => uniform(new THREE.Vector4(...(info.eyes[i] ?? [0, 0, 0]), info.radius));
+  return {
+    /** the world as the head sees it: metres from the head joint */
+    toHead: uniform(new THREE.Matrix4()),
+    /** how far each eye is shut */
+    shut: uniform(new THREE.Vector2()),
+    /** heights of the lids over each ball in its middle: left upper, left lower, right upper, right lower */
+    lids: uniform(new THREE.Vector4()),
+    /** how far the lips are apart */
+    open: uniform(0),
+    /** a blow, as the base's own materials show it */
+    uFlash: uniform(0),
+    uFlashCol: uniform(new THREE.Color(3, 1.9, 1.1)),
+    uTint: uniform(new THREE.Color(1, 1, 1)),
+    uOpacity: uniform(1),
+    eyes: [eye(0), eye(1)],
+    clay: uniform(0),
+  };
+}
+
+const HEAD_JOINT = new THREE.Vector3(0, 1.61, 0);
+
+/** what a hat's brim, the nose and the head itself keep from this place: a soft answer without a shadow map */
+function kept(h, info, parts) {
+  const p = h.toHead.mul(vec4(positionWorld, 1)).xyz.toVar();
+  const o = (a) => vec3(...a);
+  const eyeY = info.eyes[0][1] - HEAD_JOINT.y;
+  const eyeZ = info.eyes[0][2];
+  const globe = (l, c, r, soft) => {
+    const q = p.sub(o(c)).div(o(r));
+    const k = l.div(o(r));
+    const t = dot(q, k).negate().div(max(dot(k, k), 1e-6));
+    const near = length(q.add(k.mul(max(t, 0))));
+    return smoothstep(1.0 + soft, 1.0 - soft, near).mul(smoothstep(0.0, 0.004, t)).mul(smoothstep(0.98, 1.12, length(q)));
+  };
+  return (L) => {
+    const l = normalize(h.toHead.mul(cameraWorldMatrix.mul(vec4(L, 0))).xyz).toVar();
+    const lit = float(1).toVar();
+    if (info.brim && parts.brim) {
+      const b = info.brim;
+      const t = float(b.y).sub(p.y).div(max(l.y, 0.02));
+      const at = p.add(l.mul(t));
+      const d = length(vec2(at.x.div(b.rx), at.z.sub(b.z).div(b.rz)));
+      const soft = clamp(t.mul(0.6), 0.03, 0.3);
+      lit.mulAssign(float(1).sub(smoothstep(float(1).add(soft), float(1).sub(soft), d).mul(smoothstep(0.02, 0.14, l.y)).mul(step(p.y, b.y)).mul(parts.brim)));
+    }
+    if (parts.nose) lit.mulAssign(float(1).sub(globe(l, [0, eyeY - 0.03, eyeZ + 0.017], [0.0095, 0.021, 0.0165], 0.28).mul(parts.nose)));
+    if (parts.head) lit.mulAssign(float(1).sub(globe(l, [0, eyeY - 0.022, eyeZ - 0.085], [0.072, 0.108, 0.088], 0.22).mul(parts.head)));
+    return lit;
+  };
+}
+
+// ---------------------------------------------------------------- skin, eyes, mouth
+/** how far past the edge of light each colour reaches under the skin */
+const REACH = [0.36, 0.16, 0.09];
+
+class FleshLight extends THREE.PhysicalLightingModel {
+  constructor(skin, thin, keep) {
+    super();
+    this.skin = skin;
+    this.thin = thin;
+    this.keep = keep;
+  }
+  direct(data, builder) {
+    const lightColor = data.lightColor.mul(this.keep(data.lightDirection)).toVar();
+    super.direct({ ...data, lightColor }, builder);
+    const { lightDirection: L, reflectedLight } = data;
+    const fine = dot(normalView, L);
+    const broad = dot(normalViewGeometry, L);
+    const w = vec3(...REACH).mul(this.skin);
+    // red feels the broad shape of the face, blue the pores
+    const soft = clamp(mix(vec3(fine), vec3(broad), vec3(0.7, 0.45, 0.25)).add(w), 0, 2).div(w.add(1).mul(w.add(1)));
+    reflectedLight.directDiffuse.addAssign(soft.sub(clamp(fine, 0, 1)).mul(this.skin).mul(lightColor).mul(diffuseColor.rgb).div(Math.PI));
+    const behind = pow(clamp(dot(normalize(L.add(normalViewGeometry.mul(0.35))).negate(), positionViewDirection), 0, 1), 3).mul(0.7).add(0.12).mul(clamp(broad.negate().add(0.3), 0, 1));
+    reflectedLight.directDiffuse.addAssign(data.lightColor.mul(vec3(0.6, 0.13, 0.05)).mul(behind).mul(this.thin).mul(0.5));
+  }
+}
+
+class FleshMaterial extends THREE.MeshPhysicalNodeMaterial {
+  setupLightingModel() {
+    return this.flesh;
+  }
+}
+
+/** attribute `part`: x which part (0 skin, 1 his left eye, 2 his right eye, 3 teeth, 4 gums, tongue and throat), y open to the sky, z how thin, w spare */
+export function fleshMaterial(file, h) {
+  const { info } = file;
+  const m = new FleshMaterial();
+  const part = attribute('part', 'vec4');
+  const id = varying(part.x.mul(255)).setInterpolation('flat');
+  const sky = varying(part.y);
+  const thinV = varying(part.z);
+  const isEye = step(0.5, id).mul(step(id, 2.5));
+  const isMouth = step(2.5, id);
+  const isTooth = isMouth.mul(step(id, 3.5));
+  const skin = float(1).sub(step(0.5, id));
+  const at = varying(positionGeometry);
+  // --- skin
+  const map = texture(file.color, uv());
+  const detail = texture(file.detail, uv());
+  const pores = fabric(uv().mul(vec2(34, 34)), 0);
+  const near = smoothstep(1.5, 0.35, length(positionView));
+  const mottled = mx_noise_float(at.mul(90)).mul(0.6).add(mx_noise_float(at.mul(260)).mul(0.4));
+  let col = map.rgb.mul(h.uTint);
+  col = col.mul(mix(vec3(1), vec3(1.05, 0.965, 0.95), smoothstep(-0.3, 0.6, mottled)));
+  // (a closed lid is painted from a sliver of skin: it takes the tone round it)
+  for (const [i, e] of h.eyes.entries()) {
+    const q = at.sub(e.xyz).div(vec3(0.0175, 0.0115, 0.03));
+    const on = smoothstep(1, 0.5, length(vec3(q.x, q.y, q.z.sub(0.4).mul(0.6)))).mul(i ? h.shut.y : h.shut.x);
+    col = mix(col, map.level(5).rgb.mul(vec3(0.86, 0.76, 0.72)), on.mul(0.8).mul(skin));
+  }
+  col = mix(col, vec3(0.42, 0.4, 0.38), h.clay);
+  // --- the inside of the mouth: the deeper the darker
+  const deep = smoothstep(-0.026, 0.004, at.z.sub(info.mouth[2]));
+  const mouthCol = mix(vec3(0.3, 0.075, 0.06), vec3(0.62, 0.54, 0.42), isTooth).mul(deep.mul(0.85).add(0.06)).mul(mix(0.35, 1, h.open)).mul(sky.mul(0.6).add(0.4));
+  // --- eyes: an iris behind a wet cornea
+  const side = step(1.5, id);
+  const ball = mix(h.eyes[0], h.eyes[1], side);
+  const q = at.sub(ball.xyz);
+  const R = info.radius;
+  const IRIS = 0.0059;
+  // where the look goes in below the cornea: the ball's own surface numbers turned into a frame
+  const euv = uv().sub(0.5).mul(0.04); // metres across the unturned ball
+  const px = dFdx(positionView), py = dFdy(positionView), ux = dFdx(euv), uy = dFdy(euv);
+  const N0 = normalize(normalViewGeometry);
+  const T0 = cross(py, N0).mul(ux.x).add(cross(N0, px).mul(uy.x));
+  const B0 = cross(py, N0).mul(ux.y).add(cross(N0, px).mul(uy.y));
+  const s0 = max(dot(T0, T0), max(dot(B0, B0), 1e-20)).sqrt();
+  const V = positionViewDirection;
+  const vt = vec3(dot(T0.div(s0), V), dot(B0.div(s0), V), max(dot(N0, V), 0.25));
+  const out = length(euv).div(IRIS);
+  const sunk = max(float(1).sub(out.mul(out)), 0).mul(0.0021).add(0.0002);
+  const hit = euv.sub(vt.xy.div(vt.z).mul(sunk).mul(0.72));
+  const eyeCol = Fn(() => {
+    const c = vec3(0).toVar();
+    If(isEye.greaterThan(0.5), () => {
+      const r = length(hit).div(IRIS);
+      const a = atan(hit.y, hit.x);
+      const round = vec3(sin(a), sin(a.add(1.5708)), 0);
+      const fibre = mx_noise_float(round.mul(8).add(vec3(0, 0, r.mul(1.6)))).mul(0.6).add(mx_noise_float(round.mul(21).add(vec3(0, 0, r.mul(2.8)))).mul(0.55)).mul(0.5).add(0.5);
+      const collar = smoothstep(0.64, 0.46, r).mul(smoothstep(0.32, 0.44, r));
+      const iris = mix(vec3(...info.look.ring), vec3(...info.look.iris), clamp(fibre.mul(1.35).mul(smoothstep(1.02, 0.5, r)).add(collar.mul(0.4)), 0, 1))
+        .mul(smoothstep(1.0, 0.8, r).mul(0.72).add(0.28))
+        .mul(smoothstep(0.33, 0.41, r))
+        .mul(smoothstep(0.004, -0.005, hit.y).mul(0.8).add(0.7));
+      const across = abs(q.x).div(R);
+      const white = mix(vec3(0.46, 0.415, 0.375), vec3(0.4, 0.22, 0.18), smoothstep(0.62, 0.98, across).mul(0.7));
+      const lidUp = mix(h.lids.x, h.lids.z, side), lidLow = mix(h.lids.y, h.lids.w, side);
+      const bend = q.x.mul(q.x);
+      const top = lidUp.sub(bend.mul(26)), low = lidLow.add(bend.mul(17));
+      const lid = smoothstep(-0.0004, 0.0052, top.sub(q.y)).mul(0.8).add(0.2).mul(smoothstep(-0.0006, 0.0018, q.y.sub(low)).mul(0.4).add(0.6));
+      c.assign(mix(white, iris, smoothstep(1.06, 0.94, out)).mul(lid).mul(smoothstep(1.1, 0.6, across).mul(0.45).add(0.55)));
+    });
+    return c;
+  })();
+  const albedo = mix(mix(col, mouthCol, isMouth), eyeCol, isEye);
+  m.colorNode = albedo;
+  m.metalness = 0;
+  m.ior = 1.42;
+  const rough = clamp(detail.b.add(pores.b.sub(0.5).mul(0.22).mul(near)), 0.26, 1);
+  m.roughnessNode = mix(mix(rough, float(0.28), isMouth), smoothstep(0.9, 1.15, out).mul(0.1).add(0.09), isEye);
+  // the face's own folds, and pores over them
+  const slope = detail.rg.sub(0.5).mul(info.planes ? 0 : 1.5).add(pores.rg.sub(0.5).mul(info.planes ? 0 : 0.55).mul(near)).mul(skin);
+  m.normalNode = Fn(() => {
+    // (measured along the cylinder the picture is wrapped round: one frame for the whole face, no seams)
+    const u = uv();
+    const a = dFdx(u), b = dFdy(u);
+    const n = normalize(normalViewGeometry);
+    const T = cross(py, n).mul(a.x).add(cross(n, px).mul(b.x));
+    const B = cross(py, n).mul(a.y).add(cross(n, px).mul(b.y));
+    const s = max(dot(T, T), dot(B, B));
+    const k = select(s.greaterThan(0), float(1).div(sqrt(max(s, 1e-24))), float(0));
+    return normalize(n.sub(T.mul(slope.x).add(B.mul(slope.y)).mul(k)));
+  })();
+  const shade = mix(mix(max(sky, 0.1), sky.mul(0.5).mul(h.open), isMouth), float(0.85), isEye);
+  m.specularIntensityNode = mix(shade.mul(info.planes ? 0.25 : 0.8), float(1), isEye);
+  m.aoNode = mix(pow(shade, 1.1), float(0.8), isEye);
+  // the sky in a wet eye: without it an eye is a painted ball
+  const Rv = reflect(normalize(positionWorld.sub(cameraPosition)), normalWorld);
+  const glass = Fn(() => {
+    const c = vec3(0).toVar();
+    If(isEye.greaterThan(0.5), () => {
+      const f = pow(float(1).sub(clamp(dot(normalView, V), 0, 1)), 5).mul(0.9).add(0.03);
+      const up = mix(air.groundCol.mul(0.5), skyCol(vec3(Rv.x, max(Rv.y, 0.02), Rv.z)), smoothstep(-0.08, 0.12, Rv.y));
+      const lidUp = mix(h.lids.x, h.lids.z, side);
+      c.assign(up.mul(f).mul(skyVis.mul(0.9).add(0.02)).mul(smoothstep(0.0, 0.003, lidUp.sub(q.y))));
+    });
+    return c;
+  })();
+  const edge = pow(float(1).sub(max(dot(normalView, V), 0)), 2.6);
+  m.emissiveNode = mix(glass, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
+  m.flesh = new FleshLight(skin.mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.9, nose: info.planes ? 0 : 0.75, head: 0.85 }));
+  m.uniforms = h;
+  return m;
+}
+
+// ---------------------------------------------------------------- hair
+class HairLight extends THREE.PhysicalLightingModel {
+  constructor(o) {
+    super();
+    Object.assign(this, o);
+  }
+  direct(data) {
+    const { lightDirection: L, reflectedLight } = data;
+    const lightColor = data.lightColor.mul(this.keep(L)).toVar();
+    const n = normalView;
+    const lit = clamp(dot(n, L).add(0.4).div(1.4), 0, 1);
+    const halfway = normalize(L.add(positionViewDirection));
+    reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(lit).mul(this.open).div(Math.PI));
+    // light runs along a hair: a tight pale streak and a wide one in the hair's own colour
+    const streak = (by, tight) => {
+      const a = normalize(this.along.add(n.mul(this.shift.add(by))));
+      const c = dot(a, halfway);
+      return pow(sqrt(max(float(1).sub(c.mul(c)), 0)), tight).mul(smoothstep(-1, 0, c));
+    };
+    const back = clamp(dot(L.negate(), positionViewDirection), 0, 1);
+    const shine = vec3(streak(-0.09, 70)).mul(0.05).mul(this.gloss);
+    const tinted = diffuseColor.rgb.mul(4.2).mul(streak(0.1, 18).mul(0.055).mul(this.gloss).add(pow(back, 6).mul(0.5)));
+    reflectedLight.directSpecular.addAssign(lightColor.mul(shine.add(tinted)).mul(lit).mul(this.open));
+  }
+}
+class HairMaterial extends THREE.MeshPhysicalNodeMaterial {
+  setupLightingModel() {
+    return this.hairs;
+  }
+}
+
+/** attribute `lock`: x which column of the picture / 8, y a number of its own, z open to the sky, w how grey; `along`: the way the hair runs */
+export function hairMaterial(file, h, tier) {
+  const { info } = file;
+  const m = new HairMaterial({ side: info.planes ? THREE.FrontSide : THREE.DoubleSide, metalness: 0 });
+  const lock = attribute('lock', 'vec4');
+  const own = varying(lock.y), sky = varying(lock.z), grey = varying(lock.w);
+  const col = varying(lock.x.mul(255)).setInterpolation('flat');
+  const s = uv();
+  const solid = step(7.5, col); // the shell under the locks, and hair cut in planes
+  const brow = step(6.5, col).mul(step(col, 7.5));
+  const st = vec2(min(col, 7).add(s.x.mul(0.96).add(0.02)).div(8), s.y);
+  const lockTex = texture(file.locks, st);
+  const along = normalize(transformNormalToView(varying(attribute('along', 'vec3'))));
+  const strands = info.planes ? float(0.5) : fabric(vec2(s.x.mul(9), s.y.mul(0.5)), 6).r;
+  const bright = mix(lockTex.r, mix(0.25, 0.8, strands), solid);
+  const deep = mix(lockTex.g, mix(0.45, 0.8, strands), solid);
+  const hairNo = mix(lockTex.b, strands, solid);
+  // grey comes hair by hair, and thickest in the streaks that sweep back from the brow
+  const isGrey = smoothstep(float(1).sub(grey), float(1.12).sub(grey), hairNo.mul(0.75).add(own.mul(0.25)));
+  const base = mix(vec3(...info.look.hairRoot), vec3(...info.look.hairTip), smoothstep(0.05, 0.9, s.y).mul(0.6).add(own.mul(0.4)));
+  const hue = info.planes ? mix(base, vec3(...info.look.grey), grey) : mix(base, vec3(...info.look.grey), isGrey);
+  m.colorNode = mix(hue.mul(bright.mul(bright).mul(1.2).add(0.18)).mul(deep.mul(0.6).add(0.4)), vec3(...info.look.hairRoot).mul(0.9), brow).mul(h.uTint);
+  const alpha = mix(lockTex.a, 1, solid);
+  if (!info.planes) {
+    if (tier === 'phone') {
+      // four samples a pixel carry the half tones of a hair's edge
+      m.alphaToCoverage = true;
+      m.alphaTestNode = null;
+      m.opacityNode = smoothstep(0.16, max(fwidth(alpha), 0.001).add(0.42), alpha);
+      m.maskNode = alpha.greaterThan(0.1);
+    } else {
+      const noise = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189).add(air.time.mul(7.3)));
+      m.maskNode = alpha.greaterThan(noise.mul(0.5).add(0.2));
+    }
+    m.maskShadowNode = alpha.greaterThan(0.45);
+  }
+  m.roughnessNode = float(0.62);
+  m.specularIntensityNode = float(0.2);
+  m.aoNode = sky.mul(deep.mul(0.6).add(0.4));
+  const edge = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.6);
+  m.emissiveNode = h.uFlashCol.mul(edge).mul(h.uFlash);
+  m.hairs = new HairLight({
+    along, shift: hairNo.sub(0.5).mul(0.34).add(own.sub(0.5).mul(0.22)), open: sky.mul(0.85).add(0.15),
+    gloss: info.planes ? float(0.25) : pow(bright, 2).mul(2.2).add(0.15).mul(float(1).sub(brow.mul(0.7))), keep: kept(h, info, { brim: 0.92, head: 0.5 }),
+  });
+  m.uniforms = h;
+  return m;
+}
+
+// ---------------------------------------------------------------- cloth, felt, leather, brass
+class WearLight extends THREE.PhysicalLightingModel {
+  constructor(keep, fuzz) {
+    super();
+    this.keep = keep;
+    this.fuzz = fuzz;
+  }
+  direct(data, builder) {
+    const lightColor = data.lightColor.mul(this.keep(data.lightDirection)).toVar();
+    super.direct({ ...data, lightColor }, builder);
+    // the nap of felt and wool catches light at its edge
+    const n = dot(normalView, data.lightDirection);
+    const rim = pow(float(1).sub(clamp(dot(normalView, positionViewDirection), 0, 1)), 3);
+    data.reflectedLight.directDiffuse.addAssign(lightColor.mul(diffuseColor.rgb).mul(clamp(n.add(0.35), 0, 1).mul(rim).mul(this.fuzz).mul(0.22)));
+  }
+}
+class WearMaterial extends THREE.MeshPhysicalNodeMaterial {
+  setupLightingModel() {
+    return this.wear;
+  }
+}
+
+/** attribute `color`: the cloth's colour, alpha open to the sky; `stuff`: x which weave (see grain.ts), y roughness, z metal, w how worn; uv in metres of cloth */
+export function wearMaterial(file, h, opts = {}) {
+  const { info } = file;
+  const m = new WearMaterial({ side: opts.side ?? THREE.FrontSide });
+  const c = attribute('color', 'vec4');
+  const stuff = attribute('stuff', 'vec4');
+  const col = varying(c.rgb), sky = varying(c.a);
+  const weave = varying(stuff.x.mul(255)).setInterpolation('flat');
+  const rough = varying(stuff.y), metal = varying(stuff.z), worn = varying(stuff.w);
+  const near = smoothstep(9, 1.2, length(positionView));
+  const g = fabric(uv(), weave);
+  const at = varying(positionGeometry);
+  const blot = mx_noise_float(at.mul(9)).mul(0.6).add(mx_noise_float(at.mul(31)).mul(0.4));
+  const lin = col.mul(col).mul(col.mul(0.305).add(0.683)).add(col.mul(0.0125)); // (the file's colours are sRGB)
+  // sun and dust: paler where it rubs, darker in the weave
+  let cc = lin.mul(g.b.sub(0.5).mul(0.55).mul(near).add(1)).mul(blot.mul(0.13).add(1));
+  cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
+  m.colorNode = cc.mul(h.uTint);
+  m.roughnessNode = clamp(rough.add(g.b.sub(0.5).mul(-0.25)), 0.12, 1);
+  m.metalnessNode = metal;
+  m.specularIntensityNode = mix(sky.mul(0.5), float(1), metal);
+  m.aoNode = sky;
+  const slope = g.rg.sub(0.5).mul(1.1).mul(near).mul(info.planes ? 0 : 1);
+  m.normalNode = Fn(() => {
+    const u = uv();
+    const px = dFdx(positionView), py = dFdy(positionView), a = dFdx(u), b = dFdy(u);
+    const n = info.planes ? normalize(cross(px, py)) : normalize(normalViewGeometry);
+    const T = cross(py, n).mul(a.x).add(cross(n, px).mul(b.x));
+    const B = cross(py, n).mul(a.y).add(cross(n, px).mul(b.y));
+    const s = max(dot(T, T), dot(B, B));
+    const k = select(s.greaterThan(0), float(1).div(sqrt(max(s, 1e-24))), float(0));
+    return normalize(n.sub(T.mul(slope.x).add(B.mul(slope.y)).mul(k)));
+  })();
+  const edge = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.6);
+  // brass and buckles need something to mirror
+  const Rv = reflect(normalize(positionWorld.sub(cameraPosition)), normalWorld);
+  const mirror = mix(air.groundCol, skyCol(vec3(Rv.x, max(Rv.y, 0.02), Rv.z)), smoothstep(-0.2, 0.2, Rv.y)).mul(cc).mul(metal).mul(skyVis.mul(0.8).add(0.12)).mul(sky);
+  m.emissiveNode = mix(mirror, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
+  m.wear = new WearLight(kept(h, info, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
+  m.uniforms = h;
+  return m;
+}
