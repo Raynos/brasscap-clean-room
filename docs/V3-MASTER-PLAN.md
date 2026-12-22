@@ -411,8 +411,8 @@ to switch on. The birds stop *before* an ambush.
 plain with washes, scrub and tracks. They replace boxes painted on the sky.
 
 **Light.** The sun never moves, so bake it: warm light bounced from rock into
-shade, stored on the mesh, and as light points in the air so people, the mare and the
-beasts catch the same glow. Calm the orange paint.
+shade, stored on the mesh, and as light points in the air so people, the mare
+and the beasts catch the same glow. Calm the orange paint.
 
 **Air.** Haze placed by hand, with shadow in it; shafts at mine mouths and
 saloon windows; dust from hooves and wheels. The storm gets depth, grit round
@@ -454,8 +454,8 @@ lashes, so hair comes down first.
 
 **Making them different** is what Nalati missed: there, everyone shared one
 head. Each of the 17 gets their own skull, age, posture, hands and hat, known
-from the outline at 30 m. Thirteen sheets are painted, Sam and Amos among them
-(`docs/v3/art/cast/`). **Still to paint:** 16 of the 17 townspeople.
+from the outline at 30 m. All of them are painted, with Sam, Amos, the bosses
+and three drifters (`docs/v3/art/cast/`). Six places are in `art/places/`.
 
 ### 5.7 Motion
 
@@ -818,7 +818,7 @@ In `docs/v3/research/`. Each file says what was seen and what was not.
 | `opus-plan-review.md`          | 28 faults found in the first draft|
 | `codex-plan-review.md`         | 14 more, from Astra               |
 
-Pictures are in `docs/v3/art/`: ten look paintings, thirteen cast sheets, and
+Pictures are in `docs/v3/art/`: ten look paintings, 29 cast sheets, six places, and
 four tests with their patches. Where this plan and a research file disagree,
 this plan is newer.
 
