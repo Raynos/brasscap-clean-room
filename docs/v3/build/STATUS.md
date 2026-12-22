@@ -17,3 +17,16 @@ collection: read them before each merge. Update `lanes`, `phases`, `wall`,
 **Wave 1**, started 22 December 2026. Worktrees in `tmp/wt/<lane>`, branches
 `v3/<lane>`: Solid, World, People, Beasts, Story. World's three.js upgrade
 merges first, alone.
+
+## Merged to main
+
+- three.js 0.188 (World).
+- Fair fights, honest skill cards, hit reactions, parry, perfect dodge
+  (Beasts, first part). 833 tests pass.
+
+## Waiting
+
+- **Story must not merge before its opening works.** Its new quest 1 starts on
+  the train roof; without the roof run the game cannot be finished.
+- `tmp/wt/integrate` (branch `v3/integrate`, port 5300) is where merges are
+  tested before they reach `main`.
