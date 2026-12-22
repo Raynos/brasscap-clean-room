@@ -11,7 +11,9 @@ import type { Vfx } from '../vfx';
 import { buildBody, type Body } from './body';
 import { blindToTrain, landsIn } from './slots-logic';
 import { clearGround } from './clear-ground';
+import { cameFrom, closeSpeed, MEND, MEND_AFTER, OPEN } from '../blows-logic';
 import { armourFactor, plateOf } from './foe-logic';
+import { RISE } from './body';
 import { CLEAR, RISE_REACH, clearSpot, fairAttack } from './fair-logic';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
 
@@ -106,6 +108,8 @@ const _c = new THREE.Vector3();
 const _d = new THREE.Vector3();
 const _q = new THREE.Quaternion();
 const _xz = { x: 0, z: 0 };
+/** The drifter's middle to the front of them, m. */
+const MAN = 0.34;
 const DEG = Math.PI / 180;
 let nextUid = 1;
 
@@ -166,8 +170,14 @@ export class Mob implements MobView {
   private splitArmor = 0;
   private splitPoise = 0;
   private splitUntil = -1;
+  /** Guard: 0 whole, 1 broken (blows-logic.ts); and seconds it still stands open to a finisher. */
+  strain = 0;
+  openT = 0;
+  /** Flat on the ground. */
+  down = false;
   /** Bound with the rope until then (own clock). */
   tiedUntil = -1;
+  private mendAt = 0;
   /** Attacks begun so far. */
   attacks = 0;
   hitAt = -99;
@@ -323,11 +333,11 @@ export class Mob implements MobView {
     return this.body.radius;
   }
   get height(): number {
-    return this.body.height;
+    return this.down ? Math.min(this.body.height, Math.max(0.6, this.body.radius * 1.6)) : this.body.height;
   }
   /** Centre of mass in the world. */
   center(out: THREE.Vector3): THREE.Vector3 {
-    return out.copy(this.wpos).setY(this.wpos.y + this.body.height * 0.55);
+    return out.copy(this.wpos).setY(this.wpos.y + this.height * 0.55);
   }
 
   // ---------------------------------------------------------------- MobView: commands
@@ -479,11 +489,17 @@ export class Mob implements MobView {
       this.frame.node.getWorldQuaternion(_q).invert();
       _c.applyQuaternion(_q);
     }
-    this.callOff();
-    this.staggerT = Math.max(this.staggerT, seconds);
     if (tied) this.tiedUntil = this.time + seconds;
-    this.body.stagger();
-    this.body.aim(0, 0);
+    // hauled off his feet toward the thrower (or, too much man for that, only checked)
+    if (seconds > 1) {
+      this.knock(cameFrom(this.yaw, _c.x, _c.z), Math.max(this.staggerT, seconds));
+      this.staggerT = Math.max(this.staggerT, seconds);
+    } else {
+      this.callOff();
+      this.staggerT = Math.max(this.staggerT, seconds);
+      this.body.stagger();
+      this.body.aim(0, 0);
+    }
     this.push.set(_c.x, 0, _c.z).multiplyScalar(pull);
   }
 
@@ -518,6 +534,53 @@ export class Mob implements MobView {
     this.splitUntil = this.time + seconds;
   }
 
+  /** Off its feet, away from a blow that came from `from`, and up again when `seconds` are nearly out. */
+  private knock(from: number, seconds: number): void {
+    this.callOff();
+    this.staggerT = this.down ? Math.max(this.staggerT, Math.min(seconds, 1.4)) : seconds;
+    this.body.aim(0, 0);
+    this.body.setAir(false);
+    if (this.body.fall && !this.wyrm && !this.flying && seconds > RISE) {
+      this.down = true;
+      this.body.fall(from);
+    } else this.body.stagger(from);
+  }
+
+  /** Wear its guard down; returns true at the blow that breaks it. */
+  strainBy(n: number): boolean {
+    if (this.dead || this.openT > 0 || this.burrowed || this.invulnerable) return false;
+    this.strain += n;
+    if (this.strain < 1) return false;
+    this.strain = 0;
+    this.openT = this.def.boss ? OPEN.boss : OPEN.common;
+    this.callOff();
+    this.staggerT = Math.max(this.staggerT, this.openT);
+    this.body.aim(0, 0);
+    this.body.setAir(false);
+    if (!this.down) {
+      if (this.body.daze) this.body.daze(true);
+      else this.body.stagger();
+    }
+    return true;
+  }
+
+  /** The finisher has been had: up, or down for good. */
+  shut(): void {
+    this.openT = 0;
+    this.body.daze?.(false);
+  }
+
+  /** Can a blade turn the blow it is about to land? */
+  get turnable(): boolean {
+    const a = this.cur;
+    return !!a && !this.dead && (a.kind === 'melee' || a.kind === 'swoop') && !('armored' in a && a.armored);
+  }
+  /** One that no blade turns: get out of the way of it. */
+  get grave(): boolean {
+    const a = this.cur;
+    return !!a && !this.dead && !this.turnable && (a.kind === 'melee' || a.kind === 'aoe' || a.kind === 'charge' || a.kind === 'leap' || a.kind === 'swoop');
+  }
+
   /** Thrown along `dir` (world) at `speed` m/s; heavy ones less. */
   shove(dir: THREE.Vector3, speed: number): void {
     _c.copy(dir).setY(0).normalize();
@@ -531,7 +594,7 @@ export class Mob implements MobView {
     this.callOff();
     // (exactly so long: the blow that did it may have knocked it down for more or less)
     this.staggerT = this.time < this.tiedUntil ? Math.max(this.staggerT, seconds) : this.def.boss ? seconds / 2 : seconds;
-    this.body.stagger();
+    if (!this.down) this.body.stagger();
     this.body.aim(0, 0);
     this.body.setAir(false);
   }
@@ -564,25 +627,24 @@ export class Mob implements MobView {
     this.hp -= amount;
     this.hurt += amount;
     this.hitAt = this.time;
-    this.body.flinch(Math.max(0.2, shove.amount));
+    this.mendAt = this.time + MEND_AFTER;
+    const from = cameFrom(this.yaw, dir.x, dir.z);
+    this.body.flinch(Math.max(0.2, shove.amount), from);
     if (this.hp <= 0) {
       this.hp = 0;
       this.dead = true;
       this.callOff();
       this.staggerT = 0;
-      // fall away from the blow
-      const fwd = Math.sin(this.yaw) * dir.x + Math.cos(this.yaw) * dir.z;
-      this.body.die(fwd > 0);
+      this.openT = 0;
+      // fall away from the blow; with no weight in it, straight down
+      this.body.die(from, shove.amount < 0.05);
       this.body.aim(0, 0);
       this.push.set(dir.x, 0, dir.z).multiplyScalar(this.flying ? 2 : 3.2);
       return true;
     }
     const armored = this.cur && 'armored' in this.cur && this.cur.armored;
     if (shove.knockdown && !this.wyrm) {
-      this.callOff();
-      this.staggerT = shove.seconds;
-      this.body.stagger();
-      this.body.aim(0, 0);
+      this.knock(from, shove.seconds);
       this.push.set(dir.x, 0, dir.z).multiplyScalar(4.5);
     } else if (shove.flinch) {
       if (this.cur && !armored && this.atkT < this.cur.windup && this.cur.kind !== 'erupt') {
@@ -753,6 +815,12 @@ export class Mob implements MobView {
       this.staggerT -= dt;
       this.wantSpeed = 0;
     }
+    if (this.down && this.staggerT <= RISE) {
+      this.down = false;
+      this.body.rise?.();
+    }
+    if (this.openT > 0 && (this.openT -= dt) <= 0) this.shut();
+    if (this.strain > 0 && this.time > this.mendAt) this.strain = Math.max(0, this.strain - MEND * dt);
     let lockMove = false;
     let scripted = false;
     if (this.cur) {
@@ -1018,7 +1086,23 @@ export class Mob implements MobView {
           // track the target until just before the blow
           if (t < a.windup - 0.14) this.facePlayer();
           else this.faceSet = false;
-          if (a.lunge && t > a.windup * 0.55) {
+          // the last of it is a step that brings the blade to the drifter and no further: short of
+          // them it cut air, and past them it cut through
+          const want = this.wyrm || this.flying ? undefined : this.body.contact?.();
+          if (want !== undefined) {
+            const left = a.windup - t;
+            const from = Math.max(0.3, a.lunge ? a.windup * 0.45 : 0);
+            const gap = this.dist - MAN;
+            if (left < from && gap < a.reach + (a.lunge ?? 0) + 1) {
+              const v = closeSpeed(gap, want, left, a.lunge ? Math.max(6, a.lunge / from) : 4.5);
+              if (left > 0.14) this.yaw += THREE.MathUtils.clamp(wrap(Math.atan2(p.x - this.pos.x, p.z - this.pos.z) - (this.body.skew?.() ?? 0) - this.yaw), -9 * dt, 9 * dt);
+              const way = this.yaw + (this.body.skew?.() ?? 0);
+              this.step(dt, Math.sin(way) * v, Math.cos(way) * v);
+              this.vel.set(0, 0, 0);
+              this.carried = Math.abs(v);
+              return 'scripted';
+            }
+          } else if (a.lunge && t > a.windup * 0.55) {
             const v = a.lunge / (a.windup * 0.45);
             this.step(dt, Math.sin(this.yaw) * v, Math.cos(this.yaw) * v);
             this.vel.set(0, 0, 0);
@@ -1028,7 +1112,8 @@ export class Mob implements MobView {
           }
         } else if (!this.fired) {
           this.fired = true;
-          if (this.playerInArc(a.reach, a.arc)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
+          const want = this.wyrm || this.flying ? undefined : this.body.contact?.();
+          if ((want === undefined || this.dist - MAN < want + 0.45) && this.playerInArc(a.reach, a.arc)) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'melee' });
         }
         done(a.windup + a.recover);
         return 'hold';

@@ -441,7 +441,8 @@ describe('guns', () => {
 
   card('buffalo_big_fifty', 'through the first man, the second, and the wall to the third', () => {
     hold('buffalo_creedmoor', true);
-    const men = [foe('tin_cutthroat', 0, 6), foe('tin_cutthroat', 0, 9), foe('tin_cutthroat', 0, 16)];
+    const line = () => [foe('tin_cutthroat', 0, 6), foe('tin_cutthroat', 0, 9), foe('tin_cutthroat', 0, 16)];
+    let men = line();
     const wall = a.physics.addBox(new THREE.Vector3(0, 1.5, 12), new THREE.Vector3(3, 1.5, 0.3)) as Any;
     a.physics.step();
     aim(6);
@@ -450,7 +451,9 @@ describe('guns', () => {
     // a plain round stops at the wall, or before it
     a.tap('attack');
     expect(harms(() => a.run(0.2)).some((h) => h.m === men[2])).toBe(false);
+    a.clear();
     hold('buffalo_creedmoor', true);
+    men = line();
     use(2);
     a.run(0.1);
     aim(6);

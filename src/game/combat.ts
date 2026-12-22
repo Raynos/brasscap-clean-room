@@ -1,5 +1,6 @@
 // The drifter's hands: blade combos in third person, guns in first person
 // with a proper view model, skills, dynamite, dying and getting back up.
+import { askew, BUFFER, closeSpeed, contactOf, FINISH, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
 import * as THREE from 'three';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
@@ -29,7 +30,8 @@ const MELEE_CLIPS: Partial<Record<WeaponClass, string[]>> = {
   pick: ['heavy_1', 'heavy_2'],
   maul: ['heavy_1', 'slam'],
 };
-const HIT_AT: Record<string, number> = { slash_1: 0.4, slash_2: 0.4, slash_3: 0.5, stab_1: 0.42, heavy_1: 0.55, heavy_2: 0.5, slam: 0.52, whirl: 0.4 };
+/** The clip a held blow comes down with, and a finisher. */
+const HEAVY_CLIP: Partial<Record<WeaponClass, string>> = { knife: 'slash_3', hatchet: 'slash_3', sabre: 'slash_3', pick: 'heavy_1', maul: 'slam' };
 const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'blade', hatchet: 'blade', pick: 'heavy', maul: 'heavy', revolvers: 'pistol', lever: 'rifle', coachgun: 'rifle', buffalo: 'rifle' };
 
 const _a = new THREE.Vector3();
@@ -333,6 +335,20 @@ export class Combat implements System {
   private queued = false;
   private comboT = 0;
   private armedT = 0;
+  /** Who the swing under way is meant for, how it stands off them, and what it is worth if not an ordinary one. */
+  private mark: Mob | null = null;
+  private standOff = 0.8;
+  private skew = 0;
+  private special: { mult: number; stagger: number; finish: boolean } | null = null;
+  /** The button: seconds it has been down, seconds since it last went down, and a press kept from when the hands were busy. */
+  private heldFor = 0;
+  private sincePress = 9;
+  private kept = 0;
+  private keptSkill = { i: -1, t: 0 };
+  /** A heavy blow drawn back: seconds so far. */
+  private drawn = -1;
+  /** An answer to a dodge or a parry: this long to use it. */
+  private counterT = 0;
   // --- guns
   private vm: Viewmodel;
   private clips: Record<string, number> = {};
@@ -464,6 +480,7 @@ export class Combat implements System {
     for (const k in this.cds) if (this.cds[k]! > 0) this.cds[k] = this.cds[k]! - dt;
     this.fireCd -= dt;
     this.throwCd -= dt;
+    this.counterT -= dt;
     this.rapidT -= dt;
     this.steadyT -= dt;
     this.bloom = Math.max(0, this.bloom - dt * (4 + this.bloom * 2.5));
@@ -576,8 +593,16 @@ export class Combat implements System {
   // ================================================================ melee
   private endSwing(): void {
     const pl = this.game.player;
+    if (this.drawn >= 0) {
+      this.drawn = -1;
+      pl.anim.stopAll();
+      if (pl.mode === 'action') pl.mode = 'move';
+      pl.moveScale = 1;
+    }
+    this.special = null;
     if (this.swinging || this.multi || this.dash) {
       this.swinging = false;
+      pl.lunge = 0;
       this.multi = null;
       this.dash = null;
       if (pl.mode === 'action') pl.mode = 'move';
@@ -617,21 +642,39 @@ export class Combat implements System {
     this.swinging = true;
     this.queued = false;
     this.armedT = 10;
-    const reach = w.reach ?? 2;
-    const m = this.faceTarget(reach);
-    // step into it: close the gap, but never through the target
-    const gap = m ? Math.hypot(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z) - m.radius - reach * 0.7 : 0.6;
-    if (pl.mode !== 'ride') {
-      pl.lunge = THREE.MathUtils.clamp(gap * 9, 0, 11);
-      pl.mode = 'action';
-      pl.moveScale = 0.12;
-    }
+    this.aimSwing(w, clip);
     pl.anim.play(clip, { speed: clipDuration(clip) / this.swingDur });
     bus.emit('sfx', { name: w.cls === 'maul' || w.cls === 'pick' ? 'swing_heavy' : 'swing' });
   }
 
+  /** Turn to whoever a swing is for, and set off to be the blade's length from them when it lands (`stepIn`). */
+  private aimSwing(w: WeaponDef, clip: string, at?: Mob): void {
+    const pl = this.game.player;
+    this.mark = at ?? this.faceTarget(w.reach ?? 2);
+    this.standOff = contactOf(w.cls, clip);
+    this.skew = askew(clip);
+    if (pl.mode === 'ride') return;
+    if (!this.mark) pl.lunge = 5;
+    pl.mode = 'action';
+    pl.moveScale = 0.12;
+  }
+
+  /** Steer the last of the way: the blow lands on them, not short of them and not through them. */
+  private stepIn(): void {
+    const pl = this.game.player;
+    // (one who has come into reach since it was begun will do)
+    const m = (this.mark ??= this.game.mobs.nearest(pl.pos, 3, pl.yaw, 120));
+    if (!m || m.dead || m.burrowed || pl.mode === 'ride' || this.didHit) return;
+    const dx = m.wpos.x - pl.pos.x;
+    const dz = m.wpos.z - pl.pos.z;
+    const gap = Math.hypot(dx, dz) - m.radius;
+    if (gap - this.standOff > 3) return;
+    pl.yaw = Math.atan2(dx, dz) - this.skew;
+    pl.lunge = closeSpeed(gap, this.standOff, this.swingHit - this.swingT, 14);
+  }
+
   /** Everything in the arc takes the blow. Returns how many were struck. */
-  private strike(w: WeaponDef, mult: number, o: { reach?: number; arc?: number; stagger?: number; radius?: number; pierceArmor?: number; on?: (m: Mob, damage: number) => void } = {}): number {
+  private strike(w: WeaponDef, mult: number, o: { reach?: number; arc?: number; stagger?: number; radius?: number; pierceArmor?: number; on?: (m: Mob, damage: number) => void; finish?: Mob } = {}): number {
     const g = this.game;
     const pl = g.player;
     const st = g.state;
@@ -640,14 +683,18 @@ export class Combat implements System {
     let n = 0;
     let crit = false;
     let kill = false;
+    // (the answer to a parry or a dodge made at the last instant)
+    const answer = this.counterT > 0 && list.length > 0;
+    if (answer) this.counterT = 0;
     for (const m of [...list]) {
       if (!m.targetable) continue;
-      const r = playerHit({ weapon: w, level: st.level, targetLevel: m.level, power: st.power, critBonus: st.crit, swingMult: mult, rng: this.rand });
+      const end = o.finish === m;
+      const worth = (end ? (m.def.boss ? FINISH.boss : FINISH.common) : mult) * (answer ? REPRIEVE.mult : 1);
+      const r = playerHit({ weapon: w, level: st.level, targetLevel: m.level, power: st.power, critBonus: st.crit + (answer || end ? 1 : 0), swingMult: worth, rng: this.rand });
       _dir.set(m.wpos.x - pl.pos.x, 0, m.wpos.z - pl.pos.z).normalize();
       m.center(_b);
-      _b.addScaledVector(_dir, -m.radius * 0.7);
-      _b.y = Math.min(m.wpos.y + m.height * 0.8, pl.pos.y + 1.2);
-      if (g.mobs.damage(m, r.damage, { crit: r.crit, stagger: o.stagger ?? w.stagger, staggerMult: mult, dir: _dir.clone(), point: _b.clone(), kind: 'melee', pierceArmor: o.pierceArmor })) kill = true;
+      this.touch(m, _b);
+      if (g.mobs.damage(m, r.damage, { crit: r.crit, stagger: o.stagger ?? w.stagger, staggerMult: mult, dir: _dir.clone(), point: _b.clone(), kind: 'melee', pierceArmor: o.pierceArmor, finish: end, flat: end })) kill = true;
       else o.on?.(m, r.damage);
       crit ||= r.crit;
       n++;
@@ -662,42 +709,193 @@ export class Combat implements System {
     return n;
   }
 
+  /** The point of a body the blade is on: from the nearest of the blade's edge to the nearest of them. */
+  private touch(m: Mob, out: THREE.Vector3): THREE.Vector3 {
+    const pl = this.game.player;
+    const y1 = m.wpos.y + m.height * 0.92;
+    if (this.held && !this.held.ranged) {
+      const mw = this.held.mesh.matrixWorld;
+      _c.copy(this.held.base).applyMatrix4(mw);
+      _d.copy(this.held.tip).applyMatrix4(mw).sub(_c);
+      // along the edge to where it passes nearest their middle
+      const l2 = _d.x * _d.x + _d.z * _d.z;
+      const t = l2 > 1e-6 ? THREE.MathUtils.clamp(((m.wpos.x - _c.x) * _d.x + (m.wpos.z - _c.z) * _d.z) / l2, 0, 1) : 1;
+      out.copy(_c).addScaledVector(_d, t);
+    } else out.copy(pl.pos).setY(pl.pos.y + 1.2);
+    const y = THREE.MathUtils.clamp(out.y, Math.min(y1, m.wpos.y + 0.1), y1);
+    const dx = out.x - m.wpos.x;
+    const dz = out.z - m.wpos.z;
+    const d = Math.hypot(dx, dz);
+    const k = d > 1e-3 ? Math.min(d, m.radius) / d : 0;
+    return out.set(m.wpos.x + dx * k, y, m.wpos.z + dz * k);
+  }
+
+  /** A dodge or a parry made at the last instant: the next blow lands sure and heavier. */
+  answer(seconds: number): void {
+    this.counterT = Math.max(this.counterT, seconds);
+  }
+
+  /** The press that meets a blow: thrown aside, and the one who threw it left open. */
+  private parry(f: Mob): void {
+    const g = this.game;
+    const pl = g.player;
+    this.endSwing();
+    pl.yaw = Math.atan2(f.wpos.x - pl.pos.x, f.wpos.z - pl.pos.z);
+    pl.anim.play('parry');
+    pl.iframes = Math.max(pl.iframes, 0.3);
+    f.stun(1);
+    if (f.strainBy(f.def.boss ? 0.3 : 0.6)) g.mobs.opened(f);
+    this.answer(REPRIEVE.counter);
+    _dir.set(f.wpos.x - pl.pos.x, 0, f.wpos.z - pl.pos.z).normalize();
+    pl.center(_a).addScaledVector(_dir, 0.7).setY(pl.pos.y + 1.35);
+    g.vfx.clang(_a, _b.copy(_dir).multiplyScalar(-1));
+    g.vfx.glint(_a, 1.1, 0.22, [8, 8, 8]);
+    g.hud.number(_a, 'PARRY', 'crit');
+    g.hitstop(0.1);
+    g.cam.shake(0.3);
+    bus.emit('sfx', { name: 'hit_blade' });
+  }
+
+  /** A guard that stands open: one blow, all of it. */
+  private finisher(w: WeaponDef, m: Mob): void {
+    const g = this.game;
+    this.beginHeavy(w, 0, m);
+    this.special = { mult: 1, stagger: 1, finish: true };
+    g.slow(0.45, 0.25);
+    g.cam.fovPunch = -3;
+  }
+
+  /** The held blow let go: it lands HEAVY.strike seconds from now, worth what it was held for. */
+  private beginHeavy(w: WeaponDef, held: number, at?: Mob): void {
+    const pl = this.game.player;
+    const clip = HEAVY_CLIP[w.cls] ?? 'slash_3';
+    const wasDrawn = this.drawn >= 0;
+    this.drawn = -1;
+    this.swingHit = wasDrawn ? HEAVY.strike : 0.24;
+    this.swingDur = this.swingHit + 0.4;
+    this.swingT = 0;
+    this.didHit = this.queued = false;
+    this.swinging = true;
+    this.armedT = 10;
+    this.special = { mult: heavyMult(held), stagger: Math.min(1, (w.stagger ?? 0.3) * 1.8 + 0.15), finish: false };
+    this.aimSwing(w, clip, at);
+    if (wasDrawn) pl.anim.strike(clip, HEAVY.strike);
+    else pl.anim.play(clip, { land: { at: this.swingHit, hit: HIT_AT[clip]! } });
+    bus.emit('sfx', { name: 'swing_heavy' });
+  }
+
+  /** Whoever stands open near enough to finish. */
+  private openFoe(w: WeaponDef): Mob | null {
+    const p = this.game.player.pos;
+    let best: Mob | null = null;
+    let near = (w.reach ?? 2) + 2;
+    for (const m of this.game.mobs.list) {
+      if (m.openT <= 0.15 || !m.targetable) continue;
+      const d = Math.hypot(m.wpos.x - p.x, m.wpos.z - p.z) - m.radius;
+      if (d < near && Math.abs(m.wpos.y - p.y) < 2.5) {
+        near = d;
+        best = m;
+      }
+    }
+    return best;
+  }
+
   private updateMelee(dt: number, w: WeaponDef, busy: boolean): void {
     const g = this.game;
     const pl = g.player;
     this.comboT -= dt;
     this.armedT -= dt;
-    if (busy) {
-      if (this.swinging) this.endSwing();
+    let press = input.pressed('attack');
+    // a press alone meets a blow; a thumb drumming on the button does not
+    const clean = press && this.sincePress > 0.5;
+    this.sincePress = press ? 0 : this.sincePress + dt;
+    this.heldFor = input.down('attack') ? this.heldFor + dt : 0;
+    this.kept -= dt;
+    if (busy || this.multi || this.dash) {
+      // kept through a roll, and done as it ends
+      if (press) this.kept = BUFFER;
+      if (busy && (this.swinging || this.drawn >= 0)) this.endSwing();
       return;
     }
-    const press = input.pressed('attack');
+    if (clean && pl.mode !== 'ride') {
+      const f = g.mobs.turnable(pl.pos);
+      if (f) {
+        this.parry(f);
+        return;
+      }
+    }
+    const free = pl.mode === 'move' || pl.mode === 'ride';
+    if (this.kept > 0 && free) press = true;
+    if (press) this.kept = 0;
+
+    // ---- drawn back, and held
+    if (this.drawn >= 0) {
+      const was = this.drawn;
+      this.drawn += dt;
+      const m = g.mobs.nearest(pl.pos, (w.reach ?? 2) + 4.5, pl.yaw, 200);
+      if (m) pl.yaw = Math.atan2(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z);
+      if (was < HEAVY.full && this.drawn >= HEAVY.full && this.held) {
+        g.vfx.glint(_a.copy(this.held.tip).applyMatrix4(this.held.mesh.matrixWorld), 0.6, 0.2, [8, 6, 2.4]);
+        bus.emit('sfx', { name: 'hammer_cock' });
+      }
+      if (!input.down('attack') || this.drawn > HEAVY.most) this.beginHeavy(w, this.drawn);
+      return;
+    }
+
     if (this.swinging) {
       this.swingT += dt;
       if (press) this.queued = true;
       if (!this.didHit && this.swingT >= this.swingHit) {
         this.didHit = true;
-        const mult = (w.swingMults ?? [1])[this.swingI] ?? 1;
-        if (!this.strike(w, mult) && (w.cls === 'maul' || w.cls === 'pick')) {
+        const sp = this.special;
+        const mult = sp ? sp.mult : ((w.swingMults ?? [1])[this.swingI] ?? 1);
+        const n = this.strike(w, mult, sp ? { stagger: sp.stagger, finish: sp.finish && this.mark ? this.mark : undefined } : {});
+        pl.lunge = 0;
+        if (sp?.finish && n) {
+          g.slow(0.3, 0.22);
+          g.cam.fovPunch = 5;
+        }
+        if (!n && (w.cls === 'maul' || w.cls === 'pick')) {
           // a miss with a heavy weapon still bites the ground
           g.vfx.dust(_a.copy(pl.pos).addScaledVector(pl.forward, 1.6), 1.5);
           g.cam.shake(0.12);
         }
-      }
+      } else this.stepIn();
       // the next swing may start a little before this one is fully done
       const chainAt = this.swingDur * COMBO_CHAIN;
-      if (this.swingT >= chainAt && this.queued) {
+      const over = this.swingT >= this.swingDur;
+      if (this.swingT >= chainAt && this.didHit && this.queued) {
         this.comboT = 1;
-        this.swingI++;
-        this.startSwing(w);
-      } else if (this.swingT >= this.swingDur) {
+        if (!this.special) this.swingI++;
+        this.special = null;
+        const open = this.openFoe(w);
+        if (open) this.finisher(w, open);
+        else this.startSwing(w);
+      } else if (this.swingT >= chainAt && this.didHit && this.heldFor >= HEAVY.from) {
+        // the button never came up: draw the next one back and hold it
         this.swinging = false;
+        this.special = null;
+        this.drawn = 0;
+        const clip = HEAVY_CLIP[w.cls] ?? 'slash_3';
+        // (`land` is far off, so it waits there: anim.strike lets it go)
+        pl.anim.play(clip, { land: { at: 60, hit: HIT_AT[clip]!, draw: 0.25 / 60 } });
+        if (pl.mode !== 'ride') {
+          pl.mode = 'action';
+          pl.moveScale = 0.4;
+        }
+      } else if (over) {
+        this.swinging = false;
+        this.special = null;
         if (pl.mode === 'action') pl.mode = 'move';
         pl.moveScale = 1;
         this.comboT = 0.45;
         this.swingI++;
       }
-    } else if (press && !this.multi && !this.dash && (pl.mode === 'move' || pl.mode === 'ride')) this.startSwing(w);
+    } else if (press && free) {
+      const open = this.openFoe(w);
+      if (open && pl.mode !== 'ride') this.finisher(w, open);
+      else this.startSwing(w);
+    }
   }
 
   // ================================================================ guns
@@ -958,14 +1156,19 @@ export class Combat implements System {
         if (--m.n <= 0) this.endSwing();
       }
     }
+    const ks = this.keptSkill;
+    ks.t -= dt;
+    for (let i = 0; i < 2; i++) if (input.pressed(i === 0 ? 'skill1' : 'skill2')) Object.assign(ks, { i, t: BUFFER });
     if (!w || busy) return;
     for (let i = 0; i < 2; i++) {
-      if (!input.pressed(i === 0 ? 'skill1' : 'skill2')) continue;
+      // (a press while the hands were busy is kept a moment, and done as they come free)
+      if (ks.i !== i || ks.t <= 0) continue;
       const id = w.skills[i];
       const def = id ? SKILL[id] : undefined;
       if (!def || !id) continue;
       if ((this.cds[id] ?? 0) > 0) continue;
-      if (this.swinging || this.dash || this.multi) continue;
+      if (this.swinging || this.drawn >= 0 || this.dash || this.multi) continue;
+      ks.t = 0;
       if (!g.state.spendStamina(def.cost)) {
         bus.emit('toast', { text: 'Winded', kind: 'warn' });
         continue;

@@ -9,6 +9,7 @@ import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { buildWeapon, type WeaponModel } from '../../chars/weapons';
 import { castsDynamic } from '../../render/shadows';
 import type { EnemyDef, WeaponClass } from '../defs';
+import { askew, contactOf, HIT_AT, reactionOf } from '../blows-logic';
 import { riderPost } from '../horse-logic';
 import { forwardSeat } from '../../chars/gait';
 import type { Attack } from './types';
@@ -33,9 +34,22 @@ export interface Body {
   fire(): void;
   setAir(on: boolean): void;
   setSunk(v: number): void;
-  flinch(strength: number): void;
-  stagger(): void;
-  die(forward: boolean): void;
+  /** Struck. `from`: where the blow came from against its facing, radians (0 in front, + on its left). */
+  flinch(strength: number, from?: number): void;
+  stagger(from?: number): void;
+  /** Knocked down, and up again (it takes RISE seconds). */
+  fall?(from: number): void;
+  rise?(): void;
+  /** On one knee with its guard broken. */
+  daze?(on: boolean): void;
+  /** `weak`: the last drop, not a blow, so nothing throws it. */
+  die(from: number, weak?: boolean): void;
+  /** How far in front of its middle the blow under way lands, m (undefined: it does not step to fit). */
+  contact?(): number | undefined;
+  /** And how far off its facing (`askew`). */
+  skew?(): number;
+  /** Where its weapon is, for a glint. */
+  edge?(out: THREE.Vector3): THREE.Vector3;
   update(dt: number): void;
   head(out: THREE.Vector3): THREE.Vector3;
   muzzle(out: THREE.Vector3): THREE.Vector3;
@@ -43,7 +57,9 @@ export interface Body {
 }
 
 const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'blade', hatchet: 'blade', pick: 'heavy', maul: 'heavy', revolvers: 'pistol', lever: 'rifle', coachgun: 'rifle', buffalo: 'rifle' };
-const HIT_AT: Record<string, number> = { slash_1: 0.4, slash_2: 0.4, slash_3: 0.5, stab_1: 0.42, heavy_1: 0.55, heavy_2: 0.5, slam: 0.52, whirl: 0.4, throw: 0.5 };
+
+/** Seconds to get up off the ground. */
+export const RISE = 0.8;
 
 const _e = new THREE.Euler();
 
@@ -70,6 +86,10 @@ export class HumanBody implements Body {
   private swing = 0;
   private aimAmt = 0;
   private flinchAt = -1;
+  /** Which shoulder gave last; the fall he lies in; the clip of the blow under way. */
+  private turn = false;
+  private lying: { clip: string; mirror: boolean; rise: string } | null = null;
+  private clip = 'slash_1';
   /** In a saddle: what he holds stays in his hand when he dies (the ground is not under his own feet). */
   mounted = false;
   /** Seconds since he died with something in his hand, or -1; and the thing's fall once the hand lets go. */
@@ -122,7 +142,9 @@ export class HumanBody implements Body {
     } else if (a.kind === 'throw' || a.kind === 'spit') clip = 'throw';
     else if (a.kind === 'charge' || a.kind === 'leap') clip = 'heavy_1';
     else return; // shots are driven by aim()/fire()
-    an.play(clip, { land: { at: a.windup, hit: HIT_AT[clip] ?? 0.5 } });
+    this.clip = clip;
+    // (a frame and a half early: the pose is a frame behind the blow, and a strike is across in three)
+    an.play(clip, { land: { at: a.windup - 0.025, hit: HIT_AT[clip] ?? 0.5 } });
   }
 
   aim(amount: number, pitch: number): void {
@@ -140,28 +162,68 @@ export class HumanBody implements Body {
 
   setSunk(): void {}
 
-  flinch(strength: number): void {
+  flinch(strength: number, from = 0): void {
     // a graze turns a shoulder, a square hit throws him back; and a man already reeling is not thrown
     // again from the top (a crowd under one blast would otherwise all snap to the same pose, in step)
     const now = this.anim.clock;
-    if (strength > 0.25 && now - this.flinchAt > 0.16) {
+    if (strength > 0.25 && now - this.flinchAt > 0.16 && !this.lying) {
       this.flinchAt = now;
       const vary = 0.85 + ((this.anim.seed * 7.31) % 1) * 0.3;
-      this.anim.play('flinch', { speed: 1.05 * vary, gain: Math.min(1, (0.3 + strength * 0.7) * vary) });
+      const r = reactionOf('flinch', from, (this.turn = !this.turn));
+      this.anim.play(r.clip, { speed: 1.05 * vary, gain: Math.min(1, (0.3 + strength * 0.7) * vary), mirror: r.mirror });
     }
     this.human.material.uniforms.uFlash!.value = Math.min(0.85, 0.35 + strength) * flashFor(this.height);
   }
 
-  stagger(): void {
-    this.anim.play('stagger');
+  stagger(from = 0): void {
+    if (this.lying) return;
+    const r = reactionOf('stagger', from, (this.turn = !this.turn));
+    this.anim.play(r.clip, { mirror: r.mirror });
   }
 
-  die(forward: boolean): void {
-    this.anim.stopAll();
-    this.anim.play(forward ? 'death_fwd' : 'death_back');
+  fall(from: number): void {
+    if (this.lying) return;
+    const r = reactionOf('fall', from, (this.turn = !this.turn));
+    this.lying = r;
+    this.anim.stop('dazed');
+    this.anim.play(r.clip, { speed: 1.35, mirror: r.mirror });
+  }
+
+  rise(): void {
+    if (!this.lying) return;
+    this.anim.play(this.lying.rise, { speed: 0.95 / RISE, mirror: this.lying.mirror });
+    this.lying = null;
+  }
+
+  daze(on: boolean): void {
+    if (on && !this.lying) this.anim.play('dazed');
+    else this.anim.stop('dazed');
+  }
+
+  die(from: number, weak = false): void {
+    if (this.lying) {
+      // (killed where he lies, he stays there)
+      this.anim.play(this.lying.clip, { mirror: this.lying.mirror, speed: 3 });
+    } else {
+      this.anim.stopAll();
+      const r = reactionOf('fall', from, (this.anim.seed * 5.3) % 1 > 0.5, weak);
+      this.anim.play(r.clip, { mirror: r.mirror });
+    }
     this.anim.lookYaw = 0;
     this.aimAmt = 0;
     if (this.weapon && !this.mounted && this.dropT < 0) this.dropT = 0;
+  }
+
+  contact(): number {
+    return contactOf(this.weapon?.cls, this.clip) * this.root.scale.z;
+  }
+
+  skew(): number {
+    return askew(this.clip);
+  }
+
+  edge(out: THREE.Vector3): THREE.Vector3 {
+    return this.muzzle(out);
   }
 
   /**
@@ -250,6 +312,11 @@ export class CreatureBody implements Body {
   readonly armored = false;
   readonly c: Creature;
   private fallback: CreatureAct;
+  /** Knocked over: how far it is tipped (about its length, and nose down), where to, and the speed it is going. */
+  private tip = [0, 0];
+  private tipV = [0, 0];
+  private over = 0;
+  private walks: boolean;
 
   constructor(def: EnemyDef, seed: number) {
     // a rare or a named beast has a body of its own if chars/creatures.ts knows its id
@@ -261,6 +328,7 @@ export class CreatureBody implements Body {
     this.radius = c.radius * def.scale;
     this.materials = [c.material];
     this.fallback = def.rig === 'crawler' ? 'claw' : 'bite';
+    this.walks = def.rig !== 'serpent' && !(c instanceof Wyrm);
     castsDynamic(this.root);
   }
 
@@ -291,20 +359,49 @@ export class CreatureBody implements Body {
     this.c.sunk = v;
   }
 
-  flinch(strength: number): void {
+  flinch(strength: number, from = 0): void {
     this.c.flinch(Math.min(1, strength * 1.6));
+    // rocked away from it: over onto the far side, or back on its haunches
+    if (this.walks && !this.over) {
+      const k = Math.min(1, strength * 1.4) * 3.4;
+      this.tipV[0]! += Math.sin(from) * k;
+      this.tipV[1]! += -Math.cos(from) * k * 0.7;
+    }
     this.c.material.uniforms.uFlash!.value = Math.min(0.85, 0.35 + strength) * flashFor(this.height);
   }
 
-  stagger(): void {
+  stagger(from = 0): void {
     this.c.flinch(1.6);
+    if (this.walks && !this.over) this.tipV[0]! += Math.sin(from) * 4;
+  }
+
+  fall(from: number): void {
+    if (this.walks) this.over = Math.sin(from) >= 0 ? 1 : -1;
+  }
+
+  rise(): void {
+    this.over = 0;
   }
 
   die(): void {
+    this.over = 0;
     this.c.die();
   }
 
   update(dt: number): void {
+    if (this.walks) {
+      const h = Math.min(dt, 1 / 30);
+      const to = this.over * 1.35;
+      this.tipV[0]! += ((to - this.tip[0]!) * 120 - this.tipV[0]! * 15) * h;
+      this.tipV[1]! += (-this.tip[1]! * 120 - this.tipV[1]! * 15) * h;
+      this.tip[0]! += this.tipV[0]! * h;
+      this.tip[1]! += this.tipV[1]! * h;
+      if (!this.c.dead) {
+        this.root.rotation.order = 'YXZ';
+        this.root.rotation.z = this.tip[0]!;
+        this.root.rotation.x = this.tip[1]!;
+      }
+    }
     if (this.c instanceof Wyrm) this.c.lean = 0.5;
     this.c.update(dt);
   }
@@ -378,8 +475,8 @@ export class RiderBody implements Body {
   setAir(): void {}
   setSunk(): void {}
 
-  flinch(strength: number): void {
-    this.man.flinch(strength);
+  flinch(strength: number, from = 0): void {
+    this.man.flinch(strength, from);
     this.horse.flinch(strength * 0.5);
     this.horse.material.uniforms.uFlash!.value = Math.min(0.6, 0.2 + strength);
   }
@@ -404,12 +501,12 @@ export class RiderBody implements Body {
     this.man.root.rotation.set(0, 0.5, 0);
     this.man.anim.stop('ride');
     this.man.mounted = false;
-    this.man.die(false);
+    this.man.die(0);
   }
 
-  die(forward: boolean): void {
+  die(from: number): void {
     if (this.thrown) return;
-    this.man.die(forward);
+    this.man.die(from);
     this.horse.die();
   }
 

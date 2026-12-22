@@ -1,6 +1,7 @@
 // Every enemy in the zone: where they stand, when they wake, how the
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
+import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
 import { bus } from '../../core/events';
 import { Rng } from '../../core/noise';
@@ -12,7 +13,7 @@ import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemy
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
-import { BlowClock, HAZARD_TICK, WARN, attackersFor, restFor } from './fair-logic';
+import { BlowClock, GLINT, HAZARD_TICK, WARN, attackersFor, restFor } from './fair-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import { clampLabel, stackPlates } from '../../ui/spread-logic';
@@ -58,6 +59,8 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _n = new THREE.Vector3();
+/** Seconds of a roll in which nothing lands (player.ts tryRoll). */
+const ROLL_FREE = 0.42;
 const UP = new THREE.Vector3(0, 1, 0);
 
 interface Warn {
@@ -344,16 +347,62 @@ export class Mobs implements System, MobHost {
 
   // ================================================================ MobHost
   hurtPlayer(m: Mob, mult: number, o: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' } = {}): boolean {
-    return this.hurtPlayerRaw(m.level, m.dmgMult, mult, m.wpos, m.def.id, o.knockback ?? 0);
+    return this.hurtPlayerRaw(m.level, m.dmgMult, mult, m.wpos, m.def.id, o.knockback ?? 0, o.kind === 'melee' ? m : undefined);
   }
 
-  private hurtPlayerRaw(level: number, dmgMult: number, mult: number, from: THREE.Vector3, source: string, knockback: number): boolean {
+  /** Foes go slow after a perfect dodge: seconds left of it (the drifter's own). */
+  reprieve = 0;
+
+  /** The foe whose blow a blade could turn this instant. */
+  turnable(pos: THREE.Vector3): Mob | null {
+    let best: Mob | null = null;
+    let soon: number = PARRY;
+    for (const m of this.list) {
+      const t = m.landsIn();
+      if (t <= 0 || t > soon || !m.turnable || !m.targetable) continue;
+      if (Math.hypot(m.wpos.x - pos.x, m.wpos.z - pos.z) > 3.4 + m.radius || Math.abs(m.wpos.y - pos.y) > 2.5) continue;
+      soon = t;
+      best = m;
+    }
+    return best;
+  }
+
+  /** What is coming, told on the thing that brings it: a white wink on a blade that can be turned, red on what cannot. */
+  private cueT = 0;
+  private cue(dt: number): void {
+    this.cueT -= dt;
+    if (this.cueT > 0) return;
+    this.cueT = 0.07;
+    for (const m of this.list) {
+      const t = m.landsIn();
+      if (t <= 0 || t > 1.05 || !m.aggro) continue;
+      const white = m.turnable;
+      if (white ? t > GLINT : !m.grave) continue;
+      if (m.body.edge) m.body.edge(_a);
+      else m.body.head(_a);
+      // the last of it is the brightest
+      const k = 1 - Math.min(1, t / (white ? GLINT : 1.05));
+      const d = _a.distanceTo(this.game.gfx.camera.position);
+      const size = Math.max(0.34, d * 0.07) * (0.7 + 0.6 * k);
+      this.vfx.glint(_a, size, 0.11, white ? [7, 7.4, 8] : [9, 0.7, 0.35]);
+    }
+  }
+
+  private hurtPlayerRaw(level: number, dmgMult: number, mult: number, from: THREE.Vector3, source: string, knockback: number, by?: Mob): boolean {
     const g = this.game;
     const pl = g.player;
     if (g.state.dead) return false;
     pl.center(_a);
     if (pl.iframes > 0) {
-      g.hud.number(_a, 'DODGE', 'miss');
+      // gone at the last instant: the foes hang, the wind comes back, and the answer is worth more
+      if (pl.mode === 'roll' && pl.iframes > ROLL_FREE - PERFECT && this.reprieve <= 0) {
+        this.reprieve = REPRIEVE.seconds;
+        pl.stamina = Math.min(3, pl.stamina + 1);
+        g.combat?.answer(REPRIEVE.counter);
+        g.hud.number(_a, 'PERFECT', 'crit');
+        g.cam.fovPunch = 3;
+        bus.emit('sfx', { name: 'skill' });
+      } else if (this.reprieve <= 0) g.hud.number(_a, 'DODGE', 'miss');
       return false;
     }
     const dmg = enemyHit({ enemyLevel: level, dmgMult, playerLevel: g.state.level, armor: g.state.armor, attackMult: mult, rng: this.rand });
@@ -366,6 +415,14 @@ export class Mobs implements System, MobHost {
     g.cam.shake(0.3 + heavy * 0.5);
     g.hitstop(0.03 + heavy * 0.05);
     _n.set(pl.pos.x - from.x, 0, pl.pos.z - from.z).normalize();
+    // where the blade is, not the middle of them
+    if (by?.body.edge) {
+      by.body.edge(_b);
+      _c.set(_b.x - pl.pos.x, 0, _b.z - pl.pos.z);
+      const l = _c.length() || 1;
+      const y = THREE.MathUtils.clamp(_b.y, pl.pos.y + 0.4, pl.pos.y + 1.6);
+      _a.copy(pl.pos).addScaledVector(_c, 0.32 / l).setY(y);
+    }
     this.vfx.hit(_a, _n, heavy > 0.5, true);
     if (knockback > 0) {
       pl.impulse.x += _n.x * knockback;
@@ -373,7 +430,10 @@ export class Mobs implements System, MobHost {
       pl.impulse.y += knockback * 0.25;
     }
     pl.human.material.uniforms.uFlash!.value = 0.5;
-    if (pl.mode === 'move' && !pl.anim.isPlaying()) pl.anim.play('flinch');
+    if (pl.mode === 'move' && !pl.anim.isPlaying()) {
+      const r = reactionOf('flinch', cameFrom(pl.yaw, _n.x, _n.z), this.rng.next() > 0.5);
+      pl.anim.play(r.clip, { mirror: r.mirror });
+    }
     return true;
   }
 
@@ -630,7 +690,7 @@ export class Mobs implements System, MobHost {
    * Land a blow. `stagger` is the weapon's shove (0..1), `dir` the direction it
    * travels. Does the numbers, the sparks, the loot. Returns true on a kill.
    */
-  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean }): boolean {
+  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean; finish?: boolean }): boolean {
     if (m.dead) return false;
     const g = this.game;
     const point = o.point ?? m.center(_c);
@@ -643,6 +703,8 @@ export class Mobs implements System, MobHost {
     if (o.flat && !shove.knockdown && !m.def.boss) Object.assign(shove, { flinch: true, knockdown: true, seconds: Math.max(1.4, shove.seconds) });
     const killed = m.takeHit(amount, shove, o.dir);
     if (o.push) m.shove(o.dir, o.push);
+    if (o.finish) m.shut();
+    else if (!killed && m.strainBy(strainOf({ stagger: o.stagger ?? 0.2, mult: o.staggerMult, crit: o.crit, poise: m.poise, kind: o.kind ?? 'blast', elite: m.def.elite || !!m.def.rareOf, boss: m.def.boss }))) this.opened(m);
     m.alerted = true;
     this.alert(m, 14);
     this.focus = m;
@@ -654,6 +716,16 @@ export class Mobs implements System, MobHost {
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: !!o.crit, pos: { x: point.x, y: point.y, z: point.z }, killed });
     if (killed) this.killed(m);
     return killed;
+  }
+
+  /** A guard has gone: say so, plainly. */
+  opened(m: Mob): void {
+    const g = this.game;
+    g.hud.number(m.center(_b).setY(m.wpos.y + m.body.height + 0.35), 'OPEN', 'crit');
+    this.vfx.ring(_b.copy(m.wpos).setY(m.wpos.y + 0.1), 0.3, 1.6 * Math.max(1, m.radius), 0.35, [7, 6, 3.4]);
+    g.hitstop(0.07);
+    g.cam.shake(0.25);
+    bus.emit('sfx', { name: 'hit_heavy' });
   }
 
   /** An open wound: a drop a second, on the drifter's account. */
@@ -723,6 +795,12 @@ export class Mobs implements System, MobHost {
 
   // ================================================================ frame
   update(dt: number): void {
+    // (after a perfect dodge the foes, and all they have thrown, hang in the air)
+    if (this.reprieve > 0) {
+      this.reprieve -= dt;
+      dt *= REPRIEVE.rate;
+    }
+    this.cue(dt);
     const g = this.game;
     const pl = g.player;
     const s = this.sense;

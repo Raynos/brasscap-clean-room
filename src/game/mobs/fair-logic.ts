@@ -21,7 +21,7 @@ export const REST_NEW = 2.2;
 /** Up to this level the drifter is learning. */
 export const NEW_LEVEL = 3;
 /** The wink on the weapon comes this long before the blow lands (the parry's cue). */
-export const GLINT = 0.36;
+export const GLINT = 0.5;
 
 /** Seconds from the start of an attack to its first harm. */
 export function warningOf(a: Attack): number {
