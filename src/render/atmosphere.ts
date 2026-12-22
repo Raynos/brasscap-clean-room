@@ -21,4 +21,6 @@ export const atmo = {
   uLensAt: { value: new THREE.Vector4(0, 0, 0, 0) },
   /** The drifter's chest, which the lens must see. */
   uLensTo: { value: new THREE.Vector3() },
+  /** The camera director's fades, 0..1: x everything built hard up against the lens, y everything built on the line from it to `uLensTo`. */
+  uLensFade: { value: new THREE.Vector2() },
 };

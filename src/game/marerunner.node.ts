@@ -19,7 +19,7 @@ export function mareGame(ph: Physics, heightAt: (x: number, z: number) => number
     player: pl,
     terrain: { heightAt },
     gfx: { scene: new THREE.Scene() },
-    cam: { yaw: 0, pitch: 0, boom: 4.3, fpTarget: 0, fovPunch: 0, shake: nop, land: nop, ask: nop, drop: nop, director: { ask: nop, drop: nop } },
+    cam: { yaw: 0, pitch: 0, boom: 4.3, fpTarget: 0, fovPunch: 0, shake: nop, land: nop, director: { ask: nop, drop: nop, follow: nop } },
     vfx: { dust: nop, impact: nop, ring: nop },
     sound: { cue: nop },
     hud: { cooldown: nop },

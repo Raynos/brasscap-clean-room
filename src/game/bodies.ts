@@ -38,6 +38,7 @@ const IN_S = 0.4;
 /** Only bodies this near the lens are asked about, metres. */
 const NEAR = 9;
 
+const _v = new THREE.Vector3();
 const _p: number[] = [0, 0, 0, 0, 0, 0];
 const _q: number[] = [0, 0, 0, 0, 0, 0];
 
@@ -80,6 +81,26 @@ export class BodyLens {
       out.push({ root, mats: m.body.materials, x: m.wpos.x, y: m.wpos.y, z: m.wpos.z, h: Math.max(0.6, m.height), r: Math.max(0.25, m.radius) });
     }
     return out;
+  }
+
+  /** Does somebody stand across the line from `eye` to `p`, who is neither the one at `p` nor the drifter? (For set shots: on the arm they fade.) */
+  between(eye: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }, hero: { x: number; y: number; z: number }): boolean {
+    _p[0] = eye.x;
+    _p[1] = eye.y;
+    _p[2] = eye.z;
+    _p[3] = p.x;
+    _p[4] = p.y;
+    _p[5] = p.z;
+    _v.set(eye.x, eye.y, eye.z);
+    for (const w of this.gather(_v)) {
+      if (Math.hypot(w.x - p.x, w.z - p.z) < w.r + 0.35 || Math.hypot(w.x - hero.x, w.z - hero.z) < 0.2) continue;
+      _q[0] = _q[3] = w.x;
+      _q[2] = _q[5] = w.z;
+      _q[1] = w.y;
+      _q[4] = w.y + w.h;
+      if (segSegDist(_p, _q) < w.r) return true;
+    }
+    return false;
   }
 
   private veiled = false;
