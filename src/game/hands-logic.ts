@@ -32,6 +32,21 @@ const DEG = Math.PI / 180;
 /** Frames of a draw: when the hand has the grip, and when it is over. */
 export const DRAW = { grip: 8, clear: 15, over: 28, end: 33, fire: 24 } as const;
 export const DRAW_SECONDS = DRAW.end / 60;
+/** Putting it up: frames from 45, slowing at the mouth of the pouch, seated at 71 and done at 88. Each is the frame of the draw it stands at. */
+export const BACK = { from: 45, seat: 71, end: 88 } as const;
+const BACK_KEYS: Keys = [
+  [45, 33],
+  [52, 23],
+  [59, 16],
+  [62, 14],
+  [71, 8],
+  [76, 6],
+  [88, 0],
+];
+const _one: number[] = [];
+export function backFrame(t: number): number {
+  return sampleKeys(BACK_KEYS, Math.min(BACK.end, Math.max(BACK.from, t)), _one)[0]!;
+}
 /** From here on a trigger pull is obeyed. */
 export const DRAW_FIRE = DRAW.fire / 60;
 
