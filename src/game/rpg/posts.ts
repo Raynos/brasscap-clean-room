@@ -6,8 +6,12 @@ import { POIS, type Poi } from '../../world/pois';
 
 /** Hitching posts stand here relative to their POI (Brasscap uses its own rail on Main Street). */
 export const TRAVEL_OFFSET = { dx: -3, dz: 3 };
-/** ...except where that is a spire's talus: the Needles' post stands out on the level, looking at them. */
-export const TRAVEL_AT: Record<string, { dx: number; dz: number }> = { needles: { dx: -8, dz: 10 } };
+/**
+ * ...except where that is a spire's talus: the Needles' post stands out on the
+ * level, looking at them; and at the Halt, whose post stands on the platform
+ * (its point is at the ground under the deck, and a ride there ended in the boards).
+ */
+export const TRAVEL_AT: Record<string, { dx: number; dz: number; y?: number }> = { needles: { dx: -8, dz: 10 }, brasscap_halt: { dx: -3, dz: 3, y: 21.75 } };
 /** Brasscap's hitching rail on Main Street. */
 export const BRASSCAP_RAIL = { x: 221.7, z: 79 };
 
@@ -68,7 +72,7 @@ export function travelSpotAt(poiId: string, heightAt: (x: number, z: number) => 
       z = lz;
     }
   }
-  const y = p.y ?? heightAt(x, z);
+  const y = TRAVEL_AT[p.id]?.y ?? p.y ?? heightAt(x, z);
   return { x, y, z, yaw: Math.atan2(p.x - x, p.z - z), post: { x: px, z: pz } };
 }
 

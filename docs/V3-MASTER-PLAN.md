@@ -153,7 +153,8 @@ Someone must also listen to the voices; no program can.
 - One developer's crash logs show an iPhone 13 killing Safari's graphics
   process at about 300 MB.
 - I found no outstanding western in the browser. That space is open.
-- X search was closed to us, so good posts will be missing.
+- 49 searches of X (`docs/v3/research/x-sweep.md`) found the best horse walk
+  and train scene we have seen, and a head that fits itself to a painting.
 
 ## 4. What polish means here
 
@@ -257,7 +258,8 @@ real limit comes from the phone session.
 | All packs together (their wish was 254,000) |   +130,000 |
 | **V3**                                      |  1,039,000 |
 
-If the phone session sets a lower limit, packs shrink first. The Queen's
+That is a ceiling, not the goal. Our one real phone reading was 671,000, so the
+phone tier aims at about **700,000** and packs shrink first. The Queen's
 train gets its own table before her fight is built; she costs double when the
 shadow redraws, so her far body casts it.
 
@@ -409,7 +411,8 @@ to switch on. The birds stop *before* an ambush.
 plain with washes, scrub and tracks. They replace boxes painted on the sky.
 
 **Light.** The sun never moves, so bake it: warm light bounced from rock into
-shade, stored on the mesh. Calm the orange paint and let the bounce glow.
+shade, stored on the mesh, and as light points in the air so people, the mare
+and the beasts catch the same glow. Calm the orange paint.
 
 **Air.** Haze placed by hand, with shadow in it; shafts at mine mouths and
 saloon windows; dust from hooves and wheels. The storm gets depth, grit round
@@ -451,8 +454,8 @@ lashes, so hair comes down first.
 
 **Making them different** is what Nalati missed: there, everyone shared one
 head. Each of the 17 gets their own skull, age, posture, hands and hat, known
-from the outline at 30 m. Thirteen sheets are painted, Sam and Amos among them
-(`docs/v3/art/cast/`). **Still to paint:** 16 of the 17 townspeople.
+from the outline at 30 m. All of them are painted, with Sam, Amos, the bosses
+and three drifters (`docs/v3/art/cast/`). Six places are in `art/places/`.
 
 ### 5.7 Motion
 
@@ -804,7 +807,8 @@ In `docs/v3/research/`. Each file says what was seen and what was not.
 | `story-scenes-voices.md`       | Story, 15 scenes, cast, music     |
 | `asset-packs.md`               | 19 packs and the pipeline         |
 | `people-foundry-and-motion.md` | Foundry, Humanoit, the video idea |
-| `graphics-now.md`              | The web and X, December 2026      |
+| `graphics-now.md`              | The web, December 2026            |
+| `x-sweep.md`                   | X: 49 searches, the best posts    |
 | `codex-independent-plan.md`    | Astra's own V3 plan, "Two knocks" |
 | `driftwood-v3.md`              | How the best room was made        |
 | `nine-dragon.md`               | Faces, judging, what went wrong   |
@@ -814,8 +818,8 @@ In `docs/v3/research/`. Each file says what was seen and what was not.
 | `opus-plan-review.md`          | 28 faults found in the first draft|
 | `codex-plan-review.md`         | 14 more, from Astra               |
 
-Pictures are in `docs/v3/art/`: ten look paintings, thirteen cast sheets, and
-four tests with their patches. Where this plan and a research file disagree,
+Pictures are in `docs/v3/art/`: ten look paintings, 29 cast sheets, six places
+and four tests with their patches. Where this plan and a research file disagree,
 this plan is newer.
 
 **Not checked by anyone yet:** a real iPhone; any sound; a speaking face; a
