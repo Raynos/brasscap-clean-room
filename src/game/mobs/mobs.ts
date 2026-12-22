@@ -630,7 +630,7 @@ export class Mobs implements System, MobHost {
    * Land a blow. `stagger` is the weapon's shove (0..1), `dir` the direction it
    * travels. Does the numbers, the sparks, the loot. Returns true on a kill.
    */
-  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean }): boolean {
+  damage(m: Mob, amount: number, o: { crit?: boolean; stagger?: number; staggerMult?: number; dir: THREE.Vector3; point?: THREE.Vector3; kind?: 'melee' | 'bullet' | 'blast'; head?: boolean; pierceArmor?: number; push?: number; flat?: boolean }): boolean {
     if (m.dead) return false;
     const g = this.game;
     const point = o.point ?? m.center(_c);
@@ -638,8 +638,11 @@ export class Mobs implements System, MobHost {
       g.hud.number(point, 'IMMUNE', 'miss');
       return false;
     }
-    const shove = resolveStagger({ stagger: o.stagger ?? 0.2, poise: m.def.poise, mult: o.staggerMult, crit: o.crit });
+    amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor)));
+    const shove = resolveStagger({ stagger: o.stagger ?? 0.2, poise: m.poise, mult: o.staggerMult, crit: o.crit });
+    if (o.flat && !shove.knockdown && !m.def.boss) Object.assign(shove, { flinch: true, knockdown: true, seconds: Math.max(1.4, shove.seconds) });
     const killed = m.takeHit(amount, shove, o.dir);
+    if (o.push) m.shove(o.dir, o.push);
     m.alerted = true;
     this.alert(m, 14);
     this.focus = m;
@@ -651,6 +654,18 @@ export class Mobs implements System, MobHost {
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: !!o.crit, pos: { x: point.x, y: point.y, z: point.z }, killed });
     if (killed) this.killed(m);
     return killed;
+  }
+
+  /** An open wound: a drop a second, on the drifter's account. */
+  private bleed(m: Mob, n: number): void {
+    const amount = Math.max(1, Math.round(n));
+    m.hp -= amount;
+    this.game.hud.number(m.center(_b).setY(m.wpos.y + m.height * 0.8), String(amount));
+    this.vfx.burst(_b, { n: 5, speed: [0.5, 2], life: [0.2, 0.5], size: [0.03, 0.08], color: [0.45, 0.03, 0.02], gravity: 9 });
+    const killed = m.hp <= 0;
+    if (killed) m.takeHit(1, resolveStagger({ stagger: 0, poise: 1 }), _n.set(0, 0, 1));
+    bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: false, pos: { x: m.wpos.x, y: m.wpos.y + 1, z: m.wpos.z }, killed });
+    if (killed) this.killed(m);
   }
 
   private killed(m: Mob): void {
@@ -736,6 +751,8 @@ export class Mobs implements System, MobHost {
     for (let i = 0; i < L.length; i++) {
       const m = L[i]!;
       m.update(dt);
+      const drip = m.bled(dt);
+      if (drip > 0) this.bleed(m, drip);
       if (m.aggro && !m.dead) fighting++;
     }
     this.inCombat = fighting;

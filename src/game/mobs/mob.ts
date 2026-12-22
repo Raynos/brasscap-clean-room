@@ -11,6 +11,7 @@ import type { Vfx } from '../vfx';
 import { buildBody, type Body } from './body';
 import { blindToTrain, landsIn } from './slots-logic';
 import { clearGround } from './clear-ground';
+import { armourFactor, plateOf } from './foe-logic';
 import { CLEAR, RISE_REACH, clearSpot, fairAttack } from './fair-logic';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
 
@@ -155,6 +156,18 @@ export class Mob implements MobView {
   /** Own clock: when it last took a slot, began an attack, was hit by the drifter. */
   slotAt = 0;
   attackAt = -99;
+  /** Share of a blow its plate or hide stops (foe-logic.ts); its health is less by as much, so it takes as long to kill. */
+  readonly plate: number;
+  /** Cut: what is still to bleed, and for how long. */
+  private bleed = 0;
+  private bleedT = 0;
+  private dripT = 0;
+  /** Its plate split (Sunder): armour and poise lost, until when. */
+  private splitArmor = 0;
+  private splitPoise = 0;
+  private splitUntil = -1;
+  /** Bound with the rope until then (own clock). */
+  tiedUntil = -1;
   /** Attacks begun so far. */
   attacks = 0;
   hitAt = -99;
@@ -224,7 +237,8 @@ export class Mob implements MobView {
     this.random = new Rng(seed * 2654435761 + 17);
     this.brain = brain;
     this.body = buildBody(def, seed);
-    this.maxHp = Math.max(1, Math.round(enemyBaseHp(level) * def.hpMult));
+    this.plate = plateOf(def, this.body.armored);
+    this.maxHp = Math.max(1, Math.round(enemyBaseHp(level) * def.hpMult * (1 - this.plate)));
     this.hp = this.maxHp;
     this.player = host.sense;
     this.flying = def.rig === 'flyer';
@@ -244,7 +258,7 @@ export class Mob implements MobView {
 
   /** Put a daily dungeon's rule on a fresh foe (before it is hurt): more or less to kill, heavier blows. */
   underRule(rule: { id: string; foeHp: number; foeDamage: number }): void {
-    const base = Math.max(1, Math.round(enemyBaseHp(this.level) * this.def.hpMult));
+    const base = Math.max(1, Math.round(enemyBaseHp(this.level) * this.def.hpMult * (1 - this.plate)));
     const r = ruledFoe(base, 1, rule);
     this.rule = rule.id;
     this.hpScale = rule.foeHp;
@@ -455,9 +469,10 @@ export class Mob implements MobView {
   // ---------------------------------------------------------------- being hit
   /**
    * Roped: dragged along (dx, dz) (world, unit) at `pull` m/s and held down
-   * for `seconds`, whatever it was in the middle of.
+   * for `seconds`, whatever it was in the middle of. `tied`: bound hand and
+   * foot, so a blow does not get it up any sooner.
    */
-  roped(dx: number, dz: number, pull: number, seconds: number): void {
+  roped(dx: number, dz: number, pull: number, seconds: number, tied = false): void {
     if (this.dead || this.invulnerable || this.wyrm) return;
     _c.set(dx, 0, dz);
     if (this.frame) {
@@ -466,9 +481,73 @@ export class Mob implements MobView {
     }
     this.callOff();
     this.staggerT = Math.max(this.staggerT, seconds);
+    if (tied) this.tiedUntil = this.time + seconds;
     this.body.stagger();
     this.body.aim(0, 0);
     this.push.set(_c.x, 0, _c.z).multiplyScalar(pull);
+  }
+
+  // ---------------------------------------------------------------- what a skill leaves on it
+  /** How hard it is to shift right now. */
+  get poise(): number {
+    return this.def.poise * (this.time < this.splitUntil ? 1 - this.splitPoise : 1);
+  }
+  get sundered(): boolean {
+    return this.time < this.splitUntil;
+  }
+  get bleeding(): boolean {
+    return this.bleedT > 0;
+  }
+  /** What of a blow gets through: 1 on bare skin, less on plate, more where the plate is split. */
+  through(pierce = 0): number {
+    return armourFactor(this.plate, this.sundered ? this.splitArmor : 0, pierce);
+  }
+
+  /** Bleed `total` over `seconds` (a second cut adds to the first). */
+  cut(total: number, seconds: number): void {
+    if (this.dead) return;
+    this.bleed += total;
+    this.bleedT = Math.max(this.bleedT, seconds);
+    if (this.dripT <= 0) this.dripT = Math.min(1, seconds);
+  }
+
+  /** Split its plate. */
+  sunder(armor: number, poise: number, seconds: number): void {
+    this.splitArmor = armor;
+    this.splitPoise = poise;
+    this.splitUntil = this.time + seconds;
+  }
+
+  /** Thrown along `dir` (world) at `speed` m/s; heavy ones less. */
+  shove(dir: THREE.Vector3, speed: number): void {
+    _c.copy(dir).setY(0).normalize();
+    if (this.frame) _c.applyQuaternion(this.frame.node.getWorldQuaternion(_q).invert());
+    this.push.addScaledVector(_c, speed * (1 - this.poise * 0.8));
+  }
+
+  /** Out of the fight for `seconds` (a boss shakes it off in half the time). */
+  stun(seconds: number): void {
+    if (this.dead || this.invulnerable || this.burrowed) return;
+    this.callOff();
+    // (exactly so long: the blow that did it may have knocked it down for more or less)
+    this.staggerT = this.time < this.tiedUntil ? Math.max(this.staggerT, seconds) : this.def.boss ? seconds / 2 : seconds;
+    this.body.stagger();
+    this.body.aim(0, 0);
+    this.body.setAir(false);
+  }
+
+  /** What it has bled since last asked (0 most frames): the manager takes it off and shows it. */
+  bled(dt: number): number {
+    if (this.bleedT <= 0 || this.dead) return 0;
+    this.bleedT -= dt;
+    this.dripT -= dt;
+    const last = this.bleedT <= 1e-6;
+    if (this.dripT > 0 && !last) return 0;
+    this.dripT += 1;
+    // so much a second; the last drop is what is left
+    const n = last ? this.bleed : Math.min(this.bleed, this.bleed / (Math.max(0, this.bleedT) + 1));
+    this.bleed = last ? 0 : this.bleed - n;
+    return n;
   }
 
   /**
@@ -511,7 +590,7 @@ export class Mob implements MobView {
         this.staggerT = Math.max(this.staggerT, shove.seconds);
         this.body.aim(0, 0);
       }
-      this.push.set(dir.x, 0, dir.z).multiplyScalar(1.6 * (1 - this.def.poise));
+      this.push.set(dir.x, 0, dir.z).multiplyScalar(1.6 * (1 - this.poise));
     }
     return false;
   }

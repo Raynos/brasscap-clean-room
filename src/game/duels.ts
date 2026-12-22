@@ -367,7 +367,7 @@ export class Duels implements System {
         const dmg = def.boss ? Math.round(m.maxHp * (head ? 0.5 : 0.35)) : m.maxHp * 3;
         m.center(_a);
         if (head) _a.y += 0.5;
-        g.mobs.damage(m, dmg, { dir: _c, point: _a, kind: 'bullet', head, crit: head, stagger: 3 });
+        g.mobs.damage(m, dmg, { dir: _c, point: _a, kind: 'bullet', head, crit: head, stagger: 3, pierceArmor: 1 });
         g.vfx.hit(_a, _c, true);
         st.mob = m;
         if (def.boss) m.setAggro(true);

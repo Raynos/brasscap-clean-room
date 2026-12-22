@@ -113,6 +113,8 @@ export class Game {
   /** Ticked every frame with real time, also while paused (menus, minimap). */
   readonly uiSystems: System[] = [];
   private last = 0;
+  /** Real seconds this frame took (Dead Eye is timed by the hand, not by the slowed world). */
+  realDt = 0;
   frames = 0;
   /** Debug: a fixed camera for looking at the world (?fly=x,y,z,yawDeg,pitchDeg[,fov]). */
   fly: number[] | null = null;
@@ -357,6 +359,7 @@ export class Game {
     requestAnimationFrame(this.frame);
     const real = Math.min(0.05, Math.max(0.0005, (now - this.last) / 1000));
     this.last = now;
+    this.realDt = real;
     const t0 = performance.now();
     input.beginFrame(real);
 
