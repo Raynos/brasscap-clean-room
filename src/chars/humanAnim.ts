@@ -661,6 +661,8 @@ export class HumanAnim {
   /** A tool's switch: false leaves every body's legs to the pose (the swung cycle), for a before beside an after. */
   static planted = true;
   readonly rig: Rig;
+  /** Has the last word on the pose each frame, after the hands and the seat are solved (the draw: game/body-draw.ts). */
+  after: ((dt: number) => void) | null = null;
   // ---- inputs (set every frame by whoever drives the body)
   /** Horizontal speed, m/s. */
   speed = 0;
@@ -1296,6 +1298,7 @@ export class HumanAnim {
     if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
     this.solveHands(dt);
     this.solveSeat(dt);
+    this.after?.(dt);
   }
 
   /**
