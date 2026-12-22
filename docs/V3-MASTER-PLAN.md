@@ -818,8 +818,8 @@ In `docs/v3/research/`. Each file says what was seen and what was not.
 | `opus-plan-review.md`          | 28 faults found in the first draft|
 | `codex-plan-review.md`         | 14 more, from Astra               |
 
-Pictures are in `docs/v3/art/`: ten look paintings, 29 cast sheets, six places, and
-four tests with their patches. Where this plan and a research file disagree,
+Pictures are in `docs/v3/art/`: ten look paintings, 29 cast sheets, six places
+and four tests with their patches. Where this plan and a research file disagree,
 this plan is newer.
 
 **Not checked by anyone yet:** a real iPhone; any sound; a speaking face; a
