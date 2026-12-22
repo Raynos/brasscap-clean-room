@@ -5,8 +5,11 @@ import * as THREE from 'three';
 import { noise2 } from '../core/noise';
 import { input } from '../input';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
-import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, pickShoulder, POST, postHold, segDist, SHOULDER, SIDE, sideSwing, tightness } from './camera-logic';
+import { atmo } from '../render/atmosphere';
+import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, pickShoulder, POST, postHold, segDist, SHOULDER, tightness } from './camera-logic';
 import type { BodyLens } from './bodies';
+import { BASE, Director, type Pose } from './director';
+import { partSwing, SWING, type P3 } from './director-logic';
 import type { PlantLens } from './lens';
 import type { Player } from './player';
 
@@ -24,6 +27,7 @@ const _body = new THREE.Vector3();
 const _head = new THREE.Vector3();
 const _hips = new THREE.Vector3();
 const _q0 = new THREE.Quaternion();
+const _q1 = new THREE.Quaternion();
 const _UP = new THREE.Vector3(0, 1, 0);
 const _o2 = new THREE.Vector3();
 const _side = new THREE.Vector3();
@@ -65,13 +69,10 @@ export class CameraRig {
   adsTarget = 0;
   /** FOV multiplier at full ADS (per weapon). */
   adsZoom = 0.78;
-  /** Boom length, metres. */
-  boom = 4.3;
-  /** Extra height of the look-at point (driving the locomotive looks over the cab roof). */
-  pivotUp = 0;
-  /** The fight camera's own share of the boom and the lift, on top of whoever owns the two above. */
-  boomAdd = 0;
-  pivotAdd = 0;
+  /** Who has the lens and what they asked for (director.ts). Everything that moves the camera goes through it. */
+  readonly director: Director;
+  /** Arm length and lift as asked for, eased. */
+  private arm = BASE.arm as number;
   private pivotUpNow = 0;
   private curBoom = 4.3;
   /** How far the arm is craned up over the hat (radians, eased): a wall close behind. */
@@ -138,21 +139,45 @@ export class CameraRig {
   /** Vertical dip from landings (metres), springs back. */
   dip = 0;
   private dipV = 0;
-  /** Scripted override: while set, the rig looks from `from` at `at`. */
-  /**
-   * A scripted shot. It ends on a cut, unless it asks to be eased out of (`out`, a rate like `blend`).
-   * `cut`: it opens on a cut too (a talk: eased in from the boom, the lens swept through his head).
-   */
-  cine: { from: THREE.Vector3; at: THREE.Vector3; fov: number; blend: number; out?: number; cut?: boolean } | null = null;
+  /** The set shot on the screen (a talk, a scene, a view), or null: the arm has it. */
+  get cine(): Pose | null {
+    // (code that set one the old way asks whether it is still its own)
+    return this.shot && this.oldCine && this.director.live('old:cine') ? this.oldCine : this.shot;
+  }
+  /** @deprecated the old way to set a shot: ask the director instead. */
+  set cine(c: Pose | null) {
+    this.oldCine = c;
+    if (!c) this.director.drop('old:cine');
+    else this.director.ask('old:cine', { rank: 'scene', from: c.from, subject: c.at, fov: c.fov, fovTall: c.fov, blend: c.cut ? 0 : 3 / (c.blend ?? 5), out: c.out ? 3 / c.out : 0, fixed: true });
+  }
+  private oldCine: Pose | null = null;
+  private shot: Pose | null = null;
+  // ---- the old names, for code that has not moved over yet: each is a request like any other
+  /** @deprecated ask the director for an `arm`. */
+  get boom(): number {
+    return this.director.arm;
+  }
+  set boom(m: number) {
+    if (Math.abs(m - BASE.arm) < 0.01) this.director.drop('old:boom');
+    else this.director.ask('old:boom', { rank: 'ride', arm: m });
+  }
+  /** @deprecated ask the director for a `lift`. */
+  get pivotUp(): number {
+    return this.director.lift;
+  }
+  set pivotUp(m: number) {
+    if (m === 0) this.director.drop('old:lift');
+    else this.director.ask('old:lift', { rank: 'ride', lift: m });
+  }
+
   /** Plants the arm stops short of and that fade round the lens (lens.ts); set once the world is built. */
   plants: PlantLens | null = null;
   /** People near the lens or between it and him, faded out of the way (bodies.ts); set once the game is built. */
   bodies: BodyLens | null = null;
-  /** The foe the fight is framed on (fightcam.ts), or null: the arm swings round him so both are seen. */
-  foe: { x: number; y: number; z: number } | null = null;
   /** The arm's swing round the drifter for the fight, radians (eased), and the side it went to. */
   swing = 0;
   private swingSide: -1 | 1 = 1;
+  private secondWas: P3 | null = null;
   /** The shoulder the eye rises over (1 right, -1 left), and where it is on the way across (eased). */
   private shoulderSide: -1 | 1 = 1;
   private shoulderNow = 1;
@@ -170,8 +195,9 @@ export class CameraRig {
   private heroSeeThrough = false;
   private readonly cranes = CRANES.map((a) => ({ a, free: 0 }));
   private readonly sides = ARM.sides.flatMap((a) => [-1, 1].map((turn) => ({ a, turn: turn as -1 | 1, free: 0 })));
-  private cineLast: CameraRig['cine'] = null;
-  private cineW = 0;
+  /** The last set shot, held while it is eased out of, and its weight over the arm's picture. */
+  private shotLast = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 40, out: 0, shot: null as object | null };
+  private shotW = 0;
   private time = 0;
   private eyeY = 1.66;
   readonly forward = new THREE.Vector3(0, 0, 1);
@@ -179,7 +205,9 @@ export class CameraRig {
   constructor(
     private camera: THREE.PerspectiveCamera,
     private physics: Physics,
-  ) {}
+  ) {
+    this.director = new Director(this, physics, camera);
+  }
 
   /** Vertical FOV that keeps both portrait phones and wide desktops comfortable. */
   baseFov(): number {
@@ -205,6 +233,8 @@ export class CameraRig {
 
   /** Read the look input. Call before the player moves so the stick is relative to this frame's heading. */
   look(dt: number): void {
+    // (in a talk or a scene the thumb leans the lens, and his own view stays where it was)
+    if (this.director.thumb(dt, input.lookX, input.lookY)) return;
     const sens = 1 - this.ads * 0.42;
     this.yaw -= input.lookX * sens;
     this.pitch += input.lookY * sens;
@@ -212,7 +242,6 @@ export class CameraRig {
     this.pitch = THREE.MathUtils.clamp(this.pitch, -lim, this.fp > 0.5 ? 1.48 : 1.1);
     if (this.yaw > Math.PI) this.yaw -= Math.PI * 2;
     else if (this.yaw < -Math.PI) this.yaw += Math.PI * 2;
-    void dt;
   }
 
   /** Place the camera. Call after the player and platforms have moved. */
@@ -237,16 +266,23 @@ export class CameraRig {
     const pitch = THREE.MathUtils.clamp(this.pitch + this.kickPitch, -1.5, 1.5);
     const cp = Math.cos(pitch);
     this.forward.set(Math.sin(this.yaw + this.kickYaw) * cp, Math.sin(pitch), Math.cos(this.yaw + this.kickYaw) * cp);
-    // the fight from the side (camera-logic.ts `SIDE`): the arm swings round him, the controls stay put
+    const dir = this.director;
+    dir.hero = player.pos;
+    dir.dead = player.mode === 'dead';
+    this.shot = dir.setShot(dt);
+    this.arm += (dir.arm - this.arm) * (1 - Math.exp(-dt * (dir.arm > this.arm ? 4 : 2.5)));
+    // the fight from the side (director-logic.ts `partSwing`): the arm swings round him, the controls stay put
     let swingWant = 0;
-    const foe = this.fp < 0.5 && !this.cine && player.mode !== 'dead' ? this.foe : null;
+    const foe = this.fp < 0.5 && !this.shot && player.mode !== 'dead' ? dir.second : null;
     if (foe) {
       const off = Math.atan2(Math.sin(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw), Math.cos(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw));
-      const sw = sideSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), this.swingSide);
+      if (foe !== this.secondWas) this.swingSide = off < 0 ? -1 : 1;
+      const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide);
       swingWant = sw.swing;
       this.swingSide = sw.side;
     }
-    this.swing += (swingWant - this.swing) * (1 - Math.exp(-dt * (swingWant !== 0 ? SIDE.rate : SIDE.rate * 1.6)));
+    this.secondWas = foe;
+    this.swing += (swingWant - this.swing) * (1 - Math.exp(-dt * SWING.rate));
     if (Math.abs(this.swing) < 1e-4) this.swing = 0;
     const yaw = this.yaw + this.kickYaw + this.swing;
     _dir.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
@@ -257,7 +293,7 @@ export class CameraRig {
     // ---- third person boom: a spring arm. Every leg from the drifter's chest to the lens is
     // swept with the lens's own sphere, so the eye is never inside or behind anything solid.
     const shoulder = portrait ? 0.2 : 0.42;
-    this.pivotUpNow += (this.pivotUp + this.pivotAdd - this.pivotUpNow) * (1 - Math.exp(-dt * 4));
+    this.pivotUpNow += (dir.lift - this.pivotUpNow) * (1 - Math.exp(-dt * 4));
     const head = 1.5 * h + this.dip * 0.5;
     // up from the middle of the capsule (always clear) to the head: a beam or a low roof stops it
     _arm.set(player.pos.x, player.pos.y + ARM_FROM, player.pos.z);
@@ -266,7 +302,7 @@ export class CameraRig {
     // (a lifted look point, as over the locomotive's cab, is placed, not swept)
     _pivot.set(player.pos.x, player.pos.y + ARM_FROM + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow, player.pos.z);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
-    const want = (this.boom + this.boomAdd) * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25);
+    const want = this.arm * dir.pull * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25);
     // over the shoulder, then a hand up: each only as far as there is room
     this.shoulderNow += (this.shoulderSide - this.shoulderNow) * (1 - Math.exp(-dt * (this.curBoom < 1.2 ? SHOULDER.rate * 3 : SHOULDER.rate)));
     this.armRoot(_tp, shoulder * this.shoulderNow);
@@ -294,7 +330,7 @@ export class CameraRig {
       const plan = armPlan({ want, straight, cranes: this.cranes, sides: this.sides });
       craneWant = plan.crane;
       // (from an arm already in his collar the turn hurries: he is out of the picture until it is done)
-      if (plan.turn && !this.cine && player.mode !== 'dead') this.yaw -= plan.turn * (this.curBoom < 1 ? ARM.turnHurry : ARM.turnRate) * dt;
+      if (plan.turn && !this.shot && player.mode !== 'dead' && dir.idle > 0.2) this.yaw -= plan.turn * (this.curBoom < 1 ? ARM.turnHurry : ARM.turnRate) * dt;
     }
     // hemmed in at the lens (a canvas wall a hand from it): up a little, to look over what stands round it,
     // while that costs the arm nothing
@@ -359,11 +395,11 @@ export class CameraRig {
     }
     let y2 = yaw + sy;
     if (foe && this.swing !== 0 && e < 0.5) {
-      // the view turns from him part of the way toward the foe, so the two share the picture
-      const bx = player.pos.x + (foe.x - player.pos.x) * SIDE.between;
-      const bz = player.pos.z + (foe.z - player.pos.z) * SIDE.between;
-      const to = Math.atan2(bx - cam.position.x, bz - cam.position.z);
-      const w = Math.min(1, Math.abs(this.swing) / SIDE.orbit);
+      // the view turns so the two share the picture, one either side of the middle
+      const hx = Math.atan2(player.pos.x - cam.position.x, player.pos.z - cam.position.z);
+      const fx = Math.atan2(foe.x - cam.position.x, foe.z - cam.position.z);
+      const to = hx + Math.atan2(Math.sin(fx - hx), Math.cos(fx - hx)) * 0.5;
+      const w = Math.min(1, Math.abs(this.swing) / 0.5) * (1 - e);
       y2 += Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw)) * w;
     }
     // a craned arm looks down a little, to keep the drifter in the picture below it
@@ -402,7 +438,7 @@ export class CameraRig {
       cam.position.copy(_body).addScaledVector(arm(this.deathEl), Math.max(0.5, room - ARM_SKIN));
       cam.lookAt(_hips);
       cam.position.lerpVectors(_tp, cam.position, w);
-      cam.quaternion.slerpQuaternions(_q0, cam.quaternion.clone(), w);
+      cam.quaternion.slerpQuaternions(_q0, _q1.copy(cam.quaternion), w);
     }
 
     // ---- lens
@@ -413,36 +449,66 @@ export class CameraRig {
     this.sprintFov += (sprintWide - this.sprintFov) * (1 - Math.exp(-dt * 4));
     fov += this.sprintFov * (1 - e);
 
-    // ---- scripted shots (boss intros, the train's first pass)
-    const live = this.cine;
-    if (live) this.cineLast = live;
-    // a shot that opens on a cut is all there from its first frame
-    if (live?.cut && this.cineCut !== live) this.cineW = 1;
-    this.cineCut = live?.cut ? live : null;
-    if (!live && this.cineLast?.cut) this.cineW = 0;
-    // a shot that asked to be eased out of is still the shot while its weight runs down
-    const c = live ?? (this.cineLast?.out && this.cineW > 0.004 ? this.cineLast : null);
-    this.cineW += ((live ? 1 : 0) - this.cineW) * (1 - Math.exp(-dt * (live ? live.blend : (c?.out ?? 3))));
-    if (c && this.cineW > 0.001) {
-      const w = this.cineW * this.cineW * (3 - 2 * this.cineW);
+    // ---- set shots (director.ts): the lens is placed, eased to and from or cut
+    const live = this.shot;
+    const last = this.shotLast;
+    if (live) {
+      const s2 = live.shot!;
+      if (last.shot !== s2) {
+        // a new shot opens on a cut unless it asked to be eased to; from one shot to the next the lens moves
+        if (!(s2.blend! > 0)) this.shotW = 1;
+        else if (this.shotW > 0.99) this.shotFrom = 0;
+        last.shot = s2;
+      }
+      last.fov = live.fov;
+      last.out = s2.out ?? 0;
+      this.shotW += (1 - this.shotW) * (1 - Math.exp((-dt * 3) / Math.max(0.02, s2.blend ?? 0.02)));
+      this.shotFrom += (1 - this.shotFrom) * (1 - Math.exp((-dt * 3) / Math.max(0.02, s2.blend ?? 0.02)));
+      const k = s2.fixed ? this.shotFrom : 1 - (1 - this.shotFrom) * 0.5;
+      if (k >= 0.999 || this.shotW < 0.05) {
+        last.from.copy(live.from);
+        last.at.copy(live.at);
+      } else {
+        last.from.lerp(live.from, 1 - Math.exp(-dt * 6));
+        last.at.lerp(live.at, 1 - Math.exp(-dt * 6));
+      }
+    } else {
+      last.shot = null;
+      this.shotFrom = 1;
+      if (last.out > 0) this.shotW += -this.shotW * (1 - Math.exp((-dt * 3) / last.out));
+      else this.shotW = 0;
+      if (this.shotW < 0.004) this.shotW = 0;
+    }
+    const set = this.shotW > 0;
+    if (set) {
+      const w = this.shotW * this.shotW * (3 - 2 * this.shotW);
       _tp.copy(cam.position);
-      const q0 = cam.quaternion.clone();
-      cam.position.copy(c.from);
-      cam.lookAt(c.at);
-      const q1 = cam.quaternion.clone();
-      cam.position.lerpVectors(_tp, c.from, w);
-      cam.quaternion.slerpQuaternions(q0, q1, w);
-      fov = THREE.MathUtils.lerp(fov, c.fov, w);
+      _q0.copy(cam.quaternion);
+      cam.position.copy(last.from);
+      cam.lookAt(last.at);
+      cam.position.lerpVectors(_tp, cam.position, w);
+      cam.quaternion.slerpQuaternions(_q0, _q1.copy(cam.quaternion), w);
+      fov = THREE.MathUtils.lerp(fov, last.fov, w);
     }
 
     // ---- the drifter, by how near the lens is to him; and the plants round the lens
     player.human.sockets.head.getWorldPosition(_head);
-    const shot = !!c && this.cineW > 0.5;
+    const shot = this.shotW > 0.5;
     const dist = segDist(cam.position.x, cam.position.y, cam.position.z, _hips.x, _hips.y, _hips.z, _head.x, _head.y, _head.z) - BODY_R;
     this.heroAlpha = e > 0.5 ? 0 : heroAlpha(dist, shot);
     this.showHero(player);
     this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
     this.bodies?.update(dt, cam.position, _hips, _head, e < 0.5, shot);
+    // what fills the lens or hides him, judged by what is drawn, fades (the arm's own picture; a set shot is judged as it is chosen)
+    if (shot) atmo.uLensTo.value.copy(last.at);
+    else {
+      const p = this.armPoints;
+      p.length = 0;
+      p.push(_head, _hips);
+      if (foe) p.push(this.foeAt.set(foe.x, foe.y + 1.1, foe.z));
+      dir.judgeArm(dt, _look, fov, p, e < 0.5 && player.mode !== 'dead');
+    }
+    dir.fades(dt);
 
     const near = e > 0.5 ? 0.04 : 0.12;
     if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== near) {
@@ -452,7 +518,9 @@ export class CameraRig {
     }
   }
   private sprintFov = 0;
-  private cineCut: CameraRig['cine'] = null;
+  private shotFrom = 1;
+  private armPoints: P3[] = [];
+  private foeAt = new THREE.Vector3();
 
   /** How far the lens's ball goes from `o` along `d` before it meets anything solid or a plant. */
   private reach(o: THREE.Vector3, d: THREE.Vector3, len: number): number {
