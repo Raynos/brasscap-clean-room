@@ -4,12 +4,12 @@ import { askew, BUFFER, closeSpeed, contactOf, FINISH, HEAVY, heavyMult, HIT_AT,
 import * as THREE from 'three';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
-import { MeshBuilder, mixCol, type Col } from '../chars/build';
+import { mixCol } from '../chars/build';
 import { clipDuration, type Carry } from '../chars/humanAnim';
 import { buildWeapon, stowOnBack, type WeaponModel } from '../chars/weapons';
 import { input } from '../input';
 import { atmo } from '../render/atmosphere';
-import { hand, makeLit } from '../render/lit';
+import { hand } from '../render/lit';
 import { lieYaw } from './camera-logic';
 import { POIS } from '../world/pois';
 import { DYNAMITE_ITEM, SKILLS } from './data';
@@ -19,6 +19,8 @@ import type { HitInfo } from './mobs/mobs';
 import type { Mob } from './mobs/mob';
 import { COMBO_CHAIN, playerHit, reloadSeconds, TRIGGER_REPEAT } from './rules';
 import { Trail } from './vfx';
+import { Climb, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
+import { Viewmodel } from './viewmodel';
 import { wakePost } from './rpg/posts';
 
 const SKILL: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
@@ -43,233 +45,6 @@ const _hit: HitInfo = { mob: null as unknown as Mob, dist: 0, point: new THREE.V
 const _mobs: Mob[] = [];
 const UP = new THREE.Vector3(0, 1, 0);
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
-
-// ====================================================================== view model
-
-let handMat: THREE.ShaderMaterial | null = null;
-function handMaterial(): THREE.ShaderMaterial {
-  if (!handMat) {
-    // Lit as the drifter's body is (the same wrap, so a sleeve turned from the sun is filled by sky and
-    // ground and stays the coat's dust colour: without it the arms went brick red and the gloves black
-    // beside a cream coat), and less glossy than a gun on a hip: a flat of blued steel a hand from the
-    // eye took the whole sun and showed as a blank cream box.
-    handMat = makeLit({ hand: true, rim: 0.35, wrap: 0.22, gloss: -0.7 });
-    handMat.uniforms.uTint!.value.setScalar(1);
-  }
-  return handMat;
-}
-
-/** A gloved fist round the grip, the glove's short gauntlet, the coat's turned cuff, and its sleeve running down out of frame. */
-function buildArm(sleeve: Col, skin: Col, toX: number, toY: number, toZ: number, rake = 0): THREE.Mesh {
-  const m = new MeshBuilder();
-  // the fist lies along the grip it holds: a revolver's is raked back (chars/weapons.ts), and a fist
-  // set upright left the grip standing out behind it
-  m.push();
-  if (rake) m.translate(0, -0.012, -0.012).rotate(rake, 0, 0);
-  m.blob(0, -0.05, -0.004, 0.03, 0.05, 0.04, 7, 4, skin, 0);
-  m.box(0, -0.028, 0.03, 0.044, 0.026, 0.03, skin, 0);
-  m.blob(-Math.sign(toX) * 0.026, -0.03, 0.006, 0.014, 0.03, 0.02, 5, 3, skin, 0);
-  const w0 = m.xf(0, -0.07, -0.012);
-  m.pop();
-  // (the sleeve starts a hand's breadth under the fist: with a long glove and the sleeve out of frame
-  // the arm was all glove, and the hero's cream coat was nowhere in his own hands)
-  const wx = w0.x + toX * 0.07;
-  const wy = w0.y - 0.008 + toY * 0.045;
-  const wz = w0.z - 0.004 + toZ * 0.07;
-  m.rod([w0.x, w0.y, w0.z], [wx, wy, wz], 0.03, 0.035, 7, skin, 0);
-  // The coat's cloth, paled toward the cream it shows in the sun on his back: a hand from the eye and
-  // turned from the light, the coat's own dust colour came out brick orange.
-  const cloth = mixCol(sleeve, 0xe6d8bc, 0.32);
-  m.rod([wx, wy, wz], [wx + toX * 0.035, wy + toY * 0.035, wz + toZ * 0.035], 0.045, 0.047, 8, cloth, 0);
-  m.rod([wx + toX * 0.03, wy + toY * 0.03, wz + toZ * 0.03], [toX, toY, toZ], 0.043, 0.058, 8, cloth, 0);
-  const mesh = new THREE.Mesh(m.geometry(), handMaterial());
-  mesh.frustumCulled = false;
-  return mesh;
-}
-
-interface Pose {
-  x: number;
-  y: number;
-  z: number;
-  rx: number;
-  ry: number;
-  rz: number;
-}
-const pose = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0): Pose => ({ x, y, z, rx, ry, rz });
-// Aimed, the gun comes up under the eye and a little to the right, canted in, its muzzle short of the
-// crosshair: the sight line and the man at the end of it stay clear. (Held dead centre under the
-// crosshair it was seen from straight behind, a hexagon of cylinder on a fist over the target's body.)
-const VM: Record<string, { hip: Pose; ads: Pose }> = {
-  revolvers: { hip: pose(0.3, -0.21, -0.62, 0.17, 0.3, -0.1), ads: pose(0.1, -0.15, -0.6, 0.03, 0.1, -0.14) },
-  lever: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
-  coachgun: { hip: pose(0.16, -0.2, -0.56, 0.02, 0.07, -0.06), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
-  buffalo: { hip: pose(0.16, -0.19, -0.56, 0.02, 0.06, -0.05), ads: pose(0.085, -0.135, -0.5, 0.02, 0.07, -0.1) },
-};
-
-class Viewmodel {
-  readonly root = new THREE.Group();
-  private right = new THREE.Group();
-  private left = new THREE.Group();
-  private gunR: WeaponModel | null = null;
-  private gunL: WeaponModel | null = null;
-  cls: WeaponClass | null = null;
-  private drawT = 0;
-  private kick = [0, 0];
-  private kickV = [0, 0];
-  private swayX = 0;
-  private swayY = 0;
-  private bob = 0;
-  private reloadT = -1;
-  private reloadDur = 1;
-  private leverT = -1;
-  /** Which revolver fires next. */
-  side = 0;
-  private sleeve: Col;
-  private skin: Col;
-
-  constructor(camera: THREE.Camera, sleeve: Col, skin: Col) {
-    this.sleeve = sleeve;
-    this.skin = skin;
-    this.root.scale.setScalar(0.22);
-    this.root.add(this.right, this.left);
-    this.root.visible = false;
-    camera.add(this.root);
-  }
-
-  set(cls: WeaponClass | null): void {
-    if (cls === this.cls) return;
-    this.cls = cls;
-    for (const g of [this.right, this.left]) {
-      for (const c of [...g.children]) {
-        g.remove(c);
-        c.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
-      }
-    }
-    this.gunR = this.gunL = null;
-    if (!cls) return;
-    const mk = (g: THREE.Group, mirror: boolean): WeaponModel => {
-      const w = buildWeapon(cls);
-      // weapons point +z; the camera looks down -z
-      const turn = new THREE.Group();
-      turn.rotation.y = Math.PI;
-      turn.add(w.mesh);
-      w.mesh.frustumCulled = false;
-      w.mesh.material = handMaterial();
-      const s = mirror ? 1 : -1;
-      turn.add(buildArm(this.sleeve, this.skin, s * (cls === 'revolvers' ? 0.02 : 0.13), -0.4, -0.34, cls === 'revolvers' ? 0.42 : 0));
-      g.add(turn);
-      return w;
-    };
-    this.gunR = mk(this.right, false);
-    if (cls === 'revolvers') this.gunL = mk(this.left, true);
-    else {
-      // the off hand under the fore-end
-      const turn = this.right.children[0]!;
-      const arm = buildArm(this.sleeve, this.skin, 0.26, -0.36, -0.12);
-      arm.position.copy(this.gunR.support);
-      arm.position.y -= 0.01;
-      turn.add(arm);
-    }
-    this.drawT = 0;
-    this.reloadT = -1;
-  }
-
-  fire(strength: number, aimed = false): void {
-    // aimed, the left revolver is down out of the frame: the one in view does the shooting, so its flash is seen
-    if (aimed) this.side = 0;
-    const i = this.cls === 'revolvers' ? this.side : 0;
-    this.kickV[i]! += 13 * strength;
-    if (this.cls === 'revolvers') this.side = 1 - this.side;
-    if (this.cls === 'lever') this.leverT = 0;
-  }
-
-  reload(seconds: number): void {
-    this.reloadT = 0;
-    this.reloadDur = seconds;
-  }
-
-  cancelReload(): void {
-    this.reloadT = -1;
-  }
-
-  /** Where the shot leaves, un-scaled out into the world so effects sit at arm's length. */
-  muzzle(camera: THREE.Camera, out: THREE.Vector3): THREE.Vector3 {
-    const firedLeft = this.cls === 'revolvers' && this.side === 0; // side already flipped by fire()
-    const w = firedLeft && this.gunL ? this.gunL : this.gunR;
-    if (!w) return out.copy(camera.position);
-    out.copy(w.tip).applyMatrix4(w.mesh.matrixWorld);
-    return out.sub(camera.position).multiplyScalar(1 / this.root.scale.x).add(camera.position);
-  }
-
-  update(dt: number, o: { on: boolean; ads: number; speed: number; lookX: number; lookY: number; sprint: boolean; air: boolean; tanY?: number; aspect?: number }): void {
-    this.drawT += ((o.on ? 1 : 0) - this.drawT) * Math.min(1, dt * (o.on ? 9 : 14));
-    this.root.visible = this.drawT > 0.02 && !!this.cls;
-    if (!this.root.visible || !this.cls) return;
-    const def = VM[this.cls] ?? VM.revolvers!;
-    // springs
-    for (let i = 0; i < 2; i++) {
-      this.kickV[i] = this.kickV[i]! + (-this.kick[i]! * 210 - this.kickV[i]! * 17) * dt;
-      this.kick[i] = this.kick[i]! + this.kickV[i]! * dt;
-    }
-    this.swayX += (THREE.MathUtils.clamp(-o.lookX * 2.2, -0.06, 0.06) - this.swayX) * Math.min(1, dt * 9);
-    this.swayY += (THREE.MathUtils.clamp(o.lookY * 2.2, -0.05, 0.05) - this.swayY) * Math.min(1, dt * 9);
-    this.bob += dt * (2 + o.speed * 1.9);
-    const mv = Math.min(1, o.speed / 5) * (o.air ? 0.2 : 1) * (1 - o.ads * 0.85);
-    const bx = Math.cos(this.bob) * 0.012 * mv;
-    const by = Math.abs(Math.sin(this.bob)) * 0.014 * mv;
-    const breathe = Math.sin(this.bob * 0.4) * 0.0025;
-    const down = 1 - this.drawT;
-    // reload: the muzzle tips up and the gun cants in where the eye can see the work, the hand
-    // feeds it round by round (a dip and a twist for each), and it comes back down on the target
-    let rl = 0;
-    let rlRoll = 0;
-    let rlDip = 0;
-    if (this.reloadT >= 0) {
-      this.reloadT += dt;
-      const u = this.reloadT / this.reloadDur;
-      if (u >= 1) this.reloadT = -1;
-      else {
-        const a = Math.min(1, u * 6) * Math.min(1, (1 - u) * 5);
-        rl = a * a * (3 - 2 * a);
-        rlRoll = Math.sin(u * Math.PI * 5) * 0.12 * rl;
-        rlDip = Math.abs(Math.sin(u * Math.PI * 5)) * rl;
-      }
-    }
-    let lever = 0;
-    if (this.leverT >= 0) {
-      this.leverT += dt;
-      const u = this.leverT / 0.42;
-      if (u >= 1) this.leverT = -1;
-      else if (u > 0.25) lever = Math.sin(((u - 0.25) / 0.75) * Math.PI);
-    }
-    const sprint = o.sprint ? 1 : 0;
-    const k = o.ads * o.ads * (3 - 2 * o.ads);
-    // keep the guns inside the frame whatever its shape (a tall phone is narrow)
-    const tanY = o.tanY ?? 0.6;
-    const halfW = tanY * (o.aspect ?? 1) * -def.hip.z;
-    const halfH = tanY * -def.hip.z;
-    const hipX = Math.min(def.hip.x, halfW * 0.62);
-    const hipY = -Math.min(-def.hip.y, halfH * 0.44);
-    const place = (g: THREE.Group, side: number, kick: number, isLeft: boolean) => {
-      const hx = hipX * side;
-      let x = THREE.MathUtils.lerp(hx, isLeft ? -0.24 : def.ads.x, k);
-      let y = THREE.MathUtils.lerp(hipY, isLeft ? -0.36 - halfH * 0.5 : def.ads.y, k);
-      let z = THREE.MathUtils.lerp(def.hip.z, isLeft ? -0.3 : def.ads.z, k);
-      x += bx * side + this.swayX * 0.5 - rl * hx * 0.3;
-      y += by + breathe - down * 0.4 - rl * 0.07 - rlDip * 0.022 - sprint * 0.06 + this.swayY * 0.5;
-      z += kick * 0.05 + lever * 0.03;
-      g.position.set(x, y, z);
-      g.rotation.set(
-        THREE.MathUtils.lerp(def.hip.rx, isLeft ? 0 : def.ads.rx, k) + kick * 0.26 - down * 0.9 + rl * 0.5 - rlDip * 0.07 + this.swayY - lever * 0.22,
-        // (turned in at the crosshair, the pair crossed like shears when tipped up to reload: they open out for it)
-        THREE.MathUtils.lerp(def.hip.ry * side * (1 - rl), isLeft ? 0 : def.ads.ry, k) + this.swayX * side * 0 + this.swayX + sprint * 0.5 * side,
-        THREE.MathUtils.lerp(def.hip.rz * side, isLeft ? 0 : def.ads.rz, k) + rlRoll + rl * 0.55 * side + sprint * 0.3 * side + lever * 0.25,
-      );
-    };
-    place(this.right, 1, this.kick[0]!, false);
-    if (this.gunL) place(this.left, -1, this.kick[1]!, true);
-  }
-}
 
 // ====================================================================== dead eye's marks
 
@@ -354,7 +129,9 @@ export class Combat implements System {
   private clips: Record<string, number> = {};
   private fireCd = 0;
   private bloom = 0;
-  private reloadT = 0;
+  /** A reload under way: the plan of it, seconds into it, and rounds already home. */
+  private loading: { plan: Reload; t: number; home: number; from: number } | null = null;
+  private climb = new Climb();
   private adsOn = false;
   private snapT = 0;
   private assist: Mob | null = null;
@@ -454,7 +231,8 @@ export class Combat implements System {
     this.stance = s;
     this.endSwing();
     this.endEye();
-    this.reloadT = 0;
+    this.loading = null;
+    this.climb.clear();
     this.vm.cancelReload();
     this.adsOn = false;
     this.burst = null;
@@ -502,8 +280,9 @@ export class Combat implements System {
       if (this.stance !== 'gun') this.setStance('gun');
       else if (st.weapon('ranged') && st.weapon('ranged2')) {
         this.gunSlot = this.gunSlot === 'ranged' ? 'ranged2' : 'ranged';
-        this.reloadT = 0;
+        this.loading = null;
         this.refreshHands(true);
+        this.vm.draw();
         g.player.anim.play('draw', { speed: 1.3 });
       }
     }
@@ -531,7 +310,7 @@ export class Combat implements System {
       pl.anim.aimPitch = cam.pitch;
       pl.anim.aimYaw = 0;
     } else if (!this.swinging) pl.anim.aim = 0;
-    this.vm.update(dt, { on: gunOut && !busy, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect });
+    this.vm.update(dt, { on: gunOut && !busy, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect, far: this.markFar(dt) });
     if (gunOut) {
       // light the hands as the head is lit: in the sun unless something stands between the eye and it
       const cg = g.gfx.camera;
@@ -899,6 +678,21 @@ export class Combat implements System {
   }
 
   // ================================================================ guns
+  private far = 30;
+  private farT = 0;
+  /** How far off what the eye rests on is: the barrels point there. */
+  private markFar(dt: number): number {
+    this.farT -= dt;
+    if (this.farT <= 0 && this.stance === 'gun') {
+      this.farT = 0.1;
+      const cg = this.game.gfx.camera;
+      const m = this.assist;
+      const h = m ? null : this.game.physics.raycast(cg.position, cg.getWorldDirection(_d), 60);
+      this.far = Math.max(4, m ? m.wpos.distanceTo(cg.position) : h ? h.dist : 60);
+    }
+    return this.far;
+  }
+
   private updateGun(dt: number, w: WeaponDef, busy: boolean): void {
     const g = this.game;
     const cam = g.cam;
@@ -920,7 +714,7 @@ export class Combat implements System {
       if (on && !this.adsOn) this.snapT = 0.16;
       this.adsOn = on;
     }
-    if (busy || this.reloadT > 0) this.adsOn = false;
+    if (busy || this.loading) this.adsOn = false;
     cam.adsTarget = this.adsOn ? 1 : 0;
     const zoom = (w.zoom ?? 0.8) * (this.steadyT > 0 ? SKILL.buffalo_steady!.params.zoomMult! : 1);
     cam.adsZoom = zoom;
@@ -972,19 +766,37 @@ export class Combat implements System {
     }
     this.snapT -= dt;
 
-    // ---- reload
-    if (this.reloadT > 0) {
-      this.reloadT -= dt;
-      if (this.reloadT <= 0) {
-        clip = this.clips[w.id] = mag;
-        bus.emit('sfx', { name: 'reload_done' });
+    // ---- reload: round by round. What is home is home: fire, roll or put it up and keep it
+    if (this.loading) {
+      const l = this.loading;
+      l.t += dt;
+      const n = roundsIn(l.plan, l.t);
+      if (n > l.home) {
+        l.home = n;
+        clip = this.clips[w.id] = Math.min(mag, l.from + n);
+        bus.emit('sfx', { name: 'load_round' });
       }
-    } else if (!busy && clip < mag && (input.pressed('reload') || (clip <= 0 && (input.down('attack') || this.fireCd < -0.6)))) {
-      this.reloadT = reloadSeconds(w, st.reloadSpeed);
-      this.vm.reload(this.reloadT);
-      this.burst = null;
-      bus.emit('sfx', { name: 'reload' });
+      const done = l.t >= reloadLength(l.plan);
+      if (done || busy || (clip > 0 && input.pressed('attack'))) {
+        this.loading = null;
+        if (done) bus.emit('sfx', { name: 'reload_done' });
+        else this.vm.cancelReload();
+      }
+    } else if (!busy && this.vm.ready && !this.burst && clip < mag && (input.pressed('reload') || (clip <= 0 && (input.down('attack') || this.fireCd < -0.6)))) {
+      const plan = planReload(w.cls, mag - clip, mag, reloadSeconds(w, st.reloadSpeed));
+      this.loading = { plan, t: 0, home: 0, from: clip };
+      this.vm.reload(plan);
+      bus.emit('sfx', { name: 'reload_open' });
     }
+
+    // ---- the kick: it takes the aim up, a hand pulling down takes it back, and what is left comes home when the gun is quiet
+    {
+      const sens = 1 - cam.ads * 0.42;
+      this.climb.pull(-input.lookX * sens, input.lookY * sens);
+    }
+    const [backUp, backSide] = this.climb.settle(dt);
+    cam.pitch += backUp;
+    cam.yaw += backSide;
 
     // ---- spread
     const pl = g.player;
@@ -1000,7 +812,11 @@ export class Combat implements System {
 
     // ---- trigger
     const auto = w.cls === 'revolvers';
-    const want = this.eye ? false : auto ? input.down('attack') : input.pressed('attack') || (input.down('attack') && this.fireCd < -TRIGGER_REPEAT);
+    if (input.pressed('attack') && !this.vm.ready) this.kept = BUFFER;
+    this.kept -= dt;
+    const kept = this.kept > 0 && this.vm.ready;
+    if (kept) this.kept = 0;
+    const want = this.eye ? false : kept || auto ? kept || input.down('attack') : input.pressed('attack') || (input.down('attack') && this.fireCd < -TRIGGER_REPEAT);
     const interval = 60 / ((w.rpm ?? 120) * (this.rapidT > 0 ? SKILL.lever_rapid!.params.rpmMult! : 1));
     if (this.burst) {
       this.burst.t -= dt;
@@ -1010,11 +826,11 @@ export class Combat implements System {
         this.burst.t += this.burst.interval;
         if (--this.burst.n <= 0) this.burst = null;
       }
-    } else if (want && !busy && this.reloadT <= 0 && this.fireCd <= 0 && clip > 0) {
+    } else if (want && !busy && !this.loading && this.vm.ready && this.fireCd <= 0 && clip > 0) {
       this.fireCd = interval;
       this.clips[w.id] = --clip;
       this.shoot(w, spread, 1, true);
-    } else if (want && clip <= 0 && this.reloadT <= 0 && input.pressed('attack')) bus.emit('sfx', { name: 'dry_fire' });
+    } else if (want && clip <= 0 && !this.loading && input.pressed('attack')) bus.emit('sfx', { name: 'dry_fire' });
 
     hud.setAmmo(clip, mag, clip <= Math.max(1, Math.floor(mag * 0.25)));
   }
@@ -1119,10 +935,14 @@ export class Combat implements System {
     if (hits) bus.emit('sfx', { name: head ? 'hit_head' : 'hit_bullet' });
     if (kick) {
       const rc = (w.recoil ?? 2) * DEG * (1 - cam.ads * 0.35) * (this.rapidT > 0 ? SKILL.lever_rapid!.params.recoilMult! : 1);
-      cam.kick(rc * 0.55, (this.rng.next() - 0.5) * rc * 0.4);
+      cam.kick(rc * 0.3, (this.rng.next() - 0.5) * rc * 0.2);
+      // the rest of it stays in the hands (hands-logic.ts): the same climb every string, there to be held down
+      const [up, side] = this.climb.shot(w.recoil ?? 2, cam.ads, (this.rapidT > 0 ? SKILL.lever_rapid!.params.recoilMult! : 1) * (touch ? 0.6 : 1));
+      cam.pitch += up;
+      cam.yaw += side;
       cam.fovPunch = Math.min(4, 0.6 + (w.recoil ?? 2) * 0.35);
       cam.shake(Math.min(0.35, (w.recoil ?? 2) * 0.035));
-      this.bloom = Math.min(6, this.bloom + (w.recoil ?? 2) * 0.45);
+      this.bloom = Math.min(6, this.bloom + (w.recoil ?? 2) * 0.32);
     }
     g.player.anim.fire(1);
   }
