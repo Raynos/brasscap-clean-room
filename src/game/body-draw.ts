@@ -250,6 +250,16 @@ export class BodyDraw {
     }
     root.updateMatrixWorld(true);
     if (stands) {
+      // he stands on nearly straight legs: sink until both boots are in reach of where they are planted
+      const leg = (b[B.shinL]!.position.length() + b[B.footL]!.position.length() - 0.003) * sc;
+      for (let i = 0; i < 2; i++) {
+        const l = b[B.thighL]!.getWorldPosition(_t).distanceTo(_ankL);
+        const r = b[B.thighR]!.getWorldPosition(_t).distanceTo(_ankR);
+        const over = Math.max(l, r) - leg;
+        if (over <= 0) break;
+        b[B.hips]!.position.y -= (over * 1.05) / sc;
+        root.updateMatrixWorld(true);
+      }
       solveLimb(b[B.hips]!, b[B.thighL]!, b[B.shinL]!, b[B.footL]!, _ankL, _kneeL, _footL, 1);
       solveLimb(b[B.hips]!, b[B.thighR]!, b[B.shinR]!, b[B.footR]!, _ankR, _kneeR, _footR, 1);
       root.updateMatrixWorld(true);

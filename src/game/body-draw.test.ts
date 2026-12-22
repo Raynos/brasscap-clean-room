@@ -42,7 +42,7 @@ describe('one body, standing', () => {
           expect(at.distanceTo(last), 'the swap').toBeLessThan(0.02);
         } else if (k > 0) expect(at.distanceTo(last), `frame ${d.frame}`).toBeLessThan(0.04);
         last = at;
-        feet().forEach((p, i) => expect(p.distanceTo(mark[i]!)).toBeLessThan(0.015));
+        feet().forEach((p, i) => expect(p.distanceTo(mark[i]!)).toBeLessThan(0.005)); // (4 mm measured, over the whole draw)
       }
       expect(swap).toBeGreaterThanOrEqual(8);
       expect(swap).toBeLessThan(8.6);
