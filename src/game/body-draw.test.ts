@@ -12,22 +12,30 @@ type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 const P = () => new Vector3();
 
 describe('one body, standing', () => {
-  for (const cls of ['revolvers', 'lever'] as const) {
-    it(`${cls}: one gun, worn until the hand has it, boots planted, nothing jumps`, () => {
-      const h = buildHumanoid(lookFor('drifter'), 1);
-      h.root.position.set(2, 3, -5);
-      h.root.rotation.y = 0.72;
-      const a = new HumanAnim(h);
+  for (const seed of [0, 30, 77]) for (const cls of ['revolvers', 'lever'] as const) {
+    it(`${cls}, seed ${seed}: one gun, worn until the hand has it, boots planted, nothing jumps`, () => {
+      const man = () => {
+        const h = buildHumanoid(lookFor('drifter'), 1);
+        h.root.position.set(2, 3, -5);
+        h.root.rotation.y = 0.72;
+        const a = new HumanAnim(h);
+        a.seed = seed;
+        const gun = buildWeapon(cls);
+        a.weapon = gun;
+        a.carry = cls === 'lever' ? 'rifle' : 'pistol';
+        a.aim = 1;
+        return { h, a, gun };
+      };
+      const { h, a, gun } = man();
+      // (he shifts his weight as he stands, up to 33 mm of boot in this time: a twin who does not draw says how much of it is that)
+      const twin = man();
+      for (let i = 0; i < 90; i++) twin.a.update(1 / 60);
       const d = new BodyDraw(h, a);
-      const gun = buildWeapon(cls);
-      a.weapon = gun;
-      a.carry = cls === 'lever' ? 'rifle' : 'pistol';
-      a.aim = 1;
       for (let i = 0; i < 90; i++) a.update(1 / 60);
       const worn = cls === 'lever' ? h.sockets.back : h.sockets.hip;
       const hand = h.sockets.handR;
-      const feet = () => [B.footL, B.footR].map((i) => h.rig.bones[i]!.getWorldPosition(P()));
-      const mark = feet();
+      const feet = (of: typeof h) => [B.footL, B.footR].map((i) => of.rig.bones[i]!.getWorldPosition(P()));
+      let slip = 0;
       d.draw(gun);
       let last = P();
       let swap = -1;
@@ -42,8 +50,12 @@ describe('one body, standing', () => {
           expect(at.distanceTo(last), 'the swap').toBeLessThan(0.02);
         } else if (k > 0) expect(at.distanceTo(last), `frame ${d.frame}`).toBeLessThan(0.04);
         last = at;
-        feet().forEach((p, i) => expect(p.distanceTo(mark[i]!)).toBeLessThan(0.005)); // (4 mm measured, over the whole draw)
+        twin.a.update(1 / 240);
+        twin.h.root.updateMatrixWorld(true);
+        const mark = feet(twin.h);
+        feet(h).forEach((p, i) => (slip = Math.max(slip, p.distanceTo(mark[i]!))));
       }
+      expect(slip, 'the draw moves no boot').toBeLessThan(0.0002);
       expect(swap).toBeGreaterThanOrEqual(8);
       expect(swap).toBeLessThan(8.6);
       // and home again
