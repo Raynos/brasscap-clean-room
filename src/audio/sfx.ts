@@ -201,6 +201,26 @@ function rollingEchoes(S: Fx, times: readonly number[], amp: number, f: number, 
 
 // ---------------------------------------------------------------- recipes
 
+/** One pull of the engine's chime whistle: `notes` for `d` seconds. */
+function chime(S: Fx, t: number, notes: readonly number[], d: number): void {
+  const bus = S.ahr(t, 0.12, 1, d, 0.4);
+  const lp = S.filter('lowpass', 2600 * S.p, 0.8);
+  S.con(lp, bus, S.out);
+  for (const f0 of notes) {
+    const f = f0 * S.p;
+    for (const [type, g] of [['triangle', 0.13], ['square', 0.025]] as const) {
+      const o = S.osc(type, f * 0.94, t, t + d + 0.6);
+      o.frequency.setValueAtTime(f * 0.94, S.at(t));
+      o.frequency.exponentialRampToValueAtTime(f, S.at(t + 0.15));
+      o.frequency.setValueAtTime(f, S.at(t + d - 0.1));
+      o.frequency.exponentialRampToValueAtTime(f * 0.965, S.at(t + d + 0.4));
+      S.con(o, S.gain(g), lp);
+    }
+    S.nz({ t, ft: 'bandpass', f: f0, q: 14, a: 0.1, h: d, d: 0.4, amp: 0.22, to: lp });
+  }
+  S.nz({ t, ft: 'highpass', f: 3000, a: 0.05, h: d, d: 0.3, amp: 0.05 });
+}
+
 const R: Record<SfxName, Recipe> = {
   // ---- guns
   shot_revolver: (S) => {
@@ -500,26 +520,16 @@ const R: Record<SfxName, Recipe> = {
 
   // ---- train
   whistle: (S) => {
-    const chime = (t: number, notes: readonly number[], d: number) => {
-      const bus = S.ahr(t, 0.12, 1, d, 0.4);
-      const lp = S.filter('lowpass', 2600 * S.p, 0.8);
-      S.con(lp, bus, S.out);
-      for (const f0 of notes) {
-        const f = f0 * S.p;
-        for (const [type, g] of [['triangle', 0.13], ['square', 0.025]] as const) {
-          const o = S.osc(type, f * 0.94, t, t + d + 0.6);
-          o.frequency.setValueAtTime(f * 0.94, S.at(t));
-          o.frequency.exponentialRampToValueAtTime(f, S.at(t + 0.15));
-          o.frequency.setValueAtTime(f, S.at(t + d - 0.1));
-          o.frequency.exponentialRampToValueAtTime(f * 0.965, S.at(t + d + 0.4));
-          S.con(o, S.gain(g), lp);
-        }
-        S.nz({ t, ft: 'bandpass', f: f0, q: 14, a: 0.1, h: d, d: 0.4, amp: 0.22, to: lp });
-      }
-      S.nz({ t, ft: 'highpass', f: 3000, a: 0.05, h: d, d: 0.3, amp: 0.05 });
-    };
-    chime(0, [370, 440, 554], 1.15);
-    chime(1.35, [440, 554, 659], 2.1);
+    chime(S, 0, [370, 440, 554], 1.15);
+    chime(S, 1.35, [440, 554, 659], 2.1);
+  },
+  // Sam's hand on the cord: the same notes, long or short (story.ts has the pattern)
+  whistle_long: (S) => chime(S, 0, [440, 554, 659], 0.85),
+  whistle_short: (S) => chime(S, 0, [440, 554, 659], 0.22),
+  // a hammer on a guide rail, a long way off down the iron
+  knock_iron: (S) => {
+    S.metal({ t: 0, f: 196, r: [1, 2.76, 5.4, 8.9], amps: [1, 0.55, 0.3, 0.12], amp: 0.5, d: 0.9, click: 0.7 });
+    thud(S, 0, 110, 60, 0.08, 0.35);
   },
   train_bell: (S) => {
     for (const t of [0, 0.6]) S.metal({ t, f: 720, r: [1, 2.0, 2.74, 3.8, 5.1], amps: [1, 0.5, 0.4, 0.25, 0.15], amp: 0.3, d: 2.2, click: 0.2 });
@@ -856,6 +866,8 @@ const META: Partial<Record<SfxName, Meta>> = {
   lariat_throw: MELEE, lariat_snap: MELEE,
   hoof: { ...STEP, prio: 3, range: 60, ref: 4, vol: 0.8 },
   whinny: { ...CREATURE, range: 120 }, snort: { ...CREATURE, range: 40, ref: 3 }, mount: { ...MECH, range: 30 },
+  whistle_long: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15 }, whistle_short: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.1 },
+  knock_iron: { prio: 9, range: 60, ref: 12, send: 1, pv: 0.02 },
   whistle: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0.01, duck: 0.15 },
   train_bell: { prio: 7, range: 150, ref: 15, send: 0.5, pv: 0.01 },
   brake_screech: { prio: 7, range: 200, ref: 20, send: 0.5, pv: 0.03 },

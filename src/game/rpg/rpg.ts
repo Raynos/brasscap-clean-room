@@ -26,6 +26,7 @@ import {
   discoveryBanner,
   discoveryLine,
   EXTRA_ANCHORS,
+  findable,
   inDiscoverRange,
   Interactions,
   markerLook,
@@ -323,8 +324,11 @@ export class Rpg implements System {
     this.placeT -= dt;
     if (this.placeT <= 0) {
       this.placeT = 0.25;
-      this.checkDiscovery();
-      this.checkRegion();
+      // (half the canyon goes by in the opening's dark: none of it is found from there)
+      if (!g.story?.opening.on) {
+        this.checkDiscovery();
+        this.checkRegion();
+      }
     }
     // the places found on a walk are said in one line, once the walk has gone a few seconds without another
     if (this.found.length) {
@@ -594,7 +598,7 @@ export class Rpg implements System {
     const g = this.game;
     const p = g.player.pos;
     for (const poi of POIS) {
-      if (this.discovered.has(poi.id)) continue;
+      if (this.discovered.has(poi.id) || !findable(poi.id, (id) => this.quests.stateOf(id))) continue;
       if (!inDiscoverRange(p.x, p.y, p.z, poi.x, this.poiY.get(poi.id)!, poi.z)) continue;
       this.discover(poi);
     }

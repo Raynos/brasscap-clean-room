@@ -124,7 +124,8 @@ const MAIN_QUESTS: QuestDef[] = [
     summary: 'Sam is on the mine train, in chains, and you are on its roof. Get to the engine.',
     offer: d(['player', 'Eight cars. Sam is on the first one.']),
     progress: [
-      ...say('1.10', '1.11', '1.12', '1.13', '1.14', '1.15'),
+      // (1.10 and 1.11 are said on the bank, in the scene before)
+      ...say('1.12', '1.13', '1.14', '1.15'),
       ...say('1.20', '1.21', '1.22', '1.23', '1.24', '1.25'),
     ],
     complete: say('1.40', '1.41', '1.42', '1.43', '1.44', '1.45', '1.46'),

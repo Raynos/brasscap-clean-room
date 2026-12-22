@@ -63,6 +63,8 @@ export class SceneDirector {
   held = 0;
   /** Waiting for the one tap. */
   waiting = false;
+  /** It has been given. */
+  tapped = false;
   last: { id: string; why: Why } | null = null;
   private did = 0;
   private shot = -1;
@@ -83,6 +85,7 @@ export class SceneDirector {
     this.shot = -1;
     this.held = 0;
     this.waiting = false;
+    this.tapped = false;
     if (!def.free) this.stage.hold(true);
     return true;
   }
@@ -109,9 +112,13 @@ export class SceneDirector {
     }
   }
 
-  /** The one tap. */
+  /** The one tap: the end, or on with the rest of the scene. */
   tap(): void {
-    if (this.scene && this.waiting) this.stop('end');
+    const s = this.scene;
+    if (!s || !this.waiting) return;
+    this.waiting = false;
+    this.tapped = true;
+    if (s.tap!.t >= s.length) this.stop('end');
   }
 
   /** The player struck out. */
@@ -129,8 +136,9 @@ export class SceneDirector {
     this.held = Math.min(1, this.held + dt / SKIP_HOLD);
     if (this.held < 1) return;
     this.held = 0;
-    if (s.tap && !this.waiting) this.to(s.tap.t);
-    else if (!s.tap) this.stop('skip');
+    if (s.tap && !this.tapped) {
+      if (!this.waiting) this.to(s.tap.t);
+    } else this.stop('skip');
   }
 
   /** Jump on, doing everything on the way. */
@@ -145,15 +153,13 @@ export class SceneDirector {
     const s = this.scene;
     if (!s) return;
     if (this.stage.dead()) return this.stop('dead');
-    this.to(Math.min(s.length, this.t + dt));
+    const wait = s.tap && !this.tapped ? s.tap.t : s.length;
+    this.to(Math.min(wait, this.t + dt));
     if (this.scene !== s) return;
     this.say(s);
-    if (s.tap && this.t >= s.tap.t) {
-      this.t = s.tap.t;
-      this.waiting = true;
-    }
+    if (s.tap && !this.tapped && this.t >= s.tap.t) this.waiting = true;
     if (!s.free) this.frame(s, aspect);
-    if (!s.tap && this.t >= s.length) this.stop('end');
+    if (this.t >= s.length && !this.waiting) this.stop('end');
   }
 
   private say(s: SceneDef): void {
@@ -187,6 +193,15 @@ export class SceneDirector {
     const end = s.shots[i + 1]?.t ?? s.length;
     const u = Math.min(1, Math.max(0, (this.t - base.t) / Math.max(0.01, end - base.t)));
     const push = 1 + ((d.push ?? 1) - 1) * u * u * (3 - 2 * u);
+    if (d.from) {
+      const from = this.at(d.from, new Vector3());
+      if (!from) return;
+      const look = new Vector3();
+      for (const q of subjects) look.addScaledVector(q.at, 1 / subjects.length);
+      if (cut) this.shot = i;
+      this.lens.show({ pos: from, look, fov: aspect < 1 ? Math.min(75, d.fov * 1.35) : d.fov }, cut);
+      return;
+    }
     const yaw = this.stage.yaw(s);
     const pose = (swing: number) => frameShot(subjects, yaw + (d.az + swing) * RAD, d.el * RAD, d.fov, aspect, push);
     if (cut) {

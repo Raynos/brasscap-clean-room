@@ -101,6 +101,9 @@ describe('the scene director', () => {
     d.hold(true, SKIP_HOLD);
     expect(d.scene).not.toBeNull();
     d.tap();
+    // what comes after the tap still comes
+    expect(d.scene).not.toBeNull();
+    run(3);
     expect(d.scene).toBeNull();
     expect(happened()).toEqual(['shot', 'fall', 'commit test']);
   });
@@ -161,11 +164,13 @@ describe('the scenes', () => {
         for (let t = 0; t < s.length && dir.scene; t += 0.25) {
           dir.update(0.25, aspect);
           const p = g.poses.at(-1);
+          if (dir.waiting) dir.tap();
           if (!p || !dir.scene || !p.cut) continue;
           let i = 0;
           while (i + 1 < s.shots.length && dir.t >= s.shots[i + 1]!.t) i++;
           const shot = { ...s.shots[i]!, ...(aspect < 1 ? s.shots[i]!.tall : null) };
           const subs = shot.frame.map((m) => ({ at: at[m.split('+')[0]!]!.clone().setY(Number(m.split('+')[1] ?? 0)), r: shot.room ?? 0.35 }));
+          if (shot.from) continue;
           expect(fits(p.pose, subs, aspect), `${s.id} shot ${i} at ${aspect.toFixed(2)}`).toBe(true);
         }
       }

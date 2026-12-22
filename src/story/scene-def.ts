@@ -9,6 +9,8 @@ export interface Shot {
   /** Seconds into the scene it comes on (always a cut). */
   t: number;
   frame: readonly Mark[];
+  /** The lens stands at this mark and looks at what is in frame (az, el and push are not used). */
+  from?: Mark;
   /** Metres of room round each thing in frame. */
   room?: number;
   /** Which way the lens looks, degrees round from the scene's own facing; and how far over them it stands. */

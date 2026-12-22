@@ -4,6 +4,7 @@
 // Marks: 'you' is the player; an NPC's id is that person where they stand;
 // anything else is a mark story.ts sets (the hand on the cord, a hat, a car).
 import type { SceneDef } from './scene-def';
+import { COUNT } from './roll';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -33,8 +34,8 @@ export const SCENES: readonly SceneDef[] = [
     id: 'hand',
     length: 10,
     shots: [
-      { t: 0, frame: ['hand+0.1'], room: 0.45, az: 25, el: 6, fov: 34, push: 0.85 },
-      { t: 3.2, frame: ['sam+1.5'], room: 0.4, az: 10, el: 4, fov: 34 },
+      { t: 0, frame: ['hand+0.05'], room: 0.3, az: 14, el: -4, fov: 34, push: 0.85 },
+      { t: 3.2, frame: ['sam+1.6'], room: 0.36, az: -8, el: 3, fov: 34 },
       { t: 5.4, frame: ['you+1.4', 'bess+1.5'], room: 0.6, az: 78, el: 8, fov: 44, tall: { az: 25, el: 14 } },
     ],
     lines: [{ t: 2.0, id: '1.04' }, { t: 3.6, id: '1.05' }, { t: 5.9, id: '1.06' }],
@@ -49,7 +50,6 @@ export const SCENES: readonly SceneDef[] = [
       { t: river[1]!.t - 0.1, frame: ['you+1.5'], room: 0.35, az: 200, el: 2, fov: 34 },
     ],
     lines: river,
-    events: [{ t: 0, do: 'title' }],
   },
   // Main Street: Jim shoots your hat off. You keep the reins; so does everyone else, and nobody moves
   { id: 'hat', length: 12.5, free: true, shots: [], lines: talk(0.4, 0.5, '1.30', '1.31', '1.32'), events: [{ t: lineSecs('1.30') + 0.5, do: 'hat' }] },
@@ -59,7 +59,7 @@ export const SCENES: readonly SceneDef[] = [
     length: until(rim2) + 0.8,
     shots: [
       { t: 0, frame: ['amos+1.4', 'you+1.4'], room: 0.8, az: 0, el: 10, fov: 46, push: 0.92 },
-      { t: until(rim) + 0.2, frame: ['train+2'], room: 14, az: 0, el: 24, fov: 30, push: 0.95, tall: { room: 9 } },
+      { t: until(rim) + 0.2, from: 'you+1.7', frame: ['train+2'], az: 0, el: 0, fov: 22 },
       { t: rim2[0]!.t - 0.3, frame: ['amos+1.5'], room: 0.4, az: 150, el: 2, fov: 34 },
       { t: rim2[2]!.t - 0.1, frame: ['you+1.5'], room: 0.4, az: 205, el: 2, fov: 34 },
       { t: rim2[3]!.t - 0.1, frame: ['amos+1.4', 'you+1.4'], room: 0.7, az: 180, el: 6, fov: 42 },
@@ -105,9 +105,23 @@ export const SCENES: readonly SceneDef[] = [
   // the cage, halfway down, in the dark
   {
     id: 'knock',
-    length: 14,
+    length: 12.6,
     shots: [{ t: 0, frame: ['you+1.4'], room: 0.5, az: 195, el: 4, fov: 36, push: 0.9 }],
-    events: [{ t: 0, do: 'dark' }, { t: 2.4, do: 'knock' }, { t: 7.6, do: 'knock_back' }, { t: 12.4, do: 'light' }],
+    events: [{ t: 0, do: 'dark' }, { t: 2.4, do: 'knock' }, { t: 7.7, do: 'knock_back' }, { t: 12.2, do: 'light' }],
+    tap: { t: 7.6, label: 'Knock back' },
+  },
+  // 13. The train stops at the Halt. Sixty names, then yours
+  {
+    id: 'count',
+    length: COUNT.length + 3,
+    shots: [
+      { t: 0, frame: ['you+1.3', 'larkin+1.4', 'sam+1.4'], room: 0.8, az: 30, el: 12, fov: 46, tall: { az: 10 } },
+      { t: COUNT.dead, frame: ['sato+1.5'], room: 0.4, az: 15, el: 2, fov: 32, push: 0.9 },
+      { t: COUNT.sam, frame: ['sam+1.5'], room: 0.38, az: 170, el: 1, fov: 32 },
+      { t: COUNT.you, frame: ['you+1.5'], room: 0.38, az: 195, el: 1, fov: 30, push: 0.85 },
+    ],
+    events: [{ t: 0, do: 'hush' }, { t: 0, do: 'roll' }, { t: COUNT.length + 0.1, do: 'here' }],
+    tap: { t: COUNT.length, label: 'Here.' },
   },
 ];
 

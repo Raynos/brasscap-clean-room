@@ -60,6 +60,8 @@ export class Lift {
   /** Signed speed, m/s. */
   v = 0;
   riding = false;
+  /** Stopped where it hangs (the cage, halfway down in the dark). */
+  stuck = false;
   private body: RAPIER.RigidBody;
   private solids: LiftSolids;
   private chains: THREE.Object3D[] = [];
@@ -277,7 +279,7 @@ export class Lift {
       const from = d.stops[this.from]!;
       const dir = target > from ? 1 : -1;
       const sp = liftSpeed(Math.abs(target - this.y), Math.abs(this.y - from), d.speed);
-      this.v = dir * sp;
+      this.v = this.stuck ? 0 : dir * sp;
       this.y += this.v * dt;
       if ((dir < 0 && this.y <= target) || (dir > 0 && this.y >= target)) {
         this.y = target;
