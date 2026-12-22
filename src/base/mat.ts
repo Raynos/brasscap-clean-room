@@ -8,10 +8,10 @@ import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
   normalize, positionGeometry, positionLocal, reflect, positionViewDirection, positionWorld, pow, select, sin, smoothstep, sqrt, step, texture, uniform,
-  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, Discard, mrt, normalFlat, screenCoordinate,
+  uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, mrt, normalFlat, screenCoordinate,
 } from 'three/tsl';
 import { hand } from '../render/lit';
-import { APRON, RIVER_Y, ZONE } from '../world/layout';
+import { RIVER_Y } from '../world/layout';
 import { strataTexture } from '../world/terrain';
 import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
@@ -31,28 +31,6 @@ const windPos = (amount: any) =>
     const amt = amount.mul(hgt).mul(hgt).mul(0.5);
     return p.add(vec3(gust.add(flutter).mul(amt).mul(0.8), 0, gust.mul(0.6).add(flutter).mul(amt).mul(-0.5)));
   })();
-
-/**
- * The cliff's blocks: a face breaks into upright columns some eleven metres across, each cut
- * into lengths of its own, every joint bent a little. x, y: two numbers of the
- * block's own, 0 to 1; z: how near this point is to the block's edge, 0 at the joint.
- */
-const blockOf = (along: any, y: any) => {
-  const h = (p: any) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453));
-  const warp = N(vec2(along.div(190), y.div(150))).rg.sub(0.5);
-  // columns first (the rock joints upright), each cut into lengths of its own
-  const u = along.div(11).add(warp.x.mul(2.2));
-  const col = floor(u);
-  // (courses, not pillars: at 16 to 42 m a block was taller than a house and a butte was a row of
-  // upright smears, where every painting lays its rock in beds a few metres deep)
-  const tall = h(vec2(col, 9.1)).mul(8).add(5);
-  const v = y.div(tall).add(warp.y.mul(0.8)).add(h(vec2(col, 3.7)).mul(5.3));
-  const cell = vec2(col, floor(v));
-  const fu = fract(u);
-  const fv = fract(v);
-  const edge = min(min(fu, float(1).sub(fu)).mul(11), min(fv, float(1).sub(fv)).mul(tall));
-  return vec3(h(cell), h(cell.add(vec2(17.7, 5.1))), edge);
-};
 
 /**
  * Scrub seen from far, painted on the ground: x how much of this point is bush, y how much is in a
@@ -269,6 +247,7 @@ export function terrainNode(): THREE.Material {
   const roadTex = texture(roads);
   const att = attribute('att', 'vec4');
   const vAo = varying(att.x);
+  const vTone = varying(att.w);
   const vMat = varying(floor(att.z.mul(255).add(0.5))).setInterpolation('flat');
   const vEarth = varying(max(float(1).sub(abs(att.z.mul(255).sub(1))), 0));
   // The ground's rounded normal (terrain.ts): what tells ground from wall, and what loose sand is
@@ -293,12 +272,7 @@ export function terrainNode(): THREE.Material {
   const glossV = float(0).toVar('gloss');
   m.colorNode = Fn(() => {
     const wp = positionWorld;
-    const n = normalWorldGeometry; // the true facet, not the tilted block normal below
-    // The baked rock ends 110 m past the zone, and where a canyon runs out through that edge the
-    // mesher shuts its mouth with a wall, unlit: a black tower in the gap behind the camp. A canyon's
-    // mouth shows the country beyond, so that wall is not drawn.
-    const rim = max(abs(wp.x.sub(ZONE / 2)), abs(wp.z.sub(ZONE / 2)));
-    Discard(rim.greaterThan(ZONE / 2 + APRON - 0.6).and(abs(n.y).lessThan(0.5)));
+    const n = normalWorldGeometry;
     const nLow = N(wp.xz.div(310)).r;
     const nMid = N(wp.xz.div(46)).g;
     const cliffUv = vec2(wp.x.add(wp.z), wp.y);
@@ -311,48 +285,22 @@ export function terrainNode(): THREE.Material {
     const grainUv = select(sn.y.greaterThan(0.65), wp.xz, vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y));
     const nFine = N(grainUv.div(5).add(0.31)).b;
     const nGrain = N(grainUv.div(3.3).add(0.17)).b;
-    // rock faces: strata by height
-    const yy = wp.y.add(nLow.sub(0.5).mul(16)).add(nMid.sub(0.5).mul(3)).add(nFine.sub(0.5).mul(0.9));
+    // Rock faces: the beds by their height in the rock, the same table and the same roll the ledges
+    // are carved by (world/beds.ts), so a change of colour is a change of shape. (The colour used to
+    // wander sixteen metres off the level by a noise of its own, over a wall that was not laid that
+    // way, and painted blocks and columns stood in for the ones the wall had not got.)
+    const roll = sin(wp.x.mul(0.042).add(wp.z.mul(0.024))).mul(1.9).add(sin(wp.z.mul(0.055).sub(wp.x.mul(0.028))).mul(1.15));
+    const yy = wp.y.sub(roll).add(nFine.sub(0.5).mul(0.5));
     const rock = texture(strata, vec2(0.5, yy.div(512))).rgb.toVar();
-    // calmer than the raw strata: terracotta, not neon, and the pale caps do not bleach to white in the sun
-    // (and dustier: measured against the paintings the lit mesa was a quarter too red and a third
-    // short of blue, 203,81,47 where they have 158,80,67; a wax red, the critic said)
-    // (the pale beds keep their cream: taken dustier with the red they went lilac-white, a cloth
-    // hung on the cliff)
-    rock.mulAssign(vec3(0.86, 0.65, 0.78));
-    const pale = dot(rock, vec3(0.3, 0.5, 0.2));
-    const paleK = smoothstep(0.2, 0.44, pale);
-    // (and deeper still in the sun: at 0.74,0.66,0.6 less 0.44 a chasm wall of broad beds stood
-    // cream, 206,108,67 where its painting has 157,66,60)
-    rock.mulAssign(mix(vec3(0.5, 0.86, 1.36), vec3(0.74, 0.62, 0.54), paleK));
-    rock.mulAssign(float(1).sub(paleK.mul(0.54)));
-    rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.42)));
-    rock.mulAssign(nFine.mul(0.28).add(0.86));
-    // the face is built of blocks: tall jointed columns, and within them ledgy courses, each block its
-    // own tone with a dark joint round it; dark streaks of varnish run down from the rim
-    // (which way a wall runs is asked of its rounded normal. Asked of each triangle, on a wall that
-    // runs corner to corner of the map neighbours answered differently, each took its blocks from
-    // another pattern, and a band of the cliff was torn into saw teeth of two tones.)
     const along = select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x);
-    const column = D(vec2(along.div(64), wp.y.div(110)));
-    const course = D(vec2(along.div(22), wp.y.div(10)));
-    rock.mulAssign(column.g.mul(0.3).add(0.85));
-    rock.mulAssign(course.g.mul(0.2).add(0.9));
-    // each slab's own turn to the sun shows in its colour too: gold where it faces the light, a
-    // deeper red where it turns away, and a dark hair of a joint between
-    const blk = blockOf(along, wp.y);
-    const sideC = normalize(cross(vec3(0, 1, 0), sn).add(vec3(1e-4, 0, 0)));
-    const toSun = dot(sideC, air.sunDir).mul(blk.x.sub(0.5)).mul(2).add(blk.y.sub(0.5).mul(air.sunDir.y).mul(2));
-    const faceC = float(1).sub(smoothstep(0.58, 0.9, n.y));
-    rock.mulAssign(mix(vec3(1), mix(vec3(0.84, 0.74, 0.8), vec3(1.12, 1.2, 1.02), smoothstep(-0.5, 0.5, toSun)), faceC));
-    // (the joint is as wide as it has to be to show: a hand's width near, and never under a pixel
-    // or so at any range, or a butte across the plain has tones and no blocks)
-    const jointW = max(float(0.3), length(wp.sub(cameraPosition)).mul(0.0035));
-    rock.mulAssign(float(1).sub(fall(0.0, jointW, blk.z).mul(0.4).mul(faceC)));
+    // each block weathers to a tone of its own (baked with it), and broad stains lie over many
+    rock.mulAssign(vTone.sub(0.5).mul(0.3).add(1));
+    rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.2)));
+    rock.mulAssign(nFine.mul(0.28).add(0.86));
     // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
     // leaves about a metre apart in some beds and not others, and a dark parting a hand high between
     // one bed and the next. They run along the strata, so the eye reads laid rock, not paving.
-    const sy = yy.add(dot(wp.xz, vec2(0.035, 0.022)));
+    const sy = yy;
     const b2 = N(vec2(0.37, sy.mul(0.071))).g;
     const b3 = N(vec2(0.71, sy.mul(0.29))).b;
     const nearBed = fall(70, 240, length(wp.sub(cameraPosition)));
@@ -360,11 +308,9 @@ export function terrainNode(): THREE.Material {
     // (not within a few paces, and not on worked rock underground: a hand-width lamination seen
     // close on a sloping face read as rain running down it)
     const lamOn = smoothstep(12, 45, length(wp.sub(cameraPosition))).mul(step(vMat, 1.5));
-    rock.mulAssign(float(1).add(lam.mul(0.2).mul(smoothstep(0.35, 0.6, b2)).mul(nearBed).mul(lamOn)));
+    rock.mulAssign(float(1).add(lam.mul(0.12).mul(smoothstep(0.42, 0.66, b2)).mul(nearBed).mul(lamOn)));
     const parting = fract(sy.mul(0.42).add(b2.mul(1.5)));
-    rock.mulAssign(float(1).sub(fall(0.0, 0.09, parting).mul(0.38).mul(nearBed.mul(0.7).add(0.3))));
-    rock.mulAssign(float(1).sub(smoothstep(0.3, 0.7, column.r).mul(0.08)));
-    rock.mulAssign(float(1).sub(course.r.mul(0.09)));
+    rock.mulAssign(float(1).sub(fall(0.0, 0.09, parting).mul(0.2).mul(nearBed.mul(0.7).add(0.3))));
     // (varnish runs down a cliff that stands under the sky. Underground, and on any face that leans
     // well back, the same streaks ran down the slope like rain.)
     const varnished = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(float(1).sub(smoothstep(0.3, 0.6, sn.y)));
@@ -526,54 +472,13 @@ export function terrainNode(): THREE.Material {
     });
     return vec4(alb, 1);
   })();
-  // A cliff is not one smooth skin: it is blocks, each sitting a little off the plane of the face.
-  // Every block of the joint pattern tilts its own way, so it takes the sun as its own facet and
-  // the face breaks into ledges and slabs.
-  const facet = 0.9;
-  // Where a wall only grazes the sun, each small triangle of it falls one side or the other of the
-  // light by its own slight turn, and the wall was strewn with hard dark triangles in bow-tie
-  // pairs. There the wall is lit by its rounded normal, and the terminator is a grade.
-  const grazed = (n: any) => {
-    const sn = normalize(vSn);
-    const a = dot(n, air.sunDir);
-    const b = dot(sn, air.sunDir);
-    const k = float(1).sub(smoothstep(0.1, 0.42, abs(b)));
-    // (and anywhere, a triangle that disagrees with the slope it is part of about which side of the
-    // sun it is on: one dark triangle on a lit bank, or one lit on a dark)
-    const lone = float(1).sub(smoothstep(-0.08, 0.14, a)).mul(smoothstep(0.02, 0.24, b)).add(smoothstep(-0.14, 0.08, a).mul(float(1).sub(smoothstep(-0.24, -0.02, b))));
-    return normalize(mix(n, sn, max(k, lone)));
-  };
-  if (surface.rich) {
-    m.normalNode = Fn(() => {
-      const wp = positionWorld;
-      const n = grazed(normalWorldGeometry);
-      const sn = normalize(vSn);
-      const along = select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x);
-      // three sizes: the upright blocks (blockOf), the jointed columns of the colour above, and
-      // (faintly, or the face turns to brickwork) its courses
-      const column = D(vec2(along.div(64), wp.y.div(110))).g.sub(0.5);
-      const course = D(vec2(along.div(22), wp.y.div(10))).g.sub(0.5);
-      const face = float(1).sub(smoothstep(0.58, 0.9, n.y));
-      const side = normalize(cross(vec3(0, 1, 0), n).add(vec3(1e-4, 0, 0)));
-      const blk = blockOf(along, wp.y);
-      const turn = blk.x.sub(0.5).mul(1.5).add(column.mul(0.35)).add(course.mul(0.2));
-      const lean = blk.y.sub(0.5).mul(1.1).sub(column.mul(0.25)).add(course.mul(0.2));
-      // (never past a half turn of the face, and less underground: a block turned right away from
-      // a lamp three metres off was a black triangle on the pump house wall)
-      const cap = 0.55;
-      const tilt = side.mul(clamp(turn, -cap, cap)).add(vec3(0, clamp(lean, -cap, cap), 0));
-      const nw = normalize(n.add(tilt.mul(face).mul(facet * 2).mul(smoothstep(0, 0.3, skyVis).mul(0.65).add(0.35))));
-      // loose ground is not faceted: sand and scree take the rounded normal
-      const soft = normalize(mix(nw, normalize(vSn), groundOf(wp, n).mul(0.85)));
-      return normalize(cameraViewMatrix.mul(vec4(soft, 0)).xyz);
-    })();
-  } else {
-    m.normalNode = Fn(() => {
-      const n = grazed(normalWorldGeometry);
-      const soft = normalize(mix(n, normalize(vSn), groundOf(positionWorld, n).mul(0.85)));
-      return normalize(cameraViewMatrix.mul(vec4(soft, 0)).xyz);
-    })();
-  }
+  // The wall is lit by its true facets: they are the faces of its blocks (scarp.ts), and flat. Loose
+  // ground is not faceted: sand and scree take the rounded normal.
+  m.normalNode = Fn(() => {
+    const n = normalWorldGeometry;
+    const soft = normalize(mix(n, normalize(vSn), groundOf(positionWorld, n).mul(0.85)));
+    return normalize(cameraViewMatrix.mul(vec4(soft, 0)).xyz);
+  })();
   m.roughnessNode = float(1).sub(glossV.mul(0.75));
   // Dry sand and rock have next to no mirror in them. Left at a standard surface's four per cent,
   // the low sun's glancing reflection burned the whole ground toward it out to white.
@@ -581,8 +486,6 @@ export function terrainNode(): THREE.Material {
   m.metalnessNode = silverV.mul(0.6);
   m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05).add(lodeGlow(vMat, D));
   m.aoNode = vAo;
-  // The occlusion pass reads the true facet, not the tilted block above: fed the tilt, it found a
-  // crease at the edge of every block and smeared soot over each cliff.
   // (only where the frame has that second target: a material that brings its own outputs to a frame
   // without them draws nothing at all, and the phone lost every rock)
   if (surface.targets) m.mrtNode = mrt({ normal: veiledNormal(normalFlat) });
