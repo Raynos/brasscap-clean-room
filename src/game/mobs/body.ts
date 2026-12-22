@@ -2,7 +2,7 @@
 // whether it is driving a tin-plated outlaw, a coyote or a wyrm.
 import * as THREE from 'three';
 import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
-import { HumanAnim, clipDuration, type Carry } from '../../chars/humanAnim';
+import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { lookForEnemy } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
@@ -122,8 +122,7 @@ export class HumanBody implements Body {
     } else if (a.kind === 'throw' || a.kind === 'spit') clip = 'throw';
     else if (a.kind === 'charge' || a.kind === 'leap') clip = 'heavy_1';
     else return; // shots are driven by aim()/fire()
-    const hitT = (HIT_AT[clip] ?? 0.5) * clipDuration(clip);
-    an.play(clip, { speed: Math.min(3, Math.max(0.25, hitT / Math.max(0.08, a.windup))) });
+    an.play(clip, { land: { at: a.windup, hit: HIT_AT[clip] ?? 0.5 } });
   }
 
   aim(amount: number, pitch: number): void {

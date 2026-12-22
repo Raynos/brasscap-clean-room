@@ -11,8 +11,9 @@ import type { Game, System } from '../game';
 import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemyLoot } from '../rules';
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
-import { ATTACKERS, WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
-import type { Hazard, PlayerSense } from './types';
+import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
+import { BlowClock, HAZARD_TICK, WARN, attackersFor, restFor } from './fair-logic';
+import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import { clampLabel, stackPlates } from '../../ui/spread-logic';
 
@@ -78,6 +79,8 @@ interface Bomb {
   live: boolean;
   spin: number;
   rest: boolean;
+  /** Thrown together, it hurts once however many of it go off by them. */
+  volley: number;
   /** Riding a moving deck: `pos` is carried with it (carryIn / carryOut). */
   frame: THREE.Object3D | null;
   local: THREE.Vector3;
@@ -92,6 +95,8 @@ interface Spit {
   owner: Mob;
   life: number;
   live: boolean;
+  /** Spat together, it hurts once however many of it land (Bess's four coals were four blows). */
+  volley: number;
   frame: THREE.Object3D | null;
   local: THREE.Vector3;
 }
@@ -398,12 +403,13 @@ export class Mobs implements System, MobHost {
       const geo = new THREE.CylinderGeometry(0.035, 0.035, 0.26, 6);
       const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0xb02a1c }));
       this.game.gfx.scene.add(mesh);
-      b = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), fuse: 1, radius: 4, mult: 1, owner: null, dmg: 0, live: false, spin: 0, rest: false, frame: null, local: new THREE.Vector3() };
+      b = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), fuse: 1, radius: 4, mult: 1, owner: null, dmg: 0, live: false, spin: 0, rest: false, volley: 0, frame: null, local: new THREE.Vector3() };
       this.bombs.push(b);
     }
     b.live = true;
     b.rest = false;
     b.owner = m;
+    b.volley = m ? m.uid * 1e6 + m.attacks : 0;
     b.dmg = dmg;
     b.pos.copy(from);
     // thrown from or at a moving deck: it flies and lands in that deck's frame
@@ -427,10 +433,11 @@ export class Mobs implements System, MobHost {
       if (this.spits.length >= 24) return;
       const mesh = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 0), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 3.4, 4.2) }));
       this.game.gfx.scene.add(mesh);
-      s = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), g: 0, radius: 1, mult: 1, owner: m, life: 0, live: false, frame: null, local: new THREE.Vector3() };
+      s = { mesh, pos: new THREE.Vector3(), vel: new THREE.Vector3(), g: 0, radius: 1, mult: 1, owner: m, life: 0, live: false, volley: 0, frame: null, local: new THREE.Vector3() };
       this.spits.push(s);
     }
     s.live = true;
+    s.volley = m.uid * 1e6 + m.attacks;
     s.owner = m;
     s.pos.copy(from);
     s.frame = m.frame?.node ?? this.frameAt(this.game.player.pos)?.node ?? null;
@@ -447,6 +454,7 @@ export class Mobs implements System, MobHost {
   }
 
   hazard(m: Mob, h: Hazard): void {
+    if (h.delay < WARN) h = { ...h, delay: WARN };
     const p = m.toWorld(new THREE.Vector3(h.x, m.pos.y, h.z));
     // on a moving deck it rides that deck; off one, it sits on the ground
     const on = this.frameAt(p);
@@ -458,6 +466,8 @@ export class Mobs implements System, MobHost {
     const z: Haz = { h, owner: m, pos: p, t: 0, tick: 0, done: false, frame: on?.node ?? null, local: new THREE.Vector3() };
     carryOut(z);
     this.hazards.push(z);
+    const pp = this.game.player.pos;
+    if (Math.hypot(pp.x - p.x, pp.z - p.z) < h.radius + 0.3 && Math.abs(pp.y - p.y) < 2.6) this.blows.bookHazard(this.game.time, h);
     this.warn(p.x, p.y, p.z, h.radius, h.delay, z.frame);
   }
 
@@ -771,11 +781,47 @@ export class Mobs implements System, MobHost {
     this.updatePlates(dt);
   }
 
+  // ================================================================ one blow at a time
+  /** When the next blow may land (game time, so a pause or a hit-stop holds it too). */
+  readonly blows = new BlowClock();
+
+  mayAttack(_m: Mob, a: Attack): boolean {
+    const now = this.game.time;
+    this.blows.rest = restFor(this.game.state.level);
+    if (!this.blows.open(now, a)) return false;
+    this.blows.book(now, a);
+    return true;
+  }
+
+  calledOff(): void {
+    this.blows.cancel(this.game.time);
+  }
+
+  /** While a happening is on: the camps within `r` of it take no part (a shot into one still rouses it). */
+  hush: { x: number; z: number; r: number } | null = null;
+  hushed(m: Mob): boolean {
+    const h = this.hush;
+    return !!h && !m.aggro && !!m.spawnId && Math.hypot(m.wpos.x - h.x, m.wpos.z - h.z) < h.r;
+  }
+
+  /** Is anyone who lives here, and is not lying dead, within `r` metres of a spot? */
+  campNear(x: number, z: number, r = 22): boolean {
+    const g = this.game;
+    for (const st of this.spawns) {
+      const s = st.s;
+      if (Math.hypot(s.x - x, s.z - z) >= r) continue;
+      if (st.mob ? st.mob.dead : g.time < st.nextAt) continue;
+      if ((s.ifFlag && !g.state.getFlag(s.ifFlag)) || (s.unlessFlag && g.state.getFlag(s.unlessFlag))) continue;
+      return true;
+    }
+    return false;
+  }
+
   // ================================================================ attack slots
   /** Foes on the ground take no notice of a drifter aboard the train (a bot may turn it off to see how it was). */
   lineBlind = true;
-  /** Attackers allowed on the drifter at once (a bot may raise it to see the old free-for-all). */
-  cap = ATTACKERS;
+  /** A lower limit on attackers at once than the drifter's level allows (fair-logic.ts), if a set piece wants one. */
+  cap = Infinity;
   /** The roused and the slotted after the last frame, and the most of each seen (bots read these). */
   readonly fight = { roused: 0, slotted: 0, peakRoused: 0, peakSlotted: 0 };
   private slotCands: SlotCandidate[] = [];
@@ -799,7 +845,7 @@ export class Mobs implements System, MobHost {
         hitAgo: m.time - m.hitAt,
       });
     }
-    const ok = assignSlots(cands, this.cap);
+    const ok = assignSlots(cands, Math.min(this.cap, attackersFor(this.game.state.level)));
     let slotted = 0;
     for (const m of this.list) {
       if (!m.aggro || m.dead || m.leaving) continue;
@@ -966,16 +1012,16 @@ export class Mobs implements System, MobHost {
   }
 
   /** Blast: hurts the player if an enemy threw it, enemies if the player did. */
-  explode(pos: THREE.Vector3, radius: number, owner: Mob | null, mult: number, dmg: number): void {
+  explode(pos: THREE.Vector3, radius: number, owner: Mob | null, mult: number, dmg: number, volley = 0): void {
     const g = this.game;
     this.vfx.explosion(pos, radius);
     bus.emit('sfx', { name: 'explosion', pos: { x: pos.x, y: pos.y, z: pos.z } });
     const pd = g.player.center(_a).distanceTo(pos);
     g.cam.shake(Math.max(0, 1.1 - pd / (radius * 4)));
     if (owner) {
-      if (pd < radius + 0.4 && this.physics.lineOfSight(_b.copy(pos).setY(pos.y + 0.4), _a)) {
+      if (pd < radius + 0.4 && (!volley || volley !== this.volleyHurt) && this.physics.lineOfSight(_b.copy(pos).setY(pos.y + 0.4), _a)) {
         const fall = 1 - 0.5 * Math.min(1, pd / radius);
-        this.hurtPlayerRaw(owner.level, owner.dmgMult, mult * fall, pos, owner.def.id, 9);
+        if (this.hurtPlayerRaw(owner.level, owner.dmgMult, mult * fall, pos, owner.def.id, 9) && volley) this.volleyHurt = volley;
       }
     } else {
       const hit: Mob[] = [];
@@ -1019,11 +1065,15 @@ export class Mobs implements System, MobHost {
       if (b.fuse <= 0) {
         b.live = false;
         b.mesh.visible = false;
-        this.explode(b.pos, b.radius, b.owner, b.mult, b.dmg);
+        this.explode(b.pos, b.radius, b.owner, b.mult, b.dmg, b.volley);
       }
     }
   }
 
+  /** The volley of spit or sticks that last hurt the drifter. */
+  private volleyHurt = -1;
+  /** Game time a painted danger last hurt the drifter: two that overlap are one hurt, not two. */
+  private hazardHurt = -9;
   private updateSpits(dt: number): void {
     const g = this.game;
     for (const s of this.spits) {
@@ -1043,7 +1093,7 @@ export class Mobs implements System, MobHost {
       g.player.center(_a);
       let struck = false;
       if (!end && _a.distanceTo(s.pos) < s.radius + 0.45) {
-        this.hurtPlayer(s.owner, s.mult, { kind: 'shot', knockback: 3 });
+        if (s.volley !== this.volleyHurt && this.hurtPlayer(s.owner, s.mult, { kind: 'shot', knockback: 3 })) this.volleyHurt = s.volley;
         end = struck = true;
       }
       s.mesh.position.copy(s.pos);
@@ -1056,7 +1106,7 @@ export class Mobs implements System, MobHost {
         s.mesh.visible = false;
         this.vfx.burst(s.pos, { n: 12, speed: [1, 6], life: [0.2, 0.5], size: [0.06, 0.16], color: [col.r, col.g, col.b], add: true, gravity: 9 });
         // the splash is for a near miss: a gob that struck has already done its work
-        if (!struck && s.radius > 0.6 && _a.distanceTo(s.pos) < s.radius * 1.6) this.hurtPlayer(s.owner, s.mult * 0.6, { kind: 'blast' });
+        if (!struck && s.volley !== this.volleyHurt && s.radius > 0.6 && _a.distanceTo(s.pos) < s.radius * 1.6 && this.hurtPlayer(s.owner, s.mult * 0.6, { kind: 'blast' })) this.volleyHurt = s.volley;
       }
     }
   }
@@ -1087,12 +1137,12 @@ export class Mobs implements System, MobHost {
       if (h.kind === 'steam') this.vfx.burst(z.pos, { n: 3, speed: [3, 8], dir: UP, cone: 0.35, life: [0.4, 0.9], size: [0.5, 1.0], grow: 2.2, color: [0.95, 0.95, 1.0], alpha: 0.4, spread: h.radius * 0.5, drag: 1.2 });
       z.tick -= dt;
       if (z.tick <= 0) {
-        z.tick = 0.5;
+        z.tick = HAZARD_TICK;
         const p = g.player.pos;
         if (Math.hypot(p.x - z.pos.x, p.z - z.pos.z) < h.radius && Math.abs(p.y - z.pos.y) < 2.6) {
           if (z.owner.dead && linger > 0) {
             /* the vent dies with its master */
-          } else this.hurtPlayerRaw(z.owner.level, z.owner.dmgMult, first ? h.mult : h.mult * 0.5, z.pos, z.owner.def.id, first ? (h.knockback ?? 0) : 0);
+          } else if (g.time - this.hazardHurt >= HAZARD_TICK - 0.02 && this.hurtPlayerRaw(z.owner.level, z.owner.dmgMult, h.mult, z.pos, z.owner.def.id, first ? (h.knockback ?? 0) : 0)) this.hazardHurt = g.time;
         }
       }
       if (z.t >= h.delay + linger) this.hazards.splice(i, 1);

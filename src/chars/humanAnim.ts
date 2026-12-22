@@ -547,6 +547,25 @@ export function clipDuration(name: string): number {
   return C[name]?.dur ?? 0;
 }
 
+/**
+ * Clip seconds at `t` seconds into a blow that must land at `land`, in a clip
+ * whose contact is at `hit`. A long warning is not a slow blow: it draws back,
+ * holds there with the weight still going into it, and then strikes at the
+ * clip's own pace. (Played evenly slow, a knife took a second to cross.)
+ */
+export function swingTime(t: number, land: number, hit: number): number {
+  if (t >= land) return hit + (t - land);
+  if (land <= hit) return (t / land) * hit;
+  const coil = hit * 0.68;
+  const strike = hit - coil;
+  const wait = land - strike;
+  if (t >= wait) return coil + (t - wait);
+  // drawn back by six tenths of the wait, and the last of it still creeping
+  const u = t / wait;
+  const k = Math.min(1, u / 0.6);
+  return coil * (0.94 * k * k * (3 - 2 * k) + 0.06 * u);
+}
+
 // ------------------------------------------------------------------ controller
 
 /** How the hands are carried when nothing else is going on. */
@@ -564,6 +583,10 @@ interface Playing {
   mirror: boolean;
   /** How far the body goes into the clip, 0..1 (a glancing hit flinches less than a square one). */
   gain: number;
+  /** A blow timed to land `at` seconds in, at `hit` (0..1) of the clip (swingTime). */
+  land?: { at: number; hit: number };
+  /** Seconds it has been playing. */
+  clock: number;
 }
 
 const TAU = Math.PI * 2;
@@ -724,7 +747,7 @@ export class HumanAnim {
   }
 
   /** Start a clip. Returns its duration in seconds (at the given speed). */
-  play(name: string, opts: { speed?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number } = {}): number {
+  play(name: string, opts: { speed?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number } } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
     // reactions come from either side, turn about
@@ -734,7 +757,7 @@ export class HumanAnim {
       // new full-body / upper-body action replaces older one-shots
       for (const p of this.playing) if (!p.clip.def.loop || p.name === name) p.done = true;
     }
-    this.playing.push({ clip, name, time: 0, speed: opts.speed ?? 1, weight: 0, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1 });
+    this.playing.push({ clip, name, time: 0, speed: opts.speed ?? 1, weight: 0, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1, land: opts.land, clock: 0 });
     return clip.def.dur / (opts.speed ?? 1);
   }
 
@@ -1046,7 +1069,9 @@ export class HumanAnim {
     for (let i = this.playing.length - 1; i >= 0; i--) {
       const p = this.playing[i]!;
       const def = p.clip.def;
-      p.time += dt * p.speed;
+      p.clock += dt;
+      if (p.land) p.time = swingTime(p.clock, p.land.at, p.land.hit * def.dur);
+      else p.time += dt * p.speed;
       let u = p.time / def.dur;
       if (def.loop) u = u % 1;
       else if (u >= 1) {

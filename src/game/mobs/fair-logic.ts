@@ -1,0 +1,121 @@
+// Fair fights, as numbers. Pure, so the rules are tested without a world.
+//
+//  - Nothing hurts the drifter that was not announced at least WARN seconds
+//    before (`fairAttack` stretches a wind-up that is too short).
+//  - One blow at a time: every attack books the moments it will land, and the
+//    next may not start until it would land REST seconds after them
+//    (`BlowClock`). A drifter who stands still takes under 40 blows a minute
+//    however many foes stand round.
+//  - At levels 1 to 3 one foe attacks at a time (`attackersFor`).
+//  - A wyrm comes up only where there is room, always behind a full WARN of
+//    warning (`clearSpot`).
+import { ATTACKERS, landsIn } from './slots-logic';
+import type { Attack, Hazard } from './types';
+
+/** Seconds between the first sign of an attack and its first harm. */
+export const WARN = 1.0;
+/** Seconds of rest the drifter is owed for each blow booked. */
+export const REST = 1.6;
+/** ... and at levels 1 to 3. */
+export const REST_NEW = 2.2;
+/** Up to this level the drifter is learning. */
+export const NEW_LEVEL = 3;
+/** The wink on the weapon comes this long before the blow lands (the parry's cue). */
+export const GLINT = 0.36;
+
+/** Seconds from the start of an attack to its first harm. */
+export function warningOf(a: Attack): number {
+  return landsIn(a, 0);
+}
+
+/** The same attack with its wind-up stretched so the warning is a full WARN. */
+export function fairAttack(a: Attack): Attack {
+  const short = WARN - warningOf(a);
+  if (short <= 1e-6) return a;
+  return { ...a, windup: a.windup + short };
+}
+
+/** How many blows an attack can land on somebody who does not move. */
+export function blowsOf(a: Attack): number {
+  return a.kind === 'shot' ? a.shots : 1;
+}
+
+/** Seconds between an attack's first blow and its last. */
+export function spanOf(a: Attack): number {
+  return a.kind === 'shot' ? (a.shots - 1) * a.interval : 0;
+}
+
+export function restFor(level: number): number {
+  return level <= NEW_LEVEL ? REST_NEW : REST;
+}
+
+/** Attackers allowed on a drifter of this level at once. */
+export function attackersFor(level: number): number {
+  return level <= NEW_LEVEL ? 1 : ATTACKERS;
+}
+
+/**
+ * When the drifter may next be hit. Each attack is asked for before it
+ * starts and booked when it does; its blows are then spread over the time
+ * they are owed, so a burst of three is followed by three rests.
+ */
+export class BlowClock {
+  /** No blow may land before this time. */
+  free = -Infinity;
+  rest = REST;
+
+  /** May an attack that starts now land its first blow when it says? */
+  open(now: number, a: Attack): boolean {
+    return now + warningOf(a) >= this.free - 1e-6;
+  }
+
+  book(now: number, a: Attack): void {
+    this.owe(now + warningOf(a), blowsOf(a));
+  }
+
+  /** A hazard set where the drifter stands: it counts as the blow it is. */
+  bookHazard(now: number, h: Hazard): void {
+    this.owe(now + h.delay, 1 + Math.floor((h.linger ?? 0) / HAZARD_TICK));
+  }
+
+  /** `n` blows from time `at` on. */
+  owe(at: number, n: number): void {
+    this.free = Math.max(this.free, at + n * this.rest);
+  }
+
+  /** An attack called off before it landed gives its time back. */
+  cancel(now: number): void {
+    this.free = Math.min(this.free, now + this.rest);
+  }
+}
+
+/** Seconds between two hurts from something that lingers (steam). */
+export const HAZARD_TICK = 1.0;
+
+// ------------------------------------------------------------------ where a wyrm comes up
+
+/** Metres of clear ground round the place a wyrm surfaces. */
+export const CLEAR = 2;
+/** How far from the drifter it may choose to come up. */
+export const RISE_REACH = 4;
+
+/**
+ * The nearest point to (x, z) that `ok` accepts: the point itself, then rings
+ * out to `reach`. Null if there is none. The rings start on the side `from`
+ * (radians) is on, so a wyrm comes up on its own side of the drifter.
+ */
+export function clearSpot(x: number, z: number, reach: number, from: number, ok: (x: number, z: number) => boolean): { x: number; z: number } | null {
+  if (ok(x, z)) return { x, z };
+  for (let r = 0.5; r <= reach + 1e-6; r += 0.5) {
+    const n = Math.max(8, Math.round((Math.PI * 2 * r) / 0.7));
+    for (let i = 0; i < n; i++) {
+      // out from `from`, turn about: 0, +1, -1, +2, -2 ...
+      const k = (i % 2 ? 1 : -1) * Math.ceil(i / 2);
+      const a = from + (k / n) * Math.PI * 2;
+      const px = x + Math.sin(a) * r;
+      const pz = z + Math.cos(a) * r;
+      if (ok(px, pz)) return { x: px, z: pz };
+    }
+  }
+  return null;
+}
