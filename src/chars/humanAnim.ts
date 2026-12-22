@@ -1,6 +1,7 @@
 // Procedural animation for people: a locomotion cycle driven by speed, air
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
+import { HIT_CLIPS } from './hitClips';
 import * as THREE from 'three';
 import { B, HUMAN, type Humanoid } from './humanoid';
 import { Rig, Spring, solveLimb, twoBone } from './rig';
@@ -540,12 +541,50 @@ const C: Record<string, ClipDef> = {
   },
 };
 
+Object.assign(C, HIT_CLIPS);
 const CLIPS: Record<string, Clip> = {};
 for (const k of Object.keys(C)) CLIPS[k] = compile(C[k]!);
 export const CLIP_NAMES = Object.keys(C);
 export function clipDuration(name: string): number {
   return C[name]?.dur ?? 0;
 }
+
+/**
+ * Clip seconds at `t` seconds into a blow that must land at `land`, in a clip
+ * whose contact is at `hit`. A long warning is not a slow blow: it draws back,
+ * holds there with the weight still going into it, and then strikes at the
+ * clip's own pace. (Played evenly slow, a knife took a second to cross.)
+ */
+export function swingTime(t: number, land: number, hit: number, draw = 0.6): number {
+  if (t >= land) return hit + (t - land);
+  if (land <= hit) return (t / land) * hit;
+  const coil = hit * 0.68;
+  const strike = hit - coil;
+  const wait = land - strike;
+  if (t >= wait) return coil + (t - wait);
+  // drawn back by `draw` of the wait, and the last of it still creeping
+  const u = t / wait;
+  const k = Math.min(1, u / draw);
+  return coil * (0.94 * k * k * (3 - 2 * k) + 0.06 * u);
+}
+
+/** Clips in which any part of him may be what touches the ground. */
+const GROUNDED = new Set(['death_back', 'death_fwd', 'death_side', 'death_crumple', 'rise_back', 'rise_front']);
+/** The trunk: joint, how thick he is there, and how far along the bone the point lies, m. */
+const TRUNK: readonly (readonly [number, number, number])[] = [[B.hips, 0.13, 0], [B.chest, 0.15, 0.1], [B.head, 0.12, 0.1]];
+/** Limbs from the trunk out: a bone, the joint at its end, and how thick he is there. */
+const LIMBS: readonly (readonly [number, number, number])[] = [
+  [B.armL, B.foreL, 0.06], [B.armR, B.foreR, 0.06], [B.foreL, B.handL, 0.07], [B.foreR, B.handR, 0.07],
+  [B.thighL, B.shinL, 0.08], [B.thighR, B.shinR, 0.08], [B.shinL, B.footL, 0.08], [B.shinR, B.footR, 0.08],
+  [B.footL, -1, 0.02], [B.footR, -1, 0.02],
+];
+const _floor = new THREE.Matrix4();
+const _fp = new THREE.Vector3();
+const _fe = new THREE.Vector3();
+const _fx = new THREE.Vector3();
+const _fq = new THREE.Quaternion();
+const _fr = new THREE.Quaternion();
+const _fu = new THREE.Vector3();
 
 // ------------------------------------------------------------------ controller
 
@@ -564,6 +603,10 @@ interface Playing {
   mirror: boolean;
   /** How far the body goes into the clip, 0..1 (a glancing hit flinches less than a square one). */
   gain: number;
+  /** A blow timed to land `at` seconds in, at `hit` (0..1) of the clip (swingTime). */
+  land?: { at: number; hit: number; draw?: number };
+  /** Seconds it has been playing. */
+  clock: number;
 }
 
 const TAU = Math.PI * 2;
@@ -724,7 +767,7 @@ export class HumanAnim {
   }
 
   /** Start a clip. Returns its duration in seconds (at the given speed). */
-  play(name: string, opts: { speed?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number } = {}): number {
+  play(name: string, opts: { speed?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
     // reactions come from either side, turn about
@@ -734,7 +777,7 @@ export class HumanAnim {
       // new full-body / upper-body action replaces older one-shots
       for (const p of this.playing) if (!p.clip.def.loop || p.name === name) p.done = true;
     }
-    this.playing.push({ clip, name, time: 0, speed: opts.speed ?? 1, weight: 0, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1 });
+    this.playing.push({ clip, name, time: 0, speed: opts.speed ?? 1, weight: 0, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1, land: opts.land, clock: 0 });
     return clip.def.dur / (opts.speed ?? 1);
   }
 
@@ -751,6 +794,17 @@ export class HumanAnim {
   /** Stop a looping clip (blends out). */
   stop(name: string): void {
     for (const p of this.playing) if (p.name === name) p.done = true;
+  }
+
+  /** A blow held back (play with a far-off `land`) is let go: it lands `seconds` from now. */
+  strike(name: string, seconds: number): void {
+    for (const p of this.playing) {
+      if (p.name !== name || !p.land || p.done) continue;
+      const hit = p.land.hit * p.clip.def.dur;
+      // from the pose it is in, on to the contact
+      p.land = undefined;
+      p.speed = Math.max(0.2, (hit - p.time) / Math.max(1e-3, seconds));
+    }
   }
 
   stopAll(): void {
@@ -1046,7 +1100,9 @@ export class HumanAnim {
     for (let i = this.playing.length - 1; i >= 0; i--) {
       const p = this.playing[i]!;
       const def = p.clip.def;
-      p.time += dt * p.speed;
+      p.clock += dt;
+      if (p.land) p.time = swingTime(p.clock, p.land.at, p.land.hit * def.dur, p.land.draw);
+      else p.time += dt * p.speed;
       let u = p.time / def.dur;
       if (def.loop) u = u % 1;
       else if (u >= 1) {
@@ -1235,6 +1291,9 @@ export class HumanAnim {
     }
 
     rig.apply();
+    // Down, or on the way down or up, it lies ON the ground: the trunk is lifted clear of the
+    // floor and each limb swung up to lie along it. (A man on his face had a hand and a hat 40 cm in it.)
+    if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
     this.solveHands(dt);
     this.solveSeat(dt);
   }
@@ -1244,6 +1303,42 @@ export class HumanAnim {
    * dozen sines, no matrices). At w = 0 the pose keeps its own legs and the stride is told where
    * they have the feet, so that the next step starts from there.
    */
+  private offFloor(): void {
+    const { bones } = this.rig;
+    const root = this.human.root;
+    root.updateWorldMatrix(true, false);
+    const hips = bones[B.hips]!;
+    hips.updateMatrixWorld(true);
+    _floor.copy(root.matrixWorld).invert();
+    let low = 0;
+    for (const [bone, r, along] of TRUNK) low = Math.min(low, _fp.set(0, along, 0).applyMatrix4(bones[bone]!.matrixWorld).applyMatrix4(_floor).y - r);
+    if (low < 0) {
+      hips.position.y -= low;
+      hips.updateMatrixWorld(true);
+    }
+    _fu.set(0, 1, 0).transformDirection(root.matrixWorld);
+    const k = root.matrixWorld.getMaxScaleOnAxis();
+    for (const [bone, end, r] of LIMBS) {
+      const b = bones[bone]!;
+      _fp.setFromMatrixPosition(b.matrixWorld);
+      // (a foot's far end is its toe)
+      if (end < 0) _fe.set(0, -0.06, 0.17).applyMatrix4(b.matrixWorld);
+      else _fe.setFromMatrixPosition(bones[end]!.matrixWorld);
+      const under = r - _fx.copy(_fe).applyMatrix4(_floor).y;
+      if (under <= 0) continue;
+      // swung up about its own joint until the far end lies on the ground
+      _fe.sub(_fp);
+      const len = _fe.length();
+      const up = _fe.dot(_fu) / len;
+      const to = Math.min(0.98, up + (under * k) / len);
+      _fx.crossVectors(_fe, _fu).normalize();
+      _fq.setFromAxisAngle(_fx, Math.asin(to) - Math.asin(THREE.MathUtils.clamp(up, -1, 1)));
+      b.parent!.getWorldQuaternion(_fr);
+      b.quaternion.premultiply(_fr).premultiply(_fq).premultiply(_fr.invert());
+      b.updateMatrixWorld(true);
+    }
+  }
+
   private plantLegs(dt: number, w: number, footYaw: number): void {
     const rot = this.rig.rot;
     const off = this.rig.off;

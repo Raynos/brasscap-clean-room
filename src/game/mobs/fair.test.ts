@@ -1,0 +1,177 @@
+// Fair fights: the counts in docs/V3-MASTER-PLAN.md section 4 that are about
+// foes. On the build before them four foes landed 122 blows in a minute on a
+// drifter who stood still, and a wind-up could be 0.45 s.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { arena, watchBlows, type Arena } from '../arena.node';
+import { ENEMIES } from '../data';
+import { hasBake, headlessWorld } from '../../world/headless.node';
+import { QUERY_SOLID, RAPIER } from '../../physics/physics';
+import { BlowClock, CLEAR, REST, WARN, clearSpot, fairAttack, warningOf } from './fair-logic';
+import type { Attack } from './types';
+
+describe('the numbers', () => {
+  it('a wind-up that is too short is stretched to a full second, and a long one left alone', () => {
+    const slash: Attack = { kind: 'melee', windup: 0.45, recover: 0.4, reach: 2, arc: 90, mult: 1 };
+    expect(warningOf(fairAttack(slash))).toBeCloseTo(WARN, 6);
+    const slam: Attack = { kind: 'aoe', windup: 1.3, recover: 1, radius: 4, mult: 1, at: 'self' };
+    expect(fairAttack(slam)).toBe(slam);
+    // the air time of a pounce counts: it can be seen coming
+    const leap: Attack = { kind: 'leap', windup: 0.5, air: 0.45, recover: 0.5, reach: 1, mult: 1 };
+    expect(fairAttack(leap).windup).toBeCloseTo(0.55, 6);
+  });
+
+  it('the next blow waits its turn, a burst owes a rest for every round', () => {
+    const c = new BlowClock();
+    const slash = fairAttack({ kind: 'melee', windup: 1, recover: 0.4, reach: 2, arc: 90, mult: 1 });
+    const burst: Attack = { kind: 'shot', windup: 1, recover: 0.5, shots: 3, interval: 0.3, spread: 3, mult: 1 };
+    expect(c.open(0, slash)).toBe(true);
+    c.book(0, slash);
+    expect(c.open(0.5, slash)).toBe(false);
+    expect(c.open(REST, slash)).toBe(true);
+    c.book(REST, burst);
+    expect(c.open(REST * 3, slash)).toBe(false);
+    expect(c.open(REST * 4, slash)).toBe(true);
+  });
+
+  it('looks for the nearest clear ground, nearest side first', () => {
+    expect(clearSpot(0, 0, 4, 0, () => true)).toEqual({ x: 0, z: 0 });
+    const s = clearSpot(0, 0, 4, 0, (_x, z) => z > 1.8)!;
+    expect(s.z).toBeGreaterThan(1.8);
+    expect(Math.abs(s.x)).toBeLessThan(0.7);
+    expect(clearSpot(0, 0, 4, 0, () => false)).toBeNull();
+  });
+});
+
+describe('a minute with every foe there is', () => {
+  let a: Arena;
+  beforeAll(async () => {
+    a = await arena({ level: 10 });
+  });
+
+  it('no blow from any of them lands under a second after its first sign', () => {
+    const short: string[] = [];
+    const quiet: string[] = [];
+    const log = watchBlows(a);
+    for (const d of ENEMIES) {
+      if (d.id === 'boss_silver_queen') continue; // fought from the train (queen-logic.test.ts)
+      a.clear();
+      a.mobs.blows.free = -Infinity;
+      a.player.teleport(0, 0, 0, 0);
+      log.length = 0;
+      a.foe(d.id, 0, Math.min(6, d.range * 0.8 + 1.5));
+      a.run(d.boss ? 40 : 20);
+      if (!log.length) quiet.push(d.id);
+      for (const b of log) if (b.warning < WARN - 0.03) short.push(`${d.id} ${b.kind} ${b.warning.toFixed(2)}`);
+    }
+    expect(short).toEqual([]);
+    expect(quiet).toEqual([]);
+  }, 240_000);
+
+  const CROWDS: [string, number, string[]][] = [
+    ['two cutthroats and two gunhands', 6, ['tin_cutthroat', 'tin_gunhand', 'tin_cutthroat', 'tin_gunhand']],
+    ['a rifle camp and a raid on top of it', 8, ['tin_rifleman', 'tin_rifleman', 'tin_dynamiter', 'tin_dynamiter', 'tin_cutthroat', 'cougar']],
+    ['rustlers and coyotes, level 2', 2, ['rustler', 'rustler', 'rustler_gun', 'coyote']],
+    ['the deep: crawlers, a wyrm, a guard', 16, ['deep_crawler', 'deep_crawler', 'silverback_wyrm', 'tinplate_guard']],
+  ];
+  for (const [name, level, ids] of CROWDS) {
+    it(`under 40 blows a minute on one who stands still: ${name}`, () => {
+      const log = watchBlows(a);
+      a.clear();
+      a.state.save.level = level;
+      a.player.teleport(0, 0, 0, 0);
+      a.mobs.fight.peakSlotted = 0;
+      ids.forEach((id, i) => a.foe(id, Math.sin(i * 1.7) * 7, Math.cos(i * 1.7) * 7, { level }));
+      const t0 = a.g.time;
+      a.run(60);
+      const n = log.filter((b) => b.t >= t0).length;
+      expect(n).toBeLessThan(40);
+      // and it is still a fight
+      expect(n).toBeGreaterThan(8);
+      expect(a.mobs.fight.peakSlotted).toBeLessThanOrEqual(level <= 3 ? 1 : 2);
+    }, 60_000);
+  }
+
+  it('a boss alone keeps to it too', () => {
+    const log = watchBlows(a);
+    for (const id of ['boss_deacon', 'boss_bess', 'boss_ma_hobb', 'boss_crowe', 'boss_hanged_judge', 'boss_gentleman_ash']) {
+      a.clear();
+      a.state.save.level = 18;
+      a.player.teleport(0, 0, 0, 0);
+      const m = a.foe(id, 0, 6);
+      m.hp = Math.round(m.maxHp * 0.25); // its last and busiest third
+      log.length = 0;
+      a.run(60);
+      expect(log.length, id).toBeLessThan(40);
+      expect(log.length, id).toBeGreaterThan(5);
+    }
+  }, 120_000);
+});
+
+describe.skipIf(!hasBake())('wyrms in the real places', () => {
+  it('a hundred risings and more: always clear of walls, always behind a full second of warning', async () => {
+    const w = await headlessWorld();
+    const a = await arena({ level: 12, physics: w.physics, heightAt: w.heightAt });
+    const up = new RAPIER.Cylinder(0.5, CLEAR - 0.05);
+    let risings = 0;
+    let near = 0;
+    let short = 0;
+    // Perdition, the bench camp, the flat under it, the Halt
+    const PLACES: [number, number][] = [[388, 92], [420, 300], [270, 410], [250, 60], [150, 330], [330, 210]];
+    let place = 0;
+    for (let tries = 0; risings < 120 && tries < 40; tries++) {
+      const [px, pz] = PLACES[place++ % PLACES.length]!;
+      const x = px + Math.sin(tries * 2.4) * (4 + (tries % 5) * 4);
+      const z = pz + Math.cos(tries * 2.4) * (4 + (tries % 5) * 4);
+      a.clear();
+      w.physics.ensureTerrain({ x, y: w.heightAt(x, z), z });
+      a.player.teleport(x, w.heightAt(x, z) + 0.5, z, 0);
+      const m = a.foe(tries % 2 ? 'canyon_wyrm' : 'wyrmling', x + 6, z + 2);
+      const painted: { x: number; z: number; t: number }[] = [];
+      const mobs = a.mobs as unknown as { warn: (...r: number[]) => void };
+      const warn = Object.getPrototypeOf(a.mobs).warn as (...r: unknown[]) => void;
+      mobs.warn = (...r) => {
+        painted.push({ x: r[0]!, z: r[2]!, t: a.g.time });
+        warn.apply(a.mobs, r);
+      };
+      a.state.damage = () => 0;
+      let was = m.burrowed;
+      a.run(45, () => {
+        if (was && !m.burrowed) {
+          risings++;
+          const ring = painted.filter((q) => Math.hypot(q.x - m.pos.x, q.z - m.pos.z) < 0.5).at(-1);
+          if (!ring || a.g.time - ring.t < WARN - 0.03) short++;
+          let hit = false;
+          w.physics.world.intersectionsWithShape({ x: m.pos.x, y: m.pos.y + 1.6, z: m.pos.z }, { x: 0, y: 0, z: 0, w: 1 }, up, (c) => ((hit = true), void c, false), undefined, QUERY_SOLID, undefined, undefined, (c) => c.shapeType() !== RAPIER.ShapeType.TriMesh);
+          if (hit) near++;
+        }
+        was = m.burrowed;
+      });
+    }
+    expect(risings).toBeGreaterThanOrEqual(100);
+    expect({ near, short }).toEqual({ near: 0, short: 0 });
+  }, 240_000);
+});
+
+describe('a happening beside a camp', () => {
+  it('is not staged at a living camp, and a camp further off stays out of it unless it is shot at', async () => {
+    const a = await arena({ level: 6 });
+    a.g.rpg.region = 'needles';
+    a.mobs.addSpawns([
+      { id: 'c1', def: 'tin_gunhand', x: 0, z: 20, camp: 'c' },
+      { id: 'c2', def: 'tin_gunhand', x: 4, z: 20, camp: 'c' },
+    ]);
+    expect(a.mobs.campNear(10, 20)).toBe(true);
+    expect(a.mobs.campNear(60, 20)).toBe(false);
+    a.state.damage = () => 0;
+    a.mobs.hush = { x: 0, z: 0, r: 60 };
+    a.run(6);
+    expect(a.mobs.list.length).toBe(2);
+    expect(a.mobs.inCombat).toBe(0);
+    a.mobs.damage(a.mobs.list[0]!, 1, { dir: a.player.pos.clone().set(0, 0, 1) });
+    a.run(1);
+    expect(a.mobs.inCombat).toBeGreaterThan(0);
+    // and with nothing on, they notice as they always did
+    a.clear();
+    a.mobs.hush = null;
+  });
+});

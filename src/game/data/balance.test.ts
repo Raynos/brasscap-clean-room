@@ -23,6 +23,7 @@
 //  - Bosses are fought at the level the story walk takes them on
 //    (kit.ts progress().questLevel), the Silver Queen and Old Thunder at 20
 //    with the kit in hand on reaching it.
+import { WARN } from '../mobs/fair-logic';
 import { describe, expect, it } from 'vitest';
 import type { Brain, EnemyDef, WeaponClass } from '../defs';
 import { armorReduction, enemyBaseDamage, enemyBaseHp, levelDiffTaken, MAX_LEVEL, bandLevels } from '../rules';
@@ -156,13 +157,13 @@ function volley(o: { shots: number; spread: number; mult: number; pellets?: numb
   return {
     dmg: per * o.shots * fall,
     peak: peak * fall,
-    dur: o.windup + (o.shots - 1) * o.interval + o.recover,
+    dur: Math.max(WARN, o.windup) + (o.shots - 1) * o.interval + o.recover,
     w: o.w ?? 1,
     tele: o.windup >= 0.8,
   };
 }
 
-const hit = (mult: number, windup: number, recover: number, w: number, tele = windup >= 0.8): Atk => ({ dmg: mult, peak: mult, dur: windup + recover, w, tele });
+const hit = (mult: number, windup: number, recover: number, w: number, tele = windup >= 0.8): Atk => ({ dmg: mult, peak: mult, dur: Math.max(WARN, windup) + recover, w, tele });
 
 /** Spits fanned at a player `d` away: how many come within reach of the chest; big ones splash on top. */
 function spit(o: { count: number; fan: number; mult: number; radius: number; windup: number; recover: number; w: number }, d: number): Atk {
@@ -172,7 +173,7 @@ function spit(o: { count: number; fan: number; mult: number; radius: number; win
     if (Math.abs(d * Math.tan(off * DEG)) < o.radius + 0.45) n++;
   }
   const one = o.mult * (o.radius > 0.6 ? 1.6 : 1);
-  return { dmg: n * one, peak: one, dur: o.windup + o.recover, w: o.w, tele: true };
+  return { dmg: n * one, peak: one, dur: Math.max(WARN, o.windup) + o.recover, w: o.w, tele: true };
 }
 
 /** Commons, rares and elites: what their brain does at the distance it likes. */

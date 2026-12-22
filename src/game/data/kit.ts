@@ -131,11 +131,12 @@ function skillHits(id: string, w: WeaponDef, r: Range): number {
   const pellets = w.pellets ?? 1;
   switch (id) {
     case 'rev_fan':
-      // twelve rounds that do not come out of the cylinders, at 2.5x the spread
-      return 12 * 0.8 * 0.6;
+      // the cylinders emptied in under a second at twice the spread (12, seven in
+      // ten landing), less what the same seconds and the reload would have done otherwise
+      return 12 * (getSkill(id)?.mult ?? 1) * 0.7 - 4.4;
     case 'rev_deadeye':
-      // 1.2 s of game time where every round crits
-      return 2;
+      // six marks, each at the card's multiple, less the 1.4 s of game time it takes
+      return 6 * (getSkill(id)?.mult ?? 1) - 3.3;
     case 'lever_rapid':
       // twice the rate for 4 s: about half the rounds it adds are a gain over the reload they bring on
       return 0.5 * Math.min((w.mag ?? 10) / 2, (4 * (w.rpm ?? 75)) / 60);
