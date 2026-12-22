@@ -1,0 +1,617 @@
+--- a/src/chars/figure.ts
++++ b/src/chars/figure.ts
+@@ -244,7 +244,7 @@
+  * weapon socket sits at (0, -0.085, 0.03) from the wrist with its handle
+  * running back along z, so the fingers curl round that line.
+  */
+-export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gloss: number, gloved: boolean): void {
++export function buildHand(m: MeshBuilder, body: Body, side: number, col: Col, gloss: number, gloved: boolean): [number, number] {
+   const hand = side > 0 ? B.handL : B.handR;
+   const fore = side > 0 ? B.foreL : B.foreR;
+   const ox = side * body.armX;
+@@ -291,6 +291,7 @@
+         [-0.0225, -0.0045, 0.95, 0.002],
+         [-0.04, -0.023, 0.8, 0.006],
+       ];
++  const start = m.count;
+   for (const [z0, z1, len, drop] of fingers) {
+     // the right hand is closed for a grip; the left hangs looser, each finger a little more open than the last
+     const o = side > 0 ? 0.5 + z0 * 4 : 0;
+@@ -316,6 +317,7 @@
+     });
+     links(m, st, (p, n) => facing(n[1] > 0.6 ? dark : col, n, 0.12, 0.26), gloss, hand);
+   }
++  const end = m.count;
+   // the thumb: from the heel of the hand forward and over the top of the grip
+   const tp: [number, number, number, number][] = [
+     [0.014, -0.022, 0.024, 0.013],
+@@ -342,6 +344,7 @@
+     });
+     tube(m, cuff, false, true);
+   }
++  return [start, end];
+ }
+ 
+ /** A leg, hip to ankle, in trousers; the knee is three rings so it bends without folding flat. */
+--- a/src/chars/humanoid.ts
++++ b/src/chars/humanoid.ts
+@@ -126,6 +126,8 @@
+   parts: { tails: boolean; skirt: boolean; scarf: boolean; cape: boolean; guns: 0 | 1 | 2 };
+   /** A long gun slung across the back (see stowOnBack). */
+   stowed?: WeaponModel;
++  /** Bind-pose vertex interval for the four right fingers. */
++  fingersR?: [number, number];
+ }
+ 
+ /** The head is drawn this much larger than the skeleton's, about the top of the neck. */
+@@ -225,6 +227,7 @@
+   const scarf = look.bandana !== undefined && !helm && look.hat !== 'hood' ? bandana(m, body, look) : false;
+ 
+   // ---------------------------------------------------------------- arms
++  let fingersR: [number, number] | undefined;
+   for (const side of [1, -1]) {
+     const arm = side > 0 ? B.armL : B.armR;
+     const fore = side > 0 ? B.foreL : B.foreR;
+@@ -240,7 +243,8 @@
+     } else if (sleeved) {
+       coatCuff(m, body, side, look.coatTrim ?? shade(coatCol, 0.72), sleeveFat);
+     }
+-    buildHand(m, body, side, hc, plated ? 0.85 : look.gloves !== undefined ? 0.08 : 0, look.gloves !== undefined && !plated && !sleeved);
++    const fingers = buildHand(m, body, side, hc, plated ? 0.85 : look.gloves !== undefined ? 0.08 : 0, look.gloves !== undefined && !plated && !sleeved);
++    if (side < 0) fingersR = fingers;
+     if (tin >= 2) {
+       const ps = look.pauldrons ?? 1;
+       // under a poncho the plate on the shoulders and chest does not show, so it is not built
+@@ -555,7 +559,7 @@
+     cape: look.mantle !== undefined,
+     guns,
+   };
+-  return { root, mesh, rig, material, sockets, look, parts };
++  return { root, mesh, rig, material, sockets, look, parts, fingersR };
+ }
+ 
+ /**
+diff --git a/src/chars/drawStudy.ts b/src/chars/drawStudy.ts
+new file mode 100644
+index 0000000..50791ec
+--- /dev/null
++++ b/src/chars/drawStudy.ts
+@@ -0,0 +1,199 @@
++// Stationary draw study. Sample after HumanAnim.update on the drifter.
++// Times are 60 Hz frames. A longer return slows at the mouth of the pouch.
++import { Quaternion, Vector3, MathUtils } from 'three';
++import { B, type Humanoid } from './humanoid';
++import { REST } from './skeleton';
++import { solveLimb } from './rig';
++import { buildWeapon } from './weapons';
++
++const V = (x = 0, y = 0, z = 0) => new Vector3(x, y, z);
++const Q = () => new Quaternion();
++const pitch = (a: number) => Q().setFromAxisAngle(V(1), a);
++const ease = MathUtils.smoothstep;
++const mix = MathUtils.lerp;
++
++// Shape-preserving cubic interpolation. A change of direction gets a zero tangent.
++function sample(rows: number[][], f: number) {
++  let i = 0;
++  while (i < rows.length - 2 && rows[i + 1][0] < f) i++;
++  const a = rows[i],
++    b = rows[i + 1],
++    d = b[0] - a[0],
++    u = MathUtils.clamp((f - a[0]) / d, 0, 1);
++  return a.map((x, j) => {
++    const slope = (k: number) => (rows[k + 1][j] - rows[k][j]) / (rows[k + 1][0] - rows[k][0]);
++    const tangent = (k: number) => {
++      if (k === 0 || k === rows.length - 1) return 0;
++      const l = slope(k - 1),
++        r = slope(k);
++      return l * r > 0 ? (2 * l * r) / (l + r) : 0;
++    };
++    return mix(x, b[j], u * u * (3 - 2 * u)) + d * u * (1 - u) * ((1 - u) * tangent(i) - u * tangent(i + 1));
++  });
++}
++
++// Frame, hip height, forward travel, hip yaw, trunk pitch, shoulder yaw,
++// shoulder roll, gaze pitch and off-arm counter-swing.
++const body = [
++  [0, 0.943, 0, 0, 0.015, 0, 0, 0, 0],
++  [4, 0.927, -0.024, -0.085, 0.072, -0.19, 0.052, 0.021, 0.11],
++  [8, 0.914, -0.014, -0.083, 0.096, -0.24, 0.064, 0.052, 0.23],
++  [15, 0.938, 0.013, -0.04, 0.045, -0.1, -0.108, -0.03, 0.56],
++  [21, 0.903, 0.058, 0.055, 0.126, 0.123, -0.06, -0.008, 0.87],
++  [28, 0.868, 0.11, 0.13, 0.222, 0.245, 0.018, 0.045, 1],
++  [33, 0.88, 0.093, 0.108, 0.202, 0.205, 0.006, 0.025, 0.92],
++];
++// Once clear, target the weapon socket relative to the shoulder. Angles
++// turn the muzzle through low ready and just above the sight line.
++const swing = [
++  [15, -0.102, -0.226, 0.012, 1.54],
++  [18, -0.138, -0.196, 0.141, 1.01],
++  [21, -0.11, -0.144, 0.324, 0.41],
++  [25, -0.02, 0.005, 0.526, 0.055],
++  [28, 0.041, 0.096, 0.603, -0.073],
++  [33, 0.049, 0.068, 0.591, 0],
++];
++const back = [
++  [45, 33],
++  [52, 23],
++  [59, 16],
++  [62, 14],
++  [71, 8],
++  [76, 6],
++  [88, 0],
++];
++
++// Hand marks on take 42, source pixels, origin at top left. Frames 10–32
++// are a hold. The glove blurs on 2–4, so follow the near sleeve cuff.
++// f, shoulder xy, elbow xy, wrist xy, collar x, belt xy, hat brim dy, barrel pitch
++const trace = [
++  [0, 247, 138, 233, 197, 243, 251, 251, 250, 249, 6, 1.57],
++  [1, 247, 138, 233, 197, 243, 251, 251, 250, 249, 6, 1.57],
++  [2, 246, 138, 241, 199, 260, 239, 250, 250, 249, 10, 1.4],
++  [3, 245, 138, 253, 198, 279, 222, 248, 250, 249, 17, 1.01],
++  [4, 245, 138, 262, 191, 291, 221, 248, 250, 249, 21, 0.92],
++  [5, 245, 138, 286, 186, 325, 196, 247, 250, 249, 25, 0.65],
++  [6, 244, 138, 289, 172, 334, 175, 245, 250, 249, 28, 0.51],
++  [7, 244, 138, 303, 150, 342, 142, 245, 250, 249, 31, 0.29],
++  [8, 244, 138, 309, 127, 338, 109, 244, 250, 249, 32, 0.09],
++  [9, 244, 138, 307, 125, 337, 105, 244, 250, 249, 32, 0.055],
++];
++
++function traced(f: number) {
++  // Stretch the nine intervals to 550 ms, registering the grab on frame 8.
++  const src = f <= 8 ? f / 4 : 2 + ((f - 8) * 7) / 25;
++  const [, sx, sy, ex, ey, wx, wy, neck, belt, by, brim, angle] = sample(trace, src);
++  const lean = Math.atan2(neck - belt, by - 115);
++  const gaze = Math.atan2(brim - 6, 144);
++  // A single view gives no depth. Put the elbow outside the coat and
++  // turn the forearm in as the visible wrist-to-elbow span shortens.
++  const along = (x: number, y: number, depth: number, length: number) =>
++    V(0, -y, x)
++      .setLength(Math.sqrt(length * length - depth * depth))
++      .setX(depth);
++  const upper = along(ex - sx, ey - sy, -0.076, 0.29);
++  const fore = along(wx - ex, wy - ey, 0.077 + 0.096 * ease(src, 5, 8), 0.26);
++  const wrist = upper.clone().add(fore);
++  const aim = angle - 0.055 * ease(src, 7, 9);
++  return { lean, gaze, wrist, upper, aim };
++}
++
++export class DrawStudy {
++  readonly gun = buildWeapon('revolvers');
++  private closed: Float32Array;
++  constructor(
++    private h: Humanoid,
++    readonly kind: 'A' | 'C',
++  ) {
++    // The stock hip socket is down inside the pouch. Put the *frame* just
++    // above its rim, with the bore centred in the channel, along thigh -Y.
++    h.sockets.hip.position.set(-0.126, 0.002, -0.023);
++    this.gun.mesh.layers.mask = h.mesh.layers.mask;
++    const [lo, hi] = h.fingersR!;
++    this.closed = new Float32Array(h.mesh.geometry.attributes.position.array.slice(3 * lo, 3 * hi));
++  }
++
++  private fingers(open: number) {
++    const { mesh, rig, fingersR } = this.h;
++    const [lo, hi] = fingersR!;
++    const p = mesh.geometry.attributes.position;
++    const x = rig.rest[B.armR].x - 0.027,
++      y = REST.wristY - 0.09;
++    for (let i = lo; i < hi; i++) {
++      const j = 3 * (i - lo),
++        dx = this.closed[j] - x,
++        dy = this.closed[j + 1] - y;
++      const a = -open * (0.25 + 0.96 * ease(dx, 0.008, 0.062)),
++        c = Math.cos(a),
++        s = Math.sin(a);
++      p.setXY(i, x + c * dx - s * dy, y + s * dx + c * dy);
++    }
++    p.needsUpdate = true;
++  }
++
++  pose(seconds: number) {
++    const {
++        root,
++        rig,
++        sockets: { hip, handR },
++      } = this.h,
++      b = rig.bones;
++    const time = seconds * 60;
++    const f = time <= 45 ? Math.min(33, time) : sample(back, time)[1];
++    const video = this.kind === 'C' ? traced(f) : null;
++    const [, height, advance, twist, lean, yaw, roll, gaze, counter] = video
++      ? [f, 0.943, 0, 0, video.lean, 0, 0, video.gaze, 0]
++      : sample(body, f);
++    // Remove the base animation's breathing offsets from the two shoulders.
++    for (const arm of [B.armL, B.armR]) b[arm].position.copy(rig.rest[arm]);
++    b[B.hips].position.set(0.032 * counter, height, advance);
++    b[B.hips].rotation.set(0, twist, 0);
++    b[B.spine].rotation.set(0.45 * lean, 0.4 * yaw, 0);
++    b[B.chest].rotation.set(0.55 * lean, 0.6 * yaw, roll);
++    b[B.neck].rotation.set(0, 0, 0);
++    b[B.head].rotation.set(gaze - lean, -twist - yaw, -roll);
++    b[B.armL].rotation.set(0.13 + 0.55 * counter, 0, 0.19 + 0.25 * counter);
++    b[B.foreL].rotation.set(-0.33 - 0.67 * counter, 0, 0);
++    b[B.handL].rotation.set(0, 0, 0);
++    b[B.armR].rotation.set(0.29, 0, -0.22);
++    b[B.foreR].rotation.set(-0.49, 0, 0.04);
++    b[B.handR].rotation.set(0.12, 0, 0);
++    b[B.gunR].scale.setScalar(0.001);
++    b[B.gunL].scale.setScalar(1);
++    root.updateMatrixWorld(true);
++    const world = root.getWorldQuaternion(Q());
++    for (const [i, s] of [
++      [B.thighL, 1],
++      [B.thighR, -1],
++    ]) {
++      const ankle = root.localToWorld(V(0.183 * s, 0.07, 0.162 * s));
++      solveLimb(b[B.hips], b[i], b[i + 1], b[i + 2], ankle, V(0.23 * s, 0, 1), world, 1);
++    }
++    root.updateMatrixWorld(true);
++    const sc = root.scale.x;
++    const lift = 0.251 * ease(f, 8, 15);
++    const grip = hip.localToWorld(V(0, 0, -lift));
++    const q = hip.getWorldQuaternion(Q());
++    const shoulder = b[B.armR].getWorldPosition(V());
++    const [, x, y, z, angle] = sample(swing, f);
++    const clear = ease(f, 15, video ? 23 : 19);
++    // Contact and bore clearance replace the video's impossible emergence
++    // through the front of the pouch. Release into the traced wrist path.
++    const target = video
++      ? video.wrist.clone().add(handR.position.clone().applyQuaternion(pitch(video.aim - Math.PI / 2)))
++      : V(x, y, z);
++    grip.lerp(target.multiplyScalar(sc).applyQuaternion(world).add(shoulder), clear);
++    q.slerp(world.clone().multiply(pitch(video?.aim ?? angle)), clear);
++    // Back the hand socket out of the desired grip frame to solve the wrist.
++    const wrist = q.multiply(handR.quaternion.clone().invert());
++    grip.sub(handR.position.clone().multiplyScalar(sc).applyQuaternion(wrist));
++    const lead = ease(f, 15, 25);
++    const pole = V(-0.4, mix(-0.1, -0.92, lead), mix(-1, -0.14, lead));
++    if (video) pole.lerp(video.upper.clone().normalize(), ease(f, 15, 23));
++    solveLimb(b[B.chest], b[B.armR], b[B.foreR], b[B.handR], grip, pole, wrist, ease(f, 0, 7));
++    this.fingers(1 - ease(f, 5, 8));
++    const owner = time >= 8 && time < 71 ? handR : hip;
++    if (this.gun.mesh.parent !== owner) owner.add(this.gun.mesh);
++    root.updateMatrixWorld(true);
++  }
++}
+diff --git a/src/chars/drawStudy.test.ts b/src/chars/drawStudy.test.ts
+new file mode 100644
+index 0000000..ddb68f1
+--- /dev/null
++++ b/src/chars/drawStudy.test.ts
+@@ -0,0 +1,44 @@
++import { describe, it, expect } from 'vitest';
++import { Quaternion, Vector3 } from 'three';
++import { B, buildHumanoid } from './humanoid';
++import { lookFor } from './looks';
++import { DrawStudy } from './drawStudy';
++
++for (const mode of ['A', 'C'] as const)
++  describe('Stationary draw ' + mode, () => {
++    it('plants both boots, picks up and seats one iron, and settles level', () => {
++      const h = buildHumanoid(lookFor('drifter'), 1);
++      h.root.rotation.y = 0.72;
++      h.root.position.set(2, 3, -5);
++      const act = new DrawStudy(h, mode);
++      const { hip, handR } = h.sockets,
++        gun = act.gun.mesh;
++      const point = (i: number, z: number) => h.rig.bones[i].localToWorld(new Vector3(0, -0.07, z));
++      const feet = () => [B.footL, B.footR].flatMap((i) => [point(i, -0.06), point(i, 0.15)]);
++      act.pose(0);
++      const mark = feet(),
++        rest = handR.getWorldPosition(new Vector3());
++      for (let k = 0; k <= 88 * 4; k++) {
++        const f = k / 4;
++        act.pose(f / 60);
++        expect(gun.parent === (f >= 8 && f < 71 ? handR : hip)).toBe(true);
++        feet().forEach((p, i) => expect(p.distanceTo(mark[i])).toBeLessThan(0.00001));
++        const g = gun.getWorldPosition(new Vector3());
++        if (f === 8 || f === 71) {
++          expect(handR.getWorldPosition(new Vector3()).distanceTo(hip.getWorldPosition(new Vector3()))).toBeLessThan(0.00001);
++          expect(handR.getWorldQuaternion(new Quaternion()).angleTo(hip.getWorldQuaternion(new Quaternion()))).toBeLessThan(
++            0.00001,
++          );
++        }
++        if (f >= 8 && f <= 15) {
++          const local = hip.worldToLocal(g);
++          expect(Math.hypot(local.x, local.y)).toBeLessThan(0.00001);
++          if (f === 15) expect(local.z).toBeCloseTo(-0.251, 5);
++        }
++        const bore = gun.getWorldDirection(new Vector3());
++        if (mode === 'A' && f === 28) expect(bore.y).toBeGreaterThan(0.06);
++        if (f >= 33 && f <= 45) expect(Math.abs(bore.y)).toBeLessThan(0.00001);
++      }
++      expect(handR.getWorldPosition(new Vector3()).distanceTo(rest)).toBeLessThan(0.00001);
++    });
++  });
+diff --git a/tools/look/draw-study.mjs b/tools/look/draw-study.mjs
+new file mode 100644
+index 0000000..6aeab56
+--- /dev/null
++++ b/tools/look/draw-study.mjs
+@@ -0,0 +1,97 @@
++// Headless playback through the same 60 Hz runner as strip.mjs.
++// Start Vite on 5281. Supply a muted agent-browser session in MEDIA_SESSION.
++import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
++import { browserUrl, connect } from '../media/cdp.mjs';
++const kit = (name) => readFileSync('tools/media/' + name + '.js', 'utf8');
++const P = await connect(browserUrl(process.env.MEDIA_SESSION ?? 'draw5281'));
++const out = process.argv[2] || '.draw/r1';
++mkdirSync(out, { recursive: true });
++const frames = [0, 8, 15, 21, 28, 33, 67, 88];
++const adapter = new Function('window', kit('adapter') + ';return window.MEDIA_ADAPTER')({});
++await P.initScript('window.__MEDIA_OPTS=' + JSON.stringify(adapter.init || {}) + ';\n' + kit('init'));
++const inject =
++  '(()=>{' +
++  kit('runner') +
++  '})();\n' +
++  kit('adapter') +
++  '\n(()=>{' +
++  kit('shots') +
++  '\n' +
++  kit('clips') +
++  '\n' +
++  readFileSync('tools/look/strips.js', 'utf8') +
++  '\nMEDIA.shots=MEDIA_SHOTS; MEDIA.clips=MEDIA_CLIPS.concat(LOOK_STRIPS); window.ST=ST;})();';
++async function capture(id) {
++  const game = id[0] === 'g',
++    mode = id[1];
++  const w = game ? 768 : 386,
++    h = game ? 480 : 474;
++  await P.viewport(w, h, 1.5);
++  await P.open('http://127.0.0.1:5281/?media&tier=phone');
++  await P.eval(inject);
++  await P.eval("MEDIA.start('strip/revolver-draw','l')");
++  for (let i = 0; i < 600; i++) {
++    const state = await P.eval('MEDIA.status');
++    if (state === 'done') break;
++    if (state === 'error' || i === 599) throw Error((await P.eval('MEDIA.error')) || state);
++    await new Promise((r) => setTimeout(r, 200));
++  }
++  console.log(id, 'ready', new Date().toTimeString());
++  await P.eval(`(async()=>{
++  const M=MEDIA,A=M.A,g=A.g,p=g.player,h=p.human;
++  A.third(true);
++  if(${game}){
++   // Orbit the third-person boom independently of the drifter's aim.
++   const update=g.cam.update.bind(g.cam);
++   g.cam.update=(dt,pl)=>{const yaw=g.cam.yaw;g.cam.yaw=.97;update(dt,pl);g.cam.yaw=yaw;};
++  }else ST.lens(M,A,ST.drifter(A),{span:2.18,mid:.955,ahead:.29,tape:false,fov:26});
++  g.cam.pitch=0;
++  await M.step(10);
++  const kind='${mode}';
++  const study=kind==='B'?null:new (await import('/src/chars/drawStudy.ts')).DrawStudy(h,kind);
++  // Combat refreshes held meshes after the animator tick. Sample immediately
++  // before camera placement so the snapshot includes the actual swap frame.
++  const tick=g.cam.update.bind(g.cam);
++  window.data=[];
++  let frame=-3;
++  g.cam.update=(dt,pl)=>{
++   frame++;
++   if(study){
++    if(g.combat.held)g.combat.held.mesh.visible=false;
++    study.pose(Math.max(0,frame)/60);
++   }
++   h.root.updateMatrixWorld(true);
++   const pos=o=>o.getWorldPosition(new A.THREE.Vector3());
++   const grip=h.rig.bones[14].localToWorld(new A.THREE.Vector3(-.126,.002,-.023));
++   const feet=[13,16].flatMap(i=>[-.06,.15].map(z=>h.rig.bones[i].localToWorld(new A.THREE.Vector3(0,-.07,z)).toArray()));
++   data.push({frame,feet,gripCm:100*pos(h.sockets.handR).distanceTo(grip),
++    parent:study?.gun.mesh.parent===h.sockets.hip?'hip':study?'hand':'stock',
++    gap:100*pos(h.sockets.handR).distanceTo(pos(h.sockets.hip)),weapon:p.anim.weapon?.cls,hand:pos(h.sockets.handR).toArray(),yaw:p.yaw});
++   tick(dt,pl);
++  };
++  await M.step(3);
++ })()`);
++  let last = 0;
++  for (const frame of frames) {
++    if (!last && frame > 0) await P.eval("MEDIA.A.tap('holster')");
++    if (last < 45 && frame > 45) {
++      await P.eval('MEDIA.step(' + (45 - last) + ')');
++      last = 45;
++      await P.eval("MEDIA.A.tap('holster')");
++    }
++    if (frame > last) await P.eval('MEDIA.step(' + (frame - last) + ')');
++    writeFileSync(out + '/' + id + frame + '.jpg', await P.shot(w, h, 1, 96));
++    last = frame;
++  }
++  writeFileSync(out + '/' + id + '.json', JSON.stringify(await P.eval('data')));
++  console.log(id, 'done', new Date().toTimeString());
++}
++const shots = process.argv.slice(3);
++try {
++  for (const id of shots.length ? shots : ['sA', 'sB', 'sC', 'gA', 'gB']) {
++    if (!['sA', 'sB', 'sC', 'gA', 'gB'].includes(id)) throw Error('Unknown draw ' + id);
++    await capture(id);
++  }
++} finally {
++  P.close();
++}
+diff --git a/tools/look/draw-sheets.py b/tools/look/draw-sheets.py
+new file mode 100644
+index 0000000..511435e
+--- /dev/null
++++ b/tools/look/draw-sheets.py
+@@ -0,0 +1,59 @@
++"""Make the comparison sheets from draw-study.mjs output. Requires Pillow and macOS Arial."""
++from PIL import Image, ImageDraw, ImageFont
++import sys, json, math
++from pathlib import Path
++root = Path(sys.argv[1])
++
++def font(n, b=True):
++    return ImageFont.truetype('/System/Library/Fonts/Supplemental/Arial' + (' Bold' if b else '') + '.ttf', n)
++
++def save(im, name):
++    for q in range(95, 60, -2):
++        im.save(root / name, quality=q, optimize=True, subsampling=2)
++        if (root / name).stat().st_size < 590000:
++            break
++    assert (root / name).stat().st_size < 600000
++
++def metrics(id):
++    d = [v for v in json.loads((root / (id + '.json')).read_text()) if v['frame'] >= 0]
++    ext = max((100 * math.hypot(a[0] - b[0], a[2] - b[2]) for v in d for a, b in zip(d[0]['feet'], v['feet'])))
++    assert [v['frame'] for v in d] == list(range(89))
++    pickup = next((v for v in d if v['weapon'] == 'revolvers')) if id.endswith('B') else d[8]
++    print(id, 'slide cm', round(ext, 5), 'grip cm', round(pickup['gripCm'], 4), 'frame', pickup['frame'])
++    if not id.endswith('B'):
++        assert all((v['parent'] == ('hand' if 8 <= v['frame'] < 71 else 'hip') for v in d))
++        assert max(pickup['gripCm'], d[71]['gripCm'], ext) < 0.01
++
++def sheet(game):
++    prefix = 'g' if game else 's'
++    rows = 'AB' if game or not (root / 'sC0.jpg').exists() else 'ABC'
++    f = [0, 8, 15, 21, 28, 33, 67, 88]
++    w, h = (318, 279) if game else (268, 329)
++    pad = 18
++    gap = 4
++    top = 87
++    rh = h + 36
++    im = Image.new('RGB', (pad * 2 + 8 * w + 7 * gap, top + rh * len(rows) + pad), '#211c1d')
++    d = ImageDraw.Draw(im)
++
++    def label(x, y, t, n, col='#f8e9d4', anchor='lm', bold=True):
++        d.text((x, y), t, font=font(n, bold), fill=col, anchor=anchor)
++    label(pad, 27, 'BRASSCAP MESA     /     REVOLVER DRAW', 23)
++    label(im.width - pad, 27, ('THIRD PERSON    /    CAMERA RIG' if game else 'RIGHT PROFILE    /    MAIN STREET') + '     •     60 FPS', 18, '#dfb78d', 'rm')
++    d.line((pad, 50, im.width - pad, 50), fill='#65504a', width=1)
++    for i, t in enumerate(f):
++        x = pad + i * (w + gap)
++        label(x + 2, 71, '%04d' % round(t * 1000 / 60) + ' ms', 17, '#f2ce94')
++        label(x + w - 3, 71, ['REST', 'GRIP', 'CLEAR', 'TURN', 'PEAK', 'AIM', 'LOWER', 'HOME'][i], 15, '#d5bfb2', 'rm')
++    for j, r in enumerate(rows):
++        y = top + j * rh
++        label(pad, y + 16, dict(A='A    /    HAND KEYS', B='B    /    CURRENT GAME', C='C    /    WAN TRACE')[r], 18, '#f1b877')
++        for i, t in enumerate(f):
++            a = Image.open(root / (prefix + r + str(t) + '.jpg'))
++            if game:
++                a = a.crop((int(0.258 * a.width), int(0.304 * a.height), int(0.69 * a.width), int(0.91 * a.height)))
++            im.paste(a.resize((w, h), Image.Resampling.LANCZOS), (pad + i * (w + gap), y + 34))
++        metrics(prefix + r)
++    save(im, 'draw-game.jpg' if game else 'draw-strip.jpg')
++sheet(False)
++sheet(True)
+diff --git a/tools/draw-test.ts b/tools/draw-test.ts
+new file mode 100644
+index 0000000..0d753cf
+--- /dev/null
++++ b/tools/draw-test.ts
+@@ -0,0 +1,96 @@
++import * as T from 'three/webgpu';
++import { installBase, newGfx } from '../src/base/gfx';
++import { buildHumanoid, B } from '../src/chars/humanoid';
++import { HumanAnim } from '../src/chars/humanAnim';
++import { lookFor } from '../src/chars/looks';
++import { buildWeapon } from '../src/chars/weapons';
++import { castsDynamic } from '../src/render/shadows';
++import { MeshBuilder } from '../src/chars/build';
++import { makeLit } from '../src/render/lit';
++import { DrawStudy } from '../src/chars/drawStudy';
++import { solveLimb } from '../src/chars/rig';
++
++// Wan input plate. A and C replay the two fitted draws on the same mark.
++async function run() {
++  await installBase(document.querySelector('canvas')!);
++  const gfx = newGfx(),
++    cam = gfx.camera;
++  const m = new MeshBuilder();
++  m.box(0, -0.15, 0, 80, 0.3, 80, 0xd49c69);
++  m.box(4, 4, 0, 0.2, 10, 45, 0x94afba);
++  gfx.scene.add(new T.Mesh(m.geometry(), makeLit()));
++  const h = buildHumanoid(lookFor('drifter'), 1),
++    anim = new HumanAnim(h),
++    gun = buildWeapon('revolvers');
++  gfx.scene.add(h.root);
++  castsDynamic(h.root);
++  const v = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z);
++  const b = h.rig.bones;
++  anim.gunsOut = 1;
++  for (let i = 0; i < 60; i++) anim.update(1 / 60);
++  b[B.hips].position.set(0, 0.943, 0);
++  b[B.hips].rotation.set(0, 0, 0);
++  h.root.updateMatrixWorld(true);
++  for (const [i, s] of [
++    [B.thighL, 1],
++    [B.thighR, -1],
++  ]) {
++    solveLimb(b[0], b[i], b[i + 1], b[i + 2], v(s * 0.183, 0.075, s * 0.162), v(0.23 * s, 0, 1), new T.Quaternion(), 1);
++  }
++  h.sockets.hip.position.set(-0.126, 0.002, -0.023);
++  h.sockets.hip.add(gun.mesh);
++  b[B.armR].rotation.set(0.29, 0, -0.22);
++  b[B.foreR].rotation.set(-0.49, 0, 0.04);
++  b[B.handR].rotation.set(0.12, 0, 0);
++  function shot(passes = 4) {
++    gfx.resize();
++    cam.fov = 26;
++    cam.position.set(-4.58, 0.98, 0.29);
++    cam.lookAt(0, 0.96, 0.29);
++    cam.updateProjectionMatrix();
++    gfx.shadowFocus.set(0, 1, 0);
++    for (let i = 0; i < passes; i++) gfx.render(1 / 60, 0);
++    return [h.sockets.handR, h.sockets.hip].map((o) => o.getWorldPosition(v()).toArray());
++  }
++  shot();
++  const start = new URLSearchParams(location.search).get('play');
++  let clip: DrawStudy | undefined;
++  let elapsed = 0,
++    playing = false,
++    prev = 0;
++  function play(kind: 'A' | 'C') {
++    gun.mesh.removeFromParent();
++    clip?.pose(8 / 60); // restore the fully curled bind-pose fingers
++    clip?.gun.mesh.removeFromParent();
++    clip?.gun.mesh.geometry.dispose();
++    clip = new DrawStudy(h, kind);
++    elapsed = 0;
++    playing = true;
++  }
++  if (start === 'A' || start === 'C') play(start);
++  addEventListener('keydown', (e) => {
++    if (e.code === 'KeyA') play('A');
++    if (e.code === 'KeyC') play('C');
++    if (e.code === 'Space') playing = !playing;
++    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight') {
++      playing = false;
++      elapsed = Math.max(0, Math.min(88 / 60, elapsed + (e.code === 'ArrowRight' ? 1 : -1) / 60));
++      clip?.pose(elapsed);
++      shot();
++    }
++  });
++  addEventListener('resize', () => shot());
++  function frame(ms: number) {
++    if (playing && clip) {
++      elapsed = (elapsed + Math.min(0.05, (ms - prev) / 1000)) % 1.9;
++      anim.update(1 / 60);
++      clip.pose(elapsed);
++      shot(1);
++    }
++    prev = ms;
++    requestAnimationFrame(frame);
++  }
++  requestAnimationFrame(frame);
++  Object.assign(window, { shot });
++}
++void run();
+diff --git a/draw-test.html b/draw-test.html
+new file mode 100644
+index 0000000..299beb3
+--- /dev/null
++++ b/draw-test.html
+@@ -0,0 +1,13 @@
++<!doctype html><meta charset="utf-8" /><title>Brasscap Mesa · Quick draw</title>
++<style>
++  body {
++    margin: 0;
++  }
++  canvas {
++    display: block;
++    width: 100vw;
++    height: 100vh;
++  }
++</style>
++<canvas></canvas>
++<script type="module" src="/tools/draw-test.ts"></script>

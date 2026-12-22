@@ -1,0 +1,720 @@
+--- a/src/base/light.ts
++++ b/src/base/light.ts
+@@ -99,7 +99,12 @@
+     // share it had, or the sunlit buttes go yellow)
+     const deep = float(1).sub(smoothstep(0.25, 0.5, skyVis));
+     const fill = ground ? mix(vec3(0.85, 0.66, 0.42), vec3(0.8, 0.8, 0.42), deep) : vec3(0.85, 0.66, 0.42);
+-    const fillK = ground ? pow(float(1).sub(skyVis), 3).mul(30) : pow(float(1).sub(skyVis), 1.5).mul(5.2);
++    // On high rock the 10 m sky probes can dip from .53 to .30 across
++    // one cell. Cubing the complement lit those pockets like lamps. Let
++    // the facet and baked AO carry the contrast above the canyon rim.
++    const high = smoothstep(250, 278, positionWorld.y);
++    const bounceSky = mix(skyVis, max(skyVis, .53), high);
++    const fillK = ground ? pow(float(1).sub(bounceSky), 3).mul(30) : pow(float(1).sub(skyVis), 1.5).mul(5.2);
+     // The fill has a direction: it comes off the sunlit rock across the way and the lit ground below
+     // it. Even from all sides, every block of a shaded cliff took the same of it however it was
+     // turned, and the cliff over Perdition and the Needle in the west wall's shadow were one smooth
+--- a/src/world/density.ts
++++ b/src/world/density.ts
+@@ -18,6 +18,11 @@
+   type Op,
+ } from './layout';
+ import { sampleSpline } from './spline';
++
++// Inclination shared with the slab contours and the terrain material.
++export function bedDip(x: number, z: number) {
++  return 1.9 * Math.sin(.042*x + .024*z) + 1.15 * Math.sin(.055*z - .028*x);
++}
+ 
+ // ------------------------------------------------------------ strata ledges
+ 
+@@ -190,6 +195,7 @@
+ const MAXP = 12;
+ 
+ interface Entry {
++  scarp?: string;
+   t: number;
+   /** How strongly ledges / joints bite (slender spires take less). */
+   k: number;
+@@ -355,6 +361,7 @@
+   out: Float32Array,
+   mats: Uint8Array,
+   off = 0,
++  visual = false,
+ ): void {
+   const warp = 9 * fbm2(x / 70 + 3.1, z / 70 - 1.7, 3) + 3 * fbm2(x / 23, z / 23, 2);
+   const tilt = 3.5 * noise2(x / 130, z / 130) + 0.8 * noise2(x / 31, z / 31);
+@@ -400,9 +407,11 @@
+     }
+     const talus = def.talus ?? 10;
+     const tb = -rd + warp * 0.22 + 1.6 * noise2(x / 8 + r * 3.3, z / 8);
+-    if (tb < -talus - 9) continue;
++    const scarp = visual && ['high-rim', 'high-rim-crown', 'anvil'].includes(def.name);
++    if (tb < -talus - (scarp ? 35 : 9)) continue;
+     if (nrz >= riserEntries.length) break;
+     const e = riserEntries[nrz++]!;
++    e.scarp = scarp ? def.name : undefined;
+     e.t = tb;
+     e.k = clamp(radius / 22, 0.3, 1);
+     riserProfile(e, def.base, def.top, talus, radius);
+@@ -459,7 +468,17 @@
+       const L = ledge(yy);
+       const n3 = 1.2 * fbm3(x / 15, y / 10, z / 15, 2);
+       const jt = joint(x, y, z);
+-      const push = L + n3 + jt;
++      let push = L + n3 + jt;
++      if (visual && y > 130 && y < 242 && x > 205 && z > 205 && z < 392) {
++        const h = y - bedDip(x,z);
++        const mask = smoothstep(132,148,y) * (1-smoothstep(228,242,y)) *
++          smoothstep(205,235,x) * smoothstep(205,230,z) * (1-smoothstep(365,392,z));
++        // A pair of resistant beds on the far bank. Leave the bench and
++        // the grade below untouched, with a recess below each hard lip.
++        const lip = (top: number) => smoothstep(top-16,top-12,h)*3.6 -
++          smoothstep(top-1,top+1,h)*3.6 - 1.3*smoothstep(top-22,top-15,h)*(1-smoothstep(top-15,top-12,h));
++        push += mask * (lip(196) + lip(222) + 2.8 * noise2((x+z*.68)/13, y/48));
++      }
+       d = 1e9;
+       for (let i = 0; i < ne; i++) {
+         const e = entries[i]!;
+@@ -470,7 +489,42 @@
+       if (ne === 0) d = top - y;
+       for (let i = 0; i < nrz; i++) {
+         const e = riserEntries[i]!;
+-        const sd = profileSD(e.pt, e.py, e.n, e.t + (L * 0.8 + n3 + jt * 0.8) * e.k, y);
++        let t = e.t + (L * 0.8 + n3 + jt * 0.8) * e.k;
++        let faceY = y;
++        if (e.scarp && y >= 244) {
++          const crown = e.scarp === 'high-rim-crown';
++          const anvil = e.scarp === 'anvil';
++          const base = crown ? 368 : 250;
++          const cap = crown ? 436 : anvil ? 318 : 372;
++          const h = y - base - bedDip(x, z);
++          // The high rim faces north. Wrap the Anvil's joints around its nose.
++          const u = anvil ? Math.atan2(z - 296, x - 467) * 20 : x;
++          const cut = u + 1.9 * noise2(u / 26, y / 24) + h * .035;
++          const fault = Math.sin(cut * .193 + 1.6 * noise2(u / 42, 8.2));
++          const pier = smoothstep(-.7, .46, fault);
++          const joint = 1 - smoothstep(.02, .29, Math.abs(Math.sin(cut * .38 + .52)));
++          const large = !anvil && !crown;
++          const lower = large ? 47 : 24, upper = large ? 84 : 46;
++          // Two steps, each with a short undercut on its outer edge.
++          const bench = (at: number) => 1 - smoothstep(at - 1.6, at + 1.2, h)
++            + .24 * smoothstep(at - 7, at - 3, h) - .24 * smoothstep(at - 2, at + 1, h);
++          const terrace = (bench(lower) + bench(upper) - 1.12) * (large ? 8.6 : 5.2);
++          const column = (pier - .43) * (large ? 12 : 7.8) - 2.4 * joint;
++          // Scree buries the ends of the columns. Keep the Hollis shaft,
++          // homestead and Lazy K yard clear even where the foot widens.
++          const cone = (1 - smoothstep(0, large ? 32 : 18, h)) * (9 + 5 * noise2(u / 18, 4));
++          const clearance = anvil ? smoothstep(27, 38, Math.hypot(x-438,z-244))
++            : Math.min(smoothstep(11, 19, Math.hypot(x-316,z-438)), smoothstep(17, 28, Math.hypot(x-295,z-430)));
++          const front = anvil ? 1 : 1 - smoothstep(470 - .12*(x-300) + (crown ? 25 : 0),
++            492 - .12*(x-300) + (crown ? 25 : 0), z);
++          const ramp = crown ? smoothstep(366, 384, y) : smoothstep(244, 251, y);
++          const amount = ramp * front * Math.max(clearance, smoothstep(262, 285, y));
++          t += amount * (terrace + column + cone + 1.4 * noise2(u/6, y/13));
++          // Fractured cap, strongest near the exposed rim. Keep the plateau datum.
++          faceY -= amount * smoothstep(cap-8,cap-2,y) * (1-smoothstep(3,14,t)) *
++            (1.2 + 3.8*pier - 2.4*joint + 1.6*noise2(u/6, 5.5));
++        }
++        const sd = profileSD(e.pt, e.py, e.n, t, faceY);
+         d = -smin(-d, -sd, 2);
+       }
+     }
+@@ -538,6 +592,10 @@
+     // bedrock
+     if (1.0 - y > d) d = 1.0 - y;
+ 
++    // The visual pass reuses the collision volume. Keep routes and the
++    // gulch adit exactly as carved, including the surrounding cells.
++    if (visual && (y < 130 || (y < 244 && (z > 390 || x < 205 || z < 205 ||
++      Math.hypot(x-236,z-282) < 14 || (x > 370 && z > 365))))) continue;
+     out[off + j] = d;
+     mats[off + j] = mat;
+   }
+--- a/tools/bake/worker.ts
++++ b/tools/bake/worker.ts
+@@ -78,7 +78,8 @@
+     const { zFrom, zTo } = msg as { zFrom: number; zTo: number };
+     for (let iz = zFrom; iz < zTo; iz++) {
+       for (let ix = 0; ix < nx; ix++) {
+-        densityColumn(x0 + ix * cell, z0 + iz * cell, y0, cell, ny, vol, mats, (iz * nx + ix) * ny);
++        if (msg.visual && (x0 + ix * cell < 200 || z0 + iz * cell < 200)) continue;
++        densityColumn(x0 + ix * cell, z0 + iz * cell, y0, cell, ny, vol, mats, (iz * nx + ix) * ny, msg.visual);
+       }
+     }
+     parentPort!.postMessage({ type: 'done' });
+--- a/src/base/mat.ts
++++ b/src/base/mat.ts
+@@ -33,28 +33,6 @@
+   })();
+ 
+ /**
+- * The cliff's blocks: a face breaks into upright columns some eleven metres across, each cut
+- * into lengths of its own, every joint bent a little. x, y: two numbers of the
+- * block's own, 0 to 1; z: how near this point is to the block's edge, 0 at the joint.
+- */
+-const blockOf = (along: any, y: any) => {
+-  const h = (p: any) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453));
+-  const warp = N(vec2(along.div(190), y.div(150))).rg.sub(0.5);
+-  // columns first (the rock joints upright), each cut into lengths of its own
+-  const u = along.div(11).add(warp.x.mul(2.2));
+-  const col = floor(u);
+-  // (courses, not pillars: at 16 to 42 m a block was taller than a house and a butte was a row of
+-  // upright smears, where every painting lays its rock in beds a few metres deep)
+-  const tall = h(vec2(col, 9.1)).mul(8).add(5);
+-  const v = y.div(tall).add(warp.y.mul(0.8)).add(h(vec2(col, 3.7)).mul(5.3));
+-  const cell = vec2(col, floor(v));
+-  const fu = fract(u);
+-  const fv = fract(v);
+-  const edge = min(min(fu, float(1).sub(fu)).mul(11), min(fv, float(1).sub(fv)).mul(tall));
+-  return vec3(h(cell), h(cell.add(vec2(17.7, 5.1))), edge);
+-};
+-
+-/**
+  * Scrub seen from far, painted on the ground: x how much of this point is bush, y how much is in a
+  * bush's long shadow (thrown away from the sun), z a number of the bush's own. One bush to a cell
+  * `cell` metres across, in some cells and not others, thick in some stretches of country.
+@@ -269,6 +247,7 @@
+   const roadTex = texture(roads);
+   const att = attribute('att', 'vec4');
+   const vAo = varying(att.x);
++  const relief = varying(att.w);
+   const vMat = varying(floor(att.z.mul(255).add(0.5))).setInterpolation('flat');
+   const vEarth = varying(max(float(1).sub(abs(att.z.mul(255).sub(1))), 0));
+   // The ground's rounded normal (terrain.ts): what tells ground from wall, and what loose sand is
+@@ -293,7 +272,7 @@
+   const glossV = float(0).toVar('gloss');
+   m.colorNode = Fn(() => {
+     const wp = positionWorld;
+-    const n = normalWorldGeometry; // the true facet, not the tilted block normal below
++    const n = normalWorldGeometry;
+     // The baked rock ends 110 m past the zone, and where a canyon runs out through that edge the
+     // mesher shuts its mouth with a wall, unlit: a black tower in the gap behind the camp. A canyon's
+     // mouth shows the country beyond, so that wall is not drawn.
+@@ -312,7 +291,11 @@
+     const nFine = N(grainUv.div(5).add(0.31)).b;
+     const nGrain = N(grainUv.div(3.3).add(0.17)).b;
+     // rock faces: strata by height
+-    const yy = wp.y.add(nLow.sub(0.5).mul(16)).add(nMid.sub(0.5).mul(3)).add(nFine.sub(0.5).mul(0.9));
++    // Follow the same dipping surface as tools/bake/relief.ts on the
++    // skyline and far bank. The mineral seam crosses the projecting lip.
++    const dip = sin(wp.x.mul(.042).add(wp.z.mul(.024))).mul(1.9)
++      .add(sin(wp.z.mul(.055).sub(wp.x.mul(.028))).mul(1.15));
++    const yy = wp.y.sub(dip).add(nFine.sub(0.5).mul(0.65));
+     const rock = texture(strata, vec2(0.5, yy.div(512))).rgb.toVar();
+     // calmer than the raw strata: terracotta, not neon, and the pale caps do not bleach to white in the sun
+     // (and dustier: measured against the paintings the lit mesa was a quarter too red and a third
+@@ -328,27 +311,7 @@
+     rock.mulAssign(float(1).sub(paleK.mul(0.54)));
+     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.42)));
+     rock.mulAssign(nFine.mul(0.28).add(0.86));
+-    // the face is built of blocks: tall jointed columns, and within them ledgy courses, each block its
+-    // own tone with a dark joint round it; dark streaks of varnish run down from the rim
+-    // (which way a wall runs is asked of its rounded normal. Asked of each triangle, on a wall that
+-    // runs corner to corner of the map neighbours answered differently, each took its blocks from
+-    // another pattern, and a band of the cliff was torn into saw teeth of two tones.)
+     const along = select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x);
+-    const column = D(vec2(along.div(64), wp.y.div(110)));
+-    const course = D(vec2(along.div(22), wp.y.div(10)));
+-    rock.mulAssign(column.g.mul(0.3).add(0.85));
+-    rock.mulAssign(course.g.mul(0.2).add(0.9));
+-    // each slab's own turn to the sun shows in its colour too: gold where it faces the light, a
+-    // deeper red where it turns away, and a dark hair of a joint between
+-    const blk = blockOf(along, wp.y);
+-    const sideC = normalize(cross(vec3(0, 1, 0), sn).add(vec3(1e-4, 0, 0)));
+-    const toSun = dot(sideC, air.sunDir).mul(blk.x.sub(0.5)).mul(2).add(blk.y.sub(0.5).mul(air.sunDir.y).mul(2));
+-    const faceC = float(1).sub(smoothstep(0.58, 0.9, n.y));
+-    rock.mulAssign(mix(vec3(1), mix(vec3(0.84, 0.74, 0.8), vec3(1.12, 1.2, 1.02), smoothstep(-0.5, 0.5, toSun)), faceC));
+-    // (the joint is as wide as it has to be to show: a hand's width near, and never under a pixel
+-    // or so at any range, or a butte across the plain has tones and no blocks)
+-    const jointW = max(float(0.3), length(wp.sub(cameraPosition)).mul(0.0035));
+-    rock.mulAssign(float(1).sub(fall(0.0, jointW, blk.z).mul(0.4).mul(faceC)));
+     // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
+     // leaves about a metre apart in some beds and not others, and a dark parting a hand high between
+     // one bed and the next. They run along the strata, so the eye reads laid rock, not paving.
+@@ -363,8 +326,6 @@
+     rock.mulAssign(float(1).add(lam.mul(0.2).mul(smoothstep(0.35, 0.6, b2)).mul(nearBed).mul(lamOn)));
+     const parting = fract(sy.mul(0.42).add(b2.mul(1.5)));
+     rock.mulAssign(float(1).sub(fall(0.0, 0.09, parting).mul(0.38).mul(nearBed.mul(0.7).add(0.3))));
+-    rock.mulAssign(float(1).sub(smoothstep(0.3, 0.7, column.r).mul(0.08)));
+-    rock.mulAssign(float(1).sub(course.r.mul(0.09)));
+     // (varnish runs down a cliff that stands under the sky. Underground, and on any face that leans
+     // well back, the same streaks ran down the slope like rain.)
+     const varnished = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(float(1).sub(smoothstep(0.3, 0.6, sn.y)));
+@@ -398,7 +359,8 @@
+     // slope's two triangles to the quad lean a little apart, and decided facet by facet they came out
+     // one sand and one rock, a harlequin of diamonds down every bank.
+     const up = upOf(n);
+-    const flatness = groundOf(wp, n);
++    rock.mulAssign(mix(float(1), vAo.mul(.77).add(.29), relief));
++    const flatness = groundOf(wp, n).mul(float(1).sub(relief));
+     // (and sand on any slope is half the rock it lies on, so the two never part by much)
+     // (most of the way to it, and on anything short of level: a ledge two metres deep on a canyon
+     // wall, in grey sand at half the rock's colour, lay on the shaded wall like a smear of pale paint)
+@@ -526,10 +488,6 @@
+     });
+     return vec4(alb, 1);
+   })();
+-  // A cliff is not one smooth skin: it is blocks, each sitting a little off the plane of the face.
+-  // Every block of the joint pattern tilts its own way, so it takes the sun as its own facet and
+-  // the face breaks into ledges and slabs.
+-  const facet = 0.9;
+   // Where a wall only grazes the sun, each small triangle of it falls one side or the other of the
+   // light by its own slight turn, and the wall was strewn with hard dark triangles in bow-tie
+   // pairs. There the wall is lit by its rounded normal, and the terminator is a grade.
+@@ -543,37 +501,11 @@
+     const lone = float(1).sub(smoothstep(-0.08, 0.14, a)).mul(smoothstep(0.02, 0.24, b)).add(smoothstep(-0.14, 0.08, a).mul(float(1).sub(smoothstep(-0.24, -0.02, b))));
+     return normalize(mix(n, sn, max(k, lone)));
+   };
+-  if (surface.rich) {
+-    m.normalNode = Fn(() => {
+-      const wp = positionWorld;
+-      const n = grazed(normalWorldGeometry);
+-      const sn = normalize(vSn);
+-      const along = select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x);
+-      // three sizes: the upright blocks (blockOf), the jointed columns of the colour above, and
+-      // (faintly, or the face turns to brickwork) its courses
+-      const column = D(vec2(along.div(64), wp.y.div(110))).g.sub(0.5);
+-      const course = D(vec2(along.div(22), wp.y.div(10))).g.sub(0.5);
+-      const face = float(1).sub(smoothstep(0.58, 0.9, n.y));
+-      const side = normalize(cross(vec3(0, 1, 0), n).add(vec3(1e-4, 0, 0)));
+-      const blk = blockOf(along, wp.y);
+-      const turn = blk.x.sub(0.5).mul(1.5).add(column.mul(0.35)).add(course.mul(0.2));
+-      const lean = blk.y.sub(0.5).mul(1.1).sub(column.mul(0.25)).add(course.mul(0.2));
+-      // (never past a half turn of the face, and less underground: a block turned right away from
+-      // a lamp three metres off was a black triangle on the pump house wall)
+-      const cap = 0.55;
+-      const tilt = side.mul(clamp(turn, -cap, cap)).add(vec3(0, clamp(lean, -cap, cap), 0));
+-      const nw = normalize(n.add(tilt.mul(face).mul(facet * 2).mul(smoothstep(0, 0.3, skyVis).mul(0.65).add(0.35))));
+-      // loose ground is not faceted: sand and scree take the rounded normal
+-      const soft = normalize(mix(nw, normalize(vSn), groundOf(wp, n).mul(0.85)));
+-      return normalize(cameraViewMatrix.mul(vec4(soft, 0)).xyz);
+-    })();
+-  } else {
+-    m.normalNode = Fn(() => {
+-      const n = grazed(normalWorldGeometry);
+-      const soft = normalize(mix(n, normalize(vSn), groundOf(positionWorld, n).mul(0.85)));
+-      return normalize(cameraViewMatrix.mul(vec4(soft, 0)).xyz);
+-    })();
+-  }
++  m.normalNode = Fn(() => {
++    const n = grazed(normalWorldGeometry);
++    const soft = normalize(mix(n, normalize(vSn), groundOf(positionWorld, n).mul(0.85)));
++    return normalize(cameraViewMatrix.mul(vec4(mix(soft, normalWorldGeometry, relief), 0)).xyz);
++  })();
+   m.roughnessNode = float(1).sub(glossV.mul(0.75));
+   // Dry sand and rock have next to no mirror in them. Left at a standard surface's four per cent,
+   // the low sun's glancing reflection burned the whole ground toward it out to white.
+@@ -581,8 +513,6 @@
+   m.metalnessNode = silverV.mul(0.6);
+   m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05).add(lodeGlow(vMat, D));
+   m.aoNode = vAo;
+-  // The occlusion pass reads the true facet, not the tilted block above: fed the tilt, it found a
+-  // crease at the edge of every block and smeared soot over each cliff.
+   // (only where the frame has that second target: a material that brings its own outputs to a frame
+   // without them draws nothing at all, and the phone lost every rock)
+   if (surface.targets) m.mrtNode = mrt({ normal: veiledNormal(normalFlat) });
+--- a/src/world/terrain.ts
++++ b/src/world/terrain.ts
+@@ -7,13 +7,18 @@
+ import { castsStatic } from '../render/shadows';
+ import { Blocks, piece } from './blocks';
+ 
++interface ChunkRange {
++  g: number; v: number; i: number; vo: number; io: number;
++  min: number[]; max: number[];
++}
++
+ export interface TerrainManifest {
+   cell: number;
+   origin: [number, number, number];
+   dims: [number, number, number];
+   verts: number;
+   indices: number;
+-  chunks: { g: number; v: number; i: number; vo: number; io: number; min: number[]; max: number[] }[];
++  chunks: (ChunkRange & { draw?: ChunkRange })[];
+   height: { nx: number; nz: number; cell: number; x0: number; z0: number };
+   probe: { nx: number; ny: number; nz: number; cell: number; x0: number; y0: number; z0: number };
+ }
+@@ -269,22 +274,25 @@
+     const att = new Uint8Array(attBuf);
+     const idx = new Uint16Array(idxBuf);
+     const t0 = performance.now();
+-    const sn = roundedNormals(pos, idx, m.chunks);
++    const sn = roundedNormals(pos, idx, m.chunks.map(c => c.draw ?? c));
+     console.info(`terrain: rounded normals for ${pos.length / 3} vertices in ${Math.round(performance.now() - t0)} ms`);
+     for (const c of m.chunks) {
+       const positions = pos.subarray(c.vo * 3, (c.vo + c.v) * 3);
+       const indices = idx.subarray(c.io, c.io + c.i);
+-      const geo = new THREE.BufferGeometry();
+-      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+-      geo.setAttribute('att', new THREE.BufferAttribute(att.subarray(c.vo * 4, (c.vo + c.v) * 4), 4, true));
+-      geo.setAttribute('sn', new THREE.BufferAttribute(sn.subarray(c.vo * 4, (c.vo + c.v) * 4), 4, true));
+-      geo.setIndex(new THREE.BufferAttribute(indices, 1));
++      // Collision always uses the original ranges and bounds. Only the
++      // renderer and its shadow/culling bounds see the replacement net.
+       const min = new THREE.Vector3().fromArray(c.min);
+       const max = new THREE.Vector3().fromArray(c.max);
+-      geo.boundingBox = new THREE.Box3(min, max);
+       const center = min.clone().add(max).multiplyScalar(0.5);
+       const radius = min.distanceTo(max) / 2;
+-      geo.boundingSphere = new THREE.Sphere(center, radius);
++      const d = c.draw ?? c;
++      const geo = new THREE.BufferGeometry();
++      geo.setAttribute('position', new THREE.BufferAttribute(pos.subarray(d.vo * 3, (d.vo + d.v) * 3), 3));
++      geo.setAttribute('att', new THREE.BufferAttribute(att.subarray(d.vo * 4, (d.vo + d.v) * 4), 4, true));
++      geo.setAttribute('sn', new THREE.BufferAttribute(sn.subarray(d.vo * 4, (d.vo + d.v) * 4), 4, true));
++      geo.setIndex(new THREE.BufferAttribute(idx.subarray(d.io, d.io + d.i), 1));
++      geo.boundingBox = new THREE.Box3(new THREE.Vector3().fromArray(d.min), new THREE.Vector3().fromArray(d.max));
++      geo.boundingSphere = geo.boundingBox.getBoundingSphere(new THREE.Sphere());
+       const mesh = new THREE.Mesh(geo, this.material);
+       mesh.matrixAutoUpdate = false;
+       mesh.userData.cost = c.g === 0 ? 'terrain' : 'terrain inside';
+--- a/tools/bake/bake.ts
++++ b/tools/bake/bake.ts
+@@ -1,5 +1,6 @@
+ // Offline world bake: density volume -> surface-nets mesh -> AO -> chunk files.
+ //   npx tsx tools/bake/bake.ts [--if-stale] [--cell 2.5]
++import { relief } from './relief';
+ import { Worker } from 'node:worker_threads';
+ import { cpus } from 'node:os';
+ import { mkdirSync, writeFileSync, statSync, readdirSync, existsSync } from 'node:fs';
+@@ -25,7 +26,7 @@
+     ...readdirSync(here).map((f) => join(here, f)),
+     join(root, 'src/core/noise.ts'),
+   ];
+-  const BAKE_INPUTS = /(layout|density|spline|noise|bake|worker)\.ts$/;
++  const BAKE_INPUTS = /(relief|roads|layout|density|spline|noise|bake|worker)\.ts$/;
+   const stale = srcs.some((f) => BAKE_INPUTS.test(f) && statSync(f).mtimeMs > outTime);
+   if (!stale) {
+     console.log('[bake] up to date');
+@@ -90,9 +91,13 @@
+   return out;
+ }
+ 
+-async function main() {
++// First bake collision, heights and probes exactly as before. The draw
++// bake reuses every unchanged chunk. Only replacement ranges are appended.
++const stock = new Map<string, { meta: any; pos: Float32Array; idx: Uint16Array }>();
++let base: any;
++async function main(visual: boolean) {
+   // ---- 1. density
+-  await runJobs(ranges(nz, nWorkers * 6).map(([zFrom, zTo]) => ({ type: 'density', zFrom, zTo })));
++  await runJobs(ranges(nz, nWorkers * 6).map(([zFrom, zTo]) => ({ type: 'density', zFrom, zTo, visual })));
+   // Close the canyons where they run off the apron: the world's edge is a
+   // headwall of rock up to the plain, never a hole.
+   for (let iz = 0; iz < nz; iz++) {
+@@ -282,7 +287,25 @@
+   let vOff = 0;
+   let iOff = 0;
+   const remap = new Int32Array(nVerts).fill(-1);
+-  for (const ch of chunkOf.values()) {
++  const ledges = visual ? relief(P, Nrm, tris, vmat, AO) : null;
++  if (visual) {
++    // New rock may cross a previously empty chunk boundary. Put that
++    // overflow into the closest occupied cell of the same group.
++    for (const [key, ch] of chunkOf) {
++      if (stock.has(key)) continue;
++      let best = Infinity, host: typeof ch | undefined;
++      for (const [k, other] of chunkOf) {
++        if (ch.g !== other.g || !stock.has(k)) continue;
++        const d = (ch.cx-other.cx)**2 + (ch.cy-other.cy)**2 + (ch.cz-other.cz)**2;
++        if (d < best) { best = d; host = other; }
++      }
++      if (!host) throw Error('no host for ' + key);
++      for (const i of ch.tris) host.tris.push(i);
++      chunkOf.delete(key);
++    }
++    if (chunkOf.size !== stock.size) throw Error('empty render chunk');
++  }
++  for (const [key, ch] of chunkOf) {
+     const used: number[] = [];
+     const idx = new Uint16Array(ch.tris.length);
+     for (let i = 0; i < ch.tris.length; i++) {
+@@ -293,9 +316,11 @@
+       }
+       idx[i] = remap[g]!;
+     }
+-    if (used.length > 65535) throw new Error('chunk too big for uint16 indices');
+-    const p = new Float32Array(used.length * 3);
+-    const a = new Uint8Array(used.length * 4);
++    const {verts, indices} = ledges?.chunk(used) ?? {verts: [], indices: []};
++    const size = used.length + verts.length / 4;
++    if (size > 65535) throw new Error('chunk too big for uint16 indices');
++    const p = new Float32Array(size * 3);
++    const a = new Uint8Array(size * 4);
+     const min = [Infinity, Infinity, Infinity];
+     const max = [-Infinity, -Infinity, -Infinity];
+     used.forEach((g, i) => {
+@@ -311,21 +336,39 @@
+       a[i * 4 + 3] = 0;
+       remap[g] = -1;
+     });
++    for (let j = 0; j < verts.length; j += 4) {
++      const vertex = used.length + j / 4;
++      for (let c = 0; c < 3; c++) {
++        const v = verts[j+c]!;
++        p[vertex*3+c] = v;
++        min[c] = Math.min(min[c]!, v);
++        max[c] = Math.max(max[c]!, v);
++      }
++      a.set([verts[j+3]!, 255, 0, 255], vertex*4);
++    }
++    const faces = indices.length ? new Uint16Array(idx.length + indices.length) : idx;
++    if (indices.length) { faces.set(idx); faces.set(indices,idx.length); }
++    const meta = {
++      g: ch.g, v: size, i: faces.length,
++      vo: vOff + (visual ? base.verts : 0), io: iOff + (visual ? base.indices : 0),
++      min: min.map((v) => +v.toFixed(2)), max: max.map((v) => +v.toFixed(2)),
++    };
++    if (visual) {
++      const old = stock.get(key)!;
++      if (Buffer.from(p.buffer).equals(Buffer.from(old.pos.buffer)) &&
++          Buffer.from(faces.buffer).equals(Buffer.from(old.idx.buffer))) continue;
++      old.meta.draw = meta;
++    } else {
++      stock.set(key, {meta,pos:p,idx:faces});
++      manifestChunks.push(meta);
++    }
+     posParts.push(p);
+     attParts.push(a);
+-    idxParts.push(idx);
+-    manifestChunks.push({
+-      g: ch.g,
+-      v: used.length,
+-      i: idx.length,
+-      vo: vOff,
+-      io: iOff,
+-      min: min.map((v) => +v.toFixed(2)),
+-      max: max.map((v) => +v.toFixed(2)),
+-    });
+-    vOff += used.length;
+-    iOff += idx.length;
++    idxParts.push(faces);
++    vOff += size;
++    iOff += faces.length;
+   }
++  ledges?.finish();
+   const cat = <T extends Float32Array | Uint8Array | Uint16Array>(parts: T[], Ctor: any): T => {
+     const total = parts.reduce((s, p) => s + p.length, 0);
+     const out = new Ctor(total);
+@@ -338,6 +381,17 @@
+   };
+   mkdirSync(outDir, { recursive: true });
+   const buf = (a: ArrayBufferView) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
++  if (visual) {
++    const append = { flag: 'a' };
++    writeFileSync(join(outDir, 'terrain.pos.bin'), buf(cat(posParts, Float32Array)), append);
++    writeFileSync(join(outDir, 'terrain.att.bin'), buf(cat(attParts, Uint8Array)), append);
++    writeFileSync(join(outDir, 'terrain.idx.bin'), buf(cat(idxParts, Uint16Array)), append);
++    const count = base.chunks.reduce((sum: number,c: any) => sum + (c.draw ?? c).i,0);
++    console.log('[draw]', {replaced:posParts.length, appended:iOff/3, drawn:count/3});
++    writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(base));
++    for (const w of workers) await w.terminate();
++    return;
++  }
+   writeFileSync(join(outDir, 'terrain.pos.bin'), buf(cat(posParts, Float32Array)));
+   writeFileSync(join(outDir, 'terrain.att.bin'), buf(cat(attParts, Uint8Array)));
+   writeFileSync(join(outDir, 'terrain.idx.bin'), buf(cat(idxParts, Uint16Array)));
+@@ -400,7 +454,7 @@
+   lap('heightmap + probes');
+ 
+   // ---- 7. manifest + debug map
+-  const manifest = {
++  base = {
+     version: 1,
+     cell,
+     origin: [x0, y0, z0],
+@@ -411,10 +465,10 @@
+     height: { nx, nz, cell, x0, z0 },
+     probe: { nx: pnx, ny: pny, nz: pnz, cell: pcell, x0, y0, z0 },
+   };
+-  writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest));
++
+   writeDebugMap(H);
++  await main(true);
+   lap('done');
+-  for (const w of workers) await w.terminate();
+ }
+ 
+ // ---------------------------------------------------------------- debug map
+@@ -516,7 +570,7 @@
+   ]);
+ }
+ 
+-main().catch((e) => {
++main(false).catch((e) => {
+   console.error(e);
+   process.exit(1);
+ });
+--- /dev/null
++++ b/tools/bake/relief.ts
+@@ -0,0 +1,168 @@
++// Follow the intersection of each dipping bed with the actual surface net.
++// Keep the extra stone separate from collision and merge by host chunk in the bake.
++import { Vector3 } from 'three';
++import { clamp, hash1, noise2, Rng } from '../../src/core/noise';
++import { roadEdge } from '../../src/world/roads';
++import { MAT } from '../../src/world/layout';
++import { bedDip as dip } from '../../src/world/density';
++
++// Keep just a few continuous lips. The large steps are in the density.
++const beds = [[196, 4], [222, 4], [297, 5], [334, 6], [392, 5]];
++
++function site(x: number, y: number, z: number, nz: number) {
++  if (y > 251 && z > 397 && x > 222 && x < 502) {
++    return nz < .15 && Math.hypot(x-316,z-438) > 14 && Math.hypot(x-295,z-430) > 20;
++  }
++  if (y > 251 && x > 424 && z > 255 && z < 343) return Math.hypot(x-438,z-244) > 30;
++  return y > 150 && y < 239 && x > 235 && x < 505 && z > 230 && z < 365;
++}
++
++interface Cut { at: Vector3; host: number; next: Cut[]; used?: boolean }
++interface Rock { xyz: number[]; idx: number[] }
++
++export function relief(p: Float32Array, n: Float32Array, tris: number[], mat: number[], ao: Uint8Array) {
++  const added = new Map<number, Rock[]>();
++  const rng = new Rng(939);
++  let slabs = 0, stones = 0, local = 0, zone = 0;
++  function rock(host: number, sides: number, rows: number) {
++    const xyz: number[] = [], idx: number[] = [];
++    const last = (rows-1)*sides;
++    for (let j = 0; j < sides; j++) {
++      const k = (j+1)%sides;
++      for (let row = 0; row < rows-1; row++) {
++        const a = row*sides+j, b = row*sides+k;
++        idx.push(a,a+sides,b, b,a+sides,b+sides);
++      }
++      if (j && k) idx.push(0,j,k, last,last+k,last+j);
++    }
++    if (!added.has(host)) added.set(host, []);
++    added.get(host)!.push({xyz, idx});
++    return (x: number, y: number, z: number, light: number) =>
++      xyz.push(x, y, z, Math.round(255*light));
++  }
++
++  const graph = beds.map(() => new Map<number, Cut>());
++  const height = new Float32Array(mat.length);
++  const ok = new Uint8Array(mat.length);
++  for (let g = 0; g < mat.length; g++) {
++    const i = g*3, x = p[i]!, y = p[i+1]!, z = p[i+2]!, ny = n[i+1]!;
++    if (mat[g] !== MAT.ROCK || ao[2*g+1]! <= 14 || Math.abs(ny) > .8) continue;
++    zone++;
++    if (!site(x,y,z,n[i+2]!) || roadEdge(x,z) < 9) continue;
++    local++;
++    ok[g] = 1;
++    height[g] = y - dip(x,z);
++    // Debris fans cluster on the lower talus, clear of the walkable plain.
++    if (y < 252 || y > 267 || ny < .31 || hash1(g) > .31) continue;
++    const fan = noise2(x/10,z/10) + (y-259)*.026;
++    if (fan < .12) continue;
++    stones++;
++    const vertex = rock(g,5,2);
++    const r = rng.range(.52,2.85)*clamp(.65+fan,.65,1.32);
++    const aspect = rng.range(.54,.9), h = rng.range(.52,1.14), angle = rng.range(0,6.28);
++    const c = Math.cos(angle), s = Math.sin(angle);
++    const lean = rng.range(-.32,.32), bevel = rng.range(.48,.83), tone = rng.range(.76,1);
++    for (let j = 0; j < 10; j++) {
++      const top = j >= 5;
++      const a = (j%5)*Math.PI*.4 + rng.range(-.16,.16);
++      const radius = r*rng.range(.77,1.18)*(top ? bevel : 1);
++      const u = Math.cos(a)*radius + (top ? r*lean : 0), v = Math.sin(a)*radius*aspect;
++      const dy = (top ? r*h : -r*.68) + u*lean + r*rng.range(-.12,.12);
++      vertex(x+c*u-s*v,y+dy,z+s*u+c*v,tone*(top ? 1 : .44));
++    }
++  }
++  // A crossing belongs to a mesh edge, even at a chunk boundary.
++  for (let t = 0; t < tris.length; t += 3) {
++    if (!ok[tris[t]!] || !ok[tris[t+1]!] || !ok[tris[t+2]!]) continue;
++    const a = height[tris[t]!]!, b = height[tris[t+1]!]!, c = height[tris[t+2]!]!;
++    for (let j = 0; j < beds.length; j++) {
++      const y = beds[j]![0]!;
++      if (y <= Math.min(a,b,c) || y > Math.max(a,b,c)) continue;
++      const edges = graph[j]!;
++      let prev: Cut | undefined;
++      for (let k = 0; k < 3; k++) {
++        const u = tris[t+k]!, v = tris[t+(k+1)%3]!;
++        if ((height[u]! < y) === (height[v]! < y)) continue;
++        const id = Math.min(u,v)*mat.length+Math.max(u,v);
++        let point = edges.get(id);
++        if (!point) {
++          const f = (y-height[u]!)/(height[v]!-height[u]!);
++          const at = new Vector3().fromArray(p,u*3).lerp(new Vector3().fromArray(p,v*3),f);
++          edges.set(id,point = {at,host:u,next:[]});
++        }
++        if (prev) { prev.next.push(point); point.next.push(prev); }
++        prev = point;
++      }
++    }
++  }
++
++  function slab(a: Vector3, mid: Cut, b: Vector3, level: number, thickness: number) {
++    const m = mid.at, w = Math.hypot(b.x-a.x,b.z-a.z);
++    if (w < 15 || w > 40 || m.distanceTo(a.clone().lerp(b,.5)) > Math.min(3,w*.32)) return;
++    const normal = new Vector3().fromArray(n,mid.host*3);
++    const axis = new Vector3(a.z-b.z,0,b.x-a.x).normalize();
++    if (axis.dot(normal) < 0) { axis.negate(); [a,b] = [b,a]; }
++    if (axis.dot(normal) < .5) return;
++    const run = noise2(m.x/36+level,m.z/36);
++    if (run < .22 || rng.chance(.35)) return;
++    const depth = rng.range(1.35,2.9)*(1+.32*run), h = thickness*rng.range(.65,1.34);
++    const drift = rng.range(-.11,.11)*w, tone = rng.range(.82,1);
++    const vertex = rock(mid.host,6,3);
++    const plan = [[-.92,-1],[.92,-1],[1,.45],[rng.range(.29,.84),1],[-rng.range(.34,.86),.97],[-1,.55]];
++    // The toe returns into the rock. A split back from the lip exposes
++    // the neighbouring slab's end. Vary the fracture down its height.
++    for (const [row,width,reach,light] of [[1,.82,.12,.7],[.76,1,.91,.89],[0,.95,1,1]]) {
++      for (const [u,v] of plan) {
++        const q = m.clone().lerp(u<0?a:b, Math.abs(u)*width*rng.range(.91,1.09));
++        q.addScaledVector(axis,v<0 ? -3.3 : depth*reach*v*rng.range(.8,1.18));
++        q.x += axis.z*drift*row;
++        q.z -= axis.x*drift*row;
++        vertex(q.x,level+dip(q.x,q.z)-row*h+rng.range(-.22,.22)*(1+row),q.z,tone*light);
++      }
++    }
++    slabs++;
++  }
++  graph.forEach((edges,j) => {
++    const [level,thickness] = beds[j]!;
++    // Start open contours at an end, then take the remaining closed loops.
++    for (const closed of [false,true]) for (const first of edges.values()) {
++      if (first.used || (!closed && first.next.length !== 1)) continue;
++      let point: Cut | undefined = first, start = first, middle = first;
++      let length = 0, span = rng.range(17,32);
++      while (point) {
++        point.used = true;
++        const next: Cut | undefined = point.next.find(q=>!q.used);
++        if (!next) break;
++        length += point.at.distanceTo(next.at);
++        if (length < .55*span) middle = next;
++        if (length >= span) {
++          slab(start.at,middle,next.at,level,thickness);
++          start = middle = next;
++          length = 0;
++          span = rng.range(17,32);
++        }
++        point = next;
++      }
++    }
++  });
++
++  function chunk(used: number[]) {
++    const verts: number[] = [], indices: number[] = [];
++    for (const host of used) {
++      const list = added.get(host);
++      if (!list) continue;
++      added.delete(host);
++      for (const {xyz,idx} of list) {
++        const base = used.length + verts.length/4;
++        verts.push(...xyz);
++        for (const i of idx) indices.push(i+base);
++      }
++    }
++    return {verts,indices};
++  }
++  function finish() {
++    if (added.size) throw Error('stone outside chunk mesh');
++    console.log('[relief]', {zone,local,slabs,stones,extraTriangles:slabs*32+stones*16});
++  }
++  return {chunk,finish};
++}

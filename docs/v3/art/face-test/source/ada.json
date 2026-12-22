@@ -1,0 +1,144 @@
+{
+  "macro": {
+    "gender": 0.0,
+    "age": 0.65,
+    "muscle": 0.55,
+    "weight": 0.39,
+    "height": 0.55,
+    "proportions": 0.75
+  },
+  "race": {
+    "asian": 0.13,
+    "african": 0.12,
+    "caucasian": 0.75
+  },
+  "skin": "middleage_caucasian_female",
+  "keep": 0.36,
+  "moves": [
+    "eyeBlinkLeft",
+    "eyeBlinkRight",
+    "eyeSquintLeft",
+    "eyeSquintRight",
+    "jawOpen",
+    "mouthFunnel",
+    "mouthPucker",
+    "mouthSmileLeft",
+    "mouthSmileRight",
+    "mouthFrownLeft",
+    "mouthFrownRight",
+    "mouthPressLeft",
+    "mouthPressRight",
+    "mouthUpperUpLeft",
+    "mouthUpperUpRight",
+    "browDownLeft",
+    "browDownRight",
+    "browInnerUp",
+    "noseSneerLeft",
+    "noseSneerRight",
+    "cheekSquintLeft",
+    "cheekSquintRight"
+  ],
+  "skin_file": "middleage_lightskinned_female_diffuse.png",
+  "views": {
+    "front": [
+      0,
+      0,
+      578,
+      887
+    ],
+    "quarter": [
+      580,
+      0,
+      1156,
+      887
+    ],
+    "side": [
+      1162,
+      0,
+      1774,
+      887
+    ]
+  },
+  "profile": [
+    -112,
+    45
+  ],
+  "marks": {
+    "cornea": [
+      1664,
+      361
+    ],
+    "wing": [
+      1682,
+      472
+    ],
+    "ear top": [
+      1378,
+      374
+    ],
+    "ear low": [
+      1420,
+      534
+    ],
+    "ear back": [
+      1332,
+      425
+    ],
+    "ear front": [
+      1429,
+      449
+    ]
+  },
+  "style": "back",
+  "hairline": 56,
+  "hairs": {
+    "brows": 2.35,
+    "brow length": 0.83,
+    "lash": 4.1
+  },
+  "neck": 67,
+  "ease": 14.0,
+  "nearer": {
+    "temple": 4,
+    "cheek": 3.7,
+    "full": 2.8,
+    "broad": 0.032,
+    "fold": 1.35,
+    "thin": -0.21,
+    "upper": -0.05,
+    "chin": 3.6,
+    "lips": -0.5,
+    "ears": 0.65,
+    "lug": 69,
+    "wings": -0.06
+  },
+  "mirror": "depth",
+  "cards": true,
+  "knot": {
+    "centre": [
+      0,
+      -60,
+      -154
+    ],
+    "width": 73,
+    "depth": 58,
+    "begin": 2,
+    "ears": 1,
+    "messy": true
+  },
+  "hair_height": 12,
+  "hair_seed": 21,
+  "ground": [
+    -14,
+    3
+  ],
+  "root": [
+    0.012,
+    0.009,
+    0.008
+  ],
+  "size": 1536,
+  "pores": 1.08,
+  "age": 1.32,
+  "lash line": 0.42
+}
