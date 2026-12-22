@@ -160,8 +160,8 @@ Each has one high point, and it is something you play.
   under them. So: the trestle, where there is no ground to hide in.
 - Strike the brass and she comes to that side, away from the people.
 - **The Halt.** The train has never stopped there for anyone. It stops. Ada
-  reads from Amos's book. Sixty names roll; twelve are spoken; eleven get no
-  answer. The last is yours. One tap: "Here."
+  reads from Amos's book. Sixty names roll. She says ten aloud; Sato says his
+  own eleven, and nobody answers. The last is yours. One tap: "Here."
 
 **After** come the hunts: the Widowmaker, Old Thunder, the Hanged Judge and
 Gentleman Ash, up to level 20. Sam lives at the Halt. Amos has a cross.
