@@ -1,7 +1,7 @@
 # Brasscap Mesa V3 · Six storyboards
 
-Read each strip from left to right. Heights are lens centres above the local
-surface unless noted. Times include the transitions. Dialogue, names and
+Read the 29 frames from left to right. Heights are suggested lens positions
+above the local surface. Times include the transitions. Dialogue, names and
 prompts are added in game. Leave the bottom of each shot for a subtitle.
 
 The [shot list](../../research/story-scenes-voices.md) supplies the timings.
@@ -43,14 +43,14 @@ The [courier](../cast/hero-1.jpg) stands in for the chosen drifter.
 
 1. 1.4 m above the mine floor, lock for 3 s — Crowe presses his glove flat to the silver after his pipe bursts. “There.”
 2. 1.2 m, slow push for 3 s — One flame bends toward the seam. Every lamp behind it follows.
-3. 2 m, pull back for 4 s — The seam parts into the Queen’s amber eye. Hold the width of the lid so the wall reads as living skin.
+3. 2 m, pull back for 4 s — The seam parts into the [Queen’s eye](../cast/queen.jpg). Hold the width of the lid so the wall reads as living skin.
 4. 1.15 m above the porch, lock for 3 s — The glasses on Mags’s rail slide an inch together. Keep Main Street above them to show how far the tremor travels.
 5. 1.6 m above the mine floor, hold 3 s — Sam looks straight at the drifter. The miners behind him wait. “Well?” Hand back control for the escape.
 
 ## [The Bell · Quest 5 · 14 s](the-bell.jpg)
 
 1. 0.3 m above the Cistern water, hold 3 s — The bell has already fallen during the fight. Ripples die around the brass rim. No new toll.
-2. 1.4 m, track slowly down Main Street for 3 s — Three people in depth stop and take off their hats. They hear the silence.
+2. 1.4 m, track slowly down Main Street for 3 s — Tobias and the man behind Mags take off their hats. All three look up at the silence.
 3. 1.5 m above the porch, hold 2 s — Frame Ada from brim to star. Her eyes lift as she waits for a toll that never comes.
 4. 0.5 m above the ledger, follow the finger down for 4 s — Add the entry for Sam, number 212, forty dollars. The payment was a sale.
 5. 0.18 m above the page, slide along the same rule for 2 s — Isolate “Sold by” and the player’s saved name. Neither music nor dialogue softens the reveal.
