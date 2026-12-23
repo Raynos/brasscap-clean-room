@@ -16,6 +16,7 @@ import {
   normalWorld,
   normalize,
   positionGeometry,
+  positionLocal,
   positionWorld,
   pow,
   reflect,
@@ -35,7 +36,7 @@ import { count, inside, loosePlates, pitch, plateRoot, queenGeometry } from './q
 
 // Gloss doubles as a material selector. Reserve 255 for the iris.
 // Reflect the two hemispheres and a thin band of bright horizon in native silver.
-function queenMaterial(wet = uniform(0), flow = uniform(0)) {
+function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0)) {
   const m = makeLit({ side: T.DoubleSide, wrap: 0.12, rim: 0.28 }) as unknown as T.MeshStandardNodeMaterial;
   if (!m.colorNode) return m as unknown as ShaderMaterial; // (no renderer under it: a test)
   const gloss = vertexColor().a;
@@ -54,9 +55,15 @@ function queenMaterial(wet = uniform(0), flow = uniform(0)) {
     .mul(metal.mul(metal).mul(metal))
     .mul(fresnel.add(0.14));
   // Water fills the pits in the ore and leaves a tighter reflection.
-  // The wet film belongs to the shell, never the teeth, throat or iris.
-  const film = wet.mul(smoothstep(0.52, 0.61, gloss)).mul(float(1).sub(eye));
-  const damp = mix(vec3(1), vec3(0.17, 0.27, 0.47), film);
+  // A broken drying line travels from the sunny crown down to the water.
+  // Use the posed height so the underside of the jaw stays wet as it opens.
+  const above = positionLocal.y.sub(height);
+  const top = smoothstep(-21, 3.6, above).mul(0.48).add(smoothstep(-5, 3.6, above).mul(0.52));
+  const depth = smoothstep(0, 0.29, wet.sub(top.mul(0.64)).add(cloud.b.sub(0.5).mul(0.1)).sub(0.05));
+  const rock = smoothstep(0.52, 0.61, gloss);
+  const flesh = smoothstep(0.17, 0.22, gloss).mul(float(1).sub(smoothstep(0.33, 0.37, gloss)));
+  const film = depth.mul(nmax(rock, flesh)).mul(float(1).sub(eye));
+  const damp = mix(vec3(1), mix(vec3(0.29, 0.19, 0.24), vec3(0.17, 0.27, 0.47), rock), film);
   m.metalnessNode = metal.mul(0.52);
   m.roughnessNode = mix(float(0.78).sub(metal.mul(0.27)), float(0.19), film);
   // A close frequency of flaking metal. Both samples stay in rest space.
@@ -71,6 +78,8 @@ function queenMaterial(wet = uniform(0), flow = uniform(0)) {
   const drop = fract(down.mul(0.52).add(flow.mul(1.45)).add(waveSin(across.mul(3.7))));
   const runs = float(1).sub(smoothstep(0.008, 0.048, strand)).mul(smoothstep(0.65, 0.99, drop));
   const glint = smoothstep(0.8, 0.88, gloss).mul(smoothstep(0.44, 0.73, fleck.g)).mul(smoothstep(0.42, 0.91, band.add(fresnel)));
+  const lip = float(1).sub(smoothstep(0.004, 0.018, gloss.sub(0.31).abs()));
+  const shine = lip.mul(smoothstep(0.1, 0.82, band.add(fresnel))).mul(cloud.g.add(0.08));
   // The hollow of her mouth takes an eighth of the light and none of a blow's flash: a dark throat, and her teeth against it.
   const hollow = float(1).sub(smoothstep(0.006, 0.009, gloss.sub(inside).abs()));
   m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp, 1));
@@ -78,7 +87,7 @@ function queenMaterial(wet = uniform(0), flow = uniform(0)) {
     .mul(float(1).sub(hollow.mul(0.94)))
     .add(sheen.mul(worn.mul(1.2).add(0.74)).mul(float(1).sub(eye)))
     .mul(damp)
-    .add(vec3(0.69, 0.91, 1.17).mul(film).mul(runs.mul(0.87).add(glint.mul(1.6))))
+    .add(vec3(0.69, 0.91, 1.17).mul(film).mul(runs.mul(0.87).add(glint.mul(1.6)).add(shine)))
     .add(vec3(4.8, 1.02, 0.012).mul(eye));
   return m as unknown as ShaderMaterial;
 }
@@ -152,7 +161,8 @@ export class QueenBody {
   readonly far = queenGeometry(false);
   readonly wet = uniform(0);
   readonly flow = uniform(0);
-  readonly material = queenMaterial(this.wet, this.flow);
+  readonly hingeHeight = uniform(0);
+  readonly material = queenMaterial(this.wet, this.flow, this.hingeHeight);
   readonly mesh = new T.SkinnedMesh(this.near, this.material as unknown as T.Material);
   // The sun only needs the outline. Draw the distant skin into the moving
   // shadow map, sharing the same palette of bone matrices as the colour pass.
@@ -210,6 +220,7 @@ export class QueenBody {
     this.flexPlates(p);
     if (p.bore) this.along(p);
     else this.reared(p);
+    this.hingeHeight.value = this.spine[0]!.position.y;
   }
 
   /** Re-wet the silver at the river crossing. The water runs off between surges. */

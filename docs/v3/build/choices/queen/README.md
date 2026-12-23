@@ -33,11 +33,13 @@ Both levels and the rig use 599,072 bytes.
 
 [Dry above and wet below](scales-wet.jpg) uses a fixed inspection camera
 20 m from the hinge by the trestle in the simulated game renderer.
-The mean grey value of a 490 × 164 pixel patch across the brow fell
-from 152 to 89 out of 255. The edges keep small bright reflections.
-Thin streams run down the cheek and along the raised neck. This shot
-sets the film directly. It drains over 4.5 seconds. The river signal
-is part of the separate wake hook.
+The brow patch measured 146 dry and 114 wet. A 165 × 50 pixel patch
+across the cheek dropped from 117 to 75 out of 255. The muzzle, jaw
+and throat darken, the lip catches light and thin streams run down
+the cheek and neck. [Eight moments](drying-simulated.jpg) follow the
+film from the crown down over 4.5 seconds. The camera holds the pose
+fixed and starts the film directly. The river signal and a drop below
+the jaw belong to the separate wake hook.
 
 ## B · Old Thunder
 
