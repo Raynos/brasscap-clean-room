@@ -14,6 +14,7 @@ import { B } from '../chars/humanoid';
 import { forwardSeat } from '../chars/gait';
 import { STEED, STEEDS, Steed } from '../chars/steed';
 import { MareSeat } from '../chars/mareSeat';
+import { MareHearing } from '../chars/mareLife';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUPS_PLATFORM, GROUPS_PLAYER, QUERY_WORLD_ONLY, RAPIER } from '../physics/physics';
@@ -103,6 +104,7 @@ export class Horse implements System {
   /** The animal, saddled (its `seat` is where the drifter sits). */
   readonly body: Steed;
   private rider = new MareSeat();
+  private hearing = new MareHearing();
   /** Hooves (ground under her), world. */
   readonly pos = new THREE.Vector3();
   /** Horizontal velocity, m/s. */
@@ -238,6 +240,10 @@ export class Horse implements System {
     this.wasOwned = this.owned;
     bus.on('travel:used', () => (this.rehomeQueued = true));
     bus.on('player:respawned', () => (this.rehomeQueued = true));
+    bus.on('sfx', ({ name, pos }) => {
+      if (name.startsWith('shot_') || name === 'enemy_shot' || name === 'explosion' || name === 'hammer_cock')
+        this.hearing.hear(this.body, pos ?? g.player.pos);
+    });
   }
 
   // ------------------------------------------------------------------ public
@@ -272,6 +278,7 @@ export class Horse implements System {
     if (!this.owned || this.state === 'ridden' || this.state === 'vault') return;
     if (pl.mode === 'dead' || g.state.dead || this.callCd > 0) return;
     this.callCd = 1.2;
+    this.hearing.hear(this.body, pl.pos);
     if (this.covered(pl.pos.x, pl.pos.y, pl.pos.z)) {
       bus.emit('toast', { text: 'No horse will come down here. Whistle under open sky.', kind: 'warn' });
       return;
@@ -698,6 +705,7 @@ export class Horse implements System {
         const ex = this.pos.x - m.wpos.x;
         const ez = this.pos.z - m.wpos.z;
         const d = Math.max(1, Math.hypot(ex, ez));
+        if (d < close) this.hearing.hear(this.body, m.wpos);
         close = Math.min(close, d);
         x += (ex / d) * (6 / d);
         z += (ez / d) * (6 / d);
@@ -1286,6 +1294,7 @@ export class Horse implements System {
     b.airborne = !this.grounded && this.sinceGround > 0.06;
     // reined in hard she sits back on her hocks and slides
     b.brake = this.skidding && this.grounded ? 1 : 0;
+    this.hearing.update(dt, b);
     b.update(dt);
     root.updateMatrixWorld(true);
     if (dt > 0) this.beats(dt);

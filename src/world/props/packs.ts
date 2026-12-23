@@ -1,6 +1,7 @@
 // The packs: every model made in art/ and brought in by tools/packs/make.mjs. What a piece is (its
 // size, its colliders, its lamps) is in the .json beside this and always known, so a test needs no
 // download to place one; its shape is in public/packs/<pack>.pack, fetched before the world is built.
+import lamps from './packs/lamps.json';
 import street from './packs/street.json';
 import wagons from './packs/wagons.json';
 
@@ -30,7 +31,7 @@ interface Pack {
   pieces: Record<string, PieceDef>;
 }
 
-const PACKS = [street, wagons] as unknown as Pack[];
+const PACKS = [street, wagons, lamps] as unknown as Pack[];
 
 /** Every piece by name, and the pack it is in. */
 export const PIECES = new Map<string, PieceDef & { pack: string }>();

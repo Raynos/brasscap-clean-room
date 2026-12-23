@@ -81,7 +81,7 @@ class By {
   }
   /** A board hung out over the street's edge from a porch post. */
   blade(lx: number, text: string, sub: string | undefined, st: SignStyle): void {
-    this.put('blade_sign', lx, DECK - 0.13, -Math.PI / 2, { y: FL + 2.1, bare: true, print: { text, sub, ...st } });
+    this.put('hung_sign', lx, DECK - 0.13, -Math.PI / 2, { y: FL + 2.1, bare: true, print: { text, sub, ...st } });
   }
   private floor(): number {
     return this.d.ground.heightAt(this.h.x, this.h.z);
@@ -204,7 +204,8 @@ export function dressMainStreet(d: Dresser): void {
   const corner = (h: House, s: 1 | -1) => s * (h.w / 2 - 0.14);
   by.sheriff.blade(corner(H.sheriff, -1), 'Jail', undefined, GOLD);
   by.hotel.blade(corner(H.hotel, 1), 'Baths', 'Hot 25¢', TEAL);
-  by.fitch.blade(corner(H.fitch, 1), 'Guns', 'Bought · Mended', CREAM);
+  // (Fitch has no board out: a rifle as long as a man, on a post of its own past the edge of the porch roof)
+  by.fitch.put('rifle_sign', -3.1, DECK + 0.62, -Math.PI / 2);
   by.doc.blade(corner(H.doc, 1), 'Doctor', 'Teeth pulled', CREAM);
   by.telegraph.blade(corner(H.telegraph, 1), 'Wires', 'Sent day & night', GOLD);
   by.saloon.blade(corner(H.saloon, -1), 'Whiskey', 'Beer · Faro', DARKRED);

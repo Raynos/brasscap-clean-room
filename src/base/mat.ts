@@ -129,8 +129,8 @@ const built = (gloss: any) => {
  * on a screen-door pattern, where they stand on the line from the lens to his chest or hard up
  * against the lens. Their shadows stay: this is the picture's mask, not the shadow's.
  */
-const lensMask = () => {
-  const g4 = attribute('grain', 'vec4');
+const lensMask = (timbers = true) => {
+  const timber = timbers ? max(attribute('grain', 'vec4').w, 0) : float(0);
   const eye = air.lensAt.xyz;
   const to = air.lensTo.sub(eye);
   const len = max(length(to), 1e-3);
@@ -143,7 +143,7 @@ const lensMask = () => {
   const atLens = float(1).sub(smoothstep(0.5, 1.0, length(rel)));
   // (and, when the camera director finds no better spot, anything built: a surface filling the lens, or a face hidden)
   const nearAny = float(1).sub(smoothstep(0.95, 1.3, length(rel))).mul(air.lensFade.x);
-  const gone = max(max(onLine, atLens).mul(max(g4.w, 0)).mul(air.lensAt.w), max(nearAny, float(1).sub(smoothstep(air.lensFade.z.add(0.45), air.lensFade.z.add(0.8), across)).mul(between).mul(air.lensFade.y)));
+  const gone = max(max(onLine, atLens).mul(timber).mul(air.lensAt.w), max(nearAny, float(1).sub(smoothstep(air.lensFade.z.add(0.45), air.lensFade.z.add(0.8), across)).mul(between).mul(air.lensFade.y)));
   const door = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
   return gone.mul(1.02).lessThanEqual(door);
 };
@@ -190,6 +190,7 @@ export function litNode(opts: any = {}): THREE.Material {
       bodies.set(body, (nodes = { colorNode, roughnessNode, metalnessNode, emissiveNode }));
     }
     Object.assign(m, nodes);
+    if (opts.lens) m.maskNode = lensMask(false);
     m.side = opts.side ?? THREE.FrontSide;
     m.depthWrite = opts.depthWrite ?? true;
     m.uniforms = h;
