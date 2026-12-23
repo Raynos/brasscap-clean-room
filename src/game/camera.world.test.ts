@@ -89,6 +89,44 @@ describe.skipIf(!hasBake())('the camera in tight places', () => {
     const r = both(aspect, cases);
     expect(r.share, r.bad.join('\n')).toBeGreaterThanOrEqual(0.95);
   }, 3_600_000);
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('and one below the ledge he stands on %s, as far as a lens at his back can', (_, aspect) => {
+    // two sorts: the way over his hat to the foe is open, or the lip of the ledge is in it. (Left out, as they were at
+    // first, the second made this a test of nothing: 0 of 60 looks, and it passed.)
+    const open: { x: number; y: number; z: number; fx: number; fy: number; fz: number; tall: number }[] = [];
+    const lip: typeof open = [];
+    // round the rim camp: spots 2 to 7 m from another and 1.5 to 7 m over it
+    for (let x = 366; x <= 414; x += 0.35)
+      for (let z = 40; z <= 88; z += 0.35)
+        for (let k = 0; k < 8; k++) {
+          const d = 2 + ((k * 3 + Math.round(x + z)) % 6);
+          const fx = x + Math.sin(k * 0.785) * d;
+          const fz = z + Math.cos(k * 0.785) * d;
+          const hy = w.heightAt(x, z);
+          const hfy = w.heightAt(fx, fz);
+          if (!(hy - hfy > 0.5 && hy - hfy < 8)) continue;
+          // (where a body can stand: not the tip of a spire, nor a crack in the wall; and on the solid ground, which
+          // at the carved edges here is up to 1.1 m under heightAt)
+          const probe = { physics: w.physics, heightAt: w.heightAt };
+          const his = checkSpot(probe, x, hy, z);
+          const foes = checkSpot(probe, fx, hfy, fz);
+          if (!his.ok || !foes.ok) continue;
+          const y = his.y;
+          const fy = foes.y;
+          if (!(y - fy > 1.5 && y - fy < 7)) continue;
+          (w.physics.rockBetween(new THREE.Vector3(x, y + 2.6, z), fx, fy + 1.7, fz) ? lip : open).push({ x, y, z, fx, fy, fz, tall: 1.8 });
+        }
+    const some = (list: typeof open) => list.filter((_, i) => i % Math.ceil(list.length / 24) === 0);
+    expect(Math.min(open.length, lip.length)).toBeGreaterThanOrEqual(20);
+    const clear = both(aspect, some(open));
+    expect(clear.share, clear.bad.join('\n')).toBeGreaterThanOrEqual(0.95);
+    // (tight under a lip 4 m ahead he is seen only from out over the drop, looking back at the drifter: 26 of the 60
+    // set-ups. The view is not swung right round for that, the stick would turn under the thumb: ui/lip.ts marks him)
+    const under = both(aspect, some(lip));
+    expect(under.share, under.bad.join('\n')).toBeGreaterThanOrEqual(0.5);
+  }, 3_600_000);
 
   // The dark slab of blind review 4: guns out, wide phone, and a cutthroat leaning into his blow with his hat
   // against the eye. Rock and walls are not judged in first person (a wall in his face is a wall), people are.

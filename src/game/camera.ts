@@ -10,7 +10,7 @@ import { aimThird, ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPit
 import type { BodyLens } from './bodies';
 import { BASE, Director, type Pose } from './director';
 import { partSwing, SWING, type P3, PAIR, pairTurn } from './director-logic';
-import { armFor, foeTop, TILT, tiltFor } from './fightview-logic';
+import { armFor, foeTop, placeCost, ROUND, TILT, tiltFor, type Place } from './fightview-logic';
 import type { PlantLens } from './lens';
 import type { Player } from './player';
 
@@ -294,6 +294,15 @@ export class CameraRig {
     const portrait = cam.aspect < 1;
     const tall = dir.tall;
     let rate: number = SWING.rate;
+    // (a place found for a foe behind rock turns with the thumb, and not with what the director turns)
+    if (this.place && dir.idle > 0) this.place.turn -= wrap(this.yaw - this.yawWas);
+    this.yawWas = this.yaw;
+    if (fighting) this.goRound(dt, player, foe, tall, pitch, this.arm * (portrait ? TALL_ARM.near : 1));
+    else {
+      this.place = null;
+      this.lost = this.found = 0;
+      this.cramped = false;
+    }
     if (foe) {
       const off = wrap(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw);
       if (foe !== this.secondWas) {
@@ -303,10 +312,11 @@ export class CameraRig {
       }
       if (dir.round) this.swingSide = dir.round < 0 ? -1 : 1;
       const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide, Math.abs(dir.round));
-      swingWant = sw.swing;
+      swingWant = this.ownSwing = sw.swing;
       this.swingSide = sw.side;
       // (he stands between the lens and the drifter, who cannot be seen until the arm is past him)
       if (fighting && swingWant !== 0 && Math.abs(off) > Math.PI / 2) rate = SWING.hurry;
+      if (this.place) swingWant = this.place.turn;
     }
     this.secondWas = foe;
     this.swing += (swingWant - this.swing) * (1 - Math.exp(-dt * rate));
@@ -335,7 +345,7 @@ export class CameraRig {
     // (a foe high over him, or far under: the arm grows until both are in the picture)
     let longer = 0;
     if (fighting) {
-      const len = this.arm * (portrait ? TALL_ARM.near : 1);
+      const len = this.place?.arm ?? this.arm * (portrait ? TALL_ARM.near : 1);
       const d = Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z);
       const off = Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - yaw;
       longer = armFor(len, THREE.MathUtils.clamp(this.crane - pitch, -1, 1.35), 1.7 * h, foe.y - player.pos.y, foeTop(tall), d * Math.cos(off), d * Math.sin(off), THREE.MathUtils.degToRad(this.baseFov()) / 2, portrait) - this.arm * (portrait ? TALL_ARM.near : 1);
@@ -382,7 +392,10 @@ export class CameraRig {
       const plan = armPlan({ want, straight, cranes: this.cranes, sides: this.sides });
       craneWant = plan.crane;
       // (from an arm already in his collar the turn hurries: he is out of the picture until it is done)
-      if (plan.turn && !this.shot && player.mode !== 'dead' && dir.idle > 0.2) this.yaw -= plan.turn * (this.curBoom < 1 ? ARM.turnHurry : ARM.turnRate) * (calm ? 0.5 : 1) * dt;
+      // (in a fight that would turn it off the foe: a place that shows them both is looked for first)
+      // and with none it turns only as far as the width of the picture has room for the foe)
+      if (plan.turn && fighting && !this.place && this.lost >= 0) this.cramped = true;
+      else if (plan.turn && !this.place && !this.shot && player.mode !== 'dead' && dir.idle > 0.2 && !(fighting && this.apart(_o2.set(player.pos.x - Math.sin(yaw) * want, 0, player.pos.z - Math.cos(yaw) * want), player.pos, foe) > 2 * this.halfWide() - 0.2)) this.yaw -= plan.turn * (this.curBoom < 1 ? ARM.turnHurry : ARM.turnRate) * (calm ? 0.5 : 1) * dt;
     }
     // hemmed in at the lens (a canvas wall a hand from it): up a little, to look over what stands round it,
     // while that costs the arm nothing
@@ -390,6 +403,7 @@ export class CameraRig {
       const up = this.reach(_tp, craneArm(_try, _dir, HEM_CRANE), want);
       if (up >= Math.min(want, straight) - 0.1) craneWant = Math.max(craneWant, HEM_CRANE * this.hem);
     }
+    if (this.place) craneWant = Math.max(craneWant, this.place.crane);
     // looking over the edge of a roof or a wall, it is not let down where that would put the edge before the lens
     // again: up, over, down, against it and up, the picture pumped twice a second
     if (craneWant < this.crane - 0.01 && this.crane <= EDGE.most && this.crane > 0.03) {
@@ -634,10 +648,98 @@ export class CameraRig {
   private armPoints: P3[] = [];
   private foeAt = new THREE.Vector3();
 
-  // ---- a foe over his head, or under his feet (fightview-logic.ts)
+  // ---- a foe over his head, under his feet or behind the rock (fightview-logic.ts)
   /** The tilt given to the view for the foe, radians, and the metres given to the arm (eased). */
   private tilt = 0;
   private longer = 0;
+  /** Where the arm has gone to see past rock: turned from the player's own heading, craned, so long. Null: his own view does. */
+  private place: { turn: number; crane: number; arm: number } | null = null;
+  private lost = 0;
+  /** No room on the arm where it points: it would have turned along the wall. */
+  private cramped = false;
+  private found = 0;
+  private roundT = 0;
+  private yawWas = 0;
+  /** The swing the arm would have but for `place`. */
+  private ownSwing = 0;
+  private try_: Place = { turn: 0, crane: 0, arm: 0, seen: 0, part: 0, half: 0 };
+
+  /** How much of a foe the rock lets a lens at `eye` see: none, half or all. */
+  private glimpse(eye: THREE.Vector3, foe: P3, tall: number): number {
+    const top = foeTop(tall);
+    return (this.physics.rockBetween(eye, foe.x, foe.y + top * 0.4, foe.z) ? 0 : 0.5) + (this.physics.rockBetween(eye, foe.x, foe.y + top * 0.9, foe.z) ? 0 : 0.5);
+  }
+
+  /** Half the width of the picture, radians. */
+  private halfWide(): number {
+    return Math.atan(Math.tan(THREE.MathUtils.degToRad(this.baseFov()) / 2) * this.camera.aspect);
+  }
+
+  /** The angle round from `eye` between two spots on the ground, radians. */
+  private apart(eye: P3, a: P3, b: P3): number {
+    return Math.abs(wrap(Math.atan2(b.x - eye.x, b.z - eye.z) - Math.atan2(a.x - eye.x, a.z - eye.z)));
+  }
+
+  /** Where the lens would be on an arm turned `turn` and craned `crane` with room to be `want` long; its length. */
+  private armAt(out: THREE.Vector3, player: Player, turn: number, crane: number, pitch: number, want: number): number {
+    const cp = Math.cos(pitch);
+    const a = this.yaw + turn;
+    _sdir.set(Math.sin(a) * cp, Math.sin(pitch), Math.cos(a) * cp);
+    craneArm(_try, _sdir, crane);
+    _arm.set(player.pos.x, player.pos.y + 1.7, player.pos.z);
+    const len = Math.max(0, this.reach(_arm, _try, want) - ARM_SKIN);
+    out.copy(_arm).addScaledVector(_try, len);
+    return len;
+  }
+
+  /** Keep `place`: found when rock has stood before the foe a moment, given back when the player's own view sees him again. */
+  private goRound(dt: number, player: Player, foe: P3, tall: number, pitch: number, want: number): void {
+    this.roundT -= dt;
+    if (this.roundT > 0) return;
+    const step = ROUND.every / 2;
+    this.roundT = step;
+    const t = this.try_;
+    t.half = this.halfWide();
+    const eye = this.camera.position;
+    // (ahead of him, off the edge of the picture is as lost as behind the rock; not while the thumb has the view)
+    const ahead = this.place !== null || (this.director.idle > 1 && Math.abs(wrap(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw)) < 1.4);
+    const seen = !this.cramped && this.glimpse(eye, foe, tall) > 0 && !(ahead && this.apart(eye, player.pos, foe) > 2 * t.half - ROUND.edge);
+    this.cramped = false;
+    this.lost = seen && this.lost >= 0 ? 0 : this.lost + step;
+    if (this.place) {
+      const room = this.armAt(_o2, player, this.ownSwing, 0, pitch, want) > ROUND.least;
+      this.found = room && this.glimpse(_o2, foe, tall) === 1 && this.apart(_o2, player.pos, foe) < 2 * t.half - ROUND.edge ? this.found + step : 0;
+      if (this.found >= ROUND.back) {
+        this.place = null;
+        this.found = this.lost = 0;
+        return;
+      }
+    }
+    if (this.lost < ROUND.patience) return;
+    let best = Infinity;
+    let bTurn = 0;
+    let bCrane = 0;
+    let bArm = 0;
+    for (const longer of ROUND.longer)
+      for (const turn of ROUND.turns)
+        for (const crane of ROUND.cranes) {
+          t.turn = turn;
+          t.crane = crane;
+          t.arm = this.armAt(_o2, player, turn, crane, pitch, want + longer);
+          t.seen = t.arm < ROUND.least ? 0 : this.glimpse(_o2, foe, tall);
+          t.part = this.apart(_o2, player.pos, foe);
+          const c = placeCost(t, this.swing, this.crane, want);
+          if (c < best) {
+            best = c;
+            bTurn = turn;
+            bCrane = crane;
+            bArm = want + longer;
+          }
+        }
+    // (nowhere shows him: his own view, and the dart at the drifter's feet)
+    this.place = best < Infinity ? { turn: bTurn, crane: bCrane, arm: bArm } : null;
+    this.lost = this.place ? 0 : -ROUND.rest;
+  }
 
   /** What is no wall yet but no place for the lens: a line with a train due on it (gauge.ts). How far an arm `len` long may go. */
   keepOff: ((o: THREE.Vector3, d: THREE.Vector3, len: number) => number) | null = null;
