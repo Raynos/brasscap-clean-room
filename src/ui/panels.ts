@@ -8,6 +8,7 @@ import './signs.css';
 import './paper.css';
 import './talk.css';
 import './trade.css';
+import './timetable.css';
 import { dailyNotice } from './notices';
 import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
@@ -581,6 +582,11 @@ export class Panels {
     window.addEventListener('pointerup', release);
     window.addEventListener('pointercancel', release);
     window.addEventListener('blur', () => { this.heldPointer = null; });
+    window.addEventListener('resize', () => {
+      // The portrait changes columns, and the wide pause page has a
+      // second pane. Rebuild once on rotation, after HUD.layout has run.
+      if (this.mode === 'character' || this.mode === 'pause') this.dirty = true;
+    });
     this.root.addEventListener('click', this.onClick);
     this.root.addEventListener('pointerdown', this.onSliderDown);
     this.root.addEventListener('keydown', this.onKey);
@@ -1586,7 +1592,7 @@ export class Panels {
     const rw = st.weapon('ranged');
     const red = armorReduction(st.armor, st.level);
     const row = (k: string, v: string, note = '') => `<div class="cs"><span>${k}</span><b>${v}</b>${note ? `<small>${note}</small>` : ''}</div>`;
-    const list = `${upright && !this.selSlot ? portrait : ''}<div class="ch-doll"><div class="ch-col">${left}</div><div class="ch-col">${right}</div></div>
+    const list = `${upright ? portrait : ''}<div class="ch-doll"><div class="ch-col">${left}</div><div class="ch-col">${right}</div></div>
       <div class="ch-xp"><div class="ch-xpt"><span>Level ${st.level}</span><b>${st.xpNeeded > 0 ? `${fmtInt(st.xp)} / ${fmtInt(st.xpNeeded)} XP` : 'Max level'}</b></div><i class="bar"><i style="transform:scaleX(${xpF.toFixed(4)})"></i></i></div>
       <div class="ch-stats">
         ${row('Health', `${fmtInt(Math.ceil(st.hp))} / ${fmtInt(st.maxHp)}`)}
@@ -2292,6 +2298,7 @@ export class Panels {
   }
 
   private pauseHtml(): string {
+    if (!this.pausePage && this.layout() !== 'portrait') this.pausePage = 'settings';
     const page = this.pausePage;
     const btn = (act: string, arg: string, ic: string, label: string, cls = '') =>
       `<button type="button" class="pz-b ${cls} ${page === arg && arg ? 'on' : ''}" data-act="${act}" data-arg="${arg}">${icon(ic)}<span>${label}</span>${act === 'page' ? icon('back', 'chev') : ''}</button>`;
@@ -2307,7 +2314,7 @@ export class Panels {
   }
 
   private slider(id: string, label: string, v: number, out: string): string {
-    return `<div class="set"><label>${label}</label><output>${out}</output><div class="sl" data-sl="${id}" tabindex="0" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v * 100)}" style="--v:${v.toFixed(3)}"><i></i><b></b></div></div>`;
+    return `<div class="set"><label>${label}</label><output>${out}</output><div class="sl" data-sl="${id}" tabindex="0" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v * 100)}" aria-valuetext="${out}" style="--v:${v.toFixed(3)}"><i></i><b></b></div></div>`;
   }
 
   private toggle(id: 'invertY' | 'gyro', label: string, note = ''): string {
@@ -2319,10 +2326,12 @@ export class Panels {
     const p = this.prefs;
     const look = (m: number) => (m - 0.3) / 2.2;
     const touch = this.layout() !== 'desktop' || input.device === 'touch';
+    const mouse = !new URLSearchParams(location.search).has('touch') &&
+      matchMedia('(any-pointer: fine) and (any-hover: hover)').matches;
     return `<h4 class="pz-h">Settings</h4>
       <h5 class="pn-h">Aiming</h5>
       ${touch ? this.slider('look', 'Touch look speed', look(p.look), `${p.look.toFixed(1)}×`) : ''}
-      ${this.slider('mouse', 'Mouse sensitivity', look(p.mouse), `${p.mouse.toFixed(1)}×`)}
+      ${mouse ? this.slider('mouse', 'Mouse sensitivity', look(p.mouse), `${p.mouse.toFixed(1)}×`) : ''}
       ${this.toggle('invertY', 'Invert look up / down')}
       ${touch ? this.toggle('gyro', 'Gyro aim', 'Tilt the phone to fine-tune your aim') : ''}
       <h5 class="pn-h">Sound</h5>
@@ -2361,7 +2370,7 @@ export class Panels {
         ['mount', 'Whistle for your horse'],
         ['interact', 'Talk, open, pick up'],
       ];
-      return `<h4 class="pz-h">Controls</h4>${seg}<div class="ctl-g"><p><b>Left thumb</b> anywhere on the left: move. Push to the rim to run.</p><p><b>Right thumb</b> drag anywhere else: look around.</p></div><ul class="ctl">${T.map(
+      return `<h4 class="pz-h">Controls</h4>${seg}<div class="ctl-g"><p><b>Left thumb</b> moves on the left. Push to the rim to run.</p><p><b>Right thumb</b> drags to look around.</p></div><ul class="ctl">${T.map(
         ([ic, l]) => `<li><span class="kc rd">${icon(ic)}</span>${l}</li>`,
       ).join('')}</ul>`;
     }
@@ -2387,6 +2396,7 @@ export class Panels {
         ['J', 'Journal'],
         ['B · I', 'Saddlebags'],
         ['K', 'Rider'],
+        ['L', 'Talk and ledger'],
         ['Esc', 'Pause / close'],
       ];
     } else {
@@ -2400,10 +2410,10 @@ export class Panels {
         ['X', 'Talk, open, pick up'],
         ['Y', 'Draw / holster'],
         ['LB · RB', 'Weapon skills'],
-        ['D-pad ↑', 'Tonic'],
-        ['D-pad ↓', 'Lariat'],
-        ['D-pad ←', 'Reload'],
-        ['D-pad →', 'Dynamite'],
+        ['D-pad up', 'Tonic'],
+        ['D-pad down', 'Lariat'],
+        ['D-pad left', 'Reload'],
+        ['D-pad right', 'Dynamite'],
         ['R3', 'Horse'],
         ['View', 'Map'],
         ['Menu', 'Pause'],
@@ -2418,9 +2428,10 @@ export class Panels {
     e.preventDefault();
     sl.setPointerCapture(e.pointerId);
     sl.focus({ preventScroll: true });
+    const r = sl.getBoundingClientRect();
+    const inset = 14 * r.width / sl.offsetWidth;
     const set = (ev: PointerEvent) => {
-      const r = sl.getBoundingClientRect();
-      const v = (ev.clientX - r.left - 14) / Math.max(1, r.width - 28);
+      const v = (ev.clientX - r.left - inset) / Math.max(1, r.width - 2 * inset);
       this.setSlider(sl, Math.max(0, Math.min(1, v)));
     };
     set(e);
@@ -2453,6 +2464,7 @@ export class Panels {
       p[k] = Math.round(v * 100) / 100;
       if (out) out.textContent = `${Math.round(v * 100)}%`;
     }
+    if (out) sl.setAttribute('aria-valuetext', out.textContent ?? '');
     this.applyPrefs(id === 'master' || id === 'music' || id === 'sfx' || id === 'voice');
   }
 
@@ -2494,7 +2506,7 @@ export class Panels {
     if (board && s.k === 'line') {
       const daily = t.conv.lines.slice(1).map(l => dailyNotice(l.text) ?? `<p class="poster">${esc(l.text)}</p>`).join('');
       const jobs = t.conv.offers.map(q =>
-        `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}"><small>WANTED</small>${icon('hat')}<strong>${esc(q.name)}</strong><b>${q.rewards.money}</b></button>`).join('');
+        `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}"><small>WANTED</small>${icon('hat')}<strong>${esc(q.name)}</strong><b>$${q.rewards.money}</b></button>`).join('');
       body = `<div class="dl-card notices">${daily}${jobs || (!daily ? `<p>${esc(s.text)}</p>` : '')}</div>`;
       acts = `<button type="button" class="pb pri grow" data-act="dlgnext">${jobs ? 'Read poster' : 'Done'}</button>`;
     } else if (s.k === 'line') {

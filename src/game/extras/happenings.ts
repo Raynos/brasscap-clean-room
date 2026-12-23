@@ -89,7 +89,7 @@ export class Happenings {
   private readonly forceAt = new Map<string, number>();
   private nextAuto = FIRST_AUTO;
   private checkT = 2;
-  private wantT = 0;
+  private readonly manual = new Set<string>();
   private storm = 0;
   private quake: LoopHandle | null = null;
   private hoofT = 0;
@@ -127,7 +127,7 @@ export class Happenings {
       bus.on('script', ({ key }) => {
         if (!key.startsWith('happening:')) return;
         const id = key.slice('happening:'.length);
-        if (getHappening(id)) this.ask(id);
+        if (getHappening(id)) this.wanted.add(id);
       }),
       onPlayerShot(g, (r) => this.shot(r)),
       bus.on('sfx', (e) => {
@@ -138,6 +138,7 @@ export class Happenings {
 
   /** Queue a happening (quests, scripts, the console): starts when the player is somewhere it can. */
   ask(id: string): void {
+    this.manual.add(id);
     this.wanted.add(id);
   }
 
@@ -157,7 +158,13 @@ export class Happenings {
 
   private refreshWanted(): void {
     const g = this.g;
-    for (const [qid, i, hid] of WANTED) if (g.rpg.quests.objectiveIndex(qid) === i) this.wanted.add(hid);
+    for (const [qid, i, hid] of WANTED) {
+      if (g.rpg.quests.objectiveIndex(qid) === i) this.wanted.add(hid);
+      else if (!this.manual.has(hid)) {
+        this.wanted.delete(hid);
+        this.forceAt.delete(hid);
+      }
+    }
     const sign = 'hap_wyrm_sign';
     if (g.state.getFlag(`script:happening:${sign}`) && !g.state.getFlag(happeningDoneFlag(sign))) this.wanted.add(sign);
   }
@@ -276,6 +283,7 @@ export class Happenings {
     this.nextAuto = this.time + GAP_MIN + mathRandom.next() * (GAP_MAX - GAP_MIN);
     if (success) {
       this.wanted.delete(def.id);
+      this.manual.delete(def.id);
       g.state.setFlag(happeningDoneFlag(def.id), 1);
       const paid = payReward(g, def.reward, g.player.pos, { region: g.rpg.region });
       bus.emit('banner', { title: def.name, sub: paid ? `Done. ${paid}` : 'Done' });
@@ -603,12 +611,11 @@ export class Happenings {
     for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.update(dt, p.x, p.y, p.z);
     if (this.run) this.beamMat.uniforms.uT!.value = this.time;
 
-    if ((this.wantT -= dt) <= 0) {
-      this.wantT = 2;
-      this.refreshWanted();
-    }
     if ((this.checkT -= dt) <= 0) {
       this.checkT = 3;
+      // Reconcile immediately before scheduling, including the first
+      // check after an abandon or a failed run's retry timer.
+      this.refreshWanted();
       this.schedule();
     }
   }

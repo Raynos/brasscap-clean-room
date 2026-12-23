@@ -189,6 +189,7 @@ export class QuestLog implements IQuestLog {
       this.unsubs.push(bus.on(ev as keyof GameEvents, (p: unknown) => this.onEvent(ev, p as Record<string, unknown>)));
     }
 
+    for (const id of Object.keys(this.save)) this.checkDelivery(id);
     // Catch up anything the save already satisfies (items in the bags, new auto quests).
     for (const id of Object.keys(this.save)) if (this.save[id]!.state === 'active') this.settle(id);
     for (const d of defs) if (d.turnIn === 'auto' && this.save[d.id]?.state === 'ready') this.complete(d);
@@ -419,7 +420,22 @@ export class QuestLog implements IQuestLog {
     this.settle(def.id);
   }
 
+  // Wyrm teeth can be sold. Unlike a survey find the last objective is
+  // a delivery, so reopening it must not replay the storm or the kills.
+  private checkDelivery(id: string): void {
+    const entry = this.save[id];
+    if (entry?.state !== 'ready') return;
+    const def = this.byId.get(id);
+    const last = def?.objectives.at(-1);
+    if (!def || last?.type !== 'collect' || !def.onComplete?.includes(`take:${last.item}:${last.count}`)) return;
+    const count = this.state.inv.count(last.item);
+    if (count >= last.count) return;
+    this.save[id] = { state: 'active', objective: def.objectives.length - 1, count };
+    this.bump();
+  }
+
   turnIn(id: string, choice?: string): boolean {
+    this.checkDelivery(id);
     const def = this.byId.get(id);
     if (!def || this.stateOf(id) !== 'ready') return false;
     return this.complete(def, choice);
@@ -677,6 +693,7 @@ export class QuestLog implements IQuestLog {
   }
 
   private onItems(itemId: string): void {
+    for (const id of Object.keys(this.save)) this.checkDelivery(id);
     for (const id of this.activeIds()) {
       const c = this.current(id);
       if (c?.o.type !== 'collect' || c.o.item !== itemId) continue;
