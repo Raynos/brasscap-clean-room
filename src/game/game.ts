@@ -7,6 +7,7 @@ import { newGfx, type BaseGfx } from '../base/gfx';
 import { SUN_DIR } from '../render/atmosphere';
 import { lights } from '../render/lit';
 import { Hud } from '../ui/hud';
+import { LipMark } from '../ui/lip';
 import { bootState, LoadProgress } from './front-logic';
 import { openFrontDoor, rideAddress } from './front';
 import type { Entry } from './entry';
@@ -374,6 +375,7 @@ export class Game {
     g.fightCam = new FightCam(g);
     g.systems.push(g.fightCam);
     g.systems.push(new Eye(g));
+    g.systems.push(new LipMark(g));
     g.systems.push(new Vistas(g));
     g.systems.push(new Coach(g));
     g.systems.push(new Governor(g));
