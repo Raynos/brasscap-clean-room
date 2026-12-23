@@ -495,7 +495,9 @@
         }
         // look a few spots on, so corners are rounded rather than ticked off
         const d = flat(pl(), q);
-        if (d < 0.75 || (i + 1 < path.length && !path[i + 1].w && flat(pl(), path[i + 1]) < d)) {
+        // on a stair: every step of it, at a walk, and no jumping (there is nothing beside it)
+        const stair = Math.abs(q.y - (path[i - 1]?.y ?? q.y)) > 0.35 || Math.abs((path[i + 1]?.y ?? q.y) - q.y) > 0.35 || Math.abs((path[i + 2]?.y ?? q.y) - q.y) > 0.8;
+        if (d < (stair ? 0.4 : 0.75) || (!stair && i + 1 < path.length && !path[i + 1].w && flat(pl(), path[i + 1]) < d)) {
           i++;
           best = 1e9;
           since = secs();
@@ -503,13 +505,17 @@
           continue;
         }
         if (d < best - 0.1) (best = d), (since = secs());
-        const ahead = path[Math.min(path.length - 1, i + 4)];
+        const ahead = path[Math.min(path.length - 1, i + (stair ? 2 : 4))];
         turn(Math.atan2(ahead.x - pl().x, ahead.z - pl().z), -0.12, 0.16);
-        push(q.x - pl().x, q.z - pl().z);
-        const long = path.length - i > 14;
+        push(q.x - pl().x, q.z - pl().z, stair ? 0.55 : 1);
+        const long = path.length - i > 14 && !stair;
         hands.hold('sprint', long);
-        if (q.y - pl().y > 0.55 && d < 1.6 && g.player.grounded) hands.tap('jump');
-        if (secs() - since > 1.1 && g.player.grounded) {
+        if (q.y - pl().y > 0.55 && d < 1.6 && g.player.grounded) {
+          const half = g.physics.groundY((q.x + pl().x) / 2, Math.max(q.y, pl().y) + 0.6, (q.z + pl().z) / 2, 3);
+          const step = half - pl().y;
+          if (!(step > 0.15 && step < (q.y - pl().y) * 0.8)) hands.tap('jump');
+        }
+        if (secs() - since > (stair ? 2 : 1.1) && g.player.grounded) {
           hands.tap('jump');
           since = secs() - 0.3;
           if (++jumps > 4) {
