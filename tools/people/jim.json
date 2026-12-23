@@ -1,0 +1,38 @@
+{
+ "name": "jim",
+ "views": { "quarter": [1180, 60, 1660, 540] },
+ "erase": { "from": [1380, 310, 4], "wide": 9, "ovals": [[172, 190, 62, 64]], "lines": [[[172, 254], [240, 268]]] },
+ "root": [0.20, 0.115, 0.045],
+ "throat": 1.47,
+ "hairline": 44,
+ "flatten": 0.7,
+ "lines": 0.4,
+ "tint": [1, 1, 1],
+ "hat": "dandy",
+ "plume": "1f7476",
+ "outfit": "jim",
+ "moustache": { "grey": 0.5, "wide": 31, "drop": 7, "curls": 1.0 },
+ "hair": { "cut": "curling", "many": 190, "grey": 0.8, "curl": 1.8, "low": [-34, -62], "start": 63, "seed": 9, "full": 1.0 },
+ "bare": 1.0,
+ "shape": { "0": -1.6, "1": -1.2, "2": -0.6 },
+ "colours": {
+  "hat": "4e1a26", "band": "3a121c", "coat": "5a1a2a", "vest": "cfbf9c", "shirt": "e2dccf", "trousers": "4a2f40",
+  "boots": "4a2c20", "belt": "4a2c1c", "scarf": "c98f22", "brass": "c4923a", "braid": "c08a30"
+ },
+ "look": {
+  "iris": [0.16, 0.27, 0.33],
+  "ring": [0.03, 0.05, 0.07],
+  "hairRoot": [0.17, 0.095, 0.034],
+  "hairTip": [0.46, 0.29, 0.11],
+  "grey": [0.60, 0.42, 0.19],
+  "gloss": 0.6
+ },
+ "rest": { "smileL": 0.10, "smileR": 0.22, "lidsDown": 0.25, "browOutR": 0.3, "browDownL": 0.2 },
+ "parts": { "tails": true, "skirt": true, "guns": 1 },
+ "tidy": true,
+ "levels": [
+  { "hands": 2600, "wear": 7500 },
+  { "flesh": 3600, "hands": 700, "hair": 1900, "wear": 5000 },
+  { "flesh": 560, "hands": 100, "hair": 230, "wear": 800 }
+ ]
+}

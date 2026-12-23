@@ -900,6 +900,7 @@ export class Story implements System, Stage {
       if (!a) return;
       this.jimShown = true;
       this.cast.bring('jim', lookFor('dandy_jim'), 77, g.gfx.scene).at(a.x, a.y, a.z, a.yaw).anim.play('lean', { exclusive: false });
+      if (this.step('mq01') !== 5) g.duels.soon('act_duel_dandy_jim');
     }
     if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded) this.play('hat');
     if (!want && this.jimShown && !this.director.scene) {
