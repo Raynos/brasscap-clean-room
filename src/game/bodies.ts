@@ -260,7 +260,7 @@ export class BodyLens {
       });
     }
     // what is not the body's own (a gun from a shared rack) goes while the body is faint
-    const faint = a < 0.5;
+    const faint = a < 0.6;
     for (const o of f.others) {
       if (faint) o.layers.disable(0);
       else if (!hide) o.layers.enable(0);
