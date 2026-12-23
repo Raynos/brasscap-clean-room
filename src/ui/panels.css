@@ -1824,10 +1824,29 @@ button.row:active {
 }
 .mp-view {
   position: absolute;
-  inset: 0;
-  overflow: hidden;
+  inset: 48px 0 0;
   background: #160c09;
 }
+.mp-levels {
+  position: absolute;
+  inset: -48px 0 auto;
+  display: flex;
+  background: #39251a;
+}
+.mp-levels button {
+  flex: 1;
+  min-width: 48px;
+  height: 48px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  color: #fae3b9;
+  font: bold 15px Georgia, serif;
+  border-right: 1px solid #8c5e39;
+}
+.mp-levels button[aria-pressed=true] { background: #ecd2a4; color: #40200e; }
+.pg.visited { outline: 1.5px solid currentColor; outline-offset: 2px; }
+.pg.mp-door::after { content: ''; width: 10px; height: 16px; border: 2px solid #ffe7b0; background: radial-gradient(circle at 75% 55%, #ffe7b0 1px, transparent 2px) #502f18; }
 .mp-view canvas {
   display: block;
   width: 100%;
@@ -1855,8 +1874,8 @@ button.row:active {
 }
 .mp-ctl .mb,
 .mp-legbtn {
-  width: 46px;
-  height: 46px;
+  width: 48px;
+  height: 48px;
   padding: 0;
   border-radius: 50%;
   border: 1px solid var(--line-hi);
@@ -1878,7 +1897,7 @@ button.row:active {
 .mp-legbtn {
   position: absolute;
   left: 12px;
-  top: 12px;
+  bottom: 14px;
   width: auto;
   height: 42px;
   padding: 0 14px 0 10px;
@@ -1901,7 +1920,9 @@ button.row:active {
 .mp-leg {
   position: absolute;
   left: 12px;
-  top: 62px;
+  bottom: 70px;
+  max-height: calc(100% - 80px);
+  overflow-y: auto;
   width: min(270px, calc(100% - 84px));
   padding: 12px 14px;
   border-radius: 12px;
@@ -3236,3 +3257,5 @@ ul.leg li {
   line-height: 1.4;
   opacity: 0.62;
 }
+
+#ui.portrait .pn-split.map.sel .pn-dscrim { background: transparent; pointer-events: none; }

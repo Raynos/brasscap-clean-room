@@ -310,7 +310,8 @@ export class PrintPage {
   }
 
   build(): THREE.Mesh | null {
-    if (!this.of.length) return null;
+    // (no document, as in a test: nothing to paint the letters on, and things stand unlettered)
+    if (!this.of.length || typeof document === 'undefined') return null;
     const area = [...this.cells.values()].reduce((s, c) => s + (c.w + 3) * (c.h + 3), 0);
     const W = area > 2.4e6 ? 2048 : 1024;
     let H = this.lay(W);
@@ -364,11 +365,14 @@ export class PrintPage {
     g.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     g.setAttribute('color', new THREE.BufferAttribute(col, 4));
     this.idx = new THREE.BufferAttribute(new Uint32Array(n * 6), 1);
-    this.idx.setUsage(THREE.DynamicDrawUsage);
+    this.idx.setUsage(THREE.StreamDrawUsage);
     g.setIndex(this.idx);
-    const mat = makeLit({ map: tex, side: THREE.DoubleSide });
+    // (a board goes from in front of the lens: what is painted on it goes with it)
+    const mat = makeLit({ map: tex, side: THREE.DoubleSide, lens: true });
     // paper torn at its edge, a stencil's ink: what is not printed is not there
-    (mat as unknown as { maskNode: unknown }).maskNode = texture(tex, uv()).a.greaterThan(0.5);
+    const cut = mat as unknown as { maskNode: { and(o: unknown): unknown } | null };
+    const ink = texture(tex, uv()).a.greaterThan(0.5);
+    (cut as { maskNode: unknown }).maskNode = cut.maskNode ? cut.maskNode.and(ink) : ink;
     const mesh = new THREE.Mesh(g, mat);
     mesh.name = 'prints';
     mesh.userData.cost = 'prints';

@@ -12,11 +12,10 @@ const stands = readFileSync(`${root}tools/scenes/stands.js`, 'utf8');
 const STANDS = new Function(stands + '\n;return STANDS;')();
 for (const id of process.argv.slice(2)) {
   const s = STANDS[id];
-  const p = await open({ screen: process.env.REC_SCREEN ?? 'desktop', query: s.query, session: 'bc-sound', init: `if (location.pathname === '/') ${tap}` });
+  const p = await open({ sound: true, screen: process.env.REC_SCREEN ?? 'desktop', query: s.query, session: 'bc-sound', init: `if (location.pathname === '/') ${tap}` });
   const log = [];
   const take = async () => log.push(...JSON.parse(await p.eval('__rec.take()')));
   try {
-    await p.eval('window.dispatchEvent(new PointerEvent("pointerdown")); 1');
     await p.eval(`window.STANDS = (() => {${stands}\nreturn STANDS; })(); 1`);
     await p.eval(`(async () => { await STANDS['${id}'].setup(__bc.game); return 1; })()`);
     for (let i = 0; i < 80; i++) {

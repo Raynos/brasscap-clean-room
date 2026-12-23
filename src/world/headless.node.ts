@@ -13,7 +13,7 @@ import type { World } from './world';
 export { hasBake };
 
 /** A canvas that draws nothing: buildWorld paints the road mask and signs on one. */
-function stubDocument(): void {
+export function stubDocument(): void {
   const g = globalThis as { document?: unknown };
   if (g.document) return;
   const ctx: unknown = new Proxy(

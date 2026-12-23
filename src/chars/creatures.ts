@@ -16,6 +16,7 @@ import { Cougar } from './creaturesCougar';
 import { Coyote } from './creaturesCoyote';
 import { DeepCrawler } from './creaturesCrawler';
 import { canyonBones, canyonMesh, CanyonPose } from './creaturesWyrm';
+import { thunderMesh } from './creaturesThunder';
 import { distances } from './creaturesLod';
 import type { BoneDef } from './rig';
 import { STEEDS, Steed } from './steed';
@@ -472,11 +473,13 @@ export class Wyrm extends Base {
     const m = new MeshBuilder();
     const seg = s.length / (WYRM_N - 1);
     this.seg = seg;
-    if (s === WYRMS.canyon_wyrm || s === WYRMS.river_wyrm) {
-      this.canyon = new CanyonPose();
+    const thunder = s === WYRMS.boss_old_thunder;
+    if (thunder || s === WYRMS.canyon_wyrm || s === WYRMS.river_wyrm) {
+      this.canyon = new CanyonPose(thunder);
       const river = s === WYRMS.river_wyrm;
-      this.finish(canyonMesh(river, 0), canyonBones(), 0.74);
-      distances(this, (l) => canyonMesh(river, l), 1.7);
+      const mesh = thunder ? thunderMesh : (l: 0 | 1 | 2) => canyonMesh(river, l);
+      this.finish(mesh(0), canyonBones(thunder), 0.74);
+      distances(this, mesh, thunder ? 4.5 : 1.7);
       this.height = s.length * 0.82;
       this.radius = s.radius * 1.25;
       this.headBone = 11;

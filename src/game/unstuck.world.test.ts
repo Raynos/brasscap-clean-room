@@ -12,8 +12,9 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { input } from '../input';
-import { buried, checkSpot, placeLoaded, type GroundProbe } from '../physics/open-ground';
+import { buried, checkSpot, nearestOpen, placeLoaded, type GroundProbe } from '../physics/open-ground';
 import { QUERY_WORLD_ONLY, RAPIER, type Physics } from '../physics/physics';
+import { ON_FOOT, ON_HORSE, WAY_ON, wayOn } from '../physics/way-on';
 import { hasBake, headlessWorld, type HeadlessWorld } from '../world/headless.node';
 import type { Game } from './game';
 import { Player } from './player';
@@ -306,6 +307,60 @@ describe.skipIf(!hasBake())('never stuck in the world as built', () => {
         if (u.last) bad.push(`${p.id}: rescued (${JSON.stringify(u.last)})`);
       }
       expect(bad).toEqual([]);
+    });
+  });
+
+  // Story's bot: a ledge under the Needles one press left him on, and a pocket the mare rode down into and stood in for
+  // minutes.
+  describe('ground that goes nowhere', () => {
+    const LEDGE = { x: 382, y: 217, z: 87 };
+    const POCKET = { x: 391, y: 240, z: 301 };
+    const open = (at: { x: number; y: number; z: number }) => {
+      ph.ensureTerrain(at, WAY_ON.away + 6);
+      ph.step();
+      return nearestOpen(probe, at.x, at.y, at.z, 4)!;
+    };
+
+    it('one press ends where there is a way on: from the long ledge at (382, 217, 87) the ground over it, from the pocket the post; on Main Street it stays by him', () => {
+      for (const [x, y, z, goes] of [[382, LEDGE.y, 87, 'nearby'], [376, LEDGE.y, 86, 'nearby'], [388, LEDGE.y, 86, 'nearby'], [POCKET.x, POCKET.y, POCKET.z, 'post']] as const) {
+        const from = open({ x, y, z });
+        fresh();
+        pl.teleport(from.x, from.y + 0.02, from.z, 0, false);
+        // (the ground it used to take: more of the same ledge)
+        const near = u.nearest(from, 1)!;
+        expect(wayOn(probe, near, ON_FOOT), `beside ${x}, ${z}`).toBe(false);
+        expect(u.press(5000 + x * 100), `${x}, ${z}`).toBe(goes);
+        const now = { x: pl.pos.x, y: pl.pos.y, z: pl.pos.z };
+        expect(wayOn(probe, now, ON_FOOT), `${x}, ${z} to ${pl.pos.toArray()}`).toBe(true);
+      }
+      const street = open({ x: 228, y: w.heightAt(228, 84), z: 84 });
+      fresh();
+      pl.teleport(street.x, street.y + 0.02, street.z, 0, false);
+      expect(u.press(90_000), 'the street').toBe('nearby');
+      expect(Math.hypot(pl.pos.x - street.x, pl.pos.z - street.z)).toBeLessThan(6);
+    });
+
+    it('a rider pushing about the pocket at (391, 240, 301) is let out by himself; one pushing on open range is not', () => {
+      const ride = (from: { x: number; y: number; z: number }) => {
+        fresh();
+        pl.teleport(from.x, from.y + 0.02, from.z, 0, false);
+        const pos = new THREE.Vector3(from.x, from.y, from.z);
+        const horse = { mounted: true, pos, setDown: (x: number, y: number, z: number) => pos.set(x, y, z) };
+        (u as unknown as { g: { horse: typeof horse } }).g.horse = horse;
+        pl.mode = 'ride';
+        input.inject.move(0, 1);
+        for (let t = 0; t < 4 && !u.last; t += DT) {
+          input.beginFrame(DT);
+          u.update(DT);
+          input.endFrame();
+        }
+        return { last: u.last, pos };
+      };
+      const p = ride(open(POCKET));
+      expect(p.last?.kind).toBe('trapped');
+      const at = p.last!.how === 'post' ? pl.pos : p.pos;
+      expect(wayOn(probe, { x: at.x, y: at.y, z: at.z }, ON_HORSE), `${p.last!.how} ${at.toArray()}`).toBe(true);
+      expect(ride(open({ x: 430, y: w.heightAt(430, 250), z: 250 })).last).toBeNull();
     });
   });
 });

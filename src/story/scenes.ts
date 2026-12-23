@@ -5,7 +5,7 @@
 // anything else is a mark story.ts sets (the hand on the cord, a hat, a car).
 import type { SceneDef } from './scene-def';
 import { COUNT } from './roll';
-import { CORD, HAND, LIFT } from './sets/marks';
+import { COACH, CORD, HAND, LIFT } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -24,12 +24,17 @@ const until = (lines: { t: number; id: string }[]) => {
 const river = talk(1.2, 0.3, '1.10', '1.11');
 /** Where "Chained." begins, in "There's people on it. Chained." */
 const CHAINED = river[1]!.t + 1.12;
+/** And then who: the nine. */
+const COUNTED = CHAINED + 1.75;
 const rim = talk(0.6, 0.5, '2.30');
 const rim2 = talk(until(rim) + 3.4, 0.8, '2.31', '2.32', '2.33', '2.34');
 const dollar = talk(1.0, 0.35, '4.10', '4.11', '4.12', '4.13');
-/** Amos has his back to the table and one arm in his coat when it comes. */
-const SHOT = until(dollar) + 0.5;
-const deal = talk(SHOT + 2.6, 0, '4.14');
+/** Amos is down the steps and halfway over the street, with a hat on and a pot to carry. */
+const SHOT = until(dollar) + 1.4;
+/** The hat in the street: a breath, the word, and two seconds of nothing. */
+const STREET = SHOT + 2.2;
+const named = talk(STREET + 2, 0, '4.19');
+const deal = talk(until(named) + 2.4, 0, '4.14');
 
 export const SCENES: readonly SceneDef[] = [
   // 1. The hand on the cord: ten seconds, the reason for everything after (sets/hand.ts)
@@ -56,13 +61,15 @@ export const SCENES: readonly SceneDef[] = [
   // the bank (sets/river.ts): Sato and the trestle; "Chained" is said over the hand on the cord
   {
     id: 'river',
-    length: CHAINED + 1.75,
+    length: COUNTED + COACH.secs,
     shots: [
       { t: 0, frame: ['sato+1.2', 'you+0.9'], laid: { in: 'bank', from: [-0.55, 0.98, 3.5], look: [0.34, 1.0, 0], to: [-0.4, 0.98, 3.2], sway: 0.006 }, fov: 36, focus: 'face', open: 0.5, tall: { fov: 50 } },
       { t: river[0]!.t + 2.75, frame: ['sato+1.5'], laid: { in: 'bank', from: [-0.15, 1.32, 1.3], look: [0.98, 1.56, -0.6], sway: 0.004 }, fov: 28, focus: 'sato+1.6', open: 0.8, tall: { fov: 36 } },
       // chest up, the whole hat; the lantern on one cheek and the storm on the other
       { t: river[1]!.t - 0.35, frame: ['you+1.5'], laid: { in: 'bank', from: [0.55, 0.84, 2.2], look: [0.07, 0.93, 0.06], to: [0.53, 0.84, 2.08], sway: 0.004 }, fov: 26, focus: 'face', open: 0.8, tall: { fov: 38 } },
       { t: CHAINED, frame: ['hand'], laid: { in: 'cab', from: [-0.21, 2.96, -2.34], look: [-0.215, 2.96, CORD.z], to: [-0.235, 2.98, -2.24], sway: 0.0015 }, fov: 34, focus: 'hand', open: 0.7, tall: { fov: 46 } },
+      // down the aisle of the coach: count them (the same picture again in quest 8, and at the Halt)
+      { t: COUNTED, frame: ['coach'], laid: COACH.laid, fov: COACH.fov, tall: { fov: COACH.tall } },
     ],
     lines: river,
     events: [{ t: CHAINED + 0.45, do: 'whistle' }],
@@ -99,16 +106,20 @@ export const SCENES: readonly SceneDef[] = [
   // 3. It is only a dollar
   {
     id: 'dollar',
-    length: until(deal) + 0.5,
+    length: until(deal) + 0.7,
     shots: [
-      { t: 0, frame: ['jim+1.2', 'amos+1.3', 'you+1.3'], room: 0.5, az: 20, el: 10, fov: 42 },
-      { t: dollar[1]!.t - 0.1, frame: ['you+1.5'], room: 0.35, az: 190, el: 0, fov: 32 },
-      { t: dollar[2]!.t - 0.1, frame: ['amos+1.5'], room: 0.38, az: 15, el: 1, fov: 32 },
-      // the shot is not seen: the street, and a hat
-      { t: SHOT, frame: ['hatmark+0.1'], room: 0.5, az: 30, el: 26, fov: 36 },
-      { t: deal[0]!.t - 0.1, frame: ['jim+1.4'], room: 0.35, az: 10, el: 0, fov: 30, push: 0.8 },
+      // over Jim's shoulder: his table, two who are losing, and somebody with a coffee pot
+      { t: 0, frame: ['jim+1.2', 'amos+1.3', 'you+1.3'], laid: { in: 'porch', from: [4.3, 1.72, 1.62], look: [2.0, 1.0, 1.16], to: [4.14, 1.68, 1.58], sway: 0.004 }, fov: 44, tall: { fov: 62 } },
+      { t: dollar[1]!.t - 0.1, frame: ['you+1.2'], laid: { in: 'porch', from: [2.75, 1.12, 0.62], look: [2.28, 1.12, 2.05], sway: 0.003 }, fov: 30, focus: 'face', open: 0.6, tall: { fov: 44 } },
+      { t: dollar[2]!.t - 0.1, frame: ['amos+1.5'], laid: { in: 'porch', from: [2.12, 1.38, 1.12], look: [0.8, 1.45, 1.27], sway: 0.004 }, fov: 30, focus: 'amos+1.6', open: 0.5, tall: { fov: 44 } },
+      // the hat off its nail, and away down the steps
+      { t: dollar[3]!.t - 0.1, frame: ['amos+1.4'], laid: { in: 'porch', from: [2.6, 1.45, 0.62], look: [1.2, 1.4, 2.3], sway: 0.004 }, fov: 40, tall: { fov: 54 } },
+      // from Jim's elbow, at the others. The shot is this side of the lens.
+      { t: SHOT - 0.95, frame: ['you+1.2'], laid: { in: 'porch', from: [2.92, 1.32, 0.14], look: [2.02, 1.12, 1.92], sway: 0.003 }, fov: 40, focus: 'face', open: 0.4, tall: { fov: 60 } },
+      { t: STREET, frame: ['hat'], laid: { in: 'street', from: [0.02, 0.33, -1.4], look: [-0.1, 0.11, 0.2] }, fov: 24, focus: 'hat', open: 0.35, tall: { laid: { from: [0.16, 0.36, -1.35], look: [0.13, 0.13, 0.2] }, fov: 50 } },
+      { t: deal[0]!.t - 0.12, frame: ['card'], laid: { in: 'porch', from: [1.86, 1.36, 1.5], look: [3.04, 1.2, 1.16], to: [1.96, 1.34, 1.46], sway: 0.003 }, fov: 44, focus: 'jim+1', open: 0.25, tall: { laid: { look: [3.04, 1.04, 1.16] }, fov: 50 } },
     ],
-    lines: [...dollar, ...deal],
+    lines: [...dollar, ...named, ...deal],
     events: [{ t: SHOT, do: 'amos_shot' }],
   },
   // 5. The page

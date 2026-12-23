@@ -115,6 +115,9 @@ export class Engine {
   private train_: TrainVoice;
   private trainNow: TrainSound | null = null;
   private speech: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+  /** Recorded lines sounding just now: never more than one, but for the moment one cuts off another. */
+  private speaking = 0;
+  private aloud = true;
 
   private lis = { x: 0, y: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0 };
   private voices: Voice[] = [];
@@ -430,6 +433,8 @@ export class Engine {
 
   setVolumes(v: Volumes): void {
     this.mix.volumes(v);
+    this.aloud = (v.voice ?? 1) > 0;
+    if (!this.aloud && this.speech) this.speak(null);
   }
 
   /** Say a recorded line, over the last one; everything steps back for it. Null: hush. */
@@ -441,7 +446,8 @@ export class Engine {
       was.g.gain.setTargetAtTime(0, now, 0.03);
       was.src.stop(now + 0.15);
     }
-    if (!buf) {
+    // (voices turned off: nothing steps back for nobody)
+    if (!buf || !this.aloud) {
       this.mix.hush();
       return;
     }
@@ -451,7 +457,9 @@ export class Engine {
     g.gain.value = vol;
     src.connect(g);
     g.connect(this.mix.voice);
+    this.speaking++;
     src.onended = () => {
+      this.speaking--;
       src.disconnect();
       g.disconnect();
       if (this.speech?.src === src) this.speech = null;
@@ -522,7 +530,7 @@ export class Engine {
   }
 
   /** Debug counters for the audition page. */
-  stats(): { voices: number; loops: number; music: number; bytes: number; packs: string[] } {
-    return { voices: this.voices.length, loops: this.loops.length + (this.train_.live ? 1 : 0), music: this.music.voiceCount, bytes: this.core.bytes + this.bank.bytes + this.score.bytes, packs: this.bank.packs };
+  stats(): { voices: number; loops: number; music: number; bytes: number; packs: string[]; speaking: number; under: number } {
+    return { speaking: this.speaking, under: this.mix.under, voices: this.voices.length, loops: this.loops.length + (this.train_.live ? 1 : 0), music: this.music.voiceCount, bytes: this.core.bytes + this.bank.bytes + this.score.bytes, packs: this.bank.packs };
   }
 }

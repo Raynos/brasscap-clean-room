@@ -9,6 +9,7 @@ import { GROUP, Physics, RAPIER } from './physics';
 const DT = 1 / 60;
 let ph: Physics;
 let me: ReturnType<typeof footRunner>;
+const gone: RAPIER.Collider[] = [];
 
 const box = (x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw = 0, rail = false) => {
   const d = RAPIER.ColliderDesc.cuboid(hx, hy, hz).setTranslation(x, y, z).setRotation({ x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) });
@@ -88,6 +89,38 @@ describe('getting along', () => {
     start();
     run(3);
     expect(me.pos.z).toBeLessThan(5);
+  });
+
+  // Perdition's terrace: the ground climbs just inside the guard, whose top was 0.41 m over his boots there. He
+  // stepped up onto it as onto a kerb, walked off the far side, and fell 88 m.
+  it.each([0.44, 0.41, 0.36, 0.3])('nor up onto one whose top is only %s m over his boots: square on, askew, or where two meet', (top) => {
+    for (const yaw of [0, 0.35, -0.7]) {
+      box(0, top - 0.5, 5, 30, 0.5, 0.05, yaw, true);
+      start();
+      let high = 0;
+      for (let i = 0; i < 6; i++) {
+        run(0.5);
+        high = Math.max(high, me.pos.y);
+      }
+      expect(high, `yaw ${yaw}`).toBeLessThan(0.1);
+      // (on his side of its line)
+      expect((me.pos.z - 5) * Math.cos(yaw) + me.pos.x * Math.sin(yaw), `yaw ${yaw}`).toBeLessThan(0);
+      ph.world.forEachCollider((c) => c.collisionGroups() >>> 16 === GROUP.RAIL && gone.push(c));
+      for (const c of gone.splice(0)) ph.world.removeCollider(c, false);
+    }
+    box(-3, top - 0.5, 5, 3, 0.5, 0.05, 0.5, true);
+    box(3, top - 0.2, 5, 3, 0.5, 0.05, -0.5, true);
+    start();
+    run(4);
+    expect(me.pos.y).toBeLessThan(0.1);
+  });
+
+  it('up a stair with its rail against his shoulder he goes as before', () => {
+    for (let i = 0; i < 12; i++) box(0, 0.1 + i * 0.2 - 1, 3 + i * 0.35 + 5, 1, 1, 5);
+    for (const x of [-0.45, 0.45]) box(x, 1.5, 6, 0.03, 1.5, 3, 0, true);
+    start();
+    run(3);
+    expect(me.pos.y).toBeGreaterThan(1.8);
   });
 
   it('with a prompt up he leans on the counter most of a second before he goes over it', () => {

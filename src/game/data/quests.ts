@@ -137,7 +137,8 @@ const MAIN_QUESTS: QuestDef[] = [
       reach('saloon', 'Go up Main Street to the sheriff', 16),
       talk('larkin', 'Tell the sheriff what Sato counted'),
     ],
-    rewards: { xp: story('mq01', 1), money: 10, items: items(['tonic_small', 3]) },
+    // (a dollar a day: the first three jobs pay in dollars you can count, and the rest in goods)
+    rewards: { xp: story('mq01', 1), money: 1, items: items(['tonic_small', 3], ['coffee', 2]) },
     onComplete: ['flag:deputized'],
   },
   {
@@ -161,9 +162,10 @@ const MAIN_QUESTS: QuestDef[] = [
       kill(RUSTLERS, 6, 'Rustlers! Keep them off the Pruitt place', { region: 'telegraph_hill', where: 'pruitt_homestead' }),
       scene('rim', 'Walk home by the rim with Amos', 'cliff_lift_top'),
     ],
-    rewards: { xp: story('mq02', 2), money: 15, items: items(['tonic_small', 2]) },
+    // (the week in advance: 2.41)
+    rewards: { xp: story('mq02', 2), money: 7, items: items(['tonic_small', 3], ['jerky', 3]) },
     onAccept: [`give:${FIRST_REVOLVER}`, 'npc:amos:amos_fence'],
-    onStep: { 5: ['npc:amos:amos_rim'] },
+    onStep: { 5: ['npc:amos:amos_home'] },
     onComplete: ['npc:amos:amos_office'],
   },
   {
@@ -186,7 +188,7 @@ const MAIN_QUESTS: QuestDef[] = [
       event('script', 'foreman:caught', 'Take the bay and run the foreman down', { where: 'lazy_k' }),
       collect('lazy_k_deed', 1, "Take Kessler's deed out of the foreman's saddlebag", 'lazy_k'),
     ],
-    rewards: { xp: story('mq03', 4), money: 30, choice: ['sabre_cavalry', 'lever_brass'] },
+    rewards: { xp: story('mq03', 4), money: 9, items: items(['tonic_small', 2]), choice: ['sabre_cavalry', 'lever_brass'] },
     // the bay is thrown to you for the chase; the hand-in only makes her yours
     onStep: { 3: ['flag:has_horse', 'horse:granted'] },
     onComplete: ['flag:has_horse', 'horse:granted'],
@@ -200,6 +202,7 @@ const MAIN_QUESTS: QuestDef[] = [
     giver: 'larkin',
     turnIn: 'larkin',
     summary: "Dandy Jim Pettibone deals faro on Mags's porch and never loses. Amos wants to watch his hands. Sit in, and lose politely.",
+    turned: { step: 2, summary: 'Amos Clay is dead. Dandy Jim shot him over a dollar, and went on dealing.' },
     offer: say('4.01', '4.02', '4.03'),
     // (4.05 is Amos's, as you come up to the porch: story.ts)
     progress: say('4.04'),
@@ -207,9 +210,9 @@ const MAIN_QUESTS: QuestDef[] = [
     objectives: [
       talk('mags', 'Ask Big Mags where Dandy Jim is dealing'),
       scene('dollar', 'Sit in at the porch table', 'saloon'),
-      event('duel:finished', 'act_duel_dandy_jim', 'Dandy Jim', { where: 'saloon' }),
+      event('duel:finished', 'act_duel_dandy_jim', 'Dandy Jim shot Amos dead. Face him', { where: 'saloon' }),
     ],
-    rewards: { xp: story('mq04', 5), money: 40, choice: ['rev_peacemaker', 'coach_sawn_off'] },
+    rewards: { xp: story('mq04', 5), money: 78, choice: ['rev_peacemaker', 'coach_sawn_off'] },
     onAccept: ['npc:amos:amos_porch'],
     // the poster goes up after the shot, not when the job is taken
     onStep: { 2: ['npc:amos:gone', 'accept:bounty_dandy_jim', 'duel:open:act_duel_dandy_jim'] },
@@ -650,7 +653,7 @@ const SIDE_QUESTS: QuestDef[] = [
       ['jubal', "That's his. Big as my arm. Forty years."],
       ['jubal', "I thought I'd feel better. I feel old. Here, take the money. I was saving it for his funeral, and he don't need one now."],
     ),
-    objectives: [kill('boss_old_thunder', 1, 'Kill Old Thunder on the High Rim', { where: 'high_rim' })],
+    objectives: [kill('boss_old_thunder', 1, 'Kill Old Thunder on the High Rim', { where: 'hollis_homestead' })],
     rewards: { xp: xp(19, HUNT), money: 300, items: items(['tonic_great', 3]) },
     // he lies on the rim from the Queen's waking (mq12) until this is handed in (dungeon-spawns.ts RIM_SPAWNS)
     onComplete: ['thunder:slain'],

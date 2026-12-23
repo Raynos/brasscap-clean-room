@@ -3,6 +3,7 @@
 // (or out of his saddle). A snag at the lip of a face is a way up it, and
 // from the top the same rope is a way down.
 import * as THREE from 'three';
+import { changedPrefix } from '../render/stream';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
 import { input } from '../input';
@@ -176,7 +177,7 @@ export class Lariat implements System {
     this.rope.indices(idx);
     this.loop.indices(idx);
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.StreamDrawUsage));
     geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
     geo.setIndex(idx);
     this.mesh = new THREE.Mesh(geo, makeLit({ rim: 0.5, side: THREE.DoubleSide }));
@@ -280,7 +281,7 @@ export class Lariat implements System {
       const c = choose(list, facing, reach, 0.75);
       if (!c) break;
       // nothing through a wall
-      if (c.what.kind === 'mob' && !g.physics.lineOfSight(_b, c.what.mob.center(_c))) {
+      if (c.what.kind === 'mob' && !g.physics.clearShot(_b, c.what.mob.center(_c))) {
         list.splice(list.indexOf(c), 1);
         continue;
       }
@@ -768,6 +769,7 @@ export class Lariat implements System {
     this.rope.write(this.pos);
     this.loop.write(this.pos);
     const g = this.mesh.geometry;
-    (g.getAttribute('position') as THREE.BufferAttribute).needsUpdate = true;
+    const positions = g.getAttribute('position') as THREE.BufferAttribute;
+    changedPrefix(positions, positions.count);
   }
 }

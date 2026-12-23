@@ -86,7 +86,16 @@ export class ExtrasHud {
     this.card.classList.toggle('urgent', on);
   }
 
+  /** One line at the side: it is going on, and the drifter is not. */
+  fold(on: boolean): void {
+    if (on === this.folded) return;
+    this.folded = on;
+    this.card.classList.toggle('fold', on);
+  }
+  private folded = false;
+
   hideCard(): void {
+    this.fold(false);
     if (!this.cardOn) return;
     this.cardOn = false;
     this.card.classList.remove('on');

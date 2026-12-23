@@ -11,7 +11,7 @@ import type { Game } from '../game';
 import { grantLoot } from '../payout';
 import { questXp } from '../rules/leveling';
 import { rollLoot } from '../rules/loot-roll';
-import { mathRandom, scaledMoney, type P3 } from './logic';
+import { earlyMoney, mathRandom, scaledMoney, type P3 } from './logic';
 
 /** One lit material for every extras model (vertex colours, glow over 1). */
 let litMat: THREE.ShaderMaterial | null = null;
@@ -52,7 +52,9 @@ export function payReward(g: Game, r: Reward, at: THREE.Vector3, repeatable?: { 
   const parts: string[] = [];
   const drops: { id: string; count: number }[] = [];
   if (r.money) {
-    const m = scaledMoney(r.money, st.level);
+    const early = st.save.quests.mq03?.state !== 'done';
+    const m = early ? earlyMoney(r.money) : scaledMoney(r.money, st.level);
+    if (early) for (const id of ['tonic_small', 'coffee']) drops.push({ id, count: r.money >= 20 ? 2 : 1 });
     drops.push({ id: '$', count: m });
     parts.push(`$${m}`);
   }
@@ -94,7 +96,7 @@ export function onPlayerShot(g: Game, fn: (ray: ShotRay) => void): () => void {
     ray.o.x = cam.position.x;
     ray.o.y = cam.position.y;
     ray.o.z = cam.position.z;
-    const wall = g.physics.raycast(cam.position, dir, 120);
+    const wall = g.physics.shot(cam.position, dir, 120);
     ray.far = wall ? wall.dist + 0.3 : 120;
     fn(ray);
   });
