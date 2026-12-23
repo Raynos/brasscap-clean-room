@@ -314,10 +314,16 @@ export function terrainNode(): THREE.Material {
   const groundOf = (wp: any, n: any) => {
     // (all of it laid on the map. Two of these were laid by slanted projections, and a bank that
     // leaned along one's blind direction had its edge of sand and rock drawn out in long streaks:
-    // rain down the pump house's cave wall, and smears on the canyon's near rock.)
+    // rain down the pump house's cave wall, and smears on the canyon's near rock. But a map says nothing
+    // of up and down: where the ground turns over a rim the edge hung in square teeth down the wall, so
+    // there it is laid along the wall and up it. By the facet: the rounded normal still says ground on
+    // the upper half of an upright one.)
+    const sn = normalize(vSn);
+    const wall = N(vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y).div(3.3).add(0.17));
+    const lie = smoothstep(0.4, 0.75, n.y);
     const nMid = N(wp.xz.div(46)).g;
-    const nFine = N(wp.xz.div(5).add(0.31)).b;
-    const nGrain = N(wp.xz.div(3.3).add(0.17)).b;
+    const nFine = mix(wall.g, N(wp.xz.div(5).add(0.31)).b, lie);
+    const nGrain = mix(wall.b, N(wp.xz.div(3.3).add(0.17)).b, lie);
     return smoothstep(0.5, 0.9, upOf(n).add(nFine.sub(0.5).mul(0.16)).add(nGrain.sub(0.5).mul(0.3)).add(nMid.sub(0.5).mul(0.24)));
   };
   const strata = strataTexture();
@@ -337,7 +343,7 @@ export function terrainNode(): THREE.Material {
     // projection's blind direction had its grain drawn out in long streaks, like rain down the
     // pump house's cave wall and the canyon's near rock.
     const sn = normalize(vSn);
-    const grainUv = select(sn.y.greaterThan(0.65), wp.xz, vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y));
+    const grainUv = select(n.y.greaterThan(0.6), wp.xz, vec2(select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x), wp.y));
     const nFine = N(grainUv.div(5).add(0.31)).b;
     const nGrain = N(grainUv.div(3.3).add(0.17)).b;
     // Rock faces: the beds by their height in the rock, the same table and the same roll the ledges
