@@ -657,6 +657,62 @@ const throwerFight: Fight = (m) => {
   holdRange(m, 12, 20, sp, sp * 0.4);
 };
 
+/** What he is called for: whoever comes to him goes back where they came from. */
+const MULE_KICK = swing('heavy', 0.7, 1.1, 2.6, 80, 1.1, { knockback: 10 });
+
+/**
+ * Mule-Kick Malone: powder in a round of three, and then his hands are empty.
+ * Sticks thrown wide of the drifter; a train of powder that goes off a pace at
+ * a time from his boots to theirs and past them (get off the line); one stick
+ * cut short. After the short one he has to roll new ones, which is the time to
+ * go to him. Under half his health the train runs twice, the second at where
+ * they went.
+ */
+const maloneFight: Fight = (m) => {
+  const mem = m.mem;
+  const sp = m.def.speed;
+  if (m.busy || m.staggered) return;
+  // the second train of a pair
+  if (mem.again && m.time >= mem.again) {
+    mem.again = 0;
+    if (m.los) powderTrain(m);
+    return;
+  }
+  if (m.dist < 2.6 && m.los && m.time >= (mem.wcd ?? 0) && follow(m, MULE_KICK)) {
+    mem.wcd = m.time + 3;
+    return;
+  }
+  // rolling new sticks: he backs off no faster than a walk
+  if (m.time < (mem.empty ?? 0)) return retreat(m, sp * 0.3);
+  if (ready(m) && m.los && m.dist >= 3 && m.dist <= 26) {
+    const turn = (mem.turn ?? 0) % 3;
+    if (turn === 1) {
+      powderTrain(m);
+      if (m.hpFrac < 0.5) mem.again = m.time + 1.5;
+      mem.turn = 2;
+      mem.cd = m.time + m.def.attackEvery;
+      return;
+    }
+    const a: Attack = turn === 0
+      ? { kind: 'throw', windup: 0.8, recover: 0.6, fuse: 1.6, radius: 4, mult: 0.9, count: 3, scatter: 4 }
+      : { kind: 'throw', windup: 1.0, recover: 0.8, fuse: 1.0, radius: 4, mult: 1.2 };
+    if (fire(m, a)) {
+      mem.turn = turn + 1;
+      if (turn === 2) mem.empty = m.time + 5;
+    }
+    return;
+  }
+  holdRange(m, 8, 16, sp, sp * 0.45);
+};
+
+/** From his boots to where they stand and two steps past it, each a sixth of a second after the last. */
+function powderTrain(m: MobView): void {
+  const [x, z] = [m.player.x - m.x, m.player.z - m.z];
+  const d = Math.hypot(x, z) || 1;
+  const n = clamp(Math.ceil((d + 3) / 2.4), 3, 11);
+  for (let i = 1; i <= n; i++) m.hazard({ kind: 'blast', x: m.x + (x / d) * 2.4 * i, z: m.z + (z / d) * 2.4 * i, radius: 1.7, delay: 1.1 + i * 0.16, mult: 1.2, knockback: 6 });
+}
+
 // ------------------------------------------------------------------ rider
 
 const riderFight: Fight = (m) => {
@@ -1134,7 +1190,7 @@ function specFor(d: EnemyDef): Spec {
     case 'gunner':
       return { fight: gunnerFight, start: 'hold', idle: d.weapon === 'buffalo' ? 'sentry' : 'wander', barks: spotLines(d) };
     case 'thrower':
-      return { fight: throwerFight, start: 'hold', idle: 'wander', barks: spotLines(d) };
+      return { fight: d.id === 'elite_mule_kick_malone' ? maloneFight : throwerFight, start: 'hold', idle: 'wander', barks: spotLines(d) };
     case 'rider':
       return { fight: d.id === 'elite_lariat_lou' ? louFight : handFight, start: 'gallop', idle: 'wander', barks: spotLines(d) };
     case 'beast':
