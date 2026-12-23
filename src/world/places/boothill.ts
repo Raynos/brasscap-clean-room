@@ -13,7 +13,9 @@
 // fence, the undertaker's with its coffin shop and hearse, the little chapel
 // ruin and its ossuary wall, and the Mission Gate at the head of a stone
 // stair up the butte's foot. Out among the rows are the graves with a story.
-import { mbox, tbox } from '../props/joinery';
+import { dressGuards } from '../props/guards';
+import type { RailSegment } from '../rails-data';
+import { mbox, tbox, type V3 } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
@@ -1706,6 +1708,25 @@ function buildMissionGate(d: Dresser): void {
   const L2 = n2 * RUN;
   wallBetween(d, LX1 + 0.22, LZ1, LX1 + 0.22, LZ1 + L2 + 0.4, (s) => down(s) + 0.5, 0.45, SANDSTONE, 107, 1.2, 0.55, true, -1);
   wallBetween(d, LX0 - 0.02, LZ1 + 0.3, LX0 - 0.02, LZ1 + L2 + 0.4, (s) => down(s + 0.3) + 0.5, 0.45, SANDSTONE, 109, 1.2, 0.55, true, 1);
+  // The scan railed the north cheek and the rampart as far as z 242 (rails-data.ts, mission-104 to -107). The other sides
+  // had half a metre of stone and up to nine metres of rock under it: one ran straight off them. The same rail goes on.
+  {
+    const [zs, xe, xw] = [LZ1 + 0.22, LX1 + 0.22, LX0 - 0.02];
+    const line = (n: number, a: V3, b: V3): RailSegment => ({ id: `gatestair-${n}`, place: 'mission', a, b, kind: 'rail', why: 'edge of the stair to the Mission Gate' });
+    const foot: V3 = [0, down(L2) + 0.5, LZ1 + L2 + 0.1];
+    const mid = (z: number): number => LY + 0.5 - ((z - LZ1) / RUN) * 0.25;
+    const segs = [
+      line(1, [SX0 + 0.35, T + 0.4, zs], [xw, LY + 0.55, zs]),
+      line(2, [xw, LY + 0.55, zs], [xw, foot[1], foot[2]]),
+      line(3, [138.2, 258, 242], [xe, mid(245.6), 245.6]),
+      line(4, [xe, mid(245.6), 245.6], [xe, foot[1], foot[2]]),
+    ];
+    // (their solids stand half a metre higher than they are drawn: running down along a side one gets up on its stones,
+    // and from there went over; the first of them does the same for mission-107)
+    d.guard([138.2, 261.25, 239], [138.2, 258.75, 242]);
+    for (const { a, b } of segs) d.guard([a[0], a[1] + 0.5, a[2]], [b[0], b[1] + 0.5, b[2]]);
+    dressGuards(d, segs);
+  }
   // newel stones at the foot, one with a skull, and a marker cross for the first step
   const fz = LZ1 + L2 + 0.55;
   for (const sx of [-1, 1]) {
