@@ -60,8 +60,28 @@ merges first, alone.
 - Weapons go away in talks and scenes; a voice channel and one-line voice
   switch, no recordings in yet (Story).
 - Shadow maps in half the memory (World); shared body shaders (Solid).
-- 991 tests pass, 2 skipped. One of them timed out at 5 s with ten lanes
-  running and passed alone in under a second, so `npm test` now allows 60 s.
+- **The courier is the first drifter's body**; `?oldbody` gives V2's (People).
+- The porch bay on every Main Street building (Town).
+- The crack at (342, 112) closed, and the bake closes others like it; quieter
+  hoof prints; a pole that wedged horses moved (World).
+- The Queen stays in the tunnel to the last and has half as much health again
+  (Beasts). Her new length is not yet reported.
+- MiniMax-Music3 and MOSS-SoundEffect licences read: both free to use here,
+  with a credit (Sound).
+- Main Street on the simulated phone: 680,093 triangles, 282 draws, 193 MB as
+  the renderer counts it.
+- Whoever is up against the lens fades, talks stand side by side, a set
+  piece's order takes the job slot, `?aim=third` with both guns (Solid).
+- Windows, doors, cornices and false fronts with real depth (Town).
+- People at a tenth of the memory: hero 1.8 MB, five named 8 MB, added up
+  from measured parts on a simulated phone (People).
+- Quests 6 to 13 numbered, timed and paid (Story). First pass of the opening's
+  re-staging and the film tool (Scenes). The Judge's test tools.
+- Main Street on the simulated phone: 688,261 triangles, 285 draws, 184 MB as
+  the renderer counts it.
+- The bot went from an empty save into quest 2 with no deaths on a built copy.
+- 1,021 tests pass, 2 skipped. `npm test` allows 60 s a test, because ten
+  lanes make the machine slow.
 
 ## Open
 
@@ -69,8 +89,6 @@ merges first, alone.
   run on a busy machine, then passed in two full runs and three alone. Cause
   not found. Solid owns it.
 
-- World: a crack about 1 to 1.5 m wide and 80 m deep at (342, 112), between
-  the rim and a loose block. Story measured it; nobody has looked yet.
 
 - The Queen may die too fast: a touch bot took 56% of her health in 40 s, and
   the plan asks for 2 to 4 minutes. Beasts is timing every boss.

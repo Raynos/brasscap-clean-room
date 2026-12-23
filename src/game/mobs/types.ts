@@ -172,6 +172,8 @@ export interface MobView {
   spawn(defId: string, x: number, z: number): void;
   /** A line shouted over the head. */
   bark(text: string): void;
+  /** Set down at its own spot: it could not walk there. */
+  putHome(): void;
   /** Wake allies within the radius. */
   alert(radius: number): void;
   /** In combat with the player (drives the target frame, music, leash healing when false). */

@@ -8,7 +8,8 @@ import type { Dresser } from '../dress';
 import { trackPath } from '../layout';
 import { nearestTrackS, trackFrame, type Railroad } from '../rail';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, bench, building, crate, lampPost, lanternBody, waterTower } from '../props/town';
+import { building } from './frontier';
+import { WOOD, barrel, bench, crate, lampPost, lanternBody, waterTower } from '../props/town';
 
 /** The Long Drop's shaft of air: where the cage hangs, and its two stops (floor heights). */
 export const LONG_DROP = { x: 258, z: 187, top: 250.42, bottom: 22.6 };

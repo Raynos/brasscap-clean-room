@@ -311,8 +311,9 @@ export class Director {
   private tryPose = { from: new THREE.Vector3(), at: new THREE.Vector3() };
 
   private want(): void {
-    this.wantNear = this.seen.soon > JUDGE.soonMost;
-    this.wantLine = this.seen.sight < 0.99;
+    const whole = !!this.liveAsk?.shot.whole;
+    this.wantNear = !whole && this.seen.soon > JUDGE.soonMost;
+    this.wantLine = !whole && this.seen.sight < 0.99;
   }
 
   /**

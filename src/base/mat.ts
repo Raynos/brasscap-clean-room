@@ -417,7 +417,10 @@ export function terrainNode(): THREE.Material {
     const off = rd.b.sub(0.5).mul(12).add(N(wp.xz.div(29)).r.sub(0.5).mul(0.5));
     // wheel ruts: two thin worn lines a wheel's width, broken where the ground is hard (drawn half a
     // metre broad they were stains, not tracks)
-    const worn = smoothstep(0.3, 0.62, N(wp.xz.div(6.1)).g.add(N(wp.xz.div(1.7)).b.mul(0.3)));
+    // (and drifts of loose dirt lie over them and eat their edges: whole and even, from the phone's
+    // camera, they were a pair of dark rails)
+    const loose = smoothstep(0.42, 0.6, N(wp.xz.div(2.3).add(0.71)).r.mul(0.7).add(scuff.mul(0.3)));
+    const worn = smoothstep(0.3, 0.62, N(wp.xz.div(6.1)).g.add(N(wp.xz.div(1.7)).b.mul(0.3))).mul(float(1).sub(loose.mul(0.85)));
     const track = abs(abs(off).sub(0.74));
     // (a street broad enough for two wagons has a second pair either side, wandering by itself:
     // one pair down the middle of Main Street, at a fifth, was all a street 12 m wide had)
@@ -440,24 +443,38 @@ export function terrainNode(): THREE.Material {
     const steady = fall(1.8, 3.2, max(abs(dFdx(ramp)), abs(dFdy(ramp))).div(max(span, 1e-4)));
     const onRoad = w.mul(step(0.03, rd.b)).mul(inside).mul(steady);
     alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.36).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.12)));
-    // Hoof prints down a road between its ruts: a horseshoe open at the heel, one foot then the other at a
-    // walk's stride, some blown away. They lie along the road, whose way is the slope of its ramp, taken
-    // to the nearest of sixteen so that a line of them does not shear as the road bends.
+    // Hoof prints down a road between its ruts: a horseshoe a hand across, open at the heel, one foot
+    // then the other at a walk's stride. They come in runs, where the earth is soft, and each is half
+    // blown away: the toe bites deepest and is darkest, and a scrap of the lip away from the sun is
+    // lit. Close by only: past a few strides they are part of the scuffed ground. They lie along the
+    // road, whose way is the slope of its ramp, taken to the nearest of sixteen so that a line of them
+    // does not shear as the road bends.
     const over = vec2(rb(0.8, 0).sub(rb(-0.8, 0)), rb(0, 0.8).sub(rb(0, -0.8)));
     const turn = atan(over.y, over.x.add(1e-5)).mul(8 / Math.PI).add(0.5).floor().mul(Math.PI / 8);
+    const side = vec2(cos(turn), sin(turn));
     const way = vec2(sin(turn).negate(), cos(turn));
-    const hooves = float(0).toVar();
-    for (const [lane, stride, seed] of [[0.18, 0.92, 0], [-1.45, 1.05, 7.3]]) {
+    const sunG = normalize(air.sunDir.xz);
+    const bit = float(0).toVar();
+    const lip = float(0).toVar();
+    const crumb = smoothstep(0.38, 0.6, N(wp.xz.div(0.37)).g);
+    for (const [lane, stride, seed, dir] of [[0.18, 0.92, 0, 1], [-1.45, 1.05, 7.3, -1]]) {
       // (two riders came by: one down the middle, one wide of the ruts, the other way)
       const across = off.sub(lane).add(N(wp.xz.div(13).add(seed)).r.sub(0.5).mul(0.7));
-      const along2 = dot(wp.xz, way).div(stride).add(step(0, across).mul(0.5));
-      const id = floor(along2).add(step(0, across).mul(57)).add(seed);
-      const rnd = fract(sin(id.mul(12.9898)).mul(43758.5453));
-      const foot = vec2(abs(across).sub(0.17), fract(along2).sub(0.5).mul(stride).add(rnd.sub(0.5).mul(0.16))).mul(seed ? vec2(1, -1) : vec2(1, 1));
-      const shoe = fall(0.02, 0.045, abs(length(foot.mul(vec2(1.12, 1))).sub(0.105))).mul(float(1).sub(smoothstep(0.02, 0.05, foot.y.negate().sub(abs(foot.x).mul(0.4))).mul(fall(0.03, 0.06, abs(foot.x)))));
-      hooves.addAssign(shoe.mul(step(0.3, rnd)).mul(rnd.mul(0.5).add(0.5)));
+      const hand = step(0, across);
+      const along2 = dot(wp.xz, way).div(stride).add(hand.mul(0.5));
+      const rnd = fract(sin(floor(along2).add(hand.mul(57)).add(seed).mul(12.9898)).mul(43758.5453));
+      const foot = vec2(abs(across).sub(0.15), fract(along2).sub(0.5).mul(stride).add(rnd.sub(0.5).mul(0.2)).mul(dir));
+      const r = length(foot.mul(vec2(1.12, 1)));
+      const toe = smoothstep(-0.03, 0.045, foot.y);
+      const heel = float(1).sub(smoothstep(0.012, 0.03, foot.y.negate().sub(abs(foot.x).mul(0.4))).mul(fall(0.018, 0.036, abs(foot.x))));
+      const soft = smoothstep(0.4, 0.54, N(wp.xz.div(12).add(seed * 0.13 + 0.37)).g).mul(step(0.24, rnd)).mul(heel).mul(rnd.mul(0.4).add(0.65));
+      bit.addAssign(fall(0.008, 0.024, abs(r.sub(0.064))).mul(soft).mul(mix(crumb.mul(0.7), float(1), toe)));
+      // (the way to the sun, in the print's own frame)
+      const toSun = vec2(dot(sunG, side).mul(hand.mul(2).sub(1)), dot(sunG, way).mul(dir));
+      lip.addAssign(fall(0.006, 0.02, abs(r.sub(0.09))).mul(soft).mul(crumb).mul(smoothstep(0.1, 0.7, dot(foot, toSun).div(max(r, 1e-3)).negate())));
     }
-    alb.mulAssign(float(1).sub(hooves.min(1).mul(onRoad).mul(fall(16, 42, gd)).mul(0.52)));
+    const nearby = onRoad.mul(fall(4, 15, gd));
+    alb.mulAssign(float(1).sub(bit.min(1).mul(nearby).mul(0.6)).add(lip.min(1).mul(nearby).mul(0.36)));
     // (and all over a street or a yard, thinner: trodden earth is pocked wherever people walk)
     const trod = fall(0.37, 0.43, D(wp.xz.div(4.1).add(0.53)).b).mul(w).mul(fall(25, 70, length(wp.sub(cameraPosition))));
     alb.mulAssign(float(1).sub(trod.mul(0.3)));

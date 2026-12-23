@@ -1,0 +1,321 @@
+// The buildings of the frontier: false-front stores, houses and stations, each modelled whole into
+// the Dresser's cell meshes. (The loose things that stand about them are in props/town.ts.)
+//
+// Local frame of a building: origin on the ground at the middle of the front
+// wall, front facing +z, the body running back along -z.
+import { MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
+import { Rng } from '../../core/noise';
+import type { Dresser } from '../dress';
+import { SHINGLE, TIN_ROOF, baulk, quad, roofPlane, slab } from '../props/joinery';
+import { WOOD, lanternBody } from '../props/town';
+import { CASING, DOOR, GLASS_DIM, GLASS_LIT, STEP, cornice, doorHole, doorIn, drift, eave, falseBack, holeOf, patch, plinth, raking, wall as boardUp, windowIn, type Hole, type WindowSpec } from './facade';
+import { boardwalk, porch as raisePorch, settle, type Cover, type Finish, type PorchMade } from './porch';
+
+const IRON = 0x33302e;
+/** The floor of a two-storey porch's balcony (porch.ts `porch`, with its beam at 2.98 over the walk). */
+const BALCONY_Y = 3.75;
+
+export interface BuildingSpec {
+  w: number;
+  d: number;
+  /** Wall height to the eave. One storey ~3.5, two ~6.4. */
+  h: number;
+  wall: number;
+  trim: number;
+  roof?: number;
+  /** False front: how far it rises above the eave (0 = none). */
+  front?: number;
+  frontStyle?: 'square' | 'stepped' | 'peak';
+  porch?: 'roof' | 'balcony' | 'none';
+  /** Its posts, beam and rail, where they are not painted as the trim is. */
+  porchCol?: number;
+  /** Its door, where that is not plain dark wood. */
+  doorCol?: number;
+  /** How its porch and trim are finished, and what its roof is laid in; left out, the seed picks. */
+  finish?: Finish;
+  cover?: Cover;
+  door?: 'single' | 'batwing' | 'double' | 'barn' | 'none';
+  /** Windows on the front, ground floor (split either side of the door). */
+  windows?: number;
+  /** Windows on the front, upper floor. */
+  upper?: number;
+  /** 0 dark, 1 some lit, 2 all lit. */
+  lit?: 0 | 1 | 2;
+  sign?: string;
+  signSub?: string;
+  signBg?: string;
+  chimney?: boolean;
+  /** Boardwalk depth in front (0 = none). */
+  deck?: number;
+  /** How the walls are boarded; left out, the seed picks (barns are always board and batten). */
+  siding?: 'clap' | 'batten';
+  seed?: number;
+}
+
+function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, lit = true, radius = 9): void {
+  lanternBody(m, x, y - 0.1, z, lit, 0.11);
+  if (lit) d.lamps.push({ pos: m.xf(x, y - 0.1, z), color: 0xffa040, radius, flicker: 0.12 });
+}
+
+/** A whole building. Adds its collision and returns nothing: it is part of the town now. */
+export function building(d: Dresser, x: number, z: number, yaw: number, s: BuildingSpec, y?: number): void {
+  const rng = new Rng((s.seed ?? 1) * 977 + Math.round(x * 13 + z * 7));
+  const gy = y ?? d.ground.heightAt(x, z);
+  const w = s.w;
+  const dep = s.d;
+  const h = s.h;
+  const deck = s.deck ?? 2.6;
+  const fl = 0.34; // floor / boardwalk height
+  const two = h > 5;
+  const doorKind = s.door ?? 'single';
+  const doorHalf = doorKind === 'none' ? 0 : DOOR[doorKind].w / 2 + CASING + 0.08;
+  const stepW = Math.min(w, doorHalf * 2 + 0.9);
+  const lit = s.lit ?? 1;
+  const roofCol = s.roof ?? SHINGLE;
+  const tinRoof = roofCol === TIN_ROOF;
+  /** The ground at a spot in the building's frame, over the building's own level. */
+  const lie = (lx: number, lz: number): number => d.ground.heightAt(x + lx * Math.cos(yaw) + lz * Math.sin(yaw), z - lx * Math.sin(yaw) + lz * Math.cos(yaw)) - gy;
+  // paint that has stood years of this sun: every colour a little toward dust
+  const aged = (c: Col, k: number): [number, number, number] => {
+    const [r, g, b] = shade(c, 1);
+    const l = r * 0.3 + g * 0.5 + b * 0.2;
+    return mixCol(mixCol(c, [l, l, l], k), 0x9c8468, k * 0.4);
+  };
+  const trim = aged(s.trim, 0.1);
+  const wall = aged(s.wall, 0.1);
+  d.place(
+    x,
+    z,
+    yaw,
+    (m) => {
+      // ---- boardwalk
+      if (deck > 0) boardwalk(m, { w, deck, fl, seed: s.seed ?? 1, lie, step: [0, stepW] });
+      const seed = s.seed ?? 1;
+      const near = (dist: number, fn: () => void): void => d.far(dist, fn);
+      const top = h + (s.front ?? 0);
+      const k = 0.4; // how steep the roof is
+      const ridge = h + (w / 2) * k;
+      const roofY = (px: number): number => ridge - Math.abs(px) * k;
+      const stepped = !!s.front && s.frontStyle === 'stepped';
+      const peak = !!s.front && s.frontStyle === 'peak';
+      const crownH = stepped ? 0.8 : peak ? 1.3 : ridge - h;
+      const fin: Finish = s.finish ?? (rng.chance(0.5) ? 'scroll' : 'sawn');
+      const clad = s.siding ?? (doorKind === 'barn' || rng.chance(0.35) ? 'batten' : 'clap');
+      const glassFor = (): Col | null => (lit === 2 || (lit === 1 && rng.chance(0.6)) ? (rng.chance(0.5) ? GLASS_LIT : GLASS_DIM) : null);
+
+      // ---- what goes in the front: a door, windows either side of it, a row of them over the balcony
+      const porch = s.porch ?? (deck > 0 ? 'roof' : 'none');
+      const balcony = porch === 'balcony' && two && deck > 0;
+      const overDoor = h >= 3.45 && DOOR[doorKind].over > 0;
+      const wins: WindowSpec[] = [];
+      const nw = s.windows ?? 2;
+      const span = w / 2 - doorHalf - 0.3;
+      const perSide = Math.ceil(nw / 2);
+      const shutters = rng.chance(0.45);
+      const shutterCol = shade(trim, 0.9);
+      for (let i = 0; i < nw; i++) {
+        const cx = (i % 2 ? 1 : -1) * (doorHalf + 0.1 + (span * (Math.floor(i / 2) + 0.5)) / perSide);
+        const ww = Math.min(1.4, (span / perSide) * 0.6);
+        wins.push({ x: cx, y: fl + 1.52, w: ww, h: 1.45, trim, glow: glassFor(), finish: fin, shutter: shutters && span / perSide > ww * 1.92 + 0.3 ? shutterCol : undefined, seed: seed * 11 + i });
+      }
+      if (two) {
+        const nu = s.upper ?? 3;
+        for (let i = 0; i < nu; i++) {
+          const cx = -w / 2 + (w * (i + 0.5)) / nu;
+          if (balcony && Math.abs(cx) < 0.9) continue; // the way out onto the balcony
+          wins.push({ x: cx, y: fl + 4.45, w: Math.min(1.05, (w / nu) * 0.5), h: 1.4, trim, glow: glassFor(), finish: fin, seed: seed * 17 + i });
+        }
+      }
+      const holes: Hole[] = wins.map(holeOf);
+      if (doorKind !== 'none') holes.push(doorHole(doorKind, 0, fl, overDoor));
+      if (balcony) holes.push(doorHole('single', 0, BALCONY_Y, false));
+
+      // ---- the front
+      boardUp(m, { w, y0: fl, y1: top, crown: stepped ? 'stepped' : peak || !s.front ? 'peak' : undefined, rise: crownH, col: wall, style: clad, holes, seed });
+      for (const o of wins) windowIn(m, o, near);
+      const leafCol = aged(s.doorCol ?? (doorKind === 'barn' ? s.wall : WOOD.dark), 0.1);
+      doorIn(m, { kind: doorKind, x: 0, y: fl, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: fin, over: overDoor }, near);
+      if (balcony) doorIn(m, { kind: 'single', x: 0, y: BALCONY_Y, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: 'sawn', over: false }, near);
+      // a skirting along the foot of the wall, up to the door and on from it
+      for (const sx of [-1, 1]) {
+        const a = doorKind === 'none' ? 0 : DOOR[doorKind].w / 2 + CASING;
+        slab(m, (sx * (a + w / 2)) / 2, fl + 0.1, 0.035, w / 2 - a, 0.2, 0.07, shade(trim, 0.84), 'xXYZ');
+      }
+      if (s.front) {
+        falseBack(m, { w, h, top, crown: stepped ? 'stepped' : peak ? 'peak' : undefined, rise: crownH, col: wall, roofY, seed });
+        if (peak) raking(m, w, top, crownH, trim, -0.2);
+        else {
+          cornice(m, -w / 2 - 0.02, w / 2 + 0.02, top + 0.1, trim, fin);
+          if (stepped) cornice(m, (-w / 2) * STEP - 0.04, (w / 2) * STEP + 0.04, top + crownH + 0.08, trim, fin);
+        }
+      }
+      // corner boards, round both faces of the corner
+      const ct = s.front ? top : h;
+      m.grainPush(1, 0, 1, 0);
+      for (const sx of [-1, 1]) {
+        slab(m, sx * (w / 2 - 0.07), (fl + ct) / 2, 0.028, 0.22, ct - fl, 0.056, trim, 'xXZ');
+        slab(m, sx * (w / 2 + 0.028), (fl + (s.front ? top : h)) / 2, -0.09, 0.056, ct - fl, 0.18, shade(trim, 0.94), sx > 0 ? 'Xz' : 'xz');
+      }
+      m.grainPop();
+
+      // ---- sides and back
+      const ov = 0.5;
+      const ey = h + 0.02 - k * ov; // the roof's own plane at the eave
+      const zf = s.front ? -0.18 : 0.42; // where the roof starts, behind a false front or out over a gable
+      const zb = -dep - 0.42;
+      const sideWins = dep > 10 ? 2 : 1;
+      for (const sx of [-1, 1] as const) {
+        // (along this wall x runs to the front on the west side and to the back on the east)
+        m.push().translate((sx * w) / 2, 0, -dep / 2).rotate(0, (sx * Math.PI) / 2, 0);
+        const ws: WindowSpec[] = [];
+        for (let i = 0; i < sideWins; i++) {
+          const x0 = -sx * (dep / 2 - dep * (sideWins > 1 ? 0.28 + 0.44 * i : 0.45));
+          ws.push({ x: x0, y: fl + 1.52, w: 1.0, h: 1.35, trim, glow: glassFor(), finish: 'sawn', seed: seed * 23 + i * 5 + (sx > 0 ? 2 : 0) });
+          if (two) ws.push({ x: x0, y: fl + 4.45, w: 1.0, h: 1.3, trim, glow: glassFor(), finish: 'sawn', seed: seed * 31 + i * 5 + (sx > 0 ? 2 : 0) });
+        }
+        const sv = seed * 3 + (sx > 0 ? 1 : 0);
+        boardUp(m, { w: dep, y0: fl, y1: h, col: shade(wall, 0.94), style: clad, holes: ws.map(holeOf), seed: sv + 40 });
+        for (const o of ws) windowIn(m, o, near);
+        // the back corner's board on this face
+        slab(m, sx * (dep / 2 - 0.07), (fl + h) / 2, 0.028, 0.2, h - fl, 0.056, trim, 'xXZ');
+        // places that were mended with what lay to hand
+        for (let i = 0; i < 3; i++) {
+          const px = (rng.next() - 0.5) * (dep - 1.6);
+          const py = fl + 0.35 + rng.next() * (h - 1.1);
+          if (rng.chance(0.55) && ws.every((o) => Math.abs(px - o.x) > 1.35 || Math.abs(py - o.y) > 1.2)) patch(m, px, py, 0.7 + rng.next() * 0.7, (rng.next() - 0.5) * 0.3, sv * 7 + i);
+        }
+        const xa = sx < 0 ? -dep / 2 - 0.42 : -dep / 2 - zf;
+        const xb = sx < 0 ? dep / 2 + zf : dep / 2 + 0.42;
+        eave(m, xa, xb, ov, ey - 0.06 + k * ov, ey - 0.06, trim, sv, near);
+        const at = (lx: number): number => lie((sx * w) / 2, -dep / 2 - sx * lx);
+        plinth(m, -dep / 2 - 0.03, dep / 2 + 0.03, fl, at, sv);
+        m.pop();
+      }
+      m.push().translate(0, 0, -dep).rotate(0, Math.PI, 0);
+      boardUp(m, { w, y0: fl, y1: h, crown: 'peak', rise: ridge - h, col: shade(wall, 0.86), style: clad, holes: [], rough: true, seed: seed + 60 });
+      plinth(m, -w / 2 - 0.03, w / 2 + 0.03, fl, (lx) => lie(-lx, -dep), seed + 5);
+      m.pop();
+      if (deck <= 0) plinth(m, -w / 2, w / 2, fl, (lx) => lie(lx, 0), seed + 6);
+      // dust banked along the feet of the walls the street does not sweep
+      drift(m, -w / 2 - 0.04, -dep - 0.3, -w / 2 - 0.04, 0.1, (lx, lz) => lie(lx, lz), seed + 1);
+      drift(m, w / 2 + 0.04, 0.1, w / 2 + 0.04, -dep - 0.3, (lx, lz) => lie(lx, lz), seed + 2);
+      drift(m, w / 2 + 0.2, -dep - 0.04, -w / 2 - 0.2, -dep - 0.04, (lx, lz) => lie(lx, lz), seed + 3);
+      if (deck > 0) {
+        // and here and there against the walk itself, clear of the step
+        for (const sx of [-1, 1]) {
+          const a = sx * (w / 2 + 0.5);
+          const b = sx * (stepW / 2 + 0.3 + rng.next() * 0.8);
+          drift(m, Math.min(a, b), deck - 0.1, Math.max(a, b), deck - 0.1, (lx, lz) => lie(lx, lz), seed + 4 + sx, 0.17);
+        }
+      } else drift(m, -w / 2, 0.04, -doorHalf - 0.2, 0.04, (lx, lz) => lie(lx, lz), seed + 7);
+
+      // ---- roof: two slopes let sag along the ridge, shingled or in tin
+      {
+        const r = new MeshBuilder();
+        const ex = w / 2 + ov;
+        const ry = ridge + 0.02;
+        // (east slope: eave runs back along -z; west slope: forward, so each plane faces out)
+        roofPlane(r, [ex, ey, zf], [0, 0, zb - zf], [-ex, ry - ey, 0], roofCol, rng, tinRoof);
+        roofPlane(r, [-ex, ey, zb], [0, 0, zf - zb], [ex, ry - ey, 0], roofCol, rng, tinRoof);
+        // the ridge: boards lapped over it both ways, a length at a time
+        const nr = Math.max(3, Math.round((zf - zb) / 1.9));
+        const cap = tinRoof ? shade(roofCol, 0.8) : shade(roofCol, 0.62);
+        for (let i = 0; i < nr; i++) {
+          const z0 = zb + ((zf - zb) * i) / nr;
+          const z1 = zb + ((zf - zb) * (i + 1)) / nr;
+          const c = shade(cap, 0.86 + 0.3 * rng.next());
+          quad(r, [0.2, ry - 0.03, z1], [0.2, ry - 0.03, z0], [0, ry + 0.09, z0], [0, ry + 0.09, z1], shade(c, 0.94));
+          quad(r, [-0.2, ry - 0.03, z0], [-0.2, ry - 0.03, z1], [0, ry + 0.09, z1], [0, ry + 0.09, z0], c);
+          quad(r, [0.2, ry - 0.08, z1], [0.2, ry - 0.08, z0], [0.2, ry - 0.03, z0], [0.2, ry - 0.03, z1], shade(c, 0.6));
+          quad(r, [-0.2, ry - 0.08, z0], [-0.2, ry - 0.08, z1], [-0.2, ry - 0.03, z1], [-0.2, ry - 0.03, z0], shade(c, 0.6));
+        }
+        // bargeboards on the gables, over the ends of the purlins that carry the overhang
+        const rise = ry - ey;
+        const ang = Math.atan2(rise, ex);
+        const bl = Math.hypot(rise, ex);
+        const barge = mixCol(trim, WOOD.grey, 0.2);
+        for (const [z, out] of s.front ? ([[zb, -1]] as const) : ([[zb, -1], [zf, 1]] as const)) {
+          for (const sx of [-1, 1]) {
+            r.push().translate((sx * ex) / 2, ey + rise / 2 - 0.055, z + out * 0.02).rotate(0, 0, -sx * ang);
+            r.grainPush(1, 1, 0, 0);
+            slab(r, 0, 0, 0, bl + 0.03, 0.24, 0.05, barge, out > 0 ? 'xXyYzZ' : 'xXyYzZ');
+            r.grainPop();
+            r.pop();
+          }
+          for (const t of [-0.62, 0, 0.62]) {
+            const px = (t * w) / 2;
+            slab(r, px, roofY(px) - 0.24, z - out * 0.22, 0.11, 0.16, 0.5, shade(WOOD.dark, 1.1), 'xXyzZ');
+          }
+          // under the overhang
+          for (const sx of [-1, 1]) {
+            const za = z;
+            const zc = z - out * 0.42;
+            const lo = Math.min(za, zc);
+            const hi = Math.max(za, zc);
+            const u = shade(WOOD.raw, 0.5);
+            if (sx > 0) quad(r, [0, ry - 0.06, lo], [ex, ey - 0.06, lo], [ex, ey - 0.06, hi], [0, ry - 0.06, hi], u);
+            else quad(r, [-ex, ey - 0.06, lo], [0, ry - 0.06, lo], [0, ry - 0.06, hi], [-ex, ey - 0.06, hi], u);
+          }
+        }
+        const sag = 0.05 + 0.011 * dep * (0.6 + 0.8 * rng.next());
+        for (let i = 0; i < r.pos.length; i += 3) {
+          const up = Math.min(1, Math.max(0, (r.pos[i + 1]! - ey) / rise));
+          const t = Math.min(1, Math.max(0, (r.pos[i + 2]! - zb) / (zf - zb)));
+          r.pos[i + 1] = r.pos[i + 1]! - sag * up * Math.sin(t * Math.PI);
+        }
+        m.merge(r);
+      }
+      if (s.chimney) {
+        const cx = w * 0.22;
+        const cz = -dep * 0.6;
+        const cy = roofY(cx);
+        slab(m, cx, cy + 0.02, cz, 0.42, 0.24, 0.42, IRON, 'xXYzZ', 0.3);
+        m.cyl(cx, cy, ridge + 1.3, cz, 0.12, 0.12, 7, IRON, 0.4);
+        m.cyl(cx, ridge + 0.55, ridge + 0.6, cz, 0.15, 0.15, 7, shade(IRON, 1.3), 0.4);
+        m.cyl(cx, ridge + 1.36, ridge + 1.52, cz, 0.23, 0.05, 7, IRON, 0.4);
+      }
+
+      // ---- porch: raised in a builder of its own, let settle, then set against the wall
+      let made: PorchMade | null = null;
+      if (porch !== 'none' && deck > 0) {
+        const pr = new Rng((s.seed ?? 1) * 419 + 3);
+        const b = new MeshBuilder();
+        const kind = balcony ? 'balcony' : 'roof';
+        const head = two ? 2.98 : Math.min(2.52, h - 0.8);
+        const cover = s.cover ?? (tinRoof ? 'tin' : pr.pick(['shingle', 'shingle', 'board', 'tin'] as const));
+        made = raisePorch(b, { w, deck, fl, head, kind, post: s.porchCol === undefined ? trim : aged(s.porchCol, 0.1), finish: fin, cover, roof: cover === 'shingle' ? roofCol : undefined, seed: s.seed ?? 1 });
+        settle(b, -w / 2, w / 2, fl + 0.4, fl + head, kind === 'balcony' ? 0.03 : 0.035 + 0.05 * pr.next(), (pr.next() - 0.5) * 0.012);
+        m.merge(b);
+        lantern(d, m, (rng.chance(0.5) ? -1 : 1) * (doorHalf + 0.5), made.hookY - 0.35, made.beamZ - 0.32, lit > 0);
+      }
+
+      // ---- sign
+      if (s.sign) {
+        // over the porch roof, where the street can read it, and no taller than the front that carries it
+        const foot = s.front && made && !two ? made.wallY + 0.12 : 0;
+        const room = s.front ? h + s.front - 0.42 - foot : Infinity;
+        const sw = Math.min(w * 0.82, Math.max(3.2, s.sign.length * 0.42), room * 4);
+        const sh = sw / 4;
+        const sy = s.front ? (foot ? foot + (room > sh ? (room - sh) / 2 : 0) + sh / 2 : h + (s.front - sh) / 2 + 0.06) : two ? fl + 3.0 : made ? made.edgeY + 0.16 + sh / 2 : h - sh / 2 - 0.2;
+        const sz = s.front ? 0.1 : made && !two ? made.edgeZ - 0.22 : 0.12;
+        m.box(0, sy, sz - 0.04, sw + 0.16, sh + 0.16, 0.07, shade(trim, 0.6), 0);
+        if (!s.front && made && !two)
+          // stood on the edge of the porch roof on two legs, each braced back to the slope behind it
+          for (const sx of [-1, 1]) {
+            const lx = sx * sw * 0.36;
+            baulk(m, [lx, made.edgeY - 0.06, sz - 0.11], [lx, sy + sh / 2, sz - 0.11], 0.09, 0.07, shade(trim, 0.8), { caps: 2, seed: 2 });
+            baulk(m, [lx, sy + sh * 0.3, sz - 0.14], [lx, made.edgeY + 0.12, sz - 0.95], 0.07, 0.07, shade(trim, 0.74), { caps: 0, seed: 3 });
+          }
+        d.sign(m, s.sign, 0, sy, sz + 0.005, sw, sh, { bg: s.signBg, sub: s.signSub });
+      }
+    },
+    gy,
+  );
+  // ---- collision: the body, the boardwalk
+  d.solid(x, z, yaw, gy, 0, h / 2, -dep / 2, w / 2, h / 2 + 1, dep / 2);
+  if (deck > 0) {
+    d.solid(x, z, yaw, gy, 0, fl / 2 - 0.3, deck / 2, w / 2 + 0.45, fl / 2 + 0.3, deck / 2);
+    // the step, so a boot lands on it and not in it
+    d.solid(x, z, yaw, gy, 0, fl * 0.26 - 0.2, deck + 0.18, stepW / 2, fl * 0.26 + 0.2, 0.19);
+  }
+}
