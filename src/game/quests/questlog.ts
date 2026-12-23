@@ -299,12 +299,29 @@ export class QuestLog implements IQuestLog {
   }
 
   tracked(): QuestView[] {
+    return this.inOrder().map((d) => this.view(d.id)!);
+  }
+
+  /**
+   * The three the line and the arrow speak of, the first one first: a quest whose
+   * business is going on this minute (a raid), the main quest, the others. With no main quest in
+   * hand, who gives the next one stands in its place; but after the work already taken on while
+   * the drifter is still too green for it.
+   */
+  private inOrder(): QuestDef[] {
     const open = this.open();
-    const out = open.slice(0, 3).map((d) => this.view(d.id)!);
-    // No main quest in hand (just after a hand-in): the tracker names who gives the next one.
+    const now = open.filter((d) => this.isOn(d));
+    const out = [...now, ...open.filter((d) => !now.includes(d))];
     const next = open.some((d) => d.kind === 'main') ? undefined : this.nextMain();
-    if (next) out.unshift(this.view(next.id)!);
+    if (next) out.splice(next.level > this.state.level ? Math.min(out.length, 2) : now.length, 0, next);
     return out.slice(0, 3);
+  }
+
+  /** Is what this quest waits on happening now? */
+  private isOn(d: QuestDef): boolean {
+    const e = this.save[d.id];
+    const o = e?.state === 'active' ? d.objectives[e.objective] : undefined;
+    return !!this.on && o?.type === 'event' && o.event === 'happening:ended' && o.key === this.on;
   }
 
   /** The main quest to pick up next when none is in hand. */
@@ -775,28 +792,35 @@ export class QuestLog implements IQuestLog {
 
   waypoints(): Waypoint[] {
     const out: Waypoint[] = [];
-    const open = this.open().slice(0, 3);
-    for (const def of open) {
-      const wp = this.waypointFor(def);
-      if (wp) out.push(wp);
+    let told = false;
+    for (const def of this.inOrder()) {
+      if (this.isOn(def) && this.extra) {
+        // where it is going on, and once is enough
+        const o = def.objectives[this.save[def.id]!.objective]!;
+        out.push({ ...this.extra, questId: def.id, label: o.text });
+        told = true;
+      } else if (this.save[def.id]) {
+        const wp = this.waypointFor(def);
+        if (wp) out.push(wp);
+      } else {
+        // no main quest in hand: whoever gives the next one
+        const npc = getNpc(def.giver);
+        const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
+        if (npc && p) out.push(this.atNpc(at(def.id, `${def.name}: see ${npc.name}`, p, { npc: npc.id })));
+      }
     }
-    // No main quest in hand: point at whoever gives the next one.
-    if (!open.some((d) => d.kind === 'main')) {
-      const next = this.nextMain();
-      const npc = next ? getNpc(next.giver) : undefined;
-      const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
-      if (next && npc && p) out.unshift(this.atNpc(at(next.id, `${next.name}: see ${npc.name}`, p, { npc: npc.id })));
-    }
-    if (this.extra) out.push(this.extra);
+    if (this.extra && !told) out.push(this.extra);
     return out;
   }
 
-  /** Something that is on just now and is no quest's (a happening): on the map after the quests. */
-  pointAt(wp: Waypoint | null): void {
+  /** Something that is on just now (a happening, by its id): on the map after the quests, or first with the quest that waits on it. */
+  pointAt(wp: Waypoint | null, id: string | null = null): void {
     this.extra = wp;
+    this.on = wp && id;
     this.bump();
   }
   private extra: Waypoint | null = null;
+  private on: string | null = null;
 
   /**
    * Does the main story have the stage, so that nothing may start by chance? A
