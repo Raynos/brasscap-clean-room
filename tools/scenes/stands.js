@@ -70,7 +70,7 @@ const STANDS = {
     },
   },
   catch: {
-    frames: [0.24, 0.54, 0.92, 1.31, 1.73, 2.13],
+    frames: [0.24, 0.54, 0.92, 1.27, 1.48, 1.78, 2.21],
     title: '3  The foreman (quest 3)', query: 'new&opening=none&poi=lazy_k&peace',
     async setup(g) {
       // A save partway round the run. Meet him on the straight by the wash.
@@ -217,7 +217,7 @@ const STANDS = {
     },
   },
   hobb: {
-    frames: [1.01, 2.23, 3.56, 5.48],
+    frames: [0.6, 1.01, 2.23, 3.56, 5.48],
     title: '9  Ma Hobb (quest 9, yields)',
     query: 'new&opening=none&poi=houses_river',
     settle: 1.5,

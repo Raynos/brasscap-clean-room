@@ -128,9 +128,10 @@ export const SCENES: readonly SceneDef[] = [
   },
   // 3. One boot hangs in the iron. Stay low as the empty saddle runs on.
   {
-    id: 'catch', length: 2.2,
+    id: 'catch', length: 2.34,
     shots: [
-      { t: 0, frame: ['foreman'], laid: { in: 'fall', from: [4.3, 0.52, 2.6], look: [0.18, 1.51, 0.22], to: [4.78, 0.38, 3.68], lookTo: [1.12, 0.76, 2.29], sway: 0.012 }, fov: 43, tall: { fov: 70, laid: { lookTo: [1.12, 0.76, 1.77] } } },
+      { t: 0, frame: ['foreman'], laid: { in: 'fall', from: [4.3, 0.52, 2.6], look: [0.18, 1.51, 0.22], to: [4.61, 0.43, 3.3], lookTo: [0.82, 1.03, 1.58], sway: 0.012 }, fov: 43, tall: { fov: 70, laid: { lookTo: [0.82, 1.03, 1.23] } } },
+      { t: 1.32, frame: ['saddlebag'], laid: { in: 'bag', from: [1.66, 1.15, -0.48], look: [0.35, 1.32, -0.27], to: [1.46, 1.36, -0.95], lookTo: [0.35, 1.33, -0.36], sway: 0.005 }, fov: 33, tall: { fov: 54 } },
     ],
   },
   {
@@ -212,7 +213,7 @@ export const SCENES: readonly SceneDef[] = [
     length: 6,
     yields: true,
     shots: [
-      { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [-0.62, 1.12, 2.04], look: [-0.14, 1.12, 0.18], to: [-0.68, 1.18, 1.68], lookTo: [-0.26, 1.09, 0.33], sway: 0.004 }, fov: 36, focus: 'face', open: 0.5, tall: { fov: 48, laid: { look: [-0.14, 1.0, 0.18], lookTo: [-0.26, 0.95, 0.33] } } },
+      { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [-0.8, 1.16, 5.5], look: [-0.13, 1.1, 0.18], to: [-0.96, 1.25, 4.6], lookTo: [-0.21, 1.08, 0.28], sway: 0.004 }, fov: 12.8, focus: 'face', open: 0.5, tall: { fov: 48, laid: { from: [-0.62, 1.12, 2.04], to: [-0.68, 1.18, 1.68], look: [-0.14, 1.0, 0.18], lookTo: [-0.26, 0.95, 0.33] } } },
       { t: HOBB.hiss, frame: ['spark'], laid: { in: 'wharf', from: [92.45, 3.25, 328.55], look: [94.3, 0.24, 331.55], to: [92.36, 6.7, 330.22], lookTo: [94.43, 0.22, 336.2], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
       { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.185, 1.53, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 35, tall: { fov: 49, laid: { look: [0.185, 1.42, 0] } } },
     ],
