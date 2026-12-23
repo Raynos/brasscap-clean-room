@@ -135,11 +135,15 @@ export const fromMouth = (wp: any) => min(length(wp.xz.sub(mouths.xy)), length(w
 /**
  * How far this rock is the train's bore, 0 to 1: tunnel rock (`mat` is layout.ts `MAT`) down at the
  * rails. It comes on over the first metres in: cut off where tunnel rock meets the cliff's, triangle
- * by triangle, it was a row of blue teeth round the inside of the arch.
+ * by triangle, it was a row of blue teeth round the inside of the arch. And the mines' own rock in the deep
+ * workings, up to the gap over the Pump House where no chamber is: painted violet all of them, and brown
+ * above it, so the rock says how far down a cage has come.
  */
 export const boreAt = (mat: any, wp: any) => {
   const din = fromMouth(wp);
-  return float(1).sub(smoothstep(0.2, 0.6, abs(mat.sub(2)))).mul(float(1).sub(smoothstep(55, 70, wp.y))).mul(smoothstep(7, 24, din));
+  const of = (m: number) => float(1).sub(smoothstep(0.2, 0.6, abs(mat.sub(m))));
+  const under = (a: number, b: number) => float(1).sub(smoothstep(a, b, wp.y));
+  return max(of(2).mul(smoothstep(7, 24, din)).mul(under(55, 70)), of(3).mul(under(97, 113)));
 };
 
 // ------------------------------------------------------------ ambient
