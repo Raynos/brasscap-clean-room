@@ -1,0 +1,402 @@
+// The camera director: the one place that decides what the lens does. Systems
+// ask for a shot by name and drop it when they are done; the highest rank has
+// the lens, and whoever goes away leaves nothing behind. The rules are in
+// director-logic.ts, the arm behind the drifter in camera.ts.
+//
+//   cam.director.ask('talk', { rank: 'talk', subject: face, side: 0.2, dist: 1.7 });
+//   cam.director.ask('horse', { rank: 'ride', arm: 6 });
+//   cam.director.drop('talk');
+//
+// A shot names what it is of, never a heading. Set shots are judged by what is
+// drawn (24 rays, drawn.ts): one with a surface filling the lens or a face
+// hidden is moved to the next best spot, and if there is none, whatever is in
+// the way fades (render/atmosphere.ts `uLensFade`). The thumb always wins: it
+// ends a set shot of a low rank, leans the lens in a talk or a scene, and
+// nothing turns the view while it moves.
+import * as THREE from 'three';
+import { QUERY_SOLID, type Physics } from '../physics/physics';
+import { atmo } from '../render/atmosphere';
+import { isSet, JUDGE, judgeRays, passes, rankOf, shotSpot, THUMB, topShot, TRIES, worth, type P3, type Rank, type Seen, type Shot } from './director-logic';
+import type { DrawnNear } from './drawn';
+
+interface Ask {
+  who: string;
+  shot: Shot;
+  n: number;
+}
+
+/** A set shot as the rig plays it. */
+export interface Pose {
+  from: THREE.Vector3;
+  at: THREE.Vector3;
+  fov: number;
+  shot?: Shot;
+  /** Only in a shot set the old way (camera.ts `cine =`). */
+  blend?: number;
+  out?: number;
+  cut?: boolean;
+}
+
+/** The arm as nobody asks for it. */
+export const BASE = { arm: 4.3, lift: 0 } as const;
+
+const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
+const _f = new THREE.Vector3();
+const _r = new THREE.Vector3();
+const _u = new THREE.Vector3();
+const _d = new THREE.Vector3();
+const _s = { x: 0, y: 0, z: 0 };
+const _up = new THREE.Vector3(0, 1, 0);
+
+export class Director {
+  private asks = new Map<string, Ask>();
+  private n = 0;
+  /** The view's heading and pitch: the rig's own, which only this and the thumb turn. */
+  constructor(
+    private rig: { yaw: number; pitch: number },
+    private physics: Physics,
+    private camera: THREE.PerspectiveCamera,
+  ) {}
+  /** What is drawn near the lens; set once the world is built. */
+  drawn: DrawnNear | null = null;
+  /** People who may stand between (bodies.ts), or null. */
+  people: { between(eye: P3, p: P3, hero: P3): boolean } | null = null;
+  /** The drifter, whom shots look past by default; set by the rig each frame. */
+  hero: P3 = { x: 0, y: 0, z: 0 };
+  dead = false;
+
+  // ---- asking
+
+  /** Ask for a shot, or change what `who` asked for. Call once, or every frame with the same object. */
+  ask(who: string, shot: Shot): void {
+    const a = this.asks.get(who);
+    if (a) {
+      if (a.shot !== shot && (isSet(a.shot) !== isSet(shot) || a.shot.rank !== shot.rank)) a.n = ++this.n;
+      a.shot = shot;
+    } else this.asks.set(who, { who, shot, n: ++this.n });
+  }
+
+  drop(who: string): void {
+    this.asks.delete(who);
+  }
+
+  /** What `who` is asking for, live or waiting. */
+  asked(who: string): Shot | null {
+    return this.asks.get(who)?.shot ?? null;
+  }
+
+  /** The rank that has the lens now. */
+  get top(): Rank {
+    const t = topShot(this.asks.values());
+    const r = t ? t.shot.rank : 'play';
+    return this.dead && rankOf(r) < rankOf('death') ? 'death' : r;
+  }
+
+  /** Is the shot `who` asked for the one on the screen? */
+  live(who: string): boolean {
+    return !!this.liveAsk && this.liveAsk.who === who;
+  }
+
+  // ---- the arm: each part from the highest rank that names it
+
+  private named<K extends 'arm' | 'lift' | 'second'>(k: K): Shot[K] | undefined {
+    return topShot(this.asks.values(), (s) => !isSet(s) && s[k] !== undefined)?.shot[k];
+  }
+  get arm(): number {
+    return this.named('arm') ?? BASE.arm;
+  }
+  get lift(): number {
+    return this.named('lift') ?? BASE.lift;
+  }
+  /** Who is kept beside him in the picture. */
+  get second(): P3 | null {
+    return this.named('second') ?? null;
+  }
+
+  // ---- turning the view
+
+  /** Seconds since the thumb last moved the view. */
+  idle = 9;
+  /** How far the thumb has leaned the lens round a talk or a scene. */
+  private lean = 0;
+  private leanUp = 0;
+
+  /** The thumb's look this frame. True when it turned something other than the player's own view. */
+  thumb(dt: number, x: number, y: number): boolean {
+    const moved = Math.abs(x) + Math.abs(y) > THUMB.still;
+    this.idle = moved ? 0 : this.idle + dt;
+    const a = this.liveAsk;
+    if (!moved || !a) return false;
+    if (a.shot.yields || rankOf(a.shot.rank) < rankOf('talk')) {
+      this.drop(a.who);
+      this.liveAsk = null;
+      return false;
+    }
+    this.lean = Math.max(-THUMB.lean, Math.min(THUMB.lean, this.lean - x));
+    this.leanUp = Math.max(-THUMB.leanUp, Math.min(THUMB.leanUp, this.leanUp - y));
+    return true;
+  }
+
+  /**
+   * Turn the view toward the way `who` is going (a ride down a line, the wire,
+   * a ladder). Only while they have the lens and the thumb has been still for
+   * `after` seconds. `rate` is per second; `pitch` likewise if given.
+   */
+  follow(rank: Rank, heading: number, rate: number, dt: number, o: { pitch?: number; pitchRate?: number; after?: number } = {}): void {
+    if (rankOf(rank) < rankOf(this.top) || this.idle < (o.after ?? THUMB.quiet)) return;
+    this.rig.yaw = wrap(this.rig.yaw + wrap(heading - this.rig.yaw) * (1 - Math.exp(-rate * dt)));
+    if (o.pitch !== undefined) this.rig.pitch += (o.pitch - this.rig.pitch) * (1 - Math.exp(-(o.pitchRate ?? rate) * dt));
+  }
+
+  /** The gun drawn a little toward what it is nearly on: never against the thumb. */
+  assist(dyaw: number, dpitch: number, thumbX: number, thumbY: number): void {
+    if (dyaw * -thumbX >= 0) this.rig.yaw = wrap(this.rig.yaw + dyaw);
+    if (dpitch * thumbY >= 0) this.rig.pitch += dpitch;
+  }
+
+  /** What he stands on turned under him (a train on a bend): the view turns with it. */
+  carry(dyaw: number): void {
+    this.rig.yaw = wrap(this.rig.yaw + dyaw);
+  }
+
+  /** The picture is cut (a ride in, a waking, the end of a duel): it opens looking this way. */
+  cutTo(heading: number, pitch?: number): void {
+    this.rig.yaw = wrap(heading);
+    if (pitch !== undefined) this.rig.pitch = pitch;
+  }
+
+  // ---- set shots
+
+  private liveAsk: Ask | null = null;
+  private pose: Pose = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: 40, shot: { rank: 'play' } };
+  /** The try (director-logic.ts `TRIES`) the live shot stands on. */
+  private at = 0;
+  private bad = 0;
+  private judgeT = 0;
+  private fadeNear = 0;
+  private fadeLine = 0;
+  private wantNear = false;
+  private wantLine = false;
+  readonly seen: Seen = { built: 0, rock: 0, soon: 0, rockSoon: 0, sight: 1, inside: false };
+  private raysTall = judgeRays(true);
+  private raysWide = judgeRays(false);
+  private dirs = new Float32Array(64 * 3);
+  private out = new Float32Array(64);
+  private pts: P3[] = [];
+
+  /** The set shot on the screen now, or null: the arm has it. Call once a frame, after everyone has moved. */
+  setShot(dt: number): Pose | null {
+    const t = topShot(this.asks.values());
+    const a = t && isSet(t.shot) && rankOf(t.shot.rank) >= rankOf(this.top) ? t : null;
+    const fresh = a !== this.liveAsk || (a && a.shot !== this.pose.shot && (a.shot.blend ?? 0) === 0 && !a.shot.fixed);
+    this.liveAsk = a;
+    if (!a) {
+      this.lean = this.leanUp = 0;
+      return null;
+    }
+    const s = a.shot;
+    this.pose.shot = s;
+    this.pose.fov = this.camera.aspect < 1 ? (s.fovTall ?? s.fov ?? 50) : (s.fov ?? 34);
+    if (fresh) {
+      this.bad = 0;
+      this.judgeT = 0;
+      this.at = this.pick(s);
+    } else {
+      this.judgeT -= dt;
+      if (this.judgeT <= 0) {
+        this.judgeT = JUDGE.every;
+        this.place(s, this.at, this.pose);
+        this.look(this.pose.from, this.pose.at, this.pose.fov, this.points(s));
+        const ok = passes(this.seen);
+        this.bad = ok ? 0 : this.bad + JUDGE.every;
+        if (this.bad > JUDGE.patience && !s.fixed) {
+          this.bad = 0;
+          const now = worth(this.seen);
+          const was = this.at;
+          const to = this.pick(s);
+          // (moved only for a clearly better spot)
+          if (worth(this.seen) < now + 0.3) this.at = was;
+          else this.at = to;
+        }
+        this.want();
+      }
+    }
+    this.place(s, this.at, this.pose);
+    // the thumb leans it round what it looks at, and it comes back when he lets go
+    if (this.idle > THUMB.hold) {
+      const k = Math.exp(-dt * 3);
+      this.lean *= k;
+      this.leanUp *= k;
+    }
+    if (Math.abs(this.lean) + Math.abs(this.leanUp) > 1e-3) {
+      _d.subVectors(this.pose.from, this.pose.at);
+      const flat = Math.hypot(_d.x, _d.z);
+      const el = Math.max(-0.5, Math.min(1.2, Math.atan2(_d.y, flat) + this.leanUp));
+      const len = _d.length();
+      const h = Math.atan2(_d.x, _d.z) + this.lean;
+      this.pose.from.set(this.pose.at.x + Math.sin(h) * Math.cos(el) * len, this.pose.at.y + Math.sin(el) * len, this.pose.at.z + Math.cos(h) * Math.cos(el) * len);
+    }
+    return this.pose;
+  }
+
+  /** Where the lens stands and looks for shot `s` on try `i`. */
+  private place(s: Shot, i: number, p: { from: THREE.Vector3; at: THREE.Vector3 }): void {
+    const subject = s.subject ?? s.from!;
+    const to = s.toward ?? this.hero;
+    p.at.set(subject.x, subject.y, subject.z);
+    const t = TRIES[i]!;
+    if (s.from) {
+      if (i === 0) p.from.set(s.from.x, s.from.y, s.from.z);
+      else {
+        // (a spot laid out by hand, moved round what it looks at)
+        const dx = s.from.x - subject.x;
+        const dz = s.from.z - subject.z;
+        const d = Math.hypot(dx, dz) || 1;
+        const a = Math.atan2(dx, dz) + (t.mirror ? -1 : 1) * (t.turn || 0.35);
+        p.from.set(subject.x + Math.sin(a) * d * t.k, s.from.y + t.up, subject.z + Math.cos(a) * d * t.k);
+      }
+    } else {
+      shotSpot(subject, to, s.dist ?? 2.2, s.height ?? 0.1, s.side ?? 0.2, t, _s);
+      p.from.set(_s.x, _s.y, _s.z);
+    }
+    p.at.y += this.camera.aspect < 1 ? (s.aimTall ?? s.aim ?? 0) : (s.aim ?? 0);
+    if (s.share) p.at.lerp(_d.set(to.x, s.toward ? to.y : subject.y, to.z), s.share);
+  }
+
+  /** What must be in plain sight in shot `s`. */
+  private points(s: Shot): P3[] {
+    const p = this.pts;
+    p.length = 0;
+    if (s.subject) p.push(s.subject);
+    if (s.subject && s.share && s.toward) p.push(s.toward);
+    return p;
+  }
+
+  /** The first try that passes, or the best of them; the picture it found is left in `seen`. */
+  private pick(s: Shot): number {
+    const pose = this.tryPose;
+    let best = 0;
+    let bestW = -Infinity;
+    const n = s.fixed ? 1 : TRIES.length;
+    for (let i = 0; i < n; i++) {
+      this.place(s, i, pose);
+      this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+      if (passes(this.seen)) {
+        best = i;
+        bestW = Infinity;
+        break;
+      }
+      const w = worth(this.seen);
+      if (w > bestW) {
+        bestW = w;
+        best = i;
+      }
+    }
+    if (bestW !== Infinity) {
+      this.place(s, best, pose);
+      this.look(pose.from, pose.at, this.pose.fov, this.points(s));
+    }
+    this.want();
+    return best;
+  }
+  private tryPose = { from: new THREE.Vector3(), at: new THREE.Vector3() };
+
+  private want(): void {
+    this.wantNear = this.seen.soon > JUDGE.soonMost;
+    this.wantLine = this.seen.sight < 0.99;
+  }
+
+  /**
+   * Judge the picture from `eye` looking at `at`: how much of it something
+   * near the lens fills, and whether `points` are in sight. Into `seen`.
+   */
+  look(eye: THREE.Vector3, at: THREE.Vector3, fov: number, points: readonly P3[]): Seen {
+    const seen = this.seen;
+    const tall = this.camera.aspect < 1;
+    const rays = tall ? this.raysTall : this.raysWide;
+    _f.subVectors(at, eye).normalize();
+    _r.crossVectors(_f, _up).normalize();
+    _u.crossVectors(_r, _f);
+    const v = Math.tan((fov * Math.PI) / 360);
+    const h = v * this.camera.aspect;
+    let n = 0;
+    for (const q of rays) {
+      _d.copy(_f).addScaledVector(_r, q.x * h).addScaledVector(_u, q.y * v).normalize().toArray(this.dirs, n * 3);
+      n++;
+    }
+    if (this.drawn) this.drawn.cast(eye, this.dirs, n, JUDGE.soon, this.out);
+    else this.out.fill(JUDGE.soon);
+    let built = 0;
+    let rock = 0;
+    let soon = 0;
+    let rockSoon = 0;
+    for (let i = 0; i < n; i++) {
+      _d.fromArray(this.dirs, i * 3);
+      const hit = this.physics.raycast(eye, _d, JUDGE.soon, QUERY_SOLID);
+      if (hit && this.physics.terrainHandles.has(hit.collider.handle) && hit.dist < this.out[i]!) {
+        rockSoon++;
+        if (hit.dist < JUDGE.near) rock++;
+        continue;
+      }
+      if (this.out[i]! < JUDGE.near) built++;
+      if (this.out[i]! < JUDGE.soon) soon++;
+    }
+    seen.built = built / n;
+    seen.rock = rock / n;
+    seen.soon = soon / n;
+    seen.rockSoon = rockSoon / n;
+    // the points that matter, and a hand to either side of each, stopping short of the body they are in
+    let clear = 0;
+    for (let k = 0; k < points.length * 3; k++) {
+      const p = points[(k / 3) | 0]!;
+      const o = ((k % 3) - 1) * 0.16;
+      _d.set(p.x + _r.x * o - eye.x, p.y - eye.y, p.z + _r.z * o - eye.z);
+      const far = _d.length() - 0.45;
+      _d.normalize();
+      let ok = !this.people || !this.people.between(eye, p, this.hero);
+      if (far > 0.05) {
+        const hit = this.physics.raycast(eye, _d, far, QUERY_SOLID);
+        if (hit && this.physics.terrainHandles.has(hit.collider.handle)) ok = false;
+        if (ok && this.drawn) {
+          _d.toArray(this.dirs, 0);
+          this.drawn.cast(eye, this.dirs, 1, far, this.out);
+          ok = this.out[0]! >= far;
+        }
+      }
+      if (ok) clear++;
+    }
+    seen.sight = points.length ? clear / (points.length * 3) : 1;
+    seen.inside = this.physics.sphereCast(eye, _up, 0.1, 0.02, QUERY_SOLID, true) < 1e-3;
+    return seen;
+  }
+
+  // ---- fading what is in the way
+
+  private armT = 0;
+  /** Judge the arm's own picture (`points`: him, and the foe beside him). In first person nothing fades. */
+  judgeArm(dt: number, at: THREE.Vector3, fov: number, points: readonly P3[], on: boolean): void {
+    if (!on) {
+      this.wantNear = this.wantLine = false;
+      return;
+    }
+    this.armT -= dt;
+    if (this.armT > 0) return;
+    this.armT = JUDGE.every;
+    const s = this.look(this.camera.position, at, fov, points);
+    this.want();
+    const step = JUDGE.every;
+    if (s.rockSoon > JUDGE.rockSoon) this.pull = Math.max(JUDGE.pull, this.pull - step * (s.rock > JUDGE.most * 0.6 ? 5 : 2.2));
+    else if (s.rockSoon < JUDGE.rockGone) this.pull = Math.min(1, this.pull + step * 0.35);
+  }
+  /** The share of its length the arm keeps: under 1 with rock at the lens. */
+  pull = 1;
+
+  /** Ease the fades and hand them to the materials. */
+  fades(dt: number): void {
+    const ease = (v: number, want: boolean) => (want ? Math.min(1, v + dt / 0.12) : Math.max(0, v - dt / 0.35));
+    // (already too much of the picture: at once)
+    this.fadeNear = this.wantNear && this.seen.built > JUDGE.most * 0.7 ? 1 : ease(this.fadeNear, this.wantNear);
+    this.fadeLine = ease(this.fadeLine, this.wantLine);
+    atmo.uLensFade.value.set(this.fadeNear, this.fadeLine);
+  }
+}

@@ -59,7 +59,7 @@ function game(r: Rig): { g: Game; u: Unstuck; pl: Player } {
     terrain: { heightAt: r.probe.heightAt },
     player: pl,
     state: { dead: false, save: { discovered: [] } },
-    cam: { yaw: 0, arrive() {} },
+    cam: { yaw: 0, arrive() {}, director: { cutTo() {} } },
   } as unknown as Game;
   const u = new Unstuck(g);
   u.posts = () => POST;

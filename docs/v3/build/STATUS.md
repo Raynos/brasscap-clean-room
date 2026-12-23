@@ -26,9 +26,20 @@ merges first, alone.
 - Walking that slides, rounds and vaults, proved by 80 runs; Talk beats Mount
   (Solid, first part).
 - Hand-keyed gun draw, barrels on the mark, reload round by round (Beasts).
-- 862 tests pass; one is marked as an expected failure.
+- One camera director with ranks (Solid); the body's own gun draw (Beasts).
+- 888 tests pass; one is an expected failure: the mare still snags.
+
+## Open
+
+- `unstuck.world.test.ts`, "every cage, at every stop", failed once in a full
+  run on a busy machine, then passed in two full runs and three alone. Cause
+  not found. Solid owns it.
 
 ## Waiting
+
+- **World's carved rock** (`194ddf2`) looks superb and waits on two things:
+  Main Street at 1,096,782 triangles on the simulated phone, over 1,039,000,
+  and one hidden desktop camera spot in `camera.world.test.ts`.
 
 - **Story waits for a full fresh start.** The roof run was played by the lead
   and works; roof to quest 2 with real controls is not proved yet. Faults sent

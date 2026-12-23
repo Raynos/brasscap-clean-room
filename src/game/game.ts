@@ -14,6 +14,7 @@ import { Terrain, createFarGround } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
+import { built, DrawnNear } from './drawn';
 import { PlantLens } from './lens';
 import { Combat } from './combat';
 import { DUNGEON_SPAWNS } from './data/dungeon-spawns';
@@ -180,6 +181,9 @@ export class Game {
     g.player = new Player(physics, g.gfx.scene);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
+    // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
+    const drawn = (g.cam.director.drawn = new DrawnNear());
+    drawn.add(g.world.group, built);
     const q = new URLSearchParams(location.search);
     const saved = q.has('new') ? null : readSave(defaultStorage(), undefined, g.worldStamp);
     g.state = new PlayerState(saved?.data ?? newGame());
@@ -219,7 +223,7 @@ export class Game {
       }
     }
     g.player.teleport(sx, sy, sz, yaw);
-    g.cam.yaw = yaw;
+    g.cam.director.cutTo(yaw);
     g.unstuck = new Unstuck(g);
 
     // ---- cheats for testing: ?lvl=8&gear (the kit a well-geared drifter has at that level, data/kit.ts) or ?gear=id,id

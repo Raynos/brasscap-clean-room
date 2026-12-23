@@ -1,0 +1,150 @@
+// The director with a real physics world and a bare rig: ranks, leaving no
+// trace, the thumb, and set shots that find a clear spot or fade what is in the way.
+import * as THREE from 'three';
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { Physics } from '../physics/physics';
+import { atmo } from '../render/atmosphere';
+import { BASE, Director } from './director';
+import { DrawnNear } from './drawn';
+
+const DT = 1 / 60;
+let ph: Physics;
+let cam: THREE.PerspectiveCamera;
+let rig: { yaw: number; pitch: number };
+let d: Director;
+let world: THREE.Group;
+
+const wall = (x: number, y: number, z: number, w: number, h: number, t: number) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, t), new THREE.MeshBasicMaterial());
+  m.position.set(x, y, z);
+  world.add(m);
+};
+const built = () => {
+  world.updateMatrixWorld(true);
+  d.drawn = new DrawnNear();
+  d.drawn.add(world, () => true);
+};
+const run = (secs: number) => {
+  let p = null;
+  for (let t = 0; t < secs; t += DT) {
+    p = d.setShot(DT);
+    d.fades(DT);
+  }
+  return p;
+};
+const face = { x: 0, y: 1.6, z: 0 };
+
+beforeAll(async () => {
+  ph = await Physics.create();
+});
+beforeEach(() => {
+  cam = new THREE.PerspectiveCamera(60, 1.6, 0.05, 500);
+  rig = { yaw: 0, pitch: 0 };
+  d = new Director(rig, ph, cam);
+  d.hero = { x: 0, y: 0, z: 2 };
+  world = new THREE.Group();
+});
+
+describe('asking', () => {
+  it('each part of the arm comes from the highest that names it, and nobody leaves a trace', () => {
+    d.ask('horse', { rank: 'ride', arm: 6 });
+    d.ask('queen', { rank: 'boss', arm: 8.4, lift: 1.5 });
+    expect([d.top, d.arm, d.lift]).toEqual(['boss', 8.4, 1.5]);
+    // the horse gets off first: the old "boom before me" put the wrong one back here
+    d.drop('horse');
+    expect(d.arm).toBe(8.4);
+    d.drop('queen');
+    expect([d.top, d.arm, d.lift]).toEqual(['play', BASE.arm, BASE.lift]);
+  });
+
+  it('a talk waits behind a scene, and death before both of them but the scene', () => {
+    d.ask('talk', { rank: 'talk', subject: face });
+    d.ask('intro', { rank: 'scene', from: { x: 5, y: 2, z: 5 }, subject: face });
+    expect(d.setShot(DT)!.from.x).toBe(5);
+    d.drop('intro');
+    expect(d.setShot(DT)!.from.x).toBeLessThan(3);
+    d.dead = true;
+    expect(d.setShot(DT)).toBeNull();
+    expect(d.top).toBe('death');
+  });
+});
+
+describe('the thumb', () => {
+  it('stops the view being turned for him at once', () => {
+    d.idle = 5;
+    d.follow('ride', 1, 4, 0.1);
+    expect(rig.yaw).toBeGreaterThan(0.2);
+    const y = rig.yaw;
+    d.thumb(DT, 0.01, 0);
+    d.follow('ride', 1, 4, 0.1);
+    expect(rig.yaw).toBe(y);
+  });
+
+  it('ends a view he is only being shown, and leans a talk', () => {
+    d.ask('vista', { rank: 'play', from: { x: 1, y: 1, z: 1 }, subject: face, yields: true });
+    d.setShot(DT);
+    expect(d.thumb(DT, 0.01, 0)).toBe(false);
+    expect(d.setShot(DT)).toBeNull();
+    d.ask('talk', { rank: 'talk', subject: face });
+    const a = d.setShot(DT)!.from.clone();
+    expect(d.thumb(DT, 0.3, 0)).toBe(true);
+    const b = d.setShot(DT)!.from.clone();
+    expect(b.distanceTo(a)).toBeGreaterThan(0.3);
+    expect(b.distanceTo(d.setShot(DT)!.at)).toBeCloseTo(a.distanceTo(d.setShot(DT)!.at), 4);
+    for (let t = 0; t < 4; t += DT) {
+      d.thumb(DT, 0, 0);
+      d.setShot(DT);
+    }
+    expect(d.setShot(DT)!.from.distanceTo(a)).toBeLessThan(0.01);
+  });
+
+  it('is not pulled against by the gun', () => {
+    d.assist(0.02, 0, 0.05, 0); // (looking right turns the yaw down)
+    expect(rig.yaw).toBe(0);
+    d.assist(-0.02, 0, 0.05, 0);
+    expect(rig.yaw).toBeCloseTo(-0.02, 9);
+  });
+});
+
+describe('a set shot', () => {
+  it('goes over the other shoulder when a post hides the face', () => {
+    built();
+    d.ask('talk', { rank: 'talk', subject: face, dist: 2 });
+    const was = d.setShot(DT)!.from.clone();
+    d.drop('talk');
+    d.setShot(DT);
+    wall(was.x * 0.5, 1.5, was.z * 0.5, 0.3, 3, 0.3);
+    built();
+    d.ask('talk', { rank: 'talk', subject: face, dist: 2 });
+    const now = d.setShot(DT)!.from;
+    expect(Math.sign(now.x)).toBe(-Math.sign(was.x));
+    expect(d.seen.sight).toBe(1);
+  });
+
+  it('fades what is in the way when there is nowhere better, and lets it come back', () => {
+    // a tent round the speaker, a hand from every place the lens could stand
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * Math.PI * 2;
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.35, 6, 0.05), new THREE.MeshBasicMaterial());
+      m.position.set(Math.sin(a), 1.5, Math.cos(a));
+      m.rotation.y = a;
+      world.add(m);
+    }
+    built();
+    d.ask('talk', { rank: 'talk', subject: face, dist: 2 });
+    run(0.5);
+    expect(d.seen.sight).toBeLessThan(1);
+    expect(atmo.uLensFade.value.y).toBe(1);
+    d.drawn = null;
+    run(1);
+    expect(atmo.uLensFade.value.y).toBe(0);
+  });
+
+  it('a shot laid out by hand moves as it was drawn', () => {
+    wall(0, 1.5, 2, 4, 3, 0.2);
+    built();
+    d.ask('crane', { rank: 'scene', from: { x: 0, y: 1.6, z: 4 }, subject: face, fixed: true });
+    expect(run(1)!.from.z).toBe(4);
+    expect(atmo.uLensFade.value.y).toBe(1);
+  });
+});
