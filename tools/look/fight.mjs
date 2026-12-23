@@ -26,6 +26,7 @@ const shots={
   flinches:[take(rust,'arm',hit),take(rifle,'leg',hit),take(gun,'head',hit)],
   hats:[gun,rust,rifle].map(id=>take(id,'hat',[0,.11,.22,.36,.5,.68,.84,1.26])),
   impacts:['head','arm','chest','leg'].map(zone=>take(gun,zone,hit)),
+  ledge:[gun,rifle,rust].map(id=>take(id,'edge',[0,.25,.39,.53,.65,.76,.9,1.32])),
   ground:[take(gun,'slope',fall),take(rifle,'step',fall),take(rust,'edge',fall)],
   gang:[take(rifle,'cover',pause),take(gun,'reload',pause),take(rust,'retreat',pause)],
   rally:[take(gun,'shout',pause),take(rifle,'panic',pause),take(rust,'stagger',fall)],
@@ -39,7 +40,7 @@ const shots={
 function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildWeapon,fairAttack,reactionOf,Mob) {
   const T=A.THREE,g=A.g,p=g.player;
   const tick=g.cam.update.bind(g.cam);
-  let body,h,anim,clock,action,ground,gun,who,corpse,profile,baseline,release;
+  let body,h,anim,clock,action,ground,gun,who,corpse,profile,baseline,release,ledge;
   g.cam.update=(dt,pl)=>{
     tick(dt,pl);
     if(g.combat.held)g.combat.held.mesh.visible=false;
@@ -78,7 +79,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       const groundY=(x,y,z)=>flat.y+1.1+(act==='slope'?(z-flat.z)*Math.tan(.26):
         act==='step'?(z-flat.z>.35?-.145:0):x-flat.x<-.28?-1.1:0);
       corpse=Object.assign(Object.create(Mob.prototype),{def,body,pos,lean:[0,0],leanTo:[0,0],
-        leanAt:-1,deadT:0,yaw:0,host:{physics:{groundY}}});
+        leanAt:-1,deadT:0,yaw:0,vel:new T.Vector3(),host:{physics:{groundY}}});
     }
     gun=null;
     if(['draw','holster','moving reload','sabre'].includes(act)){
@@ -107,7 +108,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(['head','arm','chest','leg'].includes(act))body.flinch(.82,0,baseline?undefined:{site:act,left:false});
     if(act==='stagger')body.stagger(1.57);
     if(act==='hat')body.die(0,false,true);
-    if(floor)body.die({slope:0,step:Math.PI,edge:1.57}[act]);
+    if(floor){body.die({slope:0,step:Math.PI,edge:1.57}[act]);if(baseline)anim.surface=undefined}
     if(['heavy','slam','slash','coals','throw','charge','shot','fan'].includes(act)){
       const kind={slam:'aoe',slash:'melee',heavy:'melee',coals:'spit',fan:'shot'}[act]??act;
       body.attack(fairAttack({kind,anim:act,windup,shots:act==='fan'?6:id==='boss_crowe'?2:3,fuse:1.6}));
@@ -120,7 +121,12 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     while(clock<t-1e-6){
       const dt=Math.min(1/60,t-clock);
       clock+=dt;
-      if(corpse){corpse.deadT=clock;corpse.lie(dt)}
+      if(corpse){
+        corpse.deadT=clock;
+        const p=corpse.pos;
+        corpse.settle(corpse.host.physics.groundY(p.x,p.y+.6,p.z),dt);
+        corpse.lie(dt);
+      }
       if(action==='walk')body.setMove(clock>=4?1.8:0,0,0);
       if(action==='landing'){
         if(!anim.grounded&&clock>=.3)anim.land(5);
@@ -138,7 +144,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(who.startsWith('boss_')){d=3.25;angle=-.48;up=1.14}
     if(['slope','step','edge','rise','last','fall'].includes(action)){
       d=5.1;angle=action==='edge'?.32:-1.19;up=.68;rise=1.45;
-      if(action==='edge')at.x-=.59*s;
+      if(action==='edge'){at.x=flat.x-(.36+1.31*Math.min(1,t/.78))*s;at.y=flat.y+.68;rise=1.32;angle=-.73;d=5.58}
       else ahead=['fall','step'].includes(action)?.61:-.61;
     }
     if(['draw','holster','moving reload'].includes(action)){angle=-.98;d=2.19}
@@ -148,6 +154,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(action==='sabre'){angle=-.27;d=3.72}
     if(release){angle=who==='boss_bess'?2.31:who==='boss_crowe'?-1.06:.76;d=2.98;rise=.16}
     if(profile){angle=-Math.PI/2;d=4.04;rise=.1}
+    if(ledge){angle=0;d=5.86;rise=.22}
     at.y+=up*s;at.z+=ahead*s;
     const from=at.clone().add(new T.Vector3(d*Math.sin(angle)*s,rise,d*Math.cos(angle)*s));
     g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:53,fovTall:53,fixed:true,blend:0});
@@ -157,6 +164,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
   window.sheet=document.createElement('canvas');
   const ctx=sheet.getContext('2d');
   window.board=(name,rows)=>{
+    ledge=name.startsWith('ledge');
     release=name.startsWith('release');
     profile=name.startsWith('profile')||name.startsWith('flinches');
     baseline=name.endsWith('before');

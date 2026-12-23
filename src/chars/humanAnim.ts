@@ -1,6 +1,7 @@
 // Procedural animation for people: a locomotion cycle driven by speed, air
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
+import type { FallGround } from './fallGround';
 import { FlyingHat } from './flyingHat';
 import { protect, fold, type Impact } from './impact';
 import { HIT_CLIPS } from './hitClips';
@@ -699,6 +700,7 @@ export class HumanAnim {
   vy = 0;
   carry: Carry = 'none';
   fight?: FightPose;
+  surface?: FallGround;
   private flyingHat?: FlyingHat;
 
   loseHat(from: number) {
@@ -1668,27 +1670,40 @@ export class HumanAnim {
     const hips = bones[B.hips]!;
     hips.updateMatrixWorld(true);
     _floor.copy(root.matrixWorld).invert();
+    const k = root.matrixWorld.getMaxScaleOnAxis();
+    const base = root.matrixWorld.elements[13];
     let low = 0;
-    for (const [bone, r, along] of TRUNK) low = Math.min(low, _fp.set(0, along, 0).applyMatrix4(bones[bone]!.matrixWorld).applyMatrix4(_floor).y - r);
+    for (const [bone, r, along] of TRUNK) {
+      _fp.set(0, along, 0).applyMatrix4(bones[bone]!.matrixWorld);
+      const y = _fx.copy(_fp).applyMatrix4(_floor).y;
+      const lift = this.surface?.lift(bone, y, _fp.y, base, k) ?? 0;
+      low = Math.min(low, y - r - lift);
+    }
     if (low < 0) {
       hips.position.y -= low;
       hips.updateMatrixWorld(true);
     }
-    _fu.set(0, 1, 0).transformDirection(root.matrixWorld);
-    const k = root.matrixWorld.getMaxScaleOnAxis();
+    _fu.set(0, 1, 0);
+    if (!this.surface?.fitted) _fu.transformDirection(root.matrixWorld);
     for (const [bone, end, r] of LIMBS) {
       const b = bones[bone]!;
       _fp.setFromMatrixPosition(b.matrixWorld);
       // (a foot's far end is its toe)
       if (end < 0) _fe.set(0, -0.06, 0.17).applyMatrix4(b.matrixWorld);
       else _fe.setFromMatrixPosition(bones[end]!.matrixWorld);
-      const under = r - _fx.copy(_fe).applyMatrix4(_floor).y;
-      if (under <= 0) continue;
+      const y = _fx.copy(_fe).applyMatrix4(_floor).y;
+      const j = end < 0 ? bone : end;
+      let under = r - y + (this.surface?.lift(j, y, _fe.y, base, k) ?? 0);
+      if (under <= 0) {
+        if (!this.surface || j === B.shinL || j === B.shinR || j === B.foreL || j === B.foreR) continue;
+        under = this.surface.settle(j, -under);
+        if (!under) continue;
+      }
       // swung up about its own joint until the far end lies on the ground
       _fe.sub(_fp);
       const len = _fe.length();
       const up = _fe.dot(_fu) / len;
-      const to = Math.min(0.98, up + (under * k) / len);
+      const to = THREE.MathUtils.clamp(up + (under * k) / len, -.995, .98);
       _fx.crossVectors(_fe, _fu).normalize();
       _fq.setFromAxisAngle(_fx, Math.asin(to) - Math.asin(THREE.MathUtils.clamp(up, -1, 1)));
       b.parent!.getWorldQuaternion(_fr);
