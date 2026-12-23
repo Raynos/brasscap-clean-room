@@ -119,7 +119,7 @@ export class Dresser {
    */
   readonly grassMat = makeLit({ wind: 0.5, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
   /** Fixed lights to register once the scene is built (lanterns, fires). */
-  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number }[] = [];
+  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number; haloScale?: number }[] = [];
   /** Where flames burn (the effects system puts fire and smoke here). */
   readonly fires: THREE.Vector3[] = [];
   /** Slopes of loose ground, drawn with the terrain's material. */

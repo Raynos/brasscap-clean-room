@@ -48,7 +48,7 @@ export interface RoomCtx {
   solid(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number): void;
   /** An upright round one, from the floor (or `y`). */
   post(x: number, z: number, r: number, h: number, y?: number): void;
-  light(x: number, y: number, z: number, radius: number, intensity?: number): void;
+  light(x: number, y: number, z: number, radius: number, intensity?: number, haloScale?: number): void;
   sign(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, style?: SignStyle): void;
   /** A place to work at what has just been built (spots.ts): the boots on the floor, the way they face, the height worked at, the free radius. */
   spot(id: string, job: JobName, x: number, z: number, yaw: number, surface: number, clearance: number): void;
@@ -243,8 +243,8 @@ export function hollow(d: Dresser, s: HollowSpec): void {
         const p = m.xf(px, y, pz);
         d.post(p.x, p.y, p.z, r, ph);
       },
-      light: (px, py, pz, radius, intensity = 1) => {
-        d.lamps.push({ pos: m.xf(px, py, pz), color: 0xffa24a, radius, flicker: 0.1, intensity });
+      light: (px, py, pz, radius, intensity = 1, haloScale) => {
+        d.lamps.push({ pos: m.xf(px, py, pz), color: 0xffa24a, radius, flicker: 0.1, intensity, haloScale });
         glows.push({ x: px, y: py, z: pz, r: radius, k: intensity });
       },
       sign: (text, sx, sy, sz, syaw, sw, sh, style) => {
@@ -785,10 +785,11 @@ function saloon(c: RoomCtx): void {
     }
     put(m, -0.62, y, 0, 0, () => brassBell(m, 0.2));
   });
-  shadeLamp(m, BX + 0.35, fl + 2.45, BZ + 1.6, G - 0.05);
-  shadeLamp(m, BX + 0.35, fl + 2.45, BZ - 1.8, G - 0.05);
-  c.light(BX + 0.1, fl + 2.1, BZ + 1.5, 5.5, 0.95);
-  c.light(BX + 0.1, fl + 2.1, BZ - 1.7, 5.5, 0.95);
+  const wick = 1 / 3;
+  for (const dz of [1.6, -1.8]) {
+    shadeLamp(m, BX + 0.35, fl + 2.45, BZ + dz, G - 0.05);
+    c.light(BX + 0.35, fl + 2.38, BZ + dz, 5.5, 0.95, wick);
+  }
 
   // ---- the piano against the back wall, its stool, a picture either side
   put(m, -3.0, fl, zb, 0, () => {
@@ -804,8 +805,9 @@ function saloon(c: RoomCtx): void {
   sconce(m, 1.3, G + 1.6);
   sconce(m, -1.3, G + 1.6);
   m.pop();
-  c.light(-2.9, fl + 2.1, zb + 1.0, 6, 0.52);
-  c.light(0, G + 1.7, zb + 1.1, 7, 0.8);
+  // Back wall sconces above the piano. The gallery's bounce has no wick.
+  for (const x of [-4.2, -1.7]) c.light(x, fl + 2.122, zb + 0.18, 5.2, 0.32, wick);
+  c.light(0, G + 1.7, zb + 1.1, 7, 0.64, 0);
 
   // ---- the stove in the corner by the piano, its pipe going up through both storeys and the roof
   put(m, c.flue[0], fl, c.flue[1], 0.5, () => stove(m, top + roofRise(14) * (1 - Math.abs(c.flue[0]) / hx) - fl));
@@ -839,6 +841,9 @@ function saloon(c: RoomCtx): void {
     seat(px, pz, dealer + Math.PI);
     c.spot('saloon-cards', 'cards', px, pz, dealer + Math.PI, 0.768, 0.3);
   }
+  // A small flame below the dealer's chin. A broad pool at head height
+  // flattens both sides of his hat, especially on the phone's light map.
+  c.light(tx + 0.05, fl + 0.983, tz - 0.02, 2.2, 0.12, wick);
   table(tx, tz, [0.4, 2.0, 5.1], () => {
     oilLamp(m, 0.05, 0.768, -0.02);
     cards(m, -0.05, 0.771, 0.22, 4);
@@ -852,6 +857,7 @@ function saloon(c: RoomCtx): void {
     papers(m, -0.1, 0.768, 0.05, 2, 5, 0.3, 0.42);
     tumbler(m, -0.3, 0.768, -0.2);
   });
+  c.light(-1.37, fl + 0.983, -8.57, 2.2, 0.12, wick);
   table(-1.35, -8.6, [0.2, 2.2, 4.2], () => {
     oilLamp(m, -0.02, 0.768, 0.03);
     if (!fit('whisky', 0.2, 0.768, 0.12, -0.2)) bottle(m, 0.2, 0.768, 0.12, 21);
@@ -873,8 +879,7 @@ function saloon(c: RoomCtx): void {
   });
   // the wheel, from the middle truss
   wheelLamp(m, -0.6, G + 0.5, -6, top - 0.28, 1.05);
-  c.light(-0.6, G + 0.5, -6, 8.5, 0.6);
-  c.light(-1.3, fl + 1.6, -5.1, 4.5, 0.6);
+  c.light(-0.6, G + 0.5, -6, 6.5, 0.24, 0);
   // barrels and a crate under the stair's head, where the stock is waiting to be carried in
   barrel(m, -6.3, -9.0, fl, WOOD.raw);
   barrel(m, -6.25, -9.75, fl, WOOD.raw);
