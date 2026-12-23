@@ -18,6 +18,8 @@ export interface Foot {
   y: number;
   /** Toe down (+) or up (-), radians: the roll from heel to toe. */
   pitch: number;
+  /** Toe direction relative to the body. Locked in the world during stance. */
+  yaw: number;
   down: boolean;
   /** Swing, 0 at lift-off to 1 at the strike. */
   s: number;
@@ -29,7 +31,7 @@ export interface Foot {
   u: number;
 }
 
-const foot = (x: number): Foot => ({ x, z: 0, y: 0, pitch: 0, down: true, s: 0, lx: x, lz: 0, lp: 0, u: 0 });
+const foot = (x: number): Foot => ({ x, z: 0, y: 0, pitch: 0, yaw: Math.sign(x) * 0.13, down: true, s: 0, lx: x, lz: 0, lp: 0, u: 0 });
 const sat = (x: number) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
 /** Cycles per second at a speed (m/s); `sprint` 0..1. */
@@ -44,7 +46,16 @@ const OFF = 0.09;
 /** Seconds a settling step takes. */
 const SETTLE = 0.22;
 /** A foot this far behind its hip has to come up whatever the clock says, metres. */
-const REAR = 0.72;
+const REAR = 0.54;
+
+export const WALKS = {
+  regular: { tempo: 1, width: .085, lift: .079, slouch: 0, swing: 1, weight: .035 },
+  old: { tempo: 1.16, width: .109, lift: .047, slouch: .16, swing: .53, weight: .044 },
+  heavy: { tempo: .94, width: .139, lift: .071, slouch: .055, swing: .72, weight: .065 },
+  brisk: { tempo: 1.11, width: .067, lift: .105, slouch: -.02, swing: 1.22, weight: .027 },
+  tired: { tempo: .9, width: .094, lift: .052, slouch: .115, swing: .42, weight: .051 },
+};
+export type Walk = keyof typeof WALKS;
 
 export class Stride {
   readonly feet: [Foot, Foot] = [foot(STAND), foot(-STAND)];
@@ -76,12 +87,12 @@ export class Stride {
    * @param lead      standing: metres ahead of its mark the left foot belongs (a body that leans into a
    *                  blow steps into it)
    */
-  update(dt: number, phase: number, speed: number, moveAngle: number, dyaw: number, turn: number, run: number, sprint: number, lead = 0): void {
+  update(dt: number, phase: number, speed: number, moveAngle: number, dyaw: number, turn: number, run: number, sprint: number, lead = 0, style = WALKS.regular): void {
     const feet = this.feet;
     const moving = speed > 0.25;
     const dx = Math.sin(moveAngle);
     const dz = Math.cos(moveAngle);
-    const hz = cadence(speed, sprint);
+    const hz = cadence(speed, sprint) * (1 + (style.tempo - 1) * (1 - run));
     // the ground a planted foot can cover under the hip
     // (less at a run: the hips ride lower through the stance and the leg behind has to stay on the ground it has)
     const reach = 0.86 - 0.07 * run;
@@ -90,7 +101,7 @@ export class Stride {
     const S = moving ? (speed * duty) / hz : 0;
     // a walker's heel lands well ahead of the hip, a runner's foot nearly under it
     const front = (0.38 - 0.08 * run) * S;
-    const w = moving ? 0.085 - 0.03 * run : STAND;
+    const w = moving ? style.width * (1 - run) + .055 * run : STAND;
     const ch = Math.cos(turn);
     const sh = Math.sin(turn);
     // which way the foot rolls: heel to toe going ahead, toe to heel backing
@@ -115,12 +126,13 @@ export class Stride {
       const nz = -side * w * sh + (moving || i === 1 ? 0 : lead);
       const tx = nx + dx * front;
       const tz = nz + dz * front;
+      const yaw = turn + side * (moving ? .07 : .13);
+      f.yaw += ry;
       if (f.down) {
-        // the ground carries it back under the body
-        const x = f.x - dx * speed * dt;
-        const z = f.z - dz * speed * dt;
-        f.x = x * cy + z * sy;
-        f.z = -x * sy + z * cy;
+        // Travel is expressed in the NEW facing. Rotate the planted mark first.
+        const x = f.x, z = f.z;
+        f.x = x * cy + z * sy - dx * speed * dt;
+        f.z = -x * sy + z * cy - dz * speed * dt;
         const along = (f.x - nx) * dx + (f.z - nz) * dz;
         let lift: boolean;
         // (from a standstill the two do not leave together: one waits for the other to be well through)
@@ -129,7 +141,8 @@ export class Stride {
           const far = Math.hypot(f.x - nx, f.z - nz);
           // (the one further from its mark goes first; the other's mark is this one's mirrored)
           lift = far > OFF && o.down && far >= Math.hypot(o.x + nx, o.z - side * w * sh - (i === 1 ? lead : 0));
-          if (far > OFF) unsettled = true;
+          if (Math.abs(f.yaw - yaw) > .55 && o.down) lift = true;
+          if (lift || far > OFF) unsettled = true;
         }
         if (moving) {
           // heel first, flat under the hip, then up onto the toe as it falls behind
@@ -156,6 +169,7 @@ export class Stride {
           f.z = tz;
           f.y = 0;
           f.pitch = moving ? toeUp : 0;
+          f.yaw = yaw;
           this.stepped = i === 0 ? 1 : 2;
         } else {
           const s = f.s;
@@ -165,7 +179,8 @@ export class Stride {
           const m = speed * T * (0.35 * s * (1 - s) * (1 - s) + 0.55 * s * s * (s - 1));
           f.x = f.lx + (tx - f.lx) * h - dx * m;
           f.z = f.lz + (tz - f.lz) * h - dz * m;
-          const H = moving ? 0.07 + 0.23 * run + 0.1 * sprint : 0.05;
+          f.yaw += (yaw - f.yaw) * Math.min(1, dt * (9 + 12 * s));
+          const H = moving ? style.lift * (1 - run) + 0.3 * run + 0.1 * sprint : 0.05;
           f.y = H * Math.sin(Math.PI * Math.pow(s, 0.8));
           // a runner's heel flicks up behind before the knee comes through
           f.pitch = f.lp + ((moving ? toeUp : 0) - f.lp) * h + 0.5 * run * Math.sin(Math.PI * s) * (1 - s) * roll;
