@@ -13,7 +13,7 @@ import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
-import { guardBox } from './rails-logic';
+import { guardBoxes } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
 import type { Board, PrintPage } from './props/prints';
@@ -464,12 +464,12 @@ export class Dresser {
 
   /** The guards along the deadly drops (rails-data.ts): colliders only, the art lane dresses them. */
   guards(): void {
-    for (const s of RAILS) {
-      const b = guardBox(s.a, s.b);
-      _c.set(...b.center);
-      _h.set(...b.half);
-      this.physics.addBox(_c, _h, _q.set(...b.quat), GROUPS_RAIL);
-    }
+    for (const s of RAILS)
+      for (const b of guardBoxes(s.a, s.b)) {
+        _c.set(...b.center);
+        _h.set(...b.half);
+        this.physics.addBox(_c, _h, _q.set(...b.quat), GROUPS_RAIL);
+      }
   }
 
   /** All the arithmetic that depends on the builders, before the render objects exist. */

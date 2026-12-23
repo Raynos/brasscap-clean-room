@@ -20,6 +20,9 @@ export const GUARD = {
   thick: 0.2,
   /** Extra length at each end so neighbours overlap and leave no crack. */
   over: 0.1,
+  /** The most a tilted box may lean back from its upper end (m), and the rise of one step where it would lean more. */
+  lean: 0.2,
+  step: 0.4,
 } as const;
 
 export interface GuardBox {
@@ -55,6 +58,35 @@ export function guardBox(a: readonly number[], b: readonly number[]): GuardBox {
     half: [GUARD.thick / 2, (GUARD.height + GUARD.sink) / 2, len / 2 + GUARD.over],
     quat,
   };
+}
+
+/**
+ * The solids of a guard from a to b. A box tilted to a steep line leans: its top ends short of the upper post by
+ * height x sin(slope), and there one walked up and over (perdition-28, 41 degrees, 0.7 m open: a 100 m fall). So a
+ * steep one is a flight of upright boxes, each from under its own low end to a hip over its high end.
+ */
+export function guardBoxes(a: readonly number[], b: readonly number[]): GuardBox[] {
+  const dx = b[0]! - a[0]!;
+  const dy = b[1]! - a[1]!;
+  const dz = b[2]! - a[2]!;
+  const run = Math.hypot(dx, dz);
+  if ((GUARD.height * Math.abs(dy)) / (Math.hypot(run, dy) || 1) <= GUARD.lean) return [guardBox(a, b)];
+  const n = Math.ceil(Math.abs(dy) / GUARD.step);
+  const yaw = Math.atan2(dx, dz);
+  const out: GuardBox[] = [];
+  for (let i = 0; i < n; i++) {
+    const mid = (i + 0.5) / n;
+    const y0 = a[1]! + (dy * i) / n;
+    const y1 = a[1]! + (dy * (i + 1)) / n;
+    const lo = Math.min(y0, y1) - GUARD.sink;
+    const hi = Math.max(y0, y1) + GUARD.height;
+    out.push({
+      center: [a[0]! + dx * mid, (lo + hi) / 2, a[2]! + dz * mid],
+      half: [GUARD.thick / 2, (hi - lo) / 2, run / n / 2 + GUARD.over],
+      quat: [0, Math.sin(yaw / 2), 0, Math.cos(yaw / 2)],
+    });
+  }
+  return out;
 }
 
 /** Length of a segment over the ground (m). */

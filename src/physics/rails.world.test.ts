@@ -29,4 +29,26 @@ describe.skipIf(!hasBake())('a guard where the ground rises just inside it', () 
     }
     expect(me.pos.y, `last footing ${last}`).toBeGreaterThan(from - 12);
   }, 120_000);
+
+  // (the steep piece in the corner leaned back from its upper post and stood 0.1 m high there: he climbed over it)
+  it.each([
+    [135, 209.59, 265.21],
+    [116, 209.78, 264.62],
+    [116, 209.99, 265.07],
+  ])('Perdition, down the bank at %s degrees from (%s, %s): the steep guard in the corner holds him too', (deg, x, z) => {
+    w.physics.ensureTerrain({ x, y: 122, z });
+    w.physics.step();
+    const me = footRunner(w.physics);
+    const y = w.physics.groundY(x, 124, z, 6);
+    expect(y).toBeGreaterThan(121);
+    expect(me.place(x, y, z, 0)).toBe(true);
+    const yaw = (deg * Math.PI) / 180;
+    let last = '';
+    for (let t = 0; t < 4; t += DT) {
+      w.physics.ensureTerrain(me.pos);
+      me.frame(DT, yaw, true);
+      if (me.player.grounded && me.pos.y > y - 4) last = me.pos.toArray().map((v) => v.toFixed(2)).join(', ');
+    }
+    expect(me.pos.y, `last footing ${last}`).toBeGreaterThan(y - 4);
+  }, 120_000);
 });

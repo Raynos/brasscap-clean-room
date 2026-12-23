@@ -8,7 +8,8 @@ import { join } from 'node:path';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { BAKE_DIR } from './heightfield.node';
 import { RAIL_GAPS, RAILS, type RailSegment } from './rails-data';
-import { GUARD, guardBox, segDistance, segLength } from './rails-logic';
+import { HAND_RAILS } from './rails-hand';
+import { GUARD, guardBox, guardBoxes, segDistance, segLength, type GuardBox } from './rails-logic';
 
 // The drifter's body and stride, as src/game/player.ts has them.
 const RADIUS = 0.3;
@@ -163,6 +164,46 @@ describe('a guard', () => {
     const through = RAILS.filter((s) => charge(s, false).crossed).map((s) => s.id);
     expect(through).toEqual([]);
   }, 900_000);
+
+  /** How high the solid stands over the line at `t` of the way from a to b, and how far past its ends it reaches in plan (m). */
+  function cover(s: Pick<RailSegment, 'a' | 'b'>, boxes: GuardBox[]): { least: number; past: number } {
+    const run = segLength(s);
+    const ux = (s.b[0] - s.a[0]) / run;
+    const uz = (s.b[2] - s.a[2]) / run;
+    let least = Infinity;
+    let past = 0;
+    // each box's outline on the upright plane through a and b, as its four corners: (along, up)
+    const quads = boxes.map((b) => {
+      const [qx, qy, qz, qw] = b.quat;
+      const up = [2 * (qx * qy - qw * qz), 1 - 2 * (qx * qx + qz * qz), 2 * (qy * qz + qw * qx)] as const;
+      const on = [2 * (qx * qz + qw * qy), 2 * (qy * qz - qw * qx), 1 - 2 * (qx * qx + qy * qy)] as const;
+      return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => {
+        const p = [0, 1, 2].map((k) => b.center[k]! + on[k]! * b.half[2] * i! + up[k]! * b.half[1] * j!);
+        return [(p[0]! - s.a[0]) * ux + (p[2]! - s.a[2]) * uz, p[1]!] as const;
+      });
+    });
+    for (const q of quads) for (const [l] of q) past = Math.max(past, -l, l - run);
+    for (let i = 0; i <= 40; i++) {
+      const l = (run * i) / 40;
+      let top = -Infinity;
+      for (const q of quads)
+        for (let k = 0; k < 4; k++) {
+          const [l0, y0] = q[k]!;
+          const [l1, y1] = q[(k + 1) % 4]!;
+          if (l < Math.min(l0, l1) || l > Math.max(l0, l1) || Math.abs(l1 - l0) < 1e-9) continue;
+          top = Math.max(top, y0 + ((y1 - y0) * (l - l0)) / (l1 - l0));
+        }
+      least = Math.min(least, top - (s.a[1] + ((s.b[1] - s.a[1]) * i) / 40));
+    }
+    return { least, past };
+  }
+
+  // a tilted box leans back from its upper end: perdition-28 (41 degrees) stood 0.1 m high at its upper post, and there he climbed over
+  it('stands a metre high from end to end, however steep its line, and reaches no more than a hand past either end', () => {
+    const low = [...RAILS, ...HAND_RAILS].map((s) => ({ id: s.id, ...cover(s, guardBoxes(s.a, s.b)) }));
+    expect(low.filter((c) => c.least < 0.95).map((c) => `${c.id} ${c.least.toFixed(2)}`)).toEqual([]);
+    expect(low.filter((c) => c.past > 0.35).map((c) => `${c.id} ${c.past.toFixed(2)}`)).toEqual([]);
+  });
 
   it('can be jumped on purpose, on the flat and on a grade', () => {
     expect(GUARD.height).toBeLessThan((JUMP * JUMP) / (2 * GRAVITY));

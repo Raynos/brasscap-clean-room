@@ -13,7 +13,7 @@ import { GROUPS_RAIL } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { RAILS, type RailKind, type RailSegment } from '../rails-data';
 import { HAND_RAILS } from '../rails-hand';
-import { guardBox } from '../rails-logic';
+import { guardBoxes } from '../rails-logic';
 import { baulk, endGrain, quad, rope, type V3 } from './joinery';
 import { bedColour, rock } from './nature';
 
@@ -542,10 +542,7 @@ export function buildGuards(d: Dresser): void {
   const c = new THREE.Vector3();
   const h = new THREE.Vector3();
   const q = new THREE.Quaternion();
-  for (const s of HAND_RAILS) {
-    const b = guardBox(s.a, s.b);
-    d.physics.addBox(c.set(...b.center), h.set(...b.half), q.set(...b.quat), GROUPS_RAIL);
-  }
+  for (const s of HAND_RAILS) for (const b of guardBoxes(s.a, s.b)) d.physics.addBox(c.set(...b.center), h.set(...b.half), q.set(...b.quat), GROUPS_RAIL);
   // ?natoff=guards leaves them bare, as scatter.ts leaves a layer unsown: the before picture, and what they cost
   if (typeof location !== 'undefined' && (new URLSearchParams(location.search).get('natoff') ?? '').split(',').includes('guards')) return;
   // a far stone for the rims that stand alone (see `apart`): one block, long the way its line runs
