@@ -120,17 +120,18 @@ export class RanchFire {
         const far = Math.min(1, (distance - 30) / 40);
         g.vfx.glint(from, 0.4 + far * 0.62, 0.12, [5, 2.6, 0.65]);
         g.vfx.burst(from, {
-          n: 6,
+          shape: 'steam',
+          n: 4,
           dir,
           cone: 0.56,
           speed: [0.7, 2.1],
-          up: 2.1,
+          up: 2.65,
           drag: 0.32,
-          life: [2.1, 3.8],
-          size: [0.48, 0.58 + far * 0.95],
-          grow: 3.1,
-          color: [0.86, 0.74, 0.58],
-          alpha: 0.52,
+          life: [2.6, 3.9],
+          size: [0.32 + far * 0.32, 0.46 + far * 0.45],
+          grow: 2.25,
+          color: [1.15, 1.1, 1],
+          alpha: 0.78,
         });
       }
       g.vfx.tracer(from, to, Math.min(0.092, 0.033 + distance * 0.0008), [6, 3.3, 1.15]);

@@ -132,6 +132,31 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
   }
 });
 
+it('brings the north cutthroats through the landing posts, within reach from the deck', async () => {
+  const { live, stand, tick, hit, done } = await ranch(0);
+  try {
+    stand(435.2, 223);
+    const through = new Set<string>();
+    for (let i = 0; i < 210; i++) {
+      tick();
+      for (const m of live()) {
+        if (!m.camp.endsWith('siege_north') || m.def.brain !== 'melee') continue;
+        if (m.z < 226 && m.z > 224.5) {
+          const x = 436.29 + (m.z - 225.66) * (60.27 / 147.79);
+          expect(Math.abs(m.x - x), m.spawnId).toBeLessThan(0.7);
+          if (Math.hypot(m.x - 435.2, m.z - 223) < 2.8) {
+            through.add(m.spawnId);
+            expect(hit(m)).toBe(true);
+          }
+        }
+      }
+    }
+    expect([...through].sort()).toEqual(['lazy_k.siege_north.0', 'lazy_k.siege_north.2']);
+  } finally {
+    done();
+  }
+});
+
 it('restores every mid-siege count without replaying scripts or waiting for respawns', async () => {
   for (let saved = 0; saved < 8; saved++) {
     const { live, stand, tick, hit, q, done } = await ranch(saved);
