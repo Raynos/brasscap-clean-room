@@ -150,7 +150,7 @@ player standing in their way wait behind her, one inside the other, for 50 s
 and more. In the opening she can stand up to 0.7 m beside a flat car's deck;
 a jump brings her back up, so nobody is stuck.
 
-Pictures of all of them: `docs/v3/build/judge/e12/`.
+Pictures of most of them: `docs/v3/build/judge/e12/`.
 
 ## The rows by name
 
