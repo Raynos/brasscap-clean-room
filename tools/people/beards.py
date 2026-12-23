@@ -24,7 +24,7 @@ def cheek_line(x, lip, up=0):
     return np.interp(np.abs(x), CHEEK, [lip - 12 + up, lip - 17 + up, lip - 4 + up * .3, -36, -17])
 
 
-def ground(colour, pos, noise, lip, root, grey_at, much=.85, grey=0., up=0, **_):
+def ground(colour, pos, noise, lip, root, grey_at, ear=0., much=.85, grey=0., up=0, **_):
     """skin that darkens softly from the cheek down to the jaw, and up before the ear into the hair"""
     x, y, z = np.abs(pos[..., 0]), pos[..., 1], pos[..., 2]
     unit = lambda s: (lambda g: g / g.std())(gaussian_filter(noise, s))
@@ -34,11 +34,11 @@ def ground(colour, pos, noise, lip, root, grey_at, much=.85, grey=0., up=0, **_)
     chin = step(-3, 17, depth) * step(-14, 5, y - low) * step(-74, -50, z) * (.42 + .58 * step(4, 32, depth))
     # the sideburn: its front edge comes forward again at the temple, behind it is the ear
     front = np.interp(y, [-62, -30, 0, 24, 48], [-34, -46, -50, -42, -18]) + 2.5 * patch
-    ear = step(-84, -73, z) + step(20, 30, y)
-    side = step(7, -11, z - front) * np.clip(ear, 0, 1) * step(-66, -44, y) * step(50, 58, x) * .92
+    behind = step(-84, -73, z) + step(20, 30, y)
+    side = step(7, -11, z - front) * np.clip(behind, 0, 1) * step(-66, -44, y) * step(50, 58, x) * .92
     lip_ = .6 * step(30, 20, x) * step(lip + 4, lip + 8, y) * step(lip + 19, lip + 12, y) * (z > 0)
     ink = np.maximum.reduce([chin, side, lip_]) * much * (1 - .55 * grey)   # (skin shows through white hair)
-    ink = ink * np.clip(.9 + .11 * grain, .5, 1.12)
+    ink = ink * (1 - ear) * np.clip(.9 + .11 * grain, .5, 1.12)
     ink = gaussian_filter(ink.astype(np.float32), .7).clip(0, .96)[..., None]
     ink_at = np.asarray(root, np.float32) * (1 - grey * .6) + np.asarray(grey_at, np.float32) * grey * .6
     return colour * (1 - ink) + ink_at * ink

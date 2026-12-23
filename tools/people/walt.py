@@ -8,6 +8,7 @@ import numpy as np
 
 import gear
 import town
+import stable
 import wear
 from kit import Piece, grid, joined
 from bases import loops
@@ -148,4 +149,5 @@ def walt(t, c, level):
     leaf.fine = True
     boots = wear.boots(t, c['boots'], top=.24, blunt=.4)
     rowels = gear.spurs(SimpleNamespace(t=t, level=level), dict(tin=c['silver'] * .8))
-    return top + [leaf] + legs + vest + belt + chaps(t, c['chaps'], c['brass'], level) + boots + rowels
+    rope = stable.slung([whole] + top[:4], level, c['rope'], side=-1, turns=5, thick=.0062, deep=(1.10, 1.09), weave='linen')[0]
+    return top + [leaf] + legs + vest + rope + belt + chaps(t, c['chaps'], c['brass'], level) + boots + rowels

@@ -26,6 +26,9 @@ import jim
 import beards
 import quest
 import canary
+import friar
+import stable
+import shift
 import mags
 import hester
 import walt
@@ -314,9 +317,12 @@ OUTFITS.update(heroes.OUTFITS)
 OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger, mags=mags.mags, hester=hester.hester, walt=walt.walt, june=june.june)
 OUTFITS.update(quest.OUTFITS)
 OUTFITS.update(deacon=boss_clothes.deacon, hobb=boss_clothes.hobb)
+OUTFITS.update(ignacio=friar.ignacio, tobias=stable.tobias, agnes=shift.agnes)
 OUTFITS["pim"] = canary.pim
 heads.CAPS.add("canary")
 heads.STYLES["canary"] = canary.cap
+heads.CAPS.add("dishcap")
+heads.STYLES["dishcap"] = shift.dish_cap
 
 
 def parted(pieces):
@@ -479,6 +485,10 @@ def main(person, kind, work, out):
         a = sky.open(P, N, **k)
         return a if bare_ is None else np.where(P[:, 1] > edge(P) - 5, bare_.open(P, N, **k), a)
     f.more['part'][:, 1] = open_(f.P, f.N) ** .8
+    ear = (np.abs(f.P[:, 0]) > 55) & (np.hypot((f.P[:, 2] + 65) / 28, (f.P[:, 1] + 27) / 36) < 1)   # (its hollows are finer than that light sees)
+    about = np.hypot((f.P[:, 2] + 65) / 40, (f.P[:, 1] + 27) / 48) < 1
+    lug = Solid([(f.P, f.T[about[f.T].all(1)])], cell=1.1, room=26)
+    f.more['part'][ear, 1] = np.minimum(f.more['part'][ear, 1], .15 + .85 * lug.open(f.P[ear], f.N[ear]) ** 1.3)
     f.more['part'][:, 2] = np.maximum(f.more['part'][:, 2] * .3, .9 * step(66, 72, np.abs(f.P[:, 0])) * (np.abs(f.P[:, 1] + 20) < 45) * (np.abs(f.P[:, 2] + 76) < 40) + .5 * np.exp(-((np.linalg.norm(f.P - [0, -36, 38], axis=1)) / 14) ** 2)) * (f.more['part'][:, 0] < .5 / 255)
     hn = locks.N / np.linalg.norm(locks.N, axis=1, keepdims=True)
     locks.more['lock'][:, 2] = open_(locks.P, hn, off=2.6) ** .7 * step(-1, 9, skull_height(skull, locks.P)) ** .35

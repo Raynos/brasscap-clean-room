@@ -23,7 +23,7 @@
  "shape": { "0": 0.95, "1": -0.2, "2": 1.6 },
  "colours": {
   "hat": "b7a488", "band": "5a4230", "shirt": "5f6650", "cream": "b8a686", "hide": "4e2a1b", "chaps": "6b3a26", "trousers": "3b322b",
-  "belt": "4a2c1e", "boots": "3f2c20", "silver": "b0b0ac", "brass": "a8874a", "horn": "7a6248"
+  "belt": "4a2c1e", "boots": "3f2c20", "silver": "b0b0ac", "brass": "a8874a", "horn": "7a6248", "rope": "a98a58"
  },
  "look": {
   "iris": [0.15, 0.22, 0.28],
@@ -37,7 +37,7 @@
  "parts": { "tails": false, "skirt": false, "guns": 0 },
  "tidy": true,
  "levels": [
-  { "hands": 2500, "wear": 9800 },
+  { "hands": 2500, "wear": 8600 },
   { "flesh": 3600, "hands": 700, "hair": 1900, "wear": 6200 },
   { "flesh": 560, "hands": 110, "hair": 280, "wear": 900 }
  ]

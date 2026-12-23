@@ -216,8 +216,11 @@ def main(person, sheet, head, out):
     # the hair at the edge of the face stays as painted; over the skull it is the ground under the locks
     hairline = who.get('hairline', 56)
     scalp = np.maximum(step(hairline + 6, hairline + 24, y + step(30, 70, x) * 22), step(-66, -92, z) * step(*(np.interp(z, [-130, -95, -70], [-104, -84, -76]) + np.array([0, 22]).reshape(2, *[1] * np.ndim(z))), y) * step(60, 48, np.abs(y - 0) * 0 + 40))
-    lug = (x > 66 * who.get('size', 1)) & (y > -58) & (y < 22) & (z > -104)
-    scalp = gaussian_filter((scalp * ~lug).astype(np.float32), 5)
+    u_, v_ = z + 65 + .20 * (y + 27), y + 27   # the ear itself, as it leans on the head: skin, whatever grows before and behind it
+    if who.get('tonsure'):   # shaved above this height
+        scalp = scalp * step(who['tonsure'] + 5, who['tonsure'] - 6, y)
+    lug = (x > 58 * who.get('size', 1)) * step(1.12, .90, np.hypot(u_ / 23, v_ / 31))
+    scalp = gaussian_filter((scalp * (1 - lug)).astype(np.float32), 5)
     root = np.array(who['root'], np.float32)
     streak = gaussian_filter(rng.normal(size=(S, S)).astype(np.float32), (40, 1.6))
     if who.get('painted hair'):  # the sheet's own hair stays: a raised shell of it lies under the locks
@@ -238,7 +241,7 @@ def main(person, sheet, head, out):
         colour = colour * (1 - spots * np.array([.42, .62, .70], np.float32))
     if who.get('temples'):  # hair cropped short before the ears, down to this height, thinning out toward the cheek
         low = who['temples']
-        crop = step(-36, -54, z) * step(-86, -74, z) * step(low, low + 26, y) * step(46, 58, x) * (z > -90)
+        crop = step(-36, -54, z) * step(-86, -74, z) * step(low, low + 26, y) * step(46, 58, x) * (z > -90) * (1 - lug)
         crop = gaussian_filter((crop * (1 - scalp)).astype(np.float32), 3) * np.clip(.78 + .16 * gaussian_filter(streak, .8) / gaussian_filter(streak, .8).std(), .35, .95)
         colour = colour * (1 - crop[..., None]) + root * crop[..., None]
     for sx, sy, rx, ry, much in who.get('soot', []):  # coal rubbed on one side of the face: where, how broad and high (mm), how black
@@ -248,7 +251,7 @@ def main(person, sheet, head, out):
         colour = colour * (1 - rub) + np.array([.022, .019, .019], np.float32) * rub
     if who.get('full beard'):
         import beards
-        colour = beards.ground(colour, pos, noise, float(X[[13, 14], 1].mean()), root, who['look']['grey'], **who['full beard'])
+        colour = beards.ground(colour, pos, noise, float(X[[13, 14], 1].mean()), root, who['look']['grey'], ear=lug, **who['full beard'])
     if who.get('arched brows'):
         from brows import arches
         arches(colour, run, y, mottle, noise, root)
