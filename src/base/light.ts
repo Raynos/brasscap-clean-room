@@ -168,6 +168,15 @@ export class MesaAmbient extends THREE.Light {
     this.type = 'MesaAmbient';
   }
 }
+/**
+ * From where a low wall of the canyon that looks east has the light of the lit cliff across the way, and that light: on
+ * a block that faces it square, and on the rest. (Near white: the rock is so red of itself that a warm light on it goes
+ * to crimson, and the paintings have orange and rose there.)
+ */
+const ACROSS = vec3(0.9, 0.12, 0.42);
+const BACK = vec3(3.3, 2.3, 1.35);
+const BACK_ROSE = vec3(1.7, 1.25, 1.15);
+
 class MesaAmbientNode extends THREE.AnalyticLightNode {
   setup(builder: any) {
     const n = normalWorld;
@@ -204,6 +213,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       builder.context.radiance.addAssign(BOARD_SKY.mul(skyEff).mul(float(1).sub(top)).mul(outOfRoom));
     }
     if (ground) {
+      const shine0 = varying(attribute('att', 'vec4').y);
       // Close to, every facet takes it by its own turn; from afar the slab takes it as one face. (By
       // the facet's turn at any distance, a wall of two-metre facets was bright upright stripes.)
       const lie = normalize(varying(attribute('sn', 'vec4').xyz));
@@ -221,6 +231,15 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       // (it begins on faces that still half look that way: only past the corner, the buttress had a brick-red side)
       lee.assign(mix(vec3(1), LOW_LEE, steep.mul(fall(-0.2, 0.45, to)).mul(fall(80, 150, positionWorld.y))));
       a.mulAssign(lee);
+      // But a wall down there that looks east has the cliff across the way before it, burning in the last sun, and
+      // takes it back: orange on the blocks that face it square, rose on the rest, and plum left in the clefts. (The bake
+      // knows of it, and says so little that a wall behind a station was near black.)
+      // It goes block by block, as each lies and as it is toned (both baked), or a tall face was one smooth sheet of red.
+      const block = varying(attribute('att', 'vec4').w).sub(0.5);
+      const square = dot(normalize(mix(n, lie, afar.mul(0.6))), ACROSS).add(block.mul(0.3)).toVar();
+      const back = steep.mul(fall(80, 150, positionWorld.y)).mul(smoothstep(0, 0.12, skyVis)).mul(smoothstep(0.02, 0.13, shine0).mul(0.35).add(0.65));
+      const given = mix(BACK_ROSE.mul(smoothstep(0.44, 0.72, square)), BACK, smoothstep(0.72, 0.98, square)).mul(block.mul(1.1).add(1));
+      builder.context.irradiance.addAssign(given.mul(back).mul(float(1).sub(air.dust.mul(0.8))).mul(Math.PI));
       // and the lee side is not lit evenly either: the sky is paler to the north than over the land
       // the sun has left, so there too one face of a buttress stands off from the next
       a.mulAssign(dot(normalize(mix(n, lie, afar)), vec3(-0.2, 0.25, -0.95)).mul(steep).mul(0.6).add(1));

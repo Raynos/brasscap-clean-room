@@ -121,6 +121,10 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   0.22, 0.6, 1.5, gone between y 80 and 150; the painted camera's darkest crop
   62, 37, 64 (painted 63, 41, 72), its flank 91, 51, 70 (painted 98, 51, 65),
   its sunny side as before, 211, 97, 58 (painted 208, 91, 53)
+- §5.4 | a wall low in the canyon that looks east takes the light of the lit
+  cliff across the way, block by block (`ACROSS`, `BACK`, `src/base/light.ts`)
+  | 3.3, 2.3, 1.35 on a block that faces it square, 1.7, 1.25, 1.15 on the
+  rest, gone between y 80 and 150; none on a wall that looks south
 
 ## State of the loop
 
