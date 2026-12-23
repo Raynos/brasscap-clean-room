@@ -13,6 +13,7 @@ import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
+import { ranchYard } from './ranch-yard';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -1099,9 +1100,8 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   d.place(432.5, 255.9, 0.5, (m) => {
     well(m, 0, 0);
     trough(m, -2.3, 0.4, 1.3);
-    m.cyl(1.5, 0, 0.34, 0.6, 0.17, 0.2, 7, WOOD.raw, 0);
-    m.cyl(1.5, 0.3, 0.31, 0.6, 0.17, 0.17, 7, 0x3c5a66, 0.9);
   });
+  ranchYard(d);
   d.solid(432.5, 255.9, 0.5, g.heightAt(432.5, 255.9), 0, 0.5, 0, 1.15, 0.7, 1.15);
   d.solid(432.5, 255.9, 0.5, g.heightAt(432.5, 255.9), -2.3, 0.3, 0.4, 0.4, 0.4, 1.1);
   keep.push({ x: 432, z: 256.2, r: 3.6 });

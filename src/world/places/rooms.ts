@@ -160,8 +160,9 @@ export function shell(m: MeshBuilder, s: HollowSpec): void {
   // the room, and nearer than the shadow's bias they let a thread of sun in at every corner)
   const T = 0.02;
   const { w, dep, h, fl } = s;
-  const lo = shade(GLASS_DIM, 0.14);
-  const hi = shade(GLASS_DIM, 0.78);
+  const glass = s.kind === 'saloon' ? 0x57303a : GLASS_DIM;
+  const lo = shade(glass, 0.14);
+  const hi = shade(glass, 0.78);
   const def = ROOMS[s.kind];
   const side = (x: number, z: number, yaw: number, width: number, holes: Hole[]): void => {
     m.push().translate(x, 0, z).rotate(0, yaw, 0);
@@ -495,7 +496,9 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
     const over = !!def.open && ly > c.top + 0.02;
     const e = def.open ? 1 : near(c.top - ly);
     const k = Math.min(a, b) * 0.4 + a * b * 0.6;
-    const q = k * (0.7 + 0.3 * e);
+    // The gallery shades the stair and stock behind the Brass Bell's open door.
+    const stair = def === ROOMS.saloon && ly < 3.6 ? Math.min(1, Math.max(0, -lx / 4), Math.max(0, -lz / 4)) : 0;
+    const q = k * (0.7 + 0.3 * e) * (1 - stair * 0.88);
     if (over) {
       for (let j = 0; j < 3; j++) m.col[k0 + j] = m.col[k0 + j]! * q * 0.42 * TINT[j]!;
       continue;

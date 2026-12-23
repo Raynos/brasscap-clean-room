@@ -10,6 +10,7 @@ import { buildCrossings } from './places/crossings';
 import { buildCanyonMouths } from './places/mouths';
 import { buildPerdition } from './places/perdition';
 import { buildRanches } from './places/ranches';
+import { widowsBend } from './places/scree';
 import { buildHouses } from './places/houses';
 import { buildLariat } from './places/lariat';
 import { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from './places/mines-north';
@@ -50,6 +51,7 @@ export function placeWorld(d: Dresser, onProgress: (f: number) => void): Railroa
   buildLineLamps(d, rail);
   buildCanyonMouths(d, keep);
   buildCanyonCamps(d, keep);
+  widowsBend(d, terrain.material);
   buildPerdition(d, keep);
   buildRanches(d, keep);
   buildBootHill(d, keep);
