@@ -44,9 +44,17 @@ function timber(top: boolean): THREE.BufferGeometry {
     m.rod([s * 0.16, H - 0.7, 0], [s * 0.8, H + 0.02, 0], 0.075, 0.075, 5, wood, 0.1);
     m.rod([s * 0.92, H, 0], [s * 0.92, H - 0.22, 0], 0.012, 0.012, 4, iron, 0.4);
     m.cyl(s * 0.92, H - 0.27, H - 0.22, 0, 0.12, 0.05, 8, iron, 0.5);
-    m.cyl(s * 0.92, H - 0.52, H - 0.27, 0, 0.085, 0.085, 8, [7, 4.1, 1.5]);
+    m.cyl(s * 0.92, H - 0.52, H - 0.27, 0, 0.07, 0.07, 8, 0x2a1c14, 0.4);
     m.cyl(s * 0.92, H - 0.57, H - 0.52, 0, 0.12, 0.12, 8, iron, 0.5);
   }
+  return m.geometry();
+}
+
+/** The lit glass of its two lanterns, apart: it goes out when the post is down. */
+function glass(): THREE.BufferGeometry {
+  const m = new MeshBuilder();
+  const H = TALL - SNAP;
+  for (const s of [-1, 1]) m.cyl(s * 0.92, H - 0.52, H - 0.27, 0, 0.085, 0.085, 8, [7, 4.1, 1.5]);
   return m.geometry();
 }
 
@@ -69,6 +77,7 @@ export class CroweRoom implements System {
   private posts: Post[] = [];
   private stumps: THREE.InstancedMesh | null = null;
   private tops: THREE.InstancedMesh | null = null;
+  private flames: THREE.InstancedMesh | null = null;
   private crowe: Mob | null = null;
   /** 1 lit, 0 out; and the hall's lamps as they burn when they burn. */
   private lit = 1;
@@ -133,14 +142,15 @@ export class CroweRoom implements System {
       const mat = makeLit({});
       this.stumps = new THREE.InstancedMesh(timber(false), mat, POSTS.length);
       this.tops = new THREE.InstancedMesh(timber(true), mat, POSTS.length);
-      for (const m of [this.stumps, this.tops]) {
+      this.flames = new THREE.InstancedMesh(glass(), mat, POSTS.length);
+      for (const m of [this.stumps, this.tops, this.flames]) {
         m.name = 'crowe posts';
         m.frustumCulled = false;
-        m.castShadow = true;
+        m.castShadow = m !== this.flames;
         g.gfx.scene.add(m);
       }
     }
-    this.stumps!.visible = this.tops.visible = true;
+    this.stumps!.visible = this.tops.visible = this.flames!.visible = true;
     this.posts = POSTS.map(({ x, z }) => ({ x, z, y: g.physics.groundY(x, HALL.y + 2, z, 5), down: true, t: 0, dir: new THREE.Vector3(1, 0, 0), col: null, lamp: null, sway: 0, creak: 0 }));
     this.mend();
   }
@@ -164,7 +174,7 @@ export class CroweRoom implements System {
     this.relight();
     this.furnace(null, 1);
     this.tell(null);
-    if (this.stumps) this.stumps.visible = this.tops!.visible = false;
+    if (this.stumps) this.stumps.visible = this.tops!.visible = this.flames!.visible = false;
   }
 
   private off(q: Post): void {
@@ -213,12 +223,15 @@ export class CroweRoom implements System {
       const a = q.down ? (Math.PI / 2 + 0.16) * u * u - (u >= 1 ? 0.12 * Math.exp(-(q.t - 0.75) * 5) * Math.abs(Math.sin((q.t - 0.75) * 9)) : 0) : 0;
       _q.setFromAxisAngle(_w.set(q.dir.z, 0, -q.dir.x), a + (q.down ? 0 : q.sway * 0.03 * Math.sin(this.g.time * 23 + i)));
       this.tops!.setMatrixAt(i, _m.compose(_v.set(q.x, q.y + SNAP, q.z), _q, ONE));
+      // (out as it lands)
+      this.flames!.setMatrixAt(i, q.down && u >= 1 ? NONE : _m);
     });
     for (let i = this.posts.length; i < POSTS.length; i++) {
       this.stumps!.setMatrixAt(i, NONE);
       this.tops.setMatrixAt(i, NONE);
+      this.flames!.setMatrixAt(i, NONE);
     }
-    this.stumps!.instanceMatrix.needsUpdate = this.tops.instanceMatrix.needsUpdate = true;
+    this.stumps!.instanceMatrix.needsUpdate = this.tops.instanceMatrix.needsUpdate = this.flames!.instanceMatrix.needsUpdate = true;
   }
 
   /** Every lamp in the hall down to a coal, and the silver with them. */
