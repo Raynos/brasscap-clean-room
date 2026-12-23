@@ -401,6 +401,16 @@
       if (g.train.riding && g.train.speed > 3) {
         const v = g.train.riding;
         const [me, him] = [pl(), m.wpos].map((q) => g.train.toLocal(v, q, new THREE.Vector3()).z);
+        // (a blade that has not told for five seconds does not reach: the gun, from where he is)
+        if (on.uid !== m.uid || m.hp < on.hp) on = { uid: m.uid, hp: m.hp, t: secs() };
+        if (secs() - on.t > 5 && flat(m.wpos, pl()) < 25) {
+          for (let t = 0; t < 40 && !m.dead && !g.state.dead && g.train.riding; t++) {
+            beat(m);
+            await sleep(70);
+          }
+          if (secs() - on.t < 14) continue;
+          on.t = secs();
+        }
         if (Math.abs(him - me) > 3) await roofs(Math.sign(him - me), () => m.dead || !g.train.riding || flat(m.wpos, pl()) < 2.8, 12);
         for (let t = 0; t < 30 && !m.dead && !g.state.dead && g.train.riding && flat(m.wpos, pl()) < 6; t++) {
           beat(m, { melee: true });
