@@ -10,7 +10,7 @@
 // (world/small.ts), so a street of porches is dear only to whoever stands in it.
 import { MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
-import { SHINGLE, TIN_ROOF, baulk, endGrain, mbox, pane, quad, roofPlane, slab, type V3 } from '../props/joinery';
+import { face, SHINGLE, TIN_ROOF, baulk, endGrain, mbox, pane, quad, roofPlane, slab, type V3 } from '../props/joinery';
 import { WOOD } from '../props/town';
 
 /** The street's own dust, as a prop's colour: what blows against a wall's foot and lies on a step. */
@@ -21,12 +21,7 @@ const VOID: Col = 0x2b1c15;
 /** Height of the ground at a local spot over the building's own ground level. */
 export type Lie = (x: number, z: number) => number;
 
-/** A flat many-sided face, counter-clockwise seen from its front, a colour to each corner. */
-export function face(m: MeshBuilder, pts: V3[], cols: Col[] | Col): void {
-  const one = !Array.isArray(cols) || typeof cols[0] === 'number';
-  const ids = pts.map((p, i) => m.vert(p[0], p[1], p[2], one ? (cols as Col) : (cols as Col[])[i]!, 0));
-  for (let i = 1; i < ids.length - 1; i++) m.tri(ids[0]!, ids[i]!, ids[i + 1]!);
-}
+export { face };
 
 /** The middle of each post of a porch `w` wide: whole bays of about 2.6 m. */
 export function postLines(w: number): number[] {
