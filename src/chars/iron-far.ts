@@ -39,7 +39,7 @@ export function ironFar(m: MeshBuilder, cls: WeaponClass, wood: Col, steel: Col,
     } else {
       m.rod([0, y, 0.15], [0, y, end], 0.018, 0.013, 6, steel, 0.7);
       if (lever) m.rod([0, 0.007, 0.4], [0, 0.007, 0.8], 0.01, 0.009, 5, steel, 0.67);
-      else m.box(0, 0.095, -0.01, 0.008, 0.134, 0.015, trim, 0.52);
+      else m.box(0, 0.057, -0.066, 0.01, 0.014, 0.12, steel, 0.52);
     }
     m.box(0, y + 0.018, end - 0.022, 0.008, 0.016, 0.013, trim, 0.65);
     m.box(0, -0.029, 0.062, 0.01, 0.01, 0.098, steel, 0.46);
@@ -79,7 +79,15 @@ export function rackGun(m: MeshBuilder, x: number, y: number, z: number, seed: n
   const scale = 1.16 / [1.17, 0.91, 1.37][k];
   const centre = [0.245, 0.155, 0.325][k];
   m.push().translate(x, y, z).rotate(0, Math.PI / 2, 0).scale(scale).translate(0, 0, -centre);
-  ironFar(m, cls, seed % 2 ? 0x78391e : 0x522c1b, seed % 4 ? 0x39384a : 0x625e63, seed % 5 ? 0xd6a45b : 0xb6bbc1);
+  ironFar(m, cls, seed % 2 ? 0x4a2818 : 0x3d271f, seed % 4 ? 0x39384a : 0x625e63, seed % 5 ? 0xcc9b52 : 0xb6bbc1);
+  // In grip space the butt drops 68 mm at the heel and 37 at the
+  // comb. Seat the rear peg halfway between, and the front under wood.
+  const butt = [-0.34, -0.30, -0.36][k];
+  for (const [along, bottom] of [[(butt - 0.15) / 2, -0.112], [k === 1 ? 0.252 : 0.35, -0.019]]) {
+    const h = bottom - 0.009;
+    m.rod([0.064, h, along], [-0.049, h, along], 0.012, 0.012, 6, 0x896341, 0.22);
+    m.rod([-0.049, h, along], [-0.049, h + 0.034, along], 0.012, 0.009, 6, 0xbb8951, 0.39);
+  }
   m.pop();
 }
 

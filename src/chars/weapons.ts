@@ -9,7 +9,7 @@ import { makeLit } from '../render/lit';
 import { MeshBuilder } from './build';
 import type { Humanoid } from './humanoid';
 import { ironLook, navy } from './iron';
-import { finish, type Finish, type Works } from './iron-finish';
+import { finish, mechanism, type Finish, type Works } from './iron-finish';
 import { ironFar } from './iron-far';
 import { edgeTool, charge, coil } from './edge';
 import { longGun } from './long-guns';
@@ -18,6 +18,7 @@ import { addFittings } from './fittings';
 export interface WeaponModel {
   fittings?: number;
   item?: string;
+  action?: ReturnType<typeof mechanism>;
   near?: number;
   far?: number;
   cls: WeaponClass;
@@ -117,7 +118,8 @@ export function buildWeapon(cls: WeaponClass, accent: number = BRASS, fittings =
       .distanceToSquared(_at.setFromMatrixPosition(mesh.matrixWorld)) > 100;
     geo.setDrawRange(distant ? near : 0, distant ? far : near);
   };
-  return { cls, mesh, tip, base, support, twoHanded, ranged, fittings, item: item?.id, near: near / 3, far: far / 3 };
+  const action = ranged ? mechanism(mesh.geometry, works) : undefined;
+  return { cls, mesh, action, tip, base, support, twoHanded, ranged, fittings, item: item?.id, near: near / 3, far: far / 3 };
 }
 
 const _eye = new THREE.Vector3(), _at = new THREE.Vector3();

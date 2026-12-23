@@ -198,6 +198,13 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
       return v.lerp(arm, smooth(p.y, 0.88, 0.93));
     }
     if (hold === 'support') return v;
+    // Fold the body's clenched glove into the palm below the three
+    // articulated fingertips. The cartridge must show through the pinch.
+    if (hold === 'feed') {
+      const reach = smooth(0.88 - p.y, 0, 0.06);
+      return v.lerp(new V(s * (0.019 + (p.x * s - 0.185) * 0.48),
+        -0.05 + p.z * 0.35, -0.018 + (0.838 - p.y) * 0.35), reach);
+    }
     // The index occupies the strip between the middle finger (up to
     // 7 mm) and the thumb web (34 mm). Keep both sides of it together.
     const thumb = p.z > 0.034 && s * p.x < 0.183 && p.y > 0.808;
@@ -209,17 +216,13 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
     }
     if (thumb) {
       const tip = new V((p.x - s * 0.15) * 1.14, (p.z - 0.05) * 1.1, 0.83 - p.y);
-      if (hold === 'feed') tip.add(new V(-s * 0.014, 0.004, 0.042));
-      else tip.add(new V(-s * 0.01, pistol ? 0.048 : 0.042, pistol ? -0.038 : 0.022));
+      tip.add(new V(-s * 0.01, pistol ? 0.048 : 0.042, pistol ? -0.038 : 0.022));
       v.lerp(tip, smooth(0.887 - p.y, 0, 0.056));
     } else if (p.z > 0.0065 && p.y < 0.833) {
       const tip = new V(p.x - s * 0.176, p.z - 0.017, 0.766 - p.y);
-      if (hold === 'feed') tip.add(new V(s * 0.015, 0.004, 0.044));
-      else {
-        tip.x += s * (0.033 - 0.029 * pull);
-        tip.y += 0.002 - pull * (pistol ? 0.006 : 0.015);
-        tip.z += triggerZ + (1 - pull) * 0.026;
-      }
+      tip.x += s * (0.033 - 0.029 * pull);
+      tip.y += 0.002 - pull * (pistol ? 0.006 : 0.015);
+      tip.z += triggerZ + (1 - pull) * 0.026;
       v.lerp(tip, smooth(0.833 - p.y, 0, 0.059));
     }
     return v;
@@ -345,7 +348,7 @@ function sleeve(coat: Cut | undefined, cloth: Col, length: number, s: number, ho
 // At reading distance the packed hand has only two cross-sections per
 // fingertip. Give its pads enough volume to meet the curved walnut cheek.
 // The rings ride in the same grip frame and take the same strip of skin.
-function navyGrip(m: MeshBuilder, uv: number[], s: number) {
+function closeGrip(m: MeshBuilder, uv: number[], s: number, feed: boolean, shell: boolean) {
   const first = m.count;
   const skin = m.color;
   const digit = (path: [number, number, number, number][], axis: THREE.Vector3) => {
@@ -361,25 +364,42 @@ function navyGrip(m: MeshBuilder, uv: number[], s: number) {
       });
     }), true, false);
   };
-  m.push().translate(0,-0.012,-0.012).rotate(0.29,0,0);
-  m.blob(s * 0.008, -0.033, -0.031, 0.029, 0.04, 0.026, 9, 5, skin, 0.04);
-  for (let i = 0; i < 3; i++) {
-    const y = -0.022 - i * 0.019;
-    const r = 0.0106 - 0.0006 * i;
-    const offset = i === 2 ? 0.006 : 0;
-    digit([
-      [0.027,y,-0.019,r], [0.028,y,0.008,r], [0.021,y,0.024,r],
-      [0.005,y,0.03+offset,r], [-0.012,y,0.029+offset,r*0.91],
-      [-0.022,y,0.022+offset,r], [-0.021,y,0.009+offset,r],
-      [-0.018,y+0.001,0.001+offset,r*0.91], [-0.014,y+0.002,-0.004+offset,r*0.6],
-      [-0.011,y+0.002,-0.006+offset,0.0004],
-    ], up);
+  if (feed) {
+    const r = shell ? 0.02 : 0.016;
+    // Thumb on the inside, two separated fingertips supporting the
+    // case from below. Leave the nose and brass rim visible between.
+    digit([[0.018,-0.043,-0.049,0.018],[-0.004,-0.031,-0.029,0.019],
+      [-0.02,-0.015,-0.006,0.016],[-0.026,0.002,0.013,0.013],
+      [-r-0.002,0.009,0.031,0.011],[-r,0.009,0.044,0.01],[-r,0.008,0.051,0.001]], up);
+    digit([[0.031,-0.027,-0.027,0.015],[0.031,-0.014,0.003,0.014],
+      [0.029,0.002,0.021,0.012],[r+0.004,0.006,0.034,0.01],
+      [r,0.006,0.049,0.01],[r-0.001,0.006,0.056,0.001]], up);
+    digit([[0.03,-0.043,-0.029,0.014],[0.033,-0.036,0.006,0.012],
+      [0.03,-0.028,0.027,0.011],[0.021,-0.02,0.041,0.01],
+      [0.006,-r+0.004,0.044,0.01],[-0.002,-r+0.004,0.042,0.007],
+      [-0.007,-r+0.004,0.041,0.001]], up);
+    m.blob(0.023*s,-0.045,-0.016,0.025,0.035,0.031,8,4,skin,0.04);
+  } else {
+    m.push().translate(0,-0.012,-0.012).rotate(0.29,0,0);
+    m.blob(s * 0.008, -0.033, -0.031, 0.029, 0.04, 0.026, 9, 5, skin, 0.04);
+    for (let i = 0; i < 3; i++) {
+      const y = -0.022 - i * 0.019;
+      const r = 0.0106 - 0.0006 * i;
+      const offset = i === 2 ? 0.006 : 0;
+      digit([
+        [0.027,y,-0.019,r], [0.028,y,0.008,r], [0.021,y,0.024,r],
+        [0.005,y,0.03+offset,r], [-0.012,y,0.029+offset,r*0.91],
+        [-0.022,y,0.022+offset,r], [-0.021,y,0.009+offset,r],
+        [-0.018,y+0.001,0.001+offset,r*0.91], [-0.014,y+0.002,-0.004+offset,r*0.6],
+        [-0.011,y+0.002,-0.006+offset,0.0004],
+      ], up);
+    }
+    m.pop();
+    digit([[0.016,-0.043,-0.063,0.018],[-0.004,-0.031,-0.053,0.021],
+      [-0.017,-0.014,-0.044,0.018],[-0.023,0.004,-0.035,0.014],
+      [-0.022,0.02,-0.033,0.011],[-0.017,0.036,-0.034,0.011],
+      [-0.012,0.048,-0.036,0.009],[-0.01,0.054,-0.037,0.001]], across);
   }
-  m.pop();
-  digit([[0.016,-0.043,-0.063,0.018],[-0.004,-0.031,-0.053,0.021],
-    [-0.017,-0.014,-0.044,0.018],[-0.023,0.004,-0.035,0.014],
-    [-0.022,0.02,-0.033,0.011],[-0.017,0.036,-0.034,0.011],
-    [-0.012,0.048,-0.036,0.009],[-0.01,0.054,-0.037,0.001]], across);
   for (let i = first; i < m.count; i++) uv.push(0.52 + 2 * m.pos[i * 3], 0.954 + m.pos[i * 3 + 1] * 0.12);
 }
 
@@ -402,7 +422,7 @@ export function buildArm(file: FolkFile | undefined, cloth: Col, skin: Col, cls:
       uv.length = 0;
       uv.push(...arm.skin.uv);
       soften(m, uv);
-      if (cls === 'revolvers' && hold === 'grip') navyGrip(m, uv, s);
+      if (hold === 'feed' || (cls === 'revolvers' && hold === 'grip')) closeGrip(m, uv, s, hold === 'feed', cls === 'coachgun');
     } else glove(m, skin, s, hold, hold === 'feed' ? 0.04 : triggerZ, pull, wrist);
     return m;
   };

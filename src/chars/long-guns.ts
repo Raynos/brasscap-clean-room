@@ -21,7 +21,7 @@ function timber(m: MeshBuilder, wood: Col, stations: number[][]) {
 export function longGun(m: MeshBuilder, cls: Gun, stock: Stock, work: Works, mask: number) {
   const { wood, steel, trim, grade } = stock;
   const lever = cls === 'lever', coach = cls === 'coachgun';
-  const plate = lever ? trim : mixCol(worn, trim, grade * 0.08);
+  const plate = lever ? shade(trim, 0.63) : mixCol(worn, trim, grade * 0.08);
   const edge = mixCol(plate, 0xf8edd4, 0.34);
   const tip = coach ? 0.61 : lever ? 0.83 : 1.01;
   const support = coach ? 0.26 : lever ? 0.34 : 0.36;
@@ -54,11 +54,17 @@ export function longGun(m: MeshBuilder, cls: Gun, stock: Stock, work: Works, mas
   if (lever) lock(m, 0, 0.058, 0.104, 0.026, 0.008, 0.146, blue, worn);
   if (coach) lock(m, 0, 0.052, 0.03, 0.011, 0.012, 0.05, trim, edge);
   if (!coach && !lever) {
+    const sightStart = m.count;
     // Tang sight with daylight between the uprights.
     for (const x of [-0.005, 0.005]) m.box(x, 0.105, -0.01, 0.004, 0.11, 0.012, steel, 0.6);
     lock(m, 0, 0.16, -0.01, 0.024, 0.024, 0.006, steel, worn);
     m.rod([0, 0.16, -0.013], [0, 0.16, -0.014], 0.007, 0.005, 8, trim, 0.64);
     m.box(0, 0.16, -0.0145, 0.005, 0.005, 0.001, black, 0);
+    work.sight = [sightStart, m.count, 0.05, -0.01];
+  }
+  if (lever) for (const side of [-1, 1]) {
+    m.rod([width * side,0.045,0.058], [width * side,0.038,0.095], 0.0015, 0.0003, 4, edge, 0.73);
+    m.rod([width * side,0.043,0.058], [width * side,0.036,0.095], 0.001, 0.0003, 4, shade(plate,0.34), 0.32);
   }
   m.rod([0, -0.004, lever ? 0.13 : 0.087], [0, -0.023, lever ? 0.123 : 0.079], 0.004, 0.003, 6, steel, 0.6);
   const loop = m.count;
