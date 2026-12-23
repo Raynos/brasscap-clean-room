@@ -11,6 +11,7 @@ import { Containers } from './containers';
 import { payEnemyLoot } from '../payout';
 import { DUELS } from '../duel-logic';
 import { DUNGEON_SPAWNS } from '../data/dungeon-spawns';
+import { SPAWNS } from '../data/spawns';
 
 afterEach(() => bus.clear());
 
@@ -111,7 +112,7 @@ it('saves one-shot and train loot, with the coin and pickup cues, but lets repea
   const once = [
     { def: { boss: true } }, { def: {}, aboard: true },
     ...DUELS.map(d => ({ def: { id: d.enemy } })),
-    ...DUNGEON_SPAWNS.filter(s => s.respawn === 0).map(s => ({ def: {}, spawnId: s.id })),
+    ...[...SPAWNS, ...DUNGEON_SPAWNS].filter(s => s.respawn === 0 || s.unlessFlag).map(s => ({ def: {}, spawnId: s.id })),
   ];
   for (const m of once) payEnemyLoot(g as never, { ...m, wpos: at } as never, drops);
   expect(g.pickups.drop).not.toHaveBeenCalled();

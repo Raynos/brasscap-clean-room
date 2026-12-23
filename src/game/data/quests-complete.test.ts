@@ -18,6 +18,7 @@ import { POIS } from '../../world/pois';
 import type { QuestDef } from '../defs';
 import { DUELS } from '../duel-logic';
 import { QUEEN } from '../queen-logic';
+import { downGuard } from '../extras/clearance';
 import type { SpawnDef } from '../mobs/mobs';
 import { EXTRA_ANCHORS, isRecordedScript, parseNpcScript, RegionMap } from '../rpg/logic';
 import { CREW } from '../trainfight';
@@ -122,6 +123,10 @@ const WRITTEN: ReadonlySet<string> = (() => {
       if (v && isRecordedScript(v)) out.add(`script:${v}`);
     }
   }
+  // the railway's guards: what killing each of them writes (extras/railway.ts calls it on a kill)
+  const killed: Record<string, number> = {};
+  for (const s of SPAWNS) downGuard(killed, s.id);
+  for (const k of Object.keys(killed)) out.add(k);
   return out;
 })();
 

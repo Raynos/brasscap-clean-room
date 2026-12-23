@@ -44,6 +44,8 @@ const CRANES = [0.45, 0.8, 1.15];
 /** A wall nearer the lens's side than this, metres, hems it in; and how far the arm then rises, radians. */
 const HEM_AT = 0.55;
 const HEM_CRANE = 0.4;
+/** How fast the look goes down on him when a train's line takes the arm in, and back, per second. */
+const KEPT = { in: 6, out: 1.2 } as const;
 /** The drifter's body as the lens keeps off it: a capsule round hips to head, this thick. */
 const BODY_R = 0.3;
 
@@ -465,7 +467,10 @@ export class CameraRig {
     let p2 = pitch + sp - this.crane * 0.4 * (1 - e) * (1 - over);
     // and a craned or short arm looks down on him as far as it takes to keep him whole above the hotbar
     // (not after a body faded out of the picture: looking down on where he is hidden shows only the ground)
-    const short = portrait ? tallShort(this.curBoom) * (1 - e) * (1 - over) * this.heroAlpha : 0;
+    // (that he stands higher still on a tall phone is for an arm a train's line holds in, and until it is out again: by a
+    // rock the arm is as short, and looking down on him from there shows the rock under the lens)
+    this.keptW += ((calm ? 1 : 0) - this.keptW) * (1 - Math.exp(-dt * (calm ? KEPT.in : KEPT.out)));
+    const short = portrait ? tallShort(this.curBoom) * this.keptW * (1 - e) * (1 - over) * this.heroAlpha : 0;
     const tight = tightness(this.crane, this.curBoom) * (1 - e) * (1 - over) * this.heroAlpha;
     if (tight > 0 || short > 0) {
       const elev = Math.atan2(player.pos.y + 1.0 * h - cam.position.y, Math.hypot(player.pos.x - cam.position.x, player.pos.z - cam.position.z));
@@ -638,6 +643,8 @@ export class CameraRig {
   keepOff: ((o: THREE.Vector3, d: THREE.Vector3, len: number) => number) | null = null;
   /** That, and not a wall, is what holds the arm in this frame. */
   private kept = false;
+  /** 0..1, eased: it is, or was a moment ago. */
+  private keptW = 0;
 
   /** How far the lens's ball goes from `o` along `d` before it meets anything solid or a plant. */
   private reach(o: THREE.Vector3, d: THREE.Vector3, len: number): number {

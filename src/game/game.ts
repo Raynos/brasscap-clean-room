@@ -173,10 +173,21 @@ export class Game {
     show();
     const answer = await entry?.answer;
     if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
-    const roof = answer?.what === 'new' && !new URLSearchParams(location.search).has('opening');
+    const q = new URLSearchParams(location.search);
+    const roof = answer?.what === 'new' && !q.has('opening');
+    // Once a new drifter has been chosen their download can overlap building
+    // the world. Continue still waits for a validated save before picking.
+    const courier = (look: ReturnType<typeof lookFor> | undefined) => import('../chars/folk/folk')
+      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
+      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
+    let chosen: ReturnType<typeof courier> | undefined;
+    const packs = loadPacks();
     g.terrain = new Terrain();
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
+      // Use the connection during mesh assembly, after the terrain bytes are in.
+      if (f >= 0.6 && answer?.what === 'new' && answer.drifter === 0 && !q.has('oldbody'))
+        chosen ??= courier(drifterOf(answer.drifter).look);
       if (f <= 0.6) load.set('fetch', f / 0.6);
       else load.set('terrain', (f - 0.6) / 0.4);
       show();
@@ -190,7 +201,7 @@ export class Game {
     load.set('world', 0);
     show();
     await paint();
-    await loadPacks();
+    await packs;
     g.world = buildWorld(g.terrain, physics, (f) => {
       load.set('world', f);
       show();
@@ -231,7 +242,6 @@ export class Game {
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
-    const q = new URLSearchParams(location.search);
     if (entry && !entry.unchanged()) {
       // A different tab played on during the download. Show its current slot.
       location.replace(location.pathname);
@@ -247,10 +257,7 @@ export class Game {
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
     const look = pick == null ? undefined : drifterOf(pick).look;
-    // the first drifter has the body of V3 (docs/v3/build/people.md); `?oldbody`, or a file that will not come, gives V2's
-    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await import('../chars/folk/folk')
-      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
-      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
+    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await (chosen ?? courier(look));
     g.player = new Player(physics, g.gfx.scene, look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);

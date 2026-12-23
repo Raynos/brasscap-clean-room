@@ -13,7 +13,7 @@ import { input } from '../input';
 import { lookFor } from '../chars/looks';
 import { atmo } from '../render/atmosphere';
 import { lights, type PointLight } from '../render/lit';
-import { ahead, ducked, FLOOR, lost, type OpeningMode, RUN, startS, WARN } from './opening-logic';
+import { ahead, ducked, FLOOR, lost, type OpeningMode, RUN, startS, TELL, WARN } from './opening-logic';
 import type { Story } from './story';
 
 const _v = new THREE.Vector3();
@@ -53,6 +53,8 @@ export class Opening {
   private wasZ = 0;
   private gain = 0;
   caught = 0;
+  /** How often at each gap (car and end) or side. */
+  private falls = new Map<string, number>();
   /** A lantern on the near end of every car: the next roof, and the gap before it. */
   private lanterns: { car: number; post: THREE.Group; light: PointLight }[] = [];
   private clear = atmo.uFogDensity.value;
@@ -217,19 +219,7 @@ export class Opening {
     g.state.save.hp = Math.max(g.state.save.hp, Math.ceil(g.state.maxHp * FLOOR));
     if (this.st.director.scene) return;
 
-    // ---- a fall is caught
-    const on = tr.riding;
-    if (on) {
-      this.offFor = 0;
-      if (pl.grounded) {
-        tr.toLocal(on, pl.pos, this.safe);
-        this.safeOn = on;
-      }
-    } else this.offFor += dt;
-    if (this.safeOn) {
-      tr.toLocal(this.safeOn, pl.pos, _v);
-      if (lost({ riding: !!on, offFor: this.offFor, under: this.safe.y - _v.y, away: Math.hypot(_v.x, _v.z), grounded: pl.grounded && pl.mode !== 'leap' })) this.haul();
-    }
+    this.fall(dt);
 
     // ---- the freight on a flatcar has no way round: say so once
     // (pl.speed is what the stick asks for; this is what the boots get, along the car)
@@ -271,17 +261,56 @@ export class Opening {
     if (v && tr.vehicles.indexOf(v) <= 1 && pl.grounded) this.hand();
   }
 
+  /** A fall is caught. */
+  private fall(dt: number): void {
+    const pl = this.g.player;
+    const tr = this.g.train;
+    const on = tr.riding;
+    if (on) {
+      this.offFor = 0;
+      if (pl.grounded) {
+        tr.toLocal(on, pl.pos, this.safe);
+        this.safeOn = on;
+      }
+    } else this.offFor += dt;
+    if (this.safeOn) {
+      tr.toLocal(this.safeOn, pl.pos, _v);
+      if (lost({ riding: !!on, offFor: this.offFor, under: this.safe.y - _v.y, away: Math.hypot(_v.x, _v.z), over: this.over(), grounded: pl.grounded && pl.mode !== 'leap' })) this.haul();
+    }
+  }
+
+  /** How far the body is over the lowest deck it could still come down on: this car's or a neighbour's. Null: only the ground. */
+  private over(): number | null {
+    const tr = this.g.train;
+    const i = tr.vehicles.indexOf(this.safeOn!);
+    let y: number | null = null;
+    for (const v of [tr.vehicles[i - 1], this.safeOn, tr.vehicles[i + 1]]) {
+      if (!v) continue;
+      tr.toLocal(v, this.g.player.pos, _w);
+      for (const d of v.model.decks) if (_w.x > d.minX - 0.5 && _w.x < d.maxX + 0.5 && _w.z > d.minZ - 2 && _w.z < d.maxZ + 2) y = Math.max(y ?? -Infinity, _w.y - d.y);
+    }
+    return y;
+  }
+
   /** Somebody has you by the coat. */
   private haul(): void {
     const g = this.g;
     this.caught++;
+    const v = this.safeOn!;
+    const l = g.train.toLocal(v, g.player.pos, _v);
+    const side = Math.abs(this.safe.z) < v.model.decks[0]!.maxZ - 1.2 && Math.abs(l.x) > 1.2;
+    const gap = `${g.train.vehicles.indexOf(v)}${side ? 'side' : l.z > 0 ? 'ahead' : 'back'}`;
+    const times = (this.falls.get(gap) ?? 0) + 1;
+    this.falls.set(gap, times);
     this.st.page.black(1, 0);
     this.st.page.black(0, 0.5);
     this.put(this.safeOn!, this.inside(this.safeOn!, this.safe));
     g.player.anim.play('stagger');
     g.cam.shake(0.5);
     g.sound.cue('land', g.player.pos);
-    this.st.page.hint('Not yet', 'You have hold of the edge', 1.4);
+    if (times < TELL) this.st.page.hint('Not yet', 'You have hold of the edge', 1.4);
+    else if (side) this.st.page.hint('Keep to the middle', 'The roof drops away at the sides', 4);
+    else this.st.page.hint('Run at the gap', 'Straight off the end, and do not stop', 4);
   }
 
   /** A spot well inside the deck a body went off. */

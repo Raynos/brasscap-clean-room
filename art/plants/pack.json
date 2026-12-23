@@ -39,17 +39,17 @@
     },
     "mesquite_a": {
       "why": "sown over the open country (scatter.ts), instanced by the Dresser: the fan",
-      "size": [6.15, 2.79, 4.53],
+      "size": [6.15, 2.72, 4.53],
       "max": [592, 286, 138]
     },
     "mesquite_b": {
       "why": "sown over the open country (scatter.ts), instanced by the Dresser: leaned by the wind",
-      "size": [5.78, 2.79, 4.27],
+      "size": [5.78, 2.71, 4.27],
       "max": [556, 264, 138]
     },
     "mesquite_c": {
       "why": "sown over the open country (scatter.ts), instanced by the Dresser: the open fork",
-      "size": [6.28, 2.48, 4.08],
+      "size": [6.28, 2.46, 4.08],
       "max": [602, 298, 154]
     },
     "pear_1": {
@@ -89,14 +89,14 @@
     },
     "saguaro_3": {
       "why": "the same, two arms",
-      "size": [2.04, 5.71, 0.72],
+      "size": [2.04, 5.64, 0.72],
       "max": [1108, 238, 76],
       "near": [11, 46],
       "far": 480
     },
     "saguaro_4": {
       "why": "the same, the old ones",
-      "size": [2.39, 6.97, 1.94],
+      "size": [2.39, 6.85, 1.94],
       "max": [1726, 382, 116],
       "near": [12, 52],
       "far": 520
