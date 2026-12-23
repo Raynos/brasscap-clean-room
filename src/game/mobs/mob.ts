@@ -689,6 +689,7 @@ export class Mob implements MobView {
    */
   private lie(dt: number): void {
     if (this.frame || this.def.rig === 'serpent') return;
+    this.body.surface?.update(this.pos, this.host.physics, this.deadT, dt);
     // sounded as the body slides to rest, then left alone
     if (this.deadT < 1.4 && this.deadT - this.leanAt > 0.2) {
       this.leanAt = this.deadT;
@@ -749,7 +750,7 @@ export class Mob implements MobView {
         if (gy > -Infinity && this.pos.y > gy) this.pos.y = Math.max(gy, this.pos.y - (4 + this.deadT * 14) * dt);
       }
       // (one killed in the air comes down, and one that slides on a slope stays on it)
-      if (!this.frame && !this.flying && this.deadT < 1.5) {
+      if (!this.frame && !this.flying && (this.deadT < 1.5 || this.body.surface?.falling)) {
         const gy = host.physics.groundY(this.pos.x, this.pos.y + 0.6, this.pos.z, 30);
         if (gy > -Infinity) this.settle(gy, dt);
       }

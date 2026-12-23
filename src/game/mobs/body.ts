@@ -5,6 +5,7 @@ import { disposeTree } from '../../render/dispose';
 import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { nextFall, type Impact } from '../../chars/impact';
+import { FallGround } from '../../chars/fallGround';
 import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { lookForEnemy } from '../../chars/looks';
@@ -31,6 +32,7 @@ export interface Body {
   look?(yaw: number): void;
   /** Its feet find the ground themselves, so it is told its true speed even through a lunge it does not walk. */
   readonly strides?: boolean;
+  readonly surface?: FallGround;
   /** Told where the blow will land just before `attack`: in the frame it stands in, with where it stands and its facing. */
   strikeAt?(at: THREE.Vector3, pos: THREE.Vector3, yaw: number): void;
   /** Start the animation for an attack whose blow lands after `a.windup`. */
@@ -123,6 +125,7 @@ export class HumanBody implements Body {
   }
 
   readonly strides = true;
+  get surface() { return this.anim.surface; }
 
   look(yaw: number): void {
     this.anim.lookYaw = Math.abs(yaw) < 2 ? Math.max(-1.1, Math.min(1.1, yaw)) : 0;
@@ -211,6 +214,7 @@ export class HumanBody implements Body {
   }
 
   die(from: number, weak = false, head = false): void {
+    if (!this.mounted) this.anim.surface = new FallGround(this.human);
     if (head && !this.mounted) this.anim.loseHat(from);
     this.anim.fight?.clear();
     if (this.lying) {
