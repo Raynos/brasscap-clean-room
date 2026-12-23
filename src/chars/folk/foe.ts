@@ -8,6 +8,7 @@ import { B, BONES } from '../skeleton';
 import { floats, unpack, view, type PieceInfo, type Run } from './file';
 import type { WeaponModel } from '../weapons';
 import { FOE_STEP, PATIENCE, share, type Rank, type Seat } from './foeRank';
+import { changeUnseen } from './late';
 import { foeMaterial } from './mats';
 
 type Pooled = 'mid' | 'far';
@@ -324,6 +325,7 @@ interface Fighter { readonly wpos: THREE.Vector3; readonly height: number; reado
 
 /** Once a frame, when the camera is where it will be seen from: who of the gangs is drawn how well (foeRank.ts). */
 export function rankFoes(mobs: Iterable<Fighter>, camera: THREE.PerspectiveCamera, dt: number): void {
+  changeUnseen(camera);
   _seats.length = _foes.length = 0;
   let ready = false;
   for (const m of mobs) {
@@ -423,3 +425,6 @@ export function foeFor(id: string, look: HumanLook, seed: number): Foe | null {
   const gang = here.get(GANG_OF[id] ?? '');
   return gang?.info.foes[id] ? new Foe(gang, id, look, seed) : null;
 }
+
+/** whether that body is here, asked without making one */
+export const foeReady = (id: string): boolean => !!here.get(GANG_OF[id] ?? '')?.info.foes[id];
