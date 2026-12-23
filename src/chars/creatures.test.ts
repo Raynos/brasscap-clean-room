@@ -193,3 +193,22 @@ it('folds the wrists, brings the feet through and flares near the bottom of the 
   expect(span()).toBeGreaterThan(0.9);
   expect(span()).toBeLessThan(0.98);
 });
+
+it('keeps the lifting shale on the warning ring as the buried wyrm moves onto it', async () => {
+  const { arena, DT } = await import('../game/arena.node');
+  const a = await arena({ level: 12 });
+  const m = a.foe('canyon_wyrm', 0, 3, { idle: true });
+  a.run(DT);
+  const ridge = m.body.root.getObjectByName('ridge')!;
+  const p = new T.Vector3();
+  expect(m.attack({ kind: 'erupt', windup: 1, recover: 0.9, radius: 2.56, mult: 1.4 })).toBe(true);
+  let worst = 0;
+  for (let i = 0; i < 58; i++) {
+    a.run(DT);
+    ridge.getWorldPosition(p);
+    worst = Math.max(worst, Math.hypot(p.x, p.z));
+  }
+  expect(m.burrowed).toBe(true);
+  expect(Math.hypot(m.pos.x, m.pos.z)).toBeLessThan(0.001);
+  expect(worst).toBeLessThan(0.001);
+});
