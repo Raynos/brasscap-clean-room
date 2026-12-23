@@ -73,11 +73,12 @@ export const SCENES: readonly SceneDef[] = [
     length: LIFT.end,
     free: true,
     shots: [
-      { t: 0, frame: ['you+1.4'], laid: { in: 'cage', from: [-1.9, 1.62, -0.92], look: [-0.25, 1.36, 0.42], to: [-1.98, 1.7, -0.98], sway: 0.005 }, fov: 46, tall: { fov: 66, laid: { look: [-0.37, 1.36, 0.56] } } },
-      { t: LIFT.below, frame: ['you+1'], laid: { in: 'cage', from: [3.1, -1.5, 4.6], look: [-0.4, 3.6, -0.4], to: [3.5, -2.4, 5.0], lookTo: [-0.4, 4.4, -0.4], ease: 'even', sway: 0.01 }, fov: 48, tall: { fov: 64 } },
+      { t: 0, frame: ['you+1.4'], laid: { in: 'cage', from: [0.79, 1.45, 0.14], look: [-0.91, 1.57, 0.62], to: [0.74, 1.5, 0.16], sway: 0.005 }, fov: 50, tall: { fov: 64 } },
+      { t: LIFT.side, frame: ['you+1'], laid: { in: 'cage', from: [-3.4, 2.1, -2.2], look: [0.1, 1.1, 1.1], to: [-4.1, 2.9, -2.9], ease: 'even', sway: 0.01 }, fov: 46, tall: { fov: 60 } },
       { t: LIFT.own, frame: ['you'], own: true, fov: 50 },
-      { t: LIFT.top, frame: ['you'], laid: { in: 'top', from: [-24, 2.0, -42], look: [-30, 3.4, -99], to: [-24.4, 5.0, -44], sway: 0.004 }, fov: 44, tall: { fov: 56 } },
+      { t: LIFT.top, frame: ['you'], laid: { in: 'street', from: [0.21, 1.5, 1.4], look: [11.5, 6.4, -74.5], to: [0.18, 1.68, 1.3], sway: 0.004 }, fov: 36, tall: { fov: 46 } },
     ],
+    events: [{ t: LIFT.top + 0.3, do: 'brasscap' }],
   },
   // Main Street: Jim shoots your hat off. You keep the reins; so does everyone else, and nobody moves
   { id: 'hat', length: 12.5, free: true, shots: [], lines: talk(0.4, 0.5, '1.30', '1.31', '1.32'), events: [{ t: lineSecs('1.30') + 0.5, do: 'hat' }] },
