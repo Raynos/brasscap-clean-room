@@ -48,6 +48,7 @@ export class Folk implements Humanoid {
   private big: [THREE.Texture, THREE.Texture] | null = null;
   private gone = false;
   private noBig = false;
+  private pendingFace: ReturnType<typeof closeUp> | null = null;
   private facing = 1;
   /** the revolver that waits in the holster: shown while the holster's bone says it is there */
   readonly iron = buildWeapon('revolvers').mesh;
@@ -144,13 +145,15 @@ export class Folk implements Humanoid {
     if (close && !this.noBig && inCloseUp !== this && (!inCloseUp || (says && !inCloseUp.face.line))) {
       inCloseUp?.letGo();
       inCloseUp = this;
-      closeUp(this.file).then((p) => {
+      const request = this.pendingFace = closeUp(this.file);
+      request.then((p) => {
         if (!p) return;
-        if (inCloseUp !== this || this.big || this.gone) return p.forEach((t) => t.dispose());
+        if (this.pendingFace !== request || this.big || this.gone) return p.forEach((t) => t.dispose());
         this.big = p;
         this.mats.flesh.face.value = p[0];
         this.mats.flesh.lines.value = p[1];
       }).catch((e: unknown) => {
+        if (this.pendingFace !== request) return;
         // (not asked for again by this one: the plain pictures do)
         this.noBig = true;
         if (inCloseUp === this) inCloseUp = null;
@@ -160,6 +163,7 @@ export class Folk implements Humanoid {
   }
 
   private letGo(): void {
+    this.pendingFace = null;
     if (inCloseUp === this) inCloseUp = null;
     if (!this.big) return;
     this.mats.flesh.face.value = this.file.color;
