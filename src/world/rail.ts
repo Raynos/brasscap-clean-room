@@ -253,7 +253,7 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
       const lx = 3.0 * side;
       d.put('tunnel_lamp', f.x + f.nx * lx, f.y, f.z + f.nz * lx, f.yaw + (side > 0 ? 0 : Math.PI));
       const ix = lx - 0.66 * side;
-      d.lamps.push({ pos: new THREE.Vector3(f.x + f.nx * ix, f.y + 3.3, f.z + f.nz * ix), color: 0xffc48c, radius: 20, flicker: 0.14, intensity: 1.6 });
+      d.lamps.push({ pos: new THREE.Vector3(f.x + f.nx * ix, f.y + 3.3, f.z + f.nz * ix), color: 0xffc48c, radius: 18, flicker: 0.14, intensity: 0.9 });
     }
   }
 
