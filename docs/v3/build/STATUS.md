@@ -1,7 +1,7 @@
 # V3 build status
 
-Progress page, with Jake's choices: https://claude.ai/artifact/KsaTpTyNKB3eebHmpMfGo9
-(slug `98d44e6a-2cf0-44eb-b07b-46766e66b220`). Jake's picks are in its `picks`
+Progress page, with Jake's choices: https://claude.ai/artifact/84vJYeJ3W6k4KZbUTDSXcw
+(slug `393c0cff-2e07-4f28-9c02-1c2edd800504`). Jake's picks are in its `picks`
 collection: read them before each merge. Update `lanes`, `phases`, `wall`,
 `choices` and `log` there with `db_write`.
 
@@ -15,7 +15,8 @@ collection: read them before each merge. Update `lanes`, `phases`, `wall`,
 | 5 Judge, ship, go again        | not started |
 
 **Ten lanes since the evening of 22 December 2026**: Town, Props, Scenes, Sound
-and Judge joined the five of wave 1 (see `LANES.md`).
+and Judge joined the five of wave 1. Codex Astra runs Motion, Mare, Screens,
+Fixes, Train and the paintings beside them (see `LANES.md`).
 
 **Wave 1**, started 22 December 2026. Worktrees in `tmp/wt/<lane>`, branches
 `v3/<lane>`: Solid, World, People, Beasts, Story. World's three.js upgrade
@@ -60,17 +61,95 @@ merges first, alone.
 - Weapons go away in talks and scenes; a voice channel and one-line voice
   switch, no recordings in yet (Story).
 - Shadow maps in half the memory (World); shared body shaders (Solid).
-- 991 tests pass, 2 skipped. One of them timed out at 5 s with ten lanes
-  running and passed alone in under a second, so `npm test` now allows 60 s.
+- **The courier is the first drifter's body**; `?oldbody` gives V2's (People).
+- The porch bay on every Main Street building (Town).
+- The crack at (342, 112) closed, and the bake closes others like it; quieter
+  hoof prints; a pole that wedged horses moved (World).
+- The Queen stays in the tunnel to the last and has half as much health again
+  (Beasts). Her new length is not yet reported.
+- MiniMax-Music3 and MOSS-SoundEffect licences read: both free to use here,
+  with a credit (Sound).
+- Main Street on the simulated phone: 680,093 triangles, 282 draws, 193 MB as
+  the renderer counts it.
+- Whoever is up against the lens fades, talks stand side by side, a set
+  piece's order takes the job slot, `?aim=third` with both guns (Solid).
+- Windows, doors, cornices and false fronts with real depth (Town).
+- People at a tenth of the memory: hero 1.8 MB, five named 8 MB, added up
+  from measured parts on a simulated phone (People).
+- Quests 6 to 13 numbered, timed and paid (Story). First pass of the opening's
+  re-staging and the film tool (Scenes). The Judge's test tools.
+- Main Street on the simulated phone: 688,261 triangles, 285 draws, 184 MB as
+  the renderer counts it.
+- The bot went from an empty save into quest 2 with no deaths on a built copy.
+- 1,021 tests pass, 2 skipped. `npm test` allows 60 s a test, because ten
+  lanes make the machine slow.
+
+**Third merge of 22 December, evening**
+
+- Every blow from every foe gives a full second's warning, with no credit for
+  flight; vultures come down to 3.4 m in a fight; an immune foe cannot be cut
+  and every kill pays once; Dodge never jumps on a moving train; Sato hauls a
+  fallen player back aboard (Beasts).
+- A train, a canyon that answers, ground under the boots and hooves, one wind
+  in the storm (Sound). Measured only, never heard by a person.
+- Boots hold the ground through turns and braking; four street walks (Motion).
+- Crates, a rail, a trough and the open wagon are made models, through a new
+  importer (Props).
+- No sign is wider than its board, and a test checks each one (Town).
+- Laid haze with the mesas' shadow in it, a storm with depth, softer shade on
+  people, wires clear of the roofs (World).
+- A lost graphics device saves, says so, and comes back to the same spot
+  (Solid). The Judge's evidence for its first findings.
+- Main Street on the simulated phone: 664,134 triangles, 282 draws, 187 MB as
+  the renderer counts it.
+- All 1,098 tests: 1,096 pass, 2 skipped, and the build works. Two files, the
+  fair fights and the camera, ran again alone after their time limits were
+  mended; the code was the same. `npm test` allows 300 s a test, 900 s to set up.
+
+**Fourth merge of 22 December, night**
+
+- Beaten foes leave memory at once, and a check warns in development if any are
+  kept (Fixes). The Judge measured three tours on a simulated phone without
+  growth, on the merge before this one.
+- All 16 faults of the first code review, and the two serious ones of the
+  second: a quest that could lock with full bags, and one-off prizes that could
+  vanish (Fixes). The save fault is also in the live V2.
+- The dead end in quest 1, the lift's mark, the script edit; every step of all
+  13 quests can be reached on foot, by ladder, lift or wire (Story). The bot
+  has not yet played all 13 from an empty save.
+- The Queen's bite staged afresh; her last blow holds until The Count (Beasts).
+- Five rooms lit like the paintings (Town). Crates, sacks and shop pieces, with
+  no pocket that stops a runner (Props).
+- The mare's new body, four gaits and a rider who sits, rises and leans (Mare).
+- The coach, freight cars, engine, cab and station pieces (Train). Carts and
+  signals beside the track are not solid yet.
+- Ten jobs in town, falls and straighter knees (Motion).
+- Shop, bags, skills, job board, talk window, rider page and the pocketbook
+  menus (Screens). The last step, loading and death pages, is in part.
+- Amos in the game (People).
+- Main Street on the simulated phone: 676,527 triangles, 290 draws, 179 MB as
+  the renderer counts it. Desktop: 1,058,249 and 379.
+- Full run of 1,239 tests: 1,230 passed, 2 skipped, 7 failed in three files.
+  Six had a stand-in save with no quests, one had a groom's brush 4 mm off the
+  new mare. After the repair those three files passed, 49 of 49; the whole
+  suite was not run again. The build works.
 
 ## Open
+
+- **First load is too long.** Limit: New Game within 60 s at 1.6 Mbps and
+  150 ms, and under 10 MB. Before: 113.6 s and 21.3 MB. On v3/fixes, not yet
+  merged: 82.0 s and 15.1 MB. Simulated phone.
+- Straight runs on foot are at 32 stops, the limit. Props is moving clutter to
+  bring it to 28 or lower; the limit stays 32.
+- Five smaller faults from the second review (happenings and bounties), with
+  Screens.
+- Safari in the iOS simulator gives no WebGPU, so it runs the WebGL2 fallback.
+  Only a real iPhone can give a WebGPU number.
 
 - `unstuck.world.test.ts`, "every cage, at every stop", failed once in a full
   run on a busy machine, then passed in two full runs and three alone. Cause
   not found. Solid owns it.
 
-- World: a crack about 1 to 1.5 m wide and 80 m deep at (342, 112), between
-  the rim and a loose block. Story measured it; nobody has looked yet.
 
 - The Queen may die too fast: a touch bot took 56% of her health in 40 s, and
   the plan asks for 2 to 4 minutes. Beasts is timing every boss.

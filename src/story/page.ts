@@ -8,7 +8,8 @@ import { callAt, COUNT } from './roll';
 import { COAT_NAME, cleanName, ROSTER } from './roster';
 import { scriptLine } from './script';
 
-const KEYS = new Set(['Space', 'Enter', 'KeyE', 'KeyF', 'Escape']);
+/** Held, they skip. (Not Escape: that is the pause menu, in a scene as everywhere.) */
+const KEYS = new Set(['Space', 'Enter', 'KeyE', 'KeyF']);
 
 export class StoryPage {
   readonly root = document.createElement('div');
@@ -42,7 +43,7 @@ export class StoryPage {
     addEventListener('blur', () => this.down.clear());
     this.el.tap.addEventListener('click', () => (this.pressed = true));
     addEventListener('keydown', (e) => {
-      if (!this.isHeld || this.sheetKey || !KEYS.has(e.code)) return;
+      if (!this.isHeld || this.isAway || this.sheetKey || !KEYS.has(e.code)) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) {
@@ -68,6 +69,16 @@ export class StoryPage {
   soft(on: boolean): void {
     this.hud.classList.toggle('story-soft', on);
   }
+
+  /** Something is up over the scene (the pause menu): its keys are not ours, and none is held through it. */
+  set away(on: boolean) {
+    if (on && !this.isAway) {
+      this.down.clear();
+      this.pressed = false;
+    }
+    this.isAway = on;
+  }
+  private isAway = false;
 
   /** Is a skip held this frame (the button, a key, the pad)? */
   get skipping(): boolean {
@@ -195,7 +206,7 @@ export class StoryPage {
   ledger(name: string): void {
     const i = ROSTER.findIndex((r) => r.lamp === 212);
     const rows = ROSTER.slice(i - 3, i + 3);
-    const p = this.sheet('<h3>Received at the Mission, for J. T. Crowe</h3><table><tbody></tbody></table><div class="sold"><span>Sold by</span><em></em></div>');
+    const p = this.sheet('<h3>Received at the Mission for C. Crowe</h3><table><tbody></tbody></table>');
     const body = p.querySelector('tbody')!;
     for (const r of rows) {
       const tr = document.createElement('tr');
@@ -207,8 +218,14 @@ export class StoryPage {
         tr.append(td);
       }
       body.append(tr);
+      if (r.lamp !== 212) continue;
+      // under his name and no other: this is who sold Sam, not who sold them all
+      const by = document.createElement('tr');
+      by.className = 'sam sold';
+      by.innerHTML = '<td colspan="3"><span>Sold by</span> <em></em></td>';
+      by.querySelector('em')!.textContent = name;
+      body.append(by);
     }
-    p.querySelector('em')!.textContent = name;
     setTimeout(() => p.querySelector('.sold')?.classList.add('on'), 3200);
   }
 

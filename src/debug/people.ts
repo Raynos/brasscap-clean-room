@@ -70,7 +70,7 @@ export async function people(): Promise<PeoplePage> {
   let clock = -0.5; // seconds into the draw
   const line: Record<string, Line> = {};
   for (const [i, id] of ids.entries()) {
-    const f = await makeFolk(id, { tier, seed: i + 3 });
+    const f = await makeFolk(id, { tier, seed: i + 3, renderer: g.gfx.renderer });
     const off = (i - (ids.length - 1) / 2) * Number(q.get('gap') ?? 0.8);
     const x = spot.x + side.x * off;
     const z = spot.z + side.z * off;
@@ -92,13 +92,14 @@ export async function people(): Promise<PeoplePage> {
     }
     if (q.has('draw')) {
       const gun = buildWeapon('revolvers');
+      gun.mesh.userData.kept = true; // the same pistol is drawn again
       castsDynamic(gun.mesh);
       draws.push({ body: new BodyDraw(f, anim), gun });
     }
     folks.push(f);
     anims.push(anim);
     const voice = (f.file.info as { voice?: string }).voice;
-    if (voice && !line[id]) line[id] = (await (await fetch(`/people/voice/${voice}.json`)).json()) as Line;
+    if (voice && !line[id]) line[id] = (await (await fetch(`${import.meta.env.BASE_URL}people/voice/${voice}.json`)).json()) as Line;
   }
   // the page's own lamp, for a place that has none
   if (q.get('lamp')) {

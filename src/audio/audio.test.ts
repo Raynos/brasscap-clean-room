@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import { audioErrors } from './core';
 import { Engine, LoopProxy } from './engine';
-import { LOOP_NAMES, MUSIC_STATES, SFX_NAMES } from './types';
+import { LOOP_NAMES, MUSIC_STATES, SFX_NAMES, type TrainSound } from './types';
 
 let liveConnected = 0;
 
@@ -83,6 +83,7 @@ class MockNode {
   }
 }
 
+let sources = 0;
 class MockSource extends MockNode {
   started = false;
   stopped = false;
@@ -92,6 +93,7 @@ class MockSource extends MockNode {
     checkTime(offset, 'start offset');
     if (this.started) throw new Error('InvalidStateError: start twice');
     this.started = true;
+    sources++;
   }
   stop(t = 0) {
     checkTime(t, 'stop');
@@ -120,6 +122,10 @@ class MockCtx {
   sampleRate = 48000;
   state = 'running';
   created = 0;
+  suspend() {
+    this.state = 'suspended';
+    return Promise.resolve();
+  }
   destination = new MockNode(this);
   resume() {
     return Promise.resolve();
@@ -177,6 +183,42 @@ function run(ctx: MockCtx, eng: Engine, seconds: number, step = 1 / 60): void {
   }
 }
 
+const train = (d: number, speed: number, riding: boolean): TrainSound => ({ loco: { x: d, y: 2, z: 0 }, car: { x: riding ? 0 : d + 12, y: 0, z: 0 }, speed, riding, bore: 0, hid: 0, open: 1, rail: 3, trucks: 8 });
+
+/** What was started between two moments: how many sources. */
+function started(ctx: MockCtx, eng: Engine, t: TrainSound, secs: number): number {
+  eng.setTrain(t);
+  run(ctx, eng, 1);
+  const before = sources;
+  run(ctx, eng, secs);
+  return sources - before;
+}
+
+describe('the train', () => {
+  it('beats and clacks by the distance gone, not by the clock', () => {
+    const ctx = new MockCtx();
+    const eng = new Engine(ctx as unknown as AudioContext);
+    eng.setListener({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: -1 });
+    const slow = started(ctx, eng, train(30, 4, true), 10);
+    const fast = started(ctx, eng, train(30, 12, true), 10);
+    expect(fast).toBeGreaterThan(slow * 2);
+    expect(audioErrors).toEqual([]);
+  });
+
+  it('is let go when she is out of hearing', () => {
+    const ctx = new MockCtx();
+    const eng = new Engine(ctx as unknown as AudioContext);
+    run(ctx, eng, 0.1);
+    const rest = liveConnected;
+    started(ctx, eng, train(200, 12, false), 2);
+    expect(eng.stats().loops).toBe(1);
+    eng.setTrain(null);
+    run(ctx, eng, 6);
+    expect(eng.stats().loops).toBe(0);
+    expect(liveConnected).toBe(rest);
+  });
+});
+
 describe('audio engine', () => {
   it('public API is a silent no-op without WebAudio', async () => {
     const { audio } = await import('./index');
@@ -224,7 +266,8 @@ describe('audio engine', () => {
       eng.startLoop(h);
       return h;
     });
-    eng.setAmbience({ wind: 1, canyon: 1, cave: 1, storm: 1, town: 1 });
+    eng.setAmbience({ wind: 1, canyon: 1, cave: 1, storm: 1, town: 1, river: 1, mission: 1, rain: 1, birds: 1, insects: 1 });
+    eng.setTrain(train(60, 12, false));
     for (const st of MUSIC_STATES) {
       eng.setMusic(st);
       for (const h of handles) {
@@ -238,12 +281,13 @@ describe('audio engine', () => {
     for (const h of handles) h.setPitch(0);
     run(ctx, eng, 2);
     for (const h of handles) h.stop(0.3);
-    eng.setAmbience({ wind: 0, canyon: 0, cave: 0, storm: 0, town: 0 });
+    eng.setAmbience({ wind: 0, canyon: 0, cave: 0, storm: 0, town: 0, river: 0, mission: 0, rain: 0, birds: 0, insects: 0 });
+    eng.setTrain(null);
     eng.setMusic('silence');
     run(ctx, eng, 20, 0.05);
 
     expect(audioErrors).toEqual([]);
-    expect(eng.stats()).toEqual({ voices: 0, loops: 0, music: 0 });
+    expect(eng.stats()).toMatchObject({ voices: 0, loops: 0, music: 0 });
     // Everything short-lived has been disconnected again.
     expect(liveConnected).toBe(baseline);
   });

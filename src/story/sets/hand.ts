@@ -66,7 +66,7 @@ export class HandSet extends SceneSet {
     this.cab = new Cab(this);
     this.cab.bringSam();
     this.tender = this.car(1, 'tender').node;
-    tr.hold(RUN);
+    tr.hold('story', RUN);
     tr.speed = RUN;
     tr.jump(SPAN.cab);
     tr.quiet = true;
@@ -254,7 +254,7 @@ export class HandSet extends SceneSet {
     if (!this.fell) {
       this.fell = true;
       g.train.jump(SPAN.s);
-      g.train.hold(RUN * 0.62);
+      g.train.hold('story', RUN * 0.62);
       g.train.speed = RUN * 0.62;
       if (this.bess) this.bess.root.visible = false;
     }

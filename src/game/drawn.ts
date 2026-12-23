@@ -33,7 +33,9 @@ const IDENTITY = new THREE.Matrix4();
 /** Built things a camera can be too near to: not plants (they fade), nor what lies about on the ground. */
 export function built(m: THREE.Mesh): boolean {
   const kind = String(m.userData.cost ?? '').replace(/^kind:/, '');
-  return !!m.geometry.attributes.grain && !PLANT_KIND.test(kind) && !/^(grass|stones|pebbles|tie|skull)/.test(kind);
+  // (the packs' own mesh is rewritten as the camera moves; a still twin of it stands in, props/field.ts)
+  if (m.userData.twin) return true;
+  return !!m.geometry.attributes.grain && !m.userData.rewritten && !PLANT_KIND.test(kind) && !/^(grass|stones|pebbles|tie|skull)/.test(kind);
 }
 
 /** Did a ray cast up to `far` meet nothing? (32-bit numbers hold `far` a hair short half the time.) */
@@ -46,6 +48,8 @@ export class DrawnNear {
   /** Rays being cast, in the mesh's own space: direction, and the nearest hit so far. */
   private dir = new Float32Array(3 * 64);
   private best = new Float32Array(64);
+  /** Where they set out, in the mesh's space (kept in an array: a number with a fraction handed from function to function is a thing thrown away, and this ran to 48 KB a frame in town). */
+  private from = new Float64Array(3);
   /** Triangles looked at by the last cast (for the cost). */
   looked = 0;
 
@@ -143,7 +147,7 @@ export class DrawnNear {
   private castAt(d: Drawn, at: THREE.Matrix4, eye: THREE.Vector3, dirs: ArrayLike<number>, n: number, out: Float32Array): void {
     const e = at.elements;
     // (even scale: the builders use no other)
-    const scale = Math.hypot(e[0]!, e[1]!, e[2]!) || 1;
+    const scale = Math.sqrt(e[0]! * e[0]! + e[1]! * e[1]! + e[2]! * e[2]!) || 1;
     let far = 0;
     for (let i = 0; i < n; i++) if (out[i]! > far) far = out[i]!;
     _c.copy(d.centre).applyMatrix4(at);
@@ -170,7 +174,12 @@ export class DrawnNear {
     const reach = far / scale;
     const b = d.boxes ?? this.cut(d);
     const clumps = b.length / 6;
-    const { x: ox, y: oy, z: oz } = _o;
+    const ox = _o.x;
+    const oy = _o.y;
+    const oz = _o.z;
+    this.from[0] = ox;
+    this.from[1] = oy;
+    this.from[2] = oz;
     for (let c = 0; c < clumps; c++) {
       const k = c * 6;
       // the clump's box against the ball of everything the rays can reach
@@ -180,15 +189,17 @@ export class DrawnNear {
       if (dx * dx + dy * dy + dz * dz > reach * reach) continue;
       // and against each ray
       for (let i = 0; i < n; i++) {
-        if (!hitsBox(ox, oy, oz, q[i * 3]!, q[i * 3 + 1]!, q[i * 3 + 2]!, b, k, best[i]!)) continue;
-        this.clump(d, c, i, ox, oy, oz);
+        if (this.hitsBox(i, b, k)) this.clump(d, c, i);
       }
     }
     for (let i = 0; i < n; i++) out[i] = Math.min(out[i]!, best[i]! * scale);
   }
 
   /** Ray `i` against the triangles of clump `c` (Moller and Trumbore; a face turned away is not drawn). */
-  private clump(d: Drawn, c: number, i: number, ox: number, oy: number, oz: number): void {
+  private clump(d: Drawn, c: number, i: number): void {
+    const ox = this.from[0]!;
+    const oy = this.from[1]!;
+    const oz = this.from[2]!;
     const p = d.pos;
     const ix = d.index;
     const dx = this.dir[i * 3]!;
@@ -229,30 +240,37 @@ export class DrawnNear {
       if (h > 0 && h < this.best[i]!) this.best[i] = h;
     }
   }
+
+  /** Does ray `i` pass through box `k` of `b` before its nearest hit so far? */
+  private hitsBox(i: number, b: Float32Array, k: number): boolean {
+    const ox = this.from[0]!;
+    const oy = this.from[1]!;
+    const oz = this.from[2]!;
+    const dx = this.dir[i * 3]!;
+    const dy = this.dir[i * 3 + 1]!;
+    const dz = this.dir[i * 3 + 2]!;
+    let t0 = 0;
+    let t1 = this.best[i]!;
+    const ix = 1 / (dx || 1e-12);
+    let a = (b[k]! - ox) * ix;
+    let c = (b[k + 3]! - ox) * ix;
+    t0 = Math.max(t0, Math.min(a, c));
+    t1 = Math.min(t1, Math.max(a, c));
+    if (t0 > t1) return false;
+    const iy = 1 / (dy || 1e-12);
+    a = (b[k + 1]! - oy) * iy;
+    c = (b[k + 4]! - oy) * iy;
+    t0 = Math.max(t0, Math.min(a, c));
+    t1 = Math.min(t1, Math.max(a, c));
+    if (t0 > t1) return false;
+    const iz = 1 / (dz || 1e-12);
+    a = (b[k + 2]! - oz) * iz;
+    c = (b[k + 5]! - oz) * iz;
+    return Math.max(t0, Math.min(a, c)) <= Math.min(t1, Math.max(a, c));
+  }
 }
 
 function shown(o: THREE.Object3D | null): boolean {
   for (; o; o = o.parent) if (!o.visible) return false;
   return true;
-}
-
-function hitsBox(ox: number, oy: number, oz: number, dx: number, dy: number, dz: number, b: Float32Array, k: number, far: number): boolean {
-  let t0 = 0;
-  let t1 = far;
-  const ix = 1 / (dx || 1e-12);
-  let a = (b[k]! - ox) * ix;
-  let c = (b[k + 3]! - ox) * ix;
-  t0 = Math.max(t0, Math.min(a, c));
-  t1 = Math.min(t1, Math.max(a, c));
-  if (t0 > t1) return false;
-  const iy = 1 / (dy || 1e-12);
-  a = (b[k + 1]! - oy) * iy;
-  c = (b[k + 4]! - oy) * iy;
-  t0 = Math.max(t0, Math.min(a, c));
-  t1 = Math.min(t1, Math.max(a, c));
-  if (t0 > t1) return false;
-  const iz = 1 / (dz || 1e-12);
-  a = (b[k + 2]! - oz) * iz;
-  c = (b[k + 5]! - oz) * iz;
-  return Math.max(t0, Math.min(a, c)) <= Math.min(t1, Math.max(a, c));
 }

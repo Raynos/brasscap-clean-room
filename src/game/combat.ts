@@ -2,6 +2,7 @@
 // with a proper view model, skills, dynamite, dying and getting back up.
 import { askew, BUFFER, closeSpeed, contactOf, FINISH, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
 import * as THREE from 'three';
+import { disposeTree } from '../render/dispose';
 import { castsDynamic } from '../render/shadows';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
@@ -21,7 +22,7 @@ import type { HitInfo } from './mobs/mobs';
 import type { Mob } from './mobs/mob';
 import { COMBO_CHAIN, playerHit, reloadSeconds, TRIGGER_REPEAT } from './rules';
 import { Trail } from './vfx';
-import { Climb, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
+import { Climb, DRAW, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
 import { Viewmodel } from './viewmodel';
 import { BodyDraw } from './body-draw';
 import { wakePost } from './rpg/posts';
@@ -43,6 +44,8 @@ const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
 const _c = new THREE.Vector3();
 const _d = new THREE.Vector3();
+const _aimD = new THREE.Vector3();
+const _aimO = new THREE.Vector3();
 const _dir = new THREE.Vector3();
 const _hit: HitInfo = { mob: null as unknown as Mob, dist: 0, point: new THREE.Vector3(), head: false };
 const _mobs: Mob[] = [];
@@ -204,6 +207,8 @@ export class Combat implements System {
   /** The body's own draw, and the blade put by while it lasts. */
   bodyDraw!: BodyDraw;
   private blade: WeaponModel | null = null;
+  /** The left revolver of a pair, when the body is what is seen aiming (`?aim=third`). */
+  private pair: WeaponModel | null = null;
 
   /** Lay a blade by: a long-hafted one in the off hand, a short one through the belt behind the holster. */
   private layBy(m: WeaponModel): void {
@@ -221,8 +226,7 @@ export class Combat implements System {
 
   private dropBlade(): void {
     if (!this.blade) return;
-    this.blade.mesh.removeFromParent();
-    this.blade.mesh.geometry.dispose();
+    disposeTree(this.blade.mesh, []);
     this.blade = null;
   }
 
@@ -249,8 +253,7 @@ export class Combat implements System {
     pl.anim.weapon = null;
     pl.anim.carry = 'none';
     this.bodyDraw.away(gun, () => {
-      gun.mesh.removeFromParent();
-      gun.mesh.geometry.dispose();
+      disposeTree(gun.mesh, []);
       if (slung) slung.mesh.visible = true;
       if (!this.held) return;
       pl.human.sockets.handR.add(this.held.mesh);
@@ -273,8 +276,7 @@ export class Combat implements System {
     this.bodyDraw.finish();
     this.dropBlade();
     if (this.held) {
-      this.held.mesh.removeFromParent();
-      this.held.mesh.geometry.dispose();
+      disposeTree(this.held.mesh, []);
       this.held = null;
     }
     if (w) {
@@ -283,6 +285,16 @@ export class Combat implements System {
       pl.human.sockets.handR.add(this.held.mesh);
       this.held.mesh.traverse((o) => o.layers.mask = pl.human.mesh.layers.mask);
     }
+    if (this.pair) {
+      disposeTree(this.pair.mesh, []);
+      this.pair = null;
+    }
+    if (g.cam.third && w?.cls === 'revolvers') {
+      this.pair = buildWeapon(w.cls);
+      pl.human.sockets.handL.add(this.pair.mesh);
+      this.pair.mesh.layers.mask = pl.human.mesh.layers.mask;
+    }
+    pl.anim.off = this.pair;
     pl.anim.weapon = this.held;
     pl.anim.carry = w ? (CARRY[w.cls] ?? 'none') : 'none';
     // what is not in hand is worn: revolvers in the holsters (empty if none are owned), a long gun slung on the back
@@ -399,8 +411,14 @@ export class Combat implements System {
       pl.anim.aim = 1;
       pl.anim.aimPitch = cam.pitch;
       pl.anim.aimYaw = 0;
+      if (this.pair) {
+        // (it leaves its holster as the hand closes on it)
+        const out = this.vm.drawn > DRAW.grip / 60;
+        this.pair.mesh.visible = out;
+        pl.anim.gunsOut = out ? 2 : 1;
+      }
     } else if (!this.swinging) pl.anim.aim = 0;
-    this.vm.update(dt, { on: gunOut && !busy, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect, far: this.markFar(dt) });
+    this.vm.update(dt, { on: gunOut && !busy, seen: !cam.third, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect, far: this.markFar(dt) });
     if (gunOut) {
       // light the hands as the head is lit: in the sun unless something stands between the eye and it
       const cg = g.gfx.camera;
@@ -461,6 +479,7 @@ export class Combat implements System {
 
   // ================================================================ melee
   private endSwing(): void {
+    this.mark = null;
     const pl = this.game.player;
     if (this.drawn >= 0) {
       this.drawn = -1;
@@ -531,10 +550,11 @@ export class Combat implements System {
 
   /** Steer the last of the way: the blow lands on them, not short of them and not through them. */
   private stepIn(): void {
+    if (this.didHit) return;
     const pl = this.game.player;
     // (one who has come into reach since it was begun will do)
     const m = (this.mark ??= this.game.mobs.nearest(pl.pos, 3, pl.yaw, 120));
-    if (!m || m.dead || m.burrowed || pl.mode === 'ride' || this.didHit) return;
+    if (!m || m.dead || m.burrowed || pl.mode === 'ride') return;
     const dx = m.wpos.x - pl.pos.x;
     const dz = m.wpos.z - pl.pos.z;
     const gap = Math.hypot(dx, dz) - m.radius;
@@ -721,6 +741,7 @@ export class Combat implements System {
         const sp = this.special;
         const mult = sp ? sp.mult : ((w.swingMults ?? [1])[this.swingI] ?? 1);
         const n = this.strike(w, mult, sp ? { stagger: sp.stagger, finish: sp.finish && this.mark ? this.mark : undefined } : {});
+        this.mark = null;
         pl.lunge = 0;
         if (sp?.finish && n) {
           g.slow(0.3, 0.22);
@@ -779,10 +800,20 @@ export class Combat implements System {
       this.farT = 0.1;
       const cg = this.game.gfx.camera;
       const m = this.assist;
-      const h = m ? null : this.game.physics.raycast(cg.position, cg.getWorldDirection(_d), 60);
+      const h = m ? null : this.game.physics.raycast(this.aimFrom(), cg.getWorldDirection(_d), 60);
       this.far = Math.max(4, m ? m.wpos.distanceTo(cg.position) : h ? h.dist : 60);
     }
     return this.far;
+  }
+
+  /** Where a shot sets out along the lens's own line: the eye, or with the lens over his shoulder (`?aim=third`) level with him, so nothing behind him stops it. */
+  private aimFrom(): THREE.Vector3 {
+    const cg = this.game.gfx.camera;
+    if (!this.game.cam.third) return cg.position;
+    const p = this.game.player.pos;
+    cg.getWorldDirection(_aimD);
+    const d = (p.x - cg.position.x) * _aimD.x + (p.y + 1.4 - cg.position.y) * _aimD.y + (p.z - cg.position.z) * _aimD.z;
+    return _aimO.copy(cg.position).addScaledVector(_aimD, Math.max(0, d));
   }
 
   private updateGun(dt: number, w: WeaponDef, busy: boolean): void {
@@ -814,7 +845,7 @@ export class Combat implements System {
 
     // ---- aim assist: slow the thumb on a target, lean toward it, pull on scope-in
     const fwd = _dir.copy(cam.forward);
-    const eye = g.gfx.camera.position;
+    const eye = this.aimFrom();
     let best: Mob | null = null;
     let bestAng = (touch ? 9 : 4) * DEG;
     for (const m of g.mobs.list) {
@@ -933,7 +964,7 @@ export class Combat implements System {
     const cg = g.gfx.camera;
     const st = g.state;
     const touch = input.device === 'touch';
-    const eye = cg.position;
+    const eye = this.aimFrom();
     cg.getWorldDirection(_dir);
     if (at) _dir.copy(at);
     const base = _dir.clone();
@@ -943,8 +974,12 @@ export class Combat implements System {
     const maxDist = (w.falloff?.[1] ?? 80) * (special?.reach ?? 1);
     const shoved = new Set<Mob>();
     if (this.steadyT > 0) mult *= SKILL.buffalo_steady!.mult;
-    this.vm.fire(Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16), cam.ads > 0.5);
-    const muzzle = this.vm.muzzle(cg, new THREE.Vector3());
+    this.vm.fire(Math.min(2.2, 0.6 + (w.recoil ?? 2) * 0.16), cam.ads > 0.5 && !this.pair);
+    // (the side is already the next one's)
+    const left = !!this.pair && this.vm.side === 0;
+    g.player.anim.offFired = left;
+    const inHand = left ? this.pair : this.held;
+    const muzzle = cam.third && inHand ? new THREE.Vector3().copy(inHand.tip).applyMatrix4(inHand.mesh.matrixWorld) : this.vm.muzzle(cg, new THREE.Vector3());
     g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false);
     const right = new THREE.Vector3().crossVectors(base, cg.up).normalize();
     const up = new THREE.Vector3().crossVectors(right, base);
@@ -1382,8 +1417,7 @@ export class Combat implements System {
 
   private dropStuck(i: number): void {
     const s = this.stuck[i]!;
-    s.mesh.removeFromParent();
-    (s.mesh as THREE.Mesh).geometry?.dispose();
+    disposeTree(s.mesh, []);
     this.stuck.splice(i, 1);
   }
 
@@ -1451,7 +1485,7 @@ export class Combat implements System {
     const halt = this.diedAboard ? POIS.find((p) => p.id === 'brasscap_halt') : undefined;
     if (halt) bus.emit('toast', { text: 'The train comes back round through the Halt.', kind: 'info' });
     this.diedAboard = false;
-    const best = halt ?? wakePost(pl.pos, g.state.save.discovered);
+    const best = halt ?? wakePost(pl.pos, g.state.save);
     g.state.revive(1);
     g.mobs.calm();
     pl.mode = 'move';

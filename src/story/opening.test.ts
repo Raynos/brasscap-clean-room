@@ -52,14 +52,17 @@ describe('the opening', () => {
   });
 
   it('catches every fall and leaves a jump alone', () => {
-    expect(lost({ riding: true, offFor: 9, under: 9, grounded: true })).toBe(false);
+    expect(lost({ riding: true, offFor: 9, under: 9, away: 0, grounded: true })).toBe(false);
     // in the air between two cars
-    expect(lost({ riding: false, offFor: 0.6, under: 0.4, grounded: false })).toBe(false);
-    expect(lost({ riding: false, offFor: CAUGHT.secs + 0.1, under: 0, grounded: false })).toBe(true);
-    expect(lost({ riding: false, offFor: 0.2, under: 3, grounded: false })).toBe(true);
+    expect(lost({ riding: false, offFor: 0.6, under: 0.4, away: 0, grounded: false })).toBe(false);
+    expect(lost({ riding: false, offFor: CAUGHT.secs + 0.1, under: 0, away: 0, grounded: false })).toBe(true);
+    expect(lost({ riding: false, offFor: 0.2, under: 3, away: 0, grounded: false })).toBe(true);
     // on the ground beside the line, and stood on a crate
-    expect(lost({ riding: false, offFor: 0.1, under: 3, grounded: true })).toBe(true);
-    expect(lost({ riding: false, offFor: 9, under: -1, grounded: true })).toBe(false);
+    expect(lost({ riding: false, offFor: 0.1, under: 3, away: 0, grounded: true })).toBe(true);
+    expect(lost({ riding: false, offFor: 9, under: -1, away: 8, grounded: true })).toBe(false);
+    // on a ledge over the line, with the train gone on: nobody is left up there
+    expect(lost({ riding: false, offFor: 9, under: -4, away: 60, grounded: true })).toBe(true);
+    expect(lost({ riding: false, offFor: 0.5, under: -4, away: 60, grounded: true })).toBe(false);
   });
 });
 

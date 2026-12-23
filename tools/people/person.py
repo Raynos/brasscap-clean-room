@@ -18,6 +18,8 @@ import base_planes
 import coat
 import hair
 import head
+import heads
+import town
 import wear
 from body import body
 from kit import MOVES, Piece, Solid, joined
@@ -100,12 +102,18 @@ def slim(p, keep, moves=True):
     U = read(p.U)
     N = tame(p.N)
     N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
-    key = np.concatenate([f.reshape(-1, 1), np.round(U * 200).astype(int), np.round(N * 4).astype(int)], 1)
-    ids = p.more['part'][:, 0] if 'part' in p.more else None
-    if ids is not None:
-        key = np.c_[key, np.round(ids[p.T[t][:, 0]] * 255).astype(int)]
-    _, one, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
-    more = {k: tame(x)[one] for k, x in p.more.items()}
+    ids = np.round(p.more['part'][:, 0] * 255)[p.T[t][:, 0]] if 'part' in p.more else np.zeros(len(t))
+    # how far apart two corners at one place may be in the picture and still be one: a third of a triangle's own reach there
+    reach = np.linalg.norm(U.reshape(-1, 3, 2) - np.roll(U.reshape(-1, 3, 2), 1, 1), axis=2).max(1).repeat(3)
+    inv = welded(f.reshape(-1), U, N, ids, tame(p.more['color'])[:, :3] if 'color' in p.more else np.zeros((len(t), 1)), reach * .34)
+    one = np.unique(inv, return_index=True)[1]
+    share = np.bincount(inv).astype(float)
+
+    def mean(x):
+        out = np.zeros((len(one), x.shape[1]))
+        np.add.at(out, inv, x)
+        return out / share[:, None]
+    more = {k: mean(tame(x)) for k, x in p.more.items()}
     if 'W' in p.more:  # corners that share a place share their bones, or the cloth tears there when it moves
         place_, much = f.reshape(-1), np.zeros((len(q), 1))
         W = np.zeros((len(q), p.more['W'].shape[1]))
@@ -115,8 +123,27 @@ def slim(p, keep, moves=True):
     for k, col in (('part', 0), ('lock', 0), ('stuff', 0)):  # (names, not amounts)
         if k in p.more:
             more[k][:, col] = p.more[k][p.T[t][:, 0], col][one]
-    out = Piece(corner[one], inv.reshape(-1, 3), N[one], U[one], {k: tame(x)[one] for k, x in p.moves.items()} if moves else {}, **more)
-    out.turns = {k: tame(x)[one] for k, x in p.turns.items()} if moves else {}
+    N = mean(N)
+    out = Piece(corner[one], inv.reshape(-1, 3), N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9), mean(U), {k: mean(tame(x)) for k, x in p.moves.items()} if moves else {}, **more)
+    out.turns = {k: mean(tame(x)) for k, x in p.turns.items()} if moves else {}
+    return out
+
+
+def welded(place_, U, N, ids, C, reach):
+    """which corners are one point: they share a place, face much the same way, and lie together in the picture"""
+    out, n = np.full(len(place_), -1), 0
+    order = np.argsort(place_, kind='stable')
+    for run in np.split(order, np.nonzero(np.diff(place_[order]))[0] + 1):
+        heads = []
+        for i in run:
+            for j in heads:
+                if ids[i] == ids[j] and N[i] @ N[j] > .64 and np.abs(U[i] - U[j]).max() < max(reach[i], reach[j]) and np.abs(C[i] - C[j]).max() < .12:
+                    out[i] = out[j]
+                    break
+            else:
+                heads.append(i)
+                out[i] = n
+                n += 1
     return out
 
 
@@ -159,8 +186,8 @@ class File:
         return run
 
     def scaled(self, a):
-        s = max(float(np.abs(a).max()), 1e-6) / 32767
-        return self.put(np.round(a / s), 'i16', scale=s)
+        s = max(float(np.abs(a).max()) / 32767, 3e-5)  # (a thirtieth of a millimetre is plenty)
+        return self.put(np.round(np.c_[a, 0 * a[:, :1]] / s), 'i16', scale=s)
 
     def unit(self, a):
         return self.put(np.round(np.clip(a, 0, 1) * 255), 'u8', norm=True)
@@ -175,10 +202,15 @@ class File:
         return self.put(np.where(q > 0, i, 0), 'u8'), self.put(q, 'u8', norm=True)
 
 
-def write(f, p, kind, moves=True):
+# how far a picture place may be from 0: kept as a fraction of this (src/chars/folk/mats.ts multiplies it back)
+SPAN = dict(flesh=2, hair=8, wear=64, far=64)
+# what a face still does past talking distance
+AFAR = ('blinkL', 'blinkR', 'jaw', 'close', 'smileL', 'smileR', 'browUp', 'browDown', 'gripL', 'gripR')
+
+
+def write(f, p, kind, moves=True, small=5e-5):
     n = p.N / (np.linalg.norm(p.N, axis=1, keepdims=True) + 1e-9)
-    at = dict(position=f.scaled(p.P), normal=f.put(np.round(np.c_[n, 0 * n[:, 0]] * 127), 'i8', norm=True), uv=f.put(p.U, 'f32'))
-    at['normal']['size'] = 4
+    at = dict(position=f.scaled(p.P), normal=f.put(np.round(np.c_[n, 0 * n[:, 0]] * 127), 'i8', norm=True), uv=f.put(np.round(np.clip(p.U / SPAN[kind], -1, 1) * 32767), 'i16', norm=True))
     if kind == 'flesh':
         at['part'] = f.unit(p.more['part'])
     if kind in ('hair', 'far'):
@@ -198,10 +230,10 @@ def write(f, p, kind, moves=True):
     if moves and p.moves:
         out['moves'] = {}
         for k, v in p.moves.items():
-            i = np.nonzero(np.abs(v).max(1) > 2e-5)[0]
+            i = np.nonzero(np.abs(v).max(1) > small)[0]
             if len(i):
                 turn = p.turns.get(k, np.zeros_like(v))[i]
-                out['moves'][k] = dict(ids=f.put(i, 'u16'), by=f.scaled(v[i]), turn=f.put(np.round(np.clip(turn / 2, -1, 1) * 127), 'i8', scale=2 / 127))
+                out['moves'][k] = dict(ids=f.put(i, 'u16'), by=f.scaled(v[i]), turn=f.put(np.round(np.clip(np.c_[turn, 0 * turn[:, :1]] / 2, -1, 1) * 127), 'i8', scale=2 / 127))
     return out
 
 
@@ -244,10 +276,10 @@ def drifter(t, c, level):
     drum = wear.Drum(cover.P, cover.T, cz=-.01, low=1.0, high=1.62)
     hairs, ties = coat.braid(drum, c, level)
     hairs.more['plait'] = np.ones((len(hairs.P), 1))
-    return parts + over + coat.rag(t, c['scarf'], level) + coat.satchel(t, cover, c['satchel'], c['brass'], level) + ties + [hairs]
+    return parts + over + coat.rag(t, c['scarf'], level) + coat.satchel(t, cover, c['satchel'], c['brass'], level, turn=2.15) + ties + [hairs]
 
 
-OUTFITS = dict(sheriff=sheriff, drifter=drifter)
+OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen)
 
 
 def parted(pieces):
@@ -298,13 +330,24 @@ def main(person, kind, work, out):
     hatted = who.get('hat')
     edge = (lambda P: np.where(np.abs(P[:, 0]) < 200, 52 + 3 * (P[:, 2] + 76) / 110, 52)) if hatted else (lambda P: np.full(len(P), 1e3))
     style = dict(who.get('hair', {})) if not planes else {}
-    locks = hair.tied_back(skull, edge, planes=planes, **style)
+    gear = who.get('headgear')  # (what is worn on a head and has no brim)
+    if gear == 'lampcap':
+        edge = lambda P: heads.cap_edge(P) + 2
+    if gear == 'headscarf':
+        style['band'] = lambda az: (float(heads.scarf_height(az)), 17.)
+    locks = getattr(hair, style.pop('cut', 'tied_back'))(skull, edge, planes=planes, **style)
     if style.get('shell'):
         f = joined([f, hair.shell(f)])
     felt = []
     if hatted:
         for fine in (1., .5, .25):
             felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((4, 1))) for q in wear.hat(hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), hatted, fine)])
+    if gear or who.get('spectacles'):
+        for fine in (1., .5, .25):
+            worn = heads.STYLES[gear](skull, hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), fine) if gear else []
+            if who.get('spectacles'):
+                worn += heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine)
+            felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((4, 1)), metal=q['metal']) for q in worn])
     # --- how open to the sky each place about the head is
     neck = Piece(f.P * size / 1000 + EYES, f.T, f.N)
     neck = take(neck, (neck.P[:, 1] < 1.60) & (np.hypot(neck.P[:, 0], neck.P[:, 2] + .01) < .085))
@@ -340,7 +383,9 @@ def main(person, kind, work, out):
         # hands and forearms are the body's own
         bare = Piece(P, T, normals(P, T), W=W, grip=G, part=head.part(0, len(P)))
         arm = W[:, [6, 7, 9, 10]].sum(1)
-        bare = take(bare, (W[:, 5:11].sum(1) > .3) & (P[:, 1] < who.get('bare', 1.29)) & (np.abs(P[:, 0]) > .12))
+        # (and, in an open collar, the foot of the throat)
+        throat = (np.hypot(P[:, 0], P[:, 2] + .01) < .12) & (P[:, 1] > who.get('throat', 9)) & (P[:, 1] < 1.56) & (P[:, 2] > -.01)
+        bare = take(bare, throat | ((W[:, 5:11].sum(1) > .3) & (P[:, 1] < who.get('bare', 1.29)) & (np.abs(P[:, 0]) > .12)))
         bare.U = arm_uv(bare.P)
         # closing a hand is one more move
         if level < 2:
@@ -373,7 +418,9 @@ def main(person, kind, work, out):
         flesh = joined([flesh, slim(bare, n['hands'], moves=level < 2)])
         print(kind, name, dict(flesh=len(flesh.T), hair=len(strands.T), wear=len(full.T)), 'whole', len(flesh.T) + len(strands.T) + len(full.T))
         if level < 2:
-            pieces[f'{name}.flesh'] = write(file, flesh, 'flesh')
+            if level:
+                flesh.moves = {k: v for k, v in flesh.moves.items() if k in AFAR}
+            pieces[f'{name}.flesh'] = write(file, flesh, 'flesh', small=2e-4 if level else 5e-5)
             pieces[f'{name}.hair'] = write(file, strands, 'hair')
             pieces[f'{name}.wear'] = write(file, full, 'wear')
         else:
@@ -390,21 +437,22 @@ def main(person, kind, work, out):
     name = f"{who['name']}-{kind.lower()}"
     h = json.dumps(meta, separators=(',', ':')).encode()
     h += b' ' * (-(len(h) + 4) % 4)
-    with open(f'{out}/{name}.bin', 'wb') as o:
+    with open(f'{work}/out/{name}.bin', 'wb') as o:  # (squeeze.mjs makes what ships of it)
         o.write(struct.pack('<I', len(h)) + h + b''.join(file.data))
     if planes:
         color, detail = plane_maps(who)
     else:
         color, detail = (Image.open(f"{work}/out/{kind}-{who['name']}-{x}.png") for x in ('color', 'detail'))
-    color.save(f'{out}/{name}-color.webp', quality=88, method=6)
-    detail.save(f'{out}/{name}-detail.webp', quality=86, method=6)
-    # a phone takes the lines of the face at half the size, and the hair at half its length: 13 MB for a speaker, not 20
-    detail.resize((512, 512), Image.LANCZOS).save(f'{out}/{name}-detail-s.webp', quality=88, method=6)
+    # everyone at 510 (a sixth of it is whole, as the card's blocks of six ask); the one person in close-up at 1024, in blocks of eight
+    for x, im in (('color', color), ('detail', detail)):
+        for s in (510, 1024):
+            im.convert('RGB').resize((s, s), Image.LANCZOS).save(f'{work}/out/{name}-{x}-{s}.png')
+        im.convert('RGB').resize((512, 512), Image.LANCZOS).save(f'{out}/{name}-{x}.webp', quality=88, method=6)  # (for a card that cannot read ASTC)
     locks_png = f'{work}/tmp/locks.png'
     if os.path.exists(locks_png):
         im = Image.open(locks_png)
         im.save(f'{out}/locks.webp', quality=86, method=6)
-        im.resize((im.width, im.height // 2), Image.LANCZOS).save(f'{out}/locks-s.webp', quality=88, method=6)
+        im.resize((1020, 1020), Image.LANCZOS).save(f'{work}/out/locks-1020.png')
     print(name, {n: os.path.getsize(f'{out}/{n}') // 1024 for n in sorted(os.listdir(out)) if n.startswith(name)}, 'KB')
 
 

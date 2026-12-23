@@ -26,6 +26,11 @@ export function frontState(): FrontState {
   return state;
 }
 
+/** Is a game being played on this page: not loading, not at the title? Only then may it write the save. */
+export function inPlay(): boolean {
+  return state === 'play' && card === null;
+}
+
 function move(game: Game, e: FrontEvent, hasSave: boolean): FrontState {
   state = frontNext(state, e, { hasSave, direct: false });
   game.paused = state === 'title';
@@ -81,6 +86,7 @@ export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' 
   game.hud.root.append(el);
   // the card is glass: behind it the town, from a camera that drifts slowly up Main Street
   game.hud.root.classList.add('at-title');
+  input.take('title', true);
   game.titleCam = titleDrift();
 
   const close = () => {
@@ -88,6 +94,7 @@ export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' 
     el.remove();
     card = null;
     game.hud.root.classList.remove('at-title');
+    input.take('title', false);
     game.titleCam = null;
   };
   const go = (what: string | undefined) => {
@@ -121,6 +128,8 @@ export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' 
 
 /** The title's choices: continue where the world stands, or wipe and ride in fresh. */
 function choose(game: Game, c: 'continue' | 'new', hasSave: boolean): void {
+  // (played on in another tab since this title went up: show that game, not this page's old one)
+  if (c === 'continue' && game.rpg.reloadIfStale()) return;
   if (c === 'continue') {
     move(game, 'continue', hasSave);
     return;
@@ -140,13 +149,14 @@ function keep(): string {
 }
 
 /** Save, stop the world and show the front door ("Save & Quit to Title"). */
-export function quitToTitle(game: Game): void {
+export function quitToTitle(game: Game): string | void {
   if (card) return;
-  game.rpg.saveNow();
+  const warning = game.rpg.saveNow();
+  if (warning) return warning;
   game.rpg.panels.close();
   state = 'play';
   move(game, 'quit', true);
-  showTitle(game, { msg: 'Saved where you stood', hasSave: true }, (c) => choose(game, c, true));
+  showTitle(game, { msg: 'Progress saved', hasSave: true }, (c) => choose(game, c, true));
 }
 
 /** Once the game has loaded: the title, a new game's first minute, or straight to play. */

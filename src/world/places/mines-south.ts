@@ -1,5 +1,6 @@
 // The south workings under the High Rim: Underhalt, the Deep Workings, the Mother Lode.
 import { baulk, planks as boards, tbox } from '../props/joinery';
+import { stationEquipment } from '../props/rolling-stops';
 import * as THREE from 'three';
 import type { MeshBuilder, Ring } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
@@ -293,6 +294,7 @@ function chandelier(d: Dresser, x: number, y: number, z: number, chain: number, 
 function underhalt(d: Dresser): void {
   const FY = UNDERHALT_Y;
   const sm = nearestTrackS(317, 478);
+  stationEquipment(d, sm, 1);
   const f = trackFrame(sm);
   // In the track's frame local +x is north (into the cavern) and +z is east along the line.
   const fl = FY - f.y; // the cavern floor

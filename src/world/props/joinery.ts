@@ -550,12 +550,13 @@ export function roofPlane(
     _p.copy(base).addScaledVector(_e, t).addScaledVector(_n, lift);
     return m.vert(_p.x, _p.y, _p.z, c, gloss);
   };
-  const nc = tin ? Math.max(1, Math.round(run / 2.4)) : Math.max(2, Math.round(run / 0.44));
+  const nc = tin ? Math.max(1, Math.round(run / 2.4)) : Math.max(2, Math.round(run / 0.5));
   for (let c = 0; c < nc; c++) {
     _a0.set(o[0], o[1], o[2]).addScaledVector(_s, c / nc);
-    _a1.set(o[0], o[1], o[2]).addScaledVector(_s, (c + 1) / nc);
-    const sw = tin ? 0.66 : 0.62;
-    {
+    // (a shake runs on up under the next course, which may have been laid a little high)
+    _a1.set(o[0], o[1], o[2]).addScaledVector(_s, Math.min(nc, c + (tin ? 1 : 1.14)) / nc);
+    const sw = tin ? 0.66 : 1.3;
+    if (tin) {
       // the butts of the course: one dark line along its lower edge
       const dk = shade(col, 0.42);
       const r0 = v(_a0, 0, 0, dk);
@@ -584,6 +585,18 @@ export function roofPlane(
             ? shade(col, 0.62)
             : shade(col, 0.8 + rng.next() * 0.34);
       const th = tin ? 0.012 : 0.045;
+      if (!tin) {
+        // no two shakes were laid to the same line, and their butts are what the eye follows along a roof
+        const slip = c === 0 ? -rng.next() * 0.04 : (rng.next() - 0.5) * 0.24 - (rng.next() > 0.93 ? 0.14 : 0);
+        _a0.set(o[0], o[1], o[2]).addScaledVector(_s, (c + slip) / nc);
+        const dk = shade(cc, 0.5);
+        const r0 = v(_a0, a, -0.012, dk);
+        const r1 = v(_a0, b, -0.012, dk);
+        const r2 = v(_a0, b, 0.045, dk);
+        const r3 = v(_a0, a, 0.045, dk);
+        m.tri(r0, r1, r2);
+        m.tri(r0, r2, r3);
+      }
       const lo = v(_a0, a, th, cc);
       const lo1 = v(_a0, b, th, cc);
       const hi1 = v(_a1, b, 0, shade(cc, tin ? 0.94 : 0.78));

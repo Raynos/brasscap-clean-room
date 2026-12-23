@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keyTo, type KeyHandles } from './key';
 
 /**
  * Bounds for the skinned bodies (people, horses, creatures). They are made with frustum culling
@@ -52,7 +53,7 @@ function release(m: Bounded): void {
 }
 
 /** Call once a frame before the scene is drawn. */
-export function boundMovers(scene: THREE.Scene, frame: number): void {
+export function boundMovers(scene: THREE.Scene, frame: number, dt = 1 / 60): void {
   if (frame - lastScan >= 30) {
     lastScan = frame;
     scene.traverse((o) => {
@@ -93,6 +94,8 @@ export function boundMovers(scene: THREE.Scene, frame: number): void {
       footprints[at++] = (_box.min.z + _box.max.z) / 2;
       footprints[at++] = Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / 2;
       footprints[at++] = m.id;
+      const h = (m.material as THREE.ShaderMaterial).uniforms as unknown as KeyHandles | undefined;
+      if (h?.uKeyDir) keyTo(h, (_box.min.x + _box.max.x) / 2, (_box.min.y + _box.max.y) / 2, (_box.min.z + _box.max.z) / 2, frame, dt);
     }
     // into the mesh's own space (the sphere is read with its matrixWorld)
     const s = m.boundingSphere!;

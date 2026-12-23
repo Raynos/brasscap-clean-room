@@ -6,6 +6,7 @@
 // It lies as the bodies' right hand does: the wrist at the origin, the arm up
 // +y, the fingers down -y, the thumb to +z, the palm to +x. `left` mirrors it.
 import * as THREE from 'three';
+import { disposeTree } from '../../render/dispose';
 import { castsDynamic } from '../../render/shadows';
 import { rgb } from '../../chars/build';
 import { cloth, flesh, hide } from './stuff';
@@ -305,6 +306,7 @@ function sculpt(o: HandLook): { geo: THREE.BufferGeometry; js: Joint[]; bind: TH
   );
   base.userData.kept = true;
   const made = { geo: base, js, bind };
+  base.userData.kept = true;
   cache.set(key, made);
   return made;
 }
@@ -418,7 +420,7 @@ export class Hand {
   }
 
   dispose(): void {
-    this.root.removeFromParent();
+    disposeTree(this.root);
   }
 }
 const MIRROR = new THREE.Matrix4().makeScale(-1, 1, 1);

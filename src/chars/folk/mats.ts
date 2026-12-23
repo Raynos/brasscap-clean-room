@@ -5,12 +5,21 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, abs, atan, min, attribute, cameraPosition, cameraWorldMatrix, clamp, cross, dFdx, dFdy, diffuseColor, dot, faceDirection, float, fract, fwidth, length, max, mix, mx_noise_float,
-  normalView, normalViewGeometry, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, pow, reflect, screenCoordinate, select, sin, smoothstep, sqrt,
+  normalLocal, normalView, normalViewGeometry, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, reflect, screenCoordinate, select, sin, smoothstep, sqrt,
   step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
 import { air, skyCol } from '../../base/air';
 import { skyVis } from '../../base/light';
+import { keyFall, keyRim } from '../../base/rim';
+import { keyHandles } from '../../render/key';
 import { fabric } from './grain';
+
+const edgeHandles = () => {
+  const k = keyHandles();
+  return { uRole: k.uRole, uKeyDir: uniform(k.uKeyDir.value), uKeyCol: uniform(k.uKeyCol.value) };
+};
+/** that edge on this surface; a fold that hardly sees the sky hardly sees the light */
+const edgeOn = (h, sky) => keyRim(h.uKeyDir, h.uKeyCol).mul(smoothstep(0.1, 0.6, sky));
 
 /** what a person's materials ask of the person each frame */
 export function handles(info) {
@@ -29,6 +38,8 @@ export function handles(info) {
     uFlashCol: uniform(new THREE.Color(3, 1.9, 1.1)),
     uTint: uniform(new THREE.Color(1, 1, 1)),
     uOpacity: uniform(1),
+    /** the edge the sun or the nearest lamp draws, and how much of it this person has (render/key.ts) */
+    ...edgeHandles(),
     eyes: [eye(0), eye(1)],
     clay: uniform(0),
   };
@@ -100,9 +111,13 @@ class FleshMaterial extends THREE.MeshPhysicalNodeMaterial {
   }
 }
 
+/** picture places are kept as fractions of these (tools/people/person.py) */
+const SPAN = { flesh: 2, hair: 8, wear: 64 };
+
 /** attribute `part`: x which part (0 skin, 1 his left eye, 2 his right eye, 3 teeth, 4 gums, tongue and throat), y open to the sky, z how thin, w spare */
 export function fleshMaterial(file, h) {
   const { info } = file;
+  const place = uv().mul(SPAN.flesh);
   const m = new FleshMaterial();
   const part = attribute('part', 'vec4');
   const id = varying(part.x.mul(255)).setInterpolation('flat');
@@ -115,9 +130,9 @@ export function fleshMaterial(file, h) {
   const skin = float(1).sub(step(0.5, id));
   const at = varying(positionGeometry);
   // --- skin
-  const map = texture(file.color, uv());
-  const detail = texture(file.detail, uv());
-  const pores = fabric(uv().mul(vec2(34, 34)), 0);
+  const map = texture(file.color, place);
+  const detail = texture(file.detail, place);
+  const pores = fabric(place.mul(vec2(34, 34)), 0);
   const near = smoothstep(1.5, 0.35, length(positionView));
   const mottled = mx_noise_float(at.mul(90)).mul(0.6).add(mx_noise_float(at.mul(260)).mul(0.4));
   // (the evening sun is strongly orange: her brown is held by leaving out some of the red that the sun puts back)
@@ -140,7 +155,7 @@ export function fleshMaterial(file, h) {
   const R = info.radius;
   const IRIS = 0.0059;
   // where the look goes in below the cornea: the ball's own surface numbers turned into a frame
-  const euv = uv().sub(0.5).mul(0.04); // metres across the unturned ball
+  const euv = place.sub(0.5).mul(0.04); // metres across the unturned ball
   const px = dFdx(positionView), py = dFdy(positionView), ux = dFdx(euv), uy = dFdy(euv);
   const N0 = normalize(normalViewGeometry);
   const T0 = cross(py, N0).mul(ux.x).add(cross(N0, px).mul(uy.x));
@@ -183,7 +198,7 @@ export function fleshMaterial(file, h) {
   const slope = detail.rg.sub(0.5).mul(info.planes ? 0 : 1.5).add(pores.rg.sub(0.5).mul(info.planes ? 0 : 0.55).mul(near)).mul(skin);
   m.normalNode = Fn(() => {
     // (measured along the cylinder the picture is wrapped round: one frame for the whole face, no seams)
-    const u = uv();
+    const u = place;
     const a = dFdx(u), b = dFdy(u);
     const n = normalize(normalViewGeometry);
     const T = cross(py, n).mul(a.x).add(cross(n, px).mul(b.x));
@@ -208,9 +223,13 @@ export function fleshMaterial(file, h) {
     return c;
   })();
   const edge = pow(float(1).sub(max(dot(normalView, V), 0)), 2.6);
-  m.emissiveNode = mix(glass, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
+  const lit = glass.add(edgeOn(h, sky).mul(float(1).sub(isEye)).mul(float(1).sub(isMouth)).mul(0.8));
+  m.emissiveNode = mix(lit, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
   m.flesh = new FleshLight(skin.mul(float(1).sub(shell)).mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.72, brow: 0.62, nose: info.planes ? 0 : 0.7, head: 0.85 }));
   m.uniforms = h;
+  // (the two pictures, so that a close-up can lend its own)
+  m.face = map;
+  m.lines = detail;
   return m;
 }
 
@@ -252,7 +271,7 @@ export function hairMaterial(file, h, tier) {
   const lock = attribute('lock', 'vec4');
   const own = varying(lock.y), sky = varying(lock.z), grey = varying(lock.w);
   const col = varying(lock.x.mul(255)).setInterpolation('flat');
-  const s = uv();
+  const s = uv().mul(SPAN.hair);
   const solid = step(7.5, col); // the shell under the locks, and hair cut in planes
   const brow = step(6.5, col).mul(step(col, 7.5));
   const st = vec2(min(col, 7).add(s.x.mul(0.96).add(0.02)).div(8), s.y);
@@ -291,7 +310,7 @@ export function hairMaterial(file, h, tier) {
   m.specularIntensityNode = float(0.2);
   m.aoNode = sky.mul(deep.mul(0.6).add(0.4));
   const rimmed = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.6);
-  m.emissiveNode = h.uFlashCol.mul(rimmed).mul(h.uFlash);
+  m.emissiveNode = h.uFlashCol.mul(rimmed).mul(h.uFlash).add(edgeOn(h, sky).mul(0.45));
   m.hairs = new HairLight({
     along, shift: hairNo.sub(0.5).mul(0.34).add(own.sub(0.5).mul(0.22)), open: sky.mul(0.85).add(0.15),
     gloss: info.planes ? float(0.25) : pow(bright, 2).mul(2.2 * (info.look.gloss ?? 1)).add(0.15).mul(float(1).sub(brow.mul(0.7))), keep: kept(h, info, { brim: 0.92, head: 0.5 }),
@@ -325,6 +344,7 @@ class WearMaterial extends THREE.MeshPhysicalNodeMaterial {
 /** attribute `color`: the cloth's colour, alpha open to the sky; `stuff`: x which weave (see grain.ts), y roughness, z metal, w how worn; uv in metres of cloth */
 export function wearMaterial(file, h, opts = {}) {
   const { info } = file;
+  const place = uv().mul(SPAN.wear);
   const m = new WearMaterial({ side: opts.side ?? THREE.DoubleSide });
   const c = attribute('color', 'vec4');
   const stuff = attribute('stuff', 'vec4');
@@ -332,7 +352,7 @@ export function wearMaterial(file, h, opts = {}) {
   const weave = varying(stuff.x.mul(255)).setInterpolation('flat');
   const rough = varying(stuff.y), metal = varying(stuff.z), worn = varying(stuff.w);
   const near = info.planes ? float(0.25) : smoothstep(9, 1.2, length(positionView));
-  const g = fabric(uv(), weave);
+  const g = fabric(place, weave);
   const at = varying(positionGeometry);
   const blot = mx_noise_float(at.mul(9)).mul(0.6).add(mx_noise_float(at.mul(31)).mul(0.4));
   const lin = col.mul(col).mul(col.mul(0.305).add(0.683)).add(col.mul(0.0125)); // (the file's colours are sRGB)
@@ -341,14 +361,14 @@ export function wearMaterial(file, h, opts = {}) {
   cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
   // (the evening sun is fierce: cloth is dyed darker than the painting so that it lands on the painting)
   // (a lining is darker than the cloth it lines)
-  m.colorNode = cc.mul(h.uTint).mul(mix(faceDirection.mul(0.14).add(0.46), float(1), metal));
+  m.colorNode = cc.mul(h.uTint).mul(keyFall(h.uKeyDir, h.uKeyCol)).mul(mix(faceDirection.mul(0.14).add(0.46), float(1), metal));
   m.roughnessNode = clamp(rough.add(g.b.sub(0.5).mul(-0.25)), 0.12, 1);
   m.metalnessNode = metal;
   m.specularIntensityNode = mix(sky.mul(0.5), float(1), metal);
   m.aoNode = sky;
   const slope = g.rg.sub(0.5).mul(1.1).mul(near).mul(info.planes ? 0 : 1);
   m.normalNode = Fn(() => {
-    const u = uv();
+    const u = place;
     const px = dFdx(positionView), py = dFdy(positionView), a = dFdx(u), b = dFdy(u);
     const n = info.planes ? normalize(cross(px, py)) : normalize(normalViewGeometry).mul(faceDirection);
     const T = cross(py, n).mul(a.x).add(cross(n, px).mul(b.x));
@@ -361,8 +381,15 @@ export function wearMaterial(file, h, opts = {}) {
   // brass and buckles need something to mirror
   const Rv = reflect(normalize(positionWorld.sub(cameraPosition)), normalWorld);
   const mirror = mix(air.groundCol, skyCol(vec3(Rv.x, max(Rv.y, 0.02), Rv.z)), smoothstep(-0.2, 0.2, Rv.y)).mul(cc).mul(metal).mul(skyVis.mul(0.8).add(0.12)).mul(sky);
-  m.emissiveNode = mix(mirror, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
+  m.emissiveNode = mix(mirror.add(edgeOn(h, sky)), h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
   m.wear = new WearLight(kept(h, info, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
+  // (a shadow is cast by a plainer body than the one it falls on: drawn in by a centimetre, it leaves no blotches there)
+  // (and by three where the hair is: the plain body's is a thicker cap, and put her own silver locks in the dark)
+  if (opts.caster) {
+    const g = positionGeometry;
+    const hair = step(1.5, g.y).mul(step(g.y, 1.735)).mul(step(length(g.xz), 0.15));
+    m.castShadowPositionNode = positionLocal.sub(normalLocal.mul(hair.mul(0.022).add(0.01)));
+  }
   m.uniforms = h;
   return m;
 }

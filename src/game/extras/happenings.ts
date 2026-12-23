@@ -20,7 +20,7 @@ import { sackModel, seamModel, steerModel, wreckModel } from './art';
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
 import type { ExtrasHud } from './hud';
-import { alongRoute, clampLevel, eligibleHappenings, formatClock, mathRandom, pickSite, rayHitSphere, routeLength, weightedPick } from './logic';
+import { alongRoute, clampLevel, eligibleHappenings, formatClock, mathRandom, pickSite, rayHitSphere, SAME_LEVEL, routeLength, weightedPick } from './logic';
 
 /** Flag set when a quest-asked happening has been seen through once. */
 export const happeningDoneFlag = (id: string) => `hap_done:${id}`;
@@ -91,7 +91,6 @@ export class Happenings {
   private checkT = 2;
   private wantT = 0;
   private storm = 0;
-  private wind: LoopHandle | null = null;
   private quake: LoopHandle | null = null;
   private hoofT = 0;
   private readonly herd: Batch;
@@ -168,6 +167,11 @@ export class Happenings {
     if (this.run || g.state.dead || this.busy()) return;
     const region = g.rpg.region;
     if (!region) return;
+    // quest 1 has the stage to itself, and a minute's quiet after it
+    if (g.rpg.quests.stateOf('mq01') !== 'done') {
+      this.nextAuto = Math.max(this.nextAuto, this.time + 60);
+      return;
+    }
     // a quest's ask goes first, whatever the global gap
     for (const id of this.wanted) {
       const def = getHappening(id)!;
@@ -193,14 +197,14 @@ export class Happenings {
     if (def.sites === 'stampede') {
       const ok = STAMPEDE_ROUTES.filter((r) => {
         const d = Math.hypot(r[0]!.x - p.x, r[0]!.z - p.z);
-        return d > 25 && d < 160;
+        return d > 25 && d < 160 && Math.abs((r[0]!.y ?? h(r[0]!.x, r[0]!.z)) - p.y) < SAME_LEVEL;
       });
       route = ok[Math.floor(mathRandom.next() * ok.length)] ?? null;
       site = route?.[0] ?? null;
     } else if (def.sites === 'track') {
       const near = TRACKSIDE.filter(([, x, z, y]) => {
         const d = Math.hypot(x - p.x, z - p.z);
-        return d > 25 && d < 120 && Math.abs(y - p.y) < 25;
+        return d > 25 && d < 120 && Math.abs(y - p.y) < SAME_LEVEL;
       });
       for (const [, x, z, y] of near) {
         if (sacks.length >= def.count) break;
@@ -211,7 +215,7 @@ export class Happenings {
       const key = def.sites === 'region' ? g.rpg.region : def.sites;
       const list = HAPPENING_SITES[key] ?? [];
       const camp = this.beside();
-      site = pickSite(list, p, def.kind === 'raid' ? 20 : 30, 110, mathRandom, h, 25, camp) ?? pickSite(list, p, 22, 170, mathRandom, h, 25, camp);
+      site = pickSite(list, p, def.kind === 'raid' ? 20 : 30, 110, mathRandom, h, SAME_LEVEL, camp) ?? pickSite(list, p, 22, 170, mathRandom, h, SAME_LEVEL, camp);
     }
     if (!site) return false;
 
@@ -273,7 +277,7 @@ export class Happenings {
     if (success) {
       this.wanted.delete(def.id);
       g.state.setFlag(happeningDoneFlag(def.id), 1);
-      const paid = payReward(g, def.reward, g.player.pos, g.rpg.region);
+      const paid = payReward(g, def.reward, g.player.pos, { region: g.rpg.region });
       bus.emit('banner', { title: def.name, sub: paid ? `Done. ${paid}` : 'Done' });
       g.sound.cue('quest_progress');
     } else {
@@ -331,7 +335,6 @@ export class Happenings {
         break;
       }
       case 'storm':
-        this.wind ??= audio.loop('storm_wind', { vol: 0 });
         break;
       case 'stampede': {
         const route = run.route!;
@@ -390,7 +393,7 @@ export class Happenings {
     const g = this.g;
     const list = run.def.waves![run.wave]!;
     const p = g.player.pos;
-    const site = pickSite(HAPPENING_SITES.raid!, p, 18, 130, mathRandom, (x, z) => g.terrain.heightAt(x, z), 25, this.beside());
+    const site = pickSite(HAPPENING_SITES.raid!, p, 18, 130, mathRandom, (x, z) => g.terrain.heightAt(x, z), SAME_LEVEL, this.beside());
     if (site) run.site.set(site.x, groundAt(g, site.x, site.z, site.y), site.z);
     for (const id of list) this.spawn(run, id, run.site.x, run.site.y, run.site.z, 2.5 + mathRandom.next() * 2, true);
     if (run.wave > 0) {
@@ -509,7 +512,7 @@ export class Happenings {
         // the canyon spits a wyrm now and then while it blows
         if (run.phase < 2 && run.t > (run.phase === 0 ? 12 : 42)) {
           run.phase++;
-          const s = pickSite(HAPPENING_SITES[g.rpg.region] ?? [], p, 15, 70, mathRandom, (x, z) => g.terrain.heightAt(x, z), 25, this.beside());
+          const s = pickSite(HAPPENING_SITES[g.rpg.region] ?? [], p, 15, 70, mathRandom, (x, z) => g.terrain.heightAt(x, z), SAME_LEVEL, this.beside());
           const at = s ? _v.set(s.x, groundAt(g, s.x, s.z, s.y), s.z) : _v.set(p.x + 18, p.y, p.z);
           for (const id of run.def.enemies) this.spawn(run, id, at.x, at.y, at.z, 3, true);
         }
@@ -591,15 +594,10 @@ export class Happenings {
 
     // the storm blows in and out
     const want = this.run?.def.kind === 'storm' ? 1 : 0;
-    if (want !== this.storm || this.wind) {
+    if (want !== this.storm) {
       this.storm += (want - this.storm) * Math.min(1, dt * (want ? 0.25 : 0.4));
       if (Math.abs(want - this.storm) < 0.01) this.storm = want;
       atmo.uDust.value = this.storm;
-      this.wind?.setVol(this.storm * 0.9);
-      if (!want && this.storm === 0 && this.wind) {
-        this.wind.stop(0.5);
-        this.wind = null;
-      }
     }
 
     for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.update(dt, p.x, p.y, p.z);
@@ -617,7 +615,6 @@ export class Happenings {
 
   dispose(): void {
     for (const f of this.off) f();
-    this.wind?.stop(0);
     this.quake?.stop(0);
   }
 }

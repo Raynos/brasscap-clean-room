@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { QuestView } from '../quests/types';
-import { trackerHtml } from './tracker';
+import { slotOf, taskHtml, trackerHtml } from './tracker';
 
 const view = (o: Partial<QuestView> & { id: string }): QuestView => ({
   name: o.id,
@@ -54,5 +54,21 @@ describe('quest tracker', () => {
     expect(one).not.toContain('Dig');
     expect(one.match(/<p/g)?.length).toBe(1);
     expect(trackerHtml(qs)).toContain('Second');
+  });
+});
+
+describe('the job slot in a set piece', () => {
+  const sheriff = view({ id: 'mq01', objectives: [{ text: 'Find Sheriff Larkin at her office', done: false }] });
+  const hanged = view({ id: 'mq12', objectives: [{ text: 'Bring down the Hanged Judge', done: false }] });
+  it('says what the set piece asks, whatever the quests are', () => {
+    expect(slotOf({ text: 'Shoot the bell down' }, 'The Hanged Judge', [sheriff, hanged])).toEqual({ task: { text: 'Shoot the bell down' } });
+    expect(taskHtml({ text: 'Mind <that>', title: 'Bell' })).toContain('<h4>Bell</h4><p>Mind &lt;that&gt;</p>');
+  });
+  it('with a boss up, says the quest about the boss, or the boss', () => {
+    expect(slotOf(null, 'The Hanged Judge', [sheriff, hanged])).toEqual({ quests: [hanged] });
+    expect(slotOf(null, 'The Hanged Judge', [sheriff])).toEqual({ task: { text: 'Bring down The Hanged Judge' } });
+  });
+  it('and the quests come back after', () => {
+    expect(slotOf(null, null, [sheriff, hanged])).toEqual({ quests: [sheriff, hanged] });
   });
 });

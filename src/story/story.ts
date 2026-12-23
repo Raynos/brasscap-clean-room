@@ -6,6 +6,7 @@
 // GameLens is the only thing here that touches the camera. The Solid lane's
 // camera director replaces that one class.
 import * as THREE from 'three';
+import { disposeTree } from '../render/dispose';
 import { bus } from '../core/events';
 import type { Game, System } from '../game/game';
 import type { Shot } from '../game/director-logic';
@@ -26,6 +27,8 @@ import { COAT_NAME } from './roster';
 import type { P3, SceneDef } from './scene-def';
 import { getScene } from './scenes';
 import { lineSecs } from './script';
+import { HEARD, scriptIds } from './heard';
+import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
 import { makeSet } from './sets';
@@ -73,16 +76,21 @@ const GAPS = [0.95, 0.4, 0.4, 0.95, 0] as const;
 /** Where the lens comes to stand behind a drifter set down by somebody: metres from the somebody, and how far round (radians). */
 const LENS = 6.2;
 const ASIDE = 0.32;
+/** Amos's time along the fence, in seconds: six bottles, on a good day. */
+const AMOS_BOTTLES = 10;
+/** The dollar has changed hands: 1 to you, -1 to Amos. Once. */
+const BET = 'bet:amos';
 
 export class Story implements System, Stage {
   readonly page: StoryPage;
-  readonly cast = new Cast();
+  readonly cast = new Cast(() => this.g.gfx);
   readonly director: SceneDirector;
   readonly opening: Opening;
   readonly chase: Chase;
   private queue: { at: number; fn: () => void }[] = [];
   private clock = 0;
-  private barks: { id: string; left: number }[] = [];
+  private barks: { id: string; left: number; said?: boolean }[] = [];
+  private called: string | null = null;
   private quiet = 0;
   private anchor = { x: 0, y: -999, z: 0 };
   private hat: THREE.Mesh | null = null;
@@ -91,6 +99,8 @@ export class Story implements System, Stage {
   private held = false;
   private booted = false;
   private jimShown = false;
+  /** He has said he saved you a chair. */
+  private chair = false;
   /** As the page was opened (the front door tidies it afterwards). */
   private readonly address = location.search;
 
@@ -99,6 +109,11 @@ export class Story implements System, Stage {
     this.director = new SceneDirector(new GameLens(g), this);
     this.opening = new Opening(g, this);
     this.chase = new Chase(g, this);
+    g.rpg.quests.markWorld.running = (key) => {
+      if (key === 'foreman:caught') return this.chase.at;
+      const run = g.extras.happenings.run;
+      return run?.def.id === key ? run.site : undefined;
+    };
     g.uiSystems.push({ update: (dt) => this.tick(dt) });
     // the cord in the cab
     g.rpg.interact.add({
@@ -119,8 +134,25 @@ export class Story implements System, Stage {
       if (npcId === 'amos' && g.state.getFlag('name') === undefined) this.wantName = true;
     });
     bus.on('player:damaged', () => (this.quiet = 0));
+    bus.on('quest:objective', ({ questId, objective }) => this.heard(`${questId}.${objective + 1}`));
+    bus.on('quest:accepted', ({ questId }) => this.heard(`${questId}.0`));
+    bus.on('interact', ({ id }) => this.heard(`use:${id}`));
+    bus.on('activity:finished', ({ activityId, score }) => {
+      // the dollar with Amos (a time, in seconds)
+      if (activityId !== 'act_bottles' || this.step('mq02') < 3 || g.state.getFlag(BET)) return;
+      const won = score < AMOS_BOTTLES;
+      g.state.setFlag(BET, won ? 1 : -1);
+      this.later(0.8, () => {
+        this.bark(won ? '2.20' : '2.21');
+        g.state.addMoney(won ? 1 : -1);
+      });
+    });
+    bus.on('script', ({ key, value }) => {
+      if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+    });
   }
   private wantName = false;
+  private dropping = false;
 
   // ------------------------------------------------------------ for the rest
 
@@ -137,6 +169,10 @@ export class Story implements System, Stage {
   bark(id: string): void {
     if (this.held) return;
     this.barks.push({ id, left: lineSecs(id) });
+  }
+
+  private heard(on: string): void {
+    for (const h of HEARD) if (h.on === on) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
   }
 
   /** Sam's signal, on the whistle. */
@@ -194,6 +230,11 @@ export class Story implements System, Stage {
     }
   }
 
+  /** Nobody talks over a scene. */
+  get hushed(): boolean {
+    return this.held;
+  }
+
   npcAt(id: string): NpcActor | undefined {
     return this.g.rpg.npcs.list.find((a) => a.def.id === id);
   }
@@ -235,6 +276,7 @@ export class Story implements System, Stage {
     if (on === this.held) return;
     this.held = on;
     this.page.held(on);
+    input.take('scene', on);
     if (on) {
       if (g.horse?.mounted) g.horse.dismount();
       g.rpg.panels.close();
@@ -243,7 +285,6 @@ export class Story implements System, Stage {
       this.page.subtitle(null);
       g.player.vel.x = g.player.vel.z = 0;
     }
-    input.setEnabled(!on);
   }
 
   mark(name: string, out: THREE.Vector3): THREE.Vector3 | null {
@@ -290,6 +331,10 @@ export class Story implements System, Stage {
 
   say(id: string | null): void {
     this.page.subtitle(id);
+    this.voice(id);
+  }
+
+  private voice(id: string | null): void {
     speak(id, Number(this.g.state.getFlag('drifter') ?? 0));
   }
 
@@ -401,8 +446,9 @@ export class Story implements System, Stage {
     };
     fall();
     this.later(40, () => {
-      hat.removeFromParent();
-      if (this.hat === hat) this.hat = null;
+      if (this.hat !== hat) return;
+      disposeTree(hat);
+      this.hat = null;
     });
   }
 
@@ -412,6 +458,8 @@ export class Story implements System, Stage {
   private tick(real: number): void {
     const d = this.director;
     this.page.tick(real, { held: d.held, waiting: d.waiting ? d.scene!.tap!.label : null });
+    // (the pause menu is up over the scene: the keys are its own)
+    this.page.away = this.g.paused;
     if (this.g.paused) return;
     if (d.waiting && this.page.takeTap()) d.tap();
     else d.hold(this.page.skipping, real);
@@ -445,11 +493,19 @@ export class Story implements System, Stage {
     if (this.rollFrom >= 0) {
       const on = this.director.scene?.id === 'count' && !this.director.tapped;
       this.page.roll(on ? this.director.t : null, this.name);
+      // the names that are said: they are on the screen already, so there is no subtitle
+      const say = on ? (callAt(this.director.t).call?.say ?? null) : null;
+      if (say && say !== this.called) this.voice(say);
+      this.called = say;
       if (!on) this.rollFrom = -1;
     }
     // barks have the subtitle when no scene does
     if (!this.director.scene || this.director.scene.free) {
       const b = this.barks[0];
+      if (b && !b.said && !this.director.line) {
+        b.said = true;
+        this.voice(b.id);
+      }
       if (!this.director.line) this.page.subtitle(b?.id ?? null);
       if (b && (b.left -= dt) <= 0) this.barks.shift();
     }
@@ -492,6 +548,11 @@ export class Story implements System, Stage {
     // the cage, halfway down, before anything asks for a quiet moment
     const cage = g.rides.lift('consolidated_cage');
     if (cage && !this.seen('knock') && this.step('mq10') === 1 && cage.riding && cage.v < -2 && !this.director.scene) {
+      if (!this.dropping) {
+        this.dropping = true;
+        this.barks.length = 0;
+        this.bark('10.12');
+      }
       const stops = cage.def.stops;
       if (cage.y < (stops[0]! + stops.at(-1)!) / 2) {
         cage.stuck = true;
@@ -523,7 +584,10 @@ export class Story implements System, Stage {
         // the train comes over the river as you look
         if (!g.train.riding) g.train.jump(g.train.haltS - 95);
         this.play('rim');
-      } else if (id === 'dollar' && this.near('amos', 5)) {
+      } else if (id === 'dollar' && !this.chair && this.near('amos', 14)) {
+        this.chair = true;
+        this.bark('4.05');
+      } else if (id === 'dollar' && !this.barks.length && this.near('amos', 5)) {
         this.face('amos');
         this.play('dollar');
       } else if (id === 'ledger' && this.quiet > 1.2) this.play('ledger');
@@ -576,8 +640,10 @@ export class Story implements System, Stage {
     this.ending = -1e9;
     const tr = g.train;
     this.page.black(1, 0.8);
-    this.later(1.0, () => {
-      tr.hold(0);
+    // in the dark, Sam on the cord: it is what brings Ada down to the Halt
+    this.later(0.3, () => this.signal());
+    this.later(3.4, () => {
+      tr.hold('story', 0);
       tr.speed = 0;
       const coach = tr.vehicles[4]!;
       tr.jump(tr.haltS + coach.off);
@@ -600,28 +666,33 @@ export class Story implements System, Stage {
     g.train.riding = null;
     this.beside('larkin');
     this.later(0.5, () => this.page.black(0, 1.2));
-    this.later(14, () => g.train.hold(null));
+    this.later(14, () => g.train.hold('story', null));
   }
 
   // ------------------------------------------------------------ pages
 
+  /** A page to read or write on: the world and the player's hands wait for it. */
+  private sheet(on: boolean): void {
+    this.g.stop('sheet', on);
+    input.take('sheet', on);
+    if (on) document.exitPointerLock?.();
+  }
+
   private async namePage(): Promise<void> {
     const g = this.g;
-    g.paused = true;
-    document.exitPointerLock?.();
+    this.sheet(true);
     const n = await this.page.book(this.name);
     g.state.setFlag('name', n);
-    g.paused = false;
+    this.sheet(false);
     bus.emit('toast', { text: `Amos writes: ${n}`, kind: 'quest' });
   }
 
   private async recapPage(): Promise<void> {
     const g = this.g;
-    g.paused = true;
-    document.exitPointerLock?.();
+    this.sheet(true);
     await this.page.recap(recap((q) => g.state.save.quests[q]?.state === 'done'));
     delete g.state.save.flags[RECAP_FLAG];
     if (g.state.getFlag('name') === undefined) return this.namePage();
-    g.paused = false;
+    this.sheet(false);
   }
 }

@@ -10,7 +10,7 @@ import { Rng } from '../../core/noise';
 import { GROUPS_WORLD } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { baulk, endGrain, IRON_DARK, planks, quad, roofPlane, tbox, type V3 } from './joinery';
-import { crate, PAINT, WOOD } from './town';
+import { crate, made, PAINT, WOOD } from './town';
 
 /** Floor height of a building over its ground (town.ts `building`). */
 const FL = 0.34;
@@ -89,6 +89,7 @@ function stoop(m: MeshBuilder, x0: number, dy: number): void {
 
 /** A rain barrel standing at (x, z): staves with a bilge, an iron hoop at each chime, the head down inside. */
 function rainBarrel(m: MeshBuilder, x: number, z: number, y: number, rng: Rng): void {
+  if (made(m, 'barrel_water', x, y, z, x * 3)) return;
   const N = 7;
   const ph = rng.range(0, 1);
   const ring: [number, number][] = [
@@ -203,6 +204,7 @@ function stair(m: MeshBuilder, xl: number, dir: number, top: number, wall: Col, 
 
 /** Split firewood stacked against the wall between two stakes, cut ends out. */
 function woodpile(m: MeshBuilder, x0: number, rng: Rng): void {
+  if (made(m, 'firewood', x0, 0, 0.3, 0)) return;
   // each billet split from the round and thrown on as it came: no two the same size or the same way up
   for (let r = 0; r < 3; r++) {
     let cx = x0 - 0.78 + (r % 2) * 0.07;

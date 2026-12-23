@@ -1,6 +1,7 @@
 // Every enemy in the zone: where they stand, when they wake, how the
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
+import { scriptIds } from '../../story/heard';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
 import { bus } from '../../core/events';
@@ -152,7 +153,8 @@ export class Mobs implements System, MobHost {
   private bossNm: HTMLElement;
   private bossFill: HTMLElement;
   private bossGhost: HTMLElement;
-  private boss: Mob | null = null;
+  /** The boss whose bar is up (the tracker makes room for it). */
+  boss: Mob | null = null;
   private barks = new Map<number, { text: string; t: number }>();
   /** Enemies fighting the player right now (music, regen, saving). */
   inCombat = 0;
@@ -174,7 +176,7 @@ export class Mobs implements System, MobHost {
       const mesh = new THREE.Mesh(
         disc,
         new THREE.ShaderMaterial({
-          uniforms: { uT: { value: 0 }, uA: { value: 1 } },
+          uniforms: { uT: { value: 0 }, uA: { value: 1 }, uC: { value: new THREE.Vector3(-9, 9, 1) } },
           vertexShader: `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
           fragmentShader: `precision highp float; varying vec2 vP; uniform float uT; uniform float uA;
             void main(){ float r = length(vP);
@@ -432,12 +434,12 @@ export class Mobs implements System, MobHost {
     pl.human.material.uniforms.uFlash!.value = 0.5;
     if (pl.mode === 'move' && !pl.anim.isPlaying()) {
       const r = reactionOf('flinch', cameFrom(pl.yaw, _n.x, _n.z), this.rng.next() > 0.5);
-      pl.anim.play(r.clip, { mirror: r.mirror });
+      pl.anim.play(r.clip, { mirror: r.mirror, gain: .42 + .58 * heavy });
     }
     return true;
   }
 
-  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null): void {
+  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null, deck?: number): void {
     const w = this.warns.find((v) => !v.live);
     if (!w) return;
     w.live = true;
@@ -453,6 +455,10 @@ export class Mobs implements System, MobHost {
       w.mesh.position.set(x, y + 0.07, z);
     }
     w.mesh.scale.set(radius, 1, radius);
+    // (on a roof the mark is as wide as the roof)
+    const c = (w.mesh.material as THREE.ShaderMaterial).uniforms.uC!.value as THREE.Vector3;
+    if (f && deck) c.set((-deck - w.mesh.position.x) / radius, (deck - w.mesh.position.x) / radius, radius);
+    else c.set(-9, 9, radius);
     w.mesh.visible = true;
   }
 
@@ -541,6 +547,7 @@ export class Mobs implements System, MobHost {
   }
 
   bark(m: Mob, text: string): void {
+    if (scriptIds(text)) return bus.emit('script', { key: 'say', value: text });
     this.barks.set(m.uid, { text, t: 3 });
   }
 
@@ -731,11 +738,12 @@ export class Mobs implements System, MobHost {
   /** An open wound: a drop a second, on the drifter's account. */
   private bleed(m: Mob, n: number): void {
     const amount = Math.max(1, Math.round(n));
-    m.hp -= amount;
+    if (m.dead || m.invulnerable || m.burrowed) return;
+    // the drop that kills goes in by the same door as any other blow: refused, it is no death and pays nothing
+    const killed = amount >= m.hp && m.takeHit(amount, resolveStagger({ stagger: 0, poise: 1 }), _n.set(0, 0, 1));
+    if (!killed) m.hp = Math.max(1, m.hp - amount);
     this.game.hud.number(m.center(_b).setY(m.wpos.y + m.height * 0.8), String(amount));
     this.vfx.burst(_b, { n: 5, speed: [0.5, 2], life: [0.2, 0.5], size: [0.03, 0.08], color: [0.45, 0.03, 0.02], gravity: 9 });
-    const killed = m.hp <= 0;
-    if (killed) m.takeHit(1, resolveStagger({ stagger: 0, poise: 1 }), _n.set(0, 0, 1));
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: false, pos: { x: m.wpos.x, y: m.wpos.y + 1, z: m.wpos.z }, killed });
     if (killed) this.killed(m);
   }
@@ -898,6 +906,17 @@ export class Mobs implements System, MobHost {
     const h = this.hush;
     return !!h && !m.aggro && !!m.spawnId && Math.hypot(m.wpos.x - h.x, m.wpos.z - h.z) < h.r;
   }
+
+  /** Where the one from a spawn stands: null if it is dead, or not to be met now; undefined if it is only not up yet. */
+  foeAt(spawnId: string): THREE.Vector3 | null | undefined {
+    const g = this.game;
+    const st = (this.byId ??= new Map(this.spawns.map((x) => [x.s.id, x]))).get(spawnId);
+    if (!st) return undefined;
+    if (st.mob) return st.mob.dead || st.mob.gone ? null : st.mob.wpos;
+    const { ifFlag, unlessFlag } = st.s;
+    return g.time < st.nextAt || (ifFlag && !g.state.getFlag(ifFlag)) || (unlessFlag && g.state.getFlag(unlessFlag)) ? null : undefined;
+  }
+  private byId: Map<string, SpawnState> | null = null;
 
   /** Is anyone who lives here, and is not lying dead, within `r` metres of a spot? */
   campNear(x: number, z: number, r = 22): boolean {
@@ -1273,6 +1292,8 @@ export class Mobs implements System, MobHost {
       if (m.dead || m.burrowed) continue;
       const d = m.wpos.distanceTo(pp);
       if (d > 46) continue;
+      // (the boss whose bar is across the top has her name and health there, and not twice)
+      if (m === this.boss && !this.barks.has(m.uid)) continue;
       if (m.aggro || d < 16 || m === this.focus || this.barks.has(m.uid)) want.push(m);
     }
     want.sort((a, b) => a.wpos.distanceToSquared(pp) - b.wpos.distanceToSquared(pp));
@@ -1316,6 +1337,7 @@ export class Mobs implements System, MobHost {
       const bark = this.barks.get(m.uid);
       const text = bark ? bark.text : '';
       if (pl.say.textContent !== text) pl.say.textContent = text;
+      pl.el.classList.toggle('barred', m === this.boss);
       const w = pw * sc;
       const x = clampLabel((_a.x * 0.5 + 0.5) * W, w, W);
       const y = (-_a.y * 0.5 + 0.5) * H;

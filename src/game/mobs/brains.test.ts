@@ -165,6 +165,10 @@ class Fake implements MobView {
     if (!finite({ x, z })) this.errors.push('spawn NaN');
     this.spawns.push(defId);
   }
+  putHome(): void {
+    this.x = this.homeX;
+    this.z = this.homeZ;
+  }
   bark(text: string): void {
     this.barks.push(text);
   }
@@ -488,8 +492,9 @@ describe('attacks', () => {
     const v = setup('vulture');
     v.m.player.z = 12;
     run(v.m, v.b, 15);
-    expect(v.m.altitude).toBeGreaterThanOrEqual(6);
-    expect(v.m.altitude).toBeLessThanOrEqual(9);
+    // (low enough to be in the picture: it was 6 to 9, over the top of it)
+    expect(v.m.altitude).toBeGreaterThanOrEqual(3);
+    expect(v.m.altitude).toBeLessThanOrEqual(4);
     expect(v.m.attacks.some((x) => x.a.kind === 'swoop')).toBe(true);
     const bat = setup('cave_bat');
     bat.m.player.z = 8;
@@ -595,6 +600,24 @@ describe('bosses', () => {
       expect(m.errors).toEqual([]);
     });
   }
+
+  it('one that has got down where nobody can reach it gives up, and is put back at its post', () => {
+    const { m, b } = setup('boss_deacon');
+    m.player.z = 6;
+    run(m, b, 5);
+    expect(m.aggro).toBe(true);
+    // off the lip: it cannot see them, and it cannot move
+    m.x = 30;
+    run(m, b, 40, (mm) => {
+      mm.los = false;
+      mm.blocked = true;
+      if (mm.aggro) mm.x = 30;
+      mm.player.x = 30;
+    });
+    expect(m.aggro).toBe(false);
+    expect(Math.hypot(m.x - m.homeX, m.z - m.homeZ)).toBeLessThan(1);
+    expect(m.hpFrac).toBe(1);
+  });
 
   it('the Deacon tolls bells and calls acolytes at 66% and 33%', () => {
     const { m, b } = setup('boss_deacon');

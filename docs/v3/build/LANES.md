@@ -9,7 +9,7 @@ your brief. The lead merges; you own your files only.
   sibling project, or `main`. Do not push. The lead merges when you report.
 - Small commits, each with `npx tsc --noEmit` clean and the tests you touched
   green. End every commit message with these two lines:
-  `Claude-Session: https://claude.ai/code/session_01RWPv9NfT6j8dFvuJrHLxin`
+  `Claude-Session: https://claude.ai/code/session_01SqUR24ARHtSBVtts8G5hLg`
   `Assisted-by: Claude:claude-opus-5-6`
   Never a Co-Authored-By line.
 - `npm install`, then `npm run bake`, before you trust any test: some pass
@@ -62,11 +62,32 @@ above; the older lanes keep everything not named here.
 | Sound  | 5309 | audio: music, effects, ambience, the voice mix        |
 | Judge  | 5310 | docs/v3/checks, the simulated phone runs, playing.    |
 |        |      | Writes findings, never game code                      |
+| Motion | 5311 | chars/humanAnim, gait, stride, hitClips: how bodies   |
+|        |      | move, stand, fall and work (Codex Astra)              |
+
+Five Codex Astra jobs run beside them. Beasts keeps game/horse.ts, Solid keeps
+thumbs, input and camera, and Props keeps the importer.
+
+| Lane    | Port | Owns                                                 |
+|---------|-----:|------------------------------------------------------|
+| Mare    | 5312 | chars/steed.ts; next chars/creatures*.ts: coyote,    |
+|         |      | canyon wyrm, bat and deep crawler                    |
+| Screens | 5313 | panels, bag, shop, board, talk window, desktop bar,  |
+|         |      | loading page; then game/extras: the zone remembers   |
+| Fixes   | 5314 | the code review's findings, in any lane's file       |
+| Train   | 5315 | world/props/rolling.ts and trackside pieces; next    |
+|         |      | game/vfx.ts, the effects                             |
+| Paint   |    - | docs/v3/art, in the main checkout, committed by the  |
+|         |      | lead                                                 |
 
 - World keeps rock, light, sky, ground, rails, water, scatter and culling.
 - Story keeps quests, script, saves, the bot and recording the voices.
-- Ten lanes share 18 cores. Run one heavy job at a time (bake, whole suite,
+- All the lanes share 18 cores. Run one heavy job at a time (bake, whole suite,
   browser), run only the tests you touched while working, and the whole suite
   once before you report. Slow is not broken: retry before you call a fault.
 - Never `pkill -f` a pattern: it has killed other lanes' work. Stop only a
   process or browser session you started, by its PID or session name.
+- Jake must never get a permission prompt. Edit files with the edit and write
+  tools, not inline scripts; redirect only to literal paths; never use a
+  guard's allow-once override. If a command is blocked, do the job another
+  allowed way, or skip it and say so.

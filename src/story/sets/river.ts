@@ -38,7 +38,7 @@ export class RiverSet extends SceneSet {
     const tr = g.train;
     const y = g.terrain.heightAt(SEAT.x, SEAT.z);
     this.bank = this.space('bank', SEAT.x, y, SEAT.z, SEAT.yaw);
-    tr.hold(4);
+    tr.hold('story', 4);
     tr.speed = 4;
     tr.jump(121);
     tr.quiet = true;
@@ -131,7 +131,7 @@ export class RiverSet extends SceneSet {
     // the platform, dry, and Sato with the rest of it
     this.st.page.black(1, 0);
     // (and the train gone on into the tunnel: most of a minute before it is round again)
-    this.g.train.hold(null);
+    this.g.train.hold('story', null);
     this.g.train.jump(IN_THE_TUNNEL);
     this.st.beside('sato');
     this.st.later(0.25, () => this.st.page.black(0, 0.7));

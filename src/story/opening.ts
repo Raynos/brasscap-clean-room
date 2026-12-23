@@ -4,6 +4,7 @@
 // kept off. Until the hand on the cord has been seen nobody dies and nobody
 // leaves: a fall is caught. Then Bess, the river, and Sato's bank.
 import * as THREE from 'three';
+import { disposeTree, retire } from '../render/dispose';
 import { bus } from '../core/events';
 import type { Game } from '../game/game';
 import type { Mob } from '../game/mobs/mob';
@@ -71,6 +72,11 @@ export class Opening {
     return this.on && this.wet;
   }
 
+  /** How hard it is blowing where the drifter is, 0 to 1 (the sound asks). */
+  get blowing(): number {
+    return this.rain?.visible ? 1 : 0;
+  }
+
   start(mode: OpeningMode): void {
     const g = this.g;
     const tr = g.train;
@@ -88,7 +94,7 @@ export class Opening {
       });
       return;
     }
-    tr.hold(RUN);
+    tr.hold('story', RUN);
     tr.speed = RUN;
     const last = tr.vehicles[7]!;
     tr.jump(startS(this.mouth, last.off, tr.path.length));
@@ -109,7 +115,7 @@ export class Opening {
     this.hang();
     this.storm(true);
     this.st.later(2.6, () => this.st.page.black(0, 1.4));
-    this.st.later(3.2, () => this.st.page.hint('Go on', 'Along the roofs, to the engine', 3.5));
+    this.st.later(3.2, () => this.st.page.hint('Go on', 'Get to Sam on the engine', 3.5));
     this.st.later(5.5, () => this.st.bark('1.01'));
   }
 
@@ -167,9 +173,10 @@ export class Opening {
   }
 
   private douse(): void {
+    // All posts share the same three meshes' geometry and two materials.
+    if (this.lanterns.length) disposeTree(this.lanterns[0]!.post);
     for (const l of this.lanterns) {
-      l.post.removeFromParent();
-      for (const m of l.post.children) (m as THREE.Mesh).geometry.dispose();
+      if (l !== this.lanterns[0]) retire(l.post);
       lights.remove(l.light);
     }
     this.lanterns.length = 0;
@@ -221,7 +228,7 @@ export class Opening {
     } else this.offFor += dt;
     if (this.safeOn) {
       tr.toLocal(this.safeOn, pl.pos, _v);
-      if (lost({ riding: !!on, offFor: this.offFor, under: this.safe.y - _v.y, grounded: pl.grounded && pl.mode !== 'leap' })) this.haul();
+      if (lost({ riding: !!on, offFor: this.offFor, under: this.safe.y - _v.y, away: Math.hypot(_v.x, _v.z), grounded: pl.grounded && pl.mode !== 'leap' })) this.haul();
     }
 
     // ---- the freight on a flatcar has no way round: say so once
@@ -254,7 +261,7 @@ export class Opening {
           g.cam.shake(0.9);
           g.hitstop(0.08);
           pl.anim.play('stagger');
-          this.st.page.hint('Low bridge', 'Next time: down', 1.6);
+          this.st.page.hint('Tunnel', 'Next time: down', 1.6);
         }
         this.st.later(5, () => this.st.bark('1.03'));
       }
@@ -300,7 +307,7 @@ export class Opening {
     this.st.page.black(1, 0);
     this.st.cast.clear();
     this.douse();
-    g.train.hold(null);
+    g.train.hold('story', null);
     const pl = g.player;
     pl.anim.stopAll();
     pl.platformVel.set(0, 0, 0);
@@ -323,8 +330,7 @@ export class Opening {
   private storm(on: boolean): void {
     const g = this.g;
     if (!on) {
-      this.rain?.removeFromParent();
-      this.rain?.geometry.dispose();
+      if (this.rain) disposeTree(this.rain);
       this.rain = null;
       g.gfx.fx.exposure = 1;
       g.gfx.fx.desat = 0;

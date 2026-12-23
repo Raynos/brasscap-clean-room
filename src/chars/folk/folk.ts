@@ -1,6 +1,7 @@
 // A person of V3: the game's own skeleton, a real head, three levels of detail. Everything that drives a Humanoid
 // (HumanAnim, sockets, weapons) drives this as it is.
 import * as THREE from 'three';
+import { retire } from '../../render/dispose';
 import { B, BONES } from '../skeleton';
 import { Rig } from '../rig';
 import type { Humanoid } from '../humanoid';
@@ -8,18 +9,78 @@ import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
 import { Face, Soft } from './face';
-import { geometry, loadFolk, type FolkFile } from './file';
+import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
+import { lips } from './lips';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
 
 export type Level = 'near' | 'mid' | 'far';
 /** metres at which a person steps down a level; inside the first of them the face is alive */
 export const STEPS = { near: 4.2, mid: 14 };
 
-export interface FolkOpts { tier?: string; look?: HumanLook; tails?: boolean; seed?: number }
+/** the near level is brought when somebody is this close, and let go when they have been further than `gone` for `after` seconds */
+const BRING = { at: 5, gone: 6.5, after: 4 };
+/** a face this close (or speaking) gets its picture at twice the size; one person at a time */
+const CLOSE = 1.7;
+let inCloseUp: Folk | null = null;
+
+export interface FolkOpts { tier?: string; look?: HumanLook; tails?: boolean; seed?: number; /** who draws: asked whether the card reads ASTC */ renderer?: { hasFeature(name: string): boolean } }
 
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _eye = new THREE.Vector3();
+const _fist = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _turn = new THREE.Quaternion();
+const _size = new THREE.Vector3();
+const _back = new THREE.Matrix4();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Keeps what is carried by a handle upright under the fist, with a little swing, whatever the arm does. */
+export class Hang {
+  /** how far the weight trails the fist, metres on the ground */
+  readonly lag = new THREE.Vector3();
+  private readonly speed = new THREE.Vector3();
+  private readonly last = new THREE.Vector3();
+  private readonly inHand: THREE.Vector3;
+  private readonly fromFist: THREE.Matrix4;
+  private first = true;
+
+  constructor(private readonly rig: Rig, private readonly bone: number, at: readonly number[]) {
+    const rest = (i: number, out: THREE.Vector3): THREE.Vector3 => {
+      for (out.set(0, 0, 0); i >= 0; i = BONES[i]!.parent) out.add(rig.rest[i]!);
+      return out;
+    };
+    const fist = new THREE.Vector3().fromArray(at as number[]);
+    this.inHand = fist.clone().sub(rest(B.handR, _v));
+    const d = rest(bone, _v).sub(fist);
+    this.fromFist = new THREE.Matrix4().makeTranslation(d.x, d.y, d.z);
+  }
+
+  /** after the skeleton's matrices are up to date */
+  update(dt: number, root: THREE.Object3D): void {
+    const b = this.rig.bones[this.bone]!;
+    _fist.copy(this.inHand).applyMatrix4(this.rig.bones[B.handR]!.matrixWorld);
+    // a weight on a short wire: it is left behind when the fist moves off, and swings back
+    if (this.first || _fist.distanceToSquared(this.last) > 1) this.lag.set(0, 0, 0), this.speed.set(0, 0, 0);
+    else {
+      this.lag.add(_v.subVectors(this.last, _fist).setY(0));
+      for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 1 / 90) {
+        const h = Math.min(left, 1 / 90);
+        this.speed.addScaledVector(this.lag, -60 * h).multiplyScalar(Math.exp(-7 * h));
+        this.lag.addScaledVector(this.speed, h);
+      }
+      this.lag.clampLength(0, 0.07);
+    }
+    this.first = false;
+    this.last.copy(_fist);
+    _v.set(-this.lag.x, 0.2, -this.lag.z).normalize();
+    _q.setFromUnitVectors(UP, _v).multiply(root.getWorldQuaternion(_turn));
+    _m.compose(_fist, _q, root.getWorldScale(_size)).multiply(this.fromFist);
+    _m.premultiply(_back.copy(b.parent!.matrixWorld).invert());
+    _m.decompose(b.position, b.quaternion, b.scale);
+    b.updateWorldMatrix(false, true);
+  }
+}
 
 export class Folk implements Humanoid {
   readonly root = new THREE.Group();
@@ -30,42 +91,50 @@ export class Folk implements Humanoid {
   readonly look: HumanLook;
   readonly parts: Humanoid['parts'];
   readonly face: Face;
-  level: Level = 'near';
+  level: Level = 'mid';
   /** hold one level whatever the distance (the review page) */
   pin: Level | null = null;
   private levels: Record<Level, THREE.SkinnedMesh[]> = { near: [], mid: [], far: [] };
   private softs: Record<Level, Soft[]> = { near: [], mid: [], far: [] };
   readonly h: any;
+  private mats: Record<string, any>;
+  private near: 'none' | 'coming' | 'here' = 'none';
+  private away = 0;
+  private big: [THREE.Texture, THREE.Texture] | null = null;
+  private gone = false;
+  private noBig = false;
+  private pendingFace: ReturnType<typeof closeUp> | null = null;
+  private facing = 1;
   /** the revolver that waits in the holster: shown while the holster's bone says it is there */
   readonly iron = buildWeapon('revolvers').mesh;
+  private readonly hang: Hang | null;
+  /** whether the right fist is shut on it */
+  private readonly holds: boolean;
+  /** their name in the script: they move their mouth to what is said aloud in it (lips.ts) */
+  who = '';
+  private heard = lips.n;
 
   constructor(readonly file: FolkFile, o: FolkOpts = {}) {
     const { info } = file;
     this.look = o.look ?? ({ skin: 0x9a6a48, hair: 0, shirt: 0, pants: 0, boots: 0 } as HumanLook);
     this.parts = { tails: !!o.tails, skirt: false, scarf: false, cape: false, guns: 1, ...(info.parts ?? {}) };
     this.h = handles(info);
-    const mats: Record<string, THREE.Material> = {
+    this.mats = {
       flesh: fleshMaterial(file, this.h) as THREE.Material,
       hair: hairMaterial(file, this.h, o.tier) as THREE.Material,
       wear: wearMaterial(file, this.h) as THREE.Material,
+      all: wearMaterial(file, this.h, { caster: true }) as THREE.Material,
     };
-    mats.all = mats.wear!;
     this.root.add(this.rig.root);
-    for (const name of Object.keys(info.pieces)) {
-      const [level, piece] = name.split('.') as [Level, string];
-      const geo = geometry(file, name);
-      const mesh = new THREE.SkinnedMesh(geo, mats[piece]!);
-      mesh.name = `${info.name}.${name}`;
-      mesh.frustumCulled = false;
-      mesh.visible = level === 'near';
-      mesh.bind(this.rig.skeleton, _m.identity());
-      this.root.add(mesh);
-      this.levels[level].push(mesh);
-      if (info.pieces[name]!.moves) this.softs[level].push(new Soft(file, info.pieces[name]!, geo));
-    }
-    this.mesh = this.levels.near[0]!;
+    const held = info.parts?.hang;
+    this.hang = held ? new Hang(this.rig, held.bone, held.at) : null;
+    this.holds = !!held && !held.worn;
+    this.build(file);
+    // whoever asks which layers this body is on (a weapon taken in hand) is told: seen, and casting a shadow
+    this.mesh = new THREE.SkinnedMesh(this.levels.mid[0]!.geometry, this.mats.flesh);
+    castsDynamic(this.mesh);
     // the old bodies' blow and tint go by these names; the materials hold the same handles
-    this.material = { uniforms: { uFlash: this.h.uFlash, uFlashCol: this.h.uFlashCol, uTint: this.h.uTint, uOpacity: this.h.uOpacity } } as unknown as THREE.ShaderMaterial;
+    this.material = { uniforms: { uFlash: this.h.uFlash, uFlashCol: this.h.uFlashCol, uTint: this.h.uTint, uOpacity: this.h.uOpacity, uRole: this.h.uRole } } as unknown as THREE.ShaderMaterial;
     const socket = (bone: number, x: number, y: number, z: number, rx = 0) => {
       const s = new THREE.Object3D();
       s.position.set(x, y, z);
@@ -85,7 +154,109 @@ export class Folk implements Humanoid {
     this.iron.scale.z = 0.78;
     this.face = new Face(info, o.seed ?? 1);
     this.face.update(0);
-    castsDynamic(this.root);
+    // one plain body casts the shadow, whichever is seen
+    for (const m of this.levels.far) castsDynamic(m);
+    this.show();
+  }
+
+  private build(file: FolkFile): void {
+    for (const [name, p] of Object.entries(file.info.pieces)) {
+      const [level, piece] = name.split('.') as [Level, string];
+      const geo = geometry(file, name);
+      const mesh = new THREE.SkinnedMesh(geo, this.mats[piece]!);
+      mesh.name = `${file.info.name}.${name}`;
+      mesh.frustumCulled = false;
+      mesh.receiveShadow = true;
+      mesh.bind(this.rig.skeleton, _m.identity());
+      this.root.add(mesh);
+      this.levels[level].push(mesh);
+      if (p.moves) this.softs[level].push(new Soft(file, p, geo));
+    }
+  }
+
+  /** the level that is seen; the far one stays in the shadow map whatever is seen */
+  private show(): void {
+    for (const l of ['near', 'mid'] as const) for (const m of this.levels[l]) m.visible = l === this.level;
+    for (const m of this.levels.far) this.level === 'far' ? m.layers.enable(0) : m.layers.disable(0);
+  }
+
+  /** bring the near level when it is about to be wanted, and let it go when nobody has been by for a while */
+  private keepNear(dt: number, far: number): void {
+    const seen = this.root.visible;
+    const want = seen && (this.pin === 'near' || (!this.pin && (far < BRING.at || !!this.face.line)));
+    if (want && this.near === 'none') {
+      this.near = 'coming';
+      loadNear(this.file).then((f) => {
+        if (this.gone) return;
+        this.build(f);
+        this.near = 'here';
+        this.show();
+      }, (e: unknown) => console.warn(`${this.file.info.name} stays at the middle level`, e));
+    }
+    this.away = want || (seen && far < BRING.gone) ? 0 : this.away + dt;
+    if (this.near === 'here' && this.away > BRING.after) {
+      for (const m of this.levels.near) {
+        retire(m);
+        m.geometry.dispose();
+      }
+      this.levels.near = [];
+      this.softs.near = [];
+      this.near = 'none';
+    }
+    // the turn goes to a face that is seen (the drifter in a talk is seen from behind), and to whoever speaks before anyone
+    const says = !!this.face.line;
+    const close = seen && this.near === 'here' && this.level === 'near' && (says || (far < CLOSE && this.facing > 0.1));
+    if (close && !this.noBig && inCloseUp !== this && (!inCloseUp || (says && !inCloseUp.face.line))) {
+      inCloseUp?.letGo();
+      inCloseUp = this;
+      const request = this.pendingFace = closeUp(this.file);
+      request.then((p) => {
+        if (!p) return;
+        if (this.pendingFace !== request || this.big || this.gone) return p.forEach((t) => t.dispose());
+        this.big = p;
+        this.mats.flesh.face.value = p[0];
+        this.mats.flesh.lines.value = p[1];
+      }).catch((e: unknown) => {
+        if (this.pendingFace !== request) return;
+        // (not asked for again by this one: the plain pictures do)
+        this.noBig = true;
+        if (inCloseUp === this) inCloseUp = null;
+        console.warn(`${this.file.info.name} has no close-up pictures`, e);
+      });
+    } else if (inCloseUp === this && !says && (!seen || far > CLOSE * 1.4 || this.facing < -0.2)) this.letGo();
+  }
+
+  private letGo(): void {
+    this.pendingFace = null;
+    if (inCloseUp === this) inCloseUp = null;
+    if (!this.big) return;
+    this.mats.flesh.face.value = this.file.color;
+    this.mats.flesh.lines.value = this.file.detail;
+    for (const t of this.big) t.dispose();
+    this.big = null;
+  }
+
+  /** for whoever takes this person out of the world */
+  dispose(): void {
+    this.gone = true;
+    retire(this.root);
+    this.iron.geometry.dispose();
+    this.rig.skeleton.dispose();
+    this.letGo();
+    for (const l of Object.values(this.levels)) for (const m of l) m.geometry.dispose();
+    for (const m of Object.values(this.mats)) m.dispose();
+  }
+
+  /** bytes on the card that are this person's own: every level that is in, and the pictures (the hair's is shared by all) */
+  memory(): { geometry: number; pictures: number } {
+    const size = (t: THREE.Texture) => {
+      const mips = (t as THREE.CompressedTexture).mipmaps as { data?: ArrayBufferView }[];
+      const im = t.image as { width: number; height: number };
+      return mips?.length ? mips.reduce((n, m) => n + (m.data?.byteLength ?? 0), 0) : (im.width * im.height * 4 * 4) / 3;
+    };
+    let geometry = 0;
+    for (const l of Object.values(this.levels)) for (const { geometry: g } of l) for (const a of [g.index!, ...Object.values(g.attributes)]) geometry += (a.array as ArrayBufferView).byteLength;
+    return { geometry, pictures: [this.file.color, this.file.detail, ...(this.big ?? [])].reduce((n, t) => n + size(t), 0) };
   }
 
   /** where the eyes are now, in the world */
@@ -98,18 +269,29 @@ export class Folk implements Humanoid {
   update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null): void {
     const head = this.rig.bones[B.head]!;
     this.root.updateWorldMatrix(true, true);
+    this.hang?.update(dt, this.root);
+    if (this.heard !== lips.n) {
+      this.heard = lips.n;
+      if (lips.who === this.who && lips.line) this.face.say(lips.line);
+      else this.face.line = null;
+    }
     this.iron.visible = this.parts.guns > 0 && this.rig.bones[B.gunR]!.scale.x > 0.5;
     // a hand hangs half curled, and shuts on what it is given
     const q = 1 - Math.exp(-dt * 40);
-    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) this.face.grip[i] = this.face.grip[i]! + ((s.children.length ? 1 : 0.28) - this.face.grip[i]!) * (dt ? q : 1);
+    const curl = .28 + .54 * (this.root.userData.runningGrip ?? 0);
+    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) this.face.grip[i] = this.face.grip[i]! + ((s.children.length || (i && this.holds) ? 1 : curl) - this.face.grip[i]!) * (dt ? q : 1);
     _m.copy(head.matrixWorld).invert();
     this.h.toHead.value.copy(_m);
     const far = this.eyes(_eye).distanceTo(camera.position);
     const was = this.level;
     // (a little slack, so nobody flickers at the line)
     const k = (l: number, inside: boolean) => l * (inside ? 1.08 : 1);
-    this.level = this.pin ?? (far < k(STEPS.near, was === 'near') ? 'near' : far < k(STEPS.mid, was !== 'far') ? 'mid' : 'far');
-    if (this.level !== was || dt === 0) for (const l of ['near', 'mid', 'far'] as const) for (const m of this.levels[l]) m.visible = l === this.level;
+    // how much of the face the camera sees: 1 full on, -1 the back of the head
+    this.facing = _v.copy(camera.position).applyMatrix4(_m).normalize().z;
+    this.keepNear(dt, far);
+    const should = this.pin ?? (far < k(STEPS.near, was === 'near') || (this.face.line && far < STEPS.mid) ? 'near' : far < k(STEPS.mid, was !== 'far') ? 'mid' : 'far');
+    this.level = should === 'near' && this.near !== 'here' ? 'mid' : should;
+    if (this.level !== was || dt === 0) this.show();
     if (this.level === 'far') return;
     const f = this.face;
     if (lookAt) {
@@ -142,5 +324,5 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  return new Folk(await loadFolk(id, o.tier === 'phone'), o);
+  return new Folk(await loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc')), o);
 }

@@ -1,0 +1,137 @@
+/* ?paper — the drifter's pocketbook. Pigments and corners from b08-paper.
+   The brass shell stays in place, including its safe-area padding. */
+#ui .pn.paper {
+  --trim: #422116;
+  --pulp: var(--grain),
+    linear-gradient(111deg, transparent 14%, #be7f3514 14.3%, transparent 15%),
+    linear-gradient(174deg, transparent 64%, #9e612716 64.2%, #fff6ce42 64.7%, transparent 66%),
+    radial-gradient(ellipse at 55% 40%, #fff0c8, #f7dcaa 74%, #deb171);
+  --nail: radial-gradient(circle at 50% 10px, #c7b7a3 1px, #705548 3px, #382011 4px, transparent 5px);
+  --tear: polygon(1% 5%, 7% 1%, 24% 3%, 46% 0, 87% 2%, 97% 0, 100% 10%, 99.3% 67%, 100% 93%, 97% 100%, 79% 97%, 31% 100%, 25% 97%, 4% 100%, 0 89%, .6% 42%, 0 13%);
+}
+#ui .paper .pn-sheet[data-panel=quests] .pn-bar {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+}
+#ui .paper .pn-sheet[data-panel=quests] .pn-bar::after { display: none; }
+#ui .paper .pn-sheet[data-panel=quests] .pn-tabs {
+  padding-top: 0;
+  border-top: 1px dashed #dda36670;
+  padding-block-start: 8px;
+}
+#ui .paper .pn-sheet[data-panel=quests] .seg { background: #1e110d; border-color: #956b42; }
+#ui .paper .pn-sheet[data-panel=quests] .pn-body {
+  margin: 10px 10px calc(10px + var(--sb));
+  border-radius: 5px 12px 12px 5px;
+  box-shadow: 0 1px #7b4c28, 0 3px #cc9f65, 0 4px #68401d, 0 5px #e6ba84, 0 7px 9px #000b;
+}
+#ui.portrait .paper .pn-sheet[data-panel=quests] .pn-body { margin-bottom: 11px; }
+#ui .paper .quests :is(.pn-list, .pn-detail) {
+  --dim: #57402d;
+  --cream: #2b211b;
+  --brass-hi: #372311;
+  --brass: #594031;
+  --line: #5a311a66;
+  --line-lo: #6d472d55;
+  --up: #263f3d;
+  background: linear-gradient(90deg, #6c371548, transparent 21px, transparent calc(100% - 9px), #9c5d2422), var(--pulp);
+  color: var(--cream);
+  text-shadow: none;
+}
+#ui .paper .quests .pn-list {
+  border-left: 6px double #74431f;
+  box-shadow: inset 7px 0 0 #6333191c;
+}
+#ui .paper .quests .pn-list::before {
+  content: '';
+  position: absolute;
+  inset: 8px auto 8px 3px;
+  width: 3px;
+  background: repeating-linear-gradient(#603e29 0 2px, #b8854e 2px 13px, #59331b 13px 15px, transparent 15px 22px);
+  box-shadow: 1px 0 1px #fff5ca;
+}
+#ui .paper .quests .pn-detail {
+  box-shadow: inset 3px 0 #85502a52, inset 10px 0 8px #7438151f;
+}
+#ui .paper .quests .pn-h {
+  color: #4d321e;
+  margin-block: 14px 6px;
+  letter-spacing: .11em;
+}
+#ui .paper .quests .pn-h::after {
+  height: 3px;
+  background: #6b462bbb;
+  clip-path: polygon(0 42%, 34% 16%, 69% 28%, 100% 10%, 98% 34%, 55% 70%, 40% 55%, 3% 90%);
+}
+#ui .paper .quests .qc {
+  position: relative;
+  background: none;
+  border: 0;
+  border-bottom: 1px solid #6c4b3180;
+  border-radius: 0;
+  padding: 10px 6px;
+  opacity: 1;
+  color: #281a14;
+  box-shadow: none;
+}
+#ui .paper .quests .qc.on {
+  background-color: #ad763125;
+  box-shadow: inset 3px 0 #654124;
+}
+#ui .paper .quests .qc.main.on { box-shadow: inset 3px 0 #8c2619; }
+#ui .paper .quests :is(.qc.main, .qd.main) :is(.lvl, .qk .ic, .qc-t .ic, .qk, h3, .qc-t > b) {
+  color: #8c2619;
+  filter: none;
+}
+#ui .paper .quests .lvl {
+  background: transparent;
+  color: #492c18;
+  border: 1.5px solid currentColor;
+  transform: rotate(-6deg);
+}
+#ui .paper .quests :is(.qd-sum, .qd-ready, .rd, .rw-m, .rw-xp, .cn, .rw-ch, .rw-t b, .pn-grab) {
+  color: #39291c !important;
+}
+#ui .paper .quests :is(.qc-t small, .obj li, .rw-t small) {
+  font-family: Georgia, serif;
+  color: #413123;
+}
+#ui .paper .quests .obj li { border-color: #67442350; }
+#ui .paper .quests .obj li > i { background: none; box-shadow: none; border: 1px solid #63421f; border-radius: 1px; }
+#ui .paper .quests .obj li.cur > i { border: 2px solid #462919; }
+#ui .paper .quests :is(.rd, li.done) .ic { color: #343334; transform: rotate(-13deg) scale(1.45); filter: none; }
+#ui .paper .quests .obj li.done span { text-decoration-color: #4a3b2d; }
+#ui .paper .quests .row { background: #e4c799; }
+#ui .paper .quests .row .it .ic { color: #ffeac3; }
+#ui .paper .quests .rw .ic { color: #51351f; filter: none; }
+#ui .paper .quests .pn-grab i { background: #775331; }
+#ui .paper .quests .pn-dfoot { background: #382019; }
+#ui .paper .quests .qc.bounty {
+  padding: 17px 12px 11px 68px;
+  clip-path: var(--tear);
+  background: var(--nail), linear-gradient(9deg, #dfaf6f, #ffedc3 52%, #e5bb82);
+  box-shadow: inset 0 0 0 2px #97663f;
+}
+#ui .paper .quests .qc.bounty::before {
+  content: '';
+  position: absolute;
+  left: 9px;
+  top: calc(50% - 24px);
+  width: 52px;
+  height: 48px;
+  background: #4c2c1b;
+  clip-path: polygon(25% 27%,32% 2%,65% 5%,73% 27%,98% 32%,91% 38%,72% 40%,66% 64%,95% 79%,100% 100%,2% 100%,7% 78%,34% 64%,28% 41%,0 35%,0 30%);
+}
+#ui .paper .quests .qc.bounty .lvl { order: 2; }
+#ui .paper .quests .qc.bounty.on { box-shadow: inset 0 0 0 5px #603f1f; }
+#ui .paper .quests .qc.bounty:focus-visible { outline-color: #221300; outline-offset: -7px; }
+#ui .paper .quests .pn-list::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  height: 26%;
+  pointer-events: none;
+  background: #8f592615;
+  clip-path: polygon(0 66%,20% 50%,24% 44%,25% 24%,26% 22%,27% 12%,38% 10%,40% 31%,43% 32%,45% 53%,62% 70%,73% 52%,75% 32%,83% 32%,84% 42%,86% 44%,88% 60%,100% 70%,100% 100%,0 100%);
+}

@@ -1,0 +1,241 @@
+// Nobody can be put where the story cannot be gone on with. In quest 1 a
+// second press of Unstuck at the river bank woke you in town, the lift would
+// not go down until quest 6, and Sato was at the bottom of it. So: for every
+// step of all 13 quests, from every place a death, a second Unstuck, a reload
+// or quitting halfway can set you down, there is a way on foot, by ladder, by
+// lift (as it is locked at that step) and by wire to within reach of the
+// step's mark, on the real ground. Falls and rides between hitching posts are
+// left out: they only help. So are two ways nobody should have to find: down
+// through the Hanging Houses before quest 9 sends them, and down the Hollis
+// shaft (open, 400 m south of town, into the level 16 mines) before quest 12.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { hasBake, headlessWorld } from '../../world/headless.node';
+import { LADDERS } from '../../world/houses';
+import { LARIAT_ANCHORS } from '../../world/lariat';
+import { POIS } from '../../world/pois';
+import { trackPath } from '../../world/layout';
+import { walkMap, type WalkMap } from '../../world/walk.node';
+import { ZIPS } from '../zipline';
+import { getQuest, QUESTS } from '../data/quests';
+import type { SaveData } from '../defs';
+import { LIFTS } from '../ride-solids';
+import { getNpc } from '../data/npcs';
+import { findable, npcFlag, npcPlace, npcSpot, recordWorldScript } from '../rpg/logic';
+import { homePost, travelSpotAt, wakePost } from '../rpg/posts';
+import { newGame, PlayerState } from '../rules';
+import { QuestLog } from './questlog';
+
+const MAINS = QUESTS.filter((q) => q.kind === 'main');
+type At = [number, number, number];
+const DEEP = new Set(['hollis_cage', 'winze_cage']);
+
+/** The save of somebody at step `i` of a quest, with every main quest before it done. */
+function saveAt(id: string, i: number): SaveData {
+  const save = newGame();
+  save.quests = {};
+  const ops = (list: readonly string[] | undefined) => {
+    for (const s of list ?? []) {
+      if (s.startsWith('flag:')) save.flags[s.slice(5)] = 1;
+      else recordWorldScript({ setFlag: (k, v) => (save.flags[k] = v) }, s);
+    }
+  };
+  for (const q of MAINS) {
+    ops(q.onAccept);
+    if (q.id === id) {
+      save.quests[id] = { state: i < q.objectives.length ? 'active' : 'ready', objective: i, count: 0 } as never;
+      for (let k = 0; k <= i; k++) ops(q.onStep?.[k]);
+      if (id >= 'mq07') save.flags.horse = 1;
+      return save;
+    }
+    for (const list of Object.values(q.onStep ?? {})) ops(list);
+    ops(q.onComplete);
+    save.quests[q.id] = { state: 'done', objective: 0, count: 0 } as never;
+  }
+  return save;
+}
+
+describe('where you can wake', () => {
+  const inTown = { x: 224, y: 250, z: 90 };
+  const bank = { x: 266, y: 18, z: 190 };
+
+  it('is the Halt until the lift has been ridden up, wherever you were', () => {
+    for (let i = 0; i <= 2; i++) for (const from of [inTown, bank, null]) expect(wakePost(from, saveAt('mq01', i)).id, `step ${i}`).toBe('brasscap_halt');
+  });
+
+  it('is Brasscap after that, until another post is found', () => {
+    for (let i = 3; i <= 6; i++) for (const from of [inTown, bank, null]) expect(wakePost(from, saveAt('mq01', i)).id, `step ${i}`).toBe('brasscap');
+    const later = { ...saveAt('mq06', 2), discovered: ['brasscap_halt'] };
+    expect(wakePost(bank, later).id).toBe('brasscap_halt');
+    expect(wakePost(inTown, later).id).toBe('brasscap');
+  });
+});
+
+describe.skipIf(!hasBake())('every step can be got to from wherever you are set down', () => {
+  let map: WalkMap;
+  let heightAt: (x: number, z: number) => number;
+  /** Who can step to each spot, and the joins that are not steps. */
+  let from: number[][];
+  const spots = new Map<string, number[]>();
+  /** The spots within `r` of a place, on its level; the nearest one if there are none so close. */
+  const at = ([x, y, z]: At, r = 2): number[] => {
+    const k = `${x},${y},${z},${r}`;
+    let list = spots.get(k);
+    if (!list) {
+      list = [];
+      for (let i = 0; i < map.xs.length; i++) if (Math.hypot(map.xs[i]! - x, map.zs[i]! - z) <= r && Math.abs(map.ys[i]! - y) < 3) list.push(i);
+      if (!list.length) {
+        const q = map.near(x, y, z);
+        if (q.d < 9) list.push(q.n);
+      }
+      spots.set(k, list);
+    }
+    return list;
+  };
+
+  beforeAll(async () => {
+    const w = await headlessWorld();
+    heightAt = w.heightAt;
+    map = walkMap(w);
+    from = map.xs.map(() => []);
+    map.to.forEach((row, n) => row.forEach((m) => m >= 0 && from[m]!.push(n)));
+  }, 600_000);
+
+  /** Ladders, wires, the lariat, and the lifts as they are locked in this save. */
+  const joins = (save: SaveData, lariat: boolean): Map<number, number[]> => {
+    const back = new Map<number, number[]>();
+    const join = (a: At, b: At) => {
+      for (const n of at(b)) back.set(n, [...(back.get(n) ?? []), ...at(a)]);
+    };
+    const houses = !!save.quests.mq09;
+    for (const l of houses ? LADDERS : []) {
+      join([...l.top] as At, [...l.bottom] as At);
+      join([...l.bottom] as At, [...l.top] as At);
+    }
+    for (const z of ZIPS) join([...z.top] as At, [...z.bottom] as At);
+    if (lariat) for (const a of LARIAT_ANCHORS) join([...a.foot] as At, [...a.top] as At);
+    for (const l of LIFTS) {
+      if ((l.lock && !save.flags[l.lock]) || (l.id === 'houses_hoist' && !houses) || (DEEP.has(l.id) && !save.quests.mq12)) continue;
+      const landing = (i: number): At => [l.x, l.stops[i]!, l.z + (l.sides[i] ?? 0) * 2.6];
+      const top = l.stops.length - 1;
+      const down = !l.lockDown || !!save.flags[l.lockDown] || (l.id === 'long_drop' && homePost(save) === 'brasscap_halt');
+      for (let i = 0; i <= top; i++)
+        for (let j = 0; j <= top; j++) {
+          if (i === j || (j < i && i === top && !down)) continue;
+          join(landing(i), landing(j));
+        }
+    }
+    return back;
+  };
+
+  it('on foot, by ladder, lift and wire', () => {
+    const cut: string[] = [];
+    for (const q of MAINS) {
+      let was: At | null = null;
+      const n = q.objectives.length;
+      for (let i = 0; i <= n; i++) {
+        const save = saveAt(q.id, i);
+        const st = new PlayerState(save);
+        const log = new QuestLog(st);
+        // (people where the story has put them, as npcs.ts does)
+        log.npcAt = (id) => {
+          const npc = getNpc(id)!;
+          const s = npcSpot(npc, npcPlace(npc, st.getFlag(npcFlag(id)), (x) => log.stateOf(x)), (x) => POIS.find((p) => p.id === x), []);
+          return s ? { x: s.x, y: s.y ?? heightAt(s.x, s.z), z: s.z } : undefined;
+        };
+        // (a step aboard has no mark: the train is boarded at the Halt again)
+        const w = log.waypoints().find((x) => x.questId === q.id);
+        const halt = POIS.find((p) => p.id === 'brasscap_halt')!;
+        const goal: At = w ? [w.x, w.y ?? heightAt(w.x, w.z), w.z] : [halt.x, 21.75, halt.z];
+        const words = `${q.id}.${i} "${q.objectives[i]?.text ?? 'hand it in'}"`;
+        // (near enough to do it: a place named is reached from further off than a hand can stretch)
+        const o = q.objectives[i];
+        const end = at(goal, o?.type === 'reach' ? Math.min(12, o.radius ?? 12) : 4);
+        if (!end.length) {
+          cut.push(`${words}: no ground at the mark ${goal.map((v) => v.toFixed(0))}`);
+          continue;
+        }
+        // everywhere the mark can be got to from
+        const back = joins(save, q.id > 'mq07' || (q.id === 'mq07' && i >= 1));
+        const ok = new Uint8Array(map.xs.length);
+        for (const n of end) ok[n] = 1;
+        const stack = [...end];
+        while (stack.length) {
+          const m = stack.pop()!;
+          for (const k of [...from[m]!, ...(back.get(m) ?? [])]) if (!ok[k]) (ok[k] = 1), stack.push(k);
+        }
+        // a death or a second Unstuck: home, or any post that could have been found by now
+        const state = (id: string) => log.stateOf(id);
+        const home = homePost(save);
+        for (const p of POIS) {
+          if (!p.travel || (p.id !== home && (home !== 'brasscap' || !findable(p.id, state)))) continue;
+          const s = travelSpotAt(p.id, heightAt)!;
+          if (!at([s.x, s.y, s.z]).some((a) => ok[a])) cut.push(`${words}: not from the post at ${p.id}`);
+        }
+        // a reload, or quitting halfway: where the step before ended
+        if (was && !at(was, 4).some((a) => ok[a])) cut.push(`${words}: not from where the step before ended (${was.map((v) => v.toFixed(0))})`);
+        was = goal;
+        log.dispose?.();
+      }
+    }
+    expect(cut).toEqual([]);
+  }, 600_000);
+
+  it("the wait at the Widow's Needle is a run beside the line, where the train is slow", () => {
+    // forty metres of ground a horse can gallop, near enough to the cars to jump, begun in the Halt's slow stretch
+    const p = POIS.find((x) => x.id === 'widow')!;
+    const path = trackPath();
+    const q: At = [0, 0, 0];
+    const nearest = (x: number, z: number): number => {
+      let [best, bd] = [0, Infinity];
+      for (let s = 0; s < path.length; s += 0.5) {
+        path.at(s, q);
+        const d = Math.hypot(q[0] - x, q[2] - z);
+        if (d < bd) (bd = d), (best = s);
+      }
+      return best;
+    };
+    const s0 = nearest(p.x, p.z);
+    const halt = nearest(264, 206);
+    path.at(s0, q);
+    expect(Math.hypot(q[0] - p.x, q[2] - p.z), 'from the rails').toBeLessThan(12);
+    let was = new Set(at([p.x, p.y!, p.z]));
+    expect(was.size).toBeGreaterThan(0);
+    // (she is still under a canter when the engine comes by, and gathering way after)
+    expect(s0 - halt, 'past the Halt').toBeLessThan(60);
+    for (let s = s0; s <= s0 + 40; s += 4) {
+      path.at(s, q);
+      // on down the line, by steps, never further off than this
+      const next = new Set<number>();
+      const stack = [...was];
+      const seen = new Set(stack);
+      while (stack.length) {
+        const n = stack.pop()!;
+        const d = Math.hypot(map.xs[n]! - q[0], map.zs[n]! - q[2]);
+        if (d < 12) next.add(n);
+        for (const m of map.to[n]!) if (m >= 0 && !seen.has(m) && Math.hypot(map.xs[m]! - q[0], map.zs[m]! - q[2]) < 16) seen.add(m), stack.push(m);
+      }
+      expect(next.size, `beside the line ${(s - s0).toFixed(0)} m on`).toBeGreaterThan(0);
+      was = next;
+    }
+  }, 120_000);
+
+  it('knows a dead end when it sees one', () => {
+    // the fault as it was: town, the lift locked, and Sato at the bottom of it
+    const save = saveAt('mq01', 3);
+    const back = joins(save, false);
+    const sato = at([264, 21.75, 206]);
+    const seen = new Set(sato);
+    const stack = [...sato];
+    while (stack.length) {
+      const m = stack.pop()!;
+      for (const k of [...from[m]!, ...(back.get(m) ?? [])]) if (!seen.has(k)) seen.add(k), stack.push(k);
+    }
+    const s = travelSpotAt('brasscap', heightAt)!;
+    expect(at([s.x, s.y, s.z]).some((a) => seen.has(a))).toBe(false);
+  }, 120_000);
+});
+
+it('every main quest is in the list', () => {
+  expect(MAINS.map((q) => q.id)).toEqual(Array.from({ length: 13 }, (_, i) => `mq${String(i + 1).padStart(2, '0')}`));
+  expect(getQuest('mq13')).toBeTruthy();
+});
