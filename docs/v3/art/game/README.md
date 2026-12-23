@@ -469,3 +469,267 @@ homecoming after the train. Keep wooden storefronts blank with no signs. No
 deputy in the foreground.
 
 </details>
+
+## Inventory
+
+Each file is a transparent 512 × 512 RGBA PNG. The longest visible
+dimension is 472 px. Centre the whole square in the slot. The proofs use
+both parchment and dark brown at 64 × 64. The watch shows 4:10 as in
+`src/game/data/items.ts`. The brass key opens the lift winding house.
+
+| Item | File |
+| --- | --- |
+| Revolver | [item-revolver.png](item-revolver.png) |
+| Repeater | [item-repeater.png](item-repeater.png) |
+| Shotgun | [item-shotgun.png](item-shotgun.png) |
+| Long rifle | [item-long-rifle.png](item-long-rifle.png) |
+| Knife | [item-knife.png](item-knife.png) |
+| Sabre | [item-sabre.png](item-sabre.png) |
+| Spike maul | [item-spike-maul.png](item-spike-maul.png) |
+| Pick | [item-pick.png](item-pick.png) |
+| Dynamite | [item-dynamite.png](item-dynamite.png) |
+| Lariat | [item-lariat.png](item-lariat.png) |
+| Hat | [item-hat.png](item-hat.png) |
+| Coat | [item-coat.png](item-coat.png) |
+| Vest | [item-vest.png](item-vest.png) |
+| Gloves | [item-gloves.png](item-gloves.png) |
+| Boots | [item-boots.png](item-boots.png) |
+| Neckerchief | [item-neckerchief.png](item-neckerchief.png) |
+| Satchel | [item-satchel.png](item-satchel.png) |
+| Pocket watch | [item-watch.png](item-watch.png) |
+| Sheriff’s star | [item-star.png](item-star.png) |
+| Tonic | [item-tonic.png](item-tonic.png) |
+| Tin of beans | [item-beans.png](item-beans.png) |
+| Scrap of silver | [item-silver.png](item-silver.png) |
+| Brass key | [item-brass-key.png](item-brass-key.png) |
+| Letter | [item-letter.png](item-letter.png) |
+| Mail tag | [item-mail-tag.png](item-mail-tag.png) |
+| Coin purse | [item-coin-purse.png](item-coin-purse.png) |
+
+The [arms](../packs/b04-arms.jpg) and [dress](../packs/b02-clothes.jpg)
+paintings set the shapes and materials. The revolver and shotgun are
+orthographic Blender renders of the game’s revolvers and coachgun meshes
+from `src/chars/weapons.ts`. The shaded planes are a little flatter than
+on the painted items. The runtime geometry is unchanged. In the render
+copies, strengthen the grips and guards for the tiny slot, use bevels to
+catch the upper-left light and turn the shotgun to show the paired ends.
+These two renders replace declined image generation attempts.
+
+<details>
+<summary>Inventory art direction and prompts</summary>
+
+Paint exactly ONE isolated inventory item for Brasscap Mesa, an original
+stylized faceted 1880s Western adventure. Square canvas, transparent alpha
+background including any holes, no ground, no contact or drop shadow, no halo,
+no frame, no labels or surrounding marks. No letters, symbols, numbers,
+branding, words, hands, body or character. Render as a handsome low-poly solid
+3D game object with broad simple sculpted planes of colour. Heroic chunky
+silhouette for tiny 64 px display. Light from upper left. Use just three clear
+value groups: warm ivory-gold sun edges, saturated midtone, midnight
+indigo-brown shade. Exaggerate thickness of thin shapes. A few broad bevels
+and selective glints, no black outlines, no photographic detail or grunge.
+Exactly one complete object with all extremities visible, occupying 90 percent
+of square, centered with a small clear margin all round. Use the attached
+reference for the object's design only, never reproduce a whole sheet.
+
+**Revolver** — packs/b04-arms.jpg (render reference).
+
+The big single-action six-shooter from the top left of the arms painting.
+Facing upper LEFT with barrel gently lifted diagonally and polished curved red
+walnut grip low on the RIGHT, almost side on, in three-quarter view. Long
+octagonal dark blued steel barrel, small raised brass front sight, stout
+fluted six-shot cylinder with cut highlights, Brass trigger guard, cocking
+hammer, exposed grip. No hand, no other object.
+
+**Repeater** — packs/b04-arms.jpg.
+
+The first long gun in bottom left of reference. Entire 1880s lever action
+carbine in SIDE PROFILE laid strongly diagonal with walnut buttstock in lower
+LEFT and muzzle upper RIGHT, entirely visible. Its clear identity is a big
+angular gleaming GOLDEN BRASS receiver and a single large dark oval lever loop
+with clear opening underneath. Short thick polished chestnut fore-end, single
+blued steel barrel with dark magazine tube directly underneath, both tips
+visible. Bold chunky proportions. No strap or scope.
+
+**Shotgun** — packs/b04-arms.jpg (render reference).
+
+The SHORT classic side-by-side double barrel coach gun from the middle of the
+three long guns at lower left. Complete rich dark walnut shotgun stock low
+LEFT and TWO visibly separate blunt black steel muzzle openings at upper
+RIGHT. Look a little along the twin bores from above to clearly see both dark
+circular openings. Both thick short barrels parallel and joined along length
+on top of one small warm walnut fore-end, bright steel break action, twin
+hammers and small brass trigger guard. NO lever loop, no scope, no shells.
+
+**Long rifle** — packs/b04-arms.jpg.
+
+The third long gun at very bottom left of reference. A single-shot 1880s
+buffalo hunting rifle, very LONG one dark OCTAGONAL steel barrel with raised
+front sight blade, upright slim ladder sight near the case-hardened pale
+SILVER breech, short walnut fore-end and simple broad red walnut butt with
+polished brass end. One compact trigger guard. Emphasize unusual length and
+single straight barrel. Side profile diagonal, butt bottom LEFT muzzle top
+RIGHT, both tips in picture. NO scope, magazine tube or lever loop.
+
+**Knife** — packs/b04-arms.jpg.
+
+The single broad 1880s belt knife from the reference. Strong diagonal from
+dark walnut handle at bottom left to wide bright silver pointed blade at upper
+right, brass pommel, two big brass pins and a simple short brass crossguard.
+White cutting bevel. No sheath, hand or other object.
+
+**Sabre** — packs/b04-arms.jpg.
+
+The single curved cavalry sabre near bottom centre of the reference. Sweep the
+bright silver blade in a strong visible arc toward top right, point up. Dark
+leather grip and broad brass D-shaped knuckle guard down left. Clean space
+inside guard. No scabbard.
+
+**Spike maul** — cast/crowe.jpg.
+
+One railroad spike-driving maul. Long thick honey ash handle from lower left
+toward upper right, slightly widened grip. Elongated chunky forged near-black
+rectangular iron hammer head with two blunt striking faces, a long narrow flat
+ended poll and one wider square end, pale worn steel bevels. This is a railway
+worker’s tool. Absolutely no spikes. No other item.
+
+**Pick** — scenes/crowe.jpg.
+
+One hard-rock miner’s pickaxe alone, an unmistakable tall T-shaped tool on
+diagonal with stout polished hickory shaft at lower left. Broad curved dark
+forged pick head UL to LR with one long tapered silver point on left, opposite
+broad chisel end and a copper ferrule. Tips catch light. No hammer.
+
+**Dynamite** — cast/hobb.jpg.
+
+A single cartoon game pickup representing mining dynamite from Ma Hobb's belt.
+Small cluster of three rich red paper cylinders, simplified and tied as ONE
+unmistakable stout parcel with a thick dark band and one short curved UNLIT
+cord. Distinct round ends, leaning upper right. No fire or sparks, no
+mechanisms, no lettering.
+
+**Lariat** — packs/c11-livery.jpg.
+
+One looped lariat of rich honey-coloured twisted rawhide, coiled into a thick
+open ring, three broad loops bound at one point by a dark chestnut leather
+wrap. Short trailing end with small loop sticks out lower right. Deliberate
+clear negative space through centre. No saddle or hook.
+
+**Hat** — packs/b02-clothes.jpg.
+
+The courier’s broad circular flat dark tobacco felt hat from top left. Three
+quarter front view from just above, low broad pinched crown with a narrow
+saddle-brown leather hatband and one brass clasp, gently kicked up left edge.
+Face lower right. Only the hat, no head or feather.
+
+**Coat** — packs/b02-clothes.jpg.
+
+Only the courier’s recognizable golden sand canvas split riding duster with
+short weather cape over shoulders. Show it empty from 3/4 back, standing
+collar, sleeves hanging clear of sides, two long tails kicking to the lower
+left with a visible split and dark umber lining. No scarf, belt, bag, hanger
+or person.
+
+**Vest** — packs/b02-clothes.jpg.
+
+Only the low left charcoal waistcoat from the reference: empty V-neck
+sleeveless frontier waistcoat FRONT three-quarter view, deep warm charcoal
+wool, sharp paired notches at hip, four large brass buttons, ochre inside back
+neck facing and two small welt pockets. No other garment or person.
+
+**Gloves** — packs/b02-clothes.jpg.
+
+One matched pair of russet brown leather cowboy work gloves arranged together
+in a single slightly overlapping fan, backs toward viewer, articulated fingers
+pointing up right, wide folded dark weathered cuffs, one broad seam on each.
+No skin, no arms, no floating fingers.
+
+**Boots** — packs/b02-clothes.jpg.
+
+One pair of tall dark brown 1880s cowboy riding boots from reference, viewed
+three quarter from the side. One boot slightly forward to make two toes facing
+the lower right, dark heel and chunky sole, shafts with dipped tops and two
+small pull tabs. Copper highlight down each front seam. Empty, no feet or
+spurs.
+
+**Neckerchief** — packs/b02-clothes.jpg.
+
+A single vivid vermilion red cotton bandanna folded into a broad triangular
+bib, knotted on viewer right with two strong short windblown tails extending
+to the right. Show chunky draped folds and clear dark red shadow inside neck
+opening. Empty, no face or clothing.
+
+**Satchel** — packs/b02-clothes.jpg.
+
+The courier's square chestnut-red mail satchel on its own, three quarter view,
+rounded broad flap, central tab with a single bright brass clasp and one
+hanging small brass key. Thick shoulder strap folded into a short open arc
+above. No clothing, papers or person.
+
+**Pocket watch** — packs/b08-paper.jpg.
+
+One closed-back antique gold pocket watch seen from the FRONT, cream dial
+clearly visible, strong brass ring and winding crown at twelve. No numerals or
+lettering. Simple dark broad tick marks at quarters. The TWO dark hands both
+point right to show TEN PAST FOUR, long hand toward upper right (two), short
+hand toward lower right (four). No chain, no open lid, no other objects.
+
+**Sheriff’s star** — cast/foes-named.jpg.
+
+One burnished warm brass FIVE pointed sheriff star, slightly domed, facing the
+viewer. Little ball on each tip, broad faceted ridges radiate from plain
+central boss, rich dark edges beneath. No circular surround, no text or marks,
+no armour or shirt.
+
+**Tonic** — packs/c13-food.jpg.
+
+Doc Halloran's squat emerald-teal green glass apothecary tonic bottle, short
+neck, fat cork secured under a splash of rich scarlet sealing wax. A plain
+ivory paper band with no design around belly. Exaggerate the amber-green glass
+glints on left, rich deep bottle shadow opposite. No lettering.
+
+**Tin of beans** — packs/c13-food.jpg.
+
+One short ribbed silver tin CAN opened to reveal glossy chestnut and red beans
+in a little tomato gravy. Lid cut and folded back on far side, a wide entirely
+blank warm vermilion band around the silver can. Slight overhead three-quarter
+view. Bold simple clusters of beans. No utensil or lettering.
+
+**Scrap of silver** — packs/c16-silver.jpg.
+
+One chunky asymmetrical native silver nugget like the small angular sample on
+bottom row of reference, three or four large natural fractured facets gleaming
+cool silver with a hint of reflected warm gold on one ridge; small patch of
+dark slate host rock at the foot. No ingot, jewel or quartz spikes.
+
+**Brass key** — packs/b02-clothes.jpg.
+
+One chunky Victorian brass winding-house key. A large open oval bow on upper
+left, stout shaft angled down right with two raised rings and broad deep
+square-notched rectangular bit. Gleaming golden brass. One key only, no
+keyring, tassel or satchel.
+
+**Letter** — packs/b08-paper.jpg.
+
+One warm ivory folded letter closed with an unmarked bright red round wax
+seal. Back of the envelope facing us with broad triangular fold, at a jaunty
+slight diagonal. Strong angular pale gold facets and a thick amber lower edge.
+No ribbons, stamps, decoration, words or writing.
+
+**Mail tag** — packs/b08-paper.jpg.
+
+One 1880s railway mailbag tag. A thick ochre buff parcel ticket, long
+rectangle with clipped shoulders and one reinforced round brass eyelet. A
+short tied dark red cord makes a simple visible open loop through the eyelet.
+Face completely BLANK except for one blind inset border. Lean diagonally to
+fill the square. No inscription, postmark or symbols.
+
+**Coin purse** — packs/c13-food.jpg.
+
+One small plump soft oxblood saddle leather drawstring purse, gathered top
+with a thick honey buff cord tied around the neck, one loose loop on the
+right. A single tilted plain gold coin edge peeks out between the puckered
+folds. Dark angular pleats. No separate coins, no currency symbols or
+lettering.
+
+</details>
