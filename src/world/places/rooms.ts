@@ -35,6 +35,7 @@ export type RoomKind = 'saloon' | 'sheriff' | 'guns' | 'store' | 'telegraph';
 export interface RoomCtx {
   d: Dresser;
   m: MeshBuilder;
+  shadow?: MeshBuilder;
   /** Inside faces of the walls: x from -hx to hx, z from zb at the back to zf at the front. */
   hx: number;
   zb: number;
@@ -228,10 +229,14 @@ export function hollow(d: Dresser, s: HollowSpec): void {
   const T = THICK;
   const top = h - 0.07;
   const glows: Glow[] = [];
-  d.room(`room:${s.kind}`, 14, x, z, yaw, gy, (m) => {
+  d.room(`room:${s.kind}`, 14, x, z, yaw, gy, (m, cast) => {
+    // The shell already casts the roof and floor; the packs cast the furniture.
+    // Keep the window cuts and the gallery in the phone's moving shadow map.
+    const shadow = s.kind === 'saloon' && smallBase.per <= 500 ? cast : undefined;
     const c: RoomCtx = {
       d,
       m,
+      shadow,
       hx: w / 2 - T,
       zb: -dep + T,
       zf: -T,
@@ -258,6 +263,11 @@ export function hollow(d: Dresser, s: HollowSpec): void {
       m.push().translate(px, 0, pz).rotate(0, r, 0);
       lining(m, def, { w: width, fl, top, holes, doors, seed });
       skin(m, width + T, fl - 0.12, top + 0.06, [...holes, ...doors]);
+      if (shadow) {
+        shadow.push().setMatrix(m.matrix());
+        skin(shadow, width + T, fl - 0.12, top + 0.06, [...holes, ...doors]);
+        shadow.pop();
+      }
       m.pop();
     };
     line(0, -T, Math.PI, w - T * 2, s.front.filter((o) => !s.doors.includes(o)).map(flip), s.doors.map(flip), s.seed + 1);
@@ -606,7 +616,7 @@ const ROOMS: Record<RoomKind, RoomDef> = {
  * the balcony over the street.
  */
 function saloon(c: RoomCtx): void {
-  const { m, fl, hx, zb, zf, top } = c;
+  const { m, shadow, fl, hx, zb, zf, top } = c;
   const house = saloonKit(c);
   const { fit } = house;
   const G = 3.75; // the gallery's floor: the balcony's too
@@ -627,6 +637,7 @@ function saloon(c: RoomCtx): void {
 
   // ---- the gallery: joists, boards over and under, a deep beam at its edge
   const deck = (x0: number, x1: number, z0: number, z1: number, along: 'x' | 'z'): void => {
+    shadow?.box((x0 + x1) / 2, G - 0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0);
     const L = along === 'x' ? x1 - x0 : z1 - z0;
     const W = along === 'x' ? z1 - z0 : x1 - x0;
     const n = Math.max(2, Math.round(W / 0.26));
@@ -671,6 +682,7 @@ function saloon(c: RoomCtx): void {
     balustrade(m, a, b, wood, turnings);
     const cx = (a[0] + b[0]) / 2;
     const cz = (a[2] + b[2]) / 2;
+    shadow?.box(cx, G + 0.95, cz, Math.max(0.1, Math.abs(b[0] - a[0])), 0.1, Math.max(0.1, Math.abs(b[2] - a[2])));
     c.solid(cx, G + 0.5, cz, Math.max(0.06, Math.abs(b[0] - a[0]) / 2), 0.5, Math.max(0.06, Math.abs(b[2] - a[2]) / 2));
   }
   // posts from the floor to the roof, a knee each way under the gallery and under the ceiling
@@ -683,6 +695,7 @@ function saloon(c: RoomCtx): void {
     [-2.2, ZF, [[-1, 0], [1, 0]]],
   ] as const) {
     pillar(m, x, z, fl, top, wood);
+    shadow?.box(x, (fl + top) / 2, z, 0.19, top - fl, 0.19);
     for (const [dx, dz] of dirs) {
       knee(m, x, z, G - 0.3, dx, dz, dark);
       knee(m, x, z, top - 0.2, dx, dz, dark, 0.8);
@@ -699,6 +712,10 @@ function saloon(c: RoomCtx): void {
     const z0 = ZL + N * run; // its foot
     const xa = -hx;
     const xb = XL;
+    if (shadow) {
+      quad(shadow, [xa, fl, z0], [xa, G, ZL], [xb, G, ZL], [xb, fl, z0], wood);
+      face3(shadow, [xb, fl, z0], [xb, fl, ZL], [xb, G, ZL], wood);
+    }
     for (let i = 0; i < N; i++) {
       const y = fl + (i + 1) * rise;
       const za = z0 - i * run;
@@ -738,6 +755,8 @@ function saloon(c: RoomCtx): void {
     const def = ROOMS.saloon;
     const under = G - 0.06;
     const L = PZ - zb;
+    shadow?.box(PX + 0.06, (fl + G) / 2, (PZ + zb) / 2, 0.12, G - fl, L);
+    shadow?.box((PX + hx) / 2, (fl + G) / 2, PZ - 0.06, hx - PX, G - fl, 0.12);
     put(m, PX, 0, (PZ + zb) / 2, -Math.PI / 2, () => lining(m, def, { w: L, fl, top: under, holes: [], doors: [], seed: 71 }));
     put(m, (PX + hx) / 2, 0, PZ, 0, () => {
       lining(m, def, { w: hx - PX, fl, top: under, holes: [], doors: [doorHole('single', 0.1, fl, false)], seed: 72 });
