@@ -40,14 +40,19 @@ Beyond section 4, on ca01ca9e:
 | Seven roof lanes, running on  | 7 of 7 land                | pass  |
 | Placed pieces sharing corners | 0, after 125 s, phone      | pass  |
 
-The two load numbers are middles of three, at load averages of 101 to 169.
+The two load numbers are middles of three, at load averages of 101 to 169, and
+both are too long: the Mac was busy, and my server sent code uncompressed, about
+5 MB a real host would save. Review's quiet runs on a newer build gave 4.5 s at
+4x and 24.8 s at 1.6 Mbit/s after 15 s on the title. The 4x never slows worker
+threads, so 4.5 s is a best case. Both are taken again on the ninth.
 
 ## Played as a stranger: phone, portrait, quests 1 to 4
 
 The worst faults, in order of worth. Pictures are in `r1/`.
 
 1. Amos's death does not show: they stand and smile with the hat through their
-   face (`amos-shot-but-standing.jpg`). Scenes, Story.
+   face (`amos-shot-but-standing.jpg`). Scenes, Story. Mended on 5ed6f18d, seen
+   by me: hat, shot, hand in the dust, "Amos." (`amos-dies-and-it-shows.jpg`).
 2. Triangles many metres long across the town (`stretched-pieces.jpg`). Props.
    Mended, seen by me on the phone.
 3. The first gap between the cars caught every runner (`roof-gap.jpg`). Story.
@@ -55,7 +60,8 @@ The worst faults, in order of worth. Pictures are in `r1/`.
 4. Random events run over the story: the bottle shoot answers "Not now", and a
    panel stays up through the ranch quest (`not-now-trouble.jpg`). Story.
 5. In the raid, wave 2 stands idle 65 m away until it is found
-   (`raid-wave-nowhere.jpg`). Beasts.
+   (`raid-wave-nowhere.jpg`). Beasts. Mended on 5ed6f18d for waves 1 and 2; two
+   of wave 3 still stood 46 to 49 m off for about 15 s.
 6. The duel needs two taps and never says so (`duel-says-nothing.jpg`). Beasts.
 7. Old flat bodies beside the new ones, in one picture. People. Coming with the
    eighth merge.
@@ -82,3 +88,4 @@ staging; "It's exactly enough."
 - The first load numbers had an idle second browser open; 16.0 s replaces them.
 - I first blamed the camera for the beams across the player. It was fault 2.
 - Some lost time in quests 3 and 4 was my own robot's. It is not counted.
+- 69.8 s on the slow line was measured on a server that did not compress. Void.
