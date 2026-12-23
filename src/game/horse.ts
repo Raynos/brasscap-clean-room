@@ -28,6 +28,8 @@ import {
   clamp,
   gaitOf,
   isWinded,
+  leapHeight,
+  leapY,
   jumpVelocity,
   lerp,
   pickSide,
@@ -45,12 +47,12 @@ import {
   waterDepth,
   wrap,
   type Gait,
+  type Leap,
 } from './horse-logic';
 import { MOVE } from './player';
-import { pickSide as pickRound, ROUND, roundStep, type SideRoom } from './stride-logic';
+import { Stride, type StrideAsk, type VaultPath } from '../physics/stride';
+import { vaultTime, vaultX, vaultY } from './stride-logic';
 
-/** Hooves in model space (x left, z forward): near fore, off fore, near hind, off hind. */
-const HOOVES = STEED.hooves;
 
 const RADIUS = 0.5;
 const HALF = 0.55;
@@ -73,6 +75,7 @@ const SIM_RANGE = 140;
 const REHOME_RANGE = 190;
 /** Called from closer than this, with a clear run, she comes from where she stands. */
 const COME_RANGE = 45;
+const UNSEEN = 26;
 const STOP_SHORT = 3;
 const DEG = Math.PI / 180;
 
@@ -85,6 +88,15 @@ const _seat = new THREE.Vector3();
 const _up = new THREE.Vector3(0, 1, 0);
 const _down = new THREE.Vector3(0, -1, 0);
 const _t3 = { x: 0, y: 0, z: 0 };
+
+/** The highest thing she takes by herself, metres; asked, she jumps higher. */
+const OVER = 1.25;
+const _ask: StrideAsk = { dt: 0, groups: GROUPS_PLAYER, push: false, vaultAfter: 0 };
+const _at = new THREE.Vector3();
+/** A fight sends her this far off, metres; anyone after the drifter nearer to her than `trot` hurries her. */
+const SHY = { far: 20, trot: 9 } as const;
+/** How far off she looks for an edge along a way she might take, metres. */
+const RIM_LOOK = [1.4, 2.6, 4, 5.5];
 
 export class Horse implements System {
   /** The animal, saddled (its `seat` is where the drifter sits). */
@@ -115,6 +127,21 @@ export class Horse implements System {
   private ctrl: RAPIER.KinematicCharacterController;
   private floor: RAPIER.Collider;
   private notFloor: (c: RAPIER.Collider) => boolean;
+  /** Along, round and over what is in her way: the drifter's own helper. */
+  private stride: Stride;
+  /** Going over something by herself: seconds in, of how many. */
+  private leap: { path: Leap; h: number; rise: number; all: number; t: number; speed: number } | null = null;
+  private feelT = 0;
+  /** Seconds left of leaning on something: meanwhile the reins say where she is trying to go, and her body turns along it. */
+  private lean = 0;
+  /** The side she swerves to along a rim (+1 left), and how long that holds; and how long a wall has had her stopped. */
+  private rim: -1 | 0 | 1 = 0;
+  private rimT = 0;
+  private wallT = 0;
+  private hungT = 0;
+  /** Turned aside by a wall met square on: which way (+1 toward +yaw), and for how long yet. */
+  private veer: -1 | 1 = 1;
+  private veerT = 0;
   private promptAt = { x: 0, y: -999, z: 0 };
   private vy = 0;
   private fall = 0;
@@ -152,6 +179,12 @@ export class Horse implements System {
   private comeDist = 0;
   private stuck = 0;
   private rehomed = false;
+  /** Asked for as she came: the drifter swings up when she is in reach. */
+  private eager = false;
+  /** Walking off from a fight: the heading, and when to think again. */
+  private offYaw = 0;
+  private offT = 0;
+  private shyT = 0;
   private peelT = 0;
   private peelSpeed = 0;
   private peelYaw = 0;
@@ -184,6 +217,7 @@ export class Horse implements System {
     this.floor.setEnabled(false);
     const floorHandle = this.floor.handle;
     this.notFloor = (col) => col.handle !== floorHandle;
+    this.stride = new Stride(g.physics, { ctrl: c, collider: this.collider, radius: RADIUS, half: HALF, centre: CENTER, stepUp: 0.5, over: OVER, skip: this.notFloor });
 
     g.rpg.interact.add({
       id: 'horse:mount',
@@ -223,6 +257,7 @@ export class Horse implements System {
   toggle(): void {
     if (this.mounted) this.dismount();
     else if (this.canMount(true)) this.mount();
+    else if (this.state === 'come') this.eager = true; // (pressed again as she comes: up as soon as she is near enough)
     else this.call();
   }
 
@@ -248,7 +283,11 @@ export class Horse implements System {
     }
     _v.set(this.pos.x, this.pos.y + 1.4, this.pos.z);
     _w.set(pl.pos.x, pl.pos.y + 1.4, pl.pos.z);
-    if (dist < COME_RANGE && this.body.root.visible && Math.abs(this.pos.y - pl.pos.y) < 6 && g.physics.lineOfSight(_v, _w)) {
+    // (from out of the drifter's sight and a way off, she comes the short way: nobody sees where from)
+    const unseen = dist > UNSEEN && Math.abs(wrap(Math.atan2(this.pos.x - pl.pos.x, this.pos.z - pl.pos.z) - g.cam.yaw)) > 1.1;
+    if (unseen && this.bringIn()) {
+      /* on her way */
+    } else if (dist < COME_RANGE && this.body.root.visible && Math.abs(this.pos.y - pl.pos.y) < 6 && g.physics.lineOfSight(_v, _w)) {
       this.come();
       this.voice('whinny', 0.8);
     } else if (!this.bringIn()) {
@@ -585,10 +624,19 @@ export class Horse implements System {
       case 'come': {
         this.body.alert = 1;
         this.look(0, 0, dt);
-        const want = arriveSpeed(dist, STOP_SHORT);
+        let want = arriveSpeed(dist, STOP_SHORT, HORSE.stop * 1.5);
         const dYaw = dist > STOP_SHORT ? wrap(Math.atan2(dx, dz) - this.yaw) : 0;
+        if (Math.abs(dYaw) > 0.6 && this.speed < HORSE.trot) {
+          // called from behind her: round on her hocks first, not in a wide ring
+          this.yaw = wrap(this.yaw + clamp(dYaw, -dt * 3.6, dt * 3.6));
+          want = HORSE.walk;
+        }
         this.drive(dt, dYaw, want, false);
         this.comeMax = Math.max(this.comeMax, this.speed);
+        if (this.eager && this.canMount(true)) {
+          this.mount();
+          break;
+        }
         this.comeT += dt;
         if (this.comeT > 1.5) {
           this.comeT = 0;
@@ -621,11 +669,47 @@ export class Horse implements System {
         break;
       }
       default: {
+        if (this.shy(dt, dist)) break;
         this.idle(dt, dist, dx, dz);
         this.drive(dt, 0, 0, false);
       }
     }
   }
+
+  /** A fight by her: she walks off from it, and trots if it comes close. True while she is going. */
+  private shy(dt: number, dist: number): boolean {
+    const near = this.g.mobs.inCombat > 0;
+    this.shyT = near ? Math.min(1, this.shyT + dt) : 0;
+    if (this.shyT < 0.4 || dist > SHY.far) return false;
+    this.offT -= dt;
+    let close = Infinity;
+    if (this.offT <= 0) {
+      this.offT = 0.8;
+      // away from the middle of it: the drifter, and whoever is after them
+      let x = this.pos.x - this.g.player.pos.x;
+      let z = this.pos.z - this.g.player.pos.z;
+      const l = Math.hypot(x, z) || 1;
+      x /= l;
+      z /= l;
+      for (const m of this.g.mobs.list) {
+        if (!m.aggro || m.dead) continue;
+        const ex = this.pos.x - m.wpos.x;
+        const ez = this.pos.z - m.wpos.z;
+        const d = Math.max(1, Math.hypot(ex, ez));
+        close = Math.min(close, d);
+        x += (ex / d) * (6 / d);
+        z += (ez / d) * (6 / d);
+      }
+      this.offYaw = Math.atan2(x, z);
+      this.offFast = close < SHY.trot;
+    }
+    this.body.alert = 1;
+    this.grazing = false;
+    this.look(0, 0, dt);
+    this.drive(dt, wrap(this.offYaw - this.yaw), this.offFast ? HORSE.trot : HORSE.walk + 0.4, false);
+    return true;
+  }
+  private offFast = false;
 
   /** Standing about: an eye on the drifter when close, grazing when not. */
   private idle(dt: number, dist: number, dx: number, dz: number): void {
@@ -657,6 +741,7 @@ export class Horse implements System {
     this.comeDist = Infinity;
     this.stuck = 0;
     this.rehomed = false;
+    this.eager = false;
   }
 
   private peel(): void {
@@ -716,7 +801,7 @@ export class Horse implements System {
   private bringIn(again = false, run = true): boolean {
     const g = this.g;
     const pl = g.player;
-    const radii = run ? [30, 24, 18, 13] : [28, 22];
+    const radii = run ? [22, 18, 25, 13] : [28, 22];
     for (const s of spotsBehind(pl.pos.x, pl.pos.z, g.cam.yaw, radii)) {
       const gy = this.ground(s.x, s.z, pl.pos.y, true);
       if (gy === null) continue;
@@ -724,7 +809,7 @@ export class Horse implements System {
       if (run) {
         this.come();
         this.rehomed = again;
-        this.speed = HORSE.canter;
+        this.speed = HORSE.canter + 2;
         this.vel.set(Math.sin(this.yaw) * this.speed, 0, Math.cos(this.yaw) * this.speed);
         this.voice('whinny', 0.8);
       } else this.state = 'idle';
@@ -783,6 +868,8 @@ export class Horse implements System {
     this.grounded = true;
     this.skidding = false;
     this.present = true;
+    this.leap = null;
+    this.stride.reset();
     this.body.root.visible = true;
     this.coveredHere = false;
     this.envT = 0;
@@ -813,27 +900,57 @@ export class Horse implements System {
     this.holdT -= dt;
     this.chargeT -= dt;
     this.sinceGround = this.grounded ? 0 : this.sinceGround + dt;
+    if (this.leap) return this.leapStep(dt, ridden);
 
     // ---- the ground ahead: edges, deep water, the slope
     let refuse = false;
+    let brink = false;
     let rise = 0;
+    const asked = wrap(this.yaw + dYaw);
+    this.rimT -= dt;
     if (this.grounded) {
       const moving = want > 0.3 || this.speed > 0.5;
       const ahead = 1.5 + this.speed * 0.28;
       for (const d of [1.4, ahead]) {
         const gy = this.probe(this.pos.x + fx * d, this.pos.z + fz * d, d);
         if (gy > this.pos.y + d * 1.05 + 0.6) continue; // a wall: the capsule deals with it
-        if (moving && (refusesDrop(this.pos.y, gy) || tooDeep(waterDepth(gy, RIVER_Y, this.coveredHere)))) refuse = true;
+        if (moving && (refusesDrop(this.pos.y, gy) || tooDeep(waterDepth(gy, RIVER_Y, this.coveredHere)))) {
+          refuse = true;
+          if (d === 1.4) brink = true;
+        }
         if (d === 1.4 && gy > -Infinity) rise = (gy - this.pos.y) / d;
       }
     }
-    if (refuse && !this.refused && this.speed > 6) this.rear();
+    // (seen from further off, there is time to bend round it at the pace she is going)
+    let early = false;
+    if (this.grounded && !refuse && want > 0.3 && this.speed > HORSE.trot - 1) {
+      const d = 1.5 + this.speed * 0.6;
+      const gy = this.probe(this.pos.x + fx * d, this.pos.z + fz * d, d);
+      early = gy <= this.pos.y + d * 1.05 + 0.6 && (refusesDrop(this.pos.y, gy) || tooDeep(waterDepth(gy, RIVER_Y, this.coveredHere)));
+    }
+    if ((refuse || early || this.rimT > 0 || tooDeep(this.depth)) && want > 0.3 && this.holdT <= 0) {
+      // a rim, or deep water: she swerves and goes along it, as she would along a wall; only with no way along does she refuse
+      const along = this.alongRim(asked, refuse || early);
+      if (along !== null) {
+        dYaw = wrap(along - this.yaw);
+        // (hard, off her hocks: she is not going over)
+        if (refuse || early) this.yaw = wrap(this.yaw + clamp(dYaw, -dt * (refuse ? 4.5 : 2.2), dt * (refuse ? 4.5 : 2.2)));
+        want = Math.min(want, refuse ? HORSE.trot : HORSE.canter);
+        // (on the brink and still pointed at it: she all but stops and turns off it first)
+        refuse = refuse && this.speed > (brink ? HORSE.walk : HORSE.trot) && Math.abs(dYaw) > 0.5;
+      } else if (refuse) this.rimT = 0;
+    }
+    if (refuse && !this.refused && this.speed > 6 && this.rimT <= 0) this.rear();
     this.refused = refuse;
+
+    // (along a bank too steep to climb she is not climbing it)
+    if (this.lean > 0) rise = Math.min(rise, HORSE.slopeEase);
 
     // ---- speed
     if (this.grounded) {
       const cap = want * slopeScale(rise) * wadeScale(this.depth) * turnCap(this.speed, this.yawRate);
-      const r = approach(this.speed, cap, dt, this.skidding, refuse);
+      // (nobody on her back and called for, she is quicker away and pulls up shorter)
+      const r = approach(this.speed, cap, this.state === 'come' ? dt * 1.6 : dt, this.skidding, refuse);
       if (r.skid && !this.skidding) {
         this.skidFrom = this.speed;
         if (ridden) this.g.cam.shake(0.12);
@@ -862,29 +979,50 @@ export class Horse implements System {
 
     // ---- move the capsule
     _d.set(this.vel.x * dt, this.vy * dt, this.vel.z * dt);
+    this.lean = Math.max(0, this.lean - dt);
+    this.veerT -= dt;
+    if (this.lean > 0 && this.rimT <= 0 && want > 0.3 && this.grounded) {
+      const to = asked + (this.veerT > 0 ? this.veer * 55 * DEG : 0);
+      _d.x = Math.sin(to) * this.speed * dt;
+      _d.z = Math.cos(to) * this.speed * dt;
+    }
     if (this.vy > 0.5) this.ctrl.disableSnapToGround();
     else this.ctrl.enableSnapToGround(0.5);
-    this.ctrl.computeColliderMovement(this.collider, _d, undefined, GROUPS_PLAYER, this.notFloor);
-    let m = this.ctrl.computedMovement();
-    // stopped by something narrow (a post, a trough, a porch's corner): she goes round it, turning as she goes
-    let rounding = false;
-    const step = Math.hypot(_d.x, _d.z);
-    if (this.grounded && this.speed > 1 && step > 1e-4 && Math.hypot(m.x, m.z) < step * ROUND.stopped) {
-      const dx = _d.x / step;
-      const dz = _d.z / step;
-      const side = this.wayRound(dx, dz);
-      if (side !== 0) {
-        const r = roundStep(dx, dz, side, step);
-        _d.x = r.x;
-        _d.z = r.z;
-        this.ctrl.computeColliderMovement(this.collider, _d, undefined, GROUPS_PLAYER, this.notFloor);
-        m = this.ctrl.computedMovement();
-        this.yaw = wrap(this.yaw - side * Math.min(1, dt * 3)); // (yaw grows toward +x; side +1 is toward (-dz, dx))
-        rounding = true;
-      }
+    // along it, round it or over it (physics/stride.ts, as the drifter): only a wall met square on stops her
+    _ask.dt = dt;
+    _ask.push = this.grounded && this.speed > 0.4 && want > 0.3 && this.holdT <= 0;
+    // (she jumps what is low enough by herself at a trot or better; brought to a stand at it and still pushed on, she goes over from there)
+    _ask.vaultAfter = this.jumpCd > 0 || want < HORSE.trot - 0.1 ? 0 : this.speed > HORSE.walk + 0.5 ? 1 : 0.35;
+    const m = this.stride.step(this.pos, _d.x, _d.y, _d.z, _ask);
+    if (m.vault) this.goOver(m.vault, 0);
+    else if (_ask.push && _ask.vaultAfter > 0) this.feel(dt);
+    const turned = m.how === 'slide' || m.how === 'round';
+    this.wallT = m.how === 'wall' ? this.wallT + dt : 0;
+    if (m.how !== 'free') this.lean = 0.3;
+    // a wall square on, not to be jumped: she does not stand with her nose to it, she turns off along it
+    if (this.wallT > 0.1 && want > HORSE.walk && !m.vault) {
+      if (this.veerT < -1.5) this.veer = this.roomier(asked);
+      else if (this.veerT > 0) this.veer = this.veer === 1 ? -1 : 1; // (that way was shut)
+      this.veerT = 0.7;
+      this.wallT = 0;
+      this.stride.reset();
+    }
+    if (turned) {
+      // she turns her head and then the rest of her along it: the reins still say where she wants to go
+      const to = wrap(m.heading - this.yaw);
+      this.yaw = wrap(this.yaw + clamp(to, -dt * 5, dt * 5));
+      this.yawRate *= Math.exp(-dt * 10);
     }
     const was = this.grounded;
-    this.grounded = this.ctrl.computedGrounded() && this.vy <= 0.5;
+    this.grounded = m.grounded && this.vy <= 0.5;
+    // (falling and not getting any lower: hung on a bank or a corner. She stands on it, and so can turn off it)
+    this.hungT = !this.grounded && this.vy < -1 && m.y > _d.y * 0.2 ? this.hungT + dt : 0;
+    if (this.hungT > 0.08) {
+      this.grounded = true;
+      this.vy = -2;
+      this.fall = 0;
+      this.lean = 0.3;
+    }
     this.pos.x += m.x;
     this.pos.y += m.y;
     this.pos.z += m.z;
@@ -893,7 +1031,7 @@ export class Horse implements System {
     this.moved = dt > 0 ? Math.hypot(m.x, m.z) * inv : 0;
     // ran into something
     const along = (m.x * fx + m.z * fz) * inv;
-    if (dt > 0 && this.grounded && was && this.speed > 3 && !rounding && along < this.speed * 0.45) this.bump(Math.max(0, along), ridden);
+    if (dt > 0 && this.grounded && was && this.speed > 3 && this.wallT > 0.12 && along < this.speed * 0.45) this.bump(Math.max(0, along, this.speed - 40 * dt), ridden);
     // falls and landings
     if (!this.grounded) this.fall = Math.max(this.fall, -this.vy);
     else if (!was) {
@@ -904,36 +1042,154 @@ export class Horse implements System {
     this.pose(dt, rise);
   }
 
-  private roundSide: -1 | 0 | 1 = 0;
-  private roundAt = -1;
-
-  /** Which way round what stopped her (travelling along unit (dx, dz)), or 0 for a wall. */
-  private wayRound(dx: number, dz: number): -1 | 0 | 1 {
-    const ph = this.g.physics;
-    const r = RADIUS * 0.9;
-    const room = (s: 1 | -1): SideRoom => {
-      _w.set(this.pos.x, this.pos.y + RADIUS + HALF + 0.05, this.pos.z);
-      _v.set(-dz * s, 0, dx * s);
-      // (the world only: the rider's boot-plate rides on her back)
-      const side = ph.sphereCast(_w, _v, r, ROUND.lateral, QUERY_WORLD_ONLY);
-      if (side < ROUND.sideNeed) return { side, ahead: 0 };
-      _w.addScaledVector(_v, ROUND.sideNeed);
-      _v.set(dx, 0, dz);
-      return { side, ahead: ph.sphereCast(_w, _v, r, ROUND.ahead, QUERY_WORLD_ONLY) };
+  /** The nearest heading to `asked` that keeps her off the rim (or out of the deep), or null: a point with no way on. */
+  private alongRim(asked: number, fresh: boolean): number | null {
+    if (this.rimT <= 0) this.rim = 0;
+    if (fresh) this.rimT = 0.5;
+    const safe = (yaw: number): boolean => {
+      const x = Math.sin(yaw);
+      const z = Math.cos(yaw);
+      for (const d of RIM_LOOK) {
+        const gy = this.probe(this.pos.x + x * d, this.pos.z + z * d, d);
+        if (gy > this.pos.y + d * 1.05 + 0.6) return false;
+        if (refusesDrop(this.pos.y, gy)) return false;
+        // (along water with a margin)
+        if (waterDepth(gy, RIVER_Y, this.coveredHere) > HORSE.deep * 0.5) return false;
+      }
+      return true;
     };
-    const t = this.g.time;
-    const s = pickRound(room(1), room(-1), t - this.roundAt < 0.5 ? this.roundSide : 0);
-    if (s !== 0) {
-      this.roundSide = s;
-      this.roundAt = t;
+    // up to her chest already: out by the way that shoals soonest, of those the one nearest where she was asked
+    // (going along a steep bank she is drawn down it, so along is not enough)
+    if (this.depth > HORSE.deep * 0.7) {
+      this.rimT = 1;
+      let best = Infinity;
+      let to: number | null = null;
+      for (let a = 0; a < 360; a += 20) {
+        const yaw = asked + a * DEG;
+        let w = 0;
+        for (const d of [1.4, 2.8]) {
+          const gy = this.probe(this.pos.x + Math.sin(yaw) * d, this.pos.z + Math.cos(yaw) * d, d);
+          w += refusesDrop(this.pos.y, gy) || gy > this.pos.y + d * 1.05 + 0.6 ? 9 : waterDepth(gy, RIVER_Y, false);
+        }
+        const c = w - 0.25 * Math.cos(a * DEG);
+        if (c < best) {
+          best = c;
+          to = w < 9 ? yaw : null;
+        }
+      }
+      return to;
     }
-    return s;
+    // (as long as the way asked is over the edge she keeps along it, and does not try it again and again)
+    if (!safe(asked)) this.rimT = 0.5;
+    let found: number | null = null;
+    for (let a = 0; a <= 180 && found === null; a += 15) {
+      for (const s of this.rim === 0 ? [1, -1] : [this.rim, -this.rim]) {
+        // (having taken a side she keeps to it, unless the other is far nearer)
+        const at = s === this.rim || this.rim === 0 ? a : a - 100;
+        if (at < 0) continue;
+        if (!safe(asked + s * at * DEG)) continue;
+        if (at > 0) this.rim = s as -1 | 1;
+        // (a hand further round than the first that will do)
+        found = asked + s * (at > 0 ? at + 8 : 0) * DEG;
+        break;
+      }
+    }
+    return found;
+  }
+
+  /** Which side of `yaw` has more room: +1 toward +yaw, or -1. */
+  private roomier(yaw: number): -1 | 1 {
+    const ph = this.g.physics;
+    const room = (s: number): number => {
+      _v.set(this.pos.x, this.pos.y + CENTER + 0.1, this.pos.z);
+      _w.set(Math.sin(yaw + s * 75 * DEG), 0, Math.cos(yaw + s * 75 * DEG));
+      return ph.sphereCast(_v, _w, RADIUS * 0.8, 5, QUERY_WORLD_ONLY);
+    };
+    return room(1) >= room(-1) ? 1 : -1;
+  }
+
+  /** Something low coming up at a trot or better: she takes off for it before she is on it. */
+  private feel(dt: number): void {
+    this.feelT -= dt;
+    if (this.feelT > 0) return;
+    this.feelT = 0.05;
+    const ph = this.g.physics;
+    const fx = Math.sin(this.yaw);
+    const fz = Math.cos(this.yaw);
+    const far = RADIUS + 0.35 + this.speed * 0.22;
+    // (both shoulders must meet it, about as far off: a post or a barrel she goes round)
+    let near = Infinity;
+    let last = 0;
+    _w.set(fx, 0, fz);
+    for (const s of [-0.42, 0.42]) {
+      // (a fence is rails and air: felt for at three heights)
+      let met = Infinity;
+      for (const y of [0.6, 0.8, 1]) {
+        _v.set(this.pos.x + fz * s, this.pos.y + y, this.pos.z - fx * s);
+        const h = ph.raycast(_v, _w, far, QUERY_WORLD_ONLY);
+        if (h) met = Math.min(met, h.dist);
+      }
+      if (met === Infinity) return;
+      near = Math.min(near, met);
+      last = Math.max(last, met);
+    }
+    if (last - near > 0.8) return;
+    const run = near - RADIUS - 0.1;
+    if (run < 0.25) return;
+    _at.set(this.pos.x + fx * run, this.pos.y, this.pos.z + fz * run);
+    const gy = ph.groundY(_at.x, this.pos.y + 1, _at.z, 2.2);
+    if (!(gy > -Infinity) || Math.abs(gy - this.pos.y) > 0.5) return;
+    _at.y = gy + 0.02;
+    const v = this.stride.over(_at, fx, fz);
+    if (v) this.goOver(v, run);
+  }
+
+  /** Over it: `run` metres of ground first when she saw it coming, else straight up off her hocks. */
+  private goOver(v: VaultPath, run: number): void {
+    const far = Math.hypot(v.x1 - v.x0, v.z1 - v.z0);
+    const all = far + run;
+    const path: Leap = { x0: this.pos.x, y0: this.pos.y, z0: this.pos.z, x1: v.x1, y1: v.y1, z1: v.z1, top: v.top, on: (run + v.on * far) / all, off: (run + v.off * far) / all };
+    const speed = Math.max(this.speed, HORSE.trot + 1);
+    const t = vaultTime(v.top - v.y0, 0);
+    this.leap = { path, h: run > 0 ? leapHeight(path) : 0, rise: run > 0 ? 0 : t.rise, all: run > 0 ? all / speed : t.rise + Math.max(0.16, far / speed), t: 0, speed: Math.max(this.speed, HORSE.trot) };
+    this.sinceGround = 1;
+    this.skidding = false;
+    for (let i = 2; i < 4; i++) this.hoof(i, 1, 0.9);
+    this.g.vfx.dust(this.hoofAt(2, _v), 0.8);
+  }
+
+  private leapStep(dt: number, ridden: boolean): void {
+    const l = this.leap!;
+    const p = l.path;
+    l.t += dt;
+    const u = l.rise > 0 ? vaultX(l.t, l.rise, l.all, p.on) : Math.min(1, l.t / l.all);
+    const y = this.pos.y;
+    this.pos.x = p.x0 + (p.x1 - p.x0) * u;
+    this.pos.z = p.z0 + (p.z1 - p.z0) * u;
+    this.pos.y = u >= 1 ? p.y1 : l.rise > 0 ? vaultY(l.t, l.rise, l.all, p.y0, p.y1, p.top, p.on, p.off) : leapY(p, l.h, u);
+    this.yaw = wrap(this.yaw + clamp(wrap(Math.atan2(p.x1 - p.x0, p.z1 - p.z0) - this.yaw), -dt * 6, dt * 6));
+    this.yawRate *= Math.exp(-dt * 8);
+    this.vy = dt > 0 ? (this.pos.y - y) / dt : 0;
+    this.speed = l.speed;
+    this.moved = l.speed;
+    this.grounded = u >= 1;
+    if (u >= 1) {
+      this.leap = null;
+      this.vel.set(Math.sin(this.yaw) * l.speed, 0, Math.cos(this.yaw) * l.speed);
+      this.land(4, ridden);
+      this.vy = -2;
+    }
+    this.syncBody();
+    this.pose(dt, 0);
   }
 
   /** Ground height ahead, probing from high enough to see over a climbable rise. */
   private probe(x: number, z: number, dist: number): number {
     const top = this.pos.y + 2 + dist * 1.1;
-    return this.g.physics.groundY(x, top, z, top - this.pos.y + HORSE.cliff + 1.5);
+    const gy = this.g.physics.groundY(x, top, z, top - this.pos.y + HORSE.cliff + 1.5);
+    // (none found, from inside rock that stands higher than the look began: a wall, not a drop. She refused cliffs that were not there)
+    if (gy === -Infinity && !this.coveredHere && this.g.terrain.heightAt(x, z) > top - 0.05) return Infinity;
+    return gy;
   }
 
   private jump(): void {
@@ -1061,11 +1317,11 @@ export class Horse implements System {
     audio.play('hoof', { pos: this.hoofAt(i, _w), vol, pitch: pitch * (0.96 + Math.random() * 0.08) });
   }
 
+  /** Under hoof `i` as she has it now. */
   private hoofAt(i: number, out: THREE.Vector3): THREE.Vector3 {
-    const [lx, lz] = HOOVES[i]!;
-    const c = Math.cos(this.yaw);
-    const s = Math.sin(this.yaw);
-    return out.set(this.pos.x + lx * c + lz * s, this.pos.y + 0.05, this.pos.z - lx * s + lz * c);
+    this.body.hoof(i, out);
+    out.y = this.pos.y + 0.05;
+    return out;
   }
 
   /** Mountable now? `reach` also checks the drifter is within arm's length (the prompt has its own radius). */
