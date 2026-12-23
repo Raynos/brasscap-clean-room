@@ -61,6 +61,7 @@ import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, read
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
 import { Wardrobe } from './wardrobe';
+import { bringGangs, rankFoes } from '../chars/folk/foe';
 import { bringLeaders } from '../chars/folk/leaders';
 import { drifterOf, type Drifter } from '../story/drifters';
 import { Story } from '../story/story';
@@ -238,7 +239,7 @@ export class Game {
     });
     load.done('terrain');
     // (the gangs' new bodies come while the town is built; until they are in, the old ones stand in)
-    if (!q.has('oldbody')) void import('../chars/folk/foe').then((m) => m.bringGangs());
+    if (!q.has('oldbody')) bringGangs();
     bringLeaders(g.gfx);
     performance.mark('boot:terrain');
     g.gfx.scene.add(g.terrain.group);
@@ -575,6 +576,7 @@ export class Game {
     requestAnimationFrame(this.frame);
     const t0 = performance.now();
     const dt = this.advance(now);
+    rankFoes(this.mobs.list, this.gfx.camera, this.realDt);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;

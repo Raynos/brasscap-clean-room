@@ -121,6 +121,7 @@ export class HumanBody implements Body {
     if (this.weapon) {
       this.human.sockets.handR.add(this.weapon.mesh);
       this.anim.weapon = this.weapon;
+      (this.human as Partial<Foe>).carries?.(this.weapon);
       this.anim.carry = CARRY[def.weapon!] ?? 'none';
     }
     this.height = 1.78 * this.root.scale.y;
