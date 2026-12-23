@@ -2,6 +2,7 @@
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
 import type { FallGround } from './fallGround';
+import { RollHat } from './rollHat';
 import { FlyingHat } from './flyingHat';
 import { protect, fold, type Impact } from './impact';
 import { disposeTree, retire } from '../render/dispose';
@@ -708,6 +709,8 @@ export class HumanAnim {
   gang?: GangPose;
   readonly loading = new Loading();
   shelter?: StreetAlarm;
+  private rolls = 0;
+  private rollHat?: RollHat;
   private pat?: Pet;
   private petHeld = false;
   pet(dog: Dog) {
@@ -970,6 +973,8 @@ export class HumanAnim {
   play(name: string, opts: { impact?: Impact; folded?: boolean; speed?: number; fadeIn?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
+    if (name === 'roll' && ++this.rolls % 3 === 0 && !this.rollHat && RollHat.fits(this.human)) this.rollHat = new RollHat();
+    if (ACTING_CLIPS[name] || name.startsWith('death_')) this.rollHat = undefined;
     if (this.acting && (opts.exclusive !== false || ACTING_CLIPS[name])) this.stop(this.acting.name);
     if (ACTING_CLIPS[name]) {
       this.acting = new Acting(name, this.human, this);
@@ -1018,6 +1023,7 @@ export class HumanAnim {
   }
 
   stopAll(): void {
+    this.rollHat = undefined;
     this.acting?.end();
     this.acting = null;
     for (const p of this.playing) p.done = true;
@@ -1187,7 +1193,7 @@ export class HumanAnim {
     rot[B.head * 3 + 2] = (.06 * character + .073 * wsS) * idle;
     // Check the glove, let a thumb rest at the belt, shade the eyes.
     // The look precedes the hand. A held prop, dialogue or aim owns that arm.
-    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work && !this.speech) {
+    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work && !this.speech && !this.rollHat) {
       const beat = restTime % 16;
       const check = hold(beat, .98, 3.5);
       const belt = hold(beat, 4.6, 9.4);
@@ -1521,6 +1527,11 @@ export class HumanAnim {
       if (!this.speech.advance(this.human, dt, free, !!this.holdL, !!this.holdR)) this.speech = null;
     }
 
+    if (this.rollHat) {
+      const calm = this.grounded && this.speed<.3 && !this.seated && !this.aim && !this.loading.weight &&
+        !this.holdL && !this.weapon?.twoHanded && !this.isPlaying() && !this.pat && !this.acting;
+      if (!this.rollHat.pose(this.human,dt,calm)) this.rollHat = undefined;
+    }
     this.shelter?.pose(this.human,this.seed,!this.work,!!sitting);
     if (this.pat) {
       const down = this.pat.pose(this.human,dt, !this.grounded || this.speed>.35 || !!this.seated ||
@@ -1693,6 +1704,7 @@ export class HumanAnim {
     if (this.holdR) holdPoint(this.human, 'R', this.holdR);
     this.after?.(dt);
     this.pat?.hand(this.human);
+    this.rollHat?.dress(this.human);
     this.flyingHat?.update(this.human,dt);
   }
 
