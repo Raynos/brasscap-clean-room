@@ -117,6 +117,7 @@ export class Player {
     this.human = body ?? buildHumanoid(look, 1);
     this.anim = new HumanAnim(this.human);
     this.anim.seed = 0;
+    if (body) this.anim.loose = 1;
     castsDynamic(this.human.root);
     scene.add(this.human.root);
   }

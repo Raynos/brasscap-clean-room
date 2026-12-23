@@ -116,14 +116,14 @@ def coat(t, colour, level=0):
             v = j / k
             y0 = 1.03
             o = opening(np.array(y0 - .66 * v))[0 if s > 0 else 1]
-            slit = .02 + .16 * step(.32, 1., v)  # the tails part behind
+            slit = -.05 + .21 * step(.40, 1., v)  # one over the other across the seat; the vent opens below it
             turn = o + (np.pi - slit - o) * np.linspace(0, 1, n + 1)
             back = (turn - o) / (np.pi - slit - o)
             # two points to each side: a long one at the back, a shorter one at the front edge
             low = .315 + .135 * np.abs(back - np.where(back < .5, .10, .84)) / .45
             yy = y0 + (low - y0) * v
             flute = (np.sin(turn * 7 + s) * .55 + np.sin(turn * 12.5 + 2 + v * 1.5) * .45) * .020 * v ** .8
-            r = drum.rad(s * turn, np.maximum(yy, .985)) + .003 + .115 * v ** .85 * (.55 + .6 * back) + flute
+            r = drum.rad(s * turn, np.maximum(yy, .985)) + .003 + .004 * (s > 0) + .115 * v ** .85 * (.55 + .6 * back) + flute + (.075 if s > 0 else .02) * v ** 2 * back ** 2
             rows.append(drum.c + np.stack([np.sin(s * turn) * r, yy, np.cos(turn) * r], 1))
             edge = 1 - .22 * (np.minimum(back, 1 - back) < .02) - .15 * (v > .97)
             shade.append((1 + 9 * flute) * edge * (1 - .35 * step(.72, 1, v + .10 * np.sin(turn * 9))) * (.72 if j == 0 else 1))
@@ -266,15 +266,17 @@ def satchel(t, over, colour, brass, level=0):
     at = globe.at((u * np.cos(t0) + w * np.sin(t0))[None], .014)[0]
     out.append(buckle(at, at - globe.c, .058, .062, .0042, brass, t, W=bone((CHEST, 1))))
     # the bag: a soft box, a flap over the front of it
-    c = np.array([.178, .905, .108])
-    o = np.array([.62, 0, .78])
-    side = np.array([.78, 0, -.62])
-    size = np.array([.088, .098, .036])
+    a0 = 1.95
+    o = np.array([np.sin(a0), 0, np.cos(a0)])
+    side = np.array([np.cos(a0), 0, -np.sin(a0)])
+    size = np.array([.104, .092, .044])
+    hip = over.P[(over.P[:, 1] > .93) & (over.P[:, 1] < 1.06) & (np.abs(over.P[:, 0]) < .30)]
+    c = o * (np.percentile(hip @ o, 98) + .034 + size[2]) + [0, .905, 0]
 
     def box(u_, v):
         a, b = u_ * 2 * np.pi, (v - .5) * np.pi
         e = lambda x, k: np.sign(x) * abs(x) ** k
-        x, y, z = e(np.cos(b), .35) * e(np.cos(a), .35), e(np.sin(b), .35), e(np.cos(b), .35) * e(np.sin(a), .35)
+        x, y, z = e(np.cos(b), .22) * e(np.cos(a), .22), e(np.sin(b), .22), e(np.cos(b), .22) * e(np.sin(a), .22)
         return c + side * x * size[0] * (1 + .06 * -y) + np.array([0, 1, 0]) * y * size[1] + o * z * size[2] * (1.1 - .25 * y)
     W = bone((HIPS, 1))
     P, T, N, U = grid((20, 14, 8)[level], (12, 8, 4)[level], box)
@@ -294,6 +296,8 @@ def satchel(t, over, colour, brass, level=0):
         shade.append(np.where(np.abs(np.linspace(1, -1, m + 1)) > .93, .7, 1.05) * (.7 if v > .97 else 1))
     q = sheet(rows, colour * 1.1, 'leather', .48, t, both=True, shade=np.concatenate(shade), W=W)
     f = np.cross(q.P[q.T[:, 1]] - q.P[q.T[:, 0]], q.P[q.T[:, 2]] - q.P[q.T[:, 0]])
+    if (f * (q.P[q.T].mean(1) - c)).sum() < 0:
+        q.T, q.N = q.T[:, ::-1].copy(), -q.N
     out.append(q)
     front = c + o * size[2] * 1.45
     if level < 2:
@@ -305,16 +309,16 @@ def satchel(t, over, colour, brass, level=0):
 
 
 def braid(over, colours, level=0):
-    """three strands from the nape forward over her left shoulder, bound in red. Returns hair (metres, for the hair's own mesh) and the binding"""
-    P = np.array([[.012, 1.640, -.088], [.050, 1.600, -.082], [.086, 1.600, -.066], [.122, 1.606, -.018], [.134, 1.578, .040], [.122, 1.500, .092], [.112, 1.440, .110], [.106, 1.370, .120], [.102, 1.290, .124]])
+    """three strands from the nape forward down the back over the yoke, bound in red. Returns hair (metres, for the hair's own mesh) and the binding"""
+    P = np.array([[.000, 1.665, -.098], [.003, 1.632, -.116], [.008, 1.602, -.134], [.013, 1.560, -.150], [.016, 1.500, -.150], [.012, 1.430, -.150], [.004, 1.350, -.150], [-.002, 1.270, -.150], [.002, 1.200, -.150]])
     from hair import curve
     n = (60, 26, 12)[level]
     L = curve(P, n)
     drum = over.ease(5)
     a = np.arctan2(L[:, 0] - drum.c[0], L[:, 2] - drum.c[2])
     r = np.hypot(L[:, 0] - drum.c[0], L[:, 2] - drum.c[2])
-    need = drum.rad(a, L[:, 1]) + .024
-    k = step(1.545, 1.49, L[:, 1])  # lower down it lies on the coat
+    need = drum.rad(a, np.minimum(L[:, 1], 1.555)) + .020
+    k = step(1.60, 1.55, L[:, 1])  # lower down it lies on the coat
     r2 = np.maximum(r, r * (1 - k) + np.maximum(need, .06) * k)
     L = drum.c + np.stack([np.sin(a) * r2, L[:, 1], np.cos(a) * r2], 1)
     t = np.gradient(L, axis=0)
@@ -324,12 +328,12 @@ def braid(over, colours, level=0):
     o /= np.linalg.norm(o, axis=1, keepdims=True)
     s = np.cross(o, t)
     v = np.linspace(0, 1, n)
-    big = np.interp(v, [0, .15, .8, 1], [.75, 1., .82, .62])
+    big = np.interp(v, [0, .15, .8, 1], [.80, 1., .84, .58])
     out = []
     for j in range(3):
         th = v * 2 * np.pi * 5.2 + j * 2 * np.pi / 3
-        line = L + s * (.0165 * big * np.sin(th))[:, None] + o * (.0085 * big * np.sin(2 * th))[:, None]
-        p, T, N, U = tube(line, np.stack([.0145 * big, .0115 * big], 1), 7 if level < 2 else 4, up=(0, 0, 1), cap=False)
+        line = L + s * (.0205 * big * np.sin(th))[:, None] + o * (.0105 * big * np.sin(2 * th))[:, None]
+        p, T, N, U = tube(line, np.stack([.0185 * big, .0145 * big], 1), 7 if level < 2 else 4, up=(0, 0, 1), cap=False)
         m = len(p) // n
         out.append(Piece(p, T, N, np.stack([U[:, 0] * 2 % 1, U[:, 1] * 6], 1), lock=np.tile([8 / 255, .3 + .2 * j, 1, .03], (len(p), 1)), along=np.repeat(np.gradient(line, axis=0) * 100, m, 0)))
     end, down = L[-1], t[-1]
