@@ -7,7 +7,7 @@ import { MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { SHINGLE, TIN_ROOF, baulk, quad, roofPlane, slab } from '../props/joinery';
-import { WOOD, lanternBody } from '../props/town';
+import { WOOD, lanternBody, wallLamp } from '../props/town';
 import { CASING, DOOR, GLASS_DIM, GLASS_LIT, STEP, cornice, doorHole, doorIn, drift, eave, falseBack, holeOf, patch, plinth, raking, wall as boardUp, windowIn, type Hole, type WindowSpec } from './facade';
 import { boardwalk, porch as raisePorch, settle, type Cover, type Finish, type PorchMade } from './porch';
 
@@ -286,7 +286,8 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         made = raisePorch(b, { w, deck, fl, head, kind, post: s.porchCol === undefined ? trim : aged(s.porchCol, 0.1), finish: fin, cover, roof: cover === 'shingle' ? roofCol : undefined, seed: s.seed ?? 1 });
         settle(b, -w / 2, w / 2, fl + 0.4, fl + head, kind === 'balcony' ? 0.03 : 0.035 + 0.05 * pr.next(), (pr.next() - 0.5) * 0.012);
         m.merge(b);
-        lantern(d, m, (rng.chance(0.5) ? -1 : 1) * (doorHalf + 0.5), made.hookY - 0.35, made.beamZ - 0.32, lit > 0);
+        const by = rng.chance(0.5) ? -1 : 1;
+        if (!lit || !wallLamp(d, m, by * (doorHalf + 0.12), fl + 2.15, 0.05)) lantern(d, m, by * (doorHalf + 0.5), made.hookY - 0.35, made.beamZ - 0.32, lit > 0);
       }
 
       // ---- sign
