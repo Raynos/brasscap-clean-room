@@ -1718,7 +1718,7 @@ function buildWidowsBend(d: Dresser, keep: KeepOut[]): void {
   // the still against the west wall, and the corn for it
   d.place(256.6, 262.6, 0.8, (m) => still(d, m));
   d.solid(256.6, 262.6, 0.8, 16.8, 0.6, 0.6, 0.2, 1.4, 0.6, 0.7);
-  plunder(d, 270.6, 262.0, -0.6, 7);
+  plunder(d, 269.76, 261.01, -0.85, 7);
   d.place(258.2, 281.8, 1.4, (m) => gunRack(m));
   d.solid(258.2, 281.8, 1.4, 16.8, 0, 0.7, 0, 1.0, 0.7, 0.25);
   // their horses' rail and water on the open river side
