@@ -13,11 +13,11 @@ it('puts all ten jobs on named rounds', () => {
   expect(JOBS.filter(job => !jobs.has(job))).toEqual([]);
 });
 
-it('leaves furniture at the stop until the round changes', () => {
+it('leaves the mare at the stop until the round changes', () => {
   const h = buildHumanoid(lookFor('townsman_b'), 17);
   const a = new HumanAnim(h);
   h.root.position.set(23, 4, 16);
-  a.setJob('wipe', true);
+  a.setJob('horse', true);
   const counter = a['work']!.station;
   a.setJob(null);
   h.root.position.x += 6;
@@ -26,6 +26,38 @@ it('leaves furniture at the stop until the round changes', () => {
   expect(counter.getWorldPosition(new Vector3()).toArray()).toEqual([23, 4, 16]);
   a.clearJobs();
   expect(counter.parent).toBeNull();
+});
+
+for (const [job, surfaceHeight, face] of [
+  ['wipe', 1.09, 0], ['smoke', 1.035, -.035], ['saw', .92, -.058],
+  ['hammer', .92, -.073], ['cards', .768, -.003], ['pump', 1.21, 0],
+] as const) it(job + ' meets a real height with no furniture attached', () => {
+  const h = buildHumanoid(lookFor('townsman_b'), 17);
+  const a = new HumanAnim(h);
+  const position = {x:34,y:12,z:-6};
+  let miss = 0;
+  for (const scale of [.94, 1.08]) {
+    h.root.scale.setScalar(scale);
+    a.workAt({ job, position, facing: 1.7, surfaceHeight, clearance: .61 });
+    const work = a['work']!;
+    expect(work.station.children).toHaveLength(0);
+    expect(h.root.position.toArray()).toEqual([34,12,-6]);
+    expect(h.root.rotation.y).toBe(1.7);
+    let closest = Infinity;
+    for (let i=0; i<125; i++) {
+      a.update(1/60);
+      const point = job === 'smoke' ? h.sockets.handL.getWorldPosition(new Vector3()) :
+        work.tool.localToWorld(new Vector3(0,0,job === 'hammer' ? .22 : 0));
+      closest = Math.min(closest, Math.abs(point.y + face*scale - position.y - surfaceHeight));
+      for (const side of ['L','R'] as const) {
+        const actual = h.sockets[side==='L'?'handL':'handR'].getWorldPosition(new Vector3());
+        miss = Math.max(miss, h.root.worldToLocal(actual).distanceTo(side==='L'?work.left:work.right));
+      }
+    }
+    expect(closest).toBeLessThan(.002);
+  }
+  if (process.env.MOTION) console.log(job, {miss});
+  expect(miss).toBeLessThan(.02);
 });
 
 it('carries the load between stops without letting go', () => {

@@ -1,0 +1,58 @@
+// The title: one answer, no save lost to a stray tap, and nothing heavy behind it.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { DRIFTERS } from '../story/drifters';
+import { TitleLogic, WHO } from './title-logic';
+
+describe('the title', () => {
+  it('continues only a save there is, and only once', () => {
+    expect(new TitleLogic(false).carryOn()).toBeNull();
+    const t = new TitleLogic(true);
+    expect(t.carryOn()).toEqual({ what: 'continue' });
+    expect(t.carryOn()).toBeNull();
+    t.fresh();
+    expect(t.page).toBe('gone');
+  });
+
+  it('goes straight to the drifters with nothing to lose, and asks twice with a save', () => {
+    const none = new TitleLogic(false);
+    none.fresh();
+    expect(none.page).toBe('who');
+    const t = new TitleLogic(true);
+    t.fresh();
+    expect([t.page, t.armed]).toEqual(['title', true]);
+    t.fresh();
+    expect(t.page).toBe('who');
+  });
+
+  it('takes one drifter, and only from the choice', () => {
+    const t = new TitleLogic(false);
+    expect(t.pick(1)).toBeNull();
+    t.fresh();
+    expect(t.pick(3)).toBeNull();
+    expect(t.pick(1)).toEqual({ what: 'new', drifter: 1 });
+    expect(t.pick(2)).toBeNull();
+  });
+
+  it('comes back from the choice with the save still safe behind two presses', () => {
+    const t = new TitleLogic(true);
+    t.fresh();
+    t.fresh();
+    t.back();
+    expect([t.page, t.armed]).toEqual(['title', false]);
+    t.fresh();
+    expect(t.page).toBe('title');
+  });
+
+  it('says the same of the three as the story does', () => {
+    expect(WHO).toEqual(DRIFTERS.map(({ id, name, sub }) => ({ id, name, sub })));
+  });
+
+  it('imports nothing but its own folder', () => {
+    for (const f of ['title.ts', 'title-logic.ts']) {
+      const src = readFileSync(new URL(f, import.meta.url), 'utf8');
+      const from = [...src.matchAll(/(?:from|import)\s*\(?\s*'([^']+)'/g)].map((m) => m[1]!);
+      expect(from.filter((p) => !/^\.\/title/.test(p)), f).toEqual([]);
+    }
+  });
+});

@@ -5,6 +5,21 @@ import { solveLimb } from './rig';
 import { Steed, STEEDS } from './steed';
 import { workTools, type Job } from './workTools';
 
+/** A named mark in the room or on the street. Position is the worker's
+ * floor point, facing is yaw in radians. Both distances are in metres. */
+export interface WorkSpot {
+  job: Job;
+  position: { x: number; y: number; z: number };
+  facing: number;
+  surfaceHeight: number; // above the floor
+  clearance: number; // free radius around the mark
+}
+
+const surfaces: Partial<Record<Job,number>> = {
+  wipe: 1.02, smoke: 1.07, hammer: 1.038, saw: 1.02, pump: 1.235, cards: .98,
+};
+export function needsSurface(job: Job): boolean { return job in surfaces; }
+
 const occupations: Record<string, Job> = {
   'keeping an eye on the street': 'smoke', 'pinning up a notice': 'paper',
   'at his bench': 'hammer', 'drawing water at the well': 'pump',
@@ -28,8 +43,22 @@ const wrist = new Vector3(), offset = new Vector3();
 const q = new Quaternion(), rootQ = new Quaternion(), angles = new Euler();
 const smooth = (x: number) => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
 
+// The mare faces across the worker. Skin each contact point in the same
+// two bone frames as her barrel, then map it back to the worker's axes.
+const ribs = new Vector3(), loin = new Vector3();
+function onFlank(horse: Steed, grip: Vector3, bristles: number) {
+  const { bones, rest, index } = horse.rig;
+  const body = index.body, chest = index.chest;
+  const x = horse.root.position.z - grip.z - bristles;
+  const w = smooth((grip.x + .2) / .62);
+  loin.set(x, grip.y, grip.x).sub(rest[body]);
+  ribs.copy(loin).sub(rest[chest]).applyMatrix4(bones[chest].matrix);
+  loin.lerp(ribs, w).applyMatrix4(bones[body].matrix);
+  grip.set(loin.z, loin.y, horse.root.position.z - loin.x - bristles);
+}
+
 /** A tool drives both hands, never the reverse. Grip points are in body space.
- * Furniture shares the planted mark, unaffected by the sway of the hips. */
+ * Only the mare needs her own transform when the worker walks away. */
 export class TownWork {
   readonly group = new Group();
   readonly station = new Group();
@@ -44,12 +73,12 @@ export class TownWork {
   private yaw = 0;
   private roll = 0;
   constructor(readonly job: Job, private h: Humanoid) {
-    const [base, tool, extra] = workTools(job);
+    const [tool, extra] = workTools(job);
     this.tool = tool;
     this.extra = extra;
     this.group.name = 'work-' + job;
     this.group.add(tool, extra);
-    if ('isMesh' in base) this.station.add(base);
+
     if (job === 'horse') {
       const horse = this.horse = new Steed(STEEDS.horse_wild, 18);
       horse.root.position.set(0,0,.8125);
@@ -70,6 +99,11 @@ export class TownWork {
     this.station.matrixWorldAutoUpdate = false;
   }
 
+  spot: WorkSpot | null = null;
+  get dealing() {
+    return this.job === 'cards' && this.spot && this.spot.surfaceHeight < .88;
+  }
+
   // Once at the end of the body layers, before planting the legs.
   pose(dt: number, moving: number) {
     const { job, left, right, tool, extra } = this;
@@ -88,7 +122,7 @@ export class TownWork {
       case 'sweep': {
         const x = .32 * wave;
         tool.position.set(x,0,.745 - .07 * beat);
-        extra.position.set(.24 * wave,0,tool.position.z + .042);
+
         // The upper grip leads. The broom pivots about its straw foot.
         tool.rotation.z = x * .62;
         right.set(0,1.021,-.278).applyQuaternion(tool.quaternion).add(tool.position);
@@ -120,8 +154,7 @@ export class TownWork {
         right.set(-.32,1.108,.355);
         tool.position.copy(right);
         tool.rotation.set(-.27 * (1-draw),-.32,0);
-        extra.position.set(-.03,1.62 + .26 * u,.405 + .132 * u);
-        extra.visible = u>.46 && u<.85;
+
         bend = .231; shift = .074; twist = -.055; gaze = .036 - .144 * draw;
         this.pitch = -1.16 - 1.16 * draw;
         break;
@@ -156,7 +189,7 @@ export class TownWork {
         left.set(.109,0,-.39).applyQuaternion(tool.quaternion).add(tool.position);
         right.set(-.109,0,-.39).applyQuaternion(tool.quaternion).add(tool.position);
         bend = .312-.213*beat; lower = .015-.01*beat; gaze = .19;
-        extra.visible = wave<0;
+
         break;
       case 'cards': {
         const deal = smooth(u/.52) * (1-smooth((u-.61)/.39));
@@ -177,15 +210,37 @@ export class TownWork {
         // A hand-keyed stroke down the flank. The near wall of the barrel
         // is 31 cm out at the ribs, tapering to 28.5 by the withers.
         const stroke = smooth(u/.65) * (1-smooth((u-.65)/.35));
-        this.horse!.update(dt);
+        const horse = this.horse!;
+        horse.update(dt);
+        horse.rig.root.updateMatrix();
+        horse.rig.bones[horse.rig.index.chest].updateMatrix();
         // Round the upper facet before drawing straight down the broad ribs.
         const reach = .457 - .024 * stroke + .027 * (1 - smooth(stroke / .21));
         right.set(-.168+.182*stroke,1.333-.232*stroke,reach);
         left.set(.238,1.259,.516);
+        onFlank(horse, right, .078);
+        onFlank(horse, left, 0);
         tool.position.copy(right);
         tool.rotation.z = -.31+.22*stroke;
         bend = .219+.081*stroke; twist = .115; gaze = .09+.157*stroke;
         break;
+      }
+    }
+    const reference = surfaces[job];
+    if (reference && this.spot) {
+      // Shift the tool and both grip targets together. Convert the fixed
+      // furniture height once to actor space, including a scaled worker.
+      const dy = this.spot.surfaceHeight / this.h.root.scale.y - reference;
+      left.y += dy;
+      right.y += dy;
+      tool.position.y += dy;
+      if (job === 'cards') extra.position.y += dy;
+      if (!this.dealing) bend -= dy * .94;
+      // Hold the board through the upswing at a low bench.
+      if (job === 'hammer' || job === 'saw') {
+        bend = Math.max(bend, .23 - 2.45 * dy);
+        if (job === 'hammer') lower += .31 * Math.max(0, -.09 - dy);
+        left.z += .46 * Math.min(dy, 0);
       }
     }
     const carry = job === 'crate' ? moving : 0;
@@ -195,7 +250,10 @@ export class TownWork {
     rot[B.hips*3] = bend*.32;
     rot[B.hips*3+1] = -.28*twist;
     rot[B.hips*3+2] = Math.sign(shift) * .102 * (1 - carry);
-    rot[B.spine*3] = bend*.45;
+    if (this.dealing) {
+      rot[B.hips*3] = rot[B.hips*3+1] = rot[B.hips*3+2] = 0;
+    }
+    rot[B.spine*3] = bend * (this.dealing ? .77 : .45);
     rot[B.spine*3+2] = -.92*shift;
     rot[B.chest*3] = bend*.23;
     rot[B.chest*3+1] = twist;
