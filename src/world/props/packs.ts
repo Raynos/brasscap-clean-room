@@ -2,7 +2,8 @@
 // size, its colliders, its lamps) is in the .json beside this and always known, so a test needs no
 // download to place one; its shape is in public/packs/<pack>.pack, fetched before the world is built.
 import * as THREE from 'three';
-import { detailRuns, later, splitPacks } from './ride-detail';
+import { packLength, unpack, type Run } from './pack-bytes';
+import { later, splitPacks } from './ride-detail';
 import graves from './packs/graves.json';
 import halt from './packs/halt.json';
 import lamps from './packs/lamps.json';
@@ -83,7 +84,19 @@ export function giveShapes(pack: string, raw: ArrayBuffer): void {
 async function fetchPack(url: string) {
   const r = await fetch(url);
   if (!r.ok || !r.body) throw new Error(`${r.status}`);
-  return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  return new Uint8Array(await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+}
+
+/** The levels in one of a pack's three files, in the order they are written there: all of them, the ride's, or the close ones that come after it. */
+export function runsOf(pack: string, part: 'all' | 'ride' | 'detail' = 'all'): Run[] {
+  return pieces(pack).flatMap(([name, def]) => def.levels.filter((_, l) => part === 'all' || (l === 0 && later(name, def)) === (part === 'detail')));
+}
+
+/** A pack's memory from one of its files, unzipped; what that file does not hold is left at nought. */
+export function readPack(pack: string, wire: Uint8Array, part: 'all' | 'ride' = 'all'): ArrayBuffer {
+  const raw = new Uint8Array(packLength(runsOf(pack)));
+  unpack(wire, runsOf(pack, part), raw);
+  return raw.buffer;
 }
 
 /** Fetch and unpack every pack. A pack that does not come leaves its places bare, and says so once. */
@@ -92,19 +105,14 @@ export async function loadPacks(base = `${import.meta.env.BASE_URL}packs/`, stag
   await Promise.all(PACK_NAMES.map(async pack => {
     if (stage && splitPacks.includes(pack)) {
       try {
-        const raw = await fetchPack(base + pack + '.ride.pack');
-        const defs = pieces(pack);
-        for (const [, def] of defs) for (const [v, n, i, k] of def.levels) {
-          if (v + n * 16 > raw.byteLength || i + k * 2 > raw.byteLength) throw new Error('Short pack');
-        }
-        giveShapes(pack, raw);
-        for (const [name, def] of defs) if (later(name, def)) missing.add(name);
+        giveShapes(pack, readPack(pack, await fetchPack(base + pack + '.ride.pack'), 'ride'));
+        for (const [name, def] of pieces(pack)) if (later(name, def)) missing.add(name);
         deferred.set(pack, base + pack + '.detail.pack');
         return;
       } catch { /* Old deployment or interrupted ride pack. Use the complete file. */ }
     }
     try {
-      giveShapes(pack, await fetchPack(base + pack + '.pack'));
+      giveShapes(pack, readPack(pack, await fetchPack(base + pack + '.pack')));
     } catch (e) {
       console.warn(`packs: ${pack} did not come (${e instanceof Error ? e.message : e})`);
     }
@@ -117,19 +125,11 @@ export async function finishPacks(): Promise<void> {
   await Promise.all([...deferred].map(async ([pack, url]) => {
     try {
       const raw = shapes.get(pack)!;
-      const data = new Uint8Array(await fetchPack(url));
-      const defs = pieces(pack);
-      const runs = detailRuns(defs);
-      if (runs.reduce((n, [, len]) => n + len, 0) !== data.length) throw new Error('Short detail pack');
+      const wire = await fetchPack(url);
       if (raw !== shapes.get(pack)) return;
-      const dst = new Uint8Array(raw);
-      let offset = 0;
-      for (const [at, len] of runs) {
-        dst.set(data.subarray(offset, offset + len), at);
-        offset += len;
-      }
+      unpack(wire, runsOf(pack, 'detail'), new Uint8Array(raw));
       deferred.delete(pack);
-      for (const [name] of defs) missing.delete(name);
+      for (const [name] of pieces(pack)) missing.delete(name);
       revision++;
     } catch (e) {
       console.warn('Keeping middle detail for ' + pack, e);
