@@ -310,7 +310,7 @@ export function pickInteractable(list: readonly Interactable[], px: number, py: 
   let facedS = Infinity;
   for (let i = 0; i < list.length; i++) {
     const it = list[i]!;
-    if (skipBoarding && it.kind === 'train') continue;
+    if (skipBoarding && (it.kind === 'train' || it.kind === 'activity' || it.kind === 'travel')) continue;
     const dx = it.pos.x - px;
     const dz = it.pos.z - pz;
     const d2 = dx * dx + dz * dz;
