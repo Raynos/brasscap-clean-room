@@ -9,3 +9,15 @@ export const LIFT = { side: 3.9, own: 7.8, top: 17.6, end: 21.8 } as const;
 
 /** 1. Thrown off the train: when each picture comes. */
 export const HAND = { you: 2.9, sam: 4.1, bess: 5.5, blow: 7.5, drop: 8.5, black: 10.5 } as const;
+
+/**
+ * Down the aisle of the coach, seen three times: nine on one chain (1), the benches empty and the cuffs open (8),
+ * full and nobody chained (13). One lens: high in the glass of the end door, and in until its frame has left the
+ * picture. Long enough to count to nine.
+ */
+export const COACH = {
+  laid: { in: 'coach', from: [0.08, 2.92, -5.95], look: [-0.03, 2.42, 0.6], to: [0.04, 2.92, -5.5], sway: 0.006 },
+  fov: 38,
+  tall: 72,
+  secs: 4.6,
+} as const;

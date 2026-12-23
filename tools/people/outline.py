@@ -82,6 +82,11 @@ def main(person, path):
         g = step(-62, -26, q[:, 2]) * step(-48, -66, q[:, 1]) * step(-125, -108, q[:, 1])
         q[:, 0] -= pull(q, ys, second, who['chin'], [3, 9, 24, 40, 46, 46, 30]) * g
         return q
+    if who.get('top'):  # a skull higher than was painted, under its hat
+        high = P[:, 1].max()
+        press = lambda y: np.where(y > 45, 45 + (y - 45) * (who['top'] - 45) / (high - 45), y)
+        whole_ = whole
+        whole = lambda q: whole_(q) * [1, 0, 1] + np.stack([0 * q[:, 1], press(q[:, 1]), 0 * q[:, 1]], 1)
     new = taper(whole(P))
     # the bend itself is evened out over the skin, so the jaw's edge stays one clean line
     T = d['T']

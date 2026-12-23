@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { bodyAlpha, eyeAlpha, segDist, segSegDist } from './camera-logic';
 import { foeAlpha } from './fightview-logic';
 import type { Game } from './game';
+import { thinLit } from '../render/lit';
 
 /** Someone who can stand in the way: the body's root, its own materials, its feet and its height. */
 interface Who {
@@ -33,7 +34,7 @@ interface Faded {
   others: THREE.Object3D[];
 }
 
-type Mat = THREE.Material & { uniforms?: { uOpacity?: { value: number; node?: unknown } }; opacityNode?: unknown };
+type Mat = THREE.Material & { uniforms?: { uOpacity?: { value: number } } };
 
 /** Seconds to fade out, and to come back. */
 const OUT_S = 0.14;
@@ -270,9 +271,7 @@ export class BodyLens {
       f.see = see;
       for (const m of f.who.mats as Mat[]) {
         if (!m.uniforms?.uOpacity) continue;
-        m.transparent = see;
-        m.opacityNode = see ? (m.uniforms.uOpacity.node ?? m.uniforms.uOpacity) : null;
-        m.needsUpdate = true;
+        thinLit(m, see);
       }
     }
     for (const m of f.who.mats as Mat[]) if (m.uniforms?.uOpacity) m.uniforms.uOpacity.value = see ? a : 1;

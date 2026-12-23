@@ -67,3 +67,13 @@
 #ui.landscape .pn .pn-dlg:not(.line) .dl-card { flex: 1; padding-right: 10px; }
 #ui.landscape .pn .pn-dlg:not(.line) .dl-acts:has([data-act=trade]) { flex-direction: row; }
 #ui.portrait .pn .dl-acts:has([data-act=trade]) .pb { padding-inline: 9px; }
+
+/* Reserve the polished brass for a reward the player can actually collect. */
+#ui .pn .pn-dlg .pb.pri[data-act="collect"]:disabled {
+  background: #423f3c;
+  border-color: #89837c;
+  color: #eeeae3;
+  box-shadow: none;
+  text-shadow: none;
+  cursor: default;
+}

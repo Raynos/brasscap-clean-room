@@ -1399,8 +1399,11 @@ function gallows(d: Dresser, keep: KeepOut[]): void {
   );
   // the deck, its rails, the two posts
   d.solid(X, Z0, 0, DECK, 0, -0.15, L / 2, HW, 0.15, L / 2);
-  for (const sx of [-1, 1]) d.solid(X, Z0, 0, DECK, sx * (HW - 0.06), 0.55, L / 2, 0.07, 0.6, L / 2);
-  d.solid(X, Z0, 0, DECK, 0, 0.55, L - 0.1, HW, 0.6, 0.07);
+  // (in three runs: the middle one of the west side has lost its top rail, and a bullet goes through there)
+  for (const sx of [-1, 1])
+    for (const [z0, z1] of [[0, L / 2], [L / 2, (L * 2) / 3], [(L * 2) / 3, L]] as const)
+      d.rails(X, Z0, 0, DECK, sx * (HW - 0.06), 0.55, (z0 + z1) / 2, 0.07, 0.6, (z1 - z0) / 2, sx < 0 && z0 === L / 2 ? [0.6] : [0.6, 1.11], 0.042);
+  d.rails(X, Z0, 0, DECK, 0, 0.55, L - 0.1, HW, 0.6, 0.07, [0.6, 1.11], 0.042);
   d.solid(X, Z0, 0, DECK, 0, 2.4, P0, 0.15, 2.4, 0.15);
   d.solid(X, Z0, 0, DECK, 0, 2.4, P1, 0.15, 2.4, 0.15);
   // the rim posts under the deck's root
@@ -1547,6 +1550,8 @@ function benchTrail(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: UX, z: ZF - 1.4, r: 0, hx: 3.2, hz: 5.2, yaw: 0 });
   keep.push({ x: 226.6, z: ZG, r: 2.4 });
   keep.push({ x: 214, z: ZG, r: 0, hx: 6, hz: 1.4, yaw: 0 });
+  // (the walk along the terrace's edge is five metres wide: no boulder in it)
+  keep.push({ x: 209.6, z: 270.5, r: 0, hx: 2.6, hz: 5, yaw: 0 });
   keep.push({ x: FX, z: FZ, r: 1.5 });
 }
 

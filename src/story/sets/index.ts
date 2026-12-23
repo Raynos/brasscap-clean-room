@@ -3,6 +3,7 @@
 import type { Game } from '../../game/game';
 import type { SceneDef } from '../scene-def';
 import type { Story } from '../story';
+import { DollarSet } from './dollar';
 import { HandSet } from './hand';
 import { LiftSet } from './lift';
 import { RiverSet } from './river';
@@ -12,6 +13,7 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   hand: HandSet,
   river: RiverSet,
   lift: LiftSet,
+  dollar: DollarSet,
 };
 
 export const makeSet = (def: SceneDef, g: Game, st: Story): SceneSet | null => (SETS[def.id] ? new SETS[def.id]!(g, st, def) : null);

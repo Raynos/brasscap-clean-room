@@ -182,7 +182,7 @@
   width: 90%;
   aspect-ratio: 1;
   background: var(--item-sheet) no-repeat;
-  background-size: 600% 500%;
+  background-size: 600% var(--item-height);
   pointer-events: none;
 }
 #ui[data-items="ready"] .painting + .ic,

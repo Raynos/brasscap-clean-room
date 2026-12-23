@@ -351,6 +351,23 @@ export class QuestLog implements IQuestLog {
 
   // ------------------------------------------------------------ conversation
 
+  /** The numbered lines a talk with this NPC may hold just now, for the voices to be fetched. Changes nothing. */
+  mayTalk(npcId: string): string[] {
+    const out: DialogLine[] = [];
+    for (const d of this.defs) {
+      const state = this.stateOf(d.id);
+      if (state === 'ready' && d.turnIn === npcId) out.push(...d.complete);
+      if (state !== 'active') continue;
+      const wanted = this.talkTarget(d) === npcId;
+      if (wanted || d.giver === npcId || d.turnIn === npcId) out.push(...beatOf(d.progress, npcId));
+      // (the talk may be the last thing it wanted, and the hand-in follows at once)
+      if (wanted && d.turnIn === npcId && this.save[d.id]!.objective >= d.objectives.length - 1) out.push(...d.complete);
+    }
+    const offers = this.defs.filter((d) => d.giver === npcId && this.canAccept(d)).sort((a, b) => this.order(a, b));
+    if (offers.length) out.push(...offers[0]!.offer);
+    return out.flatMap((l) => (l.id ? [l.id] : []));
+  }
+
   talk(npcId: string): Conversation {
     const npc = getNpc(npcId);
     const conv: Conversation = { npc: npcId, lines: [], offers: [], turnIns: [] };

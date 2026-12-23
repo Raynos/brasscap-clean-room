@@ -101,5 +101,36 @@ export class StuckWatch {
   }
 }
 
+/**
+ * In the saddle. The mare turns off walls and refuses edges by herself, so there is no one frame that says
+ * "stuck": pushed this long without getting `region` metres from where it began, it is asked whether there is a
+ * way on from here at all (way-on.ts). Against a wall there is, and she is left alone; in a pocket there is none.
+ */
+export const RIDER = { hold: 2.5, region: 1.5, push: 0.3, again: 4 } as const;
+export class RiderWatch {
+  private x = NaN;
+  private z = NaN;
+  private held = 0;
+
+  reset(): void {
+    this.x = this.z = NaN;
+    this.held = 0;
+  }
+
+  /** Time to ask? Asked again every `again` seconds of pushing while she stays. */
+  feed(x: number, z: number, push: number, dt: number): boolean {
+    if (!(Math.hypot(x - this.x, z - this.z) <= RIDER.region)) {
+      this.x = x;
+      this.z = z;
+      this.held = 0;
+      return false;
+    }
+    if (push >= RIDER.push) this.held += dt;
+    if (this.held < RIDER.hold) return false;
+    this.held = RIDER.hold - RIDER.again;
+    return true;
+  }
+}
+
 /** Two presses of Unstuck this close together (seconds): the second goes to the post. */
 export const UNSTUCK_AGAIN = 10;
