@@ -626,10 +626,10 @@ export class Hud {
     if (!g) return;
     const fp = g.cam.fpTarget > 0.5;
     this.thumbs.update(dt, g);
-    // a mouse the browser has not given back does not turn the view, and nothing else says so (after a breath:
-    // most times it is back at once)
-    this.looseT = input.mouseLoose ? this.looseT + dt : 0;
-    this.lookLine.classList.toggle('on', this.looseT > 0.4);
+    // a mouse the browser has not given back does not turn the view, and nothing else says so (after half a second:
+    // most times it is back at once; and not in a browser that a script drives, which may never be given it)
+    this.looseT = input.mouseLoose && !navigator.webdriver ? this.looseT + dt : 0;
+    this.lookLine.classList.toggle('on', this.looseT > 0.5);
     const canvas = g.rpg?.panels.riderCanvas;
     if (canvas !== this.portrait?.canvas) {
       this.portrait?.dispose();
