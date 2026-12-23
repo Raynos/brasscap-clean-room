@@ -3,7 +3,7 @@
 // state, ambience beds, positioned loops (river, campfires) and the
 // low-health heartbeat from where the player is.
 import * as THREE from 'three';
-import { audio, SFX_NAMES, type LoopHandle, type MusicState, type SfxName } from '../audio';
+import { audio, SFX_NAMES, type LoopHandle, type LoopName, type MusicState, type SfxName } from '../audio';
 import { bus, type V3 } from '../core/events';
 import { hushOf, isUnder, soundscape, type Threat } from '../audio/place';
 import { echoes, feel } from '../audio/space';
@@ -246,6 +246,8 @@ export class AudioBridge implements System {
   private readonly rider: TrainSound = { loco: { x: 0, y: 0, z: 0 }, car: { x: 0, y: 0, z: 0 }, speed: 0, riding: false, bore: 0, hid: 0, open: 1, rail: 99, trucks: 8 };
   private railPts: [number, number, number][] | null = null;
   private hooves = 0;
+  /** The nearest thing that goes under the ground: which it is, whether it is under, and the sound it makes there. */
+  private readonly under = { uid: -1, down: false, name: '', loop: null as LoopHandle | null };
 
   private river: LoopHandle | null = null;
   private riverPts: [number, number, number][] | null = null;
@@ -339,6 +341,8 @@ export class AudioBridge implements System {
     this.river = null;
     this.saloon?.stop(0.5);
     this.saloon = null;
+    this.under.loop?.stop(0.5);
+    this.under.loop = null;
     for (const h of this.fires.values()) h.stop(0.5);
     this.fires.clear();
   }
@@ -374,11 +378,38 @@ export class AudioBridge implements System {
 
     this.sinceShot += dt;
     audio.setTrain(this.trainNow());
+    this.wyrms();
     this.envT -= dt;
     if (this.envT <= 0) {
       this.envT = 0.25;
       this.environment();
     }
+  }
+
+  /** The ground shakes over a wyrm, breaks when it comes up or goes under, and above it the Queen's plates grind. */
+  private wyrms(): void {
+    const u = this.under;
+    const l = this.listener;
+    let near = null;
+    let best = 130;
+    for (const m of this.game.mobs?.list ?? []) {
+      if (m.dead || !m.aggro || !/wyrm|queen|thunder/.test(m.def.id)) continue;
+      const d = Math.hypot(m.wpos.x - l.x, m.wpos.y - l.y, m.wpos.z - l.z);
+      if (d < best) {
+        best = d;
+        near = m;
+      }
+    }
+    if (near && near.uid === u.uid && near.burrowed !== u.down) this.play('wyrm_burst', { pos: near.wpos, vol: near.burrowed ? 0.55 : 1, pitch: near.def.boss ? 0.8 : 1 });
+    const name = !near ? '' : near.burrowed ? 'wyrm_rumble' : near.def.id === 'boss_silver_queen' ? 'queen_plates' : '';
+    if (name !== u.name || near?.uid !== u.uid) {
+      u.loop?.stop(0.4);
+      u.loop = name && near ? audio.loop(name as LoopName, { pos: near.wpos }) : null;
+      u.name = name;
+    }
+    u.uid = near?.uid ?? -1;
+    u.down = near?.burrowed ?? false;
+    if (near) u.loop?.setPos(near.wpos);
   }
 
   /** ~4x a second: where are we, what should it sound like. */

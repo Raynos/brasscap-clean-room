@@ -713,6 +713,17 @@ const R: Record<SfxName, Recipe> = {
     debris(S, 0.3, 4, 16, 0.2, 500, 3000);
     S.nz({ k: 'brown', ft: 'lowpass', f: 120, a: 0.5, h: 3, d: 1.5, amp: 0.6 });
   },
+  // her teeth meet a railway car: iron first, then the planks go, then what is left of it complains
+  queen_bite: (S) => {
+    const sat = S.shaper(2.5);
+    S.con(sat, S.gain(0.8), S.out);
+    thud(S, 0, 90, 34, 0.35, 0.6, sat);
+    body(S, 520, 0.3, 2, 0, sat);
+    S.metal({ f: S.r(240, 330), r: [1, 2.3, 3.9, 5.2, 7.7], amp: 0.4, d: 1.3, click: 0.8 });
+    S.metal({ t: S.r(0.05, 0.12), f: S.r(700, 1000), r: [1, 1.7, 2.9], amp: 0.22, d: 0.6, click: 0.5 });
+    debris(S, 0.03, 0.9, 16, 0.5, 700, 3600);
+    for (let i = 0; i < 3; i++) creak(S, 0.2 + i * S.r(0.16, 0.3), 0.3, S.r(60, 130), 0.3);
+  },
 
   // ---- people
   grunt: (S) => vox(S, { c: [[0, 125], [0.18, 105]], d: 0.2, amp: 0.35, form: F_UH, breath: 0.4, a: 0.015 }),
@@ -952,6 +963,7 @@ const META: Partial<Record<SfxName, Meta>> = {
   crawler_chitter: { ...CREATURE, range: 50, ref: 4 },
   cougar_snarl: CREATURE,
   queen_roar: { prio: 10, range: 250, ref: 50, send: 0.9, pv: 0.03, vol: 1, duck: 0.5 },
+  queen_bite: { prio: 10, range: 200, ref: 18, send: 0.5, pv: 0.06, vol: 1, duck: 0.35 },
   grunt: PERSON, pain: PERSON, death: PERSON, shout: { ...PERSON, range: 100, send: 0.35 },
   bell_toll: { prio: 7, range: 250, ref: 40, send: 0.8, pv: 0.005, loose: 0.1 },
   crow: { ...CREATURE, range: 150, send: 0.5 },

@@ -27,7 +27,7 @@ export const SFX_NAMES = [
   // creatures
   'coyote_howl', 'coyote_yip', 'growl', 'rattle', 'snake_hiss',
   'wyrm_roar', 'wyrm_burst', 'vulture_screech', 'bat_squeak',
-  'crawler_chitter', 'cougar_snarl', 'queen_roar',
+  'crawler_chitter', 'cougar_snarl', 'queen_roar', 'queen_bite',
   // people
   'grunt', 'pain', 'death', 'shout',
   // world
@@ -44,7 +44,7 @@ export type SfxName = (typeof SFX_NAMES)[number];
 
 export const LOOP_NAMES = [
   'saloon',
-  'fuse_hiss', 'wyrm_rumble', 'lift_winch',
+  'fuse_hiss', 'wyrm_rumble', 'queen_plates', 'lift_winch',
   'ore_cart', 'zipline', 'river', 'campfire', 'handcar',
   'lariat_whirl', 'quake',
 ] as const;

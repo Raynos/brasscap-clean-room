@@ -107,6 +107,31 @@ export const LOOPS: Record<LoopName, LoopDef> = {
       return { tick: pulses(L, () => r(0.02, 0.09), (E) => E.nz({ ft: 'bandpass', f: r(3000, 8000), q: 3, a: 0.0005, d: 0.008, amp: r(0.1, 0.25) })) };
     },
   },
+  // the Queen above the ground: silver plates as big as doors, sliding over each other, and her breath under them
+  queen_plates: {
+    vol: 0.9, range: 160, ref: 16, send: 0.45,
+    build(L) {
+      const S = L.S;
+      const breath = S.gain(0.5);
+      S.lfo(0.31, 0.45, 0).connect(breath.gain);
+      breath.connect(S.out);
+      bed(S, 'pink', 'bandpass', 460, 1.1, 0.4, breath);
+      bed(S, 'brown', 'lowpass', 130, 0.8, 0.35, breath);
+      const am = amStage(S, 0.47, 0.7);
+      bed(S, 'white', 'bandpass', 1900, 7, 0.1, am.g);
+      return {
+        tick: pulses(L, () => r(0.35, 1.5) / sp(L), (E) => {
+          if (E.smp('queen_plates', { amp: r(0.4, 0.8) })) return;
+          // one plate over the next: a scrape with a ring in it, that ends in a knock
+          const d = r(0.25, 0.8);
+          const f = r(520, 1300);
+          E.nz({ ft: 'bandpass', f, f1: f * r(0.7, 1.5), q: 9, a: d * 0.4, d: d * 0.6, amp: 0.8 });
+          E.nz({ ft: 'bandpass', f: f * 2.7, f1: f * 2.2, q: 12, a: d * 0.5, d: d * 0.5, amp: 0.4 });
+          E.metal({ t: d, f: r(260, 480), r: [1, 2.4, 4.1, 6.3], amp: r(0.06, 0.16), d: 0.6, click: 0.12 });
+        }),
+      };
+    },
+  },
   wyrm_rumble: {
     vol: 1, range: 120, ref: 10, send: 0.3,
     build(L) {
