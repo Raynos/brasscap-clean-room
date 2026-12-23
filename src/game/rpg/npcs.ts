@@ -380,6 +380,13 @@ export class NpcActors {
     return keep;
   }
 
+  /** One of them, breathing and looking at the drifter while the rest of the world is stopped. */
+  keep(a: NpcActor, dt: number): void {
+    if (!a.human) return;
+    const p = this.game.player.pos;
+    a.update(dt, p.x, p.y, p.z, this.frame);
+  }
+
   update(dt: number): void {
     const g = this.game;
     const p = g.player.pos;

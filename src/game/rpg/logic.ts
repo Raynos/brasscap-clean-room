@@ -254,9 +254,21 @@ export interface Interactable {
   kind?: string;
   /** Wins ties against things around it (0 default). */
   priority?: number;
+  /** A person's: `CLAIM.work` with a job to give or take back, `CLAIM.word` with something to say, else 0. */
+  claim?(): number;
   enabled?(): boolean;
   use(): void;
 }
+
+/** What a person in reach has over the other prompts there. */
+export const CLAIM = {
+  /** Something to say: they come before the mare. */
+  word: 1,
+  /** A job to give or take back: they come before everything. */
+  work: 2,
+  /** Having said their piece they have nothing more to say for this long, seconds (so she can be mounted beside them). */
+  quiet: 30,
+} as const;
 
 /** Vertical reach for every interactable (metres). */
 export const INTERACT_HEIGHT = 2.6;
@@ -264,10 +276,17 @@ export const INTERACT_HEIGHT = 2.6;
 /**
  * The one the player means: in reach, then nearest relative to its radius,
  * favouring what is in front of them. `fx, fz` is the facing (unit).
+ *
+ * People come first: somebody with work beats every other prompt in reach, and
+ * anybody with something to say beats the mare. (Talking to a sheriff with her
+ * at his elbow mounted her a quarter to six times in ten.)
  */
 export function pickInteractable(list: readonly Interactable[], px: number, py: number, pz: number, fx: number, fz: number): Interactable | null {
   let best: Interactable | null = null;
   let bestS = Infinity;
+  let bestC = 0;
+  let person: Interactable | null = null;
+  let personS = Infinity;
   for (let i = 0; i < list.length; i++) {
     const it = list[i]!;
     const dx = it.pos.x - px;
@@ -279,12 +298,19 @@ export function pickInteractable(list: readonly Interactable[], px: number, py: 
     const d = Math.sqrt(d2);
     const facing = d > 0.05 ? (dx * fx + dz * fz) / d : 1;
     const s = d / it.radius - 0.35 * facing - (it.priority ?? 0);
-    if (s < bestS) {
+    const c = it.claim?.() ?? 0;
+    if (c >= CLAIM.word && s < personS) {
+      personS = s;
+      person = it;
+    }
+    const work = c >= CLAIM.work ? 1 : 0;
+    if (work > bestC || (work === bestC && s < bestS)) {
       bestS = s;
+      bestC = work;
       best = it;
     }
   }
-  return best;
+  return best?.kind === 'horse' && person ? person : best;
 }
 
 /** A plain registry: add returns the remover. */

@@ -2,8 +2,8 @@
 // with run / sprint / jump / dodge-roll and the body that shows it.
 import * as THREE from 'three';
 import { buildHumanoid, type Humanoid } from '../chars/humanoid';
-import { HumanAnim } from '../chars/humanAnim';
 import type { HumanLook } from '../chars/humanoid';
+import { clipDuration, HumanAnim } from '../chars/humanAnim';
 import { lookFor } from '../chars/looks';
 import { input } from '../input';
 import { GROUP, GROUPS_PLAYER, RAPIER, type Physics } from '../physics/physics';
@@ -12,7 +12,8 @@ import { GROUP, GROUPS_PLAYER, RAPIER, type Physics } from '../physics/physics';
 const GROUPS_PLAYER_GHOST = (GROUP.PLAYER << 16) | GROUP.WORLD;
 import { castsDynamic } from '../render/shadows';
 import { bus } from '../core/events';
-import { pickSide, ROUND, roundStep, type SideRoom } from './stride-logic';
+import { Stride, type VaultPath } from '../physics/stride';
+import { vaultTime, vaultX, vaultY } from './stride-logic';
 
 const RADIUS = 0.3;
 const HALF = 0.56;
@@ -34,6 +35,12 @@ export const MOVE = {
   rollDist: 6.4,
   rollCooldown: 0.25,
   turnRate: 13,
+  /** The highest thing he vaults, metres (a jump clears 1.5: a vault takes him nowhere a jump would not). */
+  vault: 1.3,
+  /** Walking up to something he looks at it this long, seconds, before he climbs it. */
+  vaultSlow: 0.4,
+  /** ...and this long with a prompt up. */
+  vaultMindful: 0.9,
 };
 
 export type PlayerMode = 'move' | 'roll' | 'action' | 'dead' | 'ride' | 'leap';
@@ -41,8 +48,7 @@ export type PlayerMode = 'move' | 'roll' | 'action' | 'dead' | 'ride' | 'leap';
 const _delta = new THREE.Vector3();
 const _want = new THREE.Vector3();
 const _v = { x: 0, y: 0, z: 0 };
-const _o = new THREE.Vector3();
-const _d = new THREE.Vector3();
+const _ask = { dt: 0, groups: GROUPS_PLAYER, push: false, vaultAfter: 0 };
 
 export class Player {
   /** Feet. */
@@ -105,6 +111,7 @@ export class Player {
     c.enableSnapToGround(0.4);
     c.setApplyImpulsesToDynamicBodies(false);
     this.ctrl = c;
+    this.stride = new Stride(physics, { ctrl: c, collider: this.collider, radius: RADIUS, half: HALF, centre: CENTER, stepUp: 0.46, over: MOVE.vault });
 
     this.human = buildHumanoid(look, 1);
     this.anim = new HumanAnim(this.human);
@@ -135,6 +142,8 @@ export class Player {
     this.yaw = yaw;
     this.fallSpeed = 0;
     this.grounded = true;
+    this.vaulting = null;
+    this.stride.reset();
     this.syncBody();
     this.physics.streamTerrain(this.pos, true);
     this.physics.step();
@@ -180,6 +189,7 @@ export class Player {
    */
   launch(vx: number, vy: number, vz: number, seconds: number): void {
     if (this.mode === 'dead') return;
+    this.vaulting = null;
     this.mode = 'leap';
     this.leapT = seconds;
     this.leapV.set(vx, 0, vz);
@@ -197,31 +207,66 @@ export class Player {
     this.body.setTranslation(_v, true);
   }
 
-  /** Side last chosen for going round something, held a moment so the choice does not flicker. */
-  private roundSide: -1 | 0 | 1 = 0;
-  private roundT = 0;
+  /** Going along, round and over what is in the way (physics/stride.ts). */
+  readonly stride: Stride;
+  /** A prompt is up: he came here for that, so he leans a while on what is in the way before he goes over it (rpg.ts sets it). */
+  hasPrompt = false;
+  /** What the last step met: nothing, a slide along, a way round, or a wall that stopped him. */
+  get met(): 'free' | 'slide' | 'round' | 'wall' {
+    return this.stride.got.how;
+  }
+  /** Seconds since he was last at more than a walk: he goes over what he ran at, and thinks about what he walked up to. */
+  private ranT = 9;
+  private vaulting: VaultPath | null = null;
+  private vaultT = 0;
+  private vaultLen = 0;
+  private vaultRise = 0;
+  private vaultSpeed = 0;
 
-  /** Which way round what stopped us (travelling along unit (dx, dz)), or 0 for a wall. */
-  private wayRound(dx: number, dz: number): -1 | 0 | 1 {
-    const ph = this.physics;
-    const room = (s: 1 | -1): SideRoom => {
-      _o.set(this.pos.x, this.pos.y + CENTER + 0.05, this.pos.z);
-      _d.set(-dz * s, 0, dx * s);
-      const side = ph.sphereCast(_o, _d, RADIUS * 0.9, ROUND.lateral);
-      if (side < ROUND.sideNeed) return { side, ahead: 0 };
-      _o.addScaledVector(_d, ROUND.sideNeed);
-      _d.set(dx, 0, dz);
-      return { side, ahead: ph.sphereCast(_o, _d, RADIUS * 0.9, ROUND.ahead) };
-    };
-    const left = room(1);
-    const right = room(-1);
-    const lean = this.roundT > 0 ? this.roundSide : 0;
-    const s = pickSide(left, right, lean);
-    if (s !== 0) {
-      this.roundSide = s;
-      this.roundT = 0.5;
+  /** He is going over something now. */
+  get vaultNow(): boolean {
+    return this.vaulting !== null;
+  }
+
+  /** Over it: a committed move along a line already found clear. */
+  private startVault(v: VaultPath): void {
+    this.vaulting = v;
+    this.vaultT = 0;
+    const across = Math.hypot(v.x1 - v.x0, v.z1 - v.z0);
+    const time = vaultTime(v.top - v.y0, across);
+    this.vaultRise = time.rise;
+    this.vaultLen = time.all;
+    this.vaultSpeed = Math.min(MOVE.sprint, Math.hypot(this.vel.x, this.vel.z));
+    this.mode = 'leap';
+    this.jumpQueued = 0;
+    this.yaw = Math.atan2(v.x1 - v.x0, v.z1 - v.z0);
+    this.anim.play('vault', { speed: (clipDuration('vault') || 1) / this.vaultLen });
+    bus.emit('player:jump', {});
+  }
+
+  private vaultStep(dt: number): void {
+    const v = this.vaulting!;
+    this.vaultT += dt;
+    const u = vaultX(this.vaultT, this.vaultRise, this.vaultLen, v.on);
+    const y = u >= 1 ? v.y1 : vaultY(this.vaultT, this.vaultRise, this.vaultLen, v.y0, v.y1, v.top, v.on, v.off);
+    this.vel.y = dt > 0 ? (y - this.pos.y) / dt : 0;
+    this.pos.set(v.x0 + (v.x1 - v.x0) * u, y, v.z0 + (v.z1 - v.z0) * u);
+    this.speed = Math.hypot(v.x1 - v.x0, v.z1 - v.z0) / this.vaultLen;
+    this.grounded = false;
+    this.airTime += dt;
+    if (u >= 1) {
+      this.vaulting = null;
+      this.mode = 'move';
+      this.grounded = true;
+      this.airTime = 0;
+      this.fallSpeed = 0;
+      this.sinceGround = 0;
+      const l = Math.hypot(v.x1 - v.x0, v.z1 - v.z0) || 1;
+      this.vel.set(((v.x1 - v.x0) / l) * this.vaultSpeed, -2, ((v.z1 - v.z0) / l) * this.vaultSpeed);
+      this.anim.land(4);
+      bus.emit('player:land', { impact: 2.5 });
     }
-    return s;
+    this.syncBody();
   }
 
   /** Begin a dodge roll if able. Returns true if it started. */
@@ -287,6 +332,8 @@ export class Player {
         this.mode = 'move';
         this.rollCd = MOVE.rollCooldown;
       }
+    } else if (this.vaulting && this.mode === 'leap') {
+      // (over something: vaultStep moves him)
     } else if (this.mode === 'leap') {
       this.leapT -= dt;
       this.vel.x = this.leapV.x;
@@ -309,7 +356,12 @@ export class Player {
       // facing
       let targetYaw = this.yaw;
       if (this.strafe) targetYaw = camYaw;
-      else if (mag > 0.1 && this.mode === 'move') targetYaw = Math.atan2(wx, wz);
+      else if (mag > 0.1 && this.mode === 'move') {
+        targetYaw = Math.atan2(wx, wz);
+        // going along a wall he looks where he goes, a little toward where he was sent
+        const got = this.stride.got;
+        if (this.speed > 1 && (got.how === 'slide' || got.how === 'round')) targetYaw = got.heading + 0.25 * wrapPi(targetYaw - got.heading);
+      }
       let dy = targetYaw - this.yaw;
       dy = Math.atan2(Math.sin(dy), Math.cos(dy));
       const turn = dy * Math.min(1, dt * (this.strafe ? 22 : MOVE.turnRate));
@@ -317,74 +369,72 @@ export class Player {
       a.bank += ((this.grounded ? THREE.MathUtils.clamp((-turn / Math.max(dt, 1e-3)) * 0.035 * (this.speed / MOVE.run), -0.3, 0.3) : 0) - a.bank) * Math.min(1, dt * 8);
     }
 
-    // ------------------------------------------------ vertical
-    this.sinceGround = this.grounded ? 0 : this.sinceGround + dt;
-    if (this.jumpQueued > 0 && this.sinceGround < MOVE.coyote && this.mode === 'move') {
-      this.vel.y = MOVE.jump;
-      this.jumpQueued = 0;
-      this.sinceGround = 1;
-      this.grounded = false;
-      bus.emit('player:jump', {});
-    }
-    // release early for a short hop
-    if (!this.grounded && this.mode !== 'leap' && this.vel.y > 3.2 && !input.down('jump')) this.vel.y -= 30 * dt;
-    this.vel.y = Math.max(-MOVE.terminal, this.vel.y - MOVE.gravity * dt);
-    if (this.grounded && this.vel.y < 0) this.vel.y = -2;
-
-    // ------------------------------------------------ move the capsule
-    const f = this.forward;
-    _delta.set(
-      (this.vel.x + this.impulse.x + f.x * this.lunge + this.platformVel.x) * dt,
-      (this.vel.y + this.impulse.y + this.platformVel.y) * dt,
-      (this.vel.z + this.impulse.z + f.z * this.lunge + this.platformVel.z) * dt,
-    );
-    const damp = Math.exp(-dt * 6);
-    this.impulse.multiplyScalar(damp);
-    this.lunge *= Math.exp(-dt * 9);
-    if (this.vel.y > 0.5) this.ctrl.disableSnapToGround();
-    else this.ctrl.enableSnapToGround(0.4);
-    const groups = this.ghost ? GROUPS_PLAYER_GHOST : GROUPS_PLAYER;
-    this.ctrl.computeColliderMovement(this.collider, _delta, undefined, groups);
-    let m = this.ctrl.computedMovement();
-    // stopped dead by something narrow (the well, a post, a barrel, a corner): step round it
-    this.roundT = Math.max(0, this.roundT - dt);
-    if (this.mode === 'move' && this.ctrl.computedGrounded() && mag > 0.3) {
-      const want = Math.hypot(_delta.x, _delta.z);
-      if (want > 1e-4 && Math.hypot(m.x, m.z) < want * ROUND.stopped) {
-        const dx = _delta.x / want;
-        const dz = _delta.z / want;
-        const side = this.wayRound(dx, dz);
-        if (side !== 0) {
-          const r = roundStep(dx, dz, side, want);
-          _delta.x = r.x;
-          _delta.z = r.z;
-          this.ctrl.computeColliderMovement(this.collider, _delta, undefined, groups);
-          m = this.ctrl.computedMovement();
-        }
+    let hx = 0;
+    let hz = 0;
+    if (this.vaulting && this.mode !== 'leap') this.vaulting = null; // (killed or carried off half-way)
+    if (this.vaulting) {
+      this.vaultStep(dt);
+      hx = Math.sin(this.yaw) * this.speed;
+      hz = Math.cos(this.yaw) * this.speed;
+    } else {
+      // ------------------------------------------------ vertical
+      this.sinceGround = this.grounded ? 0 : this.sinceGround + dt;
+      if (this.jumpQueued > 0 && this.sinceGround < MOVE.coyote && this.mode === 'move') {
+        this.vel.y = MOVE.jump;
+        this.jumpQueued = 0;
+        this.sinceGround = 1;
+        this.grounded = false;
+        bus.emit('player:jump', {});
       }
-    }
-    const wasGrounded = this.grounded;
-    this.grounded = this.ctrl.computedGrounded() && this.vel.y <= 0.5;
-    this.pos.x += m.x;
-    this.pos.y += m.y;
-    this.pos.z += m.z;
-    // hit a ceiling
-    if (this.vel.y > 0 && m.y < _delta.y * 0.5) this.vel.y = 0;
-    this.syncBody();
-    const hx = m.x / Math.max(dt, 1e-4) - this.platformVel.x;
-    const hz = m.z / Math.max(dt, 1e-4) - this.platformVel.z;
-    this.speed = Math.hypot(hx, hz);
+      // release early for a short hop
+      if (!this.grounded && this.mode !== 'leap' && this.vel.y > 3.2 && !input.down('jump')) this.vel.y -= 30 * dt;
+      this.vel.y = Math.max(-MOVE.terminal, this.vel.y - MOVE.gravity * dt);
+      if (this.grounded && this.vel.y < 0) this.vel.y = -2;
 
-    // ------------------------------------------------ falls and landings
-    if (!this.grounded) {
-      this.airTime += dt;
-      this.fallSpeed = Math.max(this.fallSpeed, -this.vel.y);
-    } else if (!wasGrounded) {
-      const impact = this.fallSpeed;
-      a.land(impact);
-      bus.emit('player:land', { impact });
-      this.fallSpeed = 0;
-      this.airTime = 0;
+      // ------------------------------------------------ move the capsule
+      const f = this.forward;
+      _delta.set(
+        (this.vel.x + this.impulse.x + f.x * this.lunge + this.platformVel.x) * dt,
+        (this.vel.y + this.impulse.y + this.platformVel.y) * dt,
+        (this.vel.z + this.impulse.z + f.z * this.lunge + this.platformVel.z) * dt,
+      );
+      const damp = Math.exp(-dt * 6);
+      this.impulse.multiplyScalar(damp);
+      this.lunge *= Math.exp(-dt * 9);
+      if (this.vel.y > 0.5) this.ctrl.disableSnapToGround();
+      else this.ctrl.enableSnapToGround(0.4);
+      const groups = this.ghost ? GROUPS_PLAYER_GHOST : GROUPS_PLAYER;
+      // along it, round it or over it; stopped only by a wall square on (physics/stride.ts)
+      this.ranT = this.speed > MOVE.walk + 0.6 ? 0 : this.ranT + dt;
+      _ask.dt = dt;
+      _ask.groups = groups;
+      _ask.push = this.mode === 'move' && mag > 0.3 && this.platformVel.lengthSq() < 1e-4;
+      _ask.vaultAfter = this.strafe || this.ghost || this.moveScale < 0.5 || mag < 0.5 ? 0 : this.hasPrompt ? MOVE.vaultMindful : this.ranT < 0.4 ? 1 : MOVE.vaultSlow;
+      const m = this.stride.step(this.pos, _delta.x, _delta.y, _delta.z, _ask);
+      const wasGrounded = this.grounded;
+      this.grounded = m.grounded && this.vel.y <= 0.5;
+      this.pos.x += m.x;
+      this.pos.y += m.y;
+      this.pos.z += m.z;
+      // hit a ceiling
+      if (this.vel.y > 0 && m.y < _delta.y * 0.5) this.vel.y = 0;
+      this.syncBody();
+      if (m.vault) this.startVault(m.vault);
+      hx = m.x / Math.max(dt, 1e-4) - this.platformVel.x;
+      hz = m.z / Math.max(dt, 1e-4) - this.platformVel.z;
+      this.speed = Math.hypot(hx, hz);
+
+      // ------------------------------------------------ falls and landings
+      if (!this.grounded) {
+        this.airTime += dt;
+        this.fallSpeed = Math.max(this.fallSpeed, -this.vel.y);
+      } else if (!wasGrounded) {
+        const impact = this.fallSpeed;
+        a.land(impact);
+        bus.emit('player:land', { impact });
+        this.fallSpeed = 0;
+        this.airTime = 0;
+      }
     }
 
     // ------------------------------------------------ footsteps
@@ -415,3 +465,4 @@ export class Player {
 }
 
 const _fwd = new THREE.Vector3();
+const wrapPi = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));

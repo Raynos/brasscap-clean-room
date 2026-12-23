@@ -1,0 +1,141 @@
+#!/usr/bin/env node
+// Looks at the world from fixed lenses, in one page load a view: a picture of
+// each, and what it costs (draws, triangles, the graphics memory the renderer
+// counts). Made for before-and-after pairs of a change to rock, light or air.
+//
+//   node tools/world/look.mjs --out <dir> [--url http://127.0.0.1:5302]
+//     [--view d,p] [--q extra&flags] [--cost] [--wait frames] [lens ...]
+//
+//   lens   a golden id (main-street, needles, ...), "golden" for all of them,
+//          a name from EXTRA below, "extra" for all of those, or
+//          name=x,y,z:ax,ay,az:fov[:px,py,pz]  (the drifter parked at p)
+//   --cost also writes <lens>-<view>.cost.txt, by pass and by source
+//
+// d is the desktop tier at 1440x900, p the phone tier at 402x874 at 2x (a
+// simulated phone: no phone draws this). Rows go to <dir>/stats.tsv. The
+// counts are the median of the frames that redraw the near shadow map.
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { closeSession, connect, browserUrl } from '../media/cdp.mjs';
+
+const HERE = dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const opt = (n, d) => { const i = args.indexOf('--' + n); if (i < 0) return d; const v = args[i + 1]; args.splice(i, 2); return v; };
+const flag = (n) => { const i = args.indexOf('--' + n); if (i < 0) return false; args.splice(i, 1); return true; };
+const URL0 = opt('url', 'http://127.0.0.1:5302').replace(/\/$/, '');
+const OUT = resolve(opt('out', '.shots/look'));
+const VIEWS = opt('view', 'd,p').split(',');
+const Q = opt('q', '');
+const WAIT = Number(opt('wait', 40));
+const COST = flag('cost');
+const SESSION = process.env.LOOK_SESSION || 'world';
+
+const golden = {};
+for (const l of execFileSync('node', [join(HERE, '../budget-lenses.mjs')], { encoding: 'utf8' }).trim().split('\n')) {
+  const [id, from, at, fov, park, dat, dfov, weather] = l.split('|');
+  const n = (s) => s.split(',').map(Number);
+  golden[id] = { from: n(from), at: n(at), fov: +fov, park: n(park), dat: n(dat), dfov: +dfov, storm: weather === 'storm' };
+}
+/** more places to look at rock and far land from: eye height at posts, roads and rims */
+const L = (from, at, fov = 60, park) => ({ from, at, fov, park: park ?? [from[0], from[1] - 1.7, from[2]], dat: at, dfov: fov });
+const EXTRA = {
+  'street-east': L([236, 252.2, 60], [462, 285, 290]),
+  'lazy-k-anvil': L([425, 252.4, 262], [466, 285, 296]),
+  'anvil-foot': L([436, 253, 312], [470, 275, 300]),
+  'rim-foot': L([300, 252.4, 424], [345, 300, 470]),
+  'needles-foot': L([450, 252.4, 88], [450, 330, 30]),
+  'gulch': L([420, 178, 412], [380, 150, 365]),
+  'draw': L([150, 178, 172], [200, 160, 205]),
+  'canyon-floor': L([250, 21, 300], [330, 60, 210]),
+  'canyon-east': L([360, 22, 190], [470, 60, 140]),
+  'bench-perdition': L([200, 125, 262], [300, 120, 200]),
+  'preacher': L([60, 252.4, 262], [30, 320, 296]),
+  'west-plain': L([40, 254, 120], [-400, 262, 40]),
+  'north-plain': L([250, 254, 20], [300, 262, -500]),
+  'rim-east': L([462, 376, 460], [900, 290, 300]),
+  'rim-south': L([330, 375, 492], [250, 290, 1200]),
+};
+const names = [];
+const lens = { ...golden, ...EXTRA };
+for (const a of args.length ? args : ['golden']) {
+  if (a === 'golden') names.push(...Object.keys(golden));
+  else if (a === 'extra') names.push(...Object.keys(EXTRA));
+  else if (a.includes('=')) {
+    const [name, rest] = a.split('=');
+    const [from, at, fov, park] = rest.split(':').map((s) => s.split(',').map(Number));
+    lens[name] = L(from, at, fov?.[0] ?? 60, park);
+    names.push(name);
+  } else if (lens[a]) names.push(a);
+  else { console.error('no lens', a, '\n', Object.keys(lens).join(' ')); process.exit(1); }
+}
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+mkdirSync(OUT, { recursive: true });
+const rows = [];
+const P = await connect(browserUrl(SESSION));
+const logs = [];
+P.on((m) => {
+  if (m.method === 'Runtime.consoleAPICalled' && /error|warning/.test(m.params.type)) logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
+  if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 300));
+});
+try {
+  for (const v of VIEWS) {
+    const [w, h, dpr] = v === 'p' ? [402, 874, 2] : [1440, 900, 1];
+    await P.viewport(w, h, dpr);
+    const f = lens[names[0]];
+    const url = `${URL0}/?new&peace${v === 'p' ? '&touch&tier=phone' : '&tier=desktop'}${COST ? '&cost' : ''}${Q ? '&' + Q : ''}&fly=${f.from.join(',')},${f.fov}&look=${f.at.join(',')}&at=${f.park.join(',')},0`;
+    await P.open(url);
+    for (let i = 0; ; i++) {
+      if (await P.eval('!!(window.__bc && __bc.game && __bc.game.frames > 30)').catch(() => false)) break;
+      if (i > 400) throw new Error('the game never started: ' + (await P.eval('document.body.innerText.slice(0, 800)').catch(() => '')) + logs.join('\n'));
+      await sleep(250);
+    }
+    const tier = await P.eval('__base.tier + " " + __base.backend');
+    console.log(`${v}: ${tier}`);
+    for (const name of names) {
+      const s = lens[name];
+      const at = v === 'd' ? s.dat : s.at;
+      const fov = v === 'd' ? s.dfov : s.fov;
+      const st = await P.eval(`(async () => {
+        const g = __bc.game, f = ${JSON.stringify([...s.from])}, a = ${JSON.stringify(at)};
+        const dx = a[0] - f[0], dy = a[1] - f[1], dz = a[2] - f[2];
+        g.fly = [...f, Math.atan2(dx, dz) * 180 / Math.PI, Math.atan2(dy, Math.hypot(dx, dz)) * 180 / Math.PI, ${fov}];
+        const park = ${JSON.stringify(s.park)};
+        g.physics.ensureTerrain?.({ x: park[0], y: park[1], z: park[2] });
+        g.player.teleport(park[0], park[1], park[2], 0);
+        // the resolution governor must not judge a shared browser
+        for (const s of g.systems) if ('warm' in s && 'phone' in s && 'span' in s) s.update = () => {};
+        g.gfx.resScale = 1; g.gfx.resize();
+        const hap = g.extras?.happenings;
+        window.__storm = ${!!s.storm};
+        if (hap && !window.__stormHook) { window.__stormHook = 1; const u = hap.update.bind(hap); hap.update = (dt) => { u(dt); hap.storm = window.__storm ? 1 : 0; }; }
+        if (hap) { hap.nextAuto = Infinity; }
+        const G = g.gfx, sh = G.shadows;
+        if (!sh.__hook) { const p0 = sh.place.bind(sh); sh.place = (t, ...r) => { p0(t, ...r); if (t.def.radius > 0) sh.__near = 1; }; sh.__hook = 1; }
+        const frame = () => new Promise((r) => requestAnimationFrame(r));
+        for (let i = 0; i < ${WAIT}${s.storm ? ' + 120' : ''}; i++) await frame();
+        G.cost?.reset();
+        const D = [], T = [];
+        for (let i = 0; i < 24; i++) { sh.__near = 0; await frame(); if (sh.__near) { D.push(G.stat.draws); T.push(G.stat.tris); } }
+        const med = (x) => x.sort((p, q) => p - q)[x.length >> 1] ?? 0;
+        const mem = G.renderer.info.memory;
+        return { draws: med(D), tris: med(T), n: D.length, mem: JSON.parse(JSON.stringify(mem)), cost: G.cost ? G.cost.table() : '' };
+      })()`, 120000);
+      writeFileSync(join(OUT, `${name}-${v}.jpg`), await P.shot(w, h, v === 'p' ? 0.75 : 1, 88));
+      if (COST) writeFileSync(join(OUT, `${name}-${v}.cost.txt`), st.cost + '\n');
+      const MB = (b) => (b === undefined ? '' : (b / 1048576).toFixed(1));
+      rows.push([v, name, st.draws, st.tris, MB(st.mem.total), MB(st.mem.texturesSize), MB(st.mem.attributesSize)].join('\t'));
+      console.log(rows[rows.length - 1]);
+    }
+    writeFileSync(join(OUT, `mem-${v}.json`), JSON.stringify(await P.eval('JSON.parse(JSON.stringify(__bc.game.gfx.renderer.info.memory))'), null, 1));
+  }
+} finally {
+  writeFileSync(join(OUT, 'stats.tsv'), 'view\tlens\tdraws\ttris\tMB\ttexMB\tbufMB\n' + rows.join('\n') + '\n');
+  const seen = new Map();
+  for (const l of logs) seen.set(l, (seen.get(l) ?? 0) + 1);
+  if (seen.size) console.log('console:\n' + [...seen].map(([l, n]) => `  ${n}x ${l}`).join('\n'));
+  P.close();
+  if (!process.env.LOOK_KEEP) await closeSession(SESSION);
+}

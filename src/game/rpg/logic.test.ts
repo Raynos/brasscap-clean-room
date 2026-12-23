@@ -7,6 +7,7 @@ import { QuestLog } from '../quests/questlog';
 import { newGame, PlayerState } from '../rules/player-state';
 import { POIS, poi } from '../../world/pois';
 import {
+  CLAIM,
   discoveryLine,
   GONE,
   boardConversation,
@@ -27,7 +28,6 @@ import {
   type Interactable,
 } from './logic';
 import { NPC_LOOKS } from './looks';
-import { postAt, TRAVEL_PRIORITY } from './posts';
 
 beforeEach(() => bus.clear());
 afterEach(() => bus.clear());
@@ -241,19 +241,40 @@ describe('interact picking', () => {
     expect(pickInteractable(tie, 0, 0, 0, 1, 0)?.id).toBe('cage');
   });
 
-  it('talks to Sato on the bank, not to the hitching post beside them', () => {
-    const at = TOWN_SPOTS.sato!;
-    const post = postAt('brasscap_halt')!;
-    const list: Interactable[] = [
-      { id: 'travel', pos: { x: post.x, y: 21.75, z: post.z }, radius: 3.2, label: 'Travel', priority: TRAVEL_PRIORITY, use() {} },
-      { id: 'sato', pos: { x: at.x, y: 21.75, z: at.z }, radius: 3, label: 'Talk', use() {} },
-    ];
-    for (let a = 0; a < 6.28; a += 0.4)
-      for (const r of [0.6, 1.5, 2.5]) {
-        const [x, z] = [at.x + Math.sin(a) * r, at.z + Math.cos(a) * r];
-        expect(pickInteractable(list, x, 21.8, z, -Math.sin(a), -Math.cos(a))?.id).toBe('sato');
-      }
-    expect(pickInteractable(list, post.x + 2, 21.8, post.z + 2.4, -1, 0)?.id).toBe('travel');
+  // docs/V3-MASTER-PLAN.md section 4: with the mare standing anywhere about a
+  // person the drifter faces, "Talk" mounted her 25 to 62 times in a hundred
+  const mare = { radius: 2.8, priority: 0.25, kind: 'horse' };
+  /** Of the places she can stand within `r` m of a person `d` m ahead of him, the share (0..1) where the button gets her. */
+  const mounted = (d: number, r: number, claim: () => number): number => {
+    let n = 0;
+    let got = 0;
+    for (let i = 0; i < 4000; i++) {
+      const a = i * 2.399963;
+      const q = r * Math.sqrt((i + 0.5) / 4000);
+      const x = d + Math.cos(a) * q;
+      const z = Math.sin(a) * q;
+      if (Math.hypot(x - d, z) < 0.9) continue; // (not on top of them)
+      n++;
+      if (pickInteractable([mk('npc', d, 0, { kind: 'npc', claim }), mk('mare', x, z, mare)], 0, 0, 0, 1, 0)?.id === 'mare') got++;
+    }
+    return got / n;
+  };
+
+  it('never mounts the mare when he means to talk', () => {
+    for (const d of [1, 1.4, 1.8, 2.4]) for (const r of [1.5, 2.8, 4]) expect(mounted(d, r, () => CLAIM.word), `${d} m off, her within ${r} m`).toBe(0);
+  });
+
+  it('a person with work beats every other prompt, behind him or not', () => {
+    const work = mk('sato', -2.8, 0, { kind: 'npc', claim: () => CLAIM.work });
+    const list = [mk('mare', 0.6, 0, mare), mk('lever', 0.5, 0, { priority: 1 }), work, mk('gossip', 1, 0, { kind: 'npc', claim: () => CLAIM.word })];
+    expect(pickInteractable(list, 0, 0, 0, 1, 0)?.id).toBe('sato');
+    expect(pickInteractable([...list].reverse(), 0, 0, 0, 1, 0)?.id).toBe('sato');
+  });
+
+  it('she can be mounted beside somebody who has said their piece, and gossip does not hide a lever', () => {
+    expect(mounted(2.4, 2.8, () => 0)).toBeGreaterThan(0.2);
+    const list = [mk('lever', 0.8, 0, { priority: 0.8 }), mk('gossip', 1, 0, { kind: 'npc', claim: () => CLAIM.word })];
+    expect(pickInteractable(list, 0, 0, 0, 1, 0)?.id).toBe('lever');
   });
 });
 
