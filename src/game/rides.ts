@@ -403,6 +403,11 @@ export class Lift {
       this.loop.setVol(0.4 + (Math.abs(this.v) / d.speed) * 0.6);
       // the wind of the drop
       if (this.riding && Math.abs(this.v) > 8) g.cam.fovPunch = Math.max(g.cam.fovPunch, 0.03);
+      // (and the lens stays under the bonnet: from over it a tall screen is all roof)
+      if (this.riding && !g.story?.director.filming) {
+        const over = g.gfx.camera.position.y - (this.cy + CAGE_H - 0.25);
+        if (over > 0 && g.cam.pitch < 0.35) g.cam.pitch += Math.min(over, 1) * 2.2 * dt;
+      }
     } else if (this.loop) {
       this.loop.stop(0.4);
       this.loop = null;

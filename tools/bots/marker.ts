@@ -83,7 +83,10 @@ for (const q of mains) {
     for(let tick=0;tick<30*300;tick++){
       const pos=body.pos;
       const aim=marker.aim(pos,wp,save,dt);
-      if(aim.remaining<reach){result='ok';break;}
+      // A pin can mark a different point inside the real trigger (Main Street).
+      // Require the real drifter to enter the quest radius as well.
+      const inside=objective?.type!=='reach'||Math.hypot(pos.x-wp.x,pos.z-wp.z)<(objective.radius??12);
+      if(aim.remaining<reach && inside){result='ok';break;}
       if(aim.exit){
         // No lift simulation in headlessWorld. Resume at the marked landing.
         const e=aim.exit;

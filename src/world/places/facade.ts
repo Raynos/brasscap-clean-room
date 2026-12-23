@@ -24,7 +24,16 @@ export interface Hole {
   y1: number;
   /** The foot of the blind drawn down in it, where it has one. */
   blind?: number;
+  /** Its lower sash is thrown up: the lower half of it is open air. */
+  up?: boolean;
 }
+
+/** The two sashes of a window, foot and head, the lower first: thrown up, it hangs behind the upper, a hand of it showing. */
+const sashOf = ({ y0, y1, up }: Hole): [number, number][] => {
+  const yM = lerp(y0, y1, 0.52);
+  const by = up ? yM - y0 - 0.1 : 0;
+  return [[y0 + by, yM + 0.02 + by], [yM - 0.02, y1]];
+};
 
 /** Value noise from 0 to 1. */
 const noise = (x: number, y: number): number => noise2(x, y) * 0.5 + 0.5;
@@ -340,6 +349,8 @@ export interface WindowSpec {
   finish: Finish;
   /** Shutters, in this colour. */
   shutter?: Col;
+  /** Given, they are a pair that shuts (hinges.ts): wide enough to meet, both faces made, the sash behind them thrown up so a hand can reach. */
+  hang?: (side: -1 | 1, pin: [x: number, z: number], hand: [x: number, y: number, z: number], build: () => void) => void;
   /** Nothing behind the glass is built but a blind part drawn (there is a real room there). */
   open?: boolean;
   /** The wall behind it is a thin one with a room's lining on its other face: what is seen in it is no deeper than that. */
@@ -347,7 +358,7 @@ export interface WindowSpec {
   seed: number;
 }
 
-export const holeOf = (o: { x: number; y: number; w: number; h: number }): Hole => ({ x0: o.x - o.w / 2, x1: o.x + o.w / 2, y0: o.y - o.h / 2, y1: o.y + o.h / 2 });
+export const holeOf = (o: { x: number; y: number; w: number; h: number; hang?: unknown }): Hole => ({ x0: o.x - o.w / 2, x1: o.x + o.w / 2, y0: o.y - o.h / 2, y1: o.y + o.h / 2, ...(o.hang ? { up: true } : {}) });
 
 /** How far down the blind in an open window comes. */
 export const blindFoot = (s: WindowSpec): number => s.y + s.h / 2 - s.h * (0.2 + 0.12 * hash1(s.seed * 47 + 11));
@@ -390,6 +401,30 @@ export function windowIn(m: MeshBuilder, s: WindowSpec, near: Near): void {
     near(62, () => sashes(m, o, trim, false));
   }
   if (!s.shutter) return;
+  const { hang, shutter: col } = s;
+  if (hang) {
+    // the pin stands out from the wall as far as it takes for a shut leaf to lie on the casing, clear of the head board
+    const reach = w / 2 + CASING + 0.006;
+    const sw = reach - 0.006;
+    const [z0, t] = [PROUD * 0.6, 0.05];
+    const pin = (0.078 + t + z0) / 2;
+    const lh = h + 0.012;
+    for (const sx of [-1, 1] as const) {
+      hang(sx, [x + sx * reach, pin], [x + sx * (reach + sw - 0.04), s.y - 0.06, z0 + t / 2], () => {
+        m.push().translate(x + sx * reach, y0 + 0.008, z0);
+        const cx = sx * (sw / 2 + 0.004);
+        shutter(m, cx, sw, lh, col);
+        // its other face, for when it is shut: the same louvres, and the two straps that carry it on their pins
+        m.push().translate(cx, 0, t).rotate(0, Math.PI, 0);
+        shutter(m, 0, sw, lh, shade(col, 0.94), false);
+        for (const y of [0.045, lh - 0.045]) slab(m, sx * 0.09, y, t + 0.005, sw - 0.18, 0.042, 0.01, IRON_DARK, 'xXyYZ', 0.35);
+        m.pop();
+        for (const y of [0.045, lh - 0.045]) slab(m, 0, y, pin - z0, 0.03, 0.09, 0.03, IRON_DARK, 'xXyYzZ', 0.35);
+        m.pop();
+      });
+    }
+    return;
+  }
   for (const sx of [-1, 1] as const) {
     const sw = w * 0.46;
     // hung by its outer edge from the casing; one in five has dropped off its top hinge
@@ -400,11 +435,11 @@ export function windowIn(m: MeshBuilder, s: WindowSpec, near: Near): void {
   }
 }
 
-/** One louvred shutter, its foot at y = 0, its middle at x. */
-function shutter(m: MeshBuilder, cx: number, w: number, h: number, col: Col): void {
+/** One louvred shutter, its foot at y = 0, its middle at x: the face that looks out, and (`edges`) its four edges. */
+function shutter(m: MeshBuilder, cx: number, w: number, h: number, col: Col, edges = true): void {
   const t = 0.05;
   m.grainPush(1, 0, 1, 0);
-  slab(m, cx, h / 2, t / 2, w, h, t, shade(col, 0.9), 'xXyY');
+  if (edges) slab(m, cx, h / 2, t / 2, w, h, t, shade(col, 0.9), 'xXyY');
   const st = 0.075;
   const xa = cx - w / 2;
   const xb = cx + w / 2;
@@ -429,13 +464,13 @@ function shutter(m: MeshBuilder, cx: number, w: number, h: number, col: Col): vo
 function sashes(m: MeshBuilder, o: Hole, trim: Col, lit: boolean): void {
   const { x0, x1, y0, y1 } = o;
   const x = (x0 + x1) / 2;
-  const yM = lerp(y0, y1, 0.52);
+  const [low, high] = sashOf(o);
   const bar = lit ? mixCol(shade(trim, 0.2), shade(GLASS_LIT, 0.03), 0.35) : shade(trim, 0.5);
   const top = lit ? shade(bar, 1.5) : shade(trim, 0.62);
   const f = 0.052;
   const zu = BACK + 0.05;
   const zl = BACK + 0.015;
-  for (const [a, b, z] of [[y0, yM + 0.02, zl], [yM - 0.02, y1, zu]] as const) {
+  for (const [[a, b], z] of [[low!, zl], [high!, zu]] as const) {
     pane(m, x0, x0 + f, a, b, z, bar);
     pane(m, x1 - f, x1, a, b, z, bar);
     pane(m, x0 + f, x1 - f, a, a + f * (z === zl ? 1.5 : 0.9), z, bar, top);
@@ -820,10 +855,10 @@ export function casingIn(m: MeshBuilder, o: Hole, trim: Col, door: boolean, thic
     pane(m, x0, x1, blind, y1, back + 0.03, 0xb8a47c, 0x8a7a5c);
     slab(m, xc, blind - 0.012, back + 0.03, w, 0.026, 0.02, shade(trim, 0.9), 'yYZ');
   }
-  const yM = lerp(y0, y1, 0.52);
+  const [low, high] = sashOf(o);
   const bar = shade(trim, 0.7);
   const e = 0.052;
-  for (const [a, b, zz] of [[y0, yM + 0.02, back + 0.02], [yM - 0.02, y1, back - 0.02]] as const) {
+  for (const [[a, b], zz] of [[low!, back + 0.02], [high!, back - 0.02]] as const) {
     pane(m, x0, x0 + e, a, b, zz, bar);
     pane(m, x1 - e, x1, a, b, zz, bar);
     pane(m, x0 + e, x1 - e, a, a + e * 1.2, zz, bar);

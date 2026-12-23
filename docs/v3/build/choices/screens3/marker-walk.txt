@@ -2,8 +2,8 @@ mq01.0 no walking mark Cross the roofs to free Sam
 mq01.1 ok 41m from 266.0,18.0,190.0 to 260.9,21.8,208.2 Sit with the one who pulled you out
 mq01.2 ok 27m from 260.9,21.8,208.2 to 258.0,22.6,187.0 Ride the lift up, while it is paid for
 mq01.3 ok 33m from 258.0,250.4,184.3 to 252.0,250.8,151.4 Take the coffee
-mq01.4 ok 81m from 252.0,250.8,151.4 to 242.0,250.4,74.0 Go up Main Street to the sheriff
-mq01.5 ok 31m from 242.0,250.4,74.0 to 219.4,250.4,57.2 Tell the sheriff what Sato counted
+mq01.4 ok 78m from 252.0,250.8,151.4 to 229.0,250.4,74.0 Go up Main Street to the sheriff
+mq01.5 ok 18m from 229.0,250.4,74.0 to 219.4,250.4,57.2 Tell the sheriff what Sato counted
 mq01.6 ok 0m from 219.4,250.4,57.2 to 219.4,250.4,57.2 End of the Line: return to Ada Larkin
 mq02.0 ok 106m from 219.3,250.4,88.0 to 279.1,248.9,22.1 Try the Navies on the coyotes north of town
 mq02.1 ok 155m from 279.1,248.9,22.1 to 142.0,251.4,72.0 Walk out to the Pruitt place
@@ -93,4 +93,4 @@ mq13.3 no walking mark Drive her off the cars from the roofs with rifle and dyna
 mq13.4 no walking mark Finish the Silver Queen on the high trestle
 mq13.5 ok 6m from 261.0,21.8,209.0 to 264.0,19.0,206.0 Take them home to the Halt
 mq13.6 ok 0m from 264.0,19.0,206.0 to 262.5,21.8,207.2 The Silver Queen: return to Ada Larkin
-{ walked: 87, failed: 0, metres: 7825, rides: 21 }
+{ walked: 87, failed: 0, metres: 7808, rides: 21 }

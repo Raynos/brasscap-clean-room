@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../../chars/build';
 import { makeLit } from '../../render/lit';
-import { shapeOf } from './packs';
+import { detailReady, shapeOf } from './packs';
 
 /** A level of a piece as a shape, one for everything that wears it. */
 const shapes = new Map<string, THREE.BufferGeometry | null>();
@@ -52,7 +52,8 @@ export class Part extends THREE.Mesh {
   see(d: number): void {
     const [near, mid, gone] = this.reach;
     this.visible = this.shown && d < gone;
-    const lod = d < near ? 0 : d < mid ? 1 : 2;
+    // (the close level comes later: the middle shape must not be kept under its name)
+    const lod = d < near && detailReady(this.piece) ? 0 : d < mid ? 1 : 2;
     if (lod === this.lod) return;
     this.lod = lod;
     const s = shape(this.piece, lod);

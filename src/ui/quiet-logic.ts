@@ -31,6 +31,12 @@ export interface HudShow {
 export const LINGER = 4;
 export const QUEST_OPEN = 8;
 
+/** A gun at the ready or a wound keeps the plate, but the shortcuts can
+ * still retire. An active cooldown resets sinceStir in Hud.cooldown. */
+export function deskIdle(now: number, awakeUntil: number, fight: boolean, sinceStir: number): boolean {
+  return !fight && now >= awakeUntil && sinceStir >= LINGER;
+}
+
 export function hudShow(f: HudFacts): HudShow {
   const hurt = f.hp < f.hpMax - 0.5;
   const winded = f.stamina < f.staminaMax - 0.01;

@@ -555,7 +555,11 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
   );
 
   // ---- collision: the body, the decks (walkable), the steps, the rails
-  d.solid(x, z, yaw, gy, 0, (h + rise) / 2, -dep / 2, w / 2, (h + rise) / 2 + 0.5, dep / 2);
+  d.solid(x, z, yaw, gy, 0, (h - 0.5) / 2, -dep / 2, w / 2, (h + 0.5) / 2, dep / 2);
+  // (its roof as `gableRoof` lays it: a box to the ridge was half a metre of air for whoever got up there)
+  const over = (mid: number, half: number): [number, number][] => [[mid - half, h - 0.3], [mid + half, h - 0.3], [mid + half, h + 0.09], [mid, h + rise + 0.09], [mid - half, h + 0.09]];
+  if (sideGable) d.prism(x, z, yaw, gy, over(-dep / 2, dep / 2), -w / 2, w / 2, true);
+  else d.prism(x, z, yaw, gy, over(0, w / 2), -dep, 0);
   if (pd && !s.onDeck) {
     d.solid(x, z, yaw, gy, (xl + xr) / 2, fl / 2 - 0.3, pd / 2, (xr - xl) / 2, fl / 2 + 0.3, pd / 2);
     for (const u of steps) d.solid(x, z, yaw, gy, u, fl / 4 - 0.3, pd + 0.24, 0.85, fl / 4 + 0.3, 0.23);
@@ -673,7 +677,10 @@ export function stoneChimney(d: Dresser, x: number, z: number, yaw: number, o: {
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, o.top / 2, 0.36, bw / 2, o.top / 2 + 0.3, 0.4);
+  // wide to its shoulder, drawn in over 0.8 m, and the stack
+  d.solid(x, z, yaw, gy, 0, (o.shoulder - 0.3) / 2, 0.36, bw / 2, (o.shoulder + 0.3) / 2, 0.4);
+  d.prism(x, z, yaw, gy, [[-bw / 2, o.shoulder - 0.1], [bw / 2, o.shoulder - 0.1], [bw / 2, o.shoulder], [0.43, o.shoulder + 0.8], [-0.43, o.shoulder + 0.8], [-bw / 2, o.shoulder]], -0.04, 0.7);
+  d.solid(x, z, yaw, gy, 0, (o.shoulder + o.top) / 2 + 0.03, 0.3, 0.43, (o.top - o.shoulder) / 2 + 0.03, 0.34);
 }
 
 // ------------------------------------------------------------------ the barn
@@ -889,7 +896,10 @@ export function barn(d: Dresser, x: number, z: number, yaw: number, parts: BarnP
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, RY / 2, -dep / 2, w / 2, RY / 2 + 0.5, dep / 2);
+  d.solid(x, z, yaw, gy, 0, (h - 0.5) / 2, -dep / 2, w / 2, (h + 0.5) / 2, dep / 2);
+  // the gambrel over it: at the wall, at the knee, at the ridge
+  const wy = h - 0.43 + (0.4 / (w / 2 + 0.4 - KX)) * (KY - h + 0.52);
+  d.prism(x, z, yaw, gy, [[-w / 2, h - 0.5], [w / 2, h - 0.5], [w / 2, wy], [KX, KY + 0.09], [0, RY + 0.09], [-KX, KY + 0.09], [-w / 2, wy]], -dep, 0);
   for (let i = 0; i < 4; i++) {
     const pz = -3.1 + (i * (-dep + 3 + 0.2)) / 3;
     const c = Math.cos(yaw);

@@ -196,6 +196,7 @@ export const RIM_SPAWNS: SpawnDef[] = [
     def: 'boss_old_thunder',
     x: 350,
     z: 412,
+    y: 250.7,
     yaw: -Math.PI / 2,
     camp: 'high_rim.old_thunder',
     respawn: 0,

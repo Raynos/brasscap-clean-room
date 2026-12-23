@@ -473,9 +473,9 @@ const C: Record<string, ClipDef> = {
     fadeIn: 0.4,
     fadeOut: 0.2,
     keys: [
-      { t: 0, r: { armR: [0.1, 0, -0.5], foreR: [-0.55, 0, 0], handR: [0.2, 0, 0], armL: [0.05, 0, 0.35], foreL: [-0.3, 0, 0], chest: [0.06, -0.12, 0], head: [0.05, 0.1, 0], thighL: [0, 0, 0.14], thighR: [0, 0, -0.14] }, hips: [0, -0.03, 0] },
-      { t: 0.5, r: { armR: [0.12, 0, -0.52], foreR: [-0.6, 0, 0], handR: [0.1, 0, 0], armL: [0.05, 0, 0.36], foreL: [-0.32, 0, 0], chest: [0.08, -0.12, 0], head: [0.05, 0.1, 0], thighL: [0, 0, 0.14], thighR: [0, 0, -0.14] }, hips: [0, -0.04, 0] },
-      { t: 1, r: { armR: [0.1, 0, -0.5], foreR: [-0.55, 0, 0], handR: [0.2, 0, 0], armL: [0.05, 0, 0.35], foreL: [-0.3, 0, 0], chest: [0.06, -0.12, 0], head: [0.05, 0.1, 0], thighL: [0, 0, 0.14], thighR: [0, 0, -0.14] }, hips: [0, -0.03, 0] },
+      { t: 0, r: { armR: [0.1, 0, -0.5], foreR: [-0.55, 0, 0], handR: [0.2, 0, 0], armL: [0.05, 0, 0.35], foreL: [-0.3, 0, 0], chest: [0.06, -0.12, 0], head: [0.05, 0.1, 0], hips: [0, 0.09, 0.015] }, hips: [0, -0.03, 0] },
+      { t: 0.5, r: { armR: [0.12, 0, -0.52], foreR: [-0.6, 0, 0], handR: [0.1, 0, 0], armL: [0.05, 0, 0.36], foreL: [-0.32, 0, 0], chest: [0.08, -0.12, 0], head: [0.05, 0.1, 0], hips: [0, 0.09, 0.015] }, hips: [0, -0.04, 0] },
+      { t: 1, r: { armR: [0.1, 0, -0.5], foreR: [-0.55, 0, 0], handR: [0.2, 0, 0], armL: [0.05, 0, 0.35], foreL: [-0.3, 0, 0], chest: [0.06, -0.12, 0], head: [0.05, 0.1, 0], hips: [0, 0.09, 0.015] }, hips: [0, -0.03, 0] },
     ],
   },
   // --- town life
@@ -498,9 +498,9 @@ const C: Record<string, ClipDef> = {
     fadeIn: 0.4,
     fadeOut: 0.4,
     keys: [
-      { t: 0, r: { chest: [-0.08, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], thighR: [-0.5, 0, 0], shinR: [1.3, 0, 0], head: [0.12, 0, 0] }, hips: [0, -0.02, -0.05] },
-      { t: 0.5, r: { chest: [-0.06, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], thighR: [-0.5, 0, 0], shinR: [1.3, 0, 0], head: [0.1, 0.25, 0] }, hips: [0, -0.02, -0.05] },
-      { t: 1, r: { chest: [-0.08, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], thighR: [-0.5, 0, 0], shinR: [1.3, 0, 0], head: [0.12, 0, 0] }, hips: [0, -0.02, -0.05] },
+      { t: 0, r: { chest: [-0.08, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], hips: [0, 0.17, 0.065], head: [0.12, 0, 0] }, hips: [0.055, -0.035, -0.05] },
+      { t: 0.5, r: { chest: [-0.06, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], hips: [0, 0.17, 0.065], head: [0.1, 0.25, 0] }, hips: [0.055, -0.035, -0.05] },
+      { t: 1, r: { chest: [-0.08, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], hips: [0, 0.17, 0.065], head: [0.12, 0, 0] }, hips: [0.055, -0.035, -0.05] },
     ],
   },
   ...SEAT_CLIPS,
@@ -973,6 +973,8 @@ export class HumanAnim {
   play(name: string, opts: { impact?: Impact; folded?: boolean; speed?: number; fadeIn?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
+    // He was already waiting in the street. Release the idle before the draw.
+    if (name === 'duel_ready') this.stop('lean');
     if (name === 'roll' && ++this.rolls % 3 === 0 && !this.rollHat && RollHat.fits(this.human)) this.rollHat = new RollHat();
     if (ACTING_CLIPS[name] || name.startsWith('death_')) this.rollHat = undefined;
     if (this.acting && (opts.exclusive !== false || ACTING_CLIPS[name])) this.stop(this.acting.name);
@@ -1790,7 +1792,7 @@ export class HumanAnim {
         const th = i === 0 ? B.thighL : B.thighR;
         const knee = rot[(th + 1) * 3]!;
         turned(0, -HUMAN.thigh - HUMAN.shin * Math.cos(knee), -HUMAN.shin * Math.sin(knee), rot[th * 3]!, rot[th * 3 + 1]!, rot[th * 3 + 2]!);
-        turned((i === 0 ? HUMAN.hipX : -HUMAN.hipX) + _x, -0.03 + _y, _z, hx, hy, hz);
+        turned(this.rig.rest[th].x + _x, -0.03 + _y, _z, hx, hy, hz);
         st.capture(i as 0 | 1, px + _x, pz + _z);
       }
       this.drop = 0;
@@ -1808,7 +1810,8 @@ export class HumanAnim {
       const s = Math.sin(p);
       const along = (p >= 0 ? BALL : -HEEL) * (1 - c) + ANKLE * s;
       const up = (p >= 0 ? BALL : -HEEL) * s + ANKLE * c + f.y;
-      turned(i === 0 ? HUMAN.hipX : -HUMAN.hipX, -0.03, 0, hx, hy, hz);
+      // The older bodies vary the hip sockets with the width of the belt.
+      turned(this.rig.rest[i === 0 ? B.thighL : B.thighR].x, -0.03, 0, hx, hy, hz);
       const dx = f.x + Math.sin(f.yaw) * along - px - _x;
       const dz = f.z + Math.cos(f.yaw) * along - pz - _z;
       const dy = up - (HUMAN.hipY + off[1]! + _y);
