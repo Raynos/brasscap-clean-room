@@ -265,7 +265,7 @@ export class Mob implements MobView {
   ) {
     this.random = new Rng(seed * 2654435761 + 17);
     this.brain = brain;
-    this.body = standing ?? buildBody(def, seed);
+    this.body = standing ?? buildBody(def, seed, host.physics);
     this.plate = plateOf(def, this.body.armored);
     this.maxHp = Math.max(1, Math.round(enemyBaseHp(level) * def.hpMult * (1 - this.plate)));
     this.hp = this.maxHp;
