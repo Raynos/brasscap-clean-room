@@ -102,7 +102,7 @@ export class Train implements System {
   private fixed = -1;
   private holds = new Holds();
   private smokeT = 0;
-  /** A scene draws the engine's smoke and steam itself (story/sets). */
+  /** A scene draws the engine's smoke and steam itself, and has its own lamps: no brakeman's lantern either (story/sets). */
   quiet = false;
   private landY = 0;
   /** Where the rider last stood, in the car's own space. */
@@ -621,8 +621,9 @@ export class Train implements System {
       const s = Math.sin(dyaw);
       pl.carry(was.pos.x + rx * c + rz * s, pl.pos.y + (was.pos.y - was.ppos.y), was.pos.z - rx * s + rz * c, dyaw);
       this.g.cam.director.carry(dyaw);
-    } else if (this.airborneFrom && pl.mode === 'move') {
-      // (in the air over a car on a bend: round with it, as well as along)
+    } else if (this.airborneFrom && pl.mode === 'move' && this.g.trainFight?.bess) {
+      // Follow the bend over Bess's barrels. On the opening run the
+      // departing car's turn can sweep a jump off the next car's edge.
       const v = this.airborneFrom;
       const dyaw = Math.atan2(Math.sin(v.yaw - v.pyaw), Math.cos(v.yaw - v.pyaw));
       const o = aloft(pl.pos.x - v.ppos.x, pl.pos.z - v.ppos.z, dyaw);
@@ -827,6 +828,8 @@ export class Train implements System {
     const car = this.riding;
     const under = !!car && g.terrain.heightAt(car.pos.x, car.pos.z) - car.pos.y > 10;
     this.lanternK += ((under ? 1 : 0) - this.lanternK) * Math.min(1, dt * 2.5);
+    // (half a second under an overhang, 2 m from a face in close-up, and the whole picture was white)
+    if (this.quiet) this.lanternK = 0;
     if (car && this.lanternK > 0.02) {
       // (at roof height, not above it: over the rider's head it would be up in the rock of a low bore)
       // (held for a set piece it is a small flame that lights who stands by it: at its full reach it dyed the walls,

@@ -1,5 +1,6 @@
 // Rockfall at the joints between the baked cliff and its apron. Coordinates
 // on steep ground refer to the exposed face, not the top of the mesa above it.
+import { Euler, Quaternion, Vector3 } from 'three';
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { levelOf } from '../props/packs';
@@ -60,8 +61,18 @@ function widowsBend(d: Dresser): void {
     const { p } = fan.seat(u, v);
     d.put(name, p.x, p.y - 0.12, p.z, yaw, size, [0.35, 0.47, 0.52]);
   };
-  green('juniper_a', 2.13, 0.37, -0.9, 1.06);
-  green('juniper_b', 6.39, 0.23, 2.5, 0.98);
+  // A tree on a bank this steep leans out of it, and is set `deep` metres into it along the slope's own normal:
+  // upright, half its roots end in the air (props/roots.world.test.ts).
+  const juniper = (name: string, u: number, v: number, yaw: number, size: number, lean: number, deep: number) => {
+    const { p, normal } = fan.seat(u, v);
+    const up = new Vector3(normal.x, 0, normal.z).normalize().multiplyScalar(Math.sin(lean)).setY(Math.cos(lean));
+    const turn = new Quaternion().setFromUnitVectors(new Vector3(0, 1, 0), up).multiply(new Quaternion().setFromAxisAngle(new Vector3(0, 1, 0), yaw));
+    const e = new Euler().setFromQuaternion(turn);
+    p.addScaledVector(normal, -deep);
+    d.put(name, p.x, p.y, p.z, e.y, size, [0.35, 0.47, 0.52], size, e.x, e.z);
+  };
+  juniper('juniper_a', 2.13, 0.37, -0.9, 1.06, 0.62, 0.38);
+  juniper('juniper_b', 6.39, 0.23, 2.5, 0.98, 0.42, 0.24);
   green('sage_a', 1.74, 0.51, 0.43, 1.08);
   green('sage_a', 3.46, 0.32, 0.6, 1.34);
   green('sage_c', 3.72, 0.36, 2.3, 1.06);
@@ -107,7 +118,9 @@ export function buildScree(d: Dresser): void {
   ]);
   // The Needles. The telegraph post stands in the gap above the sign.
   rubble(d, 154, [
-    [438.28, 50.1, 436.89, 51.27, -1.1, 1.01, 'block', 0.14],
+    // Tuck the block and its gravel into the north end of the bed,
+    // leaving room to turn along the foot of the wall from the post.
+    [438.32, 48.55, 436.93, 49.72, -1.1, 1.01, 'block', 0.14],
     [438.35, 56.51, 436.4, 56.4, -1.58, 1.27, 'boulder'],
     [438.82, 59.4, 436.9, 59.54, -2.05, 0.77, 'slab'],
     [441.06, 62.51, 439.3, 63.28, -1.49, 0.91, 'boulder'],

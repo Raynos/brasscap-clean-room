@@ -184,6 +184,8 @@ export class HandSet extends SceneSet {
 
   /** The maul: along the shoulders, a hand on the end of it; then round and through. */
   private shoulder(b: Actor): void {
+    // (her own body may come after the plain one was given it: it goes along)
+    if (this.maul.mesh.parent !== b.human.sockets.handR) b.human.sockets.handR.add(this.maul.mesh);
     const h = b.human;
     const s = this.t - BEATS.blow;
     if (s < 0) {
