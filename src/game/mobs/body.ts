@@ -175,6 +175,9 @@ export class HumanBody implements Body {
     castsDynamic(h.root);
     this.own = 'on';
     a.update(0);
+    // (Bess's lever belongs to the boiler that only her old body carries: on this one it hung in the air at her shoulder)
+    const lever = h.root.getObjectByName('steamValve');
+    if (lever) lever.visible = false;
     disposeTree(root, [old.material]);
     root.removeFromParent();
   }
