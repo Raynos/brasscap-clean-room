@@ -9,7 +9,7 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUPS_PLATFORM, RAPIER } from '../physics/physics';
 import { castsDynamic } from '../render/shadows';
-import { LONGROPE, PRUITT_LINE } from '../world/places/crossings';
+import { LONGROPE, PRUITT_LINE } from '../world/place-data';
 import type { Game, System } from './game';
 import { rideMaterial } from './rides';
 import { ZIP, wireGrade, wireLength, wirePoint, zipSpeed, type Wire } from './zipline-logic';

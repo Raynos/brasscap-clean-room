@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { MeshBuilder, shade } from '../../chars/build';
 import { CAGE_H } from '../../game/ride-solids';
 import { rideMaterial } from '../../game/rides';
-import { LONG_DROP } from '../../world/places/canyon';
+import { LONG_DROP } from '../../world/place-data';
 import { feel } from './pose';
 import { input } from '../../input';
 import { SceneSet } from './set';

@@ -21,8 +21,8 @@ export const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string
   wen_cage: { dx: 5.2, dz: -2.5, label: 'Cut Wen Li loose' },
   // at the Pump House driver's stand, the bare valve spindle (world/places/mines-north.ts): (304.9, 57.95) off pump_house (300, 60)
   main_pump: { dx: 4.9, dz: -2.05, label: 'Fit the valve wheel' },
-  // clear of the points lever's collider at (335, 474): (337.4, 475.2) off underhalt (330, 470)
-  deep_line_points: { dx: 7.4, dz: 5.2, label: 'Throw the points' },
+  // on the platform side of the points lever, a metre clear of its collider at (335, 474) and 3.6 m from the middle of the rails
+  deep_line_points: { dx: 4.8, dz: 2.9, label: 'Throw the points' },
   wire_splice_hill: { dx: 2, dz: -2.5, label: 'Splice the wire' },
   boot_hill_ossuary: { dx: -3, dz: -4, label: 'Lay the lockets to rest' },
   // at the foot of the spire, on the level: up on it nobody can stand
