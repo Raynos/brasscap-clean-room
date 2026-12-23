@@ -253,6 +253,7 @@ export class Hud {
     this.promptEl = el('div', 'prompt', `<span class="k"></span><span class="tx"></span>`);
     this.promptKey = this.promptEl.querySelector('.k')!;
     this.promptText = this.promptEl.querySelector('.tx')!;
+    input.bindButton(this.promptText, 'interact', { tapOrLook: true });
     input.bindButton(this.promptEl, 'interact');
     this.cross = el('div', 'cross', '<i></i><i></i><i></i><i></i><i></i>');
     this.ammo = el('div', 'ammo', '<b>6</b><small>/ 24</small>');

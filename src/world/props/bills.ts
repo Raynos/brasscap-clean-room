@@ -1,6 +1,7 @@
 // What is printed: wanted posters, handbills, notices, a newspaper, crate stencils, bottle and tin
 // labels, playing cards. Every one is set in the game's own type and drawn here; the likenesses on
 // the posters are cut like a wood engraving, all of them people of this game and of nowhere else.
+import { portrait } from './portraits';
 import { set, type Face } from './letters';
 
 type Ctx = CanvasRenderingContext2D;
@@ -285,18 +286,18 @@ function likeness(c: Ctx, x: number, y: number, w: number, h: number, o: Face_, 
   c.strokeRect(x, y, w, h);
 }
 
-const wanted = (name: string, pay: string, crime: string, face: Face_, tone: string, dead = true): Painter => ({
+const wanted = (i: number, name: string, pay: string, crime: string, face: Face_, tone: string, dead = true): Painter => ({
   shape: 0.76,
-  w: 0.5,
+  w: i >= 13 ? 0.32 : 0.43,
   paint: (c, W, H, r) => {
     sheet(c, W, H, r, tone);
     full(c, 'Wanted', W, H * 0.05, H * 0.155, 'slab', INK, 0.88);
     type(c, dead ? 'Dead or Alive' : 'Alive', W, H * 0.225, H * 0.05, 'tuscan', RED, 0.8, 0.16);
-    likeness(c, W * 0.17, H * 0.295, W * 0.66, H * 0.385, face, r);
+    if (!portrait(c, i, W, H)) likeness(c, W * 0.17, H * 0.295, W * 0.66, H * 0.385, face, r);
     full(c, name, W, H * 0.7, H * 0.066, 'slab', INK, 0.84);
     type(c, crime, W, H * 0.782, H * 0.028, 'gothic', INK, 0.84, 0.2);
     full(c, pay, W, H * 0.825, H * 0.095, 'tuscan', RED, 0.6);
-    type(c, 'Reward', W, H * 0.93, H * 0.036, 'slab', INK, 0.5, 0.3);
+    type(c, i >= 13 ? 'At the sheriff’s' : 'Reward', W, H * 0.93, H * 0.036, 'slab', INK, 0.5, 0.3);
     dry(c, W, H, r);
   },
 });
@@ -494,11 +495,14 @@ const card = (rank: string, suit: keyof typeof SUITS): Painter => ({
 
 export const PRINTS: Record<string, Painter> = {
   // the board outside the sheriff's: the bounties of data/quests.ts, by name and price
-  'wanted-jim': wanted('Dandy Jim', '$40', 'Murder of Dep. A. Clay', { hat: 'bowler', hair: 'short', tash: 'thin', collar: 'tie' }, '#e2d3ab'),
-  'wanted-kate': wanted('Coyote Kate', '$55', 'Graves, horses, one knife', { hat: 'wide', hair: 'braid', scarf: true, collar: 'open', wide: 0.92 }, '#dccba2'),
-  'wanted-deacon': wanted('The Deacon', '$75', 'Trafficking in souls', { hat: 'flat', hair: 'long', beard: 'chin', collar: 'priest', wide: 0.95 }, '#e8dcbc'),
-  'wanted-ezra': wanted('One-Eyed Ezra', '$90', 'Four stage drivers, unseen', { hat: 'none', hair: 'bald', patch: true, beard: 'full', collar: 'open', wide: 1.08 }, '#e6d8b4'),
-  'wanted-hale': wanted('Three-Finger Hale', '$55', 'Tin Hand · shoots with the left', { hat: 'high', hair: 'short', tash: 'drooped', beard: 'stubble', collar: 'open' }, '#dfd0a8'),
+  'wanted-malone': wanted(13, 'Mule-Kick Malone', 'Enquire', 'Powder Boss', { hat: 'wide', hair: 'short', beard: 'full', collar: 'open' }, '#dec698', false),
+  'wanted-voss': wanted(14, 'Iron Sergeant Voss', 'Enquire', 'Crowe’s Own', { hat: 'high', hair: 'short', collar: 'open' }, '#e6d8b4', false),
+  'wanted-marshal': wanted(15, 'The Tin Marshal', 'Enquire', 'Tin Hand', { hat: 'flat', hair: 'short', collar: 'open' }, '#dfd0a8', false),
+  'wanted-jim': wanted(0, 'Dandy Jim', '$40', 'Murder of Dep. A. Clay', { hat: 'bowler', hair: 'short', tash: 'thin', collar: 'tie' }, '#e2d3ab'),
+  'wanted-kate': wanted(1, 'Coyote Kate', '$55', 'Graves, horses, one knife', { hat: 'wide', hair: 'braid', scarf: true, collar: 'open', wide: 0.92 }, '#dccba2'),
+  'wanted-deacon': wanted(2, 'The Deacon', '$75', 'Trafficking in souls', { hat: 'flat', hair: 'long', beard: 'chin', collar: 'priest', wide: 0.95 }, '#e8dcbc'),
+  'wanted-ezra': wanted(3, 'One-Eyed Ezra', '$90', 'Four stage drivers, unseen', { hat: 'none', hair: 'bald', patch: true, beard: 'full', collar: 'open', wide: 1.08 }, '#e6d8b4'),
+  'wanted-hale': wanted(4, 'Three-Finger Hale', '$55', 'Tin Hand · shoots with the left', { hat: 'high', hair: 'short', tash: 'drooped', beard: 'stubble', collar: 'open' }, '#dfd0a8'),
 
   'bill-dance': bill([['The Brass Bell', 0.1, 'tuscan', true], ['Dance', 0.2, 'slab'], ['Saturday night', 0.075, 'slab'], ['—', 0.04, 'slab'], ['Fiddle & piano', 0.06, 'gothic'], ['Ladies free', 0.085, 'tuscan', true], ['Guns at the bar', 0.055, 'gothic']], 0.72, 0.4),
   'bill-stage': bill([['Overland Stage', 0.1, 'slab'], ['Fort Mercy', 0.12, 'tuscan', true], ['Daily at six', 0.08, 'slab'], ['Fare $4', 0.12, 'slab'], ['Walk the bad hills', 0.05, 'gothic']], 0.72, 0.4, '#e6dab8', 0, steam, 0.2),

@@ -57,9 +57,10 @@
   font: 600 15px/18px Georgia, serif;
   text-transform: none;
   letter-spacing: 0;
-  max-width: 93px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  max-width: 134px;
+  padding: 2px 3px;
+  white-space: normal;
+  text-wrap: balance;
   background: #21120ede;
 }
 #ui.ph:not(.desktop) :is(.prompt .tx, .feed .t, .coach.on, .target .nm, .bossbar .nm, .bossbar .nm em, .banner p) {

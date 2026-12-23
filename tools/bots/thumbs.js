@@ -82,7 +82,7 @@ window.__thumbs = (g, input) => {
       case 'heal':
         return void press(q('.actions .b-heal'));
       case 'interact':
-        return void press(q('.prompt'));
+        return void press(q('.prompt.on .k'));
       case 'ranged':
         return void press(q('.actions .b-draw'));
       case 'melee':

@@ -12,6 +12,12 @@ import './timetable.css';
 import { dailyNotice } from './notices';
 import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
+import { railMask } from '../game/extras/rail-sites';
+import { PAYROLL, type Payroll } from '../game/extras/payroll';
+import { PORTRAITS } from '../world/props/portraits';
+import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
+import { buyFit, FITS, fitName, fittings, fittedGun } from '../game/extras/fittings';
+import { formatClock } from '../game/extras/logic';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
 import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RARITY_NAME } from '../game/data';
 import type { Conversation, IQuestLog, QuestView, Waypoint } from '../game/quests/types';
@@ -33,6 +39,13 @@ function tapWord(): string {
   return input.device === 'touch' ? 'Tap' : 'Click';
 }
 
+function woodcut(id: string): string {
+  const faces = PORTRAITS[id];
+  if (!faces) return icon('hat');
+  const cuts = faces.map(i => `<i style="background-position:${i % 4 * 100 / 3}% ${(i >> 2) * 100 / 3}%"></i>`).join('');
+  return `<div class="woodcut" aria-hidden="true">${icon('hat')}${cuts}</div>`;
+}
+
 function stockSummary(def: AnyItemDef, st: PlayerState): string {
   const slot = targetSlot(def, st);
   return slot ? headline(def, slot, st) || typeLine(def) : typeLine(def);
@@ -42,6 +55,8 @@ export type PanelName = 'map' | 'bags' | 'quests' | 'character' | 'chat' | 'paus
 type Mode = PanelName | 'shop';
 
 export interface PanelDeps {
+  payroll?: () => Payroll;
+  requestSave?: () => void;
   /** hud.panels */
   root: HTMLElement;
   state: PlayerState;
@@ -316,6 +331,7 @@ function fmtStat(v: number, f: Fmt, sign = false): string {
 }
 
 function weaponStats(w: WeaponDef, st: PlayerState): Stat[] {
+  if (!fittings(w)) w = fittedGun(w, st.save)!;
   const out: Stat[] = [];
   const lvl = st.level;
   const melee = w.slot === 'melee';
@@ -472,7 +488,7 @@ export class Panels {
   private chatRev = -1;
   private chatOn = false;
   private selQuest: string | null = null;
-  private shop: { id: string; npc: string; tab: 'buy' | 'sell'; sel: string | null } = { id: '', npc: '', tab: 'buy', sel: null };
+  private shop: { id: string; npc: string; tab: 'buy' | 'sell' | 'fit'; sel: string | null } = { id: '', npc: '', tab: 'buy', sel: null };
   private qty = 1;
   private compareSlot: EquipSlot | null = null;
   private heldPointer: number | null = null;
@@ -493,6 +509,7 @@ export class Panels {
   private view: MapView;
   private marks: MapMark[] = [];
   private marksN = -1;
+  private railOpen = 0;
   private wps: Waypoint[] = [];
   private wpRev = -1;
   private pins: MapPin[] = [];
@@ -503,6 +520,7 @@ export class Panels {
 
   // dialogue
   private talk: Talk | null = null;
+  private payrollSheet = false;
   private cueSeen = false;
   private readonly focus: PanelFocus;
 
@@ -651,6 +669,7 @@ export class Panels {
   }
 
   openDialogue(conv: Conversation, done: () => void): void {
+    this.payrollSheet = false;
     if (this.mode) this.hideSheet();
     const steps: Step[] = [];
     // The board hands us a notice followed by today's posters. Keep them
@@ -765,7 +784,7 @@ export class Panels {
       this.selSlot = null;
       this.selRec = null;
     }
-    if (tab === 'buy' || tab === 'sell') this.shop.tab = tab;
+    if (tab === 'buy' || tab === 'sell' || (tab === 'fit' && this.shop.id === 'shop_gunsmith')) this.shop.tab = tab;
     this.render(false);
   }
 
@@ -950,7 +969,7 @@ export class Panels {
         return;
       case 'tab':
         if (this.mode === 'quests') this.qTab = arg as typeof this.qTab;
-        if (this.mode === 'shop') this.shop.tab = arg as 'buy' | 'sell';
+        if (this.mode === 'shop') this.shop.tab = arg as typeof this.shop.tab;
         if (this.mode === 'character') this.cTab = arg as typeof this.cTab;
         if (this.mode === 'chat') this.chatTab = arg as ChatTab;
         this.clearSelection();
@@ -1106,6 +1125,51 @@ export class Panels {
       }
 
       // ---- shop
+      case 'fit': {
+        if (this.mode !== 'shop' || this.shop.id !== 'shop_gunsmith' || this.shop.tab !== 'fit') return;
+        const [id, bit] = arg.split(':');
+        const f = FITS.find(f => f.bit === Number(bit));
+        if (!id || !f || !st.canAfford(f.price)) return;
+        const gun = getDef(id);
+        if (gun?.type !== 'weapon') return;
+        const name = fitName(gun.cls, f);
+        this.confirm(`Fit ${name.toLowerCase()}?`, `${gun.name} · $${f.price}. You'll have $${st.money - f.price} left.`, 'Fit', () => {
+          if (buyFit(st, id, f.bit)) { this.render(false); this.flash(name + ' fitted'); }
+          else this.flash('Check the gun and your purse.', true);
+        });
+        return;
+      }
+      case 'buy-car': {
+        if (this.talk?.conv.npc !== 'board') return;
+        const i = Number(arg);
+        const stage = CAR_STAGES[i];
+        if (!stage || !st.canAfford(stage.price)) return;
+        this.confirm(`${stage.name} · $${stage.price}`, `${stage.note} You'll have $${st.money - stage.price} left.`, 'Buy', () => {
+          if (!buyCarStage(st, i)) return;
+          this.deps.requestSave?.();
+          this.showStep();
+          this.flash('Railway car · ' + stage.name);
+        });
+        return;
+      }
+      case 'run-list': {
+        if (this.talk?.conv.npc !== 'board') return;
+        const run = this.deps.payroll?.();
+        if (!run?.available) return;
+        if (run.active) {
+          this.confirm('Call off the run?', 'You will forfeit the pay.', 'Call off', () => { run.stop(); this.close(); });
+        } else {
+          this.payrollSheet = !this.payrollSheet;
+          this.showStep();
+        }
+        return;
+      }
+      case 'run-take': {
+        if (this.talk?.conv.npc !== 'board' || !this.payrollSheet) return;
+        if (this.deps.payroll?.().start(Number(arg))) this.close();
+        else this.flash('Finish the job at hand first.', true);
+        return;
+      }
       case 'poster': {
         const t = this.talk;
         if (t?.conv.npc !== 'board') return;
@@ -1328,6 +1392,7 @@ export class Panels {
         tabs = this.tabsHtml([
           ['buy', 'Buy', -1],
           ['sell', 'Sell', -1],
+          ...(this.shop.id === 'shop_gunsmith' ? [['fit', 'Fit gun', -1] as [string, string, number]] : []),
         ], this.shop.tab);
         html = this.shopHtml();
         break;
@@ -1843,9 +1908,11 @@ export class Panels {
 
   private syncMarks(): void {
     const disc = this.deps.state.save.discovered;
-    if (disc.length !== this.marksN) {
+    const mask = railMask(this.deps.state.save.flags);
+    if (disc.length !== this.marksN || mask !== this.railOpen) {
       this.marksN = disc.length;
-      buildMarks(disc, this.marks);
+      this.railOpen = mask;
+      buildMarks(disc, this.marks, this.deps.state.save.flags);
       this.mapDirty = true;
     }
     const rev = this.deps.quests.revision;
@@ -1899,6 +1966,7 @@ export class Panels {
         <div class="poi-h"><span class="pg ${m.named ? (m.travel ? 'tr' : m.kind) : 'unk'}">${m.named ? icon(poiGlyph(m)) : '?'}</span><div><h3>${m.named ? esc(m.name) : 'Unexplored'}</h3><p>${m.named ? `${kind} · ` : ''}${esc(reg?.[0] ?? '')}${reg ? ` <span class="dim">${reg[1]}</span>` : ''}</p></div></div>
         <p class="poi-d">${here ? `${icon('compass')}You are here` : `${icon('compass')}${Math.round(dist)} m ${this.bearing(poi.x - p.x, poi.z - p.z)}`}</p>
         ${!m.named ? `<p class="pn-none">Something is out here. Ride closer to find out.</p>` : ''}
+        ${m.reopened ? `<p class="poi-q">${icon('flag')}${esc(m.reopened)}</p>` : ''}
         ${wpHere.map((w) => `<p class="poi-q">${icon('bang')}${esc(w.label)}</p>`).join('')}
         ${m.named && m.kind === 'activity' ? activitiesAt(poi.x, poi.z).map((a) => this.bestHtml(a.id)).join('') : ''}
         ${m.travel && !m.discovered ? `<p class="pn-none">Find this hitching post on horseback to ride here from any other.</p>` : ''}
@@ -1976,6 +2044,7 @@ export class Panels {
       ${item('qp offer', '!', 'Work offered')}
       ${item('qp handin', '?', 'Pay waiting')}
       ${item('tr', 'horseshoe', 'Hitching post')}
+      ${this.railOpen ? item('reopened', 'flag', 'Line reopened') : ''}
       ${item('activity', 'aim', 'Pastime')}
     </ul><h6 class="leg-h">The country</h6><ul class="leg">
       ${item('town', 'town', 'Town')}
@@ -2169,9 +2238,33 @@ export class Panels {
     return Math.max(1, s?.count ?? 1);
   }
 
+  private fitList(): string {
+    const st = this.deps.state;
+    const seen = new Set<string>();
+    let list = '';
+    for (const slot of ['ranged', 'ranged2'] as const) {
+      const w = st.weapon(slot);
+      if (!w || seen.has(w.id)) continue;
+      seen.add(w.id);
+      list += '<h3>' + esc(w.name) + '</h3>';
+      for (const f of FITS) {
+        const on = !!(fittings(w) & f.bit);
+        const v = w[f.stat]! / (f.stat === 'reload' ? Math.max(.5, st.reloadSpeed) : 1);
+        const fmt = (x: number) => Number(x.toFixed(3)) + f.unit;
+        const change = fmt(v) + (on ? '' : ' → ' + fmt(v * f.scale));
+        list += `<button type="button" class="row stk" data-act="fit" data-arg="${w.id}:${f.bit}" ${on || st.money < f.price ? 'disabled' : ''}>
+          <span class="rw-t"><b>${fitName(w.cls, f)}</b><small>${f.label} · ${change}</small></span>
+          ${on ? '<strong>Fitted</strong>' : coin(f.price, st.money < f.price ? 'bad' : '')}</button>`;
+      }
+    }
+    return `<div class="shop gun-fits"><div class="purse">${coin(st.money)} <span>Fitch’s bench</span></div>
+      <div class="rows">${list || this.emptyHtml('hat', 'No gun in hand', 'Equip a gun, then bring it to Fitch.')}</div></div>`;
+  }
+
   private shopHtml(): string {
     const st = this.deps.state;
     const tab = this.shop.tab;
+    if (tab === 'fit') return this.fitList();
     let list = '';
     let detail = '';
     let foot = '';
@@ -2502,16 +2595,32 @@ export class Panels {
     const who = s.k === 'line' ? (me ? undefined : getNpc(s.who)) : npc;
     const board = t.conv.npc === 'board';
     const name = me ? 'You' : (who?.name ?? npc?.name ?? (board ? 'Bounty Board' : ''));
-    const role = me ? '' : (who?.role ?? (board && s.k === 'line' ? 'TODAY' : ''));
+    const role = me ? '' : (who?.role ?? (board && s.k === 'line' ? (this.payrollSheet ? 'SILVER PAYROLL' : 'TODAY') : ''));
     const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('coin')}<span>Trade</span></button>` : '';
     let body = '';
     let acts = '';
     if (board && s.k === 'line') {
       const daily = t.conv.lines.slice(1).map(l => dailyNotice(l.text) ?? `<p class="poster">${esc(l.text)}</p>`).join('');
       const jobs = t.conv.offers.map(q =>
-        `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}"><small>WANTED</small>${icon('hat')}<strong>${esc(q.name)}</strong><b>$${q.rewards.money}</b></button>`).join('');
-      body = `<div class="dl-card notices">${daily}${jobs || (!daily ? `<p>${esc(s.text)}</p>` : '')}</div>`;
+        `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}"><small>WANTED</small>${woodcut(q.id)}<strong>${esc(q.name.replace(/^Wanted: /, ''))}</strong><b>${q.rewards.money ? '$' + q.rewards.money : 'Reward'}</b></button>`).join('');
+      const st = this.deps.state;
+      const i = railwayCarStage(st.save) + 1;
+      const stage = CAR_STAGES[i];
+      const car = st.getFlag('train_owned') && stage
+        ? `<button type="button" class="poster" data-act="buy-car" data-arg="${i}" ${st.money < stage.price ? 'disabled' : ''}>
+          <small>YOUR RAILWAY CAR · ${i + 1} / 5</small>${icon('train')}<strong>${stage.name}</strong>
+          <span>${stage.note}</span><span>In hand $${st.money}</span><b>$${stage.price}</b></button>` : '';
+      body = `<div class="dl-card notices">${daily}${car}${jobs || (!daily && !car ? `<p>${esc(s.text)}</p>` : '')}</div>`;
       acts = `<button type="button" class="pb pri grow" data-act="dlgnext">${jobs ? 'Read poster' : 'Done'}</button>`;
+      const run = this.deps.payroll?.();
+      if (run?.available && this.payrollSheet) {
+        body = `<div class="dl-card notices">${PAYROLL.map((q, i) =>
+          `<button type="button" class="poster" data-act="run-take" data-arg="${i}"><small>PAYROLL</small>${icon('coin')}<strong>${q.name}</strong><span>${q.spots.length} guard${i ? 's' : ''} · Rear cars</span><span>Board at the Halt</span><b>$${q.pay}</b></button>`).join('')}</div>`;
+        acts = '<button type="button" class="pb grow" data-act="run-list">Back to posters</button>';
+      } else if (run?.available) {
+        const label = run.active ? 'Call off run' : run.wait ? 'Payroll in ' + formatClock(run.wait) : 'Silver payroll';
+        acts = `<button type="button" class="pb grow" data-act="run-list" ${!run.active && run.wait ? 'disabled' : ''}>${label}</button>` + acts;
+      }
     } else if (s.k === 'line') {
       body = `<p class="dl-text"><span class="a"></span><span class="b"></span></p>`;
       const last = t.i === t.steps.length - 1;

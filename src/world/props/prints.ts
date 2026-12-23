@@ -212,6 +212,8 @@ function wear(c: Ctx, W: number, H: number, r: () => number, much: number, joint
 }
 
 export class PrintPage {
+  /** Re-ink only the affected cells. UVs, geometry and texture stay put. */
+  reprint?: (prefix: string) => void;
   mesh: THREE.Mesh | null = null;
   private cells = new Map<string, Cell>();
   /** Four corners a print: where, and which cell. */
@@ -246,6 +248,12 @@ export class PrintPage {
 
   /** Every distinct painted board in the zone, for a check that its words fit it (signs.world.test.ts). */
   readonly boards: Board[] = [];
+  /** Every painted board there is, as it hangs: its middle, and the way it faces (the same test looks behind each). */
+  readonly faces: { text: string; at: THREE.Vector3; out: THREE.Vector3; across: THREE.Vector3; w: number; h: number }[] = [];
+  private face(text: string, a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3): void {
+    const [x, y] = [b.clone().sub(a), c.clone().sub(b)];
+    this.faces.push({ text, at: a.clone().add(c).multiplyScalar(0.5), out: x.clone().cross(y).normalize(), across: x.clone().normalize(), w: x.length(), h: y.length() });
+  }
   private boardCell(text: string, w: number, h: number, k: number, style: SignStyle): Cell {
     const key = `${text}|${style.bg ?? ''}|${style.ink ?? ''}|${style.border ?? ''}|${style.sub ?? ''}|${(w / h).toFixed(1)}`;
     if (!this.cells.has(key)) this.boards.push({ text, style, w, h });
@@ -255,7 +263,9 @@ export class PrintPage {
   /** A painted board facing local +z, centred at (cx, cy, cz) in the builder's frame. */
   board(m: MeshBuilder, text: string, cx: number, cy: number, cz: number, w: number, h: number, style: SignStyle = {}): void {
     const cell = this.boardCell(text, w, h, Math.min(this.dense.board, (this.dense.board * 3.4) / w) * (w < 1 ? 2 : 1), style);
-    this.quad(m.xf(cx - w / 2, cy - h / 2, cz), m.xf(cx + w / 2, cy - h / 2, cz), m.xf(cx + w / 2, cy + h / 2, cz), m.xf(cx - w / 2, cy + h / 2, cz), cell, [0.8, 0.8, 0.8], -1);
+    const v = [m.xf(cx - w / 2, cy - h / 2, cz), m.xf(cx + w / 2, cy - h / 2, cz), m.xf(cx + w / 2, cy + h / 2, cz), m.xf(cx - w / 2, cy + h / 2, cz)] as const;
+    this.quad(...v, cell, [0.8, 0.8, 0.8], -1);
+    this.face(text, v[0], v[1], v[2]);
   }
 
   /** A painted board in a frame of its own (a sign hung out over the walk), always shown: it is there to be read from afar. */
@@ -263,6 +273,7 @@ export class PrintPage {
     const cell = this.boardCell(text, w, h, this.dense.board * 2, style);
     const v = (x: number, y: number) => new THREE.Vector3(x, y, 0).applyMatrix4(m);
     this.quad(v(-w / 2, -h / 2), v(w / 2, -h / 2), v(w / 2, h / 2), v(-w / 2, h / 2), cell, [0.8, 0.8, 0.8], -1);
+    this.face(text, v(-w / 2, -h / 2), v(w / 2, -h / 2), v(w / 2, h / 2));
   }
 
   /** A print by name (bills.ts), `w` wide, facing +z in the frame `m`; `owner` is the thing it is on. */
@@ -314,7 +325,7 @@ export class PrintPage {
     canvas.height = H;
     const c = canvas.getContext('2d')!;
     // (Node's stand-in canvas, world/headless.node.ts, draws nothing: there the page stays blank)
-    if (typeof Path2D !== 'undefined') for (const q of this.cells.values()) {
+    const paint = (q: Cell) => {
       c.save();
       c.beginPath();
       c.rect(q.x, q.y, q.w, q.h);
@@ -322,8 +333,16 @@ export class PrintPage {
       c.translate(q.x, q.y);
       q.paint(c, q.w, q.h);
       c.restore();
-    }
+    };
+    if (typeof Path2D !== 'undefined') for (const q of this.cells.values()) paint(q);
     const tex = new THREE.CanvasTexture(canvas);
+    this.reprint = prefix => {
+      for (const [key, q] of this.cells) if (key.startsWith('print:' + prefix)) {
+        c.clearRect(q.x, q.y, q.w, q.h);
+        paint(q);
+      }
+      tex.needsUpdate = true;
+    };
     tex.flipY = false;
     tex.colorSpace = THREE.NoColorSpace;
     tex.anisotropy = 4;
