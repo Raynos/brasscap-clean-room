@@ -807,7 +807,7 @@ export class Rpg implements System {
     }
     const p = g.player.pos;
     this.boardTag.dist = Math.abs(p.y - this.boardPos.y) > 30 ? Infinity : Math.hypot(p.x - this.boardPos.x, p.z - this.boardPos.z);
-    this.tags.update(g.gfx.camera);
+    this.tags.update(g.gfx.camera, !!g.mobs.inCombat);
     const guiding = !this.pausedByUs && !g.story?.director.scene && !g.mobs.inCombat && !g.train?.riding;
     this.waymark.project(g.hud.root, g.gfx.camera, guiding ? this.panels.walkingAim : undefined);
 

@@ -153,6 +153,8 @@ const writers = new WeakMap<THREE.Scene, Facets[]>();
 // the puff as it grows, so its noise never slides over the ground.
 const rim = Array.from({ length: 6 }, (_, i) => new THREE.Vector2(Math.cos(i * Math.PI / 3), Math.sin(i * Math.PI / 3)));
 
+const NO_FEET: THREE.Vector3[] = [];
+
 // A short capsule up each boot or pastern. Sample at the fan's centre
 // and rim instead of copying the whole scene's depth on the phone.
 function clearOfLegs(p: THREE.Vector3, feet: THREE.Vector3[], n: number) {
@@ -1317,9 +1319,9 @@ export class Vfx {
     }
     // gun smoke, in the light it hangs in: paler than the ground and a little of its colour
     const gc = atmo.uGroundCol.value;
-    const day = Math.min(1, Math.max(gc.r, gc.g, gc.b) * 1.45) * (0.35 + 0.65 * fxLight.value);
+    // (the shading of the soft cut lights it and dims it below the mesa)
+    const day = Math.min(1, Math.max(gc.r, gc.g, gc.b) * 1.45);
     const top = rgb(tint, day * (0.78 + 0.16 * gc.r), day * (0.74 + 0.12 * gc.g), day * (0.7 + 0.1 * gc.b));
-    const low = rgb(shade, top[0] * 0.74, top[1] * 0.7, top[2] * 0.72);
     const drift = 0.25 + atmo.uDust.value * 3;
     for (const p of this.puffs) {
       if (!p.live) continue;
@@ -1342,18 +1344,9 @@ export class Vfx {
       const al = p.a * Math.min(1, u * 9) * (1 - u * u * u) * sstep(0.5, 0.8 + p.r1 * 5, dist);
       if (al <= 0.004) continue;
       const rad = p.r0 + (p.r1 - p.r0) * (1 - (1 - u) * (1 - u));
-      const sides = 5 + Math.floor(p.seed * 3);
-      const turn = p.seed * 6.2832 + p.t * (p.seed - 0.5) * 1.6;
-      for (let i = 0; i < sides; i++) {
-        const b0 = turn + (i / sides) * 6.2832;
-        const b1 = turn + ((i + 1) / sides) * 6.2832;
-        const k0 = rad * (0.8 + 0.2 * hash(i, p.seed));
-        const k1 = rad * (0.8 + 0.2 * hash((i + 1) % sides, p.seed));
-        _p0.copy(_a).addScaledVector(_r, Math.cos(b0) * k0).addScaledVector(_u, Math.sin(b0) * k0);
-        _p1.copy(_a).addScaledVector(_r, Math.cos(b1) * k1).addScaledVector(_u, Math.sin(b1) * k1);
-        // lit from above: the facets that face up are the pale ones
-        fc.tri(_a, _p0, _p1, Math.sin((b0 + b1) * 0.5) > -0.2 ? top : low, al, al * 0.8, al * 0.8);
-      }
+      // The dust's soft cut, well off any floor: flat polygons hung before the target like panes of glass.
+      // (its edge is worn away inside the fan, so the fan is wider than the puff and starts denser)
+      fc.dustFan(_a, rad * 1.7, p.y - 1, 1 + Math.floor(p.seed * 254), top, Math.min(0.8, al * 1.9), NO_FEET, 0);
     }
     for (const s of this.stars) {
       if (!s.live) continue;

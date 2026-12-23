@@ -5,7 +5,7 @@
 
 import * as THREE from 'three';
 import type { MarkerLook } from './logic';
-import { fitTag, type Box } from './tags-logic';
+import { fitTag, nearestFirst, type Box } from './tags-logic';
 
 /** Show the quest marker inside this, the name plate inside NAME_RANGE, barks inside BARK_SHOW. */
 export const MARKER_RANGE = 60;
@@ -49,6 +49,8 @@ export class Tag {
   private bw = 0;
   private bh = 0;
   private hid = false;
+  /** Where the name and mark stand on the glass this frame; `right` is 0 with nothing to read. */
+  readonly on: Box = { left: 0, top: 0, right: 0, bottom: 0 };
   private bkHid = false;
   private tail = 0;
   private bx = 0;
@@ -83,10 +85,12 @@ export class Tag {
     layer.append(this.el);
   }
 
-  update(cam: THREE.Camera, w: number, h: number): void {
+  update(cam: THREE.Camera, w: number, h: number, fight = false): void {
+    this.on.right = 0;
     const d = this.dist;
     const mk = !!this.marker.glyph && d < MARKER_RANGE;
-    const nm = d < NAME_RANGE;
+    // (in a fight the names on the glass are the foes')
+    const nm = d < NAME_RANGE && !fight;
     const bk = !!this.bark && d < BARK_SHOW;
     let show = !this.off && (mk || nm || bk);
     if (show) {
@@ -139,6 +143,10 @@ export class Tag {
       if (!hid) {
         x = fit.x;
         y = fit.y;
+        this.on.left = x - (this.lw * s) / 2;
+        this.on.right = x + (this.lw * s) / 2;
+        this.on.top = y - this.lh * s;
+        this.on.bottom = y;
       }
     }
     if (hid !== this.hid) {
@@ -242,7 +250,7 @@ export class Tags {
     }
   }
 
-  update(cam: THREE.Camera): void {
+  update(cam: THREE.Camera, fight = false): void {
     if (this.hidden) return;
     const w = innerWidth;
     const h = innerHeight;
@@ -252,6 +260,14 @@ export class Tags {
       this.bannerUp = banner;
       this.measure(ui, banner);
     }
-    for (const t of this.list) t.update(cam, w, h);
+    // The nearest is placed first and the next keeps clear of it: two people side by side had their
+    // names printed one over the other. (Half a metre in hand, or two at one distance would trade places.)
+    nearestFirst(this.list, 0.5);
+    const own = blocks.length;
+    for (const t of this.list) {
+      t.update(cam, w, h, fight);
+      if (t.on.right > 0) blocks.push(t.on);
+    }
+    blocks.length = own;
   }
 }
