@@ -17,6 +17,7 @@ export class TrestleSet extends SceneSet {
   private readonly spray = new Steam();
   private foe?: QueenFoe;
   private falling = false;
+  private base = 0;
   private off = false;
   private puff = 0;
 
@@ -39,7 +40,9 @@ export class TrestleSet extends SceneSet {
       // The kill already counted. Keep the same skin and bones through the
       // release, even though the normal death pose takes only 1.6 seconds.
       const foe = this.foe = mob.body;
+      this.base = foe.body.mesh.position.y;
       this.after(() => {
+        foe.body.mesh.position.y = this.base;
         foe.body.mesh.visible = true;
         foe.body.pose(foe.p);
       });
@@ -60,6 +63,7 @@ export class TrestleSet extends SceneSet {
       body.mesh.visible = t < FALLS.wave;
       if (t < FALLS.wave) {
         const loose = ease(t, FALLS.teeth, FALLS.wave);
+        body.mesh.position.y = this.base - 9 * ease(t, FALLS.beams + 0.3, FALLS.wave);
         body.pose({ ...p, t, raised: 1, limp: loose, snap: (1 - ease(t, FALLS.hit, FALLS.beams)) * 0.92,
           aim: v.set(0, 16, HUNT.lateral - 1.3), jaw: 0.09 + 0.58 * ease(t, 0.14, 1.1), toss: 0.24 * Math.sin(loose * Math.PI) });
       }

@@ -12,6 +12,8 @@ export class Surge {
 
   constructor() {
     this.sheet.setAttribute('color', this.tint);
+    // The river is itself translucent, drawn at 2. Draw the froth on top.
+    this.root.renderOrder = 3;
     this.root.frustumCulled = false;
   }
 
