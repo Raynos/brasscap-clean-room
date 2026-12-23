@@ -97,6 +97,7 @@ export class Player {
   private stepDist = 0;
   private leapT = 0;
   private leapV = new THREE.Vector3();
+  private leapPath?: (dt: number) => THREE.Vector3;
   body: RAPIER.RigidBody;
   collider: RAPIER.Collider;
   private ctrl: RAPIER.KinematicCharacterController;
@@ -193,11 +194,12 @@ export class Player {
    * A committed jump along a fixed arc (hopping aboard, leaving a zipline):
    * the stick has no say until we land or `seconds` run out.
    */
-  launch(vx: number, vy: number, vz: number, seconds: number): void {
+  launch(vx: number, vy: number, vz: number, seconds: number, path?: (dt: number) => THREE.Vector3): void {
     if (this.mode === 'dead') return;
     this.vaulting = null;
     this.mode = 'leap';
     this.leapT = seconds;
+    this.leapPath = path;
     this.leapV.set(vx, 0, vz);
     this.vel.set(vx, vy, vz);
     this.grounded = false;
@@ -345,7 +347,16 @@ export class Player {
       this.leapT -= dt;
       this.vel.x = this.leapV.x;
       this.vel.z = this.leapV.z;
-      if (this.leapT <= 0 || this.grounded) this.mode = 'move';
+      if (this.leapT <= 0 || this.grounded) {
+        this.mode = 'move';
+        this.leapPath = undefined;
+      } else if (this.leapPath && dt > 0) {
+        // A guided leap supplies the next horizontal point in world space.
+        // The ordinary capsule step below already adds the platform velocity.
+        const next = this.leapPath(dt);
+        this.vel.x = (next.x - this.pos.x) / dt - this.platformVel.x;
+        this.vel.z = (next.z - this.pos.z) / dt - this.platformVel.z;
+      }
     } else {
       _want.set(wx * top * mag, 0, wz * top * mag);
       if (mag < 0.05) _want.set(0, 0, 0);

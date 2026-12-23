@@ -34,9 +34,7 @@ Proofs live in [choices/screens3](choices/screens3/). The simulated phone was
   `tools/screens/wardrobe.sh` also checks level locks, both gun slots and
   picking a second item while the first is open in the saddlebag.
 - `gearLook` passes item IDs so hats of one shape can have different colours.
-  Until People supplies `dressPreview`, the portrait uses the existing
-  wardrobe. The pendant shows with either dresser. A comparison leaves
-  the rider's outfit in the world alone.
+  The portrait uses `dressPreview` on the copy and draws the pendant too.
 - `tools/screens/desktop.sh` checks sleep and wake, the keys, both sides of a
   fight and advancing Fitch's conversation with Enter. Both simulated phone
   layouts say Tap. A held cooldown keeps the desktop bar awake.
@@ -64,7 +62,8 @@ Proofs live in [choices/screens3](choices/screens3/). The simulated phone was
 TypeScript and 136 tests across 23 files passed, covering the title,
 front door, UI, touch, mesh pack and boot files. The last changes affect
 no world tests. The lead runs the full suite on the merged tree.
-Next, check each drifter's colours when the detailed wardrobe lands.
+See the [three drifter choices](choices/screens3/drifters.md) and the
+[fresh walk to the lift](choices/screens3/first-ten.md).
 
 ## Flatcar
 

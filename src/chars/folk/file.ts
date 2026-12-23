@@ -96,11 +96,12 @@ async function unzipped(raw: ArrayBuffer): Promise<ArrayBuffer> {
 }
 
 /** what tools/people/squeeze.mjs packed, as it was: what is known, and one block of numbers that the runs point into */
-export async function unpack(raw: ArrayBuffer): Promise<{ info: FolkInfo; data: ArrayBuffer }> {
+export async function unpack(raw: ArrayBuffer, into?: ArrayBuffer): Promise<{ info: FolkInfo; data: ArrayBuffer }> {
   const [b] = await Promise.all([unzipped(raw), MeshoptDecoder.ready]);
   const n = new DataView(b).getUint32(0, true);
   const { packed, size, ...info } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as FolkInfo & { packed: [number, number, number, 'v' | 'i' | 's', number][]; size: number };
-  const data = new ArrayBuffer(size);
+  if (into && into.byteLength !== size) throw Error('Mismatched gang parts');
+  const data = into ?? new ArrayBuffer(size);
   let from = 4 + n;
   for (const [at, count, stride, mode, bytes] of packed) {
     const source = new Uint8Array(b, from, bytes);

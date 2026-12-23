@@ -155,7 +155,8 @@ describe('every numbered line', () => {
   const heard = new Set(w.said.map((s) => s.id));
 
   it('is played on the required path of the thirteen quests, or is one of the few you can miss', () => {
-    const lost = SCRIPT.filter((l) => !heard.has(l.id) && !(l.id in MAY_MISS)).map((l) => `${l.id} ${l.who}: ${l.text}`);
+    // (21 and up are side quests and activities: story-data.test.ts)
+    const lost = SCRIPT.filter((l) => Number(l.id) < 21 && !heard.has(l.id) && !(l.id in MAY_MISS)).map((l) => `${l.id} ${l.who}: ${l.text}`);
     expect(lost).toEqual([]);
   });
 

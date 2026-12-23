@@ -8,7 +8,7 @@
 // the change since last frame, and draws the cars there; `update` then asks
 // for the next transform. Rider, colliders and meshes always agree.
 import * as THREE from 'three';
-import { trainClimb } from '../chars/trainClimb';
+import { boxcarRise, trainClimb } from '../chars/trainClimb';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUP, GROUPS_PLATFORM, RAPIER } from '../physics/physics';
@@ -102,7 +102,7 @@ export class Train implements System {
   private fixed = -1;
   private holds = new Holds();
   private smokeT = 0;
-  /** A scene draws the engine's smoke and steam itself (story/sets). */
+  /** A scene draws the engine's smoke and steam itself, and has its own lamps: no brakeman's lantern either (story/sets). */
   quiet = false;
   private landY = 0;
   /** Where the rider last stood, in the car's own space. */
@@ -562,10 +562,12 @@ export class Train implements System {
     // time in the air: enough to clear the height, longer for a long reach
     const T = THREE.MathUtils.clamp(0.42 + Math.max(0, dy) * 0.11 + dist * 0.03, 0.45, 0.95);
     const vy = dy / T + 0.5 * MOVE.gravity * T;
-    if (dy > 1.3 && (this.riding || this.airborneFrom)) pl.anim.trainClimb = trainClimb(v.node, v.model.kind, local.z, T);
+    const climb = dy > 1.3 && (this.riding || this.airborneFrom);
+    if (climb) pl.anim.trainClimb = trainClimb(v.node, v.model.kind, local.z, T);
+    const path = climb && v.model.kind === 'boxcar' ? boxcarRise(v.node, pl.pos, local, T) : undefined;
     this.velocity(v, _w);
     pl.platformVel.copy(_w);
-    pl.launch((_d.x - pl.pos.x) / T, vy, (_d.z - pl.pos.z) / T, T + 0.25);
+    pl.launch((_d.x - pl.pos.x) / T, vy, (_d.z - pl.pos.z) / T, T + 0.25, path);
     this.riding = null;
     this.airborneFrom = v;
     // the car's side must not stop the leap; it turns solid again just above the deck
@@ -621,8 +623,9 @@ export class Train implements System {
       const s = Math.sin(dyaw);
       pl.carry(was.pos.x + rx * c + rz * s, pl.pos.y + (was.pos.y - was.ppos.y), was.pos.z - rx * s + rz * c, dyaw);
       this.g.cam.director.carry(dyaw);
-    } else if (this.airborneFrom && pl.mode === 'move') {
-      // (in the air over a car on a bend: round with it, as well as along)
+    } else if (this.airborneFrom && pl.mode === 'move' && this.g.trainFight?.bess) {
+      // Follow the bend over Bess's barrels. On the opening run the
+      // departing car's turn can sweep a jump off the next car's edge.
       const v = this.airborneFrom;
       const dyaw = Math.atan2(Math.sin(v.yaw - v.pyaw), Math.cos(v.yaw - v.pyaw));
       const o = aloft(pl.pos.x - v.ppos.x, pl.pos.z - v.ppos.z, dyaw);
@@ -821,21 +824,35 @@ export class Train implements System {
     bk.value += ((inBore ? 0.22 : 0.1) * seen - bk.value) * Math.min(1, dt * 4);
     this.toWorld(loco, _v.set(0, loco.model.lamp![1] - 0.6, loco.model.lamp![2] + 6.5), this.lamp.pos);
     this.fire.ttl = this.fire.life;
-    this.toWorld(loco, _v.set(0, 2, -1.27), this.fire.pos);
+    // With the fire door open behind Bess, take the glow reflected off
+    // the cab's upper corner. The off-centre light grazes her cap and
+    // hair from behind. Use the grate's own slot, even on the phone.
+    const tender = this.vehicles[1]!;
+    const stoking = !this.quiet && g.trainFight?.bess?.frame?.node === tender.node && pl.pos.distanceToSquared(tender.pos) < 18 ** 2;
+    this.fire.radius = stoking ? 7.1 : 1.65;
+    this.fire.intensity = stoking ? 3.65 : 0.37;
+    this.fire.flicker = stoking ? 0.11 : 0.32;
+    this.fire.priority = stoking ? 1 : 0;
+    if (stoking) this.toWorld(tender, _v.set(1.63, 5.06, 3.32), this.fire.pos);
+    else this.toWorld(loco, _v.set(0, 2, -1.27), this.fire.pos);
     // the brakeman's lantern: under the rock, the car being ridden carries its own light, so a bore is walls
     // going by and not a black screen
     const car = this.riding;
     const under = !!car && g.terrain.heightAt(car.pos.x, car.pos.z) - car.pos.y > 10;
     this.lanternK += ((under ? 1 : 0) - this.lanternK) * Math.min(1, dt * 2.5);
+    // (half a second under an overhang, 2 m from a face in close-up, and the whole picture was white)
+    if (this.quiet) this.lanternK = 0;
     if (car && this.lanternK > 0.02) {
-      // (at roof height, not above it: over the rider's head it would be up in the rock of a low bore)
+      // Keep the lamp below the 6.85 m crossbar, but well off the walk.
+      // At 0.8 m above the coach it burnt a white patch into the timber.
       // (held for a set piece it is a small flame that lights who stands by it: at its full reach it dyed the walls,
       // the roof and a silver beast all one orange, and the warning on the roof was lost in it)
-      this.lantern.radius = this.lanternAt ? 9 : 24;
+      this.lantern.radius = this.lanternAt ? 9 : 21;
+      this.lantern.haloScale = this.lanternAt ? 1 : 0;
       this.lantern.color.setHex(this.lanternAt ? 0xffb060 : 0xe0b68a);
       if (this.lanternAt) this.lantern.pos.copy(this.lanternAt);
-      else this.toWorld(car, _v.set(0, 4.8, 3.4), this.lantern.pos); // (not at mid car: it burned whoever stood there)
-      this.lantern.intensity = this.lanternK * (this.lanternAt ? 1 : 2.1);
+      else this.toWorld(car, _v.set(0, 5.93, 3.4), this.lantern.pos);
+      this.lantern.intensity = this.lanternK * (this.lanternAt ? 1 : 1.32);
     } else this.lantern.pos.set(0, -9999, 0);
 
     // ---- sound (the wheels and the engine are src/audio/train.ts's: the bridge tells it where she is)

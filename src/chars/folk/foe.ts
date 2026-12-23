@@ -31,7 +31,7 @@ export interface FoeSpec {
   half?: Run;
   least?: Run;
 }
-export interface GangInfo { name: string; gang: true; pieces: Record<string, PieceInfo>; foes: Record<string, FoeSpec> }
+export interface GangInfo { early?: string[]; name: string; gang: true; pieces: Record<string, PieceInfo>; foes: Record<string, FoeSpec> }
 
 /** which gang's file holds whom (foe.test.ts holds this to the files). Whoever is not here keeps the V2 body. */
 export const GANG_OF: Record<string, string> = Object.fromEntries(
@@ -49,28 +49,40 @@ class Pool {
   private readonly index = new Map<string, Uint16Array>();
 
   constructor(info: GangInfo, data: ArrayBuffer, level: Pooled) {
+    this.fill(info, data, level);
+  }
+
+  /** Leave space for the other eight. The first fighter keeps the same
+   * attributes and index lists while the unoccupied ranges fill in. */
+  fill(info: GangInfo, data: ArrayBuffer, level: Pooled) {
     const mine = Object.entries(info.pieces).filter(([k]) => k.startsWith(`${level}.`));
-    const many = mine.reduce((n, [, p]) => n + p.points, 0);
+    const add: { key: string; p: PieceInfo; from: number }[] = [];
+    let many = 0;
+    for (const [key, p] of mine) {
+      if (!this.index.has(key) && (!info.early || info.early.includes(key))) add.push({ key, p, from: many });
+      many += p.points;
+    }
     if (many > 65535) throw new Error(`${info.name} has ${many} points at ${level}: more than a short index reaches`);
     for (const [name, size] of Object.entries(FEW)) {
       const r = mine[0]![1].attributes[name]!;
-      const all = name === 'position' ? new Float32Array(many * 3) : new (view(data, r).constructor as Uint8ArrayConstructor)(many * size);
-      let from = 0;
-      for (const [, p] of mine) {
+      const attr = this.at[name];
+      const all = attr?.array ?? (name === 'position' ? new Float32Array(many * 3) : new (view(data, r).constructor as Uint8ArrayConstructor)(many * size));
+      for (const { p, from } of add) {
         const run = p.attributes[name]!;
         if (name === 'position') {
           const v = floats(data, run);
           for (let i = 0; i < run.n; i++) for (let c = 0; c < 3; c++) all[(from + i) * 3 + c] = v[i * run.size + c]!;
         } else all.set(view(data, run), from * size);
-        from += p.points;
       }
-      this.at[name] = new THREE.BufferAttribute(all, size, !!r.norm && name !== 'position');
+      if (!attr) this.at[name] = new THREE.BufferAttribute(all, size, !!r.norm && name !== 'position');
+      else if (add.length) {
+        const start = add[0]!.from;
+        attr.addUpdateRange(start * size, (many - start) * size);
+        attr.needsUpdate = true;
+      }
     }
-    let from = 0;
-    for (const [k, p] of mine) {
-      this.index.set(k, Uint16Array.from(view(data, p.index), (i) => i + from));
-      from += p.points;
-    }
+    for (const { key, p, from } of add)
+      this.index.set(key, Uint16Array.from(view(data, p.index), i => i + from));
   }
 
   /** one list for a foe: all their triangles, then the same body in fewer; a draw takes the one stretch or the other */
@@ -101,6 +113,15 @@ export class Gang {
 
   constructor(readonly info: GangInfo, private readonly data: ArrayBuffer) {
     this.pools = { mid: new Pool(info, data, 'mid'), far: new Pool(info, data, 'far') };
+  }
+
+  async complete(raw: ArrayBuffer): Promise<void> {
+    const { info } = await unpack(raw, this.data);
+    const rest = info as unknown as GangInfo;
+    if (rest.name !== this.info.name || !rest.gang) throw Error('Unexpected gang');
+    delete this.info.early;
+    for (const level of ['mid', 'far'] as const) this.pools[level].fill(this.info, this.data, level);
+    Object.assign(this.info.foes, rest.foes);
   }
 
   /** what this foe wears, made the first time one is met */
@@ -333,25 +354,70 @@ export function rankFoes(mobs: Iterable<Fighter>, camera: THREE.PerspectiveCamer
 const here = new Map<string, Gang>();
 const coming = new Map<string, Promise<Gang>>();
 
+const people = `${import.meta.env?.BASE_URL ?? '/'}people`;
+
+async function gangBytes(url: string) {
+  const r = await fetch(url);
+  if (!r.ok) throw Error(`${url}: ${r.status}`);
+  return r.arrayBuffer();
+}
+
+async function readGang(url: string) {
+  const { info, data } = await unpack(await gangBytes(url));
+  return new Gang(info as unknown as GangInfo, data);
+}
+
+const missing = (name: string, e: unknown) => console.warn(`the ${name} gang could not be loaded; the old bodies stand in`, e);
+
+/** Before the first roof spawn. A failed split can still use the original file. */
+export async function bringLookout(dir = people): Promise<void> {
+  const name = GANG_OF.tin_cutthroat!;
+  if (here.has(name)) return;
+  try {
+    const g = await readGang(`${dir}/${name}.ride.gang`);
+    if (!g.info.foes.tin_cutthroat || !g.info.early) throw Error('No lookout in ride file');
+    here.set(name, g);
+  } catch {
+    await loadGang(name, dir).catch(e => missing(name, e));
+  }
+}
+
+async function finishGang(gang: Gang, base: string) {
+  try {
+    await gang.complete(await gangBytes(base + '.detail.gang'));
+  } catch {
+    await gang.complete(await gangBytes(base + '.gang'));
+  }
+  return gang;
+}
+
 /** a gang from its file; asked for twice it is the same one */
-export function loadGang(name: string, dir = `${import.meta.env?.BASE_URL ?? '/'}people`): Promise<Gang> {
+export function loadGang(name: string, dir = people): Promise<Gang> {
   let p = coming.get(name);
   if (!p) {
-    p = fetch(`${dir}/${name}.gang`).then(async (r) => {
-      if (!r.ok) throw new Error(`${name}: ${r.status}`);
-      const { info, data } = await unpack(await r.arrayBuffer());
-      const g = new Gang(info as unknown as GangInfo, data);
-      here.set(name, g);
-      return g;
-    });
+    const early = here.get(name);
+    const base = `${dir}/${name}`;
+    if (early?.info.early) {
+      p = finishGang(early, base);
+    } else {
+      p = readGang(base + '.gang').then(g => {
+        here.set(name, g);
+        return g;
+      });
+    }
     coming.set(name, p);
   }
   return p;
 }
 
 /** Before the first fight. Until a gang is in, and for whoever is in none, the V2 bodies stand in. */
-export function bringGangs(): void {
-  for (const n of new Set(Object.values(GANG_OF))) loadGang(n).catch((e: unknown) => console.warn(`the ${n} gang could not be loaded; the old bodies stand in`, e));
+export async function bringGangs(): Promise<void> {
+  await Promise.all([...new Set(Object.values(GANG_OF))].map(n => loadGang(n).catch(e => missing(n, e))));
+}
+
+/** Check delivery without building a skeleton, materials or geometry. */
+export function foeReady(id: string): boolean {
+  return !!here.get(GANG_OF[id] ?? '')?.info.foes[id];
 }
 
 /** this enemy's V3 body, if they have one and it is here */
@@ -359,6 +425,3 @@ export function foeFor(id: string, look: HumanLook, seed: number): Foe | null {
   const gang = here.get(GANG_OF[id] ?? '');
   return gang?.info.foes[id] ? new Foe(gang, id, look, seed) : null;
 }
-
-/** whether that body is here, asked without making one */
-export const foeReady = (id: string): boolean => !!here.get(GANG_OF[id] ?? '')?.info.foes[id];

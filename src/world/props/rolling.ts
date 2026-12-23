@@ -6,6 +6,7 @@ import { MeshBuilder, shade, type Col, type Ring } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import { makeLit } from '../../render/lit';
 import { coachBody, furnishCoach } from './rolling-coach';
+import { plank, strip } from './rolling-finish';
 import { movingParts } from './rolling-batch';
 import { cabInterior } from './rolling-cab';
 import { brakeWheel, coupler, drawGear, markAxle, type BrakeWheel } from './rolling-motion';
@@ -400,32 +401,58 @@ export function buildTender(): VehicleModel {
   truck(m, -1.75);
   truck(m, 1.75);
   m.box(0, 1.0, 0, 2.5, 0.2, L - 0.4, IRON, 0.1);
-  // tank: U-shaped water legs round a coal space
-  const G: Col = 0x1f2a26;
+  // The plates form the edge of the fighting deck. Keep the coal up
+  // against the soles at y=2.75. Leave the footplate into the cab open.
+  const G: Col = 0x31413f;
+  const bronze = 0x936b40;
   for (const sx of [-1, 1]) {
     m.box(sx * 1.05, 1.85, -0.2, 0.7, 1.5, L - 1.0, G, 0.4);
-    m.box(sx * 1.05, 2.63, -0.2, 0.78, 0.07, L - 0.9, BRASS, 0.55);
+    m.box(sx * 1.05, 2.63, -0.2, 0.78, 0.07, L - 0.9, bronze, 0.55);
     for (const edge of [-1, 1]) {
-      m.box(sx * 1.411, 1.9 + edge * 0.51, -0.2, 0.028, 0.049, 4.93, BRASS, 0.61);
-      m.box(sx * 1.411, 1.9, -0.2 + edge * 2.45, 0.028, 1.05, 0.043, BRASS, 0.61);
-      for (let k = 0; k < 9; k++) m.box(sx * 1.423, 1.9 + edge * 0.648, -2.8 + k * 0.65, 0.048, 0.051, 0.051, IRON_LT, 0.53);
+      m.box(sx * 1.411, 1.9 + edge * 0.51, -0.2, 0.028, 0.049, 4.93, bronze, 0.61);
+      m.box(sx * 1.411, 1.9, -0.2 + edge * 2.45, 0.028, 1.05, 0.043, bronze, 0.61);
+      m.push().translate(sx * 1.432, 1.9 + edge * 0.648, 0).rotate(0, 0, -sx * Math.PI / 2);
+      for (let k = 0; k < 9; k++) strip(m, 0, 0, -2.8 + k * 0.65, 0.055, 0.055, 0x948067, IRON, 0.58);
+      m.pop();
     }
     m.push().translate(sx * 1.422, 1.9, -0.2).rotate(Math.PI / 4, 0, 0);
-    m.box(0, 0, 0, 0.038, 0.58, 0.58, BRASS, 0.64);
+    m.box(0, 0, 0, 0.038, 0.58, 0.58, bronze, 0.64);
     m.box(sx * 0.016, 0, 0, 0.033, 0.43, 0.43, RED_DK).pop();
-    // flared collar
-    m.taper(sx * 1.05, 2.66, -0.2, 0.7, 0.3, L - 1.0, 1.25, 1.02, G, 0.4);
+    m.taper(sx * 1.05, 2.66, -0.2, 0.7, 0.17, L - 1.0, 1.25, 1.02, IRON, 0.4);
+    m.box(sx * 1.453, 2.744, -0.2, 0.063, 0.086, 5.71, bronze, 0.62);
+    m.box(sx * 0.704, 2.709, -0.2, 0.052, 0.089, 5.7, IRON_LT, 0.44);
+    for (let i = 0; i < 7; i++) {
+      const z = -2.63 + i * 0.81;
+      const plate = shade(0x4b4a4c, 0.77 + 0.4 * hash1(i * 3.7 + sx));
+      strip(m, sx * 1.079, 2.747, z, 0.677, 0.793, shade(plate, 1 - sx * 0.45), shade(plate, 1 + sx * 0.45), 0.34);
+      for (const x of [0.794, 1.352]) strip(m, sx * x, 2.749, z - 0.316, 0.05, 0.05, 0xb8a078, 0x564e44, 0.55);
+    }
   }
   m.box(0, 1.85, -2.6, 2.8, 1.5, 1.0, G, 0.4);
-  m.box(0, 2.63, -2.6, 2.86, 0.07, 1.06, BRASS, 0.55);
-  m.cyl(0, 2.66, 2.86, -2.6, 0.3, 0.3, 8, IRON, 0.4); // water hatch
+  m.box(0, 2.66, -2.6, 1.42, 0.16, 1.06, IRON_LT, 0.46);
+  m.cyl(0, 2.74, 2.775, -2.6, 0.365, 0.35, 12, bronze, 0.53);
+  m.cyl(0, 2.775, 2.806, -2.6, 0.308, 0.287, 12, IRON, 0.5);
+  m.box(0, 2.838, -2.6, 0.238, 0.043, 0.053, bronze, 0.5);
+  for (const s of [-1, 1]) {
+    m.box(s * 0.097, 2.814, -2.6, 0.046, 0.046, 0.05, bronze, 0.48);
+    m.box(s * 0.116, 2.777, -2.91, 0.105, 0.059, 0.144, 0x625341, 0.5);
+  }
   m.box(0, 1.3, 0.6, 1.4, 0.4, L - 2.4, G, 0.3);
-  // A bed under the loose coal keeps boots level with the tender deck.
-  m.box(0, 2.048, 0, 1.48, 1.087, 4.21, 0x1d1b22, 0.16);
-  for (let i = 0; i < 38; i++) {
-    const a = hash1(i * 3.1);
-    const b = hash1(i * 7.7 + 2);
-    m.blob((a - 0.5) * 1.23, 2.566 + b * 0.069, -1.85 + (i / 38) * 3.81, 0.32, 0.12, 0.29, 5, 2, shade(0x292831, 0.65 + b * 0.65), 0.35);
+  m.box(0, 2.095, 0, 1.48, 1.19, 4.21, 0x25222b, 0.16);
+  // Broken anthracite. A handful of facets catch sky light across
+  // their fracture, the bedding underneath shows in the seams.
+  for (let j = 0; j < 15; j++) for (let i = 0; i < 5; i++) {
+    const k = j * 5 + i;
+    const x = (i - 2) * 0.271 + (hash1(k) - 0.5) * 0.103;
+    const z = (j - 7) * 0.273 + (hash1(k + 21) - 0.5) * 0.125;
+    const stone = shade(0x43414d, 0.54 + 0.81 * hash1(k + 37));
+    const top = m.vert(x + 0.039, 2.72 + hash1(k + 67) * 0.071, z, shade(stone, 1.53), 0.51);
+    for (let n = 0; n < 6; n++) {
+      const a = n * Math.PI / 3 + k;
+      const r = 0.133 + hash1(k * 6 + n) * 0.112;
+      m.vert(x + Math.cos(a) * r, 2.681, z + Math.sin(a) * r, shade(stone, n === 3 ? 1.9 : 0.43), 0.38);
+      m.tri(top, top + 1 + (n + 1) % 6, top + 1 + n);
+    }
   }
   // footplate toward the cab, a tool box, the brake wheel
   m.box(0, 1.52, L / 2 - 0.35, 2.6, 0.08, 0.7, TIMBER, 0);
@@ -464,8 +491,11 @@ function underframe(m: MeshBuilder, L: number): void {
   coupler(m, -L / 2 + 0.25, -1);
 }
 
-function ladder(m: MeshBuilder, x: number, z: number, y0: number, y1: number, facing: number): void {
-  for (const dx of [-0.2, 0.2]) m.rod([x + dx, y0, z], [x + dx, y1, z], 0.022, 0.022, 4, IRON, 0.3);
+function ladder(m: MeshBuilder, x: number, z: number, y0: number, y1: number, facing: number, brass = false): void {
+  for (const dx of [-0.2, 0.2]) {
+    if (brass) m.box(x + dx, (y0 + y1) / 2, z, 0.055, y1 - y0, 0.056, 0xc38d44, 0.6);
+    else m.rod([x + dx, y0, z], [x + dx, y1, z], 0.022, 0.022, 4, IRON, 0.3);
+  }
   for (let y = y0 + 0.2; y < y1; y += 0.36) m.rod([x - 0.2, y, z + facing * 0.02], [x + 0.2, y, z + facing * 0.02], 0.02, 0.02, 4, IRON_LT, 0.4);
 }
 
@@ -511,8 +541,20 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1, panels?: MeshBuilde
     m.box(0, 0, 0, 0.022, 0.275, 0.275, 0xf4c975).pop();
   }
   for (const sz of [-1, 1]) {
-    m.box(0, (Y0 + Y1) / 2, (sz * BL) / 2, W, Y1 - Y0, 0.07, shade(color, 0.9), 0.05);
-    for (const dx of [-0.9, 0, 0.9]) m.box(dx, (Y0 + Y1) / 2, sz * (BL / 2 + 0.04), 0.09, Y1 - Y0, 0.05, shade(color, 0.7), 0.05);
+    // The tender fight looks straight back at this end wall. Let the
+    // upright battens cast a dark edge over a field of weathered planks.
+    const end = shade(color, seed === 1 ? 0.47 : 0.64);
+    const face = sz * (BL / 2 + 0.04);
+    m.box(0, (Y0 + Y1) / 2, sz * BL / 2, W, Y1 - Y0, 0.07, shade(end, 0.36));
+    m.push().translate(0, (Y0 + Y1) / 2, face).rotate(sz * Math.PI / 2, 0, 0);
+    for (let j = 0; j < 10; j++) {
+      const board = shade(end, 0.8 + 0.42 * hash1(seed * 17 + j));
+      strip(m, (j - 4.5) * W / 10, 0, 0, W / 10 - 0.012, Y1 - Y0, shade(board, 0.7), board);
+    }
+    m.pop();
+    m.poly([[-sz * W / 2, Y1, face], [sz * W / 2, Y1, face], [0, Y1 + 0.3, face]], shade(end, 0.63));
+    for (const dx of [-0.9, 0, 0.9]) m.box(dx, (Y0 + Y1) / 2, face, 0.09, Y1 - Y0, 0.05, shade(end, 0.61), 0.05);
+    m.box(0, Y1 - 0.061, face, W, 0.122, 0.068, shade(end, 0.44), 0.16);
   }
   ladder(m, W / 2 - 0.45, BL / 2 + 0.09, 1.0, Y1 + 0.3, 1);
   ladder(m, -W / 2 + 0.45, -BL / 2 - 0.09, 1.0, Y1 + 0.3, -1);
@@ -539,20 +581,32 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1, panels?: MeshBuilde
       true,
     );
   }
+  // Tin sheets overlap across the crown. Each standing seam turns up
+  // into the light and leaves a worn line on the downhill side.
   for (const side of [-1, 1]) {
     m.push().translate(side * 0.78, peak - 0.15, 0).rotate(0, 0, -side * 0.208);
     for (let i = 0; i < 12; i++) {
       const z = (i - 5.5) * (BL / 12);
-      m.box(0, 0, z, 1.52, 0.038, BL / 12 - 0.007, shade(0x464045, 0.82 + hash1(i + seed) * 0.4), 0.24);
-      m.box(0, 0.023, z + 0.401, 1.52, 0.034, 0.034, IRON, 0.4);
+      const tin = shade(0x494653, 0.86 + hash1(i + seed + side / 2) * 0.24);
+      strip(m, 0, 0.019, z, 1.52, BL / 12 - 0.007, shade(tin, 1 - side * 0.32), shade(tin, 1 + side * 0.32), 0.27);
+      m.push().translate(0, 0.023, z + 0.398).rotate(0, Math.PI / 2, 0);
+      strip(m, 0, 0.003, 0, 0.061, 1.52, IRON, 0x29262d, 0.25);
+      strip(m, -0.011, 0.008, 0, 0.016, 1.52, 0x615d62, 0x82796c, 0.51);
+      m.pop();
     }
     m.pop();
-    m.box(side * 0.29, peak + 0.058, 0, 0.04, 0.056, BL, BRASS, 0.5);
+    m.box(side * 0.298, peak + 0.058, 0, 0.04, 0.056, BL, 0x896239, 0.5);
   }
+  m.box(0, peak + 0.053, 0, 0.57, 0.058, BL, 0x37282a);
   for (let i = 0; i < 12; i++) {
     const z = (i - 5.5) * BL / 12;
-    m.box(0, peak + 0.06, z, 0.57, 0.06, BL / 12 - 0.018, shade(0x8a6041, 0.72 + 0.47 * hash1(i * 2.9 + seed)));
-    for (const sx of [-1, 1]) m.box(sx * 0.209, peak + 0.089, z - 0.29, 0.037, 0.004, 0.037, IRON, 0.43);
+    m.push().translate(0, peak + 0.088, z);
+    plank(m, 0.569, BL / 12 - 0.014, i * 2.9 + seed, 0x77533c);
+    for (const sx of [-1, 1]) {
+      strip(m, sx * 0.216, 0.003, -0.29, 0.057, 0.057, 0x453635, 0x2b2423, 0.32);
+      strip(m, sx * 0.216, 0.005, -0.29, 0.029, 0.03, 0xb0996a, 0x685639, 0.58);
+    }
+    m.pop();
   }
   // End-mounted instead of a mast in the middle of the jump.
   const brake = brakeWheel(m, -1.01, 2.548, BL / 2 + 0.349);
@@ -573,7 +627,13 @@ export function buildFlatcar(seed = 1): VehicleModel {
   underframe(m, L);
   const NP = 22;
   const DL = L - 0.6;
-  for (let i = 0; i < NP; i++) m.box(0, 1.16, -DL / 2 + (i + 0.5) * (DL / NP), W, 0.09, DL / NP - 0.02, shade(0x8a6a48, 0.74 + 0.36 * hash1(seed * 3.3 + i * 1.3)), 0);
+  m.box(0, 1.155, 0, W, 0.077, DL, 0x3b2c2a);
+  for (let i = 0; i < NP; i++) {
+    m.push().translate(0, 1.204, -DL / 2 + (i + 0.5) * DL / NP).rotate(0, Math.PI / 2, 0);
+    plank(m, DL / NP - 0.013, W, seed * 3.3 + i * 1.3, 0x805d42);
+    for (const end of [-1, 1]) strip(m, 0, 0.004, end * 1.257, 0.051, 0.051, IRON, IRON_LT, 0.44);
+    m.pop();
+  }
   for (const sx of [-1, 1]) {
     m.box((sx * W) / 2, 1.08, 0, 0.1, 0.24, DL, shade(TIMBER, 0.7), 0);
     for (let k = 0; k < 5; k++) m.box(sx * (W / 2 + 0.04), 1.3, -DL / 2 + 0.9 + k * ((DL - 1.8) / 4), 0.1, 0.44, 0.12, IRON, 0.2);
@@ -591,10 +651,21 @@ export function buildFlatcar(seed = 1): VehicleModel {
   ];
   for (const [x, z, s, yaw, h] of cargo) {
     m.push().translate(x, 1.2, z).rotate(0, yaw, 0).scale(1, h / s, 1);
-    m.box(0, s / 2, 0, s, s, s, shade(0xa98860, 0.8 + 0.3 * hash1(z + seed)), 0);
-    // Two hoops go right over the top. Fasten the diagonal to the end rails.
+    const wood = shade(0x956e4b, 0.82 + 0.28 * hash1(z + seed));
+    m.box(0, s / 2, 0, s, s, s, wood);
+    // Saw cuts across both exposed ends and lid. The steel bindings
+    // sit over the boards, each with a rubbed edge.
+    for (const d of [-1, 1]) {
+      strip(m, d * s / 6, s + 0.004, 0, 0.012, s, TIMBER, 0x452f25);
+      m.push().translate(0, s / 2, d * (s / 2 + 0.003)).rotate(d * Math.PI / 2, 0, 0);
+      for (const e of [-1, 1]) strip(m, e * s / 6, 0, 0, 0.014, s, TIMBER, 0x452f25);
+      m.pop();
+    }
     for (const e of [-1, 1]) {
-      m.box(0, s + 0.007, e * s * 0.33, s, 0.022, 0.068, IRON_LT, 0.44);
+      m.push().translate(0, s + 0.011, e * s * 0.33).rotate(0, Math.PI / 2, 0);
+      strip(m, 0, 0, 0, 0.073, s, IRON, 0x5b5147, 0.48);
+      strip(m, 0.03, 0.003, 0, 0.011, s, 0x947e62, 0x75604d, 0.5);
+      m.pop();
       for (const d of [-1, 1]) {
         m.box(e * s * 0.5, s / 2, d * s * 0.33, 0.024, s, 0.068, IRON_LT, 0.44);
         m.box(0, s * (0.5 + d * 0.437), e * s * 0.5, s, s * 0.11, 0.033, TIMBER);
@@ -610,9 +681,15 @@ export function buildFlatcar(seed = 1): VehicleModel {
     [-0.8, -0.4],
     [0.2, -0.9],
   ] as [number, number][]) {
-    m.cyl(x, 1.2, 1.77, z, 0.33, 0.33, 9, 0x8a6642, 0);
-    m.cyl(x, 1.29, 1.35, z, 0.345, 0.345, 9, IRON, 0.3);
-    m.cyl(x, 1.62, 1.68, z, 0.345, 0.345, 9, IRON, 0.3);
+    m.cyl(x, 1.2, 1.77, z, 0.33, 0.33, 8, 0x735039);
+    // The staves close the hoops. No cap discs inside the barrel.
+    for (const y of [1.29, 1.62]) {
+      m.loft([{ p: [x, y, z], rx: 0.339, rz: 0.339, col: IRON },
+        { p: [x, y + 0.059, z], rx: 0.339, rz: 0.339, col: 0x514947, gloss: 0.43 }], 8, false, false);
+    }
+    for (let i = -1; i <= 1; i++) strip(m, x + i * 0.141, 1.773, z, 0.014, i ? 0.495 : 0.608, 0x31262b, TIMBER);
+    m.loft([{ p: [x + 0.086, 1.771, z + 0.093], rx: 0.046, rz: 0.046, col: TIMBER },
+      { p: [x + 0.086, 1.788, z + 0.093], rx: 0.039, rz: 0.039, col: 0xa48059 }], 5, false);
     boxes.push({ c: [x, 1.485, z], h: [0.33, 0.285, 0.33] });
   }
   return finish(m, {
@@ -688,13 +765,28 @@ export function buildCaboose(): VehicleModel {
     }
     for (const y of [1.19, 3.23]) m.box(sx * 1.443, y, 0, 0.082, 0.124, BL, RED_DK);
     // Brass side grabs and a ladder from each platform, outside the cupola.
-    ladder(m, sx * 0.95, sx * 3.28, 1.17, 3.42, sx);
-    for (const x of [0.75, 1.15]) m.box(sx * x, 2.34, sx * 3.28, 0.055, 2.3, 0.056, 0xe0a045, 0.6);
+    ladder(m, sx * 0.95, sx * 3.28, 1.17, 3.42, sx, true);
     m.box(sx * 0.965, 3.914, 0.2, 0.06, 0.497, 0.082, RED_DK);
     m.box(sx * 0.965, 3.914, sx * 0.962 + 0.2, 0.068, 0.821, 0.081, RED_DK);
     m.box(0, 3.914, sx * 0.962 + 0.2, 0.078, 0.482, 0.069, RED_DK);
     m.box(sx * 1.46, 3.367, 0, 0.126, 0.138, 8.35, IRON);
-    for (let i = 0; i < 6; i++) m.box(sx * 1.18, 3.427, (i - 2.5) * 1.19, 0.572, 0.026, 0.046, IRON_LT);
+    for (let i = 0; i < 6; i++) {
+      const z = (i - 2.5) * 1.19;
+      strip(m, sx * 1.18, 3.435, z, 0.572, 0.049, IRON, IRON_LT, 0.25);
+      strip(m, sx * 1.18, 3.437, z + 0.017, 0.572, 0.013, 0x7f736a, IRON_LT, 0.5);
+    }
+  }
+  // Standing room in front of the cupola. End the planks at the actual
+  // takeoff edge, well short of the thinner canopy over the platform.
+  for (const s of [-1, 1]) {
+    const z = 2.135;
+    for (let i = 0; i < 3; i++) {
+      m.push().translate(s * (0.147 + 0.289 * i), 3.437, z);
+      plank(m, 0.281, 1.907, i * 1.732 + s, 0x76553c);
+      for (const end of [-1, 1]) strip(m, 0, 0.003, end * 0.824, 0.044, 0.044, IRON, IRON_LT, 0.4);
+      m.pop();
+    }
+    m.box(s * 0.868, 3.428, z, 0.043, 0.025, 1.918, 0x976d3a, 0.48);
   }
   for (const sz of [-1, 1]) {
     m.box(0, (Y0 + Y1) / 2, (sz * BL) / 2, W, Y1 - Y0, 0.07, shade(C, 0.9), 0.05);
@@ -708,7 +800,13 @@ export function buildCaboose(): VehicleModel {
       m.box(sx * 1.45, 0.72, pz, 0.34, 0.05, 0.6, IRON, 0.2);
     }
     // roof overhang over the platform
-    m.box(0, Y1 + 0.08, sz * (BL / 2 + 0.5), W + 0.2, 0.08, 1.1, 0x3a3230, 0.1);
+    m.box(0, Y1 + 0.08, sz * (BL / 2 + 0.5), W + 0.2, 0.08, 1.1, IRON, 0.1);
+    for (let i = -2; i <= 2; i++) {
+      const x = i * 0.56;
+      strip(m, x, 3.423, sz * 3.646, 0.546, 0.971, 0x514855, 0x322e36, 0.31);
+      strip(m, x, 3.426, sz * 4.033, 0.055, 0.055, 0x897050, IRON, 0.54);
+    }
+    strip(m, 0, 3.434, sz * 3.156, 2.8, 0.066, 0x93734f, 0x665546, 0.49);
   }
   m.box(0, Y1 + 0.08, 0, W + 0.24, 0.1, BL + 0.1, 0x3a3230, 0.1);
   // cupola

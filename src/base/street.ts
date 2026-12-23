@@ -1,16 +1,16 @@
 // @ts-nocheck
 // Main Street's own ground: a single pair of ruts up to the green cart,
-// a puddle in the right one, and straw by the boardwalks.
+// a puddle in the right one, and straw where horses stand.
 // Nothing here is solid and nothing is a draw. Of the prints, only their line: they walk between these ruts.
-import { Fn, If, abs, cameraPosition, clamp, cos, dot, exp, float, floor, fract, length, max, mix, normalize, sin, sqrt, smoothstep, step, vec2, vec3 } from 'three/tsl';
-import { N, fall, srgb } from './air';
+import { Fn, If, abs, cameraPosition, clamp, cos, dot, exp, float, floor, fract, length, max, min, mix, normalize, sin, sqrt, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { N, air, fall, srgb } from './air';
 
 /** The middle of the street (x), its two ends (z) and its height. */
 const MID = 228;
 /** Half of a wagon's gauge, m. */
 const HALF = 0.7;
 /** The puddle's middle along the street, and its half length and half width, m. */
-const POOL = { z: 49.14, long: 0.45, wide: 0.152, inset: 0.08 };
+const POOL = { z: 49.14, long: 0.46, wide: 0.126, inset: 0.032 };
 
 // The centre line bends past the bank, then turns short of the well.
 // Each segment gives start and end z and the lateral shift in metres.
@@ -61,10 +61,7 @@ const ruts = (wp: any) => {
 /** What the ruts do to the ground's normal: its two walls lean, and the sun finds one of them. */
 export const rutLean = (wp: any, far: any) => vec3(ruts(wp).z.mul(0.42), 0, 0).mul(fall(16, 45, far));
 
-/**
- * The puddle, in the western rut of the last wagon (the right one, coming up the street). x: water here, y: how far out
- * from its middle, 1 at the edge, z: the wet ground round it, two hands wide. Its edge goes in slow lobes.
- */
+// The broad pool at the Halt. Its edge goes in slow lobes.
 const inPool = (e: any, z: any, { wide, long }: { wide: number; long: number }) => {
   const p = vec2(e.div(wide), z.div(long));
   const lobes = sin(p.y.mul(3.3).add(p.x.mul(1.4)).add(0.5)).mul(0.22).add(sin(p.x.mul(2.9).sub(p.y.mul(5.6)).add(2.2)).mul(0.17)).add(sin(p.y.mul(11).add(p.x.mul(3))).mul(0.05));
@@ -73,27 +70,39 @@ const inPool = (e: any, z: any, { wide, long }: { wide: number; long: number }) 
   return vec3(fall(0.96, 1, edge), edge, fall(0.66, 1.04, damp));
 };
 
-/**
- * The light of the puddle: the sky lying in it, the same in the shade, and so given as light and not as paint. Violet
- * at the near side and rose toward the far one, where the eye meets the lower sky; one small glint of gold cloud, and
- * a hair of light on the rim.
- */
+// Main Street. Follow the wheel's bend, width and small sideways
+// displacement. Two scales of clods interrupt the waterline. The wet
+// earth runs further along the rut than it does up the sides.
+const nearWheel = (wp: any) => abs(wp.z.sub(POOL.z)).lessThan(1)
+  .and(abs(wp.x.sub(MID - 1)).lessThan(1.5));
+const wagonPool = (wp: any) => {
+  const crumb = N(wp.xz.div(3.7).add(0.31)).level(0).g.sub(0.5).mul(0.075);
+  const e = acrossTrack(wp).div(axle(wp.z)).add(HALF - POOL.inset).add(crumb);
+  const z = wp.z.sub(POOL.z);
+  const dirt = N(wp.xz.div(1.48)).level(0).toVar();
+  const clod = dirt.g.sub(0.5).mul(0.084).add(dirt.b.sub(0.5).mul(0.054));
+  const neck = fall(0.01, 0.095, abs(z.add(0.185))).mul(0.048);
+  const edge = length(vec2(e, z.mul(POOL.wide / POOL.long))).sub(POOL.wide).add(clod).add(neck).toVar();
+  const water = fall(-0.023, 0.006, edge);
+  const damp = fall(0.008, 0.085, edge.add(clod.mul(0.42)));
+  return vec3(water, edge, damp).toVar();
+};
+
+// Looking down, see the bottom. At a low angle the far half catches
+// rose sky above the roofs, with a broken glint on the little ripples.
 const skyIn = (wp: any, mid: any, long: number, pool: any) => {
   const from = wp.xz.sub(mid);
   const view = normalize(mid.sub(cameraPosition.xz).add(vec2(0.00001, 0)));
   const away = dot(from, view).div(long).toVar();
   const side = dot(from, vec2(view.y.negate(), view.x)).div(long).toVar();
-  const t = smoothstep(-0.9, 1, away.add(sin(side.mul(5).add(away.mul(2))).mul(0.16)));
-  const sky = mix(srgb(146, 112, 158), srgb(196, 138, 162), t);
-  const glint = fall(0.35, 1, length(vec2(side.sub(0.08).div(0.17), away.sub(0.26).sub(side.mul(0.25)).div(0.06))));
-  const rim = smoothstep(0.88, 0.96, pool.y).mul(fall(-0.3, 0.3, away)).mul(0.3);
-  return mix(mix(sky, vec3(0.85, 0.42, 0.24), rim), vec3(1.5, 0.78, 0.27), glint);
+  const fold = away.add(side.mul(0.28)).add(sin(side.mul(19).add(away.mul(5))).mul(0.026)).toVar();
+  const sky = mix(srgb(96, 73, 104), srgb(202, 149, 157), smoothstep(-0.55, 0.62, fold));
+  const glint = fall(0, 0.047, abs(fold.sub(0.25))).add(fall(0, 0.022, abs(fold.sub(0.15))).mul(0.45))
+    .mul(fall(0.025, 0.22, abs(side.add(0.08))));
+  const height = abs(normalize(cameraPosition.sub(wp)).y);
+  const reflect = mix(0.12, 1, fall(0.16, 0.94, height)).mul(fall(-0.07, 0.008, pool.y).mul(0.63).add(0.37));
+  return sky.add(vec3(1.38, 0.71, 0.24).mul(glint)).mul(reflect);
 };
-
-// Water settles against the inner wall of the wheel mark.
-const wetWheel = axle(float(POOL.z)).mul(HALF - POOL.inset);
-const wagonPool = (wp: any) => inPool(acrossTrack(wp).add(wetWheel), wp.z.sub(POOL.z), POOL);
-const wetBed = (pool: any) => float(1).sub(pool.z.mul(0.5)).mul(float(1).sub(pool.x.mul(0.97)));
 
 // The narrow flat between the two grades, 3.34 m across and 7.54 m
 // along the Halt frame. Take the heavy work only inside its small box.
@@ -144,9 +153,9 @@ const stationInWater = (wp: any, q: any) => {
 
 export const poolSky = Fn(([wp]: any) => {
   const c = vec3(0).toVar();
-  If(onStreet(wp).mul(fall(1.4, 1.5, abs(wp.z.sub(POOL.z)))).mul(fall(1, 1.1, abs(acrossTrack(wp).add(wetWheel)))).greaterThan(0.004), () => {
+  If(nearWheel(wp).and(onStreet(wp).greaterThan(0.004)), () => {
     const pool = wagonPool(wp);
-    const mid = vec2(track(float(POOL.z)).sub(wetWheel), POOL.z);
+    const mid = vec2(track(float(POOL.z)).sub(axle(float(POOL.z)).mul(HALF - POOL.inset)), POOL.z);
     c.assign(skyIn(wp, mid, POOL.long, pool).mul(pool.x));
   });
   If(nearHollow(wp), () => {
@@ -157,20 +166,8 @@ export const poolSky = Fn(([wp]: any) => {
   return c;
 });
 
-/**
- * A chance, 0 to 1, for a cell of the street and one of its questions. Small numbers all the way, no sine of a great
- * one: every graphics chip gives the same answer, so the straw lies where it was looked at. SEED puts a pinch either
- * side of the drifter's first steps.
- */
-const SEED = 930;
-const dice = (id: any, k: number) => {
-  const p = fract(vec3(id, k + SEED).mul(vec3(0.1031, 0.103, 0.0973))).toVar();
-  const q = p.add(dot(p, p.yzx.add(33.33))).toVar();
-  return fract(q.x.add(q.y).mul(q.z));
-};
-
 /** The street's marks over the ground's colour `alb0`. */
-export const streetMarks = (wp: any, alb0: any, far: any) => {
+export const streetMarks = (wp: any, alb0: any) => {
   const alb = alb0.toVar();
   const st = onStreet(wp);
   // Red dust caught in the street. Fade back to the mesa on all four
@@ -182,28 +179,58 @@ export const streetMarks = (wp: any, alb0: any, far: any) => {
   alb.assign(alb.mul(vec3(1).sub(vec3(0.02, 0.06, 0).mul(r.x))));
 
   // ---- the puddle's bed, and the wet ground round it
-  alb.mulAssign(wetBed(wagonPool(wp)));
-
-  // ---- straw: a pinch of it dropped here and there, more toward the porches
-  const cell = wp.xz.div(1.9).toVar();
-  const id = floor(cell).sub(vec2(100, 0));
-  const out = abs(wp.x.sub(MID));
-  const here = step(float(0.74).sub(smoothstep(2, 5, out).mul(0.24)), dice(id, 1)).mul(smoothstep(0.7, 0.95, out)).mul(fall(7, 18, far)).mul(st).toVar();
-  If(here.greaterThan(0.004), () => {
-    const q = fract(cell).sub(vec2(dice(id, 2), dice(id, 3)).mul(0.5).add(0.25)).mul(1.9).toVar();
-    const lie = dice(id, 4).mul(6.283).toVar();
-    // (no thinner than the eye can hold from here, or it crawls as one walks)
-    const thin = far.mul(0.00035).add(0.0012).toVar();
-    const straw = float(0).toVar();
-    for (let i = 0; i < 6; i++) {
-      const a = lie.add((i - 2.5) * 0.23).add(dice(id, 5 + i).sub(0.5).mul(0.5)).toVar();
-      const o = q.sub(vec2(dice(id, 11 + i), dice(id, 17 + i)).sub(0.5).mul(0.11)).toVar();
-      const run = o.x.mul(cos(a)).add(o.y.mul(sin(a)));
-      const aside = o.y.mul(cos(a)).sub(o.x.mul(sin(a)));
-      straw.assign(max(straw, fall(thin, thin.mul(2.6), abs(aside)).mul(fall(0.13, 0.15, abs(run)))));
-    }
-    straw.mulAssign(here);
-    alb.assign(alb.mul(float(1).sub(straw)).add(srgb(226, 170, 92).mul(straw)));
+  If(nearWheel(wp), () => {
+    const pool = wagonPool(wp);
+    alb.mulAssign(mix(vec3(1), vec3(0.36, 0.31, 0.33), pool.z));
+    alb.mulAssign(float(1).sub(pool.x.mul(0.22)));
   });
   return alb;
+};
+
+// Stable cell noise keeps each handful in the same spot on every device.
+const SEED = 930;
+const dice = (id: any, k: number) => {
+  const p = fract(vec3(id, k + SEED).mul(vec3(0.1031, 0.103, 0.0973))).toVar();
+  const q = p.add(dot(p, p.yzx.add(33.33))).toVar();
+  return fract(q.x.add(q.y).mul(q.z));
+};
+
+// Loose feed on level ground beside the rails and troughs, at the
+// livery doors and in the corral. All coordinates follow brasscap.ts.
+export const layStraw = (wp: any, alb: any, far: any) => {
+  If(far.lessThan(13).and(abs(wp.y.sub(250.4)).lessThan(0.6))
+    .and(abs(wp.x.sub(214)).lessThan(23)).and(abs(wp.z.sub(90)).lessThan(38)), () => {
+    const line = (z: number, half = 1.6) => max(abs(wp.z.sub(z)).sub(half), 0);
+    // The saloon and Fitch's have a trough next to the hitching post.
+    const west = min(line(56), min(line(81.5, 4.1), line(107)));
+    const east = min(line(70.5, 3.2), min(line(78.5), line(97)));
+    const rail = min(length(vec2(wp.x.sub(221.7), west)), length(vec2(wp.x.sub(234.3), east)));
+    const yard = min(length(wp.xz.sub(vec2(205.8, 112)).mul(0.42)), length(wp.xz.sub(vec2(193, 124)).mul(0.56)));
+    const local = fall(0.5, 1.13, min(rail, yard)).mul(fall(6, 13, far)).toVar();
+    If(local.greaterThan(0.004), () => {
+      const cell = wp.xz.div(0.86).toVar();
+      const id = floor(cell).sub(vec2(220, 60));
+      const q = fract(cell).sub(vec2(dice(id, 2), dice(id, 3)).mul(0.54).add(0.23)).mul(0.86).toVar();
+      If(length(q).lessThan(0.18).and(dice(id, 1).greaterThan(0.36)), () => {
+        // One handful of short, broken stalks. A soft shadow offset
+        // away from the low sun sits under the knot of stems.
+        const lie = dice(id, 4).mul(6.283).toVar();
+        const thin = far.mul(0.00038).add(0.003).toVar();
+        const hay = float(0).toVar();
+        for (let i = 0; i < 6; i++) {
+          const r = dice(id, 5 + i).toVar();
+          const a = lie.add((i - 2.5) * 0.21).add(r.sub(0.5).mul(0.78)).toVar();
+          const o = q.sub(vec2(dice(id, 11 + i), dice(id, 17 + i)).sub(0.5).mul(0.095)).toVar();
+          const run = abs(o.x.mul(cos(a)).add(o.y.mul(sin(a))));
+          const aside = abs(o.y.mul(cos(a)).sub(o.x.mul(sin(a))));
+          const half = r.mul(0.043).add(0.032);
+          const blade = fall(thin, thin.mul(2.1), aside).mul(fall(half.mul(0.72), half, run));
+          hay.assign(max(hay, blade.mul(r.mul(0.35).add(0.65))));
+        }
+        const shade = fall(0.01, 0.12, length(q.add(air.sunDir.xz.mul(0.017))));
+        alb.mulAssign(float(1).sub(shade.mul(local).mul(0.31)));
+        alb.assign(mix(alb, srgb(202, 153, 91), hay.mul(local).mul(0.92)));
+      });
+    });
+  });
 };

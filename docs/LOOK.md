@@ -93,7 +93,10 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   let in where the view goes past it, and ribbons of sand on level ground
 - §5.10 | the plain is drawn first with no depth, hazed into the horizon
 - §3.4 | each cloud heap stands on a base of its own height; on one shared
-  base they were a ruled line across the sky
+  base they were a ruled line across the sky. A heap that is hardly there is
+  left out: one small lobe was a clean disc with its foot cut off | under 0.3
+  of full none; the far rank 0.65 as large, wide and low, its noise 3 times
+  finer, its edge 0.5 soft
 - no entry | Main Street's ground is drawn in the ground's shading
   (`src/base/street.ts`): the ruts of two wagons that cross, pressed channels
   with soft sides and a pale lip toward the sun, each worn away in places; a
@@ -125,6 +128,16 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   cliff across the way, block by block (`ACROSS`, `BACK`, `src/base/light.ts`)
   | 3.3, 2.3, 1.35 on a block that faces it square, 1.7, 1.25, 1.15 on the
   rest, gone between y 80 and 150; none on a wall that looks south
+- §5.4 | but the wall south over the Halt has the same light off its sunlit
+  yard (`HALT_YARD`, `OFF_YARD`, `src/base/light.ts`) | gone 40 to 60 m out;
+  middle of the wall 84, 46, 69 to 140, 71, 79 (painted 161, 84, 74)
+- §5.4, §5.6 | a plain wall is parted into storeys and blocks, each block a
+  shade of its own, with stains of water under a parting (`plain`,
+  `src/base/mat.ts`): no triangles, no new texture reads | storeys about 10 m,
+  blocks about 8.5 m, clefts 7 to 24 cm, none where the rock leans past 0.4,
+  gone from 260 to 560 m. Close by they break: from nothing to full width
+  along the way, a third gone, a kink, corners up to half a metre apart | near
+  is 22 m, far 75 m
 
 ## State of the loop
 
