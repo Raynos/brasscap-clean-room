@@ -297,8 +297,13 @@ export class RpgProps {
           icon: 'interact',
           kind: 'pickup',
           priority: item === 'lazy_k_deed' ? 2 : 0.4,
-          enabled: () => pr.live && (item !== 'lazy_k_deed' || !this.game.horse?.mounted),
-          use: () => this.take(key, item),
+          enabled: () => pr.live && (item !== 'lazy_k_deed' || (!this.game.horse?.mounted && !this.game.story?.chase.takePaper)),
+          use: () => {
+            const story = this.game.story;
+            if (item === 'lazy_k_deed' && story?.chase.body && !story.seen('deed')) {
+              story.chase.takePaper = () => this.take(key, item);
+            } else this.take(key, item);
+          },
         });
       }
       prop.live = true;
@@ -318,7 +323,7 @@ export class RpgProps {
     bus.emit('interact', { id: key, kind: 'pickup' });
     bus.emit('sfx', { name: 'pickup' });
     const prop = this.pickups.get(key);
-    if (prop) this.game.vfx.glitter(prop.pos, 16);
+    if (prop && item !== 'lazy_k_deed') this.game.vfx.glitter(prop.pos, 16);
     this.refresh();
   }
 
@@ -333,6 +338,7 @@ export class RpgProps {
     const eye = this.game.gfx.camera.position;
     const deed = this.pickups.get('pickup:mq03:lazy_k_deed');
     if (deed?.live) {
+      if (deed.beam) deed.beam.visible = !this.game.story?.chase.takePaper;
       const bag = this.quests.markWorld.running?.('foreman:caught');
       if (bag) {
         deed.pos.copy(bag);

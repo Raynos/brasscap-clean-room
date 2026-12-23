@@ -47,6 +47,28 @@ const trestle = async (g, kill) => {
 };
 
 const STANDS = {
+  deed: {
+    frames: [0.22, 0.48, 0.88, 1.16, 1.4, 1.67],
+    title: '3  Kessler’s deed', query: 'new&opening=none&poi=lazy_k&peace',
+    async setup(g) {
+      g.state.setFlag('chase:s', 87.7);
+      g.state.setFlag('script:foreman:caught', 1);
+      fight(g, 'mq03', 4);
+      g.rpg.props.refresh();
+      const id = 'pickup:mq03:lazy_k_deed';
+      await until(() => g.story.chase.at && g.rpg.interact.get(id)?.pos.distanceTo(g.story.chase.at) < 0.02);
+      const p = g.story.chase.at;
+      g.player.teleport(p.x + 1.1, p.y - 1.33, p.z, -Math.PI / 2);
+      const it = g.rpg.interact.pick(g.player.pos.x, g.player.pos.y, g.player.pos.z, -1, 0);
+      if (it?.id !== id || g.state.inv.has('lazy_k_deed')) throw Error('No manual take at the saddle');
+      it.use();
+      await playing(g, 'deed');
+    },
+    settle: 1,
+    also(g) {
+      return g.state.inv.count('lazy_k_deed') === 1 && g.state.save.quests.mq03.state === 'ready' ? [] : ['no deed for Walt'];
+    },
+  },
   catch: {
     frames: [0.24, 0.54, 0.92, 1.31, 1.73, 2.13],
     title: '3  The foreman (quest 3)', query: 'new&opening=none&poi=lazy_k&peace',

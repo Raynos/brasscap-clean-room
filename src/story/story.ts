@@ -564,6 +564,7 @@ export class Story implements System, Stage {
     const set = this.set;
     this.set = null;
     set?.strike();
+    if (id === 'deed') this.chase.receive();
     if (id === 'hand') {
       // The hand is saved before the bank. A reload here must still reach Sato.
       g.state.setFlag('opening:bank', 1);
@@ -762,6 +763,7 @@ export class Story implements System, Stage {
     const g = this.g, p = g.player.pos;
     const alive = (id: string) => g.mobs.list.some(m => m.def.id === id && !m.dead);
     if (this.step('mq03') === 3 && this.chase.caught) return 'catch';
+    if (this.step('mq03') === 4 && this.chase.takePaper) return 'deed';
     if ([4, 5].includes(this.step('mq05')) && inNave(p) && alive('boss_deacon')) return 'deacon';
     if (this.step('mq08') === 3 && g.train.riding === g.train.vehicles[1] && g.player.grounded && alive('boss_bess')) return 'bess';
     if (this.step('mq09') === 3 && onLanding(p) && alive('boss_ma_hobb')) return 'hobb';

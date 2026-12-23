@@ -4,16 +4,19 @@
 
 /** Round the range: Pa's fence, west of the mound under the Sisters, the dry wash, home. Open, level ground all the way (chase.test.ts). */
 export const RUN: readonly (readonly [number, number])[] = [
-  [440, 240],
-  [434, 258],
-  [427, 272],
+  [437, 241],
+  [436, 257], // between the well and the wagon
+  [431.9, 262],
+  [431.5, 275], // between the barn's lean-to and the rock
+  [430.63, 279.9],
+  [431.32, 282],
   [425, 296],
   [430, 316],
   [429, 330],
   [416, 326],
   [406, 308],
   [408, 284],
-  [414, 264],
+  [416, 264],
   [423, 254],
   [430, 244],
 ];

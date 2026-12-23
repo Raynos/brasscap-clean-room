@@ -70,6 +70,11 @@ export class Chase {
       this.body.update(dt);
       return;
     }
+    if (g.state.getFlag('script:foreman:caught')) {
+      // A save can have recorded the outcome just before the quest heard it.
+      bus.emit('script', { key: 'foreman:caught' });
+      return;
+    }
     if (this.caught) return; // The insert owns the rider until the cut back.
     const pl = g.player.pos;
     this.t += dt;
@@ -87,6 +92,7 @@ export class Chase {
       this.st.bark('3.12');
     } else if (this.said === 1 && gap < 18) {
       this.said = 2;
+      if (!this.aim) this.body.man.anim.play('foreman_look', { exclusive: false });
       this.st.bark('3.13');
     }
     this.near = gap < REACH && !g.state.dead ? this.near + dt : 0;
@@ -128,6 +134,8 @@ export class Chase {
     const g = this.g, body = this.body!, pl = g.player;
     const next = SHOTS[this.shots];
     if (!this.aim && next !== undefined && this.t >= next && gap < 35 && gap > REACH && !g.state.dead) {
+      body.man.anim.stop('foreman_look');
+      body.man.anim.play('foreman_shot', { exclusive: false });
       this.aim = WINDUP;
       this.st.page.hint('Veer away from his shot', '', WINDUP);
     }
@@ -181,7 +189,17 @@ export class Chase {
   land(): void {
     this.advanceFall(1);
     const p = this.g.player.pos;
+    this.g.cam.pitch = -0.16;
     this.g.cam.yaw = Math.atan2(this.bag.x - p.x, this.bag.z - p.z);
+  }
+
+  /** Armed by the normal use prompt. Nobody gets the paper for standing nearby. */
+  takePaper?: () => void;
+
+  receive(): void {
+    const take = this.takePaper;
+    this.takePaper = undefined;
+    take?.();
   }
 
   private clear(): void {

@@ -133,6 +133,13 @@ export const SCENES: readonly SceneDef[] = [
       { t: 0, frame: ['foreman'], laid: { in: 'fall', from: [4.3, 0.52, 2.6], look: [0.18, 1.51, 0.22], to: [4.78, 0.38, 3.68], lookTo: [1.12, 0.76, 2.29], sway: 0.012 }, fov: 43, tall: { fov: 70, laid: { lookTo: [1.12, 0.76, 1.77] } } },
     ],
   },
+  {
+    id: 'deed', length: 1.85,
+    shots: [
+      { t: 0, frame: ['you+1.3'], laid: { in: 'deed', from: [1.64, 1.56, -0.63], look: [0, 1.39, 0.31], to: [1.46, 1.62, -0.22], lookTo: [0, 1.39, 0.24] }, fov: 36, tall: { fov: 59 } },
+    ],
+    events: [{ t: 1.1, do: 'paper' }],
+  },
   // 5. The Deacon (sets/deacon.ts), counting; a blow ends it
   {
     id: 'deacon',
