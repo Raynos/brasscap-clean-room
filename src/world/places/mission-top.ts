@@ -15,6 +15,7 @@ import type { Dresser } from '../dress';
 import { MISSION, OCULUS } from '../mission';
 import type { KeepOut } from '../scatter';
 import { lanternBody } from '../props/town';
+import { gravePiece } from './graves';
 import { mbox, plasterFace, slab } from '../props/joinery';
 import { CLAY, LIME, brokenWindow, courtyard, gableBell, naveFace } from './mission-front';
 import { ADOBE, BONE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull } from './mission';
@@ -181,6 +182,7 @@ function archX(m: MeshBuilder, x: number, spring: number, z: number, w: number, 
 
 /** A pew, whole or broken, running along local x. */
 function pew(m: MeshBuilder, x: number, z: number, yaw: number, broken = false): void {
+  if (!broken && gravePiece(m, 'pew', x, 0, z, yaw)) return;
   m.push().translate(x, 0, z).rotate(0, yaw, broken ? 0.5 : 0);
   m.box(0, 0.43, 0, 2.5, 0.07, 0.42, TIMBER, 0);
   m.box(0, 0.8, -0.2, 2.5, 0.7, 0.06, shade(TIMBER, 0.85), 0);
@@ -296,11 +298,15 @@ function church(d: Dresser, y: number): void {
       archX(m, 0, 3.36, zf, 2.7, 0.4, STONE);
       // one leaf of the door still hangs; the other lies in the dust
       m.push().translate(-1.3, 0, zf - 0.3).rotate(0, 0.9, 0);
-      m.box(0.62, 1.55, 0, 1.24, 3.1, 0.1, TIMBER, 0);
-      for (let i = 0; i < 3; i++) m.box(0.62, 0.5 + i * 1.05, 0.06, 1.2, 0.09, 0.03, IRON, 0.3);
+      if (!gravePiece(m, 'nave_door', 0.62, 0, 0, 0)) {
+        m.box(0.62, 1.55, 0, 1.24, 3.1, 0.1, TIMBER, 0);
+        for (let i = 0; i < 3; i++) m.box(0.62, 0.5 + i * 1.05, 0.06, 1.2, 0.09, 0.03, IRON, 0.3);
+      }
       m.pop();
       m.push().translate(1.9, 0.08, 2.4).rotate(-Math.PI / 2 + 0.06, 0.3, 0);
-      m.box(0, 1.55, 0, 1.24, 3.1, 0.1, shade(TIMBER, 0.85), 0);
+      if (!gravePiece(m, 'nave_door', 0, 0, 0, 0)) {
+        m.box(0, 1.55, 0, 1.24, 3.1, 0.1, shade(TIMBER, 0.85), 0);
+      }
       m.pop();
       // the round window, its rim of brick, the sun coming through it
       for (let i = 0; i < 14; i++) {
@@ -320,8 +326,10 @@ function church(d: Dresser, y: number): void {
         mbox(m, sx * 3.45, 3.28, zf + 0.06, 1.1, 0.14, 0.3, STONE_L);
         archX(m, sx * 3.45, 5.05, zf, 0.66, 0.2, STONE, 7);
       }
-      m.taper(-3.45, 3.36, zf + 0.06, 0.36, 1.1, 0.26, 0.6, 0.7, PLASTER, 0);
-      m.blob(-3.45, 4.6, zf + 0.06, 0.12, 0.14, 0.12, 5, 3, PLASTER, 0);
+      if (!gravePiece(m, 'praying_saint', -3.45, 3.36, zf + 0.12, 0)) {
+        m.taper(-3.45, 3.36, zf + 0.06, 0.36, 1.1, 0.26, 0.6, 0.7, PLASTER, 0);
+        m.blob(-3.45, 4.6, zf + 0.06, 0.12, 0.14, 0.12, 5, 3, PLASTER, 0);
+      }
       // string courses and the cross on the gable
       mbox(m, 0, 5.2, zf, fw, 0.16, 0.2, STONE_L);
       mbox(m, 0, 8.25, zf, 5.8, 0.14, 0.2, STONE_L);
@@ -416,9 +424,11 @@ function church(d: Dresser, y: number): void {
       mbox(m, 0, 0.09, 2.1, w, 0.18, 4.2, STONE);
       mbox(m, 0, 0.27, 1.8, w, 0.18, 3.6, STONE_L);
       // the altar: a stone table, its cloth, the Deacon's ledger and a hand bell
-      mbox(m, 0, 0.86, 1.8, 2.8, 1.0, 1.0, shade(STONE, 0.94));
-      mbox(m, 0, 1.39, 1.8, 3.1, 0.07, 1.16, STONE_L);
-      m.box(0, 1.2, 2.32, 2.6, 0.5, 0.03, CLOTH, 0);
+      if (!gravePiece(m, 'high_altar', 0, 0.36, 1.8, 0)) {
+        mbox(m, 0, 0.86, 1.8, 2.8, 1.0, 1.0, shade(STONE, 0.94));
+        mbox(m, 0, 1.39, 1.8, 3.1, 0.07, 1.16, STONE_L);
+        m.box(0, 1.2, 2.32, 2.6, 0.5, 0.03, CLOTH, 0);
+      }
       m.taper(0.9, 1.43, 1.8, 0.2, 0.24, 0.2, 0.4, 0.4, BRASS, 0.4);
       // the retablo: three tiers of carved wood, the gilt mostly gone, a figure in every niche but one
       m.box(0, 4.0, 0.22, 5.6, 7.0, 0.3, 0x6a3220, 0);
@@ -431,7 +441,8 @@ function church(d: Dresser, y: number): void {
           m.box(nx, ty + 1.0, 0.39, 1.1, 1.7, 0.08, tier === 2 ? 0x7a2a1e : 0x1d3a44, 0);
           m.box(nx, ty + 1.92, 0.4, 1.3, 0.14, 0.1, BRASS, 0.3);
           for (const s of [-1, 1]) m.cyl(nx + s * 0.66, ty + 0.1, ty + 1.9, 0.44, 0.07, 0.06, 6, shade(BRASS, 0.8), 0.3);
-          if (!(tier === 1 && c === 1)) {
+          if (tier === 1 && c === 1) continue;
+          if (tier === 2 || !gravePiece(m, 'praying_saint', nx, ty + 0.2, 0.62, 0)) {
             m.taper(nx, ty + 0.2, 0.46, 0.34, 0.95, 0.24, 0.6, 0.7, tier === 2 ? [1.8, 1.3, 0.5] : shade(PLASTER, 0.8 + 0.1 * c), 0);
             m.blob(nx, ty + 1.28, 0.46, 0.11, 0.13, 0.11, 5, 3, tier === 2 ? [2.2, 1.6, 0.6] : PLASTER, 0);
           }
@@ -450,7 +461,11 @@ function church(d: Dresser, y: number): void {
           candle(m, sx * 2.9 - 0.65 + ((i / 3) | 0) * 0.26, 0.53 + r * 0.26, 1.0 + r * 0.22, 0.08 + 0.14 * hash1(i * 3.1 + sx), hash1(i * 7.7 + sx) > 0.2);
         }
       }
-      for (let i = 0; i < 9; i++) candle(m, -1.2 + i * 0.3, 1.43, 1.55 + 0.1 * (i % 2), 0.1 + 0.16 * hash1(i * 5.3));
+      for (let i = 0; i < 9; i++) {
+        const x = -1.2 + i * 0.3, z = 1.46 + 0.09 * (i % 2);
+        const h = 0.1 + 0.16 * hash1(i * 5.3);
+        if (!gravePiece(m, 'votive', x, 1.43, z, 0, [1, h / 0.22, 1])) candle(m, x, 1.43, z, h);
+      }
     },
     y,
   );
@@ -490,32 +505,34 @@ function tower(d: Dresser, y: number): void {
       // the belfry: four corner piers, an arch on every side, the Brass Bell in the middle of it
       const by = 14.0;
       const bw = W - 0.9;
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) mbox(m, sx * (bw / 2 - 0.5), by + 1.7, sz * (bw / 2 - 0.5), 1.0, 3.4, 1.0, shade(ADOBE, 0.98));
-      for (let f = 0; f < 4; f++) {
-        m.push().rotate(0, (f * Math.PI) / 2, 0);
-        archX(m, 0, by + 2.3, bw / 2 - 0.5, bw - 2.2, 0.9, ADOBE, 9);
-        mbox(m, 0, by + 0.5, bw / 2 - 0.5, bw - 2.0, 0.16, 0.5, STONE_L);
-        m.pop();
+      if (!gravePiece(m, 'belfry', 0, by, 0, 0)) {
+        for (const sx of [-1, 1]) for (const sz of [-1, 1]) mbox(m, sx * (bw / 2 - 0.5), by + 1.7, sz * (bw / 2 - 0.5), 1.0, 3.4, 1.0, shade(ADOBE, 0.98));
+        for (let f = 0; f < 4; f++) {
+          m.push().rotate(0, (f * Math.PI) / 2, 0);
+          archX(m, 0, by + 2.3, bw / 2 - 0.5, bw - 2.2, 0.9, ADOBE, 9);
+          mbox(m, 0, by + 0.5, bw / 2 - 0.5, bw - 2.0, 0.16, 0.5, STONE_L);
+          m.pop();
+        }
+        mbox(m, 0, by + 4.25, 0, bw + 0.1, 1.0, bw + 0.1, shade(ADOBE, 0.92));
+        mbox(m, 0, by + 4.85, 0, bw + 0.5, 0.22, bw + 0.5, STONE_L);
+        // the bell: headstock, crown, waist, lip, and the low sun on its shoulder
+        m.box(0, by + 3.35, 0, bw - 1.2, 0.3, 0.34, TIMBER, 0);
+        m.cyl(0, by + 2.95, by + 3.25, 0, 0.3, 0.2, 8, shade(BRASS, 0.8), 0.5);
+        m.cyl(0, by + 1.85, by + 2.95, 0, 0.72, 0.42, 10, BRASS, 0.5);
+        m.cyl(0, by + 1.3, by + 1.85, 0, 1.0, 0.72, 10, shade(BRASS, 1.1), 0.5);
+        m.cyl(0, by + 1.18, by + 1.3, 0, 1.06, 1.0, 10, shade(BRASS, 0.9), 0.5);
+        m.blob(-0.66, by + 2.2, 0.3, 0.1, 0.34, 0.08, 4, 3, [3.4, 2.4, 0.8], 0);
+        m.blob(-0.9, by + 1.5, 0.36, 0.07, 0.16, 0.06, 4, 2, [3.0, 2.0, 0.6], 0);
+        m.cyl(0, by + 0.9, by + 1.3, 0, 0.09, 0.05, 5, IRON, 0.4);
+        // the dome and its cross; a corner of the cornice gone
+        m.cyl(0, by + 4.96, by + 6.3, 0, bw / 2 - 0.1, bw / 2 - 0.9, 8, shade(TILE, 0.95), 0);
+        m.cyl(0, by + 6.3, by + 7.2, 0, bw / 2 - 0.9, 0.5, 8, TILE, 0);
+        m.cyl(0, by + 7.2, by + 7.6, 0, 0.5, 0.2, 8, shade(TILE, 1.1), 0);
+        m.blob(0, by + 7.8, 0, 0.26, 0.26, 0.26, 6, 4, BRASS, 0.4);
+        m.box(0, by + 9.0, 0, 0.14, 2.2, 0.14, IRON, 0.3);
+        m.box(0, by + 9.4, 0, 1.1, 0.14, 0.14, IRON, 0.3);
+        mbox(m, bw / 2 + 0.1, by + 4.85, -bw / 2 - 0.1, 1.1, 0.3, 1.1, shade(ADOBE, 0.6));
       }
-      mbox(m, 0, by + 4.25, 0, bw + 0.1, 1.0, bw + 0.1, shade(ADOBE, 0.92));
-      mbox(m, 0, by + 4.85, 0, bw + 0.5, 0.22, bw + 0.5, STONE_L);
-      // the bell: headstock, crown, waist, lip, and the low sun on its shoulder
-      m.box(0, by + 3.35, 0, bw - 1.2, 0.3, 0.34, TIMBER, 0);
-      m.cyl(0, by + 2.95, by + 3.25, 0, 0.3, 0.2, 8, shade(BRASS, 0.8), 0.5);
-      m.cyl(0, by + 1.85, by + 2.95, 0, 0.72, 0.42, 10, BRASS, 0.5);
-      m.cyl(0, by + 1.3, by + 1.85, 0, 1.0, 0.72, 10, shade(BRASS, 1.1), 0.5);
-      m.cyl(0, by + 1.18, by + 1.3, 0, 1.06, 1.0, 10, shade(BRASS, 0.9), 0.5);
-      m.blob(-0.66, by + 2.2, 0.3, 0.1, 0.34, 0.08, 4, 3, [3.4, 2.4, 0.8], 0);
-      m.blob(-0.9, by + 1.5, 0.36, 0.07, 0.16, 0.06, 4, 2, [3.0, 2.0, 0.6], 0);
-      m.cyl(0, by + 0.9, by + 1.3, 0, 0.09, 0.05, 5, IRON, 0.4);
-      // the dome and its cross; a corner of the cornice gone
-      m.cyl(0, by + 4.96, by + 6.3, 0, bw / 2 - 0.1, bw / 2 - 0.9, 8, shade(TILE, 0.95), 0);
-      m.cyl(0, by + 6.3, by + 7.2, 0, bw / 2 - 0.9, 0.5, 8, TILE, 0);
-      m.cyl(0, by + 7.2, by + 7.6, 0, 0.5, 0.2, 8, shade(TILE, 1.1), 0);
-      m.blob(0, by + 7.8, 0, 0.26, 0.26, 0.26, 6, 4, BRASS, 0.4);
-      m.box(0, by + 9.0, 0, 0.14, 2.2, 0.14, IRON, 0.3);
-      m.box(0, by + 9.4, 0, 1.1, 0.14, 0.14, IRON, 0.3);
-      mbox(m, bw / 2 + 0.1, by + 4.85, -bw / 2 - 0.1, 1.1, 0.3, 1.1, shade(ADOBE, 0.6));
       // crows on the cornice
       for (let i = 0; i < 5; i++) {
         const a = hash1(i * 3.7) * Math.PI * 2;
@@ -616,8 +633,10 @@ function cloister(d: Dresser, y: number): void {
       for (let i = 0; i < n - 1; i++) {
         if (i === 3) continue; // one arch has dropped out
         m.push().translate(ex, 0, G.z0 + 0.5 + (i + 0.5) * step).rotate(0, Math.PI / 2, 0);
-        archX(m, 0, 2.9, 0, step - 0.75, 0.6, ADOBE, 9);
-        mbox(m, 0, 2.9 + step / 2 + 0.36, 0, step + 0.1, 0.5, 0.6, shade(ADOBE, 0.9));
+        if (!gravePiece(m, 'cloister_arch', 0, 2.9, 0, 0)) {
+          archX(m, 0, 2.9, 0, step - 0.75, 0.6, ADOBE, 9);
+          mbox(m, 0, 2.9 + step / 2 + 0.36, 0, step + 0.1, 0.5, 0.6, shade(ADOBE, 0.9));
+        }
         m.pop();
       }
       // the walk's back wall and what is left of its roof poles
@@ -636,7 +655,9 @@ function cloister(d: Dresser, y: number): void {
       for (let i = 0; i < 6; i++) {
         const gx = G.x0 + 1.4 + i * 1.5;
         const gz = G.z0 + 2.4;
+        if (i % 3 === 1 && gravePiece(m, 'grave_cross', gx, 0, gz, 0, [0.91, 0.79, 0.94])) continue;
         m.box(gx, 0.08, gz + 0.9, 0.7, 0.16, 1.7, shade(0x9a7458, 0.9 + 0.1 * (i % 2)), 0);
+        if (i % 3 === 2 && gravePiece(m, 'grave_iron', gx, 0, gz, 0, [0.84, 0.91, 0.84])) continue;
         mbox(m, gx, 0.55, gz, 0.12, 1.1, 0.1, STONE_L);
         mbox(m, gx, 0.78, gz, 0.5, 0.12, 0.1, STONE_L);
       }
