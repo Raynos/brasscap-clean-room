@@ -142,7 +142,8 @@ export async function launch({ flags = [] } = {}) {
           await at('title');
           // (over an old save it asks twice)
           await sleep(250);
-          if (await P.eval(`document.querySelector('[data-front="new"]')?.classList.contains('danger') ?? false`)) await P.press(`document.querySelector('[data-front="new"]')`, 'New game, again', ms);
+          // (the warning has to have stood 0.4 s before a touch counts: it is read first, as a person would)
+          if (await P.eval(`document.querySelector('[data-front="new"]')?.matches('.danger, .ts-confirm') ?? false`)) { await sleep(1000); await P.press(`document.querySelector('[data-front="new"]')`, 'New game, again', ms); }
           if (hold) await s('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__jcAuto = true;' });
           // (a title with the game behind it loads the page afresh on the choice; the light title brings the game into its own page)
           const afresh = await P.eval('window.__title = true, !!window.__bc?.game');

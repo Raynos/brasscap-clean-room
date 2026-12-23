@@ -96,6 +96,8 @@ export function hands(P, o = {}) {
         if (e.blow > 0.6) warned = false;
         if (Math.abs(e.foe.yaw) > 0.25 || (gun && (Math.abs(e.foe.yaw) > 0.03 || Math.abs(e.foe.pitch) > 0.03))) await H.turn(e.foe.yaw, gun ? e.foe.pitch : 0, 0.15);
         await H.fwd(gun ? e.foe.d > 16 : e.foe.d > 1.9);
+        // (a foe on the move is followed: one more small turn before the shot)
+        if (gun) { const f = (await H.eyes()).foe; if (f && Math.abs(f.yaw) < 0.3 && Math.abs(f.yaw) + Math.abs(f.pitch) > 0.02) await H.turn(f.yaw, f.pitch, 0.08); }
         if (gun ? e.foe.d < 30 : e.foe.d < 2.8) await H.act('attack');
         await H.run(gun ? 0.12 : 0.28);
       }
