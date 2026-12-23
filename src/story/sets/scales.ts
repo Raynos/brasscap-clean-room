@@ -42,7 +42,6 @@ export class ScalesSet extends SceneSet {
     this.runoff.frustumCulled = false;
     bank.add(cliff, this.hide, this.pool.mesh, this.runoff);
     this.pim = this.bring('pim', { ...lookFor('pim'), plume: 0xd9a13a, scarfTails: true }, 126, bank).at(0, 0.54, 1.04, Math.PI - 0.23);
-    this.pim.anim.play('pim_lantern');
     this.lantern = new Lantern(0.85);
     bank.add(this.lantern.root);
     this.grade({ ...MINE, exposure: 0.68 });
@@ -55,7 +54,13 @@ export class ScalesSet extends SceneSet {
   override update(t: number, dt: number): void {
     const now = t + dt, water = now < SCALES.gulp;
     this.bounce.light.intensity = 2.09 * ease(now, 6.92, 7.18);
-    this.pim.anim.scrub('pim_lantern', t / 10);
+    // A streamed body arrives with a fresh animator. Pose it on this
+    // frame, before reading the bail, so the lantern stays in the hand.
+    const anim = this.pim.anim;
+    const arrived = anim.acting?.name !== 'pim_lantern';
+    if (arrived) anim.play('pim_lantern');
+    anim.scrub('pim_lantern', t / this.def.length);
+    if (arrived) anim.update(0);
     this.pim.root.visible = this.lantern.root.visible = !water;
     const level = 1.71 - 1.163 * ease(now, SCALES.drain, SCALES.gulp);
     this.pool.mesh.position.y = level;
