@@ -79,7 +79,12 @@ const STANDS = {
       g.state.setFlag('chase:shots', 1);
       g.player.teleport(428.2, g.terrain.heightAt(428.2, 321.9), 321.9, 0);
       fight(g, 'mq03', 3);
-      await playing(g, 'catch');
+      // A stationary drifter no longer catches a passing foreman. Keep
+      // running alongside on the straight until the real catch takes over.
+      g.cam.yaw = 0;
+      window.__bc.input.inject.move(0, 1);
+      try { await playing(g, 'catch'); }
+      finally { window.__bc.input.inject.move(0, 0); }
     },
     settle: 1.2,
     also(g) {
