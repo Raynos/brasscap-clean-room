@@ -5,7 +5,7 @@
 // anything else is a mark story.ts sets (the hand on the cord, a hat, a car).
 import type { SceneDef } from './scene-def';
 import { COUNT } from './roll';
-import { COACH, CORD, HAND, LIFT } from './sets/marks';
+import { COACH, CORD, DAYLIGHT, EMPTY, HAND, LIFT } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -97,11 +97,12 @@ export const SCENES: readonly SceneDef[] = [
     id: 'rim',
     length: until(rim2) + 0.8,
     shots: [
-      { t: 0, frame: ['amos+1.4', 'you+1.4'], room: 0.8, az: 0, el: 10, fov: 46, push: 0.92 },
+      // from behind the two of them, the canyon in front; the train; the two faces; the one that answers; and back
+      { t: 0, frame: ['amos+1.4', 'you+1.4'], laid: { in: 'rim', from: [0.55, 1.75, -4.6], look: [0.02, 1.02, 0], to: [0.42, 1.7, -4.1], ease: 'even', sway: 0.004 }, fov: 42, tall: { fov: 56 } },
       { t: until(rim) + 0.2, from: 'you+1.7', frame: ['train+2'], az: 0, el: 0, fov: 22 },
-      { t: rim2[0]!.t - 0.3, frame: ['amos+1.5'], room: 0.4, az: 150, el: 2, fov: 34 },
-      { t: rim2[2]!.t - 0.1, frame: ['you+1.5'], room: 0.4, az: 205, el: 2, fov: 34 },
-      { t: rim2[3]!.t - 0.1, frame: ['amos+1.4', 'you+1.4'], room: 0.7, az: 180, el: 6, fov: 42 },
+      { t: rim2[0]!.t - 0.3, frame: ['amos+1.5', 'you+1.5'], laid: { in: 'rim', from: [1.35, 1.3, 1.05], look: [0.2, 1.2, -0.85], sway: 0.004 }, fov: 38, tall: { fov: 56 } },
+      { t: rim2[2]!.t - 0.4, frame: ['you+1.5'], laid: { in: 'rim', from: [-1.25, 1.55, 0.7], look: [-0.46, 1.6, -0.72], to: [-1.18, 1.55, 0.6], sway: 0.003 }, fov: 30, focus: 'you+1.6', open: 0.5, tall: { fov: 44 } },
+      { t: rim2[3]!.t - 0.1, frame: ['amos+1.4', 'you+1.4'], laid: { in: 'rim', from: [0.5, 1.6, -3.7], look: [0.02, 1.0, 0], to: [0.8, 2.3, -5.4], lookTo: [0.0, 0.9, 1], sway: 0.004 }, fov: 42, tall: { fov: 56 } },
     ],
     lines: [...rim, ...rim2],
     events: [{ t: until(rim) + 1.2, do: 'whistle_plain' }],
@@ -125,25 +126,45 @@ export const SCENES: readonly SceneDef[] = [
     lines: [...dollar, ...named, ...deal],
     events: [{ t: SHOT, do: 'amos_shot' }],
   },
-  // 5. The page
+  // 5. The bell, and what it was for (sets/bell.ts): nobody speaks
   {
     id: 'ledger',
-    length: 13,
+    length: 14,
     shots: [
-      { t: 0, frame: ['you+1.2'], room: 0.6, az: 180, el: 12, fov: 40, push: 0.85 },
+      { t: 0, frame: ['bell'], laid: { in: 'cistern', from: [1.25, 0.3, 1.45], look: [-0.3, 0.3, -0.3], to: [1.15, 0.3, 1.36], sway: 0.004 }, fov: 40, tall: { fov: 58 } },
+      { t: 3, frame: ['tobias+1.5'], laid: { in: 'street', from: [0.36, 1.4, -0.5], look: [-0.08, 1.46, 3], to: [0.3, 1.4, 0.3], ease: 'even', sway: 0.004 }, fov: 40, tall: { fov: 52 } },
+      { t: 6, frame: ['larkin+1.5'], laid: { in: 'office', from: [0.3, 1.5, 1.3], look: [0, 1.55, 0], to: [0.28, 1.5, 1.2], sway: 0.003 }, fov: 28, focus: 'larkin+1.6', open: 0.5, tall: { fov: 40 } },
+      { t: 8, frame: ['page'], laid: { in: 'desk', from: [0.05, 0.5, 0.27], look: [0.112, 0, 0.0], to: [0.07, 0.42, 0.24], lookTo: [0.115, 0, 0.02], sway: 0.002 }, fov: 38, focus: 'page', open: 0.4, tall: { fov: 54 } },
+      { t: 12, frame: ['sold'], laid: { in: 'desk', from: [0.052, 0.18, 0.1], look: [0.05, 0, 0.031], to: [0.128, 0.175, 0.1], lookTo: [0.126, 0, 0.031], ease: 'even' }, fov: 30, focus: 'sold', open: 0.5, tall: { fov: 46 } },
     ],
-    events: [{ t: 0, do: 'hush' }, { t: 2.5, do: 'page' }, { t: 12.6, do: 'page_off' }],
+    events: [{ t: 0, do: 'hush' }],
   },
-  // 8. The empty chain, and the cord
+  // 6. Daylight (sets/daylight.ts): the first ride down. Free, as the ride up was
+  {
+    id: 'daylight',
+    length: DAYLIGHT.end,
+    free: true,
+    shots: [
+      // the lens stays, and the cage goes
+      { t: 0, frame: ['you+1'], laid: { in: 'rim', from: [-4.5, 2.2, 2.5], look: [0, -6, 0.6], to: [-4.2, 2.0, 2.2], lookTo: [0, -24, 0.6], sway: 0.006 }, fov: 46, tall: { fov: 60 } },
+      // out over the river: the wall, and one small box going down it
+      { t: DAYLIGHT.out, frame: ['you+1'], laid: { in: 'rim', from: [-24, -44, 44], look: [0, -44, 0], to: [-32, -58, 38], lookTo: [0, -68, 0], ease: 'even', sway: 0.006 }, fov: 48, tall: { fov: 62 } },
+      // and round to where the line comes out of the rock
+      { t: DAYLIGHT.train, frame: ['mouth'], laid: { in: 'mouth', from: [8.5, 3.4, 26], look: [0, 2.6, 2], to: [7.6, 2.6, 21], sway: 0.008 }, fov: 40, tall: { fov: 56 } },
+    ],
+  },
+  // 8. The empty chain, and the cord (sets/empty.ts): nobody speaks, and nobody answers
   {
     id: 'cord',
-    length: 12,
+    length: EMPTY.end,
     shots: [
-      { t: 0, frame: ['cuff+0.1'], room: 0.4, az: 25, el: 10, fov: 32, push: 0.9 },
-      { t: 3.4, frame: ['you+1.5'], room: 0.4, az: 200, el: 2, fov: 32 },
-      { t: 8.2, frame: ['train+3'], room: 10, az: 60, el: 16, fov: 40, tall: { room: 7 } },
+      { t: 0, frame: ['coach'], laid: COACH.laid, fov: COACH.fov, tall: { fov: COACH.tall } },
+      { t: EMPTY.door, frame: ['latch'], laid: { in: 'cab', from: [-0.46, 2.92, -3.62], look: [-0.16, 2.66, -2.6], to: [-0.4, 2.9, -3.3], sway: 0.004 }, fov: 38, tall: { fov: 52 } },
+      { t: EMPTY.cuff, frame: ['cuff'], laid: { in: 'cab', from: [-0.24, 2.7, -2.3], look: [-0.24, 2.74, -1.72], sway: 0.002 }, fov: 32, focus: 'cuff', open: 0.6, tall: { fov: 46 } },
+      { t: EMPTY.you, frame: ['you+1.5'], laid: { in: 'cab', from: [-0.5, 3.02, -1.4], look: [0.02, 3.14, -2.12], to: [-0.47, 3.03, -1.44], sway: 0.003 }, fov: 34, focus: 'you+1.6', open: 0.6, tall: { fov: 48 } },
+      { t: EMPTY.out, frame: ['hand', 'you+1.5'], laid: { in: 'cab', from: [-3.4, 3.1, -4.7], look: [-0.95, 3.2, 1.6], to: [-3.2, 3.2, -4.2], ease: 'even', sway: 0.008 }, fov: 44, tall: { fov: 58 } },
     ],
-    events: [{ t: 3.6, do: 'whistle' }],
+    events: [{ t: EMPTY.out + EMPTY.call, do: 'whistle' }, { t: EMPTY.out + EMPTY.echo, do: 'echo' }],
   },
   // the cage, halfway down, in the dark
   {
@@ -153,15 +174,30 @@ export const SCENES: readonly SceneDef[] = [
     events: [{ t: 0, do: 'dark' }, { t: 2.4, do: 'knock' }, { t: 7.7, do: 'knock_back' }, { t: 12.2, do: 'light' }],
     tap: { t: 7.6, label: 'Knock back' },
   },
-  // 13. The train stops at the Halt. Sixty names, then yours
+  // 13. The train stops at the Halt (sets/count.ts). Sixty names, then yours
   {
     id: 'count',
-    length: COUNT.length + 3,
+    length: COUNT.length + 10,
     shots: [
-      { t: 0, frame: ['you+1.3', 'larkin+1.4', 'sam+1.4'], room: 0.8, az: 30, el: 12, fov: 46, tall: { az: 10 } },
-      { t: COUNT.dead, frame: ['sato+1.5'], room: 0.4, az: 15, el: 2, fov: 32, push: 0.9 },
-      { t: COUNT.sam, frame: ['sam+1.5'], room: 0.38, az: 170, el: 1, fov: 32 },
-      { t: COUNT.you, frame: ['you+1.5'], room: 0.38, az: 195, el: 1, fov: 30, push: 0.85 },
+      // the wheel, and it stops; the nine, each as they are called; the freight, door by door
+      { t: 0, frame: ['train'], laid: { in: 'engine', from: [-2.35, 0.45, 2.9], look: [-1.7, 0.95, -8], sway: 0.003 }, fov: 38, tall: { fov: 54 } },
+      { t: 2.4, frame: ['coach'], laid: COACH.laid, fov: COACH.fov, tall: { fov: COACH.tall } },
+      { t: 10.5, frame: ['train'], laid: { in: 'door', from: [-6.2, 1.25, 4.6], look: [-2.2, 0.95, 0.1], to: [-6.0, 1.25, 3.2], ease: 'even', sway: 0.004 }, fov: 36, tall: { fov: 50 } },
+      // Ada and the book; who is listening; and Ada, nearer
+      { t: 17.4, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-1.95, 2.62, 2.2], look: [-4.3, 2.55, 1.4], to: [-2.2, 2.62, 2.1], sway: 0.004 }, fov: 32, focus: 'larkin+1.6', open: 0.5, tall: { fov: 44 } },
+      { t: 23, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-3.5, 2.6, -2.7], look: [-6.6, 2.66, -1.3], to: [-3.7, 2.6, 3.1], lookTo: [-6.8, 2.66, 2.9], ease: 'even', sway: 0.004 }, fov: 34, tall: { fov: 46 } },
+      { t: 30.4, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-2.75, 2.66, 0.55], look: [-4.3, 2.62, 1.42], to: [-2.95, 2.66, 0.65], sway: 0.003 }, fov: 30, focus: 'larkin+1.6', open: 0.6, tall: { fov: 42 } },
+      // the eleven: along the rail, a tag to a name; the hats; and the row of them, done
+      { t: COUNT.dead - 0.1, frame: ['tags'], laid: { in: 'rail', from: [-0.56, 0.42, -1.0], look: [-0.84, 0.16, 0.2], to: [-0.58, 0.4, -0.72], ease: 'even', sway: 0.002 }, fov: 36, focus: 'tags', open: 0.4, tall: { fov: 52 } },
+      { t: COUNT.hats - 0.1, frame: ['sato'], laid: { in: 'rail', from: [-1.2, 1.35, 1.9], look: [-3.5, 1.4, -0.1], sway: 0.004 }, fov: 36, tall: { fov: 50 } },
+      { t: COUNT.row - 0.1, frame: ['tags'], laid: { in: 'rail', from: [-0.62, 0.45, 1.05], look: [-0.9, 0.2, -0.3], to: [-0.6, 0.5, 1.2], sway: 0.002 }, fov: 38, focus: 'tags', open: 0.35, tall: { fov: 54 } },
+      // the coin
+      { t: COUNT.sam - 0.1, frame: ['sam+1.5'], laid: { in: 'halt', from: [-2.05, 2.72, -4.2], look: [-3.1, 2.66, -3.6], sway: 0.003 }, fov: 32, focus: 'sam+1.6', open: 0.6, tall: { fov: 46 } },
+      // the last line in the book; and whose it is
+      { t: COUNT.more - 0.1, frame: ['book'], laid: { in: 'halt', from: [-4.55, 2.96, 1.66], look: [-3.93, 2.38, 1.36], sway: 0.002 }, fov: 32, focus: 'book', open: 0.5, tall: { fov: 46 } },
+      { t: COUNT.you, frame: ['you+1.5'], laid: { in: 'halt', from: [-3.65, 2.72, 2.05], look: [-2.5, 2.7, 2.7], to: [-3.45, 2.72, 2.17], sway: 0.003 }, fov: 30, focus: 'you+1.6', open: 0.6, tall: { fov: 42 } },
+      // up: the Halt, the wall, the town
+      { t: COUNT.length + 1.6, frame: ['train'], laid: { in: 'world', from: [262, 23, 232], look: [262, 21, 204], to: [236, 300, 318], lookTo: [240, 215, 120] }, fov: 50, tall: { fov: 62 } },
     ],
     lines: [{ t: COUNT.sam + 1.9, id: '13.46' }, { t: COUNT.more, id: '13.50' }, { t: COUNT.length + 0.1, id: '13.51' }],
     events: [{ t: 0, do: 'hush' }, { t: 0, do: 'roll' }, { t: COUNT.length + 1.1, do: 'here' }],

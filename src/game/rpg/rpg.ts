@@ -548,7 +548,14 @@ export class Rpg implements System {
     const p = g.player.pos;
     const d = Math.hypot(a.pos.x - p.x, a.pos.z - p.z);
     if (d < 0.6 || d > 6 || Math.abs(a.pos.y - p.y) > 1.5) return;
-    this.talkAt.set(a.pos.x, a.pos.y + 1.5, a.pos.z);
+    this.talkAt.set(a.pos.x, a.pos.y + (a.sits ? 1.1 : 1.5), a.pos.z);
+    if (a.sits) {
+      // side by side on a bench the drifter's shoulder shows an ear: laid by hand, from before the bench and off the other's far side
+      const away = 0.45 / d;
+      const from = { x: a.pos.x + Math.sin(a.homeYaw) * 1.45 + (a.pos.x - p.x) * away, y: a.pos.y + 1.22, z: a.pos.z + Math.cos(a.homeYaw) * 1.45 + (a.pos.z - p.z) * away };
+      g.cam.director.ask('talk', { rank: 'talk', subject: this.talkAt, from, fixed: true, aimTall: -0.23, fov: 34, fovTall: 54 });
+      return;
+    }
     g.cam.director.ask('talk', { rank: 'talk', subject: this.talkAt, toward: p, dist: Math.max(1.55, Math.min(1.9, d + 0.2)), height: 0.1, side: 0.2, aimTall: -0.23, fov: 34, fovTall: 54 });
     // under the rock a face is a shadow under a hat brim: a lamp from the eye's side picks it out
     if (!this.talkKey && g.terrain.heightAt(a.pos.x, a.pos.z) - a.pos.y > 10) {

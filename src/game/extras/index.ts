@@ -100,6 +100,7 @@ export class Extras implements System {
     this.happenings.update(dt);
     this.point();
     this.activities.update(dt);
+    if (this.g.mobs.inCombat || this.g.story?.director.scene) this.hud.hurry();
     this.hud.update(dt);
   }
 
