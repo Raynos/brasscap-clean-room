@@ -117,10 +117,10 @@ export const SCENES: readonly SceneDef[] = [
       { t: 0, frame: ['jim+1.2', 'amos+1.3', 'you+1.3'], laid: { in: 'porch', from: [4.3, 1.72, 1.62], look: [2.0, 1.0, 1.16], to: [4.14, 1.68, 1.58], sway: 0.004 }, fov: 44, tall: { fov: 62 } },
       { t: dollar[1]!.t - 0.1, frame: ['you+1.2'], laid: { in: 'porch', from: [2.75, 1.12, 0.62], look: [2.28, 1.12, 2.05], sway: 0.003 }, fov: 30, focus: 'face', open: 0.6, tall: { fov: 44 } },
       { t: dollar[2]!.t - 0.1, frame: ['amos+1.5'], laid: { in: 'porch', from: [2.12, 1.38, 1.12], look: [0.8, 1.45, 1.27], sway: 0.004 }, fov: 30, focus: 'amos+1.6', open: 0.5, tall: { fov: 44 } },
-      // the hat off its nail, and away down the steps
-      { t: dollar[3]!.t - 0.1, frame: ['amos+1.4'], laid: { in: 'porch', from: [2.6, 1.45, 0.62], look: [1.2, 1.4, 2.3], sway: 0.004 }, fov: 40, tall: { fov: 54 } },
+      // the hat off its nail, and away down the steps (this side of the post: from the other it stood across his walk)
+      { t: dollar[3]!.t - 0.1, frame: ['amos+1.4'], laid: { in: 'porch', from: [1.9, 1.5, 0.5], look: [0.97, 1.4, 2.36], sway: 0.004 }, fov: 42, tall: { fov: 56 } },
       // from Jim's elbow, at the others. The shot is this side of the lens.
-      { t: SHOT - 0.95, frame: ['you+1.2'], laid: { in: 'porch', from: [2.92, 1.32, 0.14], look: [2.02, 1.12, 1.92], sway: 0.003 }, fov: 40, focus: 'face', open: 0.4, tall: { fov: 60 } },
+      { t: SHOT - 0.95, frame: ['you+1.2'], laid: { in: 'porch', from: [2.92, 1.32, 0.14], look: [2.02, 1.15, 1.92], sway: 0.003 }, fov: 33, focus: 'face', open: 0.4, tall: { fov: 46 } },
       { t: STREET, frame: ['hat'], laid: { in: 'street', from: [0.02, 0.33, -1.4], look: [-0.1, 0.11, 0.2] }, fov: 24, focus: 'hat', open: 0.35, tall: { laid: { from: [0.16, 0.36, -1.35], look: [0.13, 0.13, 0.2] }, fov: 50 } },
       { t: deal[0]!.t - 0.12, frame: ['card'], laid: { in: 'porch', from: [1.86, 1.36, 1.5], look: [3.04, 1.2, 1.16], to: [1.96, 1.34, 1.46], sway: 0.003 }, fov: 44, focus: 'jim+1', open: 0.25, tall: { laid: { look: [3.04, 1.04, 1.16] }, fov: 50 } },
     ],
