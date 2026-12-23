@@ -41,7 +41,9 @@ export const LAYOUTS: Record<1 | 2 | 3, ThumbLayout> = {
     look: 'disc',
     tall: {
       at: {
-        heal: { l: 75, b: 174, w: 48 },
+        // Leave the resting thumb above this pair on the stick even
+        // when taking damage brings out the tonic mid-stride.
+        heal: { l: 75, b: 62, w: 48 },
         wheel: { l: 45, b: 124, w: 48 },
         dodge: { l: 105, b: 124, w: 48 },
         attack: { r: 53, b: 157, w: 62 },
