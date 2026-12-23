@@ -63,6 +63,7 @@ export class HobbSet extends SceneSet {
     for (const m of g.mobs.list) {
       if (m.dead || (m.def.id !== 'boss_ma_hobb' && Math.hypot(m.pos.x - CHAIR.x, m.pos.z - CHAIR.z) > 3.5)) continue;
       const was = m.body.root.visible;
+      this.after(m.waitForEntrance());
       this.foes.push(m);
       this.after(() => { m.body.root.visible = was; });
     }
