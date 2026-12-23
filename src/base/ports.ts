@@ -8,7 +8,7 @@
 // before. When the old renderer is deleted these move to where they are used.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, fract, instanceIndex, max, mix, mrt, normalView, normalize, positionGeometry,
+  Fn, abs, atan, attribute, cameraPosition, cameraProjectionMatrix, cameraViewMatrix, clamp, cos, dot, float, floor, fract, instanceIndex, max, min, mix, mrt, normalView, normalize, positionGeometry,
   positionView, positionViewDirection, positionWorld, pow, reflect, screenSize, select, sin, smoothstep, step, texture, uniform, uv, varying, vec2, vec3, vec4, packNormalToRGB,
 } from 'three/tsl';
 import { air, fall, fogAmount, skyCol } from './air';
@@ -96,12 +96,18 @@ const warning: Port = (m, u) => {
   const al = follow(u.uA);
   const p = positionGeometry.xz;
   const r = p.length();
-  const edge = smoothstep(0.9, 0.97, r).mul(float(1).sub(smoothstep(0.985, 1, r)));
+  // where it can hurt and no further: on a roof it stops at the eaves (`uC`: across from, to; its radius, m)
+  const c = follow(u.uC);
+  const inside = min(float(1).sub(r), min(p.x.sub(c.x), c.y.sub(p.x))).mul(c.z);
+  const line = max(c.z.mul(0.018), 0.045);
+  // a thin bright line is where the danger ends; what is inside it only fills
+  const edge = float(1).sub(smoothstep(line, line.mul(1.8), inside));
   const filled = float(1).sub(smoothstep(t.sub(0.03), t, r));
-  const fill = filled.mul(r.mul(0.3).add(0.34));
-  const spokes = step(0.86, fract(atan(p.y, p.x).mul(3.8197))).mul(filled).mul(0.25);
-  const a = edge.mul(0.95).add(fill).add(spokes).add(0.07).mul(al);
-  m.outputNode = vec4(vec3(2.6, 0.5, 0.16).mul(a), a.mul(0.5));
+  const fill = filled.mul(r.mul(0.24).add(0.2));
+  const spokes = step(0.86, fract(atan(p.y, p.x).mul(3.8197))).mul(filled).mul(0.18);
+  const on = al.mul(step(0, inside));
+  const a = fill.add(spokes).add(0.05).mul(on);
+  m.outputNode = vec4(vec3(2.6, 0.5, 0.16).mul(a).add(vec3(6, 1.25, 0.2).mul(edge).mul(on)), a.mul(0.5).add(edge.mul(on).mul(0.8)));
 };
 
 const h21 = (p0: any) => {

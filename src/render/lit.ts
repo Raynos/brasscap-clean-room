@@ -6,6 +6,10 @@ import * as THREE from 'three';
 
 /** The baked sky-visibility probe volume: the terrain loads it, the base reads it (src/base/light.ts). */
 export const lighting = {
+  /** The height the sun reaches down to over each column, and the ground there (world/haze.ts). */
+  uSunLine: { value: null as THREE.Texture | null },
+  uSunLineO: { value: new THREE.Vector2() },
+  uSunLineInv: { value: new THREE.Vector2(1, 1) },
   uProbe: { value: null as THREE.Texture | null },
   uProbeO: { value: new THREE.Vector3() },
   uProbeInv: { value: new THREE.Vector3(1, 1, 1) },

@@ -1345,18 +1345,19 @@ interface Pole {
   y: number;
   z: number;
   yaw: number;
+  h: number;
 }
 
-/** Poles through `pts` with three wires strung between them. */
-function poleLine(d: Dresser, pts: [number, number][], seed: number): Pole[] {
+/** Poles through `pts` with three wires strung between them; the first may stand taller. */
+function poleLine(d: Dresser, pts: [number, number][], seed: number, first = POLE_H): Pole[] {
   const g = d.ground;
   const poles: Pole[] = pts.map(([x, z], i) => {
     const a = pts[Math.max(0, i - 1)]!;
     const b = pts[Math.min(pts.length - 1, i + 1)]!;
-    return { x, y: g.heightAt(x, z), z, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]) };
+    return { x, y: g.heightAt(x, z), z, yaw: Math.atan2(b[0] - a[0], b[1] - a[1]), h: i ? POLE_H : first };
   });
   poles.forEach((p, i) => {
-    d.place(p.x, p.z, 0, (m) => linePole(m, 0, 0, 0, p.yaw, POLE_H, seed + i), p.y);
+    d.place(p.x, p.z, 0, (m) => linePole(m, 0, 0, 0, p.yaw, p.h, seed + i), p.y);
     d.post(p.x, p.y - 0.3, p.z, 0.16, 4.5);
   });
   for (let i = 0; i < poles.length - 1; i++) {
@@ -1369,7 +1370,7 @@ function poleLine(d: Dresser, pts: [number, number][], seed: number): Pole[] {
       [0.8, false],
       [0.55, true],
     ] as [number, boolean][])
-      wire(d, armPt(p.x, p.y, p.z, p.yaw, off, low), armPt(q.x, q.y, q.z, q.yaw, off, low), sag * (low ? 1.12 : 1));
+      wire(d, armPt(p.x, p.y, p.z, p.yaw, off, low, p.h), armPt(q.x, q.y, q.z, q.yaw, off, low, q.h), sag * (low ? 1.12 : 1));
   }
   return poles;
 }
@@ -1385,14 +1386,19 @@ export const PRUITT_LINE = { top: [106.4, 260.1, 59.3] as V3, bottom: [PRUITT_WI
 function telegraphLine(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
   const TOWN: [number, number] = [243.5, 47];
-  // a junction arm on the town pole, square to the rim line
+  // A topmast spliced to the town pole, with a junction arm square to the rim line. The wires cross
+  // Main Street from it ten metres up: at five and a half they hung under the eye of a camera behind a
+  // rider and ruled three lines through every roof in town.
+  const UP = 10.1;
   d.place(TOWN[0], TOWN[1], 0, (m) => {
-    tbox(m, 0, 5.35, 0.12, 0.11, 0.11, 2.0, shade(TIMBER, 0.9));
-    for (const oz of [-0.8, 0.8]) m.cyl(0, 5.4, 5.56, oz + 0.12, 0.05, 0.035, 5, GLASS, 0.85);
-    for (const sz of [-1, 1]) m.rod([0, 4.8, 0.12], [0, 5.3, 0.12 + sz * 0.6], 0.025, 0.025, 3, IRON, 0.4);
+    m.rod([0.17, 5.0, 0], [0.12, UP + 0.45, 0], 0.075, 0.055, 6, shade(TIMBER, 0.85), 0);
+    for (const y of [5.25, 5.75, 7.0]) m.cyl(0.08, y, y + 0.07, 0, 0.2, 0.2, 6, IRON, 0.4);
+    tbox(m, 0.12, UP, 0.12, 0.11, 0.11, 2.0, shade(TIMBER, 0.9));
+    for (const oz of [-0.8, 0.8]) m.cyl(0.12, UP + 0.05, UP + 0.21, oz + 0.12, 0.05, 0.035, 5, GLASS, 0.85);
+    for (const sz of [-1, 1]) m.rod([0.12, UP - 0.55, 0.12], [0.12, UP - 0.05, 0.12 + sz * 0.6], 0.025, 0.025, 3, IRON, 0.4);
   });
   const ty = g.heightAt(TOWN[0], TOWN[1]);
-  const junction = (sz: number): V3 => [TOWN[0], ty + 5.56, TOWN[1] + sz * 0.8 + 0.12];
+  const junction = (sz: number): V3 => [TOWN[0] + 0.12, ty + UP + 0.21, TOWN[1] + sz * 0.8 + 0.12];
 
   // ---------------------------------------------------- west: along the north side of the draw road to the relay cabin
   const west = poleLine(
@@ -1406,6 +1412,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
       [116.2, 51.8],
     ],
     20,
+    10.7,
   );
   // ---------------------------------------------------- east: the rim road, round the foot of the first spire, up into the Needles
   const east = poleLine(
@@ -1419,7 +1426,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
       [381.5, 63],
       [404.5, 65.5],
       [427.5, 64.3],
-      [437.2, 53],
+      [438, 53.2], // (hard against the wall's foot: a metre out from it, horse and rider wedged behind the pole)
       [441.6, 44.9],
     ],
     40,
@@ -1428,7 +1435,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
     [west[0]!, 1],
     [east[0]!, -1],
   ] as [Pole, number][]) {
-    for (const sz of [-1, 1]) wire(d, junction(sz), armPt(p.x, p.y, p.z, p.yaw, sz * flip * 0.8), 0.7);
+    for (const sz of [-1, 1]) wire(d, junction(sz), armPt(p.x, p.y, p.z, p.yaw, sz * flip * 0.8, false, p.h), 0.7);
   }
 
   // ---------------------------------------------------- the mast on the hill, and the span up the cliff to it

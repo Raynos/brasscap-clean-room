@@ -84,7 +84,7 @@ export const ROADS: Road[] = [
       [437, 325],
       [440.5, 333],
     ],
-    width: 4,
+    width: 5.5,
     wear: 1,
   },
   // off the line to the foot of the bench trail's stair

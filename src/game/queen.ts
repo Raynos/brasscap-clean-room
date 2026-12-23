@@ -10,6 +10,7 @@
 // this system carries along beside the train, down on whatever ground is
 // there, so her brain (mobs/brains.ts queenFight) fights from a standstill
 // while the world goes by.
+import { scriptIds } from '../story/heard';
 import * as THREE from 'three';
 import type { Shot } from './director-logic';
 import { bus } from '../core/events';
@@ -17,7 +18,11 @@ import { RAIL_Y } from '../world/layout';
 import { BOSS_LEVELS } from './data/enemies';
 import type { Game, System } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
-import { HUNT, QUEEN, healthFor, inSpan, phaseFor, spans, standSpeed, type Span } from './queen-logic';
+import { QueenFoe } from './mobs/queen-foe';
+import { QueenMarks } from './queen-marks';
+import { lights, type PointLight } from '../render/lit';
+import type { Vehicle } from './train';
+import { BORE, HUNT, QUEEN, boreRoom, boreRound, healthFor, inSpan, phaseFor, spans, standSpeed, type Span } from './queen-logic';
 
 /** Set when the main quest's last chapter is taken (mq13 onAccept, a recorded script). */
 const HUNT_FLAG = 'script:queen:hunt';
@@ -48,6 +53,15 @@ export class QueenHunt implements System {
   private dustT = 0;
   private shakeT = 0;
   private stood = false;
+  /** Under the rock: how far behind the drifter her head is, m; and whether she is going. */
+  private gap: number = BORE.far;
+  private going = false;
+  /** The roof she bites at, over the rail; and her place along the train while a bite is on (it does not follow them). */
+  private deck = 4.07;
+  private bites = 0;
+  private marks = new QueenMarks();
+  private glow: PointLight;
+  private setAt = 0;
   private said = new Set<string>();
   private fellT = -1;
   private test: boolean;
@@ -65,11 +79,12 @@ export class QueenHunt implements System {
     this.g = g;
     this.frame = { node: this.node, y: 0, minX: -1, maxX: 1, minZ: -1, maxZ: 1, vel: this.vel };
     g.gfx.scene.add(this.node);
+    this.glow = lights.add(new THREE.Vector3(0, -9999, 0), 0xa58cff, 13, { priority: 2, flicker: 0.2 });
     this.test = new URLSearchParams(location.search).has('queen');
     bus.on('script', ({ key }) => {
       if (key === 'queen:driven_off') {
         this.testOff++;
-        this.say(this.testOff >= 2 ? 'sato_2' : 'sato_1', this.testOff >= 2 ? 'Sato: She is under us. The trestle. I am going to stop on the trestle!' : 'Sato: She dives! Other side, other side!');
+        this.say(this.testOff >= 2 ? 'off_2' : 'off_1', this.testOff >= 2 ? '13.11 13.12' : '13.10');
       }
       if (key === 'ending:roll') this.ending();
     });
@@ -88,15 +103,25 @@ export class QueenHunt implements System {
           if (i % 3 === 0) g.vfx.poof(_v, [0.8, 0.86, 0.95], 4);
         }
       }
+      this.job(null);
       bus.emit('banner', { title: 'The Silver Queen Falls', sub: 'The rails are quiet' });
       bus.emit('sfx', { name: 'whistle' });
     });
   }
 
+  /** What to do about her this moment, where the errand is written the rest of the time. */
+  private job(text: string | null): void {
+    if (text === this.told) return;
+    this.told = text;
+    bus.emit('task', { by: 'queen', title: 'The Silver Queen', text });
+  }
+  private told: string | null = null;
+
   private say(id: string, text: string): void {
     if (this.said.has(id)) return;
     this.said.add(id);
-    bus.emit('toast', { text, kind: 'quest' });
+    if (scriptIds(text)) bus.emit('script', { key: 'say', value: text });
+    else bus.emit('toast', { text, kind: 'quest' });
   }
 
   /** The line, read once: where it is on a trestle, where it is under the rock. */
@@ -112,22 +137,25 @@ export class QueenHunt implements System {
     this.tunnels = spans(path.length, 4, (s) => under(s) > RAIL_Y + HUNT.wall);
   }
 
-  /** 0 = no hunt; 1 = she is to be driven off; 2 = she is to be finished. And how often she has been driven off. */
-  private stage(): [Stage, number] {
-    if (this.test) return [this.testOff >= 2 ? 2 : 1, Math.min(2, this.testOff)];
-    if (!this.g.state.getFlag(HUNT_FLAG)) return [0, 0];
+  private readonly room = { in: false, left: 0 };
+  private readonly stop = { speed: 0, on: false };
+
+  /** 0 = no hunt, 1 = drive her off, 2 = finish her. */
+  private stage(): Stage {
+    if (this.test) return this.testOff >= 2 ? 2 : 1;
+    if (!this.g.state.getFlag(HUNT_FLAG)) return 0;
     const q = this.g.rpg.quests;
-    const v = q.list('active').find((x) => x.id === 'mq13');
-    if (!v) return [0, 0];
-    const o = q.def('mq13')?.objectives[v.current];
-    if (!o) return [0, 0];
-    if (o.type === 'event' && o.key === 'queen:driven_off') return [1, v.objectives[v.current]?.count ?? 0];
-    if (o.type === 'kill') return [2, 2];
-    return [0, 0];
+    const i = q.objectiveIndex('mq13');
+    if (i < 0) return 0;
+    const o = q.def('mq13')?.objectives[i];
+    if (o?.type === 'event' && o.key === 'queen:driven_off') return 1;
+    return o?.type === 'kill' ? 2 : 0;
   }
 
   private spawn(drivenOff: number): void {
     const g = this.g;
+    this.stand();
+    this.bites = 0;
     const m = g.mobs.spawn(QUEEN, 0, 0, 0, 0, { frame: this.frame, camp: 'queen', level: BOSS_LEVELS[QUEEN] });
     if (!m) return;
     const frac = this.hp > 0 ? Math.min(this.hp, healthFor(drivenOff)) : healthFor(drivenOff);
@@ -141,6 +169,14 @@ export class QueenHunt implements System {
     this.say('rails', 'The rails are singing.');
   }
 
+  /** The frame she fights from in the open: a spot of ground, and no light of hers. */
+  private stand(): void {
+    Object.assign(this.frame, { y: 0, minX: -1, maxX: 1, minZ: -1, maxZ: 1, deck: undefined });
+    this.going = false;
+    this.g.train.lanternAt = null;
+    this.glow.pos.set(0, -9999, 0);
+  }
+
   private dismiss(): void {
     const g = this.g;
     if (this.mob) {
@@ -150,8 +186,11 @@ export class QueenHunt implements System {
       }
       this.mob = null;
     }
-    g.train.hold(null);
+    g.train.hold('queen', null);
     this.stood = false;
+    this.stand();
+    this.marks.clear();
+    this.job(null);
     this.view(false, 0);
   }
 
@@ -165,22 +204,64 @@ export class QueenHunt implements System {
     }
     // (at the throttle the cab has the arm, and only she is kept beside it)
     const up = !!this.mob && !this.mob.burrowed;
+    // (under the rock the eye stays below the timbers, or every one of them crosses her face)
+    const bore = this.mob?.mem.bore === 1;
     const f = (this.framing ??= { rank: 'boss' });
-    f.arm = this.g.train.driving ? undefined : up ? 8.4 : 6;
-    f.lift = this.g.train.driving ? undefined : up ? 1.5 : 0.6;
-    f.second = up ? this.mob!.wpos : null;
+    f.arm = this.g.train.driving ? undefined : bore ? BORE.arm : up ? 8.4 : 6;
+    f.lift = this.g.train.driving ? undefined : bore ? -0.15 : up ? 1.5 : 0.6;
+    f.second = up ? (bore ? this.face : this.mob!.wpos) : null;
+    f.round = undefined;
+    if (bore && up) {
+      // three-quarter on: they are on one side of the picture and all of her head on the other, the lens as
+      // far over as the timbers leave room for. It changes sides only between bites, and only when they have
+      const x = this.node.worldToLocal(_v.copy(this.g.player.pos)).x;
+      if (!this.mob!.busy && x * this.lens > BORE.cross) this.lens = -this.lens as -1 | 1;
+      f.round = -this.lens * boreRound(x * this.lens);
+    }
     cam.director.ask('queen', f);
+  }
+  /** Which side the lens stands on under the rock (+1 the train's left, her head then on the right of the picture). */
+  private lens: -1 | 1 = 1;
+  private lantern = new THREE.Vector3();
+  /** The middle of her head, for the lens. */
+  private face = new THREE.Vector3();
+
+  /** Over the side: a line from the cab, and they are back on the nearest roof they can fight from. */
+  private haul(): void {
+    const g = this.g;
+    const tr = g.train;
+    const pl = g.player;
+    if (tr.driving) return;
+    let on: Vehicle | null = null;
+    let best: number = HUNT.gone;
+    for (const v of tr.vehicles) {
+      const d = v.pos.distanceTo(pl.pos);
+      // (the boxcars and the coach: a whole roof with nothing in the way)
+      if (d < best && v.model.decks[0]!.y > 3.9 && v.model.kind !== 'loco' && v.model.kind !== 'caboose') {
+        best = d;
+        on = v;
+      }
+    }
+    if (!on) return;
+    const deck = on.model.decks[0]!;
+    tr.toWorld(on, _v.set(0, deck.y + 0.05, (deck.minZ + deck.maxZ) / 2), _w);
+    pl.teleport(_w.x, _w.y, _w.z, on.yaw);
+    g.cam.director.cutTo(g.cam.yaw);
+    this.off = 0;
+    bus.emit('toast', { text: 'Sato hauls you back aboard.', kind: 'info' });
+    g.sound.cue('step_metal', _w);
   }
 
   pre(dt: number): void {
     const g = this.g;
     const tr = g.train;
     const pl = g.player;
+    this.marks.update(dt);
 
     // she is dead: the train stands a moment over the river, then goes on
     if (this.fellT >= 0) {
       this.fellT -= dt;
-      tr.hold(this.fellT > 0 ? 0 : null);
+      tr.hold('queen', this.fellT > 0 ? 0 : null);
       if (this.fellT <= 0) {
         this.fellT = -1;
         this.mob = null;
@@ -189,7 +270,7 @@ export class QueenHunt implements System {
       return;
     }
 
-    const [stage, drivenOff] = this.stage();
+    const stage = this.stage();
     const aboard = !!tr.riding && !g.state.dead;
     if (aboard) this.off = 0;
     else this.off += dt;
@@ -199,10 +280,11 @@ export class QueenHunt implements System {
       return;
     }
     if (this.mob?.dead) return;
+    if (this.mob && this.off > HUNT.haul) this.haul();
     this.survey();
     if (!this.mob) {
       if (!aboard) return;
-      this.spawn(drivenOff);
+      this.spawn(stage === 2 ? 2 : this.test ? this.testOff : g.state.save.quests.mq13!.count);
       if (!this.mob) return;
     }
     const m = this.mob;
@@ -213,21 +295,28 @@ export class QueenHunt implements System {
     const car = tr.riding ?? tr.vehicles[Math.min(2, tr.vehicles.length - 1)]!;
     let want = car.off;
     if (tr.riding) want = car.off - tr.toLocal(car, pl.pos, _v).z;
-    this.along += (want - this.along) * Math.min(1, dt * 1.2);
+    // (not while a blow is coming: its mark would creep along the roof after them)
+    if (!m.busy) this.along += (want - this.along) * Math.min(1, dt * (m.mem.bore === 1 ? 4 : 1.2));
     const s = (((tr.s - this.along) % L) + L) % L;
-    const inTunnel = this.tunnels.some((t) => inSpan(t, s, L));
+    let inTunnel = false;
+    for (const tunnel of this.tunnels) {
+      if (inSpan(tunnel, s, L)) { inTunnel = true; break; }
+    }
+
+    const last = stage === 2 || (m.mem.phase ?? 1) >= 3;
+    if (this.underRock(m, car, s, last, dt)) return;
 
     // ---- Sato's hand on the regulator
-    const last = stage === 2 || (m.mem.phase ?? 1) >= 3;
     if (last) {
       // run for the trestle, and stand on the middle of it
-      const st = standSpeed(s, this.trestles, L, HUNT.run);
-      tr.hold(st.speed);
+      const st = standSpeed(s, this.trestles, L, HUNT.run, this.stop);
+      tr.hold('queen', st.speed);
       if (st.on && tr.speed < 0.6 && !this.stood) {
         this.stood = true;
-        this.say('stand', 'Sato: Brakes are on. She is coming up out of the river. Finish it!');
+        this.say('stand', '13.13');
+        this.job('Finish her while she is out of the river');
       }
-    } else tr.hold(inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
+    } else tr.hold('queen', inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
 
     // ---- her side of the line: she crosses only under the ground
     const side = (m.mem.side ?? 1) >= 0 ? 1 : -1;
@@ -244,13 +333,16 @@ export class QueenHunt implements System {
     // on the last of it she waits for the trestle
     const blocked = wall || Math.abs(Math.abs(this.lat) - HUNT.lateral) > 2.5 || (last && !this.stood);
     m.mem.blocked = blocked ? 1 : 0;
-    if (!wall) this.gy += (Math.min(ground, RAIL_Y - 0.6) - this.gy) * Math.min(1, dt * (m.burrowed ? 8 : 2.5));
+    // (nor does she ride up and down with the ground while a blow is coming, or it lands over or under the roof)
+    if (!wall && !m.busy) this.gy += (Math.min(ground, RAIL_Y - 0.6) - this.gy) * Math.min(1, dt * (m.burrowed ? 8 : 2.5));
     this.node.position.set(x, this.gy, z);
     this.node.rotation.y = yaw;
     this.node.updateMatrixWorld(true);
     this.vel.set(_t[0], 0, _t[2]).multiplyScalar(tr.speed);
 
     this.view(true, dt);
+    this.landed(m, car);
+    if (m.body instanceof QueenFoe) m.body.wall = Math.abs(this.lat) - 1.47;
 
     // ---- the ground she tears up
     const up = !m.burrowed;
@@ -259,7 +351,7 @@ export class QueenHunt implements System {
       if (up) {
         g.cam.shake(0.5);
         _v.set(x, this.gy + 0.5, z);
-        for (let i = 0; i < 5; i++) g.vfx.poof(_w.copy(_v).add(_v.clone().set((Math.random() - 0.5) * 7, Math.random() * 3, (Math.random() - 0.5) * 7)), [0.9, 0.6, 0.4], 3);
+        for (let i = 0; i < 5; i++) g.vfx.poof(_w.set((Math.random() - 0.5) * 7, Math.random() * 3, (Math.random() - 0.5) * 7).add(_v), [0.9, 0.6, 0.4], 3);
       }
     }
     if (up) {
@@ -280,7 +372,155 @@ export class QueenHunt implements System {
     }
   }
 
+  /**
+   * In the tunnel she is with you: out of the dark behind, over the cars, her
+   * eyes on you between the lamps; and down the roofs at you, again and again,
+   * until the light shows ahead. True while she is there (nothing else moves her).
+   */
+  private underRock(m: Mob, car: Vehicle, s: number, last: boolean, dt: number): boolean {
+    const g = this.g;
+    const tr = g.train;
+    const foe = m.body;
+    if (!(foe instanceof QueenFoe)) return false;
+    const mem = m.mem;
+    const L = tr.path.length;
+    const room = boreRoom(this.tunnels, s, L, this.room);
+    if (mem.bore !== 1) {
+      // (in the last of it too, while Sato runs for the trestle: the whole tunnel with nothing in it is no fight)
+      if (this.stood || !room.in || !m.burrowed || m.busy || mem.off === 1 || mem.off === 2 || !tr.riding) return false;
+      mem.bore = 1;
+      mem.near = 0;
+      this.going = false;
+      this.gap = BORE.far;
+      this.lat = 0;
+      this.bites = foe.bites;
+      foe.bore(true);
+      m.burrow(false);
+      g.sound.cue('queen_roar', m.wpos, 0.6);
+      this.say('bore', 'Sato: She has followed us in. Behind you, on the roofs!');
+    }
+    tr.hold('queen', HUNT.bore);
+    this.view(true, dt);
+
+    // ---- the node goes with the train, on the rail under the drifter; she lies back along it
+    tr.path.at(s, _p);
+    tr.path.tangent(s, _t);
+    const yaw = Math.atan2(_t[0], _t[2]);
+    this.node.position.set(_p[0], _p[1], _p[2]);
+    this.node.rotation.y = yaw;
+    this.node.updateMatrixWorld(true);
+    this.vel.set(_t[0], 0, _t[2]).multiplyScalar(tr.speed);
+    const f = this.frame;
+    f.minX = -3;
+    f.maxX = 3;
+    f.minZ = -BORE.far - 2;
+    f.maxZ = 8;
+    if (tr.riding && !m.busy) {
+      const y = tr.toLocal(car, g.player.pos, _v).y;
+      // (the deck they are on: a roof, or a flat car)
+      let deck = car.model.decks[0]!.y;
+      for (const d of car.model.decks) if (Math.abs(d.y - y) < Math.abs(deck - y)) deck = d.y;
+      this.deck = deck;
+      f.deck = car.model.decks[0]!.maxX;
+    }
+    f.y = this.deck;
+
+    // ---- how far off she lies
+    this.going ||= !room.in || mem.off === 1 || !tr.riding;
+    // it is on the trestle that she falls: with little left of her she drops back, and keeps it for that
+    if (last && m.hp < m.maxHp * BORE.keep) this.going = true;
+    m.invulnerable = last && this.going;
+    if (this.going) {
+      if (!m.busy) this.gap = Math.min(BORE.far, this.gap + BORE.leave * dt);
+    } else this.gap = Math.max(BORE.near, this.gap - BORE.come * dt);
+    mem.near = this.gap <= BORE.near + 0.5 && !this.going ? 1 : 0;
+    const lie = -this.gap - 0.9 * Math.sin(m.time * 0.8) * mem.near;
+    const at = foe.mark;
+    const k = foe.lunge;
+    const z = lie + (at.z - lie) * k;
+    m.pos.set(THREE.MathUtils.clamp(at.x, -0.6, 0.6) * Math.max(0, k), f.y, z);
+    this.node.localToWorld(this.face.set(m.pos.x, f.y + 0.7, z - 1.6));
+    // how the rest of her lies: round the bend, down onto the track behind the caboose
+    tr.path.tangent((((s - 20) % L) + L) % L, _t);
+    const turn = Math.atan2(_t[0], _t[2]) - yaw;
+    foe.p.bend = -Math.atan2(Math.sin(turn), Math.cos(turn)) / 20;
+    foe.p.over = 4.07 - this.deck;
+    foe.p.end = Math.max(2, tr.length - this.along + z);
+
+    // ---- the lantern is held up behind them, on the far side from the lens: an edge of light down their coat
+    // and on her teeth, and none of it inside her mouth (over the middle of the car it was between her jaws)
+    this.node.worldToLocal(_v.copy(g.player.pos));
+    this.node.localToWorld(this.lantern.set(-this.lens * 1.7, f.y + 2.1, _v.z + 1.7));
+    tr.lanternAt = this.lantern;
+    // ---- a light of her own, so that it is a head and not a hole in the dark
+    foe.head(_v);
+    this.glow.pos.copy(_v).setY(_v.y + 0.4);
+    this.glow.intensity = 0.6 * THREE.MathUtils.smoothstep(BORE.far - this.gap, 4, 26);
+    // the timbers go by over her brow, and when her head is up they do not all miss it
+    const place = Math.floor((s + z) / 7);
+    if (place !== this.setAt) {
+      this.setAt = place;
+      if (foe.p.jaw > 0.3 && k < 0.95) {
+        foe.head(_v).setY(_p[1] + 6.8);
+        g.vfx.burst(_v, { n: 12, speed: [3, 9], dir: _w.set(0, -0.6, 0), cone: 1.2, life: [0.4, 0.9], size: [0.05, 0.16], color: [0.34, 0.22, 0.13], gravity: 14 });
+      }
+    }
+    this.landed(m, car);
+    this.job(this.going ? null : k > 0.9 ? 'Strike while her teeth are in the roof' : m.busy ? 'Get off the mark' : 'Keep your feet and shoot');
+    // nobody stands in her head: whoever is on the spot when it comes down is shoved off along the roof
+    if (k > 0.6) {
+      const pl = g.player;
+      this.node.worldToLocal(_v.copy(pl.pos));
+      const ahead = _v.z - m.pos.z;
+      if (Math.abs(_v.x - m.pos.x) < 1.7 && ahead > -2.6 && ahead < 2.1 && Math.abs(_v.y - f.y) < 2) {
+        // (a shove dies at 6 a second, so this much carries them just clear of her and no farther)
+        const push = Math.min(14, 6 * (2.3 - ahead));
+        pl.impulse.x = Math.sin(yaw) * push;
+        pl.impulse.z = Math.cos(yaw) * push;
+      }
+    }
+
+    // ---- gone back into the dark: under, and the hunt has her again
+    if (this.going && this.gap >= BORE.far - 0.1 && !m.busy) {
+      m.burrow(true);
+      if (m.burrowed) {
+        foe.bore(false);
+        m.invulnerable = false;
+        mem.bore = 0;
+        mem.near = 0;
+        mem.blocked = 1;
+        m.pos.set(0, 0, 0);
+        this.stand();
+      }
+    }
+    return true;
+  }
+
+  /** Her teeth have met the car: the roof is stove in and the whole of it jumps. */
+  private landed(m: Mob, car: Vehicle): void {
+    const foe = m.body;
+    if (!(foe instanceof QueenFoe) || foe.bites === this.bites) return;
+    this.bites = foe.bites;
+    const g = this.g;
+    this.node.localToWorld(_w.copy(foe.mark));
+    // (the car the mark is on, which need not be the one they have got to)
+    let on = car;
+    for (const v of g.train.vehicles) {
+      g.train.toLocal(v, _w, _v);
+      if (_v.z <= v.front && _v.z >= v.rear) on = v;
+    }
+    g.train.toLocal(on, _w, _v);
+    this.marks.bite(on, _v, m.mem.bore === 1 ? 0 : Math.PI / 2);
+    g.cam.shake(0.75);
+    g.hitstop(0.05);
+    g.sound.cue('queen_bite', _w);
+    g.vfx.burst(_w, { n: 26, speed: [4, 12], dir: _v.set(0, 1, 0), cone: 1.1, life: [0.4, 1], size: [0.05, 0.18], color: [0.36, 0.23, 0.14], gravity: 16 });
+    g.vfx.burst(_w, { n: 14, speed: [5, 13], dir: _v.set(0, 1, 0), cone: 1.3, life: [0.2, 0.5], size: [0.03, 0.07], color: [6, 3.2, 1], add: true, gravity: 10 });
+  }
+
   update(dt: number): void {
+    const foe = this.mob?.body;
+    if (foe instanceof QueenFoe) foe.body.lod(foe.head(_v).distanceTo(this.g.gfx.camera.position));
     if (this.rollT >= 0) this.roll(dt);
     // keep what is left of her, in case the drifter comes off the train
     if (this.mob && !this.mob.dead) this.hp = this.mob.hp / this.mob.maxHp;

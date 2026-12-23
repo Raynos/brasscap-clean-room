@@ -14,6 +14,7 @@ import { poi } from '../world/pois';
 import { createFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
+import { loadPacks } from '../world/props/packs';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
@@ -26,6 +27,7 @@ import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
 import { Horse } from './horse';
 import { Pickups } from './pickups';
+import { payEnemyLoot } from './payout';
 import { Vfx } from './vfx';
 import { Player } from './player';
 import { Carts } from './carts';
@@ -36,16 +38,19 @@ import { Coach } from './coach';
 import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
+import { guardDevice } from './lost';
+import { WorldKeep } from '../render/letgo';
 import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
 import { Rides } from './rides';
+import { giveRoles } from './roles';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
-import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readSave } from './rules';
+import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
 import { lookFor } from '../chars/looks';
@@ -98,12 +103,27 @@ export class Game {
   /** The stamp of the world as built at boot (physics/stamp.ts): a save's spot is kept only under the same stamp. */
   worldStamp = '';
   /** The loaded save's spot, when written in this very world (still to be checked for open ground), and the spot it held at all. */
-  loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean } = { spot: null, was: null, stale: false };
+  loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean; mark?: SaveMark } = { spot: null, was: null, stale: false };
   /** Never stuck in the world: the safe spot, the stuck watch, the Unstuck button. */
   unstuck!: Unstuck;
   /** Game clock (seconds), stops while paused. */
   time = 0;
-  paused = false;
+  private readonly stops = new Set<string>();
+  /**
+   * Stop the world, or let it go, by name: it goes on when nobody holds it, so a panel that closes over
+   * the title or a page of the story does not set it going behind them.
+   */
+  stop(who: string, on: boolean): void {
+    if (on) this.stops.add(who);
+    else this.stops.delete(who);
+  }
+  get paused(): boolean {
+    return this.stops.size > 0;
+  }
+  /** (By no name: the title, a lost device, the tools.) */
+  set paused(on: boolean) {
+    this.stop('game', on);
+  }
   /** Hit-stop: seconds of near-frozen time left. */
   private freezeLeft = 0;
   /** Slow motion multiplier (duels, killing blows); eases back to 1. */
@@ -155,11 +175,12 @@ export class Game {
     });
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
-    g.gfx.scene.add(await createFarland());
+    g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();
     await paint();
+    await loadPacks();
     g.world = buildWorld(g.terrain, physics, (f) => {
       load.set('world', f);
       show();
@@ -174,12 +195,24 @@ export class Game {
     // it hangs over, is not its floor)
     const down = new THREE.Vector3(0, -1, 0);
     const from = new THREE.Vector3();
+    // Asked again for every body near, every frame, for the shade at its feet: 80 rays and as many KB
+    // thrown away. So what was found is kept for the hand's breadth it was found at, for a second or two.
+    const found = new Map<number, number | null>();
+    let foundAt = 0;
     (g.gfx as { floorUnder?: (p: THREE.Vector3) => number | null }).floorUnder = (p) => {
+      if (g.time - foundAt > 1.5 || g.time < foundAt || found.size > 2000) {
+        found.clear();
+        foundAt = g.time;
+      }
+      const key = ((Math.round(p.x * 8) & 8191) * 8192 + (Math.round(p.z * 8) & 8191)) * 4096 + (Math.round(p.y * 5) & 4095);
+      const was = found.get(key);
+      if (was !== undefined) return was;
       let low: number | null = null;
       for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const hit = physics.raycast(from.set(p.x + dx, p.y, p.z + dz), down, 24);
         if (hit && (low === null || hit.point.y < low)) low = hit.point.y;
       }
+      found.set(key, low);
       return low;
     };
     // and whether a house or a rock close by has taken the sun from a figure (it lays a softer shade then)
@@ -188,21 +221,26 @@ export class Game {
     g.gfx.shadows.farDirty = true;
 
     const q = new URLSearchParams(location.search);
+    const mark = readMark(defaultStorage());
     const saved = q.has('new') ? null : readSave(defaultStorage(), undefined, g.worldStamp);
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
     const look = pick == null ? undefined : drifterOf(pick).look;
-    // `?courier`: the first drifter in the body of V3 (docs/v3/build/people.md)
-    const body = q.has('courier') && !Number(pick ?? 0) ? await (await import('../chars/folk/folk')).makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter') }) : undefined;
+    // the first drifter has the body of V3 (docs/v3/build/people.md); `?oldbody`, or a file that will not come, gives V2's
+    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await import('../chars/folk/folk')
+      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
+      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
     g.player = new Player(physics, g.gfx.scene, look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
     // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
     const drawn = (g.cam.director.drawn = new DrawnNear());
     drawn.add(g.world.group, built);
+    g.gfx.keep = new WorldKeep(g.world.group, g.terrain.group);
+    guardDevice(g);
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
-    g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale };
+    g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale, mark };
     const at = q.get('at');
     const start = poi(q.get('poi') ?? 'north_trailhead');
     let sx = start?.x ?? 250;
@@ -266,7 +304,7 @@ export class Game {
     if (!q.has('peace')) g.mobs.addSpawns([...SPAWNS, ...DUNGEON_SPAWNS]);
     g.pickups = new Pickups(g);
     g.combat = new Combat(g);
-    g.mobs.onDrops = (m, drops) => g.pickups.drop(m.wpos, drops);
+    g.mobs.onDrops = (m, drops) => payEnemyLoot(g, m, drops);
     g.systems.push(g.combat, g.mobs, g.pickups);
     g.sound = new AudioBridge(g);
     g.systems.push(g.sound);
@@ -445,6 +483,7 @@ export class Game {
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
     this.player.human.update?.(dt, this.gfx.camera);
+    giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;

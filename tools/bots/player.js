@@ -5,6 +5,7 @@
 // buttons that are on the page. No teleports, no flags, no emitted events, no
 // given items, no healing, no god mode. When it cannot get on it writes a
 // stall and tries again; after `giveUp` seconds on one step it stops there.
+// On a phone the hands are thumbs.js: pointer events on the page's own controls.
 //
 // It knows the ground from tools/bots/navmap.ts (a player learns it by eye).
 // Run it with tools/bots/player.sh.
@@ -12,7 +13,7 @@
   if (window.__pl) return 'already here';
   const { game: g, input, THREE, bus } = window.__bc;
   const Q = g.rpg.quests;
-  const P = (window.__pl = { out: [], stalls: [], steps: [], done: null, t0: performance.now(), deaths: 0, now: '' });
+  const P = (window.__pl = { miss: null, out: [], stalls: [], steps: [], done: null, t0: performance.now(), deaths: 0, now: '' });
   const secs = () => (performance.now() - P.t0) / 1000;
   const f0 = (v) => Math.round(v);
   const log = (s) => P.out.push(`${secs().toFixed(0).padStart(5)}s L${g.state.level} ${s}`);
@@ -22,13 +23,15 @@
   const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
   // ================================================================ the hands: the only things that act
-  const hands = {
+  const hands = window.__thumbs?.(g, input) ?? {
     stick: (x, y) => input.inject.move(x, y),
     look: (dx, dy) => input.inject.look(dx, dy),
     tap: (a) => input.inject.tap(a),
     hold: (a, on) => input.inject.hold(a, on),
     click: (el) => el?.click(),
   };
+
+  P.miss = hands.miss ?? null;
 
   /** Turn the eye toward a heading and pitch, as fast as a thumb would. */
   const turn = (yaw, pitch = null, rate = 0.3) => {
@@ -94,6 +97,12 @@
       way(b, t, { kind: 'ladder', id: `ladder:${l.id}:bottom`, up: true, cost: 14 });
       way(t, b, { kind: 'ladder', id: `ladder:${l.id}:top`, up: false, cost: 10 });
     }
+    // the wires, one way: downhill
+    for (const z of g.zipline.lines) {
+      const [t, b] = [z.def.top, z.def.bottom];
+      const y = ground(t[0], t[2]);
+      way(near({ x: t[0], y, z: t[2] }, 3, 3), near({ x: b[0], y: b[1] - 3, z: b[2] }, 5, 4), { kind: 'zip', z, id: `zip:${z.def.id}`, cost: 40 });
+    }
     return n;
   };
   /** The spot nearest a point. */
@@ -117,10 +126,21 @@
   const plan = (goal, r, dy = 3) => {
     const s = near(pl(), 3, 2.5);
     if (s < 0) return null;
+    // on a perch the map does not join to anything: any spot by him will do to start from
     const G = new Map([[s, 0]]);
     const from = new Map();
     const h = (i) => Math.max(0, Math.hypot(N.xs[i] - goal.x, N.zs[i] - goal.z) - r);
     const heap = [[h(s), s]];
+    const [px, pz] = [Math.round(pl().x), Math.round(pl().z)];
+    for (let x = px - 2; x <= px + 2; x++)
+      for (let z = pz - 2; z <= pz + 2; z++)
+        for (const i of N.col.get(x * 1000 + z) ?? []) {
+          if (i === s || Math.abs(N.ys[i] - pl().y) > 2.6) continue;
+          const c = 12 + 6 * Math.hypot(x - pl().x, z - pl().z);
+          G.set(i, c);
+          heap.push([c + h(i), i]);
+        }
+    heap.sort((a, b) => a[0] - b[0]);
     const shut = new Set();
     const up = (i) => {
       while (i > 0) {
@@ -365,6 +385,22 @@
     return g.ladders.phase === 'off';
   };
 
+  const zip = async (w) => {
+    for (let t = 0; t < 60 && g.zipline.phase === 'idle'; t++) {
+      const [dx, dz] = [w.z.stand.x - pl().x, w.z.stand.z - pl().z];
+      turn(Math.atan2(dx, dz), 0, 0.6);
+      if (Math.hypot(dx, dz) > 1.2) push(dx, dz, 0.5);
+      else still();
+      await press((i) => i.id === w.id);
+      await sleep(80);
+    }
+    still();
+    if (g.zipline.phase === 'idle') return false;
+    for (let t = 0; t < 500 && g.zipline.phase !== 'idle'; t++) await sleep(100);
+    await sleep(900);
+    return true;
+  };
+
   /** Walk to within r of a point. Fights what comes. False: no way, or it took too long. */
   const goto = async (goal, r = 2, o = {}) => {
     const t0 = secs();
@@ -401,7 +437,7 @@
         const q = path[i];
         if (q.w) {
           still();
-          const ok = q.w.kind === 'lift' ? await lift(q.w) : await ladder(q.w);
+          const ok = q.w.kind === 'lift' ? await lift(q.w) : q.w.kind === 'zip' ? await zip(q.w) : await ladder(q.w);
           if (!ok) N.bad.set(q.n, (N.bad.get(q.n) ?? 0) + 200);
           break;
         }
@@ -753,11 +789,19 @@
         if (g.horse.present && d < 14 && secs() - t0 < 45) {
           push(h.x - pl().x, h.z - pl().z);
           turn(Math.atan2(h.x - pl().x, h.z - pl().z), 0, 0.3);
-          if (d < 2.7) (still(), hands.tap('mount'));
+          if (d < 2.7) {
+            // once: the same key gets him down again
+            still();
+            hands.tap('mount');
+            await sleep(1300);
+          }
           await sleep(120);
           continue;
         }
-        if (secs() - t0 < 30 && Math.random() < 0.02) hands.tap('mount');
+        // no horse: whistle, and go after him on foot by the ground there is
+        if (Math.random() < 0.3) (hands.tap('mount'), await sleep(1300));
+        if (!g.horse.present || flat(g.horse.pos, pl()) > 14) await goto(() => ({ x: F.pos.x, y: F.pos.y, z: F.pos.z }), 4, { run: true, max: 5, dy: 5, until: () => at(id) !== oi || g.horse.mounted });
+        continue;
       }
       const [dx, dz] = [F.pos.x - pl().x, F.pos.z - pl().z];
       turn(Math.atan2(dx, dz), -0.1, 0.25);
@@ -778,7 +822,7 @@
       if (!g.state.weapon('tool')) stall('the lariat is in the bags and will not go on');
     }
     const t0 = secs();
-    const posts = (await import('/src/world/lariat.ts')).LARIAT_POSTS;
+    const posts = P.data.LARIAT_POSTS;
     while (at(id) === oi && secs() - t0 < 240) {
       await alive();
       let to = null;
@@ -962,12 +1006,14 @@
   const MAINS = Array.from({ length: 13 }, (_, i) => `mq${String(i + 1).padStart(2, '0')}`);
   P.start = async (o = {}) => {
     const giveUp = o.giveUp ?? 900;
-    const [sp, ds, lt, it, en] = await Promise.all([import('/src/game/data/spawns.ts'), import('/src/game/data/dungeon-spawns.ts'), import('/src/game/data/loot.ts'), import('/src/game/data/items.ts'), import('/src/game/data/enemies.ts')]);
-    P.spawns = [...sp.SPAWNS, ...ds.DUNGEON_SPAWNS];
-    P.item = it.getItem;
+    // the game's own tables, bundled beside the page by serve.sh
+    P.data = await import('/.shots/data.js');
+    const { SPAWNS, DUNGEON_SPAWNS, LOOT, ENEMIES } = P.data;
+    P.spawns = [...SPAWNS, ...DUNGEON_SPAWNS];
+    P.item = P.data.getItem;
     P.drops = (item) => {
-      const t = new Set(lt.LOOT.filter((x) => [...x.rolls, ...(x.oneOf ?? [])].some((e) => e.id === item)).map((x) => x.id));
-      return en.ENEMIES.filter((e) => t.has(e.loot)).map((e) => e.id);
+      const t = new Set(LOOT.filter((x) => [...x.rolls, ...(x.oneOf ?? [])].some((e) => e.id === item)).map((x) => x.id));
+      return ENEMIES.filter((e) => t.has(e.loot)).map((e) => e.id);
     };
     log(`the ground: ${await loadNav()} spots`);
     for (const id of MAINS) {

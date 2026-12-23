@@ -1,21 +1,18 @@
 // How the words of a painted board are fitted to it. Every board in the zone is
-// a cell of one atlas (dress.ts `sign`), 512 by 128, a painted line round it;
-// this says what size each line of words is lettered at, so that none is ever
-// wider than the room inside that line. No canvas in here: whoever paints gives
-// the width of a word, so a test can ask the same question of every sign there is.
+// a piece of one page (props/prints.ts), painted lines round it; this says what
+// size each line of words is lettered at, so that none is ever wider than the
+// room inside those lines. No canvas in here: whoever paints gives the width of
+// a word, so a test can ask the same question of every sign there is.
 
-/** A board's cell in the atlas, and the width its words may take. */
-export const SIGN_W = 512;
+/** Sizes are told on a board 512 by 128, whatever the real one's size: its height, and the width its words may take. */
 export const SIGN_H = 128;
-export const SIGN_ROOM = SIGN_W - 56;
-
-export const signFont = (px: number): string => `700 ${px}px Copperplate, "Copperplate Gothic Bold", Rockwell, Georgia, serif`;
+export const SIGN_ROOM = 512 - 56;
 
 export interface SignLine {
   text: string;
-  /** Letter size in the cell's pixels. */
+  /** Letter size, on a board SIGN_H high. */
   size: number;
-  /** Middle of the line, down from the top of the cell. */
+  /** Middle of the line, down from the top of the board. */
   y: number;
 }
 

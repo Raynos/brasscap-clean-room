@@ -14,15 +14,61 @@ export const HUNT = {
   drop: 8,
   /** Sato's speed through the tunnels with her behind, and when running for the trestle, m/s. */
   run: 24,
+  /** Under the rock with her on the roofs behind, m/s: the bore is 40 seconds long, room for six bites. */
+  bore: 15,
   /** And in the open, where she can reach the cars: line speed, straight through the Halt, m/s. */
   cruise: 12.8,
   /** The train's brakes, m/s² (game/train.ts slows at this). */
   brake: 2.6,
   /** Off the train this long and she gives up the chase, s. */
   lose: 8,
+  /** Off it this long, and not gone far, and they are hauled back up: a fall is a mistake, not the end of the hunt. */
+  haul: 1.4,
+  /** Farther from every car than this they have gone of their own will (a map ride, a waking at the doctor's), m. */
+  gone: 90,
   /** Seconds after she falls before the train moves again. */
   after: 6,
 } as const;
+
+/** Under the rock: how she comes up behind the drifter, along the cars. */
+export const BORE = {
+  /** She comes out of the dark from this far back, m, and lies this far off between bites. */
+  far: 46,
+  near: 12.5,
+  /** How fast she comes up, and drops back, m/s. */
+  come: 17,
+  leave: 26,
+  /** The drifter this far into the tunnel before she comes, and this far from its end when she leaves, m. */
+  into: 24,
+  out: 60,
+  /** Her teeth meet the roof this far short of the middle of the mark, on her side of it, m. */
+  short: 1.1,
+  /** The share of her health the trestle is owed. */
+  keep: 0.12,
+  /** The lens under the rock: its arm, m; how far off the middle of the line the timbers leave room for it; how near its own side they come before it goes to the other. */
+  arm: 3.8,
+  elbow: 2.1,
+  cross: 0.6,
+} as const;
+
+/** How far round from the line to her the lens stands, radians, for someone `x` metres off the middle toward its side. */
+export function boreRound(x: number): number {
+  return Math.min(0.95, Math.asin(Math.min(1, Math.max(0.1, (BORE.elbow - x) / (BORE.arm * 1.08)))));
+}
+
+/** Is there room for her on the roofs: the drifter well inside, and the way out not too near? */
+export function boreRoom(tunnels: readonly Span[], s: number, length: number, out = { in: false, left: 0 }) {
+  for (const t of tunnels) {
+    const p = s < t.s0 ? s + length : s;
+    if (p < t.s0 || p > t.s1) continue;
+    out.left = t.s1 - p;
+    out.in = p - t.s0 > BORE.into && out.left > BORE.out;
+    return out;
+  }
+  out.in = false;
+  out.left = 0;
+  return out;
+}
 
 export interface Span {
   s0: number;
@@ -69,7 +115,7 @@ export function ahead(s: number, to: number, length: number): number {
  * The speed to hold so as to stop at the middle of the next trestle: full
  * running speed until the brakes are needed, then down to nothing.
  */
-export function standSpeed(s: number, trestles: Span[], length: number, run: number): { speed: number; on: boolean } {
+export function standSpeed(s: number, trestles: Span[], length: number, run: number, out = { speed: 0, on: false }) {
   let best = Infinity;
   for (const t of trestles) {
     const mid = (t.s0 + t.s1) / 2;
@@ -78,9 +124,9 @@ export function standSpeed(s: number, trestles: Span[], length: number, run: num
     const near = d > length - 4 ? 0 : d;
     if (near < best) best = near;
   }
-  if (best === Infinity) return { speed: run, on: false };
-  if (best < 1.5) return { speed: 0, on: true };
-  return { speed: Math.min(run, Math.sqrt(2 * HUNT.brake * 0.8 * best) + 0.6), on: false };
+  out.on = best < 1.5;
+  out.speed = out.on ? 0 : Math.min(run, Math.sqrt(2 * HUNT.brake * 0.8 * best) + 0.6);
+  return out;
 }
 
 /** What is left of her when a hunt is picked up again: all, two thirds, or the last third. */

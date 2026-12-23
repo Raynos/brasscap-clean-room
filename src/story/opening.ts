@@ -4,6 +4,7 @@
 // kept off. Until the hand on the cord has been seen nobody dies and nobody
 // leaves: a fall is caught. Then Bess, the river, and Sato's bank.
 import * as THREE from 'three';
+import { disposeTree, retire } from '../render/dispose';
 import { bus } from '../core/events';
 import type { Game } from '../game/game';
 import type { Mob } from '../game/mobs/mob';
@@ -18,12 +19,15 @@ import type { Story } from './story';
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
-/** Storm light: the open line, the bore, and a wet haze that sets each car and cliff behind the last. */
-const OPEN = 0.54;
-/** Down in the gorge the sun never comes: the bank is lifted to read. */
-const BANK = 0.9;
-const BORE = 0.5;
-const HAZE = 0.0075;
+/**
+ * Storm light. It is dust, not rain (STORY.md): the whole gorge full of it, lit from inside by a sun
+ * nobody can see, amber on the line and violet at the bottom.
+ */
+const OPEN = 0.86;
+const BANK = 1.0;
+const BORE = 0.6;
+const DUST = 0.5;
+const HAZE = 0.0016;
 /** Which cars the lookouts stand on (from the engine: 0), and how far along. */
 const LOOKOUTS: readonly [car: number, z: number][] = [[5, 1.5], [3, 0], [2, 1]];
 
@@ -66,6 +70,11 @@ export class Opening {
     return this.on && this.wet;
   }
 
+  /** How hard it is blowing where the drifter is, 0 to 1 (the sound asks). */
+  get blowing(): number {
+    return this.rain?.visible ? 1 : 0;
+  }
+
   start(mode: OpeningMode): void {
     const g = this.g;
     const tr = g.train;
@@ -83,7 +92,7 @@ export class Opening {
       });
       return;
     }
-    tr.hold(RUN);
+    tr.hold('story', RUN);
     tr.speed = RUN;
     const last = tr.vehicles[7]!;
     tr.jump(startS(this.mouth, last.off, tr.path.length));
@@ -104,7 +113,7 @@ export class Opening {
     this.hang();
     this.storm(true);
     this.st.later(2.6, () => this.st.page.black(0, 1.4));
-    this.st.later(3.2, () => this.st.page.hint('Go on', 'Along the roofs, to the engine', 3.5));
+    this.st.later(3.2, () => this.st.page.hint('Go on', 'Get to Sam on the engine', 3.5));
     this.st.later(5.5, () => this.st.bark('1.01'));
   }
 
@@ -139,9 +148,10 @@ export class Opening {
   }
 
   private douse(): void {
+    // All posts share the same three meshes' geometry and two materials.
+    if (this.lanterns.length) disposeTree(this.lanterns[0]!.post);
     for (const l of this.lanterns) {
-      l.post.removeFromParent();
-      for (const m of l.post.children) (m as THREE.Mesh).geometry.dispose();
+      if (l !== this.lanterns[0]) retire(l.post);
       lights.remove(l.light);
     }
     this.lanterns.length = 0;
@@ -191,7 +201,7 @@ export class Opening {
     } else this.offFor += dt;
     if (this.safeOn) {
       tr.toLocal(this.safeOn, pl.pos, _v);
-      if (lost({ riding: !!on, offFor: this.offFor, under: this.safe.y - _v.y, grounded: pl.grounded && pl.mode !== 'leap' })) this.haul();
+      if (lost({ riding: !!on, offFor: this.offFor, under: this.safe.y - _v.y, away: Math.hypot(_v.x, _v.z), grounded: pl.grounded && pl.mode !== 'leap' })) this.haul();
     }
 
     // ---- the freight on a flatcar has no way round: say so once
@@ -224,7 +234,7 @@ export class Opening {
           g.cam.shake(0.9);
           g.hitstop(0.08);
           pl.anim.play('stagger');
-          this.st.page.hint('Low bridge', 'Next time: down', 1.6);
+          this.st.page.hint('Tunnel', 'Next time: down', 1.6);
         }
         this.st.later(5, () => this.st.bark('1.03'));
       }
@@ -260,16 +270,7 @@ export class Opening {
     const tr = g.train;
     for (const m of this.fighters) m.gone = true;
     this.fighters.length = 0;
-    const [loco, tender] = [tr.vehicles[0]!, tr.vehicles[1]!];
-    const deck = tender.model.decks[0]!;
-    this.put(tender, _v.set(0.2, deck.y + 0.06, deck.minZ + 0.7));
-    const river = g.world.rail.spans.find((s) => s.kind === 'trestle' && s.s0 < tr.haltS);
-    const over = river ? (river.s0 + river.s1) / 2 : tr.haltS - 100;
-    tr.jump(over + tender.off - RUN * 7.2);
-    g.player.yaw = tender.yaw;
-    const cab = loco.model.cab!;
-    const sam = this.st.cast.bring('sam', SAM_ABOARD, 212, loco.node).at(-0.35, cab[1], cab[2] + 0.35, Math.PI * 0.95);
-    sam.anim.play('lasso_spin', { exclusive: false });
+    this.wet = true;
     if (!this.st.play('hand')) this.st.commit('hand');
   }
 
@@ -305,7 +306,7 @@ export class Opening {
     this.st.page.black(1, 0);
     this.st.cast.clear();
     this.douse();
-    g.train.hold(null);
+    g.train.hold('story', null);
     const pl = g.player;
     pl.anim.stopAll();
     pl.platformVel.set(0, 0, 0);
@@ -328,25 +329,31 @@ export class Opening {
   private storm(on: boolean): void {
     const g = this.g;
     if (!on) {
-      this.rain?.removeFromParent();
-      this.rain?.geometry.dispose();
+      if (this.rain) disposeTree(this.rain);
       this.rain = null;
       g.gfx.fx.exposure = 1;
       g.gfx.fx.desat = 0;
       atmo.uFogDensity.value = this.clear;
+      atmo.uDust.value = 0;
       return;
     }
-    const n = 420;
+    // grit on the wind, streaming past the lens: long and level, a few of them glowing
+    const n = 260;
     const p = new Float32Array(n * 6);
+    const c = new Float32Array(n * 6);
     for (let i = 0; i < n; i++) {
       const x = (Math.random() - 0.5) * 26;
       const y = Math.random() * 12;
       const z = (Math.random() - 0.5) * 26;
-      p.set([x, y, z, x + 0.05, y - 0.5 - Math.random() * 0.4, z + 0.12], i * 6);
+      const l = 0.12 + Math.random() * 0.5;
+      p.set([x, y, z, x - WIND[0] * l, y - WIND[1] * l, z - WIND[2] * l], i * 6);
+      const e = i % 9 === 0 ? 2.4 : 0.5 + Math.random() * 0.4;
+      c.set([e, e * 0.5, e * 0.26, 0, 0, 0], i * 6);
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(p, 3));
-    this.rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ color: 0x9fb2c8, transparent: true, opacity: 0.35, depthWrite: false }));
+    geo.setAttribute('color', new THREE.BufferAttribute(c, 3));
+    this.rain = new THREE.LineSegments(geo, new THREE.LineBasicMaterial({ vertexColors: true, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
     this.rain.frustumCulled = false;
     g.gfx.scene.add(this.rain);
   }
@@ -364,8 +371,8 @@ export class Opening {
     this.weather(dt);
     const fx = this.g.gfx.fx;
     fx.exposure = THREE.MathUtils.lerp(Math.max(BANK, fx.exposure), 1, up);
-    fx.desat = 0.4 * (1 - up);
     atmo.uFogDensity.value = THREE.MathUtils.lerp(HAZE, this.clear, up);
+    atmo.uDust.value = DUST * (1 - up);
     this.rain!.visible = up < 0.6;
   }
 
@@ -375,7 +382,9 @@ export class Opening {
     const cam = g.gfx.camera.position;
     const inside = this.on && g.world.rail.kindAt(g.train.s - 30) === 'tunnel';
     this.rain.visible = !inside;
-    this.rain.position.set(cam.x, cam.y - 6 - ((this.t * 14) % 3), cam.z);
+    // (it wraps by its own box, so it never runs out)
+    const run = (this.t * 11) % 26;
+    this.rain.position.set(cam.x + WIND[0] * run - 13 * WIND[0], cam.y - 6, cam.z + WIND[2] * run - 13 * WIND[2]);
     this.strikeIn -= dt;
     if (this.strikeIn <= 0 && !inside) {
       this.strikeIn = 5 + Math.random() * 6;
@@ -383,10 +392,12 @@ export class Opening {
       this.st.later(0.8 + Math.random(), () => g.sound.cue('thunder_far'));
     }
     this.flash = Math.max(0, this.flash - dt * 3.5);
-    g.gfx.fx.exposure = (inside ? BORE : this.on ? OPEN : BANK) + this.flash * this.flash * 1.6;
-    g.gfx.fx.desat = 0.45;
+    g.gfx.fx.exposure = (inside ? BORE : this.on ? OPEN : BANK) + this.flash * this.flash * 0.9;
     atmo.uFogDensity.value = HAZE;
+    atmo.uDust.value = inside ? 0.12 : DUST;
   }
 }
 
+/** Which way it blows, across the line and a little down. */
+const WIND = [0.93, -0.08, 0.36] as const;
 const freight = (v: Vehicle | null): boolean => v?.model.kind === 'flatcar';

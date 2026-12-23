@@ -6,7 +6,9 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { Physics } from '../physics/physics';
 import { BAKE_DIR, hasBake, loadHeightField } from './heightfield.node.ts';
+import type { Board } from './props/prints';
 import type { TerrainChunk } from './terrain';
+import type { World } from './world';
 
 export { hasBake };
 
@@ -60,9 +62,10 @@ export interface HeadlessWorld {
   physics: Physics;
   heightAt(x: number, z: number): number;
   /** Every distinct painted board (dress.ts `boards`). */
-  boards: readonly { text: string; style: { sub?: string } }[];
-  /** Everything it draws, to measure furniture by. */
+  boards: readonly Board[];
+  /** Everything it draws, to measure furniture by; and the loose things of the packs, which are drawn round the camera only. */
   group: THREE.Group;
+  packs: World['dresser']['packs']['placed'];
   /** What the builders complained of while they built. */
   warnings: string[];
 }
@@ -75,16 +78,18 @@ export async function headlessWorld(dir = BAKE_DIR): Promise<HeadlessWorld> {
   const heightAt = (x: number, z: number) => hf.heightAt(x, z);
   const physics = await Physics.create();
   physics.setTerrain(loadChunks(dir));
+  // (the models too: the camera's tests look at what is drawn)
+  (await import('./props/packs.node.ts')).loadPacksFromDisk();
   const { buildWorld } = await import('./world');
   const quiet = console.warn;
   const warnings: string[] = [];
   console.warn = (...a: unknown[]) => void warnings.push(a.join(' '));
-  let world: import('./world').World;
+  let world: World;
   try {
     world = buildWorld({ heightAt, setRoadMask() {}, skyAt: () => 1 } as never, physics, () => {});
   } finally {
     console.warn = quiet;
   }
   physics.step();
-  return { physics, heightAt, boards: world.dresser.boards, group: world.group, warnings };
+  return { physics, heightAt, boards: world.dresser.boards, group: world.group, packs: world.dresser.packs.placed, warnings };
 }

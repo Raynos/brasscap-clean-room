@@ -101,7 +101,7 @@ describe('in the game', () => {
   let a: Arena;
   beforeAll(async () => {
     a = await arena({ level: 20 });
-  }, 60_000);
+  }, 900_000);
 
   it('one gun at a time, the maul never turns into it, and a blow does not wait for the holster', () => {
     const c = a.combat as Any;

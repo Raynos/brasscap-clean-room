@@ -368,8 +368,8 @@ export class Activities {
     const medal = medalFor(def, score);
     let sub = '';
     if (!g.state.getFlag(activityPaidFlag(def.id))) {
-      g.state.setFlag(activityPaidFlag(def.id), 1);
       sub = payReward(g, def.reward, g.player.pos);
+      g.state.setFlag(activityPaidFlag(def.id), 1);
     }
     const now = g.state.best(def.id);
     this.hud.showResult({

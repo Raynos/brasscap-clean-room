@@ -14,7 +14,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, Loop, attribute, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, mrt, normalView, output, packNormalToRGB, pass,
-  positionGeometry, positionWorld, pow, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
+  positionGeometry, positionLocal, positionWorld, pow, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -24,14 +24,19 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
+import { lean } from '../render/lean';
+import { checkDetached, type WorldKeep } from '../render/letgo';
 import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
+import { keyAir, keyHere } from '../render/key';
 import { smallBase } from '../world/small';
 import { terrainBase } from '../world/terrain';
-import { air, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './air';
+import { air, fall, fogAmount, haze, inMesaShade, placeHaze, skyBackground, syncAir, veiledNormal } from './air';
+import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
-import { litNode, surface } from './mat';
+import { lens, throughLens } from './focus';
+import { litNode, surface, terrainNode } from './mat';
 import { poolTier } from './pools';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
@@ -56,6 +61,9 @@ export interface Tier {
   clustered: boolean;
 }
 
+/** The layers of the shadow maps: whatever is on one of them casts. */
+const CASTS = (1 << LAYER_SHADOW_NEAR) | (1 << LAYER_SHADOW_FAR) | (1 << LAYER_SHADOW_MOVE);
+
 export function pickTier(): Tier {
   const small = Math.min(innerWidth, innerHeight) < 600;
   const phone = q.get('tier') ? q.get('tier') === 'phone' : isTouch && small;
@@ -65,7 +73,9 @@ export function pickTier(): Tier {
       maxDpr: 2,
       shadows: [
         // the near map holds what stands within 40 m of the drifter toward the sun (?reach=0: all of it)
-        { radius: 40, size: 2048, every: 2, bias: -0.0004, normalBias: 0.06, reach: Number(q.get('reach') ?? 40), behind: 60 },
+        // (a bias of 6 cm toward the sun: at 22 a rafter's shadow began a hand below the rafter, and a
+        // porch beam wore a row of loose smudges. 32 m round the drifter, a texel is 3 cm.)
+        { radius: 32, size: 2048, every: 2, bias: -0.06 / 559, normalBias: 0.05, reach: Number(q.get('reach') ?? 40), behind: 60, moving: q.has('onemap') ? 0 : 1536 },
         { radius: 0, size: 2048, every: 0, bias: -0.0006, normalBias: 0.6 },
       ],
       screen: 'none',
@@ -79,7 +89,7 @@ export function pickTier(): Tier {
     shadows: [
       // (each near map holds the casters close by, and reads the zone map for the cliffs beyond: that
       // is what lets the evening glow tell a post's shadow from a mesa's, see SunShadowNode)
-      { radius: 24, size: 2048, every: 1, bias: -0.0003, normalBias: 0.04, reach: 40, behind: 60 },
+      { radius: 24, size: 2048, every: 1, bias: -0.05 / 559, normalBias: 0.04, reach: 40, behind: 60, moving: q.has('onemap') ? 0 : 1536 },
       { radius: 100, size: 2048, every: 5, bias: -0.0004, normalBias: 0.14, reach: 70, behind: 110 },
       { radius: 0, size: 4096, every: 0, bias: -0.0006, normalBias: 0.45 },
     ],
@@ -98,6 +108,8 @@ const _view = new THREE.Frustum();
 const _vp = new THREE.Matrix4();
 const _footM = new THREE.Matrix4();
 const _footP = new THREE.Vector3();
+
+const nearer = (a: number[], b: number[]): number => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 
 /** The game's renderer and frame (`game.gfx`), made by `newGfx`. */
 export class BaseGfx {
@@ -126,6 +138,7 @@ export class BaseGfx {
     frame.targets = tier.screen === 'one';
     if (tier.clustered) renderer.lighting = new ClusteredLighting(256, 32, 24, 32);
 
+    haze.layers = q.has('nohaze') ? 0 : tier.screen === 'none' ? 3 : 5; // (before any material is built)
     scene.backgroundNode = skyBackground();
     // aerial perspective, in every material that takes fog
     scene.fogNode = Fn(() => {
@@ -214,7 +227,7 @@ export class BaseGfx {
       return rays;
     });
     const graded = Fn(([grain]: any) => {
-      const lin = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
+      const lin = (q.has('nofocus') ? hdr.rgb : throughLens(hdr.rgb, scenePass.getTextureNode('output'), scenePass.getTextureNode('depth'))).add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
       if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(shafts()).mul(0.7));
       const col = lin.mul(u.exposure.mul(0.58)).toVar();
       // tone map with hue kept: map the peak channel, scale the others
@@ -313,7 +326,7 @@ export class BaseGfx {
     this.scene.traverse((o: any) => {
       if (!o.isMesh && !o.isPoints) return;
       const mat = o.material;
-      o.castShadow = (o.layers.mask & 6) !== 0 && !(mat && mat.transparent);
+      o.castShadow = (o.layers.mask & CASTS) !== 0 && !(mat && mat.transparent);
       o.receiveShadow = true;
       if (!o.isPoints || !mat || !mat.isShaderMaterial || o.userData.based) return;
       o.userData.based = true;
@@ -358,6 +371,9 @@ export class BaseGfx {
     mesh.name = 'feet';
     return mesh;
   })();
+  private readonly footRows: number[][] = [];
+  /** What of the built world is held where (render/letgo.ts); the game sets it. */
+  keep: WorldKeep | null = null;
   /** The game says whether something close by stands between a point and the sun. */
   sunBlocked: ((p: THREE.Vector3) => boolean) | null = null;
   // Someone who stands in the shade of a house has no sun to block, and so no shadow: on a street
@@ -369,13 +385,16 @@ export class BaseGfx {
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, 0.5);
     g.setAttribute('k', new THREE.InstancedBufferAttribute(new Float32Array(16), 1));
+    g.setAttribute('bow', new THREE.InstancedBufferAttribute(new Float32Array(16), 1));
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-    m.colorNode = vec3(0.05, 0.02, 0.05);
+    m.colorNode = vec3(0.06, 0.02, 0.05);
     const z = positionGeometry.z;
+    // bent to the ground at its middle too: laid straight, a hump of ground cut it off short
+    m.positionNode = positionLocal.add(vec3(0, attribute('bow', 'float').mul(z).mul(float(1).sub(z)).mul(4), 0));
     // (narrow at the boots, broad at the shoulder, softer all the way out)
     const side = positionGeometry.x.abs().mul(2);
     const edge = mix(float(0.42), float(0.72), smoothstep(0, 0.6, z));
-    m.opacityNode = float(1).sub(smoothstep(edge.mul(float(1).sub(z.mul(0.7).add(0.25))), edge.add(z.mul(0.2)), side)).mul(float(1).sub(smoothstep(0.35, 1, z))).mul(smoothstep(0, 0.04, z)).mul(attribute('k', 'float'));
+    m.opacityNode = float(1).sub(smoothstep(edge.mul(float(0.3).sub(z.mul(0.3))), edge.add(z.mul(0.25)).add(0.06), side)).mul(float(1).sub(smoothstep(0.08, 0.95, z))).mul(smoothstep(0, 0.04, z)).mul(attribute('k', 'float'));
     m.polygonOffset = true;
     m.polygonOffsetFactor = -3;
     m.polygonOffsetUnits = -3;
@@ -387,10 +406,10 @@ export class BaseGfx {
     return mesh;
   })();
   /** By body: how much of its shade in the lee is laid now, and what it is easing to. */
-  private leeOf = new Map<number, { k: number; to: number; due: number; rise: number }>();
+  private leeOf = new Map<number, { k: number; to: number; due: number; rise: number; bow: number }>();
   private placeLee(n: number, id: number, x: number, y: number, z: number, half: number, fade: number): void {
     let l = this.leeOf.get(id);
-    if (!l) this.leeOf.set(id, (l = { k: 0, to: 0, due: 0, rise: 0 }));
+    if (!l) this.leeOf.set(id, (l = { k: 0, to: 0, due: 0, rise: 0, bow: 0 }));
     const L = 6;
     const h = Math.hypot(SUN_DIR.x, SUN_DIR.z);
     const dx = -SUN_DIR.x / h;
@@ -398,9 +417,16 @@ export class BaseGfx {
     // (a ray or two for one body every quarter of a second)
     if (this.stat.frames >= l.due) {
       l.due = this.stat.frames + 14 + (id % 5);
-      l.to = this.sunBlocked && skyAtPoint(_footP.set(x, y + 1, z)) > 0.25 && this.sunBlocked(_footP.set(x, y + 0.45, z)) ? 1 : 0;
-      // laid along the ground as it lies: from the feet to where its far end comes down
-      if (l.to) l.rise = THREE.MathUtils.clamp((this.floorOf?.(_footP.set(x + dx * L, y + 1.6, z + dz * L)) ?? y) - y, -1.2, 1.2);
+      // (a mesa's shade by the line the sun reaches down to: the ray looks 40 m, and most of the
+      // country in shade has its mesa further off than that)
+      // (and fainter there: the ground is dark already, and at full strength it lay like a black plank)
+      l.to = skyAtPoint(_footP.set(x, y + 1, z)) <= 0.25 ? 0 : inMesaShade(x, y, z) ? 0.6 : this.sunBlocked?.(_footP.set(x, y + 0.45, z)) ? 1 : 0;
+      // laid along the ground as it lies: from the feet, over its middle, to where its far end comes down
+      if (l.to) {
+        const fall = (t: number, most: number) => THREE.MathUtils.clamp((this.floorOf?.(_footP.set(x + dx * L * t, y + 1.6, z + dz * L * t)) ?? y) - y, -most, most);
+        l.rise = fall(1, 1.2);
+        l.bow = fall(0.5, 1) - l.rise / 2;
+      }
     }
     l.k += (l.to - l.k) * 0.12;
     const at = this.lee.geometry.attributes.k;
@@ -409,24 +435,32 @@ export class BaseGfx {
       this.lee.setMatrixAt(n, _footM.makeScale(0, 0, 0));
       return;
     }
-    const w = THREE.MathUtils.clamp(half * 2.2, 0.8, 2.6);
+    const w = THREE.MathUtils.clamp(half * 2.8, 1.15, 3);
     // x across, z along (its columns are where each axis goes)
     _footM.set(dz * w, 0, dx * L, x, 0, 1, l.rise, y + 0.035, -dx * w, 0, dz * L, z, 0, 0, 0, 1);
     this.lee.setMatrixAt(n, _footM);
-    at.setX(n, 0.62 * l.k * fade);
+    at.setX(n, 0.55 * l.k * fade);
+    this.lee.geometry.attributes.bow.setX(n, l.bow);
   }
   private placeFeet(): void {
     const cam = this.camera.position;
-    const near: number[][] = [];
+    // (rows kept from frame to frame)
+    const near = this.footRows;
+    let rows = 0;
     const k = this.feet.geometry.attributes.k;
     for (let i = 0; i < footprints.length; i += 5) {
       const d = Math.hypot(footprints[i] - cam.x, footprints[i + 1] - cam.y, footprints[i + 2] - cam.z);
-      if (d < 45) near.push([d, footprints[i], footprints[i + 1], footprints[i + 2], footprints[i + 3], footprints[i + 4]]);
+      if (d > 45) continue;
+      const r = (near[rows++] ??= [0.5, 0.5, 0.5, 0.5, 0.5, 0]);
+      r[0] = d;
+      for (let j = 0; j < 5; j++) r[j + 1] = footprints[i + j];
     }
-    near.sort((a, b) => a[0] - b[0]);
+    for (let i = rows; i < near.length; i++) near[i][0] = Infinity;
+    near.sort(nearer);
     let n = 0;
-    for (const [d, x, y, z, half, id] of near) {
-      if (n === 16) break;
+    for (let i = 0; i < rows && n < 16; i++) {
+      const row = near[i];
+      const d = row[0], x = row[1], y = row[2], z = row[3], half = row[4], id = row[5];
       const floor = this.floorOf ? this.floorOf(_footP.set(x, y + 0.6, z)) : null;
       const fy = floor ?? y;
       const up = y - fy; // how far the lowest bone is off the floor: a jump, a fall
@@ -446,10 +480,14 @@ export class BaseGfx {
       this.lee.setMatrixAt(n++, _footM);
     }
     this.feet.instanceMatrix.needsUpdate = this.lee.instanceMatrix.needsUpdate = true;
-    k.needsUpdate = this.lee.geometry.attributes.k.needsUpdate = true;
+    k.needsUpdate = this.lee.geometry.attributes.k.needsUpdate = this.lee.geometry.attributes.bow.needsUpdate = true;
     if (this.leeOf.size > 200) this.leeOf.clear();
   }
   private eye = 1;
+  /** A scene holds the eye at one opening from cut to cut; null: it opens and shuts by itself. */
+  heldEye: number | null = null;
+  /** What a scene has sharp: metres from the lens (0: everything), and how shallow it is, 0..1. */
+  readonly focus = { at: 0, open: 0.5 };
   /** The picture's middle brightness before exposure, metered a few times a second; 0 until the first reading. */
   seen = 0;
   seenTop = 0;
@@ -514,6 +552,7 @@ export class BaseGfx {
   render(dt: number, time: number): void {
     atmo.uTime.value = time;
     syncAir();
+    placeHaze(this.camera.position);
     syncProbe();
     this.lamps.update(dt, this.camera.position, time);
     this.lamps.portrait(this.portrait, this.camera, dt);
@@ -535,7 +574,13 @@ export class BaseGfx {
     // ground. Never in a dust storm, which is meant to be a bright veil.
     const day = this.seen > 0 ? 1 - (1 - THREE.MathUtils.clamp(0.42 / (this.seen * fx.exposure), 0.66, 1)) * (1 - Math.min(1, air.dust.value * 2)) : 1;
     this.eye += ((1 + dark * (open - 1)) * (1 + (1 - dark) * (day - 1)) - this.eye) * Math.min(1, dt * 1.5);
+    if (this.heldEye !== null) this.eye = this.heldEye;
     u.exposure.value = fx.exposure * this.eye;
+    lens.at.value = this.focus.at;
+    lens.open.value = this.focus.open;
+    lens.near.value = this.camera.near;
+    lens.far.value = this.camera.far;
+    lens.aspect.value = this.width / Math.max(1, this.height);
     u.bloom.value = fx.bloom;
     u.vignette.value = fx.vignette;
     u.damage.value = fx.damage;
@@ -558,12 +603,15 @@ export class BaseGfx {
     }
     // the skinned bodies culled by a bound about their bones (render/movers.ts)
     if (!q.has('nobound')) {
-      boundMovers(this.scene, stat.frames);
+      keyHere(this.shadowFocus, stat.frames, dt);
+      boundMovers(this.scene, stat.frames, dt);
       if (!this.feet.parent) this.scene.add(this.feet, this.lee);
       this.placeFeet();
     }
     this.cost?.begin();
     this.pipeline.render();
+    if (import.meta.env.DEV) checkDetached(this.renderer, this.scene, t0 / 1000);
+    this.keep?.update(this.renderer, t0 / 1000);
     if (stat.frames % 8 === 4) this.meter();
     this.cost?.end();
     this.cpu.push(performance.now() - t0);
@@ -583,6 +631,7 @@ let ready: THREE.WebGPURenderer | null = null;
 export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance' });
   await renderer.init();
+  if (q.get('lean') !== '0') lean(renderer);
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   installPorts(renderer);
@@ -591,6 +640,9 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   // the phone lights its fixed lamps from the baked map and keeps real lights for what moves or dies
   poolTier.on = q.has('pools') ? q.get('pools') !== '0' : pickTier().name === 'phone';
   litBase.make = litNode;
+  terrainBase.make = terrainNode;
+  keyAir.sky = skyAtPoint;
+  keyAir.shaded = inMesaShade;
   // the phone draws far blocks of rock coarser (?farlod=a,b: the error allowed past 75 and 150 m; 0 for none)
   const farlod = (q.get('farlod') ?? '0.15,0.3').split(',').map(Number);
   terrainBase.far = pickTier().name === 'phone' && farlod[0]! > 0 ? { 75: farlod[0]!, 150: farlod[1] ?? farlod[0]! } : null;

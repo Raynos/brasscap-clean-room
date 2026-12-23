@@ -1,0 +1,36 @@
+{
+ "name": "amos",
+ "views": { "quarter": [1030, 0, 1670, 560] },
+ "mirror": true,
+ "throat": 1.40,
+ "root": [0.16, 0.125, 0.09],
+ "hairline": 42,
+ "flatten": 0.7,
+ "lines": 0.5,
+ "tint": [1, 1, 1],
+ "hat": "slouch",
+ "outfit": "amos",
+ "hair": { "cut": "curling", "many": 210, "whiskers": 200, "grey": 1.0, "curl": 1.7, "low": [-34, -60], "start": 63, "seed": 7, "full": 1.0 },
+ "bare": 1.0,
+ "shape": { "0": 0.7, "1": 0.3 },
+ "colours": {
+  "hat": "5a4030", "band": "6e3f26", "coat": "59604a", "patch": "7d4a26", "vest": "7e2f1f", "shirt": "cdbb9c",
+  "trousers": "4a3324", "boots": "3f2d22", "scarf": "3f5078", "pot": "232c52", "iron": "4a4038", "brass": "b8862f", "belt": "3a261a"
+ },
+ "look": {
+  "iris": [0.17, 0.24, 0.30],
+  "ring": [0.03, 0.045, 0.06],
+  "hairRoot": [0.13, 0.10, 0.075],
+  "hairTip": [0.36, 0.30, 0.235],
+  "grey": [0.60, 0.565, 0.51],
+  "gloss": 0.3
+ },
+ "rest": { "smileL": 0.16, "smileR": 0.07, "squint": 0.14, "browUp": 0.06, "browOutL": 0.1 },
+ "parts": { "tails": true, "skirt": true, "guns": 0, "hang": { "bone": 25, "at": [-0.203, 0.835, 0.03] } },
+ "tidy": true,
+ "levels": [
+  { "hands": 2200, "wear": 11500 },
+  { "flesh": 3600, "hands": 700, "hair": 2000, "wear": 6000 },
+  { "flesh": 560, "hands": 100, "hair": 230, "wear": 800 }
+ ]
+}

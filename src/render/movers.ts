@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { keyTo, type KeyHandles } from './key';
 
 /**
  * Bounds for the skinned bodies (people, horses, creatures). They are made with frustum culling
@@ -52,7 +53,7 @@ function release(m: Bounded): void {
 }
 
 /** Call once a frame before the scene is drawn. */
-export function boundMovers(scene: THREE.Scene, frame: number): void {
+export function boundMovers(scene: THREE.Scene, frame: number, dt = 1 / 60): void {
   if (frame - lastScan >= 30) {
     lastScan = frame;
     scene.traverse((o) => {
@@ -75,31 +76,43 @@ export function boundMovers(scene: THREE.Scene, frame: number): void {
         m.frustumCulled = true;
       });
   }
-  footprints.length = 0;
-  for (const [m, pad] of bodies) {
+  // (written over, not emptied and filled: an emptied list gives its room back)
+  let at = 0;
+  // (`forEach` and counted loops: this is every body, every bone, every frame)
+  bodies.forEach((pad, m) => {
     if (!inScene(m, scene)) {
       release(m);
       bodies.delete(m);
-      continue;
+      return;
     }
     _box.makeEmpty();
-    for (const b of m.skeleton.bones) _box.expandByPoint(_p.setFromMatrixPosition(b.matrixWorld));
-    if (shown(m)) footprints.push((_box.min.x + _box.max.x) / 2, _box.min.y, (_box.min.z + _box.max.z) / 2, Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / 2, m.id);
+    const bones = m.skeleton.bones;
+    for (let i = 0; i < bones.length; i++) _box.expandByPoint(_p.setFromMatrixPosition(bones[i]!.matrixWorld));
+    if (shown(m)) {
+      footprints[at++] = (_box.min.x + _box.max.x) / 2;
+      footprints[at++] = _box.min.y;
+      footprints[at++] = (_box.min.z + _box.max.z) / 2;
+      footprints[at++] = Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / 2;
+      footprints[at++] = m.id;
+      const h = (m.material as THREE.ShaderMaterial).uniforms as unknown as KeyHandles | undefined;
+      if (h?.uKeyDir) keyTo(h, (_box.min.x + _box.max.x) / 2, (_box.min.y + _box.max.y) / 2, (_box.min.z + _box.max.z) / 2, frame, dt);
+    }
     // into the mesh's own space (the sphere is read with its matrixWorld)
     const s = m.boundingSphere!;
     _box.getBoundingSphere(s);
     s.radius += pad + 0.5;
     s.applyMatrix4(_inv.copy(m.matrixWorld).invert());
-  }
-  for (const [m, b] of worn) {
+  });
+  footprints.length = at;
+  worn.forEach((b, m) => {
     if (!bodies.has(b) || !inScene(m, scene) || reach(m) > WORN_MAX) {
       release(m);
       worn.delete(m);
-      continue;
+      return;
     }
     // the body's sphere in the world, padded by what this thing reaches, in this thing's space
     _s.copy(b.boundingSphere!).applyMatrix4(b.matrixWorld);
     _s.radius += reach(m);
     (m as Bounded).boundingSphere!.copy(_s).applyMatrix4(_inv.copy(m.matrixWorld).invert());
-  }
+  });
 }

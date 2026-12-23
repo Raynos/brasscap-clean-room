@@ -2,11 +2,14 @@
 //   npx tsx tools/bake/bake.ts [--if-stale] [--cell 2.5] [--as-built] [--out dir]
 import { Worker } from 'node:worker_threads';
 import { cpus } from 'node:os';
-import { mkdirSync, writeFileSync, statSync, readdirSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, statSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deflateSync } from 'node:zlib';
+import { deflateSync, gzipSync } from 'node:zlib';
+import { groundSizes, farSizes } from '../../src/world/world-files';
 import { freeAt, useAsBuilt } from '../../src/world/density';
+import { RAILS } from '../../src/world/rails-data';
+import { HAND_RAILS } from '../../src/world/rails-hand';
 import { bakeFar } from './far';
 import { APRON, INTERIOR_MATS, ZONE, trackPath, riverPath } from '../../src/world/layout';
 
@@ -22,6 +25,28 @@ const argVal = (name: string, def: number) => {
   return i >= 0 ? Number(args[i + 1]) : def;
 };
 
+// Ground and collision data cannot just be omitted. Ship gzip first and keep
+// the ordinary bake as a fallback if a file goes missing on the host.
+function complete(): boolean {
+  try {
+    const m = JSON.parse(readFileSync(join(outDir, 'manifest.json'), 'utf8'));
+    const ground = groundSizes(m);
+    const sizes = { ...ground, ...(!asBuilt && farSizes(m.far)) };
+    for (const [name, bytes] of Object.entries(sizes)) {
+      if (!bytes || statSync(join(outDir, name)).size !== bytes) return false;
+    }
+    if (!asBuilt) for (const name of ['manifest.json', ...Object.keys(ground)]) {
+      const raw = join(outDir, name);
+      const packed = raw + '.gz.bin';
+      if (!existsSync(packed) || statSync(packed).mtimeMs < statSync(raw).mtimeMs || !statSync(packed).size)
+        writeFileSync(packed, gzipSync(readFileSync(raw)));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------- staleness
 if (args.includes('--if-stale') && existsSync(join(outDir, 'manifest.json'))) {
   const outTime = statSync(join(outDir, 'manifest.json')).mtimeMs;
@@ -30,9 +55,9 @@ if (args.includes('--if-stale') && existsSync(join(outDir, 'manifest.json'))) {
     ...readdirSync(here).map((f) => join(here, f)),
     join(root, 'src/core/noise.ts'),
   ];
-  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far)\.ts$/;
+  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far|rails-data|rails-hand)\.ts$/;
   const stale = srcs.some((f) => BAKE_INPUTS.test(f) && statSync(f).mtimeMs > outTime);
-  if (!stale) {
+  if (!stale && complete()) {
     console.log('[bake] up to date');
     process.exit(0);
   }
@@ -97,6 +122,90 @@ function ranges(n: number, parts: number): [number, number][] {
   return out;
 }
 
+/** The notch by the Rim Run course: 80 m deep, a fence on most of its sides and not on all. */
+const SHUT: [number, number, number][] = [[341.5, 113, 4]];
+function railed(x: number, y: number, z: number): boolean {
+  for (const [sx, sz, r] of SHUT) if (Math.hypot(x - sx, z - sz) < r) return false;
+  for (const { a, b } of [...RAILS, ...HAND_RAILS]) {
+    const ex = b[0] - a[0];
+    const ez = b[2] - a[2];
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * ex + (z - a[2]) * ez) / (ex * ex + ez * ez || 1)));
+    if (Math.abs(a[1] + (b[1] - a[1]) * t - y) < 6 && Math.hypot(x - a[0] - ex * t, z - a[2] - ez * t) < 3.5) return true;
+  }
+  return false;
+}
+
+/**
+ * A slot one cell wide between two level pieces of ground is a crack a boot drops into and a horse
+ * wedges in (tools/world/cracks.ts finds them in the mesh). Close it: at each height it takes the
+ * thinner of the rock at its two sides, so it is full where both are, and stays as it was lower down
+ * wherever it opens out. An inside corner of a rim is no slot and is left alone, and so is any slot
+ * no one can walk up to, which is what a cliff face is made of; and one with a guard rail along it is
+ * looked after already (closed, it buried the rail or left it standing in open ground), but for those
+ * named in SHUT, whose rails are gone. Returns how many columns.
+ */
+function closeCracks(): number {
+  const DEEP = 1.6;
+  const YARD = Math.ceil(120 / (cell * cell));
+  const M = nx * nz;
+  let sum = 0;
+  for (let pass = 0; pass < 3; pass++) {
+    // the ground: where each column's rock first ends, from the top
+    const H = new Float32Array(M);
+    for (let c = 0; c < M; c++) {
+      let iy = ny - 1;
+      while (iy > 0 && vol[c * ny + iy]! <= 0) iy--;
+      const a = vol[c * ny + iy]!;
+      const b = iy + 1 < ny ? vol[c * ny + iy + 1]! : -1;
+      H[c] = y0 + (iy + (a > 0 ? a / (a - b) : 0)) * cell;
+    }
+    // stretches of it a boot can cross
+    const yard = new Int32Array(M);
+    const size = [0];
+    for (let s = 0; s < M; s++) {
+      if (yard[s]) continue;
+      const all = [s];
+      yard[s] = size.length;
+      for (let q = 0; q < all.length; q++) {
+        const c = all[q]!;
+        const ix = c % nx;
+        for (const at of [ix ? c - 1 : -1, ix < nx - 1 ? c + 1 : -1, c - nx, c + nx])
+          if (at >= 0 && at < M && !yard[at] && Math.abs(H[at]! - H[c]!) < cell * 0.6) (yard[at] = size.length), all.push(at);
+      }
+      size.push(all.length);
+    }
+    const walked = (c: number): boolean => size[yard[c]!]! >= YARD;
+    /** Is `c` a slot between c - d and c + d? */
+    const slot = (c: number, d: number): boolean =>
+      c - d >= 0 && c + d < M && H[c - d]! - H[c]! > DEEP && H[c + d]! - H[c]! > DEEP && Math.abs(H[c - d]! - H[c + d]!) < 2.5 && (walked(c - d) || walked(c + d));
+    const shut: [number, number][] = [];
+    for (let iz = 3; iz < nz - 3; iz++)
+      for (let ix = 3; ix < nx - 3; ix++) {
+        const c = iz * nx + ix;
+        if (slot(c, 1)) shut.push([c, 1]);
+        else if (slot(c, nx)) shut.push([c, nx]);
+        // (on the slant it is a slot only if it goes on: else it is the inside of a corner)
+        else if (slot(c, nx + 1) && (slot(c + nx - 1, nx + 1) || slot(c - nx + 1, nx + 1))) shut.push([c, nx + 1]);
+        else if (slot(c, nx - 1) && (slot(c + nx + 1, nx - 1) || slot(c - nx - 1, nx - 1))) shut.push([c, nx - 1]);
+      }
+    let n = 0;
+    for (const [c, d] of shut) {
+      if (railed(x0 + (c % nx) * cell, Math.min(H[c - d]!, H[c + d]!), z0 + ((c / nx) | 0) * cell)) continue;
+      n++;
+      if (args.includes('--cracks')) console.log(`  closed (${x0 + (c % nx) * cell}, ${Math.min(H[c - d]!, H[c + d]!).toFixed(1)}, ${z0 + ((c / nx) | 0) * cell}) ${(Math.min(H[c - d]!, H[c + d]!) - H[c]!).toFixed(1)} deep`);
+      for (let iy = 0; iy < ny; iy++) {
+        const v = Math.min(vol[(c - d) * ny + iy]!, vol[(c + d) * ny + iy]!);
+        if (v <= vol[c * ny + iy]!) continue;
+        vol[c * ny + iy] = v;
+        mats[c * ny + iy] = mats[(c - d) * ny + iy]!;
+      }
+    }
+    sum += n;
+    if (!n) break;
+  }
+  return sum;
+}
+
 async function main() {
   // ---- 1. density
   await runJobs(ranges(nz, nWorkers * 6).map(([zFrom, zTo]) => ({ type: 'density', zFrom, zTo })));
@@ -113,6 +222,7 @@ async function main() {
     }
   }
   lap(`density ${nx}x${ny}x${nz} @ ${cell}m`);
+  if (!asBuilt) console.log(`[bake] cracks closed: ${closeCracks()} columns`);
 
   // ---- 2. the mesh: full detail inside the cube, half detail on the apron. Dual contouring: one
   // vertex to a lattice cell the surface passes through, put where the planes of the faces that cross
@@ -391,6 +501,33 @@ async function main() {
   const AO = new Uint8Array(aoSab);
   lap('ao + sky visibility');
 
+  // The lie of the rock at each point: its normal, evened along the surface with the neighbours that
+  // nearly agree with it, so a slab has one way it faces and the edge between two slabs stays an edge.
+  // (light.ts takes the western glow by it from afar: by each facet's own turn, a wall was stripes.)
+  const lie = Float32Array.from(Nrm);
+  {
+    const sum = new Float32Array(nVerts * 3);
+    const T = tris.length / 3;
+    for (let pass = 0; pass < 6; pass++) {
+      sum.set(lie);
+      for (let t = 0; t < T; t++)
+        for (let e = 0; e < 3; e++) {
+          const i = tris[t * 3 + e]! * 3;
+          const j = tris[t * 3 + ((e + 1) % 3)]! * 3;
+          const w = Math.max(0, lie[i]! * lie[j]! + lie[i + 1]! * lie[j + 1]! + lie[i + 2]! * lie[j + 2]! - 0.93) * 10;
+          if (w)
+            for (let q = 0; q < 3; q++) {
+              sum[i + q]! += lie[j + q]! * w;
+              sum[j + q]! += lie[i + q]! * w;
+            }
+        }
+      for (let i = 0; i < nVerts * 3; i += 3) {
+        const l = Math.hypot(sum[i]!, sum[i + 1]!, sum[i + 2]!) || 1;
+        for (let q = 0; q < 3; q++) lie[i + q] = sum[i + q]! / l;
+      }
+    }
+  }
+
   // ---- 3b. bounced sunlight: into the probes twice (light off one wall, then off two), then onto the mesh
   const pcell = 10;
   const pnx = Math.round((ZONE + 2 * APRON) / pcell) + 1;
@@ -433,6 +570,13 @@ async function main() {
   const westSab = new SharedArrayBuffer(nVerts);
   const West = new Uint8Array(westSab);
   await runJobs(ranges(nVerts, nWorkers * 8).map(([from, to]) => ({ type: 'shine', pos: posSab, nrm: nrmSab, out: shineSab, west: westSab, before: bounceSab, from, to, pcell, pnx, pny, pnz })));
+  // (stored as the light it brings: what the point sees of that sky, by how squarely its slab faces it)
+  {
+    const w = [-1, 0.2, -0.035];
+    const l = Math.hypot(...w);
+    for (let i = 0; i < nVerts; i++)
+      West[i] = Math.round(West[i]! * Math.max(0, (lie[i * 3]! * w[0]! + lie[i * 3 + 1]! * w[1]! + lie[i * 3 + 2]! * w[2]!) / l));
+  }
   lap('bounced sunlight');
 
   // ---- 4. chunking
@@ -608,6 +752,7 @@ async function main() {
     far,
   };
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest));
+  if (!complete()) throw new Error('Incomplete world bake in ' + outDir);
   writeDebugMap(H);
   lap('done');
   for (const w of workers) await w.terminate();

@@ -1,6 +1,7 @@
 // One face for every kind of enemy body, so the mob runtime never cares
 // whether it is driving a tin-plated outlaw, a coyote or a wyrm.
 import * as THREE from 'three';
+import { disposeTree } from '../../render/dispose';
 import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
@@ -12,6 +13,7 @@ import type { EnemyDef, WeaponClass } from '../defs';
 import { askew, contactOf, HIT_AT, reactionOf } from '../blows-logic';
 import { riderPost } from '../horse-logic';
 import { forwardSeat } from '../../chars/gait';
+import { QueenFoe } from './queen-foe';
 import type { Attack } from './types';
 
 export interface Body {
@@ -27,6 +29,8 @@ export interface Body {
   look?(yaw: number): void;
   /** Its feet find the ground themselves, so it is told its true speed even through a lunge it does not walk. */
   readonly strides?: boolean;
+  /** Told where the blow will land just before `attack`: in the frame it stands in, with where it stands and its facing. */
+  strikeAt?(at: THREE.Vector3, pos: THREE.Vector3, yaw: number): void;
   /** Start the animation for an attack whose blow lands after `a.windup`. */
   attack(a: Attack): void;
   /** Guns: bring the weapon up (0..1) at a pitch. */
@@ -62,17 +66,6 @@ const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'bla
 export const RISE = 0.8;
 
 const _e = new THREE.Euler();
-
-function disposeTree(o: THREE.Object3D): void {
-  o.removeFromParent();
-  o.traverse((c) => {
-    const m = c as THREE.Mesh;
-    if (m.isMesh) {
-      // weapon materials are shared; geometry is per instance
-      m.geometry.dispose();
-    }
-  });
-}
 
 export class HumanBody implements Body {
   readonly root: THREE.Object3D;
@@ -287,8 +280,7 @@ export class HumanBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root);
-    this.human.material.dispose();
+    disposeTree(this.root, [this.human.material]);
   }
 }
 
@@ -415,8 +407,7 @@ export class CreatureBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root);
-    this.c.material.dispose();
+    disposeTree(this.root, [this.c.material]);
   }
 }
 
@@ -536,14 +527,13 @@ export class RiderBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root);
-    this.horse.material.dispose();
-    this.man.human.material.dispose();
+    disposeTree(this.root, [this.horse.material, this.man.human.material]);
   }
 }
 
 export function buildBody(def: EnemyDef, seed: number): Body {
   if (def.brain === 'rider') return new RiderBody(def, seed);
   if (def.rig === 'humanoid') return new HumanBody(def, seed);
+  if (def.id === 'boss_silver_queen') return new QueenFoe();
   return new CreatureBody(def, seed);
 }

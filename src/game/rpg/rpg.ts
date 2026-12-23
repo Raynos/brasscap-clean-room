@@ -7,6 +7,7 @@
 //   game.systems.push(game.rpg);    // world tick (stops while paused)
 //   game.uiSystems.push(game.rpg.ui) // real-time tick (panels, minimap, tags)
 
+import { speak, VOICE_CREDIT } from '../../story/voices';
 import '../../ui/rpg.css';
 import * as THREE from 'three';
 import { bus, type GameEvents } from '../../core/events';
@@ -18,7 +19,7 @@ import { POIS, type Poi } from '../../world/pois';
 import type { Game, System } from '../game';
 import { QuestLog } from '../quests/questlog';
 import { Autosave, defaultStorage, deleteSave } from '../rules/save';
-import { quitToTitle } from '../front';
+import { inPlay, quitToTitle } from '../front';
 import {
   boardConversation,
   boardMarker,
@@ -63,7 +64,7 @@ const MINIMAP_EVERY = 0.1;
 
 /** What the audio bridge offers for the volume sliders (optional: compiles without it). */
 interface VolumeSink {
-  setVolumes(master: number, music: number, sfx: number): void;
+  setVolumes(master: number, music: number, sfx: number, voice: number): void;
 }
 
 const poiById = new Map(POIS.map((p) => [p.id, p]));
@@ -103,6 +104,10 @@ export class Rpg implements System {
   private pausedByUs = false;
   private lastMode: string | null = null;
   private prompted: Interactable | null = null;
+  /** The person the prompt offers to talk to, where they stand (the camera sets the two side by side: fightcam.ts). */
+  get facing(): { x: number; y: number; z: number } | null {
+    return this.prompted?.kind === 'npc' ? this.prompted.pos : null;
+  }
   private placeT = 0;
   /** Seconds since a death on combat.ts's slowed clock, or -1 (the wake's fade). */
   private dyingT = -1;
@@ -159,7 +164,9 @@ export class Rpg implements System {
       onOpenChange: () => this.syncPause(),
       travel: (id) => this.travel(id),
       play: (name) => bus.emit('sfx', { name }),
-      onVolume: (m, mu, s) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s),
+      onVolume: (m, mu, s, v) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s, v),
+      say: (id) => speak(id, Number(st.getFlag('drifter') ?? 0)),
+      voiceCredit: VOICE_CREDIT,
       quit: () => quitToTitle(g),
       unstuck: () => g.unstuck.press(),
       // (the chat is made once the people are; the panel only asks once it is open)
@@ -185,6 +192,8 @@ export class Rpg implements System {
     this.daily = new Daily(g);
     // waypoints to a person point at where they stand, not at their place's POI
     this.quests.npcAt = (id) => this.npcs.get(id)?.pos;
+    // and to a hunt, at whoever of them is still standing
+    this.quests.markWorld = { foe: (id) => g.mobs.foeAt(id), drop: (id) => g.pickups.lying(id) };
     for (const a of this.npcs.list) {
       this.npcTags.set(a, this.tags.add(a.pos, a.tagHeight, a.def.name, a.def.role));
       this.interact.add({
@@ -224,6 +233,7 @@ export class Rpg implements System {
       () => st.level,
       // at rest, one objective line (src/ui/quiet-logic.ts)
       () => g.hud.quiet.tracker === 'line',
+      () => g.mobs?.boss?.def.name ?? null,
     );
     this.fadeEl = document.createElement('div');
     this.fadeEl.className = 'rpg-fade';
@@ -249,6 +259,12 @@ export class Rpg implements System {
       : new Autosave({
           storage: defaultStorage(),
           world: g.worldStamp,
+          mark: g.loaded.mark,
+          may: inPlay,
+          onStale: () => {
+            if (!this.toldStale) bus.emit('toast', { text: 'You have played on in another tab. Nothing is saved here: reload to carry on from there.', kind: 'warn' });
+            this.toldStale = true;
+          },
           get: () => {
             const s = st.save;
             // never the spot he is in now (a car's roof, a crease, the rock): the last open ground, else the post
@@ -274,16 +290,32 @@ export class Rpg implements System {
     };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flush();
+      else this.reloadIfStale();
     });
     addEventListener('pagehide', flush);
+    // (a page a phone froze, or the back button kept, wakes as it was)
+    addEventListener('pageshow', (e) => {
+      if (e.persisted) this.reloadIfStale();
+    });
+    document.addEventListener('resume', () => this.reloadIfStale());
 
     this.ui = { update: (dt) => this.uiUpdate(dt) };
     this.refresh();
   }
 
+  private toldStale = false;
+
+  /** This page's game is older than the one stored: load that one. (What was played here was written as it was left.) */
+  reloadIfStale(): boolean {
+    if (this.forgotten || !this.autosave?.stale) return false;
+    this.autosave.dispose();
+    location.reload();
+    return true;
+  }
+
   /** Write the save now (Save & Quit). */
-  saveNow(): void {
-    this.autosave?.flush(true);
+  saveNow(): string | null {
+    return this.autosave ? this.autosave.saveNow() : 'Saving is disabled in this session.';
   }
 
   /** Wipe the save and stop writing it (New game, just before the page reloads). */
@@ -411,14 +443,15 @@ export class Rpg implements System {
   private talkKey: PointLight | null = null;
 
   talkTo(a: NpcActor, chained = false): void {
-    if (this.panels.isOpen) return;
+    // (nor in a scene: one that breaks in on a talk ends it, and the next job is not offered behind it)
+    if (this.panels.isOpen || input.heldBy('scene')) return;
     const g = this.game;
     const id = a.def.id;
-    if (!chained) bus.emit('npc:talked', { npcId: id });
+    this.npcs.beginTalk(a, chained);
     const conv = buildConversation(this.quests, id, g.state.level);
     const handIns = conv.turnIns.length > 0;
     this.talkWork = handIns || conv.offers.length > 0;
-    a.talking = true;
+    g.combat.putAway();
     this.talkWith = a;
     this.talkStart.copy(g.player.pos);
     this.talkHurt = false;
@@ -429,7 +462,7 @@ export class Rpg implements System {
     g.player.yaw = Math.atan2(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z);
     this.frameTalk(a);
     this.panels.openDialogue(conv, () => {
-      a.talking = false;
+      this.npcs.endTalk(a);
       this.heard.set(a, g.time);
       if (this.talkWith === a) this.talkWith = null;
       g.cam.director.drop('talk');
@@ -607,7 +640,7 @@ export class Rpg implements System {
     const full = mode !== null || this.panels.asking;
     if (full !== this.pausedByUs) {
       this.pausedByUs = full;
-      this.game.paused = full;
+      this.game.stop('panel', full);
       this.tags.setHidden(full);
     }
     if (this.lastMode === 'shop' && mode !== 'shop') this.autosave?.request();

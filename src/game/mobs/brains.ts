@@ -346,13 +346,18 @@ class Core implements MobBrain {
     if (m.player.dead) return true;
     if (homeDist(m) > m.def.leash) return true;
     // lost them: no sight for a long while and out of range
-    return m.time - (m.mem.seen ?? m.time) > 12 && m.dist > m.def.sight;
+    const lost = m.time - (m.mem.seen ?? m.time);
+    if (lost > 12 && m.dist > m.def.sight) return true;
+    // or near, and no way to them: off the lip of a shelf it cannot climb back up
+    return lost > 20 && m.blocked && !m.burrowed;
   }
 
   private goHome(m: MobView): void {
     if (this.s.idle === 'fly') m.setAltitude(m.mem.alt || this.s.alt || 7);
     const arrived = m.moveTo(m.homeX, m.homeZ, m.def.speed * 1.35, 0.8);
-    if (!arrived && m.stateTime < 25) return;
+    if (!arrived && m.stateTime < (m.blocked ? 6 : 25)) return;
+    // (no way back on foot: nobody can get at it down there, so it is put back)
+    if (!arrived) m.putHome();
     m.heal(1);
     m.setInvulnerable(false);
     m.setAggro(false);
@@ -382,7 +387,7 @@ function holdOff(m: MobView): void {
     m.facePlayer();
     return;
   }
-  if (d.rig === 'flyer') m.setAltitude(mem.alt || 7);
+  if (d.rig === 'flyer') m.setAltitude(Math.min(mem.alt || 7, FIGHT_ALT));
   if (d.brain === 'wyrm' && !m.burrowed) m.burrow(true);
   maybeFlip(m, 2.5, 5);
   const off = Math.abs(m.dist - mem.hr);
@@ -864,12 +869,18 @@ function wyrmOnFight(m: MobView): void {
 
 // ------------------------------------------------------------------ flyer
 
+/**
+ * A flyer in a fight comes down to where the camera has it in the picture: at
+ * the seven metres it wheels at, its swoop began over the top edge of a phone.
+ */
+const FIGHT_ALT = 3.4;
+
 const flyerFight: Fight = (m) => {
   const mem = m.mem;
   const bat = m.def.look === 'cave_bat';
   const sp = m.def.speed;
   mem.r ??= bat ? rand(m, 4, 6) : rand(m, 8, 10);
-  m.setAltitude(mem.alt || 7);
+  m.setAltitude(Math.min(mem.alt || 7, FIGHT_ALT));
   if (m.busy || m.staggered) return;
   if (bat && m.time >= (mem.jt ?? 0)) {
     // erratic: new jitter and sometimes a reversal every few tenths
@@ -1001,7 +1012,8 @@ function specFor(d: EnemyDef): Spec {
 
 // ------------------------------------------------------------------ bosses
 
-const DEACON_LINES = ['Kneel, sinner, and be counted.', 'The bell calls my flock home!', 'Ashes to ashes, drifter!'];
+// (a number is a line of src/story/script.ts: it is spoken, with a subtitle, and not written over the head)
+const DEACON_LINES = ['5.21 5.22 5.23', 'The bell calls my flock home!', 'Ashes to ashes, drifter!'];
 const DEACON_SERMON = [
   'The silver hungers, and the Lord provides.',
   'Every bell tolls for somebody.',
@@ -1049,7 +1061,7 @@ const deaconFight: Fight = (m) => {
   holdRange(m, 9, 18, m.def.speed, m.def.speed * 0.5);
 };
 
-const BESS_LINES = ['Off my footplate!', 'Feel that? Ninety pounds of steam!', 'Now you done made me MAD!'];
+const BESS_LINES = ['8.10', '8.11', '8.12'];
 
 const bessFight: Fight = (m) => {
   const mem = m.mem;
@@ -1083,7 +1095,7 @@ const bessFight: Fight = (m) => {
   else strafe(m, sp * 0.3);
 };
 
-const HOBB_LINES = ['Y\'all come to the wrong house.', 'Junior! Bring the big sticks!', 'Light \'em ALL!'];
+const HOBB_LINES = ["Y'all come to the wrong house.", '9.11', '9.12'];
 
 const hobbFight: Fight = (m) => {
   const mem = m.mem;
@@ -1123,7 +1135,7 @@ const hobbFight: Fight = (m) => {
   holdRange(m, 12, 20, sp, sp * 0.45);
 };
 
-const CROWE_LINES = ['You walked a long way to die in my mine.', 'Vent the boilers!', 'The Lode is MINE!'];
+const CROWE_LINES = ['12.32 12.33', 'Vent the boilers!', '12.34'];
 
 const croweFight: Fight = (m) => {
   const mem = m.mem;
@@ -1174,6 +1186,9 @@ const croweFight: Fight = (m) => {
 
 const QUEEN_LINES = ['*a shriek like tearing steel*', '*the Queen dives beneath the rails*', '*silver blazing, the Queen rises for the last time*'];
 
+/** Down the roofs at whoever is on them: a second and a half to be off the spot, then her teeth are in the car and she is there to be hit. */
+const BORE_BITE: Attack = { kind: 'aoe', anim: 'bite', windup: 1.5, recover: 2.2, radius: 2.3, mult: 1.6, at: 'player', knockback: 3, armored: true };
+
 /**
  * The Silver Queen hunts the train. She does not walk: the hunt (game/queen.ts)
  * carries her along in the ground beside the line, on the side `mem.side`
@@ -1190,11 +1205,20 @@ const queenFight: Fight = (m) => {
     m.script('queen:driven_off', p - 1);
   });
   if (m.busy) return;
+  if (mem.bore === 1) {
+    // under the rock with the train: she lies along the cars behind the drifter, and bites down the roofs.
+    // (the hunt brings her up, `near`, and takes her away again)
+    m.facePlayer();
+    if (mem.near === 1 && m.burrowed) m.burrow(false);
+    // (the next is a breath after she has drawn back, not on the heels of it)
+    if (mem.near === 1 && mem.off !== 1 && ready(m) && fire(m, BORE_BITE)) mem.cd = m.time + BORE_BITE.windup + BORE_BITE.recover + rand(m, 0.9, 1.7);
+    return;
+  }
   if (mem.off === 1) {
     if (!m.burrowed) m.burrow(true);
     if (!m.burrowed) return;
     mem.off = 2;
-    mem.upAt = m.time + 7;
+    mem.upAt = m.time + 4;
     mem.side = -mem.side;
   }
   if (mem.off === 2 && m.time >= (mem.upAt ?? 0)) mem.off = 0;
@@ -1213,7 +1237,7 @@ const queenFight: Fight = (m) => {
   const e = ph >= 3 ? 0.8 : 1;
   const a = choose(m, [
     // silver, lobbed onto the roofs
-    { a: { kind: 'spit', windup: 1.0 * e, recover: 0.8, speed: 20, radius: 1.5, mult: 0.7, count: 3 + ph, fan: 28 + 8 * ph, arc: true }, w: 3, max: 1e3 },
+    { a: { kind: 'spit', windup: 1, recover: 0.8, speed: 20, radius: 1.5, mult: 0.7, count: 3 + ph, fan: 28 + 8 * ph, arc: true }, w: 3, max: 1e3 },
     // the whole length of her, down across the car
     { a: { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: 1.1, radius: 3.4, mult: 1.6, at: 'player', knockback: 2.5, armored: true }, w: 3, max: 1e3 },
   ]);

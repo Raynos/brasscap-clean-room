@@ -100,8 +100,39 @@ export function lanternBody(m: MeshBuilder, x: number, y: number, z: number, lit
 
 const seedAt = (m: MeshBuilder, x: number, z: number, y = 0): number => Math.round(x * 31.7 + z * 17.3 + y * 7.1) + (m.count % 977);
 
+/**
+ * Stand a made model (props/field.ts) where one was built here. False, and nothing done, on a builder
+ * that is not of the still world (a train's car, something that moves) or when the packs did not come:
+ * then what is modelled below stands in.
+ */
+export function made(m: MeshBuilder, name: string, x: number, y: number, z: number, yaw: number, scale: readonly [number, number, number] = [1, 1, 1], tint?: number | readonly [number, number, number], print?: string): boolean {
+  if (!m.field?.ready) return false;
+  m.push().translate(x, y, z).rotate(0, yaw, 0).scale(...scale);
+  m.field.add(name, m.matrix(), { tint, print });
+  m.pop();
+  return true;
+}
+/** What a crate says on its front (some say nothing), and a barrel on its head (bills.ts). */
+const STENCILS = [undefined, 'st-merc', 'st-fragile', 'st-rail', undefined, 'st-peaches', 'st-mercy', 'st-mine'];
+const HEADS = ['st-flour', 'st-nails', 'st-coffee'];
+/** What to multiply a model made in the colour `was` by for it to come out `col`. */
+function toned(col: Col, was: Col, k = 1): [number, number, number] {
+  const a = shade(col, k);
+  const b = shade(was, 1);
+  return [0, 1, 2].map((i) => Math.min(1.7, Math.max(0.3, a[i]! / b[i]!))) as [number, number, number];
+}
+/** A steady number for a spot in the world, so what stands there always comes out the same and its neighbour does not. */
+function spot(m: MeshBuilder, x: number, y: number, z: number): number {
+  const p = m.xf(x, y, z);
+  return Math.abs(Math.round(p.x * 31.7 + p.z * 17.3 + p.y * 7.1));
+}
+
 /** A coopered barrel: staves with a bilge, four iron hoops, the head set down inside the chime. */
 export function barrel(m: MeshBuilder, x: number, z: number, y = 0, col: Col = WOOD.raw): void {
+  if (m.field?.ready) {
+    const r = spot(m, x, y, z);
+    if (made(m, 'barrel', x, y, z, r, [1, 1, 1], toned(col, WOOD.raw, 0.86 + (r % 9) * 0.03), r % 3 ? undefined : HEADS[r % HEADS.length])) return;
+  }
   const N = 9;
   const seed = seedAt(m, x, z, y);
   const ph = (seed % 7) / 7;
@@ -131,6 +162,11 @@ export function barrel(m: MeshBuilder, x: number, z: number, y = 0, col: Col = W
 
 /** A packing crate: boards with the dark of the gaps between them, a cleat nailed up each side of every face. */
 export function crate(m: MeshBuilder, x: number, z: number, y = 0, s = 0.7, yaw = 0, col: Col = WOOD.tan): void {
+  // (one model, four ways round, no two of quite one colour)
+  if (m.field?.ready) {
+    const r = spot(m, x, y, z);
+    if (made(m, 'crate', x, y, z, yaw + ((r % 4) * Math.PI) / 2, [s, s, s], toned(col, WOOD.tan, 0.86 + ((r * 7) % 10) * 0.028), STENCILS[r % STENCILS.length])) return;
+  }
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   const h = s / 2;
   const seed = seedAt(m, x, z, y);
@@ -149,6 +185,7 @@ export function crate(m: MeshBuilder, x: number, z: number, y = 0, s = 0.7, yaw 
 
 /** A hitching rail: two posts stained dark at the foot, a peeled pole worn pale where the reins go, strapped on with iron. */
 export function hitchingPost(m: MeshBuilder, x: number, z: number, yaw: number, len = 3): void {
+  if (made(m, 'hitch', x, 0, z, yaw + (spot(m, x, 0, z) % 2) * Math.PI, [len / 3, 1, 1])) return;
   m.push().translate(x, 0, z).rotate(0, yaw, 0);
   const P = WOOD.grey;
   for (const sx of [-1, 1]) {
@@ -176,6 +213,7 @@ export function hitchingPost(m: MeshBuilder, x: number, z: number, yaw: number, 
 
 /** A horse trough: planked sides strapped with iron, on two bearers, the water down inside it. */
 export function trough(m: MeshBuilder, x: number, z: number, yaw: number): void {
+  if (made(m, 'trough', x, 0, z, yaw)) return;
   m.push().translate(x, 0, z).rotate(0, yaw, 0);
   const L = 2.2;
   const W = 0.7;
@@ -223,6 +261,7 @@ export function trough(m: MeshBuilder, x: number, z: number, yaw: number): void 
 
 /** A porch bench: slatted seat and back on two framed ends with arm rests. */
 export function bench(m: MeshBuilder, x: number, z: number, yaw: number, y = 0): void {
+  if (made(m, 'bench', x, y, z, yaw, [1, 1, 1], 0.88 + (spot(m, x, y, z) % 6) * 0.05)) return;
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   const col = WOOD.raw;
   const seed = seedAt(m, x, z, y);
@@ -241,6 +280,10 @@ export function bench(m: MeshBuilder, x: number, z: number, yaw: number, y = 0):
 }
 
 export function lampPost(d: Dresser, m: MeshBuilder, x: number, z: number, lit = true, radius = 11): void {
+  if (lit && made(m, 'lamp_post', x, 0, z, 0)) {
+    d.lamps.push({ pos: m.xf(x + 0.55, 2.68, z), color: 0xffa040, radius, flicker: 0.12 });
+    return;
+  }
   m.push().translate(x, 0, z);
   // a squared post chamfered above the foot, weathered pale up top, dark where boots and dust reach
   const P = WOOD.dark;
@@ -311,6 +354,7 @@ export function cartWheel(m: MeshBuilder, r: number, col: Col = WOOD.dark, spoke
 
 /** A farm wagon, length along local z, the tongue toward +z: plank bed and sides on stakes, a spring seat, four spoked wheels; `covered` bends canvas over bows. */
 export function wagon(m: MeshBuilder, x: number, z: number, yaw: number, covered = false, y = 0): void {
+  if (!covered && made(m, 'freight_wagon', x, y, z, yaw)) return;
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   const seed = seedAt(m, x, z, y);
   const B = WOOD.raw;
@@ -615,6 +659,7 @@ export function windmill(d: Dresser, x: number, z: number): void {
 
 /** A town well: three courses of stone under a coping, a shingled roof on two posts, a windlass with its rope and bucket. */
 export function well(m: MeshBuilder, x: number, z: number): void {
+  if (made(m, 'well', x, 0, z, 0)) return;
   m.push().translate(x, 0, z);
   const N = 9;
   const STONE = 0x85776a;

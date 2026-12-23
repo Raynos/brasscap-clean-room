@@ -394,6 +394,7 @@ export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number;
   sam_winch: { poi: 'mother_lode', dx: -4, dz: 3 },
   sam_platform: { poi: 'underhalt', dx: 3, dz: 2.5 },
   sato_platform: { poi: 'underhalt', dx: -3, dz: 2.5 },
+  wen_platform: { poi: 'underhalt', dx: 5, dz: 1 },
   sam_halt: { poi: 'brasscap_halt', dx: -5.5, dz: 4.5, y: 21.75 },
   larkin_halt: { poi: 'brasscap_halt', dx: -1.5, dz: 1.2, y: 21.75 },
 };

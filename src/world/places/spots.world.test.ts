@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { QUERY_WORLD_ONLY, RAPIER, type Physics } from '../../physics/physics';
 import { hasBake, headlessWorld } from '../headless.node';
+import { levelOf } from '../props/packs';
 import { WORK_SPOTS, type JobName, type WorkSpot } from './spots';
 
 /** Where each job's hand (or seat) meets its surface, from the boots: aside (left is plus) and ahead, as chars/townWork.ts poses it. */
@@ -34,6 +35,20 @@ describe.skipIf(!hasBake())('places to work', () => {
     w.group.traverse((o) => {
       if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) meshes.push(o as THREE.Mesh);
     });
+    // (and the loose things of the packs near a spot, which are drawn round the camera only)
+    for (const p of w.packs) {
+      const l = all().some(([, s]) => Math.hypot(p.c.x - s.position.x, p.c.z - s.position.z) < 3) ? levelOf(p.name, 0) : null;
+      if (!l) continue;
+      const { lo, hi } = p.def;
+      const pos = new Float32Array(l.n * 3);
+      for (let i = 0; i < l.n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = lo[k]! + ((hi[k]! - lo[k]!) * l.u16[i * 8 + k]!) / 65535;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      g.setIndex(new THREE.BufferAttribute(l.idx, 1));
+      const mesh = new THREE.Mesh(g);
+      mesh.matrixWorld.copy(p.m);
+      meshes.push(mesh);
+    }
   }, 300_000);
 
   const all = (): [string, WorkSpot][] => Object.entries(WORK_SPOTS).flatMap(([place, list]) => list.map((s): [string, WorkSpot] => [place, s]));

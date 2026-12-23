@@ -37,8 +37,32 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   `tools/bake/far.ts`); lit by hand, shade baked | 101k triangles in all,
   about a quarter in view
 - §2.4 | a figure whose sun a house has taken lays a long soft shade away from
-  the bright sky, one instanced strip on the ground | 6 m, 0.62
-- §4.4 | horseshoe prints along a road, turned to its own way | 0.9 m stride
+  the bright sky, one instanced strip bent to the ground | 6 m, 0.55, and 0.33
+  under a whole mesa
+- §4.4 | horseshoe prints along a road, turned to its own way: in short runs,
+  the toe dark, the lip toward the sun bright | 13 cm, gone by 13 m
+- §4.4 | stones in a road take the road's own colour, and few | 38% of the
+  open ground's, three quarters of the way to the dirt
+- no entry | columns on one side of a buttress share a plane, a setback and a
+  tint: broad slabs, a few deep chutes between | 72% whole, chutes 6.5 m
+- no entry | past 45 m a slab takes the evening glow as one face, by its lie
+  baked with the corners kept | `?slab=0` to 1, now 0.4
+- §4.4 | loose dirt lies over the wheel ruts and eats their edges | 2.3 m drifts
+- §2.4 | shadow maps in 16 bits; what moves has a map of its own, and the
+  still one is redrawn as the hero walks on | 1536, 22% of the map's half
+- no entry | an edge of light on bodies, one side only, from the sun or the
+  nearest lamp (`src/render/key.ts`, `src/base/rim.ts`), by who matters
+  (`src/game/roles.ts`) | hero, mount, foe 1, others in the fight 0.5, the
+  street 0.22; sun 4.4, 2.7, 1.25; a lamp 2.6 in its own colour
+- §2.4 | the near map's bias toward the sun is centimetres, so a small thing's
+  shadow touches it | 6 cm phone, 5 desktop, normal 5 and 4
+- §3.2 | haze laid by hand: 14 shallow heaps (`src/world/haze.ts`), the nearest
+  5 (3 on a phone) summed exactly along the ray | depth 0.3 to 0.6
+- §3.2, no entry | shadow in the haze: the height the sun reaches down to over
+  each column, swept once at load; air under it is violet and thinner | two
+  reads a pixel, one more a heap
+- no entry | the storm is four sheets of billows at 12, 27, 60 and 135 m, each
+  let in where the view goes past it, and ribbons of sand on level ground
 - §5.10 | the plain is drawn first with no depth, hazed into the horizon
 - §3.4 | each cloud heap stands on a base of its own height; on one shared
   base they were a ruled line across the sky

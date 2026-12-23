@@ -6,7 +6,7 @@ import { gapAhead } from '../game/gap';
 import { input } from '../input';
 import { bus } from '../core/events';
 import { icon } from './icons';
-import { aimDoes, dodgeDoes, LAYOUTS, pickLayout, placeOf, THUMBS, thumbsShown, WHEEL, WHEEL_AT, wheelPick, type Place, type Ride, type ThumbId, type WheelId } from './thumbs-logic';
+import { aimDoes, dodgeDoes, LAYOUTS, pickLayout, placeOf, THUMBS, thumbsShown, WHEEL, WHEEL_AT, wheelPick, type Place, type Ride, type ThumbFacts, type ThumbId, type WheelId } from './thumbs-logic';
 
 /** Which elements stand at a place (two where the blade's and the gun's differ). */
 const ELS: Record<Exclude<ThumbId, 'prompt'>, readonly string[]> = {
@@ -34,7 +34,11 @@ export class Thumbs {
   private catcher: HTMLElement;
   private word: HTMLElement;
   private drag: { id: number; x: number; y: number; was: boolean } | null = null;
-  private key = '';
+  private key = -1;
+  private readonly facts: ThumbFacts = {
+    gun: false, fight: false, prompt: false, gap: false, hurt: false, tonics: 0,
+    hasGun: false, skill1: false, skill2: false, ride: 'none',
+  };
 
   constructor(
     private root: HTMLElement,
@@ -128,7 +132,7 @@ export class Thumbs {
     this.on = kind !== 'desktop';
     this.root.classList.toggle('ph', this.on);
     this.root.classList.remove('lk-disc', 'lk-square', 'lk-plate');
-    this.key = '';
+    this.key = -1;
     this.shut();
     if (!this.on) {
       for (const e of this.btns.values()) {
@@ -191,25 +195,25 @@ export class Thumbs {
     }
     this.gap = this.gapHold > 0;
     const gun = g.cam.fpTarget > 0.5 || g.combat?.stance === 'gun';
-    const has = (n: string) => !this.btns.get(n)?.classList.contains('hide');
-    const tonic = st.bestTonic();
-    const f = {
-      gun,
-      fight: (g.mobs?.inCombat ?? 0) > 0,
-      prompt: this.prompt.classList.contains('on'),
-      gap: this.gap,
-      hurt: st.hp < st.maxHp * 0.75,
-      tonics: tonic ? st.inv.count(tonic) : 0,
-      hasGun: has('holster'),
-      skill1: has('skill1'),
-      skill2: has('skill2'),
-      ride,
-    };
+    const f = this.facts;
+    f.gun = gun;
+    f.ride = ride;
+    f.fight = (g.mobs?.inCombat ?? 0) > 0;
+    f.prompt = this.prompt.classList.contains('on');
+    f.gap = this.gap;
+    // Keep a roll available in a fight on a moving train.
+    f.marked = !!g.mobs?.underBlow || ((f.fight || !!g.queen?.mob) && !!g.train?.riding && g.train.speed > 3);
+    f.hurt = !gun && !f.fight && st.hp < st.maxHp * 0.75;
+    f.tonics = f.hurt && st.bestTonic() ? 1 : 0;
+    f.hasGun = !this.btns.get('holster')?.classList.contains('hide');
+    f.skill1 = !this.btns.get('skill1')?.classList.contains('hide');
+    f.skill2 = !this.btns.get('skill2')?.classList.contains('hide');
     this.dodge = dodgeDoes(f) as 'dodge' | 'jump';
-    this.shown = thumbsShown(f);
-    const key = `${[...this.shown].join()}|${gun}|${this.dodge}`;
+    const key = +gun | (+f.fight << 1) | (+f.prompt << 2) | (f.tonics << 3) | (+f.hasGun << 4) |
+      (+f.skill1 << 5) | (+f.skill2 << 6) | (this.dodge === 'jump' ? 128 : 0);
     if (key === this.key) return;
     this.key = key;
+    this.shown = thumbsShown(f);
     for (const id of THUMBS) if (id !== 'prompt') for (const n of ELS[id]) this.btns.get(n)?.classList.toggle('off-glass', !this.shown.has(id) || (n === 'draw' && aimDoes(gun) !== 'holster') || (n === 'aim' && aimDoes(gun) !== 'aim'));
     const d = this.btns.get('dodge');
     if (d && d.dataset.does !== this.dodge) {

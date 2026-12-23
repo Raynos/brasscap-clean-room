@@ -1,0 +1,102 @@
+// Seven bosses fought by a plain fighter at the level the story brings (who
+// rolls from about half of what is thrown), on the frame clock: how long, how
+// many deaths, and the longest stretch with nothing he could do. "Nothing to
+// do" is a stretch in which neither the boss nor any of its people can be hit
+// from where he stands or walked to (under the ground, shut to blows, gone, or
+// out of sight past 45 m).
+//   node docs/v3/checks/bosses.mjs [deacon|bess|hobb|crowe|thunder|lou|queen ...] [--screen=phone] [--roll=0.5] [--max=300]
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { HERE, launch, load } from './lib/chrome.mjs';
+
+const ROOT = join(HERE, '../../../..');
+const OUT = join(ROOT, '.shots/checks');
+mkdirSync(OUT, { recursive: true });
+const FILE = join(OUT, 'bosses.json');
+const args = process.argv.slice(2);
+const want = args.filter((a) => !a.startsWith('--'));
+const opt = (n, d) => args.find((a) => a.startsWith(`--${n}=`))?.split('=')[1] ?? d;
+const SCREEN = opt('screen', 'phone'), ROLL = Number(opt('roll', 0.5)), MAX = Number(opt('max', 300));
+const KIT = readFileSync(join(HERE, 'kit.js'), 'utf8');
+const put = (id, v) => { const all = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}; all[id] = v; writeFileSync(FILE, JSON.stringify(all, null, 1)); };
+
+/** The story as it stands when `upTo` is taken, by the quest log's own rules. */
+const STORY = `window.__story = (upTo, take) => { const g = __bc.game, Q = g.rpg.quests, st = g.state; const M = ['mq01','mq02','mq03','mq04','mq05','mq06','mq07','mq08','mq09','mq10','mq11','mq12','mq13']; const xp = st.gainXp; st.gainXp = () => 0; try { for (const id of M.slice(0, M.indexOf(upTo))) { const d = Q.def(id); if (Q.stateOf(id) === 'done') continue; if (Q.stateOf(id) !== 'active') Q.start(d); Q.complete(d, undefined, true); } if (take) { const d = Q.def(upTo); if (Q.stateOf(upTo) !== 'active') Q.start(d); } } finally { st.gainXp = xp; } };`;
+const FOES = {
+  deacon: { id: 'boss_deacon', lvl: 7, at: [84, 336.2, 219.2, 1.57], story: 'mq05', leash: [90, 219, 9] },
+  hobb: { id: 'boss_ma_hobb', lvl: 12, at: [84.6, 18.5, 346, 3.14], story: 'mq09' },
+  crowe: { id: 'boss_crowe', lvl: 16, at: [384, 6.3, 422, 1.57], story: 'mq12' },
+  thunder: { id: 'boss_old_thunder', lvl: 20, at: [436, 372.3, 462, 1.57], flags: ['script:queen:wakes'] },
+  lou: { id: 'elite_lariat_lou', lvl: 10, at: [309, 17.4, 233, 1.57], story: 'mq06' },
+  bess: { id: 'boss_bess', lvl: 11, train: 7, story: 'mq08', steps: 2, crew: true },
+  queen: { id: 'boss_silver_queen', lvl: 17, train: 5, story: 'mq13', steps: 3 },
+};
+
+const B = await launch();
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close(); process.exit(130); });
+try {
+  for (const name of want.length ? want : Object.keys(FOES)) {
+    const F = FOES[name];
+    const P = await B.page({ screen: SCREEN });
+    try {
+      await P.open(`play&opening=none&lvl=${F.lvl}&gear`);
+      await P.eval(KIT);
+      await P.eval(STORY);
+      await P.eval(`(() => { const g = __bc.game; ${F.story ? `__story('${F.story}', true); for (let i = 0; i < ${F.steps ?? 0}; i++) g.rpg.quests.advance('${F.story}');` : ''} for (const f of ${JSON.stringify(F.flags ?? [])}) g.state.setFlag(f, 1); g.state.save.level = ${F.lvl}; g.state.revive(1); g.state.giveItem('tonic_small', 6); window.__D = { t0: 0, T: 0, wait: 0, longest: 0, waitAt: '', dead: false, deaths: 0, min: 1, kinds: {}, up: 0, seen: 0, under: 0, shut: 0, hits: 0, dmg: [], falls: 0, waits: [], hp: [] }; return 1; })()`);
+      if (F.at) await P.eval(`(async () => { const k = __k; __bc.game.physics.ensureTerrain({ x: ${F.at[0]}, y: ${F.at[1]}, z: ${F.at[2]} }); k.at(${F.at.join(',')}); })()`);
+      else await P.eval(`(() => { const g = __bc.game, v = g.train.vehicles[${F.train}]; g.player.teleport(v.pos.x, v.pos.y + 4.6, v.pos.z, v.yaw, true); g.cam.yaw = v.yaw; return 1; })()`);
+      await P.eval(`(() => { const g = __bc.game, k = __k, D = __D, T = __bc.THREE, v = new T.Vector3(), w = new T.Vector3(); let seat = ${F.train ?? -1};
+        D.boss = () => g.mobs.list.find((m) => m.def.id === '${F.id}');
+        D.tick = () => {
+          const dt = 1 / 60; D.T += dt;
+          const b = D.boss(), p = g.player.pos;
+          if (b && !D.on) { D.on = true; D.t0 = D.T; b.setAggro(true); b.alerted = true; }
+          if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }
+          // sent to town by a death: back to the fight, and the boss starts again
+          if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; } } }
+          ${F.train !== undefined ? `// off the train: back on where he was, and it is counted
+          if (!g.train.riding) { D.off = (D.off ?? 0) + dt; if (D.off > 2.5) { D.falls++; D.off = 0; const c = g.train.vehicles[seat]; g.player.teleport(c.pos.x, c.pos.y + 4.6, c.pos.z, c.yaw, true); } } else { D.off = 0; seat = g.train.vehicles.indexOf(g.train.riding); }` : ''}
+          // can he do anything? the boss or one of its people to be hit, with a clear line or a walk
+          let can = false, bossUp = false, bossSeen = false;
+          const e = g.gfx.camera.position;
+          for (const m of g.mobs.list) {
+            if (m.dead) continue;
+            const mine = m === b;
+            if (!mine && !m.aggro) continue;
+            const ok = !m.burrowed && !m.invulnerable;
+            const d = m.wpos.distanceTo(p);
+            const line = d < 60 && g.physics.lineOfSight(w.set(p.x, p.y + 1.5, p.z), m.center(v).clone());
+            if (mine) { bossUp = ok; bossSeen = ok && line; }
+            if (ok && (line || d < 14) && d < 60) can = true;
+          }
+          if (D.on) {
+            if (b?.burrowed) D.under += dt; if (b?.invulnerable) D.shut += dt; if (bossUp) D.up += dt; if (bossSeen) D.seen += dt;
+            if (!can) { D.wait += dt; if (D.wait > D.longest) { D.longest = D.wait; D.waitAt = (b ? (b.burrowed ? 'under' : b.invulnerable ? 'shut' : 'out of sight') : 'gone') + ' at ' + (D.T - D.t0).toFixed(0) + ' s'; } }
+            else { if (D.wait > 3) D.waits.push(+D.wait.toFixed(1)); D.wait = 0; }
+            if (b?.cur && b.cur !== D.cur) { const n = b.cur.name ?? b.cur.id ?? b.cur.kind; D.kinds[n] = (D.kinds[n] ?? 0) + 1; }
+            D.cur = b?.cur;
+            if (Math.floor(D.T / 5) !== Math.floor((D.T - dt) / 5) && b) D.hp.push(+(b.hp / b.maxHp).toFixed(2));
+            if (b?.dead || (!b && D.had)) D.dead = D.dead || (b?.dead ?? D.hpLast <= 0);
+            if (b) { D.had = true; D.hpLast = b.hp; }
+          }
+          const L = ${JSON.stringify(F.leash ?? null)};
+          k.fight({ boss: '${F.id}', roll: ${ROLL}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
+          ${F.crew ? `// forward along the roofs, when nobody is near
+          const near = g.mobs.list.some((m) => !m.dead && m.aggro && !m.invulnerable && m.wpos.distanceTo(p) < 26); const c = g.train.riding; if (c && !near) { const y = c.yaw - g.cam.yaw; __bc.input.inject.look(-Math.max(-0.1, Math.min(0.1, Math.atan2(Math.sin(y), Math.cos(y)))), 0); __bc.input.inject.move(0, 1); D.gap = g.train.toLocal(c, p, v).z; const half = (c.model?.length ?? 9) / 2; if (D.gap > half - 1.6) __bc.input.inject.tap('jump'); }` : ''}
+          if (L && Math.hypot(p.x - L[0], p.z - L[1]) > L[2]) { const y = g.cam.yaw, dx = L[0] - p.x, dz = L[1] - p.z, n = Math.hypot(dx, dz); __bc.input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }
+        };
+        return 1; })()`);
+      let shots = 0, res;
+      const t0 = Date.now();
+      for (let t = 0; t < MAX; t += 5) {
+        res = JSON.parse(await P.eval(`(async () => { await __k.run(5, __D.tick); const D = __D, b = D.boss(), g = __bc.game; return JSON.stringify({ on: D.on, dead: D.dead, secs: +(D.T - D.t0).toFixed(0), deaths: D.deaths, falls: D.falls, longest: +Math.max(D.longest, D.wait).toFixed(1), waitAt: D.waitAt, waits: D.waits, underShare: +(D.under / Math.max(1, D.T - D.t0)).toFixed(2), shutShare: +(D.shut / Math.max(1, D.T - D.t0)).toFixed(2), sightShare: +(D.seen / Math.max(1, D.T - D.t0)).toFixed(2), kinds: D.kinds, hp: D.hp, hero: g.state.hp + '/' + g.state.maxHp, bossHp: b ? +(b.hp / b.maxHp).toFixed(2) : null, blows: __k.hits.length, unwarned: __k.hits.filter((h) => h.warned < 0.5).length, at: g.player.pos.toArray().map(Math.round), rolls: __k.B.rolls, log: __k.log.slice(-6) }); })()`));
+        if (t % 15 === 0 && shots < 14) { shots++; await P.shot(join(OUT, 'bosses', `${name}-${String(t).padStart(3, '0')}.jpg`), { px: 1, quality: 72 }); }
+        if (res.dead || res.deaths >= 3 || (!res.on && t > 40)) break;
+      }
+      res.wall = Math.round((Date.now() - t0) / 1000); res.load = load(); res.lines = P.lines.filter((l) => !/favicon|index count of 0|solid crowds/.test(l)).slice(0, 5);
+      put(name + (SCREEN === 'phone' ? '' : '_' + SCREEN), res);
+      console.log(name, JSON.stringify(res));
+    } catch (e) { console.log(name, 'BROKE', e.message); put(name, { broke: e.message.slice(0, 300) }); }
+    await P.close();
+  }
+} finally { await B.close(); }

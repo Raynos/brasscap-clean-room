@@ -1,0 +1,230 @@
+// The Silver Queen's body: one skinned mesh (queenShell.ts) on a spine of 28
+// bones and a jaw, posed from numbers. Two ways to lie: reared up out of the
+// ground beside the train, and under the rock with her chin on the roofs and
+// the rest of her back along the cars. Metres; her own scale.
+import * as T from 'three/webgpu';
+import { retire } from '../render/dispose';
+import {
+  cameraPosition,
+  dot,
+  float,
+  max as nmax,
+  mix,
+  normalWorld,
+  normalize,
+  positionGeometry,
+  positionWorld,
+  pow,
+  reflect,
+  smoothstep,
+  texture,
+  vec2,
+  vec3,
+  vertexColor,
+} from 'three/tsl';
+import type { ShaderMaterial } from 'three';
+import { makeLit } from '../render/lit';
+import { cloudTexture } from '../base/detail';
+import { air } from '../base/air';
+import { count, inside, pitch, queenGeometry } from './queenShell';
+
+// Gloss doubles as a material selector. Reserve 255 for the iris.
+// Reflect the two hemispheres and a thin band of bright horizon in native silver.
+function queenMaterial() {
+  const m = makeLit({ side: T.DoubleSide, wrap: 0.12, rim: 0.28 }) as unknown as T.MeshStandardNodeMaterial;
+  if (!m.colorNode) return m as unknown as ShaderMaterial; // (no renderer under it: a test)
+  const gloss = vertexColor().a;
+  const metal = smoothstep(0.56, 0.9, gloss);
+  const eye = smoothstep(0.97, 1, gloss);
+  const p = positionGeometry;
+  const cloud = texture(cloudTexture(), vec2(p.x.add(p.z.mul(0.49)), p.y.sub(p.z.mul(0.35))).mul(0.31));
+  const grain = cloud.g.mul(0.82).add(cloud.b.mul(0.72)).add(0.18);
+  const dir = normalize(positionWorld.sub(cameraPosition));
+  const r = reflect(dir, normalWorld);
+  const sky = mix(air.groundCol.mul(0.32), air.skyCol, smoothstep(-0.26, 0.15, r.y));
+  const band = pow(nmax(float(1).sub(r.y.abs()), 0), 12);
+  const fresnel = pow(float(1).sub(nmax(dot(dir.negate(), normalWorld), 0)), 3);
+  const sheen = sky
+    .add(vec3(1, 0.81, 0.67).mul(band))
+    .mul(metal.mul(metal).mul(metal))
+    .mul(fresnel.add(0.14));
+  m.metalnessNode = metal.mul(0.58);
+  // A close frequency of flaking metal. Both samples stay in rest space.
+  const fleck = texture(cloudTexture(), vec2(p.x.add(p.y.mul(0.45)), p.z.sub(p.y.mul(0.71))).mul(1.27));
+  const worn = smoothstep(0.62, 0.81, fleck.g).mul(metal);
+  // The hollow of her mouth takes an eighth of the light and none of a blow's flash: a dark throat, and her teeth against it.
+  const hollow = float(1).sub(smoothstep(0.006, 0.009, gloss.sub(inside).abs()));
+  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88)));
+  m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
+    .mul(float(1).sub(hollow.mul(0.94)))
+    .add(sheen.mul(worn.mul(1.6).add(1)))
+    .add(vec3(1.45, 0.124, 5.3).mul(eye));
+  return m as unknown as ShaderMaterial;
+}
+
+const smooth = (a: number, b: number, t: number) => T.MathUtils.smoothstep(t, a, b);
+const mixN = T.MathUtils.lerp;
+const { sin, cos, acos, min, max } = Math;
+
+/** Her numbers, metres at full size, the hinge of the jaw at the origin and her nose toward +z. */
+export const QUEEN_SIZE = {
+  /** How far ahead of the hinge her biting teeth are, and how far below it their points come. */
+  bite: 4.4,
+  tooth: 1.35,
+  /** Where the middle of her mouth is, ahead of the hinge. */
+  mouth: 3.3,
+  /** The hinge over whatever her chin rests on. */
+  chin: 2.3,
+  /** Her size under the rock: she has to come over the roofs and under the timbers. */
+  bore: 0.64,
+  /** The lower jaw's angle at rest. */
+  shut: 0.116,
+} as const;
+
+/** Head down this much in a bite from the side, radians. */
+export const BITE_PITCH = 0.5;
+
+/**
+ * How far open her jaw is when its teeth meet a wall `gap` metres ahead of the
+ * hinge (her head down by BITE_PITCH): the upper teeth stand on the roof, the
+ * lower ones stop at the side of the car.
+ */
+export function jawAgainst(gap: number): number {
+  const down = 0.141 + acos(T.MathUtils.clamp(gap / 4.62, 0.05, 0.98));
+  return T.MathUtils.clamp(down - BITE_PITCH, QUEEN_SIZE.shut, 1.15);
+}
+
+/** Where every part of her is meant to be, this instant. */
+export interface QueenPose {
+  /** Her own clock, for the swaying. */
+  t: number;
+  /** Out in the open: 0 under the ground, 1 reared up over the cars. */
+  raised: number;
+  /** 0 watching, 1 with her teeth in `aim`. */
+  snap: number;
+  /** The lower jaw's angle from shut. */
+  jaw: number;
+  /** Where her biting teeth go (from where she stands, +z ahead of her). */
+  aim: T.Vector3;
+  /** Struck: her head thrown back, radians. */
+  toss: number;
+  /** Dead: 0 .. 1 down. */
+  limp: number;
+  /** In the bore: lying along the train behind her head. */
+  bore: boolean;
+  /** The line's bend there, 1/m, + to her left. */
+  bend: number;
+  /** The roofs she comes over stand this far above the deck she bites at. */
+  over: number;
+  /** Metres back from her mouth to the end of the train. */
+  end: number;
+}
+
+export function restingPose(): QueenPose {
+  return { t: 0, raised: 0, snap: 0, jaw: 0, aim: new T.Vector3(0, 5, 19), toss: 0, limp: 0, bore: false, bend: 0, over: 0, end: 30 };
+}
+
+export class QueenBody {
+  readonly near = queenGeometry(true);
+  readonly far = queenGeometry(false);
+  readonly material = queenMaterial();
+  readonly mesh = new T.SkinnedMesh(this.near, this.material as unknown as T.Material);
+  readonly spine = Array.from({ length: count }, () => new T.Bone());
+  readonly mandible = new T.Bone();
+  private readonly tangent = new T.Vector3();
+  private readonly previous = new T.Vector3();
+
+  constructor() {
+    this.spine.forEach((b, i) => {
+      b.name = i ? 'queen-spine-' + i : 'queen-skull';
+      b.position.z = -pitch * i;
+      this.mesh.add(b);
+    });
+    this.mandible.name = 'queen-jaw';
+    this.spine[0]!.add(this.mandible);
+    this.mesh.bind(new T.Skeleton([...this.spine, this.mandible]));
+    this.mesh.name = 'Silver Queen';
+    this.mesh.userData.cost = 'queen';
+    this.mesh.frustumCulled = false;
+    this.pose(restingPose());
+  }
+
+  dispose(): void {
+    retire(this.mesh);
+    this.mesh.skeleton.dispose();
+    this.material.dispose();
+    this.near.dispose();
+    this.far.dispose();
+  }
+
+  // Metres from the eye to the exposed neck. Hysteresis avoids swapping at every sway.
+  lod(distance: number): void {
+    if (distance > 48) this.mesh.geometry = this.far;
+    if (distance < 41) this.mesh.geometry = this.near;
+  }
+
+  pose(p: QueenPose): void {
+    if (p.bore) this.along(p);
+    else this.reared(p);
+  }
+
+  // Integrate from the skull back down the neck. The unexposed length
+  // feeds up out of the ground instead of scaling the gaps in the shell.
+  private reared(p: QueenPose): void {
+    const { t, raised, snap, limp } = p;
+    const head = this.spine[0]!;
+    const x = (0.79 + 1.2 * sin(t * 1.047)) * (1 - snap) * (1 - limp);
+    // (dead, her head comes down short of the cars)
+    const y = mixN(mixN(-9, 23.7, raised), 2.2, limp);
+    const z = mixN(4 + 1.5 * raised, 11, limp);
+    // the hinge that puts her teeth on the mark, her head down over the edge of the roof
+    const c = cos(BITE_PITCH);
+    const s = sin(BITE_PITCH);
+    const { bite, tooth, shut } = QUEEN_SIZE;
+    head.position.set(mixN(x, p.aim.x, snap), mixN(y, p.aim.y + bite * s + tooth * c, snap), mixN(z, p.aim.z - bite * c + tooth * s, snap));
+    this.mandible.rotation.x = shut + p.jaw;
+    for (let i = 0; i < count; i++) {
+      const b = this.spine[i]!;
+      const wave = sin(i * 0.68 - t * 2.094) * (1 - limp);
+      const watch = 0.16 + 0.137 * raised + 0.055 * wave;
+      const crane = watch - 2.42 * smooth(-0.45, 4.9, i) + 0.96 * smooth(4.8, 9.4, i) - 0.58 * smooth(9.6, 14, i);
+      const strike = BITE_PITCH - 1.97 * smooth(0.15, 6.6, i);
+      const lying = 0.12 - 1.7 * smooth(1, 9, i);
+      const a = mixN(mixN(crane, strike, snap), lying, limp) - p.toss * (1 - smooth(0, 9, i));
+      const yaw = (0.5 + 0.13 * wave) * (1 - snap) * (1 - limp) + 0.16 * sin(i * 0.5) * max(snap, limp);
+      b.rotation.set(a, yaw, 0.09 * wave + limp * 0.5 * (1 - smooth(0, 8, i)), 'YXZ');
+      this.tangent.set(0, 0, 1).applyQuaternion(b.quaternion);
+      // A lateral travelling bend shows the flank on the raised neck.
+      this.tangent.x += 0.29 * raised * (1 - snap) * (1 - limp) * sin(i * 0.65 - 0.55);
+      this.tangent.normalize();
+      if (i) b.position.copy(this.spine[i - 1]!.position).addScaledVector(this.previous.add(this.tangent).normalize(), -pitch);
+      this.previous.copy(this.tangent);
+    }
+  }
+
+  /** Under the rock: her chin on the roof, the rest of her lying back along the cars and round the bend. */
+  private along(p: QueenPose): void {
+    const { t, limp } = p;
+    const { mouth, chin, bore, shut } = QUEEN_SIZE;
+    // the skull goes up by what the jaw comes down, so her chin stays where it lies
+    const up = p.jaw * 0.92 * (1 - limp);
+    const head = this.spine[0]!;
+    head.position.set(0.12 * sin(t * 1.9) * (1 - p.snap), chin + 0.35 * p.jaw + p.toss, -mouth);
+    this.mandible.rotation.x = shut + p.jaw;
+    head.rotation.set(-up, p.toss * 0.5 + 0.05 * sin(t * 1.3), 0.06 * sin(t * 1.7) + p.toss * 0.4 + limp * 0.35, 'YXZ');
+    for (let i = 1; i < count; i++) {
+      const d = mouth + i * pitch;
+      const m = d * bore;
+      // (behind the last roof she is down on the track)
+      const drop = smooth(p.end - 1, p.end + 7, m) * (p.over + 2.9);
+      const y = mixN(chin, 2.2, smooth(0, 3, i)) + (p.over * smooth(1, 5, i) - drop) / bore + 0.22 * sin(i * 0.7 - t * 3.4) * smooth(1, 5, i);
+      const x = (0.5 * p.bend * m * m) / bore + 0.3 * sin(i * 0.55 - t * 2.3) * smooth(0, 6, i);
+      this.spine[i]!.position.set(x, y, -d);
+    }
+    for (let i = 1; i < count; i++) {
+      const b = this.spine[i]!;
+      this.tangent.subVectors(this.spine[i - 1]!.position, this.spine[min(count - 1, i + 1)]!.position).normalize();
+      b.rotation.set(-Math.asin(this.tangent.y), Math.atan2(this.tangent.x, this.tangent.z), 0.12 * sin(i * 0.5 - t * 1.7), 'YXZ');
+    }
+  }
+}

@@ -8,12 +8,12 @@
 // the change since last frame, and draws the cars there; `update` then asks
 // for the next transform. Rider, colliders and meshes always agree.
 import * as THREE from 'three';
-import { audio, type LoopHandle } from '../audio';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUP, GROUPS_PLATFORM, RAPIER } from '../physics/physics';
 import { lights, type PointLight } from '../render/lit';
-import { castsDynamic } from '../render/shadows';
+import { RollingView } from '../world/props/rolling-view';
+import { stackPuff } from '../world/props/rolling-exhaust';
 import { trackPath } from '../world/layout';
 import { poi } from '../world/pois';
 import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildLoco, buildTender, type VehicleModel } from '../world/props/rolling';
@@ -21,6 +21,7 @@ import type { Path } from '../world/spline';
 import type { Game, System } from './game';
 import type { MobFrame } from './mobs/mob';
 import { MOVE } from './player';
+import { Holds } from './train-hold';
 
 /** Query filter: platforms only. */
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
@@ -84,11 +85,11 @@ export class Train implements System {
   private byCollider = new Map<number, Vehicle>();
   private wheel = 0;
   private chuffAt = 0;
-  private chuff: LoopHandle | null = null;
-  private wheels: LoopHandle | null = null;
   private lamp: PointLight;
   private lantern: PointLight;
   private lanternK = 0;
+  /** Where a set piece wants the brakeman's lantern held (world), or null: over the middle of the car. */
+  lanternAt: THREE.Vector3 | null = null;
   private fire: PointLight;
   private whistled = -1;
   private whistleAt: number[] = [];
@@ -98,7 +99,7 @@ export class Train implements System {
   private steamT = 0;
   private aboard = false;
   private fixed = -1;
-  private held = -1;
+  private holds = new Holds();
   private smokeT = 0;
   private landY = 0;
   /** Where the rider last stood, in the car's own space. */
@@ -108,6 +109,7 @@ export class Train implements System {
   private anchors: { x: number; y: number; z: number }[] = [];
   private cabPos = { x: 0, y: 0, z: 0 };
   private beam: THREE.ShaderMaterial;
+  private readonly rolling: RollingView;
 
   constructor(g: Game) {
     this.g = g;
@@ -138,7 +140,6 @@ export class Train implements System {
       const rear = c.rear ?? -L / 2;
       const node = new THREE.Group();
       node.add(c.m.mesh);
-      castsDynamic(node);
       g.gfx.scene.add(node);
       // Fixed bodies that we teleport, not kinematic ones: Rapier's character
       // controller drags riders along kinematic ground by its own estimate,
@@ -174,6 +175,7 @@ export class Train implements System {
       behind += front - rear + GAP;
     }
     this.length = behind;
+    this.rolling = new RollingView(g, this.vehicles);
 
     // the Halt, and the places the engineer pulls the cord
     const halt = poi('brasscap_halt');
@@ -227,7 +229,7 @@ export class Train implements System {
     beam.renderOrder = 3;
     this.vehicles[0]!.node.add(beam);
     this.lamp = lights.add(new THREE.Vector3(), 0xffc470, 26, { priority: 2 });
-    this.fire = lights.add(new THREE.Vector3(), 0xff6a20, 7, { flicker: 0.5 });
+    this.fire = lights.add(new THREE.Vector3(0, -9999, 0), 0xff882f, 1.65, { flicker: 0.32, ttl: 60, life: 60, intensity: 0.37 });
     this.lantern = lights.add(new THREE.Vector3(0, -9999, 0), 0xffb86a, 28, { priority: 2, flicker: 0.12 });
 
     // hop aboard from the trackside, the platform, or a horse
@@ -289,9 +291,9 @@ export class Train implements System {
    * the quest's last step is taking this throttle), and for good after the
    * Running the Gauntlet job (or with the cheat).
    */
-  /** Someone else has the regulator (a set piece): run at this speed, or null to give it back. */
-  hold(speed: number | null): void {
-    this.held = speed === null ? -1 : speed;
+  /** Someone else has the regulator (a set piece): run at this speed, or null to give it back. Only `who` can give back what `who` holds. */
+  hold(who: string, speed: number | null): void {
+    this.holds.set(who, speed);
   }
 
   /** A set piece has the train: its own crew stays off, and nobody is told they boarded. */
@@ -696,7 +698,7 @@ export class Train implements System {
       if (ahead) want = THREE.MathUtils.lerp(HALT_SPEED, CRUISE, THREE.MathUtils.smoothstep(near, 30, 140));
     }
     if (this.fixed >= 0 && !this.driving) this.speed = want = this.fixed;
-    if (this.held >= 0) want = this.held;
+    want = this.holds.speed ?? want;
     const acc = want > this.speed ? 1.6 : 2.6;
     this.speed += THREE.MathUtils.clamp(want - this.speed, -acc * dt, acc * dt);
     const ds = this.speed * dt;
@@ -731,6 +733,7 @@ export class Train implements System {
     const cz = Math.sin(this.wheel) * crank;
     loco.model.rods[0]!.position.set(0.93, dr + cy, 0.25 + cz);
     loco.model.rods[1]!.position.set(-0.93, dr - cz, 0.25 + cy);
+    this.rolling.update(dt);
 
     // ---- smoke: four beats to a turn of the drivers, and a plume that hangs
     this.toWorld(loco, _v.set(...loco.model.stack!), _w);
@@ -738,31 +741,13 @@ export class Train implements System {
     const hard = THREE.MathUtils.clamp((want - this.speed) / 3 + 0.5, 0.3, 1.2);
     const view = g.gfx.camera.position.distanceTo(_w);
     this.smokeT -= dt;
-    if (this.chuffAt <= 0 && view < 420) {
+    if (ds > 0 && this.chuffAt <= 0 && view < 420) {
       this.chuffAt += (Math.PI * 2 * dr) / 4;
       const dark = g.world.rail.kindAt(this.s) === 'tunnel';
       // at speed the beats run together: cap the puffs so the plume stays a string of them
       if (this.smokeT <= 0) {
         this.smokeT = 0.085;
-        // thrown straight up hard, so the plume clears anyone riding the roofs
-        this.velocity(loco, _d);
-        _d.multiplyScalar(0.08).setY(10 + hard * 3);
-        const k = (0.15 + 0.07 * Math.random()) * (dark ? 0.35 : 1);
-        g.vfx.burst(_w, {
-          n: 2,
-          speed: [0.9, 1.3],
-          dir: _d,
-          cone: 0.1,
-          life: dark ? [0.9, 1.5] : [2.4, 4.2],
-          size: [0.6, 0.95],
-          grow: dark ? 2.6 : 4.2,
-          color: [k * 1.12, k, k * 1.1],
-          alpha: 0.55,
-          drag: 0.9,
-          gravity: -1.2,
-          spread: 0.08,
-          vary: 0.25,
-        });
+        stackPuff(g, _w, hard, dark);
       }
       // sparks in the dark of the tunnels
       if (g.world.rail.kindAt(this.s) === 'tunnel') g.vfx.burst(_w, { n: 3, speed: [2, 5], dir: _up, cone: 0.5, life: [0.5, 1.1], size: [0.05, 0.09], color: [6, 2.6, 0.7], add: true, gravity: 4, drag: 0.6 });
@@ -772,7 +757,7 @@ export class Train implements System {
     if (this.steamT <= 0 && view < 120) {
       this.steamT = 0.11;
       const side = Math.sin(this.wheel) > 0 ? 1 : -1;
-      this.toWorld(loco, _v.set(side * 1.5, 0.7, 4.3), _w);
+      this.toWorld(loco, _v.set(side * 1.45, 0.57, 4.3), _w);
       _d.set(Math.cos(loco.yaw) * side, 0.15, -Math.sin(loco.yaw) * side);
       g.vfx.burst(_w, { n: 1, speed: [2.5, 4.5], dir: _d, cone: 0.3, life: [0.5, 1.0], size: [0.25, 0.4], grow: 4.5, color: [1, 0.96, 0.93], alpha: 0.3, drag: 2.2, gravity: -0.8 });
     }
@@ -787,7 +772,8 @@ export class Train implements System {
     const seen = 1 - 0.92 * THREE.MathUtils.smoothstep(along, 0.2, 0.85);
     bk.value += ((inBore ? 0.22 : 0.1) * seen - bk.value) * Math.min(1, dt * 4);
     this.toWorld(loco, _v.set(0, loco.model.lamp![1] - 0.6, loco.model.lamp![2] + 6.5), this.lamp.pos);
-    this.toWorld(loco, _v.set(0, 2.3, -1.9), this.fire.pos);
+    this.fire.ttl = this.fire.life;
+    this.toWorld(loco, _v.set(0, 2, -1.27), this.fire.pos);
     // the brakeman's lantern: under the rock, the car being ridden carries its own light, so a bore is walls
     // going by and not a black screen
     const car = this.riding;
@@ -795,24 +781,13 @@ export class Train implements System {
     this.lanternK += ((under ? 1 : 0) - this.lanternK) * Math.min(1, dt * 2.5);
     if (car && this.lanternK > 0.02) {
       // (at roof height, not above it: over the rider's head it would be up in the rock of a low bore)
-      this.toWorld(car, _v.set(0, 4.8, 0), this.lantern.pos);
-      this.lantern.intensity = this.lanternK * 2.1;
+      if (this.lanternAt) this.lantern.pos.copy(this.lanternAt);
+      else this.toWorld(car, _v.set(0, 4.8, 0), this.lantern.pos);
+      this.lantern.intensity = this.lanternK * (this.lanternAt ? 1.5 : 2.1);
     } else this.lantern.pos.set(0, -9999, 0);
 
-    // ---- sound
+    // ---- sound (the wheels and the engine are src/audio/train.ts's: the bridge tells it where she is)
     this.toWorld(loco, _v.set(0, 2, 2), _w);
-    if (!this.chuff) {
-      this.chuff = audio.loop('train_chuff', { pos: _w });
-      this.wheels = audio.loop('train_wheels', { pos: _w });
-    }
-    const pitch = this.speed / CRUISE;
-    this.chuff.setPos(_w);
-    this.chuff.setPitch(pitch);
-    this.chuff.setVol(0.7 + hard * 0.4);
-    // the rumble sits under whoever is listening along the train
-    const mid = this.riding ?? this.vehicles[3]!;
-    this.wheels!.setPos(mid.pos);
-    this.wheels!.setPitch(pitch);
     for (let i = 0; i < this.whistleAt.length; i++) {
       const at = this.whistleAt[i]!;
       const d = this.wrap(at - s0);
