@@ -182,7 +182,7 @@ const elbowL = new Vector3(.74, -1, -.6), elbowR = new Vector3(-.74, -1, -.6);
 const orientation = new Quaternion(), angles = new Euler(), facing = new Quaternion();
 
 /** The supplied point remains live, including when its train car moves. */
-export function holdPoint(h: Humanoid, side: HandSide, contact: Contact) {
+export function holdPoint(h: Humanoid, side: HandSide, contact: Contact, weight = 1) {
   const b = h.rig.bones;
   const left = side === 'L', arm = left ? B.armL : B.armR;
   const socket = left ? h.sockets.handL : h.sockets.handR;
@@ -212,8 +212,8 @@ export function holdPoint(h: Humanoid, side: HandSide, contact: Contact) {
   b[B.chest].worldToLocal(offset.copy(target)).sub(shoulder);
   const length = offset.length();
   const slack = length - (HUMAN.upperArm + HUMAN.foreArm - .002);
-  if (slack > 0) shoulder.addScaledVector(offset, Math.min(slack, .05) / length);
-  solveLimb(b[B.chest], b[arm], b[arm+1], b[arm+2], target, left ? elbowL : elbowR, orientation, 1);
+  if (slack > 0) shoulder.addScaledVector(offset, weight * Math.min(slack, .05) / length);
+  solveLimb(b[B.chest], b[arm], b[arm+1], b[arm+2], target, left ? elbowL : elbowR, orientation, weight);
 }
 
 export function cradleHead(h: Humanoid) {

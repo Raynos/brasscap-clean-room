@@ -10,6 +10,7 @@ import { HIT_CLIPS, onBack } from './hitClips';
 import { CHASE_CLIPS, Deed } from './chaseMotion';
 import { SiegePose, glanceBack } from './siegePose';
 import { supportRise } from './rise';
+import type { TrainClimb } from './trainClimb';
 import type { GangPose } from './gangPose';
 import type { StreetAlarm } from './shelter';
 import type { ShutterRun } from './shutters';
@@ -819,6 +820,7 @@ export class HumanAnim {
   private playing: Playing[] = [];
   private air = 0;
   private reachingRoof = false;
+  trainClimb?: TrainClimb;
   private moveBlend = 0;
   private runBlend = 0;
   private aimSm = 0;
@@ -1872,6 +1874,8 @@ export class HumanAnim {
       else this.deed.hands(take);
     }
     if (rise >= 0 && !this.surface?.fitted) supportRise(human, rise, riseWeight, riseMirror);
+    if (this.trainClimb && !this.trainClimb.pose(human, dt, this.vy <= 0 || this.isPlaying() ||
+      !!this.aim || !!this.holdL || !!this.weapon?.twoHanded)) this.trainClimb = undefined;
     this.work?.solve();
     if (sitting && this.human.sockets.back.children.length) this.sling ??= new LapSling();
     this.sling?.update(this.human, sitting > .5);
