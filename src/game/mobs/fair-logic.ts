@@ -107,7 +107,7 @@ export const HAZARD_TICK = 1.0;
  * goes out over the top); a mark painted on the ground is its own warning.
  */
 export function inSight(a: Attack, at: { x: number; y: number; z: number }): boolean {
-  if (a.kind === 'erupt' || (a.kind === 'aoe' && a.at !== 'self')) return true;
+  if (a.kind === 'erupt' || a.kind === 'deck' || (a.kind === 'aoe' && a.at !== 'self')) return true;
   const ahead = at.z < 1 && at.z > -1;
   if (a.kind === 'swoop') return ahead && Math.abs(at.x) < 0.9 && at.y < 0.6 && at.y > -0.9;
   return ahead && Math.abs(at.x) < 1;
@@ -168,3 +168,28 @@ export function clearSpot(x: number, z: number, reach: number, from: number, ok:
   }
   return null;
 }
+
+/** Seconds between a flyer's looks at what is in front of it. */
+export const FEEL_EVERY = 0.2;
+/** Metres over the drifter a flyer in a fight may be, and over whatever is under itself it must be. */
+export const FLY_OVER = 5;
+export const FLY_CLEAR = 1.2;
+
+/** How high a flyer in a fight holds: measured from the drifter's ground, not from the top of the butte it happens to be over. */
+export function flyHeight(own: number, theirs: number, alt: number): number {
+  return Math.max(own + FLY_CLEAR, theirs + Math.min(alt, FLY_OVER));
+}
+
+/** Metres up or down a blade reaches between two of a man's size; past BIG metres tall, its own height and a bit. */
+export const BLADE_UP = 1.6;
+const BIG = 3;
+
+/** Can a blade cross this much height (feet to feet)? The same both ways: who cannot be struck cannot strike. */
+export function bladeReaches(dy: number, one: number, other = 1.8): boolean {
+  const tall = Math.max(one, other);
+  return Math.abs(dy) <= (tall > BIG ? tall + 0.8 : BLADE_UP);
+}
+
+/** Seconds one on a roof stands over a drifter it cannot reach before it jumps down, and how near they must be. */
+export const DROP_AFTER = 1.2;
+export const DROP_NEAR = 7;
