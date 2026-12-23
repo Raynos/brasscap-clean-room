@@ -357,6 +357,8 @@ describe('NPC looks and places', () => {
     expect(npcPlace(wen, undefined, () => 'locked')).toBe('wen_cage');
     expect(npcPlace(wen, undefined, (id) => (id === 'mq09' ? 'done' : 'locked'))).toBe('candlewick');
     expect(npcPlace(wen, 'captive', () => 'done')).toBe('wen_cage');
+    expect(npcPlace(wen, 'captive', () => 'active')).toBe('wen_cage');
+    expect(npcPlace(wen, 'captive', (id) => (id === 'mq09' ? 'ready' : 'done'))).toBe('candlewick');
     expect(npcPlace(wen, 'candlewick', () => 'active')).toBe('candlewick');
     expect(parseNpcScript('npc:wen:captive')).toEqual(['wen', 'captive']);
     expect(parseNpcScript('give:tonic')).toBeNull();

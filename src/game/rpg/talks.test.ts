@@ -130,3 +130,31 @@ describe('talks', () => {
     expect(cut).toEqual([]);
   });
 });
+
+// Cut loose, she stood behind the bars until the quest was handed in, while Rosa told how she had walked past.
+describe('Wen, cut loose', () => {
+  const mq09 = QUESTS.find((q) => q.id === 'mq09')!;
+  it('is not taken from before your eyes, and is gone once you look away', () => {
+    const s = stage(mq09, mq09.objectives.length - 1);
+    const wen = s.people.get('wen')!;
+    expect(wen.place).toBe('wen_cage');
+    s.player.pos.copy(wen.pos).add(new THREE.Vector3(0, 0, 3));
+    s.camera.position.copy(wen.pos).add(new THREE.Vector3(0, 1.6, 6));
+    s.camera.lookAt(wen.pos);
+    s.camera.updateMatrixWorld();
+    s.st.save.quests.mq09 = { state: 'ready', objective: mq09.objectives.length, count: 0 };
+    // (however long he stands and looks)
+    for (let t = 0; t < 40; t++) {
+      s.place();
+      wen.linger = Math.max(0, wen.linger - 1);
+      expect(wen.place).toBe('wen_cage');
+    }
+    s.camera.rotation.y += Math.PI;
+    s.camera.updateMatrixWorld();
+    s.place();
+    expect(wen.place).toBe('candlewick');
+  });
+  it('and a save loaded before the hand-in has her at Candlewick', () => {
+    expect(stage(mq09, mq09.objectives.length).people.get('wen')!.place).toBe('candlewick');
+  });
+});

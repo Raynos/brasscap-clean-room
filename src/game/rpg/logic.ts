@@ -488,6 +488,8 @@ export function npcPlace(npc: NpcDef, flag: number | string | undefined, questSt
   if (npc.id === 'june' || npc.id === 'kessler') return siege ? npc.id + '_inside' : npc.poi;
   if (npc.id === 'wen') {
     const f = typeof flag === 'string' ? flag : questState('mq09') === 'done' ? 'candlewick' : 'captive';
+    // (cut loose, she does not wait behind the bars for the hand-in: Rosa has already seen her go by)
+    if (f === 'captive' && questState('mq09') === 'ready') return 'candlewick';
     return f === 'captive' ? 'wen_cage' : f === 'candlewick' ? 'candlewick' : f;
   }
   // Amos is dead once Main Street has seen it, and Sam is nobody's to find until the cavern:

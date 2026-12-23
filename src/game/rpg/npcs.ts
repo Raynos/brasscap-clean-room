@@ -372,6 +372,8 @@ const PAST_WALT = { x: 442, z: 248.6 };
 const AFTER_WALT = 1.5;
 const DOOR_SEEN = 90;
 const LINGER_NEAR = 15;
+/** Wen is out of her cage once nobody is looking, or from this far off. */
+const CAGE_SEEN = 60;
 
 export class NpcActors {
   readonly list: NpcActor[] = [];
@@ -403,7 +405,7 @@ export class NpcActors {
     if (a.talking) return true;
     if (a.linger <= 0) return false;
     const g = this.game;
-    if (Math.hypot(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z) > LINGER_NEAR) return false;
+    if (Math.hypot(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z) > (a.place === 'wen_cage' ? CAGE_SEEN : LINGER_NEAR)) return false;
     const cam = g.gfx.camera;
     cam.getWorldDirection(_a);
     return _a.dot(_b.copy(a.pos).sub(cam.position)) > 0;
@@ -431,8 +433,10 @@ export class NpcActors {
     const trip = crossing(st.save.quests);
     for (const a of this.list) {
       const to = traveller(a.def.id, trip);
+      const next = to ?? npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState, siege);
+      if (a.place === 'wen_cage' && next !== a.place && a.linger <= 0) a.linger = LINGER;
       const stays = to !== GONE && a.place && this.stays(a);
-      places.set(a, stays ? a.place : to ?? npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState, siege));
+      places.set(a, stays ? a.place : next);
     }
     // places someone left or arrived at get re-seated (the ring at Candlewick changes)
     const dirty = new Set<string>();
