@@ -7,6 +7,7 @@
 // The man in the street is a stand-in body until the draw is settled; then
 // the real enemy takes his place (dying of the bullet, or fighting on hurt).
 import * as THREE from 'three';
+import type { Shot as LensShot } from './director-logic';
 import { bus } from '../core/events';
 import { buildWeapon, type WeaponModel } from '../chars/weapons';
 import { input } from '../input';
@@ -113,6 +114,7 @@ export class Duels implements System {
   private wasOut: 'auto' | 0 | 1 | 2 = 'auto';
   private from = new THREE.Vector3();
   private at = new THREE.Vector3();
+  private view: LensShot | null = null;
   private checkT = 0;
 
   constructor(g: Game) {
@@ -276,7 +278,10 @@ export class Duels implements System {
     }
     const cut = r.cut !== n;
     r.cut = n;
-    g.cam.cine = { from: this.from, at: this.at, fov, blend: cut ? 60 : 8 };
+    // (laid out by hand, and moving: a new one for each cut)
+    if (cut || !this.view) this.view = { rank: 'scene', from: this.from, subject: this.at, fixed: true };
+    this.view.fov = this.view.fovTall = fov;
+    g.cam.director.ask('duel', this.view);
   }
 
   private words(text: string, cls = '', sub = ''): void {
@@ -429,10 +434,9 @@ export class Duels implements System {
     const a = pl.anim;
     this.run = null;
     this.active = false;
-    g.cam.cine = null;
+    g.cam.director.drop('duel');
     // look where the duel looked
-    g.cam.yaw = pl.yaw;
-    g.cam.pitch = -0.08;
+    g.cam.director.cutTo(pl.yaw, -0.08);
     if (pl.mode === 'ride') pl.mode = 'move';
     a.stop('duel_ready');
     g.combat.bodyDraw.finish();

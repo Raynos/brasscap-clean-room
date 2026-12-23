@@ -239,12 +239,8 @@ export class Ziplines implements System {
     if (this.camT > 0) {
       // look down the wire to start with; after that the view is the rider's
       this.camT -= dt;
-      const cam = g.cam;
       // from off the rider's quarter, so the cable is beside the lens and not through it
-      const want = h + 0.42;
-      const dy = Math.atan2(Math.sin(want - cam.yaw), Math.cos(want - cam.yaw));
-      cam.yaw += dy * Math.min(1, dt * 5);
-      cam.pitch += (-0.16 - cam.pitch) * Math.min(1, dt * 3);
+      g.cam.director.follow('ride', h + 0.42, 5, dt, { pitch: -0.16, pitchRate: 3, after: 0.2 });
     }
 
     if (this.phase === 'climb') {

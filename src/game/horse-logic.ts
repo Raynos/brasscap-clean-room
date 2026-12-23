@@ -134,6 +134,32 @@ export function approach(speed: number, want: number, dt: number, skidding: bool
   return { speed: s, skid: skid && s > HORSE.skidEnd };
 }
 
+/** A leap she takes by herself over something low: from where she is to clear ground past it. `on`..`off` (0..1) is where the top is. */
+export interface Leap {
+  x0: number;
+  y0: number;
+  z0: number;
+  x1: number;
+  y1: number;
+  z1: number;
+  top: number;
+  on: number;
+  off: number;
+}
+
+/** How high over the straight line a leap's arc must stand at its middle to clear the top by a hand from edge to edge. */
+export function leapHeight(l: Leap, clear = 0.12): number {
+  let h = 0.25;
+  for (const u of [l.on, l.off]) {
+    if (u <= 0.02 || u >= 0.98) continue;
+    h = Math.max(h, (l.top + clear - (l.y0 + (l.y1 - l.y0) * u)) / (4 * u * (1 - u)));
+  }
+  return h;
+}
+
+/** Hooves' height at `u` along a leap. */
+export const leapY = (l: Leap, h: number, u: number): number => l.y0 + (l.y1 - l.y0) * u + h * 4 * u * (1 - u);
+
 /** Gallop stamina after a step. */
 export function stepStamina(s: number, galloping: boolean, speed: number, dt: number): number {
   if (galloping) return Math.max(0, s - dt / HORSE.gallopSeconds);
@@ -221,11 +247,11 @@ export function reins(o: { yaw: number; speed: number; camYaw: number; mx: numbe
 }
 
 /** Speed for running up to someone and stopping `stopAt` metres short. */
-export function arriveSpeed(dist: number, stopAt: number): number {
+export function arriveSpeed(dist: number, stopAt: number, stop: number = HORSE.stop): number {
   const d = dist - stopAt;
   if (d <= 0) return 0;
-  const brake = Math.sqrt(2 * HORSE.stop * 0.8 * d);
-  const gait = d > 30 ? HORSE.gallop : d > 12 ? HORSE.canter : d > 4 ? HORSE.trot : HORSE.walk;
+  const brake = Math.sqrt(2 * stop * 0.8 * d);
+  const gait = d > 7 ? HORSE.gallop : d > 2.5 ? HORSE.canter : HORSE.trot;
   return Math.min(gait, brake);
 }
 
