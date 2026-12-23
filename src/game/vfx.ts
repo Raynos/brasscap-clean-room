@@ -7,6 +7,7 @@ import { atmo } from '../render/atmosphere';
 import { fxLight } from '../base/ports';
 import { bedAt, BEDS, dip } from '../world/beds';
 import { RIVER_Y } from '../world/layout';
+import { Spent } from './spent';
 import { airCuts } from './vfx-air';
 import type { Surface } from './vfx-surface';
 
@@ -457,6 +458,7 @@ const MARK_COL: Rgb = [0.13, 0.06, 0.04];
 const HOLE_COL: Rgb = [0.05, 0.03, 0.02];
 
 export class Vfx {
+  readonly spent = new Spent();
   private ps: P[] = [];
   private free = new Uint16Array(MAX);
   private livePs = new Uint16Array(MAX);
@@ -537,6 +539,10 @@ export class Vfx {
   }
 
   // ------------------------------------------------------------ emitters
+  eject(at: THREE.Vector3, side: THREE.Vector3, shell: boolean): void {
+    this.spent.toss(at, side, shell);
+  }
+
   burst(at: THREE.Vector3, o: Burst): void {
     for (let i = 0; i < o.n; i++) {
       if (this.alive >= MAX) return;
@@ -592,13 +598,19 @@ export class Vfx {
 
   /** A passing section of the Queen's spine, at the bank or waterline.
    * Strength is 0..1. At 70 ms between contacts the rings peak at nine. */
-  queenWake(at: THREE.Vector3, water: boolean, strength: number): void {
+  queenWake(at: THREE.Vector3, water: boolean, strength: number, jaw?: THREE.Vector3): void {
     const k = THREE.MathUtils.clamp(strength, 0, 1);
     if (!k) return;
     if (water) {
       this.ring(at, 0.25, 0.8 + 1.55 * k, 0.62, [0.56, 1.25, 1.56]);
+      // Take the drip from the wake's allowance, even at the weakest stroke.
+      if (jaw) this.burst(jaw, {
+        shape: 'drop', n: 1, speed: [0.12, 0.55], up: -0.66,
+        life: [0.48, 0.7], size: [0.09, 0.12 + 0.06 * k],
+        color: [0.64, 1.48, 1.86], gravity: 12, alpha: 0.91,
+      });
       this.burst(at, {
-        shape: 'drop', n: Math.ceil(11 * k), spread: 0.4, speed: [2, 3 + 4.5 * k],
+        shape: 'drop', n: Math.ceil(11 * k) - (jaw ? 1 : 0), spread: 0.4, speed: [2, 3 + 4.5 * k],
         dir: up, cone: 1.14, life: [0.34, 0.8], size: [0.105, 0.22 + 0.11 * k],
         color: [0.64, 1.48, 1.86], gravity: 16, alpha: 0.91,
       });
@@ -820,7 +832,12 @@ export class Vfx {
   }
 
   /** Gun smoke: `n` cuts of it thrown along `dir`, each swelling from `r0` to `r1` metres as it slows and rises. */
-  private smoke(at: THREE.Vector3, dir: THREE.Vector3, n: number, r0: number, r1: number, speed: number, alpha: number, scatter = 0.5): void {
+  /** Small enough to thin at arm's length, clear of the front sight. */
+  barrelSmoke(at: THREE.Vector3, drift: THREE.Vector3) {
+    this.smoke(at, drift, 1, 0.012, 0.046, 0.55, 0.24, 0.08, 0.16);
+  }
+
+  private smoke(at: THREE.Vector3, dir: THREE.Vector3, n: number, r0: number, r1: number, speed: number, alpha: number, scatter = 0.5, lift = 0.74): void {
     for (let i = 0; i < n; i++) {
       const p = this.puffs[this.puffAt]!;
       this.puffAt = (this.puffAt + 1) % MAX_PUFFS;
@@ -835,7 +852,7 @@ export class Vfx {
       p.vx = dir.x * sp + (Math.random() - 0.5) * scatter;
       p.vy = dir.y * sp + (Math.random() - 0.3) * scatter * 0.8;
       p.vz = dir.z * sp + (Math.random() - 0.5) * scatter;
-      if (i < 2) p.vy += 0.74;
+      if (i < 2) p.vy += lift;
       p.r0 = r0 * (0.8 + 0.4 * Math.random());
       p.r1 = r1 * (0.55 + 0.9 * k);
       p.a = alpha;
@@ -1094,6 +1111,7 @@ export class Vfx {
     _u.setFromMatrixColumn(camera.matrixWorld, 1);
     this.drawMarks(dt);
     airCuts(fc, eye, _f, _r, _u);
+    this.spent.draw(dt, fc, eye, _f, _r, _u, this.ground);
     for (const writer of this.writers) fc.append(writer);
 
     // integrate
