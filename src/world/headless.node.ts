@@ -74,7 +74,7 @@ export async function headlessWorld(dir = BAKE_DIR): Promise<HeadlessWorld> {
   const physics = await Physics.create();
   physics.setTerrain(loadChunks(dir));
   // (the models too: the camera's tests look at what is drawn)
-  (await import('./props/packs.node')).loadPacksFromDisk();
+  (await import('./props/packs.node.ts')).loadPacksFromDisk();
   const { buildWorld } = await import('./world');
   const quiet = console.warn;
   const warnings: string[] = [];
