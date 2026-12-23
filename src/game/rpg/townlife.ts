@@ -179,7 +179,7 @@ export class TownLife {
     this.alarm.tick(dt, fighting && inTown ? p : undefined);
     const alarm = inTown && this.alarm.remaining ? this.alarm : undefined;
     this.workers ??= roomStaff();
-    this.workers?.update(g.gfx.scene, p, dt, !!alarm, alarm);
+    this.workers?.update(g.gfx.scene, p, dt, !!alarm, alarm, g.world?.dresser.hinges);
     this.updateFolk(dt, inTown, !!alarm);
     if (this.speaking) {
       if (g.time >= this.until || !this.speaking.out || fighting || alarm) {
