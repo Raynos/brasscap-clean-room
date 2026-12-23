@@ -28,3 +28,15 @@ it.each([
   expect(h.forceAt.has(hid)).toBe(false);
   expect(h.wanted.has('hap_wyrm_sign')).toBe(true);
 });
+
+
+it('cannot win the dust storm by dying on the last tick', () => {
+  const h = Object.assign(Object.create(Happenings.prototype), {
+    g: { state: { dead: true }, rpg: { region: 'sorrow' }, player: { pos: { x: 0, z: 0 } } },
+    end: (success: boolean) => success,
+  });
+  const run = { def: { kind: 'storm' }, t: 60, left: .01, phase: 2 };
+  expect(h.tick(run, .02)).toBe(false);
+  h.g.state.dead = false;
+  expect(h.tick(run, .02)).toBe(true);
+});

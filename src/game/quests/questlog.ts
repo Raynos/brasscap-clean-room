@@ -502,6 +502,9 @@ export class QuestLog implements IQuestLog {
     const st = this.stateOf(id);
     if (!def || (st !== 'active' && st !== 'ready') || def.giver === 'auto') return false;
     delete this.save[id];
+    if (def.kind === 'bounty') def.objectives.forEach((_, i) => {
+      delete this.state.save.flags[aheadFlag(id, i)];
+    });
     // Hand back the quest items it gave out.
     for (const key of def.onAccept ?? []) {
       const s = splitKey(key);
@@ -666,7 +669,7 @@ export class QuestLog implements IQuestLog {
     for (const id of this.activeIds()) {
       const c = this.current(id);
       if (c?.o.type === 'kill' && enemyMatches(c.o.enemy, defId) && (!c.o.region || this.inRegion(pos, c.o.region))) this.progress(id, 1);
-      else if (c) this.bossAhead(id, c.e.objective, defId, pos);
+      else if (c) this.killAhead(id, c.e.objective, defId, pos);
     }
   }
 
@@ -675,9 +678,12 @@ export class QuestLog implements IQuestLog {
    * turn (straight past the Deacon's acolytes, down to Ma Hobb before the
    * rim is cleared) is kept: its objective is done when it comes up.
    */
-  private bossAhead(id: string, at: number, defId: string, pos: V3): void {
-    if (!getEnemy(defId)?.boss) return;
-    this.byId.get(id)!.objectives.forEach((o, i) => {
+  private killAhead(id: string, at: number, defId: string, pos: V3): void {
+    // Names on the same poster are a set, even if the log lists them
+    // in order. Reuse the existing saved credit for a later target.
+    const def = this.byId.get(id)!;
+    if (def.kind !== 'bounty' && !getEnemy(defId)?.boss) return;
+    def.objectives.forEach((o, i) => {
       if (i <= at || o.type !== 'kill' || o.count !== 1 || !enemyMatches(o.enemy, defId)) return;
       if (o.region && !this.inRegion(pos, o.region)) return;
       this.state.setFlag(aheadFlag(id, i), 1);
