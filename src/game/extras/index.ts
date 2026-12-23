@@ -13,6 +13,7 @@ import { Containers } from './containers';
 import { Happenings, happeningDoneFlag } from './happenings';
 import { ExtrasHud } from './hud';
 import { Railway } from './railway';
+import { TownTalk } from './town-talk';
 import { formatScore, medalFor, type Medal } from './logic';
 
 export interface JournalSet {
@@ -43,6 +44,7 @@ export interface Journal {
 
 export class Extras implements System {
   readonly railway: Railway;
+  readonly talk: TownTalk;
   readonly hud: ExtrasHud;
   readonly collect: Collect;
   readonly containers: Containers;
@@ -50,6 +52,8 @@ export class Extras implements System {
   readonly activities: Activities;
 
   constructor(private readonly g: Game) {
+    this.talk = new TownTalk(g.state.save);
+    this.talk.listen();
     this.railway = new Railway(g);
     this.hud = new ExtrasHud(g.hud.root);
     this.collect = new Collect(g);
