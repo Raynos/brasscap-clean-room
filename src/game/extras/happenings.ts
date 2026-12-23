@@ -277,7 +277,7 @@ export class Happenings {
     if (success) {
       this.wanted.delete(def.id);
       g.state.setFlag(happeningDoneFlag(def.id), 1);
-      const paid = payReward(g, def.reward, g.player.pos, g.rpg.region);
+      const paid = payReward(g, def.reward, g.player.pos, { region: g.rpg.region });
       bus.emit('banner', { title: def.name, sub: paid ? `Done. ${paid}` : 'Done' });
       g.sound.cue('quest_progress');
     } else {
