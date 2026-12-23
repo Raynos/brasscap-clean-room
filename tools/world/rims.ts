@@ -19,6 +19,7 @@ import { POSTS, travelSpotAt } from '../../src/game/rpg/posts.ts';
 import { headlessWorld } from '../../src/world/headless.node.ts';
 import { HAND_RAILS } from '../../src/world/rails-hand.ts';
 import { RAILS } from '../../src/world/rails-data.ts';
+import { SHAFTS } from '../../src/world/mines.ts';
 import { ROADS } from '../../src/world/roads.ts';
 
 const arg = (n: string) => { const i = process.argv.indexOf(n); return i < 0 ? undefined : process.argv[i + 1]; };
@@ -43,16 +44,27 @@ if (at) {
 } else {
   const posts = POSTS.map((p) => travelSpotAt(p.id, w.heightAt)).filter((p) => !!p);
   for (const road of ROADS) {
-    // (from its first point, by the length along it)
+    // (from its first point, by the length along it; its height is followed metre by metre, for the ground's map has
+    // the top of whatever rock hangs over a road)
     let left = 0;
+    let high = w.heightAt(...road.pts[0]!);
     for (let i = 1; i < road.pts.length; i++) {
       const [ax, az] = road.pts[i - 1]!;
       const [bx, bz] = road.pts[i]!;
       const len = Math.hypot(bx - ax, bz - az);
+      const heights: number[] = [];
+      for (let s = 0; s <= Math.ceil(len); s++) {
+        const [x, z] = [ax + ((bx - ax) * Math.min(s, len)) / len, az + ((bz - az) * Math.min(s, len)) / len];
+        ph.ensureTerrain({ x, y: high, z });
+        if (s % 20 === 0) ph.step();
+        const y = ph.groundY(x, high + 2, z, 6);
+        if (y > high - 5) high = y;
+        heights.push(high);
+      }
       for (; left < len; left += STEP) {
         const x = ax + ((bx - ax) * left) / len;
         const z = az + ((bz - az) * left) / len;
-        const y = w.heightAt(x, z);
+        const y = heights[Math.round(left)]!;
         // a post on the same level: the town over a mine is no neighbour of it
         if (!posts.some((p) => Math.hypot(p.x - x, p.z - z) < BY && Math.abs(p.y - y) < 25)) continue;
         if (starts.some((s) => Math.hypot(s.x - x, s.z - z) < STEP / 2)) continue;
@@ -82,6 +94,7 @@ const falls: Fall[] = [];
 const missing: string[] = [];
 const t0 = Date.now();
 let runs = 0;
+let shafts = 0;
 for (const [i, s] of starts.entries()) {
   for (let deg = 0; deg < 360; deg += EVERY) {
     const yaw = (deg * Math.PI) / 180;
@@ -102,10 +115,15 @@ for (const [i, s] of starts.entries()) {
       ph.ensureTerrain(body.pos);
       body.frame(DT, yaw, true);
       if (was - body.pos.y < RUNS.falling * DT) lip.copy(body.pos);
-      else if (lip.y - body.pos.y > (far?.down ?? RUNS.fall)) far = { from: s.id, deg, down: +(lip.y - body.pos.y).toFixed(1), x: +lip.x.toFixed(1), y: +lip.y.toFixed(1), z: +lip.z.toFixed(1) };
+      // (the first edge he goes over, and how deep it goes in the end: he may land on a ledge and go on)
+      else if (!far && lip.y - body.pos.y > RUNS.fall) far = { from: s.id, deg, down: 0, x: +lip.x.toFixed(1), y: +lip.y.toFixed(1), z: +lip.z.toFixed(1) };
+      if (far) far.down = Math.max(far.down, +(far.y - body.pos.y).toFixed(1));
     }
     body.frame(DT, yaw, false);
-    if (far) falls.push(far);
+    if (!far) continue;
+    // (no lift is built here, nor the gates that stand at a shaft's mouth in the game)
+    if (SHAFTS.some((q) => Math.hypot(q.x - far!.x, q.z - far!.z) < q.r + 1.5)) shafts++;
+    else falls.push(far);
   }
   if (i % 10 === 9) console.log(`${i + 1} of ${starts.length} starts, ${falls.length} falls, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 }
@@ -124,7 +142,7 @@ for (const g of groups) {
   const mid = g[g.length >> 1]!;
   console.log(`${String(g.length).padStart(3)} over by (${x0}..${x1}, ${mid.y}, ${z0}..${z1}), down ${Math.max(...g.map((f) => f.down))} m; guard ${guardBy(mid.x, mid.y, mid.z)}; from ${[...new Set(g.map((f) => f.from))].slice(0, 3).join(', ')} at ${g.slice(0, 5).map((f) => f.deg).join(', ')} deg`);
 }
-console.log(`${starts.length} starts, ${missing.length} without footing, ${runs} runs, ${falls.length} went over at ${groups.length} places, ${((Date.now() - t0) / 1000).toFixed(0)} s`);
+console.log(`${starts.length} starts, ${missing.length} without footing, ${runs} runs, ${falls.length} went over at ${groups.length} places, ${shafts} into a shaft (gated in the game), ${((Date.now() - t0) / 1000).toFixed(0)} s`);
 const out = arg('--out');
 if (out) writeFileSync(out, `[\n${falls.map((f) => JSON.stringify(f)).join(',\n')}\n]\n`);
 process.exit(falls.length ? 1 : 0);
