@@ -75,7 +75,7 @@ export class Lift {
   private carried = false;
   private anchors: { x: number; y: number; z: number }[] = [];
   /** The cage carries its own lantern down the dark. */
-  private lamp: PointLight;
+  readonly lamp: PointLight;
 
   constructor(g: Game, def: LiftDef) {
     this.g = g;
