@@ -8,6 +8,8 @@ import * as THREE from 'three';
 import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
 import { Base, hide, lerp, smooth, zloft } from './creature';
 import type { Creature } from './creature';
+import { Snake } from './creaturesRattler';
+export { Snake } from './creaturesRattler';
 import { Vulture } from './creaturesVulture';
 import { CaveBat } from './creaturesBat';
 import { Coyote } from './creaturesCoyote';
@@ -426,132 +428,6 @@ export const QUADS: Record<string, QuadSpec> = {
   longhorn_pale: { len: 1.25, height: 1.3, girth: 0.34, neck: 0.36, neckUp: 0.12, head: 0.38, headW: 0.13, leg: 0.065, ear: 'horn', tail: 'cow', col: 0xcbbda0, belly: 0xe2d8c2, dark: 0x5a4632, run: 7 },
 };
 
-// ====================================================================== snakes
-
-const SNAKE_N = 12;
-
-/** A rattlesnake: coiled and still, then very fast. Root is mid-body so the coil sits on its spot. */
-export class Snake extends Base {
-  /** 0 coiled .. 1 stretched out and travelling. */
-  private uncoil = 0;
-  private seg: number;
-  constructor(
-    length = 1.5,
-    col: Col = 0xa08a5a,
-    seed = 1,
-    /** A king among snakes: horned brows, a crest of raised scales, a rattle twice the size. */
-    king: Col | null = null,
-  ) {
-    super();
-    this.seed = seed;
-    const m = new MeshBuilder();
-    const seg = length / SNAKE_N;
-    this.seg = seg;
-    const r0 = length * 0.046;
-    // modelled straight along z, head at +z; bone i sits at z = (N/2 - i) * seg
-    // A diamondback is drawn to be seen on sand from across a wash: a cold drab hide that is darker
-    // than the ground, black diamonds down the spine each edged in bone, a cream belly that shows
-    // where the neck rears, and the black and white banded tail under the rattle.
-    const rings = [];
-    const dark = shade(col, 0.2);
-    const pale = mixCol(col, 0xf4ecd2, 0.75);
-    const belly = mixCol(col, 0xf0e2bc, 0.8);
-    const N2 = SNAKE_N * 2;
-    for (let i = 0; i <= N2; i++) {
-      const k = i / N2;
-      const z = length / 2 - k * length;
-      const fat = Math.sin(Math.min(1, k * 1.2 + 0.12) * Math.PI) ** 0.5;
-      const bi = Math.min(SNAKE_N - 1, Math.floor(i / 2));
-      const band = i >= N2 - 5; // the coon tail
-      const back = band ? (i % 2 ? 0x16130f : 0xe8e2d0) : i % 4 === 0 ? dark : i % 4 === 2 ? shade(col, 0.55) : pale;
-      rings.push({ z, y: r0 * 0.8, w: r0 * (0.5 + fat * 0.75), h: r0 * (0.45 + fat * 0.5), col: band ? back : i % 4 === 0 ? shade(col, 0.6) : col, back, belly: band ? back : belly, skin: (i % 2 && bi < SNAKE_N - 1 ? [bi, bi + 1, 0.5] : bi) as Skin });
-    }
-    rings.reverse();
-    hide(m, rings, 6);
-    // head: a wedge
-    zloft(
-      m,
-      [
-        { z: length / 2 - 0.02, y: r0 * 0.9, w: r0 * 1.1, h: r0 * 0.7, col, skin: 0 },
-        { z: length / 2 + r0 * 1.6, y: r0 * 0.85, w: r0 * 1.7, h: r0 * 0.8, col: shade(col, 0.8), skin: 0 },
-        { z: length / 2 + r0 * 3.6, y: r0 * 0.7, w: r0 * 0.7, h: r0 * 0.4, col: dark, skin: 0 },
-      ],
-      5,
-      0.5,
-    );
-    for (const sx of [-1, 1]) m.box(sx * r0 * 1.2, r0 * 1.35, length / 2 + r0 * 2.0, r0 * 0.3, r0 * 0.3, r0 * 0.5, king ? [3.4, 0.8, 0.3] : [2.6, 1.6, 0.2], 0, 0);
-    // brow ridges, so the head reads as a viper's from above
-    for (const sx of [-1, 1]) m.taper(sx * r0 * 1.15, r0 * 1.6, length / 2 + r0 * 1.7, r0 * 0.5, r0 * 0.3, r0 * 1.3, 0.5, 0.4, shade(col, 0.7), 0, 0);
-    // a pale belly line under the chin, and the tongue
-    m.box(0, r0 * 0.5, length / 2 + r0 * 3.9, r0 * 0.12, r0 * 0.06, r0 * 0.9, 0x7a1c1c, 0, 0);
-    if (king) {
-      // horns over the eyes and a crest of raised scales down the neck
-      for (const sx of [-1, 1]) {
-        m.push().translate(sx * r0 * 1.2, r0 * 1.7, length / 2 + r0 * 1.4).rotate(-0.7, 0, sx * -0.35);
-        m.taper(0, r0 * 0.7, 0, r0 * 0.4, r0 * 1.5, r0 * 0.4, 0.1, 0.1, king, 0.5, 0);
-        m.pop();
-      }
-      for (let i = 0; i < 5; i++) {
-        const bi = Math.min(SNAKE_N - 1, Math.floor(i * 0.9));
-        m.push().translate(0, r0 * 1.6, length / 2 - 0.05 - i * seg * 0.9).rotate(-0.6, 0, 0);
-        m.taper(0, r0 * 0.5, 0, r0 * 0.3, r0 * (1.3 - i * 0.15), r0 * 0.8, 0.2, 0.15, king, 0.4, bi);
-        m.pop();
-      }
-    }
-    // rattle
-    const rs = king ? 1.7 : 1.25;
-    for (let i = 0; i < (king ? 6 : 5); i++) m.box(0, r0 * 0.8, -length / 2 - i * r0 * 0.9 * rs, r0 * (1.0 - i * 0.12) * rs, r0 * (1.0 - i * 0.12) * rs, r0 * 0.7 * rs, i % 2 ? 0xcbbd94 : 0xeadfbc, 0.3, SNAKE_N - 1);
-    const bones: BoneDef[] = [];
-    // chain from the head back; the Rig wants parents first
-    for (let i = 0; i < SNAKE_N; i++) bones.push({ name: `s${i}`, parent: i - 1, pos: i === 0 ? [0, 0, length / 2] : [0, 0, -seg] });
-    this.finish(m, bones, 0.75);
-    this.height = 0.45;
-    this.radius = 0.4;
-    this.headBone = 0;
-    this.headOff.set(0, r0, r0 * 2);
-  }
-
-  update(dt: number): void {
-    this.common(dt);
-    const r = this.rig;
-    const R = r.rot;
-    const O = r.off;
-    r.clear();
-    const c = this.curve(dt);
-    const want = this.speed > 0.4 || c.s > 0 ? 1 : 0;
-    this.uncoil += (want - this.uncoil) * Math.min(1, dt * (want ? 9 : 2.5));
-    const u = this.uncoil;
-    const coil = 1 - u;
-    this.phase += dt * (2 + this.speed * 5);
-    // coiled: head reared over a spiral of body; the root (head) is lifted and pulled to the middle
-    const rear = coil * (0.4 + c.a * 0.25);
-    O[1] = rear * 0.9 + (this.dead ? 0 : 0);
-    O[2] = -coil * this.seg * 4.2 - c.a * 0.12 + c.s * this.seg * 5;
-    R[0] = -coil * 0.25 + c.s * 0.3;
-    for (let i = 1; i < SNAKE_N; i++) {
-      const k = i / SNAKE_N;
-      // the neck drops back to the ground in the first joints
-      const pitch = coil * (i === 1 ? -0.75 : i === 2 ? -0.5 : i === 3 ? 0.9 : i === 4 ? 0.6 : 0) * (0.5 + rear);
-      const spiral = coil * (i >= 3 ? 0.62 + k * 0.25 : 0.25);
-      const wave = u * Math.sin(this.phase - i * 0.9) * 0.42;
-      R[i * 3] = pitch;
-      R[i * 3 + 1] = spiral + wave + this.flinchX * 0.4;
-    }
-    // rattle shivers when it is about to strike
-    R[(SNAKE_N - 1) * 3] = -coil * 1.1;
-    R[(SNAKE_N - 1) * 3 + 1] += Math.sin(this.t * 60) * 0.3 * Math.max(c.a, coil * 0.15);
-    if (this.dead) {
-      const k = smooth(0, 0.4, this.deadT);
-      for (let i = 0; i < SNAKE_N; i++) {
-        R[i * 3] *= 1 - k;
-        R[i * 3 + 2] = k * 0.5;
-      }
-      O[1] *= 1 - k;
-    }
-    r.apply();
-  }
-}
-
 // ====================================================================== wyrms
 
 export interface WyrmSpec {
@@ -955,8 +831,8 @@ export function buildCreature(look: string, seed = 1): Creature | null {
   if (look === 'coyote' || look === 'ghost_coyote') return new Coyote(look === 'ghost_coyote', seed);
   if (STEEDS[look]) return new Steed(STEEDS[look]!, seed);
   if (QUADS[look]) return new Quadruped(QUADS[look]!, seed);
-  if (look === 'rattler') return new Snake(2.0, 0x6c6850, seed);
-  if (look === 'diamondback_king') return new Snake(2.3, 0x5e4a34, seed, 0x2a1c12);
+  if (look === 'rattler') return new Snake(2.0, 0x927643, seed);
+  if (look === 'diamondback_king') return new Snake(2.3, 0x91553c, seed, 0x492621);
   if (look === 'elite_grandfather_rattler') return new Snake(2.6, 0xd0c4a4, seed, 0x7a2a1c);
   if (WYRMS[look]) return new Wyrm(WYRMS[look]!, seed);
   if (look === 'vulture' || look === 'bone_picker') return new Vulture(look === 'bone_picker', seed);

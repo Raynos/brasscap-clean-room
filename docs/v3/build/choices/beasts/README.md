@@ -110,3 +110,16 @@ from the range. Each animal switches independently. The muzzle rose from
 3 cm to 1.02 m on the flat. Four planted soles stay fixed. Two solid boxes
 follow the barrel and neck at each animal's yaw and placement scale.
 Collision stays fixed through head turns, so the horn tips are decorative.
+
+## Rattler
+
+A 32-segment spine carries two rows of diamonds. The jaws open, fangs
+unfold and the neck draws into an S as the rattle shakes to one side.
+The king has a deeper chestnut hide, raised brows and a seven-piece
+rattle. The bite reaches 1.20 m from the local origin on the contact
+frame. The old body had 438 triangles. The new one uses 4,308 / 1,558 /
+414 and 210,424 bytes. Four were drawn together for all 128 simulated
+phone frames. Peak submissions were eight draws and 23,464 triangles.
+Mean body time was 0.032 ms over 512 samples. The attack flash can
+obscure the fangs. The body near the tail still folds tightly at full
+extension. The close crops follow one attack from coil through recoil.

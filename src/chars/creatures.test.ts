@@ -9,6 +9,7 @@ const kinds: [string, string, number, number, number][] = [
   ['deep_crawler', 'queensguard_crawler', 1.05 * 0.75, 1.05 * 0.55, 6000],
   ['cave_bat', 'ghost_bat', 0.4, 0.4, 6000],
   ['vulture', 'bone_picker', 0.7, 0.6, 6000],
+  ['rattler', 'diamondback_king', 0.45, 0.4, 6000],
 ];
 for (const [id, rare, height, radius, cap] of kinds)
   it(id + ' keeps its hurt volume, three levels and a distinct rare outline', () => {
@@ -245,5 +246,45 @@ it('narrows the vulture silhouette, reaches with the talons and lands on both fe
     const perch = step(75);
     expect(perch.min).toBeGreaterThan(-0.003);
     for (const foot of perch.toes) expect(Math.abs(foot.min.y)).toBeLessThan(0.003);
+  }
+});
+
+it('sets the rattler in an S before contact, keeps the rattle anchored and reaches 1.2 m at the bite', () => {
+  for (const id of ['rattler', 'diamondback_king']) {
+    const c = buildCreature(id)!,
+      p = new T.Vector3();
+    const bones = c.rig.bones,
+      tail = bones[c.rig.index.rattle],
+      a = c.mesh.geometry.attributes;
+    const sample = (frames: number) => {
+      for (let i = 0; i < frames; i++) c.update(1 / 60);
+      c.root.updateMatrixWorld(true);
+      let min = Infinity,
+        max = 0,
+        high = -Infinity;
+      for (let k = 0; k < a.position.count; k++)
+        if (a.skinIndex.getX(k) === c.rig.index.rattle) {
+          p.fromBufferAttribute(a.position, k);
+          c.mesh.applyBoneTransform(k, p);
+          min = Math.min(min, p.distanceTo(tail.position));
+          max = Math.max(max, p.distanceTo(tail.position));
+          high = Math.max(high, p.y);
+        }
+      expect(min).toBeLessThan(0.06);
+      expect(max).toBeLessThan(0.39);
+      return high;
+    };
+    sample(12);
+    c.act('bite', 1, 0.6);
+    c.speed = 2.67;
+    expect(sample(55)).toBeGreaterThan(0.19);
+    expect(c.head(p).y).toBeGreaterThan(0.58);
+    expect(p.z).toBeLessThan(0.32);
+    expect(bones[c.rig.index.jaw].rotation.x).toBeGreaterThan(0.85);
+    sample(5);
+    expect(c.head(p).z).toBeCloseTo(1.2, 2);
+    expect(tail.position.z).toBeLessThan(0.14);
+    c.die();
+    expect(sample(60)).toBeLessThan(0.15);
   }
 });
