@@ -197,6 +197,8 @@ export class Mob implements MobView {
   openT = 0;
   /** Flat on the ground. */
   down = false;
+  /** Dead, and not to be taken by the dust yet: a scene is played over the body. */
+  lies = false;
   /** Bound with the rope until then (own clock). */
   tiedUntil = -1;
   private mendAt = 0;
@@ -802,6 +804,7 @@ export class Mob implements MobView {
       // goes under in three seconds, with dust rising off it, and it leaves a dark patch where it lay.
       // (It went down at half a metre a second: a lying man was gone in one half-second frame, his hat
       // and his raised pistol a frame after him.)
+      if (this.lies) this.deadT = Math.min(this.deadT, CORPSE_LIES);
       if (this.deadT > CORPSE_LIES) {
         const depth = Math.max(0.56 * this.def.scale, this.body.radius * 1.4);
         const u = (this.deadT - CORPSE_LIES) / CORPSE_SINKS;

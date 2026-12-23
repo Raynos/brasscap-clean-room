@@ -91,6 +91,14 @@ export function muzzleOffset(t: number, seed = 0): { x: number; y: number } {
   return { x, y };
 }
 
+/** The first duel anybody fights says how it is done, a tap at a time, and gives them this much longer to read it, s. */
+export const LEARNING = 0.8;
+export type Moment = 'steady' | 'draw' | 'aim';
+export function lesson(at: Moment, touch: boolean): string {
+  const tap = touch ? 'Tap' : 'Click';
+  return at === 'steady' ? 'Wait for the bell' : at === 'draw' ? `${tap} to draw` : `${tap} when the ring is red`;
+}
+
 export type Shot = 'miss' | 'body' | 'head';
 
 export function judgeShot(off: { x: number; y: number }, zone: number): Shot {
