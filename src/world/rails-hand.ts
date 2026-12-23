@@ -31,6 +31,8 @@ export const HAND_RAILS: RailSegment[] = [
   { id: 'hand-perdition-lip-1', place: 'perdition', a: [211.7, 120.38, 273], b: [212, 120.14, 271.5], kind: 'rail', why: 'lookout edge (perdition), 60 m fall' },
   { id: 'hand-perdition-lip-2', place: 'perdition', a: [212, 120.14, 271.5], b: [211.85, 120.43, 268.1], kind: 'rail', why: 'lookout edge (perdition), 60 m fall' },
   { id: 'hand-perdition-lip-3', place: 'perdition', a: [211.29, 120.46, 264.71], b: [211.4, 120, 263], kind: 'rail', why: 'the head of the coach road, 60 m fall' },
+  // (and on from there: five metres stood open to the next scanned piece, and who slid along the rail went off its end)
+  { id: 'hand-perdition-lip-4', place: 'perdition', a: [211.4, 120, 263], b: [211.7, 119.81, 258], kind: 'rail', why: 'the head of the coach road, 30 m fall' },
   // single pieces
   { id: 'hand-perdition-1', place: 'perdition', a: [157.21, 122.45, 283.79], b: [157.71, 121.38, 284.79], kind: 'rail', why: 'lookout edge (houses from perdition), 76 m fall' },
   { id: 'hand-draw-1', place: 'draw', a: [103.79, 250.01, 174.21], b: [102.29, 250.04, 174.29], kind: 'fence', why: 'rim beside a worked yard, 65 m fall' },
