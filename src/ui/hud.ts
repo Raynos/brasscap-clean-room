@@ -153,6 +153,9 @@ export class Hud {
   private tFill!: HTMLElement;
   private tGhost!: HTMLElement;
   private promptEl!: HTMLElement;
+  /** Desktop: the mouse is loose and does not turn the view. */
+  private lookLine!: HTMLElement;
+  private looseT = 0;
   private promptText!: HTMLElement;
   private promptKey!: HTMLElement;
   private promptIc = 'interact';
@@ -173,6 +176,7 @@ export class Hud {
   readonly said: { t: number; kind: string; text: string }[] = [];
   private msgRev = -1;
   private bannerUp = false;
+  private bannerHeld = false;
   private bannerH!: HTMLElement;
   private bannerP!: HTMLElement;
   private readonly riderFx = el('div', 'rider-fx');
@@ -264,7 +268,8 @@ export class Hud {
     input.bindButton(this.promptEl, 'interact');
     this.cross = el('div', 'cross', '<i></i><i></i><i></i><i></i><i></i>');
     this.ammo = el('div', 'ammo', '<b>6</b><small>/ 24</small>');
-    root.append(this.feed, this.banner, this.cross, this.ammo, this.promptEl);
+    this.lookLine = el('div', 'look-line', 'Click to look around');
+    root.append(this.feed, this.banner, this.cross, this.ammo, this.promptEl, this.lookLine);
 
     // ---- action buttons
     const actions = el('div', 'actions');
@@ -620,6 +625,10 @@ export class Hud {
     if (!g) return;
     const fp = g.cam.fpTarget > 0.5;
     this.thumbs.update(dt, g);
+    // a mouse the browser has not given back does not turn the view, and nothing else says so (after a breath:
+    // most times it is back at once)
+    this.looseT = input.mouseLoose ? this.looseT + dt : 0;
+    this.lookLine.classList.toggle('on', this.looseT > 0.4);
     const canvas = g.rpg?.panels.riderCanvas;
     if (canvas !== this.portrait?.canvas) {
       this.portrait?.dispose();
@@ -710,14 +719,22 @@ export class Hud {
     // what the HUD says: one thing at a time (messages-logic.ts). A talk, a fight and a full panel
     // are what it needs to know.
     const msg = this.messages;
-    msg.tick(dt, { talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0 });
+    msg.tick(dt, {
+      talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0,
+      // CSS animations run even while the GPU is preparing its first frame.
+      holdBanners: g.player.mode !== 'dead' && (this.boot.isConnected || g.story?.page.speaking),
+    });
     if (msg.rev !== this.msgRev) {
       this.msgRev = msg.rev;
       this.drawMessage();
     }
     // the banner fades over its last 0.75 s: the tracker (and the names and bubbles under it) wait
     // until it is gone, not nearly gone, so the two never cross
-    const up = msg.now?.kind === 'banner';
+    if (msg.bannersHeld !== this.bannerHeld) {
+      this.bannerHeld = msg.bannersHeld;
+      this.banner.classList.toggle('held', this.bannerHeld);
+    }
+    const up = msg.now?.kind === 'banner' && !this.bannerHeld;
     if (up !== this.bannerUp) {
       this.bannerUp = up;
       this.root.classList.toggle('bn', up);
