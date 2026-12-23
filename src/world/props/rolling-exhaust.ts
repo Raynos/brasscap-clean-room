@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { Burst, Vfx } from '../../game/vfx';
 import type { Game } from '../../game/game';
 import { SUN_DIR } from '../../render/atmosphere';
 
@@ -24,4 +25,25 @@ export function stackPuff(g: Game, mouth: THREE.Vector3, hard: number, bore: boo
     life: [1.39, 2.41], size: [0.4, 0.74], grow: 4.4, color: [0.94, 0.66, 0.49],
     alpha: 0.119, gravity: -0.4, drag: 0.65, spread: 0.15,
   });
+}
+
+const vent: Burst = {
+  shape: 'steam', n: 4, speed: [0.6, 4.9], cone: 0.29, life: [0.56, 1],
+  size: [0.105, 0.176], grow: 2.6, color: [1, 1, 1], alpha: 0.68,
+  drag: 2.1, gravity: -0.86, spread: 0.042,
+};
+const sparks: Burst = {
+  shape: 'spark', n: 3, speed: [3.1, 5.7], cone: 0.69, life: [0.63, 1.1],
+  size: [0.16, 0.28], color: [7, 3.1, 0.58], add: true, gravity: 8.1, drag: 0.55,
+};
+
+/** Slow curls hang by the valve as the faster jet rolls away. */
+export function steamJet(fx: Vfx, mouth: THREE.Vector3, out: THREE.Vector3) {
+  vent.dir = out;
+  fx.burst(mouth, vent);
+}
+
+export function stackSparks(fx: Vfx, mouth: THREE.Vector3, yaw: number) {
+  sparks.dir = drift.set(-Math.sin(yaw) * 0.47, 1, -Math.cos(yaw) * 0.47);
+  fx.burst(mouth, sparks);
 }

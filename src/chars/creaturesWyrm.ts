@@ -1,0 +1,273 @@
+import * as T from 'three';
+import { MeshBuilder, shade, mixCol, type Skin } from './build';
+import { smooth, lerp, type CreatureAct } from './creature';
+import type { Rig, BoneDef } from './rig';
+import { point, sections, tau, type Level, type Point, type Slice } from './creaturesLod';
+
+// A full-sized canyon animal is 1.6 times this skeleton. Ten links and
+// the four lips together span 3.4 m before scaling.
+const crown = 11,
+  gap = 0.297,
+  Y = gap * 10;
+export function canyonBones() {
+  const bones: BoneDef[] = [{ name: 'ground', parent: -1, pos: [0, 0, 0] }];
+  for (let j = 1; j <= crown; j++) bones.push({ name: 'coil' + j, parent: j - 1, pos: [0, j === 1 ? 0 : gap, 0] });
+  for (let j = 0; j < 4; j++) bones.push({ name: 'lip' + j, parent: crown, pos: [0, 0, 0] });
+  for (let j = 0; j < 8; j++) bones.push({ name: 'stone' + j, parent: 0, pos: [0, 0, 0] });
+  bones.push({ name: 'ridge', parent: 0, pos: [0, 0, 0] });
+  return bones;
+}
+function radial(a: number, y: number, r: number): Point {
+  return [Math.sin(a) * r, y, Math.cos(a) * r];
+}
+export function canyonMesh(river: boolean, l: Level) {
+  const near = l === 0,
+    far = l === 2,
+    m = new MeshBuilder();
+  const back = river ? 0x1b4c49 : 0x532e29,
+    edge = river ? 0x739980 : 0xbb6740,
+    base = river ? 0x396856 : 0x904629;
+  const sand = river ? 0xd4c78c : 0xe6ae73,
+    ivory = 0xffdea1;
+  const n = [20, 12, 7][l];
+  const rows = [];
+  for (let j = 0; j <= 10; j++) {
+    const r = 0.367 - 0.0069 * j + 0.028 * Math.cos(j * 0.74);
+    const bone = j + 1;
+    const cuts = j === 10 ? [0] : near ? [0, 0.17, 0.56, 0.91] : far ? [0] : [0, 0.3];
+    for (const k of cuts) {
+      const y = (j + k) * gap;
+      // Recess the continuous hide under the scales. A projecting rim here
+      // caught direct sun across every joint, even with the rim light off.
+      const w = r * (j === 10 || far ? 0.91 : 0.864);
+      const skin: Skin = [bone, Math.min(bone + 1, crown), k];
+      const band = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i * tau) / n;
+        const belly = Math.cos(a);
+        const col = belly > 0.53 ? sand : belly > -0.28 ? base : back;
+        band.push({ p: radial(a, y, w), skin, col: shade(col, far ? 0.8 : 0.48), gloss: 0.015 });
+      }
+      rows.push(band);
+    }
+    if (j === 10) break;
+    // The upper rim slips under the next shingle. The free lower edge
+    // stands away from the hinge, especially along the back of the neck.
+    const plates = far ? 3 : near ? 9 : 5;
+    for (let i = 0; i < plates; i++) {
+      const a = tau * (i / plates + 0.5),
+        w = Math.PI / plates;
+      const light = Math.cos(a) > 0.57;
+      const col = light ? sand : mixCol(back, edge, 0.36 + 0.26 * Math.cos(a) + 0.13 * ((i + j) % 3));
+      const y = j * gap;
+      const spike = i === 0 && j > 0 ? 0.07 + 0.058 * Math.sin(j * 0.33) : 0;
+      if (far) {
+        point(
+          m,
+          radial(a - w, y + 0.21, r * 0.94),
+          radial(a, y + 0.27, r),
+          radial(a + w, y + 0.19, r * 0.94),
+          radial(a, y - 0.09, r * 1.13 + spike),
+          col,
+          bone,
+        );
+        continue;
+      }
+      const shell = [];
+      for (const u of near ? [0, 0.22, 0.56, 0.86, 1] : [0, 0.46, 1]) {
+        const band = [];
+        const count = near ? 5 : 3;
+        for (let t = 0; t < count; t++) {
+          const v = (t * 2) / (count - 1) - 1;
+          const angle = a + v * w * (0.67 + 0.45 * Math.sin(Math.PI * u));
+          const h = y - 0.071 + 0.371 * u + Math.abs(v) * (0.128 - 0.158 * u);
+          const width = r * (1.145 - 0.176 * u + 0.052 * Math.cos(v * Math.PI)) + spike * (1 - u) ** 3 * (1 - Math.abs(v));
+          band.push({
+            p: radial(angle, h, width),
+            skin: [bone, bone + 1, u * 0.84] as Skin,
+            col: shade(col, (1.15 - 0.41 * u) * (1 - 0.12 * Math.abs(v))),
+            gloss: 0.21,
+          });
+        }
+        shell.push(band);
+      }
+      m.grid(shell, false, false);
+    }
+  }
+  m.grid(rows, true, false);
+  m.blob(0, Y + 0.012, 0, 0.233, 0.049, 0.233, n, near ? 4 : 2, 0x320f12, 0.04, crown);
+  // A dark inner face with two rows of inward-facing teeth per valve.
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 2 + Math.PI / 4,
+      b = 12 + i;
+    const cuts = near ? 9 : far ? 3 : 5,
+      band = [];
+    for (const [z, r, t] of far
+      ? [
+          [0, 0.288, 1],
+          [0.28, 0.204, 0.95],
+          [0.452, 0.022, 0.37],
+        ]
+      : [
+          [0, 0.305, 1],
+          [0.086, 0.337, 1],
+          [0.23, 0.29, 0.96],
+          [0.36, 0.198, 0.93],
+          [0.452, 0.018, 0.37],
+        ]) {
+      const row = [];
+      for (let j = 0; j < cuts; j++) {
+        const d = (j * 2) / (cuts - 1) - 1;
+        row.push({
+          p: radial(a + d * 0.748 * t, Y + z, r * (1 - 0.14 * d * d)),
+          col: shade(base, 1.23 - 0.48 * Math.abs(d)),
+          skin: b,
+          gloss: 0.23,
+        });
+      }
+      row.push({ p: radial(a, Y + z, 0.024), skin: b, col: 0x431216, gloss: 0.12 });
+      band.push(row);
+    }
+    m.grid(band, true, false);
+    if (!far)
+      for (const d of [-1, 1])
+        for (let j = 0; j < (near ? 6 : 3); j++) {
+          const u = j / (near ? 5 : 2),
+            z = Y + 0.092 + 0.287 * u,
+            r = 0.209 - 0.123 * u;
+          m.rod(
+            radial(a + d * 0.62, z, r),
+            radial(a + d * 0.87, z + 0.041, r - 0.075 + 0.034 * u),
+            0.024 - 0.007 * u,
+            0.001,
+            near ? 6 : 3,
+            ivory,
+            0.22,
+            b,
+          );
+        }
+    if (river) {
+      const horn: Slice[] = [];
+      const steps = near ? 9 : far ? 3 : 5;
+      for (let j = 0; j < steps; j++) {
+        const u = j / (steps - 1),
+          w = 0.082 * (1 - u) + 0.002;
+        horn.push([radial(a, Y + 0.085 + 0.974 * u, 0.25 + 0.745 * Math.sin(u * 2.06)), w, w, u < 0.2 ? 0xd3ac72 : ivory, b]);
+      }
+      sections(m, horn, near ? 9 : far ? 3 : 5, 0.25);
+    }
+  }
+  // Loose shale stays rooted in the ground while the column dives.
+  for (let i = 0; i < 8; i++) {
+    const a = (tau * i) / 8;
+    const d = radial(a, 0, 0.384);
+    point(
+      m,
+      radial(a - 0.71, -0.24, 0.18),
+      radial(a, 0.143 + 0.045 * Math.cos(i * 2.1), 0.21),
+      radial(a + 0.71, -0.24, 0.18),
+      radial(a, -0.122, 0.94),
+      i % 2 ? 0xb47c4e : 0x805037,
+      24,
+    );
+    if (far)
+      point(m, radial(a - 0.36, 0, 0.43), radial(a, 0.185, 0.39), radial(a + 0.36, 0.018, 0.51), radial(a, -0.08, 0.25), 0xa46641, 16 + i);
+    else
+      m.blob(
+        d[0],
+        0.038,
+        d[2],
+        0.14 + 0.035 * Math.sin(i * 3.42),
+        0.114 + 0.034 * Math.cos(i * 2),
+        0.151,
+        near ? 5 + (i % 3) : 4,
+        near ? 3 : 2,
+        i % 2 ? 0xb48255 : 0x8f5934,
+        0.01,
+        16 + i,
+      );
+  }
+  return m;
+}
+
+// The coordinates of the rumble are booked by the enemy brain. They
+// stay fixed while the buried body travels underneath the target.
+export class CanyonPose {
+  side = 0;
+  private elapsed = 0;
+  private duration = 0;
+  private target = new T.Vector3();
+  private at = new T.Vector3();
+  private surface = 0;
+  private burst = 0;
+  warn(at: T.Vector3, seconds: number) {
+    this.target.copy(at);
+    this.duration = seconds;
+    this.elapsed = 0;
+  }
+  update(
+    dt: number,
+    r: Rig,
+    root: T.Group,
+    sunk: number,
+    t: number,
+    turn: number,
+    hit: number,
+    dead: boolean,
+    deadT: number,
+    c: { name: CreatureAct | null; a: number; s: number; u: number },
+  ) {
+    const R = r.rot,
+      O = r.off;
+    this.elapsed += dt;
+    const warning = sunk && this.duration > 0 ? Math.min(1, this.elapsed / this.duration) : 0;
+    if (!sunk) this.duration = 0;
+    const a = smooth(0, 1, warning);
+    const before = this.surface;
+    this.surface = Math.max(0, Math.min(1, this.surface + dt * (sunk ? -2.75 : 5.4)));
+    if (!sunk && before === 0) this.burst = 1;
+    this.burst = Math.max(0, this.burst - dt * 1.28);
+    const out = smooth(0, 1, this.surface);
+    const fall = dead ? smooth(0, 0.92, deadT) : 0;
+    // The spring opens at the call from the mob, never during the warning.
+    const load = c.name === 'roar' ? 0 : c.a;
+    const snap = c.name === 'roar' ? this.burst : c.s;
+    const sway = (1 - fall) * out;
+    const sweep = c.name === 'tail' ? load * 0.088 - snap * 0.12 : 0;
+    const stiff = 1 - out;
+    O[4] = -4.14 * stiff - 0.025 * fall;
+    for (let j = 1; j <= crown; j++) {
+      const u = j / crown,
+        h = j * 3;
+      const bend = (0.037 + 0.18 * smooth(0.16, 0.8, u) + 0.05 * Math.sin(u * 3.2) - 0.071 * load + (c.name === 'roar' ? -0.018 : 0.057) * snap - 0.19 * hit * u) * out;
+      R[h] = lerp(bend, j === 1 ? 0.98 : j === 2 ? 0.433 : 0.024, fall) + 0.017 * Math.sin(t * 1.6 - j * 0.53) * sway;
+      R[h + 1] = T.MathUtils.clamp(turn * 0.033, -0.097, 0.097) * sway + sweep;
+      R[h + 2] = (0.032 * Math.sin(t * 1.8 - j * 0.22) + hit * 0.29 * this.side) * sway + 0.067 * fall * Math.sin(j * 0.57);
+    }
+    for (let j = 0; j < 4; j++) {
+      const h = (12 + j) * 3,
+        angle = (j * Math.PI) / 2 + Math.PI / 4;
+      const gape = 0.025 + 0.05 * sway * Math.sin(t * 1.1) ** 2 + 0.42 * load + 1.01 * snap + 0.37 * hit + 0.18 * fall;
+      R[h] = Math.cos(angle) * gape;
+      R[h + 2] = -Math.sin(angle) * gape;
+    }
+    if (warning) root.worldToLocal(this.at.copy(this.target));
+    else this.at.setScalar(0);
+    O[72] = this.at.x;
+    O[73] = this.at.y + 0.112 * a - 0.052 * stiff;
+    O[74] = this.at.z;
+    for (let i = 0; i < 8; i++) {
+      const j = (16 + i) * 3,
+        angle = (tau * i) / 8;
+      const phase = t * 9 + i * 1.43;
+      const toss = Math.sin(Math.PI * this.burst);
+      const lift = (0.28 + 0.19 * Math.sin(phase)) * a + (0.36 + 0.043 * i) * toss;
+      const radialShift = 0.11 * a + 0.42 * toss;
+      O[j] = this.at.x + Math.sin(angle) * radialShift;
+      O[j + 1] = this.at.y + lift - 0.085 * stiff * (1 - a);
+      O[j + 2] = this.at.z + Math.cos(angle) * radialShift;
+      R[j] = 0.16 * Math.cos(phase) * a + 0.6 * toss + 0.15 * Math.sin(i * 3.41);
+    }
+    r.apply();
+  }
+}

@@ -555,7 +555,7 @@ const C: Record<string, ClipDef> = {
 };
 
 Object.assign(C, HIT_CLIPS);
-const cardChair = { y: .4725, z: 0 };
+
 const CLIPS: Record<string, Clip> = {};
 for (const k of Object.keys(C)) CLIPS[k] = compile(C[k]!);
 export const CLIP_NAMES = Object.keys(C);
@@ -1349,8 +1349,8 @@ export class HumanAnim {
     rot[B.hips * 3 + 1] += spin;
 
     this.work?.pose(dt, mv);
-    if (this.work?.dealing) {
-      chair = 'sit_cards';
+    if (this.work?.seat) {
+      chair = this.work.job === 'paper' ? 'sit' : 'sit_cards';
       sitting = 1;
     } else if (this.seat && !chair) {
       chair = 'sit';
@@ -1358,7 +1358,7 @@ export class HumanAnim {
       sample(CLIPS.sit, (t / CLIPS.sit.def.dur) % 1, rot, off, 1, false);
     }
     if (sitting) {
-      sitOn(this.human, chair, this.work?.dealing ? cardChair : this.seat, sitting);
+      sitOn(this.human, chair, this.work?.seat ?? this.seat, sitting);
       legW = Math.max(legW, sitting);
     }
 

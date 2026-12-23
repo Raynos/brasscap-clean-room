@@ -81,10 +81,12 @@ export class PlantLens {
       if (!im.isInstancedMesh) return;
       const cost = String(im.userData.cost ?? '');
       if (!cost.startsWith('kind:') || !PLANT_KIND.test(cost.slice(5))) return;
-      let fit = fits.get(im.geometry);
+      // (a made plant is known by its near shape, whichever level it is drawn at: world/dress.ts)
+      const geo = (im.geometry.userData.near as THREE.BufferGeometry | undefined) ?? im.geometry;
+      let fit = fits.get(geo);
       if (fit === undefined) {
-        const p = im.geometry.attributes.position;
-        fits.set(im.geometry, (fit = p ? fitShape(p.array) : null));
+        const p = geo.attributes.position;
+        fits.set(geo, (fit = p ? fitShape(p.array) : null));
       }
       // (a tuft lower than this is never in the way: the lens looks over it)
       if (!fit || fit.hi < LOW) return;
