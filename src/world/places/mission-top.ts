@@ -16,6 +16,7 @@ import { hash1 } from '../../core/noise';
 import type { Hinges } from '../hinges';
 import type { Dresser } from '../dress';
 import { MISSION } from '../mission';
+import { TOWER_BELL } from '../mission-bell';
 import type { KeepOut } from '../scatter';
 import { lanternBody } from '../props/town';
 import { gravePiece } from './graves';
@@ -474,14 +475,6 @@ function church(d: Dresser, y: number): void {
 }
 
 // ====================================================================== the bell tower
-const TOWER_BELL = 'tower-bell';
-
-/** Does the Brass Bell still hang in its tower? (Down the well: cistern.ts `setWellBroken`.) Safe to say at any time. */
-export function setTowerBell(hinges: Hinges, on: boolean): void {
-  hinges.show(TOWER_BELL, on);
-}
-
-
 function tower(d: Dresser, y: number): void {
   const T = MISSION_TOP.tower;
   const W = T.half * 2;

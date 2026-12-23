@@ -4,7 +4,7 @@
 // of it goes into the room's own mesh (rooms.ts), corner colour and no texture.
 import { type MeshBuilder, mixCol, shade, type Col } from '../../chars/build';
 import { hash1, Rng } from '../../core/noise';
-import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
+import { IRON_DARK, baulk, pane, quad, slab, turned, wire, type Turn, type V3 } from '../props/joinery';
 import { WOOD, made } from '../props/town';
 import { smallBase } from '../small';
 import { face } from './porch';
@@ -22,27 +22,7 @@ export function put(m: MeshBuilder, x: number, y: number, z: number, yaw: number
   m.pop();
 }
 
-/** One ring of a turned piece: radius, height, and its colour where it is not the piece's. */
-export type Turn = readonly [r: number, y: number, col?: Col];
-
-/** A piece off the lathe: rings from the foot up, `n` sides, closed at the top and (for its shadow) the bottom. `inward`: seen from inside, a shade. */
-export function turned(m: MeshBuilder, rings: readonly Turn[], n: number, col: Col, gloss = 0, inward = false, lids = 3): void {
-  const P = (k: number, i: number): V3 => {
-    const a = (k / n) * Math.PI * 2;
-    return [Math.sin(a) * rings[i]![0], rings[i]![1], Math.cos(a) * rings[i]![0]];
-  };
-  const c = (i: number, k: number): Col => shade(rings[i]![2] ?? col, k);
-  for (let i = 0; i < rings.length - 1; i++)
-    for (let k = 0; k < n; k++) {
-      if (inward) quad(m, P(k + 1, i), P(k, i), P(k, i + 1), P(k + 1, i + 1), c(i, 1), c(i, 1), c(i + 1, 1), c(i + 1, 1), gloss);
-      else quad(m, P(k, i), P(k + 1, i), P(k + 1, i + 1), P(k, i + 1), c(i, 1), c(i, 1), c(i + 1, 1), c(i + 1, 1), gloss);
-    }
-  if (inward) return;
-  const last = rings.length - 1;
-  const idx = Array.from({ length: n }, (_, k) => k);
-  if (lids & 1 && rings[last]![0] > 0.004) face(m, idx.map((k) => P(k, last)), c(last, 1.04));
-  if (lids & 2 && rings[0]![0] > 0.004) face(m, idx.map((k) => P(-k, 0)), c(0, 0.6));
-}
+export { turned };
 
 // ------------------------------------------------------------------ light
 

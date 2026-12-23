@@ -1,7 +1,9 @@
 // A boss's words in the fight itself, with the guns going: is each heard, when it should be, over everything else?
-//   node tools/audio/fight.mjs crowe [-v]
+//   node tools/audio/fight.mjs crowe raid [-v]
 // The fight is set up as its scene leaves it (tools/scenes/stands.js); the drifter is kept alive, fires a revolver a little
 // over once a second, and the boss is brought down through his phases to his end, the last of it by a real blow.
+// The raid on Main Street comes by itself, as chance would have it: the drifter stands in the street and waits for it, and
+// each wave is shot down to its last man.
 // RED unless each line named below begins within a quarter of a second of its words, and is not covered (ear.mjs, weigh).
 // Nothing is drawn, so that the fight runs at its own speed on a busy Mac.
 // Needs the dev server (npx vite --config tools/vite.nohmr.mjs on NOHMR_PORT=5309) and GROUND_URL.
@@ -16,12 +18,30 @@ const stands = readFileSync(`${root}tools/scenes/stands.js`, 'utf8');
 const STANDS = new Function(stands + '\n;return STANDS;')();
 /** [share of his health, seconds to stay there]; what he must say; whose words they are by def id. */
 const FIGHTS = {
+  raid: {
+    query: 'new&opening=none', step: ['mq05', 0], say: ['14.01', '14.02', '14.03'], on: 'g.extras.happenings.run',
+    // (nothing else may come in its place, and the dice are the game's own: it asks for them until they fall right)
+    start: `quest(g, 'mq05', 0); g.state.save.level = 8; g.player.teleport(226, g.terrain.heightAt(226, 124) + 0.1, 124, 0);
+      const h = g.extras.happenings, { HAPPENINGS } = await import('/src/game/data/happenings.ts');
+      for (const d of HAPPENINGS) if (d.kind !== 'raid') h.readyAt.set(d.id, Infinity);
+      h.nextAuto = h.time + 20;`,
+    async play(p) {
+      for (let i = 0; i < 180 && !(await p.eval('!!__bc.game.extras.happenings.run')); i++) await sleep(500);
+      for (let wave = 0; wave < 3; wave++) {
+        for (let i = 0; i < 60 && (await p.eval(`(() => { const r = __bc.game.extras.happenings.run; return !!r && (r.wave < ${wave} || r.phase === 1); })()`)); i++) await sleep(500);
+        console.log(`   wave ${wave + 1}: ` + (await p.eval(`(() => { const r = __bc.game.extras.happenings.run; return r ? r.mobs.filter((m) => !m.dead).map((m) => m.def.id).join() || 'nobody' : 'the raid is off'; })()`)));
+        await sleep(4000);
+        await p.eval(`(() => { const g = __bc.game; for (const m of g.extras.happenings.run?.mobs ?? []) if (!m.dead) g.mobs.damage(m, 9999, { dir: new __bc.THREE.Vector3(0, 0, 1), kind: 'bullet', flat: true }); return 1; })()`);
+        await sleep(1500);
+      }
+    },
+  },
   crowe: { boss: 'boss_crowe', step: ['mq12', 7], way: [[0.9, 5], [0.6, 12], [0.3, 14], [0, 8]], say: ['12.36', '12.34', '12.35'] },
 };
 let red = 0;
 for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {
   const F = FIGHTS[id];
-  const p = await open({ sound: true, screen: process.env.REC_SCREEN ?? 'desktop', query: STANDS[id].query, session: 'bc-sound', init: INIT });
+  const p = await open({ sound: true, screen: process.env.REC_SCREEN ?? 'desktop', query: F.query ?? STANDS[id].query, session: 'bc-sound', init: INIT });
   const bad = (what) => { red++; console.log(`   RED ${id}: ${what}`); };
   let got;
   try {
@@ -32,21 +52,21 @@ for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {
       const speak = audio.speak; audio.speak = function (u, v) { F.said.push([now(), u ? u.split('/').pop().replace('.mp3', '') : null]); return speak.call(audio, u, v); };
       const ready = audio.readySpeech; audio.readySpeech = function (u) { F.fetched.push(...u.map((x) => [now(), x.split('/').pop().replace('.mp3', '')])); return ready.call(audio, u); };
       const play = audio.play; audio.play = function (n, o) { F.asked.push([now(), n]); return play.call(audio, n, o); };
-      window.STANDS = (() => {${stands}\nreturn STANDS; })();
-      await STANDS['${id}'].setup(g);
+      const { STANDS, quest } = (() => {${stands}\nreturn { STANDS, quest }; })();
+      ${F.start ?? `await STANDS['${id}'].setup(g);`}
       // (the stand writes the quest into the save; in play its step begins, and the lines are fetched then)
       const { bus } = await import('/src/core/events.ts');
-      bus.emit('quest:objective', { questId: '${F.step[0]}', objective: ${F.step[1] - 1} });
+      if (${F.step[1]}) bus.emit('quest:objective', { questId: '${F.step[0]}', objective: ${F.step[1] - 1} });
       let last = 0;
       const look = () => { const st = audioStats(); g.state.revive(1); F.rows.push([now(), g.time, g.story.page.line ?? '', st.speaking, st.under]);
-        const c = g.mobs.list.find((m) => m.def.id === '${F.boss}');
-        if (c && !c.dead && !g.story.director.scene && now() - last > 0.8) { last = now(); F.shots++; g.sound.cue('shot_revolvers', g.player.pos); }
+        if (${F.on ?? `g.mobs.list.some((m) => m.def.id === '${F.boss}' && !m.dead)`} && !g.story.director.scene && now() - last > 0.8) { last = now(); F.shots++; g.sound.cue('shot_revolvers', g.player.pos); }
         requestAnimationFrame(look); };
       look();
       return 1; })()`);
     for (let i = 0; i < 60 && (await p.eval('!!__bc.game.story.director.scene')); i++) await sleep(500);
     await p.eval('__bc.game.gfx.render = () => undefined; 1');
-    for (const [share, secs] of F.way) {
+    await F.play?.(p);
+    for (const [share, secs] of F.way ?? []) {
       const st = await p.eval(`(() => { const g = __bc.game, m = g.mobs.list.find((x) => x.def.id === '${F.boss}'); if (!m) return 'gone'; m.aggro = true; ${share ? `m.hp = m.maxHp * ${share};` : `m.hp = 1; g.mobs.damage(m, 50, { dir: new __bc.THREE.Vector3(0, 0, 1), kind: 'bullet', flat: true });`} return [m.hp, m.maxHp, m.dead, Math.hypot(m.wpos.x - g.player.pos.x, m.wpos.z - g.player.pos.z).toFixed(1)].join(); })()`);
       console.log(`   at ${share}: ${st}`);
       await sleep(secs * 1000);

@@ -26,6 +26,12 @@ describe('the recorded lines at hand', () => {
     expect(asked).toEqual(['1']);
   });
 
+  it('holds less where it is told to', async () => {
+    const l = new Lines(() => Promise.resolve(of(5)), 12);
+    for (const u of ['a', 'b', 'c', 'd']) await l.get(u);
+    expect(l.bytes).toBe(10 * 32000 * 4);
+  });
+
   it('tries again after a line that did not come', async () => {
     let ok = false;
     const l = new Lines(() => (ok ? Promise.resolve(of(1)) : Promise.reject(new Error('no'))));

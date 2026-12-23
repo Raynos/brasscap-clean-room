@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # A built copy of the game for the bot, so the source can be edited while it plays.
 #   tools/bots/serve.sh [port]      builds, bundles the bot's tables, serves; prints the server's PID
-set -eu
+set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
 PORT="${1:-5305}"
 OLD="$(lsof -tiTCP:"$PORT" -sTCP:LISTEN || true)"

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { bySize, BANDS } from './small';
-import { clear, standFor, underRock } from './unseen';
+import { clear, cornersOf, standFor, underRock } from './unseen';
 
 /** A tableland at 100 with a canyon 100 m wide, 80 deep, along x = 200..300. */
 const land = (x: number): number => (x > 200 && x < 300 ? 20 : 100);
@@ -73,4 +73,14 @@ describe('small things leave first', () => {
     expect(alone.length).toBeGreaterThan(0);
     expect(r.base.length).toBeGreaterThanOrEqual(24 * 12);
   });
+});
+
+it('the near corners of a slice of far country are among the points that stand for it', () => {
+  // a wedge from 250 m to 20 km, 22.5 degrees wide, as the plain's slices are
+  const P: number[][] = [];
+  for (let r = 250; r < 20000; r *= 1.25) for (let k = 0; k <= 14; k++) P.push([r * Math.cos((k / 14) * 0.39), 0, r * Math.sin((k / 14) * 0.39)]);
+  const q = cornersOf(P.length, (i, out) => out.set(P[i]!));
+  const near = (x: number, z: number) => Math.min(...Array.from({ length: q.length / 3 }, (_, i) => Math.hypot(q[i * 3]! - x, q[i * 3 + 2]! - z)));
+  expect(near(250, 0)).toBeLessThan(1);
+  expect(near(250 * Math.cos(0.39), 250 * Math.sin(0.39))).toBeLessThan(1);
 });

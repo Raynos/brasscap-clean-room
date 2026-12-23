@@ -135,11 +135,12 @@ def plate(at, o, colour, level, wide=.046, high=.032):
 def walt(t, c, level):
     top = town.shirt(t, c['shirt'], c['horn'], level, open_to=1.485, low=.99, band=False, roll=1.18, full=.006, chest=.045, buttons=False)
     top.append(town.dickey(t, top, c['shirt'], level, high=1.530, low=1.415))
+    top[-1] = wear.clip(top[-1], 1.494 + .85 * np.abs(top[-1].P[:, 0]) - top[-1].P[:, 1])   # (the top button is open)
     top[-1].fine = True
     if level < 2:  # (on the closing piece too: under it the top ones were half sunk)
         front = cover_of(top, low=1.10, high=1.50).ease(1)
         top += [wear.button(front.at_x(.006, y, .0035), .0055, c['horn'] * .7, t) for y in np.arange(1.47, 1.10, -.062)]
-    leaf = wear.collar(t, [t.neck], c['shirt'], spread=1.35, behind=0.)[0]
+    leaf = town.laid_collar(t, top, c['shirt'], level, front=.20)
     legs = wear.trousers(t, c['trousers'], into=.13, top=1.05, room=.004)
     vest, whole = cowhide(t, c, level)
     d = cover_of(top + legs, low=.92, high=1.2).ease(3)

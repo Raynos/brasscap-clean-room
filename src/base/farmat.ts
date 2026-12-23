@@ -5,14 +5,14 @@
 // reaches out there and no lamp does, so they cost a phone very little.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, attribute, cameraPosition, clamp, dot, float, floor, length, log, max, mix, modelViewProjection, mrt, normalFlat, normalWorldGeometry, normalize,
+  Fn, abs, attribute, cameraPosition, clamp, dot, float, floor, fract, length, log, max, mix, modelViewProjection, mrt, normalFlat, normalWorldGeometry, normalize,
   positionWorld, sign, sin, smoothstep, step, texture, uniform, varying, vec2, vec3, vec4, cameraViewMatrix,
 } from 'three/tsl';
 import { FAR_C, MAP } from '../world/far';
 import { strataTexture } from '../world/terrain';
 import { N, air, cloudShade, fall, fogAmount, horizon, skyCol, srgb, veiledNormal } from './air';
 import { openLight } from './light';
-import { surface } from './mat';
+import { ROCK_BANDS, surface } from './mat';
 
 /** A place on the plain, on its map (far.ts `mapU`). */
 const mapUv = (p: any) => {
@@ -53,15 +53,50 @@ const plainColour = (wp: any, m: any, away: any) => {
 export const horizonFade = uniform(1);
 const arrive = (col: any) => mix(skyCol(normalize(positionWorld.sub(cameraPosition))), col, horizonFade);
 
+/**
+ * How violet the country goes with distance: `plain` and `rock` at the edge of sight, and the violet itself away from
+ * the sun and toward it. The first is the High Rim's target (docs/v3/art/look-a-4-rim.jpg): a warm plain that turns
+ * mauve toward the horizon. `?haze=violet` is sheet b03: lilac from the middle distance on.
+ */
+const VIOLETS = {
+  now: { plain: 0.42, rock: 0.3, away: [0.47, 0.29, 0.58], sun: [0.98, 0.5, 0.42] },
+  violet: { plain: 0.72, rock: 0.5, away: [0.5, 0.34, 0.66], sun: [0.95, 0.5, 0.56] },
+};
+const VIOLET = VIOLETS[(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('haze')) as 'now'] ?? VIOLETS.now;
+
+/**
+ * The plain goes violet in steps, not evenly: low benches, one behind another, each with the dark of its own edge along
+ * its foot. They stand in the world and not at a distance from the eye, or they would slide over the ground as one
+ * rides: so far (m) from the middle of the zone, give or take a fifth. x: how violet, 0 to 1; y: the dark at an edge.
+ */
+const BENCHES = [950, 1500, 2300, 3600, 5600, 8800];
+const benches = (wp: any) => {
+  const r = length(wp.xz.sub(FAR_C)).mul(N(wp.xz.div(5300).add(0.13)).r.sub(0.5).mul(0.8).add(1)).toVar();
+  const gone = float(0).toVar();
+  const dark = float(0).toVar();
+  for (const e of BENCHES) {
+    gone.addAssign(smoothstep(e, e * 1.06, r).div(BENCHES.length));
+    dark.addAssign(smoothstep(e * 0.985, e, r).mul(fall(e, e * 1.1, r)));
+  }
+  // (an edge is worn away in places)
+  return vec2(gone, dark.mul(smoothstep(0.4, 0.62, N(wp.xz.div(1900).add(0.61)).g)));
+};
+
 /** The haze over a far thing. By the horizon the plain is the sky's own colour, so the world has no edge. */
 const hazed = (col: any, away: any, plain: boolean) => {
   const f = fogAmount(positionWorld, cameraPosition);
   const hz = horizon(normalize(positionWorld.sub(cameraPosition))).mul(0.92);
-  if (plain) return mix(mix(col, f.rgb, f.a), hz, smoothstep(6000, 22000, away));
-  // (rock standing up through it is seen against the sky, each rank a paler violet than the last)
   const toSun = dot(normalize(positionWorld.sub(cameraPosition).xz), normalize(air.sunDir.xz)).mul(0.5).add(0.5);
-  const violet = mix(vec3(0.5, 0.3, 0.46), vec3(0.98, 0.5, 0.42), toSun.mul(toSun));
-  return mix(col, mix(f.rgb, violet, smoothstep(700, 5000, away).mul(0.7).mul(float(1).sub(air.dust))), f.a);
+  const violet = mix(vec3(...VIOLET.away), vec3(...VIOLET.sun), toSun.mul(toSun)).toVar();
+  const clear = float(1).sub(air.dust);
+  if (plain) {
+    const b = benches(positionWorld).toVar();
+    const earth = mix(col, f.rgb, f.a).mul(b.y.mul(clear).mul(vec3(0.2, 0.26, 0.12)).oneMinus());
+    return mix(mix(earth, violet.mul(0.8), b.x.mul(VIOLET.plain).mul(clear)), hz, smoothstep(6000, 22000, away));
+  }
+  // (rock standing up through it is seen against the sky, each rank a paler violet than the last)
+  const rank = smoothstep(700, 5000, away).mul(clear).toVar();
+  return mix(mix(col, mix(f.rgb, violet, rank.mul(0.7)), f.a), violet, rank.mul(VIOLET.rock));
 };
 
 /** The plain. Drawn first, at the far plane, with no depth: every real thing covers it. */
@@ -88,6 +123,15 @@ export function farPlainNode(map: THREE.Texture): THREE.Material {
   return m;
 }
 
+/** Depth and no colour: the ground of the plain beside the canyon (world/far-lid.ts), for the rock behind it. */
+export function farLidNode(): THREE.Material {
+  const m = new THREE.MeshBasicNodeMaterial();
+  m.fog = false;
+  m.colorWrite = false;
+  if (surface.targets) m.mrtNode = mrt({ normal: veiledNormal(normalFlat) });
+  return m;
+}
+
 /** The mesas and the canyon's further reaches. */
 export function farRockNode(map: THREE.Texture): THREE.Material {
   const m = new THREE.MeshBasicNodeMaterial();
@@ -103,8 +147,13 @@ export function farRockNode(map: THREE.Texture): THREE.Material {
     const roll = sin(wp.x.mul(0.012).add(wp.z.mul(0.007))).mul(1.6);
     const rock = texture(strata, vec2(0.5, vBed.add(roll).div(512))).rgb.toVar();
     rock.mulAssign(vAtt.w.sub(0.5).mul(0.24).add(1));
-    // stains down the face, where the screen can still draw them
     const along = wp.x.mul(0.8).add(wp.z.mul(0.6));
+    // the beds of ochre between two of mauve, as in the near rock (mat.ts `LOOK.bands`)
+    const band = fract(vBed.add(roll).add(N(vec2(along.div(700), 0.43)).g.sub(0.5).mul(9)).add(vAtt.w.sub(0.5).mul(1.1)).div(47));
+    const mauve = smoothstep(0.3, 0.32, band).mul(fall(0.48, 0.5, band));
+    const ochre = smoothstep(0.36, 0.375, band).mul(fall(0.42, 0.436, band));
+    rock.assign(mix(rock, mix(srgb(132, 82, 86), srgb(190, 118, 62), ochre), mauve.mul(ROCK_BANDS)));
+    // stains down the face, where the screen can still draw them
     rock.mulAssign(float(1).sub(smoothstep(0.52, 0.7, N(vec2(along.div(170), wp.y.div(900))).g).mul(0.24)));
     // scree is the cliff's own rubble, paler, and lower down it is the plain's earth
     const scree = mix(srgb(150, 88, 62), srgb(176, 108, 76), N(wp.xz.div(140)).g).mul(0.82);
