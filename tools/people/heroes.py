@@ -230,3 +230,153 @@ def spike(t, c, level):
 
 
 OUTFITS = dict(spike=spike)
+
+
+def derby(x, z, t, base, tall):
+    # A short straight band, then the rounded dome. A shallow knock above the right brow.
+    a = max(t - .23, 0) * 1.67
+    r = np.cos(a) - .065 * np.exp(-((x + .55)**2 + (z - .83)**2 + (t - .53)**2) / .032)
+    y = base - 3 + 2*x + 3*z + 19 * min(t / .23, 1) + (tall - 33) * np.sin(a)
+    return np.array([96*x*r, y, -76 + 113*z*r - 6*t])
+
+
+wear.HATS.update(derby=dict(reach=36, roll=17, dip=2, tall=100, base=49, wave=2.4, crown=derby,
+                           rise=1., crease=0., dents=0., brim=dict(y=46, z=-76, rx=115, rz=130)))
+
+
+def blanket(t, over, c, level):
+    """A blanket caught at the throat. One short fold over the right shoulder, the long
+    corner behind the left knee. The cream stripe follows the bias of the woven edge."""
+    n = (76, 44, 22)[level]
+    a = np.linspace(0, 2*np.pi, n + 1)
+    x, z = np.sin(a), np.cos(a)
+    # Cut on the diagonal. The long part hangs behind the sleeve, leaving the hand free.
+    low = np.interp(a, [0, .46, 1.1, 1.49, 1.9, 2.42, 3.1, 3.94, 4.76, 5.6, 2*np.pi],
+                    [1.382, 1.257, 1.063, .969, .824, .597, .873, 1.192, 1.345, 1.406, 1.382])
+    q = joined([Piece(p.P, p.T, p.N) for p in over])
+    globe = coat.Globe(q.P, q.T, (0, 1.30, -.01), ease=4)
+    yoke = np.stack([.31*x, .047 + .07*z**2, .175*z], 1)
+    shoulder = globe.at(yoke, .038)
+    top = np.stack([.075*x, 1.546 - .054*step(.45, 1, z), .101*z - .009], 1)
+    toe = np.stack([(.352 + .015*np.sin(10*a))*x, low, .205*z - .012], 1)
+    back = step(1.30, .76, low)
+    toe[:, 2] -= .138 * back
+    toe[:, 0] -= .053 * back
+    # High hems sit right on the shoulder. Further down the cloth falls close to vertical.
+    floor = globe.at(toe - globe.c, .042)
+    end = floor + (toe - floor) * step(1.40, 1.18, low)[:, None]
+    rows, shade, dye = [], [], []
+    samples = list(np.linspace(0, .77, (17, 10, 5)[level])) + [.80, .82, .936, .952, .99, 1.]
+    for v in samples:
+        bend = np.clip((shoulder[:, 1] - top[:, 1]) / np.minimum(-.03, end[:, 1] - top[:, 1]), .22, .75)
+        u = np.minimum(v / bend, 1)[:, None]
+        p = top + (shoulder-top) * u
+        p = globe.at(p - globe.c, .036 + .006*np.cos(4*np.pi*u[:, 0]))
+        p += (end-p) * np.maximum((v - bend) / (1 - bend), 0)[:, None]
+        # Ridges gathered at the neck and broader travelling folds towards the corner.
+        ridge = np.sin(27*v + 2.8*x + .9*np.sin(5*a)) * (1 - back*v)
+        ripple = np.sin(11*a + 2*v) * back * v
+        p += np.stack([x, .5*(1-v)*np.ones_like(x), z], 1) * (.008*ridge + .010*ripple)[:, None]
+        rows.append(p)
+        shade.append(1 + .16*ridge + .10*ripple - .19*(v == 1))
+        stripe = step(1.375, 1.255, low) if .82 <= v <= .936 else 0*x
+        dye.append(c['blanket'] + stripe[:, None] * (c['border'] - c['blanket']))
+    P = np.array(rows).reshape(-1, 3)
+    W = town.trunk_bones(P)
+    for side, arm in ((1, 5), (-1, 8)):
+        # The sleeve lifts the shoulder fold. The free corner must not follow the elbow.
+        share = step(.11, .28, side*P[:, 0]) * step(1.55, 1.36, P[:, 1]) * step(1.02, 1.31, P[:, 1])
+        W += (bone((arm, 1)) - W) * (.33 * share)[:, None]
+    tail = step(1.04, .72, P[:, 1]) * step(-.10, -.21, P[:, 2])
+    W += (bone((18, 1)) - W) * tail[:, None]
+    return sheet(rows, np.concatenate(dye), 'wool', .94, t, loop=True, both=True, shade=np.concatenate(shade), W=W)
+
+
+def map_case(c, level):
+    """Rolled survey in a leather tube with spun brass caps and two keepers."""
+    a, b = np.array([.194, 1.638, -.195]), np.array([-.139, .925, -.361])
+    n = (16, 10, 6)[level]
+    w = bone((CHEST, 1))
+    line = lambda u: a + u*(b-a)
+    parts = [rod([a, b], .039, c['tube'], w, n, 'leather')]
+    for u, sign in ((0, 1), (1, -1)):
+        parts.append(rod([line(u+sign*v) for v in (-.003, 0, .007, .012, .047, .053, .057)],
+                         [.037, .046, .047, .043, .043, .045, .041], c['brass'], w, n, metal=.82))
+        if level < 2:
+            parts.append(rod([line(u+sign*v) for v in (.257, .283)], .043, c['belt'], w, n, 'leather'))
+            parts.append(rod([line(u+sign*v) for v in (.261, .27)], .044, c['brass'], w, n, metal=.72))
+            # Each keeper continues under the blanket to the crossing shoulder straps.
+            anchor = line(u + sign*.27)
+            parts.append(rod([anchor, anchor + [sign*.036, .039, .160]],
+                             [(.024, .009)]*2, c['belt'], w, 6, 'leather'))
+    for p in parts:
+        p.fine = True
+    return parts
+
+
+def compass(d, c, level):
+    centre = d.at(.69, .984, .03)
+    w = bone((HIPS, 1))
+    normal = np.array([.42, 0, .907])
+    side = np.array([.907, 0, -.42])
+    P = centre + [.01, -.099, .022]
+    n = 16 if level == 0 else 10
+    parts = [rod([centre, P], .005, c['belt'], w, 6, 'leather'),
+             rod([P - normal*.009, P + normal*.008], .034, c['brass'], w, n, metal=.85)]
+    if level < 2:
+        parts.append(rod([P + normal*.008, P + normal*.009], .027, c['border'], w, n))
+        for s in (-1, 1):
+            tip = P + normal*.010 + s*(side*.009 + [0, .024, 0])
+            parts.append(rod([P + normal*.011, tip], [.005, .0008], c['coat'] if s > 0 else c['blanket'], w, 5))
+    for p in parts:
+        p.fine = True
+    return parts
+
+
+def survey_layers(t, c, level, boot_top=.46):
+    # Leave a hand's breadth of trouser under each shaft, also for a shorter replacement.
+    legs = wear.trousers(t, c['trousers'], into=boot_top-.074, top=1.07, room=.003)
+    for leg in legs:
+        x, y, z = leg.P.T
+        taper = 1 - .23*step(boot_top+.037, boot_top-.018, y)
+        mid = .1*np.sign(x)
+        x[:] = mid + (x-mid)*taper
+        z *= taper
+    boots = wear.boots(t, c['boots'], top=boot_top)
+    waist, d = belt(t, legs, c, level)
+    parts = legs + waist + compass(d, c, level)
+    shirt = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.457, low=1.027, wide=.018, band=False)[4:]
+    over = jacket(t, c, level, [.40, .22, .285, .48], 'wool')
+    over.append(town.flat_collar(t, over, c['shirt'], 'linen', level, broad=.072, stand=.041))
+    over[-1].fine = True
+    q = joined([Piece(p.P, p.T, p.N) for p in shirt[:2] + over[4:]])
+    globe = coat.Globe(q.P, q.T, (0, 1.24, -.01), ease=2)
+    for s in (1, -1):
+        path = [[s*.163, 1.10, .016], [s*.134, 1.17, .104], [s*.049, 1.275, .171],
+                [-s*.072, 1.411, .123], [-s*.12, 1.504, .003], [-s*.135, 1.436, -.14]]
+        over.append(town.ribbon(globe, path, .041, c['belt'], t, level, out=.012 + s*.005))
+    # A folded neckerchief fills the open collar above the blanket.
+    a = np.linspace(0, 2*np.pi, (37, 23, 13)[level])
+    rows = []
+    for y, r in ((1.478, .099), (1.513, .112), (1.536, .103), (1.55, .095), (1.548, .066)):
+        rows.append(np.stack([r*np.sin(a), y-.018*np.cos(a)+.003*np.sin(a*3), r*np.cos(a)-.008], 1))
+    tie = sheet(rows, c['tie'], 'linen', .8, t, loop=True, W=wear.kerchief_bones(np.vstack(rows)))
+    tie.fine = True
+    if level < 2:
+        for side, cuff in ((1, over[1]), (-1, over[3])):
+            limb = town.Limb(cuff, side)
+            for y in (.971, .993, 1.015):
+                p, w = limb.at(np.array([.93]), np.array([y]), .002)
+                over.append(button(p[0], .008, c['brass'], t, out=[side, 0, .5], W=w[0]))
+    shirt += sleeves(t, c['shirt'])
+    ease_shoulders(shirt + over)
+    under = parts + shirt + [shirt_band(t, c['shirt'], level), tie]
+    return under, over + [blanket(t, shirt[:1] + over, c, level)] + map_case(c, level), boots
+
+
+def survey(t, c, level):
+    under, outer, boots = survey_layers(t, c, level)
+    return under + outer + boots
+
+
+OUTFITS['survey'] = survey
