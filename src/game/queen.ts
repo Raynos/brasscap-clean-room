@@ -371,7 +371,6 @@ export class QueenHunt implements System {
       if (st.on && tr.speed < 0.6 && !this.stood) {
         this.stood = true;
         this.say('stand', '13.13');
-        this.job('Finish her while she is out of the river');
       }
     } else tr.hold('queen', inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
 
@@ -402,7 +401,9 @@ export class QueenHunt implements System {
     this.others(m);
     this.measure(m, car);
     this.call(m);
-    if (!this.stood) this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
+    // (standing on the trestle too: with the errand written over it nobody was told to jump her tail)
+    if (this.stood && !m.busy && !this.brass.called()) this.job('Finish her while she is out of the river');
+    else this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
     if (m.body instanceof QueenFoe) m.body.wall = Math.abs(this.lat) - 1.47;
 
     // ---- the ground she tears up
