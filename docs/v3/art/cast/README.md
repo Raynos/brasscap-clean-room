@@ -613,3 +613,126 @@ gestures and tools clearly with white space. All late 19th-century period, no
 modern plastic or electronics.
 
 </details>
+
+## [Beasts II · the open country](beasts-2.jpg)
+
+Read each row from the 1.75 m drifter through the ordinary animal, its
+warning, the rare form and the black outline. Match the rig sizes below. The
+snake, scorpion and cat are enlarged for the cuts in the armour, toes and
+jaws.
+
+| Animal | Scale | Rare | Scale | Warning |
+| --- | --- | --- | --- | --- |
+| Vulture | 1.10 | Bone Picker | 1.23 | Fold for 0.70 s |
+| Longhorn steer | 1.00 | Pale old bull | 1.00 | Lower horns |
+| Rattlesnake | 1.00 | Diamondback King | 1.12 | Coil for 0.45 s |
+| Giant Scorpion | 1.10 | Emperor Scorpion | 1.23 | Sting for 1.05 s |
+| Cougar | 1.15 | Painted Cougar | 1.29 | Crouch for 0.80 s |
+
+Follow the wings in `src/chars/flyers.ts`. Separate six flight feathers at
+each tip. Pull the wrists in and bring the feet forward before a 16 m/s dive.
+The pale bird needs the red eye even at dusk.
+
+The longhorns are cattle from `src/chars/creatures.ts`. Both use a 1.30 m back
+height before any placement scale. Show the white blaze between the two horn
+tips on the charge. The older bull has a heavier dewlap.
+
+Use 2 m for the rattler and 2.3 m for the king before scaling. Coil in place
+and keep the rattle separate from the striking head. The drawing exaggerates
+the rattle. The bite reaches 1.2 m forward.
+
+Keep four walking legs per side, even where the foreshortening hides them. The
+scorpion body starts at 0.90 m. Use five links under the barb and ivory tips
+on the emperor’s dark crushers. Keep the tail high for the sting and spread
+both pincers for the quicker 0.45 s double claw.
+
+Both cats have a 0.72 m back before scaling. Lengthen the tail to match the
+body on the crouch. Spring from 4 to 12 m and flatten the ears first. The
+Painted Cougar has a short brick-red ridge and yellow eyes.
+
+The two-row print used [Beasts](beasts.jpg) for style. The three-row print
+used the first two rows and Beasts. The game’s enemy table and attack timing
+in `src/game/mobs/brains.ts` take precedence over the poses.
+
+<details>
+<summary>Painting prompts</summary>
+
+Create a new zoological game production plate, rich sculpted low-poly exact
+same style and column order as the supplied animal sheet. Blank warm ivory
+#fff2e0 ground. Clean shaped planes and very legible silhouettes with
+beautiful lighting. No text, rule lines, scenery, borders or numbers. Each
+horizontal row has exactly one faint gray 1.75 m adult cowboy for size at the
+far LEFT, then THREE clearly separated full-colour studies of one species,
+then a tiny BLACK SILHOUETTE of that same species at the far RIGHT. Full
+subjects, all feet and wingtips clear of each other and canvas edges. Equal
+rows and ample pale space between rows. Column order for each row: gray man at
+4%, ordinary beast right facing side view centred at 20%, FRONT warning pose
+centred at 47%, rare variant at 77%, TINY solid black thumbnail of ordinary
+animal centred at 96%. All new species, no animals from the reference.
+A very WIDE PANORAMIC 3:1 landscape, TWO HORIZONTAL ROWS ONLY, one above the
+other with a clean ivory horizontal gap.
+TOP ROW: American turkey vulture. First vulture dark umber, bare hanging red
+head, hooked pale beak, bone white feather ruff, flying to the RIGHT in side
+view tilted towards us with long flat wings in a shallow V, six widely
+separated primary feathers. Second, head-on warning about to dive, red naked
+head angled DOWN, shoulders high, wings folded back into a steep swept M, feet
+coming through. Third is BONE PICKER rare vulture soaring in a long shallow V
+with both wings fully extended and feather fingers apart, chalk-white upper
+wings with dark wingtips, bone-coloured body, tall white feather ruff, crimson
+eye and naked red hooked head. Far right tiny black vulture in flight. 
+BOTTOM ROW: TEXAS LONGHORN STEER, very long wide spreading ivory horns that
+curl up at black tips. First animal full body standing calmly in side profile
+facing right, large lean rangy cattle with chestnut cinnamon coat, ivory
+belly, white face blaze and dark muzzle, long switch tail. Its back about
+three quarters the height of the man. Middle view same chestnut steer charging
+toward us head very LOW, both horns framing white blaze in wide shallow
+crescent, ears behind horns, one forehoof forward kicking a little dust. Right
+is a larger old PALE cream-and-sand bull in three-quarter view facing right,
+huge heavy shoulders and low dewlap, battered extra-long dark tipped horns and
+a torn ear. Tiny black longhorn silhouette on far right. Strictly two rows,
+three vultures across, three cattle across. No saddles or clothes on animals.
+
+Create a new zoological game production plate, rich sculpted low-poly exact
+same style and column order as the supplied animal sheet. Blank warm ivory
+#fff2e0 ground. Clean shaped planes and very legible silhouettes with
+beautiful lighting. No text, rule lines, scenery, borders or numbers. Each
+horizontal row has exactly one faint gray 1.75 m adult cowboy for size at the
+far LEFT, then THREE clearly separated full-colour studies of one species,
+then a tiny BLACK SILHOUETTE of that same species at the far RIGHT. Full
+subjects, all feet and wingtips clear of each other and canvas edges. Equal
+rows and ample pale space between rows. Column order for each row: gray man at
+4%, ordinary beast right facing side view centred at 20%, FRONT warning pose
+centred at 47%, rare variant at 77%, TINY solid black thumbnail of ordinary
+animal centred at 96%. All new species, no animals from the reference.
+EXTREMELY WIDE landscape 2:1 canvas. THREE horizontal rows only. No labels.
+ROW ONE. Desert rattlesnake. Left low slithering right in an open S,
+triangular head, thick olive tan body, ivory belly and a single distinct
+raised black and cream ringed rattle on the thin tail. Middle: tightly coiled
+warning, head and neck drawn back into a spring S, jaws opening toward us with
+twin fangs, tail end held straight up to rattle. Right: rare Diamondback King,
+a larger coiled warm brown rattler with exaggerated dark coffee diamonds edged
+bone along his back, broad wedge head, extra large rattling tail. Absolutely
+no cobra hood or horns. Tiny black coiled snake on right.
+ROW TWO. GIANT DESERT SCORPION. Sunlit amber ochre translucent armour, cream
+bone ridges, brown on inside of joints. Eight walking legs (four each side)
+PLUS two grasping claws, a single thick five link tail curled over with black
+curved needle. First side view facing right, both pincers forward. Middle
+tense frontal warning, pincers spread and held low to frame the solitary
+glowing amber STINGER raised high overhead to strike. Right rare EMPEROR:
+heavy broad crusher claws with ivory tips and gold rims, glossy dark burnt
+umber carapace, pale honey joints and amber tail plates. NO crystals or
+spikes, no blue or violet anywhere in this row. Black scorpion thumbnail.
+ROW THREE. Mountain lion, tawny COUGAR. Side view walking right with long low
+athletic body, rounded ears, creamy muzzle and underside, long black-tipped
+tail almost as long as body. Back just under half a man's height. Middle
+dramatic three-quarter view about to pounce, coiled powerful back legs folded,
+front paws planted, chest close to ground and ears flattened. Right rare
+PAINTED COUGAR in three quarter stance, charcoal black with a rusty crimson
+raised ridge of hackles from nape to shoulders, pale yellow eyes, red-brown
+warm rim light, long lifted tail. Tiny black walking cougar silhouette. No
+spots, stripes or manes.
+Strictly these THREE horizontal rows with three studies each. Equal ivory
+spaces. Follow the first reference for width, the second for precise faceted
+look.
+
+</details>
