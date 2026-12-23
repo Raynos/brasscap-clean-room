@@ -68,3 +68,25 @@ empty of the bell until then. The near arc of the stair crosses the
 south side. The plan stretches the chamber and shows too many coping
 stones. Use fourteen at radius 2.5 m around (92, 243.4). The well above
 has a 1.3 m radius. Keep the courier's bag on her left hip.
+
+| Place | First sight | Find it in src/world/places |
+| --- | --- | --- |
+| [Lazy K](lazy-k.jpg) | June with the bay | ranches.ts |
+| [Pump House](pump-house.jpg) | The flywheel and pit | mines-north.ts |
+
+**Lazy K.** Use the Longrope approach from the north for the camera.
+June offering the reins previews the moment after the siege. Keep the
+1.5 m bridge deck narrow. The painting shifts the windmill behind the
+house and lifts the tank on legs. Use the low stock tank by the mill
+on the north rim. Keep the round pen behind the house, barn doors
+facing north and the skull gate on the east trail.
+
+**Pump House.** Look north across the working floor after the restart.
+The 7 m wheel has eight spokes. The overhead view turns it across the
+beam. In the game the wheel turns in a vertical plane parallel to the
+beam, just south of it. Keep the crank, cylinder and third spindle at
+the valve stand. The main runs east on supports and out via the drain.
+
+The wet band in the shaft is a visual cue. The water that actually
+falls 0.64 m is in the separate Sump at (164, 78), well below this
+room. Reveal the eleven tags there. Leave the engine floor walkable.
