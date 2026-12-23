@@ -47,6 +47,13 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
 - §4.4 | loose dirt lies over the wheel ruts and eats their edges | 2.3 m drifts
 - §2.4 | shadow maps in 16 bits; what moves has a map of its own, and the
   still one is redrawn as the hero walks on | 1536, 22% of the map's half
+- §3.2 | haze laid by hand: 13 shallow heaps (`src/world/haze.ts`), the nearest
+  5 (3 on a phone) summed exactly along the ray | depth 0.3 to 0.6
+- §3.2, no entry | shadow in the haze: the height the sun reaches down to over
+  each column, swept once at load; air under it is violet and thinner | two
+  reads a pixel, one more a heap
+- no entry | the storm is four sheets of billows at 12, 27, 60 and 135 m, each
+  let in where the view goes past it, and ribbons of sand on level ground
 - §5.10 | the plain is drawn first with no depth, hazed into the horizon
 - §3.4 | each cloud heap stands on a base of its own height; on one shared
   base they were a ruled line across the sky

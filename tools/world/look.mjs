@@ -30,6 +30,7 @@ const VIEWS = opt('view', 'd,p').split(',');
 const Q = opt('q', '');
 const WAIT = Number(opt('wait', 40));
 const COST = flag('cost');
+const STORM = flag('storm'); // every lens in the dust storm
 // (a browser of its own each run: two runs that shared one closed it under each other)
 const SESSION = process.env.LOOK_SESSION || `world-${process.pid}`;
 
@@ -115,13 +116,13 @@ try {
         for (const s of g.systems) if ('warm' in s && 'phone' in s && 'span' in s) s.update = () => {};
         g.gfx.resScale = 1; g.gfx.resize();
         const hap = g.extras?.happenings;
-        window.__storm = ${!!s.storm};
+        window.__storm = ${!!s.storm || STORM};
         if (hap && !window.__stormHook) { window.__stormHook = 1; const u = hap.update.bind(hap); hap.update = (dt) => { u(dt); hap.storm = window.__storm ? 1 : 0; }; }
         if (hap) { hap.nextAuto = Infinity; }
         const G = g.gfx, sh = G.shadows;
         if (!sh.__hook) { const p0 = sh.place.bind(sh); sh.place = (t, ...r) => { p0(t, ...r); if (t.def.radius > 0) sh.__near = 1; }; sh.__hook = 1; }
         const frame = () => new Promise((r) => requestAnimationFrame(r));
-        for (let i = 0; i < ${WAIT}${s.storm ? ' + 120' : ''}; i++) await frame();
+        for (let i = 0; i < ${WAIT}${s.storm || STORM ? ' + 120' : ''}; i++) await frame();
         G.cost?.reset();
         const D = [], T = [], T0 = [];
         // (an ordinary frame first; then the dearest, the still shadow map drawn with the moving one)
