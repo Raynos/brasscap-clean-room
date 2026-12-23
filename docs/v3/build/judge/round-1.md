@@ -6,26 +6,26 @@ pressure and real Safari are not proved. Marks for the 56 rows are not here.
 
 ## The checks of section 4
 
-| Check                             | Measured               | Build    | State |
-|-----------------------------------|------------------------|----------|-------|
-| Straight runs on foot, 80         | 0 snags, 30 stopped *  | c732d20  | fail  |
-| The same on the mare, 80          | 0 snags, 29 stopped ** | c732d20  | pass  |
-| Wyrms surfacing by a wall         | 0 of 106               | c732d20  | pass  |
-| Attacks with under 1 s warning    | 6 of 762, 1 in doubt   | c732d20  | fail  |
-| Blows a minute, standing still    | 33 (mark 40)           | c732d20  | pass  |
-| Hip gun barrels off the mark      | 0.00 degrees           | c732d20  | pass  |
-| Thumb buttons, rest / guns        | 3 or 4 / 7             | c732d20  | pass  |
-| "Talk" mounts the mare            | 0 of 262               | 9f7101b  | pass  |
-| Killing blow nobody saw coming    | -                      | -        | none  |
-| Hero and foe both visible, blades | 19 of 30 camps at 95%  | 9f7101b  | fail  |
-| Near surface over 15%, drawn      | 1 of 840 pictures      | 9f7101b  | fail  |
-| Garbage a frame, phone / desktop  | 379 / 475 KB (mark 50) | c732d20  | fail  |
-| Reloads in 30 min, real iPhone    | -                      | -        | none  |
-| Memory over three tours           | 243, 237, 241 MB       | 9be2f1d  | pass  |
-| Rolling speed, worst view         | -                      | -        | none  |
-| Longest wait in a boss fight      | -                      | -        | none  |
-| Queen hidden or blocked           | -                      | -        | none  |
-| Console errors and warnings       | several                | ca01ca9e | fail  |
+| Check                            | Measured               | Build    | State |
+|----------------------------------|------------------------|----------|-------|
+| Straight runs on foot, 80        | 0 snags, 30 stopped *  | c732d20  | fail  |
+| The same on the mare, 80         | 0 snags, 29 stopped ** | c732d20  | part  |
+| Wyrms surfacing by a wall        | 0 of 106               | c732d20  | pass  |
+| Attacks with under 1 s warning   | 6 of 762, 1 in doubt   | c732d20  | fail  |
+| Blows a minute, standing still   | 33 (mark 40)           | c732d20  | pass  |
+| Hip gun barrels off the mark     | 0.00 degrees           | c732d20  | pass  |
+| Thumb buttons, rest / guns       | 3 or 4 / 7             | c732d20  | pass  |
+| "Talk" mounts the mare           | 0 of 262               | 9f7101b  | pass  |
+| Killing blow nobody saw coming   | -                      | -        | none  |
+| Hero and foe both seen, blades   | 19 of 30 camps at 95%  | 9f7101b  | fail  |
+| Near surface over 15%, drawn     | 1 of 840 pictures      | 9f7101b  | fail  |
+| Garbage a frame, phone / desktop | 379 / 475 KB (mark 50) | c732d20  | fail  |
+| Reloads in 30 min, real iPhone   | -                      | -        | none  |
+| Memory over three tours          | 243, 237, 241 MB       | 9be2f1d  | pass  |
+| Rolling speed, worst view        | -                      | -        | none  |
+| Longest wait in a boss fight     | -                      | -        | none  |
+| Queen hidden or blocked          | -                      | -        | none  |
+| Console errors and warnings      | several                | ca01ca9e | fail  |
 
 \* By picture one of the 30 was a snag. \*\* Ten of the 29 stops were looked at.
 "None" is not measured. All of these run again on the build the lead names.
