@@ -1,5 +1,5 @@
 // The north workings under Brasscap: the Hollow and Candlewick, the Pump House, the Sump, the Singing Cave.
-import { baulk, mixCol, quad, roofPlane, tbox, trod } from '../props/joinery';
+import { baulk, mixCol, planks as boardsOf, quad, roofPlane, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
@@ -10,8 +10,10 @@ import { nameBoard } from './boards';
 import { awning, boardWalk, boardWalkFloor, campRock, hopper, kneeBrace, messBoard, ringBench, rockFloor, shanty, stageDeck, stagePost, stageRail, steps } from './candlewick';
 import { doorHole, doorIn, holeOf, wall, windowIn, type Near, type WindowSpec } from './facade';
 import { chamber, galleryPath } from '../mines';
+import { ENGINE, boiler, dial, engine, risingMain } from './pump-house';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, bench, crate, lanternBody } from '../props/town';
+import { WOOD, barrel, bench, crate, lanternBody, made } from '../props/town';
+import { coffeePot, cup } from './furniture';
 import { bowlY, emit, flat, inAir, reach, roofY, rubble, sagLine, shaftStation, toolRack, tube } from './mines-south';
 import { chamberLamps, hang, oreCart } from './workings';
 
@@ -755,9 +757,8 @@ function cookhouse(d: Dresser, FY: number): void {
       for (const sx of [-0.4, 3.4]) m.rod([sx, 1.08, 0.4], [sx, 1.85, 1.16], 0.025, 0.025, 4, TIM_D, 0);
       // tin plates and mugs on the counter, the coffee pot
       for (let i = 0; i < 4; i++) m.cyl(0.1 + i * 0.03, 1.09 + i * 0.025, 1.1 + i * 0.025, 0.2, 0.13, 0.13, 8, 0x9a9ea2, 0.6);
-      for (let i = 0; i < 4; i++) m.box(0.75 + i * 0.16, 1.14, 0.25 + (i % 2) * 0.1, 0.09, 0.11, 0.09, i % 2 ? 0x9a9ea2 : 0x3d5a80, 0.5);
-      m.cyl(2.6, 1.09, 1.42, 0.16, 0.14, 0.1, 7, 0x3d5a80, 0.5);
-      m.box(2.78, 1.3, 0.16, 0.14, 0.04, 0.04, 0x3d5a80, 0.5);
+      for (let i = 0; i < 4; i++) cup(m, 0.75 + i * 0.18, 1.085, 0.23 + (i % 2) * 0.13, 0.5 + i * 1.3, i % 2 > 0);
+      if (!made(m, 'coffee_pot', 2.6, 1.085, 0.16, 0.3)) coffeePot(m, 2.6, 1.085, 0.16);
       m.blob(1.9, 1.17, 0.2, 0.2, 0.09, 0.13, 6, 3, 0xb8894a, 0);
       // roof of tin sheets, sloping to the front
       {
@@ -784,7 +785,7 @@ function cookhouse(d: Dresser, FY: number): void {
       m.cyl(1.95, 0.95, 1.15, -2.85, 0.2, 0.2, 7, 0x4a4a4e, 0.5);
       m.cyl(2.45, 0.95, 1.25, -3.1, 0.16, 0.13, 7, 0x3d5a80, 0.5);
       tbox(m, 1.6, 2.05, -3.6, 3.4, 0.05, 0.3, shade(PLANK, 0.8));
-      for (let i = 0; i < 9; i++) m.box(0.15 + i * 0.36, 2.19, -3.6, 0.16 + 0.1 * R(i), 0.2 + 0.14 * R(i + 3), 0.18, pick([0x8c2a22, 0x8a8f94, 0xb8a070, 0x3d5a5e] as Col[], R(i * 3.1)), 0.4);
+      for (let i = 0; i < 9; i++) if (!made(m, i % 3 === 1 ? 'coffee_pot' : 'preserves', 0.15 + i * 0.36, 2.075, -3.6, R(i) * 0.8 - 0.4)) m.box(0.15 + i * 0.36, 2.19, -3.6, 0.16 + 0.1 * R(i), 0.2 + 0.14 * R(i + 3), 0.18, pick([0x8c2a22, 0x8a8f94, 0xb8a070, 0x3d5a5e] as Col[], R(i * 3.1)), 0.4);
       m.box(-1.6, 1.7, -3.62, 2.6, 0.05, 0.05, IRON, 0.4);
       for (let i = 0; i < 5; i++) {
         m.push().translate(-2.7 + i * 0.55, 1.4 - 0.05 * (i % 2), -3.56).rotate(Math.PI / 2, 0, 0);
@@ -1266,11 +1267,21 @@ function buildHollow(d: Dresser): void {
     stalagmite(m, 159.4, 51.6, 0.6, 2.2, 9);
     for (const [x, y, z] of [[137.4, 3.55, 63.6], [131.6, 2.65, 64.6], [158.6, 3.25, 56.6], [153.4, 2.95, 68.4], [152.2, 1.75, 69.2], [159.4, 2.25, 51.6], [138.5, 1.55, 64.5]] as V3[]) put(d, m, 'mn_candles', x, y - 0.08, z, 1.1);
     // the notice post: shift lists, wanted bills
-    tbox(m, 137.0, 1.1, 62.0, 0.12, 2.2, 0.12, TIM_D);
-    m.push().translate(137.0, 1.5, 61.9).rotate(0, Math.PI - 0.5, 0);
-    tbox(m, 0, 0, 0.06, 1.1, 0.8, 0.05, shade(PLANK, 0.8));
-    for (let i = 0; i < 5; i++) m.box(-0.35 + (i % 3) * 0.33, 0.15 - Math.floor(i / 3) * 0.36, 0.09, 0.26, 0.3, 0.01, shade(0xe0d6bc, 0.8 + 0.2 * R(i)), 0);
-    m.pop();
+    baulk(m, [137.0, 0, 62.0], [137.0, 2.25, 62.0], 0.12, 0.12, TIM_D, { caps: 2, arris: true, seed: 62, k0: 0.7 });
+    {
+      const yaw = Math.PI - 0.5;
+      const [bx, by, bz] = [137.0, 1.55, 61.9];
+      m.push().translate(bx, by, bz).rotate(0, yaw, 0);
+      boardsOf(m, [-0.6, -0.42, 0.045], [0, 0.84, 0], [1.2, 0, 0], shade(PLANK, 0.8), 61, { bw: 0.21, th: 0.03, ends: 3, edges: true });
+      for (const sx of [-0.45, 0.45]) tbox(m, sx, 0, 0.0, 0.08, 0.8, 0.03, TIM_D);
+      m.pop();
+      const paper = (name: string, lx: number, y: number, w: number, tilt: number, lz = 0.056): void =>
+        d.packs.pin(name, bx + lx * Math.cos(yaw) + lz * Math.sin(yaw), FY + by + y, bz - lx * Math.sin(yaw) + lz * Math.cos(yaw), yaw, w, tilt);
+      paper('bill-men', -0.38, 0.04, 0.33, 0.03);
+      paper('wanted-malone', 0.02, -0.02, 0.36, -0.025, 0.059);
+      paper('bill-notice', 0.41, 0.06, 0.28, 0.05);
+      paper('scrap', 0.4, -0.27, 0.18, -0.12);
+    }
 
     // duckboards from the drift mouth into the camp
     boardWalk(m, WAY_IN);
@@ -1403,22 +1414,9 @@ function buildHollow(d: Dresser): void {
 
 // ====================================================================== the Pump House
 
-const BRICK: Col = 0x8a4a38;
 const STEEL: Col = 0x4b4f55;
-const ENGINE: Col = 0x1d3229; // the engine's green paint
-const LAGGING: Col = 0xb8ae96;
 const COAL: Col = 0x1b1a1d;
 const FIRE: Col = [7.5, 3.2, 0.8];
-
-/** Brickwork in courses: a block centred on (cx, cz) from y0 to y1. */
-function brick(m: MeshBuilder, cx: number, y0: number, y1: number, cz: number, w: number, dp: number, seed: number, col: Col = BRICK): void {
-  const n = Math.max(1, Math.round((y1 - y0) / 0.32));
-  const h = (y1 - y0) / n;
-  for (let k = 0; k < n; k++) {
-    const inset = k % 2 ? 0.04 : 0;
-    m.box(cx, y0 + h * (k + 0.5), cz, w - inset, h, dp - inset, shade(col, 0.7 + 0.42 * R(seed * 3.1 + k * 7.3)), 0);
-  }
-}
 
 /** A flanged iron pipe through the given points. */
 function pipeRun(m: MeshBuilder, pts: V3[], r: number, col: Col, every = 2.6, gloss = 0.35): void {
@@ -1462,38 +1460,6 @@ function valveWheel(m: MeshBuilder, p: V3, axis: V3, r: number, col: Col, stem =
   m.blob(e[0], e[1], e[2], r * 0.2, r * 0.2, r * 0.2, 5, 2, STEEL, 0.5);
 }
 
-/** A dial gauge facing +z of the frame. */
-function gauge(m: MeshBuilder, x: number, y: number, z: number, r: number, needle: number): void {
-  m.push().translate(x, y, z).rotate(Math.PI / 2, 0, 0);
-  m.cyl(0, 0, 0.07, 0, r, r, 10, BRASS, 0.6);
-  m.cyl(0, 0.07, 0.08, 0, r * 0.84, r * 0.84, 10, 0xe8e0c8, 0);
-  m.pop();
-  m.rod([x, y, z + 0.085], [x + Math.cos(needle) * r * 0.7, y + Math.sin(needle) * r * 0.7, z + 0.085], 0.012, 0.006, 3, 0x1a1414, 0);
-}
-
-/** The engine's flywheel, turning in the plane z = const. */
-function flywheel(m: MeshBuilder, x: number, y: number, z: number, r: number, a0: number): void {
-  m.push().translate(x, y, z);
-  const N = 20;
-  const chord = 2 * r * Math.tan(Math.PI / N) + 0.03;
-  for (let i = 0; i < N; i++) {
-    m.push().rotate(0, 0, a0 + (i / N) * Math.PI * 2);
-    m.box(0, r - 0.21, 0, chord, 0.42, 0.44, i % 5 === 0 ? shade(ENGINE, 1.3) : shade(ENGINE, 0.9 + 0.15 * R(i * 3.3)), 0.3);
-    m.box(0, r + 0.005, 0, chord, 0.03, 0.5, STEEL, 0.5);
-    m.pop();
-  }
-  for (let i = 0; i < 8; i++) {
-    const a = a0 + (i / 8) * Math.PI * 2;
-    m.rod([Math.cos(a) * 0.4, Math.sin(a) * 0.4, 0], [Math.cos(a) * (r - 0.38), Math.sin(a) * (r - 0.38), 0], 0.17, 0.1, 6, shade(ENGINE, 1.15), 0.3);
-  }
-  m.push().rotate(Math.PI / 2, 0, 0);
-  m.cyl(0, -0.36, 0.36, 0, 0.52, 0.52, 10, ENGINE, 0.3);
-  m.cyl(0, -0.42, 0.42, 0, 0.3, 0.3, 8, BRASS, 0.5);
-  m.cyl(0, -0.75, 0.85, 0, 0.16, 0.16, 8, STEEL, 0.5);
-  m.pop();
-  m.pop();
-}
-
 /** The discharge main: out of the Pump House along the drain's east wall, all the way to the canyon. Returns its last point. */
 function drainMain(d: Dresser, r: number): V3 {
   const path = galleryPath('drain');
@@ -1529,215 +1495,33 @@ function pumpHouse(d: Dresser): void {
   const c = chamber('pump_house');
   const FY = c.floorY;
   const roof = (x: number, z: number, cap = 22): number => Math.min((roofY(c, x, z) || FY + cap) - FY, cap);
-  // ---- the engine: bed, cylinder, A-frames, the beam, the pump end
-  const BX = 301.1; // the beam's centre
-  const BZ = 55.5;
-  const BY = 7.45;
-  const TILT = 0.1; // pump end up
-  const HL = 4.3; // half the beam
-  const CX = BX - HL * Math.cos(TILT); // the cylinder
-  const PX = BX + HL * Math.cos(TILT); // the pit
-  const WX = 299.3; // the flywheel
-  const WY = 4.05;
-  const WZ = 57.62;
+  const near = nearOf(d);
+  const { beam: { x: BX, z: BZ }, cyl: CX, pit: PX, wheel: { x: WX, z: WZ }, kerb: KERB, stand: { x: SX, z: SZ }, boiler: { z: BLZ } } = ENGINE;
   stage(d, 300, 55, FY, (m) => {
-    brick(m, 299.8, 0, 0.9, BZ, 8.4, 2.4, 1);
-    for (const z of [BZ - 0.95, BZ + 0.95]) tbox(m, 299.8, 0.98, z, 8.5, 0.16, 0.3, TIM_D);
-    for (let k = 0; k < 9; k++) for (const z of [BZ - 0.95, BZ + 0.95]) m.cyl(296.0 + k * 0.95, 1.06, 1.14, z, 0.05, 0.05, 5, STEEL, 0.5);
-    // the cylinder, lagged in wood and banded in brass
-    m.cyl(CX, 0.9, 1.12, BZ, 1.08, 1.08, 12, IRON, 0.4);
-    m.cyl(CX, 1.12, 4.3, BZ, 0.86, 0.86, 12, ENGINE, 0.3);
-    for (const y of [1.5, 2.7, 3.9]) m.cyl(CX, y, y + 0.09, BZ, 0.885, 0.885, 12, BRASS, 0.6);
-    m.cyl(CX, 4.3, 4.48, BZ, 1.02, 1.02, 12, IRON, 0.4);
-    for (let i = 0; i < 8; i++) m.cyl(CX + Math.cos(i * 0.785) * 0.92, 4.48, 4.54, BZ + Math.sin(i * 0.785) * 0.92, 0.045, 0.045, 5, STEEL, 0.5);
-    m.cyl(CX, 4.48, 4.8, BZ, 0.2, 0.2, 8, BRASS, 0.6);
-    m.cyl(CX, 4.8, BY - HL * Math.sin(TILT) - 0.5, BZ, 0.06, 0.06, 6, [0.86, 0.87, 0.9], 0.8);
-    // the valve chest on its north side, with its rods and the steam pipe down into it
-    m.box(CX, 2.7, BZ - 1.05, 0.7, 2.6, 0.5, IRON, 0.4);
-    m.box(CX, 2.7, BZ - 1.32, 0.5, 2.2, 0.06, shade(ENGINE, 1.2), 0.3);
-    for (const sx of [-0.2, 0.2]) m.cyl(CX + sx, 4.0, 6.4, BZ - 1.05, 0.025, 0.025, 4, STEEL, 0.5);
-    m.box(CX, 6.4, BZ - 0.8, 0.6, 0.05, 0.6, STEEL, 0.5);
-    gauge(m, CX + 0.2, 3.1, BZ + 0.87, 0.16, 2.2);
-    // the A-frames, one each side of the beam
-    for (const z of [BZ - 0.75, BZ + 0.75]) {
-      for (const sx of [-1, 1]) {
-        m.rod([BX + sx * 2.1, 0.9, z], [BX + sx * 0.12, BY - 0.1, z], 0.24, 0.17, 6, ENGINE, 0.3);
-        m.box(BX + sx * 2.1, 1.0, z, 0.7, 0.2, 0.6, IRON, 0.4);
-      }
-      m.rod([BX - 1.25, 3.6, z], [BX + 1.25, 3.6, z], 0.11, 0.11, 6, shade(ENGINE, 1.15), 0.3);
-      m.box(BX, BY, z, 0.6, 0.5, 0.3, BRASS, 0.6);
+    // ---- the engine, its wheel, the pit, the driver's stand (pump-house.ts)
+    engine(m, near);
+    // guides for the pump rod on a timber frame over the pit
+    for (const z of [BZ - 1.3, BZ + 1.3]) {
+      baulk(m, [PX + 0.5, 0, z], [PX + 0.5, 3.6, z], 0.2, 0.2, TIM, { caps: 0, arris: true, seed: z, k0: 0.7 });
+      baulk(m, [PX + 0.5, 2.7, z], [PX + 0.5, 3.6, z - Math.sign(z - BZ) * 0.75], 0.1, 0.14, TIM_D, { caps: 0, seed: z + 1 });
     }
-    for (const sx of [-1, 1]) m.rod([BX + sx * 1.48, 2.9, BZ - 0.75], [BX + sx * 1.48, 2.9, BZ + 0.75], 0.08, 0.08, 5, shade(ENGINE, 1.1), 0.3);
-    m.push().translate(BX, BY, BZ).rotate(Math.PI / 2, 0, 0);
-    m.cyl(0, -1.0, 1.0, 0, 0.17, 0.17, 8, STEEL, 0.5);
-    m.pop();
-    // the beam: two plates deep in the middle, a pin at each end
-    m.push().translate(BX, BY, BZ).rotate(0, 0, TILT);
-    for (const z of [-0.22, 0.22]) {
-      m.box(0, 0.05, z, 3.2, 1.05, 0.1, ENGINE, 0.3);
-      for (const sx of [-1, 1]) {
-        m.box(sx * 2.45, 0.02, z, 1.8, 0.78, 0.1, shade(ENGINE, 1.08), 0.3);
-        m.box(sx * 3.75, 0, z, 1.1, 0.5, 0.1, shade(ENGINE, 0.95), 0.3);
-      }
-      m.box(0, 0.62, z, 6.6, 0.06, 0.14, shade(ENGINE, 1.3), 0.3);
-    }
-    for (const x of [-HL, -1.8, 0, 1.8, HL]) {
-      m.push().translate(x, 0, 0).rotate(Math.PI / 2, 0, 0);
-      m.cyl(0, x === -1.8 ? -0.3 : -0.34, x === -1.8 ? 1.95 : 0.34, 0, x === 0 ? 0.26 : 0.1, x === 0 ? 0.26 : 0.1, 8, x === 0 ? BRASS : STEEL, x === 0 ? 0.6 : 0.12);
-      m.pop();
-    }
-    // the parallel motion over the cylinder
-    m.rod([-HL, 0, 0.3], [-HL + 0.1, -0.5, 0.3], 0.04, 0.04, 4, STEEL, 0.5);
-    m.rod([-HL, 0, -0.3], [-HL + 0.1, -0.5, -0.3], 0.04, 0.04, 4, STEEL, 0.5);
-    m.rod([-HL + 1.3, -0.1, 0.3], [-HL + 0.1, -0.5, 0.3], 0.03, 0.03, 4, STEEL, 0.5);
-    m.rod([-HL + 1.3, -0.1, -0.3], [-HL + 0.1, -0.5, -0.3], 0.03, 0.03, 4, STEEL, 0.5);
-    m.box(-HL + 0.1, -0.5, 0, 0.14, 0.14, 0.75, BRASS, 0.6);
-    m.pop();
-    // the pump rod: a balk of pine strapped in iron, down into the pit
-    const topY = BY + HL * Math.sin(TILT);
-    // (oiled and smoke-dark: as raw pine, 0x9a7450, it stood beside the boiler lamps as a glowing orange bar)
-    m.box(PX, (topY - 0.6) / 2 - 0.2, BZ, 0.3, topY - 0.6 + 0.4, 0.3, 0x401316, 0);
-    for (let y = 1.1; y < topY - 0.8; y += 0.75) m.box(PX, y, BZ, 0.36, 0.14, 0.36, IRON, 0.2);
-    m.box(PX, topY - 0.5, BZ, 0.2, 0.9, 0.5, IRON, 0.4);
-    // guides for it on a timber frame over the pit
-    for (const z of [BZ - 1.3, BZ + 1.3]) tbox(m, PX + 0.5, 1.9, z, 0.2, 3.8, 0.2, TIM);
-    tbox(m, PX + 0.5, 3.7, BZ, 0.22, 0.22, 2.9, TIM);
+    baulk(m, [PX + 0.5, 3.7, BZ - 1.5], [PX + 0.5, 3.7, BZ + 1.5], 0.22, 0.22, TIM, { caps: 3, arris: true, seed: 3 });
     m.box(PX + 0.25, 3.7, BZ, 0.7, 0.14, 0.5, IRON, 0.4);
-
-    // ---- the sump pit: a brick curb, a rail, and a long way down
-    const PR = 1.5;
-    for (let i = 0; i < 12; i++) {
-      const a = (i / 12) * Math.PI * 2;
-      m.push().translate(PX + Math.cos(a) * (PR - 0.2), 0, BZ + Math.sin(a) * (PR - 0.2)).rotate(0, -a + Math.PI / 2, 0);
-      m.box(0, 0.26, 0, 0.72, 0.52, 0.42, shade(BRICK, 0.7 + 0.4 * R(i * 3.7)), 0);
-      m.box(0, 0.56, 0, 0.76, 0.09, 0.48, 0x8a8478, 0);
-      m.pop();
-    }
-    m.cyl(PX, 0.02, 0.08, BZ, PR - 0.38, PR - 0.38, 12, [0.01, 0.012, 0.018], 0);
-    for (let i = 0; i < 5; i++) flat(m, [PX - 0.7 + i * 0.3, 0.09, BZ - 0.5 + R(i * 3) * 1.0], [PX - 0.5 + i * 0.3, 0.09, BZ - 0.5 + R(i * 3) * 1.0 + 0.05], 0.012, 0.006, emit(0.5, 0.36, 0.2));
-    for (let i = 0; i < 10; i++) {
-      const a0 = (i / 10) * Math.PI * 2 + 0.3;
-      const a1 = ((i + 1) / 10) * Math.PI * 2 + 0.3;
-      const p0: V3 = [PX + Math.cos(a0) * (PR - 0.1), 0.6, BZ + Math.sin(a0) * (PR - 0.1)];
-      const p1: V3 = [PX + Math.cos(a1) * (PR - 0.1), 0.6, BZ + Math.sin(a1) * (PR - 0.1)];
-      m.cyl(p0[0], 0.6, 1.66, p0[2], 0.035, 0.035, 5, IRON, 0.4);
-      for (const y of [1.12, 1.64]) tube(m, [p0[0], y, p0[2]], [p1[0], y, p1[2]], 0.028, IRON, 0.4);
-    }
-
-    // ---- the flywheel on the room's side of the bed, its crank and the rod up to the beam
-    flywheel(m, WX, WY, WZ, 3.5, 0.2);
-    for (const z of [WZ - 0.6, WZ + 0.58]) {
-      brick(m, WX, 0, 0.6, z, 1.3, 0.34, z);
-      m.taper(WX, 0.6, z, 1.0, WY - 0.85, 0.3, 0.45, 1, ENGINE, 0.3);
-      m.box(WX, WY, z, 0.6, 0.5, 0.34, BRASS, 0.6);
-    }
-    // a guard of bar round the low half of the wheel
-    for (const sx of [-1, 1]) {
-      m.box(WX + sx * 3.2, 0.55, WZ + 0.5, 0.06, 1.1, 0.06, IRON, 0.4);
-      m.box(WX + sx * 1.9, 0.55, WZ + 0.5, 0.06, 1.1, 0.06, IRON, 0.4);
-      tube(m, [WX + sx * 3.2, 1.08, WZ + 0.5], [WX + sx * 1.0, 1.08, WZ + 0.5], 0.028, IRON, 0.4);
-      tube(m, [WX + sx * 3.2, 0.6, WZ + 0.5], [WX + sx * 1.0, 0.6, WZ + 0.5], 0.028, IRON, 0.4);
-    }
-    {
-      const ca = 0.65;
-      const pin: V3 = [WX + Math.cos(ca) * 1.0, WY + Math.sin(ca) * 1.0, WZ - 0.3];
-      m.rod([WX, WY, WZ - 0.3], pin, 0.14, 0.1, 6, STEEL, 0.5);
-      // the beam's long pin comes out over the wheel at 1.8 m west of centre
-      const bx = BX - 1.8 * Math.cos(TILT);
-      const by = BY - 1.8 * Math.sin(TILT);
-      m.rod(pin, [bx, by, WZ - 0.3], 0.07, 0.07, 6, [0.1, 0.105, 0.12], 0.12); // oiled steel, dull (pale or polished, a rod took the lamp along its whole length and was the brightest thing in the cave)
-      m.blob(pin[0], pin[1], pin[2], 0.13, 0.13, 0.13, 6, 3, BRASS, 0.6);
-    }
-
-    // ---- the driver's stand: gauges, the stop valves (one spindle bare), the lamp over it
-    {
-      const SX = 304.9;
-      const SZ = 57.95;
-      m.box(SX, 0.5, SZ, 1.7, 1.0, 0.5, shade(ENGINE, 0.9), 0.3);
-      m.box(SX, 1.02, SZ, 1.84, 0.06, 0.62, IRON, 0.4);
-      m.box(SX, 1.55, SZ - 0.2, 1.7, 1.0, 0.07, 0x3a2a20, 0);
-      tbox(m, SX, 2.08, SZ - 0.2, 1.8, 0.08, 0.14, TIM_D);
-      gauge(m, SX - 0.5, 1.68, SZ - 0.16, 0.2, 2.5);
-      gauge(m, SX, 1.68, SZ - 0.16, 0.2, 2.9);
-      gauge(m, SX + 0.5, 1.68, SZ - 0.16, 0.2, 2.8);
-      for (let k = 0; k < 3; k++) m.box(SX - 0.5 + k * 0.5, 1.33, SZ - 0.16, 0.26, 0.07, 0.01, BRASS, 0.5);
-      // the manifold across the front
-      pipeRun(m, [[SX - 0.95, 0, SZ + 0.42], [SX - 0.95, 0.72, SZ + 0.42], [SX + 0.95, 0.72, SZ + 0.42], [SX + 0.95, 0, SZ + 0.42]], 0.09, 0x4a4642, 0.64);
-      for (let k = 0; k < 3; k++) {
-        const vx = SX - 0.6 + k * 0.6;
-        m.box(vx, 0.72, SZ + 0.42, 0.2, 0.26, 0.24, IRON, 0.4);
-        valveWheel(m, [vx, 0.85, SZ + 0.42], [0, 0.8, 0.6], 0.2, 0x9a2a1e, 0.34, k !== 1);
-      }
-      // the tag wired to the bare one
-      m.box(SX + 0.07, 0.98, SZ + 0.62, 0.1, 0.14, 0.01, 0xe0d8c0, 0);
-      tbox(m, SX + 1.25, 1.5, SZ + 0.1, 0.1, 3.0, 0.1, TIM_D);
-      tbox(m, SX + 0.95, 2.9, SZ + 0.1, 0.7, 0.07, 0.07, TIM_D);
-      lantern(d, m, SX + 0.65, 2.6, SZ + 0.1, 15);
-    }
+    // the lamp over the driver's stand
+    baulk(m, [SX + 1.25, 0, SZ + 0.1], [SX + 1.25, 3.0, SZ + 0.1], 0.1, 0.1, TIM_D, { caps: 2, seed: 4 });
+    baulk(m, [SX + 1.3, 2.9, SZ + 0.1], [SX + 0.6, 2.9, SZ + 0.1], 0.07, 0.07, TIM_D, { caps: 2, seed: 5 });
+    baulk(m, [SX + 1.25, 2.45, SZ + 0.1], [SX + 0.85, 2.87, SZ + 0.1], 0.05, 0.06, TIM_D, { caps: 0, seed: 6 });
+    lantern(d, m, SX + 0.65, 2.6, SZ + 0.1, 15);
 
     // ---- the rising main: up out of the pit, across the floor on bents, along the east wall to the drain
-    const MY = 5.0;
-    const EX = 320.3;
-    pipeRun(m, [[PX + 0.75, 0.1, BZ], [PX + 0.75, MY, BZ], [EX, MY, BZ], [EX, MY, 63.0], [319.5, 3.4, 64.7], [319.1, 2.36, 65.4]], 0.3, RED_LEAD, 2.4, 0.12); // (dark red iron, and dull: as rust, glossy, it took the fill lamp along its whole length and was a tan bar across the cave)
-    // the main stop valve on the riser
-    m.box(PX + 0.75, 2.0, BZ, 0.8, 0.8, 0.8, IRON, 0.4);
-    m.box(PX + 0.75, 2.6, BZ, 0.3, 0.5, 0.3, IRON, 0.4);
-    valveWheel(m, [PX + 0.75, 2.8, BZ], [0, 1, 0], 0.42, 0x9a2a1e, 0.3);
-    for (const x of [310.4, 314.2]) {
-      for (const sz of [-1, 1]) trod(m, [x, 0, BZ + sz * 0.95], [x, MY - 0.36, BZ + sz * 0.5], 0.13, 0.11, shade(TIM, 0.9 + 0.2 * R(x + sz)));
-      tbox(m, x, MY - 0.42, BZ, 0.26, 0.2, 1.5, TIM);
-      trod(m, [x, 0.5, BZ - 0.9], [x, MY - 1.2, BZ + 0.6], 0.045, 0.045, TIM_D);
-      trod(m, [x, 0.5, BZ + 0.9], [x, MY - 1.2, BZ - 0.6], 0.045, 0.045, TIM_D);
-      m.box(x, MY + 0.02, BZ, 0.12, 0.72, 0.72, IRON, 0.4);
-    }
-    // brackets off the east wall
-    for (const z of [55.6, 58.2, 60.8]) {
-      const t = reach(c, [EX, FY + MY - 0.5, z], [1, 0, 0], 8);
-      m.rod([EX, MY - 0.36, z], [EX + t + 0.2, MY - 0.36, z], 0.07, 0.07, 4, IRON, 0.4);
-      m.rod([EX, MY - 0.36, z], [EX + t * 0.8 + 0.2, MY - 2.0, z], 0.05, 0.05, 4, IRON, 0.4);
-    }
+    // (dark red iron, and dull: as rust, glossy, it took the fill lamp along its whole length)
+    risingMain(m, RED_LEAD, (y, z) => reach(c, [320.3, FY + y, z], [1, 0, 0], 8), near);
     // a leak that nobody has stopped: a streak down the pipe and a puddle under it
     flat(m, [317.2, 0.02, BZ - 0.4], [318.4, 0.02, BZ + 0.5], 0.5, 0.3, [0.03, 0.035, 0.05]);
-    m.box(317.8, MY - 0.7, BZ, 0.02, 1.0, 0.02, emit(0.2, 0.3, 0.4), 0);
+    m.box(317.8, 4.3, BZ, 0.02, 1.0, 0.02, emit(0.2, 0.3, 0.4), 0);
 
-    // ---- the boiler in the north-west corner: brick setting, the shell, the fire door towards the line
-    const BLZ = 48.3;
-    brick(m, 297.1, 0, 1.7, BLZ, 6.0, 2.9, 5);
-    m.push().translate(297.0, 2.25, BLZ).rotate(0, 0, Math.PI / 2);
-    m.cyl(0, -2.9, 2.9, 0, 1.2, 1.2, 12, 0x2e2c2c, 0.35);
-    for (const y of [-2.2, -0.8, 0.6, 2.0]) m.cyl(0, y, y + 0.1, 0, 1.235, 1.235, 12, IRON, 0.4);
-    m.pop();
-    brick(m, 300.05, 0, 3.7, BLZ, 0.5, 3.1, 7);
-    m.push().translate(300.31, 2.3, BLZ).rotate(0, 0, Math.PI / 2);
-    m.cyl(0, -0.06, 0.02, 0, 1.05, 1.05, 12, IRON, 0.4);
-    m.pop();
-    // the fire door, ajar, and the ash pit under it
-    m.box(300.33, 0.95, BLZ, 0.05, 0.6, 0.8, FIRE, 0);
-    m.box(300.35, 0.3, BLZ, 0.05, 0.22, 0.7, EMBER, 0);
-    m.box(300.36, 0.95, BLZ - 0.42, 0.06, 0.74, 0.08, IRON, 0.4);
-    m.box(300.36, 0.95, BLZ + 0.42, 0.06, 0.74, 0.08, IRON, 0.4);
-    m.box(300.36, 1.3, BLZ, 0.06, 0.08, 0.9, IRON, 0.4);
-    m.push().translate(300.38, 0.95, BLZ + 0.44).rotate(0, 0.9, 0);
-    m.box(0.02, 0, -0.36, 0.05, 0.62, 0.72, IRON, 0.5);
-    m.pop();
-    // water glass and gauge on the front plate
-    m.push().translate(300.36, 0, BLZ).rotate(0, Math.PI / 2, 0);
-    gauge(m, 0.5, 2.9, 0.02, 0.2, 2.4);
-    m.box(-0.45, 2.5, 0.04, 0.05, 0.6, 0.05, [0.7, 0.85, 0.9], 0.8);
-    for (const y of [2.18, 2.82]) m.box(-0.45, y, 0.04, 0.1, 0.06, 0.1, BRASS, 0.6);
-    m.pop();
-    // dome, safety valve, the steam pipe over to the valve chest
-    m.cyl(296.4, 3.35, 4.0, BLZ, 0.42, 0.42, 10, 0x2e2c2c, 0.35);
-    m.blob(296.4, 4.0, BLZ, 0.43, 0.2, 0.43, 10, 3, BRASS, 0.6);
-    m.cyl(298.3, 3.4, 3.8, BLZ, 0.09, 0.09, 6, BRASS, 0.6);
-    m.rod([298.3, 3.8, BLZ], [299.3, 3.86, BLZ], 0.025, 0.025, 4, STEEL, 0.5);
-    m.box(299.3, 3.72, BLZ, 0.16, 0.24, 0.16, IRON, 0.4);
-    pipeRun(m, [[296.4, 4.1, BLZ], [296.4, 4.9, BLZ], [296.4, 4.9, 51.2], [CX, 4.9, BZ - 1.05], [CX, 4.02, BZ - 1.05]], 0.15, LAGGING, 1.4);
-    // the stack, up through the roof
-    const stackTop = roof(294.7, BLZ) + 0.6;
-    brick(m, 294.6, 1.2, 4.2, BLZ, 1.5, 1.5, 9);
-    m.cyl(294.6, 4.2, stackTop, BLZ, 0.5, 0.42, 10, 0x2a2828, 0.3);
-    for (let y = 6; y < stackTop; y += 3.2) m.cyl(294.6, y, y + 0.12, BLZ, 0.54, 0.54, 10, IRON, 0.4);
+    // ---- the boiler in the north-west corner, its fire towards the line
+    boiler(m, roof(294.7, BLZ) + 0.6, FIRE, EMBER, near);
     // coal, the barrow and the shovel
     rubble(m, 298.5, 0, 51.3, 1.5, 1.05, 1.3, 13, 18, COAL);
     m.push().translate(299.6, 0, 50.0).rotate(0, 0.5, 0);
@@ -1775,7 +1559,9 @@ function pumpHouse(d: Dresser): void {
       // pigeon holes behind, a clock over them
       m.box(DX, 1.55, DZ - 0.3, 1.5, 0.9, 0.24, 0x4a3020, 0);
       for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) m.box(DX - 0.54 + i * 0.36, 1.34 + j * 0.42, DZ - 0.17, 0.3, 0.34, 0.02, R(i * 3 + j) > 0.4 ? 0xd8ccb0 : 0x241812, 0);
-      gauge(m, DX, 2.45, DZ - 0.24, 0.24, 1.2);
+      m.push().translate(DX, 2.45, DZ - 0.24);
+      dial(m, 0.24, 1.2);
+      m.pop();
       // the green-shaded lamp
       m.cyl(DX + 0.55, 1.02, 1.06, DZ - 0.05, 0.1, 0.1, 7, BRASS, 0.6);
       m.cyl(DX + 0.55, 1.06, 1.36, DZ - 0.05, 0.02, 0.02, 4, BRASS, 0.6);
@@ -1842,7 +1628,8 @@ function pumpHouse(d: Dresser): void {
   for (const z of [BZ - 1.3, BZ + 1.3]) d.post(PX + 0.5, FY, z, 0.14, 3.8);
   d.post(PX + 0.75, FY, BZ, 0.5, 5);
   d.solid(WX, WZ, 0, FY, 0, 3.8, 0, 3.55, 3.8, 0.3);
-  d.solid(WX, WZ, 0, FY, 0, 2.2, 0, 0.7, 2.2, 0.8);
+  d.solid(WX, WZ, 0, FY, 0, KERB.h / 2, 0, KERB.half, KERB.h / 2, KERB.z);
+  d.solid(WX, WZ, 0, FY, 0, 2.1, 0, 0.5, 2.1, 0.76);
   d.solid(304.9, 57.95, 0, FY, 0, 1.05, 0.1, 0.95, 1.05, 0.5);
   d.post(306.15, FY, 58.05, 0.08, 3);
   for (const x of [310.4, 314.2]) for (const sz of [-1, 1]) d.post(x, FY, BZ + sz * 0.9, 0.15, 4.6);
@@ -2617,8 +2404,13 @@ function singingCave(d: Dresser): void {
         tube(m, [-0.15, y, zz + 0.12], [0, y + 0.02, zz], 0.012, BONE);
         tube(m, [0.15, y, zz + 0.12], [0, y + 0.02, zz], 0.012, BONE);
       }
-      m.blob(0, 0.74, -0.14, 0.1, 0.11, 0.12, 6, 3, BONE, 0);
-      m.box(0, 0.66, -0.07, 0.09, 0.05, 0.07, shade(BONE, 0.8), 0);
+      m.push().translate(0, 0.63, -0.15).rotate(0.3, 0, 0);
+      const head = made(m, 'skull', 0, 0, 0, 0);
+      m.pop();
+      if (!head) {
+        m.blob(0, 0.74, -0.14, 0.1, 0.11, 0.12, 6, 3, BONE, 0);
+        m.box(0, 0.66, -0.07, 0.09, 0.05, 0.07, shade(BONE, 0.8), 0);
+      }
       // legs out in front, one arm in his lap, one fallen to the cage
       tube(m, [-0.1, 0.1, 0.05], [-0.16, 0.06, 0.5], 0.026, BONE);
       tube(m, [-0.16, 0.06, 0.5], [-0.14, 0.04, 0.95], 0.022, BONE);

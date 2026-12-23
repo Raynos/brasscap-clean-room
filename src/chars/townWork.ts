@@ -4,12 +4,13 @@ import { B, HUMAN } from './skeleton';
 import type { WorkSpot as TownSpot } from '../world/places/spots';
 import { solveLimb } from './rig';
 import { Steed, STEEDS } from './steed';
-import { workTools, type Job } from './workTools';
+import { workTools, type Job, type Task } from './workTools';
+import { handStroke, tempo } from './handWork';
 
 /** The studio can also supply an anonymous mark. */
 export type WorkSpot = Omit<TownSpot, 'id'> & { id?: string };
 
-const surfaces: Partial<Record<Job,number>> = {
+const surfaces: Partial<Record<Task,number>> = {
   wipe: 1.02, smoke: 1.07, hammer: 1.038, saw: 1.02, pump: 1.235, cards: .98,
 };
 export function needsSurface(job: Job): boolean { return job in surfaces; }
@@ -23,7 +24,10 @@ const occupations: Record<string, Job> = {
   'waiting on a reply': 'paper', 'watching the stage road': 'sweep',
   'shoeing a horse': 'horse', 'checking the tack': 'saw', 'taking the air': 'smoke',
 };
-export const workLabel: Record<Job,string> = {
+export const workLabel: Record<Task,string> = {
+  write:'writing in a ledger', count:'counting coins', pour:'pouring coffee',
+  tack:'mending tack', rope:'coiling a lariat',
+  whittle:'whittling a peg', rivet:'hammering a shoe', file:'filing an edge',
   sweep:'sweeping the boards', crate:'carrying a crate', wipe:'wiping the bar',
   smoke:'taking a smoke', paper:'reading the paper', hammer:'hammering a nail',
   saw:'sawing a board', pump:'pumping water', cards:'dealing cards', horse:'brushing a horse',
@@ -72,7 +76,10 @@ export class TownWork {
   private nearby = false;
   private turn = 0;
   private rhythm: number;
-  constructor(readonly job: Job, private h: Humanoid, seed = 0) {
+  private pace = 1;
+  private streetLook = -1;
+  private nextLook = 0;
+  constructor(readonly job: Task, private h: Humanoid, seed = 0) {
     this.rhythm = (Math.abs(seed) * .618034) % 1;
     this.wait = 7 + 9 * this.rhythm;
     const [tool, extra] = workTools(job);
@@ -89,6 +96,14 @@ export class TownWork {
     }
     if (this.station.children.length) this.group.add(this.station);
     h.root.add(this.group);
+  }
+
+  /** Start once per worker, not again after conversation. */
+  startRound() {
+    this.phase = this.rhythm;
+    this.streetLook = this.rhythm * 6;
+    this.nextLook = 6 + 4 * this.rhythm;
+    this.pace = .84 + .32 * ((this.rhythm * 7.13) % 1);
   }
 
   /** Freeze the station in world space on arrival. Keep it under this actor
@@ -158,8 +173,9 @@ export class TownWork {
   pose(dt: number, moving: number, visitor?: Vector3) {
     const { job, left, right, tool, extra } = this;
     const { rot, off } = this.h.rig;
-    const rate = job === 'hammer' ? 1.2 : job === 'smoke' ? .21 : job === 'paper' ? .26 : .64;
-    const rest = this.advance(dt, rate, moving, visitor);
+    const rate = Object.hasOwn(tempo,job) ? tempo[job as keyof typeof tempo] :
+      job === 'hammer' ? 1.2 : job === 'smoke' ? .21 : job === 'paper' ? .26 : .64;
+    const rest = this.advance(dt, rate * this.pace, moving, visitor);
     const u = this.phase;
     const look = rest ? smooth((this.pause - .12) / .33) * smooth((this.duration - this.pause - .13) / .39) : 0;
     const flick = rest ? Math.sin(Math.PI * smooth((this.pause - .64) / .37)) : 0;
@@ -224,7 +240,7 @@ export class TownWork {
         break;
       }
       case 'paper':
-        tool.position.set(0,1.317+.026*wave-.135*rest,.461-.047*rest);
+        tool.position.set(0,1.317+.026*wave-.135*rest-(this.seat ? 0 : .065*beat),.461-.047*rest);
         tool.rotation.set(.22+.05*wave+.52*rest,.09*wave,.042*wave-.11*rest);
         left.set(.252,-.104,-.061).applyQuaternion(tool.quaternion).add(tool.position);
         right.set(-.252,-.084,-.061).applyQuaternion(tool.quaternion).add(tool.position);
@@ -305,6 +321,13 @@ export class TownWork {
         bend = .219+.081*stroke; twist = .115; gaze = .09+.157*stroke-.23*look;
         break;
       }
+      default:
+        handStroke(job, this, u, wave, beat, rest);
+        bend = (job==='rivet' ? .24-.16*beat : .18+.055*wave) - .115*rest;
+        twist = job==='whittle' ? -.19+.24*beat : .14*wave;
+        gaze = .49+.064*wave-.48*look;
+        this.pitch = job==='pour' ? -.74 : -1.19;
+        this.roll = job==='write' ? .51 : .23;
     }
     const reference = surfaces[job];
     if (reference && this.spot) {
@@ -346,6 +369,21 @@ export class TownWork {
       rot[B.neck*3+1] += .32 * turn * look;
       rot[B.head*3+1] += .52 * turn * look;
       rot[B.head*3+2] += tilt * look;
+    }
+    if(this.streetLook >= 0){
+      // Separate from the longer break. Finish the stroke while looking
+      // up for two seconds, lifting the brim clear of the eyes.
+      this.streetLook += dt;
+      if(this.streetLook >= this.nextLook){
+        this.streetLook -= this.nextLook;
+        this.nextLook = 6 + ((this.nextLook-6 + 2.472136) % 4);
+      }
+      const up = smooth(this.streetLook/.3) * smooth((2.6-this.streetLook)/.3);
+      const near = visitor && visitor.distanceToSquared(this.h.root.position) < 64;
+      const face = near ? 0 : this.nextLook < 8 ? -.49 : .49;
+      rot[B.head*3] += (-.21-bend-rot[B.head*3])*up;
+      rot[B.head*3+1] += (face-rot[B.head*3+1])*up;
+      rot[B.neck*3+1] *= 1-up;
     }
   }
 

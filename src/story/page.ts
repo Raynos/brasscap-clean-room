@@ -121,6 +121,12 @@ export class StoryPage {
     return this.line !== null;
   }
 
+  /** A card hidden by the fade, the scene or the current instruction
+   * has had none of its reading time yet. */
+  get coversBanner(): boolean {
+    return this.blackNow > 0 || this.blackTo > 0 || this.isHeld || this.hintLeft > 0 || this.speaking;
+  }
+
   /** What the words up now tell the player to press: the phone's one jump and dodge button is that while they stand. */
   get names(): 'jump' | 'dodge' | null {
     return this.hintLeft > 0 ? this.hintNames : null;
@@ -322,10 +328,11 @@ export class StoryPage {
   /** The count, `t` seconds in; null puts it away. */
   roll(t: number | null, name = ''): void {
     const r = this.el.roll;
-    r.classList.toggle('on', t !== null);
+    const { n: k, call } = callAt(t ?? 0);
+    // (nothing over the book's own page, nor a shade with no name in it)
+    r.classList.toggle('on', t !== null && (!!call || t >= COUNT.you));
     if (t === null) return;
     const [up, trade, n] = [...r.children] as HTMLElement[];
-    const { n: k, call } = callAt(t);
     if (t >= COUNT.you) {
       up!.className = 'up';
       up!.textContent = name;

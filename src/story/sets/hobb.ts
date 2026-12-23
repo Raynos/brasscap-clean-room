@@ -13,6 +13,7 @@ import type { Mob } from '../../game/mobs/mob';
 import { HOUSES } from '../../world/houses';
 import type { Actor } from '../actors';
 import { cigar, kegs, match, rocker } from '../props/powder';
+import { portrait, vowels } from '../props/portrait';
 import { Sparks } from '../props/sparks';
 import { Steam } from '../props/steam';
 import { ember } from '../props/stuff';
@@ -60,6 +61,8 @@ export class HobbSet extends SceneSet {
   private lit: { l: ReturnType<SceneSet['lamp']>; k: number; shot: number }[] = [];
   private burnAt = 0;
   private wispAt = 0;
+  private speak!: ReturnType<typeof portrait>;
+  private coal!: ReturnType<SceneSet['lamp']>;
 
   enter(): void {
     const g = this.g;
@@ -77,7 +80,12 @@ export class HobbSet extends SceneSet {
     const seat = this.space('chair', CHAIR.x, Y, CHAIR.z, CHAIR.yaw);
     const bars = this.space('bars', BARS.x, Y, BARS.z, BARS.yaw);
     // (a keg on the back in her own sitting room is for the fight)
-    this.ma = this.bring('hobb', { ...lookFor('boss_ma_hobb'), pack: undefined }, 23, deck);
+    this.ma = this.bring('hobb', {
+      ...lookFor('boss_ma_hobb'), pack: undefined, smoke: false, age: 0.96, skin: 0xb77855,
+      hair: 0xbab2aa, tinCol: 0x51343a, coatCol: 0x542236,
+      face: { smile: 0.007, eyeSize: 1.14, browArch: 0.006, mouthW: 1.13, lid: 0.48, cheek: 0.005 },
+    }, 23, deck);
+    this.speak = portrait(this.ma.human);
     this.ma.at(CHAIR.x, 0, CHAIR.z, CHAIR.yaw);
     this.chair = this.add(rocker(), seat);
     this.smoke = cigar();
@@ -124,13 +132,14 @@ export class HobbSet extends SceneSet {
       return l.light;
     };
     // the evening on one side of her face, the match on the other
-    lamp(0, seat, [1.15, 1.7, 1.1], 0xff9a58, 3.2, 1.35);
+    this.coal = this.lamp([0, 0, 0], 0xff6929, 0.51, { intensity: 0, flicker: 0.1 });
+    lamp(0, seat, [1.15, 1.7, 0.47], 0xff9a58, 2.5, 0.5);
     lamp(0, seat, [-0.9, 1.9, -0.7], 0xff8a3c, 2.6, 0.9, 0.1);
     lamp(1, deck, [ROW.x - 0.6, 0.35, ROW.z0], 0xffb050, 2.4, 1.6, 0.4);
-    lamp(2, bars, [0.9, 1.9, 1.3], 0xff9c5e, 3.4, 1.5);
+    lamp(2, bars, [1.1, 1.9, 0.65], 0xff9c5e, 3.1, 0.62);
     // Catch Wen under the brim, across the opening her hands frame.
     lamp(2, deck, [CAGE.x - 1.12, 1.61, CAGE.z - 0.17], 0xffd5a1, 1.36, 1.22).moves = true;
-    this.grade({ eye: 1, vignette: 1.05 });
+    this.grade({ eye: 1, exposure: 0.8, bloom: 0.18, vignette: 1.05 });
     this.update(0, 0);
   }
 
@@ -175,13 +184,16 @@ export class HobbSet extends SceneSet {
     if (marks?.cigar && this.smoke.root.parent !== marks.cigar) marks.cigar.add(this.smoke.root);
     if (marks?.fuse && this.inHand.parent !== marks.fuse) marks.fuse.add(this.inHand);
     this.smoke.root.visible = this.inHand.visible = shot === 0;
+    this.speak(vowels(t, [3.38, 3.65, 3.88, 4.42, 4.57, 4.8, 5.02, 5.21, 5.5]));
+    this.smoke.tip.getWorldPosition(this.coal.at);
+    this.coal.light.intensity = shot === 0 ? 0.047 + 0.11 * vowels(t, [HOBB.cigar, HOBB.fuse]) : 0;
 
     // ---- the cigar's own smoke, and the match when it takes
     this.wispAt -= dt;
     if (shot === 0 && this.wispAt <= 0) {
       this.wispAt = 0.09;
       this.smoke.tip.getWorldPosition(_v);
-      this.steam.puff({ at: _v, vel: _w.set((Math.random() - 0.5) * 0.05, 0.2, 0.03), size: 0.022, grow: 7, life: 1.7, alpha: 0.32, rise: 0.05, drag: 0.6, swell: 0.12 });
+      this.steam.puff({ at: _v, vel: _w.set(0.12 + Math.random() * 0.05, 0.2, 0.03), size: 0.014, grow: 5, life: 1.7, alpha: 0.19, rise: 0.05, drag: 0.6, swell: 0.12 });
     }
     this.burnAt -= dt;
     if (shot === 0 && t >= HOBB.fuse && this.burnAt <= 0) {

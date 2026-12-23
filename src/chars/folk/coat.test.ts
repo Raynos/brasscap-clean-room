@@ -9,7 +9,8 @@ import { HumanAnim } from '../humanAnim';
 import { B, buildHumanoid } from '../humanoid';
 import { lookFor } from '../looks';
 import { buildWeapon } from '../weapons';
-import { floats, unpack, view, type FolkFile } from './file';
+import { unpack, type FolkFile } from './file';
+import { worn } from '../worn.node';
 
 const read = async (id: string) => {
   const b = readFileSync(`public/people/${id}.bin`);
@@ -22,13 +23,8 @@ const STRETCH = 0.125;
 
 /** one mesh ready to be skinned: its points, which of them share a place, and its edges */
 function cloth(file: Pick<FolkFile, 'info' | 'data'>, name: string) {
-  const p = file.info.pieces[name]!;
-  const raw = floats(file.data, p.attributes.position!);
-  const size = p.attributes.position!.size;
-  const P = Array.from({ length: p.points }, (_, i) => new Vector3(raw[i * size], raw[i * size + 1], raw[i * size + 2]));
-  const bones = view(file.data, p.attributes.skinIndex!);
-  const weights = floats(file.data, p.attributes.skinWeight!);
-  const T = view(file.data, p.index);
+  const { positions, bones, weights, indices:T } = worn(file, name);
+  const P = Array.from({ length: positions.length / 3 }, (_, i) => new Vector3().fromArray(positions, i * 3));
   const places = new Map<string, number[]>();
   P.forEach((v, i) => {
     const k = [v.x, v.y, v.z].map((c) => Math.round(c * 1e4)).join();
@@ -39,7 +35,7 @@ function cloth(file: Pick<FolkFile, 'info' | 'data'>, name: string) {
   for (let i = 0; i < T.length; i += 3)
     for (const [a, b] of [[0, 1], [1, 2], [2, 0]] as const) {
       const [x, y] = [T[i + a]!, T[i + b]!].sort((m, n) => m - n) as [number, number];
-      const key = x * p.points + y;
+      const key = x * P.length + y;
       if (seen.has(key)) continue;
       seen.add(key);
       edges.push([x, y, P[x]!.distanceTo(P[y]!)]);

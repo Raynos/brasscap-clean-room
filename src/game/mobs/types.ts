@@ -80,10 +80,25 @@ export type Attack =
   | { kind: 'charge'; windup: number; recover: number; speed: number; seconds: number; width: number; mult: number; knockback?: number }
   /** A slam or blast around the mob (or at the player's feet), ring telegraph on the ground. */
   | { kind: 'aoe'; anim?: string; windup: number; recover: number; radius: number; mult: number; at: 'self' | 'player' | { x: number; y: number; z: number }; knockback?: number; armored?: boolean }
+  /**
+   * The Queen's, on a stretch of the train's roofs round `at` (in the frame she
+   * stands in, its z along the train), `half` metres each way: her tail across
+   * them (jumped, or rolled under), her length closed round a car, or her
+   * breath down the whole of one. `way`: which way along the train she comes
+   * from. `loose`: this share of her health taken off
+   * her in the warning, and she lets go.
+   */
+  | { kind: 'deck'; move: 'sweep' | 'coil' | 'breath'; windup: number; recover: number; mult: number; at: { x: number; y: number; z: number }; half: number; way?: 1 | -1; knockback?: number; loose?: number; armored?: boolean }
   /** Only while burrowed: rumble under the player's position, then burst out of the ground there. */
   | { kind: 'erupt'; windup: number; recover: number; radius: number; mult: number; knockback?: number }
   /** Only while flying: dive through the player's position and climb out. */
   | { kind: 'swoop'; windup: number; recover: number; speed: number; reach: number; mult: number }
+  /**
+   * Lou's lariat: whirled over the head for `windup`, thrown in `fly` at where
+   * the drifter was, and whoever the loop finds is hauled along at `pull` m/s
+   * for `drag` seconds or until they roll out of it.
+   */
+  | { kind: 'rope'; windup: number; recover: number; fly: number; drag: number; pull: number; mult: number }
   /** A slow, dodgeable projectile (spat silver, a thrown shovel of coals). */
   | { kind: 'spit'; windup: number; recover: number; speed: number; radius: number; mult: number; count?: number; fan?: number; arc?: boolean };
 
@@ -185,6 +200,14 @@ export interface MobView {
   setInvulnerable(on: boolean): void;
   /** Restore a fraction of max health (leash reset, boss phase). */
   heal(frac: number): void;
+  /** A rider put out of the saddle and on his feet (bodies that have a horse). */
+  readonly afoot?: boolean;
+  /** Out of the saddle: his horse bolts and he goes down behind it. */
+  unseat?(): void;
+  /** Call the horse back. */
+  whistle?(): void;
+  /** Up again if the horse has come to him. */
+  remount?(): boolean;
   /** Tell the quest scripts something happened ("boss:phase", 2). */
   script(key: string, value: number | string): void;
 }

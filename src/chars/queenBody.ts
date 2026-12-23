@@ -33,6 +33,7 @@ import { makeLit } from '../render/lit';
 import { cloudTexture } from '../base/detail';
 import { air } from '../base/air';
 import { count, inside, loosePlates, pitch, plateRoot, queenGeometry, radius } from './queenShell';
+import { BY_TAIL, jointsOf, shapeOf, swellAt, type QueenMove } from './queenMoves';
 
 // Gloss doubles as a material selector. Reserve 255 for the iris.
 // Reflect the two hemispheres and a thin band of bright horizon in native silver.
@@ -51,7 +52,7 @@ function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0),
   const band = pow(nmax(float(1).sub(r.y.abs()), 0), 12);
   const fresnel = pow(float(1).sub(nmax(dot(dir.negate(), normalWorld), 0)), 3);
   const sheen = sky
-    .add(vec3(1, 0.81, 0.67).mul(band))
+    .add(vec3(0.92, 1.04, 1.27).mul(band))
     .mul(metal.mul(metal).mul(metal))
     .mul(fresnel.add(0.14));
   // Water fills the pits in the ore and leaves a tighter reflection.
@@ -64,6 +65,10 @@ function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0),
   const flesh = smoothstep(0.17, 0.22, gloss).mul(float(1).sub(smoothstep(0.33, 0.37, gloss)));
   const film = depth.mul(nmax(rock, flesh)).mul(float(1).sub(eye));
   const damp = mix(vec3(1), mix(vec3(0.29, 0.19, 0.24), vec3(0.17, 0.27, 0.47), rock), film);
+  // Each ledge has a single high point in the packed gloss channel.
+  // Keep the hard reflection narrow as the plate turns toward the sky.
+  const spark = smoothstep(0.893, 0.955, gloss).mul(float(1).sub(eye)).mul(band.mul(1.8).add(fresnel).add(0.78));
+  const silver = mix(vec3(1), vec3(0.56, 0.82, 1.08), rock);
   m.metalnessNode = metal.mul(0.52);
   m.roughnessNode = mix(float(0.78).sub(metal.mul(0.27)), float(0.19), film);
   // A close frequency of flaking metal. Both samples stay in rest space.
@@ -82,15 +87,16 @@ function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0),
   const shine = lip.mul(smoothstep(0.1, 0.82, band.add(fresnel))).mul(cloud.g.add(0.08));
   // The hollow of her mouth takes an eighth of the light and none of a blow's flash: a dark throat, and her teeth against it.
   const hollow = float(1).sub(smoothstep(0.006, 0.009, gloss.sub(inside).abs()));
-  // The canyon sun would otherwise keep the amber iris bright after the
-  // emission dies. Leave only the dark glass of the eye in the socket.
+  // Direct sun still lights the iris after its glow dies. Darken the
+  // glass as well, without changing the material's alpha.
   const glass = float(1).sub(eye.mul(float(1).sub(light)).mul(0.98));
-  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp.mul(glass), 1));
+  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp.mul(silver).mul(glass), 1));
   m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
     .mul(float(1).sub(hollow.mul(0.94))).mul(glass)
     .add(sheen.mul(worn.mul(1.2).add(0.74)).mul(float(1).sub(eye)))
     .mul(damp)
     .add(vec3(0.69, 0.91, 1.17).mul(film).mul(runs.mul(0.87).add(glint.mul(1.6)).add(shine)))
+    .add(vec3(1.53, 1.81, 2.23).mul(spark))
     .add(vec3(4.8, 1.02, 0.012).mul(eye).mul(light));
   return m as unknown as ShaderMaterial;
 }
@@ -156,10 +162,20 @@ export interface QueenPose {
   over: number;
   /** Metres back from her mouth to the end of the train. */
   end: number;
+  /** In the open: the move she is making (queenMoves.ts), how much of her is in it, and how far through its warning and its blow. */
+  move: QueenMove | null;
+  into: number;
+  warn: number;
+  act: number;
+  /** The whole of the shape is this far down in the ground yet, m: her tail comes up when her head has gone under. */
+  dip: number;
+  /** The train's way from where she stands (a level unit vector), toward the side she works from; and half the car. */
+  rail: T.Vector3;
+  half: number;
 }
 
 export function restingPose(): QueenPose {
-  return { t: 0, raised: 0, snap: 0, jaw: 0, aim: new T.Vector3(0, 5, 19), toss: 0, limp: 0, bore: false, bend: 0, look: 0, over: 0, end: 30 };
+  return { t: 0, raised: 0, snap: 0, jaw: 0, aim: new T.Vector3(0, 5, 19), toss: 0, limp: 0, bore: false, bend: 0, look: 0, over: 0, end: 30, move: null, into: 0, warn: 0, act: 0, dip: 0, rail: new T.Vector3(1, 0, 0), half: 6 };
 }
 
 export class QueenBody {
@@ -225,10 +241,67 @@ export class QueenBody {
     // QueenFoe marks every descendant as a caster after construction.
     this.mesh.layers.disable(LAYER_SHADOW_MOVE);
     if (p.bore) this.along(p);
-    else this.reared(p);
+    else {
+      this.reared(p);
+      if (p.move && p.into > 0) this.shaped(p, p.move);
+      else if (this.swollen) for (const b of this.spine) b.scale.setScalar(1);
+    }
+    this.swollen = !p.bore && !!p.move && p.into > 0;
     this.hingeHeight.value = this.spine[0]!.position.y;
     this.eyeLight.value = 1 - smooth(0.04, 0.58, p.limp);
     this.flexPlates(p);
+  }
+  private swollen = false;
+  private readonly joints = Array.from({ length: count }, () => new T.Vector3());
+  private readonly out = new T.Vector3();
+  private readonly up = new T.Vector3();
+  private readonly side = new T.Vector3();
+  private readonly basis = new T.Matrix4();
+  private readonly turn = new T.Quaternion();
+
+  /**
+   * Out of her watching pose and into the shape of a move, laid out from the
+   * mark. Her back is carried along the curve from the end that is seen, so
+   * she does not twist over the top of an arch or round a loop.
+   */
+  private shaped(p: QueenPose, move: QueenMove): void {
+    const { joints, out, up, side, tangent } = this;
+    const { rail } = p;
+    const k = p.into;
+    const tail = BY_TAIL.has(move);
+    const s = shapeOf(move, p.warn, p.act, p.half);
+    // (a loop cannot come up out of the ground round a car: she comes along it)
+    const round = move === 'coil';
+    jointsOf(s, tail, joints, round ? p.dip * 3.7 : 0);
+    const dip = round ? 0 : p.dip;
+    // (out: square to the line, toward her)
+    out.set(-rail.z, 0, rail.x);
+    if (out.z > 0) out.negate();
+    const place = (v: T.Vector3): T.Vector3 => {
+      const { x: a, y: h, z: o } = v;
+      return v.set(p.aim.x + rail.x * a + out.x * o, p.aim.y + h - dip, p.aim.z + rail.z * a + out.z * o);
+    };
+    for (const v of joints) place(v);
+    up.set(rail.x * s.back[0] + out.x * s.back[2], s.back[1], rail.z * s.back[0] + out.z * s.back[2]);
+    for (let n = 0; n < count; n++) {
+      const i = tail && !round ? count - 1 - n : n;
+      const b = this.spine[i]!;
+      if (i === 0 && !tail) tangent.set(rail.x * s.nose[0] + out.x * s.nose[2], s.nose[1], rail.z * s.nose[0] + out.z * s.nose[2]).normalize();
+      else tangent.subVectors(joints[max(0, i - 1)]!, joints[min(count - 1, i + 1)]!).normalize();
+      up.addScaledVector(tangent, -up.dot(tangent)).normalize();
+      side.crossVectors(up, tangent);
+      this.turn.setFromRotationMatrix(this.basis.makeBasis(side, up, tangent));
+      b.quaternion.slerp(this.turn, k);
+      b.position.lerp(joints[i]!, k);
+      const g = swellAt(i, mixN(1, s.swell, k));
+      b.scale.set(g, g, 1);
+    }
+  }
+
+  /** Where a joint of her is, in the world. */
+  joint(i: number, out: T.Vector3): T.Vector3 {
+    this.mesh.updateWorldMatrix(true, false);
+    return this.mesh.localToWorld(out.copy(this.spine[i]!.position));
   }
 
   /** Re-wet the silver at the river crossing. The water runs off between surges. */
@@ -264,6 +337,23 @@ export class QueenBody {
         return true;
       }
       a = b;
+    }
+    return false;
+  }
+
+  // A coil can cross the bank twenty metres from the root. Refine the
+  // section against the riverbed there before choosing foam or stones.
+  wakeOn(out: T.Vector3, ground: number, water: number, angle: number, land: { heightAt(x: number, z: number): number }): boolean {
+    for (let i = 0; i < 3; i++) {
+      const surface = max(ground, water);
+      if (!this.wakeAt(out, surface, angle)) return false;
+      const c = this.breach.centre;
+      ground = land.heightAt(c.x, c.z);
+      if (ground <= water && surface === water) return true;
+      if (ground > water && surface > water && Math.abs(ground - surface) < 0.35) {
+        out.y = max(water, land.heightAt(out.x, out.z));
+        return out.y > water;
+      }
     }
     return false;
   }
@@ -368,7 +458,8 @@ export class QueenBody {
       const lying = 0.085 * cos(i * 0.58) - 0.023;
       const a = mixN(mixN(crane, strike, snap), lying, release) - p.toss * (1 - smooth(0, 9, i));
       const standing = (0.5 + 0.13 * wave) * (1 - snap) + 0.16 * sin(i * 0.5) * snap;
-      const yaw = mixN(standing, 1.55 + 0.81 * sin(i * 0.48 + 0.36), release);
+      // At the trestle the channel runs diagonally away from the rails.
+      const yaw = mixN(standing, (water > 0 ? 1.04 : 1.55) + 0.81 * sin(i * 0.48 + 0.36), release);
       b.rotation.set(a, yaw, 0.09 * wave + limp * 0.5 * (1 - smooth(0, 8, i)), 'YXZ');
       this.tangent.set(0, 0, 1).applyQuaternion(b.quaternion);
       // The skull finds its mark first. The lower coils continue to carry

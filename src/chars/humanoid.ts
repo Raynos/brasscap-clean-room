@@ -29,6 +29,8 @@ export type PackStyle = 'keg' | 'frame' | 'boiler';
 
 export interface HumanLook {
   skin: number;
+  /** Let the lamp roll across the cheeks and give back less of its own colour. */
+  softLight?: boolean;
   hair?: number;
   hairStyle?: 'short' | 'long' | 'bun' | 'bald';
   beard?: boolean;
@@ -532,8 +534,8 @@ export function buildHumanoid(look: HumanLook, seed = 1, looseHat = false): Huma
     (hatBone && band < 0 ? BONES.concat({ name: 'hat', parent: B.head, pos: [0, .204, 0] }) : BONES).map((d, i) => (i === B.armL || i === B.armR ? { ...d, pos: [Math.sign(d.pos[0]) * body.armX, d.pos[1], d.pos[2]] as [number, number, number] } : i === B.thighL || i === B.thighR ? { ...d, pos: [Math.sign(d.pos[0]) * body.legX, d.pos[1], d.pos[2]] as [number, number, number] } : d)),
   );
   detail.lean = false;
-  const geo = m.geometry({ skinned: true });
-  const material = makeLit({ wrap: 0.22, rim: 0.55 });
+  const geo = m.geometry({ skinned: true, normals: look.softLight });
+  const material = makeLit({ wrap: 0.22, rim: look.softLight ? 0.085 : 0.55, smooth: look.softLight });
   // the evening sun is fierce: keep cloth from burning out to white
   material.uniforms.uTint!.value.setScalar(0.6);
   const mesh = new THREE.SkinnedMesh(geo, material);

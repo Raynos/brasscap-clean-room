@@ -74,3 +74,6 @@ The eleven Lazy K cattle share one draw per pass. Four hide patterns,
 grazing and weight shifts break up the group. A standing steer uses
 896 triangles near and 304 beyond 60 m. Fixed collision protects the
 barrel and neck. The moving tips of the horns are decorative.
+
+[Boss fights](choices/queen/README.md) cover the trestle and High Rim.
+[Street and yard](choices/beasts/README.md) cover petting and worker startup.

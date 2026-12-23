@@ -4,30 +4,20 @@
   "pieces": {
     "freight_wagon": {
       "why": "the open wagon by Fitch's, seen from the well and all down the street: replaces wagon()",
-      "size": [
-        2.05,
-        1.98,
-        5.7
-      ],
-      "max": [
-        10800,
-        2300,
-        750
-      ],
-      "near": [
-        9,
-        30
-      ],
+      "size": [1.87, 1.93, 5.67],
+      "max": [6800, 1400, 300],
+      "hangs": true,
+      "near": [9, 30],
       "solids": [
-        [
-          0,
-          0.95,
-          0,
-          0.9,
-          0.95,
-          1.8
-        ]
+        [0, 0.95, 0, 0.9, 0.95, 1.8]
       ]
+    },
+    "wagon_wheel": {
+      "why": "the four wheels of the freight wagon (wagon() in town.ts), which change shape where it does",
+      "size": [0.3, 1.24, 1.24],
+      "max": [1000, 280, 100],
+      "near": [9, 30],
+      "far": 260
     }
   }
 }

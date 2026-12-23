@@ -93,6 +93,7 @@ try {
   })();true`);
   console.log('simulated phone', await p.eval('MEDIA.done.then(()=>[MEDIA.status,MEDIA.error,innerWidth,innerHeight,devicePixelRatio,MEDIA.A.g.gfx.tier.name])', 150000));
   if (place === 'lamp') console.log('the widest way, degrees and metres', await p.eval('OPEN'));
+  if (process.env.NEAR) console.log('near the first foe', await p.eval(`(()=>{const g=MEDIA.A.g,h=FOES[0].wpos.clone(),v=h.clone(),out=[];g.gfx.scene.traverseVisible(o=>{if(!o.isMesh||!o.geometry.attributes.position)return;o.geometry.computeBoundingBox();o.geometry.boundingBox.getCenter(v).applyMatrix4(o.matrixWorld);const s=o.geometry.boundingBox.getSize(h.clone().set(0,0,0)).length();if(v.distanceTo(FOES[0].wpos)<3.2&&s<3){const up=[];for(let q=o;q&&up.length<6;q=q.parent)up.push(q.name||q.type);out.push([up.join('<'),s.toFixed(2),v.sub(FOES[0].wpos).toArray().map(x=>x.toFixed(1)).join()].join(' '))}});return out})()`));
   if (!(await p.eval('MEDIA.status==="done"'))) throw Error('the fight could not be set up');
   // (a card about the place may come up first: it is let go by)
   for (let i = 0; i < 60; i++) {
@@ -165,7 +166,7 @@ try {
       const m=FOES.find(m=>m.dead&&${i}-m.downAt<${(3 * 60) / STEP})??FOES.find(m=>!m.dead)??FOES[FOES.length-1];
       const to=Math.atan2(m.wpos.x-q.x,m.wpos.z-q.z)+.5,d=Math.atan2(Math.sin(to-HOLD.yaw),Math.cos(to-HOLD.yaw));
       HOLD.yaw+=d*.16;
-      if(place!=='bess'&&m.dead&&window.OVER!==m){
+      if(${place !== 'bess'}&&m.dead&&window.OVER!==m){
         // (from the drifter's side of the body, a little to the right of them, 3.4 m off)
         window.OVER=m;const a=Math.atan2(q.x-m.wpos.x,q.z-m.wpos.z)+.6,from=m.wpos.clone();
         from.x+=Math.sin(a)*3.4;from.y+=1.75;from.z+=Math.cos(a)*3.4;
