@@ -478,6 +478,33 @@ async function main() {
   const AO = new Uint8Array(aoSab);
   lap('ao + sky visibility');
 
+  // The lie of the rock at each point: its normal, evened along the surface with the neighbours that
+  // nearly agree with it, so a slab has one way it faces and the edge between two slabs stays an edge.
+  // (light.ts takes the western glow by it from afar: by each facet's own turn, a wall was stripes.)
+  const lie = Float32Array.from(Nrm);
+  {
+    const sum = new Float32Array(nVerts * 3);
+    const T = tris.length / 3;
+    for (let pass = 0; pass < 6; pass++) {
+      sum.set(lie);
+      for (let t = 0; t < T; t++)
+        for (let e = 0; e < 3; e++) {
+          const i = tris[t * 3 + e]! * 3;
+          const j = tris[t * 3 + ((e + 1) % 3)]! * 3;
+          const w = Math.max(0, lie[i]! * lie[j]! + lie[i + 1]! * lie[j + 1]! + lie[i + 2]! * lie[j + 2]! - 0.93) * 10;
+          if (w)
+            for (let q = 0; q < 3; q++) {
+              sum[i + q]! += lie[j + q]! * w;
+              sum[j + q]! += lie[i + q]! * w;
+            }
+        }
+      for (let i = 0; i < nVerts * 3; i += 3) {
+        const l = Math.hypot(sum[i]!, sum[i + 1]!, sum[i + 2]!) || 1;
+        for (let q = 0; q < 3; q++) lie[i + q] = sum[i + q]! / l;
+      }
+    }
+  }
+
   // ---- 3b. bounced sunlight: into the probes twice (light off one wall, then off two), then onto the mesh
   const pcell = 10;
   const pnx = Math.round((ZONE + 2 * APRON) / pcell) + 1;
@@ -520,6 +547,13 @@ async function main() {
   const westSab = new SharedArrayBuffer(nVerts);
   const West = new Uint8Array(westSab);
   await runJobs(ranges(nVerts, nWorkers * 8).map(([from, to]) => ({ type: 'shine', pos: posSab, nrm: nrmSab, out: shineSab, west: westSab, before: bounceSab, from, to, pcell, pnx, pny, pnz })));
+  // (stored as the light it brings: what the point sees of that sky, by how squarely its slab faces it)
+  {
+    const w = [-1, 0.2, -0.035];
+    const l = Math.hypot(...w);
+    for (let i = 0; i < nVerts; i++)
+      West[i] = Math.round(West[i]! * Math.max(0, (lie[i * 3]! * w[0]! + lie[i * 3 + 1]! * w[1]! + lie[i * 3 + 2]! * w[2]!) / l));
+  }
   lap('bounced sunlight');
 
   // ---- 4. chunking
