@@ -832,3 +832,52 @@ panel intense creamy yellow lit glass inside lantern surrounded by generous
 three nested octagonal translucent planes of bright copper amber lamplight
 across planks, right panel extinguished lamp with NO light, dark blue. Same
 lantern same size same position. Exactly 3 by 3 rectangular grid.
+
+## railway-car
+
+Paint one production design sheet for Brasscap Mesa, an original Western
+game. The drifter's own railway car in FIVE cumulative stages. Use the
+supplied C10 train sheet as exact visual reference for the coach only: take
+the dark green EIGHT window clerestory coach from top right, and its exposed
+interior on left, removing all occupants, benches and chains. Warm ivory
+backdrop, same carved sharp cut planes, rich layered woods, bold colors,
+slightly exaggerated crisp bevels, no outline strokes, soft contact shadows.
+Rigid comparative layout exactly FIVE horizontal ROWS and TWO COLUMNS, ten
+complete isolated car studies, landscape about 1.36:1. EVERY ROW ONE
+COMPLETE EXTERIOR ON LEFT and ONE COMPLETE INTERIOR CUTAWAY ON RIGHT. All
+ten same length, height and proportions, aligned to two stacks, modest
+margins. Left column all strict broadside side elevation, right column all
+same raised near-side three-quarter side view with roof and near long wall
+lifted away so we see furnished floor. Only one railway car design. Each
+time: same black iron underframe with two two-axle trucks, same open little
+end porches with railings and steps at BOTH ends, same eight tall arched
+windows, same low graphite raised clerestory roof, 12.8 m long coupler to
+coupler, 2.9 m wide, body length 10.2 m, roof about four metres above rail.
+Both end doors stay openable; keep an open aisle through every interior. No
+people. No text, numbers, letters, brands, labels or scenery.
+READ FROM TOP TO BOTTOM. Exactly five pairs. Upgrades accumulate and stay in
+the same place.
+Top row 1 SALVAGE: bare weathered UNPAINTED brown wooden coach shell, bare
+dark windows, plain iron rails. Right cutaway completely EMPTY worn wood
+plank floor and bare timber wall with windows.
+Row 2 BUNK: same coach lower exterior repainted dark pine green, upper wood
+still brown, single warm lit window left. Right add one narrow bunk with a
+folded scarlet blanket at FAR LEFT, little travel trunk and amber oil lamp
+at head of bed. Rest bare.
+Row 3 WORKSHOP: same pine green coach now fully green up to roof with a
+continuous contrasting warm cream horizontal stripe beneath windows. Right
+keep bunk with red blanket left and add a carpenter's workbench and wall
+tool board at far RIGHT, brass oil light on bench. Empty center aisle.
+Row 4 PARLOR: same fully green car with cream belt now with vivid OXBLOOD
+RED gathered curtains in windows, fine brass around windows and rails. Right
+keep red bunk left and workbench right. Add a small green velvet settee,
+little round table and red patterned rug in middle, red drapes. Low
+furniture along back wall, leave clear aisle.
+Bottom row 5 HOME: same green car and red curtains, now ornate gold
+pinstriped panels below windows with one unmistakable gold rising SUNBURST
+insignia in the center, bright amber lamps on both exterior porches and warm
+golden windows. Keep roof clear. Cutaway same red bunk left, green settee
+and rug middle, bench right, finish with framed desert sunset, shelf of
+books and three little lit brass ceiling lamps. Cozy and glowing.
+Crucial: show all FIVE tiers distinctly, full uncropped complete rectangular
+cars and wheels in all ten studies. No arrows, writing or inset scenes.
