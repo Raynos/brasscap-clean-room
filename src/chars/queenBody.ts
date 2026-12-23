@@ -338,6 +338,23 @@ export class QueenBody {
     return false;
   }
 
+  // A coil can cross the bank twenty metres from the root. Refine the
+  // section against the riverbed there before choosing foam or stones.
+  wakeOn(out: T.Vector3, ground: number, water: number, angle: number, land: { heightAt(x: number, z: number): number }): boolean {
+    for (let i = 0; i < 3; i++) {
+      const surface = max(ground, water);
+      if (!this.wakeAt(out, surface, angle)) return false;
+      const c = this.breach.centre;
+      ground = land.heightAt(c.x, c.z);
+      if (ground <= water && surface === water) return true;
+      if (ground > water && surface > water && Math.abs(ground - surface) < 0.35) {
+        out.y = max(water, land.heightAt(out.x, out.z));
+        return out.y > water;
+      }
+    }
+    return false;
+  }
+
   /** A drop leaves the lower lip just inside the corner of the jaw. */
   dripAt(out: T.Vector3, side: number): T.Vector3 {
     return this.mandible.localToWorld(out.set(side < 0 ? -1.13 : 1.13, -0.78, 4.43));
@@ -438,7 +455,8 @@ export class QueenBody {
       const lying = 0.085 * cos(i * 0.58) - 0.023;
       const a = mixN(mixN(crane, strike, snap), lying, release) - p.toss * (1 - smooth(0, 9, i));
       const standing = (0.5 + 0.13 * wave) * (1 - snap) + 0.16 * sin(i * 0.5) * snap;
-      const yaw = mixN(standing, 1.55 + 0.81 * sin(i * 0.48 + 0.36), release);
+      // At the trestle the channel runs diagonally away from the rails.
+      const yaw = mixN(standing, (water > 0 ? 1.04 : 1.55) + 0.81 * sin(i * 0.48 + 0.36), release);
       b.rotation.set(a, yaw, 0.09 * wave + limp * 0.5 * (1 - smooth(0, 8, i)), 'YXZ');
       this.tangent.set(0, 0, 1).applyQuaternion(b.quaternion);
       // The skull finds its mark first. The lower coils continue to carry
