@@ -365,8 +365,8 @@ def long_coat(g, c, level, hem=.44, flare=.070, shut=False, weave='wool', brass=
     return out
 
 
-def poncho(g, c, level, hem=.80):
-    """a blanket with a hole for the head: it falls from the shoulders, striped and fringed"""
+def poncho(g, c, level, hem=.80, side=0.):
+    """a blanket with a hole for the head: it falls from the shoulders, striped and fringed. `side`: room for elbows"""
     t = g.t
     whole = g.once('sleeved', lambda: sleeves(g, {'shirt': np.ones(3)}, level, off=.012) + body_cloth(g, {'shirt': np.ones(3)}, level))
     globe = coat.Globe(np.concatenate([p.P for p in whole]), np.concatenate([p.T + n for p, n in zip(whole, np.r_[0, np.cumsum([len(p.P) for p in whole])])]), (0, 1.36, -.01), ease=5)
@@ -391,7 +391,7 @@ def poncho(g, c, level, hem=.80):
             yy = y[i, k0:]
             stop = np.interp(-low[i], -yy, far)
             q = np.interp(v * stop, far, np.arange(len(far)))
-            rr = np.interp(q, np.arange(len(far)), r[i, k0:]) + .012 * v ** 2 * np.sin(a[i] * 8 + .6) + .02 * v ** 2
+            rr = np.interp(q, np.arange(len(far)), r[i, k0:]) + .012 * v ** 2 * np.sin(a[i] * 8 + .6) + .02 * v ** 2 + side * abs(np.sin(a[i])) ** 3 * step(.25, .6, v)
             P[i] = [np.sin(a[i]) * rr, np.interp(q, np.arange(len(far)), yy), np.cos(a[i]) * rr - .01]
         return P
 

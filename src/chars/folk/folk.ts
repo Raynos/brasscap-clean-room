@@ -9,6 +9,7 @@ import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
 import { Face, Soft } from './face';
+import { changes, choice, joined, loadGear, sources, type GearFile, type Worn } from './gear';
 import { prepareGrain } from './grain';
 import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
 import { lips } from './lips';
@@ -164,10 +165,71 @@ export class Folk implements Humanoid {
     this.show();
   }
 
+  /** what they have on, and the file their finds are cut in, once something from it has been worn */
+  private pick = choice({});
+  private gear: GearFile | null = null;
+  private asked = 0;
+  private nearFile: FolkFile | null = null;
+
+  /** the file that holds a level that is in */
+  private held(level: Level): FolkFile | null {
+    return level === 'near' ? this.nearFile : this.file;
+  }
+
+  /** Put these on: each an item's id or its look, or null for their own. What they wore stays on until the new is here. */
+  async dress(worn: Worn): Promise<void> {
+    // (somebody whose clothes do not come off has no wardrobe to send for)
+    if (!changes(this.file, 'mid.wear')) return;
+    const mine = ++this.asked, pick = choice(worn);
+    if (pick.adds.length && !this.gear) this.gear = await loadGear(this.file.base);
+    if (this.gone || mine !== this.asked) return;
+    this.pick = pick;
+    for (const level of ['near', 'mid', 'far'] as const) {
+      const file = this.held(level);
+      if (file) for (const m of this.levels[level]) {
+        const base = m.name.slice(file.info.name.length + 1);
+        if (!changes(file, base)) continue;
+        const old = m.geometry;
+        m.geometry = joined(sources(file, base, this.gear, pick));
+        old.dispose();
+      }
+    }
+  }
+
+  /** Dress only a copy of this body (the character page's, made by SkeletonUtils.clone). What it gives back takes the clothes off
+   *  again: call it when the page closes. The clothes of the body in the world are not touched. */
+  dressPreview(copy: THREE.Object3D, worn: Worn): () => void {
+    const own: THREE.BufferGeometry[] = [];
+    let done = false;
+    const pick = choice(worn);
+    const put = () => {
+      if (done) return;
+      copy.traverse((o) => {
+        const m = o as THREE.SkinnedMesh;
+        const at = this.file.info.name.length + 1;
+        if (!m.isSkinnedMesh || !m.name.startsWith(`${this.file.info.name}.`)) return;
+        const base = m.name.slice(at), file = this.held(base.split('.')[0] as Level);
+        if (!file || !changes(file, base)) return;
+        m.geometry = joined(sources(file, base, this.gear, pick));
+        own.push(m.geometry);
+      });
+    };
+    if (!pick.adds.length || this.gear || !changes(this.file, 'mid.wear')) put();
+    else loadGear(this.file.base).then((g) => {
+      this.gear = g;
+      put();
+    }).catch((e: unknown) => console.warn(`${this.file.info.name} has no wardrobe; the page shows their own clothes`, e));
+    return () => {
+      done = true;
+      for (const g of own) g.dispose();
+    };
+  }
+
   private build(file: FolkFile): void {
     for (const [name, p] of Object.entries(file.info.pieces)) {
-      const [level, piece] = name.split('.') as [Level, string];
-      const geo = geometry(file, name);
+      const [level, piece, part] = name.split('.') as [Level, string, string?];
+      if (part) continue; // (joined to the piece it is worn over)
+      const geo = changes(file, name) ? joined(sources(file, name, this.gear, this.pick)) : geometry(file, name);
       const mesh = new THREE.SkinnedMesh(geo, this.mats[piece]!);
       mesh.name = `${file.info.name}.${name}`;
       mesh.frustumCulled = false;
@@ -193,6 +255,7 @@ export class Folk implements Humanoid {
       this.near = 'coming';
       loadNear(this.file).then((f) => {
         if (this.gone) return;
+        this.nearFile = f;
         this.build(f);
         this.near = 'here';
         this.show();
@@ -206,6 +269,7 @@ export class Folk implements Humanoid {
       }
       this.levels.near = [];
       this.softs.near = [];
+      this.nearFile = null;
       this.near = 'none';
     }
     // the turn goes to a face that is seen (the drifter in a talk is seen from behind), and to whoever speaks before anyone

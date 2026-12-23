@@ -18,10 +18,10 @@ from wear import bone, made
 HAT = 27
 # triangles a part may have near by, at the middle and far off
 TRIS = dict(
-    stetson=(2500, 760, 100), flat=(2500, 760, 100), bowler=(2300, 700, 100), sombrero=(2500, 760, 110), lampcap=(2300, 760, 100),
-    trunk=(1200, 420, 70), sleeves=(1900, 700, 130), duster=(5600, 2100, 300), jacket=(4200, 1600, 230), vest=(2600, 900, 120),
-    poncho=(2200, 1000, 170), plate=(2300, 950, 150), bag=(1700, 560, 60), legs=(1900, 800, 140), boots=(2200, 850, 120),
-    tall=(2300, 900, 130), spurs=(620, 200, 0))
+    stetson=(2200, 760, 100), flat=(2200, 760, 100), bowler=(2000, 700, 100), sombrero=(2200, 760, 110), lampcap=(2000, 760, 100),
+    trunk=(1200, 420, 50), sleeves=(1800, 700, 100), duster=(4550, 2100, 240), jacket=(3500, 1600, 230), vest=(2200, 900, 120),
+    poncho=(2200, 1000, 170), plate=(2300, 950, 150), bag=(1500, 560, 60), legs=(1700, 480, 48), tucked=(1700, 480, 48), boots=(1900, 640, 100),
+    tall=(2000, 640, 100), spurs=(620, 110, 0))
 
 
 class Cut:
@@ -88,7 +88,7 @@ def vest(g, c):
 
 
 def poncho(g, c):
-    return foes.poncho(g, c, g.level)
+    return foes.poncho(g, c, g.level, side=.030)
 
 
 def plate(g, c):
@@ -103,6 +103,11 @@ def bag(g, c):
 
 def legs(g, c):
     return g.once('trousers', lambda: wear.trousers(g.t, c['own trousers'], into=.36, top=1.0))
+
+
+def tucked(g, c):
+    """the same, cut to go into stovepipes"""
+    return wear.trousers(g.t, c['own trousers'], into=.44, top=1.0)
 
 
 def boots(g, c):
@@ -150,7 +155,7 @@ def spurs(g, c):
 
 
 PARTS = dict(stetson=hat('stetson'), flat=hat('flat'), bowler=hat('bowler'), sombrero=hat('sombrero'), lampcap=lampcap, trunk=trunk, sleeves=sleeves,
-             duster=duster, jacket=jacket, vest=vest, poncho=poncho, plate=plate, bag=bag, legs=legs, boots=boots, tall=tall, spurs=spurs)
+             duster=duster, jacket=jacket, vest=vest, poncho=poncho, plate=plate, bag=bag, legs=legs, tucked=tucked, boots=boots, tall=tall, spurs=spurs)
 
 
 def cut(t, level, skull, placed, own, solid):

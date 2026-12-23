@@ -74,6 +74,8 @@ export async function people(): Promise<PeoplePage> {
     f.root.position.set(x, spot.y ?? g.terrain.heightAt(x, z), z);
     f.root.rotation.y = a + Number(q.get('turn') ?? 0) * DEG;
     f.pin = q.get('level') as Level | null;
+    // (&worn=hat_vaquero,coat_serape,boots_vaquera: the ids of what they have on)
+    if (q.get('worn')) await f.dress(Object.fromEntries(q.get('worn')!.split(',').map((id) => [id.split('_')[0]!, id])));
     Object.assign(f.face.mood, MOODS[q.get('mood') ?? 'plain'] ?? {});
     g.gfx.scene.add(f.root);
     const anim = new HumanAnim(f);

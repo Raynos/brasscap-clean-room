@@ -72,3 +72,17 @@ them and ships the file. In the game: `?foes=tin-hand`, or
 - What hangs below the belt takes part of the leg's bone, or the thigh comes
   through it in a lunge.
 - Three tries on a look, then keep the best and write down what is wrong.
+
+## What a drifter can change
+
+`gear.py` cuts the hats, coats and boots a player finds for one drifter's body.
+A person whose JSON says `"changes": true` gets them in `public/people/<id>.gear`,
+fetched when something from it is first worn. `src/chars/folk/gear.ts` says which
+parts and colours each item is, and joins them to the body: no draw is added.
+
+- In the outfit, mark what comes off: `off('coat', pieces)` from `wear.py`. The
+  marks are `front`, `coat`, `bag`, `legs` and `boots`. The hat needs none.
+- What has no mark is never taken off: belt, holster, neck cloth, plait.
+- A new part: a function in `gear.py`, its triangles in `TRIS`, its name in `PARTS`.
+- The dye called `trousers` is the boots' here. Trousers keep their own colour.
+- Look: `?people=drifter-h&worn=hat_vaquero,coat_serape,boots_vaquera`.
