@@ -191,6 +191,17 @@ export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes', 
  *  hand is on the cord, and the small splash under the big one. */
 export const NOT_HERE: Readonly<Record<string, ReadonlySet<string>>> = { hand: new Set(['whistle', 'splash']), river: new Set(['whistle']) };
 
+/** Scenes of small things: a coal, a cigar, a pick a long way off. All that goes on by itself sinks before each of them. */
+const SMALL: ReadonlySet<string> = new Set(['bess', 'hobb', 'crowe']);
+/** It has sunk by then. */
+const BEFORE = 0.2;
+/** For how many seconds from now to make room for what comes next, as the clock goes from `from` to `to`; 0: nothing does. */
+export function roomFor(id: string, from: number, to: number): number {
+  if (!SMALL.has(id)) return 0;
+  const next = due(id, from + BEFORE, to + BEFORE).at(-1);
+  return next ? next.t - to + 0.45 : 0;
+}
+
 /** The cues that came due as the clock went from `from` to `to`. */
 export function due(id: string, from: number, to: number): Cue[] {
   return (SCENE_CUES[id] ?? []).filter((c) => c.t > from && c.t <= to);

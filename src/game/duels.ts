@@ -203,6 +203,11 @@ export class Duels implements System {
     return (!!s.getFlag(`script:duel:open:${st.def.id}`) || !!s.getFlag(`duel:open:${st.def.id}`)) && !s.getFlag(`duel:done:${st.def.id}`);
   }
 
+  /** He will be called out before long: his own body is sent for (game/mobs/body.ts). */
+  soon(id: string): void {
+    this.stands.find((s) => s.def.id === id)?.body.bring();
+  }
+
   /** Call him out. */
   start(id: string): boolean {
     const g = this.g;

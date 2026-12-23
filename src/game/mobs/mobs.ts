@@ -18,6 +18,7 @@ import type { Body } from './body';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
+import { Siege } from './siege';
 import { BACK, FALLEN, counted, mayRise, readFallen, writeFallen, type Fallen } from './fallen-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
@@ -144,6 +145,7 @@ export class Mobs implements System, MobHost {
   focus: Mob | null = null;
   private focusT = 0;
   private spawns: SpawnState[] = [];
+  private siege = new Siege();
   private scanT = 0;
   private rng = new Rng(90210);
   private rand = { next: () => this.rng.next() };
@@ -324,6 +326,7 @@ export class Mobs implements System, MobHost {
     const played = g.state.save.playSeconds;
     const here = this.fallen.size ? g.rpg?.regions?.at(p) : undefined;
     for (const st of this.spawns) {
+      if (this.siege.register(st)) continue;
       const s = st.s;
       const y = s.y ?? p.y;
       const d = Math.hypot(s.x - p.x, s.z - p.z);
@@ -920,6 +923,7 @@ export class Mobs implements System, MobHost {
       this.scan();
     }
 
+    this.siege.update(g, dt);
     this.assignSlots();
     let fighting = 0;
     const L = this.list;
