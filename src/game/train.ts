@@ -66,6 +66,9 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _quat = { x: 0, y: 0, z: 0, w: 1 };
 const _t3 = { x: 0, y: 0, z: 0 };
 
+/** How far off the train is, at most, when somebody wakes at Underhalt to get aboard again, metres. */
+const BACK_FROM = 170;
+
 export class Train implements System {
   readonly vehicles: Vehicle[] = [];
   readonly path: Path;
@@ -222,7 +225,11 @@ export class Train implements System {
     };
     bus.on('train:left', returnForRider);
     bus.on('player:died', returnForRider);
-    bus.on('player:respawned', returnForRider);
+    bus.on('player:respawned', () => {
+      returnForRider();
+      // (he wakes on that platform, and nobody there sees a lap of the canyon: she is in the tunnel already)
+      if (this.returning && !this.scripted && this.wrap(this.underhaltB - this.s) > BACK_FROM) this.jump(this.wrap(this.underhaltB - BACK_FROM));
+    });
     // the headlamp's beam: a cone of lit dust ahead of the pilot
     const cone = new THREE.ConeGeometry(3.4, 30, 18, 1, true);
     cone.translate(0, -15, 0);
