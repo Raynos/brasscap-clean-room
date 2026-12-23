@@ -34,4 +34,4 @@ for arg in "$@"; do
   agent-browser errors 2>/dev/null | head -8 || true
   agent-browser screenshot "$OUT/$name.png" >/dev/null
 done
-agent-browser console 2>/dev/null | grep -i "error\|warn" | sort | uniq -c | sort -rn | head -12 || true
+agent-browser console 2>/dev/null | grep -i -A4 "error\|warn" | cut -c1-600 | head -24 || true
