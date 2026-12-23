@@ -78,21 +78,7 @@ export function bank(d: Dresser, sections: Section[], seed: number) {
   }
 
   function stone(u: number, v: number, yaw: number, size: number, name = 'fall_chips'): void {
-    if (!d.packs.ready || !levelOf(name, 2)) return;
-    const { p, normal, across } = seat(u, v);
-    const chip = name === 'fall_chips';
-    const axis = across.clone().cross(normal);
-    const xf = new Matrix4().makeBasis(across, normal, axis).multiply(new Matrix4().makeRotationY(yaw));
-    if (!chip) xf.multiply(new Matrix4().makeRotationX(-0.62));
-    xf.scale(new Vector3(size, chip ? size : size * 0.64, size));
-    xf.setPosition(p.addScaledVector(normal, -(chip ? 0.105 : 0.32) * size));
-    d.packs.add(name, xf, { bare: true, tint: chip ? [0.29 + r.next() * 0.12, 0.32, 0.48] : [0.52, 0.55, 0.86] });
-    if (!chip) {
-      // A tilted slab's stepped upright boxes would stand out of the slope.
-      const g = shapeOf(name, 2)!.applyMatrix4(xf);
-      d.physics.addTrimesh(new Float32Array(g.getAttribute('position').array), new Uint32Array(g.index!.array));
-      g.dispose();
-    }
+    lay(d, seat(u, v), r, yaw, size, name, 0.62);
   }
 
   // Short streams of chips separated by strips of bare soil.
@@ -105,4 +91,35 @@ export function bank(d: Dresser, sections: Section[], seed: number) {
     }
   }
   return { seat, stone };
+}
+
+/** Where a natural slope already meets the wall, bed the rock in that
+ * surface. The cross-fall is measured over the footprint, not a point. */
+export function onSlope(d: Dresser, x: number, z: number, r: Rng, yaw: number, size: number, name: string): void {
+  const h = (x: number, z: number) => d.ground.heightAt(x, z);
+  const w = Math.min(1.1, 0.95 * size);
+  const normal = new Vector3(h(x - w, z) - h(x + w, z), 2 * w, h(x, z - w) - h(x, z + w)).normalize();
+  // The top map jumps to the mesa above a vertical cliff. Skip that edge.
+  if (normal.y < 0.24 || normal.y > 0.999) return;
+  const across = new Vector3(normal.z, 0, -normal.x).normalize();
+  const p = new Vector3(x, h(x, z), z);
+  lay(d, { p, normal, across }, r, yaw, size, name, Math.acos(normal.y) * 0.46);
+}
+
+function lay(d: Dresser, bed: Seat, r: Rng, yaw: number, size: number, name: string, tilt: number): void {
+  if (!d.packs.ready || !levelOf(name, 2)) return;
+  const { p, normal, across } = bed;
+  const chip = name === 'fall_chips';
+  const axis = across.clone().cross(normal);
+  const xf = new Matrix4().makeBasis(across, normal, axis).multiply(new Matrix4().makeRotationY(yaw));
+  if (!chip) xf.multiply(new Matrix4().makeRotationX(-tilt));
+  xf.scale(new Vector3(size, chip ? size : size * 0.64, size));
+  xf.setPosition(p.addScaledVector(normal, -(chip ? 0.105 : 0.32) * size));
+  d.packs.add(name, xf, { bare: true, tint: chip ? [0.29 + r.next() * 0.12, 0.32, 0.48] : [0.52, 0.55, 0.86] });
+  if (!chip) {
+    // A tilted slab's stepped upright boxes would stand out of the slope.
+    const g = shapeOf(name, 2)!.applyMatrix4(xf);
+    d.physics.addTrimesh(new Float32Array(g.getAttribute('position').array), new Uint32Array(g.index!.array));
+    g.dispose();
+  }
 }
