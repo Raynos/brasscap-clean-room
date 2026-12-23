@@ -16,7 +16,7 @@ import { QUESTS } from '../data/quests';
 import { SPAWN_REGIONS } from '../data/spawns';
 import type { Game } from '../game';
 import type { Mob } from '../mobs/mob';
-import { raidEnd, raidStreet } from '../mobs/haven-logic';
+import { RaidWatch, raidAfter, raidEnd, raidStreet } from '../mobs/haven-logic';
 import { sackModel, seamModel, steerModel, wreckModel } from './art';
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
@@ -54,6 +54,7 @@ const PEOPLE = /rustler|tin_|robber|bandit|outlaw/;
 
 interface Run {
   helped?: boolean;
+  watch?: RaidWatch;
   def: HappeningDef;
   forced: boolean;
   left: number;
@@ -282,6 +283,7 @@ export class Happenings {
   private end(success: boolean, why = ''): void {
     const run = this.run;
     if (!run) return;
+    if (run.watch) this.g.mobs.pointed = null;
     const g = this.g;
     const def = run.def;
     g.mobs.hush = null;
@@ -550,6 +552,14 @@ export class Happenings {
         let alive = 0;
         for (const m of run.mobs) m.dead ? dead++ : alive++;
         run.n = dead;
+        const up = run.mobs.filter((m) => !m.dead && !m.gone);
+        raidAfter(p, up);
+        const { runs, point } = (run.watch ??= new RaidWatch()).step(dt, up);
+        g.mobs.pointed = point;
+        if (point) this.beam(0, point.wpos.x, point.wpos.y, point.wpos.z);
+        else this.beams.show(0, false);
+        // (the clock is for the fight, not for the wait between one wave and the next)
+        if (!runs) run.left += dt;
         if (run.phase === 1) {
           if ((run.pause -= dt) <= 0) this.wave(run);
         } else if (run.wave + 1 < run.def.waves!.length) {
