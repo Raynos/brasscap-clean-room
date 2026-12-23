@@ -176,7 +176,7 @@ export class Mobs implements System, MobHost {
       const mesh = new THREE.Mesh(
         disc,
         new THREE.ShaderMaterial({
-          uniforms: { uT: { value: 0 }, uA: { value: 1 } },
+          uniforms: { uT: { value: 0 }, uA: { value: 1 }, uC: { value: new THREE.Vector3(-9, 9, 1) } },
           vertexShader: `varying vec2 vP; void main(){ vP = position.xz; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
           fragmentShader: `precision highp float; varying vec2 vP; uniform float uT; uniform float uA;
             void main(){ float r = length(vP);
@@ -439,7 +439,7 @@ export class Mobs implements System, MobHost {
     return true;
   }
 
-  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null): void {
+  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null, deck?: number): void {
     const w = this.warns.find((v) => !v.live);
     if (!w) return;
     w.live = true;
@@ -455,6 +455,10 @@ export class Mobs implements System, MobHost {
       w.mesh.position.set(x, y + 0.07, z);
     }
     w.mesh.scale.set(radius, 1, radius);
+    // (on a roof the mark is as wide as the roof)
+    const c = (w.mesh.material as THREE.ShaderMaterial).uniforms.uC!.value as THREE.Vector3;
+    if (f && deck) c.set((-deck - w.mesh.position.x) / radius, (deck - w.mesh.position.x) / radius, radius);
+    else c.set(-9, 9, radius);
     w.mesh.visible = true;
   }
 
@@ -1277,6 +1281,8 @@ export class Mobs implements System, MobHost {
       if (m.dead || m.burrowed) continue;
       const d = m.wpos.distanceTo(pp);
       if (d > 46) continue;
+      // (the boss whose bar is across the top has her name and health there, and not twice)
+      if (m === this.boss && !this.barks.has(m.uid)) continue;
       if (m.aggro || d < 16 || m === this.focus || this.barks.has(m.uid)) want.push(m);
     }
     want.sort((a, b) => a.wpos.distanceToSquared(pp) - b.wpos.distanceToSquared(pp));
@@ -1320,6 +1326,7 @@ export class Mobs implements System, MobHost {
       const bark = this.barks.get(m.uid);
       const text = bark ? bark.text : '';
       if (pl.say.textContent !== text) pl.say.textContent = text;
+      pl.el.classList.toggle('barred', m === this.boss);
       const w = pw * sc;
       const x = clampLabel((_a.x * 0.5 + 0.5) * W, w, W);
       const y = (-_a.y * 0.5 + 0.5) * H;

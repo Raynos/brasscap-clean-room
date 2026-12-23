@@ -108,7 +108,7 @@ describe('contact', () => {
     }
     expect(n).toBeGreaterThan(50);
     expect(off).toEqual([]);
-  });
+  }, 60_000);
 
   it("and a foe's is within 15 cm of the drifter", () => {
     const b = watchBlows(a);

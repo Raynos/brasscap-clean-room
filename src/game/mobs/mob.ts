@@ -26,7 +26,7 @@ export interface MobHost {
   /** Deal a blow to the player; false if it was dodged or out of reach. */
   hurtPlayer(m: Mob, mult: number, o?: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' }): boolean;
   /** Paint a warning on the ground (world space); `frame` carries it on a moving deck. */
-  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null): void;
+  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null, deck?: number): void;
   bomb(m: Mob, from: THREE.Vector3, to: THREE.Vector3, fuse: number, radius: number, mult: number): void;
   spit(m: Mob, from: THREE.Vector3, vel: THREE.Vector3, radius: number, mult: number, gravity: number): void;
   hazard(m: Mob, h: Hazard): void;
@@ -60,6 +60,8 @@ export interface MobFrame {
   maxZ: number;
   /** Footprints (local x/z centre and half extents) of things on the deck to walk round: crates, a cupola. */
   solids?: readonly FrameSolid[];
+  /** Half the width of the deck a blow is painted on, where that is narrower than the blow (a roof). */
+  deck?: number;
   /** World velocity of the frame, if what is thrown from it should carry it (the Queen pacing the train). */
   vel?: THREE.Vector3;
 }
@@ -410,12 +412,12 @@ export class Mob implements MobView {
       const c = a.at === 'self' ? this.pos : this.to;
       if (a.at === 'self') this.to.copy(this.pos);
       this.toWorld(_a.copy(c));
-      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null);
+      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
       this.body.strikeAt?.(this.to, this.pos, this.yaw);
       this.body.attack(a);
     } else if (a.kind === 'erupt') {
       this.toWorld(_a.copy(this.to));
-      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null);
+      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
     } else this.body.attack(a);
     return true;
   }
