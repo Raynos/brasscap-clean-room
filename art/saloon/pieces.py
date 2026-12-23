@@ -7,20 +7,20 @@ from math import pi, tau, sin, cos, sqrt
 from kit import BRASS, DARK, RAW, STEEL, piece, shade
 from shapes import prism
 
-MAHOGANY = 0x76351F
-CHERRY = 0x91462B
+MAHOGANY = 0x482619
+CHERRY = 0x582D20
 RAIL = 0xC48630
 GOLD = 0xF7BC5E
-SHELLAC = 0xAC6034
+SHELLAC = 0x75442A
 EBONY = 0x2F1717
 BLUE = 0x314D77
 CREAM = 0xFFE0AC
 
 
 def inside(k):
-    k.dust = .12
+    k.dust = .05
     k.dust_top = .065
-    k.wear = .41
+    k.wear = .34
     k.rust = .13
 
 
@@ -105,26 +105,32 @@ def mirror_bar(k):
 
 @piece('bottle_shelf', seed=464)
 def bottle_shelf(k):
-    """Six decanters in three pairs. Glass tint comes from the shelf they stand on."""
+    """From the narrow bitters to a flat flask and a bottle on its side."""
     inside(k)
     k.dust = 0
-    for i, x in enumerate((-.893, -.637, -.326, -.094, .433, .732)):
-        with k.at(x, 0, (i % 2 - .5) * .025, s=(1, [.92, 1.09, .9, .77, .87, 1.05][i], 1)):
+    # Centre, belly radius, height, shoulder, neck, colour in the glass.
+    bottles = [(-.885,.082,.383,.63,.31,0x396C47), (-.689,.091,.307,.69,.52,0xBF6C23),
+               (-.49,.065,.4,.56,.45,0x6B95A5), (-.321,.089,.223,.71,.37,0x6B3E37),
+               (.183,.068,.305,.54,.39,0xC37B31), (.351,.079,.387,.77,.4,0x365951),
+               (.55,.098,.265,.75,.51,0x556C8B), (.77,.065,.369,.67,.34,0xAB5224)]
+    for i, (x,w,h,shoulder,neck,c) in enumerate(bottles):
+        down = i == 4
+        y, r = shoulder * h, w * neck
+        with k.at(x, w if down else 0, (i % 2 - .5) * .025, rz=pi/2 if down else 0):
             if k.lod == 2:
-                # Seen from the threshold, the shoulder and lip and one
-                # reflection still say glass in the cheapest view.
-                shape = [(-.096, 0), (.096, 0), (.096, .211), (.036, .272),
-                         (.036, .374), (-.036, .374), (-.036, .272), (-.096, .211)]
-                k.mesh([(x, y, 0) for x, y in shape], [tuple(range(8))], 'glass', k.tint(0xBCBCBC, .2), .69)
-                front(k, -.043, .161, .004, .014, .117, 0xFFFFFF, .8, 'glass')
-                front(k, 0, .353, .005, .094, .03, 0xDEDEDE, .76, 'glass')
-                continue
-            profile = [(.097, 0), (.097, .213), (.039, .267), (.039, .37)]
-            if not k.lod:
-                profile = [(.098, 0), (.098, .215), (.035, .28), (.035, .346), (.046, .353), (.046, .39)]
-            k.lathe(profile, 6 if not k.lod else 5, 'glass', k.tint(0xBBBBBB, .14), .79, limit=80, cap1=True, phase=.5)
-            if not k.lod:
-                front(k, -.029, .156, .094, .009, .103, 0xFFFFFF, .8, 'glass')
+                shape = [(-w,0),(w,0),(w,y),(r,y+.043),(r,h),(-r,h),(-r,y+.043),(-w,y)]
+                k.mesh([(a,b,0) for a,b in shape], [tuple(range(8))], 'glass', c, .69)
+            else:
+                profile = [(w,0),(w,y),(r,y+.043),(r,h)]
+                if k.lod == 0:
+                    profile = [(w,0),(w,y),(r,y+.043),(r,h-.032),(r+.009,h-.023),(r+.009,h)]
+                sides = 4 if k.lod else 6
+                k.lathe(profile, sides, 'glass', c, .76, limit=360/sides+7, cap1=False, phase=.5)
+            z = (.88*w if not k.lod else .71*w) if k.lod != 2 else .004
+            if i in (1,3,5,7):
+                front(k, 0, y*.45, z+.004, w*1.19, y*.48, CREAM if i != 3 else 0xC27F37, .09, 'paper')
+            if not k.lod or k.lod == 2:
+                front(k, -.27*w, y*.81, z+.007, .014, y*.3, 0xFFD48E, .65, 'glass')
 
 
 @piece('long_bar', seed=121)
@@ -132,7 +138,7 @@ def long_bar(k):
     inside(k)
     k.box(0, .508, -.302, 7.2, 1.016, .593, MAHOGANY)
     k.box(0, .07, .022, 7.31, .14, .083, DARK)
-    k.box(0, 1.048, -.23, 7.4, .084, .84, SHELLAC, gloss=.71, ch=.014)
+    k.box(0, 1.048, -.23, 7.4, .084, .84, SHELLAC, gloss=.31, ch=.014, axis=(1,0,0))
     if k.lod < 2:
         for i in range(6):
             if not k.lod:
@@ -191,8 +197,8 @@ def piano(k):
     inside(k)
     near, far = k.lod == 0, k.lod == 2
     k.box(0, .681, .173, 1.49, 1.271, .346, MAHOGANY)
-    k.box(0, 1.317, .2, 1.6, .056, .461, CHERRY, gloss=.51, ch=.01)
-    k.box(0, .657, .457, 1.5, .105, .309, CHERRY, gloss=.41, ch=.01)
+    k.box(0, 1.317, .2, 1.6, .056, .461, CHERRY, gloss=.19, ch=.01, axis=(1,0,0))
+    k.box(0, .657, .457, 1.5, .105, .309, CHERRY, gloss=.18, ch=.01, axis=(1,0,0))
     k.box(0, .052, .2, 1.55, .104, .426, DARK)
     for s in (-1, 1):
         if not far:
@@ -263,10 +269,10 @@ def stool(k):
     inside(k)
     legs(k, .166, .107, .657, MAHOGANY)
     if k.lod == 2:
-        k.lathe([(.194, .628), (.192, .738)], 7, 'leather', 0x9E3221, cap1=True)
+        k.lathe([(.194, .628), (.192, .738)], 7, 'leather', 0x541E21, cap1=True)
         return
     k.lathe([(.148, .608), (.19, .629), (.19, .663)], 10 if k.lod else 14, 'wood', MAHOGANY, cap0=True)
-    k.lathe([(.193, .654), (.205, .697), (.176, .74), (0, .739)], 8 if k.lod else 14, 'leather', 0xAD3525, .38)
+    k.lathe([(.193, .654), (.205, .697), (.176, .74), (0, .739)], 8 if k.lod else 14, 'leather', 0x5A2023, .16)
     if not k.lod:
         for i in range(9):
             a = tau * (i+.5) / 9
@@ -300,7 +306,7 @@ def chair(k):
 @piece('pedestal_table', seed=318)
 def table(k):
     inside(k)
-    n = (16, 12, 8)[k.lod]
+    n = (16, 8, 8)[k.lod]
     if not k.lod:
         profile = [(.125,.041), (.126,.221), (.091,.247), (.091,.301), (.121,.313), (.12,.372),
                    (.081,.389), (.073,.584), (.122,.602), (.127,.645), (.182,.664), (.182,.703)]
@@ -316,7 +322,17 @@ def table(k):
                       .092, 'wood', MAHOGANY, .32, 0, axis=(1,0,0))
                 prism(k, [(.203,0), (.392,0), (.361,.083), (.236,.121)], .087, 'wood', CHERRY, .32, 0, axis=(1,0,0))
     top = [(.521,.68), (.55,.702), (.55,.754), (.527,.768)] if not k.lod else [(.543,.682), (.543,.768)]
-    k.lathe(top, n, 'wood', CHERRY, .45, limit=20, cap0=True, cap1=bool(k.lod), axis=(0,0,1))
+    k.lathe(top, n, 'wood', CHERRY, .13, limit=20, cap0=True, cap1=False, axis=(0,0,1))
+    if k.lod:
+        # An octagonal top in four strips keeps the grain across the
+        # whole board without a radial fan of changing normals.
+        for i in range(-2, 2):
+            a, b = pi*i/4, pi*(i+1)/4
+            x, u = .543*sin(a), .543*sin(b)
+            z, v = .543*cos(a), .543*cos(b)
+            pts = [(x,.768,z), (u,.768,v), (u,.768,-v), (x,.768,-z)]
+            order = (0,1,2) if i == -2 else (0,1,3) if i == 1 else (0,1,2,3)
+            k.mesh(pts, [order], 'wood', k.tint(SHELLAC, .24), .14, (0,0,1))
     if not k.lod:
         # Clip a row of boards to the polygon of the top, keeping the grain.
         for i in range(-4, 4):
@@ -325,7 +341,7 @@ def table(k):
             z, v = .527*cos(a), .527*cos(b)
             pts = [(x,.768,z), (u,.768,v), (u,.768,-v), (x,.768,-z)]
             order = (0,1,2) if i == -4 else (0,1,3) if i == 3 else (0,1,2,3)
-            k.mesh(pts, [order], 'wood', k.tint(SHELLAC, .15), .45, (0,0,1))
+            k.mesh(pts, [order], 'wood', k.tint(SHELLAC, .33), .16, (0,0,1))
 
 
 @piece('spittoon', seed=65)

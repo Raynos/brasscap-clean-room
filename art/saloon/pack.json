@@ -11,7 +11,7 @@
     },
     "bottle_shelf": {
       "why": "the six flights of cobalt, amber and green glass left and right of the mirror",
-      "size": [1.79, 0.43, 0.22],
+      "size": [1.78, 0.40, 0.21],
       "max": [1000, 200, 80],
       "near": [18, 25],
       "far": 26
