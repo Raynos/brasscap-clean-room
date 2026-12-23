@@ -8,7 +8,10 @@ try {
     for (const file of ['hud','phone','play']) await import('/src/ui/'+file+'.css');
     const root = document.createElement('div');
     root.id='ui';
+    const label = document.createElement('div');
+    label.className = 'region';
     root.innerHTML='<div class="target on"><div class="nm"><em>10</em> Acolyte</div><div class="nm state"></div><div class="bar-hp"><b></b><i></i></div></div><div class="bossbar on"><div class="nm"><em>The Deacon</em></div><div class="hp"><b></b><i></i></div></div>';
+    root.append(label);
     document.body.replaceChildren(root);
   })()`);
   for (const [width,height] of [[402,874],[874,402],[375,667],[667,375]]) {
@@ -17,6 +20,11 @@ try {
       const ui=document.querySelector('#ui');
       ui.className='ph '+(innerHeight>innerWidth?'portrait':'landscape');
       const box = s => ui.querySelector(s).getBoundingClientRect();
+      const label = ui.querySelector('.region');
+      for (const name of ['', 'Stagecoach Draw', '']) {
+        label.textContent = name;
+        if (!!box('.region').height !== !!name) throw Error('Place label left an empty strip or hid its name');
+      }
       return [box('.bossbar .hp').bottom,box('.target .nm').top,box('.target').bottom,parseFloat(getComputedStyle(ui).getPropertyValue('--row-say'))];
     })()`);
     console.log({width,height,boss,foe,bottom,voice});

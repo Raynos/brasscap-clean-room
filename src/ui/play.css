@@ -78,6 +78,7 @@
   inset: -12px 0 auto;
   height: 48px;
 }
+#ui.ph:not(.desktop) .region:empty { display: none; }
 #ui.ph:not(.desktop) .region {
   font: 600 15px/18px Georgia, serif;
   text-transform: none;
