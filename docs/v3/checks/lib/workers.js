@@ -5,6 +5,10 @@
 // that leans on workers looks faster on the simulated phone than a slow phone would be.
 // `took` is milliseconds by worker, learnt at full speed, where the page is not itself late
 // in hearing the answer; a worker not in it is taken as it comes.
+// It is a stand-in, not a slow thread: the whole time from asking to answering is stretched,
+// so the worker's own starting up and the copying of what is sent are stretched with the
+// work, and a worker asked many small things would pay on each. The game's three answer
+// once each. `../workers-proof.mjs` shows what it does to a busy loop and to a quick reply.
 (() => {
   const W = window.Worker;
   if (!W) return;
