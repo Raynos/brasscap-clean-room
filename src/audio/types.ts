@@ -34,6 +34,11 @@ export const SFX_NAMES = [
   // world
   'bell_toll', 'crow', 'wind_gust', 'thunder_far', 'creak', 'pick_clink',
   'drip', 'rockfall', 'door', 'batwing', 'chest_open', 'glass_break', 'target_ding',
+  // one scene each (game/foley.ts)
+  'wicks', 'seam_open', 'plates_move', 'glasses', 'intake',
+  'rope', 'knot', 'bell_held', 'firebox', 'shovel', 'coal', 'cigar', 'fuse_run', 'cage',
+  'drain', 'bail', 'deep_breath', 'gasp', 'skid', 'grit', 'steam_shut', 'ratchet',
+  'rails', 'swell', 'breach', 'sheets', 'beams', 'wave',
   // ui
   'ui_click', 'ui_open', 'ui_close', 'ui_equip', 'ui_error',
   'coin', 'loot', 'loot_rare',
@@ -73,6 +78,8 @@ export interface PlayOpts {
   pitch?: number;
   /** Seconds to wait before playing. */
   delay?: number;
+  /** It belongs to a scene, and stops with it when the scene is skipped (Engine.strike). */
+  scene?: boolean;
 }
 
 export interface LoopHandle {

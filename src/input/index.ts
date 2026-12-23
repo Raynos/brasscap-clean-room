@@ -68,6 +68,8 @@ export interface Input {
   /** Desktop: ask for pointer lock on the canvas (call from a click). */
   attach(canvas: HTMLCanvasElement): void;
   readonly pointerLocked: boolean;
+  /** Desktop: in play, and the mouse does not turn the view: the browser has not given it (back) to the game. */
+  readonly mouseLoose: boolean;
 
   /** Touch: the HUD registers its buttons. Returns an unbind function. */
   bindButton(el: HTMLElement, action: Action, opts?: ButtonOpts): () => void;
@@ -184,6 +186,10 @@ class InputImpl implements Input, Core {
     return this.kbm.locked;
   }
 
+  get mouseLoose(): boolean {
+    return this.kbm.loose;
+  }
+
   private gate(a: Action): boolean {
     return this._enabled || passes(a, this.holders);
   }
@@ -231,6 +237,7 @@ class InputImpl implements Input, Core {
 
   endFrame(): void {
     this.actions.endFrame();
+    this.kbm.endFrame();
     this.lx = 0;
     this.ly = 0;
     // Taps seen by a frame are let go; the game sees `released` next frame.
@@ -271,7 +278,7 @@ class InputImpl implements Input, Core {
       this.pendY = 0;
       this.touch.cancelGameplay();
       this.kbm.exitLock();
-    }
+    } else this.kbm.wantLock();
   }
 
   attach(canvas: HTMLCanvasElement): void {

@@ -78,6 +78,12 @@ function isTyping(t: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || t.isContentEditable;
 }
 
+/** Something with a click of its own: a button, a link, a field. */
+function onControl(t: EventTarget | null): boolean {
+  const e = t as Element | null;
+  return typeof e?.closest === 'function' && !!e.closest('button, a, input, textarea, select, [role="button"]');
+}
+
 export class KbmInput {
   moveX = 0;
   moveY = 0;
@@ -91,6 +97,8 @@ export class KbmInput {
   private wheelAt = 0;
   private wheelLastEvt = 0;
   private releasingLock = false;
+  /** The hands are free again, or a key was pressed with the mouse loose: ask for it at the end of this frame. */
+  private askLock = false;
   private lastPauseAt = -1e9;
 
   constructor(private core: Core) {
@@ -115,18 +123,39 @@ export class KbmInput {
     return HAS_DOM && this.canvas !== null && document.pointerLockElement === this.canvas;
   }
 
+  /** In play at a desk with the mouse loose: it does not turn the view until a click or a key gets it back. */
+  get loose(): boolean {
+    const c = this.canvas;
+    return HAS_DOM && !!c && !this.locked && this.core.enabled && this.core.device === 'kbm' && typeof c.requestPointerLock === 'function';
+  }
+
   attach(canvas: HTMLCanvasElement): void {
     if (!HAS_DOM) return;
     if (this.canvas !== canvas) {
       this.canvas = canvas;
       canvas.addEventListener('contextmenu', (e) => e.preventDefault());
       canvas.addEventListener('mousedown', (e) => {
-        // Clicking the game re-grabs the mouse (the click itself is not an attack).
-        if (!this.locked && this.core.enabled && this.canvas === canvas) this.requestLock();
         if (e.button === 1) e.preventDefault();
       });
     }
     this.requestLock();
+  }
+
+  /** The last who held the hands let go: the mouse turns the view again. */
+  wantLock(): void {
+    this.askLock = true;
+  }
+
+  /**
+   * After the game has had its frame, so a key that shut one page and opened the next asks for nothing. The press
+   * that shut it still counts as the player's own for the browser; where it refuses all the same (for about a
+   * second after Escape took the mouse from the game), the next key or click asks again. Not while Escape is
+   * down: given the mouse then, Chrome took the rest of the same press for "let go", and the pause menu came up.
+   */
+  endFrame(): void {
+    if (!this.askLock || this.keys.has('Escape')) return;
+    this.askLock = false;
+    if (this.loose) this.requestLock();
   }
 
   private requestLock(): void {
@@ -175,7 +204,12 @@ export class KbmInput {
       // unrequested unlock during gameplay as a pause request.
       if (!this.releasingLock && this.core.enabled) this.pause();
     }
-    this.releasingLock = false;
+    // Granted after a page had opened: the page needs the pointer. Let go for a page that is shut by now: ask again.
+    if (now && !this.core.enabled) this.exitLock();
+    else {
+      if (!now && this.releasingLock) this.askLock = true;
+      this.releasingLock = false;
+    }
     this.lockedFlag = now;
   };
 
@@ -203,6 +237,7 @@ export class KbmInput {
       if (t - this.lastPauseAt < 300) a = null;
       else this.lastPauseAt = t;
     }
+    if (code !== 'Escape' && this.loose) this.askLock = true;
     this.keys.set(code, a);
     if (a) this.core.actions.set(a, `key:${code}`, true);
     this.updateMove();
@@ -251,7 +286,12 @@ export class KbmInput {
   };
 
   private onMouseDown = (e: MouseEvent) => {
-    if (!this.locked) return;
+    if (!this.locked) {
+      // A click anywhere but on a button gets the mouse back (the click itself is not an attack).
+      // (a finger makes mouse events too, and has no use for it)
+      if (this.core.enabled && this.core.device !== 'touch' && !onControl(e.target)) this.requestLock();
+      return;
+    }
     const a: Action | null = e.button === 0 ? 'attack' : e.button === 2 ? 'aim' : null;
     if (!a) return;
     e.preventDefault();

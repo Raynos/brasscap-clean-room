@@ -23,8 +23,7 @@ The great columns still give cover in the fight.
 
 ## Cost
 
-63 placements, 106,199 bytes downloaded. All packs on this branch
-total 2,827,705 bytes. The seam takes 997 / 584 / 168 triangles.
+Before stamping, 63 placements took 106,199 bytes downloaded. The seam takes 997 / 584 / 168 triangles.
 The pack shares the field draw. In 17 simulated phone views the field
 peaked at 5,773 triangles of 46,000 and kept full detail for distance.
 Turning the pack on took the fixed geometry of the workings from
@@ -44,10 +43,28 @@ Simulated phone at 402 × 874 and 3×. Reproduce on port 5315 with
 | Loading cases | 101 → 101 | 257,633 → 255,978 |
 | Columns | 160 → 159 | 554,722 → 553,325 |
 
+## Tin Hand stamp
+
+[Simulated phone](choices/mother-lode/stamp-simulated.jpg) ·
+[Desktop](choices/mother-lode/stamp-desktop.jpg)
+
+The white wire needles now shade from a blue root to a cool point.
+The top bar is skewed by 18 degrees and stamped on three faces.
+The pile costs 342 / 94 / 30 triangles, up from 306 / 58 / 30.
+In the simulated phone close view that takes the field from 3,914
+to 3,986 triangles with 91 draws across the frame either way.
+The final pack is 107,843 bytes. Together the packs on this branch
+total 2,829,349 bytes before the tenth merge.
+
+[Closed points on the simulated phone](choices/mother-lode/needles-simulated.jpg)
+show the bank sprays. Each point now has four facets and a closed root.
+The seven needles still take 42 triangles, with 35 vertices instead of
+42. All 3,640 rays to their interiors hit an outward face. At arm's
+length the lens still clears a patch in the nearest rock.
+
 ## What still shows
 
-The old white splinters on the high banks are much brighter than
-the new blue shoots. Some low tips disappear into the uneven rock.
+Some low tips disappear into the uneven rock.
 In extreme close-up the camera can cut away the near side of the
 table. For the close views of the drill the focus sits just in front
 of the steel. The full desktop column view varied from 251 to 302 draws
@@ -57,4 +74,4 @@ The first [study beside the painting](choices/mother-lode/vein.jpg)
 shows why the pale continuous ridge was broken up. The first pass
 on [simulated phone](choices/mother-lode/drill-simulated.jpg) and
 [desktop](choices/mother-lode/drill-desktop.jpg) shows the old leg
-crossing the drill. TypeScript and 83 focused checks passed.
+crossing the drill. TypeScript and 86 focused checks passed.
