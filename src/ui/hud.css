@@ -1514,6 +1514,10 @@
   margin-bottom: 2px;
   text-shadow: 0 1px 3px #000;
 }
+/* (a banner has the word while it is up: "The Long Drop" lay over a line about the coffee) */
+#ui.bn .plate .say {
+  visibility: hidden;
+}
 .plate .say:not(:empty) {
   background: rgba(27, 15, 11, 0.7);
   border: 1px solid rgba(214, 169, 78, 0.4);

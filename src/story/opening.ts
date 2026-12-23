@@ -3,6 +3,7 @@
 // It is the real train on the real loop, held at one speed with its own crew
 // kept off. Until the hand on the cord has been seen nobody dies and nobody
 // leaves: a fall is caught. Then Bess, the river, and Sato's bank.
+import { comesOn } from '../chars/folk/cast';
 import * as THREE from 'three';
 import { disposeTree, retire } from '../render/dispose';
 import { bus } from '../core/events';
@@ -152,6 +153,7 @@ export class Opening {
     this.hang();
     this.storm(true);
     const cue = less(2.6);
+    this.st.later(cue + 5, () => comesOn('sato_bank', this.g.gfx));
     this.st.later(cue + 0.6, () => {
       this.waitingForCue = false;
       if (!this.walked && !this.st.page.names)

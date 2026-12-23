@@ -2,6 +2,7 @@
 import { Dresser, type StaticSolids } from './dress';
 import { buildBootHill } from './places/boothill';
 import { buildBrasscap } from './places/brasscap';
+import { buildBankLadders } from './places/banks';
 import { buildCanyonCamps } from './places/camps';
 import { buildHalt, buildLineLamps, buildLongDrop } from './places/canyon';
 import { buildCrossings } from './places/crossings';
@@ -40,6 +41,7 @@ export function placeWorld(d: Dresser, onProgress: (f: number) => void): Railroa
   buildLongDrop(d, keep);
   buildLineLamps(d, rail);
   buildCanyonMouths(d, keep);
+  buildBankLadders(d);
   buildCanyonCamps(d, keep);
   buildScree(d);
   buildPerdition(d, keep);

@@ -27,13 +27,19 @@ interface Cut {
 // Keep just the two little crops. The body continues to blink, change level and
 // grip its own weapons without writing into these buffers (or vice versa).
 function cut(file: FolkFile, side: number, cloth: boolean): Cut {
-  const name = cloth ? 'mid.wear' : 'mid.flesh';
+  const out: Cut = { rest: [], closed: [], index: [], uv: [], color: [] };
+  // (the coat is a piece of its own, and what is left in `mid.wear` has no arms: looked for only there, the sleeve
+  // was a bare lining, thin as a cane)
+  for (const name of cloth ? Object.keys(file.info.pieces).filter((n) => n.startsWith('mid.wear')) : ['mid.flesh']) add(out, file, side, cloth, name);
+  return cloth ? out : joinSkin(out);
+}
+
+function add(out: Cut, file: FolkFile, side: number, cloth: boolean, name: string): void {
   const geo = geometry(file, name);
   const { position, skinIndex, color, uv } = geo.attributes;
   const hand = side > 0 ? B.handL : B.handR;
   const fore = side > 0 ? B.foreL : B.foreR;
   const remap = new Int32Array(position.count).fill(-1);
-  const out: Cut = { rest: [], closed: [], index: [], uv: [], color: [] };
   for (let i = 0; i < position.count; i++) {
     const bone = skinIndex.getX(i);
     if ((bone !== hand && bone !== fore) || position.getY(i) > 1.18) continue;
@@ -58,7 +64,6 @@ function cut(file: FolkFile, side: number, cloth: boolean): Cut {
       if (j >= 0) out.closed[j].add(delta.fromArray(by, i * grip.by.size));
     }
   }
-  return cloth ? out : joinSkin(out);
 }
 
 // The packed body splits vertices at shading seams. Grip deltas there
@@ -124,12 +129,15 @@ function soften(m: MeshBuilder, uv: number[]) {
   });
 }
 
-const cuts = new WeakMap<FolkFile, Map<number, { skin: Cut; coat: Cut }>>();
+const cuts = new WeakMap<FolkFile, Map<number, { skin: Cut; coat?: Cut }>>();
 function crop(file: FolkFile, side: number) {
   let arms = cuts.get(file);
   if (!arms) cuts.set(file, arms = new Map());
   let arm = arms.get(side);
-  if (!arm) arms.set(side, arm = { skin: cut(file, side, false), coat: cut(file, side, true) });
+  if (!arm) {
+    const coat = cut(file, side, true);
+    arms.set(side, arm = { skin: cut(file, side, false), coat: coat.index.length ? coat : undefined });
+  }
   return arm;
 }
 

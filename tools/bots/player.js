@@ -410,6 +410,14 @@
       }
       // nothing he does tells on this one: on with the errand
       if (on.uid !== m.uid || m.hp < on.hp) on = { uid: m.uid, hp: m.hp, t: secs() };
+      else if (secs() - on.t > 8 && m.def.boss && !g.train.riding && m.wpos.y - pl().y > 2.5) {
+        // (under the boards she stands on: up to her, by whatever way there is)
+        log(`goes up to ${m.def.id}: she is ${f0(m.wpos.y - pl().y)} m up`);
+        still();
+        await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 3, { run: true, max: 40, dy: 1.6 });
+        on.t = secs();
+        continue;
+      }
       else if (secs() - on.t > 12 && !m.def.boss && !g.train.riding) {
         shy.set(m.uid, secs() + 45);
         log(`lets ${m.def.id} be: 12 s and not a scratch (${f0(m.wpos.y - pl().y)} m up)`);

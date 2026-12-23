@@ -7,7 +7,8 @@ import { plantOnRungs } from '../chars/rungs';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUPS_PLATFORM, RAPIER } from '../physics/physics';
-import { LADDERS, type Ladder } from '../world/houses';
+import { along, CLIMBABLE } from '../world/bank-ladders';
+import type { Ladder } from '../world/houses';
 import type { Game, System } from './game';
 import { CLIMB, slideSpeed } from './ladders-logic';
 
@@ -40,7 +41,7 @@ export class Ladders implements System {
     this.g = g;
     this.floor = g.physics.world.createCollider(RAPIER.ColliderDesc.cuboid(0.3, 0.05, 0.3).setTranslation(0, -400, 0).setCollisionGroups(GROUPS_PLATFORM));
     this.floor.setEnabled(false);
-    for (const l of LADDERS) {
+    for (const l of CLIMBABLE) {
       for (const end of ['bottom', 'top'] as const) {
         const p = l[end];
         g.rpg.interact.add({
@@ -69,7 +70,8 @@ export class Ladders implements System {
     this.sliding = false;
     this.y = atTop ? l.y1 - 0.25 : l.y0 + 0.2;
     this.from.copy(pl.pos);
-    this.to.set(l.x, this.y, l.z);
+    const [x, z] = along(l, this.y);
+    this.to.set(x, this.y, z);
     pl.mode = 'ride';
     pl.vel.set(0, 0, 0);
     this.floor.setEnabled(true);
@@ -81,6 +83,11 @@ export class Ladders implements System {
       this.hinted = true;
       bus.emit('toast', { text: 'Stick to climb. Hold dodge to slide down. Jump lets go.', kind: 'info' });
     }
+  }
+
+  private spot(l: Ladder): [number, number, number] {
+    const [x, z] = along(l, this.y);
+    return [x, this.y, z];
   }
 
   /** Let go where you are (a jump, a death, a fast travel). */
@@ -163,7 +170,7 @@ export class Ladders implements System {
     this.y += vy * dt;
 
     if (input.pressed('jump')) {
-      this.put(l.x, this.y, l.z, l.yaw);
+      this.put(...this.spot(l), l.yaw);
       this.release(true);
       return;
     }
@@ -190,14 +197,15 @@ export class Ladders implements System {
       const mid = Math.sin(((this.y - l.y0) / (l.y1 - l.y0)) * Math.PI);
       sx = Math.sin(this.sway) * 0.16 * mid;
     }
-    this.put(l.x - Math.cos(l.yaw) * sx, this.y, l.z + Math.sin(l.yaw) * sx, l.yaw);
+    const [x, , z] = this.spot(l);
+    this.put(x - Math.cos(l.yaw) * sx, this.y, z + Math.sin(l.yaw) * sx, l.yaw);
 
     // hands smoking on the rails
     if (this.sliding) {
       this.dustT -= dt;
       if (this.dustT <= 0) {
         this.dustT = 0.07;
-        g.vfx.dust(_v.set(l.x + Math.sin(l.yaw) * 0.3, this.y + 1.5, l.z + Math.cos(l.yaw) * 0.3), 0.25);
+        g.vfx.dust(_v.set(x + Math.sin(l.yaw) * 0.3, this.y + 1.5, z + Math.cos(l.yaw) * 0.3), 0.25);
       }
     }
   }
@@ -210,9 +218,15 @@ export class Ladders implements System {
     this.sliding = false;
   }
 
+  /** The ladder as the hands find it: on a leaning one, the piece before him. */
+  private upright(l: Ladder): Ladder {
+    const [x, z] = along(l, this.y);
+    return x === l.x && z === l.z ? l : { ...l, x, z };
+  }
+
   update(_dt: number): void {
     const l = this.on;
-    plantOnRungs(this.g.player.human, this.phase === 'on' ? l : null, this.y, this.sliding);
+    plantOnRungs(this.g.player.human, this.phase === 'on' && l ? this.upright(l) : null, this.y, this.sliding);
     if (!l) return;
     const pl = this.g.player;
     const a = pl.anim;

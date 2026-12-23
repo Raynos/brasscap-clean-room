@@ -337,6 +337,7 @@ export class Game {
     const rider = drifterOf(pick);
     const body = q.has('oldbody') ? undefined : await (chosen ?? loadRider(rider));
     g.player = new Player(physics, g.gfx.scene, pick == null ? undefined : rider.look, body);
+    g.player.bed = (x, z) => g.terrain.heightAt(x, z);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
     // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
