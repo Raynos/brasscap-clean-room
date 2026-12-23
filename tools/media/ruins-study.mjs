@@ -27,7 +27,18 @@ const lenses = {
   'mother-lode': [
     ['entrance', [398, 10, 408], [388, 12, 450], [394, 7.7, 417], 66, 55],
     ['drill', [399, 10.1, 426], [407.3, 11, 435.2], [395, 7.2, 420], 75, 52],
-    ['seam', [403.2, 10.6, 432], [406.5, 10.9, 434.8], [395, 7.2, 420], 82, 58],
+    ['seam', [402.03, 10.4, 427.6], [404.8, 10.9, 433.2], [395, 7.2, 420], 82, 58],
+    ['bit', [400.7, 9.9, 432], [404.85, 10, 433.6], [395, 7.2, 420], 86, 62],
+    ['approach', [401.32, 8.57, 427.6], [402.87, 8.58, 431.82], [395, 7.2, 420], 79, 54],
+    ['steel', [400.88, 8.79, 432.34], [402.97, 8.34, 431.83], [395, 7.2, 420], 69, 49],
+    ['bank', [399.27, 12.25, 429.4], [403.4, 9.32, 432.7], [395, 7.2, 420], 91, 57],
+    ['assay', [405.9, 9.58, 427.42], [407.18, 8.02, 425.59], [399, 7.2, 421], 91, 57],
+    ['samples', [406.23, 8.82, 425.28], [406.99, 8.095, 425.27], [399, 7.2, 421], 74, 52],
+    ['spoil', [400.58, 7.43, 430.35], [401.44, 6.83, 431.85], [395, 7.2, 420], 79, 58],
+    ['fan', [381.74, 7.87, 416.02], [380.06, 7.45, 415.74], [393, 7.2, 421], 65, 50],
+    ['spear', [380.56, 7.24, 420.53], [378.66, 6.66, 420.04], [393, 7.2, 421], 66, 52],
+    ['sprout', [403.06, 6.74, 428.4], [404.37, 6.28, 428.53], [395, 7.2, 420], 64, 49],
+    ['bars', [383.89, 8.42, 430.19], [382.9, 8, 431.7], [393, 7.2, 421], 66, 50],
     ['table', [405.9, 9.21, 426.5], [407.2, 8.12, 425.65], [399, 7.2, 421], 68, 55],
     ['stands', [386, 9.1, 417], [379.2, 10.5, 414.4], [393, 7.2, 421], 75, 57],
     ['back', [385.2, 9.7, 429], [382.6, 8.25, 431.8], [393, 7.2, 421], 76, 55],
@@ -52,7 +63,10 @@ try {
   console.log(await p.eval('[innerWidth,innerHeight,devicePixelRatio,MEDIA.A.g.gfx.tier.name]'));
   for (const [name, eye, at, park, narrow, wide] of lenses[site]) {
     if (wanted.length && !wanted.includes(name)) continue;
-    const view = [eye, at, park, phone ? narrow : wide];
+    // At arm's length keep the sight line but focus just short of the object.
+    // A focus behind the face asks the lens to cut a hole through it.
+    const focus = ['bit', 'bank', 'approach', 'steel', 'samples', 'spoil', 'bars'].includes(name) ? at.map((a, i) => eye[i] + 0.52 * (a - eye[i])) : at;
+    const view = [eye, focus, park, phone ? narrow : wide];
     console.log(name, await p.eval('(' + take.toString() + ')(' + JSON.stringify(view) + ')', 90000));
     writeFileSync('.shots/' + [site, tag, tier, name].join('-') + '.jpg', await p.shot(w, h, phone ? 0.75 : 1, 94));
   }

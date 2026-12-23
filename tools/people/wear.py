@@ -660,6 +660,8 @@ def hat(colour, band, style='sheriff', fine=1.):
     def crown(u, t):
         a = u * 2 * np.pi
         x, z = np.sin(a), np.cos(a)
+        if 'crown' in S:
+            return S['crown'](x, z, t, base, tall)
         pinch = np.exp(-((np.abs(a if a < np.pi else a - 2 * np.pi) - .55) / .34) ** 2) * step(.45, 1, t)
         r = 1 - S['pinch'] * pinch
         return np.array([(96 - S['taper'] * t * t - 6 * t * z) * x * r, base - 3 + 2 * x + 3 * z + tall * t - (8 + 20 * z * z) * t ** 3, -76 + (113 - 27 * t * t) * z * r - 6 * t])
@@ -723,6 +725,8 @@ def hat(colour, band, style='sheriff', fine=1.):
 
 def hat_brim(style='sheriff'):
     """the brim as a leaning oval, for the shade it throws on the face: mm"""
+    if 'brim' in HATS[style]:
+        return HATS[style]['brim']
     return dict(sheriff=dict(y=47, z=-76, rx=160, rz=168), drifter=dict(y=43, z=-76, rx=246, rz=240), slouch=dict(y=42, z=-76, rx=172, rz=180))[style]
 
 

@@ -39,7 +39,7 @@ export class Daily {
 
   constructor(private readonly game: Game) {
     this.today();
-    bus.on('enemy:killed', (e) => this.killed(e.defId));
+    bus.on('enemy:killed', (e) => this.killed(e.defId, e.camp));
     bus.on('region:entered', ({ regionId }) => this.entered(regionId));
   }
 
@@ -80,10 +80,10 @@ export class Daily {
     return d ? this.ruleFor(d.id) : null;
   }
 
-  private killed(defId: string): void {
+  private killed(defId: string, camp?: string): void {
     const look = getEnemy(defId)?.look;
     for (const p of this.posters()) {
-      if (!countsFor(p, defId, look) || posterCount(this.flags, p) >= p.need) continue;
+      if (!countsFor(p, defId, look, camp) || posterCount(this.flags, p) >= p.need) continue;
       const n = countPoster(this.flags, p);
       bus.emit('toast', { text: n >= p.need ? `${p.name}: done. The board pays.` : `${p.name} ${n}/${p.need}`, kind: 'quest' });
     }

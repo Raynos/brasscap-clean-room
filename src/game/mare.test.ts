@@ -1,6 +1,7 @@
 // The mare by the real buttons, on a bare floor: whistle and up in under four
 // seconds, off she walks when a fight starts, and the rope works from her back.
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import * as THREE from 'three';
 import { input } from '../input';
 import { DT, arena, type Arena } from './arena.node';
 
@@ -172,4 +173,25 @@ describe('the mare', () => {
       expect(m.hp).toBeLessThan(hp);
       expect(down).toBeGreaterThan(0.5);
     });
+});
+
+it('is set down on the ground under open sky: never on a roof, beside the drifter or below them, nor under one', () => {
+  const ph = A.g.physics;
+  // a station: a canopy 4.2 m up over the platform's one side, a shed's roof on the other
+  const canopy = ph.addBox(new THREE.Vector3(-7, Y + 4.2, 0), new THREE.Vector3(6, 0.12, 14));
+  const shed = ph.addBox(new THREE.Vector3(9, Y + 1, 0), new THREE.Vector3(4, 1, 5));
+  ph.world.propagateModifiedBodyPositionsToColliders();
+  run(0.2);
+  try {
+    for (const [x, z] of [[-6, 0], [-10, 8], [9, 0]] as const) expect(H.ground(x, z, Y, false), `${x}, ${z}`).toBeNull();
+    // the drifter up on something three metres high: the shed's roof is no lower ground for her
+    expect(H.ground(9, 0, Y + 3, false)).toBeNull();
+    expect(H.ground(0, 9, Y, false)).toBeCloseTo(Y, 1);
+    expect(H.placeNear()).toBe(true);
+    expect(H.pos.y).toBeCloseTo(Y, 1);
+    expect(H.pos.x).toBeGreaterThan(-1);
+  } finally {
+    ph.world.removeCollider(canopy, false);
+    ph.world.removeCollider(shed, false);
+  }
 });

@@ -1,0 +1,45 @@
+{
+ "name": "spike",
+ "views": { "quarter": [1075, 0, 1672, 540] },
+ "mirror": true,
+ "shut": true,
+ "outline": [[112, 64], [80, 72], [40, 76], [0, 74], [-35, 73], [-70, 68], [-100, 59], [-160, 72]],
+ "chin": [[-50, 66], [-72, 60], [-92, 48], [-104, 39], [-125, 52]],
+ "root": [0.022, 0.016, 0.013],
+ "hairline": 42,
+ "temples": -38,
+ "flatten": 0.7,
+ "lines": 0.58,
+ "tint": [0.94, 0.95, 1.0],
+ "skin": [0.18, 0.068, 0.039],
+ "brow": 30,
+ "brow tail": 54,
+ "beard": -108,
+ "lashes": { "upper": 18, "lower": 6, "length": 5 },
+ "moustache": { "many": 92, "wide": 34, "drop": 12, "grey": 0.32, "thick": 7, "full": 5 },
+ "whiskers": true,
+ "hat": "railhand",
+ "outfit": "spike",
+ "hair": { "cut": "curling", "many": 100, "whiskers": 36, "grey": 0.51, "curl": 1.65, "low": [-8, -32], "start": 65, "seed": 19, "full": 0.42 },
+ "bare": 1.0,
+ "playerHands": true,
+ "shape": { "0": -0.34, "1": -0.52 },
+ "colours": {
+  "hat": "825632", "band": "492e23", "coat": "824626", "fleece": "dbb993", "shirt": "4c515c",
+  "trousers": "433733", "boots": "56392c", "lace": "af7d4c", "belt": "4d2c1e", "holster": "743820",
+  "brass": "c58a3c", "glove": "c99359", "iron": "5d5249", "wood": "754027"
+ },
+ "look": {
+  "iris": [0.075, 0.031, 0.012], "ring": [0.012, 0.006, 0.004],
+  "hairRoot": [0.015, 0.012, 0.011], "hairTip": [0.056, 0.041, 0.036],
+  "grey": [0.25, 0.22, 0.21], "gloss": 0.25
+ },
+ "rest": { "smileL": 0.28, "smileR": 0.43, "squint": 0.15, "browUp": 0.15, "browOutL": 0.18 },
+ "parts": { "guns": 1, "hammer": [0.113, 0.83, -0.177] },
+ "tidy": true,
+ "levels": [
+  { "hands": 2200, "wear": 12500 },
+  { "flesh": 3600, "hands": 700, "hair": 1480, "wear": 6550 },
+  { "flesh": 560, "hands": 100, "hair": 210, "wear": 1190 }
+ ]
+}

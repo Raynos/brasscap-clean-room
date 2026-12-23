@@ -167,17 +167,24 @@ it('the raid comes in waves from both ends: shouted first, the next when one man
   const came: number[] = [];
   let t = 0;
   let won = false;
-  bus.on('toast', () => calls.push(t));
-  type Man = { dead: boolean; left: number; aggro: boolean; wpos: Vector3 };
+  // (Mags's own voice, by line: story/script.ts)
+  const said: unknown[] = [];
+  bus.on('script', ({ key, value }) => {
+    if (key !== 'shout') return;
+    calls.push(t);
+    said.push(value);
+  });
+  type Man = { dead: boolean; left: number; hp: number; dist: number; aggro: boolean; alerted: boolean; home: { x: number; y: number; z: number }; wpos: Vector3 };
   const run = { def, wave: 0, phase: 0, pause: 0, n: 0, left: 180, need: 0, mobs: [] as Man[], site: { x: 0, y: 0, z: 0 } };
   const h = Object.assign(Object.create(Happenings.prototype), {
-    g: { state: { dead: false }, rpg: { region: 'brasscap', town: { drifters: [] } }, player: { pos: { x: 228, y: 250, z: 82 } }, sound: { cue() {} } },
+    g: { state: { dead: false }, rpg: { region: 'brasscap', town: { drifters: [] } }, player: { pos: { x: 228, y: 250, z: 82 } }, sound: { cue() {} }, mobs: { pointed: null } },
+    beams: { set() {}, show() {} },
     end: (ok: boolean) => (won = ok),
     // (each falls five seconds after the one before)
     wave(r: typeof run) {
       r.phase = 0;
       came.push(t);
-      def.waves![r.wave]!.foes.forEach((_, i) => r.mobs.push({ dead: false, left: 5 * (i + 1), aggro: true, wpos: new Vector3(228, 250, 80) }));
+      def.waves![r.wave]!.foes.forEach((_, i) => r.mobs.push({ dead: false, left: 5 * (i + 1), hp: 9, dist: 8, aggro: true, alerted: false, home: { x: 0, y: 0, z: 0 }, wpos: new Vector3(228, 250, 80) }));
     },
   });
   h.setup(run);
@@ -191,5 +198,6 @@ it('the raid comes in waves from both ends: shouted first, the next when one man
   expect(run.mobs.length).toBe(12);
   expect(most).toBeLessThanOrEqual(5);
   expect(came.length).toBe(3);
+  expect(said).toEqual(['14.01', '14.02', '14.03']);
   came.forEach((at, i) => expect(at - calls[i]!, `wave ${i + 1}`).toBeGreaterThanOrEqual(3.8));
 });

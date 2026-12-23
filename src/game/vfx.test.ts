@@ -217,6 +217,27 @@ describe('travel and blast', () => {
 });
 
 describe('light and air', () => {
+  it('scales both halos with the wick and leaves reflected light invisible', () => {
+    const { mesh, step, count } = stage();
+    const lamp = lights.add(at, 0xffa550, 5, { flicker: 0.1 });
+    try {
+      const pos = mesh.geometry.getAttribute('position');
+      step(0);
+      const radii = [pos.getX(1), pos.getX(25)];
+      lamp.haloScale = 1 / 3;
+      step(0);
+      expect(count()).toBe(16);
+      expect(pos.getX(1)).toBeCloseTo(radii[0]! / 3);
+      expect(pos.getX(25)).toBeCloseTo(radii[1]! / 3);
+      lamp.haloScale = 0;
+      step(0);
+      expect(count()).toBe(0);
+      expect(lamp.intensity).toBe(1);
+    } finally {
+      lights.remove(lamp);
+    }
+  });
+
   it('uses the light position and drops both nested cards as soon as the lamp goes out', () => {
     const { step, count } = stage();
     const lamp = lights.add(at, 0xffa550, 11, { flicker: 0.12 });
