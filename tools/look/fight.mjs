@@ -14,6 +14,7 @@ const deacon='boss_deacon',bess='boss_bess',hobb='boss_ma_hobb',crowe='boss_crow
 const gun='tin_gunhand',rifle='tin_rifleman',rust='rustler_gun';
 const hero=(action,times)=>take('drifter',action,times);
 const pet=['drifter','amos','larkin'].map(id=>take(id,'pet',[0,.31,.65,1.18,1.82,2.63,2.99,3.3]));
+const street=['townswoman_a','townsman_b','miner'].map(id=>take(id,'shots',[0,.15,.27,.54,.73,.98,1.33,1.79]));
 const shots={
   pet,profilePet:pet,
   release:[[bess,1.4],[crowe,1.2],[deacon,2.65]].map(([id,t])=>take(id,id===deacon?'bell':'steam',[0,.15,t*.43,t*.68,t-.08,t,t+.09,t+.24])),
@@ -33,7 +34,7 @@ const shots={
   gang:[take(rifle,'cover',pause),take(gun,'reload',[0,.07,.13,.21,.29,.35,.42,.52]),take(rust,'retreat',pause)],
   profileGang:[take(rifle,'cover',pause),take(gun,'reload',[0,.07,.13,.21,.29,.35,.42,.52]),take(rust,'shout',[0,.07,.13,.21,.29,.41,.52,.69])],
   rally:[take(gun,'shout',[0,.07,.13,.21,.29,.41,.52,.69]),take(rifle,'panic',pause),take(rust,'stagger',fall)],
-  town:['amos','larkin','drifter'].map(id=>take(id,'shots',[0,.15,.44,.82,1.4,2.4,3.8,5])),
+  town:street,profileTown:street,
   profileLoad:['drifter','amos','larkin'].map(id=>take(id,'moving reload',[0,.17,.32,.55,.664,.89,1.25,1.6])),
   draw:[hero('draw',[0,.07,.14,.22,.3,.41,.53,.68]),hero('holster',[0,.09,.19,.27,.4,.5,.62,.73]),hero('moving reload',[0,.17,.32,.55,.664,.89,1.25,1.6])],
   drifter:['left','right','back'].map(side=>hero(side,hit)),
@@ -44,7 +45,7 @@ const shots={
 function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildWeapon,fairAttack,reactionOf,Mob) {
   const T=A.THREE,g=A.g,p=g.player;
   const tick=g.cam.update.bind(g.cam);
-  let dog;
+  let dog,alarm;
   let body,h,anim,clock,action,ground,gun,who,corpse,profile,baseline,release,ledge;
   g.cam.update=(dt,pl)=>{
     tick(dt,pl);
@@ -67,6 +68,13 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     anim=body?.anim??new HumanAnim(h);
     if(baseline){anim.fight=undefined;anim.gang=undefined}
     if(!body){anim.loose=1;anim.seed=17}
+    alarm=null;
+    if(act==='shots'){
+      anim.seed={townswoman_a:401,townsman_b:424,miner:447}[id]*.37;
+      anim.speed=1.45;
+      alarm=new window.StreetAlarm();
+      alarm.shot(flat.clone().add(new T.Vector3(-5,0,1)));
+    }
     h.root.position.copy(flat);h.root.rotation.y=0;
     g.gfx.scene.add(h.root);
     const floor=['slope','step','edge'].includes(act);
@@ -122,6 +130,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(act==='reload')body.aim(1,0);
     for(let i=0;i<90;i++)body?body.update(1/60):anim.update(1/60);
     clock=0;
+    if(alarm&&!baseline)anim.shelter=alarm;
     const windup=release?times[5]:times.at(-1);
     if(act==='draw'){new BodyDraw(h,anim).draw(gun);anim.aim=1}
     if(act==='holster'){new BodyDraw(h,anim).away(gun,()=>gun.mesh.removeFromParent());anim.aim=0}
@@ -159,6 +168,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
         corpse.settle(corpse.host.physics.groundY(p.x,p.y+.6,p.z),dt);
         corpse.lie(dt);
       }
+      if(alarm&&!baseline){alarm.tick(dt);anim.speed=alarm.pace(anim.seed)}
       if(dog){
         dog.wag=dog.sit=1-Math.exp(-clock*9);
         dog.root.position.z=flat.z+1.05+.37*Math.max(0,1-clock/.6);
@@ -202,8 +212,29 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     at.y+=up*s;at.z+=ahead*s;
     const from=at.clone().add(new T.Vector3(d*Math.sin(angle)*s,rise,d*Math.cos(angle)*s));
     g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:53,fovTall:53,fixed:true,blend:0});
-    if(!body)h.update(0,g.gfx.camera);
+    if(!body)h.update?.(0,g.gfx.camera);
     await M.step(2);
+  };
+  // The media clock is frozen between frames. Measure the animator on
+  // the real browser clock, including IK and cloth, excluding the renderer.
+  window.timePose=()=>{
+    const now=()=>Performance.prototype.now.call(performance);
+    const step=i=>{
+      if(alarm){alarm.tick(1/60);anim.speed=alarm.pace(anim.seed)}
+      if(action==='moving reload')anim.loading.set((i%96)/60,.32,1.024/3,1.6,.256);
+      if(action==='steam'&&i%84===0)body.signal('steam',1.4);
+      if(action==='reload'&&i%30===0)body.signal('reload',.5);
+      if(body)body.update(1/60);else anim.update(1/60);
+    };
+    for(let i=0;i<1200;i++)step(i);
+    const samples=[];
+    for(let j=0;j<9;j++){
+      const begin=now();
+      for(let i=0;i<600;i++)step(i);
+      samples.push((now()-begin)/600);
+    }
+    samples.sort((a,b)=>a-b);
+    return {who,action,median:samples[4],max:samples[8]};
   };
   window.sheet=document.createElement('canvas');
   const ctx=sheet.getContext('2d');
@@ -239,6 +270,9 @@ try {
     A.third(true);A.emptyStreet();A.marks(false);M.camFree();
     const {makeFolk}=await import('/src/chars/folk/folk.ts');
     const models={};
+    const {buildHumanoid}=await import('/src/chars/humanoid.ts'),{lookFor}=await import('/src/chars/looks.ts');
+    window.StreetAlarm=(await import('/src/chars/shelter.ts')).StreetAlarm;
+    for(const id of ['townswoman_a','townsman_b','miner'])models[id]=buildHumanoid(lookFor(id),401);
     for(const id of ['drifter','amos','larkin'])models[id]=await makeFolk(id+'-h',{tier:g.gfx.tier.name,renderer:g.gfx.renderer});
     (${studio})(A,M,await import('/src/chars/build.ts'),await import('/src/render/lit.ts'),
       (await import('/src/chars/humanAnim.ts')).HumanAnim,models,
@@ -248,6 +282,11 @@ try {
       (await import('/src/game/mobs/mob.ts')).Mob);
   })()`,120000);
   const [take,...names]=process.argv.slice(2);
+  if(take==='cost'){
+    for(const [id,act] of [[crowe,'steam'],[gun,'reload'],['drifter','moving reload'],['townswoman_a','shots']]){
+      console.log(await P.eval(`start('${id}','${act}',[0,1.4]);timePose()`,60000));
+    }
+  }
   if(names.some(n=>/pet|all/i.test(n))){
     const dog=process.env.MOTION_DOG_MODULE||'/src/chars/townDog.ts';
     await P.eval(`import('${dog}').then(m=>{window.Dog=m.TownDogBody})`);

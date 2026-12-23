@@ -1,4 +1,5 @@
 import type { Object3D, Vector3 } from 'three';
+import type { StreetAlarm } from './shelter';
 import { HumanAnim } from './humanAnim';
 import { buildHumanoid } from './humanoid';
 import { lookFor } from './looks';
@@ -44,7 +45,7 @@ export class ShopWorkers {
     }
   }
 
-  update(parent: Object3D, eye: Vector3, dt: number, fighting: boolean): void {
+  update(parent: Object3D, eye: Vector3, dt: number, fighting: boolean, alarm?: StreetAlarm): void {
     let built = false;
     for (let i=0; i<this.marks.length; i++) {
       const spot = this.marks[i];
@@ -81,7 +82,9 @@ export class ShopWorkers {
         built = true;
       }
       person.root.visible = true;
-      if (!fighting) person.anim.update(dt, eye);
+      // Hold the job clock and both tool grips while the worker ducks.
+      person.anim.shelter = alarm;
+      if (!fighting || alarm) person.anim.update(alarm ? 0 : dt, alarm ? undefined : eye);
     }
   }
 }

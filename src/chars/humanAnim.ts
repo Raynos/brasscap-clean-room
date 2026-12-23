@@ -6,6 +6,7 @@ import { FlyingHat } from './flyingHat';
 import { protect, fold, type Impact } from './impact';
 import { HIT_CLIPS } from './hitClips';
 import type { GangPose } from './gangPose';
+import type { StreetAlarm } from './shelter';
 import { Pet, type Dog } from './pet';
 import { Loading } from './loading';
 import type { FightPose } from './fightPose';
@@ -705,6 +706,7 @@ export class HumanAnim {
   fight?: FightPose;
   gang?: GangPose;
   readonly loading = new Loading();
+  shelter?: StreetAlarm;
   private pat?: Pet;
   private petHeld = false;
   pet(dog: Dog) {
@@ -1512,6 +1514,7 @@ export class HumanAnim {
       if (!this.speech.advance(this.human, dt, free, !!this.holdL, !!this.holdR)) this.speech = null;
     }
 
+    this.shelter?.pose(this.human,this.seed,!this.work,!!sitting);
     if (this.pat) {
       const down = this.pat.pose(this.human,dt, !this.grounded || this.speed>.35 || !!this.seated ||
         !!this.aim || this.isPlaying() || !!this.holdR || !!this.acting);
@@ -1652,6 +1655,7 @@ export class HumanAnim {
       this.rig.bones[B.gunL]!.scale.setScalar(out >= 2 ? 0.001 : 1);
     }
 
+    if (!sitting && this.shelter && human.look.coat === 'dress') this.shelter.hem(human);
     if (sitting) seatCloth(this.human, sitting, chair === 'sit_stool');
     rig.apply();
     // Cancel the complete parent orientation. Subtracting Euler angles rolls
