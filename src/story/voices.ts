@@ -2,29 +2,18 @@
 // (three for the drifter's own: one for each of the three), made on a Mac by
 // tools/voice/record.py. No file: the subtitle does the work alone.
 //
-// To change who made the voices, change the one line marked below. The credit
-// under Settings follows it.
+// The selection in voice-set.ts controls both Settings and the build check.
 import { audio } from '../audio';
 import VOICED from './voiced.json';
 import { scriptLine } from './script';
+import { VOICE_SET } from './voice-set';
 
-const SETS = {
-  /** Apache 2.0: free for any use. It asks that machine speech be called that. */
-  voxcpm2: { dir: 'voice', credit: 'Voices are machine-made, from written descriptions, with VoxCPM2 by OpenBMB.' },
-  /** Not in this repo: see docs/v3/build/licences.md first. */
-  drama3: { dir: 'voice-drama3', credit: 'Voices are machine-made, from written descriptions. Built with Fish Audio.' },
-  none: { dir: '', credit: '' },
-} as const;
-
-/** THE SWITCH: whose voices the game has. */
-const SET: keyof typeof SETS = 'voxcpm2';
-
-export const VOICE_CREDIT: string = SETS[SET].credit;
+export const VOICE_CREDIT: string = Object.keys(VOICED).length ? VOICE_SET.credit : '';
 
 /** The file for a line, or null if it has none. `drifter`: which of the three is being played. */
 export function voiceUrl(id: string, drifter: number): string | null {
   const file = id.replace('.', '_') + (scriptLine(id).who === 'player' ? `-${drifter}` : '');
-  const { dir } = SETS[SET];
+  const { dir } = VOICE_SET;
   return dir && file in VOICED ? `${import.meta.env.BASE_URL}${dir}/${file}.mp3` : null;
 }
 
