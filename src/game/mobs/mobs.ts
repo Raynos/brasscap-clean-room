@@ -4,6 +4,7 @@
 import { siteOf } from '../../chars/impact';
 import { SilverVolley } from '../../chars/queenSilver';
 import { scriptIds } from '../../story/heard';
+import { scriptLine } from '../../story/script';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
 import { bus } from '../../core/events';
@@ -19,6 +20,7 @@ import type { Body } from './body';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, bladeReaches, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
+import { isCommon } from './shouts';
 import { Siege } from './siege';
 import { BACK, FALLEN, counted, mayRise, readFallen, writeFallen, type Fallen } from './fallen-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
@@ -170,6 +172,9 @@ export class Mobs implements System, MobHost {
   /** The boss whose bar is up (the tracker makes room for it). */
   boss: Mob | null = null;
   private barks = new Map<number, { text: string; t: number }>();
+  /** Common shouts heard in this fight, and how long it has been over. */
+  private readonly shouted = new Set<string>();
+  private calmFor = 0;
   /** Enemies fighting the player right now (music, regen, saving). */
   inCombat = 0;
   /** Called for every drop of a kill; the pickups system makes them real. */
@@ -635,6 +640,12 @@ export class Mobs implements System, MobHost {
   }
 
   bark(m: Mob, text: string): void {
+    if (isCommon(text)) {
+      if (this.shouted.has(text)) return;
+      this.shouted.add(text);
+      this.barks.set(m.uid, { text: scriptLine(text).text, t: 3 });
+      return bus.emit('enemy:shout', { id: text, uid: m.uid, pos: { x: m.wpos.x, y: m.wpos.y + m.height, z: m.wpos.z } });
+    }
     if (scriptIds(text)) return bus.emit('script', { key: 'say', value: text });
     this.barks.set(m.uid, { text, t: 3 });
   }
@@ -1495,6 +1506,8 @@ export class Mobs implements System, MobHost {
     const W = innerWidth;
     const H = innerHeight;
     const pp = g.player.pos;
+    this.calmFor = this.inCombat ? 0 : this.calmFor + dt;
+    if (this.calmFor > 8) this.shouted.clear();
     for (const [uid, b] of this.barks) {
       b.t -= dt;
       if (b.t <= 0) this.barks.delete(uid);

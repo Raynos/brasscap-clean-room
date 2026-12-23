@@ -105,3 +105,71 @@ it('swings each moving grip with its own leaf and still accepts a single angle',
   expect(h.hands('pair')[0].distanceTo(one[0])).toBe(0);
   expect(h.hands('pair')[1].distanceTo(open[1])).toBeGreaterThan(.94);
 });
+
+/** A signal's arm in a frame turned `yaw`: it drops an eighth of a turn, and its glass goes from red to green half way. */
+function arm(yaw: number) {
+  const m = new MeshBuilder();
+  const h = new Hinges();
+  m.box(9, 1, 9, 1, 1, 1);
+  m.push().translate(200, 20, 90).rotate(0, yaw, 0);
+  const turn = { at: [0, 5, 0], axis: [0, 0, 1], angle: -Math.PI / 4 } as const;
+  h.part('arm', m, { turn, hand: [2, 5, 0] }, () => m.box(1, 5, 0, 2, 0.2, 0.1));
+  h.part('arm', m, { turn, to: 0.5 }, () => m.box(-0.2, 5, 0.1, 0.2, 0.2, 0.02));
+  h.part('arm', m, { turn, from: 0.5 }, () => m.box(-0.2, 5, 0.1, 0.2, 0.2, 0.02));
+  h.part('blades', m, { by: [0.1, 0, 0] }, () => m.box(0, 0, 3, 0.1, 0.1, 5));
+  m.pop();
+  const mesh = new Mesh(m.geometry());
+  const spans = structuredClone(h.spans(m)!);
+  const p = () => mesh.geometry.getAttribute('position');
+  const middle = (i: number): Vector3 => {
+    const v = new Vector3();
+    for (let k = spans[i]!.start; k < spans[i]!.end; k++) v.add(new Vector3().fromBufferAttribute(p(), k));
+    return v.divideScalar(spans[i]!.end - spans[i]!.start).sub(new Vector3(200, 20, 90)).applyAxisAngle(new Vector3(0, 1, 0), -yaw);
+  };
+  const seen = (i: number): boolean => {
+    const a = new Vector3().fromBufferAttribute(p(), spans[i]!.start);
+    for (let k = spans[i]!.start; k < spans[i]!.end; k++) if (a.distanceTo(new Vector3().fromBufferAttribute(p(), k)) > 0.01) return true;
+    return false;
+  };
+  return { h, mesh, spans, middle, seen, bind: () => h.bindSpans(spans, mesh) };
+}
+
+it.each([0, 1.2, -2.4])('a part goes over about its own line and back to where it was modelled, in a frame turned %f', (yaw) => {
+  const { h, mesh, middle, seen, bind } = arm(yaw);
+  const rest = mesh.geometry.getAttribute('position').array.slice();
+  bind();
+  expect([0, 1, 2, 3].map(seen)).toEqual([true, true, false, true]);
+
+  h.set('arm', 1);
+  const r = Math.SQRT1_2;
+  expect(middle(0).x).toBeCloseTo(r, 3);
+  expect(middle(0).y).toBeCloseTo(5 - r, 3);
+  expect([1, 2].map(seen)).toEqual([false, true]);
+  expect(middle(2).y).toBeGreaterThan(5.1);
+  const [hand] = h.hands('arm').map((v) => v.sub(new Vector3(200, 20, 90)).applyAxisAngle(new Vector3(0, 1, 0), -yaw));
+  expect(hand!.x).toBeCloseTo(2 * r, 3);
+  expect(hand!.y).toBeCloseTo(5 - 2 * r, 3);
+
+  // the blades slide along their own frame, and by themselves
+  expect(middle(3).x).toBeCloseTo(0, 4);
+  h.set('blades', 0.5);
+  expect(middle(3).x).toBeCloseTo(0.05, 4);
+  expect(middle(3).z).toBeCloseTo(3, 4);
+
+  h.set('arm', 0);
+  h.set('blades', 0);
+  expect([1, 2].map(seen)).toEqual([true, false]);
+  for (const s of [0, 1, 3]) expect(middle(s).distanceTo([new Vector3(1, 5, 0), new Vector3(-0.2, 5, 0.1), new Vector3(), new Vector3(0, 0, 3)][s]!)).toBeLessThan(1e-3);
+  // (all but the green glass, which is folded away)
+  mesh.geometry.getAttribute('position').array.slice(0, 24 * 3).forEach((v, i) => expect(v).toBeCloseTo(rest[i]!, 4));
+});
+
+it('a part asked for before the land is there comes up gone over', () => {
+  const { h, seen, middle, bind } = arm(0.4);
+  h.set('arm', 1);
+  bind();
+  expect([1, 2].map(seen)).toEqual([false, true]);
+  expect(middle(0).y).toBeCloseTo(5 - Math.SQRT1_2, 3);
+  // and no leaf of a window is counted among them
+  expect(h.keys()).toEqual([]);
+});

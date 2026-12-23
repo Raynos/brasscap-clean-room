@@ -1,4 +1,6 @@
 // The north workings under Brasscap: the Hollow and Candlewick, the Pump House, the Sump, the Singing Cave.
+import { SUMP_WL } from '../place-data';
+export { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from '../place-data';
 import { baulk, mixCol, planks as boardsOf, quad, roofPlane, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
@@ -13,7 +15,7 @@ import { chamber, galleryPath } from '../mines';
 import { ENGINE, boiler, dial, engine, risingMain } from './pump-house';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, crate, lanternBody, made } from '../props/town';
-import { coffeePot, cup } from './furniture';
+import { coffeePot, cup, hungPan, plates } from './furniture';
 import { bowlY, emit, flat, inAir, reach, roofY, rubble, sagLine, shaftStation, toolRack, tube } from './mines-south';
 import { chamberLamps, hang, oreCart } from './workings';
 
@@ -756,10 +758,10 @@ function cookhouse(d: Dresser, FY: number): void {
       m.pop();
       for (const sx of [-0.4, 3.4]) m.rod([sx, 1.08, 0.4], [sx, 1.85, 1.16], 0.025, 0.025, 4, TIM_D, 0);
       // tin plates and mugs on the counter, the coffee pot
-      for (let i = 0; i < 4; i++) m.cyl(0.1 + i * 0.03, 1.09 + i * 0.025, 1.1 + i * 0.025, 0.2, 0.13, 0.13, 8, 0x9a9ea2, 0.6);
+      plates(m, 0.14, 1.085, 0.2, 5);
       for (let i = 0; i < 4; i++) cup(m, 0.75 + i * 0.18, 1.085, 0.23 + (i % 2) * 0.13, 0.5 + i * 1.3, i % 2 > 0);
-      if (!made(m, 'coffee_pot', 2.6, 1.085, 0.16, 0.3)) coffeePot(m, 2.6, 1.085, 0.16);
-      m.blob(1.9, 1.17, 0.2, 0.2, 0.09, 0.13, 6, 3, 0xb8894a, 0);
+      coffeePot(m, 2.6, 1.085, 0.16);
+      if (!made(m, 'cut_loaf', 1.9, 1.085, 0.16, 1.2, [1.3, 1.3, 1.3])) m.blob(1.9, 1.17, 0.2, 0.2, 0.09, 0.13, 6, 3, 0xb8894a, 0);
       // roof of tin sheets, sloping to the front
       {
         const [zf, zb] = [0.72, -D - 0.28];
@@ -780,22 +782,19 @@ function cookhouse(d: Dresser, FY: number): void {
       m.box(1.15, 0.42, -2.51, 0.5, 0.3, 0.03, EMBER, 0);
       m.box(1.15, 0.42, -2.5, 0.62, 0.42, 0.02, IRON, 0.4);
       m.box(2.2, 0.5, -2.51, 0.7, 0.5, 0.03, 0x262424, 0.5);
-      m.cyl(1.1, 0.95, 1.4, -3.0, 0.34, 0.3, 8, 0x333336, 0.5);
-      m.cyl(1.1, 1.36, 1.39, -3.0, 0.3, 0.3, 8, 0x6a4a2a, 0.3);
-      m.cyl(1.95, 0.95, 1.15, -2.85, 0.2, 0.2, 7, 0x4a4a4e, 0.5);
-      m.cyl(2.45, 0.95, 1.25, -3.1, 0.16, 0.13, 7, 0x3d5a80, 0.5);
+      if (!made(m, 'stockpot', 1.1, 0.95, -3.0, 0.35, [1.75, 1.7, 1.75])) m.cyl(1.1, 0.95, 1.4, -3.0, 0.34, 0.3, 8, 0x333336, 0.5);
+      if (!made(m, 'stockpot', 1.8, 0.95, -2.85, -0.3, [1.15, 0.8, 1.15])) m.cyl(1.95, 0.95, 1.15, -2.85, 0.2, 0.2, 7, 0x4a4a4e, 0.5);
+      coffeePot(m, 2.45, 0.95, -2.78, 2.6);
       tbox(m, 1.6, 2.05, -3.6, 3.4, 0.05, 0.3, shade(PLANK, 0.8));
       for (let i = 0; i < 9; i++) if (!made(m, i % 3 === 1 ? 'coffee_pot' : 'preserves', 0.15 + i * 0.36, 2.075, -3.6, R(i) * 0.8 - 0.4)) m.box(0.15 + i * 0.36, 2.19, -3.6, 0.16 + 0.1 * R(i), 0.2 + 0.14 * R(i + 3), 0.18, pick([0x8c2a22, 0x8a8f94, 0xb8a070, 0x3d5a5e] as Col[], R(i * 3.1)), 0.4);
       m.box(-1.6, 1.7, -3.62, 2.6, 0.05, 0.05, IRON, 0.4);
       for (let i = 0; i < 5; i++) {
-        m.push().translate(-2.7 + i * 0.55, 1.4 - 0.05 * (i % 2), -3.56).rotate(Math.PI / 2, 0, 0);
-        m.cyl(0, -0.02, 0.02, 0, 0.15 + 0.04 * (i % 3), 0.15 + 0.04 * (i % 3), 8, i % 2 ? 0x2a2828 : 0x7a5a3a, 0.5);
-        m.pop();
+        hungPan(m, -2.7 + i * 0.55, 1.7, -3.59, 0.9 + 0.17 * (i % 3), i % 2 === 0);
       }
       // a table for the cook, sacks of flour and beans
       tbox(m, -1.9, 0.86, -2.3, 1.6, 0.07, 0.8, shade(PLANK, 0.95));
       for (const [px, pz] of [[-2.6, -2.6], [-1.2, -2.6], [-2.6, -2.0], [-1.2, -2.0]] as [number, number][]) tbox(m, px, 0.43, pz, 0.08, 0.86, 0.08, TIM_D);
-      m.blob(-1.8, 0.98, -2.3, 0.22, 0.1, 0.16, 6, 3, 0xd8ccb4, 0);
+      if (!made(m, 'apples_cheese', -1.8, 0.895, -2.3, 0.4, [1.2, 1.2, 1.2])) m.blob(-1.8, 0.98, -2.3, 0.22, 0.1, 0.16, 6, 3, 0xd8ccb4, 0);
       sack(m, -2.9, 0.06, -3.2, 0.3);
       sack(m, -2.85, 0.4, -3.15, 1.4, 0xcfc3a4);
       sack(m, -0.2, 0.06, -3.3, 2.0);
@@ -1692,22 +1691,6 @@ function rowboat(m: MeshBuilder, x: number, y: number, z: number, yaw: number): 
   m.poly([[-1.4, 0.07, -0.3], [-1.4, 0.07, 0.3], [0.3, 0.07, 0.34], [0.3, 0.07, -0.34]], [0.02, 0.03, 0.04], 0, undefined, true);
   m.pop();
 }
-
-/** How deep the water stands in the Sump before the pumps run. */
-const SUMP_WL = 0.5;
-/**
- * The parts of the Sump that go down with the water once the pumps run, and
- * how far each can fall before it grounds: the water itself goes under the
- * floor, the boat settles on its keel, the flotsam lies where it is left.
- */
-export const SUMP_MOVERS: { name: string; drop: number }[] = [
-  { name: 'sump_water', drop: SUMP_WL + 0.14 },
-  { name: 'sump_afloat', drop: SUMP_WL - 0.02 },
-  { name: 'sump_boat', drop: SUMP_WL - 0.17 },
-];
-/** How far the water falls in all, and how long the pumps take over it (seconds). */
-export const SUMP_DROP = SUMP_WL + 0.14;
-export const SUMP_DRAIN_S = 45;
 
 /** The Sump: the bottom of the mine, where the water stands. A landing, plank walks, the foot of the pump column, and what the dark has kept. */
 function sump(d: Dresser): void {

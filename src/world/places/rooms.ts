@@ -12,16 +12,15 @@ import { rackGun, trayGun } from '../../chars/iron-far';
 import type * as THREE from 'three';
 import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { hash1, Rng } from '../../core/noise';
-import { indoors } from '../../render/lit';
 import type { Dresser, SignStyle } from '../dress';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
 import { WOOD, barrel, crate } from '../props/town';
 import { smallBase } from '../small';
-import { bellOpenings, ROOM_BOXES } from '../room-view';
+import { bellOpenings, ROOM_BOXES, TINT } from '../room-view';
 import { nameBoard } from './boards';
 import { DOOR, GLASS_DIM, casingIn, doorHole, doorIn, holeOf, openLeaf, sheath, wall, type Hole } from './facade';
 import {
-  BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
+  BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, hungPan, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
   picture, pigeonholes, put, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
 import { newel } from './porch';
@@ -84,41 +83,7 @@ interface RoomDef {
   build(c: RoomCtx): void;
 }
 
-/** The light in every room (render/lit.ts `indoors`): what has been round these walls is warm, and the evening sun on a floor is gold. */
-const TINT: V3 = [1.08, 0.98, 0.92];
-const BEAM: V3 = [1.55, 1.5, 1.45];
-
-export { ROOM_BOXES };
-
-/**
- * Each frame: the room nearest the camera is the one the light knows about
- * (render/lit.ts `indoors`). Two are never looked into at once: they are a
- * street or a shop apart.
- */
-export function lightRooms(cam: THREE.Vector3): void {
-  let best = 45;
-  let on: (typeof ROOM_BOXES)[number] | null = null;
-  for (const r of ROOM_BOXES) {
-    const dx = Math.max(0, Math.abs(cam.x - r.mid.x) - r.half.x);
-    const dy = Math.max(0, Math.abs(cam.y - r.mid.y) - r.half.y);
-    const dz = Math.max(0, Math.abs(cam.z - r.mid.z) - r.half.z);
-    const dist = Math.hypot(dx, dy, dz);
-    if (dist < best) {
-      best = dist;
-      on = r;
-    }
-  }
-  if (!on) {
-    indoors.mid.set(0, -9999, 0);
-    return;
-  }
-  indoors.mid.copy(on.mid);
-  indoors.half.copy(on.half);
-  indoors.front.copy(on.front);
-  indoors.fill.set(on.fill[0], on.fill[1]);
-  indoors.tint.set(...TINT);
-  indoors.beam.set(...BEAM);
-}
+export { ROOM_BOXES, lightRooms } from '../room-view';
 
 /** How far the roof over a hall `w` wide rises from its walls to its ridge on the inside (frontier.ts lays the outside of it, and lets it sag). */
 const roofRise = (w: number): number => (w / 2) * 0.4 - 0.34;
@@ -1051,7 +1016,7 @@ function sheriff(c: RoomCtx): void {
   const [sx, sz] = c.flue;
   put(m, sx, fl, sz, 0, () => {
     stove(m, top - fl);
-    coffeePot(m, 0.03, 0.995, 0.06);
+    if (!piece(c, 'coffee_pot', 0.03, 0.995, 0.06, 0.3)) coffeePot(m, 0.03, 0.995, 0.06);
   });
   c.post(sx, sz, 0.33, 1.1);
   put(m, -hx + 0.45, fl, -0.95, 1.9, () => chair(m));
@@ -1218,6 +1183,15 @@ function targetSheet(m: MeshBuilder, x: number, y: number): void {
   m.pop();
 }
 
+/** A made piece in a room, whose builder has no field of its own (saloon.ts has the same for its fittings). */
+function piece({ m, d }: RoomCtx, name: string, x: number, y: number, z: number, yaw = 0, scale: readonly [number, number, number] = [1, 1, 1], tint?: readonly [number, number, number]): boolean {
+  if (!d.packs.ready) return false;
+  m.push().translate(x, y, z).rotate(0, yaw, 0).scale(...scale);
+  d.packs.add(name, m.matrix(), { tint, bare: true });
+  m.pop();
+  return true;
+}
+
 /** Odalys Quint's: shelves to the ceiling on three sides, a long counter, and a table of cloth in the light from the street. */
 function store(c: RoomCtx): void {
   const { m, fl, hx, zb, top } = c;
@@ -1303,8 +1277,8 @@ function store(c: RoomCtx): void {
   for (let i = 0; i < 6; i++) {
     const x = -4.2 + i * 0.42;
     wire(m, [x, top - 0.2, -4.3], [x, top - 0.42, -4.3], 0.006, IRON_DARK, 0.4);
-    m.push().translate(x, top - 0.56, -4.3).rotate(Math.PI / 2 - 0.15, 0.3 * i, 0);
-    turned(m, [[0.08 + 0.018 * (i % 3), 0], [0.11 + 0.018 * (i % 3), 0.05]], 10, i % 2 ? 0x2e2c2c : 0x8a5a34, 0.6, false, 3);
+    m.push().translate(x, top - 0.42, -4.3).rotate(0, 0.3 * i - 0.7, 0);
+    hungPan(m, 0, 0, 0, 0.7 + 0.1 * (i % 3), i % 2 === 0, (...at) => piece(c, ...at));
     m.pop();
   }
   for (let i = 0; i < 3; i++) {

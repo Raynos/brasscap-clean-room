@@ -10,12 +10,13 @@ const right = new Vector3(-1, -1, -0.35), left = new Vector3(1, -1, -0.51);
 // A point between the two wrists, in the coach. Sam takes Will's weight,
 // brings the hand back to his chest, then reaches again for the drifter.
 export function joined(coach: Object3D, pull: number, out: Vector3): Vector3 {
-  return coach.localToWorld(out.set(1.79 - 0.42 * pull, 2.47 + 0.21 * pull, 5.82 - 0.13 * pull));
+  return coach.localToWorld(out.set(1.68 - 0.21 * pull, 2.45 + 0.16 * pull, 5.75 - 0.05 * pull));
 }
 
 export function onStep(sam: Actor, coach: Object3D, pull: () => number, aboard: () => boolean): void {
   sam.at(1.07, 1.19, 5.81, 1.02);
   lastWord(sam, () => {
+    if (sam.root.parent !== coach) return;
     const h = sam.human, k = pull(), safe = aboard();
     const reach = safe ? 0 : 1;
     setPose(h, {

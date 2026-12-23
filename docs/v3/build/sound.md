@@ -52,7 +52,7 @@ sum is higher, something gets smaller. Estimates, nothing measured yet:
 | Quests 10 to 13 in one        | 12 MB | 11.2 MB  |
 | Whole main story              | 20 MB | 19.6 MB  |
 
-Voices 7.8, music 10, effects 1.8. Side quest talk adds 4.9. The theme stays at
+Voices 7.8, music 10, effects 1.8. Side quest talk adds 4.4. The theme stays at
 53 s, because a longer loop of it joins badly.
 
 ## What is still wrong

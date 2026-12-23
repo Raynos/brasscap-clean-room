@@ -11,6 +11,7 @@ import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { HATCH_Z, HOUSES, LADDERS, hatchX, type Ladder } from '../houses';
 import { lanternBody, made } from '../props/town';
+import { plates } from './furniture';
 import type { KeepOut } from '../scatter';
 
 const TIM: Col = 0x5c4230;
@@ -623,7 +624,7 @@ function buildWalk(d: Dresser): void {
     tbox(m, 0.2, 0.74, 0.9, 2.2, 0.07, 0.8, shade(PLANK, 0.8));
     for (const sx of [-0.8, 1.2]) for (const sz of [0.6, 1.2]) tbox(m, sx, 0.36, sz, 0.08, 0.72, 0.08, TIM_D);
     for (const sz of [0.2, 1.6]) tbox(m, 0.2, 0.42, sz, 2.0, 0.06, 0.26, shade(PLANK, 0.7));
-    for (let i = 0; i < 4; i++) m.cyl(-0.5 + i * 0.5, 0.78, 0.8, 0.8 + 0.2 * (i % 2), 0.13, 0.13, 8, TIN, 0.5);
+    for (let i = 0; i < 4; i++) plates(m, -0.5 + i * 0.5, 0.777, 0.8 + 0.2 * (i % 2));
     m.rod([-1.8, 2.3, -1.4], [3.9, 2.4, -1.5], 0.012, 0.012, 3, ROPE, 0);
     for (let i = 0; i < 5; i++) m.box(-1.2 + i * 1.1, 1.95, -1.42 - 0.02 * i, 0.5, 0.6, 0.02, [0xcfc4a6, 0x4a5a6a, 0x9a3a2a, 0xcfc4a6, 0x6a5a48][i]!, 0);
     tbox(m, 3.9, 1.2, -1.5, 0.1, 2.4, 0.1, TIM_D);
@@ -668,7 +669,7 @@ function buildWalk(d: Dresser): void {
       // the middle one has what is left of a company man in it
       if (c === 1) {
         m.blob(cxx, cy + 0.2, 0.6, 0.2, 0.2, 0.18, 5, 3, 0x4a4a52, 0);
-        m.blob(cxx + 0.05, cy + 0.5, 0.62, 0.09, 0.1, 0.1, 5, 3, 0xe2d6b8, 0);
+        if (!made(m, 'skull', cxx + 0.05, cy + 0.38, 0.62, 0.4)) m.blob(cxx + 0.05, cy + 0.5, 0.62, 0.09, 0.1, 0.1, 5, 3, 0xe2d6b8, 0);
       }
     }
     crate(m, 3.0, 0, -1.6, 0.7, 0.2);

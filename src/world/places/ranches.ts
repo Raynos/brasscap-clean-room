@@ -3,6 +3,8 @@
 // Everything here stands on the mesa tops outside Brasscap. The game runs
 // routes through these yards (the stampede, the Rim Race, the wire ride, the
 // bottle fence), so each spread is laid out round its routes, never on them.
+import { PRUITT_WIRE } from '../place-data';
+export { PRUITT_WIRE } from '../place-data';
 import { IRON_DARK, IRON_RUST, baulk, hoop, mbox, pane, planks, quad, roofPlane, staves, tbox, trod } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
@@ -2001,9 +2003,6 @@ function bottle(m: MeshBuilder, x: number, y: number, z: number, col: Col = 0x3f
 }
 
 // ====================================================================== Pruitt Homestead
-
-/** Where the old wire off Telegraph Hill is made fast: the foot of the frame, and the height of its ring. */
-export const PRUITT_WIRE = { x: 154.5, z: 82.1, h: 3.9 };
 
 function buildPruitt(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
