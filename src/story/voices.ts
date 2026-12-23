@@ -5,8 +5,11 @@
 // To change who made the voices, change the one line marked below. The credit
 // under Settings follows it.
 import { audio } from '../audio';
-import VOICED from './voiced.json';
+import RECORDED from './voiced.json';
 import { scriptLine } from './script';
+
+/** Each file, and the words it says. */
+export const VOICED: Readonly<Record<string, { secs: number; text: string }>> = RECORDED;
 
 const SETS = {
   /** Apache 2.0: free for any use. It asks that machine speech be called that. */
@@ -23,9 +26,11 @@ export const VOICE_CREDIT: string = SETS[SET].credit;
 
 /** The file for a line, or null if it has none. `drifter`: which of the three is being played. */
 export function voiceUrl(id: string, drifter: number): string | null {
-  const file = id.replace('.', '_') + (scriptLine(id).who === 'player' ? `-${drifter}` : '');
+  const line = scriptLine(id);
+  const file = id.replace('.', '_') + (line.who === 'player' ? `-${drifter}` : '');
   const { dir } = SETS[SET];
-  return dir && file in VOICED ? `${import.meta.env.BASE_URL}${dir}/${file}.mp3` : null;
+  // (a line rewritten since says nothing, rather than its old words over the new)
+  return dir && VOICED[file]?.text === line.text ? `${import.meta.env.BASE_URL}${dir}/${file}.mp3` : null;
 }
 
 /** Say a line, or hush. */

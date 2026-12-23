@@ -173,7 +173,8 @@ def cut(kind, to=None):
         dst = ship / f"{k}.mp3"
         subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", OUT / v["take"], "-af", AF, "-ar", "32000", "-ac", "1", "-b:a", "56k", dst], check=True)
         secs = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", dst], capture_output=True, text=True).stdout
-        takes[k] = round(float(secs), 2)
+        # (with the words it says: a line rewritten after this fails voices.test.ts, and the game leaves the file alone)
+        takes[k] = {"secs": round(float(secs), 2), "text": v["text"]}
     (ROOT / "src/story/voiced.json" if kind == "vox" else ship / "voiced.json").write_text(json.dumps(takes, indent=1) + "\n")
     print(len(takes), "files,", round(sum(f.stat().st_size for f in ship.glob("*.mp3")) / 1e6, 2), "MB")
 

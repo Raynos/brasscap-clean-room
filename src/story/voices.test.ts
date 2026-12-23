@@ -1,8 +1,7 @@
 import { existsSync, readdirSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { SCRIPT } from './script';
-import VOICED from './voiced.json';
-import { VOICE_CREDIT, voiceUrl } from './voices';
+import { VOICE_CREDIT, VOICED, voiceUrl } from './voices';
 
 const pub = new URL('../../public/', import.meta.url);
 const files = SCRIPT.flatMap((l) => (l.who === 'player' ? [0, 1, 2].map((d) => `${l.id.replace('.', '_')}-${d}`) : [l.id.replace('.', '_')]));
@@ -13,6 +12,12 @@ describe('voices', () => {
       expect(files, k).toContain(k);
       expect(existsSync(new URL(`voice/${k}.mp3`, pub)), k).toBe(true);
     }
+  });
+
+  it('says the words that are in the script now, not the ones it was recorded from', () => {
+    const now = new Map(SCRIPT.flatMap((l) => (l.who === 'player' ? [0, 1, 2].map((d) => `-${d}`) : ['']).map((d) => [l.id.replace('.', '_') + d, l.text] as const)));
+    const stale = Object.entries(VOICED).filter(([k, v]) => now.get(k) !== v.text).map(([k, v]) => `${k}: recorded "${v.text}", now "${now.get(k)}"`);
+    expect(stale, 'record these again: tools/voice/record.py').toEqual([]);
   });
 
   it('gives the drifter the voice of whichever of the three it is, and says who made them', () => {
