@@ -334,7 +334,8 @@ def ribbed(k, pts, radii, ribs, c, spines=0, tone=(0.62, 1.0)):
             cc.append(base * (tone[1] * (0.82 + 0.2 * t) if crest else tone[0] * (0.8 + 0.3 * t)))
         rows.append(row)
         cols.append(cc)
-    p = k.part('leaf', c, 0.06, None, 34 if k.lod == 0 else 50)
+    # (from far off the pleats are only in its colour, so its corners are shared)
+    p = k.part('leaf', c, 0.06, None, (34, 50, 120)[k.lod])
     for r_, c_ in zip(rows, cols):
         k.put(p, [rooted(q) for q in r_])
         p.vcol = (p.vcol or []) + c_
