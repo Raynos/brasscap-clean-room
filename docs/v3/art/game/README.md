@@ -733,3 +733,134 @@ folds. Dark angular pleats. No separate coins, no currency symbols or
 lettering.
 
 </details>
+
+## Survey map
+
+| Use | File | Size |
+| --- | --- | --- |
+| Paper for the game | [map-paper.jpg](map-paper.jpg) | 1024 × 2048 |
+| Illustrated guide for Scenes | [map-guide.jpg](map-guide.jpg) | 1024 × 2048 |
+
+The laid paper has a blank eight-point compass rose centred near (165, 184)
+in pixels from the top left. Reserve the first 290 × 310 px for it. The
+rubbed folds run near x = 512 and y = 512, 1024 and 1536. Keep the original
+aspect ratio and set type in the game.
+
+The guide uses a turquoise river, paired red wagon ruts, black sleepers on
+the open line and black dashes between the stone portals underground. North
+is up. The two trestles cross the same channel. The depot is on the bank.
+Keep the moving train on the live track when placing its marker.
+
+The reference plot sampled `trackPath()` and `riverPath()` every 5 m from
+`src/world/layout.ts` and used the roads in `src/world/roads.ts` and places
+in `src/world/pois.ts`. Its pixel coordinates were 70 + 1.77x across and
+277 + 3.12z down. The illustration stretches the square zone to read on
+a phone. It enlarges the buildings, bends the road by the ranch and shifts
+the piers. Use the game coordinates for position and navigation.
+
+<details>
+<summary>Map prompts</summary>
+
+**Paper**
+
+Create ONE blank, flat digitized 1880s surveyor's rag-paper field map stock
+for the background of a game map. STRICT EXTRA TALL PORTRAIT 1:2 aspect ratio,
+twice as high as wide. The sheet occupies the ENTIRE frame, perfectly straight
+on with zero perspective, warm paper bleeding to all four picture edges, plain
+light soft flax cream buff like #ebd6ab. No desk or visible backdrop.
+Beautifully observed laid paper, very faint tight parallel horizontal ribbing,
+occasional long fine chain line, slight tooth, small threads, a few scattered
+foxing flecks. It has been folded into eight equal rectangles: one fine
+vertical crease at center and three fine horizontal creases at quarter, half,
+three quarters, with pale rubbed threads and tiny offset shadows, no grid.
+Very subtle and faint so the later map art is easily read over it. Restrained
+natural warm sienna and raw umber watercolor wash along outermost 3% of the
+edges, darkened dog-eared worn corners with softened scuffs from much
+handling. No harsh black distress. The central paper remains nearly clean and
+luminous.
+One and ONLY ONE printed feature: in the upper LEFT corner a delicate, crisp,
+small 1880s hand-engraved compass rose in dark chocolate ink, centre at 13%
+across and 7% down, about 15% of sheet WIDTH in diameter. Fine concentric
+circles, balanced eight-point needle star, four long points and four shorter,
+each split half filled half paper, little unprinted central round hub. No
+words or letters even around this compass. Absolutely no N E S W, no numbers,
+no land, no charts, no geographic information, no lines of pen elsewhere. No
+ornamental border or frame, no label, no table, no seal or other object. An
+understated tactile EMPTY SURFACE ready for cartography. Do not show anything
+beyond the paper. 1:2 tall.
+
+**Guide** — Paper, route plot and [survey style](../screens/map-1.jpg).
+
+Create a stunning FINISHED ILLUSTRATED MAP on the entire first sheet of folded
+surveyor paper. Portrait 1:2, twice as tall as wide. Preserve the paper, the
+little unlettered compass rose in its upper left, and creases from the FIRST
+IMAGE. The SECOND IMAGE is an accurate working plot from the game's geography.
+Follow it CLOSELY as the exact layout and all route shapes. The third
+reference is an example of how the engraving, watercolour wash, buildings and
+cliffs should look ONLY. DELETE ALL LETTERING. Absolutely no text, letters,
+numbers, labels, N, captions, title, legend, signs, symbols of words or
+border. This is the map illustration layer alone, edge to edge. 
+Style: 1880s American surveyor's panoramic bird's-eye map of a Western mesa,
+gorgeously inked detailed miniature vignettes in dark sepia, with fine broken
+sunlit ivory hatching and restrained ochre, sienna and dusty sage watercolor,
+river in strong luminous turquoise, charcoal railway and thin vermilion wagon
+tracks. Beautiful bold silhouettes: a playable route instantly clear. Rich
+detail at the landmarks with ample light clean negative space on plateaux for
+later labels. No sky or horizon. Do NOT draw the house-shaped markers from
+second reference; replace them with actual miniature isometric western towns
+in the precise positions.
+GEOGRAPHY from reference 2. North up. Across the UPPER quarter, at horizontal
+centre, BRASSCAP is a frontier town with gabled shops lining a straight
+north-south main street, one water tower, a winding wheel at the cliff rim.
+One survey homestead west of town. Vermilion wagon roads radiate to upper left
+and upper right to sandstone needles. A magnificent S-shaped continuous
+turquoise RIVER with white riffles enters through the far RIGHT edge at 33
+percent down, flows LEFT and then SOUTH through immense canyon walls, curves
+west through the centre, then out at lower LEFT at 80 percent down. ONE high
+narrow railroad TRESTLE crossing near upper right, a second crossing lower
+middle. One single visible RAILROAD with dark ties, from a black stone TUNNEL
+MOUTH at upper right (85% x 43%) across first trestle to riverbank Halt depot
+in centre, down along west bank, across the river on second trestle to the
+other TUNNEL MOUTH in the lower left at (23%,73%). Show ONE tiny black steam
+train puffing white smoke on the open section. The rest of that ONE closed
+circuit is a simple dashed dark line from lower left tunnel, around the bottom
+and up the far right margin back to the top tunnel, as second reference shows.
+Never two track routes.
+At middle left just above river, the lone mission on bluff above Hanging
+Houses cliff dwellings, then ruined Perdition on promontory to their right. To
+the east a little fenced ranch with barn and windmill inside the loop, to
+lower right an old timber mine headframe in the foothills above the dashed
+line. A single ranch house at south. Junipers, occasional cacti and striated
+red sandstone mesas, hand engraved relief; no scattering of extra towns. Keep
+the warm parchment quiet around the compass. Entire illustration FULL HEIGHT
+PORTRAIT, perfectly orthogonal flat sheet reaching edges, no table or outside
+showing. NO WRITING anywhere.
+
+**Revision** — First guide as input.
+
+This is a careful revision of an existing pen-and-wash survey map. Keep the
+beautiful 1:2 portrait composition, architecture, SAME compass rose, SAME
+entire railway path and trestles, copper sienna faceted cliffs, old paper
+texture and colour. Keep it completely free from words or letters. Make only
+these localized corrections.
+1. Slightly LEFT of centre where the upper bridge meets the bank, the railway
+currently cuts right through a little wooden shed. Move that station shed a
+short way to the LEFT SIDE of the railway, next to an outside platform.
+Restore the visible uninterrupted track running BESIDE it onto the upper
+bridge.
+2. Draw two more RED WAGON TRACKS with EXACTLY THE SAME thin paired red lines
+as the northern roads. A winding red route enters from the LEFT edge
+travelling up behind the white mission, and forks to an old cemetery next to
+that mission. On RIGHT a little curving red ranch trail enters from right edge
+just below the upper tunnel, passes in front of the fenced cattle ranch and
+turns south a little distance to a sandstone outcrop above the mine. These are
+dirt roads. Keep the black dashed tunnel exactly as before.
+3. Make the turquoise river in the lower left one beautiful smooth continuous
+S which comes from the right of the locomotive then flows immediately under
+the lower wooden trestle, exiting the LEFT edge. Remove the little extra
+turquoise fork of the river on the LEFT of the locomotive, filling only the
+fork with the pale warm mesa ground. Preserve other bends. 
+Do not move any other landmark. Entire edge-to-edge sheet. Strictly no
+writing, labels, numerals or letters anywhere. No legend or inset.
+
+</details>
