@@ -1,11 +1,11 @@
 // Run with a muted headless WebGPU MEDIA_SESSION, Vite on 5311 and the world baked.
-// node tools/look/motion.mjs walk|stand|hit|rest|work|tall|seat|coach [before-ref]
+// node tools/look/motion.mjs walk|stand|hit|rest|work|tall|seat|coach|anchor|talk [before-ref]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
 
 const [series, ref = 'HEAD'] = process.argv.slice(2);
-const kind = series === 'tall' ? 'work' : series;
+const kind = series === 'tall' || series === 'anchor' ? 'work' : series;
 const moments = {
   walk: ['push', 'walk', 'pass', 'jog', 'run', 'flight', 'turn', 'brake'],
   stand: ['0.5 s', '2 s', '4 s', '6 s', '8 s', '10 s', '12 s', '14 s'],
@@ -15,12 +15,16 @@ const moments = {
   coach: ['Chen', 'Nettie', 'Walker', 'Ezekiel', 'Josiah', 'Lupe', 'Tom', 'Hanna', 'Ruth'],
   work: ['sweep', 'hammer', 'saw', 'crate', 'pump', 'smoke', 'cards', 'wipe', 'paper', 'horse'],
 }[kind];
+if (series === 'anchor') {
+  moments.splice(4,1);
+  moments.pop();
+}
 if (!moments || !process.env.MEDIA_SESSION) throw Error('Expected motion kind and MEDIA_SESSION');
 const out = 'docs/v3/build/choices/motion';
 mkdirSync(out, { recursive: true });
 mkdirSync('.shots/motion', { recursive: true });
 const snapshots = ['humanAnim', 'stride', 'hitClips'];
-if (series === 'tall') snapshots.push('workTools', 'townWork');
+if (series === 'tall' || series === 'anchor') snapshots.push('workTools', 'townWork');
 for (const name of snapshots) {
   const ts = execFileSync('git', ['show', ref + ':src/chars/' + name + '.ts'], { encoding: 'utf8' });
   // Rewriting the same comparison source can trigger a Vite reload mid-shot.
@@ -29,7 +33,7 @@ for (const name of snapshots) {
     .replaceAll("from '../render/", "from '/src/render/");
   if (!existsSync(file) || readFileSync(file, 'utf8') !== source) writeFileSync(file, source);
 }
-if (kind === 'seat' || kind === 'coach') {
+if (kind === 'seat' || kind === 'coach' || series === 'anchor') {
   // Use Town's actual slatted chair and saloon stool in the studio even
   // when the rooms have yet to land on this branch.
   const path = 'src/world/places/furniture.ts';
@@ -61,7 +65,8 @@ try {
     const before=await import('/.shots/motion/humanAnim.ts');
     const after=await import('/src/chars/humanAnim.ts');
     const seated=kind==='seat'||kind==='coach';
-    const fixtures=seated && await Promise.all([import('/.shots/motion/furniture.ts'),import('/src/world/props/town.ts'),
+    const anchor=${series==='anchor'};
+    const fixtures=(seated||anchor) && await Promise.all([import('/.shots/motion/furniture.ts'),import('/src/world/props/town.ts'),
       import('/src/chars/build.ts'),import('/src/render/lit.ts'),import('/src/chars/humanoid.ts'),import('/src/chars/looks.ts'),
       import('/src/chars/sitting.ts')]);
     const tick=g.cam.update.bind(g.cam);
@@ -113,10 +118,19 @@ try {
       }
       if(kind==='work'){
         if(window.phone)M.cam({yaw:job==='horse'?-.65:2.35,pitch:job==='horse'?-.26:-.12});
-        if(a.setJob)a.setJob(job);
+        if(anchor&&!old) {
+          const [room,town,build,lit]=fixtures,m=new build.MeshBuilder();
+          const surfaceHeight={smoke:1.035,cards:.768,wipe:1.09,hammer:.92,saw:.92}[job]??0;
+          if(job==='wipe')room.put(m,0,0,.456,Math.PI,()=>room.bar(m,2.4));
+          if(job==='smoke')town.hitchingPost(m,0,.395,0,2);
+          if(job==='cards'){room.chair(m);room.put(m,0,0,.85,0,()=>room.roundTable(m))}
+          if(job==='hammer'||job==='saw')room.put(m,0,0,.41,Math.PI,()=>room.counter(m,1.32,undefined,1,.8775));
+          if(surfaceHeight){chair=new A.THREE.Mesh(m.geometry(),lit.makeLit({rim:.25,grain:true}));g.gfx.scene.add(chair)}
+          a.workAt({job,position:p.pos,facing:0,surfaceHeight,clearance:.7});
+        } else if(a.setJob)a.setJob(job);
         else a.play('work');
       }
-      const count=seated?60:kind==='walk'?[7,40,53,94,134,141,162,181][i]:
+      const count=anchor?[30,39,40,50,84,49,42,52][i]:seated?60:kind==='walk'?[7,40,53,94,134,141,162,181][i]:
         kind==='stand'?[30,120,240,360,480,600,720,840][i]:
         kind==='rest'?[47,73,40,61,33,66,33,87][i]:
         kind==='hit'?[4,4,4,9,28,24,66,27][i]:[30,26,40,50,60,84,49,42,52,42][i];
@@ -137,7 +151,7 @@ try {
         h.root.updateMatrixWorld(true);
       };
       await M.step(1);
-      window.clean=()=>{a.setJob?.(null);chair?.removeFromParent();if(body!==h)body.root.removeFromParent();h.root.visible=true;pose=()=>{}};
+      window.clean=()=>{a.setJob?.(null);a.sling?.update(body,false);chair?.removeFromParent();if(body!==h)body.root.removeFromParent();h.root.visible=true;pose=()=>{}};
     };
     window.view=async phone=>{
       window.phone=phone;

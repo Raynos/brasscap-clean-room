@@ -2,8 +2,8 @@
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
 import { HIT_CLIPS } from './hitClips';
-import { TownWork } from './townWork';
-import { SEAT_CLIPS, sitOn, seatCloth, holdPoint, cradleHead, type Contact, type HandSide, type Seat } from './sitting';
+import { TownWork, type WorkSpot } from './townWork';
+import { SEAT_CLIPS, LapSling, sitOn, seatCloth, holdPoint, cradleHead, type Contact, type HandSide, type Seat } from './sitting';
 import type { Job } from './workTools';
 import * as THREE from 'three';
 import { B, HUMAN, type Humanoid } from './humanoid';
@@ -554,6 +554,7 @@ const C: Record<string, ClipDef> = {
 };
 
 Object.assign(C, HIT_CLIPS);
+const cardChair = { y: .4725, z: 0 };
 const CLIPS: Record<string, Clip> = {};
 for (const k of Object.keys(C)) CLIPS[k] = compile(C[k]!);
 export const CLIP_NAMES = Object.keys(C);
@@ -793,6 +794,7 @@ export class HumanAnim {
   private human: Humanoid;
   /** Scene furniture, independent of the riding controller. */
   seat: Seat | null = null;
+  private sling?: LapSling;
   private holdL: Contact | null = null;
   private holdR: Contact | null = null;
 
@@ -811,15 +813,23 @@ export class HumanAnim {
   private work: TownWork | null = null;
   private stations?: Map<Job, TownWork>;
 
-  /** Leave fixed furniture at the mark when a worker steps away. */
+  /** Release any mare left at the previous stop. */
   clearJobs(): void {
     this.setJob(null);
     this.stations?.forEach(work => work.station.removeFromParent());
     this.stations?.clear();
   }
 
-  setJob(job: Job | null, pin = false): void {
-    if ((this.work?.job ?? null) === job) return;
+  /** For a staged worker. Walkers can use setJob on arrival at this mark. */
+  workAt(spot: WorkSpot): void {
+    const { position, facing } = spot;
+    this.human.root.position.copy(position);
+    this.human.root.rotation.y = facing;
+    this.setJob(spot.job, true, spot);
+  }
+
+  setJob(job: Job | null, pin = false, spot: WorkSpot | null = null): void {
+    if ((this.work?.job ?? null) === job && (this.work?.spot ?? null) === spot) return;
     this.work?.group.removeFromParent();
     this.work = null;
     if (!job) return;
@@ -829,6 +839,7 @@ export class HumanAnim {
       station = new TownWork(job, this.human);
       this.stations.set(job, station);
     } else this.human.root.add(station.group);
+    station.spot = spot;
     if (pin) station.pin();
     this.work = station;
   }
@@ -1331,13 +1342,16 @@ export class HumanAnim {
     rot[B.hips * 3 + 1] += spin;
 
     this.work?.pose(dt, mv);
-    if (this.seat && !chair) {
+    if (this.work?.dealing) {
+      chair = 'sit_cards';
+      sitting = 1;
+    } else if (this.seat && !chair) {
       chair = 'sit';
       sitting = 1;
       sample(CLIPS.sit, (t / CLIPS.sit.def.dur) % 1, rot, off, 1, false);
     }
     if (sitting) {
-      sitOn(this.human, chair, this.seat, sitting);
+      sitOn(this.human, chair, this.work?.dealing ? cardChair : this.seat, sitting);
       legW = Math.max(legW, sitting);
     }
 
@@ -1486,7 +1500,7 @@ export class HumanAnim {
       this.rig.bones[B.gunL]!.scale.setScalar(out >= 2 ? 0.001 : 1);
     }
 
-    if (sitting) seatCloth(this.human, sitting);
+    if (sitting) seatCloth(this.human, sitting, chair === 'sit_stool');
     rig.apply();
     // Cancel the complete parent orientation. Subtracting Euler angles rolls
     // the boot sideways on a bank and turns the toe with the twisting pelvis.
@@ -1504,6 +1518,8 @@ export class HumanAnim {
     this.solveHands(dt);
     this.solveSeat(dt);
     this.work?.solve();
+    if (sitting && this.human.sockets.back.children.length) this.sling ??= new LapSling();
+    this.sling?.update(this.human, sitting > .5);
     if (chair === 'sit_head' && !this.holdR && sitting === 1) cradleHead(this.human);
     if (this.holdL) holdPoint(this.human, 'L', this.holdL);
     if (this.holdR) holdPoint(this.human, 'R', this.holdR);

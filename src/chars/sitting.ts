@@ -102,18 +102,19 @@ export function sitOn(h: Humanoid, name: string, seat: Seat | null, w: number) {
 
 /** Lay the upper panels along the thighs before dropping the hems over
  * the front edge. These bones share the pelvis, independent of spine sway. */
-export function seatCloth(h: Humanoid, w: number) {
+export function seatCloth(h: Humanoid, w: number, stool: boolean) {
   const { rot, off } = h.rig;
   for (let i = 0; i < 2; i++) {
     const side = i ? -1 : 1;
     const tail = (i ? B.tailR : B.tailL) * 3;
     const front = (i ? B.coatR : B.coatL) * 3;
-    rot[tail] = mix(rot[tail], -1.58, w);
+    // The stool has no back. Let the tails clear the drum and fall plumb.
+    rot[tail] = mix(rot[tail], stool ? .18 : -1.58, w);
     rot[tail+2] = mix(rot[tail+2], .075 * side, w);
-    rot[tail+3] = mix(rot[tail+3], 1.46, w);
+    rot[tail+3] = mix(rot[tail+3], stool ? -.18 : 1.46, w);
     rot[tail+5] *= 1 - w;
-    off[tail+1] += .122 * w;
-    off[tail+2] += .245 * w;
+    off[tail+1] += (stool ? .012 : .122) * w;
+    off[tail+2] += (stool ? -.16 : .245) * w;
     // Closed skirts use increasing panel weights from waist to hem. Bring
     // the pleats forward as a tube. A rigid 90-degree rotation sends the
     // whole skirt straight out in front of the knees.
@@ -131,6 +132,37 @@ export function seatCloth(h: Humanoid, w: number) {
     off[back+1] += .429 * w;
     off[back+2] += .66 * w;
   } else rot[back] = mix(rot[back], -1.54, w);
+}
+
+/** The sling's local bore has 1.1 radians of elevation. Rest its centre
+ * across the lap in pelvis space without detaching the gun or changing hands. */
+export class LapSling {
+  private position = new Vector3();
+  private rotation = new Quaternion();
+  private active = false;
+
+  update(h: Humanoid, sitting: boolean) {
+    const back = h.sockets.back;
+    if (!sitting || !back.children.length) {
+      if (this.active) {
+        back.position.copy(this.position);
+        back.quaternion.copy(this.rotation);
+        this.active = false;
+      }
+      return;
+    }
+    if (!this.active) {
+      this.position.copy(back.position);
+      this.rotation.copy(back.quaternion);
+      this.active = true;
+    }
+    const hips = h.rig.bones[B.hips], chest = back.parent!;
+    hips.localToWorld(back.position.set(0, .113, .288));
+    chest.worldToLocal(back.position);
+    chest.getWorldQuaternion(back.quaternion).invert();
+    hips.getWorldQuaternion(facing);
+    back.quaternion.multiply(facing).multiply(orientation.setFromEuler(angles.set(0, 0, -1.1)));
+  }
 }
 
 export type HandSide = 'L' | 'R';

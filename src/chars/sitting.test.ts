@@ -5,9 +5,24 @@ import { expect, it } from 'vitest';
 import { HumanAnim } from './humanAnim';
 import { B, buildHumanoid } from './humanoid';
 import { lookFor } from './looks';
+import { stowOnBack } from './weapons';
 import { COACH_POSES } from './sitting';
 
 const sizes = [.92, 1, 1.08, 1, 1.06, .96, 1, 1, .86];
+
+it('lays the slung gun across the lap and returns it to the back on standing', () => {
+  const h = buildHumanoid(lookFor('drifter'), 1), a = new HumanAnim(h);
+  stowOnBack(h, 'lever');
+  const start = h.sockets.back.position.clone();
+  a.play('sit_asleep', { fadeIn: 0 });
+  a.update(0);
+  const tip = h.root.worldToLocal(h.stowed!.mesh.localToWorld(h.stowed!.tip.clone()));
+  expect(tip.z).toBeGreaterThan(.22);
+  expect(tip.x).toBeGreaterThan(.35);
+  a.stop('sit_asleep');
+  for (let i = 0; i < 24; i++) a.update(1/60);
+  expect(h.sockets.back.position.distanceTo(start)).toBeLessThan(1e-6);
+});
 
 it('keeps the courier’s baked coat out of the coach bench at each detail level', async () => {
   const h = buildHumanoid(lookFor('drifter'), 1);
@@ -136,6 +151,11 @@ it.each([['sit', .47], ['sit_cards', .4725], ['sit_stool', .74], ['sit_lean', .4
       for (const id of [B.tailL2, B.tailR2]) {
         const hinge = h.root.worldToLocal(b[id].getWorldPosition(new Vector3()));
         const hem = h.root.worldToLocal(b[id].localToWorld(new Vector3(0,-.32,0)));
+        if (name === 'sit_stool') {
+          expect(hinge.z).toBeLessThan(-.185);
+          expect(Math.abs(hinge.z - hem.z)).toBeLessThan(.01);
+          continue;
+        }
         expect(hinge.z).toBeGreaterThan(.31);
         expect(hinge.y).toBeGreaterThan(y/.96);
         expect(hem.z).toBeGreaterThan(.34);
