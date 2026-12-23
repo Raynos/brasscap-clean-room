@@ -570,6 +570,93 @@ def milk_can(k):
             k.tube([(sx * 0.13, 0.47, 0), (sx * 0.2, 0.49, 0), (sx * 0.2, 0.4, 0), (sx * 0.168, 0.37, 0)], 0.009, None, 5 if k.lod == 0 else 3, 'iron', 0x6A6864, 0.45)
 
 
+# --------------------------------------------------------------- what is cooked in
+POT = 0x34322F
+
+
+@piece('skillet')
+def skillet(k):
+    """A cast frying pan, its handle along +x with an eye to hang it by."""
+    k.dust = 0
+    n = (18, 10, 7)[k.lod]
+    IN, RUB = 0x1E1C1B, 0x4A4642
+    if k.lod == 2:
+        k.lathe([(0.12, 0), (0.165, 0.05), (0.13, 0.016), (0, 0.016)], n, 'iron', POT, 0.4, 40, cap0=True, cols=[POT, IN, IN])
+        k.box(0.255, 0.04, 0, 0.2, 0.012, 0.034, POT, 'iron', 0.4)
+        return
+    k.lathe([(0.12, 0), (0.128, 0.004), (0.158, 0.046), (0.166, 0.05), (0.166, 0.056), (0.156, 0.056), (0.128, 0.013), (0, 0.012)] if k.lod == 0 else [(0.124, 0), (0.165, 0.054), (0.154, 0.054), (0.126, 0.013), (0, 0.012)], n, 'iron', POT, 0.45, 40, cap0=True,
+            cols=[POT, POT, RUB, RUB, RUB, IN, IN] if k.lod == 0 else [POT, RUB, IN, IN])
+    # the handle: narrow at the neck, broad at the end, and the eye
+    x = [0.15, 0.2, 0.29, 0.335] if k.lod == 0 else [0.15, 0.335]
+    w = [0.026, 0.013, 0.019, 0.022] if k.lod == 0 else [0.018, 0.022]
+    y = [0.046, 0.05, 0.058, 0.06] if k.lod == 0 else [0.047, 0.06]
+    pts, faces = [], []
+    for a, b, c in zip(x, w, y):
+        pts += [(a, c - 0.006, -b), (a, c - 0.006, b), (a, c + 0.006, b * 0.8), (a, c + 0.006, -b * 0.8)]
+    for i in range(len(x) - 1):
+        for j in range(4):
+            q = (j + 1) % 4
+            faces.append((i * 4 + j, i * 4 + q, i * 4 + 4 + q, i * 4 + 4 + j)[::-1])
+    k.mesh(pts, faces, 'iron', POT, 0.45, limit=40)
+    k.tube([(0.352 + 0.02 * math.cos(i / 6 * math.tau), 0.06, 0.02 * math.sin(i / 6 * math.tau)) for i in range(6)], 0.008, None, 4 if k.lod == 0 else 3, 'iron', POT, 0.45, closed=True)
+
+
+@piece('stockpot')
+def stockpot(k):
+    """A lidded pot, two ears at its shoulder, a knob on the lid. Drawn for 0.24 m high; it is scaled up and down."""
+    k.dust = 0
+    n = (20, 11, 7)[k.lod]
+    LID, SOOT = 0x46423E, 0x1D1B1A
+    if k.lod == 2:
+        k.lathe([(0.155, 0), (0.168, 0.2), (0.176, 0.215), (0.03, 0.245), (0.03, 0.27), (0, 0.27)], n, 'iron', POT, 0.45, 46, cols=[POT, LID, LID, LID, LID])
+        return
+    body = [(0.145, 0), (0.158, 0.012), (0.164, 0.06), (0.166, 0.196), (0.175, 0.204), (0.175, 0.211)] if k.lod == 0 else [(0.152, 0), (0.166, 0.196), (0.175, 0.209)]
+    k.lathe(body, n, 'iron', POT, 0.45, 40, cols=[SOOT, SOOT, POT, POT, LID] if k.lod == 0 else [POT, LID])
+    lid = [(0.178, 0.211), (0.178, 0.219), (0.15, 0.226), (0.06, 0.24), (0.0, 0.243)] if k.lod == 0 else [(0.178, 0.209), (0.172, 0.22), (0, 0.243)]
+    k.lathe(lid, n, 'iron', LID, 0.55, 40)
+    k.lathe([(0.012, 0.24), (0.012, 0.252), (0.024, 0.258), (0.024, 0.268), (0, 0.273)] if k.lod == 0 else [(0.016, 0.24), (0.024, 0.262), (0, 0.273)], 8 if k.lod == 0 else 5, 'iron', SOOT, 0.5, 45)
+    for sx in (-1, 1):
+        k.tube([(sx * 0.162, 0.165, -0.045), (sx * 0.2, 0.175, -0.04), (sx * 0.212, 0.178, 0), (sx * 0.2, 0.175, 0.04), (sx * 0.162, 0.165, 0.045)] if k.lod == 0 else [(sx * 0.162, 0.165, -0.045), (sx * 0.21, 0.177, 0), (sx * 0.162, 0.165, 0.045)], 0.009, None, 5 if k.lod == 0 else 3, 'iron', SOOT, 0.45)
+
+
+@piece('stew_pot', seed=9)
+def stew_pot(k):
+    """A belly pot on three stub feet, its bail standing up to the hook at 0.49 m, stew in it."""
+    k.dust = 0
+    n = (18, 10, 7)[k.lod]
+    SOOT, RIM, STEW = 0x1B1918, 0x3D3935, 0x8A4A22
+    prof = [(0.1, 0.03), (0.2, 0.06), (0.275, 0.14), (0.295, 0.22), (0.27, 0.3), (0.262, 0.32), (0.292, 0.35), (0.292, 0.36), (0.268, 0.36), (0.25, 0.32)]
+    cols = [SOOT] * 4 + [POT, POT, RIM, RIM, RIM]
+    if k.lod:
+        prof, cols = [(0.13, 0.03), (0.285, 0.16), (0.265, 0.31), (0.292, 0.355), (0.255, 0.33)], [SOOT, SOOT, POT, RIM]
+    k.lathe(prof, n, 'iron', POT, 0.35, 42, cap0=True, cols=cols)
+    k.lathe([(0.256, 0.328), (0, 0.332)], n, 'cloth', STEW, 0.35)
+    arc = 9 if k.lod == 0 else 5 if k.lod == 1 else 3
+    k.tube([(math.cos(i / (arc - 1) * math.pi) * 0.285, 0.33 + math.sin(i / (arc - 1) * math.pi) * 0.155, 0) for i in range(arc)], 0.008, None, 5 if k.lod == 0 else 3, 'iron', RIM, 0.45)
+    if k.lod == 2:
+        return
+    for i in range(3):
+        a = i / 3 * math.tau + 0.4
+        k.tube([(math.cos(a) * 0.17, 0.07, math.sin(a) * 0.17), (math.cos(a) * 0.2, 0.0, math.sin(a) * 0.2)], 0.028, 0.018, 5 if k.lod == 0 else 3, 'iron', SOOT, 0.3)
+    if k.lod == 0:
+        for i, c in enumerate((0xC27A34, 0xA8693A, 0xCFA257, 0x6E3A1E, 0xC27A34, 0x7F8A46)):
+            a, r_ = i * 1.9, 0.07 + 0.026 * i
+            k.box(math.cos(a) * r_, 0.334, math.sin(a) * r_, 0.05, 0.024, 0.042, c, 'cloth', 0.3, ch=0.009)
+
+
+@piece('tin_plate')
+def tin_plate(k):
+    """One tin plate, 26 cm: a stack is four of them 22 mm apart."""
+    k.dust = 0
+    n = (16, 10, 7)[k.lod]
+    T, W = 0x9A9EA2, 0xB4B7B8
+    if k.lod == 2:
+        k.lathe([(0.08, 0), (0.13, 0.02), (0, 0.006)], n, 'iron', T, 0.6, 40)
+        return
+    k.lathe([(0.084, 0), (0.1, 0.012), (0.13, 0.019), (0.131, 0.023), (0.1, 0.017), (0.082, 0.005), (0, 0.004)] if k.lod == 0 else [(0.086, 0), (0.131, 0.02), (0.09, 0.007), (0, 0.005)], n, 'iron', T, 0.62, 40,
+            cols=[T, T, W, W, T, T] if k.lod == 0 else [T, W, T])
+
+
 # --------------------------------------------------------------- what grows or blows in
 @piece('weeds', seed=12)
 def weeds(k):
