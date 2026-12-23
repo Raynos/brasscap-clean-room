@@ -321,7 +321,7 @@ export class CameraRig {
         if (!fighting && !this.sees(foe, off, this.swingSide) && this.sees(foe, off, -this.swingSide as -1 | 1)) this.swingSide = -this.swingSide as -1 | 1;
       }
       if (dir.round) this.swingSide = dir.round < 0 ? -1 : 1;
-      const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide, Math.abs(dir.round));
+      const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide, Math.abs(dir.round), dir.broad);
       swingWant = this.ownSwing = sw.swing;
       this.swingSide = sw.side;
       // (he stands between the lens and the drifter, who cannot be seen until the arm is past him)
@@ -375,8 +375,9 @@ export class CameraRig {
     const calm = this.kept;
     // in a fight with no room behind him the arm goes through what is built, which fades, and stops at rock alone:
     // craned up over his hat there was nothing in the picture but the hat
-    if (fighting && straight < want * THROUGH.at) this.throughT = THROUGH.hold;
-    else this.throughT = fighting ? this.throughT - dt : 0;
+    // (and so it does on a walk that is shut in every way there is)
+    if (fighting ? straight < want * THROUGH.at : this.shutIn(straight, want, calm)) this.throughT = THROUGH.hold;
+    else this.throughT = Math.max(0, this.throughT - dt);
     const through = this.throughT > 0;
     if (through) {
       this.physics.rockOnly = true;
@@ -620,11 +621,13 @@ export class CameraRig {
     const shot = this.shotW > 0.5;
     const dist = segDist(cam.position.x, cam.position.y, cam.position.z, _hips.x, _hips.y, _hips.z, _head.x, _head.y, _head.z) - BODY_R;
     const whole = shot && !!this.shot?.shot?.whole;
+    /** A scene's shot: who fades in it is the scene's own to say. */
+    const silent = shot && this.shot?.shot?.rank === 'scene' && !this.shot.shot.thin;
     this.heroAlpha = e > 0.5 ? 0 : whole ? 1 : heroAlpha(dist, shot);
     this.showHero(player);
     this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
     if (this.bodies) this.bodies.fight = fighting ? foe : null;
-    this.bodies?.update(dt, cam.position, _hips, _head, whole ? 'off' : e < 0.5 ? 'arm' : 'eye', shot && this.shot ? dir.of(this.shot.shot!) : null);
+    this.bodies?.update(dt, cam.position, _hips, _head, whole || silent ? 'off' : e < 0.5 ? 'arm' : 'eye', shot && this.shot ? dir.of(this.shot.shot!) : null);
     // what fills the lens or hides him, judged by what is drawn, fades (the arm's own picture; a set shot is judged as it is chosen)
     if (shot) atmo.uLensTo.value.copy(last.at);
     else {
@@ -769,6 +772,13 @@ export class CameraRig {
   private kept = false;
   /** 0..1, eased: it is, or was a moment ago. */
   private keptW = 0;
+
+  /** On a walk: no arm worth the name straight back or craned up, and the view is in the player's hand, so it cannot turn aside. */
+  private shutIn(straight: number, want: number, calm: boolean): boolean {
+    if (straight >= THROUGH.walk || calm || this.fp >= 0.5 || this.shot || this.director.idle > 0.2) return false;
+    for (const c of this.cranes) if (this.reach(_tp, craneArm(_try, _dir, c.a), want) >= THROUGH.walk) return false;
+    return true;
+  }
 
   /** How far the lens's ball goes from `o` along `d` before it meets anything solid or a plant. */
   private reach(o: THREE.Vector3, d: THREE.Vector3, len: number): number {

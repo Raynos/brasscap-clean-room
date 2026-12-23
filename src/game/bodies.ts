@@ -22,7 +22,12 @@ interface Who {
   r: number;
   /** Who can lean in: where the head is. */
   body: { head(out: THREE.Vector3): THREE.Vector3 } | null;
+  /** A foe who shoots at the drifter now: he is to be seen, whoever the fight is with. */
+  shoots: boolean;
 }
+
+/** The foes that do their harm from a way off. */
+const FAR_OFF: ReadonlySet<string> = new Set(['gunner', 'thrower', 'rider', 'boss']);
 
 interface Faded {
   who: Who;
@@ -42,6 +47,8 @@ const IN_S = 0.4;
 /** Only bodies this near the lens are asked about, metres. */
 const NEAR = 9;
 
+/** A steer of the ordinary size: from its middle to its tail and to its nose, half as thick as it is with its legs, and what a lens keeps off it, metres. */
+const BEAST = { tail: 0.75, nose: 1.3, r: 0.6, lens: 0.4 } as const;
 /** Half a hat brim. */
 const HAT = 0.3;
 
@@ -70,9 +77,10 @@ export class BodyLens {
   private readonly from = new THREE.Vector3(Infinity, 0, 0);
   /** Rows to fill again. */
   private readonly rows: Who[] = [];
-  private row(root: THREE.Object3D, mats: Mat[], p: { x: number; y: number; z: number }, h: number, r: number, body: Who['body'] = null): void {
-    const w = this.rows.pop() ?? { root, mats, x: 0, y: 0, z: 0, h, r, body };
+  private row(root: THREE.Object3D, mats: Mat[], p: { x: number; y: number; z: number }, h: number, r: number, body: Who['body'] = null, shoots = false): void {
+    const w = this.rows.pop() ?? { root, mats, x: 0, y: 0, z: 0, h, r, body, shoots };
     w.body = body;
+    w.shoots = shoots;
     w.root = root;
     w.mats = mats;
     w.x = p.x;
@@ -123,7 +131,7 @@ export class BodyLens {
       if (m.dead || m.burrowed || !near(m.wpos.x, m.wpos.z)) continue;
       const root = m.body.root;
       if (!root.visible || !root.parent) continue;
-      this.row(root, m.body.materials, m.wpos, Math.max(0.6, m.height), Math.max(0.25, m.radius), m.body);
+      this.row(root, m.body.materials, m.wpos, Math.max(0.6, m.height), Math.max(0.25, m.radius), m.body, m.aggro && FAR_OFF.has(m.def?.brain));
     }
     return out;
   }
@@ -146,6 +154,36 @@ export class BodyLens {
       if (segSegDist(_p, _q) < w.r) return true;
     }
     return false;
+  }
+
+  /**
+   * Does an animal stand across the line from `eye` to `p`, or is the lens in one? (For set shots, which step round it:
+   * Walt's thanks were spoken over the flank of a steer. The herd is one mesh, so none of them can fade by itself.)
+   */
+  beasts(eye: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }): boolean {
+    for (const s of this.g.world?.dresser?.stock ?? []) if (this.across(eye, p, s.x, s.y + (s.pose === 'lie' ? 0.45 : 0.95) * s.scale, s.z, s.yaw, s.scale)) return true;
+    const h = this.g.horse;
+    return !!h?.present && !h.mounted && this.across(eye, p, h.pos.x, h.pos.y + 1.15, h.pos.z, h.yaw, 1.05);
+  }
+
+  /** Four legs and a long back: from the tail to the nose `k` times a steer, `BEAST` thick. */
+  private across(eye: { x: number; y: number; z: number }, p: { x: number; y: number; z: number }, x: number, y: number, z: number, yaw: number, k: number): boolean {
+    if (Math.abs(x - eye.x) > NEAR || Math.abs(z - eye.z) > NEAR) return false;
+    const s = Math.sin(yaw) * k;
+    const c = Math.cos(yaw) * k;
+    _q[0] = x - s * BEAST.tail;
+    _q[2] = z - c * BEAST.tail;
+    _q[3] = x + s * BEAST.nose;
+    _q[5] = z + c * BEAST.nose;
+    _q[1] = _q[4] = y;
+    if (segDist(eye.x, eye.y, eye.z, _q[0], y, _q[2], _q[3], y, _q[5]) < BEAST.r * k + BEAST.lens) return true;
+    _p[0] = eye.x;
+    _p[1] = eye.y;
+    _p[2] = eye.z;
+    _p[3] = p.x;
+    _p[4] = p.y;
+    _p[5] = p.z;
+    return segSegDist(_p, _q) < BEAST.r * k;
   }
 
   /** Where the foe the fight is with stands, or null (set by the rig each frame). */
@@ -179,8 +217,8 @@ export class BodyLens {
    * Fade whoever is at the lens or across the line from it to the drifter
    * (`a` his hips, `b` his head): `how` 'arm'. `'off'` fades nobody: a shot laid by hand. From his own `'eye'`, whoever is
    * up against it goes faint (camera-logic.ts `eyeAlpha`).
-   * In a set shot `keep` are the points it is of: whoever stands at one is the
-   * picture and never fades, and whoever stands across the line to the first does.
+   * Only what is between the lens and him: whoever stands further off than he does is whole, and so is a foe who is
+   * shooting at him. In a set shot `keep` are the points it is of: whoever stands at one is the picture and never fades.
    */
   update(dt: number, lens: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, how: 'arm' | 'eye' | 'off', keep: readonly { x: number; y: number; z: number }[] | null): void {
     if (this.frame++ % 30 === 0) this.passPeople();
@@ -194,10 +232,10 @@ export class BodyLens {
       }
     } else if (how === 'arm') {
       // the line from the lens to his chest
-      const to = keep?.[0];
-      const cx = to ? to.x : (a.x + b.x) / 2;
-      const cy = to ? to.y : (a.y + b.y) / 2;
-      const cz = to ? to.z : (a.z + b.z) / 2;
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      const cz = (a.z + b.z) / 2;
+      const him = Math.hypot(lens.x - cx, lens.y - cy, lens.z - cz);
       _p[0] = lens.x;
       _p[1] = lens.y;
       _p[2] = lens.z;
@@ -206,6 +244,7 @@ export class BodyLens {
       _p[5] = cz;
       for (const w of this.gather(lens)) {
         if (keep?.some((k) => Math.hypot(w.x - k.x, w.z - k.z) < w.r + 0.4)) continue;
+        if (Math.hypot(lens.x - w.x, lens.y - (w.y + Math.min(1.1, w.h * 0.6)), lens.z - w.z) >= him) continue;
         const surf = segDist(lens.x, lens.y, lens.z, w.x, w.y + w.r, w.z, w.x, w.y + w.h - w.r, w.z) - w.r;
         _q[0] = w.x;
         _q[1] = w.y + 0.2;
@@ -218,7 +257,7 @@ export class BodyLens {
         const across = toHim > w.r + 0.45 && segSegDist(_p, _q) < w.r + 0.12;
         // (whom he is fighting is the picture: the arm goes round him, he does not go to a ghost)
         const f = this.fight;
-        const alpha = f && Math.abs(w.x - f.x) + Math.abs(w.z - f.z) < 0.05 ? foeAlpha(surf) : bodyAlpha(surf, across);
+        const alpha = w.shoots || (f && Math.abs(w.x - f.x) + Math.abs(w.z - f.z) < 0.05) ? foeAlpha(surf) : bodyAlpha(surf, across);
         this.toward(w, alpha, dt);
       }
     }

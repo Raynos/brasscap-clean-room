@@ -14,9 +14,10 @@ import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
-import { guardBox, UNBUILT } from './rails-logic';
+import { guardSolid, UNBUILT } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
+import { instancePieces } from './props/instance-pieces';
 import type { Board, PrintPage } from './props/prints';
 import { packGeometry, unpackGeometry, unpackReach } from './geometry-packet';
 
@@ -119,7 +120,7 @@ export class Dresser {
    */
   readonly grassMat = makeLit({ wind: 0.5, wrap: 0.35, rim: 0.3, side: THREE.DoubleSide });
   /** Fixed lights to register once the scene is built (lanterns, fires). */
-  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number }[] = [];
+  readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number; haloScale?: number }[] = [];
   /** Where flames burn (the effects system puts fire and smoke here). */
   readonly fires: THREE.Vector3[] = [];
   /** Slopes of loose ground, drawn with the terrain's material. */
@@ -175,14 +176,16 @@ export class Dresser {
    * camera is within `sight` metres of its bounds: nobody reads a shop's shelves from down the
    * street, and in the cells one room near enough to see would bring in every other in its cell.
    */
-  room(name: string, sight: number, x: number, z: number, yaw: number, y: number, fn: (m: MeshBuilder) => void): void {
+  room(name: string, sight: number, x: number, z: number, yaw: number, y: number, fn: (m: MeshBuilder, cast: MeshBuilder) => void): void {
     const m = new MeshBuilder();
     m.push().translate(x, y, z).rotate(0, yaw, 0);
-    fn(m);
+    // Leave cast empty to use the visible mesh for the sun as well.
+    const cast = new MeshBuilder().setMatrix(m.matrix());
+    fn(m, cast);
     m.pop();
-    this.inner.push({ name, m, sight });
+    this.inner.push({ name, m, sight, cast });
   }
-  private inner: { name: string; m: MeshBuilder; sight: number }[] = [];
+  private inner: { name: string; m: MeshBuilder; sight: number; cast: MeshBuilder }[] = [];
 
   /**
    * A far level for what is modelled into the cells: everything `fn` models
@@ -370,21 +373,22 @@ export class Dresser {
    * instead; with `far`, a still one with a distance is too, as content not
    * drawn past it, named `source` in `?cost` (see `bakeStill`).
    *
-   * `made` names a piece of the packs (props/packs.ts) to draw in place of what `build` models, where
+   * `instancePieces` names a piece of the packs (props/packs.ts) to draw in place of what `build` models, where
    * the packs are here. `reach` is how far its first and its second level go, metres on the phone: a
    * cell is drawn at the level its nearest point calls for, and so is a far block, and the shadow is
    * cast by the shape drawn. `build` is run all the same: the kinds are modelled off one stream of chance.
    */
-  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string; made?: string; reach?: readonly [number, number] } = {}): void {
+  kind(name: string, build: (m: MeshBuilder) => void, sway: 'leaf' | 'grass' | 'stiff' | 'none' = 'none', shadow = true, maxDist = 1e9, cell = CELL, o: { far?: boolean; source?: string; reach?: readonly [number, number] } = {}): void {
     const m = new MeshBuilder();
     build(m);
     const mat = sway === 'leaf' ? this.leafMat : sway === 'grass' ? this.grassMat : sway === 'stiff' ? this.stiffMat : this.propMat;
     const k: ScatterKind = { geo: m.geometry(), mat, shadow, maxDist, cell, cells: new Map(), far: o.far, source: o.source, reach: o.reach ?? [8, 30] };
-    if (o.made) {
-      const def = PIECES.get(o.made)!;
+    const piece = instancePieces.get(name);
+    if (piece) {
+      const def = PIECES.get(piece)!;
       // (known without the shapes, so a test keeps the camera out of the same crown the game draws)
       k.box = new THREE.Box3(new THREE.Vector3().fromArray(def.lo), new THREE.Vector3().fromArray(def.hi));
-      const levels = def.levels.map((_, l) => shapeOf(o.made!, l));
+      const levels = def.levels.map((_, l) => shapeOf(piece, l));
       if (levels[0]) {
         k.levels = levels as THREE.BufferGeometry[];
         k.geo = levels[0];
@@ -491,11 +495,16 @@ export class Dresser {
   guards(): void {
     for (const s of RAILS) {
       if (UNBUILT.has(s.id)) continue;
-      const b = guardBox(s.a, s.b);
-      _c.set(...b.center);
-      _h.set(...b.half);
-      this.physics.addBox(_c, _h, _q.set(...b.quat), GROUPS_RAIL);
+      this.guard(s.a, s.b);
     }
+  }
+
+  /** The solid of one guard: stops a body, never the lens or a bullet. */
+  guard(a: readonly number[], b: readonly number[]): void {
+    const g = guardSolid(a, b);
+    _c.set(...g.center);
+    if (g.points) this.physics.addHull(_c, g.points, undefined, GROUPS_RAIL);
+    else this.physics.addBox(_c, _h.set(...g.half), _q.set(...g.quat), GROUPS_RAIL);
   }
 
   /** All the arithmetic that depends on the builders, before the render objects exist. */
@@ -545,7 +554,10 @@ export class Dresser {
     const cells = Array.from(this.preparedCells());
     const moving = Array.from(this.moving, ([name, m]) => ({ name, shape: m.count ? packGeometry(m.geometry()) : null }));
     this.moving.clear();
-    const inner = this.inner.splice(0).map(({ name, m, sight }) => ({ name, sight, shape: packGeometry(m.geometry()) }));
+    const inner = this.inner.splice(0).map(({ name, m, sight, cast }) => ({
+      name, sight, shape: packGeometry(m.geometry()),
+      shadow: cast.count ? { pos: new Float32Array(cast.pos), index: new Uint32Array(cast.idx) } : null,
+    }));
     return { cells, moving, inner };
   }
 
@@ -604,11 +616,24 @@ export class Dresser {
       this.movers.set(name, mesh);
       tris += shape.indices.length / 3;
     }
-    for (const { name, sight, shape } of data.inner) {
+    for (const { name, sight, shape, shadow } of data.inner) {
       const mesh = new THREE.Mesh(unpackGeometry(shape), this.propMat);
       mesh.name = name;
       mesh.userData.cost = 'rooms';
-      castsDynamic(mesh);
+      if (shadow) {
+        const g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.BufferAttribute(shadow.pos, 3));
+        g.setIndex(new THREE.BufferAttribute(shadow.index, 1));
+        g.computeBoundingSphere();
+        g.computeBoundingBox();
+        const proxy = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+        proxy.name = name + ' cast';
+        proxy.userData.cost = 'rooms';
+        castsDynamic(proxy);
+        proxy.layers.disable(0);
+        mesh.add(proxy); // same sight cut as the room
+        tris += shadow.index.length / 3;
+      } else castsDynamic(mesh);
       this.watch(mesh, null, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, sight, false);
       this.group.add(mesh);
       tris += shape.indices.length / 3;

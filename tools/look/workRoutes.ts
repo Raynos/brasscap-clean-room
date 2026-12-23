@@ -12,7 +12,8 @@ const start = new Vector3(225,world.heightAt(225,88),88);
 ph.streamTerrain(start,true,95);
 ph.step();
 const spots = Object.values(WORK_SPOTS).flat();
-if (spots.length !== 26) throw Error('Expected 26 work spots, got '+spots.length);
+// The street now includes both wagon loaders. Visit future marks too.
+if (spots.length < 28) throw Error('Expected at least 28 work spots, got '+spots.length);
 const q = {x:0,y:0,z:0,w:1};
 const step = .46, pitch = .15;
 const shape = new RAPIER.Cylinder((1.72-step)*.5,.299);

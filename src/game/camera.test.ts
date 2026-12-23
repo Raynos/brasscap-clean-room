@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUPS_PLATFORM, Physics } from '../physics/physics';
 import { buildCaboose, buildFlatcar, type VehicleModel } from '../world/props/rolling';
+import { buildCreature, type Wyrm } from '../chars/creatures';
 import { CameraRig, craneArm } from './camera';
+import { segSegDist } from './camera-logic';
 import { DrawnNear } from './drawn';
+import { frameFor } from './fightcam-logic';
 import { Player } from './player';
 
 describe('craneArm', () => {
@@ -167,4 +170,84 @@ describe('looking up at a foe overhead', () => {
       expect(Math.abs(it2), `the foe: ${at}`).toBeLessThan(0.98);
     }
   }, 60_000);
+});
+
+// The Judge, at the head of the back stair at Brasscap Halt: a strip of deck a metre wide with the station house along
+// it. With a thumb steering the view may not turn aside, and the lens sat on his hat while he stood there.
+describe('with his back to a house', () => {
+  const stand = async (aspect: number, thumb: boolean) => {
+    const ph = await Physics.create();
+    ph.addBox(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(60, 0.5, 60));
+    // (six metres deep, as high as its eaves and more)
+    ph.addBox(new THREE.Vector3(0, 3, -3.45), new THREE.Vector3(6, 3, 3));
+    ph.step();
+    const pl = new Player(ph, new THREE.Scene());
+    pl.teleport(0, 0, 0, 0, false);
+    const cam = new CameraRig(new THREE.PerspectiveCamera(60, aspect, 0.12, 500), ph);
+    cam.pitch = -0.12;
+    let gone = 0;
+    for (let i = 0; i < 180; i++) {
+      if (thumb) cam.director.idle = 0;
+      cam.update(1 / 60, pl);
+      if (i > 60 && cam.heroAlpha < 0.99) gone++;
+    }
+    return { gone, turned: Math.abs(cam.yaw), arm: cam.boomNow };
+  };
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('he is whole in the picture %s, and a view in the player\'s hand is not turned', async (_, aspect) => {
+    const held = await stand(aspect, true);
+    expect(held.gone).toBe(0);
+    expect(held.arm).toBeGreaterThan(2);
+    expect(held.turned).toBe(0);
+    // (left alone it turns along the wall, as it did)
+    const free = await stand(aspect, false);
+    expect(free.gone).toBe(0);
+    expect(free.turned).toBeGreaterThan(0.3);
+  }, 60_000);
+});
+
+// Mare's pictures of the canyon wyrm: 1.4 m through the neck and 4.5 m tall, and the arm went round it as round a man.
+describe('a foe as big as a wyrm', () => {
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('its neck does not stand between the lens and the drifter %s, wherever it comes up', async (_, aspect) => {
+    const ph = await Physics.create();
+    ph.addBox(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(60, 0.5, 60));
+    ph.step();
+    const pl = new Player(ph, new THREE.Scene());
+    const big = 1.6; // (data/enemies.ts, canyon_wyrm)
+    const c = buildCreature('canyon_wyrm') as Wyrm;
+    c.root.scale.setScalar(big);
+    c.sunk = 0;
+    for (let i = 0; i < 180; i++) c.update(1 / 60);
+    const neck = Array.from({ length: 12 }, () => new THREE.Vector3());
+    const bad: string[] = [];
+    // (swung as for a man, the neck was before him when it came up straight at his back: 3 of these on a phone, 4 on a desktop)
+    for (const dist of [2, 3, 3.5, 4.5, 6])
+      for (let k = 0; k < 24; k++) {
+        const b = (k / 24) * Math.PI * 2 + 0.05;
+        const foe = { x: Math.sin(b) * dist, y: 0, z: Math.cos(b) * dist };
+        c.root.position.set(foe.x, 0, foe.z);
+        c.root.rotation.y = b + Math.PI;
+        c.root.updateMatrixWorld(true);
+        neck.forEach((p, i) => c.rig.bones[i]!.getWorldPosition(p));
+        const lens = new THREE.PerspectiveCamera(60, aspect, 0.12, 500);
+        const cam = new CameraRig(lens, ph);
+        const { back, up } = frameFor(c.height * big, c.radius * big, dist);
+        cam.pitch = -0.12;
+        cam.director.ask('fight', { rank: 'fight', arm: 4.3 + back, lift: up, second: foe, tall: c.height * big, broad: c.radius * big });
+        pl.teleport(0, 0, 0, 0, false);
+        for (let i = 0; i < 150; i++) cam.update(1 / 60, pl);
+        // (his chest and his head, against the neck from bone to bone)
+        const at = lens.position;
+        const hid = [1.2, 1.6].filter((y) =>
+          neck.some((p, i) => i > 0 && segSegDist([at.x, at.y, at.z, 0, y, 0], [neck[i - 1]!.x, neck[i - 1]!.y, neck[i - 1]!.z, p.x, p.y, p.z]) < 0.34 * big),
+        );
+        if (hid.length) bad.push(`${dist} m off at ${b.toFixed(2)}: lens ${at.toArray().map((v) => v.toFixed(1))}`);
+      }
+    expect(bad).toEqual([]);
+  }, 120_000);
 });

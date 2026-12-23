@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANNER_HOLD, HINT_MIN, KEY_GAP, Messages, TOAST_HOLD, TOAST_KEEP, names, toastKey, type MsgFacts } from './messages-logic';
+import { BANNER_HOLD, GAP, HINT_MIN, KEY_GAP, Messages, TOAST_HOLD, TOAST_KEEP, names, toastKey, type MsgFacts } from './messages-logic';
 
 const calm: MsgFacts = { talk: false, fight: false };
 
@@ -21,6 +21,41 @@ function run(m: Messages, secs: number, f: MsgFacts = calm, step = 0.05): string
 }
 
 describe('one queue for what the HUD says', () => {
+  it('waits through consecutive spoken lines and their fade before starting the quest banner', () => {
+    const m = new Messages();
+    const speaking = { talk: false, fight: true, holdBanners: true };
+    m.banner({ title: 'End of the Line', sub: 'Main quest accepted' });
+    expect(run(m, 8, { ...calm, holdBanners: true })).toEqual([]);
+    expect(run(m, 3, speaking)).toEqual([]);
+    m.tick(GAP / 2, calm);
+    expect(run(m, 2, speaking)).toEqual([]);
+    expect(m.waiting).toBe(1);
+    m.tick(GAP / 2, calm);
+    expect(m.now).toBeNull();
+    m.tick(GAP / 2, calm);
+    expect(m.now).toMatchObject({ kind: 'banner', banner: { title: 'End of the Line' } });
+    expect(m.left).toBe(BANNER_HOLD);
+  });
+
+  it('suspends a card already on screen for Bess, resumes it once, and never delays a fall', () => {
+    const m = new Messages();
+    const speaking = { talk: false, fight: true, holdBanners: true };
+    m.banner({ title: 'End of the Line' });
+    run(m, 1);
+    const left = m.left;
+    run(m, 5, speaking);
+    expect(m.bannersHeld).toBe(true);
+    expect(m.left).toBe(left);
+    run(m, GAP + .5);
+    expect(m.bannersHeld).toBe(false);
+    expect(m.left).toBeLessThan(left);
+    expect(m.banners).toBe(1);
+    m.tick(.05, speaking);
+    m.fall({ title: 'Gone to Boot Hill' });
+    expect(run(m, .05)).toEqual(['b:Gone to Boot Hill']);
+    expect(m.bannersHeld).toBe(false);
+  });
+
   it('says one thing at a time: a banner first, then each line in turn', () => {
     const m2 = new Messages();
     m2.toast({ text: 'a', kind: 'info' });
@@ -108,6 +143,14 @@ describe('one queue for what the HUD says', () => {
     m.banner({ title: 'A Dollar a Day', sub: 'Main quest accepted' });
     expect(run(m, 12)).toEqual(['b:End of the Line / Quest complete · Level 2', 't:A Dollar a Day: main quest accepted']);
     expect(m.banners).toBe(1);
+  });
+
+  it('shows the final level when Ada pays for two levels at once', () => {
+    const m = new Messages();
+    m.banner({ title: 'Level 3', level: true, now: true });
+    m.banner({ title: 'Level 4', level: true, now: true });
+    m.banner({ title: 'A Dollar a Day', sub: 'Quest complete' });
+    expect(run(m, 10)).toEqual(['b:A Dollar a Day / Quest complete · Level 4']);
   });
 
   it('takes a banner down at once when a talk opens, holds the rest until it closes, and drops place cards', () => {

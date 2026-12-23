@@ -10,6 +10,8 @@
 //   title.live(true);                  // the world is behind it now
 //   title.close();                     // the player has the reins
 import './title.css';
+import './title-boarding.css';
+import { boarding, ticket } from './title-boarding';
 import { TitleLogic, WHO, type TitleAnswer, type TitlePage } from './title-logic';
 
 export type { TitleAnswer, TitlePage };
@@ -62,8 +64,9 @@ export function openTitle(o: TitleOpts): Title {
     <div class="ts-who"></div>
     <button type="button" class="ts-back" data-front="back">Back</button>
     <nav><div class="msg"></div><button type="button" data-front="continue">Continue</button><button type="button" data-front="new">New game</button></nav>
-    <div class="ts-wait" role="status"><span></span><div><i></i></div></div>`;
+    <div class="ts-wait boarding">${boarding}</div>`;
   const $ = <T extends HTMLElement>(q: string): T => el.querySelector<T>(q)!;
+  const progress = ticket($('.ts-wait'));
   el.querySelector('source')!.srcset = still.p;
   $<HTMLImageElement>('img').src = still.d;
   $('.msg').textContent = o.msg ?? '';
@@ -157,8 +160,7 @@ export function openTitle(o: TitleOpts): Title {
     },
     wait(words, done) {
       el.classList.add('waiting');
-      $('.ts-wait span').textContent = words;
-      $('.ts-wait i').style.transform = `scaleX(${Math.min(1, Math.max(0, done))})`;
+      progress(done, words);
     },
     close() {
       removeEventListener('keydown', key, true);

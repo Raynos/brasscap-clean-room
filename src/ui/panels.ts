@@ -3,6 +3,7 @@
 // dialogue is a separate bottom sheet over the game. #ui's layout class
 // (portrait | landscape | desktop) decides the arrangement.
 
+import { stepsShown } from './quest-steps';
 import './panels.css';
 import './signs.css';
 import './paper.css';
@@ -718,9 +719,8 @@ export class Panels {
     for (const q of conv.turnIns) steps.push({ k: 'reward', q });
     for (const q of conv.offers) steps.push({ k: 'offer', q });
     if (!steps.length) {
-      const npc = getNpc(conv.npc);
-      const idle = npc?.idle ?? [];
-      steps.push({ k: 'line', who: conv.npc, text: idle.length ? idle[Math.floor(Math.random() * idle.length)]! : '…' });
+      // (small talk comes with the conversation: none there, and there is a reason for it)
+      steps.push({ k: 'line', who: conv.npc, text: '…' });
     }
     this.talk = { conv, done, steps, aside, i: 0, shown: 0, t: 0, choice: null };
     this.root.classList.add('talking');
@@ -2051,6 +2051,7 @@ export class Panels {
     const lc = LEVEL_COLOR[levelColor(q.level, st.level)];
     const giver = this.npcName(q.giver);
     const obj = q.objectives
+      .slice(0, stepsShown(q))
       .map((o, i) => {
         const cls = o.done ? 'done' : i === q.current && q.state === 'active' ? 'cur' : q.state === 'available' ? '' : 'later';
         const n = o.need ? `<b>${o.done ? o.need : (o.count ?? 0)}/${o.need}</b>` : '';

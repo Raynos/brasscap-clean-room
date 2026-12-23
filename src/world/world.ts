@@ -73,7 +73,7 @@ export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group:
   group.add(buildRiver((x, z) => terrain.heightAt(x, z)));
   for (const a of d.aprons) group.add(apronMesh(a, terrain.material));
   if (d.stock.length) group.add(new LonghornHerd(d.stock, terrain));
-  for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker, intensity: l.intensity ?? 1 });
+  for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker, intensity: l.intensity ?? 1, haloScale: l.haloScale });
   onProgress(1);
   // the Sump: 0 = flooded, 1 = pumped dry. Unknown until the first frame says which, so a save loads with it already down.
   let drained = -1;

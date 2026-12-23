@@ -673,8 +673,13 @@ export class Story implements System, Stage {
         this.signalled = true;
         this.signal();
       }
-      this.set?.tick(this.director.t, dt);
-      this.director.update(dt, g.gfx.camera.aspect);
+      // The killing blow freezes play and then runs it at quarter speed; sound does neither. So a scene that
+      // holds the player runs on the clock, as its voices and its cues do (the fall: its own eight seconds,
+      // with the hold on the eye). A free one goes with the cage it is about, and that is on the game's time.
+      const own = this.director.scene && !this.director.scene.free;
+      const sceneDt = own ? g.realDt : dt;
+      this.set?.tick(this.director.t, sceneDt);
+      this.director.update(sceneDt, g.gfx.camera.aspect);
     } catch (error) {
       this.abort(error);
       this.finishInsert(error);
@@ -813,6 +818,8 @@ export class Story implements System, Stage {
     // up the wall, the first time
     const drop = g.rides.lift('long_drop');
     if (drop && !this.director.scene && !this.seen('lift') && this.step('mq01') === 2 && drop.riding && drop.at < 0 && drop.target === 1) this.play('lift');
+    // and down it, the first time that is for something
+    if (drop && !this.director.scene && !this.seen('daylight') && this.step('mq06') === 1 && drop.riding && drop.at < 0 && drop.target === 0) this.play('daylight');
     const loco = g.train.riding;
     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
     // The hunt can end while the player still has the free lens.

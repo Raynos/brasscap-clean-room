@@ -60,7 +60,7 @@ export class Director {
   /** What is drawn near the lens; set once the world is built. */
   drawn: DrawnNear | null = null;
   /** People who may stand between (bodies.ts), or null. */
-  people: { between(eye: P3, p: P3, hero: P3): boolean } | null = null;
+  people: { between(eye: P3, p: P3, hero: P3): boolean; beasts?(eye: P3, p: P3): boolean } | null = null;
   /** The drifter, whom shots look past by default; set by the rig each frame. */
   hero: P3 = { x: 0, y: 0, z: 0 };
   dead = false;
@@ -99,7 +99,7 @@ export class Director {
 
   // ---- the arm: each part from the highest rank that names it
 
-  private named<K extends 'arm' | 'lift' | 'second' | 'round' | 'tall'>(k: K): Shot[K] | undefined {
+  private named<K extends 'arm' | 'lift' | 'second' | 'round' | 'tall' | 'broad'>(k: K): Shot[K] | undefined {
     return topShot(this.asks.values(), (s) => !isSet(s) && s[k] !== undefined)?.shot[k];
   }
   get arm(): number {
@@ -119,6 +119,10 @@ export class Director {
   /** And how tall, metres (a man, unless told). */
   get tall(): number {
     return this.named('tall') ?? 1.8;
+  }
+  /** And how wide, metres either side of their middle (0: as a man). */
+  get broad(): number {
+    return this.named('broad') ?? 0;
   }
 
   // ---- turning the view
@@ -329,7 +333,7 @@ export class Director {
    * Judge the picture from `eye` looking at `at`: how much of it something
    * near the lens fills, and whether `points` are in sight. Into `seen`.
    */
-  look(eye: THREE.Vector3, at: THREE.Vector3, fov: number, points: readonly P3[]): Seen {
+  look(eye: THREE.Vector3, at: THREE.Vector3, fov: number, points: readonly P3[], set = true): Seen {
     const seen = this.seen;
     const tall = this.camera.aspect < 1;
     const rays = tall ? this.raysTall : this.raysWide;
@@ -374,7 +378,8 @@ export class Director {
       _d.set(p.x + _r.x * o - eye.x, p.y - eye.y, p.z + _r.z * o - eye.z);
       const far = _d.length() - 0.45;
       _d.normalize();
-      let ok = !this.people || !this.people.between(eye, p, this.hero);
+      // (an animal only for a set shot, which goes round it: the arm has its solids to keep it off)
+      let ok = !this.people || !(this.people.between(eye, p, this.hero) || (set && this.people.beasts?.(eye, p)));
       if (far > 0.05) {
         const hit = this.physics.raycast(eye, _d, far, QUERY_SOLID);
         if (hit && this.physics.terrainHandles.has(hit.collider.handle)) ok = false;
@@ -403,7 +408,7 @@ export class Director {
     this.armT -= dt;
     if (this.armT > 0) return;
     this.armT = JUDGE.every;
-    const s = this.look(this.camera.position, at, fov, points);
+    const s = this.look(this.camera.position, at, fov, points, false);
     this.want();
     const step = JUDGE.every;
     if (s.rockSoon > JUDGE.rockSoon) this.pull = Math.max(JUDGE.pull, this.pull - step * (s.rock > JUDGE.most * 0.6 ? 5 : 2.2));

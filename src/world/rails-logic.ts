@@ -64,6 +64,31 @@ export function guardBox(a: readonly number[], b: readonly number[]): GuardBox {
   };
 }
 
+/**
+ * The solid of a guard from a to b: a box, or for a steep one a hull. A box tilted to a steep line leans: its top ends
+ * short of the upper post by height x sin(slope), and there one walked up and over (perdition-28, 41 degrees, 0.7 m
+ * open: a 100 m fall). So one that would lean past its overlap has upright ends: `points` (x, y, z in turn, metres
+ * about `center`), a hip over the line all the way along it.
+ */
+export type GuardSolid = GuardBox & { points?: Float32Array };
+export function guardSolid(a: readonly number[], b: readonly number[]): GuardSolid {
+  const dx = b[0]! - a[0]!;
+  const dy = b[1]! - a[1]!;
+  const dz = b[2]! - a[2]!;
+  const run = Math.hypot(dx, dz);
+  const box = guardBox(a, b);
+  if ((GUARD.height * Math.abs(dy)) / (Math.hypot(run, dy) || 1) <= GUARD.over) return box;
+  const ux = dx / run;
+  const uz = dz / run;
+  const t = GUARD.thick / 2;
+  const points: number[] = [];
+  // (each end runs to an edge inside its neighbour: a square one stood 2 cm out at a bend, and he hung on it)
+  for (const s of [-1, 1])
+    for (const [end, w] of [[run / 2 + GUARD.over, 0], [run / 2, -t], [run / 2, t]] as const)
+      for (const y of [-GUARD.sink, GUARD.height]) points.push(ux * end * s + uz * w, y + (dy / run) * end * s, uz * end * s - ux * w);
+  return { ...box, center: [(a[0]! + b[0]!) / 2, (a[1]! + b[1]!) / 2, (a[2]! + b[2]!) / 2], points: new Float32Array(points) };
+}
+
 /** Length of a segment over the ground (m). */
 export function segLength(s: Pick<RailSegment, 'a' | 'b'>): number {
   return Math.hypot(s.b[0] - s.a[0], s.b[2] - s.a[2]);
