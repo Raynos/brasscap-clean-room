@@ -76,7 +76,14 @@ export const HIT_CLIPS: Record<string, ClipDef> = {
       { t: 0.24, ease: 'out', r: { hips: [0, 0.1, 0.4], chest: [0.1, -0.2, 0.25], spine: [0.05, 0, 0.15], head: [0, 0.1, -0.35], armL: [-0.6, 0, 1.3], foreL: [-0.6, 0, 0], armR: [-0.5, 0, -0.9], foreR: [-0.5, 0, 0], thighL: [-0.3, 0, 0.35], shinL: [0.5, 0, 0], thighR: [-0.9, 0, -0.1], shinR: [1.6, 0, 0] }, hips: [-0.24, -0.34, 0] },
       { t: 0.5, ease: 'in', r: { hips: [0.05, 0.2, 1.3], chest: [0.05, 0, 0.08], spine: [0, 0, 0.05], head: [0, 0, 0.35], armL: [-0.9, 0, 0.7], foreL: [-0.6, 0, 0], armR: [-1.5, 0, -0.5], foreR: [-0.5, 0, 0], thighL: [-0.4, 0, 0.3], shinL: [0.8, 0, 0], thighR: [-0.6, 0, 0], shinR: [1.2, 0, 0] }, hips: [-0.55, -0.72, 0] },
       { t: 0.62, ease: 'out', r: { hips: [0, 0.2, 1.42], chest: [0, 0.1, -0.06], spine: [0, 0, 0], head: [0.1, 0.1, 0.05], armL: [-0.7, 0, 0.95], foreL: [-0.7, 0, 0], armR: [-1.6, 0, -0.5], foreR: [-0.6, 0, 0], thighL: [-0.5, 0, 0.12], shinL: [0.7, 0, 0], thighR: [-0.4, 0, 0], shinR: [0.9, 0, 0] }, hips: [-0.6, -0.72, 0] },
-      { t: 1, ease: 'io', r: { hips: [-0.5, 0.2, 1.42], chest: [0, 0.2, 0], spine: [0, 0.1, 0], head: [0.1, 0.3, 0.1], armL: [-0.55, 0, 0.55], foreL: [-0.9, 0, 0], armR: [-1.55, 0, -0.55], foreR: [-0.7, 0, 0], thighL: [-0.75, 0, 0.02], shinL: [1.0, 0, 0], footL: [0.3, 0, 0], thighR: [-0.25, 0, 0], shinR: [0.6, 0, 0], footR: [0.4, 0, 0] }, hips: [-0.62, -0.75, 0] },
+      // The top leg rolls across the long leg. The palm slaps down after it.
+      { t: .86, r: { thighL: [-.95, -.75, -1.12], shinL: [1.29, 0, 0],
+        armR: [-2.53, -1.21, .66], foreR: [-1.14, 0, 0],
+        armL: [-.25, -1.27, -.73], foreL: [-.52, 0, 0], handL: [-.33, 0, 0] } },
+      { t: 1, ease: 'io', r: { hips: [-.38, .2, 1.46], chest: [.08, .26, 0], spine: [.11, .1, 0],
+        head: [.14, .33, .12], armL: [-.14, -1.37, -.99], foreL: [-.39, 0, 0], handL: [.07, 0, 0],
+        armR: [-2.6, -1.34, .76], foreR: [-1.07, 0, 0], thighL: [-.87, -.85, -1.22], shinL: [1.19, 0, 0],
+        footL: [.13, .01, 0], thighR: [-.08, 0, 0], shinR: [.23, 0, 0], footR: [.4, 0, 0] }, hips: [-.62, -.75, 0] },
     ],
   },
   // nothing left in him: down onto both knees, a breath there, and over
@@ -91,7 +98,13 @@ export const HIT_CLIPS: Record<string, ClipDef> = {
       { t: 0.24, ease: 'in', r: { hips: [0, 0, 0], chest: [0.25, 0, 0], spine: [0.15, 0, 0], head: [0.2, 0, 0], armL: [0.1, 0, 0.35], foreL: [-0.2, 0, 0], armR: [0.1, 0, -0.35], foreR: [-0.2, 0, 0], thighL: [-0.12, 0, 0.1], shinL: [1.72, 0, 0], footL: [0.7, 0, 0], thighR: [-0.12, 0, -0.1], shinR: [1.72, 0, 0], footR: [0.7, 0, 0] }, hips: [0, -0.43, 0.02] },
       { t: 0.48, ease: 'out', r: { hips: [-0.1, 0, 0.04], chest: [0.35, 0.05, 0.05], spine: [0.2, 0, 0], head: [0.55, 0.1, 0.1], armL: [0, 0, 0.12], foreL: [-0.15, 0, 0], armR: [0, 0, -0.12], foreR: [-0.15, 0, 0], thighL: [-0.3, 0, 0.1], shinL: [1.95, 0, 0], footL: [0.7, 0, 0], thighR: [-0.3, 0, -0.1], shinR: [1.95, 0, 0], footR: [0.7, 0, 0] }, hips: [0, -0.5, -0.06] },
       { t: 0.78, ease: 'in', r: { hips: [0.25, 0.2, -1.2], chest: [0.2, 0, -0.1], spine: [0.15, 0, 0], head: [0.3, 0, -0.3], armL: [-0.9, 0, 0.3], foreL: [-0.4, 0, 0], armR: [-0.4, 0, -0.3], foreR: [-0.5, 0, 0], thighL: [-0.6, 0, 0], shinL: [1.6, 0, 0], footL: [0.5, 0, 0], thighR: [-0.4, 0, -0.1], shinR: [1.4, 0, 0], footR: [0.5, 0, 0] }, hips: [0.4, -0.7, 0.04] },
-      { t: 1, ease: 'out', r: { hips: [0.3, 0.2, -1.46], chest: [0.15, 0, 0], spine: [0.15, 0, 0], head: [0.25, -0.2, -0.05], armL: [-1.4, 0, 0.35], foreL: [-0.6, 0, 0], armR: [-0.7, 0, -0.15], foreR: [-0.7, 0, 0], thighL: [-0.7, 0, 0], shinL: [1.4, 0, 0], footL: [0.5, 0, 0], thighR: [-0.95, 0, 0], shinR: [1.5, 0, 0], footR: [0.4, 0, 0] }, hips: [0.45, -0.74, 0.04] },
+      // Both knees stay folded, the upper arm slips off the stomach.
+      { t: .91, ease: 'out', r: { hips: [.36, .14, -1.48], armR: [-.66, .72, .03], thighR: [-1.33, .45, 1.08],
+        foreR: [-1.94, 0, 0], shinL: [2.18, 0, 0], head: [.51, -.29, -.09] }, hips: [.46, -.74, .04] },
+      { t: 1, ease: 'in', r: { hips: [.31, .15, -1.48], chest: [.29, .07, 0], spine: [.28, 0, 0],
+        head: [.41, -.28, -.07], armL: [-1.47, 0, .29], foreL: [-1.06, 0, 0],
+        armR: [-.73, .8, .14], foreR: [-1.59, 0, 0], thighL: [-1.03, 0, 0], shinL: [2.07, 0, 0],
+        footL: [.5, 0, 0], thighR: [-1.34, .5, 1.2], shinR: [1.42, 0, 0], footR: [.44, -.32, 0] }, hips: [.45, -.74, .04] },
     ],
   },
   // up off his back: sits, gets the feet under him, stands

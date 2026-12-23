@@ -2,6 +2,8 @@
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
 import { HIT_CLIPS } from './hitClips';
+import { TownWork } from './townWork';
+import type { Job } from './workTools';
 import * as THREE from 'three';
 import { B, HUMAN, type Humanoid } from './humanoid';
 import { Rig, Spring, solveLimb, twoBone } from './rig';
@@ -355,12 +357,12 @@ const C: Record<string, ClipDef> = {
       { t: 0.39, ease: 'in', r: { hips: [-0.9, 0.15, 0], chest: [-0.3, 0.2, 0], spine: [-0.2, 0, 0], head: [-0.4, 0.2, 0], armL: [-0.4, 0, 1.4], foreL: [-0.5, 0, 0], armR: [-0.8, 0, -1.3], foreR: [-0.7, 0, 0], thighL: [-0.2, 0, 0.2], shinL: [1.1, 0, 0], footL: [0, 0, 0], thighR: [0.4, 0, -0.15], shinR: [0.9, 0, 0], footR: [0, 0, 0] }, hips: [0, -0.45, -0.4] },
       // the back lands, and the arms and the head are still on their way down
       { t: 0.6, ease: 'in', r: { hips: [-1.52, 0.2, 0], chest: [0.08, 0.1, 0], spine: [0.06, 0, 0], head: [0.3, 0.4, 0], armL: [-0.5, 0, 1.4], foreL: [-0.5, 0, 0], armR: [-0.8, 0.3, -1.2], foreR: [-0.9, 0, 0], thighL: [-0.35, 0.1, 0.25], shinL: [0.7, 0, 0], thighR: [-0.5, -0.2, -0.2], shinR: [0.6, 0, 0] }, hips: [0, -0.84, -0.75] },
-      { t: 0.7, ease: 'out', r: { hips: [-1.45, 0.2, 0], chest: [0.1, 0.1, 0], spine: [0.04, 0, 0], head: [0.12, 0.5, 0], armL: [-0.2, 0.1, 1.42], foreL: [-0.35, 0, 0], armR: [-0.4, 0.8, -1.1], foreR: [-0.95, 0, 0], thighL: [-0.2, 0.2, 0.3], shinL: [0.4, 0, 0], thighR: [-0.5, -0.4, -0.3], shinR: [0.8, 0, 0] }, hips: [0, -0.8, -0.78] },
+      { t: 0.7, ease: 'out', r: { hips: [-1.45, 0.2, 0], chest: [0.1, 0.1, 0], spine: [0.04, 0, 0], head: [0.12, 0.5, 0], armL: [-0.2, 0.1, 1.42], foreL: [-0.35, 0, 0], armR: [-0.4, 0.8, -1.1], foreR: [-0.95, 0, 0], thighL: [-0.2, 0.2, 0.3], shinL: [0.4, 0, 0], thighR: [-.84, -.18, -.23], shinR: [1.36, 0, 0] }, hips: [0, -0.8, -0.78] },
       // the hands hit the dirt a beat after the shoulders, and lift once
-      { t: 0.8, ease: 'in', r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.0, 0.62, 0], armL: [0.07, 0.25, 1.36], foreL: [-0.12, 0, 0], armR: [0.08, 1.57, -1.0], foreR: [-1.0, 0, 0], thighL: [-0.06, 0.3, 0.3], shinL: [0.14, 0, 0], thighR: [-0.36, -0.6, -0.36], shinR: [0.72, 0, 0] }, hips: [0, -0.86, -0.8] },
-      { t: 0.89, ease: 'out', r: { hips: [-1.54, 0.2, 0], head: [0.06, 0.6, 0], armL: [-0.04, 0.25, 1.33], foreL: [-0.22, 0, 0], armR: [-0.03, 1.5, -0.98], foreR: [-1.08, 0, 0], thighR: [-0.4, -0.6, -0.36], shinR: [0.78, 0, 0] }, hips: [0, -0.86, -0.8] },
+      { t: 0.8, ease: 'in', r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.0, 0.62, 0], armL: [0.07, 0.25, 1.36], foreL: [-0.12, 0, 0], armR: [.49, 1.32, -.86], foreR: [-.68, 0, 0], thighL: [-0.06, 0.3, 0.3], shinL: [0.14, 0, 0], thighR: [-.91, -.15, -.23], shinR: [1.88, 0, 0] }, hips: [0, -0.86, -0.8] },
+      { t: 0.89, ease: 'out', r: { hips: [-1.54, 0.2, 0], head: [0.06, 0.6, 0], armL: [-0.04, 0.25, 1.33], foreL: [-0.22, 0, 0], armR: [.42, 1.32, -.85], foreR: [-.56, 0, 0], thighR: [-.87, -.18, -.26], shinR: [1.94, 0, 0] }, hips: [0, -0.86, -0.8] },
       // at rest: on his back, one arm flung wide, the gun hand open by his head, a knee fallen out
-      { t: 1, ease: 'in', r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.02, 0.64, 0], armL: [0.07, 0.25, 1.3], foreL: [-0.16, 0, 0], handL: [0, 0, 0.2], armR: [0.09, 1.57, -0.98], foreR: [-1.05, 0, 0], handR: [-0.2, 0, 0], thighL: [-0.06, 0.3, 0.3], shinL: [0.14, 0, 0], footL: [0.5, 0.3, 0], thighR: [-0.34, -0.6, -0.36], shinR: [0.7, 0, 0], footR: [0.4, -0.3, 0] }, hips: [0, -0.86, -0.8] },
+      { t: 1, ease: 'in', r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.02, 0.64, 0], armL: [0.07, 0.25, 1.3], foreL: [-0.16, 0, 0], handL: [0, 0, 0.2], armR: [.61, 1.27, -.79], foreR: [-.43, 0, 0], handR: [-0.2, 0, 0], thighL: [-0.06, 0.3, 0.3], shinL: [0.14, 0, 0], footL: [0.5, 0.3, 0], thighR: [-.78, -.2, -.29], shinR: [1.9, 0, 0], footR: [.49, -.02, 0] }, hips: [0, -0.86, -0.8] },
     ],
   },
   death_fwd: {
@@ -375,7 +377,13 @@ const C: Record<string, ClipDef> = {
       { t: 0, r: { chest: [0.5, 0, 0], spine: [0.3, 0, 0], head: [0.3, 0, 0], thighL: [-0.3, 0, 0], shinL: [0.8, 0, 0], thighR: [-0.1, 0, 0], shinR: [0.6, 0, 0], armL: [-0.3, 0, 0.4], armR: [-0.3, 0, -0.4] }, hips: [0, -0.1, 0.05] },
       { t: 0.4, ease: 'in', r: { hips: [0.5, 0, 0], chest: [0.4, 0, 0.1], spine: [0.3, 0, 0], head: [0.2, 0.3, 0], thighL: [-1.2, 0, 0], shinL: [2.0, 0, 0], thighR: [-0.9, 0, 0], shinR: [1.9, 0, 0], armL: [-1.0, 0, 0.5], foreL: [-0.6, 0, 0], armR: [-1.1, 0, -0.5], foreR: [-0.6, 0, 0] }, hips: [0, -0.52, 0.2] },
       { t: 0.72, ease: 'in', r: { hips: [1.5, 0, 0.1], chest: [0.0, 0, 0.1], spine: [0.0, 0, 0], head: [-0.2, 0.9, 0], thighL: [-0.1, 0, 0.15], shinL: [0.3, 0, 0], thighR: [0.0, 0, -0.2], shinR: [0.5, 0, 0], armL: [-2.4, 0, 0.7], foreL: [-0.6, 0, 0], armR: [-0.4, 0, -0.9], foreR: [-0.9, 0, 0] }, hips: [0, -0.84, 0.7] },
-      { t: 1, r: { hips: [1.54, 0, 0.1], chest: [-0.02, 0, 0.1], head: [-0.15, 1.0, 0], thighL: [-0.05, 0, 0.15], shinL: [0.2, 0, 0], thighR: [0.02, 0, -0.2], shinR: [0.45, 0, 0], armL: [-2.5, 0, 0.75], foreL: [-0.5, 0, 0], armR: [-0.35, 0, -0.9], foreR: [-1.0, 0, 0] }, hips: [0, -0.87, 0.74] },
+      // One forearm catches under the ribs. The raised boot drops last.
+      { t: .89, ease: 'out', r: { shinR: [1.14, 0, 0], footR: [.37, .12, 0],
+        armR: [-.82, .21, -.12], foreR: [-1.62, 0, 0], handL: [-.39, 0, 0] } },
+      { t: 1, ease: 'in', r: { hips: [1.54, 0, .1], chest: [-.02, 0, .1], head: [-.15, 1.16, 0],
+        thighL: [-.06, 0, .19], shinL: [.18, 0, 0], thighR: [-.16, -.64, -.51], shinR: [.39, 0, 0],
+        footR: [.15, .34, 0], armL: [-2.56, 0, .81], foreL: [-.42, 0, 0], handL: [-.04, .14, 0],
+        armR: [-.79, .18, -.09], foreR: [-1.54, 0, 0] }, hips: [0, -.87, .74] },
     ],
   },
   // --- throws & tools
@@ -767,7 +775,7 @@ export class HumanAnim {
   private brake = 0;
   private turnLead = 0;
   /** Where the feet are on the ground, and how far the legs are held to that (0 the pose's own legs .. 1 planted). */
-  private stride = new Stride();
+  private stride = new Stride(.09);
   private plantW = 0;
   walk: Walk;
   private lastX = NaN;
@@ -791,6 +799,30 @@ export class HumanAnim {
   offFired = false;
   private wp = new THREE.Vector3();
   private human: Humanoid;
+  private work: TownWork | null = null;
+  private stations?: Map<Job, TownWork>;
+
+  /** Leave fixed furniture at the mark when a worker steps away. */
+  clearJobs(): void {
+    this.setJob(null);
+    this.stations?.forEach(work => work.station.removeFromParent());
+    this.stations?.clear();
+  }
+
+  setJob(job: Job | null, pin = false): void {
+    if ((this.work?.job ?? null) === job) return;
+    this.work?.group.removeFromParent();
+    this.work = null;
+    if (!job) return;
+    this.stations ??= new Map();
+    let station = this.stations.get(job);
+    if (!station) {
+      station = new TownWork(job, this.human);
+      this.stations.set(job, station);
+    } else this.human.root.add(station.group);
+    if (pin) station.pin();
+    this.work = station;
+  }
 
   constructor(human: Humanoid) {
     this.human = human;
@@ -925,7 +957,7 @@ export class HumanAnim {
     // where it lands while the body passes over it, so the step is as long as the ground covered.
     const back = Math.abs(moveAngle) > 2.0;
     const style = WALKS[this.walk];
-    const onFoot = this.grounded && !this.seated && !this.playing.length;
+    const onFoot = this.grounded && !this.seated && !this.playing.length && !this.work;
     if (onFoot && this.speed > .25 && !moving) this.launch = 1;
     if (onFoot && this.speed <= .25 && moving) this.brake = Math.min(1, speed / 2);
     if (this.speed > .25) this.brake = 0;
@@ -973,7 +1005,7 @@ export class HumanAnim {
     const hip = 1 + 0.9 * this.loose;
     rot[B.hips * 3 + 2] = (0.045 * hip * wsS + 0.012 * sway) * idle;
     off[0] = ((.057 + .01 * this.loose + .009 * character) * wsS + .009 * sway) * idle;
-    off[1] = (-.046 + .024 * Math.abs(wsS) + .004 * breath) * idle;
+    off[1] = (-.052 + .016 * Math.abs(wsS) + .004 * breath) * idle;
     rot[B.hips * 3 + 1] = (.122 * wsS + .063 * character) * idle;
     rot[B.spine * 3 + 2] = -0.03 * hip * wsS * idle;
     // (the breath is a breath: the ribs lift and the small of the back gives, a couple of centimetres at the shoulder)
@@ -1004,7 +1036,7 @@ export class HumanAnim {
     rot[B.head * 3 + 2] = (.06 * character + .073 * wsS) * idle;
     // Check the glove, let a thumb rest at the belt, shade the eyes.
     // The look precedes the hand. A held prop, dialogue or aim owns that arm.
-    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length) {
+    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work) {
       const beat = restTime % 16;
       const check = hold(beat, .98, 3.5);
       const belt = hold(beat, 4.6, 9.4);
@@ -1255,11 +1287,14 @@ export class HumanAnim {
     let legW = 0;
     let hipW = 0;
     let spin = 0;
+    let kneel = 0;
     for (const p of this.playing) {
       const def = p.clip.def;
       let u = p.time / def.dur;
       u = def.loop ? u % 1 : Math.min(u, 1);
       const w = p.weight * p.weight * (3 - 2 * p.weight) * p.gain;
+      if (p.name === 'death_crumple') kneel = w * easeInOut(sat((u - .1) / .15)) * easeInOut(sat((.72 - u) / .19));
+      if (p.name === 'dazed') kneel = w;
       const upperOnly = !!def.upper && mv > 0.3;
       // (a standing lunge's legs give way to the stride as the body gets going, by degrees)
       const legK = def.stride ? 1 - sat((mv - 0.15) / 0.5) : 1;
@@ -1279,6 +1314,8 @@ export class HumanAnim {
       if (def.spin) spin += def.spin * TAU * easeInOut(sat((u - 0.06) / 0.8));
     }
     rot[B.hips * 3 + 1] += spin;
+
+    this.work?.pose(dt, mv);
 
     // how far the trunk is tipped, for cloth that hangs plumb whatever the body does
     const hipLean = THREE.MathUtils.clamp(rot[B.hips * 3]!, -0.6, 0.8);
@@ -1393,11 +1430,14 @@ export class HumanAnim {
         const open = 0.03 + Math.min(Math.abs(s.ax), 0.6) * 0.09 * (1 - sat1) + Math.max(0, flap) * 0.18 + Math.abs(swing) * 0.03 + sat1 * 0.16 + Math.max(0, -thigh) * 0.05 * (1 - sat1) * (1 - tumble) + tumble * 0.05;
         // (the sway of a stride moves the hips under them more than it throws them out sideways)
         const az = THREE.MathUtils.clamp(s.az * 0.55, -0.2, 0.2) - swing * 0.035 + side * open;
+        // As the knees touch down, break the hem back over the heels.
+        if (kneel) ax = Math.max(ax, .65 * kneel);
         rot[b1 * 3] = ax;
         rot[b1 * 3 + 2] = az;
         // the lower half trails the upper: a soft whip
         const lag = (this.tailLag[i] = this.tailLag[i]! + (ax - this.tailLag[i]!) * (1 - Math.exp(-dt * 7)));
         rot[b2 * 3] = THREE.MathUtils.clamp((lag - ax) * 0.9 * (1 - tumble) + s.ax * 0.22 + mv * (0.3 + run) * 0.08 * Math.sin(ph * 2 + side * 1.1 - 1.3), -0.7, 0.9);
+        if (kneel) rot[b2 * 3] = Math.max(rot[b2 * 3]!, .89 * kneel);
         // (in the tuck the lower half goes on round with the thigh)
         if (tumble > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, THREE.MathUtils.clamp((thigh - tuck) * 0.95, -1.1, 0.2), tumble);
         // (seated: the lower half breaks over the bedroll and follows the slope of her croup)
@@ -1438,6 +1478,7 @@ export class HumanAnim {
     if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
     this.solveHands(dt);
     this.solveSeat(dt);
+    this.work?.solve();
     this.after?.(dt);
   }
 

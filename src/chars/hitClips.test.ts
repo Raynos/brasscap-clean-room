@@ -41,6 +41,12 @@ it('settles in four different falls and gets back up without a jump', () => {
     for (let j = 0; j < 105; j++) a.update(1 / 60);
     poses.add(b[B.hips].position.toArray().map(c => c.toFixed(2)).join());
     expect(b[B.hips].position.y).toBeLessThan(.31);
+    // A raised knee still needs a supporting foot. At least one wrist lies
+    // on the ground and the other can rest against the body.
+    const y = (i: number) => b[i].matrixWorld.elements[13];
+    expect(Math.max(y(B.footL), y(B.footR))).toBeLessThan(.21);
+    expect(Math.min(y(B.handL), y(B.handR))).toBeLessThan(.13);
+    expect(Math.max(y(B.handL), y(B.handR))).toBeLessThan(.21);
     const last = b[B.hips].position.clone();
     for (let j = 0; j < 30; j++) {
       a.update(1 / 60);
