@@ -406,6 +406,8 @@ def main(person, kind, work, out):
     locks = getattr(hair, style.pop('cut', 'tied_back'))(skull, edge, planes=planes, **style)
     if who.get('goatee'):
         locks = joined([locks, quest.goatee(f, info)])
+    if who.get('beard cut') == 'full':
+        locks = joined([locks, quest.full_beard(f, info)])
     if who.get('whiskers'):
         locks = joined([locks, heroes.beard(f, info)])
     if bares:

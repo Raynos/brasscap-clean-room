@@ -24,13 +24,49 @@ def stock(c, level):
                 'leather', up=(0, 0, 1))]
 
 
+def full_beard(face, info):
+    """Separate greying locks. Leave skin showing between the short ones on the cheek."""
+    rng = np.random.default_rng(51)
+    x, y, z = face.P.T
+    lip = info['seam'][1]
+    cheek = np.interp(abs(x), [0, 20, 34, 55, 72], [lip-12, lip-17, lip-4, -36, -17])
+    skin = (face.more['part'][:, 0] == 0) & (face.N[:, 2] > -.18)
+    mask = skin & (z > -43) & (y < cheek) & (y > np.interp(z, [-43, 0, 23], [-69, -98, -113]))
+    triangles = face.T[mask[face.T].all(1)]
+    a, b, c = face.P[triangles].transpose(1, 0, 2)
+    area = np.linalg.norm(np.cross(b-a, c-a), axis=1)
+    parts = []
+    for i in rng.choice(len(triangles), 805, p=area/area.sum()):
+        tri = triangles[i]
+        w = rng.dirichlet([1, 1, 1])
+        p, n = w @ face.P[tri], w @ face.N[tri]
+        depth = w @ cheek[tri] - p[1]
+        if depth < rng.uniform(0, 9):
+            continue
+        thick = wear.step(0, 18, depth)
+        u = np.linspace(0, 1, 6)[:, None]
+        fall = np.array([-.29*np.sign(p[0]), -1, .26]) * rng.uniform(14, 33)
+        side = np.array([n[2], 0, -n[0]])
+        lift = -.9 + (3 + thick*rng.uniform(4, 13)) * np.sin(u*2.17)
+        line = p + lift*n + u*fall + side*1.35*np.sin(u*8 + rng.uniform(0, 6.28))
+        width = (.55+.52*thick) * np.array([1.2, 4, 5, 4.8, 3, .55])
+        lock = hair.strip(line, np.tile(n, (6, 1)), width, rng.integers(2, 6), rng.uniform(),
+                          rng.uniform(.43, .96), across=1)
+        lock.moves['jaw'] = np.tile(w @ face.moves['jaw'][tri], (len(lock.P), 1))
+        parts.append(lock)
+    return joined(parts)
+
+
 def fitch(t, c, level):
-    top = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.432, low=1., band=False, roll=1.22)
-    leaf = town.flat_collar(t, top, c['shirt'], 'linen', level, broad=.061, stand=.040)
-    legs = wear.trousers(t, c['trousers'], into=.205, top=1.05, room=.022, blouse=.009)
+    top = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.485, low=1., band=False, roll=1.22)
+    top.append(town.dickey(t, top, c['shirt'], level, high=1.535, low=1.415))
+    leaf = town.flat_collar(t, top, c['shirt'], 'linen', level, broad=.056, front=.36, stand=.012)
+    leaf.fine = top[-1].fine = True
+    legs = wear.trousers(t, c['trousers'], into=.202, top=1.05, room=.002, fold_=.76)
     d = town.cover_of(top + legs, low=.95)
     front = town.bib(t, d, c['apron'], level)
     straps = town.braces(t, top + legs + front[:1], c['belt'], c['brass'], level, bib=1.345)
+    town.clear_of(leaf, straps + top, gap=.005)
     hide = town.apron(t, top + legs + front[:1], c['apron'], level, low=.47)
     e = town.cover_of(top + legs + front[:1] + hide[:2], low=.9, high=1.15).ease(3)
     belt = [wear.strap(e, t, 1.030, 1.036, .052, .042, c['belt'], out=.004, thick=.004,
