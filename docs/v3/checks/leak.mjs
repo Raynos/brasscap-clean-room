@@ -48,9 +48,13 @@ try {
   const camps = JSON.parse(await P.eval(`JSON.stringify([...new Map(__bc.game.mobs.spawns.filter((s) => s.s.camp && s.s.y == null).map((s) => [s.s.camp.split('.')[0], [s.s.camp, s.s.x, s.s.z]])).values()])`));
   const look = async (name) => {
     await P.eval(`(() => { const g = __bc.game, k = __k; k.at(228, k.ground(228, 72) + 0.1, 72); __bc.input.inject.move(0, 0); })()`);
+    // (counted twice: as he walks away, and once any sweep of the game's own has had its time: render/letgo.ts waits 25 s, looking every 3)
     await P.eval('__k.run(8)');
     await P.eval('new Promise((r) => { gc(); gc(); __jc.go(); setTimeout(() => { gc(); __jc.hold(); r(1); }, 1500); })');
-    const row = { name, load: load(), heap: +(await P.eval('performance.memory.usedJSHeapSize / 1048576')).toFixed(1), mobs: await P.eval('__bc.game.mobs.list.length'), things: await ask('__bc.THREE.Object3D.prototype', SORT), shapes: await ask('__bc.THREE.BufferGeometry.prototype', LISTEN), looks: await ask('__bc.THREE.Material.prototype', LISTEN) };
+    const soon = await ask('__bc.THREE.Object3D.prototype', SORT), soonHeap = +(await P.eval('performance.memory.usedJSHeapSize / 1048576')).toFixed(1);
+    await P.eval('__k.run(32)');
+    await P.eval('new Promise((r) => { gc(); gc(); __jc.go(); setTimeout(() => { gc(); __jc.hold(); r(1); }, 1500); })');
+    const row = { name, load: load(), at8s: { heap: soonHeap, loose: soon.loose, kinds: soon.kinds.slice(0, 3) }, heap: +(await P.eval('performance.memory.usedJSHeapSize / 1048576')).toFixed(1), mobs: await P.eval('__bc.game.mobs.list.length'), things: await ask('__bc.THREE.Object3D.prototype', SORT), shapes: await ask('__bc.THREE.BufferGeometry.prototype', LISTEN), looks: await ask('__bc.THREE.Material.prototype', LISTEN) };
     console.log(JSON.stringify(row, null, 1));
     return row;
   };

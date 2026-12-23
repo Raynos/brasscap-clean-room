@@ -88,11 +88,13 @@
   K.watch = (dt) => {
     const marked = new Set(g.mobs.incoming.map((i) => i.uid));
     for (const m of g.mobs.list) {
-      if (m.dead || m.burrowed || !m.aggro) continue;
-      const see = inView(m);
+      if (m.dead || !m.aggro) continue;
+      const see = !m.burrowed && inView(m);
+      // (one under the ground warns by the ring it draws under his feet, and he is always in the picture)
+      const ring = m.burrowed && !!g.mobs.underBlow;
       let l = K.seen.get(m);
       if (!l) K.seen.set(m, (l = []));
-      l.push({ t: g.time, dt, see, any: see || marked.has(m.uid) || m.invulnerable });
+      l.push({ t: g.time, dt, see, any: see || ring || marked.has(m.uid) || m.invulnerable });
       if (l.length > 240) l.splice(0, 120);
     }
   };

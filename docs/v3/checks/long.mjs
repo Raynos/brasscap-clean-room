@@ -61,7 +61,7 @@ try {
     const camps = JSON.parse(await P.eval(`JSON.stringify([...new Map(__bc.game.mobs.spawns.filter((s) => s.s.camp && s.s.y == null).map((s) => [s.s.camp.split('.')[0], [s.s.camp, s.s.x, s.s.z]])).values()])`));
     const mem = async (name) => {
       await P.eval(`(() => { const g = __bc.game, k = __k; k.at(228, k.ground(228, 72) + 0.1, 72); __bc.input.inject.move(0, 0); })()`);
-      await P.eval('__k.run(8)');
+      await P.eval('__k.run(40)');
       await P.eval('new Promise((r) => { gc(); gc(); __jc.go(); setTimeout(() => { gc(); __jc.hold(); r(1); }, 1500); })');
       // how many of each kind are still alive anywhere, reachable or not from the game itself
       const alive = async (proto) => {
