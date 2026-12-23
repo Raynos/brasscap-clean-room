@@ -40,14 +40,14 @@ def woven(p, weave, rough=None):
     return p
 
 
-def bodice(t, colour, cuff, buttons, level, weave='wool', roll=1.20, every=.036, seams=.35, low=1.035):
+def bodice(t, colour, cuff, buttons, level, weave='wool', roll=1.20, every=.036, seams=.35, low=1.035, throat=1.535):
     """close from the neck to the waist, buttoned down the front, its sleeves turned back over the elbow. Gives sleeve, cuff,
     sleeve, cuff, body, front, then buttons and seams"""
     colour = np.asarray(colour, float)
     top = shirt(t, colour, buttons, level, open_to=1.49, roll=roll, low=low, band=False, full=-.005, buttons=False)
     for i in (1, 3):
         dyed(top[i], cuff, colour)
-    front = dickey(t, top, colour, level, high=1.535, gap=.004)
+    front = dickey(t, top, colour, level, high=throat, gap=.004)
     front.fine = True
     out = [woven(p, weave, .9) for p in top + [front]]
     if level == 2:
@@ -84,23 +84,25 @@ def seam_line(globe, path, colour, n):
     return cord(globe.at(L - globe.c, .0014), .0015, colour)
 
 
-def standing(t, colour, trim, level, over, high=.052, gap=.0, weave='wool', lean=.0):
+def standing(t, colour, trim, level, over, high=.052, gap=.0, weave='wool', lean=.0, room=1., foot_of=None, foot_rows=2):
     """a collar that stands close round the neck, edged in `trim`; `gap`: half the angle it stays open in front"""
     nk = t.neck_drum
     n = (44, 24, 12)[level]
     a = np.linspace(gap, 2 * np.pi - gap, n + 1)
     ahead = .5 + .5 * np.cos(a)
+    bare = cover_of(over, low=1.40, high=1.62)
     d = cover_of(over, low=1.40, high=1.62).ease(2)
     foot = 1.534 - .018 * ahead ** 1.5
     top = foot + high - .012 * ahead ** 4 * (gap > 0)
     hug = np.max([nk.rad(a, h + 0 * a) for h in (1.515, 1.53, 1.55, 1.57)], 0)
-    hug = np.minimum(hug, nk.rad(a, 1.565 + 0 * a) + .016) + .008 + .006 * ahead
+    hug = np.minimum(hug, nk.rad(a, 1.565 + 0 * a) + .016 * room) + .003 + (.005 + .006 * ahead) * room
 
     def ring(o, v):
         y = foot + (top - foot) * v * (1 if v > -.1 else (1 - ahead)) - (.034 * (1 - ahead) ** 2 if v < -.1 else 0)   # (behind, its foot covers the seam of the back)
         r = hug + o + lean * v * v
         if v < 0:
-            r = np.maximum(r, np.minimum(d.rad(a, y) + .004, r + .045))
+            y = y - .009 * ahead * (v < -.1)
+            r = np.maximum(r, np.minimum(d.rad(a, y) + .004 if v > -.1 else bare.rad(a, y) - .0015, r + (.045 if room == 1 else .021 + .024 * (1 - ahead) ** 4)))   # (its last row dips into the cloth, or it hangs there like a shelf)
         if v == 0:
             r = np.maximum(r, np.minimum(d.rad(a, y) + .003, r + .020))
         return nk.c * [1, 0, 1] + np.stack([np.sin(a) * r, y, np.cos(a) * r], 1)
@@ -109,6 +111,8 @@ def standing(t, colour, trim, level, over, high=.052, gap=.0, weave='wool', lean
         prof = prof[1::4] + prof[-2:-1]
     rows = np.array([ring(o, v) for o, v, _, _ in prof])
     col = np.concatenate([np.tile(np.asarray(trim if e else colour, float) * s, (n + 1, 1)) for _, _, e, s in prof])
+    if foot_of is not None:   # (what lies on the shoulders is of the dress)
+        col[:foot_rows * (n + 1)] = np.asarray(foot_of, float) * .95
     p = turned(sheet(rows, col, weave, .9, t, loop=gap == 0, both=True, W=kerchief_bones(rows.reshape(-1, 3))))
     p.fine = True
     return p

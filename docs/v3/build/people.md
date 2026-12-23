@@ -1,4 +1,4 @@
-# People: how to use the workshop
+# How to use the workshop
 
 For whoever makes a named person with `tools/people`. Each script says at its top
 what it does. This page has what they do not say. Licences: `licences.md`.
@@ -15,8 +15,13 @@ what it does. This page has what they do not say. Licences: `licences.md`.
 3. `tools/people/<name>.json`. Start from `drifter.json` (hero) or `amos.json`.
 4. `WORK=… PERSON=<name> bash tools/people/build.sh fit H`, then `paint H`, then
    `pack H`. Not timed. Only `pack` writes to `public/people/`.
-5. Look, change, repeat from the step that reads what you changed:
-   `outline`, `chin`, `top`: fit. Skin, brows, `erase`, `gloves`: paint.
+5. `build.sh see`: draws what was packed without a browser, in 15 seconds on one
+   core, to `WORK/tmp/seen-<name>.jpg`. It is not the game's shading, but it shows
+   seams, holes, teeth on lips, brows and hair as they are. (`seen.py <name> full`
+   for the whole body.) Use it before you ask for a browser seat.
+6. Look, change, repeat from the step that reads what you changed:
+   `outline`, `chin`, `top`: fit. Skin, brows, `erase`, `gloves`, `grin`, the
+   ground of a beard: paint.
    Clothes, hair, hat, body `shape`, `rest`, `look`, `levels`: pack.
 
 H is the only head to use. A step that breaks says `FAILED: step person` and
@@ -32,8 +37,6 @@ shows the end of `WORK/out/<name>-<step>.log`.
   `wear.hat_brim`, or the pack stops with a KeyError.
 - In the game, `src/game/game.ts` gives a V3 body to drifter 0 only, in three
   places: the early load, the choice of body, and the file name in `courier`.
-- I am changing `wear.py`, `hair.py`, `person.py`, `mats.ts` and `grain-pixels.ts`
-  for Jim. Keep hooks there to a few lines and in a commit of their own.
 
 ## Traps
 
@@ -45,7 +48,12 @@ shows the end of `WORK/out/<name>-<step>.log`.
 - A portrait that shows the left cheek needs `"mirror": true`.
 - Light baked into the painting gives a red skin or a scowl. Take colour from the
   shaded side (`skin`, `tint`), and set the expression in `rest`.
-- A head fitted to a painted grin has parted lips: `"shut": true`.
+- A head fitted to a painted grin has parted lips: `"shut": true`. The sheet's
+  teeth then lie on the lower lip: `"grin"`, see `lips.py`, and `mouth.py` to
+  read its numbers off.
+- Dresses: `frocks.py` (bodice, standing collar, skirt that swings, sash, bow,
+  apron). A full beard: `beards.py`, painted ground and locks, no plate.
+- Printed cotton: the weave `calico`, its sprigs in `colours.print`.
 - A hat rides on bone 27, which `person.py` does for `hat` and for the caps. Hair
   must lie under it: look with `hat=off`. If the crown shows pale or dark, set
   `white` in the JSON (how grey the hair under the hat is).

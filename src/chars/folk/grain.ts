@@ -1,11 +1,12 @@
 // @ts-nocheck
 // The fine surface of skin and cloth, made here when the first person is: small tiling pictures in one stack, shared
-// by everybody. red, green: slopes; blue: height (0.5 is level); alpha, in the plain one only: painted scrollwork.
+// by everybody. red, green: slopes; blue: height (0.5 is level); alpha, in the plain one: painted scrollwork, in the linen one: printed sprigs.
 import * as THREE from 'three/webgpu';
 import { int, texture, vec2 } from 'three/tsl';
 
-/** `braid` and `brocade` have no picture of their own: they are the plain one with its scrollwork, in gold and tone on tone (mats.ts) */
-export const WEAVE = { pores: 0, linen: 1, wool: 2, leather: 3, felt: 4, canvas: 5, strands: 6, plain: 7, braid: 8, brocade: 9 } as const;
+/** `braid` and `brocade` have no picture of their own: they are the plain one with its scrollwork, in gold and tone on tone (mats.ts);
+ *  `calico` is the linen one with the sprigs printed on it */
+export const WEAVE = { pores: 0, linen: 1, wool: 2, leather: 3, felt: 4, canvas: 5, strands: 6, plain: 7, braid: 8, brocade: 9, calico: 10 } as const;
 import { grainPixels, S } from './grain-pixels';
 
 let stack: THREE.DataArrayTexture | null = null;

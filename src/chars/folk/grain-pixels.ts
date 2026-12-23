@@ -157,10 +157,34 @@ function scrolls(): Float32Array {
   return d.map((v) => Math.max(0, Math.min(1, 0.5 - v / 0.5)));
 }
 
+/** Calico: a sprig with three pairs of leaves and a bud, one up and one down, 42 mm apart. The picture is 60 mm of cloth. */
+function sprigs(): Float32Array {
+  const MM = S / 60;
+  const d = new Float32Array(S * S).fill(99);
+  const dot = (x: number, y: number, r: number) => {
+    const n = Math.ceil((r + 1) * MM);
+    const [px, py] = [Math.round(x * MM), Math.round(y * MM)];
+    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) {
+      const k = ((py + j + S) % S) * S + ((px + i + S) % S);
+      d[k] = Math.min(d[k]!, Math.hypot(i, j) / MM - r);
+    }
+  };
+  for (const [x, y, up] of [[15, 15, 1], [45, 45, -1]] as const) {
+    for (let i = 0; i <= 60; i++) {
+      const t = i / 60;
+      dot(x + up * 1.6 * Math.sin(t * 3), y + up * (8 - 15 * t), 0.42);
+      for (const [at, side, long] of [[4, 1, 5.5], [2, -1, 5.5], [-1, 1, 4.6], [-3, -1, 4.2]] as const)
+        dot(x + up * (1 + side * long * t), y + up * (at - 3.4 * t), 0.3 + 0.85 * Math.sin(Math.PI * t));
+    }
+    dot(x + up * 0.3, y - up * 8, 1.35);
+  }
+  return d.map((v) => Math.max(0, Math.min(1, 0.5 - v / 0.4)));
+}
+
 export function grainPixels() {
   const n = 8;
   const px = new Uint8Array(S * S * 4 * n);
-  const paint = scrolls();
+  const paint = scrolls(), print = sprigs();
   for (let k = 0; k < n; k++) {
     const h = heights(k);
     const steep = [0.9, 1.0, 0.9, 1.2, 0.7, 1.2, 0.8, 0][k]!;
@@ -172,8 +196,8 @@ export function grainPixels() {
         px[i] = c(0.5 + (at(x + 1, y) - at(x - 1, y)) * 0.5 * steep);
         px[i + 1] = c(0.5 + (at(x, y + 1) - at(x, y - 1)) * 0.5 * steep);
         px[i + 2] = c(0.5 + at(x, y) * 0.5);
-        // (the last picture is of plain cloth; its fourth number says where scrollwork is painted on it)
-        px[i + 3] = k === 7 ? c(paint[y * S + x]!) : 255;
+        // (the last picture is of plain cloth; its fourth number says where scrollwork is painted on it, the linen's where sprigs are)
+        px[i + 3] = k === 7 ? c(paint[y * S + x]!) : k === 1 ? c(print[y * S + x]!) : 255;
       }
   }
   return px;
