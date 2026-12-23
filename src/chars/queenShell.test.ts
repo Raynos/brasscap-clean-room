@@ -109,6 +109,8 @@ describe('the silver skin', () => {
       expect(east.y).toBe(8.2);
       expect(east.distanceTo(west)).toBeGreaterThan(5);
       center.lerpVectors(east, west, 0.5);
+      expect(q.breach.centre.distanceTo(center)).toBeLessThan(1e-5);
+      expect(q.breach.radius).toBeCloseTo(west.distanceTo(center));
       const i = q.spine.findIndex(b => b.position.y < 0);
       const a = q.spine[i - 1]!.position, b = q.spine[i]!.position;
       const crossing = a.clone().lerp(b, a.y / (a.y - b.y));
@@ -120,6 +122,62 @@ describe('the silver skin', () => {
     const open = q.dripAt(new Vector3(), 1);
     expect(open.y).toBeLessThan(shut.y - 1.5);
     expect(open.distanceTo(q.dripAt(west, -1))).toBeCloseTo(2.26);
+    q.dispose();
+  });
+
+  it('shows fractures at either distance and frees a ledge from the moving spine', () => {
+    const q = new QueenBody(), p = restingPose();
+    p.raised = 1;
+    q.pose(p);
+    const plate = q.plates[0]!, hinge = plate.position.clone();
+    const whole = q.near.drawRange.count;
+    expect(whole).toBeLessThan(q.near.index!.count);
+    expect(q.far.drawRange.count).toBeLessThan(q.far.index!.count);
+    q.fracture(2);
+    p.t = 1;
+    q.pose(p);
+    for (const geo of [q.near, q.far]) {
+      expect(geo.drawRange.count).toBe(geo.index!.count);
+      expect(geo.attributes.position.array.every(Number.isFinite)).toBe(true);
+    }
+    expect(plate.position.equals(hinge)).toBe(true);
+    q.fracture(3);
+    p.t = 1.41;
+    q.pose(p);
+    expect(Math.abs(plate.rotation.y)).toBeGreaterThan(0.5);
+    p.t += 0.02;
+    q.pose(p);
+    const start = plate.getWorldPosition(new Vector3());
+    q.mesh.position.set(5, 0, 3);
+    p.t += 0.04;
+    q.pose(p);
+    expect(plate.getWorldPosition(new Vector3()).distanceTo(start)).toBeLessThan(0.45);
+    expect(q.plates[1]!.scale.x).toBe(1);
+    q.fracture(1);
+    p.t += 3;
+    q.pose(p);
+    expect(q.plates.every(b => b.scale.x < 0.001)).toBe(true);
+    expect(q.near.drawRange.count).toBeGreaterThan(whole);
+    q.dispose();
+  });
+
+  it('releases the full length along the river without stretching the skin', () => {
+    const q = new QueenBody(), p = restingPose();
+    p.raised = 1;
+    for (let i = 0; i <= 32; i++) {
+      p.limp = i / 32;
+      p.t = 0.5 * p.limp;
+      q.pose(p);
+      for (let k = 1; k < count; k++) expect(q.spine[k]!.position.distanceTo(q.spine[k - 1]!.position)).toBeCloseTo(pitch, 5);
+    }
+    expect(q.eyeLight.value).toBe(0);
+    expect(q.spine[0]!.position.y).toBeLessThan(1);
+    expect(Math.abs(q.spine[count - 1]!.position.x)).toBeGreaterThan(45);
+    expect(Math.max(...q.spine.map(b => Math.abs(b.position.y)))).toBeLessThan(3);
+    q.mesh.position.y = 4;
+    q.soak(8.2);
+    q.pose(p);
+    expect(q.spine[0]!.getWorldPosition(new Vector3()).y).toBeCloseTo(8.35);
     q.dispose();
   });
 

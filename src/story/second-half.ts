@@ -1,0 +1,54 @@
+// Cameras for the mine, the trestle and the fights on the way down.
+import * as marks from './sets/marks';
+import type { SceneDef } from './scene-def';
+
+export const WAKES: SceneDef = {
+  id: 'wakes', length: 16,
+  shots: [
+    { t: 0, frame: ['glove'], laid: { in: 'stone', from: [0.04, -0.18, 0.69], look: [0, 0, 0.04] }, fov: 37, tall: { fov: 59 } },
+    { t: 3, frame: ['lamps'], laid: { in: 'lamps', from: [0.03, 0.23, 0.77], look: [-0.04, 0.24, 0], to: [0.02, 0.21, 0.57] }, fov: 38, tall: { fov: 58 } },
+    { t: 6, frame: ['eye'], laid: { in: 'seam', from: [0.04, 0, 1.72], look: [0, 0, 0.3], to: [0, 0, 3.1] }, fov: 34, tall: { fov: 68, laid: { to: [0, 0, 3.66] } } },
+    { t: 10, frame: ['glasses'], laid: { in: 'rail', from: [0.16, 0.134, 0.65], look: [0, 0.126, 0] }, fov: 30, tall: { fov: 54 } },
+    { t: marks.WAKES.mine, frame: ['sam+1.6'], laid: { in: 'hands', from: [0.04, 1.76, 1.12], look: [0, 1.63, 0] }, fov: 31, tall: { fov: 49 } },
+  ],
+};
+
+export const RISES: SceneDef = {
+  id: 'rises', length: 6, free: true,
+  shots: [
+    { t: 0, frame: ['train'], laid: { in: 'span', from: [5, 56, -1.2], look: [5, 0, 0] }, fov: 39, tall: { fov: 56 } },
+    { t: 2.5, frame: ['queen'], laid: { in: 'span', from: [-5.3, 15.22, -3.3], look: [13, 17.4, 1], lookTo: [13, 20.5, 1] }, fov: 43, tall: { fov: 55 } },
+    { t: 3.52, frame: ['queen'], laid: { in: 'span', from: [2.3, 14.6, -3.6], look: [12, 12.4, 0.6], lookTo: [11, 21.3, 0.4] }, fov: 42, tall: { fov: 65 } },
+  ],
+};
+
+export const FALLS: SceneDef = {
+  id: 'falls', length: 8,
+  shots: [
+    { t: 0, frame: ['queen'], laid: { in: 'roof', hold: 0.31, from: [-3.3, 0.76, -0.91], look: [11, 2.45, -0.15], to: [4.3, 2.15, -4.45], lookTo: [12, -16.5, 1.15] }, fov: 50, tall: { fov: 69 } },
+    { t: marks.FALLS.wave, frame: ['wave'], laid: { in: 'span', from: [-5.1, 1.3, -5.6], look: [1, 1.5, -1.25], to: [-6.37, 1.35, -5.96], ease: 'even' }, fov: 50, tall: { fov: 62 } },
+    { t: marks.FALLS.river, frame: ['river'], laid: { in: 'span', from: [21, 1.43, -10.9], look: [10, 0.52, 0] }, fov: 41, tall: { fov: 53 } },
+  ],
+};
+
+export const CROWE: SceneDef = {
+  id: 'crowe', length: 12,
+  shots: [
+    { t: 0, frame: ['picks'], laid: { in: 'line', from: [-3.4, 1.38, 2.29], look: [-0.67, 1.13, 0.36], to: [-1.2, 1.45, 2.22], lookTo: [1.03, 1.29, 0.39], ease: 'even' }, fov: 37, tall: { fov: 56, laid: { from: [-3.32, 1.42, 1.48], to: [-1.48, 1.49, 1.38] } } },
+    { t: marks.CROWE.valve, frame: ['crowe'], laid: { in: 'armor', from: [-0.42, 0.17, 1.91], look: [0, 0.36, 0.36], to: [-0.41, 0.54, 4.63], lookTo: [0, 1.41, 1.51] }, fov: 39, tall: { fov: 58 } },
+    { t: 6, frame: ['crowe+2.13'], laid: { in: 'visor', from: [0.018, 0.03, 0.48], look: [0, 0.026, 0.112] }, fov: 24, tall: { fov: 62 } },
+    { t: 9, frame: ['sam+1.4'], laid: { in: 'crank', from: [-1.52, 1.55, 1.32], look: [-0.05, 1.27, 0.18], to: [-1.18, 1.51, 1.05], lookTo: [-0.08, 1.4, 0.18] }, fov: 38, tall: { fov: 56 } },
+    { t: marks.CROWE.ratchet, frame: ['crowe'], laid: { in: 'armor', from: [0.24, 0.79, 5.64], look: [0, 1.24, 1.57] }, fov: 39, tall: { fov: 52 } },
+  ],
+  lines: [{ t: marks.CROWE.glass, id: '12.32' }, { t: 10.18, id: '12.33' }],
+  events: [{ t: marks.CROWE.ratchet, do: 'name:Tinplate Crowe' }],
+};
+
+export const SCALES: SceneDef = {
+  id: 'scales', length: 10,
+  shots: [
+    { t: 0, frame: ['water'], laid: { in: 'bank', from: [-0.32, 2.04, 1.58], look: [-0.14, 1.79, 0.14], to: [0, 0.9, 1.52], lookTo: [0, 0.64, 0.14] }, fov: 32, tall: { fov: 50 } },
+    { t: marks.SCALES.gulp, frame: ['pim', 'lamp'], laid: { in: 'bank', from: [1.89, 1.08, 1.68], look: [0.16, 1.21, 0.86], to: [1.47, 1.39, 2.23], lookTo: [0, 1.68, 0.69] }, fov: 42, tall: { fov: 63 } },
+    { t: 7, frame: ['pim', 'wall'], laid: { in: 'bank', from: [0.21, 1.22, 6.31], look: [0, 2.51, 0.04] }, fov: 45, tall: { fov: 59, laid: { look: [0, 2.77, 0.04] } } },
+  ],
+};
