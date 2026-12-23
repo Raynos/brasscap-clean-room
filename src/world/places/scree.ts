@@ -107,7 +107,9 @@ export function buildScree(d: Dresser): void {
   ]);
   // The Needles. The telegraph post stands in the gap above the sign.
   rubble(d, 154, [
-    [438.28, 50.1, 436.89, 51.27, -1.1, 1.01, 'block', 0.14],
+    // Tuck the block and its gravel into the north end of the bed,
+    // leaving room to turn along the foot of the wall from the post.
+    [438.32, 48.55, 436.93, 49.72, -1.1, 1.01, 'block', 0.14],
     [438.35, 56.51, 436.4, 56.4, -1.58, 1.27, 'boulder'],
     [438.82, 59.4, 436.9, 59.54, -2.05, 0.77, 'slab'],
     [441.06, 62.51, 439.3, 63.28, -1.49, 0.91, 'boulder'],
