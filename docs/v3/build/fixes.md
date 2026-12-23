@@ -33,10 +33,17 @@ saves loaded. A legal old town spot can still load in town. The lift descends.
 - Missing far metadata, both copies of far.{pos,idx,att,map}.bin or farmat means
   no horizon. Missing meshopt keeps full blocks. Both leave play available.
 - Packs load independently. A lost ride pack retries the full file. Missing
-  detail keeps the middle shape. A wholly missing pack can leave pieces bare.
+  detail keeps the available middle or far shape. A wholly missing pack can
+  leave pieces bare. The first download always includes permanent batches.
 - people/drifter-h.bin, drifter-h-{color,detail} and locks (.ktx2 or .webp)
   fall back to the old body as a unit, as does a missing folk chunk. Near
   geometry and close-up pictures stream later and fall back to middle detail.
+  Both parts of staged hair retry the original locks.ktx2 on failure. If
+  the upgrade and the original both fail, the existing mips stay visible.
+- The new phone ride waits for the cutthroat before spawning the lookouts.
+  Either missing part of tin-hand.gang retries the whole file. If both
+  sources fail, fighters already delivered stay available and the old bodies
+  cover anyone missing. Continue requests the complete gang up front.
 - HTML, CSS and Vite's static imports are required. Rapier 0.21.0 streams
   physics.gz-*.bin with a plain .wasm fallback on a missing response. Losing
   both stops play. Vite checks the binary against the bindings before build.
