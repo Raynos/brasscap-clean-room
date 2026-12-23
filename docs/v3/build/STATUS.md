@@ -229,17 +229,51 @@ merges first, alone.
   bake). After it: tsc clean, runs, unstuck and camera 26 of 26. Town counted
   30 walks. The whole suite has not been run again since.
 
+**Eighth merge** (23 December 2026):
+
+- **Starting is faster** (Review): the land is laid by a worker, all 24 colour
+  shaders are ready before the first frame, and the title page's longest
+  freeze went from 847 ms to about 100 ms. Tap to first frame at 4x slower
+  CPU, no line limit, single runs: 9.2 and 10.1 s on a calmer Mac, 12.6 and
+  16.9 s on a busy one. At 1.6 Mbit/s after 15 s on the title: 30.2 s. The
+  five-run median on a quiet Mac is still owed.
+- **Amos's last scene** (Scenes, People): table, hat, a shot nobody sees,
+  the street, then the duel. His hat now comes off.
+- New bodies: Bess, Sato, courier and Wen with hats that come off (People).
+- **The hand-drawn map** with pencil places that turn to ink, and a walker
+  that followed only the marker to 87 marks in 13 quests, twice (Screens).
+- The Silver Queen in cold light, wet and drying; Old Thunder; the town dog;
+  the Lazy K's herd (World, Mare).
+- Guns that move and throw brass; three gang camps (Train).
+- Hits, falls, the gang's cover and reloads, townspeople who run from shots,
+  a courier's hat that slips in a roll (Motion).
+- Shade under porches is dark: the sky's fill ignored the roofs (World).
+- Lifts, station carts, mail cranes and lantern posts; near level of all packs
+  a quarter lighter (Props). The Brass Bell, the Lazy K and the slope at the
+  Widow's Bend after their paintings (Paint).
+- Bullets pass between a fence's rails (Town).
+- The lens: a mark at a lip for foes below, and a mouse at rest gets help
+  (Solid). Desktop still loses the vultures in 23 of 56 looks.
+- **Two side quests nobody could finish** are mended (Story): Old Thunder lay
+  on a shelf without a way up, and a splice post stood on a spire. A test now
+  asks whether every place a quest sends you to can be reached.
+- The worker had lost two meshes, the herd and the slope; the test that
+  compares both worlds byte by byte caught it before the merge.
+- Whole suite on 6e6ace82, new bake, quiet Mac: 1,792 passed, 2 skipped, none
+  failed, in 58 s; type check and build clean. On the way seven were red: Old
+  Thunder had no height after his move, two tests were behind the game, the
+  drifter stopped 0.3 m from a guard he could not feel (cured in stride.ts), and
+  the walking tests left their runners standing in each other's way.
+- A new game's first second showed the inside of a coat at 30 frames a second:
+  the lens now goes along with the cars (bbde275b).
+- Start, for the ninth (v3/fixes 538d90b5; simulated phone, processor 4x slower,
+  median of five): 4.5 s without a limit (16.0 before), 24.8 s at 1.6 Mbit/s
+  after 15 s on the title, 61.6 s when chosen at once and served unpacked.
+
 ## Open
 
-- **Amos's death does not show** (Judge, quest 4): at the shot Amos stands and
-  smiles, with the hat round the neck. Scenes, first of all.
-- **A foe 3 to 4 m below a lip is never in the picture** (0 of 60 looks). The
-  old test left those cases out. Solid.
-- Start at 4x slower CPU, no limit on the line, single runs: 21.4 s before,
-  11.2 s with the land built by a worker, 16 s when the graphics queue stalls
-  (Review; for the eighth merge).
-- Main Street sent 3.25 MB to the graphics chip in every frame, standing still.
-  61 kB on v3/fixes, for the eighth merge.
+- On desktop the porch lamp burns out Amos's face in his last scene. Scenes.
+- The download before the first frame is 8.25 MB; the aim is under 4. Review.
 - Crowe fell in 33 s in one bot run; 2 to 3 minutes are wanted. Beasts.
 - The edge light whitens cloth and takes the sun indoors. World, with measured
   target colours.

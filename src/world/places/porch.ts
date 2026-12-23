@@ -43,8 +43,17 @@ export interface WalkSpec {
   fl: number;
   seed: number;
   lie: Lie;
-  /** The step down to the street: its middle and width. */
-  step?: [number, number];
+  /** The way down to the street: its middle and width, and in how many treads (one, left out). */
+  step?: [mid: number, w: number, n?: 1 | 2];
+}
+
+/** The treads from a walk `fl` high and `deck` deep down to the street, the top one first: how high each is, and from where to where it runs out from the wall. */
+export function treads(fl: number, deck: number, n: 1 | 2): { y: number; from: number; to: number }[] {
+  if (n === 1) return [{ y: fl * 0.52, from: deck, to: deck + 0.37 }];
+  return [
+    { y: fl * 0.67, from: deck, to: deck + 0.33 },
+    { y: fl * 0.34, from: deck + 0.33, to: deck + 0.66 },
+  ];
 }
 
 /**
@@ -122,9 +131,10 @@ export function boardwalk(m: MeshBuilder, s: WalkSpec): void {
     m.grainPop();
   }
   if (s.step) {
+    const [sx, sw, n = 1] = s.step;
+    if (n === 2) return flight(m, sx, sw, fl, D, s.lie, rim, rng);
     // one step down: two boards on three blocks, the front one worn hollow and pale
-    const [sx, sw] = s.step;
-    const y = fl * 0.52;
+    const y = treads(fl, D, 1)[0]!.y;
     const g = Math.min(0, s.lie(sx, D + 0.3)) - 0.12;
     for (let k = 0; k < 2; k++) {
       const c = shade(mixCol(WOOD.grey, DUST, 0.18 + 0.1 * k), 0.86 + rng.next() * 0.26);
@@ -136,6 +146,29 @@ export function boardwalk(m: MeshBuilder, s: WalkSpec): void {
     pane(m, sx - sw / 2 + 0.06, sx + sw / 2 - 0.06, g, y - 0.05, D + 0.16, VOID);
     for (const t of [-1, 0, 1]) slab(m, sx + t * (sw / 2 - 0.16), (g + y - 0.05) / 2, D + 0.2, 0.13, y - 0.05 - g, 0.27, shade(rim, 0.9), 'xXZ');
   }
+}
+
+/** Two treads down to the street, of two boards each on a boarded riser, between a pair of cut stringers: pale where boots go, dusty at the foot. */
+function flight(m: MeshBuilder, sx: number, sw: number, fl: number, D: number, lie: Lie, rim: Col, rng: Rng): void {
+  const half = sw / 2;
+  const g = Math.min(0, lie(sx - half, D + 0.66), lie(sx + half, D + 0.66)) - 0.12;
+  const steps = treads(fl, D, 2);
+  steps.forEach(({ y, from, to }, i) => {
+    const dep = (to - from) / 2;
+    m.grainPush(1, 1, 0, 0);
+    for (let k = 0; k < 2; k++) {
+      const c = shade(mixCol(WOOD.grey, DUST, 0.16 + 0.08 * (i + k)), 0.92 + rng.next() * 0.24);
+      const j = (rng.next() - 0.5) * 0.04;
+      // (the front board stands out over its riser by three fingers)
+      const out = k ? 0.035 : 0;
+      slab(m, sx + j, y - 0.024, from + dep * (k + 0.5) + out / 2, sw + 0.06 + j, 0.048, dep - 0.012 + out, c, k ? 'xXYZ' : 'xXY');
+    }
+    const foot = i ? g : steps[1]!.y - 0.05;
+    pane(m, sx - half + 0.03, sx + half - 0.03, foot, y - 0.046, to - 0.02, shade(mixCol(rim, DUST, 0.5 + 0.2 * i), 0.62), shade(rim, 0.5));
+    m.grainPop();
+    // the stringer on each side, from this tread to the ground
+    for (const t of [-1, 1]) slab(m, sx + t * (half - 0.03), (g + y - 0.05) / 2, (from + to) / 2 - 0.01, 0.055, y - 0.05 - g, to - from - 0.03, shade(rim, t < 0 ? 0.8 : 0.92), t < 0 ? 'x' : 'X');
+  });
 }
 
 // ------------------------------------------------------------------ posts, beam and brackets

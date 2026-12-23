@@ -13,7 +13,8 @@
 // surface there). Those with a real fall are listed in world.md, to rail by hand.
 
 // (needles-2 to 5, a pen round a notch in the rim, are gone: the bake closes
-// that notch now, see SHUT in tools/bake/bake.ts.)
+// that notch now, see SHUT in tools/bake/bake.ts. perdition-30 and 35 are gone
+// too: they stood past the lip they guard; rails-hand.ts has that edge.)
 
 export type RailKind = 'fence' | 'rail' | 'rope' | 'rocks';
 
@@ -821,12 +822,10 @@ export const RAILS: RailSegment[] = [
   { id: 'perdition-27', place: 'perdition', a: [199.29, 121.6, 284.29], b: [199.29, 121.6, 283.29], kind: 'rail', why: 'deck edge, 76 m fall' },
   { id: 'perdition-28', place: 'perdition', a: [211.29, 120.46, 264.71], b: [210.79, 121.07, 264.21], kind: 'rail', why: 'lookout edge (perdition), 70 m fall' },
   { id: 'perdition-29', place: 'perdition', a: [211.7, 119.81, 258], b: [211.79, 119.88, 256.79], kind: 'rocks', why: 'edge by Perdition, 71 m fall' },
-  { id: 'perdition-30', place: 'perdition', a: [211.7, 120.38, 273], b: [213.29, 118.81, 269.71], kind: 'rail', why: 'lookout edge (perdition), 68 m fall' },
   { id: 'perdition-31', place: 'perdition', a: [211.7, 120.18, 276], b: [211.7, 120.38, 273], kind: 'rail', why: 'lookout edge (perdition), 54 m fall' },
   { id: 'perdition-32', place: 'perdition', a: [211.79, 120.46, 268.21], b: [211.29, 120.46, 264.71], kind: 'rail', why: 'lookout edge (perdition), 70 m fall' },
   { id: 'perdition-33', place: 'perdition', a: [212.2, 119.86, 255], b: [212.29, 119.16, 257.21], kind: 'rail', why: 'edge by Perdition, 76 m fall' },
   { id: 'perdition-34', place: 'perdition', a: [213.2, 118.88, 254.5], b: [212.2, 119.86, 255], kind: 'rail', why: 'edge by Perdition, 76 m fall' },
-  { id: 'perdition-35', place: 'perdition', a: [213.29, 118.81, 269.71], b: [212.79, 119.31, 268.21], kind: 'rail', why: 'lookout edge (perdition), 69 m fall' },
   { id: 'sorrow-1', place: 'sorrow', a: [196.79, 19.28, 345.21], b: [199, 20.4, 345.3], kind: 'rail', why: 'deck edge, 10 m fall' },
   { id: 'sorrow-2', place: 'sorrow', a: [199.08, 20.4, 344.92], b: [201.92, 20.4, 344.92], kind: 'rail', why: 'deck edge, 11 m fall' },
   { id: 'sorrow-3', place: 'sorrow', a: [201.86, 20.4, 344.14], b: [205.64, 20.4, 343.64], kind: 'rail', why: 'deck edge, 13 m fall' },

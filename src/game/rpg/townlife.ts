@@ -321,6 +321,32 @@ export class TownLife {
     f.out = true;
   }
 
+  /** The street as it is at any hour, for whoever comes on it by a cut: people already on their way, some of it walked. */
+  peopled(n: number): void {
+    this.doors ??= this.clearDoors();
+    if (this.doors.length < 2) return;
+    const most = Math.min(n, streetLimit(this.game.train));
+    for (const f of this.folk) {
+      if (f.out) continue;
+      if (this.outCount >= most) return;
+      this.goOut(f, this.doors);
+      let left = lineLength(f.path) * (0.15 + 0.55 * rand());
+      while (f.leg < f.path.length) {
+        const to = f.path[f.leg]!;
+        const d = Math.hypot(to.x - f.pos.x, to.z - f.pos.z);
+        const k = Math.min(1, left / (d || 1));
+        f.yaw = Math.atan2(to.x - f.pos.x, to.z - f.pos.z);
+        f.pos.x += (to.x - f.pos.x) * k;
+        f.pos.z += (to.z - f.pos.z) * k;
+        left -= d;
+        if (k < 1) break;
+        f.leg++;
+      }
+      f.groundY = f.pos.y = this.game.terrain.heightAt(f.pos.x, f.pos.z);
+      f.groundT = 0;
+    }
+  }
+
   /** Turn a walker for the nearest door from where they are. */
   private headIn(f: Folk, doors: number[]): void {
     let best = doors[0]!;

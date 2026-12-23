@@ -31,6 +31,17 @@ const HAZE = 0.0016;
 /** Which cars the lookouts stand on (from the engine: 0), and how far along. */
 const LOOKOUTS: readonly [car: number, z: number][] = [[5, 0.5], [3, 0], [2, 1]];
 
+/** The lens at the drifter's shoulder, in front of the cupola. */
+const CLOSE = { rank: 'ride', arm: 2.1, lift: 0.2 } as const;
+
+/** The least of black before the first picture (s). */
+const BREATH = 0.6;
+/** Seconds since the drifter was chosen, or the game asked for by its address (game.ts marks it); 0 if nobody did. */
+export function sinceChoice(now = performance.now()): number {
+  const m = performance.getEntriesByName?.('boot:choice ready')[0];
+  return m ? Math.max(0, now - m.startTime) / 1000 : 0;
+}
+
 export class Opening {
   on = false;
   /** Off the train; the bank is next. */
@@ -86,6 +97,8 @@ export class Opening {
   start(mode: OpeningMode): void {
     const g = this.g;
     const tr = g.train;
+    // a wait for the world to load was dark enough: that long the less of ours, but for a breath of it
+    const less = (full: number): number => Math.max(BREATH, full - sinceChoice());
     this.on = true;
     this.t = 0;
     this.st.page.black(1, 0);
@@ -94,7 +107,7 @@ export class Opening {
     this.mouth = g.world.rail.portals.find((p) => p.out < 0)?.s ?? 527;
     if (mode === 'river') {
       this.wet = true;
-      this.st.later(3.4, () => {
+      this.st.later(less(3.4), () => {
         this.st.commit('hand');
       });
       return;
@@ -120,9 +133,10 @@ export class Opening {
     looks.forEach((k, i) => this.st.cast.bring(`coach${i}`, lookFor(k), 40 + i, coach.node).at(i % 2 ? 0.7 : -0.7, y, 1.6 - i * 1.6, i % 2 ? Math.PI / 2 : -Math.PI / 2).anim.play('sit', { exclusive: false }));
     this.hang();
     this.storm(true);
-    this.st.later(2.6, () => this.st.page.black(0, 1.4));
-    this.st.later(3.2, () => this.st.page.hint('Go on', 'Get to Sam on the engine', 3.5));
-    this.st.later(5.5, () => this.st.bark('1.01'));
+    const dark = less(2.6);
+    this.st.later(dark, () => this.st.page.black(0, dark < 2 ? 1 : 1.4));
+    this.st.later(dark + 0.6, () => this.st.page.hint('Go on', 'Get to Sam on the engine', 3.5));
+    this.st.later(dark + 2.9, () => this.st.bark('1.01'));
   }
 
   private hang(): void {
@@ -222,6 +236,7 @@ export class Opening {
       tr.hold('story', g.terrain.finishTrack ? rideSpeed(this.waitingFrom, tr.s, tr.path.length) : RUN);
       if (!g.terrain.finishTrack) this.waitingFrom = null;
     }
+    this.behind();
     if (this.wet) return;
     // nobody dies up here
     g.state.save.hp = Math.max(g.state.save.hp, Math.ceil(g.state.maxHp * FLOOR));
@@ -267,6 +282,18 @@ export class Opening {
 
     // ---- the tender
     if (v && tr.vehicles.indexOf(v) <= 1 && pl.grounded) this.hand();
+  }
+
+  /**
+   * Before the caboose's cupola the lens stands close: from a whole arm away the first picture of the game was
+   * the cupola's roof and two lit windows, with the drifter from the belt up over the top of it.
+   */
+  private behind(): void {
+    const tr = this.g.train;
+    const dir = this.g.cam.director;
+    const last = tr.vehicles[7]!;
+    if (!this.wet && tr.riding === last && tr.toLocal(last, this.g.player.pos, _v).z > 0.9) dir.ask('caboose', CLOSE);
+    else dir.drop('caboose');
   }
 
   /** A fall is caught. */

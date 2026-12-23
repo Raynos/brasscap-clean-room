@@ -1,0 +1,5 @@
+// How many placed pieces of world/props/field.ts share the same corners (it should be none), and its free list.
+// In a seat: say(await P.eval(readFileSync('docs/v3/checks/lib/packs-shared.js', 'utf8')))
+(()=>{const g=__bc.game;let f=null;const seen=new Set();const dig=(o,d)=>{if(f||!o||typeof o!=='object'||seen.has(o)||d>4)return;seen.add(o);if(Array.isArray(o.placed)&&o.room&&o.idx){f=o;return}for(const k of Object.keys(o)){if(k==='parent'||k==='children')continue;try{dig(o[k],d+1)}catch{}}};dig(g,0);if(!f)return 'no field found';
+const on=f.placed.filter(p=>p.lod>=0).sort((a,b)=>a.at-b.at);const cl=[];for(let i=0;i<on.length;i++)for(let j=i+1;j<on.length&&on[j].at<on[i].at+on[i].n;j++)cl.push([on[i].name,on[i].at,on[i].n,on[i].c.toArray().map(v=>Math.round(v)),on[j].name,on[j].at,on[j].n,on[j].c.toArray().map(v=>Math.round(v))]);
+return JSON.stringify({placed:f.placed.length,held:on.length,corners:on.reduce((a,p)=>a+p.n,0),cap:f.q,stat:f.stat,overlaps:cl.length,cl:cl.slice(0,8),room:JSON.stringify(f.room).slice(0,700)})})()

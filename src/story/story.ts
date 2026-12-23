@@ -38,7 +38,10 @@ import { recap } from './recap';
 import { HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
 import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
+import { FALLS } from './sets/marks';
+import { inNave } from './sets/deacon';
 import { hatLies } from './sets/dollar';
+import { onLanding } from './sets/hobb';
 import type { SceneSet } from './sets/set';
 
 const _v = new THREE.Vector3();
@@ -98,6 +101,13 @@ const AMOS_BOTTLES = 10;
 /** The dollar has changed hands: 1 to you, -1 to Amos. Once. */
 const BET = 'bet:amos';
 
+/** Lines a boss would open the fight with, and the scene that has said them. */
+// The boss may aggro before the camera takes over. Reserve the entrance's
+// words during the approach, and suppress its repeat after the card.
+const SAID: Readonly<Record<string, readonly [string, string, number]>> = {
+  '8.10': ['bess', 'mq08', 3], '12.32': ['crowe', 'mq12', 7], '12.33': ['crowe', 'mq12', 7],
+};
+
 export class Story implements System, Stage {
   readonly page: StoryPage;
   readonly cast = new Cast(() => this.g.gfx);
@@ -112,6 +122,7 @@ export class Story implements System, Stage {
   private anchor = { x: 0, y: -999, z: 0 };
   private hat: THREE.Mesh | null = null;
   private ending = 0;
+  private signalled = false;
   private rollFrom = -1;
   private held = false;
   private booted = false;
@@ -165,7 +176,14 @@ export class Story implements System, Stage {
       this.later(0.8, () => this.bark(won ? '2.20' : '2.21'));
     });
     bus.on('script', ({ key, value }) => {
-      if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+      if (key === 'say') {
+        // (what a scene has said already is not said again when the fight begins)
+        for (const id of scriptIds(String(value)) ?? []) {
+          const intro = SAID[id];
+          if (intro && (this.seen(intro[0]) || this.step(intro[1]) === intro[2])) continue;
+          this.bark(id);
+        }
+      }
       // (a warning: whoever is talking is talked over)
       else if (key === 'shout') {
         this.barks.length = 0;
@@ -328,7 +346,7 @@ export class Story implements System, Stage {
       if (!this.director.play(def)) return false;
       this.page.hush();
       this.set = makeSet(def, this.g, this);
-      this.g.combat.putAway();
+      if (id !== 'rises') this.g.combat.putAway();
       readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
       // everybody in it stands still for it, whatever work they were about
       this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
@@ -392,7 +410,7 @@ export class Story implements System, Stage {
     this.held = on;
     g.state.sceneHeld = on;
     input.take('scene', on);
-    this.page.held(on && !this.fading);
+    this.page.held(on && !this.fading, this.director.scene?.yields);
     if (!changed) return;
     if (on) {
       if (g.horse?.mounted) g.horse.dismount();
@@ -487,6 +505,8 @@ export class Story implements System, Stage {
     const g = this.g;
     const pl = g.player;
     if (this.set?.act(e)) return;
+    // who this is, as the picture has room for it
+    if (e.startsWith('name:')) return this.page.card(e.slice(5));
     switch (e) {
       case 'whistle':
         return this.signal(this.mark('train', new THREE.Vector3())!);
@@ -535,6 +555,7 @@ export class Story implements System, Stage {
 
   /** What a scene leaves behind, however it ended. */
   private after(id: string): void {
+    this.inserting = undefined;
     const g = this.g;
     if (this.bare) this.page.black(0, 0.8);
     this.bare = false;
@@ -614,6 +635,8 @@ export class Story implements System, Stage {
 
   /** Before anybody has looked where the drifter is standing: they may be about to stand somewhere else. */
   pre(): void {
+    // Before combat reads the input snapshot, so the blow also lands in play.
+    if (this.director.scene?.yields && input.sceneStrike) this.director.strike();
     if (this.booted) return;
     this.booted = true;
     this.boot();
@@ -624,9 +647,16 @@ export class Story implements System, Stage {
     for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i]!.at <= this.clock) this.queue.splice(i, 1)[0]!.fn();
   }
 
+  /** What a scene set going and the world has now: run until it says it is done. */
+  goOn(x: { update(dt: number): boolean; dispose(): void }): void {
+    this.going.push(x);
+  }
+  private readonly going: { update(dt: number): boolean; dispose(): void }[] = [];
+
   update(dt: number): void {
     const g = this.g;
     this.advance(dt);
+    for (let i = this.going.length - 1; i >= 0; i--) if (!this.going[i]!.update(dt)) this.going.splice(i, 1)[0]!.dispose();
     if (g.state.getFlag('opening:bank') && !this.fading && !this.director.scene && !this.dead() && !this.seen('river')) this.opening.bank();
     this.cast.update(dt);
     this.opening.update(dt);
@@ -639,11 +669,15 @@ export class Story implements System, Stage {
       if (g.mobs.inCombat) g.mobs.calm();
     }
     try {
+      if (this.director.scene?.id === 'falls' && this.director.t >= FALLS.notes && !this.signalled) {
+        this.signalled = true;
+        this.signal();
+      }
       this.set?.tick(this.director.t, dt);
       this.director.update(dt, g.gfx.camera.aspect);
     } catch (error) {
       this.abort(error);
-      throw error;
+      this.finishInsert(error);
     }
     this.page.soft(this.director.filming);
     // (the roll keeps the scene's own time, so a skip takes it along)
@@ -719,6 +753,40 @@ export class Story implements System, Stage {
     }
   }
 
+  // None of these pictures is a prerequisite. The quest owns the wheel,
+  // the talk at the winch and the kill. A broken set must never hold them up.
+  private entrance(): string | undefined {
+    const g = this.g, p = g.player.pos;
+    const alive = (id: string) => g.mobs.list.some(m => m.def.id === id && !m.dead);
+    if ([4, 5].includes(this.step('mq05')) && inNave(p) && alive('boss_deacon')) return 'deacon';
+    if (this.step('mq08') === 3 && g.train.riding === g.train.vehicles[1] && g.player.grounded && alive('boss_bess')) return 'bess';
+    if (this.step('mq09') === 3 && onLanding(p) && alive('boss_ma_hobb')) return 'hobb';
+    if (this.step('mq11') === 5) return 'scales';
+    if (this.step('mq12') === 7 && Math.abs(p.y - 6) < 5 && Math.hypot(p.x - 394, p.z - 422) < 20 && alive('boss_crowe')) return 'crowe';
+    if (this.step('mq12') === 10) return 'wakes';
+    if (this.step('mq13') === 4 && g.queen.atStand) return 'rises';
+    if (this.step('mq13') === 5 && g.queen.mob?.dead) return 'falls';
+  }
+
+  private inserting?: string;
+
+  private insert(id: string): void {
+    this.inserting = id;
+    try {
+      if (!this.play(id)) this.inserting = undefined;
+    } catch (error) {
+      this.finishInsert(error);
+    }
+  }
+
+  private finishInsert(error: unknown): void {
+    const id = this.inserting;
+    if (!id) throw error;
+    this.inserting = undefined;
+    // play / update already reported the error and released the controls.
+    if (!this.seen(id)) this.commit(id);
+  }
+
   private triggers(dt: number): void {
     const g = this.g;
     this.jim();
@@ -747,7 +815,12 @@ export class Story implements System, Stage {
     if (drop && !this.director.scene && !this.seen('lift') && this.step('mq01') === 2 && drop.riding && drop.at < 0 && drop.target === 1) this.play('lift');
     const loco = g.train.riding;
     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
-
+    // The hunt can end while the player still has the free lens.
+    if (this.step('mq13') === 5 && this.director.scene?.id === 'rises') this.director.stop('end');
+    if (!this.director.scene && !this.dead() && !g.rpg.panels.isOpen) {
+      const id = this.entrance();
+      if (id && !this.seen(id)) return this.insert(id);
+    }
     this.walkHome();
     if (!this.calm(dt)) return;
     if (this.wantRecap) {
@@ -859,7 +932,7 @@ export class Story implements System, Stage {
     })) return;
     this.page.black(1, 0.8);
     // in the dark, Sam on the cord: it is what brings Ada down to the Halt
-    this.later(0.3, () => this.signal());
+    if (!this.signalled) this.later(0.3, () => this.signal());
   }
 
   /** "Here." is said: down onto the platform, beside Ada, and the train goes round again. */

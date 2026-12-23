@@ -34,6 +34,13 @@ export class StoryPage {
       <div class="sheet"></div><button type="button" class="skip"><i></i><span></span></button>`;
     const q = (s: string) => this.root.querySelector<HTMLElement>(s)!;
     this.el = { black: q('.black'), sub: q('.sub'), hint: q('.hint'), skip: q('.skip'), tap: q('.tap'), sheet: q('.sheet'), roll: q('.roll') };
+    const strike = document.createElement('button');
+    strike.className = 'strike';
+    strike.type = 'button';
+    strike.setAttribute('aria-label', 'Attack');
+    strike.innerHTML = icon('attack');
+    input.bindButton(strike, 'attack');
+    this.root.append(strike);
     hud.append(this.root);
     const hold = (e: PointerEvent) => {
       e.preventDefault();
@@ -57,7 +64,9 @@ export class StoryPage {
   }
 
   /** A scene has the screen, or gives it back. */
-  held(on: boolean): void {
+  held(on: boolean, yields = false): void {
+    this.root.classList.toggle('yields', on && yields);
+    if (!on) this.uncard();
     if (on === this.isHeld) return;
     this.isHeld = on;
     this.root.classList.toggle('held', on);
@@ -168,6 +177,20 @@ export class StoryPage {
     this.root.append(el);
     setTimeout(() => el.remove(), secs * 1000);
   }
+
+  /** Whose fight this is: a name under the picture, until the scene is over. */
+  card(name: string): void {
+    this.uncard();
+    const el = (this.carded = document.createElement('div'));
+    el.className = 'name';
+    el.textContent = name;
+    this.root.append(el);
+  }
+  uncard(): void {
+    this.carded?.remove();
+    this.carded = null;
+  }
+  private carded: HTMLElement | null = null;
 
   /** Fade to black (1) or out of it (0) over `secs`. */
   black(to: number, secs = 0.4): void {
