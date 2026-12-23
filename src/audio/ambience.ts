@@ -154,7 +154,7 @@ const BEDS: Record<keyof Ambience, BedDef> = {
     },
   },
   rain: {
-    gain: 0.6,
+    gain: 0.47,
     build(S) {
       // near drops, far drops, and the ground taking it
       for (const side of [-0.8, 0.8]) {

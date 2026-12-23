@@ -190,7 +190,7 @@ const STATES: Partial<Record<MusicState, StateDef>> = {
     },
   },
   combat: {
-    bpm: 150, prog: [Dm, Dm, Bb, A], bpc: 1, send: 0.25, fade: 1.2,
+    bpm: 150, prog: [Dm, Dm, Bb, A], bpc: 1, send: 0.25, fade: 1.2, level: 0.85,
     step(c) {
       combatLayers(c);
       if (c.s === 0 && c.bar % 8 === 4 && chance(0.7)) playPhrase(c, CALL, 0.06, 0, 'brass');

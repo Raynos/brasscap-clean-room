@@ -64,6 +64,7 @@ export async function bench() {
   return {
     eval: ask,
     async run(name, job) {
+      if (process.env.BENCH_BARE) job = { ...job, bare: true };
       const r = await ask(`bench.render(${JSON.stringify(name)}, ${JSON.stringify(job)})`);
       if (r.errors.length) console.log(`${name}: ${r.errors.length} errors, first ${r.errors[0]}`);
       return `${OUT}${name}.wav`;

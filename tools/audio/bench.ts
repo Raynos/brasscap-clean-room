@@ -27,6 +27,8 @@ export interface Job {
   seed?: number;
   /** Buses that are not heard: 'music', 'sfx', 'amb', 'voice'. */
   mute?: string[];
+  /** Without the recordings. */
+  bare?: boolean;
   events: Ev[];
   hz?: number;
   volumes?: { master: number; sfx: number; music: number; voice?: number };
@@ -39,6 +41,8 @@ async function render(job: Job): Promise<Float32Array[]> {
   const ctx = new OfflineAudioContext(2, Math.ceil(job.secs * SR), SR);
   const eng = new Engine(ctx as unknown as AudioContext);
   await (eng as unknown as { ready?: Promise<unknown> }).ready;
+  // without the recordings: what is written in code, alone
+  if (job.bare) Object.assign((eng as unknown as { bank: object }).bank, { take: () => null, has: () => false, want: () => undefined });
   const vols = job.volumes ?? { master: 0.9, sfx: 1, music: 0.55, voice: 1 };
   eng.setVolumes(vols);
   // a bus is shut by cutting its cord, so that everything on it still rolls the same dice
