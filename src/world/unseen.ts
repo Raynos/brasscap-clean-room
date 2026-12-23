@@ -68,3 +68,26 @@ export function standFor(count: number, at: (i: number, out: Float64Array) => vo
   }
   return out;
 }
+
+/**
+ * The outermost vertices of a thing, one for each of `turns` ways on the map. `standFor` spreads its points evenly: of a
+ * slice of country that runs from 250 m to 20 km it never takes the near corners, and a slice that has only those in
+ * view was not drawn.
+ */
+export function cornersOf(count: number, at: (i: number, out: Float64Array) => void, turns = 16): Float32Array {
+  const v = new Float64Array(3);
+  const most = new Float64Array(turns).fill(-Infinity);
+  const way = Array.from({ length: turns }, (_, k) => [Math.cos((k / turns) * Math.PI * 2), Math.sin((k / turns) * Math.PI * 2)] as const);
+  const out = new Float32Array(turns * 3);
+  for (let i = 0; i < count; i++) {
+    at(i, v);
+    for (let k = 0; k < turns; k++) {
+      const d = v[0]! * way[k]![0] + v[2]! * way[k]![1];
+      if (d > most[k]!) {
+        most[k] = d;
+        out.set(v, k * 3);
+      }
+    }
+  }
+  return out;
+}

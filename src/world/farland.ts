@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { MAP_N } from './far';
 import { farFile, farSizes } from './world-files';
-import { standFor } from './unseen';
+import { cornersOf, standFor } from './unseen';
 
 export interface FarManifest {
   verts: number;
@@ -18,12 +18,15 @@ const slices: { mesh: THREE.Mesh; pts: Float32Array }[] = [];
 function slice(mesh: THREE.Mesh, cost: string): THREE.Mesh {
   const p = mesh.geometry.attributes.position!;
   const idx = mesh.geometry.index!;
-  const pts = standFor(idx.count, (i, out) => {
-    const v = idx.getX(i);
+  const at = (v: number, out: Float64Array) => {
     out[0] = p.getX(v);
     out[1] = p.getY(v);
     out[2] = p.getZ(v);
-  }, 48);
+  };
+  const spread = standFor(idx.count, (i, out) => at(idx.getX(i), out), 32);
+  // (the plain's slices share one list of points, so there it is asked by the index)
+  const corners = idx.count < p.count ? cornersOf(idx.count, (i, out) => at(idx.getX(i), out)) : cornersOf(p.count, at);
+  const pts = new Float32Array([...corners, ...spread]);
   mesh.matrixAutoUpdate = false;
   mesh.frustumCulled = false;
   mesh.userData.cost = cost;
