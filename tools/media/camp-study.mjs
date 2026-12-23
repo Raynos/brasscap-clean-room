@@ -79,7 +79,7 @@ async function inside(p, shot) {
       12.6,
       -0.72,
       [
-        ['crates', 270.6, 262],
+        ['crates', 269.76, 261.01],
         ['coach', 275.8, 275.6],
         ['tent', 266.6, 259.8],
         ['still', 256.6, 262.6],
@@ -106,8 +106,9 @@ async function inside(p, shot) {
     const info = await p.eval('insideCamp(' + JSON.stringify(site) + ')', 90000);
     console.log(JSON.stringify(info));
     await shot(site[0] + '-entry');
-    for (const key of ['yard', 'exit', 'flank']) {
-      await p.eval('MEDIA.A.clear(); takeCamp("' + key + '")', 90000);
+    for (const key of ['yard', 'cover', 'exit', 'flank']) {
+      const visibility = await p.eval('MEDIA.A.clear(); takeCamp("' + key + '")', 90000);
+      if (Array.isArray(visibility)) console.log(site[0], key, JSON.stringify(visibility));
       await shot(site[0] + '-' + key);
     }
   }
@@ -123,12 +124,25 @@ async function installSurvey() {
   A.god(true);
   A.marks(false);
   const { RAPIER, QUERY_WORLD_ONLY } = await import('/src/physics/physics.ts');
+  const bodies = A.g.cam.bodies;
+  const update = bodies.update.bind(bodies);
+  let view;
+  bodies.update = (dt, lens, a, b, how, keep) => {
+    view = { how, lens: lens.toArray(), end: keep?.[0] ?? a.clone().lerp(b, 0.5).toArray() };
+    return update(dt, lens, a, b, how, keep);
+  };
   window.insideCamp = async ([name, x, z, y, r, a, kit]) => {
     const u = Math.cos(a),
       v = Math.sin(a);
     const pt = (side, h, dist) => new V(x + side * v + dist * u, y + h, z - side * u + dist * v);
+    // Look back from the fire side so the stack's top and the ground
+    // between it and the gate are both visible.
+    const [cx, cz] = kit[0].slice(1);
+    const face = { narrows: 0.3, widows_bend: -0.85, gate_rock: 1.9 - Math.PI }[name];
+    const nearCover = new V(cx + Math.sin(face) * 5.6 + Math.cos(face) * 1.55, y + 2.35, cz + Math.cos(face) * 5.6 - Math.sin(face) * 1.55);
     const views = {
-      entry: [pt(0, 2.2, r + 7.6), pt(0, 1.45, r - 4), pt(0, 0, r + 4.4)],
+      entry: [pt(0, 2.2, r + 7.6), pt(0, 1.45, r - 4), pt(0, 0, r + (name === 'widows_bend' ? 1.85 : 4.4))],
+      cover: [nearCover, new V(cx, y + 0.9, cz).lerp(nearCover, 0.29), pt(0, 0, r - 5)],
       yard: [pt(0, 2.1, r - 0.7), pt(0, 1.1, 0), pt(0, 0, r - 3.5)],
       exit: [pt(0, 2.05, 1.6), pt(0, 1.3, r), pt(0.4, 0, 4.5)],
       flank: [pt(-7.5, 2.35, 3.2), pt(5, 1.1, 3.9), pt(-4.6, 0, 3.3)],
@@ -152,6 +166,15 @@ async function installSurvey() {
       if (key === 'yard' || key === 'flank') {
         for (const s of guards) A.spawn(s.def, s.x, s.z, { y: s.y, yaw: s.yaw });
         await MEDIA.step(9);
+        if (A.g.gfx.camera.position.distanceTo(eye) > 0.01) throw Error('combat camera moved');
+        return [
+          view,
+          ...A.g.mobs.list.map((mob) => {
+            const p = mob.wpos;
+            const f = bodies.faded.get(mob.body.root);
+            return [mob.def.id, p.toArray(), p.distanceTo(eye), f?.alpha ?? 1, mob.body.materials.map((m) => m.uniforms?.uOpacity?.value)];
+          }),
+        ];
       }
       if (A.g.gfx.camera.position.distanceTo(eye) > 0.01) throw Error('camp camera moved');
       return true;

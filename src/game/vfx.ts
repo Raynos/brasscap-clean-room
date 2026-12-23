@@ -831,13 +831,15 @@ export class Vfx {
    * to the lens), smoke that hangs for a second, a wink of light. `smoke` false: fired from the
    * drifter's own hands in first person, a hand from the eye.
    */
-  muzzle(at: THREE.Vector3, dir: THREE.Vector3, power = 1, smoke = true, gun = ''): void {
+  muzzle(at: THREE.Vector3, dir: THREE.Vector3, power = 1, smoke: boolean | 'none' = true, gun = ''): void {
     const own = !smoke;
     const dist = at.distanceTo(this.eye);
     const rifle = gun === 'lever' || gun === 'buffalo' || gun === 'rifle';
     const split = gun === 'coachgun' || (!gun && power >= 1.5);
-    const k = THREE.MathUtils.clamp(dist * 0.072, 0.078, 0.34) * (split ? 1.58 : 1);
-    this.star(at, { n: 5, r: k, w: k * (rifle ? 0.077 : 0.13), life: 0.05, hole: 0.06, dir, tongue: k * 1.91, core: 0.23, c0: [2.1, 0.47, 0.05], c1: [4.3, 2.15, 0.54], add: true, tip: 0, near: !own });
+    // (over the shoulder of whoever fires it the star's middle is a flat plate a hand across: rays alone, and small)
+    const close = smoke === 'none';
+    const k = THREE.MathUtils.clamp(dist * 0.072, 0.078, 0.34) * (split ? 1.58 : close ? 0.55 : 1);
+    this.star(at, { n: 5, r: k, w: k * (rifle ? 0.077 : 0.13), life: 0.05, hole: 0.06, dir, tongue: close ? k * 0.9 : k * 1.91, core: close ? 0 : 0.23, c0: [2.1, 0.47, 0.05], c1: [4.3, 2.15, 0.54], add: true, tip: 0, near: !own });
     if (split) {
       for (let s = -1; s <= 1; s += 2) {
         _p4.copy(dir).addScaledVector(_u, s * 0.245).normalize();
@@ -848,8 +850,9 @@ export class Vfx {
     // it was sand-coloured on sand, and eight frames of firing showed none. It is cut from flat pale
     // facets of its own.) His own leaves the barrel a hand's breadth across and is thinned to nothing
     // within an arm's length of the lens, so no puff ever blanks the view.
-    if (smoke) this.smoke(at, dir, Math.round(3 * power), 0.06 * power, 0.25 * power, 3.4, 0.36, 0.9);
-    else this.smoke(_b.copy(at).addScaledVector(dir, 0.35), dir, Math.round(4 * power), 0.03 * power, 0.13 * power, 5, 0.34, 1.5);
+    // ('none': whoever fired it brings a smoke of their own)
+    if (smoke === true) this.smoke(at, dir, Math.round(3 * power), 0.06 * power, 0.25 * power, 3.4, 0.36, 0.9);
+    else if (!smoke) this.smoke(_b.copy(at).addScaledVector(dir, 0.35), dir, Math.round(4 * power), 0.03 * power, 0.13 * power, 5, 0.34, 1.5);
     // (sparks from a barrel a hand from the eye are specks, not the lamps they would be at their size across the street)
     const near = THREE.MathUtils.clamp(dist / 6, 0.14, 1);
     this.burst(at, { n: Math.round(3 * power), speed: [3, 11], dir, cone: 0.7, life: [0.12, 0.3], size: [0.035 * near, 0.07 * near], color: [9, 5.2, 1.6], add: true, gravity: 16, drag: 1.2 });

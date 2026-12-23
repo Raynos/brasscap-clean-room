@@ -34,14 +34,17 @@ export class TrestleSet extends SceneSet {
       const pl = g.player.pos ?? car.pos;
       this.space('roof', pl.x, pl.y, pl.z, p ? Math.atan2(pl.z - p.z, p.x - pl.x) : yaw);
     } else {
-      const coach = g.train.vehicles.find(c => c.model?.coach);
-      if (coach) {
-        // Behind the brass sashes, so silhouettes still cross the lamplight.
-        const panes = this.windows = this.add(new THREE.InstancedMesh(new THREE.BoxGeometry(0.012, 1.11, 1.09),
-          new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.05, 0.28), transparent: true, opacity: 0.64 }), 8), coach.node);
-        const m = new THREE.Matrix4();
-        for (let i = 0; i < 8; i++) panes.setMatrixAt(i, m.makeTranslation(-side * 1.32, 2.54, (i - 3.5) * 10.2 / 8 * 0.973));
-      }
+      // The fight tracks whichever car the player chose. The cutaway
+      // belongs to the coach even when the drifter is up by the engine.
+      const coach = g.train.vehicles.find(c => c.model?.coach) ?? car;
+      const sash = this.add(new THREE.Group(), coach.node);
+      sash.rotation.y = side < 0 ? Math.PI : 0;
+      this.spaces.set('sash', sash);
+      const panes = this.windows = new THREE.InstancedMesh(new THREE.BoxGeometry(0.012, 1.11, 1.09),
+        new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 1.05, 0.28), transparent: true, opacity: 0.64 }), 8);
+      sash.add(panes);
+      const m = new THREE.Matrix4();
+      for (let i = 0; i < 8; i++) panes.setMatrixAt(i, m.makeTranslation(-1.32, 2.54, (i - 3.5) * 10.2 / 8 * 0.973));
     }
     if (mob?.body instanceof QueenFoe) {
       const foe = this.foe = mob.body;
@@ -94,6 +97,9 @@ export class TrestleSet extends SceneSet {
       body.pose({ ...p, raised: ease(p.raised, 0, 1), snap: 0.49 * watch, aim: v.set(0, 16, HUNT.lateral - 1.3),
         jaw: 0.34 * ease(t, 3.7, 4.43) - 0.27 * watch });
     }
+    // The first pose after burrowing can advance the skin clock by many
+    // seconds. Wet the newly exposed scales after that advance.
+    if (fall ? t < FALLS.wave : age >= 0 && t <= RISES.sheets + 0.6) body.soak(RIVER_Y);
     this.puff -= dt;
     if (this.puff > 0 || !this.g.vfx) return;
     this.puff = 0.07;

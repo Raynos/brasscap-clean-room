@@ -33,8 +33,8 @@
     },
     "hay_bale": {
       "why": "every bale on the ranches and in the camps",
-      "size": [1.06, 0.54, 0.79],
-      "max": [900, 170, 24]
+      "size": [1.11, 0.54, 0.79],
+      "max": [1500, 170, 24]
     },
     "hay_heap": {
       "why": "forked down by the livery, in the barn's stalls",

@@ -90,3 +90,18 @@ it('says where to stand and how to face, and knows no pair it was not given', ()
   expect(h.hands('none')).toEqual([]);
   h.close('none', 1);
 });
+
+it('swings each moving grip with its own leaf and still accepts a single angle', () => {
+  const { h, middle } = pair(1.13);
+  const open = h.hands('pair');
+  h.close('pair', .5, 0);
+  expect(middle(0).z).toBeCloseTo(.43, 3);
+  expect(middle(1).z).toBeCloseTo(.06, 3);
+  const one = h.hands('pair');
+  expect(one[0].distanceTo(open[0])).toBeGreaterThan(.94);
+  expect(one[1].distanceTo(open[1])).toBe(0);
+  h.close('pair', .5);
+  expect(middle(1).z).toBeCloseTo(.43, 3);
+  expect(h.hands('pair')[0].distanceTo(one[0])).toBe(0);
+  expect(h.hands('pair')[1].distanceTo(open[1])).toBeGreaterThan(.94);
+});

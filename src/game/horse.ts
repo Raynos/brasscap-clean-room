@@ -819,13 +819,19 @@ export class Horse implements System {
   private ground(x: number, z: number, py: number, run: boolean): number | null {
     const ph = this.g.physics;
     const pl = this.g.player;
-    const gy = ph.groundY(x, py + 10, z, 25);
+    // (from over the drifter's hat and no higher, or the first floor met is the roof they are both under: she stood on
+    // the station's. From high up only where the hill itself goes up there)
+    const land = this.g.terrain.heightAt(x, z);
+    const over = land > py + 1.5 ? 10 : 2.4;
+    const gy = ph.groundY(x, py + over, z, over + 15);
     if (!(gy > -Infinity) || Math.abs(gy - py) > 4.5) return null;
+    // (and on the land, or on the deck they stand on themselves: not on a roof lower down)
+    if (gy > land + 0.7 && Math.abs(gy - py) > 0.7) return null;
     if (this.covered(x, gy, z)) return null;
     if (tooDeep(waterDepth(gy, RIVER_Y, false))) return null;
-    // nothing overhead (porches, cars, ledges), nothing in the way of a body
+    // open sky (no porch, canopy, car or ledge), nothing in the way of a body
     _v.set(x, gy + 0.3, z);
-    if (ph.raycast(_v, _up, 2.6)) return null;
+    if (ph.raycast(_v, _up, 14)) return null;
     _v.set(x, gy + 2.5, z);
     if (ph.sphereCast(_v, _down, 0.6, 1.5) < 1.45) return null;
     if (run) {
@@ -849,6 +855,19 @@ export class Horse implements System {
     if (over < 2) return false;
     _d.set(x, y + 2.2, z);
     return !!this.g.physics.raycast(_d, _up, 40, QUERY_WORLD_ONLY);
+  }
+
+  /** Left to wait at the first of these places she can stand (feet near `py`), out of the way of a duel. */
+  waitAt(spots: readonly { x: number; z: number; yaw: number }[], py: number): boolean {
+    if (!this.owned || this.mounted) return false;
+    for (const s of spots) {
+      const gy = this.ground(s.x, s.z, py, false);
+      if (gy === null) continue;
+      this.warp(s.x, gy, s.z, s.yaw);
+      this.state = 'idle';
+      return true;
+    }
+    return false;
   }
 
   /** With the drifter in the saddle: both of them there at once (unstuck.ts). */

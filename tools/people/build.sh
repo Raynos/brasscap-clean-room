@@ -10,9 +10,13 @@ HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${WORK:?set WORK to the folder that fetch.sh filled}"
 PY="${PY:-$WORK/.venv/bin/python}"
 PERSON="${PERSON:-larkin}"
+TARGET="$PERSON"
 case "$PERSON" in
   larkin) SHEET="${SHEET:-$HERE/larkin-sheet.jpg}" ;;
   drifter) SHEET="${SHEET:-$HERE/../../docs/v3/art/cast/hero-1.jpg}" ;;
+  spike|survey)
+    if [ "$PERSON" = spike ]; then TARGET=hero-2; else TARGET=hero-3; fi
+    SHEET="${SHEET:-$HERE/../../docs/v3/art/cast/$TARGET.jpg}" ;;
   *) SHEET="${SHEET:-$HERE/../../docs/v3/art/cast/$PERSON.jpg}" ;;
 esac
 export FACE_MODEL="${FACE_MODEL:-$WORK/face_landmarker.task}"
@@ -23,7 +27,7 @@ step="$1"; shift
 heads=("$@"); [ ${#heads[@]} = 0 ] && { [ "$PERSON" = larkin ] && heads=(H M F) || heads=(H); }
 for h in "${heads[@]}"; do
   case "$step" in
-    fit) [ "$h" = F ] || { "$PY" "$HERE/fit.py" "$WORK/$h.npz" "$WORK/$PERSON-target.npz" "$WORK/$h-$PERSON.npz" 2>"$LOG"; "$PY" "$HERE/outline.py" "$HERE/$PERSON.json" "$WORK/$h-$PERSON.npz"; } ;;
+    fit) [ "$h" = F ] || { "$PY" "$HERE/fit.py" "$WORK/$h.npz" "$WORK/$TARGET-target.npz" "$WORK/$h-$PERSON.npz" 2>"$LOG"; "$PY" "$HERE/outline.py" "$HERE/$PERSON.json" "$WORK/$h-$PERSON.npz"; } ;;
     paint) [ "$h" = F ] || "$PY" "$HERE/paint.py" "$HERE/$PERSON.json" "$SHEET" "$WORK/$h-$PERSON.npz" "$WORK/out/$h-$PERSON" 2>"$LOG" ;;
     pack) "$PY" "$HERE/person.py" "$HERE/$PERSON.json" "$h" "$WORK" "$HERE/../../public/people" 2>"$LOG"
       node "$HERE/squeeze.mjs" "$WORK/out" "$HERE/../../public/people" "$PERSON-$(echo "$h" | tr A-Z a-z)" ;;

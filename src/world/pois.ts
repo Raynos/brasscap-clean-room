@@ -61,7 +61,7 @@ export const POIS: Poi[] = [
   { id: 'lazy_k', name: 'The Lazy K', kind: 'landmark', region: 'lazy_k', x: 430, z: 250, travel: true },
   { id: 'race_start', name: 'Rim Race', kind: 'activity', region: 'lazy_k', x: 412, z: 262 },
   { id: 'anvil_butte', name: 'Anvil Butte', kind: 'vista', region: 'lazy_k', x: 466, z: 296 },
-  { id: 'sisters', name: 'The Sisters', kind: 'landmark', region: 'lazy_k', x: 426, z: 358 },
+  { id: 'sisters', name: 'The Sisters', kind: 'landmark', region: 'lazy_k', x: 438, z: 352 },
   // ---- West Mesa
   { id: 'west_trailhead', name: 'West Trailhead', kind: 'trailhead', region: 'boot_hill', x: 8, z: 250, known: true },
   { id: 'boot_hill', name: 'Boot Hill', kind: 'landmark', region: 'boot_hill', x: 146, z: 232, travel: true },
