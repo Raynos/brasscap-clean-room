@@ -538,7 +538,8 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
     const e = def.open ? 1 : near(c.top - ly);
     const k = Math.min(a, b) * 0.4 + a * b * 0.6;
     // The gallery shades the stair and stock behind the Brass Bell's open door.
-    const stair = def === ROOMS.saloon && ly < 3.6 ? Math.min(1, Math.max(0, -lx / 4), Math.max(0, -lz / 4)) : 0;
+    const stair = def === ROOMS.saloon && ly < 3.6 ?
+      Math.min(1, Math.max(0, -lx / 4), Math.max(0, -lz / 4), Math.max(0, (lz - c.zb) / 3.5)) : 0;
     const q = k * (0.7 + 0.3 * e) * (1 - stair * 0.52);
     if (over) {
       for (let j = 0; j < 3; j++) m.col[k0 + j] = m.col[k0 + j]! * q * 0.42 * TINT[j]!;
@@ -563,6 +564,13 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
       }
       // (and so have a counter and a chair, which stand in the map's own band of light: this starts over them)
       warm = Math.min(1.1, warm) * Math.min(1, Math.max(0, (ly - c.fl - 0.9) / 1.1));
+    }
+    // The sconces return some amber from the plaster over the piano
+    // and across the gallery. Keep it off the tables and the floor.
+    if (def === ROOMS.saloon) {
+      const end = Math.max(0, 1 - (lz - c.zb) / 5.5);
+      const high = Math.min(1, Math.max(0, (ly - c.fl - 0.94) / 1.1));
+      warm += high * (0.44 * end + 0.18 * Math.max(0, 1 - Math.abs(ly - 4.1) / 2.1));
     }
     // (kept under 1: brighter than that a colour is a light of its own, lit.ts)
     const lift = (i: number, tint: number): void => {
