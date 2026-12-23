@@ -419,6 +419,7 @@ export class Rpg implements System {
     const handIns = conv.turnIns.length > 0;
     this.talkWork = handIns || conv.offers.length > 0;
     a.talking = true;
+    g.combat.putAway();
     this.talkWith = a;
     this.talkStart.copy(g.player.pos);
     this.talkHurt = false;
