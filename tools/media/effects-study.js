@@ -2,9 +2,11 @@
 // one instance of the effects pool, fixed seeds and fixed simulation steps.
 import * as T from 'three/webgpu';
 import { Vfx, Trail } from '../../src/game/vfx.ts';
+import { lights } from '../../src/render/lit.ts';
+import { SHAFTS } from '../../src/world/mines.ts';
 import { atmo } from '../../src/render/atmosphere.ts';
 import { fxLight, installPorts, particleTwin, unported } from '../../src/base/ports.ts';
-import { stackPuff } from '../../src/world/props/rolling-exhaust.ts';
+import { stackPuff, stackSparks, steamJet } from '../../src/world/props/rolling-exhaust.ts';
 
 const v = (...a) => new T.Vector3(...a);
 const scene = new T.Scene(), stage = new T.Group(), fx = new Vfx(scene);
@@ -26,7 +28,7 @@ art.src = '/docs/v3/art/packs/fx.jpg';
 const ready = Promise.all([gpu.init(), art.decode()]);
 const names = ['Revolver','Rifle','Coach gun','Wood','Rock','Dirt','Water','Iron','Blade cut','Body hit','Parry','Warning','Dynamite','Hoof','Boot','Wagon','Dodge','Train steam','Stack plume','Stack sparks','Pickup','Storm grit','Mine motes','Lamp'];
 const peak = [.028,.028,.028,.146,.14,.128,.122,.076,.08,.068,.044,.044,.19,.18,.12,.2,.165,.27,.86,.24,.26,.28,.47,.32];
-const release = [1.4,1.4,1.4,1.35,1.35,1.15,.66,.42,.29,1.31,.54,1.1,2.3,1.13,.69,1.15,.93,1.06,4.31,1.2,1.08,1.4,2.55,1.1];
+const release = [1.4,1.4,1.4,1.35,1.35,1.15,.66,.42,.29,1.31,.54,1.1,2.3,1.13,.69,1.15,.93,1.25,4.31,1.3,1.08,1.4,2.55,1.1];
 const up = v(0,1,0), forward = v(1,0,0), origin = v(0,.03,0);
 const fake = {train:{loco:{yaw:Math.PI/2}}, vfx:fx};
 const box = new T.BoxGeometry();
@@ -108,15 +110,26 @@ function fire(i,finish=false) {
   else if(i===10||i===11)fx.glint(a,.44,.11,i===10?[7,7.4,8]:[9,.7,.35]);
   else if(i===12)fx.explosion(origin);
   else if(i>=13&&i<=16)fx.dust(origin,[.8,.35,1.4,1.6][i-13],undefined,forward,['hoof','boot','wheel','dodge'][i-13]);
-  else if(i===17)fx.burst(v(0,.3,0),{n:4,speed:[2.5,4.5],dir:forward,cone:.3,life:[.5,1],size:[.25,.4],grow:4.5,color:[1,.96,.93],alpha:.3,drag:2.2,gravity:-.8});
+  else if(i===17)steamJet(fx,v(0,.3,0),forward);
   else if(i===18) stackPuff(fake,origin,1,false);
-  else if(i===19)fx.burst(origin,{n:9,speed:[2,5],dir:up,cone:.5,life:[.5,1.1],size:[.05,.09],color:[6,2.6,.7],add:true,gravity:4,drag:.6});
+  else if(i===19)stackSparks(fx,origin,-Math.PI/2);
   else if(i===20)fx.glitter(v(0,.21,0),14);
-  else if(i>=21)fx.ambientCue?.(a,i-21);
+
 }
 
 function simulate(i, t,finish=false) {
   trail.reset();
+  lights.lights.length=0;
+  atmo.uDust.value=0;
+  const cam = camera.position.clone();
+  if(i===21 && t<1.4)atmo.uDust.value=t<.01?.25:1;
+  if(i===22 && t<2.55) {
+    const s=SHAFTS[0];
+    stage.position.set(s.x+.74,s.stops.at(-1)-3.7,s.z);
+    camera.position.add(stage.position);
+    camera.updateMatrixWorld();
+  }
+  if(i===23 && t<1.1)lights.add(v(0,1,0),0xffa550,12,{flicker:.15});
   fx.update(32,camera,innerHeight);
   let seed = i+7861;
   const random=Math.random;
@@ -130,10 +143,14 @@ function simulate(i, t,finish=false) {
         trail.on=k*dt<.13;
         trail.update(dt,v(0,.65,0),v(Math.cos(angle)*.95,.65+Math.sin(angle)*.95,0),camera.position);
       }
+      if(i===17&&k>0&&k%10===0&&k*dt<.23)steamJet(fx,v(0,.3,0),forward);
+      if(i===19&&k>0&&k%7===0&&k*dt<.18)stackSparks(fx,origin,-Math.PI/2);
       if(i===18&&k>0&&k%10===0&&k*dt<.78)stackPuff(fake,v((k*dt-.78)*2,0,0),1,false);
+      atmo.uTime.value=k*dt;
       fx.update(dt,camera,innerHeight);
     }
   } finally { Math.random=random; }
+  return cam;
 }
 
 window.strip=async (start,light)=>{
@@ -154,8 +171,11 @@ window.strip=async (start,light)=>{
     ctx.font='bold 17px system-ui';ctx.fillStyle='#fae7ce';ctx.fillText(finish?'Finisher':names[i],26,y+28);
     const times=[.005,peak[i],release[i]];
     for(let k=0;k<3;k++){
-      simulate(i,times[k],finish);
+      const restore=simulate(i,times[k],finish);
       gpu.render(scene,camera);
+      camera.position.copy(restore);
+      stage.position.set(0,0,0);
+      camera.updateMatrixWorld();
       const w=width,h=w*.48;
       ctx.drawImage(gpu.domElement,0,(height-h)/2,w,h,590+k*299,y+2,296,138);
       if((i<3||i===12) && k===2) {
@@ -255,9 +275,12 @@ window.measure=async()=>{
     }
   }
   const times=[];
+  atmo.uDust.value=.77;
+  for(let i=0;i<12;i++)lights.add(v((i%4)-2,2,-4-Math.floor(i/4)),0xffa550,12,{flicker:.15});
   for(let run=0;run<15;run++){
     fx.update(32,camera,innerHeight);
     for(let i=0;i<3;i++)fire(12);
+    fire(17);fire(18);fire(19);fire(20);fire(13);fire(15);
     for(let i=0;i<8;i++){fire(2);fire(3+i%5);fire(9);fire(10);fx.tracer(v(0,0,1),origin)}
     for(let i=0;i<24;i++){
       const t=performance.now();

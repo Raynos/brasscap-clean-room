@@ -6,6 +6,7 @@ import { atmo } from '../render/atmosphere';
 import { fxLight } from '../base/ports';
 import { bedAt, BEDS, dip } from '../world/beds';
 import { RIVER_Y } from '../world/layout';
+import { airCuts } from './vfx-air';
 import type { Surface } from './vfx-surface';
 
 const MAX = 2600;
@@ -38,7 +39,7 @@ void main() {
   gl_FragColor = vec4(vCol.rgb * cover, vCol.a < 0.0 ? 0.0 : cover);
 }`;
 
-type Cut = 'dust' | 'smoke' | 'fire' | 'soil' | 'chip' | 'splinter' | 'drop' | 'spark' | 'gold' | 'grit';
+type Cut = 'steam' | 'dust' | 'smoke' | 'fire' | 'soil' | 'chip' | 'splinter' | 'drop' | 'spark' | 'gold';
 interface P {
   shape?: Cut;
   x: number;
@@ -603,6 +604,7 @@ export class Vfx {
     back.y = directed ? (hoof ? 0.46 : 0.16) : 1;
     travel.cone = directed ? 0.43 : 1.44;
     const speed = boot ? 2.8 : hoof ? 4.1 : dodge ? 9.4 : kind === 'wheel' ? 6.6 : 1.8 * size;
+    travel.alpha = hoof ? 0.425 : 0.64;
     travel.n = Math.max(2, Math.round(5 * amount));
     travel.speed[0] = speed * 0.29;
     travel.speed[1] = speed;
@@ -872,7 +874,7 @@ export class Vfx {
 
   /** Gold glitter for loot, XP and level-ups. */
   glitter(at: THREE.Vector3, n = 12, color: [number, number, number] = [7, 5, 1.6]): void {
-    this.burst(at, { n, speed: [0.6, 3.2], life: [0.4, 1.0], size: [0.04, 0.09], color, add: true, gravity: -1.5, drag: 1.5, up: 1.5, spread: 0.3 });
+    this.burst(at, { shape: 'gold', n, speed: [0.3, 1.35], dir: up, cone: 1.18, life: [0.44, 1], size: [0.026, 0.081], color, add: true, gravity: -0.45, drag: 1.85, up: 0.75, spread: 0.19 });
   }
 
   /** The marks, each a few flat facets of dark earth laid on its surface, fading out over its last third. */
@@ -964,17 +966,37 @@ export class Vfx {
     _v.set(p.x, p.y, p.z);
     const z = _a.subVectors(_v, this.eye).dot(_f);
     if (z < 0.45) return;
-    if (p.shape === 'dust' || p.shape === 'fire' || p.shape === 'smoke') {
+    if (p.shape === 'gold') {
+      const wink = Math.sin(u * Math.PI) * (0.69 + 0.31 * Math.cos(id + u * 11));
+      const r = Math.min(z * 0.023, p.s0) * wink;
+      rgb(tint, p.r, p.g, p.b);
+      for (let i = 0; i < 4; i++) {
+        const axis = i % 2 ? _u : _r;
+        const cross = i % 2 ? _r : _u;
+        _p0.copy(_v).addScaledVector(cross, r * 0.16);
+        _p1.copy(_v).addScaledVector(cross, -r * 0.16);
+        _p2.copy(_v).addScaledVector(axis, i < 2 ? r : -r);
+        this.facets.tri(_p0, _p1, _p2, tint, -wink, -wink, 0);
+      }
+      return;
+    }
+    const steam = p.shape === 'steam';
+    if (steam || p.shape === 'dust' || p.shape === 'fire' || p.shape === 'smoke') {
       const dust = p.shape === 'dust', fire = p.shape === 'fire';
       const r = Math.min(z * (dust ? 0.074 : 0.128), p.s0 + (p.s1 - p.s0) * Math.min(1, u * 2.3))
         * (1 - sstep(dust ? 0.55 : 0.43, 1, u)) * sstep(0.45, 1.22, z);
       if (r < 0.006) return;
-      const a = dust ? p.a * (1 - u * u) : 1;
+      const a = steam ? p.a * (1 - u) : dust ? p.a * (1 - u * u) : 1;
       const light = fire ? 1 : fxLight.value;
       const sun = atmo.uSunDir.value;
       const sx = sun.dot(_r), sy = sun.dot(_u);
       rgb(tint, p.r * light * 1.68, p.g * light * 1.53, p.b * light * 1.25);
       rgb(shade, p.r * light * 0.43, p.g * light * 0.45, p.b * light * 0.53);
+      if (steam) {
+        const k = (0.19 + 0.81 * light) * p.r;
+        rgb(tint, k * 1.4, k * 1.13, k * 0.89);
+        rgb(shade, k * 0.55, k * 0.5, k * 0.73);
+      }
       if (fire) rgb(shade, 2.4, 0.39, 0.038);
       const turn = id * 2.4 + u * 0.46;
       const h = dust ? 0.59 : fire ? 0.63 : 0.91;
@@ -985,7 +1007,8 @@ export class Vfx {
         const size = j % 2 === 0 ? r : r * 0.83;
         _p1.copy(_v).addScaledVector(_r, x * size).addScaledVector(_u, y * size * h);
         const lit = x * (sx * 0.866 - sy * 0.5) + y * (sy * 0.866 + sx * 0.5);
-        this.facets.tri(_v, _p0, _p1, lit > 0 ? tint : shade, a);
+        const edge = steam ? a * 0.58 : a;
+        this.facets.tri(_v, _p0, _p1, lit > 0 ? tint : shade, a, edge, edge);
         _p0.copy(_p1);
       }
       return;
@@ -1047,6 +1070,7 @@ export class Vfx {
     _r.setFromMatrixColumn(camera.matrixWorld, 0);
     _u.setFromMatrixColumn(camera.matrixWorld, 1);
     this.drawMarks(dt);
+    airCuts(fc, eye, _f, _r, _u);
     for (const writer of this.writers) fc.append(writer);
 
     // integrate

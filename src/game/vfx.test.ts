@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import type { Physics, RayHit } from '../physics/physics';
+import { atmo } from '../render/atmosphere';
+import { lights } from '../render/lit';
+import { SHAFTS } from '../world/mines';
+import { stackSparks, steamJet } from '../world/props/rolling-exhaust';
 import { RIVER_Y } from '../world/layout';
 import { Trail, Vfx } from './vfx';
 import { strikeSurface } from './vfx-surface';
@@ -134,6 +138,53 @@ describe('travel and blast', () => {
     expect(count()).toBeGreaterThan(90);
     expect(points.geometry.drawRange.count).toBe(0);
     step(2.2);
+    expect(count()).toBe(0);
+  });
+});
+
+describe('light and air', () => {
+  it('uses the light position and drops both nested cards as soon as the lamp goes out', () => {
+    const { step, count } = stage();
+    const lamp = lights.add(at, 0xffa550, 11, { flicker: 0.12 });
+    try {
+      step(0.02);
+      expect(count()).toBe(16);
+      lamp.intensity = 0;
+      step(0.02);
+      expect(count()).toBe(0);
+    } finally {
+      lights.remove(lamp);
+    }
+  });
+
+  it('keeps motes at open shafts and grit in the storm', () => {
+    const { camera, step, count } = stage();
+    const s = SHAFTS[0];
+    camera.position.set(s.x, s.stops.at(-1)! - 2, s.z + 3);
+    step(0.04);
+    expect(count()).toBeGreaterThan(10);
+    camera.position.set(0, 1, 5);
+    step(0.04);
+    expect(count()).toBe(0);
+    const prev = atmo.uDust.value;
+    try {
+      atmo.uDust.value = 1;
+      step(0.04);
+      expect(count()).toBeGreaterThan(0);
+    } finally {
+      atmo.uDust.value = prev;
+    }
+  });
+
+  it('lets glitter, exhaust and falling embers share the same cuts and expire', () => {
+    const { fx, step, count, scene } = stage();
+    steamJet(fx, at, along);
+    stackSparks(fx, at, 0);
+    fx.glitter(at, 8);
+    step(0.08);
+    expect(scene.children.length).toBe(2);
+    expect(count()).toBe(4 * 6 + 3 * 2 + 8 * 4);
+    step(1.1);
     expect(count()).toBe(0);
   });
 });
