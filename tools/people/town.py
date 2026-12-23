@@ -133,9 +133,9 @@ def stitches(d, t, x, y, many, colour, back=False, out=.004):
     return parts
 
 
-def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175, room=0.):
+def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175, room=0., out=.050):
     """a cloth rolled round the neck under the shirt's collar, drawn down to a loose knot, with two ends that hang close together.
-    `room`: how far from the neck it may lie at the sides, to come over the shirt of somebody broad"""
+    `room`: how far from the neck it may lie at the sides, to come over the shirt of somebody broad; `out`: the same in front"""
     nk, d = t.neck_drum, over.ease(3)
     n = (36, 20, 10)[level]
     a = np.linspace(0, 2 * np.pi, n + 1)
@@ -145,7 +145,7 @@ def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175, room=0.
     for v in np.linspace(0, 1, (9, 6, 4)[level]):
         roll = np.sin(v * np.pi * 2.6 + .6 * np.sin(a * 2 + .5))
         y = 1.558 - (1.558 - knot[1] - .014) * fr - v * (.030 + .006 * fr)
-        reach = np.maximum(hug, np.minimum(d.rad(a, y), hug + .050 * fr + room * step(-.9, -.2, np.cos(a))))
+        reach = np.maximum(hug, np.minimum(d.rad(a, y), hug + out * fr + room * step(-.9, -.2, np.cos(a))))
         if room:  # it covers the shoulder it lies on, from the neck out
             lie = step(0, .2, v)
             reach, y = hug + (reach - hug) * lie, y + (.038 * fr + .006) * (1 - lie)
@@ -460,6 +460,9 @@ def coffee_pot(colour, iron, level=0):
 def sam(t, c, level):
     """off a chain gang and glad of it: a brick shirt, braces, baggy trousers tied into work boots, one iron still on the wrist"""
     top = shirt(t, c['shirt'], c['brass'], level, open_to=1.33, wide=.046, low=1.035, roll=1.205)
+    for p in top:  # soot, in long smears where he leans and wipes his hands
+        s = np.clip(wear.ripple(p.P * [1, .45, 1], np.array([15., 13, 15]), 41) - .12, 0, 1) * 1.1 + .35 * wear.step(1.12, 1.03, p.P[:, 1])
+        p.more['color'][:, :3] *= (1 - .62 * np.clip(s, 0, 1))[:, None]
     legs = wear.trousers(t, c['trousers'], into=.255, top=1.05, room=.028, blouse=.016)
     d = cover_of(top + legs, low=.9)
     parts = top + legs + work_boots(t, c, level, .285) + waistband(t, legs[0], c['trousers'] * .85, c['brass'], level)

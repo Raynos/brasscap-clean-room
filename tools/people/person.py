@@ -16,18 +16,21 @@ from scipy.spatial import cKDTree
 
 import base_planes
 import coat
+import gear as wardrobe
 import hair
 import head
 import heads
 import heroes
+import jim
 import town
 import wear
+import wicks
 from bases import loops
 from body import body
 from kit import MOVES, Piece, Solid, joined
 from mesh import linear, normals, sample, srgb
 from tidy import outward, real, tidied
-from wear import Tailor, WEAVE, bone, buckle, clip, hexa, made, step, strap, take
+from wear import Tailor, WEAVE, bone, buckle, clip, hexa, made, off, step, strap, take
 
 EYES = np.array([0, 1.705, .078])  # where the middle of the eyes lies in the game's rest pose, metres
 HAT = 27  # the bone a whole hat rides on (src/chars/skeleton.ts)
@@ -272,7 +275,7 @@ def sheriff(t, c, level):
 def drifter(t, c, level):
     under = coat.shirt_front(t, c['shirt'], c['brass'])
     legs = wear.trousers(t, c['trousers'], into=.41, top=.985)
-    parts = under + legs + wear.boots(t, c['boots'], top=.455)
+    parts = off('front', under) + off('legs', legs) + off('boots', wear.boots(t, c['boots'], top=.455))
     d = wear.Drum(legs[0].P, legs[0].T, cz=-.01, low=.8, high=1.1, H=120).ease(3)
     parts += [strap(d, t, .975, .990, .046, .046, c['belt'], out=.009, tilt=.012, n=40 if level < 2 else 20), buckle(d.at(0., .975, .018), [0, 0, 1], .064, .054, .0045, c['brass'], t)]
     parts += wear.holster(t, c.get('holster', c['belt']))
@@ -281,11 +284,12 @@ def drifter(t, c, level):
     drum = wear.Drum(cover.P, cover.T, cz=-.01, low=1.0, high=1.62)
     hairs, ties = coat.braid(drum, c, level)
     hairs.more['plait'] = np.ones((len(hairs.P), 1))
-    return parts + over + coat.rag(t, c['scarf'], level) + coat.satchel(t, cover, c['satchel'], c['brass'], level, turn=2.15) + ties + [hairs]
+    return parts + off('coat', over) + coat.rag(t, c['scarf'], level) + off('bag', coat.satchel(t, cover, c['satchel'], c['brass'], level, turn=2.15)) + ties + [hairs]
 
 
-OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen, bess=town.bess, sato=town.sato)
+OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen, bess=town.bess, sato=town.sato, jim=jim.jim)
 OUTFITS.update(heroes.OUTFITS)
+OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger)
 
 
 def parted(pieces):
@@ -299,7 +303,39 @@ def parted(pieces):
     worn = [p for p in pieces if not any(p is q for q in long_)]
     whole = joined(worn)
     whole.fine = np.concatenate([np.full(len(p.P), getattr(p, 'fine', False)) for p in worn])
+    whole.apart = np.concatenate([np.full(len(p.P), getattr(p, 'apart', False)) for p in worn])  # (never thinned: a painted border, and what is sewn to it)
+    whole.slot = np.concatenate([np.full(len(p.P), getattr(p, 'comes_off', ''), dtype='U8') for p in worn])  # (what a drifter can change: gear.py)
     return whole, long_
+
+
+def only(worn, slot):
+    """the triangles of one slot, with what is known of their points"""
+    m = worn.slot == slot
+    p = take(worn, m)
+    used = np.unique(worn.T[m[worn.T].all(1)])
+    p.fine, p.apart = worn.fine[used], worn.apart[used]
+    return p
+
+
+def thinned(worn, n, level, share=1.):
+    """an outfit, or its `share` of one, brought down to what this level may have"""
+    if not n.get('wear'):
+        return worn
+    many = int(n['wear'] * share)
+    # small things keep their shape near by: a knot is spoilt long before a coat is
+    own = worn.fine if level == 0 else worn.apart
+    if not own.any() or level == 2:
+        return slim(worn, many, moves=False)
+    kept_ = take(worn, own)
+    if own.all():
+        return kept_
+    return joined([slim(take(worn, ~own), many - (len(kept_.T) if level else 0), moves=False), kept_])
+
+
+def tidy_cloth(p):
+    p = sewn(outward(p))
+    p.U = np.clip(p.U, -60, 60)
+    return p
 
 
 def open_jaw(d, drop=26.):
@@ -375,7 +411,11 @@ def main(person, kind, work, out):
     felt = []
     if hatted:
         for fine in (1., .5, .25):
-            felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((HAT, 1))) for q in wear.hat(hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), hatted, fine)])
+            felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((HAT, 1)), metal=q.get('metal', 0.)) for q in wear.hat(hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), hatted, fine)
+                         + (jim.plume(hexa(int(who['plume'], 16)), hexa(int(who['colours']['brass'], 16)), fine) if who.get('plume') else [])])
+    if who.get('cord'):
+        for q, fine in zip(felt[:2], (1., .5)):  # (far off it is less than a pixel)
+            q += [made(p['P'], p['T'], p['N'], p['U'], p['c'], p['weave'], p['rough'], np.where(p['on hat'][:, None], bone((HAT, 1)), bone((4, 1)))) for p in heads.hat_cord(skull, hexa(int(who['cord'], 16)), fine)]
     if gear or who.get('spectacles'):
         for fine in (1., .5, .25):
             worn, cap = [], heads.STYLES[gear](skull, hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), fine) if gear else []
@@ -402,7 +442,7 @@ def main(person, kind, work, out):
     hn = locks.N / np.linalg.norm(locks.N, axis=1, keepdims=True)
     locks.more['lock'][:, 2] = open_(locks.P, hn, off=2.6) ** .7 * step(-1, 9, skull_height(skull, locks.P)) ** .35
     if bares:
-        hat_ = joined([Piece(q.P, q.T) for q in felt[0][2 if hatted else 0:]])
+        hat_ = joined([Piece(q.P, q.T) for q in (felt[0][2:5] if hatted else felt[0])])
         locks = hair.inside(joined([locks, hair.crown(skull, edge, style.get('seed', 5), style.get('grey', 1.), who.get('white', 0.))]), skull, hat_.P, hat_.T)
     for q in sum(felt, []):
         q.more['color'][:, 3] = sky.open(q.P, q.N, off=2.)
@@ -425,6 +465,7 @@ def main(person, kind, work, out):
     # the head's own shoulders end under the collar
     f = keep_above(f, lambda P: np.minimum(P[:, 1] - 1.49, np.interp(P[:, 1], [1.5, 1.555, 1.58, 1.60], [.074, .074, .088, 1.]) - np.hypot(P[:, 0], P[:, 2] + .01)))
     file, pieces = File(), {}
+    gear_file, gear_pieces = File(), {}
     levels = who['levels']
     skin_at = [.5 + .42, .93]
     for level, lod in enumerate(('lod2', 'lod3', 'lod4')):
@@ -463,18 +504,25 @@ def main(person, kind, work, out):
             flesh = slim(f, n['flesh'], moves=level == 1)
             strands = joined([thin_out(locks, n['hair'], level), lash]) if level == 1 else thin_out(locks, n['hair'], level)
             strands = joined([strands] + plait) if plait else strands
-        if n.get('wear'):
-            # small things keep their shape near by: a knot is spoilt long before a coat is
-            own = worn.fine
-            if level or not own.any():
-                worn = slim(worn, n['wear'], moves=False)
-            else:
-                worn = joined([slim(take(worn, ~own), n['wear'], moves=False), take(worn, own)])
-        full = joined([worn] + felt[level]) if felt else worn
-        full = sewn(outward(full))
-        full.U = np.clip(full.U, -60, 60)
+        if who.get('changes'):  # what comes off is a piece of its own: the game joins them again, so it costs no draw
+            all_ = len(worn.T)
+            shed = {k: only(worn, k) for k in dict.fromkeys(worn.slot)}
+            shed = {k: thinned(p, n, level, len(p.T) / all_) for k, p in shed.items()}
+            shed['hat'] = joined(felt[level])
+            shed = {k: tidy_cloth(p) for k, p in shed.items()}
+            full = shed.pop('')
+            more_ = sum(len(p.T) for p in shed.values())
+        else:
+            worn = thinned(worn, n, level)
+            full, shed, more_ = tidy_cloth(joined([worn] + felt[level]) if felt else worn), {}, 0
         flesh = joined([flesh, slim(bare, n['hands'], moves=level < 2)])
-        print(kind, name, dict(flesh=len(flesh.T), hair=len(strands.T), wear=len(full.T)), 'whole', len(flesh.T) + len(strands.T) + len(full.T))
+        print(kind, name, dict(flesh=len(flesh.T), hair=len(strands.T), wear=len(full.T) + more_), 'whole', len(flesh.T) + len(strands.T) + len(full.T) + more_, {k: len(p.T) for k, p in shed.items()} or '')
+        for k, p in shed.items():
+            pieces[f"{name}.{'wear' if level < 2 else 'all'}.{k}"] = write(file, p, 'wear')
+        if who.get('changes'):
+            head_ = [(f.P, f.T)]
+            for k, p in wardrobe.cut(t, level, skull, lambda q: place(q, size), who['colours'], [(P, T)] + head_):
+                gear_pieces[f'{name}.{k}'] = write(gear_file, p, 'wear')
         if level < 2:
             if level:
                 flesh.moves = {k: v for k, v in flesh.moves.items() if k in AFAR}
@@ -491,6 +539,8 @@ def main(person, kind, work, out):
     if b:
         k = size / 1000
         meta['brim'] = dict(y=EYES[1] + b['y'] * k - j, z=EYES[2] + b['z'] * k, rx=b['rx'] * k, rz=b['rz'] * k, dip=0)
+    if 'braid' in who['colours']:
+        meta['braid'] = [round(float(v), 4) for v in hexa(int(who['colours']['braid'], 16))]
     if bares:  # where the hat's bone sits: the middle of its band
         at = np.array([0, EYES[1] + (b['y'] + 8) * k, EYES[2] + b['z'] * k]) if hatted else felt[0][1].P.mean(0) * [0, 1, 1]
         meta['hat'] = [round(float(v), 4) for v in at]
@@ -500,6 +550,12 @@ def main(person, kind, work, out):
     h += b' ' * (-(len(h) + 4) % 4)
     with open(f'{work}/out/{name}.bin', 'wb') as o:  # (squeeze.mjs makes what ships of it)
         o.write(struct.pack('<I', len(h)) + h + b''.join(file.data))
+    if gear_pieces:
+        h = json.dumps(dict(name=f"{who['name']}-gear", gear=True, pieces=gear_pieces), separators=(',', ':')).encode()
+        h += b' ' * (-(len(h) + 4) % 4)
+        with open(f'{work}/out/{name}-gear.bin', 'wb') as o:
+            o.write(struct.pack('<I', len(h)) + h + b''.join(gear_file.data))
+        print('gear', {k: v['tris'] for k, v in gear_pieces.items()}, len(gear_pieces), 'pieces')
     if planes:
         color, detail = plane_maps(who)
     else:
