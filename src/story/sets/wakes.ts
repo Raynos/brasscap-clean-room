@@ -104,8 +104,9 @@ export class WakesSet extends SceneSet {
       const where = ['stone', 'lamps', 'seam', 'rail', 'hands'][shot];
       for (const [name, place] of this.spaces) place.visible = name === where;
       this.keyLight.on = this.spaces.get(where)!;
-      this.keyLight.at.fromArray([[-0.43, 0.14, 0.31], [-0.43, 0.38, 0.24], [-1.44, -0.22, 0.94], [-0.68, 0.54, 0.54], [-0.52, 1.79, 0.64]][shot]);
-      this.keyLight.light.intensity = [0.39, 0.1, 0.09, 0.24, 1.42][shot];
+      this.keyLight.at.fromArray([[-0.36, 0.1, 0.23], [-0.43, 0.38, 0.24], [-1.44, -0.22, 0.94], [-0.68, 0.54, 0.54], [-0.52, 1.79, 0.64]][shot]);
+      this.keyLight.light.color.setHex(shot === 0 ? 0xff913a : 0xffac61);
+      this.keyLight.light.intensity = [1.13, 0.1, 0.09, 0.24, 1.42][shot];
       this.grade(shot === 3 ? { sun: [2.4, 1.32, 0.76], sky: [0.46, 0.52, 0.65], ground: [0.44, 0.28, 0.23], cool: [0.62, 0.64, 0.8] } : MINE);
     }
     if (shot === 0) {
