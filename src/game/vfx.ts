@@ -589,6 +589,28 @@ export class Vfx {
     }
   }
 
+  /** A passing section of the Queen's spine, at the bank or waterline.
+   * Strength is 0..1. At 70 ms between contacts the rings peak at nine. */
+  queenWake(at: THREE.Vector3, water: boolean, strength: number): void {
+    const k = THREE.MathUtils.clamp(strength, 0, 1);
+    if (!k) return;
+    if (water) {
+      this.ring(at, 0.25, 0.8 + 1.55 * k, 0.62, [0.56, 1.25, 1.56]);
+      this.burst(at, {
+        shape: 'drop', n: Math.ceil(11 * k), spread: 0.4, speed: [2, 3 + 4.5 * k],
+        dir: up, cone: 1.14, life: [0.34, 0.8], size: [0.105, 0.22 + 0.11 * k],
+        color: [0.64, 1.48, 1.86], gravity: 16, alpha: 0.91,
+      });
+      return;
+    }
+    this.dust(at, k * 1.75);
+    this.burst(at, {
+      shape: 'chip', n: Math.ceil(6 * k), spread: 0.36, speed: [1.8, 2 + 5.1 * k],
+      dir: up, cone: 1.27, up: 1.2, life: [0.34, 0.81], size: [0.08, 0.15 + 0.16 * k],
+      color: [0.42, 0.25, 0.17], gravity: 17, drag: 0.41,
+    });
+  }
+
   /** Freeze the local sandstone and travel direction at contact. */
   dust(at: THREE.Vector3, amount = 1, color?: Rgb, forward?: THREE.Vector3, kind?: Travel): void {
     const boot = kind === 'boot', hoof = kind === 'hoof', dodge = kind === 'dodge';
