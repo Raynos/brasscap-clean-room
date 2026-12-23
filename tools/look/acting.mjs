@@ -1,0 +1,156 @@
+// Muted headless WebGPU. Run with MEDIA_SESSION and Vite on port 5311.
+// The left column is the board. The other columns are actual game frames.
+// Bare measuring props are local to this shoot. Scenes supplies the real ones.
+import { readFileSync, writeFileSync } from 'node:fs';
+import { browserUrl, connect } from '../media/cdp.mjs';
+
+const shots = {
+  deacon_count: ['the-deacon', [0,.38,1.59,2.5,3.55,3.83,4.25,5.5]],
+  bess_firebox: ['boiler-bess', [.24,.87,1.66,2.17,2.77,3.34,3.76,4.57]],
+};
+function studio(A,M,build,lit,HumanAnim,models) {
+  const T=A.THREE,g=A.g,p=g.player;
+  const tick=g.cam.update.bind(g.cam);
+  let body,anim,duration,clock;
+  g.cam.update=(dt,pl)=>{
+    tick(dt,pl);
+    if(g.combat.held)g.combat.held.mesh.visible=false;
+    p.human.root.visible=false;
+  };
+  function prop(node,draw) {
+    const m=new build.MeshBuilder();
+    draw(m);
+    node.add(new T.Mesh(m.geometry(),lit.makeLit({rim:.12,grain:true})));
+  }
+  const wood=0x975433,iron=0x47545d;
+  function props(m) {
+    if(m.rope) prop(m.rope,b=>{
+      b.rod([0,-1.8,0],[0,2,0],.016,.016,10,0xb6854d);
+      for(const y of [-.34,0,.34]) {
+        b.blob(0,y,0,.039,.036,.036,10,6,0x905021);
+        b.rod([-.012,y-.012,.022],[.024,y+.014,.012],.014,.012,8,0xdeaa63);
+      }
+    });
+    if(m.shovel) prop(m.shovel,b=>{
+      b.rod([0,-.08,0],[0,.69,0],.016,.015,12,wood);
+      b.box(0,.76,0,.23,.27,.022,iron);
+    });
+    if(m.maul) prop(m.maul,b=>{
+      b.rod([0,-.17,0],[0,.63,0],.016,.016,12,wood);
+      b.box(0,.57,0,.28,.16,.155,iron);
+      b.box(0,.57,0,.08,.18,.166,0xb8884d);
+    });
+  }
+  window.start=(name,i)=>{
+    if(anim)anim.stopAll();
+    if(body)body.root.removeFromParent();
+    body=models[i];
+    body.root.position.copy(p.pos);
+    body.root.rotation.y=0;
+    g.gfx.scene.add(body.root);
+    anim=new HumanAnim(body);
+    anim.loose=1;
+    anim.seed=i+11;
+    clock=0;
+    duration=anim.play(name);
+    if(!anim.acting)throw Error('No acting track for '+name);
+    props(anim.acting.marks);
+  };
+  window.frame=async(name,t)=>{
+    while(clock<t-1e-6) {
+      const dt=Math.min(1/30,t-clock);
+      anim.update(dt);
+      body.face.update(dt);
+      clock+=dt;
+    }
+    anim.scrub(name,t/duration);
+    anim.update(0);
+    body.root.updateMatrixWorld(true);
+    const at=body.root.position.clone();
+    let angle=-.85,up=1.0,d=2.22,fov=53,ahead=.13;
+    if(name==='deacon_count') {
+      angle=t<2.5?-.97:t<4.5?.46:1.64;
+      up=t<2.5?1.18:1.46;
+      d=t<2.5?1.87:1.25;
+      if(t>=4.5)d=1.85;
+    }
+    if(name==='bess_firebox') {
+      angle=t<2.5?-1.08:t<3.65?-.61:.34;
+      if(t<2.5){up=.89;ahead=.26}
+      if(t>3.65){up=1.6;d=.91;ahead=0}
+      else if(t>=2.5){angle=-1.02;d=2.6;up=1.14}
+    }
+    at.y+=up; at.z+=ahead;
+    const from=at.clone().add(new T.Vector3(d*Math.sin(angle),.12,d*Math.cos(angle)));
+    g.cam.director.ask('study',{rank:'scene',from,subject:at,fov,fovTall:fov,fixed:true,blend:0});
+    body.update(0,g.gfx.camera);
+    await M.step(2);
+    body.update(0,g.gfx.camera);
+    await M.step(1);
+  };
+  window.sheet=document.createElement('canvas');
+  sheet.width=9*166;sheet.height=3*361+88;
+  window.ctx=sheet.getContext('2d');
+  window.board=async (name,file,times)=>{
+    ctx.fillStyle='#1c1715';ctx.fillRect(0,0,sheet.width,sheet.height);
+    ctx.fillStyle='#ffe2b2';ctx.font='bold 23px system-ui';
+    ctx.fillText(name.replaceAll('_',' ').toUpperCase()+'    /    SIMULATED    402 × 874    3×',10,29);
+    ctx.font='bold 17px system-ui';ctx.fillText('BOARD',10,60);
+    times.forEach((t,i)=>ctx.fillText(t.toFixed(2)+' s',(i+1)*166+9,60));
+    const img=new Image();img.src='/docs/v3/art/scenes/'+file+'.jpg';await img.decode();
+    const w=img.width/4;
+    for(let j=0;j<3;j++){
+      ctx.drawImage(img,w*(1+j),0,w,img.height,1,69+j*361,164,359);
+      ctx.fillStyle='#291e17';ctx.fillRect(166,69+j*361,137,28);
+    }
+  };
+  window.expose=async (data,i,j)=>{
+    const img=new Image();img.src='data:image/jpeg;base64,'+data;await img.decode();
+    const x=166*(1+i),y=69+j*361;
+    ctx.drawImage(img,x+1,y,164,359);
+    if(!i){
+      ctx.fillStyle='#211b18dd';ctx.fillRect(x+1,y+330,164,29);
+      ctx.fillStyle='#ffe2b2';ctx.font='bold 16px system-ui';
+      ctx.fillText(['COURIER','AMOS','LARKIN'][j],x+10,y+351);
+    }
+  };
+}
+const kit=name=>readFileSync('tools/media/'+name+'.js','utf8');
+const P=await connect(browserUrl(process.env.MEDIA_SESSION));
+try {
+  await P.viewport(402,874,3);
+  await P.initScript('window.__MEDIA_OPTS={touch:true,virtualNow:true};\n'+kit('init'));
+  await P.open('http://127.0.0.1:5311/?media&tier=phone&opening=none',{poll:true});
+  await P.eval([kit('runner'),kit('adapter'),kit('shots'),kit('clips'),readFileSync('tools/look/strips.js','utf8'),
+    "MEDIA.shots=MEDIA_SHOTS;MEDIA.clips=LOOK_STRIPS;window.ST=ST;MEDIA.start('strip/revolver-draw','p',{fast:true});void 0"].join('\n'));
+  if(await P.eval('MEDIA.done',180000)!=='done') throw Error(await P.eval('MEDIA.error'));
+  await P.eval(`(async()=>{
+    const M=MEDIA,A=M.A,g=A.g;
+    A.third(true);A.emptyStreet();A.marks(false);M.camFree();
+    const {makeFolk}=await import('/src/chars/folk/folk.ts');
+    const models=await Promise.all(['drifter','amos','larkin'].map(id=>
+      makeFolk(id+'-h',{tier:g.gfx.tier.name,renderer:g.gfx.renderer})));
+    (${studio})(A,M,await import('/src/chars/build.ts'),await import('/src/render/lit.ts'),
+      (await import('/src/chars/humanAnim.ts')).HumanAnim,models);
+  })()`,120000);
+  for(const name of process.argv.slice(2)){
+    const [file,times]=shots[name];
+    await P.eval(`board('${name}','${file}',${JSON.stringify(times)})`);
+    for(let j=0;j<3;j++){
+      await P.eval(`start('${name}',${j})`);
+      for(const [i,t] of times.entries()){
+        await P.eval(`frame('${name}',${t})`,60000);
+        const jpeg=(await P.shot(402,874,.63,92)).toString('base64');
+        await P.eval(`expose('${jpeg}',${i},${j})`);
+      }
+    }
+    const dest='docs/v3/build/choices/motion/'+name+'-simulated.jpg';
+    for(const quality of [.82,.76,.7,.64]){
+      const data=await P.eval("sheet.toDataURL('image/jpeg',"+quality+").split(',')[1]");
+      if(Buffer.byteLength(data,'base64')>=400000)continue;
+      writeFileSync(dest,Buffer.from(data,'base64'));
+      console.log(dest,Buffer.byteLength(data,'base64'));
+      break;
+    }
+  }
+} finally { P.close() }

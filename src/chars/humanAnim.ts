@@ -2,6 +2,7 @@
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
 import { HIT_CLIPS } from './hitClips';
+import { Acting, ACTING_CLIPS } from './acting';
 import { Speaking, type SpokenLine } from './speaking';
 import { TownWork, type WorkSpot } from './townWork';
 import { SEAT_CLIPS, LapSling, sitOn, seatCloth, holdPoint, cradleHead, type Contact, type HandSide, type Seat } from './sitting';
@@ -554,7 +555,7 @@ const C: Record<string, ClipDef> = {
   },
 };
 
-Object.assign(C, HIT_CLIPS);
+Object.assign(C, HIT_CLIPS, ACTING_CLIPS);
 
 const CLIPS: Record<string, Clip> = {};
 for (const k of Object.keys(C)) CLIPS[k] = compile(C[k]!);
@@ -828,6 +829,8 @@ export class HumanAnim {
   private sling?: LapSling;
   private holdL: Contact | null = null;
   private holdR: Contact | null = null;
+  /** Current scene’s prop frames, in actor space. */
+  acting: Acting | null = null;
 
   /** A live handle stays on the prop. Its origin is the centre of the grip
    * and its local +Y runs along the shaft. Pass null on release or cut. */
@@ -930,6 +933,11 @@ export class HumanAnim {
   play(name: string, opts: { speed?: number; fadeIn?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
+    if (this.acting && (opts.exclusive !== false || ACTING_CLIPS[name])) this.stop(this.acting.name);
+    if (ACTING_CLIPS[name]) {
+      this.acting = new Acting(name, this.human, this);
+      for (const p of this.playing) if (SEAT_CLIPS[p.name]) p.done = true;
+    }
     // reactions come from either side, turn about
     let mirror = !!opts.mirror;
     if (opts.mirror === undefined && (name === 'flinch' || name === 'stagger')) mirror = this.hitSide = !this.hitSide;
@@ -945,7 +953,7 @@ export class HumanAnim {
   /** Debug: pin a playing clip at normalised time u, fully weighted. */
   scrub(name: string, u: number): void {
     for (const p of this.playing) {
-      if (p.name !== name) continue;
+      if (p.name !== name || p.done) continue;
       p.time = u * p.clip.def.dur;
       p.weight = 1;
       p.done = false;
@@ -954,6 +962,10 @@ export class HumanAnim {
 
   /** Stop a looping clip (blends out). */
   stop(name: string): void {
+    if (this.acting?.name === name) {
+      this.acting.end();
+      this.acting = null;
+    }
     for (const p of this.playing) if (p.name === name) p.done = true;
   }
 
@@ -969,6 +981,8 @@ export class HumanAnim {
   }
 
   stopAll(): void {
+    this.acting?.end();
+    this.acting = null;
     for (const p of this.playing) p.done = true;
   }
 
@@ -1345,6 +1359,10 @@ export class HumanAnim {
     for (let i = this.playing.length - 1; i >= 0; i--) {
       const p = this.playing[i]!;
       const def = p.clip.def;
+      if (p.done && ACTING_CLIPS[p.name]) {
+        this.playing.splice(i, 1);
+        continue;
+      }
       p.clock += dt;
       if (p.land) p.time = swingTime(p.clock, p.land.at, p.land.hit * def.dur, p.land.draw);
       else p.time += dt * p.speed;
@@ -1393,12 +1411,13 @@ export class HumanAnim {
       const upperOnly = !!def.upper && mv > 0.3;
       // (a standing lunge's legs give way to the stride as the body gets going, by degrees)
       const legK = def.stride ? 1 - sat((mv - 0.15) / 0.5) : 1;
-      if (def.hold && w === 1 && GROUNDED.has(p.name)) {
+      if (def.hold && w === 1 && (GROUNDED.has(p.name) || ACTING_CLIPS[p.name])) {
         // Do not let the underlying idle shift the shoulders and neck of a body at rest.
         rot.fill(0, 0, B.coatB * 3);
         off.fill(0, 0, B.coatB * 3);
       }
       sample(p.clip, u, rot, off, w, upperOnly, p.mirror, legK);
+      if (this.acting?.name === p.name) this.acting.update(u * def.dur);
       if (SEAT_CLIPS[p.name]) {
         chair = p.name;
         sitting = w;
@@ -1476,7 +1495,7 @@ export class HumanAnim {
     // put them, to the feet where the stride has them on the ground. A clip that poses the legs
     // itself (a roll, a fall, a lunge) keeps them; one that only moves the hips gets the knees for free.
     // (hips that a clip throws forward take the left foot with them, a step into the blow: next frame's mark)
-    this.lunge = 2.2 * Math.max(0, off[2]! - 0.02) * hipW;
+    this.lunge = this.acting ? 0 : 2.2 * Math.max(0, off[2]! - 0.02) * hipW;
     this.plantLegs(dt, (1 - legW) * (1 - this.air) * (this.seated > 0.001 ? 0 : 1));
 
     // ---------------------------------------------------- cloth
@@ -1585,7 +1604,7 @@ export class HumanAnim {
     // the boot sideways on a bank and turns the toe with the twisting pelvis.
     if (this.plantW > .002) for (let i = 0; i < 2; i++) {
       const th = i ? B.thighR : B.thighL;
-      const f = st.feet[i];
+      const f = this.acting?.feet[i] ?? st.feet[i];
       soleQ.copy(rig.bones[B.hips].quaternion).multiply(rig.bones[th].quaternion)
         .multiply(rig.bones[th + 1].quaternion).invert();
       soleQ.multiply(_fq.setFromEuler(soleAngles.set(f.pitch, f.yaw, 0, 'YXZ')));
@@ -1674,7 +1693,7 @@ export class HumanAnim {
     // how far the hips must come down for the ones on the ground to be within reach
     let need = 0;
     for (let i = 0; i < 2; i++) {
-      const f = st.feet[i]!;
+      const f = this.acting?.feet[i] ?? st.feet[i]!;
       const p = f.pitch;
       const c = Math.cos(p);
       const s = Math.sin(p);
@@ -1691,7 +1710,7 @@ export class HumanAnim {
     }
     // (no further than a braced knee: a foot left far behind by a dead stop trails until it steps up)
     // Absorb contact now, then extend smoothly on release.
-    this.drop = Math.max(Math.min(need, .28), this.drop * Math.exp(-dt * 18));
+    this.drop = this.acting ? need : Math.max(Math.min(need, .28), this.drop * Math.exp(-dt * 18));
     off[1] = off[1]! - this.drop * w;
     for (let i = 0; i < 2; i++) {
       const th = i === 0 ? B.thighL : B.thighR;
