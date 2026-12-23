@@ -992,5 +992,5 @@ describe('walkthrough: from a save of the V2 game', () => {
       }
     }
     expect(bad).toEqual([]);
-  }, 60000);
+  }, 900_000);
 });

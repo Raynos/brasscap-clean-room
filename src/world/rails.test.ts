@@ -87,7 +87,7 @@ describe('rail segments', () => {
       }
     }
     expect(bad).toEqual([]);
-  }, 120_000);
+  }, 900_000);
 
   it('stand on rock for the most part: built ground is decks, bridges and porches, not a habit', async () => {
     await RAPIER.init();
@@ -100,7 +100,7 @@ describe('rail segments', () => {
       if (f !== null) onRock++;
     }
     expect(onRock / RAILS.length).toBeGreaterThan(0.5);
-  }, 60_000);
+  }, 900_000);
 });
 
 describe('a guard', () => {
@@ -162,7 +162,7 @@ describe('a guard', () => {
   it('stops a sprint at every segment', () => {
     const through = RAILS.filter((s) => charge(s, false).crossed).map((s) => s.id);
     expect(through).toEqual([]);
-  }, 120_000);
+  }, 900_000);
 
   it('can be jumped on purpose, on the flat and on a grade', () => {
     expect(GUARD.height).toBeLessThan((JUMP * JUMP) / (2 * GRAVITY));

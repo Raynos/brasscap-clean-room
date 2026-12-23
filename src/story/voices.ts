@@ -4,22 +4,54 @@
 //
 // The selection in voice-set.ts controls both Settings and the build check.
 import { audio } from '../audio';
-import VOICED from './voiced.json';
-import { scriptLine } from './script';
+import { aloud } from '../chars/folk/lips';
+import RECORDED from './voiced.json';
+import { lineSecs, scriptLine } from './script';
 import { VOICE_SET } from './voice-set';
 
+/** One recording: its length, the words it says, and how loud it is, 0 to 1, LOUD_RATE times a second. */
+export interface Voiced {
+  secs: number;
+  text: string;
+  loud: readonly number[];
+}
+export const LOUD_RATE = 20;
+export const VOICED: Readonly<Record<string, Voiced>> = RECORDED;
+
+/** Shown under Settings, once there is a voice to credit. */
 export const VOICE_CREDIT: string = Object.keys(VOICED).length ? VOICE_SET.credit : '';
+
+const fileOf = (id: string, drifter: number): string => id.replace('.', '_') + (scriptLine(id).who === 'player' ? `-${drifter}` : '');
+
+/** The recording of a line, or null if there is none of these words. Sound on or off, heard or skipped. */
+export function voiceOf(id: string, drifter: number): Voiced | null {
+  // (a line rewritten since says nothing, rather than its old words over the new)
+  const v = VOICED[fileOf(id, drifter)];
+  return v && v.text === scriptLine(id).text ? v : null;
+}
+
+/** How wide a mouth is `t` seconds into a line: 0 shut to 1, eased between readings. 0 before it, after it, or with no recording. */
+export function loudAt(id: string, drifter: number, t: number): number {
+  const v = voiceOf(id, drifter);
+  if (!v || t < 0 || t >= v.secs) return 0;
+  const at = t * LOUD_RATE - 0.5;
+  const i = Math.floor(at);
+  const a = v.loud[i] ?? 0;
+  return a + ((v.loud[i + 1] ?? 0) - a) * (at - i);
+}
 
 /** The file for a line, or null if it has none. `drifter`: which of the three is being played. */
 export function voiceUrl(id: string, drifter: number): string | null {
-  const file = id.replace('.', '_') + (scriptLine(id).who === 'player' ? `-${drifter}` : '');
   const { dir } = VOICE_SET;
-  return dir && file in VOICED ? `${import.meta.env.BASE_URL}${dir}/${file}.mp3` : null;
+  return dir && voiceOf(id, drifter) ? `${import.meta.env.BASE_URL}${dir}/${fileOf(id, drifter)}.mp3` : null;
 }
 
 /** Say a line, or hush. */
 export function speak(id: string | null, drifter: number): void {
   audio.speak(id ? voiceUrl(id, drifter) : null);
+  // (whoever has a face that can move, moves it: with a voice or without)
+  if (id) aloud(scriptLine(id).who, scriptLine(id).text, voiceOf(id, drifter)?.secs ?? lineSecs(id));
+  else aloud(null);
 }
 
 /** Fetch the lines about to be wanted. */

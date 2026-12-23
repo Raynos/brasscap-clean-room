@@ -5,6 +5,7 @@ import { getEnemy } from '../game/data/enemies';
 import type { Game } from '../game/game';
 import { RiderBody } from '../game/mobs/body';
 import { HOLD, pace, REACH, runAt, startFor } from './chase-logic';
+import { lineSecs } from './script';
 import type { Story } from './story';
 
 export class Chase {
@@ -16,6 +17,8 @@ export class Chase {
   private yaw = 0;
   private said = 0;
   private over = 0;
+  /** Walt says what the man has taken, before anybody runs for it. */
+  private told = -1;
 
   constructor(
     private readonly g: Game,
@@ -37,9 +40,18 @@ export class Chase {
     }
     if (step !== 3) {
       if (this.body) this.clear();
+      this.told = -1;
       return;
     }
-    if (!this.body) return this.begin();
+    if (!this.body) {
+      if (this.told < 0) {
+        this.told = lineSecs('3.10');
+        this.st.bark('3.10');
+      }
+      if ((this.told -= dt) > 0) return;
+      this.told = 0;
+      return this.begin();
+    }
     const g = this.g;
     const pl = g.player.pos;
     this.t += dt;

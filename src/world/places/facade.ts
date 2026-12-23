@@ -22,6 +22,8 @@ export interface Hole {
   x1: number;
   y0: number;
   y1: number;
+  /** The foot of the blind drawn down in it, where it has one. */
+  blind?: number;
 }
 
 /** Value noise from 0 to 1. */
@@ -63,6 +65,8 @@ export interface WallSpec {
   age?: number;
   /** A wall nobody looks at (the back): wider boards. */
   rough?: boolean;
+  /** Seen from the room: paint the sun has not been at, only smoke and hands. */
+  inside?: boolean;
 }
 
 /** The middle block of a stepped front is this much of its half width. */
@@ -80,6 +84,7 @@ function paint(col: Col, x: number, y: number, s: WallSpec): [number, number, nu
   const t = up / Math.max(0.01, s.y1 - s.y0);
   const n = noise(x * 0.55 + s.seed * 7.1, y * 0.8 + s.seed * 3.7);
   const fine = noise(x * 1.9 + s.seed * 2.3, y * 2.6);
+  if (s.inside) return shade(mixCol(col, shade(WOOD.grey, 0.4), 0.12 * ease(0.55, 0.85, n * 0.6 + fine * 0.4)), (0.94 + 0.1 * n) * (1 - 0.1 * ease(0.7, 1, t)) * (1 - 0.14 * Math.max(0, 1 - up / 0.5)));
   let c = mixCol(col, 0, 0);
   const l = c[0] * 0.3 + c[1] * 0.5 + c[2] * 0.2;
   const burnt = (0.35 + 0.65 * ease(0.15, 0.6, t)) * (1 - ease(0.88, 1, t) * 0.75) * (0.5 + n) * age;
@@ -123,7 +128,7 @@ export function wall(m: MeshBuilder, s: WallSpec): void {
  * length; now and then one has let go of its nail and hangs at one end.
  */
 function clap(m: MeshBuilder, s: WallSpec, rng: Rng): void {
-  const lap = 0.034;
+  const lap = s.inside ? 0.016 : 0.034;
   m.grainPush(1, 1, 0, 0);
   const run = (y0: number, y1: number, holes: readonly Hole[]): void => {
     const n = Math.max(1, Math.round((y1 - y0) / (s.rough ? 0.34 : 0.235)));
@@ -139,10 +144,11 @@ function clap(m: MeshBuilder, s: WallSpec, rng: Rng): void {
       while (a < ha - 0.01) {
         let b = a + 2.3 + rng.next() * 3;
         if (b > ha - 0.9) b = ha;
-        const odd = rng.next();
-        const tone = odd > 0.95 ? 1.12 : odd < 0.07 ? 0.72 : 0.9 + rng.next() * 0.2;
-        const c0 = odd > 0.95 ? mixCol(s.col, WOOD.tan, 0.6) : s.col;
-        const slip = rng.next() < 0.06 && !near.length && a > -ha + 0.1 && b < ha - 0.1 ? 0.03 + 0.05 * rng.next() : 0;
+        const odd = s.inside ? 0.5 : rng.next();
+        const tone = odd > 0.95 ? 1.05 : odd < 0.07 ? 0.72 : s.inside ? 0.95 + rng.next() * 0.1 : 0.9 + rng.next() * 0.2;
+        // (a new board, but painted with the rest: in bare tan one stopped dead in the middle of the bank's blue side)
+        const c0 = odd > 0.95 ? mixCol(s.col, WOOD.tan, 0.14) : s.col;
+        const slip = !s.inside && rng.next() < 0.06 && !near.length && a > -ha + 0.1 && b < ha - 0.1 ? 0.03 + 0.05 * rng.next() : 0;
         const sideL = rng.next() < 0.5;
         const first = a;
         const last = b;
@@ -157,11 +163,12 @@ function clap(m: MeshBuilder, s: WallSpec, rng: Rng): void {
             const vq = v === ha ? lerp(ha, hb, tq) : Math.min(v, lerp(ha, hb, tq));
             const zp = lerp(lap, 0.004, tp) + slip * 0.35;
             const zq = lerp(lap, 0.004, tq) + slip * 0.35;
-            const lo = tone * lerp(1.06, 0.62, tp);
-            const hi = tone * lerp(1.06, 0.62, tq);
+            // (indoors the boards lie nearly flush: a thin line at each joint, not a course of shade)
+            const lo = tone * lerp(1.06, s.inside ? 0.9 : 0.62, tp);
+            const hi = tone * lerp(1.06, s.inside ? 0.9 : 0.62, tq);
             const dl = slip && sideL ? slip : 0;
             const dr = slip && !sideL ? slip : 0;
-            quad(m, [u, p - dl, zp], [v, p - dr, zp], [vq, q - dr, zq], [uq, q - dl, zq], shade(paint(c0, u, p, s), lo), shade(paint(c0, v, p, s), lo), shade(paint(c0, vq, q, s), hi), shade(paint(c0, uq, q, s), hi));
+            quad(m, [u, p - dl, zp], [v, p - dr, zp], [vq, q - dr, zq], [uq, q - dl, zq], shade(paint(c0, u, p, s), lo), shade(paint(c0, v, p, s), lo), shade(paint(c0, vq, q, s), hi), shade(paint(c0, uq, q, s), hi), s.inside ? 0.28 : 0);
           }
         }
         a = b;
@@ -174,7 +181,9 @@ function clap(m: MeshBuilder, s: WallSpec, rng: Rng): void {
 }
 
 /** Board and batten: wide upright boards, a narrow strip over every joint. */
-function batten(m: MeshBuilder, s: WallSpec, rng: Rng): void {
+function batten(m: MeshBuilder, spec: WallSpec, rng: Rng): void {
+  // (it holds its paint better than lapped boards: worn as they are, one stretch of a red wall was pink beside the next)
+  const s = { ...spec, age: (spec.age ?? 0.6) * 0.55 };
   const topAt = (x: number): number => {
     if (!s.crown) return s.y1;
     if (s.crown === 'stepped') return Math.abs(x) < halfAt(s, s.y1 + 1) - 1e-3 ? s.y1 + s.rise! : s.y1;
@@ -187,10 +196,15 @@ function batten(m: MeshBuilder, s: WallSpec, rng: Rng): void {
   for (let i = 0; i < n; i++) {
     const a = -s.w / 2 + i * bw;
     const b = a + bw;
-    const odd = rng.next();
-    const tone = odd > 0.94 ? 1.12 : odd < 0.08 ? 0.72 : 0.88 + rng.next() * 0.24;
-    const c0 = odd > 0.94 ? mixCol(s.col, WOOD.tan, 0.6) : s.col;
-    const foot = s.y0 - rng.next() * 0.05;
+    // Weather takes a wall in stretches, not board by board: three or four together have one tone and
+    // one wear, and each is only a shade off its neighbours. (Every board on its own dice, the
+    // saloon's long side stood in stripes of bright pink and dark red.)
+    const g = Math.floor((i + 0.8 * hash1(s.seed * 5 + (i >> 2))) / 3.5);
+    const odd = s.inside ? 0.5 : rng.next();
+    const tone = (s.inside ? 0.97 : 0.92 + 0.13 * hash1(s.seed * 61 + g * 17)) * (odd < 0.06 ? 0.86 : 0.97 + rng.next() * 0.06);
+    const c0 = odd > 0.95 ? mixCol(s.col, WOOD.tan, 0.14) : s.col;
+    const wear = (x: number): number => (Math.min(n, g * 3.5 + 1.75) / n - 0.5) * s.w + (x - ((a + b) / 2)) * 0.3;
+    const foot = s.y0 - rng.next() * (s.inside ? 0 : 0.05);
     const cut = [a, ...marks.filter((x) => x > a + 0.004 && x < b - 0.004), b].sort((p, q) => p - q);
     for (let k = 0; k < cut.length - 1; k++) {
       const u = cut[k]!;
@@ -201,13 +215,13 @@ function batten(m: MeshBuilder, s: WallSpec, rng: Rng): void {
       const tv = inset || topAt(v);
       const free = spans(foot, Math.max(tu, tv), s.holes.filter((h) => h.x0 < mid && h.x1 > mid).map((h) => [h.y0, h.y1]));
       for (const [p, q] of free) {
-        const split = p < s.y0 + 0.5 && q > s.y0 + 1.6 && !s.rough ? [p, s.y0 + 0.9, q] : [p, q];
+        const split = p < s.y0 + 0.5 && q > s.y0 + 1.6 && !s.rough && !s.inside ? [p, s.y0 + 0.9, q] : [p, q];
         for (let j = 0; j < split.length - 1; j++) {
           const e = split[j]!;
           const f = split[j + 1]!;
           const fu = Math.min(f, tu);
           const fv = Math.min(f, tv);
-          quad(m, [u, e, 0.006], [v, e, 0.006], [v, fv, 0.006], [u, fu, 0.006], shade(paint(c0, u, e, s), tone), shade(paint(c0, v, e, s), tone), shade(paint(c0, v, fv, s), tone), shade(paint(c0, u, fu, s), tone));
+          quad(m, [u, e, 0.006], [v, e, 0.006], [v, fv, 0.006], [u, fu, 0.006], shade(paint(c0, wear(u), e, s), tone), shade(paint(c0, wear(v), e, s), tone), shade(paint(c0, wear(v), fv, s), tone), shade(paint(c0, wear(u), fu, s), tone), s.inside ? 0.28 : 0);
         }
       }
     }
@@ -216,8 +230,8 @@ function batten(m: MeshBuilder, s: WallSpec, rng: Rng): void {
     const k = 0.84 + rng.next() * 0.14;
     const y1 = Math.min(topAt(a - 0.02), topAt(a + 0.02));
     for (const [p, q] of spans(s.y0, y1, s.holes.filter((h) => h.x0 < a + 0.03 && h.x1 > a - 0.03).map((h) => [h.y0, h.y1]))) {
-      const lo = shade(paint(s.col, a, p, s), k);
-      const hi = shade(paint(s.col, a, q, s), k);
+      const lo = shade(paint(s.col, wear(a), p, s), k * tone);
+      const hi = shade(paint(s.col, wear(a), q, s), k * tone);
       quad(m, [a - 0.036, p, 0.006], [a - 0.01, p, 0.042], [a - 0.01, q, 0.042], [a - 0.036, q, 0.006], shade(lo, 1.12), shade(lo, 1.12), shade(hi, 1.12), shade(hi, 1.12));
       quad(m, [a - 0.01, p, 0.042], [a + 0.036, p, 0.006], [a + 0.036, q, 0.006], [a - 0.01, q, 0.042], shade(lo, 0.78), shade(lo, 0.78), shade(hi, 0.78), shade(hi, 0.78));
     }
@@ -226,9 +240,9 @@ function batten(m: MeshBuilder, s: WallSpec, rng: Rng): void {
 }
 
 /** A board nailed over a bad place in the wall, a little off the level. */
-export function patch(m: MeshBuilder, x: number, y: number, w: number, tilt: number, seed: number): void {
+export function patch(m: MeshBuilder, x: number, y: number, w: number, tilt: number, seed: number, wall: Col): void {
   m.push().translate(x, y, 0.05).rotate(0, 0, tilt);
-  const c = shade(mixCol(WOOD.tan, WOOD.grey, hash1(seed * 31)), 0.76 + 0.3 * hash1(seed * 17 + 3));
+  const c = shade(mixCol(wall, mixCol(WOOD.tan, WOOD.grey, hash1(seed * 31)), 0.3), 0.72 + 0.14 * hash1(seed * 17 + 3));
   m.grainPush(1, 1, 0, 0);
   slab(m, 0, 0, 0, w, 0.17, 0.028, c, 'xXyYZ');
   m.grainPop();
@@ -303,12 +317,17 @@ export interface WindowSpec {
   finish: Finish;
   /** Shutters, in this colour. */
   shutter?: Col;
-  /** Nothing behind the glass is built (there is a real room there). */
+  /** Nothing behind the glass is built but a blind part drawn (there is a real room there). */
   open?: boolean;
+  /** The wall behind it is a thin one with a room's lining on its other face: what is seen in it is no deeper than that. */
+  shallow?: boolean;
   seed: number;
 }
 
 export const holeOf = (o: { x: number; y: number; w: number; h: number }): Hole => ({ x0: o.x - o.w / 2, x1: o.x + o.w / 2, y0: o.y - o.h / 2, y1: o.y + o.h / 2 });
+
+/** How far down the blind in an open window comes. */
+export const blindFoot = (s: WindowSpec): number => s.y + s.h / 2 - s.h * (0.2 + 0.12 * hash1(s.seed * 47 + 11));
 
 /**
  * A sash window in its hole: the boards round it proud of the wall, the two
@@ -328,14 +347,23 @@ export function windowIn(m: MeshBuilder, s: WindowSpec, near: Near): void {
   const r3 = hash1(s.seed * 47 + 11);
   const inner = lit && !s.open ? mixCol(shade(trim, 0.5), shade(glass, 0.2), 0.6) : shade(trim, 0.42);
   casing(m, o, trim, BACK, inner, s.finish, true);
-  if (s.open) sashes(m, o, trim, false);
+  if (s.open) {
+    if (lit) {
+      // a blind drawn a hand or two down, the lamps of the room in the cloth: this is what glows from down the street
+      const yB = blindFoot(s);
+      const cloth = CLOTHS[r2 < 0.5 ? 1 : 3]!;
+      // (kept well under the frame's own brightness and redder: at 0.86 a sunlit blind and a yellow frame were one flat patch)
+      const lo = mixCol(through(glass, cloth, 0.42), 0x9a4a2c, 0.3);
+      pane(m, x0, x1, yB, y1, BACK - 0.012, lo, shade(lo, 0.46));
+      pane(m, x0, x1, yB - 0.03, yB, BACK - 0.01, shade(trim, 0.22));
+    }
+    near(62, () => sashes(m, o, trim, false));
+  }
   else if (lit) {
     room(m, o, glass, r, r2, r3, near);
     near(62, () => sashes(m, o, trim, true));
   } else {
-    // a dark pane holds the sky: pale toward its head
-    pane(m, x0, x1, y0, y1, BACK, shade(glass, 0.62), mixCol(glass, 0x9a7a96, 0.42), 0.8);
-    if (r < 0.5) pane(m, x0, x1, y0 + h * (0.35 + 0.4 * r3), y1, BACK + 0.004, 0x6e6252, 0x5a5044);
+    unlit(m, o, r, r2, r3, near, s.shallow ? 0.045 : 0.55);
     near(62, () => sashes(m, o, trim, false));
   }
   if (!s.shutter) return;
@@ -394,6 +422,57 @@ function sashes(m: MeshBuilder, o: Hole, trim: Col, lit: boolean): void {
   }
 }
 
+/**
+ * Behind a window nobody has lit: a dim wall set well back, paler where the
+ * window's own light falls on it, and against it the outline of a desk or of
+ * shelves. A pane of one colour at the glass read as a painted panel.
+ */
+function unlit(m: MeshBuilder, o: Hole, r: number, r2: number, r3: number, near: Near, deep: number): void {
+  const { x0, x1, y0, y1 } = o;
+  const w = x1 - x0;
+  const h = y1 - y0;
+  const x = (x0 + x1) / 2;
+  const zb = BACK - deep;
+  const out = Math.min(1, deep / 0.55); // how far it spreads past the hole
+  const [xa, xb, ya, yt] = [x0 - 0.25 * out, x1 + 0.25 * out, y0 - 0.1 * out, y1 + 0.15 * out];
+  const c = (k: number): Col => shade(0x5c4a48, k);
+  const s = r2 < 0.5 ? -1 : 1;
+  const yW = y0 + h * 0.36;
+  pane(m, xa, xb, ya, yW, zb, c(0.12), c(0.2));
+  quad(m, [xa, yW, zb], [xb, yW, zb], [xb, yt, zb], [xa, yt, zb], c(s < 0 ? 0.72 : 0.36), c(s < 0 ? 0.36 : 0.72), c(s < 0 ? 0.2 : 0.4), c(s < 0 ? 0.4 : 0.2));
+  if (r < 0.4) {
+    // a blind, a third of the way down
+    pane(m, x0, x1, y1 - h * (0.2 + 0.18 * r3), y1, BACK - 0.012, 0x6e6252, 0x4e453a);
+  }
+  near(42, () => {
+    quad(m, [xa, ya, BACK], [xa, ya, zb], [xa, yt, zb], [xa, yt, BACK], c(0.1), c(0.12), c(0.3), c(0.16));
+    quad(m, [xb, ya, zb], [xb, ya, BACK], [xb, yt, BACK], [xb, yt, zb], c(0.12), c(0.1), c(0.16), c(0.3));
+    const z = zb + 0.012 + 0.148 * out;
+    const ink = c(0.07);
+    if (r3 < 0.55) {
+      // a desk below the sash, papers and a lamp nobody has lit on it
+      const y = y0 + h * 0.2;
+      pane(m, x - w * 0.42, x + w * 0.42, ya, y, z, ink);
+      pane(m, x - w * 0.46, x + w * 0.46, y, y + 0.035, z + 0.02, c(0.3));
+      const lx = x + s * w * 0.2;
+      pane(m, lx - 0.05, lx + 0.05, y + 0.035, y + 0.13, z, ink);
+      quad(m, [lx - 0.11, y + 0.22, z], [lx + 0.11, y + 0.22, z], [lx + 0.05, y + 0.33, z], [lx - 0.05, y + 0.33, z], c(0.16));
+      pane(m, x - s * w * 0.18 - 0.09, x - s * w * 0.18 + 0.09, y + 0.035, y + 0.08, z + 0.01, 0x8a7c66);
+    } else {
+      // two shelves with a few things on them
+      for (let k = 0; k < 2; k++) {
+        const y = y0 + h * (0.24 + 0.34 * k);
+        pane(m, x - w * 0.5, x + w * 0.5, y - 0.03, y, z + 0.02, c(0.26));
+        for (let i = 0; i < 4; i++) {
+          const q = hash1(i * 13 + k * 7 + Math.round(r * 90));
+          const px = x + w * (-0.38 + 0.25 * i) + 0.04 * q;
+          pane(m, px - 0.035 - 0.04 * q, px + 0.035 + 0.04 * q, y, y + 0.11 + 0.14 * q, z, i % 3 ? ink : c(0.42));
+        }
+      }
+    }
+  });
+}
+
 /** The shallow lit room behind a window: five faces, and what stands and hangs in it. */
 function room(m: MeshBuilder, o: Hole, glass: Col, r: number, r2: number, r3: number, near: Near): void {
   const { x0, x1, y0, y1 } = o;
@@ -408,12 +487,13 @@ function room(m: MeshBuilder, o: Hole, glass: Col, r: number, r2: number, r3: nu
   const yt = y1 + 0.2;
   const ya = y0 - 0.1;
   const side = r2 < 0.5 ? -1 : 1; // which side of the room the lamp stands
-  const kL = side < 0 ? 1.12 : 0.76;
-  const kR = side < 0 ? 0.76 : 1.12;
+  // (a wide fall from one side to the other: at 1.12 to 0.76 it was one orange panel)
+  const kL = side < 0 ? 1.1 : 0.4;
+  const kR = side < 0 ? 0.4 : 1.1;
   const yW = y0 + h * (0.3 + 0.1 * r3);
   // the back wall: panelled dark to the height of a chair, lamplit over that, brightest toward the lamp
   quad(m, [xa, ya, zb], [xb, ya, zb], [xb, yW, zb], [xa, yW, zb], g(0.14 * kL), g(0.14 * kR), g(0.34 * kR), g(0.34 * kL));
-  quad(m, [xa, yW, zb], [xb, yW, zb], [xb, yt, zb], [xa, yt, zb], g(0.74 * kL), g(0.74 * kR), g(1.05 * kR), g(1.05 * kL));
+  quad(m, [xa, yW, zb], [xb, yW, zb], [xb, yt, zb], [xa, yt, zb], g(0.92 * kL), g(0.86 * kR), g(0.44 * kR), g(0.56 * kL));
   near(42, () => {
     // the sides, the ceiling and the floor
     quad(m, [xa, ya, zg], [xa, ya, zb], [xa, yt, zb], [xa, yt, zg], g(0.16), g(0.2 * kL), g(0.86 * kL), g(0.5));
@@ -429,6 +509,17 @@ function room(m: MeshBuilder, o: Hole, glass: Col, r: number, r2: number, r3: nu
       pane(m, lx - 0.3, lx + 0.3, ya, ly, zl - 0.02, g(0.08), g(0.13));
       pane(m, lx - 0.05, lx + 0.05, ly, ly + 0.08, zl, g(0.1));
       pane(m, lx - 0.04, lx + 0.04, ly + 0.08, ly + 0.24, zl, g(1.9), g(1.5));
+    }
+    {
+      // on the dark side a shelf, and what is on it against the wall
+      const sx = x - side * w * 0.24;
+      const ys = yW + h * 0.26;
+      pane(m, sx - w * 0.24, sx + w * 0.24, ys - 0.035, ys, zb + 0.1, g(0.1));
+      for (let i = 0; i < 3; i++) {
+        const q = hash1(i * 17 + Math.round(r * 70));
+        const px = sx + w * 0.15 * (i - 1);
+        pane(m, px - 0.03 - 0.03 * q, px + 0.03 + 0.03 * q, ys, ys + 0.1 + 0.13 * q, zb + 0.09, g(0.14 + 0.1 * q));
+      }
     }
     if (r3 > 0.62) {
       // somebody inside: head and shoulders, dark against the lamplit wall
@@ -480,11 +571,13 @@ function room(m: MeshBuilder, o: Hole, glass: Col, r: number, r2: number, r3: nu
 
 // ------------------------------------------------------------------ doors
 
-export type DoorKind = 'single' | 'batwing' | 'double' | 'barn' | 'none';
+export type DoorKind = 'single' | 'shop' | 'batwing' | 'double' | 'barn' | 'none';
 
 /** The size of a door's hole, by its kind (without the light over it). */
 export const DOOR: Record<DoorKind, { w: number; h: number; over: number }> = {
   single: { w: 1.05, h: 2.2, over: 0.36 },
+  // the single door of a place people walk into: a hand wider
+  shop: { w: 1.3, h: 2.2, over: 0.36 },
   double: { w: 1.8, h: 2.2, over: 0.36 },
   batwing: { w: 1.6, h: 2.3, over: 0 },
   barn: { w: 3.0, h: 2.7, over: 0 },
@@ -537,13 +630,13 @@ function leaf(m: MeshBuilder, xa: number, xb: number, y0: number, h: number, z: 
   slab(m, kx, y0 + 1.06, z + 0.04, 0.05, 0.05, 0.055, 0xb08a3c, 'xXyYZ', 0.8);
 }
 
-/** A pair of swinging half doors hung in a hole `w` wide, their foot at y, each standing a little open its own way; both faces are drawn. */
-export function batwings(m: MeshBuilder, x: number, y: number, z: number, w: number, col: Col): void {
+/** A pair of swinging half doors hung in a hole `w` wide, their foot at y, each standing a little open its own way, or both pushed in by `open`; both faces are drawn. */
+export function batwings(m: MeshBuilder, x: number, y: number, z: number, w: number, col: Col, open?: number): void {
   const lw = w / 2 - 0.03;
   // the top edge, hinge to meeting stile: high at the jamb, dipping, up again to a rounded shoulder
   const top = [1.2, 1.16, 1.02, 1.0, 1.1, 1.12];
   for (const sx of [-1, 1] as const) {
-    m.push().translate(x + sx * (w / 2 - 0.02), y + 0.42, z).rotate(0, sx < 0 ? 0.34 : 0.2, 0);
+    m.push().translate(x + sx * (w / 2 - 0.02), y + 0.42, z).rotate(0, open !== undefined ? -sx * open : sx < 0 ? 0.34 : 0.2, 0);
     for (const turn of [false, true]) {
       m.push();
       if (turn) m.rotate(0, Math.PI, 0);
@@ -603,7 +696,14 @@ export function doorIn(m: MeshBuilder, s: DoorSpec, near: Near): void {
   m.grainPush(1, 1, 0, 0);
   slab(m, s.x, y0 + 0.012, -0.01, x1 - x0, 0.05, 0.22, shade(mixCol(WOOD.grey, DUST, 0.3), 1.05), 'YZ');
   m.grainPop();
-  if (s.open) return;
+  if (s.open) {
+    if (over) {
+      // the bar under the light over the door, and the bar up the middle of it
+      slab(m, s.x, y0 + h + 0.03, zd + 0.03, x1 - x0, 0.06, 0.08, shade(s.trim, 0.8), 'yYzZ');
+      slab(m, s.x, (y0 + h + 0.06 + y1) / 2, zd + 0.02, 0.026, y1 - y0 - h - 0.06, 0.02, shade(s.trim, 0.6), 'xXzZ');
+    }
+    return;
+  }
   if (s.kind === 'batwing') {
     room(m, o, glass, 0.5, 0.3, 0.4, near);
     batwings(m, s.x, y0, -0.03, x1 - x0, s.col);
@@ -644,6 +744,82 @@ export function doorIn(m: MeshBuilder, s: DoorSpec, near: Near): void {
     pane(m, x0, x1, y0 + h + 0.06, y1, zd - 0.01, shade(glass, lit ? 0.62 : 0.7), shade(glass, lit ? 1 : 1.3), lit ? 0 : 0.8);
     pane(m, s.x - 0.012, s.x + 0.012, y0 + h + 0.06, y1, zd, shade(s.trim, lit ? 0.24 : 0.5));
   }
+}
+
+// ------------------------------------------------------------------ seen from inside
+
+/** Bare panes behind a wall with holes in it, from z, the light in them going from `lo` at the floor to `hi`. */
+export function sheath(m: MeshBuilder, w: number, y0: number, y1: number, holes: readonly Hole[], z: number, lo: Col, hi: Col): void {
+  const xs = [-w / 2, ...holes.flatMap((h) => [h.x0, h.x1]), w / 2].sort((a, b) => a - b);
+  const c = (y: number): Col => mixCol(lo, hi, Math.min(1, Math.max(0, (y - y0) / 1.7)));
+  for (let i = 0; i < xs.length - 1; i++) {
+    const a = xs[i]!;
+    const b = xs[i + 1]!;
+    if (b - a < 0.004) continue;
+    const mid = (a + b) / 2;
+    for (const [p, q] of spans(y0, y1, holes.filter((h) => h.x0 < mid && h.x1 > mid).map((h) => [h.y0, h.y1]))) pane(m, a, b, p, q, z, c(p), c(q));
+  }
+}
+
+/**
+ * The room's side of a hole, on the inner face of a wall `thick` deep: boards
+ * round it, a sill to stand a pot on, the way back to the glass, and the inner
+ * faces of the sashes, which are what throws their bars across the floor.
+ */
+export function casingIn(m: MeshBuilder, o: Hole, trim: Col, door: boolean, thick = 0.16): void {
+  const { x0, x1, y0, y1 } = o;
+  const f = 0.1;
+  const z = 0.04;
+  const back = -(thick + BACK);
+  const w = x1 - x0;
+  const xc = (x0 + x1) / 2;
+  m.grainPush(1, 0, 1, 0);
+  for (const s of [-1, 1]) slab(m, s < 0 ? x0 - f / 2 : x1 + f / 2, (y0 + y1) / 2, z / 2, f, y1 - y0, z, shade(trim, 1), 'xXZ', 0.12);
+  quad(m, [x0, y0, z], [x0, y0, back], [x0, y1, back], [x0, y1, z], shade(trim, 0.9), shade(trim, 1), shade(trim, 1), shade(trim, 0.9));
+  quad(m, [x1, y0, back], [x1, y0, z], [x1, y1, z], [x1, y1, back], shade(trim, 1), shade(trim, 0.9), shade(trim, 0.9), shade(trim, 1));
+  m.grainPop();
+  m.grainPush(1, 1, 0, 0);
+  slab(m, xc, y1 + f / 2, z / 2 + 0.004, w + f * 2 + 0.04, f, z + 0.008, shade(trim, 1.04), 'xXyYZ', 0.12);
+  quad(m, [x0, y1, back], [x1, y1, back], [x1, y1, z], [x0, y1, z], shade(trim, 0.6));
+  if (!door) {
+    quad(m, [x0, y0, z], [x1, y0, z], [x1, y0, back], [x0, y0, back], shade(trim, 1.1));
+    slab(m, xc, y0 - 0.02, 0.05, w + f * 2 + 0.08, 0.04, 0.1, shade(trim, 1.12), 'xXyYZ', 0.15);
+    slab(m, xc, y0 - 0.085, 0.016, w + f * 1.6, 0.09, 0.032, shade(trim, 0.9), 'xXyZ', 0.1);
+  }
+  m.grainPop();
+  if (door) return;
+  const { blind } = o;
+  if (blind !== undefined) {
+    pane(m, x0, x1, blind, y1, back + 0.03, 0xb8a47c, 0x8a7a5c);
+    slab(m, xc, blind - 0.012, back + 0.03, w, 0.026, 0.02, shade(trim, 0.9), 'yYZ');
+  }
+  const yM = lerp(y0, y1, 0.52);
+  const bar = shade(trim, 0.7);
+  const e = 0.052;
+  for (const [a, b, zz] of [[y0, yM + 0.02, back + 0.02], [yM - 0.02, y1, back - 0.02]] as const) {
+    pane(m, x0, x0 + e, a, b, zz, bar);
+    pane(m, x1 - e, x1, a, b, zz, bar);
+    pane(m, x0 + e, x1 - e, a, a + e * 1.2, zz, bar);
+    pane(m, x0 + e, x1 - e, b - e, b, zz, bar);
+    pane(m, xc - 0.014, xc + 0.014, a + e, b - e, zz, bar);
+    if (y1 - y0 > 1.1) pane(m, x0 + e, x1 - e, (a + b) / 2 - 0.013, (a + b) / 2 + 0.013, zz, bar);
+  }
+}
+
+/** A leaf standing open into the room, hung at x (`side` -1 its left jamb, 1 its right, as the street sees it) and turned in by `ang`; both faces. */
+export function openLeaf(m: MeshBuilder, x: number, y: number, w: number, side: -1 | 1, ang: number, col: Col): void {
+  m.push().translate(x, 0, -0.13).rotate(0, -side * ang, 0);
+  const a = side < 0 ? 0.01 : -w;
+  const b = side < 0 ? w : -0.01;
+  const h = DOOR.shop.h - 0.03;
+  leaf(m, a, b, y + 0.03, h, 0.02, col, side < 0 ? 1 : -1, null);
+  m.push().rotate(0, Math.PI, 0);
+  leaf(m, -b, -a, y + 0.03, h, 0.02, col, side < 0 ? -1 : 1, null);
+  m.pop();
+  m.grainPush(1, 0, 1, 0);
+  slab(m, (a + b) / 2, y + 0.03 + h / 2, 0, w - 0.01, h, 0.04, shade(col, 0.8), 'xXyY');
+  m.grainPop();
+  m.pop();
 }
 
 // ------------------------------------------------------------------ the top of a front
@@ -716,14 +892,15 @@ export function raking(m: MeshBuilder, w: number, y: number, rise: number, trim:
 /**
  * The other side of a false front, which is where it says what it is: its
  * thickness at the ends and along the top, raw boards on girts behind, and the
- * props that hold it up against the wind, footed on the roof.
+ * props that hold it up against the wind, footed on the roof. Its boards start at
+ * `from`: under the eave, or clear of the ceiling of a room.
  */
-export function falseBack(m: MeshBuilder, s: { w: number; h: number; top: number; crown?: 'stepped' | 'peak'; rise: number; col: Col; roofY: (x: number) => number; seed: number }): void {
+export function falseBack(m: MeshBuilder, s: { w: number; h: number; top: number; from: number; crown?: 'stepped' | 'peak'; rise: number; col: Col; roofY: (x: number) => number; seed: number }): void {
   const T = 0.18;
   const { w, h, top } = s;
   const raw = mixCol(WOOD.grey, WOOD.dark, 0.3);
   const rng = new Rng(s.seed * 83 + 1);
-  const yb = h - 0.5;
+  const yb = s.from;
   m.push().translate(0, 0, -T).rotate(0, Math.PI, 0);
   planks(m, [-w / 2, yb, 0], [w, 0, 0], [0, top - yb, 0], raw, s.seed + 5, { bw: 0.34, gap: 0.014, th: 0.02, k0: 0.8, k1: 1.02 });
   m.grainPush(1, 0, 1, 0);
@@ -741,8 +918,8 @@ export function falseBack(m: MeshBuilder, s: { w: number; h: number; top: number
   // its two ends, over the eaves of the house behind
   m.grainPush(1, 0, 1, 0);
   const c = shade(s.col, 0.84);
-  quad(m, [w / 2, h - 0.5, 0], [w / 2, h - 0.5, -T], [w / 2, top, -T], [w / 2, top, 0], c);
-  quad(m, [-w / 2, h - 0.5, -T], [-w / 2, h - 0.5, 0], [-w / 2, top, 0], [-w / 2, top, -T], shade(c, 0.94));
+  quad(m, [w / 2, yb, 0], [w / 2, yb, -T], [w / 2, top, -T], [w / 2, top, 0], c);
+  quad(m, [-w / 2, yb, -T], [-w / 2, yb, 0], [-w / 2, top, 0], [-w / 2, top, -T], shade(c, 0.94));
   if (s.crown === 'stepped') {
     const x = (w / 2) * STEP;
     quad(m, [x, top, 0], [x, top, -T], [x, top + s.rise, -T], [x, top + s.rise, 0], c);
@@ -804,9 +981,10 @@ export function plinth(m: MeshBuilder, xa: number, xb: number, fl: number, lie: 
  * on the left hand going that way: deep in one place, gone in the next. It
  * takes the straight line out of where a house meets the ground.
  */
-export function drift(m: MeshBuilder, ax: number, az: number, bx: number, bz: number, lie: Lie, seed: number, deep = 0.24): void {
+export function drift(m: MeshBuilder, ax: number, az: number, bx: number, bz: number, lie: Lie, seed: number, deep = 0.13): void {
+  // (a hand deep at most: at 0.24 it stood knee high in places, a faceted heap against the jail)
   const len = Math.hypot(bx - ax, bz - az);
-  const n = Math.max(2, Math.round(len / 0.85));
+  const n = Math.max(2, Math.round(len / 0.7));
   const ux = (bx - ax) / len;
   const uz = (bz - az) / len;
   // out from the wall: to the right hand
@@ -818,8 +996,8 @@ export function drift(m: MeshBuilder, ax: number, az: number, bx: number, bz: nu
     const z = az + (bz - az) * t;
     const v = noise(t * len * 0.42 + seed * 5.3, seed * 1.7);
     const end = Math.min(1, Math.min(i, n - i) / 1.2);
-    const h = deep * Math.pow(Math.max(0, v - 0.3) / 0.7, 1.2) * 1.7 * end;
-    const r = 0.04 + h * (1.7 + 2.1 * hash1(seed * 19 + i));
+    const h = deep * Math.pow(Math.max(0, v - 0.4) / 0.6, 1.2) * 1.5 * end;
+    const r = 0.06 + h * (2.6 + 2.2 * noise(t * len * 0.7 + seed * 3.1, seed * 2.9));
     const at = (d: number, y: number): V3 => {
       const px = x + ox * d;
       const pz = z + oz * d;
@@ -827,7 +1005,7 @@ export function drift(m: MeshBuilder, ax: number, az: number, bx: number, bz: nu
     };
     return { w: at(-0.02, h), k: at(r * 0.42, h * 0.5), f: at(r, -0.02), h };
   });
-  const c = (y: number, k: number): Col => shade(0x9e6446, k * (0.92 + 0.5 * y));
+  const c = (y: number, k: number): Col => shade(0x96502f, k * (0.92 + 0.5 * y));
   for (let i = 0; i < n; i++) {
     const p = ring[i]!;
     const q = ring[i + 1]!;

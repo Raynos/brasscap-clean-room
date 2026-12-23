@@ -151,8 +151,8 @@ export interface MusicInputs {
   y?: number;
   /** Horizontal metres to Boot Hill or the mission, whichever is nearer. */
   gravesDist?: number;
-  /** What the story is doing: everybody out of the mine, or the count at the halt. */
-  story?: 'run' | 'count' | null;
+  /** What the story is doing: everybody out of the mine, the count at the halt, or a place for the main theme. */
+  story?: 'run' | 'count' | 'theme' | null;
 }
 
 /** Bosses with a track of their own. Boiler Bess has the train's. */
@@ -170,9 +170,10 @@ export function decideMusic(i: MusicInputs): MusicState {
   if (i.duel) return 'duel';
   if (i.victory > 0) return 'victory';
   if (i.boss) return THEIRS[i.bossId ?? ''] ?? 'boss';
-  if (i.story) return i.story;
+  if (i.story && i.story !== 'theme') return i.story;
   if (i.combat) return i.riding ? 'train' : 'combat';
   if (FIGHTS.has(i.prev) && i.sinceCombat < COMBAT_HOLD) return i.prev;
+  if (i.story) return i.story;
   if (i.overhead > 12 || (i.prev === 'mine' && i.overhead > 6)) return 'mine';
   if (i.townDist < 70 || (i.prev === 'town' && i.townDist < 90)) return 'town';
   const graves = i.gravesDist ?? Infinity;
@@ -246,6 +247,8 @@ export class AudioBridge implements System {
   private readonly rider: TrainSound = { loco: { x: 0, y: 0, z: 0 }, car: { x: 0, y: 0, z: 0 }, speed: 0, riding: false, bore: 0, hid: 0, open: 1, rail: 99, trucks: 8 };
   private railPts: [number, number, number][] | null = null;
   private hooves = 0;
+  /** Seconds left of the ending's looks at the mesa. */
+  private ending = 0;
   /** The nearest thing that goes under the ground: which it is, whether it is under, and the sound it makes there. */
   private readonly under = { uid: -1, down: false, name: '', loop: null as LoopHandle | null };
 
@@ -284,6 +287,8 @@ export class AudioBridge implements System {
       const tick = () => {
         this.raf = requestAnimationFrame(tick);
         const t = nowSec();
+        // (the title: nothing else in here runs yet)
+        if (this.game.titleCam && this.music !== 'theme') audio.music((this.music = 'theme'), 0);
         audio.update(Math.min(0.1, t - prev));
         prev = t;
         this.frameCount = 0;
@@ -364,6 +369,7 @@ export class AudioBridge implements System {
     if (mobs && mobs.inCombat > 0) this.sinceCombat = 0;
     else this.sinceCombat += dt;
     if (this.victory > 0) this.victory -= dt;
+    if (this.ending > 0) this.ending -= dt;
 
     // low health heartbeat
     const st = g.state;
@@ -508,12 +514,15 @@ export class AudioBridge implements System {
   }
 
   /** The two stretches of the story that have music of their own, wherever they happen. */
-  private storyBeat(): 'run' | 'count' | null {
-    const q = this.game.state.save.quests;
+  private storyBeat(): 'run' | 'count' | 'theme' | null {
+    const g = this.game;
+    const q = g.state.save.quests;
     if (q['mq12']?.state === 'active' && q['mq12'].objective === 10) return 'run';
     const end = q['mq13'];
     if (end && ((end.state === 'active' && end.objective === 5) || end.state === 'ready')) return 'count';
-    return null;
+    // the opening (it rains there and nowhere else; a tunnel stops the rain, not the tune), and the ending
+    const opening = (g.story?.opening.blowing ?? 0) > 0 || (this.music === 'theme' && !!g.train?.riding);
+    return opening || this.ending > 0 ? 'theme' : null;
   }
 
   /** The train as the ear has it (null: too far off, or none). */
@@ -725,6 +734,9 @@ export class AudioBridge implements System {
     const on = this.offs;
     const g = this.game;
     on.push(bus.on('sfx', ({ name, pos, vol }) => this.cue(name, pos, vol ?? 1)));
+
+    // the three long looks at the end (queen.ts)
+    on.push(bus.on('script', ({ key }) => void (key === 'ending:roll' && (this.ending = 24))));
 
     // ---- body
     on.push(

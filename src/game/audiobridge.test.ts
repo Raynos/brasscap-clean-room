@@ -121,6 +121,9 @@ describe('music state', () => {
     expect(m({ combat: true, boss: true, bossId: 'boss_ma_hobb' })).toBe('boss');
     expect(m({ story: 'run', combat: true, overhead: 60 })).toBe('run');
     expect(m({ prev: 'queen', sinceCombat: 2 })).toBe('queen');
+    // the main theme: over the place, under a fight
+    expect(m({ story: 'theme', overhead: 60, y: 20 })).toBe('theme');
+    expect(m({ story: 'theme', combat: true, riding: true })).toBe('train');
   });
 
   it('brings the drums in with the danger', () => {

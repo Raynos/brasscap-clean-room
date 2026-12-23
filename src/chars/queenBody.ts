@@ -26,7 +26,7 @@ import type { ShaderMaterial } from 'three';
 import { makeLit } from '../render/lit';
 import { cloudTexture } from '../base/detail';
 import { air } from '../base/air';
-import { count, pitch, queenGeometry } from './queenShell';
+import { count, inside, pitch, queenGeometry } from './queenShell';
 
 // Gloss doubles as a material selector. Reserve 255 for the iris.
 // Reflect the two hemispheres and a thin band of bright horizon in native silver.
@@ -52,8 +52,11 @@ function queenMaterial() {
   // A close frequency of flaking metal. Both samples stay in rest space.
   const fleck = texture(cloudTexture(), vec2(p.x.add(p.y.mul(0.45)), p.z.sub(p.y.mul(0.71))).mul(1.27));
   const worn = smoothstep(0.62, 0.81, fleck.g).mul(metal);
-  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12));
+  // The hollow of her mouth takes an eighth of the light and none of a blow's flash: a dark throat, and her teeth against it.
+  const hollow = float(1).sub(smoothstep(0.006, 0.009, gloss.sub(inside).abs()));
+  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88)));
   m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
+    .mul(float(1).sub(hollow.mul(0.94)))
     .add(sheen.mul(worn.mul(1.6).add(1)))
     .add(vec3(1.45, 0.124, 5.3).mul(eye));
   return m as unknown as ShaderMaterial;

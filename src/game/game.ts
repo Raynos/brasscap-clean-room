@@ -46,6 +46,7 @@ import { QueenHunt } from './queen';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
 import { Rides } from './rides';
+import { giveRoles } from './roles';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
@@ -107,7 +108,22 @@ export class Game {
   unstuck!: Unstuck;
   /** Game clock (seconds), stops while paused. */
   time = 0;
-  paused = false;
+  private readonly stops = new Set<string>();
+  /**
+   * Stop the world, or let it go, by name: it goes on when nobody holds it, so a panel that closes over
+   * the title or a page of the story does not set it going behind them.
+   */
+  stop(who: string, on: boolean): void {
+    if (on) this.stops.add(who);
+    else this.stops.delete(who);
+  }
+  get paused(): boolean {
+    return this.stops.size > 0;
+  }
+  /** (By no name: the title, a lost device, the tools.) */
+  set paused(on: boolean) {
+    this.stop('game', on);
+  }
   /** Hit-stop: seconds of near-frozen time left. */
   private freezeLeft = 0;
   /** Slow motion multiplier (duels, killing blows); eases back to 1. */
@@ -467,6 +483,7 @@ export class Game {
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
     this.player.human.update?.(dt, this.gfx.camera);
+    giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;

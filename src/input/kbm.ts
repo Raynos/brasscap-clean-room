@@ -195,7 +195,7 @@ export class KbmInput {
     if (code !== 'Escape' || this.core.enabled) e.preventDefault();
     if (e.repeat || this.keys.has(code)) return;
     this.core.setDevice('kbm');
-    let a = keyAction(code, this.core.enabled);
+    let a = keyAction(code, !this.core.menu);
     if (a === 'pause') {
       // Some browsers deliver the Escape that also released pointer lock,
       // which already produced a pause.

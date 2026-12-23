@@ -86,6 +86,7 @@ export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' 
   game.hud.root.append(el);
   // the card is glass: behind it the town, from a camera that drifts slowly up Main Street
   game.hud.root.classList.add('at-title');
+  input.take('title', true);
   game.titleCam = titleDrift();
 
   const close = () => {
@@ -93,6 +94,7 @@ export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' 
     el.remove();
     card = null;
     game.hud.root.classList.remove('at-title');
+    input.take('title', false);
     game.titleCam = null;
   };
   const go = (what: string | undefined) => {

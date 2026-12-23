@@ -82,16 +82,41 @@ it.each([[1.55, 3, 5, 0, 4], [3.3, 0, 10, 4, 6], [6.4, 6, 9, 10, 14]])(
     }
   });
 
+it('varies weight, gaze and hand occupations independently across town', () => {
+  const people = Array.from({ length: 17 }, (_, i) => {
+    const { a } = body();
+    a.seed = 1 + i * 3.7;
+    return a;
+  });
+  let reach = 0, shift = 0;
+  for (let j = 0; j < 480; j++) {
+    const poses = new Set<string>();
+    for (const a of people) {
+      a.update(1 / 30);
+      const r = a.rig.rot;
+      const bend = Math.min(r[B.foreL * 3], r[B.foreR * 3]);
+      shift = Math.max(shift, Math.abs(a.rig.off[0]));
+      reach = Math.max(reach, -bend);
+      poses.add([a.rig.off[0], r[B.head * 3 + 1], bend, r[B.chest * 3]].map(x => x.toFixed(3)).join());
+    }
+    expect(poses.size).toBe(people.length);
+  }
+  if (process.env.MOTION) console.log('idle', { shift, reach });
+  expect(shift).toBeGreaterThan(.06);
+  expect(reach).toBeGreaterThan(1.9);
+});
+
 it('measures the cost of one animator update, including cloth', () => {
   const { h, a } = body();
   const time = (speed: number) => {
     a.speed = speed;
-    const t = performance.now();
+    const t = process.threadCpuUsage();
     for (let i = 0; i < 6000; i++) {
       h.root.position.z += speed / 60;
       a.update(1 / 60);
     }
-    return (performance.now() - t) / 6000;
+    const { user, system } = process.threadCpuUsage(t);
+    return (user + system) / 6e6;
   };
   time(1.45);
   if (process.env.MOTION) console.log('ms/update', { walk: time(1.45), run: time(6), stand: time(0) });

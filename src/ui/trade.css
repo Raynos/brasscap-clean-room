@@ -1,0 +1,147 @@
+/* A matched comparison sits above the figures, including both long guns. */
+.vs-pair { display: flex; gap: 6px; margin-block: 8px; }
+.vs-pair button {
+  flex: 1;
+  padding: 5px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  background: #1b110d;
+  font-size: var(--caption);
+  color: var(--dim);
+}
+.vs-pair b { display: block; color: var(--brass); }
+.vs-pair [aria-pressed=true] { border-color: var(--brass); background: #54331e; color: var(--cream); }
+#ui .pn .shop .pn-dfoot { flex-wrap: wrap; gap: 6px; }
+.receipt {
+  flex: 1 0 100%;
+  display: flex;
+  justify-content: space-between;
+  color: var(--brass-hi);
+  font-size: var(--copy);
+}
+#ui .pn .shop .pb.grow { padding: 5px 6px; text-transform: none; white-space: normal; }
+#ui .pn .stk .dl { display: block; max-width: none; text-align: left; text-transform: none; }
+#ui .pn .stk .unit { margin-left: -8px; font-size: var(--caption); }
+#ui .pn .st { padding-block: 5px; }
+#ui .pn .cd-vs { margin-block: 6px; }
+#ui.landscape .pn :is(.shop,.bags) .cd-head .it { width: 48px; height: 48px; }
+#ui.landscape .pn :is(.shop,.bags) .cd-head { margin-bottom: 4px; }
+#ui.landscape .pn .shop .pn-dfoot { padding-top: 4px; }
+#ui.landscape .pn .shop .pn-dfoot:not(:has(.step)) .receipt { flex: 1; flex-direction: column; }
+#ui.landscape .pn .shop .vs-pair { margin-block: 3px; }
+#ui.landscape .pn :is(.bags,.shop) .pn-scroll { padding-top: 5px; }
+#ui.landscape .pn .bags .pb { padding-inline: 6px; }
+#ui .pn .bags .pb { text-transform: none; }
+
+/* Brass buckle and stitched pockets of the open saddlebag. */
+#ui .paper .bags .pn-list {
+  margin: 8px;
+  border-radius: 12px 12px 20px 20px;
+  background: var(--grain), linear-gradient(#321a11, #68371e 48%, #4a2416);
+  box-shadow: inset 0 0 0 3px #29150c, inset 0 0 18px 8px #180b09aa;
+  border: 1px solid #956036;
+}
+#ui .paper .bags .pn-ltop {
+  background: var(--grain), linear-gradient(#784128, #482313);
+  border-radius: 10px 10px 24px 24px;
+  border-bottom: 2px dashed #d09b60;
+  box-shadow: 0 4px 5px #1e100bb3;
+  color: #fff0cf;
+}
+#ui .paper .bags .slotb .it {
+  border-radius: 4px 4px 11px 11px;
+  box-shadow: inset 0 5px 5px #150b07aa, 0 2px #aa6e38;
+  background-color: #28160e;
+}
+#ui .paper .bags .slotb.empty .it { border: 1px dashed #a57045; background: #2b160d88; }
+#ui .paper .bags .slotb.on .it { outline: 3px solid #ffe59b; }
+
+/* Ruled counter ledger. Keep the tiles on leather, amounts in the outer column. */
+#ui .paper .shop .pn-list > .pn-scroll {
+  --dim: #4c3629;
+  --up: #1f4930;
+  --down: #86251b;
+  background: linear-gradient(90deg, #61321438, transparent 14px, transparent 96%, #92593435), var(--pulp);
+  margin: 6px 8px 8px;
+  border-radius: 3px;
+  mask-image: none;
+  color: #291a12;
+  text-shadow: none;
+  box-shadow: 0 2px #9f6f48, 0 4px #e4bc80;
+}
+#ui .paper .shop .rows { gap: 0; }
+#ui .paper .shop .stk {
+  border: 0;
+  border-bottom: 1px solid #67422e70;
+  border-radius: 0;
+  background: none;
+  padding-inline: 6px;
+}
+#ui .paper .shop .stk.on { background: #b0763240; box-shadow: inset 3px 0 #762418; }
+#ui .paper .shop .stk .it { background: #32211b; }
+#ui .paper .shop .stk :is(.rw-t b, .cn, .cn .ic) { color: #322316 !important; filter: none; }
+#ui .paper .shop .stk .rw-t > b { font: bold 17px/1.24 Georgia, serif; }
+#ui .paper .shop .stk :is(.lv, .cn.bad b) { color: #86251b; }
+#ui .paper .shop .stk .cn { padding-left: 10px; border-left: 3px double #915c38aa; }
+#ui.landscape .paper .shop .pn-list > .pn-scroll { margin-left: calc(8px + var(--sl)); padding-left: 10px; }
+
+/* A noticeboard has no talking head. A nail and a torn sheet for each job. */
+#ui .pn .pn-dlg.board {
+  max-height: calc(100% - 40px - var(--st) - var(--sb));
+  bottom: calc(20px + var(--sb));
+}
+#ui .pn .board .dl-card.notices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
+  gap: 12px;
+  padding: 14px 38px 8px 4px;
+}
+#ui .pn .poster {
+  margin: 0;
+  padding: 16px 12px;
+  border: 1px solid var(--line);
+  background: #21120d;
+  font: 700 17px/1.35 Georgia, serif;
+  text-align: center;
+}
+#ui .paper .board .dl-box {
+  border: 5px ridge #945030;
+  background: var(--grain), repeating-linear-gradient(#421e10 0 3px, #b86a3b 4px, #864023 8px, #6b2f1c 76px);
+  box-shadow: inset 0 5px 18px #2c130e, 0 6px 15px #190b09a1;
+}
+#ui .paper .board .dl-card:not(.notices) { background: #26130efa; padding: 10px; margin-right: 38px; }
+#ui .paper .poster {
+  color: #3e2416;
+  text-shadow: none;
+  border: 0;
+  clip-path: var(--tear);
+  padding-block: 24px 18px;
+  background: var(--nail), var(--pulp);
+}
+
+#ui .paper button.poster { text-decoration: underline; text-underline-offset: 4px; }
+#ui.portrait .pn .board .notices { grid-template-columns: 1fr; }
+#ui.landscape .pn .board .notices { grid-template-columns: repeat(3, minmax(0,1fr)); }
+#ui.landscape .pn .board .poster { font-size: 15px; padding-inline: 8px; }
+#ui .pn .poster:is(article,button) {
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 3px;
+  line-height: 1.12;
+  justify-content: center;
+}
+#ui .pn .poster small { font: bold 15px Georgia, serif; letter-spacing: .15em; }
+#ui .pn .poster strong { font: bold 21px/1.06 Georgia, serif; }
+#ui .pn .poster > span { font: 16px/1.15 var(--f-body); }
+#ui .pn .poster svg { width: 50px; height: 32px; flex-shrink: 0; }
+#ui .pn .poster b { font: bold 26px/1 Georgia, serif; margin-top: auto; }
+.poster .tally { display: flex; gap: 8px; align-items: center; padding: 3px; }
+.tally i { display: inline-block; width: 10px; height: 10px; border: 1.5px solid; border-radius: 50%; margin: 0 2px; }
+.tally i.filled { background: currentColor; box-shadow: 0 0 0 1px #42220f55; }
+#ui.landscape .pn .board .poster { gap: 2px; padding-block: 17px 11px; }
+#ui.landscape .pn .board .poster strong { font-size: 18px; }
+#ui.landscape .pn .board .poster svg { height: 24px; }
+#ui.landscape .pn .board .notices { padding-block: 3px; }
+#ui.portrait .pn .board .poster { padding-block: 20px 12px; }
+#ui.portrait .pn .bags .bg-cap .bar { display: none; }

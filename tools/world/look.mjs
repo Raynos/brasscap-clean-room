@@ -8,7 +8,9 @@
 //
 //   lens   a golden id (main-street, needles, ...), "golden" for all of them,
 //          a name from EXTRA below, "extra" for all of those, or
-//          name=x,y,z:ax,ay,az:fov[:px,py,pz]  (the drifter parked at p)
+//          name=x,y,z:ax,ay,az:fov[:px,py,pz]  (the drifter parked at p), or
+//          name=@px,py,pz:yaw[,pitch][:foe,ahead,aside]  (the game's own camera
+//          behind him, yaw in degrees; a foe of that id before him, held)
 //   --cost also writes <lens>-<view>.cost.txt, by pass and by source
 //
 // d is the desktop tier at 1440x900, p the phone tier at 402x874 at 2x (a
@@ -64,11 +66,30 @@ const EXTRA = {
 // Longrope, boots on the ground at three quarters down, both spires whole in either shape of screen.
 EXTRA['needles-air'] = golden.needles;
 EXTRA.needles = { from: [341, 251.8, 88], at: [400, 262, 270], fov: 62, park: [343.2, 249, 95.4], dat: [425, 260, 250], dfov: 60 };
+/** The game's own camera behind the drifter, who stands at `park` facing `yaw` degrees; a foe before him, up in arms. */
+const own = (park, yaw = 0, pitch, foe = null) => {
+  const a = (yaw * Math.PI) / 180;
+  const from = [park[0] - Math.sin(a) * 5, park[1] + 2.4, park[2] - Math.cos(a) * 5];
+  return { ...L(from, [park[0] + Math.sin(a) * 9, park[1] + 1.4, park[2] + Math.cos(a) * 9], 60, park), own: { yaw: a, pitch, foe } };
+};
 const names = [];
 const lens = { ...golden, ...EXTRA };
+// (nobody plays Main Street through the golden lens on a phone: it hangs 22 m behind him, and he is a
+// hundred pixels tall. The phone's picture is the one the game's own camera takes; the count of what it
+// costs keeps the golden lens, in tools/budget-lenses.mjs. `street-high` is that lens on both.)
+lens['street-high'] = golden['main-street'];
+lens['main-street'] = { ...golden['main-street'], phone: own([228, 250.4, 50], 0) };
 for (const a of args.length ? args : ['golden']) {
   if (a === 'golden') names.push(...Object.keys(golden));
   else if (a === 'extra') names.push(...Object.keys(EXTRA));
+  else if (a.includes('=@')) {
+    const [name, rest] = a.split('=@');
+    const [p, look, foe] = rest.split(':');
+    const [id, dist, side] = (foe ?? '').split(',');
+    const [yaw, pitch] = look.split(',').map(Number);
+    lens[name] = own(p.split(',').map(Number), yaw, pitch, id ? { id, dist: +(dist ?? 5), side: +(side ?? 0) } : null);
+    names.push(name);
+  }
   else if (a.includes('=')) {
     const [name, rest] = a.split('=');
     const [from, at, fov, park] = rest.split(':').map((s) => s.split(',').map(Number));
@@ -102,7 +123,7 @@ try {
     const tier = await P.eval('__base.tier + " " + __base.backend');
     console.log(`${v}: ${tier}`);
     for (const name of names) {
-      const s = lens[name];
+      const s = (v === 'p' && lens[name].phone) || lens[name];
       const at = v === 'd' ? s.dat : s.at;
       const fov = v === 'd' ? s.dfov : s.fov;
       const st = await P.eval(`(async () => {
@@ -111,7 +132,29 @@ try {
         g.fly = [...f, Math.atan2(dx, dz) * 180 / Math.PI, Math.atan2(dy, Math.hypot(dx, dz)) * 180 / Math.PI, ${fov}];
         const park = ${JSON.stringify(s.park)};
         g.physics.ensureTerrain?.({ x: park[0], y: park[1], z: park[2] });
-        g.player.teleport(park[0], park[1], park[2], 0);
+        const own = ${JSON.stringify(s.own ?? null)};
+        g.player.teleport(park[0], park[1], park[2], own ? own.yaw : 0);
+        if (window.__foe) { g.mobs.despawn(window.__foe); window.__foe = null; }
+        if (own) {
+          g.fly = null;
+          g.cam.yaw = own.yaw;
+          if (own.pitch !== undefined && own.pitch !== null) g.cam.pitch = own.pitch;
+          if (own.foe) {
+            const c = Math.cos(own.yaw), n = Math.sin(own.yaw), F = own.foe;
+            const x = park[0] + n * F.dist + c * F.side, z = park[2] + c * F.dist - n * F.side;
+            const gy = g.physics.groundHeight?.(x, park[1] + 1.5, z) ?? park[1];
+            const m = (window.__foe = g.mobs.spawn(F.id, x, gy, z, own.yaw + Math.PI, { level: 5 }));
+            g.state.damage = () => 0;
+            // (it hangs in its stance, as after a perfect dodge; a boss that comes up out of the ground is let up first)
+            g.mobs.reprieve = 0;
+            const rise = m.def.boss ? 150 : 2;
+            for (let i = 0; i < rise; i++) { m.setAggro?.(true); await new Promise((r) => requestAnimationFrame(r)); }
+            g.mobs.reprieve = 1e9;
+            g.player.teleport(park[0], park[1], park[2], own.yaw);
+            g.cam.yaw = own.yaw;
+            if (!window.__foeHook) { window.__foeHook = 1; const u = g.mobs.update.bind(g.mobs); g.mobs.update = (dt) => { u(dt); if (window.__foe) { window.__foe.aggro = true; g.mobs.focus = window.__foe; } }; }
+          }
+        }
         // the resolution governor must not judge a shared browser
         for (const s of g.systems) if ('warm' in s && 'phone' in s && 'span' in s) s.update = () => {};
         g.gfx.resScale = 1; g.gfx.resize();

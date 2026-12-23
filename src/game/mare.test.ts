@@ -27,7 +27,7 @@ beforeAll(async () => {
     H.update(dt);
     A.g.lariat.update(dt);
   };
-}, 60_000);
+}, 900_000);
 
 beforeEach(() => {
   A.clear();

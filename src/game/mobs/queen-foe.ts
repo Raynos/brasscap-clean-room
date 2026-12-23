@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { BITE_PITCH, QUEEN_SIZE, QueenBody, jawAgainst, restingPose, type QueenPose } from '../../chars/queenBody';
 import { castsDynamic } from '../../render/shadows';
+import { BORE } from '../queen-logic';
 import type { Body } from './body';
 import type { Attack } from './types';
 
@@ -89,6 +90,8 @@ export class QueenFoe implements Body {
   /** Where the blow goes: in her frame, and from where she stands and faces. */
   strikeAt(at: THREE.Vector3, pos: THREE.Vector3, yaw: number): void {
     this.mark.copy(at);
+    // (under the rock her teeth come down at their feet, not round them: whoever stood still is seen to be bitten)
+    if (this.p.bore) this.mark.z -= BORE.short;
     const dx = at.x - pos.x;
     const dz = at.z - pos.z;
     const c = Math.cos(yaw);
