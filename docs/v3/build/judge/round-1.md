@@ -41,7 +41,8 @@ Start of a new game on 973c8e84, on a quiet Mac, simulated, middles of three:
 | 1.6 Mbit/s, quick tap         | 43.2 s          | 44.0 s       |
 | 1.6 Mbit/s, 15 s on the title | 28.9 s          | 44.0 s       |
 
-9.11 MB in 45 files. Black from about 3.9 to 5.3 s after the choice at 4x. On
+9.11 MB in 45 files, at most: that count could hold a few files asked for just
+after the first picture (mended in 41642d3f, not measured again). Black from about 3.9 to 5.3 s after the choice at 4x. On
 ca01ca9e: the first tap starts the sound, seven of seven roof lanes land, and no
 placed pieces share corners.
 
