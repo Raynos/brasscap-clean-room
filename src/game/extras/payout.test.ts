@@ -43,7 +43,7 @@ it.each(COLLECT_SETS)('pays $id before leaving, even if the last find fills the 
   const ids = collectiblesOf(set.id).map(c => c.id);
   const last = ids.pop()!;
   st.save.collected = ids;
-  st.inv.capacity = st.inv.used + (set.item ? 1 : 0);
+  st.inv.capacity = st.inv.used;
   const collect = new Collect(g as never);
   expect(collect.take(last)).toBe(true);
   expect(collect.take(last)).toBe(false);
