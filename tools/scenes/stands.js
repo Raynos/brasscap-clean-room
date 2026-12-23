@@ -38,14 +38,17 @@ const trestle = async (g, kill) => {
 
 const STANDS = {
   rises: {
+    frames: [1.83, 3.31, 5.62],
     title: '13  She rises (quest 13, free)', query: 'new&opening=none&peace', settle: 0.5,
     async setup(g) { await trestle(g, false); },
   },
   falls: {
+    frames: [0.4, 2.34, 4.32, 5.49, 6.94],
     title: '14  She falls (quest 13)', query: 'new&opening=none&peace', settle: 0.8,
     async setup(g) { await trestle(g, true); },
   },
   scales: {
+    frames: [0.72, 2.76, 4.27, 6.5, 8.45, 9.53],
     title: '10  The wall has scales (quest 11)', query: 'new&opening=none&poi=pump_house',
     async setup(g) {
       quest(g, 'mq11', 5);
@@ -54,6 +57,7 @@ const STANDS = {
     also(g) { return g.state.getFlag('script:pumps:running') ? [] : ['the pumps are off']; },
   },
   crowe: {
+    frames: [0.63, 2.51, 3.58, 5.42, 7.72, 10.52, 11.59],
     title: '11  Tinplate Crowe (quest 12)', query: 'new&opening=none&poi=mother_lode',
     async setup(g) {
       g.player.teleport(386, 6.1, 422, Math.PI / 2);
@@ -62,6 +66,7 @@ const STANDS = {
     },
   },
   wakes: {
+    frames: [1.48, 5.46, 6.31, 7.74, 9.47, 11.88, 14.85],
     title: '12  She wakes (quest 12)',
     query: 'new&opening=none&poi=mother_lode',
     async setup(g) {
@@ -115,6 +120,7 @@ const STANDS = {
     },
   },
   deacon: {
+    frames: [0.54, 1.65, 3.75, 5.42],
     title: '5  The Deacon (quest 5, yields)',
     query: 'new&opening=none&poi=mission',
     // (awake, he comes for you)
@@ -127,6 +133,7 @@ const STANDS = {
     },
   },
   bess: {
+    frames: [0.98, 2.64, 3.62, 4.56],
     title: '8  Boiler Bess (quest 8, yields)',
     query: 'new&opening=none',
     settle: 1.5,
@@ -140,6 +147,7 @@ const STANDS = {
     },
   },
   hobb: {
+    frames: [1.01, 2.23, 3.56, 5.48],
     title: '9  Ma Hobb (quest 9, yields)',
     query: 'new&opening=none&poi=houses_river',
     settle: 1.5,
