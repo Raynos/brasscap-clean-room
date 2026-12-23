@@ -202,42 +202,6 @@ export function gableBell(m: MeshBuilder): void {
   m.pop();
 }
 
-// Radial joints run all the way across each coping stone, including
-// the inside of the lip. Both sides of the well are seen from the stair.
-export function wellRing(m: MeshBuilder, radius: number, count: number): void {
-  const tangent = Math.tan(Math.PI / count);
-  for (let i = 0; i < count; i++) {
-    m.push().rotate(0, (i * 2 * Math.PI) / count, 0);
-    const k = hash1(i * 2.9);
-    const point = (r: number, h: number, side: number): V3 => [side * r * tangent, h, r];
-    const band = (r0: number, y0: number, r1: number, y1: number, bottom: Col, top: Col) => {
-      const a = point(r0, y0, -1), b = point(r0, y0, 1);
-      const c = point(r1, y1, 1), e = point(r1, y1, -1);
-      quad(m, a, b, c, e, bottom, bottom, top, top);
-      quad(m, point(r0 + 0.003, y0 + 0.002, -1), point(r0 + 0.003, y0 + 0.002, -0.963),
-        point(r1 + 0.003, y1 + 0.002, -0.963), point(r1 + 0.003, y1 + 0.002, -1), 0x583434);
-    };
-    const outer = radius + 0.23, inner = radius - 0.23;
-    const stone = shade(0xaa806e, 0.74 + 0.38 * k);
-    const cap = shade(0x9f7e71, 0.76 + 0.33 * k);
-    band(outer, -1.14, outer, 0.06, 0x534358, 0x675265);
-    band(outer, 0.06, outer, 0.78, 0x79525a, stone);
-    band(outer, 0.78, outer + 0.048, 0.808, 0x503544, 0x725764);
-    band(outer + 0.048, 0.808, outer + 0.048, 0.903, stone, cap);
-    band(outer + 0.048, 0.903, outer + 0.016, 0.943, cap, 0xc19a7d);
-    band(outer + 0.016, 0.943, inner - 0.045, 0.943, cap, shade(cap, 1.13));
-    band(inner - 0.045, 0.943, inner - 0.045, 0.786, cap, stone);
-    band(inner - 0.045, 0.786, inner, 0.764, 0x564158, 0x564158);
-    band(inner, 0.764, inner, -1.14, stone, 0x372938);
-    // A spall at the arris of the end joint, rubbed dark with rope tar.
-    const x = (outer + 0.016) * tangent;
-    const r = outer + 0.016, y = 0.947;
-    const w = 0.049 + 0.105 * k;
-    quad(m, [-x, y, r], [-x + w, y, r], [-x + w * 0.5, y, r - 0.04], [-x + w * 0.069, y, r - w], 0x694334, stone, stone, 0x5a3937);
-    m.pop();
-  }
-}
-
 export function courtyard(d: Dresser, y: number): void {
   const r = new Rng(724);
   for (const [x, z] of [[88.29, 224.94], [97.28, 224.99]] as const) {

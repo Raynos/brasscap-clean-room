@@ -22,6 +22,13 @@ const lenses = {
     ['platform', halt(-2.36, 2.76, 5.3), halt(-7.3, 2.95, -0.8), halt(-3.3, 1.25, -5.9), 76, 54],
     ['porch', halt(-2.25, 2.76, 1.2), halt(-8, 2.95, -0.8), halt(-3.3, 1.25, -5.9), 89, 67],
     ['ticket', halt(-3.4, 2.76, -7.7), halt(-6.85, 2.95, -0.9), halt(-2.8, 1.25, 5.9), 78, 61],
+    ['hollow', halt(5.1, 1.28, 9.1), halt(2.8, -0.14, 7.24), halt(-3.3, 1.25, -5.9), 76, 54],
+    ['grade', halt(4.0, 1.34, 11.1), halt(2.6, 0.36, 4.1), halt(-3.3, 1.25, -5.9), 80, 59],
+    ['bench', halt(-3.05, 2.76, 4.15), halt(-6.31, 3.12, 2.81), halt(-5.5, 1.25, -1.75), 82, 60],
+    ['turn', halt(-4.18, 2.76, -1.05), halt(-5.68, 3.13, -8.1), halt(-4.1, 1.25, 4.7), 75, 53],
+    ['gable', halt(-5.36, 2.76, -7.67), halt(-13.85, 2.62, -7.61), halt(-4.1, 1.25, 4.7), 74, 54],
+    ['landing', halt(-13.45, 2.76, -7.75), [258, 23.74, 188.9], halt(-4.1, 1.25, 4.7), 78, 55],
+    ['stairs', halt(-15.91, 2.63, -6.2), [258, 23.74, 188.9], halt(-4.1, 1.25, 4.7), 76, 54],
     ['cart', [258.68, 22.25, 217.31], [256.02, 22.32, 215.43], [261, 22, 210], 85, 45],
     ['tyres', [257.38, 21.91, 217.5], [256.02, 22.05, 215.43], [261, 22, 210], 92, 52],
     ['wheels', [253.55, 22.18, 214.04], [256.02, 22.15, 215.43], [261, 22, 210], 108, 56],
@@ -63,6 +70,11 @@ const lenses = {
 if (!lenses[site]) throw Error('Use halt, perdition or mother-lode');
 const p = await connect(await browserUrlAsync(session));
 try {
+  p.on(({ method, params }) => {
+    if (method === 'Runtime.exceptionThrown') console.error('Page exception', params.exceptionDetails.exception?.description ?? params.exceptionDetails.text);
+    if (method === 'Runtime.consoleAPICalled' && ['error', 'warning'].includes(params.type))
+      console.error(params.type, ...params.args.map(a => a.value ?? a.description));
+  });
   await p.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: phone ? 3 : 1, mobile: phone });
   await p.initScript('window.__MEDIA_OPTS={touch:' + phone + ',virtualNow:true};' + source('init'));
   await p.open('http://127.0.0.1:5315/?media&opening=none&tier=' + tier + (phone ? '&touch' : ''));

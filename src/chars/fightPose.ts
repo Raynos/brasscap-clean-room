@@ -34,6 +34,7 @@ export class FightPose {
   private rest = 0;
   private valve?: ReturnType<typeof steamValve>;
   private pull = 0;
+  private fist?: Humanoid['sockets']['handL'];
   private braceWeight = 0;
   release = 0;
 
@@ -75,6 +76,7 @@ export class FightPose {
     this.order = '';
     this.rocks = this.release = this.braceWeight = this.pull = 0;
     if (this.valve) this.valve.rotation.x = .16;
+    this.openFist();
   }
 
   /** Give the stance back to an authored clip before its first contact. */
@@ -124,8 +126,23 @@ export class FightPose {
     }
   }
 
+  private openFist() {
+    if (!this.fist) return;
+    delete this.fist.userData.gripCurl;
+    this.fist = undefined;
+  }
+
   hands(h: Humanoid, weapon: WeaponModel | null, pitch: number) {
     if (this.role === 'boss_bess') {
+      if (h.update) {
+        // The painted boss has no boiler. Her belt wheel is stitched
+        // to the apron, so she signals the fireman with a closed fist.
+        if (this.order === 'steam' && this.orderAge <= this.until + .08) {
+          this.fist = h.sockets.handL;
+          this.fist.userData.gripCurl = 1;
+        } else this.openFist();
+        return;
+      }
       this.valve ??= steamValve(h);
       this.valve.rotation.x = .16;
       if (this.order === 'steam') haul(h, this.valve, this.release, this.pull);
@@ -135,7 +152,7 @@ export class FightPose {
     }
   }
 
-  pose({ rot: r, off }: Rig, dt: number) {
+  pose({ rot: r, off }: Rig, dt: number, painted = false) {
     this.braceWeight = 0;
     this.release = 0;
     if (this.attack === 'slam' && this.age < this.hit && off[1] > 0) off[1] = 0;
@@ -246,8 +263,15 @@ export class FightPose {
         break;
       case 'steam':
         if (this.role === 'boss_bess') {
-          this.pull = ease((t-.14)/Math.max(.2,this.until-.14))*w;
-          turn(r, B.armL, w, -.17, 0, 2.48-.59*load);
+          if (painted) {
+            const drop = ease((t-this.until)/.125);
+            turn(r, B.armL, w, -.12-.81*drop, 0, 2.94-.35*load+.035*strain-1.74*drop);
+            turn(r, B.foreL, w, -.63+.41*load-.65*drop, -.09, .08);
+            turn(r, B.handL, w, -.13, -.17, .08);
+          } else {
+            this.pull = ease((t-.14)/Math.max(.2,this.until-.14))*w;
+            turn(r, B.armL, w, -.17, 0, 2.48-.59*load);
+          }
           turn(r, B.head, w, -.32+.61*load, .49-.72*load, -.13);
           if (free) {
             turn(r, B.chest, w, -.34+.39*load, .52-.73*load, -.32+.49*load);

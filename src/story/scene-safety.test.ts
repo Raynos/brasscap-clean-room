@@ -22,7 +22,7 @@ function stage(state = new PlayerState()) {
     g, page: { held: noop, subtitle: noop, hush: noop, black: noop, closeSheet: noop, roll: noop },
     crashes: new Map(),
     barks: [], queue: [], clock: 0, still: [], held: false, ending: 0,
-    act: noop, say: noop, signal: noop, commit: (id: string) => state.setFlag('script:' + (id === 'hand' ? 'opening:hand' : 'scene:' + id), 1),
+    act: noop, say: noop, signal: noop, commit: (id: string) => state.setFlag('script:' + (id === 'hand' ? 'opening:hand' : id === 'catch' ? 'foreman:caught' : 'scene:' + id), 1),
   });
   Object.assign(st, { director: new SceneDirector({ release: noop, show: noop, clear: () => true }, st) });
   return { st, state };

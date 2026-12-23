@@ -27,6 +27,8 @@ function street() {
 it('trots clear of the well and the trough, sniffs the road and sits on both sides', () => {
   const { dog } = street();
   let sniff = 0,
+    crossing = false,
+    eastTrough = 100,
     west = false,
     east = false,
     closest = 100,
@@ -34,6 +36,8 @@ it('trots clear of the well and the trough, sniffs the road and sits on both sid
   for (let j = 0; j < 30 * 56; j++) {
     dog.update(1 / 30);
     const { x, z } = dog.pos;
+    crossing ||= x > 229 && x < 231 && z < 60 && dog.body.sniff > 0.85;
+    eastTrough = Math.min(eastTrough, Math.hypot(x - 234.2, Math.max(0, Math.abs(z - 68.5) - 1.15)));
     closest = Math.min(closest, Math.hypot(x - 228, z - 88));
     trough = Math.min(trough, Math.hypot(x - 221.8, Math.max(0, Math.abs(z - 84.5) - 1.15)));
     if (dog.body.sniff > 0.85) sniff++;
@@ -44,6 +48,8 @@ it('trots clear of the well and the trough, sniffs the road and sits on both sid
   }
   expect(closest).toBeGreaterThan(2);
   expect(trough).toBeGreaterThan(0.65);
+  expect(eastTrough).toBeGreaterThan(0.65);
+  expect(crossing).toBe(true);
   expect(west && east).toBe(true);
   expect(sniff).toBeGreaterThan(150);
   const c = dog.body;

@@ -517,6 +517,55 @@ export class Dresser {
     else this.physics.addBox(_c, _h.set(...g.half), _q.set(...g.quat), GROUPS_RAIL);
   }
 
+  /**
+   * What stands in the open leaves the rock's cells. A thing is filed whole by the height it was placed at, and what is
+   * modelled in the world's own coordinates is placed at height 0: the fence round the country, head frames, a stair
+   * from a yard down into its mine. Filed as rock, it kept its cell, 250 m tall, in every view near it, and cast no
+   * near shadow. So each triangle goes by where it lies itself. (Not in a cell with leaves that swing or things that
+   * are taken away: those are known by their place in it.)
+   */
+  private sortRock(): void {
+    for (const [key, m] of [...this.cells]) {
+      if (!key.endsWith(',r') || this.retire.spans(m) || this.hinges.spans(m)) continue;
+      const source = key.slice(0, key.indexOf('|') + 1);
+      const moved = new Map<MeshBuilder, Map<number, number>>();
+      const carry = (n: MeshBuilder, v: number): number => {
+        let map = moved.get(n);
+        if (!map) moved.set(n, (map = new Map()));
+        let w = map.get(v);
+        if (w === undefined) {
+          map.set(v, (w = n.count));
+          for (let k = 0; k < 3; k++) n.pos.push(m.pos[v * 3 + k]!);
+          for (let k = 0; k < 4; k++) n.col.push(m.col[v * 4 + k]!);
+          for (let k = 0; k < 4; k++) n.grn.push(m.grn[v * 4 + k] ?? 0);
+        }
+        return w;
+      };
+      const rest = new MeshBuilder();
+      const lists: [number, number[]][] = [[0, m.idx], ...(this.tails.get(key) ?? [])];
+      for (const [far, idx] of lists) {
+        const stay: number[] = [];
+        for (let t = 0; t < idx.length; t += 3) {
+          const [a, b, c] = [idx[t]!, idx[t + 1]!, idx[t + 2]!];
+          const [x, y, z] = [0, 1, 2].map((k) => (m.pos[a * 3 + k]! + m.pos[b * 3 + k]! + m.pos[c * 3 + k]!) / 3) as [number, number, number];
+          let to = stay;
+          let n = rest;
+          if (!this.rockAt(x, y, z, this.ground.heightAt(x, z))) {
+            const k = source + cellKey(x, z, false, CELL, y);
+            const cell = this.cells.get(k);
+            if (cell) n = cell;
+            else this.cells.set(k, (n = new MeshBuilder()));
+            to = far ? this.band(k, far) : n.idx;
+          }
+          to.push(carry(n, a), carry(n, b), carry(n, c));
+        }
+        if (far) this.tails.get(key)!.set(far, stay);
+        else rest.idx = stay;
+      }
+      this.cells.set(key, rest);
+    }
+  }
+
   /** All the arithmetic that depends on the builders, before the render objects exist. */
   private *preparedCells() {
     for (const [key, m] of this.cells) {
@@ -561,6 +610,7 @@ export class Dresser {
   prepare() {
     this.guards();
     this.bakeStill();
+    this.sortRock();
     const cells = Array.from(this.preparedCells());
     const moving = Array.from(this.moving, ([name, m]) => ({ name, shape: m.count ? packGeometry(m.geometry()) : null }));
     this.moving.clear();
@@ -610,10 +660,11 @@ export class Dresser {
       mesh.userData.cost = source ?? 'props';
       castsStatic(mesh, mesh.geometry.boundingSphere!);
       if (rock) castsFarOnly(mesh);
-      const p = rock ? null : piece(mesh, mesh.geometry.boundingBox!, reach);
+      const p = piece(mesh, mesh.geometry.boundingBox!, rock ? undefined : reach);
       // a cell of nothing but what is not drawn far (stones on a bare butte top) is a far block of
       // its own kind: in with the rest, it would make a lone cell's block one to draw whole
-      if (p) blocks.add(source ? `cell:${source}` : base ? 'cell' : 'cell far', p);
+      if (rock) blocks.alone(p);
+      else blocks.add(source ? `cell:${source}` : base ? 'cell' : 'cell far', p);
       this.watch(mesh, p, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, Infinity, rock);
       this.group.add(mesh);
       tris += shape.indices.length / 3;
@@ -661,8 +712,9 @@ export class Dresser {
         const rock = key.endsWith(',r');
         if (k.shadow) castsStatic(im, im.boundingSphere!);
         if (k.shadow && rock) castsFarOnly(im);
-        const p = rock ? null : piece(im, im.boundingBox!);
-        if (p) blocks.add(`kind:${name}`, p);
+        const p = piece(im, im.boundingBox!);
+        if (rock) blocks.alone(p);
+        else blocks.add(`kind:${name}`, p);
         this.watch(im, p, im.boundingSphere!, im.boundingBox!, k.maxDist < 1e8 ? k.maxDist : Infinity, rock);
         if (k.levels) this.stepped.push({ o: im, box: im.boundingBox!, k });
         this.group.add(im);

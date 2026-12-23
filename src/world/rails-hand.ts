@@ -37,5 +37,44 @@ export const HAND_RAILS: RailSegment[] = [
   { id: 'hand-draw-2', place: 'draw', a: [221.7, 127.85, 210], b: [220.79, 128.98, 210.21], kind: 'rocks', why: 'edge by Stagecoach Draw, 45 m fall' },
   { id: 'hand-sorrow-1', place: 'sorrow', a: [292.21, 166.31, 251.79], b: [292.21, 167.19, 250.79], kind: 'rocks', why: 'rim of the top of widow, 100 m fall' },
   { id: 'hand-sorrow-2', place: 'sorrow', a: [353.92, 42.75, 124.58], b: [353.92, 42.75, 123.58], kind: 'rail', why: 'deck edge, 23 m fall' },
+  // (between two scanned pieces, 33 and 35: a run south from the post went off past the open end of the first)
+  { id: 'hand-boot_hill-2', place: 'boot_hill', a: [145.79, 250.16, 204.21], b: [146.7, 250.25, 207.5], kind: 'rail', why: 'edge by Boot Hill, 13 m fall' },
   { id: 'hand-boot_hill-1', place: 'boot_hill', a: [139.5, 246.6, 259.7], b: [141.79, 247.95, 257.79], kind: 'rocks', why: 'edge by Boot Hill, 63 m fall' },
+
+  // ---- where a straight run from a post went over a rim with nothing to be seen before it (runs.world.test.ts `falls`).
+  // He may still go over any of these, by jumping; he cannot fail to see it.
+  // the rim south of the Needles post: 34 m of rope on stakes, a stride or two back from the lip
+  { id: 'hand-needles-1', place: 'needles', a: [407.4, 249.17, 71.7], b: [410.6, 249.1, 70.7], kind: 'rope', why: 'rim south of the Needles post, 38 m fall' },
+  { id: 'hand-needles-2', place: 'needles', a: [410.6, 249.1, 70.7], b: [414, 249.21, 70.1], kind: 'rope', why: 'rim south of the Needles post, 38 m fall' },
+  { id: 'hand-needles-3', place: 'needles', a: [414, 249.21, 70.1], b: [417.6, 249.1, 70.5], kind: 'rope', why: 'rim south of the Needles post, 38 m fall' },
+  { id: 'hand-needles-4', place: 'needles', a: [417.6, 249.1, 70.5], b: [421, 248.9, 70.6], kind: 'rocks', why: 'rim south of the Needles post, 70 m fall' },
+  { id: 'hand-needles-5', place: 'needles', a: [421, 248.9, 70.6], b: [424, 250.05, 69.85], kind: 'rope', why: 'rim south of the Needles post, 70 m fall' },
+  { id: 'hand-needles-6', place: 'needles', a: [424, 250.05, 69.85], b: [427, 250.3, 68.8], kind: 'rope', why: 'rim south of the Needles post, 70 m fall' },
+  { id: 'hand-needles-7', place: 'needles', a: [427, 250.3, 68.8], b: [430.6, 250.28, 68.1], kind: 'rope', why: 'rim south of the Needles post, 70 m fall' },
+  { id: 'hand-needles-8', place: 'needles', a: [430.6, 250.28, 68.1], b: [434.2, 250.32, 68.4], kind: 'rocks', why: 'rim south of the Needles post, 70 m fall' },
+  { id: 'hand-needles-9', place: 'needles', a: [434.2, 250.32, 68.4], b: [437.4, 250.85, 67.5], kind: 'rope', why: 'rim south of the Needles post, 36 m fall' },
+  { id: 'hand-needles-10', place: 'needles', a: [437.4, 250.85, 67.5], b: [441, 251.24, 67.15], kind: 'rope', why: 'rim south of the Needles post, 36 m fall' },
+  { id: 'hand-needles-11', place: 'needles', a: [441, 251.24, 67.15], b: [444.4, 252.5, 65.95], kind: 'rope', why: 'rim south of the Needles post, 36 m fall' },
+  // the east side of Boot Hill: a broken fence from the cairns to the corner of the hill
+  { id: 'hand-boot_hill-3', place: 'boot_hill', a: [154.21, 248.5, 258.29], b: [158.7, 248.4, 258.2], kind: 'fence', why: 'edge by Boot Hill, 70 m fall' },
+  { id: 'hand-boot_hill-4', place: 'boot_hill', a: [158.7, 248.4, 258.2], b: [161.4, 248.35, 256.9], kind: 'fence', why: 'edge by Boot Hill, 70 m fall' },
+  { id: 'hand-boot_hill-5', place: 'boot_hill', a: [161.4, 248.35, 256.9], b: [165.2, 247.45, 256.6], kind: 'fence', why: 'edge by Boot Hill, 70 m fall' },
+  { id: 'hand-boot_hill-6', place: 'boot_hill', a: [165.2, 247.45, 256.6], b: [168.5, 247, 255.9], kind: 'fence', why: 'edge by Boot Hill, 70 m fall' },
+  { id: 'hand-boot_hill-7', place: 'boot_hill', a: [168.5, 247, 255.9], b: [170.9, 247.45, 254.6], kind: 'fence', why: 'edge by Boot Hill, 70 m fall' },
+  { id: 'hand-boot_hill-8', place: 'boot_hill', a: [170.9, 247.45, 254.6], b: [173.4, 247.6, 253.3], kind: 'fence', why: 'edge by Boot Hill, 70 m fall' },
+  // openings of two metres and more between scanned pieces: Boot Hill 25 and 29, and past the end of 24
+  { id: 'hand-boot_hill-9', place: 'boot_hill', a: [138.29, 250.16, 201.71], b: [140.29, 250.16, 202.21], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
+  { id: 'hand-boot_hill-10', place: 'boot_hill', a: [135.29, 250.06, 259.79], b: [131.5, 250.85, 259.7], kind: 'rocks', why: 'edge by Boot Hill, 66 m fall' },
+  // the Lazy K 17, 22 and 20
+  { id: 'hand-lazy_k-2', place: 'lazy_k', a: [402.21, 248.14, 254.21], b: [402.64, 247.69, 255.86], kind: 'fence', why: 'rim of the Lazy K yard, 49 m fall' },
+  { id: 'hand-lazy_k-3', place: 'lazy_k', a: [402.64, 247.69, 256.14], b: [402.71, 248.23, 258.21], kind: 'fence', why: 'rim of the Lazy K yard, 26 m fall' },
+  // Perdition: from the wall of the Last Drop to 17
+  { id: 'hand-perdition-2', place: 'perdition', a: [169.3, 120.75, 286.5], b: [171, 120.72, 286.7], kind: 'rail', why: 'lookout edge (houses from perdition), 54 m fall' },
+  // the bank over the river by the post in Widow's Bend: steep earth, 10 m down. (Who runs into it slides along it, and
+  // went off its ends: both are turned square to the way he comes from the post)
+  { id: 'hand-widow-4', place: 'sorrow', a: [336, 16.72, 287], b: [332.9, 16.43, 287.2], kind: 'rope', why: 'the bank over the river, 9 m fall' },
+  { id: 'hand-widow-3', place: 'sorrow', a: [332.9, 16.43, 287.2], b: [330.2, 16.25, 288.5], kind: 'rope', why: 'the bank over the river, 9 m fall' },
+  { id: 'hand-widow-1', place: 'sorrow', a: [330.2, 16.25, 288.5], b: [327.7, 16.2, 290.1], kind: 'rope', why: 'the bank over the river, 9 m fall' },
+  { id: 'hand-widow-2', place: 'sorrow', a: [327.7, 16.2, 290.1], b: [325.2, 16.05, 291.9], kind: 'rope', why: 'the bank over the river, 9 m fall' },
+  { id: 'hand-widow-5', place: 'sorrow', a: [325.2, 16.05, 291.9], b: [323.4, 16.28, 294.2], kind: 'rope', why: 'the bank over the river, 9 m fall' },
 ];

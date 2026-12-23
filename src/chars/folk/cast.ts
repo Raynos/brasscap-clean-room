@@ -1,7 +1,7 @@
 // Which of the people of the mesa have a body of V3 yet, and the one way to ask for it. Everyone else, `?oldbody`, and
 // anybody whose files will not come keep the body of V2.
 import type { Folk } from './folk';
-import type { HumanLook } from '../humanoid';
+import type { Humanoid, HumanLook } from '../humanoid';
 
 /** NpcDef.look to the name of the files in public/people */
 const BODIES: Record<string, string> = {
@@ -12,6 +12,7 @@ const BODIES: Record<string, string> = {
   bess: 'bess-h',
   sato: 'sato-h',
   sato_bank: 'sato-h',
+  jim: 'jim-h',
 };
 
 /** the files of somebody's new body, or null */
@@ -30,4 +31,9 @@ export async function newBody(who: string, look: HumanLook, seed: number, gfx: {
     console.warn(`${id} could not be loaded; the old body stands in`, e);
     return null;
   }
+}
+
+/** What a scene or a fight hung on the old body (a card, a cup, a blade) goes over to the new one: in the same hand, the same way round. */
+export function handOver(old: Humanoid, h: Humanoid): void {
+  for (const k of Object.keys(old.sockets) as (keyof Humanoid['sockets'])[]) for (const c of [...(old.sockets[k]?.children ?? [])]) h.sockets[k]?.add(c);
 }

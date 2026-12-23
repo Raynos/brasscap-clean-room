@@ -21,7 +21,7 @@ from mesh import raster, spread, turn
 from wear import Tailor, hexa, made, take
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORK = os.environ['WORK']
+WORK = os.environ.get('WORK', '')
 
 
 def pic(p, deg, s, w, h, c):

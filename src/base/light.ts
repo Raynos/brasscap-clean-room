@@ -3,7 +3,7 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, attribute, cameraPosition, clamp, dot, float, length, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, attribute, cameraPosition, clamp, dot, float, length, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { indoors, lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
@@ -160,6 +160,17 @@ export const boreAt = (mat: any, wp: any) => {
   return max(of(2).mul(smoothstep(7, 24, din)).mul(under(55, 70)), of(3).mul(under(97, 113)));
 };
 
+// ------------------------------------------------------------ what the bake says of the rock
+/**
+ * What the bake knows of the rock, handed to each pixel whole and once. `att`: how open it stands, the light that
+ * bounced here, what it is made of, its block's tone. `sn`: the way its slab lies, and what that sees of the west.
+ * Take them from here, and make no `varying()` of a part of them: a card hands on sixteen values from the corners to a
+ * pixel, each `varying()` is one of them however small, and at seventeen the desktop drew no ground at all.
+ * tools/world/look.mjs counts them, and fails past fifteen.
+ */
+export const rockAtt = varying(attribute('att', 'vec4'));
+export const rockSn = varying(attribute('sn', 'vec4'));
+
 // ------------------------------------------------------------ ambient
 /** The room's painted ambient: violet sky above, warm rock bounce below and from the sunlit walls. */
 export class MesaAmbient extends THREE.Light {
@@ -168,6 +179,18 @@ export class MesaAmbient extends THREE.Light {
     this.type = 'MesaAmbient';
   }
 }
+/**
+ * From where a low wall of the canyon that looks east has the light of the lit cliff across the way, and that light: on
+ * a block that faces it square, and on the rest. (Near white: the rock is so red of itself that a warm light on it goes
+ * to crimson, and the paintings have orange and rose there.)
+ */
+const ACROSS = vec3(0.9, 0.12, 0.42);
+const BACK = vec3(3.3, 2.3, 1.35);
+const BACK_ROSE = vec3(1.7, 1.25, 1.15);
+/** The bay the station at Brasscap Halt stands in (x, z), and the way its south wall is lit from. */
+const HALT_YARD = vec2(256, 186);
+const OFF_YARD = vec3(0.42, -0.1, 0.9);
+
 class MesaAmbientNode extends THREE.AnalyticLightNode {
   setup(builder: any) {
     const n = normalWorld;
@@ -187,8 +210,8 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const ground = !!builder.material?.userData?.ground;
     const bounce = (() => {
       if (!ground) return bounceTo(n);
-      const shine = varying(attribute('att', 'vec4').y);
-      const lie = normalize(varying(attribute('sn', 'vec4').xyz));
+      const shine = rockAtt.y;
+      const lie = normalize(rockSn.xyz);
       return shine.mul(shine).mul(pow(clamp(bounceTo(n).div(max(bounceTo(lie), 0.004)), 0.3, 1.8), 1.5)).mul(0.6);
     })();
     const key = float(0).toVar();
@@ -204,12 +227,13 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       builder.context.radiance.addAssign(BOARD_SKY.mul(skyEff).mul(float(1).sub(top)).mul(outOfRoom));
     }
     if (ground) {
+      const shine0 = rockAtt.y;
       // Close to, every facet takes it by its own turn; from afar the slab takes it as one face. (By
       // the facet's turn at any distance, a wall of two-metre facets was bright upright stripes.)
-      const lie = normalize(varying(attribute('sn', 'vec4').xyz));
+      const lie = normalize(rockSn.xyz);
       const afar = smoothstep(45, 170, length(positionWorld.sub(cameraPosition))).mul(SLAB);
       const to = dot(normalize(mix(n, lie, afar)), WEST_TO).toVar();
-      const west = varying(attribute('sn', 'vec4').w); // what it sees of it, by how its slab faces
+      const west = rockSn.w; // what it sees of it, by how its slab faces
       const own = clamp(max(dot(n, WEST_TO), 0).div(max(dot(lie, WEST_TO), 0.12)), 0, 2);
       const steep = float(1).sub(smoothstep(0.5, 0.85, n.y));
       builder.context.irradiance.addAssign(WEST.mul(west).mul(mix(own, float(1), afar)).mul(steep).mul(float(1).sub(air.dust.mul(0.8))).mul(Math.PI));
@@ -221,6 +245,18 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       // (it begins on faces that still half look that way: only past the corner, the buttress had a brick-red side)
       lee.assign(mix(vec3(1), LOW_LEE, steep.mul(fall(-0.2, 0.45, to)).mul(fall(80, 150, positionWorld.y))));
       a.mulAssign(lee);
+      // But a wall down there that looks east has the cliff across the way before it, burning in the last sun, and
+      // takes it back: orange on the blocks that face it square, rose on the rest, and plum left in the clefts. (The bake
+      // knows of it, and says so little that a wall behind a station was near black.)
+      // It goes block by block, as each lies and as it is toned (both baked), or a tall face was one smooth sheet of red.
+      const block = rockAtt.w.sub(0.5);
+      // (behind Brasscap Halt it comes off the sunlit yard and the sand as well, so the wall that looks south over them has it too)
+      const face = normalize(mix(n, lie, afar.mul(0.6)));
+      const yard = fall(40, 60, length(positionWorld.xz.sub(HALT_YARD)));
+      const square = max(dot(face, ACROSS), dot(face, OFF_YARD).mul(yard)).add(block.mul(0.3)).toVar();
+      const back = steep.mul(fall(80, 150, positionWorld.y)).mul(smoothstep(0, 0.12, skyVis)).mul(smoothstep(0.02, 0.13, shine0).mul(0.35).add(0.65));
+      const given = mix(BACK_ROSE.mul(smoothstep(0.44, 0.72, square)), BACK, smoothstep(0.72, 0.98, square)).mul(block.mul(1.1).add(1));
+      builder.context.irradiance.addAssign(given.mul(back).mul(float(1).sub(air.dust.mul(0.8))).mul(Math.PI));
       // and the lee side is not lit evenly either: the sky is paler to the north than over the land
       // the sun has left, so there too one face of a buttress stands off from the next
       a.mulAssign(dot(normalize(mix(n, lie, afar)), vec3(-0.2, 0.25, -0.95)).mul(steep).mul(0.6).add(1));
@@ -253,7 +289,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     if (ground) {
       // The train's bore has a colder dusk again, and a harder one: a wall that goes by in blue planes,
       // for lit timbers and lit faces to stand on.
-      const bore = boreAt(varying(attribute('att', 'vec4').z).mul(255), positionWorld);
+      const bore = boreAt(rockAtt.z.mul(255), positionWorld);
       cave.addAssign(mix(vec3(0.01, 0.02, 0.05), vec3(0.11, 0.18, 0.4), caveSide.mul(caveSide).mul(caveSide)).mul(bore).mul(float(1).sub(open)));
     }
     builder.context.irradiance.addAssign(a.mul(skyEff).mul(share).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roomFill));

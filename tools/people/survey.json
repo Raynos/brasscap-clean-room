@@ -12,6 +12,7 @@
  "skin": [0.48, 0.223, 0.129],
  "brow": 27,
  "brow tail": 54,
+ "arched brows": true,
  "freckles": 1.55,
  "lashes": { "upper": 18, "lower": 6, "length": 5 },
  "hat": "derby",

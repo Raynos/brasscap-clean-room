@@ -99,16 +99,29 @@ function onTrack(p: Poi): Mark {
 }
 
 /** The mark for a step, or undefined where the place itself is the mark (or there is none). */
-export function markFor(o: ObjectiveDef, w: MarkWorld = {}): Mark | undefined {
+export function markFor(o: ObjectiveDef, w: MarkWorld = {}, from?: V3 | null): Mark | undefined {
   const place = 'where' in o && o.where ? POI_BY_ID.get(o.where) : undefined;
   switch (o.type) {
     case 'kill':
+      if (from && w.foe && o.region === 'lazy_k' && o.where === 'lazy_k') {
+        // The two lines close separately. Point at the nearest standing man,
+        // even if he is still shooting at the house on the other side.
+        let nearest: V3 | undefined, best = Infinity;
+        for (const s of huntSpawns(o, Array.isArray(o.enemy) ? o.enemy : [o.enemy], place, o.region)) {
+          if (!s.id.startsWith('lazy_k.siege_')) continue;
+          const p = w.foe(s.id);
+          if (!p) continue;
+          const d = Math.hypot(p.x - from.x, p.z - from.z);
+          if (d < best) { best = d; nearest = p; }
+        }
+        if (nearest) return spot(nearest);
+      }
       return hunt(o, Array.isArray(o.enemy) ? o.enemy : [o.enemy], place, w, o.region);
     case 'interact':
       if (o.id === 'mission_gate') return { x: MISSION_DOOR.x + 0.9, y: MISSION_DOOR.y, z: MISSION_DOOR.z };
       return place && questPostAt(o.id, place);
     case 'collect': {
-      const lying = w.drop?.(o.item);
+      const lying = o.item === 'lazy_k_deed' ? w.running?.('foreman:caught') : w.drop?.(o.item);
       if (lying) return spot(lying);
       const from = LOOT.filter((t) => [...t.rolls, ...(t.oneOf ?? [])].some((e) => e.id === o.item)).map((t) => t.id);
       if (!from.length) return place && pickupAt(o.item, place);
