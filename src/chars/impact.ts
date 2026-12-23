@@ -62,11 +62,15 @@ export function protect({rot:r,off}: Rig, impact: Impact, u: number, gain: numbe
       bend(other,-.69,-1.51*s);
       break;
     case 'chest':
-      bend(B.armL,-.54,-.37);
-      bend(B.foreL,-1.71,-.86);
-      bend(B.armR,-.28,-.73);
-      r[B.head*3] += .28*w;
-      r[B.spine*3] += .34*w*Math.min(1,u*3);
+      bend(B.armL,-.16,-.24);
+      bend(B.foreL,-1.93,-.79);
+      bend(B.armR,.07,.19);
+      bend(B.foreR,-1.86,.74);
+      bend(B.spine,.51,0);
+      bend(B.chest,.57,.06);
+      bend(B.head,.5,-.06);
+      off[1] -= .09*w;
+      off[2] -= .106*w;
       break;
   }
 }

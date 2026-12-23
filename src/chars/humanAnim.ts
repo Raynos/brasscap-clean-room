@@ -1,6 +1,7 @@
 // Procedural animation for people: a locomotion cycle driven by speed, air
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
+import { FlyingHat } from './flyingHat';
 import { protect, fold, type Impact } from './impact';
 import { HIT_CLIPS } from './hitClips';
 import type { FightPose } from './fightPose';
@@ -698,6 +699,12 @@ export class HumanAnim {
   vy = 0;
   carry: Carry = 'none';
   fight?: FightPose;
+  private flyingHat?: FlyingHat;
+
+  loseHat(from: number) {
+    if (this.rig.index.hat !== undefined && !this.flyingHat)
+      this.flyingHat = new FlyingHat(this.human, from, this.seed);
+  }
   /** How easily he stands: 0 as V2 did, 1 with the weight well over one hip and a blade let hang by the holster. */
   loose = 0;
   /** 0..1: raising the weapon to aim (third person). */
@@ -1098,7 +1105,11 @@ export class HumanAnim {
     const hipYaw = THREE.MathUtils.clamp(back ? moveAngle - Math.sign(moveAngle) * Math.PI : moveAngle, -0.9, 0.9) * mv;
     const st = this.stride;
     if (dt > 0 && (this.plantW > 0.002 || travel > 0)) {
-      st.update(dt, this.phase, travel, heading, dyaw, hipYaw, run, sprint, this.lunge, style);
+      // One boot goes back to catch the belt. Once planted it stays put
+      // through recoil, then returns by the ordinary settling step.
+      const recoil = this.playing.find(p => p.impact && !p.done && p.clock < .31);
+      const lead = recoil ? (recoil.impact!.site === 'chest' ? -.33 : -.238) : this.lunge;
+      st.update(dt, this.phase, travel, heading, dyaw, hipYaw, run, sprint, lead, style);
       this.stepped = st.stepped;
     } else st.unsettled = false;
     const ph = this.phase * TAU;
@@ -1642,6 +1653,7 @@ export class HumanAnim {
     if (this.holdL) holdPoint(this.human, 'L', this.holdL);
     if (this.holdR) holdPoint(this.human, 'R', this.holdR);
     this.after?.(dt);
+    this.flyingHat?.update(this.human,dt);
   }
 
   /**

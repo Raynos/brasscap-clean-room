@@ -24,6 +24,7 @@ const shots={
   blades:[boss(bess,'slash'),boss(crowe,'heavy',1.2),boss(crowe,'slash')],
   stance:[deacon,bess,hobb,crowe].map(id=>take(id,'walk',walk)),
   flinches:[take(rust,'arm',hit),take(rifle,'leg',hit),take(gun,'head',hit)],
+  hats:[gun,rust,rifle].map(id=>take(id,'hat',[0,.11,.22,.36,.5,.68,.84,1.26])),
   impacts:['head','arm','chest','leg'].map(zone=>take(gun,zone,hit)),
   ground:[take(gun,'slope',fall),take(rifle,'step',fall),take(rust,'edge',fall)],
   gang:[take(rifle,'cover',pause),take(gun,'reload',pause),take(rust,'retreat',pause)],
@@ -105,6 +106,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     }
     if(['head','arm','chest','leg'].includes(act))body.flinch(.82,0,baseline?undefined:{site:act,left:false});
     if(act==='stagger')body.stagger(1.57);
+    if(act==='hat')body.die(0,false,true);
     if(floor)body.die({slope:0,step:Math.PI,edge:1.57}[act]);
     if(['heavy','slam','slash','coals','throw','charge','shot','fan'].includes(act)){
       const kind={slam:'aoe',slash:'melee',heavy:'melee',coals:'spit',fan:'shot'}[act]??act;
@@ -140,6 +142,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       else ahead=['fall','step'].includes(action)?.61:-.61;
     }
     if(['draw','holster','moving reload'].includes(action)){angle=-.98;d=2.19}
+    if(action==='hat'){angle=-.65;d=4.1;up=1.23;ahead=-.78;rise=.32}
     if(action==='roll'){angle=-1.16;d=3.56;up=.84}
     if(action==='landing'){angle=-1.06;d=3.13}
     if(action==='sabre'){angle=-.27;d=3.72}
