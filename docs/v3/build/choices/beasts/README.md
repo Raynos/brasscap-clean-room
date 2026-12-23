@@ -99,7 +99,8 @@ bird through 1.28 s of the swoop. In rig space the span closed from
 The stock comparison shows the sheet, old boxes and new herd. The last two
 rows show grazing and raising the head with a weight shift. On the simulated
 phone the first five views match the old pens. The last view moves east to
-the open range. The rack still obscures the resting steer from the gate.
+the open range. In the follow-up strip the resting steer lies east of the rack.
+The herd now mixes solid, belted, pied and dark-backed coats.
 
 The old standing prop had 344 triangles. The new standing steer uses 892
 near and 304 at 60 m. Lying down it uses 756 and 280. The nine animals

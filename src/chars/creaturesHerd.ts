@@ -44,6 +44,7 @@ function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
     [0.661, 0.885, 0.301, 0.339],
     [0.762, 0.934, 0.167, 0.195],
   ];
+  const first = m.count;
   hide(
     m,
     barrel
@@ -51,6 +52,24 @@ function steer(m: MeshBuilder, s: Stock, b: number, far: boolean) {
       .map(([z, y, w, h]) => ({ z, y, w, h, col: coat, back: shade(coat, 0.89), belly: cream, skin: body })),
     far ? 5 : 8,
   );
+  // Solid bay, a pale belt, pied haunches or a smoky saddle. Use the
+  // same coordinates at both distances. No extra layer over the hide.
+  const pattern = old ? 0 : (b / 5 + 1) % 4;
+  for (let i = first; pattern && i < m.count; i++) {
+    const x = m.pos[i * 3],
+      y = m.pos[i * 3 + 1],
+      z = m.pos[i * 3 + 2];
+    const marked =
+      pattern === 1
+        ? Math.abs(z + 0.16 + x * 0.23) < 0.23
+        : pattern === 2
+          ? (z < -0.32 && y > 0.78 + 0.2 * x) || (z > 0.19 && z < 0.63 && y < 0.9)
+          : y > 1.06 + 0.19 * x && z < 0.45;
+    if (marked) {
+      const color = shade(pattern === 3 ? flank : white, pattern === 3 ? 0.49 : 0.82);
+      for (let j = 0; j < 3; j++) m.col[i * 4 + j] = color[j];
+    }
+  }
   tube(
     [
       [[0, 0.91, 0.36], 0.302, 0.298, flank, body],
