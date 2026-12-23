@@ -143,11 +143,10 @@ export class Story implements System, Stage {
       // the dollar with Amos (a time, in seconds)
       if (activityId !== 'act_bottles' || this.step('mq02') < 3 || g.state.getFlag(BET)) return;
       const won = score < AMOS_BOTTLES;
-      g.state.setFlag(BET, won ? 1 : -1);
-      this.later(0.8, () => {
-        this.bark(won ? '2.20' : '2.21');
-        g.state.addMoney(won ? 1 : -1);
-      });
+      const dollar = won ? 1 : -1;
+      if (!g.state.addMoney(dollar)) return;
+      g.state.setFlag(BET, dollar);
+      this.later(0.8, () => this.bark(won ? '2.20' : '2.21'));
     });
     bus.on('script', ({ key, value }) => {
       if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
