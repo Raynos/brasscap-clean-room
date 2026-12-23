@@ -401,6 +401,20 @@
     return true;
   };
 
+  /** The pause menu's own button. */
+  const unstick = async (why) => {
+    P.unstuck = (P.unstuck ?? 0) + 1;
+    const p = [f0(pl().x), f0(pl().y), f0(pl().z)];
+    still();
+    hands.hold('sprint', false);
+    hands.tap('pause');
+    await sleep(700);
+    hands.click(pn('[data-act="unstuck"]'));
+    await sleep(1200);
+    if (g.rpg.panels.isOpen) hands.click(pn('[data-act="resume"]'));
+    await sleep(500);
+    log(`UNSTUCK pressed (${why}) at ${p}: now at ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)}`);
+  };
   /** Walk to within r of a point. Fights what comes. False: no way, or it took too long. */
   const goto = async (goal, r = 2, o = {}) => {
     const t0 = secs();
@@ -414,7 +428,11 @@
       if (o.until?.()) return still(), true;
       const path = plan(to, r, o.dy ?? 3);
       if (!path) {
-        if (++blocked > 3) return stall(`no way on foot to ${f0(to.x)},${f0(to.y)},${f0(to.z)}`), still(), false;
+        if (++blocked === 3 && near(pl(), 3, 2.5) < 0) {
+          await unstick('nowhere to walk to from here');
+          continue;
+        }
+        if (blocked > 3) return stall(`no way on foot to ${f0(to.x)},${f0(to.y)},${f0(to.z)}`), still(), false;
         // off the map a little (a crate, a kerb): shuffle and look again
         push(Math.random() - 0.5, Math.random() - 0.5);
         await sleep(500);
@@ -780,6 +798,7 @@
   const chase = async (id, oi) => {
     const F = g.story.chase;
     const t0 = secs();
+    let [way, drawn, was, moved] = [null, -9, { x: 0, z: 0 }, secs()];
     while (at(id) === oi && secs() - t0 < 200) {
       if (await alive()) continue;
       if (aggro(16).length && !g.horse.mounted) await fight(15);
@@ -803,10 +822,28 @@
         if (!g.horse.present || flat(g.horse.pos, pl()) > 14) await goto(() => ({ x: F.pos.x, y: F.pos.y, z: F.pos.z }), 4, { run: true, max: 5, dy: 5, until: () => at(id) !== oi || g.horse.mounted });
         continue;
       }
-      const [dx, dz] = [F.pos.x - pl().x, F.pos.z - pl().z];
+      // straight at him when he is close and the ground runs to him, else by the way there is
+      const gap = flat(F.pos, pl());
+      if (secs() - drawn > 0.8) {
+        drawn = secs();
+        way = gap > 9 ? plan({ x: F.pos.x, y: F.pos.y, z: F.pos.z }, 4, 6) : null;
+      }
+      let to = F.pos;
+      if (way) {
+        let k = 0;
+        for (let i = 1; i < way.length; i++) if (flat(pl(), way[i]) < flat(pl(), way[k])) k = i;
+        to = way[Math.min(way.length - 1, k + 7)];
+      }
+      const [dx, dz] = [to.x - pl().x, to.z - pl().z];
       turn(Math.atan2(dx, dz), -0.1, 0.25);
       push(dx, dz);
-      hands.hold('sprint', true);
+      hands.hold('sprint', gap > 9);
+      // wedged: what a player does is open the menu and press Unstuck
+      if (flat(pl(), was) > 1.5) (was = { x: pl().x, z: pl().z }), (moved = secs());
+      else if (secs() - moved > 5) {
+        await unstick('on the horse');
+        moved = secs();
+      }
       await sleep(60);
     }
     hands.hold('sprint', false);
@@ -936,7 +973,16 @@
       }
       case 'event': {
         const key = o.key ?? '';
-        if (key === 'opening:hand') return roofs(1, () => at(id) !== oi, 150);
+        if (key === 'opening:hand') {
+          const [c0, op] = [g.story.clock, g.story.opening];
+          let hand = 0;
+          const ok = await roofs(1, () => {
+            if (!hand && g.story.director.scene) hand = g.story.clock;
+            return at(id) !== oi;
+          }, 150);
+          log(`the opening, on the game's own clock: roofs from ${f0(c0)} s to ${f0(hand)} s, over at ${f0(g.story.clock)} s, hauled back ${op.caught ?? 0} times`);
+          return ok;
+        }
         if (key === 'foreman:caught') return chase(id, oi);
         if (key.startsWith('lariat:')) {
           if (w) await goto(w, 22, { max: 500, dy: 9 });
