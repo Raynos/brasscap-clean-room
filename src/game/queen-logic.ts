@@ -14,6 +14,8 @@ export const HUNT = {
   drop: 8,
   /** Sato's speed through the tunnels with her behind, and when running for the trestle, m/s. */
   run: 24,
+  /** Under the rock with her on the roofs behind, m/s: the bore is 40 seconds long, room for six bites. */
+  bore: 15,
   /** And in the open, where she can reach the cars: line speed, straight through the Halt, m/s. */
   cruise: 12.8,
   /** The train's brakes, m/s² (game/train.ts slows at this). */
@@ -23,6 +25,29 @@ export const HUNT = {
   /** Seconds after she falls before the train moves again. */
   after: 6,
 } as const;
+
+/** Under the rock: how she comes up behind the drifter, along the cars. */
+export const BORE = {
+  /** She comes out of the dark from this far back, m, and lies this far off between bites. */
+  far: 46,
+  near: 12.5,
+  /** How fast she comes up, and drops back, m/s. */
+  come: 17,
+  leave: 26,
+  /** The drifter this far into the tunnel before she comes, and this far from its end when she leaves, m. */
+  into: 24,
+  out: 60,
+} as const;
+
+/** Is there room for her on the roofs: the drifter well inside, and the way out not too near? */
+export function boreRoom(tunnels: readonly Span[], s: number, length: number): { in: boolean; left: number } {
+  for (const t of tunnels) {
+    const p = s < t.s0 ? s + length : s;
+    if (p < t.s0 || p > t.s1) continue;
+    return { in: p - t.s0 > BORE.into && t.s1 - p > BORE.out, left: t.s1 - p };
+  }
+  return { in: false, left: 0 };
+}
 
 export interface Span {
   s0: number;
