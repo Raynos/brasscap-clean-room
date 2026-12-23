@@ -26,6 +26,20 @@ function stage() {
 }
 
 describe('the Queen’s wake', () => {
+  it('throws the available spray outside the trestle crossing without moving the jaw drip', () => {
+    const { fx } = stage();
+    const centre = new THREE.Vector3(342, 8.2, 160);
+    fx.queenWake(at, true, 0.4, up, { centre, radius: 3.057 });
+    const drops = fx['ps'].filter(p => p.shape === 'drop' && p.life > 0);
+    expect(drops).toHaveLength(5);
+    expect(drops.filter(p => p.y === up.y)).toHaveLength(1);
+    for (const p of drops.filter(p => p.y !== up.y)) {
+      const x = p.x - centre.x, z = p.z - centre.z;
+      expect(Math.hypot(x, z)).toBeGreaterThan(3.057);
+      expect(x * p.vx + z * p.vz).toBeGreaterThan(0);
+      expect(p.vy).toBeGreaterThan(0);
+    }
+  });
   it('raises foam at the water crossing and resets the slot for a flat ripple', () => {
     const { fx, mesh, scene, step } = stage();
     const centre = new THREE.Vector3(4, 1, -2);
@@ -40,7 +54,7 @@ describe('the Queen’s wake', () => {
     const crest = () => {
       let high = 0;
       for (let j = mesh.geometry.drawRange.count - 96 * 3; j < mesh.geometry.drawRange.count; j++) {
-        if (c.getX(j) < 1.6) continue;
+        if (c.getX(j) < 1) continue;
         expect(Math.hypot(p.getX(j)-4, p.getZ(j)+2)).toBeLessThan(3.6);
         high = Math.max(high,p.getY(j));
       }
