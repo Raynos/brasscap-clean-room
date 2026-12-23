@@ -312,9 +312,6 @@ describe('turn-in, rewards and scripts', () => {
     expect(st.owed()).toEqual([]);
   });
 
-  it('a quest gift of a gun goes into an empty hand, and waits if the bags are full', () => {
-    const st = stateAt(2);
-    const log = new QuestLog(st, [base({ id: 'g', onAccept: ['give:rev_navy'] })]);
   it('full bags never keep a quest item out, and one takes no room from anything else', () => {
     // (reloaded with full bags, the spectacles and the switch key were never given back, whatever was sold after)
     for (const [def, id, i, item] of [['mq09', 'mq10', 6, 'engineers_spectacles'], ['mq12', 'mq13', 0, 'switch_key']] as const) {
@@ -335,6 +332,9 @@ describe('turn-in, rewards and scripts', () => {
     expect(st.inv.free).toBe(0);
   });
 
+  it('a quest gift of a gun goes into an empty hand, and waits if the bags are full', () => {
+    const st = stateAt(2);
+    const log = new QuestLog(st, [base({ id: 'g', onAccept: ['give:rev_navy'] })]);
     log.accept('g');
     expect(st.save.equipped.ranged).toBe('rev_navy');
     expect(st.inv.count('rev_navy')).toBe(0);
@@ -511,7 +511,10 @@ describe('tracking and waypoints', () => {
     const log = new QuestLog(stateAt(1), [def, next]);
     expect(log.waypoints()[0]).toMatchObject({ questId: 'w', npc: 'larkin', poi: 'sheriff_office' });
     log.accept('w');
-    expect(log.waypoints()).toEqual([{ questId: 'w', label: 'Coyote', x: 250, z: 8, poi: 'north_trailhead' }]);
+    // (on the nearest of them, not on the gate they are said to be near)
+    const pack = log.waypoints()[0]!;
+    expect(pack).toMatchObject({ questId: 'w', label: 'Coyote', poi: 'north_trailhead' });
+    expect(Math.min(...SPAWNS.filter((x) => x.def === 'coyote').map((x) => Math.hypot(x.x - pack.x, x.z - pack.z)))).toBeLessThan(0.1);
     kill('coyote', at('north_trailhead'));
     expect(log.waypoints()[0]).toMatchObject({ poi: 'mission_gate', label: 'Gate' });
     bus.emit('interact', { id: 'gate', kind: 'door' });

@@ -902,6 +902,17 @@ export class Mobs implements System, MobHost {
     return !!h && !m.aggro && !!m.spawnId && Math.hypot(m.wpos.x - h.x, m.wpos.z - h.z) < h.r;
   }
 
+  /** Where the one from a spawn stands: null if it is dead, or not to be met now; undefined if it is only not up yet. */
+  foeAt(spawnId: string): THREE.Vector3 | null | undefined {
+    const g = this.game;
+    const st = (this.byId ??= new Map(this.spawns.map((x) => [x.s.id, x]))).get(spawnId);
+    if (!st) return undefined;
+    if (st.mob) return st.mob.dead || st.mob.gone ? null : st.mob.wpos;
+    const { ifFlag, unlessFlag } = st.s;
+    return g.time < st.nextAt || (ifFlag && !g.state.getFlag(ifFlag)) || (unlessFlag && g.state.getFlag(unlessFlag)) ? null : undefined;
+  }
+  private byId: Map<string, SpawnState> | null = null;
+
   /** Is anyone who lives here, and is not lying dead, within `r` metres of a spot? */
   campNear(x: number, z: number, r = 22): boolean {
     const g = this.game;

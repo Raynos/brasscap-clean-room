@@ -192,6 +192,8 @@ export class Rpg implements System {
     this.daily = new Daily(g);
     // waypoints to a person point at where they stand, not at their place's POI
     this.quests.npcAt = (id) => this.npcs.get(id)?.pos;
+    // and to a hunt, at whoever of them is still standing
+    this.quests.markWorld = { foe: (id) => g.mobs.foeAt(id), drop: (id) => g.pickups.lying(id) };
     for (const a of this.npcs.list) {
       this.npcTags.set(a, this.tags.add(a.pos, a.tagHeight, a.def.name, a.def.role));
       this.interact.add({
@@ -257,14 +259,14 @@ export class Rpg implements System {
       : new Autosave({
           storage: defaultStorage(),
           world: g.worldStamp,
-          get: () => {
-            const s = st.save;
           mark: g.loaded.mark,
           may: inPlay,
           onStale: () => {
             if (!this.toldStale) bus.emit('toast', { text: 'You have played on in another tab. Nothing is saved here: reload to carry on from there.', kind: 'warn' });
             this.toldStale = true;
           },
+          get: () => {
+            const s = st.save;
             // never the spot he is in now (a car's roof, a crease, the rock): the last open ground, else the post
             s.pos = g.unstuck.spotToSave();
             return s.hp > 0 ? s : { ...s, hp: 1 };
@@ -288,21 +290,19 @@ export class Rpg implements System {
     };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flush();
+      else this.reloadIfStale();
     });
     addEventListener('pagehide', flush);
-      else this.reloadIfStale();
-
-    this.ui = { update: (dt) => this.uiUpdate(dt) };
     // (a page a phone froze, or the back button kept, wakes as it was)
     addEventListener('pageshow', (e) => {
       if (e.persisted) this.reloadIfStale();
     });
     document.addEventListener('resume', () => this.reloadIfStale());
+
+    this.ui = { update: (dt) => this.uiUpdate(dt) };
     this.refresh();
   }
 
-  /** Write the save now (Save & Quit). */
-  saveNow(): void {
   private toldStale = false;
 
   /** This page's game is older than the one stored: load that one. (What was played here was written as it was left.) */
@@ -313,6 +313,8 @@ export class Rpg implements System {
     return true;
   }
 
+  /** Write the save now (Save & Quit). */
+  saveNow(): void {
     this.autosave?.flush(true);
   }
 

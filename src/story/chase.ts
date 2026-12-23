@@ -22,6 +22,11 @@ export class Chase {
     private readonly st: Story,
   ) {}
 
+  /** Where the foreman is, while he is running. */
+  get at(): THREE.Vector3 | undefined {
+    return this.body && this.over <= 0 ? this.pos : undefined;
+  }
+
   update(dt: number): void {
     const step = this.st.step('mq03');
     if (this.over > 0) {

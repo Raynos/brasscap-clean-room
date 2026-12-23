@@ -101,6 +101,11 @@ export class Story implements System, Stage {
     this.director = new SceneDirector(new GameLens(g), this);
     this.opening = new Opening(g, this);
     this.chase = new Chase(g, this);
+    g.rpg.quests.markWorld.running = (key) => {
+      if (key === 'foreman:caught') return this.chase.at;
+      const run = g.extras.happenings.run;
+      return run?.def.id === key ? run.site : undefined;
+    };
     g.uiSystems.push({ update: (dt) => this.tick(dt) });
     // the cord in the cab
     g.rpg.interact.add({

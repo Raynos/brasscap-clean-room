@@ -20,7 +20,7 @@ import { QUESTS } from '../data/quests';
 import type { Game } from '../game';
 import type { QuestLog } from '../quests/questlog';
 import type { Interactions } from './logic';
-import { BRASSCAP_RAIL, TRAVEL_AT, TRAVEL_OFFSET, travelSpotAt, type TravelSpot } from './posts';
+import { BRASSCAP_RAIL, pickupAt, pickupTurn, POST_OFFSET, QUEST_POSTS, TRAVEL_AT, TRAVEL_OFFSET, travelSpotAt, type TravelSpot } from './posts';
 
 export interface Placeholder {
   /** Quest interact id, or `travel:<poi>`. */
@@ -32,24 +32,6 @@ export interface Placeholder {
   /** Prompt text. */
   label: string;
 }
-
-/** Quest interact ids → where their stand-in post goes (POI + offset, metres). */
-const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string }> = {
-  // at the door of the cage on Ma Hobb's wharf (world/places/houses.ts)
-  wen_cage: { dx: 5.2, dz: -2.5, label: 'Cut Wen Li loose' },
-  // at the Pump House driver's stand, the bare valve spindle (world/places/mines-north.ts): (304.9, 57.95) off pump_house (300, 60)
-  main_pump: { dx: 4.9, dz: -2.05, label: 'Fit the valve wheel' },
-  // clear of the points lever's collider at (335, 474): (337.4, 475.2) off underhalt (330, 470)
-  deep_line_points: { dx: 7.4, dz: 5.2, label: 'Throw the points' },
-  wire_splice_hill: { dx: 2, dz: -2.5, label: 'Splice the wire' },
-  boot_hill_ossuary: { dx: -3, dz: -4, label: 'Lay the lockets to rest' },
-  wire_splice_needles: { dx: 3, dz: -3, label: 'Splice the wire' },
-  hollis_cellar_door: { dx: 4, dz: -2, label: 'Open the storm cellar' },
-  gate_rock_powder: { dx: -4.4, dz: 4.6, label: 'Light the powder store' },
-  // in the Singing Cave itself (world/mines.ts singing_cave, floor 13), facing the hole that sings, not by the Sump
-  singing_cave: { dx: -55.5, dz: 34.6, label: 'Listen at the cave' },
-  section_crew_tags: { dx: 3, dz: -2, label: 'Search for the tags' },
-};
 
 /** Quest interacts the world has real art (and its own prompt) for: no stand-in post. */
 const BUILT = new Set(['mission_gate']);
@@ -64,7 +46,7 @@ export const PLACEHOLDERS: Placeholder[] = (() => {
     for (const o of q.objectives) {
       if (o.type !== 'interact' || seen.has(o.id) || BUILT.has(o.id)) continue;
       seen.add(o.id);
-      const spec = QUEST_POSTS[o.id] ?? { dx: 2, dz: 2, label: o.text };
+      const spec = QUEST_POSTS[o.id] ?? { ...POST_OFFSET, label: o.text };
       out.push({ id: o.id, kind: 'quest', poi: o.where ?? 'brasscap', dx: spec.dx, dz: spec.dz, label: spec.label });
     }
   }
@@ -267,16 +249,11 @@ export class RpgProps {
       if (!prop) {
         const p = poiById.get(pk.poi);
         if (!p) continue;
-        // a little off the POI so it does not sit inside whatever marks the place
-        let h = 0;
-        for (let i = 0; i < pk.item.length; i++) h = (h * 31 + pk.item.charCodeAt(i)) | 0;
-        const a = ((h >>> 0) % 360) * (Math.PI / 180);
-        const dx = Math.cos(a) * 4;
-        const dz = Math.sin(a) * 4;
-        prop = this.makeProp(key, p.x + dx, this.groundAt(p, dx, dz), p.z + dz, true, true);
+        const at = pickupAt(pk.item, p);
+        prop = this.makeProp(key, at.x, this.groundAt(p, at.x - p.x, at.z - p.z), at.z, true, true);
         prop.beam = this.beam();
         prop.group.add(this.solid(this.bagGeo, this.brass), prop.beam);
-        prop.group.rotation.y = a;
+        prop.group.rotation.y = pickupTurn(pk.item);
         this.pickups.set(key, prop);
         const item = pk.item;
         const pr = prop;
