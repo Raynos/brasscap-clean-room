@@ -65,6 +65,8 @@ export interface ActivityDef {
   desc: string;
   /** Where the prompt post stands, and the way a run faces. */
   start: ExtraSite & { yaw: number };
+  /** Where the post stands instead, when its lamp at the start would be in the way of the shot (within a step or two). */
+  post?: { x: number; z: number };
   /** The start stands on Brasscap Halt's platform deck, not the ground. */
   onHalt?: boolean;
   /** What the score is: points / a time in seconds / things hit. */
@@ -128,6 +130,7 @@ export const ACTIVITIES: ActivityDef[] = [
     kind: 'bottles',
     desc: 'Six bottles on the fence rail. Break them all, fast.',
     start: { x: 150, z: 78, yaw: S },
+    post: { x: 148, z: 77.8 },
     score: 'time',
     higherIsBetter: false,
     limit: 24,
