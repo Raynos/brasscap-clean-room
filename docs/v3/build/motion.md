@@ -64,6 +64,9 @@ The gang signals, peeks, reloads after a burst and reacts to losing a leader.
 The player's moving reload follows roundsIn within 0.30 mm at the gate.
 The lead boot advances 24 cm before the cut. The roll now stays in contact
 through the tuck. Fight rules, damage, warning times and targeting are unchanged.
+Every third roll slips the courier's hat between her shoulders. She lifts it
+by the left brim after 1.5 seconds of calm. The hand stayed within 1 mm
+of the mark on two lifts in six rolls. People will add the visible cord.
 
 ## Cost and proof
 

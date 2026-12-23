@@ -17,6 +17,7 @@ const pet=['drifter','amos','larkin'].map(id=>take(id,'pet',[0,.31,.65,1.18,1.82
 const street=['townswoman_a','townsman_b','miner'].map(id=>take(id,'shots',[0,.15,.27,.54,.73,.98,1.33,1.79]));
 const shots={
   pet,profilePet:pet,
+  hatReturn:['slip','put on','back'].map((label,i)=>hero('cord '+label,i?[.87,2.12,2.31,2.47,2.63,2.78,2.95,3.31]:[0,.16,.31,.41,.49,.57,.68,.89])),
   release:[[bess,1.4],[crowe,1.2],[deacon,2.65]].map(([id,t])=>take(id,id===deacon?'bell':'steam',[0,.15,t*.43,t*.68,t-.08,t,t+.09,t+.24])),
   profile:[boss(deacon,'bell',1.55),boss(bess,'steam'),boss(crowe,'charge'),boss(hobb,'kegs',1.8)],
   bess:[boss(bess,'slam',1.2),boss(bess,'heavy'),boss(bess,'coals')],
@@ -136,6 +137,13 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(act==='holster'){new BodyDraw(h,anim).away(gun,()=>gun.mesh.removeFromParent());anim.aim=0}
     if(act==='sabre')anim.play('slash_1',{land:{at:.275,hit:.35}});
     if(act==='roll')anim.play('roll');
+    if(act.startsWith('cord ')){
+      if(!baseline)for(let i=0;i<2;i++){
+        anim.play('roll');
+        for(let j=0;j<90;j++)anim.update(1/60);
+      }
+      anim.play('roll');
+    }
     if(act==='rise')anim.play('rise_back',{speed:.95/.8});
     if(act==='last')anim.play('death_back');
     if(act==='fall')anim.play('death_fwd');
@@ -202,6 +210,12 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     }
     if(['draw','holster','moving reload'].includes(action)){angle=-.98;d=2.19}
     if(action==='hat'){angle=-.65;d=4.1;up=1.23;ahead=-.78;rise=.32}
+    if(action.startsWith('cord ')){
+      angle=action==='cord back'?2.69:action==='cord slip'?1.76:1.27;
+      up=action==='cord slip'?.94:1.45;
+      d=action==='cord slip'?3.94:2.83;
+      rise=.14;
+    }
     if(action==='roll'){angle=-1.16;d=3.56;up=.84}
     if(action==='landing'){angle=-1.06;d=3.13}
     if(action==='sabre'){angle=-.27;d=3.72}
