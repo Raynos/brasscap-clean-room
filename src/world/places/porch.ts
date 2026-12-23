@@ -144,7 +144,7 @@ export function boardwalk(m: MeshBuilder, s: WalkSpec): void {
 export type Finish = 'sawn' | 'scroll';
 
 /** A bevelled post on a plinth, with a cap for the beam to sit on. */
-function postAt(m: MeshBuilder, x: number, z: number, y0: number, y1: number, col: Col, fin: Finish, seed: number): void {
+export function postAt(m: MeshBuilder, x: number, z: number, y0: number, y1: number, col: Col, fin: Finish, seed: number): void {
   const t = 0.155;
   const base = mixCol(col, WOOD.grey, 0.3);
   const hp = 0.3;
@@ -171,7 +171,7 @@ function postAt(m: MeshBuilder, x: number, z: number, y0: number, y1: number, co
 }
 
 /** A bracket in the corner between a post and the beam over it, on the side `s` of the post. */
-function bracket(m: MeshBuilder, x: number, z: number, y: number, s: 1 | -1, col: Col, fin: Finish): void {
+export function bracket(m: MeshBuilder, x: number, z: number, y: number, s: 1 | -1, col: Col, fin: Finish): void {
   const t = 0.0775;
   if (fin === 'sawn') {
     baulk(m, [x + s * t, y - 0.52, z], [x + s * 0.56, y + 0.02, z], 0.075, 0.085, shade(col, 0.94), { caps: 0, seed: 3 });

@@ -164,7 +164,7 @@ export class NpcActor {
   /** Tell a body of V3 where it is seen from, once it is posed: its level, its face, and whom it looks at. */
   seen(dt: number, game: Game): void {
     const h = this.human;
-    if (h?.update && h.root.visible) h.update(dt, game.gfx.camera, this.dist < 11 ? _a.copy(game.player.pos).setY(game.player.pos.y + 1.6) : null);
+    if (h?.update) h.update(dt, game.gfx.camera, h.root.visible && this.dist < 11 ? _a.copy(game.player.pos).setY(game.player.pos.y + 1.6) : null);
   }
 
   /** Put the feet on whatever is solid under the spot (boardwalks, mine floors). */
@@ -480,6 +480,7 @@ export class NpcActors {
       a.dist = Math.abs(dy) > 30 ? Infinity : Math.sqrt(dx * dx + dz * dz);
       if (a.dist > HIDE_RANGE) {
         if (a.human && a.human.root.visible) a.human.root.visible = false;
+        if (a.human?.update) a.seen(dt, g);
         if (a.barkLeft > 0) a.tickBark(dt);
         continue;
       }
@@ -497,9 +498,10 @@ export class NpcActors {
       a.fight = fighting && a.dist < FIGHT_RANGE;
       if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed) {
         const idle = idleOf(a.def, g.rpg.quests.past);
-        a.say(idle[Math.floor(Math.random() * idle.length)] ?? '');
+        const line = g.extras.talk.say(idle, Math.random);
+        if (line) a.say(line);
         a.resetBark();
-        this.barkGap = 9;
+        if (line) this.barkGap = 9;
       }
       a.update(dt, p.x, p.y, p.z, this.frame, g);
       a.seen(dt, g);

@@ -1,3 +1,4 @@
+import { laySiding } from './railway-siding';
 import { MeshBuilder, shade } from '../../chars/build';
 import type { Dresser } from '../dress';
 import { trackFrame } from '../rail';
@@ -135,7 +136,10 @@ function haltFittings(d: Dresser, s: number) {
 
 /** The front 1.6 m of each platform stays clear for boarding. */
 export function stationEquipment(d: Dresser, s: number, side: -1 | 1) {
-  if (side < 0) haltFittings(d, s);
+  if (side < 0) {
+    haltFittings(d, s);
+    laySiding(d);
+  }
   const stand = (build: (m: MeshBuilder) => void, x: number, z: number, yaw = 0, radius = 0, height = 0) => {
     const f = trackFrame(s + z);
     d.place(f.x, f.z, f.yaw, m => {

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { SUN_DIR } from './atmosphere';
-import { lights } from './lit';
+import { indoors, lights } from './lit';
 
 /**
  * The light that draws the edge of a body: the low sun wherever there is sky, the nearest lamp under
@@ -49,9 +49,13 @@ export interface Key {
 
 const _p = new THREE.Vector3();
 
+/** Is `p` under the roof of the room the light knows of (lit.ts `indoors`)? The probes know nothing of roofs. */
+const inRoom = (p: THREE.Vector3): boolean =>
+  Math.abs(p.x - indoors.mid.x) < indoors.half.x && Math.abs(p.y - indoors.mid.y) < indoors.half.y && Math.abs(p.z - indoors.mid.z) < indoors.half.z;
+
 /** The light that draws the edge of a body whose chest is at `p`. */
 export function pickKey(p: THREE.Vector3, out: Key): Key {
-  const sky = THREE.MathUtils.smoothstep(keyAir.sky(p), 0.06, 0.3);
+  const sky = inRoom(p) ? 0 : THREE.MathUtils.smoothstep(keyAir.sky(p), 0.06, 0.3);
   if (sky > 0.5) {
     out.dir.copy(SUN_DIR);
     // (it still reaches in at the mouth of a tunnel, where a foe is a black shape against the day)
