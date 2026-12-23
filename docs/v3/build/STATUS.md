@@ -296,7 +296,18 @@ land holds.
 - All packs together: 2.69 MB of the 3 MB allowed.
 - Not in it: Beasts' new fights and Mare's Queen, the nine Tin Hand, Jim's new
   body, drifters two and three, the voices recorded today.
-- TESTLINE
+- Whole suite on 81aab260, busy Mac: 1,945 passed, 2 skipped, none failed. After
+  it one change, quest 2's rim scene: 169 story tests, type check and build
+  clean; the whole suite was not run again.
+- Found on the way and mended: on the phone things close by in town kept their
+  far shapes, for the store was full of far ones (1b839a8b: the shortening of
+  reach went from 0.14 to 1.0 at five places); a boulder with a flat lid
+  (10e2fb96); a loot stack in the gate at the Widow's Bend (1b615ad2); Amos's
+  talk at the rim that began in Hester's garden (Judge).
+- Known and not mended: on a desktop the mouse no longer turns the view after a
+  talk until one clicks; the siege of the Lazy K is no siege; a foe that breaks
+  off cannot be hurt; Bess strikes unseen in her own entrance (mended in the
+  tenth).
 
 ## Open
 

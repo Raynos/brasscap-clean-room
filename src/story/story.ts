@@ -35,7 +35,7 @@ import { HEARD, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
-import { HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
+import { atEnd, HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
 import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
 import { FALLS } from './sets/marks';
@@ -673,8 +673,11 @@ export class Story implements System, Stage {
         this.signalled = true;
         this.signal();
       }
-      this.set?.tick(this.director.t, dt);
-      this.director.update(dt, g.gfx.camera.aspect);
+      // The killing blow freezes play and then runs it at quarter speed.
+      // The fall has its own eight seconds, including the hold on the eye.
+      const sceneDt = this.director.scene?.id === 'falls' ? g.realDt : dt;
+      this.set?.tick(this.director.t, sceneDt);
+      this.director.update(sceneDt, g.gfx.camera.aspect);
     } catch (error) {
       this.abort(error);
       this.finishInsert(error);
@@ -836,7 +839,7 @@ export class Story implements System, Stage {
       const id = this.due(q);
       if (!id) continue;
       if (this.seen(id)) return bus.emit('script', { key: `scene:${id}` });
-      if (id === 'rim' && this.near('amos', 7)) {
+      if (id === 'rim' && this.near('amos', 7) && atEnd(HOME_BY_THE_RIM, this.npcAt('amos')!.pos)) {
         this.face('amos');
         // the train comes over the river as you look
         if (!g.train.riding) g.train.jump(g.train.haltS - 95);

@@ -21,6 +21,7 @@ import type { Job } from './workTools';
 import * as THREE from 'three';
 import { B, HUMAN, type Humanoid } from './humanoid';
 import { Rig, Spring, solveLimb, twoBone } from './rig';
+import { carryHammer, shaftGrip } from './shaft';
 import { Stride, WALKS, cadence, type Walk } from './stride';
 import type { WeaponModel } from './weapons';
 
@@ -885,11 +886,7 @@ export class HumanAnim {
     const marker = new THREE.Object3D();
     const socket = side === 'L' ? this.human.sockets.handL : this.human.sockets.handR;
     if (this.human.update) {
-      // The courier's fingers close diagonally. The 32 mm shaft fits
-      // between palm and fingers before they curl all the way into a fist.
-      const dir = side === 'R' ? 1 : -1;
-      marker.position.set(.028 * dir, -.03, -.018);
-      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(-.04*dir,1,.69).normalize());
+      shaftGrip(marker, side);
       socket.userData.gripCurl = .60;
     }
     socket.add(marker);
@@ -1227,7 +1224,7 @@ export class HumanAnim {
       const belt = hold(beat, 4.6, 9.4);
       // In a close shot the hand stops at the chest, clear of the face.
       const shade = hold(beat, 10.9, 13.8) * (this.inDialogue ? .54 : 1);
-      const right = this.carry === 'none' && character >= -.3;
+      const right = this.carry === 'none' && !this.human.parts.hammer && character >= -.3;
       const side = right ? -1 : 1;
       const arm = 3 * (right ? B.armR : B.armL);
       const free = this.carry === 'none' || this.carry === 'blade' ? idle : 0;
@@ -1784,6 +1781,8 @@ export class HumanAnim {
     if (this.holdL) holdPoint(this.human, 'L', this.holdL);
     if (this.holdR) holdPoint(this.human, 'R', this.holdR);
     this.after?.(dt);
+    if (parts.hammer) carryHammer(human, parts.hammer,
+      onFoot && !this.holdR && !this.weapon && !this.aim && !this.speech && !this.acting && !this.pat && !this.rollHat && this.carry === 'none');
     this.pat?.hand(this.human);
     this.shutters?.hands(this.human);
     this.rollHat?.dress(this.human);

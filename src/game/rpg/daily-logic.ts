@@ -37,6 +37,8 @@ export interface PosterTemplate {
   text: string;
   /** Enemy ids that count (a rare of one counts too). */
   targets: string[];
+  /** Where they count: the regions of the camps they come from. */
+  regions: string[];
   need: number;
   /** The level band's floor: posted for drifters at or above it. */
   level: number;
@@ -44,21 +46,21 @@ export interface PosterTemplate {
 
 /** Work the County pays for any day: thinning what comes back to the roads. */
 export const POSTER_POOL: PosterTemplate[] = [
-  { id: 'coyotes', name: 'Coyotes on the Stage Road', text: 'Coyotes taking calves along the Stage Road. 8 hides, paid on sight.', targets: ['coyote'], need: 8, level: 1 },
-  { id: 'rustlers', name: 'Rustlers at the Lazy K', text: 'Rustlers cutting the Lazy K fence. Run off 6.', targets: ['rustler', 'rustler_gun'], need: 6, level: 1 },
-  { id: 'rattlers', name: 'Rattlers in the Wash', text: 'The wash is crawling. Kill 6 rattlesnakes before the stage horses go lame.', targets: ['rattler'], need: 6, level: 1 },
-  { id: 'cutthroats', name: 'Tin Hand in the Needles', text: 'Tin Hand cutthroats and gunhands in the Needles. 6 of them, any make.', targets: ['tin_cutthroat', 'tin_gunhand'], need: 6, level: 4 },
-  { id: 'graves', name: 'Robbers on Boot Hill', text: 'Graves dug up again on Boot Hill. 5 robbers, no questions.', targets: ['grave_robber'], need: 5, level: 4 },
-  { id: 'wyrmlings', name: 'Wyrmling Clutch', text: 'Wyrmlings out of the rocks and into the corrals. 6.', targets: ['wyrmling'], need: 6, level: 4 },
-  { id: 'riflemen', name: 'Riflemen over the Draw', text: 'Tin Hand riflemen and dynamiters over Stagecoach Draw. 6.', targets: ['tin_rifleman', 'tin_dynamiter'], need: 6, level: 7 },
-  { id: 'scorpions', name: 'Scorpions in Perdition', text: 'Giant scorpions in Perdition. 5 tails for the assayer.', targets: ['scorpion'], need: 5, level: 7 },
-  { id: 'cougars', name: 'Cougar Trouble', text: 'Cougars on the gulch trail. 4 pelts.', targets: ['cougar'], need: 4, level: 7 },
-  { id: 'bruisers', name: 'Tin Hand on the Rim', text: 'Bruisers, riders and shotgunners on the High Rim. 6.', targets: ['tin_bruiser', 'tin_rider', 'tin_shotgunner'], need: 6, level: 10 },
-  { id: 'canyon', name: 'Canyon Wyrms', text: 'Canyon wyrms nesting under the Sorrow trestle. 4.', targets: ['canyon_wyrm'], need: 4, level: 10 },
-  { id: 'jumpers', name: 'Claim Jumpers', text: 'Claim jumpers and sappers in the Consolidated. 6.', targets: ['claim_jumper', 'blast_sapper'], need: 6, level: 13 },
-  { id: 'crawlers', name: 'Lode Crawlers', text: 'Lode crawlers in the Workings. 6, and mind the walls.', targets: ['lode_crawler', 'cave_bat'], need: 6, level: 13 },
-  { id: 'tinplate', name: "Crowe's Own", text: 'Tinplate guards and marksmen still holding the Hollow. 6.', targets: ['tinplate_guard', 'tinplate_marksman'], need: 6, level: 16 },
-  { id: 'deep', name: 'The Deep Ones', text: 'Deep crawlers and silverbacks in the Deep Workings. 4.', targets: ['deep_crawler', 'silverback_wyrm'], need: 4, level: 16 },
+  { id: 'coyotes', name: 'Coyotes on the Stage Road', text: 'Coyotes taking calves along the Stage Road. 8 hides, paid on sight.', targets: ['coyote'], regions: ['stage_road'], need: 8, level: 1 },
+  { id: 'rustlers', name: 'Rustlers on the Stage Road', text: 'Rustlers along the Stage Road and under Telegraph Hill. Run off 6.', targets: ['rustler', 'rustler_gun'], regions: ['stage_road', 'telegraph_hill'], need: 6, level: 1 },
+  { id: 'rattlers', name: 'Rattlers in the Wash', text: 'The wash is crawling. Kill 6 rattlesnakes before the stage horses go lame.', targets: ['rattler'], regions: ['stage_road', 'telegraph_hill'], need: 6, level: 1 },
+  { id: 'cutthroats', name: 'Tin Hand in the Needles', text: 'Tin Hand cutthroats and gunhands in the Needles. 6 of them, any make.', targets: ['tin_cutthroat', 'tin_gunhand'], regions: ['needles'], need: 6, level: 4 },
+  { id: 'graves', name: 'Robbers on Boot Hill', text: 'Graves dug up again on Boot Hill. 5 robbers, no questions.', targets: ['grave_robber'], regions: ['boot_hill'], need: 5, level: 4 },
+  { id: 'wyrmlings', name: 'Wyrmling Clutch', text: 'Wyrmlings out of the rocks and into the corrals. 6.', targets: ['wyrmling'], regions: ['needles', 'lazy_k', 'boot_hill'], need: 6, level: 4 },
+  { id: 'riflemen', name: 'Riflemen over the Draw', text: 'Tin Hand riflemen and dynamiters over Stagecoach Draw. 6.', targets: ['tin_rifleman', 'tin_dynamiter'], regions: ['draw'], need: 6, level: 7 },
+  { id: 'scorpions', name: 'Scorpions round Perdition', text: 'Giant scorpions round Perdition, in the gulch and up the Draw. 5 tails for the assayer.', targets: ['scorpion'], regions: ['perdition', 'gulch', 'draw'], need: 5, level: 7 },
+  { id: 'cougars', name: 'Cougar Trouble', text: 'Cougars on the gulch trail and in Stagecoach Draw. 4 pelts.', targets: ['cougar'], regions: ['gulch', 'draw'], need: 4, level: 7 },
+  { id: 'bruisers', name: 'Tin Hand in the Sorrow', text: 'Bruisers, riders and shotgunners down in the Sorrow. 6.', targets: ['tin_bruiser', 'tin_rider', 'tin_shotgunner'], regions: ['sorrow'], need: 6, level: 10 },
+  { id: 'canyon', name: 'Canyon Wyrms', text: 'Canyon wyrms nesting under the Sorrow trestle. 4.', targets: ['canyon_wyrm'], regions: ['sorrow'], need: 4, level: 10 },
+  { id: 'jumpers', name: 'Claim Jumpers', text: 'Claim jumpers and sappers in the Consolidated. 6.', targets: ['claim_jumper', 'blast_sapper'], regions: ['consolidated'], need: 6, level: 13 },
+  { id: 'crawlers', name: 'Lode Crawlers', text: 'Lode crawlers and bats in the Hollow. 6, and mind the walls.', targets: ['lode_crawler', 'cave_bat'], regions: ['hollow'], need: 6, level: 13 },
+  { id: 'tinplate', name: "Crowe's Own", text: 'Tinplate guards and marksmen still holding Underhalt. 6.', targets: ['tinplate_guard', 'tinplate_marksman'], regions: ['underhalt'], need: 6, level: 16 },
+  { id: 'deep', name: 'The Deep Ones', text: 'Deep crawlers and silverbacks in the Deep Workings. 4.', targets: ['deep_crawler', 'silverback_wyrm'], regions: ['deep_workings'], need: 4, level: 16 },
 ];
 
 /** How many posters a day. */
@@ -91,9 +93,12 @@ export function dailyPosters(day: string, level: number, pool = POSTER_POOL, n =
   return keyed.slice(0, n).map(({ t }) => ({ ...t, ...posterPay(t) }));
 }
 
-/** Does a kill of `defId` (or a rare whose look is its common's) count for the poster? */
-export function countsFor(p: PosterTemplate, defId: string, look?: string): boolean {
-  return p.targets.includes(defId) || (look !== undefined && p.targets.includes(look));
+/**
+ * Does a kill of `defId` (or a rare whose look is its common's) count for the poster?
+ * Only out of a camp in its own country: the Tin Hand of a raid on Main Street are not the ones in the Needles.
+ */
+export function countsFor(p: PosterTemplate, defId: string, look: string | undefined, camp: string | undefined): boolean {
+  return p.regions.includes((camp ?? '').split('.')[0]!) && (p.targets.includes(defId) || (look !== undefined && p.targets.includes(look)));
 }
 
 // ------------------------------------------------------------------ dungeons under daily rules

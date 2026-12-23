@@ -1,25 +1,29 @@
 // @ts-nocheck
-// Main Street's own ground, drawn in the ground's shading (mat.ts `terrainNode`): one wagon's two ruts, bending
-// from the south end past the bank to the green cart, a puddle in one of them, and straw at the street's edges.
+// Main Street's own ground, drawn in the ground's shading (mat.ts `terrainNode`): the ruts of two wagons, one bending
+// from the south end past the bank to the green cart and an older one across it, a puddle in one of them, and straw
+// at the street's edges.
 // Nothing here is solid and nothing is a draw. Of the prints, only their line: they walk between these ruts.
-import { Fn, If, abs, cos, dot, exp, float, floor, fract, length, max, mix, sign, sin, smoothstep, step, vec2, vec3 } from 'three/tsl';
+import { Fn, If, abs, cameraPosition, cos, dot, exp, float, floor, fract, length, max, mix, normalize, sign, sin, smoothstep, step, vec2, vec3 } from 'three/tsl';
 import { N, fall, srgb } from './air';
 
 /** The middle of the street (x), its two ends (z) and its height. */
 const MID = 228;
 /** Half of a wagon's gauge, m. */
 const HALF = 0.7;
-/** Depth of a rut, m, as the light takes it; the solid ground stays flat. */
-const DEEP = 0.12;
 /** The puddle's middle along the street, and its half length and half width, m. */
-const POOL = { z: 49.7, long: 0.5, wide: 0.17 };
+const POOL = { z: 49.7, long: 0.46, wide: 0.2 };
 
-/** Where the wagon went: the middle between its ruts, by the way along the street. */
+/** The way of the last wagon through, to the green cart: the middle between its ruts, by the way along the street. */
 const track = (z: any) =>
   float(228.6)
     .sub(smoothstep(43, 53, z).mul(1.55))
     .sub(smoothstep(50, 80, z).mul(2.75))
     .sub(sin(z.mul(0.42)).mul(0.22));
+/** The wagons: the last one, and an older one that crosses its way to where the covered wagon stands. `lean` is dx/dz. */
+const WAGONS = [
+  { at: track, lean: 0, deep: 1, z0: 24, z1: 97, off: 0.13 },
+  { at: (z: any) => z.sub(40).mul(0.165).add(224).add(sin(z.mul(0.17)).mul(0.45)), lean: 0.165, deep: 0.62, z0: 29, z1: 110, off: 0.57 },
+];
 
 /** 1 on Main Street's ground, 0 off it. */
 export const onStreet = (wp: any) =>
@@ -31,42 +35,72 @@ export const onStreet = (wp: any) =>
 /** Metres across from the middle of the wagon's track, + to the east: what the ruts and the prints are laid by. */
 export const acrossTrack = (wp: any) => wp.x.sub(track(wp.z));
 
-/** x: metres from the middle of the nearer rut, + to the east; y: how much of a rut there is here. */
-const inRut = (wp: any, d: any) => {
-  // (its edges crumble: a hand's wander, and a finger's)
-  const e = d.sub(sign(d).mul(HALF)).add(N(wp.xz.div(3.1).add(0.11)).g.sub(0.5).mul(0.12)).add(N(wp.xz.div(1.3).add(0.4)).b.sub(0.5).mul(0.07));
-  const there = smoothstep(24, 31, wp.z).mul(fall(96.5, 98.5, wp.z)).mul(onStreet(wp));
-  return vec2(e, there);
+/** How far the ruts of the last wagon wander from the line, m: slow curves only, for a wheel presses a clean edge. */
+const wander = (z: any) => sin(z.mul(1.9)).mul(0.025).add(sin(z.mul(4.3).add(1.2)).mul(0.012));
+/** Metres from the middle of the nearer rut of a track, + to the east. */
+const fromRut = (d: any, z: any) => d.sub(sign(d).mul(HALF)).add(wander(z));
+
+/**
+ * The ruts at a place: x how deep in one it is (0 to 1), y the pale lip that the low sun finds, on the side that
+ * faces it, z the lean of the walls. Pressed channels a hand and a half wide with soft sides. (With walls as
+ * steep as they really stand, and an edge crumbled by fine noise, they read as black cracks in the street.)
+ */
+const ruts = (wp: any) => {
+  const out = vec3(0).toVar();
+  // (what has fallen in from the sides, a finger or two: soft edges carry it, hard ones were teeth)
+  const crumb = N(wp.xz.div(3.7).add(0.31)).g.sub(0.5).mul(0.13).toVar();
+  for (const w of WAGONS) {
+    const d = wp.x.sub(w.at(wp.z)).mul(1 / Math.hypot(1, w.lean));
+    const e = fromRut(d, wp.z).add(crumb).toVar();
+    // the ground takes a wheel here and not there: each rut fades out and comes again by itself
+    const soft = N(vec2(wp.z.div(37).add(sign(d).mul(0.21)), float(w.off))).r;
+    const here = smoothstep(0.4, 0.52, soft).mul(0.65).add(0.35).mul(smoothstep(w.z0, w.z0 + 7, wp.z)).mul(fall(w.z1 - 2, w.z1, wp.z)).mul(w.deep).toVar();
+    const hole = fall(0.045, 0.125, abs(e.add(0.035))).mul(here);
+    const lip = fall(0.035, 0.115, abs(e.sub(0.185))).add(fall(0, 0.07, abs(e.add(0.22))).mul(0.35)).mul(here);
+    const k = e.div(0.13);
+    const lean = k.mul(exp(k.mul(k).negate())).mul(here).negate();
+    out.assign(vec3(max(out.x, hole), max(out.y.mul(float(1).sub(hole)), lip), out.z.add(lean)));
+  }
+  return out.mul(onStreet(wp));
 };
 
 /** What the ruts do to the ground's normal: its two walls lean, and the sun finds one of them. */
-export const rutLean = (wp: any, far: any) => {
-  const r = inRut(wp, acrossTrack(wp));
-  const e = r.x;
-  const hole = exp(e.div(0.1).pow(2).negate()).mul(e).mul((2 * DEEP) / (0.1 * 0.1));
-  const off = abs(e).sub(0.22);
-  const berm = exp(off.div(0.06).pow(2).negate()).mul(off).mul(sign(e)).mul((-2 * 0.012) / (0.06 * 0.06));
-  return vec3(hole.add(berm).negate(), 0, 0).mul(r.y).mul(fall(16, 45, far));
+export const rutLean = (wp: any, far: any) => vec3(ruts(wp).z.mul(0.42), 0, 0).mul(fall(16, 45, far));
+
+/**
+ * The puddle, in the western rut of the last wagon (the right one, coming up the street). x: water here, y: how far out
+ * from its middle, 1 at the edge, z: the wet ground round it, two hands wide. Its edge goes in slow lobes.
+ */
+const inPool = (wp: any) => {
+  const d = acrossTrack(wp);
+  const e = d.add(HALF);
+  const z = wp.z.sub(POOL.z);
+  const p = vec2(e.div(POOL.wide), z.div(POOL.long));
+  const lobes = sin(p.y.mul(3.3).add(p.x.mul(1.4)).add(0.5)).mul(0.22).add(sin(p.x.mul(2.9).sub(p.y.mul(5.6)).add(2.2)).mul(0.17)).add(sin(p.y.mul(11).add(p.x.mul(3))).mul(0.05));
+  const edge = length(p).add(lobes);
+  const damp = length(vec2(e.div(POOL.wide + 0.2), z.div(POOL.long + 0.2))).add(lobes.mul(0.5));
+  return vec3(fall(0.96, 1, edge), edge, fall(0.66, 1.04, damp));
 };
 
 /**
- * The puddle, in the western rut (the right one, coming up the street). x: water here, y: the one gold glint in it,
- * z: how far out from its middle, 1 at the edge.
+ * The light of the puddle: the sky lying in it, the same in the shade, and so given as light and not as paint. Violet
+ * at the near side and rose toward the far one, where the eye meets the lower sky; one small glint of gold cloud, and
+ * a hair of light on the rim.
  */
-const inPool = (wp: any, e: any) => {
-  const p = vec2(e.div(POOL.wide), wp.z.sub(POOL.z).div(POOL.long));
-  const edge = length(p).add(N(wp.xz.div(3.7).add(0.4)).g.sub(0.5).mul(1.1)).add(N(wp.xz.div(2.1)).b.sub(0.5).mul(0.22));
-  const wet = fall(0.95, 1, edge).mul(step(acrossTrack(wp), 0));
-  const glint = fall(0.75, 1, length(vec2(p.x.add(0.2).add(p.y.mul(0.6)).div(0.5), p.y.sub(0.3).div(0.13))).add(N(wp.xz.div(1.9)).b.sub(0.5).mul(0.9))).mul(wet);
-  return vec3(wet, glint, edge);
-};
-
-/** The light of the puddle: the sky lying in it, the same in the shade, and so given as light and not as paint. */
 export const poolSky = Fn(([wp]: any) => {
   const c = vec3(0).toVar();
-  If(onStreet(wp).mul(fall(1.4, 1.5, abs(wp.z.sub(POOL.z)))).greaterThan(0.004), () => {
-    const pool = inPool(wp, inRut(wp, acrossTrack(wp)).x);
-    c.assign(mix(srgb(134, 104, 158).mul(1.15), vec3(1.75, 0.86, 0.26), pool.y).mul(pool.x));
+  If(onStreet(wp).mul(fall(1.4, 1.5, abs(wp.z.sub(POOL.z)))).mul(fall(1, 1.1, abs(acrossTrack(wp).add(HALF)))).greaterThan(0.004), () => {
+    const pool = inPool(wp);
+    const mid = vec2(track(float(POOL.z)).sub(HALF), POOL.z);
+    const from = wp.xz.sub(mid);
+    const view = normalize(mid.sub(cameraPosition.xz));
+    const away = dot(from, view).div(POOL.long).toVar();
+    const side = dot(from, vec2(view.y.negate(), view.x)).div(POOL.long).toVar();
+    const t = smoothstep(-0.9, 1, away.add(sin(side.mul(5).add(away.mul(2))).mul(0.16)));
+    const sky = mix(srgb(146, 112, 158), srgb(196, 138, 162), t);
+    const glint = fall(0.35, 1, length(vec2(side.sub(0.08).div(0.17), away.sub(0.26).sub(side.mul(0.25)).div(0.06))));
+    const rim = smoothstep(0.88, 0.96, pool.y).mul(fall(-0.3, 0.3, away)).mul(0.3);
+    c.assign(mix(mix(sky, vec3(0.85, 0.42, 0.24), rim), vec3(1.5, 0.78, 0.27), glint).mul(pool.x));
   });
   return c;
 });
@@ -87,21 +121,14 @@ const dice = (id: any, k: number) => {
 export const streetMarks = (wp: any, alb0: any, far: any) => {
   const alb = alb0.toVar();
   const st = onStreet(wp);
-  const r = inRut(wp, acrossTrack(wp));
-  const e = r.x;
-  // a wheel does not bite the same all the way: here deep, there half filled again
-  const worn = smoothstep(0.28, 0.5, N(wp.xz.div(7.1).add(0.23)).g).mul(0.45).add(0.55).mul(r.y);
-  const hole = fall(0.05, 0.12, abs(e)).mul(worn);
-  // The wall toward the sun is dark and the one across from it lit, in shade as in sun, for the bright sky
-  // stands in the same quarter: this is what makes it a hollow and not a stain.
-  const lit = fall(0.012, 0.045, abs(e.sub(0.145))).mul(worn);
-  const dark = fall(0.02, 0.06, abs(e.add(0.085))).mul(worn);
-  alb.mulAssign(float(1).sub(hole.mul(0.34)).sub(dark.mul(0.24)).add(lit.mul(0.24)));
-  alb.assign(alb.mul(vec3(1).sub(vec3(0.02, 0.05, 0).mul(hole))));
+  const r = ruts(wp);
+  // (dusky inside and never black: the sky looks down into so shallow a channel)
+  alb.mulAssign(float(1).sub(r.x.mul(0.27)).add(r.y.mul(0.5)));
+  alb.assign(alb.mul(vec3(1).sub(vec3(0.02, 0.06, 0).mul(r.x))));
 
-  // ---- the puddle's bed, and the damp round it
-  const pool = inPool(wp, e);
-  alb.mulAssign(float(1).sub(fall(1, 1.5, pool.z).mul(step(acrossTrack(wp), 0)).mul(0.36)));
+  // ---- the puddle's bed, and the wet ground round it
+  const pool = inPool(wp);
+  alb.mulAssign(float(1).sub(pool.z.mul(0.5)));
   alb.assign(alb.mul(float(1).sub(pool.x.mul(0.97))));
 
   // ---- straw: a pinch of it dropped here and there, more toward the porches

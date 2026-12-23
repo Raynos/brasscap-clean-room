@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getEnemy } from './data/enemies';
 import { QUESTS, questScripts } from './data/quests';
-import { DUELS, HEAD_UP, firstCrossing, getDuel, judgeShot, muzzleOffset, standoff } from './duel-logic';
+import { DUELS, HEAD_UP, firstCrossing, getDuel, judgeShot, muzzleOffset, standoff, lesson, mareInWay, mareWaits, stepAside, waitsForTap } from './duel-logic';
 
 describe('duels', () => {
   it('every duel a quest opens exists, and its man is a real enemy', () => {
@@ -51,6 +51,55 @@ describe('duels', () => {
         expect(s.bell).toBeGreaterThan(2);
         expect(s.feints.length).toBe(d.feints);
         for (const f of s.feints) expect(f).toBeLessThan(s.bell - 0.4);
+      }
+    }
+  });
+});
+
+it('the first duel says each tap in turn, in the words of the device in hand', () => {
+  expect([lesson('draw', true), lesson('aim', true)]).toEqual(['Tap to draw', 'Tap again!']);
+  expect(lesson('draw', false)).toBe('Click to draw');
+});
+
+describe('the first duel waits for a tap', () => {
+  it('at the bell, and again when the ring is on him; never in between', () => {
+    expect(waitsForTap(0.3, -1, { x: 0, y: 0 }, 0.5)).toBe(false);
+    expect(waitsForTap(0.6, -1, { x: 0, y: 0 }, 0.5)).toBe(true);
+    expect(waitsForTap(0.8, 0.6, muzzleOffset(0.05), 0.5)).toBe(false);
+    expect(waitsForTap(3, 0.6, muzzleOffset(2.4), 0.5)).toBe(true);
+    // wherever it waits, a tap is a hit
+    for (let t = 0; t < 3; t += 0.01) for (const d of DUELS) if (waitsForTap(9, 0, muzzleOffset(t, 0.3), d.zone)) expect(judgeShot(muzzleOffset(t, 0.3), d.zone)).not.toBe('miss');
+  });
+});
+
+describe('the street is empty for a duel', () => {
+  const jim = getDuel('act_duel_dandy_jim')!;
+  it('whoever is on the line, behind him in the lens, or behind the drifter goes to the side they are on', () => {
+    for (const p of [{ x: 227, z: 60 }, { x: 229.5, z: 66 }, { x: 230, z: 40 }, { x: 226.5, z: 75 }]) {
+      const to = stepAside(p, jim)!;
+      expect(to, JSON.stringify(p)).not.toBeNull();
+      expect(Math.sign(to.x - 228)).toBe(Math.sign(p.x - 228));
+      expect(Math.abs(to.x - 228)).toBeGreaterThanOrEqual(3);
+      expect(to.z).toBeCloseTo(p.z);
+      expect(stepAside(to, jim)).toBeNull();
+    }
+    const [l, r] = [-1, 1].map((k) => Math.sign(stepAside({ x: 227, z: 60 }, jim, k)!.x - 228));
+    expect(l).toBe(-r!);
+  });
+  it('the porches are nobody\'s line of fire', () => {
+    for (const x of [219.8, 236.2]) for (const z of [52, 61, 75]) expect(stepAside({ x, z }, jim)).toBeNull();
+  });
+  it('the mare waits at a rail, eight metres and more from the drifter and the lens', () => {
+    expect(mareInWay({ x: 228, z: 76 }, jim)).toBe(true);
+    expect(mareInWay({ x: 233.1, z: 72 }, jim)).toBe(true);
+    const spots = mareWaits(jim);
+    expect(spots[0]!.x === 222.9 || spots[0]!.x === 233.1).toBe(true);
+    for (const d of DUELS) {
+      const w = mareWaits(d);
+      expect(w.length).toBeGreaterThan(3);
+      for (const s of w) for (const b of [0, 2, 4]) {
+        const k = b / Math.hypot(d.foe.x - d.mark.x, d.foe.z - d.mark.z);
+        expect(Math.hypot(s.x - d.mark.x + (d.foe.x - d.mark.x) * k, s.z - d.mark.z + (d.foe.z - d.mark.z) * k)).toBeGreaterThanOrEqual(8 - 1e-6);
       }
     }
   });

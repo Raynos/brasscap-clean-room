@@ -139,7 +139,7 @@ export class Folk implements Humanoid {
     this.mesh = new THREE.SkinnedMesh(this.levels.mid[0]!.geometry, this.mats.flesh);
     castsDynamic(this.mesh);
     // the old bodies' blow and tint go by these names; the materials hold the same handles
-    this.material = { uniforms: { uFlash: this.h.uFlash, uFlashCol: this.h.uFlashCol, uTint: this.h.uTint, uOpacity: this.h.uOpacity, uRole: this.h.uRole } } as unknown as THREE.ShaderMaterial;
+    this.material = { uniforms: { uFlash: this.h.uFlash, uFlashCol: this.h.uFlashCol, uTint: this.h.uTint, uWet: this.h.uWet, uOpacity: this.h.uOpacity, uRole: this.h.uRole } } as unknown as THREE.ShaderMaterial;
     const socket = (bone: number, x: number, y: number, z: number, rx = 0) => {
       const s = new THREE.Object3D();
       s.position.set(x, y, z);
@@ -291,7 +291,7 @@ export class Folk implements Humanoid {
     const q = 1 - Math.exp(-dt * 40);
     const curl = .28 + .54 * (this.root.userData.runningGrip ?? 0);
     for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) {
-      const target = s.userData.gripCurl ?? (s.children.length || (i && carrying) ? 1 : curl);
+      const target = s.userData.gripCurl ?? (s.userData.hammer ? .60 : s.children.length || (i && carrying) ? 1 : curl);
       this.face.grip[i] += (target - this.face.grip[i]!) * (dt ? q : 1);
     }
     _m.copy(head.matrixWorld).invert();

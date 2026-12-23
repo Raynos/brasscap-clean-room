@@ -1,3 +1,5 @@
+import { DUNGEON_SPAWNS } from '../data/dungeon-spawns';
+import { SPAWNS } from '../data/spawns';
 import { describe, expect, it } from 'vitest';
 import { equipWorth, getDef, getEnemy, SHOPS } from '../data';
 import { DEAR } from '../data/rarity';
@@ -49,9 +51,22 @@ describe('daily posters', () => {
   it('every poster hunts real enemies, and a rare counts for its common', () => {
     for (const t of POSTER_POOL) for (const id of t.targets) expect(getEnemy(id), `${t.id}: ${id}`).toBeDefined();
     const p = POSTER_POOL.find((t) => t.id === 'coyotes')!;
-    expect(countsFor(p, 'coyote')).toBe(true);
-    expect(countsFor(p, 'rare_coyote_x', 'coyote')).toBe(true);
-    expect(countsFor(p, 'rattler')).toBe(false);
+    expect(countsFor(p, 'coyote', undefined, 'stage_road.pack')).toBe(true);
+    expect(countsFor(p, 'rare_coyote_x', 'coyote', 'stage_road.pack')).toBe(true);
+    expect(countsFor(p, 'rattler', undefined, 'stage_road.pack')).toBe(false);
+  });
+
+  it('counts only those in the country it names, and there are enough of them standing there', () => {
+    const needles = POSTER_POOL.find((t) => t.id === 'cutthroats')!;
+    expect(countsFor(needles, 'tin_gunhand', undefined, 'needles.rim_camp')).toBe(true);
+    // a raid on Main Street, and the siege of the Lazy K
+    expect(countsFor(needles, 'tin_gunhand', undefined, 'hap:hap_raid')).toBe(false);
+    expect(countsFor(needles, 'tin_gunhand', undefined, 'lazy_k.siege_north')).toBe(false);
+    expect(countsFor(needles, 'tin_gunhand', undefined, undefined)).toBe(false);
+    for (const t of POSTER_POOL) {
+      const there = [...SPAWNS, ...DUNGEON_SPAWNS].filter((x) => !x.ifFlag && !x.unlessFlag && x.respawn !== 0 && countsFor(t, x.def, undefined, x.camp ?? x.id));
+      expect(there.length, t.id).toBeGreaterThanOrEqual(t.need);
+    }
   });
 
   it('counts kills to the need, pays once, and a new day wipes the slate', () => {

@@ -82,21 +82,25 @@ def trough(k):
     t = 0.052
     y0 = 0.1
     # sleepers it stands on
-    for sx in (-0.72, 0.72):
+    for sx in (-0.72, 0.72) if k.lod < 2 else ():
         k.board((sx, 0.05, -0.43), (sx, 0.05, 0.43), 0.16, 0.1, (0, 1, 0), 0x5A4636, seg=2, ch=0.012, endch=True)
-    bh = (H - y0) / 2
+    if k.lod == 2:
+        y0 = 0.0
+    rows = 2 if k.lod < 2 else 1
+    bh = (H - y0) / rows
     for sz in (-1, 1):
-        for i in range(2):
+        for i in range(rows):
             y = y0 + bh * (i + 0.5)
             b = k.board((-L, y, sz * W), (L, y, sz * W), bh - 0.006, t, (0, 0, sz), c, seg=4, ch=0.009, two=True, rough=1.8, ends=3)
             if i == 0 or k.r() < 0.5:
                 k.split((sz * (L - 0.003), y + 0.03, sz * (W + t / 2)), (-sz, 0.02, 0), (0, 0, sz), 0.24, 0.007, b.col)
     for sx in (-1, 1):
-        for i in range(2):
+        for i in range(rows):
             y = y0 + bh * (i + 0.5)
             k.board((sx * (L - 0.09), y, W - t / 2), (sx * (L - 0.09), y, -W + t / 2), bh - 0.006, t, (sx, 0, 0), shade(c, 0.94), seg=2, two=True, ends=0)
     # floor and the water: still, dark, with the sky in it
-    k.box(0, y0 + 0.03, 0, 2 * L - 0.2, 0.05, 2 * W - 0.05, shade(c, 0.5))
+    if k.lod < 2:
+        k.box(0, y0 + 0.03, 0, 2 * L - 0.2, 0.05, 2 * W - 0.05, shade(c, 0.5))
     wy = H - 0.085
     p = k.part('water', 0x5C7480, 0.97, None)
     p.dusty = 0
@@ -203,6 +207,16 @@ def bench(k):
     """A porch bench, 1.75 m: slats gone grey, the arms dark with hands."""
     k.dust = 0.25
     c = 0x8A6A48
+    if k.lod == 2:
+        # from far off: a seat, a back, two frames
+        d = 0x5A3E2A
+        k.board((-0.86, 0.455, 0.025), (0.86, 0.455, 0.025), 0.425, 0.032, (0, 1, 0), c, seg=1, two=True)
+        k.board((-0.86, 0.78, -0.248), (0.86, 0.78, -0.248), 0.34, 0.026, (0, 0.16, 1), shade(c, 1.05), seg=1, two=True, ends=0)
+        for sx in (-0.74, 0.74):
+            k.board((sx, 0, -0.2), (sx, 1.02, -0.31), 0.075, 0.06, (1, 0, 0), d, seg=1, two=True, ends=0)
+            k.board((sx, 0, 0.19), (sx, 0.68, 0.19), 0.07, 0.06, (1, 0, 0), d, seg=1, two=True, ends=0)
+            k.board((sx, 0.695, -0.3), (sx, 0.695, 0.27), 0.09, 0.036, (0, 1, 0), 0x6A4830, seg=1, ends=0)
+        return
     for i in range(3):
         z = 0.17 - i * 0.145
         k.board((-0.86, 0.455 + (0.006 if i == 1 else 0), z), (0.86, 0.455 + k.r(-0.003, 0.003), z), 0.135, 0.032, (0, 1, 0), c, seg=3, two=True, endch=True)
