@@ -60,7 +60,9 @@ export const taskHtml = (t: Task): string => `<div class="q main task">${t.title
 
 export class Tracker {
   private readonly tasks = new Map<string, Task & { at: number }>();
-  private says = '';
+  private latest: (Task & { at: number }) | null = null;
+  private lastTask: Task | null = null;
+  private lastBoss: string | null = null;
   private rev = -1;
   private max = 0;
   private lvl = 0;
@@ -83,8 +85,12 @@ export class Tracker {
     bus.on('task', ({ by, text, title }) => {
       this.tasks.delete(by);
       if (text) this.tasks.set(by, { text, title, at: performance.now() });
+      this.pickTask();
     });
-    bus.on('player:died', () => this.tasks.clear());
+    bus.on('player:died', () => {
+      this.tasks.clear();
+      this.latest = null;
+    });
     el.classList.add('rpg');
     input.bindButton(el, 'quests');
     const flash = ({ questId }: { questId: string }) => this.flashes.add(questId);
@@ -93,31 +99,40 @@ export class Tracker {
     bus.on('quest:accepted', flash);
   }
 
+  /** Entries are renewed in insertion order, so the newest also expires last. */
+  private pickTask(): void {
+    this.latest = null;
+    for (const t of this.tasks.values()) this.latest = t;
+  }
+
   update(): void {
     const max = this.fits();
     const lvl = this.level();
     const one = this.line1();
-    let task: Task | null = null;
-    this.tasks.forEach((t, by) => {
-      if (performance.now() - t.at > TASK_LAPSE * 1000) this.tasks.delete(by);
-      else task = t;
-    });
-    const slot = task || this.boss() ? slotOf(task, this.boss(), this.quests.tracked()) : null;
-    if (slot) {
-      const html = 'task' in slot ? taskHtml(slot.task) : trackerHtml(slot.quests.slice(0, 1), lvl);
-      if (html !== this.says) this.el.innerHTML = this.says = html;
-      this.rev = -1; // (the quests are written again when it is over)
-      this.flashes.clear();
-      return;
+    if (this.latest && performance.now() - this.latest.at > TASK_LAPSE * 1000) {
+      this.tasks.clear();
+      this.latest = null;
     }
-    this.says = '';
-    if (this.quests.revision === this.rev && max === this.max && lvl === this.lvl && one === this.one && !this.flashes.size) return;
-    if (this.quests.revision !== this.rev || max !== this.max || lvl !== this.lvl || one !== this.one) {
+    const task = this.latest;
+    const boss = task ? null : this.boss();
+    const changed = task !== this.lastTask || boss !== this.lastBoss || this.quests.revision !== this.rev ||
+      max !== this.max || lvl !== this.lvl || one !== this.one;
+    if (changed) {
+      this.lastTask = task;
+      this.lastBoss = boss;
       this.rev = this.quests.revision;
       this.max = max;
       this.lvl = lvl;
       this.one = one;
-      this.el.innerHTML = trackerHtml(this.quests.tracked().slice(0, one ? 1 : max), lvl, one);
+      if (task) this.el.innerHTML = taskHtml(task);
+      else {
+        const slot = slotOf(null, boss, this.quests.tracked());
+        this.el.innerHTML = 'task' in slot ? taskHtml(slot.task) : trackerHtml(slot.quests.slice(0, boss || one ? 1 : max), lvl, !boss && one);
+      }
+    }
+    if (task || boss) {
+      if (this.flashes.size) this.flashes.clear();
+      return;
     }
     if (this.flashes.size) {
       // two identical animations under different names restart without a reflow
