@@ -13,11 +13,12 @@ import { strikeSurface } from '../vfx-surface';
 import { buildBody, type Body } from './body';
 import { blindToTrain, landsIn } from './slots-logic';
 import { clearGround } from './clear-ground';
+import { DOOR, headroom, WayRound } from './way-round';
 import { cameFrom, closeSpeed, MEND, MEND_AFTER, OPEN } from '../blows-logic';
 import { armourFactor, plateOf } from './foe-logic';
 import { behind, SHUT } from '../crowe-logic';
 import { RISE } from './body';
-import { CLEAR, DROP_AFTER, DROP_NEAR, FEEL_EVERY, RISE_REACH, bladeReaches, clearSpot, fairAttack, flyHeight } from './fair-logic';
+import { BLADE_UP, CLEAR, DROP_AFTER, DROP_NEAR, FEEL_EVERY, RISE_REACH, bladeReaches, clearSpot, fairAttack, flyHeight } from './fair-logic';
 import { SWEEP } from './queen-foe';
 import { tailCrosses } from '../../chars/queenMoves';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
@@ -140,6 +141,11 @@ const CORPSE_SINKS = 3.2;
 /** How far under its own spot a boss will step down, m. */
 const BOSS_FLOOR = 2.5;
 const KNEE = 0.55;
+/** Under somebody it cannot reach: how near that is, how long before it looks for the way round, how long a try at it (or a stand off) lasts, and how far off it stands. */
+const UNDER_NEAR = 5;
+const UNDER_FOR = 0.6;
+const UNDER_TRY = 6;
+const STAND_OFF = 7.5;
 /** This far over its own ground it is up on something, m, and after this long there it jumps down. */
 const HIGH = 2.2;
 const HIGH_FOR = 4;
@@ -151,6 +157,11 @@ const PASS = 0.55;
 const GIVE = 3.2;
 /** Whoever's feet are this far over the roof is over the Queen's tail, m. */
 const TAIL_TOP = 0.75;
+
+/** Once it is on its way round it may go this far from them. */
+const REACH_ROUND = 16;
+/** The foe that is looking for a way round now. */
+let looking: Mob | null = null;
 
 export class Mob implements MobView {
   readonly uid = nextUid++;
@@ -438,6 +449,8 @@ export class Mob implements MobView {
     if (a.kind === 'erupt' && !this.burrowed) return false;
     if (a.kind !== 'erupt' && this.burrowed) return false;
     if (a.kind === 'swoop' && !this.flying) return false;
+    // (nor at the soles of somebody a floor up)
+    if (this.round && this.def.range < 4 && this.dy > BLADE_UP) return false;
     // nothing hurts without a full second's notice, and one blow at a time
     a = fairAttack(a);
     if (a.kind === 'erupt' && !this.findRise()) return false;
@@ -965,7 +978,10 @@ export class Mob implements MobView {
     this.wantSpeed = 0;
     this.faceSet = false;
     if (this.leaving) this.leave(dt);
-    else this.brain.think(this, dt);
+    else {
+      this.brain.think(this, dt);
+      this.goRound(dt);
+    }
     this.hurt = 0;
     this.alerted = false;
     this.attackEnded = false;
@@ -1096,6 +1112,118 @@ export class Mob implements MobView {
       }
     }
     return false;
+  }
+
+  /** How long it has been under them, the way round it is looking for or is on, how far along that it is, and since when it has made no way or stood off. */
+  private under = 0;
+  private round: WayRound | null = null;
+  private leg = 0;
+  private stuckT = 0;
+  private offT = 0;
+  private aim = new THREE.Vector3();
+
+  /**
+   * Below somebody it cannot get at (they are on a stair, a ledge, a roof), it does not stand under
+   * their boots: it walks round by the foot of the stair, and where there is no way it draws back to
+   * where it can be seen, and looks again from there.
+   */
+  private goRound(dt: number): void {
+    const p = this.player;
+    const walks = this.aggro && this.state !== 'return' && !this.frame && !this.flying && !this.wyrm && !this.rider && !this.def.boss && !p.dead;
+    const near = this.round ? REACH_ROUND : UNDER_NEAR;
+    if (!walks || this.dy <= BLADE_UP || this.dist > near || (this.def.range >= 4 && this.los && !this.round)) {
+      this.under = 0;
+      this.dropRound();
+      return;
+    }
+    this.under += dt;
+    if (this.under < UNDER_FOR) return;
+    if (!this.round) {
+      // (one foe looks at a time: it is a few hundred rays a frame)
+      if (looking && looking !== this && looking.isLooking) return;
+      this.lookRound();
+    }
+    const way = this.round!;
+    if (!way.path) {
+      looking = this;
+      way.look();
+      if (way.path) looking = null;
+    }
+    if (way.path?.length) {
+      this.offT = 0;
+      const to = way.path[this.leg];
+      // (they have gone on, or it is there, or something is in the way: look again)
+      if (!to || Math.hypot(p.x - this.aim.x, p.y - this.aim.y, p.z - this.aim.z) > 4) {
+        this.dropRound();
+        return;
+      }
+      this.stuckT = this.blocked ? this.stuckT + dt : Math.max(0, this.stuckT - dt);
+      if (this.stuckT > 0.8) {
+        // (from here, then: twice, and after that it is no way)
+        if (this.tries++ < 2) this.lookRound();
+        else way.path = [];
+        return;
+      }
+      const dx = to.x - this.pos.x;
+      const dz = to.z - this.pos.z;
+      if (Math.hypot(dx, dz) < 0.25) this.leg++;
+      if (!this.cur) {
+        this.move(dx, dz, this.def.speed);
+        this.faceSet = false;
+      }
+      return;
+    }
+    if (this.cur) return;
+    if (!way.path) {
+      // (it stands and looks about it)
+      this.wantSpeed = 0;
+      this.facePlayer();
+      return;
+    }
+    // no way up: out from under them, to where they can see each other, and there it looks again
+    this.offT += dt;
+    if (this.offT > UNDER_TRY && this.dist >= STAND_OFF && this.los) {
+      this.offT = this.tries = 0;
+      this.lookRound();
+    }
+    if (this.dist >= STAND_OFF && this.los) {
+      if (this.def.range < 4) this.wantSpeed = 0;
+    } else {
+      let dx = this.pos.x - p.x;
+      let dz = this.pos.z - p.z;
+      if (Math.hypot(dx, dz) < 0.5) {
+        dx = Math.sin(this.yaw);
+        dz = Math.cos(this.yaw);
+      }
+      if (this.blocked) this.sideT = 1;
+      if ((this.sideT -= dt) > 0) {
+        // (along what is behind it, and the other way after a while)
+        const s = Math.floor(this.under / 3) % 2 ? 1 : -1;
+        const ox = dx;
+        dx = dx * 0.3 - dz * s;
+        dz = dz * 0.3 + ox * s;
+      }
+      this.move(dx, dz, this.def.speed * 0.8);
+    }
+    this.facePlayer();
+  }
+  private sideT = 0;
+  private tries = 0;
+  /** (One killed, called off or put away in the middle of it is not.) */
+  get isLooking(): boolean {
+    return !!this.round && !this.round.path && !this.dead && !this.leaving && !!this.body.root.parent;
+  }
+
+  private lookRound(): void {
+    const p = this.player;
+    this.round = new WayRound(this.host.physics, { x: this.pos.x, y: this.pos.y, z: this.pos.z }, { x: p.x, y: p.y, z: p.z }, this.body.radius, this.body.height);
+    this.aim.set(p.x, p.y, p.z);
+    this.leg = this.stuckT = 0;
+  }
+
+  private dropRound(): void {
+    this.round = null;
+    this.offT = this.tries = 0;
   }
 
   /** On the roof of a car over a drifter its blade cannot reach: it jumps down onto their deck, and belongs there from then on. */
@@ -1264,7 +1392,11 @@ export class Mob implements MobView {
     }
     // (a boss keeps to the floor it fights on: the Deacon went down the side of his butte a step at a time)
     const off = !!this.def.boss && !this.burrowed && gy < this.home.y - BOSS_FLOOR && gy < this.pos.y;
-    if (off || gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || (!this.burrowed && this.roofed)) {
+    // (nor in under a stair or a shelf with its head through it: a foe already there may only go to where there is more room)
+    const tall = sp > 0.01 && !this.burrowed && gy > -Infinity ? Math.min(this.body.height, DOOR) : 0;
+    const room = headroom(ph, nx, gy, nz, tall);
+    const low = room < tall && room < headroom(ph, this.pos.x, this.pos.y, this.pos.z, tall) - 0.02;
+    if (off || low || gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || (!this.burrowed && this.roofed)) {
       // a drop, or rock hanging too low to walk under: stay put (`roofed` is a walker's; a burrower
       // goes under the rock, and the flag it surfaced with would hold it there)
       this.blocked = true;
