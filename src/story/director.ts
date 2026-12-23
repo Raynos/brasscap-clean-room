@@ -223,6 +223,8 @@ export class SceneDirector {
   }
 
   private frame(s: SceneDef, aspect: number): void {
+    // (told in words alone: story.ts tell())
+    if (!s.shots.length) return;
     let i = 0;
     while (i + 1 < s.shots.length && this.t >= s.shots[i + 1]!.t) i++;
     const cut = i !== this.shot;

@@ -293,6 +293,8 @@
     while (secs() - t0 < max && !g.state.dead) {
       const list = aggro()
         .filter((m) => (shy.get(m.uid) ?? 0) < secs())
+        // (aboard, the ones two cars off are for when he gets there)
+        .filter((m) => m.def.boss || !g.train.riding || g.train.speed < 3 || m.wpos.distanceTo(pl()) < 12)
         .sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()));
       const m = list.find(sees) ?? list[0];
       if (!m || (!sees(m) && m.wpos.distanceTo(pl()) > 16)) break;
@@ -433,6 +435,8 @@
   };
   /** Walk to within r of a point. Fights what comes. False: no way, or it took too long. */
   const goto = async (goal, r = 2, o = {}) => {
+    // (nobody walks anywhere across country from the roof of a moving train)
+    if (g.train.riding && g.train.speed > 3) return false;
     const t0 = secs();
     const max = o.max ?? 240;
     let blocked = 0;

@@ -71,6 +71,10 @@ class GameLens implements Lens {
 
 /** The script each scene's outcome is sent as; the rest are `scene:<id>`. */
 const KEY: Record<string, string> = { hand: 'opening:hand' };
+/** A scene that has thrown this often is told in words. */
+export const CRASHES = 3;
+/** What still happens in a scene told in words. */
+const TOLD = new Set(['roll', 'here', 'page', 'page_off', 'knock', 'whistle']);
 /** The whistle's four notes, and the gap after each (s). */
 const NOTES = [['whistle_long', 1.15], ['whistle_short', 0.6], ['whistle_short', 0.6], ['whistle_long', 0]] as const;
 /** The knock: five blows, the pattern in the four gaps (s). */
@@ -256,6 +260,17 @@ export class Story implements System, Stage {
   }
 
   private fading = false;
+  /** How often each scene has thrown, since this page was opened. */
+  private readonly crashes = new Map<string, number>();
+  /** The scene that is on is told in words alone (it would not play). */
+  private bare = false;
+
+  /** A scene threw: said loudly, for the tests, the Judge and anybody with the console open. */
+  private crashed(id: string, error: unknown): void {
+    const n = (this.crashes.get(id) ?? 0) + 1;
+    this.crashes.set(id, n);
+    console.error(`SCENE CRASH ${id}, ${n} of ${CRASHES}${n >= CRASHES ? ': told in words from here' : ''}`, error);
+  }
 
   /** Reserve the whole transition. The scene's own clock starts after the fade.
    * A refused call leaves its quest or opening trigger in place for a retry. */
@@ -273,7 +288,13 @@ export class Story implements System, Stage {
       this.fading = false;
       try {
         if (this.dead() || this.seen(id)) return;
-        place();
+        try {
+          place();
+        } catch (error) {
+          this.crashed(id, error);
+          // (the third time it is told where they stand)
+          if (this.crashes.get(id)! < CRASHES) throw error;
+        }
         this.play(id);
       } finally {
         if (!this.director.scene || this.director.scene.free) this.hold(false);
@@ -286,6 +307,7 @@ export class Story implements System, Stage {
   play(id: string): boolean {
     const def = getScene(id);
     if (!def || this.fading || this.director.scene) return false;
+    if ((this.crashes.get(id) ?? 0) >= CRASHES) return this.tell(def);
     try {
       if (!this.director.play(def)) return false;
       this.page.hush();
@@ -298,21 +320,48 @@ export class Story implements System, Stage {
       this.set?.begin();
       return true;
     } catch (error) {
-      this.abort();
+      this.abort(error);
       throw error;
     }
   }
 
+  /**
+   * It has thrown three times and would throw for ever, and its quest would
+   * never go on. So its words are told, over black, with the skip and the one
+   * tap it waits for; no lens, no set, nobody moved.
+   */
+  private tell(def: SceneDef): boolean {
+    if ((this.crashes.get(def.id) ?? 0) > CRASHES) {
+      // (even that threw)
+      if (this.dead() || this.seen(def.id)) return false;
+      this.commit(def.id);
+      return true;
+    }
+    const events = def.events?.filter((e) => TOLD.has(e.do));
+    if (!this.director.play({ ...def, shots: [], events })) return false;
+    this.bare = true;
+    this.page.hush();
+    if (!def.free) this.page.black(1, 0.4);
+    return true;
+  }
+
   /** An exception is not an outcome. Return the controls before touching the set. */
-  private abort(): void {
+  private abort(error: unknown): void {
+    const id = this.director.scene?.id;
+    if (id) this.crashed(id, error);
+    this.bare = false;
     this.hold(false);
     this.director.cancel();
+    this.page.subtitle(null);
+    this.page.closeSheet();
+    this.page.roll(null);
+    this.rollFrom = -1;
     for (const n of this.still) n.talking = false;
     this.still = [];
     const set = this.set;
     this.set = null;
-    set?.strike();
     this.page.black(0, 0.4);
+    set?.strike();
   }
   private still: NpcActor[] = [];
   /** What the scene that is on is played in (sets/), if it has one of its own. */
@@ -390,6 +439,7 @@ export class Story implements System, Stage {
     const g = this.g, scene = this.director.scene;
     const drifter = Number(g.state.getFlag('drifter') ?? 0);
     speak(id, drifter);
+    if (this.bare) return;
     const line = this.gestures.line(id, drifter, scene?.id);
     if (!line || g.duels?.active || g.mobs?.inCombat) return this.gestures.cut();
     const body = (who: string) => who === 'player' ? g.player.anim :
@@ -463,6 +513,8 @@ export class Story implements System, Stage {
   /** What a scene leaves behind, however it ended. */
   private after(id: string): void {
     const g = this.g;
+    if (this.bare) this.page.black(0, 0.8);
+    this.bare = false;
     for (const n of this.still) n.talking = false;
     this.still = [];
     const set = this.set;
@@ -530,7 +582,7 @@ export class Story implements System, Stage {
       if (d.waiting && this.page.takeTap()) d.tap();
       else d.hold(this.page.skipping, real);
     } catch (error) {
-      this.abort();
+      this.abort(error);
       throw error;
     }
   }
@@ -565,7 +617,7 @@ export class Story implements System, Stage {
       this.set?.tick(this.director.t, dt);
       this.director.update(dt, g.gfx.camera.aspect);
     } catch (error) {
-      this.abort();
+      this.abort(error);
       throw error;
     }
     this.page.soft(this.director.filming);
@@ -636,7 +688,12 @@ export class Story implements System, Stage {
       const stops = cage.def.stops;
       if (cage.y < (stops[0]! + stops.at(-1)!) / 2) {
         cage.stuck = true;
-        if (!this.play('knock')) cage.stuck = false;
+        let on = false;
+        try {
+          on = this.play('knock');
+        } finally {
+          if (!on) cage.stuck = false;
+        }
       }
     }
     // up the wall, the first time
