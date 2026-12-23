@@ -421,10 +421,10 @@ export class QueenHunt implements System {
       if (this.dustT <= 0) {
         this.dustT = tr.speed > 2 ? 0.07 : 0.4;
         const a = Math.random() * Math.PI * 2;
-        const wet = ground < RIVER_Y;
         const body = m.body instanceof QueenFoe ? m.body.body : undefined;
-        if (body?.wakeAt(_v, wet ? RIVER_Y : ground, a)) {
-          body.fracture(m.mem.phase ?? 1);
+        body?.fracture(m.mem.phase ?? 1);
+        if (body?.wakeOn(_v, ground, RIVER_Y, a, g.terrain)) {
+          const wet = _v.y === RIVER_Y;
           if (wet) body.soak(RIVER_Y);
           const jaw = wet ? body.dripAt(_w, Math.cos(a)) : undefined;
           g.vfx.queenWake(_v, wet, tr.speed > 2 ? 1 : 0.4, jaw && jaw.y > RIVER_Y ? jaw : undefined, wet ? body.breach : undefined);
