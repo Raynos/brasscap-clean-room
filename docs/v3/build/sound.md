@@ -36,8 +36,8 @@ person, so the others can be switched later, each whole.
   two seconds were at -37 dB and are at -30. The playing was not touched.
 - **Loops:** about -20.4 LUFS each, over a minute, none clipped.
 - **The scenes**, played: 64 of 64 cues heard, the latest 50 ms late.
-- **Voices over all else**, 400 to 4000 Hz: 8 to 26 dB in the scenes, 8 to 15
-  in Crowe's, the Deacon's and Lou's fights; each line within 0.05 s of its words.
+- **Voices over all else**, 400 to 4000 Hz: 8 to 26 dB in the scenes, 3 to 16
+  in the fights with Crowe, the Deacon and Lou.
 - **Voice files:** -18.7 to -16.7 LUFS, none clipped, words right to the
   Whisper check. Words that only sound alike were passed by their spelling,
   not by an ear.
@@ -59,18 +59,17 @@ Added up from the files, as if all of it were asked for. Side quests add
 
 - Before iOS 16.4 the ring switch may mute the game.
 - In the opening, the "m" of "Sam!" (1.04) ends under the fourth whistle.
-- The four notes cannot be asked of the music model: they are laid over the
-  opening of the take.
+- The theme's four notes are laid over the opening of the take.
 - Jubal's 28.01 is heard by the checker as "Hold thunders", Ignacio's 33.20 as
-  "set a Mass". Neither was heard by a person.
+  "set a Mass".
 
 ## What is next
 
 Music for the mine, the canyon, Boot Hill, the run out of the mine, the count
 at the end; the people shipped with VoxCPM2 through Fish Audio, each whole;
-drums of the fight on their own; horse, bell, howl, saloon, beds and doors,
-all still made in code. A person has to listen: Ma Hobb and Lou first, then
-Iron.
+drums of the fight on their own; horse, bell, howl, saloon, doors and some
+beds, all still made in code. A person has to listen: Ma Hobb and Lou first,
+then Iron.
 
 ## Tools, in `tools/audio/`
 
