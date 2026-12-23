@@ -10,6 +10,7 @@
 // this system carries along beside the train, down on whatever ground is
 // there, so her brain (mobs/brains.ts queenFight) fights from a standstill
 // while the world goes by.
+import { scriptIds } from '../story/heard';
 import * as THREE from 'three';
 import type { Shot } from './director-logic';
 import { bus } from '../core/events';
@@ -69,7 +70,7 @@ export class QueenHunt implements System {
     bus.on('script', ({ key }) => {
       if (key === 'queen:driven_off') {
         this.testOff++;
-        this.say(this.testOff >= 2 ? 'sato_2' : 'sato_1', this.testOff >= 2 ? 'Sato: She is under us. The trestle. I am going to stop on the trestle!' : 'Sato: She dives! Other side, other side!');
+        this.say(this.testOff >= 2 ? 'off_2' : 'off_1', this.testOff >= 2 ? '13.11 13.12' : '13.10');
       }
       if (key === 'ending:roll') this.ending();
     });
@@ -96,7 +97,8 @@ export class QueenHunt implements System {
   private say(id: string, text: string): void {
     if (this.said.has(id)) return;
     this.said.add(id);
-    bus.emit('toast', { text, kind: 'quest' });
+    if (scriptIds(text)) bus.emit('script', { key: 'say', value: text });
+    else bus.emit('toast', { text, kind: 'quest' });
   }
 
   /** The line, read once: where it is on a trestle, where it is under the rock. */
@@ -225,7 +227,7 @@ export class QueenHunt implements System {
       tr.hold(st.speed);
       if (st.on && tr.speed < 0.6 && !this.stood) {
         this.stood = true;
-        this.say('stand', 'Sato: Brakes are on. She is coming up out of the river. Finish it!');
+        this.say('stand', '13.13');
       }
     } else tr.hold(inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
 

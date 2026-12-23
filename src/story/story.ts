@@ -25,6 +25,8 @@ import { COAT_NAME } from './roster';
 import type { SceneDef } from './scene-def';
 import { getScene } from './scenes';
 import { lineSecs } from './script';
+import { HEARD, scriptIds } from './heard';
+import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
 
@@ -61,6 +63,8 @@ const KEY: Record<string, string> = { hand: 'opening:hand' };
 const NOTES = [['whistle_long', 1.15], ['whistle_short', 0.6], ['whistle_short', 0.6], ['whistle_long', 0]] as const;
 /** The knock: five blows, the pattern in the four gaps (s). */
 const GAPS = [0.95, 0.4, 0.4, 0.95, 0] as const;
+/** Amos's time along the fence, in seconds: eight bottles, on a good day. */
+const AMOS_BOTTLES = 13;
 
 export class Story implements System, Stage {
   readonly page: StoryPage;
@@ -70,7 +74,8 @@ export class Story implements System, Stage {
   readonly chase: Chase;
   private queue: { at: number; fn: () => void }[] = [];
   private clock = 0;
-  private barks: { id: string; left: number }[] = [];
+  private barks: { id: string; left: number; said?: boolean }[] = [];
+  private called: string | null = null;
   private quiet = 0;
   private anchor = { x: 0, y: -999, z: 0 };
   private hat: THREE.Mesh | null = null;
@@ -107,8 +112,18 @@ export class Story implements System, Stage {
       if (npcId === 'amos' && g.state.getFlag('name') === undefined) this.wantName = true;
     });
     bus.on('player:damaged', () => (this.quiet = 0));
+    bus.on('quest:objective', ({ questId, objective }) => this.heard(`${questId}.${objective + 1}`));
+    bus.on('interact', ({ id }) => this.heard(`use:${id}`));
+    bus.on('activity:finished', ({ activityId, score }) => {
+      // the dollar with Amos (a time, in seconds)
+      if (activityId === 'act_bottles' && this.step('mq02') >= 3) this.later(0.8, () => this.bark(score <= AMOS_BOTTLES ? '2.20' : '2.21'));
+    });
+    bus.on('script', ({ key, value }) => {
+      if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+    });
   }
   private wantName = false;
+  private dropping = false;
 
   // ------------------------------------------------------------ for the rest
 
@@ -124,6 +139,10 @@ export class Story implements System, Stage {
   /** A line over play: nobody stops for it. One at a time, in order. */
   bark(id: string): void {
     this.barks.push({ id, left: lineSecs(id) });
+  }
+
+  private heard(on: string): void {
+    for (const h of HEARD) if (h.on === on) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
   }
 
   /** Sam's signal, on the whistle. */
@@ -248,6 +267,10 @@ export class Story implements System, Stage {
 
   say(id: string | null): void {
     this.page.subtitle(id);
+    this.voice(id);
+  }
+
+  private voice(id: string | null): void {
     speak(id, Number(this.g.state.getFlag('drifter') ?? 0));
   }
 
@@ -401,11 +424,19 @@ export class Story implements System, Stage {
     if (this.rollFrom >= 0) {
       const on = this.director.scene?.id === 'count' && !this.director.tapped;
       this.page.roll(on ? this.director.t : null, this.name);
+      // the names that are said: they are on the screen already, so there is no subtitle
+      const say = on ? (callAt(this.director.t).call?.say ?? null) : null;
+      if (say && say !== this.called) this.voice(say);
+      this.called = say;
       if (!on) this.rollFrom = -1;
     }
     // barks have the subtitle when no scene does
     if (!this.director.scene || this.director.scene.free) {
       const b = this.barks[0];
+      if (b && !b.said && !this.director.line) {
+        b.said = true;
+        this.voice(b.id);
+      }
       if (!this.director.line) this.page.subtitle(b?.id ?? null);
       if (b && (b.left -= dt) <= 0) this.barks.shift();
     }
@@ -448,6 +479,11 @@ export class Story implements System, Stage {
     // the cage, halfway down, before anything asks for a quiet moment
     const cage = g.rides.lift('consolidated_cage');
     if (cage && !this.seen('knock') && this.step('mq10') === 1 && cage.riding && cage.v < -2 && !this.director.scene) {
+      if (!this.dropping) {
+        this.dropping = true;
+        this.barks.length = 0;
+        this.bark('10.12');
+      }
       const stops = cage.def.stops;
       if (cage.y < (stops[0]! + stops.at(-1)!) / 2) {
         cage.stuck = true;
