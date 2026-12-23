@@ -74,6 +74,7 @@ async function run(mbps, limit, full) {
     const first = await status();
     console.log('simulated phone on the train', slowdown, first);
     if (!first.roof || !first.pending || first.tier !== 'phone') throw Error('Did not start on the streamed train');
+    if (slowdown === 1 && first.ms > 60_000) throw Error('The opening ride took longer than 60 seconds');
     let last = first;
     while (last.pending && Date.now() - start < 300000) {
       await sleep(500);
