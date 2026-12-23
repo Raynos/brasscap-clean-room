@@ -12,7 +12,7 @@ import type { Game, System } from './game';
 import { homePost } from './rpg/posts';
 import { WINDING } from '../world/places/canyon';
 import { blockClear, CAGE_H, CAGE_HW, LANTERN, LEVER, LIFTS, liftSolids, syncLiftSolids, type LiftDef, type LiftSolids } from './ride-solids';
-import { shapeOf } from '../world/props/packs';
+import { detailReady, shapeOf } from '../world/props/packs';
 
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
 const _v = new THREE.Vector3();
@@ -98,7 +98,8 @@ class Part extends THREE.Mesh {
   see(d: number): void {
     const [near, mid, gone] = this.reach;
     this.visible = this.shown && d < gone;
-    const lod = d < near ? 0 : d < mid ? 1 : 2;
+    // Do not cache the temporary middle shape under the close model's key.
+    const lod = d < near && detailReady(this.piece) ? 0 : d < mid ? 1 : 2;
     if (lod === this.lod) return;
     this.lod = lod;
     const s = shape(this.piece, lod);

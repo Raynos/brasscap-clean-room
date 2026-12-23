@@ -14,6 +14,12 @@ import { buildWorld, type World } from './world';
 import { assemble, Solids, survey, type Placement } from './placement';
 import { WORK_SPOTS } from './places/spots';
 import { ROOM_BOXES } from './places/rooms';
+import { PIECES } from './props/packs';
+import { later, splitPacks } from './props/ride-detail';
+import { reachOf } from './props/field';
+import { ridePath } from './ride-path';
+import { splitOpening } from '../../tools/ride-ground';
+import { gunzipSync } from 'node:zlib';
 import { BUILT_PLANTS } from './lens-logic';
 
 async function threaded(t: Terrain): Promise<Placement> {
@@ -78,6 +84,26 @@ it.skipIf(!hasBake())('the real worker returns the same world and every solid in
   const expected = new Map<number, Fence>(), actual = new Map<number, Fence>();
   const before = snapshot(buildWorld(t, watch(direct, expected), () => {}));
   const p = await threaded(t);
+  // Check every placement, including scenery behind a rider who turns
+  // around. Allow 16 m for the camera, deck height and sample spacing.
+  const route = ridePath(p.portals.find(v => v.out < 0)?.s ?? 527);
+  const near = t.manifest.chunks.filter((_, i) => t.manifest.stream!.first.includes(i));
+  const mask = gunzipSync(splitOpening(BAKE_DIR)!.ride).subarray(0, near.length);
+  const deferred = near.filter((_, i) => !mask[i]);
+  expect(deferred.length).toBeGreaterThan(0);
+  const need = [...route, [250, 0, 8], [264, 0, 206]];
+  expect(deferred.some(c => need.some(([x, , z]) =>
+    c.min[0] <= x + 40 && c.max[0] >= x - 40 && c.min[2] <= z + 40 && c.max[2] >= z - 40
+  )), 'the actual opening path, initial spawn and Halt have ground').toBe(false);
+  const missed = new Set<string>();
+  for (const { name, c, r } of p.placed) {
+    const def = PIECES.get(name)!;
+    if (!splitPacks.includes(def.pack) || !later(name, def)) continue;
+    const reach = reachOf(def, 0, r) + r * 0.5 + 16;
+    if (route.some(([x, y, z]) => Math.hypot(c.x - x, c.y - y - 4, c.z - z) < reach)) missed.add(name);
+  }
+  expect(p.placed.length).toBeGreaterThan(500);
+  expect([...missed], 'close props missing on the opening ride').toEqual([]);
   const after = snapshot(assemble(p, t, watch(replay, actual), () => {}));
   expect(expected.size).toBeGreaterThan(200);
   expect(actual.size).toBe(expected.size);
