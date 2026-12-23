@@ -11,7 +11,8 @@ import { GALLERIES, SHAFTS, chamberAt, galleryPath, type Chamber, type Gallery, 
 import { buildMinesNorth } from './mines-north';
 import { buildMinesSouth } from './mines-south';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, building, crate, lanternBody } from '../props/town';
+import { building } from './frontier';
+import { WOOD, barrel, crate, lanternBody } from '../props/town';
 
 const TIM: Col = 0x5a4130;
 const TIM_D: Col = 0x46321f;

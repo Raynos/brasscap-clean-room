@@ -174,12 +174,24 @@ export class Game {
     // it hangs over, is not its floor)
     const down = new THREE.Vector3(0, -1, 0);
     const from = new THREE.Vector3();
+    // Asked again for every body near, every frame, for the shade at its feet: 80 rays and as many KB
+    // thrown away. So what was found is kept for the hand's breadth it was found at, for a second or two.
+    const found = new Map<number, number | null>();
+    let foundAt = 0;
     (g.gfx as { floorUnder?: (p: THREE.Vector3) => number | null }).floorUnder = (p) => {
+      if (g.time - foundAt > 1.5 || g.time < foundAt || found.size > 2000) {
+        found.clear();
+        foundAt = g.time;
+      }
+      const key = ((Math.round(p.x * 8) & 8191) * 8192 + (Math.round(p.z * 8) & 8191)) * 4096 + (Math.round(p.y * 5) & 4095);
+      const was = found.get(key);
+      if (was !== undefined) return was;
       let low: number | null = null;
       for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const hit = physics.raycast(from.set(p.x + dx, p.y, p.z + dz), down, 24);
         if (hit && (low === null || hit.point.y < low)) low = hit.point.y;
       }
+      found.set(key, low);
       return low;
     };
     // and whether a house or a rock close by has taken the sun from a figure (it lays a softer shade then)
@@ -192,8 +204,10 @@ export class Game {
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
     const look = pick == null ? undefined : drifterOf(pick).look;
-    // `?courier`: the first drifter in the body of V3 (docs/v3/build/people.md)
-    const body = q.has('courier') && !Number(pick ?? 0) ? await (await import('../chars/folk/folk')).makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter') }) : undefined;
+    // the first drifter has the body of V3 (docs/v3/build/people.md); `?oldbody`, or a file that will not come, gives V2's
+    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await import('../chars/folk/folk')
+      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter') }))
+      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
     g.player = new Player(physics, g.gfx.scene, look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);

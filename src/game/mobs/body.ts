@@ -12,6 +12,7 @@ import type { EnemyDef, WeaponClass } from '../defs';
 import { askew, contactOf, HIT_AT, reactionOf } from '../blows-logic';
 import { riderPost } from '../horse-logic';
 import { forwardSeat } from '../../chars/gait';
+import { QueenFoe } from './queen-foe';
 import type { Attack } from './types';
 
 export interface Body {
@@ -27,6 +28,8 @@ export interface Body {
   look?(yaw: number): void;
   /** Its feet find the ground themselves, so it is told its true speed even through a lunge it does not walk. */
   readonly strides?: boolean;
+  /** Told where the blow will land just before `attack`: in the frame it stands in, with where it stands and its facing. */
+  strikeAt?(at: THREE.Vector3, pos: THREE.Vector3, yaw: number): void;
   /** Start the animation for an attack whose blow lands after `a.windup`. */
   attack(a: Attack): void;
   /** Guns: bring the weapon up (0..1) at a pitch. */
@@ -545,5 +548,6 @@ export class RiderBody implements Body {
 export function buildBody(def: EnemyDef, seed: number): Body {
   if (def.brain === 'rider') return new RiderBody(def, seed);
   if (def.rig === 'humanoid') return new HumanBody(def, seed);
+  if (def.id === 'boss_silver_queen') return new QueenFoe();
   return new CreatureBody(def, seed);
 }

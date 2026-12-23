@@ -15,7 +15,23 @@ export { SFX_NAMES, LOOP_NAMES, MUSIC_STATES } from './types';
 let eng: Engine | null = null;
 let failed = false;
 let lastResume = 0;
-const vols = { master: 0.9, sfx: 1, music: 0.55 };
+const vols = { master: 0.9, sfx: 1, music: 0.55, voice: 1 };
+/** Recorded lines, decoded as they are needed; the last few are kept. */
+const spoken = new Map<string, Promise<AudioBuffer | null>>();
+let saying = 0;
+
+function fetchLine(url: string): Promise<AudioBuffer | null> {
+  let p = spoken.get(url);
+  if (p) return p;
+  const e = eng!;
+  p = fetch(url)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+    .then((b) => e.ctx.decodeAudioData(b))
+    .catch(() => null);
+  spoken.set(url, p);
+  if (spoken.size > 24) spoken.delete(spoken.keys().next().value!);
+  return p;
+}
 const amb: Ambience = { wind: 0, canyon: 0, cave: 0, storm: 0, town: 0 };
 let musicState: MusicState = 'silence';
 let listener: { pos: V3; fwd: V3 } | null = null;
@@ -104,6 +120,27 @@ export const audio = {
     }
   },
 
+  /** Say a recorded line (a file), cutting off the last; null: hush. A line that comes in too late is not said. */
+  speak(url: string | null, vol = 1): void {
+    const n = ++saying;
+    try {
+      if (!running()) return;
+      eng!.speak(null);
+      if (!url) return;
+      const asked = eng!.ctx.currentTime;
+      void fetchLine(url).then((buf) => {
+        if (buf && n === saying && running() && eng!.ctx.currentTime - asked < 0.8) eng!.speak(buf, vol);
+      });
+    } catch {
+      /* ignore */
+    }
+  },
+
+  /** Have these lines ready. */
+  readySpeech(urls: readonly string[]): void {
+    if (running()) for (const u of urls) void fetchLine(u);
+  },
+
   loop(name: LoopName, opts: PlayOpts = {}): LoopHandle {
     const p = new LoopProxy(bridge, name, opts ?? {});
     try {
@@ -138,12 +175,13 @@ export const audio = {
     }
   },
 
-  setVolumes(v: { master?: number; sfx?: number; music?: number }): void {
+  setVolumes(v: { master?: number; sfx?: number; music?: number; voice?: number }): void {
     try {
       if (!v) return;
       vols.master = clamp01(v.master, vols.master);
       vols.sfx = clamp01(v.sfx, vols.sfx);
       vols.music = clamp01(v.music, vols.music);
+      vols.voice = clamp01(v.voice, vols.voice);
       eng?.setVolumes(vols);
     } catch {
       /* ignore */
