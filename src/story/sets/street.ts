@@ -14,8 +14,8 @@ import { disposeTree } from '../../render/dispose';
 import { castsDynamic } from '../../render/shadows';
 import { Steam } from '../props/steam';
 
-/** Where smoke goes up: over the sheriff's stove, Fitch's, the cook's behind the saloon, the stage office. Metres over the ground. */
-const FLUES: readonly [x: number, z: number, up: number][] = [[212.6, 56.2, 7.1], [212, 88, 6.8], [246.6, 64, 7.4], [250, 40, 6.4]];
+/** Where smoke goes up: the telegraph office and the stage office (beside the water tower, from the lens), the sheriff's stove, Fitch's, the cook's behind the saloon. Metres over the ground. */
+const FLUES: readonly [x: number, z: number, up: number][] = [[243.2, 52, 6.4], [247.6, 39, 6.2], [212.6, 56.2, 7.1], [212, 88, 6.8], [246.6, 64, 7.4]];
 /** Somebody riding in: down the middle of the street, and to the rail before the depot. */
 const IN: readonly [number, number][] = [[229.6, 76], [228.4, 97], [231.4, 109], [233.4, 113.6]];
 const TROT = 3;
@@ -40,10 +40,11 @@ export class TownAtDusk {
 
   constructor(private readonly g: Game) {
     const s = this.smoke;
-    s.look.lit.value.setRGB(0.98, 0.7, 0.58);
-    s.look.dark.value.setRGB(0.42, 0.3, 0.38);
-    s.look.torn.value = 0.7;
-    s.wind.set(-0.55, 0, -0.35);
+    // (against a bright evening it is the dark side of smoke that is seen)
+    s.look.lit.value.setRGB(0.86, 0.6, 0.52);
+    s.look.dark.value.setRGB(0.2, 0.14, 0.22);
+    s.look.torn.value = 0.5;
+    s.wind.set(-0.8, 0, -0.2);
     g.gfx.scene.add(s.mesh);
     // (they have been burning a while)
     for (let i = 0; i < 110; i++) this.burn(0.1);
@@ -92,9 +93,9 @@ export class TownAtDusk {
       FLUES.forEach(([x, z, up], i) => {
         this.due[i]! -= dt;
         if (this.due[i]! > 0) return;
-        this.due[i] = 0.42 + Math.random() * 0.16;
+        this.due[i] = 0.5 + Math.random() * 0.14;
         _v.set(x, this.g.terrain.heightAt(x, z) + up, z);
-        this.smoke.puff({ at: _v, vel: _w.set((Math.random() - 0.5) * 0.12, 0.95 + Math.random() * 0.2, 0), size: 0.42, grow: 7, life: 10, alpha: 0.34, rise: 0.02, drag: 0.09, swell: 0.12 });
+        this.smoke.puff({ at: _v, vel: _w.set((Math.random() - 0.5) * 0.12, 0.95 + Math.random() * 0.2, 0), size: 0.5, grow: 6, life: 10, alpha: 0.62, rise: 0.02, drag: 0.09, swell: 0.12 });
       });
     }
     this.smoke.update(dt, this.g.gfx.camera.position);

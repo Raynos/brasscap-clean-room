@@ -275,6 +275,26 @@ const STANDS = {
       await playing(g, 'ledger');
     },
   },
+  // The same page, for one who beat him at the bottom of the well: they are put back beside what he dropped.
+  well: {
+    scene: 'ledger',
+    title: '5  The bell, won in the Cistern (quest 5)',
+    query: 'new&opening=none&poi=mission',
+    async setup(g) {
+      for (const m of [...g.mobs.list]) if (m.def.id === 'boss_deacon' || m.wpos.distanceTo(g.player.pos) < 80) g.mobs.dismiss(m);
+      g.player.teleport(95.2, 326.4, 247, 2.4);
+      await wait(0.3);
+      await until(() => g.player.grounded);
+      for (const m of [...g.mobs.list]) if (m.wpos.distanceTo(g.player.pos) < 40) g.mobs.dismiss(m);
+      g.wonAt = g.player.pos.clone();
+      quest(g, 'mq05', 7);
+      await playing(g, 'ledger');
+    },
+    also(g) {
+      const off = g.player.pos.distanceTo(g.wonAt);
+      return off > 1 ? [`${off.toFixed(1)} m from where the fight was won`] : [];
+    },
+  },
   daylight: {
     title: '6  Daylight (quest 6, free)',
     // (looked at once the cage is down, whenever the scene ended: it runs on, and landing moves the quest on)
