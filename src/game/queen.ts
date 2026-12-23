@@ -14,7 +14,7 @@ import { scriptIds } from '../story/heard';
 import * as THREE from 'three';
 import type { Shot } from './director-logic';
 import { bus } from '../core/events';
-import { RAIL_Y } from '../world/layout';
+import { RAIL_Y, RIVER_Y } from '../world/layout';
 import { BOSS_LEVELS } from './data/enemies';
 import type { Game, System } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
@@ -420,9 +420,14 @@ export class QueenHunt implements System {
       if (this.dustT <= 0) {
         this.dustT = tr.speed > 2 ? 0.07 : 0.4;
         const a = Math.random() * Math.PI * 2;
-        const wet = ground < RAIL_Y - HUNT.drop;
-        _v.set(x + Math.cos(a) * 3.2, Math.max(this.gy, wet ? 8.2 : -1e9) + 0.3, z + Math.sin(a) * 3.2);
-        g.vfx.dust(_v, tr.speed > 2 ? 3.5 : 1.4, wet ? [0.75, 0.85, 0.9] : [0.95, 0.62, 0.38]);
+        const wet = ground < RIVER_Y;
+        const body = m.body instanceof QueenFoe ? m.body.body : undefined;
+        if (body?.wakeAt(_v, wet ? RIVER_Y : ground, a)) {
+          body.fracture(m.mem.phase ?? 1);
+          if (wet) body.soak(RIVER_Y);
+          const jaw = wet ? body.dripAt(_w, Math.cos(a)) : undefined;
+          g.vfx.queenWake(_v, wet, tr.speed > 2 ? 1 : 0.4, jaw && jaw.y > RIVER_Y ? jaw : undefined);
+        }
       }
       // the roofs shake with her
       this.shakeT -= dt;
