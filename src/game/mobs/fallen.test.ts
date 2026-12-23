@@ -31,6 +31,19 @@ describe('who stays dead', () => {
     expect(r.wanted.size).toBe(6);
   });
 
+  it('a rider shot instead of roped comes back for the lesson: the step asks for a rope, not a kill', () => {
+    const mq07 = QUESTS.find((q) => q.id === 'mq07')!;
+    const i = mq07.objectives.findIndex((o) => o.type === 'event' && o.key === 'lariat:unhorse');
+    const riders = SPAWNS.filter((s) => s.def === 'tin_rider' && s.id.includes('bend_riders')).map((s) => s.id);
+    expect(riders.length).toBe(3);
+    const down = new Set(riders);
+    const on = [{ objectives: mq07.objectives, at: i, count: 0 }];
+    // nobody in the saddle anywhere near: they are wanted, and up again behind his back in a minute and a half
+    expect([...counted(on, down, () => false).wanted].sort()).toEqual([...riders].sort());
+    // one still rides: the others stay down
+    expect(counted(on, down, (id) => id !== riders[0] && !down.has(id) && id.includes('rider')).wanted.size).toBe(0);
+  });
+
   it('others come back after ten minutes and a hundred and twenty metres; counted ones only from another country', () => {
     const w = { held: false, wanted: false, counted: false, since: BACK.after, after: BACK.after, far: BACK.far, sameCountry: true };
     expect(mayRise(w)).toBe(true);
