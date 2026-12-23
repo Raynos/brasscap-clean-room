@@ -95,10 +95,18 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
 - §3.4 | each cloud heap stands on a base of its own height; on one shared
   base they were a ruled line across the sky
 - no entry | Main Street's ground is drawn in the ground's shading
-  (`src/base/street.ts`): one wagon's two ruts as a lean of the normal with a
-  lit and a dark wall, a puddle of flat sky with one gold glint, prints between
-  the ruts, pinches of straw by an exact small hash | ruts 12 cm deep, 1.4 m
-  apart; shade 119, 75, 81 (painted 121, 77, 88); no draw
+  (`src/base/street.ts`): the ruts of two wagons that cross, pressed channels
+  with soft sides and a pale lip toward the sun, each worn away in places; a
+  puddle with a slow edge, wet ground round it and a sky that goes from violet
+  to rose; prints between the ruts, pinches of straw by an exact small hash |
+  channels 25 cm wide, 1.4 m apart, 27% darker inside; wet ring 20 cm; shade
+  119, 75, 81 (painted 121, 77, 88); no draw
+- no entry | what grows in the open grows together: a big sage, tall dry grass
+  behind, a prickly pear beside, green in front, stones at its foot, its face
+  to the road; round it bare ground (`src/world/scatter.ts`, clumps; the even
+  sowing for comparison: `?natoff=clump`) | 1,384 clumps on a jittered 5.5 m
+  grid, thicker by rocks, tracks, fences and rims; lone sage 0.2, grass 0.3 of
+  before; sage tint 0.58, 0.66, 0.62
 - no entry | a painted board gives back a little of the sky whatever its paint
   (`BOARD_SKY`), so red paint in the shade is not a pure red | 0.12, 0.34, 0.42
   before the paint's four parts in a hundred; under the Brass Bell's deck green
@@ -108,7 +116,11 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   distance to the parting lies in the bed table's alpha, so it is no new read |
   20 cm and 45 cm, gone by 420 m
 - no entry | low in the canyon the side away from the bright west has little red
-  in its fill (`LOW_LEE`) | 0.4, 0.74, 1.36, gone between y 80 and 150
+  in its fill (`LOW_LEE`), and a wall there that does not look west keeps
+  little of the sun's red (`ASLANT`, `src/base/light.ts`) | 0.22, 0.62, 1.6 and
+  0.22, 0.6, 1.5, gone between y 80 and 150; the painted camera's darkest crop
+  62, 37, 64 (painted 63, 41, 72), its flank 91, 51, 70 (painted 98, 51, 65),
+  its sunny side as before, 211, 97, 58 (painted 208, 91, 53)
 
 ## State of the loop
 
