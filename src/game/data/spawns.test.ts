@@ -4,6 +4,7 @@ import { loadHeightField } from '../../world/heightfield.node';
 import { POIS, poi } from '../../world/pois';
 import { ROADS } from '../../world/roads';
 import type { LevelBand } from '../defs';
+import { guardFlag, siteByCamp } from '../extras/rail-sites';
 import { ELITE_HOME, getEnemy } from './enemies';
 import { groundProblems, placeProblems } from './spawn-sites';
 import { OFF_BAND_CAMPS, REBAKE_CAMPS, SPAWN_REGIONS, SPAWNS } from './spawns';
@@ -23,6 +24,14 @@ const dupes = (ids: string[]) => ids.filter((id, i) => ids.indexOf(id) !== i);
 const ground = (s: { x: number; z: number; y?: number }) => s.y ?? hf?.heightAt(s.x, s.z) ?? 250;
 
 describe('spawn table: data', () => {
+  it('retires only the assigned guards, leaving the opening gate and repeat hunts intact', () => {
+    for (const s of SPAWNS) expect(s.unlessFlag).toBe(siteByCamp.has(s.camp!) ? guardFlag(s.id) : undefined);
+    expect(SPAWNS.find(s => s.id === 'sorrow.rail_guards.0')?.ifFlag).toBe('lift_long_drop');
+    for (const def of ['tin_lookout', 'tin_bruiser', 'tin_rider']) {
+      expect(SPAWNS.some(s => s.camp?.startsWith('sorrow.') && !s.unlessFlag && s.def === def), def).toBe(true);
+    }
+  });
+
   it('has unique ids, a camp on every spawn, and a facing', () => {
     expect(dupes(SPAWNS.map((s) => s.id))).toEqual([]);
     for (const s of SPAWNS) {
