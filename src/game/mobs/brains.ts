@@ -346,13 +346,18 @@ class Core implements MobBrain {
     if (m.player.dead) return true;
     if (homeDist(m) > m.def.leash) return true;
     // lost them: no sight for a long while and out of range
-    return m.time - (m.mem.seen ?? m.time) > 12 && m.dist > m.def.sight;
+    const lost = m.time - (m.mem.seen ?? m.time);
+    if (lost > 12 && m.dist > m.def.sight) return true;
+    // or near, and no way to them: off the lip of a shelf it cannot climb back up
+    return lost > 20 && m.blocked && !m.burrowed;
   }
 
   private goHome(m: MobView): void {
     if (this.s.idle === 'fly') m.setAltitude(m.mem.alt || this.s.alt || 7);
     const arrived = m.moveTo(m.homeX, m.homeZ, m.def.speed * 1.35, 0.8);
-    if (!arrived && m.stateTime < 25) return;
+    if (!arrived && m.stateTime < (m.blocked ? 6 : 25)) return;
+    // (no way back on foot: nobody can get at it down there, so it is put back)
+    if (!arrived) m.putHome();
     m.heal(1);
     m.setInvulnerable(false);
     m.setAggro(false);
@@ -1001,7 +1006,8 @@ function specFor(d: EnemyDef): Spec {
 
 // ------------------------------------------------------------------ bosses
 
-const DEACON_LINES = ['Kneel, sinner, and be counted.', 'The bell calls my flock home!', 'Ashes to ashes, drifter!'];
+// (a number is a line of src/story/script.ts: it is spoken, with a subtitle, and not written over the head)
+const DEACON_LINES = ['5.21 5.22 5.23', 'The bell calls my flock home!', 'Ashes to ashes, drifter!'];
 const DEACON_SERMON = [
   'The silver hungers, and the Lord provides.',
   'Every bell tolls for somebody.',
@@ -1049,7 +1055,7 @@ const deaconFight: Fight = (m) => {
   holdRange(m, 9, 18, m.def.speed, m.def.speed * 0.5);
 };
 
-const BESS_LINES = ['Off my footplate!', 'Feel that? Ninety pounds of steam!', 'Now you done made me MAD!'];
+const BESS_LINES = ['8.10', '8.11', '8.12'];
 
 const bessFight: Fight = (m) => {
   const mem = m.mem;
@@ -1083,7 +1089,7 @@ const bessFight: Fight = (m) => {
   else strafe(m, sp * 0.3);
 };
 
-const HOBB_LINES = ['Y\'all come to the wrong house.', 'Junior! Bring the big sticks!', 'Light \'em ALL!'];
+const HOBB_LINES = ["Y'all come to the wrong house.", '9.11', '9.12'];
 
 const hobbFight: Fight = (m) => {
   const mem = m.mem;
@@ -1123,7 +1129,7 @@ const hobbFight: Fight = (m) => {
   holdRange(m, 12, 20, sp, sp * 0.45);
 };
 
-const CROWE_LINES = ['You walked a long way to die in my mine.', 'Vent the boilers!', 'The Lode is MINE!'];
+const CROWE_LINES = ['12.32 12.33', 'Vent the boilers!', '12.34'];
 
 const croweFight: Fight = (m) => {
   const mem = m.mem;
@@ -1206,7 +1212,7 @@ const queenFight: Fight = (m) => {
     if (!m.burrowed) m.burrow(true);
     if (!m.burrowed) return;
     mem.off = 2;
-    mem.upAt = m.time + 7;
+    mem.upAt = m.time + 4;
     mem.side = -mem.side;
   }
   if (mem.off === 2 && m.time >= (mem.upAt ?? 0)) mem.off = 0;

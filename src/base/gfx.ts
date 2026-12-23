@@ -33,6 +33,7 @@ import { air, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './ai
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
+import { lens, throughLens } from './focus';
 import { litNode, surface } from './mat';
 import { poolTier } from './pools';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
@@ -221,7 +222,7 @@ export class BaseGfx {
       return rays;
     });
     const graded = Fn(([grain]: any) => {
-      const lin = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
+      const lin = (q.has('nofocus') ? hdr.rgb : throughLens(hdr.rgb, scenePass.getTextureNode('output'), scenePass.getTextureNode('depth'))).add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
       if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(shafts()).mul(0.7));
       const col = lin.mul(u.exposure.mul(0.58)).toVar();
       // tone map with hue kept: map the peak channel, scale the others
@@ -465,6 +466,10 @@ export class BaseGfx {
     if (this.leeOf.size > 200) this.leeOf.clear();
   }
   private eye = 1;
+  /** A scene holds the eye at one opening from cut to cut; null: it opens and shuts by itself. */
+  heldEye: number | null = null;
+  /** What a scene has sharp: metres from the lens (0: everything), and how shallow it is, 0..1. */
+  readonly focus = { at: 0, open: 0.5 };
   /** The picture's middle brightness before exposure, metered a few times a second; 0 until the first reading. */
   seen = 0;
   seenTop = 0;
@@ -550,7 +555,13 @@ export class BaseGfx {
     // ground. Never in a dust storm, which is meant to be a bright veil.
     const day = this.seen > 0 ? 1 - (1 - THREE.MathUtils.clamp(0.42 / (this.seen * fx.exposure), 0.66, 1)) * (1 - Math.min(1, air.dust.value * 2)) : 1;
     this.eye += ((1 + dark * (open - 1)) * (1 + (1 - dark) * (day - 1)) - this.eye) * Math.min(1, dt * 1.5);
+    if (this.heldEye !== null) this.eye = this.heldEye;
     u.exposure.value = fx.exposure * this.eye;
+    lens.at.value = this.focus.at;
+    lens.open.value = this.focus.open;
+    lens.near.value = this.camera.near;
+    lens.far.value = this.camera.far;
+    lens.aspect.value = this.width / Math.max(1, this.height);
     u.bloom.value = fx.bloom;
     u.vignette.value = fx.vignette;
     u.damage.value = fx.damage;

@@ -98,7 +98,7 @@ export class Player {
   private ctrl: RAPIER.KinematicCharacterController;
   private physics: Physics;
 
-  /** `body`: somebody already built (the courier of V3, `?courier`), instead of the one `look` describes. */
+  /** `body`: somebody already built (the courier of V3), instead of the one `look` describes. */
   constructor(physics: Physics, scene: THREE.Scene, look: HumanLook = lookFor('drifter'), body?: Humanoid) {
     this.physics = physics;
     const w = physics.world;

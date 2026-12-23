@@ -37,6 +37,8 @@ export const BORE = {
   /** The drifter this far into the tunnel before she comes, and this far from its end when she leaves, m. */
   into: 24,
   out: 60,
+  /** The share of her health the trestle is owed. */
+  keep: 0.12,
 } as const;
 
 /** Is there room for her on the roofs: the drifter well inside, and the way out not too near? */

@@ -163,6 +163,15 @@ def main(person, sheet, head, out):
     rng = np.random.default_rng(4)
     noise = rng.normal(size=(S, S)).astype(np.float32)
     mottle = sum(k * (lambda g: g / g.std())(gaussian_filter(noise, s)) for k, s in ((.035, 2), (.03, 7), (.03, 22)))
+    if who.get('tidy'):  # one painting shows only part of a face: its scraps go, and what is left of it runs out softly into plain skin
+        from scipy.ndimage import label
+        names, _ = label(known > .5)
+        main_part = names == np.bincount(names.ravel())[1:].argmax() + 1
+        deep_ = distance_transform_edt(main_part)
+        low_, _ = over_mask(colour, known * main_part, 26)
+        ease = (1 - step(0, 150, deep_))[..., None]
+        colour = colour * np.clip(run / np.maximum(low_, .004), .5, 2) ** ease
+        known = known * main_part * step(2, 46, deep_)
     colour = colour * known[..., None] + run * (1 + mottle[..., None] * np.array([.7, 1.1, 1.2], np.float32)) * (1 - known[..., None])
     x, y, z = np.abs(pos[..., 0]), pos[..., 1], pos[..., 2]
     # the sheet's own soft shading: the broad part of it goes, half way

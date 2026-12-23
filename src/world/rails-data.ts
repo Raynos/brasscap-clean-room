@@ -12,6 +12,9 @@
 // the baked rock, or no fall beside them in the game (the scan missed a
 // surface there). Those with a real fall are listed in world.md, to rail by hand.
 
+// (needles-2 to 5, a pen round a notch in the rim, are gone: the bake closes
+// that notch now, see SHUT in tools/bake/bake.ts.)
+
 export type RailKind = 'fence' | 'rail' | 'rope' | 'rocks';
 
 export interface RailSegment {
@@ -741,10 +744,6 @@ export const RAILS: RailSegment[] = [
   { id: 'mother_lode-5', place: 'mother_lode', a: [372.2, 35.27, 429], b: [371.79, 35.3, 428.71], kind: 'rail', why: 'ledge in the workings, 25 m fall' },
   { id: 'mother_lode-6', place: 'mother_lode', a: [372.29, 33.31, 425.21], b: [371.79, 33.46, 424.71], kind: 'rail', why: 'ledge in the workings, 25 m fall' },
   { id: 'needles-1', place: 'needles', a: [341.79, 250.22, 113.79], b: [343.79, 250.23, 113.79], kind: 'rocks', why: 'rim beside the Rim Run course, 99 m fall' },
-  { id: 'needles-2', place: 'needles', a: [342.42, 250.29, 113.08], b: [343.6, 250.31, 112.5], kind: 'rail', why: 'rim beside the Rim Run course, 38 m fall' },
-  { id: 'needles-3', place: 'needles', a: [342.71, 250.29, 110.79], b: [340.79, 250.32, 111.29], kind: 'rail', why: 'rim beside the Rim Run course, 21 m fall' },
-  { id: 'needles-4', place: 'needles', a: [343.21, 250.28, 111.29], b: [342.71, 250.29, 110.79], kind: 'rail', why: 'rim beside the Rim Run course, 21 m fall' },
-  { id: 'needles-5', place: 'needles', a: [343.3, 250.31, 112.5], b: [343.21, 250.28, 111.29], kind: 'rail', why: 'rim beside the Rim Run course, 22 m fall' },
   { id: 'needles-6', place: 'needles', a: [344.29, 250.27, 113.29], b: [344.79, 250.34, 112.29], kind: 'rail', why: 'rim beside the Rim Run course, 98 m fall' },
   { id: 'needles-7', place: 'needles', a: [346.29, 250.12, 106.29], b: [347.79, 250.01, 105.79], kind: 'rocks', why: 'rim beside the Rim Run course, 71 m fall' },
   { id: 'needles-8', place: 'needles', a: [346.29, 250.15, 106.79], b: [346.79, 250.09, 106.29], kind: 'rail', why: 'rim beside the Rim Run course, 71 m fall' },
