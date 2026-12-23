@@ -14,6 +14,9 @@ collection: read them before each merge. Update `lanes`, `phases`, `wall`,
 | 4 Freeze                       | not started |
 | 5 Judge, ship, go again        | not started |
 
+**Ten lanes since the evening of 22 December 2026**: Town, Props, Scenes, Sound
+and Judge joined the five of wave 1 (see `LANES.md`).
+
 **Wave 1**, started 22 December 2026. Worktrees in `tmp/wt/<lane>`, branches
 `v3/<lane>`: Solid, World, People, Beasts, Story. World's three.js upgrade
 merges first, alone.
@@ -51,7 +54,14 @@ merges first, alone.
 - The V3 courier in the player's place behind `?courier`, and Ada's second
   round (People).
 - The bot plays the bottle shoot and has finished quest 2 (Story).
-- 978 tests pass, 2 skipped.
+- The Silver Queen's new body in her fight, with the tunnel bite (Beasts).
+- The courier with braid, bag and one-piece coat, still behind `?courier`;
+  Ada's second round, behind `?people=` (People).
+- Weapons go away in talks and scenes; a voice channel and one-line voice
+  switch, no recordings in yet (Story).
+- Shadow maps in half the memory (World); shared body shaders (Solid).
+- 991 tests pass, 2 skipped. One of them timed out at 5 s with ten lanes
+  running and passed alone in under a second, so `npm test` now allows 60 s.
 
 ## Open
 
@@ -61,6 +71,9 @@ merges first, alone.
 
 - World: a crack about 1 to 1.5 m wide and 80 m deep at (342, 112), between
   the rim and a loose block. Story measured it; nobody has looked yet.
+
+- The Queen may die too fast: a touch bot took 56% of her health in 40 s, and
+  the plan asks for 2 to 4 minutes. Beasts is timing every boss.
 
 ## Waiting
 
