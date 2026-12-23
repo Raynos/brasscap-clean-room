@@ -395,7 +395,8 @@ def candidate(name, take):
     x[: min(len(y), len(x))] += y[: len(x)]
     x[lead - n :] += tune
     i, peak, _ = lufs(x, sr)
-    g = min(10 ** ((-16 - i) / 20), 0.8 / 10 ** (peak / 20))
+    # (all candidates at one level, low enough that none hits its peak first: the louder of two always sounds better)
+    g = min(10 ** ((-18.6 - i) / 20), 0.8 / 10 ** (peak / 20))
     CHOICES.mkdir(parents=True, exist_ok=True)
     x = x[: int(47 * sr)] * g
     n = int(2.5 * sr)
