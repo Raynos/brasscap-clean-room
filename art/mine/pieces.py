@@ -10,7 +10,7 @@ TIM = 0x7A5236  # oiled fir, gone dark underground
 SHOE = 0x4A4440
 PLATE = 0x5A4A42
 RUSTY = 0x7E4830
-ORE = 0x8A4A34
+ORE = 0x7A4A40
 SILVERY = 0x9A98A0
 CHEST = 0x8E2A20
 
@@ -123,12 +123,12 @@ def ore_cart_full(k):
         k.mesh([(-0.44, 1.12, 0.7), (0.44, 1.12, 0.7), (0.44, 1.12, -0.7), (-0.44, 1.12, -0.7), (0.05, 1.36, 0.06)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], 'stone', shade(ORE, 0.95))
         return
     k.mesh([(-0.44, 1.08, 0.7), (0.44, 1.08, 0.7), (0.44, 1.08, -0.7), (-0.44, 1.08, -0.7), (0.05, 1.2, 0.06)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], 'stone', shade(ORE, 0.6))
-    n = 17 if k.lod == 0 else 7
+    n = 24 if k.lod == 0 else 8
     for i in range(n):
         a, f = i * 2.39996, math.sqrt((i + 0.4) / n)
-        s = k.r(0.2, 0.3) * (1.0 if k.lod == 0 else 1.5)
+        s = k.r(0.13, 0.25) * (1.0 if k.lod == 0 else 1.6)
         x, z = math.cos(a) * f * 0.33, math.sin(a) * f * 0.58
-        c = SILVERY if i % 6 == 2 else shade(ORE, k.r(0.75, 1.2))
+        c = SILVERY if i % 6 == 2 else mix(shade(ORE, k.r(0.55, 1.25)), 0x5E5458, k.r(0, 0.5))
         stone(k, x, 1.1 + 0.14 * (1 - f * f) + s * 0.12, z, s, s * 0.72, s * 0.9, c, ry=k.r(0, 6.2))
 
 

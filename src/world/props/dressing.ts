@@ -169,8 +169,8 @@ export function dressMainStreet(d: Dresser): void {
   by.livery.put('barrel_water', 4.6, 0.5);
   by.livery.put('shovel', 3.7, 0.02);
   // tack out of the barn: a saddle on its rack along the front, the bridle and a collar by the doors
-  by.livery.put('saddle_rack', 4.35, 1.95, Math.PI / 2);
-  by.livery.atop('saddle', 4.35, 1.95, 1.04, Math.PI / 2);
+  by.livery.put('saddle_rack', 4.95, 1.95, Math.PI / 2);
+  by.livery.atop('saddle', 4.95, 1.95, 1.04, Math.PI / 2);
   by.livery.put('bridle', -3.35, 0.03, 0, { y: 1.95, bare: true });
   by.livery.put('horse_collar', -3.95, 0.03, 0, { y: 1.98, bare: true });
   by.livery.put('pitchfork', 3.05, 0.03, 0.05);

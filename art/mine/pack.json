@@ -15,8 +15,8 @@
     },
     "ore_cart_full": {
       "why": "the same, heaped",
-      "size": [0.99, 1.49, 1.71],
-      "max": [2300, 480, 180]
+      "size": [0.99, 1.45, 1.71],
+      "max": [2400, 480, 180]
     },
     "tool_rack": {
       "why": "in the camp of the first level down and the pump house: replaces toolRack(), a rack for each 1.9 m",
