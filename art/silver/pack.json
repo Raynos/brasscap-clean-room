@@ -1,0 +1,24 @@
+{
+  "place": "The Mother Lode below the High Rim.",
+  "licence": "ours: art/silver/pieces.py",
+  "pieces": {
+    "silver_seam": {
+      "why": "The forked seam worked by the steam drill, set into the rock at the angle of the bank.",
+      "size": [
+        4.22,
+        3.37,
+        1.12
+      ],
+      "max": [
+        4500,
+        900,
+        300
+      ],
+      "near": [
+        9,
+        33
+      ],
+      "far": 85
+    }
+  }
+}
