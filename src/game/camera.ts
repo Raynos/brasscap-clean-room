@@ -52,6 +52,12 @@ const BODY_R = 0.3;
 
 /** A low crane held at an edge: up to `most` radians, tried `step` lower, kept if that costs `cost` metres of arm. */
 const EDGE = { most: 0.5, step: 0.05, cost: 0.4 } as const;
+/**
+ * Looking up at a vulture in a fight, the arm swung down behind him until the lens lay in the sage. Its root is 1.7 m up:
+ * it goes no lower than `over` his boots, and the look goes on up alone, as far as keeps him in the picture (`him`, of
+ * half its height under the middle).
+ */
+const FLOOR = { over: 0.6, him: 0.8, rate: 5 } as const;
 const wrap = (a: number): number => Math.atan2(Math.sin(a), Math.cos(a));
 
 /** The arm's direction: straight back from the look (`dir`), raised `a` radians toward the sky on the same heading. */
@@ -298,7 +304,10 @@ export class CameraRig {
     // (a place found for a foe behind rock turns with the thumb, and not with what the director turns)
     if (this.place && dir.idle > 0) this.place.turn -= wrap(this.yaw - this.yawWas);
     this.yawWas = this.yaw;
-    if (fighting) this.goRound(dt, player, foe, tall, pitch, this.arm * (portrait ? TALL_ARM.near : 1));
+    this.floor += ((fighting ? 1 : 0) - this.floor) * (1 - Math.exp(-dt * FLOOR.rate));
+    const lowest = Math.asin(Math.min(1, (1.7 * player.human.root.scale.y - FLOOR.over) / Math.max(2, (this.arm * (portrait ? TALL_ARM.near : 1) + this.longer) * dir.pull * (1 + Math.max(0, pitch) * 0.25))));
+    const armPitch = pitch > lowest ? THREE.MathUtils.lerp(pitch, lowest, this.floor) : pitch;
+    if (fighting) this.goRound(dt, player, foe, tall, armPitch, this.arm * (portrait ? TALL_ARM.near : 1));
     else {
       this.place = null;
       this.lost = this.found = 0;
@@ -323,7 +332,8 @@ export class CameraRig {
     this.swing += (swingWant - this.swing) * (1 - Math.exp(-dt * rate));
     if (Math.abs(this.swing) < 1e-4) this.swing = 0;
     const yaw = this.yaw + this.kickYaw + this.swing;
-    _dir.set(Math.sin(yaw) * cp, Math.sin(pitch), Math.cos(yaw) * cp);
+    const ca = Math.cos(armPitch);
+    _dir.set(Math.sin(yaw) * ca, Math.sin(armPitch), Math.cos(yaw) * ca);
     _right.set(-Math.cos(yaw), 0, Math.sin(yaw));
 
     const h = player.human.root.scale.y;
@@ -349,10 +359,10 @@ export class CameraRig {
       const len = this.place?.arm ?? this.arm * (portrait ? TALL_ARM.near : 1);
       const d = Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z);
       const off = Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - yaw;
-      longer = armFor(len, THREE.MathUtils.clamp(this.crane - pitch, -1, 1.35), 1.7 * h, foe.y - player.pos.y, foeTop(tall), d * Math.cos(off), d * Math.sin(off), THREE.MathUtils.degToRad(this.baseFov()) / 2, portrait) - this.arm * (portrait ? TALL_ARM.near : 1);
+      longer = armFor(len, THREE.MathUtils.clamp(this.crane - armPitch, -1, 1.35), 1.7 * h, foe.y - player.pos.y, foeTop(tall), d * Math.cos(off), d * Math.sin(off), THREE.MathUtils.degToRad(this.baseFov()) / 2, portrait) - this.arm * (portrait ? TALL_ARM.near : 1);
     }
     this.longer += (longer - this.longer) * (1 - Math.exp(-dt * (longer > this.longer ? 4 : 1.5)));
-    const want = THREE.MathUtils.lerp((this.arm * (portrait ? (far ? TALL_ARM.far : TALL_ARM.near) : 1) + this.longer) * dir.pull * (1 + Math.max(0, pitch) * 0.25), aimArm, over);
+    const want = THREE.MathUtils.lerp((this.arm * (portrait ? (far ? TALL_ARM.far : TALL_ARM.near) : 1) + this.longer) * dir.pull * (1 + Math.max(0, armPitch) * 0.25), aimArm, over);
     // over the shoulder, then a hand up: each only as far as there is room
     this.shoulderNow += (this.shoulderSide - this.shoulderNow) * (1 - Math.exp(-dt * (this.curBoom < 1.2 ? SHOULDER.rate * 3 : SHOULDER.rate)));
     this.armRoot(_tp, shoulder * this.shoulderNow);
@@ -389,7 +399,7 @@ export class CameraRig {
     let craneWant = 0;
     if (straight < Math.min(want, ARM.craneAt) && this.fp < 0.5) {
       for (const c of this.cranes) c.free = this.reach(_tp, craneArm(_try, _dir, c.a), want);
-      for (const sd of this.sides) sd.free = this.sideReach(yaw - sd.turn * sd.a, pitch, want);
+      for (const sd of this.sides) sd.free = this.sideReach(yaw - sd.turn * sd.a, armPitch, want);
       const plan = armPlan({ want, straight, cranes: this.cranes, sides: this.sides });
       craneWant = plan.crane;
       // (from an arm already in his collar the turn hurries: he is out of the picture until it is done)
@@ -520,6 +530,11 @@ export class CameraRig {
     // (the thumb has the view while it moves: what was given stays, and no more is given)
     if (!fighting || dir.idle > TILT.rest) this.tilt += (tiltWant - this.tilt) * (1 - Math.exp(-dt * TILT.rate));
     p2 = THREE.MathUtils.clamp(p2 + this.tilt * (1 - e) * (1 - over), -1.45, 1.45);
+    if (armPitch < pitch - 1e-3) {
+      const elev = Math.atan2(player.pos.y + 1.0 * h - cam.position.y, Math.hypot(player.pos.x - cam.position.x, player.pos.z - cam.position.z));
+      const most = elev + FLOOR.him * (THREE.MathUtils.degToRad(cam.fov) / 2);
+      if (p2 > most) p2 = THREE.MathUtils.lerp(p2, most, this.floor * (1 - e) * (1 - over));
+    }
     const c2 = Math.cos(p2);
     _look.set(cam.position.x + Math.sin(y2) * c2, cam.position.y + Math.sin(p2), cam.position.z + Math.cos(y2) * c2);
     cam.up.set(0, 1, 0);
@@ -653,6 +668,8 @@ export class CameraRig {
   /** The tilt given to the view for the foe, radians, and the metres given to the arm (eased). */
   private tilt = 0;
   private longer = 0;
+  /** 0..1, eased: a fight is on, and the arm keeps off the ground. */
+  private floor = 0;
   /** Where the arm has gone to see past rock: turned from the player's own heading, craned, so long. Null: his own view does. */
   private place: { turn: number; crane: number; arm: number } | null = null;
   /** The foe is behind rock and no place on the arm shows him: ui/lip.ts marks him, if he is under a ledge. */
