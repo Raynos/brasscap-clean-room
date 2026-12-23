@@ -6,7 +6,7 @@
 #ui:has(> .pn.talking) > .banner,
 #ui:has(> .coach.on) > .feed { visibility: hidden !important; }
 #ui:not(.story-on) #story .hint.on {
-  top: calc(var(--st) + var(--row-say, 20%)) !important;
+  top: calc(var(--st) + 10px) !important;
   width: max-content;
   max-width: 86%;
   background: #21120ef5;
@@ -15,12 +15,17 @@
   font-family: Georgia, serif;
 }
 #ui:not(.story-on) #story .hint small { font-size: 16px; }
+#ui.portrait:not(.story-on) #story .hint.on { top: calc(var(--st) + 44px) !important; max-width: 65%; left: 38%; }
+#ui:not(.story-on):has(.target.on, .bossbar.on) #story .hint.on { top: calc(var(--st) + var(--row-say, 20%)) !important; }
+#ui:not(.story-on) #story .hint.on:has(small) { animation: tuck-heading 0s 3s forwards; }
+@keyframes tuck-heading { to { font-size: 0; line-height: 0; } }
 #ui.landscape:not(.story-on) #story .hint.on {
-  left: calc(50% + (var(--sl) - var(--sr)) / 2);
-  max-width: 42%;
+  left: calc(50% + 54px + (var(--sl) - var(--sr)) / 2);
+  max-width: 38%;
 }
 #ui.desktop .tracker.rpg .q, #ui.ph:not(.desktop) .tracker.rpg .q:first-child {
-  background: #1d100de6;
+  background: radial-gradient(ellipse at center, #160c08c9 20%, #160c0899 62%, transparent 76%);
+  text-shadow: 0 1px 2px #100703, 0 0 4px #100703;
   border-radius: 3px;
   padding: 5px 10px 6px 24px;
   text-align: left;

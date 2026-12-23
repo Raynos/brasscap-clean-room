@@ -36,7 +36,7 @@
 #ui .pn .dl-x { top: 0; right: 0; color: var(--cream); z-index: 2; }
 #ui .pn .dl-acts { margin-top: 8px; gap: 8px; }
 #ui .pn .dl-acts .pb { padding-inline: 12px; text-transform: none; }
-#ui .pn .dl-more { text-transform: none; color: var(--brass-hi); }
+#ui .pn .dl-more { background: none; border: 0; justify-content: center; text-transform: none; color: var(--brass-hi); }
 #ui .pn .dl-card {
   padding-right: 36px;
   scrollbar-width: thin;

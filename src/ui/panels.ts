@@ -7,6 +7,7 @@ import './panels.css';
 import './signs.css';
 import './paper.css';
 import './talk.css';
+import './trade.css';
 import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
@@ -28,6 +29,11 @@ import { buildRecords, playTime, trackRecords, type RecordSection, type RecordsV
 /** The word for pressing on screen, in the device in hand's terms. */
 function tapWord(): string {
   return input.device === 'touch' ? 'Tap' : 'Click';
+}
+
+function stockSummary(def: AnyItemDef, st: PlayerState): string {
+  const slot = targetSlot(def, st);
+  return slot ? headline(def, slot, st) || typeLine(def) : typeLine(def);
 }
 
 export type PanelName = 'map' | 'bags' | 'quests' | 'character' | 'chat' | 'pause';
@@ -464,6 +470,8 @@ export class Panels {
   private selQuest: string | null = null;
   private shop: { id: string; npc: string; tab: 'buy' | 'sell'; sel: string | null } = { id: '', npc: '', tab: 'buy', sel: null };
   private qty = 1;
+  private compareSlot: EquipSlot | null = null;
+  private heldPointer: number | null = null;
   private pausePage: 'settings' | 'controls' | null = null;
   private ctlDevice: Device = 'touch';
   private prefs: Prefs;
@@ -491,6 +499,7 @@ export class Panels {
 
   // dialogue
   private talk: Talk | null = null;
+  private cueSeen = false;
   private readonly focus: PanelFocus;
 
   constructor(deps: PanelDeps) {
@@ -560,6 +569,17 @@ export class Panels {
     this.view = { cx: p.pos.x, cz: p.pos.z, scale: 1, dpr: 1, player: p, pois: this.marks, waypoints: this.wps, pins: this.pins, selected: null, corner: { w: 64, h: 170 } };
     this.bindMap();
 
+    // A chat or inventory event must never replace a button between
+    // pointerdown and click. Release before click, after this event task.
+    this.root.addEventListener('pointerdown', e => {
+      if (e.isPrimary) this.heldPointer = e.pointerId;
+    });
+    const release = (e: PointerEvent) => {
+      if (e.pointerId === this.heldPointer) this.heldPointer = null;
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+    window.addEventListener('blur', () => { this.heldPointer = null; });
     this.root.addEventListener('click', this.onClick);
     this.root.addEventListener('pointerdown', this.onSliderDown);
     this.root.addEventListener('keydown', this.onKey);
@@ -608,6 +628,7 @@ export class Panels {
   openShop(shopId: string, npcId: string): void {
     if (this.talk) this.endTalk(false);
     const was = this.mode;
+    this.compareSlot = null;
     this.mode = 'shop';
     this.shop = { id: shopId, npc: npcId, tab: 'buy', sel: null };
     this.qty = 1;
@@ -617,7 +638,10 @@ export class Panels {
   openDialogue(conv: Conversation, done: () => void): void {
     if (this.mode) this.hideSheet();
     const steps: Step[] = [];
-    for (const l of conv.lines) steps.push({ k: 'line', who: l.who, text: l.text, id: l.id });
+    // The board hands us a notice followed by today's posters. Keep them
+    // together on one sheet so the first tap reaches the offered job.
+    const lines = conv.npc === 'board' ? conv.lines.slice(0, 1) : conv.lines;
+    for (const l of lines) steps.push({ k: 'line', who: l.who, text: l.text, id: l.id });
     for (const q of conv.turnIns) steps.push({ k: 'reward', q });
     for (const q of conv.offers) steps.push({ k: 'offer', q });
     if (!steps.length) {
@@ -676,7 +700,7 @@ export class Panels {
     if (chat && this.mode === 'chat' && chat.revision !== this.chatRev) this.dirty = true;
 
     if (!this.mode) return;
-    if (this.dirty || this.deps.quests.revision !== this.qRev) {
+    if (this.heldPointer === null && (this.dirty || this.deps.quests.revision !== this.qRev)) {
       this.dirty = false;
       this.qRev = this.deps.quests.revision;
       this.mapDirty = true;
@@ -737,6 +761,7 @@ export class Panels {
   }
 
   private resetTransient(): void {
+    this.compareSlot = null;
     this.selBag = -1;
     this.selSlot = null;
     this.selRec = null;
@@ -931,6 +956,10 @@ export class Panels {
         return;
 
       // ---- bags
+      case 'compare':
+        this.compareSlot = arg === 'ranged2' ? 'ranged2' : 'ranged';
+        this.render(false);
+        return;
       case 'pick':
         this.pick(() => (this.selBag = Number(arg)), this.selBag === Number(arg));
         return;
@@ -1059,6 +1088,16 @@ export class Panels {
       }
 
       // ---- shop
+      case 'poster': {
+        const t = this.talk;
+        if (t?.conv.npc !== 'board') return;
+        const i = t.steps.findIndex(s => s.k === 'offer' && s.q.id === arg);
+        if (i < 0) return;
+        // Put this poster first without skipping the rest of the offers.
+        t.steps.splice(1, 0, ...t.steps.splice(i, 1));
+        this.nextStep();
+        return;
+      }
       case 'stock':
         this.pick(() => {
           this.shop.sel = arg;
@@ -1074,7 +1113,8 @@ export class Panels {
         this.doBuy();
         return;
       case 'sell':
-        this.doSell();
+        if (this.shop.sel !== null && st.save.bags[Number(this.shop.sel)]?.id === arg) this.doSell();
+        else this.render(false);
         return;
 
       // ---- pause
@@ -1176,6 +1216,7 @@ export class Panels {
       this.deselect();
       return;
     }
+    this.compareSlot = null;
     const had = this.hasSelection();
     set();
     this.renderToken++;
@@ -1206,6 +1247,8 @@ export class Panels {
     const active = document.activeElement;
     const restore = !fresh && active instanceof HTMLElement && this.sheet.contains(active) ? active.dataset : null;
     const st = this.deps.state;
+    this.dirty = false;
+    this.qRev = this.deps.quests.revision;
     this.renderToken++;
     this.sheet.dataset.panel = m;
     this.sheet.classList.toggle('nonav', m === 'shop');
@@ -1348,8 +1391,10 @@ export class Panels {
     const st = this.deps.state;
     const lvl = reqLevel(def);
     const stats = statsOf(def, st);
+    const both = o.compare && slotsFor(def).length === 2;
+    if (both && this.compareSlot) o.compare = this.compareSlot;
     const curId = o.compare ? st.save.equipped[o.compare] : null;
-    const cur = curId && curId !== def.id ? getDef(curId) : undefined;
+    const cur = curId ? getDef(curId) : undefined;
     const old = cur ? statsOf(cur, st) : [];
     let rows = '';
     for (const s of stats) {
@@ -1377,7 +1422,11 @@ export class Panels {
         : '';
     const sv = sellValue(def.id);
     const where = o.equippedIn ? `<p class="cd-eq">${icon('check')}Equipped · ${SLOT_NAME[o.equippedIn]}</p>` : '';
-    const vs = o.compare
+    const vs = both ? `<div class="vs-pair">${(['ranged', 'ranged2'] as const).map((sl, i) => {
+      const id = st.save.equipped[sl];
+      const name = id ? getDef(id)?.name : undefined;
+      return `<button type="button" data-act="compare" data-arg="${sl}" aria-pressed="${sl === o.compare}"><b>vs ${i ? 'II' : 'I'}</b> ${esc(name ?? 'Empty')}</button>`;
+    }).join('')}</div>` : o.compare
       ? cur
         ? `<p class="cd-vs">Compared with <b style="color:${RARITY_COLOR[cur.rarity]}">${esc(cur.name)}</b> · ${SLOT_NAME[o.compare]}</p>`
         : `<p class="cd-vs">${SLOT_NAME[o.compare]} slot is empty</p>`
@@ -1387,7 +1436,7 @@ export class Panels {
         lvl > 1 ? `<p class="req ${lvl > st.level ? 'bad' : ''}">Requires level ${lvl}</p>` : ''
       }</div></div>
       ${where}
-      ${rows ? `<div class="cd-stats">${rows}</div>${vs}` : ''}
+      ${rows ? `${vs}<div class="cd-stats">${rows}</div>` : ''}
       ${fx.length ? `<ul class="cd-fx">${fx.map((l) => `<li>${l}</li>`).join('')}</ul>` : ''}
       ${skills}
       <p class="cd-desc">${esc(def.desc)}</p>
@@ -1428,7 +1477,7 @@ export class Panels {
     const s = bags[this.selBag];
     const def = s ? getDef(s.id) : undefined;
     if (s && def) {
-      const slot = targetSlot(def, st);
+      const slot = slotsFor(def).length === 2 && this.compareSlot ? this.compareSlot : targetSlot(def, st);
       detail = this.itemCard(def, { count: s.count, compare: slot });
       const drop =
         def.type === 'item' && def.kind === 'quest'
@@ -2086,13 +2135,15 @@ export class Panels {
     let detail = '';
     let foot = '';
     let key = '';
+    const receipt = (n: number, unit: number) =>
+      `<div class="receipt"><span>${n} × $${Math.abs(unit)}</span><b>$${st.money} → $${st.money + unit * n}</b></div>`;
     if (tab === 'buy') {
       const stock = shopStock(this.shop.id, st.level, true);
       for (const l of stock) {
         const cant = l.price > st.money;
         list += `<button type="button" class="row stk ${l.locked ? 'locked' : ''} ${cant ? 'cant' : ''} ${this.shop.sel === l.id ? 'on' : ''}" data-act="stock" data-arg="${l.id}">${tile(l.def, {
           level: st.level,
-        })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${typeLine(l.def)}</small></span>${
+        })}<span class="rw-t"><b style="color:${RARITY_COLOR[l.def.rarity]}">${esc(l.def.name)}</b><small>${stockSummary(l.def, st)}</small></span>${
           l.locked ? `<span class="lv">${icon('lock')}Lv ${l.level}</span>` : coin(l.price, cant ? 'bad' : '')
         }</button>`;
       }
@@ -2112,7 +2163,7 @@ export class Panels {
               ? 'Saddlebags full'
               : '';
         foot =
-          (stack ? this.stepper(n) : '') +
+          (why ? '' : receipt(n, -line.price)) + (stack ? this.stepper(n) : '') +
           `<button type="button" class="pb pri grow" data-act="buy" ${why ? 'disabled' : ''}>${why || `Buy ${n > 1 ? `${n} ` : ''}· ${coin(total)}`}</button>`;
       }
     } else {
@@ -2123,7 +2174,7 @@ export class Panels {
         const v = sellValue(s.id);
         list += `<button type="button" class="row stk ${v ? '' : 'locked'} ${this.shop.sel === String(i) ? 'on' : ''}" data-act="stock" data-arg="${i}">${tile(def, {
           count: s.count,
-        })}<span class="rw-t"><b style="color:${RARITY_COLOR[def.rarity]}">${esc(def.name)}</b><small>${typeLine(def)}</small></span>${v ? coin(v * s.count) : `<span class="lv">Won't buy</span>`}</button>`;
+        })}<span class="rw-t"><b style="color:${RARITY_COLOR[def.rarity]}">${esc(def.name)}</b><small>${typeLine(def)}</small></span>${v ? coin(v) + (s.count > 1 ? '<span class="unit">each</span>' : '') : `<span class="lv">Won't buy</span>`}</button>`;
       });
       if (!bags.length) list = this.emptyHtml('bags', 'Empty saddlebags', 'Nothing to sell.');
       const s = this.shop.sel !== null ? bags[Number(this.shop.sel)] : undefined;
@@ -2133,7 +2184,7 @@ export class Panels {
         const v = sellValue(s.id);
         const n = Math.min(this.qty, s.count);
         detail = this.itemCard(def, { count: s.count, compare: targetSlot(def, st), price: v ? `<span>Pays ${coin(v)}${s.count > 1 ? ' each' : ''}</span>` : `<span class="dim">The trader won't take this</span>` });
-        foot = (s.count > 1 && v ? this.stepper(n) : '') + `<button type="button" class="pb pri grow" data-act="sell" ${v ? '' : 'disabled'}>${v ? `Sell ${n > 1 ? `${n} ` : ''}· ${coin(v * n)}` : "Won't buy"}</button>`;
+        foot = (v ? receipt(n, v) : '') + (s.count > 1 && v ? this.stepper(n) : '') + `<button type="button" class="pb pri grow" data-act="sell" data-arg="${s.id}" ${v ? '' : 'disabled'}>${v ? `Sell ${n > 1 ? `${n} ` : ''}· ${coin(v * n)}` : "Won't buy"}</button>`;
       }
     }
     return this.split({
@@ -2164,6 +2215,7 @@ export class Panels {
       this.deps.play('coin');
       this.flash(`Bought ${n > 1 ? `${n} × ` : ''}${getDef(id)?.name ?? id}`);
       this.qty = 1;
+      this.shop.sel = null;
     } else {
       const why = { 'unknown-shop': 'Shop is closed', 'not-stocked': 'Not stocked', locked: 'Not for you yet', 'not-for-sale': 'Not for sale', money: 'Not enough money', 'bags-full': 'Your saddlebags are full', 'not-owned': '', unsellable: '', 'bad-count': '' }[r.reason];
       this.flash(why || "Can't buy that", true);
@@ -2173,24 +2225,30 @@ export class Panels {
 
   private doSell(): void {
     const st = this.deps.state;
+    if (this.shop.sel === null) return;
     const i = Number(this.shop.sel);
     const s = st.save.bags[i];
     if (!s) return;
     const n = Math.min(this.qty, s.count);
     const name = getDef(s.id)?.name ?? s.id;
     const go = () => {
+      if (st.save.bags[i]?.id !== s.id || st.save.bags[i]!.count < n) {
+        this.flash('Saddlebags changed', true);
+        this.shop.sel = null;
+        this.render(false);
+        return;
+      }
       const r = sell(st, s.id, n);
       if (r.ok) {
         this.deps.play('coin');
         this.flash(`Sold ${n > 1 ? `${n} × ` : ''}${name} for $${r.money}`);
-        const after = st.save.bags[i];
-        if (!after || after.id !== s.id) this.shop.sel = null;
+        this.shop.sel = null;
         this.qty = 1;
       } else this.flash(r.reason === 'unsellable' ? "The trader won't take that" : "Can't sell that", true);
       this.render(false);
     };
     const def = getDef(s.id);
-    if (def && def.rarity !== 'common' && def.type !== 'item') this.confirm(`Sell ${name}?`, `${RARITY_NAME[def.rarity]} pieces are hard to come by.`, 'Sell', go);
+    if (def && def.rarity !== 'common' && def.type !== 'item') this.confirm(`Sell ${name}?`, `${RARITY_NAME[def.rarity]} pieces are hard to come by. You’ll receive $${sellValue(s.id) * n}.`, 'Sell', go);
     else go();
   }
 
@@ -2400,10 +2458,17 @@ export class Panels {
     const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('coin')}<span>Trade</span></button>` : '';
     let body = '';
     let acts = '';
-    if (s.k === 'line') {
+    if (board && s.k === 'line') {
+      const daily = t.conv.lines.slice(1).map(l => `<p class="poster">${esc(l.text)}</p>`).join('');
+      const jobs = t.conv.offers.map(q =>
+        `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}">${esc(q.name)}</button>`).join('');
+      body = `<div class="dl-card notices">${daily}${jobs || (!daily ? `<p>${esc(s.text)}</p>` : '')}</div>`;
+      acts = `<button type="button" class="pb pri grow" data-act="dlgnext">${jobs ? 'Read poster' : 'Done'}</button>`;
+    } else if (s.k === 'line') {
       body = `<p class="dl-text"><span class="a"></span><span class="b"></span></p>`;
       const last = t.i === t.steps.length - 1;
-      acts = `${trade}<span class="dl-more">${tapWord()} ${last ? 'to finish' : 'to continue'}<i></i></span>`;
+      const cue = `${tapWord()} ${last ? 'to finish' : 'to continue'}`;
+      acts = `${trade}<button type="button" class="dl-more" data-act="dlgnext" aria-label="${cue}">${this.cueSeen ? '' : cue}<i></i></button>`;
     } else if (s.k === 'offer') {
       body = `<div class="dl-card">${this.questCard(s.q, true)}</div>`;
       acts = `${trade}<span class="grow"></span><button type="button" class="pb ghost" data-act="later">Later</button><button type="button" class="pb pri" data-act="accept">Accept</button>`;
@@ -2413,12 +2478,13 @@ export class Panels {
       acts = `${trade}<span class="grow"></span><button type="button" class="pb pri" data-act="collect" ${need ? 'disabled' : ''}>${need ? 'Choose a reward' : 'Collect'}</button>`;
     }
     this.dlgEl.className = `pn-dlg on ${s.k} ${me ? 'me' : ''}`;
+    this.dlgEl.classList.toggle('board', board);
     this.dlgEl.innerHTML = `<div class="dl-plate"><b>${esc(name)}</b>${role ? `<small>${esc(role)}</small>` : ''}</div>
       <div class="dl-box"><button type="button" class="dl-x" data-act="bye" aria-label="Leave">${icon('close')}</button>${body}<div class="dl-acts">${acts}</div></div>`;
     this.catchEl.classList.add('on');
     this.deps.say?.((s.k === 'line' && s.id) || null);
     if (s.k === 'line') {
-      t.shown = matchMedia('(prefers-reduced-motion: reduce)').matches ? s.text.length : 0;
+      t.shown = board || matchMedia('(prefers-reduced-motion: reduce)').matches ? s.text.length : 0;
       t.t = 0;
       this.paintLine();
     }
@@ -2466,6 +2532,7 @@ export class Panels {
       this.paintLine();
       return;
     }
+    if (t.conv.npc !== 'board') this.cueSeen = true;
     this.deps.play('ui_click');
     this.nextStep();
   }
