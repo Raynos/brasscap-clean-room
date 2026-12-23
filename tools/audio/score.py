@@ -364,11 +364,11 @@ def room_for(x, sr, lp, key, short, times=2):
     return sorted((t, round(f, 2)) for f, t in got)
 
 
-def with_signal(x, sr, s, say=False):
-    """The take with the figure laid into its loop."""
+def with_signal(x, sr, s, say=False, times=1):
+    """The take with the figure laid into its loop: once, since the loop comes round every minute of a long ride."""
     x, short = x.copy(), pace(s["loop"])
     y = signal(s["key"], short, sr)
-    for t, fit in room_for(x, sr, s["loop"], s["key"], short):
+    for t, fit in room_for(x, sr, s["loop"], s["key"], short, times):
         a = int(t * sr)
         n = min(len(y), len(x) - a)
         under = np.sqrt((x[a : a + n] ** 2).mean())
@@ -383,7 +383,7 @@ def with_signal(x, sr, s, say=False):
 def candidate(name, take):
     x, sr = sf.read(RAW / f"{take}.wav", always_2d=True)
     s = look(["none"])[take]
-    whole = with_signal(x, sr, s, True)
+    whole = with_signal(x, sr, s, True, 2)
     # the figure alone, then the tune from the top of its loop
     short = pace(s["loop"])
     y = signal(s["key"], short, sr) * np.sqrt((x**2).mean()) * 0.8
