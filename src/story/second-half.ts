@@ -17,7 +17,7 @@ export const RISES: SceneDef = {
   id: 'rises', length: 6, free: true,
   shots: [
     { t: 0, frame: ['train'], laid: { in: 'span', from: [5, 56, -1.2], look: [5, 0, 0] }, fov: 39, tall: { fov: 56 } },
-    { t: 2.5, frame: ['queen'], laid: { in: 'span', from: [-5.3, 15.22, -3.3], look: [13, 17.4, 1], lookTo: [13, 20.5, 1] }, fov: 43, tall: { fov: 55 } },
+    { t: 2.5, frame: ['train'], laid: { in: 'sash', from: [-5.3, 2.82, -3.3], look: [13, 5, 1], lookTo: [13, 8.1, 1] }, fov: 43, tall: { fov: 55 } },
     { t: 3.52, frame: ['queen'], laid: { in: 'span', from: [2.3, 14.6, -3.6], look: [12, 12.4, 0.6], lookTo: [11, 21.3, 0.4] }, fov: 42, tall: { fov: 65 } },
   ],
 };
