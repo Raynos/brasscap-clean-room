@@ -3,10 +3,10 @@ import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { brasscapBacks } from '../props/backs';
-import { bountyBoard, dressMainStreet } from '../props/dressing';
 import { BALCONY_Y, building } from './frontier';
 import { JOINER_TOP, PUMP_HINGE, SAW_CUT, SAW_TOP, handPump, joinerBench, sawBench } from './furniture';
 import { REACH, addSpot, clearSpots, type JobName } from './spots';
+import { bountyBoard, dressMainStreet } from '../props/dressing';
 import { PAINT, WOOD, barrel, bench, campfire, crate, fence, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
 
 const E = Math.PI / 2; // facing east (+x)
@@ -155,7 +155,7 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   // two of them have somebody leaning on them, on the houses' side, looking at the street
   const lean = (id: string, [x, z]: [number, number, number], along: number) => {
     const out = x < 228 ? E : W;
-    mark(id, 'smoke', x - Math.sin(out) * REACH.rail, z + along, out, 1.035, 0.3);
+    mark(id, 'smoke', x - Math.sin(out) * REACH.rail, z + along, out, 1.1, 0.3);
   };
   lean('sheriff-rail', rails[0]!, 0.8);
   lean('saloon-rail', rails[3]!, 0.7);
@@ -175,10 +175,11 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     d.post(x, d.ground.heightAt(x, z), z, 0.14, 1.2);
     mark('fitch-pump', 'pump', x, z + REACH.pump, N, PUMP_HINGE, 0.5);
   }
-  // the undertaker's joiner works in the open, by the south wall: a bench, and a board on two trestles
+  // the undertaker's joiner works in the open, south of it: a bench, and a board on two trestles
   {
-    const b = { x: 213.2, z: 123.4 };
-    const t = { x: 216.4, z: 124.7 };
+    // (out from the wall: his lumber is stacked along it, props/dressing.ts)
+    const b = { x: 213.0, z: 125.1 };
+    const t = { x: 216.5, z: 125.7 };
     d.place(b.x, b.z, 0, (m) => joinerBench(m));
     d.solid(b.x, b.z, 0, d.ground.heightAt(b.x, b.z), 0, 0.5, 0, 0.95, 0.5, 0.31);
     d.place(t.x, t.z, 0, (m) => sawBench(m));
@@ -186,7 +187,7 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     // (he strikes 0.18 to the right of his middle, and saws 0.14)
     mark('joiner-bench', 'hammer', b.x + 0.1, b.z + 0.31 + REACH.edge, N, JOINER_TOP, 0.3);
     mark('joiner-trestles', 'saw', t.x + SAW_CUT - 0.14, t.z + 0.19 + REACH.edge, N, SAW_TOP, 0.3);
-    keep.push({ x: 214.8, z: 124.6, r: 3.4 });
+    keep.push({ x: 214.8, z: 125.6, r: 3.4 });
   }
   // wagons
   d.place(224.2, 100.5, 0.25, (m) => wagon(m, 0, 0, 0, false));

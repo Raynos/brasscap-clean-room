@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { QUERY_WORLD_ONLY, RAPIER, type Physics } from '../../physics/physics';
-import { hasBake, headlessWorld } from '../headless.node';
+import { hasBake, headlessWorld, type HeadlessWorld } from '../headless.node';
 import { WORK_SPOTS, type JobName, type WorkSpot } from './spots';
 
 /** Where each job's hand (or seat) meets its surface, from the boots: aside (left is plus) and ahead, as chars/townWork.ts poses it. */
@@ -23,17 +23,14 @@ const WANT: Record<keyof typeof WORK_SPOTS, JobName[]> = {
 
 describe.skipIf(!hasBake())('places to work', () => {
   let ph: Physics;
-  const meshes: THREE.Mesh[] = [];
+  let world: HeadlessWorld;
   beforeAll(async () => {
     const w = await headlessWorld();
     ph = w.physics;
     // (the dirt's own colliders, which the game brings in round the player)
     ph.streamTerrain(new THREE.Vector3(222, w.heightAt(222, 88), 88), true, 90);
     ph.step();
-    w.group.updateMatrixWorld(true);
-    w.group.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) meshes.push(o as THREE.Mesh);
-    });
+    world = w;
   }, 300_000);
 
   const all = (): [string, WorkSpot][] => Object.entries(WORK_SPOTS).flatMap(([place, list]) => list.map((s): [string, WorkSpot] => [place, s]));
@@ -93,7 +90,7 @@ describe.skipIf(!hasBake())('places to work', () => {
       if (!s.surfaceHeight) return touch && s.job !== 'paper' ? 'no height given' : null;
       const from = by(s, touch![0], touch![1], s.surfaceHeight + 0.16);
       ray.set(new THREE.Vector3(from.x, from.y, from.z), new THREE.Vector3(0, -1, 0));
-      const hit = ray.intersectObjects(meshes, false)[0];
+      const hit = ray.intersectObjects([...world.meshes, ...world.loose(from.x, from.z, 0.5)], false)[0];
       if (!hit) return 'nothing under the hand';
       const off = 0.16 - hit.distance;
       return Math.abs(off) > 0.035 ? `the surface is ${off.toFixed(3)} from the height given` : null;
