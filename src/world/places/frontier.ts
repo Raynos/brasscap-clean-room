@@ -194,7 +194,10 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
           // (one that is not real is dark: there is no depth behind it for a lamp to stand in)
           for (const o of ws) {
             o.open = realSides(inside.kind) === 'all' || o.y > 3;
-            if (!o.open) o.glow = null;
+            if (!o.open) {
+              o.glow = null;
+              o.shallow = true;
+            }
           }
           inside[sx < 0 ? 'left' : 'right'] = ws.filter((o) => o.open).map((o) => ({ ...holeOf(o), blind: o.glow ? blindFoot(o) : undefined }));
         }
@@ -207,7 +210,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         for (let i = 0; i < 3; i++) {
           const px = (rng.next() - 0.5) * (dep - 1.6);
           const py = fl + 0.35 + rng.next() * (h - 1.1);
-          if (rng.chance(0.55) && ws.every((o) => Math.abs(px - o.x) > 1.35 || Math.abs(py - o.y) > 1.2)) patch(m, px, py, 0.7 + rng.next() * 0.7, (rng.next() - 0.5) * 0.3, sv * 7 + i);
+          if (rng.chance(0.55) && ws.every((o) => Math.abs(px - o.x) > 1.35 || Math.abs(py - o.y) > 1.2)) patch(m, px, py, 0.7 + rng.next() * 0.7, (rng.next() - 0.5) * 0.12, sv * 7 + i, shade(wall, 0.94));
         }
         const xa = sx < 0 ? -dep / 2 - 0.42 : -dep / 2 - zf;
         const xb = sx < 0 ? dep / 2 + zf : dep / 2 + 0.42;
@@ -322,9 +325,14 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         // over the porch roof, where the street can read it, and no taller than the front that carries it
         const foot = s.front && made && !two ? made.wallY + 0.12 : 0;
         const room = s.front ? h + s.front - 0.42 - foot : Infinity;
-        const sw = Math.min(w * 0.82, Math.max(3.2, s.sign.length * 0.42), room * 4);
+        // (a gable front with no porch, the livery's: a smaller one up in the gable, over the loft's window.
+        // At 3 m it hung across the head of a barn door.)
+        const bare = !s.front && two && !made;
+        const sw = Math.min(w * 0.82, Math.max(3.2, s.sign.length * 0.42), room * 4, bare ? 3.6 : Infinity);
         const sh = sw / 4;
-        const sy = s.front ? (foot ? foot + (room > sh ? (room - sh) / 2 : 0) + sh / 2 : h + (s.front - sh) / 2 + 0.06) : two ? fl + 3.0 : made ? made.edgeY + 0.16 + sh / 2 : h - sh / 2 - 0.2;
+        const up = fl + 5.45 + sh / 2;
+        const gable = bare && (w / 2) * (1 - (up + sh / 2 + 0.1 - h) / (ridge - h)) > sw / 2 + 0.2;
+        const sy = s.front ? (foot ? foot + (room > sh ? (room - sh) / 2 : 0) + sh / 2 : h + (s.front - sh) / 2 + 0.06) : gable ? up : two ? fl + 3.0 : made ? made.edgeY + 0.16 + sh / 2 : h - sh / 2 - 0.2;
         const sz = s.front ? 0.1 : made && !two ? made.edgeZ - 0.22 : 0.12;
         m.box(0, sy, sz - 0.04, sw + 0.16, sh + 0.16, 0.07, shade(trim, 0.6), 0);
         if (!s.front && made && !two)

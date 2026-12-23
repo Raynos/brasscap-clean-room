@@ -18,10 +18,10 @@ import { WOOD, barrel, crate } from '../props/town';
 import { smallBase } from '../small';
 import { DOOR, GLASS_DIM, casingIn, doorHole, doorIn, holeOf, openLeaf, sheath, wall, type Hole } from './facade';
 import {
-  BRASS, MAHOGANY, backBar, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, counter, desk, goods, gunRack, keyRing, mug, oilLamp, papers, pegs, piano,
-  picture, pigeonholes, put, rifle, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
+  BRASS, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
+  picture, pigeonholes, put, rifle, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
-import { rail, newel } from './porch';
+import { newel } from './porch';
 
 /** How thick the walls of a hollow building are. */
 export const THICK = 0.16;
@@ -63,10 +63,20 @@ interface RoomDef {
   back?: { x: number; y: number; w: number; h: number }[];
   /** Doors in the back wall that stay shut: x, and the floor they stand on. */
   shut?: { x: number; y: number }[];
+  /** The beams under the ceiling, where they are not of its colour. */
+  beams?: Col;
+  /** No ceiling: the hall is open to the roof, whose trusses stand at these z. */
+  open?: number[];
+  /** Behind this z the lamps do not reach, and what is there is seen by the sky's light only: cooler. */
+  cool?: number;
   /** How much of the sky's light comes in at the front, and at the back. */
   fill: [number, number];
   build(c: RoomCtx): void;
 }
+
+/** The light in every room (render/lit.ts `indoors`): what has been round these walls is warm, and the evening sun on a floor is gold. */
+const TINT: V3 = [1.08, 0.98, 0.92];
+const BEAM: V3 = [1.55, 1.5, 1.45];
 
 const ROOM_BOXES: { mid: THREE.Vector3; half: THREE.Vector3; front: THREE.Vector3; fill: [number, number] }[] = [];
 
@@ -96,7 +106,12 @@ export function lightRooms(cam: THREE.Vector3): void {
   indoors.half.copy(on.half);
   indoors.front.copy(on.front);
   indoors.fill.set(on.fill[0], on.fill[1]);
+  indoors.tint.set(...TINT);
+  indoors.beam.set(...BEAM);
 }
+
+/** How far the roof over a hall `w` wide rises from its walls to its ridge on the inside (frontier.ts lays the outside of it, and lets it sag). */
+const roofRise = (w: number): number => (w / 2) * 0.4 - 0.34;
 
 // ------------------------------------------------------------------ the shell
 
@@ -149,7 +164,15 @@ export function shell(m: MeshBuilder, s: HollowSpec): void {
   const a = w / 2 - T;
   // (the floor and the ceiling: the last also keeps the sun out of the room from above)
   quad(m, [-a, fl - 0.03, -T], [a, fl - 0.03, -T], [a, fl - 0.03, -dep + T], [-a, fl - 0.03, -dep + T], lo);
-  quad(m, [-a, h - 0.02, -dep + T], [a, h - 0.02, -dep + T], [a, h - 0.02, -T], [-a, h - 0.02, -T], shade(GLASS_DIM, 0.3));
+  if (def.open) {
+    // two slopes and the two gables between them
+    const r = h + roofRise(w) + 0.05;
+    const c = shade(GLASS_DIM, 0.2);
+    quad(m, [-a, h - 0.02, -dep + T], [0, r, -dep + T], [0, r, -T], [-a, h - 0.02, -T], c);
+    quad(m, [0, r, -dep + T], [a, h - 0.02, -dep + T], [a, h - 0.02, -T], [0, r, -T], c);
+    m.tri(m.vert(-a, h - 0.02, -dep + T, c), m.vert(a, h - 0.02, -dep + T, c), m.vert(0, r, -dep + T, c));
+    m.tri(m.vert(a, h - 0.02, -T, c), m.vert(-a, h - 0.02, -T, c), m.vert(0, r, -T, c));
+  } else quad(m, [-a, h - 0.02, -dep + T], [a, h - 0.02, -dep + T], [a, h - 0.02, -T], [-a, h - 0.02, -T], shade(GLASS_DIM, 0.3));
 }
 
 /** A hollow building's walls, floor and roof as boxes, with its doors left open. */
@@ -213,6 +236,7 @@ export function hollow(d: Dresser, s: HollowSpec): void {
     const line = (px: number, pz: number, r: number, width: number, holes: Hole[], doors: Hole[], seed: number): void => {
       m.push().translate(px, 0, pz).rotate(0, r, 0);
       lining(m, def, { w: width, fl, top, holes, doors, seed });
+      skin(m, width + T, fl - 0.12, top + 0.06, [...holes, ...doors]);
       m.pop();
     };
     line(0, -T, Math.PI, w - T * 2, s.front.filter((o) => !s.doors.includes(o)).map(flip), s.doors.map(flip), s.seed + 1);
@@ -226,7 +250,12 @@ export function hollow(d: Dresser, s: HollowSpec): void {
       m.pop();
     }
     boards(m, c, def.floor, s.seed);
-    ceiling(m, c, def.ceiling);
+    if (def.open) trusses(m, c, def, roofRise(w));
+    else {
+      ceiling(m, c, def.ceiling, def.beams);
+      // (a second skin over it, never seen: the sun came in a bright thread along the joists, where the boards are nearer than its map can tell)
+      quad(m, [-w / 2, top + 0.06, -dep], [w / 2, top + 0.06, -dep], [w / 2, top + 0.06, 0], [-w / 2, top + 0.06, 0], 0x201814);
+    }
     // a strip in each corner, over the joint of the two walls
     m.grainPush(1, 0, 1, 0);
     for (const sx of [-1, 1]) for (const pz of [c.zf, c.zb]) slab(m, sx * (c.hx - 0.02), (fl + top) / 2, pz + (pz === c.zf ? -0.02 : 0.02), 0.07, top - fl, 0.07, shade(def.trim, 0.8), 'xXzZ', 0.1);
@@ -236,17 +265,20 @@ export function hollow(d: Dresser, s: HollowSpec): void {
     const lw = (way.x1 - way.x0) / Math.max(1, s.leaves);
     for (const sx of s.leaves === 2 ? ([-1, 1] as const) : s.leaves === 1 ? ([-1] as const) : []) {
       const hx = sx < 0 ? way.x0 : way.x1;
-      openLeaf(m, hx, fl, lw, sx, 1.75, s.leaf);
-      c.solid(hx + sx * 0.12, fl + 1.1, -0.13 - lw / 2, 0.12, 1.1, lw / 2);
+      // (folded back near the wall: standing straight in, it hid half the room from whoever came through)
+      openLeaf(m, hx, fl, lw, sx, 2.75, s.leaf);
+      c.solid(hx + sx * lw * 0.46, fl + 1.1, -0.13 - lw * 0.19, lw * 0.46, 1.1, lw * 0.19 + 0.03);
     }
     def.build(c);
-    settleLight(m, c, glows);
+    settleLight(m, c, glows, def);
   });
   // where the light finds it: just inside the lining, so no outside face is ever in it
   const f = d.at(x, z, yaw, gy);
-  const mid = f.xf(0, (fl + h) / 2, -dep / 2);
+  // (and from under its floor: with the box's foot at the boards they were outdoors, the whole sky on them)
+  const y0 = fl - 0.1;
+  const mid = f.xf(0, (y0 + h) / 2, -dep / 2);
   const corner = f.xf(w / 2 - T * 0.55, h - 0.02, -T * 0.55);
-  const front = f.xf(0, (fl + h) / 2, 0).sub(mid);
+  const front = f.xf(0, (y0 + h) / 2, 0).sub(mid);
   f.pop();
   corner.sub(mid);
   ROOM_BOXES.push({
@@ -255,6 +287,27 @@ export function hollow(d: Dresser, s: HollowSpec): void {
     front: front.divideScalar(Math.max(0.01, front.lengthSq())),
     fill: def.fill,
   });
+}
+
+const four = (c: Col): [Col, Col, Col, Col] => [c, c, c, c];
+
+/**
+ * What stops the sun inside a wall, never seen: the shadow maps draw only faces turned
+ * from the sun, and a ledge of the lining stands too near the lining for them to tell
+ * the two apart, so every rail and skirting on the sunward side had a bright thread on it.
+ */
+function skin(m: MeshBuilder, w: number, y0: number, y1: number, holes: readonly Hole[]): void {
+  const xs = [-w / 2, ...holes.flatMap((o) => [o.x0, o.x1]), w / 2].sort((a, b) => a - b);
+  for (let i = 0; i + 1 < xs.length; i++) {
+    const [a, b] = [xs[i]!, xs[i + 1]!];
+    if (b - a < 0.001) continue;
+    let y = y0;
+    for (const o of [...holes.filter((q) => q.x0 < b - 0.001 && q.x1 > a + 0.001).sort((p, q) => p.y0 - q.y0), null]) {
+      const t = o ? o.y0 : y1;
+      if (t > y + 0.001) quad(m, [a, y, -THICK * 0.7], [b, y, -THICK * 0.7], [b, t, -THICK * 0.7], [a, t, -THICK * 0.7], 0x201814);
+      if (o) y = Math.max(y, o.y1);
+    }
+  }
 }
 
 /** One wall from the inside: a dado of upright boards, a rail, the wall over it, its skirting and its crown, and the frames of its holes. */
@@ -280,43 +333,110 @@ function lining(m: MeshBuilder, def: RoomDef, s: { w: number; fl: number; top: n
   for (const o of all) casingIn(m, o, def.trim, s.doors.includes(o));
 }
 
-/** The floor, boards running back from the street, worn pale down the middle where the boots go. */
+/**
+ * The floor: wide boards laid across the room, so one looking in from the street
+ * sees them lie level, worn a little paler down the middle where the boots go.
+ * They are near one tone: the light through the windows is what is drawn on them.
+ */
 function boards(m: MeshBuilder, c: RoomCtx, col: Col, seed: number): void {
   const rng = new Rng(seed * 401 + 3);
-  const n = Math.round((c.hx * 2) / 0.24);
+  const z0 = c.zf + 0.1;
+  const n = Math.round((z0 - c.zb) / 0.29);
   const y = c.fl + 0.002;
-  quad(m, [-c.hx, y - 0.012, c.zf + 0.1], [c.hx, y - 0.012, c.zf + 0.1], [c.hx, y - 0.012, c.zb], [-c.hx, y - 0.012, c.zb], shade(col, 0.16));
-  m.grainPush(1, 0, 0, 1);
+  quad(m, [-c.hx, y - 0.012, z0], [c.hx, y - 0.012, z0], [c.hx, y - 0.012, c.zb], [-c.hx, y - 0.012, c.zb], shade(col, 0.3));
+  m.grainPush(1, 1, 0, 0);
   for (let i = 0; i < n; i++) {
-    const a = -c.hx + (2 * c.hx * i) / n + 0.004;
-    const b = -c.hx + (2 * c.hx * (i + 1)) / n - 0.004;
-    const worn = Math.exp(-(((a + b) / 2) ** 2) / 2.6);
-    let z = c.zf + 0.1;
-    while (z > c.zb + 0.01) {
-      let q = z - 1.7 - rng.next() * 2.2;
-      if (q < c.zb + 0.7) q = c.zb;
-      const k = (0.76 + 0.36 * rng.next()) * (1 + 0.22 * worn);
-      const t = mixCol(col, 0xa8845e, 0.22 * worn);
-      quad(m, [a, y, z], [b, y, z], [b, y, q], [a, y, q], shade(t, k), shade(t, k * 0.97), shade(t, k * 0.94), shade(t, k * 0.97), 0.12);
-      z = q - 0.004;
+    const a = z0 - ((z0 - c.zb) * i) / n - 0.003;
+    const b = z0 - ((z0 - c.zb) * (i + 1)) / n + 0.003;
+    let x = -c.hx;
+    while (x < c.hx - 0.01) {
+      let q = x + 1.9 + rng.next() * 2.6;
+      if (q > c.hx - 0.9) q = c.hx;
+      const k = 0.92 + 0.16 * rng.next();
+      const t = (at: number): Col => shade(mixCol(col, 0xb48c64, 0.3 * Math.exp((-at * at) / 2.6)), k);
+      // (waxed, which also keeps the grain faint: mat.ts)
+      quad(m, [x, y, a], [q, y, a], [q, y, b], [x, y, b], t(x), t(q), t(q), t(x), 0.3);
+      x = q + 0.004;
     }
   }
   m.grainPop();
 }
 
-/** The ceiling from below: boards across, on joists. */
-function ceiling(m: MeshBuilder, c: RoomCtx, col: Col): void {
-  const n = Math.max(4, Math.round((c.zf - c.zb) / 0.5));
+/** The ceiling from below: boards across, on joists; with `beams`, two heavy ones of that colour across the room to carry them, kneed to the walls. */
+function ceiling(m: MeshBuilder, c: RoomCtx, col: Col, beams?: Col): void {
+  const n = Math.max(4, Math.round((c.zf - c.zb) / 0.4));
   m.grainPush(1, 1, 0, 0);
   for (let i = 0; i < n; i++) {
     const a = c.zb + ((c.zf - c.zb) * i) / n;
     const b = c.zb + ((c.zf - c.zb) * (i + 1)) / n;
-    const k = 0.74 + 0.26 * hash1(i * 13 + 5);
-    quad(m, [-c.hx, c.top, a], [c.hx, c.top, a], [c.hx, c.top, b], [-c.hx, c.top, b], shade(col, k));
+    const k = (0.9 + 0.1 * hash1(i * 13 + 5)) * (i % 2 ? 1 : 0.95);
+    quad(m, [-c.hx, c.top, a], [c.hx, c.top, a], [c.hx, c.top, b - 0.012], [-c.hx, c.top, b - 0.012], ...four(shade(col, k)), 0.28);
+    quad(m, [-c.hx, c.top, b - 0.012], [c.hx, c.top, b - 0.012], [c.hx, c.top, b], [-c.hx, c.top, b], shade(col, 0.4));
   }
   m.grainPop();
-  const j = Math.max(3, Math.round((c.hx * 2) / 1.3));
-  for (let i = 1; i < j; i++) baulk(m, [-c.hx + (c.hx * 2 * i) / j, c.top - 0.1, c.zb + 0.02], [-c.hx + (c.hx * 2 * i) / j, c.top - 0.1, c.zf - 0.02], 0.12, 0.2, shade(col, 0.8), { caps: 0, arris: true, seed: i });
+  const j = beams ? Math.max(3, Math.round((c.hx * 2) / 2)) : Math.max(3, Math.round((c.hx * 2) / 1.3));
+  const jc = beams ?? shade(col, 0.8);
+  for (let i = 1; i < j; i++) baulk(m, [-c.hx + (c.hx * 2 * i) / j, c.top - 0.09, c.zb + 0.02], [-c.hx + (c.hx * 2 * i) / j, c.top - 0.09, c.zf - 0.02], 0.14, 0.18, jc, { caps: 0, arris: true, seed: i });
+  if (!beams) return;
+  for (const t of [0.29, 0.62]) {
+    const z = c.zf + (c.zb - c.zf) * t;
+    baulk(m, [-c.hx, c.top - 0.15, z], [c.hx, c.top - 0.15, z], 0.24, 0.38, beams, { caps: 0, arris: true, seed: 9 });
+    for (const s of [-1, 1]) {
+      slab(m, s * (c.hx - 0.05), (c.fl + c.top) / 2, z, 0.1, c.top - c.fl, 0.22, shade(beams, 1.1), 'xXzZ', 0.1);
+      knee(m, s * (c.hx - 0.06), z, c.top - 0.33, -s, 0, beams, 0.52);
+    }
+  }
+}
+
+/**
+ * The roof of a hall seen from its floor: boards on rafters and purlins, and at
+ * each of `def.open` a truss: a tie from wall to wall, a post on it to the ridge,
+ * a strut each way. The walls' two gables close the ends.
+ */
+function trusses(m: MeshBuilder, c: RoomCtx, def: RoomDef, rise: number): void {
+  const { hx, zb, zf, top } = c;
+  const beam = def.beams ?? shade(def.ceiling, 0.8);
+  const dark = shade(beam, 0.8);
+  const yAt = (x: number): number => top + rise * (1 - Math.abs(x) / hx);
+  // the boards, running with the ridge
+  const n = 12;
+  m.grainPush(1, 0, 0, 1);
+  for (const s of [-1, 1])
+    for (let i = 0; i < n; i++) {
+      const a = (hx * i) / n;
+      const b = (hx * (i + 1)) / n;
+      const col = shade(def.ceiling, (i % 2 ? 1 : 0.86) * (0.92 + 0.12 * hash1(i * 7 + s)));
+      const P = (x: number, z: number): V3 => [s * x, yAt(x), z];
+      if (s > 0) quad(m, P(a, zb), P(b, zb), P(b, zf), P(a, zf), col);
+      else quad(m, P(b, zb), P(a, zb), P(a, zf), P(b, zf), col);
+    }
+  m.grainPop();
+  // the gables, boarded as the wall under them
+  m.grainPush(1, 0, 1, 0);
+  for (const [z, s] of [[zb + 0.01, 1], [zf - 0.06, -1]] as const) {
+    const k = 16;
+    for (let i = 0; i < k; i++) {
+      const a = -hx + (2 * hx * i) / k + 0.012;
+      const b = -hx + (2 * hx * (i + 1)) / k;
+      const col = shade(def.wall, 0.86 + 0.1 * hash1(i * 5));
+      const [p, q] = s > 0 ? [a, b] : [b, a];
+      quad(m, [p, top - 0.02, z], [q, top - 0.02, z], [q, yAt(q), z], [p, yAt(p), z], col);
+    }
+  }
+  m.grainPop();
+  for (let i = 0; i <= 9; i++) {
+    const z = zb + 0.1 + ((zf - zb - 0.2) * i) / 9;
+    for (const s of [-1, 1]) baulk(m, [s * hx, yAt(hx) - 0.05, z], [0, yAt(0) - 0.05, z], 0.08, 0.12, dark, { caps: 0, seed: i });
+  }
+  for (const x of [-hx * 0.5, 0, hx * 0.5]) baulk(m, [x, yAt(x) - 0.2, zb], [x, yAt(x) - 0.2, zf], 0.15, 0.2, beam, { caps: 0, arris: true, seed: 4 });
+  for (const z of def.open!) {
+    baulk(m, [-hx, top - 0.14, z], [hx, top - 0.14, z], 0.22, 0.28, beam, { caps: 0, arris: true, seed: 7 });
+    baulk(m, [0, top + 0.03, z], [0, yAt(0) - 0.1, z], 0.2, 0.2, beam, { caps: 0, arris: true, seed: 8 });
+    for (const s of [-1, 1]) {
+      baulk(m, [s * hx, yAt(hx) + 0.02, z], [0, yAt(0) - 0.2, z], 0.18, 0.22, beam, { caps: 0, arris: true, seed: 9 });
+      baulk(m, [s * 0.08, top + 0.2, z], [s * hx * 0.5, yAt(hx * 0.5) - 0.22, z], 0.13, 0.16, dark, { caps: 0, seed: 10 });
+    }
+  }
 }
 
 /** A lamp of a room, in the room's frame. */
@@ -334,7 +454,7 @@ interface Glow {
  * (the phone: base/pools.ts), a wall gets nothing from them, so there the lamps'
  * light on what stands upright is put in its colours here.
  */
-function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[]): void {
+function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: RoomDef): void {
   const PHONE = smallBase.per < 1000; // (base/gfx.ts sets it by tier before the world is built)
   const inv = m.xf(0, 0, 0);
   const ax = m.xf(1, 0, 0).sub(inv);
@@ -353,9 +473,23 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[]): void {
     const ly = m.pos[i * 3 + 1]! - inv.y;
     const a = near(c.hx - Math.abs(lx));
     const b = near(Math.min(c.zf - lz, lz - c.zb));
-    const e = near(c.top - ly);
+    // (over the walls' heads the light no longer knows it is in a room, light.ts: what a hall's roof loses is taken here)
+    const over = !!def.open && ly > c.top + 0.02;
+    const e = def.open ? 1 : near(c.top - ly);
     const k = Math.min(a, b) * 0.4 + a * b * 0.6;
     const q = k * (0.7 + 0.3 * e);
+    if (over) {
+      for (let j = 0; j < 3; j++) m.col[k0 + j] = m.col[k0 + j]! * q * 0.42 * TINT[j]!;
+      continue;
+    }
+    if (def.cool !== undefined && lz < def.cool) {
+      // the back that no lamp reaches: grey and violet, as the front is gold
+      const g = (m.col[k0]! * 0.3 + m.col[k0 + 1]! * 0.5 + m.col[k0 + 2]! * 0.2) * q;
+      m.col[k0] = g * 0.72;
+      m.col[k0 + 1] = g * 0.7;
+      m.col[k0 + 2] = Math.min(0.95, g * 1.3);
+      continue;
+    }
     let warm = 0;
     // (the floor has its light from the map)
     if (PHONE && ly > c.fl + 0.03) {
@@ -390,9 +524,23 @@ function knee(m: MeshBuilder, x: number, z: number, y: number, dx: number, dz: n
 
 // ------------------------------------------------------------------ the rooms
 
+/** Where the cell's barred window is. */
+const SHERIFF_BARRED = -1.35;
+
 const ROOMS: Record<RoomKind, RoomDef> = {
-  saloon: { wall: 0x4f7058, dado: 0x7c4230, trim: 0x74402a, floor: 0x6a4630, ceiling: 0x6c4a34, rail: 1.05, boards: 'batten', sides: 'upper', shut: [{ x: 1.4, y: 0.34 }, { x: -4.2, y: 3.75 }, { x: 0, y: 3.75 }, { x: 4.0, y: 3.75 }], fill: [0.6, 0.42], build: saloon },
-  sheriff: { wall: 0xb4a284, dado: 0x7a5e44, trim: 0x5a4230, floor: 0x6e5238, ceiling: 0x76593e, rail: 0.95, boards: 'clap', sides: 'all', back: [{ x: -2.2, y: 2.3, w: 0.85, h: 0.6 }, { x: 2.2, y: 2.3, w: 0.85, h: 0.6 }], fill: [0.6, 0.42], build: sheriff },
+  saloon: {
+    wall: 0x76906e, dado: 0x8c342e, trim: 0x8a5034, floor: 0x86604a, ceiling: 0x7a5038, beams: 0x8e5636, rail: 1.05, boards: 'batten', sides: 'upper', open: [-1.76, -6, -10.24],
+    // three windows over the gallery at the back, a shut door either side of them, and one below
+    back: [{ x: -2.6, y: 5.3, w: 1.0, h: 1.3 }, { x: 0, y: 5.3, w: 1.0, h: 1.3 }, { x: 2.6, y: 5.3, w: 1.0, h: 1.3 }],
+    shut: [{ x: 1.4, y: 0.34 }, { x: -4.9, y: 3.75 }, { x: 5.85, y: 3.75 }],
+    fill: [0.72, 0.52], build: saloon,
+  },
+  sheriff: {
+    wall: 0xd4c0a6, dado: 0x7e5238, trim: 0x6a4028, floor: 0x966e54, ceiling: 0xa48c78, beams: 0x5e3826, rail: 0.95, boards: 'clap', sides: 'all', cool: -6.25,
+    // (left of the middle, where it was painted: the sun comes in from behind on that side, and from here its light lies on the open floor and not behind the safe)
+    back: [{ x: SHERIFF_BARRED, y: 2.25, w: 1.05, h: 0.95 }],
+    fill: [0.92, 0.78], build: sheriff,
+  },
   guns: { wall: 0x9c7a56, dado: 0x6c4c36, trim: 0x54402e, floor: 0x5e4632, ceiling: 0x6a4e38, rail: 0.9, boards: 'clap', sides: 'all', fill: [0.6, 0.42], build: guns },
   store: { wall: 0xc0ac84, dado: 0x8a5038, trim: 0x8a4028, floor: 0x705236, ceiling: 0x76593e, rail: 0.9, boards: 'clap', sides: 'all', fill: [0.6, 0.42], build: store },
   telegraph: { wall: 0xb4a272, dado: 0x745a3e, trim: 0x5e4230, floor: 0x6e5238, ceiling: 0x76593e, rail: 1.0, boards: 'clap', sides: 'all', fill: [0.6, 0.42], build: telegraph },
@@ -412,8 +560,10 @@ function saloon(c: RoomCtx): void {
   const ZF = -1.76; // and along the front
   const XL = -5.6; // the landing at the head of the stair
   const ZL = -8.2;
-  const wood = 0x5a2e1e;
-  const dark = shade(wood, 0.8);
+  const wood = 0x8e5636;
+  const dark = shade(wood, 0.78);
+  const turnings = 0x38221e; // the balusters: near black against the green
+  const boardsUp = 0x9a6a48;
 
   // ---- the gallery: joists, boards over and under, a deep beam at its edge
   const deck = (x0: number, x1: number, z0: number, z1: number, along: 'x' | 'z'): void => {
@@ -424,10 +574,10 @@ function saloon(c: RoomCtx): void {
     for (let i = 0; i < n; i++) {
       const p = i / n;
       const q = (i + 1) / n;
-      const k = 0.78 + 0.34 * hash1(i * 7 + Math.round(x0 * 3 + z0));
+      const k = 0.9 + 0.16 * hash1(i * 7 + Math.round(x0 * 3 + z0));
       const [ax, bx, az, bz] = along === 'x' ? [x0, x1, z0 + (z1 - z0) * p, z0 + (z1 - z0) * q] : [x0 + (x1 - x0) * p, x0 + (x1 - x0) * q, z0, z1];
-      quad(m, [ax, G, bz], [bx, G, bz], [bx, G, az], [ax, G, az], shade(0x7a5236, k));
-      quad(m, [ax, G - 0.05, az], [bx, G - 0.05, az], [bx, G - 0.05, bz], [ax, G - 0.05, bz], shade(0x5a3c28, k));
+      quad(m, [ax, G, bz], [bx, G, bz], [bx, G, az], [ax, G, az], shade(boardsUp, k));
+      quad(m, [ax, G - 0.05, az], [bx, G - 0.05, az], [bx, G - 0.05, bz], [ax, G - 0.05, bz], shade(0x845a3e, k));
     }
     m.grainPop();
     const j = Math.max(2, Math.round(L / 1.1));
@@ -459,7 +609,7 @@ function saloon(c: RoomCtx): void {
     [[XL, G, ZL], [XL, G, ZB]],
   ];
   for (const [a, b] of rails) {
-    rail(m, a, b, 0x6a3422);
+    balustrade(m, a, b, wood, turnings);
     const cx = (a[0] + b[0]) / 2;
     const cz = (a[2] + b[2]) / 2;
     c.solid(cx, G + 0.5, cz, Math.max(0.06, Math.abs(b[0] - a[0]) / 2), 0.5, Math.max(0.06, Math.abs(b[2] - a[2]) / 2));
@@ -468,7 +618,7 @@ function saloon(c: RoomCtx): void {
   for (const [x, z, dirs] of [
     [X, ZB, [[-1, 0], [0, 1]]],
     [X, -6, [[0, 1], [0, -1]]],
-    [X, ZF, [[-1, 0], [0, -1]]],
+    [X, ZF, [[0, -1]]], // (the bell hangs on its other side)
     [-1.0, ZB, [[1, 0], [-1, 0]]],
     [XL, ZB, [[1, 0]]],
     [2.2, ZF, [[1, 0]]],
@@ -481,7 +631,7 @@ function saloon(c: RoomCtx): void {
     }
     c.solid(x, (fl + G) / 2, z, 0.11, (G - fl) / 2, 0.11);
   }
-  newel(m, XL, ZL, G, 0x6a3422);
+  newel(m, XL, ZL, G, wood);
 
   // ---- the stair up the left wall, going back
   {
@@ -496,7 +646,7 @@ function saloon(c: RoomCtx): void {
       const za = z0 - i * run;
       m.grainPush(1, 1, 0, 0);
       const k = 0.86 + 0.24 * hash1(i * 5 + 2);
-      slab(m, (xa + xb) / 2, y - 0.018, za - run / 2 + 0.02, xb - xa, 0.036, run + 0.04, shade(0x7a5236, k), 'XyYZ');
+      slab(m, (xa + xb) / 2, y - 0.018, za - run / 2 + 0.02, xb - xa, 0.036, run + 0.04, shade(boardsUp, k), 'XyYZ');
       pane(m, xa, xb, y - rise, y - 0.03, za - 0.01, shade(wood, 0.6), shade(wood, 0.76));
       m.grainPop();
       c.solid((xa + xb) / 2, y - rise * 1.2, za - run / 2, (xb - xa) / 2, rise * 1.2, run / 2 + 0.01);
@@ -504,16 +654,10 @@ function saloon(c: RoomCtx): void {
     const foot: V3 = [xb, fl + 0.02, z0];
     const head: V3 = [xb, G, ZL];
     baulk(m, [xb, foot[1] - 0.02, foot[2] + 0.05], [xb, head[1] - 0.2, head[2]], 0.07, 0.34, wood, { caps: 1, seed: 2 });
-    // boarded in under it, a cupboard door in the boards
-    face3(m, [xb, fl, z0 - 0.4], [xb, fl, ZL], [xb, G - 0.35, ZL], shade(0x5a2c1e, 0.8));
-    newel(m, xb, z0 + 0.06, fl, 0x6a3422);
-    baulk(m, [xb, fl + 1.0, z0 + 0.06], [xb, G + 0.98, ZL], 0.085, 0.07, 0x6a3422, { caps: 0, arris: true, seed: 5 });
-    for (let i = 0; i < N * 2 - 1; i++) {
-      const t = (i + 1) / (N * 2);
-      const z = z0 + 0.06 + (ZL - z0 - 0.06) * t;
-      const y = fl + (G - fl) * t;
-      wire(m, [xb, y + 0.03, z], [xb, y + 0.96, z], 0.017, 0x6a3422);
-    }
+    // boarded in under it
+    face3(m, [xb, fl, z0 - 0.4], [xb, fl, ZL], [xb, G - 0.35, ZL], 0x7a482e);
+    newel(m, xb, z0 + 0.06, fl, wood);
+    balustrade(m, [xb, fl + 0.08, z0 + 0.06], [xb, G + 0.04, ZL], wood, turnings);
     // (the rail, and the boards under the stair)
     for (let i = 0; i < 4; i++) {
       const t = (i + 0.5) / 4;
@@ -525,36 +669,47 @@ function saloon(c: RoomCtx): void {
   const BX = X - 0.22; // its face
   const BL = 7.2;
   const BZ = -6.4;
-  put(m, BX, fl, BZ, -Math.PI / 2, () => bar(m, BL));
+  put(m, BX, fl, BZ, -Math.PI / 2, () => bar(m, BL, 0x8e3e30));
   c.solid(BX + 0.3, fl + 0.55, BZ, 0.36, 0.55, BL / 2 + 0.05);
-  put(m, hx, fl, BZ, -Math.PI / 2, () => backBar(m, 6.6));
+  put(m, hx, fl, BZ, -Math.PI / 2, () => backBar(m, 6.6, 0x7e4630));
   c.solid(hx - 0.22, fl + 1.3, BZ, 0.24, 1.3, 3.35);
   const tp = fl + 1.09; // the bar's top
-  oilLamp(m, BX + 0.3, tp, BZ + 2.7, 1.15);
+  oilLamp(m, BX + 0.3, tp, BZ - 3.0, 1.15);
   for (const [dx, dz, full] of [[0.12, 1.9, true], [0.14, 0.4, true], [0.2, 0.55, false], [0.12, -1.1, true], [0.5, -2.2, false], [0.42, -2.3, false], [0.5, -2.42, false]] as const) tumbler(m, BX + dx, tp, BZ + dz, full);
   bottle(m, BX + 0.26, tp, BZ + 0.2, 3, 1.05);
   bottle(m, BX + 0.34, tp, BZ - 1.3, 5, 1.05);
-  // a cloth left on the bar, and the till
+  // a cloth left on the bar, and the till at its door end
   m.push().translate(BX + 0.25, tp + 0.006, BZ + 1.35).rotate(0, 0.5, 0);
   slab(m, 0, 0, 0, 0.3, 0.012, 0.2, 0xbab09a, 'xXYzZ');
   slab(m, 0, 0.007, 0.05, 0.3, 0.002, 0.02, 0x8a3028, 'Y');
   m.pop();
-  put(m, BX + 0.36, tp, BZ - 3.0, -Math.PI / 2, () => {
+  put(m, BX + 0.36, tp, BZ + 2.75, -Math.PI / 2, () => {
     slab(m, 0, 0.13, 0, 0.42, 0.26, 0.36, BRASS, 'xXyYzZ', 0.7);
     slab(m, 0, 0.33, -0.05, 0.36, 0.16, 0.2, shade(BRASS, 1.1), 'xXyYzZ', 0.75);
     pane(m, -0.12, 0.12, 0.29, 0.37, 0.051, 0xd8ccac);
     for (let i = 0; i < 5; i++) slab(m, -0.14 + i * 0.07, 0.18, 0.19, 0.03, 0.03, 0.03, 0xd8ccac, 'xXyYZ', 0.5);
   });
   for (const dz of [2.2, 0.9, -0.5, -1.9]) {
-    put(m, BX - 0.62, fl, BZ + dz, dz, () => stool(m, 0.74));
+    put(m, BX - 0.62, fl, BZ + dz, dz, () => stool(m, 0.74, 0x6a3c28));
     c.post(BX - 0.62, BZ + dz, 0.17, 0.74);
   }
   put(m, BX - 0.38, fl, BZ + 3.1, 0, () => spittoon(m));
-  // the bell, off the gallery's beam at the end of the bar by the door
-  put(m, X - 0.05, G - 0.32, -3.6, Math.PI / 2, () => brassBell(m, 0.27));
-  shadeLamp(m, BX + 0.35, fl + 2.35, BZ + 1.6, G - 0.05);
-  shadeLamp(m, BX + 0.35, fl + 2.35, BZ - 1.8, G - 0.05);
-  c.light(BX + 0.1, fl + 2.1, BZ - 0.1, 7, 1.25);
+  // the bell, on a brass bracket off the post at the end of the bar by the door, where the street's light finds it
+  put(m, X - 0.1, 0, ZF, 0, () => {
+    const y = fl + 2.86;
+    slab(m, 0.0, y - 0.16, 0, 0.03, 0.5, 0.09, BRASS, 'xXyYzZ', 0.8);
+    slab(m, -0.28, y + 0.02, 0, 0.56, 0.05, 0.045, BRASS, 'xXyYzZ', 0.8);
+    for (let i = 0; i < 5; i++) {
+      // the brace under the arm, a quarter round
+      const p = (k: number): V3 => [-0.4 * Math.sin((k / 5) * (Math.PI / 2)), y - 0.36 * Math.cos((k / 5) * (Math.PI / 2)), 0];
+      wire(m, p(i), p(i + 1), 0.016, BRASS, 0.8);
+    }
+    put(m, -0.46, y, 0, 0, () => brassBell(m, 0.17));
+  });
+  shadeLamp(m, BX + 0.35, fl + 2.45, BZ + 1.6, G - 0.05);
+  shadeLamp(m, BX + 0.35, fl + 2.45, BZ - 1.8, G - 0.05);
+  c.light(BX + 0.1, fl + 2.1, BZ + 1.5, 5.5, 1.3);
+  c.light(BX + 0.1, fl + 2.1, BZ - 1.7, 5.5, 1.3);
 
   // ---- the piano against the back wall, its stool, a picture either side
   put(m, -3.0, fl, zb, 0, () => piano(m));
@@ -566,15 +721,14 @@ function saloon(c: RoomCtx): void {
   picture(m, -0.5, fl + 2.0, 0.9, 0.62, 8);
   sconce(m, -4.2, fl + 2.0);
   sconce(m, -1.7, fl + 2.0);
-  picture(m, -2.1, G + 1.55, 1.0, 0.7, 5);
-  sconce(m, 2.0, G + 1.6);
-  sconce(m, -2.9, G + 1.6);
+  sconce(m, 1.3, G + 1.6);
+  sconce(m, -1.3, G + 1.6);
   m.pop();
-  c.light(-2.9, fl + 2.1, zb + 1.0, 6);
-  c.light(2.4, G + 1.7, zb + 1.1, 7, 1.1);
+  c.light(-2.9, fl + 2.1, zb + 1.0, 6, 0.7);
+  c.light(0, G + 1.7, zb + 1.1, 7, 1.1);
 
-  // ---- the stove in the middle of the floor, its pipe going up through both storeys
-  put(m, c.flue[0], fl, c.flue[1], -Math.PI / 2, () => stove(m, top - fl));
+  // ---- the stove in the middle of the floor, its pipe going up through both storeys and the roof
+  put(m, c.flue[0], fl, c.flue[1], -Math.PI / 2, () => stove(m, top + roofRise(14) * (1 - c.flue[0] / hx) - fl));
   c.post(c.flue[0], c.flue[1], 0.33, 1.1);
   c.post(c.flue[0], c.flue[1], 0.09, 3, fl + 1);
 
@@ -620,10 +774,10 @@ function saloon(c: RoomCtx): void {
     mug(m, 0.1, 0.768, 0.1);
     books(m, -0.15, 0.768, 0, 2, 9);
   });
-  shadeLamp(m, -2.7, fl + 2.3, -4.0, top);
-  wheelLamp(m, -0.4, G + 0.55, -6.2, top, 1.05);
-  c.light(-0.4, G + 0.5, -6.2, 11, 1.3);
-  c.light(-2.7, fl + 1.9, -4.0, 6, 1.1);
+  // the wheel, from the middle truss
+  wheelLamp(m, -0.6, G + 0.5, -6, top - 0.28, 1.05);
+  c.light(-0.6, G + 0.5, -6, 8.5, 0.8);
+  c.light(-2.7, fl + 1.6, -4.0, 4.5, 0.6);
   // barrels and a crate under the stair's head, where the stock is waiting to be carried in
   barrel(m, -6.3, -9.0, fl, WOOD.raw);
   barrel(m, -6.25, -9.75, fl, WOOD.raw);
@@ -631,7 +785,6 @@ function saloon(c: RoomCtx): void {
   c.post(-6.25, -9.75, 0.36, 0.95);
   crate(m, -5.4, -9.6, fl, 0.6, 0.3);
   c.solid(-5.4, fl + 0.3, -9.6, 0.36, 0.3, 0.36);
-  c.sign('The Brass Bell', hx - 0.02, G + 1.55, BZ, -Math.PI / 2, 3.2, 0.8, { bg: '#5a1c16', sub: 'Break a glass, buy a glass' });
   put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, 4.0, fl + 1.72, 4, 2));
 }
 
@@ -644,44 +797,53 @@ function face3(m: MeshBuilder, a: V3, b: V3, c: V3, col: Col): void {
   m.grainPop();
 }
 
-/** Ada Larkin's office: her desk by the window, the stove Amos keeps his coffee on, two cells with the low sun through their bars. */
+/** Ada Larkin's office: her desk under the green lamp, the stove Amos keeps his coffee on, and one cell across the back with a barred window in it. */
 function sheriff(c: RoomCtx): void {
   const { m, fl, hx, zb, zf, top } = c;
-  const CZ = zb + 2.55; // the front of the cells
-  // ---- the cells
+  const CZ = zb + 2.55; // the front of the cell
+  // ---- the cell: bars from wall to wall, a door in them that stays shut
+  const H = top - fl;
+  const [d0, d1] = [0.75, 1.72];
   put(m, 0, fl, CZ, 0, () => {
-    bars(m, -hx, -1.25, top - fl);
-    bars(m, -0.3, 0, top - fl);
-    bars(m, 0, 1.0, top - fl);
-    bars(m, 1.95, hx, top - fl);
-    // over the doors
-    m.push().translate(0, 2.12, 0);
-    bars(m, -1.25, -0.3, top - fl - 2.12);
-    bars(m, 1.0, 1.95, top - fl - 2.12);
+    bars(m, -hx + 0.03, d0, H);
+    bars(m, d1, hx - 0.03, H);
+    m.push().translate(0, 2.16, 0);
+    bars(m, d0, d1, H - 2.16, [H * 0.8 - 2.16]);
     m.pop();
-    // one door stands open, the other is shut
-    m.push().translate(-1.25, 0, 0).rotate(0, -1.25, 0);
-    bars(m, 0.02, 0.93, 2.1);
-    slab(m, 0.86, 1.0, 0, 0.12, 0.2, 0.05, 0x3c3633, 'xXyYzZ', 0.5);
+    // its frame and its straps are heavier than the bars', and it is hung on their near side
+    const iron: Col = 0x5c5966;
+    slab(m, (d0 + d1) / 2, 2.14, 0, d1 - d0, 0.08, 0.07, iron, 'xXyYzZ', 0.45);
+    m.push().translate(0, 0, 0.03);
+    bars(m, d0 + 0.05, d1 - 0.05, 2.08, [0.06, 1.0, 1.26, 2.04]);
+    slab(m, d0 + 0.19, 1.13, 0.012, 0.24, 0.26, 0.05, shade(iron, 0.9), 'xXyYzZ', 0.5);
+    slab(m, d0 + 0.19, 1.12, 0.04, 0.03, 0.06, 0.012, 0x0c0a0c, 'Z');
+    for (const y of [0.35, 1.75]) slab(m, d1 - 0.02, y, 0.01, 0.12, 0.09, 0.06, shade(iron, 1.15), 'xXyYzZ', 0.5);
     m.pop();
-    bars(m, 1.02, 1.93, 2.1);
-    slab(m, 1.1, 1.0, 0, 0.12, 0.2, 0.06, 0x3c3633, 'xXyYzZ', 0.5);
   });
-  put(m, 0, fl, (CZ + zb) / 2, Math.PI / 2, () => bars(m, -(CZ - zb) / 2, (CZ - zb) / 2, top - fl));
-  const wallTo = (x0: number, x1: number, z: number) => c.solid((x0 + x1) / 2, (fl + top) / 2, z, (x1 - x0) / 2, (top - fl) / 2, 0.05);
-  wallTo(-hx, -1.25, CZ);
-  wallTo(-0.3, hx, CZ);
-  c.solid(-0.775, (fl + 2.12 + top) / 2, CZ, 0.475, (top - fl - 2.12) / 2, 0.05);
-  c.solid(0, (fl + top) / 2, (CZ + zb) / 2, 0.05, (top - fl) / 2, (CZ - zb) / 2);
+  c.solid(0, (fl + top) / 2, CZ, hx, H / 2, 0.06);
+  // (its side walls in boards of their own, cut at the bars: they are in the back's cool light, the room's are not)
+  const yr = fl + 0.95;
   for (const s of [-1, 1]) {
-    put(m, s * (hx - 1.0), fl, zb + 0.42, s > 0 ? Math.PI : 0, () => cot(m));
-    c.solid(s * (hx - 1.0), fl + 0.28, zb + 0.42, 0.95, 0.28, 0.36);
-    // the bars in the window, close to the glass
-    m.push().translate(s * 2.2, 2.0, zb - 0.05);
-    for (let i = 0; i < 5; i++) m.rod([-0.34 + i * 0.17, 0, 0], [-0.34 + i * 0.17, 0.6, 0], 0.014, 0.014, 5, 0x34302e, 0.45);
-    m.pop();
+    const n = 8;
+    m.grainPush(1, 0, 0, 1);
+    for (let i = 0; i < n; i++) {
+      const y0 = yr + 0.04 + ((top - yr - 0.04) * i) / n;
+      const y1 = yr + 0.04 + ((top - yr - 0.04) * (i + 1)) / n - 0.012;
+      const k = 0.94 + 0.1 * hash1(i * 7 + s);
+      const x = s * (hx - 0.06);
+      if (s < 0) quad(m, [x, y0, CZ - 0.02], [x, y0, zb], [x, y1, zb], [x, y1, CZ - 0.02], shade(0xd4c0a6, k));
+      else quad(m, [x, y0, zb], [x, y0, CZ - 0.02], [x, y1, CZ - 0.02], [x, y1, zb], shade(0xd4c0a6, k));
+    }
+    slab(m, s * (hx - 0.05), yr, (CZ - 0.02 + zb) / 2, 0.075, 0.09, CZ - 0.02 - zb, 0x6a4028, 'xXyY', 0.1);
+    m.grainPop();
   }
-  put(m, -0.4, fl, zb + 0.35, 0, () => turned(m, [[0.12, 0], [0.15, 0.26], [0.155, 0.28]], 9, 0x7a7a74, 0.4, false, 2));
+  put(m, -(hx - 1.05), fl, zb + 0.42, 0, () => cot(m));
+  c.solid(-(hx - 1.05), fl + 0.28, zb + 0.42, 0.95, 0.28, 0.36);
+  // the bars in the window, close to the glass
+  m.push().translate(SHERIFF_BARRED, 1.77, zb - 0.05);
+  for (let i = 0; i < 6; i++) m.rod([-0.42 + i * 0.168, 0, 0], [-0.42 + i * 0.168, 0.96, 0], 0.016, 0.016, 6, 0x4c4a56, 0.45);
+  m.pop();
+  put(m, 0.35, fl, zb + 0.35, 0, () => turned(m, [[0.12, 0], [0.15, 0.26], [0.155, 0.28]], 9, 0x7a7a74, 0.4, false, 2));
   // somebody has been counting days
   m.push().translate(-2.9, 1.7, zb + 0.045);
   for (let g = 0; g < 4; g++) {
@@ -690,33 +852,26 @@ function sheriff(c: RoomCtx): void {
   }
   m.pop();
 
-  // ---- the desk, square to the door, a lamp and the day's papers on it
+  // ---- the desk, its panelled face to the door: the star, the ledger, the pen, and room at the near edge for forty dollars
   const DX = -2.35;
   const DZ = -3.3;
-  put(m, DX, fl, DZ, 0.12, () => {
-    desk(m, 1.6);
-    oilLamp(m, -0.6, 0.788, -0.12, 1.15);
-    papers(m, 0.02, 0.788, 0.02, 5, 2);
-    books(m, 0.58, 0.788, -0.14, 3, 4);
-    mug(m, 0.4, 0.788, 0.18);
-    // the star, and the pen in its well
-    m.push().translate(-0.3, 0.792, 0.2);
-    for (let i = 0; i < 5; i++) {
-      const p = (k: number, r: number): V3 => [Math.sin(k) * r, 0.004, Math.cos(k) * r];
-      const a = (i / 5) * 6.283;
-      quad(m, [0, 0.012, 0], p(a - 0.628, 0.02), p(a, 0.05), p(a + 0.628, 0.02), BRASS, shade(BRASS, 0.8), shade(BRASS, 1.1), BRASS, 0.9);
-    }
-    m.pop();
-    turned2(m, 0.26, 0.788, -0.24, [[0.03, 0], [0.032, 0.04], [0.016, 0.05]], 0x1c2430);
-    wire(m, [0.26, 0.82, -0.24], [0.33, 0.98, -0.28], 0.004, 0xb8ae94);
+  put(m, DX, fl, DZ, 0, () => {
+    desk(m, 1.6, 0x8a4e30);
+    star(m, -0.55, 0.79, 0.08, 0.1);
+    ledger(m, 0.02, 0.79, -0.04, 0.05);
+    // the pen in its well
+    turned2(m, 0.52, 0.788, -0.02, [[0.05, 0], [0.052, 0.03], [0.034, 0.055], [0.026, 0.075], [0.032, 0.082]], 0x2c3444);
+    wire(m, [0.52, 0.85, -0.02], [0.565, 0.95, -0.05], 0.004, 0xd8ccac);
+    for (const s of [-1, 1]) quad(m, [0.55, 0.92, -0.04], [0.59 + s * 0.022, 0.97, -0.06], [0.625, 1.09, -0.085], [0.57, 0.99, -0.055], s > 0 ? 0xe0d4b4 : 0xc8bc9c);
   });
   c.solid(DX, fl + 0.4, DZ, 0.8, 0.4, 0.42);
-  put(m, DX - 0.1, fl, DZ - 0.85, 0.3, () => chair(m, 0x4a2e1c));
-  c.post(DX - 0.1, DZ - 0.85, 0.2, 0.95);
-  put(m, DX + 0.5, fl, DZ + 0.95, 3.4, () => chair(m, 0x4a2e1c));
-  c.post(DX + 0.5, DZ + 0.95, 0.2, 0.95);
-  shadeLamp(m, DX + 0.3, fl + 2.15, DZ, top, 0x3a3a34);
-  c.light(DX + 0.2, fl + 1.9, DZ, 7.5, 1.25);
+  put(m, DX + 0.05, fl, DZ - 0.82, 0.12, () => chair(m));
+  c.post(DX + 0.05, DZ - 0.82, 0.2, 0.95);
+  put(m, DX - 0.5, fl, DZ + 1.0, 2.5, () => chair(m));
+  c.post(DX - 0.5, DZ + 1.0, 0.2, 0.95);
+  // the lamp, hung low over the ledger: the one bright thing in the room
+  shadeLamp(m, DX + 0.05, fl + 1.98, DZ, top);
+  c.light(DX + 0.05, fl + 1.72, DZ + 0.02, 5, 1.6);
 
   // ---- the stove and the coffee
   const [sx, sz] = c.flue;
@@ -725,8 +880,8 @@ function sheriff(c: RoomCtx): void {
     coffeePot(m, 0.03, 0.995, 0.06);
   });
   c.post(sx, sz, 0.33, 1.1);
-  put(m, sx - 0.5, fl, sz + 1.05, 2.6, () => chair(m, 0x4a2e1c));
-  c.post(sx - 0.5, sz + 1.05, 0.2, 0.95);
+  put(m, sx + 0.75, fl, sz + 1.0, 3.6, () => chair(m));
+  c.post(sx + 0.75, sz + 1.0, 0.2, 0.95);
   // split wood in a box by it
   put(m, hx - 0.42, fl, sz - 0.1, Math.PI / 2, () => {
     slab(m, 0, 0.2, 0, 0.8, 0.4, 0.5, WOOD.dark, 'xXzZ');
@@ -734,33 +889,45 @@ function sheriff(c: RoomCtx): void {
   });
   c.solid(hx - 0.42, fl + 0.25, sz - 0.1, 0.27, 0.25, 0.42);
 
-  // ---- right of the door: the guns, the safe, a bench; left: the mesa, and who is wanted on it
-  put(m, hx, fl, -1.75, -Math.PI / 2, () => gunRack(m, 6, WOOD.dark, 4));
-  c.solid(hx - 0.12, fl + 0.7, -1.75, 0.13, 0.7, 0.55);
-  put(m, hx - 0.42, fl, -0.68, -Math.PI / 2, () => safe(m, 0.72, 0.9));
-  c.solid(hx - 0.42, fl + 0.5, -0.68, 0.33, 0.5, 0.38);
+  // ---- right of the door: the safe, then the rifles over a cupboard; left: the mesa, and who is wanted on it
+  put(m, hx - 0.38, fl, -0.85, -Math.PI / 2, () => safe(m, 0.8, 1.05));
+  c.solid(hx - 0.38, fl + 0.58, -0.85, 0.35, 0.58, 0.42);
+  put(m, hx, fl, -2.0, -Math.PI / 2, () => {
+    const col = 0x8a4e30;
+    slab(m, 0, 0.36, 0.19, 1.2, 0.72, 0.38, col, 'xXZ', 0.15);
+    slab(m, 0, 0.735, 0.2, 1.26, 0.04, 0.43, shade(col, 1.2), 'xXyYZ', 0.3);
+    for (const s of [-1, 1]) {
+      slab(m, s * 0.29, 0.37, 0.39, 0.5, 0.56, 0.02, shade(col, 1.08), 'xXyYZ', 0.2);
+      slab(m, s * 0.06, 0.4, 0.405, 0.03, 0.05, 0.02, BRASS, 'xXyYZ', 0.7);
+    }
+    put(m, 0, 0.755, 0.02, 0, () => gunRack(m, 6, col, 4));
+  });
+  c.solid(hx - 0.2, fl + 1.05, -2.0, 0.22, 1.05, 0.63);
   put(m, -hx, fl, 0, Math.PI / 2, () => {
     // (this wall's x runs back from the street)
-    wallMap(m, 1.75, 1.72, 1.35, 0.95);
+    wallMap(m, 1.85, 1.72, 1.9, 1.25);
     for (let i = 0; i < 6; i++) {
-      const x = 5.05 + (i % 3) * 0.38;
-      const y = 1.95 - Math.floor(i / 3) * 0.5;
-      m.push().translate(x, y, 0.05).rotate(0, 0, (hash1(i * 7) - 0.5) * 0.14);
-      slab(m, 0, 0, 0, 0.32, 0.43, 0.004, shade(0xd8c8a0, 0.8 + 0.25 * hash1(i * 3)), 'Z');
-      slab(m, 0, 0.15, 0.003, 0.25, 0.05, 0.002, 0x2e2018, 'Z');
-      slab(m, 0, 0.01, 0.003, 0.2, 0.16, 0.002, 0xb8a47c, 'Z');
-      slab(m, 0, -0.02, 0.005, 0.07, 0.08, 0.002, 0x2e2018, 'Z');
-      slab(m, 0, 0.035, 0.005, 0.14, 0.012, 0.002, 0x2e2018, 'Z');
-      slab(m, 0, 0.056, 0.005, 0.07, 0.04, 0.002, 0x2e2018, 'Z');
-      slab(m, 0, -0.13, 0.003, 0.2, 0.025, 0.002, 0x8a2a1a, 'Z');
+      const x = 5.02 + (i % 3) * 0.43;
+      const y = 2.02 - Math.floor(i / 3) * 0.58;
+      m.push().translate(x, y, 0.04).rotate(0, 0, (hash1(i * 7) - 0.5) * 0.05);
+      slab(m, 0, 0, 0, 0.36, 0.5, 0.006, shade(0xe0d2ae, 0.92 + 0.1 * hash1(i * 3)), 'xXyYZ');
+      slab(m, 0, 0.2, 0.004, 0.27, 0.045, 0.002, 0x3a2a24, 'Z');
+      // a hat, a face in its shade, a pair of shoulders: nobody anybody could swear to
+      const ink = 0x3a2e30;
+      slab(m, 0, 0.055, 0.005, 0.2, 0.018, 0.002, ink, 'Z');
+      quad(m, [-0.06, 0.06, 0.0065], [0.06, 0.06, 0.0065], [0.045, 0.135, 0.0065], [-0.045, 0.135, 0.0065], ink);
+      slab(m, 0, 0.012, 0.005, 0.085, 0.075, 0.002, shade(ink, 1.25), 'Z');
+      quad(m, [-0.12, -0.12, 0.0065], [0.12, -0.12, 0.0065], [0.055, -0.025, 0.0065], [-0.055, -0.025, 0.0065], ink);
+      slab(m, 0, -0.185, 0.004, 0.22, 0.03, 0.002, 0x9a3a28, 'Z');
+      for (const px of [-0.15, 0.15]) slab(m, px, 0.225, 0.008, 0.016, 0.016, 0.012, BRASS, 'xXyYZ', 0.7);
       m.pop();
     }
   });
   put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, -1.15, fl + 1.72, 3, 5));
-  keyRing(m, 0.42, fl + 1.6);
-  put(m, 0.0, 0, CZ + 0.02, 0, () => {
-    slab(m, 0, fl + 1.62, 0.02, 0.2, 0.2, 0.03, WOOD.dark, 'xXyYZ');
-    keyRing(m, 0, fl + 1.6);
+  // the keys, on the wall by the cell
+  put(m, hx, fl, 0, -Math.PI / 2, () => {
+    slab(m, -5.9, 1.62, 0.02, 0.2, 0.2, 0.03, 0x6a4028, 'xXyYZ');
+    keyRing(m, -5.9, 1.6);
   });
 }
 
