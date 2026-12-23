@@ -242,3 +242,145 @@ def tarp(k):
         k.box(0.1, y, 0.49, 0.06, 0.045, 0.045, 0xA07C4A, 'rope', ch=0.012)
         for sx, L in ((-1, 0.2), (1, 0.14)):
             k.tube([(0.1 + sx * 0.02, y - 0.01, 0.5), (0.1 + sx * 0.05, y - 0.09, 0.53), (0.1 + sx * 0.045, y - L, 0.555)], 0.009, None, 4, 'rope', 0xB08A56)
+
+
+# --------------------------------------------------------------- what the mines cook and warm themselves on
+IRON_BODY, IRON_CAST, NICKEL = 0x36312F, 0x4A4440, 0xB8AE9C
+
+
+def live(k, x0, y0, x1, y1, z, top=(1.5, 0.42, 0.07), foot=(3.4, 1.3, 0.28)):
+    """Fire seen through a slot in a door that faces +z, hottest low down."""
+    p = k.mesh([(x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z)], [(0, 1, 2, 3)], 'glass', 0xFFFFFF)
+    p.vcol = [foot, foot, top, top]
+    p.col, p.glow, p.keep = v3(1, 1, 1), 1.0, True
+
+
+def door_strap(k, x, y, z, L, side):
+    """A strap hinge on a door that faces +z, its knuckle on the `side` it turns on."""
+    k.plate((x, y, z), (0, 0, 1), (1, 0, 0), L, 0.036, 0.008, IRON_CAST, 0, 0.45)
+    if k.lod == 0:
+        e = x + side * (L / 2 + 0.008)
+        k.rod((e, y - 0.036, z + 0.004), (e, y + 0.036, z + 0.004), 0.015, None, 5, 'iron', IRON_CAST, 0.5)
+        k.nail((x - side * (L / 2 - 0.025), y, z + 0.004), (0, 0, 1), 0.011, h=0.008)
+
+
+def bar_handle(k, x, y, z, L):
+    k.tube([(x, y - L / 2, z), (x, y - L / 2 + 0.012, z + 0.04), (x, y + L / 2 - 0.012, z + 0.04), (x, y + L / 2, z)], 0.01, None, 5 if k.lod == 0 else 3, 'iron', NICKEL, 0.7)
+
+
+@piece('cook_range', seed=88)
+def cook_range(k):
+    """Candlewick's cast range, 2.3 m wide, its top at 0.945: the fire behind the left door, the oven on the right, the pipe's collar at (0.8, -0.25)."""
+    k.dust, k.dust_h, k.dust_top, k.rust, k.wear = 0.16, 0.3, 0.04, 0.3, 0.6
+    L0, L2 = k.lod == 0, k.lod == 2
+    lo = 0.0 if L2 else 0.155
+    k.box(0, (lo + 0.895) / 2, 0, 2.24, 0.895 - lo, 0.9, IRON_BODY, 'iron', 0.42)
+    k.box(0, 0.915, 0.01, 2.42, 0.06, 1.02, IRON_CAST, 'iron', 0.55, ch=0.014)
+    k.box(0, 1.065, -0.47, 2.3, 0.24, 0.03, IRON_BODY, 'iron', 0.4)
+    if L2:
+        k.box(0.42, 0.52, 0.462, 0.96, 0.58, 0.03, IRON_CAST, 'iron', 0.45)
+        live(k, -0.74, 0.56, -0.5, 0.65, 0.452, (0.8, 0.22, 0.04), (1.7, 0.6, 0.13))
+        with k.at(0.8, 0, -0.25):
+            k.lathe([(0.3, 0.945), (0.22, 1.1)], 6, 'iron', IRON_CAST, 0.45, 46)
+        return
+    k.box(0, 0.135, 0, 2.3, 0.045, 0.96, IRON_CAST, 'iron', 0.45)
+    for sx in (-1, 1):
+        if L0:
+            with k.at(sx * 1.03, 0, 0.38):
+                k.lathe([(0.07, 0), (0.066, 0.02), (0.034, 0.045), (0.075, 0.118)], 7, 'iron', IRON_CAST, 0.5, 46)
+        else:
+            k.box(sx * 1.03, 0.058, 0.38, 0.09, 0.116, 0.09, IRON_CAST, 'iron', 0.4)
+        k.box(sx * 1.03, 0.058, -0.38, 0.09, 0.116, 0.09, IRON_CAST, 'iron', 0.4)
+    # the lids over the fire, a slot in each for the lifter
+    for x, z in ((-0.96, 0.17), (-0.2, -0.22), (0.34, -0.26)):
+        with k.at(x, 0, z):
+            if L0:
+                k.lathe([(0.142, 0.9455), (0.134, 0.954)], 11, 'iron', shade(IRON_BODY, 0.8), 0.5, 40, cap1=True)
+                k.mesh([(-0.011, 0.955, 0.11), (0.011, 0.955, 0.11), (0.011, 0.955, 0.06), (-0.011, 0.955, 0.06)], [(0, 1, 2, 3)], 'iron', 0x0E0C0B, 0.1).decal = True
+            else:
+                k.lathe([(0.138, 0.946), (0, 0.953)], 7, 'iron', shade(IRON_BODY, 0.8), 0.5, 40)
+    # the fire door in its frame, and the ash door under it
+    k.box(-0.62, 0.62, 0.456, 0.58, 0.4, 0.03, IRON_CAST, 'iron', 0.45)
+    k.box(-0.62, 0.62, 0.476, 0.48, 0.3, 0.03, IRON_BODY, 'iron', 0.5, ch=0.007)
+    if L0:
+        for i in range(5):
+            x = -0.75 + i * 0.065
+            live(k, x - 0.014, 0.55, x + 0.014, 0.66, 0.4925)
+    else:
+        live(k, -0.74, 0.56, -0.5, 0.65, 0.4925, (0.8, 0.22, 0.04), (1.7, 0.6, 0.13))
+    for y in (0.515, 0.725):
+        door_strap(k, -0.755, y, 0.491, 0.2, -1)
+    bar_handle(k, -0.42, 0.62, 0.49, 0.13)
+    k.box(-0.62, 0.29, 0.462, 0.5, 0.14, 0.03, IRON_BODY, 'iron', 0.45)
+    live(k, -0.74, 0.262, -0.5, 0.274, 0.4785, (1.4, 0.4, 0.07), (1.8, 0.55, 0.1))
+    # the oven's door, a raised field in it
+    k.box(0.42, 0.52, 0.466, 0.96, 0.58, 0.034, IRON_BODY, 'iron', 0.5, ch=0.008)
+    k.box(0.42, 0.52, 0.488, 0.66, 0.34, 0.012, IRON_CAST, 'iron', 0.5)
+    for y in (0.3, 0.74):
+        door_strap(k, 0.69, y, 0.483, 0.34, 1)
+    bar_handle(k, 0.0, 0.52, 0.482, 0.18)
+    if L0:
+        with k.at(0.42, 0.52, 0.494, rx=math.pi / 2):
+            k.lathe([(0.062, 0), (0.055, 0.014)], 9, 'brass', 0xB8893A, 0.65, 40, cap1=True)
+        for x in (-1.07, 1.07):
+            for i in range(4):
+                k.nail((x, 0.24 + i * 0.185, 0.45), (0, 0, 1), 0.013, h=0.009)
+    # the rail for cloths
+    k.tube([(-1.16, 0.865, 0.47), (-1.16, 0.85, 0.58), (1.16, 0.85, 0.58), (1.16, 0.865, 0.47)], 0.014, None, 5 if L0 else 3, 'iron', NICKEL, 0.72)
+    with k.at(0.8, 0, -0.25):
+        k.lathe([(0.3, 0.945), (0.236, 0.972), (0.236, 1.09), (0.185, 1.1)] if L0 else [(0.3, 0.945), (0.232, 0.975), (0.232, 1.1)], 12 if L0 else 7, 'iron', IRON_CAST, 0.5, 44)
+        if L0:
+            for i in range(6):
+                a = (i + 0.5) / 6 * math.tau
+                k.nail((math.cos(a) * 0.268, 0.958, math.sin(a) * 0.268), (0, 1, 0), 0.013, h=0.01)
+
+
+@piece('pot_stove', seed=89)
+def pot_stove(k):
+    """A pot-bellied stove on its tin, the door on the +z side, its pipe's first length and collar at z -0.1 up to 1.46."""
+    k.dust, k.dust_h, k.dust_top, k.rust, k.wear = 0.2, 0.25, 0.05, 0.4, 0.6
+    L0, L2 = k.lod == 0, k.lod == 2
+    prof = [(0.345, 0.175), (0.35, 0.21), (0.27, 0.232), (0.262, 0.37), (0.34, 0.475), (0.378, 0.66), (0.342, 0.86), (0.242, 1.06), (0.29, 1.098), (0.288, 1.142), (0, 1.155)]
+    if k.lod == 1:
+        prof = [(0.35, 0.18), (0.265, 0.24), (0.265, 0.38), (0.378, 0.65), (0.242, 1.06), (0.29, 1.11), (0, 1.155)]
+    if L2:
+        prof = [(0.29, 0.17), (0.376, 0.64), (0.245, 1.08), (0.285, 1.12), (0, 1.155)]
+    k.lathe(prof, (14, 8, 6)[k.lod], 'iron', IRON_BODY, 0.45, 40)
+    with k.at(0, 0, -0.1):
+        k.lathe([(0.125, 1.15), (0.088, 1.178), (0.084, 1.4), (0.1, 1.404), (0.098, 1.46)] if L0 else [(0.12, 1.15), (0.086, 1.18), (0.1, 1.46)] if not L2 else [(0.1, 1.15), (0.09, 1.46)], (9, 6, 4)[k.lod], 'iron', IRON_CAST, 0.42, 44)
+    if L2:
+        live(k, -0.078, 0.6, 0.078, 0.71, 0.385, (0.8, 0.22, 0.04), (1.7, 0.6, 0.13))
+        for i in range(3):
+            a = i * math.tau / 3 + math.pi / 2
+            k.rod((math.cos(a) * 0.3, 0, math.sin(a) * 0.3), (math.cos(a) * 0.24, 0.2, math.sin(a) * 0.24), 0.03, None, 3, 'iron', IRON_CAST, 0.4, ends=0)
+        return
+    k.box(0, 0.006, 0.06, 0.94, 0.012, 1.0, 0x6A5F56, 'iron', 0.5)
+    for i in range(3):
+        a = i * math.tau / 3 + math.pi / 2
+        c, s = math.cos(a), math.sin(a)
+        k.tube([(c * 0.37, 0.012, s * 0.37), (c * 0.33, 0.07, s * 0.33), (c * 0.31, 0.2, s * 0.31)] if L0 else [(c * 0.36, 0.012, s * 0.36), (c * 0.3, 0.2, s * 0.3)], 0.026, 0.036, 5 if L0 else 4, 'iron', IRON_CAST, 0.45)
+    # a band cast on its belly, over the door
+    if L0:
+        k.lathe([(0.338, 0.842), (0.364, 0.852), (0.33, 0.884)], 14, 'iron', IRON_CAST, 0.5, 46)
+    # the feed door
+    k.box(0, 0.655, 0.35, 0.32, 0.3, 0.07, IRON_CAST, 'iron', 0.45)
+    k.box(0, 0.655, 0.392, 0.26, 0.24, 0.024, IRON_BODY, 'iron', 0.5, ch=0.006)
+    if L0:
+        for i in range(4):
+            x = -0.066 + i * 0.044
+            live(k, x - 0.012, 0.59, x + 0.012, 0.72, 0.4055)
+    else:
+        live(k, -0.078, 0.6, 0.078, 0.71, 0.4055, (0.8, 0.22, 0.04), (1.7, 0.6, 0.13))
+    for y in (0.565, 0.745):
+        door_strap(k, -0.075, y, 0.404, 0.11, -1)
+    bar_handle(k, 0.108, 0.655, 0.404, 0.1)
+    # the ash door, a slot of light in it
+    k.box(0, 0.3, 0.262, 0.22, 0.11, 0.04, IRON_CAST, 'iron', 0.45)
+    live(k, -0.07, 0.29, 0.07, 0.302, 0.2835, (1.6, 0.45, 0.08), (2.0, 0.6, 0.12))
+    if L0:
+        for i in range(8):
+            a = (i + 0.5) / 8 * math.tau
+            k.nail((math.cos(a) * 0.346, 0.193, math.sin(a) * 0.346), (math.cos(a), 0, math.sin(a)), 0.013, h=0.01)
+        # the damper's key
+        k.rod((0.07, 1.3, -0.1), (0.15, 1.3, -0.1), 0.007, None, 4, 'iron', NICKEL, 0.6)
+        k.plate((0.16, 1.3, -0.1), (0, 0, 1), (0, 1, 0), 0.07, 0.022, 0.007, NICKEL, 0, 0.6)
