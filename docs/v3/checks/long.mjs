@@ -63,9 +63,20 @@ try {
       await P.eval(`(() => { const g = __bc.game, k = __k; k.at(228, k.ground(228, 72) + 0.1, 72); __bc.input.inject.move(0, 0); })()`);
       await P.eval('__k.run(8)');
       await P.eval('new Promise((r) => { gc(); gc(); __jc.go(); setTimeout(() => { gc(); __jc.hold(); r(1); }, 1500); })');
+      // how many of each kind are still alive anywhere, reachable or not from the game itself
+      const alive = async (proto) => {
+        const { result } = await P.send('Runtime.evaluate', { expression: proto });
+        if (!result.objectId) return null;
+        const { objects } = await P.send('Runtime.queryObjects', { prototypeObjectId: result.objectId, objectGroup: 'count' });
+        const n = await P.send('Runtime.callFunctionOn', { objectId: objects.objectId, functionDeclaration: 'function () { return this.length; }', returnByValue: true });
+        await P.send('Runtime.releaseObjectGroup', { objectGroup: 'count' });
+        return n.result.value;
+      };
+      await P.eval(`window.__mobProto ??= Object.getPrototypeOf(__bc.game.mobs.list[0] ?? {}), 1`);
+      const kinds = { foes: await alive('__mobProto'), things: await alive('__bc.THREE.Object3D.prototype'), shapes: await alive('__bc.THREE.BufferGeometry.prototype'), looks: await alive('__bc.THREE.Material.prototype'), pictures: await alive('__bc.THREE.Texture.prototype') };
       const { nodes, jsEventListeners } = await P.send('Memory.getDOMCounters');
       const m = JSON.parse(await P.eval(`JSON.stringify({ heap: +(performance.memory.usedJSHeapSize / 1048576).toFixed(1), chip: +((__m.buf + __m.tex) / 1048576).toFixed(1), buffers: __m.nBuf, textures: __m.nTex, geometries: __bc.game.gfx.renderer.info.memory.geometries, peak: +(__m.peak / 1048576).toFixed(0), mobs: __bc.game.mobs.list.length })`));
-      return { name, ...m, dom: nodes, hears: jsEventListeners };
+      return { name, ...m, ...kinds, dom: nodes, hears: jsEventListeners };
     };
     const rows = [await mem('start')];
     let most = 0;

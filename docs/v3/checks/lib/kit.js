@@ -9,7 +9,7 @@
   const rt = new T.RenderTarget(W, H, { samples: 4 }) /* as the game draws: what is fading fades by coverage */;
   const c = new T.PerspectiveCamera();
   const v = new T.Vector3();
-  const K = (window.__k = { rows: [], hits: [], seen: new Map(), t: 0, log: [] });
+  const K = (window.__k = { rows: [], hits: [], seen: new WeakMap(), t: 0, log: [] });
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
   K.at = (x, y, z, yaw = 0) => { g.player.teleport(x, y, z, yaw, true); g.cam.yaw = yaw; g.cam.pitch = -0.12; };
