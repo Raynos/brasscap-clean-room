@@ -168,6 +168,8 @@ export type Air = Readonly<Partial<Ambience>> | null;
 const AIR: Readonly<Record<string, readonly (readonly [number, Air])[]>> = {
   // she looks at us, and there is nothing at all; then a bar on Main Street, a long way over her; then the mine again
   wakes: [[WAKES.seen, {}], [BAR, { town: 0.75, wind: 0.15 }], [WAKES.mine, null]],
+  // the back of the train, where nobody is: a breath of the rock, and that is all until it moves
+  aboard: [[ABOARD.rear, { cave: 0.12 }], [ABOARD.wait, null]],
   // the river, with nobody on it
   falls: [[FALLS.river, { river: 0.9, wind: 0.15 }]],
 };
@@ -203,8 +205,9 @@ export function worldIn(id: string, t: number): number {
  * Scenes with no music under them: the whistle has the tune, and the theme answers it when they are over; and the mine has
  * to be quiet enough for five knocks, and for what hears them (the run out of it has the music). So with a wall that
  * breathes, and with the Queen: her music begins when she is up, and is done when she is down.
+ * And everybody going aboard: the car nobody is in has to be quiet.
  */
-export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes', 'scales', 'rises', 'falls']);
+export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes', 'scales', 'aboard', 'rises', 'falls']);
 
 /** What the rest of the game may ask for in a scene, and must not have: the engine's own whistle half a second before Sam's
  *  hand is on the cord, and the small splash under the big one. */

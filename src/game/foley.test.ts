@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SFX_NAMES } from '../audio/types';
 import { getScene } from '../story/scenes';
-import { FALLS, HAND, WAKES } from '../story/sets/marks';
+import { ABOARD, FALLS, HAND, WAKES } from '../story/sets/marks';
 import { ENEMIES } from './data/enemies';
-import { airIn, blowCues, cutShort, due, NO_MUSIC, PLATES, SCENE_CUES, stillIn, roomFor } from './foley';
+import { airIn, blowCues, cutShort, due, NO_MUSIC, PLATES, SCENE_CUES, stillIn, roomFor, worldIn } from './foley';
 
 const SFX = new Set<string>(SFX_NAMES);
 
@@ -56,6 +56,15 @@ describe('the sounds of a scene', () => {
     expect(airIn('wakes', bar)?.cave ?? 0).toBe(0);
     expect(airIn('wakes', WAKES.mine)).toBeNull();
     expect(airIn('', -1)).toBeNull();
+  });
+
+  it('is next to nothing at the empty car, until the rock moves', () => {
+    expect(airIn('aboard', ABOARD.rear - 0.01)).toBeNull();
+    expect(Object.values(airIn('aboard', ABOARD.rear)!).every((v) => v < 0.2)).toBe(true);
+    expect(worldIn('aboard', ABOARD.rear)).toBeLessThan(0.2);
+    expect(airIn('aboard', ABOARD.wait)).toBeNull();
+    expect(NO_MUSIC.has('aboard')).toBe(true);
+    for (const c of SCENE_CUES.aboard!) expect(c.t < ABOARD.rear - 0.5 || c.t >= ABOARD.dust, c.name).toBe(true);
   });
 
   it('has nothing to say over the dying eye, and the wave gone by when the river is alone', () => {
