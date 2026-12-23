@@ -99,13 +99,20 @@ try {
     }
     WIDE.lerp(mid, 0.05).setY(mid.y + 0.7);
     // what the gang itself costs, body and weapon, and what the whole picture costs
-    const own = { bodies: 0, tris: 0, draws: 0 };
+    const own = { bodies: 0, near: 0, tris: 0, draws: 0, shadowTris: 0, shadowDraws: 0 };
     for (const m of FOES) if (m.body.root.visible && m.body.root.parent) {
       own.bodies++;
-      m.body.root.traverseVisible((o) => { if (o.isMesh) { own.draws++; own.tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; } });
+      if (m.body.human?.level === 'mid') own.near++;
+      m.body.root.traverseVisible((o) => {
+        if (!o.isMesh) return;
+        const n = (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3;
+        // (layer 0 is the picture; any other is a shadow map's)
+        if (o.layers.mask & 1) { own.draws++; own.tris += n; }
+        if (o.layers.mask & ~1) { own.shadowDraws++; own.shadowTris += n; }
+      });
     }
     const r = g.gfx.renderer.info.render;
-    if (!window.COST || own.tris > COST.own.tris) window.COST = { own, picture: { draws: r.drawCalls ?? r.calls, tris: r.triangles }, at: t };
+    if (t > 0.3 && (!window.COST || own.tris > COST.own.tris)) window.COST = { own, picture: { draws: r.drawCalls ?? r.calls, tris: r.triangles }, at: t };
     return true;
   };
   const seen = [];
