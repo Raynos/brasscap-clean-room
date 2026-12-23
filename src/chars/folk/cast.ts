@@ -19,6 +19,7 @@ const BODIES: Record<string, string> = {
   sato_bank: 'sato-h',
   jim: 'jim-h',
   wicks: 'wicks-h',
+  mags: 'mags-h',
   // (whoever sits with their back to the street at the card table: nobody anybody knows)
   third: 'stranger-h',
 };

@@ -20,7 +20,7 @@ const POST = { x: 1.95, h: 2.55 } as const;
 const JAR: Col = 0x9a5434;
 const ROPE: Col = 0x8a7650;
 const MOSS: Col = 0x4c5a3a;
-const EARTH: Col = 0x9a5638;
+const EARTH: Col = 0xb27a5e;
 const MORTAR: Col = 0x866a55;
 /** How far back from the stones' faces the lime lies. */
 const BED = 0.075;
@@ -251,6 +251,11 @@ export function buildWellHead(d: Dresser, y: number): void {
     },
     y,
   );
+  // small stones trodden into the earth between the flags, as on the ground round about
+  for (let i = 0; i < 11; i++) {
+    const [a, r] = [i * 2.4, 2.1 + 1.4 * R(i * 3.1)];
+    d.put('stones', x + Math.sin(a) * r, y + 0.01, z + Math.cos(a) * r, R(i) * 6, 0.5 + 0.35 * R(i * 7));
+  }
   d.post(x, y, z, 1.86, 0.95);
   d.post(x - POST.x, y, z, 0.1, POST.h);
   // (the east one is a stump once the bell has come through)

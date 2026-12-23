@@ -6,6 +6,7 @@
 //   &mood=wry &say=1            a feeling; the spoken line, again and again
 //   &level=near|mid|far         hold one level of detail
 //   &walk=1.4 &clip=bow         walking (metres a second), or a clip of today's game (&seat=1 in the saddle, &air=1 falling)
+//   &idle=1                     shifting about as they do in the street (without it they hold still and look up)
 //   &draw=1                     the revolver at the hip; drawn, held and put back, again and again (without it the gun is only worn)
 //   &spot=x,z &from=degrees     stand somewhere else, seen from somewhere else
 //   &fill=0                     without the game's own light on a speaker's face
@@ -82,6 +83,7 @@ export async function people(): Promise<PeoplePage> {
     const anim = new HumanAnim(f);
     anim.seed = i * 7.3;
     anim.speed = Number(q.get('walk') ?? 0);
+    anim.still = !q.has('idle'); // (else they look at their hands, and no face is seen)
     const clip = q.get('clip');
     if (clip) anim.play(clip);
     if (DRIFTERS.some(d => d.body === id)) anim.loose = 1;

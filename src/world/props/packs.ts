@@ -3,7 +3,7 @@
 // download to place one; its shape is in public/packs/<pack>.pack, fetched before the world is built.
 import * as THREE from 'three';
 import { packLength, unpack, type Run } from './pack-bytes';
-import { later, splitPacks } from './ride-detail';
+import { firstLevel, splitPacks } from './ride-detail';
 import graves from './packs/graves.json';
 import halt from './packs/halt.json';
 import lamps from './packs/lamps.json';
@@ -63,10 +63,12 @@ const shapes = new Map<string, ArrayBuffer>();
 export const packShapes = (): ReadonlyMap<string, ArrayBuffer> => shapes;
 export const packsLoaded = (): boolean => shapes.size > 0;
 
-const missing = new Set<string>();
+const missing = new Map<string, number>();
 const deferred = new Map<string, string>();
 let revision = 0;
 export const detailReady = (name: string) => !missing.has(name);
+/** Cache and budget the level really present, so arrival can replace it even without motion. */
+export const availableLevel = (name: string, lod: number) => Math.max(lod, missing.get(name) ?? 0);
 export const packRevision = () => revision;
 
 function pieces(pack: string) {
@@ -89,7 +91,7 @@ async function fetchPack(url: string) {
 
 /** The levels in one of a pack's three files, in the order they are written there: all of them, the ride's, or the close ones that come after it. */
 export function runsOf(pack: string, part: 'all' | 'ride' | 'detail' = 'all'): Run[] {
-  return pieces(pack).flatMap(([name, def]) => def.levels.filter((_, l) => part === 'all' || (l === 0 && later(name, def)) === (part === 'detail')));
+  return pieces(pack).flatMap(([name, def]) => def.levels.filter((_, l) => part === 'all' || (l < firstLevel(pack, name, def)) === (part === 'detail')));
 }
 
 /** A pack's memory from one of its files, unzipped; what that file does not hold is left at nought. */
@@ -106,7 +108,10 @@ export async function loadPacks(base = `${import.meta.env.BASE_URL}packs/`, stag
     if (stage && splitPacks.includes(pack)) {
       try {
         giveShapes(pack, readPack(pack, await fetchPack(base + pack + '.ride.pack'), 'ride'));
-        for (const [name, def] of pieces(pack)) if (later(name, def)) missing.add(name);
+        for (const [name, def] of pieces(pack)) {
+          const first = firstLevel(pack, name, def);
+          if (first) missing.set(name, first);
+        }
         deferred.set(pack, base + pack + '.detail.pack');
         return;
       } catch { /* Old deployment or interrupted ride pack. Use the complete file. */ }
@@ -119,8 +124,7 @@ export async function loadPacks(base = `${import.meta.env.BASE_URL}packs/`, stag
   }));
 }
 
-/** Publish a pack's close shapes together. Until then the field shows its
- * middle shapes, including after an interrupted detail download. */
+/** Publish the remaining shapes together. On interruption keep the real ride shapes. */
 export async function finishPacks(): Promise<void> {
   await Promise.all([...deferred].map(async ([pack, url]) => {
     try {
@@ -132,7 +136,7 @@ export async function finishPacks(): Promise<void> {
       for (const [name] of pieces(pack)) missing.delete(name);
       revision++;
     } catch (e) {
-      console.warn('Keeping middle detail for ' + pack, e);
+      console.warn('Keeping ride detail for ' + pack, e);
     }
   }));
 }
@@ -151,7 +155,7 @@ const levels = new Map<string, Level | null>();
 
 /** One level of a piece, or null when its shapes are not here. */
 export function levelOf(name: string, lod: number): Level | null {
-  if (lod === 0 && !detailReady(name)) lod = 1;
+  lod = availableLevel(name, lod);
   const key = `${name}.${lod}`;
   let l = levels.get(key);
   if (l !== undefined) return l;
