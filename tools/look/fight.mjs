@@ -489,7 +489,9 @@ try {
         const id='job_'+def.id,look=NPC_LOOKS[def.look],seed=101+17*i;
         models[id]=await newBody(def.look,look,seed,g.gfx)??buildHumanoid(look,seed);
         window.workSeed[id]=1+i*3.7;
-        window.trades.push([id,trades[def.id],[0,.18,.37,.56,.73,.94,1.23,1.67]]);
+        // After the 1.5 s warmup, catch both ends of this worker's first full look up.
+        const glance=4.5-2*((window.workSeed[id]*.618034)%1);
+        window.trades.push([id,trades[def.id],[0,.24,.46,.7,1.04,1.48,glance+.6,glance+1.85]]);
       }
     }
     window.StreetAlarm=(await import('/src/chars/shelter.ts')).StreetAlarm;
