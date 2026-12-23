@@ -62,3 +62,12 @@ Eight links carry the drag to the tip and lie along the ground in the
 slam. Three fewer columns around the trunk kept the near model at
 11,890 triangles. Mid and far now use 3,750 and 862. Both jaws still
 land on their marks. All three levels and the rig take 624,776 bytes.
+
+[High Rim meadow](thunder-rim-simulated.jpg) follows the new spawn
+at (350, 250.73, 412). The story flag admits the boss, who tunnels to
+the courier at (336, 412). For the second half I moved the courier
+9.9 m back and triggered his phase-three slam. The rope hangs up to
+7.88 m below the knot. The centre of the fray went from 6.6 cm below
+the rising ground to 7.9 cm above it. The most expensive frame made
+five ground queries for the rope. Only six links can ask, all within
+36 m of the player. The portrait crops cut the horns at full stretch.
