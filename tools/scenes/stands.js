@@ -55,7 +55,7 @@ const STANDS = {
   },
   falls: {
     car: true,
-    frames: [0.24, 1.14, 1.87, 2.61, 3.45, 4.29, 4.73, 6.94],
+    frames: [0.24, 1.14, 1.9, 2.62, 3.35, 4.05, 4.68, 6.94],
     title: '14  She falls (quest 13)', query: 'new&opening=none&peace', settle: 0.8,
     async setup(g) { await trestle(g, true); },
   },
@@ -80,7 +80,7 @@ const STANDS = {
   },
   crowe: {
     settle: 0.8,
-    frames: [0.63, 2.51, 3.58, 5.42, 7.72, 10.52, 11.59],
+    frames: [0.63, 1.48, 2.51, 3.58, 5.42, 7.72, 10.52, 11.59],
     title: '11  Tinplate Crowe (quest 12)', query: 'new&opening=none&poi=mother_lode',
     async setup(g) {
       g.player.teleport(386, 6.1, 422, Math.PI / 2);
