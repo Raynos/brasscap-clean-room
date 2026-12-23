@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { Physics } from '../physics/physics';
 import { BAKE_DIR, hasBake, loadHeightField } from './heightfield.node.ts';
+import type { Board } from './props/prints';
 import type { TerrainChunk } from './terrain';
 
 export { hasBake };
@@ -60,7 +61,7 @@ export interface HeadlessWorld {
   physics: Physics;
   heightAt(x: number, z: number): number;
   /** Every distinct painted board (dress.ts `boards`). */
-  boards: readonly { text: string; style: { sub?: string } }[];
+  boards: readonly Board[];
   /** What the builders complained of while they built. */
   warnings: string[];
 }
