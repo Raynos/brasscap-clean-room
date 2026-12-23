@@ -31,6 +31,7 @@ export function trainClimb(car: Object3D, kind: VehicleKind, end: number, durati
 export class TrainClimb {
   private age = 0;
   private closed = false;
+  pulled = false;
   constructor(private car: Object3D, private bar: typeof ladders.coach, private sign: number, private duration: number) {}
 
   pose(h: Humanoid, dt: number, interrupted: boolean): boolean {
@@ -42,7 +43,8 @@ export class TrainClimb {
     if (interrupted || this.age >= this.duration) return false;
     car.worldToLocal(h.root.getWorldPosition(here));
     const y = bar.y - here.y, ahead = s*here.z-bar.z;
-    if (y < -.16 || ahead < -.08) return false;
+    // Remember a real pull until the apex so the generic leap can't reach up again.
+    if (y < -.16 || ahead < -.08) return this.pulled;
     // A long hop from the next car can sail right past the ladder.
     const near = ease((.80-Math.abs(s*here.x-bar.x))/.34) * ease((.87-ahead)/.28)
       * ease((ahead+.08)/.17) * ease(this.age/.055) * ease((y+.16)/.37);
@@ -63,7 +65,7 @@ export class TrainClimb {
       const reach = b[B.armL].getWorldPosition(offset).distanceTo(handle.position)/scale;
       const grip = pull * ease((.8-reach)/.17);
       if (grip > .45 && hand.gripCurl == null) {
-        this.closed = true;
+        this.pulled = this.closed = true;
         hand.gripCurl = .48;
       }
       if (grip) holdPoint(h,'L',palm,grip);

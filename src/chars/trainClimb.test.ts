@@ -34,7 +34,7 @@ function jump(h: Humanoid, c: typeof cars[number], sign: number, hz: number, gra
   };
   const bones = h.rig.bones;
   const sole = (i: number) => bones[i].localToWorld(point.set(0,-.0555,.105));
-  let together = Infinity, over = Infinity, pull = 0, step = 0;
+  let together = Infinity, over = Infinity, pull = 0, step = 0, secondReach = -Infinity;
   const poses:number[] = [];
   const place = (t:number) => {
     car.position.set(31+t*8,5,20+t*11);
@@ -61,11 +61,15 @@ function jump(h: Humanoid, c: typeof cars[number], sign: number, hz: number, gra
     const toe = gap(sole(B.footL),c.top+c.lip);
     if(Math.max(palm,boot)<together) { together=Math.max(palm,boot); pull=k; }
     if(toe<over) { over=toe; step=k; }
+    if (k*dt>=.25 && vy>2) {
+      const palmY = h.sockets.handL.getWorldPosition(point).y;
+      secondReach = Math.max(secondReach,palmY-bones[B.head].getWorldPosition(point).y);
+    }
     if(far) for(const i of [B.hips,B.armL,B.thighR,B.thighL]) bones[i].quaternion.toArray(poses,poses.length);
   }
   expect(a.trainClimb).toBeUndefined();
   expect(h.sockets.handL.userData.gripCurl).toBeUndefined();
-  return {together,over,pull,step,poses};
+  return {together,over,pull,step,poses,secondReach};
 }
 
 it.each(DRIFTERS)('$name grips and pushes on the moving bars, then steps over the top', {timeout:60000},async ({body})=>{
@@ -78,6 +82,7 @@ it.each(DRIFTERS)('$name grips and pushes on the moving bars, then steps over th
     expect(after.together,where).toBeLessThan(.015);
     expect(after.over,where).toBeLessThan(.015);
     expect(after.step,where).toBeGreaterThan(after.pull);
+    expect(after.secondReach,where).toBeLessThan(-.15);
     expect(before.together,where).toBeGreaterThan(after.together);
   }
   const far = (grab:boolean) => jump(h,cars[0],1,60,grab,true);
