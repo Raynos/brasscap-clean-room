@@ -68,6 +68,10 @@ const _t3 = { x: 0, y: 0, z: 0 };
 
 /** How far off the train is, at most, when somebody wakes at Underhalt to get aboard again, metres. */
 const BACK_FROM = 170;
+/** The same for the Halt in the job against Bess: that far back the line is in its tunnel. */
+const HALT_FROM = 200;
+/** How far past the Halt the engine stands, so that the cars are at the platform. */
+const HALT_PAST = 45;
 
 export class Train implements System {
   readonly vehicles: Vehicle[] = [];
@@ -108,8 +112,8 @@ export class Train implements System {
   private aboard = false;
   private fixed = -1;
   private holds = new Holds();
-  /** A stop still to make after losing the rider during the hunt. */
-  private returning = false;
+  /** A stop still to make after losing the rider during the hunt, or the job against Bess. */
+  private returning: 'underhalt' | 'halt' | null = null;
   private smokeT = 0;
   /** A scene draws the engine's smoke and steam itself, and has its own lamps: no brakeman's lantern either (story/sets). */
   quiet = false;
@@ -206,7 +210,10 @@ export class Train implements System {
     // A save puts the rider on open ground, even in the middle of the hunt.
     const start = this.underhaltStep();
     if (start) this.waitAtUnderhalt(start === 'signal' ? this.underhaltA : this.underhaltB);
-    else this.jump(this.s);
+    else if (this.bessJob()) {
+      this.returning = 'halt';
+      this.jump(this.haltStop - HALT_FROM);
+    } else this.jump(this.s);
     const station = ({ questId }: { questId: string }) => {
       if (questId !== 'mq12' && questId !== 'mq13') return;
       const step = this.underhaltStep();
@@ -218,17 +225,25 @@ export class Train implements System {
     bus.on('quest:objective', station);
     bus.on('train:boarded', () => {
       if (this.underhaltStep() !== 'signal') this.leaveUnderhalt();
+      this.leaveHalt();
     });
     // TrainFight counts a landing on the dirt, never a leap between cars.
     const returnForRider = () => {
-      if (this.underhaltStep() === 'hunt' && !this.holds.has('underhalt')) this.returning = true;
+      if (this.underhaltStep() === 'hunt' && !this.holds.has('underhalt')) this.returning = 'underhalt';
+      if (this.bessJob() && !this.holds.has('halt')) this.returning = 'halt';
     };
-    bus.on('train:left', returnForRider);
+    bus.on('train:left', () => {
+      const known = this.returning;
+      returnForRider();
+      // (whoever died has been told already)
+      if (!known && this.returning === 'halt') bus.emit('toast', { text: 'The train comes round and waits at the Halt. Get aboard there.', kind: 'info' });
+    });
     bus.on('player:died', returnForRider);
     bus.on('player:respawned', () => {
       returnForRider();
       // (he wakes on that platform, and nobody there sees a lap of the canyon: she is in the tunnel already)
-      if (this.returning && !this.scripted && this.wrap(this.underhaltB - this.s) > BACK_FROM) this.jump(this.wrap(this.underhaltB - BACK_FROM));
+      const [at, from] = this.backAt();
+      if (this.returning && !this.scripted && this.wrap(at - this.s) > from) this.jump(at - from);
     });
     // the headlamp's beam: a cone of lit dust ahead of the pilot
     const cone = new THREE.ConeGeometry(3.4, 30, 18, 1, true);
@@ -398,6 +413,38 @@ export class Train implements System {
     return step === 'board' || step === 'hunt';
   }
 
+  /** Quest 8 from the leap aboard to the whistle: whoever is off the train has to get back on it. */
+  private bessJob(): boolean {
+    const q = this.g.rpg.quests;
+    const i = q?.objectiveIndex('mq08') ?? -1;
+    return i > 0 && i > q.def('mq08')!.objectives.findIndex((o) => o.type === 'event' && o.event === 'train:boarded');
+  }
+
+  private get haltStop(): number {
+    return this.wrap(this.haltS + HALT_PAST);
+  }
+
+  /** Where the train stops for a lost rider, and how far short of it is out of sight. */
+  private backAt(): [number, number] {
+    return this.returning === 'halt' ? [this.haltStop, HALT_FROM] : [this.underhaltB, BACK_FROM];
+  }
+
+  /** Somebody stands at the Halt and the train is far off where they are not looking: they need not wait for a lap. */
+  private hurryBack(): void {
+    if (this.returning !== 'halt' || this.scripted || this.riding || this.g.state.dead) return;
+    if (this.wrap(this.haltStop - this.s) <= HALT_FROM) return;
+    const p = this.g.player.pos;
+    this.path.at(this.haltS, _p);
+    if (Math.hypot(_p[0] - p.x, _p[2] - p.z) > 60) return;
+    const cam = this.g.gfx.camera;
+    cam.getWorldDirection(_d);
+    for (const v of this.vehicles) {
+      if (v.pos.distanceTo(p) < 120) return;
+      if (this.g.world.rail.kindAt(this.wrap(this.s - v.off)) !== 'tunnel' && _v.copy(v.pos).sub(cam.position).normalize().dot(_d) > 0.4) return;
+    }
+    this.jump(this.haltStop - HALT_FROM);
+  }
+
   private waitAtUnderhalt(at: number): void {
     this.hold('underhalt', 0);
     // The boarding insert drives the train between these marks itself.
@@ -418,7 +465,12 @@ export class Train implements System {
 
   private leaveUnderhalt(): void {
     this.hold('underhalt', null);
-    this.returning = false;
+    if (this.returning === 'underhalt') this.returning = null;
+  }
+
+  private leaveHalt(): void {
+    this.hold('halt', null);
+    if (this.returning === 'halt') this.returning = null;
   }
 
   private nearestS(x: number, z: number): number {
@@ -799,6 +851,9 @@ export class Train implements System {
       }
     }
 
+    if ((this.returning === 'halt' || this.holds.has('halt')) && !this.bessJob()) this.leaveHalt();
+    this.hurryBack();
+
     // ---- the engineer
     let want = this.throttle;
     if (this.driving) {
@@ -819,23 +874,24 @@ export class Train implements System {
       const L = this.path.length;
       const near = Math.min(toHalt, L - toHalt + this.length * 0.5);
       const ahead = toHalt < 140 || L - toHalt < this.length + 20;
-      if (ahead) want = THREE.MathUtils.lerp(HALT_SPEED, CRUISE, THREE.MathUtils.smoothstep(near, 30, 140));
+      // (one that comes back for its rider does not dawdle: it stops)
+      if (ahead && this.returning !== 'halt') want = THREE.MathUtils.lerp(HALT_SPEED, CRUISE, THREE.MathUtils.smoothstep(near, 30, 140));
     }
     if (this.fixed >= 0 && !this.driving && !this.holds.has('underhalt') && !this.returning) this.speed = want = this.fixed;
     want = this.holds.speed ?? want;
     // Give Sato his chance to haul the rider back. If the hunt lets go
     // first, finish the lap and brake to the very same pair of doors.
-    const stop = this.returning && !this.scripted && !this.holds.has('queen') ? this.wrap(this.underhaltB - this.s) : Infinity;
+    const stop = this.returning && !this.scripted && !this.holds.has('queen') ? this.wrap(this.backAt()[0] - this.s) : Infinity;
     if (stop < Infinity) want = Math.min(want, Math.sqrt(2 * HUNT.brake * 0.8 * stop));
     const acc = want > this.speed ? 1.6 : HUNT.brake;
     this.speed += THREE.MathUtils.clamp(want - this.speed, -acc * dt, acc * dt);
     const ds = Math.min(stop, this.speed * dt);
     const s0 = this.s;
     if (ds === stop) {
-      this.s = this.underhaltB;
-      this.returning = false;
+      this.s = this.backAt()[0];
       this.speed = 0;
-      this.hold('underhalt', 0);
+      this.hold(this.returning ?? 'underhalt', 0);
+      this.returning = null;
     } else this.s = this.wrap(this.s + ds);
 
     // ---- ask physics to move every car
