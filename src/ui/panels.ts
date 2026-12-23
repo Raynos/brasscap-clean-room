@@ -2813,8 +2813,11 @@ export class Panels {
     } else if (s.k === 'line') {
       body = `<p class="dl-text"><span class="a"></span><span class="b"></span></p>`;
       const last = t.i === t.steps.length - 1;
-      const cue = `${tapWord(this.ui)} ${last ? 'to finish' : 'to continue'}`;
-      acts = `${trade}<button type="button" class="dl-more" data-act="dlgnext" aria-label="${cue}">${this.cueSeen ? '' : cue}<i></i></button>`;
+      const device = hintDevice(input.device, this.ui);
+      const key = device === 'kbm' ? 'Enter' : device === 'pad' ? 'A' : '';
+      const cue = `${key ? 'Press ' + key : 'Tap'} ${last ? 'to finish' : 'to continue'}`;
+      const action = key ? `<kbd>${key}</kbd>${last ? 'Finish' : 'Continue'}` : this.cueSeen ? '' : cue;
+      acts = `${trade}<button type="button" class="dl-more" data-act="dlgnext" aria-label="${cue}">${action}<i></i></button>`;
       if (last && t.aside?.choices.length) acts = t.aside.choices.map((c, i) =>
         `<button type="button" class="pb grow" data-act="aside" data-arg="${i}">${esc(c.label)}</button>`).join('');
     } else if (s.k === 'offer') {
@@ -2829,6 +2832,16 @@ export class Panels {
     this.dlgEl.classList.toggle('board', board);
     this.dlgEl.innerHTML = `<div class="dl-plate"><b>${esc(name)}</b>${role ? `<small>${esc(role)}</small>` : ''}</div>
       <div class="dl-box"><button type="button" class="dl-x" data-act="bye" aria-label="Leave">${icon('close')}</button>${body}<div class="dl-acts">${acts}</div></div>`;
+    if (hintDevice(input.device, this.ui) === 'kbm') {
+      for (const b of this.dlgEl.querySelectorAll<HTMLButtonElement>('.dl-acts .pb:enabled')) {
+        const act = b.dataset.act;
+        if (act === 'accept' || act === 'later' || act === 'collect' || act === 'dlgnext') {
+          const cap = document.createElement('kbd');
+          cap.textContent = act === 'later' ? 'Esc' : 'Enter';
+          b.prepend(cap);
+        }
+      }
+    }
     this.catchEl.classList.add('on');
     this.deps.say?.((s.k === 'line' && s.id) || null, s.k === 'line' ? s : undefined);
     if (s.k === 'line') {
