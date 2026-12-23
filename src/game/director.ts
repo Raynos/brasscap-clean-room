@@ -339,9 +339,11 @@ export class Director {
     let rock = 0;
     let soon = 0;
     let rockSoon = 0;
+    // (a ray into the solid world costs a kilobyte of wrappers: none are cast where no rock is that near)
+    const rocky = this.physics.rockWithin(eye, JUDGE.soon);
     for (let i = 0; i < n; i++) {
       _d.fromArray(this.dirs, i * 3);
-      const hit = this.physics.raycast(eye, _d, JUDGE.soon, QUERY_SOLID);
+      const hit = rocky ? this.physics.raycast(eye, _d, JUDGE.soon, QUERY_SOLID) : null;
       if (hit && this.physics.terrainHandles.has(hit.collider.handle) && hit.dist < this.out[i]!) {
         rockSoon++;
         if (hit.dist < JUDGE.near) rock++;

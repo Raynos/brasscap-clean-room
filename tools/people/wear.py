@@ -325,6 +325,21 @@ def sheet(rows, colour, weave, rough, t, loop=False, both=False, worn=0., shade=
     return p
 
 
+def turned(p, cx=0., cz=-.01):
+    """a piece that folds back over itself (a collar, a cuff): its right side is the one the outer leaf shows"""
+    d = (p.P - [cx, 0, cz]) * [1, 0, 1]
+    far = np.linalg.norm(d, axis=1)
+    d /= far[:, None] + 1e-9
+    a = np.round(np.arctan2(d[:, 0], d[:, 2]) * 4).astype(int)
+    outer = np.zeros(len(p.P), bool)
+    for k in np.unique(a):
+        m = a == k
+        outer |= m & (far >= np.quantile(far[m], .7))
+    if (p.N * d).sum(1)[outer].sum() < 0:
+        p.T, p.N = p.T[:, ::-1].copy(), -p.N
+    return p
+
+
 def waistcoat(t, colour, star=True, brass=None):
     """cut low in front, points below the belt, a turned collar, four buttons"""
     P = t.P
@@ -616,7 +631,7 @@ def collar(t, scarf, colour):
         r_, y = ring + q, y + .012 * back
         rows.append(d.c + np.stack([np.sin(b) * r_, 0 * b + y, np.cos(b) * r_], 1))
         shade.append(np.full(len(a), c))
-    return [sheet(rows, np.asarray(colour) * 1.03, 'linen', .85, t, both=True, shade=np.concatenate(shade), W=kerchief_bones(np.array(rows).reshape(-1, 3)))]
+    return [turned(sheet(rows, np.asarray(colour) * 1.03, 'linen', .85, t, both=True, shade=np.concatenate(shade), W=kerchief_bones(np.array(rows).reshape(-1, 3))))]
 
 
 def hat(colour, band, style='sheriff', fine=1.):
@@ -625,7 +640,7 @@ def hat(colour, band, style='sheriff', fine=1.):
     if style == 'sheriff':
         reach, roll, dip, tall, base = 94, 84, 13, 122, 49
     else:  # the drifter's: broad and flat, dipping in front
-        reach, roll, dip, tall, base = 142, 16, 14, 84, 47
+        reach, roll, dip, tall, base = 186, 9, 9, 78, 47
 
     def brim(u, t):
         a = u * 2 * np.pi
@@ -666,8 +681,8 @@ def hat(colour, band, style='sheriff', fine=1.):
         e = crown(u, 1)
         x, z = e[0] * (1 - t), (e[2] + 82) * (1 - t)
         r = t
-        rise = 7 * np.sin(min(r * 2.4, 1) * np.pi / 2)
-        dent = (17 if style == 'sheriff' else 5) * np.exp(-(x / 13) ** 2) * step(0, .35, r) * step(-90, -40, z) + (9 if style == 'sheriff' else 0) * np.exp(-((np.abs(x) - 42) / 14) ** 2) * np.exp(-((z - 40) / 26) ** 2) * step(0, .2, r)
+        rise = (7 if style == 'sheriff' else 3) * np.sin(min(r * 2.4, 1) * np.pi / 2)
+        dent = (17 if style == 'sheriff' else 1) * np.exp(-(x / 13) ** 2) * step(0, .35, r) * step(-90, -40, z) + (9 if style == 'sheriff' else 0) * np.exp(-((np.abs(x) - 42) / 14) ** 2) * np.exp(-((z - 40) / 26) ** 2) * step(0, .2, r)
         return np.array([x, e[1] * (1 - r) + (tall + base - 14) * r + rise - dent, z - 82])
     P, T, N, U = grid(n, int(6 * k + .5), top)
     if N[:, 1].sum() < 0:
@@ -695,7 +710,7 @@ def hat(colour, band, style='sheriff', fine=1.):
 
 def hat_brim(style='sheriff'):
     """the brim as a leaning oval, for the shade it throws on the face: mm"""
-    return dict(sheriff=dict(y=47, z=-76, rx=160, rz=168), drifter=dict(y=40, z=-76, rx=206, rz=206))[style]
+    return dict(sheriff=dict(y=47, z=-76, rx=160, rz=168), drifter=dict(y=43, z=-76, rx=246, rz=240))[style]
 
 
 def holster(t, colour, side=-1, y=.925, gun=True):

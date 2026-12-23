@@ -8,7 +8,7 @@
 // instanced batch per block holding the same instances (16 + 3 floats each).
 import * as THREE from 'three';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR } from '../render/shadows';
-import { blockKey, drawnRange, LEVELS, settle, type Band, type PieceWant, type Reach } from './blocks-logic';
+import { agreed, blockKey, drawnRange, LEVELS, type Band, type PieceWant, type Reach } from './blocks-logic';
 import { clear, standFor, underRock, type HeightAt } from './unseen';
 
 /** A band of what is not drawn far (blocks-logic.ts `Reach`), with the box of its triangles. */
@@ -272,7 +272,8 @@ interface Node {
   pieces: Piece[];
   whole: THREE.Object3D | null;
   kids: Node[];
-
+  /** All that is in it is hidden already (its whole is drawn, or nothing). */
+  shut: boolean;
 }
 
 /** How a group's pieces are made whole: merged meshes of one material, or one geometry's instanced batches. */
@@ -303,10 +304,19 @@ function bucket(pieces: Piece[], size: number, storeys: boolean): Piece[][] {
   return [...out.values()];
 }
 
+/** Is all of the box more than `near` from `p`? */
+function beyond(b: THREE.Box3, p: THREE.Vector3, near: number): boolean {
+  const x = Math.max(b.min.x - p.x, 0, p.x - b.max.x);
+  const y = Math.max(b.min.y - p.y, 0, p.y - b.max.y);
+  const z = Math.max(b.min.z - p.z, 0, p.z - b.max.z);
+  return x * x + y * y + z * z > near * near;
+}
+
 /** 0 when the box is wholly out of the view, 2 when wholly in it, 1 when partly. */
 function boxInView(fr: THREE.Frustum, b: THREE.Box3): 0 | 1 | 2 {
   let all = true;
-  for (const pl of fr.planes) {
+  for (let i = 0; i < 6; i++) {
+    const pl = fr.planes[i]!;
     const n = pl.normal;
     // the corner furthest along the plane's normal, and the one furthest against it
     const far = n.x * (n.x > 0 ? b.max.x : b.min.x) + n.y * (n.y > 0 ? b.max.y : b.min.y) + n.z * (n.z > 0 ? b.max.z : b.min.z) + pl.constant;
@@ -356,7 +366,7 @@ export class Blocks {
     const nest = (pieces: Piece[], level: number, order: Piece[]): Node => {
       const kids = level + 1 < LEVELS.length ? bucket(pieces, LEVELS[level + 1]!.size, this.storeys).map((sp) => nest(sp, level + 1, order)) : [];
       if (!kids.length) order.push(...pieces);
-      return { box: boxOf(pieces), near: LEVELS[level]!.near, pieces: kids.length ? kids.flatMap((k) => k.pieces) : pieces, whole: null, kids };
+      return { box: boxOf(pieces), near: LEVELS[level]!.near, pieces: kids.length ? kids.flatMap((k) => k.pieces) : pieces, whole: null, kids, shut: false };
     };
     for (const [group, all] of this.open) {
       const mk = how(group);
@@ -457,7 +467,9 @@ export class Blocks {
   private readonly cam = new THREE.Vector3();
 
   private visit(n: Node, cam: THREE.Vector3, fr: THREE.Frustum | null): void {
-    let s = n.whole ? settle(n.box.distanceToPoint(cam), n.near, n.pieces) : 'inside';
+    // (this runs for every block twice a frame: counted loops and no numbers handed about, so that
+    // it throws nothing away; it was 100 KB a frame)
+    let s = n.whole && beyond(n.box, cam, n.near) ? agreed(n.pieces) : 'inside';
     let seen = true;
     if (s === 'whole' && fr) {
       const k = boxInView(fr, n.box);
@@ -470,16 +482,21 @@ export class Blocks {
     if (s === 'whole' && seen) {
       let hid = 0;
       let open = 0;
-      for (const p of n.pieces) p.hid ? (hid += p.tris!) : open++;
+      for (let i = 0; i < n.pieces.length; i++) n.pieces[i]!.hid ? (hid += n.pieces[i]!.tris!) : open++;
       if (!open) seen = false;
       else if (hid > HID_EACH * open) s = 'inside';
     }
     if (s === 'inside') {
       if (n.whole && n.whole.visible) n.whole.visible = false;
-      if (n.kids.length) for (const k of n.kids) this.visit(k, cam, fr);
-      else for (const p of n.pieces) show(p.o, p.want, p.sees && !p.hid);
+      n.shut = false;
+      if (n.kids.length) for (let i = 0; i < n.kids.length; i++) this.visit(n.kids[i]!, cam, fr);
+      else
+        for (let i = 0; i < n.pieces.length; i++) {
+          const p = n.pieces[i]!;
+          show(p.o, p.want, p.sees && !p.hid);
+        }
     } else {
-      this.hideInside(n);
+      if (!n.shut) this.hideInside(n);
       show(n.whole!, s === 'whole', n.pieces[0]!.sees && seen);
     }
   }
@@ -491,7 +508,7 @@ export class Blocks {
    * sphere, which for a block 200 m across reaches far past what a tall phone screen takes in.)
    */
   see(fr: THREE.Frustum): void {
-    for (const n of this.roots) this.visit(n, this.cam, fr);
+    for (let i = 0; i < this.roots.length; i++) this.visit(this.roots[i]!, this.cam, fr);
   }
 
   /** Every set of far blocks built, for `seeAll`. */
@@ -501,11 +518,12 @@ export class Blocks {
   }
 
   private hideInside(n: Node): void {
-    if (n.kids.length)
-      for (const k of n.kids) {
-        if (k.whole && k.whole.visible) k.whole.visible = false;
-        this.hideInside(k);
-      }
-    else for (const p of n.pieces) if (p.o.visible) p.o.visible = false;
+    n.shut = true;
+    for (let i = 0; i < n.kids.length; i++) {
+      const k = n.kids[i]!;
+      if (k.whole && k.whole.visible) k.whole.visible = false;
+      this.hideInside(k);
+    }
+    if (!n.kids.length) for (let i = 0; i < n.pieces.length; i++) if (n.pieces[i]!.o.visible) n.pieces[i]!.o.visible = false;
   }
 }

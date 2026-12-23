@@ -30,7 +30,7 @@ interface Faded {
   others: THREE.Object3D[];
 }
 
-type Mat = THREE.Material & { uniforms?: { uOpacity?: { value: number } }; opacityNode?: unknown };
+type Mat = THREE.Material & { uniforms?: { uOpacity?: { value: number; node?: unknown } }; opacityNode?: unknown };
 
 /** Seconds to fade out, and to come back. */
 const OUT_S = 0.14;
@@ -42,6 +42,14 @@ const _v = new THREE.Vector3();
 const _p: number[] = [0, 0, 0, 0, 0, 0];
 const _q: number[] = [0, 0, 0, 0, 0, 0];
 
+const ones = new WeakMap<Mat, Mat[]>();
+/** A material as a list of one, the same list each time. */
+const one = (m: Mat): Mat[] => {
+  let l = ones.get(m);
+  if (!l) ones.set(m, (l = [m]));
+  return l;
+};
+
 export class BodyLens {
   private faded = new Map<THREE.Object3D, Faded>();
   private list: Who[] = [];
@@ -49,10 +57,31 @@ export class BodyLens {
 
   constructor(private g: Game) {}
 
+  private gathered = -1;
+  private readonly from = new THREE.Vector3(Infinity, 0, 0);
+  /** Rows to fill again. */
+  private readonly rows: Who[] = [];
+  private row(root: THREE.Object3D, mats: Mat[], p: { x: number; y: number; z: number }, h: number, r: number): void {
+    const w = this.rows.pop() ?? { root, mats, x: 0, y: 0, z: 0, h, r };
+    w.root = root;
+    w.mats = mats;
+    w.x = p.x;
+    w.y = p.y;
+    w.z = p.z;
+    w.h = h;
+    w.r = r;
+    this.list.push(w);
+  }
+
   /** Everyone standing who could come between: built bodies near the lens. */
   private gather(lens: THREE.Vector3): Who[] {
     const g = this.g;
     const out = this.list;
+    // (asked for each point of a shot, each frame: once will do for one frame and one place)
+    if (this.gathered === g.frames && this.from.distanceToSquared(lens) < 0.25) return out;
+    this.gathered = g.frames;
+    this.from.copy(lens);
+    this.rows.push(...out);
     out.length = 0;
     const near = (x: number, z: number) => Math.abs(x - lens.x) < NEAR && Math.abs(z - lens.z) < NEAR;
     const rpg = g.rpg;
@@ -60,25 +89,25 @@ export class BodyLens {
       for (const a of rpg.npcs.list) {
         const h = a.human;
         if (!h || !h.root.visible || !h.root.parent || !near(a.pos.x, a.pos.z)) continue;
-        out.push({ root: h.root, mats: [h.material], x: a.pos.x, y: a.pos.y, z: a.pos.z, h: 1.85 * h.root.scale.y, r: 0.3 });
+        this.row(h.root, one(h.material), a.pos, 1.85 * h.root.scale.y, 0.3);
       }
       for (const f of rpg.town.folk) {
         const h = f.human;
         if (!h || !f.out || !h.root.visible || !h.root.parent || !near(f.pos.x, f.pos.z)) continue;
-        out.push({ root: h.root, mats: [h.material], x: f.pos.x, y: f.pos.y, z: f.pos.z, h: 1.85 * h.root.scale.y, r: 0.3 });
+        this.row(h.root, one(h.material), f.pos, 1.85 * h.root.scale.y, 0.3);
       }
       for (const d of rpg.town.drifters) {
         const h = d.human;
         const root = d.root ?? h?.root;
         if (!h || !root || !d.shown || !root.visible || !root.parent || !near(d.pos.x, d.pos.z)) continue;
-        out.push({ root, mats: [h.material], x: d.pos.x, y: d.pos.y, z: d.pos.z, h: d.steed ? 2.7 : 1.85, r: d.steed ? 0.6 : 0.3 });
+        this.row(root, one(h.material), d.pos, d.steed ? 2.7 : 1.85, d.steed ? 0.6 : 0.3);
       }
     }
     for (const m of g.mobs?.list ?? []) {
       if (m.dead || m.burrowed || !near(m.wpos.x, m.wpos.z)) continue;
       const root = m.body.root;
       if (!root.visible || !root.parent) continue;
-      out.push({ root, mats: m.body.materials, x: m.wpos.x, y: m.wpos.y, z: m.wpos.z, h: Math.max(0.6, m.height), r: Math.max(0.25, m.radius) });
+      this.row(root, m.body.materials, m.wpos, Math.max(0.6, m.height), Math.max(0.25, m.radius));
     }
     return out;
   }
@@ -164,14 +193,14 @@ export class BodyLens {
         let f = this.faded.get(w.root);
         if (want >= 1 && !f) continue;
         if (!f) {
-          f = { who: w, alpha: 1, seen: true, hidden: false, see: false, others: [] };
+          // (its own copy: the row is filled again next frame, with someone else)
+          f = { who: { ...w }, alpha: 1, seen: true, hidden: false, see: false, others: [] };
           w.root.traverse((o) => {
             const m = (o as THREE.Mesh).material as THREE.Material | undefined;
             if ((o as THREE.Mesh).isMesh && m && !w.mats.includes(m)) f!.others.push(o);
           });
           this.faded.set(w.root, f);
         }
-        f.who = w;
         f.seen = true;
         const rate = dt / (want < f.alpha ? OUT_S : IN_S);
         f.alpha = want < f.alpha ? Math.max(want, f.alpha - rate) : Math.min(want, f.alpha + rate);
@@ -209,7 +238,7 @@ export class BodyLens {
       for (const m of f.who.mats as Mat[]) {
         if (!m.uniforms?.uOpacity) continue;
         m.transparent = see;
-        m.opacityNode = see ? m.uniforms.uOpacity : null;
+        m.opacityNode = see ? (m.uniforms.uOpacity.node ?? m.uniforms.uOpacity) : null;
         m.needsUpdate = true;
       }
     }

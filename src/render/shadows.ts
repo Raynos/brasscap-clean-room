@@ -2,10 +2,13 @@
 // draw the near range from one layer and the static far range from another.
 import * as THREE from 'three';
 
-/** Objects on this layer cast into the near (per-frame) shadow map. */
+/** Still objects on this layer cast into the near shadow maps. */
 export const LAYER_SHADOW_NEAR = 1;
 /** Objects on this layer cast into the far (static) shadow map. */
 export const LAYER_SHADOW_FAR = 2;
+
+/** Moving casters: they have a map of their own over the near range, so the still one need not be redrawn for them. */
+export const LAYER_SHADOW_MOVE = 3;
 
 /** Static casters with a bound: the near pass leaves out a big one whose box is wide of its map (see `pickNear`). */
 const bounded: { o: THREE.Object3D; s: THREE.Sphere }[] = [];
@@ -63,5 +66,5 @@ const _p = new THREE.Vector3();
 
 /** Mark a moving object as a caster in the near range only. */
 export function castsDynamic(o: THREE.Object3D): void {
-  o.traverse((c) => c.layers.enable(LAYER_SHADOW_NEAR));
+  o.traverse((c) => c.layers.enable(LAYER_SHADOW_MOVE));
 }

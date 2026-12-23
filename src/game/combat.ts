@@ -2,6 +2,7 @@
 // with a proper view model, skills, dynamite, dying and getting back up.
 import { askew, BUFFER, closeSpeed, contactOf, FINISH, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
 import * as THREE from 'three';
+import { castsDynamic } from '../render/shadows';
 import { bus } from '../core/events';
 import { Rng } from '../core/noise';
 import { mixCol } from '../chars/build';
@@ -92,9 +93,13 @@ class EyeMarks {
 // ====================================================================== combat
 
 type Stance = 'melee' | 'gun';
+/** What brings a put-by weapon back to the hand. */
+const TAKE_OUT = ['attack', 'melee', 'ranged', 'holster', 'skill1', 'skill2'] as const;
 
 export class Combat implements System {
   stance: Stance = 'melee';
+  /** Hands empty: put by for a talk or a scene, out again at the first press that wants a weapon. */
+  private empty = false;
   private gunSlot: 'ranged' | 'ranged2' = 'ranged';
   private rng = new Rng(4242);
   private rand = { next: () => this.rng.next() };
@@ -192,6 +197,7 @@ export class Combat implements System {
     return s.weapon(this.gunSlot) ?? s.weapon('ranged') ?? s.weapon('ranged2');
   }
   get current(): WeaponDef | undefined {
+    if (this.empty) return undefined;
     return this.stance === 'gun' ? this.gun() : this.melee();
   }
 
@@ -273,7 +279,7 @@ export class Combat implements System {
     }
     if (w) {
       this.held = buildWeapon(w.cls);
-      this.held.mesh.layers.enable(1);
+      castsDynamic(this.held.mesh);
       pl.human.sockets.handR.add(this.held.mesh);
       this.held.mesh.traverse((o) => o.layers.mask = pl.human.mesh.layers.mask);
     }
@@ -288,13 +294,23 @@ export class Combat implements System {
     if (this.held) this.trail.reset(pl.pos);
   }
 
-  setStance(s: Stance): void {
+  /** Weapons away, for company. */
+  putAway(): void {
+    if (this.empty) return;
+    if (this.stance === 'gun') return this.setStance('melee', true);
+    this.endSwing();
+    this.empty = true;
+    this.refreshHands(true);
+  }
+
+  setStance(s: Stance, empty = false): void {
     if (s === 'gun' && !this.gun()) {
       bus.emit('toast', { text: 'No gun. Fitch the gunsmith sells them.', kind: 'warn' });
       s = 'melee';
     }
     if (s === this.stance) return;
     const was = this.current;
+    this.empty = empty;
     this.stance = s;
     this.endSwing();
     this.endEye();
@@ -344,6 +360,10 @@ export class Combat implements System {
     if (busy) this.bodyDraw.finish();
     if (this.blade && !this.bodyDraw.busy) this.dropBlade();
     // ---- stance switches
+    if (this.empty && TAKE_OUT.some((a) => input.pressed(a))) {
+      this.empty = false;
+      this.refreshHands(true);
+    }
     if (input.pressed('holster')) this.setStance(this.stance === 'gun' ? 'melee' : 'gun');
     if (input.pressed('melee')) this.setStance('melee');
     if (input.pressed('ranged')) {
@@ -1414,6 +1434,7 @@ export class Combat implements System {
     g.cam.fpTarget = 0;
     g.cam.adsTarget = 0;
     this.stance = 'melee';
+    this.empty = false;
     this.refreshHands(true);
     g.slow(0.25, 1.6);
     g.cam.shake(0.7);
