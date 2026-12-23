@@ -107,6 +107,7 @@ export class FightCam implements System {
       v.arm = BASE.arm + back;
       v.lift = up;
       v.second = foe.burrowed ? null : foe.wpos;
+      v.tall = foe.height;
       cam.director.ask('fight', v);
       // a foe right underfoot has no bearing worth turning for
       if (input.device === 'touch' && dist > (foe.burrowed ? 2.5 : 0.6)) {

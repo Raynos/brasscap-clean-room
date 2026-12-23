@@ -1,8 +1,10 @@
 // "Near surface over 15% of the frame: 0" (docs/V3-MASTER-PLAN.md section 4),
 // by what is drawn. Needs the bake. (That faded things are really gone from
-// the picture is checked on a drawn one: tools/ground/lens.mjs.)
+// the picture is checked on a drawn one: tools/ground/lens.mjs.) The limits are an hour because on a machine shared
+// by ten a limit only threw the answer away: nothing here can hang.
 import * as THREE from 'three';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { checkSpot } from '../physics/open-ground';
 import { Physics } from '../physics/physics';
 import { hasBake, headlessWorld } from '../world/headless.node';
 import { buildWorld } from '../world/world';
@@ -40,7 +42,53 @@ describe.skipIf(!hasBake())('the camera in tight places', () => {
     expect(r.worst).toBeLessThan(0.25);
     // (a post going by hides him for the few frames it takes to fade; before the director, up to 1.65 s)
     expect(r.longest, r.lost).toBeLessThan(0.1);
-  }, 900_000);
+  }, 3_600_000);
+
+  // The Judge's first round: vultures hovering over the top edge of the picture (28 of 56 looks on a phone, 39 of
+  // 56 on a desktop) and a gunman under the ledge at the rim camp (22 of 56), with the thumb left alone.
+  /** The share of set-ups in which he and the foe are both in the picture after two seconds, and no rock before the foe. */
+  const both = (aspect: number, cases: { x: number; y: number; z: number; fx: number; fy: number; fz: number; tall: number }[]): { share: number; bad: string[] } => {
+    const bad: string[] = [];
+    const v = new THREE.Vector3();
+    for (const c of cases)
+      for (const off of [0.25, -0.35]) {
+        const cam3 = new THREE.PerspectiveCamera(60, aspect, 0.12, 500);
+        const cam = new CameraRig(cam3, w.physics);
+        cam.director.drawn = w.drawn;
+        w.physics.ensureTerrain({ x: c.x, y: c.y, z: c.z });
+        w.physics.ensureTerrain({ x: c.fx, y: c.fy, z: c.fz });
+        w.physics.step();
+        const yaw = Math.atan2(c.fx - c.x, c.fz - c.z) + off;
+        pl.teleport(c.x, c.y + 0.05, c.z, yaw, true);
+        cam.yaw = yaw;
+        cam.pitch = -0.12;
+        cam.director.ask('fight', { rank: 'fight', arm: 4.3, lift: 0, second: { x: c.fx, y: c.fy, z: c.fz }, tall: c.tall });
+        for (let i = 0; i < 120; i++) cam.update(1 / 60, pl);
+        cam3.updateMatrixWorld(true);
+        const inside = (x: number, y: number, z: number) => {
+          v.set(x, y, z).project(cam3);
+          return v.z < 1 && Math.abs(v.x) < 0.98 && v.y < 0.92 && v.y > -0.85;
+        };
+        const him = inside(pl.pos.x, pl.pos.y + 1.2, pl.pos.z);
+        const foe = [0.35, 0.8].some((k) => inside(c.fx, c.fy + c.tall * k, c.fz) && !w.physics.rockBetween(cam3.position, c.fx, c.fy + c.tall * k, c.fz));
+        if (!him || !foe) bad.push(`${c.x.toFixed(1)}, ${c.z.toFixed(1)} foe ${(c.fx - c.x).toFixed(1)}, ${(c.fy - c.y).toFixed(1)}, ${(c.fz - c.z).toFixed(1)} off ${off}: ${him ? '' : 'he '}${foe ? '' : 'the foe '}out; he stands ${(pl.pos.x - c.x).toFixed(1)}, ${(pl.pos.y - c.y).toFixed(1)}, ${(pl.pos.z - c.z).toFixed(1)} off, lens ${(cam3.position.x - pl.pos.x).toFixed(1)}, ${(cam3.position.y - pl.pos.y).toFixed(1)}, ${(cam3.position.z - pl.pos.z).toFixed(1)}, foe at ${v.set(c.fx, c.fy + 0.9, c.fz).project(cam3).x.toFixed(2)}, ${v.y.toFixed(2)}${w.physics.rockBetween(cam3.position, c.fx, c.fy + 1.4, c.fz) ? ' behind rock' : ''}, he at ${v.set(pl.pos.x, pl.pos.y + 1.2, pl.pos.z).project(cam3).x.toFixed(2)}, ${v.y.toFixed(2)}`);
+      }
+    return { share: 1 - bad.length / (cases.length * 2), bad };
+  };
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('a foe overhead is in the picture with him %s', (_, aspect) => {
+    const cases = [];
+    for (const d of [0.8, 1.6, 2.5, 4])
+      for (const up of [2.2, 3.2, 4.5])
+        for (const a of [0.4, 2.5, 4.6]) {
+          const y = w.heightAt(300, 60);
+          cases.push({ x: 300, y, z: 60, fx: 300 + Math.sin(a) * d, fy: y + up, fz: 60 + Math.cos(a) * d, tall: 1 });
+        }
+    const r = both(aspect, cases);
+    expect(r.share, r.bad.join('\n')).toBeGreaterThanOrEqual(0.95);
+  }, 3_600_000);
 
   // The dark slab of blind review 4: guns out, wide phone, and a cutthroat leaning into his blow with his hat
   // against the eye. Rock and walls are not judged in first person (a wall in his face is a wall), people are.

@@ -4,7 +4,7 @@
 // map of what lies on the plain, its low sun and long shadows included.
 //   npx tsx tools/bake/far.ts [--out dir]     (alone; bake.ts runs it too)
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
-import { cpus } from 'node:os';
+import { bakeThreads } from './threads';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -732,7 +732,7 @@ export async function bakeFar(outDir: string, zone: Raster): Promise<object> {
   const t0 = performance.now();
   const lap = (s: string) => console.log(`[bake] far: ${s} (${((performance.now() - t0) / 1000).toFixed(1)}s)`);
   const count = 2 + MESAS.length;
-  const workers = Array.from({ length: Math.max(2, Math.min(cpus().length - 2, 14)) }, () => new Worker(fileURLToPath(import.meta.url), { execArgv: ['--import', 'tsx'] }));
+  const workers = Array.from({ length: bakeThreads() }, () => new Worker(fileURLToPath(import.meta.url), { execArgv: ['--import', 'tsx'] }));
   const run = (jobs: object[], got: (m: any) => void): Promise<void> =>
     new Promise((resolve, reject) => {
       let next = 0;

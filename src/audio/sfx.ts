@@ -215,6 +215,8 @@ function rollingEchoes(S: Fx, times: readonly number[], amp: number, f: number, 
 
 // ---------------------------------------------------------------- recipes
 
+/** G, B flat and E flat: her three pipes, in the key of the main theme, which plays while she blows. */
+const WHISTLE = [392, 466, 622] as const;
 /** One pull of the engine's chime whistle: `notes` for `d` seconds. */
 function chime(S: Fx, t: number, notes: readonly number[], d: number): void {
   const bus = S.ahr(t, 0.12, 1, d, 0.4);
@@ -495,6 +497,37 @@ const R: Record<SfxName, Recipe> = {
     bubbles(S, 0.05, 0.6, 9, 0.08);
   },
 
+  // a body going into a deep river from high up: the slap, the hole it makes, the water coming back down, and then under it
+  plunge: (S) => {
+    const sat = S.shaper(2.2);
+    sat.connect(S.out);
+    S.nz({ ft: 'lowpass', f: 5000, f1: 600, a: 0.002, d: 0.4, amp: 0.9, to: sat });
+    body(S, 560, 0.24, 1.5, 0, sat);
+    thud(S, 0, 95, 36, 0.38, 0.8, sat);
+    S.nz({ t: 0.2, k: 'pink', ft: 'bandpass', f: 1900, f1: 700, q: 0.6, a: 0.12, d: 0.9, amp: 0.4 });
+    debris(S, 0.3, 0.9, 16, 0.16, 900, 3200);
+    S.nz({ t: 0.15, k: 'brown', ft: 'lowpass', f: 480, f1: 240, a: 0.25, h: 0.9, d: 1.2, amp: 0.7 });
+    bubbles(S, 0.25, 1.9, 26, 0.1);
+  },
+  // the air as you fall, and a coat in it: it grows until something stops it
+  fall_air: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: 380, f1: 1250, fd: 2.3, q: 0.8, a: 2.3, d: 0.07, amp: 0.75 });
+    S.nz({ ft: 'bandpass', f: 1500, f1: 3200, fd: 2.3, q: 1.1, a: 2.3, d: 0.06, amp: 0.2 });
+    for (let t = S.r(0, 0.08); t < 2.3; t += S.r(0.07, 0.13)) {
+      S.nz({ t, k: 'pink', ft: 'bandpass', f: S.r(420, 900), q: 1.4, a: 0.008, d: S.r(0.03, 0.06), amp: (0.12 + 0.3 * (t / 2.3)) * S.r(0.6, 1) });
+    }
+  },
+  // a shackle and a hand's length of chain
+  chain: (S) => {
+    S.metal({ f: S.r(600, 680), r: [1, 2.3, 3.9], amp: 0.13, d: 0.16, click: 0.45 });
+    const n = 9 + Math.floor(S.r(0, 7));
+    let t = S.r(0.01, 0.04);
+    for (let i = 0; i < n; i++) {
+      S.metal({ t, f: S.r(1700, 3100), r: [1, 1.52, 2.37], amp: S.r(0.06, 0.17) * (1 - (0.65 * i) / n), d: S.r(0.03, 0.1), click: S.r(0.15, 0.45) * (1 - (0.6 * i) / n) });
+      t += S.r(0.015, 0.055) * (1 + i * 0.14);
+    }
+  },
+
   // ---- dynamite
   fuse_light: (S) => {
     S.nz({ ft: 'bandpass', f: 3000, q: 1, a: 0.01, d: 0.1, amp: 0.3 });
@@ -582,12 +615,12 @@ const R: Record<SfxName, Recipe> = {
 
   // ---- train
   whistle: (S) => {
-    chime(S, 0, [370, 440, 554], 1.15);
-    chime(S, 1.35, [440, 554, 659], 2.1);
+    chime(S, 0, [311, 392, 466], 1.15);
+    chime(S, 1.35, WHISTLE, 2.1);
   },
   // Sam's hand on the cord: the same notes, long or short (story.ts has the pattern)
-  whistle_long: (S) => chime(S, 0, [440, 554, 659], 0.85),
-  whistle_short: (S) => chime(S, 0, [440, 554, 659], 0.22),
+  whistle_long: (S) => chime(S, 0, WHISTLE, 0.85),
+  whistle_short: (S) => chime(S, 0, WHISTLE, 0.22),
   // a hammer on a guide rail, a long way off down the iron
   knock_iron: (S) => {
     S.metal({ t: 0, f: 196, r: [1, 2.76, 5.4, 8.9], amps: [1, 0.55, 0.3, 0.12], amp: 0.5, d: 0.9, click: 0.7 });
@@ -663,15 +696,41 @@ const R: Record<SfxName, Recipe> = {
     const sat = S.shaper(3);
     const bus = S.gain(0.8);
     S.con(sat, bus, S.out);
-    S.nz({ k: 'brown', ft: 'lowpass', f: 180, a: 0.5, d: 0.3, amp: 0.6 });
-    S.nz({ t: 0.5, k: 'pink', ft: 'lowpass', f: 3000, f1: 300, a: 0.003, d: 1.0, amp: 1.0, to: sat });
-    S.tone({ t: 0.5, f: 70, f1: 25, sw: 0.6, a: 0.003, d: 0.9, amp: 1.0, to: sat });
-    debris(S, 0.55, 2.0, 16, 0.25, 700, 4000);
-    S.nz({ t: 0.7, k: 'pink', ft: 'bandpass', f: 2500, q: 0.6, a: 0.2, d: 1.3, amp: 0.2 });
+    S.nz({ k: 'pink', ft: 'lowpass', f: 3000, f1: 300, a: 0.003, d: 1.0, amp: 1.0, to: sat });
+    S.tone({ f: 70, f1: 25, sw: 0.6, a: 0.003, d: 0.9, amp: 1.0, to: sat });
+    body(S, 520, 0.3, 0.9, 0.002, sat);
+    debris(S, 0.05, 2.0, 18, 0.3, 700, 4000);
+    S.nz({ t: 0.2, k: 'pink', ft: 'bandpass', f: 2500, q: 0.6, a: 0.2, d: 1.3, amp: 0.2 });
+  },
+  // the second before a wyrm comes up: shale sliding, then knocking, then all of it at once
+  wyrm_stones: (S) => {
+    S.nz({ k: 'brown', ft: 'lowpass', f: 260, a: 0.95, d: 0.25, amp: 0.35 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 700, f1: 1300, fd: 1.1, q: 0.8, a: 0.95, d: 0.2, amp: 0.65 });
+    for (let i = 0; i < 30; i++) {
+      const k = Math.pow(i / 30, 0.65);
+      const t = 1.12 * k + S.r(0, 0.03);
+      if (i % 5 === 2) body(S, S.r(430, 760), 0.06, 0.5 * (0.3 + 0.7 * k), t);
+      else S.nz({ t, k: 'pink', ft: 'bandpass', f: S.r(600, 2400), q: S.r(2, 6), a: 0.0005, d: S.r(0.015, 0.06), amp: S.r(0.25, 0.7) * (0.3 + 0.7 * k) });
+    }
+  },
+  // the jaws come open, and the breath goes in
+  wyrm_gape: (S) => {
     vox(S, {
-      t: 0.6, c: [[0, 70], [0.2, 95], [1.0, 55]], d: 1.1, amp: 0.4,
-      form: [[380, 4, 1], [800, 5, 0.7]], breath: 0.5, vib: [23, 10], drive: 2,
+      c: [[0, 52], [0.5, 78], [0.95, 118]], d: 0.95, amp: 0.55,
+      form: [[440, 4, 1], [950, 5, 0.9], [2100, 6, 0.45]], breath: 1.2, vib: [19, 8], am: [26, 0.55], drive: 2.5, a: 0.4,
     });
+    for (let i = 0; i < 6; i++) click(S, 0.08 + i * S.r(0.07, 0.12), S.r(1100, 2300), S.r(0.12, 0.3), 0.02);
+  },
+  wyrm_snap: (S) => {
+    const sat = S.shaper(2.4);
+    sat.connect(S.out);
+    body(S, 640, 0.09, 1.7, 0, sat);
+    thud(S, 0, 135, 48, 0.17, 0.4, sat);
+    // (bone on bone, outside the squeeze: the part of it a phone has)
+    body(S, 1050, 0.07, 2.7);
+    click(S, 0, 3100, 1.5, 0.016);
+    for (const t of [0.018, 0.034, 0.057]) click(S, t + S.r(0, 0.006), S.r(1700, 2900), 0.45, 0.014);
+    S.nz({ t: 0.05, ft: 'bandpass', f: 1300, f1: 500, q: 0.8, a: 0.03, d: 0.25, amp: 0.25 });
   },
   vulture_screech: (S) => vox(S, {
     c: [[0, 1500], [0.1, 1700], [0.6, 1100]], d: 0.7, amp: 0.25,
@@ -693,6 +752,30 @@ const R: Record<SfxName, Recipe> = {
       if (i % 4 === 0) S.tone({ t, f: 900, f1: 600, d: 0.02, amp: 0.1 });
       t += S.r(0.015, 0.05);
     }
+  },
+  // two halves of a claw, one just behind the other
+  claw_snap: (S) => {
+    for (const [t, k] of [[0, 1], [S.r(0.035, 0.06), 0.7]] as const) {
+      body(S, S.r(850, 1000), 0.045, 1.3 * k, t);
+      click(S, t, S.r(2500, 3300), 0.9 * k, 0.01);
+      S.tone({ t, type: 'triangle', f: 430, f1: 260, a: 0.001, d: 0.05, amp: 0.3 * k });
+    }
+  },
+  // eight legs on stone
+  scuttle: (S) => {
+    const n = 8 + Math.floor(S.r(0, 5));
+    let t = 0;
+    for (let i = 0; i < n; i++) {
+      S.nz({ t, ft: 'bandpass', f: S.r(1300, 3300), q: 3, a: 0.0004, d: 0.013, amp: S.r(0.14, 0.4) });
+      t += i % 4 === 3 ? S.r(0.05, 0.075) : S.r(0.02, 0.035);
+    }
+  },
+  // teeth, and what is behind them
+  bite_snap: (S) => {
+    body(S, 1250, 0.028, 1.2);
+    click(S, 0, 3400, 0.8, 0.008);
+    click(S, S.r(0.008, 0.016), 2300, 0.5, 0.01);
+    vox(S, { t: 0.02, c: [[0, 150], [0.16, 105]], d: 0.18, amp: 0.4, form: [[620, 4, 1], [1250, 5, 0.6]], breath: 0.5, am: [31, 0.5], drive: 2, a: 0.01 });
   },
   cougar_snarl: (S) => vox(S, {
     c: [[0, 160], [0.15, 260], [0.7, 180], [1.0, 140]], d: 1.0, amp: 0.45,
@@ -947,7 +1030,8 @@ const META: Partial<Record<SfxName, Meta>> = {
   hoof: { ...STEP, prio: 3, range: 60, ref: 4, vol: 0.8 }, hoof_rock: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.8, send: 0.12 }, hoof_wood: { ...STEP, prio: 3, range: 80, ref: 4, vol: 0.85, send: 0.1 },
   whinny: { ...CREATURE, range: 120 }, snort: { ...CREATURE, range: 40, ref: 3 }, mount: { ...MECH, range: 30 },
   tack: { ...STEP, prio: 1, range: 14 }, breath: { ...STEP, prio: 1, range: 18, pv: 0.12 },
-  whistle_long: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0 }, whistle_short: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.1, loose: 0 },
+  whistle_long: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.15, loose: 0, vol: 0.8 },
+  whistle_short: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0, duck: 0.1, loose: 0, vol: 0.8 },
   knock_iron: { prio: 9, range: 60, ref: 12, send: 1, pv: 0.02, loose: 0.15 },
   whistle: { prio: 9, range: 250, ref: 40, send: 0.9, pv: 0.01, duck: 0.15, loose: 0 },
   train_bell: { prio: 7, range: 150, ref: 15, send: 0.5, pv: 0.01, loose: 0.1 },
@@ -958,6 +1042,15 @@ const META: Partial<Record<SfxName, Meta>> = {
   growl: CREATURE, rattle: { ...CREATURE, range: 30, ref: 3, send: 0.1 }, snake_hiss: { ...CREATURE, range: 25, ref: 3 },
   wyrm_roar: { ...CREATURE, prio: 8, range: 220, ref: 20, send: 0.6, duck: 0.2 },
   wyrm_burst: { ...CREATURE, prio: 9, range: 220, ref: 20, send: 0.7, duck: 0.35 },
+  wyrm_stones: { ...CREATURE, prio: 9, range: 120, ref: 14, send: 0.35 },
+  wyrm_gape: { ...CREATURE, prio: 8, range: 90, ref: 10, send: 0.35 },
+  wyrm_snap: { ...CREATURE, prio: 9, range: 120, ref: 12, send: 0.5, duck: 0.15 },
+  claw_snap: { ...CREATURE, prio: 8, range: 60, ref: 6, send: 0.35, vol: 1.5 },
+  scuttle: { ...CREATURE, prio: 3, range: 30, ref: 4, send: 0.25, pv: 0.15 },
+  bite_snap: { ...CREATURE, prio: 8, range: 60, ref: 6, send: 0.2 },
+  chain: { prio: 7, range: 30, ref: 3, send: 0.12, pv: 0.06 },
+  fall_air: { prio: 9, range: 1e9, ref: 1e9, send: 0, pv: 0 },
+  plunge: { prio: 10, range: 1e9, ref: 1e9, send: 0.1, pv: 0.03, duck: 0.5 },
   vulture_screech: { ...CREATURE, range: 200, send: 0.7 },
   bat_squeak: { ...CREATURE, range: 40, ref: 3, pv: 0.15 },
   crawler_chitter: { ...CREATURE, range: 50, ref: 4 },

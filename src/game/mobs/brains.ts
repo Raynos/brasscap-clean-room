@@ -344,7 +344,7 @@ class Core implements MobBrain {
   }
 
   private shouldLeash(m: MobView): boolean {
-    if (m.player.dead) return true;
+    if (m.player.dead || m.calledHome) return true;
     if (homeDist(m) > m.def.leash) return true;
     // lost them: no sight for a long while and out of range
     const lost = m.time - (m.mem.seen ?? m.time);

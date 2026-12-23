@@ -16,9 +16,11 @@ import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
+import { inHaven } from './haven-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
-import { clampLabel, stackPlates } from '../../ui/spread-logic';
+import type { Rect } from '../../ui/spread-logic';
+import { HeadAnchor, placeFoes, type FightPlate } from '../../ui/fight-labels';
 
 /** How near a hitching post is safe ground, metres. */
 const POST_SHELTER = 9;
@@ -148,6 +150,7 @@ export class Mobs implements System, MobHost {
   private spits: Spit[] = [];
   private hazards: Haz[] = [];
   private plates: Plate[] = [];
+  readonly plateRects: Rect[] = [];
   private platesEl: HTMLElement;
   private bossEl: HTMLElement;
   private dangerEl: HTMLElement;
@@ -728,7 +731,7 @@ export class Mobs implements System, MobHost {
     this.alert(m, 14);
     this.focus = m;
     this.focusT = 6;
-    g.hud.number(_b.copy(point).setY(point.y + 0.25), String(amount), o.crit ? 'crit' : '');
+    g.hud.number(this.aboveHead(m), String(amount), o.crit ? 'crit' : '', true);
     _n.copy(o.dir).multiplyScalar(-1);
     if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
     else this.vfx.hit(point, o.dir, !!o.crit || killed, false, !!o.finish);
@@ -754,8 +757,8 @@ export class Mobs implements System, MobHost {
     // the drop that kills goes in by the same door as any other blow: refused, it is no death and pays nothing
     const killed = amount >= m.hp && m.takeHit(amount, resolveStagger({ stagger: 0, poise: 1 }), _n.set(0, 0, 1));
     if (!killed) m.hp = Math.max(1, m.hp - amount);
-    this.game.hud.number(m.center(_b).setY(m.wpos.y + m.height * 0.8), String(amount));
-    this.vfx.burst(_b, { n: 5, speed: [0.5, 2], life: [0.2, 0.5], size: [0.03, 0.08], color: [0.45, 0.03, 0.02], gravity: 9 });
+    this.game.hud.number(this.aboveHead(m), String(amount), '', true);
+    this.vfx.burst(m.center(_b).setY(m.wpos.y + m.height * 0.8), { n: 5, speed: [0.5, 2], life: [0.2, 0.5], size: [0.03, 0.08], color: [0.45, 0.03, 0.02], gravity: 9 });
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: false, pos: { x: m.wpos.x, y: m.wpos.y + 1, z: m.wpos.z }, killed });
     if (killed) this.killed(m);
   }
@@ -841,6 +844,7 @@ export class Mobs implements System, MobHost {
     s.rolling = pl.mode === 'roll';
     s.aiming = g.cam.fpTarget > 0.5;
     s.sheltered = this.atPost(pl.pos);
+    s.haven = inHaven(pl.pos, g.state.save.quests?.mq01?.state === 'active' || g.state.save.quests?.mq01?.state === 'ready');
     s.aboard = this.lineBlind && !!g.trainFight?.aboard;
 
     this.scanT -= dt;
@@ -1309,6 +1313,16 @@ export class Mobs implements System, MobHost {
     return { l: fx - half, r: fx + half, t: hy, b: fy };
   }
 
+  private readonly heads = new WeakMap<Mob, HeadAnchor>();
+  private aboveHead(m: Mob, dt?: number) {
+    let anchor = this.heads.get(m);
+    if (!anchor) {
+      anchor = new HeadAnchor();
+      this.heads.set(m, anchor);
+    } else if (dt === undefined) return anchor.point;
+    return anchor.update(m.wpos, m.body.head(_a), dt ?? 0);
+  }
+
   private updatePlates(dt: number): void {
     const g = this.game;
     const cam = g.gfx.camera;
@@ -1318,73 +1332,6 @@ export class Mobs implements System, MobHost {
     for (const [uid, b] of this.barks) {
       b.t -= dt;
       if (b.t <= 0) this.barks.delete(uid);
-    }
-    // who deserves a plate: anyone fighting, anyone close, the focus
-    const want: Mob[] = [];
-    for (const m of this.list) {
-      if (m.dead || m.burrowed) continue;
-      const d = m.wpos.distanceTo(pp);
-      if (d > 46) continue;
-      // (the boss whose bar is across the top has her name and health there, and not twice)
-      if (m === this.boss && !this.barks.has(m.uid)) continue;
-      if (m.aggro || d < 16 || m === this.focus || this.barks.has(m.uid)) want.push(m);
-    }
-    want.sort((a, b) => a.wpos.distanceToSquared(pp) - b.wpos.distanceToSquared(pp));
-    want.length = Math.min(want.length, this.plates.length);
-    // keep plates on their mob to avoid restyling every frame
-    for (const pl of this.plates) if (pl.mob && !want.includes(pl.mob)) pl.mob = null;
-    for (const m of want) {
-      if (this.plates.some((pl) => pl.mob === m)) continue;
-      const free = this.plates.find((pl) => !pl.mob);
-      if (!free) break;
-      free.mob = m;
-      const d = m.def;
-      const col = LEVEL_COLORS[levelColor(m.level, g.state.level)]!;
-      free.nm.innerHTML = `<em style="color:${col}">${m.level}</em>${d.name}`;
-      free.el.className = `plate${d.boss ? ' boss' : d.elite ? ' elite' : d.rareOf ? ' rare' : ''}`;
-    }
-    // Each plate stays over its own foe, whole on the glass; where foes stand one behind another the
-    // nearer keeps his place and the farther's plate is lifted clear above it (spread-logic.ts). A
-    // foe behind the drifter's body has his plate dimmed, so it does not read as the drifter's own.
-    const desk = g.hud.layoutKind === 'desktop';
-    const pw = desk ? 150 : 96;
-    const ph = desk ? 30 : 20;
-    const sayH = desk ? 24 : 18;
-    const hero = this.heroBox(cam, W, H);
-    const shown: { pl: Plate; x: number; y: number; sc: number; d: number; w: number; h: number; behind: boolean }[] = [];
-    for (const pl of this.plates) {
-      const m = pl.mob;
-      if (!m) {
-        if (pl.el.style.display !== 'none') pl.el.style.display = 'none';
-        continue;
-      }
-      _a.copy(m.wpos).setY(m.wpos.y + m.height + 0.28);
-      _a.project(cam);
-      if (_a.z > 1 || _a.z < -1 || Math.abs(_a.x) > 1.1 || Math.abs(_a.y) > 1.1) {
-        pl.el.style.display = 'none';
-        continue;
-      }
-      pl.el.style.display = '';
-      const d = m.wpos.distanceTo(pp);
-      const sc = THREE.MathUtils.clamp(1.15 - d / 55, 0.62, 1);
-      const bark = this.barks.get(m.uid);
-      const text = bark ? bark.text : '';
-      if (pl.say.textContent !== text) pl.say.textContent = text;
-      pl.el.classList.toggle('barred', m === this.boss);
-      const w = pw * sc;
-      const x = clampLabel((_a.x * 0.5 + 0.5) * W, w, W);
-      const y = (-_a.y * 0.5 + 0.5) * H;
-      const behind = !!hero && m.wpos.distanceToSquared(cam.position) > pp.distanceToSquared(cam.position) && x > hero.l && x < hero.r && y > hero.t && y < hero.b;
-      shown.push({ pl, x, y, sc, d, w, h: (ph + (text ? sayH : 0)) * sc, behind });
-    }
-    shown.sort((a, b) => a.d - b.d);
-    const lift = stackPlates(shown);
-    for (let i = 0; i < shown.length; i++) {
-      const { pl, x, y, sc, behind } = shown[i]!;
-      const m = pl.mob!;
-      pl.el.style.transform = `translate3d(${x.toFixed(1)}px,${(y - lift[i]!).toFixed(1)}px,0) translate(-50%,-100%) scale(${sc.toFixed(2)})`;
-      pl.el.style.opacity = behind ? '0.5' : m.aggro || m === this.focus ? '1' : '0.72';
-      pl.fill.style.transform = `scaleX(${m.hpFrac.toFixed(3)})`;
     }
     // target frame
     this.focusT -= dt;
@@ -1416,6 +1363,64 @@ export class Mobs implements System, MobHost {
       this.bossFill.style.transform = `scaleX(${b.hpFrac.toFixed(3)})`;
       this.bossGhost.style.transform = `scaleX(${b.hpFrac.toFixed(3)})`;
     } else this.bossEl.classList.remove('on');
+    // who deserves a plate: anyone fighting, anyone close, the focus
+    const want: Mob[] = [];
+    for (const m of this.list) {
+      if (m.dead || m.burrowed) continue;
+      const d = m.wpos.distanceTo(pp);
+      if (d > 46) continue;
+      if (!(m.aggro || d < 16 || m === this.focus || this.barks.has(m.uid))) continue;
+      _a.copy(this.aboveHead(m, dt)).project(cam);
+      if (Math.abs(_a.z) > 1 || Math.abs(_a.x) > 1.1 || Math.abs(_a.y) > 1.1) continue;
+      want.push(m);
+    }
+    want.sort((a, b) => a.wpos.distanceToSquared(pp) - b.wpos.distanceToSquared(pp));
+    const marked = (m: Mob) => m === this.boss || (m === this.focus && !m.def.boss);
+    // Keep both target marks even with a full crowd in front.
+    let n = 0, names = 0;
+    for (const m of want) if (marked(m) || names++ < 3) want[n++] = m;
+    want.length = n;
+    // keep plates on their mob to avoid restyling every frame
+    for (const pl of this.plates) if (pl.mob && !want.includes(pl.mob)) pl.mob = null;
+    for (const m of want) {
+      if (this.plates.some((pl) => pl.mob === m)) continue;
+      const free = this.plates.find((pl) => !pl.mob);
+      if (!free) break;
+      free.mob = m;
+      const d = m.def;
+      const col = LEVEL_COLORS[levelColor(m.level, g.state.level)]!;
+      free.nm.innerHTML = `<em style="color:${col}">${m.level}</em>${d.name}`;
+      free.el.className = `plate${d.boss ? ' boss' : d.elite ? ' elite' : d.rareOf ? ' rare' : ''}`;
+    }
+    const desk = g.hud.layoutKind === 'desktop';
+    const hero = this.heroBox(cam, W, H);
+    const shown: (FightPlate & { pl: Plate; sc: number })[] = [];
+    for (const pl of this.plates) {
+      const m = pl.mob;
+      if (!m) {
+        if (pl.el.style.display !== 'none') pl.el.style.display = 'none';
+        continue;
+      }
+      _a.copy(this.aboveHead(m)).project(cam);
+      const d = m.wpos.distanceTo(pp);
+      const sc = THREE.MathUtils.clamp(1.05 - d / 55, 0.7, 1);
+      const text = this.barks.get(m.uid)?.text ?? '';
+      if (pl.say.textContent !== text) pl.say.textContent = text;
+      const mark = marked(m);
+      pl.el.classList.toggle('barred', mark);
+      const w = (mark && !text ? 14 : desk ? 184 : 124) * sc;
+      const h = ((mark ? 14 : desk ? 35 : 21) + (text ? 24 : 0)) * sc;
+      shown.push({ pl, x: (_a.x * 0.5 + 0.5) * W, y: (-_a.y * 0.5 + 0.5) * H, sc, d, w, h, marked: mark, hidden: false });
+    }
+    placeFoes(shown, hero, W, H, desk, this.plateRects);
+    for (const { pl, x, y, sc, hidden } of shown) {
+      pl.el.style.display = hidden ? 'none' : '';
+      if (hidden) continue;
+      const m = pl.mob!;
+      pl.el.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) translate(-50%,-100%) scale(${sc.toFixed(2)})`;
+      pl.el.style.opacity = m.aggro || m === this.focus ? '1' : '0.72';
+      pl.fill.style.transform = `scaleX(${m.hpFrac.toFixed(3)})`;
+    }
   }
 }
 

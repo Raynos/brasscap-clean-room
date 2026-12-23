@@ -54,6 +54,7 @@ it('ducks first, checks where the noise came from, then breaks into a low run', 
 it('goes through a corner to a doorway, stays inside until twenty seconds after the last shot and comes back', () => {
   const g = {
     player:{pos:new Vector3(228,250,90)}, gfx:{scene:new Group()},rpg:{talkPartner:null},
+    train:{s:12,speed:0,length:25,haltS:0,path:{length:500}},
     terrain:{heightAt:()=>250},physics:{groundY:()=>250,lineOfSight:()=>true},mobs:{inCombat:0},
   } as unknown as Game;
   const town = new TownLife(g,{add:()=>({})} as unknown as Tags);

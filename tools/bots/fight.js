@@ -25,9 +25,12 @@
     const still = Math.hypot(sx, sy) < 0.1;
     if (!stick.on) {
       if (still) return;
-      stick.x = 72;
-      stick.y = innerHeight - 160;
+      // (where the ring is drawn: lower down is the tonic's button, and a thumb resting on that held it
+      // down from the first step, so that not one of her tonics was drunk)
+      stick.x = 95;
+      stick.y = innerHeight - 287;
       stick.el = under(stick.x, stick.y);
+      if (stick.el.closest('[data-act]')) Q.log.push(`${at()} THE STICK IS ON A BUTTON: ${stick.el.closest('[data-act]').dataset.act}`);
       pe(stick.el, 'pointerdown', stick.x, stick.y, 11);
       stick.on = true;
     }
@@ -114,7 +117,7 @@
       move(0, 0);
       return;
     }
-    const boss = g.mobs.list.find((m) => m.def.id === BOSS && !m.dead);
+    const boss = BOSS === '*' ? nearest() : g.mobs.list.find((m) => m.def.id === BOSS && !m.dead);
     if (boss && Q.met < 0 && (boss.aggro || boss.camp === 'queen')) Q.met = g.time;
     if (Q.met >= 0 && Q.won < 0 && boss) {
       if (boss.burrowed || boss.invulnerable) {
@@ -278,6 +281,8 @@
     Q.t0 = g.time;
     return 'ready';
   };
+  // ('*': whoever is after her and nearest, for a fight that is not one foe's)
+  const nearest = () => g.mobs.list.filter((m) => m.aggro && !m.dead && m.targetable).sort((a, b) => a.wpos.distanceToSquared(g.player.pos) - b.wpos.distanceToSquared(g.player.pos))[0];
   window.__fight = { begin, tick, report, over: () => Q.won >= 0 || Q.died >= 0, Q };
   return 'ok';
 })();

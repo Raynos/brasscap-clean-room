@@ -208,17 +208,17 @@ def tangle(skull, hat, seed=5, many=470, grey=1., full=1., high=46., band=None, 
         mid, half = band(az)
         a = abs((az + 180) % 360 - 180)
         up = np.clip((y - mid - half * .55) / 26, 0, 1) ** .6
-        down = np.clip((mid - half * .6 - y) / 12, 0, 1) * (a > 72)
+        down = np.clip((mid - half * .6 - y) / 12, 0, 1) * (a > 72) * np.clip((y + 74) / 16, 0, 1)  # (to the nape, and no lower)
         return y - mid, full * max(up * high * (.72 + .28 * np.clip((y - mid) / 60, 0, 1)), down * 13)
     # a dark cushion of it first, so that no skull shows between the coils
     n, k = 40, 13
-    lump = lambda a, e: 1 + .13 * np.sin(a * .11 + 2.1 * np.sin(e * .09)) + .11 * np.sin(e * .23 + a * .07)
+    lump = lambda a, e: 1 + .16 * np.sin(np.radians(a) * 9 + 2.1 * np.sin(e * .09)) + .14 * np.sin(e * .27 + np.radians(a) * 5)
 
     def cushion(u, v):
         az, el = u * 360 - 180, -30 + 120 * v
         dy, deep = stand(az, el)
         d = way(az, el)
-        return C + d * (float(skull(d)) + (deep * .66 * lump(az, el) if deep > 1 else -3.))
+        return C + d * (min(float(skull(d)), 112.) + (deep * .66 * lump(az, el) if deep > 1 else -3.))
     P, T, N, U = grid(n, k, cushion)
     if (N * (P - C)).sum() < 0:
         T, N = T[:, ::-1], -N
@@ -243,20 +243,22 @@ def tangle(skull, hat, seed=5, many=470, grey=1., full=1., high=46., band=None, 
         e1 = np.cross(d, r.normal(size=3))
         e1 /= np.linalg.norm(e1)
         e2 = np.cross(d, e1)
-        lean = d + .55 * e1 * r.uniform(-1, 1) + .55 * e2 * r.uniform(-1, 1) + np.array([0, .30 if above else -.55, 0])
+        # (most lie along the cushion and hide it; one in three stands up off it)
+        up_ = 1. if made_ % 3 == 0 else .35
+        lean = up_ * d + e1 * r.uniform(-.8, .8) + e2 * r.uniform(-.8, .8) + np.array([0, .15 if above else -.4, 0])
         lean /= np.linalg.norm(lean)
         b1 = np.cross(lean, r.normal(size=3))
         b1 /= np.linalg.norm(b1)
         b2 = np.cross(lean, b1)
-        n = 11
+        n = 10
         s = np.linspace(0, 1, n)
-        th = r.uniform(0, 6.3) + s * r.uniform(7, 12) * r.choice((-1, 1))
-        R = r.uniform(4.5, 8.5) * (1 if above else .7) * np.interp(s, [0, .25, 1], [.5, 1, .75])
-        L = r.uniform(16, 34) * (1 if above else .5)
-        root = C + d * (float(skull(d)) + deep * r.uniform(.45, .80))
+        th = r.uniform(0, 6.3) + s * r.uniform(6, 9.5) * r.choice((-1, 1))
+        R = r.uniform(6, 10.5) * (1 if above else .6) * np.interp(s, [0, .25, 1], [.6, 1, .75])
+        L = r.uniform(14, 30) * (1 if above else .5)
+        root = C + d * (min(float(skull(d)), 112.) + deep * r.uniform(.66, .84))
         round_ = b1 * np.cos(th)[:, None] + b2 * np.sin(th)[:, None]
         line = root + lean * (L * s)[:, None] + round_ * R[:, None]
-        out.append(strip(line, round_ + .2 * lean, r.uniform(4.5, 8) * np.interp(s, [0, .3, .8, 1], [.8, 1, .9, .4]), r.choice((3, 4, 5, 6)), r.uniform(), float(np.clip(r.beta(1.2, 3.5), .02, .8)) * grey, across=1, bend=.1, v0=.1, v1=.96))
+        out.append(strip(line, round_ + .2 * lean, r.uniform(7, 12) * (1 if above else .7) * np.interp(s, [0, .3, .8, 1], [.8, 1, .9, .4]), r.choice((3, 4, 5, 6)), r.uniform(), float(np.clip(r.beta(1.2, 3.5), .02, .8)) * grey, across=1, bend=.1, v0=.1, v1=.96))
     return joined(out)
 
 

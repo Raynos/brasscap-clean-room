@@ -2,10 +2,12 @@
 // Fresh profiles, real time and a simulated phone. Count encoded bodies, not
 // Content-Length (chunked responses) or transferSize (which includes headers).
 import { preview } from 'vite';
-import { BASE, launch, sleep } from './lib/chrome.mjs';
+import { BASE, launch, load, sleep } from './lib/chrome.mjs';
 
-const ride = process.argv.includes('--ride');
-const slowdown = process.argv.includes('--normal') ? 1 : 4;
+// --five takes the median of five independent full rides on a quiet host.
+const five = process.argv.includes('--five');
+const ride = five || process.argv.includes('--ride');
+const slowdown = five || process.argv.includes('--normal') ? 1 : 4;
 const url = new URL(BASE);
 const server = await preview({ preview: { host: url.hostname, port: Number(url.port), strictPort: true } });
 const before = `
@@ -33,6 +35,10 @@ async function run(mbps, limit, full) {
     await page.send('Network.enable');
     await page.send('Network.setCacheDisabled', { cacheDisabled: true });
     await page.send('Network.emulateNetworkConditions', { offline: false, latency: 150, downloadThroughput: mbps * 125000, uploadThroughput: 93750 });
+    // Thread ticks exclude time the process spends waiting for the network or CPU.
+    const cpu = async () => (await page.send('Performance.getMetrics')).metrics.find(m => m.name === 'TaskDuration').value;
+    if (full) await page.send('Performance.enable', { timeDomain: 'threadTicks' });
+    const baseline = full ? await cpu() : 0;
     await page.nav('');
     const start = Date.now();
     let ready;
@@ -72,6 +78,19 @@ async function run(mbps, limit, full) {
         decode:Math.round(slices.reduce((a,b)=>a+b,0)), longest:Math.max(...slices,0) };
     })()`);
     const first = await status();
+    first.mainThreadMs = Math.round(1000 * ((await cpu()) - baseline));
+    // Union of completed request intervals. Network activity, CPU work and shader
+    // warm-up can overlap. Warm-up measures the actual wait, including the cap.
+    Object.assign(first, await page.eval(`(() => {
+      const shaders = performance.getEntriesByName('startup:shaders')[0];
+      let ms = 0, end = 0;
+      for (const e of performance.getEntries()) {
+        if (!['resource','navigation'].includes(e.entryType) || !e.encodedBodySize || e.responseEnd > ${first.ms} + 0.5) continue;
+        ms += Math.max(0, e.responseEnd - Math.max(end, e.startTime));
+        end = Math.max(end, e.responseEnd);
+      }
+      return { networkMs:Math.round(ms), shadersMs:Math.round(shaders.duration), shaders:shaders.detail };
+    })()`));
     console.log('simulated phone on the train', slowdown, first);
     if (!first.roof || !first.pending || first.tier !== 'phone') throw Error('Did not start on the streamed train');
     let last = first;
@@ -83,10 +102,27 @@ async function run(mbps, limit, full) {
     if (!last.slices || last.longest > 50 || last.pending || last.chunks !== last.total) throw Error('Ground failed its delivery or decode budget');
     const errors = page.lines.filter(l => /^(error|thrown|PAGE CRASHED)/.test(l));
     if (errors.length) throw Error(errors.join('\n'));
+    return first;
   } finally { await browser.close(); }
 }
 
 try {
   await run(10, 12000, false);
-  await run(1.6, 60000, ride);
+  const samples = [];
+  const count = five ? 5 : 1;
+  for (let i = 0; i < count; i++) {
+    let peak = Number(load());
+    if (five && peak >= 60) throw Error('Host too busy to start the five rides');
+    const watch = setInterval(() => { peak = Math.max(peak, Number(load())); }, 1000);
+    try {
+      const sample = await run(1.6, 60000, ride);
+      if (sample) samples.push({ ...sample, peak });
+    } finally { clearInterval(watch); }
+    if (five && peak >= 60) throw Error('Host load reached ' + peak + ' during the five rides');
+  }
+  if (ride) {
+    const median = samples.sort((a, b) => a.ms - b.ms)[Math.floor(count / 2)];
+    if (five) console.log('simulated phone median ride', median);
+    if (slowdown === 1 && median.ms > 60_000) throw Error('The opening ride took longer than 60 seconds');
+  }
 } finally { await server.close(); }

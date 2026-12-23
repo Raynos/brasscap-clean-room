@@ -16,6 +16,7 @@ import { STEED, STEEDS, Steed } from '../../chars/steed';
 import { castsDynamic } from '../../render/shadows';
 import { ROADS } from '../../world/roads';
 import type { Game } from '../game';
+import { streetLimit } from '../extras/town-talk';
 import { riderPost } from '../horse-logic';
 import type { Tag, Tags } from './tags';
 import {
@@ -102,6 +103,9 @@ export class TownLife {
   private doors: number[] | null = null;
   private showT = 0;
   private frame = 0;
+  private readonly speaker: Tag;
+  private speaking?: Folk;
+  private until = 0;
 
   constructor(
     private readonly game: Game,
@@ -112,6 +116,7 @@ export class TownLife {
       const at = pos ?? game.player.pos;
       if (Math.abs(at.y-TOWN.y)<25 && Math.hypot(at.x-TOWN.x, at.z-TOWN.z)<65) this.alarm.shot(at);
     });
+    this.speaker = tags.add(new THREE.Vector3(), 2.18, 'Main Street');
     for (let i = 0; i < TOWNSFOLK; i++) {
       this.folk.push({
         look: TOWNSFOLK_LOOKS[i % TOWNSFOLK_LOOKS.length]!,
@@ -149,6 +154,14 @@ export class TownLife {
     d.barkCd = 25 + rand() * 25;
   }
 
+  sayInStreet(f: Folk, text: string): void {
+    if (!f.out) return;
+    this.speaking = f;
+    this.speaker.pos = f.pos;
+    this.speaker.bark = text;
+    this.until = this.game.time + 4.5;
+  }
+
   /** Townsfolk out in the street now. */
   get outCount(): number {
     let n = 0;
@@ -167,6 +180,13 @@ export class TownLife {
     this.workers ??= roomStaff();
     this.workers?.update(g.gfx.scene, p, dt, !!alarm, alarm);
     this.updateFolk(dt, inTown, !!alarm);
+    if (this.speaking) {
+      if (g.time >= this.until || !this.speaking.out || fighting || alarm) {
+        this.speaking = undefined;
+        this.speaker.dist = Infinity;
+        this.speaker.bark = '';
+      } else this.speaker.dist = p.distanceTo(this.speaking.pos);
+    }
     this.updateDrifters(dt, fighting);
   }
 
@@ -200,12 +220,13 @@ export class TownLife {
     const doors = this.doors;
     if (doors.length < 2) return;
     const p = g.player.pos;
+    const limit = streetLimit(g.train);
     for (const f of this.folk) {
       if (!f.out) {
         // Keep returns staggered even if the last shot came long after the first.
         if (fight) f.wait = .24 * ((f.seed-401) % 13);
         else f.wait -= dt;
-        if (f.wait <= 0 && mayGoOut(this.outCount, fight)) this.goOut(f, doors);
+        if (f.wait <= 0 && this.outCount < limit && mayGoOut(this.outCount, fight)) this.goOut(f, doors);
         continue;
       }
       // Pick the nearest door once. Replanning on every tick used to

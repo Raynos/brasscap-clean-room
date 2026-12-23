@@ -236,11 +236,11 @@ export class TouchInput {
         this.setAttr(el, on);
       } else {
         src = `btn:${b.id}:${e.pointerId}`;
-        this.core.actions.set(act, src, true, repeat);
+        if (!opts.tapOrLook) this.core.actions.set(act, src, true, repeat);
         b.pointers++;
         this.setAttr(el, true);
       }
-      const look = opts.lookWhileHeld ? newLook(e, this.core.settings.fireLookSlopPx) : null;
+      const look = opts.tapOrLook ? newLook(e, 8) : opts.lookWhileHeld ? newLook(e, this.core.settings.fireLookSlopPx) : null;
       this.claim(e, el, { kind: 'button', el, b, act, src, look, touch: isTouchLike(e) });
     };
     el.addEventListener('pointerdown', onDown, { passive: false });
@@ -456,6 +456,10 @@ export class TouchInput {
     if (!this.owners.has(e.pointerId)) return;
     const o = this.owners.get(e.pointerId)!;
     if (o.kind === 'stick') this.updateStick(o.st, e.clientX, e.clientY);
+    if (o.kind === 'button' && o.b.opts.tapOrLook && o.look && !o.look.live &&
+        e.type === 'pointerup' && Math.hypot(e.clientX - o.look.startX, e.clientY - o.look.startY) < o.look.slop) {
+      this.core.tap(o.act);
+    }
     this.end(e.pointerId);
   };
 

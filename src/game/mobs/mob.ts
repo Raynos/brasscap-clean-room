@@ -223,6 +223,13 @@ export class Mob implements MobView {
   // attack in progress
   private cur: Attack | null = null;
   private atkT = 0;
+  /** The attack it is in, and how far into it (the sound asks). */
+  get blow(): Attack | null {
+    return this.cur;
+  }
+  get blowT(): number {
+    return this.atkT;
+  }
   private fired = false;
   private shots = 0;
   private shotT = 0;
@@ -330,6 +337,10 @@ export class Mob implements MobView {
   /** On the ground while the drifter is aboard the train: it does not see them go by. */
   get trainBlind(): boolean {
     return blindToTrain({ onFrame: !!this.frame, aboard: !!this.host.sense.aboard, aggro: this.aggro });
+  }
+  /** Of a camp, and the drifter is in the streets (or on the first quest's road). */
+  get calledHome(): boolean {
+    return !!this.host.sense.haven && !!this.spawnId;
   }
   /** Can the player hit it right now? */
   get targetable(): boolean {
@@ -808,7 +819,7 @@ export class Mob implements MobView {
     this.losT -= dt;
     if (this.losT <= 0) {
       this.losT = 0.22 + this.random.next() * 0.1;
-      if (this.blind || (host.sense.sheltered && !this.aggro) || this.trainBlind || host.hushed?.(this) || this.dist > Math.max(this.def.sight, this.def.leash) * 1.3) this.los = false;
+      if (this.blind || this.calledHome || (host.sense.sheltered && !this.aggro) || this.trainBlind || host.hushed?.(this) || this.dist > Math.max(this.def.sight, this.def.leash) * 1.3) this.los = false;
       else {
         _a.copy(this.wpos).setY(this.wpos.y + this.body.height * 0.85);
         _b.set(host.sense.x, host.sense.y + 1.3, host.sense.z);
@@ -820,7 +831,7 @@ export class Mob implements MobView {
     // ---- think
     // a camp by the line does not take up a fight the train carries past it: a shout off a car
     // does not rouse it (a shot into it still does)
-    if (this.alerted && this.hurt <= 0 && (this.trainBlind || host.hushed?.(this))) this.alerted = false;
+    if (this.alerted && this.hurt <= 0 && (this.trainBlind || this.calledHome || host.hushed?.(this))) this.alerted = false;
     this.wantSpeed = 0;
     this.faceSet = false;
     if (this.leaving) this.leave(dt);
@@ -896,7 +907,6 @@ export class Mob implements MobView {
     this.carried = 0;
     // eyes on the drifter once he is seen, whichever way the feet are going
     if (this.body.look) this.body.look(this.aggro && this.los ? wrap(Math.atan2(this.player.x - this.pos.x, this.player.z - this.pos.z) - this.yaw) : 0);
-    this.body.update(dt, this.dist, this.aggro && !this.los && !this.busy);
     if (this.burrowed && hs > 0.5) {
       this.dustT -= dt;
       if (this.dustT <= 0) {
@@ -904,7 +914,9 @@ export class Mob implements MobView {
         host.vfx.dust(_a.copy(this.wpos).setY(this.wpos.y + 0.1), 1.6 * Math.min(3, this.def.scale));
       }
     }
+    // Plant feet and anchor the eruption ridge against this frame's root.
     this.sync();
+    this.body.update(dt, this.dist, this.aggro && !this.los && !this.busy);
   }
 
   /** Seconds until the attack under way does its harm (Infinity if none, negative once it has). */
