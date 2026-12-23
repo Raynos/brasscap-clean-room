@@ -1,5 +1,7 @@
 // From inside the Brass Bell, any visible exterior piece has to be seen
 // through one of the windows or doors. Keep all its shadow layers intact.
+import { indoors } from '../render/lit';
+import type { V3 } from './props/joinery';
 import { Box3, type Frustum, type Object3D, type Vector3 } from 'three';
 
 type Opening = { x0: number; x1: number; y0: number; y1: number };
@@ -98,4 +100,38 @@ export function hideOutside(fr: Frustum, eye: Vector3, roots: Block[]): void {
     screen(roots, eye, fr);
     return;
   }
+}
+
+/** The light in every room (render/lit.ts `indoors`): what has been round these walls is warm, and the evening sun on a floor is gold. */
+export const TINT: V3 = [1.08, 0.98, 0.92];
+const BEAM: V3 = [1.55, 1.5, 1.45];
+
+/**
+ * Each frame: the room nearest the camera is the one the light knows about
+ * (render/lit.ts `indoors`). Two are never looked into at once: they are a
+ * street or a shop apart.
+ */
+export function lightRooms(cam: Vector3): void {
+  let best = 45;
+  let on: (typeof ROOM_BOXES)[number] | null = null;
+  for (const r of ROOM_BOXES) {
+    const dx = Math.max(0, Math.abs(cam.x - r.mid.x) - r.half.x);
+    const dy = Math.max(0, Math.abs(cam.y - r.mid.y) - r.half.y);
+    const dz = Math.max(0, Math.abs(cam.z - r.mid.z) - r.half.z);
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist < best) {
+      best = dist;
+      on = r;
+    }
+  }
+  if (!on) {
+    indoors.mid.set(0, -9999, 0);
+    return;
+  }
+  indoors.mid.copy(on.mid);
+  indoors.half.copy(on.half);
+  indoors.front.copy(on.front);
+  indoors.fill.set(on.fill[0], on.fill[1]);
+  indoors.tint.set(...TINT);
+  indoors.beam.set(...BEAM);
 }

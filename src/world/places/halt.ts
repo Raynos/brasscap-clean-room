@@ -5,6 +5,8 @@
 // Everything here is in the Halt's own frame unless it says otherwise: the track
 // at its middle, x to the right of the way the line runs, z along it, y from the
 // top of the grade. The platform is all at negative x.
+import { PLATFORM } from '../place-data';
+export { PLATFORM } from '../place-data';
 import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
@@ -14,15 +16,6 @@ import { trackFrame } from '../rail';
 import { house } from './homestead';
 
 type Frame = ReturnType<typeof trackFrame>;
-
-/**
- * The platform: its floor over the rail (level with the cars' end platforms);
- * the strip along the line, from `edge` back to `back`, `half` metres of it
- * each way; and the square yard behind, x0..x1 by z0..z1. Past the yard the strip
- * runs back to `wing` and stops square at `end`: the lamps and the name boards
- * stand out there, and stood on air while it kept to its curve.
- */
-export const PLATFORM = { floor: 1.15, edge: -1.9, back: -6.6, half: 15.4, wing: -6.75, end: 16, x0: -15.6, x1: -6.0, z0: -10.5, z1: 10.5 } as const;
 
 const DECKING: Col = 0x86664a;
 const FRAME: Col = 0x5a4030;
