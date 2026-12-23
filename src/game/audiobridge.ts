@@ -5,6 +5,7 @@
 import * as THREE from 'three';
 import { audio, SFX_NAMES, type LoopHandle, type MusicState, type SfxName } from '../audio';
 import { bus, type V3 } from '../core/events';
+import { atmo } from '../render/atmosphere';
 import { MESA_Y, riverPath } from '../world/layout';
 import { poi } from '../world/pois';
 import { getDef } from './data';
@@ -192,7 +193,7 @@ export class AudioBridge implements System {
   private overhead = 0;
 
   private envT = 0;
-  private readonly amb = { wind: 0.3, canyon: 0, cave: 0, town: 0 };
+  private readonly amb = { wind: 0.3, canyon: 0, cave: 0, storm: 0, town: 0 };
   private readonly town: { x: number; z: number; y: number } | null;
 
   private river: LoopHandle | null = null;
@@ -342,10 +343,12 @@ export class AudioBridge implements System {
       wind: under ? 0.04 : THREE.MathUtils.clamp(0.2 + ((p.y - 150) / 100) * 0.6, 0.15, 0.85),
       canyon: under ? 0 : THREE.MathUtils.clamp((MESA_Y - 30 - p.y) / 100, 0, 1),
       cave: under ? THREE.MathUtils.clamp((this.overhead - 4) / 12, 0.5, 1) : 0,
+      // the dust a storm raises is what the air is drawn with: what is seen is what is heard
+      storm: atmo.uDust.value * (under ? 0.25 : 1),
       town: THREE.MathUtils.clamp(1 - (townDist - 30) / 50, 0, 1),
     };
     const a = this.amb;
-    for (const k of ['wind', 'canyon', 'cave', 'town'] as const) a[k] += (tgt[k] - a[k]) * 0.35;
+    for (const k of ['wind', 'canyon', 'cave', 'storm', 'town'] as const) a[k] += (tgt[k] - a[k]) * 0.35;
     audio.setAmbience(a);
 
     this.loops(p);
