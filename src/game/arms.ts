@@ -1,5 +1,8 @@
 // Guns look along +Z in their own space. The mirrored left grip has positive X.
 import * as THREE from 'three';
+import { positionGeometry, vec2 } from 'three/tsl';
+import type { MeshStandardNodeMaterial } from 'three/webgpu';
+import { fabric as weave, WEAVE } from '../chars/folk/grain';
 import { MeshBuilder, mixCol, shade, type Col, type Ring } from '../chars/build';
 import { B } from '../chars/skeleton';
 import { floats, geometry, view, type FolkFile } from '../chars/folk/file';
@@ -132,6 +135,21 @@ function crop(file: FolkFile, side: number) {
 
 const skinMaterials = new WeakMap<THREE.Texture, THREE.ShaderMaterial>();
 let fabric: THREE.ShaderMaterial | undefined;
+let leather: THREE.ShaderMaterial | undefined;
+
+function coatMaterial() {
+  if (fabric) return fabric;
+  fabric = makeLit({ hand: true, smooth: true, wrap: 0.18, rim: 0.13, side: THREE.DoubleSide });
+  // Only the live renderer supplies nodes. Use the body's shared canvas
+  // stack, with the warp along the forearm so it follows the elbow.
+  const mat = fabric as unknown as MeshStandardNodeMaterial;
+  if (mat.colorNode) {
+    const p = positionGeometry;
+    const cloth = weave(vec2(p.x.sub(p.z.mul(0.7)), p.y).mul(6), WEAVE.canvas);
+    mat.colorNode = mat.colorNode.mul(cloth.b.sub(0.56).mul(0.96).add(1));
+  }
+  return fabric;
+}
 function skinMaterial(map: THREE.Texture) {
   let mat = skinMaterials.get(map);
   if (!mat) {
@@ -154,7 +172,7 @@ function pose(cls: WeaponClass, hold: Hold, s: number) {
     return v.set(v.x, v.y + 0.018, v.z + triggerZ - 0.074);
   };
   const wrist = base(new V(0.202 * s, 0.901, 0));
-  const elbow = hold === 'support' ? new V(0.44, -0.62, -0.2)
+  const elbow = hold === 'support' ? new V(0.405, -0.71, -0.06)
     : hold === 'feed' ? new V(0.2 * s, -0.34, -0.22)
     : new V(s * (pistol ? 0.035 : 0.13), -0.4, -0.34);
   const axis = elbow.sub(wrist);
@@ -214,26 +232,35 @@ function glove(m: MeshBuilder, col: Col, s: number, hold: Hold, z: number, pull:
   joint(palm, support ? [0.032, 0.036, 0.04] : feed ? [-s * 0.016, 0.004, 0.043] : [-s * 0.012, 0.05, z - 0.071], 0.015);
 }
 
-function sleeve(coat: Cut | undefined, cloth: Col, length: number, s: number, support: boolean) {
+function sleeve(coat: Cut | undefined, cloth: Col, length: number, s: number, hold: Hold, turn: THREE.Quaternion) {
+  const support = hold === 'support';
+  const lift = support ? 0.033 : 0;
+  const width = support ? 0.84 : hold === 'feed' ? 0.86 : 0.94;
   const m = new MeshBuilder();
   if (coat) {
     coat.rest.forEach((p, i) => {
       const x = p.x - s * 0.208;
       const r = Math.hypot(x, p.z);
-      const c = shade(mixCol(coat.color[i], cloth, 0.3), 0.38 + 0.53 * smooth(r, 0.043, 0.058));
+      const dye = new THREE.Color().fromArray(coat.color[i] as Point).convertSRGBToLinear();
+      const c = shade(mixCol([dye.r, dye.g, dye.b], cloth, 0.34), 0.45 + 0.52 * smooth(r, 0.043, 0.058));
       const t = (p.y - 0.951) / 0.216;
       const y = 0.056 + t * (0.216 + t * (length - 0.272));
       m.vert(x, y, p.z, c, 0.03);
     });
     m.idx.push(...coat.index);
   }
-  const edge = mixCol(cloth, 0xeed8aa, 0.42);
+  const edge = mixCol(cloth, 0xeed8aa, 0.28);
   const welt = shade(cloth, 0.23);
   const rings: Ring[] = [];
   function ring(y: number, r: number, col: Col, twist = 0) {
     rings.push({ p: [0, y, 0], rx: r, rz: r * 1.06, col, twist });
   }
-  ring(0.009, 0.031, welt);
+  // A close shirt beneath the turned coat plugs the cuff around the
+  // wrist, including when the palm turns towards the eye on a reload.
+  ring(-0.008, 0.026, 0x613e2c);
+  ring(-0.004, 0.033, 0x865135);
+  ring(0.006, 0.034, 0x633d2d);
+  ring(0.008, 0.036, 0x3b2927);
   ring(0.009, 0.046, edge);
   ring(0.013, 0.049, edge);
   ring(0.018, 0.048, cloth);
@@ -256,6 +283,23 @@ function sleeve(coat: Cut | undefined, cloth: Col, length: number, s: number, su
     ring(length, 0.066, edge);
   }
   m.loft(rings, 12);
+  // Cloth bunches against the stiff cuff and on the inside of the
+  // bend. Cant consecutive folds in opposite directions across the arm.
+  const crease = (y: number, pitch: number, cant: number, r: number) => {
+    m.push().translate(0, y, 0).rotate(pitch, 0, cant);
+    m.loft([
+      { p: [0, -0.023, 0], rx: 0.041, rz: 0.041, col: welt },
+      { p: [0, -0.011, 0], rx: r - 0.003, rz: r - 0.004, col: shade(cloth, 0.43) },
+      { p: [0.002, 0, 0], rx: r, rz: r, col: shade(cloth, 0.9) },
+      { p: [0, 0.007, 0], rx: r - 0.002, rz: r - 0.001, col: cloth },
+      { p: [0, 0.019, 0], rx: 0.043, rz: 0.044, col: welt },
+    ], 12, false, false);
+    m.pop();
+  };
+  crease(0.094, 0.17, -0.23 * s, 0.063);
+  crease(0.134, -0.21, 0.12 * s, 0.06);
+  crease(0.235, 0.28, -0.32 * s, 0.065);
+  crease(0.281, -0.24, 0.16 * s, 0.068);
   // Double stitched overlap and a brass shank button on the inside wrist.
   if (support) m.rotate(0, -Math.PI * 0.56, 0);
   m.rod([-s * 0.022, 0.014, 0.045], [-s * 0.022, 0.061, 0.05], 0.002, 0.002, 5, welt, 0);
@@ -265,6 +309,17 @@ function sleeve(coat: Cut | undefined, cloth: Col, length: number, s: number, su
   }
   m.blob(-s * 0.009, 0.04, 0.052, 0.009, 0.009, 0.004, 9, 4, 0x704326, 0.18);
   m.blob(-s * 0.009, 0.04, 0.055, 0.0065, 0.0065, 0.003, 9, 4, 0xd8a350, 0.56);
+  const sky = up.clone().applyQuaternion(turn.clone().invert());
+  for (let i = 0; i < m.count; i++) {
+    const k = i * 3;
+    const x = m.pos[k], z = m.pos[k + 2];
+    const light = smooth(x * sky.x + z * sky.z, -0.028, 0.025);
+    const tint = 0.38 + 0.62 * light;
+    for (let c = 0; c < 3; c++) m.col[i * 4 + c] *= tint;
+    m.pos[k] *= width;
+    m.pos[k + 1] += lift;
+    m.pos[k + 2] *= width;
+  }
   return m.geometry({ normals: true });
 }
 
@@ -293,10 +348,10 @@ export function buildArm(file: FolkFile | undefined, cloth: Col, skin: Col, cls:
   const rest = shape(0);
   const geo = rest.geometry({ normals: true });
   if (arm) geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-  fabric ??= makeLit({ hand: true, smooth: true, wrap: 0.26, rim: 0.2, side: THREE.DoubleSide });
-  const mesh = new THREE.Mesh(geo, file ? skinMaterial(file.color) : fabric);
+  const gloveMat = () => leather ??= makeLit({ hand: true, smooth: true, wrap: 0.26, rim: 0.2, side: THREE.DoubleSide });
+  const mesh = new THREE.Mesh(geo, file ? skinMaterial(file.color) : gloveMat());
   mesh.name = hold;
-  const cuff = new THREE.Mesh(sleeve(arm?.coat, cloth, length, s, hold === 'support'), fabric);
+  const cuff = new THREE.Mesh(sleeve(arm?.coat, cloth, length, s, hold, turn), coatMaterial());
   cuff.position.copy(wrist);
   cuff.quaternion.copy(turn);
   cuff.name = 'sleeve';
