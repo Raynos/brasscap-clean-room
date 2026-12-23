@@ -129,6 +129,12 @@ export function arriving(grounded: boolean, mounted: boolean, train: boolean, li
   return !train && !lift && (grounded || mounted);
 }
 
+/** Covers the hand-off frames before the train seats the player and after
+ * it lets go. A scene can still be playing while the world tick is paused. */
+export function hidePlaces(opening: boolean, scene: boolean, scriptedTrain: boolean, firstRoof: boolean): boolean {
+  return opening || scene || scriptedTrain || firstRoof;
+}
+
 export interface Anchor {
   region: string;
   x: number;
