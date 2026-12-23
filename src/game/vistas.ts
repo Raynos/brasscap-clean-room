@@ -1,7 +1,11 @@
 // First sights: the first time the drifter steps onto a view worth having, the
 // camera turns to it and holds a few seconds, then gives the view back. Any
-// touch of the look thumb gives it back at once. Once per save (flag
-// `vista:<id>`). The spots are data: data/vistas.ts.
+// touch of the look thumb gives it back at once. Where the lens leaves him
+// for it he stands still until it is his again (at Perdition the stick, still
+// held, walked him off an edge he could not see). A fresh push of the stick
+// or any button of his ends it at once; the stick held right through ends it
+// after HELD, and he walks on when the lens is behind him. Once per save (flag `vista:<id>`).
+// The spots are data: data/vistas.ts.
 
 import * as THREE from 'three';
 import type { Shot } from './director-logic';
@@ -11,6 +15,12 @@ import { wrap } from './fightcam-logic';
 import type { Game, System } from './game';
 
 const HOLD = 3.4;
+/** What he does when he would rather get on. */
+const GO = ['jump', 'dodge', 'attack', 'interact'] as const;
+/** The stick held on from before gives the view this long, seconds: he is on his way, and may not feel stuck. */
+const HELD = 1.5;
+/** The lens takes about this long to be behind him again, seconds. */
+const BACK = 0.9;
 /** How fast the view comes round, per second of the angle left. */
 const RATE = 1.7;
 /** A view more than this far overhead (radians) is not one for a camera behind a hat: the eye goes to it instead. */
@@ -23,6 +33,9 @@ export class Vistas implements System {
   private checkT = 0;
   /** The shot for a view overhead, while it is up. */
   private shot: Shot | null = null;
+  /** The stick has been let go since the view began: a push now is a new one. */
+  private loose = false;
+  private back = 0;
   private g: Game;
 
   constructor(g: Game) {
@@ -37,6 +50,12 @@ export class Vistas implements System {
   update(dt: number): void {
     const g = this.g;
     const p = g.player.pos;
+    const thumb = Math.abs(input.lookX) + Math.abs(input.lookY) > 0.002;
+    const push = Math.hypot(input.moveX, input.moveY);
+    if (push < 0.2) this.loose = true;
+    const go = (this.loose && push > 0.5) || GO.some((a) => input.pressed(a));
+    // (over: he stands until the lens is most of the way back to him, or he moves)
+    if (!this.now && g.player.looking && ((this.back -= dt) <= 0 || thumb || go)) g.player.looking = false;
     if (!this.now) {
       this.checkT -= dt;
       if (this.checkT > 0) return;
@@ -49,16 +68,20 @@ export class Vistas implements System {
         this.now = v;
         this.t = 0;
         this.lookUp(v);
+        this.loose = false;
+        g.player.looking = this.shot !== null;
         break;
       }
       return;
     }
     const v = this.now;
     this.t += dt;
-    const thumb = Math.abs(input.lookX) + Math.abs(input.lookY) > 0.002;
-    if (thumb || this.t > (v.hold ?? HOLD) || !this.free()) {
+    const held = this.shot !== null && !this.loose && this.t > HELD;
+    if (thumb || (go && this.shot) || held || this.t > (v.hold ?? HOLD) || !this.free()) {
       this.now = null;
       if (this.shot) g.cam.director.drop('vista');
+      this.back = this.shot && !thumb && !go && g.player.mode === 'move' ? BACK : 0;
+      if (!this.back) g.player.looking = false;
       this.shot = null;
       return;
     }

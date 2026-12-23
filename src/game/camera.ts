@@ -6,7 +6,7 @@ import { noise2 } from '../core/noise';
 import { input } from '../input';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
-import { aimThird, ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, OVER, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, TALL_ARM, tightness, walkFar } from './camera-logic';
+import { aimThird, ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, OVER, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, TALL_ARM, TALL_TIGHT, tallShort, tightness, walkFar } from './camera-logic';
 import type { BodyLens } from './bodies';
 import { BASE, Director, type Pose } from './director';
 import { partSwing, SWING, type P3, PAIR, pairTurn } from './director-logic';
@@ -328,7 +328,10 @@ export class CameraRig {
     // the arm back, stopped by walls and by plants alike (camera-logic.ts `armPlan`): shut in, it
     // cranes up over the hat and looks down, and with no room up either it turns along the wall
     _back.copy(_dir).multiplyScalar(-1);
+    this.kept = false;
     let straight = this.reach(_tp, _back, want);
+    // (nothing has been walked into: there is time to go up, or round, without a start)
+    const calm = this.kept;
     // in a fight with no room behind him the arm goes through what is built, which fades, and stops at rock alone:
     // craned up over his hat there was nothing in the picture but the hat
     if (fighting && straight < want * THROUGH.at) this.throughT = THROUGH.hold;
@@ -359,7 +362,7 @@ export class CameraRig {
       const plan = armPlan({ want, straight, cranes: this.cranes, sides: this.sides });
       craneWant = plan.crane;
       // (from an arm already in his collar the turn hurries: he is out of the picture until it is done)
-      if (plan.turn && !this.shot && player.mode !== 'dead' && dir.idle > 0.2) this.yaw -= plan.turn * (this.curBoom < 1 ? ARM.turnHurry : ARM.turnRate) * dt;
+      if (plan.turn && !this.shot && player.mode !== 'dead' && dir.idle > 0.2) this.yaw -= plan.turn * (this.curBoom < 1 ? ARM.turnHurry : ARM.turnRate) * (calm ? 0.5 : 1) * dt;
     }
     // hemmed in at the lens (a canvas wall a hand from it): up a little, to look over what stands round it,
     // while that costs the arm nothing
@@ -367,7 +370,7 @@ export class CameraRig {
       const up = this.reach(_tp, craneArm(_try, _dir, HEM_CRANE), want);
       if (up >= Math.min(want, straight) - 0.1) craneWant = Math.max(craneWant, HEM_CRANE * this.hem);
     }
-    this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? (this.curBoom < 1.5 ? 24 : 12) : 2.5)));
+    this.crane += (craneWant - this.crane) * (1 - Math.exp(-dt * (craneWant > this.crane ? (calm ? 2 : this.curBoom < 1.5 ? 24 : 12) : 2.5)));
     if (this.crane < 0.002) this.crane = 0;
     craneArm(_back, _dir, this.crane);
     const free = Math.max(0, this.reach(_tp, _back, want) - ARM_SKIN);
@@ -438,10 +441,14 @@ export class CameraRig {
     let p2 = pitch + sp - this.crane * 0.4 * (1 - e) * (1 - over);
     // and a craned or short arm looks down on him as far as it takes to keep him whole above the hotbar
     // (not after a body faded out of the picture: looking down on where he is hidden shows only the ground)
+    const short = portrait ? tallShort(this.curBoom) * (1 - e) * (1 - over) * this.heroAlpha : 0;
     const tight = tightness(this.crane, this.curBoom) * (1 - e) * (1 - over) * this.heroAlpha;
-    if (tight > 0) {
+    if (tight > 0 || short > 0) {
       const elev = Math.atan2(player.pos.y + 1.0 * h - cam.position.y, Math.hypot(player.pos.x - cam.position.x, player.pos.z - cam.position.z));
-      p2 = THREE.MathUtils.lerp(p2, keepPitch(p2, elev, THREE.MathUtils.degToRad(this.baseFov()) / 2), tight);
+      const half = THREE.MathUtils.degToRad(this.baseFov()) / 2;
+      p2 = THREE.MathUtils.lerp(p2, keepPitch(p2, elev, half), tight);
+      // (and on a tall phone, his hands above the thumbs)
+      p2 = THREE.MathUtils.lerp(p2, keepPitch(p2, elev, half, TALL_TIGHT.below), short);
     }
     const c2 = Math.cos(p2);
     _look.set(cam.position.x + Math.sin(y2) * c2, cam.position.y + Math.sin(p2), cam.position.z + Math.cos(y2) * c2);
@@ -547,7 +554,7 @@ export class CameraRig {
         const big = dir.round !== 0;
         const w = big ? 1 : Math.min(0.5, 2 / Math.max(0.1, d));
         atmo.uLensTo.value.set(player.pos.x + (foe.x - player.pos.x) * w, big ? this.foeAt.y : player.pos.y + 1.1, player.pos.z + (foe.z - player.pos.z) * w);
-        dir.wideWant = big ? 0.6 : Math.min(1.2, 0.3 + d * w * 0.5);
+        dir.wideWant = big ? 1.1 : Math.min(1.2, 0.3 + d * w * 0.5);
       }
       dir.judgeArm(dt, _look, fov, p, e < 0.5 && player.mode !== 'dead');
     }
@@ -570,10 +577,20 @@ export class CameraRig {
   private armPoints: P3[] = [];
   private foeAt = new THREE.Vector3();
 
+  /** What is no wall yet but no place for the lens: a line with a train due on it (gauge.ts). How far an arm `len` long may go. */
+  keepOff: ((o: THREE.Vector3, d: THREE.Vector3, len: number) => number) | null = null;
+  /** That, and not a wall, is what holds the arm in this frame. */
+  private kept = false;
+
   /** How far the lens's ball goes from `o` along `d` before it meets anything solid or a plant. */
   private reach(o: THREE.Vector3, d: THREE.Vector3, len: number): number {
     const f = this.physics.sphereCast(o, d, ARM_R, len, QUERY_SOLID, true);
-    return this.plants ? Math.min(f, this.plants.sweep(o, d, f, ARM_R)) : f;
+    const clear = this.plants ? Math.min(f, this.plants.sweep(o, d, f, ARM_R)) : f;
+    if (!this.keepOff) return clear;
+    const room = this.keepOff(o, d, len);
+    if (room >= clear) return clear;
+    this.kept = true;
+    return room;
   }
 
   /**

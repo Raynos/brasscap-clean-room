@@ -44,6 +44,24 @@ export function seeFarland(fr: THREE.Frustum): void {
     });
 }
 
+/** Start behind the haze. Keep the skyline unchanged throughout the train sequence. */
+export async function streamFarland(scene: THREE.Scene, far: FarManifest | undefined, opening: () => boolean): Promise<void> {
+  const group = await createFarland(far);
+  if (!group.children.length) return;
+  const { horizonFade } = await import('../base/farmat');
+  horizonFade.value = 0;
+  let start = 0;
+  const arrive = (now: number) => {
+    if (!start && !opening()) {
+      scene.add(group);
+      start = now;
+    }
+    if (start) horizonFade.value = THREE.MathUtils.smoothstep(now - start, 0, 3500);
+    if (horizonFade.value < 1) requestAnimationFrame(arrive);
+  };
+  requestAnimationFrame(arrive);
+}
+
 export async function createFarland(far?: FarManifest): Promise<THREE.Group> {
   const group = new THREE.Group();
   group.name = 'farland';

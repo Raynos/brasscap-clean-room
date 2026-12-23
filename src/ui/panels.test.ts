@@ -1,11 +1,21 @@
 import { describe, expect, it } from 'vitest';
 import { allItemIds, getDef } from '../game/data';
+import { RAIL_SITES, openFlag } from '../game/extras/rail-sites';
 import { POIS } from '../world/pois';
 import { icon } from './icons';
 import { buildMarks, poiGlyph } from './minimap';
 import { esc, itemGlyph } from './panels';
 
 const STAR = icon('star');
+
+it('shares the railway flag between maps without unlocking travel by hearsay', () => {
+  const marks = buildMarks([]);
+  const flags = Object.fromEntries(RAIL_SITES.map(s => [openFlag(s), 1]));
+  buildMarks([], marks, flags);
+  expect(marks.filter(m => m.reopened)).toHaveLength(RAIL_SITES.length);
+  expect(marks.find(m => m.id === 'brasscap_halt')).toMatchObject({ named: true, travel: true, discovered: false });
+  expect(buildMarks([], marks).some(m => m.reopened)).toBe(false);
+});
 
 describe('panel glyphs', () => {
   it('every bag-able item has a real icon (no silent star fallback)', () => {

@@ -200,3 +200,15 @@ describe('one queue for what the HUD says', () => {
     expect(m.ended).toBe('gone');
   });
 });
+
+it('shows each fall on the next tick even just out of a panel or during a quest card', () => {
+  const m = new Messages();
+  m.banner({ title: 'Quest complete' });
+  m.tick(.05, calm);
+  const death = { title: 'Gone to Boot Hill' };
+  m.fall(death);
+  expect(run(m, .05)).toEqual(['b:Gone to Boot Hill']);
+  m.tick(.05, { talk: true, fight: false });
+  m.fall(death);
+  expect(run(m, .05)).toEqual(['b:Gone to Boot Hill']);
+});

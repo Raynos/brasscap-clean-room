@@ -1,0 +1,53 @@
+{
+  "place": "Main Street: Fitch's rifle, a lamp by every lit door, the ten street lamps, the boards hung over the walk. Lanterns also at every camp, yard and mine in the zone.",
+  "licence": "ours: art/lamps/pieces.py",
+  "pieces": {
+    "rifle_sign": {
+      "why": "outside Fitch's, over the street: the first thing read from either end of it",
+      "size": [2.8, 4.05, 0.48],
+      "max": [1700, 260, 100],
+      "near": [13, 45],
+      "far": 170,
+      "posts": [[0, 0, 0.19, 3.9]]
+    },
+    "bracket_lamp": {
+      "why": "by the door of every lit front with a porch: replaces the lantern hung from its beam",
+      "size": [0.35, 0.7, 0.6],
+      "max": [1300, 210, 120],
+      "near": [4.5, 16],
+      "far": 130,
+      "hangs": true
+    },
+    "street_lamp": {
+      "why": "the ten lamps down Main Street and the ones on the canyon's stages: replaces lampPost()",
+      "size": [1.1, 3.3, 0.5],
+      "max": [1250, 210, 100],
+      "near": [7, 24],
+      "far": 170
+    },
+    "lantern": {
+      "why": "hung and stood in every camp, yard and house: replaces lanternBody()",
+      "size": [0.25, 0.53, 0.18],
+      "max": [720, 120, 40],
+      "near": [3.5, 11],
+      "far": 110,
+      "hangs": true
+    },
+    "mine_lamp": {
+      "why": "on the timber sets of the mines: replaces lanternBody() where the glass is the mine's amber",
+      "size": [0.23, 0.46, 0.23],
+      "max": [1050, 150, 40],
+      "near": [3, 9],
+      "far": 90,
+      "hangs": true
+    },
+    "hung_sign": {
+      "why": "over the walk at seven fronts, so a shop is read from up and down the street",
+      "size": [1.18, 0.92, 0.08],
+      "max": [820, 110, 70],
+      "near": [5, 18],
+      "far": 90,
+      "hangs": true
+    }
+  }
+}

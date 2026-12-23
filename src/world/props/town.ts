@@ -36,6 +36,8 @@ const IRON = 0x33302e;
 const FLAME_HOT: Col = [7.6, 4.3, 1.4];
 const FLAME_LOW: Col = [3.2, 1.4, 0.35];
 const BRASS = 0x8a6a2c;
+/** Lamplight, not a signal's red or green. */
+const warm = (c: Col): boolean => typeof c !== 'number' && c[1]! > c[0]! * 0.45 && c[1]! < c[0]! * 0.8 && c[2]! < c[1]!;
 
 /**
  * A barn lantern, its glass centred on (x, y, z): an oil font and burner pan,
@@ -45,6 +47,12 @@ const BRASS = 0x8a6a2c;
  * glass alone. No light: the caller registers that.
  */
 export function lanternBody(m: MeshBuilder, x: number, y: number, z: number, lit = true, hang = 0.12, s = 1, flame?: Col): void {
+  // the made one (art/lamps): a barn lantern, or a miner's caged one where the glass is the mines' amber. A red or
+  // a green glass is still built here.
+  if (lit && (!flame || warm(flame)) && made(m, flame ? 'mine_lamp' : 'lantern', x, y, z, (spot(m, x, y, z) % 5) * 0.3 - 0.6, [s, s, s])) {
+    if (hang > 0) wire(m, [x, y + (flame ? 0.25 : 0.32) * s, z], [x, y + 0.34 * s + hang, z], 0.009 * s, IRON, 0.4);
+    return;
+  }
   m.push().translate(x, y, z).scale(s);
   // font and pan
   m.taper(0, -0.185, 0, 0.11, 0.07, 0.11, 1.5, 1.5, BRASS, 0.6);
@@ -279,9 +287,17 @@ export function bench(m: MeshBuilder, x: number, z: number, yaw: number, y = 0):
   m.pop();
 }
 
+/** A lamp on a forged arm out from a wall that faces +z at `z`, lit. False where there is no made one: hang a lantern. */
+export function wallLamp(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, radius = 9): boolean {
+  if (!made(m, 'bracket_lamp', x, y, z, 0)) return false;
+  d.lamps.push({ pos: m.xf(x, y - 0.3, z + 0.75), color: 0xffa040, radius, flicker: 0.12 });
+  return true;
+}
+
 export function lampPost(d: Dresser, m: MeshBuilder, x: number, z: number, lit = true, radius = 11): void {
-  if (lit && made(m, 'lamp_post', x, 0, z, 0)) {
-    d.lamps.push({ pos: m.xf(x + 0.55, 2.68, z), color: 0xffa040, radius, flicker: 0.12 });
+  if (lit && made(m, 'street_lamp', x, 0, z, 0)) {
+    // (the light stands farther out than the glass, and is softer: at the glass it burned its own post yellow)
+    d.lamps.push({ pos: m.xf(x + 1.2, 2.0, z), color: 0xffa040, radius, flicker: 0.12, intensity: 0.5 });
     return;
   }
   m.push().translate(x, 0, z);

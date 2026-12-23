@@ -194,6 +194,11 @@ export class PackField {
     return packsLoaded();
   }
 
+  /** How far levels of detail reach on this tier, against the phone's. */
+  get reach(): number {
+    return (smallBase.per > 500 ? DESKTOP : PHONE).reach;
+  }
+
   /** Stand a piece at (x, z), turned `yaw` radians; `y` when not on the ground. Its colliders go with it. */
   place(name: string, x: number, z: number, yaw = 0, y?: number, scale = 1, o: PlaceOpts = {}): Placed {
     const def = PIECES.get(name);
