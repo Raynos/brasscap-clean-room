@@ -420,6 +420,7 @@ export class Mob implements MobView {
       this.body.attack(a);
     } else if (a.kind === 'erupt') {
       this.toWorld(_a.copy(this.to));
+      this.body.warnEruption?.(_a, a.windup);
       this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
     } else this.body.attack(a);
     return true;
