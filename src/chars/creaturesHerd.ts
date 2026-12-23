@@ -300,8 +300,7 @@ function joints(s: Stock) {
 }
 
 export function dressHerd(d: Dresser, stock: Stock[]) {
-  if (!stock.length) return;
-  d.group.add(new LonghornHerd(stock, d.ground));
+  d.stock.push(...stock);
   for (const { x, y, z, yaw, scale, pose } of stock) {
     const lie = pose === 'lie';
     const h = lie ? 0.395 : 0.675;

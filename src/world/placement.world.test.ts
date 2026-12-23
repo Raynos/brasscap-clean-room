@@ -72,6 +72,7 @@ it.skipIf(!hasBake())('the real worker returns the same world and every solid in
         s.addBox(...args);
       },
       addCylinder: s.addCylinder.bind(s),
+      addTrimesh: s.addTrimesh.bind(s),
     };
   }
   const expected = new Map<number, Fence>(), actual = new Map<number, Fence>();

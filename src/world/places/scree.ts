@@ -1,6 +1,5 @@
 // Rockfall at the joints between the baked cliff and its apron. Coordinates
 // on steep ground refer to the exposed face, not the top of the mesa above it.
-import type { Material } from 'three';
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { levelOf } from '../props/packs';
@@ -38,10 +37,10 @@ export function skirt(d: Dresser, x: number, z: number, yaw: number, length: num
   }
 }
 
-export function widowsBend(d: Dresser, material: Material): void {
+export function widowsBend(d: Dresser): void {
   // The rim disappears into the rock. Leave the footbridge approach and
   // the diagonal out through the gate clear below the western end.
-  const fan = bank(d, material, [
+  const fan = bank(d, [
     [[273, 16, 248], [272, 16, 252]],
     [[276, 34.6, 251.2], [274.2, 16.3, 255.9]],
     [[279, 35.1, 255.6], [276.5, 16.3, 259.4]],

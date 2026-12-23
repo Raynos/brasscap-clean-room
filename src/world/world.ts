@@ -10,7 +10,9 @@ import { buildCrossings } from './places/crossings';
 import { buildCanyonMouths } from './places/mouths';
 import { buildPerdition } from './places/perdition';
 import { buildRanches } from './places/ranches';
+import { LonghornHerd } from '../chars/creaturesHerd';
 import { widowsBend } from './places/scree';
+import { apronMesh } from './places/talus';
 import { buildHouses } from './places/houses';
 import { buildLariat } from './places/lariat';
 import { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from './places/mines-north';
@@ -51,7 +53,7 @@ export function placeWorld(d: Dresser, onProgress: (f: number) => void): Railroa
   buildLineLamps(d, rail);
   buildCanyonMouths(d, keep);
   buildCanyonCamps(d, keep);
-  widowsBend(d, terrain.material);
+  widowsBend(d);
   buildPerdition(d, keep);
   buildRanches(d, keep);
   buildBootHill(d, keep);
@@ -69,6 +71,8 @@ export function placeWorld(d: Dresser, onProgress: (f: number) => void): Railroa
 
 export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group: THREE.Group, onProgress: (f: number) => void): World {
   group.add(buildRiver((x, z) => terrain.heightAt(x, z)));
+  for (const a of d.aprons) group.add(apronMesh(a, terrain.material));
+  if (d.stock.length) group.add(new LonghornHerd(d.stock, terrain));
   for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker, intensity: l.intensity ?? 1 });
   onProgress(1);
   // the Sump: 0 = flooded, 1 = pumped dry. Unknown until the first frame says which, so a save loads with it already down.

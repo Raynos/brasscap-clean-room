@@ -35,7 +35,7 @@ class Signs extends PrintPage {
 }
 
 type Solid = { at: number[]; group?: number } & (
-  { half: number[]; turn?: number[]; fence?: Fence } | { height: number; radius: number }
+  { half: number[]; turn?: number[]; fence?: Fence } | { height: number; radius: number } | { mesh: Float32Array; index: Uint32Array }
 );
 
 export class Solids implements StaticSolids {
@@ -45,6 +45,9 @@ export class Solids implements StaticSolids {
   }
   addCylinder(c: THREE.Vector3, height: number, radius: number, group?: number) {
     this.list.push({ at: c.toArray(), height, radius, group });
+  }
+  addTrimesh(mesh: Float32Array, index: Uint32Array, group?: number) {
+    this.list.push({ at: [0, 0, 0], mesh: mesh.slice(), index: index.slice(), group });
   }
 }
 
@@ -64,7 +67,7 @@ export function construct(input: ReturnType<typeof survey>, progress: (f: number
   const batches = d.batches();
   return {
     meshes, batches, count: d.count, kinds, portals, spans, mouths: lighting.uMouths.value.toArray(),
-    lamps: d.lamps, fires: d.fires, signs: signs.commands, solids: solids.list,
+    lamps: d.lamps, fires: d.fires, aprons: d.aprons, stock: d.stock, signs: signs.commands, solids: solids.list,
     placed: d.packs.placed.map(({ def, ...p }) => p),
     rooms: ROOM_BOXES, spots: WORK_SPOTS, plants: BUILT_PLANTS,
   };
@@ -79,11 +82,14 @@ export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, 
   const pos = new THREE.Vector3(), half = new THREE.Vector3(), turn = new THREE.Quaternion();
   for (const s of p.solids) {
     pos.fromArray(s.at);
-    if ('half' in s) physics.addBox(pos, half.fromArray(s.half), s.turn ? turn.fromArray(s.turn) : undefined, s.group, s.fence);
+    if ('mesh' in s) physics.addTrimesh(s.mesh, s.index, s.group);
+    else if ('half' in s) physics.addBox(pos, half.fromArray(s.half), s.turn ? turn.fromArray(s.turn) : undefined, s.group, s.fence);
     else physics.addCylinder(pos, s.height, s.radius, s.group);
   }
   for (const l of p.lamps) d.lamps.push({ ...l, pos: new THREE.Vector3().copy(l.pos) });
   for (const v of p.fires) d.fires.push(new THREE.Vector3().copy(v));
+  d.aprons.push(...p.aprons);
+  d.stock.push(...p.stock);
   for (const a of p.placed) d.packs.placed.push({
     ...a, def: PIECES.get(a.name)!, m: new THREE.Matrix4().copy(a.m), c: new THREE.Vector3().copy(a.c),
   });

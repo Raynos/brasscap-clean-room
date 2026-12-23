@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
 import { Retire } from './retire';
+import type { Stock } from '../chars/creaturesHerd';
 import type { Fence } from '../physics/fence';
 import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
@@ -27,7 +28,15 @@ export const CELL = 50;
 const COST_APART = typeof location !== 'undefined' && new URLSearchParams(location.search).has('cost') && new URLSearchParams(location.search).get('cost') !== 'inline';
 
 /** Construction only places solids. No builder needs a live Rapier handle. */
-export type StaticSolids = { [K in 'addBox' | 'addCylinder']: (...args: Parameters<Physics[K]>) => void };
+export type StaticSolids = { [K in 'addBox' | 'addCylinder' | 'addTrimesh']: (...args: Parameters<Physics[K]>) => void };
+
+/** Ground a builder lays over the baked land, in the land's own attributes. finishWorld draws it. */
+export interface Apron {
+  pos: Float32Array;
+  att: Uint8Array;
+  sn: Int8Array;
+  index: Uint32Array;
+}
 
 export interface Ground {
   heightAt(x: number, z: number): number;
@@ -110,6 +119,10 @@ export class Dresser {
   readonly lamps: { pos: THREE.Vector3; color: number; radius: number; flicker: number; intensity?: number }[] = [];
   /** Where flames burn (the effects system puts fire and smoke here). */
   readonly fires: THREE.Vector3[] = [];
+  /** Slopes of loose ground, drawn with the terrain's material. */
+  readonly aprons: Apron[] = [];
+  /** Cattle, as a list: finishWorld builds the herd, since a worker has no renderer. */
+  readonly stock: Stock[] = [];
   /** Pieces that move after the build (water that drains, what floats on it), by name; filled by `finish`. */
   readonly movers = new Map<string, THREE.Mesh>();
   /** The loose things made in art/: all of them one draw, wherever they stand (props/field.ts). */
