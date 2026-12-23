@@ -16,14 +16,14 @@ def fracture(k, outline, width, height, depth, lean, small=False):
     k.reach = .42
     k.ao = .76
     # Fraction of height, width, sideways slip and colour of this face.
-    rings = [(0, .87, 0, 0x724034)]
+    rings = [(0, .87, 0, 0x332341)]
     if not small and k.lod == 0:
-        rings += [(.32, .99, 0, 0x95523F), (.38, .96, .008, 0x5F3637)]
+        rings += [(.32, .99, 0, 0x6D3D45), (.38, .96, .008, 0x381D38)]
     if k.lod < 2 and not small:
-        rings += [(.46, 1, 0, 0xC0754D), (.85, .93, -.04, 0xA45A44)]
+        rings += [(.46, 1, 0, 0x9B5340), (.85, .93, -.04, 0xC26739)]
     else:
-        rings += [(.64, 1, 0, 0xA55F48)]
-    rings += [(1, .82, -.09, 0xD98855)]
+        rings += [(.64, 1, 0, 0x8B4640)]
+    rings += [(1, .82, -.09, 0xEB903C)]
     pts, faces, colors = [], [], []
     n = len(outline)
     for j, (v, r, slip, color) in enumerate(rings):
@@ -38,9 +38,9 @@ def fracture(k, outline, width, height, depth, lean, small=False):
     pts.append((-.12 * width, height * (1.05 - lean * .33), .07 * depth))
     for i in range(n):
         faces.append((top, top - n + (i + 1) % n, top - n + i))
-        colors.append(col(0xC97A52) * (1 - (i % 3) * .07))
+        colors.append(col(0xD67A36) * (1 - (i % 3) * .07))
     faces.append(tuple(range(n)))
-    colors.append(col(0x55303A))
+    colors.append(col(0x301D3C))
     k.mesh(pts, faces, mat='stone', limit=4, cols=colors)
 
 
