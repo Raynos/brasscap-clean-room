@@ -1198,7 +1198,8 @@ const queenFight: Fight = (m) => {
     // (the hunt brings her up, `near`, and takes her away again)
     m.facePlayer();
     if (mem.near === 1 && m.burrowed) m.burrow(false);
-    if (mem.near === 1 && mem.off !== 1 && ready(m)) fire(m, BORE_BITE, 0.55);
+    // (the next is a breath after she has drawn back, not on the heels of it)
+    if (mem.near === 1 && mem.off !== 1 && ready(m) && fire(m, BORE_BITE)) mem.cd = m.time + BORE_BITE.windup + BORE_BITE.recover + rand(m, 0.9, 1.7);
     return;
   }
   if (mem.off === 1) {
