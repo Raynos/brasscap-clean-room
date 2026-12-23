@@ -12,12 +12,16 @@ function openingChunks(chunks: Chunk[]): number[] {
   const p: [number, number, number] = [0, 0, 0];
   return chunks.flatMap((c, i) => {
     // All the way round, since the player can stay on the roof indefinitely.
+    // Keep a 40 m square clear in every direction, plus half a sample
+    // spacing on each side. The opening catches falls within 16 m. The
+    // plateau above the tunnel is for free play, after the full delivery.
     const near = (x: number, z: number, r: number) =>
-      Math.hypot(Math.max(0, c.min[0]! - x, x - c.max[0]!), Math.max(0, c.min[2]! - z, z - c.max[2]!)) <= r;
-    if (near(264, 206, 80) || near(228, 80, 72)) return [i];
-    if (c.min[1]! < 140) for (let s = 0; s < track.length; s += 8) {
+      c.min[0]! <= x + r && c.max[0]! >= x - r && c.min[2]! <= z + r && c.max[2]! >= z - r;
+    // Halt, and the initial spawn at North Trailhead before the camera cuts.
+    if (near(264, 206, 48) || near(250, 8, 40)) return [i];
+    if (c.min[1]! < 100) for (let s = 0; s < track.length; s += 8) {
       track.at(s, p);
-      if (near(p[0], p[2], 72)) return [i];
+      if (near(p[0], p[2], 44)) return [i];
     }
     return [];
   });
