@@ -36,6 +36,8 @@ import { Coach } from './coach';
 import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
+import { guardDevice } from './lost';
+import { WorldKeep } from '../render/letgo';
 import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
@@ -212,6 +214,8 @@ export class Game {
     // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
     const drawn = (g.cam.director.drawn = new DrawnNear());
     drawn.add(g.world.group, built);
+    g.gfx.keep = new WorldKeep(g.world.group, g.terrain.group);
+    guardDevice(g);
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
     g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale };
