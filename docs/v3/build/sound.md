@@ -14,8 +14,8 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
   the bell in the well have their sounds on named marks.
 - **Guns, blows, boots and cries** are recorded. The ground decides the boot;
   each of the three drifters cries out at a pitch of their own.
-- **Voices.** Every line of quests 1 to 14, all 54 shouts, and the side
-  quests: 464 files, each fetched before it is wanted, from 25 m as you walk
+- **Voices.** Every line in the script: the story, the side quests and all 54
+  shouts, 477 files, each fetched before it is wanted, from 25 m as you walk
   up to somebody and from 65 m before a foe who will shout.
 - **Music.** Iron is the main theme: four notes nearly alone, then the tune.
   Recorded too: the fight, the train, Main Street, the Queen, Crowe's fight,
@@ -37,7 +37,7 @@ person, so the others can be switched later, each whole.
 - **Loops:** about -20.4 LUFS each, over a minute, none clipped.
 - **The scenes**, played: 64 of 64 cues heard, the latest 50 ms late.
 - **Voices over all else**, 400 to 4000 Hz: 8 to 26 dB in the scenes, 8 to 15
-  in Crowe's and the Deacon's fights; each line within 0.05 s of its words.
+  in Crowe's, the Deacon's and Lou's fights; each line within 0.05 s of its words.
 - **Voice files:** -18.7 to -16.7 LUFS, none clipped, words right to the
   Whisper check. Words that only sound alike were passed by their spelling,
   not by an ear.
@@ -53,7 +53,7 @@ person, so the others can be switched later, each whole.
 | Whole main story              | 20 MB | 14.9 MB  |
 
 Added up from the files, as if all of it were asked for. Side quests add
-4.1 MB of voices, each track still to come about 0.8 MB.
+4.5 MB of voices, each track still to come about 0.8 MB.
 
 ## What is still wrong
 
@@ -61,7 +61,8 @@ Added up from the files, as if all of it were asked for. Side quests add
 - In the opening, the "m" of "Sam!" (1.04) ends under the fourth whistle.
 - The four notes cannot be asked of the music model: they are laid over the
   opening of the take.
-- Lou's fight was not played with his shouts.
+- Jubal's 28.01 is heard by the checker as "Hold thunders", Ignacio's 33.20 as
+  "set a Mass". Neither was heard by a person.
 
 ## What is next
 
