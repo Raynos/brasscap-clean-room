@@ -25,7 +25,9 @@ export function scales(rows: number, cols: number, lid = 0): THREE.Mesh {
           const v = sin(a) * r;
           const x = cx + u * (0.29 + 0.058 * v) + 0.03 * sin(seed) * v;
           let y = cy + 0.33 * v + 0.026 * sin(5 * x + j);
-          if (lid && !j) y = max(-0.018, y);
+          // A flattened, overlapping first course seals the eye. A round lip
+          // here would let the gold shine through each gap before the knock.
+          if (lid && !j) y = max(-0.035, y - 0.18 * (1 - ease(y, 0.18, 0.49)));
           const crown = 0.083 * (1 - r * r) + 0.045 * (1 - abs(u)) - 0.076 * v;
           const z = crown - (k === 5 ? 0.074 : 0) + 0.018 * sin(seed + a * 2) * r + 0.026 * sin(4 * x + y);
           xyz.push(x, y * (lid || 1), z);
@@ -60,9 +62,9 @@ function iris(): THREE.Mesh {
     const ring = 0.42 + 0.043 * sin(18 * a) + 0.021 * cos(39 * a);
     const edge = 1 - ease(r - 0.045 * thread, 0.49, 0.61);
     const stria = 0.22 + thread * (0.7 + 0.8 * ease(r, 0.21, 0.55));
-    const fire = edge * stria * (0.84 - y) * (1 + 1.7 * Math.exp(-abs(r - ring) * 53));
+    const fire = edge * stria * (0.61 - 0.68 * y) * (0.36 + 0.38 * thread + 1.85 * Math.exp(-abs(r - ring) * 53));
     const rim = 0.16 * max(0, 1 - abs(r - 0.65) * 18) * (0.4 + thread);
-    colors.push(0.016 + fire * 2.3 + rim, 0.012 + fire * (0.38 + thread * 0.32) + rim * 0.54, 0.018 + 0.04 * fire + rim * 0.32);
+    colors.push(0.016 + fire * 1.74 + rim, 0.012 + fire * (0.24 + thread * 0.24) + rim * 0.54, 0.018 + 0.04 * fire + rim * 0.32);
     p.setZ(i, 0.27 - 0.23 * r * r);
   }
   g.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
@@ -95,6 +97,7 @@ export class LodeEye {
   open(seconds: number): void {
     const gap = 0.13 * ease(seconds, WAKES.seam, WAKES.plates) + 0.87 * ease(seconds, WAKES.plates, WAKES.seen - 0.06);
     const look = ease(seconds, WAKES.seen, WAKES.seen + 0.35);
+    this.gaze.visible = gap > 0.025;
     this.gaze.position.x = -0.13 * (1 - look);
     this.pupil.scale.set(0.235 - 0.148 * ease(seconds, WAKES.seen - 0.23, WAKES.seen + 0.81), 0.495, 0.048);
     if (gap === this.lastGap) return;
