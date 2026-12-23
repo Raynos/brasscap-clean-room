@@ -109,14 +109,14 @@ export function bank(d: Dresser, sections: Section[], seed: number) {
   return { seat, stone };
 }
 
-type Fracture = [x: number, z: number, toeX: number, toeZ: number, strike: number, radius: number, style: 'block' | 'boulder' | 'slab'];
+type Fracture = [x: number, z: number, toeX: number, toeZ: number, strike: number, radius: number, style: 'block' | 'boulder' | 'slab', dustDepth?: number];
 
 /** A fracture in an existing slope. The big blocks follow the bedding plane
  * with a little pitch; the smaller stones have rolled and turned in the wash. */
 export function rubble(d: Dresser, seed: number, runs: Fracture[]): void {
   const rng = new Rng(seed);
   const h = (x: number, z: number) => d.ground.heightAt(x, z);
-  for (const [x, z, tx, tz, strike, size, style] of runs) {
+  for (const [x, z, tx, tz, strike, size, style, dustDepth = 0] of runs) {
     const dx = tx - x, dz = tz - z;
     const w = Math.hypot(dx, dz);
     const col = mixCol(bedColour(h(x, z) + rng.range(3, 18)), 0xb07d5c, 0.41);
@@ -150,7 +150,7 @@ export function rubble(d: Dresser, seed: number, runs: Fracture[]): void {
           const hull = m.pos.slice(start).map((v, i) => v - centre.getComponent(i % 3));
           d.physics.addHull(centre, new Float32Array(hull));
         }
-      }, y - high * (main ? 0.21 : 0.09));
+      }, y - high * (main ? 0.21 : 0.09) - (main ? 0 : dustDepth));
     };
     stone(x, z, size, style, true);
     d.far(75, () => {
