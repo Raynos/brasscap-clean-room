@@ -5,9 +5,10 @@ import { rideGangAsset } from './tools/ride-gang.ts';
 import { rideLocksAsset } from './tools/ride-locks.ts';
 import { ridePacks } from './tools/ride-packs.ts';
 import { checkFiles } from './tools/check-files.ts';
+import { shareCard } from './tools/share-tags.ts';
 
 export default defineConfig({
-  plugins: [rapierAsset(), ridePacks(), rideGround(), rideLocksAsset(), rideGangAsset(), {
+  plugins: [rapierAsset(), ridePacks(), rideGround(), rideLocksAsset(), rideGangAsset(), shareCard(), {
     name: 'check-manifest-files',
     apply: 'build',
     configResolved(config) { checkFiles(config.publicDir); },

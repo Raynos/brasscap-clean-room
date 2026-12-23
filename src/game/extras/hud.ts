@@ -127,6 +127,11 @@ export class ExtrasHud {
     this.result.classList.remove('on');
   }
 
+  /** A fight, or a scene: the card is read in two seconds, and out of the picture. */
+  hurry(): void {
+    this.resultT = Math.min(this.resultT, 2);
+  }
+
   update(dt: number): void {
     if (this.resultT > 0) {
       this.resultT -= dt;
