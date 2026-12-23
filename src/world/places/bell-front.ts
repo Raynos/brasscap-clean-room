@@ -27,7 +27,7 @@ function curtains(m: MeshBuilder, w: WindowSpec): void {
   const r = w.w / 2 - 0.045;
   const foot = y - h / 2 + 0.07;
   const top = blindFoot(w);
-  pane(m, x - r, x + r, top - 0.01, y + h / 2 - 0.04, -0.076, 0x956c8c, 0x37325a, 0.2);
+  pane(m, x - r, x + r, top - 0.01, y + h / 2 - 0.04, -0.076, 0x74699f, 0x222351, 0.2);
   for (const s of [-1, 1]) {
     const edge = x + s * r;
     const tie = foot + 0.38;
@@ -96,11 +96,13 @@ function reserve(m: MeshBuilder): void {
 
 export function bellFront(d: Dresser, m: MeshBuilder, wins: WindowSpec[], width: number, deck: number, floor: number): void {
   const post = postLines(width).filter(x => x < 0).at(-1)!;
-  d.far(45, () => {
+  // The rail is 16 m from the porch camera and 31 m from the street spawn.
+  // Cull this whole group before the rest of the street comes into view.
+  d.far(23, () => {
     for (const w of wins) if (w.y < 3) curtains(m, w);
-    put(m, post, floor + 2.58, deck - 0.12, 0, () => porchBell(m));
+    put(m, post, floor + 2.58, deck - 0.12, Math.PI, () => porchBell(m));
     put(m, 4.12, floor, 0.67, 0, () => geraniums(m));
-    put(m, -5.56, 0.9, -7.38, Math.PI / 2, () => reserve(m));
+    put(m, -5.56, 1.07, -7.51, Math.PI / 2, () => reserve(m));
     const rail = m.xf(2.15, 0, 4.3);
     put(m, 2.15, d.ground.heightAt(rail.x, rail.z) - rail.y + 1.065, 4.3, 0, () => lariat(m));
     // Short warm bevels on the battens above the balcony, stopping at the sign.
@@ -112,7 +114,7 @@ export function bellFront(d: Dresser, m: MeshBuilder, wins: WindowSpec[], width:
       quad(m, [x - 0.029, 5.73, 0.023], [x - 0.01, 5.73, 0.045], [x - 0.01, 8.16, 0.045], [x - 0.029, 8.16, 0.023], 0x843328, 0x843328, c, c);
     }
   });
-  d.far(26, () => {
+  d.far(20, () => {
     papers(m, 5.04, floor + 0.485, 0.7, 3, 9, 0.29, 0.35);
     mug(m, 5.68, floor + 0.485, 0.73, 0xffe4ad);
   });
