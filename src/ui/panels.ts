@@ -14,6 +14,8 @@ import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
+import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
+import { buyFit, FITS, fittings, fittedGun } from '../game/extras/fittings';
 import { formatClock } from '../game/extras/logic';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
 import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RARITY_NAME } from '../game/data';
@@ -46,6 +48,7 @@ type Mode = PanelName | 'shop';
 
 export interface PanelDeps {
   payroll?: () => Payroll;
+  requestSave?: () => void;
   /** hud.panels */
   root: HTMLElement;
   state: PlayerState;
@@ -320,6 +323,7 @@ function fmtStat(v: number, f: Fmt, sign = false): string {
 }
 
 function weaponStats(w: WeaponDef, st: PlayerState): Stat[] {
+  if (!fittings(w)) w = fittedGun(w, st.save)!;
   const out: Stat[] = [];
   const lvl = st.level;
   const melee = w.slot === 'melee';
@@ -476,7 +480,7 @@ export class Panels {
   private chatRev = -1;
   private chatOn = false;
   private selQuest: string | null = null;
-  private shop: { id: string; npc: string; tab: 'buy' | 'sell'; sel: string | null } = { id: '', npc: '', tab: 'buy', sel: null };
+  private shop: { id: string; npc: string; tab: 'buy' | 'sell' | 'fit'; sel: string | null } = { id: '', npc: '', tab: 'buy', sel: null };
   private qty = 1;
   private compareSlot: EquipSlot | null = null;
   private heldPointer: number | null = null;
@@ -772,7 +776,7 @@ export class Panels {
       this.selSlot = null;
       this.selRec = null;
     }
-    if (tab === 'buy' || tab === 'sell') this.shop.tab = tab;
+    if (tab === 'buy' || tab === 'sell' || (tab === 'fit' && this.shop.id === 'shop_gunsmith')) this.shop.tab = tab;
     this.render(false);
   }
 
@@ -957,7 +961,7 @@ export class Panels {
         return;
       case 'tab':
         if (this.mode === 'quests') this.qTab = arg as typeof this.qTab;
-        if (this.mode === 'shop') this.shop.tab = arg as 'buy' | 'sell';
+        if (this.mode === 'shop') this.shop.tab = arg as typeof this.shop.tab;
         if (this.mode === 'character') this.cTab = arg as typeof this.cTab;
         if (this.mode === 'chat') this.chatTab = arg as ChatTab;
         this.clearSelection();
@@ -1113,6 +1117,30 @@ export class Panels {
       }
 
       // ---- shop
+      case 'fit': {
+        if (this.mode !== 'shop' || this.shop.id !== 'shop_gunsmith' || this.shop.tab !== 'fit') return;
+        const [id, bit] = arg.split(':');
+        const f = FITS.find(f => f.bit === Number(bit));
+        if (!id || !f || !st.canAfford(f.price)) return;
+        this.confirm(`Fit ${f.name.toLowerCase()}?`, `${getDef(id)?.name} · $${f.price}. You'll have $${st.money - f.price} left.`, 'Fit', () => {
+          if (buyFit(st, id, f.bit)) { this.render(true); this.flash(f.name + ' fitted'); }
+          else this.flash('Check the gun and your purse.', true);
+        });
+        return;
+      }
+      case 'buy-car': {
+        if (this.talk?.conv.npc !== 'board') return;
+        const i = Number(arg);
+        const stage = CAR_STAGES[i];
+        if (!stage || !st.canAfford(stage.price)) return;
+        this.confirm(`${stage.name} · $${stage.price}`, `${stage.note} You'll have $${st.money - stage.price} left.`, 'Buy', () => {
+          if (!buyCarStage(st, i)) return;
+          this.deps.requestSave?.();
+          this.showStep();
+          this.flash('Railway car · ' + stage.name);
+        });
+        return;
+      }
       case 'run-list': {
         if (this.talk?.conv.npc !== 'board') return;
         const run = this.deps.payroll?.();
@@ -1353,6 +1381,7 @@ export class Panels {
         tabs = this.tabsHtml([
           ['buy', 'Buy', -1],
           ['sell', 'Sell', -1],
+          ...(this.shop.id === 'shop_gunsmith' ? [['fit', 'Fit gun', -1] as [string, string, number]] : []),
         ], this.shop.tab);
         html = this.shopHtml();
         break;
@@ -2198,9 +2227,33 @@ export class Panels {
     return Math.max(1, s?.count ?? 1);
   }
 
+  private fitList(): string {
+    const st = this.deps.state;
+    const seen = new Set<string>();
+    let list = '';
+    for (const slot of ['ranged', 'ranged2'] as const) {
+      const w = st.weapon(slot);
+      if (!w || seen.has(w.id)) continue;
+      seen.add(w.id);
+      list += '<h3>' + esc(w.name) + '</h3>';
+      for (const f of FITS) {
+        const on = !!(fittings(w) & f.bit);
+        const v = w[f.stat]! / (f.stat === 'reload' ? Math.max(.5, st.reloadSpeed) : 1);
+        const fmt = (x: number) => Number(x.toFixed(3)) + f.unit;
+        const change = fmt(v) + (on ? '' : ' → ' + fmt(v * f.scale));
+        list += `<button type="button" class="row stk" data-act="fit" data-arg="${w.id}:${f.bit}" ${on || st.money < f.price ? 'disabled' : ''}>
+          <span class="rw-t"><b>${f.name}</b><small>${f.label} · ${change}</small></span>
+          ${on ? '<strong>Fitted</strong>' : coin(f.price, st.money < f.price ? 'bad' : '')}</button>`;
+      }
+    }
+    return `<div class="shop gun-fits"><div class="purse">${coin(st.money)} <span>Fitch’s bench</span></div>
+      <div class="rows">${list || this.emptyHtml('hat', 'No gun in hand', 'Equip a gun, then bring it to Fitch.')}</div></div>`;
+  }
+
   private shopHtml(): string {
     const st = this.deps.state;
     const tab = this.shop.tab;
+    if (tab === 'fit') return this.fitList();
     let list = '';
     let detail = '';
     let foot = '';
@@ -2539,7 +2592,14 @@ export class Panels {
       const daily = t.conv.lines.slice(1).map(l => dailyNotice(l.text) ?? `<p class="poster">${esc(l.text)}</p>`).join('');
       const jobs = t.conv.offers.map(q =>
         `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}"><small>WANTED</small>${icon('hat')}<strong>${esc(q.name)}</strong><b>$${q.rewards.money}</b></button>`).join('');
-      body = `<div class="dl-card notices">${daily}${jobs || (!daily ? `<p>${esc(s.text)}</p>` : '')}</div>`;
+      const st = this.deps.state;
+      const i = railwayCarStage(st.save) + 1;
+      const stage = CAR_STAGES[i];
+      const car = st.getFlag('train_owned') && stage
+        ? `<button type="button" class="poster" data-act="buy-car" data-arg="${i}" ${st.money < stage.price ? 'disabled' : ''}>
+          <small>YOUR RAILWAY CAR · ${i + 1} / 5</small>${icon('train')}<strong>${stage.name}</strong>
+          <span>${stage.note}</span><span>In hand $${st.money}</span><b>$${stage.price}</b></button>` : '';
+      body = `<div class="dl-card notices">${daily}${car}${jobs || (!daily && !car ? `<p>${esc(s.text)}</p>` : '')}</div>`;
       acts = `<button type="button" class="pb pri grow" data-act="dlgnext">${jobs ? 'Read poster' : 'Done'}</button>`;
       const run = this.deps.payroll?.();
       if (run?.available && this.payrollSheet) {

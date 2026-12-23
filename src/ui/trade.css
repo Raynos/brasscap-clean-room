@@ -57,6 +57,21 @@
 #ui .paper .bags .slotb.on .it { outline: 3px solid #ffe59b; }
 
 /* Ruled counter ledger. Keep the tiles on leather, amounts in the outer column. */
+#ui .pn .gun-fits {
+  height: 100%;
+  overflow: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  padding: 12px 16px 32px;
+  max-width: 680px;
+  margin: auto;
+}
+#ui .pn .gun-fits .purse { display: flex; align-items: center; justify-content: space-between; }
+#ui .pn .gun-fits h3 { font: bold 21px Georgia, serif; margin: 16px 0 2px; }
+#ui .pn .gun-fits .rw-t small { white-space: normal; text-transform: none; letter-spacing: 0; font-size: 16px; }
+#ui .pn .gun-fits .row:disabled { opacity: 1; cursor: default; }
+#ui .pn.paper .gun-fits :is(.purse,.cn,.ic,strong) { color: #493121; }
+#ui .paper .gun-fits,
 #ui .paper .shop .pn-list > .pn-scroll {
   --dim: #4c3629;
   --up: #1f4930;
@@ -70,6 +85,8 @@
   box-shadow: 0 2px #9f6f48, 0 4px #e4bc80;
 }
 #ui .paper .shop .rows { gap: 0; }
+#ui .paper .gun-fits { height: calc(100% - 16px); margin-inline: auto; width: calc(100% - 16px); }
+#ui .paper .gun-fits .row:enabled:active { background: #b0763240; }
 #ui .paper .shop .stk {
   border: 0;
   border-bottom: 1px solid #67422e70;
@@ -92,6 +109,7 @@
 }
 #ui .pn .board .dl-card.notices {
   display: grid;
+  grid-auto-rows: max-content;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 185px), 1fr));
   gap: 12px;
   padding: 14px 38px 8px 4px;
@@ -124,6 +142,7 @@
 #ui.landscape .pn .board .notices { grid-template-columns: repeat(3, minmax(0,1fr)); }
 #ui.landscape .pn .board .poster { font-size: 15px; padding-inline: 8px; }
 #ui .pn .poster:is(article,button) {
+  min-height: max-content;
   display: flex;
   align-items: center;
   flex-direction: column;
