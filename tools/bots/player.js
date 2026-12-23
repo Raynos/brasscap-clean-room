@@ -269,8 +269,17 @@
     if (gun && !o.melee) {
       if (g.combat.stance !== 'gun') hands.tap('ranged');
       const line = sees(m);
+      // (a coach gun is for across a table: further off, the other gun, or go to him)
+      const eq = g.state.save.equipped;
+      const inHand = eq[g.combat.gunSlot] ?? eq.ranged ?? eq.ranged2 ?? '';
+      const coach = String(inHand).startsWith('coach_');
+      const other = String((g.combat.gunSlot === 'ranged' ? eq.ranged2 : eq.ranged) ?? 'coach_');
+      if (coach && d > 8 && !other.startsWith('coach_') && secs() - (P.swapped ?? -9) > 3) {
+        P.swapped = secs();
+        hands.tap('ranged');
+      }
       if (Math.random() < 0.03) side = -side;
-      const k = !line || d > 22 ? 1 : d < 6 ? -1 : 0;
+      const k = !line || d > (coach ? 6 : 22) ? 1 : d < (coach ? 3 : 6) ? -1 : 0;
       let [wx, wz] = [dz * side * 0.6 + dx * k, -dx * side * 0.6 + dz * k];
       if (!safe(wx, wz)) (side = -side), ([wx, wz] = [dz * side * 0.6, -dx * side * 0.6]);
       if (safe(wx, wz)) push(wx, wz, 0.8);
@@ -293,9 +302,22 @@
     while (secs() - t0 < max && !g.state.dead) {
       const list = aggro()
         .filter((m) => (shy.get(m.uid) ?? 0) < secs())
+        // (aboard, the ones two cars off are for when he gets there)
+        .filter((m) => m.def.boss || !g.train.riding || g.train.speed < 3 || m.wpos.distanceTo(pl()) < 12)
         .sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()));
       const m = list.find(sees) ?? list[0];
       if (!m || (!sees(m) && m.wpos.distanceTo(pl()) > 16)) break;
+      // on the train the fight is along the cars: go to him, and use the blade
+      if (g.train.riding && g.train.speed > 3) {
+        const v = g.train.riding;
+        const [me, him] = [pl(), m.wpos].map((q) => g.train.toLocal(v, q, new THREE.Vector3()).z);
+        if (Math.abs(him - me) > 3) await roofs(Math.sign(him - me), () => m.dead || !g.train.riding || flat(m.wpos, pl()) < 2.8, 12);
+        for (let t = 0; t < 30 && !m.dead && !g.state.dead && g.train.riding && flat(m.wpos, pl()) < 6; t++) {
+          beat(m, { melee: true });
+          await sleep(70);
+        }
+        continue;
+      }
       blind = sees(m) ? 0 : blind + 1;
       if (blind > 14) {
         blind = 0;
@@ -422,6 +444,8 @@
   };
   /** Walk to within r of a point. Fights what comes. False: no way, or it took too long. */
   const goto = async (goal, r = 2, o = {}) => {
+    // (nobody walks anywhere across country from the roof of a moving train)
+    if (g.train.riding && g.train.speed > 3) return false;
     const t0 = secs();
     const max = o.max ?? 240;
     let blocked = 0;
@@ -591,7 +615,9 @@
       const on = P.item(g.state.save.equipped[def.slot] ?? '');
       if (worth(def) > worth(on)) want.push({ id: s.id, slot: def.slot, v: worth(def) });
     }
-    if (!want.length) return;
+    // no room left: what is no better than what is worn goes (a player sells it; this one drops it)
+    const full = () => __bc.game.state.inv.free < 3;
+    if (!want.length && !full()) return;
     want.sort((a, b) => b.v - a.v);
     const once = new Set();
     hands.tap('bags');
@@ -605,6 +631,21 @@
       hands.click(pn(`[data-act="equip"][data-arg^="${w.id}"]`));
       await sleep(300);
       log(`wears ${w.id}${g.state.save.equipped[w.slot] === w.id ? '' : ' (did not take)'}`);
+    }
+    for (let n = 0; n < 10 && full() && g.rpg.panels.isOpen; n++) {
+      const spare = g.state.save.bags.map((b, i) => ({ i, id: b.id, def: P.item(b.id) }))
+        .filter((b) => b.def && (b.def.slot ? worth(b.def) <= worth(P.item(g.state.save.equipped[b.def.slot] ?? '')) : b.def.kind !== 'quest' && b.def.kind !== 'consumable' && b.def.kind !== 'ammo'))
+        .sort((a, b) => (b.def.slot ? 1 : 0) - (a.def.slot ? 1 : 0))[0];
+      if (!spare) break;
+      const had = g.state.save.bags.length;
+      hands.click(pn(`[data-act="pick"][data-arg="${spare.i}"]`));
+      await sleep(250);
+      hands.click(pn(`[data-act="drop"][data-arg="${spare.i}"]`));
+      await sleep(300);
+      hands.click(pn('[data-act="mok"]'));
+      await sleep(300);
+      log(`drops ${spare.id}${g.state.save.bags.length < had ? '' : ' (still there)'}`);
+      if (g.state.save.bags.length >= had && n > 3) break;
     }
     for (let t = 0; t < 8 && g.rpg.panels.isOpen; t++) {
       hands.click(pn('.pn-x'));
@@ -640,6 +681,14 @@
         }
         still();
         if (!ok && !m.dead) await sleep(400);
+        continue;
+      }
+      // one asleep in the ground: its dust shows where, and walking over it brings it up
+      const low = g.mobs.list.filter((x) => x.burrowed && !x.dead && !x.gone && is(x) && x.wpos.distanceTo(pl()) < 40).sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
+      if (low) {
+        await goto(() => ({ x: low.wpos.x, y: low.wpos.y, z: low.wpos.z }), 1.5, { until: () => !low.burrowed || low.dead || low.aggro, max: 40, dy: 6 });
+        await sleep(600);
+        if (low.burrowed && !low.aggro && k++ > 6) return stall(`${low.def.id} will not come up`), false;
         continue;
       }
       const s = spots.length ? spots[k++ % spots.length] : w;
@@ -754,6 +803,34 @@
       await sleep(900);
     }
     return !!g.train.riding;
+  };
+
+  /** Off the train where it slows for the Halt, onto the side with ground beside it. */
+  const leaveTrain = async () => {
+    const t0 = secs();
+    if (g.train.driving) hands.tap('dodge');
+    while (g.train.riding && secs() - t0 < 220) {
+      const v = g.train.riding;
+      const p = pl();
+      const [sx, sz] = [Math.cos(v.yaw), -Math.sin(v.yaw)];
+      const k = [1, -1].find((q) => {
+        const y = g.physics.groundY(p.x + sx * q * 4, p.y + 0.5, p.z + sz * q * 4, 12);
+        return y > p.y - 5.5;
+      });
+      if (k && g.train.speed < 7) {
+        const [dx, dz] = [sx * k, sz * k];
+        turn(Math.atan2(dx, dz), 0, 0.8);
+        push(dx, dz);
+        await sleep(120);
+        hands.tap('jump');
+        for (let t = 0; t < 12; t++) (push(dx, dz), await sleep(60));
+      } else still();
+      await sleep(100);
+    }
+    still();
+    await sleep(800);
+    if (g.train.riding) stall('could not get off the train');
+    else log(`off the train after ${f0(secs() - t0)} s`);
   };
 
   const duel = async (key) => {
@@ -1068,6 +1145,30 @@
   };
 
   const MAINS = Array.from({ length: 13 }, (_, i) => `mq${String(i + 1).padStart(2, '0')}`);
+  // how he comes off a moving train: what the last second of it was
+  const trail = [];
+  let up = false;
+  const taps = [];
+  const tap0 = hands.tap;
+  hands.tap = (a) => {
+    taps.push([a, secs()]);
+    if (taps.length > 40) taps.shift();
+    return tap0(a);
+  };
+  bus.on('player:damaged', (e) => taps.push([`HIT ${e.source} ${f0(e.amount)}`, secs()]));
+  setInterval(() => {
+    const v = g.train.riding;
+    if (v) {
+      const l = g.train.toLocal(v, pl(), new THREE.Vector3());
+      trail.push(`${g.train.vehicles.indexOf(v)}:${l.x.toFixed(1)},${l.y.toFixed(1)},${l.z.toFixed(1)} ${g.player.mode}`);
+      if (trail.length > 12) trail.shift();
+      up = true;
+    } else if (up && g.player.grounded) {
+      up = false;
+      if (g.train.speed > 3) log(`CAME OFF THE TRAIN: ${trail.slice(-8).join(' | ')} || ${taps.filter((t) => secs() - t[1] < 2.5).map((t) => `${t[0]} ${(t[1] - secs()).toFixed(1)}`).join(', ')}`);
+    }
+  }, 100);
+
   P.start = async (o = {}) => {
     const giveUp = o.giveUp ?? 900;
     // the game's own tables, bundled beside the page by serve.sh
@@ -1107,6 +1208,7 @@
         }
         if (id !== 'mq01') await dress();
         const oi = at(id);
+        if (g.train.riding && (s !== 'active' || !['mq08', 'mq13'].includes(id))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
         else if (s === 'available') await talk(def.giver);
         else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);
@@ -1122,6 +1224,9 @@
   };
   P.poll = () => {
     const p = pl();
+    // (a boss by the second: wall s, who, health, of, phase, mine, metres off, seen, game s)
+    for (const b of (P.boss ?? []).slice(P.bossAt ?? 0)) P.out.push(`    boss ${b.join(' ')}`);
+    P.bossAt = P.boss?.length ?? 0;
     return JSON.stringify({ out: P.out.splice(0), done: P.done, now: P.now, pos: [f0(p.x), f0(p.y), f0(p.z)], hp: f0(g.state.hp), t: f0(secs()) });
   };
   P.start(window.__plo).catch((e) => {

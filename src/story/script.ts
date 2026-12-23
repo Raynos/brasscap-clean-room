@@ -89,6 +89,11 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('2.23', 'amos', 'shouting, flat on his face', "Keep low! I'm told that's the trick of it!"),
   L('2.24', 'amos', 'out of breath, checking himself for holes', "You all right? I'm all right. I believe I shot my own hat."),
   // the rim
+  // walking home by the rim with him
+  L('2.25', 'amos', 'easy, walking', "Come by the rim. It's longer. Nobody's ever shot at me on the long way."),
+  L('2.26', 'amos', 'walking, a little shy of it', "I put folk's names down as they come through. Somebody ought to. I'm on my second book."),
+  L('2.27', 'amos', 'walking, comfortable', "Thirty years a cook, you learn who's hungry and who's only quiet. I'll do you eggs."),
+  L('2.28', 'amos', 'calling after, not put out', "You go on and look. I'll wait. I'm good at it."),
   L('2.30', 'amos', 'quiet for once', 'I stop here most nights. Rest my feet. Look at her.'),
   L('2.31', 'amos', 'puzzled, listening', 'Huh. She usually has more to say than that.'),
   L('2.32', 'amos', 'gently', 'Somebody you know, down there?'),
@@ -125,11 +130,13 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('4.13', 'amos', 'over his shoulder, going', "Come on. I'll get my hat. Ada's burning supper."),
   L('4.14', 'jim', 'the same voice as before; the next card', 'Bets, please.'),
   // after
+  // over his hat in the street, before 4.14, and two seconds of nothing after it (skipped: over the two men standing there)
+  L('4.19', 'larkin', 'hardly a voice', 'Amos.'),
   L('4.20', 'larkin', 'very level', "The county pays forty for him. It's on the poster."),
   L('4.21', 'player', 'looking at it', 'Forty.'),
   L('4.22', 'larkin', 'not understanding', "It's not enough?"),
   L('4.23', 'player', 'flat', "It's exactly enough."),
-  L('4.24', 'larkin', 'putting a small book in her coat', 'He had four dollars, a coffee pot and this book. You can have the pot. The book stays with me.'),
+  L('4.24', 'larkin', 'putting a small book in her coat', 'Amos had four dollars, a coffee pot and this book. You can have the pot. The book stays with me.'),
   K('4.25', 'larkin', 'cold', 'Jim had friends with tin on their chests. They know your face now. Good. Let them come up the street one at a time.'),
 
   // ------------------------------------------------------------ 5. The Brass Bell
@@ -306,6 +313,12 @@ export const SCRIPT: readonly ScriptLine[] = [
   K('13.51', 'player', 'the first time it has been said out loud', 'Here.'),
   K('13.60', 'larkin', 'low, level, getting used to it', 'Heard the whistle from Main Street. Then the trestle. Then nothing, for a long time. Then the whistle again.'),
   K('13.61', 'larkin', 'dry, nearly warm', 'A dollar a day. I owe you for a few months, by my count. Stay on, drifter. The mesa could stand a little more law.'),
+
+  // ------------------------------------------------------------ 14. In town, whenever it happens
+  // (the raid, extras/happenings.ts: which end of Main Street to face, before anybody is in it)
+  L('14.01', 'mags', 'a shout from her own door', 'Here they come! Depot end!'),
+  L('14.02', 'mags', 'a shout, faster', "More of 'em! Top of the street!"),
+  L('14.03', 'mags', 'a shout, nearly enjoying it', "That's their sergeant! Both ends, drifter!"),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

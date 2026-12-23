@@ -195,7 +195,7 @@ function problems(): Map<string, string> {
           // a scene: written (story/scenes.ts) and played by name (story/story.ts commits `scene:<id>` when it is over)
           else if (key.startsWith('scene:')) {
             const id = key.slice(6);
-            ok = SCENES.some((x) => x.id === id) && SOURCES.some((f) => f.path.startsWith('story/') && new RegExp(`this\\.play\\('${esc(id)}'\\)`).test(f.text));
+            ok = SCENES.some((x) => x.id === id) && SOURCES.some((f) => f.path.startsWith('story/') && new RegExp(`this\\.(?:play|fadeTo)\\('${esc(id)}'(?:\\)|,)`).test(f.text));
           }
           // a boss brain sends its scripts through the mob: m.script('key') (mobs/mobs.ts emits it)
           else ok = ems.some((f) => hasLiteral(f.text, key)) || (o.event === 'script' && SOURCES.some((f) => new RegExp(`\\.script\\(\\s*'${esc(key)}'`).test(f.text)));

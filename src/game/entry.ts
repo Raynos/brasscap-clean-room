@@ -2,7 +2,7 @@
 import { openTitle, type Title, type TitleAnswer } from '../title/title';
 import { openDoor } from '../audio/door';
 import { bootState } from './front-logic';
-import { previewSlot, slotSnapshot } from './rules/slot';
+import { titleSlot, slotSnapshot } from './rules/slot';
 
 export interface Entry {
   screen: Title;
@@ -15,13 +15,13 @@ export function entryTitle(root: HTMLElement): Entry | undefined {
   if (at !== 'play') openDoor(import.meta.env.BASE_URL + 'audio/door.mp3', at === 'ridein');
   if (at !== 'title') return;
   const before = slotSnapshot();
-  const hasSave = previewSlot(before);
+  const { hasSave, msg } = titleSlot(before);
   let accept!: (a: TitleAnswer) => void;
   const answer = new Promise<TitleAnswer>(resolve => { accept = resolve; });
   const screen = openTitle({
     root, hasSave, touch: navigator.maxTouchPoints > 0,
     still: { p: import.meta.env.BASE_URL + 'loading-p.jpg', d: import.meta.env.BASE_URL + 'loading-d.jpg' },
-    msg: hasSave ? 'Your horse is saddled' : 'A long way from Fort Mercy',
+    msg,
     onAnswer: accept,
   });
   screen.wait('Saddling up', 0);

@@ -92,7 +92,6 @@ export class Opening {
       this.wet = true;
       this.st.later(3.4, () => {
         this.st.commit('hand');
-        this.bank();
       });
       return;
     }
@@ -322,15 +321,20 @@ export class Opening {
 
   /** The hand on the whistle cord. The train is over the river when Bess swings. */
   private hand(): void {
+    if (!this.st.play('hand')) return;
     for (const m of this.fighters) m.gone = true;
     this.fighters.length = 0;
     this.wet = true;
-    if (!this.st.play('hand')) this.st.commit('hand');
   }
 
   /** The bank, by Sato: out of the river, and the quest goes on from there. */
   bank(): void {
     const g = this.g;
+    if (!this.st.fadeTo('river', 3, () => {
+      this.st.page.black(0, 1.2);
+      this.on = false;
+      g.train.scripted = false;
+    })) return;
     this.on = true;
     this.wet = true;
     this.st.page.black(1, 0);
@@ -346,12 +350,6 @@ export class Opening {
     g.state.revive(1);
     pl.iframes = 2;
     this.st.page.title('Brasscap Mesa', 'End of the Line', 2.6);
-    this.st.later(3, () => {
-      this.st.page.black(0, 1.2);
-      this.on = false;
-      g.train.scripted = false;
-      this.st.play('river');
-    });
   }
 
   // ---------------------------------------------------------------- weather

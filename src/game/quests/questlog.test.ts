@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { QuestDef, SaveData } from '../defs';
-import { getItem, getNpc } from '../data';
+import { getDef, getItem, getNpc } from '../data';
 import { QUESTS } from '../data/quests';
 import { collectiblesOf } from '../data/collectibles';
 import { poi } from '../../world/pois';
@@ -313,6 +313,41 @@ describe('turn-in, rewards and scripts', () => {
     expect(st.owed()).toEqual([]);
   });
 
+  it('whatever any quest hands over or asks for gets to you with full bags, in every quest, job and bounty', () => {
+    const lost: string[] = [];
+    let seen = 0;
+    /** Bags with no room at all; the hands empty, or with the starting gear in them. */
+    const full = (level: number, bare: boolean): PlayerState => {
+      const st = stateAt(level);
+      if (bare) for (const k of Object.keys(st.save.equipped) as (keyof SaveData['equipped'])[]) if (k !== 'melee') st.save.equipped[k] = null;
+      while (st.inv.free > 0) st.giveItem('rev_navy', 1);
+      return st;
+    };
+    for (const q of QUESTS)
+      for (const bare of [true, false]) {
+        const st = full(q.level, bare);
+        const log = new QuestLog(st, [{ ...q, requires: [], giver: 'ada' }]);
+        expect(log.accept(q.id), q.id).toBe(true);
+        for (const key of q.onAccept ?? []) {
+          if (!key.startsWith('give:')) continue;
+          seen++;
+          const item = key.split(':')[1]!;
+          const does = getDef(item)!;
+          // in the bags or in hand; or, for a gun, the hand has one already
+          const armed = 'slot' in does && does.slot === 'ranged' && !!st.save.equipped.ranged;
+          if (!st.hasItem(item) && !armed) lost.push(`${q.id} hands over ${item}`);
+        }
+        for (const o of q.objectives) {
+          if (o.type !== 'collect') continue;
+          seen++;
+          // (as it is picked up: what does not fit stays where it lies)
+          if (st.giveItem(o.item, o.count) > 0) lost.push(`${q.id} asks for ${o.item}`);
+        }
+      }
+    expect(seen).toBeGreaterThan(20);
+    expect([...new Set(lost)]).toEqual([]);
+  });
+
   it('full bags never keep a quest item out, and one takes no room from anything else', () => {
     // (reloaded with full bags, the spectacles and the switch key were never given back, whatever was sold after)
     for (const [def, id, i, item] of [['mq09', 'mq10', 6, 'engineers_spectacles'], ['mq12', 'mq13', 0, 'switch_key']] as const) {
@@ -333,7 +368,7 @@ describe('turn-in, rewards and scripts', () => {
     expect(st.inv.free).toBe(0);
   });
 
-  it('a quest gift of a gun goes into an empty hand, and waits if the bags are full', () => {
+  it('a quest gift of a gun goes into an empty hand, and waits only if the hand and the bags are full', () => {
     const st = stateAt(2);
     const log = new QuestLog(st, [base({ id: 'g', onAccept: ['give:rev_navy'] })]);
     log.accept('g');
@@ -343,7 +378,28 @@ describe('turn-in, rewards and scripts', () => {
     full.inv.capacity = full.inv.used;
     const log2 = new QuestLog(full, [base({ id: 'g', onAccept: ['give:rev_navy'] })]);
     log2.accept('g');
-    expect(full.owed()).toEqual([{ id: 'rev_navy', count: 1 }]);
+    expect(full.save.equipped.ranged).toBe('rev_navy');
+    expect(full.inv.free).toBe(0);
+    // something in that hand already, and no room: it waits
+    const both = stateAt(9);
+    both.wearIfFree('rev_peacemaker');
+    both.save.equipped.ranged2 ??= 'rev_navy';
+    both.inv.capacity = both.inv.used;
+    new QuestLog(both, [base({ id: 'g', onAccept: ['give:rev_navy'] })]).accept('g');
+    expect(both.owed()).toEqual([{ id: 'rev_navy', count: 1 }]);
+  });
+
+  it("Rosa's lariat is in hand when her lesson starts, however full the bags, and in a save where it was left waiting", () => {
+    const st = stateAt(11);
+    st.inv.capacity = st.inv.used;
+    new QuestLog(st, [base({ id: 'r', onAccept: ['give:lariat_reata'] })]).accept('r');
+    expect(st.save.equipped.tool).toBe('lariat_reata');
+    const old = stateAt(11);
+    old.inv.capacity = old.inv.used;
+    old.owe('lariat_reata', 1);
+    old.deliverOwed();
+    expect(old.save.equipped.tool).toBe('lariat_reata');
+    expect(old.owed()).toEqual([]);
   });
 
   it('completes auto turn-ins at once and claims bounties', () => {
@@ -387,7 +443,7 @@ describe('turn-in, rewards and scripts', () => {
     expect(st.money).toBe(purse);
     expect(st.hasItem('hat_drummer_bowler')).toBe(true);
     log.turnIn('mq04', 'rev_peacemaker');
-    expect(st.money).toBe(purse + 40);
+    expect(st.money).toBe(purse + log.def('mq04')!.rewards.money!);
 
     // a save already hung up on it
     const stuck = structuredClone(st.save);

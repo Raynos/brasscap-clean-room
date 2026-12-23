@@ -34,11 +34,18 @@ import { HEARD, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
+import { HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
 import { makeSet } from './sets';
 import type { SceneSet } from './sets/set';
 
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
+
+/** Is that in front of the lens? */
+function inSight(cam: THREE.Camera, p: THREE.Vector3): boolean {
+  cam.getWorldDirection(_d);
+  return _d.dot(_v.copy(p).sub(cam.position).normalize()) > 0.3;
+}
 
 /** Today's camera, as the scenes see it. */
 class GameLens implements Lens {
@@ -72,6 +79,10 @@ class GameLens implements Lens {
 
 /** The script each scene's outcome is sent as; the rest are `scene:<id>`. */
 const KEY: Record<string, string> = { hand: 'opening:hand' };
+/** A scene that has thrown this often is told in words. */
+export const CRASHES = 3;
+/** What still happens in a scene told in words. */
+const TOLD = new Set(['roll', 'here', 'page', 'page_off', 'knock', 'whistle']);
 /** The whistle's four notes, and the gap after each (s). */
 const NOTES = [['whistle_long', 1.15], ['whistle_short', 0.6], ['whistle_short', 0.6], ['whistle_long', 0]] as const;
 /** The knock: five blows, the pattern in the four gaps (s). */
@@ -152,6 +163,12 @@ export class Story implements System, Stage {
     });
     bus.on('script', ({ key, value }) => {
       if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+      // (a warning: whoever is talking is talked over)
+      else if (key === 'shout') {
+        this.barks.length = 0;
+        for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+      }
+      else this.heard(`script:${key}`);
     });
   }
   private wantName = false;
@@ -255,18 +272,110 @@ export class Story implements System, Stage {
     return o?.type === 'event' && o.event === 'script' && o.key?.startsWith('scene:') ? o.key.slice(6) : null;
   }
 
+  private fading = false;
+  /** How often each scene has thrown, since this page was opened. */
+  private readonly crashes = new Map<string, number>();
+  /** The scene that is on is told in words alone (it would not play). */
+  private bare = false;
+
+  /** A scene threw: said loudly, for the tests, the Judge and anybody with the console open. */
+  private crashed(id: string, error: unknown): void {
+    const n = (this.crashes.get(id) ?? 0) + 1;
+    this.crashes.set(id, n);
+    console.error(`SCENE CRASH ${id}, ${n} of ${CRASHES}${n >= CRASHES ? ': told in words from here' : ''}`, error);
+  }
+
+  /** Reserve the whole transition. The scene's own clock starts after the fade.
+   * A refused call leaves its quest or opening trigger in place for a retry. */
+  fadeTo(id: string, seconds: number, place: () => void): boolean {
+    if (this.fading || this.director.scene || this.dead() || this.seen(id) || !getScene(id)) return false;
+    this.fading = true;
+    try {
+      this.hold(true);
+    } catch (error) {
+      this.fading = false;
+      this.hold(false);
+      throw error;
+    }
+    this.later(seconds, () => {
+      this.fading = false;
+      try {
+        if (this.dead() || this.seen(id)) return;
+        try {
+          place();
+        } catch (error) {
+          this.crashed(id, error);
+          // (the third time it is told where they stand)
+          if (this.crashes.get(id)! < CRASHES) throw error;
+        }
+        this.play(id);
+      } finally {
+        if (!this.director.scene || this.director.scene.free) this.hold(false);
+        if (!this.director.scene) this.page.black(0, 0.4);
+      }
+    });
+    return true;
+  }
+
   play(id: string): boolean {
     const def = getScene(id);
-    if (!def || !this.director.play(def)) return false;
+    if (!def || this.fading || this.director.scene) return false;
+    if ((this.crashes.get(id) ?? 0) >= CRASHES) return this.tell(def);
+    try {
+      if (!this.director.play(def)) return false;
+      this.page.hush();
+      this.set = makeSet(def, this.g, this);
+      this.g.combat.putAway();
+      readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
+      // everybody in it stands still for it, whatever work they were about
+      this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
+      for (const n of this.still) n.talking = true;
+      this.set?.begin();
+      return true;
+    } catch (error) {
+      this.abort(error);
+      throw error;
+    }
+  }
+
+  /**
+   * It has thrown three times and would throw for ever, and its quest would
+   * never go on. So its words are told, over black, with the skip and the one
+   * tap it waits for; no lens, no set, nobody moved.
+   */
+  private tell(def: SceneDef): boolean {
+    if ((this.crashes.get(def.id) ?? 0) > CRASHES) {
+      // (even that threw)
+      if (this.dead() || this.seen(def.id)) return false;
+      this.commit(def.id);
+      return true;
+    }
+    const events = def.events?.filter((e) => TOLD.has(e.do));
+    if (!this.director.play({ ...def, shots: [], events })) return false;
+    this.bare = true;
     this.page.hush();
-    this.set = makeSet(def, this.g, this);
-    this.g.combat.putAway();
-    readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
-    // everybody in it stands still for it, whatever work they were about
-    this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
-    for (const n of this.still) n.talking = true;
-    this.set?.begin();
+    if (!def.free) this.page.black(1, 0.4);
     return true;
+  }
+
+  /** An exception is not an outcome. Return the controls before touching the set. */
+  private abort(error: unknown): void {
+    const id = this.director.scene?.id;
+    if (id) this.crashed(id, error);
+    this.bare = false;
+    this.hold(false);
+    this.director.cancel();
+    this.page.subtitle(null);
+    speak(null, 0);
+    this.page.closeSheet();
+    this.page.roll(null);
+    this.rollFrom = -1;
+    for (const n of this.still) n.talking = false;
+    this.still = [];
+    const set = this.set;
+    this.set = null;
+    this.page.black(0, 0.4);
+    set?.strike();
   }
   private still: NpcActor[] = [];
   /** What the scene that is on is played in (sets/), if it has one of its own. */
@@ -276,10 +385,12 @@ export class Story implements System, Stage {
 
   hold(on: boolean): void {
     const g = this.g;
-    if (on === this.held) return;
+    const changed = on !== this.held;
     this.held = on;
-    this.page.held(on);
+    g.state.sceneHeld = on;
     input.take('scene', on);
+    this.page.held(on && !this.fading);
+    if (!changed) return;
     if (on) {
       if (g.horse?.mounted) g.horse.dismount();
       g.rpg.panels.close();
@@ -342,6 +453,7 @@ export class Story implements System, Stage {
     const g = this.g, scene = this.director.scene;
     const drifter = Number(g.state.getFlag('drifter') ?? 0);
     speak(id, drifter);
+    if (this.bare) return;
     const line = this.gestures.line(id, drifter, scene?.id);
     if (!line || g.duels?.active || g.mobs?.inCombat) return this.gestures.cut();
     const body = (who: string) => who === 'player' ? g.player.anim :
@@ -415,15 +527,24 @@ export class Story implements System, Stage {
   /** What a scene leaves behind, however it ended. */
   private after(id: string): void {
     const g = this.g;
+    if (this.bare) this.page.black(0, 0.8);
+    this.bare = false;
     for (const n of this.still) n.talking = false;
     this.still = [];
     const set = this.set;
     this.set = null;
     set?.strike();
-    if (id === 'hand') this.later(0.05, () => this.opening.bank());
+    if (id === 'hand') {
+      // The hand is saved before the bank. A reload here must still reach Sato.
+      g.state.setFlag('opening:bank', 1);
+      this.opening.bank();
+    }
+    if (id === 'river') delete g.state.save.flags['opening:bank'];
     if (id === 'dollar') {
       this.cast.off('jim');
       this.jimShown = false;
+      // who was shot is said, however the scene ended
+      if (this.director.last?.why !== 'end' || !getScene('dollar')?.lines?.some((l) => l.id === '4.19')) this.later(1, () => this.bark('4.19'));
       // no walk between: he has stood up, and so have you
       this.later(0.4, () => {
         if (g.state.getFlag('script:duel:open:act_duel_dandy_jim')) g.duels.start('act_duel_dandy_jim');
@@ -473,8 +594,13 @@ export class Story implements System, Stage {
     // (the pause menu is up over the scene: the keys are its own)
     this.page.away = this.g.paused;
     if (this.g.paused) return;
-    if (d.waiting && this.page.takeTap()) d.tap();
-    else d.hold(this.page.skipping, real);
+    try {
+      if (d.waiting && this.page.takeTap()) d.tap();
+      else d.hold(this.page.skipping, real);
+    } catch (error) {
+      this.abort(error);
+      throw error;
+    }
   }
 
   /** Before anybody has looked where the drifter is standing: they may be about to stand somewhere else. */
@@ -484,13 +610,18 @@ export class Story implements System, Stage {
     this.boot();
   }
 
-  update(dt: number): void {
-    const g = this.g;
+  private advance(dt: number): void {
     this.clock += dt;
     for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i]!.at <= this.clock) this.queue.splice(i, 1)[0]!.fn();
+  }
+
+  update(dt: number): void {
+    const g = this.g;
+    this.advance(dt);
+    if (g.state.getFlag('opening:bank') && !this.fading && !this.director.scene && !this.dead() && !this.seen('river')) this.opening.bank();
     this.cast.update(dt);
     this.opening.update(dt);
-    if (!this.opening.on) {
+    if (!this.opening.on && !this.fading) {
       this.chase.update(dt);
       this.triggers(dt);
     }
@@ -498,8 +629,13 @@ export class Story implements System, Stage {
       g.player.iframes = Math.max(g.player.iframes, 0.3);
       if (g.mobs.inCombat) g.mobs.calm();
     }
-    this.set?.tick(this.director.t, dt);
-    this.director.update(dt, g.gfx.camera.aspect);
+    try {
+      this.set?.tick(this.director.t, dt);
+      this.director.update(dt, g.gfx.camera.aspect);
+    } catch (error) {
+      this.abort(error);
+      throw error;
+    }
     this.page.soft(this.director.filming);
     // (the roll keeps the scene's own time, so a skip takes it along)
     if (this.rollFrom >= 0) {
@@ -568,7 +704,12 @@ export class Story implements System, Stage {
       const stops = cage.def.stops;
       if (cage.y < (stops[0]! + stops.at(-1)!) / 2) {
         cage.stuck = true;
-        if (!this.play('knock')) cage.stuck = false;
+        let on = false;
+        try {
+          on = this.play('knock');
+        } finally {
+          if (!on) cage.stuck = false;
+        }
       }
     }
     // up the wall, the first time
@@ -577,6 +718,7 @@ export class Story implements System, Stage {
     const loco = g.train.riding;
     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
 
+    this.walkHome();
     if (!this.calm(dt)) return;
     if (this.wantRecap) {
       this.wantRecap = false;
@@ -608,6 +750,27 @@ export class Story implements System, Stage {
       return;
     }
   }
+
+  /** Amos walks home by the rim with you, and has a word to say on the way. */
+  private walkHome(): void {
+    const g = this.g;
+    const a = this.npcAt('amos');
+    if (!a) return;
+    if (this.step('mq02') !== 5 || a.place !== 'amos_home') {
+      if (this.walk) a.led = this.walk = null;
+      return;
+    }
+    if (this.walk) return;
+    const w = (this.walk = startWalk(HOME_BY_THE_RIM, g.player.pos));
+    let said = SAID_AT.filter((m) => m < w.s).length;
+    a.led = (dt) => {
+      const s = stepWalk(w, g.player.pos, dt, !inSight(g.gfx.camera, a.pos));
+      if (s.waits) this.bark('2.28');
+      if (said < SAID_AT.length && w.s >= SAID_AT[said]! && a.dist < 14 && !this.barks.length) bus.emit('script', { key: `home:${++said}` });
+      return s;
+    };
+  }
+  private walk: Walk | null = null;
 
   private face(npc: string): void {
     const n = this.npcAt(npc);
@@ -649,12 +812,9 @@ export class Story implements System, Stage {
     const g = this.g;
     this.ending += dt;
     if (this.ending < 3) return;
-    this.ending = -1e9;
+    this.ending = 0;
     const tr = g.train;
-    this.page.black(1, 0.8);
-    // in the dark, Sam on the cord: it is what brings Ada down to the Halt
-    this.later(0.3, () => this.signal());
-    this.later(3.4, () => {
+    if (!this.fadeTo('count', 3.4, () => {
       tr.hold('story', 0);
       tr.speed = 0;
       const coach = tr.vehicles[4]!;
@@ -666,8 +826,10 @@ export class Story implements System, Stage {
       g.player.yaw = coach.yaw + Math.PI / 2;
       tr.riding = coach;
       this.page.black(0, 1.6);
-      if (!this.play('count')) this.commit('count');
-    });
+    })) return;
+    this.page.black(1, 0.8);
+    // in the dark, Sam on the cord: it is what brings Ada down to the Halt
+    this.later(0.3, () => this.signal());
   }
 
   /** "Here." is said: down onto the platform, beside Ada, and the train goes round again. */

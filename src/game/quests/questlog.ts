@@ -271,7 +271,7 @@ export class QuestLog implements IQuestLog {
       state: st,
       giver: def.giver,
       turnIn: def.turnIn,
-      summary: def.summary,
+      summary: def.turned && this.past(def.id, def.turned.step) ? def.turned.summary : def.summary,
       objectives,
       current,
       rewards: {
@@ -530,9 +530,10 @@ export class QuestLog implements IQuestLog {
         if (op === 'give') {
           const [item, n] = itemArg(arg);
           // gear handed over for the job goes straight into an empty slot: a loaned gun is for shooting
-          const left = this.state.giveItem(item, n);
-          if (left > 0) this.state.owe(item, left);
-          else if (n === 1) this.state.equipIfFree(item);
+          // (full bags do not come into it: the next step may need the thing in hand)
+          if (n === 1 && this.state.wearIfFree(item)) {
+            // in hand
+          } else this.state.grant(item, n);
         } else if (op === 'take') {
           const [item, n] = itemArg(arg);
           const have = this.state.inv.count(item);
@@ -769,7 +770,31 @@ export class QuestLog implements IQuestLog {
       const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
       if (next && npc && p) out.unshift(this.atNpc(at(next.id, `${next.name}: see ${npc.name}`, p, { npc: npc.id })));
     }
+    if (this.extra) out.push(this.extra);
     return out;
+  }
+
+  /** Something that is on just now and is no quest's (a happening): on the map after the quests. */
+  pointAt(wp: Waypoint | null): void {
+    this.extra = wp;
+    this.bump();
+  }
+  private extra: Waypoint | null = null;
+
+  /**
+   * Does the main story have the stage, so that nothing may start by chance? A
+   * chase and a walk with somebody have it wherever they go; a fight, a match,
+   * a duel, a scene or a ride has it all round its place; and whatever the step
+   * is, so has the last of the way to it.
+   */
+  mainHolds(p: V3): boolean {
+    const def = this.open().find((d) => d.kind === 'main');
+    const e = def && this.save[def.id]!;
+    const o = def && e!.state === 'active' ? def.objectives[e!.objective] : undefined;
+    if (o?.type === 'event' && (o.key === 'foreman:caught' || o.key === 'scene:rim')) return true;
+    const at = def ? this.waypointFor(def) : this.waypoints().find((w) => this.def(w.questId)?.kind === 'main');
+    const r = o?.type === 'event' || o?.type === 'kill' ? 250 : 80;
+    return !!at && Math.hypot(at.x - p.x, at.z - p.z) < r;
   }
 
   /** A waypoint to a person, moved onto them when the world knows where they stand. */
