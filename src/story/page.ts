@@ -104,8 +104,15 @@ export class StoryPage {
     this.el.sub.append(who, l.text);
   }
 
-  /** Words up the middle for a moment ("Get down!"). */
-  hint(text: string, sub = '', secs = 2.5): void {
+  /** What the words up now tell the player to press: the phone's one jump and dodge button is that while they stand. */
+  get names(): 'jump' | 'dodge' | null {
+    return this.hintLeft > 0 ? this.hintNames : null;
+  }
+  private hintNames: 'jump' | 'dodge' | null = null;
+
+  /** Words up the middle for a moment ("Get down!"); `names`, the action they tell the player to press. */
+  hint(text: string, sub = '', secs = 2.5, names: 'jump' | 'dodge' | null = null): void {
+    this.hintNames = names;
     this.el.hint.replaceChildren(text);
     if (sub) {
       const s = document.createElement('small');

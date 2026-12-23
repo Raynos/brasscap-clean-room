@@ -150,6 +150,10 @@ export interface ThumbFacts {
   prompt: boolean;
   /** At the edge of a drop, or against something only a jump clears. */
   gap: boolean;
+  /** Something low enough to jump stands ahead of the stick (gap.ts `lowAhead`). */
+  low?: boolean;
+  /** What the words up on the screen tell them to press, when that is this button. */
+  hint?: 'jump' | 'dodge' | null;
   /** A marked blow is coming down on them. */
   marked?: boolean;
   /** Hurt, with a tonic to drink. */
@@ -176,12 +180,14 @@ export function thumbsShown(f: ThumbFacts): Set<ThumbId> {
 }
 
 /**
- * What dodge does now: at the edge of a gap, and up on anything that jumps or is jumped off, it jumps.
- * Never with a marked blow coming: on the roof of a train there is always an edge ahead, and the roll is what saves them.
+ * What dodge does now. Up on anything that jumps or is jumped off, it jumps. Then the words on the screen are
+ * obeyed, so that a hint is always true. Then it jumps with something low ahead, foes or not, and at the edge of a
+ * gap; but an edge never takes the roll away with a marked blow coming: on the roof of a train there is always one.
  */
-export function dodgeDoes(f: Pick<ThumbFacts, 'gap' | 'ride' | 'marked'>): Action {
+export function dodgeDoes(f: Pick<ThumbFacts, 'gap' | 'low' | 'hint' | 'ride' | 'marked'>): Action {
   if (f.ride === 'horse' || f.ride === 'wire' || f.ride === 'ladder' || f.ride === 'cab') return 'jump';
-  return f.gap && !f.marked ? 'jump' : 'dodge';
+  if (f.hint) return f.hint;
+  return f.low || (f.gap && !f.marked) ? 'jump' : 'dodge';
 }
 
 /** With the blade in hand the aim button draws the gun. */

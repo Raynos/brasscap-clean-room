@@ -1088,13 +1088,13 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   d.post(448.8, g.heightAt(448.8, 255.3), 255.3, 0.32, 0.5);
   d.place(444.3, 257.5, Math.PI + 0.25, (m) => hayWagon(m));
   d.solid(444.3, 257.5, Math.PI + 0.25, g.heightAt(444.3, 257.5), 0, 1.0, 0, 1.0, 1.1, 1.85);
-  // (on the wagon's far side from the yard: on the near one they made a pocket with it on the run from the post)
-  d.place(442.9, 259.75, 0.4, (m) => {
+  // (close against the wagon, clear of the lane between it and the rock: runs from the post go through there)
+  d.place(442.55, 257.2, 0.4, (m) => {
     hayBale(m, 0, 0, 0, 0);
     hayBale(m, 0.2, 0, 0.62, 0.15);
     hayBale(m, 0.1, 0.46, 0.3, 1.5);
   });
-  d.solid(442.9, 259.75, 0.4, g.heightAt(442.9, 259.75), 0.1, 0.45, 0.3, 0.6, 0.5, 0.6);
+  d.solid(442.55, 257.2, 0.4, g.heightAt(442.55, 257.2), 0.1, 0.45, 0.3, 0.6, 0.5, 0.6);
   keep.push({ x: 445.5, z: 256.5, r: 5.5 });
 
   // ------------------------------------------------ the west feed ground: haystack, racks, salt
