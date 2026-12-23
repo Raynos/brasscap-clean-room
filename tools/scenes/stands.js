@@ -38,16 +38,19 @@ const trestle = async (g, kill) => {
 
 const STANDS = {
   rises: {
+    car: true,
     frames: [1.83, 3.31, 5.62],
     title: '13  She rises (quest 13, free)', query: 'new&opening=none&peace', settle: 0.5,
     async setup(g) { await trestle(g, false); },
   },
   falls: {
+    car: true,
     frames: [0.4, 2.34, 4.32, 5.49, 6.94],
     title: '14  She falls (quest 13)', query: 'new&opening=none&peace', settle: 0.8,
     async setup(g) { await trestle(g, true); },
   },
   scales: {
+    again: true, settle: 0.8,
     frames: [0.72, 2.76, 4.27, 6.5, 8.45, 9.53],
     title: '10  The wall has scales (quest 11)', query: 'new&opening=none&poi=pump_house',
     async setup(g) {
@@ -66,6 +69,7 @@ const STANDS = {
     },
   },
   wakes: {
+    again: true, settle: 0.8,
     frames: [1.48, 5.46, 6.31, 7.74, 9.47, 11.88, 14.85],
     title: '12  She wakes (quest 12)',
     query: 'new&opening=none&poi=mother_lode',
@@ -133,6 +137,7 @@ const STANDS = {
     },
   },
   bess: {
+    car: true,
     frames: [0.98, 2.64, 3.62, 4.56],
     title: '8  Boiler Bess (quest 8, yields)',
     query: 'new&opening=none',
