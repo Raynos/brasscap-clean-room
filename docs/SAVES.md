@@ -32,6 +32,11 @@ and loads the newer game when it is next looked at. The title writes
 nothing at all. The backup is only replaced by a save that reads back
 and is newer. `src/game/rules/save-tabs.test.ts` holds all of this.
 
+When this build must write over a backup made by a NEWER build, it first
+moves that backup to a third key, the slot's name with `.newer` on the
+end (one copy, never replaced). Nothing reads that key back yet. The
+build that next raises `SAVE_VERSION` should look there and offer it.
+
 ## The world stamp
 
 `src/physics/stamp.ts` takes a fingerprint of the world right after
