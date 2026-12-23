@@ -12,7 +12,8 @@ import { doorHole, doorIn, holeOf, wall, windowIn, type Near, type WindowSpec } 
 import { chamber, galleryPath } from '../mines';
 import { ENGINE, boiler, dial, engine, risingMain } from './pump-house';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, bench, crate, lanternBody } from '../props/town';
+import { WOOD, barrel, bench, crate, lanternBody, made } from '../props/town';
+import { coffeePot, cup } from './furniture';
 import { bowlY, emit, flat, inAir, reach, roofY, rubble, sagLine, shaftStation, toolRack, tube } from './mines-south';
 import { chamberLamps, hang, oreCart } from './workings';
 
@@ -756,9 +757,8 @@ function cookhouse(d: Dresser, FY: number): void {
       for (const sx of [-0.4, 3.4]) m.rod([sx, 1.08, 0.4], [sx, 1.85, 1.16], 0.025, 0.025, 4, TIM_D, 0);
       // tin plates and mugs on the counter, the coffee pot
       for (let i = 0; i < 4; i++) m.cyl(0.1 + i * 0.03, 1.09 + i * 0.025, 1.1 + i * 0.025, 0.2, 0.13, 0.13, 8, 0x9a9ea2, 0.6);
-      for (let i = 0; i < 4; i++) m.box(0.75 + i * 0.16, 1.14, 0.25 + (i % 2) * 0.1, 0.09, 0.11, 0.09, i % 2 ? 0x9a9ea2 : 0x3d5a80, 0.5);
-      m.cyl(2.6, 1.09, 1.42, 0.16, 0.14, 0.1, 7, 0x3d5a80, 0.5);
-      m.box(2.78, 1.3, 0.16, 0.14, 0.04, 0.04, 0x3d5a80, 0.5);
+      for (let i = 0; i < 4; i++) cup(m, 0.75 + i * 0.18, 1.085, 0.23 + (i % 2) * 0.13, 0.5 + i * 1.3, i % 2 > 0);
+      if (!made(m, 'coffee_pot', 2.6, 1.085, 0.16, 0.3)) coffeePot(m, 2.6, 1.085, 0.16);
       m.blob(1.9, 1.17, 0.2, 0.2, 0.09, 0.13, 6, 3, 0xb8894a, 0);
       // roof of tin sheets, sloping to the front
       {
@@ -785,7 +785,7 @@ function cookhouse(d: Dresser, FY: number): void {
       m.cyl(1.95, 0.95, 1.15, -2.85, 0.2, 0.2, 7, 0x4a4a4e, 0.5);
       m.cyl(2.45, 0.95, 1.25, -3.1, 0.16, 0.13, 7, 0x3d5a80, 0.5);
       tbox(m, 1.6, 2.05, -3.6, 3.4, 0.05, 0.3, shade(PLANK, 0.8));
-      for (let i = 0; i < 9; i++) m.box(0.15 + i * 0.36, 2.19, -3.6, 0.16 + 0.1 * R(i), 0.2 + 0.14 * R(i + 3), 0.18, pick([0x8c2a22, 0x8a8f94, 0xb8a070, 0x3d5a5e] as Col[], R(i * 3.1)), 0.4);
+      for (let i = 0; i < 9; i++) if (!made(m, i % 3 === 1 ? 'coffee_pot' : 'preserves', 0.15 + i * 0.36, 2.075, -3.6, R(i) * 0.8 - 0.4)) m.box(0.15 + i * 0.36, 2.19, -3.6, 0.16 + 0.1 * R(i), 0.2 + 0.14 * R(i + 3), 0.18, pick([0x8c2a22, 0x8a8f94, 0xb8a070, 0x3d5a5e] as Col[], R(i * 3.1)), 0.4);
       m.box(-1.6, 1.7, -3.62, 2.6, 0.05, 0.05, IRON, 0.4);
       for (let i = 0; i < 5; i++) {
         m.push().translate(-2.7 + i * 0.55, 1.4 - 0.05 * (i % 2), -3.56).rotate(Math.PI / 2, 0, 0);
@@ -2404,8 +2404,13 @@ function singingCave(d: Dresser): void {
         tube(m, [-0.15, y, zz + 0.12], [0, y + 0.02, zz], 0.012, BONE);
         tube(m, [0.15, y, zz + 0.12], [0, y + 0.02, zz], 0.012, BONE);
       }
-      m.blob(0, 0.74, -0.14, 0.1, 0.11, 0.12, 6, 3, BONE, 0);
-      m.box(0, 0.66, -0.07, 0.09, 0.05, 0.07, shade(BONE, 0.8), 0);
+      m.push().translate(0, 0.63, -0.15).rotate(0.3, 0, 0);
+      const head = made(m, 'skull', 0, 0, 0, 0);
+      m.pop();
+      if (!head) {
+        m.blob(0, 0.74, -0.14, 0.1, 0.11, 0.12, 6, 3, BONE, 0);
+        m.box(0, 0.66, -0.07, 0.09, 0.05, 0.07, shade(BONE, 0.8), 0);
+      }
       // legs out in front, one arm in his lap, one fallen to the cage
       tube(m, [-0.1, 0.1, 0.05], [-0.16, 0.06, 0.5], 0.026, BONE);
       tube(m, [-0.16, 0.06, 0.5], [-0.14, 0.04, 0.95], 0.022, BONE);

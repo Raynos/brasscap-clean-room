@@ -33,13 +33,17 @@ describe('the opening', () => {
       g: {
         world: { rail: { portals: [] } }, train: { vehicles: Array(8).fill(car), hold() {}, jump() {}, path: { length: 900 } },
         player: { pos }, gfx: { camera: { position: { copy } } }, cam: { cutArm }, terrain: {}, mobs: { spawn() {} },
+        hud: { root: { classList: {contains: () => true} } },
       },
       st: { signal() {}, page: { black, hint() {} }, later, cast: { bring: () => ({ at: () => ({ anim: { play() {} } }) }) } },
       put() {}, hang() {}, storm() {},
     });
     opening.start(mode);
+    expect(opening.waitingForCue).toBe(mode === 'roof');
     expect(black.mock.calls).toEqual([[mode === 'roof' ? 0 : 1, 0]]);
     if (mode === 'roof') {
+      later.mock.calls[0]![1]();
+      expect(opening.waitingForCue).toBe(false);
       expect(cutArm).toHaveBeenCalledWith(2.1, 0.2);
       expect(copy).toHaveBeenCalledWith(pos);
     } else {
