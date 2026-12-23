@@ -83,6 +83,32 @@ afterAll(() => {
 });
 
 describe('touch', () => {
+  it('prompt words tap on release, drag to look, and ignore a cancelled tap', () => {
+    const words = new FakeEl();
+    const unbind = input.bindButton(words as unknown as HTMLElement, 'interact', { tapOrLook: true });
+    fire(words, 'pointerdown', P(23, 320, 620));
+    frame();
+    expect(input.pressed('interact')).toBe(false);
+    end();
+    fire(words, 'pointerup', P(23, 323, 620));
+    frame();
+    expect(input.pressed('interact')).toBe(true);
+    end();
+    fire(words, 'pointerdown', P(24, 320, 620));
+    fire(words, 'pointermove', P(24, 332, 620));
+    fire(words, 'pointermove', P(24, 371, 620));
+    fire(words, 'pointerup', P(24, 320, 620));
+    expect(frame().lx).toBeGreaterThan(0);
+    expect(input.pressed('interact')).toBe(false);
+    end();
+    fire(words, 'pointerdown', P(25, 320, 620));
+    fire(words, 'pointercancel', P(25, 320, 620));
+    frame();
+    expect(input.pressed('interact')).toBe(false);
+    end();
+    unbind();
+  });
+
   it('starts on touch device', () => {
     expect(input.device).toBe('touch');
   });

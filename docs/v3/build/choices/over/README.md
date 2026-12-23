@@ -43,3 +43,42 @@ Keep the lanterns against the dark stakes and the narrow sunlit cliff slot.
 6. Hang a 70 cm red hand pennant on the tower rail beside a rolled bedroll.
 
 The painting drops some outer spikes. Keep the original defensive line.
+
+## [The Brass Bell](saloon.jpg)
+
+Keep the sign’s lettering and the stepped gold cornice against the clouds.
+
+1. Take the porch ceiling to plum #351e35 and the open doorway a shade deeper.
+2. Show a 1.2 m strip of amber bottle shelves through the existing entrance.
+3. Tint the upper panes violet #695577 above cream curtains and warm sills.
+4. Catch a 2 cm gold edge on sunlit battens and the two worn entry treads.
+5. Hang a 28 cm brass bell from a black hook on the post left of the door.
+6. Put a 45 cm rope coil on the left hitch rail and red blooms by the bench.
+
+Use the original rail length and post positions so the approach stays open.
+
+## [Canyon floor](canyon-floor.jpg)
+
+Keep the cliff’s outer profile and the watchtower’s scale against it.
+
+1. Fan three 3–7 m sandstone slabs down from the left behind the stockade.
+2. Fill the seams below the slabs with 10–60 cm chips thinning to the right.
+3. Cool the cliff face above the tower to #50334c below the orange rim.
+4. Set two 2 m mesquites in the scree, one each side of the tower silhouette.
+5. Break three existing strata with 15 cm lips, gold above and plum below.
+6. Set a 75 cm sage bedroll, two boxes and a white pot by the red hand tent.
+
+The paint repeats the ledges too regularly. Break each lip off at a fracture.
+
+## [Lazy K](lazy-k.jpg)
+
+Keep the red barn’s white outline and the open route right of the well.
+
+1. Place a 1.4 m longhorn by the right rail and a dark one under the lean-to.
+2. Pull roof shade to slate #494260 and let the barn door recess go near black.
+3. Wear a 1.8 m pale track from the near fence to the barn with paired prints.
+4. Ground the left cliff with 1 m slabs, prickly pear and one 2 m mesquite.
+5. Move the existing pail beside the trough onto a 60 cm blue-grey damp patch.
+6. Loop 40 cm of rope over the near hitch rail and bank straw at its feet.
+
+Keep the barn hoist, the hay load and enough space to pass the cattle.

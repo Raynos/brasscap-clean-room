@@ -15,7 +15,9 @@ import { poi } from '../world/pois';
 import { getDef } from './data';
 import { getEnemy } from './data/enemies';
 import type { EnemyDef, WeaponClass } from './defs';
+import { NOT_HERE, NO_MUSIC, blowCues, due, worldIn } from './foley';
 import type { Game, System } from './game';
+import type { Mob } from './mobs/mob';
 import { groundOf, type Ground } from './underfoot';
 
 // ================================================================ cues
@@ -152,7 +154,7 @@ export interface MusicInputs {
   /** Horizontal metres to Boot Hill or the mission, whichever is nearer. */
   gravesDist?: number;
   /** What the story is doing: everybody out of the mine, the count at the halt, or a place for the main theme. */
-  story?: 'run' | 'count' | 'theme' | null;
+  story?: 'run' | 'count' | 'theme' | 'silence' | null;
 }
 
 /** Bosses with a track of their own. Boiler Bess has the train's. */
@@ -264,6 +266,13 @@ export class AudioBridge implements System {
   /** Seconds left of the main theme over the ending, and how the last quest stood when last looked at. */
   private ending = 0;
   private lastQuest: string | null = null;
+  /** Seconds of quiet left before the theme answers the whistle. */
+  private hushed = 0;
+  /** The scene that is on, and how much of it has been heard. */
+  private readonly scene = { id: '', t: -1 };
+  /** Of each creature: which of its attacks was last heard, and how far into it. */
+  private readonly blows = new WeakMap<Mob, { n: number; t: number }>();
+  private scuttleT = 0;
   /** The nearest thing that goes under the ground: which it is, whether it is under, and the sound it makes there. */
   private readonly under = { uid: -1, down: false, name: '', loop: null as LoopHandle | null };
 
@@ -327,6 +336,7 @@ export class AudioBridge implements System {
   /** Play a gameplay cue (same mapping as the 'sfx' event). */
   cue(name: string, pos?: V3, vol = 1): void {
     const g = this.game;
+    if (NOT_HERE[this.scene.id]?.has(name)) return;
     if (LOUD.test(name)) this.sinceShot = 0;
     let weapon: WeaponClass | null | undefined;
     if (name === 'reload' || name === 'reload_done') weapon = g.combat?.current?.cls;
@@ -400,7 +410,10 @@ export class AudioBridge implements System {
     if (mobs && mobs.inCombat > 0) this.sinceCombat = 0;
     else this.sinceCombat += dt;
     if (this.victory > 0) this.victory -= dt;
-    if (this.ending > 0) this.ending -= dt;
+    if (this.hushed > 0) this.hushed -= dt;
+    else if (this.ending > 0) this.ending -= dt;
+    this.foley();
+    this.creatures(dt);
 
     // low health heartbeat
     const st = g.state;
@@ -447,6 +460,60 @@ export class AudioBridge implements System {
     u.uid = near?.uid ?? -1;
     u.down = near?.burrowed ?? false;
     if (near) u.loop?.setPos(near.wpos);
+  }
+
+  /** The sounds of the scene that is on, each on its frame. */
+  private foley(): void {
+    const s = this.scene;
+    const d = this.game.story?.director;
+    const id = d?.scene?.id ?? '';
+    if (id !== s.id) {
+      // the bank is over: the whistle has the last word, and then the theme, all the way to the Halt
+      if (s.id === 'river') {
+        this.hushed = 2.8;
+        this.ending = 45;
+      }
+      // (black, and the river carrying them, before the bank)
+      if (s.id === 'hand') this.hushed = 9;
+      if (NO_MUSIC.has(id) || NO_MUSIC.has(s.id)) this.envT = 0;
+      s.id = id;
+      s.t = -1;
+    }
+    if (!d || !id || d.t <= s.t) return;
+    for (const c of due(id, s.t, d.t)) this.play(c.name, { vol: c.vol, pitch: c.pitch });
+    s.t = d.t;
+  }
+
+  /** What a creature sounds like as it draws back and as it lands, and a crawler's legs. */
+  private creatures(dt: number): void {
+    this.scuttleT -= dt;
+    let legs = 18;
+    let who: Mob | null = null;
+    for (const m of this.game.mobs?.list ?? []) {
+      if (m.dead || m.def.rig === 'humanoid') continue;
+      if (m.def.rig === 'crawler' && m.aggro && !m.blow && Math.hypot(m.vel.x, m.vel.z) > 1) {
+        const d = this.dist(m.wpos);
+        if (d < legs) {
+          legs = d;
+          who = m;
+        }
+      }
+      const a = m.blow;
+      if (!a) continue;
+      let b = this.blows.get(m);
+      if (!b) this.blows.set(m, (b = { n: -1, t: 0 }));
+      const t = m.blowT - a.windup;
+      const from = b.n === m.attacks ? b.t : -Infinity;
+      if (b.n !== m.attacks || (t >= 0 && b.t < 2)) {
+        for (const c of blowCues(m.def, a)) if (c.t < 0 ? from === -Infinity : c.t > from && c.t <= t) this.play(c.name, { pos: m.wpos, vol: c.vol, pitch: c.pitch });
+      }
+      b.n = m.attacks;
+      b.t = t;
+    }
+    if (who && this.scuttleT <= 0) {
+      this.scuttleT = 0.42;
+      this.play('scuttle', { pos: who.wpos });
+    }
   }
 
   /** ~4x a second: where are we, what should it sound like. */
@@ -516,6 +583,8 @@ export class AudioBridge implements System {
       hush,
     });
     const a = this.amb;
+    const world = worldIn(this.scene.id, this.scene.t);
+    if (world < 1) for (const k of Object.keys(tgt) as (keyof Ambience)[]) if (k !== 'cave') tgt[k] *= world;
     for (const k of Object.keys(a) as (keyof Ambience)[]) a[k] += (tgt[k] - a[k]) * (tgt[k] < a[k] && (k === 'birds' || k === 'insects') ? 0.9 : 0.35);
     audio.setAmbience(a);
 
@@ -545,8 +614,9 @@ export class AudioBridge implements System {
   }
 
   /** The two stretches of the story that have music of their own, wherever they happen. */
-  private storyBeat(): 'run' | 'count' | 'theme' | null {
+  private storyBeat(): 'run' | 'count' | 'theme' | 'silence' | null {
     const g = this.game;
+    if (this.hushed > 0 || NO_MUSIC.has(g.story?.director.scene?.id ?? '')) return 'silence';
     const q = g.state.save.quests;
     if (q['mq12']?.state === 'active' && q['mq12'].objective === 10) return 'run';
     const end = q['mq13'];
@@ -588,6 +658,7 @@ export class AudioBridge implements System {
     r.trucks = Math.max(3, car.zb - car.za);
     r.speed = tr.speed;
     r.riding = !!tr.riding;
+    r.level = worldIn(this.scene.id, this.scene.t);
     const rail = g.world.rail;
     const in_ = r.riding && rail.kindAt(tr.s - car.off) === 'tunnel' ? 1 : 0;
     r.bore += (in_ - r.bore) * 0.12;
@@ -820,6 +891,9 @@ export class AudioBridge implements System {
         const d = getEnemy(defId);
         const m = this.mob(uid);
         if (!d || !m) return;
+        // (nobody shouts across a scene they are not in)
+        const on = this.game.story?.director.scene;
+        if (on && !on.free) return;
         const v = enemyVoice(d).aggro;
         this.play(v.name, { pos: m.wpos, vol: v.vol, pitch: v.pitch });
       }),

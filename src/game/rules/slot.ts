@@ -11,17 +11,22 @@ export function slotSnapshot(): (string | null)[] {
   }
 }
 
-export function previewSlot([main, backup]: readonly (string | null)[]): boolean {
+export function previewSlot(slot: readonly (string | null)[]): boolean {
+  return titleSlot(slot).hasSave;
+}
+
+export function titleSlot([main, backup]: readonly (string | null)[]): { hasSave: boolean; msg: string } {
   for (const text of [main, backup]) {
     if (!text) continue;
     try {
       const raw = JSON.parse(text);
       const v = typeof raw?.v === 'number' ? raw.v : raw?.version;
-      if (typeof v === 'number' && v > SAVE_VERSION) return false;
+      if (typeof v === 'number' && v > SAVE_VERSION)
+        return { hasSave: false, msg: 'Your save needs a newer version. Reload to continue.' };
       if ((v === 2 || v === SAVE_VERSION) && typeof raw.world === 'string' && raw.world &&
           typeof raw.level === 'number' && raw.equipped && typeof raw.equipped === 'object' &&
-          !Array.isArray(raw.equipped) && Array.isArray(raw.bags)) return true;
+          !Array.isArray(raw.equipped) && Array.isArray(raw.bags)) return { hasSave: true, msg: 'Your horse is saddled' };
     } catch { /* broken primary, try its backup */ }
   }
-  return false;
+  return { hasSave: false, msg: 'A long way from Fort Mercy' };
 }

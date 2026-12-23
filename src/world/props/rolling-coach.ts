@@ -10,14 +10,15 @@ const iron = 0x28242b;
 const sides = [-1, 1];
 const bay = 10.2 / 8;
 
-export function coachBody(m: MeshBuilder, paint: Col, seed: number) {
+export function coachBody(m: MeshBuilder, paint: Col, seed: number, home = false) {
+  const trim = home ? 0x946338 : gold;
   // Open sashes. The lower half is lined in oak, so the green stays outside.
   for (const s of sides) {
     m.box(s * 1.405, 1.535, 0, 0.09, 0.85, 10.2, paint);
     m.box(s * 1.405, 3.25, 0, 0.09, 0.3, 10.2, paint);
     m.box(s * 1.35, 1.55, 0, 0.04, 0.82, 10.15, walnut);
     m.box(s * 1.35, 3.24, 0, 0.04, 0.28, 10.15, oak);
-    for (const y of [1.17, 1.92, 3.31]) m.box(s * 1.45, y, 0, 0.05, 0.045, 10.2, gold, 0.56);
+    for (const y of [1.17, 1.92, 3.31]) m.box(s * 1.45, y, 0, 0.05, 0.045, 10.2, trim, 0.56);
     for (let i = 0; i <= 8; i++) {
       const z = (i - 4) * bay;
       m.box(s * 1.395, 2.54, z * 0.973, 0.11, 1.18, i === 0 || i === 8 ? 0.28 : 0.13, paint);
@@ -25,47 +26,49 @@ export function coachBody(m: MeshBuilder, paint: Col, seed: number) {
       if (i === 8) break;
       const centre = (z + bay / 2) * 0.973;
       for (const edge of sides) {
-        m.box(s * 1.403, 2.54, centre + edge * 0.537, 0.129, 1.15, 0.062, gold, 0.44);
+        m.box(s * 1.403, 2.54, centre + edge * 0.537, 0.129, 1.15, 0.062, trim, 0.44);
         m.push().translate(s * 1.4, 3.064, centre + edge * 0.462).rotate(edge * 0.55, 0, 0);
-        m.box(0, 0, 0, 0.14, 0.09, 0.17, gold, 0.4).pop();
+        m.box(0, 0, 0, 0.14, 0.09, 0.17, trim, 0.4).pop();
       }
       m.box(s * 1.4, 2.8, centre, 0.084, 0.044, 1.06, walnut);
       m.box(s * 1.4, 1.98, centre, 0.23, 0.07, 1.15, oak);
-      m.box(s * 1.41, 3.09, centre, 0.115, 0.05, 1.1, gold, 0.42);
+      m.box(s * 1.41, 3.09, centre, 0.115, 0.05, 1.1, trim, 0.42);
     }
-    for (let i = 0; i < 4; i++) {
-      const z = (i - 1.5) * bay * 2;
-      m.box(s * 1.455, 1.55, z, 0.022, 0.56, 2.34, shade(paint, 1.35));
-      for (const d of sides) {
-        m.box(s * 1.473, 1.55 + d * 0.258, z, 0.02, 0.033, 2.18, gold, 0.45);
-        m.box(s * 1.473, 1.55, z + d * 1.13, 0.02, 0.39, 0.033, gold, 0.45);
-        for (const e of sides) m.box(s * 1.473, 1.55 + e * 0.212, z + d * 1.088, 0.03, 0.116, 0.093, gold, 0.5);
+    if (!home) {
+      for (let i = 0; i < 4; i++) {
+        const z = (i - 1.5) * bay * 2;
+        m.box(s * 1.455, 1.55, z, 0.022, 0.56, 2.34, shade(paint, 1.35));
+        for (const d of sides) {
+          m.box(s * 1.473, 1.55 + d * 0.258, z, 0.02, 0.033, 2.18, gold, 0.45);
+          m.box(s * 1.473, 1.55, z + d * 1.13, 0.02, 0.39, 0.033, gold, 0.45);
+          for (const e of sides) m.box(s * 1.473, 1.55 + e * 0.212, z + d * 1.088, 0.03, 0.116, 0.093, gold, 0.5);
+        }
       }
-    }
-    // Long benches, rolled front edge and iron legs.
-    for (let i = 0; i < 3; i++) {
-      m.box(s * (0.85 + i * 0.186), 1.613, 0.5, 0.18, 0.094, 6.6, shade(0x785842, 1 - i * 0.12));
-      m.box(s * 1.297, 1.77 + i * 0.158, 0.5, 0.058, 0.149, 6.6, shade(oak, 1 + i * 0.15));
-    }
-    m.box(s * 0.78, 1.54, 0.5, 0.065, 0.08, 6.6, walnut);
-    for (let j = -2.6; j < 4; j += 1.55) {
-      m.box(s * 0.91, 1.38, j, 0.09, 0.41, 0.105, walnut);
-      m.box(s * 1.03, 1.51, j, 0.54, 0.085, 0.105, iron);
+      // Long benches, rolled front edge and iron legs.
+      for (let i = 0; i < 3; i++) {
+        m.box(s * (0.85 + i * 0.186), 1.613, 0.5, 0.18, 0.094, 6.6, shade(0x785842, 1 - i * 0.12));
+        m.box(s * 1.297, 1.77 + i * 0.158, 0.5, 0.058, 0.149, 6.6, shade(oak, 1 + i * 0.15));
+      }
+      m.box(s * 0.78, 1.54, 0.5, 0.065, 0.08, 6.6, walnut);
+      for (let j = -2.6; j < 4; j += 1.55) {
+        m.box(s * 0.91, 1.38, j, 0.09, 0.41, 0.105, walnut);
+        m.box(s * 1.03, 1.51, j, 0.54, 0.085, 0.105, iron);
+      }
     }
 
     // A flat running surface exactly between the deck limits. The roof over
     // each platform stops below it, outside the jump.
     m.box(s * 0.78, 3.686, 0, 0.1, 0.515, 10.2, walnut);
-    m.box(s * 0.85, 3.921, 0, 0.094, 0.061, 10.2, gold, 0.5);
+    m.box(s * 0.85, 3.921, 0, 0.094, 0.061, 10.2, trim, 0.5);
     for (let i = -4; i < 4; i++) {
-      m.box(s * 0.833, 3.758, (i + 0.5) * bay, 0.018, 0.172, 1.1, [1.53, 0.79, 0.26]);
+      m.box(s * 0.833, 3.758, (i + 0.5) * bay, 0.018, 0.172, 1.1, home ? 0x413638 : [1.53, 0.79, 0.26]);
     }
     for (let i = 0; i < 13; i++) {
       m.push().translate(s * 1.157, 3.47, (i - 6) * 0.785).rotate(0, 0, -s * 0.31);
       m.box(0, 0, 0, 0.86, 0.119, 0.783, shade(iron, 0.92 + hash1(i + seed) * 0.39), 0.22).pop();
     }
     m.box(s * 1.52, 3.32, 0, 0.084, 0.148, 10.2, iron);
-    m.box(s * 0.769, 3.991, 0, 0.045, 0.038, 10.2, gold, 0.65);
+    m.box(s * 0.769, 3.991, 0, 0.045, 0.038, 10.2, trim, 0.65);
     for (let j = -2; j <= 2; j++) m.box(s * 0.69, 4, j * 2.42, 0.105, 0.019, 0.09, 0x513529, 0.3);
   }
   for (let i = 0; i < 13; i++) m.box((i - 6) * 0.21, 1.147, 0, 0.204, 0.078, 10.2, shade(0x443736, 0.68 + hash1(seed + i) * 0.66));
@@ -83,19 +86,24 @@ export function coachBody(m: MeshBuilder, paint: Col, seed: number) {
   for (const s of sides) {
     const z = 5.06 * s;
     // 0.78 by 1.04 m clear glass, centre y 2.59. No pane in front of the lens.
-    m.box(0, 1.59, z, 0.99, 0.96, 0.085, oak);
-    m.box(0, 3.241, z, 0.99, 0.262, 0.085, oak);
+    if (!home) m.box(0, 1.59, z, 0.99, 0.96, 0.085, oak);
+    m.box(0, 3.241, z, home ? 1.32 : 0.99, 0.262, 0.085, oak);
     m.box(0, 3.61, z, 1.58, 0.56, 0.08, paint);
-    m.box(0, 1.64, z + s * 0.05, 0.73, 0.54, 0.032, walnut);
+    if (!home) m.box(0, 1.64, z + s * 0.05, 0.73, 0.54, 0.032, walnut);
     m.box(0, 1.15, s * 5.69, 2.71, 0.081, 1.18, oak);
     for (const e of sides) {
-      m.box(0.445 * e, 2.57, z, 0.11, 1.14, 0.091, oak);
-      m.box(0.963 * e, 2.25, z, 0.926, 2.28, 0.088, paint);
-      m.box(0.519 * e, 2.25, z, 0.068, 2.19, 0.135, walnut);
-      m.box(0.415 * e, 2.59, z, 0.047, 1.052, 0.115, gold, 0.52);
-      m.box(0, 2.59 + e * 0.54, z, 0.87, 0.046, 0.115, walnut, 0.09);
-      for (const x of [0.47, 0.88, 1.32]) m.box(e * x, 1.65, s * 6.21, 0.048, 0.931, 0.048, gold, 0.5);
-      m.box(e * 0.9, 2.124, s * 6.21, 0.924, 0.059, 0.06, gold, 0.55);
+      if (home) {
+        m.box(1.036 * e, 2.25, z, 0.79, 2.28, 0.088, paint);
+        m.box(0.636 * e, 2.25, z, 0.068, 2.19, 0.135, walnut);
+      } else {
+        m.box(0.445 * e, 2.57, z, 0.11, 1.14, 0.091, oak);
+        m.box(0.963 * e, 2.25, z, 0.926, 2.28, 0.088, paint);
+        m.box(0.519 * e, 2.25, z, 0.068, 2.19, 0.135, walnut);
+        m.box(0.415 * e, 2.59, z, 0.047, 1.052, 0.115, gold, 0.52);
+        m.box(0, 2.59 + e * 0.54, z, 0.87, 0.046, 0.115, walnut, 0.09);
+      }
+      for (const x of [home ? 0.63 : 0.47, 0.88, 1.32]) m.box(e * x, 1.65, s * 6.21, 0.048, 0.931, 0.048, gold, 0.5);
+      m.box(e * (home ? 0.99 : 0.9), 2.124, s * 6.21, home ? 0.745 : 0.924, 0.059, 0.06, gold, 0.55);
       for (let i = 0; i < 3; i++) {
         m.box(e * (1.34 + i * 0.15), 0.91 - i * 0.29, s * 5.72, 0.33, 0.073, 0.74, walnut);
         m.box(e * (1.49 + i * 0.15), 0.93 - i * 0.29, s * 5.72, 0.043, 0.045, 0.75, gold);
@@ -103,7 +111,7 @@ export function coachBody(m: MeshBuilder, paint: Col, seed: number) {
       m.box(s * 1.018 + e * 0.212, 2.55, s * 5.235, 0.049, 2.71, 0.055, gold, 0.58);
     }
     for (let i = 0; i < 8; i++) m.box(s * 1.018, 1.42 + 0.33 * i, s * 5.245, 0.47, 0.044, 0.07, gold, 0.48);
-    m.box(-0.39, 2, s * 5.139, 0.102, 0.153, 0.076, gold, 0.5);
+    if (!home) m.box(-0.39, 2, s * 5.139, 0.102, 0.153, 0.076, gold, 0.5);
   }
 }
 

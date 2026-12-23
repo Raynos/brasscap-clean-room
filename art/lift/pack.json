@@ -1,0 +1,18 @@
+{
+  "place": "The five lifts: the Long Drop, the Powder Hoist and the mine cages. Sheet c15, and the board up-the-wall.",
+  "licence": "ours: art/lift/pieces.py",
+  "pieces": {
+    "lift_lever": {
+      "why": "in every cage, on the west rail: up (game/rides.ts turns it about its pin)",
+      "size": [0.08, 0.3, 0.07],
+      "max": [600, 120, 60],
+      "hangs": true
+    },
+    "lift_lever_down": {
+      "why": "in every cage, on the east rail: down",
+      "size": [0.08, 0.3, 0.07],
+      "max": [600, 120, 60],
+      "hangs": true
+    }
+  }
+}

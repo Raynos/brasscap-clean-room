@@ -236,6 +236,8 @@ export const MAT = {
   SILVER: 4,
   RIVERBED: 5,
   PLANK: 6,
+  /** The pale cap bed over a tunnel's mouth (ledges.ts). */
+  CAP: 7,
 } as const;
 
 /** Materials whose surfaces are underground (rendered as the "interior" set). */

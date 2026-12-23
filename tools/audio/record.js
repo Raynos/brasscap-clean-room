@@ -73,11 +73,14 @@
   setInterval(() => {
     const g = window.__bc?.game;
     if (!g?.player) return;
+    // (a scene's own clock, which runs slow when the machine does)
+    const d = g.story?.director;
+    if (d?.scene) put('clock', d.scene.id, Math.round(d.t * 1000) / 1000);
     const q = Object.entries(g.state.save.quests ?? {}).filter(([k, v]) => k.startsWith('mq') && v.state !== 'done' && v.state !== 'completed').map(([k, v]) => `${k}.${v.objective ?? v.state}`).join(' ');
     const p = g.player.pos;
-    const s = `${q}${g.train?.riding ? ' on the train' : ''}${g.horse?.mounted ? ' riding' : ''}${g.mobs?.inCombat ? ' fighting' : ''}`;
+    const s = `${q}${g.train?.riding ? ' on the train' : ''}${g.horse?.mounted ? ' riding' : ''}${g.mobs?.inCombat ? ' fighting' : ''}${g.story?.director?.scene ? ' scene ' + g.story.director.scene.id : ''}`;
     if (s !== step) put('at', (step = s), [Math.round(p.x), Math.round(p.y), Math.round(p.z)]);
-  }, 250);
+  }, 50);
   window.__rec = { take: () => JSON.stringify(ev.splice(0, 4000)), left: () => ev.length };
   return 'recording';
 })();

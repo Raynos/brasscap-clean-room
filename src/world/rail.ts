@@ -5,6 +5,7 @@ import { baulk, plate, quad, tbox } from './props/joinery';
 import type { MeshBuilder } from '../chars/build';
 import { shade, type Col } from '../chars/build';
 import { hash1 } from '../core/noise';
+import { lighting } from '../render/lit';
 import type { Dresser } from './dress';
 import { BALLAST, RIVER_Y, trackPath } from './layout';
 import * as THREE from 'three';
@@ -179,8 +180,9 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
       }
       const f = frame(s);
       const v = 0.86 + 0.28 * hash1(Math.floor(s / SUB) * 1.37);
-      const stone: Col = k === 'tunnel' ? shade(0x5a4f49, v) : shade(0x67615f, v);
-      const edge: Col = k === 'tunnel' ? shade(0x4a403b, v) : shade(0x776b63, v);
+      // (cold under the rock, as the bore's own walls are: base/mat.ts)
+      const stone: Col = k === 'tunnel' ? shade(0x4a4d62, v) : shade(0x67615f, v);
+      const edge: Col = k === 'tunnel' ? shade(0x3a3e54, v) : shade(0x776b63, v);
       const top = -RAIL_H - 0.05;
       bal.push([
         { p: local(f, -4.3, -BALLAST - 0.35), col: edge, gloss: 0 },
@@ -213,6 +215,7 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
     portal(d, f.x, f.y, f.z, yaw, portals.length);
     keep.push({ x: f.x, z: f.z, r: 9 });
   }
+  if (portals.length > 1) lighting.uMouths.value.set(portals[0]!.x, portals[0]!.z, portals[1]!.x, portals[1]!.z);
 
   // ---------------------------------------------------------------- the wire, and a clear right of way
   for (let s = 0; s < L; s += 6) {
@@ -221,7 +224,10 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
     keep.push({ x: f.x, z: f.z, r: 5.2 });
   }
   let poleI = 0;
+  // (Brasscap Halt has a pole of its own, behind the house: the line's came up through its platform beside Sato)
+  const halt = nearestTrackS(264, 206);
   for (let s = 14; s < L; s += 42) {
+    if (Math.abs(s - halt) < 17) continue;
     if (kindAt(s) !== 'grade' || kindAt(s - 6) !== 'grade' || kindAt(s + 6) !== 'grade') continue;
     const f = frame(s);
     const side = poleI++ % 2 ? 1 : 1;
