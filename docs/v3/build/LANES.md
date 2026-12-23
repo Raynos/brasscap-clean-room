@@ -62,6 +62,8 @@ above; the older lanes keep everything not named here.
 | Sound  | 5309 | audio: music, effects, ambience, the voice mix        |
 | Judge  | 5310 | docs/v3/checks, the simulated phone runs, playing.    |
 |        |      | Writes findings, never game code                      |
+| Motion | 5311 | chars/humanAnim, gait, stride, hitClips: how bodies   |
+|        |      | move, stand, fall and work (Codex Astra)              |
 
 - World keeps rock, light, sky, ground, rails, water, scatter and culling.
 - Story keeps quests, script, saves, the bot and recording the voices.
