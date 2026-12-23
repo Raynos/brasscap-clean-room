@@ -36,6 +36,14 @@ const _w = new THREE.Vector3();
 
 type Stage = 0 | 1 | 2;
 
+/** What to do about each of her moves in the open. */
+const TODO: Partial<Record<string, string>> = {
+  spit: 'Silver coming. Keep moving',
+  sweep: 'Jump her tail, or roll under it',
+  coil: 'Shoot her loose, or get off this car',
+  breath: 'Get to the next car',
+};
+
 export class QueenHunt implements System {
   /** The Queen, while she is in the world. */
   mob: Mob | null = null;
@@ -145,7 +153,7 @@ export class QueenHunt implements System {
   private todo(m: Mob, lunge: number): string {
     if (lunge > 0.9) return 'Strike while her teeth are in the roof';
     if (this.brass.called()) return 'She heard the brass. Keep away from it';
-    if (m.busy) return 'Get off the mark';
+    if (m.busy) return (m.mem.bore !== 1 && m.body instanceof QueenFoe && m.body.act && TODO[m.body.act.kind]) || 'Get off the mark';
     if (this.brass.lure.rung) return 'Keep your feet and shoot';
     // (the moment for somebody to say it aloud: Story plays 13.07 on this)
     if (!this.said.has('brass')) {
@@ -203,6 +211,7 @@ export class QueenHunt implements System {
     const g = this.g;
     this.stand();
     this.bites = 0;
+    this.struck = 0;
     const m = g.mobs.spawn(QUEEN, 0, 0, 0, 0, { frame: this.frame, camp: 'queen', level: BOSS_LEVELS[QUEEN] });
     if (!m) return;
     const frac = this.hp > 0 ? Math.min(this.hp, healthFor(drivenOff)) : healthFor(drivenOff);
@@ -259,7 +268,7 @@ export class QueenHunt implements System {
     const f = (this.framing ??= { rank: 'boss' });
     f.arm = this.g.train.driving ? undefined : bore ? BORE.arm : up ? 8.4 : 6;
     f.lift = this.g.train.driving ? undefined : bore ? -0.15 : up ? 1.5 : 0.6;
-    f.second = up ? (bore ? this.face : this.mob!.wpos) : null;
+    f.second = up ? (bore ? this.face : this.herself(this.mob!, dt)) : null;
     f.round = undefined;
     if (bore && up) {
       // three-quarter on: they are on one side of the picture and all of her head on the other, the lens as
@@ -270,6 +279,25 @@ export class QueenHunt implements System {
     }
     cam.director.ask('queen', f);
   }
+  /**
+   * Where she is, for the lens: her head while a blow is made with it. For the breath it is at the end of the car
+   * and the rest of her out at the side, and framed with the rest of her the drifter was in the corner.
+   */
+  private herself(m: Mob, dt: number): THREE.Vector3 {
+    const move = m.body instanceof QueenFoe ? m.body.act?.kind : undefined;
+    const byHead = move === 'spit' || move === 'slam' || move === 'breath' || move === 'below';
+    this.headW += ((byHead ? 1 : 0) - this.headW) * (1 - Math.exp(-dt * 3));
+    if (byHead) (m.body as QueenFoe).head(this.headOff).sub(m.wpos);
+    // (level with the rest of her: only the way to look is the head's)
+    this.seen.copy(m.wpos);
+    this.seen.x += this.headOff.x * this.headW;
+    this.seen.z += this.headOff.z * this.headW;
+    return this.seen;
+  }
+  private headW = 0;
+  /** From the rest of her to her head (kept from the last blow while the view goes back: the train has moved on). */
+  private headOff = new THREE.Vector3();
+  private seen = new THREE.Vector3();
   /** Which side the lens stands on under the rock (+1 the train's left, her head then on the right of the picture). */
   private lens: -1 | 1 = 1;
   private lantern = new THREE.Vector3();
@@ -306,6 +334,7 @@ export class QueenHunt implements System {
     const g = this.g;
     const tr = g.train;
     const pl = g.player;
+    this.dt = dt;
     this.marks.update(dt);
     this.brass.update(dt);
 
@@ -366,7 +395,6 @@ export class QueenHunt implements System {
       if (st.on && tr.speed < 0.6 && !this.stood) {
         this.stood = true;
         this.say('stand', '13.13');
-        this.job('Finish her while she is out of the river');
       }
     } else tr.hold('queen', inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
 
@@ -399,8 +427,12 @@ export class QueenHunt implements System {
 
     this.view(true, dt);
     this.landed(m, car);
+    this.others(m);
+    this.measure(m, car);
     this.call(m);
-    if (!this.stood) this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
+    // (standing on the trestle too: with the errand written over it nobody was told to jump her tail)
+    if (this.stood && !m.busy && !this.brass.called()) this.job('Finish her while she is out of the river');
+    else this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
     if (m.body instanceof QueenFoe) m.body.wall = Math.abs(this.lat) - 1.47;
 
     // ---- the ground she tears up
@@ -562,6 +594,88 @@ export class QueenHunt implements System {
     }
     return true;
   }
+
+  /** The car they are on, in the frame she fights from, for what is done to the whole of one. */
+  private measure(m: Mob, car: Vehicle): void {
+    // (not while a blow is coming: it was measured for that)
+    if (m.busy) return;
+    const deck = car.model.decks[0]!;
+    // (the engine has no roof to stand on)
+    m.mem.carHalf = car.model.kind === 'loco' || !this.g.train.riding ? 0 : (deck.maxZ - deck.minZ) / 2;
+    this.g.train.toWorld(car, _v.set(0, deck.y, (deck.minZ + deck.maxZ) / 2), _w);
+    this.node.worldToLocal(_w);
+    m.mem.carX = _w.x;
+    m.mem.carY = _w.y;
+    m.mem.carZ = _w.z;
+  }
+
+  /** What is seen and heard of the moves that are not a bite: before they land, and when they do. */
+  private others(m: Mob): void {
+    const foe = m.body;
+    if (!(foe instanceof QueenFoe)) return;
+    const g = this.g;
+    const a = foe.act;
+    const at = (x: number, y: number, z: number): THREE.Vector3 => this.node.localToWorld(_w.set(x, y, z));
+    const k = foe.side();
+    const half = foe.p.half;
+    if (a && (this.stirT -= this.dt) <= 0) {
+      this.stirT = 0.09;
+      if (a.kind === 'below' && a.t < a.windup) {
+        // told through the floor as well: the planks jump on the mark
+        const r = Math.random() * Math.PI * 2;
+        at(foe.mark.x + Math.cos(r) * 1.2, foe.mark.y + 0.06, foe.mark.z + Math.sin(r) * 2.2);
+        g.vfx.burst(_w, { n: 5, speed: [2, 5], dir: _v.set(0, 1, 0), cone: 0.4, life: [0.2, 0.5], size: [0.04, 0.12], color: [0.42, 0.28, 0.17], gravity: 14 });
+        g.cam.shake(0.05 + 0.12 * (a.t / a.windup));
+      } else if (a.kind === 'breath' && a.t < a.windup) {
+        // she draws it in: the dust of the whole roof goes into her mouth
+        for (let i = 0; i < 3; i++) {
+          at(foe.mark.x + (Math.random() - 0.5) * 2.4, foe.mark.y + 0.2 + Math.random() * 1.6, foe.mark.z + k * (Math.random() * 2 - 1) * half);
+          foe.head(_v).sub(_w).normalize();
+          g.vfx.burst(_w, { n: 2, speed: [9, 15], dir: _v, cone: 0.06, life: [0.35, 0.7], size: [0.06, 0.16], color: [0.95, 0.72, 0.56] });
+        }
+      } else if (a.kind === 'breath' && a.t < a.windup + 1.1) {
+        // and out again, all down the car
+        const u = Math.random() * 2 - 1;
+        at(foe.mark.x + (Math.random() - 0.5) * 2, foe.mark.y + 0.7, foe.mark.z + k * u * half);
+        g.vfx.poof(_w, [0.62, 0.78, 0.86], 2.6);
+        foe.head(_w);
+        this.node.localToWorld(_v.set(foe.mark.x, foe.mark.y + 0.9, foe.mark.z - k * half)).sub(_w).normalize();
+        g.vfx.burst(_w, { n: 14, speed: [18, 30], dir: _v, cone: 0.16, life: [0.4, 0.8], size: [0.2, 0.55], grow: 1.6, color: [0.75, 0.92, 1.05] });
+      }
+    }
+    if (foe.struck.n === this.struck) return;
+    this.struck = foe.struck.n;
+    switch (foe.struck.move) {
+      case 'sweep':
+        g.cam.shake(0.45);
+        for (let i = -2; i <= 2; i++) g.vfx.dust(at(foe.mark.x, foe.mark.y + 0.2, foe.mark.z + i * 2.4), 2);
+        g.sound.cue('wind_gust', at(foe.mark.x, foe.mark.y, foe.mark.z));
+        break;
+      case 'coil':
+        g.cam.shake(0.9);
+        g.hitstop(0.05);
+        g.sound.cue('queen_bite', at(foe.mark.x, foe.mark.y, foe.mark.z));
+        for (const s of [-1, 1]) {
+          at(foe.mark.x + s * 1.3, foe.mark.y, foe.mark.z);
+          g.vfx.burst(_w, { n: 18, speed: [4, 11], dir: _v.set(0, 1, 0), cone: 1.2, life: [0.4, 1], size: [0.05, 0.18], color: [0.36, 0.23, 0.14], gravity: 16 });
+        }
+        break;
+      case 'breath':
+        g.cam.shake(0.5);
+        g.sound.cue('queen_roar', foe.head(_w).clone(), 0.9);
+        break;
+      case 'below':
+        g.cam.shake(0.8);
+        g.hitstop(0.04);
+        g.sound.cue('queen_bite', at(foe.mark.x, foe.mark.y, foe.mark.z));
+        g.vfx.burst(_w, { n: 26, speed: [5, 14], dir: _v.set(0, 1, 0), cone: 0.7, life: [0.4, 1.1], size: [0.05, 0.2], color: [0.36, 0.23, 0.14], gravity: 16 });
+        break;
+      default:
+    }
+  }
+  private struck = 0;
+  private stirT = 0;
+  private dt = 0;
 
   /** Her teeth have met the car: the roof is stove in and the whole of it jumps. */
   private landed(m: Mob, car: Vehicle): void {

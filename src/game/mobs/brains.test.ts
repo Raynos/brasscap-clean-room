@@ -619,11 +619,12 @@ describe('bosses', () => {
     expect(m.hpFrac).toBe(1);
   });
 
+  // (one and two at once; the rest come while the bells on the walls toll: deacon-bells.test.ts)
   it('the Deacon tolls bells and calls acolytes at 66% and 33%', () => {
     const { m, b } = setup('boss_deacon');
     m.player.z = 14;
     run(m, b, 60, (mm) => (mm.hp = Math.max(0.05, 1 - mm.time / 50)));
-    expect(m.spawns.filter((s) => s === 'acolyte').length).toBe(5);
+    expect(m.spawns.filter((s) => s === 'acolyte').length).toBe(3);
     expect(m.hazards.some((h) => h.kind === 'bell')).toBe(true);
     expect(m.attacks.some((x) => x.a.kind === 'shot' && x.a.shots === 6)).toBe(true);
   });
@@ -648,6 +649,8 @@ describe('bosses', () => {
   it('Crowe adds the coach gun, then rockfall and slams', () => {
     const { m, b } = setup('boss_crowe');
     run(m, b, 80, (mm) => {
+      // (his shut spells are crowe-room.test.ts: here he is opened as soon as he shuts)
+      mm.mem.vent = 0;
       mm.hp = Math.max(0.05, 1 - mm.time / 60);
       // the player backs off now and then, into coach gun range
       mm.player.z = mm.z + (mm.time % 8 < 4 ? 2.5 : 7);
@@ -657,6 +660,25 @@ describe('bosses', () => {
     expect(kinds.has('shot')).toBe(true);
     expect(m.hazards.some((h) => h.kind === 'rockfall')).toBe(true);
     expect(m.hazards.some((h) => h.kind === 'steam')).toBe(true);
+  });
+
+  it('has six moves in the open, more of them each time she is driven off, and never the same twice running', () => {
+    const named = (a: Attack): string => (a.kind === 'deck' ? a.move : a.kind === 'aoe' ? (a.anim ?? '') : a.kind);
+    const seen = (hp: number): string[] => {
+      const { m, b } = setup('boss_silver_queen', 5);
+      m.hp = hp;
+      m.player.z = 18;
+      Object.assign(m.mem, { carHalf: 6, carX: 0, carY: 4, carZ: 18 });
+      run(m, b, 240, (q) => { q.aggro = true; });
+      const list = m.attacks.map((x) => named(x.a));
+      for (let i = 1; i < list.length; i++) expect(list[i]).not.toBe(list[i - 1]);
+      // each is over a second in coming
+      for (const x of m.attacks) if (x.a.kind !== 'erupt') expect(x.a.windup, named(x.a)).toBeGreaterThan(1.2);
+      return [...new Set(list)].filter((k) => k !== 'erupt').sort();
+    };
+    expect(seen(0.9)).toEqual(['slam', 'spit', 'sweep']);
+    expect(seen(0.5)).toEqual(['below', 'coil', 'slam', 'spit', 'sweep']);
+    expect(seen(0.2)).toEqual(['below', 'breath', 'coil', 'slam', 'spit', 'sweep']);
   });
 
   it('the Silver Queen strikes at the roofs, and each third of her health drives her off to the other side', () => {

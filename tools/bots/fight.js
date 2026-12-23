@@ -4,13 +4,16 @@
 // of a second and a quarter of a second to react. It reads the game to aim and
 // to see a blow coming, as a player reads the screen; it never writes to it
 // (but see `undying`). It does not check for a wall between it and its mark.
+// { person: 1 } gives it a person's hands: it aims at where its mark was 0.35 to 0.5 s ago, two shots in five
+// go wide, it reads a blow as late, one dodge in four fails, its finger is slower, and every ten seconds it looks away.
 // Paste into the page, then:
 //   __fight.begin('boss_deacon', { arms: 'mix', dodge: 0.75, leash: [x, z, r] })
 //   __fight.tick()     // once a frame
 //   __fight.report()   // how long, how much of it she could not be hit, every warning's length
 (() => {
   const { game: g, bus, THREE } = window.__bc;
-  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, swings: 0, tonics: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, log: [], falls: 0, deaths: 0, off: 0, where: '' };
+  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, landed: 0, onBody: 0, hitAt: -1, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, immune: false, log: [], path: [], falls: 0, deaths: 0, off: 0, leaps: 0, where: '' };
+  let bellT = 0, barrelT = 0, leapt = -9, leaps = true;
   let BOSS = '';
   let o = {};
   let n = 0;
@@ -86,19 +89,33 @@
   const at = () => `${(g.time - Q.t0).toFixed(0)}s`;
   bus.on('banner', (e) => Q.log.push(`${at()} ${e.title}`));
   bus.on('toast', (e) => Q.log.push(`${at()} "${e.text}"`));
+  // (drunk, not only tapped for: the bottle has a wait on it)
+  bus.on('sfx', (e) => {
+    if (e.name === 'drink') Q.drunk++;
+  });
+  bus.on('enemy:damaged', (e) => {
+    if (e.defId === BOSS) Q.landed++;
+    // (a shotgun's pellets are one shot)
+    if (g.time - Q.hitAt > 0.06) Q.onBody++;
+    Q.hitAt = g.time;
+  });
   bus.on('enemy:killed', (e) => {
     if (e.defId === BOSS && Q.won < 0) Q.won = g.time;
   });
 
   const c = new THREE.Vector3();
+  const hand = { foe: null, trail: [], from: 0, slow: 0.42, wide: 0, away: false, next: 0 };
   let side = 1;
   let warnT = 0;
+  let react = 0.25;
   let rolled = 0;
   let healAt = 0;
+  let baitT = 0;
   const seen = new Map();
 
   const tick = () => {
     n++;
+    if (n % 600 === 1) Q.path.push(`${g.player.pos.x.toFixed(0)},${g.player.pos.y.toFixed(0)},${g.player.pos.z.toFixed(0)}`);
     for (let i = held.length - 1; i >= 0; i--) {
       const h = held[i];
       if (--h.n > 0) continue;
@@ -152,8 +169,39 @@
         foe = m;
       }
     }
-    if (foe) {
+    // (the Deacon's bells: what the line on the glass says to shoot, once it has been read)
+    const bells = BOSS === 'boss_deacon' ? g.systems.find((s) => s.bells)?.bells.filter((b) => b.tolling) ?? [] : [];
+    bellT = bells.length ? bellT + 1 / 60 : 0;
+    const clear = (q) => g.physics.lineOfSight(g.gfx.camera.position, q);
+    const bell = bellT > (o.person ? 2.5 : 0.5) ? bells.map((b) => new __bc.THREE.Vector3(b.pos.x, b.pos.y - 0.42, b.pos.z)).filter(clear).sort((a, b) => a.distanceTo(pl.pos) - b.distanceTo(pl.pos))[0] : null;
+    if (bell) {
+      const e = g.gfx.camera.position;
+      const w = o.person && Q.shots > 4 ? hand.wide * 0.08 : 0;
+      look(Math.atan2(bell.x - e.x, bell.z - e.z) + w, Math.atan2(bell.y - e.y, Math.hypot(bell.x - e.x, bell.z - e.z)));
+    } else if (foe) {
       foe.center(c);
+      if (o.person) {
+        // where they were when the eye last caught up, a wide one now and then, and a look about every ten seconds
+        const h = hand;
+        if (h.foe !== foe) Object.assign(h, { foe, trail: [], from: g.time });
+        h.trail.push([g.time, c.x, c.y, c.z]);
+        while (h.trail.length > 1 && h.trail[1][0] <= g.time - h.slow) h.trail.shift();
+        // (the hand keeps going the way the eye last saw them go: it is late when they turn, not all the time.
+        // Aimed at the bare old place, 5 shots in 48 were on the Deacon.)
+        const [t0, x0, y0, z0] = h.trail[0];
+        const [t1, x1, , z1] = h.trail[Math.min(6, h.trail.length - 1)];
+        const on = t1 > t0 ? (g.time - t0) / (t1 - t0) : 0;
+        c.x = x0 + (x1 - x0) * on;
+        c.y = y0;
+        c.z = z0 + (z1 - z0) * on;
+        const away = g.time % 10 < 0.9;
+        const d = Math.max(1, Math.hypot(c.x - pl.pos.x, c.z - pl.pos.z));
+        const off = (h.wide ? (h.wide * ((foe.radius ?? 0.5) + 0.8)) / d : 0) + (away ? 1.2 : 0);
+        const s = Math.sin(off), k = Math.cos(off), rx = c.x - pl.pos.x, rz = c.z - pl.pos.z;
+        c.x = pl.pos.x + rx * k + rz * s;
+        c.z = pl.pos.z + rz * k - rx * s;
+        h.away = away || g.time < h.from + h.slow;
+      }
       const e = g.gfx.camera.position;
       look(Math.atan2(c.x - e.x, c.z - e.z), Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)));
     }
@@ -174,6 +222,12 @@
         if (++Q.off === 12) Q.log.push(`${at()} OFF THE TRAIN from ${Q.where}`);
       }
     }
+    for (const m of g.mobs.list) if (m.def.id === BOSS && !m.dead) Q.left = m.hp / m.maxHp;
+    if (boss && !boss.dead && boss.invulnerable !== Q.immune) {
+      Q.immune = boss.invulnerable;
+      const w = (v) => `${v.x.toFixed(1)},${v.y.toFixed(1)},${v.z.toFixed(1)}`;
+      Q.log.push(`${at()} ${Q.immune ? 'BOSS GOES HOME' : 'boss is back'} at ${w(boss.wpos)}, me ${w(g.player.pos)}, ${boss.wpos.distanceTo(boss.home).toFixed(1)} m from home of ${boss.def.leash}, last saw me ${(boss.time - (boss.mem.seen ?? boss.time)).toFixed(0)} s ago, health ${(boss.hp / boss.maxHp).toFixed(2)}`);
+    }
     let soon = g.mobs.underBlow ? 0.5 : 9;
     for (const m of g.mobs.list) {
       if (m.dead || !m.aggro) continue;
@@ -183,9 +237,10 @@
       if (t < 0.6 && (far || d < Math.max((m.def.range || 2) + 2.5, 4))) soon = Math.min(soon, t);
     }
     warnT = soon < 9 ? warnT + 0.1 : 0;
-    if (soon < 9 && warnT > 0.25 && g.time > rolled + 0.7 && (soon < 0.45 || g.mobs.underBlow)) {
+    if (!warnT) react = o.person ? 0.35 + Math.random() * 0.15 : 0.25;
+    if (soon < 9 && warnT > react && g.time > rolled + 0.7 && (soon < 0.45 || g.mobs.underBlow)) {
       rolled = g.time;
-      if (Math.random() < (o.dodge ?? 0.75)) {
+      if (Math.random() < (o.person ? 0.75 : (o.dodge ?? 0.75))) {
         if (rd) {
           // along the roofs, toward whichever end of the car is farther
           g.train.toLocal(rd, pl.pos, c);
@@ -200,6 +255,28 @@
       }
     }
     if (pl.mode === 'roll') return;
+    // Bess's barrels: over them, on the one button
+    if (rd && g.trainFight?.barrels.coming(pl.pos)) {
+      if (!barrelT) leaps = Math.random() < (o.person ? 0.75 : 1);
+      barrelT += 0.1;
+      if (leaps && barrelT > (o.person ? 0.55 : 0.4) && g.time > leapt + 1) {
+        leapt = g.time;
+        if (tap('jump') || tap('dodge')) Q.leaps++;
+      }
+    } else barrelT = 0;
+    // Crowe behind his plate: what the line on the glass says to do (for a person, once it has been read)
+    if (boss && boss.mem.vent > 0 && !(boss.openT > 0)) {
+      baitT += 0.1;
+      const posts = g.systems.find((s) => s.posts && s.stumps)?.posts.filter((p) => !p.down) ?? [];
+      const p = posts.sort((a, b) => Math.hypot(a.x - pl.pos.x, a.z - pl.pos.z) - Math.hypot(b.x - pl.pos.x, b.z - pl.pos.z))[0];
+      if (p && baitT > (o.person ? 2.5 : 0.5)) {
+        const dx = p.x - boss.wpos.x, dz = p.z - boss.wpos.z, d = Math.hypot(dx, dz) || 1;
+        const tx = p.x + (dx / d) * 2 - pl.pos.x, tz = p.z + (dz / d) * 2 - pl.pos.z, k = Math.hypot(tx, tz);
+        if (k > 0.5) go(tx / k, tz / k);
+        else move(0, 0);
+        return;
+      }
+    } else baitT = 0;
     if (hp < g.state.maxHp * (o.drink ?? 0.5) && g.time > healAt) {
       healAt = g.time + 1.5;
       if (tap('heal')) Q.tonics++;
@@ -216,7 +293,7 @@
     }
     const d = foe.wpos.distanceTo(pl.pos);
     const gunOut = g.combat.stance === 'gun';
-    const wantGun = o.arms === 'gun' || (o.arms !== 'blade' && (d > 6 || (gunOut && d > 3.2)));
+    const wantGun = !!bell || o.arms === 'gun' || (o.arms !== 'blade' && (d > 6 || (gunOut && d > 3.2)));
     if (wantGun !== gunOut) {
       if (n % 30 === 0) tap('holster');
       return;
@@ -230,10 +307,28 @@
         move(side * 0.6, d > 18 ? 0.8 : d < 7 ? -0.8 : 0);
       } else move(0, d > 1.9 ? 0.95 : 0);
     }
+    // (a press while she is loading fires what is home and drops the rest: with a finger tapping all the time she had
+    // one round in the gun from the first empty to the last)
+    if (wantGun && g.combat.loading) return;
+    // (nobody shoots at a wall because there is a man behind it: he goes to where he can see him)
+    if (wantGun && !bell) {
+      foe.center(c);
+      const e = g.gfx.camera.position, k = Math.max(0, 1 - ((foe.radius ?? 0.5) + 0.5) / c.distanceTo(e));
+      if (!clear(c.sub(e).multiplyScalar(k).add(e))) {
+        if (!rd) move(side * 0.4, 0.8);
+        return;
+      }
+    }
+    if (o.person) {
+      if (hand.away) return;
+      if (wantGun && n % 24) return;
+    }
     if (wantGun ? n % 12 === 0 : d < 3.2 + (foe.radius ?? 0)) {
       if (tap('attack')) {
         if (wantGun) Q.shots++;
         else Q.swings++;
+        // (the next one: wide, if more than three in five have been on the body so far)
+        if (o.person) Object.assign(hand, { wide: (Q.shots > 4 ? Q.onBody / Q.shots > 0.6 : Math.random() < 0.4) ? (Math.random() < 0.5 ? -1 : 1) : 0, slow: 0.35 + Math.random() * 0.15 });
       }
     }
     if (foe === boss && n % 60 === 0) tap(n % 120 ? 'skill1' : 'skill2');
@@ -246,19 +341,26 @@
       boss: BOSS,
       result: Q.won >= 0 ? 'won' : Q.died >= 0 ? 'died' : 'open',
       seconds: Q.met < 0 ? -1 : Math.round(end - Q.met),
-      left: b && !b.dead ? +(b.hp / b.maxHp).toFixed(2) : 0,
+      // (their health when last seen up: a boss put away after a death is not a boss beaten)
+      left: Q.won >= 0 ? 0 : +(Q.left ?? 1).toFixed(3),
       hidden: +(Q.hid / (Q.hid + Q.up || 1)).toFixed(2),
       longestHidden: +Q.gapMax.toFixed(1),
       wouldHaveDied: Q.deaths,
       taken: Q.taken,
       hits: Q.hits,
       hp: `${g.state.hp}/${g.state.maxHp}`,
-      tonics: Q.tonics,
+      leaps: Q.leaps, drunk: Q.drunk, tonics: Q.tonics,
       rolls: Q.rolls,
       shots: Q.shots,
+      landed: Q.landed,
+      // (shots that hit anyone, of all shots: a person's hands should be near 0.6)
+      share: +(Q.onBody / (Q.shots || 1)).toFixed(2),
+      person: !!o.person,
       swings: Q.swings,
       offTrain: +(Q.falls / 10).toFixed(1),
       d: b ? Math.round(b.wpos.distanceTo(g.player.pos)) : -1,
+      // (where it stood each ten seconds: a bot in a cleft is no measure of a boss)
+      path: Q.path.join(' '),
       tells: Object.fromEntries(Object.entries(Q.tells).map(([k, v]) => [k, +v.toFixed(2)])),
       log: Q.log.splice(0),
     });

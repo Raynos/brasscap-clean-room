@@ -28,6 +28,10 @@ describe('where no camp may hunt', () => {
     const s = SPAWNS.find((q) => q.def === 'elite_old_scratch')!;
     expect(markFor(o)).toMatchObject({ x: s.x, z: s.z });
   });
+  it("leaves the way from Rosa's camp to the foot of the climbing rope to whoever is learning the climb: no burrow by it", () => {
+    for (const s of SPAWNS.filter((q) => (q.y ?? 250) < 60 && q.def.includes('wyrm')))
+      for (let k = 0; k <= 1; k += 0.1) expect(Math.hypot(s.x - (330 + 24 * k), s.z - (292 + 19 * k)), s.id).toBeGreaterThan(40);
+  });
   it('holds no camp of the mesa top', () => {
     const inside = SPAWNS.filter((s) => (s.y === undefined || Math.abs(s.y - 250) < 30) && (Math.hypot(s.x - STREETS.x, s.z - STREETS.z) < STREETS.r || onFirstWalk(s.x, s.z)));
     expect(inside.map((s) => s.id)).toEqual([]);
