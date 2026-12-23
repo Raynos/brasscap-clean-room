@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getActivity } from '../data/activities';
 import { HAPPENINGS } from '../data/happenings';
+import { Happenings } from './happenings';
 import {
   alongRoute,
   beats,
@@ -128,6 +129,33 @@ describe('happenings', () => {
     expect(pickSite(sites, p, 100, 120, seq(0), () => 0)).toBeNull();
     // not beside a living camp
     expect(pickSite(sites, p, 30, 120, seq(0), () => 0, 25, (x) => x === 60)).toBeNull();
+  });
+
+  it('never starts one up or down a lift from the player', () => {
+    // at the foot of the Long Drop, the town and the stage road are right overhead
+    const foot = { x: 258, y: 21.7, z: 190 };
+    const up = [{ x: 226, z: 138 }, { x: 300, z: 150 }];
+    expect(pickSite(up, foot, 20, 170, seq(0), () => 250)).toBeNull();
+    expect(pickSite(up, { ...foot, y: 250 }, 20, 170, seq(0), () => 250)).toEqual(up[0]);
+  });
+
+  it('starts nothing in quest 1, whoever asks, and nothing straight after it', () => {
+    let mq01 = 'active';
+    let asked = 0;
+    const h = Object.assign(Object.create(Happenings.prototype), {
+      run: null, time: 1000, nextAuto: 0, busy: () => false, wanted: new Set(['hap_raid']), forceAt: new Map(), readyAt: new Map(),
+      begin: () => (asked++, true),
+      g: { state: { dead: false, level: 20 }, rpg: { region: 'brasscap', quests: { stateOf: () => mq01 } } },
+    }) as { schedule(): void; wanted: Set<string>; time: number; nextAuto: number };
+    h.schedule();
+    expect(asked).toBe(0);
+    mq01 = 'done';
+    h.wanted.clear();
+    for (let i = 0; i < 20; i++) h.schedule();
+    expect(asked).toBe(0);
+    h.time += 61;
+    for (let i = 0; i < 60; i++) h.schedule();
+    expect(asked).toBeGreaterThan(0);
   });
 
   it('walks a route', () => {
