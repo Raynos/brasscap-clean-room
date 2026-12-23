@@ -210,9 +210,10 @@ it('a step done on the train points to where it is boarded, for whoever came off
     'mq13 script queen:driven_off', 'mq13 kill boss_silver_queen',
   ]);
   for (const [id, o] of steps) {
-    // (the very mark of the step that says to get aboard)
-    const aboard = QUESTS.find((q) => q.id === id)!.objectives.find((x) => x.type === 'event' && x.event === 'train:boarded')!;
-    expect(markFor(o, { ashore: () => true }), name(o)).toEqual(markFor(aboard));
+    // (where the train eases through on every lap, or stands and waits)
+    const p = POIS.find((x) => x.id === (id === 'mq08' ? 'brasscap_halt' : 'underhalt'))!;
+    const m = markFor(o, { ashore: () => true })!;
+    expect(Math.hypot(m.x - p.x, m.z - p.z), name(o)).toBeLessThan(25);
     expect(markFor(o, { ashore: () => false }), name(o)).toBeUndefined();
   }
 });

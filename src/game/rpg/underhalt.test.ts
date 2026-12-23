@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { poi } from '../../world/pois';
 import { nearestTrackS, trackFrame } from '../../world/rail';
-import { SCRIPT_SPOTS, UNDERHALT_STRIP } from './logic';
+import { SCRIPT_SPOTS, UNDERHALT_STRIP, wakesAtUnderhalt } from './logic';
 import { questPostAt } from './posts';
 
 /** Metres along the strip from its middle, and out from the middle of the rails to the platform side. */
@@ -39,4 +39,12 @@ describe('the platform at Underhalt', () => {
     expect(onLine(at.x, at.z).o).toBeGreaterThan(3);
     expect(Math.hypot(at.x - 335, at.z - 474)).toBeGreaterThan(0.32 + 0.6);
   });
+});
+
+it('whoever dies or loads in quest 13 wakes where the train waits, until the Queen is dead', () => {
+  const at = (state: string, i: number) => wakesAtUnderhalt({ stateOf: () => state, objectiveIndex: () => i });
+  expect([0, 1, 2, 3, 4, 5].map((i) => at('active', i))).toEqual([true, true, true, true, true, false]);
+  expect(at('ready', -1)).toBe(false);
+  expect(at('done', -1)).toBe(false);
+  expect(at('available', -1)).toBe(false);
 });
