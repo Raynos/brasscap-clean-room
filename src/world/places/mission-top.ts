@@ -12,13 +12,14 @@ import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
-import { MISSION, OCULUS } from '../mission';
+import { MISSION } from '../mission';
 import type { KeepOut } from '../scatter';
 import { lanternBody } from '../props/town';
 import { gravePiece } from './graves';
 import { mbox, plasterFace, slab } from '../props/joinery';
 import { CLAY, LIME, brokenWindow, courtyard, gableBell, naveFace } from './mission-front';
-import { ADOBE, BONE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull } from './mission';
+import { ADOBE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull } from './mission';
+import { buildGarth } from './garth';
 import { buildWellHead } from './well-head';
 
 /** Where things stand on the top (world x, z). Game code reads this for the boss, spawns and posts. */
@@ -659,31 +660,10 @@ function cloister(d: Dresser, y: number): void {
           m.pop();
         }
       }
-      // ---- the garth: the padres' graves in a row, a dead tree, garden beds gone to thorn
-      for (let i = 0; i < 6; i++) {
-        const gx = G.x0 + 1.4 + i * 1.5;
-        const gz = G.z0 + 2.4;
-        if (i % 3 === 1 && gravePiece(m, 'grave_cross', gx, 0, gz, 0, [0.91, 0.79, 0.94])) continue;
-        m.box(gx, 0.08, gz + 0.9, 0.7, 0.16, 1.7, shade(0x995842, 0.88 + 0.11 * (i % 2)), 0);
-        if (i % 3 === 2 && gravePiece(m, 'grave_iron', gx, 0, gz, 0, [0.84, 0.91, 0.84])) continue;
-        mbox(m, gx, 0.55, gz, 0.12, 1.1, 0.1, STONE_L);
-        mbox(m, gx, 0.78, gz, 0.5, 0.12, 0.1, STONE_L);
-      }
-      const tx = G.x0 + 3.2;
-      const tz = G.z1 - 4.2;
-      m.rod([tx, -0.2, tz], [tx + 0.3, 2.4, tz - 0.2], 0.28, 0.2, 6, 0x4a3a30, 0);
-      m.rod([tx + 0.3, 2.4, tz - 0.2], [tx + 1.6, 4.0, tz + 0.5], 0.16, 0.07, 5, 0x4a3a30, 0);
-      m.rod([tx + 0.3, 2.4, tz - 0.2], [tx - 1.1, 4.4, tz - 0.8], 0.15, 0.06, 5, 0x443428, 0);
-      m.rod([tx + 0.9, 3.25, tz + 0.15], [tx + 1.0, 4.6, tz - 0.9], 0.07, 0.03, 4, 0x443428, 0);
-      m.rod([tx - 0.5, 3.6, tz - 0.55], [tx - 1.9, 3.9, tz + 0.3], 0.07, 0.03, 4, 0x4a3a30, 0);
-      // a hanged bell-man in it: the flock's warning to the next padre
-      m.rod([tx + 1.3, 3.65, tz + 0.35], [tx + 1.3, 2.7, tz + 0.35], 0.012, 0.012, 3, 0x9a8a70, 0);
-      m.taper(tx + 1.3, 1.5, tz + 0.35, 0.4, 1.2, 0.3, 0.7, 0.8, 0x4a3628, 0);
-      skull(m, tx + 1.3, 2.62, tz + 0.37, 1.1, BONE);
-      for (let i = 0; i < 3; i++) m.box(G.x0 + 7.5 + i * 2.2, 0.1, G.z0 + 9.5, 1.6, 0.2, 3.4, shade(0x844533, 0.83 + 0.11 * i), 0);
     },
     y,
   );
+  buildGarth(d, y, G.x0, G.z0, G.z1);
   {
     const n = 6;
     const step = (G.z1 - G.z0 - 1) / (n - 1);
