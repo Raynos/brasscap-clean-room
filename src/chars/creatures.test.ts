@@ -329,3 +329,36 @@ it('flattens the ears before the cougar springs, then leads with both forepaws',
     expect(joint(25).distanceTo(tail)).toBeLessThan(0.001);
   }
 });
+
+it('shows an open scorpion pincer at rest, spreads wider, then closes at the strike', () => {
+  for (const id of ['scorpion', 'emperor_scorpion']) {
+    const c = buildCreature(id)!,
+      { position, skinIndex } = c.mesh.geometry.attributes;
+    const p = new T.Vector3(),
+      tip = new T.Vector3(),
+      thumb = new T.Vector3();
+    const gap = (frames: number) => {
+      for (let i = 0; i < frames; i++) c.update(1 / 60);
+      c.root.updateMatrixWorld(true);
+      let low = Infinity;
+      for (let j = 0; j < position.count; j++) {
+        const b = skinIndex.getX(j);
+        if (b < 31) continue;
+        p.fromBufferAttribute(position, j);
+        const z = p.z;
+        c.mesh.applyBoneTransform(j, p);
+        if (b === 32 && z > 1.246) tip.copy(p);
+        if (b === 33 && z > 1.21) thumb.copy(p);
+        low = Math.min(low, p.y);
+      }
+      expect(low).toBeGreaterThan(-0.01);
+      return tip.distanceTo(thumb);
+    };
+    expect(gap(17)).toBeGreaterThan(0.14);
+    c.act('claw', 1, 0.25);
+    expect(gap(59)).toBeGreaterThan(0.34);
+    expect(gap(5)).toBeLessThan(0.05);
+    c.die();
+    expect(gap(70)).toBeGreaterThan(0.1);
+  }
+});

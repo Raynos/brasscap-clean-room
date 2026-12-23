@@ -131,13 +131,15 @@ the dark patches hold up better than at a grazing angle.
 ## Giant Scorpion
 
 Five amber links rise above a dark hooked barb. The old common had 870
-triangles. The new one has 3,462 / 1,518 / 352, using 189,528 bytes.
+triangles. The new one has 3,678 / 1,630 / 352, using 201,688 bytes.
 The eight-foot solver is shared with the mine crawler at the smaller
 0.90 m body length. The emperor has a wider shield, dark crushers and
-ivory tips. Seen head on, one tip can still hide the lower jaw.
+ivory tips. The pincers have teeth on both edges and a gap of 15 cm
+at rest, 37 cm in warning and 3 cm at the pinch. Some teeth disappear
+when viewed from directly in front.
 
 In the simulated phone fight, four were visible for 75 frames with
-27,696 triangles and eight draws at peak. Mean body time was 0.034 ms
+25,328 triangles and eight draws at peak. Mean body time was 0.036 ms
 over 512 samples. The extra strip shows the 1.05 s sting, a low gather
 and the emperor opening both claws.
 
