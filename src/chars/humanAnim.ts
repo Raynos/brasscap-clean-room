@@ -3,6 +3,7 @@
 // layered on top, plus cloth springs. No baked animation data anywhere.
 import { disposeTree, retire } from '../render/dispose';
 import { HIT_CLIPS } from './hitClips';
+import { Acting, ACTING_CLIPS } from './acting';
 import { Speaking, type SpokenLine } from './speaking';
 import { TownWork, type WorkSpot } from './townWork';
 import { SEAT_CLIPS, LapSling, sitOn, seatCloth, holdPoint, cradleHead, type Contact, type HandSide, type Seat } from './sitting';
@@ -555,7 +556,7 @@ const C: Record<string, ClipDef> = {
   },
 };
 
-Object.assign(C, HIT_CLIPS);
+Object.assign(C, HIT_CLIPS, ACTING_CLIPS);
 
 const CLIPS: Record<string, Clip> = {};
 for (const k of Object.keys(C)) CLIPS[k] = compile(C[k]!);
@@ -735,6 +736,36 @@ export class HumanAnim {
   reinGive = 0;
   /** How firmly the hand has the reins right now, 0..1 (read by whoever draws them). */
   reinHold = 0;
+  private reinHands = 0;
+  private reinL?: THREE.Object3D;
+  private reinR?: THREE.Object3D;
+
+  /** A strap passes through the curled fingers, closer to the wrist
+   * than a gun handle. The older body already has closed hands. */
+  reinPalm(left: boolean): THREE.Object3D {
+    const h = this.human;
+    if (!h.update) return left ? h.sockets.handL : h.sockets.handR;
+    const point = left ? this.reinL : this.reinR;
+    if (point) return point;
+    const palm = new THREE.Object3D();
+    palm.position.set(left ? -.041 : .041, -.057, 0);
+    h.rig.bones[left ? B.handL : B.handR].add(palm);
+    if (left) this.reinL = palm;
+    else this.reinR = palm;
+    return palm;
+  }
+
+  private curlReins(hold: number): void {
+    // The left hand gives up the leather to support a long gun. The right
+    // is free to draw or cast. An explicit scene grip owns its own curl.
+    const left = hold > .01 && !this.holdL && !this.weapon?.twoHanded;
+    const right = hold > .01 && !this.holdR && !this.weapon && !this.isPlaying() && !this.isPlaying('lasso_spin');
+    const hands = (left ? 1 : 0) | (right ? 2 : 0);
+    const changed = this.reinHands ^ hands;
+    this.reinHands = hands;
+    if (changed & 1 && !this.holdL?.grip) this.human.sockets.handL.userData.gripCurl = left ? .79 : undefined;
+    if (changed & 2 && !this.holdR?.grip) this.human.sockets.handR.userData.gripCurl = right ? .79 : undefined;
+  }
   /** Phase of the stride, 0..1. `stepped` fires once per footfall. */
   phase = 0;
   stepped: 0 | 1 | 2 = 0;
@@ -799,9 +830,48 @@ export class HumanAnim {
   private sling?: LapSling;
   private holdL: Contact | null = null;
   private holdR: Contact | null = null;
+  /** Current scene’s prop frames, in actor space. */
+  acting: Acting | null = null;
+
+  /** A live handle stays on the prop. Its origin is the centre of the grip
+   * and its local +Y runs along the shaft. Pass null on release or cut. */
+  grip(side: HandSide, handle: THREE.Object3D | null, roll = 0): void {
+    const current = side === 'L' ? this.holdL : this.holdR;
+    if (!handle) {
+      if (current?.grip) this.hold(side, null);
+      return;
+    }
+    if (current?.grip) {
+      current.grip.handle = handle;
+      current.grip.roll = roll;
+      return;
+    }
+    // Folk closes its fingers on a child of the socket. Only this empty
+    // marker belongs to the hand, never the lever or another held item.
+    const marker = new THREE.Object3D();
+    const socket = side === 'L' ? this.human.sockets.handL : this.human.sockets.handR;
+    if (this.human.update) {
+      // The courier's fingers close diagonally. The 32 mm shaft fits
+      // between palm and fingers before they curl all the way into a fist.
+      const dir = side === 'R' ? 1 : -1;
+      marker.position.set(.028 * dir, -.03, -.018);
+      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(-.04*dir,1,.69).normalize());
+      socket.userData.gripCurl = .60;
+    }
+    socket.add(marker);
+    const contact = { point: new THREE.Vector3(), wrist: false, grip: { handle, marker, roll } };
+    if (side === 'L') this.holdL = contact;
+    else this.holdR = contact;
+  }
 
   hold(side: HandSide, worldPoint: THREE.Vector3 | null, joint: 'palm' | 'wrist' = 'palm'): void {
     const current = side === 'L' ? this.holdL : this.holdR;
+    if (current?.grip) {
+      const socket = current.grip.marker.parent;
+      if (socket) delete socket.userData.gripCurl;
+      current.grip.marker.removeFromParent();
+      current.grip = undefined;
+    }
     if (worldPoint && current) {
       current.point = worldPoint;
       current.wrist = joint === 'wrist';
@@ -812,6 +882,8 @@ export class HumanAnim {
     else this.holdR = contact;
   }
 
+  /** A subtitle can remain on screen indefinitely after the voice stops. */
+  inDialogue = false;
   private speech: Speaking | null = null;
   /** Null cuts the previous cue immediately. A target makes this actor listen. */
   say(line: SpokenLine | null, target?: HumanAnim): void {
@@ -849,7 +921,7 @@ export class HumanAnim {
     this.stations ??= new Map();
     let station = this.stations.get(job);
     if (!station) {
-      station = new TownWork(job, this.human);
+      station = new TownWork(job, this.human, this.seed);
       station.group.userData.kept = true;
       this.stations.set(job, station);
     } else this.human.root.add(station.group);
@@ -871,6 +943,11 @@ export class HumanAnim {
   play(name: string, opts: { speed?: number; fadeIn?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
+    if (this.acting && (opts.exclusive !== false || ACTING_CLIPS[name])) this.stop(this.acting.name);
+    if (ACTING_CLIPS[name]) {
+      this.acting = new Acting(name, this.human, this);
+      for (const p of this.playing) if (SEAT_CLIPS[p.name]) p.done = true;
+    }
     // reactions come from either side, turn about
     let mirror = !!opts.mirror;
     if (opts.mirror === undefined && (name === 'flinch' || name === 'stagger')) mirror = this.hitSide = !this.hitSide;
@@ -886,7 +963,7 @@ export class HumanAnim {
   /** Debug: pin a playing clip at normalised time u, fully weighted. */
   scrub(name: string, u: number): void {
     for (const p of this.playing) {
-      if (p.name !== name) continue;
+      if (p.name !== name || p.done) continue;
       p.time = u * p.clip.def.dur;
       p.weight = 1;
       p.done = false;
@@ -895,6 +972,10 @@ export class HumanAnim {
 
   /** Stop a looping clip (blends out). */
   stop(name: string): void {
+    if (this.acting?.name === name) {
+      this.acting.end();
+      this.acting = null;
+    }
     for (const p of this.playing) if (p.name === name) p.done = true;
   }
 
@@ -910,6 +991,8 @@ export class HumanAnim {
   }
 
   stopAll(): void {
+    this.acting?.end();
+    this.acting = null;
     for (const p of this.playing) p.done = true;
   }
 
@@ -933,7 +1016,7 @@ export class HumanAnim {
     this.scarf.kick(-k, 0);
   }
 
-  update(dt: number): void {
+  update(dt: number, visitor?: THREE.Vector3): void {
     const rig = this.rig;
     const rot = rig.rot;
     const off = rig.off;
@@ -1075,7 +1158,8 @@ export class HumanAnim {
       const beat = restTime % 16;
       const check = hold(beat, .98, 3.5);
       const belt = hold(beat, 4.6, 9.4);
-      const shade = hold(beat, 10.9, 13.8);
+      // In a close shot the hand stops at the chest, clear of the face.
+      const shade = hold(beat, 10.9, 13.8) * (this.inDialogue ? .54 : 1);
       const right = this.carry === 'none' && character >= -.3;
       const side = right ? -1 : 1;
       const arm = 3 * (right ? B.armR : B.armL);
@@ -1286,6 +1370,10 @@ export class HumanAnim {
     for (let i = this.playing.length - 1; i >= 0; i--) {
       const p = this.playing[i]!;
       const def = p.clip.def;
+      if (p.done && (ACTING_CLIPS[p.name] || (this.acting && SEAT_CLIPS[p.name]))) {
+        this.playing.splice(i, 1);
+        continue;
+      }
       p.clock += dt;
       if (p.land) p.time = swingTime(p.clock, p.land.at, p.land.hit * def.dur, p.land.draw);
       else p.time += dt * p.speed;
@@ -1334,14 +1422,16 @@ export class HumanAnim {
       const upperOnly = !!def.upper && mv > 0.3;
       // (a standing lunge's legs give way to the stride as the body gets going, by degrees)
       const legK = def.stride ? 1 - sat((mv - 0.15) / 0.5) : 1;
-      if (def.hold && w === 1 && GROUNDED.has(p.name)) {
+      if (def.hold && w === 1 && (GROUNDED.has(p.name) || ACTING_CLIPS[p.name])) {
         // Do not let the underlying idle shift the shoulders and neck of a body at rest.
         rot.fill(0, 0, B.coatB * 3);
         off.fill(0, 0, B.coatB * 3);
       }
       sample(p.clip, u, rot, off, w, upperOnly, p.mirror, legK);
-      if (SEAT_CLIPS[p.name]) {
-        chair = p.name;
+      if (this.acting?.name === p.name) this.acting.update(def.loop ? u * def.dur : p.time);
+      const coach = this.acting?.name === p.name ? this.acting.chair : undefined;
+      if (coach || SEAT_CLIPS[p.name]) {
+        chair = coach ?? p.name;
         sitting = w;
       }
       if (!upperOnly) {
@@ -1355,7 +1445,7 @@ export class HumanAnim {
     }
     rot[B.hips * 3 + 1] += spin;
 
-    this.work?.pose(dt, mv);
+    this.work?.pose(dt, mv, visitor);
     if (this.work?.seat) {
       chair = this.work.job === 'paper' ? 'sit' : 'sit_cards';
       sitting = 1;
@@ -1417,7 +1507,7 @@ export class HumanAnim {
     // put them, to the feet where the stride has them on the ground. A clip that poses the legs
     // itself (a roll, a fall, a lunge) keeps them; one that only moves the hips gets the knees for free.
     // (hips that a clip throws forward take the left foot with them, a step into the blow: next frame's mark)
-    this.lunge = 2.2 * Math.max(0, off[2]! - 0.02) * hipW;
+    this.lunge = this.acting ? 0 : 2.2 * Math.max(0, off[2]! - 0.02) * hipW;
     this.plantLegs(dt, (1 - legW) * (1 - this.air) * (this.seated > 0.001 ? 0 : 1));
 
     // ---------------------------------------------------- cloth
@@ -1526,7 +1616,7 @@ export class HumanAnim {
     // the boot sideways on a bank and turns the toe with the twisting pelvis.
     if (this.plantW > .002) for (let i = 0; i < 2; i++) {
       const th = i ? B.thighR : B.thighL;
-      const f = st.feet[i];
+      const f = this.acting?.feet[i] ?? st.feet[i];
       soleQ.copy(rig.bones[B.hips].quaternion).multiply(rig.bones[th].quaternion)
         .multiply(rig.bones[th + 1].quaternion).invert();
       soleQ.multiply(_fq.setFromEuler(soleAngles.set(f.pitch, f.yaw, 0, 'YXZ')));
@@ -1535,6 +1625,7 @@ export class HumanAnim {
     // Down, or on the way down or up, it lies ON the ground: the trunk is lifted clear of the
     // floor and each limb swung up to lie along it. (A man on his face had a hand and a hat 40 cm in it.)
     if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
+    this.acting?.count?.dress();
     this.solveHands(dt);
     this.solveSeat(dt);
     this.work?.solve();
@@ -1615,7 +1706,7 @@ export class HumanAnim {
     // how far the hips must come down for the ones on the ground to be within reach
     let need = 0;
     for (let i = 0; i < 2; i++) {
-      const f = st.feet[i]!;
+      const f = this.acting?.feet[i] ?? st.feet[i]!;
       const p = f.pitch;
       const c = Math.cos(p);
       const s = Math.sin(p);
@@ -1632,7 +1723,7 @@ export class HumanAnim {
     }
     // (no further than a braced knee: a foot left far behind by a dead stop trails until it steps up)
     // Absorb contact now, then extend smoothly on release.
-    this.drop = Math.max(Math.min(need, .28), this.drop * Math.exp(-dt * 18));
+    this.drop = this.acting ? need : Math.max(Math.min(need, .28), this.drop * Math.exp(-dt * 18));
     off[1] = off[1]! - this.drop * w;
     for (let i = 0; i < 2; i++) {
       const th = i === 0 ? B.thighL : B.thighR;
@@ -1657,6 +1748,7 @@ export class HumanAnim {
   private solveSeat(dt: number): void {
     const hold = this.reins * this.seated * (1 - this.supportW) * (this.isPlaying('throw') ? 0 : 1);
     this.reinHold += (hold - this.reinHold) * (1 - Math.exp(-dt * 10));
+    if (this.human.update && (this.reinHands || hold > .01)) this.curlReins(hold);
     if (this.seated < 0.002) return;
     const root = this.human.root;
     const bones = this.rig.bones;

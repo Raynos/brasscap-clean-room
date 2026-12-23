@@ -12,7 +12,10 @@ export class DialogueMotion {
   private readonly active = new Set<HumanAnim>();
 
   cut() {
-    for (const anim of this.active) anim.say(null);
+    for (const anim of this.active) {
+      anim.say(null);
+      anim.inDialogue = false;
+    }
     this.active.clear();
   }
 
@@ -20,9 +23,11 @@ export class DialogueMotion {
     this.cut();
     if (!speaker) return;
     this.active.add(speaker);
+    speaker.inDialogue = true;
     speaker.say(line);
     for (const listener of listeners) {
       if (!listener || this.active.has(listener)) continue;
+      listener.inDialogue = true;
       listener.say(line, speaker);
       this.active.add(listener);
     }
