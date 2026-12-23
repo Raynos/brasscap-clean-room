@@ -79,7 +79,7 @@ try {
       // a wall at two metres, each way round, from the places people go
       const spots = [['telegraph_office', 246, 52], ['bank', 214, 98], ['saloon', 242, 74], ['livery', 200, 106], ['depot', 236, 126], ['lazy_k', 430, 250], ['boot_hill', 146, 232], ['hollis', 300, 432], ['candlewick', 132, 52, 120], ['underhalt', 330, 470, 20], ['perdition', 196, 278, 123], ['halt', 264, 206, 19], ['mission', 92, 236, 336]];
       for (const [name, x, z, y] of spots) {
-        const hits = JSON.parse(await P.eval(`(async () => { const g = __bc.game, k = __k, V = __bc.THREE.Vector3; __free(); g.player.mode = 'move'; k.at(${x}, ${y ?? `k.ground(${x}, ${z})`} + 0.6, ${z}); await k.run(1.2); const p = g.player.pos, out = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, from = new V(p.x, p.y + 1.6, p.z), to = new V(p.x + Math.sin(a) * 9, p.y + 1.4, p.z + Math.cos(a) * 9); const h = g.physics.raycast(from, to.clone().sub(from).normalize(), 9); const t = typeof h === 'number' ? h : h?.toi ?? h?.distance ?? h?.t ?? null; if (t > 1.2) out.push([i, t]); } return JSON.stringify({ p: p.toArray(), out: out.sort((a, b) => a[1] - b[1]).slice(0, 3) }); })()`));
+        const hits = JSON.parse(await P.eval(`(async () => { const g = __bc.game, k = __k, V = __bc.THREE.Vector3; __free(); g.player.mode = 'move'; k.at(${x}, ${y ?? `k.ground(${x}, ${z})`} + 0.6, ${z}); await k.run(1.2); const p = g.player.pos, out = []; for (let i = 0; i < 8; i++) { const a = (i * Math.PI) / 4, from = new V(p.x, p.y + 1.6, p.z), to = new V(p.x + Math.sin(a) * 9, p.y + 1.4, p.z + Math.cos(a) * 9); const h = g.physics.raycast(from, to.clone().sub(from).normalize(), 9); const t = typeof h === 'number' ? h : h?.dist ?? h?.toi ?? h?.distance ?? h?.t ?? null; if (t > 1.2) out.push([i, t]); } return JSON.stringify({ p: p.toArray(), out: out.sort((a, b) => a[1] - b[1]).slice(0, 3) }); })()`));
         for (const [i, t] of hits.out) {
           const a = (i * Math.PI) / 4, [px, py, pz] = hits.p, back = Math.max(0, t - 2);
           await P.eval(`__lens([${px + Math.sin(a) * back}, ${py + 1.55}, ${pz + Math.cos(a) * back}], [${px + Math.sin(a) * t}, ${py + 1.25}, ${pz + Math.cos(a) * t}], 45, false)`);
@@ -91,7 +91,7 @@ try {
     }
     if (on('regions')) {
       const d = fresh('regions');
-      const spots = [['stage_road', 250, 8], ['brasscap', 228, 100], ['telegraph_hill', 78, 32], ['needles', 440, 44], ['lazy_k', 420, 262], ['boot_hill', 146, 236], ['high_rim', 400, 478], ['sorrow', 292, 250, 19], ['perdition', 196, 278, 123], ['hollow', 150, 60, 120], ['underhalt', 330, 470, 20], ['mother_lode', 394, 422, 6]];
+      const spots = [['stage_road', 250, 8], ['brasscap', 228, 100], ['telegraph_hill', 78, 32], ['needles', 416, 52], ['lazy_k', 420, 262], ['boot_hill', 146, 236], ['high_rim', 400, 478], ['sorrow', 292, 250, 19], ['perdition', 196, 278, 123], ['hollow', 150, 60, 120], ['underhalt', 330, 470, 20], ['mother_lode', 394, 422, 6]];
       for (const [name, x, z, y] of spots) for (const [what, pitch, turn] of [['ground', -0.7, 0], ['skyline', 0.1, 0], ['skyline2', 0.1, 2.1]]) {
         await P.eval(`(async () => { const g = __bc.game, k = __k; __free(); g.player.mode = 'move'; k.at(${x}, ${y ?? `k.ground(${x}, ${z})`} + 0.6, ${z}); await k.run(1); const p = g.player.pos, a = ${0.6 + turn}; await __lens([p.x, p.y + 2, p.z], [p.x + Math.sin(a) * 5, p.y + 2 + ${Math.tan(pitch) * 5}, p.z + Math.cos(a) * 5], 50, false); })()`);
         await snap(P, d, `${name}-${what}`);
