@@ -11,6 +11,7 @@ const moments = {
   stand: ['0.5 s', '2 s', '4 s', '6 s', '8 s', '10 s', '12 s', '14 s'],
   hit: ['front', 'back', 'left', 'right', 'fold', 'fall', 'down', 'rise'],
   rest: ['back roll', 'back', 'brace', 'front', 'side roll', 'side', 'kneel', 'folded'],
+  talk: ['Ada 1', 'Ada 2', 'Amos 1', 'Amos 2', 'Mags 1', 'Mags 2', 'June 1', 'June 2'],
   seat: ['bench', 'skirt', 'chair', 'cards', 'stool', 'lean', 'head', 'asleep'],
   coach: ['Chen', 'Nettie', 'Walker', 'Ezekiel', 'Josiah', 'Lupe', 'Tom', 'Hanna', 'Ruth'],
   work: ['sweep', 'hammer', 'saw', 'crate', 'pump', 'smoke', 'cards', 'wipe', 'paper', 'horse'],
@@ -65,6 +66,7 @@ try {
     const before=await import('/.shots/motion/humanAnim.ts');
     const after=await import('/src/chars/humanAnim.ts');
     const seated=kind==='seat'||kind==='coach';
+    const voices=kind==='talk'&&await Promise.all([import('/src/chars/humanoid.ts'),import('/src/game/rpg/looks.ts')]);
     const anchor=${series==='anchor'};
     const fixtures=(seated||anchor) && await Promise.all([import('/.shots/motion/furniture.ts'),import('/src/world/props/town.ts'),
       import('/src/chars/build.ts'),import('/src/render/lit.ts'),import('/src/chars/humanoid.ts'),import('/src/chars/looks.ts'),
@@ -91,7 +93,18 @@ try {
         else {room.chair(m);seatY=.4725;if(i===3)room.put(m,0,0,.85,0,()=>{room.roundTable(m);room.cards(m,0,.769,-.29,12)})}
         chair=new T.Mesh(m.geometry(),lit.makeLit({rim:.2}));g.gfx.scene.add(chair);
       }
+      const who=['larkin','amos','mags','june'][i>>1];
+      if(voices){
+        body=voices[0].buildHumanoid(voices[1].NPC_LOOKS[who],101+(i>>1)*17);
+        body.root.position.copy(p.pos);
+        if(window.phone)body.root.position.z-=1.72;
+        g.gfx.scene.add(body.root);
+      }
       const a=new (old?before:after).HumanAnim(body);
+      if(voices) {
+        if(old)a.play('talk');
+        else a.say({who,text:'Stay a while. Where are you going?',seconds:3});
+      }
       if(seated){
         a.play(old?'sit':style,{exclusive:false,fadeIn:0});a.seat={y:seatY,z:0};
         if(kind==='coach'&&!old)for(const side of ['L','R']){
@@ -130,11 +143,12 @@ try {
         } else if(a.setJob)a.setJob(job);
         else a.play('work');
       }
-      const count=anchor?[30,39,40,50,84,49,42,52][i]:seated?60:kind==='walk'?[7,40,53,94,134,141,162,181][i]:
+      const count=voices?(i%2?153:26):anchor?[30,39,40,50,84,49,42,52][i]:seated?60:kind==='walk'?[7,40,53,94,134,141,162,181][i]:
         kind==='stand'?[30,120,240,360,480,600,720,840][i]:
         kind==='rest'?[47,73,40,61,33,66,33,87][i]:
         kind==='hit'?[4,4,4,9,28,24,66,27][i]:[30,26,40,50,60,84,49,42,52,42][i];
       pose=()=>{
+        if(voices)h.root.visible=false;
         if(chair){chair.position.copy(p.pos);body.root.position.copy(p.pos);h.root.visible=body===h}
         h.root.rotation.y=0;
         h.root.position.copy(p.pos);
@@ -155,11 +169,17 @@ try {
     };
     window.view=async phone=>{
       window.phone=phone;
-      if(phone)M.cam({yaw:seated?2.37:kind==='rest'?.72:kind==='work'?2.35:kind==='hit'?.36:.72,pitch:kind==='rest'?-.46:-.12});
+      if(voices)g.cam.director.drop('talk');
+      if(phone&&voices){
+        M.camFree();
+        const pos=p.pos.clone();pos.z-=1.72;
+        g.rpg.frameTalk({pos});await M.step(36);
+      } else if(phone)M.cam({yaw:seated?2.37:kind==='rest'?.72:kind==='work'?2.35:kind==='hit'?.36:.72,pitch:kind==='rest'?-.46:-.12});
       else {
         M.camFree();
         const at=p.pos.clone();at.y+=seated?.79:.96;at.z+=seated?.19:kind==='work'?.35:kind==='hit'?-.57:0;
-        const from=at.clone();from.x-=(seated?3.15:kind==='hit'?5.8:kind==='work'?4.3:3.35)/(2*Math.tan(Math.PI*33/360));
+        if(voices){at.y+=.26;at.z+=.18}
+        const from=at.clone();from.x-=(voices?2.4:seated?3.15:kind==='hit'?5.8:kind==='work'?4.3:3.35)/(2*Math.tan(Math.PI*33/360));
         g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:33,fovTall:33,fixed:true,blend:0});
       }
       await M.step(5);

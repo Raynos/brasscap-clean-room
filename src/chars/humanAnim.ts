@@ -2,6 +2,7 @@
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
 import { HIT_CLIPS } from './hitClips';
+import { Speaking, type SpokenLine } from './speaking';
 import { TownWork, type WorkSpot } from './townWork';
 import { SEAT_CLIPS, LapSling, sitOn, seatCloth, holdPoint, cradleHead, type Contact, type HandSide, type Seat } from './sitting';
 import type { Job } from './workTools';
@@ -810,6 +811,12 @@ export class HumanAnim {
     else this.holdR = contact;
   }
 
+  private speech: Speaking | null = null;
+  /** Null cuts the previous cue immediately. A target makes this actor listen. */
+  say(line: SpokenLine | null, target?: HumanAnim): void {
+    this.speech = line ? new Speaking(line, target?.rig.bones[B.head]) : null;
+  }
+
   private work: TownWork | null = null;
   private stations?: Map<Job, TownWork>;
 
@@ -1057,7 +1064,7 @@ export class HumanAnim {
     rot[B.head * 3 + 2] = (.06 * character + .073 * wsS) * idle;
     // Check the glove, let a thumb rest at the belt, shade the eyes.
     // The look precedes the hand. A held prop, dialogue or aim owns that arm.
-    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work) {
+    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work && !this.speech) {
       const beat = restTime % 16;
       const check = hold(beat, .98, 3.5);
       const belt = hold(beat, 4.6, 9.4);
@@ -1366,6 +1373,12 @@ export class HumanAnim {
     rot[B.head * 3 + 1] += this.yawSm * 0.45;
     rot[B.neck * 3] += -this.pitchSm * 0.3;
     rot[B.head * 3] += -this.pitchSm * 0.4;
+
+    if (this.speech) {
+      const free = !this.work && !this.weapon && this.carry === 'none' && !this.seated && !this.aim &&
+        !this.isPlaying() && !this.isPlaying('duel_ready') && !(this.holdL && this.holdR);
+      if (!this.speech.advance(this.human, dt, free, !!this.holdL, !!this.holdR)) this.speech = null;
+    }
 
     // ---------------------------------------------------- landing crouch
     if (Math.abs(this.crouch) > 0.001) {
