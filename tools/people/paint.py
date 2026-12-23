@@ -210,6 +210,9 @@ def main(person, sheet, head, out):
     lidrim = step(r + 2.1, r + .7, far) * (z > 0)
     c, _ = over_mask(colour, (inside & (lidrim < .05) & (z > -20)).astype(np.float32), 9)
     colour = colour * (1 - lidrim[..., None] * .75) + c * np.array([.80, .60, .56], np.float32) * lidrim[..., None] * .75
+    if who.get('young'):
+        import canary
+        colour = canary.complexion(colour, pos, X, plain_, soft)
     # the hair at the edge of the face stays as painted; over the skull it is the ground under the locks
     hairline = who.get('hairline', 56)
     scalp = np.maximum(step(hairline + 6, hairline + 24, y + step(30, 70, x) * 22), step(-66, -92, z) * step(*(np.interp(z, [-130, -95, -70], [-104, -84, -76]) + np.array([0, 22]).reshape(2, *[1] * np.ndim(z))), y) * step(60, 48, np.abs(y - 0) * 0 + 40))

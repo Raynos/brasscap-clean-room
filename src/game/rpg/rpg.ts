@@ -44,6 +44,7 @@ import {
   REGION_NAMES,
   RegionMap,
   talkHolds,
+  UNDERHALT_STRIP,
   type Interactable,
   type MarkerLook,
 } from './logic';
@@ -55,6 +56,7 @@ import { RpgProps } from './props';
 import { Tags, type Tag } from './tags';
 import { Waymark } from '../../ui/map/waymark';
 import { Tracker } from './tracker';
+import { inWorkings, MINE_REGIONS, RegionLabel } from './region-label';
 
 /** Where the bounty board stands on Main Street (src/world/places/brasscap.ts). */
 const BOARD_AT = { x: 221.2, z: 64.2 };
@@ -69,6 +71,7 @@ const REGION_TITLES = new Set<string>(Object.values(REGION_NAMES));
 /** A region's "you are entering" card (soft, titled with the region's name). */
 const isRegionCard = (b: { title: string }): boolean => REGION_TITLES.has(b.title);
 const MINIMAP_EVERY = 0.1;
+const PLACE_EVERY = 0.25;
 
 /** What the audio bridge offers for the volume sliders (optional: compiles without it). */
 interface VolumeSink {
@@ -128,7 +131,7 @@ export class Rpg implements System {
   private foundAge = 0;
   private pendingRegion = '';
   private inTransit = false;
-  private pendingN = 0;
+  private readonly regionLabel = new RegionLabel();
   private saveT = 0;
   private readonly discovered: Set<string>;
   private readonly poiY = new Map<string, number>();
@@ -157,7 +160,7 @@ export class Rpg implements System {
       g.hud.reset();
       g.mobs.focus = null;
       this.found = [];
-      this.checkRegion(true);
+      this.checkRegion(0, true);
       setTimeout(() => this.blackout(false), 420);
     });
 
@@ -384,11 +387,12 @@ export class Rpg implements System {
 
     this.placeT -= dt;
     if (this.placeT <= 0) {
-      this.placeT = 0.25;
+      const elapsed = PLACE_EVERY - this.placeT;
+      this.placeT = PLACE_EVERY;
       // (half the canyon goes by in the opening's dark: none of it is found from there)
       if (!this.placesHidden()) {
         if (this.canArrive()) this.checkDiscovery();
-        this.checkRegion();
+        this.checkRegion(elapsed);
         this.talkAhead.step(this.npcs.list, this.quests.revision);
       }
     }
@@ -639,8 +643,15 @@ export class Rpg implements System {
   placeSaved(): void {
     const q = new URLSearchParams(location.search);
     if (q.has('at') || q.has('poi') || q.has('new') || this.game.state.save.playSeconds <= 10) return;
-    const l = this.game.loaded;
-    this.game.unstuck.placeLoaded(l.spot, l.was);
+    const g = this.game, l = g.loaded;
+    // everybody is on the platform with the roof coming down: nobody is walked back to it from the last open ground
+    if (this.quests.stateOf('mq13') === 'active' && this.quests.objectiveIndex('mq13') <= 2) {
+      const s = UNDERHALT_STRIP, at = [s.x, s.y, s.z] as const;
+      g.unstuck.placeLoaded(at, at);
+      g.player.yaw = g.cam.yaw = s.yaw;
+      return;
+    }
+    g.unstuck.placeLoaded(l.spot, l.was);
   }
 
   // ================================================================== discovery, regions, scripts
@@ -693,42 +704,37 @@ export class Rpg implements System {
     return arriving(g.player.grounded, !!g.horse?.mounted, !!g.train?.riding, !!g.rides?.lifts.some(l => l.riding));
   }
 
-  private checkRegion(now = false): void {
+  private checkRegion(elapsed: number, now = false): void {
     if (this.placesHidden()) return;
-    const id = this.regions.at(this.game.player.pos);
-    const pos = this.game.player.pos;
-    const firstLift = id === 'sorrow' && Math.hypot(pos.x - 264, pos.z - 206) < 70 &&
-      !findable('brasscap_halt', id => this.quests.stateOf(id));
-    const label = firstLift ? 'Brasscap Halt' : REGION_NAMES[id] ?? id;
     if (!this.canArrive()) {
       if (!this.inTransit) this.game.hud.dropBanners(b => !!b.soft && isRegionCard(b));
       this.inTransit = true;
-      this.game.hud.setRegion(label);
+      this.pendingRegion = '';
+      this.regionLabel.sample(null, 0);
       return;
     }
-    if (this.inTransit) {
-      this.game.hud.setRegion(label);
-      this.inTransit = false;
+    this.inTransit = false;
+    const pos = this.game.player.pos;
+    const visit = this.regions.at(pos);
+    // Keep quest credit on the existing two checks over a border.
+    if (visit !== this.region && (now || !this.region || visit === this.pendingRegion)) {
+      this.region = visit;
+      bus.emit('region:entered', { regionId: visit });
     }
-    if (id === this.region) {
-      this.pendingN = 0;
-      return;
-    }
-    // a step over a border has to hold for two checks (no flicker on the line)
-    if (!now && this.region && (id !== this.pendingRegion || ++this.pendingN < 2)) {
-      if (id !== this.pendingRegion) {
-        this.pendingRegion = id;
-        this.pendingN = 1;
-      }
-      return;
-    }
-    this.region = id;
-    this.pendingN = 0;
+    this.pendingRegion = visit;
+
+    const below = inWorkings(pos, this.game.terrain.heightAt(pos.x, pos.z));
+    const candidate = MINE_REGIONS.has(visit) === below ? visit : this.regions.at(pos, below);
+    const before = this.regionLabel.id;
+    const id = this.regionLabel.sample(candidate, elapsed, now);
+    if (before && before !== candidate) this.game.hud.dropBanners(b => !!b.soft && isRegionCard(b));
+    if (!id) return this.game.hud.setRegion('');
+    if (id !== candidate) return;
+    const firstLift = id === 'sorrow' && Math.hypot(pos.x - 264, pos.z - 206) < 70 &&
+      !findable('brasscap_halt', id => this.quests.stateOf(id));
     const name = REGION_NAMES[id] ?? id;
-    // a card for country already left (still waiting its turn behind others) would name the wrong place
-    this.game.hud.dropBanners((b) => !!b.soft && isRegionCard(b) && b.title !== name);
-    this.game.hud.setRegion(label);
-    bus.emit('region:entered', { regionId: id });
+    this.game.hud.setRegion(firstLift ? 'Brasscap Halt' : name);
+    if (before === id) return;
     const seen = `seen:${id}`;
     // (and a country first entered fighting keeps its card for the next time in)
     // (nor over a scene: the lift's first ride went past a level 7 place on its way to the town)
@@ -764,16 +770,22 @@ export class Rpg implements System {
 
   private hidingPlaces = false;
 
-  private uiUpdate(dt: number): void {
-    const g = this.game;
+  private syncPlaceVisibility(): void {
     const hidden = this.placesHidden();
-    if (hidden && !this.hidingPlaces) {
-      g.hud.dropBanners(b => !!b.soft && (isRegionCard(b) || POIS.some(p => p.name === b.title)));
-      g.hud.setRegion('');
-      this.pendingN = 0;
+    if (hidden === this.hidingPlaces) return;
+    this.hidingPlaces = hidden;
+    this.game.hud.hideRegion(hidden);
+    if (hidden) {
+      this.game.hud.dropBanners(b => !!b.soft && (isRegionCard(b) || POIS.some(p => p.name === b.title)));
+      this.pendingRegion = '';
+      this.regionLabel.sample(null, 0);
       this.inTransit = true;
     }
-    this.hidingPlaces = hidden;
+  }
+
+  private uiUpdate(dt: number): void {
+    const g = this.game;
+    this.syncPlaceVisibility();
     // whoever is asking goes on living while the world waits for the answer
     if (this.pausedByUs && this.talkWith) {
       this.npcs.keep(this.talkWith, dt);

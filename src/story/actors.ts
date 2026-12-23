@@ -3,6 +3,7 @@
 // the world for good is an NPC: game/rpg/npcs.ts.)
 import * as THREE from 'three';
 import { bodyOf, handOver, newBody } from '../chars/folk/cast';
+import type { Folk } from '../chars/folk/folk';
 import { awaits, engaged, forget, goOn } from '../chars/folk/late';
 import { disposeTree } from '../render/dispose';
 import { HumanAnim } from '../chars/humanAnim';
@@ -26,19 +27,31 @@ export class Actor {
   }
   readonly height = 1.8;
   private own: Humanoid | null = null;
-  /** their own body has been sent for and is not here yet */
-  coming = false;
-  /** Their own body is here. It is put on when nobody sees it (chars/folk/late.ts), or at once behind a curtain. */
-  dress(h: Humanoid | null, curtain = false): void {
-    this.coming = false;
-    if (this.gone || !h) return forget(this), h?.dispose?.();
-    this.own = h;
-    if (!curtain) return;
+  private clip = '';
+  private phase = 0;
+  /** A set knows where two shots meet even when their cameras are close together. */
+  changeAtCut(): void {
+    if (!this.ready()) return;
     forget(this);
     this.change();
   }
+
+  /** Only the set's clock can resume an action with a prop at the exact frame of a cut. */
+  stage(name: string, phase: number): void {
+    this.clip = name;
+    this.phase = phase;
+    const start = this.anim.acting?.name !== name;
+    if (start) this.anim.play(name);
+    this.anim.scrub(name, phase);
+    if (start) this.anim.update(0);
+  }
+  /** Their own body is here. It is put on when nobody sees it (chars/folk/late.ts). */
+  dress(h: Humanoid | null): void {
+    if (this.gone || !h) return forget(this), h?.dispose?.();
+    this.own = h;
+  }
   ready(): boolean {
-    return !!this.own && !engaged(this.anim);
+    return !!this.own && (!engaged(this.anim) || this.anim.acting?.name === this.clip);
   }
   change(): void {
     const h = this.own!;
@@ -52,6 +65,9 @@ export class Actor {
     if (this.gone || !old.root.parent) return h.dispose?.();
     h.root.position.copy(old.root.position);
     h.root.rotation.copy(old.root.rotation);
+    h.root.visible = old.root.visible;
+    const resume = this.anim.acting?.name === this.clip;
+    if (resume) this.anim.stop(this.clip);
     old.root.parent.add(h.root);
     handOver(old, h);
     const was = this.anim;
@@ -61,6 +77,7 @@ export class Actor {
     this.anim.loose = 1;
     // (a scene has the last word on them: on this body too)
     goOn(was, this.anim);
+    if (resume) this.stage(this.clip, this.phase);
     disposeTree(old.root, [old.material]);
   }
   get root(): THREE.Object3D {
@@ -92,22 +109,16 @@ export class Cast {
   get(key: string): Actor | undefined {
     return this.on.get(key);
   }
-  bring(key: string, look: HumanLook, seed: number, parent: THREE.Object3D): Actor {
+  bring(key: string, look: HumanLook, seed: number, parent: THREE.Object3D, speaker?: Folk): Actor {
     this.off(key);
     const a = new Actor(look, seed, parent);
     this.on.set(key, a);
     if (this.seen && bodyOf(key)) {
       awaits(a);
-      a.coming = true;
-      void newBody(key, look, seed, this.seen()).then((h) => a.dress(h, this.curtain));
+      if (speaker?.who === key) a.dress(speaker.forStage({ look, seed, tier: this.seen().tier.name }));
+      else void newBody(key, look, seed, this.seen()).then((h) => a.dress(h));
     }
     return a;
-  }
-  /** Nothing of the scene is on the screen yet: whoever's body comes now puts it on at once. */
-  curtain = false;
-  /** Is this one's own body still on its way (or anybody's)? */
-  coming(key?: string): boolean {
-    return key === undefined ? [...this.on.values()].some((a) => a.coming) : !!this.on.get(key)?.coming;
   }
   off(...keys: string[]): void {
     for (const k of keys) {

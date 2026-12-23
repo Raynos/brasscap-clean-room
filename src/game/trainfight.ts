@@ -485,7 +485,7 @@ export class TrainFight implements System {
       } else if (this.shielding) {
         this.shielding = false;
         b.setInvulnerable(false);
-        if (b.aggro) g.mobs.bark(b, "Just you and me now, drifter.");
+        if (b.aggro) g.mobs.bark(b, '52.01');
       }
     } else this.shielding = false;
     if (b && !b.dead && b.aggro && !shield && !train.driving) this.fallBack(b, dt);
@@ -561,7 +561,7 @@ export class TrainFight implements System {
 
 }
 
-const SHIELD_LINES = ["Get past my boys first!", "You ain't touchin' my footplate!", "Boys! Earn your pay!"];
+const SHIELD_LINES = ['52.11', '52.12', '52.13'];
 
 function pickLine(lines: readonly string[], t: number): string {
   return lines[Math.floor(t * 7.3) % lines.length]!;

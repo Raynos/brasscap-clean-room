@@ -9,7 +9,7 @@ import { coachBody, furnishCoach } from './rolling-coach';
 import { plank, strip } from './rolling-finish';
 import { movingParts } from './rolling-batch';
 import { cabInterior } from './rolling-cab';
-import { brakeWheel, coupler, drawGear, markAxle, type BrakeWheel } from './rolling-motion';
+import { brakeWheel, coupler, drawGear, markAxle, markDoor, type BrakeWheel } from './rolling-motion';
 
 export type VehicleKind = 'loco' | 'tender' | 'boxcar' | 'flatcar' | 'coach' | 'caboose';
 
@@ -512,13 +512,18 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1, panels?: MeshBuilde
   if (panels) m.merge(panels);
   else for (const sx of [-1, 1]) {
     for (let i = 0; i < N; i++) {
-      const z = -BL / 2 + (i + 0.5) * (BL / N);
+      // The platform side has a real cut through the sheathing. The
+      // two boards at the jambs stop at the edges of the sliding leaf.
+      if (sx > 0 && i >= 11 && i <= 15) continue;
+      const a = sx > 0 && i === 16 ? 1.25 : -BL / 2 + i * (BL / N);
+      const b = sx > 0 && i === 10 ? -0.85 : -BL / 2 + (i + 1) * (BL / N);
       const t = 0.84 + 0.3 * hash1(seed * 5.3 + i * 1.7 + sx);
-      m.box((sx * W) / 2, (Y0 + Y1) / 2, z, 0.07, Y1 - Y0, BL / N - 0.015, shade(color, t), 0.05);
+      m.box((sx * W) / 2, (Y0 + Y1) / 2, (a + b) / 2, 0.07, Y1 - Y0, b - a - 0.015, shade(color, t), 0.05);
     }
     // the door, on its rail
-    m.box(sx * (W / 2 + 0.05), (Y0 + Y1) / 2 - 0.05, 0.2, 0.06, Y1 - Y0 - 0.2, 2.1, shade(color, 0.72), 0.05);
     m.box(sx * (W / 2 + 0.09), Y1 - 0.08, 0.6, 0.04, 0.07, 4.4, IRON, 0.3);
+    const leaf = m.count;
+    m.box(sx * (W / 2 + 0.05), (Y0 + Y1) / 2 - 0.05, 0.2, 0.06, Y1 - Y0 - 0.2, 2.1, shade(color, 0.72), 0.05);
     m.box(sx * (W / 2 + 0.09), (Y0 + Y1) / 2, -0.7, 0.03, 0.26, 0.08, IRON_LT, 0.4);
     for (const dz of [-0.75, 1.15]) m.box(sx * (W / 2 + 0.085), (Y0 + Y1) / 2 - 0.05, dz, 0.03, Y1 - Y0 - 0.3, 0.07, shade(color, 0.6), 0.05);
     // Diagonal door battens, roller hangers and a black hasp.
@@ -530,6 +535,11 @@ export function buildBoxcar(color: Col = 0x7a2e22, seed = 1, panels?: MeshBuilde
     }
     m.box(sx * 1.56, 2.35, -0.824, 0.055, 0.073, 0.483, IRON);
     m.box(sx * 1.58, 2.272, -0.966, 0.033, 0.152, 0.099, BRASS, 0.46);
+    if (sx > 0) {
+      markDoor(m, leaf, new THREE.Matrix4().makeTranslation(0.1, 0, 2.35));
+      m.box(1.42, 3.57, 0.2, 0.09, 0.08, 2.1, shade(color, 0.55));
+      m.box(0, 1.14, 0.2, 2.91, 0.06, 2.1, TIMBER);
+    }
     for (const z of [-4.89, -3.05, -1.19, 1.53, 3.21, 4.89]) {
       m.box(sx * 1.477, 2.392, z, 0.085, 2.54, 0.128, shade(color, 0.59));
       for (const y of [1.29, 3.5]) m.box(sx * 1.518, y, z, 0.043, 0.288, 0.146, IRON, 0.36);
@@ -789,8 +799,19 @@ export function buildCaboose(): VehicleModel {
     m.box(s * 0.868, 3.428, z, 0.043, 0.025, 1.918, 0x976d3a, 0.48);
   }
   for (const sz of [-1, 1]) {
-    m.box(0, (Y0 + Y1) / 2, (sz * BL) / 2, W, Y1 - Y0, 0.07, shade(C, 0.9), 0.05);
+    if (sz < 0) m.box(0, (Y0 + Y1) / 2, -BL / 2, W, Y1 - Y0, 0.07, shade(C, 0.9), 0.05);
+    else {
+      for (const sx of [-1, 1]) m.box(sx * 0.89, (Y0 + Y1) / 2, BL / 2, 1.02, Y1 - Y0, 0.07, shade(C, 0.9), 0.05);
+      m.box(0, 3.18, BL / 2, 0.76, 0.24, 0.07, RED_DK);
+    }
+    const leaf = m.count;
     m.box(0, Y0 + 1.0, sz * (BL / 2 + 0.04), 0.76, 1.9, 0.05, shade(TIMBER, 0.8), 0.1);
+    if (sz > 0) {
+      // Swing in against the left jamb, clear of the ladder and step.
+      m.box(0.29, 2.12, 3.19, 0.07, 0.11, 0.06, BRASS, 0.46);
+      markDoor(m, leaf, new THREE.Matrix4().makeTranslation(-0.38, 0, 3.14)
+        .multiply(new THREE.Matrix4().makeRotationY(1.48)).multiply(new THREE.Matrix4().makeTranslation(0.38, 0, -3.14)));
+    }
     const pz = sz * (BL / 2 + 0.55);
     m.box(0, 1.14, pz, W - 0.2, 0.1, 1.1, shade(0x8a6a48, 0.85), 0);
     for (const sx of [-1, 1]) {

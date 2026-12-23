@@ -109,6 +109,40 @@ it('puts the fighting surface under both pairs of boots across the tender', () =
   }
 });
 
+it('opens both freight doors to the strip and the caboose door inwards, in the car draw', () => {
+  for (const car of [buildBoxcar(), buildBoxcar(0x8a6a30, 2), buildCaboose()]) {
+    const freight = car.kind === 'boxcar';
+    const { geometry } = car.mesh;
+    const mesh = new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
+    const rest = pos.array.slice();
+    const solids = JSON.stringify([car.decks, car.boxes]);
+    function hits(side = 1) {
+      const ray = freight
+        ? new THREE.Raycaster(new THREE.Vector3(side * 3, 2.4, 0.2), new THREE.Vector3(-side, 0, 0), 0, 2)
+        : new THREE.Raycaster(new THREE.Vector3(0, 2.4, side * 4), new THREE.Vector3(0, 0, -side), 0, 1.5);
+      return ray.intersectObject(mesh).length;
+    }
+    expect(hits()).toBeGreaterThan(0);
+    car.running(0, 0, 0, 0, true);
+    expect(hits()).toBe(0);
+    expect(hits(-1)).toBeGreaterThan(0);
+    const door = pos.updateRanges.at(-1)!;
+    // Out of sight for one frame, the next gear update must still
+    // upload the door. Then the train has only its usual moving parts.
+    car.running(0, 1, 0, 0, true);
+    expect(pos.updateRanges).toContainEqual(door);
+    pos.clearUpdateRanges();
+    car.running(0, 2, 0, 0, true);
+    expect(pos.updateRanges).not.toContainEqual(door);
+    expect(hits()).toBe(0);
+    car.running(0, 0);
+    expect(hits()).toBeGreaterThan(0);
+    expect(pos.array.every((v, i) => Math.abs(v - rest[i]) < 1e-6)).toBe(true);
+    expect(JSON.stringify([car.decks, car.boxes])).toBe(solids);
+  }
+});
+
 it('takes up slack and turns the trucks without accumulating errors in the wheel webs', () => {
   const car = buildBoxcar();
   const pos = car.mesh.geometry.getAttribute('position') as THREE.BufferAttribute;

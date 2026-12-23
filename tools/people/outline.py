@@ -111,6 +111,10 @@ def main(person, path):
         d[k] = taper(whole(P + v)) - new
     new = P + by
     d['P'] = new
+    if who.get('young'):
+        import canary
+        canary.young_face(d, A)
+        new = d['P']
     t, now = np.array(sorted(who['outline'])), edge(new, ys, skin)
     for y in (0, -36, -64, -76, -112):
         i = np.argmin(abs(ys - y))

@@ -131,7 +131,7 @@ export interface Humanoid {
   /** Vertices of the four right fingers, first and past the last (they open for a grip: game/body-draw.ts). */
   fingersR?: [number, number];
   /** A body with levels of detail and a face of its own is told where it is seen from, once a frame, after it is posed. */
-  update?(dt: number, camera: THREE.Camera, lookAt?: THREE.Vector3 | null): void;
+  update?(dt: number, camera: THREE.Camera, lookAt?: THREE.Vector3 | null, shot?: 'street' | 'talk'): void;
   /** Put these on: the ids of items, or null for their own clothes (chars/folk/gear.ts). */
   dress?(worn: { hat?: string | null; coat?: string | null; boots?: string | null }): Promise<void>;
   /** Such a body lets go of its own meshes and pictures. */

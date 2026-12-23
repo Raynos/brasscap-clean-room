@@ -6,7 +6,12 @@ import { bodyOf, newBody } from './cast';
 import type { Folk } from './folk';
 
 /** an enemy's id to their name in cast.ts */
-export const LEADERS: Record<string, string> = { boss_bess: 'bess', elite_dandy_jim: 'jim' };
+export const LEADERS: Record<string, string> = {
+  boss_bess: 'bess',
+  elite_dandy_jim: 'jim',
+  boss_deacon: 'deacon',
+  boss_ma_hobb: 'hobb',
+};
 
 /** metres from the camera at which a leader's own body is sent for: well before anyone could tell one from the other */
 export const SENT_FOR = 70;

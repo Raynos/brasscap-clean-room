@@ -537,6 +537,11 @@ export class Hud {
     this.region.textContent = name;
   }
 
+  /** A scene can give the camera back halfway down a lift. Keep the last name. */
+  hideRegion(hidden: boolean): void {
+    this.region.hidden = hidden;
+  }
+
   /** Put up what the queue holds now, and take down what it no longer does. */
   private drawMessage(): void {
     const m = this.messages;

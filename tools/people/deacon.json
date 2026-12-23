@@ -1,0 +1,38 @@
+{
+ "name": "deacon",
+ "views": {"quarter": [1070, 108, 1578, 612]},
+ "mirror": true,
+ "shut": true,
+ "outline": [[105,63],[62,72],[34,73],[0,70],[-34,65],[-61,57],[-89,48],[-111,42],[-160,67]],
+ "chin": [[-39,60],[-64,55],[-90,48],[-107,39],[-125,48]],
+ "root": [0.035,0.022,0.018],
+ "hairline": 41,
+ "flatten": 0.67,
+ "lines": 0.8,
+ "skin": [0.48,0.234,0.135],
+ "brow": 32,
+ "beard": -112,
+ "full beard": {"much": 0.89, "grey": 0.33, "many": 675, "long": [46,109], "side": true, "seed": 63},
+ "moustache": {"grey": 0.45, "wide": 32, "drop": 15, "up": 9, "many": 57},
+ "throat": 1.49,
+ "gloves": "392a24",
+ "glove top": 1.09,
+ "outfit": "deacon",
+ "hat": "flat",
+ "hair": {"cut":"curling", "many":115, "grey":0.42, "curl":2.3, "low":[-77,-96], "start":52, "seed":39, "full":1.24},
+ "bare": 1.055,
+ "shape": {"0":-1.55,"1":-1.1,"2":-0.8},
+ "colours": {
+  "hat":"292426", "band":"b63125", "coat":"30292d", "shirt":"493633", "bandage":"dec9a2",
+  "trousers":"30292a", "boots":"342321", "belt":"49291c", "brass":"be904e", "accent":"b4271d", "tin":"867c70", "leather":"422923"
+ },
+ "look": {
+  "iris":[0.095,0.152,0.115], "ring":[0.022,0.039,0.027],
+  "hairRoot":[0.027,0.017,0.015], "hairTip":[0.167,0.092,0.064],
+  "grey":[0.46,0.39,0.33], "gloss":0.31
+ },
+ "rest": {"press":0.13,"squint":0.20,"browDownL":0.30,"browDownR":0.22,"smileR":0.07},
+ "parts": {"guns":0,"skirt":true,"tails":true},
+ "tidy": true,
+ "levels": [{"hands":2250,"wear":10800},{"flesh":3500,"hands":700,"hair":2200,"wear":5550},{"flesh":540,"hands":100,"hair":260,"wear":900}]
+}
