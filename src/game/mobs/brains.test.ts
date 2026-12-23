@@ -535,7 +535,7 @@ describe('attacks', () => {
 });
 
 describe('leash', () => {
-  it('returns home invulnerable, heals and drops aggro', () => {
+  it('breaks off past its leash, can be hurt all the way, and mends once it is home and left alone', () => {
     const { m, b } = setup('rustler');
     m.player.z = 10;
     run(m, b, 2);
@@ -548,7 +548,7 @@ describe('leash', () => {
       if (mm.state === 'return') returned = true;
     });
     expect(returned).toBe(true);
-    expect(m.invulnLog).toContain(true);
+    expect(m.invulnLog).not.toContain(true);
     m.player.z = 500;
     run(m, b, 20);
     expect(m.state).toBe('idle');
@@ -556,6 +556,69 @@ describe('leash', () => {
     expect(m.heals).toContain(1);
     expect(m.hp).toBe(1);
     expect(m.aggro).toBe(false);
+    expect(m.invulnerable).toBe(false);
+  });
+
+  /** One that has broken off, `far` from home with 0.4 of its health. */
+  function running(id: string, far: number): { m: Fake; b: MobBrain } {
+    const { m, b } = setup(id);
+    m.player.z = 5;
+    run(m, b, 2);
+    m.hp = 0.4;
+    m.z = far;
+    m.player.z = far + 60;
+    run(m, b, 0.5);
+    expect(m.state).toBe('return');
+    return { m, b };
+  }
+
+  it('struck from close by on its way home, it turns and fights; from far off it only runs', () => {
+    const leash = getEnemy('coyote')!.leash;
+    const { m, b } = running('coyote', leash + 4);
+    m.hurt = 0.1;
+    run(m, b, DT);
+    expect(m.state).toBe('return');
+    m.player.z = m.z + 2;
+    m.hurt = 0.1;
+    const n = m.attacks.length;
+    run(m, b, 5);
+    expect(m.attacks.length).toBeGreaterThan(n);
+    expect(m.heals).toEqual([]);
+    // left again, it goes; and too far from home it does not turn at all
+    m.player.z = 900;
+    run(m, b, 30);
+    expect(m.hp).toBe(1);
+    const far = running('coyote', leash * 2 + 6);
+    far.m.player.z = far.m.z + 2;
+    far.m.hurt = 0.1;
+    run(far.m, far.b, DT);
+    expect(far.m.state).toBe('return');
+  });
+
+  it('does not mend at home while they go on striking it', () => {
+    const { m, b } = running('coyote', getEnemy('coyote')!.leash + 4);
+    let hit = 0;
+    run(m, b, 24, (mm) => {
+      mm.player.z = mm.z + 40;
+      if (mm.time - hit > 2) {
+        hit = mm.time;
+        mm.hurt = 0.05;
+      }
+    });
+    expect(m.heals).toEqual([]);
+  });
+
+  it('a boss walks home unhurt, and is whole there', () => {
+    const { m, b } = setup('boss_deacon');
+    m.player.z = 10;
+    run(m, b, 2);
+    m.hp = 0.5;
+    m.x = m.def.leash + 2;
+    m.player.x = 300;
+    run(m, b, 1);
+    expect(m.invulnerable).toBe(true);
+    run(m, b, 30);
+    expect(m.hp).toBe(1);
     expect(m.invulnerable).toBe(false);
   });
 
@@ -632,7 +695,8 @@ describe('bosses', () => {
     expect(m.aggro).toBe(true);
     // off the lip: it cannot see them, and it cannot move
     m.x = 30;
-    run(m, b, 40, (mm) => {
+    // (put back twice as he was, and then he gives them up)
+    run(m, b, 45, (mm) => {
       mm.los = false;
       mm.blocked = true;
       if (mm.aggro) mm.x = 30;

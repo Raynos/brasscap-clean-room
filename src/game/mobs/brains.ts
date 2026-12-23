@@ -214,9 +214,16 @@ interface Spec {
   onReturn?: (m: MobView) => void;
 }
 
-const KEEP = new Set(['ready', 'off', 'alt', 'letGo']);
+const KEEP = new Set(['ready', 'off', 'alt', 'letGo', 'struck', 'mend']);
 /** Seconds after it has let go before anything but a hurt brings it back: at the edge of its ground it came and went. */
 const LET_GO = 6;
+/** Running home and struck by somebody this near (or in range of its gun), it turns on them for STAND seconds. */
+const TURNS_AT = 6;
+const STAND = 8;
+/** ...but not further than this many leashes from home: from there it only runs. */
+const TOO_FAR = 2;
+/** It mends once it is home and nobody has struck it for this long. */
+const MENDS = 5;
 
 class Core implements MobBrain {
   constructor(private readonly s: Spec) {}
@@ -268,6 +275,10 @@ class Core implements MobBrain {
 
   private idle(m: MobView): void {
     this.idleMove(m);
+    if (m.mem.mend === 1 && m.hurt <= 0 && m.time - (m.mem.struck ?? -99) > MENDS) {
+      delete m.mem.mend;
+      m.heal(1);
+    }
     if (m.player.dead) return;
     if (m.hurt > 0) {
       m.alert(rand(m, 12, 16));
@@ -353,6 +364,7 @@ class Core implements MobBrain {
     // stagger first swings across a group with the per-mob offset
     mem.cd = m.time + 0.2 + (mem.off * 0.7 + m.rng() * 0.3) * m.def.attackEvery;
     mem.seen = m.time;
+    delete mem.mend;
     mem.flip = m.time + rand(m, 1, 2.5);
     m.setState(this.s.start);
     this.s.onFight?.(m);
@@ -360,7 +372,7 @@ class Core implements MobBrain {
 
   private shouldLeash(m: MobView): boolean {
     if (m.player.dead || m.calledHome) return true;
-    if (homeDist(m) > m.def.leash) return true;
+    if (homeDist(m) > m.def.leash) return m.time >= (m.mem.stand ?? 0);
     // lost them: no sight for a long while and out of range
     const lost = m.time - (m.mem.seen ?? m.time);
     if (lost > 12 && m.dist > m.def.sight) return true;
@@ -368,13 +380,25 @@ class Core implements MobBrain {
     return lost > 20 && m.blocked && !m.burrowed;
   }
 
+  /** A foe that has broken off can be hurt and killed all the way. True if it has turned to fight once more. */
+  private turns(m: MobView): boolean {
+    if (m.def.boss || m.hurt <= 0) return false;
+    m.mem.struck = m.time;
+    if (m.player.dead || m.calledHome || m.dist > Math.max(TURNS_AT, m.def.range) || homeDist(m) > m.def.leash * TOO_FAR) return false;
+    this.enterFight(m);
+    m.mem.stand = m.time + STAND;
+    return true;
+  }
+
   private goHome(m: MobView): void {
+    if (this.turns(m)) return;
     if (this.s.idle === 'fly') m.setAltitude(m.mem.alt || this.s.alt || 7);
     const arrived = m.moveTo(m.homeX, m.homeZ, m.def.speed * 1.35, 0.8);
     if (!arrived && m.stateTime < (m.blocked ? 6 : 25)) return;
     // (no way back on foot: nobody can get at it down there, so it is put back)
     if (!arrived) m.putHome();
-    m.heal(1);
+    if (m.def.boss) m.heal(1);
+    else m.mem.mend = 1;
     m.setInvulnerable(false);
     m.setAggro(false);
     faceHome(m);
@@ -416,7 +440,8 @@ function faceHome(m: MobView): void {
 }
 
 function startReturn(m: MobView, s: Spec): void {
-  m.setInvulnerable(true);
+  // (only a boss cannot be hurt on the way: anything else runs with its back to them, and pays for it)
+  if (m.def.boss) m.setInvulnerable(true);
   if (m.def.rig === 'humanoid' && !m.player.dead) say(m, RETURN_LINES, 0.5, 0);
   m.setState(RETURN);
   s.onReturn?.(m);
