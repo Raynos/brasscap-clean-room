@@ -85,7 +85,7 @@ function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0),
   // The canyon sun would otherwise keep the amber iris bright after the
   // emission dies. Leave only the dark glass of the eye in the socket.
   const glass = float(1).sub(eye.mul(float(1).sub(light)).mul(0.98));
-  m.colorNode = m.colorNode!.mul(vec4(vec3(glass), 1)).mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp, 1));
+  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp.mul(glass), 1));
   m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
     .mul(float(1).sub(hollow.mul(0.94))).mul(glass)
     .add(sheen.mul(worn.mul(1.2).add(0.74)).mul(float(1).sub(eye)))
