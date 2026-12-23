@@ -10,6 +10,19 @@ import { loadPacksFromDisk } from './packs.node';
 import { shapeOf } from './packs';
 import { nearestTrackS, trackFrame } from '../rail';
 import { stationEquipment } from './rolling-stops';
+import { haltBallast } from './railway-ballast';
+
+it('keeps both beds beneath the tie tops even where the bank rises over the spur', () => {
+  const m = new MeshBuilder();
+  haltBallast(m, nearestTrackS(264, 206), (x, z) => x > 1 && z > 3 ? 5 : -0.45);
+  const y = m.pos.filter((_, i) => i % 3 === 1);
+  expect(Math.max(...y)).toBeLessThan(-0.14);
+  const mesh = new Mesh(m.geometry(), new MeshBasicMaterial());
+  for (const x of [-5.8, 0]) {
+    const ray = new Raycaster(new Vector3(x, 0, -1.6), new Vector3(0, -1, 0));
+    expect(ray.intersectObject(mesh)[0].distance).toBeLessThan(0.26);
+  }
+});
 
 it('rests all four baggage tyres on the curved Halt platform at every level', () => {
   loadPacksFromDisk();
