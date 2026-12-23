@@ -293,6 +293,7 @@ export class Train implements System {
           if ((pl.mode !== 'move' && !saddle) || !pl.grounded || this.driving) return false;
           this.toLocal(v, pl.pos, _v);
           it.icon = this.riding ? 'climb' : 'jump';
+          it.priority = 0.2;
           if (this.riding) {
             // already aboard: the ladders at the car ends go up to the roofs
             const top = v.model.decks[0]!;
@@ -302,6 +303,8 @@ export class Train implements System {
             return top.y > _v.y + 1.3 && Math.abs(_v.x) < 1.7 && _v.z > v.rear - 2.4 && _v.z < v.front + 2.4;
           }
           it.label = v.model.kind === 'loco' ? 'Swing up into the cab' : 'Jump aboard';
+          // (one that waits at the Halt for its rider comes before a word with Sato, who stands beside it)
+          it.priority = this.holds.has('halt') ? 3 : 0.2;
           if (v.model.kind === 'coach' && this.holds.has('underhalt') && this.underhaltStep() === 'board') it.label = "Take Sam's hand";
           return Math.abs(_v.x) < 5.2 && _v.y > -1.5 && _v.y < 6;
         },
