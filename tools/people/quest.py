@@ -123,4 +123,59 @@ def doc(t, c, level):
             + scarf + jim.shirt_cuffs(t, c['shirt'], level) + doctors_bag(t, c, level))
 
 
-OUTFITS = dict(fitch=fitch, doc=doc)
+wear.HATS['vaquera'] = dict(wear.HATS['sombrero'], plait=32)
+
+
+def reata(c, level):
+    """A coil of rawhide, gathered at the top so the closed fingers take all the turns."""
+    w = bone((town.HANG, 1))
+    angle = np.linspace(0, 2*np.pi, (33, 21, 13)[level])
+    out = []
+    for i in range((5, 3, 1)[level]):
+        h = .213 + .012*i
+        drop = (1 - np.cos(angle))*h
+        line = town.GRIP_R + np.stack([.006*(i-2) - .18*drop, -drop, (.122+.007*i)*np.sin(angle)], 1)
+        out.append(rod(line, .006 if level < 2 else .015, c['rope']*(.74+.1*i), w, (6, 5, 4)[level],
+                       'linen', up=(1, 0, 0), cap=False))
+    if level < 2:
+        for i in range(4):
+            at = town.GRIP_R + [-.009, -.044-i*.007, .083+i*.005]
+            out.append(rod([at, at+[0, -.008, .005]], .023, c['rope']*(.75+.12*(i%2)), w,
+                           7, 'linen', up=(1, 0, 0)))
+    return out
+
+
+def loose_waves(over, level):
+    """Loose locks drape over the red blanket, following the shoulders below the neck."""
+    d = town.cover_of(over, low=1.0, high=1.58).ease(4)
+    rng = np.random.default_rng(414)
+    out = []
+    for i in range((52, 20, 5)[level]):
+        u = np.linspace(0, 1, (18, 13, 7)[level])
+        s = rng.uniform(-1, 1)
+        a = np.pi + .58*s + .065*np.sin(13*u + i)
+        y = 1.66 - (.475 - .12*abs(s) + rng.uniform(-.065, .03))*u
+        r = np.maximum(.10, d.rad(a, np.minimum(y, 1.55))) + .022 + .011*np.cos(15*u+i)
+        line = np.stack([r*np.sin(a), y, -.01 + r*np.cos(a)], 1)
+        n = np.stack([np.sin(a), 0*y, np.cos(a)], 1)
+        out.append(hair.strip(line, n, .029*(1-.95*u**4), rng.integers(1, 6), rng.uniform(), .01, across=1))
+    q = joined(out)
+    q.more['plait'] = np.ones((len(q.P), 1))
+    return q
+
+
+def rosa(t, c, level):
+    g = gear.Cut(t, level, None, None)
+    top = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.45, roll=1.185, low=1., band=False)
+    legs = wear.trousers(t, c['trousers'], into=.31, top=1.055, room=.012, blouse=.008)
+    d = town.cover_of(legs, low=.86, high=1.10).ease(2)
+    belt = [wear.strap(d, t, .985, .998, .051, .046, c['belt'], out=.012, tilt=.021, n=(40, 28, 16)[level])]
+    if level < 2:
+        belt.append(buckle(d.at(.02, .985, .020), [0, 0, 1], .064, .054, .005, c['brass'], t))
+    wrap = foes.poncho(g, c, level, hem=1.015, side=.025)
+    collar = town.flat_collar(t, top + wrap, c['shirt'], 'linen', level, broad=.048, stand=.04)
+    return (top + legs + belt + wear.holster(t, c['belt'], gun=False) + wear.boots(t, c['boots'], top=.37)
+            + town.gauntlets(t, c['glove'], level, high=.48) + wrap + [collar, loose_waves(wrap, level)] + reata(c, level))
+
+
+OUTFITS = dict(fitch=fitch, doc=doc, rosa=rosa)
