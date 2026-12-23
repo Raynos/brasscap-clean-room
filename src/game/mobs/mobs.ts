@@ -929,6 +929,9 @@ export class Mobs implements System, MobHost {
   /** While a happening is on: the camps within `r` of it take no part (a shot into one still rouses it). */
   hush: { x: number; z: number; r: number } | null = null;
   hushed(m: Mob): boolean {
+    // (nor does any camp take up a drifter who is in a scene: calmed for it, one outside the bank saw them again
+    // through the door, and was calmed again, and the music came and went with it)
+    if (m.spawnId && !m.def.boss && this.game.story?.director.scene) return true;
     const h = this.hush;
     return !!h && !m.aggro && !!m.spawnId && Math.hypot(m.wpos.x - h.x, m.wpos.z - h.z) < h.r;
   }

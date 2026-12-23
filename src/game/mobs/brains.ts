@@ -211,7 +211,9 @@ interface Spec {
   onReturn?: (m: MobView) => void;
 }
 
-const KEEP = new Set(['ready', 'off', 'alt']);
+const KEEP = new Set(['ready', 'off', 'alt', 'letGo']);
+/** Seconds after it has let go before anything but a hurt brings it back: at the edge of its ground it came and went. */
+const LET_GO = 6;
 
 class Core implements MobBrain {
   constructor(private readonly s: Spec) {}
@@ -261,6 +263,8 @@ class Core implements MobBrain {
     if (m.hurt > 0) {
       m.alert(rand(m, 12, 16));
       this.enterFight(m);
+    } else if (m.time < (m.mem.letGo ?? 0)) {
+      return;
     } else if (m.alerted) {
       this.beginNotice(m, false);
     } else if (m.los && m.dist <= m.def.sight) {
@@ -363,6 +367,7 @@ class Core implements MobBrain {
     m.setInvulnerable(false);
     m.setAggro(false);
     faceHome(m);
+    m.mem.letGo = m.time + LET_GO;
     for (const k of Object.keys(m.mem)) if (!KEEP.has(k)) delete m.mem[k];
     m.mem.side = chance(m, 0.5) ? 1 : -1;
     m.setState(IDLE);
