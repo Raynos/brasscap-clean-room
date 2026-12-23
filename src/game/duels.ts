@@ -459,8 +459,8 @@ export class Duels implements System {
       pl.anim.fire(1.3);
     }
     _c.copy(_b).sub(_a).normalize();
-    g.vfx.muzzle(_a, _c, 1.4, 'none');
-    this.smoke(_a, _c);
+    g.vfx.muzzle(_a, _c, 1.4, fromFoe || 'none');
+    if (!fromFoe) this.smoke(_a, _c);
     g.vfx.tracer(_a, _b, 0.035);
     g.sound.cue('shot_revolver', _a);
     g.cam.shake(fromFoe ? 0.5 : 0.35);
