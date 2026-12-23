@@ -19,7 +19,7 @@ import { POIS, type Poi } from '../../world/pois';
 import type { Game, System } from '../game';
 import { QuestLog } from '../quests/questlog';
 import { Autosave, defaultStorage, deleteSave } from '../rules/save';
-import { quitToTitle } from '../front';
+import { inPlay, quitToTitle } from '../front';
 import {
   boardConversation,
   boardMarker,
@@ -259,6 +259,12 @@ export class Rpg implements System {
           world: g.worldStamp,
           get: () => {
             const s = st.save;
+          mark: g.loaded.mark,
+          may: inPlay,
+          onStale: () => {
+            if (!this.toldStale) bus.emit('toast', { text: 'You have played on in another tab. Nothing is saved here: reload to carry on from there.', kind: 'warn' });
+            this.toldStale = true;
+          },
             // never the spot he is in now (a car's roof, a crease, the rock): the last open ground, else the post
             s.pos = g.unstuck.spotToSave();
             return s.hp > 0 ? s : { ...s, hp: 1 };
@@ -284,13 +290,29 @@ export class Rpg implements System {
       if (document.visibilityState === 'hidden') flush();
     });
     addEventListener('pagehide', flush);
+      else this.reloadIfStale();
 
     this.ui = { update: (dt) => this.uiUpdate(dt) };
+    // (a page a phone froze, or the back button kept, wakes as it was)
+    addEventListener('pageshow', (e) => {
+      if (e.persisted) this.reloadIfStale();
+    });
+    document.addEventListener('resume', () => this.reloadIfStale());
     this.refresh();
   }
 
   /** Write the save now (Save & Quit). */
   saveNow(): void {
+  private toldStale = false;
+
+  /** This page's game is older than the one stored: load that one. (What was played here was written as it was left.) */
+  reloadIfStale(): boolean {
+    if (this.forgotten || !this.autosave?.stale) return false;
+    this.autosave.dispose();
+    location.reload();
+    return true;
+  }
+
     this.autosave?.flush(true);
   }
 
