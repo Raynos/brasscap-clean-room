@@ -31,9 +31,9 @@
 #ui.portrait:not(.story-soft):has(.target.on, .bossbar.on) #story:not(.held) .hint.on + .sub {
   top: calc(var(--st) + var(--row-say, 205px) + 84px);
 }
-/* Bess can speak as her quest is accepted. Leave her name and two lines
-   below the boss bar, then show the quest or toast underneath. */
-#ui.ph.portrait:not(.story-soft, .fallen):has(.target.on, .bossbar.on):has(#story:not(.held) .sub.on) > :is(.banner, .feed, .coach) {
+/* Pause the card's fade along with its time in the HUD queue. */
+#ui .banner.held { visibility: hidden; animation-play-state: paused; }
+#ui.ph.portrait:not(.story-soft, .fallen):has(.target.on, .bossbar.on):has(#story:not(.held) .sub.on) > :is(.feed, .coach) {
   top: calc(var(--st) + var(--row-say) + 84px);
 }
 #ui:not(.story-on):has(.target.on, .bossbar.on) #story .hint.on { top: calc(var(--st) + var(--row-say, 20%)) !important; }

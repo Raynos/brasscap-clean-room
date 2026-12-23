@@ -36,6 +36,22 @@ describe('Mother Lode silver', () => {
     }
   });
 
+  it('closes every edge of the bank needles for the same six triangles each', () => {
+    const g = d['kinds'].get('ml_spray')!.geo;
+    const index = g.getIndex()!;
+    expect(index.count / 3).toBe(7 * 6);
+    const edges = new Set<string>();
+    for (let i = 0; i < index.count; i += 3) {
+      for (let j = 0; j < 3; j++) {
+        const a = index.getX(i + j);
+        const b = index.getX(i + ((j + 1) % 3));
+        edges.add(a + '/' + b);
+      }
+    }
+    expect(edges.size).toBe(index.count);
+    for (const edge of edges) expect(edges.has(edge.split('/').reverse().join('/'))).toBe(true);
+  });
+
   it.each(['quartz_sprout', 'quartz_fan', 'quartz_spear'])('keeps the blue root and icy tip of %s', (name) => {
     for (const lod of [0, 1, 2]) {
       const g = shapeOf(name, lod)!;

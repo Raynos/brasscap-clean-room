@@ -56,6 +56,12 @@ to 3,986 triangles with 91 draws across the frame either way.
 The final pack is 107,843 bytes. Together the packs on this branch
 total 2,829,349 bytes before the tenth merge.
 
+[Closed points on the simulated phone](choices/mother-lode/needles-simulated.jpg)
+show the bank sprays. Each point now has four facets and a closed root.
+The seven needles still take 42 triangles, with 35 vertices instead of
+42. All 3,640 rays to their interiors hit an outward face. At arm's
+length the lens still clears a patch in the nearest rock.
+
 ## What still shows
 
 Some low tips disappear into the uneven rock.
@@ -68,4 +74,4 @@ The first [study beside the painting](choices/mother-lode/vein.jpg)
 shows why the pale continuous ridge was broken up. The first pass
 on [simulated phone](choices/mother-lode/drill-simulated.jpg) and
 [desktop](choices/mother-lode/drill-desktop.jpg) shows the old leg
-crossing the drill. TypeScript and 84 focused checks passed.
+crossing the drill. TypeScript and 86 focused checks passed.

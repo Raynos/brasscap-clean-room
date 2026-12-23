@@ -100,11 +100,11 @@ def driver_kit(t, c, level, belt_drum):
     """A pair of work gloves doubled over the belt, a spike and the hammer in its loop."""
     parts = []
     # The pair hangs down the left thigh. The cuff stays caught under the belt.
-    anchor = belt_drum.at(.61, .998, .031)
+    anchor = belt_drum.at(.61, .998, .042)
     for layer in range(2 if level == 0 else 1):
         start = len(parts)
         p = anchor + [.027 * layer, .006 * layer, -.013 * layer]
-        down = np.array([.12 + layer * .23, -1, .10])
+        down = np.array([.12 + layer * .23, -1, .20])
         across = np.array([.88, .12, -.46])
         out = np.array([.46, 0, .88])
         glove = c['glove'] * (1 - .22 * layer)
@@ -120,7 +120,7 @@ def driver_kit(t, c, level, belt_drum):
             parts.append(rod([p + down*.034, p + down*.076 - across*.047, p + down*.126 - across*.054],
                              [.018, .014, .008], glove, bone((0, 1)), 7, 'leather'))
         for q in parts[start:]:
-            w = step(.98, .83, q.P[:, 1])[:, None]
+            w = step(.998, .875, q.P[:, 1])[:, None]
             q.more['W'] = bone((0, 1)) * (1-w) + bone((11, 1)) * w
             q.fine = True
     if level < 2:
@@ -172,6 +172,77 @@ def sleeves(t, colour):
     return out
 
 
+def shearling(t, d, colour, level):
+    """The standing fold joins the lapels under the chin. Its inner lip is a
+    continuous curve, independent of the triangles cut from the shoulders."""
+    a = np.linspace(.41, 2*np.pi-.41, (45, 29, 17)[level])
+    x, z = np.sin(a), np.cos(a)
+    front = step(.42, .93, z)
+    rows, light = [], []
+    # From inside the neck to the ridge, over the shoulder and back underneath.
+    for r, y, shade in ((.064, 1.475, .42), (.078, 1.546, .68), (.088, 1.568, .94),
+                        (.103, 1.574, 1.07), (.128, 1.569, 1.), (.170, 1.548, .97),
+                        (.203, 1.527, .96), (.212, 1.514, .87), (.208, 1.499, .62),
+                        (.185, 1.477, .45)):
+        v = step(.09, .21, r)
+        rx = r * (1 - .17*front*v)
+        rz = r * (1 - .21*v)
+        h = y - front*(.032 + .044*v) - .027*v*step(-.25, -.95, z)
+        # The fold runs into the lapel at a constant opening. No pointed
+        # corners of the inside leaf should hang out over the shirt.
+        end = step(.69, .41, np.minimum(a, 2*np.pi-a))
+        lip = .053 + .035*step(.097, .064, r) + .017*v
+        px = x*rx + (np.sign(x)*lip - x*rx)*end
+        rows.append(np.stack([px, h+.003*np.cos(5*a), z*rz-.010], 1))
+        light.append(np.full(len(a), shade))
+    collar = wear.turned(sheet(rows, colour, 'wool', .94, t, both=True, shade=np.concatenate(light),
+                               W=wear.kerchief_bones(np.vstack(rows))))
+    # Close the two cut ends with the same wool. Each cap shares the
+    # perimeter of the fold, so it cannot gape when the head turns.
+    caps = []
+    for side in (1, -1):
+        edge = np.asarray(rows)[:, 0 if side > 0 else -1]
+        centre = edge.mean(0) - [side*.016, 0, 0]
+        points = np.vstack([centre, edge])
+        i = np.arange(len(edge))
+        faces = np.stack([i*0, 1+i, 1+(i+1)%len(i)], 1)
+        if side > 0:
+            faces = faces[:, ::-1]
+        q = made(points, faces, wear.normals(points, faces), points[:, 1:],
+                 colour*.88, 'wool', .95, wear.kerchief_bones(points))
+        q.fine = True
+        caps.append(q)
+    edge = lambda y: np.interp(y, [1.15, 1.35, 1.50], [.055, .067, .059])
+    wide = lambda y: np.interp(y, [1.16, 1.30, 1.38, 1.42, 1.43, 1.50], [.010, .046, .094, .069, .053, .041])
+    lapels = town.lapels(t, d, colour, 'wool', edge, wide, 1.49, 1.16, level, out=.019)
+    rng = np.random.default_rng(14)
+    out = []
+    for p in lapels + [collar]:
+        # Keep the neck seam smooth. The nap breaks up the outside silhouette.
+        pile = step(.081, .132, np.hypot(p.P[:, 0], p.P[:, 2]+.01))
+        if p is collar:
+            pile *= np.tile(1-end, len(rows))
+        p.P += p.N * (pile*rng.uniform(.001, .006, len(p.P)))[:, None]
+        p.more['color'][:, :3] *= rng.uniform(.75, 1.20, (len(p.P), 1))
+        if p is not collar:
+            p = wear.hem(p, .013, lip=.002, dark=.66)
+        p.fine = True
+        out.append(p)
+    return out + caps
+
+
+def cuff_lining(t, side, colour, level):
+    # A turned sleeve continues into the wrist. The wrist is much narrower
+    # than the flared cuff when the hand swings up towards the camera.
+    a = np.linspace(0, 2*np.pi, (21, 13, 9)[level])
+    rows = [np.stack([side*town.SX+r*np.sin(a), y+.002*np.sin(a+side), r*np.cos(a)], 1)
+            for r, y in ((.064,.984), (.060,.958), (.052,.951), (.031,.962), (.015,.971))]
+    q = sheet(rows, colour*.63, 'leather', .9, t, loop=True,
+              W=bone((6 if side > 0 else 9, 1)))
+    q.fine = True
+    return q
+
+
 def spike_layers(t, c, level):
     legs = wear.trousers(t, c['trousers'], into=.174, top=1.05, room=.008)
     boots = town.work_boots(t, c, level, .215)
@@ -188,24 +259,16 @@ def spike_layers(t, c, level):
         yoke = np.exp(-((y - 1.331 - .16*abs(x)) / .006)**2) * (z < 0)
         p.more['color'][:, :3] *= (1 + .19*rub - .37*yoke)[:, None]
         p.more['stuff'][:, 1] = .92
-    # Turn the sheepskin into the neck. Fade the lining out inside the
-    # fold so the yoke at the back keeps its clean leather edge.
-    x, y, z = over[4].P.T
-    fold = step(1.432, 1.483, y) * step(.185, .115, abs(x)) * step(-.080, -.025, z)
-    lining = over[4].more['color'][:, :3]
-    lining += (c['fleece']*.83 - lining) * fold[:, None]
-    y -= .021 * fold
+    # Stop the cut edges of the shirt and suede inside the folded collar.
+    # The underlying body includes the base of a neck up to 1.62 m.
+    for pieces, i in ((over, 4), (over, 0), (over, 2), (shirt, 0)):
+        q = pieces[i]
+        x, y, z = q.P.T
+        pieces[i] = clip(q, 1.486 + .048*step(.113, .178, abs(x)) - y)
     d = town.cover_of(shirt[:1] + [over[4]], 1.04).ease(2)
-    edge = lambda y: np.interp(y, [1.15, 1.35, 1.50], [.055, .067, .070])
-    wide = lambda y: np.interp(y, [1.16, 1.30, 1.38, 1.42, 1.43, 1.50], [.003, .041, .094, .069, .04, .035])
-    fleece = town.lapels(t, d, c['fleece'], 'wool', edge, wide, 1.49, 1.16, level, out=.014)
-    fleece.append(town.flat_collar(t, over[:5] + fleece, c['fleece'], 'wool', level,
-                                   broad=.114, front=.40, stand=.034))
-    rng = np.random.default_rng(14)
-    for p in fleece:
-        p.P += p.N * rng.uniform(.001, .009, (len(p.P), 1))
-        p.more['color'][:, :3] *= rng.uniform(.72, 1.25, (len(p.P), 1))
-        p.fine = True
+    fleece = shearling(t, d, c['fleece'], level)
+    for side in (1, -1):
+        over.append(cuff_lining(t, side, c['coat'], level))
     if level < 2:
         for y in (1.105, 1.193):
             over.append(button(d.at_x(-.087, y, .008), .014, c['belt'], t))
@@ -215,9 +278,17 @@ def spike_layers(t, c, level):
         earring = rod(hoop, .0022, c['brass']*1.45, bone((HEAD, 1)), 5, metal=.91, up=(-.5, 0, 1), cap=False)
         earring.fine = True
         parts.append(earring)
-    shirt += sleeves(t, c['shirt'])
+    for sleeve in sleeves(t, c['shirt']):
+        x, y, _ = sleeve.P.T
+        shirt.append(clip(sleeve, 1.462 + .032*step(.115, .174, abs(x)) - y))
     ease_shoulders(shirt + over)
     band = shirt_band(t, c['shirt'], level)
+    # A continuous rolled shirt edge covers the join to the fitted throat.
+    a = np.linspace(0, 2*np.pi, (41, 23, 13)[level])
+    neck = [np.stack([r*np.sin(a), h-.022*np.cos(a), r*np.cos(a)-.009], 1)
+            for r, h in ((.055,1.537), (.082,1.539), (.089,1.533), (.095,1.496), (.089,1.482))]
+    band = joined([band, sheet(neck, c['shirt']*.86, 'linen', .92, t, loop=True,
+                               W=wear.kerchief_bones(np.vstack(neck)))])
     band.fine = True
     under = parts + shirt + [band]
     return under, over + fleece, boots
