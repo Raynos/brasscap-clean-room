@@ -1,14 +1,16 @@
 # Brasscap Mesa V3: the master plan
 
 Written 22 December 2026 on commit `04010f6`. The live game is V2, so this
-builds **V3**. Nothing here is built yet, except four small tests made to try
-the hardest parts. Two hostile reviews of the first draft are already worked
-in (`docs/v3/research/opus-plan-review.md`, `codex-plan-review.md`).
+builds **V3**. When it was written nothing here was built, except four small
+tests made to try the hardest parts. Two hostile reviews of the first draft are
+already worked in (`docs/v3/research/opus-plan-review.md`,
+`codex-plan-review.md`).
 
 **Reading fast? Sections 1, 2 and 6 are enough.** The rest is for the builders.
 
-**Status: approved and being built** (22 December 2026). Progress is in
-`docs/v3/build/STATUS.md`. Jake's answers, which win over anything below:
+**Status: built and closed** (23 December 2026). V3 is on `main`. What it
+reached, and what is left for a later version, is in
+`docs/v3/build/STATUS.md`; the marks are in `docs/v3/build/judge/twelfth.md`. Jake's answers, which win over anything below:
 
 | Question        | Answer                                            |
 |-----------------|---------------------------------------------------|

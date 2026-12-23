@@ -7,14 +7,17 @@ Progress page, with Jake's picks: https://claude.ai/artifact/1rM5uYmi8Zd9AXtA7MA
 nothing is broken, and every point still under 7 is written down for a later
 version. V2 stays the live game until Jake has played V3.
 
-| Phase                          | State       |
-|--------------------------------|-------------|
-| 0 The truth                    | started     |
-| 1 Solid, whole road in grey    | nearly done |
-| 2 One perfect piece            | started     |
-| 3 The zone                     | started     |
-| 4 Freeze                       | not started |
-| 5 Judge, ship, go again        | not started |
+| Phase                          | State                        |
+|--------------------------------|------------------------------|
+| 0 The truth                    | done                         |
+| 1 Solid, whole road in grey    | done                         |
+| 2 One perfect piece            | done, short of its bar       |
+| 3 The zone                     | done, short of its bar       |
+| 4 Freeze                       | done, 23 December 2026       |
+| 5 Judge, ship, go again        | judged; Jake decides on V2   |
+
+"Short of its bar": the plan wanted 7 on every point and 9 on five. Jake chose
+the clock over the bar. What is under 7 is in `judge/twelfth.md`.
 
 **Ten lanes since the evening of 22 December 2026**: Town, Props, Scenes, Sound
 and Judge joined the five of wave 1. Codex Astra runs Motion, Mare, Screens,
@@ -201,7 +204,6 @@ merges first, alone.
   bales in a lane, the lens at Rosa's camp, and two tests that lagged behind.
   The second full run, on 5f15478: 163 files, 1,409 passed, 2 skipped, none
   failed; the build is clean.
-
 
 **Seventh merge** (23 December 2026):
 
@@ -422,27 +424,113 @@ not run for it.
   clean. The floor for the mare's runs went from 2,440 to 2,420 m: of her 80
   runs three changed, and one of those no longer ends 27 m down.
 
+**V3 finished on `main`** (23 December 2026), as agreed with Jake: nothing known
+is left that stops a player, and what is still weak is written down here. V2
+stays the live game until Jake has played V3.
+
+What the last merge holds, over the twelfth:
+
+- A way out of the Sorrow. On foot one ran along its bottom, four metres under;
+  now it bears a wader at the chest and slows them, and the lens stays over the
+  water. For 200 m either side of Rosa's nobody could climb out: fourteen
+  ladders, each with a lantern at its head.
+- Dead ends found by playing, all mended: the rustlers and Amos in quest 2, the
+  riders in quest 7, the way back aboard in quests 8 and 13, a death in the
+  Queen's hunt, the shut gate at the powder hoist in quest 9, and five wyrms in
+  the mines that slept on in a sloping floor, where nothing could reach them
+  (quests 11 and 12).
+- Fights: the four below were each beaten by a bot at a person's pace, at the
+  level of their quest. Crowe, the Queen and the Deacon have music of their own.
+  A death at Crowe wakes one on the ledge.
+- Voices: every line of the main story, the shouts and the side quests.
+- Land: slopes read as rubble, tunnels can be read on a phone, sand has ripples
+  and not height lines, no traveller rides up a Needle.
+- `/chapters/index.html` opens the story at seventeen places. For looking, with
+  a save made for it; it takes the place of the save in that browser.
+
+| Boss         | Level | Time      | Tonics | Deaths |
+|--------------|------:|-----------|-------:|-------:|
+| The Deacon   |     7 | 80 + 47 s |      1 |      0 |
+| Ma Hobb      |    12 | 125 s     |      3 |      0 |
+| Crowe        |    16 | 182 s     |      5 |      0 |
+| Silver Queen |    18 | 211 s     |      2 |      0 |
+
+The Deacon's are two runs at a little more health than he has now; by the
+figures he lasts 119 s.
+
+What bots played on 23 December, each quest from its own chapter's save except
+where it says otherwise. Nobody, bot or person, has gone from 1 to 13 in one
+run, and builds changed through the day.
+
+| Quest | Result                              | Time    | Deaths |
+|-------|-------------------------------------|---------|-------:|
+| 1–6   | done, one run from an empty save    | 2,314 s |      1 |
+| 7     | done, helped over the river         | 826 s   |      0 |
+| 8     | done                                | 466 s   |      0 |
+| 9     | steps done, hand-in not seen        | 839 s   |      0 |
+| 10    | done                                | 249 s   |      0 |
+| 11    | done                                | 699 s   |      0 |
+| 12    | done, in two parts on two builds    | 1,180 s |      0 |
+| 13    | done, one of the deaths on purpose  | 762 s   |      4 |
+
+The help in quest 7 was for the bot: its map was older than the ladders.
+
+**Checks on the last code, 61fda076:** 2,718 tests passed, 2 skipped, none
+failed; the types are clean, the production build is made, the land is up to
+date with its sources. On the simulated phone Main Street, the Halt, the Needles
+and the Sorrow draw 260,000 to 374,000 triangles; the ceiling is 700,000.
+
+**The Judge's 56 marks:** 7 rows at 6, 33 at 7, 12 at 8, 4 without a mark, none
+at 9. Under 7: P7 really done, P3 every square metre, P2 no slop, G2 detail,
+M11 world and return, W9 density and flow, M10 audio. The marks were made before
+the last mends.
+
+**For a later version.** The rows under 7 are in `judge/twelfth.md`. Besides:
+
+- Nobody has listened to a voice or a piece of music; levels and words were
+  measured. The mine, the canyon and Boot Hill still play music made in code.
+- Everybody first met before quest 5 speaks with VoxCPM2, not the Fish Audio Jake
+  picked. Small talk without a number in the script is silent. The Deacon can
+  say a line of his sermon twice within 12 s.
+- No real iPhone. Everything "on the phone" is simulated. Safari in the iOS
+  simulator has no WebGPU and runs the WebGL2 fallback, so only a real iPhone
+  can give a true frame rate.
+- `unstuck.world.test.ts`, "every cage, at every stop", failed once on a busy
+  machine on an older build and never since. Cause not found.
+- First download about 5.6 MB; the aim was 4. Memory on desktop is 64 MB over
+  the plan.
+- Old faceted bodies still: Old Jubal, the coach's passengers, most street
+  walkers. Hair through collars on some of the new ones (`people.md`).
+- Not played: Old Thunder at his present health, a jump off the train in quest
+  13. A silverback that comes up in a shaft may poke through its roof.
+- In quest 8, whoever falls off the train waits up to 74 s for it at the Halt.
+- In the opening one can stand up to 0.7 m beside a flat car's deck, in the air.
+- Nothing in the shops ever has to be bought, and money piles up later on.
+- Main Street looks the same at level 2 and at level 20; one cleared camp has
+  visibly changed hands.
+- A ditch under the Halt's side track near (267, 218), an orange drop in the
+  camp near (262, 262), smooth slopes at Hobb's still and at the buttes' feet.
+- The roof on the way to the Mother Lode and the drain's right wall are dark.
+- Quest 13's fight begins with a passenger's head by the gun. The Queen has not
+  been fought with her new music playing.
+- Crowe falls quickly to a strong player: 52 s and 62 s to bots of level 20
+  and 19, against 182 s at level 16. The plan wants 3 to 4 minutes.
+- Hobb's eagle-eye gives 0.53 s of warning; her people may fall off her deck.
+- Lines 28.01 and 33.20 may be mispronounced.
+- The camps' paths look like a cloth laid on the ground; one stone of the draw
+  road stands over the slope; the Cistern's bell is not solid and its well neck
+  is bare; the running landing slips 9 cm.
+- The mare still stops on some headings (14 of 240 runs).
+- Silver armour glows white at Underhalt. Amos's face burns out by the porch
+  lamp in his last scene, on desktop.
+- Line 51.02 is no longer said, 51.12 is said twice.
+- People on the loading pictures fade at the edges.
+- `?gear` gives 50-health tonics at every level, so a late boss tried with it
+  looks harder than it is.
+
 ## Open
 
-- Start: about 5.6 MB before the first picture; the aim of 4 is missed openly.
-- On desktop the porch lamp burns out Amos's face in his last scene. Scenes.
-- Crowe fell in 33 s in one bot run; 2 to 3 minutes are wanted. Beasts.
-- The edge light whitens cloth and takes the sun indoors. World, with measured
-  target colours.
-- The simulated phone's browser died twice near Underhalt: not the game but the
-  browser tool, which shuts down after two minutes without its own commands. 25
-  rounds there in 7 minutes held, memory flat at 185 to 193 MB (World). This
-  does not show what a real phone does when memory runs short.
-- Safari in the iOS simulator gives no WebGPU, so it runs the WebGL2 fallback.
-  Only a real iPhone can give a WebGPU number.
-
-- `unstuck.world.test.ts`, "every cage, at every stop", failed once in a full
-  run on a busy machine, then passed in two full runs and three alone. Cause
-  not found. Solid owns it.
-
-
-- The Queen may die too fast: a touch bot took 56% of her health in 40 s, and
-  the plan asks for 2 to 4 minutes. Beasts is timing every boss.
+Everything open is in "For a later version" above, and in `judge/twelfth.md`.
 
 ## Waiting
 
