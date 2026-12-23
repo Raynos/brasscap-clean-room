@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The spoken script, recorded on this Mac: quests 1 to 5, every line of src/story/script.ts.
+"""The spoken script, recorded on this Mac: the quests in QUESTS, every line of src/story/script.ts.
 
   record.py design            a voice for everybody in cast.json who has none yet (job file)
   record.py jobs vox|drama    a job file for every line; `jobs vox 2` only for lines with no good take yet, round 2
@@ -22,8 +22,8 @@ CAST = json.loads((ROOT / "tools/voice/cast.json").read_text())
 RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 2}
-# the quests recorded so far: the rest have no voices cast yet
-LAST = 5
+# the quests whose words are final: only these are listened to, recorded and cut
+QUESTS = (1, 2)
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -31,7 +31,7 @@ def script():
     raw = subprocess.run(["npx", "tsx", "tools/story/lines.ts"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     out = []
     for l in json.loads(raw):
-        if int(l["id"].split(".")[0]) > LAST:
+        if int(l["id"].split(".")[0]) not in QUESTS:
             continue
         for who in ([f"player-{i}" for i in range(3)] if l["who"] == "player" else [l["who"]]):
             out.append({**l, "voice": who, "file": l["id"].replace(".", "_") + (who[6:] if who.startswith("player") else "")})
@@ -83,6 +83,7 @@ def norm(s):
     s = re.sub(r"fifty[- ]nine", "59", s)
     s = re.sub(r"\$(\d+)", r"\1 dollars", s)
     s = re.sub(r"[-–—]", " ", s)
+    s = s.replace("alright", "all right")
     return [NUM.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).split()]
 
 
