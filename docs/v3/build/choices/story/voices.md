@@ -26,3 +26,9 @@ then acted by Fish Audio Drama 3 (Built with Fish Audio). Nobody real is copied.
 - `voice-sam-a.mp3`: A man of thirty three, warm voice made hoarse by coal dust, teasing, quick, plain American speech, worn out but smiling.
 - `voice-sam-b.mp3`: A man in his early thirties, light husky tenor, wry and fond, plain American speech, a dry throat.
 - `voice-sam-c.mp3`: A man of thirty four, low rough warm baritone, quiet humour, plain American speech, tired, sure of himself.
+
+## The same voices without Fish Audio
+
+`voxcpm2-alone/` has the same nine lines with VoxCPM2 doing the acting too, and
+three hard lines done by both: `hard-shout-*`, `hard-whisper-*`, `hard-plead-*`.
+Why it matters is in `docs/v3/build/licences.md`. Listen to the hard pairs first.
