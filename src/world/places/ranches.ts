@@ -772,8 +772,7 @@ function smithy(d: Dresser, x: number, z: number, yaw: number, lit: boolean): vo
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, 1.3, -dep, w / 2, 1.6, 0.12);
-  for (const sx of [-1, 1]) d.solid(x, z, yaw, gy, sx * (w / 2 - 0.03), 1.3, -dep / 2, 0.12, 1.6, dep / 2);
+  shedWalls(d, x, z, yaw, gy, w, dep, hf, hb, 0.12);
   d.solid(x, z, yaw, gy, -w / 2 + 1.25, 0.6, -dep + 0.95, 0.8, 0.8, 0.7);
   d.solid(x, z, yaw, gy, w / 2 - 0.55, 0.45, -2.9, 0.42, 0.5, 1.6);
   d.solid(x, z, yaw, gy, 0.5, 0.4, -2.1, 0.3, 0.5, 0.3);
@@ -1169,7 +1168,10 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
       m.rod([1.85 - t, t * 2.9, 2.05 - t * 1.3], [1.95 - t, t * 2.9, 2.55 - t * 1.3], 0.022, 0.022, 3, WOOD.tan, 0);
     }
   });
-  d.post(420.5, g.heightAt(420.5, 238), 238, 2.0, 2.6);
+  // (round as `hayStack` lofts it, to its crown)
+  d.hull(420.5, 238, 0.4, g.heightAt(420.5, 238), [[-0.3, 0.92], [0.86, 1.02], [1.56, 0.88], [2.2, 0.65], [2.72, 0.4], [3.12, 0.08]].flatMap(([y, k]) =>
+    Array.from({ length: 9 }, (_, i) => [Math.cos((i / 4.5) * Math.PI) * 2.25 * k!, y!, Math.sin((i / 4.5) * Math.PI) * 2.25 * k!] as [number, number, number]),
+  ));
   keep.push({ x: 420.5, z: 238.5, r: 4.2 });
   d.place(424.6, 240.6, 0.35, (m) => feedRack(m, 2.8));
   d.solid(424.6, 240.6, 0.35, g.heightAt(424.6, 240.6), 0, 0.7, 0, 1.4, 0.8, 0.6);
@@ -1515,6 +1517,15 @@ function buildRimRace(d: Dresser, keep: KeepOut[]): void {
 
 const EARTH: Col = 0x96482c;
 
+/** The back and the two sides of a shed as a body meets them, `t` thick to each side: the sides cut to the fall of its roof, from `hf` at the front to `hb`. */
+function shedWalls(d: Dresser, x: number, z: number, yaw: number, gy: number, w: number, dep: number, hf: number, hb: number, t: number): void {
+  d.solid(x, z, yaw, gy, 0, (hb - 0.4) / 2, -dep, w / 2, (hb + 0.4) / 2, t);
+  for (const sx of [-1, 1]) {
+    const u = sx * (w / 2 - 0.03);
+    d.prism(x, z, yaw, gy, [[-dep, -0.4], [0, -0.4], [0, hf], [-dep, hb]], u - t, u + t, true);
+  }
+}
+
 /**
  * A three-walled board shed under a tin roof that falls to the back. Local
  * frame: origin at the middle of the front (+z), the body running back -z.
@@ -1571,16 +1582,28 @@ export function shed(d: Dresser, x: number, z: number, yaw: number, o: { w: numb
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, hb / 2, -dep, w / 2, hb / 2 + 0.4, 0.1);
-  for (const sx of [-1, 1]) d.solid(x, z, yaw, gy, sx * (w / 2 - 0.03), hb / 2, -dep / 2, 0.1, hb / 2 + 0.4, dep / 2);
+  shedWalls(d, x, z, yaw, gy, w, dep, hf, hb, 0.1);
+  d.prism(x, z, yaw, gy, [[-dep - 0.4, hb], [0.6, hf + 0.19], [0.6, hf + 0.26], [-dep - 0.4, hb + 0.07]], -w / 2 - 0.35, w / 2 + 0.35, true);
   if (o.front === 'door') {
     const a = (doorU - DW / 2 + w / 2) / 2;
     const b = (w / 2 - doorU - DW / 2) / 2;
-    if (a > 0.05) d.solid(x, z, yaw, gy, -w / 2 + a, hf / 2, -0.03, a, hf / 2 + 0.3, 0.1);
-    if (b > 0.05) d.solid(x, z, yaw, gy, w / 2 - b, hf / 2, -0.03, b, hf / 2 + 0.3, 0.1);
+    if (a > 0.05) d.solid(x, z, yaw, gy, -w / 2 + a, hf / 2 - 0.1, -0.03, a, hf / 2 + 0.2, 0.1);
+    if (b > 0.05) d.solid(x, z, yaw, gy, w / 2 - b, hf / 2 - 0.1, -0.03, b, hf / 2 + 0.2, 0.1);
   }
   return gy;
 }
+
+/** The earth heaped over a root cellar `L` long, ring by ring. */
+const moundOf = (L: number): { p: [number, number, number]; rx: number; rz: number; col: Col }[] => {
+  const cz = -L / 2 - 0.5;
+  return [
+    { p: [0, -0.7, cz], rx: 3.4, rz: L / 2 + 0.9, col: shade(EARTH, 0.8) },
+    { p: [0.05, 0.6, cz], rx: 3.0, rz: L / 2 + 0.5, col: shade(EARTH, 0.92) },
+    { p: [-0.05, 1.5, cz - 0.1], rx: 2.3, rz: L / 2 - 0.1, col: EARTH },
+    { p: [0, 2.15, cz - 0.15], rx: 1.4, rz: L / 2 - 0.9, col: mixCol(EARTH, 0x8a8a4a, 0.3) },
+    { p: [0, 2.45, cz - 0.2], rx: 0.4, rz: L / 2 - 1.9, col: mixCol(EARTH, 0x8a8a4a, 0.45) },
+  ];
+};
 
 /**
  * A root cellar: a stone face and a plank door let into a mound of earth.
@@ -1599,13 +1622,7 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
       // the mound: earth heaped over the vault, turfed with whatever would grow
       const cz = -L / 2 - 0.5;
       m.loft(
-        [
-          { p: [0, -0.7, cz], rx: 3.4, rz: L / 2 + 0.9, col: shade(EARTH, 0.8) },
-          { p: [0.05, 0.6, cz], rx: 3.0, rz: L / 2 + 0.5, col: shade(EARTH, 0.92) },
-          { p: [-0.05, 1.5, cz - 0.1], rx: 2.3, rz: L / 2 - 0.1, col: EARTH },
-          { p: [0, 2.15, cz - 0.15], rx: 1.4, rz: L / 2 - 0.9, col: mixCol(EARTH, 0x8a8a4a, 0.3) },
-          { p: [0, 2.45, cz - 0.2], rx: 0.4, rz: L / 2 - 1.9, col: mixCol(EARTH, 0x8a8a4a, 0.45) },
-        ],
+        moundOf(L),
         9,
         false,
         true,
@@ -1649,8 +1666,11 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, 0.6, -L / 2 - 0.5, 2.5, 0.75, L / 2 + 0.3);
-  d.solid(x, z, yaw, gy, 0, 1.5, -L / 2 - 0.6, 1.5, 0.6, L / 2 - 0.6);
+  // (the mound as it is heaped: three blocks of earth had square shoulders a hand and more over the turf)
+  d.hull(x, z, yaw, gy, moundOf(L).flatMap(({ p, rx, rz }) => Array.from({ length: 9 }, (_, i): [number, number, number] => {
+    const a = ((i + 0.2) / 9) * Math.PI * 2;
+    return [p[0] + Math.cos(a) * rx, p[1], p[2] + Math.sin(a) * rz];
+  })));
   d.solid(x, z, yaw, gy, 0, 0.9, -0.26, 1.65, 1.2, 0.3);
   for (const sx of [-1, 1]) d.solid(x, z, yaw, gy, sx * 0.98, 0.2, 0.7, 0.22, 0.6, 0.7);
 }

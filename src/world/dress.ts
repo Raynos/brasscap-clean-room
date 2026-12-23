@@ -3,6 +3,7 @@
 // vegetation and clutter are instanced per cell so they can sway and cull.
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
+import { Hinges } from './hinges';
 import { Retire } from './retire';
 import type { Stock } from '../chars/creaturesHerd';
 import type { Fence } from '../physics/fence';
@@ -28,7 +29,7 @@ export const CELL = 50;
 const COST_APART = typeof location !== 'undefined' && new URLSearchParams(location.search).has('cost') && new URLSearchParams(location.search).get('cost') !== 'inline';
 
 /** Construction only places solids. No builder needs a live Rapier handle. */
-export type StaticSolids = { [K in 'addBox' | 'addCylinder' | 'addTrimesh']: (...args: Parameters<Physics[K]>) => void };
+export type StaticSolids = { [K in 'addBox' | 'addHull' | 'addCylinder' | 'addTrimesh']: (...args: Parameters<Physics[K]>) => void };
 
 /** Ground a builder lays over the baked land, in the land's own attributes. finishWorld draws it. */
 export interface Apron {
@@ -101,6 +102,8 @@ export interface SignStyle {
 
 export class Dresser {
   readonly retire = new Retire();
+  /** Leaves that swing (a window's shutters), each in its cell with everything else. */
+  readonly hinges = new Hinges();
   readonly group = new THREE.Group();
   private cells = new Map<string, MeshBuilder>();
   /** What of each cell is not drawn far (see `far`): by cell, by distance, its triangles' indices. */
@@ -307,6 +310,28 @@ export class Dresser {
     this.physics.addBox(_c, _h, _q, groups, fence);
   }
 
+  /** A convex solid round `points` in the local frame of (x, z, yaw), y up from `y`: a roof, where a box to its ridge would leave air to stand on. */
+  hull(x: number, z: number, yaw: number, y: number, points: readonly (readonly [number, number, number])[]): void {
+    const mid = [0, 1, 2].map((k) => {
+      const v = points.map((p) => p[k]!);
+      return (Math.min(...v) + Math.max(...v)) / 2;
+    }) as [number, number, number];
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    _c.set(x + mid[0] * c + mid[2] * s, y + mid[1], z - mid[0] * s + mid[2] * c);
+    _q.setFromEuler(_e.set(0, yaw, 0));
+    this.physics.addHull(_c, new Float32Array(points.flatMap((p) => p.map((v, k) => v - mid[k]!))), _q, GROUPS_WORLD);
+  }
+
+  /**
+   * A solid of one section all along: `section` is its corners as [across, up],
+   * and it runs from `from` to `to` along local z (a ridge that runs back from
+   * the front), or with `side` along local x, across then being z.
+   */
+  prism(x: number, z: number, yaw: number, y: number, section: readonly (readonly [number, number])[], from: number, to: number, side = false): void {
+    this.hull(x, z, yaw, y, [from, to].flatMap((k) => section.map(([a, up]) => (side ? ([k, up, a] as const) : ([a, up, k] as const)))));
+  }
+
   /**
    * A box over the crown of an instance of kind `name` (put at x, y, z, turned
    * `yaw`, scaled `scale`) that only the camera's arm meets: the drifter and a
@@ -506,7 +531,7 @@ export class Dresser {
       for (let i = 0; i < base; i++) sphere.radius = Math.max(sphere.radius, sphere.center.distanceToSquared(at(i)));
       sphere.radius = Math.sqrt(sphere.radius);
       const reach = { base, bands, box, sphere };
-      yield { key, shape: packGeometry(m.geometry()), reach, spans: this.retire.spans(m) };
+      yield { key, shape: packGeometry(m.geometry()), reach, spans: this.retire.spans(m), leaves: this.hinges.spans(m) };
       this.cells.delete(key);
     }
     this.cells.clear();
@@ -552,11 +577,12 @@ export class Dresser {
   finish(data = this.prepare()): THREE.Group {
     let tris = 0;
     const blocks = this.blocks;
-    for (const { key, shape, reach: raw, spans } of data.cells) {
+    for (const { key, shape, reach: raw, spans, leaves } of data.cells) {
       const reach = unpackReach(raw);
       const base = reach.base;
       const mesh = new THREE.Mesh(unpackGeometry(shape), this.propMat);
       this.retire.bindSpans(spans, mesh);
+      this.hinges.bindSpans(leaves, mesh);
       const rock = key.endsWith(',r');
       const source = key.includes('|') ? key.slice(0, key.indexOf('|')) : null;
       mesh.userData.cost = source ?? 'props';

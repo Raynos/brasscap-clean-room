@@ -77,6 +77,7 @@ it.skipIf(!hasBake())('the real worker returns the same world and every solid in
         box++;
         s.addBox(...args);
       },
+      addHull: s.addHull.bind(s),
       addCylinder: s.addCylinder.bind(s),
       addTrimesh: s.addTrimesh.bind(s),
     };
