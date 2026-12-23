@@ -115,7 +115,19 @@ it('keeps the leather between the courier’s fists through four gaits', {timeou
   const h = await courier(), a = new HumanAnim(h), seat = new MareSeat();
   const mare = new Steed(STEEDS.horse_bay,17);
   const left = new Vector3(), right = new Vector3(), leather = new Vector3();
-  let gap = 0, spread = 0, socketMiss = 0;
+  // Measure the fingers facing into the gap, not the centres of the palms.
+  const { info, data } = await load('.near');
+  const flesh = info.pieces['near.flesh'], pos = flesh.attributes.position;
+  const pts = floats(data,pos);
+  const fingers = (side:number) => {
+    const move = flesh.moves![side>0?'gripL':'gripR'];
+    const ids = view(data,move.ids), by = floats(data,move.by);
+    return Array.from(ids,(id,i)=>new Vector3().fromArray(pts,id*pos.size)
+      .addScaledVector(new Vector3().fromArray(by,i*4),.79).sub(new Vector3(side*.215,.92,0)));
+  };
+  const hands = [fingers(1),fingers(-1)];
+  const xform = new Matrix4(), p = new Vector3();
+  let gap = 0, spread = 0, air = Infinity, thumbs = 1;
   a.reins = a.seated = 1;
   a.stirrup = new Vector3(...STEED.ankle);
   a.play('ride',{exclusive:false});
@@ -136,13 +148,24 @@ it('keeps the leather between the courier’s fists through four gaits', {timeou
       if (i<50) continue;
       a.reinPalm(true).getWorldPosition(left);
       a.reinPalm(false).getWorldPosition(right);
-      spread = Math.max(spread,Math.abs(left.distanceTo(right)-.084));
-      socketMiss = Math.max(socketMiss,h.sockets.handR.getWorldPosition(leather).distanceTo(right));
+      spread = Math.max(spread,Math.abs(left.distanceTo(right)-.152));
+      let clear = 0;
+      for (let side=0; side<2; side++) {
+        xform.copy(mare.seat!.matrixWorld).invert().multiply(h.rig.bones[side ? B.handR : B.handL].matrixWorld);
+        thumbs = Math.min(thumbs,p.set(0,0,1).transformDirection(xform).y);
+        let inside = Infinity;
+        for (const finger of hands[side]) inside = Math.min(inside,(side ? -1 : 1)*p.copy(finger).applyMatrix4(xform).x);
+        clear += inside;
+      }
+      air = Math.min(air,clear);
       mare.rig.bones[mare.rig.index.rein].getWorldPosition(leather);
       gap = Math.max(gap,leather.distanceTo(left.lerp(right,.5)));
     }
   }
-  if (process.env.MOTION) console.log('leather',{gap,spread,socketMiss});
+  if (process.env.MOTION) console.log('leather',{gap,spread,air,thumbs});
+  expect(air).toBeGreaterThanOrEqual(.05);
+  expect(air).toBeLessThan(.06);
+  expect(thumbs).toBeGreaterThan(.99);
   expect(spread).toBeLessThan(.005);
   expect(gap).toBeLessThan(.004);
 });
