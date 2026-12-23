@@ -1,9 +1,27 @@
 import { Group, Vector3 } from 'three';
 import { expect, it } from 'vitest';
 import { bodyOf } from '../chars/folk/cast';
-import { rider } from '../chars/folk/rider.node';
+import { floats } from '../chars/folk/file';
+import { load, rider } from '../chars/folk/rider.node';
 import { lookFor } from '../chars/looks';
+import { NPC_LOOKS } from '../game/rpg/looks';
 import { Actor } from './actors';
+
+it('stands about 1.50 m from sole to crown in the street and on the ledge', async () => {
+  const { info, data } = await load('pim-h', '.near');
+  const scale = lookFor('pim').height!;
+  expect(NPC_LOOKS.pim!.height).toBe(scale);
+  function height(piece: string, extreme: typeof Math.max) {
+    const position = info.pieces[piece]!.attributes.position!;
+    const points = floats(data, position);
+    let y = extreme();
+    for (let i = 1; i < points.length; i += position.size) y = extreme(y, points[i]!);
+    return y;
+  }
+  // The crown of the head, without the lamp or the feather on the cap.
+  const metres = scale * (height('near.flesh', Math.max) - height('near.wear', Math.min));
+  expect(Math.abs(metres - 1.50)).toBeLessThan(.025);
+});
 
 it('keeps the lantern bail in Pim’s right hand through the lift and recoil', async () => {
   const look = lookFor('pim');

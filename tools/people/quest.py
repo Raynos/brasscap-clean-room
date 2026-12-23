@@ -136,7 +136,9 @@ def doc(t, c, level):
             + scarf + jim.shirt_cuffs(t, c['shirt'], level) + doctors_bag(t, c, level))
 
 
-wear.HATS['vaquera'] = dict(wear.HATS['sombrero'], plait=32, brim=dict(y=52, z=-76, rx=240, rz=238))
+# Drop the front edge below the ribbon so its gold shows from eye level.
+wear.HATS['vaquera'] = dict(wear.HATS['sombrero'], reach=154, roll=32, dip=3, wave=4.,
+                            brim=dict(y=48, z=-76, rx=244, rz=234, dip=3))
 
 
 def reata(c, level):
@@ -177,23 +179,62 @@ def loose_waves(over, level):
     return q
 
 
+def blanket(t, g, c, level):
+    """Keep the complete warp rings on either side of each stripe. An
+    independently thinned stripe can vanish behind the cloth beside it."""
+    dyes = c if level < 2 else dict(c, accent=c['coat'])
+    wrap = foes.poncho(g, dyes, level, hem=1.015, side=.038)
+    # Pick up the very same row of stitches for the rolled neck binding.
+    seam = wrap[0].P[:31 if level < 2 else 17].copy()
+    a = np.arctan2(seam[:, 0], seam[:, 2]+.01)
+    front = .5 + .5*np.cos(a)
+    high = 1.572 - .025*front
+    rim = t.neck_drum.at(a, high, .008)
+    fold = (rim + seam)*.5 + np.array([0, .011, 0])
+    rows = [rim, fold, seam]
+    wrap.append(town.outward(wear.sheet(rows, c['coat']*.78, 'wool', .93, t, loop=True,
+                                         W=wear.kerchief_bones(np.vstack(rows)))))
+    if level < 2:
+        rows = [rim + [0, .004, 0], .65*rim + .35*fold + [0, .008, 0], fold + [0, .003, 0]]
+        wrap.append(town.outward(wear.sheet(rows, c['accent'], 'wool', .94, t, loop=True,
+                                             W=wear.kerchief_bones(np.vstack(rows)))))
+        for q in wrap:
+            q.fine = q.apart = True
+    return wrap
+
+
 def rosa(t, c, level):
     g = gear.Cut(t, level, None, None)
-    top = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.45, roll=1.185, low=1., band=False)
+    # The poncho covers the sleeves and has its own continuous bound neck.
+    top = foes.body_cloth(g, c, level)
+    top += [wear.take(q, q.P[:, 1] < 1.27) for q in wear.shirt(t, c['shirt'], 1.185)[:4]]
     legs = wear.trousers(t, c['trousers'], into=.31, top=1.055, room=.012, blouse=.008)
     d = town.cover_of(legs, low=.86, high=1.10).ease(2)
     belt = [wear.strap(d, t, .985, .998, .051, .046, c['belt'], out=.012, tilt=.021, n=(40, 28, 16)[level])]
     if level < 2:
         belt.append(buckle(d.at(.02, .985, .020), [0, 0, 1], .064, .054, .005, c['brass'], t))
-    wrap = foes.poncho(g, c, level, hem=1.015, side=.025)
-    collar = town.flat_collar(t, top + wrap, c['shirt'], 'linen', level, broad=.048, stand=.04)
+    wrap = blanket(t, g, c, level)
     return (top + legs + belt + wear.holster(t, c['belt'], gun=False) + wear.boots(t, c['boots'], top=.37)
-            + town.gauntlets(t, c['glove'], level, high=.48) + wrap + [collar, loose_waves(wrap, level)] + reata(c, level))
+            + town.gauntlets(t, c['glove'], level, high=.48) + wrap + [loose_waves(wrap, level)] + reata(c, level))
 
 
 def coronet(skull):
     """Three plaits interlaced over the swept hair, from the nape to the forehead."""
     out = []
+    # Swept back from the part, under the plait. The short ends cover the
+    # exposed temples without burying the eyebrows.
+    rng = np.random.default_rng(41)
+    u = np.linspace(0, 1, 13)
+    for s in (-1, 1):
+        for i in range(17):
+            k = i / 16
+            a = 3 + 59*k + 42*u + 4*np.sin(np.pi*u)
+            e = 22 - 22*k**3 + (21 - 8*k)*np.sin(np.pi*.8*u) + rng.uniform(-1.5, 1.5)
+            direction = hair.way(a*s, e)
+            lift = .5 + 12*wear.step(0, .43, u) + 1.5*np.sin(7*u+i)
+            path = hair.C + direction*(skull(direction)+lift)[:, None]
+            out.append(hair.strip(path, direction, 13*np.interp(u, [0, .2, .8, 1], [.35, 1, .9, .2]),
+                                  rng.integers(1, 5), rng.uniform(), .018, across=1))
     a = np.linspace(-np.pi, np.pi, 91)
     d = np.stack([np.sin(a), .62*np.cos(a)+.20, np.cos(a)], 1)
     d /= np.linalg.norm(d, axis=1, keepdims=True)
@@ -202,7 +243,7 @@ def coronet(skull):
     across = np.cross(tangent, d)
     for i in range(3):
         phase = 10*a + 2*np.pi*i/3
-        line = hair.C + d*(skull(d)+14+6*np.sin(2*phase))[:, None] + across*(11*np.sin(phase))[:, None]
+        line = hair.C + d*(skull(d)+12+5*np.sin(2*phase))[:, None] + across*(10*np.sin(phase))[:, None]
         p, tri, n, uv = tube(line, 10., 5, up=(0, 1, 0), cap=False)
         out.append(Piece(p, tri, n, uv*[2, 16], lock=np.tile([8/255, .19+.21*i, 1, .014], (len(p), 1)),
                          along=np.repeat(np.gradient(line, axis=0), 6, axis=0)))
@@ -248,6 +289,45 @@ def keys(d, c, level):
     return out
 
 
+def jabot(t, top, c, level):
+    """A standing linen collar turned down into a fan of pleats, tied at the
+    throat with a gilt brooch. The bottom points taper over the bodice."""
+    d = town.cover_of(top[:1] + [t.neck], low=1.34, high=1.61).ease(2)
+    n = (44, 26, 12)[level]
+    a = np.linspace(-np.pi, np.pi, n + 1)
+    front = (.5 + .5*np.cos(a))**2
+    rows, shade = [], []
+    for h, off, light in [(.008, .006, .60), (.010, .013, 1.12), (.004, .017, 1.),
+                           (-.021, .013, .85), (-.043, .016, 1.06), (-.052, .008, .68)]:
+        y = 1.577 - .035*front + h
+        r = np.maximum(t.neck_drum.rad(a, y)+off, d.rad(a, y)+off*.65)
+        rows.append(d.c + np.stack([np.sin(a)*r, y, np.cos(a)*r], 1))
+        shade.append(np.full(n+1, light))
+    collar = wear.turned(wear.sheet(rows, c['trim'], 'linen', .86, t, loop=True,
+                                    W=wear.kerchief_bones(np.vstack(rows)), shade=np.concatenate(shade)))
+    wrapped = town.cover_of([collar, top[0]], low=1.33, high=1.59).ease(2)
+    u = np.linspace(-1, 1, (33, 17, 9)[level])
+    rows, shade = [], []
+    for v in np.linspace(0, 1, (10, 6, 4)[level]):
+        pleat = np.cos(u*6*np.pi + .5*v)
+        x = u * (.050 + .037*np.sin(v*np.pi*.85))
+        y = 1.527 - .022*u*u - v*(.149-.067*u*u) + .006*pleat*v**4
+        r = .005 + .008*np.sin(v*np.pi) + .004*pleat*(.45+.55*v)
+        rows.append(wrapped.at_x(x, y, r))
+        shade.append((.88 + .23*pleat) * (1 - .24*v**8))
+    front = town.outward(wear.sheet(rows, c['trim'], 'linen', .88, t,
+                                    W=wear.kerchief_bones(np.vstack(rows)), shade=np.concatenate(shade)))
+    neck = [collar, front]
+    if level < 2:
+        at = town.cover_of(neck, low=1.36, high=1.59).at_x(0., 1.497, .004)
+        w = bone((2, .63), (3, .37))
+        for r, depth, dye in [(.022, .006, 'brass'), (.017, .011, 'velvet')]:
+            neck.append(rod([at, at+[0, 0, depth]], [(.8*r, r)]*2, c[dye], w, 14, metal=.6))
+        for q in neck:
+            q.fine = q.apart = True
+    return neck
+
+
 def odalys(t, c, level):
     g = gear.Cut(t, level, None, None)
     dyes = dict(coat=c['dress'], accent=c['dress']*.72, brass=c['dress']*.62)
@@ -255,16 +335,10 @@ def odalys(t, c, level):
     skirt = towns.skirt(g, dyes, level, low=.105, wide=.087, border=False)
     band = towns.waistband(g, dyes, level)
     waist = town.cover_of(skirt + band, low=.87, high=1.08).ease(2)
-    neck = [town.dickey(t, top[:1], c['trim'], level, high=1.548, low=1.466),
-            jim.wing_collar(t, c['trim'], level)]
-    if level < 2:
-        d = town.cover_of(neck, low=1.45, high=1.59)
-        at = d.at_x(0., 1.514, .008)
-        w = bone((2, .63), (3, .37))
-        for r, depth, dye in [(.022, .006, 'brass'), (.017, .011, 'velvet')]:
-            neck.append(rod([at, at+[0, 0, depth]], [(.8*r, r)]*2, c[dye], w, 14, metal=.6))
-        for q in neck:
-            q.fine = True
+    x, y, z = top[0].P.T
+    edge = np.maximum(np.hypot(x, z+.01)-.098, 1.517-.034*wear.step(-.04, .04, z)-y)
+    top[0] = town.settled(wear.clip(top[0], edge))
+    neck = jabot(t, top, c, level)
     return (top + skirt + band + neck + jim.shirt_cuffs(t, c['trim'], level) + keys(waist, c, level)
             + ledger(c, level) + wear.boots(t, c['boots'], top=.21, blunt=.74))
 

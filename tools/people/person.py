@@ -252,6 +252,15 @@ def outfit(t, who, level):
     """everything worn below the neck"""
     c = {k: hexa(int(v, 16)) for k, v in who['colours'].items()}
     out = list(OUTFITS[who['outfit']](t, c, level))
+    if who.get('shoulders'):
+        # Move the sleeve heads and chest together. Leave the elbows, hands,
+        # and everything below the waist on the common animation skeleton.
+        for q in out:
+            x, y, z = q.P.T
+            high = step(1.18, 1.40, y)
+            inset = who['shoulders'] * high * step(.07, .20, np.abs(x))
+            x -= np.sign(x) * inset
+            z *= 1 - .08 * high * step(1.57, 1.36, y)
     return out
 
 
@@ -394,6 +403,7 @@ def main(person, kind, work, out):
         d['m_jaw'] = open_jaw(d)
     f, info = head.flesh(kind, d)
     size = IRIS / abs(info['eyes'][0][0]) if kind != 'F' else .985
+    size *= who.get('head scale', 1.)
     lash = head.lashes(info, planes=planes, **who.get('lashes', {}))
     if who.get('moustache'):
         whisk = hair.moustache(f, info, **who['moustache'])

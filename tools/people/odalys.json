@@ -4,14 +4,15 @@
  "mirror": true,
  "shut": true,
  "root": [0.015, 0.008, 0.006],
- "hairline": 58,
- "painted hair": true,
+ "hairline": 32,
+ "temples": -24,
+ "head scale": 1.05,
+ "shoulders": 0.026,
  "flatten": 0.72,
  "lines": 0.46,
  "outfit": "odalys",
  "coronet": true,
  "skin": [0.279, 0.106, 0.057],
- "throat": 1.5,
  "hair": {"loose": 6, "seed": 61, "curl": 2.2, "grey": 0.04, "full": 1.26, "shell": true},
  "bare": 0.96,
  "shape": {"0": -2.1, "1": -0.6},
@@ -20,5 +21,5 @@
  "rest": {"press": 0.055, "smileL": 0.12, "browUp": 0.09, "squint": 0.05},
  "parts": {"skirt": true, "guns": 0},
  "tidy": true,
- "levels": [{"hands": 2300, "wear": 12200}, {"flesh": 3600, "hands": 700, "hair": 1850, "wear": 5700}, {"flesh": 560, "hands": 100, "hair": 225, "wear": 1000}]
+ "levels": [{"hands": 2300, "hair": 12800, "wear": 12200}, {"flesh": 3600, "hands": 700, "hair": 1850, "wear": 5700}, {"flesh": 560, "hands": 100, "hair": 225, "wear": 1000}]
 }
