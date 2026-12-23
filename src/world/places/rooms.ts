@@ -18,10 +18,11 @@ import { WOOD, barrel, crate } from '../props/town';
 import { smallBase } from '../small';
 import { DOOR, GLASS_DIM, casingIn, doorHole, doorIn, holeOf, openLeaf, sheath, wall, type Hole } from './facade';
 import {
-  BRASS, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
+  BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
   picture, pigeonholes, put, rifle, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
 import { newel } from './porch';
+import { REACH, addSpot, type JobName } from './spots';
 
 /** How thick the walls of a hollow building are. */
 export const THICK = 0.16;
@@ -46,6 +47,8 @@ export interface RoomCtx {
   post(x: number, z: number, r: number, h: number, y?: number): void;
   light(x: number, y: number, z: number, radius: number, intensity?: number): void;
   sign(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, style?: SignStyle): void;
+  /** A place to work at what has just been built (spots.ts): the boots on the floor, the way they face, the height worked at, the free radius. */
+  spot(id: string, job: JobName, x: number, z: number, yaw: number, surface: number, clearance: number): void;
 }
 
 interface RoomDef {
@@ -237,6 +240,7 @@ export function hollow(d: Dresser, s: HollowSpec): void {
         d.sign(m, text, 0, 0, 0, sw, sh, style ?? {});
         m.pop();
       },
+      spot: (id, job, px, pz, turn, surface, clearance) => addSpot(s.kind, id, job, m.xf(px, fl, pz), yaw + turn, surface, clearance),
     };
     const line = (px: number, pz: number, r: number, width: number, holes: Hole[], doors: Hole[], seed: number): void => {
       m.push().translate(px, 0, pz).rotate(0, r, 0);
@@ -692,6 +696,8 @@ function saloon(c: RoomCtx): void {
   const BZ = -6.5;
   put(m, BX, fl, BZ, -Math.PI / 2, () => bar(m, BL, 0x8e3e30));
   c.solid(BX + 0.3, fl + 0.55, BZ, 0.36, 0.55, BL / 2 + 0.05);
+  // (its top runs 0.65 back from its face; whoever wipes it stands between that and the shelves, left of the till)
+  c.spot('saloon-bar', 'wipe', BX + 0.65 + REACH.edge, BZ - 0.55, -Math.PI / 2, 1.09, 0.3);
   // the boards behind it, from the floor to the gallery, and a door in them that says it is private
   {
     const def = ROOMS.saloon;
@@ -782,12 +788,21 @@ function saloon(c: RoomCtx): void {
     }
   };
   // (the first of them where the eye falls, left of the way in; the way itself is 1.6 m between its chairs and the stools)
-  table(-1.3, -5.1, [0.4, 2.0, 5.1], () => {
+  const dealer = 3.6; // across the table from the door, so his face is what one sees
+  const [tx, tz] = [-1.3, -5.1];
+  {
+    const px = tx + Math.sin(dealer) * REACH.table;
+    const pz = tz + Math.cos(dealer) * REACH.table;
+    put(m, px, fl, pz, dealer + Math.PI, () => chair(m));
+    c.post(px, pz, 0.19, 0.95);
+    c.spot('saloon-cards', 'cards', px, pz, dealer + Math.PI, 0.768, 0.3);
+  }
+  table(tx, tz, [0.4, 2.0, 5.1], () => {
     oilLamp(m, 0.05, 0.768, -0.02);
     cards(m, -0.05, 0.768, 0.22, 4);
     tumbler(m, 0.3, 0.768, -0.2);
-    tumbler(m, -0.34, 0.768, -0.12, false);
-    bottle(m, -0.2, 0.768, -0.3, 11);
+    tumbler(m, -0.3, 0.768, 0.26, false);
+    bottle(m, 0.36, 0.768, 0.14, 11);
   });
   table(-3.7, -6.4, [0.9, 3.0, 4.7], () => {
     mug(m, 0.2, 0.768, 0.1);
@@ -820,6 +835,9 @@ function saloon(c: RoomCtx): void {
   c.post(-6.25, -9.75, 0.36, 0.95);
   crate(m, -5.4, -9.6, fl, 0.6, 0.3);
   c.solid(-5.4, fl + 0.3, -9.6, 0.36, 0.3, 0.36);
+  c.spot('saloon-stock', 'crate', -5.4 + 0.86, -9.5, -Math.PI / 2, 0, 0.4);
+  // (the floor by the front windows, out of the way through)
+  c.spot('saloon-floor', 'sweep', -3.3, -2.9, 2.4, 0, 0.8);
   put(m, 0, 0, zf - 0.02, Math.PI, () => pegs(m, 4.0, fl + 1.72, 4, 2));
 }
 
@@ -918,6 +936,8 @@ function sheriff(c: RoomCtx): void {
   c.solid(DX, fl + 0.4, DZ, 0.8, 0.4, 0.42);
   put(m, DX + 0.05, fl, DZ - 0.82, 0.12, () => chair(m));
   c.post(DX + 0.05, DZ - 0.82, 0.2, 0.95);
+  c.spot('sheriff-desk', 'paper', DX + 1.25, DZ - 0.85, -0.25, 0, 0.5);
+  c.spot('sheriff-floor', 'sweep', DX - 1.75, DZ + 1.35, 0.5, 0, 0.65);
   put(m, DX - 0.85, fl, DZ + 0.95, 2.6, () => chair(m));
   c.post(DX - 0.85, DZ + 0.95, 0.2, 0.95);
   // the lamp, hung low over the ledger: the one bright thing in the room
@@ -994,18 +1014,21 @@ function guns(c: RoomCtx): void {
   const CZ = -4.0;
   const L = 5.6;
   const cx = -hx + L / 2 + 0.05;
+  const clear = 1.85; // the end of the counter kept clear for the cloth
   put(m, cx, fl, CZ, 0, () => {
     counter(m, L, 0x5a3a26, 3);
-    const y = 1.045;
+    const y = COUNTER_TOP;
     // a tray lined with green cloth, and five revolvers on it
     slab(m, 0.6, y + 0.01, -0.22, 1.5, 0.05, 0.42, 0x3a2418, 'xXYzZ', 0.3);
     slab(m, 0.6, y + 0.037, -0.22, 1.42, 0.004, 0.34, 0x2a4a34, 'Y');
     for (let i = 0; i < 5; i++) revolver(m, 0.06 + i * 0.27, y + 0.052, -0.22, 0.5 + 0.2 * hash1(i));
     oilLamp(m, -0.7, y, -0.3, 1.15);
     goods(m, -2.3, -1.2, y, -0.12, 'ammo', 7, 0.3);
-    papers(m, 1.9, y, -0.2, 2, 8);
+    papers(m, 2.55, y, -0.2, 2, 8, 0.14, 0.2);
   });
   c.solid(cx, fl + 0.5, CZ - 0.27, L / 2 + 0.05, 0.52, 0.36);
+  c.spot('guns-counter', 'wipe', cx + clear, CZ - 0.63 - REACH.edge, 0, COUNTER_TOP, 0.3);
+  c.spot('guns-floor', 'sweep', 0.95, -2.1, 2.6, 0, 0.8);
   // the back wall: his stock, two rows of it
   m.push().translate(0, fl, zb);
   slab(m, -0.7, 1.75, 0.02, 5.6, 1.5, 0.03, 0x8a6a4a, 'xXyYZ');
@@ -1029,11 +1052,13 @@ function guns(c: RoomCtx): void {
     slab(m, 1.2, 1.12, 0.12, 0.2, 0.08, 0.05, 0x46423e, 'xXyYzZ', 0.5);
     slab(m, 1.2, 1.12, 0.24, 0.2, 0.08, 0.05, 0x46423e, 'xXyYzZ', 0.5);
     m.rod([0.75, 1.14, 0.18], [1.75, 1.14, 0.18], 0.016, 0.014, 7, 0x2c2c32, 0.7);
-    goods(m, -2.1, -0.9, 0.92, 0.0, 'tins', 9, 0.2);
-    for (let i = 0; i < 6; i++) m.rod([-0.5 + i * 0.13, 0.93, 0.02], [-0.44 + i * 0.13, 0.935, 0.22], 0.012, 0.008, 5, i % 2 ? 0x6a4a2a : 0x4a4844, 0.3);
+    goods(m, -2.1, -1.35, 0.92, 0.0, 'tins', 9, 0.2);
+    for (let i = 0; i < 4; i++) m.rod([-0.18 + i * 0.13, 0.93, 0.02], [-0.12 + i * 0.13, 0.935, 0.22], 0.012, 0.008, 5, i % 2 ? 0x6a4a2a : 0x4a4844, 0.3);
     oilLamp(m, 0.35, 0.92, -0.12, 1.1);
   });
   c.solid(-0.9, fl + 0.45, zb + 0.36, 2.2, 0.46, 0.34);
+  // (between the tins and the files)
+  c.spot('guns-bench', 'hammer', -0.9 - 0.78, zb + 0.36 + 0.33 + REACH.edge, Math.PI, 0.92, 0.3);
   c.light(-0.6, fl + 1.9, zb + 1.3, 6, 1.1);
   // the stove by the bench
   put(m, c.flue[0] + 0.6, fl, c.flue[1], 0, () => stove(m, 1.25));
@@ -1120,9 +1145,9 @@ function store(c: RoomCtx): void {
   const CZ = -5.7;
   put(m, -0.9, fl, CZ - 0.6, 0, () => {
     counter(m, 6.4, 0x8a5a34, 8);
-    const y = 1.045;
-    scales(m, 1.7, y, -0.26);
-    papers(m, 0.5, y, -0.2, 3, 12);
+    const y = COUNTER_TOP;
+    scales(m, 2.0, y, -0.26);
+    papers(m, 0.36, y, -0.2, 3, 12, 0.14, 0.2);
     // the book you sign for dynamite
     slab(m, -0.1, y + 0.02, -0.22, 0.42, 0.03, 0.3, 0x3a1c16, 'xXyYzZ', 0.2);
     slab(m, -0.2, y + 0.037, -0.22, 0.19, 0.006, 0.27, 0xd8c8a0, 'Y');
@@ -1140,6 +1165,9 @@ function store(c: RoomCtx): void {
     oilLamp(m, -2.4, y, -0.3, 1.2);
   });
   c.solid(-0.9, fl + 0.5, CZ - 0.87, 3.27, 0.52, 0.36);
+  // (between the papers and the scales)
+  c.spot('store-counter', 'wipe', -0.9 + 1.13, CZ - 0.6 - 0.63 - REACH.edge, 0, COUNTER_TOP, 0.3);
+  c.spot('store-floor', 'sweep', 2.3, -3.6, -2.7, 0, 0.8);
   shadeLamp(m, -2.0, fl + 2.25, CZ - 0.6, top, 0x3a3a34);
   shadeLamp(m, 1.0, fl + 2.25, CZ - 0.6, top, 0x3a3a34);
   c.light(-0.6, fl + 2.0, CZ - 0.2, 8.5, 1.35);
@@ -1178,6 +1206,7 @@ function store(c: RoomCtx): void {
   crate(m, 3.0, -8.9, fl, 0.7, 0.2);
   crate(m, 3.0, -8.9, fl + 0.7, 0.5, 0.6);
   c.solid(3.0, fl + 0.6, -8.9, 0.38, 0.6, 0.38);
+  c.spot('store-stock', 'crate', 3.0 - 0.9, -8.9, Math.PI / 2, 0, 0.45);
   // ---- hung from the joists: pans, a coil of rope, lanterns nobody has bought
   for (let i = 0; i < 6; i++) {
     const x = -4.2 + i * 0.42;
@@ -1212,7 +1241,7 @@ function telegraph(c: RoomCtx): void {
   const cx = -hx + L / 2 + 0.03;
   put(m, cx, fl, CZ, 0, () => {
     counter(m, L, 0x6a4428, 5, 1.05);
-    const y = 1.115;
+    const y = COUNTER_TOP + 0.07;
     // the grille: posts, a rail, brass bars, with a window to talk through
     slab(m, 0, y + 0.86, -0.3, L, 0.07, 0.08, 0x5a3420, 'xXyYzZ', 0.3);
     for (let i = 0; i <= 4; i++) slab(m, -L / 2 + 0.04 + ((L - 0.08) * i) / 4, y + 0.42, -0.3, 0.07, 0.84, 0.07, 0x5a3420, 'xXzZ', 0.3);
@@ -1265,6 +1294,8 @@ function telegraph(c: RoomCtx): void {
     for (const x of [-0.7, 0.7]) slab(m, x, 0.66, -0.2, 0.06, 0.5, 0.05, 0x5a3c26, 'xXzZ');
   });
   c.solid(-hx + 0.3, fl + 0.24, -1.7, 0.21, 0.24, 0.8);
+  c.spot('telegraph-bench', 'paper', -hx + 0.3 + 0.56, -1.9, Math.PI / 2, 0.475, 0.3);
+  c.spot('telegraph-floor', 'sweep', 2.3, -2.6, -0.6, 0, 0.7);
   put(m, hx - 0.45, fl, -0.7, 0, () => {
     sack(m, 0, 0, 0, 8, 1.1);
     sack(m, -0.45, 0, 0.12, 5, 0.9);

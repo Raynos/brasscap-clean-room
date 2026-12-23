@@ -594,6 +594,9 @@ export function desk(m: MeshBuilder, w = 1.55, col: Col = 0x5a3420): void {
   }
 }
 
+/** The top of a counter of the usual height. */
+export const COUNTER_TOP = 1.0225;
+
 /** A plain shop counter `len` long, its face to +z. */
 export function counter(m: MeshBuilder, len: number, col: Col = WOOD.tan, seed = 1, h = 0.98): void {
   const n = Math.round(len / 0.24);
@@ -993,5 +996,82 @@ export function scales(m: MeshBuilder, x: number, y: number, z: number): void {
     }
     m.pop();
   }
+  m.pop();
+}
+
+// ------------------------------------------------------------------ work in the open
+
+/**
+ * A cast-iron pump on a plank stand, its spout toward -z over a trough. The
+ * handle is not here: it moves, so whoever pumps brings it (chars/townWork.ts
+ * `pump`), hinged in the fork at the head.
+ */
+export const PUMP_HINGE = 1.21;
+export function handPump(m: MeshBuilder): void {
+  const c: Col = 0x3a4642;
+  slab(m, 0, 0.06, 0, 0.5, 0.12, 0.5, WOOD.dark, 'xXYzZ');
+  turned(m, [[0.13, 0.12], [0.13, 0.15], [0.07, 0.18], [0.062, 0.7], [0.085, 0.72], [0.085, 0.98], [0.1, 1.0], [0.1, 1.03], [0.04, 1.08]], 9, c, 0.4, false, 2);
+  // the spout: out, and down at its end
+  wire(m, [0, 0.84, -0.06], [0, 0.86, -0.3], 0.034, c, 0.4);
+  wire(m, [0, 0.87, -0.3], [0, 0.76, -0.37], 0.036, shade(c, 0.9), 0.4);
+  // the fork the handle is hinged in, its pin, and the rod down into the barrel
+  for (const s of [-1, 1]) baulk(m, [s * 0.05, 1.0, 0], [s * 0.05, PUMP_HINGE + 0.035, 0], 0.022, 0.06, c, { caps: 2, seed: 2 });
+  m.rod([-0.075, PUMP_HINGE, 0], [0.075, PUMP_HINGE, 0], 0.014, 0.014, 6, 0x8a8c88, 0.6);
+  wire(m, [0, PUMP_HINGE, 0], [0, 1.04, 0], 0.011, 0x8a8c88, 0.6);
+}
+
+/** A sawhorse, its bar along z, `h` to the top. */
+function trestle(m: MeshBuilder, x: number, h: number, seed: number): void {
+  const c = WOOD.raw;
+  baulk(m, [x, h - 0.05, -0.34], [x, h - 0.05, 0.34], 0.09, 0.1, c, { caps: 3, seed });
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) baulk(m, [x + sx * 0.2, 0, sz * 0.33], [x + sx * 0.035, h - 0.06, sz * 0.24], 0.06, 0.05, shade(c, 0.86), { caps: 0, seed: seed + sx + sz });
+  for (const sz of [-1, 1]) baulk(m, [x - 0.13, h * 0.42, sz * 0.29], [x + 0.13, h * 0.42, sz * 0.29], 0.05, 0.025, shade(c, 0.74), { caps: 3, seed });
+}
+
+/** The tops of the joiner's board on its trestles, and of the one on his bench. */
+export const SAW_TOP = 0.92;
+export const JOINER_TOP = 0.955;
+/** Along the board from the middle of its trestles: the cut he is at. */
+export const SAW_CUT = 0.54;
+
+/** A board on two trestles, half sawn through where it runs out past them, its dust and its off-cuts under it. */
+export function sawBench(m: MeshBuilder): void {
+  trestle(m, -0.8, SAW_TOP - 0.04, 3);
+  trestle(m, 0.2, SAW_TOP - 0.04, 8);
+  m.grainPush(1, 1, 0, 0);
+  slab(m, (SAW_CUT - 1.24) / 2, SAW_TOP - 0.02, 0.04, SAW_CUT + 1.22, 0.04, 0.3, 0xb48a5a, 'xXyYzZ', 0.1);
+  slab(m, SAW_CUT + 0.23, SAW_TOP - 0.02, 0.04, 0.44, 0.04, 0.3, 0xb08656, 'xXyYzZ', 0.1);
+  slab(m, SAW_CUT, SAW_TOP - 0.02, -0.03, 0.03, 0.036, 0.15, 0x8a6238, 'yYz');
+  slab(m, 0.1, 0.02, 0.5, 0.42, 0.035, 0.28, 0xa87e50, 'xXYzZ', 0.1);
+  slab(m, 0.62, 0.02, -0.42, 0.24, 0.035, 0.3, 0xb48a5a, 'xXYzZ', 0.1);
+  m.grainPop();
+  // its dust, blown a little one way
+  for (const [x, z, r] of [[SAW_CUT, 0.1, 0.17], [SAW_CUT + 0.13, 0.24, 0.11], [SAW_CUT - 0.1, 0.02, 0.09]] as const) m.cyl(x, 0, 0.03, z, r, r * 0.3, 9, 0xa8744a, 0);
+}
+
+/** The joiner's bench: a thick top, a vice at one end, a coffin's side on it half nailed, tools behind. Whoever works stands at +z. */
+export function joinerBench(m: MeshBuilder): void {
+  const c = WOOD.raw;
+  m.grainPush(1, 1, 0, 0);
+  slab(m, 0, 0.88, 0, 1.9, 0.08, 0.62, shade(c, 1.1), 'xXyYzZ', 0.1);
+  slab(m, 0, 0.3, 0, 1.6, 0.04, 0.44, shade(c, 0.74), 'xXyYzZ');
+  m.grainPop();
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) baulk(m, [sx * 0.82, 0, sz * 0.23], [sx * 0.8, 0.84, sz * 0.23], 0.1, 0.1, shade(c, 0.86), { caps: 0, seed: sx * 2 + sz });
+  // the vice
+  slab(m, -0.7, 0.78, 0.35, 0.3, 0.24, 0.06, shade(c, 0.7), 'xXyYzZ');
+  wire(m, [-0.7, 0.76, 0.36], [-0.7, 0.76, 0.5], 0.018, IRON_DARK, 0.4);
+  wire(m, [-0.82, 0.76, 0.49], [-0.58, 0.76, 0.49], 0.01, WOOD.tan, 0.2);
+  // boards for a long box, two nailed and one lying ready
+  m.grainPush(1, 1, 0, 0);
+  slab(m, 0.12, JOINER_TOP - 0.0175, 0.02, 1.35, 0.035, 0.36, 0xb48a5a, 'xXYzZ', 0.1);
+  slab(m, 0.12, JOINER_TOP + 0.1, -0.145, 1.35, 0.2, 0.03, 0xaa8050, 'xXYzZ', 0.1);
+  slab(m, 0.1, 0.36, 0, 1.4, 0.07, 0.3, 0xa87e50, 'xXYzZ');
+  m.grainPop();
+  turned2(m, 0.86, 0.92, 0.1, [[0.05, 0], [0.055, 0.09], [0.045, 0.1]], 0x6a7078);
+}
+
+function turned2(m: MeshBuilder, x: number, y: number, z: number, rings: [number, number][], col: Col): void {
+  m.push().translate(x, y, z);
+  turned(m, rings, 8, col, 0.4, false, 2);
   m.pop();
 }
