@@ -33,10 +33,11 @@ The Judge's own marks, 23 December 2026.
 What each one needs:
 
 - **P7 Really done.** One run from a new game to the roll of names on this
-  build. The lead's bot did quests 1 to 6 with one death and beat Lou, then
-  stood below Rosa's camp for 900 s: there was no way up. There are ladders
-  now, but the run was not repeated. Quests 10 and 13 were each finished alone
-  by a bot today. Quests 8, 9 and 11: no finished run today that I know of.
+  build. The lead's bot did quests 1 to 6 with one death, then found no way up
+  to Rosa's camp. There are ladders now; the run was not repeated from the
+  start. Story's bot finished quest 10 (249 s), quest 11 (699 s) and quest 13
+  (762 s, 4 deaths) today, each on its own. Quests 7, 8 and 9: no finished run
+  today that I know of at 12:40, though the bots beat Lou and Bess in them.
 - **P3 Every square metre.** The slope at Ma Hobb's still and the feet of the
   buttes are one smooth colour at 2 m. The side track at the Halt hangs over a
   ditch. An orange drop hangs in the camp near (262, 262).
@@ -63,7 +64,7 @@ What each one needs:
 |-----|------|------------------------------------------------|-------|--------|
 | G1  | 7    | Town, road, roofs one picture; bounty men old  | S     | Beasts |
 | G3  | 7    | Sun, storm, lamps superb; mine readable again  | S     | lead   |
-| G4  | 7    | Roof, lift, duel, bite framed; Jim unseen      | S     | Story  |
+| G4  | 7    | Roof, lift, duel, bite framed; hat not reseen  | S     | Story  |
 | G6  | 7    | Dust, smoke, storm with depth; route readable  | S     | lead   |
 | W2  | 7    | Side ways on all three levels; not walked      | R     | Town   |
 | W3  | 7    | Real high points; nobody watched all 13        | S R   | Story  |
@@ -140,11 +141,11 @@ chapter four levels too low.
 
 The lead reports these mended, and I have not seen it: a rider up a
 Needle, ripples like height lines, Sato with two bodies, words under a banner,
-people walking over the wagon on Main Street.
+people walking over the wagon on Main Street, Jim out of sight when he shoots
+the hat.
 
 Still open: the passenger at the start of quest 13, the ditch at the Halt, the
-orange drop, Jim out of sight in the scene with the hat, the coach passengers'
-old bodies.
+orange drop, the coach passengers' old bodies.
 
 Pictures of all of them: `docs/v3/build/judge/e12/`.
 
