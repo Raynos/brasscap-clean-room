@@ -313,13 +313,15 @@ const C: Record<string, ClipDef> = {
   },
   // --- reactions
   flinch: {
-    dur: 0.32,
-    fadeIn: 0.03,
-    fadeOut: 0.2,
-    upper: true,
-    // the blow turns a shoulder back, the head whips after it, then the body catches itself past
-    // upright (mirrored every other time, so no two hits read the same)
+    dur: 0.38,
+    fadeIn: 0.035,
+    fadeOut: 0.13,
+    // The ribs recoil first. The belt catches up on bent knees as the chin comes down.
     keys: [
+      { t: .17, r: { hips: [-.14, .29, .08], chest: [-.27, .36, .13], spine: [-.18, .12, .06], head: [.13, -.18, -.09],
+        armL: [.51, .21, 1.02], armR: [-.27, .31, -.32], foreL: [-.48, 0, 0], foreR: [-1.48, 0, 0] }, hips: [.046, -.123, -.127] },
+      { t: .58, r: { hips: [.06, -.11, -.03] }, hips: [.02, -.064, -.052] },
+      { t: 1, r: { hips: [0, 0, 0] } },
       { t: 0, r: { chest: [-0.42, 0.36, 0.14], spine: [-0.24, 0.14, 0.05], neck: [-0.1, -0.1, 0], head: [-0.32, -0.26, -0.08], armL: [0.25, 0, 0.7], foreL: [-0.9, 0, 0], armR: [0.45, 0, -0.45], foreR: [-0.55, 0, 0] }, hips: [0.012, -0.03, -0.05] },
       { t: 0.42, ease: 'out', r: { chest: [0.14, -0.1, -0.04], spine: [0.06, -0.04, 0], neck: [0.05, 0.04, 0], head: [0.1, 0.12, 0.03], armL: [0, 0, 0.3], foreL: [-0.6, 0, 0], armR: [0.1, 0, -0.25], foreR: [-0.5, 0, 0] }, hips: [0, -0.015, 0.01] },
       { t: 1, r: { chest: [0, 0, 0], spine: [0, 0, 0], neck: [0, 0, 0], head: [0, 0, 0], armL: [0, 0, 0.15], foreL: [-0.4, 0, 0], armR: [0, 0, -0.15], foreR: [-0.4, 0, 0] }, hips: [0, 0, 0] },
@@ -329,7 +331,11 @@ const C: Record<string, ClipDef> = {
     dur: 0.7,
     fadeIn: 0.04,
     fadeOut: 0.25,
+    stride: true,
     keys: [
+      { t: .22, r: { hips: [-.23, .36, .11], spine: [-.19, .12, .17], head: [.09, -.34, -.1],
+        armL: [.43, .17, 1.22], armR: [-.61, .35, -.46], thighR: [-.7, 0, -.18], shinR: [1.35, 0, 0] }, hips: [.075, -.19, -.23] },
+      { t: .85, r: { hips: [.04, -.06, 0] } },
       { t: 0, r: { chest: [-0.5, 0.2, 0.15], spine: [-0.3, 0.1, 0.1], head: [-0.4, 0, 0], armL: [0.6, 0, 0.9], foreL: [-0.4, 0, 0], armR: [0.5, 0, -0.9], foreR: [-0.5, 0, 0], thighL: [0.5, 0, 0], shinL: [0.3, 0, 0], thighR: [-0.4, 0, 0], shinR: [0.7, 0, 0] }, hips: [0, -0.08, -0.12] },
       { t: 0.5, r: { chest: [-0.3, -0.1, -0.1], spine: [-0.2, 0, -0.05], head: [-0.2, 0, 0], armL: [0.3, 0, 0.7], foreL: [-0.6, 0, 0], armR: [0.3, 0, -0.7], foreR: [-0.6, 0, 0], thighL: [-0.3, 0, 0], shinL: [0.6, 0, 0], thighR: [0.3, 0, 0], shinR: [0.3, 0, 0] }, hips: [0, -0.12, -0.2] },
       { t: 1, r: { chest: [0.1, 0, 0], spine: [0.05, 0, 0], head: [0, 0, 0], armL: [0, 0, 0.2], foreL: [-0.4, 0, 0], armR: [0, 0, -0.2], foreR: [-0.4, 0, 0] }, hips: [0, -0.04, -0.2] },
@@ -340,6 +346,9 @@ const C: Record<string, ClipDef> = {
     fadeIn: 0.04,
     hold: true,
     keys: [
+      { t: .11, r: { hips: [-.18, .16, .09], neck: [.21, -.17, 0], armR: [-.41, .13, -.54], foreR: [-1.14, 0, 0] }, hips: [.042, -.13, -.16] },
+      { t: .54, r: { neck: [.12, .07, 0] } },
+      { t: 1, r: { neck: [0, 0, 0] } },
       { t: 0, r: { chest: [-0.5, 0.2, 0], spine: [-0.3, 0, 0], head: [-0.5, 0, 0], armL: [0.6, 0, 1.0], armR: [0.5, 0, -1.0], thighL: [0.3, 0, 0], shinL: [0.4, 0, 0], footL: [0, 0, 0], thighR: [-0.3, 0, 0], shinR: [0.7, 0, 0], footR: [0, 0, 0] }, hips: [0, -0.05, -0.1] },
       // the knees go first: he sits back onto his heels over feet that have not moved, and then goes over
       { t: 0.21, ease: 'out', r: { hips: [-0.25, 0.1, 0], chest: [-0.3, 0.25, 0.05], spine: [-0.15, 0, 0], head: [-0.15, 0.1, 0], armL: [0.3, 0, 1.2], foreL: [-0.5, 0, 0], armR: [0.1, 0, -1.1], foreR: [-0.6, 0, 0], thighL: [-0.85, 0, 0.1], shinL: [1.65, 0, 0], footL: [-0.4, 0, 0], thighR: [-0.75, 0, -0.1], shinR: [1.5, 0, 0], footR: [-0.4, 0, 0] }, hips: [0, -0.3, -0.18] },
@@ -359,6 +368,10 @@ const C: Record<string, ClipDef> = {
     fadeIn: 0.04,
     hold: true,
     keys: [
+      { t: 0, r: { hips: [.13, -.13, -.04] } },
+      { t: .24, r: { hips: [.36, -.21, -.11], head: [-.28, .31, .12], armL: [-1.4, .3, .62], armR: [.46, .24, -.73],
+        thighL: [-.94, .1, .13], shinL: [1.15, 0, 0] }, hips: [.07, -.24, .15] },
+      { t: .81, r: { hips: [1.39, .05, .15], armL: [-2.16, .18, .62], head: [-.46, 1.08, .05] }, hips: [.025, -.79, .73] },
       { t: 0, r: { chest: [0.5, 0, 0], spine: [0.3, 0, 0], head: [0.3, 0, 0], thighL: [-0.3, 0, 0], shinL: [0.8, 0, 0], thighR: [-0.1, 0, 0], shinR: [0.6, 0, 0], armL: [-0.3, 0, 0.4], armR: [-0.3, 0, -0.4] }, hips: [0, -0.1, 0.05] },
       { t: 0.4, ease: 'in', r: { hips: [0.5, 0, 0], chest: [0.4, 0, 0.1], spine: [0.3, 0, 0], head: [0.2, 0.3, 0], thighL: [-1.2, 0, 0], shinL: [2.0, 0, 0], thighR: [-0.9, 0, 0], shinR: [1.9, 0, 0], armL: [-1.0, 0, 0.5], foreL: [-0.6, 0, 0], armR: [-1.1, 0, -0.5], foreR: [-0.6, 0, 0] }, hips: [0, -0.52, 0.2] },
       { t: 0.72, ease: 'in', r: { hips: [1.5, 0, 0.1], chest: [0.0, 0, 0.1], spine: [0.0, 0, 0], head: [-0.2, 0.9, 0], thighL: [-0.1, 0, 0.15], shinL: [0.3, 0, 0], thighR: [0.0, 0, -0.2], shinR: [0.5, 0, 0], armL: [-2.4, 0, 0.7], foreL: [-0.6, 0, 0], armR: [-0.4, 0, -0.9], foreR: [-0.9, 0, 0] }, hips: [0, -0.84, 0.7] },
@@ -1224,8 +1237,12 @@ export class HumanAnim {
           p.fired++;
         }
       }
-      const fin = def.fadeIn ?? 0.08;
+      const rollingUp = p.name === 'rise_back' && this.playing.some(prev => prev.name === 'death_side' || prev.name === 'death_crumple');
+      const fin = rollingUp ? .28 : def.fadeIn ?? .08;
       const fout = def.fadeOut ?? 0.15;
+      // Keep the actual fallen pose underneath the get-up until it has
+      // taken the full weight. Fading both to idle made the torso pop up.
+      if (p.done && def.hold && this.playing.some(next => !next.done && next.name.startsWith('rise_') && next.weight < 1)) continue;
       if (p.done) p.weight -= dt / Math.max(fout, 0.001);
       else p.weight += dt / Math.max(fin, 0.001);
       if (p.weight <= 0 && p.done) {
@@ -1246,6 +1263,11 @@ export class HumanAnim {
       const upperOnly = !!def.upper && mv > 0.3;
       // (a standing lunge's legs give way to the stride as the body gets going, by degrees)
       const legK = def.stride ? 1 - sat((mv - 0.15) / 0.5) : 1;
+      if (def.hold && w === 1 && GROUNDED.has(p.name)) {
+        // Do not let the underlying idle shift the shoulders and neck of a body at rest.
+        rot.fill(0, 0, B.coatB * 3);
+        off.fill(0, 0, B.coatB * 3);
+      }
       sample(p.clip, u, rot, off, w, upperOnly, p.mirror, legK);
       if (!upperOnly) {
         if (p.clip.legs) legW = Math.max(legW, w * legK);

@@ -46,14 +46,17 @@ try {
       const a=new (old?before:after).HumanAnim(h);
       a.seed=0;a.loose=1;
       const clips=['flinch','flinch_back','flinch_side','stagger_side','death_crumple','death_side','death_back','rise_back'];
-      if(kind==='hit')a.play(clips[i],{mirror:i===3});
+      if(kind==='hit'){
+        if(i===7){a.play('death_side');for(let j=0;j<75;j++)a.update(1/60)}
+        a.play(clips[i],{mirror:i===3});
+      }
       if(kind==='work'){
         if(a.setJob)a.setJob(job);
         else a.play('work');
       }
       const count=kind==='walk'?[7,40,53,94,134,141,162,181][i]:
         kind==='stand'?[30,120,240,360,480,600,720,840][i]:
-        kind==='hit'?[3,4,4,9,32,27,66,31][i]:[30,35,40,50,60,84,45,42,52,42][i];
+        kind==='hit'?[4,4,4,9,28,24,66,27][i]:[30,35,40,50,60,84,45,42,52,42][i];
       pose=()=>{
         h.root.rotation.y=0;
         h.root.position.copy(p.pos);
@@ -73,11 +76,11 @@ try {
       window.clean=()=>a.setJob?.(null);
     };
     window.view=async phone=>{
-      if(phone)M.cam({yaw:kind==='work'?2.35:.72,pitch:-.12});
+      if(phone)M.cam({yaw:kind==='work'?2.35:kind==='hit'?.36:.72,pitch:-.12});
       else {
         M.camFree();
-        const at=p.pos.clone();at.y+=.96;at.z+=kind==='work'?.35:0;
-        const from=at.clone();from.x-=(kind==='hit'?4.85:kind==='work'?3.85:3.35)/(2*Math.tan(Math.PI*33/360));
+        const at=p.pos.clone();at.y+=.96;at.z+=kind==='work'?.35:kind==='hit'?-.57:0;
+        const from=at.clone();from.x-=(kind==='hit'?5.8:kind==='work'?4.3:3.35)/(2*Math.tan(Math.PI*33/360));
         g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:33,fovTall:33,fixed:true,blend:0});
       }
       await M.step(5);
