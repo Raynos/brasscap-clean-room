@@ -17,6 +17,7 @@ import { Coyote } from './creaturesCoyote';
 import { DeepCrawler } from './creaturesCrawler';
 import { canyonBones, canyonMesh, CanyonPose } from './creaturesWyrm';
 import { thunderMesh } from './creaturesThunder';
+import { shaleSurface } from './thunderStone';
 import { thunderLens } from './thunderLens';
 import { distances } from './creaturesLod';
 import type { BoneDef } from './rig';
@@ -481,7 +482,10 @@ export class Wyrm extends Base {
       const river = s === WYRMS.river_wyrm;
       const mesh = thunder ? thunderMesh : (l: 0 | 1 | 2) => canyonMesh(river, l);
       this.finish(mesh(0), canyonBones(thunder), 0.74);
-      if (thunder) this.lastCoil = thunderLens(this.material);
+      if (thunder) {
+        this.lastCoil = thunderLens(this.material);
+        shaleSurface(this.material);
+      }
       distances(this, mesh, thunder ? 4.5 : 1.7);
       this.height = s.length * 0.82;
       this.radius = s.radius * 1.25;
