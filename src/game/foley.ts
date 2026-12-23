@@ -191,7 +191,9 @@ export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes', 
  *  hand is on the cord, and the small splash under the big one. */
 export const NOT_HERE: Readonly<Record<string, ReadonlySet<string>>> = { hand: new Set(['whistle', 'splash']), river: new Set(['whistle']),
   // (she is under the river yet when the fight would have her roar, and Sato is speaking; the scene has its own breach)
-  rises: new Set(['queen_roar', 'wyrm_burst', 'land']) };
+  rises: new Set(['queen_roar', 'wyrm_burst', 'land']),
+  // (the scene has a hand on the bell; the mission would toll it again as the Deacon begins to count)
+  deacon: new Set(['bell_toll']) };
 
 /** Scenes of small things: a coal, a cigar, a pick a long way off. All that goes on by itself sinks before each of them. */
 const SMALL: ReadonlySet<string> = new Set(['bess', 'hobb', 'crowe']);
