@@ -11,7 +11,7 @@ import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
-import { guardBox } from './rails-logic';
+import { guardBox, UNBUILT } from './rails-logic';
 import { PackField } from './props/field';
 import { PIECES, shapeOf } from './props/packs';
 import type { Board } from './props/prints';
@@ -262,14 +262,14 @@ export class Dresser {
     m.pop();
   }
 
-  /** A solid box in the local frame of (x, z, yaw): centre (cx, cy, cz), half extents. */
-  solid(x: number, z: number, yaw: number, y: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number): void {
+  /** A solid box in the local frame of (x, z, yaw): centre (cx, cy, cz), half extents. (GROUPS_RAIL: a guard nobody vaults.) */
+  solid(x: number, z: number, yaw: number, y: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, groups = GROUPS_WORLD): void {
     const s = Math.sin(yaw);
     const c = Math.cos(yaw);
     _c.set(x + cx * c + cz * s, y + cy, z - cx * s + cz * c);
     _h.set(hx, hy, hz);
     _q.setFromEuler(_e.set(0, yaw, 0));
-    this.physics.addBox(_c, _h, _q, GROUPS_WORLD);
+    this.physics.addBox(_c, _h, _q, groups);
   }
 
   /**
@@ -429,6 +429,7 @@ export class Dresser {
   /** The guards along the deadly drops (rails-data.ts): colliders only, the art lane dresses them. */
   guards(): void {
     for (const s of RAILS) {
+      if (UNBUILT.has(s.id)) continue;
       const b = guardBox(s.a, s.b);
       _c.set(...b.center);
       _h.set(...b.half);

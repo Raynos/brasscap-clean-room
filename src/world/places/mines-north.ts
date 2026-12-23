@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
+import { GROUPS_RAIL } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { nameBoard } from './boards';
 import { chamber, galleryPath } from '../mines';
@@ -115,8 +116,11 @@ function ladder(m: MeshBuilder, a: V3, b: V3, nx: number, nz: number, w = 0.46):
   }
 }
 
-/** A solid flight of steps climbing along local +z from (x, y, z). Returns its run. */
-function flight(d: Dresser, x: number, y: number, z: number, yaw: number, rise: number, width = 1.3, rail: -1 | 0 | 1 = 1, seed = 1): number {
+/**
+ * A solid flight of steps climbing along local +z from (x, y, z). Returns its run. `rail`: the side with a hand rail
+ * to look at, or 'held': one on both sides that stops a body too, for a flight with a drop beside it.
+ */
+function flight(d: Dresser, x: number, y: number, z: number, yaw: number, rise: number, width = 1.3, rail: -1 | 0 | 1 | 'held' = 1, seed = 1): number {
   const n = Math.ceil(rise / 0.25);
   const RISE = rise / n;
   const RUN = 0.32;
@@ -131,8 +135,8 @@ function flight(d: Dresser, x: number, y: number, z: number, yaw: number, rise: 
         tbox(m, (sx * width) / 2, rise * 0.25 - 0.2, n * RUN * 0.5, 0.11, rise * 0.5 + 0.4, 0.11, TIM_D);
         tbox(m, (sx * width) / 2, rise * 0.5 - 0.2, n * RUN - 0.1, 0.12, rise + 0.3, 0.12, TIM_D);
       }
-      if (rail !== 0) {
-        const rx = (rail * width) / 2;
+      for (const side of rail === 'held' ? [-1, 1] : rail ? [rail] : []) {
+        const rx = (side * width) / 2;
         trod(m, [rx, 0.95, 0], [rx, rise + 0.98, n * RUN], 0.04, 0.04, shade(TIM, 1.2));
         for (let i = 0; i <= n; i += 4) tbox(m, rx, i * RISE + 0.45, i * RUN, 0.07, 1.0, 0.07, TIM);
       }
@@ -140,6 +144,13 @@ function flight(d: Dresser, x: number, y: number, z: number, yaw: number, rise: 
     y,
   );
   for (let i = 0; i < n; i++) d.solid(x, z, yaw, y, 0, (i + 1) * RISE - 0.3, (i + 0.5) * RUN, width / 2, 0.3, RUN / 2 + 0.02);
+  if (rail === 'held') {
+    // (upright lengths, each as high as its upper end: one leaning slab would poke past the head of the flight)
+    const parts = Math.max(1, Math.ceil(rise));
+    const up = rise / parts;
+    const run = (n * RUN) / parts;
+    for (const sx of [-1, 1]) for (let k = 0; k < parts; k++) d.solid(x, z, yaw, y, (sx * (width + 0.1)) / 2, (k + 0.5) * up + 0.45, (k + 0.5) * run, 0.04, up / 2 + 0.6, run / 2, GROUPS_RAIL);
+  }
   return n * RUN;
 }
 
@@ -2728,7 +2739,7 @@ function drainMouth(d: Dresser, keep: KeepOut[], spout: V3): void {
     const outer = i % 2 === 0;
     // even flights go down away from the mouth in the outer lane, odd ones come back in the inner
     const [bx, bz] = W(outer ? FX : SX, outer ? ZO : ZI);
-    flight(d, bx, Y0 + yTop - RISE, bz, outer ? YAW + Math.PI / 2 : YAW - Math.PI / 2, RISE, LW, outer ? -1 : 1, i + 3);
+    flight(d, bx, Y0 + yTop - RISE, bz, outer ? YAW + Math.PI / 2 : YAW - Math.PI / 2, RISE, LW, 'held', i + 3);
   }
   const [sx, sz] = L(spout[0], spout[2]);
   const sy = spout[1] - Y0;
@@ -2861,7 +2872,7 @@ function drainMouth(d: Dresser, keep: KeepOut[], spout: V3): void {
         const xr = i % 2 ? FX - 1.38 : SX + 1.38;
         for (const yy of [0.55, 1.05]) {
           m.box(xr, y + yy, (ZI + ZO) / 2, 0.07, 0.07, 2 * LW + 0.2, shade(GREY, 1.05), 0);
-          m.box(x0 + 0.7, y + yy, ZO + LW / 2 + 0.05, 1.4, 0.07, 0.07, shade(GREY, 1.05), 0);
+          for (const z of [ZI - LW / 2 - 0.05, ZO + LW / 2 + 0.05]) m.box(x0 + 0.7, y + yy, z, 1.4, 0.07, 0.07, shade(GREY, 1.05), 0);
         }
       }
       // braces across the outer face and ties back into the rock
@@ -2889,7 +2900,7 @@ function drainMouth(d: Dresser, keep: KeepOut[], spout: V3): void {
     const x0 = i % 2 ? FX - 1.4 : SX;
     solid(x0 + 0.7, (ZI + ZO) / 2, -i * RISE, 0.72, 0.15, LW + 0.1);
     solid(i % 2 ? FX - 1.4 : SX + 1.4, (ZI + ZO) / 2, -i * RISE + 1.1, 0.06, 0.55, LW + 0.1);
-    solid(x0 + 0.7, ZO + LW / 2 + 0.05, -i * RISE + 1.1, 0.72, 0.55, 0.06);
+    for (const z of [ZI - LW / 2 - 0.05, ZO + LW / 2 + 0.05]) solid(x0 + 0.7, z, -i * RISE + 1.1, 0.72, 0.55, 0.06);
   }
   for (const x of [SX + 0.05, SX + 1.35, FX - 0.05, FX - 1.35]) {
     const [px, pz] = W(x, ZO + LW / 2 + 0.1);
