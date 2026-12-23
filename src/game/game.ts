@@ -36,6 +36,7 @@ import { Coach } from './coach';
 import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
+import { Gauge } from './gauge';
 import { guardDevice } from './lost';
 import { WorldKeep } from '../render/letgo';
 import { Governor } from './governor';
@@ -310,6 +311,10 @@ export class Game {
     g.systems.push(g.train);
     // (the cars are built things too, and a lens can be too near to one)
     for (const v of g.train.vehicles) drawn.add(v.node, () => true, true);
+    // (and nobody on a platform is looked at from over the line with a train on it)
+    const gauge = new Gauge(g.train);
+    g.cam.keepOff = gauge.room;
+    g.systems.push({ update: (dt) => gauge.update(dt, g.player.pos) });
     g.extras = new Extras(g);
     g.systems.push(g.extras);
     g.trainFight = new TrainFight(g);
