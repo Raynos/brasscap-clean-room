@@ -455,6 +455,10 @@ export class Mob implements MobView {
   spawn(defId: string, x: number, z: number): void {
     this.host.spawnAdd(this, defId, x, z);
   }
+  putHome(): void {
+    this.pos.set(this.home.x, this.home.y, this.home.z);
+    this.vel.set(0, 0, 0);
+  }
   bark(text: string): void {
     this.host.bark(this, text);
   }

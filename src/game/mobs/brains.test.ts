@@ -165,6 +165,10 @@ class Fake implements MobView {
     if (!finite({ x, z })) this.errors.push('spawn NaN');
     this.spawns.push(defId);
   }
+  putHome(): void {
+    this.x = this.homeX;
+    this.z = this.homeZ;
+  }
   bark(text: string): void {
     this.barks.push(text);
   }
@@ -595,6 +599,24 @@ describe('bosses', () => {
       expect(m.errors).toEqual([]);
     });
   }
+
+  it('one that has got down where nobody can reach it gives up, and is put back at its post', () => {
+    const { m, b } = setup('boss_deacon');
+    m.player.z = 6;
+    run(m, b, 5);
+    expect(m.aggro).toBe(true);
+    // off the lip: it cannot see them, and it cannot move
+    m.x = 30;
+    run(m, b, 40, (mm) => {
+      mm.los = false;
+      mm.blocked = true;
+      if (mm.aggro) mm.x = 30;
+      mm.player.x = 30;
+    });
+    expect(m.aggro).toBe(false);
+    expect(Math.hypot(m.x - m.homeX, m.z - m.homeZ)).toBeLessThan(1);
+    expect(m.hpFrac).toBe(1);
+  });
 
   it('the Deacon tolls bells and calls acolytes at 66% and 33%', () => {
     const { m, b } = setup('boss_deacon');
