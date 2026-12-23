@@ -16,7 +16,7 @@ import { cameFrom, closeSpeed, MEND, MEND_AFTER, OPEN } from '../blows-logic';
 import { armourFactor, plateOf } from './foe-logic';
 import { behind, SHUT } from '../crowe-logic';
 import { RISE } from './body';
-import { CLEAR, FEEL_EVERY, RISE_REACH, clearSpot, fairAttack, flyHeight } from './fair-logic';
+import { CLEAR, DROP_AFTER, DROP_NEAR, FEEL_EVERY, RISE_REACH, bladeReaches, clearSpot, fairAttack, flyHeight } from './fair-logic';
 import { SWEEP } from './queen-foe';
 import { tailCrosses } from '../../chars/queenMoves';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
@@ -53,6 +53,8 @@ export interface MobHost {
   rams?(m: Mob, dx: number, dz: number): boolean;
   /** Standing on something built (a roof, a stack of crates), not on the lie of the land. */
   perched?(m: Mob): boolean;
+  /** The deck of the car under a world point, if there is one. */
+  deckUnder?(p: THREE.Vector3): MobFrame | null;
   /** An attack that was booked will not land after all. */
   calledOff?(m: Mob): void;
 }
@@ -802,6 +804,8 @@ export class Mob implements MobView {
         keepOnFrame(this.frame, this.pos.x, this.pos.z, this.body.radius * 0.5, _xz);
         this.pos.x = _xz.x;
         this.pos.z = _xz.z;
+        // (killed on its way down from a roof)
+        if (this.pos.y > this.frame.y) this.pos.y = Math.max(this.frame.y, this.pos.y - (4 + this.deadT * 14) * dt);
       }
       if (this.flying && !this.frame) {
         const gy = host.physics.groundY(this.pos.x, this.pos.y + 0.5, this.pos.z, 60);
@@ -983,10 +987,11 @@ export class Mob implements MobView {
       if (u < 1) return true;
       this.hop = null;
       this.body.setAir(false);
-      this.host.vfx.dust(_a.copy(this.pos), 1.5);
+      this.host.vfx.dust(this.toWorld(_a.copy(this.pos)), 1.5);
       return true;
     }
     const p = this.player;
+    if (this.frame) return this.dropDown(dt);
     const up = !this.frame && !this.flying && !this.wyrm && !this.def.boss && this.pos.y > this.home.y + HIGH && (!this.aggro || this.pos.y > p.y + HIGH * 0.7) && !!this.host.perched?.(this);
     this.highT = up ? this.highT + dt : 0;
     if (this.highT < HIGH_FOR || this.cur || this.staggerT > 0) return false;
@@ -1012,6 +1017,40 @@ export class Mob implements MobView {
       }
     }
     return false;
+  }
+
+  /** On the roof of a car over a drifter its blade cannot reach: it jumps down onto their deck, and belongs there from then on. */
+  private dropDown(dt: number): boolean {
+    const p = this.player;
+    const over = this.aggro && !this.flying && !this.wyrm && !this.def.boss && this.def.range < 4 && !p.dead && this.dist < DROP_NEAR && this.pos.y > p.y && !bladeReaches(p.y - this.pos.y, this.body.height);
+    this.highT = over ? this.highT + dt : 0;
+    if (this.highT < DROP_AFTER || this.cur || this.staggerT > 0) return false;
+    this.highT = 0;
+    const s = this.host.sense;
+    const f = this.host.deckUnder?.(_a.set(s.x, s.y, s.z));
+    if (!f || f === this.frame) return false;
+    // (not while they are in the air between two cars)
+    f.node.worldToLocal(_a);
+    if (Math.abs(_a.y - f.y) > 0.6) return false;
+    const from = f.node.worldToLocal(this.frame!.node.localToWorld(this.pos.clone()));
+    const dx = from.x - _a.x;
+    const dz = from.z - _a.z;
+    const d = Math.hypot(dx, dz) || 1;
+    // a sword's length short of them, on its own side
+    keepOnFrame(f, _a.x + (dx / d) * 1.9, _a.z + (dz / d) * 1.9, this.body.radius, _xz);
+    // (no room on that deck but on top of them: it waits)
+    if (Math.hypot(_xz.x - _a.x, _xz.z - _a.z) < 1) return false;
+    this.frame!.node.getWorldQuaternion(_q);
+    const turn = 2 * Math.atan2(_q.y, _q.w);
+    f.node.getWorldQuaternion(_q);
+    this.yaw = wrap(this.yaw + turn - 2 * Math.atan2(_q.y, _q.w));
+    this.frame = f;
+    f.node.add(this.body.root);
+    this.pos.copy(from);
+    this.home.set(_xz.x, f.y, _xz.z);
+    this.hop = { from, to: new THREE.Vector3(_xz.x, f.y, _xz.z), t: 0, s: Math.max(0.55, Math.sqrt(Math.max(0, from.y - f.y) / 9) + d * 0.04) };
+    this.body.setAir(true);
+    return true;
   }
 
   /** Seconds until the attack under way does its harm (Infinity if none, negative once it has). */
@@ -1232,7 +1271,7 @@ export class Mob implements MobView {
     const dz = p.z - this.pos.z;
     const d = Math.hypot(dx, dz);
     if (d > reach + 0.35 + this.body.radius * 0.5) return false;
-    if (Math.abs(p.y - this.pos.y) > this.body.height + 1.2) return false;
+    if (!bladeReaches(p.y - this.pos.y, this.body.height)) return false;
     if (d < 0.5) return true;
     const ang = Math.abs(wrap(Math.atan2(dx, dz) - this.yaw));
     return ang <= (arcDeg * DEG) / 2 + 0.15;
@@ -1374,7 +1413,7 @@ export class Mob implements MobView {
             const rz = p.z - this.pos.z;
             const ahead = rx * this.dir.x + rz * this.dir.z;
             const side = Math.abs(rx * this.dir.z - rz * this.dir.x);
-            if (ahead > -0.5 && ahead < 1.4 + this.body.radius && side < a.width / 2 + 0.4 && Math.abs(p.y - this.pos.y) < 2.2) {
+            if (ahead > -0.5 && ahead < 1.4 + this.body.radius && side < a.width / 2 + 0.4 && bladeReaches(p.y - this.pos.y, this.body.height)) {
               this.hitDone = true;
               host.hurtPlayer(this, a.mult, { knockback: a.knockback ?? 9, kind: 'melee' });
             }

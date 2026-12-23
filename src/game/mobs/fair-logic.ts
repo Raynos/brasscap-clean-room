@@ -179,3 +179,17 @@ export const FLY_CLEAR = 1.2;
 export function flyHeight(own: number, theirs: number, alt: number): number {
   return Math.max(own + FLY_CLEAR, theirs + Math.min(alt, FLY_OVER));
 }
+
+/** Metres up or down a blade reaches between two of a man's size; past BIG metres tall, its own height and a bit. */
+export const BLADE_UP = 1.6;
+const BIG = 3;
+
+/** Can a blade cross this much height (feet to feet)? The same both ways: who cannot be struck cannot strike. */
+export function bladeReaches(dy: number, one: number, other = 1.8): boolean {
+  const tall = Math.max(one, other);
+  return Math.abs(dy) <= (tall > BIG ? tall + 0.8 : BLADE_UP);
+}
+
+/** Seconds one on a roof stands over a drifter it cannot reach before it jumps down, and how near they must be. */
+export const DROP_AFTER = 1.2;
+export const DROP_NEAR = 7;

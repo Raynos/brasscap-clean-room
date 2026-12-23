@@ -14,7 +14,7 @@ import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemy
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
-import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
+import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, bladeReaches, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
 import { wonGround } from './won-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
@@ -698,7 +698,9 @@ export class Mobs implements System, MobHost {
       const dz = m.wpos.z - pos.z;
       const d = Math.hypot(dx, dz) - m.radius;
       if (d > reach) continue;
-      if (m.wpos.y > pos.y + 2.4 || m.wpos.y + m.height < pos.y - 0.8) continue;
+      // (a bird is struck as it goes over: it comes no lower)
+      const dy = m.wpos.y - pos.y;
+      if (!bladeReaches(dy, m.height) && !(m.def.rig === 'flyer' && dy > 0 && dy < 2.4)) continue;
       const ang = Math.abs(Math.atan2(Math.sin(Math.atan2(dx, dz) - yaw), Math.cos(Math.atan2(dx, dz) - yaw)));
       if (d > 0.3 && ang > half + 0.2) continue;
       out.push(m);
@@ -978,6 +980,9 @@ export class Mobs implements System, MobHost {
 
   /** A set piece's own say in a charge (crowe-room.ts). */
   rams: ((m: Mob, dx: number, dz: number) => boolean) | undefined;
+
+  /** The deck of the car under a world point (trainfight.ts). */
+  deckUnder: ((p: THREE.Vector3) => MobFrame | null) | undefined;
 
   perched(m: Mob): boolean {
     return m.wpos.y > this.game.terrain.heightAt(m.wpos.x, m.wpos.z) + 1.5;

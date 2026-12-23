@@ -284,6 +284,7 @@ export class TrainFight implements System {
 
     // warnings, hazards, dynamite and spit that land on a car ride it
     g.mobs.frameAt = (p) => this.frameAt(p);
+    g.mobs.deckUnder = (p) => this.deckUnder(p);
     bus.on('enemy:killed', ({ uid, defId }) => {
       if (defId === BESS && this.slots.some((s) => s.mob?.uid === uid)) this.bessDown();
     });
@@ -306,6 +307,18 @@ export class TrainFight implements System {
       if (Math.abs(_l.x) > 1.55 || _l.y < -1.5 || _l.y > 7 || _l.z < v.rear - 0.2 || _l.z > v.front + 0.2) continue;
       const d = deckAt(v.model.decks, _l.x, _l.z, _l.y) ?? v.model.decks[0]!;
       return { node: v.node, y: v.pos.y + d.y };
+    }
+    return null;
+  }
+
+  /** The walkable frame of the deck under a world point, if any. */
+  private deckUnder(p: THREE.Vector3): MobFrame | null {
+    for (let i = 0; i < this.train.vehicles.length; i++) {
+      const v = this.train.vehicles[i]!;
+      this.train.toLocal(v, p, _l);
+      if (Math.abs(_l.x) > 1.55 || _l.z < v.rear - 0.2 || _l.z > v.front + 0.2) continue;
+      const d = deckAt(v.model.decks, _l.x, _l.z, _l.y);
+      if (d) return this.byCar[i]![v.model.decks.indexOf(d)] ?? null;
     }
     return null;
   }
