@@ -108,7 +108,7 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('3.03', 'larkin', 'she has seen what this is about', "You keep looking down that canyon. You'll need a horse for it, and a friend with a rifle. Walt has both."),
   L('3.04', 'amos', 'proud', "I'd come, only somebody has to mind the jail. There's nobody in it. That's how I know I'm good at it."),
   L('3.05', 'larkin', 'short', 'East past the Needles. Cross the Longrope to the Lazy K.'),
-  L('3.10', 'kessler', 'gravel, proud, reloading', "Still standing, by God. That foreman took my deed off my own table, with a gun at June's head."),
+  L('3.10', 'kessler', 'gravel, proud, reloading', "Still standing, by God. That foreman's got my deed. He held a gun on June till I signed it."),
   L('3.11', 'june', 'bright, yelling, throwing the reins', "He's running! Take the bay! She bites!"),
   L('3.12', 'june', 'whooping', "Cut him off! He can't ride and look back!"),
   L('3.13', 'foreman', 'shouting over his shoulder, scared', "It's only paper, friend!"),
