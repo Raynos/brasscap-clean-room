@@ -13,6 +13,7 @@ import { HAND_RAILS } from '../../src/world/rails-hand';
 import { bakeFar } from './far';
 import { packGround } from './pack-ground';
 import { APRON, INTERIOR_MATS, ZONE, trackPath, riverPath } from '../../src/world/layout';
+import { inside, mouthRocks, normalOf } from '../../src/world/ledges';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
@@ -57,7 +58,7 @@ if (args.includes('--if-stale') && existsSync(join(outDir, 'manifest.json'))) {
     ...readdirSync(here).map((f) => join(here, f)),
     join(root, 'src/core/noise.ts'),
   ];
-  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far|pack-ground|mesh-pack|rails-data|rails-hand)\.ts$/;
+  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far|pack-ground|mesh-pack|rails-data|rails-hand|ledges)\.ts$/;
   const stale = srcs.some((f) => BAKE_INPUTS.test(f) && statSync(f).mtimeMs > outTime);
   if (!stale && complete()) {
     console.log('[bake] up to date');
@@ -450,6 +451,56 @@ async function main() {
     }
     tris.length = triCell.length = o;
   }
+  // The rock drawn by hand over the tunnel's mouths (ledges.ts): laid in with the rest, each facet with
+  // corners of its own, so it takes the light by the way it faces and keeps its edges.
+  /** The height of the ground's top at the lattice column nearest a place. */
+  const topAt = (x: number, z: number): number => {
+    const ix = Math.round((x - x0) / cell);
+    const iz = Math.round((z - z0) / cell);
+    for (let iy = ny - 2; iy >= 0; iy--) {
+      const d = vol[vi(ix, iy, iz)]!;
+      if (d > 0) return y0 + (iy + d / (d - vol[vi(ix, iy + 1, iz)]!)) * cell;
+    }
+    return y0;
+  };
+  const ledges = asBuilt ? [] : mouthRocks(topAt);
+  // (a facet with every corner well inside the cliff is never seen)
+  const deep = (p: readonly number[]): boolean => vol[vi(Math.round((p[0]! - x0) / cell), Math.round((p[1]! - y0) / cell), Math.round((p[2]! - z0) / cell))]! > 1.2;
+  const drawn = ledges.flat().filter((f) => !f.p.every(deep));
+  const firstDrawn = pos.length / 3;
+  for (const f of drawn) {
+    const v = pos.length / 3;
+    const mid = [0, 1, 2].map((q) => (f.p[0][q]! + f.p[1][q]! + f.p[2][q]!) / 3);
+    for (const p of f.p) pos.push(...p), vmat.push(f.mat);
+    tris.push(v, v + 1, v + 2);
+    triCell.push(Math.floor((mid[0]! - x0) / cell), Math.floor((mid[1]! - y0) / cell), Math.floor((mid[2]! - z0) / cell));
+  }
+  /**
+   * They are not in the density, so while the light is worked out they are stood in it, and taken out
+   * again before anything asks how high the ground is.
+   */
+  const stood: [at: number, was: number][] = [];
+  const stand = (on: boolean): void => {
+    if (!on) {
+      for (const [i, was] of stood) vol[i] = was;
+      stood.length = 0;
+      return;
+    }
+    for (const b of ledges) {
+      const lo = [0, 1, 2].map((q) => Math.min(...b.flatMap((f) => f.p.map((p) => p[q]!))));
+      const hi = [0, 1, 2].map((q) => Math.max(...b.flatMap((f) => f.p.map((p) => p[q]!))));
+      for (let iz = Math.floor((lo[2]! - z0) / cell); iz <= Math.ceil((hi[2]! - z0) / cell); iz++)
+        for (let ix = Math.floor((lo[0]! - x0) / cell); ix <= Math.ceil((hi[0]! - x0) / cell); ix++)
+          for (let iy = Math.floor((lo[1]! - y0) / cell); iy <= Math.ceil((hi[1]! - y0) / cell); iy++) {
+            const i = vi(ix, iy, iz);
+            if (vol[i]! > 0) continue;
+            let n = 0;
+            for (let c = 0; c < 8; c++) if (inside(b, x0 + (ix + (c & 1) * 0.5 - 0.25) * cell, y0 + (iy + ((c >> 1) & 1) * 0.5 - 0.25) * cell, z0 + (iz + (c >> 2) * 0.5 - 0.25) * cell)) n++;
+            if (n >= 3) stood.push([i, vol[i]!]), (vol[i] = 0.5);
+          }
+    }
+  };
+  if (drawn.length) console.log(`[bake] over the tunnel's mouths: ${ledges.length} blocks, ${drawn.length} tris`);
   const nVerts = pos.length / 3;
   const posSab = new SharedArrayBuffer(nVerts * 12);
   const P = new Float32Array(posSab);
@@ -496,11 +547,17 @@ async function main() {
     Nrm[i * 3 + 1] = gy;
     Nrm[i * 3 + 2] = gz;
   }
+  drawn.forEach((f, t) => {
+    const n = normalOf(f);
+    for (let c = 0; c < 9; c++) Nrm[(firstDrawn + t * 3) * 3 + c] = n[c % 3]!;
+  });
+  stand(true);
   const aoSab = new SharedArrayBuffer(nVerts * 2);
   const toneSab = new SharedArrayBuffer(nVerts);
   const Tone = new Uint8Array(toneSab);
   await runJobs(ranges(nVerts, nWorkers * 8).map(([from, to]) => ({ type: 'ao', pos: posSab, nrm: nrmSab, out: aoSab, tone: toneSab, from, to })));
   const AO = new Uint8Array(aoSab);
+  drawn.forEach((f, t) => Tone.fill(Math.round(f.tone * 255), firstDrawn + t * 3, firstDrawn + t * 3 + 3));
   lap('ao + sky visibility');
 
   // The lie of the rock at each point: its normal, evened along the surface with the neighbours that
@@ -579,6 +636,7 @@ async function main() {
     for (let i = 0; i < nVerts; i++)
       West[i] = Math.round(West[i]! * Math.max(0, (lie[i * 3]! * w[0]! + lie[i * 3 + 1]! * w[1]! + lie[i * 3 + 2]! * w[2]!) / l));
   }
+  stand(false);
   lap('bounced sunlight');
 
   // ---- 4. chunking
@@ -696,6 +754,7 @@ async function main() {
   writeFileSync(join(outDir, 'height.bin'), buf(H));
 
   // ---- 6. sky-visibility probe volume
+  stand(true); // (the arch, and whoever is under the ledge, take their light from these)
   const probeSab = new SharedArrayBuffer(pnx * pny * pnz);
   await runJobs(
     ranges(pnz, nWorkers * 4).map(([from, to]) => ({ type: 'probe', out: probeSab, px0: x0, py0: y0, pz0: z0, pcell, pnx, pny, pnz, from, to })),
