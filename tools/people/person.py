@@ -523,7 +523,7 @@ def main(person, kind, work, out):
         # (and, in an open collar, the foot of the throat)
         throat = (np.hypot(P[:, 0], P[:, 2] + .01) < .12) & (P[:, 1] > who.get('throat', 9)) & (P[:, 1] < 1.56) & (P[:, 2] > -.01)
         bare = take(bare, throat | ((W[:, 5:11].sum(1) > .3) & (P[:, 1] < who.get('bare', 1.29)) & (np.abs(P[:, 0]) > .12)))
-        bare.U = arm_uv(bare.P, who.get('gloves'), who.get('gloved', 'LR'))
+        bare.U = arm_uv(bare.P, who.get('gloves'), who.get('gloved', 'LR'), who.get('glove top', GLOVE))
         if who.get('gloves'):
             bare.more['part'][bare.U[:, 0] < .12, 2] = 0  # (no blood shows through leather)
         # closing a hand is one more move
@@ -635,7 +635,7 @@ def keep_above(p, f):
 GLOVE = .955  # the wrist: a gloved hand is leather up to here, and a cuff goes over the join
 
 
-def arm_uv(P, gloves=None, hands='LR'):
+def arm_uv(P, gloves=None, hands='LR', top=GLOVE):
     """forearms and hands take their skin from the plain strip of the neck at the foot of the head's picture; gloves take
     theirs from the corner of it that paint.py lays out in leather, so a gloved hand closes as a bare one does"""
     s = np.sign(P[:, 0])
@@ -643,7 +643,7 @@ def arm_uv(P, gloves=None, hands='LR'):
     # (nearly as many pores to a centimetre along the arm as round it, or they draw out into streaks)
     U = np.stack([.5 + .16 * np.sin(a), .955 + .020 * np.sin((P[:, 1] - .8) * 45)], 1)
     if gloves:
-        on = (P[:, 1] < GLOVE) & np.where(P[:, 0] > 0, 'L' in hands, 'R' in hands)
+        on = (P[:, 1] < top) & np.where(P[:, 0] > 0, 'L' in hands, 'R' in hands)
         U = np.where(on[:, None], np.stack([.055 + .036 * np.sin(a), .945 + .036 * np.sin((P[:, 1] - .8) * 45)], 1), U)
     return U
 

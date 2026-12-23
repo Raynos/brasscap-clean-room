@@ -16,6 +16,7 @@
  "moustache": {"grey": 0.45, "wide": 32, "drop": 15, "up": 9, "many": 57},
  "throat": 1.49,
  "gloves": "392a24",
+ "glove top": 1.09,
  "outfit": "deacon",
  "hat": "flat",
  "hair": {"cut":"curling", "many":115, "grey":0.42, "curl":2.3, "low":[-77,-96], "start":52, "seed":39, "full":1.24},
