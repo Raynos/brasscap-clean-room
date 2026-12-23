@@ -6,7 +6,7 @@ import { noise2 } from '../core/noise';
 import { input } from '../input';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
-import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, tightness } from './camera-logic';
+import { aimThird, ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, OVER, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, TALL_ARM, tightness, walkFar } from './camera-logic';
 import type { BodyLens } from './bodies';
 import { BASE, Director, type Pose } from './director';
 import { partSwing, SWING, type P3, PAIR, pairTurn } from './director-logic';
@@ -63,7 +63,14 @@ export class CameraRig {
   pitch = -0.1;
   /** 0 = third person, 1 = first person (eased). */
   fp = 0;
+  /** 1 while the guns are out: the view through his eyes, or (`third`) over his shoulder. */
   fpTarget = 0;
+  /** `?aim=third`: aimed over the shoulder and not through his eyes (camera-logic.ts `OVER`). */
+  third = typeof location !== 'undefined' && aimThird(location.search);
+  /** `?walk=far`: the longer arm on a tall phone (camera-logic.ts `TALL_ARM`). */
+  private far = typeof location !== 'undefined' && walkFar(location.search);
+  /** 0..1 over the shoulder (eased). */
+  over = 0;
   /** 0..1 aim-down-sights zoom (eased). */
   ads = 0;
   adsTarget = 0;
@@ -250,8 +257,10 @@ export class CameraRig {
     const cam = this.camera;
     // eases
     const kf = 1 - Math.exp(-dt * 9);
-    this.fp += (this.fpTarget - this.fp) * kf;
-    if (Math.abs(this.fpTarget - this.fp) < 0.002) this.fp = this.fpTarget;
+    const eyes = this.third ? 0 : this.fpTarget;
+    this.fp += (eyes - this.fp) * kf;
+    if (Math.abs(eyes - this.fp) < 0.002) this.fp = eyes;
+    this.over += ((this.third ? this.fpTarget : 0) - this.over) * (1 - Math.exp(-dt * OVER.rate));
     this.ads += (this.adsTarget - this.ads) * (1 - Math.exp(-dt * 14));
     // springs
     this.kickPV += (-this.kickPitch * 170 - this.kickPV * 19) * dt;
@@ -274,9 +283,14 @@ export class CameraRig {
     // the fight from the side (director-logic.ts `partSwing`): the arm swings round him, the controls stay put
     let swingWant = 0;
     const foe = this.fp < 0.5 && !this.shot && player.mode !== 'dead' ? dir.second : null;
+    const fighting = foe !== null && dir.top !== 'play';
     if (foe) {
       const off = Math.atan2(Math.sin(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw), Math.cos(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw));
-      if (foe !== this.secondWas) this.swingSide = off < 0 ? -1 : 1;
+      if (foe !== this.secondWas) {
+        this.swingSide = off < 0 ? -1 : 1;
+        // (somebody to talk to is not left behind a porch post when the other side shows them whole)
+        if (!fighting && !this.sees(foe, off, this.swingSide) && this.sees(foe, off, -this.swingSide as -1 | 1)) this.swingSide = -this.swingSide as -1 | 1;
+      }
       const sw = partSwing(off, Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z), Math.max(2.5, this.curBoom), this.swingSide);
       swingWant = sw.swing;
       this.swingSide = sw.side;
@@ -292,7 +306,8 @@ export class CameraRig {
     const portrait = cam.aspect < 1;
     // ---- third person boom: a spring arm. Every leg from the drifter's chest to the lens is
     // swept with the lens's own sphere, so the eye is never inside or behind anything solid.
-    const shoulder = portrait ? 0.2 : 0.42;
+    const over = this.over;
+    const shoulder = THREE.MathUtils.lerp(portrait ? 0.2 : 0.42, portrait ? OVER.side : OVER.sideWide, over);
     this.pivotUpNow += (dir.lift - this.pivotUpNow) * (1 - Math.exp(-dt * 4));
     const head = 1.5 * h + this.dip * 0.5;
     // up from the middle of the capsule (always clear) to the head: a beam or a low roof stops it
@@ -300,9 +315,12 @@ export class CameraRig {
     const rise = Math.max(0, head - ARM_FROM);
     const upFree = rise > 0 ? this.physics.sphereCast(_arm, _UP, ARM_R, rise, QUERY_SOLID, true) : 0;
     // (a lifted look point, as over the locomotive's cab, is placed, not swept)
-    _pivot.set(player.pos.x, player.pos.y + ARM_FROM + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow, player.pos.z);
+    _pivot.set(player.pos.x, player.pos.y + ARM_FROM + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow + OVER.lift * over, player.pos.z);
+    const far = this.far && portrait && dir.top === 'play';
+    if (far) _pivot.y += Math.max(0, this.physics.sphereCast(_pivot, _UP, ARM_R, TALL_ARM.farUp, QUERY_SOLID, true) - ARM_SKIN);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
-    const want = this.arm * dir.pull * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25);
+    const aimArm = THREE.MathUtils.lerp(portrait ? OVER.arm : OVER.armWide, OVER.armAim, this.ads);
+    const want = THREE.MathUtils.lerp(this.arm * dir.pull * (portrait ? (far ? TALL_ARM.far : TALL_ARM.near) : 1) * (1 + Math.max(0, pitch) * 0.25), aimArm, over);
     // over the shoulder, then a hand up: each only as far as there is room
     this.shoulderNow += (this.shoulderSide - this.shoulderNow) * (1 - Math.exp(-dt * (this.curBoom < 1.2 ? SHOULDER.rate * 3 : SHOULDER.rate)));
     this.armRoot(_tp, shoulder * this.shoulderNow);
@@ -312,8 +330,8 @@ export class CameraRig {
     let straight = this.reach(_tp, _back, want);
     // in a fight with no room behind him the arm goes through what is built, which fades, and stops at rock alone:
     // craned up over his hat there was nothing in the picture but the hat
-    if (foe && straight < want * THROUGH.at) this.throughT = THROUGH.hold;
-    else this.throughT = foe ? this.throughT - dt : 0;
+    if (fighting && straight < want * THROUGH.at) this.throughT = THROUGH.hold;
+    else this.throughT = fighting ? this.throughT - dt : 0;
     const through = this.throughT > 0;
     if (through) {
       this.physics.rockOnly = true;
@@ -416,10 +434,10 @@ export class CameraRig {
     }
     y2 += this.pairYaw * this.pair * (1 - e);
     // a craned arm looks down a little, to keep the drifter in the picture below it
-    let p2 = pitch + sp - this.crane * 0.4 * (1 - e);
+    let p2 = pitch + sp - this.crane * 0.4 * (1 - e) * (1 - over);
     // and a craned or short arm looks down on him as far as it takes to keep him whole above the hotbar
     // (not after a body faded out of the picture: looking down on where he is hidden shows only the ground)
-    const tight = tightness(this.crane, this.curBoom) * (1 - e) * this.heroAlpha;
+    const tight = tightness(this.crane, this.curBoom) * (1 - e) * (1 - over) * this.heroAlpha;
     if (tight > 0) {
       const elev = Math.atan2(player.pos.y + 1.0 * h - cam.position.y, Math.hypot(player.pos.x - cam.position.x, player.pos.z - cam.position.z));
       p2 = THREE.MathUtils.lerp(p2, keepPitch(p2, elev, THREE.MathUtils.degToRad(this.baseFov()) / 2), tight);
@@ -508,10 +526,11 @@ export class CameraRig {
     player.human.sockets.head.getWorldPosition(_head);
     const shot = this.shotW > 0.5;
     const dist = segDist(cam.position.x, cam.position.y, cam.position.z, _hips.x, _hips.y, _hips.z, _head.x, _head.y, _head.z) - BODY_R;
-    this.heroAlpha = e > 0.5 ? 0 : heroAlpha(dist, shot);
+    const whole = shot && !!this.shot?.shot?.whole;
+    this.heroAlpha = e > 0.5 ? 0 : whole ? 1 : heroAlpha(dist, shot);
     this.showHero(player);
     this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
-    this.bodies?.update(dt, cam.position, _hips, _head, e < 0.5, shot && this.shot ? dir.of(this.shot.shot!) : null);
+    this.bodies?.update(dt, cam.position, _hips, _head, whole ? 'off' : e < 0.5 ? 'arm' : 'eye', shot && this.shot ? dir.of(this.shot.shot!) : null);
     // what fills the lens or hides him, judged by what is drawn, fades (the arm's own picture; a set shot is judged as it is chosen)
     if (shot) atmo.uLensTo.value.copy(last.at);
     else {
@@ -531,7 +550,7 @@ export class CameraRig {
     }
     dir.fades(dt);
 
-    const near = e > 0.5 ? 0.04 : 0.12;
+    const near = e > 0.5 || whole ? 0.04 : 0.12;
     if (Math.abs(cam.fov - fov) > 0.01 || cam.near !== near) {
       cam.fov = fov;
       cam.near = near;
@@ -575,6 +594,20 @@ export class CameraRig {
     return out;
   }
 
+  /** With the arm swung to part him from `p` (`off` round from the view) on `side`, is `p` in sight of the lens? */
+  private sees(p: { x: number; y: number; z: number }, off: number, side: -1 | 1): boolean {
+    const at = this.director.hero;
+    const L = this.arm;
+    const a = this.yaw + partSwing(off, Math.hypot(p.x - at.x, p.z - at.z), L, side).swing;
+    for (const up of [0.9, 1.5]) {
+      _o2.set(at.x - Math.sin(a) * L, at.y + 1.8, at.z - Math.cos(a) * L);
+      _side.set(p.x - _o2.x, p.y + up - _o2.y, p.z - _o2.z);
+      const d = _side.length();
+      if (this.physics.raycast(_o2, _side.divideScalar(d), d - 0.5)) return false;
+    }
+    return true;
+  }
+
   /** Room on the arm with the view turned to heading `yaw` (the first crane up): is there room that side? */
   private sideReach(yaw: number, pitch: number, want: number): number {
     const cp = Math.cos(pitch);
@@ -611,7 +644,7 @@ export class CameraRig {
       this.heroSeeThrough = see;
       for (const m of this.heroMats) {
         m.transparent = see;
-        (m as unknown as { opacityNode: unknown }).opacityNode = see ? (m as THREE.ShaderMaterial).uniforms.uOpacity : null;
+        (m as unknown as { opacityNode: unknown }).opacityNode = see ? ((m as THREE.ShaderMaterial).uniforms.uOpacity as { node?: unknown }).node ?? (m as THREE.ShaderMaterial).uniforms.uOpacity : null;
         m.needsUpdate = true;
       }
     }

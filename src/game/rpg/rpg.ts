@@ -7,6 +7,7 @@
 //   game.systems.push(game.rpg);    // world tick (stops while paused)
 //   game.uiSystems.push(game.rpg.ui) // real-time tick (panels, minimap, tags)
 
+import { speak, VOICE_CREDIT } from '../../story/voices';
 import '../../ui/rpg.css';
 import * as THREE from 'three';
 import { bus, type GameEvents } from '../../core/events';
@@ -63,7 +64,7 @@ const MINIMAP_EVERY = 0.1;
 
 /** What the audio bridge offers for the volume sliders (optional: compiles without it). */
 interface VolumeSink {
-  setVolumes(master: number, music: number, sfx: number): void;
+  setVolumes(master: number, music: number, sfx: number, voice: number): void;
 }
 
 const poiById = new Map(POIS.map((p) => [p.id, p]));
@@ -103,6 +104,10 @@ export class Rpg implements System {
   private pausedByUs = false;
   private lastMode: string | null = null;
   private prompted: Interactable | null = null;
+  /** The person the prompt offers to talk to, where they stand (the camera sets the two side by side: fightcam.ts). */
+  get facing(): { x: number; y: number; z: number } | null {
+    return this.prompted?.kind === 'npc' ? this.prompted.pos : null;
+  }
   private placeT = 0;
   /** Seconds since a death on combat.ts's slowed clock, or -1 (the wake's fade). */
   private dyingT = -1;
@@ -159,7 +164,9 @@ export class Rpg implements System {
       onOpenChange: () => this.syncPause(),
       travel: (id) => this.travel(id),
       play: (name) => bus.emit('sfx', { name }),
-      onVolume: (m, mu, s) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s),
+      onVolume: (m, mu, s, v) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s, v),
+      say: (id) => speak(id, Number(st.getFlag('drifter') ?? 0)),
+      voiceCredit: VOICE_CREDIT,
       quit: () => quitToTitle(g),
       unstuck: () => g.unstuck.press(),
       // (the chat is made once the people are; the panel only asks once it is open)
@@ -224,6 +231,7 @@ export class Rpg implements System {
       () => st.level,
       // at rest, one objective line (src/ui/quiet-logic.ts)
       () => g.hud.quiet.tracker === 'line',
+      () => g.mobs?.boss?.def.name ?? null,
     );
     this.fadeEl = document.createElement('div');
     this.fadeEl.className = 'rpg-fade';
@@ -419,6 +427,7 @@ export class Rpg implements System {
     const handIns = conv.turnIns.length > 0;
     this.talkWork = handIns || conv.offers.length > 0;
     a.talking = true;
+    g.combat.putAway();
     this.talkWith = a;
     this.talkStart.copy(g.player.pos);
     this.talkHurt = false;

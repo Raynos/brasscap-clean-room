@@ -476,11 +476,13 @@ export class TrainFight implements System {
     this.boosted = false;
     this.boostPhase = 1;
     bus.emit('toast', { text: 'Bess is down. Get into the cab and take the throttle.', kind: 'info' });
+    bus.emit('task', { by: 'train', title: 'The Express', text: 'Get into the cab and take the throttle' });
   }
 
   private captured(): void {
     const st = this.g.state;
     const first = !st.getFlag(`script:${CAPTURED}`);
+    bus.emit('task', { by: 'train', text: null });
     // the quest step listens for the event; the world reads the script back as a flag
     bus.emit('train:captured', {});
     bus.emit('script', { key: CAPTURED });

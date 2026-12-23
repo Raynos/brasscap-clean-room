@@ -13,6 +13,10 @@
 //    upright edge (or, one in three, lean in to a notch), turned well to either
 //    side. The low light comes along these walls, so one face of a prow takes it
 //    and the other does not: that is what a wall is seen by from a mile off.
+//  - the columns on one side of a prow mostly have not parted: they share one plane, one setback and
+//    one tint, a slab a buttress wide, and what divides the wall is a few deep chutes between
+//    buttresses. (Each column with a turn of its own cut every wall into bright upright strips a few
+//    metres wide, all alike, and from the town they shouted louder than the town.)
 //  - `profile` lays the beds (beds.ts) down the wall: each soft bed a ledge,
 //    wide in one buttress and pinched out in the next, so none is a shelf
 //    running all along the cliff.
@@ -76,6 +80,8 @@ interface Small {
   off: Float32Array;
   lean: Float32Array;
   drop: number;
+  /** The slab it is a part of, or 0 where it stands by itself. */
+  slab: number;
 }
 
 const NC = COURSES.length;
@@ -84,6 +90,9 @@ const NB = BEDS.length;
 const STOREY = BEDS.map((b) => (b.y < 109 ? 0 : b.y < 170 ? 1 : b.y < 249 ? 2 : b.y < 311 ? 3 : b.y < 372 ? 4 : b.y < 436 ? 5 : 6));
 /** The middle of each storey. */
 const STOREY_MID = [55, 140, 210, 280, 342, 404, 474, 500];
+
+/** How many sides of buttresses are one slab. */
+const SLABS = 0.72;
 
 const bigs = new Map<number, Big>();
 const smalls = new Map<number, Small>();
@@ -200,7 +209,14 @@ function smallAt(f: Field, x: number, z: number): Small {
   const { edge, ox, oz } = near;
   const id = k | 0;
   const big = bigAt(f, sx, sz);
-  turn(big.gx, big.gz, (h(id, 1) - 0.5) * 0.3);
+  // which side of the buttress's edge it is on, and whether that side is whole
+  let edgeAt = 0;
+  for (let st = 0; st < 8; st++) edgeAt += big.prow[st * 4]! / 8;
+  const side = -big.gz * (sx - big.sx) + big.gx * (sz - big.sz) < edgeAt ? 0 : 1;
+  const whole = f.j1 > 13 && h(big.id, 400 + side) < SLABS;
+  const slab = whole ? (Math.imul(big.id, 2) + side) | 0 || 1 : 0;
+  const own1 = whole ? 0.16 : 1;
+  turn(big.gx, big.gz, (h(id, 1) - 0.5) * 0.3 * own1 + (whole ? (h(slab, 1) - 0.5) * 0.24 : 0));
   const off = new Float32Array(NC);
   const lean = new Float32Array(NC);
   const s = clamp(f.j2 / 9, 0.5, 1);
@@ -208,8 +224,10 @@ function smallAt(f: Field, x: number, z: number): Small {
     const r = h(id, 20 + i);
     const hard = isHard(COURSES[i]!.bed);
     // most blocks stand within a metre of their neighbours, some have dropped out and left their socket
-    off[i] = hard ? s * (r < 0.1 ? -2.2 - 1.4 * h(id, 90 + i) : (r - 0.5) * 1.7) : (r - 0.5) * s;
-    lean[i] = hard ? (h(id, 160 + i) - 0.6) * 0.1 : 0;
+    off[i] = hard ? s * (r < (whole ? 0.05 : 0.1) ? -2.2 - 1.4 * h(id, 90 + i) : (r - 0.5) * 1.7 * own1) : (r - 0.5) * s * own1;
+    lean[i] = hard ? (h(whole ? slab : id, 160 + i) - 0.6) * 0.1 : 0;
+    // (a slab parts from the one above it at a bed, as one piece)
+    if (whole && hard) off[i]! += s * (h(slab, 20 + i) - 0.5) * 1.5;
   }
   // (a face is flat, and the wall's line is not: at a bend it may not run on more than a few metres past it)
   const own = f.raw(sx, sz);
@@ -220,7 +238,7 @@ function smallAt(f: Field, x: number, z: number): Small {
     const r = h(id, 2);
     drop = r < 0.42 ? 0.7 + 0.8 * h(id, 3) : r < 0.62 ? f.broken * (0.35 + 0.65 * h(id, 3)) : 0;
   }
-  c = { id, sx, sz, a, gx: turned.x, gz: turned.z, big, off, lean, drop };
+  c = { id, sx, sz, a, gx: turned.x, gz: turned.z, big, off, lean, drop, slab };
   smalls.set(k, c);
   near.edge = edge;
   near.ox = ox;
@@ -251,12 +269,12 @@ export class Scarp {
     // the joint between two columns: some shut, some opened a hand, a few a chimney
     const pair = hash1(Math.imul(near.ix + near.ox, 5557) ^ Math.imul(near.iz + near.oz, 9311) ^ f.id);
     const s = clamp(f.j2 / 9, 0.5, 1);
-    this.crack = pair < 0.34 ? Math.max(0, 1 - near.edge / 0.9) * 1.5 * s : 0;
+    this.crack = pair < 0.34 && !c.slab ? Math.max(0, 1 - near.edge / 0.9) * 1.5 * s : 0;
     if (f.j1 > 13) {
       cellOf(f.id * 2, f.j1, 0.86, x, z);
       const q = hash1(Math.imul(near.ix + near.ox, 3571) ^ Math.imul(near.iz + near.oz, 7307) ^ (f.id + 99));
       // the chute between two buttresses, down which the scree came
-      if (q < 0.45) this.crack = Math.max(this.crack, Math.max(0, 1 - near.edge / 2.6) * 5 * f.stand);
+      if (q < 0.5) this.crack = Math.max(this.crack, Math.max(0, 1 - near.edge / 3.1) * 6.5 * f.stand);
     }
     const b = c.big;
     this.u = -b.gz * (x - b.sx) + b.gx * (z - b.sz);
@@ -334,7 +352,7 @@ export class Scarp {
 /** A number of the block's own, 0 to 1: the column a place is in on this wall, and the course. */
 export function blockTone(f: Field, x: number, z: number, y: number): number {
   const c = smallAt(f, x, z);
-  return hash1(Math.imul(c.id, 2749) ^ Math.imul(courseAt(y - dip(x, z)) + 3, 0x51ed270b));
+  return hash1(Math.imul(c.slab || c.id, 2749) ^ Math.imul(courseAt(y - dip(x, z)) + 3, 0x51ed270b));
 }
 
 /** The course a height in the rock falls in: a table, four to the metre. */

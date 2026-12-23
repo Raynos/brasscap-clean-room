@@ -24,13 +24,16 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
+import { lean } from '../render/lean';
 import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
 import { smallBase } from '../world/small';
 import { terrainBase } from '../world/terrain';
 import { air, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './air';
+import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
+import { lens, throughLens } from './focus';
 import { litNode, surface } from './mat';
 import { poolTier } from './pools';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
@@ -56,6 +59,9 @@ export interface Tier {
   clustered: boolean;
 }
 
+/** The layers of the shadow maps: whatever is on one of them casts. */
+const CASTS = (1 << LAYER_SHADOW_NEAR) | (1 << LAYER_SHADOW_FAR) | (1 << LAYER_SHADOW_MOVE);
+
 export function pickTier(): Tier {
   const small = Math.min(innerWidth, innerHeight) < 600;
   const phone = q.get('tier') ? q.get('tier') === 'phone' : isTouch && small;
@@ -65,7 +71,7 @@ export function pickTier(): Tier {
       maxDpr: 2,
       shadows: [
         // the near map holds what stands within 40 m of the drifter toward the sun (?reach=0: all of it)
-        { radius: 40, size: 2048, every: 2, bias: -0.0004, normalBias: 0.06, reach: Number(q.get('reach') ?? 40), behind: 60 },
+        { radius: 40, size: 2048, every: 2, bias: -0.0004, normalBias: 0.06, reach: Number(q.get('reach') ?? 40), behind: 60, moving: q.has('onemap') ? 0 : 1536 },
         { radius: 0, size: 2048, every: 0, bias: -0.0006, normalBias: 0.6 },
       ],
       screen: 'none',
@@ -79,7 +85,7 @@ export function pickTier(): Tier {
     shadows: [
       // (each near map holds the casters close by, and reads the zone map for the cliffs beyond: that
       // is what lets the evening glow tell a post's shadow from a mesa's, see SunShadowNode)
-      { radius: 24, size: 2048, every: 1, bias: -0.0003, normalBias: 0.04, reach: 40, behind: 60 },
+      { radius: 24, size: 2048, every: 1, bias: -0.0003, normalBias: 0.04, reach: 40, behind: 60, moving: q.has('onemap') ? 0 : 1536 },
       { radius: 100, size: 2048, every: 5, bias: -0.0004, normalBias: 0.14, reach: 70, behind: 110 },
       { radius: 0, size: 4096, every: 0, bias: -0.0006, normalBias: 0.45 },
     ],
@@ -98,6 +104,8 @@ const _view = new THREE.Frustum();
 const _vp = new THREE.Matrix4();
 const _footM = new THREE.Matrix4();
 const _footP = new THREE.Vector3();
+
+const nearer = (a: number[], b: number[]): number => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
 
 /** The game's renderer and frame (`game.gfx`), made by `newGfx`. */
 export class BaseGfx {
@@ -214,7 +222,7 @@ export class BaseGfx {
       return rays;
     });
     const graded = Fn(([grain]: any) => {
-      const lin = hdr.rgb.add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
+      const lin = (q.has('nofocus') ? hdr.rgb : throughLens(hdr.rgb, scenePass.getTextureNode('output'), scenePass.getTextureNode('depth'))).add(glow.rgb.mul(u.bloom.div(0.8))).toVar();
       if (skyDepth) lin.addAssign(vec3(1.0, 0.62, 0.26).mul(shafts()).mul(0.7));
       const col = lin.mul(u.exposure.mul(0.58)).toVar();
       // tone map with hue kept: map the peak channel, scale the others
@@ -313,7 +321,7 @@ export class BaseGfx {
     this.scene.traverse((o: any) => {
       if (!o.isMesh && !o.isPoints) return;
       const mat = o.material;
-      o.castShadow = (o.layers.mask & 6) !== 0 && !(mat && mat.transparent);
+      o.castShadow = (o.layers.mask & CASTS) !== 0 && !(mat && mat.transparent);
       o.receiveShadow = true;
       if (!o.isPoints || !mat || !mat.isShaderMaterial || o.userData.based) return;
       o.userData.based = true;
@@ -358,6 +366,7 @@ export class BaseGfx {
     mesh.name = 'feet';
     return mesh;
   })();
+  private readonly footRows: number[][] = [];
   /** The game says whether something close by stands between a point and the sun. */
   sunBlocked: ((p: THREE.Vector3) => boolean) | null = null;
   // Someone who stands in the shade of a house has no sun to block, and so no shadow: on a street
@@ -417,16 +426,23 @@ export class BaseGfx {
   }
   private placeFeet(): void {
     const cam = this.camera.position;
-    const near: number[][] = [];
+    // (rows kept from frame to frame)
+    const near = this.footRows;
+    let rows = 0;
     const k = this.feet.geometry.attributes.k;
     for (let i = 0; i < footprints.length; i += 5) {
       const d = Math.hypot(footprints[i] - cam.x, footprints[i + 1] - cam.y, footprints[i + 2] - cam.z);
-      if (d < 45) near.push([d, footprints[i], footprints[i + 1], footprints[i + 2], footprints[i + 3], footprints[i + 4]]);
+      if (d > 45) continue;
+      const r = (near[rows++] ??= [0.5, 0.5, 0.5, 0.5, 0.5, 0]);
+      r[0] = d;
+      for (let j = 0; j < 5; j++) r[j + 1] = footprints[i + j];
     }
-    near.sort((a, b) => a[0] - b[0]);
+    for (let i = rows; i < near.length; i++) near[i][0] = Infinity;
+    near.sort(nearer);
     let n = 0;
-    for (const [d, x, y, z, half, id] of near) {
-      if (n === 16) break;
+    for (let i = 0; i < rows && n < 16; i++) {
+      const row = near[i];
+      const d = row[0], x = row[1], y = row[2], z = row[3], half = row[4], id = row[5];
       const floor = this.floorOf ? this.floorOf(_footP.set(x, y + 0.6, z)) : null;
       const fy = floor ?? y;
       const up = y - fy; // how far the lowest bone is off the floor: a jump, a fall
@@ -450,6 +466,10 @@ export class BaseGfx {
     if (this.leeOf.size > 200) this.leeOf.clear();
   }
   private eye = 1;
+  /** A scene holds the eye at one opening from cut to cut; null: it opens and shuts by itself. */
+  heldEye: number | null = null;
+  /** What a scene has sharp: metres from the lens (0: everything), and how shallow it is, 0..1. */
+  readonly focus = { at: 0, open: 0.5 };
   /** The picture's middle brightness before exposure, metered a few times a second; 0 until the first reading. */
   seen = 0;
   seenTop = 0;
@@ -535,7 +555,13 @@ export class BaseGfx {
     // ground. Never in a dust storm, which is meant to be a bright veil.
     const day = this.seen > 0 ? 1 - (1 - THREE.MathUtils.clamp(0.42 / (this.seen * fx.exposure), 0.66, 1)) * (1 - Math.min(1, air.dust.value * 2)) : 1;
     this.eye += ((1 + dark * (open - 1)) * (1 + (1 - dark) * (day - 1)) - this.eye) * Math.min(1, dt * 1.5);
+    if (this.heldEye !== null) this.eye = this.heldEye;
     u.exposure.value = fx.exposure * this.eye;
+    lens.at.value = this.focus.at;
+    lens.open.value = this.focus.open;
+    lens.near.value = this.camera.near;
+    lens.far.value = this.camera.far;
+    lens.aspect.value = this.width / Math.max(1, this.height);
     u.bloom.value = fx.bloom;
     u.vignette.value = fx.vignette;
     u.damage.value = fx.damage;
@@ -583,6 +609,7 @@ let ready: THREE.WebGPURenderer | null = null;
 export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   const renderer = new THREE.WebGPURenderer({ canvas, antialias: false, forceWebGL: q.has('gl'), powerPreference: 'high-performance' });
   await renderer.init();
+  if (q.get('lean') !== '0') lean(renderer);
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.shadowMap.enabled = true;
   installPorts(renderer);
