@@ -424,7 +424,11 @@ export class Happenings {
       const m = this.spawn(run, id, run.site.x, run.site.y, run.site.z, 2.5 + mathRandom.next() * 2, true, lead ? 1 : 0);
       if (!m) return;
       raidStreet(m);
-      if (lead) run.leader = m;
+      if (lead) {
+        run.leader = m;
+        // (held back with the rest, the Sergeant was the last man standing, and took forty seconds on his own)
+        m.leads = true;
+      }
     });
     g.sound.cue('shout', run.site);
   }

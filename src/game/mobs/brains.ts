@@ -1190,6 +1190,9 @@ const QUEEN_LINES = ['*a shriek like tearing steel*', '*the Queen dives beneath 
 /** Down the roofs at whoever is on them: a second and a half to be off the spot, then her teeth are in the car and she is there to be hit. */
 const BORE_BITE: Attack = { kind: 'aoe', anim: 'bite', windup: 1.5, recover: 2.2, radius: 2.3, mult: 1.6, at: 'player', knockback: 3, armored: true };
 
+/** Hurt this share of her health while her loop stands open, and she lets go of the car. */
+const COIL_LOOSE = 0.035;
+
 /**
  * The Silver Queen hunts the train. She does not walk: the hunt (game/queen.ts)
  * carries her along in the ground beside the line, on the side `mem.side`
@@ -1197,9 +1200,6 @@ const BORE_BITE: Attack = { kind: 'aoe', anim: 'bite', windup: 1.5, recover: 2.2
  * Up, she rears over the cars and strikes at whoever is on the roofs. Each
  * third of her health drives her off: under, across, and up on the other side.
  */
-/** Hurt this share of her health while her loop stands open, and she lets go of the car. */
-const COIL_LOOSE = 0.035;
-
 const queenFight: Fight = (m) => {
   const mem = m.mem;
   mem.side ??= 1;
