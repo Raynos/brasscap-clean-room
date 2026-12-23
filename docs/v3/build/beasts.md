@@ -14,7 +14,7 @@ out in `balance.test.ts` from what was played; "played" is one bot run.
 | The Deacon   |     7 | 90-120 s  |   119 s | 80 + 47 s, 1 tonic (*)  |
 | Lariat Lou   |    13 | 2-3 min   |       - | 135 s, 139 of 365 lost  |
 | Boiler Bess  |    11 | 2-3 min   |   206 s | 205 s, 6 tonics         |
-| Ma Hobb      |    12 | 2-3 min   |   163 s | not since the change    |
+| Ma Hobb      |    12 | 2-3 min   |   125 s | 125 s, 3 tonics         |
 | Crowe        |    16 | 3-4 min   |   182 s | 182 s, 5 tonics         |
 | Silver Queen |    18 | 3-4 min   |   211 s | 211 s, 2 tonics         |
 | Old Thunder  |    20 | 2-3 min   |   151 s | not since the change    |
@@ -24,7 +24,8 @@ Tonics are those of the level (130 health at 7, 280 at 11 and up). The
 `?gear` cheat hands out the 50 kind, which is no test of a late boss.
 
 Crowe turns on the gear: a drifter of 17 or 18 has guns that halve him.
-Ma Hobb's figure is the weakest: only the bot's quick hands have met her.
+Ma Hobb was timed with the bot put back on her deck when it fell (once):
+left to itself it rolled off and shot at her through the planks.
 
 ## What each fight asks
 
@@ -40,8 +41,9 @@ Ma Hobb's figure is the weakest: only the bot's quick hands have met her.
   boxcar roof: jump, step round, or shoot. The one button is a jump while
   one is near (`bess-barrels.ts`).
 - **Crowe.** Behind his plate until a post is brought down on him
-  (`crowe-room.ts`), or for 14 and 22 seconds at most. At a fifth of his health his boiler splits: three runs
-  on end, then he is spent and open for four and a half seconds.
+  (`crowe-room.ts`), or for 14 and 22 seconds at most. At a fifth of his
+  health his boiler splits: three runs on end, then he is spent and open for
+  four and a half seconds.
 - **The Queen.** Six moves, each known by its outline (`queen.ts`). With a
   seventh of her health left she goes round and round the train: up on the
   other side, her teeth left in the roof, one blow more, and under again.
@@ -69,7 +71,6 @@ Ma Hobb's figure is the weakest: only the bot's quick hands have met her.
 
 ## Next
 
-1. Play Ma Hobb and Old Thunder through; correct `PLAYED` in
-   `balance.test.ts`.
+1. Play Old Thunder through; correct `PLAYED` in `balance.test.ts`.
 2. Mule-Kick Malone and Sawbones McCready: not played.
 3. The raid again with the mended bot; 75 to 105 s is the mark.
