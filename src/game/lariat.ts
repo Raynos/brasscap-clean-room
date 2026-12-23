@@ -12,7 +12,7 @@ import { makeLit } from '../render/lit';
 import { LARIAT_ANCHORS, LARIAT_POSTS, type LariatAnchor, type LariatPost } from '../world/lariat';
 import { getSkill } from './data/skills';
 import type { Game, System } from './game';
-import { ROPE, choose, flyTime, haulEase, haulPoint, sag, type Candidate } from './lariat-logic';
+import { ROPE, choose, flyTime, haulEase, haulPoint, markSize, sag, type Candidate } from './lariat-logic';
 import { RiderBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 import { playerHit } from './rules/combat';
@@ -716,8 +716,10 @@ export class Lariat implements System {
     }
     const tg = this.pick;
     const u = this.reticleMat.uniforms.uA!;
+    // (on a foe it is a word in passing, not a gate in front of him)
+    const most = tg.kind === 'mob' ? 0.45 : 1;
     const show = can && tg.kind !== 'none' && !(tg.kind === 'mob' && tg.mob.dead);
-    u.value += ((show ? 1 : 0) - u.value) * Math.min(1, dt * 10);
+    u.value += ((show ? most : 0) - u.value) * Math.min(1, dt * 10);
     if (!show) {
       if (u.value < 0.02) this.reticle.visible = false;
       return;
@@ -727,8 +729,9 @@ export class Lariat implements System {
     this.reticle.position.copy(_a);
     this.reticle.quaternion.copy(g.gfx.camera.quaternion);
     const d = g.gfx.camera.position.distanceTo(_a);
-    const size = (tg.kind === 'mob' ? 1.5 : tg.kind === 'anchor' ? 2.2 : 1.1) * Math.max(1, d / 14);
-    this.reticle.scale.setScalar(size);
+    const cam = g.gfx.camera;
+    const across = 2 * Math.tan((cam.getEffectiveFOV() * Math.PI) / 360) * cam.aspect * d;
+    this.reticle.scale.setScalar(markSize(tg.kind, d, across));
     if (!this.hinted && tg.kind !== 'mob') {
       this.hinted = true;
       bus.emit('toast', { text: tg.kind === 'anchor' ? 'Lariat: throw a loop over the snag to haul yourself up.' : 'Lariat: face the post and throw.', kind: 'info' });

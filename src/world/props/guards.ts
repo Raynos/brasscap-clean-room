@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { MeshBuilder, mixCol, rgb, shade, type Col } from '../../chars/build';
 import { Rng } from '../../core/noise';
 import { storey } from '../cull-logic';
+import { bandAt } from '../places/crag';
 import { GROUPS_RAIL } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { RAILS, type RailKind, type RailSegment } from '../rails-data';
@@ -301,6 +302,34 @@ function rockTone(y: number, r: Rng): RGB {
 }
 
 /**
+ * One stone of a rim that runs over a slope (the draw road's do, up to 45 degrees): a boulder of the cliff's own colour,
+ * leaning with the bank and laid by its lower edge. Set level at the height under its middle, each was a box with one
+ * end in the air. (x, y, z) is the ground under its middle, `h` how far it stands out of it.
+ */
+function bankStone(c: Ctx, x: number, y: number, z: number, yaw: number, w: number, h: number, half: number): void {
+  const r = c.rng;
+  const [ux, uz] = [Math.sin(yaw), Math.cos(yaw)];
+  const hx = half * 1.22;
+  // (past the lip the ground is the canyon's: what lies more than a man's height under the stone is not its bed)
+  const bed = (a: number, o: number): number | null => seat(c, x + ux * a + uz * o, y, z + uz * a - ux * o, 1.5);
+  const [up, down] = [bed(hx * 0.8, 0) ?? y, bed(-hx * 0.8, 0) ?? y];
+  const lean = Math.max(-0.75, Math.min(0.75, (up - down) / (hx * 1.6)));
+  let gap = 0;
+  for (const a of [-0.85, 0, 0.85]) for (const o of [-1, 1]) {
+    const g = bed(a * hx, o * w);
+    gap = Math.max(gap, g === null ? 0.35 : y + lean * a * hx - g);
+  }
+  const col = shade(mixCol(bandAt(c.mid[1] + y, 0), ROCK_TAN, r.range(0.12, 0.34)), r.range(0.86, 1.1));
+  c.m.push();
+  c.m.translate(x, y, z);
+  c.m.rotate(0, yaw, 0);
+  c.m.rotate(-Math.atan(lean) + r.range(-0.12, 0.12), 0, r.range(-0.12, 0.12));
+  c.m.scale(w * 1.18, 1, hx);
+  rock(c.m, r, 1, h, 1, col, { style: 'boulder', sink: Math.min(1.4, Math.max(0.3, (gap + 0.14) / h)) });
+  c.m.pop();
+}
+
+/**
  * A line of rock: boulders, broken blocks and slabs set end to end along the
  * guard, long the way the line runs and no thicker than a man can lean over,
  * tall ones and low ones by turns, loose stones at the foot. Nothing regular
@@ -327,6 +356,7 @@ function rockLine(c: Ctx): void {
       c.d.put(STONE, c.mid[0] + p[0] + c.nx * off, c.mid[1] + y - Math.abs(slope) * half * 0.5, c.mid[2] + p[2] + c.nz * off, yaw + turn + r.range(-0.22, 0.22), half, col, h, r.range(-0.1, 0.1), r.range(-0.14, 0.14));
       return;
     }
+    if (c.s.place === 'draw' && c.mid[1] > 240) return bankStone(c, p[0] + c.nx * off, y0, p[2] + c.nz * off, yaw + r.range(-0.2, 0.2), w, h, half);
     c.m.push();
     c.m.translate(p[0] + c.nx * off, y - Math.abs(slope) * half * 0.5, p[2] + c.nz * off);
     c.m.rotate(r.range(-0.1, 0.1), yaw + r.range(-0.22, 0.22), r.range(-0.14, 0.14));

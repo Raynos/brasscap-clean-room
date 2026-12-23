@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../../core/events';
 import { newGame, PlayerState } from './player-state';
@@ -382,5 +384,22 @@ describe('autosave', () => {
     expect(auto.flush()).toBe(true);
     expect(auto.pending).toBe(false);
     expect(store.getItem(SAVE_KEY)).not.toBeNull();
+  });
+});
+
+describe('the chapters (public/chapters)', () => {
+  const dir = join(process.cwd(), 'public/chapters');
+  const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
+
+  it('open where they were saved, whatever this world is', () => {
+    expect(files.length).toBe(17);
+    for (const f of files) {
+      const text = readFileSync(join(dir, f), 'utf8');
+      const r = readSave({ getItem: (k) => (k === SAVE_KEY ? text : null), setItem: () => {}, removeItem: () => {} }, undefined, 'some-other-world');
+      expect(r.error, f).toBeUndefined();
+      expect(r.data, f).toBeTruthy();
+      expect(r.stale, f).toBe(false);
+      expect(r.spot, f).toEqual(JSON.parse(text).pos);
+    }
   });
 });

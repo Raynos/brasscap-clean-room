@@ -2,7 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { poi } from '../../world/pois';
 import { nearestTrackS, trackFrame } from '../../world/rail';
-import { SCRIPT_SPOTS, UNDERHALT_STRIP, wakesAtUnderhalt } from './logic';
+import { QUESTS } from '../data/quests';
+import { CROWE_LEDGE, SCRIPT_SPOTS, UNDERHALT_STRIP, wakesAtCrowe, wakesAtUnderhalt } from './logic';
 import { questPostAt } from './posts';
 
 /** Metres along the strip from its middle, and out from the middle of the rails to the platform side. */
@@ -47,4 +48,17 @@ it('whoever dies or loads in quest 13 wakes where the train waits, until the Que
   expect(at('ready', -1)).toBe(false);
   expect(at('done', -1)).toBe(false);
   expect(at('available', -1)).toBe(false);
+});
+
+it('whoever dies at Crowe wakes on the ledge over his hall, and nowhere else in the quest', () => {
+  const step = QUESTS.find((q) => q.id === 'mq12')!.objectives.findIndex((o) => o.type === 'kill' && o.enemy === 'boss_crowe');
+  const at = (i: number, p: { x: number; y: number; z: number }) => wakesAtCrowe({ stateOf: () => 'active', objectiveIndex: () => i }, p);
+  const floor = { x: 393, y: 6, z: 422 };
+  expect(at(step, floor)).toBe(true);
+  expect(at(step, CROWE_LEDGE)).toBe(true);
+  expect(at(step - 1, floor)).toBe(false);
+  expect(at(step + 1, floor)).toBe(false);
+  // (in the yard at Underhalt, or on the ground above)
+  expect(at(step, { x: 304, y: 20, z: 442 })).toBe(false);
+  expect(at(step, { x: 393, y: 160, z: 422 })).toBe(false);
 });

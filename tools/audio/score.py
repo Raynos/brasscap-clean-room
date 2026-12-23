@@ -28,6 +28,7 @@ from pathlib import Path
 import librosa
 import numpy as np
 import soundfile as sf
+from scipy.ndimage import minimum_filter1d, uniform_filter1d
 from scipy.signal import butter, fftconvolve, sosfiltfilt
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -282,6 +283,21 @@ def encode(z, kbit, dst):
     return size
 
 
+def rounded(x, over, top=0.89):
+    """The few strokes that stand `over` times too high for the level, rounded off so that all the rest need not be turned
+    down for them: 3 ms ahead, back in 80 ms, by 3 dB at most, and round the seam as if there were none."""
+    top = max(top / over, np.abs(x).max() * 0.71)
+    peak = np.abs(x).max(1)
+    n, need = int(0.003 * RATE), np.minimum(1, top / np.maximum(peak, 1e-9))
+    need = minimum_filter1d(need, 2 * n + 1, mode="wrap")
+    g, back, v = np.empty_like(need), np.exp(-1 / (0.08 * RATE)), 1.0
+    for turn_ in range(2):
+        for i, w in enumerate(need):
+            v = min(w, 1 - (1 - v) * back)
+            g[i] = v
+    return x * uniform_filter1d(g, n, mode="wrap")[:, None]
+
+
 def build(only):
     OUT.mkdir(parents=True, exist_ok=True)
     WORK.mkdir(parents=True, exist_ok=True)
@@ -298,6 +314,10 @@ def build(only):
             d = None
         whole, frames = turn(with_signal(x, sr, s, True) if track == "mesa" else x, sr, lp)
         i, peak, _ = lufs(whole, RATE)
+        over = 10 ** ((LUFS - i) / 20) * 10 ** (peak / 20) / 0.89
+        if over > 1 and d is None:
+            whole = rounded(whole, 10 ** ((LUFS - i) / 20))
+            i, peak, _ = lufs(whole, RATE)
         g = min(10 ** ((LUFS - i) / 20), 0.89 / 10 ** (peak / 20))
         drum = turn(d, sr, lp)[0] if d is not None else None
         base = (whole - drum if drum is not None else whole) * g

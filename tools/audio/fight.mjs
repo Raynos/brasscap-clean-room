@@ -1,5 +1,5 @@
 // A boss's words in the fight itself, with the guns going: is each heard, when it should be, over everything else?
-//   node tools/audio/fight.mjs crowe raid [-v]
+//   node tools/audio/fight.mjs crowe deacon lou raid [-v]
 // The fight is set up as its scene leaves it (tools/scenes/stands.js); the drifter is kept alive, fires a revolver a little
 // over once a second, and the boss is brought down through his phases to his end, the last of it by a real blow.
 // The raid on Main Street comes by itself, as chance would have it: the drifter stands in the street and waits for it, and
@@ -16,7 +16,7 @@ import { INIT, weigh } from './ear.mjs';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const stands = readFileSync(`${root}tools/scenes/stands.js`, 'utf8');
 const STANDS = new Function(stands + '\n;return STANDS;')();
-/** [share of his health, seconds to stay there]; what he must say; whose words they are by def id. */
+/** [share of his health, seconds to stay there, what to do first]; what he must say; whose words they are by def id. */
 const FIGHTS = {
   raid: {
     query: 'new&opening=none', step: ['mq05', 0], say: ['14.01', '14.02', '14.03'], on: 'g.extras.happenings.run',
@@ -37,6 +37,18 @@ const FIGHTS = {
     },
   },
   crowe: { boss: 'boss_crowe', step: ['mq12', 7], way: [[0.9, 5], [0.6, 12], [0.35, 9], [0.15, 9], [0, 8]], say: ['12.36', '54.01', '12.34', '12.35'] },
+  // (at a third of his health he has the bell brought down, and loses no more till he is met at the bottom of the well)
+  deacon: {
+    boss: 'boss_deacon', step: ['mq05', 5], way: [[0.95, 13], [0.6, 9], [0.34, 12], [0.34, 4, 'g.player.teleport(95.2, 326.4, 247, 2.4)'], [0.2, 14]],
+    // (51.02 is for one who fights him again later: the bell has fallen by then)
+    say: ['5.21', '5.23', '51.01', '51.05'],
+  },
+  // (thrown twice from the saddle; the first time he calls for a rope, and later he whistles his horse back)
+  lou: {
+    boss: 'elite_lariat_lou', query: 'new&opening=none&poi=tin_camp_east', step: ['bounty_lariat_lou', 0], way: [[0.95, 5], [0.6, 24], [0.3, 7]], say: ['57.01', '57.03', '57.02'],
+    start: `quest(g, 'bounty_lariat_lou', 0); g.state.save.level = 13; g.player.teleport(305, g.physics.groundY(305, 24, 233, 12) + 0.1, 233, Math.PI / 2);
+      for (let i = 0; i < 40 && !g.mobs.list.some((m) => m.def.id === 'elite_lariat_lou'); i++) await new Promise((ok) => setTimeout(ok, 250));`,
+  },
 };
 let red = 0;
 for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {
@@ -66,8 +78,8 @@ for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {
     for (let i = 0; i < 60 && (await p.eval('!!__bc.game.story.director.scene')); i++) await sleep(500);
     await p.eval('__bc.game.gfx.render = () => undefined; 1');
     await F.play?.(p);
-    for (const [share, secs] of F.way ?? []) {
-      const st = await p.eval(`(() => { const g = __bc.game, m = g.mobs.list.find((x) => x.def.id === '${F.boss}'); if (!m) return 'gone'; m.aggro = true; ${share ? `m.hp = m.maxHp * ${share};` : `m.hp = 1; g.mobs.damage(m, 50, { dir: new __bc.THREE.Vector3(0, 0, 1), kind: 'bullet', flat: true });`} return [m.hp, m.maxHp, m.dead, Math.hypot(m.wpos.x - g.player.pos.x, m.wpos.z - g.player.pos.z).toFixed(1)].join(); })()`);
+    for (const [share, secs, first] of F.way ?? []) {
+      const st = await p.eval(`(() => { const g = __bc.game, m = g.mobs.list.find((x) => x.def.id === '${F.boss}'); if (!m) return 'gone'; ${first ?? ''}; m.aggro = true; ${share ? `m.hp = m.maxHp * ${share};` : `m.hp = 1; g.mobs.damage(m, 50, { dir: new __bc.THREE.Vector3(0, 0, 1), kind: 'bullet', flat: true });`} return [m.hp, m.maxHp, m.dead, Math.hypot(m.wpos.x - g.player.pos.x, m.wpos.z - g.player.pos.z).toFixed(1)].join(); })()`);
       console.log(`   at ${share}: ${st}`);
       await sleep(secs * 1000);
     }
