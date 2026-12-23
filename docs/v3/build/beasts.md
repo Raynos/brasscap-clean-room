@@ -23,7 +23,7 @@ One run each. Lou was played before Tully rode in; Bess is left at 205 s.
 ## What each fight asks
 
 - **The Deacon.** Three bells on the nave's walls call his flock till they
-  are shot. At a quarter of his health the great bell comes out of its tower
+  are shot. At a third of his health the great bell comes out of its tower
   and goes down the padres' well; he goes after it, and it ends in the
   Cistern. The bell in the pool still stops him when it is hit
   (`deacon-bells.ts`, `deacon-fall.ts`).

@@ -191,9 +191,9 @@
       }
     }
     // (the Deacon's bells: what the line on the glass says to shoot, once it has been read)
-    const last = BOSS === 'boss_deacon' ? g.systems.find((s) => s.gong && s.follow) : null;
-    const down = last?.state === 'below' && pl.pos.y < 333;
-    const bells = BOSS !== 'boss_deacon' ? [] : down ? (last.rings <= 0 ? [{ pos: { x: last.gong.pos.x, y: last.gong.pos.y + 0.42, z: last.gong.pos.z } }] : []) : g.systems.find((s) => Array.isArray(s.bells))?.bells.filter((b) => b.tolling) ?? [];
+    const well = BOSS === 'boss_deacon' ? g.systems.find((s) => s.gong && s.follow) : null;
+    const down = well?.state === 'below' && pl.pos.y < 333;
+    const bells = BOSS !== 'boss_deacon' ? [] : down ? (well.rings <= 0 ? [{ pos: { x: well.gong.pos.x, y: well.gong.pos.y + 0.42, z: well.gong.pos.z } }] : []) : g.systems.find((s) => Array.isArray(s.bells))?.bells.filter((b) => b.tolling) ?? [];
     bellT = bells.length ? bellT + 1 / 60 : 0;
     const clear = (q) => g.physics.lineOfSight(g.gfx.camera.position, q);
     const bell = bellT > (o.person ? 2.5 : 0.5) ? bells.map((b) => new __bc.THREE.Vector3(b.pos.x, b.pos.y - 0.42, b.pos.z)).filter(clear).sort((a, b) => a.distanceTo(pl.pos) - b.distanceTo(pl.pos))[0] : null;
@@ -234,7 +234,7 @@
     // ---- a tenth of a second at a time: what to do about it
     const y = g.cam.yaw;
     const go = (wx, wz) => move(-(wx * Math.cos(y) - wz * Math.sin(y)), wx * Math.sin(y) + wz * Math.cos(y));
-    if (last?.state === 'below' && !down) {
+    if (well?.state === 'below' && !down) {
       const p = g.hud.promptEl;
       if (p.classList.contains('on') && /down the well/.test(g.hud.promptText.textContent)) return void (n % 20 === 0 && tapAny([p]));
       const w = toWell(pl.pos);
@@ -370,8 +370,11 @@
     if (!rd) {
       const k = home ? Math.hypot(home[0] - pl.pos.x, home[1] - pl.pos.z) : 0;
       const back = BOSS === 'boss_deacon' ? toNave(pl.pos, boss.wpos) : null;
-      if (back) go(back[0], back[1]);
-      else if (home && k > home[2]) go((home[0] - pl.pos.x) / k, (home[1] - pl.pos.z) / k);
+      if (back) {
+        look(Math.atan2(back[0], back[1]), -0.05);
+        return go(back[0], back[1]);
+      }
+      if (home && k > home[2]) go((home[0] - pl.pos.x) / k, (home[1] - pl.pos.z) / k);
       else if (wantGun) {
         if (Math.random() < 0.06) side = -side;
         move(side * 0.6, d > 18 ? 0.8 : d < 7 ? -0.8 : 0);

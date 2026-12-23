@@ -1239,7 +1239,9 @@ const deaconFight: Fight = (m) => {
   }
   if (pistolWhip(m)) return;
   if (mem.below === 1) holdRange(m, 3.5, 8, m.def.speed * 0.7, m.def.speed * 0.35);
-  else holdRange(m, 9, 18, m.def.speed, m.def.speed * 0.5);
+  // (he keeps to his church: backing off as a gunman does, he went out at the door and round the walls, and half the fight was looking for him)
+  else if (Math.abs(m.x - m.homeX + 2.8) > 6.4 || Math.abs(m.z - m.homeZ) > 3.3) m.moveTo(m.homeX - 2.8, m.homeZ, m.def.speed);
+  else holdRange(m, 5, 13, m.def.speed, m.def.speed * 0.5);
 };
 
 const BESS_LINES = ['8.10', '8.11', '8.12'];

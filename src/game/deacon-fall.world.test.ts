@@ -1,0 +1,87 @@
+// Down the well after the Deacon, in the world as built: the ring at the top is
+// solid right through, and the first way in left the drifter standing on it.
+// Needs the bake (npm run bake); skipped without it, like the other world tests.
+import * as THREE from 'three';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { input } from '../input';
+import { RAPIER } from '../physics/physics';
+import { hasBake, headlessWorld, type HeadlessWorld } from '../world/headless.node';
+import { MISSION, OCULUS, room, stairPath } from '../world/mission';
+import { DeaconFall, FALL } from './deacon-fall';
+import type { Game } from './game';
+import { Player } from './player';
+
+const DT = 1 / 60;
+
+describe.skipIf(!hasBake())('the way down the well', () => {
+  let w: HeadlessWorld;
+  beforeAll(async () => {
+    await RAPIER.init();
+    w = await headlessWorld();
+  }, 900_000);
+  afterEach(() => input.inject.move(0, 0));
+
+  for (const [x, z] of [[92, 240.6], [89.4, 243.4], [94.4, 244.6]] as const) {
+    it(`goes from the garth at ${x}, ${z} to the stones of the Cistern`, () => {
+      const pl = new Player(w.physics, new THREE.Scene());
+      const m = { def: { id: 'boss_deacon' }, spawnId: 'mission.deacon', mem: { below: 1 } as Record<string, number>, aggro: true, dead: false, hp: 10, maxHp: 40, time: 0 };
+      let down: { enabled?: () => boolean; use: () => void } | undefined;
+      const g = {
+        player: pl,
+        cam: { yaw: 0 },
+        state: { getFlag: () => 0 },
+        mobs: { list: [m], markAt: new Map() },
+        rpg: { interact: { add: (i: typeof down) => void (down = i) }, quests: { past: () => false } },
+      };
+      const fall = new DeaconFall(g as unknown as Game, { stop() {} });
+      fall.state = 'below';
+      pl.teleport(x, MISSION.top + 0.1, z);
+      const run = (secs: number, done?: () => boolean): number => {
+        let t = 0;
+        for (; t < secs && !done?.(); t += DT) {
+          m.time += DT;
+          input.beginFrame(DT);
+          pl.update(DT, 0);
+          fall.update(DT);
+          w.physics.step();
+          input.endFrame();
+        }
+        return t;
+      };
+      run(0.5);
+      expect(down!.enabled!()).toBe(true);
+      down!.use();
+      expect(run(5, () => m.mem.met === 1)).toBeLessThan(2 + FALL.stands);
+      // on the stones or the ring of the pool, clear of the bell
+      const floor = room('cistern').floorY;
+      expect(pl.grounded).toBe(true);
+      expect(pl.pos.y).toBeGreaterThan(floor - 0.1);
+      expect(pl.pos.y).toBeLessThan(floor + 0.8);
+      const off = Math.hypot(pl.pos.x - OCULUS.x, pl.pos.z - OCULUS.z);
+      expect(off, "clear of the bell").toBeGreaterThan(1.7);
+      expect(off, "and of the rock").toBeLessThan(4.6);
+      expect(down!.enabled!()).toBe(false);
+      // (the bell does not stand between them and him: how far the line to where he waits passes from its middle)
+      const [hx, hz] = [97.3 - pl.pos.x, OCULUS.z - pl.pos.z];
+      const past = Math.abs((OCULUS.x - pl.pos.x) * hz - (OCULUS.z - pl.pos.z) * hx) / Math.hypot(hx, hz);
+      expect(past, 'he is seen').toBeGreaterThan(1.3);
+      // and back up on foot: west out of the Cistern, and the last of the stair, and in at the church door
+      const path = stairPath();
+      const way = path.pts.filter((p) => p[1] > floor + 0.3).map(([px, , pz]) => [px, pz] as const);
+      way.unshift([88.4, 246.6]);
+      way.push([83.2, 219.2], [89, 219.2]);
+      for (const [wx, wz] of way) {
+        const near = (): boolean => Math.hypot(wx - pl.pos.x, wz - pl.pos.z) < 0.7;
+        run(6, () => {
+          const [dx, dz] = [wx - pl.pos.x, wz - pl.pos.z];
+          const k = Math.hypot(dx, dz) || 1;
+          input.inject.move(-dx / k, dz / k);
+          return near();
+        });
+        expect(near(), `stuck at ${pl.pos.toArray().map((v) => v.toFixed(1))} on the way to ${wx.toFixed(1)}, ${wz.toFixed(1)}`).toBe(true);
+      }
+      expect(pl.pos.y).toBeGreaterThan(MISSION.top - 0.2);
+      expect(down!.enabled!(), 'and down again, while he is still there').toBe(true);
+    });
+  }
+});

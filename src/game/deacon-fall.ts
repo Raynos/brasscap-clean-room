@@ -1,4 +1,4 @@
-// How the Deacon's fight ends. Hurt to his last quarter he has the Brass Bell
+// How the Deacon's fight ends. Hurt to his last third he has the Brass Bell
 // itself brought down: it goes out of the tower, over the garth and into the
 // padres' well, and he goes down the well after it. The rest is fought in the
 // Cistern, round the pool the bell lies in, and it still rings when it is hit:
@@ -25,7 +25,7 @@ const V = (x: number, y: number, z: number): THREE.Vector3 => new THREE.Vector3(
 
 export const FALL = {
   /** Where his health stands when he has it brought down, and it goes no lower till he is at the bottom of the well. */
-  at: 0.25,
+  at: 0.34,
   /** Seconds the bell in the pool takes to be worth hitting again, and he listens when it is. */
   again: 11,
   listens: 3.5,
@@ -49,6 +49,9 @@ const WAY: readonly { t: number; p: THREE.Vector3 }[] = [
 const GROUND = 1.9;
 const RING = 4.6;
 const SPLASH = 5.7;
+
+/** Where whoever follows him starts down, by the feet: the ring is solid right through, and a metre under it, so the head has to be below that. */
+const WELL_IN = V(OCULUS.x, TOP - 3.2, OCULUS.z + 0.45);
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -222,10 +225,10 @@ export class DeaconFall implements System {
       this.tell('He went down the well after it. Follow him down');
       return;
     }
-    // out of the neck of the well, clear of the bell and on to the stones
+    // out of the neck of the well, past the bell, to the side he is seen from
     if (this.chute > 0 && p.pos.y < OCULUS.y0 - 0.4) {
       this.chute = 0;
-      p.impulse.set(-2.6, 0, 3.2);
+      p.impulse.set(0.6, 0, 8);
     }
     // the water breaks the fall: it costs nothing, and nothing is thrown till they stand
     if (m.mem.met !== 1) {
@@ -241,7 +244,8 @@ export class DeaconFall implements System {
 
   private follow(): void {
     const g = this.g;
-    g.player.teleport(OCULUS.x, TOP - 1.3, OCULUS.z + 0.45, Math.PI / 2, false);
+    g.player.teleport(WELL_IN.x, WELL_IN.y, WELL_IN.z, Math.PI / 2, false);
+    g.player.grounded = false;
     g.cam.yaw = Math.PI / 2;
     this.chute = 2.5;
     g.player.iframes = Math.max(g.player.iframes, 1);

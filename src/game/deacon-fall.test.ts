@@ -47,7 +47,7 @@ describe("the Deacon's last bell", () => {
   };
   const hit = (n: number): boolean => a.g.mobs.damage(m, n, { kind: 'shot', dir: new THREE.Vector3(0, 0, 1) }) as unknown as boolean;
 
-  it('cannot be killed in the nave: it comes down at a quarter of his health, and he runs for the well', () => {
+  it('cannot be killed in the nave: it comes down at a third of his health, and he runs for the well', () => {
     run(0.5);
     hit(m.maxHp * 5);
     expect(m.dead).toBe(false);
