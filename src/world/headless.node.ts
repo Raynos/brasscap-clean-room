@@ -63,9 +63,11 @@ export interface HeadlessWorld {
   heightAt(x: number, z: number): number;
   /** Every distinct painted board (dress.ts `boards`). */
   boards: readonly Board[];
-  /** Everything it draws, to measure furniture by; and the loose things of the packs, which are drawn round the camera only. */
-  group: THREE.Group;
-  packs: World['dresser']['packs']['placed'];
+  /** Every painted board as it hangs (props/prints.ts `faces`). */
+  faces: World['dresser']['packs']['prints']['faces'];
+  /** What is drawn, as meshes a ray can be cast at, to measure by: the zone's own, and `loose` within `r` metres, the packs' pieces (drawn round the camera only). */
+  meshes: readonly THREE.Mesh[];
+  loose(x: number, z: number, r: number): THREE.Mesh[];
   /** What the builders complained of while they built. */
   warnings: string[];
 }
@@ -91,5 +93,31 @@ export async function headlessWorld(dir = BAKE_DIR): Promise<HeadlessWorld> {
     console.warn = quiet;
   }
   physics.step();
-  return { physics, heightAt, boards: world.dresser.boards, group: world.group, packs: world.dresser.packs.placed, warnings };
+  const meshes: THREE.Mesh[] = [];
+  world.group.updateMatrixWorld(true);
+  world.group.traverse((o) => {
+    if ((o as THREE.Mesh).isMesh && !(o as THREE.InstancedMesh).isInstancedMesh) meshes.push(o as THREE.Mesh);
+  });
+  const field = world.dresser.packs;
+  const made = new Map<unknown, THREE.Mesh | null>();
+  const { levelOf } = await import('./props/packs');
+  const pieceMesh = (p: (typeof field.placed)[number]): THREE.Mesh | null => {
+    const l = levelOf(p.name, 0);
+    if (!l) return null;
+    const { lo, hi } = p.def;
+    const pos = new Float32Array(l.n * 3);
+    for (let i = 0; i < l.n; i++) for (let k = 0; k < 3; k++) pos[i * 3 + k] = lo[k]! + ((hi[k]! - lo[k]!) * l.u16[i * 8 + k]!) / 65535;
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setIndex(new THREE.BufferAttribute(l.idx, 1));
+    const mesh = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+    mesh.matrixWorld.copy(p.m);
+    return mesh;
+  };
+  const loose = (x: number, z: number, r: number): THREE.Mesh[] => field.placed.flatMap((p) => {
+    if (Math.hypot(p.c.x - x, p.c.z - z) > r + p.r) return [];
+    if (!made.has(p)) made.set(p, pieceMesh(p));
+    return made.get(p) ?? [];
+  });
+  return { physics, heightAt, boards: world.dresser.boards, faces: field.prints.faces, meshes, loose, warnings };
 }
