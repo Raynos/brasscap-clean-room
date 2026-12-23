@@ -41,9 +41,10 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
 - **The eight scenes** in the running game: 47 of 47 cues asked for and heard,
   the latest 50 ms after its mark.
 - **Voices over all else**, 400 to 4000 Hz, in the eight scenes: 8 to 26 dB.
-  Only 13.13 is touched, 0.2 s of it, by the Queen's breach.
-- **Talks** of quests 2, 3 and 4: every line within 0.1 s of its words, but for
-  two first lines, 1.4 and 1.5 s late, before the 25 m rule.
+  Only 13.13 is touched, 0.2 s of it, by the Queen's breach. In Crowe's fight,
+  guns going, 12.34 to 12.36 stand 9 to 13 dB over all else.
+- **Talks** of quests 2, 3 and 4: every line within 0.1 s of its words, also
+  when the drifter comes up at a sprint and speaks at once.
 - **Voice files:** -18.7 to -16.9 LUFS, none clipped, at most 0.03 s of silence
   before and 0.11 s after, words right to the Whisper check.
 - **To fetch:** 2.3 MB in `public/audio` (134 kB before the game is up) and
@@ -60,8 +61,7 @@ The budget on a phone, agreed by the Lead: 24 MB decoded, 12 MB to fetch.
 - In the opening, the "m" of "Sam!" (1.04) ends under the fourth whistle.
 - The hat scene is being made new; its skip check has to be run on that.
 - Howl, snort and saloon: the takes were bad, so they are still made in code.
-- The Queen's plates and bite were never measured.
-- Bess's coal is only 2 dB over her shovel.
+- The Queen's bite was never measured; Bess's coal is 2 dB over her shovel.
 
 ## What is next
 
