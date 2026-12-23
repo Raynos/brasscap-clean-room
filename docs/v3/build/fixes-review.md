@@ -159,7 +159,9 @@ c546ecd6 harness. Each sample opens a new muted headless browser. CPU
 throttling starts before navigation. The 20 ms poll stops when game.frames
 is positive. This now requires the first posed scene to finish on the GPU.
 An authored black fade can still cover it. No simulated phone run measures
-real device heat, memory pressure or a throttled GPU.
+real device heat, memory pressure or a throttled GPU. The CPU slowdown
+also leaves workers at host speed. Startup waits for placement, so the
+unlimited-line figures here are best cases.
 
 Use `node docs/v3/checks/first-frame.mjs` for the pipeline check. Add
 `--choice15` on an unused JUDGE_URL port for Vite preview, a simulated phone

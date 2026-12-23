@@ -76,4 +76,4 @@ On a simulated phone, 1× CPU, 1.6 Mbps, New Game fell from 113.63 s and
 21.274 MB to 0.449 s and 0.1205 MB. The opening reached 40.2–56.3 s
 at 1× CPU under heavy host load. See [integration notes](fixes-review.md)
 for commands, hooks and limits. The [fixed-build runs](fixes-startup.md)
-give the 4× CPU medians and all individual loads.
+give the 4× main-thread medians, host loads and worker-speed limitation.
