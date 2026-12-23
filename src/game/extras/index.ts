@@ -113,7 +113,7 @@ export class Extras implements System {
     if (at && was && at.name === was.name && Math.hypot(at.x - was.x, at.z - was.z) < 4) return;
     if (!at && !was) return;
     this.pointed = at;
-    this.g.rpg.quests.pointAt(at && { questId: '', label: at.name, x: at.x, z: at.z });
+    this.g.rpg.quests.pointAt(at && { questId: '', label: at.name, x: at.x, z: at.z }, this.happenings.run?.def.id);
   }
   private pointed: { name: string; x: number; z: number } | null = null;
 
