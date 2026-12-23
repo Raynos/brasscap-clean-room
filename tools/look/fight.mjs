@@ -23,6 +23,7 @@ const deed=leads.map(id=>take(id,'deed',[0,.34,.64,.89,1.1,1.33,1.61,1.84]));
 const volley=[0,.18,.33,.40,.48,.64,.89,1.11];
 const siege=[take(gun,'trough',volley),take(rifle,'rail',volley),take('kessler','window',volley)];
 const shots={
+  releaseFist:[take(bess,'steam',[0,.15,.39,.74,1.18,1.4,1.5,1.68])],
   deed,profileDeed:deed,siege,profileSiege:siege,
   peer:[take(gun,'peek trough',volley),take(rifle,'peek rail',volley)],
   breakaway:[take('tin_rider','foreman_look',[0,.18,.32,.45,.55,.7,.92,1.1]),
@@ -123,11 +124,16 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     passing=def?-1:['old','brisk','heavy','regular','tired'].indexOf(act);
     rider=id==='tin_rider';
     body=rider?new window.RiderBody(def,act==='right'?18:19,g.physics):def?new HumanBody(def,act==='duel'?7:19):null;
+    if(body && id==='boss_bess' && models.painted)body.become(models.painted);
     const human=rider?body.man:body;
     h=human?.human??models[passing>=0?'pass_'+id:id];
     anim=human?.anim??new HumanAnim(h);
     if(baseline&&act!=='duel'){anim.fight=undefined;anim.gang=undefined}
     if(!body){anim.loose=1;anim.seed=17}
+    if(id.startsWith('job_')){
+      anim.seed=window.workSeed[id];
+      anim.setJob(act,true);
+    }
     alarm=null;
     if(act==='shots'){
       anim.seed={townswoman_a:401,townsman_b:424,miner:447}[id]*.37;
@@ -365,6 +371,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     const at=(rider?body:h).root.position.clone(),s=rider?body.root.scale.y:h.root.scale.y;
     let angle=-.63,up=1,d=2.6,ahead=.05,rise=.25;
     if(who.startsWith('boss_')){d=3.25;angle=-.48;up=1.14}
+    if(who.startsWith('job_')){d=action==='sweep'?2.43:1.77;angle=-.35;up=action==='sweep'?.89:1.24;rise=.44;ahead=.24}
     if(['slope','step','edge','rise','last','fall'].includes(action)){
       d=5.1;angle=action==='edge'?.32:-1.19;up=.68;rise=1.45;
       if(action==='edge'){at.x=flat.x-(.36+1.31*Math.min(1,t/.78))*s;at.y=flat.y+.68;rise=1.32;angle=-.73;d=5.58}
@@ -406,7 +413,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     at.y+=up*s;at.z+=ahead*s;
     const from=at.clone().add(new T.Vector3(d*Math.sin(angle)*s,rise,d*Math.cos(angle)*s));
     g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:53,fovTall:53,fixed:true,blend:0});
-    if(!body)h.update?.(0,g.gfx.camera);
+    if(!body||models.painted===h)h.update?.(0,g.gfx.camera);
     await M.step(2);
   };
   // The media clock is frozen between frames. Measure the animator on
@@ -437,15 +444,20 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     release=name.startsWith('release');
     profile=name.startsWith('profile')||name.startsWith('flinches');
     baseline=name.endsWith('before');
-    sheet.width=8*166;sheet.height=rows*380+44;
+    const close=name.startsWith('workers');
+    sheet.width=8*(close?232:166);sheet.height=rows*380+44;
     ctx.fillStyle='#1c1715';ctx.fillRect(0,0,sheet.width,sheet.height);
     ctx.fillStyle='#ffe2b2';ctx.font='bold 22px system-ui';
     ctx.fillText(name.replaceAll('_',' ').toUpperCase()+'    /    SIMULATED    402 × 874    3×',10,30);
   };
   window.expose=async(data,i,j,t,label)=>{
     const img=new Image();img.src='data:image/jpeg;base64,'+data;await img.decode();
-    const x=166*i,y=44+j*380;
-    ctx.drawImage(img,x+1,y,164,356);
+    const close=sheet.width===8*232;
+    const x=(close?232:166)*i,y=44+j*380;
+    if(close){
+      const height=img.width*356/230;
+      ctx.drawImage(img,0,(img.height-height)/2,img.width,height,x+1,y,230,356);
+    }else ctx.drawImage(img,x+1,y,164,356);
     ctx.fillStyle='#ffe2b2';ctx.font='bold 14px system-ui';
     ctx.fillText(!i?label.toUpperCase():t.toFixed(2)+' s',x+5,y+373,157);
   };
@@ -464,8 +476,22 @@ try {
     A.third(true);A.emptyStreet();A.marks(false);M.camFree();
     const {makeFolk}=await import('/src/chars/folk/folk.ts');
     const models={};
+    if(${process.argv.includes('releaseFist')})models.painted=await makeFolk('bess-h',{tier:g.gfx.tier.name,renderer:g.gfx.renderer});
     const {buildHumanoid}=await import('/src/chars/humanoid.ts'),{lookFor}=await import('/src/chars/looks.ts');
-    models.kessler=buildHumanoid((await import('/src/game/rpg/looks.ts')).NPC_LOOKS.kessler,3);
+    const {NPC_LOOKS}=await import('/src/game/rpg/looks.ts');
+    models.kessler=buildHumanoid(NPC_LOOKS.kessler,3);
+    if(${process.argv.includes('trades')}){
+      const {NPCS}=await import('/src/game/data/npcs.ts');
+      const {trades}=await import('/src/chars/handWork.ts');
+      const {newBody}=await import('/src/chars/folk/cast.ts');
+      window.workSeed={};window.trades=[];
+      for(const [i,def] of NPCS.entries()){
+        const id='job_'+def.id,look=NPC_LOOKS[def.look],seed=101+17*i;
+        models[id]=await newBody(def.look,look,seed,g.gfx)??buildHumanoid(look,seed);
+        window.workSeed[id]=1+i*3.7;
+        window.trades.push([id,trades[def.id],[0,.18,.37,.56,.73,.94,1.23,1.67]]);
+      }
+    }
     window.StreetAlarm=(await import('/src/chars/shelter.ts')).StreetAlarm;
     window.RiderBody=(await import('/src/game/mobs/body.ts')).RiderBody;
     for(const [i,id] of ['townsman_a','townswoman_a','townsman_b','townswoman_b','miner'].entries())
@@ -480,6 +506,16 @@ try {
       (await import('/src/game/mobs/mob.ts')).Mob);
   })()`,120000);
   const [take,...names]=process.argv.slice(2);
+  if(names.includes('trades')){
+    const list=await P.eval('window.trades');
+    const groups=[];
+    for(let i=0;i<list.length;i+=4){
+      const name='workers'+(1+i/4);
+      shots[name]=list.slice(i,i+4);
+      groups.push(name);
+    }
+    names.splice(names.indexOf('trades'),1,...groups);
+  }
   if(names.some(n=>/roof|all/i.test(n))){
     await import('tsx/esm');
     const {roofArc}=await import('./roof.ts');
