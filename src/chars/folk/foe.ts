@@ -64,7 +64,8 @@ class Pool {
   }
 
   geometry(level: Level, foe: FoeSpec): THREE.BufferGeometry {
-    const runs = foe.wears.map((w) => this.index.get(`${level}.${foe.body}.${w}`)!);
+    // (a pair of spectacles is not there far off)
+    const runs = foe.wears.flatMap((w) => this.index.get(`${level}.${foe.body}.${w}`) ?? []);
     const all = new Uint16Array(runs.reduce((n, r) => n + r.length, 0));
     let n = 0;
     for (const r of runs) {

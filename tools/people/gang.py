@@ -18,6 +18,7 @@ from scipy.spatial import cKDTree
 import foes
 import hair
 import head
+import towns
 from body import body
 from kit import Piece, Solid, joined
 from mesh import normals
@@ -42,6 +43,8 @@ class Cut:
         d = np.load(f'{work}/H.npz')
         d = {k: d[k] for k in d.files}
         d['P'] = d['P'] + sum((d[f'id_{int(k)}'] * v for k, v in o.get('head', {}).items()), 0.)
+        for other, share in o.get('from', {}).items():  # (part of the way to a fitted head: a woman's, and nobody's in particular)
+            d['P'] = d['P'] + (np.load(f'{work}/H-{other}.npz')['P'] - np.load(f'{work}/H.npz')['P']) * share
         # how the face is set: a hard brow and a shut mouth
         d['P'] = d['P'] + sum((d[f'm_{k}'] * v for k, v in o.get('face', dict(browDownL=.7, browDownR=.7, squint=.4)).items()), 0.)
         f, info = head.flesh('H', d)
@@ -126,7 +129,9 @@ def one(g, name, spec, c):
     o = dict(spec)
     make, tris = o.pop('make', name), o.pop('tris')
     o.pop('on', None)
-    q = [marked(p) for p in getattr(foes, make)(g, c, g.level, **o) if len(p.T)]
+    q = [marked(p) for p in (getattr(towns, make, None) or getattr(foes, make))(g, c, g.level, **o) if len(p.T)]
+    if not q or not tris[g.level - 1]:  # (too small to be seen from there)
+        return None
     p = joined(q)
     sky = Solid(g.solid + [(p.P, p.T)], cell=.012, room=.6)
     p.more['color'][:, 3] = np.maximum(.42, sky.open(p.P, p.N, rays=40, off=1.5) ** .8)
@@ -149,6 +154,9 @@ def main(spec, work, only=()):
             g = Cut(who, body_, work, level, skin)
             for name in need:
                 p = one(g, name, who['parts'][name], c)
+                if p is None:
+                    count[word, body_, name] = 0
+                    continue
                 piece = pieces[f'{word}.{body_}.{name}'] = write(file, p, 'far', moves=False)
                 count[word, body_, name] = piece['tris']
                 hat = p.more['W'][:, foes.HAT] > .5
