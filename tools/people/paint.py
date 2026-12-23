@@ -223,6 +223,9 @@ def main(person, sheet, head, out):
     if who.get('painted hair'):  # the sheet's own hair stays: a raised shell of it lies under the locks
         scalp = scalp * (1 - known * step(-112, -92, z) * step(.03, .10, np.abs(colour - run).max(2)))
     colour = colour * (1 - scalp[..., None] * .9) + root * (1 + .5 * (streak / streak.std()).clip(-1.5, 2))[..., None] * scalp[..., None] * .9
+    if who.get('grin'):
+        import lips
+        colour = lips.shut(colour.astype(np.float32), who['grin'], noise)
     if who.get('freckles'):  # thickest over the nose and cheeks, fewer on the brow and neck; none on hair, lids and lips
         spots = np.zeros((S, S), np.float32)
         for many, wide in ((5200, 1.1), (2600, 1.9)):
