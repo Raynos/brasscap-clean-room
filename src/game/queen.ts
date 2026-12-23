@@ -15,7 +15,7 @@ import { RISES } from '../story/sets/marks';
 import * as THREE from 'three';
 import type { Shot } from './director-logic';
 import { bus } from '../core/events';
-import { RAIL_Y } from '../world/layout';
+import { RAIL_Y, RIVER_Y } from '../world/layout';
 import { BOSS_LEVELS } from './data/enemies';
 import type { Game, System } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
@@ -450,9 +450,14 @@ export class QueenHunt implements System {
       if (this.dustT <= 0) {
         this.dustT = tr.speed > 2 ? 0.07 : 0.4;
         const a = Math.random() * Math.PI * 2;
-        const wet = ground < RAIL_Y - HUNT.drop;
-        _v.set(x + Math.cos(a) * 3.2, Math.max(this.gy, wet ? 8.2 : -1e9) + 0.3, z + Math.sin(a) * 3.2);
-        g.vfx.dust(_v, tr.speed > 2 ? 3.5 : 1.4, wet ? [0.75, 0.85, 0.9] : [0.95, 0.62, 0.38]);
+        const body = m.body instanceof QueenFoe ? m.body.body : undefined;
+        body?.fracture(m.mem.phase ?? 1);
+        if (body?.wakeOn(_v, ground, RIVER_Y, a, g.terrain)) {
+          const wet = _v.y === RIVER_Y;
+          if (wet) body.soak(RIVER_Y);
+          const jaw = wet ? body.dripAt(_w, Math.cos(a)) : undefined;
+          g.vfx.queenWake(_v, wet, tr.speed > 2 ? 1 : 0.4, jaw && jaw.y > RIVER_Y ? jaw : undefined, wet ? body.breach : undefined);
+        }
       }
       // the roofs shake with her
       this.shakeT -= dt;
@@ -640,7 +645,8 @@ export class QueenHunt implements System {
         g.vfx.poof(_w, [0.62, 0.78, 0.86], 2.6);
         foe.head(_w);
         this.node.localToWorld(_v.set(foe.mark.x, foe.mark.y + 0.9, foe.mark.z - k * half)).sub(_w).normalize();
-        g.vfx.burst(_w, { n: 14, speed: [18, 30], dir: _v, cone: 0.16, life: [0.4, 0.8], size: [0.2, 0.55], grow: 1.6, color: [0.75, 0.92, 1.05] });
+        g.vfx.burst(_w, { shape: 'steam', n: 9, spread: 0.46, speed: [19, 29], dir: _v, cone: 0.13, life: [0.52, 0.8], size: [0.5, 0.94], grow: 2.3, alpha: 0.65, color: [1.25, 1.4, 1.65] });
+        g.vfx.burst(_w, { shape: 'drop', n: 5, spread: 0.55, speed: [20, 31], dir: _v, cone: 0.2, life: [0.38, 0.7], size: [0.45, 0.92], color: [1.78, 2.75, 3.4], gravity: 4 });
       }
     }
     if (foe.struck.n === this.struck) return;

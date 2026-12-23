@@ -63,6 +63,30 @@ slam. Three fewer columns around the trunk kept the near model at
 11,890 triangles. Mid and far now use 3,750 and 862. Both jaws still
 land on their marks. All three levels and the rig take 624,776 bytes.
 
+[High Rim meadow](thunder-rim-simulated.jpg) follows the new spawn
+at (350, 250.73, 412). The story flag admits the boss, who tunnels to
+the courier at (336, 412). For the second half I moved the courier
+9.9 m back and triggered his phase-three slam. The rope hangs up to
+7.88 m below the knot. The centre of the fray went from 6.6 cm below
+the rising ground to 7.9 cm above it. The most expensive frame made
+five ground queries for the rope. Only six links can ask, all within
+36 m of the player. The portrait crops cut the horns at full stretch.
+
+## A3 · The moving spine
+
+[Cliff and rail](spine.jpg) use one 28-joint skin. The crest passes each
+2.25 m joint 0.30 s after its neighbour. The jaw can reach the roof
+while the coils below it are still [catching up](spine-motion.jpg).
+In the tunnel the long tail follows the curve of the rails.
+The [simulated bite](spine-simulated.jpg) stays at two draws and
+25,456 triangles before the shell cracks.
+
+[At the bank and river](wake-simulated.jpg) the inspection camera shows
+the whole body and the point where the scales meet each surface. This
+staged test calls the shared rock and water effects directly at the
+posed spine crossing plus the local radius. One of the drops comes
+from the jaw. The hunt connection follows the six moves separately.
+
 ## A4 · Break and fall
 
 [Whole, scarred, breaking](stages-simulated.jpg) shows the brow split
@@ -79,3 +103,30 @@ fixed lamps. In play the river depth lifts the dead body off the bed.
 11,844 triangles. Both levels and the skeleton use 633,584 bytes.
 The stage and bite checks set the damage stage directly. Under the
 timbers the brow still gets lost in the glare from the left.
+
+## At the trestle
+
+[Same sun, before and after](silver-simulated.jpg) shows the lower
+brow, smaller eye and flatter lip. All 189 shields have one high point
+in the existing gloss channel. The cracks and rolled edges stay dark.
+
+[The last stand](trestle-simulated.jpg) starts the live hunt in phase
+three at rail metre 342. The first two views track the breach. The
+riverbed is at 4.02 m and the water at 8.2 m. The first ring rose at a
+radius of 3.06 m. During the breath the far coil crosses a bank at
+18 m. The wake checks the surface under that coil. The inspection
+camera moves up for the last two views. I triggered the killing hit
+to see the fall. The hinge settled at 8.35 m. All 28 joints finished
+over the river, with the tail nearly 52 m from the head.
+
+[Spat silver before and after](spit-simulated.jpg) shows the bead in
+the mouth and the volley in flight. [The roof](volley-simulated.jpg)
+shows the same volley from ahead, the warning and the breath. I chose
+these two attacks on the stopped train and used inspection cameras.
+The six projectiles share one draw and each follows its own trajectory.
+The peak for her body, moving shadow and volley went from eight draws
+and 27,048 triangles to three draws and 27,408 triangles. The two
+drop meshes and 24 instance matrices add 13,056 bytes to the model,
+bringing the total to 646,640 bytes, excluding the shared projectile
+and particle pools. The breath uses nine steam puffs and five glints
+per burst. The drifter can be hard to see at its densest.

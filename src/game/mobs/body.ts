@@ -542,7 +542,8 @@ export class CreatureBody implements Body {
     this.c.die();
   }
 
-  update(dt: number): void {
+  update(dt: number, distance = Infinity): void {
+    if (this.c instanceof Wyrm && this.c.canyon) this.c.canyon.distance = distance;
     if (this.walks) {
       const h = Math.min(dt, 1 / 30);
       const to = this.over * 1.35;
@@ -792,5 +793,7 @@ export function buildBody(def: EnemyDef, seed: number, ground?: RunGround): Body
   if (def.brain === 'rider') return new RiderBody(def, seed, ground);
   if (def.rig === 'humanoid') return new HumanBody(def, seed);
   if (def.id === 'boss_silver_queen') return new QueenFoe();
-  return new CreatureBody(def, seed);
+  const body = new CreatureBody(def, seed);
+  if (body.c instanceof Wyrm && body.c.canyon) body.c.canyon.floor = ground;
+  return body;
 }
