@@ -99,7 +99,7 @@ export class Director {
 
   // ---- the arm: each part from the highest rank that names it
 
-  private named<K extends 'arm' | 'lift' | 'second' | 'round' | 'tall'>(k: K): Shot[K] | undefined {
+  private named<K extends 'arm' | 'lift' | 'second' | 'round' | 'tall' | 'broad'>(k: K): Shot[K] | undefined {
     return topShot(this.asks.values(), (s) => !isSet(s) && s[k] !== undefined)?.shot[k];
   }
   get arm(): number {
@@ -119,6 +119,10 @@ export class Director {
   /** And how tall, metres (a man, unless told). */
   get tall(): number {
     return this.named('tall') ?? 1.8;
+  }
+  /** And how wide, metres either side of their middle (0: as a man). */
+  get broad(): number {
+    return this.named('broad') ?? 0;
   }
 
   // ---- turning the view
