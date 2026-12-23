@@ -52,6 +52,7 @@ for (const r of SPAWN_REGIONS) {
 const PEOPLE = /rustler|tin_|robber|bandit|outlaw/;
 
 interface Run {
+  helped?: boolean;
   def: HappeningDef;
   forced: boolean;
   left: number;
@@ -134,6 +135,20 @@ export class Happenings {
         if (!e.pos && (e.name === 'swing' || e.name === 'swing_heavy')) this.swing();
       }),
     );
+  }
+
+  // A passing rider can spare a tonic once. Leave the fight, the credit and
+  // the payout entirely to the drifter who took the job.
+  private help(run: Run): void {
+    const g = this.g, st = g.state;
+    if (run.helped || st.dead || st.hp >= st.maxHp * .6) return;
+    const town = g.rpg.town;
+    const friend = town.drifters.find(d => d.def.ride && d.shown && d.dist < 15 && Math.abs(d.pos.y - g.player.pos.y) < 3);
+    if (!friend) return;
+    const line = g.extras.talk.say(['Here. Half a bottle left.', 'Have mine. I’ve got another.', 'Drink up. I’ll hold the cork.'], Math.random);
+    if (!line || !st.heal(st.maxHp * .2)) return;
+    run.helped = true;
+    town.sayFor(friend, line);
   }
 
   /** Queue a happening (quests, scripts, the console): starts when the player is somewhere it can. */
@@ -504,6 +519,7 @@ export class Happenings {
     const g = this.g;
     // Resolve the fall before a final wave or the end of the storm.
     if (g.state.dead) return this.end(false, 'you went down');
+    this.help(run);
     const p = g.player.pos;
     switch (run.def.kind) {
       case 'raid': {
