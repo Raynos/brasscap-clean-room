@@ -1694,6 +1694,7 @@ export class HumanAnim {
     else if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
     this.pat?.feet(this.human);
     this.acting?.count?.dress();
+    if (human.update) human.root.userData.drawing = !!this.weapon || this.isPlaying('duel_ready');
     this.solveHands(dt);
     this.fight?.hands(this.human, this.weapon, this.aimPitch);
     if (this.loading.weight && this.weapon) this.loading.hands(this.human, this.weapon, !!this.off);
