@@ -1,9 +1,9 @@
 // What is heard in a scene, against the scene's own clock (story/scenes.ts), and what a creature sounds like while it
 // attacks. Tables only: audiobridge.ts plays them. The times are taken from the marks the pictures are cut on, so that a
 // scene that is cut again keeps its sounds on their frames.
-import type { SfxName } from '../audio/types';
+import type { Ambience, SfxName } from '../audio/types';
 import { getScene } from '../story/scenes';
-import { HAND } from '../story/sets/marks';
+import { HAND, WAKES } from '../story/sets/marks';
 import type { EnemyDef } from './defs';
 import type { Attack } from './mobs/types';
 
@@ -23,6 +23,14 @@ const FALL = 2.4;
 
 const river = getScene('river')?.shots ?? [];
 const CORD = river.at(-1)?.t ?? 8;
+
+/** The flames lean for this long, and the sound of it stops as they stand thin (sfx.ts, wicks). */
+const DRAWN = 1.55;
+/** The plates of the eye are this long in moving (sfx.ts, plates_move). */
+export const PLATES = 1.5;
+/** The glasses on the bar shake for this long before they walk (sfx.ts, glasses; sets/wakes.ts). */
+const SHAKE = 0.42;
+const BAR = getScene('wakes')?.shots.find((s) => s.frame.includes('glasses'))?.t ?? 10;
 
 export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
   hand: [
@@ -52,7 +60,35 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
     { t: CORD + 0.05, name: 'chain', vol: 0.9 },
     { t: CORD + 0.95, name: 'chain', vol: 0.4 },
   ],
+  // no word is said in it. (The five knocks are the picture's own: the glove jumps with them, sets/wakes.ts.)
+  wakes: [
+    { t: WAKES.thin - DRAWN, name: 'wicks' },
+    { t: WAKES.seam, name: 'seam_open' },
+    { t: WAKES.plates, name: 'plates_move' },
+    { t: WAKES.glass - SHAKE, name: 'glasses' },
+    { t: WAKES.breath, name: 'intake' },
+  ],
 };
+
+/** Skipped, and not run to its end (whose last sound may ring on into what follows). */
+export function cutShort(id: string, t: number): boolean {
+  return t < (getScene(id)?.length ?? 0) - 0.5;
+}
+
+/**
+ * Where the ear is when the picture is not where the drifter stands: from each moment on, the air there (what is not
+ * named is not heard), or null: back with the drifter. It changes on the frame, as the picture does.
+ */
+export type Air = Readonly<Partial<Ambience>> | null;
+const AIR: Readonly<Record<string, readonly (readonly [number, Air])[]>> = {
+  // she looks at us, and there is nothing at all; then a bar on Main Street, a long way over her; then the mine again
+  wakes: [[WAKES.seen, {}], [BAR, { town: 0.75, wind: 0.15 }], [WAKES.mine, null]],
+};
+export function airIn(id: string, t: number): Air {
+  let air: Air = null;
+  for (const [at, a] of AIR[id] ?? []) if (t >= at) air = a;
+  return air;
+}
 
 /**
  * How much of the train and the weather is let into a scene, from each moment on (1 where a scene is not named). A blow is
@@ -68,8 +104,11 @@ export function worldIn(id: string, t: number): number {
   return k;
 }
 
-/** Scenes with no music under them: the whistle has the tune, and the theme answers it when they are over. */
-export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river']);
+/**
+ * Scenes with no music under them: the whistle has the tune, and the theme answers it when they are over; and the mine has
+ * to be quiet enough for five knocks, and for what hears them (the run out of it has the music).
+ */
+export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes']);
 
 /** What the rest of the game may ask for in a scene, and must not have: the engine's own whistle half a second before Sam's
  *  hand is on the cord, and the small splash under the big one. */

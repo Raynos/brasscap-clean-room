@@ -904,6 +904,67 @@ const R: Record<SfxName, Recipe> = {
     S.tone({ f: f * 1.003, d: 1.3, amp: 0.15 });
   },
 
+  // ---- one scene each. Their lengths are the picture's: game/foley.ts has the same numbers, by name.
+  // she wakes. The air of the gallery goes in, every flame leaning after it, for 1.55 seconds; it stops, and they stand thin
+  wicks: (S) => {
+    const D = 1.55;
+    S.nz({ k: 'brown', ft: 'lowpass', f: 140, f1: 260, fd: D, a: D * 0.88, d: 0.2, amp: 0.7 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 420, f1: 1150, fd: D, q: 1.6, a: D * 0.88, d: 0.16, amp: 0.75 });
+    for (let t = S.r(0, 0.05); t < D; t += S.r(0.045, 0.085)) {
+      S.nz({ t, k: 'pink', ft: 'bandpass', f: S.r(700, 1700), q: 1.6, a: 0.008, d: S.r(0.025, 0.05), amp: (0.08 + (0.3 * t) / D) * S.r(0.5, 1) });
+    }
+    S.nz({ t: D, ft: 'bandpass', f: 3400, f1: 4300, q: 7, a: 0.12, h: 0.2, d: 0.45, amp: 0.07 });
+  },
+  // stone that has stuck to stone lets go along a seam, from one end of it to the other
+  seam_open: (S) => {
+    body(S, 460, 0.07, 1.1);
+    thud(S, 0, 92, 41, 0.3, 0.6);
+    for (let i = 0; i < 17; i++) {
+      const k = i / 17;
+      const t = 0.03 + 0.7 * Math.pow(k, 0.8) + S.r(0, 0.018);
+      S.nz({ t, k: 'pink', ft: 'bandpass', f: S.r(650, 1500) * (1 - 0.3 * k), q: S.r(3, 7), a: 0.0006, d: S.r(0.012, 0.04), amp: S.r(0.3, 0.8) * (1 - 0.55 * k) });
+    }
+    debris(S, 0.15, 0.6, 12, 0.22, 1400, 5200);
+  },
+  // the plates over an eye, 1.5 seconds: the weight, the edge of one over the edge of the next (which is what a phone has
+  // of it), and all of it home at once. Nothing may ring on after: the next thing is that she sees us
+  plates_move: (S) => {
+    const D = 1.5;
+    const sat = S.shaper(2.2);
+    sat.connect(S.out);
+    S.tone({ f: 44, f1: 33, sw: D, a: 0.3, h: D - 0.5, d: 0.16, amp: 0.5, to: sat });
+    S.nz({ k: 'brown', ft: 'lowpass', f: 170, a: 0.35, h: D - 0.55, d: 0.16, amp: 0.6, to: sat });
+    for (let t = 0.04; t < D - 0.16;) {
+      const k = t / D;
+      S.nz({ t, k: 'pink', ft: 'bandpass', f: S.r(480, 620) * (1 + 0.9 * k), f1: S.r(700, 1000) * (1 + 0.6 * k), q: 5, a: 0.02, d: S.r(0.05, 0.09), amp: S.r(0.5, 0.9) * (0.4 + 0.6 * k) });
+      if (S.r() < 0.4) S.metal({ t, f: S.r(310, 520), r: [1, 2.4, 4.1, 6.3], amp: S.r(0.03, 0.08), d: 0.25, click: 0.1 });
+      t += S.r(0.1, 0.17) * (1 - 0.45 * k);
+    }
+    body(S, 520, 0.07, 1.3, D - 0.12);
+    thud(S, D - 0.12, 84, 38, 0.11, 0.7);
+  },
+  // small glasses on a bar that has begun to shake: they chatter, walk an inch over the wood, and stand (1.84 seconds)
+  glasses: (S) => {
+    const D = 1.84;
+    const notes = [2350, 2790, 3160, 3720].map((f) => f * S.r(0.98, 1.02));
+    for (let t = 0; t < D; t += S.r(0.035, 0.085)) {
+      const k = Math.min(1, 0.1 + t / 0.72) * Math.min(1, (D - t) / 0.73);
+      S.metal({ t, f: S.pick(notes), r: [1, 2.32], amp: (0.02 + 0.12 * k) * S.r(0.5, 1), d: S.r(0.05, 0.16), click: 0.25 * k });
+    }
+    S.nz({ t: 0.42, k: 'pink', ft: 'bandpass', f: 900, f1: 1250, q: 2.2, a: 0.1, h: 0.5, d: 0.14, amp: 0.3 });
+    body(S, 700, 0.05, 0.45, 1.16);
+  },
+  // a few people breathe in, and not together
+  intake: (S) => {
+    for (let i = 0; i < 6; i++) {
+      const t = i ? S.r(0.02, 0.3) : 0;
+      const d = S.r(0.38, 0.62);
+      const f = S.r(620, 1050);
+      S.nz({ t, k: 'pink', ft: 'bandpass', f, f1: f * 1.5, q: 2.4, a: d * 0.75, d: d * 0.25, amp: S.r(0.3, 0.5) });
+      S.nz({ t, ft: 'bandpass', f: f * 2.9, f1: f * 3.5, q: 1.8, a: d * 0.7, d: d * 0.3, amp: S.r(0.06, 0.12) });
+    }
+  },
+
   // ---- ui
   ui_click: (S) => {
     S.nz({ ft: 'bandpass', f: 2600, q: 2, a: 0.0005, d: 0.025, amp: 0.25 });
@@ -1002,6 +1063,8 @@ const MELEE: Meta = { prio: 7, range: 40, ref: 3, send: 0.15, pv: 0.08 };
 const STEP: Meta = { prio: 2, range: 30, ref: 2.5, send: 0.06, pv: 0.1, vol: 0.7 };
 const CREATURE: Meta = { prio: 6, range: 160, ref: 10, send: 0.45, pv: 0.08 };
 const PERSON: Meta = { prio: 6, range: 60, ref: 4, send: 0.2, pv: 0.12 };
+/** Heard from where the picture is, not from a place in the world. */
+const STAGE: Meta = { prio: 9, range: 1e9, ref: 1e9, send: 0.1, pv: 0.02, loose: 0.3 };
 const UI: Meta = { prio: 10, range: 1e9, ref: 1e9, send: 0, pv: 0, vol: 0.8, loose: 0 };
 const STINGER: Meta = { ...UI, send: 0.25, duck: 0.6, tuned: true };
 
@@ -1070,6 +1133,8 @@ const META: Partial<Record<SfxName, Meta>> = {
   chest_open: { prio: 7, range: 30, ref: 3, send: 0.2 },
   glass_break: { ...IMPACT, prio: 8, range: 120, send: 0.35 },
   target_ding: { ...IMPACT, prio: 8, range: 200, send: 0.5, pv: 0.03 },
+  wicks: { ...STAGE, send: 0.5 }, seam_open: { ...STAGE, send: 0.8 }, plates_move: { ...STAGE, send: 0.45 },
+  glasses: STAGE, intake: { ...STAGE, send: 0.6 },
   ui_click: UI, ui_open: UI, ui_close: UI, ui_equip: UI, ui_error: UI,
   coin: { ...UI, pv: 0.03 }, loot: { ...UI, tuned: true }, loot_rare: { ...UI, duck: 0.3, tuned: true },
   quest_accept: { ...STINGER, duck: 0.3 }, quest_progress: { ...UI, tuned: true }, quest_complete: STINGER,

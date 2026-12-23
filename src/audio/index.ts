@@ -109,6 +109,15 @@ export const audio = {
     }
   },
 
+  /** Stop what is still sounding of a scene (PlayOpts.scene): it was skipped. */
+  strike(): void {
+    try {
+      eng?.strike();
+    } catch {
+      /* ignore */
+    }
+  },
+
   /** Say a recorded line (a file), cutting off the last; null: hush. A line that comes in too late is not said. */
   speak(url: string | null, vol = 1): void {
     const n = ++saying;
@@ -144,15 +153,15 @@ export const audio = {
     return p;
   },
 
-  /** Crossfades continuous beds (place.ts says how much of each). */
-  setAmbience(a: Partial<Ambience>): void {
+  /** Crossfades continuous beds (place.ts says how much of each). `cut`: at once, with a cut in a scene. */
+  setAmbience(a: Partial<Ambience>, cut = false): void {
     try {
       if (!a) return;
       for (const k of Object.keys(amb) as (keyof Ambience)[]) {
         const v = a[k];
         if (typeof v === 'number' && Number.isFinite(v)) amb[k] = Math.max(0, Math.min(1, v));
       }
-      eng?.setAmbience(amb);
+      eng?.setAmbience(amb, cut);
       if (eng) shutDoor();
     } catch {
       /* ignore */

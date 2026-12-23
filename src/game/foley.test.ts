@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { SFX_NAMES } from '../audio/types';
 import { getScene } from '../story/scenes';
-import { HAND } from '../story/sets/marks';
+import { HAND, WAKES } from '../story/sets/marks';
 import { ENEMIES } from './data/enemies';
-import { blowCues, due, NO_MUSIC, SCENE_CUES } from './foley';
+import { airIn, blowCues, cutShort, due, NO_MUSIC, PLATES, SCENE_CUES } from './foley';
 
 const SFX = new Set<string>(SFX_NAMES);
 
@@ -41,6 +41,27 @@ describe('the sounds of a scene', () => {
     expect(at('swing_heavy')).toBeLessThan(at('maul_slam'));
     expect(at('maul_slam')).toBeCloseTo(HAND.blow + 0.34, 2);
     expect(at('plunge')).toBeCloseTo(getScene('hand')!.events!.find((e) => e.do === 'splash')!.t, 2);
+  });
+
+  it('is still when she looks at us, and changes place with the picture', () => {
+    const at = (n: string) => SCENE_CUES.wakes!.find((c) => c.name === n)!.t;
+    // the draught begins with the flames, and the plates are home before the pupil turns
+    expect(Math.abs(at('wicks') - WAKES.wicks)).toBeLessThan(0.1);
+    expect(at('plates_move') + PLATES).toBeLessThanOrEqual(WAKES.seen);
+    const bar = getScene('wakes')!.shots.find((s) => s.frame.includes('glasses'))!.t;
+    for (const c of SCENE_CUES.wakes!) expect(c.t < WAKES.seen || c.t >= bar, c.name).toBe(true);
+    expect(airIn('wakes', WAKES.seen - 0.01)).toBeNull();
+    expect(airIn('wakes', WAKES.seen)).toEqual({});
+    expect(airIn('wakes', bar)?.town).toBeGreaterThan(0.5);
+    expect(airIn('wakes', bar)?.cave ?? 0).toBe(0);
+    expect(airIn('wakes', WAKES.mine)).toBeNull();
+    expect(airIn('', -1)).toBeNull();
+  });
+
+  it('knows a scene that was skipped from one that ran out', () => {
+    const { length } = getScene('hand')!;
+    expect(cutShort('hand', 3)).toBe(true);
+    expect(cutShort('hand', length - 0.1)).toBe(false);
   });
 });
 
