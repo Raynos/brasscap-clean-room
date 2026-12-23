@@ -14,8 +14,8 @@ import type { Surface } from './vfx-surface';
 const MAX = 2600;
 const MAX_TRACERS = 40;
 const MAX_RINGS = 12;
-const FOAM: Rgb = [1.68, 2.04, 2.18];
-const SURGE: Rgb = [0.24, 0.8, 0.99];
+const FOAM: Rgb = [1.25, 1.63, 1.84];
+const SURGE: Rgb = [0.22, 0.56, 0.68];
 const MAX_PUFFS = 30;
 
 const VERT = /* glsl */ `
@@ -615,11 +615,30 @@ export class Vfx {
         life: [0.48, 0.7], size: [0.09, 0.12 + 0.06 * k],
         color: [0.64, 1.48, 1.86], gravity: 12, alpha: 0.91,
       });
+      const first = this.alive;
       this.burst(at, {
         shape: 'drop', n: Math.ceil(11 * k) - (jaw ? 1 : 0), spread: 0.4, speed: [2, 3 + 4.5 * k],
         dir: up, cone: 1.14, life: [0.34, 0.8], size: [0.105, 0.22 + 0.11 * k],
         color: [0.64, 1.48, 1.86], gravity: 16, alpha: 0.91,
       });
+      // Throw spray off the outside of the scales. Leave the jaw drip alone.
+      if (breach && breach.radius > 0) {
+        const phase = Math.random() * Math.PI * 2;
+        for (let j = first; j < this.alive; j++) {
+          const p = this.ps[this.livePs[j]];
+          const angle = phase + (j - first) * 2.4;
+          const x = Math.cos(angle), z = Math.sin(angle);
+          const radius = breach.radius + 0.1 + 0.12 * p.s0;
+          p.x = breach.centre.x + radius * x;
+          p.y = breach.centre.y + 0.18;
+          p.z = breach.centre.z + radius * z;
+          const out = 0.85 + 0.6 * Math.hypot(p.vx, p.vz);
+          p.vx = x * out;
+          p.vz = z * out;
+          p.vy += 1;
+          p.r += 0.55;
+        }
+      }
       return;
     }
     this.dust(at, k * 1.75);
@@ -1392,20 +1411,21 @@ export class Vfx {
         const w = Math.min(r.r0 * 0.57, 0.2 + r.lift * 0.52) * (1 - u * 0.58);
         for (let i = 0; i <= 16; i++) {
           const a = i * Math.PI / 8;
-          const chop = Math.sin(5 * a + r.at.x + 3 * u) * 0.24 + Math.sin(7 * a + r.at.z) * 0.19;
+          const chop = Math.sin(5 * a + r.at.x + 3 * u) * 0.45 + Math.sin(7 * a + r.at.z) * 0.34;
           _a.set(Math.cos(a), 0, Math.sin(a));
-          const radius = s + w * chop;
+          const radius = s + 1.4 * w * chop;
           _p4.copy(r.at).addScaledVector(_a, radius - w);
           _p5.copy(r.at).addScaledVector(_a, radius - 0.38 * w);
           _p6.copy(r.at).addScaledVector(_a, radius + (0.47 + chop * 0.48) * w);
           _p7.copy(r.at).addScaledVector(_a, radius + 1.3 * w);
           _p5.y += h * (1 + chop);
-          _p6.y += h * (0.67 + chop);
+          _p6.y += h * (0.67 + 0.8 * chop);
           if (i) {
             fc.tri(_p0, _p1, _p4, SURGE, 0, fade, 0);
             fc.tri(_p4, _p1, _p5, SURGE, 0, fade, fade);
-            fc.tri(_p1, _p2, _p5, r.color, fade);
-            fc.tri(_p5, _p2, _p6, r.color, fade);
+            const froth = fade * THREE.MathUtils.clamp(0.72 + 1.5 * chop, 0.09, 1);
+            fc.tri(_p1, _p2, _p5, r.color, froth);
+            fc.tri(_p5, _p2, _p6, r.color, froth);
             fc.tri(_p2, _p3, _p6, SURGE, fade, 0, fade);
             fc.tri(_p6, _p3, _p7, SURGE, fade, 0, 0);
           }
