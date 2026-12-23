@@ -252,3 +252,27 @@ See `src/game/vfx.ts`, `mobs/mobs.ts`, `train.ts` and `data/happenings.ts`
 under `src/game`. Use vertex colour and the shared triangle and point
 pools. The three atmospheric rows are painted. Other rows are diagrams
 drawn from flat polygons, cut streaks, rings and overlapping cards.
+
+## [The drifter's railway car](railway-car.jpg)
+
+Five proposed stages for one [C10 coach](c10-train.jpg). Left shows
+what another rider sees from the road. Right removes the near wall.
+
+| Stage | From the track | Added inside |
+| --- | --- | --- |
+| 1 Salvage | Bare timber | Empty floor |
+| 2 Bunk | Green lower panels, one lit bay | Bunk, trunk, oil lamp |
+| 3 Workshop | Green upper panels, ivory band | Bench, tools, task lamp |
+| 4 Parlour | Red curtains, brass trim | Settee, table, rug and books |
+| 5 Home | Sunburst, porch lamps, warm glass | Landscape, three pendants |
+
+Use `buildCoach` in `src/world/props/rolling.ts` throughout. Keep the
+12.8 m frame, 10.2 × 2.9 m body, eight bays per side and both open ends.
+Preserve the ladders omitted here and the 1.6 m roof run at 4.01 m.
+Bind the wheels, steps and couplers once. Change the finish in place.
+
+The bunk appears across the end door. Turn it along the wall. Tuck the
+table in so the aisle stays open between doors. Mount the tools and
+landscape on removable panels over the glass. Keep the windows behind
+them. Dark panes in the middle stages hide lit lamps. Carry each light
+through to the outside, then light all bays in the last stage.
