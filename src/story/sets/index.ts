@@ -4,6 +4,7 @@ import type { Game } from '../../game/game';
 import type { SceneDef } from '../scene-def';
 import type { Story } from '../story';
 import { BessSet } from './bess';
+import { CatchSet, DeedSet } from './catch';
 import { CroweSet } from './crowe';
 import { DeaconSet } from './deacon';
 import { DollarSet } from './dollar';
@@ -17,6 +18,8 @@ import { RiverSet } from './river';
 import type { SceneSet } from './set';
 
 const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> = {
+  catch: CatchSet,
+  deed: DeedSet,
   scales: ScalesSet,
   crowe: CroweSet,
   wakes: WakesSet,

@@ -84,7 +84,7 @@ class GameLens implements Lens {
 }
 
 /** The script each scene's outcome is sent as; the rest are `scene:<id>`. */
-const KEY: Record<string, string> = { hand: 'opening:hand' };
+const KEY: Record<string, string> = { hand: 'opening:hand', catch: 'foreman:caught' };
 /** A scene that has thrown this often is told in words. */
 export const CRASHES = 3;
 /** What still happens in a scene told in words. */
@@ -564,6 +564,7 @@ export class Story implements System, Stage {
     const set = this.set;
     this.set = null;
     set?.strike();
+    if (id === 'deed') this.chase.receive();
     if (id === 'hand') {
       // The hand is saved before the bank. A reload here must still reach Sato.
       g.state.setFlag('opening:bank', 1);
@@ -675,7 +676,7 @@ export class Story implements System, Stage {
       }
       // The killing blow freezes play and then runs it at quarter speed.
       // The fall has its own eight seconds, including the hold on the eye.
-      const sceneDt = this.director.scene?.id === 'falls' ? g.realDt : dt;
+      const sceneDt = this.director.scene?.id === 'falls' || this.director.scene?.id === 'catch' ? g.realDt : dt;
       this.set?.tick(this.director.t, sceneDt);
       this.director.update(sceneDt, g.gfx.camera.aspect);
     } catch (error) {
@@ -761,6 +762,8 @@ export class Story implements System, Stage {
   private entrance(): string | undefined {
     const g = this.g, p = g.player.pos;
     const alive = (id: string) => g.mobs.list.some(m => m.def.id === id && !m.dead);
+    if (this.step('mq03') === 3 && this.chase.caught) return 'catch';
+    if (this.step('mq03') === 4 && this.chase.takePaper) return 'deed';
     if ([4, 5].includes(this.step('mq05')) && inNave(p) && alive('boss_deacon')) return 'deacon';
     if (this.step('mq08') === 3 && g.train.riding === g.train.vehicles[1] && g.player.grounded && alive('boss_bess')) return 'bess';
     if (this.step('mq09') === 3 && onLanding(p) && alive('boss_ma_hobb')) return 'hobb';

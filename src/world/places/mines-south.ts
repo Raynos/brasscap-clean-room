@@ -1311,17 +1311,23 @@ function lodeKinds(d: Dresser): void {
         const dx = Math.cos(a) * Math.cos(el);
         const dz = Math.sin(a) * Math.cos(el);
         const dy = Math.sin(el);
-        const c = mixCol(lode(0.7), [0.56, 0.36, 0.95], R(i * 7));
-        // a needle is one taper from root to spark: the waist it used to have cost half the spray and showed from nowhere
-        m.loft(
-          [
-            { p: [dx * 0.05, -0.1, dz * 0.05], rx: 0.085, rz: 0.085, col: shade(c, 0.55 + 0.3 * R(i)) },
-            { p: [dx * len, dy * len, dz * len], rx: 0.008, rz: 0.008, col: i % 3 ? GLINT : GLINT_HOT },
-          ],
-          3,
-          false,
-          false,
-        );
+        // The colour interpolates along the whole needle. A lamp's glint
+        // at this vertex bleached most of the shaft, even at a distance.
+        const root = shade([0.035, 0.061, 0.2], 0.8 + 0.4 * R(i));
+        const tip = shade([0.98, 1.39, 1.83], 0.88 + 0.2 * R(i * 7));
+        // Stand the section square to the needle, including the nearly
+        // horizontal ones. A closed root and four facets meeting at a
+        // point cost the same six triangles as the old open-ended taper.
+        const run = (len - 0.05) * Math.cos(el);
+        const rise = dy * len + 0.1;
+        m.push().translate(dx * 0.05, -0.1, dz * 0.05).rotate(Math.atan2(run, rise), Math.PI / 2 - a, 0);
+        const x = m.vert(0.078, 0, 0, root);
+        const z = m.vert(0, 0, 0.078, root);
+        const nx = m.vert(-0.078, 0, 0, root);
+        const nz = m.vert(0, 0, -0.078, root);
+        const p = m.vert(0, Math.hypot(run, rise), 0, tip);
+        m.quadI(x, z, nx, nz).tri(x, p, z).tri(z, p, nx).tri(nx, p, nz).tri(nz, p, x);
+        m.pop();
       }
     },
     'none',

@@ -47,6 +47,49 @@ const trestle = async (g, kill) => {
 };
 
 const STANDS = {
+  deed: {
+    frames: [0.22, 0.48, 0.88, 1.16, 1.4, 1.67],
+    title: '3  Kessler’s deed', query: 'new&opening=none&poi=lazy_k&peace',
+    async setup(g) {
+      g.state.setFlag('chase:s', 87.7);
+      g.state.setFlag('script:foreman:caught', 1);
+      fight(g, 'mq03', 4);
+      g.rpg.props.refresh();
+      const id = 'pickup:mq03:lazy_k_deed';
+      await until(() => g.story.chase.at && g.rpg.interact.get(id)?.pos.distanceTo(g.story.chase.at) < 0.02);
+      const p = g.story.chase.at;
+      g.player.teleport(p.x + 1.1, p.y - 1.33, p.z, -Math.PI / 2);
+      const it = g.rpg.interact.pick(g.player.pos.x, g.player.pos.y, g.player.pos.z, -1, 0);
+      if (it?.id !== id || g.state.inv.has('lazy_k_deed')) throw Error('No manual take at the saddle');
+      it.use();
+      await playing(g, 'deed');
+    },
+    settle: 1,
+    also(g) {
+      return g.state.inv.count('lazy_k_deed') === 1 && g.state.save.quests.mq03.state === 'ready' ? [] : ['no deed for Walt'];
+    },
+  },
+  catch: {
+    frames: [0.24, 0.54, 0.92, 1.31, 1.73, 2.13],
+    title: '3  The foreman (quest 3)', query: 'new&opening=none&poi=lazy_k&peace',
+    async setup(g) {
+      // A save partway round the run. Meet him on the straight by the wash.
+      g.state.setFlag('chase:s', 82);
+      g.state.setFlag('chase:time', 12);
+      g.state.setFlag('chase:shots', 1);
+      g.player.teleport(428.2, g.terrain.heightAt(428.2, 321.9), 321.9, 0);
+      fight(g, 'mq03', 3);
+      await playing(g, 'catch');
+    },
+    settle: 1.2,
+    also(g) {
+      const at = g.story.chase.at, it = g.rpg.interact.get('pickup:mq03:lazy_k_deed');
+      const bad = [];
+      if (g.story.step('mq03') !== 4 || g.state.inv.has('lazy_k_deed')) bad.push('skipped the saddlebag');
+      if (!it || !at || at.distanceTo(it.pos) > 0.02 || !it.enabled()) bad.push('no prompt on the bag');
+      return bad;
+    },
+  },
   rises: {
     car: true,
     frames: [1.93, 2.65, 3.32, 3.59, 4.08, 4.73, 5.72],
