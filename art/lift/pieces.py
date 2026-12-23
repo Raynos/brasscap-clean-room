@@ -551,13 +551,17 @@ def lift_boiler(k):
 # stands out from a plate on the -x end, 38 mm through and 0.55 m long: whoever works it stands across it with both
 # hands on it, and it goes round 11 cm off the shaft. Those are Motion's numbers (chars/acting.ts, sam_winch);
 # world/props/winch.ts has them for the game, and its test holds the two together.
-CABLE = 0x7E766C
+CABLE = 0xA0968A
+# iron worn bright by use: the winch stands in a cavern, where the lift's black iron is only a hole in the picture
+WORN_BLACK = 0x665C58
+WORN_CAST = 0x766A64
 
 
 @piece('winch', seed=41)
 def winch(k):
     """The stand: a dressed stone plinth, an iron bed, a cast horse at each end with a cap over the shaft."""
     k.dust_h = 0.35
+    BLACK, CAST = WORN_BLACK, WORN_CAST
     L0, L2 = k.lod == 0, k.lod == 2
     # (one shell with no top: a flat top under the bed bakes black to its edges. Its lip goes in under the bed's edge,
     # which is cut off: flush with it, the floor shone through)
@@ -594,6 +598,7 @@ def winch_drum(k):
     k.ground = False
     k.dust = 0.05
     k.ao = 0.4
+    BLACK, CAST = WORN_BLACK, WORN_CAST
     L0, L2 = k.lod == 0, k.lod == 2
     n = (22, 11, 7)[k.lod]
     with k.at(0, 0, 0, rz=math.pi / 2):

@@ -39,6 +39,8 @@ export interface FolkInfo {
     tails?: boolean;
     skirt?: boolean;
     guns?: 0 | 1 | 2;
+    /** Centre of the work hammer's grip while it hangs at the belt. */
+    hammer?: [number, number, number];
     /** a thing carried in the right hand (a coffee pot): the bone its points ride on, and where the fist holds it in the rest pose */
     hang?: { bone: number; at: [number, number, number]; /** it hangs from the wrist: the hand holds nothing */ worn?: boolean };
   };

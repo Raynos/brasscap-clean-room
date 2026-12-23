@@ -7,14 +7,23 @@ import { StreetAlarm } from './shelter';
 
 // Project the actual skinned trousers and pleats into the street camera.
 // Every trouser point above the boots needs cloth between it and the lens.
-it('keeps the leading knee inside the skirt through the duck and run', () => {
-  const h = buildHumanoid(lookFor('townswoman_a'),401);
+it.each([
+  { body:'townswoman_a', seed:401, speed:1.45, view:.63, flee:true },
+  { body:'townswoman_a', seed:424, speed:1.45*(.85+7/30), view:0, flee:false },
+  { body:'townswoman_b', seed:470, speed:1.45*(.85+1/30), view:0, flee:false },
+])('keeps the knee under $body at $speed m/s, fleeing $flee', ({body,seed,speed,view,flee}) => {
+  const h = buildHumanoid(lookFor(body),seed);
   const a = new HumanAnim(h);
-  a.loose=1;
-  a.seed=401*.37;
-  a.speed=1.45;
-  for (let i=0;i<90;i++) a.update(1/60);
-  const alarm = a.shelter = new StreetAlarm();
+  a.loose=flee?1:0;
+  a.seed=seed*.37;
+  a.speed=speed;
+  if (!flee) a.walk=body==='townswoman_a'?'brisk':'regular';
+  for (let i=0;i<90;i++) {
+    if(!flee)h.root.position.z+=speed/60;
+    a.update(1/60);
+  }
+  const alarm = new StreetAlarm();
+  if(flee)a.shelter=alarm;
   alarm.shot(new Vector3(-5,0,1));
   const mesh=h.mesh, pos=mesh.geometry.attributes.position, si=mesh.geometry.attributes.skinIndex;
   const skirt = (i:number) => [B.coatB,B.coatL,B.coatR].some(j=>si.getX(i)===j || si.getY(i)===j);
@@ -35,13 +44,14 @@ it('keeps the leading knee inside the skirt through the duck and run', () => {
     while (clock<t-1e-6) {
       const dt=Math.min(1/60,t-clock);
       alarm.tick(dt);
-      a.speed=alarm.pace(a.seed);
+      if(flee)a.speed=alarm.pace(a.seed);
+      else h.root.position.z+=speed*dt;
       a.update(dt);
       clock+=dt;
     }
     h.root.updateMatrixWorld(true);
     const camera = new Vector3(0,1,0);
-    for (const [i,v] of points) mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyAxisAngle(camera,.63);
+    for (const [i,v] of points) mesh.applyBoneTransform(i,v.fromBufferAttribute(pos,i)).applyAxisAngle(camera,view);
     const faces = cloth.map(face=>face.map(i=>points.get(i)!));
     let count=0;
     for (const i of leg) {

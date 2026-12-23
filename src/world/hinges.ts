@@ -44,7 +44,7 @@ interface Bound {
 export class Hinges {
   private pending = new WeakMap<MeshBuilder, LeafSpan[]>();
   private bound = new Map<string, Bound[]>();
-  private shut = new Map<string, number>();
+  private shut = new Map<string, [number, number]>();
   private shown = new Map<string, boolean>();
 
   private span(key: string, m: MeshBuilder, build: () => void, more: Pick<LeafSpan, 'away' | 'hung'>): void {
@@ -110,16 +110,23 @@ export class Hinges {
     }
   }
 
-  private settle(key: string, list = this.bound.get(key) ?? []): void {
-    const t = this.shut.get(key) ?? 0;
-    for (const { span, put } of list) put((span.hung?.sweep ?? 0) * t, !(this.shown.get(key) ?? !span.away));
+  // The left leaf as seen from the street has positive sweep. Keep
+  // this independent of the order the two spans arrive from the worker.
+  private angle(key: string, sweep: number): number {
+    return sweep * (this.shut.get(key)?.[sweep < 0 ? 1 : 0] ?? 0);
   }
 
-  /** Swing both leaves of a pair: 0 open against the wall, 1 shut. */
-  close(key: string, t: number): void {
-    const to = Math.min(1, Math.max(0, t));
-    if (to === (this.shut.get(key) ?? 0)) return;
-    this.shut.set(key, to);
+  private settle(key: string, list = this.bound.get(key) ?? []): void {
+    for (const { span, put } of list) put(this.angle(key, span.hung?.sweep ?? 0), !(this.shown.get(key) ?? !span.away));
+  }
+
+  /** 0 open against the wall, 1 shut. Omit the second angle to swing the pair together. */
+  close(key: string, t: number, second = t): void {
+    const left = Math.min(1, Math.max(0, t));
+    const right = Math.min(1, Math.max(0, second));
+    const old = this.shut.get(key);
+    if (left === (old?.[0] ?? 0) && right === (old?.[1] ?? 0)) return;
+    this.shut.set(key, [left, right]);
     this.settle(key);
   }
 
@@ -132,11 +139,11 @@ export class Hinges {
 
   /** Where each leaf is taken hold of, as it stands now: the one on the left as the street sees it first. */
   hands(key: string): Vector3[] {
-    const t = this.shut.get(key) ?? 0;
     return (this.bound.get(key) ?? []).flatMap(({ span: { hung } }) => {
       if (!hung) return [];
       const { pin, hand, sweep } = hung;
-      const [c, s] = [Math.cos(sweep * t), Math.sin(sweep * t)];
+      const turn = this.angle(key, sweep);
+      const [c, s] = [Math.cos(turn), Math.sin(turn)];
       const [x, z] = [hand.x - pin.x, hand.z - pin.z];
       return [new Vector3(pin.x + x * c + z * s, hand.y, pin.z - x * s + z * c)];
     });

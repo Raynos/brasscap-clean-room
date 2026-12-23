@@ -15,6 +15,8 @@ import { Thumbs } from './thumbs';
 import './phone.css';
 import './play.css';
 import './journey.css';
+import '../title/title-boarding.css';
+import { boarding, ticket } from '../title/title-boarding';
 import { foeEffects, riderEffects } from './effects';
 
 export type HudLayout = 'portrait' | 'landscape' | 'desktop';
@@ -131,8 +133,7 @@ export class Hud {
   layoutKind: HudLayout = 'portrait';
   readonly root: HTMLElement;
   private boot: HTMLElement;
-  private bootBar: HTMLElement;
-  private bootMsg: HTMLElement;
+  private readonly progress: ReturnType<typeof ticket>;
   private portrait?: RiderPortrait;
   private game: Game | null = null;
   private btns = new Map<string, HTMLButtonElement>();
@@ -183,9 +184,8 @@ export class Hud {
   constructor(root: HTMLElement) {
     this.root = root;
     // ---- loading card
-    this.boot = el('div', 'boot journey', `<h1>Brasscap<small>Mesa</small></h1><div class="foot"><div class="msg"></div><div class="bar" role="progressbar" aria-label="Loading"><i></i></div></div>`);
-    this.bootBar = this.boot.querySelector('.bar i')!;
-    this.bootMsg = this.boot.querySelector('.msg')!;
+    this.boot = el('div', 'boot journey', `<h1>Brasscap<small>Mesa</small></h1><div class="foot boarding">${boarding}</div>`);
+    this.progress = ticket(this.boot);
     root.append(this.boot);
 
     // ---- touch zones (first, so everything else sits above them)
@@ -314,26 +314,23 @@ export class Hud {
 
   // ------------------------------------------------------------ boot
   loading(f: number, msg: string): void {
-    // The final percent belongs to the first frame, even if warm-up timed out.
-    this.showProgress(Math.min(99, Math.floor(100 * f)), msg);
-  }
-
-  private showProgress(n: number, msg: string): void {
-    this.bootBar.style.width = `${n}%`;
-    this.bootBar.parentElement!.setAttribute('aria-valuenow', String(n));
-    this.bootMsg.dataset.percent = `${n}%`;
-    this.bootMsg.textContent = msg;
+    this.progress(f, msg);
   }
 
   loaded(): void {
-    if (this.game && this.game.frames === 0) {
+    if (!this.game) return;
+    if (this.game.frames === 0) {
       requestAnimationFrame(() => this.loaded());
       return;
     }
-    this.showProgress(100, this.bootMsg.textContent ?? '');
+    // A scene may still be holding black over the first rendered frame.
+    // Keep Main Street behind the ticket until the ink has faded away.
+    const shade = this.root.querySelector<HTMLElement>('#story .black');
+    if (Number(shade?.style.opacity) > 0) this.boot.classList.add('curtain');
+    this.progress(1, 'Ride out', this.game.frames);
     this.boot.classList.add('arrived');
     setTimeout(() => this.boot.classList.add('gone'), 480);
-    setTimeout(() => this.boot.remove(), 1200);
+    setTimeout(() => this.boot.remove(), 800);
   }
 
   bind(game: Game): void {
@@ -440,6 +437,7 @@ export class Hud {
     if (this.promptText.textContent !== text || this.promptIc !== ic) {
       this.promptText.textContent = text;
       this.promptIc = ic;
+      this.promptEl.classList.toggle('climb', ic === 'climb');
       this.promptKey.innerHTML = this.layoutKind === 'desktop' ? 'F' : icon(ic);
     }
     this.promptEl.classList.add('on');

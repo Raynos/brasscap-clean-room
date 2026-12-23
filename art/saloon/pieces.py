@@ -10,6 +10,8 @@ from shapes import prism
 MAHOGANY = 0x482619
 CHERRY = 0x582D20
 RAIL = 0xC48630
+PATINA = 0x774A22
+GLINT = 0xFFCE79
 GOLD = 0xF7BC5E
 SHELLAC = 0x75442A
 EBONY = 0x2F1717
@@ -151,10 +153,14 @@ def long_bar(k):
             if not k.lod:
                 k.box(x, .928, .054, .174, .127, .126, SHELLAC)
                 for y in (.17, 1.02):
-                    k.rod((x, y-.037, .068), (x, y, .213), .022, sides=5, c=BRASS, mat='brass', ends=0, limit=80)
-                    k.rod((x-.038, y, .21), (x+.038, y, .21), .046, sides=5, c=GOLD, mat='brass', gloss=.76, limit=80)
+                    k.rod((x, y-.037, .068), (x, y, .213), .022, sides=5, c=PATINA, mat='brass', ends=0, limit=80)
+                    k.rod((x-.038, y, .21), (x+.038, y, .21), .046, sides=5, c=0xA77436, mat='brass', gloss=.76, limit=80)
     for y in (.17, 1.02):
-        k.rod((-3.68, y, .21), (3.68, y, .21), .026, sides=(10, 6, 4)[k.lod], mat='brass', c=RAIL, gloss=.85)
+        k.rod((-3.68, y, .21), (3.68, y, .21), .026, sides=(10, 6, 4)[k.lod], mat='brass', c=PATINA, gloss=.78)
+        if k.lod < 2:
+            # A hairline on the upper curve, interrupted by each collar.
+            k.mesh([(-3.67,y+.008,.236), (3.67,y+.008,.236), (3.67,y+.014,.233), (-3.67,y+.014,.233)],
+                   [(0,1,2,3)], 'brass', GLINT, .86)
 
 
 @piece('brass_till', seed=62)
@@ -163,11 +169,14 @@ def till(k):
     k.dust = 0
     k.box(0, .064, 0, .45, .128, .382, DARK, ch=.014)
     k.box(0, .073, .193, .402, .088, .023, CHERRY, ch=.006)
-    k.box(0, .141, 0, .463, .038, .396, RAIL, 'brass', .65)
+    k.box(0, .141, 0, .463, .038, .396, PATINA, 'brass', .65)
     with k.at(ry=-pi/2):
         prism(k, [(-.182,.156), (.177,.156), (.177,.185), (.074,.328), (-.045,.39), (-.17,.39)],
-              .395, 'brass', BRASS, .58, .01)
-    k.box(0, .427, -.093, .321, .101, .083, RAIL, 'brass', .62, .008)
+              .395, 'brass', 0x865326, .58, .01)
+    k.box(0, .427, -.093, .321, .101, .083, PATINA, 'brass', .62, .008)
+    if k.lod < 2:
+        front(k, 0, .155, .199, .458, .006, GLINT, .78, 'brass')
+        front(k, 0, .464, -.05, .298, .005, GLINT, .78, 'brass')
     front(k, 0, .429, -.048, .269, .065, 0x352122)
     if k.lod == 2:
         front(k, 0, .429, -.043, .219, .042, CREAM)
@@ -351,7 +360,10 @@ def spittoon(k):
                (.147, .255), (.121, .255), (.052, .178), (0, .083)]
     if k.lod:
         profile = [(.14, 0), (.063, .161), (.146,.248), (0,.19)]
-    k.lathe(profile, (14, 8, 5)[k.lod], 'brass', RAIL, .8, cols=[RAIL]*(len(profile)-2) + [EBONY])
+    # Reflections on the mouth and shoulder against the dark bowl.
+    bands = [0x503019, 0x98612C, PATINA, 0x57331B, 0xAC7434, PATINA, GLINT, 0x694221, EBONY]
+    k.lathe(profile, (14, 8, 5)[k.lod], 'brass', PATINA, .8,
+            cols=[PATINA, 0xA87033, EBONY] if k.lod else bands)
 
 
 
