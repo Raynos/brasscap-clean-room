@@ -3,10 +3,8 @@
 [The opening](choices/train/roof-ride.jpg) ·
 [Boiler Bess](choices/train/tender-fight.jpg)
 
-Each sheet puts the painted reference above two rows shot with the
-game camera. The first row is the eleventh merge at `0bf68186`.
-The second has the new surfaces. Both use the same shorter freight
-and the same Bess. Smoke, attacks and the camera response can vary.
+The two sheets above show the painting, then `0bf68186`, then the new
+surfaces. Both runs use the same shorter freight and the same Bess.
 
 ## Five things on the roof
 
@@ -19,9 +17,11 @@ and the same Bess. Smoke, attacks and the camera response can vary.
 | Coach walk lost in glare | Darker timber and outboard brass rails |
 
 The rail stays below 4.01 m and outside the 1.6 m running strip.
-The tunnel lamp still washes out some wood detail at its brightest.
-In both passes, near 831 m, the camera briefly fades the coach roof
-under the player and exposes the benches. Solid has the two frames.
+The [lighting pass](choices/train/firelight.jpg) raised the roof lamp
+and softened its peak. Solid’s mask now keeps the boards underfoot
+at 831 m, car 4, z −4.7. The [Underhalt wall](choices/train/underhalt-seam.jpg)
+uses one fractured finish across all 197 mixed faces. The two mine checks
+were byte-identical. Main Street changed by 0.000003% mean absolute error.
 
 ## Five things in the fight
 
@@ -37,6 +37,10 @@ The fight takes place on the actual tender. The painting stretches
 its floor and adds high rails. Here the sides remain open to jumps.
 A downward cast at 63 points checks the coal, plates and hatch against
 the simulated deck. The suspension can still move under the boots.
+The [hair and cap detail](choices/train/bess-rim.jpg) compares paused
+frames with the original grate light above and its new reflection below.
+The edge is subtle at arm’s length. The fight reuses the firebox light
+only near Bess on the tender. Scenes and the Queen keep their own lamps.
 
 ## How to check
 
@@ -47,8 +51,7 @@ at 24 Hz plus larger stills with the HUD. The opening runs past two
 minutes to allow for hit stop. The fight uses the level 11 quest with
 health refilled, melee attacks and 15 seconds from the red boxcar.
 
-The camera follows the player. The study puts the player at repeatable
-marks on the moving train. `src/story/gaps.test.ts` checks the actual
+The player starts at fixed marks. The gaps test checks the actual
 crossings, including 36 drops on the cars and seven between them. Each
 drop tries eight directions, with and without short Jump taps. All 20
 starts on freight must get beyond the last case in three seconds with
