@@ -143,8 +143,29 @@ function kinds(d: Dresser): void {
     'ms_sandbag',
     (m) => {
       // a slumped burlap bag: fat in the middle, pinched at the tied end
-      m.taper(0, 0.06, 0, 0.6, 0.12, 0.34, 1.15, 1.2, 0x74674e, 0);
-      m.taper(0, 0.18, 0, 0.69, 0.12, 0.41, 0.8, 0.72, 0x82745a, 0);
+      // (a roll of cloth along x, flattened where it lies, its seam down the front and the ear where it was sewn shut)
+      const rings: [number, number, number][] = [[-0.335, 0.05, 0.085], [-0.29, 0.1, 0.165], [-0.13, 0.128, 0.205], [0.1, 0.13, 0.21], [0.27, 0.105, 0.17], [0.325, 0.045, 0.1]];
+      const n = 9;
+      const P = (k: number, i: number): [number, number, number] => {
+        const [x, ry, rz] = rings[k]!;
+        const a = (i / n) * Math.PI * 2 + 0.2;
+        const [c, q] = [Math.cos(a), Math.sin(a)];
+        const lump = 1 + 0.09 * (hash1(k * 5.3 + (i % n) * 2.9) - 0.5);
+        return [x + 0.02 * (hash1(k * 3.1 + (i % n) * 7.7) - 0.5), 0.118 + Math.max(-0.112, Math.sign(q) * Math.abs(q) ** 0.8 * ry) * lump, Math.sign(c) * Math.abs(c) ** 0.72 * rz * lump];
+      };
+      for (let k = 0; k + 1 < rings.length; k++)
+        for (let i = 0; i < n; i++) {
+          const c = shade(0x82745a, 0.9 + 0.2 * hash1(k * 1.9 + i * 4.7));
+          const [a, b, e, f] = [P(k, i), P(k, i + 1), P(k + 1, i + 1), P(k + 1, i)];
+          const t = (v: number[]): number => 0.56 + 2.1 * v[1]!;
+          const at = (v: [number, number, number]): number => m.vert(v[0], v[1], v[2], shade(c, t(v)), 0);
+          const [i0, i1, i2, i3] = [at(a), at(b), at(e), at(f)];
+          m.tri(i0, i1, i2);
+          m.tri(i0, i2, i3);
+        }
+      m.poly(Array.from({ length: n }, (_, i) => P(0, i)), 0x5e5340, 0);
+      m.poly(Array.from({ length: n }, (_, i) => P(rings.length - 1, n - i)), 0x5e5340, 0);
+      m.poly([[0.32, 0.09, -0.1], [0.385, 0.075, -0.115], [0.375, 0.12, 0.02], [0.39, 0.1, 0.12], [0.32, 0.12, 0.1]], 0x8c7e62, 0, 0, true);
     },
     'none',
     false,
@@ -600,14 +621,7 @@ function underhalt(d: Dresser): void {
           [-4.7, 1.0, 0.2],
           [5.0, 0.7, -0.15],
         ] as V3[]) {
-          m.push().translate(x, 0, z).rotate(-0.16, yaw, 0);
-          m.box(-0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.36), 0.35);
-          m.box(0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.3), 0.35);
-          m.box(0, 1.5, -0.03, 0.5, 0.12, 0.03, 0x0c0b0a, 0);
-          for (let k = 0; k < 5; k++) for (const sx of [-0.92, -0.06, 0.06, 0.92]) m.box(sx, 0.2 + k * 0.4, -0.03, 0.05, 0.05, 0.02, IRON, 0.6);
-          m.rod([-0.6, 1.5, 0.02], [-0.7, 0, 0.9], 0.04, 0.04, 4, TIM_D, 0);
-          m.rod([0.6, 1.5, 0.02], [0.7, 0, 0.9], 0.04, 0.04, 4, TIM_D, 0);
-          m.pop();
+          mantlet(m, x, 0, z, yaw);
         }
         // an overturned cart blocks the west end, ammunition cases behind the east wall
         m.push().translate(-8.2, 0.5, 2.6).rotate(0, 1.1, Math.PI / 2 + 0.1);
@@ -2464,12 +2478,58 @@ export function toolRack(m: MeshBuilder, x: number, y: number, z: number, yaw: n
 /** A boiler-plate mantlet with a loophole, propped from behind; its face is local -z. */
 function mantlet(m: MeshBuilder, x: number, y: number, z: number, yaw: number): void {
   m.push().translate(x, y, z).rotate(-0.16, yaw, 0);
-  m.box(-0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.36), 0.35);
-  m.box(0.5, 0.95, 0, 0.94, 1.9, 0.05, shade(TIN, 0.3), 0.35);
-  m.box(0, 1.5, -0.03, 0.5, 0.12, 0.03, 0x0c0b0a, 0);
-  for (let k = 0; k < 5; k++) for (const sx of [-0.92, -0.06, 0.06, 0.92]) m.box(sx, 0.2 + k * 0.4, -0.03, 0.05, 0.05, 0.02, IRON, 0.6);
-  m.rod([-0.6, 1.5, 0.02], [-0.7, 0, 0.9], 0.04, 0.04, 4, TIM_D, 0);
-  m.rod([0.6, 1.5, 0.02], [0.7, 0, 0.9], 0.04, 0.04, 4, TIM_D, 0);
+  const seed = x * 3.7 + z;
+  const r = (k: number): number => R(seed + k * 2.3);
+  for (const s of [-1, 1]) {
+    // a sheet cut from a boiler: its corners nipped off, scale and rust in panels, the rust running down from every rivet
+    const c = shade(mixCol(0x4c4644, 0x6a4632, 0.25 + 0.3 * r(s)), 0.92 + 0.2 * r(s + 3));
+    const cx = s * 0.49;
+    const [w, h] = [0.47, 1.9];
+    const [nx, ny] = [4, 6];
+    const P = (i: number, j: number, zz: number): V3 => {
+      const [u, v] = [(i / nx) * 2 - 1, j / ny];
+      const nip = v > 0.99 && Math.abs(u) > 0.99 ? 0.07 : 0;
+      return [cx + u * (w - nip), v * h - nip * 0.6, zz + 0.008 * (r(i * 3 + j * 7 + s) - 0.5) - 0.012 * (1 - u * u)];
+    };
+    for (let i = 0; i < nx; i++)
+      for (let j = 0; j < ny; j++) {
+        const q = shade(mixCol(c, 0x8a4a28, 0.55 * r(i * 5 + j * 11 + s) ** 2 + (j === 0 ? 0.3 : 0)), 0.86 + 0.26 * r(i + j * 3 + s * 5));
+        const flat = (A: V3, B: V3, C: V3, D: V3, k: number): void => {
+          const v = [A, B, C, D].map((p) => m.vert(p[0], p[1], p[2], shade(q, k), 0.3));
+          m.tri(v[0]!, v[1]!, v[2]!);
+          m.tri(v[0]!, v[2]!, v[3]!);
+        };
+        flat(P(i + 1, j, -0.022), P(i, j, -0.022), P(i, j + 1, -0.022), P(i + 1, j + 1, -0.022), 1);
+        flat(P(i, j, 0.022), P(i + 1, j, 0.022), P(i + 1, j + 1, 0.022), P(i, j + 1, 0.022), 0.8);
+      }
+    m.box(cx, h - 0.004, 0, w * 1.84, 0.012, 0.05, shade(c, 1.5), 0.4);
+    for (const e of [-1, 1]) m.box(cx + e * (w - 0.004), h / 2 - 0.03, 0, 0.012, h - 0.09, 0.05, shade(c, 1.25), 0.4);
+    // straps top and bottom, round rivets, a streak under each
+    for (const y1 of [0.2, 1.0, 1.72]) {
+      m.box(cx, y1, -0.036, w * 1.9, 0.09, 0.014, shade(c, 0.74), 0.4);
+      for (let k = 0; k < 4; k++) {
+        const rx = cx - w * 0.8 + (k * w * 1.6) / 3;
+        m.rod([rx, y1, -0.04], [rx, y1, -0.062], 0.021, 0.012, 6, shade(c, 1.35), 0.55);
+        const l = 0.12 + 0.3 * r(k * 7 + y1 * 5 + s);
+        m.poly([[rx + 0.014, y1 - 0.045, -0.0385], [rx - 0.014, y1 - 0.045, -0.0385], [rx - 0.004, y1 - 0.045 - l, -0.037], [rx + 0.005, y1 - 0.045 - l, -0.037]], 0x7a4224, 0, 0, true);
+      }
+    }
+    // where it has been shot at: bright dents that did not go through
+    for (let k = 0; k < 5; k++) {
+      const [px, py] = [cx + (r(k * 3 + s * 9) - 0.5) * 0.74, 0.4 + 1.2 * r(k * 5 + s * 7)];
+      m.rod([px, py, -0.033], [px, py, -0.039], 0.03, 0.02, 7, shade(c, 1.9), 0.7);
+      m.rod([px, py, -0.036], [px, py, -0.041], 0.013, 0.01, 6, shade(c, 0.4), 0.2);
+    }
+    // the prop behind, its foot against a cleat
+    m.rod([s * 0.6, 1.5, 0.03], [s * 0.7, 0.0, 0.9], 0.045, 0.05, 6, shade(TIM, 0.8), 0);
+    m.box(s * 0.6, 1.5, 0.035, 0.16, 0.14, 0.03, shade(c, 0.9), 0.4);
+    m.box(s * 0.7, 0.12, 1.0, 0.3, 0.09, 0.12, TIM_D, 0);
+  }
+  // the loophole, its shutter slid half across on two runners
+  m.box(0, 1.5, -0.034, 0.5, 0.13, 0.02, 0x0c0b0a, 0);
+  for (const e of [-1, 1]) m.box(0.06, 1.5 + e * 0.085, -0.045, 0.74, 0.03, 0.03, IRON, 0.5);
+  m.box(0.3, 1.5, -0.05, 0.26, 0.135, 0.014, 0x5a4a42, 0.4);
+  m.rod([0.22, 1.5, -0.055], [0.22, 1.5, -0.085], 0.012, 0.016, 6, IRON, 0.6);
   m.pop();
 }
 

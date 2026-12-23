@@ -342,8 +342,9 @@ export function yardPaths(d: Dresser, cx: number, cz: number, r: number, gate: n
             Math.abs(s) === 1 ? rng.range(-0.046, 0.011) : rng.range(0.012, 0.023),
           ),
         );
-        const dirt = 0x7f4c3e,
-          clay = shade(0x90604e, rng.range(0.79, 1.1));
+        // (the mud's own colour at the edge, a shade under it where boots go: redder, it lay on the flat like a ribbon)
+        const dirt = 0x886f69,
+          clay = shade(0x7c635c, rng.range(0.88, 1.08));
         if (i) {
           quad(m, prev[0], prev[1], now[1], now[0], dirt, clay, clay, dirt);
           quad(m, prev[1], prev[2], now[2], now[1], clay);
@@ -364,7 +365,7 @@ export function yardPaths(d: Dresser, cx: number, cz: number, r: number, gate: n
               pt(s + skew + 0.03, t - 0.11, 0.026),
               pt(s + skew - 0.039, t - 0.12, 0.026),
             ],
-            shade(0x784637, rng.range(0.84, 1.08)),
+            shade(0x64493f, rng.range(0.84, 1.08)),
           );
         }
         if (i % 3) continue;

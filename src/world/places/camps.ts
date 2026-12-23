@@ -14,7 +14,7 @@ import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, made, trough } from '../props/town';
 import { coffeePot, cup, hungPan, plates } from './furniture';
-import { empties, groundBed, sackOf, sitLog } from './used';
+import { bottle, foldedBlanket, groundBed, powderKeg, ropeCoil, ropeWrap, sitLog, spurBox, tiedSack } from './used';
 import { stoneChimney } from './homestead';
 import { shed } from './ranches';
 
@@ -64,7 +64,7 @@ function sagPts(a: V3, b: V3, sag: number, n: number): V3[] {
 
 /** A rope lashing round a joint. */
 function lash(m: MeshBuilder, x: number, y: number, z: number, r = 0.15, h = 0.16): void {
-  m.cyl(x, y - h / 2, y + h / 2, z, r, r, 5, ROPE, 0);
+  ropeWrap(m, x, y, z, r, h, ROPE);
 }
 
 /** A hanging lantern (glass, cap, bail) with its light; `lit` false for a cold one. */
@@ -402,9 +402,7 @@ function logSeat(m: MeshBuilder, x: number, z: number, yaw: number, len = 1.9, r
 
 /** A sack of feed or flour, slumped. */
 function sack(m: MeshBuilder, x: number, z: number, y = 0, col: Col = 0xb8a57c, s = 1): void {
-  if (sackOf(m, x, y, z, 0, col, s)) return;
-  m.blob(x, y + 0.22 * s, z, 0.3 * s, 0.24 * s, 0.24 * s, 6, 2, col, 0);
-  m.cyl(x + 0.02, y + 0.4 * s, y + 0.52 * s, z, 0.07 * s, 0.11 * s, 5, shade(col, 0.85), 0);
+  tiedSack(m, x, y, z, col, s);
 }
 
 function hayBale(m: MeshBuilder, x: number, z: number, y: number, yaw: number): void {
@@ -418,18 +416,7 @@ function hayBale(m: MeshBuilder, x: number, z: number, y: number, yaw: number): 
 
 /** A coil of rope lying flat or hung (set `up` to stand it on edge). */
 function coil(m: MeshBuilder, x: number, y: number, z: number, r = 0.22, up = false, col: Col = ROPE): void {
-  m.push().translate(x, y, z);
-  if (up) m.rotate(Math.PI / 2, 0, 0);
-  for (let k = 0; k < 3; k++) {
-    const rr = r - k * 0.03;
-    const pts: V3[] = [];
-    for (let i = 0; i <= 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      pts.push([Math.cos(a) * rr, k * 0.035, Math.sin(a) * rr]);
-    }
-    rope(m, pts, 0.022, shade(col, 0.9 + k * 0.08), 3);
-  }
-  m.pop();
+  ropeCoil(m, x, y, z, r, up, col);
 }
 
 // ====================================================================== wheels and wagons
@@ -923,9 +910,8 @@ function buildRosa(d: Dresser, keep: KeepOut[]): void {
       // a bench of goods in front: spurs box, a folded blanket, a quirt
       tbox(m, 0, 0.5, 0.75, 2.2, 0.06, 0.55, shade(PLANK, 0.92));
       for (const sx of [-0.95, 0.95]) crate(m, sx, 0.75, 0, 0.46, 0.1);
-      for (let i = 0; i < 4; i++) m.box(-0.6, 0.56 + i * 0.05, 0.75, 0.5, 0.05, 0.4, SERAPE[i]!, 0);
-      m.box(0.2, 0.6, 0.72, 0.36, 0.14, 0.26, 0x4a2a1e, 0.2);
-      m.cyl(0.2, 0.67, 0.69, 0.72, 0.07, 0.07, 6, 0xb9c0c4, 0.9);
+      for (let i = 0; i < 4; i++) foldedBlanket(m, -0.6, 0.53 + i * 0.053, 0.75, 0.5, 0.4, [0, 1, 0, 2, 0, 1, 0].map((k) => SERAPE[(k + i) % SERAPE.length]!), i);
+      spurBox(m, 0.2, 0.53, 0.72);
       coil(m, 0.78, 0.55, 0.78, 0.17, false, 0xb89a68);
     });
     d.solid(x, z, yaw, d.ground.heightAt(x, z), 0, 0.9, 0.3, 1.35, 0.9, 0.6);
@@ -1184,18 +1170,8 @@ function bottles(m: MeshBuilder, x: number, z: number, n: number, seed = 1, y = 
     const bz = z + rng.range(-0.35, 0.35);
     const c = rng.pick([0x35523a, 0x6a3a22, 0x3a5a66, 0x7a6a3a]);
     const over = rng.chance(0.3);
-    if (empties(m, bx, bz, y, bx * 3.1 + bz * 7.7 + i, over)) {
-      if (over) rng.next(); // (the shapes below spend one more on a fallen one)
-      continue;
-    }
-    if (over) {
-      const a = rng.next() * 6.28;
-      m.rod([bx, y + 0.045, bz], [bx + Math.cos(a) * 0.2, y + 0.045, bz + Math.sin(a) * 0.2], 0.045, 0.045, 5, c, 0.8);
-      m.rod([bx + Math.cos(a) * 0.2, y + 0.045, bz + Math.sin(a) * 0.2], [bx + Math.cos(a) * 0.3, y + 0.045, bz + Math.sin(a) * 0.3], 0.02, 0.018, 4, c, 0.8);
-    } else {
-      m.cyl(bx, y, y + 0.2, bz, 0.045, 0.045, 5, c, 0.8);
-      m.cyl(bx, y + 0.2, y + 0.31, bz, 0.04, 0.016, 5, c, 0.8);
-    }
+    if (over) rng.next(); // (keeps what follows where it was)
+    bottle(m, bx, y, bz, c, bx * 3.1 + bz * 7.7 + i, over);
   }
 }
 
@@ -1217,24 +1193,7 @@ function dynamiteCrate(m: MeshBuilder, x: number, z: number, y = 0, yaw = 0, ope
 function keg(m: MeshBuilder, x: number, z: number, y = 0, onSide = 0): void {
   m.push().translate(x, y, z);
   if (onSide) m.rotate(0, onSide, 0).translate(0, 0.25, 0).rotate(Math.PI / 2, 0, 0).translate(0, -0.28, 0);
-  // (art/street's keg, blacked, with the red band that says what is in it)
-  if (made(m, 'keg', 0, 0, 0, x * 5 + z, [1.48, 1.26, 1.48], [0.5, 0.44, 0.42])) {
-    m.cyl(0, 0.24, 0.32, 0, 0.262, 0.262, 14, 0xb5302a, 0.1);
-    m.pop();
-    return;
-  }
-  m.loft(
-    [
-      { p: [0, 0, 0], rx: 0.2, rz: 0.2, col: shade(SOOT, 1.2) },
-      { p: [0, 0.2, 0], rx: 0.26, rz: 0.26, col: 0x3a302a },
-      { p: [0, 0.38, 0], rx: 0.26, rz: 0.26, col: 0x443830 },
-      { p: [0, 0.56, 0], rx: 0.2, rz: 0.2, col: shade(SOOT, 1.3) },
-    ],
-    7,
-  );
-  m.cyl(0, 0.25, 0.33, 0, 0.268, 0.268, 7, 0xb5302a, 0.1);
-  m.cyl(0, 0.08, 0.11, 0, 0.235, 0.24, 7, IRON, 0.4);
-  m.cyl(0, 0.46, 0.49, 0, 0.24, 0.235, 7, IRON, 0.4);
+  powderKeg(m, x * 5 + z);
   m.pop();
 }
 

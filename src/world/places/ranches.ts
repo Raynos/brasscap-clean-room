@@ -14,7 +14,7 @@ import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPost, lanternBody, made, tent, trough, well } from '../props/town';
 import { coffeePot, cup, plates, turned } from './furniture';
-import { apple, ashlar, basin, bushel, drunk, plankBench, rocker, sackOf, towel, wallShelf } from './used';
+import { apple, ashlar, basin, bushel, drunk, plankBench, rocker, sackOf, stick, towel, wallShelf } from './used';
 import { shapeOf } from '../props/packs';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
@@ -473,7 +473,7 @@ function woodpile(m: MeshBuilder, len: number, rows: number): void {
     for (let i = 0; i < n; i++) {
       const x = -len / 2 + 0.15 + (r % 2) * 0.15 + i * 0.3;
       const c = vary(0x8a6a48, 0.72, 0.4);
-      m.rod([x, 0.14 + r * 0.25, -0.3], [x, 0.14 + r * 0.25, 0.3], 0.13, 0.13, 5, c, 0);
+      stick(m, x, 0.14 + r * 0.25, 0, 0.6 + 0.1 * (hash1(r * 9 + i) - 0.5), 0.145, c, r * 31 + i);
     }
   }
   for (const sx of [-1, 1]) tbox(m, sx * (len / 2 + 0.05), 0.5, 0, 0.09, 1.2, 0.09, WOOD.dark);
@@ -1612,6 +1612,77 @@ const moundOf = (L: number): { p: [number, number, number]; rx: number; rz: numb
   ];
 };
 
+/** Turf cut from a dry wash: brown under, its own dead grass on top. */
+const SOD: Col = 0x5c3a28;
+/**
+ * The bank laid in sods, as such a bank is: course on course round the mound `rings` draw, each block a spade's cut with
+ * its own slump, set back on the one below so that a ledge of dead grass shows. None across the stone face.
+ */
+function sods(m: MeshBuilder, rings: ReturnType<typeof moundOf>, seed: number): void {
+  const r = (k: number): number => hash1(seed + k * 3.31);
+  const at = (y: number, a: number, out: number): V3 => {
+    let i = 0;
+    while (i < rings.length - 2 && rings[i + 1]!.p[1] < y) i++;
+    const [p, q] = [rings[i]!, rings[i + 1]!];
+    const f = Math.min(1.1, (y - p.p[1]) / (q.p[1] - p.p[1]));
+    const mix = (u: number, v: number): number => u + (v - u) * f;
+    return [mix(p.p[0], q.p[0]) + Math.cos(a) * Math.max(0.1, mix(p.rx, q.rx) + out), y, mix(p.p[2], q.p[2]) + Math.sin(a) * Math.max(0.1, mix(p.rz, q.rz) + out)];
+  };
+  // (one side of a sod, its winding against the clock from outside: `at` runs with it, so the corners go in turned about)
+  const face = (a: V3, b: V3, c: V3, d: V3, lo: Col, hi: Col): void => quad(m, b, a, d, c, lo, lo, hi, hi);
+  const H = 0.27;
+  for (let c = 0; -0.3 + c * H < 2.3; c++) {
+    const y = -0.3 + c * H;
+    const [e0, e1] = [at(y, 0, 0), at(y, Math.PI / 2, 0)];
+    const round = 2 * Math.PI * Math.sqrt(((e0[0] - rings[0]!.p[0]) ** 2 + (e1[2] - rings[0]!.p[2]) ** 2) / 2);
+    // (cut with a spade, so no two of a length; the walk round the course ends where it ends)
+    let u = r(c * 97) * 0.4;
+    const end = u + round;
+    for (let j = 0; u < end - 0.15; j++) {
+      const k = c * 61 + j;
+      const len = Math.min(end - u, 0.34 + 0.5 * r(k));
+      const [a0, a1] = [(u / round) * 6.283, ((u + len - 0.012) / round) * 6.283];
+      u += len;
+      const am = (a0 + a1) / 2;
+      const mid = at(y, am, 0);
+      if (mid[2] > -0.66 && Math.abs(mid[0]) < 2.1) continue;
+      // each has slumped as it liked: out of its course, down at one end, worn round at the brow
+      const [o, h] = [-0.02 + 0.13 * r(k + 700), H * (0.86 + 0.26 * r(k + 900))];
+      const [s0, s1] = [0.09 * r(k + 1100), 0.09 * r(k + 1150)];
+      const [f0, f1] = [0.05 * r(k + 1200) - 0.02, 0.05 * r(k + 1250) - 0.02];
+      const foot = [at(y - 0.03 + f0, a0, o), at(y - 0.03, am, o + 0.05), at(y - 0.03 + f1, a1, o)] as const;
+      const waist = [at(y + h * 0.55 - s0, a0, o - 0.005), at(y + h * 0.5, am, o + 0.06), at(y + h * 0.55 - s1, a1, o - 0.005)] as const;
+      const brow = [at(y + h - s0, a0, o - 0.075), at(y + h, am, o - 0.03), at(y + h - s1, a1, o - 0.075)] as const;
+      const back = [at(y + H + 0.012, a0, -0.09), at(y + H + 0.03, am, -0.11), at(y + H + 0.012, a1, -0.09)] as const;
+      const e = shade(mixCol(SOD, EARTH, 0.35 * r(k + 300) ** 2), 0.72 + 0.4 * r(k + 500));
+      const dry = r(k + 1300);
+      const g = shade(mixCol(mixCol(0x94823f, 0x66693a, dry), SOD, 0.7 * r(k + 1500) ** 2), 0.78 + 0.36 * r(k + 1700));
+      for (const i of [0, 1] as const) {
+        face(foot[i]!, foot[i + 1]!, waist[i + 1]!, waist[i]!, shade(e, 0.55), e);
+        face(waist[i]!, waist[i + 1]!, brow[i + 1]!, brow[i]!, e, shade(mixCol(e, g, 0.55), 0.95));
+        face(brow[i]!, brow[i + 1]!, back[i + 1]!, back[i]!, g, shade(g, 0.7));
+      }
+      // its two ends, in the joint's own shade
+      face(at(y, a0, -0.1), foot[0], waist[0], at(y + h * 0.6, a0, -0.1), shade(e, 0.5), shade(e, 0.66));
+      face(foot[2], at(y, a1, -0.1), at(y + h * 0.6, a1, -0.1), waist[2], shade(e, 0.5), shade(e, 0.66));
+      // the turf's own grass, matted over the brow and hanging, a few blades of it still up
+      const blades = Math.round(len / 0.055);
+      for (let q = 0; q < blades; q++) {
+        const w = (q + r(k * 5 + q)) / blades;
+        const t = a0 + (a1 - a0) * w;
+        const by = y + h - (w < 0.5 ? s0 * (1 - 2 * w) : s1 * (2 * w - 1));
+        const wide = (0.03 + 0.03 * r(k * 7 + q)) / Math.max(0.6, round / 6.283);
+        const lean = (r(k * 11 + q) - 0.5) * 0.05;
+        const c0 = shade(g, 0.86 + 0.4 * r(k * 13 + q));
+        const up = r(k * 17 + q) > 0.72;
+        const tip = up ? at(by + 0.07 + 0.13 * r(k * 19 + q), t + lean, o + 0.02) : at(by - 0.05 - 0.13 * r(k * 19 + q), t + lean, o + 0.075);
+        const [l, rt] = [at(by + (up ? -0.01 : 0.012), t - wide, o - 0.045), at(by + (up ? -0.01 : 0.012), t + wide, o - 0.045)];
+        m.poly(up ? [rt, l, tip] : [l, rt, tip], c0, 0, 0, up);
+      }
+    }
+  }
+}
+
 /**
  * A root cellar: a stone face and a plank door let into a mound of earth.
  * Local frame: origin at the foot of the door, the door facing +z, the mound
@@ -1629,12 +1700,13 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
       // the mound: earth heaped over the vault, turfed with whatever would grow
       const cz = -L / 2 - 0.5;
       m.loft(
-        moundOf(L),
-        9,
+        moundOf(L).map((r) => ({ ...r, rx: r.rx * 0.93, rz: r.rz * 0.95, col: SOD })),
+        14,
         false,
         true,
         0.2,
       );
+      sods(m, moundOf(L), x * 3.7 + z);
       // the stone face, coursed round the doorway
       const CH = 0.3;
       const FW = 3.3;
@@ -1651,7 +1723,16 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
       }
       // wing walls stepping down either side of the dug way
       for (const sx of [-1, 1]) {
-        for (let k = 0; k < 3; k++) ashlar(m, sx * 0.98, 0.42 - k * 0.24, 0.42 + k * 0.52, 0.42, 1.15 - k * 0.3, 0.56, vary(STONE, 0.7, 0.36), k * 17 + sx * 3 + z, 'xXZ');
+        for (let k = 0; k < 3; k++) {
+          // (coursed as the face is, down to the dug ground)
+          const col = vary(STONE, 0.86, 0.24);
+          let y = 0.995 - k * 0.39;
+          for (let c = 0; y > -0.2; c++) {
+            const h = 0.25 + 0.08 * hash1(k * 7 + c * 3 + sx);
+            ashlar(m, sx * (0.98 + 0.03 * (hash1(k + c * 5.7) - 0.5)), y - h / 2, 0.42 + k * 0.52, 0.42, h - 0.014, 0.53, shade(mixCol(col, 0x9a8468, 0.6 * hash1(k * 3 + c * 11 + sx)), 0.84 + 0.3 * hash1(k * 5 + c * 13)), k * 17 + c * 5 + sx * 3 + z, c ? 'xXZ' : 'xXYZ');
+            y -= h;
+          }
+        }
       }
       // the bank itself: stones that came out of the hole, lying where the turf has let them show, and what took root
       {
@@ -1669,12 +1750,14 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
           const s = 0.05 + 0.13 * hash1(i * 5.1) ** 2;
           m.blob(px * 0.985, py, pz, s * 1.4, s, s * 1.15, 6, 3, shade(i % 3 ? mixCol(EARTH, STONE, 0.55) : STONE, 0.72 + 0.4 * hash1(i * 7.3)), 0);
         }
-        for (let i = 0; i < 54; i++) {
+        // (thickest along the crown, where the rain stands; it leans down the bank)
+        for (let i = 0; i < 64; i++) {
           const a = i * 2.39996 + 0.9;
-          const [px, py, pz] = on(0.5 + 2.7 * hash1(i * 2.9 + z) ** 1.4, a);
+          const [px, py, pz] = on(0.7 + 3.1 * hash1(i * 2.9 + z) ** 0.8, a);
           if (pz > -1.0) continue;
-          const kind = ['grass_a', 'weeds', 'grass_c', 'grass_b', 'sage'][i % 5]!;
-          if (made(m, kind, px * 0.97, py - 0.05, pz, a * 3, [1.1, 0.95 + 0.5 * hash1(i * 1.7), 1.1])) continue;
+          const kind = ['grass_a', 'grass_c', 'weeds', 'grass_b', 'grass_a', 'grass_c', 'sage', 'grass_b'][i % 8]!;
+          const k = 1.0 + 0.5 * hash1(i * 1.7);
+          if (made(m, kind, px, py - 0.04, pz, a * 3, [k, k, k])) continue;
           for (let q = 0; q < 5; q++) m.rod([px, py - 0.04, pz], [px + Math.cos(q * 1.3 + i) * 0.1, py + 0.18 + 0.1 * hash1(q + i), pz + Math.sin(q * 1.3 + i) * 0.1], 0.012, 0.002, 3, 0x9a8a4a, 0);
         }
       }
