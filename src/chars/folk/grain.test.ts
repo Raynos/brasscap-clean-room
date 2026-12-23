@@ -11,10 +11,14 @@ it('keeps the surface of all eight cloths byte-identical to the original full se
   expect(createHash('sha256').update(cloth).digest('hex')).toBe('f548c2f3b36c692d31fe28fd811a28c285382563de54948e5b93d4a897752874');
 });
 
-it('has scrollwork beside the plain cloth only, more cloth than paint, running on from tile to tile', () => {
+it('has scrollwork beside the plain cloth and sprigs beside the linen only, more cloth than paint, running on from tile to tile', () => {
   let elsewhere = 0;
-  for (let i = 3; i < 7 * layer; i += 4) if (px[i] !== 255) elsewhere++;
+  for (let i = 3; i < 7 * layer; i += 4) if (px[i] !== 255 && Math.floor(i / layer) !== 1) elsewhere++;
   expect(elsewhere).toBe(0);
+  let sprigs = 0;
+  for (let i = layer + 3; i < 2 * layer; i += 4) sprigs += px[i]! / 255;
+  expect(sprigs / S / S).toBeGreaterThan(0.03);
+  expect(sprigs / S / S).toBeLessThan(0.15);
   const paint = (x: number, y: number) => px[7 * layer + (y * S + x) * 4 + 3]! / 255;
   let much = 0;
   let seam = 0;
