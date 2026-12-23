@@ -2526,7 +2526,7 @@ export class Panels {
         ['holster', 'Draw / holster'],
         ['swap', 'Swap guns'],
         ['reload', 'Reload'],
-        ['mount', 'Whistle for your horse'],
+        ['mount', 'Call, mount or dismount'],
         ['interact', 'Talk, open, pick up'],
       ];
       return `<h4 class="pz-h">Controls</h4>${seg}<div class="ctl-g"><p><b>Left thumb</b> moves on the left. Push to the rim to run.</p><p><b>Right thumb</b> drags to look around.</p></div><ul class="ctl">${T.map(
