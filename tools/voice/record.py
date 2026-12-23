@@ -78,19 +78,29 @@ def jobs(kind, rnd="1"):
     write(f"brass-{kind}-{rnd}.json", rows, f"{VOX if kind == 'vox' else ''} --out {OUT}/{kind}-{rnd} --takes {TAKES[kind]} --seed {int(rnd) * 10 + 1}")
 
 
-NUM = {"eleven": "11", "thirty": "30", "forty": "40", "sixty": "60", "four": "4", "nine": "9", "six": "6", "ten": "10", "one": "1", "two": "2"}
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
+# the same sounds, spelled another way by the listener
+SAME = {"wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay"}
+
+
+def words(n):
+    """A number as it is said: the listener writes 20 and the script says twenty."""
+    if n < 20:
+        return ONES[n]
+    if n < 100:
+        return TENS[n // 10] + (" " + ONES[n % 10] if n % 10 else "")
+    k, name = (1000, "thousand") if n >= 1000 else (100, "hundred")
+    return f"{words(n // k)} {name}" + (" " + words(n % k) if n % k else "")
 
 
 def norm(s):
     s = re.sub(r"\[.*?\]", "", s.lower()).replace("’", "'")
-    s = re.sub(r"fifty[- ]eight", "58", s)
-    s = re.sub(r"fifty[- ]nine", "59", s)
+    s = re.sub(r"(\d),(\d{3})", r"\1\2", s)
     s = re.sub(r"\$(\d+)", r"\1 dollars", s)
-    s = re.sub(r"[-–—]", " ", s)
-    # (the same sounds, spelled another way by the listener)
-    s = s.replace("alright", "all right").replace("practicing", "practising").replace("seto", "sato")
-    s = re.sub(r"\bcrowe\b", "crow", s).replace("scatter gun", "scattergun").replace("long rope", "longrope").replace("pharaoh", "faro").replace("lampposts", "lamp posts")
-    return [NUM.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).split()]
+    s = re.sub(r"[-–—:]", " ", s)
+    s = re.sub(r"\d+", lambda m: f" {words(int(m.group()))} ", s)
+    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).split()).split()
 
 
 def errors(a, b):
