@@ -10,7 +10,7 @@
 //   __fight.report()   // how long, how much of it she could not be hit, every warning's length
 (() => {
   const { game: g, bus, THREE } = window.__bc;
-  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, swings: 0, tonics: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, log: [], falls: 0, deaths: 0, off: 0, where: '' };
+  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, log: [], falls: 0, deaths: 0, off: 0, where: '' };
   let BOSS = '';
   let o = {};
   let n = 0;
@@ -86,6 +86,10 @@
   const at = () => `${(g.time - Q.t0).toFixed(0)}s`;
   bus.on('banner', (e) => Q.log.push(`${at()} ${e.title}`));
   bus.on('toast', (e) => Q.log.push(`${at()} "${e.text}"`));
+  // (drunk, not only tapped for: the bottle has a wait on it)
+  bus.on('sfx', (e) => {
+    if (e.name === 'drink') Q.drunk++;
+  });
   bus.on('enemy:killed', (e) => {
     if (e.defId === BOSS && Q.won < 0) Q.won = g.time;
   });
@@ -253,7 +257,7 @@
       taken: Q.taken,
       hits: Q.hits,
       hp: `${g.state.hp}/${g.state.maxHp}`,
-      tonics: Q.tonics,
+      drunk: Q.drunk, tonics: Q.tonics,
       rolls: Q.rolls,
       shots: Q.shots,
       swings: Q.swings,

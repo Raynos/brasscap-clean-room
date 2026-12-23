@@ -16,6 +16,8 @@ import { cameFrom, closeSpeed, MEND, MEND_AFTER, OPEN } from '../blows-logic';
 import { armourFactor, plateOf } from './foe-logic';
 import { RISE } from './body';
 import { CLEAR, RISE_REACH, clearSpot, fairAttack } from './fair-logic';
+import { SWEEP } from './queen-foe';
+import { tailCrosses } from '../../chars/queenMoves';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
 
 /** What a mob needs from the world around it (the Mobs manager provides it). */
@@ -124,6 +126,8 @@ const CORPSE_SINKS = 3.2;
 /** How far under its own spot a boss will step down, m. */
 const BOSS_FLOOR = 2.5;
 const KNEE = 0.55;
+/** Whoever's feet are this far over the roof is over the Queen's tail, m. */
+const TAIL_TOP = 0.75;
 
 export class Mob implements MobView {
   readonly uid = nextUid++;
@@ -346,6 +350,7 @@ export class Mob implements MobView {
   }
   /** Centre of mass in the world. */
   center(out: THREE.Vector3): THREE.Vector3 {
+    if (this.body.mass?.(out)) return out;
     return out.copy(this.wpos).setY(this.wpos.y + this.height * 0.55);
   }
 
@@ -424,13 +429,30 @@ export class Mob implements MobView {
       this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
       this.body.strikeAt?.(this.to, this.pos, this.yaw);
       this.body.attack(a);
+    } else if (a.kind === 'deck') {
+      this.to.copy(a.at);
+      this.hpWas = this.hp;
+      this.swept = 0;
+      // (her tail is its own warning: it is over the roofs for all to see. The others are painted, the length of the car)
+      if (a.move !== 'sweep') {
+        this.toWorld(_a.copy(this.to));
+        this.host.warn(_a.x, _a.y, _a.z, a.half + 0.6, a.windup, this.frame?.node ?? null, this.frame?.deck);
+      }
+      this.body.strikeAt?.(this.to, this.pos, this.yaw, a.way);
+      this.body.attack(a);
     } else if (a.kind === 'erupt') {
       this.toWorld(_a.copy(this.to));
       this.body.warnEruption?.(_a, a.windup);
       this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
-    } else this.body.attack(a);
+    } else {
+      if (a.kind === 'spit') this.body.strikeAt?.(this.to, this.pos, this.yaw);
+      this.body.attack(a);
+    }
     return true;
   }
+  /** Her health when a `deck` attack began, and how far its sweep has come. */
+  private hpWas = 0;
+  private swept = 0;
   /** Where it will come up next, and when it may look for a place again (looking is a few hundred rays). */
   private rise = new THREE.Vector3();
   private riseAt = -1;
@@ -595,7 +617,7 @@ export class Mob implements MobView {
   /** One that no blade turns: get out of the way of it. */
   get grave(): boolean {
     const a = this.cur;
-    return !!a && !this.dead && !this.turnable && (a.kind === 'melee' || a.kind === 'aoe' || a.kind === 'charge' || a.kind === 'leap' || a.kind === 'swoop');
+    return !!a && !this.dead && !this.turnable && (a.kind === 'melee' || a.kind === 'aoe' || a.kind === 'deck' || a.kind === 'charge' || a.kind === 'leap' || a.kind === 'swoop');
   }
 
   /** Thrown along `dir` (world) at `speed` m/s; heavy ones less. */
@@ -1243,6 +1265,32 @@ export class Mob implements MobView {
           host.vfx.dust(_a, 3);
           const d = Math.hypot(p.x - this.to.x, p.z - this.to.z);
           if (d < a.radius && Math.abs(p.y - this.to.y) < 2.6) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'blast' });
+        }
+        done(a.windup + a.recover);
+        return 'hold';
+      }
+      case 'deck': {
+        // hurt enough while it is still coming, she lets go of it
+        if (a.loose && t < a.windup && this.hpWas - this.hp > this.maxHp * a.loose) {
+          this.callOff();
+          this.staggerT = Math.max(this.staggerT, 1.6);
+          this.body.stagger();
+          host.script('queen:loosed', a.move);
+          return 'hold';
+        }
+        const near = Math.abs(p.x - this.to.x) < 3 && p.y - this.to.y < 3 && this.to.y - p.y < 1.5;
+        const along = p.z - this.to.z;
+        if (a.move === 'sweep') {
+          const act = THREE.MathUtils.clamp((t - a.windup) / SWEEP + 0.5, 0, 1);
+          const side = this.body.side?.() ?? 1;
+          if (near && !this.fired && tailCrosses(along * side, 0, this.swept, act)) {
+            this.fired = true;
+            if (p.y - this.to.y < TAIL_TOP && !p.rolling) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'blast' });
+          }
+          this.swept = act;
+        } else if (t >= a.windup && !this.fired) {
+          this.fired = true;
+          if (near && Math.abs(along) < a.half + 0.4) host.hurtPlayer(this, a.mult, { knockback: a.knockback, kind: 'blast' });
         }
         done(a.windup + a.recover);
         return 'hold';

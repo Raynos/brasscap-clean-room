@@ -107,7 +107,7 @@ export const HAZARD_TICK = 1.0;
  * goes out over the top); a mark painted on the ground is its own warning.
  */
 export function inSight(a: Attack, at: { x: number; y: number; z: number }): boolean {
-  if (a.kind === 'erupt' || (a.kind === 'aoe' && a.at !== 'self')) return true;
+  if (a.kind === 'erupt' || a.kind === 'deck' || (a.kind === 'aoe' && a.at !== 'self')) return true;
   const ahead = at.z < 1 && at.z > -1;
   if (a.kind === 'swoop') return ahead && Math.abs(at.x) < 0.9 && at.y < 0.6 && at.y > -0.9;
   return ahead && Math.abs(at.x) < 1;

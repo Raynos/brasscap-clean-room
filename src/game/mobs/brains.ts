@@ -146,7 +146,7 @@ interface Move {
 }
 
 function choose(m: MobView, moves: readonly Move[]): Attack | null {
-  const ok = moves.filter((mv) => m.dist <= mv.max && m.dist >= (mv.min ?? 0));
+  const ok = moves.filter((mv) => mv.w > 0 && m.dist <= mv.max && m.dist >= (mv.min ?? 0));
   if (!ok.length) return null;
   let total = 0;
   for (const mv of ok) total += mv.w;
@@ -1197,6 +1197,9 @@ const BORE_BITE: Attack = { kind: 'aoe', anim: 'bite', windup: 1.5, recover: 2.2
  * Up, she rears over the cars and strikes at whoever is on the roofs. Each
  * third of her health drives her off: under, across, and up on the other side.
  */
+/** Hurt this share of her health while her loop stands open, and she lets go of the car. */
+const COIL_LOOSE = 0.035;
+
 const queenFight: Fight = (m) => {
   const mem = m.mem;
   mem.side ??= 1;
@@ -1251,13 +1254,38 @@ const queenFight: Fight = (m) => {
     fire(m, { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: BRASS.lodged, radius: 3.4, mult: 1.6, at: brass, knockback: 2.5, armored: true });
     return;
   }
+  // the car they are on, as the hunt has measured it (none of what is done to a whole car without one)
+  const half = mem.carHalf ?? 0;
+  const car = { x: mem.carX ?? 0, y: mem.carY ?? 0, z: mem.carZ ?? 0 };
+  const has = half > 0 ? 1 : 0;
+  // (from the end of it that is further from them: it is all in front of them, and the way off is behind)
+  const way = m.player.z > car.z ? -1 : 1;
+  // never the same twice running: each is told by her outline, and one that repeats is not read again
+  const w = (move: number, n: number): number => (mem.last === move ? 0 : n);
+  const moves: Attack[] = [
+    // her head low, one drop at her lips: silver, lobbed onto the roofs
+    { kind: 'spit', windup: 1.5 * e + 0.2, recover: 0.8, speed: 20, radius: 1.5, mult: 0.7, count: 3 + ph, fan: 28 + 8 * ph, arc: true },
+    // folded over them, snout down: the whole length of her across the car
+    { kind: 'aoe', anim: 'slam', windup: 1.75 * e + 0.1, recover: 1.1, radius: 3.4, mult: 1.6, at: 'player', knockback: 2.5, armored: true },
+    // (the two with her tail are longer after: it goes down before her head is up again)
+    // her tail drawn back, and across the roofs: over it, or under
+    { kind: 'deck', move: 'sweep', windup: 2.2 * e + 0.5, recover: 2.2, mult: 1.3, at: { x: car.x, y: car.y, z: m.player.z }, half: 13, knockback: 4, armored: true },
+    // up beside the car out of the ground, under their feet
+    { kind: 'aoe', anim: 'below', windup: 1.8, recover: 1.0, radius: 3, mult: 1.5, at: 'player', knockback: 5, armored: true },
+    // a loop round the car, and closed: off it, or hurt her till she lets go
+    { kind: 'deck', move: 'coil', windup: 3.2, recover: 2.6, mult: 1.9, at: car, half, way, knockback: 3, loose: COIL_LOOSE, armored: true },
+    // from the end of the car, the whole length of it
+    { kind: 'deck', move: 'breath', windup: 2.7, recover: 1.7, mult: 1.6, at: car, half, way, knockback: 2, armored: true },
+  ];
   const a = choose(m, [
-    // silver, lobbed onto the roofs
-    { a: { kind: 'spit', windup: 1, recover: 0.8, speed: 20, radius: 1.5, mult: 0.7, count: 3 + ph, fan: 28 + 8 * ph, arc: true }, w: 3, max: 1e3 },
-    // the whole length of her, down across the car
-    { a: { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: 1.1, radius: 3.4, mult: 1.6, at: 'player', knockback: 2.5, armored: true }, w: 3, max: 1e3 },
+    { a: moves[0]!, w: w(0, 3), max: 1e3 },
+    { a: moves[1]!, w: w(1, 3), max: 1e3 },
+    { a: moves[2]!, w: w(2, 3 * has), max: 1e3 },
+    { a: moves[3]!, w: w(3, ph >= 2 ? 2 : 0), max: 1e3 },
+    { a: moves[4]!, w: w(4, ph >= 2 ? 2.5 * has : 0), max: 1e3 },
+    { a: moves[5]!, w: w(5, ph >= 3 ? 3 * has : 0), max: 1e3 },
   ]);
-  if (a) fire(m, a, ph >= 3 ? 0.7 : 0.9);
+  if (a && fire(m, a, ph >= 3 ? 0.7 : 0.9)) mem.last = moves.indexOf(a);
 };
 
 const THUNDER_LINES = ['*the mesa trembles*', '*Old Thunder bellows*', '*the High Rim cracks open*'];

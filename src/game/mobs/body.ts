@@ -30,7 +30,7 @@ export interface Body {
   /** Its feet find the ground themselves, so it is told its true speed even through a lunge it does not walk. */
   readonly strides?: boolean;
   /** Told where the blow will land just before `attack`: in the frame it stands in, with where it stands and its facing. */
-  strikeAt?(at: THREE.Vector3, pos: THREE.Vector3, yaw: number): void;
+  strikeAt?(at: THREE.Vector3, pos: THREE.Vector3, yaw: number, way?: 1 | -1): void;
   /** Start the animation for an attack whose blow lands after `a.windup`. */
   attack(a: Attack): void;
   /** Guns: bring the weapon up (0..1) at a pitch. */
@@ -55,6 +55,12 @@ export interface Body {
   skew?(): number;
   /** Where its weapon is, for a glint. */
   edge?(out: THREE.Vector3): THREE.Vector3;
+  /** The middle of what there is to shoot at, where that is not over its feet: false if it is. */
+  mass?(out: THREE.Vector3): boolean;
+  /** And the balls it is made of just now, in the world, for a shot to meet: null for the plain capsule. */
+  balls?(): readonly { at: THREE.Vector3; r: number }[] | null;
+  /** Which way along the train it is working from, by the frame's z. */
+  side?(): 1 | -1;
   update(dt: number): void;
   head(out: THREE.Vector3): THREE.Vector3;
   muzzle(out: THREE.Vector3): THREE.Vector3;

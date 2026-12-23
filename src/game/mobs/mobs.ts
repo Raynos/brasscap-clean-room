@@ -601,6 +601,24 @@ export class Mobs implements System, MobHost {
     let head = false;
     for (const m of this.list) {
       if (!m.targetable) continue;
+      // (one that has bent itself out of a plain capsule is met where it is)
+      const balls = m.body.balls?.();
+      if (balls) {
+        for (const q of balls) {
+          const x = origin.x - q.at.x;
+          const y = origin.y - q.at.y;
+          const z = origin.z - q.at.z;
+          const b = x * dir.x + y * dir.y + z * dir.z;
+          const disc = b * b - (x * x + y * y + z * z - q.r * q.r);
+          if (disc < 0) continue;
+          const t = Math.max(0, -b - Math.sqrt(disc));
+          if (-b + Math.sqrt(disc) < 0 || t >= bestT) continue;
+          bestT = t;
+          best = m;
+          head = false;
+        }
+        continue;
+      }
       const r = m.radius * 1.08 + 0.05;
       // closest approach of the ray to the capsule's axis (a vertical segment)
       const y0 = m.wpos.y + r * 0.6;

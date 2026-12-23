@@ -659,6 +659,25 @@ describe('bosses', () => {
     expect(m.hazards.some((h) => h.kind === 'steam')).toBe(true);
   });
 
+  it('has six moves in the open, more of them each time she is driven off, and never the same twice running', () => {
+    const named = (a: Attack): string => (a.kind === 'deck' ? a.move : a.kind === 'aoe' ? (a.anim ?? '') : a.kind);
+    const seen = (hp: number): string[] => {
+      const { m, b } = setup('boss_silver_queen', 5);
+      m.hp = hp;
+      m.player.z = 18;
+      Object.assign(m.mem, { carHalf: 6, carX: 0, carY: 4, carZ: 18 });
+      run(m, b, 240, (q) => { q.aggro = true; });
+      const list = m.attacks.map((x) => named(x.a));
+      for (let i = 1; i < list.length; i++) expect(list[i]).not.toBe(list[i - 1]);
+      // each is over a second in coming
+      for (const x of m.attacks) if (x.a.kind !== 'erupt') expect(x.a.windup, named(x.a)).toBeGreaterThan(1.2);
+      return [...new Set(list)].filter((k) => k !== 'erupt').sort();
+    };
+    expect(seen(0.9)).toEqual(['slam', 'spit', 'sweep']);
+    expect(seen(0.5)).toEqual(['below', 'coil', 'slam', 'spit', 'sweep']);
+    expect(seen(0.2)).toEqual(['below', 'breath', 'coil', 'slam', 'spit', 'sweep']);
+  });
+
   it('the Silver Queen strikes at the roofs, and each third of her health drives her off to the other side', () => {
     const { m, b } = setup('boss_silver_queen');
     m.player.x = 15;
