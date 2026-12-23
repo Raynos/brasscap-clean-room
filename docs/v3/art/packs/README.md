@@ -120,6 +120,8 @@ of the running and jumping path. The caboose and flatcar are compressed.
 | [06 Plants](c06-plants.jpg) | Sage, two grasses, prickly pear, agave |
 | | Saguaro in three ages, cholla, ocotillo, dead brush |
 | | Juniper, cottonwood, pebbles, ruts, dung, hoofprints |
+| [06b Mesquite](c06b-mesquite.jpg) | Fan, wind lean, open fork, dead fork |
+| | Fallen honey mesquite pods, two sizes of tumbleweed |
 | [11 Livery](c11-livery.jpg) | Saddle, rail, doors, stall, bridle, collar |
 | | Blankets, hay bales, straw, feed bin, forge, anvil |
 | | Horseshoes, pitchfork |
@@ -132,6 +134,19 @@ of the running and jumping path. The caboose and flatcar are compressed.
 **06** The spare twig after the saguaros is stray. Use the three forms
 at 2.6, 4.2 and 6.6 m. The large one needs staggered elbows. Use the
 game's 5.4 m two-arm variant as well. Ruts must match the wagon track.
+
+**06b** Keep three twists starting at soil level. Leave sky between
+six low leaf masses. The crowns run gold in the painting. Start with
+the olive in `nature.ts` and use honey on the tips. The fan is tall
+beside the courier. Aim for 2.7 m high by 5.6 m across before scatter.
+The lower row enlarges both ground props. Try 18 cm for one fallen pod
+and 0.55 / 1.05 m across for the two tumbleweeds. At 60 m let the pods
+vanish and preserve the spaces between the main limbs.
+
+Near tree target, 780 triangles. Allow 180 for three five-sided trunks,
+144 for twelve fork segments, 240 for six folded crowns, 144 for the
+drooping fringe and 72 for roots and broken ends. Cut the fringe into
+flat toothed fans. Keep the dead fork open against the skyline.
 
 **11** Raise the rail until the stirrups and long strap clear the dirt.
 The doors look narrow beside the tack. Size the opening for the mare.
