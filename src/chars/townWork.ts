@@ -43,6 +43,20 @@ const wrist = new Vector3(), offset = new Vector3();
 const q = new Quaternion(), rootQ = new Quaternion(), angles = new Euler();
 const smooth = (x: number) => x <= 0 ? 0 : x >= 1 ? 1 : x*x*(3-2*x);
 
+// The mare faces across the worker. Skin each contact point in the same
+// two bone frames as her barrel, then map it back to the worker's axes.
+const ribs = new Vector3(), loin = new Vector3();
+function onFlank(horse: Steed, grip: Vector3, bristles: number) {
+  const { bones, rest, index } = horse.rig;
+  const body = index.body, chest = index.chest;
+  const x = horse.root.position.z - grip.z - bristles;
+  const w = smooth((grip.x + .2) / .62);
+  loin.set(x, grip.y, grip.x).sub(rest[body]);
+  ribs.copy(loin).sub(rest[chest]).applyMatrix4(bones[chest].matrix);
+  loin.lerp(ribs, w).applyMatrix4(bones[body].matrix);
+  grip.set(loin.z, loin.y, horse.root.position.z - loin.x - bristles);
+}
+
 /** A tool drives both hands, never the reverse. Grip points are in body space.
  * Only the mare needs her own transform when the worker walks away. */
 export class TownWork {
@@ -196,11 +210,16 @@ export class TownWork {
         // A hand-keyed stroke down the flank. The near wall of the barrel
         // is 31 cm out at the ribs, tapering to 28.5 by the withers.
         const stroke = smooth(u/.65) * (1-smooth((u-.65)/.35));
-        this.horse!.update(dt);
+        const horse = this.horse!;
+        horse.update(dt);
+        horse.rig.root.updateMatrix();
+        horse.rig.bones[horse.rig.index.chest].updateMatrix();
         // Round the upper facet before drawing straight down the broad ribs.
         const reach = .457 - .024 * stroke + .027 * (1 - smooth(stroke / .21));
         right.set(-.168+.182*stroke,1.333-.232*stroke,reach);
         left.set(.238,1.259,.516);
+        onFlank(horse, right, .078);
+        onFlank(horse, left, 0);
         tool.position.copy(right);
         tool.rotation.z = -.31+.22*stroke;
         bend = .219+.081*stroke; twist = .115; gaze = .09+.157*stroke;
