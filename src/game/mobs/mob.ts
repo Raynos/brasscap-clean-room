@@ -165,6 +165,8 @@ let looking: Mob | null = null;
 
 /** This near, metres, something asleep in the ground feels whoever walks over it. */
 const TREAD = 6;
+/** Seconds under the ground with no clear place to come up before it takes any floor there is. */
+const ANY_FLOOR = 12;
 
 export class Mob implements MobView {
   readonly uid = nextUid++;
@@ -529,15 +531,17 @@ export class Mob implements MobView {
     const clear = Math.max(CLEAR, this.body.radius + 1);
     const head = Math.max(6, this.body.height * 1.3);
     let y = 0;
-    const seek = (x: number, py: number, z: number, reach: number) => {
+    const seek = (x: number, py: number, z: number, reach: number, room = clear, over = head) => {
       const ok = (cx: number, cz: number) => {
-        const g = clearGround(ph, cx, py, cz, clear, head);
+        const g = clearGround(ph, cx, py, cz, room, over);
         if (g !== null) y = g;
         return g !== null;
       };
       return clearSpot(x, z, reach, Math.atan2(this.pos.x - x, this.pos.z - z), ok);
     };
-    const at = (this.dist < 6 && Math.abs(this.dy) < 2 ? seek(p.x, p.y, p.z, RISE_REACH) : null) ?? seek(this.pos.x, this.pos.y, this.pos.z, RISE_REACH);
+    const at = (this.dist < 6 && Math.abs(this.dy) < 2 ? seek(p.x, p.y, p.z, RISE_REACH) : null) ?? seek(this.pos.x, this.pos.y, this.pos.z, RISE_REACH)
+      // (in a shaft there is no such place at all, and nobody can strike it under there: any floor somebody could stand on, then)
+      ?? (this.stateTime > ANY_FLOOR * (this.def.boss ? 2 : 1) ? seek(this.pos.x, this.pos.y, this.pos.z, RISE_REACH, 0.8, 2.2) : null);
     this.riseAt = at ? -1 : this.time + 0.4;
     if (!at) return false;
     this.rise.set(at.x, y, at.z);
