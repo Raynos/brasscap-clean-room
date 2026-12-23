@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { BodyDraw } from '../../game/body-draw';
 import { DRAW } from '../../game/hands-logic';
 import { HumanAnim } from '../humanAnim';
-import { buildHumanoid } from '../humanoid';
+import { B, buildHumanoid } from '../humanoid';
 import { lookFor } from '../looks';
 import { buildWeapon } from '../weapons';
 import { floats, view, type FolkFile, type FolkInfo } from './file';
@@ -120,6 +120,23 @@ describe("the courier's coat holds together", () => {
     if (process.env.COAT) console.log(name.padEnd(34), 'seam', (s.gape * 1000).toFixed(1), 'mm, stretch', (s.long * 1000).toFixed(0), 'mm', s.where);
     expect(s.gape).toBeLessThan(0.004);
     expect(s.long, s.where).toBeLessThan(STRETCH);
+  });
+
+  it('lies down behind the saddle at a gallop, and does not stand up over the back', () => {
+    const { h, a } = body();
+    a.seated = 1;
+    a.forward = 1;
+    a.play('ride');
+    let top = -1;
+    for (let f = 0; f < 60; f++) {
+      h.root.position.set(0, 0, (f / 30) * 13);
+      a.update(1 / 30);
+      h.root.updateMatrixWorld(true);
+      const hips = h.rig.bones[B.hips]!.getWorldPosition(new Vector3()).y;
+      // the far end of each tail: 0.35 m below its lower bone
+      for (const b of [B.tailL2, B.tailR2]) top = Math.max(top, new Vector3(0, -0.35, 0).applyMatrix4(h.rig.bones[b]!.matrixWorld).y - hips);
+    }
+    expect(top).toBeLessThan(0.12);
   });
 
   it('drawing', () => {
