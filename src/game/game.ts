@@ -60,8 +60,7 @@ import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
-import { lookFor } from '../chars/looks';
-import { drifterOf } from '../story/drifters';
+import { drifterOf, type Drifter } from '../story/drifters';
 import { Story } from '../story/story';
 
 /** Anything that wants a tick. */
@@ -212,15 +211,23 @@ export class Game {
     const q = new URLSearchParams(location.search);
     // Once a new drifter has been chosen their download can overlap building
     // the world. Continue still waits for a validated save before picking.
-    const courier = (look: ReturnType<typeof lookFor> | undefined) => import('../chars/folk/folk')
-      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
-      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
-    let chosen: ReturnType<typeof courier> | undefined;
+    const loadRider = async ({ body, look }: Drifter) => {
+      try {
+        const { makeFolk } = await import('../chars/folk/folk');
+        const rider = await makeFolk(body, { tier: g.gfx.tier.name, look, renderer: g.gfx.renderer });
+        rider.who = 'player';
+        return rider;
+      } catch (e) {
+        console.warn(`${body} could not be loaded; the old body stands in`, e);
+        return undefined;
+      }
+    };
+    let chosen: ReturnType<typeof loadRider> | undefined;
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
       // Use the connection during mesh assembly, after the terrain bytes are in.
-      if (f >= 0.6 && answer?.what === 'new' && answer.drifter === 0 && !q.has('oldbody'))
-        chosen ??= courier(drifterOf(answer.drifter).look);
+      if (f >= 0.6 && answer?.what === 'new' && !q.has('oldbody'))
+        chosen ??= loadRider(drifterOf(answer.drifter));
       performance.mark('boot:ground ' + f);
       if (f <= 0.6) load.set('fetch', f / 0.6);
       else load.set('terrain', (f - 0.6) / 0.4);
@@ -301,9 +308,9 @@ export class Game {
     }
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
-    const look = pick == null ? undefined : drifterOf(pick).look;
-    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await (chosen ?? courier(look));
-    g.player = new Player(physics, g.gfx.scene, look, body);
+    const rider = drifterOf(pick);
+    const body = q.has('oldbody') ? undefined : await (chosen ?? loadRider(rider));
+    g.player = new Player(physics, g.gfx.scene, pick == null ? undefined : rider.look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
     // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
@@ -313,7 +320,7 @@ export class Game {
     guardDevice(g);
     performance.mark('boot:player');
     g.state = new PlayerState(saved?.data ?? newGame());
-    if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
+    if (q.has('drifter')) g.state.setFlag('drifter', rider.id);
     g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale, mark };
     const at = q.get('at');
     const start = poi(q.get('poi') ?? 'north_trailhead');
