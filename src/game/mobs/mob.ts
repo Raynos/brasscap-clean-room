@@ -222,6 +222,13 @@ export class Mob implements MobView {
   // attack in progress
   private cur: Attack | null = null;
   private atkT = 0;
+  /** The attack it is in, and how far into it (the sound asks). */
+  get blow(): Attack | null {
+    return this.cur;
+  }
+  get blowT(): number {
+    return this.atkT;
+  }
   private fired = false;
   private shots = 0;
   private shotT = 0;
