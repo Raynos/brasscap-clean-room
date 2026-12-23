@@ -193,6 +193,8 @@ export class Mob implements MobView {
   hitAt = -99;
   /** Called off (a happening's pack after it ends): walks away from the drifter until out of sight, then goes. */
   leaving = false;
+  /** ...and runs for it, rather than walks. */
+  routed = false;
   leaveT = 0;
   /** Brought in for a while (a happening): once it calms down it leaves rather than settle where it stood. */
   transient = false;
@@ -973,7 +975,7 @@ export class Mob implements MobView {
       dx = dx - dz * 1.5 * s;
       dz = dz + ox * 1.5 * s;
     }
-    this.move(dx, dz, this.def.speed * (this.rider ? 0.8 : 0.7));
+    this.move(dx, dz, this.def.speed * (this.routed ? 1.25 : this.rider ? 0.8 : 0.7));
   }
 
   /** Slide along the ground, refusing walls and long drops. */

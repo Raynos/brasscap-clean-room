@@ -368,6 +368,7 @@ export class Mobs implements System, MobHost {
       if (!near || now < st.nextAt) continue;
       if (s.ifFlag && !g.state.getFlag(s.ifFlag)) continue;
       if (s.unlessFlag && g.state.getFlag(s.unlessFlag) && !daily?.reopens(s)) continue;
+      if (this.barred?.(s)) continue;
       // don't pop back to life right in front of the player. (One only put away is another
       // matter: a ride in to a hitching post, or a ladder down onto a landing, must find
       // whoever lives there at home, or a boss who never comes back is never there at all.)
@@ -391,13 +392,17 @@ export class Mobs implements System, MobHost {
     }
   }
 
+  /** Who does not come, though no flag of the save says so yet (the Deacon's flock, once he is down). */
+  barred: ((s: SpawnDef) => boolean) | null = null;
+
   /**
    * Call one off (a happening that ended): it stops fighting, walks away from
    * the drifter, and is put away once out of their sight.
    */
-  dismiss(m: Mob): void {
+  dismiss(m: Mob, run = false): void {
     if (m.dead || m.gone || m.leaving) return;
     m.leaving = true;
+    m.routed = run;
     m.leaveT = 0;
     m.slot = false;
     m.setAggro(false);
