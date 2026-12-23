@@ -186,7 +186,7 @@ export function shell(m: MeshBuilder, s: HollowSpec): void {
   } else quad(m, [-a, h - 0.02, -dep + T], [a, h - 0.02, -dep + T], [a, h - 0.02, -T], [-a, h - 0.02, -T], shade(GLASS_DIM, 0.3));
 }
 
-/** A hollow building's walls, floor and roof as boxes, with its doors left open. */
+/** A hollow building's walls and floor as boxes, with its doors left open, and its roof. */
 export function hollowSolids(d: Dresser, s: HollowSpec): void {
   const { x, z, yaw, gy, w, dep, h, fl } = s;
   const t = THICK / 2;
@@ -209,7 +209,15 @@ export function hollowSolids(d: Dresser, s: HollowSpec): void {
   for (const sx of [-1, 1]) box(sx * (w / 2 - t), h / 2 - 0.3, -dep / 2, t, hy, dep / 2);
   box(0, h / 2 - 0.3, -dep + t, w / 2, hy, t);
   box(0, fl / 2 - 0.3, -dep / 2, w / 2, fl / 2 + 0.3, dep / 2);
-  box(0, h + 0.47, -dep / 2, w / 2, 0.53, dep / 2);
+  gableSolid(d, x, z, yaw, gy, w, dep, h, h - 0.06);
+}
+
+/** The roof of a town building as a body meets it: two slopes over its walls, as frontier.ts draws them, solid down to `from`. */
+export function gableSolid(d: Dresser, x: number, z: number, yaw: number, gy: number, w: number, dep: number, h: number, from: number): void {
+  const eave = h + 0.05;
+  // (the drawn ridge sags between its gables, more the longer it is: half of that here)
+  const ridge = eave + (w / 2) * 0.4 - 0.02 - 0.006 * dep;
+  d.prism(x, z, yaw, gy, [[-w / 2, from], [w / 2, from], [w / 2, eave], [0, ridge], [-w / 2, eave]], -dep, 0);
 }
 
 /** The room itself: its lining, then what is in it. */
@@ -754,8 +762,8 @@ function saloon(c: RoomCtx): void {
   });
   shadeLamp(m, BX + 0.35, fl + 2.45, BZ + 1.6, G - 0.05);
   shadeLamp(m, BX + 0.35, fl + 2.45, BZ - 1.8, G - 0.05);
-  c.light(BX + 0.1, fl + 2.1, BZ + 1.5, 5.5, 1.3);
-  c.light(BX + 0.1, fl + 2.1, BZ - 1.7, 5.5, 1.3);
+  c.light(BX + 0.1, fl + 2.1, BZ + 1.5, 5.5, 0.95);
+  c.light(BX + 0.1, fl + 2.1, BZ - 1.7, 5.5, 0.95);
 
   // ---- the piano against the back wall, its stool, a picture either side
   put(m, -3.0, fl, zb, 0, () => piano(m));
@@ -769,8 +777,8 @@ function saloon(c: RoomCtx): void {
   sconce(m, 1.3, G + 1.6);
   sconce(m, -1.3, G + 1.6);
   m.pop();
-  c.light(-2.9, fl + 2.1, zb + 1.0, 6, 0.7);
-  c.light(0, G + 1.7, zb + 1.1, 7, 1.1);
+  c.light(-2.9, fl + 2.1, zb + 1.0, 6, 0.52);
+  c.light(0, G + 1.7, zb + 1.1, 7, 0.8);
 
   // ---- the stove in the corner by the piano, its pipe going up through both storeys and the roof
   put(m, c.flue[0], fl, c.flue[1], 0.5, () => stove(m, top + roofRise(14) * (1 - Math.abs(c.flue[0]) / hx) - fl));
@@ -831,8 +839,8 @@ function saloon(c: RoomCtx): void {
   });
   // the wheel, from the middle truss
   wheelLamp(m, -0.6, G + 0.5, -6, top - 0.28, 1.05);
-  c.light(-0.6, G + 0.5, -6, 8.5, 0.8);
-  c.light(-1.3, fl + 1.6, -5.1, 4.5, 0.8);
+  c.light(-0.6, G + 0.5, -6, 8.5, 0.6);
+  c.light(-1.3, fl + 1.6, -5.1, 4.5, 0.6);
   // barrels and a crate under the stair's head, where the stock is waiting to be carried in
   barrel(m, -6.3, -9.0, fl, WOOD.raw);
   barrel(m, -6.25, -9.75, fl, WOOD.raw);
@@ -1077,10 +1085,11 @@ function guns(c: RoomCtx): void {
   c.solid(-hx + 0.19, fl + 0.95, -1.75, 0.2, 0.95, 0.98);
   put(m, hx, fl, -1.7, -Math.PI / 2, () => gunRack(m, 8, 0x3a281c, 9));
   c.solid(hx - 0.12, fl + 0.7, -1.7, 0.13, 0.7, 0.7);
-  put(m, 2.6, fl, -0.55, 0.3, () => {
+  // (in the corner: whoever pulls the shutters to stands at the window, brasscap.ts `shutters`)
+  put(m, 3.42, fl, -0.5, 0.3, () => {
     barrelOfRods(m);
   });
-  c.post(2.6, -0.55, 0.28, 0.8);
+  c.post(3.42, -0.5, 0.28, 0.8);
   shadeLamp(m, -0.9, fl + 2.1, CZ - 0.2, top, 0x2a3a34);
   c.light(-0.9, fl + 1.95, CZ, 7, 1.25);
   put(m, 0, 0, zf - 0.02, Math.PI, () => targetSheet(m, -1.15, fl + 1.8));
