@@ -228,16 +228,18 @@ export class Terrain {
 
   /** Both title choices need the same fields and first mesh. Let placement
    * use the fields as soon as they arrive, without waiting for the mesh. */
-  prime(opening: Promise<boolean>, onFields: () => void): void {
-    this.requested = loadGround(undefined, opening, (m, height, probe) => {
-      this.manifest = m;
-      this.heights = new Float32Array(height);
-      this.sky = new Uint8Array(probe);
-      onFields();
-    }, import.meta.env.PROD);
-    // A connection can fail while the player is still choosing. load awaits
-    // the original promise and reports the error through the usual path.
-    void this.requested.catch(() => {});
+  prime(opening: Promise<boolean>): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.requested = loadGround(undefined, opening, (m, height, probe) => {
+        this.manifest = m;
+        this.heights = new Float32Array(height);
+        this.sky = new Uint8Array(probe);
+        resolve();
+      }, import.meta.env.PROD);
+      // Free a waiting worker if the fields fail. load() still awaits the
+      // original request, including a possible later failure of the mesh.
+      void this.requested.catch(reject);
+    });
   }
 
   async load(onProgress?: (f: number) => void): Promise<void> {
