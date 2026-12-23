@@ -8,6 +8,8 @@ import { clampLabel, placeNumber } from './spread-logic';
 import { input, type Action } from '../input';
 import type { Game } from '../game/game';
 import { icon } from './icons';
+import { Thumbs } from './thumbs';
+import './phone.css';
 
 export type HudLayout = 'portrait' | 'landscape' | 'desktop';
 
@@ -38,8 +40,32 @@ const BUTTONS: BtnSpec[] = [
   { act: 'dynamite', cls: 'b-dynamite', ic: 'dynamite', key: 'G', size: 'small' },
   { act: 'lariat', cls: 'b-lariat', ic: 'lariat', key: 'T', size: 'small' },
   { act: 'mount', cls: 'b-mount', ic: 'mount', key: 'V', size: 'small' },
-  { act: 'attack', cls: 'b-fire2', ic: 'fire', key: '', only: 'fp', look: true },
+  // (the phone's own two: the blade's aim button draws the gun, and the wheel of things carried)
+  { act: 'holster', cls: 'b-draw', ic: 'ranged', key: '' },
+  { act: 'confirm', cls: 'b-wheel', ic: 'wheel', key: '' },
 ];
+
+/** Each skill's own picture (it was one star for all of them). */
+const SKILL_ICON: Record<string, string> = {
+  rev_fan: 'fan',
+  rev_deadeye: 'eye',
+  lever_rapid: 'fan',
+  lever_crack: 'aim',
+  coach_both: 'shotgun',
+  coach_slug: 'bang',
+  buffalo_steady: 'eye',
+  buffalo_big_fifty: 'bang',
+  knife_lunge: 'sprint',
+  knife_throw: 'knife',
+  sabre_whirl: 'reload',
+  sabre_charge: 'sprint',
+  pick_sunder: 'pick',
+  pick_cave_in: 'peak',
+  maul_quake: 'maul',
+  maul_spike: 'bang',
+  hatchet_throw: 'hatchet',
+  hatchet_flurry: 'sprint',
+};
 
 /** Buttons whose cooldown keeps the quiet desktop HUD up. */
 const STIRS = new Set(['skill1', 'skill2', 'heal', 'dynamite', 'lariat']);
@@ -95,6 +121,8 @@ export class Hud {
   private bootMsg: HTMLElement;
   private game: Game | null = null;
   private btns = new Map<string, HTMLButtonElement>();
+  /** The buttons under the thumbs, on a phone (thumbs.ts). */
+  thumbs!: Thumbs;
   private lvl!: HTMLElement;
   private hpFill!: HTMLElement;
   private hpGhost!: HTMLElement;
@@ -219,11 +247,15 @@ export class Hud {
         `${icon(b.ic)}<i class="cd"></i><span class="cdn"></span><span class="n"></span><span class="key">${b.key}</span>`,
       );
       e.dataset.act = b.act;
-      input.bindButton(e, b.act, { lookWhileHeld: !!b.look, repeat: b.repeat });
+      // (the wheel runs its own finger: thumbs.ts)
+      if (b.cls !== 'b-wheel') input.bindButton(e, b.act, { lookWhileHeld: !!b.look, repeat: b.repeat, as: b.act === 'dodge' ? () => (this.layoutKind === 'desktop' ? 'dodge' : this.thumbs.dodgeAct()) : undefined });
       actions.append(e);
       this.btns.set(b.cls.split(' ').pop()!.replace('b-', ''), e);
     }
     root.append(actions);
+    this.thumbs = new Thumbs(root, actions, this.btns, this.promptEl);
+    // (on a phone the plate opens the rider's page, whose tabs lead everywhere: there is no menu column)
+    input.bindButton(plate, 'character');
 
     const xp = el('div', 'xp', '<i></i>');
     this.xp = xp.firstElementChild as HTMLElement;
@@ -270,6 +302,7 @@ export class Hud {
     this.layoutKind = kind;
     this.root.classList.remove('portrait', 'landscape', 'desktop');
     this.root.classList.add(kind);
+    this.thumbs?.place(kind);
     this.root.style.setProperty('--k', String(kind === 'desktop' ? desktopScale(w, h) : 1));
     if (this.promptEl?.classList.contains('on')) this.promptKey.innerHTML = kind === 'desktop' ? 'F' : icon(this.promptIc);
   }
@@ -311,6 +344,7 @@ export class Hud {
     const b = this.root.querySelector<HTMLElement>('.menu .m-chat');
     if (!b) return;
     b.classList.toggle('new', n > 0);
+    this.root.classList.toggle('mail', n > 0);
     b.dataset.n = n > 0 ? String(n) : '';
     const label = n > 0 ? `Talk (L): ${n} for you` : 'Talk (L)';
     b.title = label;
@@ -420,6 +454,12 @@ export class Hud {
     b.querySelector('svg')!.outerHTML = icon(ic);
   }
 
+  /** The picture on a skill's button: by the skill. */
+  skill(name: string, id: string | undefined): void {
+    this.show(name, !!id);
+    if (id) this.setIcon(name, SKILL_ICON[id] ?? 'star');
+  }
+
   show(name: string, on: boolean): void {
     this.btns.get(name)?.classList.toggle('hide', !on);
   }
@@ -519,6 +559,8 @@ export class Hud {
     const g = this.game;
     if (!g) return;
     const fp = g.cam.fpTarget > 0.5;
+    this.thumbs.update(dt, g);
+    if (this.layoutKind !== 'desktop' && (input.moveX || input.moveY)) this.root.classList.add('moved');
     if (fp !== this.last.fp) {
       this.last.fp = fp;
       this.root.classList.toggle('fp', fp);
