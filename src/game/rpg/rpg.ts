@@ -272,6 +272,11 @@ export class Rpg implements System {
           world: g.worldStamp,
           mark: g.loaded.mark,
           may: inPlay,
+          onStorageWarning: (show) => {
+            const text = 'Autosave failed. Check browser storage before leaving.';
+            if (show) g.hud.toast(text, 'warn');
+            else g.hud.messages.unsay(text);
+          },
           onStale: () => {
             if (!this.toldStale) bus.emit('toast', { text: 'You have played on in another tab. Nothing is saved here: reload to carry on from there.', kind: 'warn' });
             this.toldStale = true;

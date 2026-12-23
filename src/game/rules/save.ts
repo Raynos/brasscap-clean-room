@@ -401,6 +401,8 @@ export interface AutosaveOptions {
   may?: () => boolean;
   /** A write was refused: the game has gone on in another tab. */
   onStale?: () => void;
+  /** One quiet warning per session, withdrawn after a successful write. */
+  onStorageWarning?: (show: boolean) => void;
 }
 
 /**
@@ -416,6 +418,7 @@ export class Autosave {
   private readonly mark: SaveMark;
   /** The progress as it was last written: closing a page tells it twice, and the second time there is nothing new. */
   private wrote = '';
+  private warning: 'unused' | 'shown' | 'cleared' = 'unused';
 
   constructor(private readonly opts: AutosaveOptions) {
     this.delay = opts.delayMs ?? 2000;
@@ -471,8 +474,16 @@ export class Autosave {
       if (!writeSave(this.opts.storage, data, this.opts.world, key, this.mark)) return false;
       this.wrote = text;
     } catch {
-      // Quota or blocked storage: the next request tries again.
+      // A forced Save & Quit reports its own error. Background retries stay quiet.
+      if (!force && this.warning === 'unused') {
+        this.warning = 'shown';
+        this.opts.onStorageWarning?.(true);
+      }
       return false;
+    }
+    if (this.warning === 'shown') {
+      this.warning = 'cleared';
+      this.opts.onStorageWarning?.(false);
     }
     bus.emit('save:written', {});
     return true;

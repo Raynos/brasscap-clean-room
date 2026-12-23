@@ -3,6 +3,7 @@ import { bus } from '../../core/events';
 import { newGame, PlayerState } from './player-state';
 import {
   Autosave,
+  defaultStorage,
   deleteSave,
   LEGACY_KEYS,
   loadOrNew,
@@ -282,6 +283,43 @@ describe('autosave', () => {
     }
     expect(written).toBeGreaterThanOrEqual(1);
     auto.dispose();
+  });
+
+  it('warns once when a probe fits but autosaving fails and withdraws the warning on recovery', () => {
+    const disk = new MemoryStorage();
+    let full = true;
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => disk.getItem(k),
+      removeItem: (k: string) => disk.removeItem(k),
+      setItem(k: string, value: string) {
+        if (full && value.length > 10) throw new DOMException('Full', 'QuotaExceededError');
+        disk.setItem(k, value);
+      },
+    });
+    try {
+      const notice = vi.fn();
+      const save = newGame();
+      const auto = new Autosave({ storage: defaultStorage(), world: WORLD, get: () => save, onStorageWarning: notice });
+      const attempt = () => {
+        save.money++;
+        auto.request();
+        vi.advanceTimersByTime(2500);
+      };
+      attempt();
+      attempt();
+      expect(notice.mock.calls).toEqual([[true]]);
+      expect(readSave(disk).data).toBeNull();
+      full = false;
+      attempt();
+      expect(readSave(disk).data?.money).toBe(save.money);
+      expect(notice.mock.calls).toEqual([[true], [false]]);
+      full = true;
+      attempt();
+      expect(notice).toHaveBeenCalledTimes(2);
+      expect(auto.saveNow()).toMatch(/Could not save/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('flushes on demand', () => {
