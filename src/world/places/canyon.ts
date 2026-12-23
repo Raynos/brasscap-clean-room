@@ -445,7 +445,9 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       m.pop();
       lampPost(d, m.push().translate(HW + 0.4, -0.4, HW + 0.2), 0, 0, true, DEEP_LAMP), m.pop();
       m.push().translate(-HW - 0.2, 0, HW + 0.4).rotate(0, 0.35, 0);
-      for (const sx of [-1, 1]) tbox(m, sx * 1.2, 0.9, 0, 0.14, 2.6, 0.14, TIMBER);
+      // Both faces carry words. Seat the lower edge of the board on the
+      // posts instead of running them through the T and P on either side.
+      for (const sx of [-1, 1]) tbox(m, sx * 1.2, 0.475, 0, 0.14, 1.75, 0.14, TIMBER);
       nameBoard(d, m, 'THE LONG DROP', 0, 1.75, 0.03, 2.7, 0.7, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'To Brasscap · Ring for the cage' }, true);
       m.pop();
     },
