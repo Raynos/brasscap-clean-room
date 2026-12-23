@@ -44,6 +44,7 @@ import {
   REGION_NAMES,
   RegionMap,
   talkHolds,
+  UNDERHALT_STRIP,
   type Interactable,
   type MarkerLook,
 } from './logic';
@@ -642,8 +643,15 @@ export class Rpg implements System {
   placeSaved(): void {
     const q = new URLSearchParams(location.search);
     if (q.has('at') || q.has('poi') || q.has('new') || this.game.state.save.playSeconds <= 10) return;
-    const l = this.game.loaded;
-    this.game.unstuck.placeLoaded(l.spot, l.was);
+    const g = this.game, l = g.loaded;
+    // everybody is on the platform with the roof coming down: nobody is walked back to it from the last open ground
+    if (this.quests.stateOf('mq13') === 'active' && this.quests.objectiveIndex('mq13') <= 2) {
+      const s = UNDERHALT_STRIP, at = [s.x, s.y, s.z] as const;
+      g.unstuck.placeLoaded(at, at);
+      g.player.yaw = g.cam.yaw = s.yaw;
+      return;
+    }
+    g.unstuck.placeLoaded(l.spot, l.was);
   }
 
   // ================================================================== discovery, regions, scripts

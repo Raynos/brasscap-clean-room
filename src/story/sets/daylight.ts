@@ -6,7 +6,7 @@
 // The cage keeps to its guides and its own speed. Nothing here moves it.
 import type * as THREE from 'three';
 import { trackFrame } from '../../world/rail';
-import { LONG_DROP } from '../../world/places/canyon';
+import { LONG_DROP } from '../../world/place-data';
 import { DAYLIGHT } from './marks';
 import { SceneSet } from './set';
 

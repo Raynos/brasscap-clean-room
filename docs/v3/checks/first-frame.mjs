@@ -62,7 +62,9 @@ function observe() {
   Object.defineProperty(window, '__bc', { configurable: true, set(value) {
     Object.defineProperty(window, '__bc', { configurable: true, writable: true, value });
     const g = value.game;
-    pose = { frame: g.frames, curtain: getComputedStyle(document.querySelector('#story .black')).opacity,
+    const fighters = g.story.opening.fighters;
+    pose = { lookouts: fighters.length, dressed: fighters.filter(m => m.body.human.gang?.info.foes.tin_cutthroat).length,
+      frame: g.frames, curtain: getComputedStyle(document.querySelector('#story .black')).opacity,
       detailed: g.train.vehicles.every(v => v.model.mesh.visible), boom: g.cam.boomNow };
   } });
   window.firstFrame = () => ({
@@ -118,6 +120,8 @@ try {
   };
   console.log(process.argv.includes('--json') ? JSON.stringify(sample) : sample);
   if (r.tier !== 'phone' || !r.roof || !r.used) throw Error('Missing train colour pass');
+  if (r.files.some(f => f.name.endsWith('.ride.gang')) && (!r.pose.lookouts || r.pose.dressed !== r.pose.lookouts))
+    throw Error('Opening lookout missing from first picture: ' + JSON.stringify(r.pose));
   if (r.pose.frame !== 1 || Number(r.pose.curtain) || !r.pose.detailed || r.pose.boom > 3)
     throw Error('First pose hidden or distant: ' + JSON.stringify(r.pose));
   if (!(r.marks['worker started'] <= r.marks.fields && r.marks.survey >= r.marks.fields && r.marks['worker ready'])

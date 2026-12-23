@@ -1,5 +1,7 @@
 # What the first playable roof costs
 
+For the next two builds see the [paired phone timings and completed bytes](quiet-start.md).
+
 On the tenth release with fixes through `395fe3ef`, **43 completed responses
 totalled 7,079,063 bytes**. The 4,000,000-byte goal remains open. This includes
 the title, sound and first drifter. It predates the next prop encoding.
@@ -138,10 +140,70 @@ It has no name or debug sections. The sole custom section is a 72-byte
 producer record. Standard gzip at level 9 gives 1,175,669 bytes.
 `wasm-opt --all-features -Oz` followed by gzip at level 9 gives 1,159,682
 bytes. The experiment saved 17,025 bytes against the shipped asset and
-would change the binary. The installed module is still used.
+would change the binary. The tenth release kept the installed module.
 
 Names containing vehicle, joint and softbody account for 51, 64 and 241
 exports respectively. These counts do not measure dead code. Empty joint
 and soft-body sets still participate in a world step, even without a
 vehicle controller, articulated bodies or deformable objects. Movement
 and camera collision call shape and ray queries directly.
+
+## Staging on the eleventh release and its successor
+
+The eleventh release splits hair. The twelfth also stages props and the gang. Build with
+`VITE_RIDE_STAGING=0` to use the original prop packs, hair and gang.
+The terrain has its own streaming policy. Continue waits for the whole
+map, prop requests and the complete gang request before entering play.
+
+Placement still runs once. It receives all placement metadata and all
+shapes used to build permanent batches. The worker returns the same ordered
+list of solids for the world stamp. Only replaceable shapes can arrive
+later. The route guard checks every placed piece against the reach of the
+finest missing levels, with 16 m for the camera, deck and sampling. In
+particular the three prickly pears and skirt are close enough to keep.
+
+On a simulated phone at 1× CPU, holding the top hair mip back left a
+510-pixel texture on the first frame. Both the rider and the material
+used the full 1020-pixel texture after release. The initial transfer
+fell from 333,066 to 112,674 bytes. The two parts reassemble the exact
+original mip data.
+
+The train spawns cutthroats. Their stream contains the vertex and index
+data used at all four levels. The second stream fills the holes in the
+same pools for everyone else. The full gang remains available as a
+fallback. To check the first pose, run `first-frame.mjs` as above. To
+hold individual responses open and exercise recovery, run
+`JUDGE_URL=http://127.0.0.1:5314/ node docs/v3/checks/ride-stream.mjs`
+against the default production build.
+
+On the same eleventh-next inputs, the first portion of the original prop
+packs is 1,071,646 bytes. The new one is 839,039, saving 232,607.
+This includes 7,779 bytes to retain the trackside skull at close range.
+Plants contribute 76,617 of that reduction. The cutthroat uses 150,464
+bytes up front and the other eight use 608,231 later. The original
+750,576-byte gang could race the first spawn and arrive too late for it.
+The extra 8,119 bytes across both requests include the partitioned headers.
+
+### Twelfth release physics
+
+An isolated build from Rapier tag `js-v0.21.0` at `b716d375` produced
+1,459,415 bytes of WASM, or **554,758 bytes at gzip level 9**. The build
+used Rapier 3D 0.36.0 with profiling, Rust 1.100.1, size optimization
+`z`, LTO, one code generation unit and wasm-bindgen 0.2.130. It omits FEM,
+serialization and debug rendering, the vehicle and PID bindings, joint
+creation and most soft-body bindings. It keeps the solver's empty sets
+and bare constructors for the two unused pipelines.
+
+The installed JavaScript glue cannot load the new module. Its generated
+imports differ. The [release recipe](../../../vendor/rapier/README.md)
+pairs the rebuilt glue with the new module and removes local build paths.
+The resulting 1,450,135-byte binary costs **558,614 bytes** with the
+production gzip settings, saving 618,093. Build with `VITE_STOCK_RAPIER=1`
+to restore the original package. Either build can fetch its matching raw
+WASM when gzip is unavailable.
+
+On `6a95495d` the five physics and train test files passed on both builds,
+43 tests each. Movement, casts, rigid-body state and controller results
+matched across 80,378,808 trace bytes. Run `node tools/rapier/compare.mjs`
+to repeat. These checks cover the tested paths, including the moving
+train, and do not establish equivalence for arbitrary simulations.

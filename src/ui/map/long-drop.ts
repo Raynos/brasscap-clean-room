@@ -1,6 +1,5 @@
 import { nearestTrackS, trackFrame } from '../../world/rail';
-import { PLATFORM } from '../../world/places/halt';
-import { LONG_DROP } from '../../world/places/canyon';
+import { PLATFORM, LONG_DROP } from '../../world/place-data';
 import type { Position } from './marker';
 import type { Route, Step } from './route';
 
