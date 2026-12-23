@@ -199,6 +199,17 @@ export const SWING = {
   past: 1.5,
 } as const;
 
+/**
+ * The walking view's heading as a talk's shot lets go. His own view is kept if the one he spoke with is ahead in
+ * it; looking the other way the lens would come out behind them, two backs before the drifter: then it opens over
+ * his shoulder, where the talk was seen from, a little to the side it was on. `to` is the heading from him to them.
+ */
+export const AFTER_TALK = { most: 1.2, side: 0.4 } as const;
+export function afterTalk(yaw: number, to: number): number {
+  const off = Math.atan2(Math.sin(yaw - to), Math.cos(yaw - to));
+  return Math.abs(off) <= AFTER_TALK.most ? yaw : to + (off < 0 ? -AFTER_TALK.side : AFTER_TALK.side);
+}
+
 /** The angle at a lens `arm` metres behind him between him and a foe `dist` metres off, `phi` round from dead ahead. */
 export const partAngle = (phi: number, dist: number, arm: number): number => Math.atan2(dist * Math.sin(phi), arm + dist * Math.cos(phi));
 
