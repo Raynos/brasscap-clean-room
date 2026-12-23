@@ -10,6 +10,7 @@ import livery from './packs/livery.json';
 import mine from './packs/mine.json';
 import mission from './packs/mission.json';
 import paper from './packs/paper.json';
+import perdition from './packs/perdition.json';
 import plants from './packs/plants.json';
 import scree from './packs/scree.json';
 import street from './packs/street.json';
@@ -41,7 +42,7 @@ interface Pack {
   pieces: Record<string, PieceDef>;
 }
 
-const PACKS = [street, wagons, lamps, plants, lift, halt, scree, livery, mine, mission, paper] as unknown as Pack[];
+const PACKS = [street, wagons, lamps, plants, lift, halt, scree, livery, mine, mission, paper, perdition] as unknown as Pack[];
 
 /** Every piece by name, and the pack it is in. */
 export const PIECES = new Map<string, PieceDef & { pack: string }>();
