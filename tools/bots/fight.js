@@ -13,7 +13,7 @@
 (() => {
   const { game: g, bus, THREE } = window.__bc;
   const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, landed: 0, onBody: 0, hitAt: -1, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, immune: false, log: [], path: [], falls: 0, deaths: 0, off: 0, leaps: 0, where: '' };
-  let bellT = 0, barrelT = 0, upT = 0, leapt = -9, leaps = true;
+  let bellT = 0, barrelT = 0, upT = 0, blindT = 0, leapt = -9, leaps = true;
   let BOSS = '';
   let o = {};
   let n = 0;
@@ -297,7 +297,33 @@
     if (rd) {
       // stay on the middle of the roof
       g.train.toLocal(rd, pl.pos, c);
-      if (Math.abs(c.x) > 0.5) go(-Math.sign(c.x) * Math.cos(rd.yaw) * 0.5, Math.sign(c.x) * Math.sin(rd.yaw) * 0.5);
+      // along the cars to her when she is far or hidden: up the ladder where the glass offers it, over the gaps
+      const me = c.z, mx = c.x;
+      let walk = false;
+      if (boss) {
+        const e = g.gfx.camera.position, q = boss.center(new __bc.THREE.Vector3()), away = boss.wpos.distanceTo(pl.pos);
+        const k = Math.max(0, 1 - (boss.radius + 0.5) / q.distanceTo(e));
+        walk = away > 11 || (away > 4 && !clear(q.sub(e).multiplyScalar(k).add(e)));
+        blindT = walk ? blindT + 0.1 : 0;
+        walk = blindT > (o.person ? 1 : 0.4);
+        if (walk) {
+          g.train.toLocal(rd, boss.wpos, c);
+          const w = c.z > me ? 1 : -1, end = w > 0 ? rd.front - me : me - rd.rear;
+          const p = g.hud.promptEl;
+          if (end < 1.4 && p.classList.contains('on') && /Climb up/.test(g.hud.promptText.textContent) && g.time > leapt + 1.5) {
+            leapt = g.time;
+            if (tapAny([p])) Q.climbs = (Q.climbs ?? 0) + 1;
+          } else if (end < 0.8 && g.time > leapt + 1.5) {
+            leapt = g.time;
+            tap('jump') || tap('dodge');
+          }
+          const sx = Math.max(-0.6, Math.min(0.6, -mx)), sz = w * 0.9;
+          go(Math.sin(rd.yaw) * sz + Math.cos(rd.yaw) * sx, Math.cos(rd.yaw) * sz - Math.sin(rd.yaw) * sx);
+        }
+        c.x = mx;
+      }
+      if (walk) void 0;
+      else if (Math.abs(c.x) > 0.5) go(-Math.sign(c.x) * Math.cos(rd.yaw) * 0.5, Math.sign(c.x) * Math.sin(rd.yaw) * 0.5);
       else move(0, 0);
     }
     if (!foe) {
