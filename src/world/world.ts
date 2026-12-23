@@ -46,7 +46,7 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   buildLineLamps(d, rail);
   buildCanyonMouths(d, keep);
   buildCanyonCamps(d, keep);
-  widowsBend(d);
+  widowsBend(d, terrain.material);
   buildPerdition(d, keep);
   buildRanches(d, keep);
   buildBootHill(d, keep);

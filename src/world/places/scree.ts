@@ -1,5 +1,6 @@
 // Rockfall at the joints between the baked cliff and its apron. Coordinates
 // on steep ground refer to the exposed face, not the top of the mesa above it.
+import type { Material } from 'three';
 import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { levelOf } from '../props/packs';
@@ -32,15 +33,15 @@ export function skirt(d: Dresser, x: number, z: number, yaw: number, length: num
     const turn = yaw + r.next() * 1.8 - 0.9;
     const lip = Math.min(y, d.ground.heightAt(px + u * 0.62, pz - v * 0.62), d.ground.heightAt(px - u * 0.62, pz + v * 0.62));
     if (y - lip > 0.22) continue;
-    d.packs.place('fall_chips', px, pz, turn, lip - 0.045, size, { tint: 0.6 + r.next() * 0.48, bare: true });
+    d.packs.place('fall_chips', px, pz, turn, lip - 0.083, size, { tint: 0.27 + r.next() * 0.23, bare: true });
     if (r.next() < 0.26) d.put('sage_c', px, y - 0.08, pz, turn, size, [0.63, 0.76, 0.77]);
   }
 }
 
-export function widowsBend(d: Dresser): void {
+export function widowsBend(d: Dresser, material: Material): void {
   // The rim disappears into the rock. Leave the footbridge approach and
   // the diagonal out through the gate clear below the western end.
-  const fan = bank(d, [
+  const fan = bank(d, material, [
     [[273, 16, 248], [272, 16, 252]],
     [[276, 34.6, 251.2], [274.2, 16.3, 255.9]],
     [[279, 35.1, 255.6], [276.5, 16.3, 259.4]],
@@ -59,17 +60,17 @@ export function widowsBend(d: Dresser): void {
     const { p } = fan.seat(u, v);
     d.put(name, p.x, p.y - 0.12, p.z, yaw, size, [0.35, 0.47, 0.52]);
   };
-  green('mesquite_c', 2.08, 0.38, -0.9, 1);
-  green('mesquite_b', 6.37, 0.24, 2.5, 0.91);
-  green('juniper_b', 1.59, 0.49, 0.43, 0.68);
+  green('juniper_a', 2.13, 0.37, -0.9, 1.06);
+  green('juniper_b', 6.39, 0.23, 2.5, 0.98);
+  green('sage_a', 1.74, 0.51, 0.43, 1.08);
   green('sage_a', 3.46, 0.32, 0.6, 1.34);
   green('sage_c', 3.72, 0.36, 2.3, 1.06);
   green('sage_c', 5.27, 0.67, 0, 1.16);
   green('yucca', 3.72, 0.29, 2.3, 1.26);
   const { p } = fan.seat(2.65, 0.61);
   d.packs.place('pear_1', p.x, p.z, -0.7, p.y - 0.14, 1.3, { solid: false, bare: true });
-  skirt(d, 274.9, 258.2, -0.58, 9, 47);
-  skirt(d, 282.5, 263.7, -0.08, 18, 192);
+  skirt(d, 274.9, 258.2, -0.58, 5, 47);
+  skirt(d, 289.5, 266.1, -0.08, 8, 192);
   d.put('yucca', 281.2, 16.76, 262.4, 0.9, 1.35);
   d.packs.place('pear_1', 278.4, 260.42, -0.86, 16.76, 1.3, { solid: false });
 
