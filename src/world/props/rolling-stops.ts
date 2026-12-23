@@ -10,7 +10,7 @@ function water(m: MeshBuilder) {
   m.cyl(0, 0.16, 0.7, 0, 0.33, 0.201, 8, iron, 0.38);
   m.cyl(0, 0.65, 3.49, 0, 0.146, 0.124, 8, iron, 0.52);
   for (const y of [0.42, 0.7, 2.85, 3.23, 3.45]) m.cyl(0, y, y + 0.082, 0, 0.211, 0.204, 8, brass, 0.54);
-  // Stored parallel to the line. The spout never crosses the train envelope.
+  // Stowed over the freight deck, clear of the train and the station sign.
   m.rod([0, 3.11, 0], [0, 3.11, 2.66], 0.139, 0.122, 8, iron, 0.5);
   m.rod([0, 3.11, 2.61], [0, 2.92, 2.81], 0.13, 0.136, 8, brass, 0.61);
   m.cyl(0, 2.24, 2.95, 2.81, 0.186, 0.119, 8, iron);
@@ -135,21 +135,24 @@ function haltFittings(d: Dresser, s: number) {
 /** The front 1.6 m of each platform stays clear for boarding. */
 export function stationEquipment(d: Dresser, s: number, side: -1 | 1) {
   if (side < 0) haltFittings(d, s);
-  const stand = (build: (m: MeshBuilder) => void, x: number, z: number, yaw = 0) => {
+  const stand = (build: (m: MeshBuilder) => void, x: number, z: number, yaw = 0, radius = 0, height = 0) => {
     const f = trackFrame(s + z);
     d.place(f.x, f.z, f.yaw, m => {
       m.push().translate(side * x, 1.15, 0).rotate(0, yaw, 0);
       d.far(88, () => build(m), 'railway equipment');
       m.pop();
     }, f.y);
+    if (build === cart) d.solid(f.x, f.z, f.yaw, f.y, side * x, 1.15 + 0.72, 0, 0.54, 0.72, 1.09);
+    if (radius) d.post(f.x + side * x * Math.cos(f.yaw), f.y + 1.15, f.z - side * x * Math.sin(f.yaw), radius, height);
   };
   const length = side < 0 ? 4.4 : 3.75, half = side < 0 ? 3 : 1.5;
   for (let i = -half; i <= half; i++) stand(m => edge(m, length), 1.88, i * length, side < 0 ? Math.PI : 0);
-  stand(water, 4.04, side < 0 ? -5.97 : -3.75);
-  stand(signal, side < 0 ? 4.64 : 4.21, side < 0 ? 6.49 : 4.88, side > 0 ? Math.PI : 0);
-  stand(mail, 5.46, 3.47, side > 0 ? Math.PI : 0);
-  stand(points, 4.26, 1.94);
-  // The three activity starts stand at -7, -1 and +5 along the Halt deck.
-  if (side < 0) stand(cart, 4.58, -3.19);
-  else stand(cart, 5.36, -3.95);
+  // The Halt takes water from the tank. Underhalt has a swivelling jib.
+  if (side > 0) stand(water, 3.96, -3.91, Math.PI / 2, 0.24, 3.48);
+  stand(signal, side < 0 ? 4.64 : 4.21, side < 0 ? 6.49 : 4.88, side > 0 ? Math.PI : 0, 0.18, 4.16);
+  stand(mail, 5.46, 3.47, side > 0 ? Math.PI : 0, 0.12, 2.7);
+  stand(points, 4.26, side < 0 ? 11.34 : 2.32, 0, 0.24, 1.55);
+  // Keep the central deck free for the mare coming off the hitching rail.
+  if (side < 0) stand(cart, 4.58, 9.12);
+  else stand(cart, 4.34, 0.57);
 }
