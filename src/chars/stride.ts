@@ -69,6 +69,11 @@ export class Stride {
   private brace = -1;
   private hold = 0;
 
+  constructor(private rest = 0) {
+    this.feet[0].z = rest;
+    this.feet[1].z = 0 - rest;
+  }
+
   /** Put a foot where the pose already has it (while the legs are not planted). */
   capture(i: 0 | 1, x: number, z: number): void {
     const f = this.feet[i];
@@ -112,7 +117,7 @@ export class Stride {
     this.duty = duty;
     const S = moving ? (speed * duty) / hz : 0;
     // a walker's heel lands well ahead of the hip, a runner's foot nearly under it
-    const front = (0.38 - 0.08 * run) * S;
+    const front = (.38 - .165 * run) * S;
     const w = moving ? style.width * (1 - run) + .055 * run : STAND;
     const ch = Math.cos(turn);
     const sh = Math.sin(turn);
@@ -136,7 +141,7 @@ export class Stride {
       // its mark under the hip, and where it must strike
       const nx = side * w * ch;
       const bracing = this.hold > 0 && i === this.brace;
-      const nz = -side * w * sh + (bracing ? .31 : moving || i === 1 ? 0 : lead);
+      const nz = -side * w * sh + (bracing ? .31 : moving ? 0 : side * this.rest + (i === 0 ? lead : 0));
       const tx = nx + dx * front;
       const tz = nz + dz * front;
       const yaw = turn + side * (moving ? .07 : .13);
@@ -153,7 +158,7 @@ export class Stride {
         else {
           const far = Math.hypot(f.x - nx, f.z - nz);
           // (the one further from its mark goes first; the other's mark is this one's mirrored)
-          lift = far > OFF && o.down && far >= Math.hypot(o.x + nx, o.z - side * w * sh - (i === 1 ? lead : 0));
+          lift = far > OFF && o.down && far >= Math.hypot(o.x + nx, o.z - side * w * sh + side * this.rest - (i === 1 ? lead : 0));
           if (Math.abs(f.yaw - yaw) > .55 && o.down) lift = true;
           if (this.hold > 0 && o.down) lift = bracing ? f.z < .15 : o.z >= .15 && far > .035;
           if (lift || far > OFF) unsettled = true;

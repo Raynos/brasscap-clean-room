@@ -434,7 +434,7 @@ export class Mobs implements System, MobHost {
     pl.human.material.uniforms.uFlash!.value = 0.5;
     if (pl.mode === 'move' && !pl.anim.isPlaying()) {
       const r = reactionOf('flinch', cameFrom(pl.yaw, _n.x, _n.z), this.rng.next() > 0.5);
-      pl.anim.play(r.clip, { mirror: r.mirror });
+      pl.anim.play(r.clip, { mirror: r.mirror, gain: .42 + .58 * heavy });
     }
     return true;
   }

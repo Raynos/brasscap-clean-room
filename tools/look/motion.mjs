@@ -1,23 +1,31 @@
 // Run with a muted headless WebGPU MEDIA_SESSION, Vite on 5311 and the world baked.
-// node tools/look/motion.mjs walk|stand|hit|work [before-ref]
+// node tools/look/motion.mjs walk|stand|hit|rest|work|tall [before-ref]
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
 
-const [kind, ref = 'HEAD'] = process.argv.slice(2);
+const [series, ref = 'HEAD'] = process.argv.slice(2);
+const kind = series === 'tall' ? 'work' : series;
 const moments = {
   walk: ['push', 'walk', 'pass', 'jog', 'run', 'flight', 'turn', 'brake'],
   stand: ['0.5 s', '2 s', '4 s', '6 s', '8 s', '10 s', '12 s', '14 s'],
   hit: ['front', 'back', 'left', 'right', 'fold', 'fall', 'down', 'rise'],
+  rest: ['back roll', 'back', 'brace', 'front', 'side roll', 'side', 'kneel', 'folded'],
   work: ['sweep', 'hammer', 'saw', 'crate', 'pump', 'smoke', 'cards', 'wipe', 'paper', 'horse'],
 }[kind];
 if (!moments || !process.env.MEDIA_SESSION) throw Error('Expected motion kind and MEDIA_SESSION');
 const out = 'docs/v3/build/choices/motion';
 mkdirSync(out, { recursive: true });
 mkdirSync('.shots/motion', { recursive: true });
-for (const name of ['humanAnim', 'stride', 'hitClips']) {
+const snapshots = ['humanAnim', 'stride', 'hitClips'];
+if (series === 'tall') snapshots.push('workTools', 'townWork');
+for (const name of snapshots) {
   const ts = execFileSync('git', ['show', ref + ':src/chars/' + name + '.ts'], { encoding: 'utf8' });
-  writeFileSync('.shots/motion/' + name + '.ts', ts.replace(/from '\.\/(?!humanAnim|stride|hitClips)/g, "from '/src/chars/"));
+  // Rewriting the same comparison source can trigger a Vite reload mid-shot.
+  const file = '.shots/motion/' + name + '.ts';
+  const source = ts.replace(/from '\.\/(\w+)/g, (s, mod) => snapshots.includes(mod) ? s : "from '/src/chars/" + mod)
+    .replaceAll("from '../render/", "from '/src/render/");
+  if (!existsSync(file) || readFileSync(file, 'utf8') !== source) writeFileSync(file, source);
 }
 const kit = name => readFileSync('tools/media/' + name + '.js', 'utf8');
 const P = await connect(browserUrl(process.env.MEDIA_SESSION));
@@ -29,6 +37,9 @@ try {
     "MEDIA.shots=MEDIA_SHOTS;MEDIA.clips=LOOK_STRIPS;window.ST=ST;MEDIA.start('strip/revolver-draw','p',{fast:true});void 0"].join('\n'));
   const status = await P.eval('MEDIA.done', 120000);
   if (status !== 'done') throw Error(await P.eval('MEDIA.error') || status);
+  if (kind==='work') console.log('Live stops',await P.eval(`MEDIA.A.g.rpg.npcs.list
+    .filter(a=>['larkin','fitch','mags','odalys','tobias','wicks','doc'].includes(a.def.id))
+    .map(a=>[a.def.id,a.round.map(s=>s.label),a.doing])`));
   // Drive the shared animator on the actual player body, just before camera placement.
   // Render only the sampled frames, keeping all intermediate simulation ticks.
   await P.eval(`(async()=>{
@@ -46,14 +57,30 @@ try {
       const a=new (old?before:after).HumanAnim(h);
       a.seed=0;a.loose=1;
       const clips=['flinch','flinch_back','flinch_side','stagger_side','death_crumple','death_side','death_back','rise_back'];
-      if(kind==='hit')a.play(clips[i],{mirror:i===3});
+      if(kind==='hit'){
+        if(i===7){a.play('death_side');for(let j=0;j<75;j++)a.update(1/60)}
+        a.play(clips[i],{mirror:i===3});
+      }
+      if(kind==='rest'){
+        a.play(['death_back','death_fwd','death_side','death_crumple'][i>>1]);
+        if(!window.phone){
+          const at=p.pos.clone();at.y+=.48;
+          if(i<4)at.z+=i<2?-.76:.84;
+          else at.x+=i<6?-.58:.49;
+          const from=at.clone();from.y+=4;
+          if(i<4)from.x-=7.8;else from.z-=7.8;
+          g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:33,fovTall:33,fixed:true,blend:0});
+        }
+      }
       if(kind==='work'){
+        if(window.phone)M.cam({yaw:job==='horse'?-.65:2.35,pitch:job==='horse'?-.26:-.12});
         if(a.setJob)a.setJob(job);
         else a.play('work');
       }
       const count=kind==='walk'?[7,40,53,94,134,141,162,181][i]:
         kind==='stand'?[30,120,240,360,480,600,720,840][i]:
-        kind==='hit'?[3,4,4,9,32,27,66,31][i]:[30,35,40,50,60,84,45,42,52,42][i];
+        kind==='rest'?[47,73,40,61,33,66,33,87][i]:
+        kind==='hit'?[4,4,4,9,28,24,66,27][i]:[30,26,40,50,60,84,49,42,52,42][i];
       pose=()=>{
         h.root.rotation.y=0;
         h.root.position.copy(p.pos);
@@ -73,11 +100,12 @@ try {
       window.clean=()=>a.setJob?.(null);
     };
     window.view=async phone=>{
-      if(phone)M.cam({yaw:kind==='work'?2.35:.72,pitch:-.12});
+      window.phone=phone;
+      if(phone)M.cam({yaw:kind==='rest'?.72:kind==='work'?2.35:kind==='hit'?.36:.72,pitch:kind==='rest'?-.46:-.12});
       else {
         M.camFree();
-        const at=p.pos.clone();at.y+=.96;at.z+=kind==='work'?.35:0;
-        const from=at.clone();from.x-=(kind==='hit'?4.85:kind==='work'?3.85:3.35)/(2*Math.tan(Math.PI*33/360));
+        const at=p.pos.clone();at.y+=.96;at.z+=kind==='work'?.35:kind==='hit'?-.57:0;
+        const from=at.clone();from.x-=(kind==='hit'?5.8:kind==='work'?4.3:3.35)/(2*Math.tan(Math.PI*33/360));
         g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:33,fovTall:33,fixed:true,blend:0});
       }
       await M.step(5);
@@ -115,7 +143,7 @@ try {
     const phone=view!=='side';
     if(view==='rear')await P.eval("MEDIA.cam({yaw:0,pitch:-.08});MEDIA.step(5)");
     else await P.eval('view('+phone+')');
-    const w=kind==='work'?184:210, h=phone?Math.round(w*874/402):kind==='hit'?224:kind==='work'?232:302;
+    const w=kind==='work'?184:210, h=phone?Math.round(w*874/402):kind==='rest'?190:kind==='hit'?224:kind==='work'?232:302;
     await P.eval(`window.sheet=document.createElement('canvas');sheet.width=${w*moments.length};sheet.height=${(h+32)*2};window.ctx=sheet.getContext('2d');void 0`);
     for(const old of [true,false]) for(const [i,label] of moments.entries()){
       await P.eval('take('+[old,i,JSON.stringify(kind),JSON.stringify(label)]+')');
@@ -132,7 +160,7 @@ try {
       })()`);
     }
     const jpg=await P.eval("sheet.toDataURL('image/jpeg',.77).split(',')[1]");
-    const file=out+'/'+kind+'-'+view+'.jpg';
+    const file=out+'/'+series+'-'+view+'.jpg';
     if(!phone&&kind==='walk')writeFileSync(out+'/walk-outline.jpg',Buffer.from(await P.eval("trace.toDataURL('image/jpeg',.93).split(',')[1]"),'base64'));
     writeFileSync(file,Buffer.from(jpg,'base64'));
     console.log(file,Buffer.byteLength(jpg,'base64'));

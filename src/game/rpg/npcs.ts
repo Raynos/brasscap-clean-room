@@ -5,6 +5,7 @@
 
 import * as THREE from 'three';
 import { HumanAnim } from '../../chars/humanAnim';
+import { occupation, workLabel } from '../../chars/townWork';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
@@ -103,6 +104,7 @@ export class NpcActor {
 
   /** Give them a work round (already checked clear by NpcActors). */
   setRound(stations: Station[]): void {
+    this.anim?.clearJobs();
     this.round = stations;
     this.roundSt = stations.length > 1 ? startRound(rand, stations) : null;
     this.doing = stations[0]?.label ?? '';
@@ -197,7 +199,17 @@ export class NpcActor {
       if (this.collider) this.collider.setTranslation({ x: this.pos.x, y: this.pos.y + 0.95, z: this.pos.z });
     }
     this.doing = s.act ? (this.round[st.i]?.label ?? '') : '';
-    this.setAct(s.act, dt);
+    const task = occupation(this.round[st.i]?.label ?? '');
+    const carrying = task === 'crate' && st.mode === 'walk';
+    const atMark = st.mode === 'dwell' && Math.abs(wrap(this.homeYaw - this.yaw)) < .04;
+    const job = this.dist < 30 && (carrying || atMark) && !this.talking && !this.fight && this.barkLeft <= 0 ? task : null;
+    if (job && atMark && this.human) {
+      this.yaw = this.human.root.rotation.y = this.homeYaw;
+      this.human.root.position.copy(this.pos);
+    }
+    this.anim?.setJob(job, true);
+    if (job) this.doing = workLabel[job];
+    this.setAct(job ? null : s.act, dt);
     return s.speed;
   }
   private groundY = 0;
