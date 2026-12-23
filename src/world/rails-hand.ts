@@ -69,6 +69,12 @@ export const HAND_RAILS: RailSegment[] = [
   // openings of two metres and more between scanned pieces: Boot Hill 25 and 29, and past the end of 24
   { id: 'hand-boot_hill-9', place: 'boot_hill', a: [138.29, 250.16, 201.71], b: [140.29, 250.16, 202.21], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
   { id: 'hand-boot_hill-10', place: 'boot_hill', a: [135.29, 250.06, 259.79], b: [131.5, 250.85, 259.7], kind: 'rocks', why: 'edge by Boot Hill, 66 m fall' },
+  // (and the metre between 38 and 43)
+  { id: 'hand-boot_hill-11', place: 'boot_hill', a: [149.42, 250.36, 208.92], b: [150.04, 250.25, 207.96], kind: 'rail', why: 'edge by Boot Hill, 30 m fall' },
+  // (and eight metres beside the road between 21 and 25)
+  { id: 'hand-boot_hill-12', place: 'boot_hill', a: [129.79, 250.11, 198.21], b: [131.6, 250.15, 199.8], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
+  { id: 'hand-boot_hill-13', place: 'boot_hill', a: [131.6, 250.15, 199.8], b: [134.3, 250.15, 200.7], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
+  { id: 'hand-boot_hill-14', place: 'boot_hill', a: [134.3, 250.15, 200.7], b: [137, 250.15, 201.8], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
   // the Lazy K 17, 22 and 20
   { id: 'hand-lazy_k-2', place: 'lazy_k', a: [402.21, 248.14, 254.21], b: [402.64, 247.69, 255.86], kind: 'fence', why: 'rim of the Lazy K yard, 49 m fall' },
   { id: 'hand-lazy_k-3', place: 'lazy_k', a: [402.64, 247.69, 256.14], b: [402.71, 248.23, 258.21], kind: 'fence', why: 'rim of the Lazy K yard, 26 m fall' },
