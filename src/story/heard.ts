@@ -62,6 +62,9 @@ export const MAY_MISS: Readonly<Record<string, string>> = {
   '12.14': 'Wen, asked again',
   '2.20': 'you won the bottles (or 2.21)',
   '2.21': 'Amos won the bottles (or 2.20)',
+  '14.01': 'the raid on Main Street, if you are in town for it',
+  '14.02': 'the raid',
+  '14.03': 'the raid',
 };
 
 /** Script numbers in place of words: '5.21 5.22' is two lines of the script, in order. */

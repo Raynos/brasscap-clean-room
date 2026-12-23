@@ -306,6 +306,12 @@ export const SCRIPT: readonly ScriptLine[] = [
   K('13.51', 'player', 'the first time it has been said out loud', 'Here.'),
   K('13.60', 'larkin', 'low, level, getting used to it', 'Heard the whistle from Main Street. Then the trestle. Then nothing, for a long time. Then the whistle again.'),
   K('13.61', 'larkin', 'dry, nearly warm', 'A dollar a day. I owe you for a few months, by my count. Stay on, drifter. The mesa could stand a little more law.'),
+
+  // ------------------------------------------------------------ 14. In town, whenever it happens
+  // (the raid, extras/happenings.ts: which end of Main Street to face, before anybody is in it)
+  L('14.01', 'mags', 'a shout from her own door', 'Here they come! Depot end!'),
+  L('14.02', 'mags', 'a shout, faster', "More of 'em! Top of the street!"),
+  L('14.03', 'mags', 'a shout, nearly enjoying it', "That's their sergeant! Both ends, drifter!"),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

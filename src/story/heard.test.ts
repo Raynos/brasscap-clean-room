@@ -154,7 +154,7 @@ describe('every numbered line', () => {
       expect(known.has(id), `${id} is in the script`).toBe(true);
       expect(heard.has(id), `${id} is always heard: take it off the list`).toBe(false);
     }
-    expect(Object.keys(MAY_MISS).length).toBeLessThanOrEqual(20);
+    expect(Object.keys(MAY_MISS).length).toBeLessThanOrEqual(21);
   });
 
   it('is said once, and by quest in order', () => {
