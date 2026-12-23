@@ -302,18 +302,21 @@ export class Rpg implements System {
       if (e.boss || e.elite) save();
     });
     const flush = () => {
-      if (!this.forgotten) this.autosave?.flush(true);
+      if (!this.forgotten) this.autosave?.hide();
+    };
+    const resume = () => {
+      if (document.visibilityState !== 'hidden' && !this.reloadIfStale()) this.autosave?.resume();
     };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flush();
-      else this.reloadIfStale();
+      else resume();
     });
     addEventListener('pagehide', flush);
     // (a page a phone froze, or the back button kept, wakes as it was)
     addEventListener('pageshow', (e) => {
-      if (e.persisted) this.reloadIfStale();
+      if (e.persisted) resume();
     });
-    document.addEventListener('resume', () => this.reloadIfStale());
+    document.addEventListener('resume', resume);
 
     this.ui = { update: (dt) => this.uiUpdate(dt) };
     this.refresh();

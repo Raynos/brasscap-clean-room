@@ -1,6 +1,13 @@
 import { expect, it, vi } from 'vitest';
 import { Autosave, defaultStorage, readMark, MemoryStorage, newGame, readSave, SAVE_KEY, SAVE_VERSION } from './index';
-import { previewSlot, slotSnapshot } from './slot';
+import { previewSlot, slotSnapshot, titleSlot } from './slot';
+
+it('explains a newer main or the only surviving newer backup at the title', () => {
+  const future = JSON.stringify({ ...newGame(), v: SAVE_VERSION + 1, world: 'future' });
+  for (const pair of [[future, null], ['{bad', future]]) {
+    expect(titleSlot(pair)).toMatchObject({ hasSave: false, msg: expect.stringMatching(/newer version.*reload/i) });
+  }
+});
 
 it('shows Continue for readable main and backup slots and never skips past a newer main', () => {
   const valid = JSON.stringify({ ...newGame(), world: 'w', v: SAVE_VERSION });
