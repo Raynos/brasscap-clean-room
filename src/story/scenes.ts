@@ -129,7 +129,7 @@ export const SCENES: readonly SceneDef[] = [
     length: 6,
     yields: true,
     shots: [
-      { t: 0, frame: ['rope'], laid: { in: 'nave', from: [-0.68, 1.73, 0.94], look: [0, 1.54, 0.355], to: [-0.64, 1.45, 0.92], lookTo: [0, 1.24, 0.355], sway: 0.002 }, fov: 26, focus: 'rope', open: 0.5, tall: { fov: 38 } },
+      { t: 0, frame: ['rope'], laid: { in: 'hold', from: [-0.81, 0.079, 1.03], look: [0, 0, 0.355], to: [-0.76, 0.045, 1.03], sway: 0.002 }, fov: 32, focus: 'rope', open: 0.5, tall: { fov: 43 } },
       { t: 2.5, frame: ['deacon+1.6'], laid: { in: 'nave', from: [0.44, 1.65, 0.98], look: [0, 1.67, 0.05], to: [0.42, 1.65, 0.93], sway: 0.003 }, fov: 26, focus: 'deacon+1.6', open: 0.5, tall: { fov: 32 } },
       { t: DEACON.decay, frame: ['you+1.2'], laid: { in: 'nave', from: [-0.51, 1.86, -0.08], look: [7.01, 1.05, 9.56], to: [-0.48, 1.86, -0.06], sway: 0.003 }, fov: 30, tall: { fov: 40 } },
     ],
@@ -152,8 +152,8 @@ export const SCENES: readonly SceneDef[] = [
     yields: true,
     shots: [
       { t: 0, frame: ['fire'], laid: { in: 'cab', from: [-1.26, 2.78, -1.8], look: [-0.36, 2.62, -1.3], to: [-1.08, 2.74, -1.68], sway: 0.004 }, fov: 40, focus: 'fire', open: 0.4, tall: { fov: 58 } },
-      { t: 2, frame: ['bess+1.2'], laid: { in: 'cab', from: [0.12, 2.02, -1.3], look: [-0.12, 2.0, -3.0], to: [0.1, 2.3, -1.28], lookTo: [-0.12, 2.86, -3.0], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
-      { t: 4, frame: ['bess+1.7'], laid: { in: 'cab', from: [0.2, 3.02, -2.12], look: [-0.06, 3.1, -3.0], to: [0.19, 3.03, -2.16], sway: 0.004 }, fov: 34, focus: 'bess+1.8', open: 0.5, tall: { fov: 44 } },
+      { t: 2, frame: ['bess+1.2'], laid: { in: 'cab', from: [-0.24, 2.19, -1.23], look: [-0.19, 2.68, -3.0], to: [-0.17, 2.48, -1.22], lookTo: [-0.15, 3.04, -3.0], sway: 0.004 }, fov: 48, tall: { fov: 66 } },
+      { t: 4, frame: ['bess+1.7'], laid: { in: 'cab', from: [0.18, 3.32, -1.96], look: [-0.06, 3.46, -3.0], to: [0.17, 3.33, -2.01], sway: 0.004 }, fov: 34, focus: 'bess+1.8', open: 0.5, tall: { fov: 44 } },
     ],
     lines: [{ t: BESS.recognition, id: '8.10' }],
     events: [{ t: 4.15, do: 'name:Boiler Bess' }],
@@ -175,8 +175,8 @@ export const SCENES: readonly SceneDef[] = [
     length: 6,
     yields: true,
     shots: [
-      { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [0.5, 1.05, 1.75], look: [-0.06, 1.0, 0.1], to: [0.3, 1.0, 1.35], sway: 0.004 }, fov: 32, focus: 'face', open: 0.5, tall: { fov: 48 } },
-      { t: HOBB.hiss, frame: ['spark'], laid: { in: 'wharf', from: [93.1, 0.9, 326.9], look: [94.3, 0.5, 333], to: [92.7, 2.7, 326.5], lookTo: [94.6, 0.2, 336], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
+      { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [-0.62, 1.12, 2.04], look: [-0.14, 1.0, 0.18], to: [-0.68, 1.18, 1.68], lookTo: [-0.26, 0.95, 0.33], sway: 0.004 }, fov: 32, focus: 'face', open: 0.5, tall: { fov: 48 } },
+      { t: HOBB.hiss, frame: ['spark'], laid: { in: 'wharf', from: [92.45, 3.25, 328.55], look: [94.3, 0.24, 331.55], to: [92.36, 6.7, 330.22], lookTo: [94.43, 0.22, 336.2], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
       { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.02, 1.42, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 32, tall: { fov: 46 } },
     ],
     lines: [{ t: HOBB.greeting, id: '9.10' }],

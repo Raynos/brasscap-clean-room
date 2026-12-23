@@ -97,7 +97,7 @@ export class HobbSet extends SceneSet {
       cord.push([x - 0.5, 0.02, z - 0.7], [x - 0.36, 0.02, z]);
     }
     this.row = this.add(kegs(at), deck);
-    this.add(match(cord), deck);
+    this.add(match(cord), this.row);
     this.run = new THREE.CatmullRomCurve3(cord.map((p) => new THREE.Vector3(...p)), false, 'catmullrom', 0.4);
     this.point = this.add(new THREE.Mesh(new THREE.SphereGeometry(0.02, 10, 8), ember(0xffd28a, 9)), deck);
 
@@ -127,7 +127,11 @@ export class HobbSet extends SceneSet {
   override update(t: number, dt: number): void {
     if (this.foe) this.foe.body.root.visible = false;
     const [, wharf, bars] = [0, 1, 2].map((i) => this.cut(i)) as [number, number, number];
-    const shot = t < wharf ? 0 : t < bars ? 1 : 2;
+    const shot = t + dt < wharf ? 0 : t + dt < bars ? 1 : 2;
+    this.row.visible = shot === 1;
+    this.chair.visible = shot === 0;
+    // Wen is seen at a distance through the bars, behind Ma.
+    if ('pin' in this.wen.human) this.wen.human.pin = 'mid';
     for (const { l, k, shot: s } of this.lit) l.light.intensity = s === shot ? k : 0;
 
     // ---- her

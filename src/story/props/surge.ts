@@ -26,12 +26,12 @@ export class Surge {
       const front = u - 0.65 + 0.09 * chop;
       const k = exp(-front * front * (front > 0 ? 68 : 16));
       const r = Math.max(0, radius + 6 * front + chop + 0.36 * k * height);
-      const y = height * k * (1 + chop) + 0.038 * sin(8 * r + 5 * t + a * 14);
+      const y = height * k * (1 + chop) - 0.11 * (1 - k) + 0.038 * sin(8 * r + 5 * t + a * 14);
       p.setXYZ(i, r * cos(a), y, r * sin(a));
       const lace = 0.6 + 0.24 * sin(73 * a + u * 42 + 6 * t) + 0.16 * sin(23 * a - u * 77 + t * 4);
       const white = THREE.MathUtils.smoothstep(k + 0.18 * lace, 0.83, 1.11) * lace;
-      const opacity = Math.min(1, height * 2) * (0.88 * k + 0.18 * sin(PI * u));
-      this.tint.setXYZW(i, 0.045 + white, 0.14 + k * 0.09 + white, 0.18 + k * 0.14 + white, opacity);
+      const opacity = Math.min(1, height * 2) * (Math.min(1, 4 * k) + 0.19 * sin(PI * u));
+      this.tint.setXYZW(i, 0.016 + white, 0.115 + k * 0.08 + white, 0.13 + k * 0.11 + white, opacity);
     }
     p.needsUpdate = this.tint.needsUpdate = true;
   }

@@ -28,6 +28,9 @@ export class DeaconSet extends SceneSet {
     const g = this.g;
     const home = g.rides.bellRope.position;
     const at = this.space('nave', home.x - 0.355 * Math.sin(YAW), home.y - BELL_ROPE.rest, home.z - 0.355 * Math.cos(YAW), YAW);
+    const hold = new THREE.Group();
+    at.add(hold);
+    this.spaces.set('hold', hold);
     // the one there is to fight is out of the picture until it is over
     this.foe = g.mobs.list.find((m) => m.def.id === 'boss_deacon' && !m.dead);
     this.after(() => this.foe && (this.foe.body.root.visible = true));
@@ -60,7 +63,10 @@ export class DeaconSet extends SceneSet {
     if (a.acting?.name !== CLIP) a.play(CLIP);
     a.scrub(CLIP, Math.min(0.999, t / LONG));
     const hand = a.acting?.marks.rope;
-    hand?.getWorldPosition(this.g.rides.bellRope.position);
+    if (hand) {
+      hand.getWorldPosition(this.g.rides.bellRope.position);
+      this.spaces.get('hold')!.position.y = hand.position.y;
+    }
     const pl = this.g.player;
     pl.yaw = NAVE.yaw;
     feel(pl.human, {}, [0, 0.05]);

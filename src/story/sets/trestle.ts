@@ -29,7 +29,7 @@ export class TrestleSet extends SceneSet {
     const span = this.space('span', p ? p.x - Math.cos(yaw) * HUNT.lateral : car.pos.x, RIVER_Y,
       p ? p.z + Math.sin(yaw) * HUNT.lateral : car.pos.z, yaw);
     this.falling = this.def.id === 'falls';
-    this.surge.root.position.x = this.falling ? 11 : 16;
+    this.surge.root.position.x = this.falling ? 11 : 12.8;
     span.add(this.surge.root);
     this.spray.look.lit.value.setRGB(1.14, 1.22, 1.3);
     this.spray.look.dark.value.setRGB(0.14, 0.22, 0.28);
@@ -64,9 +64,9 @@ export class TrestleSet extends SceneSet {
           aim: v.set(0, 16, HUNT.lateral - 1.3), jaw: 0.09 + 0.58 * ease(t, 0.14, 1.1), toss: 0.24 * Math.sin(loose * Math.PI) });
       }
     }
-    const h = fall ? 3.05 * ease(age, -0.4, 0.84) * (1 - ease(t, FALLS.wave + 0.78, FALLS.wash))
-      : (0.19 + 1.64 * ease(t, RISES.swell, RISES.breach)) * (1 - ease(t, RISES.breach + 0.18, RISES.growl - 0.45));
-    const radius = fall ? 2.35 + 3.34 * Math.max(age, 0) : 1.9 + 1.69 * t;
+    const h = fall ? 2.47 * ease(age, -0.4, 0.84) * (1 - ease(t, FALLS.wave + 0.78, FALLS.wash))
+      : (0.44 + 1.88 * ease(t, RISES.swell, RISES.breach)) * (1 - ease(t, RISES.breach + 0.18, RISES.growl - 0.45));
+    const radius = fall ? 2.21 + 2.43 * Math.max(age, 0) : 1.9 + 1.69 * t;
     this.surge.update(t, radius, h);
     this.puff -= dt;
     if (age > 0 && age < 2 && this.puff <= 0) {

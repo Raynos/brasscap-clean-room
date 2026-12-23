@@ -44,7 +44,7 @@ export class ScalesSet extends SceneSet {
   enter(): void {
     this.hideDrifter();
     this.away('pim');
-    const bank = this.space('bank', 164.8, 10.4, 72.1, 0);
+    const bank = this.space('bank', 162.35, 10.4, 79.75, 0);
     const cliff = forge(metal(), [
       painted(new THREE.BoxGeometry(14, 8.8, 0.41), 0x262730, 0.19, at(0, 3.87, -0.32)),
       painted(new THREE.BoxGeometry(9, 0.54, 2.37), 0x413632, 0.27, at(0, 0.27, 0.94)),
@@ -61,8 +61,9 @@ export class ScalesSet extends SceneSet {
     this.pim.anim.play('pim_lantern');
     this.lantern = new Lantern(0.85);
     bank.add(this.lantern.root);
-    this.grade(MINE);
-    this.keyLight = this.lamp([0, 0, 0], 0xff9c43, 3.75, { on: bank, intensity: 1.3, flicker: 0.07 });
+    this.grade({ ...MINE, exposure: 0.68 });
+    this.keyLight = this.lamp([0, 0, 0], 0xff9c43, 2.65, { on: bank, intensity: 0.34, flicker: 0.07 });
+    this.keyLight.light.moves = true;
   }
 
   override update(t: number, dt: number): void {

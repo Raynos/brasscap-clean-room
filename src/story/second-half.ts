@@ -16,8 +16,8 @@ export const WAKES: SceneDef = {
 export const RISES: SceneDef = {
   id: 'rises', length: 6, free: true,
   shots: [
-    { t: 0, frame: ['train'], laid: { in: 'span', from: [7, 54, -1.2], look: [7, 0, 0] }, fov: 39, tall: { fov: 56 } },
-    { t: 2.5, frame: ['queen'], laid: { in: 'span', from: [-10, 19.2, -6.6], look: [15, 9, 0], lookTo: [14, 20, 0] }, fov: 42, tall: { fov: 61 } },
+    { t: 0, frame: ['train'], laid: { in: 'span', from: [5, 56, -1.2], look: [5, 0, 0] }, fov: 39, tall: { fov: 56 } },
+    { t: 2.5, frame: ['queen'], laid: { in: 'span', from: [-11.2, 24.8, -6.6], look: [15, 10, 0], lookTo: [14, 22, 0] }, fov: 42, tall: { fov: 61 } },
   ],
 };
 
@@ -25,8 +25,8 @@ export const FALLS: SceneDef = {
   id: 'falls', length: 8,
   shots: [
     { t: 0, frame: ['queen'], laid: { in: 'span', from: [10.5, 46, 0], look: [10, 0, 0] }, fov: 49, tall: { fov: 65 } },
-    { t: marks.FALLS.wave, frame: ['wave'], laid: { in: 'span', from: [17, 1.37, -5.8], look: [10, 1.9, 0], to: [22, 1.65, -10.4], ease: 'even' }, fov: 52, tall: { fov: 61 } },
-    { t: marks.FALLS.river, frame: ['river'], laid: { in: 'span', from: [22, 1.65, -10.4], look: [10, 0.52, 0] }, fov: 41, tall: { fov: 53 } },
+    { t: marks.FALLS.wave, frame: ['wave'], laid: { in: 'span', from: [17, 1.15, -6.8], look: [10, 0.62, 0], to: [21, 1.43, -10.9], ease: 'even' }, fov: 52, tall: { fov: 61 } },
+    { t: marks.FALLS.river, frame: ['river'], laid: { in: 'span', from: [21, 1.43, -10.9], look: [10, 0.52, 0] }, fov: 41, tall: { fov: 53 } },
   ],
 };
 
@@ -47,7 +47,7 @@ export const SCALES: SceneDef = {
   id: 'scales', length: 10,
   shots: [
     { t: 0, frame: ['water'], laid: { in: 'bank', from: [-0.32, 2.04, 1.58], look: [-0.14, 1.79, 0.14], to: [0, 0.9, 1.52], lookTo: [0, 0.64, 0.14] }, fov: 32, tall: { fov: 50 } },
-    { t: marks.SCALES.gulp, frame: ['pim', 'lamp'], laid: { in: 'bank', from: [1.74, 1.03, 1.27], look: [0.28, 1.04, 0.61], to: [1.47, 1.39, 2.23], lookTo: [0, 1.68, 0.69] }, fov: 42, tall: { fov: 63 } },
+    { t: marks.SCALES.gulp, frame: ['pim', 'lamp'], laid: { in: 'bank', from: [1.89, 1.08, 1.68], look: [0.16, 1.21, 0.86], to: [1.47, 1.39, 2.23], lookTo: [0, 1.68, 0.69] }, fov: 42, tall: { fov: 63 } },
     { t: 7, frame: ['pim', 'wall'], laid: { in: 'bank', from: [0.21, 1.22, 6.31], look: [0, 2.51, 0.04] }, fov: 45, tall: { fov: 59, laid: { look: [0, 2.77, 0.04] } } },
   ],
 };

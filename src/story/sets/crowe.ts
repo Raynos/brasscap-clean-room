@@ -57,7 +57,8 @@ export class CroweSet extends SceneSet {
     this.sam = this.bring('sam', SAM_ABOARD, 212, crank);
     this.after(() => { this.g.rides.winch.turn = WINCH.rest; });
     this.grade(MINE);
-    this.keyLight = this.lamp([0, 0, 0], 0xffa14c, 5, { flicker: 0.075 });
+    this.keyLight = this.lamp([0, 0, 0], 0xffb979, 3.4, { flicker: 0.075 });
+    this.keyLight.light.moves = true;
   }
 
   override update(t: number, dt: number): void {
@@ -73,7 +74,7 @@ export class CroweSet extends SceneSet {
     if (picks) light.at.set(-0.8 + now * 0.84, 1.35, 1.34);
     else if (winch) light.at.set(-0.75, 1.38, 1);
     else light.at.set(-0.86, 2.23, 2.51);
-    light.light.intensity = winch ? 1.3 : 2.2;
+    light.light.intensity = winch ? 2.45 : picks ? 0.33 : 0.69;
     if (picks) this.miners.forEach((a, i) => a.anim.scrub('miner_stop_' + (i + 1), t / 3.1));
     this.boss.anim.scrub('crowe_steam', t / 12);
     const anim = this.sam.anim;

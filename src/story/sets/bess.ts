@@ -81,7 +81,7 @@ export class BessSet extends SceneSet {
 
   override update(t: number, dt: number): void {
     if (this.foe) this.foe.body.root.visible = false;
-    const up = t >= this.cut(1);
+    const up = t + dt >= this.cut(1);
     const m = up ? RISES : AT_FIRE;
     this.her.at(m.x, m.y, m.z, m.yaw);
     const a = this.her.anim;
@@ -92,6 +92,8 @@ export class BessSet extends SceneSet {
     if (marks?.maul && this.maul.parent !== marks.maul) marks.maul.add(this.maul);
     // (she has left it in the fire)
     this.shovel.visible = !up;
+    this.maul.visible = up;
+    this.cab.firebox.visible = !up;
     this.onFace[0]!.light.intensity = up ? 1.5 : 0;
     this.onFace[1]!.light.intensity = up ? 1.3 : 0;
 
