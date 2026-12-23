@@ -351,10 +351,12 @@ export class PlayerState {
   /** Put what is held into the bags, as far as it fits. */
   deliverOwed(): void {
     for (const { id, count } of this.owed()) {
-      const left = this.giveItem(id, count);
+      let left = this.giveItem(id, count);
+      // (no room, but an empty hand: Rosa's lariat waited in full bags, and her lesson with it)
+      if (left > 0 && this.wearIfFree(id)) left -= 1;
       if (left > 0) this.save.flags[OWED + id] = left;
       else delete this.save.flags[OWED + id];
-      if (left < count) bus.emit('toast', { text: 'Held reward: in your saddlebags now.', kind: 'loot' });
+      if (left < count) bus.emit('toast', { text: 'Held for you: yours now.', kind: 'loot' });
     }
   }
 
@@ -367,6 +369,15 @@ export class PlayerState {
   equipIfFree(id: string): boolean {
     const check = this.inv.canEquip(id, this.save.level);
     if (!check.ok || check.previous !== null || !this.inv.has(id)) return false;
+    return this.equip(id, check.slot).ok;
+  }
+
+  /** Straight into an empty slot it fits, whether or not the bags have room. */
+  wearIfFree(id: string): boolean {
+    const check = this.inv.canEquip(id, this.save.level);
+    if (!check.ok || check.previous !== null) return false;
+    this.inv.bags.push({ id, count: 1 });
+    bus.emit('item:gained', { itemId: id, count: 1 });
     return this.equip(id, check.slot).ok;
   }
 
