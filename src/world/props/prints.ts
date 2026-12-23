@@ -213,7 +213,7 @@ function wear(c: Ctx, W: number, H: number, r: () => number, much: number, joint
 
 export class PrintPage {
   /** Re-ink only the affected cells. UVs, geometry and texture stay put. */
-  reprint?: (prefix: string) => void;
+  reprint?: (prefix: string, replace?: Painter['paint']) => void;
   mesh: THREE.Mesh | null = null;
   private cells = new Map<string, Cell>();
   /** Four corners a print: where, and which cell. */
@@ -336,10 +336,11 @@ export class PrintPage {
     };
     if (typeof Path2D !== 'undefined') for (const q of this.cells.values()) paint(q);
     const tex = new THREE.CanvasTexture(canvas);
-    this.reprint = prefix => {
+    this.reprint = (prefix, replace) => {
       for (const [key, q] of this.cells) if (key.startsWith('print:' + prefix)) {
         c.clearRect(q.x, q.y, q.w, q.h);
-        paint(q);
+        if (replace) paint({ ...q, paint: (ctx, w, h) => replace(ctx, w, h, rng(key)) });
+        else paint(q);
       }
       tex.needsUpdate = true;
     };

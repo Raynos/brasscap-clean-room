@@ -8,9 +8,14 @@ import './signs.css';
 import './paper.css';
 import './talk.css';
 import './trade.css';
+import { artFor, loadItemArt, painting, receipt } from './item-art';
+import './bugle.css';
+import { BUGLE, cutUrl, issues } from '../game/extras/editions';
 import './timetable.css';
 import { dailyNotice } from './notices';
+import { hintDevice } from './hint-device';
 import { PanelFocus } from './panel-focus';
+import { GunGuide } from './gun-guide';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
@@ -35,8 +40,9 @@ import { buildMarks, MapRenderer, poiGlyph, ZONE_M, type MapMark, type MapView }
 import { buildRecords, playTime, trackRecords, type RecordSection, type RecordsView } from './records';
 
 /** The word for pressing on screen, in the device in hand's terms. */
-function tapWord(): string {
-  return input.device === 'touch' ? 'Tap' : 'Click';
+function tapWord(root: HTMLElement): string {
+  const d = hintDevice(input.device, root);
+  return d === 'touch' ? 'Tap' : d === 'pad' ? 'Press A' : 'Click';
 }
 
 function woodcut(id: string): string {
@@ -293,7 +299,7 @@ function typeLine(def: AnyItemDef): string {
 function tile(def: AnyItemDef, opts: { count?: number; level?: number; cls?: string; tag?: string } = {}): string {
   const lock = opts.level !== undefined && reqLevel(def) > opts.level;
   const n = opts.count && opts.count > 1 ? `<span class="n">${opts.count}</span>` : '';
-  return `<span class="it ${opts.cls ?? ''} ${lock ? 'lock' : ''} q-${def.rarity}" style="${rarityVars(def)}">${icon(itemGlyph(def))}${n}${
+  return `<span class="it ${opts.cls ?? ''} ${lock ? 'lock' : ''} q-${def.rarity}" style="${rarityVars(def)}">${painting(artFor(def))}${icon(itemGlyph(def))}${n}${
     lock ? `<i class="lk">${icon('lock')}</i>` : ''
   }</span>`;
 }
@@ -443,7 +449,13 @@ function loadPrefs(): { prefs: Prefs; saved: boolean } {
 
 type Step = { k: 'line'; who: string; text: string; id?: string } | { k: 'reward'; q: QuestView } | { k: 'offer'; q: QuestView };
 
+interface Aside {
+  name: string;
+  choices: { label: string; choose(): void }[];
+}
+
 interface Talk {
+  aside?: Aside;
   conv: Conversation;
   done: () => void;
   steps: Step[];
@@ -484,6 +496,7 @@ export class Panels {
   private cTab: 'gear' | 'skills' | 'records' = 'gear';
   private selRec: RecordSection | null = null;
   private qTab: 'active' | 'available' | 'done' = 'active';
+  private edition = -1;
   private chatTab: ChatTab = 'talk';
   private chatRev = -1;
   private chatOn = false;
@@ -538,7 +551,7 @@ export class Panels {
     const lp = loadPrefs();
     this.prefs = lp.prefs;
     this.applyPrefs(lp.saved);
-    this.ctlDevice = input.device;
+    this.ctlDevice = hintDevice(input.device, this.ui);
     trackRecords(deps.state);
 
     this.root.insertAdjacentHTML(
@@ -654,7 +667,7 @@ export class Panels {
       this.mapDirty = true;
     }
     // the controls page opens on the device in hand
-    if (name === 'pause') this.ctlDevice = input.device;
+    if (name === 'pause') this.ctlDevice = hintDevice(input.device, this.ui);
     this.show(was === null);
   }
 
@@ -668,7 +681,13 @@ export class Panels {
     this.show(was === null);
   }
 
-  openDialogue(conv: Conversation, done: () => void): void {
+  openAside(name: string, lines: string[], choices: Aside['choices'] = []): void {
+    if (this.isOpen || !this.mayOpen('quests')) return;
+    this.openDialogue({ npc: 'passer', lines: lines.map(text => ({ who: 'passer', text })), offers: [], turnIns: [] },
+      () => {}, { name, choices });
+  }
+
+  openDialogue(conv: Conversation, done: () => void, aside?: Aside): void {
     this.payrollSheet = false;
     if (this.mode) this.hideSheet();
     const steps: Step[] = [];
@@ -683,7 +702,7 @@ export class Panels {
       const idle = npc?.idle ?? [];
       steps.push({ k: 'line', who: conv.npc, text: idle.length ? idle[Math.floor(Math.random() * idle.length)]! : '…' });
     }
-    this.talk = { conv, done, steps, i: 0, shown: 0, t: 0, choice: null };
+    this.talk = { conv, done, steps, aside, i: 0, shown: 0, t: 0, choice: null };
     this.root.classList.add('talking');
     this.deps.play('ui_open');
     this.setOpen(true);
@@ -710,7 +729,8 @@ export class Panels {
     }
     if (this.talk) {
       this.tickTalk(dt);
-      if (input.pressed('confirm') || input.pressed('cancel')) this.dlgKey();
+      if (this.talk.aside && input.pressed('cancel')) this.endTalk(true);
+      else if (input.pressed('confirm') || input.pressed('cancel')) this.dlgKey();
       return;
     }
     for (const a of ['map', 'bags', 'quests', 'character', 'chat'] as const) {
@@ -744,8 +764,10 @@ export class Panels {
   }
 
   /** Draw the HUD minimap (e.g. hud.miniCanvas, size = its pixel width). */
-  drawMinimap(ctx: CanvasRenderingContext2D, size: number): void {
+  private readonly guide = new GunGuide();
+  drawMinimap(ctx: CanvasRenderingContext2D, size: number, yaw = this.deps.player.yaw): void {
     this.syncMarks();
+    if (this.root.parentElement) this.guide.update(this.root.parentElement, this.wps, this.deps.player.pos, yaw);
     this.map.drawMini(ctx, size, this.deps.player, this.marks, this.wps, this.pins);
   }
 
@@ -822,6 +844,10 @@ export class Panels {
   }
 
   private hideSheet(): void {
+    if (this.edition >= 0) {
+      this.body.replaceChildren();
+      this.edition = -1;
+    }
     this.mode = null;
     this.riderCanvas = undefined;
     this.root.classList.remove('open');
@@ -831,6 +857,7 @@ export class Panels {
   private setOpen(open: boolean): void {
     if (open === this.wasOpen) return;
     this.wasOpen = open;
+    if (open) loadItemArt(this.ui);
     // (by name: in the middle of a scene the scene still has it when this closes)
     input.take('panel', open);
     this.deps.onOpenChange(open);
@@ -967,7 +994,12 @@ export class Panels {
         if (arg === this.mode) return;
         this.open(arg as PanelName);
         return;
+      case 'bugle':
+        if (this.mode !== 'quests') return;
+        this.openPaper(Number(arg));
+        return;
       case 'tab':
+        this.edition = -1;
         if (this.mode === 'quests') this.qTab = arg as typeof this.qTab;
         if (this.mode === 'shop') this.shop.tab = arg as typeof this.shop.tab;
         if (this.mode === 'character') this.cTab = arg as typeof this.cTab;
@@ -1242,6 +1274,14 @@ export class Panels {
         return;
 
       // ---- dialogue
+      case 'aside': {
+        const t = this.talk;
+        if (t && t.i === t.steps.length - 1) {
+          const answer = t.aside?.choices[Number(arg)];
+          if (answer) { this.endTalk(true); answer.choose(); }
+        }
+        return;
+      }
       case 'dlgnext':
         this.dlgTap();
         return;
@@ -1364,6 +1404,19 @@ export class Panels {
         break;
       case 'quests': {
         title = 'Journal';
+        if (this.edition >= 0) {
+          title = 'Brasscap Bugle';
+          const archive = issues(st.save);
+          const at = archive.indexOf(this.edition);
+          const link = (n: number, label: string) => `<button type="button" data-act="bugle" data-arg="${archive[n] ?? -1}" ${archive[n] === undefined ? 'disabled' : ''}>${label}</button>`;
+          tabs = `<div class="seg">${link(at + 1, this.edition === 8 ? 'Back page' : 'Older')}<button type="button" data-act="tab" data-arg="${this.qTab}">Journal</button>${link(at - 1, this.edition === 7 ? 'Front page' : 'Newer')}</div>`;
+          const e = BUGLE[this.edition]!;
+          html = `<div class="pn-scroll bugle-scroll"><article class="bugle-page">
+            <h2>Brasscap Bugle</h2><header>No. ${this.edition + 1} · Brasscap Mesa · Five cents</header>
+            <h3>${e.headline}</h3><img src="${cutUrl(e)}" alt=""><div><p>${e.left}</p><p>${e.right}</p></div>
+            <footer>All that is fit and some that is not</footer></article></div>`;
+          break;
+        }
         const ql = this.deps.quests;
         const na = ql.list('active').length + ql.list('ready').length;
         const nv = ql.list('available').length;
@@ -1591,7 +1644,7 @@ export class Panels {
       detail,
       key: s ? `b${this.selBag}:${s.id}` : '',
       foot,
-      empty: this.emptyHtml('bags', 'Saddlebags', `${tapWord()} an item to inspect it, use it or put it on.`),
+      empty: this.emptyHtml('bags', 'Saddlebags', `${tapWord(this.ui)} an item to inspect it, use it or put it on.`),
     });
   }
 
@@ -1608,7 +1661,9 @@ export class Panels {
         const who = l.who ? `<b>${esc(l.who)}${l.forYou ? ' · to you' : ''}</b>` : '';
         const text = l.emote ? `<i>${esc(l.text)}</i>` : esc(l.text);
         const tint = l.color ? ` style="color:${esc(l.color)}"` : '';
-        return `<div class="row ct-row${l.forYou ? ' you' : ''}"><span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
+        const item = l.channel === 'loot' ? receipt(l.text) : undefined;
+        const picture = item ? tile(item) : l.channel === 'money' ? `<span class="it purse">${painting('coin-purse')}${icon('coin')}</span>` : '';
+        return `<div class="row ct-row${l.forYou ? ' you' : ''}">${picture}<span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
       })
       .join('');
     // (a short log does not leave the page looking unfinished: a line says that is all of it)
@@ -1807,6 +1862,14 @@ export class Panels {
 
   // ------------------------------------------------------------------ quests
 
+  openPaper(index = issues(this.deps.state.save)[0]): void {
+    if (index === undefined || !issues(this.deps.state.save).includes(index)) return;
+    this.open('quests');
+    if (this.mode !== 'quests') return;
+    this.edition = index;
+    this.render(true);
+  }
+
   private questsHtml(): string {
     const ql = this.deps.quests;
     const st = this.deps.state;
@@ -1850,7 +1913,7 @@ export class Panels {
     }
     return this.split({
       cls: 'quests',
-      list: html,
+      list: (issues(st.save).length ? '<button type="button" class="qc bugle-link" data-act="bugle" data-arg="' + issues(st.save)[0] + '">Read the Brasscap Bugle</button>' : '') + html,
       detail: q ? this.questCard(q) : '',
       key: q?.id ?? '',
       foot,
@@ -1866,7 +1929,7 @@ export class Panels {
 
   private rewardsHtml(q: QuestView, choose = false, chosen: string | null = null): string {
     const r = q.rewards;
-    let h = `<div class="rw">${r.xp ? `<span class="rw-xp">${icon('star')}<b>${fmtInt(r.xp)}</b> XP</span>` : ''}${r.money ? `<span class="rw-m">${coin(r.money)}</span>` : ''}</div>`;
+    let h = `<div class="rw">${r.xp ? `<span class="rw-xp">${icon('star')}<b>${fmtInt(r.xp)}</b> XP</span>` : ''}${r.money ? `<span class="rw-m">${painting('coin-purse')}${coin(r.money)}</span>` : ''}</div>`;
     const item = (id: string, count: number, act = '') => {
       const d = getDef(id);
       if (!d) return '';
@@ -2594,7 +2657,7 @@ export class Panels {
     const me = s.k === 'line' && s.who === 'player';
     const who = s.k === 'line' ? (me ? undefined : getNpc(s.who)) : npc;
     const board = t.conv.npc === 'board';
-    const name = me ? 'You' : (who?.name ?? npc?.name ?? (board ? 'Bounty Board' : ''));
+    const name = t.aside?.name ?? (me ? 'You' : (who?.name ?? npc?.name ?? (board ? 'Bounty Board' : '')));
     const role = me ? '' : (who?.role ?? (board && s.k === 'line' ? (this.payrollSheet ? 'SILVER PAYROLL' : 'TODAY') : ''));
     const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('coin')}<span>Trade</span></button>` : '';
     let body = '';
@@ -2624,8 +2687,10 @@ export class Panels {
     } else if (s.k === 'line') {
       body = `<p class="dl-text"><span class="a"></span><span class="b"></span></p>`;
       const last = t.i === t.steps.length - 1;
-      const cue = `${tapWord()} ${last ? 'to finish' : 'to continue'}`;
+      const cue = `${tapWord(this.ui)} ${last ? 'to finish' : 'to continue'}`;
       acts = `${trade}<button type="button" class="dl-more" data-act="dlgnext" aria-label="${cue}">${this.cueSeen ? '' : cue}<i></i></button>`;
+      if (last && t.aside?.choices.length) acts = t.aside.choices.map((c, i) =>
+        `<button type="button" class="pb grow" data-act="aside" data-arg="${i}">${esc(c.label)}</button>`).join('');
     } else if (s.k === 'offer') {
       body = `<div class="dl-card">${this.questCard(s.q, true)}</div>`;
       acts = `${trade}<span class="grow"></span><button type="button" class="pb ghost" data-act="later">Later</button><button type="button" class="pb pri" data-act="accept">Accept</button>`;
@@ -2641,7 +2706,7 @@ export class Panels {
     this.catchEl.classList.add('on');
     this.deps.say?.((s.k === 'line' && s.id) || null, s.k === 'line' ? s : undefined);
     if (s.k === 'line') {
-      t.shown = board || matchMedia('(prefers-reduced-motion: reduce)').matches ? s.text.length : 0;
+      t.shown = board || t.aside || matchMedia('(prefers-reduced-motion: reduce)').matches ? s.text.length : 0;
       t.t = 0;
       this.paintLine();
     }
@@ -2690,6 +2755,10 @@ export class Panels {
       return;
     }
     if (t.conv.npc !== 'board') this.cueSeen = true;
+    if (t.i === t.steps.length - 1 && t.aside?.choices.length) {
+      this.dlgEl.querySelector<HTMLElement>('[data-act=aside]')?.focus({ preventScroll: true });
+      return;
+    }
     this.deps.play('ui_click');
     this.nextStep();
   }
