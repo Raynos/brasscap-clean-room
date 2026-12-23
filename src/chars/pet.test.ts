@@ -9,6 +9,7 @@ it('rests one knee and strokes the live crown for two seconds, even across the y
   for (const [i,id] of ['drifter','larkin','amos'].entries()) {
     const h = buildHumanoid(lookFor(id),17);
     const a = new HumanAnim(h);
+    a.seed = 17;
     h.root.position.set(180,250,304);
     h.root.rotation.y = 1.18;
     h.root.scale.setScalar([1,.93,1.07][i]);
@@ -48,6 +49,7 @@ it('rests one knee and strokes the live crown for two seconds, even across the y
 it('releases immediately on a startle and never catches a departing player again', () => {
   const h = buildHumanoid(lookFor('drifter'));
   const a = new HumanAnim(h);
+  a.seed = 19;
   const dog = {petting:true, headAt:(v:Vector3) => v.set(0,.62,.92)};
   for (let i=0;i<90;i++) {
     a.pet(dog);
