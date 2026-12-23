@@ -39,9 +39,11 @@ function rehearsal(id: string) {
   const train = { vehicles, quiet: false, scripted: false };
   const boss = new Map([['deacon', 'boss_deacon'], ['hobb', 'boss_ma_hobb'], ['crowe', 'boss_crowe'], ['bess', 'boss_bess']]).get(id);
   const resume = vi.fn();
+  const resumeAcolyte = vi.fn();
+  const acolyte = { camp: 'mission.nave', def: { id: 'acolyte' }, body: { root: new THREE.Group() }, waitForEntrance: vi.fn(() => resumeAcolyte) };
   const foe = { def: { id: boss }, pos: new THREE.Vector3(), body: { root: new THREE.Group() }, waitForEntrance: vi.fn(() => resume) };
   const g = {
-    train, player, terrain: { heightAt: () => 245 }, mobs: { list: boss ? [foe] : [] }, cam: {}, queen: {}, sound: { cue: noop },
+    train, player, terrain: { heightAt: () => 245 }, mobs: { list: id === 'deacon' ? [acolyte, foe] : boss ? [foe] : [] }, cam: {}, queen: {}, sound: { cue: noop },
     rides: { bellRope: rope, winch: { turn: -0.37 } },
     gfx: { scene, camera, fx: { exposure: 1, vignette: 0.3, bloom: 0.5, desat: 0 }, heldEye: null },
   };
@@ -65,6 +67,11 @@ function rehearsal(id: string) {
   return (how: string, at: number) => {
     expect(d.play(def)).toBe(true);
     set.begin();
+    if (id === 'deacon') {
+      expect(acolyte.body.root.visible).toBe(false);
+      expect(acolyte.waitForEntrance).toHaveBeenCalledOnce();
+      expect(resumeAcolyte).not.toHaveBeenCalled();
+    }
     if (boss) {
       expect(foe.waitForEntrance).toHaveBeenCalledOnce();
       expect(foe.body.root.visible).toBe(false);
@@ -88,6 +95,10 @@ function rehearsal(id: string) {
       if (how === 'strike') d.strike();
     }
     dead = false;
+    if (id === 'deacon') {
+      expect(acolyte.body.root.visible).toBe(true);
+      expect(resumeAcolyte).toHaveBeenCalledOnce();
+    }
     if (boss) {
       expect(resume).toHaveBeenCalledOnce();
       expect(foe.body.root.visible).toBe(true);

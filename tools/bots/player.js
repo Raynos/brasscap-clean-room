@@ -201,8 +201,8 @@
     }
     if (end < 0) return null;
     const path = [];
-    for (let i = end; i !== undefined; i = from.get(i)?.i) path.unshift({ n: i, x: N.xs[i], y: N.ys[i], z: N.zs[i], w: from.get(i)?.w });
-    return path;
+    for (let i = end; i !== undefined; i = from.get(i)?.i) path.push({ n: i, x: N.xs[i], y: N.ys[i], z: N.zs[i], w: from.get(i)?.w });
+    return path.reverse();
   };
 
   /** Is there floor that way (no walking backwards off a mesa in a fight)? */
@@ -338,6 +338,7 @@
     let blind = 0;
     let on = { uid: -1, hp: 0, t: 0 };
     while (secs() - t0 < max && !g.state.dead) {
+      await sleep(20); // every turn gives the page a frame, whatever below comes back at once
       const list = aggro()
         // (aboard, the ones two cars off are for when he gets there)
         .filter((m) => m.def.boss || !g.train.riding || g.train.speed < 3 || m.wpos.distanceTo(pl()) < 12)
@@ -373,6 +374,7 @@
         still();
         await goto(() => (m.dead ? null : under(m)), 3, { run: true, max: 6, dy: 4, until: () => m.dead || sees(m) });
         if (!m.dead && !sees(m)) shy.set(m.uid, secs() + 30);
+        await sleep(60);
         continue;
       }
       beat(m);
@@ -558,8 +560,12 @@
         if (g.state.dead || o.until?.()) break;
         if (g.rpg.panels.isOpen || g.story.page.sheetUp || g.story.director.scene) break;
         const hot = aggro(26).filter((m) => sees(m) || m.wpos.distanceTo(pl()) < 9);
-        if (hot.length && !o.run) {
+        if (hot.length && !o.run && secs() > (P.deaf ?? 0)) {
+          const asked = secs();
           await fight();
+          // Nobody it can get at (a man under the stair it stands on): walk on
+          // for a while. Asking again at once plans the whole map every time.
+          if (secs() - asked < 0.2) P.deaf = secs() + 4;
           break;
         }
         const q = path[i];
@@ -688,7 +694,10 @@
     P.shopped = secs();
     const by = (n) => Math.hypot(n.pos.x - pl().x, (n.pos.y - pl().y) * 3, n.pos.z - pl().z) + (n.def.shop === 'shop_general' ? 40 : 0);
     const who = g.rpg.npcs.list.filter((n) => SELL.includes(n.def.shop) && !(n.def.shop === 'shop_candlewick' && lvl < 13)).sort((a, b) => by(a) - by(b))[0];
-    if (!who || by(who) > 700) return;
+    // (nobody walks out of the cavern, with Crowe in sight, for a bottle: only where the shop is not much out of the way)
+    const w = wpOf(P.now.split('.')[0]);
+    const errand = w ? Math.hypot(w.x - pl().x, ((w.y ?? pl().y) - pl().y) * 3, w.z - pl().z) : 999;
+    if (!who || by(who) > Math.min(700, Math.max(150, errand * 1.2))) return;
     const at0 = tonics();
     if (!(await goto(() => ({ x: who.pos.x, y: who.pos.y, z: who.pos.z }), 2, { max: 300 }))) return;
     for (let t = 0; t < 40 && !g.rpg.panels.isOpen; t++) {
@@ -799,6 +808,7 @@
     let k = 0;
     const t0 = secs();
     while (at(id) === oi && secs() - t0 < 420) {
+      await sleep(20); // every turn gives the page a frame, whatever below comes back at once
       await alive();
       if (aggro().length) await fight();
       if (at(id) !== oi) break; // the eighth man releases the bay, not a trip back for loot
@@ -869,6 +879,7 @@
     let gain = 9;
     let stuck = 0;
     while (!stop() && secs() - t0 < max && !g.state.dead) {
+      await sleep(20); // every turn gives the page a frame, whatever below comes back at once
       if (g.story.director.scene) {
         await scenes();
         continue;
@@ -942,6 +953,7 @@
   const drive = async (id, oi, w) => {
     const t0 = secs();
     while (at(id) === oi && g.train.riding && !g.state.dead && secs() - t0 < 400) {
+      await sleep(20); // every turn gives the page a frame, whatever below comes back at once
       if (g.train.riding !== g.train.loco) {
         await roofs(1, () => at(id) !== oi || g.train.riding === g.train.loco, 90);
         continue;
@@ -1043,6 +1055,7 @@
     const t0 = secs();
     let [way, drawn, was, moved] = [null, -9, { x: 0, z: 0 }, secs()];
     while (at(id) === oi && secs() - t0 < 200) {
+      await sleep(20); // every turn gives the page a frame, whatever below comes back at once
       if (await alive()) continue;
       if (!F.body || F.caught || g.horse.state === 'vault') {
         still();
@@ -1109,6 +1122,7 @@
     const t0 = secs();
     const posts = P.data.LARIAT_POSTS;
     while (at(id) === oi && secs() - t0 < 240) {
+      await sleep(20); // every turn gives the page a frame, whatever below comes back at once
       await alive();
       let to = null;
       if (key === 'lariat:anchor') {
@@ -1153,6 +1167,7 @@
   const queen = async (id, oi) => {
     const t0 = secs();
     while (at(id) === oi && secs() - t0 < 600) {
+      await sleep(20); // every turn gives the page a frame, whatever below comes back at once
       if (await alive()) continue;
       if (!g.train.riding) {
         await board(id);
