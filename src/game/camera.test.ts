@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUPS_PLATFORM, Physics } from '../physics/physics';
+import { KNEE, atmo } from '../render/atmosphere';
 import { buildCaboose, buildFlatcar, type VehicleModel } from '../world/props/rolling';
 import { buildCreature, type Wyrm } from '../chars/creatures';
 import { Dresser } from '../world/dress';
@@ -299,4 +300,52 @@ describe('a foe as big as a wyrm', () => {
       }
     expect(bad).toEqual([]);
   }, 120_000);
+});
+
+// Train's pictures of the opening: on the roof of a coach the whole roof round the drifter was taken out of the picture,
+// and he hung in the air over the seats. (Drawn, and with the old rule beside it: tools/ground/boots.mjs.)
+describe('what he stands on stays in the picture', () => {
+  /** How far over the plane that is kept the point (x, y, z) lies, metres; over KNEE it may fade. */
+  const over = (x: number, y: number, z: number): number => {
+    const f = atmo.uLensFoot.value;
+    return y - (f.x * x + f.y * z + f.z);
+  };
+  const stand = async (build: (ph: Physics) => void, at: [number, number, number]) => {
+    const ph = await Physics.create();
+    build(ph);
+    ph.step();
+    const pl = new Player(ph, new THREE.Scene());
+    pl.teleport(at[0], at[1], at[2], 0, false);
+    pl.grounded = true;
+    const cam = new CameraRig(new THREE.PerspectiveCamera(60, 402 / 874, 0.12, 500), ph);
+    for (let i = 0; i < 20; i++) cam.update(1 / 60, pl);
+    return cam;
+  };
+  const tilted = (pitch: number) => (ph: Physics): void => {
+    ph.addBox(new THREE.Vector3(0, 10, 0), new THREE.Vector3(20, 0.05, 20), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.atan(pitch)));
+  };
+  /** The top of that box over z. */
+  const top = (pitch: number, z: number): number => 10 + 0.05 / Math.cos(Math.atan(pitch)) - pitch * z;
+
+  it('a flat roof: all of it, however far from him, and a wall on it may fade', async () => {
+    await stand(tilted(0), [3, 10.05, 4]);
+    for (const [x, z] of [[3, 4], [3, -1], [9, 4]]) expect(over(x!, 10.05, z!)).toBeCloseTo(0, 2);
+    expect(over(3, 11.2, 2)).toBeGreaterThan(KNEE + 0.15);
+  });
+
+  it("a pitched one, as steep as Main Street's, from ridge to eaves", async () => {
+    for (const pitch of [0.2, 0.39, -0.39]) {
+      await stand(tilted(pitch), [3, top(pitch, 4), 4]);
+      for (const z of [-2, 1, 4, 7]) expect(Math.abs(over(3, top(pitch, z), z)), `pitch ${pitch}, z ${z}`).toBeLessThan(KNEE * 0.6);
+    }
+  });
+
+  it('a wall at his side does not tilt it', async () => {
+    await stand((ph) => {
+      tilted(0)(ph);
+      ph.addBox(new THREE.Vector3(3.9, 12, 4), new THREE.Vector3(0.4, 2, 3));
+    }, [3, 10.05, 4]);
+    expect(over(3, 10.05, 0)).toBeCloseTo(0, 2);
+    expect(over(3.5, 11.2, 4)).toBeGreaterThan(KNEE + 0.15);
+  });
 });

@@ -49,6 +49,8 @@ const HEM_CRANE = 0.4;
 const ASIDE = 0.35;
 /** How fast the look goes down on him when a train's line takes the arm in, and back, per second. */
 const KEPT = { in: 6, out: 1.2 } as const;
+/** How far round him the slope he stands on is felt for, metres, and the steepest that is a slope, a metre a metre (Main Street's roofs are 0.39, a stair 0.6 and more). */
+const FOOTING = { off: 0.6, most: 0.5 } as const;
 /** The drifter's body as the lens keeps off it: a capsule round hips to head, this thick. */
 const BODY_R = 0.3;
 
@@ -662,6 +664,9 @@ export class CameraRig {
       }
       dir.judgeArm(dt, _look, fov, p, e < 0.5 && player.mode !== 'dead');
     }
+    // (what he stands on stays in the picture; in a set shot, what whoever it is of stands on, or the lens if that is lower)
+    if (shot) atmo.uLensFoot.value.set(0, 0, Math.min(last.at.y, cam.position.y) - 1.5);
+    else this.footing(dt, player);
     dir.fades(dt);
 
     const near = e > 0.5 || whole ? 0.04 : 0.12;
@@ -786,6 +791,31 @@ export class CameraRig {
   private kept = false;
   /** 0..1, eased: it is, or was a moment ago. */
   private keptW = 0;
+
+  /**
+   * The plane he stands on, for the mask that keeps it in the picture: a roof's pitch or a ramp's. What is steeper to a
+   * side is a stair, a step or a wall and does not count: the deck at a stair's head stands between them, and is to fade.
+   */
+  private footing(dt: number, player: Player): void {
+    const p = player.pos;
+    this.footT -= dt;
+    const g = this.slope;
+    if (this.footT <= 0 && player.grounded) {
+      this.footT = 0.1;
+      g.set(0, 0);
+      for (let k = 0; k < 4; k++) {
+        const dx = k === 0 ? 1 : k === 1 ? -1 : 0;
+        const dz = k === 2 ? 1 : k === 3 ? -1 : 0;
+        const by = (this.physics.groundY(p.x + dx * FOOTING.off, p.y + FOOTING.off, p.z + dz * FOOTING.off, FOOTING.off * 2) - p.y) / FOOTING.off;
+        if (Math.abs(by) > FOOTING.most) continue;
+        g.x += (by * dx) / 2;
+        g.y += (by * dz) / 2;
+      }
+    }
+    atmo.uLensFoot.value.set(g.x, g.y, p.y - g.x * p.x - g.y * p.z);
+  }
+  private slope = new THREE.Vector2();
+  private footT = 0;
 
   /** On a walk: no arm worth the name straight back or craned up, and it cannot turn aside: the view is in the player's hand, or (under a porch) no side has room. */
   private shutIn(straight: number, want: number, calm: boolean, yaw: number, pitch: number): boolean {
