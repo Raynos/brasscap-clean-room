@@ -19,6 +19,7 @@ import { cloudTexture, detailTexture } from './detail';
 import { boreAt, fromMouth, roofed, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
 import { keyRim } from './rim';
+import { acrossTrack, onStreet, poolSky, rutLean, streetMarks } from './street';
 import { keyHandles } from '../render/key';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
@@ -353,7 +354,8 @@ export function terrainNode(): THREE.Material {
     // way, and painted blocks and columns stood in for the ones the wall had not got.)
     const roll = sin(wp.x.mul(0.042).add(wp.z.mul(0.024))).mul(1.9).add(sin(wp.z.mul(0.055).sub(wp.x.mul(0.028))).mul(1.15));
     const yy = wp.y.sub(roll).add(nFine.sub(0.5).mul(0.5));
-    const rock = texture(strata, vec2(0.5, yy.div(512))).rgb.toVar();
+    const row = texture(strata, vec2(0.5, yy.div(512))).toVar();
+    const rock = row.rgb.toVar();
     const along = select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x);
     // The pale beds. Each is a string of lenses laid end to end: metres thick in one buttress, a hand
     // in the next, gone where a fracture has shifted it. (As a row of the table it was one white
@@ -467,14 +469,20 @@ export function terrainNode(): THREE.Material {
     const over = vec2(rb(0.8, 0).sub(rb(-0.8, 0)), rb(0, 0.8).sub(rb(0, -0.8)));
     const steady = fall(1.5, 2.4, length(over).mul(12 / 1.6));
     const onRoad = w.mul(step(0.03, rd.b)).mul(inside).mul(steady);
-    alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.36).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.12)));
+    // (Main Street has one wagon's ruts of its own, street.ts, and only a trace of these)
+    const street = onStreet(wp).toVar();
+    const rutted = onRoad.mul(float(1).sub(street.mul(0.8)));
+    alb.mulAssign(float(1).sub(rutted.mul(rut.mul(0.36).add(crown.mul(0.1)))).add(rutted.mul(berm).mul(0.12)));
     // Hoof prints down a road between its ruts: a horseshoe a hand across, open at the heel, one foot
     // then the other at a walk's stride. They come in runs, where the earth is soft, and each is half
     // blown away: the toe bites deepest and is darkest, and a scrap of the lip away from the sun is
     // lit. Close by only: past a few strides they are part of the scuffed ground. They lie along the
     // road, whose way is the slope of its ramp, taken to the nearest of sixteen so that a line of them
     // does not shear as the road bends.
-    const turn = atan(over.y, over.x.add(1e-5)).mul(8 / Math.PI).add(0.5).floor().mul(Math.PI / 8);
+    // (up Main Street they go between the wagon's ruts)
+    const inTown = step(0.5, street);
+    const turn = atan(over.y, over.x.add(1e-5)).mul(8 / Math.PI).add(0.5).floor().mul(Math.PI / 8).mul(float(1).sub(inTown));
+    const offHere = mix(off, acrossTrack(wp), inTown);
     const side = vec2(cos(turn), sin(turn));
     const way = vec2(sin(turn).negate(), cos(turn));
     const sunG = normalize(air.sunDir.xz);
@@ -483,7 +491,7 @@ export function terrainNode(): THREE.Material {
     const crumb = smoothstep(0.38, 0.6, N(wp.xz.div(0.37)).g);
     for (const [lane, stride, seed, dir] of [[0.18, 0.92, 0, 1], [-1.45, 1.05, 7.3, -1]]) {
       // (two riders came by: one down the middle, one wide of the ruts, the other way)
-      const across = off.sub(lane).add(N(wp.xz.div(13).add(seed)).r.sub(0.5).mul(0.7));
+      const across = offHere.sub(lane).add(N(wp.xz.div(13).add(seed)).r.sub(0.5).mul(0.7));
       const hand = step(0, across);
       const along2 = dot(wp.xz, way).div(stride).add(hand.mul(0.5));
       const rnd = fract(sin(floor(along2).add(hand.mul(57)).add(seed).mul(12.9898)).mul(43758.5453));
@@ -501,7 +509,7 @@ export function terrainNode(): THREE.Material {
       bit.addAssign(fall(0.03, 0.062, r).mul(soft).mul(0.3));
     }
     // whole under the lens, gone in a dozen strides: a trail leads the eye in, it does not pave the street
-    const nearby = onRoad.mul(fall(3, 13, gd));
+    const nearby = max(onRoad.mul(float(1).sub(inTown)), street.mul(inTown)).mul(fall(3, 13, gd));
     alb.mulAssign(float(1).sub(bit.min(1).mul(nearby).mul(0.72)).add(lip.min(1).mul(nearby).mul(0.62)));
     // (and all over a street or a yard, thinner: trodden earth is pocked wherever people walk)
     const trod = fall(0.37, 0.43, D(wp.xz.div(4.1).add(0.53)).b).mul(w).mul(fall(25, 70, length(wp.sub(cameraPosition))));
@@ -591,6 +599,9 @@ export function terrainNode(): THREE.Material {
     // (only on ground that lies level: carried up a slope by the map's own projection, the ripples
     // ran down a cave wall like rain)
     alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, up)).mul(lie)));
+    If(onStreet(wp).greaterThan(0.004), () => {
+      alb.assign(streetMarks(wp, alb, gd));
+    });
     // the river bed, wet and dark near the waterline
     If(vMat.lessThan(1.5).or(vMat.greaterThan(4.5)), () => {
       const wet = fall(RIVER_Y + 0.3, RIVER_Y + 2.6, wp.y);
@@ -604,7 +615,10 @@ export function terrainNode(): THREE.Material {
   // ground is not faceted: sand and scree take the rounded normal.
   m.normalNode = Fn(() => {
     const n = normalWorldGeometry;
-    const soft = normalize(mix(n, normalize(vSn), groundOf(positionWorld, n).mul(0.85)));
+    const soft = normalize(mix(n, normalize(vSn), groundOf(positionWorld, n).mul(0.85))).toVar();
+    If(onStreet(positionWorld).greaterThan(0.004), () => {
+      soft.assign(normalize(soft.add(rutLean(positionWorld, length(positionWorld.sub(cameraPosition))))));
+    });
     return normalize(cameraViewMatrix.mul(vec4(soft, 0)).xyz);
   })();
   m.roughnessNode = float(1).sub(glossV.mul(0.75));
@@ -612,7 +626,7 @@ export function terrainNode(): THREE.Material {
   // the low sun's glancing reflection burned the whole ground toward it out to white.
   m.specularIntensityNode = mix(float(0.03), float(1), glossV);
   m.metalnessNode = silverV.mul(0.6);
-  m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05).add(lodeGlow(vMat, D));
+  m.emissiveNode = srgb(150, 175, 230).mul(silverV).mul(0.05).add(lodeGlow(vMat, D)).add(poolSky(positionWorld));
   m.aoNode = vAo;
   // (only where the frame has that second target: a material that brings its own outputs to a frame
   // without them draws nothing at all, and the phone lost every rock)

@@ -94,6 +94,15 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
 - §5.10 | the plain is drawn first with no depth, hazed into the horizon
 - §3.4 | each cloud heap stands on a base of its own height; on one shared
   base they were a ruled line across the sky
+- no entry | Main Street's ground is drawn in the ground's shading
+  (`src/base/street.ts`): one wagon's two ruts as a lean of the normal with a
+  lit and a dark wall, a puddle of flat sky with one gold glint, prints between
+  the ruts, pinches of straw by an exact small hash | ruts 12 cm deep, 1.4 m
+  apart; shade 119, 75, 81 (painted 121, 77, 88); no draw
+- no entry | a painted board gives back a little of the sky whatever its paint
+  (`BOARD_SKY`), so red paint in the shade is not a pure red | 0.12, 0.34, 0.42
+  before the paint's four parts in a hundred; under the Brass Bell's deck green
+  went from 9 to 14, on sunlit boards from 44 to 47
 
 ## State of the loop
 

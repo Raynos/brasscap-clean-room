@@ -8,7 +8,8 @@ import { SUN_DIR } from '../render/atmosphere';
 import { indoors, lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
 import { APRON, ZONE } from '../world/layout';
-import { air, cloudShade } from './air';
+import { air, cloudShade, fall } from './air';
+import { onStreet } from './street';
 import { bakePools, poolLight, poolTier } from './pools';
 
 // ------------------------------------------------------------ sky visibility
@@ -61,6 +62,8 @@ const SLAB = (() => {
 })();
 /** What is left of the sky's fill, by colour, on a rock face turned from that quarter. */
 const LEE = vec3(0.48, 0.56, 0.78);
+/** The sky's fill, by colour, on Main Street's ground. */
+const STREET_SHADE = vec3(0.52, 0.9, 1.34);
 
 /**
  * The light on open country past the reach of shadow maps and lamps (farmat.ts), times its own
@@ -82,6 +85,8 @@ export const openLight = (n: any, nl: any, vis: any, ao: any) => {
  * a wall under a deck had as much of the sky as the street, and the darkest thing on a front was a mid red.
  */
 const SHELTER = vec3(0.45, 0.28, 0.55);
+/** The sky a building's upright boards give back, before their own four parts in a hundred. */
+const BOARD_SKY = vec3(0.12, 0.34, 0.42);
 
 const roomAt = positionWorld.sub(uniform(indoors.mid));
 /** 0 inside the room the light knows about (render/lit.ts `indoors`), 1 out of it. */
@@ -191,6 +196,9 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       const top = smoothstep(0.3, 0.9, n.y); // (a floor, a roof and a step have it all)
       share.assign(mix(float(1), mix(mix(SHELTER.y, SHELTER.x, smoothstep(-0.9, -0.1, n.y)), float(1), top), outOfRoom));
       shareB.assign(mix(float(1), mix(SHELTER.z, float(1), top), outOfRoom));
+      // and a painted board gives a little of the sky back whatever its paint: red paint in the shade
+      // is a deep plum, not a pure red with no green or blue in it
+      builder.context.radiance.addAssign(BOARD_SKY.mul(skyEff).mul(float(1).sub(top)).mul(outOfRoom));
     }
     if (ground) {
       // Close to, every facet takes it by its own turn; from afar the slab takes it as one face. (By
@@ -204,11 +212,14 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       builder.context.irradiance.addAssign(WEST.mul(west).mul(mix(own, float(1), afar)).mul(steep).mul(float(1).sub(air.dust.mul(0.8))).mul(Math.PI));
       // the canyon's own fill, below, comes by the same way: hard, too, or its walls were all one red
       key.assign(smoothstep(-0.15, 0.8, to));
-      a.mulAssign(mix(vec3(1), LEE, steep.mul(smoothstep(0.25, -0.35, to))));
+      const away = steep.mul(smoothstep(0.25, -0.35, to));
+      a.mulAssign(mix(vec3(1), LEE, away));
       // and the lee side is not lit evenly either: the sky is paler to the north than over the land
       // the sun has left, so there too one face of a buttress stands off from the next
       a.mulAssign(dot(normalize(mix(n, lie, afar)), vec3(-0.2, 0.25, -0.95)).mul(steep).mul(0.6).add(1));
     }
+    // the street's shade is a dusty plum, for its bands of sun to lie warm across
+    if (ground) a.mulAssign(mix(vec3(1), STREET_SHADE, onStreet(positionWorld).mul(smoothstep(0.7, 0.95, normalWorldGeometry.y))));
     // Down in a canyon little sky shows and less lit rock, but the canyon runs straight at the low sun:
     // the whole end of it is burning haze. So what fills it comes up its length from the sun's side,
     // peach, a soft key and not a glow from everywhere: each buttress has a lighter flank and a darker.
