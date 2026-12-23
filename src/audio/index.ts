@@ -235,7 +235,7 @@ export const audio = {
 };
 
 /** Debug counters (live one-shot voices, loops, music note groups, decoded bytes held). */
-export function audioStats(): { voices: number; loops: number; music: number; bytes: number; packs: string[]; state: string } {
-  if (!eng) return { voices: 0, loops: 0, music: 0, bytes: 0, packs: [], state: 'locked' };
+export function audioStats(): { voices: number; loops: number; music: number; bytes: number; packs: string[]; speaking: number; under: number; state: string } {
+  if (!eng) return { voices: 0, loops: 0, music: 0, bytes: 0, packs: [], speaking: 0, under: 1, state: 'locked' };
   return { ...eng.stats(), state: eng.ctx.state };
 }
