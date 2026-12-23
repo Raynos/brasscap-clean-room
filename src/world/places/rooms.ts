@@ -20,11 +20,11 @@ import { bellOpenings, ROOM_BOXES, TINT } from '../room-view';
 import { nameBoard } from './boards';
 import { DOOR, GLASS_DIM, casingIn, doorHole, doorIn, holeOf, openLeaf, sheath, wall, type Hole } from './facade';
 import {
-  BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, hungPan, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
+  BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, hungPan, counter, desk, goods, gunRack, hat, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
   picture, pigeonholes, put, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
 import { newel } from './porch';
-import { billsOnNail, chalkTally, climbers, crumpled, drunk, insulator, pencil, telegram, wallShelf } from './used';
+import { bedding, billsOnNail, chalkTally, climbers, crumpled, drunk, insulator, pencil, telegram, wallShelf } from './used';
 import { saloonKit } from './saloon';
 import { REACH, addSpot, type JobName } from './spots';
 
@@ -977,7 +977,7 @@ function sheriff(c: RoomCtx): void {
     slab(m, s > 0 ? RX - 0.05 : 0.05 - hx, yr, (CZ - 0.02 + zb) / 2, 0.075, 0.09, CZ - 0.02 - zb, 0x6a4028, 'xXyY', 0.1);
     m.grainPop();
   }
-  put(m, -(hx - 1.05), fl, zb + 0.42, 0, () => cot(m));
+  put(m, -(hx - 1.05), fl, zb + 0.42, 0, () => cot(m, () => bedding(m, 1.8, 0.68, 71, 0x5a5854)));
   c.solid(-(hx - 1.05), fl + 0.28, zb + 0.42, 0.95, 0.28, 0.36);
   // the bars in the window, close to the glass
   for (const x of SHERIFF_BARRED) for (const u of [-0.3, -0.15, 0, 0.15, 0.3]) m.rod([x + u, 1.77, zb - 0.05], [x + u, 2.73, zb - 0.05], 0.015, 0.015, 6, 0x4c4a56, 0.45);
@@ -1141,6 +1141,14 @@ function guns(c: RoomCtx): void {
   c.solid(-hx + 0.19, fl + 0.95, -1.75, 0.2, 0.95, 0.98);
   put(m, hx, fl, -1.7, -Math.PI / 2, () => gunRack(m, 8, 0x3a281c, 9));
   c.solid(hx - 0.12, fl + 0.7, -1.7, 0.13, 0.7, 0.7);
+  // (past the rack, all of it on the wall: the pistols he will not lend out, what he shot, belts for the ones he sells)
+  put(m, hx, fl, 0, -Math.PI / 2, () => {
+    // (clear of the side window, which ends 4.7 m back)
+    pistolCase(m, -5.6, 1.62);
+    antlers(m, -7.1, 2.32);
+    slab(m, -7.1, 1.78, 0.014, 1.3, 0.1, 0.028, WOOD.dark, 'xXyYZ', 0.2);
+    for (let i = 0; i < 4; i++) gunBelt(m, -7.58 + i * 0.32, 1.78, [0x6a3a22, 0x3a2620, 0x8a5a34, 0x5a3426][i]!, i);
+  });
   // (in the corner: whoever pulls the shutters to stands at the window, brasscap.ts `shutters`)
   put(m, 3.42, fl, -0.5, 0.3, () => {
     barrelOfRods(m);
@@ -1166,6 +1174,99 @@ function barrelOfRods(m: MeshBuilder): void {
 }
 
 /** Rings on a sheet of paper, five holes in the middle of them. */
+/** Six pistols on green cloth in a shallow case on the wall, its two doors open against it, a price on a string under each. */
+function pistolCase(m: MeshBuilder, x: number, y: number): void {
+  const [W, H, D] = [0.96, 0.74, 0.1];
+  const col: Col = 0x6a3e26;
+  m.push().translate(x, y, 0);
+  slab(m, 0, 0, 0.008, W, H, 0.012, 0x24422e, 'Z');
+  for (const s of [-1, 1]) {
+    slab(m, (s * W) / 2, 0, D / 2, 0.035, H + 0.035, D, col, 'xXyYZ', 0.3);
+    slab(m, 0, (s * H) / 2, D / 2, W, 0.035, D, shade(col, s > 0 ? 0.8 : 1.15), 'yYZ', 0.3);
+    // the door on its hinges, its panes and its bars
+    m.push().translate(s * (W / 2 + 0.018), 0, D).rotate(0, s * 1.18, 0);
+    const q = (s * W) / 4;
+    for (const [px, py, w, h] of [[q, H / 2 - 0.02, W / 2, 0.045], [q, -H / 2 + 0.02, W / 2, 0.045], [0.02 * s, 0, 0.045, H], [(s * W) / 2 - 0.02 * s, 0, 0.045, H], [q, 0, W / 2, 0.018]] as const) slab(m, px, py, 0, w, h, 0.022, shade(col, 1.1), 'xXyYzZ', 0.3);
+    slab(m, (s * W) / 2 - 0.045 * s, 0, 0.02, 0.014, 0.05, 0.02, BRASS, 'xXyYZ', 0.7);
+    m.pop();
+  }
+  slab(m, 0, 0, 0.045, W, 0.022, 0.07, col, 'yYZ', 0.3);
+  m.push().rotate(Math.PI / 2, 0, 0);
+  for (let i = 0; i < 6; i++) trayGun(m, -0.31 + (i % 3) * 0.31, 0.03, -0.2 + Math.floor(i / 3) * 0.37, 0.16 * (hash1(i * 3.1) - 0.5));
+  m.pop();
+  for (let i = 0; i < 6; i++) {
+    const [px, py] = [-0.25 + (i % 3) * 0.31, 0.075 - Math.floor(i / 3) * 0.37];
+    wire(m, [px - 0.02, py + 0.07, 0.03], [px, py + 0.018, 0.034], 0.0016, 0xb8a67c);
+    m.push().translate(px, py, 0.034).rotate(0, 0, (hash1(i * 5.3) - 0.5) * 0.4);
+    slab(m, 0, 0, 0, 0.055, 0.034, 0.002, 0xd8c8a0, 'Z');
+    slab(m, 0, 0.002, 0.002, 0.03, 0.006, 0.001, 0x3a2a24, 'Z');
+    m.pop();
+  }
+  m.pop();
+}
+
+/** A mule deer's horns on a board. */
+function antlers(m: MeshBuilder, x: number, y: number): void {
+  m.push().translate(x, y, 0);
+  const shield: [number, number][] = [[-0.13, 0.17], [-0.15, 0.02], [-0.09, -0.13], [0, -0.2], [0.09, -0.13], [0.15, 0.02], [0.13, 0.17]];
+  m.poly(shield.map(([a, b]): V3 => [a, b, 0.03]), 0x5a3422, 0.3);
+  for (let i = 0; i < shield.length; i++) {
+    const [a, b] = [shield[i]!, shield[(i + 1) % shield.length]!];
+    quad(m, [b[0], b[1], 0.03], [a[0], a[1], 0.03], [a[0] * 1.06, a[1] * 1.06, 0], [b[0] * 1.06, b[1] * 1.06, 0], 0x7a4a30);
+  }
+  const bone: Col = 0xc8b48c;
+  m.blob(0, 0.04, 0.06, 0.055, 0.075, 0.045, 8, 4, bone, 0.15);
+  m.rod([0, 0.02, 0.07], [0, -0.12, 0.085], 0.04, 0.022, 7, shade(bone, 0.94), 0.15);
+  for (const s of [-1, 1]) {
+    const beam: V3[] = [[s * 0.035, 0.09, 0.07], [s * 0.12, 0.16, 0.12], [s * 0.25, 0.2, 0.2], [s * 0.34, 0.31, 0.24], [s * 0.35, 0.46, 0.23], [s * 0.3, 0.58, 0.21]];
+    for (let i = 0; i + 1 < beam.length; i++) m.rod(beam[i]!, beam[i + 1]!, 0.019 - i * 0.0027, 0.019 - (i + 1) * 0.0027, 6, shade(0x8a6442, 0.86 + i * 0.09), 0.2);
+    for (const [k, to] of [[1, [0.13, 0.27, 0.17]], [2, [0.27, 0.42, 0.24]], [3, [0.45, 0.45, 0.27]], [4, [0.42, 0.6, 0.24]]] as const) m.rod(beam[k]!, [s * to[0], to[1], to[2]], 0.012, 0.0025, 5, shade(0xa8845c, 0.95), 0.2);
+  }
+  slab(m, 0, -0.155, 0.032, 0.075, 0.022, 0.003, BRASS, 'xXyYZ', 0.6);
+  m.pop();
+}
+
+/** A cartridge belt over a peg at (x, y), its holster hanging in the loop. */
+function gunBelt(m: MeshBuilder, x: number, y: number, col: Col, seed: number): void {
+  m.push().translate(x, y, 0.028);
+  wire(m, [0, 0, 0], [0, 0.02, 0.09], 0.013, shade(WOOD.dark, 1.3));
+  const L = 0.5 + 0.08 * hash1(seed * 3.1);
+  const at = (t: number): V3 => {
+    // down one side and up the other, the two hanging nearly together
+    const a = t * Math.PI * 2;
+    return [Math.sin(a) * (0.05 + 0.045 * (1 - Math.cos(a)) / 2), 0.03 - (L * (1 - Math.cos(a))) / 2, 0.05 + 0.014 * Math.sin(a)];
+  };
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [at(i / n), at((i + 1) / n)];
+    const [z0, z1] = [-0.026, 0.026];
+    const c = shade(col, 0.84 + 0.3 * hash1(seed + i));
+    // the strap stands edge on to the wall at the peg and lies flatter as it falls
+    quad(m, [a[0], a[1], a[2] + z1], [b[0], b[1], b[2] + z1], [b[0], b[1], b[2] + z0], [a[0], a[1], a[2] + z0], shade(c, 1.1), shade(c, 1.1), shade(c, 0.7), shade(c, 0.7), 0.2);
+    quad(m, [b[0], b[1], b[2] + z1], [a[0], a[1], a[2] + z1], [a[0], a[1], a[2] + z0], [b[0], b[1], b[2] + z0], shade(c, 0.8), shade(c, 0.8), shade(c, 0.5), shade(c, 0.5), 0.2);
+    quad(m, [a[0] - 0.006, a[1], a[2] + z1], [b[0] - 0.006, b[1], b[2] + z1], [b[0] + 0.006, b[1], b[2] + z1], [a[0] + 0.006, a[1], a[2] + z1], shade(c, 1.25), shade(c, 1.25), shade(c, 1.25), shade(c, 1.25), 0.2);
+    if (i > 7 && i < 13) for (let k = 0; k < 2; k++) {
+      const p = at((i + 0.25 + k * 0.5) / n);
+      m.rod([p[0] - 0.012, p[1], p[2] - 0.02], [p[0] - 0.012, p[1], p[2] + 0.034], 0.0055, 0.0055, 5, 0xc89a48, 0.7);
+    }
+  }
+  slab(m, 0.0, 0.03 - L, 0.06, 0.05, 0.045, 0.012, BRASS, 'xXyYZ', 0.7);
+  // the holster, a butt standing out of it
+  const [hx, hy] = [0.075, 0.03 - L * 0.62];
+  m.push().translate(hx, hy, 0.075).rotate(0, 0, -0.12);
+  const edge: [number, number][] = [[-0.055, 0.06], [0.06, 0.02], [0.045, -0.12], [0.022, -0.2], [-0.02, -0.2], [-0.04, -0.1]];
+  m.poly(edge.map(([a, b]): V3 => [a, b, 0.02]).reverse(), shade(col, 1.12), 0.25);
+  for (let i = 0; i < edge.length; i++) {
+    const [a, b] = [edge[i]!, edge[(i + 1) % edge.length]!];
+    quad(m, [a[0], a[1], 0.02], [b[0], b[1], 0.02], [b[0] * 1.1, b[1] * 1.02, -0.03], [a[0] * 1.1, a[1] * 1.02, -0.03], shade(col, 0.8), shade(col, 0.8), shade(col, 0.5), shade(col, 0.5), 0.2);
+  }
+  slab(m, 0.002, -0.05, 0.023, 0.1, 0.022, 0.004, shade(col, 0.66), 'xXyYZ', 0.3);
+  m.rod([0.0, 0.03, 0.0], [0.012, 0.085, 0.004], 0.017, 0.015, 6, 0x34343c, 0.6);
+  m.rod([0.012, 0.08, 0.004], [0.062, 0.125, 0.004], 0.015, 0.019, 6, seed % 2 ? 0xd0c0a0 : 0x5a3020, 0.35);
+  m.pop();
+  m.pop();
+}
+
 function targetSheet(m: MeshBuilder, x: number, y: number): void {
   m.push().translate(x, y, 0.03);
   slab(m, 0, 0, 0, 0.5, 0.56, 0.004, 0xd0c098, 'Z');
@@ -1191,6 +1292,56 @@ function piece({ m, d }: RoomCtx, name: string, x: number, y: number, z: number,
   d.packs.add(name, m.matrix(), { tint, bare: true });
   m.pop();
   return true;
+}
+
+/** A price on a string, hung from (x, y) on the wall's plane. */
+function priceTag(m: MeshBuilder, x: number, y: number, z: number, seed: number): void {
+  wire(m, [x, y, z], [x + 0.012, y - 0.07, z + 0.004], 0.0016, 0xb8a67c);
+  m.push().translate(x + 0.012, y - 0.1, z + 0.006).rotate(0, 0, (hash1(seed * 5.3) - 0.5) * 0.5);
+  slab(m, 0, 0, 0, 0.05, 0.066, 0.002, 0xd8c8a0, 'Z');
+  slab(m, 0, 0.004, 0.002, 0.026, 0.008, 0.001, 0x3a2a24, 'Z');
+  m.pop();
+}
+
+/** What hangs on the store's side walls between the shelves and the street: harness and hats to the left, tools, seed and lamps to the right. */
+function storeWalls(c: RoomCtx): void {
+  const { m, fl, hx } = c;
+  const board = (x: number, y: number, w: number): void => slab(m, x, y, 0.014, w, 0.1, 0.028, WOOD.dark, 'xXyYZ', 0.2);
+  const peg = (x: number, y: number): void => wire(m, [x, y, 0.02], [x, y + 0.02, 0.12], 0.012, shade(WOOD.dark, 1.35));
+  // (this wall's x runs back from the street)
+  put(m, -hx, fl, 0, Math.PI / 2, () => {
+    board(5.0, 1.98, 2.0);
+    for (const [i, x] of [4.28, 4.78, 5.24, 5.74].entries()) {
+      peg(x, 1.98);
+      piece(c, i % 2 ? 'bridle' : 'horse_collar', x, 1.99, 0.03, 0, [1, 1, 1], i === 2 ? [0.8, 0.7, 0.66] : undefined);
+      priceTag(m, x + 0.05, 1.96, 0.13, i);
+    }
+    wallShelf(m, 1.35, 1.78, 1.5, 0.34);
+    for (const [i, k] of ([0x6a4a30, 0x2c2420, 0xb09468, 0x7a3a24] as const).entries()) {
+      m.push().translate(0.82 + i * 0.36, 1.78, 0.18).rotate(0, 0.5 * hash1(i * 3.3), 0);
+      hat(m, k, i);
+      m.pop();
+      priceTag(m, 0.86 + i * 0.36, 1.75, 0.342, i + 9);
+    }
+  });
+  // (and this one's toward it)
+  put(m, hx, fl, 0, -Math.PI / 2, () => {
+    board(-5.0, 1.52, 1.9);
+    for (const [i, [name, x]] of ([['shovel', -5.72], ['pitchfork', -5.36], ['broom', -5.0], ['pick', -4.6], ['shovel', -4.22]] as const).entries()) {
+      piece(c, name, x, 0, 0.01, 0.12 * (hash1(i * 7.1) - 0.5));
+      priceTag(m, x + 0.06, 1.5, 0.05, i + 20);
+    }
+    slab(m, -1.52, 1.18, 0.09, 0.74, 0.03, 0.2, WOOD.dark, 'xXyYZ', 0.2);
+    piece(c, 'seed_rack', -1.52, 1.195, 0.05);
+    for (const x of [-2.18, -0.86]) {
+      wire(m, [x, 2.2, 0], [x, 2.22, 0.2], 0.009, IRON_DARK, 0.4);
+      wire(m, [x, 2.02, 0], [x, 2.22, 0.16], 0.007, IRON_DARK, 0.4);
+      piece(c, 'lantern', x, 1.88, 0.19, x);
+      priceTag(m, x, 1.7, 0.27, x);
+    }
+  });
+  c.solid(hx - 0.17, fl + 0.7, -4.98, 0.17, 0.7, 0.95);
+  c.sign('Tools & Harness', hx - 0.03, fl + 2.28, -5.0, -Math.PI / 2, 1.8, 0.42, { bg: '#2c4038', sub: 'Mended while you wait' });
 }
 
 /** Odalys Quint's: shelves to the ceiling on three sides, a long counter, and a table of cloth in the light from the street. */
@@ -1297,6 +1448,7 @@ function store(c: RoomCtx): void {
     m.pop();
     wire(m, [2.2 + i * 0.7, top - 0.2, -4.18], [2.2 + i * 0.7, top - 0.34, -4.18], 0.006, IRON_DARK, 0.4);
   }
+  storeWalls(c);
   c.sign('Cash on the counter', 0, fl + 2.94, zb + 0.46, 0, 2.6, 0.65, { bg: '#4a2a1a', sub: 'Credit died with my husband' });
 }
 
