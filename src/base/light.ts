@@ -295,7 +295,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       const mat = rockAtt.z.mul(255);
       const cut = abs(positionWorld.x.sub(323)).lessThan(34).and(positionWorld.z.greaterThan(465));
       const bore = boreAt(select(cut.and(mat.greaterThan(2)).and(mat.lessThan(3)), 3, mat), positionWorld);
-      cave.addAssign(mix(vec3(0.01, 0.02, 0.05), vec3(0.11, 0.18, 0.4), caveSide.mul(caveSide).mul(caveSide)).mul(bore).mul(float(1).sub(open)));
+      cave.addAssign(mix(vec3(0.045, 0.06, 0.14), vec3(0.24, 0.31, 0.6), caveSide.mul(caveSide)).mul(bore).mul(float(1).sub(open)));
     }
     builder.context.irradiance.addAssign(a.mul(skyEff).mul(share).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roomFill));
     builder.context.irradiance.addAssign(deep.mul(Math.PI).mul(roomFill));

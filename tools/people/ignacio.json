@@ -1,0 +1,36 @@
+{
+ "name": "ignacio",
+ "views": { "quarter": [1080, 5, 1600, 545] },
+ "mirror": true,
+ "shut": true,
+ "root": [0.045, 0.032, 0.025],
+ "hairline": 160,
+ "tonsure": 62,
+ "flatten": 0.7,
+ "lines": 0.6,
+ "skin": [0.46, 0.215, 0.125],
+ "brow": 32,
+ "beard": -112,
+ "full beard": { "much": 0.86, "grey": 0.55, "many": 640, "long": [13, 30], "side": true, "back": 60, "seed": 17 },
+ "moustache": { "grey": 0.35, "wide": 33, "drop": 14, "thick": 6, "many": 110 },
+ "outfit": "ignacio",
+ "hair": { "cut": "curling", "many": 120, "grey": 0.30, "curl": 2.5, "low": [-6, -30], "start": 48, "seed": 71, "full": 0.8 },
+ "bare": 1.10,
+ "shape": { "0": 1.0, "1": 0.3, "2": 1.0 },
+ "colours": {
+  "habit": "523626", "cord": "cdbd9c", "wood": "5d331f", "tin": "a9a49a", "string": "2e211a", "boots": "4b3325"
+ },
+ "look": {
+  "iris": [0.075, 0.042, 0.022], "ring": [0.018, 0.012, 0.009],
+  "hairRoot": [0.035, 0.026, 0.021], "hairTip": [0.12, 0.092, 0.075],
+  "grey": [0.48, 0.44, 0.39], "gloss": 0.3
+ },
+ "rest": { "smileL": 0.16, "smileR": 0.20, "browUp": 0.35, "squint": 0.10 },
+ "parts": { "guns": 0, "skirt": true, "tails": false },
+ "tidy": true,
+ "levels": [
+  { "hands": 2400, "wear": 13000 },
+  { "flesh": 3600, "hands": 700, "hair": 2300, "wear": 6400 },
+  { "flesh": 560, "hands": 110, "hair": 320, "wear": 1050 }
+ ]
+}

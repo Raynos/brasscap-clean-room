@@ -210,7 +210,7 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
 
   // ---------------------------------------------------------------- inside the bore
   // Timber sets hold the roof up, tall enough to clear a body riding the car
-  // roofs; every fourth one carries a lantern, so the dark has a rhythm.
+  // roofs; every second one carries a lantern, so the dark has a rhythm and the rock between is seen.
   d.kind(
     'tunnel_set',
     (m) => {
@@ -247,13 +247,13 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
     if (kindAt(s) !== 'tunnel' || kindAt(s - 9) !== 'tunnel' || kindAt(s + 9) !== 'tunnel') continue;
     const f = frame(s);
     d.put('tunnel_set', f.x, f.y, f.z, f.yaw, 1, 0.85 + 0.3 * hash1(s * 1.3));
-    if (setI++ % 4 === 0) {
+    if (setI++ % 2 === 0) {
       // lamp on alternate walls, hung inboard of the post
-      const side = (setI >> 2) % 2 ? 1 : -1;
+      const side = (setI >> 1) % 2 ? 1 : -1;
       const lx = 3.0 * side;
       d.put('tunnel_lamp', f.x + f.nx * lx, f.y, f.z + f.nz * lx, f.yaw + (side > 0 ? 0 : Math.PI));
       const ix = lx - 0.66 * side;
-      d.lamps.push({ pos: new THREE.Vector3(f.x + f.nx * ix, f.y + 3.3, f.z + f.nz * ix), color: 0xffa550, radius: 17, flicker: 0.14 });
+      d.lamps.push({ pos: new THREE.Vector3(f.x + f.nx * ix, f.y + 3.3, f.z + f.nz * ix), color: 0xffc48c, radius: 20, flicker: 0.14, intensity: 1.6 });
     }
   }
 

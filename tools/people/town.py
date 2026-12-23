@@ -229,7 +229,7 @@ def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175, room=0.
     return out
 
 
-def shirt(t, colour, brass, level, open_to=1.36, roll=1.235, low=.98, band=True, wide=.034, full=.009, buttons=True):
+def shirt(t, colour, brass, level, open_to=1.36, roll=1.235, low=.98, band=True, wide=.034, full=.009, buttons=True, chest=0.):
     """a whole work shirt, sleeves rolled over the elbow, open at the throat down to `open_to`, with a standing band for a collar"""
     P = t.P
     colour = np.asarray(colour, float)
@@ -242,7 +242,7 @@ def shirt(t, colour, brass, level, open_to=1.36, roll=1.235, low=.98, band=True,
     f = t.cloth((t.trunk | (t.W[:, [5, 8]].sum(1) < .6)) & (P[:, 1] > low - .03) & (P[:, 1] < 1.60) & (t.W[:, [6, 7, 9, 10]].sum(1) < .05), lambda p: .0095 + full * step(1.24, 1.12, p[:, 1]) - (.004 + full) * step(1.095, 1.045, p[:, 1]) - .004 * step(.10, .15, np.abs(p[:, 0])) * step(1.33, 1.38, p[:, 1]), colour, 'linen', .88, ease=9, fold=fold,
                 tint=lambda p: 1 - .4 * np.exp(-((p[:, 0] - .017) / .0022) ** 2) * (p[:, 2] > 0) * (p[:, 1] < open_to))
     x, y, z = np.abs(f.P[:, 0]), f.P[:, 1], f.P[:, 2]
-    arm = np.interp(y, [1.27, 1.31, 1.36, 1.60], [.40, .20, .172, .172]) - x
+    arm = np.interp(y, [1.27, 1.31, 1.36, 1.60], [.40, .20, .172, .172]) + chest * step(1.44, 1.38, y) - x   # (`chest`: how much broader than most)
     neck = np.where(y > 1.44 + .090 * step(.01, -.03, z), (np.hypot(x / .066, (z + .004) / np.where(z > 0, .080, .036)) - 1) * .07, 1.)
     v = np.where((z > 0) & (y > open_to - .02), x - np.interp(y, [open_to, 1.50], [0, wide]), 1.)
     turn = .5 + .5 * np.cos(np.arctan2(f.P[:, 0], z + .01))

@@ -1,0 +1,38 @@
+{
+ "name": "tobias",
+ "views": { "quarter": [1070, 55, 1600, 560] },
+ "mirror": true,
+ "shut": true,
+ "root": [0.03, 0.025, 0.022],
+ "hairline": 46,
+ "flatten": 0.65,
+ "lines": 0.5,
+ "tint": [0.92, 0.95, 0.98],
+ "brow": 30,
+ "beard": -84,
+ "moustache": { "grey": 0.12, "wide": 31, "drop": 13, "thick": 5, "many": 120 },
+ "gloves": "3d2a20",
+ "glove top": 1.0,
+ "hat": "stetson",
+ "outfit": "tobias",
+ "hair": { "cut": "curling", "many": 130, "grey": 0.62, "curl": 2.6, "low": [-12, -36], "start": 66, "seed": 29, "full": 0.75 },
+ "bare": 1.10,
+ "shape": { "0": -1.2, "1": -0.9, "2": -0.7 },
+ "colours": {
+  "hat": "3f2d22", "band": "2c1e17", "coat": "a5845a", "shirt": "565d66", "scarf": "b98a2c", "trousers": "5b3021", "boots": "3d271c",
+  "belt": "3f271b", "cuff": "5b3420", "rein": "45291c", "brass": "b08a48", "tin": "b4b1aa"
+ },
+ "look": {
+  "iris": [0.06, 0.032, 0.016], "ring": [0.015, 0.01, 0.008],
+  "hairRoot": [0.03, 0.026, 0.023], "hairTip": [0.12, 0.11, 0.10],
+  "grey": [0.42, 0.40, 0.375], "gloss": 0.22
+ },
+ "rest": { "smileL": 0.22, "smileR": 0.12, "squint": 0.12, "browUp": 0.10 },
+ "parts": { "guns": 0, "skirt": true, "tails": true },
+ "tidy": true,
+ "levels": [
+  { "hands": 2200, "wear": 12500 },
+  { "flesh": 3600, "hands": 700, "hair": 1900, "wear": 6100 },
+  { "flesh": 560, "hands": 100, "hair": 280, "wear": 1150 }
+ ]
+}

@@ -9,6 +9,7 @@
  "freckles": 0.5,
  "tint": [1, 1, 1],
  "shut": true,
+ "grin": [[0, 2394, 2486, 2574], [115, 2390, 2480, 2566], [230, 2380, 2456, 2532], [299, 2377, 2438, 2486], [345, 2375, 2424, 2438], [385, 2380, 2400, 2410]],
  "lashes": { "upper": 20, "lower": 6, "length": 5.5 },
  "outfit": "mags",
  "hair": { "cut": "piled", "seed": 11, "curl": 1.6, "grey": 1.0 },
@@ -25,7 +26,7 @@
   "grey": [0.27, 0.245, 0.225],
   "gloss": 0.5
  },
- "rest": { "smileL": 0.42, "smileR": 0.34, "squint": 0.12, "browOutL": 0.35, "browUp": 0.1 },
+ "rest": { "smileL": 0.42, "smileR": 0.34, "squint": 0.12, "browUp": 0.45 },
  "parts": { "tails": false, "skirt": true, "guns": 0 },
  "tidy": true,
  "levels": [
