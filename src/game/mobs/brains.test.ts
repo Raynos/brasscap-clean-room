@@ -492,8 +492,9 @@ describe('attacks', () => {
     const v = setup('vulture');
     v.m.player.z = 12;
     run(v.m, v.b, 15);
-    expect(v.m.altitude).toBeGreaterThanOrEqual(6);
-    expect(v.m.altitude).toBeLessThanOrEqual(9);
+    // (low enough to be in the picture: it was 6 to 9, over the top of it)
+    expect(v.m.altitude).toBeGreaterThanOrEqual(3);
+    expect(v.m.altitude).toBeLessThanOrEqual(4);
     expect(v.m.attacks.some((x) => x.a.kind === 'swoop')).toBe(true);
     const bat = setup('cave_bat');
     bat.m.player.z = 8;

@@ -8,6 +8,7 @@ import { chestTableFor } from '../data/loot';
 import { SPAWN_REGIONS } from '../data/spawns';
 import type { LevelBand } from '../defs';
 import type { Game } from '../game';
+import { grantLoot } from '../payout';
 import { questXp } from '../rules/leveling';
 import { rollLoot } from '../rules/loot-roll';
 import { mathRandom, scaledMoney, type P3 } from './logic';
@@ -43,11 +44,10 @@ export function requestSave(g: Game): void {
 }
 
 /**
- * Pay a reward at `at`: coins and items burst out of the ground there (the
- * pickups fly to the player), XP goes straight on. `table: 'band'` rolls the
- * region's chest table. Returns a short summary ("$40, 120 XP").
+ * Only repeatable world events may scatter loot. Their region selects the
+ * chest table for `table: 'band'`. Returns a short summary ("$40, 120 XP").
  */
-export function payReward(g: Game, r: Reward, at: THREE.Vector3, region = ''): string {
+export function payReward(g: Game, r: Reward, at: THREE.Vector3, repeatable?: { region: string }): string {
   const st = g.state;
   const parts: string[] = [];
   const drops: { id: string; count: number }[] = [];
@@ -58,10 +58,11 @@ export function payReward(g: Game, r: Reward, at: THREE.Vector3, region = ''): s
   }
   for (const it of r.items ?? []) drops.push({ id: it.id, count: it.count });
   if (r.table) {
-    const table = r.table === 'band' ? chestTableFor(regionBand(region)) : r.table;
+    const table = r.table === 'band' ? chestTableFor(regionBand(repeatable?.region ?? '')) : r.table;
     for (const d of rollLoot(table, st.level, mathRandom)) drops.push(d);
   }
-  if (drops.length) g.pickups.drop(at, drops);
+  if (repeatable) g.pickups.drop(at, drops);
+  else grantLoot(g, at, drops);
   if (r.xp) {
     const xp = questXp(st.level, r.xp);
     st.gainXp(xp);

@@ -86,6 +86,7 @@ export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' 
   game.hud.root.append(el);
   // the card is glass: behind it the town, from a camera that drifts slowly up Main Street
   game.hud.root.classList.add('at-title');
+  input.take('title', true);
   game.titleCam = titleDrift();
 
   const close = () => {
@@ -93,6 +94,7 @@ export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' 
     el.remove();
     card = null;
     game.hud.root.classList.remove('at-title');
+    input.take('title', false);
     game.titleCam = null;
   };
   const go = (what: string | undefined) => {
@@ -147,13 +149,14 @@ function keep(): string {
 }
 
 /** Save, stop the world and show the front door ("Save & Quit to Title"). */
-export function quitToTitle(game: Game): void {
+export function quitToTitle(game: Game): string | void {
   if (card) return;
-  game.rpg.saveNow();
+  const warning = game.rpg.saveNow();
+  if (warning) return warning;
   game.rpg.panels.close();
   state = 'play';
   move(game, 'quit', true);
-  showTitle(game, { msg: 'Saved where you stood', hasSave: true }, (c) => choose(game, c, true));
+  showTitle(game, { msg: 'Progress saved', hasSave: true }, (c) => choose(game, c, true));
 }
 
 /** Once the game has loaded: the title, a new game's first minute, or straight to play. */

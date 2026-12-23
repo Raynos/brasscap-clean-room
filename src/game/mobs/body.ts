@@ -1,6 +1,7 @@
 // One face for every kind of enemy body, so the mob runtime never cares
 // whether it is driving a tin-plated outlaw, a coyote or a wyrm.
 import * as THREE from 'three';
+import { disposeTree } from '../../render/dispose';
 import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
@@ -65,17 +66,6 @@ const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'bla
 export const RISE = 0.8;
 
 const _e = new THREE.Euler();
-
-function disposeTree(o: THREE.Object3D): void {
-  o.removeFromParent();
-  o.traverse((c) => {
-    const m = c as THREE.Mesh;
-    if (m.isMesh) {
-      // weapon materials are shared; geometry is per instance
-      m.geometry.dispose();
-    }
-  });
-}
 
 export class HumanBody implements Body {
   readonly root: THREE.Object3D;
@@ -290,8 +280,7 @@ export class HumanBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root);
-    this.human.material.dispose();
+    disposeTree(this.root, [this.human.material]);
   }
 }
 
@@ -418,8 +407,7 @@ export class CreatureBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root);
-    this.c.material.dispose();
+    disposeTree(this.root, [this.c.material]);
   }
 }
 
@@ -539,9 +527,7 @@ export class RiderBody implements Body {
   }
 
   dispose(): void {
-    disposeTree(this.root);
-    this.horse.material.dispose();
-    this.man.human.material.dispose();
+    disposeTree(this.root, [this.horse.material, this.man.human.material]);
   }
 }
 

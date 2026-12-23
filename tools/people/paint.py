@@ -52,6 +52,9 @@ def main(person, sheet, head, out):
     nor = spread(N, F, tri, bary)[near[0], near[1]].astype(np.float32)
     nor /= np.linalg.norm(nor, axis=2, keepdims=True) + 1e-9
     im = Image.open(sheet).convert('RGB')
+    if who.get('mirror'):  # a portrait that shows the left cheek: the sheet is turned over, for all below looks for the right one
+        im = im.transpose(Image.FLIP_LEFT_RIGHT)
+        who['views'] = {k: [im.width - b[2], b[1], im.width - b[0], b[3]] for k, b in who['views'].items()}
     a = linear(np.asarray(im, np.float32) / 255).astype(np.float32)
     grey = np.median(a[5:40, 5:40].reshape(-1, 3), 0)
     XN = (N[:len(P)][d['marks_T']] * d['marks_W'][..., None]).sum(1)
@@ -131,6 +134,8 @@ def main(person, sheet, head, out):
             w = w * (1 - step(-60, -75, pos[..., 1]) * step(2.0, 1.5, gaussian_filter(c[..., 0], 3) / np.maximum(gaussian_filter(c[..., 1], 3), .01)))
         if view == main_ and main_ != 'front':
             w = w * step(4, -4, pos[..., 0]) * (1 - step(-52, -66, pos[..., 1]) * step(-50, -70, pos[..., 2]))
+            if who.get('tidy'):  # (nor does the edge of a painted collar belong on the neck)
+                w = w * step(-120, -104, pos[..., 1])
             # dark strands that cross the cheek and brow are hair, not skin; the brows, eyes, nostrils and lips are not strands
             lum_ = (c @ np.array([.3, .59, .11], np.float32)) / (tone[main_] @ np.array([.3, .59, .11], np.float32))
             ax, y_ = np.abs(pos[..., 0]), pos[..., 1]

@@ -4,6 +4,7 @@
 // kept off. Until the hand on the cord has been seen nobody dies and nobody
 // leaves: a fall is caught. Then Bess, the river, and Sato's bank.
 import * as THREE from 'three';
+import { disposeTree, retire } from '../render/dispose';
 import { bus } from '../core/events';
 import type { Game } from '../game/game';
 import type { Mob } from '../game/mobs/mob';
@@ -69,6 +70,11 @@ export class Opening {
     return this.on && this.wet;
   }
 
+  /** How hard it is blowing where the drifter is, 0 to 1 (the sound asks). */
+  get blowing(): number {
+    return this.rain?.visible ? 1 : 0;
+  }
+
   start(mode: OpeningMode): void {
     const g = this.g;
     const tr = g.train;
@@ -86,7 +92,7 @@ export class Opening {
       });
       return;
     }
-    tr.hold(RUN);
+    tr.hold('story', RUN);
     tr.speed = RUN;
     const last = tr.vehicles[7]!;
     tr.jump(startS(this.mouth, last.off, tr.path.length));
@@ -142,9 +148,10 @@ export class Opening {
   }
 
   private douse(): void {
+    // All posts share the same three meshes' geometry and two materials.
+    if (this.lanterns.length) disposeTree(this.lanterns[0]!.post);
     for (const l of this.lanterns) {
-      l.post.removeFromParent();
-      for (const m of l.post.children) (m as THREE.Mesh).geometry.dispose();
+      if (l !== this.lanterns[0]) retire(l.post);
       lights.remove(l.light);
     }
     this.lanterns.length = 0;
@@ -299,7 +306,7 @@ export class Opening {
     this.st.page.black(1, 0);
     this.st.cast.clear();
     this.douse();
-    g.train.hold(null);
+    g.train.hold('story', null);
     const pl = g.player;
     pl.anim.stopAll();
     pl.platformVel.set(0, 0, 0);
@@ -322,8 +329,7 @@ export class Opening {
   private storm(on: boolean): void {
     const g = this.g;
     if (!on) {
-      this.rain?.removeFromParent();
-      this.rain?.geometry.dispose();
+      if (this.rain) disposeTree(this.rain);
       this.rain = null;
       g.gfx.fx.exposure = 1;
       g.gfx.fx.desat = 0;

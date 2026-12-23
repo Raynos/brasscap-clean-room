@@ -314,8 +314,8 @@ export class Rpg implements System {
   }
 
   /** Write the save now (Save & Quit). */
-  saveNow(): void {
-    this.autosave?.flush(true);
+  saveNow(): string | null {
+    return this.autosave ? this.autosave.saveNow() : 'Saving is disabled in this session.';
   }
 
   /** Wipe the save and stop writing it (New game, just before the page reloads). */
@@ -443,7 +443,8 @@ export class Rpg implements System {
   private talkKey: PointLight | null = null;
 
   talkTo(a: NpcActor, chained = false): void {
-    if (this.panels.isOpen) return;
+    // (nor in a scene: one that breaks in on a talk ends it, and the next job is not offered behind it)
+    if (this.panels.isOpen || input.heldBy('scene')) return;
     const g = this.game;
     const id = a.def.id;
     this.npcs.beginTalk(a, chained);
@@ -639,7 +640,7 @@ export class Rpg implements System {
     const full = mode !== null || this.panels.asking;
     if (full !== this.pausedByUs) {
       this.pausedByUs = full;
-      this.game.paused = full;
+      this.game.stop('panel', full);
       this.tags.setHidden(full);
     }
     if (this.lastMode === 'shop' && mode !== 'shop') this.autosave?.request();

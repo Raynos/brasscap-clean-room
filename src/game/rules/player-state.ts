@@ -16,6 +16,7 @@ export const SAVE_VERSION = 3;
 export const BAG_SLOTS_FLAG = 'bag_slots';
 /** Flag prefix for rewards held while the bags are full. */
 const OWED = 'owed:';
+const GEAR_SLOTS = ['hat', 'coat', 'boots', 'charm'] as const;
 
 export type BuffStat = NonNullable<ItemDef['buff']>['stat'];
 
@@ -124,7 +125,7 @@ export class PlayerState {
   /** Equipped hat / coat / boots / charm. */
   gear(): GearDef[] {
     const out: GearDef[] = [];
-    for (const slot of ['hat', 'coat', 'boots', 'charm'] as const) {
+    for (const slot of GEAR_SLOTS) {
       const id = this.save.equipped[slot];
       const def = id ? getGear(id) : undefined;
       if (def) out.push(def);
@@ -139,7 +140,10 @@ export class PlayerState {
 
   private gearSum(key: 'armor' | 'maxHp' | 'maxStamina' | 'power' | 'crit' | 'moveSpeed' | 'reloadSpeed'): number {
     let n = 0;
-    for (const g of this.gear()) n += g[key] ?? 0;
+    for (const slot of GEAR_SLOTS) {
+      const id = this.save.equipped[slot];
+      if (id) n += getGear(id)?.[key] ?? 0;
+    }
     return n;
   }
 

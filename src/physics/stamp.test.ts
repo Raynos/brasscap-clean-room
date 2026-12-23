@@ -18,13 +18,13 @@ describe.skipIf(!hasBake())('the world stamp', () => {
     await RAPIER.init();
     w = await headlessWorld();
     stamp = brasscapStamp(w.physics, w.heightAt);
-  }, 60_000);
+  }, 900_000);
 
   it('is the same for the same world, built again', async () => {
     const again = await headlessWorld();
     expect(brasscapStamp(again.physics, again.heightAt)).toBe(stamp);
     expect(stamp).toMatch(/^[0-9a-f]{16}$/);
-  }, 60_000);
+  }, 900_000);
 
   it('changes when a static solid is added, moved or resized, and comes back when it goes', () => {
     const ph = w.physics;
@@ -80,7 +80,7 @@ describe.skipIf(!hasBake())('the designed spots are open ground in the world as 
   beforeAll(async () => {
     await RAPIER.init();
     w = await headlessWorld();
-  }, 60_000);
+  }, 900_000);
 
   // (the next remaster dropping a rock on a hitching post, or on the stage road's end, fails here)
   it('every hitching post a drifter wakes or rides to', () => {

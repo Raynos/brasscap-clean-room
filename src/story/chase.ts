@@ -104,7 +104,6 @@ export class Chase {
   }
 
   private clear(): void {
-    this.body?.root.removeFromParent();
     this.body?.dispose();
     this.body = null;
   }

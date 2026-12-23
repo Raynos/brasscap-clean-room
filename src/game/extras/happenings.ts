@@ -91,7 +91,6 @@ export class Happenings {
   private checkT = 2;
   private wantT = 0;
   private storm = 0;
-  private wind: LoopHandle | null = null;
   private quake: LoopHandle | null = null;
   private hoofT = 0;
   private readonly herd: Batch;
@@ -278,7 +277,7 @@ export class Happenings {
     if (success) {
       this.wanted.delete(def.id);
       g.state.setFlag(happeningDoneFlag(def.id), 1);
-      const paid = payReward(g, def.reward, g.player.pos, g.rpg.region);
+      const paid = payReward(g, def.reward, g.player.pos, { region: g.rpg.region });
       bus.emit('banner', { title: def.name, sub: paid ? `Done. ${paid}` : 'Done' });
       g.sound.cue('quest_progress');
     } else {
@@ -336,7 +335,6 @@ export class Happenings {
         break;
       }
       case 'storm':
-        this.wind ??= audio.loop('storm_wind', { vol: 0 });
         break;
       case 'stampede': {
         const route = run.route!;
@@ -596,15 +594,10 @@ export class Happenings {
 
     // the storm blows in and out
     const want = this.run?.def.kind === 'storm' ? 1 : 0;
-    if (want !== this.storm || this.wind) {
+    if (want !== this.storm) {
       this.storm += (want - this.storm) * Math.min(1, dt * (want ? 0.25 : 0.4));
       if (Math.abs(want - this.storm) < 0.01) this.storm = want;
       atmo.uDust.value = this.storm;
-      this.wind?.setVol(this.storm * 0.9);
-      if (!want && this.storm === 0 && this.wind) {
-        this.wind.stop(0.5);
-        this.wind = null;
-      }
     }
 
     for (const b of [this.herd, this.lead, this.wreck, this.seam, this.sack, this.beams]) b.update(dt, p.x, p.y, p.z);
@@ -622,7 +615,6 @@ export class Happenings {
 
   dispose(): void {
     for (const f of this.off) f();
-    this.wind?.stop(0);
     this.quake?.stop(0);
   }
 }

@@ -70,7 +70,8 @@ export class MeshBuilder {
   surf: 0 | 1 | 2 = 0;
   private g: [number, number, number, number] = [0, 0, 0, 0];
   private gHeld = false;
-  /** When set, all vertices are offset by this much along the bone-space y (used to seat parts). */
+  /** Set on the builders of the world's still cells: a made model asked for here is stood in the field of packs instead (world/props/field.ts). */
+  field: { readonly ready: boolean; add(name: string, m: THREE.Matrix4, o?: { tint?: number | readonly [number, number, number]; bare?: boolean; print?: string }): unknown } | null = null;
 
   get count(): number {
     return this.pos.length / 3;
@@ -100,6 +101,10 @@ export class MeshBuilder {
   scale(x: number, y = x, z = x): this {
     this.m.multiply(_m.makeScale(x, y, z));
     return this;
+  }
+  /** A copy of the transform as it stands. */
+  matrix(): THREE.Matrix4 {
+    return this.m.clone();
   }
   setMatrix(m: THREE.Matrix4): this {
     this.m.copy(m);

@@ -14,6 +14,7 @@ import { poi } from '../world/pois';
 import { createFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
+import { loadPacks } from '../world/props/packs';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
@@ -26,6 +27,7 @@ import { Extras } from './extras';
 import { Mobs } from './mobs/mobs';
 import { Horse } from './horse';
 import { Pickups } from './pickups';
+import { payEnemyLoot } from './payout';
 import { Vfx } from './vfx';
 import { Player } from './player';
 import { Carts } from './carts';
@@ -36,12 +38,15 @@ import { Coach } from './coach';
 import { Eye } from './eye';
 import { Vistas } from './vistas';
 import { FightCam } from './fightcam';
+import { guardDevice } from './lost';
+import { WorldKeep } from '../render/letgo';
 import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
 import { Rides } from './rides';
+import { giveRoles } from './roles';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
@@ -103,7 +108,22 @@ export class Game {
   unstuck!: Unstuck;
   /** Game clock (seconds), stops while paused. */
   time = 0;
-  paused = false;
+  private readonly stops = new Set<string>();
+  /**
+   * Stop the world, or let it go, by name: it goes on when nobody holds it, so a panel that closes over
+   * the title or a page of the story does not set it going behind them.
+   */
+  stop(who: string, on: boolean): void {
+    if (on) this.stops.add(who);
+    else this.stops.delete(who);
+  }
+  get paused(): boolean {
+    return this.stops.size > 0;
+  }
+  /** (By no name: the title, a lost device, the tools.) */
+  set paused(on: boolean) {
+    this.stop('game', on);
+  }
   /** Hit-stop: seconds of near-frozen time left. */
   private freezeLeft = 0;
   /** Slow motion multiplier (duels, killing blows); eases back to 1. */
@@ -155,11 +175,12 @@ export class Game {
     });
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
-    g.gfx.scene.add(await createFarland());
+    g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();
     await paint();
+    await loadPacks();
     g.world = buildWorld(g.terrain, physics, (f) => {
       load.set('world', f);
       show();
@@ -215,6 +236,8 @@ export class Game {
     // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
     const drawn = (g.cam.director.drawn = new DrawnNear());
     drawn.add(g.world.group, built);
+    g.gfx.keep = new WorldKeep(g.world.group, g.terrain.group);
+    guardDevice(g);
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
     g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale, mark };
@@ -281,7 +304,7 @@ export class Game {
     if (!q.has('peace')) g.mobs.addSpawns([...SPAWNS, ...DUNGEON_SPAWNS]);
     g.pickups = new Pickups(g);
     g.combat = new Combat(g);
-    g.mobs.onDrops = (m, drops) => g.pickups.drop(m.wpos, drops);
+    g.mobs.onDrops = (m, drops) => payEnemyLoot(g, m, drops);
     g.systems.push(g.combat, g.mobs, g.pickups);
     g.sound = new AudioBridge(g);
     g.systems.push(g.sound);
@@ -460,6 +483,7 @@ export class Game {
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
     this.player.human.update?.(dt, this.gfx.camera);
+    giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;
