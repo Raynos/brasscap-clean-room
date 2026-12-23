@@ -4,26 +4,26 @@ import type { TownWork } from './townWork';
 // These tasks travel with the speaker. No bar, bench or vice is implied
 // at a quest pin. The second object is carried in the left hand.
 export const trades = {
-  larkin:'write', amos:'whittle', sam:'sweep', fitch:'file', odalys:'count',
-  mags:'pour', tobias:'rivet', wicks:'write', pruitt:'sweep', kessler:'whittle',
-  june:'file', ignacio:'paper', jubal:'rivet', rosa:'count', sato:'write',
+  larkin:'write', amos:'pour', sam:'sweep', fitch:'file', odalys:'count',
+  mags:'pour', tobias:'rivet', wicks:'write', pruitt:'sweep', kessler:'rope',
+  june:'tack', ignacio:'paper', jubal:'rivet', rosa:'rope', sato:'write',
   wen:'file', agnes:'count', pim:'whittle', doc:'pour',
 } as const;
 export type Trade = typeof trades[keyof typeof trades];
 export type HandJob = Exclude<Trade, 'sweep' | 'paper'>;
 export const tempo: Record<HandJob, number> = {
-  write:.53, count:.83, pour:.28, whittle:.81, rivet:1.31, file:.95,
+  write:.53, count:.83, pour:.28, whittle:.81, rivet:1.31, file:.95, tack:.64, rope:.49,
 };
 
-const wood=0x995326, pine=0xe2af67, brass=0xe3a740, steel=0xa1abb0, dark=0x393237;
+const wood=0x744a32, pine=0xb98d62, brass=0xe3a740, steel=0xa1abb0, dark=0x393237;
 const bone=0xedd7a4, blue=0x2e5d70, red=0x993c22;
 
 export function handTools(job: HandJob, tool: MeshBuilder, extra: MeshBuilder) {
   switch(job) {
     case 'write':
       // A pencil, an open pocket ledger, leather corners and a ruled page.
-      tool.rod([-.09,.08,0],[.081,-.065,0],.009,.009,7,brass);
-      tool.rod([.081,-.065,0],[.1,-.081,0],.009,.0015,7,dark);
+      tool.rod([-.054,.048,0],[.049,-.039,0],.0055,.0055,7,wood);
+      tool.rod([.049,-.039,0],[.060,-.049,0],.0055,.001,7,dark);
       extra.box(-.105,0,0,.25,.032,.176,red).box(-.105,.02,0,.236,.014,.162,bone);
       for(let i=-2;i<=2;i++)extra.box(-.105,.028,i*.027,.198,.001,.003,wood);
       extra.box(-.105,.029,0,.006,.002,.162,wood);
@@ -60,9 +60,34 @@ export function handTools(job: HandJob, tool: MeshBuilder, extra: MeshBuilder) {
     case 'whittle':
       tool.rod([0,0,-.094],[0,0,.065],.019,.016,8,red);
       tool.box(0,.003,.109,.009,.032,.093,steel,.62);
-      extra.rod([.112,0,0],[-.13,0,0],.028,.024,9,wood);
-      extra.rod([-.13,0,0],[-.247,0,0],.024,.003,9,pine);
+      extra.rod([.067,0,0],[-.078,0,0],.019,.016,8,wood);
+      extra.rod([-.078,0,0],[-.148,.004,0],.016,.009,8,pine);
       break;
+    case 'tack':
+      // An awl and the folded cheek strap of a bridle. Brass buckle at the free end.
+      tool.rod([0,.065,0],[0,-.039,0],.022,.012,8,wood);
+      tool.rod([0,-.039,0],[0,-.086,0],.006,.001,6,steel);
+      extra.box(-.054,0,0,.245,.018,.059,wood);
+      extra.box(.064,-.11,0,.02,.226,.059,wood);
+      for(let i=0;i<5;i++)extra.box(-.141+i*.026,.01,0,.007,.002,.008,dark);
+      for(const sign of [-1,1]){
+        extra.box(-.185,0,sign*.035,.05,.011,.009,brass,.67);
+        extra.box(-.185+sign*.025,0,0,.01,.011,.079,brass,.67);
+      }
+      break;
+    case 'rope': {
+      // The working loop and its slack end pivot at the same fist as the coil.
+      const loop=(m:MeshBuilder,r:number,z:number)=>{
+        const point=(i:number):[number, number, number]=>[r*Math.sin(i*Math.PI/10),1.23*r*(Math.cos(i*Math.PI/10)-1),z];
+        for(let i=0;i<20;i++)m.rod(point(i),point(i+1),.009,.009,6,pine);
+      };
+      for(let i=-1;i<=1;i++)loop(extra,.12+.006*i,.019*i);
+      loop(tool,.152,0);
+      tool.rod([0,0,0],[.19,-.066,.018],.01,.01,6,pine);
+      tool.rod([.19,-.066,.018],[.385,0,0],.01,.01,6,pine);
+      tool.box(.03,-.005,0,.044,.034,.032,wood);
+      break;
+    }
     case 'file':
       tool.rod([-.11,0,0],[.055,0,0],.017,.016,8,wood);
       tool.box(.162,0,0,.23,.015,.034,steel,.57);
@@ -86,7 +111,7 @@ export function handStroke(job: HandJob, w: TownWork, u: number, wave: number, b
       left.set(.137,y,.441);
       const line=smooth(u/.74), lift=smooth((u-.74)/.1)*(1-smooth((u-.84)/.16));
       const x=-.194+.17*(line-smooth((u-.8)/.2));
-      right.set(x-.10,.109+.083*lift+.003*Math.sin(50*u),.02*Math.sin(36*u)).add(left);
+      right.set(x-.06,.077+.083*lift+.003*Math.sin(50*u),.02*Math.sin(36*u)).add(left);
       break;
     }
     case 'count':
@@ -119,9 +144,20 @@ export function handStroke(job: HandJob, w: TownWork, u: number, wave: number, b
     case 'whittle':
       left.set(.093,y,.451);
       right.copy(left);
-      right.x-=.117+.111*beat;
-      right.y+=.03+.051*Math.max(0,-wave);
+      right.x-=.062+.077*beat;
+      right.y+=.023+.051*Math.max(0,-wave);
       right.z-=.109;
+      break;
+    case 'tack':
+      left.set(.096,y-.03,.405);
+      right.copy(left);
+      right.x-=.089+.052*wave;
+      right.y+=.096+.147*(1-smooth(beat*1.7));
+      break;
+    case 'rope':
+      left.set(.198,y+.026*beat,.434);
+      tool.rotation.set(0,.21*wave,.37-.98*beat);
+      right.set(-.385,0,0).applyQuaternion(tool.quaternion).add(left);
       break;
     case 'file':
       left.set(.054,y-.009,.312);
