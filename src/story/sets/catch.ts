@@ -7,6 +7,7 @@ export class CatchSet extends SceneSet {
   enter(): void {
     const rider = this.st.chase.body!;
     this.spaces.set('fall', rider.root);
+    this.spaces.set('bag', rider.horse.root);
     this.hideDrifter();
     const bay = this.g.horse.body.root, was = bay.visible;
     this.after(() => { bay.visible = was; });
@@ -18,7 +19,7 @@ export class CatchSet extends SceneSet {
   override place(space: string, p: P3, out: THREE.Vector3): THREE.Vector3 | null {
     const at = super.place(space, p, out);
     // The camera crosses a bank on the south turn. Clear the grass on its own side.
-    if (at && p[0] > 3) at.y = Math.max(at.y, this.g.terrain.heightAt(at.x, at.z) + 1.16);
+    if (at && space === 'fall' && p[0] > 3) at.y = Math.max(at.y, this.g.terrain.heightAt(at.x, at.z) + 1.16);
     return at;
   }
 

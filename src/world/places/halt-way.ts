@@ -38,22 +38,29 @@ export function longDropWay(d: Dresser, m: MeshBuilder) {
   // into the gap beside the bench, one turn before the luggage trolley.
   const z = -8.34;
   baulk(m, [-7.9, 2.03, z], [-7.9, 3.32, z], 0.145, 0.14, green, { up: [0, 0, 1] });
-  baulk(m, [-7.99, 3.16, z], [-3.65, 3.16, z], 0.14, 0.16, green);
+  baulk(m, [-7.99, 3.16, z], [-3.14, 3.16, z], 0.14, 0.16, green);
   baulk(m, [-7.9, 2.28, z - 0.05], [-6.36, 3.13, z - 0.05], 0.095, 0.13, green);
-  m.push().translate(-5.71, 2.67, z + 0.14);
+  m.push().translate(-5.2, 2.67, z + 0.14);
   fingerboard(d, m, 'THE LONG DROP', 2.59, -1);
   for (const x of [-1.53, 1.01]) wire(m, [x, 0.32, -0.037], [x, 0.52, -0.14], 0.022, IRON_DARK);
   m.pop();
-  lanternBody(m, -3.95, 2.66, z, true, 0.1, 1.25);
-  d.lamps.push({ pos: m.xf(-4.46, 2.35, z + 0.65), color: 0xffae51, radius: 5.7, intensity: 0.72, flicker: 0.08 });
+  lanternBody(m, -3.44, 2.66, z, true, 0.1, 1.25);
+  d.lamps.push({ pos: m.xf(-4.03, 2.35, z + 0.65), color: 0xffae51, radius: 5.7, intensity: 0.72, flicker: 0.08 });
 
   // Carry the same glass past the gable window and onto the newel.
   wire(m, [-12.96, 2.69, -6.53], [-12.96, 2.69, -7.11], 0.026, IRON_DARK);
   wire(m, [-12.96, 2.4, -6.53], [-12.96, 2.69, -6.96], 0.019, IRON_DARK);
   lanternBody(m, -12.96, 2.23, -7.06, true, 0.09, 1.1);
-  baulk(m, [-15.52, 1.09, -7.2], [-15.52, 2.57, -7.2], 0.128, 0.128, green, { up: [0, 0, 1] });
-  tbox(m, -15.52, 2.49, -7.44, 0.108, 0.09, 0.66, green);
-  for (const y of [1.23, 1.39, 2.38]) tbox(m, -15.52, y, -7.2, 0.139, 0.054, 0.139, gold);
-  lanternBody(m, -15.52, 1.99, -7.67, true, 0.09, 1.14);
-  d.lamps.push({ pos: m.xf(-15.02, 1.86, -7.54), color: 0xffae51, radius: 5.9, intensity: 0.72, flicker: 0.08 });
+  // The middle post leaves the name on the landing clear. The lamp on
+  // the end post used to shine straight into the eye on the last turn.
+  baulk(m, [-15.52, 1.09, -8.81], [-15.52, 2.57, -8.81], 0.128, 0.128, green, { up: [0, 0, 1] });
+  tbox(m, -15.52, 2.49, -9.05, 0.108, 0.09, 0.66, green);
+  for (const y of [1.23, 1.39, 2.38]) tbox(m, -15.52, y, -8.81, 0.139, 0.054, 0.139, gold);
+  lanternBody(m, -15.52, 1.99, -9.28, true, 0.09, 1.14);
+  d.lamps.push({ pos: m.xf(-15.16, 1.86, -9.15), color: 0xffae51, radius: 5.9, intensity: 0.68, flicker: 0.08, haloScale: 0.5 });
+  m.push().translate(-15.44, 1, -8.01).rotate(0, Math.PI / 2, 0);
+  tbox(m, 0, 0, 0, 1.22, 0.36, 0.082, green);
+  tbox(m, 0.115, 0, 0.044, 0.79, 0.069, 0.012, gold);
+  m.tri(m.vert(-0.52, 0, 0.052, gold), m.vert(-0.24, -0.147, 0.052, gold), m.vert(-0.24, 0.147, 0.052, gold));
+  m.pop();
 }

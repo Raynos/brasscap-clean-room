@@ -1,0 +1,92 @@
+# Writing a part for a gang
+
+A gang is one file: `public/people/<gang>.gang`. Its parts lie on the card once.
+A foe is a list of parts and a set of colours, drawn in one draw.
+
+## What you edit
+
+- `tools/people/gangs/<gang>.json`: the bodies, the parts with their triangles,
+  the foes with what they wear and their colours.
+- `tools/people/foes.py`: one function for each kind of part.
+
+Nothing else. The packer (`gang.py`), the materials and `foe.ts` stay as they are.
+For a new foe, add its id to `GANG_OF` in `src/chars/folk/foe.ts`; a test says if
+you forgot.
+
+## A part
+
+    def sash(g, c, level, y=.995, side=1):
+        ...
+        return [piece, piece]
+
+- `g` is the body it is cut for. `g.t` is the tailor: `g.t.cloth(...)` lays cloth
+  over a part of the body, `g.t.drum` says how far out the trunk is at each turn
+  and height. `g.on(parts, bone)` puts a hat on the head. `g.once(name, f)` keeps
+  what several parts ask for.
+- `level` is 1 from 3 to 9 m and 2 further off. Build it coarser at 2: thinning
+  takes the rest, but it cannot make a round thing of four triangles.
+- `c['leather']` is a colour of the gang. `c['shirt']`, `trousers`, `coat`, `hat`,
+  `accent` and `tin` are dyes: each foe brings the colour. Multiply them by a
+  shade (0 to 1.6) and by nothing else, or the dye is lost.
+- Options come from the JSON, so one function makes several parts:
+  `"kettle helm": { "make": "dome_helm", "brim": 15, "tris": [560, 130] }`.
+- Metres, Y up, facing +Z, arms down. A head's things are in millimetres about
+  the middle of the eyes until `g.placed(piece)`.
+
+Bones, for `bone((number, share), ...)`: 0 hips, 1 spine, 2 chest, 3 neck, 4 head,
+5 to 7 left arm, 8 to 10 right arm, 11 to 13 left leg, 14 to 16 right leg,
+18 and 19 the coat's sides, 20 to 23 its tails, 24 and 25 the holstered guns,
+27 a hat. A thing on the belt is on the hips. A thing on the back is on the chest.
+
+## How far out things lie
+
+| Layer            | Metres off the skin |
+|------------------|---------------------|
+| shirt            | .008 to .010        |
+| breastplate      | .022                |
+| long coat        | .026                |
+| plate over coat  | .044                |
+
+Two layers nearer than .006 come through each other when the body bends.
+
+## Look at it
+
+    WORK=<folder> tools/people/build.sh gang tin-hand sash
+    $WORK/.venv/bin/python tools/people/look_gang.py $WORK tin-hand mid
+    WORK=<folder> tools/people/build.sh gang tin-hand
+    npx vitest run src/chars/folk/foe.test.ts
+
+The first packs only who wears the sash. The second makes a picture in
+`$WORK/tmp`: magenta is a hole, or cloth turned inside out. The third packs all of
+them and ships the file. In the game: `?foes=tin-hand`, or
+`?foes=tin_bruiser&dist=3&turn=30&clip=slam`.
+
+## Budgets (the build stops if one is broken)
+
+8,000 triangles a foe near by, 2,200 far off, 2.5 MB a gang on the card.
+
+The packer also cuts each foe to 4,000 and to 1,300 from the points that are
+there already. A fight shares 30,000 triangles, weapons included: the nearest are
+served first, and whoever fills the lens is always whole (`foeRank.ts`).
+
+## Rules
+
+- What the sheet paints as a stroke of paint is a flat strip 2 mm over the plate.
+- Do not wear what is not seen: no shirt body under a shut coat.
+- What hangs below the belt takes part of the leg's bone, or the thigh comes
+  through it in a lunge.
+- Three tries on a look, then keep the best and write down what is wrong.
+
+## What a drifter can change
+
+`gear.py` cuts the hats, coats and boots a player finds for one drifter's body.
+A person whose JSON says `"changes": true` gets them in `public/people/<id>.gear`,
+fetched when something from it is first worn. `src/chars/folk/gear.ts` says which
+parts and colours each item is, and joins them to the body: no draw is added.
+
+- In the outfit, mark what comes off: `off('coat', pieces)` from `wear.py`. The
+  marks are `front`, `coat`, `bag`, `legs` and `boots`. The hat needs none.
+- What has no mark is never taken off: belt, holster, neck cloth, plait.
+- A new part: a function in `gear.py`, its triangles in `TRIS`, its name in `PARTS`.
+- The dye called `trousers` is the boots' here. Trousers keep their own colour.
+- Look: `?people=drifter-h&worn=hat_vaquero,coat_serape,boots_vaquera`.

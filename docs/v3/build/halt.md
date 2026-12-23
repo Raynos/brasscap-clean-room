@@ -55,12 +55,24 @@ lamps, particularly through the haze.
 
 The two grades have separate shoulders. The spur crosses open timber
 where the bank drops. In the gap between tracks the hollow uses Main
-Street’s wet rim and sky. Its broken amber streak is painted into the
-water along the line to the door. The shape still looks smooth up close.
+Street’s sky in the first study. The [second study](choices/halt/water-phone.jpg)
+compares that with a smaller, darker pool on the simulated phone.
+[Desktop comparison](choices/halt/water-desktop.jpg). The wall and post
+now appear upside down. Three ripples break the amber streak. It is a
+painted reflection and cannot show a moving train or a passing rider.
+Ballast raised the same three cells from 14,342 to 17,750 triangles.
 
-The same three cells grew from 14,342 to 17,750 triangles. The 71 solids
-and 40 placements match. Approach and platform draws stayed at 131 and
-128 on the simulated phone and 177 and 321 on desktop. Both consoles were
-clear. The lower row uses the grade, hollow and cross views. After these
-shots a height limit kept chips and the high bank below the tie tops.
-The check away from both pools and the new cliff light are pending.
+## Finding The Long Drop
+
+[Simulated phone](choices/halt/walk-phone.jpg) · [Desktop](choices/halt/walk-desktop.jpg)
+
+The sign above the bench sends the player right along the porch. A
+second points left around the notice board. Worn planks and four lanterns
+lead to the last arrow on the rail. The north bench moved 55 cm toward
+the door. All 71 solids and the bench used by the story stayed put.
+
+Two lights, four reused lanterns and 555 static triangles take the three
+cells to 18,305 triangles. Eighteen of twenty views kept the same draws.
+The two close views of the hollow added one each, 114 to 115 on the
+simulated phone and 162 to 163 on desktop. The signs are readable over
+the route. A casing still clips the last letter on the distant cage board.
