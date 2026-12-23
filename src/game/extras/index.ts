@@ -16,6 +16,7 @@ import { ExtrasHud } from './hud';
 import { Railway } from './railway';
 import { Payroll } from './payroll';
 import { Bugle } from './bugle';
+import { Grey } from './grey';
 import { Lookouts } from './lookouts';
 import { TownTalk } from './town-talk';
 import { formatScore, medalFor, type Medal } from './logic';
@@ -53,6 +54,7 @@ export class Extras implements System {
   readonly bugle: Bugle;
   readonly talk: TownTalk;
   readonly lookouts: Lookouts;
+  readonly grey: Grey;
   readonly hud: ExtrasHud;
   readonly collect: Collect;
   readonly containers: Containers;
@@ -62,6 +64,7 @@ export class Extras implements System {
   constructor(private readonly g: Game) {
     this.talk = new TownTalk(g.state.save);
     this.talk.listen();
+    this.grey = new Grey(g);
     this.lookouts = new Lookouts(g, this.talk);
     this.railway = new Railway(g);
     this.hud = new ExtrasHud(g.hud.root);
@@ -85,6 +88,7 @@ export class Extras implements System {
     this.railway.update(dt);
     this.bugle.update(dt);
     this.lookouts.update(dt);
+    this.grey.update(dt);
     this.payroll.update(dt);
     this.collect.update(dt);
     this.containers.update(dt);

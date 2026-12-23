@@ -6,8 +6,8 @@ export const rims = [
   { id: 'north', name: 'Lew Pike', x: 390, z: 76,
     intro: 'I keep watch for the sheriff. Nell keeps watch for the sheriff too. For different reasons.',
     move: 'Nell plays red. Three flashes for the third file. Two quick ones if she wants a king.' },
-  { id: 'south', name: 'Nell Bell', x: 428, z: 233,
-    intro: 'That’s me on the bill. Lew could turn me in for forty dollars. He’d have to finish this game first.',
+  { id: 'south', name: 'Nell Bell', x: 433, z: 227.8,
+    intro: 'Forty dollars on my head. Lew could turn me in. He’d have to finish this game first.',
     move: 'We keep a board apiece. Lew sends his moves by shaving glass. He’s two years getting out of that corner.' },
 ] as const;
 export type Rim = typeof rims[number]['id'];
