@@ -51,6 +51,8 @@ export class Opening {
   private stopped = 0;
   private tellAt = 0;
   private called = false;
+  /** The storm blowing itself out, 0 to 1 from when he is free on the bank. A save loaded there finds it over. */
+  private lull = 1;
   private wasZ = 0;
   private gain = 0;
   caught = 0;
@@ -72,7 +74,7 @@ export class Opening {
 
   /** How hard it is blowing where the drifter is, 0 to 1 (the sound asks). */
   get blowing(): number {
-    return this.rain?.visible ? 1 : 0;
+    return this.rain?.visible ? (this.on ? 1 : 1 - this.lull) : 0;
   }
 
   start(mode: OpeningMode): void {
@@ -320,6 +322,7 @@ export class Opening {
       this.st.page.black(0, 1.2);
       this.on = false;
       g.train.scripted = false;
+      this.lull = 0;
       this.st.play('river');
     });
   }
@@ -335,6 +338,7 @@ export class Opening {
       g.gfx.fx.desat = 0;
       atmo.uFogDensity.value = this.clear;
       atmo.uDust.value = 0;
+      atmo.uDustCool.value = 0;
       return;
     }
     // grit on the wind, streaming past the lens: long and level, a few of them glowing
@@ -358,22 +362,27 @@ export class Opening {
     g.gfx.scene.add(this.rain);
   }
 
-  /** On the bank it is still blowing; the lift comes up out of the top of it. */
+  /** On the bank it is still blowing, and dies down in half a minute: the violet shade and the lift come out of the dust. */
   private under(dt: number): void {
-    if (!this.rain) this.storm(true);
     if (!this.called) {
       // paid for, and waiting: nobody stands a quarter of a minute in the rain for a cage
       this.called = true;
       this.g.rides.lift('long_drop')?.park(0);
     }
     this.t += dt;
+    if (!this.st.director.scene) this.lull = Math.min(1, this.lull + dt / 30);
+    if (this.lull === 1) return void (this.rain && this.storm(false));
+    if (!this.rain) this.storm(true);
+    const over = THREE.MathUtils.smoothstep(this.lull, 0, 1);
+    const cam = this.g.gfx.camera.position;
     const up = THREE.MathUtils.smoothstep(this.g.player.pos.y, 60, 190);
     this.weather(dt);
     const fx = this.g.gfx.fx;
     fx.exposure = THREE.MathUtils.lerp(Math.max(BANK, fx.exposure), 1, up);
-    atmo.uFogDensity.value = THREE.MathUtils.lerp(HAZE, this.clear, up);
-    atmo.uDust.value = DUST * (1 - up);
-    this.rain!.visible = up < 0.6;
+    atmo.uFogDensity.value = THREE.MathUtils.lerp(HAZE, this.clear, Math.max(up, over));
+    atmo.uDust.value = DUST * (1 - up) * (1 - over);
+    atmo.uDustCool.value = over;
+    this.rain!.visible = up < 0.6 && over < 0.7 && this.g.gfx.skyAt(cam.x, cam.y, cam.z) > 0.1;
   }
 
   private weather(dt: number): void {
