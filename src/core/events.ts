@@ -69,6 +69,12 @@ export interface GameEvents {
   /** `now` puts it up at once, ahead of anything waiting (a title card that has to land on its cut). */
   /** `soft`: a place card, which steps aside when a fight starts. */
   'banner': { title: string; sub?: string; now?: boolean; soft?: boolean };
+  /**
+   * What a set piece asks for now ("Shoot the bell down"): it takes the
+   * tracker's place until the same `by` says null, he falls, or 90 s go by
+   * with nothing new; then the quest line is back (rpg/tracker.ts).
+   */
+  'task': { by: string; text: string | null; title?: string };
   'save:written': {};
 }
 

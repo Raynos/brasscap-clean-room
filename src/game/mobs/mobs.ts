@@ -152,7 +152,8 @@ export class Mobs implements System, MobHost {
   private bossNm: HTMLElement;
   private bossFill: HTMLElement;
   private bossGhost: HTMLElement;
-  private boss: Mob | null = null;
+  /** The boss whose bar is up (the tracker makes room for it). */
+  boss: Mob | null = null;
   private barks = new Map<number, { text: string; t: number }>();
   /** Enemies fighting the player right now (music, regen, saving). */
   inCombat = 0;

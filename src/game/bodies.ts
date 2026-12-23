@@ -6,7 +6,7 @@
 // alone: their own going is someone else's.
 
 import * as THREE from 'three';
-import { bodyAlpha, segDist, segSegDist } from './camera-logic';
+import { bodyAlpha, eyeAlpha, segDist, segSegDist } from './camera-logic';
 import type { Game } from './game';
 
 /** Someone who can stand in the way: the body's root, its own materials, its feet and its height. */
@@ -18,6 +18,8 @@ interface Who {
   z: number;
   h: number;
   r: number;
+  /** Who can lean in: where the head is. */
+  body: { head(out: THREE.Vector3): THREE.Vector3 } | null;
 }
 
 interface Faded {
@@ -37,6 +39,9 @@ const OUT_S = 0.14;
 const IN_S = 0.4;
 /** Only bodies this near the lens are asked about, metres. */
 const NEAR = 9;
+
+/** Half a hat brim. */
+const HAT = 0.3;
 
 const _v = new THREE.Vector3();
 const _p: number[] = [0, 0, 0, 0, 0, 0];
@@ -61,8 +66,9 @@ export class BodyLens {
   private readonly from = new THREE.Vector3(Infinity, 0, 0);
   /** Rows to fill again. */
   private readonly rows: Who[] = [];
-  private row(root: THREE.Object3D, mats: Mat[], p: { x: number; y: number; z: number }, h: number, r: number): void {
-    const w = this.rows.pop() ?? { root, mats, x: 0, y: 0, z: 0, h, r };
+  private row(root: THREE.Object3D, mats: Mat[], p: { x: number; y: number; z: number }, h: number, r: number, body: Who['body'] = null): void {
+    const w = this.rows.pop() ?? { root, mats, x: 0, y: 0, z: 0, h, r, body };
+    w.body = body;
     w.root = root;
     w.mats = mats;
     w.x = p.x;
@@ -107,7 +113,7 @@ export class BodyLens {
       if (m.dead || m.burrowed || !near(m.wpos.x, m.wpos.z)) continue;
       const root = m.body.root;
       if (!root.visible || !root.parent) continue;
-      this.row(root, m.body.materials, m.wpos, Math.max(0.6, m.height), Math.max(0.25, m.radius));
+      this.row(root, m.body.materials, m.wpos, Math.max(0.6, m.height), Math.max(0.25, m.radius), m.body);
     }
     return out;
   }
@@ -158,14 +164,22 @@ export class BodyLens {
 
   /**
    * Fade whoever is at the lens or across the line from it to the drifter
-   * (`a` his hips, `b` his head). `on` false (first person) brings all back.
+   * (`a` his hips, `b` his head): `how` 'arm'. From his own `'eye'`, whoever is
+   * up against it goes faint (camera-logic.ts `eyeAlpha`).
    * In a set shot `keep` are the points it is of: whoever stands at one is the
    * picture and never fades, and whoever stands across the line to the first does.
    */
-  update(dt: number, lens: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, on: boolean, keep: readonly { x: number; y: number; z: number }[] | null): void {
+  update(dt: number, lens: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, how: 'arm' | 'eye', keep: readonly { x: number; y: number; z: number }[] | null): void {
     if (this.frame++ % 30 === 0) this.passPeople();
     for (const f of this.faded.values()) f.seen = false;
-    if (on) {
+    if (how === 'eye') {
+      for (const w of this.gather(lens)) {
+        let near = segDist(lens.x, lens.y, lens.z, w.x, w.y + w.r, w.z, w.x, w.y + w.h - w.r, w.z) - w.r;
+        // (a blow leans his head and his hat in past where he stands)
+        if (w.body && near < 2.5) near = Math.min(near, w.body.head(_v).distanceTo(lens) - HAT);
+        this.toward(w, eyeAlpha(near), dt);
+      }
+    } else {
       // the line from the lens to his chest
       const to = keep?.[0];
       const cx = to ? to.x : (a.x + b.x) / 2;
@@ -189,21 +203,7 @@ export class BodyLens {
         // (not one he stands against: someone at his elbow is beside him in the picture, not in front)
         const toHim = Math.hypot(w.x - cx, w.z - cz);
         const across = toHim > w.r + 0.45 && segSegDist(_p, _q) < w.r + 0.12;
-        const want = bodyAlpha(surf, across);
-        let f = this.faded.get(w.root);
-        if (want >= 1 && !f) continue;
-        if (!f) {
-          // (its own copy: the row is filled again next frame, with someone else)
-          f = { who: { ...w }, alpha: 1, seen: true, hidden: false, see: false, others: [] };
-          w.root.traverse((o) => {
-            const m = (o as THREE.Mesh).material as THREE.Material | undefined;
-            if ((o as THREE.Mesh).isMesh && m && !w.mats.includes(m)) f!.others.push(o);
-          });
-          this.faded.set(w.root, f);
-        }
-        f.seen = true;
-        const rate = dt / (want < f.alpha ? OUT_S : IN_S);
-        f.alpha = want < f.alpha ? Math.max(want, f.alpha - rate) : Math.min(want, f.alpha + rate);
+        this.toward(w, bodyAlpha(surf, across), dt);
       }
     }
     for (const [root, f] of this.faded) {
@@ -214,6 +214,24 @@ export class BodyLens {
         this.faded.delete(root);
       }
     }
+  }
+
+  /** Ease one body toward how much of it is to be seen. */
+  private toward(w: Who, want: number, dt: number): void {
+    let f = this.faded.get(w.root);
+    if (want >= 1 && !f) return;
+    if (!f) {
+      // (its own copy: the row is filled again next frame, with someone else)
+      f = { who: { ...w }, alpha: 1, seen: true, hidden: false, see: false, others: [] };
+      w.root.traverse((o) => {
+        const m = (o as THREE.Mesh).material as THREE.Material | undefined;
+        if ((o as THREE.Mesh).isMesh && m && !w.mats.includes(m)) f!.others.push(o);
+      });
+      this.faded.set(w.root, f);
+    }
+    f.seen = true;
+    const rate = dt / (want < f.alpha ? OUT_S : IN_S);
+    f.alpha = want < f.alpha ? Math.max(want, f.alpha - rate) : Math.min(want, f.alpha + rate);
   }
 
   private show(f: Faded, done = false): void {
