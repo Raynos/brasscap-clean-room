@@ -2,6 +2,7 @@ import * as T from 'three';
 import { it, expect } from 'vitest';
 import { buildCreature, Wyrm } from './creatures';
 import { Vulture } from './creaturesVulture';
+import { Cougar } from './creaturesCougar';
 import { Coyote } from './creaturesCoyote';
 const kinds: [string, string, number, number, number][] = [
   ['coyote', 'ghost_coyote', 0.67, 0.62 * 0.42, 6000],
@@ -11,6 +12,7 @@ const kinds: [string, string, number, number, number][] = [
   ['vulture', 'bone_picker', 0.7, 0.6, 6000],
   ['rattler', 'diamondback_king', 0.45, 0.4, 6000],
   ['scorpion', 'emperor_scorpion', 0.9 * 0.75, 0.9 * 0.55, 6000],
+  ['cougar', 'painted_cougar', 0.77, 0.95 * 0.42, 6000],
 ];
 for (const [id, rare, height, radius, cap] of kinds)
   it(id + ' keeps its hurt volume, three levels and a distinct rare outline', () => {
@@ -50,33 +52,34 @@ for (const [id, rare, height, radius, cap] of kinds)
     expect(totals[0]).not.toBe(totals[1]);
   });
 
-it('the coyote grips through a turn at a walk, trot and run', () => {
-  const c = new Coyote(false, 1);
-  const p = new T.Vector3(),
-    land = Array.from({ length: 4 }, () => new T.Vector3());
-  c.turn = 0.55;
-  for (const hz of [30, 60])
-    for (const speed of [1.8, 4.6, 8]) {
-      c.speed = speed;
-      let previous = 0,
-        seen = 0;
-      for (let i = 0; i < hz * 3; i++) {
-        c.root.rotation.y += c.turn / hz;
-        c.root.translateZ(speed / hz);
-        c.update(1 / hz);
-        c.root.updateMatrixWorld(true);
-        for (let j = 0; j < 4; j++)
-          if (c.contacts & (1 << j)) {
-            c.rig.bones[11 + 4 * j].getWorldPosition(p);
-            if (previous & (1 << j)) expect(p.distanceTo(land[j])).toBeLessThan(0.02);
-            else land[j].copy(p);
-          }
-        previous = c.contacts;
-        seen |= previous;
+for (const Animal of [Coyote, Cougar])
+  it(Animal.name + ' grips through a turn at a walk, trot and run', () => {
+    const c = new Animal(false, 1);
+    const p = new T.Vector3(),
+      land = Array.from({ length: 4 }, () => new T.Vector3());
+    c.turn = 0.55;
+    for (const hz of [30, 60])
+      for (const speed of [1.8, 4.6, 8]) {
+        c.speed = speed;
+        let previous = 0,
+          seen = 0;
+        for (let i = 0; i < hz * 3; i++) {
+          c.root.rotation.y += c.turn / hz;
+          c.root.translateZ(speed / hz);
+          c.update(1 / hz);
+          c.root.updateMatrixWorld(true);
+          for (let j = 0; j < 4; j++)
+            if (c.contacts & (1 << j)) {
+              c.rig.bones[11 + 4 * j].getWorldPosition(p);
+              if (previous & (1 << j)) expect(p.distanceTo(land[j])).toBeLessThan(0.02);
+              else land[j].copy(p);
+            }
+          previous = c.contacts;
+          seen |= previous;
+        }
+        expect(seen).toBe(15);
       }
-      expect(seen).toBe(15);
-    }
-});
+  });
 
 it('folds the chest before the leap and opens the jaw on release', () => {
   const c = new Coyote(false, 1);
@@ -289,5 +292,40 @@ it('sets the rattler in an S before contact, keeps the rattle anchored and reach
     expect(tail.position.z).toBeLessThan(0.14);
     c.die();
     expect(sample(60)).toBeLessThan(0.15);
+  }
+});
+
+it('flattens the ears before the cougar springs, then leads with both forepaws', () => {
+  for (const painted of [false, true]) {
+    const c = new Cougar(painted, 1),
+      p = new T.Vector3();
+    const step = (n: number) => {
+      for (let i = 0; i < n; i++) c.update(1 / 60);
+      c.root.updateMatrixWorld(true);
+    };
+    const joint = (i: number) => c.rig.bones[i].getWorldPosition(p);
+    step(10);
+    const height = joint(1).y,
+      fore = joint(11).z;
+    c.act('leap', 0.8, 0.8);
+    step(47);
+    expect(height - joint(1).y).toBeGreaterThan(0.2);
+    expect(c.rig.rot[12]).toBeLessThan(-1);
+    expect(c.rig.rot[15]).toBeLessThan(-1);
+    expect(joint(25).y).toBeGreaterThan(0.15);
+    c.airborne = true;
+    step(9);
+    expect(c.contacts).toBe(0);
+    for (const i of [11, 15]) {
+      expect(joint(i).z).toBeGreaterThan(fore + 0.15);
+      expect(joint(i).y).toBeGreaterThan(0.09);
+    }
+    c.airborne = false;
+    step(56);
+    c.die();
+    step(80);
+    const tail = joint(25).clone();
+    step(12);
+    expect(joint(25).distanceTo(tail)).toBeLessThan(0.001);
   }
 });

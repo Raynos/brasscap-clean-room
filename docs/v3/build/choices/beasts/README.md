@@ -140,3 +140,19 @@ In the simulated phone fight, four were visible for 75 frames with
 27,696 triangles and eight draws at peak. Mean body time was 0.034 ms
 over 512 samples. The extra strip shows the 1.05 s sting, a low gather
 and the emperor opening both claws.
+
+## Cougar
+
+A low 0.72 m back, broad cheeks, rounded ears, a long tail and a black
+tip distinguish the cat. The Painted Cougar carries its tail higher
+and has a brick-red ridge. The first two extra rows show the ears fold,
+chest drop by 0.23 m and forepaws lead. The third shows a single swipe.
+The tail can overlap the face when viewed from directly in front.
+
+The old mesh had 588 triangles. The new one has 3,776 / 1,828 / 412,
+using 209,360 bytes. Four were together for 91 frames in the simulated
+phone fight. Six crops follow one pounce. Peaks were eight draws and
+18,520 submitted triangles. Mean body time was 0.042 ms for 512 samples.
+The shared coyote and cat foot solver now releases a paw that would be
+pulled past its reach when speeds change abruptly. On a flat turning
+course at 30 and 60 Hz, planted paw drift was below 0.01 mm.

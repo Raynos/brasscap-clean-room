@@ -12,6 +12,7 @@ import { Snake } from './creaturesRattler';
 export { Snake } from './creaturesRattler';
 import { Vulture } from './creaturesVulture';
 import { CaveBat } from './creaturesBat';
+import { Cougar } from './creaturesCougar';
 import { Coyote } from './creaturesCoyote';
 import { DeepCrawler } from './creaturesCrawler';
 import { canyonBones, canyonMesh, CanyonPose } from './creaturesWyrm';
@@ -829,6 +830,7 @@ export const CRAWLERS: Record<string, CrawlerSpec> = {
 /** Build the body for an enemy look key (non-humanoid). Returns null if the key is not a creature. */
 export function buildCreature(look: string, seed = 1): Creature | null {
   if (look === 'coyote' || look === 'ghost_coyote') return new Coyote(look === 'ghost_coyote', seed);
+  if (look === 'cougar' || look === 'painted_cougar') return new Cougar(look === 'painted_cougar', seed);
   if (STEEDS[look]) return new Steed(STEEDS[look]!, seed);
   if (QUADS[look]) return new Quadruped(QUADS[look]!, seed);
   if (look === 'rattler') return new Snake(2.0, 0x736831, seed);
