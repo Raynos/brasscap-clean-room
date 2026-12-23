@@ -11,7 +11,7 @@ import { browserUrlAsync, closeSession, connect } from '../media/cdp.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const out = process.argv[2] ?? join(ROOT, '.shots/scenes/title.jpg');
-const SESSION = 'bc-scenes';
+const SESSION = process.env.SCENES_SESSION ?? 'bc-scenes';
 process.env.AGENT_BROWSER_ARGS = '--mute-audio';
 await closeSession(SESSION).catch(() => {});
 const dog = setTimeout(async () => { console.error('too long: given up'); await closeSession(SESSION).catch(() => {}); process.exit(2); }, 150000);
@@ -43,7 +43,7 @@ try {
       files.push(f);
     };
     const open = async (q) => {
-      await P.open(`http://127.0.0.1:5308/tools/scenes/title.html?${q}${name === 'desktop' ? '' : '&touch'}`);
+      await P.open(`${process.env.SCENES_URL ?? 'http://127.0.0.1:5308/'}tools/scenes/title.html?${q}${name === 'desktop' ? '' : '&touch'}`);
       for (let i = 0; i < 200; i++) { if (await P.eval("!!window.title_ && document.querySelector('.ts-still img').complete", 20000).catch(() => false)) return; await new Promise((r) => setTimeout(r, 150)); }
       throw new Error('the title never came up');
     };
