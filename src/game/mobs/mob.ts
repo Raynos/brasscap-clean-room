@@ -1399,8 +1399,8 @@ export class Mob implements MobView {
     const room = headroom(ph, nx, gy, nz, tall);
     const here = room < tall ? headroom(ph, this.pos.x, this.pos.y, this.pos.z, tall) : tall;
     const low = room < here - 0.02;
-    // (wedged under the low end of a stair already: out of there it may go, where there is as much room or more)
-    if (this.roofed && tall > 0 && here < tall && !low) this.roofed = false;
+    // (wedged under the low end of a stair already: out of there it may go, where there is as much room or more; a wyrm burrows)
+    if (this.roofed && !this.wyrm && tall > 0 && here < tall && !low) this.roofed = false;
     if (off || low || gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || (!this.burrowed && this.roofed)) {
       // a drop, or rock hanging too low to walk under: stay put (`roofed` is a walker's; a burrower
       // goes under the rock, and the flag it surfaced with would hold it there)
