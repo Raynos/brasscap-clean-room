@@ -2774,6 +2774,8 @@ function buildNeedlesCamp(d: Dresser, keep: KeepOut[]): void {
   });
   d.solid(434.2, 53.6, 1.2, g.heightAt(434.2, 53.6), 0, 0.6, 0, 1.4, 0.6, 0.12);
   keep.push({ x: 434.2, z: 53.9, r: 2.4 });
+  // (the way out of the camp to the north-east: no boulder may settle across it)
+  keep.push({ x: 440.2, z: 60.4, r: 0, hx: 1.8, hz: 6.8, yaw: Math.atan2(8, 11) });
 
   // ---- the line rider's shack at the mouth of the pocket, wired to the pole outside its door
   const LX = 431.6;
