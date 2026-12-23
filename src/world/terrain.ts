@@ -203,12 +203,13 @@ export class Terrain {
     const bin = async (name: string) => (await fetch(base + name)).arrayBuffer();
     this.manifest = (await (await fetch(base + 'manifest.json')).json()) as TerrainManifest;
     onProgress?.(0.1);
-    const [posBuf, attBuf, idxBuf, hBuf, probeBuf] = await Promise.all([
+    const [posBuf, attBuf, idxBuf, hBuf, probeBuf, westBuf] = await Promise.all([
       bin('terrain.pos.bin'),
       bin('terrain.att.bin'),
       bin('terrain.idx.bin'),
       bin('height.bin'),
       bin('probe.bin'),
+      bin('terrain.west.bin'),
     ]);
     onProgress?.(0.6);
     const m = this.manifest;
@@ -237,6 +238,9 @@ export class Terrain {
     const idx = new Uint16Array(idxBuf);
     const t0 = performance.now();
     const sn = roundedNormals(pos, idx, m.chunks);
+    // the fourth byte of the normal: how much of the bright quarter of the sky the point sees
+    const west = new Uint8Array(westBuf);
+    for (let i = 0; i < west.length; i++) sn[i * 4 + 3] = west[i]!;
     console.info(`terrain: rounded normals for ${pos.length / 3} vertices in ${Math.round(performance.now() - t0)} ms`);
     for (const c of m.chunks) {
       const positions = pos.subarray(c.vo * 3, (c.vo + c.v) * 3);
@@ -331,33 +335,4 @@ export class Terrain {
     }
     this.blocks.update(cam);
   }
-}
-
-/**
- * The desert beyond the baked apron: one great sheet of mesa-top sand running
- * out to the horizon so the zone never looks like an island. Its material is
- * the render base's (src/base/mat.ts `farGroundNode`).
- */
-export async function createFarGround(apronMin: number, apronMax: number): Promise<THREE.Mesh> {
-  const { farGroundNode } = await import('../base/mat');
-  const R = 30000;
-  const y = 248.5;
-  const xs = [-R, apronMin + 6, apronMax - 6, R];
-  const pos: number[] = [];
-  for (let i = 0; i < 3; i++) {
-    for (let k = 0; k < 3; k++) {
-      if (i === 1 && k === 1) continue;
-      const x0 = xs[i]!;
-      const x1 = xs[i + 1]!;
-      const z0 = xs[k]!;
-      const z1 = xs[k + 1]!;
-      pos.push(x0, y, z0, x0, y, z1, x1, y, z1, x0, y, z0, x1, y, z1, x1, y, z0);
-    }
-  }
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pos), 3));
-  const mesh = new THREE.Mesh(geo, farGroundNode());
-  mesh.frustumCulled = false;
-  mesh.renderOrder = -900;
-  return mesh;
 }
