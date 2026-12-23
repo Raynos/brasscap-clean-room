@@ -130,11 +130,13 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('4.13', 'amos', 'over his shoulder, going', "Come on. I'll get my hat. Ada's burning supper."),
   L('4.14', 'jim', 'the same voice as before; the next card', 'Bets, please.'),
   // after
+  // over his hat in the street, before 4.14, and two seconds of nothing after it (skipped: over the two men standing there)
+  L('4.19', 'larkin', 'hardly a voice', 'Amos.'),
   L('4.20', 'larkin', 'very level', "The county pays forty for him. It's on the poster."),
   L('4.21', 'player', 'looking at it', 'Forty.'),
   L('4.22', 'larkin', 'not understanding', "It's not enough?"),
   L('4.23', 'player', 'flat', "It's exactly enough."),
-  L('4.24', 'larkin', 'putting a small book in her coat', 'He had four dollars, a coffee pot and this book. You can have the pot. The book stays with me.'),
+  L('4.24', 'larkin', 'putting a small book in her coat', 'Amos had four dollars, a coffee pot and this book. You can have the pot. The book stays with me.'),
   K('4.25', 'larkin', 'cold', 'Jim had friends with tin on their chests. They know your face now. Good. Let them come up the street one at a time.'),
 
   // ------------------------------------------------------------ 5. The Brass Bell

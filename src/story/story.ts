@@ -365,6 +365,7 @@ export class Story implements System, Stage {
     this.hold(false);
     this.director.cancel();
     this.page.subtitle(null);
+    speak(null, 0);
     this.page.closeSheet();
     this.page.roll(null);
     this.rollFrom = -1;
@@ -541,6 +542,8 @@ export class Story implements System, Stage {
     if (id === 'dollar') {
       this.cast.off('jim');
       this.jimShown = false;
+      // who was shot is said, however the scene ended
+      if (this.director.last?.why !== 'end' || !getScene('dollar')?.lines?.some((l) => l.id === '4.19')) this.later(1, () => this.bark('4.19'));
       // no walk between: he has stood up, and so have you
       this.later(0.4, () => {
         if (g.state.getFlag('script:duel:open:act_duel_dandy_jim')) g.duels.start('act_duel_dandy_jim');

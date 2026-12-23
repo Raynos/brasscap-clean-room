@@ -202,6 +202,7 @@ const MAIN_QUESTS: QuestDef[] = [
     giver: 'larkin',
     turnIn: 'larkin',
     summary: "Dandy Jim Pettibone deals faro on Mags's porch and never loses. Amos wants to watch his hands. Sit in, and lose politely.",
+    turned: { step: 2, summary: 'Amos Clay is dead. Dandy Jim shot him over a dollar, and went on dealing.' },
     offer: say('4.01', '4.02', '4.03'),
     // (4.05 is Amos's, as you come up to the porch: story.ts)
     progress: say('4.04'),
@@ -209,7 +210,7 @@ const MAIN_QUESTS: QuestDef[] = [
     objectives: [
       talk('mags', 'Ask Big Mags where Dandy Jim is dealing'),
       scene('dollar', 'Sit in at the porch table', 'saloon'),
-      event('duel:finished', 'act_duel_dandy_jim', 'Dandy Jim', { where: 'saloon' }),
+      event('duel:finished', 'act_duel_dandy_jim', 'Dandy Jim shot Amos dead. Face him', { where: 'saloon' }),
     ],
     rewards: { xp: story('mq04', 5), money: 78, choice: ['rev_peacemaker', 'coach_sawn_off'] },
     onAccept: ['npc:amos:amos_porch'],
