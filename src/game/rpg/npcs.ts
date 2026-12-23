@@ -234,6 +234,20 @@ export class NpcActor {
   }
   private groundY = 0;
 
+  /**
+   * Somebody who is led goes on being led out of sight: nothing is drawn or
+   * felt for, they are only set down where they have got to, and find the floor
+   * again when the drifter is near. (Amos stood in Hester's yard for good once
+   * the drifter was a hundred metres ahead of him, and the talk at the rim waits for him.)
+   */
+  ledUnseen(dt: number, game: Game): void {
+    const s = this.led?.(dt);
+    if (!s || (s.x === this.pos.x && s.z === this.pos.z)) return;
+    // (open ground is the floor out here; under a roof of rock their own height is nearer the truth)
+    const top = game.terrain.heightAt(s.x, s.z);
+    this.moveTo(s.x, Math.abs(top - this.pos.y) < 12 ? top : this.pos.y, s.z, s.yaw, game);
+  }
+
   /** Feet to there, and on whatever is under them (boardwalk or street), eased. */
   private step(s: { x: number; z: number; yaw: number }, dt: number, game: Game, frame: number): void {
     const moved = s.x !== this.pos.x || s.z !== this.pos.z;
@@ -542,6 +556,7 @@ export class NpcActors {
         if (a.human && a.human.root.visible) a.human.root.visible = false;
         if (a.human?.update) a.seen(dt, g);
         if (a.barkLeft > 0) a.tickBark(dt);
+        a.ledUnseen(dt, g);
         continue;
       }
       if (!a.built && !a.coming && a.dist < BUILD_RANGE) {
