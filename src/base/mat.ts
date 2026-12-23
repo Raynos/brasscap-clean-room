@@ -360,7 +360,9 @@ export function terrainNode(): THREE.Material {
     }
     // The pale cap over each mouth of the train's bore (world/ledges.ts), and the bed it grows out of,
     // which runs back into the cliff on either side and is lost within a stone's throw.
-    const capBed = fall(16, 46, fromMouth(wp)).mul(fall(0.85, 1.05, abs(wp.y.sub(35).add(vTone.sub(0.5).mul(2.4)).add(nFine.sub(0.5).mul(0.3))))).mul(0.5);
+    // (it begins where the ledge ends: nearer, it lay across the red buttress. And its edge is a block's
+    // edge, moved by the tone of each: broken up by the fine noise it was a fringe of fur)
+    const capBed = fall(18, 46, fromMouth(wp)).mul(smoothstep(14.5, 17.5, fromMouth(wp))).mul(fall(0.8, 1.15, abs(wp.y.sub(35).add(vTone.sub(0.5).mul(2.4))))).mul(0.45);
     rock.assign(mix(rock, srgb(208, 150, 92), max(capBed, step(6.5, vMat).mul(0.92))));
     // each block weathers to a tone of its own (baked with it), and broad stains lie over many
     rock.mulAssign(vTone.sub(0.5).mul(0.3).add(1));
