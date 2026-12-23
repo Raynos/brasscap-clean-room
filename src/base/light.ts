@@ -3,7 +3,7 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, clamp, dot, float, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, attribute, clamp, dot, float, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
@@ -12,10 +12,11 @@ import { air, cloudShade } from './air';
 import { bakePools, poolLight, poolTier } from './pools';
 
 // ------------------------------------------------------------ sky visibility
-// The baked probe volume (10 m cells): how much sky a point sees. Terrain
-// loads it into `lighting.uProbe`; `syncProbe` carries it over.
-const blank = new THREE.Data3DTexture(new Uint8Array([255]), 1, 1, 1);
-blank.format = THREE.RedFormat;
+// The baked probe volume (10 m cells): how much sky a point sees, and the
+// sunlight that has bounced to it (tools/bake). Terrain loads it into
+// `lighting.uProbe`; `syncProbe` carries it over.
+const blank = new THREE.Data3DTexture(new Uint8Array([255, 0, 120, 60]), 1, 1, 1);
+blank.format = THREE.RGBAFormat;
 blank.needsUpdate = true;
 const probe = texture3D(blank);
 const probeO = uniform(new THREE.Vector3());
@@ -26,7 +27,25 @@ const probeInv = uniform(new THREE.Vector3(1, 1, 1));
 // Out there it is open country.)
 const probeAt = positionWorld.sub(probeO).mul(probeInv);
 const probeIn = smoothstep(-0.02, 0.0, min(min(probeAt.x, float(1).sub(probeAt.x)), min(probeAt.z, float(1).sub(probeAt.z))));
-export const skyVis = mix(float(1), probe.sample(probeAt).r, probeIn);
+const probed = probe.sample(probeAt);
+export const skyVis = mix(float(1), probed.r, probeIn);
+/**
+ * Sunlight that has bounced off the country to this point, as a face here would take it: x turned
+ * straight away from the sun (the lit walls across the way), y turned down (the lit ground), z any
+ * other way. Everything that moves reads these same probes where it stands, so a rider in a canyon
+ * is lit by the wall beside them. Out on the plain there is only the ground.
+ */
+const bounced = mix(vec3(0.02, 0.2, 0.03), probed.gba.mul(probed.gba), probeIn);
+/** Of that, what a face turned `n` takes. */
+const bounceTo = (n: any) => {
+  const away = max(dot(n.xz, normalize(air.sunDir.xz)).negate(), 0);
+  const down = max(n.y.negate(), 0);
+  const a = away.mul(away);
+  const b = down.mul(down);
+  return bounced.x.mul(a).add(bounced.y.mul(b)).add(bounced.z.mul(float(1).sub(a).sub(b)));
+};
+/** What the light has become when it comes off this rock: the sun's gold, and some of the copper. */
+const BOUNCE = uniform(new THREE.Color(4.1, 2.0, 1.45));
 
 /** How much sky a point sees, read from the probe on the CPU: 0 underground, 1 in the open. */
 export function skyAtPoint(p: THREE.Vector3): number {
@@ -40,7 +59,7 @@ export function skyAtPoint(p: THREE.Vector3): number {
   const x0 = Math.floor(x);
   const y0 = Math.floor(y);
   const z0 = Math.floor(z);
-  const at = (i: number, j: number, k: number) => data[(k * ny + j) * nx + i] / 255;
+  const at = (i: number, j: number, k: number) => data[((k * ny + j) * nx + i) * 4] / 255;
   const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
   const fx = x - x0;
   const fy = y - y0;
@@ -70,44 +89,29 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // the sky that fills a shadow is the lavender one overhead, not a blue one: shade on red earth
     // is red-brown in every target, and under a blue fill it went purple and a third too dark
     const a = mix(air.groundCol, vec3(0.62, 0.41, 0.54), up.mul(up).mul(up.mul(-2).add(3))).toVar();
-    // Light bounced off sunlit walls and ground reaches a wall in shade, but only a little: given a
-    // third of the ground's glow, a face turned from the sun was as orange as one turned to it, and
-    // no mesa had a lit side and a shaded side.
-    const back = max(dot(n.xz, normalize(air.sunDir.xz)).negate(), 0);
-    a.addAssign(air.groundCol.mul(back).mul(0.05));
-    a.addAssign(air.groundCol.mul(float(1).sub(abs(n.y))).mul(0.06));
-    // anywhere that sees a sliver of sky also sees sunlit rock (mines get none of this)
+    // anywhere that sees a sliver of sky sees more of it than ten metres' worth of probe can say
     const open = smoothstep(0, 0.1, skyVis);
-    const skyEff = skyVis.add(open.mul(0.74).mul(float(1).sub(skyVis)));
-    // (mostly as the lavender of the sky it sees past that rock: lit by the rock's own orange at full
-    // strength, a canyon in shade glowed the same red as the mesa in the sun above it)
-    // (and it comes in sideways, off the walls, so a wall takes it whole and level ground a part of
-    // it: at full strength on the ground of a half-open place it was many times the low sun's own
-    // light there, and no post, cart or rider at Perdition or the stockade threw a shadow)
-    const sideways = mix(float(0.3), float(1), float(1).sub(abs(n.y)))
-      // (and from the sunlit rock, which a wall turned to the sun has its back to: that wall looks
-      // at the shaded side of everything, and given the whole fill a sunlit cliff went pale yellow)
-      // (deep in a canyon less is held back: a slope there that faces the low sun stands in the far
-      // wall's shadow all the same, and cut like a sunlit face it was a near-black wedge, 54,22,40,
-      // under the west portal with every fallen rock on it glowing)
-      .mul(mix(float(1), builder.material?.userData?.ground ? mix(float(0.3), float(0.62), float(1).sub(smoothstep(0.25, 0.5, skyVis))) : float(0.4), smoothstep(-0.2, 0.5, dot(n, air.sunDir))));
-    // (a canyon's own wall takes more of it, and warmer, than a thing standing out on the floor: a
-    // shaded wall was a fifth darker and more magenta than its painting, while a stockade's logs and
-    // a trestle's posts, upright and so given the whole of it, stood ochre against that dark rock)
+    const skyEff = skyVis.add(open.mul(0.5).mul(float(1).sub(skyVis)));
+    // Then the sunlight that bounced here, baked: light off the lit wall across the way fills a
+    // shaded one, warm at the foot of a sunlit cliff and nothing round a corner from it. (It was a
+    // guess before, warm everywhere the sky was half hidden, thirty times over in the deepest places:
+    // every shaded wall glowed the same orange as the lit ones, and no mesa had a dark side.)
+    // The rock has it to the vertex, by the way the wall lies as a whole; each facet takes more or
+    // less of it by its own turn.
     const ground = !!builder.material?.userData?.ground;
-    // (deep in a canyon, that is: a mesa's side out in the open sees half the sky and keeps the
-    // share it had, or the sunlit buttes go yellow)
-    const deep = float(1).sub(smoothstep(0.25, 0.5, skyVis));
-    const fill = ground ? mix(vec3(0.85, 0.66, 0.42), vec3(0.8, 0.8, 0.42), deep) : vec3(0.85, 0.66, 0.42);
-    const fillK = ground ? pow(float(1).sub(skyVis), 3).mul(30) : pow(float(1).sub(skyVis), 1.5).mul(5.2);
-    // The fill has a direction: it comes off the sunlit rock across the way and the lit ground below
-    // it. Even from all sides, every block of a shaded cliff took the same of it however it was
-    // turned, and the cliff over Perdition and the Needle in the west wall's shadow were one smooth
-    // skin with lines drawn on. Only the block's turn from the face it is part of counts, so a
-    // wall's tone as a whole is what it was.
-    const from = normalize(vec3(air.sunDir.x.negate(), -0.4, air.sunDir.z.negate()));
-    const relief = ground ? clamp(dot(n.sub(normalWorldGeometry), from).add(1.07), 0.66, 1.5) : float(1);
-    a.addAssign(mix(air.groundCol.mul(0.92).add(air.skyCol.mul(0.3)), fill, 0.85).mul(open).mul(fillK).mul(sideways).mul(relief));
+    const bounce = (() => {
+      if (!ground) return bounceTo(n);
+      const shine = varying(attribute('att', 'vec4').y);
+      const lie = normalize(varying(attribute('sn', 'vec4').xyz));
+      return shine.mul(shine).mul(clamp(bounceTo(n).div(max(bounceTo(lie), 0.004)), 0.5, 1.7));
+    })();
+    // Down in a canyon little sky shows and less lit rock, but the canyon runs straight at the low sun:
+    // the whole end of it is burning haze. So what fills it comes up its length from the sun's side,
+    // peach, a soft key and not a glow from everywhere: each buttress has a lighter flank and a darker.
+    // The flank that looks away from it has only the violet top of the sky.
+    const along = dot(n, normalize(vec3(air.sunDir.x, 0.35, air.sunDir.z))).mul(0.5).add(0.5);
+    const shut = float(1).sub(skyVis);
+    const deep = mix(vec3(0.34, 0.2, 0.36), vec3(1.5, 0.76, 0.52), along.mul(along)).mul(open).mul(shut).mul(shut).mul(5.5);
     // In a dust storm the air itself is lit: the low sun is scattered through the dust, so a rock in
     // a cliff's shade still has a glowing side, toward the sun, and a duller one. Without it the
     // Needle in a storm was one flat mauve, where its painting burns orange in the veil.
@@ -123,6 +127,8 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const caveSide = dot(n, vec3(0.62, -0.45, 0.64)).mul(0.5).add(0.5);
     const cave = mix(vec3(0.05, 0.03, 0.13), vec3(0.12, 0.095, 0.21), caveSide.mul(caveSide)).mul(float(1).sub(open));
     builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8));
+    builder.context.irradiance.addAssign(deep.mul(Math.PI));
+    builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI));
     // the fixed lamps, from their baked map (only on a tier that lights by pools: see pools.ts)
     if (poolTier.on) builder.context.irradiance.addAssign(poolLight());
   }
@@ -267,14 +273,14 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         lit.assign(mix(lit, near.mul(far), inside(t.mat, true)));
         local.assign(mix(local, near, inside(t.mat, true)));
       }
-      // The evening glow. A place in a mesa's shadow is not lit evenly: the whole bright sky round
-      // the sunken sun still shines on it from the sun's side, a broad soft key in rose. So where a
-      // far cliff hides the sun, a part of its light still comes, from the same quarter, and what
-      // stands close by still shadows it. Half the country lies in cliff shadow at this hour; without
-      // the glow nothing there had a lit side, and no post, fence or rider threw a shadow.
-      // (twice the sun's own strength, and less blue than it was: a wall in shade was a third darker
-      // and more magenta than its painting)
-      const glow = vec4(2.8, 3.0, 3.7, 0);
+      // The evening glow. A place in a mesa's shadow is not lit evenly: the bright sky round the low
+      // sun still shines on it from the sun's side, a broad soft key in rose. So where a far cliff
+      // hides the sun a part of its light still comes, from the same quarter, and what stands close
+      // by still shadows it: half the country lies in cliff shadow at this hour, and a post or a
+      // rider there wants a lit side and a shadow. Two thirds of the sun, no more. (It was three times
+      // the sun, to stand in for the light bounced off the rock: a wall in shade burned brighter
+      // than one in the sun.)
+      const glow = vec4(0.6, 0.7, 1.1, 0);
       lit.addAssign(float(1).sub(lit).mul(local).mul(glow));
       // no sun underground, whatever the maps think
       return lit.mul(smoothstep(0, 0.03, skyVis)).mul(cloudShade(positionWorld));

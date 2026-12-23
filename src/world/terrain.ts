@@ -2,6 +2,7 @@
 // faces, sand on the flats, soot in the tunnels, raw silver in the deep.
 import * as THREE from 'three';
 import { noise2 } from '../core/noise';
+import { BEDS, BEDS_TOP, COURSES, bedAt, bedTop, isHard } from './beds';
 import { RIVER_Y } from './layout';
 import { lighting } from '../render/lit';
 import { castsStatic } from '../render/shadows';
@@ -30,78 +31,44 @@ export interface TerrainChunk {
 
 // ---------------------------------------------------------------- strata palette
 
+/**
+ * The beds' colours up the rock, 512 m in 2048 texels: beds.ts, which carves the
+ * ledges from the same rows. Within a bed each course (what one length of a
+ * block's face runs through) has its own tone, with a dark parting at its foot.
+ */
 export function strataTexture(): THREE.DataTexture {
   const N = 2048;
-  const H = 512;
-  const beds: [number, number][] = [
-    [0, 0x33202b],
-    [14, 0x4d2a30],
-    [40, 0x62302f],
-    [60, 0x7c382c],
-    [92, 0x93402b],
-    // (the cream bed lies 8 m lower than it did: at 119 to 127 it ran at the height of Perdition's
-    // street, and the cliff foot behind the pale church was a white wall with nothing to stand off)
-    [108, 0xa24a2e],
-    [111, 0xdcb08a],
-    [119, 0xd3a27a],
-    [122, 0xae4a2a],
-    [165, 0xb8552f],
-    [182, 0xc46236],
-    [200, 0xc96c3e],
-    [218, 0xd4875a],
-    [234, 0xcf7a4a],
-    [237, 0x6f2e22],
-    [251, 0x7c3524],
-    [254, 0xb5522e],
-    [300, 0xc4663a],
-    // (the top sixty metres of the town's mesas stay red rock under one thin cream bed: run pale from
-    // 334 up, half of every mesa over Main Street was a pink sheet where the targets paint orange)
-    [334, 0xc96e3e],
-    [358, 0xcf7c48],
-    [361, 0xdfae86],
-    [366, 0xdcaa80],
-    [370, 0x74321f],
-    [378, 0x80391f],
-    [382, 0xc05c36],
-    [436, 0xcc7748],
-    [440, 0x8a3823],
-    [470, 0xa8432a],
-    [512, 0x9a3d28],
-  ];
+  const H = BEDS_TOP;
   const data = new Uint8Array(N * 4);
-  const c0 = new THREE.Color();
-  const c1 = new THREE.Color();
+  const c = new THREE.Color();
+  const w = new THREE.Color();
   for (let i = 0; i < N; i++) {
-    const y = (i / N) * H;
-    let b = 0;
-    while (b < beds.length - 2 && beds[b + 1]![0] <= y) b++;
-    const [ya, ca] = beds[b]!;
-    const [yb, cb] = beds[b + 1]!;
-    const t = Math.min(1, Math.max(0, (y - ya) / (yb - ya)));
-    c0.setHex(ca, THREE.SRGBColorSpace);
-    c1.setHex(cb, THREE.SRGBColorSpace);
-    c0.lerp(c1, t);
-    // fine bedding: thin darker and paler seams
-    const fine = noise2(y / 1.3, 4.2);
-    const mid = noise2(y / 4.7, 9.1);
-    let k = 1 + 0.1 * fine + 0.1 * mid;
-    const seam = noise2(y / 0.55, 17.7);
-    if (seam > 0.62) k *= 0.8;
-    const pale = noise2(y / 2.1, 31.3);
-    if (pale > 0.7) c0.lerp(c1.setHex(0xe6c3a0, THREE.SRGBColorSpace), 0.5);
-    c0.multiplyScalar(k);
+    const y = ((i + 0.5) / N) * H;
+    const b = bedAt(y);
+    c.setHex(BEDS[b]!.c, THREE.SRGBColorSpace);
+    // a bed grades a little into the next over its last metre
+    const up = bedTop(b) - y;
+    if (up < 1 && b + 1 < BEDS.length) c.lerp(w.setHex(BEDS[b + 1]!.c, THREE.SRGBColorSpace), 0.5 * (1 - up));
+    let co = 0;
+    while (co + 1 < COURSES.length && COURSES[co + 1]!.y <= y) co++;
+    const inC = y - COURSES[co]!.y;
+    let k = 1 + 0.16 * (noise2(co * 3.7, 5.2)) + 0.07 * noise2(y / 1.3, 4.2);
+    if (isHard(b) && inC < 0.45) k *= 0.72;
+    c.multiplyScalar(k);
     // store sRGB-encoded so the sampler decodes back to linear
-    c0.convertLinearToSRGB();
-    data[i * 4] = Math.round(Math.min(1, c0.r) * 255);
-    data[i * 4 + 1] = Math.round(Math.min(1, c0.g) * 255);
-    data[i * 4 + 2] = Math.round(Math.min(1, c0.b) * 255);
+    c.convertLinearToSRGB();
+    data[i * 4] = Math.round(Math.min(1, c.r) * 255);
+    data[i * 4 + 1] = Math.round(Math.min(1, c.g) * 255);
+    data[i * 4 + 2] = Math.round(Math.min(1, c.b) * 255);
     data[i * 4 + 3] = 255;
   }
   const tex = new THREE.DataTexture(data, 1, N, THREE.RGBAFormat);
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
-  tex.minFilter = THREE.LinearFilter;
+  // (a parting is a third of a metre: from across the canyon it is the mean of its course, not a flicker)
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
   tex.magFilter = THREE.LinearFilter;
+  tex.generateMipmaps = true;
   tex.needsUpdate = true;
   return tex;
 }
@@ -222,7 +189,7 @@ export class Terrain {
   private heights!: Float32Array;
   /** The outside chunks gathered by far block, each drawn whole when all far (blocks.ts). */
   readonly blocks = new Blocks(false);
-  /** The baked sky visibility, 0..254 a probe (kept for culling: `skyAt`). */
+  /** The baked probes, four bytes each, sky visibility first (kept for culling: `skyAt`). */
   private sky: Uint8Array | null = null;
   material!: THREE.ShaderMaterial;
 
@@ -247,11 +214,11 @@ export class Terrain {
     const m = this.manifest;
     this.heights = new Float32Array(hBuf);
 
-    // sky-visibility probes
+    // the probes: sky seen, and sunlight bounced three ways (base/light.ts reads them)
     const p = m.probe;
     this.sky = new Uint8Array(probeBuf);
     const probe = new THREE.Data3DTexture(this.sky, p.nx, p.ny, p.nz);
-    probe.format = THREE.RedFormat;
+    probe.format = THREE.RGBAFormat;
     probe.type = THREE.UnsignedByteType;
     probe.minFilter = THREE.LinearFilter;
     probe.magFilter = THREE.LinearFilter;
@@ -298,6 +265,8 @@ export class Terrain {
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
     const wholes = this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) }));
+    // (`?nohide` draws what the land hides all the same, to check that nothing seen is ever hidden)
+    if (!new URLSearchParams(location.search).has('nohide')) Blocks.land = (x, z) => this.heightAt(x, z);
     for (const whole of wholes) {
       whole.userData.cost = 'terrain';
       this.group.add(whole);
@@ -344,7 +313,7 @@ export class Terrain {
     const tx = fx - i;
     const ty = fy - j;
     const tz = fz - k;
-    const at = (a: number, b: number, c: number) => S[((k + c) * p.ny + (j + b)) * p.nx + (i + a)]!;
+    const at = (a: number, b: number, c: number) => S[(((k + c) * p.ny + (j + b)) * p.nx + (i + a)) * 4]!;
     const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
     const v = lerp(
       lerp(lerp(at(0, 0, 0), at(1, 0, 0), tx), lerp(at(0, 1, 0), at(1, 1, 0), tx), ty),
