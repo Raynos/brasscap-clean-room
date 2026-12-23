@@ -1,5 +1,5 @@
 // The title: one answer, no save lost to a stray tap, and nothing heavy behind it.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { DRIFTERS } from '../story/drifters';
 import { PRINTS, TitleLogic, WHO } from './title-logic';
@@ -48,6 +48,7 @@ describe('the title', () => {
     expect(WHO).toEqual(DRIFTERS.map(({ id, name, sub }) => ({ id, name, sub })));
   });
 
+<<<<<<< HEAD
   it('keeps the three evening portraits in save order and under the download limit', () => {
     const faces = new Map([['drifter-h','courier'], ['spike-h','spike'], ['survey-h','survey']]);
     for (const { id, body } of DRIFTERS) {
@@ -56,6 +57,16 @@ describe('the title', () => {
       expect(photo.toString('ascii',8,12)).toBe('WEBP');
       expect(photo.byteLength).toBeLessThanOrEqual(35000);
     }
+=======
+  it('stays light: a portrait for each, under 60 KB, that the page itself never asks for; and every file its head names is there', () => {
+    const pub = new URL('../../public/', import.meta.url);
+    for (const w of WHO) expect(statSync(new URL(`title/drifter-${w.id + 1}.webp`, pub)).size).toBeLessThan(60 * 1024);
+    const page = readFileSync(new URL('../../index.html', import.meta.url), 'utf8');
+    expect(page).not.toContain('drifter-');
+    const named = [...page.matchAll(/(?:href|content)="\/([\w-]+\.(?:png|jpg|webp))"/g)].map((m) => m[1]!);
+    expect(named).toContain('share.jpg');
+    for (const f of named) expect(statSync(new URL(f, pub)).size, f).toBeGreaterThan(0);
+>>>>>>> 35a4027c (WIP, not run: rim, hat, bell, cord, Daylight, lift, title, smoke, bottles)
   });
 
   it('imports nothing but its own folder', () => {

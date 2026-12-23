@@ -84,11 +84,20 @@ export function openTitle(o: TitleOpts): Title {
     n.textContent = w.name;
     const s = document.createElement('span');
     s.textContent = w.sub;
+<<<<<<< HEAD
     const caption = document.createElement('span');
     caption.className = 'ts-caption';
     caption.append(n, s);
     b.append(caption);
     who.append(b);
+=======
+    const face = document.createElement('img');
+    face.alt = '';
+    face.decoding = 'async';
+    face.onload = () => face.classList.add('in');
+    b.append(face, n, s);
+    $('.ts-who').append(b);
+>>>>>>> 35a4027c (WIP, not run: rim, hat, bell, cord, Daylight, lift, title, smoke, bottles)
   }
 
   // A hidden <img> would still send for the portraits on Continue.
@@ -117,7 +126,15 @@ export function openTitle(o: TitleOpts): Title {
     if (!turned) return;
     if (logic.page === 'title') (o.hasSave ? cont : fresh).focus({ preventScroll: true });
     if (logic.page === 'who') {
+<<<<<<< HEAD
       hangPrints();
+=======
+      // (the portraits are asked for now and not before: whoever comes back to a save never sees this page)
+      for (const w of WHO) {
+        const face = $<HTMLImageElement>(`[data-drifter="${w.id}"] img`);
+        if (!face.src) face.src = still.p.replace(/[^/]*$/, `title/drifter-${w.id + 1}.webp`); // (by the still, wherever the game is served from)
+      }
+>>>>>>> 35a4027c (WIP, not run: rim, hat, bell, cord, Daylight, lift, title, smoke, bottles)
       $('[data-drifter]').focus({ preventScroll: true });
     }
     o.onPage?.(logic.page);

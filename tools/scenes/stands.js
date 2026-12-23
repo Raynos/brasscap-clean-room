@@ -243,6 +243,19 @@ const STANDS = {
       await playing(g, 'hobb');
     },
   },
+  hat: {
+    title: '1c Jim and the hat (quest 1, up Main Street)',
+    // (it is play: the drifter stands in the street with the thumb off the stick, looking up it at the sheriff's)
+    query: 'new&opening=none&poi=saloon',
+    async setup(g) {
+      const [x, z] = [230.5, 90];
+      const yaw = Math.atan2(214 - x, 62 - z);
+      g.player.teleport(x, g.terrain.heightAt(x, z) + 0.05, z, yaw);
+      g.cam.yaw = yaw;
+      quest(g, 'mq01', 5);
+      await playing(g, 'hat');
+    },
+  },
   rim: {
     title: '2b The rim, on the way home (quest 2)',
     query: 'new&opening=none&poi=cliff_lift_top',
