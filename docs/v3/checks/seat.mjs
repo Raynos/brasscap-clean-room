@@ -36,7 +36,10 @@ if (cmd !== 'start') {
     for (const f of files) rmSync(f);
     return join(DIR, n + '.jpg');
   };
-  await P.nav(query);
+  // (`start phone new`: the way a stranger comes in, held from the game's first frame)
+  if (query === 'new') await P.front({ drifter: +(process.env.DRIFTER ?? 0), at: (n) => n === 'game' && shot('front-game') });
+  else if (query) await P.open(query);
+  else await P.nav('');
   if (existsSync(SOCK)) rmSync(SOCK);
   const AF = Object.getPrototypeOf(async () => {}).constructor;
   let busy = Promise.resolve();
