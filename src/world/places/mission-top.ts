@@ -16,6 +16,7 @@ import { MISSION, OCULUS } from '../mission';
 import type { KeepOut } from '../scatter';
 import { lanternBody } from '../props/town';
 import { mbox, plasterFace, slab } from '../props/joinery';
+import { CLAY, LIME, brokenWindow, courtyard, gableBell, naveFace } from './mission-front';
 import { ADOBE, BONE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull } from './mission';
 
 /** Where things stand on the top (world x, z). Game code reads this for the boss, spawns and posts. */
@@ -44,6 +45,7 @@ interface Opening {
   u1: number;
   y0: number;
   y1: number;
+  brokenArch?: boolean;
 }
 
 /**
@@ -51,23 +53,50 @@ interface Opening {
  * broken to any profile, with a stone footing, plaster that has fallen off in
  * sheets, and holes where windows and doors were.
  */
-function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: number, height: (u: number) => number, openings: Opening[] = [], th = WALL, seed = 1): void {
+function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: number, height: (u: number) => number, openings: Opening[] = [], th = WALL, seed = 1, finish?: 'nave' | 'gable'): void {
   const len = Math.hypot(bx - ax, bz - az);
   const yaw = Math.atan2(-(bz - az), bx - ax);
   const mx = (ax + bx) / 2;
   const mz = (az + bz) / 2;
   const n = Math.max(1, Math.round(len / 0.8));
   const cw = len / n;
+  const crown = openings.find(o => o.brokenArch);
+  const cuts = Array.from({ length: n + 1 }, (_, i) => i * cw);
+  // Cut the window to its measured jambs. Keep the original columns for collision.
+  if (crown) cuts.push(crown.u0, crown.u1);
+  cuts.sort((a, b) => a - b);
   d.place(
     mx,
     mz,
     yaw,
     (m) => {
-      for (let i = 0; i < n; i++) {
-        const u = (i + 0.5) * cw;
+      for (let i = 0; i < cuts.length - 1; i++) {
+        const width = cuts[i + 1]! - cuts[i]!;
+        const u = cuts[i]! + width / 2;
         const x = u - len / 2;
-        const h = height(u);
+        let h = height(u);
+        if (crown) {
+          const past = Math.max(crown.u0 - u, u - crown.u1, 0);
+          h = Math.min(h, crown.y0 + 1.8 + Math.floor(past * 3) * 0.34);
+        }
+        const belfry = finish === 'gable' && h > 10 && x < -0.9;
+        if (belfry) {
+          h = 8.9;
+          m.push().translate(x, h, 0).rotate(0, -Math.PI / 2, 0);
+          gableBell(m);
+          m.pop();
+        }
         if (h <= 0.05) continue;
+        // The courtyard sees the gable end-on. Return the courses and
+        // limewash over the exposed ends of each step of the parapet.
+        if (finish === 'gable' && x < 0) {
+          const ledge = i ? height(u - cw) : 0;
+          if (h > ledge) {
+            m.push().translate(x - width / 2 - 0.014, 0, 0).rotate(0, -Math.PI / 2, 0);
+            naveFace(m, -th / 2, th / 2, ledge, h, 0, seed + i);
+            m.pop();
+          }
+        }
         const k = hash1(i * 3.71 + seed * 11.3);
         const col = shade(ADOBE, 0.86 + 0.2 * k);
         const op = openings.find((o) => u > o.u0 && u < o.u1);
@@ -75,26 +104,30 @@ function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: num
           if (y1 - y0 < 0.08) return;
           // the brick core where it shows (the broken top, the ends where the wall steps), and a skin of plaster on both faces:
           // stained at the foot, cracked, fallen under the crest and in patches to the courses behind
-          slab(m, x, (y0 + y1) / 2, 0, cw + 0.02, y1 - y0, th, shade(col, 0.86), y0 > 0.01 ? 'xXyY' : 'xXY');
-          for (const s of [1, -1] as const) plasterFace(m, x - cw / 2 - 0.01, x + cw / 2 + 0.01, y0, y1, (s * th) / 2, s, { plaster: PLASTER, brick: ADOBE, seed, crest: y1 > h - 0.01, bare: 0.3, stainH: 1.5 });
+          slab(m, x, (y0 + y1) / 2, 0, width + 0.02, y1 - y0, th, shade(col, 0.86), y0 > 0.01 ? 'xXyY' : 'xXY');
+          for (const s of [1, -1] as const) {
+            if (finish === 'nave' && s === 1) naveFace(m, x - width / 2, x + width / 2, y0, y1, th / 2, seed);
+            else plasterFace(m, x - width / 2 - 0.01, x + width / 2 + 0.01, y0, y1, (s * th) / 2, s, { plaster: finish ? LIME : PLASTER, brick: finish ? CLAY : ADOBE, seed, crest: y1 > h - 0.01, bare: finish ? 0.69 : 0.3, stainH: 1.5 });
+          }
         };
         if (op) {
           piece(0, Math.min(h, op.y0));
           if (h > op.y1 + 0.25) piece(op.y1, h);
         } else piece(0, h);
         // footing
-        if (!op || op.y0 > 0.3) mbox(m, x, 0.2, 0, cw + 0.02, 0.56, th + 0.24, shade(STONE_D, 0.9 + 0.2 * k));
+        if (!op || op.y0 > 0.3) mbox(m, x, 0.2, 0, width + 0.02, 0.56, th + 0.24, shade(STONE_D, 0.9 + 0.2 * k));
         // the broken top: a course or two of loose brick
-        if (!op || h > op.y1 + 0.25) {
-          if (k > 0.3) mbox(m, x + 0.08 * (k - 0.5), h + 0.09, 0.05 * (k - 0.5), cw * (0.5 + 0.4 * k), 0.18, th * 0.8, shade(ADOBE, 0.74 + 0.2 * k));
-          if (k > 0.72) mbox(m, x - 0.1, h + 0.27, 0, cw * 0.4, 0.18, th * 0.6, shade(ADOBE, 0.7));
+        if (!belfry && (!op || h > op.y1 + 0.25) && width > 0.22) {
+          if (k > 0.3) mbox(m, x + 0.08 * (k - 0.5), h + 0.09, 0.05 * (k - 0.5), width * (0.5 + 0.4 * k), 0.18, th * 0.8, shade(ADOBE, 0.74 + 0.2 * k));
+          if (k > 0.72) mbox(m, x - 0.1, h + 0.27, 0, width * 0.4, 0.18, th * 0.6, shade(ADOBE, 0.7));
         }
       }
       // lintels and sills
       for (const o of openings) {
         const x = (o.u0 + o.u1) / 2 - len / 2;
         const w = o.u1 - o.u0;
-        if (height((o.u0 + o.u1) / 2) > o.y1 + 0.25) m.box(x, o.y1 + 0.1, 0, w + 0.5, 0.22, th + 0.1, TIMBER, 0);
+        if (o.brokenArch) brokenWindow(m, x, o.y0, w, th);
+        else if (height((o.u0 + o.u1) / 2) > o.y1 + 0.25) m.box(x, o.y1 + 0.1, 0, w + 0.5, 0.22, th + 0.1, TIMBER, 0);
         if (o.y0 > 0.3) mbox(m, x, o.y0 - 0.06, 0, w + 0.3, 0.14, th + 0.16, STONE_L);
       }
     },
@@ -214,8 +247,10 @@ function church(d: Dresser, y: number): void {
   const north = (u: number): number => 5.9 + 0.5 * Math.sin(u * 0.9) + (u > 3 && u < 7.5 ? -2.4 * Math.sin(((u - 3) / 4.5) * Math.PI) : 0);
   const south = (u: number): number => (u > 6.2 && u < 10.8 ? 0.9 + 0.7 * hash1(Math.floor(u / 0.8) * 3.3) : 5.4 - 0.9 * Math.exp(-((u - 6.2) ** 2) / 6) - 1.2 * Math.exp(-((u - 10.8) ** 2) / 6) + 0.3 * Math.sin(u * 1.7));
   const windows = (us: number[]): Opening[] => us.map((u) => ({ u0: u - 0.65, u1: u + 0.65, y0: 2.4, y1: 4.6 }));
-  wall(d, N.x0 - WALL, N.z0 - WALL / 2, N.x1 + WALL, N.z0 - WALL / 2, y, north, windows([4.4, 9.4, 14.4]), WALL, 1);
-  wall(d, N.x0 - WALL, N.z1 + WALL / 2, N.x1 + WALL, N.z1 + WALL / 2, y, south, windows([3.6, 14.2]), WALL, 2);
+  const far = windows([4.4, 9.4, 14.4]);
+  far[1]!.brokenArch = true;
+  wall(d, N.x0 - WALL, N.z0 - WALL / 2, N.x1 + WALL, N.z0 - WALL / 2, y, north, far, WALL, 1, 'nave');
+  wall(d, N.x0 - WALL, N.z1 + WALL / 2, N.x1 + WALL, N.z1 + WALL / 2, y, south, windows([3.6, 14.2]), WALL, 2, 'nave');
   for (const u of [1.8, 6.9, 11.9, 15.6]) buttress(d, N.x0 + u, N.z0 - WALL, Math.PI, y, 4.6);
   for (const u of [1.2, 12.4, 15.6]) buttress(d, N.x0 + u, N.z1 + WALL, 0, y, 4.2);
 
@@ -244,6 +279,7 @@ function church(d: Dresser, y: number): void {
     ],
     WALL + 0.1,
     4,
+    'gable',
   );
   d.place(
     fx,
@@ -306,7 +342,8 @@ function church(d: Dresser, y: number): void {
     0,
     (m) => {
       const half = (N.z1 - N.z0) / 2 + 0.7;
-      for (let i = 0; i < 6; i++) {
+      // The last two vigas fell with the crown of the nave window.
+      for (let i = 0; i < 4; i++) {
         const x = len - 0.9 - i * 1.5;
         m.rod([x, 5.7 + 0.1 * hash1(i), -half], [x + 0.1 * (hash1(i * 3) - 0.5), 5.75, half], 0.13, 0.12, 6, shade(i % 3 ? TIMBER : SOOT, 0.9 + 0.3 * hash1(i * 2.2)), 0);
       }
@@ -759,6 +796,7 @@ export function buildMissionTop(d: Dresser, keep: KeepOut[]): void {
     70,
   );
   church(d, y);
+  courtyard(d, y);
   tower(d, y);
   atrium(d, y);
   cloister(d, y);
