@@ -489,6 +489,10 @@ export class Game {
     // frame. The first picture doubles as warm-up. Keep the clock stopped
     // until the GPU has finished it, including when returning to a save.
     openFrontDoor(g, answer?.what === 'continue');
+    // The first pose uses the middle mesh already in the body file. Wait
+    // until it is on screen before asking for a close-up of the player.
+    const deferNear = body?.pin === null;
+    if (deferNear) body.pin = 'mid';
     g.last = performance.now();
     const dt = g.advance(await new Promise<number>(resolve => requestAnimationFrame(resolve)));
     input.endFrame();
@@ -500,6 +504,7 @@ export class Game {
     entry?.screen.close();
     hud.loaded();
     performance.mark('boot:frame');
+    if (deferNear) body.pin = null;
     (window as unknown as { __bc: unknown }).__bc = { game: g, input, THREE, bus };
     g.last = performance.now();
     requestAnimationFrame(g.frame);

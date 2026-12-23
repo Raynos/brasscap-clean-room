@@ -11,8 +11,17 @@ const source = (name) => readFileSync('tools/media/' + name + '.js', 'utf8');
 process.env.AGENT_BROWSER_IDLE_TIMEOUT = '1800000';
 process.env.AGENT_BROWSER_ARGS = '--mute-audio,--enable-unsafe-webgpu';
 mkdirSync('.shots', { recursive: true });
+// Local to Brasscap Halt, +z along the track, floor at 1.15.
+const halt = (x, y, z) => [266.70278 + 0.718947*x - 0.695065*z, 20.6 + y, 208.81824 + 0.695065*x + 0.718947*z];
 const lenses = {
   halt: [
+    ['painting', halt(11.6, 2.58, 13.4), halt(-6.6, 2.32, 0), halt(-3.3, 1.25, -5.9), 75, 39],
+    ['bank', halt(15.6, 2.65, 13.6), halt(-6.3, 2.49, 0), halt(-3.3, 1.25, -5.9), 72, 41],
+    ['cross', halt(10.75, 2.52, 11), halt(-7.0, 2.76, -0.6), halt(-3.3, 1.25, -5.9), 68, 41],
+    ['steps', halt(6.8, 2.4, 9.2), halt(-7, 2.63, -0.7), halt(-3.3, 1.25, -5.9), 78, 48],
+    ['platform', halt(-2.36, 2.76, 5.3), halt(-7.3, 2.95, -0.8), halt(-3.3, 1.25, -5.9), 76, 54],
+    ['porch', halt(-2.25, 2.76, 1.2), halt(-8, 2.95, -0.8), halt(-3.3, 1.25, -5.9), 89, 67],
+    ['ticket', halt(-3.4, 2.76, -7.7), halt(-6.85, 2.95, -0.9), halt(-2.8, 1.25, 5.9), 78, 61],
     ['cart', [258.68, 22.25, 217.31], [256.02, 22.32, 215.43], [261, 22, 210], 85, 45],
     ['tyres', [257.38, 21.91, 217.5], [256.02, 22.05, 215.43], [261, 22, 210], 92, 52],
     ['wheels', [253.55, 22.18, 214.04], [256.02, 22.15, 215.43], [261, 22, 210], 108, 56],
@@ -70,7 +79,7 @@ try {
   if (status !== 'done') throw Error(await p.eval('MEDIA.error'));
   console.log(await p.eval('[innerWidth,innerHeight,devicePixelRatio,MEDIA.A.g.gfx.tier.name]'));
   // Let the Halt's chapter card clear before looking under the cart.
-  if (site === 'halt') await p.eval('MEDIA.step(112)', 90000);
+  if (site === 'halt') await p.eval('MEDIA.A.trailer.hud(false); MEDIA.step(218)', 90000);
   for (const [name, eye, at, park, narrow, wide] of lenses[site]) {
     if (wanted.length && !wanted.includes(name)) continue;
     // At arm's length keep the sight line but focus just short of the object.
