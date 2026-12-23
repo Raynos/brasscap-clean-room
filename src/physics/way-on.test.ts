@@ -2,6 +2,7 @@
 // leave is shut however good its ground is.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
+import type { V3 } from './open-ground';
 import { Physics } from './physics';
 import { knownShut, ON_FOOT, ON_HORSE, wayOn, type Seen } from './way-on';
 
@@ -58,5 +59,30 @@ describe('wayOn', () => {
     expect(wayOn(mid, at(4.5), ON_HORSE)).toBe(false);
     expect(wayOn(mid, at(4.5), ON_FOOT)).toBe(true);
     expect(wayOn(await shelf(9), at(9), ON_FOOT)).toBe(false);
+  });
+
+  it('takes a ladder off a shelf too high to drop from, if he can come to it on that shelf', async () => {
+    const p = await shelf(9);
+    const at = { x: -2, y: 9, z: 0 };
+    const foot = { x: 5, y: 0, z: 0 };
+    expect(wayOn(p, at, ON_FOOT, new Set(), [[foot, { x: 2, y: 9, z: 0 }]])).toBe(true);
+    expect(wayOn(p, at, ON_FOOT, new Set(), [[foot, { x: 8, y: 9, z: 0 }]]), 'its head past the edge').toBe(false);
+  });
+
+  it('is no on two decks with a ladder between them and no other way off, and yes on both once one has another', async () => {
+    const p = await shelf(9);
+    // a second deck, 9 m over the first one's height, on a post off to the side
+    box(p.physics, -14, 9, 0, 3, 9, 1.5);
+    p.physics.step();
+    const low = { x: 1, y: 9, z: 0 };
+    const high = { x: -13, y: 18, z: 0 };
+    const between: [V3, V3] = [{ x: -2, y: 9, z: 0 }, { x: -12, y: 18, z: 0 }];
+    const seen: Seen = new Set();
+    expect(wayOn(p, low, ON_FOOT, seen, [between]), 'from the lower').toBe(false);
+    expect(knownShut(seen, high), 'and the upper is known for shut with it').toBe(true);
+    expect(wayOn(p, high, ON_FOOT, new Set(), [between]), 'from the upper').toBe(false);
+    const down: [V3, V3] = [{ x: 5, y: 0, z: 0 }, { x: 2, y: 9, z: 0 }];
+    expect(wayOn(p, low, ON_FOOT, new Set(), [between, down])).toBe(true);
+    expect(wayOn(p, high, ON_FOOT, new Set(), [between, down]), 'two ladders down').toBe(true);
   });
 });
