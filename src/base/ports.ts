@@ -107,7 +107,7 @@ const warning: Port = (m, u) => {
   const spokes = step(0.86, fract(atan(p.y, p.x).mul(3.8197))).mul(filled).mul(0.18);
   const on = al.mul(step(0, inside));
   const a = fill.add(spokes).add(0.05).mul(on);
-  m.outputNode = vec4(vec3(2.6, 0.5, 0.16).mul(a).add(vec3(5.2, 2.1, 0.7).mul(edge).mul(on)), a.mul(0.5).add(edge.mul(on).mul(0.8)));
+  m.outputNode = vec4(vec3(2.6, 0.5, 0.16).mul(a).add(vec3(6, 1.25, 0.2).mul(edge).mul(on)), a.mul(0.5).add(edge.mul(on).mul(0.8)));
 };
 
 const h21 = (p0: any) => {
