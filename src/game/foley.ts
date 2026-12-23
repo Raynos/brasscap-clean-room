@@ -71,7 +71,7 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
   wakes: [
     { t: WAKES.thin - DRAWN, name: 'wicks' },
     { t: WAKES.seam, name: 'seam_open' },
-    { t: WAKES.plates, name: 'plates_move' },
+    { t: WAKES.plates, name: 'plates_move', vol: 0.5 },
     { t: WAKES.glass - SHAKE, name: 'glasses' },
     { t: WAKES.breath, name: 'intake' },
   ],
@@ -115,8 +115,8 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
   ],
   // (Sato's shout and the brakes are the hunt's own)
   rises: [
-    { t: RISES.brakes, name: 'rails' },
-    { t: RISES.breach - SWELL, name: 'swell' },
+    { t: RISES.brakes, name: 'rails', vol: 0.6 },
+    { t: RISES.breach - SWELL, name: 'swell', vol: 0.5 },
     { t: RISES.breach, name: 'breach' },
     { t: RISES.sheets, name: 'sheets' },
     { t: RISES.growl, name: 'wyrm_gape', vol: 1.6, pitch: 0.62 },
@@ -167,6 +167,12 @@ export function airIn(id: string, t: number): Air {
 const WORLD: Readonly<Record<string, readonly (readonly [number, number])[]>> = {
   hand: [[0, 0.5], [LANDS + 0.05, 0.16]],
   river: [[0, 0.5]],
+  // (a pick, a coal and a cigar are small sounds: with the whole of the works or the train round them nobody hears one)
+  deacon: [[0, 0.6]],
+  bess: [[0, 0.5]],
+  hobb: [[0, 0.5]],
+  crowe: [[0, 0.5]],
+  rises: [[0, 0.5]],
 };
 export function worldIn(id: string, t: number): number {
   let k = 1;
