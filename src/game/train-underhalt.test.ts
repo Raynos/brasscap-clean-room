@@ -288,6 +288,14 @@ it.each(['falls', 'dies'] as const)('comes round and waits at the Halt for whoev
   expect(tr.s).toBeCloseTo(haltAt, 3);
   for (let i = 0; i < 900; i++) tick();
   expect(tr.s).toBeCloseTo(haltAt, 3);
+  // (Sato stands on that platform too: the train is what is offered)
+  const side = tr.toWorld(r.coach, new THREE.Vector3(-1.9, 1, 1), new THREE.Vector3());
+  pl.teleport(side.x, side.y, side.z, 0, false);
+  pl.grounded = true;
+  const jump = r.interact.get(`train:${CAR.coach}`)!;
+  expect(jump.enabled!()).toBe(true);
+  expect(jump.label).toBe('Jump aboard');
+  expect(jump.priority).toBeGreaterThan(2);
   r.board();
   for (let i = 0; i < 60; i++) tick();
   expect(tr.speed).toBeGreaterThan(0);

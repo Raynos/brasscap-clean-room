@@ -29,3 +29,30 @@ describe('a wyrm and a drifter in a cleft', () => {
     }
   });
 });
+
+describe('a wyrm asleep with rock before its eyes', () => {
+  let a: Arena;
+  beforeAll(async () => {
+    a = await arena({ level: 20 });
+    a.physics.addBox(new THREE.Vector3(0, 0, 0), new THREE.Vector3(12, 8, 0.2));
+    a.physics.step();
+  });
+  it('wakes when somebody stands beside it, and sleeps on when they are only near', () => {
+    a.clear();
+    a.player.teleport(0, 0, 8, 0);
+    const m = a.foe('silverback_wyrm', 0, -1);
+    // (the arena rouses whoever it puts down)
+    m.setAggro(false);
+    m.alerted = false;
+    a.run(4);
+    expect(m.burrowed).toBe(true);
+    expect(m.state).toBe('idle');
+    a.player.teleport(0, 0, 0.9, 0);
+    let woke = false;
+    a.run(4, () => {
+      a.state.save.hp = a.state.maxHp;
+      woke ||= m.state !== 'idle';
+    });
+    expect(woke).toBe(true);
+  });
+});

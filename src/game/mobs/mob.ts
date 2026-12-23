@@ -163,6 +163,9 @@ const REACH_ROUND = 16;
 /** The foe that is looking for a way round now. */
 let looking: Mob | null = null;
 
+/** This near, metres, something asleep in the ground feels whoever walks over it. */
+const TREAD = 6;
+
 export class Mob implements MobView {
   readonly uid = nextUid++;
   readonly body: Body;
@@ -970,7 +973,9 @@ export class Mob implements MobView {
       else {
         _a.copy(this.wpos).setY(this.wpos.y + this.body.height * 0.85);
         _b.set(host.sense.x, host.sense.y + 1.3, host.sense.z);
-        this.los = host.physics.clearShot(_a, _b);
+        // (under the ground it feels a tread close by: one that slept in a sloping floor had rock before its eyes,
+        // and no shot can reach it there, so whoever stood on it waited for good)
+        this.los = (this.burrowed && this.dist < TREAD && Math.abs(this.dy) < 3) || host.physics.clearShot(_a, _b);
       }
       this.allies = host.alliesNear(this);
     }

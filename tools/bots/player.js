@@ -598,7 +598,8 @@
   /** Walk to within r of a point. Fights what comes. False: no way, or it took too long. */
   const goto = async (goal, r = 2, o = {}) => {
     // (nobody walks anywhere across country from the roof of a moving train)
-    if (g.train.riding && g.train.speed > 3) return false;
+    // (nor in the air between two cars, where nobody is riding for a moment)
+    if (g.train.speed > 3 && (g.train.riding || g.train.vehicles.some((v) => v.pos.distanceTo(pl()) < 7 && pl().y > v.pos.y + 1))) return false;
     const t0 = secs();
     const max = o.max ?? 240;
     let blocked = 0;
@@ -1022,7 +1023,9 @@
       }
       if (!beside && (!best || !(await goto(best, 3.4, { max: 420 })))) return stall('could not get to the line'), false;
       for (let t = 0; t < 1800 && !g.train.riding; t++) {
-        if (aggro(18).length) await fight(20);
+        // (a train that stands and waits: aboard first, whoever is shooting)
+        const waits = g.train.speed < 0.2 && picked()?.id.startsWith('train:');
+        if (!waits && aggro(18).length) await fight(20);
         const v = g.train.vehicles.map((x) => x).sort((a, b) => flat(a.pos, pl()) - flat(b.pos, pl()))[0];
         turn(Math.atan2(v.pos.x - pl().x, v.pos.z - pl().z), 0, 0.3);
         if (picked()?.id.startsWith('train:') && g.train.vehicles.indexOf(v) >= 2) hands.tap('interact');
