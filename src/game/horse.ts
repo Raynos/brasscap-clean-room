@@ -45,6 +45,7 @@ import {
   turnCap,
   wadeScale,
   waterDepth,
+  wantedSpeed,
   wrap,
   type Gait,
   type Leap,
@@ -141,6 +142,10 @@ export class Horse implements System {
   private hungT = 0;
   /** Turned aside by a wall met square on: which way (+1 toward +yaw), and for how long yet. */
   private veer: -1 | 1 = 1;
+  /** How far off the way asked she turns to get along a wall met square on, degrees. */
+  private veerBy = 55;
+  /** The pace the stick asks for whichever way it points, up to a trot, m/s. */
+  private pace = 0;
   private veerT = 0;
   private promptAt = { x: 0, y: -999, z: 0 };
   private vy = 0;
@@ -437,6 +442,7 @@ export class Horse implements System {
     else if (!aiming) this.lastWant = 0;
     let want = r.speed;
     let dYaw = r.dYaw;
+    this.pace = mag >= 0.12 ? Math.min(HORSE.trot, wantedSpeed(Math.min(1, mag), false, this.winded)) : 0;
     if (this.winded) want = Math.min(want, HORSE.canter);
     if (this.chargeT > 0) {
       want = HORSE.charge;
@@ -936,6 +942,9 @@ export class Horse implements System {
         // (hard, off her hocks: she is not going over)
         if (refuse || early) this.yaw = wrap(this.yaw + clamp(dYaw, -dt * (refuse ? 4.5 : 2.2), dt * (refuse ? 4.5 : 2.2)));
         want = Math.min(want, refuse ? HORSE.trot : HORSE.canter);
+        // (it is the edge that turns her away from the stick, not the rider hauling her round: she keeps a trot. She was reined to a
+        // walk by it, and a run ended there with nothing in front of her)
+        if (ridden && Math.abs(wrap(along - asked)) > 0.3) want = Math.max(want, this.pace);
         // (on the brink and still pointed at it: she all but stops and turns off it first)
         refuse = refuse && this.speed > (brink ? HORSE.walk : HORSE.trot) && Math.abs(dYaw) > 0.5;
       } else if (refuse) this.rimT = 0;
@@ -982,7 +991,7 @@ export class Horse implements System {
     this.lean = Math.max(0, this.lean - dt);
     this.veerT -= dt;
     if (this.lean > 0 && this.rimT <= 0 && want > 0.3 && this.grounded) {
-      const to = asked + (this.veerT > 0 ? this.veer * 55 * DEG : 0);
+      const to = asked + (this.veerT > 0 ? this.veer * this.veerBy * DEG : 0);
       _d.x = Math.sin(to) * this.speed * dt;
       _d.z = Math.cos(to) * this.speed * dt;
     }
@@ -1001,8 +1010,8 @@ export class Horse implements System {
     if (m.how !== 'free') this.lean = 0.3;
     // a wall square on, not to be jumped: she does not stand with her nose to it, she turns off along it
     if (this.wallT > 0.1 && want > HORSE.walk && !m.vault) {
-      if (this.veerT < -1.5) this.veer = this.roomier(asked);
-      else if (this.veerT > 0) this.veer = this.veer === 1 ? -1 : 1; // (that way was shut)
+      // (still at it: that way was shut, so wider)
+      this.wayOut(asked, this.veerT > 0 ? this.veerBy + 10 : 45);
       this.veerT = 0.7;
       this.wallT = 0;
       this.stride.reset();
@@ -1097,15 +1106,25 @@ export class Horse implements System {
     return found;
   }
 
-  /** Which side of `yaw` has more room: +1 toward +yaw, or -1. */
-  private roomier(yaw: number): -1 | 1 {
+  /** Nose to a wall: the least turn off the way asked, from `least` degrees, with room for her to go on. */
+  private wayOut(yaw: number, least: number): void {
     const ph = this.g.physics;
-    const room = (s: number): number => {
-      _v.set(this.pos.x, this.pos.y + CENTER + 0.1, this.pos.z);
-      _w.set(Math.sin(yaw + s * 75 * DEG), 0, Math.cos(yaw + s * 75 * DEG));
-      return ph.sphereCast(_v, _w, RADIUS * 0.8, 5, QUERY_WORLD_ONLY);
-    };
-    return room(1) >= room(-1) ? 1 : -1;
+    let best = -1;
+    for (let a = least; a <= 160; a += 23) {
+      for (const s of [this.veer, -this.veer] as const) {
+        _w.set(Math.sin(yaw + s * a * DEG), 0, Math.cos(yaw + s * a * DEG));
+        let d = 4;
+        for (const y of [0.95, 1.6]) d = Math.min(d, ph.sphereCast(_v.set(this.pos.x, this.pos.y + y, this.pos.z), _w, RADIUS * 0.8, 4, QUERY_WORLD_ONLY));
+        // (what is not to be stood on past it is no way out)
+        const gy = this.probe(this.pos.x + _w.x * 1.6, this.pos.z + _w.z * 1.6, 1.6);
+        if (refusesDrop(this.pos.y, gy)) d = 0;
+        if (d <= best + 0.5) continue;
+        best = d;
+        this.veer = s === 1 ? 1 : -1;
+        this.veerBy = a;
+      }
+      if (best >= 2.5) return;
+    }
   }
 
   /** Something low coming up at a trot or better: she takes off for it before she is on it. */

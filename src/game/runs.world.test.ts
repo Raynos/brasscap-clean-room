@@ -70,11 +70,12 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
       expect(snags(r).length, snags(r).join('\n')).toBeLessThanOrEqual(2);
     });
 
-    // headings nobody tuned on: 10 of 160 on 2026-12-22, most of them corners of ledges over a drop she will not take
-    it('off other headings, no more than one run in thirteen', () => {
+    // headings nobody tuned on: 6 of 160 on 2026-12-22 in the carved rock, all in tight corners (13 before: an edge that turned
+    // her off the stick's way had her reined to a walk, as if the rider had hauled her round)
+    it('off other headings, no more than one run in twenty', () => {
       const w2 = mareRunner(w.physics, w.heightAt);
       const s = [0, 0.45].flatMap((skew) => snags(straightRuns(w.physics, w.heightAt, w2, undefined, skew)));
-      expect(s.length, s.join('\n')).toBeLessThanOrEqual(12);
+      expect(s.length, s.join('\n')).toBeLessThanOrEqual(8);
     }, 240_000);
   });
 });
