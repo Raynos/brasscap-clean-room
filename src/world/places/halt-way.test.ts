@@ -5,13 +5,14 @@ import { Dresser } from '../dress';
 import { shapeOf } from '../props/packs';
 import { loadPacksFromDisk } from '../props/packs.node';
 import { nearestTrackS, trackFrame } from '../rail';
-import { buildHalt } from './canyon';
+import { buildHalt, buildLongDrop, LONG_DROP } from './canyon';
 import { PLATFORM } from './halt';
 
 const f = trackFrame(nearestTrackS(264, 206));
 const at = (x: number, z: number, h = 1.61) =>
   new Vector3(f.x + f.tz * x + f.tx * z, f.y + PLATFORM.floor + h, f.z - f.tx * x + f.tz * z);
-const d = new Dresser({ addBox() {}, addCylinder() {}, addHull() {}, addTrimesh() {} }, { heightAt: () => f.y - 0.45 });
+const d = new Dresser({ addBox() {}, addCylinder() {}, addHull() {}, addTrimesh() {} },
+  { heightAt: (_x, z) => z < 175 ? 250 : f.y - 0.45 });
 const meshes: Mesh[] = [];
 const ray = new Raycaster();
 
@@ -25,6 +26,12 @@ beforeAll(() => {
     return m;
   };
   buildHalt(d, []);
+  const oldTop = LONG_DROP.top;
+  try {
+    buildLongDrop(d, []);
+  } finally {
+    LONG_DROP.top = oldTop;
+  }
   const mat = new MeshBasicMaterial({ side: DoubleSide });
   for (const cell of cells) if (cell.idx.length) meshes.push(new Mesh(cell.geometry(), mat));
   for (const p of d.packs.placed) {
@@ -64,5 +71,15 @@ it('leaves a player width past the bench to the opening in the back rail', () =>
       const dx = r * (z - v) / length, dz = r * (u - x) / length;
       expect(clear(at(x + dx, z + dz, h), at(u + dx, v + dz, h)), `leg ${i}, offset ${r}, height ${h}`).toBe(true);
     }
+  }
+});
+
+it('keeps the landing posts clear of the first and last letters on both faces', () => {
+  const signs = d.packs.prints.faces.filter(b => b.text === 'THE LONG DROP' &&
+    Math.hypot(b.at.x - LONG_DROP.x, b.at.z - LONG_DROP.z) < 4);
+  expect(signs).toHaveLength(2);
+  for (const sign of signs) for (const dx of [-1.2, 1.2]) {
+    const p = sign.at.clone().addScaledVector(sign.across, dx);
+    expect(clear(p.clone().addScaledVector(sign.out, 0.3), p)).toBe(true);
   }
 });

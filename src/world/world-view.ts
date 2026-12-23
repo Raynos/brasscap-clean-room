@@ -1,0 +1,54 @@
+// Renderer-side assembly shared by the worker and synchronous fallback paths.
+import type * as THREE from 'three';
+import { lights } from '../render/lit';
+import { LonghornHerd } from '../chars/creaturesHerd';
+import { apronMesh } from './places/talus';
+import { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from './places/mines-north';
+import { lightRooms } from './places/rooms';
+import { buildRiver } from './water';
+import type { Dresser } from './dress';
+import type { Railroad } from './rail';
+import type { Terrain } from './terrain';
+
+export interface World {
+  dresser: Dresser;
+  rail: Railroad;
+  group: THREE.Group;
+  /** `pumps`: the Consolidated's pumps are running, so the Sump stands dry. */
+  update(dt: number, cam: THREE.Vector3, pumps?: boolean): void;
+}
+
+export function finishWorld(terrain: Terrain, d: Dresser, rail: Railroad, group: THREE.Group, onProgress: (f: number) => void): World {
+  group.add(buildRiver((x, z) => terrain.heightAt(x, z)));
+  for (const a of d.aprons) group.add(apronMesh(a, terrain.material));
+  if (d.stock.length) group.add(new LonghornHerd(d.stock, terrain));
+  for (const l of d.lamps) lights.add(l.pos, l.color, l.radius, { flicker: l.flicker, intensity: l.intensity ?? 1, haloScale: l.haloScale });
+  onProgress(1);
+  // the Sump: 0 = flooded, 1 = pumped dry. Unknown until the first frame says which, so a save loads with it already down.
+  let drained = -1;
+  let shown = -1;
+  return {
+    dresser: d,
+    rail,
+    group,
+    update(dt, cam, pumps = false) {
+      d.cull(cam);
+      lightRooms(cam);
+      const want = pumps ? 1 : 0;
+      if (drained < 0) drained = want;
+      else if (drained < want) drained = Math.min(want, drained + dt / SUMP_DRAIN_S);
+      else if (drained > want) drained = want;
+      if (drained !== shown) {
+        shown = drained;
+        // ease out: fast at first, the last inch takes its time
+        const fall = (1 - (1 - drained) * (1 - drained)) * SUMP_DROP;
+        for (const p of SUMP_MOVERS) {
+          const mesh = d.movers.get(p.name);
+          if (mesh) mesh.position.y = -Math.min(p.drop, fall);
+        }
+        const water = d.movers.get('sump_water');
+        if (water) water.visible = drained < 1;
+      }
+    },
+  };
+}

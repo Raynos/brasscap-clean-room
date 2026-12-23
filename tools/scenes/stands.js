@@ -264,6 +264,8 @@ const STANDS = {
   },
   daylight: {
     title: '6  Daylight (quest 6, free)',
+    // (looked at once the cage is down, whenever the scene ended: it runs on, and landing moves the quest on)
+    settle: 10,
     dieSettle: 15,
     query: 'new&opening=none&poi=cliff_lift_top',
     async setup(g) {

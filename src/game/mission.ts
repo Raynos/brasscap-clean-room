@@ -81,10 +81,27 @@ export class Mission implements System {
       use: () => this.tryOpen(),
     });
 
+    g.mobs.barred = (s) => !!s.camp?.startsWith('mission.') && this.fallen();
+
     this.isOpen = !!g.state.getFlag(OPEN_FLAG) || new URLSearchParams(location.search).has('unlock');
     if (this.isOpen) this.swing = 1;
     this.bar.setEnabled(!this.isOpen);
     this.pose();
+  }
+
+  /** He is down, and Ada has not heard: from there on the flag has them gone, or a day's run has them back. */
+  private fallen(): boolean {
+    return !this.g.state.getFlag(SILENCED) && this.g.rpg.quests.past('mq05', 6);
+  }
+
+  /**
+   * His flock lose the man they served: they break off and run, and nobody
+   * takes their place. (Three of them kept at the drifter over his body, and
+   * the page of his book waited for them.) Not before the quest has its eight.
+   */
+  private rout(): void {
+    if (!this.fallen()) return;
+    for (const m of this.g.mobs.list) if (m.camp?.startsWith('mission.')) this.g.mobs.dismiss(m, true);
   }
 
   private wanted(): boolean {
@@ -128,6 +145,8 @@ export class Mission implements System {
     }
     // a save that opened the door before the quest asked for it still gets its credit
     if (this.isOpen && Math.abs(p.x - MISSION_DOOR.x) < 6 && Math.abs(p.z - MISSION_DOOR.z) < 6 && this.wanted()) bus.emit('interact', { id: 'mission_gate', kind: 'quest' });
+
+    this.rout();
 
     // the bell: it carries to Boot Hill and no further
     // (it falls silent with him, not when Ada hears of it)

@@ -290,7 +290,9 @@ export class Terrain {
     this.material = terrainBase.make!() as THREE.ShaderMaterial;
     await this.addGround(buffers, chunks);
     if (track) this.finishTrack = async () => {
-      await this.addGround(buffers, await track());
+      const rest = await track();
+      probe.needsUpdate = true;
+      await this.addGround(buffers, rest);
       this.finishTrack = undefined;
     };
     if (remainder) this.finishGround = async () => {

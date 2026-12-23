@@ -19,7 +19,7 @@ import { getEnemy, getItem, getNpc, LOOT } from '../data';
 import { idleOf } from '../data/npcs';
 import { QUESTS } from '../data/quests';
 import { collectiblesOf } from '../data/collectibles';
-import { POIS, type Poi } from '../../world/pois';
+import { POIS, poi, type Poi } from '../../world/pois';
 import { questRewardXp } from '../rules/leveling';
 import type { PlayerState } from '../rules/player-state';
 import { DUELS } from '../duel-logic';
@@ -833,6 +833,15 @@ export class QuestLog implements IQuestLog {
     const e = def && this.save[def.id]!;
     const o = def && e!.state === 'active' ? def.objectives[e!.objective] : undefined;
     if (o?.type === 'event' && (o.key === 'foreman:caught' || o.key === 'scene:rim')) return true;
+    // The Longrope itself is the approach to the siege. Its north end
+    // is still well outside the normal quiet radius of the ranch.
+    if (def?.id === 'mq03' && this.objectiveIndex(def.id) === 1) {
+      const north = poi('longrope_north');
+      const ranch = poi('lazy_k');
+      const dx = ranch.x - north.x, dz = ranch.z - north.z;
+      const t = Math.max(0, Math.min(1, ((p.x-north.x)*dx + (p.z-north.z)*dz)/(dx*dx + dz*dz)));
+      if (Math.hypot(p.x-north.x-t*dx, p.z-north.z-t*dz) < 45) return true;
+    }
     const at = def ? this.waypointFor(def) : this.waypoints().find((w) => this.def(w.questId)?.kind === 'main');
     const r = o?.type === 'event' || o?.type === 'kill' ? 250 : 80;
     return !!at && Math.hypot(at.x - p.x, at.z - p.z) < r;

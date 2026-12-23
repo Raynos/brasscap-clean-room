@@ -23,6 +23,7 @@ import { accessible, directions, loadRoutes } from './map/directions';
 import { doorway, LAYERS, lookouts, northScale, placeLevel, type Layer } from './map/survey';
 import type { RouteMap } from './map/route';
 import { TrailMarker, type Aim } from './map/marker';
+import { liftWalk } from './map/long-drop';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
 import { PORTRAITS } from '../world/props/portraits';
 import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
@@ -802,6 +803,17 @@ export class Panels {
 
   private guidePoints(): Waypoint[] {
     const primary = this.wps[0];
+    // On the first walk the same lamps lead the eye, the map and the
+    // tracker. No graph download has to finish before the first turn.
+    const walk = primary?.questId === 'mq01' && this.deps.state.save.quests.mq01?.objective === 2
+      ? liftWalk(this.deps.player.pos) : undefined;
+    if (primary && walk) {
+      this.walkingAim = {...walk.pts[0]!, last:walk.pts.length === 1, remaining:walk.walk, leg:walk.leg};
+      this.guided.length = this.wps.length;
+      this.guided[0] = {...primary, ...this.walkingAim};
+      for (let i=1; i<this.wps.length; i++) this.guided[i] = this.wps[i]!;
+      return this.guided;
+    }
     if (!primary || !this.marker) {
       this.walkingAim = undefined;
       if (primary && !this.routeRequest && !this.surveyFailed) this.requestRoutes();
@@ -2124,7 +2136,9 @@ export class Panels {
     const lookout = m && lookouts[m.id];
     const target = m ? lookout ?? doorway(m.id) ?? POIS.find(p => p.id === m.id) : pin ?? this.wps[0];
     const from = this.deps.player.pos;
-    const route = this.view.route = this.routes && target ? this.routes.path(from, {
+    const walk = !this.selPoi && this.wps[0]?.questId === 'mq01' && this.deps.state.save.quests.mq01?.objective === 2
+      ? liftWalk(from) : undefined;
+    const route = this.view.route = walk ? {pts:[from,...walk.pts], walk:walk.walk} : this.routes && target ? this.routes.path(from, {
       ...target, y: 'y' in target && target.y !== undefined ? target.y : this.deps.terrain.heightAt(target.x, target.z),
     }, (l,up) => accessible(this.deps.state.save,l,up)) : null;
     const way = route ? directions(route) : this.routes ? 'No surveyed path' : '';

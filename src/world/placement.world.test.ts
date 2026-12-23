@@ -8,6 +8,7 @@ import type { StaticSolids } from './dress';
 import type { Fence } from '../physics/fence';
 import { BAKE_DIR, hasBake } from './heightfield.node';
 import { stubDocument } from './headless.node';
+import { readPack } from './props/packs';
 import { loadPacksFromDisk } from './props/packs.node';
 import { Terrain } from './terrain';
 import { buildWorld, type World } from './world';
@@ -31,7 +32,7 @@ async function threaded(t: Terrain): Promise<Placement> {
   const packs = new Map(input.packs);
   for (const name of splitPacks) {
     const packed = splitPack(join(BAKE_DIR, '..'), name).ride;
-    packs.set(name, Uint8Array.from(gunzipSync(packed)).buffer);
+    packs.set(name, readPack(name, gunzipSync(packed), 'ride'));
   }
   const worker = new Worker(new URL('./place-test.node.mjs', import.meta.url), { workerData: { ...input, packs } });
   try {

@@ -15,8 +15,8 @@ import { APRON, ZONE } from '../world/layout';
 import { poi } from '../world/pois';
 import { createFarland, streamFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
-import { buildWorld, type World } from '../world/world';
-import { assemble } from '../world/placement';
+import type { World } from '../world/world';
+import { assemble } from '../world/assemble';
 import { prepareWorld } from '../world/prepare-world';
 import { buildRoadMask } from '../world/roads';
 import { finishPacks, loadPacks } from '../world/props/packs';
@@ -50,6 +50,9 @@ import { WorldKeep } from '../render/letgo';
 import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
+import { CroweRoom } from './crowe-room';
+import { DeaconBells } from './deacon-bells';
+import { LouRope } from './lou';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
 import { Rides } from './rides';
@@ -59,6 +62,8 @@ import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
+import { SetBack } from './setback';
+import { harm } from './setback-logic';
 import { Unstuck } from './unstuck';
 import { Wardrobe } from './wardrobe';
 import { bringGangs, rankFoes } from '../chars/folk/foe';
@@ -117,6 +122,7 @@ export class Game {
   private readonly wardrobe = new Wardrobe();
   /** Never stuck in the world: the safe spot, the stuck watch, the Unstuck button. */
   unstuck!: Unstuck;
+  setBack!: SetBack;
   /** Game clock (seconds), stops while paused. */
   time = 0;
   private readonly stops = new Set<string>();
@@ -188,7 +194,9 @@ export class Game {
     load.done('physics');
     performance.mark('boot:physics');
     show();
-    const packs = loadPacks(undefined, !!entry && import.meta.env.PROD && g.gfx.tier.name === 'phone');
+    // One build switch returns the phone to complete packs and original textures.
+    const stageRide = !!entry && import.meta.env.PROD && g.gfx.tier.name === 'phone' && import.meta.env.VITE_RIDE_STAGING !== '0';
+    const packs = loadPacks(undefined, stageRide);
     performance.mark('boot:packs started');
     g.terrain = new Terrain();
     const onWorld = (f: number) => {
@@ -220,7 +228,8 @@ export class Game {
     const loadRider = async ({ body, look }: Drifter) => {
       try {
         const { makeFolk } = await import('../chars/folk/folk');
-        const rider = await makeFolk(body, { tier: g.gfx.tier.name, look, renderer: g.gfx.renderer });
+        const rider = await makeFolk(body, { tier: g.gfx.tier.name, look, renderer: g.gfx.renderer,
+          ride: stageRide && answer?.what === 'new' && !q.has('opening') });
         rider.who = 'player';
         return rider;
       } catch (e) {
@@ -263,7 +272,10 @@ export class Game {
       performance.mark('boot:worker ready');
       g.terrain.setRoadMask(buildRoadMask((x, z) => g.terrain.heightAt(x, z)));
       g.world = assemble(packet, g.terrain, physics, onWorld);
-    } else g.world = buildWorld(g.terrain, physics, onWorld);
+    } else {
+      const { buildWorld } = await import('../world/world');
+      g.world = buildWorld(g.terrain, physics, onWorld);
+    }
     load.done('world');
     performance.mark('boot:world ready');
     // the world stamp: every static solid buildWorld placed and the baked rock, before a save is read
@@ -432,6 +444,9 @@ export class Game {
     g.systems.push(g.zipline);
     g.queen = new QueenHunt(g);
     g.systems.push(g.queen);
+    g.systems.push(new CroweRoom(g));
+    g.systems.push(new LouRope(g));
+    g.systems.push(new DeaconBells(g));
     g.handcar = new Handcar(g);
     g.systems.push(g.handcar);
     g.horse = new Horse(g);
@@ -449,6 +464,8 @@ export class Game {
     g.story = new Story(g);
     g.systems.push(g.story);
     // last: judged after everything that moves or carries the drifter has had its turn
+    g.setBack = new SetBack(g);
+    g.systems.push(g.setBack);
     g.systems.push(g.unstuck);
     // the saved spot, now every solid is built (the lifts' landing blocks, the mission door): never before
     g.rpg.placeSaved();
@@ -474,9 +491,10 @@ export class Game {
     bus.on('player:land', ({ impact }) => {
       g.cam.land(impact);
       if (impact > 3) g.vfx.dust(feet.copy(g.player.pos), Math.min(3, impact * 0.22));
-      // a long fall hurts: nothing under ~6 m, dead from the height of a mesa wall
-      if (impact > 18 && g.player.iframes <= 0 && g.player.mode !== 'dead') {
-        const hurt = Math.round(g.state.maxHp * Math.min(1.5, (impact - 18) / 20));
+      const hurt = g.player.iframes <= 0 && g.player.mode !== 'dead' ? harm(impact, g.state.maxHp) : 0;
+      // (from a rim it is no death: setback.ts has him back at the edge)
+      if (g.setBack.takes(hurt)) return;
+      if (hurt > 0) {
         g.state.damage(hurt, 'fall');
         g.cam.shake(Math.min(1, 0.3 + hurt / g.state.maxHp));
         g.sound.cue('hit_heavy', g.player.pos);
@@ -513,6 +531,7 @@ export class Game {
     requestAnimationFrame(g.frame);
     performance.mark('boot:ready');
     if (streamFar) void g.finishLandscape();
+    void body?.finishLocks();
     return g;
   }
 

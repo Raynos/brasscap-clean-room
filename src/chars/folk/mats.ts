@@ -132,9 +132,12 @@ export function fleshMaterial(file, h) {
   const m = new FleshMaterial();
   const part = attribute('part', 'vec4');
   const id = varying(part.x.mul(255)).setInterpolation('flat');
-  const sky = amount(part.y);
-  const thinV = amount(part.z);
-  const shell = amount(part.w); // the painted body of the hair, raised off the skull: no blood under it
+  // (what is passed from the points to the pixels is counted: a card takes sixteen, and the light and the air need most of them.
+  // So the amounts of a material go together, four to a place. A new one joins them here, and does not get a place of its own)
+  const had = amount(part.yzw);
+  const sky = had.x;
+  const thinV = had.y;
+  const shell = had.z; // the painted body of the hair, raised off the skull: no blood under it
   const isEye = step(0.5, id).mul(step(id, 2.5));
   const isMouth = step(2.5, id);
   const isTooth = isMouth.mul(step(id, 3.5));
@@ -147,13 +150,14 @@ export function fleshMaterial(file, h) {
   const near = smoothstep(1.5, 0.35, length(positionView));
   const mottled = mx_noise_float(at.mul(90)).mul(0.6).add(mx_noise_float(at.mul(260)).mul(0.4));
   // (the evening sun is strongly orange: her brown is held by leaving out some of the red that the sun puts back)
-  let col = map.rgb.mul(h.uTint).mul(mix(vec3(0.46, 0.58, 0.8), vec3(0.62, 0.7, 0.75), shell));
+  const held = h.uTint.mul(mix(vec3(0.46, 0.58, 0.8), vec3(0.62, 0.7, 0.75), shell));
+  let col = map.rgb.mul(held);
   col = col.mul(mix(vec3(1), vec3(1.05, 0.965, 0.95), smoothstep(-0.3, 0.6, mottled)));
   // (a closed lid is painted from a sliver of skin: it takes the tone round it)
   for (const [i, e] of h.eyes.entries()) {
     const q = at.sub(e.xyz).div(vec3(0.0175, 0.0115, 0.03));
     const on = smoothstep(1, 0.5, length(vec3(q.x, q.y, q.z.sub(0.4).mul(0.6)))).mul(i ? h.shut.y : h.shut.x);
-    col = mix(col, map.level(5).rgb.mul(vec3(0.86, 0.76, 0.72)), on.mul(0.8).mul(skin));
+    col = mix(col, map.level(5).rgb.mul(held).mul(vec3(0.92, 0.86, 0.84)), on.mul(0.8).mul(skin));
   }
   col = mix(col, vec3(0.42, 0.4, 0.38), h.clay);
   // --- the inside of the mouth: the deeper the darker
@@ -280,13 +284,15 @@ export function hairMaterial(file, h, tier) {
   const { info } = file;
   const m = new HairMaterial({ side: info.planes ? THREE.FrontSide : THREE.DoubleSide, metalness: 0 });
   const lock = attribute('lock', 'vec4');
-  const own = varying(lock.y), sky = amount(lock.z), grey = amount(lock.w);
+  const had = amount(lock.yzw); // (together, as the skin's)
+  const own = had.x, sky = had.y, grey = had.z;
   const col = varying(lock.x.mul(255)).setInterpolation('flat');
   const s = uv().mul(SPAN.hair);
   const solid = step(7.5, col); // the shell under the locks, and hair cut in planes
   const brow = step(6.5, col).mul(step(col, 7.5));
   const st = vec2(min(col, 7).add(s.x.mul(0.96).add(0.02)).div(8), s.y);
   const lockTex = texture(file.locks, st);
+  m.locks = lockTex;
   const along = normalize(transformNormalToView(varying(attribute('along', 'vec3'))));
   const strands = info.planes ? float(0.5) : fabric(vec2(s.x.mul(9), s.y.mul(0.5)), 6).r;
   const bright = mix(lockTex.r, mix(0.25, 0.8, strands), solid);
@@ -362,15 +368,15 @@ export function wearMaterial(file, h, opts = {}) {
   // (a gang's points say which dye they are in, beside their weave: tools/people/gang.py)
   const tag = stuff.x.mul(255), slot = floor(tag.add(0.5).div(8));
   const dye = opts.dyes?.reduce((d, u, i) => select(abs(slot.sub(i + 1)).lessThan(0.5), u, d), vec3(1));
-  const col = amount(dye ? c.rgb.mul(dye) : c.rgb), sky = amount(c.a);
+  const col = amount(dye ? c.rgb.mul(dye) : c.rgb), had = amount(vec4(stuff.yzw, c.a)), sky = had.w; // (together, as the skin's)
   const weave = varying(dye ? tag.sub(slot.mul(8)) : tag).setInterpolation('flat');
   const near = info.planes ? float(0.25) : smoothstep(9, 1.2, length(positionView));
   // (only somebody with painted scrollwork has the sums for it in their program)
   const g = fabric(place, info.braid ? min(weave, 7) : weave);
   const gilt = info.braid ? g.a.mul(step(7.5, weave)).mul(step(weave, 8.5)) : null;
-  const metal = gilt ? max(amount(stuff.z), gilt.mul(0.55)) : amount(stuff.z);
-  const rough = gilt ? mix(amount(stuff.y), float(0.42), gilt) : amount(stuff.y);
-  const worn = amount(stuff.w);
+  const metal = gilt ? max(had.y, gilt.mul(0.55)) : had.y;
+  const rough = gilt ? mix(had.x, float(0.42), gilt) : had.x;
+  const worn = had.z;
   const at = varying(positionGeometry);
   const blot = mx_noise_float(at.mul(9)).mul(0.6).add(mx_noise_float(at.mul(31)).mul(0.4));
   let lin = col.mul(col).mul(col.mul(0.305).add(0.683)).add(col.mul(0.0125)); // (the file's colours are sRGB)

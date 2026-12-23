@@ -6,6 +6,7 @@ import type { Story } from '../story';
 import { BellSet } from './bell';
 import { BessSet } from './bess';
 import { CatchSet, DeedSet } from './catch';
+import { CountSet } from './count';
 import { CroweSet } from './crowe';
 import { DaylightSet } from './daylight';
 import { DeaconSet } from './deacon';
@@ -40,6 +41,7 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   cord: EmptySet,
   hobb: HobbSet,
   knock: KnockSet,
+  count: CountSet,
 };
 
 export const makeSet = (def: SceneDef, g: Game, st: Story): SceneSet | null => (SETS[def.id] ? new SETS[def.id]!(g, st, def) : null);

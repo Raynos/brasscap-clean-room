@@ -770,6 +770,16 @@ describe('the whole catalogue plays through the engine', () => {
   });
 });
 
+it('keeps chance events off the Longrope on the way to Walt, without claiming the whole region', () => {
+  const save = newGame();
+  for (const id of ['mq01','mq02']) save.quests[id] = { state:'done', objective:9, count:0 };
+  save.quests.mq03 = { state:'active', objective:1, count:0 };
+  const log = new QuestLog(stateAt(5, save));
+  for (const [x,z] of [[374,75],[381,92],[403,150],[436,225]] as const)
+    expect(log.mainHolds({x,y:255,z})).toBe(true);
+  expect(log.mainHolds({x:295,y:245,z:150})).toBe(false);
+});
+
 it('nobody makes small talk between the shot that kills Amos and telling Ada, nor in a raid', () => {
   const save = newGame();
   save.level = 6;
