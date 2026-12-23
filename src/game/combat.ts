@@ -162,7 +162,7 @@ export class Combat implements System {
   /** Hatchets lying where they struck. */
   private stuck: { pos: THREE.Vector3; mob: Mob | null; at: THREE.Vector3; mesh: THREE.Object3D; t: number; reach: number }[] = [];
   /** A lit stick in the hand: seconds held, and how many sticks it has become. */
-  private cook: { t: number; sticks: number; def: WeaponDef } | null = null;
+  private cook: { t: number; sticks: number; def: WeaponDef; range?: { sticks: number } } | null = null;
   // --- life
   private deadT = -1;
   private outT = 0;
@@ -471,7 +471,7 @@ export class Combat implements System {
     hud.count('heal', tonic ? st.inv.count(tonic) : 0);
     const thrown = st.weapon('thrown');
     hud.show('dynamite', !!thrown);
-    if (thrown) hud.count('dynamite', st.inv.count(DYNAMITE_ITEM));
+    if (thrown) hud.count('dynamite', g.extras?.activities?.powder?.sticks ?? st.inv.count(DYNAMITE_ITEM));
     hud.show('lariat', !!st.weapon('tool'));
     hud.show('mount', !!g.horse?.owned);
     hud.cooldown('dodge', pl.stamina >= 1 ? 0 : 1 - (pl.stamina % 1), 0);
@@ -1275,14 +1275,15 @@ export class Combat implements System {
       }
     }
     const thrown = st.weapon('thrown');
+    const range = g.extras?.activities?.powder;
     if (!this.cook) {
       if (thrown && input.pressed('dynamite') && !busy && this.throwCd <= 0) {
-        if (!st.inv.has(DYNAMITE_ITEM)) {
+        if (!(range?.sticks ?? st.inv.count(DYNAMITE_ITEM))) {
           bus.emit('toast', { text: 'Out of dynamite', kind: 'warn' });
           return;
         }
         // lit in the hand: let go at once and it is an ordinary throw, hold it and the fuse burns (Cook the Fuse)
-        this.cook = { t: 0, sticks: 1, def: thrown };
+        this.cook = { t: 0, sticks: 1, def: thrown, range };
         bus.emit('sfx', { name: 'fuse' });
       }
       return;
@@ -1295,7 +1296,7 @@ export class Combat implements System {
     c.t += dt;
     const bundle = SKILL.dyn_bundle!;
     const had = this.cds.dyn_bundle ?? 0;
-    if (c.sticks === 1 && c.t >= bundle.params.holdSeconds! && had <= 0 && st.inv.count(DYNAMITE_ITEM) >= bundle.params.sticks! && st.spendStamina(bundle.cost)) {
+    if (c.sticks === 1 && c.t >= bundle.params.holdSeconds! && had <= 0 && (range?.sticks ?? st.inv.count(DYNAMITE_ITEM)) >= bundle.params.sticks! && st.spendStamina(bundle.cost)) {
       c.sticks = bundle.params.sticks!;
       this.cds.dyn_bundle = bundle.cooldown;
       bus.emit('toast', { text: 'Three wired together', kind: 'info' });
@@ -1312,13 +1313,17 @@ export class Combat implements System {
   }
 
   /** Let the stick go, with whatever fuse it has left. */
-  private lob(c: { t: number; sticks: number; def: WeaponDef }): void {
+  private lob(c: NonNullable<Combat['cook']>): void {
     const g = this.game;
     const st = g.state;
     const pl = g.player;
     const thrown = c.def;
     this.cook = null;
-    st.takeItem(DYNAMITE_ITEM, c.sticks);
+    if (c.range) {
+      // A stick lit on the range cannot be carried out on a stopped run.
+      if (c.range !== g.extras?.activities?.powder || c.range.sticks < c.sticks) return;
+      c.range.sticks -= c.sticks;
+    } else if (!st.takeItem(DYNAMITE_ITEM, c.sticks)) return;
     this.throwCd = 1.1;
     const cooked = c.t > SKILL.dyn_cook!.params.holdFrom!;
     const cg = g.gfx.camera;
