@@ -1,0 +1,207 @@
+# What the mines are worked with: Underhalt, the Deep Workings, the Consolidated. After the lower row of
+# docs/v3/art/packs/c15-lift.jpg. The sizes are those of the plain shapes they take the place of
+# (src/world/places/workings.ts), so that a cart sits on the rails and a timber set fits its gallery.
+import math
+
+from kit import *
+from shapes import *
+
+TIM = 0x7A5236  # oiled fir, gone dark underground
+SHOE = 0x4A4440
+PLATE = 0x5A4A42
+RUSTY = 0x7E4830
+ORE = 0x7A4A40
+SILVERY = 0x9A98A0
+CHEST = 0x8E2A20
+
+
+# ----------------------------------------------------------------- the timber set
+@piece('mine_set', seed=61)
+def mine_set(k):
+    """Two posts leaning in under a cap, an iron strap over each joint, a brace in each corner, lagging jammed on
+    top against the rock. For a gallery five metres wide: it is stretched to fit the others."""
+    k.dust = 0.45
+    k.dust_h = 0.7
+    k.ao = 0.7
+    L0, L2 = k.lod == 0, k.lod == 2
+    for s in (-1, 1):
+        a, b = v3(s * 2.28, -0.35, 0), v3(s * 1.86, 3.34, 0)
+        k.board(a, b, 0.28, 0.26, (0, 0, 1), shade(TIM, 1.0 if s > 0 else 0.92), seg=3 if L0 else 1, ends=0, ch=0.022 if L0 else 0, two=True, rough=2.0)
+        if not L2:
+            # its foot in a block of stone, wedged
+            stone(k, s * 2.25, 0.06, 0, 0.5, 0.32, 0.48, 0x7A6660, ry=0.2 * s)
+        k.board((s * 1.98, 2.36, 0), (s * 1.16, 3.3, 0), 0.17, 0.16, (0, 0, 1), shade(TIM, 0.9), seg=1, ends=0, ch=0.014 if L0 else 0, two=True)
+    k.board((-2.27, 3.47, 0), (2.27, 3.47, 0), 0.3, 0.29, (0, 0, 1), shade(TIM, 1.08), seg=4 if L0 else 1, ch=0.024 if L0 else 0, two=True, rough=2.0, ends=3)
+    if not L2:
+        for s in (-1, 1):
+            # a strap down over the cap and the post's head, a bolt through each
+            for z in (-1, 1):
+                k.plate((s * 1.87, 3.3, z * 0.149), (0, 0, z), (0, 1, 0), 0.52, 0.12, 0.012, SHOE, gloss=0.3)
+                if L0:
+                    for y in (3.14, 3.47):
+                        k.nail((s * 1.87, y, z * 0.156), (0, 0, z), 0.03, h=0.02)
+            k.plate((s * 1.87, 3.622, 0), (0, 1, 0), (0, 0, 1), 0.32, 0.12, 0.012, SHOE, gloss=0.3)
+    for x, z, w, L, y in ((-1.1, 0.1, 0.42, 1.5, 3.66), (-0.55, 0.02, 0.36, 1.2, 3.665), (0.2, -0.1, 0.46, 1.3, 3.66), (1.2, 0.15, 0.44, 1.6, 3.66)) if not L2 else ((0, 0, 2.6, 1.3, 3.66),):
+        k.board((x, y, z - L / 2), (x + 0.04, y, z + L / 2), w, 0.06, (0, 1, 0), shade(TIM, k.r(0.68, 0.9)), seg=1, two=True, ends=3)
+
+
+# ----------------------------------------------------------------- the ore cart
+def tub(k, full):
+    """The body: riveted plate, wider at the lip, open or heaped."""
+    L0, L2 = k.lod == 0, k.lod == 2
+    y0, y1 = 0.42, 1.13
+    ring = lambda hx, hz, y: [(-hx, y, hz), (hx, y, hz), (hx, y, -hz), (-hx, y, -hz)]
+    sides = [(i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4)]
+    # (`keep`: a strap lies over the middle of each plate, and a face covered there is taken for a hidden one)
+    k.mesh(ring(0.37, 0.62, y0) + ring(0.465, 0.73, y1), sides, 'iron', PLATE, 0.3).keep = True
+    if not full:
+        # the same plates from within, and the floor
+        k.mesh(ring(0.355, 0.605, y0 + 0.03) + ring(0.45, 0.715, y1), [f[::-1] for f in sides] + [(0, 1, 2, 3)], 'iron', shade(RUSTY, 0.7), 0.1).keep = True
+    # the lip, a bar all round
+    for s in (-1, 1):
+        k.box(0, y1 + 0.012, s * 0.735, 0.99, 0.055, 0.05, SHOE, 'iron', 0.4, ch=0.008 if L0 else 0)
+        k.box(s * 0.47, y1 + 0.012, 0, 0.05, 0.055, 1.42, SHOE, 'iron', 0.4, ch=0.008 if L0 else 0)
+    if L2:
+        return
+    # straps up the sides and the ends, riveted
+    for s in (-1, 1):
+        for z in (-0.52, 0.0, 0.52):
+            a, b = v3(s * 0.374, y0, z), v3(s * 0.469, y1 - 0.01, z * 1.16)
+            k.board(a, b, 0.07, 0.012, (s, 0.12, 0), SHOE, seg=1, ends=0, ch=0, rough=0, tint=0, mat='iron', gloss=0.35)
+            if L0:
+                for t in (0.12, 0.5, 0.88):
+                    q = a + (b - a) * t
+                    k.nail((q[0] + s * 0.007, q[1], q[2]), (s, 0.12, 0), 0.0135, h=0.009)
+        for x in (-0.27, 0.27):
+            a, b = v3(x, y0, s * 0.624), v3(x * 1.22, y1 - 0.01, s * 0.734)
+            k.board(a, b, 0.07, 0.012, (0, 0.14, s), SHOE, seg=1, ends=0, ch=0, rough=0, tint=0, mat='iron', gloss=0.35)
+            if L0:
+                for t in (0.12, 0.5, 0.88):
+                    q = a + (b - a) * t
+                    k.nail((q[0], q[1], q[2] + s * 0.007), (0, 0.14, s), 0.0135, h=0.009)
+
+
+def running(k):
+    """What it runs on: a timber frame, two axles, four cast wheels with their flange inside the rail, a coupling."""
+    L0, L2 = k.lod == 0, k.lod == 2
+    for s in (-1, 1):
+        k.board((s * 0.2, 0.355, -0.75), (s * 0.2, 0.355, 0.75), 0.1, 0.12, (0, 1, 0), shade(TIM, 0.8), seg=1, ch=0.01 if L0 else 0, two=True)
+    n = (16, 9, 6)[k.lod]
+    for z in (-0.48, 0.48):
+        k.rod((-0.36, 0.2, z), (0.36, 0.2, z), 0.032, None, 8 if L0 else 4, 'iron', SHOE, 0.4)
+        for s in (-1, 1):
+            with k.at(s * 0.305, 0.2, z, rz=-s * math.pi / 2):
+                # (lathe's y runs outward from here)
+                prof = [(0.0, -0.04), (0.235, -0.04), (0.235, -0.022), (0.2, -0.014), (0.196, 0.04), (0.165, 0.042), (0.15, 0.02), (0.075, 0.016), (0.062, 0.05), (0.0, 0.052)]
+                k.lathe(prof if L0 else [(0.0, -0.04), (0.22, -0.035), (0.2, 0.04), (0.0, 0.045)], n, 'iron', SHOE, 0.42, 40)
+            if not L2:
+                k.box(s * 0.2, 0.25, z, 0.1, 0.13, 0.15, SHOE, 'iron', 0.35, ch=0.012 if L0 else 0)
+    if L0:
+        for s in (-1, 1):
+            chain(k, [(0, 0.35, s * 0.76), (0, 0.29, s * 0.83), (0, 0.2, s * 0.85)], 0.055, SHOE)
+
+
+@piece('ore_cart', seed=62)
+def ore_cart(k):
+    """A tub on rails, empty."""
+    k.dust = 0.5
+    k.dust_h = 0.5
+    k.rust = 1.5
+    running(k)
+    tub(k, False)
+
+
+@piece('ore_cart_full', seed=62)
+def ore_cart_full(k):
+    """The same, heaped with red ore, a streak of silver in it."""
+    k.dust = 0.5
+    k.dust_h = 0.5
+    k.rust = 1.5
+    running(k)
+    tub(k, True)
+    if k.lod == 2:
+        k.mesh([(-0.44, 1.12, 0.7), (0.44, 1.12, 0.7), (0.44, 1.12, -0.7), (-0.44, 1.12, -0.7), (0.05, 1.36, 0.06)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], 'stone', shade(ORE, 0.95))
+        return
+    k.mesh([(-0.44, 1.08, 0.7), (0.44, 1.08, 0.7), (0.44, 1.08, -0.7), (-0.44, 1.08, -0.7), (0.05, 1.2, 0.06)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], 'stone', shade(ORE, 0.6))
+    n = 24 if k.lod == 0 else 8
+    for i in range(n):
+        a, f = i * 2.39996, math.sqrt((i + 0.4) / n)
+        s = k.r(0.13, 0.25) * (1.0 if k.lod == 0 else 1.6)
+        x, z = math.cos(a) * f * 0.33, math.sin(a) * f * 0.58
+        c = SILVERY if i % 6 == 2 else mix(shade(ORE, k.r(0.55, 1.25)), 0x5E5458, k.r(0, 0.5))
+        stone(k, x, 1.1 + 0.14 * (1 - f * f) + s * 0.12, z, s, s * 0.72, s * 0.9, c, ry=k.r(0, 6.2))
+
+
+# ----------------------------------------------------------------- tools on their rack
+def pick_head(k, x, y, z, w=0.6):
+    pts = [(x - w / 2, y - 0.07, z), (x - w * 0.22, y + 0.012, z), (x, y + 0.02, z), (x + w * 0.22, y + 0.012, z), (x + w / 2, y - 0.07, z)]
+    if k.lod:
+        pts = [pts[0], pts[2], pts[4]]
+    for a, b in zip(pts, pts[1:]):
+        mid = abs(a[0] - x) < w * 0.3 and abs(b[0] - x) < w * 0.3
+        k.rod(a, b, 0.022 if mid or a[0] > x - w * 0.3 else 0.009, 0.022 if mid or b[0] < x + w * 0.3 else 0.009, 5 if k.lod == 0 else 4, 'iron', STEEL, 0.5, ends=0)
+
+
+@piece('tool_rack', seed=64)
+def tool_rack(k):
+    """Two metres of rail with picks, shovels and a maul hung head up, on feet of its own."""
+    k.dust = 0.4
+    L0, L2 = k.lod == 0, k.lod == 2
+    W = 1.8
+    for s in (-1, 1):
+        k.board((s * W / 2, 0, 0), (s * W / 2, 1.8, 0), 0.11, 0.1, (0, 0, 1), TIM, seg=2 if L0 else 1, ch=0.012 if L0 else 0, two=True)
+        k.board((s * W / 2, 0.03, 0.44), (s * W / 2, 0.9, 0.04), 0.07, 0.06, (0, 0.4, 1), shade(TIM, 0.85), seg=1, ends=0, two=True)
+    for y in (0.62, 1.5):
+        k.board((-W / 2 - 0.1, y, 0.075), (W / 2 + 0.1, y, 0.075), 0.12, 0.05, (0, 0, 1), shade(TIM, 1.1), seg=2 if L0 else 1, ch=0.01 if L0 else 0, two=True)
+        if L0:
+            for s in (-1, 1):
+                for q in (-0.03, 0.03):
+                    k.nail((s * W / 2 + q, y + q, 0.101), (0, 0, 1), 0.012, h=0.006)
+    n = 6 if L0 else 4 if k.lod == 1 else 5
+    for i in range(6):
+        x = (i - 2.5) * 0.28
+        kind = 'ppsspm'[i]
+        if L2:
+            k.box(x, 0.95, 0.13, 0.035, 1.05, 0.03, 0x8A6A48)
+            k.box(x, 1.46 if kind != 's' else 0.45, 0.135, 0.42 if kind == 'p' else 0.2, 0.07 if kind != 's' else 0.28, 0.035, STEEL, 'iron', 0.4)
+            continue
+        top, foot = 1.56 + k.r(0, 0.05), 0.52 + k.r(0, 0.06)
+        if kind == 's':
+            # hung by its grip, the blade down
+            foot = 0.5
+            k.rod((x, foot, 0.14), (x, top + 0.03, 0.125), 0.017, 0.0155, n, 'wood', 0x9A7648, 0.1)
+            k.rod((x - 0.055, top + 0.045, 0.125), (x + 0.055, top + 0.045, 0.125), 0.016, None, n, 'wood', 0x8A6238, 0.1)
+            with k.at(x, foot + 0.03, 0.145):
+                prism(k, [(-0.115, -0.02), (-0.12, -0.2), (-0.07, -0.3), (0, -0.35), (0.07, -0.3), (0.12, -0.2), (0.115, -0.02)] if L0 else [(-0.12, -0.02), (-0.1, -0.26), (0, -0.35), (0.1, -0.26), (0.12, -0.02)], 0.012, 'iron', STEEL, 0.45, ch=0)
+            continue
+        k.rod((x, foot, 0.135), (x, top, 0.13), 0.02, 0.0175, n, 'wood', 0x9A7648, 0.1)
+        if kind == 'p':
+            pick_head(k, x, top - 0.02, 0.13, 0.27 * 2)
+        else:
+            k.box(x, top - 0.02, 0.13, 0.2, 0.085, 0.085, STEEL, 'iron', 0.45, ch=0.014 if L0 else 0)
+
+
+@piece('powder_chest', seed=66)
+def powder_chest(k):
+    """The red box: strapped, locked, off the wet on two skids."""
+    k.dust = 0.4
+    L0, L2 = k.lod == 0, k.lod == 2
+    W, H, D = 0.96, 0.6, 0.56
+    for s in (-1, 1):
+        k.board((s * 0.32, 0.04, -D / 2 - 0.03), (s * 0.32, 0.04, D / 2 + 0.03), 0.09, 0.08, (0, 1, 0), shade(TIM, 0.7), seg=1, two=True)
+    if L2:
+        k.box(0, 0.08 + H / 2, 0, W, H, D, CHEST)
+    else:
+        for i in range(3):
+            y = 0.08 + 0.155 * (i + 0.5)
+            for a, w, d in ((0, W, D), (math.pi, W, D), (math.pi / 2, D, W), (-math.pi / 2, D, W)):
+                with k.at(ry=a):
+                    k.board((-w / 2 + 0.002, y, d / 2 - 0.012), (w / 2 - 0.002, y, d / 2 - 0.012), 0.151, 0.022, (0, 0, 1), shade(CHEST, (1.0, 0.88, 1.06)[i]), seg=1, ends=0, tint=0.06)
+        k.box(0, 0.08 + H - 0.065, 0, W + 0.03, 0.13, D + 0.03, shade(CHEST, 1.08), ch=0.014 if L0 else 0)
+    for x in (-0.33, 0.33):
+        k.box(x, 0.08 + H * 0.5 + 0.004, 0, 0.055, H + 0.014, D + 0.044, SHOE, 'iron', 0.35)
+    if L2:
+        return
+    k.box(0, 0.08 + H - 0.14, D / 2 + 0.016, 0.1, 0.15, 0.02, SHOE, 'iron', 0.4, ch=0.004 if L0 else 0)
+    k.box(0, 0.08 + H - 0.235, D / 2 + 0.03, 0.075, 0.075, 0.03, BRASS, 'brass', 0.55, ch=0.008 if L0 else 0)
+    k.print_('st-dynamite', (0, 0.245, D / 2 - 0.001), w=0.42)

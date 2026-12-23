@@ -71,10 +71,14 @@ export class NpcActor {
   /** Their work round (station 0 is home); fewer than two means they stand at home. */
   round: Station[] = [];
   private roundSt: RoundState | null = null;
+  /** Somebody walks with the drifter: where they go this frame (story/walk.ts), in place of a round. */
+  led: ((dt: number) => { x: number; z: number; yaw: number; speed: number }) | null = null;
   /** They have a quest to give or take for the drifter (a yellow ! or ?). */
   beckon = false;
   /** A fight is on near them. */
   fight = false;
+  /** Sitting, where the story put them (src/story/sets/bench.ts): only the head turns, and their round waits. */
+  sits = false;
   /** What they are doing now, in words (the station's label), or '' walking. */
   doing = '';
   private act: Act | null = null;
@@ -202,24 +206,16 @@ export class NpcActor {
 
   /** One step of the work round: feet, collider and what the hands do. */
   private work(dt: number, game: Game, frame: number): number {
+    if (this.led && this.settled) {
+      const s = this.led(dt);
+      this.step(s, dt, game, frame);
+      this.doing = '';
+      return s.speed;
+    }
     const st = this.roundSt;
     if (!st || !this.settled) return 0;
     const s = stepRound(st, this.round, this.pos, { dt, talking: this.talking, playerDist: this.dist, beckon: this.beckon, fight: this.fight, rand });
-    const moved = s.x !== this.pos.x || s.z !== this.pos.z;
-    this.pos.x = s.x;
-    this.pos.z = s.z;
-    this.homeYaw = s.yaw;
-    if (moved) {
-      // feet on whatever is under them (boardwalk or street), eased
-      this.groundT -= dt;
-      if (this.groundT <= 0 || (frame + this.index) % 4 === 0) {
-        this.groundT = 0.25;
-        const gy = this.floorUnder(game, this.baseY + 1.6, 4);
-        if (gy > -Infinity) this.groundY = gy;
-      }
-      this.pos.y += (this.groundY - this.pos.y) * Math.min(1, dt * 10);
-      if (this.collider) this.collider.setTranslation({ x: this.pos.x, y: this.pos.y + 0.95, z: this.pos.z });
-    }
+    this.step(s, dt, game, frame);
     this.doing = s.act ? (this.round[st.i]?.label ?? '') : '';
     const requested = occupation(this.round[st.i]?.label ?? '');
     // Staff at the actual furniture handle the fixed jobs.
@@ -237,6 +233,24 @@ export class NpcActor {
     return s.speed;
   }
   private groundY = 0;
+
+  /** Feet to there, and on whatever is under them (boardwalk or street), eased. */
+  private step(s: { x: number; z: number; yaw: number }, dt: number, game: Game, frame: number): void {
+    const moved = s.x !== this.pos.x || s.z !== this.pos.z;
+    this.pos.x = s.x;
+    this.pos.z = s.z;
+    this.homeYaw = s.yaw;
+    if (!moved) return;
+    this.groundT -= dt;
+    if (this.groundT <= 0 || (frame + this.index) % 4 === 0) {
+      this.groundT = 0.25;
+      // (walking with somebody they leave home's height behind)
+      const gy = this.floorUnder(game, (this.led ? this.pos.y : this.baseY) + 1.6, 4);
+      if (gy > -Infinity) this.groundY = gy;
+    }
+    this.pos.y += (this.groundY - this.pos.y) * Math.min(1, dt * 10);
+    if (this.collider) this.collider.setTranslation({ x: this.pos.x, y: this.pos.y + 0.95, z: this.pos.z });
+  }
 
   private setAct(act: Act | null, dt: number): void {
     const anim = this.anim;
@@ -262,12 +276,12 @@ export class NpcActor {
   update(dt: number, px: number, py: number, pz: number, frame: number, game?: Game): void {
     const human = this.human!;
     const anim = this.anim!;
-    const speed = game ? this.work(dt, game, frame) : 0;
+    const speed = game && !this.sits ? this.work(dt, game, frame) : 0;
     anim.speed = speed;
     anim.moveAngle = 0;
     const dx = px - this.pos.x;
     const dz = pz - this.pos.z;
-    const near = this.dist < Math.max(FACE_RANGE, ATTEND) || this.talking || (this.beckon && this.dist < BECKON);
+    const near = !this.sits && ((!this.led && this.dist < Math.max(FACE_RANGE, ATTEND)) || this.talking || (this.beckon && this.dist < BECKON));
     const toPlayer = Math.atan2(dx, dz);
     const target = near ? toPlayer : this.homeYaw;
     this.yaw = wrap(this.yaw + wrap(target - this.yaw) * Math.min(1, dt * (near ? 3.2 : speed > 0 ? 6 : 1.2)));
@@ -305,6 +319,23 @@ export class NpcActor {
   resetBark(): void {
     this.barkCd = 14 + Math.random() * 16;
   }
+}
+
+/** Metres a second for somebody stepping out of the way. */
+const STEP_OUT = 1.9;
+/** Walks one over to a spot, and has them face `yaw` there. */
+function walkOver(a: NpcActor, to: { x: number; z: number }, yaw: () => number, there?: () => void): NonNullable<NpcActor['led']> {
+  return (dt) => {
+    const dx = to.x - a.pos.x;
+    const dz = to.z - a.pos.z;
+    const d = Math.hypot(dx, dz);
+    const step = STEP_OUT * dt;
+    if (d <= step) {
+      there?.();
+      return { x: to.x, z: to.z, yaw: yaw(), speed: 0 };
+    }
+    return { x: a.pos.x + (dx / d) * step, z: a.pos.z + (dz / d) * step, yaw: Math.atan2(dx, dz), speed: STEP_OUT };
+  };
 }
 
 /** After a talk: how long somebody the story moves on may stand there still, and how near the drifter must be for it (s, m). */
@@ -451,6 +482,35 @@ export class NpcActors {
     return keep;
   }
 
+  /**
+   * Everybody in somebody's way steps out of it, and stands there looking on; `null`: back to where they were.
+   * `way` says where one at a spot goes, on the side asked for, or null if they are in nobody's way.
+   */
+  stepOut(way: ((p: { x: number; z: number }, side: number) => { x: number; z: number } | null) | null): void {
+    for (const [a, o] of this.out) {
+      const back = o.led;
+      this.out.delete(a);
+      a.led = back ?? walkOver(a, o.from, () => o.yaw, () => (a.led = null));
+    }
+    if (!way) return;
+    const ph = this.game.physics;
+    for (const a of this.list) {
+      if (!a.built || a.dist > 50 || !a.free) continue;
+      const to = [0, -1, 1].map((side) => way(a.pos, side)).find((t) => {
+        if (!t) return false;
+        // (from outside their own body, which is solid)
+        const d = Math.hypot(t.x - a.pos.x, t.z - a.pos.z) || 1;
+        _a.set(a.pos.x + ((t.x - a.pos.x) / d) * 0.6, a.pos.y + 0.9, a.pos.z + ((t.z - a.pos.z) / d) * 0.6);
+        return ph.lineOfSight(_a, _b.set(t.x, _a.y, t.z));
+      });
+      if (!to) continue;
+      const from = { x: a.pos.x, z: a.pos.z };
+      this.out.set(a, { from, yaw: a.homeYaw, led: a.led });
+      a.led = walkOver(a, to, () => Math.atan2(from.x - to.x, from.z - to.z));
+    }
+  }
+  private readonly out = new Map<NpcActor, { from: { x: number; z: number }; yaw: number; led: NpcActor['led'] }>();
+
   /** One of them, breathing and looking at the drifter while the rest of the world is stopped. */
   keep(a: NpcActor, dt: number): void {
     if (!a.human) return;
@@ -496,7 +556,7 @@ export class NpcActors {
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       a.fight = fighting && a.dist < FIGHT_RANGE;
-      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed) {
+      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed && !g.rpg.quests.quiet) {
         const idle = idleOf(a.def, g.rpg.quests.past);
         const line = g.extras.talk.say(idle, Math.random);
         if (line) a.say(line);

@@ -12,7 +12,9 @@ import { bus } from '../core/events';
 import { buildWeapon, type WeaponModel } from '../chars/weapons';
 import { input } from '../input';
 import { getEnemy } from './data/enemies';
-import { DUELS, HEAD_UP, judgeShot, muzzleOffset, standoff, type DuelDef, type Shot } from './duel-logic';
+import { DUELS, HEAD_UP, LEARNING, judgeShot, lesson, mareInWay, mareWaits, muzzleOffset, standoff, stepAside, waitsForTap, type DuelDef, type Moment, type Shot } from './duel-logic';
+import { Steam } from '../story/props/steam';
+import { hintDevice } from '../ui/hint-device';
 import type { Game, System } from './game';
 import { BodyDraw, TAIL } from './body-draw';
 import { backFrame, DRAW } from './hands-logic';
@@ -44,10 +46,15 @@ const CSS = `
 .duel .ret.on{opacity:1}
 .duel .ret.hot{border-color:#ff5a3a;box-shadow:0 0 0 1.5px rgba(40,10,0,.7),0 0 22px rgba(255,70,30,1)}
 .duel .ret.hot::after{background:#ff5a3a}
+.duel .ret.closing::before{content:'';position:absolute;inset:-3px;border-radius:50%;border:4px solid #ff5a3a;box-shadow:0 0 0 1.5px rgba(40,10,0,.6),0 0 18px rgba(255,70,30,.9);animation:duelClose .9s cubic-bezier(.4,0,.7,1) infinite}
+@keyframes duelClose{0%{transform:scale(3.4);opacity:0}25%{opacity:1}85%{transform:scale(1);opacity:1}100%{transform:scale(1);opacity:0}}
 .duel .flash{position:absolute;inset:0;background:#fff3d0;opacity:0;pointer-events:none}
 .duel .flash.go{animation:duelFlash .32s ease-out}
 .duel .flash.red{background:#c0180c}
 @keyframes duelFlash{0%{opacity:.85}100%{opacity:0}}
+/* (not the game's own prompt plate: that one's place is set by the thumbs, and here it lay in the corner, on the black) */
+.duel .tell{position:absolute;left:50%;top:51%;transform:translate(-50%,0);width:max-content;max-width:86%;padding:10px 24px;border-radius:26px;border:1.5px solid var(--brass-hi,#f0d090);background:rgba(24,12,8,.86);font-family:var(--f-title);font-size:clamp(20px,6.2vw,30px);line-height:1.2;letter-spacing:.04em;color:#fff2c8;opacity:0;transition:opacity .15s}
+.duel .tell.on{opacity:1}
 .duel-on>*:not(.duel){opacity:0!important;pointer-events:none!important;transition:opacity .3s}
 `;
 
@@ -85,9 +92,16 @@ interface Run {
   foeFired: boolean;
   shotN: number;
   early: boolean;
+  /** Their first: told what to do as it comes, and a first try lost is only tried again. */
+  learning: boolean;
+  /** Seconds from the bell to his shot. */
+  draw: number;
   /** Where the camera is in the intro. */
   cut: number;
 }
+
+/** How long the one who lost lies in the street once the drifter has the reins again, s. */
+const LIES = 20;
 
 const _a = new THREE.Vector3();
 const _b = new THREE.Vector3();
@@ -108,6 +122,9 @@ export class Duels implements System {
   private word: HTMLElement;
   private ret: HTMLElement;
   private flash: HTMLElement;
+  private told: HTMLElement;
+  /** Whoever fell in the last one: laid out till the scene over them is done, and a while after. */
+  private fallen: { mob: Mob; left: number } | null = null;
   private gun: WeaponModel | null = null;
   private hands = new Map<HumanBody, BodyDraw>();
   private was: { weapon: WeaponModel | null; carry: string } | null = null;
@@ -137,6 +154,7 @@ export class Duels implements System {
     this.word = mk('word', this.root);
     this.ret = mk('ret', this.root);
     this.flash = mk('flash', this.root);
+    this.told = mk('tell', this.root);
     this.root.addEventListener('pointerdown', (e) => {
       if (!this.run) return;
       this.tapped = true;
@@ -202,9 +220,22 @@ export class Duels implements System {
     this.show(st, true);
     const def = st.def;
     const so = standoff(def, Math.random);
-    this.run = { stand: st, def, phase: 'intro', t: 0, bell: so.bell, feints: so.feints, drew: -1, cock: 0, seed: Math.random(), shot: 'miss', time: 0, settled: false, foeFired: false, shotN: 0, early: false, cut: -1 };
+    const learning = !g.state.getFlag('duel:learnt') && !DUELS.some((d) => g.state.getFlag(`duel:done:${d.id}`));
+    this.run = { stand: st, def, phase: 'intro', t: 0, bell: so.bell, feints: so.feints, drew: -1, cock: 0, seed: Math.random(), shot: 'miss', time: 0, settled: false, foeFired: false, shotN: 0, early: false, cut: -1, learning, draw: def.draw + (learning ? LEARNING : 0) };
     this.active = true;
     this.tapped = false;
+    if (!this.haze) {
+      this.haze = new Steam();
+      this.haze.look.lit.value.setRGB(0.95, 0.72, 0.56);
+      this.haze.look.dark.value.setRGB(0.44, 0.33, 0.29);
+      this.haze.look.torn.value = 0.75;
+      g.gfx.scene.add(this.haze.mesh);
+    }
+
+    // (she stood four metres behind them, her head a third of the picture when it was over)
+    const mare = g.horse;
+    if (mare && Math.abs(mare.pos.y - pl.pos.y) < 12 && mareInWay(mare.pos, def)) mare.waitAt(mareWaits(def), g.terrain.heightAt(def.mark.x, def.mark.z));
+    this.cleared = false;
 
     // toe the line, hands empty
     const my = g.terrain.heightAt(def.mark.x, def.mark.z);
@@ -234,6 +265,27 @@ export class Duels implements System {
     g.sound.cue('wind_gust', pl.pos);
     return true;
   }
+
+  /** The street empties for it: they step to the porches as his hand goes down, and come back when it is over. */
+  private clearStreet(def: DuelDef | null): void {
+    const g = this.g;
+    if (this.cleared === !!def) return;
+    this.cleared = !!def;
+    g.rpg.npcs.stepOut(def ? (p, side) => stepAside(p, def, side) : null);
+    g.rpg.town.clear = def ? (p) => stepAside(p, def) : null;
+  }
+  private cleared = false;
+
+  /** Gun smoke that can be looked at, a body and a half from the lens (the game's own is cut in flat facets, for across a street). */
+  private smoke(at: THREE.Vector3, dir: THREE.Vector3): void {
+    const s = this.haze;
+    if (!s) return;
+    for (let i = 0; i < 7; i++) {
+      const k = 0.25 + (i / 6) * 2.1;
+      s.puff({ at: _d.copy(at).addScaledVector(dir, 0.05 + i * 0.035), vel: new THREE.Vector3(dir.x * k + (Math.random() - 0.5) * 0.3, dir.y * k + 0.12 + Math.random() * 0.2, dir.z * k + (Math.random() - 0.5) * 0.3), size: 0.08, grow: 5, life: 1.7 + Math.random() * 0.6, alpha: 0.42, rise: 0.16, drag: 1.7, white: 0.75, swell: 0.08 });
+    }
+  }
+  private haze: Steam | null = null;
 
   private show(st: Stand, on: boolean): void {
     if (st.shown === on) return;
@@ -297,6 +349,42 @@ export class Duels implements System {
       s.textContent = sub;
       this.word.appendChild(s);
     }
+  }
+
+  /** Their first duel: what to do now, under the ring. */
+  private teach(at: Moment | null): void {
+    const on = !!at && !!this.run?.learning;
+    this.told.classList.toggle('on', on);
+    if (on) this.told.textContent = lesson(at, hintDevice(input.device, this.g.hud.root) === 'touch');
+  }
+
+  /** The first duel holds its breath until they tap: his gun comes no higher, the muzzle stays on him. */
+  private wait(r: Run, real: number): void {
+    r.t -= real;
+    this.g.slow(0.12, 0.1);
+  }
+
+  /** Is this the first try of somebody's first duel? */
+  private first(r: Run): boolean {
+    return r.learning && !this.g.state.getFlag('duel:learnt');
+  }
+
+  /** Lost, the first time out: no bullet and no blame. Steady again, and the same words. */
+  private again(): void {
+    const g = this.g;
+    const r = this.run!;
+    const so = standoff(r.def, Math.random);
+    this.holster();
+    this.leather(r.stand, true);
+    r.stand.body.aim(0, 0);
+    g.player.anim.aim = 0;
+    g.player.anim.play('duel_ready', { exclusive: false });
+    r.stand.body.anim.play('duel_ready', { exclusive: false });
+    g.state.setFlag('duel:learnt', 1);
+    Object.assign(r, { phase: 'steady', t: 0, bell: so.bell, feints: so.feints, drew: -1, cock: 0, seed: Math.random(), shot: 'miss', shotN: 0, early: false });
+    this.ret.className = 'ret';
+    this.words('Once more');
+    this.teach('steady');
   }
 
   private blink(red = false): void {
@@ -376,7 +464,8 @@ export class Duels implements System {
       pl.anim.fire(1.3);
     }
     _c.copy(_b).sub(_a).normalize();
-    g.vfx.muzzle(_a, _c, 1.4);
+    g.vfx.muzzle(_a, _c, 1.4, fromFoe || 'none');
+    if (!fromFoe) this.smoke(_a, _c);
     g.vfx.tracer(_a, _b, 0.035);
     g.sound.cue('shot_revolver', _a);
     g.cam.shake(fromFoe ? 0.5 : 0.35);
@@ -429,6 +518,10 @@ export class Duels implements System {
         g.vfx.hit(_a, _c, true);
         st.mob = m;
         if (def.boss) m.setAggro(true);
+        else {
+          m.lies = true;
+          this.fallen = { mob: m, left: LIES };
+        }
       }
       if (!def.boss) g.state.setFlag(`duel:done:${def.id}`, 1);
       const best = g.state.setBest(def.id, Math.round(r.time * 1000) / 1000, false);
@@ -490,6 +583,8 @@ export class Duels implements System {
     this.say.classList.remove('on');
     this.ret.className = 'ret';
     this.word.className = 'word';
+    this.told.classList.remove('on');
+    this.clearStreet(null);
   }
 
   update(dt: number): void {
@@ -517,6 +612,17 @@ export class Duels implements System {
     }
     for (const st of this.stands) if (st.shown) st.body.update(dt);
 
+    this.haze?.update(dt, g.gfx.camera.position);
+
+    const f = this.fallen;
+    if (f) {
+      if (this.run || g.story?.director.scene) f.left = LIES;
+      else if ((f.left -= dt) <= 0) {
+        f.mob.lies = false;
+        this.fallen = null;
+      }
+    }
+
     const r = this.run;
     if (!r) return;
     const pl = g.player;
@@ -540,7 +646,10 @@ export class Duels implements System {
           }
           this.shot(1, (r.t - 2.5) / 1.4);
         } else if (r.t < 5.0) {
-          if (r.cut !== 2) g.sound.cue('heartbeat');
+          if (r.cut !== 2) {
+            g.sound.cue('heartbeat');
+            this.clearStreet(def);
+          }
           this.shot(2, (r.t - 3.9) / 1.1);
         } else {
           r.phase = 'steady';
@@ -548,6 +657,7 @@ export class Duels implements System {
           this.say.classList.remove('on');
           this.card.classList.remove('on');
           this.words('Steady');
+          this.teach('steady');
           this.shot(3, 0);
         }
         break;
@@ -563,6 +673,10 @@ export class Duels implements System {
           if (u >= 0 && u < 1) this.hand('him', 6.5 * Math.sin(Math.PI * u));
           else if (u >= 1 && r.t - real < f + 0.2) this.leather(st, true);
         }
+        if (tap && this.first(r)) {
+          this.again();
+          break;
+        }
         if (tap) {
           r.early = true;
           r.phase = 'lost';
@@ -577,9 +691,10 @@ export class Duels implements System {
           r.phase = 'draw';
           r.t = 0;
           this.words('Draw!', 'draw');
+          this.teach('draw');
           this.blink();
           g.sound.cue('duel_bell');
-          g.slow(0.3, def.draw + 0.3);
+          g.slow(0.3, r.draw + 0.3);
           st.body.anim.stop('duel_ready');
           this.leather(st, false);
         }
@@ -588,12 +703,14 @@ export class Duels implements System {
       case 'draw': {
         this.shot(3, 0);
         // his gun comes up over his draw time
-        st.body.aim(Math.min(1, (r.t / def.draw) * 1.15), 0);
-        this.hand('him', 33 * Math.min(1, r.t / (def.draw * 0.96)));
+        st.body.aim(Math.min(1, (r.t / r.draw) * 1.15), 0);
+        this.hand('him', 33 * Math.min(1, r.t / (r.draw * 0.96)));
         if (r.t > 0.5) this.word.className = 'word';
         if (r.drew < 0) {
+          if (!tap && r.learning && waitsForTap(r.t, -1, _c, def.zone)) this.wait(r, real);
           if (tap) {
             r.drew = r.t;
+            this.teach(null);
             this.arm();
             g.sound.cue('duel_draw');
           }
@@ -604,7 +721,12 @@ export class Duels implements System {
           this.hand('you', u * 100);
           const off = muzzleOffset(u, r.seed);
           const on = judgeShot(off, def.zone) !== 'miss';
-          this.placeReticle(off.x, off.y, on);
+          const wait = r.learning && r.t >= r.cock && waitsForTap(r.t, r.drew, off, def.zone);
+          this.placeReticle(off.x, off.y, on, wait);
+          if (wait && !tap) {
+            this.teach('aim');
+            this.wait(r, real);
+          }
           if (tap && r.t >= r.cock) {
             r.shot = judgeShot(off, def.zone);
             r.shotN++;
@@ -613,6 +735,8 @@ export class Duels implements System {
             if (r.shot !== 'miss') {
               r.time = r.t;
               r.phase = 'won';
+              this.teach(null);
+              g.state.setFlag('duel:learnt', 1);
               this.hands.get(st.body)?.finish();
               r.t = 0;
               this.ret.className = 'ret';
@@ -621,10 +745,15 @@ export class Duels implements System {
               break;
             }
             r.cock = r.t + 0.3;
+            this.teach(null);
             this.words('Missed', 'end bad');
           }
         }
-        if (r.t >= def.draw) {
+        if (r.t >= r.draw && this.first(r)) {
+          this.again();
+          break;
+        }
+        if (r.t >= r.draw) {
           r.time = r.t;
           r.phase = 'lost';
           r.t = 0;
@@ -656,7 +785,7 @@ export class Duels implements System {
   }
 
   /** Put the reticle where the muzzle points: metres off his chest, through the camera. */
-  private placeReticle(x: number, y: number, hot: boolean): void {
+  private placeReticle(x: number, y: number, hot: boolean, tell = false): void {
     const g = this.g;
     const r = this.run!;
     const cam = g.gfx.camera;
@@ -671,7 +800,7 @@ export class Duels implements System {
     const sx = (_a.x * 0.5 + 0.5) * w;
     const sy = (-_a.y * 0.5 + 0.5) * h;
     this.ret.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px)`;
-    this.ret.className = hot ? 'ret on hot' : 'ret on';
+    this.ret.className = tell ? 'ret on hot closing' : hot ? 'ret on hot' : 'ret on';
   }
 }
 

@@ -11,7 +11,7 @@ import type { TerrainChunk } from '../world/terrain';
 import type { Game } from './game';
 import { Player } from './player';
 import { Unstuck } from './unstuck';
-import { STUCK, StuckWatch, type StuckSample } from './unstuck-logic';
+import { RIDER, RiderWatch, STUCK, type StuckSample, StuckWatch } from './unstuck-logic';
 
 const DT = 1 / 60;
 /** Ground level of the little world: well over the river (layout RIVER_Y), so no spot is under water. */
@@ -411,5 +411,26 @@ describe('StuckWatch (pure)', () => {
     let k = null;
     for (let t = 0; t < 3 && !k; t += DT) k = w.feed(at({ grounded: false, footing: false, y: 10 + Math.sin(t * 3) * 2, push: 1 }), DT);
     expect(k).toBeNull();
+  });
+});
+
+describe('a rider going nowhere', () => {
+  const dt = 1 / 60;
+  /** Seconds until it first asks, riding `step` metres a frame round a middle. */
+  const asks = (w: RiderWatch, push: number, at: (t: number) => [number, number], secs = 12): number[] => {
+    const out: number[] = [];
+    for (let t = 0; t < secs; t += dt) if (w.feed(...at(t), push, dt)) out.push(t);
+    return out;
+  };
+  it('asks when she has been pushed a while and is still where she was, and again later, not every frame', () => {
+    const a = asks(new RiderWatch(), 1, (t) => [Math.sin(t * 3) * 0.6, Math.cos(t * 3) * 0.6]);
+    expect(a[0]).toBeGreaterThan(RIDER.hold - 0.1);
+    expect(a[0]).toBeLessThan(RIDER.hold + 0.2);
+    expect(a.length).toBeLessThanOrEqual(4);
+    expect(a[1]! - a[0]!).toBeGreaterThan(RIDER.again - 0.2);
+  });
+  it('asks nothing of one who gets along, or of one who stands and looks about', () => {
+    expect(asks(new RiderWatch(), 1, (t) => [t * 1.2, 0])).toEqual([]);
+    expect(asks(new RiderWatch(), 0, () => [0, 0])).toEqual([]);
   });
 });

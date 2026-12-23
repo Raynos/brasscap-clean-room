@@ -16,6 +16,26 @@
 }
 #ui:not(.story-on) #story .hint small { font-size: 16px; }
 #ui.portrait:not(.story-on) #story .hint.on { top: calc(var(--st) + 44px) !important; max-width: 65%; left: 38%; }
+/* Let the rider see over their hat. Spoken lines in play sit under the
+   objective. Leave the director's letterboxed scenes in their own layout. */
+#ui.portrait:not(.story-soft) #story:not(.held) .sub {
+  top: calc(var(--st) + 132px);
+  bottom: auto;
+  padding: 4px 0 6px;
+  background: linear-gradient(90deg, transparent, #190e09bf 18% 82%, transparent);
+  text-wrap: balance;
+}
+#ui.portrait:not(.story-soft):has(.target.on, .bossbar.on) #story:not(.held) .sub {
+  top: calc(var(--st) + var(--row-say, 205px));
+}
+#ui.portrait:not(.story-soft):has(.target.on, .bossbar.on) #story:not(.held) .hint.on + .sub {
+  top: calc(var(--st) + var(--row-say, 205px) + 84px);
+}
+/* Pause the card's fade along with its time in the HUD queue. */
+#ui .banner.held { visibility: hidden; animation-play-state: paused; }
+#ui.ph.portrait:not(.story-soft, .fallen):has(.target.on, .bossbar.on):has(#story:not(.held) .sub.on) > :is(.feed, .coach) {
+  top: calc(var(--st) + var(--row-say) + 84px);
+}
 #ui:not(.story-on):has(.target.on, .bossbar.on) #story .hint.on { top: calc(var(--st) + var(--row-say, 20%)) !important; }
 #ui:not(.story-on) #story .hint.on:has(small) { animation: tuck-heading 0s 3s forwards; }
 @keyframes tuck-heading { to { font-size: 0; line-height: 0; } }
@@ -111,22 +131,59 @@
 }
 #ui.ph.landscape:has(.foe-fx:not(:empty)) { --row-say: 130px; }
 
-/* Desktop rack wakes on input, including a mouse coming back to the menu. */
-#ui.desktop .menu { transition: opacity .25s; }
+/* The rack is a strip of key tabs. Leave the middle of each picture clear
+   and put the key below it, even for the two mouse buttons. */
+#ui.desktop :is(.actions, .menu) { transition: opacity .24s; }
 #ui.desktop .menu .mb { width: 50px; height: 50px; }
-#ui.desktop .menu .mb kbd, #ui.desktop .btn .key { font-size: 12px; line-height: 14px; }
-#ui.desktop .actions { border-block: 2px solid #ce9a53; background: #21120eea; gap: 7px; }
-#ui.desktop .actions .btn { border-radius: 50%; border-color: #e8c079; }
-#ui.desktop .actions .btn .cd { border-radius: inherit; }
-#ui.desktop:not(.bar-idle) .actions { opacity: 1; translate: none; }
-#ui.desktop.bar-idle :is(.actions, .menu):not(:focus-within) {
-  opacity: 0;
-  pointer-events: none;
-  visibility: hidden;
+#ui.desktop .menu .mb kbd { font-size: 13px; line-height: 15px; }
+#ui.desktop .actions {
+  border-block: 3px double #ce9a53;
+  background: linear-gradient(#542e1af5, #21120ef5);
+  gap: 4px;
+  padding: 4px 9px;
 }
-#ui.desktop .menu .mb:focus-visible { outline: 3px solid #fff1ae; }
+#ui.desktop .actions .btn { border-radius: 6px; border-color: #976b3a; cursor: pointer; }
+#ui.desktop .actions .btn.big { border-color: #e8c079; }
+#ui.desktop .actions .btn .ic { margin: 0 0 16px; width: 54%; height: 54%; }
+#ui.desktop .actions .btn .key {
+  inset: auto 0 0;
+  border: none;
+  border-top: 1px solid #785431;
+  border-radius: 0 0 5px 5px;
+  font: bold 13px/16px var(--f-body);
+  padding: 0;
+  background: #1e100c;
+  color: #ffebbe;
+}
+#ui.desktop .actions .btn .n { bottom: auto; right: -2px; top: -2px; }
+#ui.desktop .actions .btn .cd { border-radius: inherit; }
+#ui.desktop .actions .btn .cdn { bottom: 16px; }
+#ui.desktop .actions .btn:hover { border-color: #ffe9ac; }
+#ui.desktop.bar-idle :is(.actions, .menu):not(:has(:focus-visible)) {
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity .24s, visibility 0s linear .24s;
+}
+#ui.desktop.bar-idle :is(.actions, .menu):not(:has(:focus-visible)) button { pointer-events: none; }
+#ui.desktop :is(.actions .btn, .menu .mb):focus-visible { outline: 3px solid #fff1ae; }
+#ui.desktop:has(> .pn.talking) > :is(.actions, .menu, .plate, .ammo, .rider-fx, .foe-fx) {
+  visibility: hidden;
+  transition: none;
+}
+@media (max-width: 1240px) {
+  #ui.desktop .menu { display: grid; grid-template-columns: repeat(3, auto); }
+}
+@media (max-width: 1000px) {
+  #ui.desktop .menu { grid-template-columns: repeat(2, auto); bottom: 105px; }
+}
+@media (max-width: 700px) {
+  #ui.desktop .actions { width: max-content; max-width: 111vw; flex-wrap: wrap; justify-content: center; }
+  #ui.desktop .menu { bottom: 170px; }
+  #ui.desktop > .plate { bottom: 152px; }
+  #ui.desktop .rider-fx { bottom: 174px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  #ui :is(.feed .t, .banner, .prompt, .actions, .menu, .tracker, .target, .bossbar) {
+  #ui :is(.feed .t, .banner, .prompt, .actions, .menu, .tracker, .target, .bossbar, .plate) {
     transition: none !important;
     transform-origin: center;
   }
@@ -155,3 +212,28 @@
 #ui .gun-guide.left { left: calc(6px + var(--sl)); }
 #ui .gun-guide.right { right: calc(6px + var(--sr)); flex-direction: row-reverse; }
 #ui.ph.fp .gun-guide.ahead { right: calc(12px + var(--sr)); top: calc(62px + var(--st)) !important; }
+
+/* Ink on brass. The diamond's point lands on the projected walking mark. */
+#ui .waymark { display: none; }
+#ui:not(.fallen,.fp) .waymark:not([hidden]),
+#ui.desktop.fp:not(.fallen) .waymark:not([hidden]),
+#ui.ph.fp:not(.fallen) .waymark[data-sign]:not([data-sign=""],[hidden]) {
+  display: block;
+  position: absolute;
+  width: 13px;
+  height: 13px;
+  transform: translate(-50%,-100%);
+  pointer-events: none;
+  filter: drop-shadow(0 1px 1px #291408);
+}
+#ui .waymark::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: rotate(45deg);
+  background: #f8c254;
+  border: 1.5px solid #421e0d;
+  box-shadow: inset 0 0 0 1px #ffe9a5;
+}
+#ui .waymark[data-sign]:not([data-sign=""]) { width: 25px; height: 25px; }
+#ui .waymark svg { position: absolute; width: 100%; height: 100%; color: #391a0b; }

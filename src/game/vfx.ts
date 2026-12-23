@@ -1,17 +1,21 @@
 // Everything that flashes, drifts, flies and fades: one particle pool, bullet
 // tracers, blade trails, shock rings and the fires that burn in camps.
 import * as THREE from 'three';
+import { changedPrefix } from '../render/stream';
 import { lights } from '../render/lit';
 import { atmo } from '../render/atmosphere';
 import { fxLight } from '../base/ports';
 import { bedAt, BEDS, dip } from '../world/beds';
 import { RIVER_Y } from '../world/layout';
+import { Spent } from './spent';
 import { airCuts } from './vfx-air';
 import type { Surface } from './vfx-surface';
 
 const MAX = 2600;
 const MAX_TRACERS = 40;
 const MAX_RINGS = 12;
+const FOAM: Rgb = [1.25, 1.63, 1.84];
+const SURGE: Rgb = [0.22, 0.56, 0.68];
 const MAX_PUFFS = 30;
 
 const VERT = /* glsl */ `
@@ -166,8 +170,8 @@ export class Facets {
     this.pos = new Float32Array(max * 9);
     this.col = new Float32Array(max * 12);
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    g.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.StreamDrawUsage));
+    g.setAttribute('color', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.StreamDrawUsage));
     this.mesh = new THREE.Mesh(
       g,
       new THREE.ShaderMaterial({
@@ -236,8 +240,8 @@ export class Facets {
     this.mesh.visible = this.n > 0;
     if (!this.n) return;
     this.mesh.geometry.setDrawRange(0, this.n * 3);
-    (this.mesh.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (this.mesh.geometry.attributes.color as THREE.BufferAttribute).needsUpdate = true;
+    changedPrefix(this.mesh.geometry.attributes.position as THREE.BufferAttribute, this.n * 3);
+    changedPrefix(this.mesh.geometry.attributes.color as THREE.BufferAttribute, this.n * 3);
   }
 }
 
@@ -456,6 +460,7 @@ const MARK_COL: Rgb = [0.13, 0.06, 0.04];
 const HOLE_COL: Rgb = [0.05, 0.03, 0.02];
 
 export class Vfx {
+  readonly spent = new Spent();
   private ps: P[] = [];
   private free = new Uint16Array(MAX);
   private livePs = new Uint16Array(MAX);
@@ -482,7 +487,7 @@ export class Vfx {
    */
   ground: ((x: number, y: number, z: number) => number) | null = null;
   // rings
-  private rings: { at: THREE.Vector3; color: Rgb; t: number; life: number; r0: number; r1: number; live: boolean }[] = [];
+  private rings: { at: THREE.Vector3; color: Rgb; t: number; life: number; r0: number; r1: number; lift: number; live: boolean }[] = [];
   private fires: THREE.Vector3[] = [];
   private fireAcc = 0;
   private readonly writers: Facets[] = [];
@@ -496,9 +501,9 @@ export class Vfx {
     this.col = new Float32Array(MAX * 4);
     this.size = new Float32Array(MAX);
     this.geo = new THREE.BufferGeometry();
-    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.DynamicDrawUsage));
-    this.geo.setAttribute('aCol', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.DynamicDrawUsage));
-    this.geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.DynamicDrawUsage));
+    this.geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3).setUsage(THREE.StreamDrawUsage));
+    this.geo.setAttribute('aCol', new THREE.BufferAttribute(this.col, 4).setUsage(THREE.StreamDrawUsage));
+    this.geo.setAttribute('aSize', new THREE.BufferAttribute(this.size, 1).setUsage(THREE.StreamDrawUsage));
     this.mat = new THREE.ShaderMaterial({
       uniforms: { uScale: { value: 600 } },
       vertexShader: VERT,
@@ -529,13 +534,17 @@ export class Vfx {
       this.marks.push({ live: false, kind: 'scuff', at: new THREE.Vector3(), n: new THREE.Vector3(0, 1, 0), u: new THREE.Vector3(1, 0, 0), size: 1, t: 0, life: 1, seed: 0, alpha: 1 });
 
     for (let i = 0; i < MAX_RINGS; i++)
-      this.rings.push({ at: new THREE.Vector3(), color: [0, 0, 0], t: 0, life: 0.4, r0: 0.5, r1: 4, live: false });
+      this.rings.push({ at: new THREE.Vector3(), color: [0, 0, 0], t: 0, life: 0.4, r0: 0.5, r1: 4, lift: 0, live: false });
   }
   setFires(f: THREE.Vector3[]): void {
     this.fires = f;
   }
 
   // ------------------------------------------------------------ emitters
+  eject(at: THREE.Vector3, side: THREE.Vector3, shell: boolean): void {
+    this.spent.toss(at, side, shell);
+  }
+
   burst(at: THREE.Vector3, o: Burst): void {
     for (let i = 0; i < o.n; i++) {
       if (this.alive >= MAX) return;
@@ -591,16 +600,45 @@ export class Vfx {
 
   /** A passing section of the Queen's spine, at the bank or waterline.
    * Strength is 0..1. At 70 ms between contacts the rings peak at nine. */
-  queenWake(at: THREE.Vector3, water: boolean, strength: number): void {
+  queenWake(at: THREE.Vector3, water: boolean, strength: number, jaw?: THREE.Vector3,
+    breach?: { centre: THREE.Vector3; radius: number }): void {
     const k = THREE.MathUtils.clamp(strength, 0, 1);
     if (!k) return;
     if (water) {
-      this.ring(at, 0.25, 0.8 + 1.55 * k, 0.62, [0.56, 1.25, 1.56]);
+      if (breach && breach.radius > 0) {
+        const radius = breach.radius;
+        this.ring(breach.centre, radius, radius + 0.62 + 1.4 * k, 0.49, FOAM, Math.min(radius, 1.4) * (0.24 + 0.41 * k));
+      } else this.ring(at, 0.25, 0.8 + 1.55 * k, 0.62, [0.56, 1.25, 1.56]);
+      // Take the drip from the wake's allowance, even at the weakest stroke.
+      if (jaw) this.burst(jaw, {
+        shape: 'drop', n: 1, speed: [0.12, 0.55], up: -0.66,
+        life: [0.48, 0.7], size: [0.09, 0.12 + 0.06 * k],
+        color: [0.64, 1.48, 1.86], gravity: 12, alpha: 0.91,
+      });
+      const first = this.alive;
       this.burst(at, {
-        shape: 'drop', n: Math.ceil(11 * k), spread: 0.4, speed: [2, 3 + 4.5 * k],
+        shape: 'drop', n: Math.ceil(11 * k) - (jaw ? 1 : 0), spread: 0.4, speed: [2, 3 + 4.5 * k],
         dir: up, cone: 1.14, life: [0.34, 0.8], size: [0.105, 0.22 + 0.11 * k],
         color: [0.64, 1.48, 1.86], gravity: 16, alpha: 0.91,
       });
+      // Throw spray off the outside of the scales. Leave the jaw drip alone.
+      if (breach && breach.radius > 0) {
+        const phase = Math.random() * Math.PI * 2;
+        for (let j = first; j < this.alive; j++) {
+          const p = this.ps[this.livePs[j]];
+          const angle = phase + (j - first) * 2.4;
+          const x = Math.cos(angle), z = Math.sin(angle);
+          const radius = breach.radius + 0.1 + 0.12 * p.s0;
+          p.x = breach.centre.x + radius * x;
+          p.y = breach.centre.y + 0.18;
+          p.z = breach.centre.z + radius * z;
+          const out = 0.85 + 0.6 * Math.hypot(p.vx, p.vz);
+          p.vx = x * out;
+          p.vz = z * out;
+          p.vy += 1;
+          p.r += 0.55;
+        }
+      }
       return;
     }
     this.dust(at, k * 1.75);
@@ -793,13 +831,15 @@ export class Vfx {
    * to the lens), smoke that hangs for a second, a wink of light. `smoke` false: fired from the
    * drifter's own hands in first person, a hand from the eye.
    */
-  muzzle(at: THREE.Vector3, dir: THREE.Vector3, power = 1, smoke = true, gun = ''): void {
+  muzzle(at: THREE.Vector3, dir: THREE.Vector3, power = 1, smoke: boolean | 'none' = true, gun = ''): void {
     const own = !smoke;
     const dist = at.distanceTo(this.eye);
     const rifle = gun === 'lever' || gun === 'buffalo' || gun === 'rifle';
     const split = gun === 'coachgun' || (!gun && power >= 1.5);
-    const k = THREE.MathUtils.clamp(dist * 0.072, 0.078, 0.34) * (split ? 1.58 : 1);
-    this.star(at, { n: 5, r: k, w: k * (rifle ? 0.077 : 0.13), life: 0.05, hole: 0.06, dir, tongue: k * 1.91, core: 0.23, c0: [2.1, 0.47, 0.05], c1: [4.3, 2.15, 0.54], add: true, tip: 0, near: !own });
+    // (over the shoulder of whoever fires it the star's middle is a flat plate a hand across: rays alone, and small)
+    const close = smoke === 'none';
+    const k = THREE.MathUtils.clamp(dist * 0.072, 0.078, 0.34) * (split ? 1.58 : close ? 0.55 : 1);
+    this.star(at, { n: 5, r: k, w: k * (rifle ? 0.077 : 0.13), life: 0.05, hole: 0.06, dir, tongue: close ? k * 0.9 : k * 1.91, core: close ? 0 : 0.23, c0: [2.1, 0.47, 0.05], c1: [4.3, 2.15, 0.54], add: true, tip: 0, near: !own });
     if (split) {
       for (let s = -1; s <= 1; s += 2) {
         _p4.copy(dir).addScaledVector(_u, s * 0.245).normalize();
@@ -810,8 +850,9 @@ export class Vfx {
     // it was sand-coloured on sand, and eight frames of firing showed none. It is cut from flat pale
     // facets of its own.) His own leaves the barrel a hand's breadth across and is thinned to nothing
     // within an arm's length of the lens, so no puff ever blanks the view.
-    if (smoke) this.smoke(at, dir, Math.round(3 * power), 0.06 * power, 0.25 * power, 3.4, 0.36, 0.9);
-    else this.smoke(_b.copy(at).addScaledVector(dir, 0.35), dir, Math.round(4 * power), 0.03 * power, 0.13 * power, 5, 0.34, 1.5);
+    // ('none': whoever fired it brings a smoke of their own)
+    if (smoke === true) this.smoke(at, dir, Math.round(3 * power), 0.06 * power, 0.25 * power, 3.4, 0.36, 0.9);
+    else if (!smoke) this.smoke(_b.copy(at).addScaledVector(dir, 0.35), dir, Math.round(4 * power), 0.03 * power, 0.13 * power, 5, 0.34, 1.5);
     // (sparks from a barrel a hand from the eye are specks, not the lamps they would be at their size across the street)
     const near = THREE.MathUtils.clamp(dist / 6, 0.14, 1);
     this.burst(at, { n: Math.round(3 * power), speed: [3, 11], dir, cone: 0.7, life: [0.12, 0.3], size: [0.035 * near, 0.07 * near], color: [9, 5.2, 1.6], add: true, gravity: 16, drag: 1.2 });
@@ -819,7 +860,12 @@ export class Vfx {
   }
 
   /** Gun smoke: `n` cuts of it thrown along `dir`, each swelling from `r0` to `r1` metres as it slows and rises. */
-  private smoke(at: THREE.Vector3, dir: THREE.Vector3, n: number, r0: number, r1: number, speed: number, alpha: number, scatter = 0.5): void {
+  /** Small enough to thin at arm's length, clear of the front sight. */
+  barrelSmoke(at: THREE.Vector3, drift: THREE.Vector3) {
+    this.smoke(at, drift, 1, 0.012, 0.046, 0.55, 0.24, 0.08, 0.16);
+  }
+
+  private smoke(at: THREE.Vector3, dir: THREE.Vector3, n: number, r0: number, r1: number, speed: number, alpha: number, scatter = 0.5, lift = 0.74): void {
     for (let i = 0; i < n; i++) {
       const p = this.puffs[this.puffAt]!;
       this.puffAt = (this.puffAt + 1) % MAX_PUFFS;
@@ -834,7 +880,7 @@ export class Vfx {
       p.vx = dir.x * sp + (Math.random() - 0.5) * scatter;
       p.vy = dir.y * sp + (Math.random() - 0.3) * scatter * 0.8;
       p.vz = dir.z * sp + (Math.random() - 0.5) * scatter;
-      if (i < 2) p.vy += 0.74;
+      if (i < 2) p.vy += lift;
       p.r0 = r0 * (0.8 + 0.4 * Math.random());
       p.r1 = r1 * (0.55 + 0.9 * k);
       p.a = alpha;
@@ -863,7 +909,7 @@ export class Vfx {
     t.live = true;
   }
 
-  ring(at: THREE.Vector3, r0: number, r1: number, life = 0.4, color: [number, number, number] = [3, 2.2, 1.4]): void {
+  ring(at: THREE.Vector3, r0: number, r1: number, life = 0.4, color: [number, number, number] = [3, 2.2, 1.4], lift = 0): void {
     const r = this.rings.find((x) => !x.live);
     if (!r) return;
     r.live = true;
@@ -871,6 +917,7 @@ export class Vfx {
     r.life = life;
     r.r0 = r0;
     r.r1 = r1;
+    r.lift = lift;
     r.at.copy(at);
     r.at.y += 0.034;
     rgb(r.color, color[0], color[1], color[2]);
@@ -1093,6 +1140,7 @@ export class Vfx {
     _u.setFromMatrixColumn(camera.matrixWorld, 1);
     this.drawMarks(dt);
     airCuts(fc, eye, _f, _r, _u);
+    this.spent.draw(dt, fc, eye, _f, _r, _u, this.ground);
     for (const writer of this.writers) fc.append(writer);
 
     // integrate
@@ -1134,9 +1182,9 @@ export class Vfx {
       n++;
     }
     this.geo.setDrawRange(0, n);
-    (this.geo.attributes.position as THREE.BufferAttribute).needsUpdate = true;
-    (this.geo.attributes.aCol as THREE.BufferAttribute).needsUpdate = true;
-    (this.geo.attributes.aSize as THREE.BufferAttribute).needsUpdate = true;
+    changedPrefix(this.geo.attributes.position as THREE.BufferAttribute, n);
+    changedPrefix(this.geo.attributes.aCol as THREE.BufferAttribute, n);
+    changedPrefix(this.geo.attributes.aSize as THREE.BufferAttribute, n);
 
     const scale = this.mat.uniforms.uScale!.value as number;
     for (const t of this.tracers) {
@@ -1358,6 +1406,39 @@ export class Vfx {
       }
       const e = 1 - (1 - u) * (1 - u);
       const s = r.r0 + (r.r1 - r.r0) * e;
+      if (r.lift > 0) {
+        // One displaced ridge in the ordinary ripple slot. Its uneven white
+        // crest rides out on a blue shoulder and settles back into the river.
+        const fade = (1 - u) * (1 - u);
+        const h = r.lift * fade * (0.71 + Math.min(0.69, u * 5));
+        const w = Math.min(r.r0 * 0.57, 0.2 + r.lift * 0.52) * (1 - u * 0.58);
+        for (let i = 0; i <= 16; i++) {
+          const a = i * Math.PI / 8;
+          const chop = Math.sin(5 * a + r.at.x + 3 * u) * 0.45 + Math.sin(7 * a + r.at.z) * 0.34;
+          _a.set(Math.cos(a), 0, Math.sin(a));
+          const radius = s + 1.4 * w * chop;
+          _p4.copy(r.at).addScaledVector(_a, radius - w);
+          _p5.copy(r.at).addScaledVector(_a, radius - 0.38 * w);
+          _p6.copy(r.at).addScaledVector(_a, radius + (0.47 + chop * 0.48) * w);
+          _p7.copy(r.at).addScaledVector(_a, radius + 1.3 * w);
+          _p5.y += h * (1 + chop);
+          _p6.y += h * (0.67 + 0.8 * chop);
+          if (i) {
+            fc.tri(_p0, _p1, _p4, SURGE, 0, fade, 0);
+            fc.tri(_p4, _p1, _p5, SURGE, 0, fade, fade);
+            const froth = fade * THREE.MathUtils.clamp(0.72 + 1.5 * chop, 0.09, 1);
+            fc.tri(_p1, _p2, _p5, r.color, froth);
+            fc.tri(_p5, _p2, _p6, r.color, froth);
+            fc.tri(_p2, _p3, _p6, SURGE, fade, 0, fade);
+            fc.tri(_p6, _p3, _p7, SURGE, fade, 0, 0);
+          }
+          _p0.copy(_p4);
+          _p1.copy(_p5);
+          _p2.copy(_p6);
+          _p3.copy(_p7);
+        }
+        continue;
+      }
       const alpha = -(1 - u) * (1 - u);
       for (let i = 0; i < 24; i++) {
         const angle = i * Math.PI / 12, next = (i + 1) * Math.PI / 12;

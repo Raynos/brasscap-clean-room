@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
 import { LAYER_SHADOW_MOVE } from '../render/shadows';
 import { QueenBody, restingPose } from './queenBody';
 import { count, jaw, loosePlates, pitch } from './queenShell';
@@ -66,6 +67,120 @@ describe('the silver skin', () => {
     expect(q.wet.value).toBe(0);
     q.dispose();
   });
+  it('carries a crest down the cars at 0.30 s per joint, then settles when limp', () => {
+    const q = new QueenBody(), p = restingPose();
+    p.bore = true;
+    p.end = 44;
+    for (let k = 0; k < 16; k++) {
+      p.t = k / 5;
+      q.pose(p);
+      const at = q.spine[7]!.position.clone();
+      p.t += 0.9;
+      q.pose(p);
+      const next = q.spine[10]!.position;
+      expect(next.x).toBeCloseTo(at.x, 5);
+      expect(next.y).toBeCloseTo(at.y, 5);
+      expect(at.z - next.z).toBeCloseTo(pitch * 3);
+    }
+    p.bend = 0.016;
+    p.limp = 1;
+    q.pose(p);
+    const tip = q.spine[count - 1]!.position.clone();
+    p.t += 1.5;
+    q.pose(p);
+    expect(tip.distanceTo(q.spine[count - 1]!.position)).toBeLessThan(1e-5);
+    expect(tip.x).toBeGreaterThan(12);
+    expect(tip.length()).toBeLessThan(65);
+    q.dispose();
+  });
+
+  it('places the wake on the posed spine and follows the lower jaw through a bite', () => {
+    const q = new QueenBody(), p = restingPose();
+    q.mesh.position.set(120, 8.2, -230);
+    q.mesh.rotation.y = 1.3;
+    const east = new Vector3(), west = new Vector3(), center = new Vector3();
+    expect(q.wakeAt(east, 8.2, 0)).toBe(false);
+    p.raised = 1;
+    for (const t of [0, 0.6, 1.5, 2.1]) {
+      p.t = t;
+      q.pose(p);
+      expect(q.wakeAt(east, 8.2, 0)).toBe(true);
+      expect(q.wakeAt(west, 8.2, Math.PI)).toBe(true);
+      expect(east.y).toBe(8.2);
+      expect(east.distanceTo(west)).toBeGreaterThan(5);
+      center.lerpVectors(east, west, 0.5);
+      expect(q.breach.centre.distanceTo(center)).toBeLessThan(1e-5);
+      expect(q.breach.radius).toBeCloseTo(west.distanceTo(center));
+      const i = q.spine.findIndex(b => b.position.y < 0);
+      const a = q.spine[i - 1]!.position, b = q.spine[i]!.position;
+      const crossing = a.clone().lerp(b, a.y / (a.y - b.y));
+      expect(q.mesh.localToWorld(crossing).distanceTo(center)).toBeLessThan(1e-5);
+    }
+    const shut = q.dripAt(new Vector3(), 1);
+    p.jaw = 0.85;
+    q.pose(p);
+    const open = q.dripAt(new Vector3(), 1);
+    expect(open.y).toBeLessThan(shut.y - 1.5);
+    expect(open.distanceTo(q.dripAt(west, -1))).toBeCloseTo(2.26);
+    q.dispose();
+  });
+
+  it('shows fractures at either distance and frees a ledge from the moving spine', () => {
+    const q = new QueenBody(), p = restingPose();
+    p.raised = 1;
+    q.pose(p);
+    const plate = q.plates[0]!, hinge = plate.position.clone();
+    const whole = q.near.drawRange.count;
+    expect(whole).toBeLessThan(q.near.index!.count);
+    expect(q.far.drawRange.count).toBeLessThan(q.far.index!.count);
+    q.fracture(2);
+    p.t = 1;
+    q.pose(p);
+    for (const geo of [q.near, q.far]) {
+      expect(geo.drawRange.count).toBe(geo.index!.count);
+      expect(geo.attributes.position.array.every(Number.isFinite)).toBe(true);
+    }
+    expect(plate.position.equals(hinge)).toBe(true);
+    q.fracture(3);
+    p.t = 1.41;
+    q.pose(p);
+    expect(Math.abs(plate.rotation.y)).toBeGreaterThan(0.5);
+    p.t += 0.02;
+    q.pose(p);
+    const start = plate.getWorldPosition(new Vector3());
+    q.mesh.position.set(5, 0, 3);
+    p.t += 0.04;
+    q.pose(p);
+    expect(plate.getWorldPosition(new Vector3()).distanceTo(start)).toBeLessThan(0.45);
+    expect(q.plates[1]!.scale.x).toBe(1);
+    q.fracture(1);
+    p.t += 3;
+    q.pose(p);
+    expect(q.plates.every(b => b.scale.x < 0.001)).toBe(true);
+    expect(q.near.drawRange.count).toBeGreaterThan(whole);
+    q.dispose();
+  });
+
+  it('releases the full length along the river without stretching the skin', () => {
+    const q = new QueenBody(), p = restingPose();
+    p.raised = 1;
+    for (let i = 0; i <= 32; i++) {
+      p.limp = i / 32;
+      p.t = 0.5 * p.limp;
+      q.pose(p);
+      for (let k = 1; k < count; k++) expect(q.spine[k]!.position.distanceTo(q.spine[k - 1]!.position)).toBeCloseTo(pitch, 5);
+    }
+    expect(q.eyeLight.value).toBe(0);
+    expect(q.spine[0]!.position.y).toBeLessThan(1);
+    expect(Math.abs(q.spine[count - 1]!.position.x)).toBeGreaterThan(45);
+    expect(Math.max(...q.spine.map(b => Math.abs(b.position.y)))).toBeLessThan(3);
+    q.mesh.position.y = 4;
+    q.soak(8.2);
+    q.pose(p);
+    expect(q.spine[0]!.getWorldPosition(new Vector3()).y).toBeCloseTo(8.35);
+    q.dispose();
+  });
+
   it('keeps a pair of amber eyes, hinged teeth and a dark throat at either distance', () => {
     const q = new QueenBody();
     for (const g of [q.near, q.far]) {

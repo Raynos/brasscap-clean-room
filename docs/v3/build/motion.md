@@ -19,61 +19,61 @@ into turns, brace to stop and rest with one foot out and one knee soft.
 
 ## Town
 
-Ten staff work at ten of Town's 26 marks. Quest givers keep their routes.
-The bearing knee averaged 6.7–7.1 degrees of bend, down from 35–53, except
-when sawing. At six heights and two scales the worst grip error fell from
-130 mm to 6.3 mm. The brush follows the moving barrel. Rays into the hide
-measured 15.23 mm worst gap, down from 43 mm. Between strokes each job has
-a second action. Worst grip error there was 4.35 mm, boot drift 0.255 mm.
-Arrivals can catch the eye of the reader, bartender or dealer.
+Staff cover twelve of 28 marks. tools/look/workRoutes.ts reached all 28
+from Main Street on a 15 cm grid. The bearing knee bends 6.7–7.1° except
+when sawing. Across six heights and two scales, worst grip error fell from
+130 to 6.3 mm. The brush followed the mare within 15.23 mm. Each job varies.
+At 3 m the five walks show 39–46 mm of shoulder dip against the belt, up
+from 15–32 mm. Both dresses hid the knees in all 55 front views apiece.
 
-tools/look/workRoutes.ts reached all 26 spots from Main Street on a 15 cm
-grid through baked colliders with 46 cm steps and 1.72 m headroom. The
-closest approach to the chair was 49 cm from its centre, elsewhere under
-13 cm. The staff start at their posts. The grid does not simulate traffic.
+At a shot, walkers duck, look at the source and run to the nearest door.
+The test walker dropped 52 cm, looked up 15 cm and ran at 4.68 m/s. They
+return after 20 quiet seconds. No trousers showed through the skirt above
+15 cm in 55 views. At Fitch's the worker leaves his hammer, rounds the counter
+and shuts the two leaves half a second apart. Peak hand error was 5.5 mm.
 
-## Seats and speech
+Mare calls anim.pet(dog). The drifter kneels and strokes the moving crown
+for two seconds. The live dog test measured a 28.2 mm peak gap at 30/60 fps.
 
-Nine coach poses fit the seat and cuff marks. In 121 ticks the worst wrist
-error was under 0.01 mm. The seated rifle lies across the lap. A long coat
-folds over the knees on a bench and hangs down behind the stool. The coach
-strip uses stand-ins at the passenger sizes. Scenes places the actual cast.
-Throwing at 20 fixed phases took the coat to 119.004 mm of the 125 mm
-stretch limit. The old wind-up could reach 125.25 mm.
+## Seats, speech and scenes
 
-All 19 named townspeople have different pairs of gestures. Listeners look
-at the speaker's head. The two accents follow the first and last phrase
-when there is no recorded level. A cut releases both actors. The held shots
-stay quiet, except for Amos's right palm at the card table.
+Nine coach poses fit the seats and cuff marks within 0.01 mm at the wrist.
+A seated rifle lies across the lap. The coat folds at the bench and hangs
+behind a stool. Throwing at 20 fixed phases reached 119.004 mm of the
+125 mm seam limit. Each of 19 speakers has two gestures. Listeners follow
+the speaker. Without recorded levels the first and last phrases set accents.
 
-## Lever and reins
-
-Use anim.grip('R', grip) on the 32 mm shaft, +Y along the handle, centre
-1.28 m above the floor, and pass null on release. The three looks share
-one reach. At 92%, 100% and 108% scale through ±22°, wrist axis error fell
-from 30.3° at the first stop to below 0.001° throughout. The studio uses
-a shaft at Props' dimensions. At four gaits the reins stayed within 0.05 mm
-of centre, with 51.5 mm between curled fingers and thumbs up. Drawing,
-throwing and dismounting free the hands.
-
-## Acting
-
+Use anim.grip('R', grip) on a 32 mm shaft with +Y along the handle. Pass
+null to release. At 92%, 100% and 108% scale through ±22°, wrist axis error
+stayed below 0.001°. Reins stayed within 0.05 mm of centre at four gaits.
 Use anim.play(name, {onEvent}) and anim.acting.marks. Call stop on a cut.
-[The strips](choices/motion/) put the boards beside eight moments on three
-bodies. Tools, lamps and furniture are stand-ins. Scenes places the cast.
-The Deacon pulls 457 mm. Bess leaves the shovel, then takes up the maul.
-Hobb lights the fuse. Pim holds the lantern through the wall lift. Three
-picks stop in order. Crowe walks 1.214 m. Sam sees you from the winch.
-The coach uses the nine seats. Ruth lifts the chain to shield Hanna.
-The Count follows story/roll.ts. The book waits for a tap. Eleven tags
-land in order. The hats on these three bodies are sewn on, so they bow.
-Four lifts and a return to the band were tested on a stand-in hat bone.
-Reproduce with tools/look/acting.mjs and the clip names in chars/acting.ts.
+Scenes places the cast. tools/look/acting.mjs uses stand-in furniture and
+props. The Count waits for a tap and lays eleven tags in order. A hat
+lifts from its band where a hat bone exists. Others bow.
+
+## Fights
+
+The four bosses warn on the mark tick, show the pose by 150 ms and keep
+building until release. The valve and maul stayed within 5.2 mm of the hands.
+Four wound sites have different reactions. The catching step is 33 cm for
+the chest and 24 cm elsewhere. A killing head shot launches the hat. A body
+over a ledge slides off. In the step test both boots settled within 3 mm.
+The gang signals, peeks, reloads after a burst and reacts to losing a leader.
+Reload follows roundsIn within 0.30 mm. The boot leads the cut by 24 cm.
+The roll stays grounded through the tuck. Fight rules and timing are unchanged.
+In a duel, Jim's peak boot height error fell from 484 mm to under 0.001 mm.
+A shot takes the rider sideways. One boot holds the iron for 0.15 s, even
+at a charge. The mare runs on until the game retires the fallen rider.
+Every third roll slips the courier's hat between her shoulders. She lifts it
+by the left brim after 1.5 seconds of calm. The hand stayed within 1 mm
+of the mark on two lifts in six rolls. People will add the visible cord.
 
 ## Cost and proof
 
-Warm CPU per update on this Mac was 0.006–0.009 ms for gait and idle,
-0.006–0.032 ms for jobs and 0.007–0.009 ms for speech. A loaded wall-clock
-sample exceeded 0.1 ms. Figures exclude rendering and first-time mesh
-creation. Tools stop updating beyond 30 m. All phone shots are simulated
-at 402 × 874, 3×, tier=phone. MOTION=1 prints the test numbers.
+[Eight-frame strips](choices/motion/) use a simulated phone at 402 × 874,
+3×, tier=phone. tools/look/fight.mjs cost times only motion in that browser.
+Median ms per update were 0.0085 for Crowe, 0.0102 for the gunhand, 0.0133
+for the moving reload and 0.0047 for a fleeing walker. Distant gang walkers
+at 64 m updated 15 times per second at 60 Hz. Gait, jobs and speech used
+0.006–0.032 ms on this Mac in the earlier runs. MOTION=1 prints measurements.
+TypeScript and 333 focused checks passed. The lead runs the merged suite.

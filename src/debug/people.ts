@@ -21,6 +21,7 @@ import { B } from '../chars/skeleton';
 import { BodyDraw } from '../game/body-draw';
 import { BACK, DRAW } from '../game/hands-logic';
 import { SPOTS } from './people-spots';
+import { DRIFTERS } from '../story/drifters';
 
 const OFF = new THREE.Vector3(0.3, 0.02, 0.05);
 const DEG = Math.PI / 180;
@@ -83,7 +84,7 @@ export async function people(): Promise<PeoplePage> {
     anim.speed = Number(q.get('walk') ?? 0);
     const clip = q.get('clip');
     if (clip) anim.play(clip);
-    if (id.startsWith('drifter')) anim.loose = 1;
+    if (DRIFTERS.some(d => d.body === id)) anim.loose = 1;
     if (q.has('seat')) anim.seated = 1;
     if (q.has('air')) {
       anim.grounded = false;

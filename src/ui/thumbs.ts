@@ -6,7 +6,7 @@ import { gapAhead, lowAhead } from '../game/gap';
 import { input } from '../input';
 import { bus } from '../core/events';
 import { icon } from './icons';
-import { aimDoes, dodgeDoes, LAYOUTS, pickLayout, placeOf, THUMBS, thumbsShown, WHEEL, WHEEL_AT, wheelPick, type Place, type Ride, type ThumbFacts, type ThumbId, type WheelId } from './thumbs-logic';
+import { aimDoes, dodgeDoes, LAYOUTS, pickLayout, placeOf, THUMBS, thumbsShown, WHEEL, WHEEL_AT, wheelPick, type Place, type Ride, type ThumbFacts, type ThumbId, type WheelId, type WheelTarget } from './thumbs-logic';
 
 /** Which elements stand at a place (two where the blade's and the gun's differ). */
 const ELS: Record<Exclude<ThumbId, 'prompt'>, readonly string[]> = {
@@ -34,6 +34,7 @@ export class Thumbs {
   private lowHold = 0;
   private catcher: HTMLElement;
   private word: HTMLElement;
+  private readonly targets: WheelTarget[] = [];
   private drag: { id: number; x: number; y: number; was: boolean } | null = null;
   private key = -1;
   private readonly facts: ThumbFacts = {
@@ -69,15 +70,22 @@ export class Thumbs {
           /* the finger is gone already */
         }
         if (!this.open) this.show();
+        // One layout read per gesture. This includes safe insets, handedness
+        // and a press off the centre of the wheel button.
+        this.targets.length = 0;
+        for (const { id } of WHEEL) {
+          const r = this.btns.get(WHEEL_EL[id])!.getBoundingClientRect();
+          if (r.width) this.targets.push({ id, x: r.left + r.width / 2 - e.clientX, y: r.top + r.height / 2 - e.clientY });
+        }
       });
       b.addEventListener('pointermove', (e) => {
-        if (this.drag?.id === e.pointerId) this.point(wheelPick(e.clientX - this.drag.x, e.clientY - this.drag.y, this.usable));
+        if (this.drag?.id === e.pointerId) this.point(wheelPick(e.clientX - this.drag.x, e.clientY - this.drag.y, this.usable, this.targets));
       });
       b.addEventListener('pointerup', (e) => {
         const d = this.drag;
         if (d?.id !== e.pointerId) return;
         this.drag = null;
-        const id = wheelPick(e.clientX - d.x, e.clientY - d.y, this.usable);
+        const id = wheelPick(e.clientX - d.x, e.clientY - d.y, this.usable, this.targets);
         if (id) {
           input.inject.tap(WHEEL.find((w) => w.id === id)!.act);
           this.shut();
@@ -125,7 +133,7 @@ export class Thumbs {
 
   private point(id: WheelId | null): void {
     for (const w of WHEEL) this.btns.get(WHEEL_EL[w.id])!.classList.toggle('at', w.id === id);
-    this.word.textContent = id ? WHEEL.find((w) => w.id === id)!.label : '';
+    this.word.textContent = id === 'mount' && this.facts.ride === 'horse' ? 'Dismount' : id ? WHEEL.find((w) => w.id === id)!.label : '';
   }
 
   /** Put every button where the layout has it; on a desktop, take our marks off. */
@@ -139,6 +147,11 @@ export class Thumbs {
       for (const e of this.btns.values()) {
         for (const k of ['left', 'right', 'bottom', 'width', 'height'] as const) e.style[k] = '';
         e.classList.remove('off-glass');
+        if (e.dataset.does === 'jump') {
+          delete e.dataset.does;
+          e.querySelector('svg')!.outerHTML = icon('dodge');
+          e.setAttribute('aria-label', 'Dodge');
+        }
       }
       return;
     }
@@ -159,8 +172,11 @@ export class Thumbs {
     }
     const words = this.prompt.querySelector<HTMLElement>('.tx');
     if (words) {
-      words.style.right = `calc(${side.words.r}px + var(--sr))`;
-      words.style.bottom = `calc(${side.words.b}px + var(--sb2))`;
+      this.prompt.style.setProperty('--word-right', `calc(${side.words.r}px + var(--sr))`);
+      this.prompt.style.setProperty('--word-bottom', `calc(${side.words.b}px + var(--sb2))`);
+      const jump = side.at.dodge;
+      const above = Math.max(side.words.b, jump.b + (jump.h ?? jump.w) / 2 + 48);
+      this.prompt.style.setProperty('--grip-bottom', `calc(${above}px + var(--sb2))`);
       words.style.maxWidth = `${side.words.w}px`;
     }
     for (const w of WHEEL) put(this.btns.get(WHEEL_EL[w.id]), side.ring, WHEEL_AT.item, WHEEL_AT.item, Math.sin(w.at) * side.ring.w, Math.cos(w.at) * side.ring.w);
@@ -227,6 +243,7 @@ export class Thumbs {
     const d = this.btns.get('dodge');
     if (d && d.dataset.does !== this.dodge) {
       d.dataset.does = this.dodge;
+      d.setAttribute('aria-label', this.dodge === 'jump' ? 'Jump' : 'Dodge');
       d.querySelector('svg')!.outerHTML = icon(this.dodge === 'jump' ? 'jump' : 'roll');
     }
   }

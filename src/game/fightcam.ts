@@ -108,11 +108,12 @@ export class FightCam implements System {
       v.lift = up;
       v.second = foe.burrowed ? null : foe.wpos;
       v.tall = foe.height;
+      v.broad = foe.radius;
       cam.director.ask('fight', v);
       // a foe right underfoot has no bearing worth turning for
-      if (input.device === 'touch' && dist > (foe.burrowed ? 2.5 : 0.6)) {
+      if (dist > (foe.burrowed ? 2.5 : 0.6)) {
         const off = wrap(Math.atan2(foe.wpos.x - pl.pos.x, foe.wpos.z - pl.pos.z) - cam.yaw);
-        cam.director.carry(turnBy(off, cam.director.idle, dt));
+        cam.director.carry(turnBy(off, cam.director.idle, dt, input.device !== 'touch'));
       }
     }
   }

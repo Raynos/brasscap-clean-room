@@ -49,6 +49,32 @@ it.each([true, false])('defers country only for the train opening (%s)', async o
   for (const [name, data] of Object.entries(result.buffers)) expect(readFileSync('public/world/' + name).equals(new Uint8Array(data)), name).toBe(true);
 });
 
+it.each([true, false])('prepares fields while waiting for the title, country only after Continue (%s)', async opening => {
+  const files: string[] = [];
+  let ready = false, choose!: (opening: boolean) => void, release!: () => void;
+  const choice = new Promise<boolean>(r => { choose = r; });
+  const mesh = new Promise<void>(r => { release = r; });
+  vi.stubGlobal('fetch', async (url: string) => {
+    files.push(url);
+    if (url.endsWith('/opening.bin.gz.bin')) await mesh;
+    return new Response(new Uint8Array(readFileSync('public' + url)));
+  });
+  const pending = loadGround(true, choice, (manifest, heights, sky) => {
+    expect(heights.byteLength).toBe(groundSizes(manifest)['height.bin']);
+    expect(sky.byteLength).toBe(groundSizes(manifest)['probe.bin']);
+    ready = true;
+  });
+  await vi.waitFor(() => expect(ready).toBe(true), { timeout: 10000 });
+  expect(files.some(f => f.includes('country.bin'))).toBe(false);
+  release();
+  choose(opening);
+  const result = await pending;
+  expect(!!result.remainder).toBe(opening);
+  expect(files.some(f => f.includes('country.bin'))).toBe(!opening);
+  expect(files.filter(f => f.includes('height.bin'))).toHaveLength(1);
+  expect(files.filter(f => f.includes('probe.bin'))).toHaveLength(1);
+});
+
 it('takes the packed horizon first and can still read an old bake', async () => {
   const map = new Uint8Array([31, 4, 25, 8]);
   const get = vi.fn(async (url: string) => new Response(url.endsWith('.gz.bin') ? new Uint8Array(gzipSync(map)) : map));

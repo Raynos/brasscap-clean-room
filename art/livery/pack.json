@@ -1,0 +1,55 @@
+{
+  "place": "The Reed livery's front, the Lazy K's yard, corral and smithy, the race ground, the camps' picket lines.",
+  "licence": "ours: art/livery/pieces.py",
+  "pieces": {
+    "saddle": {
+      "why": "the hero: on the rack before the livery, on the corral's rail, on the camps' trestles (the one on a horse is mareMesh.ts)",
+      "size": [0.71, 1.22, 0.75],
+      "max": [3200, 620, 100],
+      "hangs": true
+    },
+    "saddle_rack": {
+      "why": "before the livery, a saddle over it",
+      "size": [0.25, 1.22, 1.97],
+      "max": [700, 200, 72],
+      "solids": [[0, 0.6, 0, 0.14, 0.6, 1.0]]
+    },
+    "bridle": {
+      "why": "on the livery's wall by the doors, and on the corral's post",
+      "size": [0.27, 1.08, 0.13],
+      "max": [1100, 260, 40],
+      "hangs": true
+    },
+    "horse_collar": {
+      "why": "on the livery's wall beside the bridle",
+      "size": [0.6, 0.92, 0.18],
+      "max": [1600, 420, 40],
+      "hangs": true
+    },
+    "pitchfork": {
+      "why": "leant by the livery's doors and the ranch barn's",
+      "size": [0.2, 1.67, 0.37],
+      "max": [240, 90, 40]
+    },
+    "hay_bale": {
+      "why": "every bale on the ranches and in the camps",
+      "size": [1.11, 0.54, 0.79],
+      "max": [1500, 170, 24]
+    },
+    "hay_heap": {
+      "why": "forked down by the livery, in the barn's stalls",
+      "size": [2.03, 0.9, 2.42],
+      "max": [760, 170, 24]
+    },
+    "horse_blankets": {
+      "why": "folded on a crate by the livery's doors",
+      "size": [0.54, 0.3, 0.36],
+      "max": [420, 220, 24]
+    },
+    "anvil": {
+      "why": "in the ranch's smithy, on its stump",
+      "size": [0.75, 0.86, 0.61],
+      "max": [620, 180, 72]
+    }
+  }
+}

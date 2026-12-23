@@ -1,0 +1,128 @@
+// The actual sets, actors and camera tracks, with an empty world behind them.
+// Include everything visible in the set, even just outside the frustum.
+import * as THREE from 'three';
+import { describe, expect, it, vi } from 'vitest';
+import { lookFor } from '../chars/looks';
+import type { Game } from '../game/game';
+import { Actor, Cast } from './actors';
+import { SceneDirector } from './director';
+import { getScene } from './scenes';
+import { makeSet } from './sets';
+import type { Story } from './story';
+
+const ids = ['deacon', 'bess', 'hobb', 'scales', 'crowe', 'wakes', 'rises', 'falls'];
+const noop = () => {};
+
+function cost(scene: THREE.Scene) {
+  let triangles = 0, draws = 0;
+  scene.traverseVisible(o => {
+    const m = o as THREE.Mesh;
+    if (!m.isMesh) return;
+    const g = m.geometry;
+    const n = Math.min(g.drawRange.count, g.index?.count ?? g.attributes.position.count);
+    const passes = [m.material].flat().reduce((sum, mat) => sum + (mat.transparent && mat.side === THREE.DoubleSide && !mat.forceSinglePass ? 2 : 1), 0);
+    draws += passes;
+    triangles += n / 3 * passes * (m instanceof THREE.InstancedMesh ? m.count : 1);
+  });
+  return { triangles, draws };
+}
+
+function rehearsal(id: string) {
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera();
+  const vehicles = [0, 1, 2].map(() => ({ node: new THREE.Group(), pos: new THREE.Vector3(), yaw: 0 }));
+  for (const car of vehicles) scene.add(car.node);
+  const pl = new Actor(lookFor('miner'), 80, new THREE.Group());
+  const player = { human: pl.human, anim: pl.anim, teleport: noop, placeUnchecked: noop, platformVel: new THREE.Vector3() };
+  const cast = new Cast();
+  const st = { cast, npcAt: noop } as unknown as Story;
+  const rope = Object.assign(new THREE.Group(), { hang: () => rope.position.setScalar(0) });
+  const train = { vehicles, quiet: false, scripted: false };
+  const boss = new Map([['deacon', 'boss_deacon'], ['hobb', 'boss_ma_hobb'], ['crowe', 'boss_crowe'], ['bess', 'boss_bess']]).get(id);
+  const resume = vi.fn();
+  const foe = { def: { id: boss }, pos: new THREE.Vector3(), body: { root: new THREE.Group() }, waitForEntrance: vi.fn(() => resume) };
+  const g = {
+    train, player, terrain: { heightAt: () => 245 }, mobs: { list: boss ? [foe] : [] }, cam: {}, queen: {}, sound: { cue: noop },
+    rides: { bellRope: rope, winch: { turn: -0.37 } },
+    gfx: { scene, camera, fx: { exposure: 1, vignette: 0.3, bloom: 0.5, desat: 0 }, heldEye: null },
+  };
+  const def = getScene(id)!;
+  const set = makeSet(def, g as unknown as Game, st)!;
+  let dead = false, moved = false, held = false, commits = 0, cuts = 0, releases = 0;
+  let maxTris = 0, maxDraws = 0;
+  const d = new SceneDirector({
+    show(pose, cut) {
+      if (cut) cuts++;
+      camera.position.copy(pose.pos);
+      camera.lookAt(pose.look);
+      expect(pose.pos.distanceTo(pose.look)).toBeGreaterThan(0.05);
+    },
+    clear: () => true, release: () => releases++,
+  }, {
+    seen: () => commits > 0, dead: () => dead, hold: on => { held = on; },
+    commit: () => { commits++; set.strike(); }, act: noop, say: noop, yaw: () => 0,
+    reins: () => moved, taken: () => set.reins(), place: set.place.bind(set), mark: set.mark.bind(set),
+  });
+  return (how: string, at: number) => {
+    expect(d.play(def)).toBe(true);
+    set.begin();
+    if (boss) {
+      expect(foe.waitForEntrance).toHaveBeenCalledOnce();
+      expect(foe.body.root.visible).toBe(false);
+      expect(resume).not.toHaveBeenCalled();
+    }
+    for (let frame = 0; d.scene && frame <= def.length * 10 + 2; frame++) {
+      cast.update(0.1);
+      set.tick(d.t, 0.1);
+      d.update(0.1, 402 / 874);
+      if (how === 'watch') {
+        const { triangles, draws } = cost(scene);
+        maxTris = Math.max(maxTris, triangles);
+        maxDraws = Math.max(maxDraws, draws);
+      }
+      if (d.t < at || !d.scene) continue;
+      if (how === 'skip') {
+        if (def.free) moved = true;
+        else d.hold(true, 0.9);
+      }
+      if (how === 'die') dead = true;
+      if (how === 'strike') d.strike();
+    }
+    dead = false;
+    if (boss) {
+      expect(resume).toHaveBeenCalledOnce();
+      expect(foe.body.root.visible).toBe(true);
+    }
+    expect(held).toBe(false);
+    expect(commits).toBe(1);
+    expect(releases).toBe(1);
+    expect(d.play(def)).toBe(false);
+    expect(d.last?.why).toBe(how === 'strike' ? 'yield' : how === 'die' ? 'dead' : how === 'skip' && !def.free ? 'skip' : 'end');
+    expect(d.taken).toBe(!!def.free && how === 'skip');
+    expect(g.gfx.heldEye).toBeNull();
+    expect(g.gfx.fx.exposure).toBe(1);
+    expect(player.human.root.visible).toBe(true);
+    expect(rope.position.length()).toBe(0);
+    expect(g.rides.winch.turn).toBe(-0.37);
+    expect(train.quiet || train.scripted).toBe(false);
+    expect(scene.children.length).toBe(vehicles.length);
+    expect(cost(scene)).toEqual({ triangles: 0, draws: 0 });
+    pl.dispose();
+    if (how === 'watch') {
+      expect(cuts).toBe(def.shots.length);
+      const why = id + ' ' + maxTris + ' triangles, ' + maxDraws + ' draws';
+      expect(maxTris, why).toBeLessThanOrEqual(60_000);
+      expect(maxDraws, why).toBeLessThanOrEqual(15);
+    }
+  };
+}
+
+describe.each(ids)('%s', id => {
+  const def = getScene(id)!;
+  it('has a full second for every shot and stays inside the phone budget', () => {
+    def.shots.forEach((s, i) => expect((def.shots[i + 1]?.t ?? def.length) - s.t).toBeGreaterThanOrEqual(1));
+    rehearsal(id)('watch', Infinity);
+  });
+  it.each([0.1, def.length * 0.5, def.length - 1])('leaves no trace after giving up the lens at %s', t => rehearsal(id)('skip', t));
+  it('is over after death and revival', () => rehearsal(id)('die', def.length * 0.4));
+  if (def.yields) it('yields to a blow', () => rehearsal(id)('strike', 0.9));
+});

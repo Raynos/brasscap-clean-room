@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import { bodyAlpha, eyeAlpha, segDist, segSegDist } from './camera-logic';
 import { foeAlpha } from './fightview-logic';
 import type { Game } from './game';
+import { thinLit } from '../render/lit';
 
 /** Someone who can stand in the way: the body's root, its own materials, its feet and its height. */
 interface Who {
@@ -21,7 +22,12 @@ interface Who {
   r: number;
   /** Who can lean in: where the head is. */
   body: { head(out: THREE.Vector3): THREE.Vector3 } | null;
+  /** A foe who shoots at the drifter now: he is to be seen, whoever the fight is with. */
+  shoots: boolean;
 }
+
+/** The foes that do their harm from a way off. */
+const FAR_OFF: ReadonlySet<string> = new Set(['gunner', 'thrower', 'rider', 'boss']);
 
 interface Faded {
   who: Who;
@@ -33,7 +39,7 @@ interface Faded {
   others: THREE.Object3D[];
 }
 
-type Mat = THREE.Material & { uniforms?: { uOpacity?: { value: number; node?: unknown } }; opacityNode?: unknown };
+type Mat = THREE.Material & { uniforms?: { uOpacity?: { value: number } } };
 
 /** Seconds to fade out, and to come back. */
 const OUT_S = 0.14;
@@ -69,9 +75,10 @@ export class BodyLens {
   private readonly from = new THREE.Vector3(Infinity, 0, 0);
   /** Rows to fill again. */
   private readonly rows: Who[] = [];
-  private row(root: THREE.Object3D, mats: Mat[], p: { x: number; y: number; z: number }, h: number, r: number, body: Who['body'] = null): void {
-    const w = this.rows.pop() ?? { root, mats, x: 0, y: 0, z: 0, h, r, body };
+  private row(root: THREE.Object3D, mats: Mat[], p: { x: number; y: number; z: number }, h: number, r: number, body: Who['body'] = null, shoots = false): void {
+    const w = this.rows.pop() ?? { root, mats, x: 0, y: 0, z: 0, h, r, body, shoots };
     w.body = body;
+    w.shoots = shoots;
     w.root = root;
     w.mats = mats;
     w.x = p.x;
@@ -122,7 +129,7 @@ export class BodyLens {
       if (m.dead || m.burrowed || !near(m.wpos.x, m.wpos.z)) continue;
       const root = m.body.root;
       if (!root.visible || !root.parent) continue;
-      this.row(root, m.body.materials, m.wpos, Math.max(0.6, m.height), Math.max(0.25, m.radius), m.body);
+      this.row(root, m.body.materials, m.wpos, Math.max(0.6, m.height), Math.max(0.25, m.radius), m.body, m.aggro && FAR_OFF.has(m.def?.brain));
     }
     return out;
   }
@@ -178,8 +185,8 @@ export class BodyLens {
    * Fade whoever is at the lens or across the line from it to the drifter
    * (`a` his hips, `b` his head): `how` 'arm'. `'off'` fades nobody: a shot laid by hand. From his own `'eye'`, whoever is
    * up against it goes faint (camera-logic.ts `eyeAlpha`).
-   * In a set shot `keep` are the points it is of: whoever stands at one is the
-   * picture and never fades, and whoever stands across the line to the first does.
+   * Only what is between the lens and him: whoever stands further off than he does is whole, and so is a foe who is
+   * shooting at him. In a set shot `keep` are the points it is of: whoever stands at one is the picture and never fades.
    */
   update(dt: number, lens: THREE.Vector3, a: THREE.Vector3, b: THREE.Vector3, how: 'arm' | 'eye' | 'off', keep: readonly { x: number; y: number; z: number }[] | null): void {
     if (this.frame++ % 30 === 0) this.passPeople();
@@ -193,10 +200,10 @@ export class BodyLens {
       }
     } else if (how === 'arm') {
       // the line from the lens to his chest
-      const to = keep?.[0];
-      const cx = to ? to.x : (a.x + b.x) / 2;
-      const cy = to ? to.y : (a.y + b.y) / 2;
-      const cz = to ? to.z : (a.z + b.z) / 2;
+      const cx = (a.x + b.x) / 2;
+      const cy = (a.y + b.y) / 2;
+      const cz = (a.z + b.z) / 2;
+      const him = Math.hypot(lens.x - cx, lens.y - cy, lens.z - cz);
       _p[0] = lens.x;
       _p[1] = lens.y;
       _p[2] = lens.z;
@@ -205,6 +212,7 @@ export class BodyLens {
       _p[5] = cz;
       for (const w of this.gather(lens)) {
         if (keep?.some((k) => Math.hypot(w.x - k.x, w.z - k.z) < w.r + 0.4)) continue;
+        if (Math.hypot(lens.x - w.x, lens.y - (w.y + Math.min(1.1, w.h * 0.6)), lens.z - w.z) >= him) continue;
         const surf = segDist(lens.x, lens.y, lens.z, w.x, w.y + w.r, w.z, w.x, w.y + w.h - w.r, w.z) - w.r;
         _q[0] = w.x;
         _q[1] = w.y + 0.2;
@@ -217,7 +225,7 @@ export class BodyLens {
         const across = toHim > w.r + 0.45 && segSegDist(_p, _q) < w.r + 0.12;
         // (whom he is fighting is the picture: the arm goes round him, he does not go to a ghost)
         const f = this.fight;
-        const alpha = f && Math.abs(w.x - f.x) + Math.abs(w.z - f.z) < 0.05 ? foeAlpha(surf) : bodyAlpha(surf, across);
+        const alpha = w.shoots || (f && Math.abs(w.x - f.x) + Math.abs(w.z - f.z) < 0.05) ? foeAlpha(surf) : bodyAlpha(surf, across);
         this.toward(w, alpha, dt);
       }
     }
@@ -270,9 +278,7 @@ export class BodyLens {
       f.see = see;
       for (const m of f.who.mats as Mat[]) {
         if (!m.uniforms?.uOpacity) continue;
-        m.transparent = see;
-        m.opacityNode = see ? (m.uniforms.uOpacity.node ?? m.uniforms.uOpacity) : null;
-        m.needsUpdate = true;
+        thinLit(m, see);
       }
     }
     for (const m of f.who.mats as Mat[]) if (m.uniforms?.uOpacity) m.uniforms.uOpacity.value = see ? a : 1;

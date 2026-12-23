@@ -59,6 +59,12 @@ class By {
     const [x, z] = this.world(lx, lz);
     this.d.packs.place(name, x, z, this.h.yaw + turn, o.y === undefined ? undefined : this.floor() + o.y, o.s ?? 1, o);
   }
+  /** On top of a thing that stands on the ground at the same spot, `up` metres over that ground. */
+  atop(name: string, lx: number, lz: number, up: number, turn = 0): void {
+    if (!PIECES.has(name)) return;
+    const [x, z] = this.world(lx, lz);
+    this.d.packs.place(name, x, z, this.h.yaw + turn, this.d.ground.heightAt(x, z) + up, 1, { bare: true });
+  }
   /** On the boardwalk. */
   deck(name: string, lx: number, lz: number, turn = 0, o: PlaceOpts & { s?: number } = {}): void {
     this.put(name, lx, lz, turn, { ...o, y: FL });
@@ -78,6 +84,11 @@ class By {
   sideBill(name: string, s: 1 | -1, back: number, y: number, w: number, tilt = 0): void {
     const [x, z] = this.world(s * (this.h.w / 2 + 0.07), -back);
     this.d.packs.pin(name, x, this.floor() + y, z, this.h.yaw + (s * Math.PI) / 2, w, tilt);
+  }
+  /** Paper inside, on the back wall of a house with a room (places/rooms.ts), facing the street door. */
+  backBill(name: string, lx: number, y: number, w: number, tilt = 0): void {
+    const [x, z] = this.world(lx, 0.2 - this.h.d);
+    this.d.packs.pin(name, x, this.floor() + FL + y, z, this.h.yaw, w, tilt);
   }
   /** A board hung out over the street's edge from a porch post. */
   blade(lx: number, text: string, sub: string | undefined, st: SignStyle): void {
@@ -106,6 +117,8 @@ export function dressMainStreet(d: Dresser): void {
   by.sheriff.side('weeds', 1, 0.5, 0.25);
 
   by.hotel.side('barrel_water', 1, 0.6, 0.42);
+  // (between the barrel and the tub, and no gap a walker could drop into)
+  by.hotel.side('crate_label', 1, 1.56, 0.3, 0.05, { print: 'job-soap' });
   by.hotel.side('tub', 1, 2.6, 0.5);
   by.hotel.side('milk_can', 1, 3.7, 0.28, 0.4);
   by.hotel.side('milk_can', 1, 4.12, 0.34, 1.8);
@@ -162,6 +175,14 @@ export function dressMainStreet(d: Dresser): void {
   by.livery.put('sacks', -4.2, 0.62, 0);
   by.livery.put('barrel_water', 4.6, 0.5);
   by.livery.put('shovel', 3.7, 0.02);
+  // tack out of the barn: a saddle on its rack along the front, the bridle and a collar by the doors
+  by.livery.put('saddle_rack', 4.95, 1.95, Math.PI / 2);
+  by.livery.atop('saddle', 4.95, 1.95, 1.04, Math.PI / 2);
+  by.livery.put('bridle', -3.35, 0.03, 0, { y: 1.95, bare: true });
+  by.livery.put('horse_collar', -3.95, 0.03, 0, { y: 1.98, bare: true });
+  by.livery.put('pitchfork', 3.05, 0.03, 0.05);
+  by.livery.put('crate_low', -5.2, 0.5, 0.04);
+  by.livery.atop('horse_blankets', -5.2, 0.5, 0.5, -0.08);
   by.livery.put('weeds', 5.7, 0.2);
   by.livery.put('weeds', -5.6, 0.25, 1);
 
@@ -173,6 +194,11 @@ export function dressMainStreet(d: Dresser): void {
   by.mercantile.deck('sack', 2.72, 0.3, 0.2, { print: 'st-coffee', s: 0.92 });
   by.mercantile.deck('keg', 2.36, 0.72, 0.4);
   by.mercantile.deck('broom', -1.5, 0.02, 0.1);
+  // what Quint sells: two crates with their labels to the street, tins stood up on one, seed against the wall
+  by.mercantile.deck('crate_label', -2.95, 0.3, 0.06, { print: 'job-peaches' });
+  by.mercantile.put('tins', -2.95, 0.3, 0.02, { y: FL + 0.4, bare: true });
+  by.mercantile.deck('crate_label', -3.72, 0.31, -0.08, { print: 'job-coffee' });
+  by.mercantile.deck('seed_rack', 3.35, 0.02);
   by.assay.deck('pick', -1.2, 0.02);
   by.assay.deck('shovel', -1.65, 0.02, 0.1);
   by.assay.deck('crate_low', 2.9, 0.4, 0.1, { print: 'st-mine' });
@@ -216,8 +242,8 @@ export function dressMainStreet(d: Dresser): void {
   // (between the door's casing and the shutters, where there are shutters)
   by.sheriff.bill('bill-notice', 0.93, 1.5, 0.32, 0.02);
   by.sheriff.bill('wanted-hale', -0.94, 1.5, 0.36, -0.03);
-  by.saloon.bill('bill-dance', 1.5, 1.55, 0.44, 0.02);
-  by.saloon.bill('bill-tonic', -1.55, 1.48, 0.34, -0.03);
+  by.saloon.bill('job-dance', 1.5, 1.55, 0.44, 0.02);
+  by.saloon.bill('job-snake-oil', -1.55, 1.48, 0.38, -0.03);
   by.telegraph.bill('bill-stage', 1.05, 1.5, 0.42, -0.02);
   by.telegraph.bill('news', -1.05, 1.5, 0.36, 0.02);
   // A second copy on the stand just south of the wanted board.
@@ -228,17 +254,24 @@ export function dressMainStreet(d: Dresser): void {
     m.box(0, 1.77, 0.06, 0.91, 0.08, 0.3, WOOD.dark, 0);
   });
   d.packs.pin('news', 221.31, d.ground.heightAt(221.2, 68.4) + 1.32, 68.4, E, 0.56, 0);
-  by.mercantile.bill('bill-auction', -3.0 + 1.0, 1.5, 0.36, 0.03);
+  by.mercantile.bill('job-cattle-sale', -2.0, 1.56, 0.4, 0.03);
   by.assay.bill('bill-men', 1.05, 1.5, 0.42, 0.02);
   by.assay.bill('bill-land', -1.05, 1.52, 0.34, -0.04);
-  by.depot.bill('bill-stage', 5.55, 1.5, 0.42, 0.03);
-  by.livery.bill('bill-mare', -2.6, 1.3, 0.34, 0.03);
+  by.depot.bill('job-timetable', 5.55, 1.5, 0.42, 0.01);
+  by.livery.bill('job-horse-liniment', -2.6, 1.36, 0.38, 0.03);
   by.sheriff.sideBill('wanted-marshal', -1, 1.5, 1.95, 0.44, 0.03);
   by.sheriff.sideBill('scrap', -1, 2.1, 2.1, 0.26, -0.06);
   by.mercantile.sideBill('wanted-malone', -1, 1.2, 1.9, 0.42, -0.03);
-  by.mercantile.sideBill('bill-mare', -1, 1.75, 1.84, 0.34, 0.04);
-  by.fitch.sideBill('bill-auction', -1, 1.3, 1.9, 0.38, 0.02);
+  by.mercantile.sideBill('job-travelling-show', -1, 1.78, 1.88, 0.44, 0.04);
+  by.fitch.sideBill('job-theatre', -1, 1.3, 1.92, 0.42, 0.02);
   by.saloon.sideBill('wanted-voss', 1, 0.75, 1.95, 0.42, -0.02);
+  // trades that have no shop of their own here
+  by.hotel.sideBill('job-barber', 1, 1.5, 1.98, 0.48, -0.02);
+  by.doc.sideBill('job-bootmaker', 1, 1.1, 1.95, 0.48, 0.03);
+  by.doc.bill('job-tooth-powder', 1.02, 1.5, 0.3, -0.02);
+  by.telegraph.sideBill('job-photographer', -1, 1.1, 1.95, 0.46, 0.02);
+  // the month, by the clock the town sets itself by
+  by.telegraph.backBill('job-calendar', 2.62, 1.66, 0.34, 0.01);
 }
 
 /**

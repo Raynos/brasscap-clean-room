@@ -1,16 +1,20 @@
 // 1b. The bank. The trestle and the train go on over the river behind them; a
 // lantern on the ground is the same amber the cab was. "Chained" is said over
-// the hand on the cord.
+// the hand on the cord; and then the nine it was said of, on their one chain,
+// long enough to be counted before Sato says the number.
 import * as THREE from 'three';
 import { MOODS } from '../../chars/folk/face';
 import { lookFor } from '../../chars/looks';
 import type { Actor } from '../actors';
 import { Lantern } from '../props/lamp';
 import { Steam } from '../props/steam';
+import { OnTheBench } from './bench';
 import { Cab } from './cab';
 import { STORM } from './hand';
 import { CORD } from './marks';
+import { coachRoom, floorShade, Nine } from './nine';
 import { feel, fromChest, handTo, lastWord, setPose } from './pose';
+import { Drying, soak } from '../wet';
 import { SceneSet } from './set';
 
 /** The drifter's seat on the bank: the lens looks past it, down the trestle. */
@@ -23,6 +27,9 @@ const ease = THREE.MathUtils.smoothstep;
 /** Along the line: every car of it is in the bore (the mouth is at 527). */
 const IN_THE_TUNNEL = 650;
 
+/** Where the engine is when the coach is seen: it is on the trestle then, and stays on it to the end. */
+const OVER = 131;
+
 export class RiverSet extends SceneSet {
   private bank!: THREE.Group;
   private sato!: Actor;
@@ -31,6 +38,10 @@ export class RiverSet extends SceneSet {
   private steam!: Steam;
   private puffAt = 0;
   private onHand!: { light: { intensity: number } };
+  private nine!: Nine;
+  private shade!: THREE.Mesh;
+  private inCoach: { l: { light: { intensity: number } }; k: number }[] = [];
+  private dark = false;
   private near:{ light: { intensity: number } }[] = [];
 
   enter(): void {
@@ -42,7 +53,10 @@ export class RiverSet extends SceneSet {
     tr.speed = 4;
     tr.jump(121);
     tr.quiet = true;
-    this.after(() => (tr.quiet = false));
+    // (and the crew keep off it: one of them has his post at the coach's end door, where the lens will be)
+    tr.scripted = true;
+    for (const m of g.mobs.list) if (m.frame && tr.vehicles.some((v) => v.node === m.frame!.node)) m.gone = true;
+    this.after(() => (tr.quiet = tr.scripted = false));
     g.player.mode = 'ride';
     this.cab = new Cab(this);
     this.cab.bringSam();
@@ -62,6 +76,17 @@ export class RiverSet extends SceneSet {
       this.lamp([0.6, 1.5, 1.15], 0xff9a4a, 3.4, { on: this.bank, intensity: 0.32 }),
     ];
     this.onHand = this.lamp([-0.7, 3.5, -2.35], 0xffa050, 2.8, { on: this.cab.node, intensity: 0 });
+    // (the three at its windows were for the roofs)
+    this.st.cast.off('coach0', 'coach1', 'coach2');
+    const coach = this.car(4, 'coach');
+    const room = coachRoom(coach.model)!;
+    this.nine = new Nine(this, room, coach.node, 'bound');
+    this.shade = this.add(floorShade(room), coach.node);
+    // its four lamps, each a pool of its own; and one low over the aisle, that finds the chain
+    this.inCoach = [
+      ...room.lamps.map((l) => ({ l: this.lamp([l.position.x * 0.72, l.position.y - 0.42, l.position.z], 0xffa24a, 3.3, { on: coach.node, intensity: 0, flicker: 0.07 }), k: 1.05 })),
+      { l: this.lamp([0, 2.35, 0.2], 0xffc080, 2.6, { on: coach.node, intensity: 0 }), k: 0.4 },
+    ];
     this.steam = new Steam();
     this.steam.look.lit.value.setRGB(1.15, 0.62, 0.36);
     this.steam.look.dark.value.setRGB(0.26, 0.13, 0.11);
@@ -78,6 +103,8 @@ export class RiverSet extends SceneSet {
 
   override update(t: number, dt: number): void {
     const pl = this.g.player;
+    soak(pl.human, 1);
+    soak(this.sato.human, 1);
     // on the ground, knees up; the feet of the body are the seat less the height of a hip
     this.stand(this.bank, [0, -0.76, 0], t < this.cut(1) ? 0.55 : 0.12);
     feel(pl.human, t < this.cut(2) ? MOODS.hard! : { ...MOODS.sad, browDownL: 0.3, browDownR: 0.3, press: 0.2 }, [t < this.cut(2) ? 0.3 : 0.16, 0.05]);
@@ -86,7 +113,17 @@ export class RiverSet extends SceneSet {
     this.cab.update(dt);
     this.cab.sam!.at(0.13, 1.55, CORD.z + 0.14, 0.1);
     this.near.forEach((l, i) => (l.light.intensity = t < on ? (i ? 0.32 : 1.25) : 0));
-    this.onHand.light.intensity = t < on ? 0 : 1.2;
+    const aboard = t >= this.cut(4);
+    this.onHand.light.intensity = t < on || aboard ? 0 : 1.2;
+    this.nine.update(t, t - this.cut(4));
+    this.shade.visible = aboard;
+    this.inCoach.forEach(({ l, k }) => (l.light.intensity = aboard ? k : 0));
+    if (aboard && !this.dark) {
+      // (night in there but for the lamps; and the car out over the water)
+      this.dark = true;
+      this.g.train.jump(OVER);
+      this.grade({ sun: [0.12, 0.06, 0.04], sky: [0.13, 0.09, 0.14], ground: [0.09, 0.045, 0.04], dust: 0.4 });
+    }
     this.lantern.update(this.g.gfx.camera.position);
 
     this.puffAt -= dt;
@@ -134,6 +171,11 @@ export class RiverSet extends SceneSet {
     this.g.train.hold('story', null);
     this.g.train.jump(IN_THE_TUNNEL);
     this.st.beside('sato');
+    // "Sit. Breathe."
+    const sato = this.st.npcAt('sato');
+    const bench = sato && OnTheBench.sit(this.g, sato);
+    if (bench) this.st.goOn(bench);
+    this.st.goOn(new Drying(() => [this.g.player.human, this.st.npcAt('sato')?.human]));
     this.st.later(0.25, () => this.st.page.black(0, 0.7));
   }
 }

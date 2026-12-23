@@ -2,8 +2,11 @@ import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { GROUPS_PLATFORM, Physics } from '../physics/physics';
 import { buildCaboose, buildFlatcar, type VehicleModel } from '../world/props/rolling';
+import { buildCreature, type Wyrm } from '../chars/creatures';
 import { CameraRig, craneArm } from './camera';
+import { segSegDist } from './camera-logic';
 import { DrawnNear } from './drawn';
+import { frameFor } from './fightcam-logic';
 import { Player } from './player';
 
 describe('craneArm', () => {
@@ -96,5 +99,119 @@ describe('off a roof to the car in front', () => {
     expect(longest).toBeLessThan(0.15);
     // and it comes to rest over the edge of the roof (it pumped in and out by 1.3 m, twice a second)
     expect(rest.getSize(v).length()).toBeLessThan(0.25);
+  }, 120_000);
+});
+
+// A new game's first picture, on the caboose before its cupola: the cars' solids are set a frame's travel ahead of him,
+// and at 30 frames a second the cupola was on him: the arm shut into his collar and the picture was the inside of a coat.
+describe('on a moving roof, at any frame rate', () => {
+  it.each([60, 30, 20])('the cupola behind him does not shut the arm at %i frames a second', async (fps) => {
+    const ph = await Physics.create();
+    const m = buildCaboose();
+    const dt = 1 / fps;
+    const ahead = 12.8 * dt;
+    for (const b of m.boxes) ph.addBox(new THREE.Vector3(b.c[0], b.c[1], b.c[2] + ahead), new THREE.Vector3(...b.h), undefined, GROUPS_PLATFORM);
+    ph.step();
+    const cam = new CameraRig(new THREE.PerspectiveCamera(60, 402 / 874, 0.12, 500), ph);
+    const pl = new Player(ph, new THREE.Scene());
+    const roof = m.decks[0]!;
+    pl.teleport(0, roof.y + 0.06, 2, 0, false); // (where he stands in the game: 0.8 m from the cupola)
+    cam.pitch = -0.12;
+    const least = (): number => {
+      let l = Infinity;
+      for (let i = 0; i < fps * 2; i++) {
+        cam.update(dt, pl);
+        l = Math.min(l, cam.boomNow);
+      }
+      return l;
+    };
+    ph.lead.set(0, 0, ahead);
+    expect(least()).toBeGreaterThan(3);
+    // (and it is the lead that does it)
+    if (fps === 20) {
+      ph.lead.set(0, 0, 0);
+      expect(least()).toBeLessThan(0.5);
+    }
+  }, 120_000);
+});
+
+// The Judge's vultures with the thumb turning the view up at them: the lens lay on the ground in the sage, over 15% of
+// the picture in 5 looks of 28.
+describe('looking up at a foe overhead', () => {
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('the lens keeps off the ground, and both are in the picture %s', async (_, aspect) => {
+    const ph = await Physics.create();
+    ph.addBox(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(40, 0.5, 40));
+    ph.step();
+    const pl = new Player(ph, new THREE.Scene());
+    const v = new THREE.Vector3();
+    for (const [up, far] of [[3, 2.5], [3.5, 4], [4.5, 6]] as const) {
+      const lens = new THREE.PerspectiveCamera(60, aspect, 0.12, 500);
+      const cam = new CameraRig(lens, ph);
+      const foe = { x: 0.4, y: up, z: far };
+      cam.pitch = -0.12;
+      cam.director.ask('fight', { rank: 'fight', arm: 4.3, lift: 0, second: foe, tall: 1 });
+      for (let i = 0; i < 180; i++) {
+        pl.teleport(0, 0, 0, 0, false);
+        // (the thumb on the foe all the time, as the check's own hand is)
+        const want = Math.atan2(foe.y + 0.6 - lens.position.y, Math.hypot(foe.x - lens.position.x, foe.z - lens.position.z));
+        cam.pitch += Math.max(-0.12, Math.min(0.12, want - cam.pitch));
+        cam.director.idle = 0;
+        cam.update(1 / 60, pl);
+      }
+      lens.updateMatrixWorld(true);
+      const at = `${up} m up, ${far} m off, lens ${lens.position.toArray().map((a) => a.toFixed(2))}, pitch ${cam.pitch.toFixed(2)}`;
+      expect(lens.position.y, at).toBeGreaterThan(0.55);
+      const him = v.set(0, 1.3, 0).project(lens).y;
+      expect(Math.abs(him), `him: ${at}`).toBeLessThan(0.95);
+      const it2 = v.set(foe.x, foe.y + 0.5, foe.z).project(lens).y;
+      expect(Math.abs(it2), `the foe: ${at}`).toBeLessThan(0.98);
+    }
+  }, 60_000);
+});
+
+// Mare's pictures of the canyon wyrm: 1.4 m through the neck and 4.5 m tall, and the arm went round it as round a man.
+describe('a foe as big as a wyrm', () => {
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('its neck does not stand between the lens and the drifter %s, wherever it comes up', async (_, aspect) => {
+    const ph = await Physics.create();
+    ph.addBox(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(60, 0.5, 60));
+    ph.step();
+    const pl = new Player(ph, new THREE.Scene());
+    const big = 1.6; // (data/enemies.ts, canyon_wyrm)
+    const c = buildCreature('canyon_wyrm') as Wyrm;
+    c.root.scale.setScalar(big);
+    c.sunk = 0;
+    for (let i = 0; i < 180; i++) c.update(1 / 60);
+    const neck = Array.from({ length: 12 }, () => new THREE.Vector3());
+    const bad: string[] = [];
+    // (swung as for a man, the neck was before him when it came up straight at his back: 3 of these on a phone, 4 on a desktop)
+    for (const dist of [2, 3, 3.5, 4.5, 6])
+      for (let k = 0; k < 24; k++) {
+        const b = (k / 24) * Math.PI * 2 + 0.05;
+        const foe = { x: Math.sin(b) * dist, y: 0, z: Math.cos(b) * dist };
+        c.root.position.set(foe.x, 0, foe.z);
+        c.root.rotation.y = b + Math.PI;
+        c.root.updateMatrixWorld(true);
+        neck.forEach((p, i) => c.rig.bones[i]!.getWorldPosition(p));
+        const lens = new THREE.PerspectiveCamera(60, aspect, 0.12, 500);
+        const cam = new CameraRig(lens, ph);
+        const { back, up } = frameFor(c.height * big, c.radius * big, dist);
+        cam.pitch = -0.12;
+        cam.director.ask('fight', { rank: 'fight', arm: 4.3 + back, lift: up, second: foe, tall: c.height * big, broad: c.radius * big });
+        pl.teleport(0, 0, 0, 0, false);
+        for (let i = 0; i < 150; i++) cam.update(1 / 60, pl);
+        // (his chest and his head, against the neck from bone to bone)
+        const at = lens.position;
+        const hid = [1.2, 1.6].filter((y) =>
+          neck.some((p, i) => i > 0 && segSegDist([at.x, at.y, at.z, 0, y, 0], [neck[i - 1]!.x, neck[i - 1]!.y, neck[i - 1]!.z, p.x, p.y, p.z]) < 0.34 * big),
+        );
+        if (hid.length) bad.push(`${dist} m off at ${b.toFixed(2)}: lens ${at.toArray().map((v) => v.toFixed(1))}`);
+      }
+    expect(bad).toEqual([]);
   }, 120_000);
 });

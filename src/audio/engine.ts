@@ -2,7 +2,7 @@
 // management (cap + priority stealing), cheap spatialisation, loops, the train,
 // ambience and music. mixer.ts is the desk it plays through, echo.ts the canyon.
 // Only constructed after unlock() in a browser.
-import { AmbienceMgr } from './ambience';
+import { AmbienceMgr, CUT } from './ambience';
 import { Bank } from './bank';
 import { clamp, Core, Fx, report } from './core';
 import { Echo } from './echo';
@@ -24,6 +24,7 @@ interface Voice {
   head: GainNode;
   prio: number;
   start: number;
+  scene: boolean;
 }
 
 interface Spatial {
@@ -115,6 +116,9 @@ export class Engine {
   private train_: TrainVoice;
   private trainNow: TrainSound | null = null;
   private speech: { src: AudioBufferSourceNode; g: GainNode } | null = null;
+  /** Recorded lines sounding just now: never more than one, but for the moment one cuts off another. */
+  private speaking = 0;
+  private aloud = true;
 
   private lis = { x: 0, y: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0 };
   private voices: Voice[] = [];
@@ -276,11 +280,25 @@ export class Engine {
       S.dispose();
       return;
     }
-    this.voices.push({ S, head, prio: def.prio, start: now });
+    this.voices.push({ S, head, prio: def.prio, start: now, scene: !!opts.scene });
 
     if (def.duck > 0) {
       const k = def.duck * Math.min(1, vol * 1.5);
       if (k > 0.02) this.mix.hit(t, k);
+    }
+  }
+
+  /** The scene was skipped, and its set is struck: what is still sounding of it goes too. */
+  strike(everything = false): void {
+    const now = this.ctx.currentTime;
+    for (let i = this.voices.length - 1; i >= 0; i--) {
+      const v = this.voices[i];
+      if (!v.scene && !everything) continue;
+      v.head.gain.cancelScheduledValues(now);
+      v.head.gain.setTargetAtTime(0, now, 0.03);
+      v.S.end = now + 0.2;
+      this.voices.splice(i, 1);
+      this.dying.push(v.S);
     }
   }
 
@@ -395,14 +413,14 @@ export class Engine {
 
   // ------------------------------------------------------------ ambience / music / volume
 
-  setAmbience(a: Partial<Ambience>): void {
+  setAmbience(a: Partial<Ambience>, cut = false): void {
     const now = this.ctx.currentTime;
     for (const k of Object.keys(this.ambience) as (keyof Ambience)[]) {
       const v = a[k];
       if (typeof v === 'number' && Number.isFinite(v)) this.ambience[k] = clamp(v, 0, 1);
     }
-    this.amb.set(this.ambience, now);
-    this.caveRet.gain.setTargetAtTime(0.05 + 0.9 * this.ambience.cave, now, 0.6);
+    this.amb.set(this.ambience, now, cut);
+    this.caveRet.gain.setTargetAtTime(0.05 + 0.9 * this.ambience.cave, now, cut ? CUT : 0.6);
     this.answer();
   }
 
@@ -430,6 +448,8 @@ export class Engine {
 
   setVolumes(v: Volumes): void {
     this.mix.volumes(v);
+    this.aloud = (v.voice ?? 1) > 0;
+    if (!this.aloud && this.speech) this.speak(null);
   }
 
   /** Say a recorded line, over the last one; everything steps back for it. Null: hush. */
@@ -441,7 +461,8 @@ export class Engine {
       was.g.gain.setTargetAtTime(0, now, 0.03);
       was.src.stop(now + 0.15);
     }
-    if (!buf) {
+    // (voices turned off: nothing steps back for nobody)
+    if (!buf || !this.aloud) {
       this.mix.hush();
       return;
     }
@@ -451,7 +472,9 @@ export class Engine {
     g.gain.value = vol;
     src.connect(g);
     g.connect(this.mix.voice);
+    this.speaking++;
     src.onended = () => {
+      this.speaking--;
       src.disconnect();
       g.disconnect();
       if (this.speech?.src === src) this.speech = null;
@@ -522,7 +545,7 @@ export class Engine {
   }
 
   /** Debug counters for the audition page. */
-  stats(): { voices: number; loops: number; music: number; bytes: number; packs: string[] } {
-    return { voices: this.voices.length, loops: this.loops.length + (this.train_.live ? 1 : 0), music: this.music.voiceCount, bytes: this.core.bytes + this.bank.bytes + this.score.bytes, packs: this.bank.packs };
+  stats(): { voices: number; loops: number; music: number; bytes: number; packs: string[]; speaking: number; under: number } {
+    return { speaking: this.speaking, under: this.mix.under, voices: this.voices.length, loops: this.loops.length + (this.train_.live ? 1 : 0), music: this.music.voiceCount, bytes: this.core.bytes + this.bank.bytes + this.score.bytes, packs: this.bank.packs };
   }
 }

@@ -1,8 +1,17 @@
 // Procedural animation for people: a locomotion cycle driven by speed, air
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
+import type { FallGround } from './fallGround';
+import { RollHat } from './rollHat';
+import { FlyingHat } from './flyingHat';
+import { protect, fold, type Impact } from './impact';
 import { disposeTree, retire } from '../render/dispose';
 import { HIT_CLIPS } from './hitClips';
+import type { GangPose } from './gangPose';
+import type { StreetAlarm } from './shelter';
+import type { ShutterRun } from './shutters';
+import { Pet, type Dog } from './pet';
+import { Loading } from './loading';
 import type { FightPose } from './fightPose';
 import { Acting, ACTING_CLIPS } from './acting';
 import { Speaking, type SpokenLine } from './speaking';
@@ -12,6 +21,7 @@ import type { Job } from './workTools';
 import * as THREE from 'three';
 import { B, HUMAN, type Humanoid } from './humanoid';
 import { Rig, Spring, solveLimb, twoBone } from './rig';
+import { carryHammer, shaftGrip } from './shaft';
 import { Stride, WALKS, cadence, type Walk } from './stride';
 import type { WeaponModel } from './weapons';
 
@@ -465,9 +475,9 @@ const C: Record<string, ClipDef> = {
     fadeIn: 0.4,
     fadeOut: 0.2,
     keys: [
-      { t: 0, r: { armR: [0.1, 0, -0.5], foreR: [-0.55, 0, 0], handR: [0.2, 0, 0], armL: [0.05, 0, 0.35], foreL: [-0.3, 0, 0], chest: [0.06, -0.12, 0], head: [0.05, 0.1, 0], thighL: [0, 0, 0.14], thighR: [0, 0, -0.14] }, hips: [0, -0.03, 0] },
-      { t: 0.5, r: { armR: [0.12, 0, -0.52], foreR: [-0.6, 0, 0], handR: [0.1, 0, 0], armL: [0.05, 0, 0.36], foreL: [-0.32, 0, 0], chest: [0.08, -0.12, 0], head: [0.05, 0.1, 0], thighL: [0, 0, 0.14], thighR: [0, 0, -0.14] }, hips: [0, -0.04, 0] },
-      { t: 1, r: { armR: [0.1, 0, -0.5], foreR: [-0.55, 0, 0], handR: [0.2, 0, 0], armL: [0.05, 0, 0.35], foreL: [-0.3, 0, 0], chest: [0.06, -0.12, 0], head: [0.05, 0.1, 0], thighL: [0, 0, 0.14], thighR: [0, 0, -0.14] }, hips: [0, -0.03, 0] },
+      { t: 0, r: { armR: [0.1, 0, -0.5], foreR: [-0.55, 0, 0], handR: [0.2, 0, 0], armL: [0.05, 0, 0.35], foreL: [-0.3, 0, 0], chest: [0.06, -0.12, 0], head: [0.05, 0.1, 0], hips: [0, 0.09, 0.015] }, hips: [0, -0.03, 0] },
+      { t: 0.5, r: { armR: [0.12, 0, -0.52], foreR: [-0.6, 0, 0], handR: [0.1, 0, 0], armL: [0.05, 0, 0.36], foreL: [-0.32, 0, 0], chest: [0.08, -0.12, 0], head: [0.05, 0.1, 0], hips: [0, 0.09, 0.015] }, hips: [0, -0.04, 0] },
+      { t: 1, r: { armR: [0.1, 0, -0.5], foreR: [-0.55, 0, 0], handR: [0.2, 0, 0], armL: [0.05, 0, 0.35], foreL: [-0.3, 0, 0], chest: [0.06, -0.12, 0], head: [0.05, 0.1, 0], hips: [0, 0.09, 0.015] }, hips: [0, -0.03, 0] },
     ],
   },
   // --- town life
@@ -490,9 +500,9 @@ const C: Record<string, ClipDef> = {
     fadeIn: 0.4,
     fadeOut: 0.4,
     keys: [
-      { t: 0, r: { chest: [-0.08, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], thighR: [-0.5, 0, 0], shinR: [1.3, 0, 0], head: [0.12, 0, 0] }, hips: [0, -0.02, -0.05] },
-      { t: 0.5, r: { chest: [-0.06, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], thighR: [-0.5, 0, 0], shinR: [1.3, 0, 0], head: [0.1, 0.25, 0] }, hips: [0, -0.02, -0.05] },
-      { t: 1, r: { chest: [-0.08, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], thighR: [-0.5, 0, 0], shinR: [1.3, 0, 0], head: [0.12, 0, 0] }, hips: [0, -0.02, -0.05] },
+      { t: 0, r: { chest: [-0.08, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], hips: [0, 0.17, 0.065], head: [0.12, 0, 0] }, hips: [0.055, -0.035, -0.05] },
+      { t: 0.5, r: { chest: [-0.06, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], hips: [0, 0.17, 0.065], head: [0.1, 0.25, 0] }, hips: [0.055, -0.035, -0.05] },
+      { t: 1, r: { chest: [-0.08, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], hips: [0, 0.17, 0.065], head: [0.12, 0, 0] }, hips: [0.055, -0.035, -0.05] },
     ],
   },
   ...SEAT_CLIPS,
@@ -609,6 +619,8 @@ const _fu = new THREE.Vector3();
 export type Carry = 'none' | 'blade' | 'heavy' | 'pistol' | 'rifle';
 
 interface Playing {
+  impact?: Impact;
+  folded?: boolean;
   fadeIn?: number;
   clip: Clip;
   name: string;
@@ -696,6 +708,25 @@ export class HumanAnim {
   vy = 0;
   carry: Carry = 'none';
   fight?: FightPose;
+  gang?: GangPose;
+  readonly loading = new Loading();
+  shelter?: StreetAlarm;
+  shutters?: ShutterRun;
+  private rolls = 0;
+  private rollHat?: RollHat;
+  private pat?: Pet;
+  private petHeld = false;
+  pet(dog: Dog) {
+    if (dog.petting && !this.petHeld) this.pat = new Pet(dog);
+    this.petHeld = dog.petting;
+  }
+  surface?: FallGround;
+  private flyingHat?: FlyingHat;
+
+  loseHat(from: number) {
+    if (this.rig.index.hat !== undefined && !this.flyingHat)
+      this.flyingHat = new FlyingHat(this.human, from, this.seed);
+  }
   /** How easily he stands: 0 as V2 did, 1 with the weight well over one hip and a blade let hang by the holster. */
   loose = 0;
   /** 0..1: raising the weapon to aim (third person). */
@@ -717,6 +748,8 @@ export class HumanAnim {
   /** Extra crouch from a hard landing; decays by itself. */
   crouch = 0;
   private crouchVel = 0;
+  private landingTime = -1;
+  private landingWeight = 0;
   /** Whole-body pitch applied by roll clips (read by the owner to rotate the root). */
   flipAngle = 0;
   /** Personal rhythm so a crowd doesn't breathe in step. */
@@ -853,11 +886,7 @@ export class HumanAnim {
     const marker = new THREE.Object3D();
     const socket = side === 'L' ? this.human.sockets.handL : this.human.sockets.handR;
     if (this.human.update) {
-      // The courier's fingers close diagonally. The 32 mm shaft fits
-      // between palm and fingers before they curl all the way into a fist.
-      const dir = side === 'R' ? 1 : -1;
-      marker.position.set(.028 * dir, -.03, -.018);
-      marker.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(-.04*dir,1,.69).normalize());
+      shaftGrip(marker, side);
       socket.userData.gripCurl = .60;
     }
     socket.add(marker);
@@ -907,6 +936,18 @@ export class HumanAnim {
     this.stations?.clear();
   }
 
+  /** Leave the hammer lying on the bench, still culled with its owner. */
+  leaveHammer() {
+    const { group, tool, spot } = this.work!;
+    tool.position.set(-.18,spot!.surfaceHeight+.035,.41);
+    tool.rotation.set(0,.22,Math.PI/2);
+    this.setJob(null);
+    this.human.root.add(group);
+    group.updateWorldMatrix(true,true);
+    group.matrixWorldAutoUpdate = false;
+    return group;
+  }
+
   /** For a staged worker. Walkers can use setJob on arrival at this mark. */
   workAt(spot: WorkSpot): void {
     const { position, facing } = spot;
@@ -942,9 +983,13 @@ export class HumanAnim {
   }
 
   /** Start a clip. Returns its duration in seconds (at the given speed). */
-  play(name: string, opts: { speed?: number; fadeIn?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
+  play(name: string, opts: { impact?: Impact; folded?: boolean; speed?: number; fadeIn?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
+    // He was already waiting in the street. Release the idle before the draw.
+    if (name === 'duel_ready') this.stop('lean');
+    if (name === 'roll' && ++this.rolls % 3 === 0 && !this.rollHat && RollHat.fits(this.human)) this.rollHat = new RollHat();
+    if (ACTING_CLIPS[name] || name.startsWith('death_')) this.rollHat = undefined;
     if (this.acting && (opts.exclusive !== false || ACTING_CLIPS[name])) this.stop(this.acting.name);
     if (ACTING_CLIPS[name]) {
       this.acting = new Acting(name, this.human, this);
@@ -958,7 +1003,7 @@ export class HumanAnim {
       for (const p of this.playing) if (!p.clip.def.loop || p.name === name) p.done = true;
     }
     if (SEAT_CLIPS[name]) for (const p of this.playing) if (SEAT_CLIPS[p.name]) p.done = true;
-    this.playing.push({ clip, name, time: 0, speed: opts.speed ?? 1, weight: (opts.fadeIn ?? clip.def.fadeIn) === 0 ? 1 : 0, fadeIn: opts.fadeIn, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1, land: opts.land, clock: 0 });
+    this.playing.push({ clip, name, impact: opts.impact, folded: opts.folded, time: 0, speed: opts.speed ?? 1, weight: (opts.fadeIn ?? clip.def.fadeIn) === 0 ? 1 : 0, fadeIn: opts.fadeIn, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1, land: opts.land, clock: 0 });
     return clip.def.dur / (opts.speed ?? 1);
   }
 
@@ -993,6 +1038,7 @@ export class HumanAnim {
   }
 
   stopAll(): void {
+    this.rollHat = undefined;
     this.acting?.end();
     this.acting = null;
     for (const p of this.playing) p.done = true;
@@ -1009,6 +1055,10 @@ export class HumanAnim {
 
   /** Jolt from a landing (m/s of impact). */
   land(impact: number): void {
+    if (impact>6 && this.speed>2.6 && Math.abs(this.moveAngle)<.7 && !this.seated && !this.isPlaying()) {
+      this.landingTime=0;
+      this.landingWeight=sat((impact-6)/8);
+    }
     // (the knees take it: the planted legs fold as far as the hips come down)
     this.crouchVel -= Math.min(5.5, impact * 0.45);
     // cloth carries on down, then flies up
@@ -1097,12 +1147,24 @@ export class HumanAnim {
     const travel = measured ? distance / (dt * scale.y) : this.speed;
     const heading = measured ? Math.atan2(dx, dz) - yawNow : this.moveAngle;
     const hz = travel < 0.25 ? 0 : cadence(travel, sprint) * (1 + (style.tempo - 1) * (1 - run));
-    this.phase = (this.phase + dt * hz) % 1;
+    // A short second step catches the run. Counting the stride that was
+    // ticking in mid-air could leave both boots up after the capsule landed.
+    if (this.landingTime>=0 && (!this.grounded || travel<.25 || this.landingTime>.5)) this.landingTime=-1;
+    const landing=this.landingTime>=0;
+    const catchHz=landing && this.landingTime<.195 ? Math.max(hz,2.75+.56*sprint) : hz;
+    this.phase = this.landingTime===0 ? .25 : (this.phase + dt * catchHz) % 1;
     // (backing or strafing, the hips turn into the travel and the chest stays square)
     const hipYaw = THREE.MathUtils.clamp(back ? moveAngle - Math.sign(moveAngle) * Math.PI : moveAngle, -0.9, 0.9) * mv;
     const st = this.stride;
     if (dt > 0 && (this.plantW > 0.002 || travel > 0)) {
-      st.update(dt, this.phase, travel, heading, dyaw, hipYaw, run, sprint, this.lunge, style);
+      // One boot goes back to catch the belt. Once planted it stays put
+      // through recoil, then returns by the ordinary settling step.
+      const recoil = this.playing.find(p => p.impact && !p.done && p.clock < .31);
+      // The foot gets there before the blade. On the move the normal stride owns it.
+      const cut = !travel && this.playing.some(p => p.name === 'slash_1' && !p.done);
+      const lead = recoil ? (recoil.impact!.site === 'chest' ? -.33 : -.238) : cut ? .24 : this.lunge;
+      st.update(dt, this.phase, travel, heading, dyaw, hipYaw, run, sprint, lead, style, !!this.shelter && this.human.look.coat === 'dress');
+      if (this.landingTime===0) st.land(heading);
       this.stepped = st.stepped;
     } else st.unsettled = false;
     const ph = this.phase * TAU;
@@ -1156,13 +1218,13 @@ export class HumanAnim {
     rot[B.head * 3 + 2] = (.06 * character + .073 * wsS) * idle;
     // Check the glove, let a thumb rest at the belt, shade the eyes.
     // The look precedes the hand. A held prop, dialogue or aim owns that arm.
-    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work && !this.speech) {
+    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work && !this.speech && !this.rollHat) {
       const beat = restTime % 16;
       const check = hold(beat, .98, 3.5);
       const belt = hold(beat, 4.6, 9.4);
       // In a close shot the hand stops at the chest, clear of the face.
       const shade = hold(beat, 10.9, 13.8) * (this.inDialogue ? .54 : 1);
-      const right = this.carry === 'none' && character >= -.3;
+      const right = this.carry === 'none' && !this.human.parts.hammer && character >= -.3;
       const side = right ? -1 : 1;
       const arm = 3 * (right ? B.armR : B.armL);
       const free = this.carry === 'none' || this.carry === 'blade' ? idle : 0;
@@ -1214,6 +1276,21 @@ export class HumanAnim {
       rot[B.chest * 3 + 1] += (.36 + .13 * run) * (sL - .12 * cL) * mv;
       rot[B.head * 3] -= lean * mv;
       rot[B.head * 3 + 1] += -0.14 * A * sL * mv;
+      if (onFoot && this.carry === 'none' && !this.shelter && walk > .001) {
+        // At the pass, the shoulder over the bearing foot drops against
+        // the belt. Keep the eyes level and let the loose hand clear the hip.
+        const shift = load * (1 - run);
+        const slope = (.071 - .24 * style.slouch) * shift;
+        off[0] += .011 * shift;
+        rot[B.chest * 3 + 2] -= slope;
+        rot[B.head * 3 + 2] += slope + .034 * shift;
+        const turn = .036 * walk * sL;
+        rot[B.hips * 3 + 1] -= turn;
+        rot[B.chest * 3 + 1] += turn * 2;
+        rot[B.head * 3 + 1] -= turn;
+        rot[B.armL * 3 + 2] += .075 * walk + slope;
+        rot[B.armR * 3 + 2] += -.075 * walk + slope;
+      }
       // arms counter the legs
       // The upper arm drives behind the seam. A tucked elbow brings the
       // fist up to the ribs without sweeping the forearm across the chest.
@@ -1280,15 +1357,16 @@ export class HumanAnim {
       const set = (bone: number, c: number, v: number) => {
         rot[bone * 3 + c] = lerp(rot[bone * 3 + c]!, v, a);
       };
-      set(B.thighL, 0, lerp(-0.55, -0.35, fall) - 0.5 * rise);
+      const reach=fall*run;
+      set(B.thighL, 0, lerp(-0.55, -0.35, fall) - 0.5 * rise - .22*reach);
       set(B.shinL, 0, lerp(0.95, 0.55, fall) + 0.5 * rise);
       set(B.thighR, 0, lerp(0.2, -0.1, fall));
-      set(B.shinR, 0, lerp(0.75, 0.45, fall));
-      set(B.footL, 0, 0.35);
+      set(B.shinR, 0, lerp(0.75, 0.45, fall)+.49*reach);
+      set(B.footL, 0, 0.35-.52*reach);
       set(B.footR, 0, 0.45);
       set(B.armL, 0, lerp(-0.4, -0.9, fall));
       set(B.armL, 2, lerp(0.55, 1.15, fall));
-      set(B.armR, 0, lerp(-0.2, -0.8, fall));
+      set(B.armR, 0, lerp(-0.2, -0.8, fall)+.88*reach);
       set(B.armR, 2, lerp(-0.6, -1.15, fall));
       set(B.foreL, 0, -0.7);
       set(B.foreR, 0, -0.8);
@@ -1369,6 +1447,9 @@ export class HumanAnim {
       }
     }
 
+    this.gang?.pose(this, dt, mv);
+    if (this.loading.weight) this.loading.pose(this.human);
+
     // ---------------------------------------------------- clips
     this.flipAngle = 0;
     for (let i = this.playing.length - 1; i >= 0; i--) {
@@ -1432,6 +1513,8 @@ export class HumanAnim {
         off.fill(0, 0, B.coatB * 3);
       }
       sample(p.clip, u, rot, off, w, upperOnly, p.mirror, legK);
+      if (p.impact) protect(rig, p.impact, u, w);
+      if (p.folded) fold(rig, p.mirror, u*w);
       if (this.acting?.name === p.name) this.acting.update(def.loop ? u * def.dur : p.time);
       const coach = this.acting?.name === p.name ? this.acting.chair : undefined;
       if (coach || SEAT_CLIPS[p.name]) {
@@ -1485,6 +1568,20 @@ export class HumanAnim {
       if (!this.speech.advance(this.human, dt, free, !!this.holdL, !!this.holdR)) this.speech = null;
     }
 
+    if (this.rollHat) {
+      const calm = this.grounded && this.speed<.3 && !this.seated && !this.aim && !this.loading.weight &&
+        !this.holdL && !this.weapon?.twoHanded && !this.isPlaying() && !this.pat && !this.acting;
+      if (!this.rollHat.pose(this.human,dt,calm)) this.rollHat = undefined;
+    }
+    this.shelter?.pose(this.human,this.seed,!this.work,!!sitting);
+    this.shutters?.pose(this.human);
+    if (this.pat) {
+      const down = this.pat.pose(this.human,dt, !this.grounded || this.speed>.35 || !!this.seated ||
+        !!this.aim || this.isPlaying() || !!this.holdR || !!this.acting);
+      if (!down) this.pat = undefined;
+      else legW = kneel = Math.max(legW,down);
+    }
+
     // ---------------------------------------------------- landing crouch
     if (Math.abs(this.crouch) > 0.001) {
       const c = Math.max(0, -this.crouch);
@@ -1507,6 +1604,28 @@ export class HumanAnim {
       rot[B.head * 3] += -c * 0.8;
     }
 
+    if (landing) {
+      // The belt sinks over the first heel, then the back and the free
+      // arm follow a beat later. The eyes stay on the street ahead.
+      const t=this.landingTime;
+      const low=this.landingWeight*easeInOut(sat((t+.02)/.125))*easeInOut(sat((.32-t)/.215));
+      const fold=this.landingWeight*easeInOut(sat((t+.01)/.15))*easeInOut(sat((.39-t)/.25));
+      off[0]+=.075*low;
+      off[1]-=.208*low;
+      off[2]+=.062*low;
+      rot[B.hips*3]+=.23*low;
+      rot[B.spine*3]+=.34*fold;
+      rot[B.chest*3]+=.16*fold;
+      rot[B.chest*3+2]-=.21*fold;
+      rot[B.head*3]-=.48*fold;
+      if (!this.aim && !this.weapon) {
+        rot[B.armL*3]+=.72*fold;
+        rot[B.armR*3]-=.76*fold;
+        rot[B.armR*3+2]-=.5*fold;
+        rot[B.foreR*3]+=.97*fold;
+      }
+      this.landingTime+=dt;
+    }
     // keep the feet from sinking: hips never lower than a deep crouch
     off[1] = Math.max(off[1]!, -0.9);
 
@@ -1516,7 +1635,7 @@ export class HumanAnim {
     // itself (a roll, a fall, a lunge) keeps them; one that only moves the hips gets the knees for free.
     // (hips that a clip throws forward take the left foot with them, a step into the blow: next frame's mark)
     this.lunge = this.acting ? 0 : 2.2 * Math.max(0, off[2]! - 0.02) * hipW;
-    this.plantLegs(dt, (1 - legW) * (1 - this.air) * (this.seated > 0.001 ? 0 : 1));
+    this.plantLegs(dt, (1 - legW) * (landing ? 1 : 1 - this.air) * (this.seated > 0.001 ? 0 : 1));
 
     // ---------------------------------------------------- cloth
     const human = this.human;
@@ -1593,7 +1712,7 @@ export class HumanAnim {
         // the lower half trails the upper: a soft whip
         const lag = (this.tailLag[i] = this.tailLag[i]! + (ax - this.tailLag[i]!) * (1 - Math.exp(-dt * 7)));
         rot[b2 * 3] = THREE.MathUtils.clamp((lag - ax) * 0.9 * (1 - tumble) + s.ax * 0.22 + mv * (0.3 + run) * 0.08 * Math.sin(ph * 2 + side * 1.1 - 1.3), -0.7, 0.9);
-        if (kneel) rot[b2 * 3] = Math.max(rot[b2 * 3]!, .89 * kneel);
+        if (kneel) rot[b2 * 3] = Math.max(rot[b2 * 3]!, (this.pat ? .59 : .89) * kneel);
         // (in the tuck the lower half goes on round with the thigh)
         if (tumble > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, THREE.MathUtils.clamp((thigh - tuck) * 0.95, -1.1, 0.2), tumble);
         // (seated: the lower half breaks over the bedroll and follows the slope of her croup)
@@ -1618,6 +1737,20 @@ export class HumanAnim {
       this.rig.bones[B.gunL]!.scale.setScalar(out >= 2 ? 0.001 : 1);
     }
 
+    if (!sitting && human.look.coat === 'dress') {
+      if (this.shelter) this.shelter.hem(human);
+      else if (onFoot && mv > .001) {
+        // A closed skirt has one front. Both pleats ride over whichever
+        // knee is coming through, with the waistband still on the belt.
+        const knee = Math.max(0,-Math.sin(rot[B.thighL*3]),-Math.sin(rot[B.thighR*3]));
+        const push = mv * Math.min(1,knee*1.4);
+        for (const j of [B.coatL,B.coatR]) {
+          rot[3*j] *= 1-.86*mv;
+          off[3*j] += (j===B.coatL ? .052 : -.052)*push;
+          off[3*j+2] += .025*mv+.25*push;
+        }
+      }
+    }
     if (sitting) seatCloth(this.human, sitting, chair === 'sit_stool');
     rig.apply();
     // Cancel the complete parent orientation. Subtracting Euler angles rolls
@@ -1632,10 +1765,14 @@ export class HumanAnim {
     }
     // Down, or on the way down or up, it lies ON the ground: the trunk is lifted clear of the
     // floor and each limb swung up to lie along it. (A man on his face had a hand and a hat 40 cm in it.)
-    if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
+    if (this.flipAngle || this.isPlaying('roll')) this.offFloor(true);
+    else if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
+    this.pat?.feet(this.human);
     this.acting?.count?.dress();
+    if (human.update) human.root.userData.drawing = !!this.weapon || this.isPlaying('duel_ready') || this.air>.02 || landing;
     this.solveHands(dt);
     this.fight?.hands(this.human, this.weapon, this.aimPitch);
+    if (this.loading.weight && this.weapon) this.loading.hands(this.human, this.weapon, !!this.off);
     this.solveSeat(dt);
     this.work?.solve();
     if (sitting && this.human.sockets.back.children.length) this.sling ??= new LapSling();
@@ -1644,6 +1781,12 @@ export class HumanAnim {
     if (this.holdL) holdPoint(this.human, 'L', this.holdL);
     if (this.holdR) holdPoint(this.human, 'R', this.holdR);
     this.after?.(dt);
+    if (parts.hammer) carryHammer(human, parts.hammer,
+      onFoot && !this.holdR && !this.weapon && !this.aim && !this.speech && !this.acting && !this.pat && !this.rollHat && this.carry === 'none');
+    this.pat?.hand(this.human);
+    this.shutters?.hands(this.human);
+    this.rollHat?.dress(this.human);
+    this.flyingHat?.update(this.human,dt);
   }
 
   /**
@@ -1651,34 +1794,59 @@ export class HumanAnim {
    * dozen sines, no matrices). At w = 0 the pose keeps its own legs and the stride is told where
    * they have the feet, so that the next step starts from there.
    */
-  private offFloor(): void {
+  private offFloor(rolling = false): void {
     const { bones } = this.rig;
     const root = this.human.root;
     root.updateWorldMatrix(true, false);
     const hips = bones[B.hips]!;
     hips.updateMatrixWorld(true);
     _floor.copy(root.matrixWorld).invert();
-    let low = 0;
-    for (const [bone, r, along] of TRUNK) low = Math.min(low, _fp.set(0, along, 0).applyMatrix4(bones[bone]!.matrixWorld).applyMatrix4(_floor).y - r);
-    if (low < 0) {
+    const k = root.matrixWorld.getMaxScaleOnAxis();
+    const base = root.matrixWorld.elements[13];
+    let low = rolling ? Infinity : 0;
+    for (const [bone, r, along] of TRUNK) {
+      _fp.set(0, along, 0).applyMatrix4(bones[bone]!.matrixWorld);
+      const y = _fx.copy(_fp).applyMatrix4(_floor).y;
+      const lift = this.surface?.lift(bone, y, _fp.y, base, k) ?? 0;
+      low = Math.min(low, y - r - lift);
+    }
+    if (rolling) {
+      // Contact passes from hands to shoulder, back, then boots. Include
+      // the hat crown when inverted. Never pull an extended limb underground.
+      _fp.set(0,.245,0).applyMatrix4(bones[B.head].matrixWorld).applyMatrix4(_floor);
+      low = Math.min(low,_fp.y-.061);
+      let gap = low;
+      for (const [,end,r] of LIMBS) if (end >= 0) {
+        _fp.setFromMatrixPosition(bones[end].matrixWorld).applyMatrix4(_floor);
+        gap = Math.min(gap,_fp.y-r);
+      }
+      if (low > 0) low = Math.max(0,gap);
+    }
+    if (low !== 0) {
       hips.position.y -= low;
       hips.updateMatrixWorld(true);
     }
-    _fu.set(0, 1, 0).transformDirection(root.matrixWorld);
-    const k = root.matrixWorld.getMaxScaleOnAxis();
+    _fu.set(0, 1, 0);
+    if (!this.surface?.fitted) _fu.transformDirection(root.matrixWorld);
     for (const [bone, end, r] of LIMBS) {
       const b = bones[bone]!;
       _fp.setFromMatrixPosition(b.matrixWorld);
       // (a foot's far end is its toe)
       if (end < 0) _fe.set(0, -0.06, 0.17).applyMatrix4(b.matrixWorld);
       else _fe.setFromMatrixPosition(bones[end]!.matrixWorld);
-      const under = r - _fx.copy(_fe).applyMatrix4(_floor).y;
-      if (under <= 0) continue;
+      const y = _fx.copy(_fe).applyMatrix4(_floor).y;
+      const j = end < 0 ? bone : end;
+      let under = r - y + (this.surface?.lift(j, y, _fe.y, base, k) ?? 0);
+      if (under <= 0) {
+        if (!this.surface || j === B.shinL || j === B.shinR || j === B.foreL || j === B.foreR) continue;
+        under = this.surface.settle(j, -under);
+        if (!under) continue;
+      }
       // swung up about its own joint until the far end lies on the ground
       _fe.sub(_fp);
       const len = _fe.length();
       const up = _fe.dot(_fu) / len;
-      const to = Math.min(0.98, up + (under * k) / len);
+      const to = THREE.MathUtils.clamp(up + (under * k) / len, -.995, .98);
       _fx.crossVectors(_fe, _fu).normalize();
       _fq.setFromAxisAngle(_fx, Math.asin(to) - Math.asin(THREE.MathUtils.clamp(up, -1, 1)));
       b.parent!.getWorldQuaternion(_fr);
@@ -1703,7 +1871,7 @@ export class HumanAnim {
         const th = i === 0 ? B.thighL : B.thighR;
         const knee = rot[(th + 1) * 3]!;
         turned(0, -HUMAN.thigh - HUMAN.shin * Math.cos(knee), -HUMAN.shin * Math.sin(knee), rot[th * 3]!, rot[th * 3 + 1]!, rot[th * 3 + 2]!);
-        turned((i === 0 ? HUMAN.hipX : -HUMAN.hipX) + _x, -0.03 + _y, _z, hx, hy, hz);
+        turned(this.rig.rest[th].x + _x, -0.03 + _y, _z, hx, hy, hz);
         st.capture(i as 0 | 1, px + _x, pz + _z);
       }
       this.drop = 0;
@@ -1721,7 +1889,8 @@ export class HumanAnim {
       const s = Math.sin(p);
       const along = (p >= 0 ? BALL : -HEEL) * (1 - c) + ANKLE * s;
       const up = (p >= 0 ? BALL : -HEEL) * s + ANKLE * c + f.y;
-      turned(i === 0 ? HUMAN.hipX : -HUMAN.hipX, -0.03, 0, hx, hy, hz);
+      // The older bodies vary the hip sockets with the width of the belt.
+      turned(this.rig.rest[i === 0 ? B.thighL : B.thighR].x, -0.03, 0, hx, hy, hz);
       const dx = f.x + Math.sin(f.yaw) * along - px - _x;
       const dz = f.z + Math.cos(f.yaw) * along - pz - _z;
       const dy = up - (HUMAN.hipY + off[1]! + _y);
@@ -1835,7 +2004,7 @@ export class HumanAnim {
         bones[B.armL]!.updateMatrixWorld(true);
       }
     }
-    const support = this.supportW * (1 - (this.fight?.release ?? 0));
+    const support = this.supportW * (1 - (this.fight?.release ?? this.gang?.free ?? 0));
     if (support >= 0.002) {
       _g.copy(w.support);
       w.mesh.localToWorld(_g);

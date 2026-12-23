@@ -37,6 +37,8 @@ export class Actor {
     this.anim = new HumanAnim(h);
     this.anim.seed = this.seed * 1.7;
     this.anim.loose = 1;
+    // (a scene has the last word on them: on this body too)
+    this.anim.after = was.after;
     for (const n of HELD) if (was.isPlaying(n)) this.anim.play(n, { exclusive: false });
     disposeTree(old.root, [old.material]);
   }

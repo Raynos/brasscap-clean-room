@@ -170,7 +170,7 @@ const BEDS: Record<keyof Ambience, BedDef> = {
   },
   town: {
     gain: 0.95,
-    rec: { clip: 'bed_street', amp: 0.8, under: 0.25 },
+    rec: { clip: 'bed_street', amp: 0.36, under: 0.3 },
     build(S) {
       // Stylised crowd murmur: formant bands with syllable-rate wobble.
       for (const [side, rates] of [[-0.5, [4.1, 5.3, 3.7]], [0.5, [3.3, 4.7, 5.9]]] as const) {
@@ -268,6 +268,8 @@ interface BedRun {
 
 /** How fast each comes and goes, seconds. The birds stop at once. */
 const EASE: Partial<Record<keyof Ambience, number>> = { insects: 0.35, birds: 0.2 };
+/** With a cut in a scene: gone in a tenth of a second, which is quick to the ear and has no click in it. */
+export const CUT = 0.03;
 
 export class AmbienceMgr {
   private readonly runs: Record<keyof Ambience, BedRun>;
@@ -286,16 +288,17 @@ export class AmbienceMgr {
     ) as Record<keyof Ambience, BedRun>;
   }
 
-  set(a: Partial<Ambience>, now: number): void {
+  /** `cut`: the picture has gone somewhere else, and the air goes with it, on the frame. */
+  set(a: Partial<Ambience>, now: number, cut = false): void {
     for (const k of Object.keys(this.runs) as (keyof Ambience)[]) {
       const v = a[k];
       if (v === undefined || !Number.isFinite(v)) continue;
       const run = this.runs[k];
       const t = v < 0.01 ? 0 : Math.min(1, v);
-      if (t === run.target) continue;
+      if (t === run.target && !cut) continue;
       if (t > 0 && run.target === 0) run.next = now + r(1, 4);
       if (t === 0 && run.target > 0) run.zeroSince = now;
-      run.gain.gain.setTargetAtTime(t * run.def.gain, now, (t > run.target ? 1 : EASE[k]) ?? 0.8);
+      run.gain.gain.setTargetAtTime(t * run.def.gain, now, cut ? CUT : (t > run.target ? 1 : EASE[k]) ?? 0.8);
       run.target = t;
     }
   }

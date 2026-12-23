@@ -68,6 +68,22 @@ export class Stride {
   private lastSpeed = 0;
   private brace = -1;
   private hold = 0;
+  private landing = false;
+
+  /** First contact after a running drop. The trailing leg comes through
+   * from its airborne pose instead of starting another full swing. */
+  land(heading:number) {
+    const [left,right] = this.feet;
+    const x=Math.sin(heading), z=Math.cos(heading);
+    this.capture(0,.102+.24*x,.24*z);
+    left.pitch=-.11; left.yaw=.07; left.u=0;
+    this.capture(1,-.095-.26*x,-.26*z);
+    right.down=false; right.s=.19; right.u=.5;
+    right.lx=right.x; right.lz=right.z; right.y=.145;
+    right.lp=right.pitch=.46; right.yaw=-.07;
+    this.landing=true;
+    this.stepped=0;
+  }
 
   constructor(private rest = 0) {
     this.feet[0].z = rest;
@@ -95,9 +111,10 @@ export class Stride {
    * @param lead      standing: metres ahead of its mark the left foot belongs (a body that leans into a
    *                  blow steps into it)
    */
-  update(dt: number, phase: number, speed: number, moveAngle: number, dyaw: number, turn: number, run: number, sprint: number, lead = 0, style = WALKS.regular): void {
+  update(dt: number, phase: number, speed: number, moveAngle: number, dyaw: number, turn: number, run: number, sprint: number, lead = 0, style = WALKS.regular, skirt = false): void {
     const feet = this.feet;
     const moving = speed > 0.25;
+    if (!moving) this.landing=false;
     if (!moving && this.lastSpeed > .8) {
       // Finish the leading swing ahead of the hips. Bring the trailing foot
       // under the body, then collect the bracing foot once the weight is off it.
@@ -117,7 +134,7 @@ export class Stride {
     this.duty = duty;
     const S = moving ? (speed * duty) / hz : 0;
     // a walker's heel lands well ahead of the hip, a runner's foot nearly under it
-    const front = (.38 - .165 * run) * S;
+    const front = (skirt ? .16 : .38 - .165 * run) * S;
     const w = moving ? style.width * (1 - run) + .055 * run : STAND;
     const ch = Math.cos(turn);
     const sh = Math.sin(turn);
@@ -141,7 +158,7 @@ export class Stride {
       // its mark under the hip, and where it must strike
       const nx = side * w * ch;
       const bracing = this.hold > 0 && i === this.brace;
-      const nz = -side * w * sh + (bracing ? .31 : moving ? 0 : side * this.rest + (i === 0 ? lead : 0));
+      const nz = -side * w * sh + (bracing ? (skirt ? .16 : .31) : moving ? 0 : side * this.rest + (i === 0 ? lead : 0));
       const tx = nx + dx * front;
       const tz = nz + dz * front;
       const yaw = turn + side * (moving ? .07 : .13);
@@ -154,7 +171,10 @@ export class Stride {
         const along = (f.x - nx) * dx + (f.z - nz) * dz;
         let lift: boolean;
         // (from a standstill the two do not leave together: one waits for the other to be well through)
-        if (moving) lift = (u >= duty && !wrapped && (o.down || o.s > 0.45 || along < -0.5)) || along < -REAR;
+        if (i===0 && this.landing) {
+          lift=along<-.49 || u>.48;
+          if(lift)this.landing=false;
+        } else if (moving) lift = (u >= duty && !wrapped && (o.down || o.s > 0.45 || along < -0.5)) || along < -REAR;
         else {
           const far = Math.hypot(f.x - nx, f.z - nz);
           // (the one further from its mark goes first; the other's mark is this one's mirrored)
@@ -199,7 +219,8 @@ export class Stride {
           f.x = f.lx + (tx - f.lx) * h - dx * m;
           f.z = f.lz + (tz - f.lz) * h - dz * m;
           f.yaw += (yaw - f.yaw) * Math.min(1, dt * (9 + 12 * s));
-          const H = moving ? style.lift * (1 - run) + 0.3 * run + 0.1 * sprint : 0.05;
+          // In a closed skirt the boot skims the ground under the hem.
+          const H = !moving ? .05 : skirt ? .096 : style.lift * (1-run) + .3*run + .1*sprint;
           f.y = H * Math.sin(Math.PI * Math.pow(s, 0.8));
           // a runner's heel flicks up behind before the knee comes through
           f.pitch = f.lp + ((moving ? toeUp : 0) - f.lp) * h + 0.5 * run * Math.sin(Math.PI * s) * (1 - s) * roll;

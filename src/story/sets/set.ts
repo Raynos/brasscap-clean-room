@@ -203,6 +203,17 @@ export abstract class SceneSet {
     if (o.cool) room.cool.value.setRGB(...(o.cool as [number, number, number]));
   }
 
+  /** Whoever the world has walking about under these names is not in the picture (the scene brings its own): back when it is over. */
+  away(...who: string[]): void {
+    for (const id of who) {
+      const root = this.st.npcAt(id)?.human?.root;
+      if (!root) continue;
+      const was = root.scale.clone();
+      root.scale.setScalar(0.0001);
+      this.after(() => root.scale.copy(was));
+    }
+  }
+
   /** The drifter is elsewhere in this picture: not drawn until it is over. */
   hideDrifter(hide = true): void {
     const root = this.g.player.human.root;

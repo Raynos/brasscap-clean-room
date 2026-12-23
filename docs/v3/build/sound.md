@@ -1,55 +1,78 @@
 # Sound: where it stands
 
-22 December 2026, branch `v3/sound`. **No person has heard any of this. It was
+23 December 2026, branch `v3/sound`. **No person has heard any of this. It was
 only measured.** Every phone figure is simulated: a made-up small speaker with
-nothing under 400 Hz.
+nothing under 400 Hz. No iPhone and no Safari has been tested.
 
 ## What works
 
-- **The desk.** Effects, beds, music and voices each have a level. All of them
-  step back while somebody speaks. A limiter stops anything above -1.2 dB.
-- **The train** is one voice driven by where she is and how fast she goes: four
-  uneven exhaust beats, a knock for each wheel at each rail joint, couplings,
-  steam, brakes, tunnels. She is recorded, over a code-made version.
-- **The canyon answers** a shot from where the walls stand.
-- **The ground** decides the boot and the hoof: sand, rock, wood, iron, water.
-- **Birds and insects stop** when something is hunting you, before it shows.
-- **Places:** rim, canyon, river, street, saloon, mine, mission, storm, rain.
-- **Nothing plays twice alike.** Six plays of the code-made revolver used to
-  match at 0.78 in their first tenth of a second (1 is identical); then 0.41.
-- Three sounds were written long ago and never started: the storm, the wyrm's
-  rumble and its burst. They play now. The Queen has plates and a bite of her
-  own, made in code, not yet measured.
+- **The first tap** on the title starts the sound, and the theme plays while
+  the world loads. Before, a new game was silent until a second touch.
+- **The desk.** Effects, beds, music and voices each have a level; all step
+  back while somebody speaks. A limiter stops anything above -1.2 dB.
+- **The opening** has its sounds on their frames: chain, whistle, maul, fall,
+  splash. No music until Sato's bank.
+- **The train** is one voice, driven by where she is and how fast she goes.
+- **Guns** are recorded, one bang a shot, and the canyon answers from where its
+  walls stand. The ground decides the boot and the hoof.
+- **Creatures** sound when they strike: coyote, wyrm, crawler, cougar.
+- **Music.** The theme and Main Street are recorded. Everything else is made in
+  code, and so is any recording that has not loaded.
+- **Voices.** A line stays up until its voice is done. A person's lines are
+  fetched as you walk up. `tools/voice/record.py` records them (Story's cast).
 
 ## What was measured
 
-| Moment, staged   | Before the mix | Now, LUFS |
-|------------------|----------------|-----------|
-| A fight          | -17.2          | -15.3     |
-| The opening      | -14.9          | -15.5     |
-| A ride on her    | -16.8          | -18.6     |
-| Main Street      | -24.1          | -20.1     |
-| A storm          | -14.3          | -15.3     |
+| Moment                       | LUFS  |
+|------------------------------|-------|
+| A fight, staged              | -16.4 |
+| The ride in, staged          | -15.7 |
+| A storm, staged              | -16.7 |
+| Main Street, staged          | -19.4 |
+| Thrown off the train, played | -13.3 |
+| Sato's bank, played          | -15.0 |
 
-- Loudest true peak in any moment: -2.1 dB. The aim is about -16 LUFS overall.
-- **What a phone loses**, decibels: revolver 7 to 3, bullet in flesh 16 to 4,
-  blunt hit 19 to 4, boot on wood 16 to 5, the maul 12 to 6.
-- **Voices.** Three of Story's lines over the train, the street, a fight and the
-  opening: a speech recogniser lost no word, through the pretend phone too. It
-  is a machine and three lines, and spoken numbers were not counted.
-- **Memory:** 3.3 MB of decoded sound on the street, 6.1 in a fight, 7.1 in the
-  opening, in Chrome on this Mac.
+- The aim is about -16 overall.
+- **Echo under the shot:** revolver 10 to 18 dB, rifle 13 to 17, coach gun 7 to
+  12, by place.
+- **Voices** in four scenes and three talks of quests 1 and 2, in the running
+  game: each begins within 0.06 s of its words and is said to its end, never
+  two at once, the music down to 0.4. With voices off a scene keeps its time.
+- **To fetch:** 2.3 MB in `public/audio`; 134 kB of it before the game is up.
+- **Memory:** 6 to 7 MB decoded in a fight and in the opening, measured before
+  the newest recordings. Recorded lines add 8 MB at most, and are counted.
 
-The plan's section 5.1 has no line for audio. I worked to 24 MB decoded and
-12 MB to fetch on a phone. Somebody should agree that or change it.
+The budget on a phone, agreed by the Lead: 24 MB decoded, 12 MB to fetch.
+
+## What is still wrong
+
+- **No voice is in the game yet.** For quests 1 to 4 and the raid 36 recordings
+  are missing: the Mac was short of memory, then had to stay quiet.
+- On an iPhone older than iOS 16.4 the ring switch may mute the game.
+- The skip check in the coat scene was red once, on slow frames. The limit was
+  loosened and it has not been run since.
+- Howl, snort and saloon: the takes were bad, so they are still made in code.
+- The rockfall is 5 dB over its old self on the pretend phone.
+- The Queen's plates and bite were never measured.
+- One take of each track was made for most; nobody chose by ear.
+
+## What is next
+
+1. The 36 lines, then quest by quest as Story says the words are final.
+2. The Director's eight scenes, "She wakes" first, keyed to named beats.
+3. A fight's music, then the Queen's, the train's and the other seven tracks.
+4. The rest of the effects: hits, pain, doors, horse, bell, and four more beds.
+5. Memory and download again with everything in, on a phone if there is one.
 
 ## Hooks in other lanes' files, each in its own commit
 
-`extras/happenings.ts`, `story/opening.ts`, `game/train.ts`, `game/horse.ts`,
-`game/queen.ts`.
+`entry.ts`, `train.ts`, `horse.ts`, `queen.ts`, `mobs/mob.ts`, `rpg/rpg.ts`,
+`quests/questlog.ts`, `extras/happenings.ts`, `story/opening.ts`, `director.ts`,
+`story.ts`, `chase.ts`, `held.ts`, `ui/panels.ts`, `tools/check-files.ts`.
 
-## Tools
+## Tools, in `tools/audio/`
 
-`tools/audio/`: `moments.mjs` stages a moment, `bench.mjs` draws it offline with
-the game's own engine, `measure.py` measures it. `queue-all.sh` records what is
-missing, `pack.py` cuts and packs effects, `score.py` makes the music loop.
+`door.mjs` (first tap), `voices.mjs` (scenes), `talks.mjs`, `beasts.mjs` and
+`shots.mjs` listen to the running game under the browser's own sound rule.
+`bench.mjs` draws a moment offline, `measure.py` measures it. `queue-all.sh`
+records, `pack.py` cuts effects, `score.py` makes loops.

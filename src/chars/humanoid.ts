@@ -123,7 +123,7 @@ export interface Humanoid {
   sockets: { handR: THREE.Object3D; handL: THREE.Object3D; hip: THREE.Object3D; back: THREE.Object3D; head: THREE.Object3D };
   look: HumanLook;
   /** What this body has that the animation needs to drive. */
-  parts: { tails: boolean; skirt: boolean; scarf: boolean; cape: boolean; guns: 0 | 1 | 2 };
+  parts: { tails: boolean; skirt: boolean; scarf: boolean; cape: boolean; guns: 0 | 1 | 2; hammer?: [number, number, number] };
   /** A long gun slung across the back (see stowOnBack). */
   stowed?: WeaponModel;
   /** Vertices of the four right fingers, first and past the last (they open for a grip: game/body-draw.ts). */
@@ -185,7 +185,7 @@ function shell(m: MeshBuilder, rings: CV[][], cap?: CV): void {
   }
 }
 
-export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
+export function buildHumanoid(look: HumanLook, seed = 1, looseHat = false): Humanoid {
   const rng = new Rng(seed * 7919 + 13);
   const m = new MeshBuilder();
   detail.lean = !!look.lean;
@@ -218,14 +218,18 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
 
   // ---------------------------------------------------------------- neck + head
   const helm = tin >= 3;
+  const band = BONES.findIndex(b => b.name === 'hat');
+  const hatBone = looseHat && !helm && look.hat && look.hat !== 'hood' && look.hat !== 'none';
   // the head is a little larger than life so a face reads across a street; hats and helms grow with it
   const headK = HEAD_SCALE * ((look.height ?? 1) < 0.8 ? 1.2 : 1); // a child's head is big for the body
   m.push().translate(0, HEAD_PIVOT, 0).scale(headK).translate(0, -HEAD_PIVOT, 0);
   if (helm) buildHelm(m, look, tinRng, tinCol);
   else if (look.hat === 'hood') buildHood(m, look);
   else {
-    buildHead(m, look, faceFor(look, seed), { hatted: (look.hat ?? 'none') !== 'none' });
+    buildHead(m, look, faceFor(look, seed), { hatted: !hatBone && (look.hat ?? 'none') !== 'none' });
+    const start = m.si.length;
     buildHat(m, look);
+    if (hatBone) for (let i = start; i < m.si.length; i += 4) m.si[i] = band < 0 ? BONES.length : band;
   }
   m.pop();
 
@@ -525,7 +529,7 @@ export function buildHumanoid(look: HumanLook, seed = 1): Humanoid {
   // ---------------------------------------------------------------- assemble
   // the joints of a broad build sit where its shoulders and hips are, so hands still close on what they hold
   const rig = new Rig(
-    BONES.map((d, i) => (i === B.armL || i === B.armR ? { ...d, pos: [Math.sign(d.pos[0]) * body.armX, d.pos[1], d.pos[2]] as [number, number, number] } : i === B.thighL || i === B.thighR ? { ...d, pos: [Math.sign(d.pos[0]) * body.legX, d.pos[1], d.pos[2]] as [number, number, number] } : d)),
+    (hatBone && band < 0 ? BONES.concat({ name: 'hat', parent: B.head, pos: [0, .204, 0] }) : BONES).map((d, i) => (i === B.armL || i === B.armR ? { ...d, pos: [Math.sign(d.pos[0]) * body.armX, d.pos[1], d.pos[2]] as [number, number, number] } : i === B.thighL || i === B.thighR ? { ...d, pos: [Math.sign(d.pos[0]) * body.legX, d.pos[1], d.pos[2]] as [number, number, number] } : d)),
   );
   detail.lean = false;
   const geo = m.geometry({ skinned: true });

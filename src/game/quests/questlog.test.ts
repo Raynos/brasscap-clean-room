@@ -443,7 +443,7 @@ describe('turn-in, rewards and scripts', () => {
     expect(st.money).toBe(purse);
     expect(st.hasItem('hat_drummer_bowler')).toBe(true);
     log.turnIn('mq04', 'rev_peacemaker');
-    expect(st.money).toBe(purse + 40);
+    expect(st.money).toBe(purse + log.def('mq04')!.rewards.money!);
 
     // a save already hung up on it
     const stuck = structuredClone(st.save);
@@ -767,5 +767,59 @@ describe('the whole catalogue plays through the engine', () => {
     // Quest items handed out or collected along the way are gone again.
     const leftovers = st.save.bags.filter((b) => ['mission_key', 'lift_key', 'lift_token', 'hideout_map', 'lazy_k_deed', 'throttle_key', 'pump_valve', 'switch_key', 'engineers_spectacles'].includes(b.id));
     expect(leftovers).toEqual([]);
+  });
+});
+
+it('nobody makes small talk between the shot that kills Amos and telling Ada, nor in a raid', () => {
+  const save = newGame();
+  save.level = 6;
+  for (const id of ['mq01', 'mq02', 'mq03']) save.quests[id] = { state: 'done', objective: 9, count: 0 };
+  save.quests.mq04 = { state: 'active', objective: 1, count: 0 };
+  const log = new QuestLog(new PlayerState(save));
+  const idles = (id: string) => log.talk(id).lines.filter((l) => getNpc(id)!.idle.includes(l.text ?? '')).length;
+  expect(idles('odalys')).toBe(1);
+  save.quests.mq04 = { state: 'active', objective: 2, count: 0 };
+  expect(idles('odalys')).toBe(0);
+  save.quests.mq04 = { state: 'ready', objective: 3, count: 0 };
+  expect(idles('odalys')).toBe(0);
+  save.quests.mq04 = { state: 'done', objective: 3, count: 0 };
+  expect(idles('odalys')).toBe(1);
+  log.hush = () => true;
+  expect(idles('odalys')).toBe(0);
+});
+
+describe('the line and the arrow while the raid is on', () => {
+  /** Level 9, the Long Drop done: the next main quest wants level 10, and Mags has work. */
+  const evening = (level: number) => {
+    const save = newGame();
+    for (const id of ['mq01', 'mq02', 'mq03', 'mq04', 'mq05', 'mq06']) save.quests[id] = { state: 'done', objective: 9, count: 0 };
+    const log = new QuestLog(stateAt(level, save));
+    expect(log.talk('mags').offers.map((q) => q.id)).toContain('sq_raid');
+    expect(log.accept('sq_raid')).toBe(true);
+    return log;
+  };
+  const line = (log: QuestLog, level: number) => trackerHtml(log.tracked(), level, true);
+
+  it.each([9, 10])('taken from Mags at level %i, they speak of the raid', (level) => {
+    const log = evening(level);
+    log.pointAt({ questId: '', label: 'Tin Hand Raid', x: 228, z: 42 }, 'hap_raid');
+    expect(line(log, level)).toContain('Hold Main Street');
+    const [first, ...rest] = log.waypoints();
+    expect([first!.questId, first!.x, first!.z]).toEqual(['sq_raid', 228, 42]);
+    // (and it is on the map once)
+    expect(rest.some((w) => w.x === 228 && w.z === 42)).toBe(false);
+    log.pointAt(null);
+    // over, and not won: whoever can take the next of the story is shown to it, whoever cannot has work in hand
+    expect(line(log, level)).toContain(level < 10 ? 'Hold Main Street' : 'Rosa Vega');
+  });
+
+  it('a main quest in hand gives way to it too, and has its place back after', () => {
+    const log = evening(10);
+    expect(log.accept('mq07')).toBe(true);
+    expect(log.waypoints()[0]!.questId).toBe('mq07');
+    log.pointAt({ questId: '', label: 'Tin Hand Raid', x: 228, z: 42 }, 'hap_raid');
+    expect(log.waypoints()[0]!.questId).toBe('sq_raid');
+    log.pointAt(null);
+    expect(log.waypoints()[0]!.questId).toBe('mq07');
   });
 });

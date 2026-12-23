@@ -1,6 +1,9 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import * as THREE from 'three';
+// @ts-expect-error Three's internal upload scheduler has no declarations.
+import Attributes from 'three/src/renderers/common/Attributes.js';
+import { AttributeType } from 'three/src/renderers/common/Constants.js';
 import { beforeAll, describe, expect, it } from 'vitest';
 import type { Dresser } from '../dress';
 import { PackField, Stretches, reachOf } from './field';
@@ -109,6 +112,34 @@ describe('the field', () => {
     expect(f.stat.tris).toBeGreaterThan(first * 0.5);
   });
 
+  it('uploads changed spans but sends nothing twice for the same view', () => {
+    const { f } = stand();
+    f.place('crate', 0, 0);
+    const mesh = f.build().children.find(o => o.name === 'packs') as THREE.Mesh;
+    const geo = mesh.geometry;
+    let written = 0;
+    const backend = {
+      createAttribute() {}, createIndexAttribute() {},
+      updateAttribute(a: THREE.BufferAttribute) {
+        written += a.updateRanges.length ? a.updateRanges.reduce((sum, r) => sum + r.count, 0) : a.array.length;
+        a.clearUpdateRanges();
+      },
+    };
+    const gpu = new Attributes(backend, backend);
+    const draw = () => {
+      for (const a of Object.values(geo.attributes)) gpu.update(a, AttributeType.VERTEX);
+      gpu.update(geo.index, AttributeType.INDEX);
+    };
+    draw();
+    f.update(new THREE.Vector3(0, 11, 1));
+    draw();
+    expect(written).toBeGreaterThan(0);
+    expect(written).toBeLessThan(geo.index!.count);
+    written = 0;
+    draw();
+    expect(written).toBe(0);
+  });
+
   it('keeps to its count of triangles however much is in view', () => {
     const { f } = stand();
     for (let i = 0; i < 400; i++) f.place('crate', (i % 20) * 1.1, Math.floor(i / 20) * 1.1, 0, undefined, 1, { solid: false });
@@ -152,6 +183,37 @@ describe('the field', () => {
     f.update(new THREE.Vector3(0, 11, 1));
     expect(f.placed[0]!.lod).toBe(2);
     expect(f.placed[0]!.n).toBe(l2![1]);
+  });
+
+  it('closes holes without losing a shape and retries even when the camera stands still', () => {
+    const { f } = stand();
+    const far = f.place('bean_plate', 0, 0);
+    const close = f.place('bean_plate', 0, -14.7);
+    const mesh = f.build().children.find(o => o.name === 'packs') as THREE.Mesh;
+    const cam = new THREE.PerspectiveCamera();
+    mesh.onBeforeRender(null!, null!, cam, mesh.geometry, mesh.material as THREE.Material, null!);
+    const [whole, middle, small] = far.def.levels;
+    // Two holes, each big enough for the middle shape but too small for
+    // the close one. Only a live, light piece stands between them.
+    const gap = Math.ceil(whole![1]! / 2);
+    const room = new Stretches(2 * gap + small![1]!);
+    (f as unknown as { room: Stretches }).room = room;
+    room.take(gap);
+    f.update(cam.position.set(0, 10, 14.7));
+    expect(far.at).toBe(gap);
+    const corners = () => Object.values(mesh.geometry.attributes).map(a =>
+      a.array.slice(far.at * a.itemSize, (far.at + far.n) * a.itemSize));
+    const before = corners();
+    room.give(0, gap);
+    f.update(cam.position.set(0, 10, -14.7));
+    expect(close.n).toBe(middle![1]);
+    expect(far.at).toBe(room.size - far.n);
+    expect(corners()).toEqual(before);
+    f.update(cam.position);
+    expect(close.n).toBe(whole![1]);
+    expect(close.at + close.n).toBeLessThanOrEqual(far.at);
+    expect(corners()).toEqual(before);
+    expect(room.left + close.n + far.n).toBe(room.size);
   });
 
   it('reaches further for a bigger thing', () => {

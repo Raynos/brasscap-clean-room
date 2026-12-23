@@ -17,5 +17,6 @@
   "nettie": {"voice": "A woman of forty, hoarse strong urgent voice, plain American speech", "warm": "We had eleven in this car when we started. Move up, there's room. Keep your hands under the blanket and don't look at him when he walks by."},
   "bess": {"voice": "A huge woman of forty five, booming cheerful rough voice, plain American speech", "warm": "She burns two ton a night and she never says thank you. That's all right. I like a thing that knows how to eat.", "take": 2},
   "hand": {"voice": "A rough man of thirty five, harsh carrying voice, plain American speech", "warm": "I've been up on this roof since the bridge. My hat's gone, my coffee's gone, and I'm not paid enough to go and look for either."},
-  "foreman": {"voice": "A nervous man of forty, high hard voice, plain American speech", "warm": "It's not my ranch and it's not my paper. I do the asking, that's all. You want somebody to be angry at, he's got an office."}
+  "foreman": {"voice": "A nervous man of forty, high hard voice, plain American speech", "warm": "It's not my ranch and it's not my paper. I do the asking, that's all. You want somebody to be angry at, he's got an office."},
+  "crowe": {"voice": "A very big man of fifty eight, deep smooth chest voice, calm and pleasant, soft and close, in no hurry, plain American speech", "warm": "Sit down, sit down. It's warm here by the boiler. I always say a man works better when he's been asked kindly, and so I ask him, and then he works."}
 }

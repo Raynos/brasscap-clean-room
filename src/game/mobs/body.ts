@@ -4,6 +4,11 @@ import * as THREE from 'three';
 import { disposeTree } from '../../render/dispose';
 import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../chars/creatures';
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
+import { nextFall, type Impact } from '../../chars/impact';
+import { FallGround } from '../../chars/fallGround';
+import { LooseMare, type RunGround } from '../../chars/looseMare';
+import { saddleFall } from '../../chars/saddleFall';
+import { GangPose } from '../../chars/gangPose';
 import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { foeFor, type Foe } from '../../chars/folk/foe';
@@ -33,6 +38,7 @@ export interface Body {
   look?(yaw: number): void;
   /** Its feet find the ground themselves, so it is told its true speed even through a lunge it does not walk. */
   readonly strides?: boolean;
+  readonly surface?: FallGround;
   /** Told where the blow will land just before `attack`: in the frame it stands in, with where it stands and its facing. */
   strikeAt?(at: THREE.Vector3, pos: THREE.Vector3, yaw: number): void;
   /** Start the animation for an attack whose blow lands after `a.windup`. */
@@ -46,7 +52,7 @@ export interface Body {
   signal?(kind: string, seconds: number): void;
   cancelWindup?(): void;
   /** Struck. `from`: where the blow came from against its facing, radians (0 in front, + on its left). */
-  flinch(strength: number, from?: number): void;
+  flinch(strength: number, from?: number, impact?: Impact): void;
   stagger(from?: number): void;
   /** Knocked down, and up again (it takes RISE seconds). */
   fall?(from: number): void;
@@ -54,14 +60,14 @@ export interface Body {
   /** On one knee with its guard broken. */
   daze?(on: boolean): void;
   /** `weak`: the last drop, not a blow, so nothing throws it. */
-  die(from: number, weak?: boolean): void;
+  die(from: number, weak?: boolean, head?: boolean): void;
   /** How far in front of its middle the blow under way lands, m (undefined: it does not step to fit). */
   contact?(): number | undefined;
   /** And how far off its facing (`askew`). */
   skew?(): number;
   /** Where its weapon is, for a glint. */
   edge?(out: THREE.Vector3): THREE.Vector3;
-  update(dt: number): void;
+  update(dt: number, distance?: number, hidden?: boolean): void;
   head(out: THREE.Vector3): THREE.Vector3;
   muzzle(out: THREE.Vector3): THREE.Vector3;
   dispose(): void;
@@ -104,12 +110,13 @@ export class HumanBody implements Body {
 
   constructor(private readonly def: EnemyDef, private readonly seed: number) {
     const look = lookForEnemy(def);
-    this.human = foeFor(def.id, look, seed) ?? buildHumanoid(look, seed);
+    this.human = foeFor(def.id, look, seed) ?? buildHumanoid(look, seed, true);
     this.root = this.human.root;
     this.root.scale.multiplyScalar(def.scale);
     this.anim = new HumanAnim(this.human);
     this.anim.seed = seed * 1.37;
     FightPose.dress(this.anim, def.id);
+    if (!def.boss && def.brain !== 'rider') this.anim.gang = new GangPose();
     this.weapon = def.weapon ? buildWeapon(def.weapon) : null;
     if (this.weapon) {
       this.human.sockets.handR.add(this.weapon.mesh);
@@ -142,7 +149,8 @@ export class HumanBody implements Body {
 
   /** In the middle of something that a change of body would show. */
   private busy(): boolean {
-    return !!this.lying || this.dropT >= 0 || this.aimAmt > 0.05 || (this.anim.isPlaying() && !HELD.some((n) => this.anim.isPlaying(n)));
+    // (whoever has fallen dead keeps the body they fell in)
+    return !!this.lying || !!this.anim.surface || this.dropT >= 0 || this.aimAmt > 0.05 || (this.anim.isPlaying() && !HELD.some((n) => this.anim.isPlaying(n)));
   }
 
   /** Go on in another body, where and as they were. */
@@ -160,6 +168,7 @@ export class HumanBody implements Body {
     const a = (this.anim = new HumanAnim(h));
     for (const k of ['seed', 'weapon', 'carry', 'speed', 'moveAngle', 'lookYaw', 'grounded', 'gunsOut'] as const) (a as unknown as Record<string, unknown>)[k] = was[k];
     FightPose.dress(a, this.def.id);
+    a.gang = was.gang;
     handOver(old, h);
     for (const n of HELD) if (was.isPlaying(n)) a.play(n, { exclusive: false });
     castsDynamic(h.root);
@@ -175,12 +184,14 @@ export class HumanBody implements Body {
   }
 
   readonly strides = true;
+  get surface() { return this.anim.surface; }
 
   look(yaw: number): void {
     this.anim.lookYaw = Math.abs(yaw) < 2 ? Math.max(-1.1, Math.min(1.1, yaw)) : 0;
   }
 
   signal(kind: string, seconds: number): void {
+    this.anim.gang?.signal(kind, seconds);
     if (kind === 'shot' || kind === 'fan') this.anim.fight?.wind(kind, seconds);
     else this.anim.fight?.signal(kind, seconds);
   }
@@ -224,15 +235,15 @@ export class HumanBody implements Body {
 
   setSunk(): void {}
 
-  flinch(strength: number, from = 0): void {
+  flinch(strength: number, from = 0, impact?: Impact): void {
     // a graze turns a shoulder, a square hit throws him back; and a man already reeling is not thrown
     // again from the top (a crowd under one blast would otherwise all snap to the same pose, in step)
     const now = this.anim.clock;
-    if (strength > 0.25 && now - this.flinchAt > 0.16 && !this.lying) {
+    if ((strength > 0.25 || impact) && now - this.flinchAt > 0.16 && !this.lying) {
       this.flinchAt = now;
       const vary = 0.85 + ((this.anim.seed * 7.31) % 1) * 0.3;
       const r = reactionOf('flinch', from, (this.turn = !this.turn));
-      this.anim.play(r.clip, { speed: 1.05 * vary, gain: Math.min(1, (0.3 + strength * 0.7) * vary), mirror: r.mirror });
+      this.anim.play(r.clip, { impact, exclusive: !impact || !this.anim.isPlaying(), speed: 1.05 * vary, gain: Math.min(1, (0.3 + strength * 0.7) * vary), mirror: r.mirror });
     }
     this.human.material.uniforms.uFlash!.value = Math.min(0.85, 0.35 + strength) * flashFor(this.height);
   }
@@ -262,15 +273,19 @@ export class HumanBody implements Body {
     else this.anim.stop('dazed');
   }
 
-  die(from: number, weak = false): void {
+  die(from: number, weak = false, head = false): void {
+    if (!this.mounted) this.anim.surface = new FallGround(this.human);
+    if (head && !this.mounted) this.anim.loseHat(from);
     this.anim.fight?.clear();
+    this.anim.gang = undefined;
+    this.anim.loading.weight = 0;
     if (this.lying) {
       // (killed where he lies, he stays there)
       this.anim.play(this.lying.clip, { mirror: this.lying.mirror, speed: 3 });
     } else {
       this.anim.stopAll();
       const r = reactionOf('fall', from, (this.anim.seed * 5.3) % 1 > 0.5, weak);
-      this.anim.play(r.clip, { mirror: r.mirror });
+      this.anim.play(r.clip, { mirror: r.mirror, folded: nextFall() });
     }
     this.anim.lookYaw = 0;
     this.aimAmt = 0;
@@ -331,8 +346,20 @@ export class HumanBody implements Body {
     }
   }
 
-  update(dt: number): void {
+  private pending = 0;
+
+  update(dt: number, distance = 0, hidden = false): void {
     const an = this.anim;
+    if (an.gang) an.gang.hidden = hidden;
+    // Never decimate a marked attack, a fall or gunfire. Distant travelling
+    // bodies still cover the whole elapsed distance on their next update.
+    if (distance > 32 && an.gang && !an.gang.active && !this.aimAmt && !an.isPlaying()
+      && this.pending + dt < (distance > 60 ? .062 : .032)) {
+      this.pending += dt;
+      return;
+    }
+    dt += this.pending;
+    this.pending = 0;
     an.aim += (this.aimAmt - an.aim) * Math.min(1, dt * 9);
     const f = this.human.material.uniforms.uFlash!;
     f.value = Math.max(0, f.value - dt * 6);
@@ -507,15 +534,17 @@ export class RiderBody implements Body {
   readonly armored: boolean;
   readonly horse: Steed;
   readonly man: HumanBody;
-  /** Roped off: the man is on the ground, the horse is its own. */
+  private loose?: LooseMare;
+  /** Out of the saddle, by rope or shot. */
   private thrown = false;
 
-  constructor(def: EnemyDef, seed: number) {
+  constructor(def: EnemyDef, seed: number, private ground?: RunGround) {
     const coats = ['horse_bay', 'horse_black', 'horse_grey', 'horse_palomino'];
     this.horse = new Steed(STEEDS[coats[seed % coats.length]!]!, seed);
     this.man = new HumanBody({ ...def, scale: 1 }, seed);
     this.man.mounted = true;
-    this.root = this.horse.root;
+    this.root = new THREE.Group();
+    this.root.add(this.horse.root);
     this.horse.seat!.add(this.man.root);
     // sit the hips on the saddle
     this.man.root.position.set(0, -STEED.seatDrop, 0);
@@ -582,15 +611,19 @@ export class RiderBody implements Body {
     this.man.die(0);
   }
 
-  die(from: number): void {
+  die(from: number, weak = false, head = false): void {
     if (this.thrown) return;
-    this.man.die(from);
-    this.horse.die();
+    this.thrown = true;
+    saddleFall(this.man.human, this.man.anim, this.root, this.horse.seat!, from, this.horse.speed);
+    this.man.mounted = false;
+    this.man.die(from, weak, head);
+    this.loose = new LooseMare(this.horse, this.ground);
   }
 
   update(dt: number): void {
     const horse = this.horse;
     const a = this.man.anim;
+    this.loose?.update(dt);
     horse.update(dt);
     const riding = !this.thrown && !horse.dead;
     if (riding && !a.isPlaying('ride')) a.play('ride', { exclusive: false });
@@ -618,8 +651,8 @@ export class RiderBody implements Body {
   }
 }
 
-export function buildBody(def: EnemyDef, seed: number): Body {
-  if (def.brain === 'rider') return new RiderBody(def, seed);
+export function buildBody(def: EnemyDef, seed: number, ground?: RunGround): Body {
+  if (def.brain === 'rider') return new RiderBody(def, seed, ground);
   if (def.rig === 'humanoid') return new HumanBody(def, seed);
   if (def.id === 'boss_silver_queen') return new QueenFoe();
   return new CreatureBody(def, seed);

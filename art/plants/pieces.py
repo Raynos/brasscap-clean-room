@@ -192,8 +192,9 @@ def bunch(k):
 
 # --------------------------------------------------------------- prickly pear
 def pad(k, r, c, spines=5, ty=0.0):
-    """One pad standing on its foot, flat to z: an egg cut in facets, thick in the middle."""
-    n = 9 if k.lod == 0 else 7 if k.lod == 1 else 4
+    """One pad standing on its foot, flat to z: an egg cut in facets, thick in the middle. From far off, two flat faces of
+    six corners: a hundred pears stand within sight of Main Street, and a corner held costs as much behind a wall."""
+    n = 9 if k.lod == 0 else 7 if k.lod == 1 else 6
     t = r * 0.2
     rim = []
     for i in range(n):
@@ -223,6 +224,12 @@ def pad(k, r, c, spines=5, ty=0.0):
             for _ in range(2):
                 e = b + norm(v3(k.r(-1, 1), k.r(-0.2, 1), sz * 1.3)) * r * k.r(0.16, 0.26)
                 corner(k, sp, [b + v3(0.004, 0, 0), b - v3(0.004, 0, 0), e], [(0, 1, 2), (2, 1, 0)], (0.9, 0.9, 1.1), SPINE)
+    elif k.lod == 2:
+        tones = tuple(0.8 + 0.34 * min(1, y / (r * 1.5)) for _, y in rim)
+        for sz in (1, -1):
+            o = k.put(p, [(x, y, sz * t * 0.4) for x, y in rim])
+            f = tuple(range(o, o + n))
+            p.f.append((f if sz > 0 else f[::-1], False, tones if sz > 0 else tones[::-1], None))
     else:
         o = k.put(p, [(x, y, 0) for x, y in rim] + [(0, r * 1.1, t), (0, r * 1.1, -t)])
         for i in range(n):
@@ -234,7 +241,11 @@ def pad(k, r, c, spines=5, ty=0.0):
 
 def fruit(k, s):
     if k.lod == 2:
-        k.lathe([(0.045 * s, 0.0), (0, 0.11 * s)], 3, 'leaf', FRUIT, 0.12, 14)
+        p = k.part('leaf', FRUIT, 0.12, None, 14)
+        w, h = 0.042 * s, 0.1 * s
+        for sz in (1, -1):
+            o = k.put(p, [(-w * sz, h * 0.45, sz * 0.006), (0, -0.01, sz * 0.006), (w * sz, h * 0.45, sz * 0.006), (0, h, sz * 0.006)])
+            p.f.append(((o, o + 1, o + 2, o + 3), False, None, None))
         return
     n = 6 if k.lod == 0 else 4
     k.lathe([(0.018 * s, 0.0), (0.04 * s, 0.045 * s), (0.036 * s, 0.085 * s), (0.02 * s, 0.1 * s), (0, 0.09 * s)] if k.lod == 0 else [(0.02 * s, 0), (0.042 * s, 0.06 * s), (0, 0.1 * s)], n, 'leaf', FRUIT, 0.12, 14)
@@ -323,7 +334,8 @@ def ribbed(k, pts, radii, ribs, c, spines=0, tone=(0.62, 1.0)):
             cc.append(base * (tone[1] * (0.82 + 0.2 * t) if crest else tone[0] * (0.8 + 0.3 * t)))
         rows.append(row)
         cols.append(cc)
-    p = k.part('leaf', c, 0.06, None, 34 if k.lod == 0 else 50)
+    # (from far off the pleats are only in its colour, so its corners are shared)
+    p = k.part('leaf', c, 0.06, None, (34, 50, 120)[k.lod])
     for r_, c_ in zip(rows, cols):
         k.put(p, [rooted(q) for q in r_])
         p.vcol = (p.vcol or []) + c_
@@ -634,8 +646,9 @@ def scallop(k, p, at, d, out, L, w, c, deep=0.7, tip=1.14):
     )
 
 
-def clump(k, at, r, c, tip, squash=0.78, n=9):
-    """A tuft of broad lobed leaves standing off a dark heart, thick above and thin below."""
+def clump(k, at, r, c, tip, squash=0.78, n=9, under=None, low=0.0):
+    """A tuft of broad lobed leaves standing off a dark heart, thick above and thin below. `under`: what its leaves go
+    to underneath, and all of it the more so the nearer `low` is to 1 (a tuft in the shade of the ones above it)."""
     n = (n, 6, 0)[k.lod]
     x, y, z = at
     s = (0.72, 0.78, 1.05)[k.lod]
@@ -647,6 +660,8 @@ def clump(k, at, r, c, tip, squash=0.78, n=9):
     o = k.put(p, ring + [(x + k.r(-0.2, 0.2) * r, y + r * squash * s, z + k.r(-0.2, 0.2) * r), (x, y - r * squash * s * 0.6, z)])
     lum = 0.62 if k.lod < 2 else 1.0
     p.vcol = [mix(col(c), col(tip), k.r(0, 0.3)) * lum * k.r(0.75, 0.95) for _ in range(m)] + [mix(col(c), col(tip), 0.4) * lum * 1.15, col(c) * 0.36]
+    if under is not None:
+        p.vcol = [mix(v, col(under) * 0.8, w) for v, w in zip(p.vcol, [0.35 + 0.35 * low] * m + [0.3 * low, 0.8])]
     for i in range(m):
         q = (i + 1) % m
         p.f += [((o + i, o + m, o + q), False, None, None), ((o + q, o + m + 1, o + i), False, None, None)]
@@ -663,13 +678,15 @@ def clump(k, at, r, c, tip, squash=0.78, n=9):
         L = r * k.r(0.72, 1.0) * (1.0 if k.lod == 0 else 1.25)
         base_ = v3(x, y, z) + d * v3(1, squash, 1) * r * k.r(0.5, 0.68) - ld * L * 0.4
         cc = mix(col(c), col(tip), k.r(0, 0.7) * (0.35 + 0.65 * max(0, sy))) * (0.72 + 0.34 * (0.5 + 0.5 * sy)) * k.r(0.88, 1.1)
+        if under is not None:
+            cc = mix(cc, col(under), np.clip(0.62 * (0.5 - 0.5 * sy) ** 0.8 + 0.4 * low, 0, 0.85))
         if k.lod == 0:
             scallop(k, f, base_, ld, d, L * 1.12, L * 1.12, cc)
         else:
             lobed(k, f, base_, ld, d, L, L * 0.95, cc, 1, 0.72, 1.14)
 
 
-def tufted(k, trunk, limbs, tufts, bark, c, tip, roots=3, wring=0.62):
+def tufted(k, trunk, limbs, tufts, bark, c, tip, roots=3, wring=0.62, under=None):
     """trunk: (path, r0, r1). limbs: (path, r). tufts: (x, y, z, r)."""
     plant(k)
     k.ao = 0.5
@@ -683,15 +700,17 @@ def tufted(k, trunk, limbs, tufts, bark, c, tip, roots=3, wring=0.62):
             limb(k, [(math.cos(a) * r0 * 0.5, r0 * 1.1, math.sin(a) * r0 * 0.5), (math.cos(a) * r0 * 1.6, r0 * 0.35, math.sin(a) * r0 * 1.6), (math.cos(a + 0.3) * r0 * 2.5, -0.15, math.sin(a + 0.3) * r0 * 2.5)], r0 * 0.6, r0 * 0.2, 4, bark, 0.3)
     for lp, r in limbs if k.lod < 2 else limbs[:3]:
         limb(k, lp if k.lod == 0 else [lp[0], lp[-1]], r * 1.35, r * 0.42, 4 if k.lod == 0 else 3, bark, 0.4)
+    y0, y1 = min(t[1] for t in tufts), max(t[1] for t in tufts)
     for x, y, z, r in tufts:
-        clump(k, (x, y, z), r, c, tip)
+        clump(k, (x, y, z), r, c, tip, under=under, low=1 - (y - y0) / (y1 - y0))
 
 
 JUNIPER = 0x5E6A38
 JUNIPER_TIP = 0x98964C
 BARK_J = 0x80543C
-GOLD = 0xB08C2C
-GOLD_TIP = 0xDCB848
+GOLD = 0xA47E28
+GOLD_TIP = 0xD6AE42
+GOLD_UNDER = 0x5E4219  # the shade in it is brown, not a darker yellow: a yellow one glowed
 BARK_C = 0x86644C
 
 
@@ -872,5 +891,49 @@ def cottonwood_b(k):
             ([(-0.5, 3.6, 0.2), (-1.4, 3.8, -0.5), (-1.9, 4.0, -0.8)], 0.1),
         ],
         [(1.8, 4.7, 0.9, 1.1), (1.2, 5.5, 0.2, 1.0), (-1.5, 5.2, 0.0, 1.15), (-0.6, 6.0, 0.1, 1.05), (0.4, 6.6, -0.3, 1.2), (-0.8, 3.7, 1.8, 0.95), (1.0, 3.6, -1.6, 0.95), (-2.1, 4.1, -0.9, 0.9), (0.3, 4.9, 1.2, 0.9), (0.2, 4.8, -1.4, 0.85)],
-        BARK_C, GOLD, GOLD_TIP, 4,
+        BARK_C, GOLD, GOLD_TIP, 4, under=GOLD_UNDER,
     )
+
+
+# ----------------------------------------------------------------- what lies at a plant's foot, for the scatter to sow
+@piece('skirt', seed=95)
+def skirt(k):
+    """Half a ring of stones and blown litter, to sit at the foot of a clump: no earth under it, its middle is bare.
+    Nothing in it is higher than a hand."""
+    k.dust = 0.35
+    k.ao = 0.6
+    if k.lod == 2:
+        for a, r_, s in ((0.5, 0.46, 0.17), (2.3, 0.5, 0.14)):
+            k.box(math.cos(a) * r_, s * 0.25, math.sin(a) * r_, s, s * 0.5, s * 0.8, 0x9A6A52, 'stone')
+        return
+    big = ((0.35, 0.44, 0.2), (1.5, 0.5, 0.15), (2.75, 0.47, 0.17)) if k.lod == 0 else ((0.35, 0.44, 0.2), (2.75, 0.47, 0.17))
+    for a, r_, s in big:
+        stone(k, math.cos(a) * r_, -0.02, math.sin(a) * r_, s, s * 0.52, s * 0.8, (0x9A6A52, 0x8A5A48, 0xA67E62)[int(a) % 3], ry=a * 2.3)
+    for i in range(10 if k.lod == 0 else 4):
+        # a pebble: four sides and a blunt top
+        a, r_, s = k.r(-0.3, 3.6), k.r(0.34, 0.66), k.r(0.028, 0.06) * (1 if k.lod == 0 else 1.5)
+        x, z, t = math.cos(a) * r_, math.sin(a) * r_, k.r(0, 6.2)
+        b = [(x + math.cos(t + i_ * math.tau / 4) * s, 0, z - math.sin(t + i_ * math.tau / 4) * s * 0.8) for i_ in range(4)]
+        k.mesh(b + [(x + s * 0.2, s * 0.95, z)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], 'stone', shade(0xA27660, k.r(0.7, 1.15)), limit=30)
+    if k.lod:
+        return
+    def about():
+        a, q = k.r(-0.4, 3.7), k.r(0.26, 0.62)
+        return (math.cos(a) * q, 0.012, math.sin(a) * q)
+    straws(k, 11, about, 0.12, 0.08, 0.2, c=STRAW, w=0.005)
+    for a, r_, t, L in ((0.95, 0.4, 2.2, 0.36), (2.1, 0.52, 0.5, 0.28)):
+        x, z = math.cos(a) * r_, math.sin(a) * r_
+        k.tube([(x, 0.012, z), (x + math.cos(t) * L * 0.5, 0.03, z + math.sin(t) * L * 0.5), (x + math.cos(t + 0.25) * L, 0.016, z + math.sin(t + 0.25) * L)], 0.009, 0.004, 3, 'wood', 0x8A7A68, 0.0, 0)
+
+
+@piece('dung', seed=96)
+def dung(k):
+    """What a horse leaves on a trail, a day or two dry."""
+    k.dust = 0.3
+    if k.lod == 2:
+        k.mesh([(-0.1, 0, 0.07), (0.12, 0, 0.09), (0.09, 0, -0.08), (-0.08, 0, -0.08), (0.0, 0.085, 0)], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], 'cloth', shade(0x6E5634, 0.9))
+        return
+    n = 6 if k.lod == 0 else 4
+    for x, y, z, r_ in ((-0.07, 0, 0.03, 0.05), (0.04, 0, 0.065, 0.047), (0.075, 0, -0.03, 0.05), (-0.02, 0, -0.065, 0.045), (0.005, 0.05, 0.005, 0.047), (0.18, 0, 0.09, 0.036)) if k.lod == 0 else ((-0.05, 0, 0.0, 0.075), (0.055, 0, 0.0, 0.07)):
+        with k.at(x, y, z, ry=k.r(0, 6), rx=k.r(-0.2, 0.2)):
+            k.lathe([(r_ * 0.62, 0.0), (r_, r_ * 0.62), (r_ * 0.7, r_ * 1.35), (0.0, r_ * 1.6)] if k.lod == 0 else [(r_, 0.0), (0.0, r_ * 1.5)], n, 'cloth', shade(0x6E5634, k.r(0.8, 1.15)), 0.0, 60)

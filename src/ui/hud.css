@@ -517,16 +517,12 @@
 #ui.calm:not(.desktop) > .plate .pips {
   padding-left: 0;
 }
-/* A desktop at rest (calm: full health, no fight, the gun put away) shows what the street's painting
-   shows: the map and the tracker, the menu, a line when there is one. The plate and the hotbar ease
-   out, and come back with a fight, a hurt, a coin or a skill used. (At rest they were two of seven
-   groups on the glass, and the full bar lay across the drifter's boots.) */
-#ui.desktop > .plate,
-#ui.desktop .actions {
+/* The plate follows health and stamina. Keyboard shortcuts follow input
+   and cooldowns independently (play.css). */
+#ui.desktop > .plate {
   transition: opacity 0.35s ease, translate 0.35s ease;
 }
-#ui.desktop.calm > .plate,
-#ui.desktop.calm .actions {
+#ui.desktop.calm > .plate {
   opacity: 0;
   translate: 0 8px;
   pointer-events: none;
@@ -997,6 +993,25 @@
   background: linear-gradient(180deg, #f6dc98, #d6a94e 60%, #a8782c);
   box-shadow: inset 0 -2px 0 rgba(90, 58, 18, 0.55), 0 1px 3px rgba(0, 0, 0, 0.5);
   font-family: var(--f-body);
+}
+/* a desk whose mouse the browser has not given back: one quiet line, over the hotbar and under the prompt */
+.look-line {
+  position: absolute;
+  left: 50%;
+  bottom: 18%;
+  transform: translateX(-50%);
+  zoom: var(--k, 1);
+  white-space: nowrap;
+  font-family: var(--f-body);
+  font-size: 16px;
+  color: var(--cream);
+  text-shadow: 0 1px 2px rgba(20, 11, 8, 0.95), 0 0 8px rgba(20, 11, 8, 0.8);
+  pointer-events: none;
+  opacity: 0;
+}
+.look-line.on {
+  opacity: 0.88;
+  transition: opacity 0.25s;
 }
 .cross {
   position: absolute;

@@ -3,6 +3,7 @@
 // director and story.ts say what is on it. Ticked on the clock, not the game's.
 import './story.css';
 import { input } from '../input';
+import { icon } from '../ui/icons';
 import { hintDevice } from '../ui/hint-device';
 import { npcName } from './names';
 import { callAt, COUNT } from './roll';
@@ -33,6 +34,13 @@ export class StoryPage {
       <div class="sheet"></div><button type="button" class="skip"><i></i><span></span></button>`;
     const q = (s: string) => this.root.querySelector<HTMLElement>(s)!;
     this.el = { black: q('.black'), sub: q('.sub'), hint: q('.hint'), skip: q('.skip'), tap: q('.tap'), sheet: q('.sheet'), roll: q('.roll') };
+    const strike = document.createElement('button');
+    strike.className = 'strike';
+    strike.type = 'button';
+    strike.setAttribute('aria-label', 'Attack');
+    strike.innerHTML = icon('attack');
+    input.bindButton(strike, 'attack');
+    this.root.append(strike);
     hud.append(this.root);
     const hold = (e: PointerEvent) => {
       e.preventDefault();
@@ -56,7 +64,9 @@ export class StoryPage {
   }
 
   /** A scene has the screen, or gives it back. */
-  held(on: boolean): void {
+  held(on: boolean, yields = false): void {
+    this.root.classList.toggle('yields', on && yields);
+    if (!on) this.uncard();
     if (on === this.isHeld) return;
     this.isHeld = on;
     this.root.classList.toggle('held', on);
@@ -106,19 +116,27 @@ export class StoryPage {
     this.el.sub.append(who, l.text);
   }
 
+  /** The HUD lets a spoken line finish before showing a quest card. */
+  get speaking(): boolean {
+    return this.line !== null;
+  }
+
   /** What the words up now tell the player to press: the phone's one jump and dodge button is that while they stand. */
   get names(): 'jump' | 'dodge' | null {
     return this.hintLeft > 0 ? this.hintNames : null;
   }
+  private hintPicture?: 'mount';
   private hintNames: 'jump' | 'dodge' | null = null;
 
   /** Words up the middle for a moment ("Get down!"); `names`, the action they tell the player to press. */
-  hint(text: string, sub = '', secs = 2.5, names: 'jump' | 'dodge' | null = null): void {
+  hint(text: string, sub = '', secs = 2.5, names: 'jump' | 'dodge' | null = null, picture?: 'mount'): void {
+    this.hintPicture = picture;
     this.hintNames = names;
     this.el.hint.replaceChildren(text);
     if (sub) {
       const s = document.createElement('small');
       s.textContent = sub;
+      if (picture) s.insertAdjacentHTML('afterbegin', icon(picture));
       this.el.hint.append(s);
     }
     this.el.hint.classList.add('on');
@@ -127,7 +145,8 @@ export class StoryPage {
   }
 
   /** Whatever was being said to the player before a scene began is gone when it does. */
-  hush(): void {
+  hush(only?: 'mount'): void {
+    if (only && only !== this.hintPicture) return;
     this.el.hint.classList.remove('on');
     this.hintLeft = 0;
   }
@@ -163,6 +182,20 @@ export class StoryPage {
     this.root.append(el);
     setTimeout(() => el.remove(), secs * 1000);
   }
+
+  /** Whose fight this is: a name under the picture, until the scene is over. */
+  card(name: string): void {
+    this.uncard();
+    const el = (this.carded = document.createElement('div'));
+    el.className = 'name';
+    el.textContent = name;
+    this.root.append(el);
+  }
+  uncard(): void {
+    this.carded?.remove();
+    this.carded = null;
+  }
+  private carded: HTMLElement | null = null;
 
   /** Fade to black (1) or out of it (0) over `secs`. */
   black(to: number, secs = 0.4): void {

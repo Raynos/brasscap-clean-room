@@ -53,8 +53,8 @@ const _p = new THREE.Vector3();
 const inRoom = (p: THREE.Vector3): boolean =>
   Math.abs(p.x - indoors.mid.x) < indoors.half.x && Math.abs(p.y - indoors.mid.y) < indoors.half.y && Math.abs(p.z - indoors.mid.z) < indoors.half.z;
 
-/** The light that draws the edge of a body whose chest is at `p`. */
-export function pickKey(p: THREE.Vector3, out: Key): Key {
+/** The light that draws the edge of a body whose chest is at `p`; `whose` is its handles, for a lamp that is its own. */
+export function pickKey(p: THREE.Vector3, out: Key, whose?: object): Key {
   const sky = inRoom(p) ? 0 : THREE.MathUtils.smoothstep(keyAir.sky(p), 0.06, 0.3);
   if (sky > 0.5) {
     out.dir.copy(SUN_DIR);
@@ -70,7 +70,8 @@ export function pickKey(p: THREE.Vector3, out: Key): Key {
     if (l.ttl !== Infinity || l.intensity <= 0) continue; // (a shot's flash is not a lamp)
     const d2 = l.pos.distanceToSquared(p);
     if (d2 > FAR * FAR || d2 < 0.25) continue;
-    const w = (l.radius * l.radius * l.intensity) / (d2 + 1);
+    if (l.edges && l.edges !== whose) continue;
+    const w = l.edges ? Infinity : (l.radius * l.radius * l.intensity) / (d2 + 1);
     if (w <= best) continue;
     best = w;
     out.dir.subVectors(l.pos, p).normalize();
@@ -127,7 +128,7 @@ export function keyTo(h: KeyHandles, x: number, y: number, z: number, frame: num
   s.frame = frame;
   if (snap || frame >= s.next) {
     s.next = frame + 12 + (turn++ % 5);
-    pickKey(_p, s.goal);
+    pickKey(_p, s.goal, h);
   }
   if (snap) {
     s.dir.copy(s.goal.dir);

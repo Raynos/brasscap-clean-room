@@ -26,6 +26,62 @@ function stage() {
 }
 
 describe('the Queen’s wake', () => {
+  it('throws the available spray outside the trestle crossing without moving the jaw drip', () => {
+    const { fx } = stage();
+    const centre = new THREE.Vector3(342, 8.2, 160);
+    fx.queenWake(at, true, 0.4, up, { centre, radius: 3.057 });
+    const drops = fx['ps'].filter(p => p.shape === 'drop' && p.life > 0);
+    expect(drops).toHaveLength(5);
+    expect(drops.filter(p => p.y === up.y)).toHaveLength(1);
+    for (const p of drops.filter(p => p.y !== up.y)) {
+      const x = p.x - centre.x, z = p.z - centre.z;
+      expect(Math.hypot(x, z)).toBeGreaterThan(3.057);
+      expect(x * p.vx + z * p.vz).toBeGreaterThan(0);
+      expect(p.vy).toBeGreaterThan(0);
+    }
+  });
+  it('raises foam at the water crossing and resets the slot for a flat ripple', () => {
+    const { fx, mesh, scene, step } = stage();
+    const centre = new THREE.Vector3(4, 1, -2);
+    fx.queenWake(at, true, 1, undefined, { centre, radius: 1 });
+    centre.set(100, 100, 100); // The caller reuses its crossing point.
+    step(0.07);
+    expect(fx['rings'].filter(r => r.live)).toHaveLength(1);
+    expect(fx['ps'].filter(p => p.shape === 'drop' && p.life > 0)).toHaveLength(11);
+    expect(scene.children).toHaveLength(2);
+    const p = mesh.geometry.getAttribute('position');
+    const c = mesh.geometry.getAttribute('color');
+    const crest = () => {
+      let high = 0;
+      for (let j = mesh.geometry.drawRange.count - 96 * 3; j < mesh.geometry.drawRange.count; j++) {
+        if (c.getX(j) < 1) continue;
+        expect(Math.hypot(p.getX(j)-4, p.getZ(j)+2)).toBeLessThan(3.6);
+        high = Math.max(high,p.getY(j));
+      }
+      return high;
+    };
+    expect(crest()).toBeGreaterThan(1.45);
+    step(0.32);
+    expect(crest()).toBeLessThan(1.15);
+    step(0.45);
+    fx.ring(at, 0.3, 0.9);
+    step(0.02);
+    expect(fx['rings'][0].lift).toBe(0);
+    expect(mesh.geometry.drawRange.count).toBe(48 * 3);
+  });
+  it.each([0.01, 0.58, 1])('takes one wet drop from the same budget at strength %s', k => {
+    const jaw = new THREE.Vector3(3, 4, 0);
+    for (const wet of [true, false]) {
+      const { fx } = stage();
+      fx.queenWake(at, wet, k, jaw);
+      const drops = fx['ps'].filter(p => p.shape === 'drop' && p.life > 0);
+      expect(drops).toHaveLength(wet ? Math.ceil(11 * k) : 0);
+      const drip = drops.filter(p => p.x === jaw.x && p.y === jaw.y && p.z === jaw.z);
+      expect(drip).toHaveLength(wet ? 1 : 0);
+      if (wet) expect(drip[0].vy).toBeLessThan(0);
+      expect(jaw.toArray()).toEqual([3, 4, 0]);
+    }
+  });
   it.each([true, false])('shares the batch and leaves no bullet marks (wet = %s)', wet => {
     const { fx, step, scene, count } = stage();
     fx.queenWake(at, wet, 0);
@@ -161,6 +217,27 @@ describe('travel and blast', () => {
 });
 
 describe('light and air', () => {
+  it('scales both halos with the wick and leaves reflected light invisible', () => {
+    const { mesh, step, count } = stage();
+    const lamp = lights.add(at, 0xffa550, 5, { flicker: 0.1 });
+    try {
+      const pos = mesh.geometry.getAttribute('position');
+      step(0);
+      const radii = [pos.getX(1), pos.getX(25)];
+      lamp.haloScale = 1 / 3;
+      step(0);
+      expect(count()).toBe(16);
+      expect(pos.getX(1)).toBeCloseTo(radii[0]! / 3);
+      expect(pos.getX(25)).toBeCloseTo(radii[1]! / 3);
+      lamp.haloScale = 0;
+      step(0);
+      expect(count()).toBe(0);
+      expect(lamp.intensity).toBe(1);
+    } finally {
+      lights.remove(lamp);
+    }
+  });
+
   it('uses the light position and drops both nested cards as soon as the lamp goes out', () => {
     const { step, count } = stage();
     const lamp = lights.add(at, 0xffa550, 11, { flicker: 0.12 });

@@ -7,12 +7,14 @@
   measure.py clicks a.wav ...        the sharpest jumps in it, and holes
   measure.py echo gun-*.wav          how the canyon answers each gun (places.mjs)
   measure.py levels                  each recorded effect against the code-made one it stands in for
+  measure.py voices [1_10 ...]       every line in public/voice: length, level, clipping, silence at both ends
   measure.py words clean.mp3 a.wav  how many of a line's words a speech recogniser still gets with all the rest going
 
 LUFS and true peak are ffmpeg's ebur128 (ITU BS.1770). "Phone" is a made-up small speaker: both channels summed,
 nothing under about 400 Hz, a bump at 3 kHz. It stands in for an iPhone held in the hand; it is not a measurement of one.
 Run with ~/ml/music/analysis/.venv/bin/python (numpy, scipy, soundfile).
 """
+import json
 import os
 import re
 import subprocess
@@ -287,6 +289,59 @@ def words(clean, files):
             print(f"{Path(f).stem[:30]:30} {name:11} {wrong(ref, got):4.0%} of words wrong" + ("" if got == ref else "   " + " ".join(got)[:150]))
 
 
+def frames(x, sr):
+    """How loud each hundredth of a second is, dB under the loudest one."""
+    n = sr // 100
+    y = np.concatenate([x, np.zeros(-len(x) % n)]).reshape(-1, n)
+    db = 20 * np.log10(np.sqrt((y**2).mean(1)) + 1e-9)
+    return db - db.max()
+
+
+def flat(x):
+    """Places where the top of the wave has been cut off: four samples in a row at the very peak."""
+    top = np.abs(x) >= np.abs(x).max() * 0.999
+    n = run = 0
+    for t in top:
+        run = run + 1 if t else 0
+        n += run == 4
+    return n
+
+
+def voices(names):
+    """Every line in public/voice as it ships, and the take it was cut from: length, level, clipping, silence at both ends."""
+    said = json.loads((ROOT / "src/story/voiced.json").read_text())
+    takes = Path.home() / "ml/speech/out/brass-lines"
+    picks = json.loads((takes / "vox.json").read_text())
+    rows, bad = [], []
+    for k in sorted(names or said):
+        f = ROOT / "public/voice" / f"{k}.mp3"
+        x, sr = sf.read(f, always_2d=True)
+        x, m = mono(x), r128(f)
+        d = frames(x, sr)
+        on = np.flatnonzero(d > -40)
+        lead, tail = on[0] / 100, (len(d) - 1 - on[-1]) / 100
+        hole = max([0, *(np.diff(on) - 1)]) / 100
+        # (a word that is cut off is still loud where the file stops; and one that begins at full voice ticks: its first 2 ms)
+        ends = d[-3:-1].max()
+        tick = 20 * np.log10((np.abs(x[: sr // 500]).max() + 1e-9) / np.abs(x).max())
+        src, _ = sf.read(takes / picks[k]["take"], always_2d=True) if k in picks else (np.zeros((1, 1)), 0)
+        r = {"secs": len(x) / sr, "I": m["I"], "TP": m["TP"], "phone": loud(phone(x, sr), sr), "over": int((np.abs(x) > 0.999).sum()), "flat": flat(mono(src)) if len(src) > 9 else -1, "lead": lead, "tail": tail, "hole": hole, "ends": ends}
+        rows.append(r)
+        why = [w for w, on_ in (
+            ("length is not the one the game has", abs(r["secs"] - said[k]["secs"]) > 0.05),
+            ("level", not -20 <= m["I"] <= -14.5), ("peak", m["TP"] > -0.8), ("clipped", r["over"] > 0), ("the take was clipped", r["flat"] > 2),
+            ("late to begin", lead > 0.2), ("long silence at the end", tail > 0.45), ("a hole in it", hole > 0.9), ("cut off at the end", ends > -22), ("a tick at the start", tick > -14)) if on_]
+        if why:
+            bad.append(k)
+        if why or names:
+            print(f"{k:9} {r['secs']:5.2f} s  {r['I']:6.1f} LUFS  peak {r['TP']:5.1f}  silence {lead:.2f} before {tail:.2f} after  hole {hole:.2f}  first {tick:4.0f} last {ends:4.0f} dB  flat {r['flat']}  {'; '.join(why) or 'ok'}")
+    col = lambda c: np.array([r[c] for r in rows])
+    size = sum((ROOT / "public/voice" / f"{k}.mp3").stat().st_size for k in (names or said))
+    print(f"{len(rows)} lines, {col('secs').sum():.0f} s, {size / 1000:.0f} kB; {len(bad)} to look at")
+    for c, unit in (("secs", "s"), ("I", "LUFS"), ("TP", "dB peak"), ("lead", "s before"), ("tail", "s after"), ("hole", "s hole")):
+        print(f"  {unit:9} {col(c).min():6.2f} to {col(c).max():6.2f}, middle {np.median(col(c)):6.2f}")
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args[0] == "each":
@@ -299,6 +354,8 @@ if __name__ == "__main__":
         echo(args[1:])
     elif args[0] == "clicks":
         clicks(args[1:])
+    elif args[0] == "voices":
+        voices(args[1:])
     elif args[0] == "levels":
         levels()
     elif args[0] == "words":

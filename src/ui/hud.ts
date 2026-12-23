@@ -2,7 +2,8 @@
 // landscape phone and desktop. Panels (bags, map, quests ...) live elsewhere.
 import * as THREE from 'three';
 import { bus } from '../core/events';
-import { hudShow, type HudShow } from './quiet-logic';
+import { deskIdle, hudShow, LINGER, type HudShow } from './quiet-logic';
+import { getSkill } from '../game/data/skills';
 import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
 import { clearDamage } from './fight-labels';
 import { clampLabel, placeNumber } from './spread-logic';
@@ -14,6 +15,8 @@ import { Thumbs } from './thumbs';
 import './phone.css';
 import './play.css';
 import './journey.css';
+import '../title/title-boarding.css';
+import { boarding, ticket } from '../title/title-boarding';
 import { foeEffects, riderEffects } from './effects';
 
 export type HudLayout = 'portrait' | 'landscape' | 'desktop';
@@ -38,7 +41,7 @@ const BUTTONS: BtnSpec[] = [
   { act: 'skill2', cls: 'b-skill2', ic: 'star', key: 'E' },
   { act: 'reload', cls: 'b-reload', ic: 'reload', key: 'R', size: 'small', only: 'fp' },
   { act: 'dodge', cls: 'b-dodge', ic: 'dodge', key: 'C' },
-  { act: 'jump', cls: 'b-jump', ic: 'jump', key: 'Spc' },
+  { act: 'jump', cls: 'b-jump', ic: 'jump', key: 'Space' },
   { act: 'holster', cls: 'b-holster', ic: 'holster', key: 'X', size: 'small' },
   { act: 'ranged', cls: 'b-swap', ic: 'swap', key: '2', size: 'small', only: 'fp' },
   { act: 'heal', cls: 'b-heal', ic: 'heal', key: 'H', size: 'small' },
@@ -74,6 +77,12 @@ const SKILL_ICON: Record<string, string> = {
 
 /** Buttons whose cooldown keeps the quiet desktop HUD up. */
 const STIRS = new Set(['skill1', 'skill2', 'heal', 'dynamite', 'lariat']);
+
+const ACTION_NAMES: Partial<Record<Action, string>> = {
+  attack: 'Attack', aim: 'Aim', reload: 'Reload', dodge: 'Dodge', jump: 'Jump',
+  holster: 'Switch weapon', ranged: 'Swap guns', heal: 'Drink tonic', dynamite: 'Dynamite',
+  lariat: 'Lariat', mount: 'Mount', skill1: 'First skill', skill2: 'Second skill', confirm: 'Wheel',
+};
 
 /** `key` is the desktop key cap. On phones the minimap stands in for the map button. */
 const MENU: { act: Action; ic: string; key: string; label: string }[] = [
@@ -124,8 +133,7 @@ export class Hud {
   layoutKind: HudLayout = 'portrait';
   readonly root: HTMLElement;
   private boot: HTMLElement;
-  private bootBar: HTMLElement;
-  private bootMsg: HTMLElement;
+  private readonly progress: ReturnType<typeof ticket>;
   private portrait?: RiderPortrait;
   private game: Game | null = null;
   private btns = new Map<string, HTMLButtonElement>();
@@ -145,6 +153,9 @@ export class Hud {
   private tFill!: HTMLElement;
   private tGhost!: HTMLElement;
   private promptEl!: HTMLElement;
+  /** Desktop: the mouse is loose and does not turn the view. */
+  private lookLine!: HTMLElement;
+  private looseT = 0;
   private promptText!: HTMLElement;
   private promptKey!: HTMLElement;
   private promptIc = 'interact';
@@ -165,6 +176,7 @@ export class Hud {
   readonly said: { t: number; kind: string; text: string }[] = [];
   private msgRev = -1;
   private bannerUp = false;
+  private bannerHeld = false;
   private bannerH!: HTMLElement;
   private bannerP!: HTMLElement;
   private readonly riderFx = el('div', 'rider-fx');
@@ -176,9 +188,8 @@ export class Hud {
   constructor(root: HTMLElement) {
     this.root = root;
     // ---- loading card
-    this.boot = el('div', 'boot journey', `<h1>Brasscap<small>Mesa</small></h1><div class="foot"><div class="msg"></div><div class="bar" role="progressbar" aria-label="Loading"><i></i></div></div>`);
-    this.bootBar = this.boot.querySelector('.bar i')!;
-    this.bootMsg = this.boot.querySelector('.msg')!;
+    this.boot = el('div', 'boot journey', `<h1>Brasscap<small>Mesa</small></h1><div class="foot boarding">${boarding}</div>`);
+    this.progress = ticket(this.boot);
     root.append(this.boot);
 
     // ---- touch zones (first, so everything else sits above them)
@@ -238,7 +249,7 @@ export class Hud {
     this.tGhost = this.target.querySelector('.bar-hp b')!;
     root.append(this.tracker, this.target);
     root.append(this.riderFx, this.foeFx);
-    const wake = () => { this.awakeUntil = performance.now() + 4000; };
+    const wake = () => { this.awakeUntil = performance.now() + LINGER * 1000; };
     for (const event of ['pointerdown', 'pointermove', 'keydown', 'wheel', 'focusin']) {
       window.addEventListener(event, wake, { passive: true });
     }
@@ -257,7 +268,8 @@ export class Hud {
     input.bindButton(this.promptEl, 'interact');
     this.cross = el('div', 'cross', '<i></i><i></i><i></i><i></i><i></i>');
     this.ammo = el('div', 'ammo', '<b>6</b><small>/ 24</small>');
-    root.append(this.feed, this.banner, this.cross, this.ammo, this.promptEl);
+    this.lookLine = el('div', 'look-line', 'Click to look around');
+    root.append(this.feed, this.banner, this.cross, this.ammo, this.promptEl, this.lookLine);
 
     // ---- action buttons
     const actions = el('div', 'actions');
@@ -268,6 +280,9 @@ export class Hud {
         `${icon(b.ic)}<i class="cd"></i><span class="cdn"></span><span class="n"></span><span class="key">${b.key}</span>`,
       );
       e.dataset.act = b.act;
+      const name = b.ic === 'fire' ? 'Fire' : b.cls === 'b-draw' ? 'Draw' : ACTION_NAMES[b.act]!;
+      e.setAttribute('aria-label', name);
+      if (b.key) e.dataset.title = `${name} (${b.key})`;
       // (the wheel runs its own finger: thumbs.ts)
       if (b.cls !== 'b-wheel') input.bindButton(e, b.act, { lookWhileHeld: !!b.look, repeat: b.repeat, as: b.act === 'dodge' ? () => (this.layoutKind === 'desktop' ? 'dodge' : this.thumbs.dodgeAct()) : undefined });
       actions.append(e);
@@ -304,26 +319,23 @@ export class Hud {
 
   // ------------------------------------------------------------ boot
   loading(f: number, msg: string): void {
-    // The final percent belongs to the first frame, even if warm-up timed out.
-    this.showProgress(Math.min(99, Math.floor(100 * f)), msg);
-  }
-
-  private showProgress(n: number, msg: string): void {
-    this.bootBar.style.width = `${n}%`;
-    this.bootBar.parentElement!.setAttribute('aria-valuenow', String(n));
-    this.bootMsg.dataset.percent = `${n}%`;
-    this.bootMsg.textContent = msg;
+    this.progress(f, msg);
   }
 
   loaded(): void {
-    if (this.game && this.game.frames === 0) {
+    if (!this.game) return;
+    if (this.game.frames === 0) {
       requestAnimationFrame(() => this.loaded());
       return;
     }
-    this.showProgress(100, this.bootMsg.textContent ?? '');
+    // A scene may still be holding black over the first rendered frame.
+    // Keep Main Street behind the ticket until the ink has faded away.
+    const shade = this.root.querySelector<HTMLElement>('#story .black');
+    if (Number(shade?.style.opacity) > 0) this.boot.classList.add('curtain');
+    this.progress(1, 'Ride out', this.game.frames);
     this.boot.classList.add('arrived');
     setTimeout(() => this.boot.classList.add('gone'), 480);
-    setTimeout(() => this.boot.remove(), 1200);
+    setTimeout(() => this.boot.remove(), 800);
   }
 
   bind(game: Game): void {
@@ -339,6 +351,7 @@ export class Hud {
     this.root.classList.remove('portrait', 'landscape', 'desktop');
     this.root.classList.add(kind);
     this.thumbs?.place(kind);
+    for (const b of this.btns.values()) b.title = kind === 'desktop' ? b.dataset.title ?? '' : '';
     this.root.style.setProperty('--k', String(kind === 'desktop' ? desktopScale(w, h) : 1));
     if (this.promptEl?.classList.contains('on')) this.promptKey.innerHTML = kind === 'desktop' ? 'F' : icon(this.promptIc);
   }
@@ -429,6 +442,7 @@ export class Hud {
     if (this.promptText.textContent !== text || this.promptIc !== ic) {
       this.promptText.textContent = text;
       this.promptIc = ic;
+      this.promptEl.classList.toggle('climb', ic === 'climb');
       this.promptKey.innerHTML = this.layoutKind === 'desktop' ? 'F' : icon(ic);
     }
     this.promptEl.classList.add('on');
@@ -495,7 +509,16 @@ export class Hud {
   /** The picture on a skill's button: by the skill. */
   skill(name: string, id: string | undefined): void {
     this.show(name, !!id);
-    if (id) this.setIcon(name, SKILL_ICON[id] ?? 'star');
+    const b = this.btns.get(name);
+    if (!id || !b || b.dataset.skill === id) return;
+    b.dataset.skill = id;
+    this.setIcon(name, SKILL_ICON[id] ?? 'star');
+    const skill = getSkill(id);
+    if (skill) {
+      b.setAttribute('aria-label', skill.name);
+      b.dataset.title = `${skill.name} (${name === 'skill1' ? 'Q' : 'E'}) · ${skill.desc}`;
+      if (this.layoutKind === 'desktop') b.title = b.dataset.title;
+    }
   }
 
   show(name: string, on: boolean): void {
@@ -602,6 +625,10 @@ export class Hud {
     if (!g) return;
     const fp = g.cam.fpTarget > 0.5;
     this.thumbs.update(dt, g);
+    // a mouse the browser has not given back does not turn the view, and nothing else says so (after a breath:
+    // most times it is back at once)
+    this.looseT = input.mouseLoose ? this.looseT + dt : 0;
+    this.lookLine.classList.toggle('on', this.looseT > 0.4);
     const canvas = g.rpg?.panels.riderCanvas;
     if (canvas !== this.portrait?.canvas) {
       this.portrait?.dispose();
@@ -609,8 +636,9 @@ export class Hud {
     }
     this.portrait?.draw(dt);
     if (this.layoutKind === 'desktop') {
-      if (input.moveX || input.moveY || input.lookX || input.lookY) this.awakeUntil = performance.now() + 4000;
-      const idle = performance.now() > this.awakeUntil && !g.mobs?.inCombat;
+      const now = performance.now();
+      if (input.moveX || input.moveY || input.lookX || input.lookY) this.awakeUntil = now + LINGER * 1000;
+      const idle = deskIdle(now, this.awakeUntil, !!g.mobs?.inCombat, this.stirT);
       if (idle !== this.idle) {
         this.idle = idle;
         this.root.classList.toggle('bar-idle', idle);
@@ -618,8 +646,15 @@ export class Hud {
     }
     if ((this.effectT -= dt) <= 0) {
       this.effectT = 0.1;
-      const own = riderEffects(g.state.buffs);
+      const own = riderEffects(g.state.buffs, this.layoutKind === 'desktop');
       const other = foeEffects(g.mobs?.focus ?? g.mobs?.boss);
+      const mount = this.btns.get('mount')!;
+      const ride = g.horse?.mounted ? 'Dismount' : 'Mount';
+      if (mount.getAttribute('aria-label') !== ride) {
+        mount.setAttribute('aria-label', ride);
+        mount.dataset.title = ride + ' (V)';
+        if (this.layoutKind === 'desktop') mount.title = mount.dataset.title;
+      }
       if (own !== this.riderFx.textContent) this.riderFx.textContent = own;
       if (other !== this.foeFx.textContent) this.foeFx.textContent = other;
     }
@@ -684,14 +719,22 @@ export class Hud {
     // what the HUD says: one thing at a time (messages-logic.ts). A talk, a fight and a full panel
     // are what it needs to know.
     const msg = this.messages;
-    msg.tick(dt, { talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0 });
+    msg.tick(dt, {
+      talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0,
+      // CSS animations run even while the GPU is preparing its first frame.
+      holdBanners: g.player.mode !== 'dead' && (this.boot.isConnected || g.story?.page.speaking),
+    });
     if (msg.rev !== this.msgRev) {
       this.msgRev = msg.rev;
       this.drawMessage();
     }
     // the banner fades over its last 0.75 s: the tracker (and the names and bubbles under it) wait
     // until it is gone, not nearly gone, so the two never cross
-    const up = msg.now?.kind === 'banner';
+    if (msg.bannersHeld !== this.bannerHeld) {
+      this.bannerHeld = msg.bannersHeld;
+      this.banner.classList.toggle('held', this.bannerHeld);
+    }
+    const up = msg.now?.kind === 'banner' && !this.bannerHeld;
     if (up !== this.bannerUp) {
       this.bannerUp = up;
       this.root.classList.toggle('bn', up);

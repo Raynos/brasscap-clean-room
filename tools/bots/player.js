@@ -51,7 +51,8 @@
 
   bus.on('player:died', ({ source }) => {
     P.deaths++;
-    log(`DIED (${source}) at ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)} on ${P.now}`);
+    const hits = taps.filter((t) => t[0].startsWith('HIT') && secs() - t[1] < 15).map((t) => t[0].slice(4)).join(', ');
+    log(`DIED (${source}) with ${tonics()} of healing left, hit by ${hits} at ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)} on ${P.now}`);
   });
   bus.on('quest:accepted', ({ questId }) => log(`took ${questId}`));
   bus.on('quest:completed', ({ questId }) => log(`handed in ${questId}, $${g.state.save.money}`));
@@ -223,16 +224,51 @@
 
   // ================================================================ fighting
   const foes = (r = 40) => g.mobs.list.filter((m) => !m.dead && !m.gone && !m.burrowed && !m.invulnerable && m.wpos.distanceTo(pl()) < r);
-  const aggro = (r = 34) => foes(r).filter((m) => m.aggro && Math.abs(m.wpos.y - pl().y) < 14);
+  /** Where to stand for him: a bird's is the floor under it. */
+  const under = (m) => {
+    const y = m.def.rig === 'flyer' ? g.physics.groundY(m.wpos.x, m.wpos.y, m.wpos.z, 20) : m.wpos.y;
+    return { x: m.wpos.x, y: y > -1e4 ? y : m.wpos.y, z: m.wpos.z };
+  };
+  /** Given up for now (on a ledge there is no way to): let be, unless he comes to hand. */
+  const left = (m) => (shy.get(m.uid) ?? 0) > secs() && m.wpos.distanceTo(pl()) > 4;
+  const aggro = (r = 34) => foes(r).filter((m) => m.aggro && Math.abs(m.wpos.y - pl().y) < 14 && !left(m));
   const sees = (m) => {
     const c = m.center(new THREE.Vector3());
     return g.physics.lineOfSight(new THREE.Vector3(pl().x, pl().y + 1.5, pl().z), c);
   };
   let side = 1;
   let rolled = '';
+  /** Off a mark painted on the floor, a third of a second after it shows, as eyes and a thumb would. */
+  const lit = new WeakMap();
+  const offMarks = () => {
+    const on = [];
+    for (const b of g.mobs.bombs) {
+      if (!b.live) continue;
+      // (sticks are used again: a longer fuse than last time is a new one)
+      const was = lit.get(b);
+      if (!was || b.fuse > was.fuse + 0.05) lit.set(b, { t: secs(), fuse: b.fuse, blind: Math.random() < 0.12 });
+      else was.fuse = b.fuse;
+      const k = lit.get(b);
+      if (k.blind || secs() - k.t < 0.3 || Math.abs(b.at.y - pl().y) > 3) continue;
+      if (flat(b.at, pl()) < b.radius + 0.8) on.push(b);
+    }
+    if (!on.length) return false;
+    let best = null;
+    for (let i = 0; i < 12; i++) {
+      const [wx, wz] = [Math.sin((i * Math.PI) / 6), Math.cos((i * Math.PI) / 6)];
+      if (!safe(wx, wz, 2.5)) continue;
+      const to = { x: pl().x + wx * 4, z: pl().z + wz * 4 };
+      const clear = Math.min(...g.mobs.bombs.filter((b) => b.live).map((b) => flat(b.at, to) - b.radius));
+      if (!best || clear > best.clear) best = { wx, wz, clear };
+    }
+    if (!best) return false;
+    push(best.wx, best.wz);
+    if (on.some((b) => b.fuse < 0.6 && flat(b.at, pl()) < b.radius)) hands.tap('dodge');
+    return true;
+  };
   /** One beat of a fight with `m`: eye on it, off the line of a blow, hit it. */
   const beat = (m, o = {}) => {
-    if (m.def.boss && secs() - (P.tick ?? -9) > 1) {
+    if ((m.def.boss || m.def.elite) && secs() - (P.tick ?? -9) > 1) {
       P.tick = secs();
       (P.boss ??= []).push([f0(secs()), m.def.id, f0(m.hp), m.maxHp, m.mem.phase ?? 0, f0(g.state.hp), +(m.wpos.distanceTo(pl())).toFixed(1), sees(m) ? 1 : 0, +g.story.clock.toFixed(1)]);
       if (P.boss.length === 1 || P.boss.at(-2)[1] !== m.def.id) log(`fights ${m.def.id} (level ${m.level}, ${m.maxHp} hp) wearing ${JSON.stringify(g.state.save.equipped)}`);
@@ -243,6 +279,7 @@
     const gun = !!g.state.weapon('ranged');
     if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
     const [dx, dz] = [m.wpos.x - p.x, m.wpos.z - p.z];
+    if (!o.melee && offMarks()) return;
     // the blow you can see coming
     for (const x of g.mobs.list) {
       if (x.dead || !x.aggro || x.wpos.distanceTo(p) > 24) continue;
@@ -269,8 +306,17 @@
     if (gun && !o.melee) {
       if (g.combat.stance !== 'gun') hands.tap('ranged');
       const line = sees(m);
+      // (a coach gun is for across a table: further off, the other gun, or go to him)
+      const eq = g.state.save.equipped;
+      const inHand = eq[g.combat.gunSlot] ?? eq.ranged ?? eq.ranged2 ?? '';
+      const coach = String(inHand).startsWith('coach_');
+      const other = String((g.combat.gunSlot === 'ranged' ? eq.ranged2 : eq.ranged) ?? 'coach_');
+      if (coach && d > 8 && !other.startsWith('coach_') && secs() - (P.swapped ?? -9) > 3) {
+        P.swapped = secs();
+        hands.tap('ranged');
+      }
       if (Math.random() < 0.03) side = -side;
-      const k = !line || d > 22 ? 1 : d < 6 ? -1 : 0;
+      const k = !line || d > (coach ? 6 : 22) ? 1 : d < (coach ? 3 : 6) ? -1 : 0;
       let [wx, wz] = [dz * side * 0.6 + dx * k, -dx * side * 0.6 + dz * k];
       if (!safe(wx, wz)) (side = -side), ([wx, wz] = [dz * side * 0.6, -dx * side * 0.6]);
       if (safe(wx, wz)) push(wx, wz, 0.8);
@@ -290,9 +336,9 @@
   const fight = async (max = 60) => {
     const t0 = secs();
     let blind = 0;
+    let on = { uid: -1, hp: 0, t: 0 };
     while (secs() - t0 < max && !g.state.dead) {
       const list = aggro()
-        .filter((m) => (shy.get(m.uid) ?? 0) < secs())
         // (aboard, the ones two cars off are for when he gets there)
         .filter((m) => m.def.boss || !g.train.riding || g.train.speed < 3 || m.wpos.distanceTo(pl()) < 12)
         .sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()));
@@ -309,12 +355,19 @@
         }
         continue;
       }
+      // nothing he does tells on this one: on with the errand
+      if (on.uid !== m.uid || m.hp < on.hp) on = { uid: m.uid, hp: m.hp, t: secs() };
+      else if (secs() - on.t > 12 && !m.def.boss && !g.train.riding) {
+        shy.set(m.uid, secs() + 45);
+        log(`lets ${m.def.id} be: 12 s and not a scratch (${f0(m.wpos.y - pl().y)} m up)`);
+        continue;
+      }
       blind = sees(m) ? 0 : blind + 1;
       if (blind > 14) {
         blind = 0;
         still();
-        await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 3, { run: true, max: 6, dy: 4, until: () => m.dead || sees(m) });
-        if (!m.dead && !sees(m)) shy.set(m.uid, secs() + 12);
+        await goto(() => (m.dead ? null : under(m)), 3, { run: true, max: 6, dy: 4, until: () => m.dead || sees(m) });
+        if (!m.dead && !sees(m)) shy.set(m.uid, secs() + 30);
         continue;
       }
       beat(m);
@@ -322,6 +375,33 @@
     }
     still();
     await alive();
+    await mend();
+  };
+  /** The heal in the bags, tonics only. */
+  const tonics = () => g.state.save.bags.reduce((n, b) => n + (P.item?.(b?.id)?.heal ?? 0) * (b?.count ?? 0), 0);
+  /** After a fight, as anybody does: a drink, or something to eat, before walking on into the next. */
+  const mend = async () => {
+    const low = () => g.state.hp < g.state.maxHp * 0.7 && !g.state.dead && !aggro(24).length && !g.story.director.scene;
+    let ate = 0;
+    for (let t = 0; t < 14 && low(); t++) {
+      still();
+      if (tonics()) hands.tap('heal');
+      const i = g.state.save.bags.findIndex((b) => P.item?.(b?.id)?.healOverTime);
+      if (i < 0 && !tonics()) return;
+      if (i >= 0 && ate < 3 && !g.rpg.panels.isOpen && !g.train.riding) {
+        ate++;
+        const id = g.state.save.bags[i].id;
+        hands.tap('bags');
+        await sleep(500);
+        hands.click(pn(`[data-act="pick"][data-arg="${i}"]`));
+        await sleep(250);
+        hands.click(pn(`[data-act="use"][data-arg="${id}"]`));
+        await sleep(250);
+        hands.click(pn('[data-act="close"]'));
+        await sleep(400);
+      }
+      for (let k = 0; k < 20 && low(); k++) await sleep(150);
+    }
   };
   const alive = async () => {
     if (!g.state.dead) return false;
@@ -481,7 +561,9 @@
         }
         // look a few spots on, so corners are rounded rather than ticked off
         const d = flat(pl(), q);
-        if (d < 0.75 || (i + 1 < path.length && !path[i + 1].w && flat(pl(), path[i + 1]) < d)) {
+        // on a stair: every step of it, at a walk, and no jumping (there is nothing beside it)
+        const stair = Math.abs(q.y - (path[i - 1]?.y ?? q.y)) > 0.35 || Math.abs((path[i + 1]?.y ?? q.y) - q.y) > 0.35 || Math.abs((path[i + 2]?.y ?? q.y) - q.y) > 0.8;
+        if (d < (stair ? 0.4 : 0.75) || (!stair && i + 1 < path.length && !path[i + 1].w && flat(pl(), path[i + 1]) < d)) {
           i++;
           best = 1e9;
           since = secs();
@@ -489,13 +571,17 @@
           continue;
         }
         if (d < best - 0.1) (best = d), (since = secs());
-        const ahead = path[Math.min(path.length - 1, i + 4)];
+        const ahead = path[Math.min(path.length - 1, i + (stair ? 2 : 4))];
         turn(Math.atan2(ahead.x - pl().x, ahead.z - pl().z), -0.12, 0.16);
-        push(q.x - pl().x, q.z - pl().z);
-        const long = path.length - i > 14;
+        push(q.x - pl().x, q.z - pl().z, stair ? 0.55 : 1);
+        const long = path.length - i > 14 && !stair;
         hands.hold('sprint', long);
-        if (q.y - pl().y > 0.55 && d < 1.6 && g.player.grounded) hands.tap('jump');
-        if (secs() - since > 1.1 && g.player.grounded) {
+        if (q.y - pl().y > 0.55 && d < 1.6 && g.player.grounded) {
+          const half = g.physics.groundY((q.x + pl().x) / 2, Math.max(q.y, pl().y) + 0.6, (q.z + pl().z) / 2, 3);
+          const step = half - pl().y;
+          if (!(step > 0.15 && step < (q.y - pl().y) * 0.8)) hands.tap('jump');
+        }
+        if (secs() - since > (stair ? 2 : 1.1) && g.player.grounded) {
           hands.tap('jump');
           since = secs() - 0.3;
           if (++jumps > 4) {
@@ -584,6 +670,50 @@
     return false;
   };
 
+  /** Before a job, with money in hand and little left to drink: to whoever sells tonics nearest. */
+  const provision = async () => {
+    const SELL = ['shop_doc', 'shop_general', 'shop_candlewick'];
+    const lvl = g.state.level;
+    if (g.train.riding || tonics() > g.state.maxHp * 1.5 || g.state.save.money < 120 || secs() - (P.shopped ?? -999) < 240) return;
+    P.shopped = secs();
+    const by = (n) => Math.hypot(n.pos.x - pl().x, (n.pos.y - pl().y) * 3, n.pos.z - pl().z) + (n.def.shop === 'shop_general' ? 40 : 0);
+    const who = g.rpg.npcs.list.filter((n) => SELL.includes(n.def.shop) && !(n.def.shop === 'shop_candlewick' && lvl < 13)).sort((a, b) => by(a) - by(b))[0];
+    if (!who || by(who) > 700) return;
+    const at0 = tonics();
+    if (!(await goto(() => ({ x: who.pos.x, y: who.pos.y, z: who.pos.z }), 2, { max: 300 }))) return;
+    for (let t = 0; t < 40 && !g.rpg.panels.isOpen; t++) {
+      const [dx, dz] = [who.pos.x - pl().x, who.pos.z - pl().z];
+      turn(Math.atan2(dx, dz), -0.05, 0.6);
+      if (Math.hypot(dx, dz) > 1.7) push(dx, dz, 0.5);
+      else still();
+      await press((it) => it.id === `npc:${who.def.id}`);
+      await sleep(60);
+    }
+    still();
+    await sleep(500);
+    hands.click(pn('[data-act="trade"]'));
+    await sleep(500);
+    const had = g.state.save.money;
+    for (const [id, need] of [['tonic_great', 16], ['tonic_strong', 11], ['tonic', 6], ['tonic_small', 1]]) {
+      if (lvl < need) continue;
+      const row = pn(`[data-act="stock"][data-arg="${id}"]`);
+      if (!row) continue;
+      hands.click(row);
+      await sleep(250);
+      // (no more than a third of what he has)
+      for (let n = 0; n < 6 && g.state.save.money > had * 0.67 + P.item(id).price; n++) {
+        hands.click(pn('[data-act="buy"]'));
+        await sleep(220);
+      }
+      break;
+    }
+    for (let k = 0; k < 6 && g.rpg.panels.isOpen; k++) {
+      hands.click(pn('[data-act="close"]'));
+      await sleep(300);
+    }
+    log(`bought at ${who.def.shop}: $${had - g.state.save.money}, ${at0} to ${tonics()} of healing in the bags`);
+  };
+
   /** Between fights: wear what is better, from the bags, by the buttons. */
   const dress = async () => {
     const slots = { melee: 'dmg', ranged: 'dmg', hat: 'armor', coat: 'armor', boots: 'armor', charm: 'armor', tool: 'dmg', thrown: 'dmg' };
@@ -665,7 +795,7 @@
       const m = foes(70).filter(is).sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
       if (m) {
         const seen = () => m.dead || m.gone || (m.wpos.distanceTo(pl()) < 24 && sees(m));
-        const ok = await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 5, { until: seen, max: 60, dy: 6 });
+        const ok = await goto(() => (m.dead ? null : under(m)), 5, { until: seen, max: 60, dy: 6 });
         for (let t = 0; t < 400 && !m.dead && !m.gone && !g.state.dead && at(id) === oi && (sees(m) || t < 20); t++) {
           beat(m);
           await sleep(70);
@@ -794,6 +924,56 @@
       await sleep(900);
     }
     return !!g.train.riding;
+  };
+
+  /** Off the train where it slows for the Halt, onto the side with ground beside it. */
+  /** Up to the cab, open her up, and ease off for the last of the way: she never stops, so he steps down at a walk. */
+  const drive = async (id, oi, w) => {
+    const t0 = secs();
+    while (at(id) === oi && g.train.riding && !g.state.dead && secs() - t0 < 400) {
+      if (g.train.riding !== g.train.loco) {
+        await roofs(1, () => at(id) !== oi || g.train.riding === g.train.loco, 90);
+        continue;
+      }
+      if (!g.train.driving) {
+        const it = g.rpg.interact.get('train:throttle');
+        if (it) push(it.pos.x - pl().x, it.pos.z - pl().z, 0.6);
+        await press((x) => x.id === 'train:throttle');
+        await sleep(300);
+        continue;
+      }
+      hands.stick(0, flat(w, pl()) < 200 ? -1 : 1);
+      await sleep(100);
+    }
+    still();
+    log(`drove ${f0(secs() - t0)} s, ${f0(flat(w, pl()))} m from the mark at ${g.train.speed.toFixed(1)} m/s`);
+    return at(id) !== oi;
+  };
+  const leaveTrain = async () => {
+    const t0 = secs();
+    if (g.train.driving) hands.tap('dodge');
+    while (g.train.riding && secs() - t0 < 220) {
+      const v = g.train.riding;
+      const p = pl();
+      const [sx, sz] = [Math.cos(v.yaw), -Math.sin(v.yaw)];
+      const k = [1, -1].find((q) => {
+        const y = g.physics.groundY(p.x + sx * q * 4, p.y + 0.5, p.z + sz * q * 4, 12);
+        return y > p.y - 5.5;
+      });
+      if (k && g.train.speed < 7) {
+        const [dx, dz] = [sx * k, sz * k];
+        turn(Math.atan2(dx, dz), 0, 0.8);
+        push(dx, dz);
+        await sleep(120);
+        hands.tap('jump');
+        for (let t = 0; t < 12; t++) (push(dx, dz), await sleep(60));
+      } else still();
+      await sleep(100);
+    }
+    still();
+    await sleep(800);
+    if (g.train.riding) stall('could not get off the train');
+    else log(`off the train after ${f0(secs() - t0)} s`);
   };
 
   const duel = async (key) => {
@@ -933,7 +1113,7 @@
         to = () => p;
       } else {
         const m = foes(120).filter((x) => x.def.id === 'tin_rider').sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
-        if (m) to = () => ({ x: m.wpos.x, y: m.wpos.y, z: m.wpos.z });
+        if (m) to = () => (under(m));
         else {
           const s = P.spawns.find((x) => x.def === 'tin_rider');
           await goto(s ? { x: s.x, y: s.y ?? ground(s.x, s.z), z: s.z } : wpOf(id), 14, { run: true, max: 120, until: () => foes(60).some((x) => x.def.id === 'tin_rider') });
@@ -987,6 +1167,7 @@
     const w = wpOf(id);
     switch (o.type) {
       case 'reach':
+        if (g.train.riding && w) return drive(id, oi, w);
         return goto(w, Math.max(2, (o.radius ?? 12) * 0.6), { max: 500, until: () => at(id) !== oi, dy: 9 });
       case 'talk':
         return talk(o.npc);
@@ -1062,7 +1243,10 @@
           const who = { rim: 'amos', dollar: 'amos' }[key.slice(6)];
           const n = who && g.rpg.npcs.get(who);
           if (n) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 500, until: () => g.story.director.scene });
-          else await fight(20);
+          else if (w && flat(w, pl()) > 12) {
+            if (g.train.riding) await leaveTrain();
+            await goto(w, 2.5, { max: 500, until: () => g.story.director.scene });
+          } else await fight(20);
           still();
           const asked = secs();
           for (let t = 0; t < 700 && at(id) === oi; t++) {
@@ -1083,7 +1267,7 @@
             const land = { x: L.def.x, y: L.def.stops[here], z: L.def.z + (L.def.sides[here] || 1) * 2.6 };
             if (!(await goto(land, 1.2, { max: 420 }))) return false;
             const meta = { id: key, x: L.def.x, z: L.def.z, sides: L.def.sides };
-            return lift({ kind: 'lift', l: meta, from: here, stop: here === 0 ? L.def.stops.length - 1 : 0 });
+            return lift({ kind: 'lift', l: meta, from: here, stop: here === 0 ? L.def.stops.length - 1 : here - 1 });
           }
           if (key === 'ore_cart') {
             if (!(await useProp('cart:ore_line', 2))) return false;
@@ -1170,7 +1354,9 @@
           return;
         }
         if (id !== 'mq01') await dress();
+        if (id !== 'mq01' && !g.state.dead && !aggro().length) await provision();
         const oi = at(id);
+        if (g.train.riding && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
         else if (s === 'available') await talk(def.giver);
         else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);

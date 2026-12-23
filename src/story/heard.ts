@@ -16,21 +16,24 @@ export const HEARD: readonly Heard[] = [
   // the fence: riders, and after them (who won the dollar is for story.ts to say, first)
   { on: 'mq02.4', say: ['2.22', '2.23'], wait: 4.5 },
   { on: 'mq02.5', say: ['2.24'], wait: 1.5 },
-  // the Deacon, counting his flock up in the tower
-  { on: 'mq05.5', say: ['5.20'], wait: 0.6 },
+  // Amos, walking you home (walk.ts says how far along)
+  { on: 'script:home:1', say: ['2.25'], wait: 0 },
+  { on: 'script:home:2', say: ['2.26'], wait: 0 },
+  { on: 'script:home:3', say: ['2.27'], wait: 0 },
   // Jubal, after you
   { on: 'mq06.5', say: ['6.22'], wait: 2 },
   // Rosa, from beside her posts, and as you come up over the bluff
   { on: 'mq07.0', say: ['7.10'], wait: 2.5 },
   { on: 'mq07.2', say: ['7.11', '7.12'], wait: 1.5 },
-  // Ma Hobb hears you on her ladders; Wen Li, out of the cage
-  { on: 'mq09.3', say: ['9.10'], wait: 0.5 },
+  // Wen Li, out of the cage
   { on: 'use:wen_cage', say: ['9.15'], wait: 0.8 },
   // Crowe, down the speaking tube by the cage (10.12 is his last word as it drops: story.ts)
   { on: 'mq10.1', say: ['10.10', '10.11'], wait: 0.8 },
   { on: 'use:section_crew_tags', say: ['11.10'], wait: 0.6 },
   // Crowe, down the last of the ladders, and when his armour is a wreck
   { on: 'mq12.6', say: ['12.30', '12.31'], wait: 2.5 },
+  // (his plate shut for the first time in a fight, and the lamps out: crowe-room.ts)
+  { on: 'script:crowe:posts', say: ['12.36'], wait: 0.6 },
   { on: 'mq12.8', say: ['12.35'], wait: 1 },
   // the platform at Underhalt (13.01 to 13.03 follow straight on from 12.52)
   { on: 'mq13.1', say: ['13.04'], wait: 1 },
@@ -62,6 +65,7 @@ export const MAY_MISS: Readonly<Record<string, string>> = {
   '12.14': 'Wen, asked again',
   '2.20': 'you won the bottles (or 2.21)',
   '2.21': 'Amos won the bottles (or 2.20)',
+  '2.28': 'Amos, if you wander off on the way home',
   '14.01': 'the raid on Main Street, if you are in town for it',
   '14.02': 'the raid',
   '14.03': 'the raid',

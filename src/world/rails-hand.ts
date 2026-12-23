@@ -25,6 +25,12 @@ export const HAND_RAILS: RailSegment[] = [
   { id: 'hand-lazy_k-1', place: 'lazy_k', a: [455.71, 247.48, 217.21], b: [455.71, 248.52, 218.21], kind: 'fence', why: 'rim of the Lazy K yard, 39 m fall' },
   // Perdition's coach road: the span of its rail that is gone through and has nothing in it (the coach fills the upper breach, the scan guards the lower)
   { id: 'hand-perdition-breach', place: 'perdition', a: [215.4, 119.12, 247.4], b: [213.4, 120.15, 250.6], kind: 'rope', why: 'the breach in the coach road rail, 81 m fall' },
+  // Perdition's terrace, along the lip itself. The scan's two pieces here (perdition-30 and 35, taken out) stood half a
+  // metre and more down the slope past it, their tops at the knee of whoever walked inside, who stepped over; and there
+  // was a metre open to the north of them, and more between the last scanned piece and the first post of the coach road
+  { id: 'hand-perdition-lip-1', place: 'perdition', a: [211.7, 120.38, 273], b: [212, 120.14, 271.5], kind: 'rail', why: 'lookout edge (perdition), 60 m fall' },
+  { id: 'hand-perdition-lip-2', place: 'perdition', a: [212, 120.14, 271.5], b: [211.85, 120.43, 268.1], kind: 'rail', why: 'lookout edge (perdition), 60 m fall' },
+  { id: 'hand-perdition-lip-3', place: 'perdition', a: [211.29, 120.46, 264.71], b: [211.4, 120, 263], kind: 'rail', why: 'the head of the coach road, 60 m fall' },
   // single pieces
   { id: 'hand-perdition-1', place: 'perdition', a: [157.21, 122.45, 283.79], b: [157.71, 121.38, 284.79], kind: 'rail', why: 'lookout edge (houses from perdition), 76 m fall' },
   { id: 'hand-draw-1', place: 'draw', a: [103.79, 250.01, 174.21], b: [102.29, 250.04, 174.29], kind: 'fence', why: 'rim beside a worked yard, 65 m fall' },

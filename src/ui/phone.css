@@ -164,6 +164,8 @@
   to { transform: none; }
 }
 #ui.ph:not(.desktop) .prompt .tx {
+  right: var(--word-right);
+  bottom: var(--word-bottom);
   padding: 7px 13px 8px;
   border-radius: 17px;
   border: 1px solid rgba(214, 169, 78, 0.75);
@@ -174,6 +176,23 @@
   white-space: normal;
   text-align: center;
   text-wrap: balance;
+}
+
+/* On a flatcar both actions can be live. Keep Jump under the movement
+   thumb and set the grip beside its words, one row above the other hand. */
+#ui.ph:not(.desktop) .prompt.climb {
+  inset: auto var(--word-right) var(--grip-bottom) auto;
+  display: flex;
+  flex-direction: row-reverse;
+  gap: 4px;
+}
+#ui.ph:not(.desktop) .prompt.climb :is(.k, .tx) { position: static; }
+#ui.ph:not(.desktop) .prompt.climb .k::before { content: none; }
+#ui.ph:not(.desktop) .prompt.climb .tx {
+  display: flex;
+  align-items: center;
+  min-height: 48px;
+  box-sizing: border-box;
 }
 
 /* ------------------------------------------------------------ the wheel */

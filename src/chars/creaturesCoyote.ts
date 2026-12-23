@@ -9,7 +9,7 @@ const X = 0.084,
   H = 0.48,
   Z = 0.244;
 const footBase = 8;
-function skeleton() {
+export function canineBones() {
   const bones: BoneDef[] = [];
   function joint(name: string, parent: number, ...pos: Point) {
     bones.push({ name, parent, pos });
@@ -302,7 +302,7 @@ export class Coyote extends PawRig {
     super();
     this.seed = seed;
     this.phase = seed * 0.317;
-    this.finish(fur(ghost, 0), skeleton(), 0.75);
+    this.finish(fur(ghost, 0), canineBones(), 0.75);
     if (!ghost) this.material.uniforms.uRim!.value = 0.26;
     distances(this, (l) => fur(ghost, l));
     this.height = 0.67;

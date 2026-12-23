@@ -20,8 +20,9 @@ const wide = flag('desktop');
 const [W, H, D] = wide ? [1280, 720, 1] : [402, 874, 2];
 const [out, ...views] = args;
 process.env.AGENT_BROWSER_ARGS = '--mute-audio';
-const dog = setTimeout(async () => { console.error('too long: given up'); await closeSession('bc-scenes').catch(() => {}); process.exit(2); }, 240000);
-const P = await connect(await browserUrlAsync('bc-scenes'));
+const SESSION = process.env.SCENES_SESSION ?? 'bc-scenes';
+const dog = setTimeout(async () => { console.error('too long: given up'); await closeSession(SESSION).catch(() => {}); process.exit(2); }, 240000);
+const P = await connect(await browserUrlAsync(SESSION));
 const lines = [];
 P.on((m) => { if (m.method === 'Runtime.exceptionThrown') lines.push('thrown: ' + (m.params.exceptionDetails.exception?.description ?? '').slice(0, 700)); });
 await P.send('Emulation.setDeviceMetricsOverride', { width: W, height: H, deviceScaleFactor: D, mobile: !wide });
@@ -31,7 +32,7 @@ await P.initScript(`{ const raf = window.requestAnimationFrame.bind(window), lat
   window.__MEDIA_OPTS = { touch: ${!wide}, fresh: true };\n` + readFileSync(join(ROOT, 'tools/media/init.js'), 'utf8'));
 const work = mkdtempSync(join(tmpdir(), 'bc-look-'));
 try {
-  await P.open(`http://127.0.0.1:5308/?media&${q}${wide ? '' : '&touch&tier=phone'}`);
+  await P.open(`${process.env.SCENES_URL ?? 'http://127.0.0.1:5308/'}?media&${q}${wide ? '' : '&touch&tier=phone'}`);
   for (let i = 0; i < 400; i++) {
     let ok = false;
     try { ok = await P.eval('!!(window.__bc && __bc.game && __bc.game.frames > 8)', 20000); } catch { /* loading */ }
@@ -56,4 +57,4 @@ try {
   }
   execFileSync('magick', ['montage', ...files, '-tile', `${Math.min(files.length, wide ? 3 : 6)}x`, '-geometry', '+3+3', '-background', '#111', '-quality', '85', out]);
   console.log(out);
-} catch (e) { console.error(String(e)); process.exitCode = 1; } finally { clearTimeout(dog); for (const l of [...new Set(lines)].slice(0, 6)) console.log(l); rmSync(work, { recursive: true, force: true }); P.close(); await closeSession('bc-scenes'); }
+} catch (e) { console.error(String(e)); process.exitCode = 1; } finally { clearTimeout(dog); for (const l of [...new Set(lines)].slice(0, 6)) console.log(l); rmSync(work, { recursive: true, force: true }); P.close(); await closeSession(SESSION); }

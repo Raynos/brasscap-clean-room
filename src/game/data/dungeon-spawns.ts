@@ -184,18 +184,19 @@ export const LANDING_SPAWNS: SpawnDef[] = [
 ];
 
 /**
- * Old Thunder under the sand of the High Rim's east shelf (y 372, below the
- * Sentinels): he comes up once the Queen wakes (mq12) and stays gone once
- * Jubal hears he is dead (sq_old_thunder). The shelf is open and level for
- * 25 m around him, with nothing else placed on it.
+ * Old Thunder under the meadow at the foot of the High Rim, east of the Hollis
+ * place: he comes up once the Queen wakes (mq12) and stays gone once Jubal
+ * hears he is dead (sq_old_thunder). It is open and level for 15 m and more
+ * round him. (He lay on the shelf under the Sentinels, y 372, and there is no
+ * way up to it: reach.test.ts.)
  */
 export const RIM_SPAWNS: SpawnDef[] = [
   {
     id: 'high_rim.old_thunder.0',
     def: 'boss_old_thunder',
-    x: 448,
-    z: 462,
-    y: 372,
+    x: 350,
+    z: 412,
+    y: 250.7,
     yaw: -Math.PI / 2,
     camp: 'high_rim.old_thunder',
     respawn: 0,
