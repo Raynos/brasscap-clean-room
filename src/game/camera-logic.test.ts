@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ARM, armPlan, BODY, bodyAlpha, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, lieYaw, pickShoulder, POST, postHold, segDist, segSegDist, tightness } from './camera-logic';
+import { ARM, armPlan, BODY, bodyAlpha, DEATH, deathEl, deathWeight, EYE, eyeAlpha, heroAlpha, keepPitch, lieYaw, pickShoulder, POST, postHold, segDist, segSegDist, tightness } from './camera-logic';
 
 const cranes = (...free: number[]) => [0.45, 0.8, 1.15].map((a, i) => ({ a, free: free[i]! }));
 /** Room with the view turned: nearer left, nearer right, further left, further right. */
@@ -152,6 +152,18 @@ describe('bodyAlpha', () => {
   });
   it('is faint across the line from the lens to him', () => {
     expect(bodyAlpha(3, true)).toBe(BODY.across);
+  });
+});
+
+describe('eyeAlpha', () => {
+  it('sees through a man at arm\'s length, loses only what is against the eye, and never jumps', () => {
+    expect(eyeAlpha(2)).toBe(1);
+    expect(eyeAlpha(EYE.least)).toBeCloseTo(EYE.faint, 6);
+    expect(eyeAlpha(0)).toBe(0);
+    for (let d = 0; d < 1.5; d += 0.01) {
+      expect(eyeAlpha(d + 0.01)).toBeGreaterThanOrEqual(eyeAlpha(d));
+      expect(eyeAlpha(d + 0.01) - eyeAlpha(d)).toBeLessThan(0.03);
+    }
   });
 });
 

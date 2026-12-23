@@ -201,13 +201,11 @@
 #ui.ph:not(.desktop).wheel-on .wheel-catch {
   display: block;
 }
-/* (with the wheel open the other buttons step back) */
+/* (one set of controls at a time: with the wheel open the other buttons and the prompt are gone) */
 #ui.ph:not(.desktop).wheel-on .btn:not(.wi):not(.b-wheel),
-#ui.ph:not(.desktop).wheel-on .prompt {
-  opacity: 0.16;
-  pointer-events: none;
-}
+#ui.ph:not(.desktop).wheel-on .prompt,
 #ui.ph:not(.desktop).wheel-on .prompt * {
+  visibility: hidden;
   pointer-events: none;
 }
 #ui.ph:not(.desktop) .wheel-word {

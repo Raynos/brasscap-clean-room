@@ -762,6 +762,9 @@ export class HumanAnim {
    * no revolvers wears empty leather: 2).
    */
   gunsOut: 'auto' | 0 | 1 | 2 = 'auto';
+  /** The second of a pair of revolvers, in the left hand: aimed as the right one is. And whether that one fired last (the kick is its own). */
+  off: WeaponModel | null = null;
+  offFired = false;
   private wp = new THREE.Vector3();
   private human: Humanoid;
 
@@ -1086,14 +1089,15 @@ export class HumanAnim {
         set(B.head, 1, 0.6);
         set(B.head, 2, -0.18);
       } else {
-        // one hand, arm straight out
-        set(B.chest, 1, 0.3);
-        set(B.spine, 1, 0.12);
+        // one hand, arm straight out (a pair: both, and square on)
+        const sq = this.off ? 0.15 : 1;
+        set(B.chest, 1, 0.3 * sq);
+        set(B.spine, 1, 0.12 * sq);
         set(B.chest, 0, -p * 0.35);
         set(B.armR, 0, -1.52 - p * 0.6);
         set(B.armR, 2, 0.18);
         set(B.foreR, 0, -0.08);
-        set(B.head, 1, -0.3);
+        set(B.head, 1, -0.3 * sq);
         set(B.armL, 0, 0.1);
         set(B.armL, 2, 0.3);
         set(B.foreL, 0, -0.5);
@@ -1464,16 +1468,17 @@ export class HumanAnim {
     const chest = bones[B.chest]!;
     if (aimW >= 0.002) {
       const yaw = root.rotation.y + this.aimYaw;
-      const p = this.aimPitch + this.recoil * 0.22;
+      const back = this.off && this.offFired ? 0 : this.recoil;
+      const p = this.aimPitch + back * 0.22;
       _e.set(-p, yaw, 0, 'YXZ');
       _wq.setFromEuler(_e);
       _f.set(0, 0, 1).applyQuaternion(_wq);
       _r.set(-Math.cos(yaw), 0, Math.sin(yaw));
       bones[B.armR]!.getWorldPosition(_g);
       const rifle = w.twoHanded;
-      _g.addScaledVector(_f, (rifle ? 0.27 : 0.5) * sc - this.recoil * 0.07 * sc);
+      _g.addScaledVector(_f, (rifle ? 0.27 : 0.5) * sc - back * 0.07 * sc);
       _g.y += (rifle ? -0.04 : 0.03) * sc;
-      _g.addScaledVector(_r, (rifle ? -0.05 : -0.1) * sc);
+      _g.addScaledVector(_r, (rifle ? -0.05 : this.off ? 0.02 : -0.1) * sc);
       // hand orientation that puts the socket (and so the gun) on that frame
       const sock = human.sockets.handR;
       _hq.copy(sock.quaternion).invert().premultiply(_wq);
@@ -1481,6 +1486,23 @@ export class HumanAnim {
       _g.sub(_o);
       solveLimb(chest, bones[B.armR]!, bones[B.foreR]!, bones[B.handR]!, _g, POLE_R, _hq, aimW);
       bones[B.armR]!.updateMatrixWorld(true);
+      if (this.off) {
+        const kick = this.recoil - back;
+        _e.set(-this.aimPitch - kick * 0.22, yaw, 0, 'YXZ');
+        _wq.setFromEuler(_e);
+        _f.set(0, 0, 1).applyQuaternion(_wq);
+        bones[B.armL]!.getWorldPosition(_g);
+        // (held wide: from over the right shoulder it is behind his own back otherwise)
+        _g.addScaledVector(_f, (0.44 - kick * 0.07) * sc);
+        _g.y += 0.02 * sc;
+        _g.addScaledVector(_r, -0.27 * sc);
+        const left = human.sockets.handL;
+        _hq.copy(left.quaternion).invert().premultiply(_wq);
+        _o.copy(left.position).multiplyScalar(sc).applyQuaternion(_hq);
+        _g.sub(_o);
+        solveLimb(chest, bones[B.armL]!, bones[B.foreL]!, bones[B.handL]!, _g, POLE_L, _hq, aimW);
+        bones[B.armL]!.updateMatrixWorld(true);
+      }
     }
     if (this.supportW >= 0.002) {
       _g.copy(w.support);
