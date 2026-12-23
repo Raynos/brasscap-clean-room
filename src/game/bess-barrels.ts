@@ -25,6 +25,13 @@ export function barrelHits(x: number, z: number, px: number, pz: number, up: num
   return Math.abs(px - x) < BARREL.half + 0.25 && Math.abs(pz - z) < BARREL.r + 0.3 && up < BARREL.r * 2 - 0.1 && up > -0.8;
 }
 
+/** This near and coming, metres, the one button on a phone is a jump (over a second's notice). */
+export const JUMP_IT = 5.5;
+export function toJump(b: { x: number; z: number; way: 1 | -1 }, px: number, pz: number): boolean {
+  const ahead = (pz - b.z) * b.way;
+  return ahead > -0.2 && ahead < JUMP_IT && Math.abs(px - b.x) < BARREL.half + 0.6;
+}
+
 interface Barrel {
   f: MobFrame;
   owner: Mob;
@@ -64,6 +71,15 @@ export class Barrels {
 
   get rolling(): number {
     return this.list.length;
+  }
+
+  /** Is one coming at somebody standing at `p` (world)? */
+  coming(p: THREE.Vector3): boolean {
+    return this.list.some((b) => {
+      if (!b.live || b.vy < 0) return false;
+      b.f.node.worldToLocal(_v.copy(p));
+      return Math.abs(_v.y - b.f.y) < 2.5 && toJump(b, _v.x, _v.z);
+    });
   }
 
   /** One more, from (x, z) of a deck toward its +z or -z. */

@@ -216,7 +216,8 @@ export class Thumbs {
     f.fight = (g.mobs?.inCombat ?? 0) > 0;
     f.prompt = this.prompt.classList.contains('on');
     f.gap = this.gap;
-    f.low = this.lowHold > 0;
+    // (or one of Bess's barrels, rolling at them)
+    f.low = this.lowHold > 0 || !!g.trainFight?.barrels.coming(p.pos);
     f.hint = g.story?.page.names ?? null;
     // Keep a roll available in a fight on a moving train (at an edge; a crate in the way is still jumped).
     f.marked = !!g.mobs?.underBlow || ((f.fight || !!g.queen?.mob) && !!g.train?.riding && g.train.speed > 3);

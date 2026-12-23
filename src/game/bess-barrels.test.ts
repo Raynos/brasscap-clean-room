@@ -2,7 +2,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { arena, type Arena } from './arena.node';
-import { BARREL, Barrels, barrelHits } from './bess-barrels';
+import { BARREL, Barrels, JUMP_IT, barrelHits, toJump } from './bess-barrels';
 import type { Mob, MobFrame } from './mobs/mob';
 
 describe("Bess's barrels", () => {
@@ -65,4 +65,12 @@ describe("Bess's barrels", () => {
     barrels.update(1 / 60);
     expect(a.combat.gongs.size).toBe(0);
   });
+});
+
+it('the button is a jump while a barrel is close, coming, and in line with them; a second and more before it is there', () => {
+  expect(toJump({ x: 0, z: 0, way: 1 }, 0, 5)).toBe(true);
+  expect(toJump({ x: 0, z: 0, way: -1 }, 0, 5)).toBe(false);
+  expect(toJump({ x: 0, z: 0, way: 1 }, 0, 8)).toBe(false);
+  expect(toJump({ x: -1, z: 0, way: 1 }, 1, 3)).toBe(false);
+  expect(JUMP_IT / BARREL.speed).toBeGreaterThan(1);
 });

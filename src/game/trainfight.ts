@@ -264,7 +264,7 @@ export class TrainFight implements System {
   private shielding = false;
   private readonly wounds = new Wounds();
   private barkT = 0;
-  private readonly barrels: Barrels;
+  readonly barrels: Barrels;
   private barrelT = 0;
   private bessAt: number;
   private keyAt: number;
