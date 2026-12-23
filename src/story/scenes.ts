@@ -187,7 +187,7 @@ export const SCENES: readonly SceneDef[] = [
     free: true,
     shots: [
       // the lens stays, and the cage goes
-      { t: 0, frame: ['you+1'], laid: { in: 'rim', from: [-4.5, 2.2, 2.5], look: [0, -6, 0.6], to: [-4.2, 2.0, 2.2], lookTo: [0, -24, 0.6], sway: 0.006 }, fov: 46, tall: { fov: 60 } },
+      { t: 0, frame: ['you+1'], laid: { in: 'rim', from: [-4.5, 2.2, 2.5], look: [0, 0.6, 0.6], to: [-4.2, 2.0, 2.2], lookTo: [0, -24, 0.6], sway: 0.006 }, fov: 46, tall: { fov: 60 } },
       // out over the river: the wall, and one small box going down it
       { t: DAYLIGHT.out, frame: ['you+1'], laid: { in: 'rim', from: [-24, -44, 44], look: [0, -44, 0], to: [-32, -58, 38], lookTo: [0, -68, 0], ease: 'even', sway: 0.006 }, fov: 48, tall: { fov: 62 } },
       // and round to where the line comes out of the rock
@@ -229,15 +229,31 @@ export const SCENES: readonly SceneDef[] = [
     tap: { t: 7.6, label: 'Knock back' },
   },
   SCALES, CROWE, WAKES, RISES, FALLS,
-  // 13. The train stops at the Halt. Sixty names, then yours
+  // 13. The train stops at the Halt (sets/count.ts). Sixty names, then yours
   {
     id: 'count',
-    length: COUNT.length + 3,
+    length: COUNT.length + 10,
     shots: [
-      { t: 0, frame: ['you+1.3', 'larkin+1.4', 'sam+1.4'], room: 0.8, az: 30, el: 12, fov: 46, tall: { az: 10 } },
-      { t: COUNT.dead, frame: ['sato+1.5'], room: 0.4, az: 15, el: 2, fov: 32, push: 0.9 },
-      { t: COUNT.sam, frame: ['sam+1.5'], room: 0.38, az: 170, el: 1, fov: 32 },
-      { t: COUNT.you, frame: ['you+1.5'], room: 0.38, az: 195, el: 1, fov: 30, push: 0.85 },
+      // the wheel, and it stops; the nine, each as they are called; the freight, door by door
+      { t: 0, frame: ['train'], laid: { in: 'engine', from: [-2.4, 0.5, 3.0], look: [-0.95, 1.0, -1.5], sway: 0.003 }, fov: 40, tall: { fov: 56 } },
+      { t: 2.4, frame: ['coach'], laid: COACH.laid, fov: COACH.fov, tall: { fov: COACH.tall } },
+      { t: 10.5, frame: ['train'], laid: { in: 'door', from: [-6.2, 1.25, 4.6], look: [-2.2, 0.95, 0.1], to: [-6.0, 1.25, 3.2], ease: 'even', sway: 0.004 }, fov: 36, tall: { fov: 50 } },
+      // Ada and the book; who is listening; and Ada, nearer
+      { t: 17.4, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-1.95, 2.62, 2.2], look: [-4.3, 2.55, 1.4], to: [-2.2, 2.62, 2.1], sway: 0.004 }, fov: 32, focus: 'larkin+1.6', open: 0.5, tall: { fov: 44 } },
+      { t: 23, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-3.5, 2.6, -2.7], look: [-6.6, 2.66, -1.3], to: [-3.7, 2.6, 3.1], lookTo: [-6.8, 2.66, 2.9], ease: 'even', sway: 0.004 }, fov: 34, tall: { fov: 46 } },
+      { t: 30.4, frame: ['larkin+1.5'], laid: { in: 'halt', from: [-2.75, 2.66, 0.55], look: [-4.3, 2.62, 1.42], to: [-2.95, 2.66, 0.65], sway: 0.003 }, fov: 30, focus: 'larkin+1.6', open: 0.6, tall: { fov: 42 } },
+      // the eleven: along the rail, a tag to a name; the hats; and the row of them, done
+      { t: COUNT.dead - 0.1, frame: ['tags'], laid: { in: 'rail', from: [-0.5, 0.44, 1.15], look: [-0.82, 0.12, -0.15], to: [-0.52, 0.42, 0.9], ease: 'even', sway: 0.002 }, fov: 36, focus: 'tags', open: 0.3, tall: { fov: 52 } },
+      { t: COUNT.hats - 0.1, frame: ['sato'], laid: { in: 'rail', from: [-1.2, 1.35, 1.9], look: [-3.5, 1.4, -0.1], sway: 0.004 }, fov: 36, tall: { fov: 50 } },
+      { t: COUNT.row - 0.1, frame: ['tags'], laid: { in: 'rail', from: [-0.44, 0.6, 1.7], look: [-0.94, 0.46, -0.1], to: [-0.4, 0.62, 1.95], sway: 0.002 }, fov: 38, focus: 'tags', open: 0.25, tall: { fov: 54 } },
+      // the coin; and, as it goes in the pocket, his face from the side he turns to
+      { t: COUNT.sam - 0.1, frame: ['sam+1.5'], laid: { in: 'halt', from: [-1.45, 2.74, -4.22], look: [-3.03, 2.68, -3.47], sway: 0.003 }, fov: 32, focus: 'sam+1.6', open: 0.35, tall: { fov: 46 } },
+      { t: COUNT.sam + 1.72, frame: ['sam+1.5'], laid: { in: 'halt', from: [-2.75, 2.76, -4.95], look: [-3.12, 2.74, -3.66], sway: 0.003 }, fov: 30, focus: 'sam+1.6', open: 0.4, tall: { fov: 40 } },
+      // the last line in the book; and whose it is
+      { t: COUNT.more - 0.1, frame: ['book'], laid: { in: 'page', from: [-0.03, -0.005, -0.34], look: [-0.05, -0.02, 0], to: [-0.045, -0.045, -0.26], lookTo: [-0.055, -0.052, 0], sway: 0.002 }, fov: 32, focus: 'book', open: 0.12, tall: { fov: 46 } },
+      { t: COUNT.you, frame: ['you+1.5'], laid: { in: 'halt', from: [-3.65, 2.72, 2.05], look: [-2.5, 2.7, 2.7], to: [-3.45, 2.72, 2.17], sway: 0.003 }, fov: 30, focus: 'you+1.6', open: 0.6, tall: { fov: 42 } },
+      // back over the river, and up: the Halt, all of the wall, and what stands on it
+      { t: COUNT.length + 1.6, frame: ['train'], laid: { in: 'world', from: [262, 24, 234], look: [262, 21, 204], to: [250, 264, 376], lookTo: [254, 166, 172], fovTo: 64 }, fov: 50, tall: { laid: { fovTo: 76 }, fov: 58 } },
     ],
     lines: [{ t: COUNT.sam + 1.9, id: '13.46' }, { t: COUNT.more, id: '13.50' }, { t: COUNT.length + 0.1, id: '13.51' }],
     events: [{ t: 0, do: 'hush' }, { t: 0, do: 'roll' }, { t: COUNT.length + 1.1, do: 'here' }],

@@ -4,6 +4,7 @@ import { trackPath } from '../world/layout';
 import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
 import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
 import { CALLS, callAt, COUNT } from './roll';
+import { lineSecs } from './script';
 import { LIFT } from './sets/marks';
 import { liftSpeed } from '../game/rides';
 import { LONG_DROP } from '../world/places/canyon';
@@ -159,8 +160,10 @@ describe('the count', () => {
     expect(callAt(COUNT.sam + 0.1).call?.who.name).toBe('Samuel Reddick');
     expect(callAt(COUNT.length).n).toBe(60);
     expect(CALLS.filter((c) => c.by === 'sato').length).toBe(11);
-    // about a minute: long enough to feel, short enough to stay for
+    // nobody answers for the eleven, and there is room to hear that
+    for (const c of CALLS.filter((c) => c.who.dead)) expect(c.secs - lineSecs(c.say!), c.who.name).toBeGreaterThanOrEqual(1.3);
+    // a little over a minute: long enough to feel, short enough to stay for
     expect(COUNT.length).toBeGreaterThan(50);
-    expect(COUNT.length).toBeLessThan(75);
+    expect(COUNT.length).toBeLessThan(80);
   });
 });
