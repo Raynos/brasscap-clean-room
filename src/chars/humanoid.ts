@@ -216,6 +216,7 @@ export function buildHumanoid(look: HumanLook, seed = 1, looseHat = false): Huma
 
   // ---------------------------------------------------------------- neck + head
   const helm = tin >= 3;
+  const band = BONES.findIndex(b => b.name === 'hat');
   const hatBone = looseHat && !helm && look.hat && look.hat !== 'hood' && look.hat !== 'none';
   // the head is a little larger than life so a face reads across a street; hats and helms grow with it
   const headK = HEAD_SCALE * ((look.height ?? 1) < 0.8 ? 1.2 : 1); // a child's head is big for the body
@@ -226,7 +227,7 @@ export function buildHumanoid(look: HumanLook, seed = 1, looseHat = false): Huma
     buildHead(m, look, faceFor(look, seed), { hatted: !hatBone && (look.hat ?? 'none') !== 'none' });
     const start = m.si.length;
     buildHat(m, look);
-    if (hatBone) for (let i = start; i < m.si.length; i += 4) m.si[i] = BONES.length;
+    if (hatBone) for (let i = start; i < m.si.length; i += 4) m.si[i] = band < 0 ? BONES.length : band;
   }
   m.pop();
 
@@ -526,7 +527,7 @@ export function buildHumanoid(look: HumanLook, seed = 1, looseHat = false): Huma
   // ---------------------------------------------------------------- assemble
   // the joints of a broad build sit where its shoulders and hips are, so hands still close on what they hold
   const rig = new Rig(
-    (hatBone ? BONES.concat({ name: 'hat', parent: B.head, pos: [0, .204, 0] }) : BONES).map((d, i) => (i === B.armL || i === B.armR ? { ...d, pos: [Math.sign(d.pos[0]) * body.armX, d.pos[1], d.pos[2]] as [number, number, number] } : i === B.thighL || i === B.thighR ? { ...d, pos: [Math.sign(d.pos[0]) * body.legX, d.pos[1], d.pos[2]] as [number, number, number] } : d)),
+    (hatBone && band < 0 ? BONES.concat({ name: 'hat', parent: B.head, pos: [0, .204, 0] }) : BONES).map((d, i) => (i === B.armL || i === B.armR ? { ...d, pos: [Math.sign(d.pos[0]) * body.armX, d.pos[1], d.pos[2]] as [number, number, number] } : i === B.thighL || i === B.thighR ? { ...d, pos: [Math.sign(d.pos[0]) * body.legX, d.pos[1], d.pos[2]] as [number, number, number] } : d)),
   );
   detail.lean = false;
   const geo = m.geometry({ skinned: true });
