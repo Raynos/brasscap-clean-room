@@ -4,6 +4,7 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { Physics } from '../physics/physics';
 import { newGfx, type BaseGfx } from '../base/gfx';
+import { SUN_DIR } from '../render/atmosphere';
 import { lights } from '../render/lit';
 import { Hud } from '../ui/hud';
 import { LoadProgress } from './front-logic';
@@ -173,6 +174,8 @@ export class Game {
       }
       return low;
     };
+    // and whether a house or a rock close by has taken the sun from a figure (it lays a softer shade then)
+    (g.gfx as { sunBlocked?: (p: THREE.Vector3) => boolean }).sunBlocked = (p) => !!physics.raycast(from.copy(p).addScaledVector(SUN_DIR, 0.8), SUN_DIR, 40);
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 

@@ -69,6 +69,24 @@ export const ROADS: Road[] = [
   },
   // the footpath off the rim road to the Longrope tower
   { id: 'longrope_path', pts: [[371, 52.5], [372, 62], [373.6, 70], [376.6, 79.5]], width: 2.6, wear: 0.6 },
+  // the ranch track: off the Longrope's landing, past the barn's doors, round the foot of the Anvil toward the Sisters
+  {
+    id: 'ranch_track',
+    pts: [
+      [437.4, 229],
+      [435, 240],
+      [429, 251],
+      [429.5, 259],
+      [433, 268],
+      [431.5, 282],
+      [430.5, 298],
+      [433, 313],
+      [437, 325],
+      [440.5, 333],
+    ],
+    width: 4,
+    wear: 1,
+  },
   // off the line to the foot of the bench trail's stair
   { id: 'bench_trail', pts: [[239, 284], [235.5, 281.5], [232.3, 278.6]], width: 2.4, wear: 0.6 },
   // the lineman's path from the road to the foot of the hill stair
@@ -148,7 +166,7 @@ export const PADS_WORN: { x: number; z: number; r: number; wear: number }[] = [
   // the Hollis yard
   { x: 295, z: 430, r: 10, wear: 0.4 },
   // the Lazy K yard, and the ground round the Rim Race arch
-  { x: 438, z: 244, r: 26, wear: 0.45 },
+  { x: 438, z: 244, r: 26, wear: 0.26 },
   { x: 412, z: 263, r: 9, wear: 0.4 },
 ];
 

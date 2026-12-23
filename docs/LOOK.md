@@ -36,6 +36,9 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   tracks and scrub from one warped 1,024 map (`src/world/far.ts`,
   `tools/bake/far.ts`); lit by hand, shade baked | 101k triangles in all,
   about a quarter in view
+- §2.4 | a figure whose sun a house has taken lays a long soft shade away from
+  the bright sky, one instanced strip on the ground | 6 m, 0.62
+- §4.4 | horseshoe prints along a road, turned to its own way | 0.9 m stride
 - §5.10 | the plain is drawn first with no depth, hazed into the horizon
 - §3.4 | each cloud heap stands on a base of its own height; on one shared
   base they were a ruled line across the sky

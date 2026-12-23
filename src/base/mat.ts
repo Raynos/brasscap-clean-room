@@ -6,7 +6,7 @@
 // (The country beyond the zone is farmat.ts.)
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
+  Fn, If, abs, atan, attribute, cameraPosition, clamp, cos, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
   normalize, positionGeometry, positionLocal, reflect, positionViewDirection, positionWorld, pow, select, sin, smoothstep, sqrt, step, texture, uniform,
   uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, mrt, normalFlat, screenCoordinate,
 } from 'three/tsl';
@@ -394,9 +394,24 @@ export function terrainNode(): THREE.Material {
     const steady = fall(1.8, 3.2, max(abs(dFdx(ramp)), abs(dFdy(ramp))).div(max(span, 1e-4)));
     const onRoad = w.mul(step(0.03, rd.b)).mul(inside).mul(steady);
     alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.36).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.12)));
-    // hoof and boot prints down the middle of a road: small dark dents, thickest between the ruts
-    const print = fall(0.34, 0.42, D(wp.xz.div(5.3).add(0.21)).b).mul(fall(0.2, 1.3, abs(off))).mul(onRoad);
-    alb.mulAssign(float(1).sub(print.mul(0.5)));
+    // Hoof prints down a road between its ruts: a horseshoe open at the heel, one foot then the other at a
+    // walk's stride, some blown away. They lie along the road, whose way is the slope of its ramp, taken
+    // to the nearest of sixteen so that a line of them does not shear as the road bends.
+    const over = vec2(rb(0.8, 0).sub(rb(-0.8, 0)), rb(0, 0.8).sub(rb(0, -0.8)));
+    const turn = atan(over.y, over.x.add(1e-5)).mul(8 / Math.PI).add(0.5).floor().mul(Math.PI / 8);
+    const way = vec2(sin(turn).negate(), cos(turn));
+    const hooves = float(0).toVar();
+    for (const [lane, stride, seed] of [[0.18, 0.92, 0], [-1.45, 1.05, 7.3]]) {
+      // (two riders came by: one down the middle, one wide of the ruts, the other way)
+      const across = off.sub(lane).add(N(wp.xz.div(13).add(seed)).r.sub(0.5).mul(0.7));
+      const along2 = dot(wp.xz, way).div(stride).add(step(0, across).mul(0.5));
+      const id = floor(along2).add(step(0, across).mul(57)).add(seed);
+      const rnd = fract(sin(id.mul(12.9898)).mul(43758.5453));
+      const foot = vec2(abs(across).sub(0.17), fract(along2).sub(0.5).mul(stride).add(rnd.sub(0.5).mul(0.16))).mul(seed ? vec2(1, -1) : vec2(1, 1));
+      const shoe = fall(0.02, 0.045, abs(length(foot.mul(vec2(1.12, 1))).sub(0.105))).mul(float(1).sub(smoothstep(0.02, 0.05, foot.y.negate().sub(abs(foot.x).mul(0.4))).mul(fall(0.03, 0.06, abs(foot.x)))));
+      hooves.addAssign(shoe.mul(step(0.3, rnd)).mul(rnd.mul(0.5).add(0.5)));
+    }
+    alb.mulAssign(float(1).sub(hooves.min(1).mul(onRoad).mul(fall(16, 42, gd)).mul(0.52)));
     // (and all over a street or a yard, thinner: trodden earth is pocked wherever people walk)
     const trod = fall(0.37, 0.43, D(wp.xz.div(4.1).add(0.53)).b).mul(w).mul(fall(25, 70, length(wp.sub(cameraPosition))));
     alb.mulAssign(float(1).sub(trod.mul(0.3)));
