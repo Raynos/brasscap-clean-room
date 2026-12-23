@@ -16,6 +16,7 @@ import { POIS } from '../../world/pois';
 import { trackPath } from '../../world/layout';
 import { walkMap, type WalkMap } from '../../world/walk.node';
 import { ZIPS } from '../zipline';
+import { RIM_SPAWNS } from '../data/dungeon-spawns';
 import { getQuest, QUESTS } from '../data/quests';
 import type { SaveData } from '../defs';
 import { LIFTS } from '../ride-solids';
@@ -27,6 +28,8 @@ import { QuestLog } from './questlog';
 
 const MAINS = QUESTS.filter((q) => q.kind === 'main');
 type At = [number, number, number];
+/** Hunts for one beast, late in the game, in a place of his own. */
+const HUNTED = [['sq_old_thunder', RIM_SPAWNS[0]!]] as const;
 const DEEP = new Set(['hollis_cage', 'winze_cage']);
 
 /** The save of somebody at step `i` of a quest, with every main quest before it done. */
@@ -179,6 +182,29 @@ describe.skipIf(!hasBake())('every step can be got to from wherever you are set 
     }
     expect(cut).toEqual([]);
   }, 600_000);
+
+  it.each(HUNTED)('%s: where he lies, and where the mark falls back to, can be got to from town', (id, spawn) => {
+    // (the last of the story behind them: every lift and the lariat)
+    const save = saveAt('mq13', 0);
+    const out = joins(save, true);
+    // (joins are kept by where they end: turn them about)
+    const on = new Map<number, number[]>();
+    for (const [to, list] of out) for (const f of list) on.set(f, [...(on.get(f) ?? []), to]);
+    const s = travelSpotAt('brasscap', heightAt)!;
+    const ok = new Uint8Array(map.xs.length);
+    const stack = at([s.x, s.y, s.z]);
+    for (const n of stack) ok[n] = 1;
+    while (stack.length) {
+      const n = stack.pop()!;
+      for (const m of [...map.to[n]!, ...(on.get(n) ?? [])]) if (m >= 0 && !ok[m]) (ok[m] = 1), stack.push(m);
+    }
+    const o = getQuest(id)!.objectives[0]!;
+    const poi = POIS.find((p) => 'where' in o && p.id === o.where)!;
+    for (const [what, p] of [['he', spawn], ['the mark', poi]] as const) {
+      const near = at([p.x, p.y ?? heightAt(p.x, p.z), p.z], 4);
+      expect(near.some((n) => ok[n]), `${what} at ${p.x}, ${p.z}`).toBe(true);
+    }
+  });
 
   it("the wait at the Widow's Needle is a run beside the line, where the train is slow", () => {
     // forty metres of ground a horse can gallop, near enough to the cars to jump, begun in the Halt's slow stretch

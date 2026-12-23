@@ -653,7 +653,7 @@ const SIDE_QUESTS: QuestDef[] = [
       ['jubal', "That's his. Big as my arm. Forty years."],
       ['jubal', "I thought I'd feel better. I feel old. Here, take the money. I was saving it for his funeral, and he don't need one now."],
     ),
-    objectives: [kill('boss_old_thunder', 1, 'Kill Old Thunder on the High Rim', { where: 'high_rim' })],
+    objectives: [kill('boss_old_thunder', 1, 'Kill Old Thunder on the High Rim', { where: 'hollis_homestead' })],
     rewards: { xp: xp(19, HUNT), money: 300, items: items(['tonic_great', 3]) },
     // he lies on the rim from the Queen's waking (mq12) until this is handed in (dungeon-spawns.ts RIM_SPAWNS)
     onComplete: ['thunder:slain'],

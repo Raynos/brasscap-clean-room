@@ -3,6 +3,7 @@
 // director and story.ts say what is on it. Ticked on the clock, not the game's.
 import './story.css';
 import { input } from '../input';
+import { hintDevice } from '../ui/hint-device';
 import { npcName } from './names';
 import { callAt, COUNT } from './roll';
 import { COAT_NAME, cleanName, ROSTER } from './roster';
@@ -62,12 +63,13 @@ export class StoryPage {
     this.hud.classList.toggle('story-on', on);
     this.down.clear();
     this.pressed = false;
-    if (on) this.el.skip.querySelector('span')!.textContent = input.device === 'touch' ? 'Hold to skip' : 'Hold Space to skip';
+    if (on) this.el.skip.querySelector('span')!.textContent = hintDevice(input.device, this.hud) === 'kbm' ? 'Hold Space to skip' : 'Hold to skip';
   }
 
   /** A free scene has the lens: the HUD is out of the picture, but every button still answers. */
   soft(on: boolean): void {
     this.hud.classList.toggle('story-soft', on);
+    if (!on) this.hud.classList.remove('story-card');
   }
 
   /** Something is up over the scene (the pause menu): its keys are not ours, and none is held through it. */

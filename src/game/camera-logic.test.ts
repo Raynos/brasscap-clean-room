@@ -147,11 +147,16 @@ describe('bodyAlpha', () => {
   it('is whole away from the lens and gone at it', () => {
     expect(bodyAlpha(3, false)).toBe(1);
     expect(bodyAlpha(BODY.gone, false)).toBe(0);
-    expect(bodyAlpha(0.6, false)).toBeGreaterThan(0);
-    expect(bodyAlpha(0.6, false)).toBeLessThan(1);
+    // (never a man of glass a step from the lens: half, and no jump on the way there)
+    for (let d = BODY.half; d < 3; d += 0.05) for (const across of [false, true]) expect(bodyAlpha(d, across)).toBeGreaterThanOrEqual(BODY.faint - 1e-9);
+    expect(bodyAlpha(0.8, false)).toBeLessThan(1);
+    for (let d = 0; d < 2; d += 0.01) {
+      expect(bodyAlpha(d + 0.01, false)).toBeGreaterThanOrEqual(bodyAlpha(d, false));
+      expect(bodyAlpha(d + 0.01, false) - bodyAlpha(d, false)).toBeLessThan(0.03);
+    }
   });
   it('is faint across the line from the lens to him', () => {
-    expect(bodyAlpha(3, true)).toBe(BODY.across);
+    expect(bodyAlpha(3, true)).toBe(BODY.faint);
   });
 });
 

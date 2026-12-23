@@ -8,6 +8,8 @@ import { newGame, PlayerState } from '../rules/player-state';
 import { POIS, poi } from '../../world/pois';
 import {
   CLAIM,
+  arriving,
+  regionWarning,
   discoveryLine,
   GONE,
   boardConversation,
@@ -367,4 +369,14 @@ describe('places found on a walk are said in one line', () => {
     expect(discoveryLine([{ name: 'North Trailhead', post: true }], false)).toBe('Discovered: North Trailhead');
     expect(discoveryLine([{ name: 'A', post: false }, { name: 'B', post: true }], true)).toBe('Discovered: A and B. B has a hitching post: ride here from the map');
   });
+});
+it('only announces places reached on foot or horseback, with warnings three levels up', () => {
+  expect(arriving(true, false, true, false)).toBe(false);
+  expect(arriving(true, false, false, true)).toBe(false);
+  expect(arriving(false, false, false, false)).toBe(false);
+  expect(arriving(true, false, false, false)).toBe(true);
+  expect(arriving(false, true, false, false)).toBe(true);
+  expect(regionWarning('sorrow', 7)).toBe('Lv 10–12');
+  expect(regionWarning('sorrow', 8)).toBeUndefined();
+  expect(regionWarning('brasscap', 1)).toBeUndefined();
 });

@@ -223,6 +223,11 @@
 
   // ================================================================ fighting
   const foes = (r = 40) => g.mobs.list.filter((m) => !m.dead && !m.gone && !m.burrowed && !m.invulnerable && m.wpos.distanceTo(pl()) < r);
+  /** Where to stand for him: a bird's is the floor under it. */
+  const under = (m) => {
+    const y = m.def.rig === 'flyer' ? g.physics.groundY(m.wpos.x, m.wpos.y, m.wpos.z, 20) : m.wpos.y;
+    return { x: m.wpos.x, y: y > -1e4 ? y : m.wpos.y, z: m.wpos.z };
+  };
   const aggro = (r = 34) => foes(r).filter((m) => m.aggro && Math.abs(m.wpos.y - pl().y) < 14);
   const sees = (m) => {
     const c = m.center(new THREE.Vector3());
@@ -322,7 +327,7 @@
       if (blind > 14) {
         blind = 0;
         still();
-        await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 3, { run: true, max: 6, dy: 4, until: () => m.dead || sees(m) });
+        await goto(() => (m.dead ? null : under(m)), 3, { run: true, max: 6, dy: 4, until: () => m.dead || sees(m) });
         if (!m.dead && !sees(m)) shy.set(m.uid, secs() + 12);
         continue;
       }
@@ -490,7 +495,9 @@
         }
         // look a few spots on, so corners are rounded rather than ticked off
         const d = flat(pl(), q);
-        if (d < 0.75 || (i + 1 < path.length && !path[i + 1].w && flat(pl(), path[i + 1]) < d)) {
+        // on a stair: every step of it, at a walk, and no jumping (there is nothing beside it)
+        const stair = Math.abs(q.y - (path[i - 1]?.y ?? q.y)) > 0.35 || Math.abs((path[i + 1]?.y ?? q.y) - q.y) > 0.35 || Math.abs((path[i + 2]?.y ?? q.y) - q.y) > 0.8;
+        if (d < (stair ? 0.4 : 0.75) || (!stair && i + 1 < path.length && !path[i + 1].w && flat(pl(), path[i + 1]) < d)) {
           i++;
           best = 1e9;
           since = secs();
@@ -498,13 +505,17 @@
           continue;
         }
         if (d < best - 0.1) (best = d), (since = secs());
-        const ahead = path[Math.min(path.length - 1, i + 4)];
+        const ahead = path[Math.min(path.length - 1, i + (stair ? 2 : 4))];
         turn(Math.atan2(ahead.x - pl().x, ahead.z - pl().z), -0.12, 0.16);
-        push(q.x - pl().x, q.z - pl().z);
-        const long = path.length - i > 14;
+        push(q.x - pl().x, q.z - pl().z, stair ? 0.55 : 1);
+        const long = path.length - i > 14 && !stair;
         hands.hold('sprint', long);
-        if (q.y - pl().y > 0.55 && d < 1.6 && g.player.grounded) hands.tap('jump');
-        if (secs() - since > 1.1 && g.player.grounded) {
+        if (q.y - pl().y > 0.55 && d < 1.6 && g.player.grounded) {
+          const half = g.physics.groundY((q.x + pl().x) / 2, Math.max(q.y, pl().y) + 0.6, (q.z + pl().z) / 2, 3);
+          const step = half - pl().y;
+          if (!(step > 0.15 && step < (q.y - pl().y) * 0.8)) hands.tap('jump');
+        }
+        if (secs() - since > (stair ? 2 : 1.1) && g.player.grounded) {
           hands.tap('jump');
           since = secs() - 0.3;
           if (++jumps > 4) {
@@ -674,7 +685,7 @@
       const m = foes(70).filter(is).sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
       if (m) {
         const seen = () => m.dead || m.gone || (m.wpos.distanceTo(pl()) < 24 && sees(m));
-        const ok = await goto(() => (m.dead ? null : { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }), 5, { until: seen, max: 60, dy: 6 });
+        const ok = await goto(() => (m.dead ? null : under(m)), 5, { until: seen, max: 60, dy: 6 });
         for (let t = 0; t < 400 && !m.dead && !m.gone && !g.state.dead && at(id) === oi && (sees(m) || t < 20); t++) {
           beat(m);
           await sleep(70);
@@ -970,7 +981,7 @@
         to = () => p;
       } else {
         const m = foes(120).filter((x) => x.def.id === 'tin_rider').sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
-        if (m) to = () => ({ x: m.wpos.x, y: m.wpos.y, z: m.wpos.z });
+        if (m) to = () => (under(m));
         else {
           const s = P.spawns.find((x) => x.def === 'tin_rider');
           await goto(s ? { x: s.x, y: s.y ?? ground(s.x, s.z), z: s.z } : wpOf(id), 14, { run: true, max: 120, until: () => foes(60).some((x) => x.def.id === 'tin_rider') });
@@ -1120,7 +1131,7 @@
             const land = { x: L.def.x, y: L.def.stops[here], z: L.def.z + (L.def.sides[here] || 1) * 2.6 };
             if (!(await goto(land, 1.2, { max: 420 }))) return false;
             const meta = { id: key, x: L.def.x, z: L.def.z, sides: L.def.sides };
-            return lift({ kind: 'lift', l: meta, from: here, stop: here === 0 ? L.def.stops.length - 1 : 0 });
+            return lift({ kind: 'lift', l: meta, from: here, stop: here === 0 ? L.def.stops.length - 1 : here - 1 });
           }
           if (key === 'ore_cart') {
             if (!(await useProp('cart:ore_line', 2))) return false;

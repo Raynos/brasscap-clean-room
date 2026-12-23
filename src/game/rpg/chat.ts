@@ -10,7 +10,6 @@ import { idleOf } from '../data/npcs';
 import type { Game } from '../game';
 import type { NpcActor } from './npcs';
 import type { Drifter, TownLife } from './townlife';
-import { TOWNSFOLK_LINES } from './townlife-logic';
 import { AmbientClock, answer, ChatLog, HEAR, moneyText, pickSpeaker, QUICK, replyDelay, type Channel } from './chat-logic';
 
 const rand = () => Math.random();
@@ -29,7 +28,7 @@ interface Said {
   say?: (text: string) => void;
 }
 
-type Voice = { name: string; lines: readonly string[]; dist: number; say: (text: string) => void; bound?: string };
+type Voice = { name: string; lines: readonly string[]; dist: number; say: (text: string) => void; bound?: string; street?: boolean };
 
 export class Chat {
   readonly log = new ChatLog();
@@ -82,7 +81,8 @@ export class Chat {
       if (!f.out) continue;
       const dist = Math.hypot(f.pos.x - p.x, f.pos.z - p.z);
       if (dist >= HEAR) continue;
-      out.push({ name: f.look.includes('woman') ? 'A townswoman' : f.look === 'miner' ? 'A miner' : 'A townsman', lines: TOWNSFOLK_LINES, dist, say: () => {} });
+      out.push({ name: f.look.includes('woman') ? 'A townswoman' : f.look === 'miner' ? 'A miner' : 'A townsman',
+        lines: this.game.extras.talk.lines, dist, street: true, say: text => this.town.sayInStreet(f, text) });
     }
     return out;
   }
@@ -93,9 +93,12 @@ export class Chat {
     if (this.clock.due(this.t) && !this.game.story?.hushed) {
       const v = pickSpeaker(this.voices(), rand);
       if (v) {
-        const text = v.lines[Math.floor(rand() * v.lines.length)]!;
-        v.say(text);
-        this.add({ who: v.name, text, channel: 'say', forYou: false });
+        const talk = this.game.extras.talk;
+        const text = v.street ? talk.street(this.game.train, rand) : talk.say(v.lines, rand);
+        if (text) {
+          v.say(text);
+          this.add({ who: v.name, text, channel: 'say', forYou: false });
+        }
       }
     }
     // someone with work for the drifter calls them over

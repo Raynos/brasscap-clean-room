@@ -118,6 +118,17 @@ export const REGION_BANDS: Record<string, string> = {
   mother_lode: 'Lv 16–18',
 };
 
+/** The map always has the full band. A passing title only warns of a real gap. */
+export function regionWarning(id: string, level: number): string | undefined {
+  const band = REGION_BANDS[id];
+  const low = Number(band?.match(/^Lv (\d+)/)?.[1]);
+  return low >= level + 3 ? band : undefined;
+}
+
+export function arriving(grounded: boolean, mounted: boolean, train: boolean, lift: boolean): boolean {
+  return !train && !lift && (grounded || mounted);
+}
+
 export interface Anchor {
   region: string;
   x: number;

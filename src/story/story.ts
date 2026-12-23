@@ -11,9 +11,10 @@ import { bus } from '../core/events';
 import type { Game, System } from '../game/game';
 import type { Shot } from '../game/director-logic';
 import type { NpcActor } from '../game/rpg/npcs';
-import { SCRIPT_SPOTS } from '../game/rpg/logic';
+import { REGION_BANDS, REGION_NAMES, SCRIPT_SPOTS } from '../game/rpg/logic';
 import { RECAP_FLAG } from '../game/rules/migrate-v3';
 import { input } from '../input';
+import { hintDevice } from '../ui/hint-device';
 import { poi } from '../world/pois';
 import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
@@ -155,11 +156,10 @@ export class Story implements System, Stage {
       // the dollar with Amos (a time, in seconds)
       if (activityId !== 'act_bottles' || this.step('mq02') < 3 || g.state.getFlag(BET)) return;
       const won = score < AMOS_BOTTLES;
-      g.state.setFlag(BET, won ? 1 : -1);
-      this.later(0.8, () => {
-        this.bark(won ? '2.20' : '2.21');
-        g.state.addMoney(won ? 1 : -1);
-      });
+      const dollar = won ? 1 : -1;
+      if (!g.state.addMoney(dollar)) return;
+      g.state.setFlag(BET, dollar);
+      this.later(0.8, () => this.bark(won ? '2.20' : '2.21'));
     });
     bus.on('script', ({ key, value }) => {
       if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
@@ -215,7 +215,7 @@ export class Story implements System, Stage {
 
   /** What to press, for this player's hands. */
   keyName(a: 'dodge' | 'mount' | 'jump'): string {
-    const touch = input.device === 'touch';
+    const touch = hintDevice(input.device, this.g.hud.root) === 'touch';
     if (a === 'jump') return touch ? 'Tap the tall arrow to jump' : input.device === 'pad' ? 'Press A to jump' : 'Press Space to jump';
     if (a === 'dodge') return touch ? 'Tap the double arrow to roll' : input.device === 'pad' ? 'Press B to roll' : 'Press C to roll';
     return touch ? 'Tap the saddle' : input.device === 'pad' ? 'Mount' : 'Press V beside the bay';
@@ -501,6 +501,12 @@ export class Story implements System, Stage {
       }
       case 'hush':
         return;
+      case 'brasscap':
+        // the town's own card, as the street opens and not again at its edge
+        if (g.state.getFlag('seen:brasscap')) return;
+        g.state.setFlag('seen:brasscap', 1);
+        document.getElementById('ui')?.classList.add('story-card');
+        return bus.emit('banner', { title: REGION_NAMES.brasscap!, sub: REGION_BANDS.brasscap });
       case 'page':
         return this.page.ledger(this.name);
       case 'page_off':
