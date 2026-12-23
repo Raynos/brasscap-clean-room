@@ -33,11 +33,18 @@ import { HEARD, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
+import { HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
 import { makeSet } from './sets';
 import type { SceneSet } from './sets/set';
 
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
+
+/** Is that in front of the lens? */
+function inSight(cam: THREE.Camera, p: THREE.Vector3): boolean {
+  cam.getWorldDirection(_d);
+  return _d.dot(_v.copy(p).sub(cam.position).normalize()) > 0.3;
+}
 
 /** Today's camera, as the scenes see it. */
 class GameLens implements Lens {
@@ -155,6 +162,11 @@ export class Story implements System, Stage {
     });
     bus.on('script', ({ key, value }) => {
       if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+      // (a warning: whoever is talking is talked over)
+      else if (key === 'shout') {
+        this.barks.length = 0;
+        for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+      }
       else this.heard(`script:${key}`);
     });
   }
@@ -702,6 +714,7 @@ export class Story implements System, Stage {
     const loco = g.train.riding;
     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
 
+    this.walkHome();
     if (!this.calm(dt)) return;
     if (this.wantRecap) {
       this.wantRecap = false;
@@ -733,6 +746,27 @@ export class Story implements System, Stage {
       return;
     }
   }
+
+  /** Amos walks home by the rim with you, and has a word to say on the way. */
+  private walkHome(): void {
+    const g = this.g;
+    const a = this.npcAt('amos');
+    if (!a) return;
+    if (this.step('mq02') !== 5 || a.place !== 'amos_home') {
+      if (this.walk) a.led = this.walk = null;
+      return;
+    }
+    if (this.walk) return;
+    const w = (this.walk = startWalk(HOME_BY_THE_RIM, g.player.pos));
+    let said = SAID_AT.filter((m) => m < w.s).length;
+    a.led = (dt) => {
+      const s = stepWalk(w, g.player.pos, dt, !inSight(g.gfx.camera, a.pos));
+      if (s.waits) this.bark('2.28');
+      if (said < SAID_AT.length && w.s >= SAID_AT[said]! && a.dist < 14 && !this.barks.length) bus.emit('script', { key: `home:${++said}` });
+      return s;
+    };
+  }
+  private walk: Walk | null = null;
 
   private face(npc: string): void {
     const n = this.npcAt(npc);

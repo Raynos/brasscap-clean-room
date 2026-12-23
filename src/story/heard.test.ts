@@ -15,6 +15,7 @@ import { newGame, PlayerState } from '../game/rules/player-state';
 import { poi } from '../world/pois';
 import { HEARD, MAY_MISS } from './heard';
 import { CALLS } from './roll';
+import { SAID_AT } from './walk';
 import { getScene } from './scenes';
 import { SCRIPT } from './script';
 
@@ -103,6 +104,7 @@ class Story13 {
     // (as the cage drops, and as you come up to the porch: story.ts)
     if (o.key === 'scene:knock') this.hear(['10.12']);
     if (o.key === 'scene:dollar') this.hear(['4.05']);
+    if (o.key === 'scene:rim') SAID_AT.forEach((_, n) => bus.emit('script', { key: `home:${n + 1}` }));
     if (o.key!.startsWith('scene:')) this.scene(o.key!.slice(6));
     if (o.key === 'scene:count') this.hear(CALLS.flatMap((c) => (c.say ? [c.say] : [])));
     for (let k = 0; k < n; k++) bus.emit('script', { key: o.key!, value: k + 1 });
@@ -154,7 +156,7 @@ describe('every numbered line', () => {
       expect(known.has(id), `${id} is in the script`).toBe(true);
       expect(heard.has(id), `${id} is always heard: take it off the list`).toBe(false);
     }
-    expect(Object.keys(MAY_MISS).length).toBeLessThanOrEqual(21);
+    expect(Object.keys(MAY_MISS).length).toBeLessThanOrEqual(22);
   });
 
   it('is said once, and by quest in order', () => {

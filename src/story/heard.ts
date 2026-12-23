@@ -16,6 +16,10 @@ export const HEARD: readonly Heard[] = [
   // the fence: riders, and after them (who won the dollar is for story.ts to say, first)
   { on: 'mq02.4', say: ['2.22', '2.23'], wait: 4.5 },
   { on: 'mq02.5', say: ['2.24'], wait: 1.5 },
+  // Amos, walking you home (walk.ts says how far along)
+  { on: 'script:home:1', say: ['2.25'], wait: 0 },
+  { on: 'script:home:2', say: ['2.26'], wait: 0 },
+  { on: 'script:home:3', say: ['2.27'], wait: 0 },
   // the Deacon, counting his flock up in the tower
   { on: 'mq05.5', say: ['5.20'], wait: 0.6 },
   // Jubal, after you
@@ -62,6 +66,7 @@ export const MAY_MISS: Readonly<Record<string, string>> = {
   '12.14': 'Wen, asked again',
   '2.20': 'you won the bottles (or 2.21)',
   '2.21': 'Amos won the bottles (or 2.20)',
+  '2.28': 'Amos, if you wander off on the way home',
   '14.01': 'the raid on Main Street, if you are in town for it',
   '14.02': 'the raid',
   '14.03': 'the raid',

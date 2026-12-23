@@ -235,6 +235,50 @@ export function clampLevel(range: readonly [number, number], playerLevel: number
   return Math.max(range[0], Math.min(range[1], playerLevel));
 }
 
+/** How long the drifter may come no nearer to a happening before it is taken that they have passed it by (s). */
+export const PASSED_BY = 15;
+/** Folded this long and still going away: it is over (s). */
+export const FOLDED_FOR = 8;
+
+/**
+ * Has the drifter walked away from a happening? It folds to one line when they
+ * are over 90 m off and going, or have come no nearer for a while; it opens
+ * again if they turn back, and is over if they do not.
+ */
+export class PassedBy {
+  private best = Infinity;
+  private idle = 0;
+  private gone = 0;
+  /** `d` metres off; `busy`: they are fighting it, or at it. */
+  step(d: number, busy: boolean, dt: number): 'open' | 'fold' | 'over' {
+    if (busy || d < this.best - 2) {
+      this.best = d;
+      this.idle = this.gone = 0;
+    }
+    this.idle += dt;
+    if (this.idle <= PASSED_BY && !(d > 90 && d > this.best + 15)) return 'open';
+    this.gone += dt;
+    // (turning back is measured from the furthest they went)
+    this.best = Math.max(this.best, d);
+    this.idle = Math.max(this.idle, PASSED_BY + dt);
+    return this.gone > FOLDED_FOR ? 'over' : 'fold';
+  }
+}
+
+/** Which way that is, said plainly, for somebody facing `yaw`. */
+export function whereabouts(dx: number, dz: number, yaw: number): string {
+  const ahead = Math.sin(yaw) * dx + Math.cos(yaw) * dz;
+  const right = Math.sin(yaw) * dz - Math.cos(yaw) * dx;
+  const m = `${Math.max(1, Math.round(Math.hypot(dx, dz)))} m`;
+  if (Math.abs(ahead) >= Math.abs(right)) return ahead >= 0 ? `${m} ahead` : `${m} behind you`;
+  return `${m} to your ${right > 0 ? 'right' : 'left'}`;
+}
+
+/** Until the Lazy K is saved a dollar is a day's work: found work pays in single dollars, and the rest in goods. */
+export function earlyMoney(money: number): number {
+  return Math.min(9, Math.max(1, Math.round(money / 5)));
+}
+
 /** Money grows a little with level so a pay-out stays worth having. */
 export function scaledMoney(base: number, level: number): number {
   return Math.round(base * (1 + (Math.max(1, level) - 1) * 0.12));

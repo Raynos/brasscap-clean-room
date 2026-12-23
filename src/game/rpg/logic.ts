@@ -387,6 +387,8 @@ export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number;
   wen_cage: { poi: 'houses_river', dx: 3.5, dz: -2.5 },
   // Amos Clay, day by day: at Hester's fence, on the rim going home, outside the office, at the porch table
   amos_fence: { poi: 'pruitt_homestead', dx: 5.5, dz: 1.5 },
+  // (where he sets off from to walk home with you: story/walk.ts)
+  amos_home: { poi: 'pruitt_homestead', dx: 5.5, dz: 1.5 },
   amos_rim: { poi: 'cliff_lift_top', dx: -6, dz: 3 },
   amos_office: { poi: 'sheriff_office', dx: 7.5, dz: 0 },
   amos_porch: { poi: 'saloon', dx: -6.5, dz: 1.5 },

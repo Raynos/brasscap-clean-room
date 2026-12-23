@@ -58,7 +58,9 @@ export class Extras implements System {
     this.activities = new Activities(g, this.hud);
     // nothing new comes up over a race, or over a boss: the Queen's hunt and a boss's fight have the stage
     this.happenings.busy = () => !!this.activities.run || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
-    this.activities.busy = () => !!this.happenings.run;
+    this.happenings.talking = () => g.rpg.npcs.list.some((n) => n.talking);
+    this.happenings.carried = () => !!g.train.riding || g.rides.lifts.some((l) => l.riding);
+    this.activities.busy = () => this.happenings.where();
   }
 
   update(dt: number): void {
@@ -66,9 +68,21 @@ export class Extras implements System {
     this.collect.update(dt);
     this.containers.update(dt);
     this.happenings.update(dt);
+    this.point();
     this.activities.update(dt);
     this.hud.update(dt);
   }
+
+  /** What is happening is on the map with the quests, with an arrow when it is off the edge. */
+  private point(): void {
+    const at = this.happenings.where();
+    const was = this.pointed;
+    if (at && was && at.name === was.name && Math.hypot(at.x - was.x, at.z - was.z) < 4) return;
+    if (!at && !was) return;
+    this.pointed = at;
+    this.g.rpg.quests.pointAt(at && { questId: '', label: at.name, x: at.x, z: at.z });
+  }
+  private pointed: { name: string; x: number; z: number } | null = null;
 
   /** Everything a Records tab in the journal would show (no panel draws it yet). */
   journal(): Journal {
