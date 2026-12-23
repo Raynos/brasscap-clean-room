@@ -425,6 +425,3 @@ export function foeFor(id: string, look: HumanLook, seed: number): Foe | null {
   const gang = here.get(GANG_OF[id] ?? '');
   return gang?.info.foes[id] ? new Foe(gang, id, look, seed) : null;
 }
-
-/** whether that body is here, asked without making one */
-export const foeReady = (id: string): boolean => !!here.get(GANG_OF[id] ?? '')?.info.foes[id];
