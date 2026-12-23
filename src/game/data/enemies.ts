@@ -227,7 +227,7 @@ const ELITES: EnemyDef[] = [
   elite('elite_whitlock_abel', 'Abel Whitlock', { ...rustler, band: '7-9' }, { title: 'Wanted: Whitlock Twins', weapon: 'hatchet' }),
   // 10-12
   // (a boss's fight in all but the name: two or three minutes with his six about him)
-  elite('elite_lariat_lou', 'Lariat Lou', tinRider, { title: 'Wanted' }, 9),
+  elite('elite_lariat_lou', 'Lariat Lou', tinRider, { title: 'Wanted' }, 13),
   elite('elite_tin_marshal', 'The Tin Marshal', tinBruiser, { title: 'Tin Hand', weapon: 'sabre', speed: 4.8, attackEvery: 1.9 }),
   // 13-15
   elite('elite_sawbones_mccready', 'Sawbones McCready', claimJumper, { title: 'Wanted', weapon: 'knife', attackEvery: 1.2 }, 6),

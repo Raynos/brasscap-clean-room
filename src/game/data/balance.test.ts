@@ -765,12 +765,12 @@ describe('fight balance', () => {
     }
   });
 
-  it('Lariat Lou takes 25-45 s of steady shooting or cutting: with his rope, his spills and his six, two to three minutes', () => {
+  it('Lariat Lou takes 30-60 s of steady shooting or cutting: with his rope, his spills and his six, two to three minutes', () => {
     const lous = geared.flatMap((r) => elitesAt(r.level).filter((c) => c.def.id === 'elite_lariat_lou').map((c) => killTime(wellGeared(r.level), c.def, c.level)));
     expect(lous.length).toBeGreaterThan(0);
     for (const o of lous) {
-      expect(best(o)).toBeGreaterThanOrEqual(25);
-      expect(best(o)).toBeLessThanOrEqual(45);
+      expect(best(o)).toBeGreaterThanOrEqual(30);
+      expect(best(o)).toBeLessThanOrEqual(60);
     }
   });
 
