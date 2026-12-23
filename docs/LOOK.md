@@ -101,6 +101,12 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   to rose; prints between the ruts, pinches of straw by an exact small hash |
   channels 25 cm wide, 1.4 m apart, 27% darker inside; wet ring 20 cm; shade
   119, 75, 81 (painted 121, 77, 88); no draw
+- no entry | what grows in the open grows together: a big sage, tall dry grass
+  behind, a prickly pear beside, green in front, stones at its foot, its face
+  to the road; round it bare ground (`src/world/scatter.ts`, clumps; the even
+  sowing for comparison: `?natoff=clump`) | 1,384 clumps on a jittered 5.5 m
+  grid, thicker by rocks, tracks, fences and rims; lone sage 0.2, grass 0.3 of
+  before; sage tint 0.58, 0.66, 0.62
 - no entry | a painted board gives back a little of the sky whatever its paint
   (`BOARD_SKY`), so red paint in the shade is not a pure red | 0.12, 0.34, 0.42
   before the paint's four parts in a hundred; under the Brass Bell's deck green
