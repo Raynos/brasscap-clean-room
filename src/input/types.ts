@@ -45,8 +45,29 @@ export const UI_ACTIONS: ReadonlySet<Action> = new Set<Action>([
   'map', 'bags', 'quests', 'character', 'chat', 'pause', 'confirm', 'cancel',
 ]);
 
+/** And of those, the ones that put a panel up. */
+export const PANEL_ACTIONS: ReadonlySet<Action> = new Set<Action>(['map', 'bags', 'quests', 'character', 'chat']);
+
 export function isUiAction(a: Action): boolean {
   return UI_ACTIONS.has(a);
+}
+
+/**
+ * Who may take the input off the player. Any of them stops gameplay; it is
+ * his again when the last lets go. Under a `panel` every UI action still
+ * fires. A `scene` leaves him its skip and the pause menu and nothing else; a
+ * `sheet` (a page to read or write on) and the `title` have buttons of their
+ * own, and not even that.
+ */
+export type Holder = 'panel' | 'scene' | 'sheet' | 'title' | 'other';
+
+/** Does action `a` get through while `held` have the input? */
+export function passes(a: Action, held: ReadonlySet<Holder>): boolean {
+  if (held.size === 0) return true;
+  if (!UI_ACTIONS.has(a)) return false;
+  const own = held.has('sheet') || held.has('title');
+  if (PANEL_ACTIONS.has(a)) return !own && !held.has('scene');
+  return a !== 'pause' || !own;
 }
 
 export interface ButtonOpts {

@@ -239,6 +239,7 @@ export class Story implements System, Stage {
     if (on === this.held) return;
     this.held = on;
     this.page.held(on);
+    input.take('scene', on);
     if (on) {
       if (g.horse?.mounted) g.horse.dismount();
       g.rpg.panels.close();
@@ -247,7 +248,6 @@ export class Story implements System, Stage {
       this.page.subtitle(null);
       g.player.vel.x = g.player.vel.z = 0;
     }
-    input.setEnabled(!on);
   }
 
   mark(name: string, out: THREE.Vector3): THREE.Vector3 | null {
@@ -416,6 +416,8 @@ export class Story implements System, Stage {
   private tick(real: number): void {
     const d = this.director;
     this.page.tick(real, { held: d.held, waiting: d.waiting ? d.scene!.tap!.label : null });
+    // (the pause menu is up over the scene: the keys are its own)
+    this.page.away = this.g.paused;
     if (this.g.paused) return;
     if (d.waiting && this.page.takeTap()) d.tap();
     else d.hold(this.page.skipping, real);
@@ -618,23 +620,28 @@ export class Story implements System, Stage {
 
   // ------------------------------------------------------------ pages
 
+  /** A page to read or write on: the world and the player's hands wait for it. */
+  private sheet(on: boolean): void {
+    this.g.stop('sheet', on);
+    input.take('sheet', on);
+    if (on) document.exitPointerLock?.();
+  }
+
   private async namePage(): Promise<void> {
     const g = this.g;
-    g.paused = true;
-    document.exitPointerLock?.();
+    this.sheet(true);
     const n = await this.page.book(this.name);
     g.state.setFlag('name', n);
-    g.paused = false;
+    this.sheet(false);
     bus.emit('toast', { text: `Amos writes: ${n}`, kind: 'quest' });
   }
 
   private async recapPage(): Promise<void> {
     const g = this.g;
-    g.paused = true;
-    document.exitPointerLock?.();
+    this.sheet(true);
     await this.page.recap(recap((q) => g.state.save.quests[q]?.state === 'done'));
     delete g.state.save.flags[RECAP_FLAG];
     if (g.state.getFlag('name') === undefined) return this.namePage();
-    g.paused = false;
+    this.sheet(false);
   }
 }

@@ -574,8 +574,14 @@ export class Panels {
     return k === 'offer' || k === 'reward';
   }
 
+  /** A scene has the input: its pause menu may open, and nothing else (whoever asks: a key, a tab, a hitching post). */
+  private mayOpen(name: PanelName): boolean {
+    if (input.heldBy('sheet') || input.heldBy('title')) return false;
+    return name === 'pause' || !input.heldBy('scene');
+  }
+
   open(name: PanelName): void {
-    if (this.talk) return;
+    if (this.talk || !this.mayOpen(name)) return;
     const was = this.mode;
     if (was === name) return;
     this.mode = name;
@@ -753,7 +759,8 @@ export class Panels {
   private setOpen(open: boolean): void {
     if (open === this.wasOpen) return;
     this.wasOpen = open;
-    input.setEnabled(!open);
+    // (by name: in the middle of a scene the scene still has it when this closes)
+    input.take('panel', open);
     this.deps.onOpenChange(open);
   }
 
@@ -1189,7 +1196,7 @@ export class Panels {
     const st = this.deps.state;
     this.renderToken++;
     this.sheet.dataset.panel = m;
-    this.sheet.classList.toggle('nonav', m === 'shop');
+    this.sheet.classList.toggle('nonav', m === 'shop' || input.heldBy('scene'));
     for (const b of this.nav.children) b.classList.toggle('on', (b as HTMLElement).dataset.arg === m);
 
     // keep scroll positions of the list and (same item) detail
@@ -2182,7 +2189,7 @@ export class Panels {
       ${btn('resume', '', 'jump', 'Resume', 'pri')}
       ${btn('page', 'settings', 'gear', 'Settings')}
       ${btn('page', 'controls', this.ctlDevice === 'kbm' ? 'keyboard' : this.ctlDevice === 'pad' ? 'gamepad' : 'interact', 'Controls')}
-      ${this.deps.unstuck ? btn('unstuck', '', 'compass', 'Unstuck', 'quiet') : ''}
+      ${this.deps.unstuck && !input.heldBy('scene') ? btn('unstuck', '', 'compass', 'Unstuck', 'quiet') : ''}
       ${btn('quit', '', 'close', 'Save &amp; Quit to Title', 'quiet')}
     </div><p class="pz-ver">Brasscap Mesa · Level ${this.deps.state.level} · ${this.playTime()}</p>`;
     const detail = page === 'controls' ? this.controlsHtml() : this.settingsHtml();

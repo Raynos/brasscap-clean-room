@@ -8,7 +8,8 @@ import { callAt, COUNT } from './roll';
 import { COAT_NAME, cleanName, ROSTER } from './roster';
 import { scriptLine } from './script';
 
-const KEYS = new Set(['Space', 'Enter', 'KeyE', 'KeyF', 'Escape']);
+/** Held, they skip. (Not Escape: that is the pause menu, in a scene as everywhere.) */
+const KEYS = new Set(['Space', 'Enter', 'KeyE', 'KeyF']);
 
 export class StoryPage {
   readonly root = document.createElement('div');
@@ -42,7 +43,7 @@ export class StoryPage {
     addEventListener('blur', () => this.down.clear());
     this.el.tap.addEventListener('click', () => (this.pressed = true));
     addEventListener('keydown', (e) => {
-      if (!this.isHeld || this.sheetKey || !KEYS.has(e.code)) return;
+      if (!this.isHeld || this.isAway || this.sheetKey || !KEYS.has(e.code)) return;
       e.preventDefault();
       e.stopPropagation();
       if (!e.repeat) {
@@ -63,6 +64,16 @@ export class StoryPage {
     this.pressed = false;
     if (on) this.el.skip.querySelector('span')!.textContent = input.device === 'touch' ? 'Hold to skip' : 'Hold Space to skip';
   }
+
+  /** Something is up over the scene (the pause menu): its keys are not ours, and none is held through it. */
+  set away(on: boolean) {
+    if (on && !this.isAway) {
+      this.down.clear();
+      this.pressed = false;
+    }
+    this.isAway = on;
+  }
+  private isAway = false;
 
   /** Is a skip held this frame (the button, a key, the pad)? */
   get skipping(): boolean {

@@ -8,6 +8,8 @@ export interface Core {
   readonly actions: ActionState;
   /** False while a menu is open. */
   readonly enabled: boolean;
+  /** Is there something open for Escape to close? (Else it pauses: in play, and in a scene.) */
+  readonly menu: boolean;
   /** setLookScale() value (aim-down-sights zoom etc.). */
   readonly lookScale: number;
   readonly device: Device;
