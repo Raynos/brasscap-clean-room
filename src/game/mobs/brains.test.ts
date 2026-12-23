@@ -559,6 +559,30 @@ describe('leash', () => {
     expect(m.invulnerable).toBe(false);
   });
 
+  it('a boss stuck behind a wall from them is put back on his ground, and does not mend', () => {
+    const { m, b } = setup('boss_deacon');
+    m.player.z = 10;
+    run(m, b, 2);
+    m.hp = 0.5;
+    m.x = 9;
+    m.z = 6;
+    m.player.x = 11;
+    let back = false;
+    run(m, b, 30, (mm) => {
+      back ||= Math.hypot(mm.x, mm.z) < 1;
+      mm.los = back;
+      mm.blocked = !back;
+      if (!back) {
+        mm.x = 9;
+        mm.z = 6;
+      }
+    });
+    expect(back).toBe(true);
+    expect(m.aggro).toBe(true);
+    expect(m.heals).toEqual([]);
+    expect(m.hp).toBe(0.5);
+  });
+
   it('gives up when the player dies, and never attacks a corpse', () => {
     const { m, b } = setup('tin_cutthroat');
     m.player.z = 3;
