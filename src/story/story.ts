@@ -34,7 +34,9 @@ import { HEARD, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
+import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
+import { hatLies } from './sets/dollar';
 import type { SceneSet } from './sets/set';
 
 const _v = new THREE.Vector3();
@@ -449,6 +451,9 @@ export class Story implements System, Stage {
     this.gestures.cue(line, body(line.who), g.player.anim, ...listeners);
   }
 
+  /** Nothing is played or said for as long as this is so: no music, and nobody behind the saloon's doors (audiobridge.ts). */
+  stopped = false;
+
   seen(id: string): boolean {
     return !!this.g.state.getFlag(`script:${KEY[id] ?? `scene:${id}`}`);
   }
@@ -480,12 +485,9 @@ export class Story implements System, Stage {
         this.dropHat(pl.pos.x + 0.5, pl.pos.y + 1.9, pl.pos.z + 0.4, 1.6);
         return;
       }
-      case 'amos_shot': {
-        g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
-        const a = this.npcAt('amos');
-        if (a) this.dropHat(a.pos.x, a.pos.y + 1.2, a.pos.z, 0);
-        return;
-      }
+      case 'amos_shot':
+        // (sets/dollar.ts has it; played bare, it is only heard)
+        return g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
       case 'hush':
         return;
       case 'brasscap':
@@ -683,9 +685,30 @@ export class Story implements System, Stage {
     return !!n && Math.hypot(n.pos.x - p.x, n.pos.z - p.z) < r && Math.abs(n.pos.y - p.y) < 3;
   }
 
+  /** Amos's hat is in the street until Jim has been seen to, and Ada told. */
+  private lying: Hat | null = null;
+  private left(): void {
+    const q = this.g.state.save.quests.mq04;
+    const want = this.seen('dollar') && !this.director.scene && !!q && q.state !== 'done';
+    if (want && !this.lying) {
+      const at = hatLies(this.g);
+      this.lying = new Hat();
+      this.lying.root.position.set(at.x, at.y, at.z);
+      this.lying.root.rotation.set(0.05, at.yaw, 0.03, 'YXZ');
+      const shade = under(0.21, 0.23, 0.75);
+      shade.position.y = 0.004 - HAT_LIES;
+      this.lying.root.add(shade);
+      this.g.gfx.scene.add(this.lying.root);
+    } else if (!want && this.lying) {
+      disposeTree(this.lying.root);
+      this.lying = null;
+    }
+  }
+
   private triggers(dt: number): void {
     const g = this.g;
     this.jim();
+    this.left();
     // the cage, halfway down, before anything asks for a quiet moment
     const cage = g.rides.lift('consolidated_cage');
     if (cage && !this.seen('knock') && this.step('mq10') === 1 && cage.riding && cage.v < -2 && !this.director.scene) {

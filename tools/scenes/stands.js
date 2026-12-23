@@ -4,12 +4,16 @@
 const wait = (secs) => new Promise((ok) => setTimeout(ok, secs * 1000));
 const until = async (ok, secs = 30) => { for (let i = 0; i < secs * 20; i++) { if (ok()) return true; await wait(0.05); } throw new Error('stand timed out: ' + ok); };
 const playing = (g, id) => until(() => g.story.director.scene?.id === id);
-/** A quest on its `step`, everything before it done. */
+/** A quest on its `step`, everything before it done, and the world as those steps leave it. */
 const quest = (g, id, step) => {
-  const n = Number(id.slice(2));
-  for (let i = 1; i < n; i++) g.state.save.quests[`mq${String(i).padStart(2, '0')}`] = { state: 'done', objective: 0, counts: [] };
-  const def = g.rpg.quests.def(id);
-  g.state.save.quests[id] = { state: 'active', objective: step, counts: def.objectives.map((o, i) => (i < step ? (o.count ?? 1) : 0)) };
+  const q = g.rpg.quests;
+  for (let i = 1; i < Number(id.slice(2)); i++) g.state.save.quests[`mq${String(i).padStart(2, '0')}`] = { state: 'done', objective: 0, count: 0 };
+  g.state.save.quests[id] = { state: 'active', objective: step, count: 0 };
+  // (three quests done in a breath would print the town's paper over what comes next)
+  g.state.save.flags['bugle:printed'] = 99;
+  const def = q.def(id);
+  q.scripts(def.onAccept);
+  for (let i = 1; i <= step; i++) q.scripts(def.onStep?.[i]);
 };
 
 const STANDS = {
@@ -42,6 +46,19 @@ const STANDS = {
       await wait(1.2);
       l.lever(1);
       await playing(g, 'lift');
+    },
+  },
+  dollar: {
+    title: '4  It is only a dollar, and what it cost (quest 4)',
+    query: 'new&opening=none&poi=saloon',
+    settle: 1.5,
+    async setup(g) {
+      quest(g, 'mq04', 1);
+      await wait(1);
+      g.story.beside('amos');
+      await wait(0.4);
+      g.story.play('dollar');
+      await playing(g, 'dollar');
     },
   },
   // not a scene: the first fight, on a car's roof in the open, and the next in the tunnel

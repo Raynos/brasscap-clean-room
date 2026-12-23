@@ -102,7 +102,7 @@ class Story13 {
     if (o.key === 'foreman:caught') this.hear(barks('./chase.ts'));
     // (as the cage drops, and as you come up to the porch: story.ts)
     if (o.key === 'scene:knock') this.hear(['10.12']);
-    if (o.key === 'scene:dollar') this.hear(['4.05', '4.19']);
+    if (o.key === 'scene:dollar') this.hear(['4.05']);
     if (o.key!.startsWith('scene:')) this.scene(o.key!.slice(6));
     if (o.key === 'scene:count') this.hear(CALLS.flatMap((c) => (c.say ? [c.say] : [])));
     for (let k = 0; k < n; k++) bus.emit('script', { key: o.key!, value: k + 1 });
