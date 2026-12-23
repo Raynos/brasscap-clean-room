@@ -20,6 +20,7 @@
  "hair": { "cut": "curling", "many": 208, "grey": 0.06, "curl": 2.65, "low": [-42, -61], "start": 49, "seed": 31, "full": 1.35 },
  "bare": 1.0,
  "playerHands": true,
+ "changes": true,
  "shape": { "0": -1.45, "1": -0.8 },
  "colours": {
   "hat": "45412b", "band": "35261b", "coat": "333b2b", "shirt": "594837", "tie": "30261e",

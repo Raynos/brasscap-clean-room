@@ -246,8 +246,9 @@ def cuff_lining(t, side, colour, level):
 def spike_layers(t, c, level):
     legs = wear.trousers(t, c['trousers'], into=.174, top=1.05, room=.008)
     boots = town.work_boots(t, c, level, .215)
-    parts = list(legs)
-    parts += town.turn_ups(t, legs[0], c['trousers'] * 1.35, level, .205, .059)
+    # Both cuts of replacement boots come with their own tucked trousers.
+    cuffs = town.turn_ups(t, legs[0], c['trousers'] * 1.35, level, .205, .059)
+    parts = wear.off('legs', legs + cuffs)
     waist, d = belt(t, legs, c, level)
     parts += waist + driver_kit(t, c, level, d)
     shirt = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.46, low=1.005, wide=.018, band=False)[4:]
@@ -290,14 +291,14 @@ def spike_layers(t, c, level):
     band = joined([band, sheet(neck, c['shirt']*.86, 'linen', .92, t, loop=True,
                                W=wear.kerchief_bones(np.vstack(neck)))])
     band.fine = True
-    under = parts + shirt + [band]
+    under = parts + wear.off('front', shirt + [band])
     return under, over + fleece, boots
 
 
 def spike(t, c, level):
     # Hats are already separate in person.py (felt). Skin is packed with the face.
     under, outer, boots = spike_layers(t, c, level)
-    return under + outer + boots
+    return under + wear.off('coat', outer) + wear.off('boots', boots)
 
 
 OUTFITS = dict(spike=spike)
@@ -421,7 +422,7 @@ def survey_layers(t, c, level, boot_top=.46):
         z *= taper
     boots = wear.boots(t, c['boots'], top=boot_top)
     waist, d = belt(t, legs, c, level)
-    parts = legs + waist + compass(d, c, level)
+    parts = wear.off('legs', legs) + waist + compass(d, c, level)
     shirt = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.457, low=1.027, wide=.018, band=False)[4:]
     over = jacket(t, c, level, [.40, .22, .285, .48], 'wool')
     # Keep the shoulder cuts below the rolled scarf, even as the head turns.
@@ -465,13 +466,14 @@ def survey_layers(t, c, level, boot_top=.46):
         x, y, _ = sleeve.P.T
         shirt.append(clip(sleeve, 1.462 + .032*step(.115, .174, abs(x)) - y))
     ease_shoulders(shirt + over)
-    under = parts + shirt + [shirt_band(t, c['shirt'], level), tie]
-    return under, over + [fold, blanket(t, shirt[:1] + over, c, level)] + map_case(c, level), boots
+    # The compass and tube belong to the surveyor, even in a different coat.
+    under = parts + wear.off('front', shirt + [shirt_band(t, c['shirt'], level), tie]) + map_case(c, level)
+    return under, over + [fold, blanket(t, shirt[:1] + over, c, level)], boots
 
 
 def survey(t, c, level):
     under, outer, boots = survey_layers(t, c, level)
-    return under + outer + boots
+    return under + wear.off('coat', outer) + wear.off('boots', boots)
 
 
 OUTFITS['survey'] = survey
