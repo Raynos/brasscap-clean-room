@@ -346,11 +346,14 @@ export interface LoadResult {
   newer?: boolean;
 }
 
+/** The stamp of a save that belongs to any world: the chapters' (public/chapters), whose places are checked by hand. The next save writes the real one. */
+export const ANY_WORLD = 'any';
+
 /** Read the save; `world` is the stamp of the world just built (leave it out to ask only whether there is one). */
 export function readSave(storage: StorageLike, key = SAVE_KEY, world?: string): LoadResult {
   let error: string | undefined;
   const found = (p: Parsed, source: 'main' | 'backup'): LoadResult => {
-    const same = world !== undefined && p.world === world;
+    const same = world !== undefined && (p.world === world || p.world === ANY_WORLD);
     return { data: p.data, source, error, spot: same ? p.data.pos : null, stale: world !== undefined && !same };
   };
   // a save that cannot be read is removed, not kept to fail again on every boot

@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
 """Makes public/chapters/*.json: real saves a bot left at each quest, for the page that opens a chapter.
 
-  python3 -I tools/chapters.py <folder with player.mqNN.S.json> <world stamp of the running game>
+  python3 -I tools/chapters.py <folder with player.mqNN.S.json>
 
-The stamp (`__bc.game.worldStamp`) lets the drifter wake where the save was made. With an old one the game
-still loads the save, and he wakes at the nearest hitching post.
+Their stamp is `any` (src/game/rules/save.ts), so the drifter wakes where the save was made in every build.
 """
 import json
 import pathlib
 import sys
 
-SRC, STAMP = pathlib.Path(sys.argv[1]), sys.argv[2]
+SRC = pathlib.Path(sys.argv[1])
 OUT = pathlib.Path(__file__).resolve().parent.parent / 'public/chapters'
 PICK = {
     '02': 'player.mq02.0', '03': 'player.mq03.0', '04': 'player.mq04.0', '05': 'player.mq05.0', 'deacon': 'player.mq05.5',
@@ -30,7 +29,7 @@ for name, src in PICK.items():
     if name in FIGHTS:
         t = next(b for b in d['bags'] if b and b['id'] == 'tonic_small')
         t['count'] = max(6, t['count'])
-    d['world'] = STAMP
+    d['world'] = 'any'
     d['hp'] = 9999  # (the game brings it down to his most)
     (OUT / f'{name}.json').write_text(json.dumps(d, separators=(',', ':')))
 print(len(PICK), 'chapters')
