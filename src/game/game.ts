@@ -191,7 +191,9 @@ export class Game {
     load.done('physics');
     performance.mark('boot:physics');
     show();
-    const packs = loadPacks(undefined, !!entry && import.meta.env.PROD && g.gfx.tier.name === 'phone');
+    // One build switch returns the phone to complete packs and original textures.
+    const stageRide = !!entry && import.meta.env.PROD && g.gfx.tier.name === 'phone' && import.meta.env.VITE_RIDE_STAGING !== '0';
+    const packs = loadPacks(undefined, stageRide);
     performance.mark('boot:packs started');
     g.terrain = new Terrain();
     const onWorld = (f: number) => {
@@ -223,7 +225,8 @@ export class Game {
     const loadRider = async ({ body, look }: Drifter) => {
       try {
         const { makeFolk } = await import('../chars/folk/folk');
-        const rider = await makeFolk(body, { tier: g.gfx.tier.name, look, renderer: g.gfx.renderer });
+        const rider = await makeFolk(body, { tier: g.gfx.tier.name, look, renderer: g.gfx.renderer,
+          ride: stageRide && answer?.what === 'new' && !q.has('opening') });
         rider.who = 'player';
         return rider;
       } catch (e) {
@@ -522,6 +525,7 @@ export class Game {
     requestAnimationFrame(g.frame);
     performance.mark('boot:ready');
     if (streamFar) void g.finishLandscape();
+    void body?.finishLocks();
     return g;
   }
 
