@@ -10,6 +10,7 @@ import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
 import { fence } from '../../world/props/town';
 import { ACTIVITIES, activityPaidFlag, type ActivityDef } from '../data/activities';
+import { besieged } from '../siege-logic';
 import type { Game } from '../game';
 import type { Burst } from '../vfx';
 import { bottleModel, gateModel, kegModel, postModel, startPostModel, tinModel, type TinKind } from './art';
@@ -151,7 +152,7 @@ export class Activities {
         icon: 'interact',
         kind: 'activity',
         priority: 0.2,
-        enabled: () => !this.run,
+        enabled: () => !this.run && this.open(p.def),
         use: () => this.start(p.def.id),
       });
     }
@@ -248,11 +249,15 @@ export class Activities {
 
   // ================================================================ runs
 
+  private open(def: ActivityDef): boolean {
+    return def.id !== 'act_horse_race' || !besieged(this.g.state.save.quests.mq03);
+  }
+
   /** Start a run (the prompt's use, or the console). */
   start(id: string): boolean {
     const def = ACTIVITIES.find((a) => a.id === id);
     const g = this.g;
-    if (!def || this.run) return false;
+    if (!def || this.run || !this.open(def)) return false;
     const say = (text: string) => {
       bus.emit('toast', { text, kind: 'warn' });
       return false;
