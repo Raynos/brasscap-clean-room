@@ -8,6 +8,7 @@ import type { WeaponClass } from '../game/defs';
 import { makeLit } from '../render/lit';
 import { MeshBuilder, shade, type Col } from './build';
 import type { Humanoid } from './humanoid';
+import { ironLook, navy } from './iron';
 import { addFittings } from './fittings';
 
 export interface WeaponModel {
@@ -377,7 +378,8 @@ export function buildWeapon(cls: WeaponClass, accent: number = BRASS, fittings =
   };
   switch (cls) {
     case 'revolvers': {
-      const r = revolver(m, accent);
+      const r = typeof location !== 'undefined' && new URLSearchParams(location.search).get('iron') === 'old'
+        ? revolver(m, accent) : navy(m, accent, ironLook());
       tip.set(0, 0.04, r.tip);
       ranged = true;
       break;

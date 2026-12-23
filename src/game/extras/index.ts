@@ -75,7 +75,7 @@ export class Extras implements System {
     this.happenings = new Happenings(g, this.hud);
     this.activities = new Activities(g, this.hud);
     // nothing new comes up over a race, or over a boss: the Queen's hunt and a boss's fight have the stage
-    this.happenings.busy = () => this.payroll.active || !!this.activities.run || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
+    this.happenings.busy = () => this.payroll.active || !!this.activities.run || !!g.story?.director.scene || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
     this.activities.busy = () => this.payroll.active || !!this.happenings.run;
   }
 

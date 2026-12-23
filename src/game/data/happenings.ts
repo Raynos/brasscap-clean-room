@@ -32,8 +32,8 @@ export interface HappeningDef {
   weight: number;
   /** Enemy ids it brings; empty = the region's own (data/spawns.ts). */
   enemies: string[];
-  /** Raids come in waves (enemy ids per wave). */
-  waves?: string[][];
+  /** Raids come in waves: who, which end of the street (split between the two if both), and what is shouted a moment before. */
+  waves?: RaidWave[];
   /** Spawn level is the player's, clamped to this. */
   level: [number, number];
   /** Things to do: sacks to find, shots to turn the herd, swings at the seam, beasts to drive off. */
@@ -44,6 +44,16 @@ export interface HappeningDef {
   cue: string;
   /** `table: 'band'` rolls the region's chest table. */
   reward: Reward;
+}
+
+/** The two ends of Main Street a raid rides in at: the depot is at the south one. */
+export type RaidEnd = 'depot' | 'top';
+export interface RaidWave {
+  foes: string[];
+  from: RaidEnd[];
+  call: string;
+  /** The first of `foes` leads them: a level up, and his name is called. */
+  led?: boolean;
 }
 
 const OUTDOOR = ['stage_road', 'telegraph_hill', 'needles', 'lazy_k', 'boot_hill', 'draw', 'perdition', 'high_rim', 'sorrow'];
@@ -61,13 +71,14 @@ export const HAPPENINGS: HappeningDef[] = [
     cooldown: 1500,
     weight: 1,
     enemies: [],
+    // (four at a time: the next are called when one of the last is left, so there are never more than five)
     waves: [
-      ['tin_cutthroat', 'tin_gunhand', 'tin_cutthroat'],
-      ['tin_dynamiter', 'tin_gunhand', 'tin_cutthroat'],
-      ['tin_dynamiter', 'tin_rifleman', 'tin_dynamiter', 'tin_cutthroat'],
+      { foes: ['tin_cutthroat', 'tin_gunhand', 'tin_cutthroat', 'tin_gunhand'], from: ['depot'], call: 'Mags: Here they come. Depot end!' },
+      { foes: ['tin_dynamiter', 'tin_cutthroat', 'tin_rifleman', 'tin_cutthroat'], from: ['top'], call: 'Mags: Behind you! Top of the street!' },
+      { foes: ['tin_sergeant', 'tin_dynamiter', 'tin_gunhand', 'tin_cutthroat'], from: ['depot', 'top'], call: "Mags: That's their sergeant. Both ends, drifter!", led: true },
     ],
     level: [5, 10],
-    count: 10,
+    count: 12,
     sites: 'raid',
     cue: 'bell_toll',
     reward: { money: 60, xp: 0.15, table: 'chest_7-9' },

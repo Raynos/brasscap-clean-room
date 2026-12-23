@@ -187,14 +187,26 @@ def shirt(t, colour, brass, level, open_to=1.36, roll=1.235, low=.98, band=True,
     arm = np.interp(y, [1.27, 1.31, 1.36, 1.60], [.40, .20, .172, .172]) - x
     neck = np.where(y > 1.44, (np.hypot(x / .066, (z + .004) / np.where(z > 0, .080, .036)) - 1) * .07, 1.)
     v = np.where((z > 0) & (y > open_to - .02), x - np.interp(y, [open_to, 1.50], [0, wide]), 1.)
-    out.append(hem(clip(f, np.minimum.reduce([arm, neck, v, y - low])), .004, lip=.002, dark=.7))
+    turn = .5 + .5 * np.cos(np.arctan2(f.P[:, 0], z + .01))
+    under = np.where((y > 1.44) & (x < .09), (1.578 - .066 * turn ** 1.3 - .016 if band else 1.510 + .055 * (1 - 2 * turn).clip(0)) - y, 1.)  # (the body of it ends inside the band, or inside the collar)
+    # (nor does it run inside the neck of the head that stands in it)
+    skin = np.minimum(t.neck_drum.rad(np.arctan2(f.P[:, 0], z + .01), y), .076)
+    clear = np.where((y > 1.48) & (x < .09), np.hypot(x, z + .01) - skin - .004, 1.)
+    out.append(hem(clip(f, np.minimum.reduce([arm, neck, v, y - low, under, clear])), .004, lip=.002, dark=.7))
     d = cover_of(out[-1:]).ease(2)
     if band:
         n = (40, 22, 12)[level]
         a = np.linspace(.42, 2 * np.pi - .42, n + 1)
         ahead = .5 + .5 * np.cos(a)
-        hug = t.neck_drum.rad(a, 1.55 + 0 * a) + .006 + .010 * ahead
-        rows = [d.c + np.stack([np.sin(a) * (hug + o), 1.548 - .045 * ahead ** 1.5 + h, np.cos(a) * (hug + o)], 1) for o, h in ((.010, -.040), (.008, -.022), (.004, -.002), (.001, .001), (-.002, -.003), (.001, -.020))]
+        # (it stands clear of the widest the neck gets anywhere behind it)
+        hug = np.max([t.neck_drum.rad(a, y + 0 * a) for y in (1.515, 1.53, 1.55, 1.57)], 0)
+        hug = np.minimum(hug, t.neck_drum.rad(a, 1.57 + 0 * a) + .020) + .009 + .012 * ahead
+        top = 1.578 - .066 * ahead ** 1.3
+
+        def ring(o, h):  # (its foot lies on the shirt, wherever that is wider than the neck)
+            r = np.maximum(hug + o, np.minimum(d.rad(a, np.minimum(top + h, top - .016)) + .003, hug + .026) if h < -.01 and o > 0.005 else 0)
+            return d.c + np.stack([np.sin(a) * r, top + h, np.cos(a) * r], 1)
+        rows = [ring(o, h) for o, h in ((.010, -.040), (.008, -.022), (.004, -.002), (.001, .001), (-.002, -.003), (.001, -.020))]
         out.append(turned(sheet(rows, colour * 1.05, 'linen', .86, t, both=True, shade=np.repeat([.7, 1., 1.1, .9, .6, .5], n + 1), W=kerchief_bones(np.array(rows).reshape(-1, 3)))))
     if level < 2 and buttons:
         for yy in np.arange(open_to - .015, 1.10, -.062):
@@ -239,7 +251,7 @@ def braces(t, over, colour, brass, level, waist=1.045):
     out = []
     for s in (1, -1):
         path = [[s * .078, waist, .13], [s * .083, 1.20, .14], [s * .088, 1.36, .11], [s * .092, 1.48, .02], [s * .078, 1.44, -.10], [s * .030, 1.33, -.14], [-s * .035, 1.20, -.12], [-s * .072, waist - .02, -.08]]
-        out.append(ribbon(globe, path, .031, colour, t, level, out=.004 + .002 * (s > 0)))
+        out.append(ribbon(globe, path, .031, colour, t, level, out=.0085 + .002 * (s > 0)))
         if level < 2:
             for x, y, z, w, h in ((s * .087, 1.325, .12, .046, .036), (s * .079, 1.095, .13, .036, .026)):
                 c = globe.at(np.array([[x, y, z]]) - globe.c, .013)[0]
@@ -262,7 +274,8 @@ def whistle(t, over, tin, cord, level):
     d = cover_of(over).ease(3)
     out = []
     for s in (1, -1):
-        L = [t.neck_drum.at(s * a, y, .012) for a, y in ((2.2, 1.560), (1.45, 1.545))] + [d.at_x(s * x, y, .007) for x, y in ((.066, 1.49), (.048, 1.42), (.026, 1.35), (.004, 1.292))]
+        down = np.linspace(1.485, 1.292, 13)  # (point by point over the cloth, or it dives under it between two of them)
+        L = [t.neck_drum.at(s * a, y, o) for a, y, o in ((2.2, 1.556, .030), (1.45, 1.535, .034))] + [d.at_x(s * np.interp(y, [1.292, 1.35, 1.42, 1.49], [.004, .026, .048, .066]), y, .0055) for y in down]
         P, T, N, U = tube(np.array(L), .0021, 4 if level < 2 else 3, cap=False)
         out.append(made(P, T, N, U * .02, cord, 'leather', .7, kerchief_bones(P)))
     a, b = d.at_x(.002, 1.296, .013), d.at_x(.004, 1.168, .013)
@@ -438,7 +451,7 @@ def coffee_pot(colour, iron, level=0):
 def sam(t, c, level):
     """off a chain gang and glad of it: a brick shirt, braces, baggy trousers tied into work boots, one iron still on the wrist"""
     top = shirt(t, c['shirt'], c['brass'], level, open_to=1.33, wide=.046, low=1.035, roll=1.205)
-    legs = wear.trousers(t, c['trousers'], into=.255, top=1.05, room=.016, blouse=.022)
+    legs = wear.trousers(t, c['trousers'], into=.255, top=1.05, room=.028, blouse=.016)
     d = cover_of(top + legs, low=.9)
     parts = top + legs + work_boots(t, c, level, .285) + waistband(t, legs[0], c['trousers'] * .85, c['brass'], level)
     parts += braces(t, top + legs + parts[-1:], c['belt'], c['brass'], level)
@@ -501,6 +514,9 @@ def amos(t, c, level):
     for p in [over[4]] + turned_:  # what lies under the collar's own fold is cut away, or its corners come through
         r = np.hypot(p.P[:, 0], p.P[:, 2] + .01) - t.neck_drum.rad(np.arctan2(p.P[:, 0], p.P[:, 2] + .01), 1.55)
         q = wear.take(p, (p.P[:, 1] < 1.462) | (r > .056) | (p.P[:, 2] < -.02))  # (at the back it lies close, and needs the coat below it)
+        p.P, p.T, p.N, p.U, p.more = q.P, q.T, q.N, q.U, q.more
+    for p in turned_:
+        q = wear.take(p, p.P[:, 1] < 1.478)
         p.P, p.T, p.N, p.U, p.more = q.P, q.T, q.N, q.U, q.more
     v = vest[0]
     q = wear.take(v, v.P[:, 1] < 1.472)

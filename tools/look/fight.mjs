@@ -1,0 +1,219 @@
+// The combat actors in isolation. Same fixed clock, bodies, weapons and terrain
+// for both takes. Capture only the body signal, without HUD, marks or damage.
+import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { browserUrl, connect } from '../media/cdp.mjs';
+
+const warning=[0,.08,.15,.38,.7,.9,.97,1];
+const hit=[0,.05,.09,.14,.2,.26,.32,.42];
+const walk=[0,.8,2.3,3.8,4.2,4.5,4.8,5.1];
+const fall=[0,.14,.31,.46,.63,.78,1,1.4];
+const pause=[0,.15,.32,.54,.8,1.1,1.35,1.6];
+const take=(who,action,times=warning)=>[who,action,times];
+const boss=(who,action,time=1)=>take(who,action,time===1?warning:[0,.08,.15,.4,.65*time,time-.14,time-.04,time]);
+const deacon='boss_deacon',bess='boss_bess',hobb='boss_ma_hobb',crowe='boss_crowe';
+const gun='tin_gunhand',rifle='tin_rifleman',rust='rustler_gun';
+const hero=(action,times)=>take('drifter',action,times);
+const shots={
+  release:[[bess,1.4],[crowe,1.2],[deacon,2.65]].map(([id,t])=>take(id,id===deacon?'bell':'steam',[0,.15,t*.43,t*.68,t-.08,t,t+.09,t+.24])),
+  profile:[boss(deacon,'bell',1.55),boss(bess,'steam'),boss(crowe,'charge'),boss(hobb,'kegs',1.8)],
+  bess:[boss(bess,'slam',1.2),boss(bess,'heavy'),boss(bess,'coals')],
+  crowe:[boss(crowe,'charge'),boss(crowe,'slam',1.1),boss(crowe,'shot')],
+  deacon:[boss(deacon,'shot'),boss(deacon,'fan'),boss(deacon,'bell',1.55)],
+  hobb:[boss(hobb,'throw',.9),boss(hobb,'kegs',1.8),boss(hobb,'slash')],
+  vents:[boss(bess,'steam'),boss(crowe,'steam'),boss(crowe,'rocks',1.4)],
+  blades:[boss(bess,'slash'),boss(crowe,'heavy',1.2),boss(crowe,'slash')],
+  stance:[deacon,bess,hobb,crowe].map(id=>take(id,'walk',walk)),
+  impacts:['head','arm','chest','leg'].map(zone=>take(gun,zone,hit)),
+  ground:[take(gun,'slope',fall),take(rifle,'step',fall),take(rust,'edge',fall)],
+  gang:[take(rifle,'cover',pause),take(gun,'reload',pause),take(rust,'retreat',pause)],
+  rally:[take(gun,'shout',pause),take(rifle,'panic',pause),take(rust,'stagger',fall)],
+  town:['amos','larkin','drifter'].map(id=>take(id,'shots',[0,.15,.44,.82,1.4,2.4,3.8,5])),
+  draw:[hero('draw',[0,.07,.14,.22,.3,.41,.53,.68]),hero('holster',[0,.09,.19,.27,.4,.5,.62,.73]),hero('moving reload',pause)],
+  drifter:['left','right','back'].map(side=>hero(side,hit)),
+  dodge:[hero('roll',[0,.09,.17,.25,.32,.42,.52,.65]),hero('landing',[0,.11,.22,.31,.39,.47,.58,.72]),hero('sabre',[0,.08,.18,.24,.275,.34,.39,.51])],
+  last:[hero('rise',[0,.14,.27,.38,.51,.63,.74,.86]),hero('last',fall),hero('fall',fall)],
+};
+
+function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildWeapon,fairAttack,reactionOf,Mob) {
+  const T=A.THREE,g=A.g,p=g.player;
+  const tick=g.cam.update.bind(g.cam);
+  let body,h,anim,clock,action,ground,gun,who,corpse,profile,baseline,release;
+  g.cam.update=(dt,pl)=>{
+    tick(dt,pl);
+    if(g.combat.held)g.combat.held.mesh.visible=false;
+    p.human.root.visible=false;
+  };
+  const flat=p.pos.clone();
+  const marks={bell:'bell',kegs:'blast',rocks:'rockfall',steam:'steam'};
+  window.start=(id,act,times)=>{
+    if(h)h.root.removeFromParent();
+    if(gun)gun.mesh.removeFromParent();
+    if(ground)ground.removeFromParent();
+    action=act;who=id;
+    const def=enemies.get(id);
+    body=def?new HumanBody(def,19):null;
+    h=body?.human??models[id];
+    anim=body?.anim??new HumanAnim(h);
+    if(baseline)anim.fight=undefined;
+    if(!body){anim.loose=1;anim.seed=17}
+    h.root.position.copy(flat);h.root.rotation.y=0;
+    g.gfx.scene.add(h.root);
+    const floor=['slope','step','edge'].includes(act);
+    corpse=null;
+    if(floor){
+      h.root.position.y+=1.1;
+      const m=new build.MeshBuilder();
+      if(act==='slope')m.box(0,-.1,0,4,.2,5,0x936c48);
+      else if(act==='step'){
+        m.box(0,-.24,0,4,.19,5,0x805130);
+        m.box(0,-.08,-1.12,4,.16,2.94,0xbf8454);
+      }else m.box(.96,-.09,0,2.48,.18,4,0x965331);
+      ground=new T.Mesh(m.geometry(),lit.makeLit({rim:.12,grain:true}));
+      ground.position.copy(h.root.position);
+      if(act==='slope')ground.rotation.x=-.26;
+      g.gfx.scene.add(ground);
+      const pos=h.root.position;
+      const groundY=(x,y,z)=>flat.y+1.1+(act==='slope'?(z-flat.z)*Math.tan(.26):
+        act==='step'?(z-flat.z>.35?-.145:0):x-flat.x<-.28?-1.1:0);
+      corpse=Object.assign(Object.create(Mob.prototype),{def,body,pos,lean:[0,0],leanTo:[0,0],
+        leanAt:-1,deadT:0,yaw:0,host:{physics:{groundY}}});
+    }
+    gun=null;
+    if(['draw','holster','moving reload','sabre'].includes(act)){
+      gun=buildWeapon(act==='sabre'?'sabre':'revolvers');
+      h.sockets.handR.add(gun.mesh);
+      anim.weapon=gun;anim.carry=act==='sabre'?'blade':'pistol';
+    }
+    if(act==='rise')anim.play('death_back');
+    if(act==='moving reload'||act==='retreat'){anim.speed=2;anim.moveAngle=act==='retreat'?Math.PI:0}
+    if(act==='landing'){anim.grounded=false;anim.vy=-3}
+    if(act==='holster'||act==='reload')anim.aim=1;
+    for(let i=0;i<90;i++)body?body.update(1/60):anim.update(1/60);
+    clock=0;
+    const windup=release?times[5]:times.at(-1);
+    if(act==='draw'){new BodyDraw(h,anim).draw(gun);anim.aim=1}
+    if(act==='holster'){new BodyDraw(h,anim).away(gun,()=>gun.mesh.removeFromParent());anim.aim=0}
+    if(act==='sabre')anim.play('slash_1',{land:{at:.275,hit:.35}});
+    if(act==='roll')anim.play('roll');
+    if(act==='rise')anim.play('rise_back',{speed:.95/.8});
+    if(act==='last')anim.play('death_back');
+    if(act==='fall')anim.play('death_fwd');
+    if(['left','right','back'].includes(act)){
+      const r=reactionOf('flinch',{left:1.57,right:-1.57,back:Math.PI}[act],true);
+      anim.play(r.clip,{mirror:r.mirror});
+    }
+    if(['head','arm','chest','leg'].includes(act))body.flinch(.82,0,act);
+    if(act==='stagger')body.stagger(1.57);
+    if(floor)body.die({slope:0,step:Math.PI,edge:1.57}[act]);
+    if(['heavy','slam','slash','coals','throw','charge','shot','fan'].includes(act)){
+      const kind={slam:'aoe',slash:'melee',heavy:'melee',coals:'spit',fan:'shot'}[act]??act;
+      body.attack(fairAttack({kind,anim:act,windup,shots:act==='fan'?6:id==='boss_crowe'?2:3,fuse:1.6}));
+      if(kind==='shot'){body.signal?.(act,windup);body.aim(1,0)}
+    }
+    if(marks[act])body.signal?.(marks[act],windup);
+    if(act==='retreat')body.aim(1,0);
+  };
+  window.frame=async t=>{
+    while(clock<t-1e-6){
+      const dt=Math.min(1/60,t-clock);
+      clock+=dt;
+      if(corpse){corpse.deadT=clock;corpse.lie(dt)}
+      if(action==='walk')body.setMove(clock>=4?1.8:0,0,0);
+      if(action==='landing'){
+        if(!anim.grounded&&clock>=.3)anim.land(5);
+        anim.grounded=clock>=.3;
+        h.root.position.y=flat.y+Math.max(0,1.1-clock*3.7);
+        if(anim.grounded)anim.vy=0;
+      }
+      if(action==='retreat'&&clock>=1&&clock-dt<1)body.fire();
+      body?body.update(dt):anim.update(dt);
+      h.face?.update(dt);
+    }
+    h.root.updateMatrixWorld(true);
+    const at=h.root.position.clone(),s=h.root.scale.y;
+    let angle=-.63,up=1,d=2.6,ahead=.05,rise=.25;
+    if(who.startsWith('boss_')){d=3.25;angle=-.48;up=1.14}
+    if(['slope','step','edge','rise','last','fall'].includes(action)){
+      d=5.1;angle=action==='edge'?.32:-1.19;up=.68;rise=1.45;
+      if(action==='edge')at.x-=.59*s;
+      else ahead=['fall','step'].includes(action)?.61:-.61;
+    }
+    if(['draw','holster','moving reload'].includes(action)){angle=-.98;d=2.19}
+    if(action==='roll'){angle=-1.16;d=3.56;up=.84}
+    if(action==='landing'){angle=-1.06;d=3.13}
+    if(action==='sabre'){angle=-.27;d=3.72}
+    if(release){angle=who==='boss_bess'?2.31:who==='boss_crowe'?-1.06:.76;d=2.98;rise=.16}
+    if(profile){angle=-Math.PI/2;d=4.04;rise=.1}
+    at.y+=up*s;at.z+=ahead*s;
+    const from=at.clone().add(new T.Vector3(d*Math.sin(angle)*s,rise,d*Math.cos(angle)*s));
+    g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:53,fovTall:53,fixed:true,blend:0});
+    if(!body)h.update(0,g.gfx.camera);
+    await M.step(2);
+  };
+  window.sheet=document.createElement('canvas');
+  const ctx=sheet.getContext('2d');
+  window.board=(name,rows)=>{
+    release=name.startsWith('release');
+    profile=name.startsWith('profile');
+    baseline=name.endsWith('before');
+    sheet.width=8*166;sheet.height=rows*380+44;
+    ctx.fillStyle='#1c1715';ctx.fillRect(0,0,sheet.width,sheet.height);
+    ctx.fillStyle='#ffe2b2';ctx.font='bold 22px system-ui';
+    ctx.fillText(name.replaceAll('_',' ').toUpperCase()+'    /    SIMULATED    402 × 874    3×',10,30);
+  };
+  window.expose=async(data,i,j,t,label)=>{
+    const img=new Image();img.src='data:image/jpeg;base64,'+data;await img.decode();
+    const x=166*i,y=44+j*380;
+    ctx.drawImage(img,x+1,y,164,356);
+    ctx.fillStyle='#ffe2b2';ctx.font='bold 14px system-ui';
+    ctx.fillText(!i?label.toUpperCase():t.toFixed(2)+' s',x+5,y+373,157);
+  };
+}
+const kit=name=>readFileSync('tools/media/'+name+'.js','utf8');
+const P=await connect(browserUrl(process.env.MEDIA_SESSION));
+try {
+  await P.viewport(402,874,3);
+  await P.initScript('window.__MEDIA_OPTS={touch:true,virtualNow:true};\n'+kit('init'));
+  await P.open('http://127.0.0.1:5311/?media&tier=phone&opening=none',{poll:true});
+  await P.eval([kit('runner'),kit('adapter'),kit('shots'),kit('clips'),readFileSync('tools/look/strips.js','utf8'),
+    "MEDIA.shots=MEDIA_SHOTS;MEDIA.clips=LOOK_STRIPS;window.ST=ST;MEDIA.start('strip/revolver-draw','p',{fast:true});void 0"].join('\n'));
+  if(await P.eval('MEDIA.done',180000)!=='done') throw Error(await P.eval('MEDIA.error'));
+  await P.eval(`(async()=>{
+    const M=MEDIA,A=M.A,g=A.g;
+    A.third(true);A.emptyStreet();A.marks(false);M.camFree();
+    const {makeFolk}=await import('/src/chars/folk/folk.ts');
+    const models={};
+    for(const id of ['drifter','amos','larkin'])models[id]=await makeFolk(id+'-h',{tier:g.gfx.tier.name,renderer:g.gfx.renderer});
+    (${studio})(A,M,await import('/src/chars/build.ts'),await import('/src/render/lit.ts'),
+      (await import('/src/chars/humanAnim.ts')).HumanAnim,models,
+      (await import('/src/game/mobs/body.ts')).HumanBody,(await import('/src/game/data/enemies.ts')).ENEMY_BY_ID,
+      (await import('/src/game/body-draw.ts')).BodyDraw,(await import('/src/chars/weapons.ts')).buildWeapon,
+      (await import('/src/game/mobs/fair-logic.ts')).fairAttack,(await import('/src/game/blows-logic.ts')).reactionOf,
+      (await import('/src/game/mobs/mob.ts')).Mob);
+  })()`,120000);
+  const [take,...names]=process.argv.slice(2);
+  const dir='.shots/motion/fight-'+take;
+  mkdirSync(dir,{recursive:true});
+  for(const name of names.includes('all')?Object.keys(shots):names){
+    const rows=shots[name];
+    await P.eval(`board('${name}  /  ${take}',${rows.length})`);
+    for(const [j,[who,act,times]] of rows.entries()){
+      await P.eval(`start('${who}','${act}',${JSON.stringify(times)})`);
+      for(const [i,t] of times.entries()){
+        await P.eval(`frame(${t})`,60000);
+        const photo=await P.shot(402,874,.5,90);
+        writeFileSync(dir+'/'+name+'-'+j+'-'+i+'.jpg',photo);
+        const label=who.replace(/^(boss_|tin_|rustler_)/,'')+' / '+act;
+        await P.eval(`expose('${photo.toString('base64')}',${i},${j},${t},'${label}')`);
+      }
+    }
+    const dest='docs/v3/build/choices/motion/fight-'+name+'-'+take+'-simulated.jpg';
+    for(const quality of [.82,.76,.7,.64,.58]){
+      const data=await P.eval("sheet.toDataURL('image/jpeg',"+quality+").split(',')[1]");
+      if(Buffer.byteLength(data,'base64')>=400000)continue;
+      writeFileSync(dest,Buffer.from(data,'base64'));
+      console.log(dest,Buffer.byteLength(data,'base64'));
+      break;
+    }
+  }
+} finally { P.close() }

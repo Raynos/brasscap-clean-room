@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { afterEach, describe, expect, it } from 'vitest';
 import { SUN_DIR } from './atmosphere';
 import { ROLE, keyAir, keyHandles, keyTo, pickKey, type Key } from './key';
-import { lights } from './lit';
+import { indoors, lights } from './lit';
 
 const key = (): Key => ({ dir: new THREE.Vector3(), col: new THREE.Color() });
 const at = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -11,6 +11,8 @@ afterEach(() => {
   lights.lights.length = 0;
   keyAir.sky = () => 1;
   keyAir.shaded = () => false;
+  indoors.mid.set(0, -9999, 0);
+  indoors.half.set(0, 0, 0);
 });
 
 describe('the light that draws a body’s edge', () => {
@@ -33,6 +35,14 @@ describe('the light that draws a body’s edge', () => {
     expect(k.dir.x).toBeLessThan(-0.9); // (the near one, however dark its paint)
     expect(k.col.r).toBeGreaterThan(0.8);
     expect(k.col.b).toBeLessThan(k.col.r * 0.2);
+  });
+
+  it('is a lamp in a room, though the probes see sky there, and the sun again at the door', () => {
+    indoors.mid.set(0, 2, 0);
+    indoors.half.set(4, 2, 3);
+    lights.add(at(-3, 2, 0), 0xffaa55, 8);
+    expect(pickKey(at(0, 1, 0), key()).dir.x).toBeLessThan(-0.8);
+    expect(pickKey(at(0, 1, 3.2), key()).dir.distanceTo(SUN_DIR)).toBeLessThan(1e-6);
   });
 
   it('still finds a lamp a long way off, fainter, and gives no edge with none', () => {

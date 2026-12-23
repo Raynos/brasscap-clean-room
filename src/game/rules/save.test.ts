@@ -3,6 +3,7 @@ import { bus } from '../../core/events';
 import { newGame, PlayerState } from './player-state';
 import {
   Autosave,
+  defaultStorage,
   deleteSave,
   LEGACY_KEYS,
   loadOrNew,
@@ -282,6 +283,94 @@ describe('autosave', () => {
     }
     expect(written).toBeGreaterThanOrEqual(1);
     auto.dispose();
+  });
+
+  it('warns once when a probe fits but autosaving fails and withdraws the warning on recovery', () => {
+    const disk = new MemoryStorage();
+    let full = true;
+    vi.stubGlobal('localStorage', {
+      getItem: (k: string) => disk.getItem(k),
+      removeItem: (k: string) => disk.removeItem(k),
+      setItem(k: string, value: string) {
+        if (full && value.length > 10) throw new DOMException('Full', 'QuotaExceededError');
+        disk.setItem(k, value);
+      },
+    });
+    try {
+      const notice = vi.fn();
+      const save = newGame();
+      const auto = new Autosave({ storage: defaultStorage(), world: WORLD, get: () => save, onStorageWarning: notice });
+      const attempt = () => {
+        save.money++;
+        auto.request();
+        vi.advanceTimersByTime(2500);
+      };
+      attempt();
+      attempt();
+      expect(notice.mock.calls).toEqual([[true]]);
+      expect(readSave(disk).data).toBeNull();
+      full = false;
+      attempt();
+      expect(readSave(disk).data?.money).toBe(save.money);
+      expect(notice.mock.calls).toEqual([[true], [false]]);
+      full = true;
+      attempt();
+      expect(notice).toHaveBeenCalledTimes(2);
+      expect(auto.saveNow()).toMatch(/Could not save/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it.each(['free', 'occupied', 'full'])('protects the only newer backup with a %s archive', (room) => {
+    const store = new MemoryStorage();
+    const future = JSON.stringify({ ...newGame(), v: SAVE_VERSION + 1, world: WORLD });
+    const olderArchive = JSON.stringify({ ...newGame(), v: SAVE_VERSION + 2, world: WORLD });
+    const archive = SAVE_KEY + '.newer';
+    store.setItem(SAVE_KEY, '{bad');
+    store.setItem(SAVE_KEY + '.bak', future);
+    if (room === 'occupied') store.setItem(archive, olderArchive);
+    const put = store.setItem.bind(store);
+    store.setItem = (k, v) => {
+      if (room === 'full' && k === archive) throw Error('full');
+      put(k, v);
+    };
+    deleteSave(store);
+    expect(store.getItem(SAVE_KEY + '.bak')).toBe(future);
+    for (const money of [1, 2, 3]) expect(writeSave(store, { ...newGame(), money }, WORLD)).toBe(true);
+    expect(store.getItem(archive)).toBe(room === 'free' ? future : room === 'occupied' ? olderArchive : null);
+    if (room === 'free') expect(JSON.parse(store.getItem(SAVE_KEY + '.bak')!).money).toBe(2);
+    else expect(store.getItem(SAVE_KEY + '.bak')).toBe(future);
+  });
+
+  it('warns once on refused writes and leaves the newer main intact', () => {
+    const store = new MemoryStorage();
+    const future = JSON.stringify({ ...newGame(), v: SAVE_VERSION + 1, world: WORLD });
+    store.setItem(SAVE_KEY, future);
+    deleteSave(store);
+    const notice = vi.fn();
+    const auto = new Autosave({ storage: store, world: WORLD, get: newGame, onStorageWarning: notice });
+    for (let i = 0; i < 2; i++) { auto.request(); vi.advanceTimersByTime(2500); }
+    expect(notice.mock.calls).toEqual([[true]]);
+    expect(store.getItem(SAVE_KEY)).toBe(future);
+  });
+
+  it('waits for the player to return after pagehide and visibility failures', () => {
+    const store = new MemoryStorage();
+    const put = store.setItem.bind(store);
+    const notice = vi.fn();
+    const auto = new Autosave({ storage: store, world: WORLD, get: newGame, onStorageWarning: notice });
+    store.setItem = () => { throw Error('quota'); };
+    auto.hide();
+    auto.hide();
+    expect(notice).not.toHaveBeenCalled();
+    auto.resume();
+    auto.resume();
+    expect(notice.mock.calls).toEqual([[true]]);
+    store.setItem = put;
+    auto.hide();
+    auto.resume();
+    expect(notice.mock.calls).toEqual([[true], [false]]);
   });
 
   it('flushes on demand', () => {

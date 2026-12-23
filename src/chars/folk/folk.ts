@@ -9,6 +9,7 @@ import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
 import { Face, Soft } from './face';
+import { prepareGrain } from './grain';
 import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
 import { lips } from './lips';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
@@ -57,7 +58,7 @@ export class Hang {
   }
 
   /** after the skeleton's matrices are up to date */
-  update(dt: number, root: THREE.Object3D): void {
+  update(dt: number, root: THREE.Object3D, hidden = false): void {
     const b = this.rig.bones[this.bone]!;
     _fist.copy(this.inHand).applyMatrix4(this.rig.bones[B.handR]!.matrixWorld);
     // a weight on a short wire: it is left behind when the fist moves off, and swings back
@@ -78,6 +79,8 @@ export class Hang {
     _m.compose(_fist, _q, root.getWorldScale(_size)).multiply(this.fromFist);
     _m.premultiply(_back.copy(b.parent!.matrixWorld).invert());
     _m.decompose(b.position, b.quaternion, b.scale);
+    // Only the carried prop uses this bone. The next update restores its scale.
+    if (hidden) b.scale.setScalar(.0001);
     b.updateWorldMatrix(false, true);
   }
 }
@@ -223,7 +226,7 @@ export class Folk implements Humanoid {
         if (inCloseUp === this) inCloseUp = null;
         console.warn(`${this.file.info.name} has no close-up pictures`, e);
       });
-    } else if (inCloseUp === this && !says && (!seen || far > CLOSE * 1.4 || this.facing < -0.2)) this.letGo();
+    } else if (inCloseUp === this && (!seen || (!says && (far > CLOSE * 1.4 || this.facing < -0.2)))) this.letGo();
   }
 
   private letGo(): void {
@@ -267,9 +270,14 @@ export class Folk implements Humanoid {
 
   /** after the skeleton is posed: choose the level, move the face, tell the materials where the head is */
   update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null): void {
+    // A hidden speaker still ages out even a late delivery. Skip the entire pose.
+    if (!this.root.visible) {
+      if (this.near !== 'none' || inCloseUp === this) this.keepNear(dt, Infinity);
+      return;
+    }
     const head = this.rig.bones[B.head]!;
     this.root.updateWorldMatrix(true, true);
-    this.hang?.update(dt, this.root);
+    this.hang?.update(dt, this.root, this.holds && this.sockets.handR.userData.gripCurl !== undefined);
     if (this.heard !== lips.n) {
       this.heard = lips.n;
       if (lips.who === this.who && lips.line) this.face.say(lips.line);
@@ -279,7 +287,10 @@ export class Folk implements Humanoid {
     // a hand hangs half curled, and shuts on what it is given
     const q = 1 - Math.exp(-dt * 40);
     const curl = .28 + .54 * (this.root.userData.runningGrip ?? 0);
-    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) this.face.grip[i] = this.face.grip[i]! + ((s.children.length || (i && this.holds) ? 1 : curl) - this.face.grip[i]!) * (dt ? q : 1);
+    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) {
+      const target = s.userData.gripCurl ?? (s.children.length || (i && this.holds) ? 1 : curl);
+      this.face.grip[i] += (target - this.face.grip[i]!) * (dt ? q : 1);
+    }
     _m.copy(head.matrixWorld).invert();
     this.h.toHead.value.copy(_m);
     const far = this.eyes(_eye).distanceTo(camera.position);
@@ -324,5 +335,6 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  return new Folk(await loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc')), o);
+  const [file] = await Promise.all([loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc')), prepareGrain()]);
+  return new Folk(file, o);
 }

@@ -484,6 +484,8 @@ export class BaseGfx {
     if (this.leeOf.size > 200) this.leeOf.clear();
   }
   private eye = 1;
+  /** How far the wind gets to the eye: 0 under rock. */
+  private blown = 1;
   /** A scene holds the eye at one opening from cut to cut; null: it opens and shuts by itself. */
   heldEye: number | null = null;
   /** What a scene has sharp: metres from the lens (0: everything), and how shallow it is, 0..1. */
@@ -551,7 +553,9 @@ export class BaseGfx {
 
   render(dt: number, time: number): void {
     atmo.uTime.value = time;
-    syncAir();
+    // (over a second, so the dust thins as he walks in and does not go out like a lamp)
+    this.blown += (THREE.MathUtils.smoothstep(skyAtPoint(this.camera.position), 0.02, 0.16) - this.blown) * Math.min(1, dt * 1.5);
+    syncAir(this.blown);
     placeHaze(this.camera.position);
     syncProbe();
     this.lamps.update(dt, this.camera.position, time);
