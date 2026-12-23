@@ -54,8 +54,19 @@ try {
         g.duels.start(st.def.id);
         return;
       }
-      const [x,z,y,yaw]=place==='lamp'?[166.7,76.6,121.5,250*Math.PI/180]:[230.5,97,undefined,Math.PI];
+      const [x,z,y]=place==='lamp'?[166.7,76.6,121.5]:[230.5,97,undefined];
+      let yaw=Math.PI;
       await A.put(M,x,z,yaw,y);
+      if(place==='lamp'){
+        // (they stand where the gallery is widest open and level, not in its walls)
+        const v=g.player.pos.clone(),open=[];
+        for(let i=0;i<72;i++){const a=i*Math.PI/36,d=v.clone().set(Math.sin(a),0,Math.cos(a));
+          open.push(Math.min(...[.5,1.1,1.7].map(h=>{const from=v.clone();from.y+=h;return g.physics.raycast(from,d,9)?.dist??9})));}
+        const wide=open.map((_,i)=>Math.min(...[-5,-4,-3,-2,-1,0,1,2,3,4,5].map(k=>open[(i+k+72)%72])));
+        yaw=wide.indexOf(Math.max(...wide))*Math.PI/36;
+        window.OPEN=[Math.round(yaw*180/Math.PI),+Math.max(...wide).toFixed(1)];
+        await A.put(M,x,z,yaw,y);
+      }
       window.HOLD={yaw:yaw+${process.env.LENS ? 0 : 0.55},pitch:-.2,boom:${process.env.LENS ? 4 : 5.2},clip:true};
       M.cam(HOLD);
       g.combat.setStance('melee');
@@ -69,6 +80,7 @@ try {
     MEDIA.start('hud/fight','p',{fast:true});
   })();true`);
   console.log('simulated phone', await p.eval('MEDIA.done.then(()=>[MEDIA.status,MEDIA.error,innerWidth,innerHeight,devicePixelRatio,MEDIA.A.g.gfx.tier.name])', 150000));
+  if (place === 'lamp') console.log('the widest way, degrees and metres', await p.eval('OPEN'));
   if (!(await p.eval('MEDIA.status==="done"'))) throw Error('the fight could not be set up');
   // (a card about the place may come up first: it is let go by)
   for (let i = 0; i < 60; i++) {
