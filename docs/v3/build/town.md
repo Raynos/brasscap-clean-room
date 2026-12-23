@@ -1,7 +1,5 @@
 # Town: the buildings
-
 ## What works
-
 - **Main Street.** Porches with real posts, beams, rafters and boards.
   Fronts with set-back doors and windows, casings, cornices and louvred
   shutters. Rooms behind the glass, and three you walk into.
@@ -20,9 +18,8 @@
   `setWellBroken(world.dresser.hinges, true)`. The garth has its tree,
   graves and beds. Church and tower are another lane's.
 - **Rims.** Rope, rocks and fence where a runner went over unwarned
-  (`rails-hand.ts`), each piece lapping the next. The hand rails of the
-  gallows at Perdition stop a body too. One can still jump them all.
-  `rails.world.test.ts` runs every fifth degree from every post.
+  (`rails-hand.ts`, `rails.world.test.ts`), and rails on the gallows. One
+  can still jump them all. The draw road's rocks lean with the bank.
 - **Rooms with things in use.** Telegraph office, sheriff's cell, company
   store, lamp room, bunkhouses, chapel, gunsmith and mercantile: beds slept
   in, coats and hats, prices on strings. The orchard bears apples; the
@@ -33,8 +30,8 @@
   jumping (`roofs.world.test.ts`).
 
 ## Measured
-
-Phone figures are simulated (402 x 874 at 3x, `?tier=phone`).
+Phone figures are simulated (402 x 874 at 3x, `?tier=phone`). Main Street's
+goal is 700,000 triangles. The draw road's rocks came later: not measured.
 
 | Lens, simulated phone | Triangles before | After | Draws |
 |---|---:|---:|---:|
@@ -49,31 +46,34 @@ Phone figures are simulated (402 x 874 at 3x, `?tier=phone`).
 | Perdition, the post | 324,170 | 392,670 | 143 |
 | Perdition, the hotel | 520,566 | 569,514 | same |
 
-Main Street is under its goal of 700,000 triangles.
-
 ## Still wrong
-
 - Nothing is solid on the bell that falls into the Cistern.
 - The mare still stops on two headings out of all: at the Needles (7
   degrees) and inside the Lazy K's smithy (142). The limit is two.
 - The Draw's edge by (100, 174) has one short guard; nobody ran over it.
 - The camps' trodden paths still lie on the cracked mud like a cloth: the
   colour fits now, but they hide the cracks under them.
-- The red wall of the Last Drop shows little grain from 2 m.
+- Draw road, by (55, 60): one guard rock hangs partly over the slope.
+- Never looked at in a picture: the last hand-set guards at Boot Hill, the
+  Draw, the Needles, Perdition and its gallows (8a0082dd, 8504e3e5, 959c4a0b,
+  10a68e1d, 62759275); Candlewick's shoring (15fcdc24); the railway points on
+  the simulated phone (on the desktop they were seen and good).
+- The red wall of the Last Drop shows little grain from 2 m. The store's
+  dress form is faceted, Rosa's rope coils look like single hoops from the
+  front, the gunsmith's side wall is dark, the cloister's drums are plain.
 - Each step on Main Street rises 11 cm, not 16: the walk is 34 cm up.
 - Left whole to a bullet: the saloon's inside balustrade, the outside
   stairs behind Main Street. Every bullet passes the rails in
   props/guards.ts, closed fences too.
 
 ## Hooks in other lanes' files
-
-physics.ts, fence.ts, dress.ts, placement.ts, headless.node.ts, lit.ts,
-light.ts, mat.ts, world.ts, logic.ts, combat.ts, mob.ts, mobs.ts,
+physics.ts, fence.ts, dress.ts, hinges.ts, placement.ts, headless.node.ts,
+lit.ts, light.ts, mat.ts, world.ts, logic.ts, combat.ts, mob.ts, mobs.ts,
 lariat.ts, rail.ts, rails-data.ts, rails-hand.ts, shopWorkers.ts,
-bell-front.ts, props/town.ts, props/backs.ts, props/prints.ts,
-extras/common.ts, extras/reopened.ts, extras/activities.ts,
-data/activities.ts, scatter.ts, runs.node.ts, runs.world.test.ts,
-rails.world.test.ts, props/dressing.ts.
+bell-front.ts, props/town.ts, props/backs.ts, props/prints.ts, extras/common.ts,
+extras/reopened.ts, extras/activities.ts, data/activities.ts, scatter.ts,
+runs.node.ts, runs.world.test.ts, rails.world.test.ts, props/dressing.ts, and
+the tests of placement, scatter and sort-rock.
 
 Next: a path for the camps that lets the mud's cracks through. Pictures:
 `docs/v3/build/choices/town/`.
