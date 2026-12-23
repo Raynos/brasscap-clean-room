@@ -1126,7 +1126,7 @@ export class HumanAnim {
       // The foot gets there before the blade. On the move the normal stride owns it.
       const cut = !travel && this.playing.some(p => p.name === 'slash_1' && !p.done);
       const lead = recoil ? (recoil.impact!.site === 'chest' ? -.33 : -.238) : cut ? .24 : this.lunge;
-      st.update(dt, this.phase, travel, heading, dyaw, hipYaw, run, sprint, lead, style);
+      st.update(dt, this.phase, travel, heading, dyaw, hipYaw, run, sprint, lead, style, !!this.shelter && this.human.look.coat === 'dress');
       this.stepped = st.stepped;
     } else st.unsettled = false;
     const ph = this.phase * TAU;

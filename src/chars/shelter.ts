@@ -29,11 +29,15 @@ export class StreetAlarm {
   hem(h: Humanoid) {
     const {rot:r,off} = h.rig;
     const gather = ease((-off[1]-.075)/.26);
+    const knee = Math.max(0,-Math.sin(r[B.thighL*3]),-Math.sin(r[B.thighR*3]));
+    const push = ease((knee-.3)/.58);
     for (const j of [B.coatB,B.coatL,B.coatR]) {
-      r[3*j] *= 1-.9*gather;
-      r[3*j+2] *= 1-.9*gather;
-      off[3*j+1] += Math.max(0,-off[1]-.055)*1.08;
-      off[3*j+2] += (j===B.coatB ? .18 : .25)*gather;
+      const back = j===B.coatB;
+      r[3*j] *= back ? .3 : .035;
+      r[3*j+2] *= .12;
+      off[3*j] += back ? 0 : (j===B.coatL ? .066 : -.066)*push;
+      off[3*j+1] += Math.max(0,-off[1]-.126)*1.045;
+      off[3*j+2] += back ? -.18+.2*gather : .041+.337*push;
     }
   }
 
