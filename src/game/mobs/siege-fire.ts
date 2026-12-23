@@ -25,7 +25,7 @@ export class RanchFire {
 
   begin(): void {
     this.clean();
-    this.next = 0.22;
+    this.next = 0.42;
     this.reply = 1.35;
     this.shots = this.cursor = 0;
   }
@@ -76,6 +76,17 @@ export class RanchFire {
       dir.subVectors(to, from).normalize();
       g.sound.cue('shot_revolver', from);
       g.vfx.muzzle(from, dir, 1);
+      if (distance > 30) {
+        // The pen rails and lintel hide a pistol at the far end of the Longrope.
+        // Let its powder smoke clear the fence and hang between reports.
+        const far = Math.min(1, (distance - 30) / 40);
+        g.vfx.glint(from, 0.4 + far * 0.62, 0.12, [5, 2.6, 0.65]);
+        g.vfx.burst(from, {
+          n: 6, dir, cone: 0.56, speed: [0.7, 2.1], up: 1.45, drag: 0.5,
+          life: [1.2, 2.35], size: [0.38, 0.45 + far * 0.6], grow: 3.1,
+          color: [0.86, 0.74, 0.58], alpha: 0.52,
+        });
+      }
       g.vfx.tracer(from, to, Math.min(0.092, 0.033 + distance * 0.0008), [6, 3.3, 1.15]);
       g.vfx.impact(to, out, 'wood');
       if (glass) this.pane(g);
