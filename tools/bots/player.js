@@ -595,6 +595,9 @@
   /** Go forward (or back) along the cars until `stop`. */
   const roofs = async (dir, stop, max = 90) => {
     const t0 = secs();
+    // g.player.speed is what the stick asks for: getting anywhere is measured on the car
+    let was = 1e9;
+    let gain = 9;
     let stuck = 0;
     while (!stop() && secs() - t0 < max && !g.state.dead) {
       if (g.story.director.scene) {
@@ -608,9 +611,14 @@
         await sleep(60);
         continue;
       }
-      const m = foes(9).find((x) => Math.abs(x.wpos.y - pl().y) < 2.2);
+      // (a man on the roof above is for when you are up there)
+      const lz = g.train.toLocal(v, pl(), new THREE.Vector3()).z;
+      gain += (Math.min(9, Math.abs(lz - was) / 0.07) - gain) * 0.4;
+      was = lz;
+      const m = foes(9).find((x) => Math.abs(x.wpos.y - pl().y) < 0.9 && (stuck < 3 || flat(x.wpos, pl()) < 2.6));
       if (m) {
         beat(m, { melee: true });
+        if (flat(m.wpos, pl()) > 2.6 && gain < 0.7) stuck++;
         await sleep(70);
         continue;
       }
@@ -624,7 +632,7 @@
       const l = g.train.toLocal(v, pl(), new THREE.Vector3());
       const s = Math.max(-0.5, Math.min(0.5, -l.x * 0.6));
       push(Math.sin(yaw) + Math.cos(v.yaw) * s, Math.cos(yaw) - Math.sin(v.yaw) * s);
-      stuck = g.player.speed < 0.7 && g.player.grounded ? stuck + 1 : 0;
+      stuck = gain < 0.9 && g.player.grounded ? stuck + 1 : 0;
       if (stuck > 8) {
         if (picked()?.kind === 'train' && picked().label === 'Climb up') hands.tap('interact');
         else hands.tap('jump');

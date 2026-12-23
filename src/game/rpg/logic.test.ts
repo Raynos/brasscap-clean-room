@@ -27,6 +27,7 @@ import {
   type Interactable,
 } from './logic';
 import { NPC_LOOKS } from './looks';
+import { postAt, TRAVEL_PRIORITY } from './posts';
 
 beforeEach(() => bus.clear());
 afterEach(() => bus.clear());
@@ -238,6 +239,21 @@ describe('interact picking', () => {
     expect(pickInteractable(list, 0, 0, 0, 1, 0)?.id).toBe('on');
     const tie = [mk('npc', 1, 0), mk('cage', 1, 0.2, { priority: 0.5 })];
     expect(pickInteractable(tie, 0, 0, 0, 1, 0)?.id).toBe('cage');
+  });
+
+  it('talks to Sato on the bank, not to the hitching post beside them', () => {
+    const at = TOWN_SPOTS.sato!;
+    const post = postAt('brasscap_halt')!;
+    const list: Interactable[] = [
+      { id: 'travel', pos: { x: post.x, y: 21.75, z: post.z }, radius: 3.2, label: 'Travel', priority: TRAVEL_PRIORITY, use() {} },
+      { id: 'sato', pos: { x: at.x, y: 21.75, z: at.z }, radius: 3, label: 'Talk', use() {} },
+    ];
+    for (let a = 0; a < 6.28; a += 0.4)
+      for (const r of [0.6, 1.5, 2.5]) {
+        const [x, z] = [at.x + Math.sin(a) * r, at.z + Math.cos(a) * r];
+        expect(pickInteractable(list, x, 21.8, z, -Math.sin(a), -Math.cos(a))?.id).toBe('sato');
+      }
+    expect(pickInteractable(list, post.x + 2, 21.8, post.z + 2.4, -1, 0)?.id).toBe('travel');
   });
 });
 

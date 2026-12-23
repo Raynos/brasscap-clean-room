@@ -6,6 +6,8 @@ import { POIS, type Poi } from '../../world/pois';
 
 /** Hitching posts stand here relative to their POI (Brasscap uses its own rail on Main Street). */
 export const TRAVEL_OFFSET = { dx: -3, dz: 3 };
+/** Under everything else in reach: pressing the button beside a person talks to them. */
+export const TRAVEL_PRIORITY = -0.9;
 /** ...except where that is a spire's talus: the Needles' post stands out on the level, looking at them. */
 export const TRAVEL_AT: Record<string, { dx: number; dz: number }> = { needles: { dx: -8, dz: 10 } };
 /** Brasscap's hitching rail on Main Street. */

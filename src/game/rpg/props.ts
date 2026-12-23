@@ -20,7 +20,7 @@ import { QUESTS } from '../data/quests';
 import type { Game } from '../game';
 import type { QuestLog } from '../quests/questlog';
 import type { Interactions } from './logic';
-import { BRASSCAP_RAIL, TRAVEL_AT, TRAVEL_OFFSET, travelSpotAt, type TravelSpot } from './posts';
+import { BRASSCAP_RAIL, TRAVEL_AT, TRAVEL_OFFSET, TRAVEL_PRIORITY, travelSpotAt, type TravelSpot } from './posts';
 
 export interface Placeholder {
   /** Quest interact id, or `travel:<poi>`. */
@@ -227,6 +227,8 @@ export class RpgProps {
       label: 'Travel',
       icon: 'horseshoe',
       kind: 'travel',
+      // a signpost never speaks over a person standing by it (Sato, on the bank)
+      priority: TRAVEL_PRIORITY,
       use: () => this.openMap(poiId),
     });
   }

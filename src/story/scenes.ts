@@ -34,7 +34,7 @@ export const SCENES: readonly SceneDef[] = [
     id: 'hand',
     length: 10,
     shots: [
-      { t: 0, frame: ['hand+0.05'], room: 0.3, az: 14, el: -4, fov: 34, push: 0.85 },
+      { t: 0, frame: ['hand+0.05'], room: 0.3, az: 14, el: -4, fov: 34, push: 0.85, tall: { frame: ['hand+0.05', 'sam+1.5'], room: 0.28, az: 4 } },
       { t: 3.2, frame: ['sam+1.6'], room: 0.36, az: -8, el: 3, fov: 34 },
       { t: 5.4, frame: ['you+1.4', 'bess+1.5'], room: 0.6, az: 78, el: 8, fov: 44, tall: { az: 25, el: 14 } },
     ],

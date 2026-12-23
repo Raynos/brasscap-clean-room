@@ -25,7 +25,7 @@ export const DRIFTERS: readonly Drifter[] = [
     id: 1,
     name: 'The sheepskin',
     sub: 'Good hands. Bad luck.',
-    look: { ...base, skin: 0x5e3a24, hair: 0x4a4440, beard: true, moustache: true, bulk: 1.12, shirt: 0x5a6270, pants: 0x4a4038, boots: 0x3a2618, gloves: 0xb08a4a, hat: 'stetson', hatCol: 0x7a4a26, hatBand: 0x3a2618, coat: 'cavalry', coatCol: 0x8a5228, coatTrim: 0xe0d2b0, bedroll: 0x6a4a30 },
+    look: { ...base, skin: 0x74492f, hair: 0x4a4440, beard: true, moustache: true, bulk: 1.12, shirt: 0x5a6270, pants: 0x4a4038, boots: 0x3a2618, gloves: 0xb08a4a, hat: 'stetson', hatCol: 0x7a4a26, hatBand: 0x3a2618, coat: 'cavalry', coatCol: 0x8a5228, coatTrim: 0xe0d2b0, bedroll: 0x6a4a30 },
   },
   {
     id: 2,

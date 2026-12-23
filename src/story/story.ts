@@ -146,8 +146,8 @@ export class Story implements System, Stage {
   /** What to press, for this player's hands. */
   keyName(a: 'dodge' | 'mount' | 'jump'): string {
     const touch = input.device === 'touch';
-    if (a === 'jump') return touch ? 'Tap Jump' : input.device === 'pad' ? 'A' : 'Press Space to jump';
-    if (a === 'dodge') return touch ? 'Tap Roll' : input.device === 'pad' ? 'B' : 'Press C to roll';
+    if (a === 'jump') return touch ? 'Tap the tall arrow to jump' : input.device === 'pad' ? 'Press A to jump' : 'Press Space to jump';
+    if (a === 'dodge') return touch ? 'Tap the double arrow to roll' : input.device === 'pad' ? 'Press B to roll' : 'Press C to roll';
     return touch ? 'Tap the saddle' : input.device === 'pad' ? 'Mount' : 'Press V beside the bay';
   }
 

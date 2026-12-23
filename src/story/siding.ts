@@ -3,11 +3,18 @@
 import * as THREE from 'three';
 import type { Game } from '../game/game';
 import { Actor } from './actors';
+import { lights } from '../render/lit';
 import { DRIFTERS } from './drifters';
 
 const FOV = 34;
 /** Main Street, below the title's camera. */
 const AT = { x: 228, z: 62 };
+/** A lamp held to each face, stronger for darker skin and a deeper hat, so all three read alike. */
+const FILL = (skin: number): number => {
+  const c = new THREE.Color(skin);
+  const lum = 0.21 * c.r + 0.72 * c.g + 0.07 * c.b;
+  return THREE.MathUtils.clamp(0.26 / lum, 0.4, 5);
+};
 
 export function showSiding(game: Game, onPick: (id: number) => void): void {
   const g = game;
@@ -17,6 +24,7 @@ export function showSiding(game: Game, onPick: (id: number) => void): void {
     a.anim.carry = 'none';
     return a;
   });
+  const fill = DRIFTERS.map((d) => lights.add(new THREE.Vector3(), 0xffe0bc, 2.6, { priority: 8, intensity: FILL(d.look.skin) }));
   const focus = new THREE.Vector3(AT.x, y, AT.z);
   let t = 0;
   g.hud.root.classList.add('at-title');
@@ -31,6 +39,8 @@ export function showSiding(game: Game, onPick: (id: number) => void): void {
     people.forEach((p, i) => {
       p.root.position.set(AT.x + (1 - i) * gap, g.terrain.heightAt(AT.x + (1 - i) * gap, AT.z), AT.z);
       p.update(real);
+      // under the eye line and to one side, where it gets in beneath the brim
+      fill[i]!.pos.set(p.root.position.x + 0.45, p.root.position.y + 1.62, AT.z - 0.85);
     });
     cam.position.set(AT.x + Math.sin(t * 0.3) * 0.05, y + 1.15, AT.z - d);
     cam.lookAt(AT.x, y + 1.05, AT.z);
@@ -46,6 +56,7 @@ export function showSiding(game: Game, onPick: (id: number) => void): void {
   const end = (id: number) => {
     removeEventListener('keydown', key, true);
     for (const p of people) p.dispose();
+    for (const l of fill) lights.remove(l);
     el.remove();
     onPick(id);
   };

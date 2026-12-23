@@ -51,6 +51,8 @@
 #ui.at-title > .siding { visibility: visible !important; }
 .siding { position: absolute; inset: 0; z-index: 91; display: grid; grid-template-columns: repeat(3, 1fr); font-family: var(--f-body); }
 .siding button { background: none; border: 0; color: var(--cream); pointer-events: auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; padding: 0 6px calc(var(--sb) + 28px); gap: 4px; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
+.siding button:focus { outline: none; }
+.siding button:focus-visible b { text-decoration: underline; text-underline-offset: 5px; }
 .siding button b { font: 600 17px/1.2 var(--f-title); color: var(--brass-hi); }
 .siding button span { font-size: 13px; min-height: 2.6em; }
 .siding h2 { position: absolute; left: 0; right: 0; top: calc(var(--st) + 7%); margin: 0; text-align: center; font: 600 24px/1.2 var(--f-title); text-shadow: 0 1px 3px #000, 0 0 12px #000; }

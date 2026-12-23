@@ -345,7 +345,7 @@ export class Rpg implements System {
 
     // the prompt and the interact button
     let best: Interactable | null = null;
-    if (!this.panels.isOpen && !g.state.dead && !this.travelling) {
+    if (!this.panels.isOpen && !g.state.dead && !this.travelling && !g.story?.opening.busy) {
       const f = pl.forward;
       best = this.interact.pick(pl.pos.x, pl.pos.y, pl.pos.z, f.x, f.z);
     }

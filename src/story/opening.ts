@@ -10,12 +10,20 @@ import type { Mob } from '../game/mobs/mob';
 import type { Vehicle } from '../game/train';
 import { input } from '../input';
 import { lookFor } from '../chars/looks';
+import { atmo } from '../render/atmosphere';
+import { lights, type PointLight } from '../render/lit';
 import { SAM_ABOARD } from './drifters';
 import { ahead, ducked, FLOOR, lost, type OpeningMode, RUN, startS, WARN } from './opening-logic';
 import type { Story } from './story';
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
+/** Storm light: the open line, the bore, and a wet haze that sets each car and cliff behind the last. */
+const OPEN = 0.54;
+/** Down in the gorge the sun never comes: the bank is lifted to read. */
+const BANK = 0.9;
+const BORE = 0.5;
+const HAZE = 0.0075;
 /** Which cars the lookouts stand on (from the engine: 0), and how far along. */
 const LOOKOUTS: readonly [car: number, z: number][] = [[5, 1.5], [3, 0], [2, 1]];
 
@@ -37,14 +45,25 @@ export class Opening {
   private mouth = 0;
   /** Pushing at the freight on a flatcar and getting nowhere (s). */
   private stopped = 0;
-  private told = false;
+  private tellAt = 0;
+  private called = false;
+  private wasZ = 0;
+  private gain = 0;
   caught = 0;
+  /** A lantern on the near end of every car: the next roof, and the gap before it. */
+  private lanterns: { car: number; post: THREE.Group; light: PointLight }[] = [];
+  private clear = atmo.uFogDensity.value;
 
   constructor(
     private readonly g: Game,
     private readonly st: Story,
   ) {
     bus.on('player:roll', () => (this.sinceRoll = 0));
+  }
+
+  /** In the water, or under the title: nothing to press. */
+  get busy(): boolean {
+    return this.on && this.wet;
   }
 
   start(mode: OpeningMode): void {
@@ -82,10 +101,50 @@ export class Opening {
     const y = coach.model.decks.at(-1)!.y;
     const looks = ['townswoman_a', 'townsman_b', 'miner'];
     looks.forEach((k, i) => this.st.cast.bring(`coach${i}`, lookFor(k), 40 + i, coach.node).at(i % 2 ? 0.7 : -0.7, y, 1.6 - i * 1.6, i % 2 ? Math.PI / 2 : -Math.PI / 2).anim.play('sit', { exclusive: false }));
+    this.hang();
     this.storm(true);
     this.st.later(2.6, () => this.st.page.black(0, 1.4));
     this.st.later(3.2, () => this.st.page.hint('Go on', 'Along the roofs, to the engine', 3.5));
     this.st.later(5.5, () => this.st.bark('1.01'));
+  }
+
+  private hang(): void {
+    const iron = new THREE.MeshBasicMaterial({ color: 0x1c1512 });
+    const glass = new THREE.MeshBasicMaterial({ color: new THREE.Color(3.2, 1.9, 0.7) });
+    const pole = new THREE.CylinderGeometry(0.025, 0.035, 0.8, 5).translate(0, 0.4, 0);
+    const cap = new THREE.ConeGeometry(0.13, 0.12, 6).translate(0, 1.06, 0);
+    const pane = new THREE.CylinderGeometry(0.075, 0.09, 0.2, 6).translate(0, 0.9, 0);
+    this.g.train.vehicles.forEach((v, car) => {
+      const top = v.model.decks[0];
+      if (!top || car === 0) return;
+      const post = new THREE.Group();
+      post.add(new THREE.Mesh(pole, iron), new THREE.Mesh(cap, iron), new THREE.Mesh(pane, glass));
+      // (a roof falls away from its walk: near the middle, and sunk a little into the slope)
+      post.position.set(-0.62, top.y - 0.14, top.minZ + 0.25);
+      v.node.add(post);
+      this.lanterns.push({ car, post, light: lights.add(new THREE.Vector3(0, -9999, 0), 0xffb35c, 9, { priority: 3, flicker: 0.18, intensity: 1.1 }) });
+    });
+  }
+
+  /** The lamps that matter burn: the car underfoot and the next two. The rest are only glass. */
+  private lamplight(): void {
+    const tr = this.g.train;
+    const on = tr.riding ?? this.safeOn;
+    const here = on ? tr.vehicles.indexOf(on) : 7;
+    for (const l of this.lanterns) {
+      const near = l.car <= here && l.car >= here - 2;
+      if (near) this.g.train.toWorld(tr.vehicles[l.car]!, _w.copy(l.post.position).setY(l.post.position.y + 0.95), l.light.pos);
+      else l.light.pos.set(0, -9999, 0);
+    }
+  }
+
+  private douse(): void {
+    for (const l of this.lanterns) {
+      l.post.removeFromParent();
+      for (const m of l.post.children) (m as THREE.Mesh).geometry.dispose();
+      lights.remove(l.light);
+    }
+    this.lanterns.length = 0;
   }
 
   private put(v: Vehicle, local: THREE.Vector3): void {
@@ -115,6 +174,7 @@ export class Opening {
     this.t += dt;
     this.sinceRoll += dt;
     this.weather(dt);
+    this.lamplight();
     if (this.wet) return;
     // nobody dies up here
     g.state.save.hp = Math.max(g.state.save.hp, Math.ceil(g.state.maxHp * FLOOR));
@@ -135,9 +195,14 @@ export class Opening {
     }
 
     // ---- the freight on a flatcar has no way round: say so once
-    this.stopped = freight(tr.riding) && input.moveY > 0.4 && pl.speed < 0.8 ? this.stopped + dt : 0;
-    if (this.stopped > 0.5 && !this.told) {
-      this.told = true;
+    // (pl.speed is what the stick asks for; this is what the boots get, along the car)
+    const on2 = tr.riding;
+    const z = on2 ? tr.toLocal(on2, pl.pos, _v).z : 0;
+    this.gain += ((Math.abs(z - this.wasZ) / Math.max(dt, 1e-3)) - this.gain) * Math.min(1, dt * 8);
+    this.wasZ = z;
+    this.stopped = freight(on2) && input.moveY > 0.4 && this.gain < 0.8 ? this.stopped + dt : 0;
+    if (this.stopped > 0.5 && this.t > this.tellAt) {
+      this.tellAt = this.t + 8;
       this.st.page.hint('Over the top', this.st.keyName('jump'), 3);
     }
 
@@ -239,6 +304,7 @@ export class Opening {
     this.wet = true;
     this.st.page.black(1, 0);
     this.st.cast.clear();
+    this.douse();
     g.train.hold(null);
     const pl = g.player;
     pl.anim.stopAll();
@@ -267,6 +333,7 @@ export class Opening {
       this.rain = null;
       g.gfx.fx.exposure = 1;
       g.gfx.fx.desat = 0;
+      atmo.uFogDensity.value = this.clear;
       return;
     }
     const n = 420;
@@ -287,12 +354,18 @@ export class Opening {
   /** On the bank it is still blowing; the lift comes up out of the top of it. */
   private under(dt: number): void {
     if (!this.rain) this.storm(true);
+    if (!this.called) {
+      // paid for, and waiting: nobody stands a quarter of a minute in the rain for a cage
+      this.called = true;
+      this.g.rides.lift('long_drop')?.park(0);
+    }
     this.t += dt;
     const up = THREE.MathUtils.smoothstep(this.g.player.pos.y, 60, 190);
     this.weather(dt);
     const fx = this.g.gfx.fx;
-    fx.exposure = THREE.MathUtils.lerp(Math.max(0.42, fx.exposure), 1, up);
+    fx.exposure = THREE.MathUtils.lerp(Math.max(BANK, fx.exposure), 1, up);
     fx.desat = 0.4 * (1 - up);
+    atmo.uFogDensity.value = THREE.MathUtils.lerp(HAZE, this.clear, up);
     this.rain!.visible = up < 0.6;
   }
 
@@ -310,8 +383,9 @@ export class Opening {
       this.st.later(0.8 + Math.random(), () => g.sound.cue('thunder_far'));
     }
     this.flash = Math.max(0, this.flash - dt * 3.5);
-    g.gfx.fx.exposure = (inside ? 0.75 : 0.3) + this.flash * this.flash * 1.6;
+    g.gfx.fx.exposure = (inside ? BORE : this.on ? OPEN : BANK) + this.flash * this.flash * 1.6;
     g.gfx.fx.desat = 0.45;
+    atmo.uFogDensity.value = HAZE;
   }
 }
 

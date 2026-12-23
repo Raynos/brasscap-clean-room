@@ -98,6 +98,28 @@ export class StoryPage {
     }
     this.el.hint.classList.add('on');
     this.hintLeft = secs;
+    this.clearOf();
+  }
+
+  /**
+   * The big words go under whatever the HUD has up in the middle of the picture (the tracker, a foe's
+   * card, a lesson), wherever this layout keeps it: measured, so no width can print one on another.
+   */
+  private clearOf(): void {
+    const h = this.el.hint;
+    const ui = h.closest('#ui');
+    if (!ui) return;
+    h.style.top = '';
+    const mine = h.getBoundingClientRect();
+    const all = ui.getBoundingClientRect();
+    let y = mine.top;
+    for (const sel of ['.tracker .q', '.coach.on', '.target.on', '.vitals']) {
+      for (const el of ui.querySelectorAll(sel)) {
+        const r = el.getBoundingClientRect();
+        if (r.height && r.right > mine.left - 6 && r.left < mine.right + 6 && r.bottom + 10 > y && r.top < y + mine.height + 10) y = r.bottom + 10;
+      }
+    }
+    if (y !== mine.top) h.style.top = `${y - all.top}px`;
   }
 
   /** The name of the thing, over black. */
