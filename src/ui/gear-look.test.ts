@@ -90,6 +90,14 @@ it('keeps the shipped face, rides on the copied bones and never edits the real c
   const file = await unpack(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer);
   const h = new Folk({ ...file, base: '', astc: false, color: new THREE.Texture(), detail: new THREE.Texture(), locks: new THREE.Texture() },
     { look: DRIFTERS[0].look });
+  const fetchGear = vi.spyOn(globalThis, 'fetch').mockResolvedValue(
+    new Response(Uint8Array.from(readFileSync('public/people/drifter-h.gear'))));
+  try {
+    await h.dress({ hat: 'hat_campaign', coat: null, boots: null });
+    expect(fetchGear).toHaveBeenCalledOnce();
+  } finally {
+    fetchGear.mockRestore();
+  }
   const wear = h.root.children.find(o => o.name.endsWith('.mid.wear')) as THREE.SkinnedMesh;
   const index = wear.geometry.index!;
   const disposed = vi.fn();
@@ -100,11 +108,17 @@ it('keeps the shipped face, rides on the copied bones and never edits the real c
     expect(copy.children.find(o => o.name.endsWith('.mid.flesh'))?.visible).toBe(true);
     const changed = copy.getObjectByName(wear.name) as THREE.SkinnedMesh;
     expect(changed.geometry.index!.count).toBeGreaterThan(0);
-    expect(changed.geometry.index!.count).toBeLessThan(index.count);
-    const kit = copy.children.at(-1) as THREE.SkinnedMesh;
-    expect(kit.skeleton.bones[0]).toBe(bones.hips);
-    expect(kit.skeleton.bones[0]).not.toBe(h.rig.root);
+    expect(changed.geometry).not.toBe(wear.geometry);
+    const points = changed.geometry.getAttribute('position').array;
+    const original = wear.geometry.getAttribute('position').array;
+    // The hat and its replacement can share the same triangle topology.
+    expect(points.length !== original.length || points.some((v,i) => v !== original[i]), id).toBe(true);
+    expect(changed.skeleton.bones[0]).toBe(bones.hips);
+    expect(changed.skeleton.bones[0]).not.toBe(h.rig.root);
+    const released = vi.fn();
+    changed.geometry.addEventListener('dispose', released);
     close();
+    expect(released).toHaveBeenCalledOnce();
     expect(wear.geometry.index).toBe(index);
     expect(wear.visible).toBe(true);
     expect(disposed).not.toHaveBeenCalled();
