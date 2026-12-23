@@ -12,6 +12,7 @@ import './bugle.css';
 import { BUGLE, cutUrl, issues } from '../game/extras/editions';
 import './timetable.css';
 import { dailyNotice } from './notices';
+import { hintDevice } from './hint-device';
 import { PanelFocus } from './panel-focus';
 import { GunGuide } from './gun-guide';
 import { bus } from '../core/events';
@@ -38,8 +39,9 @@ import { buildMarks, MapRenderer, poiGlyph, ZONE_M, type MapMark, type MapView }
 import { buildRecords, playTime, trackRecords, type RecordSection, type RecordsView } from './records';
 
 /** The word for pressing on screen, in the device in hand's terms. */
-function tapWord(): string {
-  return input.device === 'touch' ? 'Tap' : 'Click';
+function tapWord(root: HTMLElement): string {
+  const d = hintDevice(input.device, root);
+  return d === 'touch' ? 'Tap' : d === 'pad' ? 'Press A' : 'Click';
 }
 
 function woodcut(id: string): string {
@@ -548,7 +550,7 @@ export class Panels {
     const lp = loadPrefs();
     this.prefs = lp.prefs;
     this.applyPrefs(lp.saved);
-    this.ctlDevice = input.device;
+    this.ctlDevice = hintDevice(input.device, this.ui);
     trackRecords(deps.state);
 
     this.root.insertAdjacentHTML(
@@ -664,7 +666,7 @@ export class Panels {
       this.mapDirty = true;
     }
     // the controls page opens on the device in hand
-    if (name === 'pause') this.ctlDevice = input.device;
+    if (name === 'pause') this.ctlDevice = hintDevice(input.device, this.ui);
     this.show(was === null);
   }
 
@@ -1640,7 +1642,7 @@ export class Panels {
       detail,
       key: s ? `b${this.selBag}:${s.id}` : '',
       foot,
-      empty: this.emptyHtml('bags', 'Saddlebags', `${tapWord()} an item to inspect it, use it or put it on.`),
+      empty: this.emptyHtml('bags', 'Saddlebags', `${tapWord(this.ui)} an item to inspect it, use it or put it on.`),
     });
   }
 
@@ -2681,7 +2683,7 @@ export class Panels {
     } else if (s.k === 'line') {
       body = `<p class="dl-text"><span class="a"></span><span class="b"></span></p>`;
       const last = t.i === t.steps.length - 1;
-      const cue = `${tapWord()} ${last ? 'to finish' : 'to continue'}`;
+      const cue = `${tapWord(this.ui)} ${last ? 'to finish' : 'to continue'}`;
       acts = `${trade}<button type="button" class="dl-more" data-act="dlgnext" aria-label="${cue}">${this.cueSeen ? '' : cue}<i></i></button>`;
       if (last && t.aside?.choices.length) acts = t.aside.choices.map((c, i) =>
         `<button type="button" class="pb grow" data-act="aside" data-arg="${i}">${esc(c.label)}</button>`).join('');
