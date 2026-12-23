@@ -196,14 +196,16 @@ export class Game {
     let worldProgress = 0, showingWorld = false;
     if (entry) {
       const flags = new URLSearchParams(location.search);
-      g.terrain.prime(entry.answer.then(a => a.what === 'new' && !flags.has('opening')), () => {
-        performance.mark('boot:fields');
-        if (!flags.has('kit') && !flags.has('cost') && !flags.has('natoff') && !flags.has('natlog'))
-          placement = prepareWorld(g.terrain, packs, f => {
-            worldProgress = f;
-            if (showingWorld) onWorld(f);
-          });
-      });
+      const fields = g.terrain.prime(entry.answer.then(a => a.what === 'new' && !flags.has('opening')));
+      // Fetch the script alongside its inputs. Start placing as soon as
+      // the survey is ready, even if the mesh or the choice is still pending.
+      const inputs = Promise.all([fields.then(() => performance.mark('boot:fields')), packs]);
+      void inputs.catch(() => {}); // load() and packs report errors even without a worker
+      if (!flags.has('kit') && !flags.has('cost') && !flags.has('natoff') && !flags.has('natlog'))
+        placement = prepareWorld(g.terrain, inputs, f => {
+          worldProgress = f;
+          if (showingWorld) onWorld(f);
+        });
     }
     const answer = await entry?.answer;
     performance.mark('boot:choice ready');
