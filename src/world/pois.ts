@@ -53,7 +53,7 @@ export const POIS: Poi[] = [
   { id: 'pruitt_homestead', name: 'Pruitt Homestead', kind: 'landmark', region: 'telegraph_hill', x: 142, z: 72 },
   { id: 'telegraph_hill', name: 'Telegraph Hill', kind: 'vista', region: 'telegraph_hill', x: 78, z: 32 },
   { id: 'needles', name: 'The Needles', kind: 'landmark', region: 'needles', x: 440, z: 44, travel: true },
-  { id: 'longrope_north', name: 'The Longrope', kind: 'landmark', region: 'needles', x: 382, z: 86 },
+  { id: 'longrope_north', name: 'The Longrope', kind: 'landmark', region: 'needles', x: 374, z: 75 },
   { id: 'draw_bridge', name: 'Coach Bridge', kind: 'landmark', region: 'draw', x: 138, z: 132 },
   { id: 'draw_head', name: "Devil's Staircase", kind: 'landmark', region: 'draw', x: 20, z: 52 },
   // ---- East Mesa

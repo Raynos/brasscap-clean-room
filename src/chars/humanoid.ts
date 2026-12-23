@@ -128,6 +128,8 @@ export interface Humanoid {
   stowed?: WeaponModel;
   /** Vertices of the four right fingers, first and past the last (they open for a grip: game/body-draw.ts). */
   fingersR?: [number, number];
+  /** A body with levels of detail and a face of its own is told where it is seen from, once a frame, after it is posed. */
+  update?(dt: number, camera: THREE.Camera, lookAt?: THREE.Vector3 | null): void;
 }
 
 /** The head is drawn this much larger than the skeleton's, about the top of the neck. */

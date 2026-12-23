@@ -105,7 +105,6 @@ export class Train implements System {
   private safe = new THREE.Vector3();
   private safeOn: Vehicle | null = null;
   private hopT = 0;
-  private boomWas = 4;
   private anchors: { x: number; y: number; z: number }[] = [];
   private cabPos = { x: 0, y: 0, z: 0 };
   private beam: THREE.ShaderMaterial;
@@ -560,15 +559,9 @@ export class Train implements System {
     // look over the cab roof and down the line
     const cam = this.g.cam;
     if (on) {
-      this.boomWas = cam.boom;
-      cam.boom = 10.5;
-      cam.pivotUp = 2.9;
-      cam.yaw = this.loco.yaw;
-      cam.pitch = -0.2;
-    } else {
-      cam.boom = this.boomWas;
-      cam.pivotUp = 0;
-    }
+      cam.director.ask('train', { rank: 'ride', arm: 10.5, lift: 2.9 });
+      cam.director.cutTo(this.loco.yaw, -0.2);
+    } else cam.director.drop('train');
     if (on) {
       bus.emit('toast', { text: 'Stick forward to open her up, back to ease off. Dodge to let go.', kind: 'info' });
       this.pull();
@@ -603,7 +596,7 @@ export class Train implements System {
       const c = Math.cos(dyaw);
       const s = Math.sin(dyaw);
       pl.carry(was.pos.x + rx * c + rz * s, pl.pos.y + (was.pos.y - was.ppos.y), was.pos.z - rx * s + rz * c, dyaw);
-      this.g.cam.yaw += dyaw;
+      this.g.cam.director.carry(dyaw);
     }
   }
 

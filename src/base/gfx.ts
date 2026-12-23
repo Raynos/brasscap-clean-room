@@ -24,6 +24,7 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
+import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
 import { smallBase } from '../world/small';
 import { terrainBase } from '../world/terrain';
@@ -101,7 +102,7 @@ const _footP = new THREE.Vector3();
 /** The game's renderer and frame (`game.gfx`), made by `newGfx`. */
 export class BaseGfx {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 1600);
+  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 20000);
   readonly tier: Tier;
   /** The sun's shadow maps; the game sets `farDirty` when the static world is built. */
   readonly shadows: any;
@@ -357,17 +358,74 @@ export class BaseGfx {
     mesh.name = 'feet';
     return mesh;
   })();
+  /** The game says whether something close by stands between a point and the sun. */
+  sunBlocked: ((p: THREE.Vector3) => boolean) | null = null;
+  // Someone who stands in the shade of a house has no sun to block, and so no shadow: on a street
+  // half in the sun, the posts had long ones and the people none. But the bright sky low in the west
+  // still comes from one side, and a body stands in its way. So where something near has taken the
+  // sun, a figure lays a long soft shade the same way, fading as it goes.
+  private lee = (() => {
+    const g = new THREE.PlaneGeometry(1, 1, 1, 5);
+    g.rotateX(-Math.PI / 2);
+    g.translate(0, 0, 0.5);
+    g.setAttribute('k', new THREE.InstancedBufferAttribute(new Float32Array(16), 1));
+    const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
+    m.colorNode = vec3(0.05, 0.02, 0.05);
+    const z = positionGeometry.z;
+    // (narrow at the boots, broad at the shoulder, softer all the way out)
+    const side = positionGeometry.x.abs().mul(2);
+    const edge = mix(float(0.42), float(0.72), smoothstep(0, 0.6, z));
+    m.opacityNode = float(1).sub(smoothstep(edge.mul(float(1).sub(z.mul(0.7).add(0.25))), edge.add(z.mul(0.2)), side)).mul(float(1).sub(smoothstep(0.35, 1, z))).mul(smoothstep(0, 0.04, z)).mul(attribute('k', 'float'));
+    m.polygonOffset = true;
+    m.polygonOffsetFactor = -3;
+    m.polygonOffsetUnits = -3;
+    const mesh = new THREE.InstancedMesh(g, m, 16);
+    mesh.frustumCulled = false;
+    mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    mesh.renderOrder = 1;
+    mesh.name = 'lee';
+    return mesh;
+  })();
+  /** By body: how much of its shade in the lee is laid now, and what it is easing to. */
+  private leeOf = new Map<number, { k: number; to: number; due: number; rise: number }>();
+  private placeLee(n: number, id: number, x: number, y: number, z: number, half: number, fade: number): void {
+    let l = this.leeOf.get(id);
+    if (!l) this.leeOf.set(id, (l = { k: 0, to: 0, due: 0, rise: 0 }));
+    const L = 6;
+    const h = Math.hypot(SUN_DIR.x, SUN_DIR.z);
+    const dx = -SUN_DIR.x / h;
+    const dz = -SUN_DIR.z / h;
+    // (a ray or two for one body every quarter of a second)
+    if (this.stat.frames >= l.due) {
+      l.due = this.stat.frames + 14 + (id % 5);
+      l.to = this.sunBlocked && skyAtPoint(_footP.set(x, y + 1, z)) > 0.25 && this.sunBlocked(_footP.set(x, y + 0.45, z)) ? 1 : 0;
+      // laid along the ground as it lies: from the feet to where its far end comes down
+      if (l.to) l.rise = THREE.MathUtils.clamp((this.floorOf?.(_footP.set(x + dx * L, y + 1.6, z + dz * L)) ?? y) - y, -1.2, 1.2);
+    }
+    l.k += (l.to - l.k) * 0.12;
+    const at = this.lee.geometry.attributes.k;
+    if (l.k < 0.02 || fade < 0.02) {
+      at.setX(n, 0);
+      this.lee.setMatrixAt(n, _footM.makeScale(0, 0, 0));
+      return;
+    }
+    const w = THREE.MathUtils.clamp(half * 2.2, 0.8, 2.6);
+    // x across, z along (its columns are where each axis goes)
+    _footM.set(dz * w, 0, dx * L, x, 0, 1, l.rise, y + 0.035, -dx * w, 0, dz * L, z, 0, 0, 0, 1);
+    this.lee.setMatrixAt(n, _footM);
+    at.setX(n, 0.62 * l.k * fade);
+  }
   private placeFeet(): void {
     const cam = this.camera.position;
     const near: number[][] = [];
     const k = this.feet.geometry.attributes.k;
-    for (let i = 0; i < footprints.length; i += 4) {
+    for (let i = 0; i < footprints.length; i += 5) {
       const d = Math.hypot(footprints[i] - cam.x, footprints[i + 1] - cam.y, footprints[i + 2] - cam.z);
-      if (d < 45) near.push([d, footprints[i], footprints[i + 1], footprints[i + 2], footprints[i + 3]]);
+      if (d < 45) near.push([d, footprints[i], footprints[i + 1], footprints[i + 2], footprints[i + 3], footprints[i + 4]]);
     }
     near.sort((a, b) => a[0] - b[0]);
     let n = 0;
-    for (const [d, x, y, z, half] of near) {
+    for (const [d, x, y, z, half, id] of near) {
       if (n === 16) break;
       const floor = this.floorOf ? this.floorOf(_footP.set(x, y + 0.6, z)) : null;
       const fy = floor ?? y;
@@ -379,12 +437,17 @@ export class BaseGfx {
       _footM.makeScale(r, 1, r).setPosition(x, fy + 0.03, z);
       // under the sky the sun's own shadow does most of the work
       k.setX(n, 0.78 * (1 - 0.55 * skyAtPoint(_footP.set(x, fy + 1, z))));
-      this.feet.setMatrixAt(n++, _footM);
+      this.feet.setMatrixAt(n, _footM);
+      this.placeLee(n++, id, x, fy, z, half, (1 - Math.max(up, 0) / 2.5) * (1 - THREE.MathUtils.smoothstep(d, 34, 45)));
     }
     _footM.makeScale(0, 0, 0);
-    while (n < 16) this.feet.setMatrixAt(n++, _footM);
-    this.feet.instanceMatrix.needsUpdate = true;
-    k.needsUpdate = true;
+    while (n < 16) {
+      this.feet.setMatrixAt(n, _footM);
+      this.lee.setMatrixAt(n++, _footM);
+    }
+    this.feet.instanceMatrix.needsUpdate = this.lee.instanceMatrix.needsUpdate = true;
+    k.needsUpdate = this.lee.geometry.attributes.k.needsUpdate = true;
+    if (this.leeOf.size > 200) this.leeOf.clear();
   }
   private eye = 1;
   /** The picture's middle brightness before exposure, metered a few times a second; 0 until the first reading. */
@@ -491,11 +554,12 @@ export class BaseGfx {
       cam.updateMatrixWorld();
       _view.setFromProjectionMatrix(_vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem);
       Blocks.seeAll(_view);
+      seeFarland(_view);
     }
     // the skinned bodies culled by a bound about their bones (render/movers.ts)
     if (!q.has('nobound')) {
       boundMovers(this.scene, stat.frames);
-      if (!this.feet.parent) this.scene.add(this.feet);
+      if (!this.feet.parent) this.scene.add(this.feet, this.lee);
       this.placeFeet();
     }
     this.cost?.begin();

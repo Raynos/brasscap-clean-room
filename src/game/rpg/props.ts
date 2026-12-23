@@ -41,7 +41,6 @@ const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string }> = {
   main_pump: { dx: 4.9, dz: -2.05, label: 'Fit the valve wheel' },
   // clear of the points lever's collider at (335, 474): (337.4, 475.2) off underhalt (330, 470)
   deep_line_points: { dx: 7.4, dz: 5.2, label: 'Throw the points' },
-  pruitt_cellar: { dx: -4, dz: 3, label: 'Check the root cellar' },
   wire_splice_hill: { dx: 2, dz: -2.5, label: 'Splice the wire' },
   boot_hill_ossuary: { dx: -3, dz: -4, label: 'Lay the lockets to rest' },
   wire_splice_needles: { dx: 3, dz: -3, label: 'Splice the wire' },
@@ -49,7 +48,6 @@ const QUEST_POSTS: Record<string, { dx: number; dz: number; label: string }> = {
   gate_rock_powder: { dx: -4.4, dz: 4.6, label: 'Light the powder store' },
   // in the Singing Cave itself (world/mines.ts singing_cave, floor 13), facing the hole that sings, not by the Sump
   singing_cave: { dx: -55.5, dz: 34.6, label: 'Listen at the cave' },
-  payroll_strongbox: { dx: -3, dz: 2, label: 'Open the strongbox' },
   section_crew_tags: { dx: 3, dz: -2, label: 'Search for the tags' },
 };
 

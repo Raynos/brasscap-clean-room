@@ -65,6 +65,11 @@ export class Physics {
     const p = new Physics();
     p.world = new RAPIER.World({ x: 0, y: -24, z: 0 });
     p.world.timestep = 1 / 60;
+    // After each step Rapier 0.21 asks its solver for the handle of every body and collider, twice over,
+    // to find those a soft body made or took away. With our 5,000 that was 850 KB thrown away a frame,
+    // half of all the game's garbage. There is no soft body here, and what we add and take away ourselves
+    // is kept up as it is done (physics.test.ts).
+    (p.world as unknown as { mapNewSoftBodies(): void }).mapNewSoftBodies = () => {};
     p.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
     return p;
   }

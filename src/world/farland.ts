@@ -1,0 +1,92 @@
+// Draws the country beyond the zone, as the bake made it (tools/bake/far.ts
+// from far.ts), in slices by bearing, so what the lens is turned from costs nothing.
+import * as THREE from 'three';
+import { MAP_N } from './far';
+import { standFor } from './unseen';
+
+export interface FarManifest {
+  verts: number;
+  indices: number;
+  pieces: { name: string; v: number; i: number; vo: number; io: number }[];
+  plain: { v: number; sectors: { io: number; i: number }[] };
+}
+
+/** Every slice, and points out at its edges. (A slice runs from the zone to the horizon: the ball round one holds the lens, so the renderer's own test never let one go.) */
+const slices: { mesh: THREE.Mesh; pts: Float32Array }[] = [];
+
+function slice(mesh: THREE.Mesh, cost: string): THREE.Mesh {
+  const p = mesh.geometry.attributes.position!;
+  const idx = mesh.geometry.index!;
+  const pts = standFor(idx.count, (i, out) => {
+    const v = idx.getX(i);
+    out[0] = p.getX(v);
+    out[1] = p.getY(v);
+    out[2] = p.getZ(v);
+  }, 48);
+  mesh.matrixAutoUpdate = false;
+  mesh.frustumCulled = false;
+  mesh.userData.cost = cost;
+  slices.push({ mesh, pts });
+  return mesh;
+}
+
+/** Draw the slices in this view (called with each frame's, base/gfx.ts). */
+export function seeFarland(fr: THREE.Frustum): void {
+  for (const { mesh, pts } of slices)
+    mesh.visible = fr.planes.every((pl) => {
+      // (the points are not quite the slice's corners: let a tenth more in)
+      for (let i = 0; i < pts.length; i += 3) {
+        const d = pl.normal.x * pts[i]! + pl.normal.y * pts[i + 1]! + pl.normal.z * pts[i + 2]! + pl.constant;
+        if (d > -12 - 0.06 * Math.hypot(pts[i]! - 250, pts[i + 2]! - 250)) return true;
+      }
+      return false;
+    });
+}
+
+export async function createFarland(): Promise<THREE.Group> {
+  const base = `${import.meta.env.BASE_URL}world/`;
+  const bin = async (name: string) => (await fetch(base + name)).arrayBuffer();
+  const [man, posB, attB, idxB, mapB, mat] = await Promise.all([
+    fetch(base + 'manifest.json').then((r) => r.json() as Promise<{ far: FarManifest }>),
+    bin('far.pos.bin'),
+    bin('far.att.bin'),
+    bin('far.idx.bin'),
+    bin('far.map.bin'),
+    import('../base/farmat'),
+  ]);
+  const far = man.far;
+  const group = new THREE.Group();
+  group.name = 'farland';
+
+  const map = new THREE.DataTexture(new Uint8Array(mapB), MAP_N, MAP_N, THREE.RGBAFormat);
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.magFilter = THREE.LinearFilter;
+  map.generateMipmaps = true;
+  map.anisotropy = 4;
+  map.needsUpdate = true;
+
+  const rockMat = mat.farRockNode(map);
+  for (const p of far.pieces) {
+    // x, y, z and the height in the rock, side by side
+    const four = new THREE.InterleavedBuffer(new Float32Array(posB, p.vo * 16, p.v * 4), 4);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.InterleavedBufferAttribute(four, 3, 0));
+    geo.setAttribute('bed', new THREE.InterleavedBufferAttribute(four, 1, 3));
+    geo.setAttribute('att', new THREE.BufferAttribute(new Uint8Array(attB, p.vo * 4, p.v * 4), 4, true));
+    geo.setIndex(new THREE.BufferAttribute(new Uint16Array(idxB, p.io * 2, p.i), 1));
+    group.add(slice(new THREE.Mesh(geo, rockMat), 'far mesas'));
+  }
+
+  const plainMat = mat.farPlainNode(map);
+  const pos = new THREE.BufferAttribute(new Float32Array(posB, far.verts * 16, far.plain.v * 3), 3);
+  const idx = new Uint16Array(idxB, far.indices * 2);
+  for (const s of far.plain.sectors) {
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', pos);
+    geo.setIndex(new THREE.BufferAttribute(idx.subarray(s.io, s.io + s.i), 1));
+    const mesh = slice(new THREE.Mesh(geo, plainMat), 'far plain');
+    mesh.renderOrder = -900;
+    group.add(mesh);
+  }
+  return group;
+}
