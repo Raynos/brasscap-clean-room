@@ -10,7 +10,7 @@ import { GROUP, RAPIER } from '../physics/physics';
 import { lights, makeLit, type PointLight } from '../render/lit';
 import { castsDynamic } from '../render/shadows';
 import type { Game, System } from './game';
-import { blockClear, CAGE_H, CAGE_HW, LIFTS, liftSolids, syncLiftSolids, type LiftDef, type LiftSolids } from './ride-solids';
+import { homePost } from './rpg/posts';import { blockClear, CAGE_H, CAGE_HW, LIFTS, liftSolids, syncLiftSolids, type LiftDef, type LiftSolids } from './ride-solids';
 
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
 const _v = new THREE.Vector3();
@@ -161,7 +161,8 @@ export class Lift {
       g.rpg.interact.add({
         id: `lift:${def.id}:${dir > 0 ? 'up' : 'down'}`,
         pos: a,
-        radius: 1.35,
+        // (from anywhere on the cage floor: `aboard` says who is on it)
+        radius: 2.7,
         label: dir > 0 ? 'Lever: up' : 'Lever: down',
         icon: 'interact',
         kind: 'lift',
@@ -205,6 +206,8 @@ export class Lift {
     if (!l || stop >= this.at) return false;
     const top = this.def.stops[this.def.stops.length - 1]!;
     if (this.g.player.pos.y < top - 8) return false;
+    // (up before Sato had said a word: it takes them back down to the bank)
+    if (homePost(this.g.state.save) === 'brasscap_halt') return false;
     return !this.g.state.getFlag(l) && !new URLSearchParams(location.search).has('unlock');
   }
 

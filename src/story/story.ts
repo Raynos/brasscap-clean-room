@@ -72,8 +72,10 @@ const KEY: Record<string, string> = { hand: 'opening:hand' };
 const NOTES = [['whistle_long', 1.15], ['whistle_short', 0.6], ['whistle_short', 0.6], ['whistle_long', 0]] as const;
 /** The knock: five blows, the pattern in the four gaps (s). */
 const GAPS = [0.95, 0.4, 0.4, 0.95, 0] as const;
-/** Amos's time along the fence, in seconds: eight bottles, on a good day. */
-const AMOS_BOTTLES = 13;
+/** Amos's time along the fence, in seconds: six bottles, on a good day. */
+const AMOS_BOTTLES = 10;
+/** The dollar has changed hands: 1 to you, -1 to Amos. Once. */
+const BET = 'bet:amos';
 
 export class Story implements System, Stage {
   readonly page: StoryPage;
@@ -93,6 +95,8 @@ export class Story implements System, Stage {
   private held = false;
   private booted = false;
   private jimShown = false;
+  /** He has said he saved you a chair. */
+  private chair = false;
   /** As the page was opened (the front door tidies it afterwards). */
   private readonly address = location.search;
 
@@ -101,6 +105,11 @@ export class Story implements System, Stage {
     this.director = new SceneDirector(new GameLens(g), this);
     this.opening = new Opening(g, this);
     this.chase = new Chase(g, this);
+    g.rpg.quests.markWorld.running = (key) => {
+      if (key === 'foreman:caught') return this.chase.at;
+      const run = g.extras.happenings.run;
+      return run?.def.id === key ? run.site : undefined;
+    };
     g.uiSystems.push({ update: (dt) => this.tick(dt) });
     // the cord in the cab
     g.rpg.interact.add({
@@ -122,10 +131,17 @@ export class Story implements System, Stage {
     });
     bus.on('player:damaged', () => (this.quiet = 0));
     bus.on('quest:objective', ({ questId, objective }) => this.heard(`${questId}.${objective + 1}`));
+    bus.on('quest:accepted', ({ questId }) => this.heard(`${questId}.0`));
     bus.on('interact', ({ id }) => this.heard(`use:${id}`));
     bus.on('activity:finished', ({ activityId, score }) => {
       // the dollar with Amos (a time, in seconds)
-      if (activityId === 'act_bottles' && this.step('mq02') >= 3) this.later(0.8, () => this.bark(score <= AMOS_BOTTLES ? '2.20' : '2.21'));
+      if (activityId !== 'act_bottles' || this.step('mq02') < 3 || g.state.getFlag(BET)) return;
+      const won = score < AMOS_BOTTLES;
+      g.state.setFlag(BET, won ? 1 : -1);
+      this.later(0.8, () => {
+        this.bark(won ? '2.20' : '2.21');
+        g.state.addMoney(won ? 1 : -1);
+      });
     });
     bus.on('script', ({ key, value }) => {
       if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
@@ -197,6 +213,11 @@ export class Story implements System, Stage {
       g.cam.yaw = y + Math.PI;
       return;
     }
+  }
+
+  /** Nobody talks over a scene. */
+  get hushed(): boolean {
+    return this.held;
   }
 
   npcAt(id: string): NpcActor | undefined {
@@ -538,7 +559,10 @@ export class Story implements System, Stage {
         // the train comes over the river as you look
         if (!g.train.riding) g.train.jump(g.train.haltS - 95);
         this.play('rim');
-      } else if (id === 'dollar' && this.near('amos', 5)) {
+      } else if (id === 'dollar' && !this.chair && this.near('amos', 14)) {
+        this.chair = true;
+        this.bark('4.05');
+      } else if (id === 'dollar' && !this.barks.length && this.near('amos', 5)) {
         this.face('amos');
         this.play('dollar');
       } else if (id === 'ledger' && this.quiet > 1.2) this.play('ledger');
@@ -591,7 +615,9 @@ export class Story implements System, Stage {
     this.ending = -1e9;
     const tr = g.train;
     this.page.black(1, 0.8);
-    this.later(1.0, () => {
+    // in the dark, Sam on the cord: it is what brings Ada down to the Halt
+    this.later(0.3, () => this.signal());
+    this.later(3.4, () => {
       tr.hold('story', 0);
       tr.speed = 0;
       const coach = tr.vehicles[4]!;

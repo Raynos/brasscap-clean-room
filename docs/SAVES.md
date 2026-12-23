@@ -21,6 +21,17 @@ invert, gyro) and is not part of the save.
 
 Nine rooms share one origin, so every key is this room's own.
 
+## Two tabs, one save
+
+The envelope also holds `run` (a new one with each New game, kept in
+`brasscap.save.v2.run` as well) and `rev`, which goes up by one with
+every write. A page remembers which save it read or last wrote, and
+writes only if the slot still holds that one: a page that has fallen
+behind (a second tab, a page a phone froze) writes nothing, says so,
+and loads the newer game when it is next looked at. The title writes
+nothing at all. The backup is only replaced by a save that reads back
+and is newer. `src/game/rules/save-tabs.test.ts` holds all of this.
+
 ## The world stamp
 
 `src/physics/stamp.ts` takes a fingerprint of the world right after

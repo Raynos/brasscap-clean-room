@@ -1486,7 +1486,7 @@ export class Combat implements System {
     const halt = this.diedAboard ? POIS.find((p) => p.id === 'brasscap_halt') : undefined;
     if (halt) bus.emit('toast', { text: 'The train comes back round through the Halt.', kind: 'info' });
     this.diedAboard = false;
-    const best = halt ?? wakePost(pl.pos, g.state.save.discovered);
+    const best = halt ?? wakePost(pl.pos, g.state.save);
     g.state.revive(1);
     g.mobs.calm();
     pl.mode = 'move';

@@ -6,9 +6,10 @@
 import * as THREE from 'three';
 import { HumanAnim } from '../../chars/humanAnim';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
+import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
 import { POIS } from '../../world/pois';
-import { NPCS } from '../data/npcs';
+import { idleOf, NPCS } from '../data/npcs';
 import type { NpcDef } from '../defs';
 import type { Game } from '../game';
 import { GONE, npcFlag, npcPlace, npcSpot } from './logic';
@@ -54,6 +55,8 @@ export class NpcActor {
   /** Horizontal distance to the player (Infinity when on another level). */
   dist = Infinity;
   talking = false;
+  /** Seconds they may still stand about after a talk before they are where the story wants them next. */
+  linger = 0;
   bark = '';
   barkLeft = 0;
   private barkCd: number;
@@ -269,6 +272,10 @@ export class NpcActor {
   }
 }
 
+/** After a talk: how long somebody the story moves on may stand there still, and how near the drifter must be for it (s, m). */
+const LINGER = 20;
+const LINGER_NEAR = 15;
+
 export class NpcActors {
   readonly list: NpcActor[] = [];
   private readonly byId = new Map<string, NpcActor>();
@@ -290,11 +297,40 @@ export class NpcActors {
     return this.byId.get(id);
   }
 
-  /** Where everyone should be, from flags and quest state; moves only those whose place changed. */
-  placeAll(questState: (id: string) => string = () => 'locked'): void {
+  /**
+   * Must this one stay put for now? Nobody is taken away in the middle of a
+   * talk (Sam was, 74 m off, by the talk's own quest, and the whole reunion was
+   * lost), nor vanishes from in front of the drifter as it ends.
+   */
+  private stays(a: NpcActor): boolean {
+    if (a.talking) return true;
+    if (a.linger <= 0) return false;
+    const g = this.game;
+    if (Math.hypot(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z) > LINGER_NEAR) return false;
+    const cam = g.gfx.camera;
+    cam.getWorldDirection(_a);
+    return _a.dot(_b.copy(a.pos).sub(cam.position)) > 0;
+  }
+
+  /** A talk opens: they are held first, then the word goes round (it may send them somewhere else, for after). */
+  beginTalk(a: NpcActor, chained = false): void {
+    a.talking = true;
+    if (!chained) bus.emit('npc:talked', { npcId: a.def.id });
+  }
+
+  endTalk(a: NpcActor): void {
+    a.talking = false;
+    a.linger = LINGER;
+  }
+
+  private questState: (id: string) => string = () => 'locked';
+
+  /** Where everyone should be, from flags and quest state; moves only those whose place changed and who may go now. */
+  placeAll(questState: (id: string) => string = this.questState): void {
+    this.questState = questState;
     const st = this.game.state;
     const places = new Map<NpcActor, string>();
-    for (const a of this.list) places.set(a, npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState));
+    for (const a of this.list) places.set(a, a.place && this.stays(a) ? a.place : npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState));
     // places someone left or arrived at get re-seated (the ring at Candlewick changes)
     const dirty = new Set<string>();
     for (const a of this.list) {
@@ -393,6 +429,13 @@ export class NpcActors {
     const eye = g.gfx.camera.position;
     this.frame++;
     this.barkGap -= dt;
+    for (const a of this.list) {
+      if (a.linger <= 0 || a.talking) continue;
+      a.linger -= dt;
+      if (this.stays(a)) continue;
+      a.linger = 0;
+      this.placeAll();
+    }
     const fighting = (g.mobs?.inCombat ?? 0) > 0;
     for (const a of this.list) {
       const dx = p.x - a.pos.x;
@@ -416,8 +459,9 @@ export class NpcActors {
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       a.fight = fighting && a.dist < FIGHT_RANGE;
-      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && a.def.idle.length) {
-        a.say(a.def.idle[Math.floor(Math.random() * a.def.idle.length)]!);
+      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed) {
+        const idle = idleOf(a.def, g.rpg.quests.past);
+        a.say(idle[Math.floor(Math.random() * idle.length)] ?? '');
         a.resetBark();
         this.barkGap = 9;
       }

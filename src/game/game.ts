@@ -48,7 +48,7 @@ import { Rides } from './rides';
 import { Train } from './train';
 import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
-import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readSave } from './rules';
+import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
 import { lookFor } from '../chars/looks';
@@ -101,7 +101,7 @@ export class Game {
   /** The stamp of the world as built at boot (physics/stamp.ts): a save's spot is kept only under the same stamp. */
   worldStamp = '';
   /** The loaded save's spot, when written in this very world (still to be checked for open ground), and the spot it held at all. */
-  loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean } = { spot: null, was: null, stale: false };
+  loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean; mark?: SaveMark } = { spot: null, was: null, stale: false };
   /** Never stuck in the world: the safe spot, the stuck watch, the Unstuck button. */
   unstuck!: Unstuck;
   /** Game clock (seconds), stops while paused. */
@@ -219,6 +219,7 @@ export class Game {
     g.gfx.shadows.farDirty = true;
 
     const q = new URLSearchParams(location.search);
+    const mark = readMark(defaultStorage());
     const saved = q.has('new') ? null : readSave(defaultStorage(), undefined, g.worldStamp);
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
@@ -237,7 +238,7 @@ export class Game {
     guardDevice(g);
     g.state = new PlayerState(saved?.data ?? newGame());
     if (q.has('drifter')) g.state.setFlag('drifter', drifterOf(q.get('drifter')!).id);
-    g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale };
+    g.loaded = { spot: saved?.spot ?? null, was: saved?.data?.pos ?? null, stale: !!saved?.stale, mark };
     const at = q.get('at');
     const start = poi(q.get('poi') ?? 'north_trailhead');
     let sx = start?.x ?? 250;
