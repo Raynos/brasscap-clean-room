@@ -462,3 +462,10 @@ export function giveWay(tx: number, tz: number, px: number, pz: number, room: nu
   const l = Math.hypot(x, z) || 1;
   return { x: x / l, z: z / l, wait: false };
 }
+
+/** Pass the kneeling pair together. Otherwise allow a shorter step round the dog. */
+export function passDog(way: ReturnType<typeof giveWay>, at: P, dog: P): ReturnType<typeof giveWay> {
+  const x = dog.x - at.x, z = dog.z - at.z;
+  if (way.wait || x * x + z * z > 16) return way;
+  return giveWay(way.x, way.z, x, z, 1.05);
+}

@@ -172,5 +172,7 @@ dog in Brasscap and one draw, with no extra shadow pass or combat body.
 shots. The dog crosses Main Street, sniffs and sits by the porch. F and
 the [touch prompt](dog-prompt.jpg) each started the wag. A nearby shot
 sent the dog behind the trough. The dog returns after the noise stops.
-The route leaves room for the fixed street furniture. Passing pedestrians
-can still overlap the dog.
+The dog tilts its head for a still player and steps to 1.05 m on use.
+The crown is 0.614–0.621 m high while seated. Street walkers steer round
+the dog and take the kneeling pair together. The walker tests leave over
+0.75 m to a stationary dog. A running dog can still cross someone's path.
