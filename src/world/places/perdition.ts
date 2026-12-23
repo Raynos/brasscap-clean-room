@@ -1672,25 +1672,35 @@ function coffin(m: MeshBuilder, col: Col, open = false): void {
 /** The coach road down the wall from the Draw's mouth: a rail on the drop side, lamps, and the coach that missed the bend. */
 function coachRoad(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
-  const EDGE: [number, number][] = [
-    [219.3, 227],
-    [217.4, 231],
-    [217.4, 235],
-    [217.4, 237.4],
-    [215.4, 239.4],
-    [215.4, 243],
-    [215.4, 247.4],
-    [213.4, 250.6],
-    [213.4, 253],
-    [211.4, 255.4],
-    [211.4, 259],
-    [211.4, 263],
+  // Along the brow of the bank, and not at its foot two metres down: whoever ran at it came off the brow into the air,
+  // down on top of the rail, and 30 m on. (x, z, and the height where the rock hangs over the road: `heightAt` is the
+  // top of that, ten metres up.)
+  const EDGE: [number, number, number?][] = [
+    [218.4, 224.4],
+    [217.0, 227.4],
+    [216.0, 230.9],
+    [214.7, 234.7],
+    [213.6, 237.4, 125.6],
+    [213.1, 241.0, 124.9],
+    [212.5, 244.0, 124.2],
+    [211.6, 247.0, 123.8],
+    [210.8, 249.6, 123.5],
+    [210.2, 252.0, 122.9],
+    [209.7, 254.2, 122.8],
+    [209.4, 256.6, 122.8],
+    [209.4, 259.2],
+    [209.4, 263.0],
+    [209.8, 266.0],
+    [211.3, 268.2],
   ];
-  const BROKEN = new Set([1, 6, 9]);
+  // (where the coach went through)
+  const BROKEN = new Set([2]);
+  const foot = ([x, z, y]: [number, number, number?]): number => y ?? g.heightAt(x, z);
   for (let i = 0; i < EDGE.length; i++) {
     const [x, z] = EDGE[i]!;
-    const y = g.heightAt(x, z);
+    const y = foot(EDGE[i]!);
     const nx = EDGE[i + 1];
+    const y1 = nx ? foot(nx) : y;
     d.place(
       x,
       z,
@@ -1702,7 +1712,7 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
         if (!nx) return;
         const dx = nx[0] - x;
         const dz = nx[1] - z;
-        const dy = g.heightAt(nx[0], nx[1]) - y;
+        const dy = y1 - y;
         if (BROKEN.has(i)) {
           // the rails gone through: one hangs from its nail, one lies below
           m.rod([lean, 1.0, 0], [dx * 0.55, dy * 0.55 + 0.1, dz * 0.55], 0.04, 0.035, 4, shade(WEATHER, 0.9), 0);
@@ -1718,9 +1728,8 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
     );
     d.post(x, y - 0.2, z, 0.1, 1.4);
     if (nx && !BROKEN.has(i)) {
-      const len = Math.hypot(nx[0] - x, nx[1] - z);
-      const y1 = g.heightAt(nx[0], nx[1]);
-      solid(d, (x + nx[0]) / 2, (z + nx[1]) / 2, Math.atan2(nx[0] - x, nx[1] - z), Math.min(y, y1), 0, 0.7 + Math.abs(y1 - y) / 2, 0, 0.05, 0.7 + Math.abs(y1 - y) / 2, len / 2);
+      // (a guard's solid, which nobody vaults with the stick held)
+      d.guard([x, y, z], [nx[0], y1, nx[1]]);
     }
   }
   // lamp posts on the wall side: two still tended, one dead
