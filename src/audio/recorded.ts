@@ -21,12 +21,12 @@ const mech = (S: Fx, t: number, f: number, amp: number) => S.nz({ t, ft: 'bandpa
 /** Each `amp` is set by `measure.py levels`: as loud as the code-made sound it stands in for, a little over it on a phone. */
 export const REC: Partial<Record<SfxName, Rec>> = {
   shot_revolver: { clip: 'revolver', amp: 0.45, low: [150, 50, 0.16, 0.65] },
-  shot_lever: { clip: 'rifle', amp: 1, low: [130, 45, 0.18, 0.7] },
+  shot_lever: { clip: 'rifle', amp: 0.7, low: [130, 45, 0.18, 0.7] },
   shot_coachgun: { clip: 'shotgun', amp: 1.1, low: [110, 34, 0.3, 0.9] },
   shot_buffalo: { clip: 'buffalo', amp: 1.2, low: [100, 26, 0.5, 1] },
-  lever_cycle: { clip: 'lever', amp: 0.7 },
-  shell_drop: { clip: 'cartridge', amp: 0.5 },
-  ricochet: { clip: 'ricochet', amp: 0.7 },
+  lever_cycle: { clip: 'lever', amp: 0.35 },
+  shell_drop: { clip: 'cartridge', amp: 1.1 },
+  ricochet: { clip: 'ricochet', amp: 0.9 },
   explosion: { clip: 'explosion', amp: 1.25, low: [78, 22, 1.4, 1.1] },
   impact_flesh: { clip: 'hit_flesh', amp: 0.8, low: [110, 50, 0.1, 0.35] },
   impact_tin: { clip: 'hit_tin', amp: 0.75 },
@@ -51,7 +51,19 @@ export const REC: Partial<Record<SfxName, Rec>> = {
   queen_roar: { clip: 'queen_roar', amp: 1.1, low: [46, 28, 3.2, 0.7] },
   queen_bite: { clip: 'queen_bite', amp: 1.1, low: [90, 34, 0.35, 0.6] },
   wyrm_roar: { clip: 'wyrm_roar', amp: 1, low: [60, 36, 1.6, 0.5] },
-  wyrm_burst: { clip: 'wyrm_burst', amp: 1.1, low: [70, 25, 0.9, 0.8] },
+  // (wyrm_burst was recorded and thrown out: 99 parts in 100 of it lie under 400 Hz, where a phone has nothing)
+  plunge: {
+    clip: 'splash', amp: 1.4, low: [95, 36, 0.4, 0.7],
+    // the slap of it, and then under the water
+    also: (S) => {
+      S.nz({ k: 'pink', ft: 'bandpass', f: 560, f1: 330, q: 1.4, a: 0.001, d: 0.24, amp: 1.4 });
+      S.nz({ t: 0.15, k: 'brown', ft: 'lowpass', f: 480, f1: 240, a: 0.25, h: 0.9, d: 1.2, amp: 0.7 });
+      for (let i = 0; i < 26; i++) {
+        const f = S.r(450, 1400);
+        S.tone({ t: 0.25 + Math.random() * 1.9, f, f1: f * S.r(1.5, 2.4), sw: 0.04, a: 0.002, d: S.r(0.03, 0.07), amp: S.r(0.04, 0.1) });
+      }
+    },
+  },
   bell_toll: { clip: 'bell', amp: 0.8 },
   coyote_howl: { clip: 'coyote_howl', amp: 0.6 },
   growl: { clip: 'growl', amp: 0.65 },

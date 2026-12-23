@@ -1550,6 +1550,8 @@ function benchTrail(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: UX, z: ZF - 1.4, r: 0, hx: 3.2, hz: 5.2, yaw: 0 });
   keep.push({ x: 226.6, z: ZG, r: 2.4 });
   keep.push({ x: 214, z: ZG, r: 0, hx: 6, hz: 1.4, yaw: 0 });
+  // (the walk along the terrace's edge is five metres wide: no boulder in it)
+  keep.push({ x: 209.6, z: 270.5, r: 0, hx: 2.6, hz: 5, yaw: 0 });
   keep.push({ x: FX, z: FZ, r: 1.5 });
 }
 

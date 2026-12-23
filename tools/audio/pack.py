@@ -47,7 +47,7 @@ PACKS = {
         "coupler": ("coupler", 3, 1.2, 0.15, 40), "steam": ("steam", 3, 2.2, 0.4, 200), "brakes": ("brakes", 1, 3.2, 1.0, 150),
         "engine_bell": ("engine_bell", 2, 1.8, 0.4, 200)}),
     "queen": (24000, 64, {"queen_roar": ("queen_roar", 2, 4.5, 1.0, 30), "queen_plates": ("queen_plates", 3, 2.5, 0.4, 80), "queen_bite": ("queen_bite", 2, 2.0, 0.3, 40)}),
-    "wyrm": (24000, 56, {"wyrm_roar": ("wyrm_roar", 2, 2.6, 0.6, 35), "wyrm_burst": ("wyrm_burst", 2, 3.0, 0.8, 30)}),
+    "wyrm": (24000, 56, {"wyrm_roar": ("wyrm_roar", 2, 2.6, 0.6, 35)}),
     "beasts": (24000, 56, {
         "growl": ("coyote_growl", 4, 1.4, 0.2, 80), "coyote_howl": ("coyote_howl", 2, 3.5, 1.0, 200), "cougar": ("cougar", 3, 1.6, 0.3, 100),
         "rattle": ("rattle", 2, 1.7, 0.4, 500), "vulture": ("vulture", 2, 1.6, 0.3, 400), "bats": ("bats", 3, 0.8, 0.1, 800),
@@ -123,7 +123,7 @@ def events(x, longest, shortest, hp):
 # what is over in a moment and must be heard the moment it is asked for: cut at the strike, not at the murmur before it
 STRUCK = {"revolver", "rifle", "shotgun", "buffalo", "lever", "cartridge", "dry_fire", "ricochet", "explosion", "boot_dirt", "boot_wood",
           "boot_rock", "boot_metal", "hoof_dirt", "hoof_rock", "hoof_wood", "hit_flesh", "hit_blunt", "hit_blade", "hit_wood", "hit_rock",
-          "hit_tin", "bodyfall", "glass", "chuff", "chuff_fast", "clack", "coupler", "engine_bell", "queen_bite", "bell", "pick"}
+          "hit_tin", "bodyfall", "glass", "chuff", "chuff_fast", "clack", "coupler", "engine_bell", "queen_bite", "bell", "pick", "splash", "wyrm_burst"}
 
 
 def strikes(x, longest, shortest, hp):
@@ -165,6 +165,21 @@ def strikes(x, longest, shortest, hp):
     return y, out
 
 
+GUNS = {"revolver", "rifle", "shotgun", "buffalo"}
+
+
+def once(x):
+    """One bang, and from there only down: the model likes to fire twice in a quarter of a second."""
+    n = int(0.03 * SR)
+    e = [20 * np.log10(np.sqrt((x[i : i + n] ** 2).mean()) + 1e-9) for i in range(0, len(x) - n, n)]
+    top, low = max(e), e[0]
+    for i, v in enumerate(e):
+        low = min(low, v)
+        if (i >= 2 and v > low + 3 and v > top - 12) or (i >= 7 and v > top - 3.5):
+            return False
+    return e[-1] < top - 18
+
+
 def cut(only):
     for pack, (_, _, clips) in PACKS.items():
         for name, (fam, want, longest, shortest, hp) in clips.items():
@@ -177,9 +192,17 @@ def cut(only):
                     c = y[v["a"] : v["b"]].copy()
                     if name == "dry_fire" and len(c) > 0.2 * SR:
                         c = c[: int(0.1 * SR)]
+                    if name in GUNS:
+                        if not once(c):
+                            continue
+                        # (the bang before it is not in the clip, so how far it stands out of that does not matter)
+                        v = {**v, "clear": max(v["clear"], 20)}
                     got.append({**v, "take": take.stem, "x": c, "shape": shape(c)})
-            if not got:
-                print(f"{name:14} nothing to cut in {fam}")
+            # one good shot, over and over, is worse than the code-made gun, which is never twice the same
+            if not got or (name in GUNS and len(got) < 2):
+                for f in (CUTS / name).glob("*.wav"):
+                    f.unlink()
+                print(f"{name:14} {len(got)} good in {fam}: left to the code")
                 continue
             mid = np.median([g["peak"] for g in got])
             pool = [g for g in got if g["peak"] > mid - 9 and g["clear"] > 9] or got

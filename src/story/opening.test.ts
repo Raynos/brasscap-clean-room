@@ -40,9 +40,10 @@ describe('the opening', () => {
     let y: number = bottom;
     let t = 0;
     for (; y < top; t += 1 / 60) y += liftSpeed(top - y, y - bottom, 17) / 60;
-    expect(t).toBeGreaterThan(LIFT.top - 0.6);
-    expect(t).toBeLessThan(LIFT.top + 1);
-    expect(LIFT.end).toBeGreaterThan(t + 2);
+    // (in, and not long in: the cut to the street waits for it)
+    expect(t).toBeLessThan(LIFT.top - 0.2);
+    expect(t).toBeGreaterThan(LIFT.top - 1);
+    expect(LIFT.end).toBeGreaterThan(LIFT.top + 3);
   });
 
   it('down means a roll just now, or a deck that is low already', () => {

@@ -86,7 +86,7 @@ describe.skipIf(!hasBake())('fences and railings', () => {
     const [ex, ez] = [f.b[0] - f.a[0], f.b[2] - f.a[2]];
     const len = Math.hypot(ex, ez);
     const [nx, nz] = [-ez / len, ex / len];
-    const top = box.translation().y + box.halfExtents().y;
+    const top = box.translation().y + box.halfExtents()!.y;
     const bad: string[] = [];
     let shots = 0;
     const from = new THREE.Vector3();
@@ -158,7 +158,7 @@ describe.skipIf(!hasBake())('fences and railings', () => {
       const [ex, ez] = [f.b[0] - f.a[0], f.b[2] - f.a[2]];
       const len = Math.hypot(ex, ez);
       const c = box.translation();
-      for (const y of [c.y - box.halfExtents().y + 0.25, c.y]) {
+      for (const y of [c.y - box.halfExtents()!.y + 0.25, c.y]) {
         const h = w.physics.raycast(from.set(c.x + (ez / len) * 0.6, y, c.z - (ex / len) * 0.6), dir.set(-ez / len, 0, ex / len), 1.2);
         expect(h, name(f)).not.toBeNull();
       }

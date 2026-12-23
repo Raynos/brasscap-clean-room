@@ -1,10 +1,12 @@
 // Down in the Sorrow: Brasscap Halt on the line, and the Long Drop that
 // hangs its cage off the rim above it.
-import { baulk, plate, quad, tbox, trod } from '../props/joinery';
+import * as THREE from 'three';
+import { baulk, planks, plate, quad, tbox, trod } from '../props/joinery';
 import { stationEquipment } from '../props/rolling-stops';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
+import { GROUPS_WORLD } from '../../physics/physics';
 import type { Dresser } from '../dress';
 import { haltWindows } from '../rail-fixtures';
 import { nameBoard } from './boards';
@@ -38,10 +40,10 @@ function loc(f: { x: number; z: number; yaw: number }, lx: number, lz: number): 
 
 /**
  * A flight of steps from (x, z) at height yTop, going down along `yaw` until
- * it meets the ground. Solid, between two stringers, with a hand rail either side.
+ * it meets the ground. Solid, between two stringers, with a hand rail either side
+ * (`held`: the hand rails stop a body too, for a stair one is led to along a rail).
  */
-export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: number, width = 2, maxSteps = 40): void {
-  const RISE = 0.24;
+export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: number, width = 2, maxSteps = 40, { held = false, rise: RISE = 0.24 } = {}): void {
   const RUN = 0.34;
   const g = d.ground;
   const fr = { x, z, yaw };
@@ -96,6 +98,18 @@ export function stairs(d: Dresser, x: number, z: number, yaw: number, yTop: numb
     yTop,
   );
   for (let i = 0; i < n; i++) d.solid(x, z, yaw, yTop, 0, -(i + 1) * RISE - 0.3, (i + 0.5) * RUN, width / 2, 0.3, RUN / 2 + 0.02);
+  if (!held) return;
+  const turn = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.atan2(RISE, RUN), yaw, 0, 'YXZ'));
+  for (const sx of [-1, 1]) {
+    const at = (z: number): [number, number] => loc(fr, (sx * width) / 2, z);
+    const [[ax, az], [rx, rz], [ex, ez]] = [at(0), at((n * RUN) / 2), at(n * RUN)];
+    d.physics.addBox(new THREE.Vector3(rx, yTop - (n * RISE) / 2 + 0.48, rz), new THREE.Vector3(0.05, 0.42, (n * Math.hypot(RISE, RUN)) / 2), turn, GROUPS_WORLD, {
+      a: [ax, yTop, az],
+      b: [ex, yTop - n * RISE, ez],
+      rails: [[0.5, 0.38, 0.05], [0.95, 0.95, 0.055]],
+      stakes: [],
+    });
+  }
 }
 
 /** A run of post-and-rail along local z at x, from z0 to z1, standing on y. */
@@ -127,17 +141,18 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       deckRail(m, [X0 + 0.08, Z0 + 0.08], [X0 + 0.08, -7.2], DECK);
       deckRail(m, [X0 + 0.08, -4.8], [X0 + 0.08, Z1 - 0.08], DECK);
       deckRail(m, [X0 + 0.08, Z0 + 0.08], [X1 - 0.2, Z0 + 0.08], DECK);
-      deckRail(m, [X0 + 0.08, Z1 - 0.08], [-12.2, Z1 - 0.08], DECK);
-      deckRail(m, [-9.8, Z1 - 0.08], [X1 - 0.2, Z1 - 0.08], DECK);
+      // (the south stair goes down from the very corner: the west rail leads to it. It stood 3 m along,
+      // and whoever crossed the yard ended in the corner, behind a rail to the waist)
+      deckRail(m, [-13.22, Z1 - 0.08], [X1 - 0.2, Z1 - 0.08], DECK);
 
       // ---- furniture
       bench(m, -7.6, -6.6, Math.PI / 2, DECK);
       bench(m, -7.6, 4.6, Math.PI / 2, DECK);
-      crate(m, -13.8, 8.6, DECK, 0.9, 0.2);
-      crate(m, -12.7, 9.0, DECK, 0.7, -0.3);
-      crate(m, -13.6, 8.7, DECK + 0.9, 0.6, 0.5);
-      barrel(m, -11.6, 9.2, DECK);
-      barrel(m, -14.6, 7.4, DECK);
+      crate(m, -11.3, 9.5, DECK, 0.9, 0.2);
+      crate(m, -10.2, 9.7, DECK, 0.7, -0.3);
+      crate(m, -11.1, 9.6, DECK + 0.9, 0.6, 0.5);
+      barrel(m, -12.4, 9.7, DECK);
+      barrel(m, -12.3, 8.9, DECK);
       barrel(m, -7.0, 9.4, DECK);
       crate(m, -4.9, 12.6, DECK, 0.8, 0.1, WOOD.raw);
       crate(m, -5.4, 13.6, DECK, 0.6, 0.7);
@@ -171,8 +186,7 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
   d.rails(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z0 - 7.2) / 2, 0.07, 0.55, (-7.2 - Z0) / 2, [0.52, 0.99], 0.065);
   d.rails(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z1 - 4.8) / 2, 0.07, 0.55, (Z1 + 4.8) / 2, [0.52, 0.99], 0.065);
   d.rails(f.x, f.z, f.yaw, f.y, (X0 + X1) / 2, DECK + 0.55, Z0 + 0.08, (X1 - X0) / 2, 0.55, 0.07, [0.52, 0.99], 0.065);
-  d.rails(f.x, f.z, f.yaw, f.y, (X0 - 12.2) / 2, DECK + 0.55, Z1 - 0.08, (-12.2 - X0) / 2, 0.55, 0.07, [0.52, 0.99], 0.065);
-  d.rails(f.x, f.z, f.yaw, f.y, (-9.8 + X1) / 2, DECK + 0.55, Z1 - 0.08, (X1 + 9.8) / 2, 0.55, 0.07, [0.52, 0.99], 0.065);
+  d.rails(f.x, f.z, f.yaw, f.y, (-13.22 + X1) / 2, DECK + 0.55, Z1 - 0.08, (X1 + 13.22) / 2, 0.55, 0.07, [0.52, 0.99], 0.065);
 
   // ---- the station house, facing the line
   const [bx, bz] = loc(f, -8.3, -0.8);
@@ -182,8 +196,33 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
   // ---- ways down: off the back toward the Long Drop, and off the south end
   let [sx, sz] = loc(f, X0, -6);
   stairs(d, sx, sz, f.yaw - Math.PI / 2, top, 2.2);
-  [sx, sz] = loc(f, -11, Z1);
-  stairs(d, sx, sz, f.yaw, top, 2.2);
+  // (nearly four metres down: two easy flights, and a landing between them)
+  const down = { held: true, rise: 0.21 };
+  const [N1, LAND, W] = [9, 1.2, 2.2];
+  const ly = top - N1 * down.rise;
+  const lz = Z1 + N1 * 0.34;
+  [sx, sz] = loc(f, -14.4, Z1);
+  stairs(d, sx, sz, f.yaw, top, W, N1, down);
+  [sx, sz] = loc(f, -14.4, lz);
+  const foot = [-1, 1].map((s) => g.heightAt(...loc(f, -14.4 + s, lz + LAND / 2)) - ly);
+  d.place(
+    sx,
+    sz,
+    f.yaw,
+    (m) => {
+      planks(m, [-W / 2, 0, 0], [0, 0, LAND], [W, 0, 0], TREAD, 31, { bw: 0.24, gap: 0.015, th: 0.06, ends: 3, edges: true, under: true });
+      for (const [i, sgn] of [-1, 1].entries()) {
+        deckRail(m, [(sgn * W) / 2, 0.06], [(sgn * W) / 2, LAND - 0.06], 0);
+        baulk(m, [(sgn * W) / 2, -0.15, 0], [(sgn * W) / 2, -0.15, LAND], 0.09, 0.2, STRINGER, { seed: 41 + i, caps: 3 });
+        for (const z of [0.12, LAND - 0.12]) baulk(m, [sgn * 0.95, foot[i]! - 0.3, z], [sgn * 0.95, -0.06, z], 0.16, 0.16, shade(STRINGER, 0.9), { seed: 43 + i, up: [0, 0, 1], arris: true, caps: 0 });
+      }
+    },
+    ly,
+  );
+  d.solid(sx, sz, f.yaw, ly, 0, -0.3, LAND / 2, W / 2, 0.3, LAND / 2);
+  for (const sgn of [-1, 1]) d.rails(sx, sz, f.yaw, ly, (sgn * W) / 2, 0.55, LAND / 2, 0.07, 0.55, LAND / 2, [0.52, 0.99], 0.065);
+  [sx, sz] = loc(f, -14.4, lz + LAND);
+  stairs(d, sx, sz, f.yaw, ly, W, 40, down);
 
   // ---- water for the engine, and a signal to say the line is hers
   const [wx, wz] = loc(f, -7.2, 27);
