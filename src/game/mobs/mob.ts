@@ -14,6 +14,7 @@ import { blindToTrain, landsIn } from './slots-logic';
 import { clearGround } from './clear-ground';
 import { cameFrom, closeSpeed, MEND, MEND_AFTER, OPEN } from '../blows-logic';
 import { armourFactor, plateOf } from './foe-logic';
+import { SHUT } from '../crowe-logic';
 import { RISE } from './body';
 import { CLEAR, RISE_REACH, clearSpot, fairAttack } from './fair-logic';
 import { SWEEP } from './queen-foe';
@@ -48,6 +49,8 @@ export interface MobHost {
   mayAttack?(m: Mob, a: Attack): boolean;
   /** Keeps out of somebody else's fight (a happening beside its camp) unless it is hit itself. */
   hushed?(m: Mob): boolean;
+  /** Running in a charge along (dx, dz): has it run into something that stops it for good? */
+  rams?(m: Mob, dx: number, dz: number): boolean;
   /** Standing on something built (a roof, a stack of crates), not on the lie of the land. */
   perched?(m: Mob): boolean;
   /** An attack that was booked will not land after all. */
@@ -577,7 +580,7 @@ export class Mob implements MobView {
   }
   /** What of a blow gets through: 1 on bare skin, less on plate, more where the plate is split. */
   through(pierce = 0): number {
-    return armourFactor(this.plate, this.sundered ? this.splitArmor : 0, pierce);
+    return armourFactor(this.plate, this.sundered ? this.splitArmor : 0, pierce) * (this.mem.shut === 1 ? SHUT : 1);
   }
 
   /** Bleed `total` over `seconds` (a second cut adds to the first). What cannot be hurt now cannot be cut. */
@@ -609,11 +612,17 @@ export class Mob implements MobView {
 
   /** Wear its guard down; returns true at the blow that breaks it. */
   strainBy(n: number): boolean {
-    if (this.dead || this.openT > 0 || this.burrowed || this.invulnerable) return false;
+    if (this.dead || this.openT > 0 || this.burrowed || this.invulnerable || this.mem.shut === 1) return false;
     this.strain += n;
     if (this.strain < 1) return false;
+    this.knockOpen(this.def.boss ? OPEN.boss : OPEN.common);
+    return true;
+  }
+
+  /** Its guard is broken, whatever broke it: it stands open for so long. */
+  knockOpen(seconds: number): void {
     this.strain = 0;
-    this.openT = this.def.boss ? OPEN.boss : OPEN.common;
+    this.openT = seconds;
     this.callOff();
     this.staggerT = Math.max(this.staggerT, this.openT);
     this.body.aim(0, 0);
@@ -622,7 +631,6 @@ export class Mob implements MobView {
       if (this.body.daze) this.body.daze(true);
       else this.body.stagger();
     }
-    return true;
   }
 
   /** The finisher has been had: up, or down for good. */
@@ -1340,6 +1348,7 @@ export class Mob implements MobView {
               host.hurtPlayer(this, a.mult, { knockback: a.knockback ?? 9, kind: 'melee' });
             }
           }
+          if (host.rams?.(this, this.dir.x, this.dir.z)) return 'hold';
           if (this.blocked) this.fired = true; // ran into something: stop
           return 'scripted';
         }

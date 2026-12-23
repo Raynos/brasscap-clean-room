@@ -45,6 +45,7 @@ import { WorldKeep } from '../render/letgo';
 import { Governor } from './governor';
 import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
+import { CroweRoom } from './crowe-room';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
 import { Rides } from './rides';
@@ -368,6 +369,7 @@ export class Game {
     g.systems.push(g.zipline);
     g.queen = new QueenHunt(g);
     g.systems.push(g.queen);
+    g.systems.push(new CroweRoom(g));
     g.handcar = new Handcar(g);
     g.systems.push(g.handcar);
     g.horse = new Horse(g);

@@ -970,6 +970,9 @@ export class Mobs implements System, MobHost {
   }
   private readonly unseen = new Unseen();
 
+  /** A set piece's own say in a charge (crowe-room.ts). */
+  rams: ((m: Mob, dx: number, dz: number) => boolean) | undefined;
+
   perched(m: Mob): boolean {
     return m.wpos.y > this.game.terrain.heightAt(m.wpos.x, m.wpos.z) + 1.5;
   }

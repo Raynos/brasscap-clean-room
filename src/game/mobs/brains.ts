@@ -5,6 +5,7 @@
 // and roll. brainFor(def) hands out a fresh brain per mob.
 import type { EnemyDef } from '../defs';
 import { BRASS } from '../queen-logic';
+import { LASTS, NEED } from '../crowe-logic';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import type { Attack, Hazard, MobBrain, MobView } from './types';
 
@@ -1145,9 +1146,56 @@ const hobbFight: Fight = (m) => {
 
 const CROWE_LINES = ['12.32 12.33', 'Vent the boilers!', '12.34'];
 
+/** Out of the dark, the length of the hall: a second and a bit of his furnace blazing, and then he cannot turn. */
+const croweRush = (d: number): Attack => ({ kind: 'charge', windup: 1.25, recover: 0.9, speed: 14, seconds: clamp((d + 7) / 14, 0.8, 1.7), width: 2.2, mult: 1.5, knockback: 9 });
+
+/**
+ * Shut in his own plate with the lamps out, and running at whoever is there
+ * till a post of his hall comes down on him (crowe-logic.ts). True while it
+ * has the fight.
+ */
+function croweShut(m: MobView): boolean {
+  const mem = m.mem;
+  if (!((mem.vent ?? 0) > 0)) return false;
+  if (m.time >= mem.ventEnd!) {
+    mem.vent = 0;
+    mem.shut = 0;
+    return false;
+  }
+  if (m.staggered) return true;
+  if (mem.shut !== 1) {
+    // the valves go: a ring of steam that shoves off anybody at his elbow
+    mem.shut = 1;
+    mem.rushAt = m.time + 1.8;
+    mem.shoveAt = m.time + 5;
+    ring(m, m.x, m.z, 2.4, 6, { kind: 'steam', radius: 1.7, delay: 0.9, mult: 0.5, linger: 1.2, knockback: 8 });
+  }
+  if (m.busy) return true;
+  if (m.dist < 3.4 && m.time >= mem.shoveAt!) {
+    if (m.attack({ kind: 'aoe', anim: 'slam', windup: 1.1, recover: 0.7, radius: 4.2, mult: 1.3, at: 'self', knockback: 10, armored: true })) {
+      mem.shoveAt = m.time + 7;
+      mem.rushAt = m.time + 2.2;
+    }
+    return true;
+  }
+  if (m.time >= mem.rushAt! && m.dist > 2.5 && !m.player.dead && m.attack(croweRush(m.dist))) {
+    mem.rushAt = m.time + rand(m, 3.6, 4.4);
+    return true;
+  }
+  if (m.dist > 9) approach(m, m.def.speed);
+  else m.facePlayer();
+  return true;
+}
+
 const croweFight: Fight = (m) => {
   const mem = m.mem;
-  const ph = bossPhase(m, [0.65, 0.35], CROWE_LINES);
+  const ph = bossPhase(m, [0.65, 0.35], CROWE_LINES, (m, p) => {
+    if (!NEED[p]) return;
+    m.mem.vent = NEED[p]!;
+    m.mem.ventEnd = m.time + LASTS[p]!;
+    m.mem.shut = 0;
+  });
+  if (croweShut(m)) return;
   const e = ph >= 3 ? 0.8 : 1;
   const sp = m.def.speed * (ph >= 3 ? 1.2 : 0.85);
   const r = m.def.range;
