@@ -797,6 +797,9 @@ function wyrmKit(d: EnemyDef): WyrmKit {
   };
 }
 
+/** Seconds a wyrm looks for a way up under the drifter before it goes back the way it came. */
+const TURNS_BACK = 11;
+
 function wyrmFight(k: WyrmKit): Fight {
   return (m) => {
     const mem = m.mem;
@@ -809,7 +812,10 @@ function wyrmFight(k: WyrmKit): Fight {
           else if (m.stateTime > 2) surfaced(m, k);
           return;
         }
-        m.moveTo(m.player.x, m.player.z, sp * 1.1, 0.5);
+        // (no clear ground to come up on anywhere near them: it turns for home, and comes up at the
+        // first there is on the way. Old Thunder lay under a cleft for five minutes.)
+        if (m.stateTime > TURNS_BACK) m.moveTo(m.homeX, m.homeZ, sp * 1.1, 0.5);
+        else m.moveTo(m.player.x, m.player.z, sp * 1.1, 0.5);
         mem.ut ??= rand(m, k.track[0], k.track[1]);
         // (a pack comes up one after another: the runtime books each blow, fair-logic.ts)
         if (m.stateTime >= mem.ut && m.dist < 3.5 && !m.player.dead && m.time >= (mem.cd ?? 0) - 1) {
