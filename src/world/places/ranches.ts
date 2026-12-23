@@ -14,6 +14,7 @@ import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPos
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
 import { ranchPost, ranchRail, ranchYard } from './ranch-yard';
+import { ranchCover } from './ranch-cover';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -1195,6 +1196,7 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: 484, z: 247.2, r: 0, hx: 8, hz: 3.4, yaw: 0 });
   // the yard itself stays trodden bare
   keep.push({ x: 437, z: 244, r: 8 });
+  ranchCover(d);
 }
 
 // ====================================================================== The Rim Race
