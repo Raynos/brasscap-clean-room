@@ -60,6 +60,27 @@ function whistleAndMount(x: number, z: number, again: number): number {
 }
 
 describe('the mare', () => {
+  it('leaves the sightline to the other saddle free on the cut back, even after a skip', () => {
+    H.warp(1.16, Y, 2.12, 0);
+    H.state = 'idle';
+    const bag = new THREE.Vector3(-2.86, Y + 1.33, 2.48);
+    H.clearSaddle(bag);
+    const side = Math.abs(H.pos.x * bag.z - H.pos.z * bag.x) / Math.hypot(bag.x, bag.z);
+    expect(side).toBeGreaterThan(4);
+    expect(H.pos.distanceTo(bag)).toBeGreaterThan(4);
+    const place = H.pos.clone();
+    H.clearSaddle(bag);
+    expect(H.pos.distanceTo(place)).toBeLessThan(0.01);
+    H.warp(0, Y, -1, 0);
+    A.state.save.hp = 0;
+    try {
+      H.clearSaddle(bag);
+      expect(H.pos.z).toBe(-1);
+    } finally {
+      A.state.save.hp = A.state.maxHp;
+    }
+  });
+
   for (const [far, x, z] of [
     ['twelve metres off', 12, 0],
     ['thirty metres off', 0, 30],
