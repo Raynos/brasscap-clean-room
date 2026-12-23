@@ -10,6 +10,7 @@ import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
 import { Face, Soft } from './face';
 import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
+import { lips } from './lips';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
 
 export type Level = 'near' | 'mid' | 'far';
@@ -27,6 +28,59 @@ export interface FolkOpts { tier?: string; look?: HumanLook; tails?: boolean; se
 const _v = new THREE.Vector3();
 const _m = new THREE.Matrix4();
 const _eye = new THREE.Vector3();
+const _fist = new THREE.Vector3();
+const _q = new THREE.Quaternion();
+const _turn = new THREE.Quaternion();
+const _size = new THREE.Vector3();
+const _back = new THREE.Matrix4();
+const UP = new THREE.Vector3(0, 1, 0);
+
+/** Keeps what is carried by a handle upright under the fist, with a little swing, whatever the arm does. */
+export class Hang {
+  /** how far the weight trails the fist, metres on the ground */
+  readonly lag = new THREE.Vector3();
+  private readonly speed = new THREE.Vector3();
+  private readonly last = new THREE.Vector3();
+  private readonly inHand: THREE.Vector3;
+  private readonly fromFist: THREE.Matrix4;
+  private first = true;
+
+  constructor(private readonly rig: Rig, private readonly bone: number, at: readonly number[]) {
+    const rest = (i: number, out: THREE.Vector3): THREE.Vector3 => {
+      for (out.set(0, 0, 0); i >= 0; i = BONES[i]!.parent) out.add(rig.rest[i]!);
+      return out;
+    };
+    const fist = new THREE.Vector3().fromArray(at as number[]);
+    this.inHand = fist.clone().sub(rest(B.handR, _v));
+    const d = rest(bone, _v).sub(fist);
+    this.fromFist = new THREE.Matrix4().makeTranslation(d.x, d.y, d.z);
+  }
+
+  /** after the skeleton's matrices are up to date */
+  update(dt: number, root: THREE.Object3D): void {
+    const b = this.rig.bones[this.bone]!;
+    _fist.copy(this.inHand).applyMatrix4(this.rig.bones[B.handR]!.matrixWorld);
+    // a weight on a short wire: it is left behind when the fist moves off, and swings back
+    if (this.first || _fist.distanceToSquared(this.last) > 1) this.lag.set(0, 0, 0), this.speed.set(0, 0, 0);
+    else {
+      this.lag.add(_v.subVectors(this.last, _fist).setY(0));
+      for (let left = Math.min(dt, 0.1); left > 1e-5; left -= 1 / 90) {
+        const h = Math.min(left, 1 / 90);
+        this.speed.addScaledVector(this.lag, -60 * h).multiplyScalar(Math.exp(-7 * h));
+        this.lag.addScaledVector(this.speed, h);
+      }
+      this.lag.clampLength(0, 0.07);
+    }
+    this.first = false;
+    this.last.copy(_fist);
+    _v.set(-this.lag.x, 0.2, -this.lag.z).normalize();
+    _q.setFromUnitVectors(UP, _v).multiply(root.getWorldQuaternion(_turn));
+    _m.compose(_fist, _q, root.getWorldScale(_size)).multiply(this.fromFist);
+    _m.premultiply(_back.copy(b.parent!.matrixWorld).invert());
+    _m.decompose(b.position, b.quaternion, b.scale);
+    b.updateWorldMatrix(false, true);
+  }
+}
 
 export class Folk implements Humanoid {
   readonly root = new THREE.Group();
@@ -53,6 +107,12 @@ export class Folk implements Humanoid {
   private facing = 1;
   /** the revolver that waits in the holster: shown while the holster's bone says it is there */
   readonly iron = buildWeapon('revolvers').mesh;
+  private readonly hang: Hang | null;
+  /** whether the right fist is shut on it */
+  private readonly holds: boolean;
+  /** their name in the script: they move their mouth to what is said aloud in it (lips.ts) */
+  who = '';
+  private heard = lips.n;
 
   constructor(readonly file: FolkFile, o: FolkOpts = {}) {
     const { info } = file;
@@ -66,6 +126,9 @@ export class Folk implements Humanoid {
       all: wearMaterial(file, this.h, { caster: true }) as THREE.Material,
     };
     this.root.add(this.rig.root);
+    const held = info.parts?.hang;
+    this.hang = held ? new Hang(this.rig, held.bone, held.at) : null;
+    this.holds = !!held && !held.worn;
     this.build(file);
     // whoever asks which layers this body is on (a weapon taken in hand) is told: seen, and casting a shadow
     this.mesh = new THREE.SkinnedMesh(this.levels.mid[0]!.geometry, this.mats.flesh);
@@ -206,11 +269,17 @@ export class Folk implements Humanoid {
   update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null): void {
     const head = this.rig.bones[B.head]!;
     this.root.updateWorldMatrix(true, true);
+    this.hang?.update(dt, this.root);
+    if (this.heard !== lips.n) {
+      this.heard = lips.n;
+      if (lips.who === this.who && lips.line) this.face.say(lips.line);
+      else this.face.line = null;
+    }
     this.iron.visible = this.parts.guns > 0 && this.rig.bones[B.gunR]!.scale.x > 0.5;
     // a hand hangs half curled, and shuts on what it is given
     const q = 1 - Math.exp(-dt * 40);
     const curl = .28 + .54 * (this.root.userData.runningGrip ?? 0);
-    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) this.face.grip[i] = this.face.grip[i]! + ((s.children.length ? 1 : curl) - this.face.grip[i]!) * (dt ? q : 1);
+    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) this.face.grip[i] = this.face.grip[i]! + ((s.children.length || (i && this.holds) ? 1 : curl) - this.face.grip[i]!) * (dt ? q : 1);
     _m.copy(head.matrixWorld).invert();
     this.h.toHead.value.copy(_m);
     const far = this.eyes(_eye).distanceTo(camera.position);

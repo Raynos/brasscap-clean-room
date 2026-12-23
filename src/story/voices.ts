@@ -4,8 +4,9 @@
 //
 // The selection in voice-set.ts controls both Settings and the build check.
 import { audio } from '../audio';
+import { aloud } from '../chars/folk/lips';
 import RECORDED from './voiced.json';
-import { scriptLine } from './script';
+import { lineSecs, scriptLine } from './script';
 import { VOICE_SET } from './voice-set';
 
 /** One recording: its length, the words it says, and how loud it is, 0 to 1, LOUD_RATE times a second. */
@@ -48,6 +49,9 @@ export function voiceUrl(id: string, drifter: number): string | null {
 /** Say a line, or hush. */
 export function speak(id: string | null, drifter: number): void {
   audio.speak(id ? voiceUrl(id, drifter) : null);
+  // (whoever has a face that can move, moves it: with a voice or without)
+  if (id) aloud(scriptLine(id).who, scriptLine(id).text, voiceOf(id, drifter)?.secs ?? lineSecs(id));
+  else aloud(null);
 }
 
 /** Fetch the lines about to be wanted. */

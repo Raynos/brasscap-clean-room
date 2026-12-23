@@ -33,7 +33,13 @@ export interface FolkInfo {
   /** the name of a spoken line under public/people/voice */
   voice?: string;
   /** which hanging parts the skeleton should swing */
-  parts?: { tails?: boolean; skirt?: boolean };
+  parts?: {
+    tails?: boolean;
+    skirt?: boolean;
+    guns?: 0 | 1 | 2;
+    /** a thing carried in the right hand (a coffee pot): the bone its points ride on, and where the fist holds it in the rest pose */
+    hang?: { bone: number; at: [number, number, number]; /** it hangs from the wrist: the hand holds nothing */ worn?: boolean };
+  };
 }
 export interface FolkFile { info: FolkInfo; data: ArrayBuffer; color: THREE.Texture; detail: THREE.Texture; locks: THREE.Texture; base: string; astc: boolean }
 

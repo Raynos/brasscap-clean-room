@@ -80,7 +80,7 @@ const BET = 'bet:amos';
 
 export class Story implements System, Stage {
   readonly page: StoryPage;
-  readonly cast = new Cast();
+  readonly cast = new Cast(() => this.g.gfx);
   readonly director: SceneDirector;
   readonly opening: Opening;
   readonly chase: Chase;
