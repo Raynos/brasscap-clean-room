@@ -5,8 +5,9 @@
 // To change who made the voices, change the one line marked below. The credit
 // under Settings follows it.
 import { audio } from '../audio';
+import { aloud } from '../chars/folk/lips';
 import VOICED from './voiced.json';
-import { scriptLine } from './script';
+import { lineSecs, scriptLine } from './script';
 
 const SETS = {
   /** Apache 2.0: free for any use. It asks that machine speech be called that. */
@@ -31,6 +32,9 @@ export function voiceUrl(id: string, drifter: number): string | null {
 /** Say a line, or hush. */
 export function speak(id: string | null, drifter: number): void {
   audio.speak(id ? voiceUrl(id, drifter) : null);
+  // (whoever has a face that can move, moves it: with a voice or without)
+  if (id) aloud(scriptLine(id).who, scriptLine(id).text, lineSecs(id));
+  else aloud(null);
 }
 
 /** Fetch the lines about to be wanted. */

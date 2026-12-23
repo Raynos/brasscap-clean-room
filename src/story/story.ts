@@ -64,7 +64,7 @@ const GAPS = [0.95, 0.4, 0.4, 0.95, 0] as const;
 
 export class Story implements System, Stage {
   readonly page: StoryPage;
-  readonly cast = new Cast();
+  readonly cast = new Cast(() => this.g.gfx);
   readonly director: SceneDirector;
   readonly opening: Opening;
   readonly chase: Chase;
