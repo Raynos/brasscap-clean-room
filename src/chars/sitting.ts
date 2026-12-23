@@ -1,4 +1,4 @@
-import { Euler, Quaternion, Vector3 } from 'three';
+import { Euler, type Object3D, Quaternion, Vector3 } from 'three';
 import type { ClipDef, Key } from './humanAnim';
 import type { Humanoid } from './humanoid';
 import { solveLimb, twoBone } from './rig';
@@ -169,7 +169,12 @@ export class LapSling {
 }
 
 export type HandSide = 'L' | 'R';
-export interface Contact { point: Vector3; wrist: boolean }
+export interface Contact {
+  point: Vector3;
+  wrist: boolean;
+  grip?: { handle: Object3D; marker: Object3D };
+}
+const shaft = new Vector3(), axis = new Vector3(), tilt = new Quaternion();
 const target = new Vector3(), offset = new Vector3();
 const temple = new Vector3();
 const cradle = { point: temple, wrist: false };
@@ -184,9 +189,20 @@ export function holdPoint(h: Humanoid, side: HandSide, contact: Contact) {
   b[B.chest].updateWorldMatrix(true, false);
   h.root.getWorldQuaternion(facing);
   orientation.setFromEuler(angles.set(-1.32, left ? -.38 : .38, 0, 'YXZ')).premultiply(facing);
+  if (contact.grip) {
+    const { handle, marker } = contact.grip;
+    handle.getWorldPosition(contact.point);
+    // The shaft can turn freely in the fist. Apply only the swing from
+    // the natural hand axis so a twist of the prop never rolls the wrist.
+    shaft.set(0,1,0).transformDirection(handle.matrixWorld);
+    axis.set(0,1,0).applyQuaternion(marker.quaternion).applyQuaternion(socket.quaternion).applyQuaternion(orientation);
+    orientation.premultiply(tilt.setFromUnitVectors(axis, shaft));
+  }
   target.copy(contact.point);
   if (!contact.wrist) {
-    offset.copy(socket.position).multiplyScalar(h.root.matrixWorld.getMaxScaleOnAxis()).applyQuaternion(orientation);
+    offset.copy(socket.position);
+    if (contact.grip) offset.add(axis.copy(contact.grip.marker.position).applyQuaternion(socket.quaternion));
+    offset.multiplyScalar(h.root.matrixWorld.getMaxScaleOnAxis()).applyQuaternion(orientation);
     target.sub(offset);
   }
   // Protract the shoulder by at most five centimetres for a distant cuff.

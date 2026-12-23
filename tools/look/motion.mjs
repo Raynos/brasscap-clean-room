@@ -1,16 +1,18 @@
 // Run with a muted headless WebGPU MEDIA_SESSION, Vite on 5311 and the world baked.
-// node tools/look/motion.mjs walk|stand|hit|rest|work|tall|seat|coach|anchor|talk [before-ref]
+// node tools/look/motion.mjs walk|stand|hit|rest|work|tall|seat|coach|anchor|beats|lever|talk [before-ref]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
 
 const [series, ref = 'HEAD'] = process.argv.slice(2);
-const kind = series === 'tall' || series === 'anchor' ? 'work' : series;
+const beats = series === 'beats';
+const kind = beats || series === 'tall' || series === 'anchor' ? 'work' : series;
 const moments = {
   walk: ['push', 'walk', 'pass', 'jog', 'run', 'flight', 'turn', 'brake'],
   stand: ['0.5 s', '2 s', '4 s', '6 s', '8 s', '10 s', '12 s', '14 s'],
   hit: ['front', 'back', 'left', 'right', 'fold', 'fall', 'down', 'rise'],
   rest: ['back roll', 'back', 'brace', 'front', 'side roll', 'side', 'kneel', 'folded'],
+  lever: ['92% −22°', '92% −7°', '92% +7°', '92% +22°', '108% −22°', '108% −7°', '108% +7°', '108% +22°'],
   talk: ['Ada 1', 'Ada 2', 'Amos 1', 'Amos 2', 'Mags 1', 'Mags 2', 'June 1', 'June 2'],
   seat: ['bench', 'skirt', 'chair', 'cards', 'stool', 'lean', 'head', 'asleep'],
   coach: ['Chen', 'Nettie', 'Walker', 'Ezekiel', 'Josiah', 'Lupe', 'Tom', 'Hanna', 'Ruth'],
@@ -25,7 +27,7 @@ const out = 'docs/v3/build/choices/motion';
 mkdirSync(out, { recursive: true });
 mkdirSync('.shots/motion', { recursive: true });
 const snapshots = ['humanAnim', 'stride', 'hitClips'];
-if (series === 'tall' || series === 'anchor') snapshots.push('workTools', 'townWork');
+if (beats || series === 'tall' || series === 'anchor') snapshots.push('workTools', 'townWork');
 for (const name of snapshots) {
   const ts = execFileSync('git', ['show', ref + ':src/chars/' + name + '.ts'], { encoding: 'utf8' });
   // Rewriting the same comparison source can trigger a Vite reload mid-shot.
@@ -34,7 +36,7 @@ for (const name of snapshots) {
     .replaceAll("from '../render/", "from '/src/render/");
   if (!existsSync(file) || readFileSync(file, 'utf8') !== source) writeFileSync(file, source);
 }
-if (kind === 'seat' || kind === 'coach' || series === 'anchor') {
+if (kind === 'seat' || kind === 'coach' || beats || series === 'anchor') {
   // Use Town's actual slatted chair and saloon stool in the studio even
   // when the rooms have yet to land on this branch.
   const path = 'src/world/places/furniture.ts';
@@ -65,10 +67,11 @@ try {
     A.third(true); A.emptyStreet(); A.marks(false);
     const before=await import('/.shots/motion/humanAnim.ts');
     const after=await import('/src/chars/humanAnim.ts');
+    const lever=kind==='lever'&&await Promise.all([import('/src/chars/build.ts'), import('/src/render/lit.ts')]);
     const seated=kind==='seat'||kind==='coach';
     const voices=kind==='talk'&&await Promise.all([import('/src/chars/humanoid.ts'),import('/src/game/rpg/looks.ts')]);
-    const anchor=${series==='anchor'};
-    const fixtures=(seated||anchor) && await Promise.all([import('/.shots/motion/furniture.ts'),import('/src/world/props/town.ts'),
+    const anchor=${series==='anchor'}, beats=${beats};
+    const fixtures=(seated||anchor||beats) && await Promise.all([import('/.shots/motion/furniture.ts'),import('/src/world/props/town.ts'),
       import('/src/chars/build.ts'),import('/src/render/lit.ts'),import('/src/chars/humanoid.ts'),import('/src/chars/looks.ts'),
       import('/src/chars/sitting.ts')]);
     const tick=g.cam.update.bind(g.cam);
@@ -114,6 +117,41 @@ try {
       }
       a.seed=0;a.loose=1;
       const clips=['flinch','flinch_back','flinch_side','stagger_side','death_crumple','death_side','death_back','rise_back'];
+      if(lever){
+        // A shaft at Props' dimensions. The cage is turned so -X faces +Z.
+        const [build,lit]=lever,T=A.THREE,m=new build.MeshBuilder();
+        const grip=new T.Group(),pivot=new T.Group();
+        m.rod([0,0,0],[0,.115,0],.012,.013,12,0xbe9137,.72);
+        m.rod([0,.115,0],[0,.25,0],.016,.016,16,0xa32c16,.2);
+        m.rod([0,.25,0],[0,.265,0],.016,.02,16,0xa32c16,.2);
+        pivot.add(new T.Mesh(m.geometry(),lit.makeLit({rim:.1})),grip);
+        pivot.position.copy(p.pos);pivot.position.x-=.215;pivot.position.z+=.42;pivot.position.y+=1.1;
+        grip.position.y=.19;
+        pivot.rotation.z=-[-22,-7,7,22][i%4]*Math.PI/180;
+        g.gfx.scene.add(pivot);
+        const centre=grip.getWorldPosition(new T.Vector3());
+        const at=p.pos.clone();at.x-=.215;at.z+=.42;at.y+=1.28;
+        if(!window.phone)at.copy(centre);
+        const from=at.clone().add(window.phone?new T.Vector3(-1.24,.44,1.42):new T.Vector3(.24,.09,.73));
+        if(window.phone){at.x+=.07;at.z-=.15}
+        g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:window.phone?52:37,fovTall:window.phone?52:37,fixed:true,blend:0});
+        const socket=h.sockets.handR,stash=socket.children.slice();
+        for(const item of stash)item.removeFromParent();
+        if(old)a.hold('R',centre);else a.grip('R',grip);
+        pose=()=>{
+          h.root.scale.setScalar(i<4?.92:1.08);
+          h.root.position.copy(p.pos);h.root.rotation.y=0;
+          a.update(1/60);h.root.updateMatrixWorld(true);
+          h.update?.(0,g.gfx.camera);
+        };
+        await M.step(3);
+        window.clean=()=>{
+          a.grip?.('R',null);pivot.removeFromParent();
+          for(const item of stash)socket.add(item);
+          h.root.scale.setScalar(1);pose=()=>{};
+        };
+        return;
+      }
       if(kind==='hit'){
         if(i===7){a.play('death_side');for(let j=0;j<75;j++)a.update(1/60)}
         a.play(clips[i],{mirror:i===3});
@@ -131,18 +169,20 @@ try {
       }
       if(kind==='work'){
         if(window.phone)M.cam({yaw:job==='horse'?-.65:2.35,pitch:job==='horse'?-.26:-.12});
-        if(anchor&&!old) {
+        if(beats||anchor&&!old) {
           const [room,town,build,lit]=fixtures,m=new build.MeshBuilder();
-          const surfaceHeight={smoke:1.035,cards:.768,wipe:1.09,hammer:.92,saw:.92}[job]??0;
+          const surfaceHeight={smoke:1.035,cards:.768,wipe:1.09,hammer:.92,saw:.92,paper:.475,pump:1.21}[job]??0;
+          if(job==='paper')town.bench(m,0,-.56,0);
           if(job==='wipe')room.put(m,0,0,.456,Math.PI,()=>room.bar(m,2.4));
           if(job==='smoke')town.hitchingPost(m,0,.395,0,2);
           if(job==='cards'){room.chair(m);room.put(m,0,0,.85,0,()=>room.roundTable(m))}
           if(job==='hammer'||job==='saw')room.put(m,0,0,.41,Math.PI,()=>room.counter(m,1.32,undefined,1,.8775));
-          if(surfaceHeight){chair=new A.THREE.Mesh(m.geometry(),lit.makeLit({rim:.25,grain:true}));g.gfx.scene.add(chair)}
+          if(surfaceHeight&&job!=='pump'){chair=new A.THREE.Mesh(m.geometry(),lit.makeLit({rim:.25,grain:true}));g.gfx.scene.add(chair)}
           a.workAt({job,position:p.pos,facing:0,surfaceHeight,clearance:.7});
         } else if(a.setJob)a.setJob(job);
         else a.play('work');
       }
+      if(beats&&!old){a.work.wait=0;a.work.phase=.85}
       const count=voices?(i%2?153:26):anchor?[30,39,40,50,84,49,42,52][i]:seated?60:kind==='walk'?[7,40,53,94,134,141,162,181][i]:
         kind==='stand'?[30,120,240,360,480,600,720,840][i]:
         kind==='rest'?[47,73,40,61,33,66,33,87][i]:
@@ -152,7 +192,8 @@ try {
         if(chair){chair.position.copy(p.pos);body.root.position.copy(p.pos);h.root.visible=body===h}
         h.root.rotation.y=0;
         h.root.position.copy(p.pos);
-        for(let j=1;j<=count;j++){
+        for(let j=1;j<= (beats&&!old?120:count);j++){
+          if(beats&&!old&&a.work.pause>=.82)break;
           if(kind==='walk'){
             a.speed=j<63?1.55:j<110?3.3:j<174?5.6:0;
             if(j>146&&j<=168)h.root.rotation.y+=.045;
@@ -165,10 +206,11 @@ try {
         h.root.updateMatrixWorld(true);
       };
       await M.step(1);
-      window.clean=()=>{a.setJob?.(null);a.sling?.update(body,false);chair?.removeFromParent();if(body!==h)body.root.removeFromParent();h.root.visible=true;pose=()=>{}};
+      window.clean=()=>{a.setJob?.(null);a.clearJobs?.();a.sling?.update(body,false);chair?.removeFromParent();if(body!==h)body.root.removeFromParent();h.root.visible=true;pose=()=>{}};
     };
     window.view=async phone=>{
       window.phone=phone;
+      if(lever){M.camFree();return}
       if(voices)g.cam.director.drop('talk');
       if(phone&&voices){
         M.camFree();
@@ -177,7 +219,7 @@ try {
       } else if(phone)M.cam({yaw:seated?2.37:kind==='rest'?.72:kind==='work'?2.35:kind==='hit'?.36:.72,pitch:kind==='rest'?-.46:-.12});
       else {
         M.camFree();
-        const at=p.pos.clone();at.y+=seated?.79:.96;at.z+=seated?.19:kind==='work'?.35:kind==='hit'?-.57:0;
+        const at=p.pos.clone();at.y+=seated?.79:.96;at.z+=seated?.19:beats?.08:kind==='work'?.35:kind==='hit'?-.57:0;
         if(voices){at.y+=.26;at.z+=.18}
         const from=at.clone();from.x-=(voices?2.4:seated?3.15:kind==='hit'?5.8:kind==='work'?4.3:3.35)/(2*Math.tan(Math.PI*33/360));
         g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:33,fovTall:33,fixed:true,blend:0});

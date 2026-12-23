@@ -279,7 +279,10 @@ export class Folk implements Humanoid {
     // a hand hangs half curled, and shuts on what it is given
     const q = 1 - Math.exp(-dt * 40);
     const curl = .28 + .54 * (this.root.userData.runningGrip ?? 0);
-    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) this.face.grip[i] = this.face.grip[i]! + ((s.children.length || (i && this.holds) ? 1 : curl) - this.face.grip[i]!) * (dt ? q : 1);
+    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) {
+      const target = s.userData.gripCurl ?? (s.children.length || (i && this.holds) ? 1 : curl);
+      this.face.grip[i] += (target - this.face.grip[i]!) * (dt ? q : 1);
+    }
     _m.copy(head.matrixWorld).invert();
     this.h.toHead.value.copy(_m);
     const far = this.eyes(_eye).distanceTo(camera.position);

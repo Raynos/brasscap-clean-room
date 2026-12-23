@@ -66,7 +66,15 @@ export class TownWork {
   private pitch = -1.28;
   private yaw = 0;
   private roll = 0;
-  constructor(readonly job: Job, private h: Humanoid) {
+  private wait: number;
+  private pause = -1;
+  private duration = 0;
+  private nearby = false;
+  private turn = 0;
+  private rhythm: number;
+  constructor(readonly job: Job, private h: Humanoid, seed = 0) {
+    this.rhythm = (Math.abs(seed) * .618034) % 1;
+    this.wait = 7 + 9 * this.rhythm;
     const [tool, extra] = workTools(job);
     this.tool = tool;
     this.extra = extra;
@@ -102,12 +110,60 @@ export class TownWork {
       this.job === 'paper' && mark?.surfaceHeight ? { y:mark.surfaceHeight, z:-.56 } : null;
   }
 
+  // Finish the stroke first. Spend .24 s slowing into the rest key and
+  // the same coming out, each covering .12 s of the ordinary stroke.
+  private advance(dt: number, rate: number, moving: number, visitor?: Vector3): number {
+    this.wait -= dt;
+    if (visitor && this.spot && (this.job === 'cards' || this.job === 'paper' || this.job === 'wipe')) {
+      const d2 = this.h.root.position.distanceToSquared(visitor);
+      if (d2 > 49) this.nearby = false;
+      else if (!this.nearby && d2 < 5.8 ** 2) {
+        this.nearby = true;
+        // A new arrival can bring the next glance forward, once per visit.
+        if (this.pause < 0 && (!this.duration || this.wait < 12)) this.wait = 0;
+      }
+    }
+    if (this.pause < 0) {
+      const start = (1 - this.phase) / rate - .12;
+      if (this.wait > 0 || moving > .05 || start < 0 || start > dt) {
+        this.phase = (this.phase + dt * rate) % 1;
+        return 0;
+      }
+      this.pause = -start;
+      this.rhythm = (this.rhythm + .618034) % 1;
+      this.duration = 1.76 + .62 * this.rhythm;
+      this.wait = 16 + 10 * this.rhythm;
+      this.turn = this.rhythm < .5 ? -.83 : .83;
+      // Pick a point once. Following the camera every tick twists the
+      // neck when someone slips behind the chair.
+      if (this.nearby && visitor && this.spot) {
+        const p = this.h.root.position;
+        const a = Math.atan2(visitor.x - p.x, visitor.z - p.z) - this.spot.facing;
+        this.turn = Math.max(-1.1, Math.min(1.1, Math.atan2(Math.sin(a), Math.cos(a))));
+      }
+    }
+    const t = this.pause += dt;
+    const left = this.duration - t;
+    if (left <= 0) {
+      this.phase = ((.12 - left) * rate) % 1;
+      this.pause = -1;
+      return 0;
+    }
+    this.phase = t < .24 ? 1 - rate * (.24 - t) ** 2 / .48 :
+      left < .24 ? rate * (.24 - left) ** 2 / .48 : 0;
+    return smooth((t - .12) / .52) * smooth((left - .13) / .54);
+  }
+
   // Once at the end of the body layers, before planting the legs.
-  pose(dt: number, moving: number) {
+  pose(dt: number, moving: number, visitor?: Vector3) {
     const { job, left, right, tool, extra } = this;
     const { rot, off } = this.h.rig;
     const rate = job === 'hammer' ? 1.2 : job === 'smoke' ? .21 : job === 'paper' ? .26 : .64;
-    const u = this.phase = (this.phase + dt * rate) % 1;
+    const rest = this.advance(dt, rate, moving, visitor);
+    const u = this.phase;
+    const look = rest ? smooth((this.pause - .12) / .33) * smooth((this.duration - this.pause - .13) / .39) : 0;
+    const flick = rest ? Math.sin(Math.PI * smooth((this.pause - .64) / .37)) : 0;
+    let turn = this.turn, tilt = 0;
     const wave = Math.sin(u * Math.PI * 2), beat = .5 - .5 * Math.cos(u * Math.PI * 2);
     // Shift the pelvis over the bearing boot. Its side rises and the free knee
     // softens. The arm stroke comes from a hinge at the hip, not a squat.
@@ -118,48 +174,58 @@ export class TownWork {
     this.roll = 0;
     switch(job) {
       case 'sweep': {
-        const x = .32 * wave;
+        // Draw the broom in and rest both hands on the shaft.
+        const x = .32 * wave - .18 * rest;
         tool.position.set(x,0,.745 - .07 * beat);
 
         // The upper grip leads. The broom pivots about its straw foot.
-        tool.rotation.z = x * .62;
+        tool.position.z -= .21 * rest;
+        tool.rotation.set(.16 * rest, 0, x * .62);
         right.set(0,1.021,-.278).applyQuaternion(tool.quaternion).add(tool.position);
         left.set(0,1.29,-.365).applyQuaternion(tool.quaternion).add(tool.position);
-        shift = .061 + .034 * wave; twist = .26 * wave; bend = .26 + .08 * beat;
+        shift = .061 + .034 * wave; twist = .26 * wave; bend = .26 + .08 * beat - .22 * rest; gaze -= .34 * look;
         break;
       }
       case 'crate':
         // Retain the walking hips under the load during the delivery.
         tool.position.set(.03 * wave + off[0] * moving,1.074 + .026 * beat + (off[1] + .03) * moving,.373);
-        tool.rotation.z = .047 * wave;
+        // Hoist the near end and settle it against the ribs.
+        tool.position.y += .093 * rest + .033 * flick;
+        tool.position.z -= .041 * rest;
+        tool.rotation.z = .047 * wave - .15 * rest;
+        turn = -.47;
         left.set(.288,0,0).applyQuaternion(tool.quaternion).add(tool.position);
         right.set(-.288,0,0).applyQuaternion(tool.quaternion).add(tool.position);
-        lower = .012 - .005 * beat; bend = -.058; gaze = .18; twist *= .4;
+        lower = .012 - .005 * beat; bend = -.058 - .07 * rest; gaze = .18 - .25 * look; twist *= .4;
         this.roll = 1.15;
         break;
       case 'wipe':
         tool.position.set(-.132 + .206 * wave,1.02,.423 + .085 * beat);
-        tool.rotation.y = -.41 * wave;
+        // A last short polish, palm left flat while greeting a customer.
+        tool.position.x += .11 * rest;
+        tool.rotation.y = -.41 * wave + .79 * rest;
         right.copy(tool.position).y += .059;
         left.set(.336,1.056,.36);
-        bend = .36 + .115 * beat; shift = .068 + .027 * wave; twist = .17 + .15 * wave;
+        bend = .36 + .115 * beat - .135 * rest; gaze -= .43 * look; shift = .068 + .027 * wave; twist = .17 + .15 * wave;
         this.pitch = -.93;
         break;
       case 'smoke': {
         // Elbow above the rail, left palm on it. Two beats to lift and a longer exhale.
         const draw = this.draw = smooth((u-.09)/.17) * (1-smooth((u-.44)/.23));
         left.set(.273,1.105,.416);
-        right.set(-.32,1.108,.355);
+        // Tap ash over the rail.
+        right.set(-.32 - .055*rest,1.108 + .113*rest - .064*flick,.355 + .154*rest);
+        turn = -.54;
         tool.position.copy(right);
-        tool.rotation.set(-.27 * (1-draw),-.32,0);
+        tool.rotation.set(-.27 * (1-draw) + .65*rest + .54*flick,-.32,0);
 
-        bend = .231; shift = .074; twist = -.055; gaze = .036 - .144 * draw;
+        bend = .231; shift = .074; twist = -.055; gaze = .036 - .144 * draw + .31 * look;
         this.pitch = -1.16 - 1.16 * draw;
         break;
       }
       case 'paper':
-        tool.position.set(0,1.317+.026*wave,.461);
-        tool.rotation.set(.22+.05*wave,.09*wave,.042*wave);
+        tool.position.set(0,1.317+.026*wave-.135*rest,.461-.047*rest);
+        tool.rotation.set(.22+.05*wave+.52*rest,.09*wave,.042*wave-.11*rest);
         left.set(.252,-.104,-.061).applyQuaternion(tool.quaternion).add(tool.position);
         right.set(-.252,-.084,-.061).applyQuaternion(tool.quaternion).add(tool.position);
         if (this.seat) {
@@ -168,7 +234,7 @@ export class TownWork {
           tool.position.y += dy; left.y += dy; right.y += dy;
           tool.position.z += dz; left.z += dz; right.z += dz;
         }
-        bend = .08; gaze = .31 + .14 * beat; twist = 0; this.roll = .71;
+        bend = .08 - .109*rest; gaze = .31 + .14 * beat - .44*look; twist = 0; this.roll = .71;
         break;
       case 'hammer': {
         // Flat face of the head is at 1.038 on impact, on top of the nail.
@@ -178,6 +244,8 @@ export class TownWork {
         tool.rotation.x = -1.07 * lift;
         left.set(.228,1.048,.48);
         bend = .36-.204*lift; lower = .014-.011*lift; twist = .116-.19*lift;
+        // Sight down the nail with the face of the hammer still on it.
+        turn = -.45; tilt = .31; bend += .18*rest; gaze += .15*look;
         this.pitch = -1.18 - lift*.6;
         break;
       }
@@ -185,28 +253,34 @@ export class TownWork {
         tool.position.set(-.14,1.078,.307+.167*beat);
         right.copy(tool.position).z -= .045;
         left.set(.21,1.058,.491);
-        twist = .16 * wave; lower = .021 + .042 * beat; bend = .34+.17*beat; shift = -.067;
+        // Keep the blade in the kerf and lean across to check the cut.
+        turn = -.32; tilt = -.29; gaze += .18*look;
+        twist = .16 * wave; lower = .021 + .042 * beat; bend = .34+.17*beat+.18*rest; shift = -.067-.065*rest;
         break;
       case 'pump':
         tool.position.set(0,1.235,.67);
         tool.rotation.x = -.53+.97*beat;
         left.set(.109,0,-.39).applyQuaternion(tool.quaternion).add(tool.position);
         right.set(-.109,0,-.39).applyQuaternion(tool.quaternion).add(tool.position);
-        bend = .312-.213*beat; lower = .015-.01*beat; gaze = .19;
-
+        bend = .312-.213*beat; lower = .015-.01*beat; gaze = .19 + .37*look;
+        // Peer around the pump while the handle is down.
+        turn = .46; tilt = .29; shift += .061*rest;
         break;
       case 'cards': {
         const deal = smooth(u/.52) * (1-smooth((u-.61)/.39));
         left.set(.133,1.199,.349);
+        left.y += .068 * rest;
         extra.position.copy(left);
         right.set(.058-.306*deal,1.23-.207*deal,.35+.224*deal);
         // Release at the felt. An empty hand comes back to the pack.
         const slide = smooth((u-.52)/.16);
         tool.position.set(.058-.306*deal,1.228-.245*deal,.35+.224*deal);
         if (u > .52) tool.position.set(-.248-.062*slide,.983,.574+.146*slide);
+        right.y += .068 * rest;
+        tool.position.y += .068 * rest;
         tool.rotation.y = -.45*deal*(1-slide);
         tool.visible = u < .68;
-        bend = .18+.36*deal; shift = -.055-.023*deal; twist = .066+.11*deal;
+        bend = .18+.36*deal-.194*rest; gaze -= .45*look; shift = -.055-.023*deal; twist = .066+.11*deal;
         this.pitch = -1.06;
         break;
       }
@@ -221,12 +295,14 @@ export class TownWork {
         // Round the upper facet before drawing straight down the broad ribs.
         const reach = .457 - .024 * stroke + .027 * (1 - smooth(stroke / .21));
         right.set(-.168+.182*stroke,1.333-.232*stroke,reach);
-        left.set(.238,1.259,.516);
+        // A short rub toward the withers, the brush stays against the hide.
+        left.set(.238+.086*rest,1.259+.106*rest-.058*flick,.516);
+        turn = .97;
         onFlank(horse, right, .078);
         onFlank(horse, left, 0);
         tool.position.copy(right);
         tool.rotation.z = -.31+.22*stroke;
-        bend = .219+.081*stroke; twist = .115; gaze = .09+.157*stroke;
+        bend = .219+.081*stroke; twist = .115; gaze = .09+.157*stroke-.23*look;
         break;
       }
     }
@@ -265,6 +341,12 @@ export class TownWork {
     rot[B.neck*3+1] = .34*twist;
     rot[B.head*3+1] = job==='paper' ? -.14*wave : twist*.21;
     rot[B.head*3] = gaze - bend*.47;
+    if (look) {
+      rot[B.chest*3+1] += .16 * turn * rest;
+      rot[B.neck*3+1] += .32 * turn * look;
+      rot[B.head*3+1] += .52 * turn * look;
+      rot[B.head*3+2] += tilt * look;
+    }
   }
 
   solve() {
