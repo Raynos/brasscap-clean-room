@@ -448,6 +448,8 @@
       g.state.damage = (k, ...r) => {
         if (k < g.state.hp - 1) return hurt(k, ...r);
         Q.deaths++;
+        // (and what everybody was at: which move it was that killed)
+        Q.log.push(`${at()} WOULD HAVE DIED of ${k}, boss ${(Q.left ?? 1).toFixed(2)}: ${g.mobs.list.filter((m) => m.aggro && !m.dead).map((m) => `${m.def.id} ${m.cur ? m.cur.kind + '.' + (m.cur.anim ?? '') : m.lastAttack ?? '-'}`).join(', ')}`);
         // (`state.hp` can only be read: written to, it says nothing and does nothing)
         g.state.save.hp = last = g.state.maxHp;
         return hurt(1, ...r);
