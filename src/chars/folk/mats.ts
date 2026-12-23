@@ -60,6 +60,8 @@ function kept(h, info, parts) {
       const soft = clamp(t.mul(0.6), 0.03, 0.3);
       lit.mulAssign(float(1).sub(smoothstep(float(1).add(soft), float(1).sub(soft), d).mul(smoothstep(0.02, 0.14, l.y)).mul(step(p.y, b.y)).mul(parts.brim)));
     }
+    // (and the low sun that comes in under a brim still leaves the brow in its half shade, down to the upper lids)
+    if (info.brim && parts.brow) lit.mulAssign(float(1).sub(smoothstep(eyeY + 0.006, eyeY + 0.046, p.y).mul(smoothstep(-0.02, 0.03, p.z)).mul(parts.brow)));
     if (parts.nose) lit.mulAssign(float(1).sub(globe(l, [0, eyeY - 0.03, eyeZ + 0.017], [0.0095, 0.021, 0.0165], 0.28).mul(parts.nose)));
     if (parts.head) lit.mulAssign(float(1).sub(globe(l, [0, eyeY - 0.022, eyeZ - 0.085], [0.072, 0.108, 0.088], 0.22).mul(parts.head)));
     return lit;
@@ -130,7 +132,7 @@ export function fleshMaterial(file, h) {
   col = mix(col, vec3(0.42, 0.4, 0.38), h.clay);
   // --- the inside of the mouth: the deeper the darker
   const deep = smoothstep(-0.026, 0.004, at.z.sub(info.mouth[2]));
-  const mouthCol = mix(vec3(0.3, 0.075, 0.06), vec3(0.62, 0.54, 0.42), isTooth).mul(deep.mul(0.85).add(0.06)).mul(mix(0.6, 1.15, h.open)).mul(mix(sky.mul(0.4).add(0.8), sky.mul(0.25).add(0.75), isTooth));
+  const mouthCol = mix(vec3(0.3, 0.075, 0.06), vec3(0.62, 0.54, 0.42), isTooth).mul(deep.mul(0.8).add(0.24)).mul(mix(0.6, 1.15, h.open)).mul(mix(sky.mul(0.4).add(0.8), sky.mul(0.25).add(0.75), isTooth));
   // --- eyes: an iris behind a wet cornea
   const side = step(1.5, id);
   const ball = mix(h.eyes[0], h.eyes[1], side);
@@ -190,7 +192,7 @@ export function fleshMaterial(file, h) {
     const k = select(s.greaterThan(0), float(1).div(sqrt(max(s, 1e-24))), float(0));
     return normalize(n.sub(T.mul(slope.x).add(B.mul(slope.y)).mul(k)));
   })();
-  const shade = mix(mix(max(sky, 0.1), mix(sky.mul(0.5), sky.mul(0.4).add(0.3), isTooth).mul(h.open), isMouth), float(0.85), isEye);
+  const shade = mix(mix(max(sky, 0.1), mix(sky.mul(0.5).add(0.3), sky.mul(0.4).add(0.4), isTooth).mul(h.open), isMouth), float(0.85), isEye);
   m.specularIntensityNode = mix(shade.mul(info.planes ? 0.25 : 0.8), float(1), isEye);
   m.aoNode = mix(pow(shade, 1.1), float(0.8), isEye);
   // the sky in a wet eye: without it an eye is a painted ball
@@ -207,7 +209,7 @@ export function fleshMaterial(file, h) {
   })();
   const edge = pow(float(1).sub(max(dot(normalView, V), 0)), 2.6);
   m.emissiveNode = mix(glass, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
-  m.flesh = new FleshLight(skin.mul(float(1).sub(shell)).mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.72, nose: info.planes ? 0 : 0.7, head: 0.85 }));
+  m.flesh = new FleshLight(skin.mul(float(1).sub(shell)).mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.72, brow: 0.62, nose: info.planes ? 0 : 0.7, head: 0.85 }));
   m.uniforms = h;
   return m;
 }
@@ -280,12 +282,16 @@ export function hairMaterial(file, h, tier) {
       m.maskNode = alpha.greaterThan(noise.mul(0.5).add(0.2));
     }
     m.maskShadowNode = alpha.greaterThan(0.45);
+    // (whoever fades a body hands its materials an opacity and takes it away again: a hair keeps its own under it)
+    const edge = m.opacityNode;
+    let fade = null;
+    Object.defineProperty(m, 'opacityNode', { enumerable: true, configurable: true, get: () => (fade && edge ? edge.mul(fade) : (fade ?? edge)), set: (v) => void (fade = v) });
   }
   m.roughnessNode = float(0.62);
   m.specularIntensityNode = float(0.2);
   m.aoNode = sky.mul(deep.mul(0.6).add(0.4));
-  const edge = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.6);
-  m.emissiveNode = h.uFlashCol.mul(edge).mul(h.uFlash);
+  const rimmed = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.6);
+  m.emissiveNode = h.uFlashCol.mul(rimmed).mul(h.uFlash);
   m.hairs = new HairLight({
     along, shift: hairNo.sub(0.5).mul(0.34).add(own.sub(0.5).mul(0.22)), open: sky.mul(0.85).add(0.15),
     gloss: info.planes ? float(0.25) : pow(bright, 2).mul(2.2 * (info.look.gloss ?? 1)).add(0.15).mul(float(1).sub(brow.mul(0.7))), keep: kept(h, info, { brim: 0.92, head: 0.5 }),

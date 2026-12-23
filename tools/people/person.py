@@ -190,14 +190,14 @@ def sheriff(t, c, level):
     parts = wear.shirt(t, c['shirt']) + wear.waistcoat(t, c['vest'], brass=c['brass'])
     legs = wear.trousers(t, c['trousers'])
     under = [q for q in parts if len(q.T) > 60] + [t.neck]
-    turned = wear.collar(t, drum_of(under), c['shirt'])
-    scarf = wear.neckerchief(t, drum_of(under + turned), c['scarf'])
+    scarf = wear.neckerchief(t, drum_of(under), c['scarf'])
+    turned = wear.collar(t, scarf[:2], c['shirt'])
     for p in turned + scarf:
         p.fine = True
     parts += legs + turned + wear.boots(t, c['boots']) + scarf
     d = wear.Drum(legs[0].P, legs[0].T, cz=-.01, low=.8, high=1.1, H=120).ease(3)
     parts += [strap(d, t, .965, .990, .050, .046, c['belt'], out=.009, tilt=.018, n=40 if level < 2 else 20), buckle(d.at(0., .965, .018), [0, 0, 1], .062, .050, .0042, c['brass'], t)]
-    parts += wear.holster(t, c['belt'])
+    parts += wear.holster(t, c.get('holster', c['belt']))
     return parts
 
 
@@ -207,7 +207,7 @@ def drifter(t, c, level):
     parts = under + legs + wear.boots(t, c['boots'], top=.455)
     d = wear.Drum(legs[0].P, legs[0].T, cz=-.01, low=.8, high=1.1, H=120).ease(3)
     parts += [strap(d, t, .975, .990, .046, .046, c['belt'], out=.009, tilt=.012, n=40 if level < 2 else 20), buckle(d.at(0., .975, .018), [0, 0, 1], .064, .054, .0045, c['brass'], t)]
-    parts += wear.holster(t, c['belt'])
+    parts += wear.holster(t, c.get('holster', c['belt']))
     over = coat.coat(t, c['coat'], level)
     cover = joined([Piece(p.P, p.T, p.N) for p in under[:1] + over[:5] + over[7:]])
     drum = wear.Drum(cover.P, cover.T, cz=-.01, low=1.0, high=1.62)
@@ -233,6 +233,21 @@ def parted(pieces):
     return whole, long_
 
 
+def open_jaw(d, drop=26.):
+    """a jaw that opens far enough to be seen from a talker's distance: the chin sinks `drop` mm, the lower lip rolls out over it,
+    and the corners of the mouth come in and down, so that an open mouth is an oval and not a wide slit"""
+    P, jaw = d['P'].astype(float), d['m_jaw'].astype(float)
+    chin = (np.abs(P[:, 0]) < 14) & (P[:, 1] < -78) & (P[:, 1] > -98) & (P[:, 2] > 0)
+    now = -np.median(jaw[chin][:, 1])
+    lower = d['m_lowerDown'].astype(float)
+    corner = np.exp(-(((np.abs(P[:, 0]) - 25) / 13) ** 2 + ((P[:, 1] + 65) / 13) ** 2)) * (P[:, 2] > -30)
+    by = jaw * np.clip(drop / max(now, 1), 1, 2) + lower * .45
+    by[:, 0] -= np.sign(P[:, 0]) * corner * 4.5
+    by[:, 1] -= corner * 2.0
+    print(f'the chin sank {now:.0f} mm, now {-np.median(by[chin][:, 1]):.0f}')
+    return by
+
+
 def eye_shapes(info, k):
     return [[(np.array(c) * [k / 1000, 1, 1000 / k]).tolist() for c in lid] for lid in info['lids']]
 
@@ -242,6 +257,9 @@ def main(person, kind, work, out):
     here = os.path.dirname(os.path.abspath(person))
     d = np.load(f"{work}/{kind}-{who['name']}.npz") if kind != 'F' else None
     planes = kind == 'F'
+    if d is not None:
+        d = {k: d[k] for k in d.files}
+        d['m_jaw'] = open_jaw(d)
     f, info = head.flesh(kind, d)
     size = IRIS / abs(info['eyes'][0][0]) if kind != 'F' else .985
     lash = head.lashes(info, planes=planes)

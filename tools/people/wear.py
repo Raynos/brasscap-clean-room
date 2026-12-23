@@ -341,7 +341,7 @@ def waistcoat(t, colour, star=True, brass=None):
     arm = (np.interp(y, [1.27, 1.30, 1.335, 1.38, 1.43, 1.49, 1.60], [.40, .22, .172, .156, .152, .160, .166]) - x) / .07
     v = np.where(front, x - np.interp(y, [1.235, 1.30, 1.40, 1.50], [-.01, .030, .062, .088]), 1)
     low = np.where(front, y - np.interp(x, [0, .012, .05, .16], [1.03, 1.0, .985, 1.035]), y - 1.03)
-    f = np.minimum.reduce([arm * .07, v, low, np.where(y > 1.46, np.hypot(x / .084, (z + .012) / .078) - 1, 1) * .08])
+    f = np.minimum.reduce([arm * .07, v, low, np.where(y > 1.46, np.hypot(x / .101, (z + .012) / .096) - 1, 1) * .08])
     q = clip(q, f)
     # the seam down the front and the long darts
     xx = q.P[:, 0]
@@ -534,7 +534,7 @@ def seam_normals(p):
     return normals(p.P, p.T, i.ravel())
 
 
-def neckerchief(t, over, colour, front=1.285):
+def neckerchief(t, over, colour, front=1.268):
     """rolled round the neck, knotted at her left, and hanging from side to side in deep slack folds to a point. `over`: a Drum of all it lies on"""
     d, nk = over.ease(3), t.neck_drum
     colour = np.asarray(colour, float)
@@ -546,36 +546,37 @@ def neckerchief(t, over, colour, front=1.285):
     for v in np.linspace(0, 1, 15):
         roll = np.sin(v * np.pi * 5 + .8 * np.sin(a + .6) + .5 * np.sin(a * 2))
         fr = .5 + .5 * np.cos(a)
-        y = 1.562 - .018 * fr - v * (.018 + .058 * fr)
+        y = 1.568 - .012 * fr + .008 * np.sin(a) - v * (.018 + .058 * fr)
         rows.append(d.c + np.stack([np.sin(a), 0 * a, np.cos(a)], 1) * (np.maximum(nk.rad(a, 1.55 + 0 * a), np.minimum(nk.rad(a, y), nk.rad(a, 1.55 + 0 * a) + .02 * fr)) + .002 + .004 * fr + (.004 + .009 * fr) * np.sin(np.pi * v) ** .6 + (.002 + .0035 * fr) * roll + v * (.002 + .022 * fr))[:, None] + np.stack([0 * a, y, 0 * a], 1))
         shade.append(1 + .30 * roll)
     F = np.array(rows).reshape(-1, 3)
     out.append(sheet(rows, colour, 'linen', .84, t, loop=True, both=True, shade=np.concatenate(shade), W=kerchief_bones(F)))
-    # the fall: folds swing from shoulder to shoulder, each hanging lower than the last, all pulled a little to the knot
+    # the fall: it hangs inside the lapels, crossed by one raised fold from high on her left down to her right, and slacker ones under it
     m, k = 28, 26
     rows, shade = [], []
     u = np.linspace(-1, 1, m + 1)
     for v in np.linspace(0, 1, k + 1):
-        half = .080 * (1 - v ** 1.35) + .004
-        sag = (1 - u * u)
-        x = -.004 - .010 * v + u * half
-        y = 1.528 - (1.528 - front) * v ** .95 - .030 * sag * (1 - v) + .020 * (1 - v) * u
-        wave = v * 21 + 1.5 * u - 1.4 * sag * (1 - v)
-        fold = np.sin(wave) * (1 - .25 * np.sin(wave)) * step(1.03, .78, v) * step(0, .06, v)
-        deep = .0085 * (.55 + .45 * sag)
+        y0 = 1.535 - (1.535 - front) * v
+        half = np.interp(y0, [front, front + .02, 1.33, 1.39, 1.45, 1.53], [.002, .012, .034, .054, .066, .060])
+        sag = 1 - u * u
+        x = -.006 * v + u * half
+        y = y0 - .022 * sag * (1 - v) + .026 * (1 - v) * u
+        wave = v * 17 + 2.4 * u - 1.2 * sag * (1 - v)
+        fold = np.sin(wave) * (1 - .25 * np.sin(wave)) * step(1.0, .74, v) * step(0, .08, v)
+        ridge = np.exp(-((v - (.24 - .16 * u)) / .075) ** 2)
         p = np.array([d.at_x(a_, b_, .0) for a_, b_ in zip(x, y)])
-        lie = np.interp(v, [0, .10, .3, 1], [.016, .026, .025, .012]) + .016 * sag * np.sin(np.pi * min(1, v * 1.35)) * (1 - v * .5)
+        lie = np.interp(v, [0, .10, .3, 1], [.016, .024, .022, .010]) * (.62 + .38 * sag) + .010 * sag * np.sin(np.pi * min(1, v * 1.35)) * (1 - v * .5) + .017 * ridge * (.35 + .65 * sag)
         o = p - d.c
         o[:, 1] = 0
         o /= np.linalg.norm(o, axis=1, keepdims=True)
-        rows.append(p + o * (lie + deep * fold)[:, None] + np.stack([0 * u, .004 * fold, 0 * u], 1))
-        edge = 1 - .25 * (np.abs(u) > .96) - .2 * (v > .985)
-        shade.append((1 + .42 * fold) * edge)
+        rows.append(p + o * (lie + .0065 * (.4 + .6 * sag) * fold * (1 - ridge))[:, None])
+        under = np.exp(-((v - (.36 - .16 * u)) / .05) ** 2)
+        shade.append((1 + .34 * fold * (1 - ridge) + .22 * ridge - .48 * under) * (1 - .2 * (np.abs(u) > .96) - .2 * (v > .985)))
     out.append(sheet(rows, colour, 'linen', .84, t, both=True, shade=np.concatenate(shade), W=kerchief_bones(np.array(rows).reshape(-1, 3))))
     # the knot, and its two short ends
-    a0 = .78
+    a0 = .62
     way = np.array([np.sin(a0), 0, np.cos(a0)])
-    c = d.c + way * (float(nk.rad(a0, 1.54)) + .030) + [0, 1.512, 0]
+    c = d.c + way * (float(nk.rad(a0, 1.54)) + .046) + [0, 1.516, 0]
     across = np.array([way[2], 0, -way[0]])
     P, T, N, U = grid(12, 7, lambda p, q: c + across * .021 * np.sin(q * np.pi) * np.cos(p * 2 * np.pi) * (1 + .15 * np.sin(q * 9)) + np.array([0, .018 * np.cos(q * np.pi), 0]) + way * .018 * np.sin(q * np.pi) * np.sin(p * 2 * np.pi))
     if (N * (P - c)).sum() < 0:
@@ -600,29 +601,29 @@ def kerchief_bones(P):
     return w
 
 
-def collar(t, over, colour):
-    """the shirt's collar: it stands behind the neckerchief, and its two points lie on the waistcoat"""
-    d, neck = over.ease(7), Drum(t.neck.P, t.neck.T, cz=-.01, low=1.45, high=1.62, H=60).ease(3)
-    wide = np.pi * .84
-    a = np.linspace(-wide, wide, 45)
+def collar(t, scarf, colour):
+    """the shirt's collar: it stands close about the scarf and turns over it in a narrow leaf with two short points; it never reaches the waistcoat"""
+    q = joined([Piece(p.P, p.T, p.N) for p in scarf])
+    d = Drum(q.P, q.T, cz=-.01, low=1.45, high=1.62, H=60).ease(2)
+    wide = np.pi * .75
+    a = np.linspace(-wide, wide, 49)
     b = np.pi - a  # round the back, from one point to the other
     back = 1 - np.abs(a) / wide
-    tip = (1 - back) ** 3
-    side = .020 * np.sin(np.pi * np.clip(back * 1.15, 0, 1)) ** 2  # (it climbs over the slope of the shoulders)
-    hug = np.maximum(neck.rad(b, 1.55 + 0 * a), neck.rad(b, 1.565 + side) - .004)
-    back = back + side / .027
-    rows = [d.c + np.stack([np.sin(b) * q, y, np.cos(b) * q], 1) for y, q in (
-        (1.505 + .02 * back, hug + .003), (1.556 + .026 * back - .010 * tip, hug + .007), (1.561 + .027 * back - .010 * tip, hug + .012),
-        (1.547 + .028 * back - .022 * tip, np.minimum(d.rad(b, 1.547 + .028 * back - .022 * tip), hug + .016 + .014 * tip) + .013 + .009 * tip),
-        (1.530 + .030 * back - .036 * tip, np.minimum(d.rad(b, 1.530 + .030 * back - .036 * tip), hug + .026 + .028 * tip) + .012 + .010 * tip))]
-    return [sheet(rows, np.asarray(colour) * 1.03, 'linen', .85, t, both=True, shade=np.repeat([.5, .95, 1.08, 1., .95], 45), W=kerchief_bones(np.array(rows).reshape(-1, 3)))]
+    tip = (1 - back) ** 5
+    ring = gaussian_filter(np.maximum.reduce([d.rad(b, y + 0 * a) for y in (1.55, 1.54, 1.53)]), 2)
+    rows, shade = [], []
+    for y, q, c in ((1.500, .000, .5), (1.556 - .010 * tip, .003, .85), (1.564 - .012 * tip, .007, 1.08), (1.560 - .015 * tip, .012, 1.06), (1.546 - .020 * tip, .015 + .003 * tip, 1.), (1.532 - .028 * tip, .017 + .007 * tip, .9)):
+        r_, y = ring + q, y + .012 * back
+        rows.append(d.c + np.stack([np.sin(b) * r_, 0 * b + y, np.cos(b) * r_], 1))
+        shade.append(np.full(len(a), c))
+    return [sheet(rows, np.asarray(colour) * 1.03, 'linen', .85, t, both=True, shade=np.concatenate(shade), W=kerchief_bones(np.array(rows).reshape(-1, 3)))]
 
 
 def hat(colour, band, style='sheriff', fine=1.):
     """felt, in millimetres about the middle of the eyes: a crown pinched in front, a wide brim rolled up at the sides"""
     n = int(48 * fine)
     if style == 'sheriff':
-        reach, roll, dip, tall, base = 90, 60, 8, 112, 49
+        reach, roll, dip, tall, base = 94, 84, 13, 122, 49
     else:  # the drifter's: broad and flat, dipping in front
         reach, roll, dip, tall, base = 142, 16, 14, 84, 47
 
@@ -637,8 +638,8 @@ def hat(colour, band, style='sheriff', fine=1.):
         a = u * 2 * np.pi
         x, z = np.sin(a), np.cos(a)
         pinch = np.exp(-((np.abs(a if a < np.pi else a - 2 * np.pi) - .55) / .34) ** 2) * step(.45, 1, t)
-        r = 1 - (.11 if style == 'sheriff' else .02) * pinch
-        return np.array([(96 - 24 * t * t - 6 * t * z) * x * r, base - 3 + 2 * x + 3 * z + tall * t - (8 + 20 * z * z) * t ** 3, -76 + (113 - 27 * t * t) * z * r - 6 * t])
+        r = 1 - (.20 if style == 'sheriff' else .02) * pinch
+        return np.array([(96 - (32 if style == 'sheriff' else 24) * t * t - 6 * t * z) * x * r, base - 3 + 2 * x + 3 * z + tall * t - (8 + 20 * z * z) * t ** 3, -76 + (113 - 27 * t * t) * z * r - 6 * t])
     parts = []
 
     def felt(f, k, m=n, c=1., flip=False, weave='felt', col=colour, rough=.94, worn=0., shade=None):
@@ -702,11 +703,11 @@ def holster(t, colour, side=-1, y=.925, gun=True):
     from body import B
     W = bone((B['thighR' if side < 0 else 'thighL'], .72), (B['hips'], .28))
     out = []
-    c = np.array([side * .195, y, .012])
+    c = np.array([side * .221, y - .003, -.011])
 
     def pouch(u, v):
         a = u * 2 * np.pi
-        w = np.interp(v, [0, .3, .8, 1], [.046, .040, .028, .022])
+        w = np.interp(v, [0, .3, .8, 1], [.050, .044, .031, .024])
         d = np.interp(v, [0, .3, .8, 1], [.021, .019, .016, .013])
         lip = .018 * np.cos(a) * (1 - v)
         return c + np.array([np.sin(a) * d + side * .010 * v, -.215 * v + lip * (v < .02) + .0, np.cos(a) * w - .018 * v])
@@ -719,7 +720,7 @@ def holster(t, colour, side=-1, y=.925, gun=True):
     out.append(clip(back, y + .03 - (back.P[:, 1]) - .06))
     out.append(clip(back, back.P[:, 1] - (y - .06)))
     # the skirt it hangs from, up to the belt
-    r = [[c + np.array([-side * .016 + side * .004 * k, .085 - .13 * v, (u - .5) * (.075 - .012 * v)]) for u in (np.linspace(0, 1, 5) if side < 0 else np.linspace(1, 0, 5))] for v in (0, .5, 1) for k in (0,)]
+    r = [[c + np.array([-side * .034 * (1 - v) - side * .014, .085 - .13 * v, (u - .5) * (.075 - .012 * v)]) for u in (np.linspace(0, 1, 5) if side < 0 else np.linspace(1, 0, 5))] for v in (0, .5, 1) for k in (0,)]
     out.append(sheet(r, np.asarray(colour) * .8, 'leather', .55, t, W=W, both=True))
     P, T, N, U = tube([c + np.array([side * .0, -.06, z]) + np.array([side * x, 0, 0]) for x, z in ((.0215, -.034), (.0255, 0), (.0215, .034))], [(.003, .009)] * 3, 5)
     out.append(made(P, T, N, U * .1, np.asarray(colour) * .75, 'leather', .55, W))
