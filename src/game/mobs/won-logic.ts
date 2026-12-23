@@ -6,7 +6,7 @@ import { POIS } from '../../world/pois';
 import { getEnemy } from '../data/enemies';
 import { LOOT } from '../data/loot';
 import type { ObjectiveDef } from '../defs';
-import { huntSpawns } from '../quests/marks';
+import { huntSpawns, ROPED } from '../quests/marks';
 
 const PLACE = new Map(POIS.map((p) => [p.id, p]));
 
@@ -14,6 +14,7 @@ const PLACE = new Map(POIS.map((p) => [p.id, p]));
 export function quarry(o: ObjectiveDef): readonly { id: string }[] {
   const place = 'where' in o && o.where ? PLACE.get(o.where) : undefined;
   if (o.type === 'kill') return huntSpawns(o, Array.isArray(o.enemy) ? o.enemy : [o.enemy], place, o.region);
+  if (o.type === 'event' && o.key === 'lariat:unhorse') return huntSpawns(o, ROPED, place);
   if (o.type !== 'collect') return [];
   const from = LOOT.filter((t) => [...t.rolls, ...(t.oneOf ?? [])].some((e) => e.id === o.item)).map((t) => t.id);
   return huntSpawns(o, from.filter((id) => getEnemy(id)), place);

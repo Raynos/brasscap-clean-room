@@ -399,6 +399,10 @@
   top: calc(118px + var(--st));
   width: calc(100vw - 24px - var(--sl) - var(--sr));
 }
+/* (a place's name of two lines ran under the bar; in a boss's fight nobody asks where he is) */
+#ui.ph:not(.desktop):not(.landscape):has(.bossbar.on) .region {
+  visibility: hidden;
+}
 #ui.ph:not(.desktop) .target,
 #ui.ph:not(.desktop):has(.bossbar.on) .target {
   top: calc(152px + var(--st));

@@ -147,6 +147,8 @@ export class Story implements System, Stage {
     this.opening = new Opening(g, this);
     this.chase = new Chase(g, this);
     this.boarding = new Boarding(g);
+    // off the train in a step that is done on it: the mark is where it is boarded
+    g.rpg.quests.markWorld.ashore = () => g.player.grounded && !g.train.riding;
     g.rpg.quests.markWorld.running = (key) => {
       if (key === 'foreman:caught') return this.chase.at;
       const run = g.extras.happenings.run;

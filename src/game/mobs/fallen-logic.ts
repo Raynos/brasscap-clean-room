@@ -62,10 +62,10 @@ export function counted(quests: readonly Counting[], down: ReadonlySet<string>, 
   const wanted = new Set<string>();
   for (const q of quests) {
     const o: ObjectiveDef | undefined = q.objectives[q.at];
-    if (!o || (o.type !== 'kill' && o.type !== 'collect')) continue;
+    if (!o) continue;
     const ids = quarry(o).map((s) => s.id);
     // (what is carried does not always fall: those are never held, and come back soon)
-    const enough = o.type === 'kill' && ids.filter(up).length >= o.count - q.count;
+    const enough = o.type !== 'collect' && ids.filter(up).length >= ('count' in o ? o.count ?? 1 : 1) - q.count;
     for (const id of ids) if (down.has(id)) (enough ? held : wanted).add(id);
   }
   for (const id of wanted) held.delete(id);

@@ -4,7 +4,7 @@ import { npcSpot, SCRIPT_SPOTS } from '../game/rpg/logic';
 import { getNpc } from '../game/data';
 import { loadHeightField } from '../world/heightfield.node';
 import { POIS } from '../world/pois';
-import { atEnd, HOME_BY_THE_RIM as WAY, length, nearestOn, pointAt, SAID_AT, startWalk, stepWalk, TOP } from './walk';
+import { atEnd, HOME_BY_THE_RIM as WAY, LEAD, length, nearestOn, pointAt, SAID_AT, startWalk, stepWalk, TOP } from './walk';
 
 const DT = 1 / 30;
 const spot = (place: string) => npcSpot(getNpc('amos')!, place, (id) => POIS.find((p) => p.id === id), ['amos'])!;
@@ -74,10 +74,12 @@ describe('Amos walks you home by the rim', () => {
     expect(r.far).toBeLessThan(v > TOP ? 45 : 8);
   });
 
-  it('stops when you stop, and says he will wait, once, when you wander off', () => {
+  it('leads on a few steps when you stop, waits there, and says he will wait, once, when you wander off', () => {
     const r = together((t) => (t < 10 ? 4 : 0));
     expect(r.w.speed).toBe(0);
-    expect(r.w.s).toBeLessThan(r.s + 4);
+    // (he stopped at 2.5 m, and who followed him stopped too: nobody ever got to the rim)
+    expect(r.w.s).toBeGreaterThan(r.s + LEAD - 1);
+    expect(r.w.s).toBeLessThan(r.s + LEAD + 1);
     const w = r.w;
     let said = 0;
     const p = pointAt(WAY, w.s);
@@ -85,6 +87,17 @@ describe('Amos walks you home by the rim', () => {
     for (let t = 0; t < 5; t += DT) if (stepWalk(w, p, DT, false).waits) said++;
     for (let t = 0; t < 20; t += DT) if (stepWalk(w, { x: p.x - 30, z: p.z + 30 }, DT, false).waits) said++;
     expect(said).toBe(1);
+  });
+
+  it('gets there with somebody who only ever walks up to him and stops', () => {
+    const w = startWalk(WAY, WAY[0]!);
+    const you = { ...WAY[0]! };
+    for (let t = 0; t < 200; t += DT) {
+      const at = stepWalk(w, you, DT, false);
+      const d = Math.hypot(at.x - you.x, at.z - you.z);
+      if (d > 2.5) (you.x += ((at.x - you.x) / d) * 4 * DT), (you.z += ((at.z - you.z) / d) * 4 * DT);
+    }
+    expect(w.s).toBe(length(WAY));
   });
 
   it('is beside you when the game is opened again half way, and at the end', () => {

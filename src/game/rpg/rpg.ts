@@ -45,6 +45,7 @@ import {
   RegionMap,
   talkHolds,
   UNDERHALT_STRIP,
+  wakesAtUnderhalt,
   type Interactable,
   type MarkerLook,
 } from './logic';
@@ -648,7 +649,7 @@ export class Rpg implements System {
     if (q.has('at') || q.has('poi') || q.has('new') || this.game.state.save.playSeconds <= 10) return;
     const g = this.game, l = g.loaded;
     // everybody is on the platform with the roof coming down: nobody is walked back to it from the last open ground
-    if (this.quests.stateOf('mq13') === 'active' && this.quests.objectiveIndex('mq13') <= 2) {
+    if (wakesAtUnderhalt(this.quests)) {
       const s = UNDERHALT_STRIP, at = [s.x, s.y, s.z] as const;
       g.unstuck.placeLoaded(at, at);
       g.player.yaw = g.cam.yaw = s.yaw;

@@ -40,6 +40,19 @@ export interface MarkWorld {
   drop?: (item: string) => V3 | undefined;
   /** Something a set piece or a happening has running, by its key. */
   running?: (key: string) => V3 | undefined;
+  /** The drifter stands on the ground, not on the train. */
+  ashore?: () => boolean;
+}
+
+/** Steps done on the train, and where it can be boarded again by whoever came off it: it eases through the Halt on every lap, and waits at Underhalt. */
+const ON_TRAIN: Record<string, string> = {
+  'train:engine': 'brasscap_halt', boss_bess: 'brasscap_halt', throttle_key: 'brasscap_halt', 'train:captured': 'brasscap_halt', 'scene:cord': 'brasscap_halt',
+  'queen:driven_off': 'underhalt', boss_silver_queen: 'underhalt',
+};
+export function boardsAt(o: ObjectiveDef): string | undefined {
+  if (o.type === 'kill') return typeof o.enemy === 'string' ? ON_TRAIN[o.enemy] : undefined;
+  if (o.type === 'collect') return ON_TRAIN[o.item];
+  return o.type === 'event' ? ON_TRAIN[o.key ?? o.event] : undefined;
 }
 
 const POI_BY_ID = new Map(POIS.map((p) => [p.id, p]));
@@ -76,6 +89,9 @@ function hunt(o: ObjectiveDef, enemies: readonly string[], place: Poi | undefine
   return list[0] ? spot(list[0]) : undefined;
 }
 
+/** Who can be roped out of the saddle for quest 7's step (an event, not a kill). */
+export const ROPED: readonly string[] = ['tin_rider', 'roughrider_captain'];
+
 /** The point of the line nearest a place: where the train is boarded there. */
 const track = new Map<string, Mark>();
 function onTrack(p: Poi): Mark {
@@ -101,6 +117,8 @@ function onTrack(p: Poi): Mark {
 /** The mark for a step, or undefined where the place itself is the mark (or there is none). */
 export function markFor(o: ObjectiveDef, w: MarkWorld = {}, from?: V3 | null): Mark | undefined {
   const place = 'where' in o && o.where ? POI_BY_ID.get(o.where) : undefined;
+  const back = boardsAt(o);
+  if (back && w.ashore?.()) return onTrack(POI_BY_ID.get(back)!);
   switch (o.type) {
     case 'kill':
       if (from && w.foe && o.region === 'lazy_k' && o.where === 'lazy_k') {
@@ -168,7 +186,7 @@ export function markFor(o: ObjectiveDef, w: MarkWorld = {}, from?: V3 | null): M
           const [x, y, z] = LARIAT_ANCHORS[0]!.foot;
           return { x, y, z };
         }
-        if (o.key === 'lariat:unhorse') return hunt(o, ['tin_rider', 'roughrider_captain'], place, w);
+        if (o.key === 'lariat:unhorse') return hunt(o, ROPED, place, w);
         const with_ = SCENE_AT[o.key];
         if (with_) {
           const s = SCRIPT_SPOTS[with_]!;

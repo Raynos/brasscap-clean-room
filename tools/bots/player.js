@@ -1376,6 +1376,8 @@
           const asked = secs();
           for (let t = 0; t < 700 && at(id) === oi; t++) {
             await scenes();
+            // (whoever leads the way has gone on: after them)
+            if (n && !g.story.director.scene && flat(n.pos, pl()) > 3.5) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 60, until: () => g.story.director.scene });
             if (!g.story.director.scene && secs() - asked > 15) {
               const m = g.mobs.list.filter((x) => x.aggro && !x.dead).map((x) => `${x.def.id} ${f0(x.wpos.distanceTo(pl()))} m`);
               stall(`${key} will not start (${g.player.mode}, ${g.player.grounded ? 'standing' : 'off the ground'}, panel ${g.rpg.panels.isOpen}, after me: ${m.join(', ') || 'nobody'})`);

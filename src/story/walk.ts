@@ -15,8 +15,10 @@ export const HOME_BY_THE_RIM: readonly P2[] = [
 /** How far along each of his lines is said (m), as `script:home:<n>`. */
 export const SAID_AT = [26, 70, 112] as const;
 
-/** Metres ahead of you. */
+/** Metres ahead of you, at your pace. */
 const AHEAD = 2.5;
+/** And as far as this at a stroll of their own while you stand: they lead. (They stopped at 2.5 m and faced you, and whoever followed them stopped as well: there you both stood.) */
+export const LEAD = 7;
 /** Further off than this from them, you have strayed: they stand and wait. */
 export const STRAY = 16;
 /** Lost to sight, they catch up where nobody sees it. */
@@ -103,7 +105,7 @@ export function stepWalk(w: Walk, you: P2, dt: number, unseen: boolean): Step {
   // you are behind them, or well off the way: they wait (what is left of the way is never walked alone)
   const stray = gap > STRAY && ahead < 4;
   const go = stray || w.s >= end ? 0 : Math.min(TOP, Math.max(0, (ahead + AHEAD) * 1.4));
-  const want = go > 0.5 ? Math.max(STROLL, go) : 0;
+  const want = go > 0.5 || (!stray && w.s < end && ahead > -LEAD) ? Math.max(STROLL, go) : 0;
   w.speed += (want - w.speed) * Math.min(1, dt * 4);
   if (w.speed < 0.15) w.speed = 0;
   w.s = Math.min(end, w.s + w.speed * dt);
