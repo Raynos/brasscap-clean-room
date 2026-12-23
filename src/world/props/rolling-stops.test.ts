@@ -51,7 +51,8 @@ it.each([-1, 1] as const)('keeps the boarding strip and station door clear of fr
   };
   const shapes: ((x: number, z: number) => number)[] = [];
   const geometry: MeshBuilder[] = [];
-  const d: Pick<Dresser, 'place' | 'far' | 'post' | 'solid'> = {
+  const d: Pick<Dresser, 'place' | 'far' | 'post' | 'solid' | 'ground'> = {
+    ground: { heightAt: () => centre.y },
     place(x, z, yaw, build, y = centre.y) {
       const m = new MeshBuilder().translate(x, y, z).rotate(0, yaw, 0);
       build(m, y);

@@ -3,7 +3,17 @@
 // swimming, and the turn of the blade that sends a blow aside. Written as
 // struck from the front, from behind, or from HIS LEFT (played mirrored for
 // the right). Same key format and signs as humanAnim.ts.
-import type { ClipDef } from './humanAnim';
+import type { ClipDef, Key } from './humanAnim';
+
+// The held last frame of the fall is also the first frame of a cold reset.
+export const onBack: Omit<Key, 't'> = {
+  r: { hips: [-1.54, .2, 0], chest: [.02, .1, 0], spine: [.02, 0, 0], head: [.02, .64, 0],
+    armL: [.07, .25, 1.3], foreL: [-.16, 0, 0], handL: [0, 0, .2],
+    armR: [.61, 1.27, -.79], foreR: [-.43, 0, 0], handR: [-.2, 0, 0],
+    thighL: [-.06, .3, .3], shinL: [.14, 0, 0], footL: [.5, .3, 0],
+    thighR: [-.78, -.2, -.29], shinR: [1.9, 0, 0], footR: [.49, -.02, 0] },
+  hips: [0, -.86, -.8],
+};
 
 export const HIT_CLIPS: Record<string, ClipDef> = {
   // struck from behind: the back arches off it and the head is left behind
@@ -107,21 +117,42 @@ export const HIT_CLIPS: Record<string, ClipDef> = {
         footL: [.5, 0, 0], thighR: [-1.34, .5, 1.2], shinR: [1.42, 0, 0], footR: [.44, -.32, 0] }, hips: [.45, -.74, .04] },
     ],
   },
-  // up off his back: sits, gets the feet under him, stands
+  // Turn onto the left elbow. The free arm draws the chest over the
+  // planted boot as the right knee folds under. The head comes up last.
   rise_back: {
-    dur: 0.95,
-    fadeIn: 0.16,
-    fadeOut: 0.2,
+    dur: .95,
+    fadeIn: .16,
+    fadeOut: .14,
     keys: [
-      // Roll onto one elbow before loading the opposite knee.
-      { t: .19, r: { hips: [-1.22, .4, .28], chest: [.31, .37, .13], spine: [.22, .15, .13], head: [.42, -.18, 0],
-        armL: [.28, .3, .84], foreL: [-.93, 0, 0], armR: [-.62, .21, -.56], foreR: [-.76, 0, 0] }, hips: [-.082, -.82, -.73] },
-      { t: .48, r: { hips: [-.28, .29, .24], chest: [.49, .16, .17], head: [.18, -.25, -.18],
-        armL: [1.05, .09, .58], foreL: [-.21, 0, 0], armR: [-.93, .17, -.23], thighL: [-1.5, 0, .32], shinL: [2.07, 0, 0] }, hips: [-.117, -.68, -.44] },
-      { t: 0, r: { hips: [-1.54, 0.2, 0], chest: [0.02, 0.1, 0], spine: [0.02, 0, 0], head: [0.1, 0.4, 0], armL: [0.07, 0.25, 1.3], foreL: [-0.16, 0, 0], armR: [0.1, 0.6, -0.9], foreR: [-0.8, 0, 0], thighL: [-0.06, 0.3, 0.3], shinL: [0.14, 0, 0], thighR: [-0.34, -0.4, -0.3], shinR: [0.7, 0, 0] }, hips: [0, -0.86, -0.8] },
-      { t: 0.32, ease: 'io', r: { hips: [-0.75, 0.15, 0.08], chest: [0.35, 0, 0], spine: [0.45, 0, 0], head: [0.35, 0, 0], armL: [0.9, 0, 0.4], foreL: [-0.2, 0, 0], armR: [0.6, 0, -0.4], foreR: [-0.6, 0, 0], thighL: [-0.95, 0, 0.2], shinL: [1.5, 0, 0], footL: [0.1, 0, 0], thighR: [-0.55, 0, -0.15], shinR: [0.9, 0, 0] }, hips: [0, -0.77, -0.62] },
-      { t: 0.62, ease: 'io', r: { hips: [0.3, 0.05, 0], chest: [0.4, 0, 0], spine: [0.3, 0, 0], head: [-0.2, 0, 0], armL: [-0.8, 0, 0.3], foreL: [-0.5, 0, 0], armR: [-0.3, 0, -0.3], foreR: [-0.9, 0, 0], thighL: [-1.75, 0, 0.12], shinL: [1.95, 0, 0], footL: [-0.4, 0, 0], thighR: [-0.75, 0, -0.1], shinR: [1.9, 0, 0], footR: [0.2, 0, 0] }, hips: [0, -0.5, -0.24] },
-      { t: 1, ease: 'out', r: { hips: [0.02, 0, 0], chest: [0.12, 0, 0], spine: [0.06, 0, 0], head: [0, 0, 0], armL: [-0.1, 0, 0.18], foreL: [-0.4, 0, 0], armR: [-0.1, 0, -0.18], foreR: [-0.4, 0, 0], thighL: [-0.15, 0, 0.03], shinL: [0.25, 0, 0], footL: [-0.1, 0, 0], thighR: [0, 0, -0.03], shinR: [0.2, 0, 0], footR: [-0.1, 0, 0] }, hips: [0, -0.03, -0.02] },
+      { ...onBack, t: 0 },
+      { t: .16, r: { hips: [-1.32, .28, -.15], spine: [.23, .12, -.11], chest: [.26, .23, -.15], head: [.54, -.15, .16],
+        armL: [.42, .16, .82], foreL: [-1.24, 0, 0], armR: [-.73, .67, -.67], foreR: [-1.31, 0, 0],
+        thighL: [-.42, .19, .17], shinL: [.78, 0, 0], thighR: [-.76, -.34, -.56], shinR: [1.81, 0, 0] },
+        hips: [.046, -.84, -.76] },
+      { t: .32, ease: 'lin', r: { hips: [-.92, .11, -.23], spine: [.32, .08, -.18], chest: [.29, .25, -.16],
+        head: [.47, -.31, .28], armL: [.65, .19, .44], foreL: [-.71, 0, 0], handL: [.81, 0, 0],
+        armR: [-1.36, .24, -.41], foreR: [-.44, 0, 0], handR: [0, 0, 0],
+        thighL: [-1.04, 0, .14], shinL: [1.23, 0, 0], footL: [.07, .1, 0],
+        thighR: [-1, -.36, -.92], shinR: [2.19, 0, 0] }, hips: [.076, -.79, -.65] },
+      { t: .44, ease: 'lin', r: { hips: [-.59, .08, -.16], spine: [.42, -.09, -.2], chest: [.39, -.18, -.12],
+        head: [.35, .24, .19], armL: [.54, .16, .42], foreL: [-.38, 0, 0],
+        armR: [-1.15, .19, -.35], foreR: [-.37, 0, 0], thighL: [-1.72, 0, .26], shinL: [1.97, 0, 0],
+        thighR: [-.75, -.21, -.78], shinR: [2.27, 0, 0], footR: [.35, -.28, 0] }, hips: [.084, -.721, -.49] },
+      { t: .59, ease: 'lin', r: { hips: [.19, .13, -.02], spine: [.43, -.12, -.08], chest: [.41, -.32, .04],
+        head: [.18, .15, 0], armL: [.4, .12, .46], foreL: [-.44, 0, 0], handL: [0, 0, 0],
+        armR: [-1.02, 0, -.33], foreR: [-.82, 0, 0], thighL: [-1.94, 0, .14], shinL: [2.03, 0, 0],
+        footL: [-.33, 0, 0], thighR: [-.51, 0, -.11], shinR: [1.97, 0, 0], footR: [-.45, 0, 0] },
+        hips: [.027, -.477, -.244] },
+      { t: .71, ease: 'in', r: { hips: [.27, .1, .02], spine: [.46, -.07, .02], chest: [.35, -.21, .11],
+        head: [-.14, .15, -.09], armL: [.03, .1, .42], foreL: [-.66, 0, 0],
+        armR: [-.53, .19, -.48], foreR: [-.77, 0, 0] }, hips: [.063, -.38, -.095] },
+      { t: .86, ease: 'lin', r: { hips: [.18, -.06, .02], spine: [.27, .14, .05], chest: [.19, .13, .03],
+        head: [.03, -.13, -.06], armL: [-.47, 0, .26], foreL: [-.85, 0, 0],
+        armR: [.09, 0, -.31], foreR: [-.63, 0, 0] }, hips: [.053, -.105, .014] },
+      { t: 1, ease: 'out', r: { hips: [0, -.05, 0], chest: [.06, .05, 0], spine: [.02, 0, 0], head: [.04, 0, 0],
+        armL: [-.1, 0, .18], foreL: [-.4, 0, 0], armR: [-.1, 0, -.18], foreR: [-.4, 0, 0],
+        thighL: [-.28, 0, .03], shinL: [.3, 0, 0], footL: [-.02, 0, 0],
+        thighR: [-.08, 0, -.03], shinR: [.31, 0, 0], footR: [-.23, 0, 0] }, hips: [0, -.024, 0] },
     ],
   },
   // up off his face: hands, a knee, and up
