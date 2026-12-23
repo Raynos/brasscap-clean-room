@@ -13,6 +13,7 @@ import { IRON_DARK, SHINGLE, TIN_ROOF, baulk, mbox, pane, planks, quad, roofPlan
 import { WOOD } from '../props/town';
 import { CASING, GLASS_DIM, GLASS_LIT, casing, doorHole, doorIn, drift, eave, holeOf, plinth, spans, wall as boardUp, windowIn, type Hole, type Near, type WindowSpec } from './facade';
 import { DUST, bracket, postAt, rafter, rail, type Finish } from './porch';
+import { ashlar } from './used';
 
 const STONE: Col = 0x8a7a6a;
 const BRICK: Col = 0x8f4a36;
@@ -375,6 +376,8 @@ export interface HouseSpec {
   right?: Feat[];
   /** How hard the years were on the paint, 0 to 1. */
   age?: number;
+  /** How much of its clapboards' paint has come off (facade.ts, WallSpec). */
+  flakes?: number;
   finish?: Finish;
   seed?: number;
 }
@@ -462,7 +465,7 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
         if (log) {
           logUp(m, L, fl, h, shade(s.wall, tone), wi >= 2, holes, sv);
           if (wd.gable) boardUp(m, { w: L, y0: h - 0.02, y1: h + 0.02, crown: 'peak', rise: rise - 0.02, col: WOOD.grey, style: 'batten', holes: [], seed: sv });
-        } else boardUp(m, { w: L, y0: fl, y1: h, crown: wd.gable ? 'peak' : undefined, rise, col: shade(s.wall, tone), style: s.style === 'clap' ? 'clap' : 'batten', holes, rough: wi === 1, seed: sv, age: s.age ?? 0.45 });
+        } else boardUp(m, { w: L, y0: fl, y1: h, crown: wd.gable ? 'peak' : undefined, rise, col: shade(s.wall, tone), style: s.style === 'clap' ? 'clap' : 'batten', holes, rough: wi === 1, seed: sv, age: s.age ?? 0.45, flakes: s.flakes });
         // (framed into logs, the boards round a window stand out on the round of them)
         m.push().translate(0, 0, log ? 0.1 : 0);
         for (const o of wins) {
@@ -627,13 +630,15 @@ export function stoneChimney(d: Dresser, x: number, z: number, yaw: number, o: {
       while (y < stoneTop - 0.02) {
         const ch = Math.min(stoneTop - y, 0.24 + rng.next() * 0.12);
         const [wv, dv] = size(y + ch / 2);
+        // the clay they are bedded in, a finger back from their faces
+        slab(m, 0, y + ch / 2, dv / 2 - 0.075, wv - 0.05, ch, dv - 0.03, shade(0x8a7460, 0.66), 'xXZ');
         let a = -wv / 2;
         let first = true;
         while (a < wv / 2 - 0.02) {
           let b = a + (first && row % 2 ? 0.2 : 0.34) + rng.next() * 0.3;
           if (b > wv / 2 - 0.2) b = wv / 2;
           const c = shade(rng.chance(0.28) ? 0xa08868 : rng.chance(0.2) ? 0x8a6250 : col, 0.76 + rng.next() * 0.36);
-          mbox(m, (a + b) / 2, y + ch / 2, dv / 2 - 0.06 + rng.next() * 0.05, b - a - 0.022, ch - 0.022, dv, c);
+          ashlar(m, (a + b) / 2, y + ch / 2, dv / 2 - 0.06 + rng.next() * 0.05, b - a - 0.022, ch - 0.022, dv, c, y * 7.7 + a * 3.1 + x, first ? (b >= wv / 2 - 0.02 ? 'ZXx' : 'Zx') : b >= wv / 2 - 0.02 ? 'ZX' : 'Z');
           a = b;
           first = false;
         }

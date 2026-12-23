@@ -20,12 +20,13 @@ export const keyRim = (dir: any, col: any, body: any, n: any = normalView) => {
   const to = dot(n, toKey(dir));
   const side = smoothstep(mix(float(0.32), float(0.2), far), mix(float(0.96), float(0.8), far), to);
   // (and a thing seen edge-on, a hat's brim, a blade, a flat hem, if it leans to the light at all)
-  const thin = smoothstep(0.55, 1, float(1).sub(max(dot(n, positionViewDirection), 0))).mul(smoothstep(0.08, 0.5, to));
+  const thin = smoothstep(0.55, 1, float(1).sub(max(dot(n, positionViewDirection), 0))).mul(smoothstep(0, 0.85, to));
   // What of it a surface gives back. A broad face answers in its own colour, with a little of the
   // light's over it so that a black coat has an edge at all; the thin line keeps more of the light's.
   // (Both were the bare light, whatever they fell on: a slate skirt was cream, a coyote white.)
   const face = mix(body.mul(TAKES), vec3(1), FLOOR).mul(side.mul(side));
-  const line = mix(body.mul(TAKES), vec3(1), 0.4).mul(thin).mul(0.7);
+  // (0.4 of the bare light made the whole of a black hat's brim cream, and a nod put it on and off)
+  const line = mix(body.mul(TAKES), vec3(1), 0.17).mul(thin).mul(0.7);
   // (a face in a talk's close-up needs half of what lifts a small figure off a road)
   const edge = col.mul(max(face, line)).mul(smoothstep(0.8, 3.6, length(positionView)).mul(0.55).add(0.45)).toVar();
   // (and no pale thing burns out: past this it keeps its hue and gets no brighter)

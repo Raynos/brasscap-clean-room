@@ -1,9 +1,11 @@
 # V3 build status
 
-Progress page, with Jake's choices: https://claude.ai/artifact/84vJYeJ3W6k4KZbUTDSXcw
-(slug `393c0cff-2e07-4f28-9c02-1c2edd800504`). Jake's picks are in its `picks`
-collection: read them before each merge. Update `lanes`, `phases`, `wall`,
-`choices` and `log` there with `db_write`.
+Progress page, with Jake's picks: https://claude.ai/artifact/1rM5uYmi8Zd9AXtA7MAU78
+(slug `06e3d281-fd50-4f53-9f8d-bd293a7ace57`).
+
+**The wrap-up Jake chose on 23 December 2026:** V3 is finished on `main` when
+nothing is broken, and every point still under 7 is written down for a later
+version. V2 stays the live game until Jake has played V3.
 
 | Phase                          | State       |
 |--------------------------------|-------------|
@@ -397,11 +399,31 @@ not run for it.
   drifter in part of his slam, the plain by the west canyon lets one see through
   it. All three are being mended for the twelfth.
 
+**Twelfth merge** (23 December 2026): a new bake (10:43), Jake's four picks.
+
+- Jake's picks: rich bands in the rock, "Iron" as the main theme, walnut and old
+  brass guns, Fish Audio voices with a credit on screen.
+- People: every named person has a new body and face. Nobody wears an old one.
+- Land: far mesas in the same bands, five grounds of their own (Stage Road,
+  Boot Hill, the Needles, the Lazy K, the Sorrow's banks), every known gap in the
+  rims shut, no loose rock in the air, light in the tunnels by Underhalt.
+- Fights: the Deacon goes down the well with the bell and is followed there;
+  Crowe and the Queen have one more phase each. By the figures both last 3 to 4
+  minutes for a person. Nobody has played them at that length yet.
+- Story: 49 people board the train at Underhalt; nothing can break into the
+  finale; Crowe stays dead.
+- Screen: overlaps on the HUD gone, soft gun smoke and dust, a blow's mark on the
+  ground without hard edges, a black hat stays black against the sun.
+- The well's bell was pulling every land builder into the running game. The
+  build refuses that now, and passes.
+- Whole suite: 2,666 passed, 2 skipped, none failed. Type check and build are
+  clean. The floor for the mare's runs went from 2,440 to 2,420 m: of her 80
+  runs three changed, and one of those no longer ends 27 m down.
+
 ## Open
 
+- Start: about 5.6 MB before the first picture; the aim of 4 is missed openly.
 - On desktop the porch lamp burns out Amos's face in his last scene. Scenes.
-- Start: 7.59 MB before the first picture, the aim is under 4 (the twelfth has
-  6.16 so far). On a slow line that is 39.5 s from opening. Review.
 - Crowe fell in 33 s in one bot run; 2 to 3 minutes are wanted. Beasts.
 - The edge light whitens cloth and takes the sun indoors. World, with measured
   target colours.
@@ -421,11 +443,6 @@ not run for it.
   the plan asks for 2 to 4 minutes. Beasts is timing every boss.
 
 ## Waiting
-
-- **Voices.** Fish Audio Drama 3 is allowed for a free game with a credit, but
-  only Jake can say whether the game serves a business
-  (`docs/v3/build/licences.md`). Asked on the page. Until then both sets are
-  recorded and only VoxCPM2's may ship.
 
 - `tmp/wt/integrate` (branch `v3/integrate`, port 5300) is where merges are
   tested before they reach `main`.

@@ -4,7 +4,7 @@ import { streamFarland } from './farland';
 import { farSizes } from './world-files';
 
 const fade = vi.hoisted(() => ({ value: 1 }));
-vi.mock('../base/farmat', () => ({ horizonFade: fade, farPlainNode: () => new MeshBasicMaterial(), farRockNode: () => new MeshBasicMaterial() }));
+vi.mock('../base/farmat', () => ({ horizonFade: fade, farPlainNode: () => new MeshBasicMaterial(), farRockNode: () => new MeshBasicMaterial(), farLidNode: () => new MeshBasicMaterial() }));
 
 it('keeps the opening skyline still and brings the far country in through the haze', async () => {
   const scene = new Scene();

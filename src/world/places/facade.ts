@@ -78,6 +78,8 @@ export interface WallSpec {
   rough?: boolean;
   /** Seen from the room: paint the sun has not been at, only smoke and hands. */
   inside?: boolean;
+  /** Clapboard only: how much of its paint has come off in flakes, 0 (none) to 1. For a wall one stands before. */
+  flakes?: number;
 }
 
 /** The middle block of a stepped front is this much of its half width. */
@@ -154,6 +156,43 @@ export function wall(m: MeshBuilder, s: WallSpec): void {
 }
 
 /**
+ * Where the paint has let go of one lapped board, down to the grey wood: a ragged streak along its lower edge as a rule,
+ * far longer than high, and the chips that went with it. `ya`, `h` the board; `zp`, `zq` how far it stands out at its foot
+ * and its head.
+ */
+function flake(m: MeshBuilder, x: number, ya: number, h: number, zp: number, zq: number, seed: number, wear: number): void {
+  const r = (k: number): number => hash1(seed * 9.1 + k * 4.7);
+  const wood = shade(mixCol(WOOD.grey, WOOD.tan, 0.3 * r(6)), 0.36 + 0.2 * r(7));
+  const at = (u: number, t: number, off = 0.0022): V3 => [x + u, ya + h * Math.min(0.97, Math.max(0.012, t)), lerp(zp, zq, t) + off];
+  const streak = (x0: number, L: number, low: number, tall: number, k0: number): void => {
+    const n = Math.max(3, Math.min(12, Math.round(L / 0.042)));
+    let u = x0;
+    let top = low + tall * 0.12;
+    let foot = low;
+    for (let k = 0; k < n; k++) {
+      const v = u + (L / n) * (0.6 + 0.8 * r(k0 + k));
+      const end = k === n - 1;
+      const t = low + tall * (end ? 0.12 : 0.3 + 0.7 * r(k0 + 20 + k) * r(k0 + 80 + (k >> 1)));
+      const f = low < 0.03 ? low : low + tall * (end ? 0.05 : 0.3 * r(k0 + 40 + k) - 0.15);
+      const c = shade(wood, 0.88 + 0.26 * r(k0 + 60 + k));
+      quad(m, at(u, foot), at(v, f), at(v, t), at(u, top), shade(c, 1.16), shade(c, 1.16), c, c);
+      [u, top, foot] = [v, t, f];
+    }
+  };
+  const L = 0.12 + 0.6 * r(1) * r(2) * (0.5 + wear);
+  const low = r(3) < 0.7 ? 0.012 : 0.1 + 0.6 * r(4);
+  streak(-L / 2, L, low, 0.14 + 0.44 * r(5) * r(8), 100);
+  // the chips round it
+  for (let k = 0; k < Math.floor(3 * r(9)); k++) {
+    const u = (r(200 + k) - 0.5) * (L + 0.3);
+    const t = 0.1 + 0.75 * r(210 + k);
+    const w = 0.012 + 0.034 * r(220 + k);
+    const q = 0.03 + 0.05 * r(230 + k);
+    quad(m, at(u - w, t), at(u + w * 0.7, t - q * 0.4), at(u + w, t + q * 0.5), at(u - w * 0.3, t + q), wood);
+  }
+}
+
+/**
  * Clapboard: horizontal boards, each leaning out to its lower edge and lapping
  * the one below, so every course throws a line of shade. Boards are cut to
  * length; now and then one has let go of its nail and hangs at one end.
@@ -200,6 +239,13 @@ function clap(m: MeshBuilder, s: WallSpec, rng: Rng): void {
             const dl = slip && sideL ? slip : 0;
             const dr = slip && !sideL ? slip : 0;
             quad(m, [u, p - dl, zp], [v, p - dr, zp], [vq, q - dr, zq], [uq, q - dl, zq], shade(paint(c0, u, p, s), lo), shade(paint(c0, v, p, s), lo), shade(paint(c0, vq, q, s), hi), shade(paint(c0, uq, q, s), hi), s.inside ? 0.28 : 0);
+            if (!s.flakes || s.inside || cuts.length > 2 || vq - uq < 0.5) continue;
+            const t = (ya - s.y0) / Math.max(0.1, s.y1 - s.y0);
+            const many = s.flakes * (vq - uq) * (0.35 + 0.75 * (1 - t) ** 2) * (0.3 + 1.4 * noise(u * 0.7 + s.seed * 3.1, ya * 1.3 + s.seed));
+            for (let f = 0; f < Math.floor(many + hash1(s.seed * 3 + i * 7.7 + u)); f++) {
+              const key = s.seed * 17 + i * 5.3 + u * 2.9 + f * 11.7;
+              flake(m, lerp(uq + 0.28, vq - 0.28, hash1(key)), ya, h, zp, zq, key, s.flakes);
+            }
           }
         }
         a = b;
