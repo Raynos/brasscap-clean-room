@@ -54,9 +54,11 @@ export interface WallSpec {
   w: number;
   y0: number;
   y1: number;
-  /** What stands on the rectangle: a middle block (`stepped`, `rise` high) or a gable (`peak`). */
-  crown?: 'stepped' | 'peak';
+  /** What stands on the rectangle: a middle block (`stepped`, `rise` high), a gable (`peak`), or a barn's broken one (`gambrel`, upright boards only). */
+  crown?: 'stepped' | 'peak' | 'gambrel';
   rise?: number;
+  /** Where a gambrel breaks: how far out from the middle, and how high over y1. */
+  knee?: [number, number];
   col: Col;
   style: 'clap' | 'batten';
   holes: readonly Hole[];
@@ -103,6 +105,14 @@ function halfAt(s: WallSpec, y: number): number {
   return Math.max(0, (s.w / 2) * (1 - (y - s.y1) / s.rise!));
 }
 
+/** The top of a gambrel wall at x. */
+function gambrelAt(s: WallSpec, x: number): number {
+  const [kx, ky] = s.knee!;
+  const a = Math.abs(x);
+  const half = s.w / 2;
+  return s.y1 + (a >= kx ? (Math.max(0, half - a) / (half - kx)) * ky : ky + ((kx - a) / kx) * (s.rise! - ky));
+}
+
 /** One wall, boarded round its holes. */
 export function wall(m: MeshBuilder, s: WallSpec): void {
   const rng = new Rng(s.seed * 733 + 19);
@@ -118,6 +128,18 @@ export function wall(m: MeshBuilder, s: WallSpec): void {
   }
   if (s.crown === 'peak') face(m, [[-s.w / 2, s.y1, 0], [s.w / 2, s.y1, 0], [0, s.y1 + s.rise!, 0]], dk);
   else if (s.crown === 'stepped') pane(m, -halfAt(s, s.y1 + 1), halfAt(s, s.y1 + 1), s.y1, s.y1 + s.rise!, 0, dk);
+  else if (s.crown === 'gambrel') {
+    const ks = [...xs, -s.knee![0], 0, s.knee![0]].sort((a, b) => a - b);
+    for (let i = 0; i < ks.length - 1; i++) {
+      const a = ks[i]!;
+      const b = ks[i + 1]!;
+      if (b - a < 0.004) continue;
+      const mid = (a + b) / 2;
+      const ta = gambrelAt(s, a);
+      const tb = gambrelAt(s, b);
+      for (const [p, q] of spans(s.y1, Math.max(ta, tb), s.holes.filter((h) => h.x0 < mid && h.x1 > mid).map((h) => [h.y0, h.y1]))) quad(m, [a, p, 0], [b, p, 0], [b, Math.max(p, Math.min(q, tb)), 0], [a, Math.max(p, Math.min(q, ta)), 0], dk);
+    }
+  }
   if (s.style === 'clap') clap(m, s, rng);
   else batten(m, s, rng);
 }
@@ -186,13 +208,14 @@ function batten(m: MeshBuilder, spec: WallSpec, rng: Rng): void {
   const s = { ...spec, age: (spec.age ?? 0.6) * 0.55 };
   const topAt = (x: number): number => {
     if (!s.crown) return s.y1;
+    if (s.crown === 'gambrel') return gambrelAt(s, x);
     if (s.crown === 'stepped') return Math.abs(x) < halfAt(s, s.y1 + 1) - 1e-3 ? s.y1 + s.rise! : s.y1;
     return s.y1 + s.rise! * Math.max(0, 1 - Math.abs(x) / (s.w / 2));
   };
   m.grainPush(1, 0, 1, 0);
   const n = Math.max(1, Math.round(s.w / (s.rough ? 0.6 : 0.42)));
   const bw = s.w / n;
-  const marks = [...s.holes.flatMap((h) => [h.x0, h.x1]), ...(s.crown === 'stepped' ? [-halfAt(s, s.y1 + 1), halfAt(s, s.y1 + 1)] : [])];
+  const marks = [...s.holes.flatMap((h) => [h.x0, h.x1]), ...(s.crown === 'stepped' ? [-halfAt(s, s.y1 + 1), halfAt(s, s.y1 + 1)] : s.crown === 'gambrel' ? [-s.knee![0], 0, s.knee![0]] : [])];
   for (let i = 0; i < n; i++) {
     const a = -s.w / 2 + i * bw;
     const b = a + bw;
@@ -269,7 +292,7 @@ const PROUD = 0.062;
 const BACK = -0.095;
 
 /** Boards round a hole, standing proud of the wall, and the faces going back into it. */
-function casing(m: MeshBuilder, o: Hole, trim: Col, back: number, inner: Col, fin: Finish, sill: boolean): void {
+export function casing(m: MeshBuilder, o: Hole, trim: Col, back: number, inner: Col, fin: Finish, sill: boolean): void {
   const { x0, x1, y0, y1 } = o;
   const f = CASING;
   const z = PROUD;
@@ -585,8 +608,8 @@ export const DOOR: Record<DoorKind, { w: number; h: number; over: number }> = {
 };
 
 /** The hole a door at x, its sill at y, needs. `over`: with a light over it. */
-export function doorHole(kind: DoorKind, x: number, y: number, over = true): Hole {
-  const d = DOOR[kind];
+export function doorHole(kind: DoorKind, x: number, y: number, over = true, size?: { w: number; h: number }): Hole {
+  const d = { ...DOOR[kind], ...size };
   return { x0: x - d.w / 2, x1: x + d.w / 2, y0: y, y1: y + d.h + (over ? d.over : 0) };
 }
 
@@ -679,15 +702,17 @@ export interface DoorSpec {
   over?: boolean;
   /** No leaves and no light over it: a way into a real room. */
   open?: boolean;
+  /** A door of a size of its own (a barn's great one). */
+  size?: { w: number; h: number };
 }
 
 /** A door in its hole. */
 export function doorIn(m: MeshBuilder, s: DoorSpec, near: Near): void {
   if (s.kind === 'none') return;
   const over = s.over !== false && DOOR[s.kind].over > 0;
-  const o = doorHole(s.kind, s.x, s.y, over);
+  const o = doorHole(s.kind, s.x, s.y, over, s.size);
   const { x0, x1, y0, y1 } = o;
-  const h = DOOR[s.kind].h;
+  const h = s.size?.h ?? DOOR[s.kind].h;
   const glass = s.glow ?? GLASS_DARK;
   const lit = s.glow !== null;
   const zd = -0.1;
@@ -717,6 +742,8 @@ export function doorIn(m: MeshBuilder, s: DoorSpec, near: Near): void {
     quad(m, [x0, y0, zd], [x0, y0, -0.7], [x0, y1, -0.7], [x0, y1, zd], back);
     quad(m, [x1, y0, -0.7], [x1, y0, zd], [x1, y1, zd], [x1, y1, -0.7], back);
     quad(m, [x0, y0, zd], [x1, y0, zd], [x1, y0, -0.7], [x0, y0, -0.7], shade(WOOD.grey, 0.5), shade(WOOD.grey, 0.5), back, back);
+    // (and over it: without this whoever looked up into it saw the sky through the barn)
+    quad(m, [x0, y1, -0.7], [x1, y1, -0.7], [x1, y1, zd], [x0, y1, zd], shade(back, 0.7));
     slab(m, s.x, y1 + 0.2, 0.2, w * 1.42, 0.06, 0.05, IRON_DARK, 'xXyYZ', 0.4);
     for (const sx of [-1, 1] as const) {
       const slide = sx > 0 ? 0.52 : 0.04;
