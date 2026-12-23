@@ -587,8 +587,8 @@ export class Rpg implements System {
     const save = this.game.state.save;
     if (!save.discovered.includes(poi.id)) save.discovered.push(poi.id);
     bus.emit('poi:discovered', { poiId: poi.id });
-    // (a title card across the middle of a fight is in the way: mid-fight, a place found is a line at the side)
-    if (discoveryBanner(poi.kind) && this.game.mobs.inCombat === 0) bus.emit('banner', { title: poi.name, sub: poi.travel ? 'Discovered · Hitching post' : 'Discovered', soft: true });
+    // (a title card across the middle of a fight is in the way: mid-fight, or in a scene, a place found is a line at the side)
+    if (discoveryBanner(poi.kind) && this.game.mobs.inCombat === 0 && !this.game.story.director.scene) bus.emit('banner', { title: poi.name, sub: poi.travel ? 'Discovered · Hitching post' : 'Discovered', soft: true });
     else {
       // (a walk down Main Street finds five places in half a minute: they are one line, not five)
       if (!this.found.length) this.foundAge = 0;
@@ -633,7 +633,8 @@ export class Rpg implements System {
     bus.emit('region:entered', { regionId: id });
     const seen = `seen:${id}`;
     // (and a country first entered fighting keeps its card for the next time in)
-    if (!this.game.state.getFlag(seen) && this.game.mobs.inCombat === 0) {
+    // (nor over a scene: the lift's first ride went past a level 7 place on its way to the town)
+    if (!this.game.state.getFlag(seen) && this.game.mobs.inCombat === 0 && !this.game.story.director.scene) {
       this.game.state.setFlag(seen, 1);
       bus.emit('banner', { title: name, sub: REGION_BANDS[id], soft: true });
     }
