@@ -319,14 +319,14 @@ def only(worn, slot):
     return p
 
 
-def thinned(worn, n, level, share=1.):
+def thinned(worn, n, level, share=1., keep_apart=False):
     """an outfit, or its `share` of one, brought down to what this level may have"""
     if not n.get('wear'):
         return worn
     many = int(n['wear'] * share)
     # small things keep their shape near by: a knot is spoilt long before a coat is
     own = worn.fine if level == 0 else worn.apart
-    if not own.any() or level == 2:
+    if not own.any() or (level == 2 and not keep_apart):
         return slim(worn, many, moves=False)
     kept_ = take(worn, own)
     if own.all():
@@ -516,7 +516,7 @@ def main(person, kind, work, out):
         if who.get('changes'):  # what comes off is a piece of its own: the game joins them again, so it costs no draw
             all_ = len(worn.T)
             shed = {k: only(worn, k) for k in dict.fromkeys(worn.slot)}
-            shed = {k: thinned(p, n, level, len(p.T) / all_) for k, p in shed.items()}
+            shed = {k: thinned(p, n, level, len(p.T) / all_, keep_apart=True) for k, p in shed.items()}
             shed['hat'] = joined(felt[level])
             shed = {k: tidy_cloth(p) for k, p in shed.items()}
             full = shed.pop('')
