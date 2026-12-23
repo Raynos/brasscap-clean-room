@@ -412,7 +412,7 @@ export class Blocks {
       }
     }
     this.open.clear();
-    Blocks.all.push(this);
+    if (!Blocks.all.includes(this)) Blocks.all.push(this);
     return made;
   }
 
