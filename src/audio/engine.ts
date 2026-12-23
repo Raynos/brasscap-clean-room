@@ -167,7 +167,7 @@ export class Engine {
 
     this.music = new Music(core, mix.music, hallIn);
     this.score = new Score(ctx, mix.music, (st) => this.music.set(st, this.ctx.currentTime));
-    this.train_ = new TrainVoice(core, mix.world, this.sendIn);
+    this.train_ = new TrainVoice(core, mix.goesOn, this.sendIn);
     this.amb = new AmbienceMgr(core, mix.beds, (n, o) => this.play(n, o), (a, b, dy) => this.around(a, b, dy), (p) => this.spatial(p, 120, 9));
   }
 
@@ -335,7 +335,7 @@ export class Engine {
     const panner = S.pan(0);
     const dry = S.gain(0);
     const send = S.gain(0);
-    S.con(head, lp, panner, dry, this.mix.world);
+    S.con(head, lp, panner, dry, this.mix.goesOn);
     panner.connect(send);
     send.connect(this.sendIn);
     // Loop content feeds `head`; fade the whole loop in.
