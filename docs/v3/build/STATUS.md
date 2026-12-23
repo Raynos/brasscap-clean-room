@@ -222,7 +222,13 @@ merges first, alone.
 - **The land bake is the same for any number of threads** (Review, e69e3d1).
   Every older bake differs from it: bake again after this merge.
 - Main Street on the simulated phone: 675,240 triangles, 301 draws, 182 MB.
-- TESTLINE
+- **One test is red, and known.** Whole suite on 124bfbea: 1,628 passed, 2
+  skipped, 1 failed. `runs.world.test.ts`, "on foot: eighty start": 32 of the
+  80 walks end at something with no way past, against a limit of 31. None ends
+  on a snag. Town's new south stair at the Halt (2970441f) is better to walk
+  but does not lower the count. After it: tsc clean, 28 test files again, 148
+  passed and the same 1 failed, build clean. The limit stays; the cure is owed
+  in the eighth merge (Town, perhaps World's rock at the Lazy K).
 
 ## Open
 
