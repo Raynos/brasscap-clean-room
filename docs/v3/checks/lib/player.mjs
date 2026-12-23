@@ -4,6 +4,8 @@
 const KEYS = { Space: [' ', 32], Enter: ['Enter', 13], Escape: ['Escape', 27], ShiftLeft: ['Shift', 16], AltLeft: ['Alt', 18], Tab: ['Tab', 9] };
 const keyOf = (code) => KEYS[code] ?? (code.startsWith('Key') ? [code[3].toLowerCase(), code.charCodeAt(3)] : code.startsWith('Digit') ? [code[5], code.charCodeAt(5)] : [code, 0]);
 
+import { way } from './ways.mjs';
+
 export function hands(P, o = {}) {
   const st = o.st ?? { x: P.w / 2, y: P.h / 2, touches: new Map(), draw: o.draw ?? 2, secs: 0 };
   const s = P.send;
@@ -61,7 +63,7 @@ export function hands(P, o = {}) {
     async tap(x, y, secs = 0.07) { await H.put(3, x, y); await H.run(secs); await H.lift(3); await H.run(1 / 60); },
     // ---- eyes, in place of a judge who cannot look sixty times a second: where the
     // nearest foe and the quest's mark are, as the picture shows them; never written to
-    eyes: () => P.eval(`(() => { const g = __bc.game, e = g.gfx.camera.position, p = g.player.pos, w = (a) => Math.atan2(Math.sin(a), Math.cos(a)); let f = null, b = 1e9, blow = 9; for (const m of g.mobs.list) { if (m.dead || m.burrowed) continue; const d = m.wpos.distanceTo(p); if (d > 60) continue; const t = m.landsIn(); if (m.aggro && d < 8 && t > 0 && t < blow) blow = t; if (d < b && (m.aggro || d < 22)) { b = d; f = m; } } const at = (x, y, z) => ({ yaw: w(Math.atan2(x - e.x, z - e.z) - g.cam.yaw), pitch: Math.atan2(y - e.y, Math.hypot(x - e.x, z - e.z)) - g.cam.pitch, d: Math.hypot(x - p.x, z - p.z) }); const q = g.rpg.quests.waypoints()[0]; const c = f && f.center(new __bc.THREE.Vector3()); return JSON.stringify({ foe: f && { id: f.def.id, aggro: f.aggro, hp: +(f.hp / f.maxHp).toFixed(2), ...at(c.x, c.y, c.z) }, blow, way: q && { q: q.questId, x: q.x, y: q.y, z: q.z, ...at(q.x, q.y ?? p.y, q.z) }, at: p.toArray().map((v) => +v.toFixed(1)), hp: g.state.hp, max: g.state.maxHp, dead: g.state.dead, gun: g.combat.stance === 'gun', under: !!g.mobs.underBlow, menu: !!g.hud.panelOpen, n: g.mobs.list.filter((m) => m.aggro && !m.dead).length }); })()`).then(JSON.parse),
+    eyes: () => P.eval(`(() => { const g = __bc.game, e = g.gfx.camera.position, p = g.player.pos, w = (a) => Math.atan2(Math.sin(a), Math.cos(a)); let f = null, b = 1e9, blow = 9; for (const m of g.mobs.list) { if (m.dead || m.burrowed) continue; const d = m.wpos.distanceTo(p); if (d > 60) continue; const t = m.landsIn(); if (m.aggro && d < 8 && t > 0 && t < blow) blow = t; if (d < b && (m.aggro || d < 22)) { b = d; f = m; } } const at = (x, y, z) => ({ yaw: w(Math.atan2(x - e.x, z - e.z) - g.cam.yaw), pitch: Math.atan2(y - e.y, Math.hypot(x - e.x, z - e.z)) - g.cam.pitch, d: Math.hypot(x - p.x, z - p.z) }); const q = g.rpg.quests.waypoints()[0]; const c = f && f.center(new __bc.THREE.Vector3()); return JSON.stringify({ foe: f && { id: f.def.id, aggro: f.aggro, hp: +(f.hp / f.maxHp).toFixed(2), ...at(c.x, c.y, c.z) }, blow, way: q && { q: q.questId, x: q.x, y: q.y, z: q.z, ...at(q.x, q.y ?? p.y, q.z) }, at: p.toArray().map((v) => +v.toFixed(1)), hp: g.state.hp, max: g.state.maxHp, dead: g.state.dead, gun: g.combat.stance === 'gun', under: !!g.mobs.underBlow, menu: !!g.hud.panelOpen, mount: g.player.mode === 'ride', n: g.mobs.list.filter((m) => m.aggro && !m.dead).length }); })()`).then(JSON.parse),
     /** turn the view by angles, as mouse or thumb: a touch of the real gain, learnt as it goes */
     async turn(yaw, pitch = 0, secs = 0.25) {
       const k = (st.gain ??= 380);
@@ -129,6 +131,56 @@ export function hands(P, o = {}) {
       }
       await H.fwd(false);
       return { ...(await H.eyes()), over: 'time' };
+    },
+    /** says what stands on the glass and matches, pressed; false if nothing does */
+    async tapOn(re) {
+      const l = (await H.glass()).split('\n').find((x) => re.test(x)), m = l?.match(/@(-?\d+),(-?\d+)/);
+      if (!m) return false;
+      if (P.touch) await H.tap(+m[1], +m[2]); else await H.click(+m[1], +m[2]);
+      return true;
+    },
+    /** along the way a person would see (lib/ways.mjs) to the quest's mark, or `to` [x, y, z]; stops when there, for a foe, or stuck */
+    async walk(secs, o = {}) {
+      const end = st.secs + secs, near = o.near ?? 2;
+      let path = null, held = 0, was = null, fails = 0, goal = null;
+      const stop = async (e, over) => { await H.fwd(false); return { ...e, over }; };
+      while (st.secs < end) {
+        const e = await H.eyes(), at = e.at;
+        if (e.dead) return stop(e, 'dead');
+        if (e.menu) return stop(e, 'menu');
+        if (e.foe?.aggro && e.foe.d < (o.brave ?? 14) && !o.run) return stop(e, 'foe');
+        const to = o.to ?? (e.way && [e.way.x, e.way.y, e.way.z]);
+        if (!to) return stop(e, 'no mark');
+        if (Math.hypot(to[0] - at[0], to[2] - at[2]) < near && Math.abs(to[1] - at[1]) < 4) return stop(e, 'there');
+        if (!path || !goal || Math.hypot(goal[0] - to[0], goal[2] - to[2]) > 2) {
+          goal = to;
+          path = way(at, to, near * 0.7);
+          if (!path) return stop(e, 'no way');
+        }
+        // the farthest spot of the way that lies ahead within a few strides
+        let i = 0, bd = 1e9;
+        path.forEach((p, k) => { const d = Math.hypot(p[0] - at[0], p[2] - at[2]) + Math.abs(p[1] - at[1]); if (d < bd) { bd = d; i = k; } });
+        if (bd > 5) { path = null; continue; }
+        const reach = e.mount ? 7 : 3;
+        let k = i;
+        while (k < path.length - 1 && Math.hypot(path[k][0] - at[0], path[k][2] - at[2]) < reach) k++;
+        const aim = path[k];
+        const yaw = await P.eval(`(() => { const g = __bc.game, y = Math.atan2(${aim[0]} - g.player.pos.x, ${aim[2]} - g.player.pos.z) - g.cam.yaw; return Math.atan2(Math.sin(y), Math.cos(y)); })()`);
+        if (Math.abs(yaw) > 0.1) await H.turn(yaw, 0, Math.abs(yaw) > 1 ? 0.3 : 0.12);
+        await H.fwd(true);
+        await H.run(0.2);
+        held = was && Math.hypot(at[0] - was[0], at[2] - was[2]) < 0.35 ? held + 1 : 0;
+        was = at;
+        if (held >= 2) {
+          held = 0; fails++;
+          if (fails > (o.patience ?? 7)) return stop(e, 'stuck');
+          await H.act(fails % 2 ? 'jump' : 'dodge');
+          const side = fails % 4 < 2 ? 1 : -1;
+          if (P.touch) { await H.stick(side, 0.3); await H.run(0.5); await H.stick(0, 1); } else { const c = side > 0 ? 'KeyD' : 'KeyA'; await H.down(c); await H.run(0.5); await H.up(c); }
+          path = null;
+        }
+      }
+      return stop(await H.eyes(), 'time');
     },
     /** walks at the quest's mark, or a place, straight as the picture shows it; stops when met, stuck or there */
     async go(secs, o = {}) {

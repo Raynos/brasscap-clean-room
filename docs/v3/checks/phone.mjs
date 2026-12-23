@@ -28,10 +28,12 @@ const pace = (fr, gpu) => { const iv = fr.map((f) => f[0]).filter((v) => v > 0 &
 try {
   if (on('load')) {
     const out = [];
-    for (const [name, slow, net] of [['this Mac', 1, 0], [`CPU ${SLOW}x slower`, SLOW, 0], [`CPU ${SLOW}x, 50 Mbit/s`, SLOW, 50], [`CPU ${SLOW}x, 12 Mbit/s`, SLOW, 12]]) {
-      const P = await B.page({ screen: 'phone', clock: false, slow, before: METER });
+    for (const [name, slow, net] of [['this Mac', 1, 0], [`CPU ${SLOW}x slower`, SLOW, 0], [`CPU ${SLOW}x, 50 Mbit/s`, SLOW, 50], [`CPU ${SLOW}x, 10 Mbit/s`, SLOW, 10], [`CPU ${SLOW}x, 1.6 Mbit/s`, SLOW, 1.6]]) {
+      const own = await launch(); // (a stranger's: no save, nothing kept)
+      const P = await own.page({ screen: 'phone', clock: false, slow, before: METER });
       await P.send('Network.enable');
-      if (net) await P.send('Network.emulateNetworkConditions', { offline: false, latency: 40, downloadThroughput: (net * 1e6) / 8, uploadThroughput: 1e6 });
+      await P.send('Network.setCacheDisabled', { cacheDisabled: true });
+      if (net) await P.send('Network.emulateNetworkConditions', { offline: false, latency: net > 10 ? 40 : 150, downloadThroughput: (net * 1e6) / 8, uploadThroughput: 1e6 });
       await fetch(BASE + '__count', { method: 'POST' });
       const t0 = Date.now();
       // the way a player comes in: the title, New game, a drifter, the train
@@ -49,7 +51,7 @@ try {
         out[0].gzipMb = +(gz / 1e6).toFixed(1); out[0].brotliMb = +(br / 1e6).toFixed(1); out[0].top = top.sort((a, b) => b[2] - a[2]).slice(0, 12);
       }
       out.at(-1).lines = P.lines.slice(0, 6);
-      await P.close();
+      await own.close();
       console.log(JSON.stringify(out.at(-1)));
     }
     put('load', out);

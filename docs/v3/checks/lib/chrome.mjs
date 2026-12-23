@@ -140,12 +140,17 @@ export async function launch({ flags = [] } = {}) {
           await P.nav('');
           await P.press(`document.querySelector('[data-front="new"]')`, 'New game', ms);
           await at('title');
+          // (over an old save it asks twice)
+          await sleep(250);
+          if (await P.eval(`document.querySelector('[data-front="new"]')?.classList.contains('danger') ?? false`)) await P.press(`document.querySelector('[data-front="new"]')`, 'New game, again', ms);
           if (hold) await s('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__jcAuto = true;' });
-          await P.eval('window.__title = true'); // (the choice loads the page afresh: the game is the page without this)
+          // (a title with the game behind it loads the page afresh on the choice; the light title brings the game into its own page)
+          const afresh = await P.eval('window.__title = true, !!window.__bc?.game');
+          if (hold && !afresh) await P.eval('window.__jcAuto = true, 1');
           await P.press(`document.querySelector('[data-drifter="${drifter}"]')`, 'the drifter', ms);
           await at('who');
           for (const t0 = Date.now(); ; await sleep(20)) {
-            try { if (await P.eval(`!window.__title && !!(window.__bc?.game?.frames > 0)${hold ? ' && __jc.held' : ''}`, 30000)) break; } catch { /* navigating */ }
+            try { if (await P.eval(`${afresh ? '!window.__title && ' : ''}!!(window.__bc?.game?.frames > 0)${hold ? ' && __jc.held' : ''}`, 30000)) break; } catch { /* navigating */ }
             if (Date.now() - t0 > ms) throw new Error('the game did not start: ' + lines.slice(-6).join(' | '));
           }
           await at('game');
