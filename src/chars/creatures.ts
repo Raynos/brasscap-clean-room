@@ -831,7 +831,7 @@ export function buildCreature(look: string, seed = 1): Creature | null {
   if (look === 'coyote' || look === 'ghost_coyote') return new Coyote(look === 'ghost_coyote', seed);
   if (STEEDS[look]) return new Steed(STEEDS[look]!, seed);
   if (QUADS[look]) return new Quadruped(QUADS[look]!, seed);
-  if (look === 'rattler') return new Snake(2.0, 0x927643, seed);
+  if (look === 'rattler') return new Snake(2.0, 0x736831, seed);
   if (look === 'diamondback_king') return new Snake(2.3, 0x91553c, seed, 0x492621);
   if (look === 'elite_grandfather_rattler') return new Snake(2.6, 0xd0c4a4, seed, 0x7a2a1c);
   if (WYRMS[look]) return new Wyrm(WYRMS[look]!, seed);

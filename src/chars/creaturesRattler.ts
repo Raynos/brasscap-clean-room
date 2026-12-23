@@ -28,9 +28,9 @@ function scales(length: number, coat: Col, king: Col | null, level: Level) {
   const m = new MeshBuilder(),
     near = level === 0,
     far = level === 2;
-  const dark = king ?? 0x493621,
-    sand = king ? 0xbb8555 : 0xb38e50,
-    pale = king ? 0xffdfa4 : 0xe2c589,
+  const dark = king ?? 0x231911,
+    sand = king ? 0xbb8555 : 0x827739,
+    pale = king ? 0xffdfa4 : 0xceb579,
     belly = 0xf6d8a9;
   const ink = 0x271b19,
     gum = 0x972f28,
@@ -51,11 +51,11 @@ function scales(length: number, coat: Col, king: Col | null, level: Level) {
         y = Math.cos(a);
       // Interlocking diamonds, with bone-coloured seams over the spine
       // and a second half row ending above the belly scutes.
-      const repeat = u * 8;
-      const top = 2 * Math.abs(repeat - Math.round(repeat)) + (1 - y) * 1.29;
-      const side = 2 * Math.abs(repeat - Math.floor(repeat) - 0.5) + Math.abs(y - 0.09) * 1.86;
+      const repeat = u * 6;
+      const top = 2 * Math.abs(repeat - Math.round(repeat)) + Math.abs(a > Math.PI ? a - tau : a) * 0.71;
+      const side = 2 * Math.abs(repeat - Math.floor(repeat) - 0.5) + Math.abs(y + 0.06) * 2.25;
       const mark = Math.min(top, side);
-      const patch = mark < 0.68 ? dark : mark < 0.94 ? pale : coat;
+      const patch = mark < 0.78 ? dark : mark < 0.97 ? pale : coat;
       const col = u < 0.11 ? (Math.floor(u * 36) % 2 ? ink : pale) : y < -0.43 ? belly : y < -0.19 ? sand : patch;
       const k = 1 + (near ? 0.024 * Math.cos((i + j) * Math.PI) : 0);
       row.push({
@@ -140,7 +140,7 @@ export class Snake extends Base {
   private gaze = new T.Euler(0, 0, 0, 'YXZ');
   constructor(
     private length = 2,
-    coat: Col = 0x8d713a,
+    coat: Col = 0x736831,
     seed = 1,
     king: Col | null = null,
   ) {

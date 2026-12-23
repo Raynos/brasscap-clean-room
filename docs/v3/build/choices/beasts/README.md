@@ -123,3 +123,7 @@ phone frames. Peak submissions were eight draws and 23,464 triangles.
 Mean body time was 0.032 ms over 512 samples. The attack flash can
 obscure the fangs. The body near the tail still folds tightly at full
 extension. The close crops follow one attack from coil through recoil.
+
+The later distance strip shows the darker diamonds on olive at 10, 6
+and 3 m in the simulated game camera, cropped in pairs. Directly above,
+the dark patches hold up better than at a grazing angle.
