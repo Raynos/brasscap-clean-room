@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { bus } from '../core/events';
 import type { Game } from './game';
 import { Interactions } from './rpg/logic';
@@ -15,6 +15,7 @@ function street() {
     terrain: { heightAt: () => 0 },
     horse: { mounted: false },
     player: { pos, speed: 0 },
+    combat: { putAway: vi.fn() },
     mobs: { inCombat: 0 },
   };
   const dog = new TownDog(g as unknown as Game);
@@ -69,6 +70,7 @@ it('offers a pet through the ordinary interaction, gives way to gunfire and come
   const offer = interact.pick(pos.x, pos.y, pos.z, 0, 1);
   expect(offer?.label).toBe('Pet the dog');
   offer!.use();
+  expect(g.combat.putAway).toHaveBeenCalledOnce();
   run(14);
   expect(dog.body.wag).toBeGreaterThan(0.97);
   bus.emit('sfx', { name: 'shot_rifle', pos: { x: 90, y: 0, z: 99 } });

@@ -67,6 +67,7 @@ export class TownDog implements System {
       enabled: () => this.body.root.visible && !this.den && this.affection < 0.3 && !g.horse.mounted && g.mobs.inCombat <= 0,
       use: () => {
         if (this.den) return;
+        g.combat.putAway();
         this.petStart.copy(g.player.pos);
         this.affection = 3.3;
       },
