@@ -89,7 +89,7 @@ class Skin {
   }
 }
 
-function radius(i: number) {
+export function radius(i: number) {
   return (2.68 + 0.91 * sin(min(i / 17, 1) * PI * 0.88) + 0.38 * cos(i * 0.48)) * min(1, (27.02 - i) / 11);
 }
 function polar(a: number, k: number, r: number): Pt {
