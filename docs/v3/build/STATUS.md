@@ -8,9 +8,9 @@ collection: read them before each merge. Update `lanes`, `phases`, `wall`,
 | Phase                          | State       |
 |--------------------------------|-------------|
 | 0 The truth                    | started     |
-| 1 Solid, whole road in grey    | started     |
-| 2 One perfect piece            | not started |
-| 3 The zone                     | not started |
+| 1 Solid, whole road in grey    | nearly done |
+| 2 One perfect piece            | started     |
+| 3 The zone                     | started     |
 | 4 Freeze                       | not started |
 | 5 Judge, ship, go again        | not started |
 
@@ -200,24 +200,53 @@ merges first, alone.
   The second full run, on 5f15478: 163 files, 1,409 passed, 2 skipped, none
   failed; the build is clean.
 
+
+**Seventh merge** (23 December 2026):
+
+- Your arms, cloth sleeves and a hand that holds the gun; the Navy pair in
+  three looks (Train). Painted items in bag, shop, loot and rewards (Screens).
+- The Silver Queen's new head and silver ledges, at a sixth of the triangles;
+  rattler, scorpion, vulture, cougar, longhorns, new coats (Mare).
+- Three bosses warn with the whole body before a hazard (Motion). Raid in
+  three waves of four (Beasts).
+- The Halt and the Lazy K rebuilt (Town); the ride up the wall as a scene,
+  with a lever in the hand (Scenes, Props); eight new plants (Props).
+- Ada, Sam, Wen and Amos in their new bodies; the strap's red flash: 0 of 2,000
+  frames (People). Underhalt in violet rock; the storm dies over 30 s (World).
+- A scene that crashes three times is told in words and the quest goes on
+  (Story). What a quest asks for always fits in the bags.
+- Camera: whoever you fight never fades; a foe overhead stays in the picture,
+  vultures 56 of 56 looks on the simulated phone, 28 before (Solid).
+- **The first tap starts the sound** (Sound; on `main` since 3570af68). Before,
+  a new game was silent until the second tap. Desktop Chrome only, no iPhone.
+- **The land bake is the same for any number of threads** (Review, e69e3d1).
+  Every older bake differs from it: bake again after this merge.
+- Main Street on the simulated phone: 675,240 triangles, 301 draws, 182 MB.
+- Tests. Whole suite on 124bfbea: 1,628 passed, 2 skipped, 1 failed ("on
+  foot: eighty start", 32 walks with no way past against a limit of 31). The
+  cause was a scattered boulder that the new bake had rolled across the way
+  out of the Needles camp. Cured in 90241526 (Town, two spots kept clear; no
+  bake). After it: tsc clean, runs, unstuck and camera 26 of 26. Town counted
+  30 walks. The whole suite has not been run again since.
+
 ## Open
 
-- **A new game is silent until the second tap**: the title comes up before any
-  sound code listens. On `main` since the fifth merge. Sound is on it.
-- The land bake depended on the order of its workers (cracks up to 1.5 m). Mended
-  on v3/fixes e69e3d1, for the seventh merge.
+- **Amos's death does not show** (Judge, quest 4): at the shot Amos stands and
+  smiles, with the hat round the neck. Scenes, first of all.
+- **A foe 3 to 4 m below a lip is never in the picture** (0 of 60 looks). The
+  old test left those cases out. Solid.
+- Start at 4x slower CPU, no limit on the line, single runs: 21.4 s before,
+  11.2 s with the land built by a worker, 16 s when the graphics queue stalls
+  (Review; for the eighth merge).
+- Main Street sent 3.25 MB to the graphics chip in every frame, standing still.
+  61 kB on v3/fixes, for the eighth merge.
+- Crowe fell in 33 s in one bot run; 2 to 3 minutes are wanted. Beasts.
 - The edge light whitens cloth and takes the sun indoors. World, with measured
   target colours.
-- A red flash on the courier's satchel strap, 11 frames of 1,000. Cured on
-  v3/people (0 of 2,000), for the seventh merge. Riding is not tested yet.
-- The opening's dust storm blows until the first ride up, also under rock, and
-  turns the Halt and Underhalt brown. With World.
 - The simulated phone's browser died twice near Underhalt: not the game but the
   browser tool, which shuts down after two minutes without its own commands. 25
   rounds there in 7 minutes held, memory flat at 185 to 193 MB (World). This
   does not show what a real phone does when memory runs short.
-- Straight runs on foot: 31 stops by Props' count. The limit here is 32; it
-  goes to 31 in the seventh merge.
 - Safari in the iOS simulator gives no WebGPU, so it runs the WebGL2 fallback.
   Only a real iPhone can give a WebGPU number.
 
