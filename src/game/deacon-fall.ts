@@ -178,7 +178,10 @@ export class DeaconFall implements System {
     if (was === 0) this.tower(false);
     this.pose();
     const p = this.bell!.position;
-    if (on(GROUND)) this.crash(p, 0.7);
+    if (on(GROUND)) {
+      this.crash(p, 0.7);
+      g.sound.cue('bell_roll', p, 1.4);
+    }
     if (this.t > GROUND && this.t < RING) {
       if (Math.floor(was * 9) !== Math.floor(this.t * 9)) g.vfx.dust(_v.copy(p).setY(TOP + 0.1), 1.6);
       // (it weighs a ton and a half, and stops for nobody)
@@ -187,11 +190,12 @@ export class DeaconFall implements System {
     }
     if (on(RING)) {
       this.crash(p, 0.8);
+      g.sound.cue('bell_shaft', _v.set(OCULUS.x, TOP, OCULUS.z), 1.6);
       this.show(true);
       this.bell!.visible = false;
     }
     if (on(SPLASH)) {
-      g.sound.cue('bell_toll', this.gong.pos, 2);
+      g.sound.cue('bell_sunk', this.gong.pos, 2);
       g.vfx.dust(_v.set(OCULUS.x, TOP + 0.6, OCULUS.z), 3);
       g.cam.shake(0.3);
     }
@@ -299,8 +303,7 @@ export class DeaconFall implements System {
     const g = this.g;
     g.vfx.dust(_v.copy(at).setY(TOP + 0.1), 5);
     g.vfx.burst(_v, { n: 26, speed: [3, 9], dir: UP, cone: 1.1, life: [0.5, 1.2], size: [0.08, 0.3], color: [0.55, 0.36, 0.26], gravity: 14 });
-    g.sound.cue('bell_toll', at, 1.6);
-    g.sound.cue('knock_iron', at, 1.5);
+    g.sound.cue('bell_crash', at, 1.6);
     bus.emit('sfx', { name: 'hit_heavy', pos: { x: at.x, y: at.y, z: at.z }, vol: 1 });
     g.cam.shake(shake);
   }
