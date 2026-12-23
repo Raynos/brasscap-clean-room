@@ -617,6 +617,7 @@ export class Dresser {
    * above: nothing ever reads it, cull-logic.ts. The far, static map keeps it.)
    */
   private watch(o: THREE.Object3D, p: Piece | null, s: THREE.Sphere, b: THREE.Box3, d: number, rock: boolean): void {
+    if (rock) o.userData.deep = true; // (render/letgo.ts gives its graphics memory back)
     const mesa = !rock && b.min.y >= MESA_TOP;
     if (d === Infinity && !rock && !mesa) return;
     this.watched.push({ o, p, c: s.center.clone(), r: s.radius, d, rock, mesa, minY: b.min.y });
