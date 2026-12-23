@@ -36,7 +36,7 @@ import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR } from '../rende
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
 import { lens, throughLens } from './focus';
-import { litNode, surface, terrainNode } from './mat';
+import { litNode, surface, terrainNode, thinNode } from './mat';
 import { poolTier } from './pools';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
@@ -640,6 +640,7 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   // the phone lights its fixed lamps from the baked map and keeps real lights for what moves or dies
   poolTier.on = q.has('pools') ? q.get('pools') !== '0' : pickTier().name === 'phone';
   litBase.make = litNode;
+  litBase.thin = thinNode;
   terrainBase.make = terrainNode;
   keyAir.sky = skyAtPoint;
   keyAir.shaded = inMesaShade;

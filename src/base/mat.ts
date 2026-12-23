@@ -144,9 +144,26 @@ const lensMask = (timbers = true) => {
   // (and, when the camera director finds no better spot, anything built: a surface filling the lens, or a face hidden)
   const nearAny = float(1).sub(smoothstep(0.95, 1.3, length(rel))).mul(air.lensFade.x);
   const gone = max(max(onLine, atLens).mul(timber).mul(air.lensAt.w), max(nearAny, float(1).sub(smoothstep(air.lensFade.z.add(0.45), air.lensFade.z.add(0.8), across)).mul(between).mul(air.lensFade.y)));
-  const door = fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
-  return gone.mul(1.02).lessThanEqual(door);
+  return gone.mul(1.02).lessThanEqual(door());
 };
+/** The screen door: an even scatter of 0..1 over the pixels. */
+const door = () => fract(fract(dot(screenCoordinate.xy, vec2(0.06711056, 0.00583715))).mul(52.9829189));
+
+/**
+ * Somebody near the lens drawn thinner (`uniforms.uOpacity`, 0..1), as the timbers are: some of his pixels left
+ * out and the rest solid. Blended, half of him was a glass man, with the back of his own coat and head in him.
+ */
+const thinned = new WeakMap<any, { was: any; mask: any }>();
+export function thinNode(m: any, on: boolean): void {
+  let t = thinned.get(m);
+  if (!t) {
+    const much = m.uniforms.uOpacity.node ?? m.uniforms.uOpacity;
+    const some = much === bodyOpacity ? bodyThin : door().lessThan(much);
+    thinned.set(m, (t = { was: m.maskNode ?? null, mask: m.maskNode ? m.maskNode.and(some) : some }));
+  }
+  m.maskNode = on ? t.mask : t.was;
+  m.needsUpdate = true;
+}
 
 const handSun = uniform(1).onRenderUpdate(() => hand.sun.value);
 const handKey = uniform(hand.key.value);
@@ -161,6 +178,7 @@ const bodies = new Map<string, Pick<THREE.MeshStandardNodeMaterial, 'colorNode' 
 /** A handle of whichever body is being drawn. */
 const ofBody = (name: string, start: any): any => uniform(start).onObjectUpdate((f: any) => f.object?.material?.uniforms?.[name]?.value);
 const bodyOpacity = ofBody('uOpacity', 1);
+const bodyThin = door().lessThan(bodyOpacity);
 
 /** A lit, faceted surface (see LitOpts in render/lit.ts). */
 export function litNode(opts: any = {}): THREE.Material {
@@ -230,6 +248,7 @@ function litNodes(m: any, opts: any, u: any): void {
   const k = opts.rim ? 0.55 : 1.4;
   const made = opts.grain && surface.rich && !opts.transparent ? built(vc.a) : float(1);
   if (opts.grain && !opts.transparent) m.maskNode = lensMask();
+  else if (opts.lens) m.maskNode = lensMask(false);
   m.colorNode = surface.rich && k > 0 && !opts.transparent ? vec4(min(alb, vec3(1)).mul(drawn).mul(mottle(k)).mul(made), 1) : vec4(min(alb, vec3(1)).mul(drawn), 1);
   const gloss = clamp(vc.a.add(u.uGloss), 0, 1);
   m.roughnessNode = float(1).sub(gloss.mul(0.72));

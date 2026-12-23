@@ -6,6 +6,7 @@ import { noise2 } from '../core/noise';
 import { input } from '../input';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
+import { thinLit } from '../render/lit';
 import { aimThird, ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, OVER, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, TALL_ARM, TALL_TIGHT, tallShort, tightness, walkFar } from './camera-logic';
 import type { BodyLens } from './bodies';
 import { BASE, Director, type Pose } from './director';
@@ -301,7 +302,7 @@ export class CameraRig {
     else {
       this.place = null;
       this.lost = this.found = 0;
-      this.cramped = false;
+      this.cramped = this.lostFoe = false;
     }
     if (foe) {
       const off = wrap(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw);
@@ -654,6 +655,8 @@ export class CameraRig {
   private longer = 0;
   /** Where the arm has gone to see past rock: turned from the player's own heading, craned, so long. Null: his own view does. */
   private place: { turn: number; crane: number; arm: number } | null = null;
+  /** The foe is behind rock and no place on the arm shows him: ui/lip.ts marks him, if he is under a ledge. */
+  lostFoe = false;
   private lost = 0;
   /** No room on the arm where it points: it would have turned along the wall. */
   private cramped = false;
@@ -705,6 +708,7 @@ export class CameraRig {
     const ahead = this.place !== null || (this.director.idle > 1 && Math.abs(wrap(Math.atan2(foe.x - player.pos.x, foe.z - player.pos.z) - this.yaw)) < 1.4);
     const seen = !this.cramped && this.glimpse(eye, foe, tall) > 0 && !(ahead && this.apart(eye, player.pos, foe) > 2 * t.half - ROUND.edge);
     this.cramped = false;
+    if (seen) this.lostFoe = false;
     this.lost = seen && this.lost >= 0 ? 0 : this.lost + step;
     if (this.place) {
       const room = this.armAt(_o2, player, this.ownSwing, 0, pitch, want) > ROUND.least;
@@ -736,7 +740,8 @@ export class CameraRig {
             bArm = want + longer;
           }
         }
-    // (nowhere shows him: his own view, and the dart at the drifter's feet)
+    // (nowhere shows him: his own view, and a mark at the lip)
+    this.lostFoe = best === Infinity && !seen;
     this.place = best < Infinity ? { turn: bTurn, crane: bCrane, arm: bArm } : null;
     this.lost = this.place ? 0 : -ROUND.rest;
   }
@@ -828,11 +833,7 @@ export class CameraRig {
     const see = !hide && a < 0.98;
     if (see !== this.heroSeeThrough) {
       this.heroSeeThrough = see;
-      for (const m of this.heroMats) {
-        m.transparent = see;
-        (m as unknown as { opacityNode: unknown }).opacityNode = see ? ((m as THREE.ShaderMaterial).uniforms.uOpacity as { node?: unknown }).node ?? (m as THREE.ShaderMaterial).uniforms.uOpacity : null;
-        m.needsUpdate = true;
-      }
+      for (const m of this.heroMats) thinLit(m, see);
     }
     if (see) for (const m of this.heroMats) (m as THREE.ShaderMaterial).uniforms.uOpacity!.value = a;
   }
