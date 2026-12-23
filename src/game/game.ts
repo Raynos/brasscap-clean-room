@@ -14,6 +14,7 @@ import { poi } from '../world/pois';
 import { createFarland } from '../world/farland';
 import { Terrain } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
+import { loadPacks } from '../world/props/packs';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
@@ -160,6 +161,7 @@ export class Game {
     load.set('world', 0);
     show();
     await paint();
+    await loadPacks();
     g.world = buildWorld(g.terrain, physics, (f) => {
       load.set('world', f);
       show();

@@ -12,6 +12,7 @@ import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
 import { guardBox } from './rails-logic';
 import { SIGN_H, SIGN_ROOM, SIGN_W, letterSign, signFont } from './signs';
+import { PackField } from './props/field';
 
 export const CELL = 50;
 
@@ -98,6 +99,8 @@ export class Dresser {
   readonly fires: THREE.Vector3[] = [];
   /** Pieces that move after the build (water that drains, what floats on it), by name; filled by `finish`. */
   readonly movers = new Map<string, THREE.Mesh>();
+  /** The loose things made in art/: all of them one draw, wherever they stand (props/field.ts). */
+  readonly packs = new PackField(this);
   private moving = new Map<string, MeshBuilder>();
 
   constructor(
@@ -120,6 +123,7 @@ export class Dresser {
     const key = cellKey(x, z, this.rockAt(x, gy, z, top), CELL, gy);
     let m = this.cells.get(key);
     if (!m) this.cells.set(key, (m = new MeshBuilder()));
+    m.field = this.packs;
     m.push().translate(x, gy, z).rotate(0, yaw, 0);
     if (scale !== 1) m.scale(scale);
     return m;
@@ -598,6 +602,7 @@ export class Dresser {
       this.group.add(whole);
     }
     this.buildSigns();
+    this.group.add(this.packs.build());
     this.tris = tris;
     return this.group;
   }
@@ -634,6 +639,7 @@ export class Dresser {
         f.p.sees = sees;
       } else f.o.visible = want;
     }
+    this.packs.update(cam, sky);
     // then each block is shown whole or by its pieces, as they want
     this.blocks.update(cam);
   }
