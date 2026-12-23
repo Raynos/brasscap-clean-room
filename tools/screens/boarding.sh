@@ -32,8 +32,11 @@ window.readTicket=()=>{
   const cards=[...document.querySelectorAll('.boarding')].filter(el=>el.checkVisibility({visibilityProperty:true}));
   if(cards.length!==1)return;
   const el=cards[0],msg=el.querySelector('.msg'),bar=el.querySelector('.bar'),n=+bar.getAttribute('aria-valuenow');
-  if(n===100 && +q('#story .black')?.style.opacity>0) {
-    window.covered=getComputedStyle(q('.journey')).backgroundImage.includes('loading-');
+  if(n===100) {
+    const shade=q('#story .black');
+    const dark=shade && +getComputedStyle(shade).opacity>0;
+    const town=q('.journey') && getComputedStyle(q('.journey')).backgroundImage.includes('loading-');
+    window.covered=window.covered!==false && (!dark || !!town);
   }
   if(steps.at(-1)?.[0]!==n)steps.push([n,msg.textContent,window.__bc?.game.frames??0,bar.querySelector('i').style.width===msg.dataset.percent]);
 };
@@ -76,7 +79,8 @@ JS
     browser wait --fn 'q("#story .sub.on") && +getComputedStyle(q("#story .sub")).opacity>.95'
     browser eval --stdin <<'JS'
 const words=q('#story .sub').getBoundingClientRect(), hint=q('#story .hint.on')?.getBoundingClientRect();
-check(window.covered===true,'no Main Street under ticket');
+check(window.covered===true,'neither a lit roof nor Main Street under the ticket');
+check(!window.firstLight,'the quest card flashed before the first instruction or lookout finished');
 check(words.top>(hint?.bottom??0) && words.bottom<innerHeight*.43,'speech crosses the rider or goal');
 [hint?.bottom,words.top,words.bottom,innerHeight]
 JS

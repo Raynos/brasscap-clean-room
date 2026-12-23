@@ -2,11 +2,13 @@
 // continues draining on the quest clock, even when this insert is skipped.
 import * as THREE from 'three';
 import { lookFor } from '../../chars/looks';
+import { B } from '../../chars/skeleton';
 import type { Actor } from '../actors';
 import { Lantern } from '../props/lamp';
 import { scales } from '../props/lode';
 import { at, forge, painted } from '../props/plate';
-import { glaze, metal } from '../props/stuff';
+import { metal } from '../props/stuff';
+import { Sump } from '../props/sump';
 import { SCALES } from './marks';
 import { SceneSet } from './set';
 import { MINE } from './wakes';
@@ -14,30 +16,12 @@ import { MINE } from './wakes';
 const ease = THREE.MathUtils.smoothstep;
 const v = new THREE.Vector3();
 
-function pool(): THREE.Mesh {
-  const g = new THREE.PlaneGeometry(7, 4, 80, 24);
-  g.rotateX(-Math.PI / 2);
-  const p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i);
-    p.setY(i, 0.016 * Math.sin(4 * x + 18 * z) + 0.008 * Math.cos(5 * x - 30 * z));
-  }
-  g.computeVertexNormals();
-  const sheet = [painted(g, 0x172a36, 0.95, at(0, 0, 1.62))];
-  // Broken lips of reflected lantern light at the join.
-  for (let i = 0; i < 50; i++) {
-    const x = 1.7 * Math.sin(i * 4.084), z = 0.33 + 0.17 * Math.cos(23 * x) + (i % 4) * 0.12;
-    sheet.push(painted(new THREE.OctahedronGeometry(1).scale(0.065 + 0.034 * Math.sin(i), 0.003, 0.009),
-      i % 5 ? 0x738a94 : 0xfdb262, 0.83, at(x, 0.019, z)));
-  }
-  return forge(glaze(), sheet);
-}
-
 export class ScalesSet extends SceneSet {
   private pim!: Actor;
   private lantern!: Lantern;
-  private sheet!: THREE.Mesh;
-  private ripple!: THREE.Mesh;
+  private pool!: Sump;
+  private runoff!: THREE.InstancedMesh;
+  private readonly bead = new THREE.Matrix4();
   private hide!: THREE.Mesh;
   private keyLight!: ReturnType<SceneSet['lamp']>;
   private bounce!: ReturnType<SceneSet['lamp']>;
@@ -53,12 +37,11 @@ export class ScalesSet extends SceneSet {
     this.hide = scales(18, 17);
     this.hide.scale.set(1.67, 1.53, 1.4);
     this.hide.position.y = 3.92;
-    this.sheet = pool();
-    this.ripple = new THREE.Mesh(new THREE.TorusGeometry(1, 0.014, 4, 36), new THREE.MeshBasicMaterial({ color: 0xb9ada3 }));
-    this.ripple.rotation.x = Math.PI / 2;
-    this.ripple.position.set(0.4, 0.56, 0.67);
-    bank.add(cliff, this.hide, this.sheet, this.ripple);
-    this.pim = this.bring('pim', lookFor('pim'), 126, bank).at(0, 0.54, 1.04, Math.PI - 0.23);
+    this.pool = new Sump(this.hide);
+    this.runoff = new THREE.InstancedMesh(new THREE.OctahedronGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0x98afbb }), 42);
+    this.runoff.frustumCulled = false;
+    bank.add(cliff, this.hide, this.pool.mesh, this.runoff);
+    this.pim = this.bring('pim', { ...lookFor('pim'), plume: 0xd9a13a, scarfTails: true }, 126, bank).at(0, 0.54, 1.04, Math.PI - 0.23);
     this.pim.anim.play('pim_lantern');
     this.lantern = new Lantern(0.85);
     bank.add(this.lantern.root);
@@ -66,6 +49,7 @@ export class ScalesSet extends SceneSet {
     this.keyLight = this.lamp([0, 0, 0], 0xff9c43, 2.65, { on: bank, intensity: 0.34, flicker: 0.07 });
     // Cold light off the drained ledge catches the back of the coat in the wide shot.
     this.bounce = this.lamp([-0.54, 1.76, 1.46], 0x89b9ec, 1.53, { on: bank, intensity: 0 });
+    this.lamp([1.65, 3.23, 0.91], 0x6faedb, 4.8, { on: bank, intensity: 0.95 });
   }
 
   override update(t: number, dt: number): void {
@@ -73,11 +57,16 @@ export class ScalesSet extends SceneSet {
     this.bounce.light.intensity = 2.09 * ease(now, 6.92, 7.18);
     this.pim.anim.scrub('pim_lantern', t / 10);
     this.pim.root.visible = this.lantern.root.visible = !water;
-    this.sheet.visible = water;
-    this.sheet.position.set(0.09 * Math.sin(3 * t), 1.71 - 1.15 * ease(now, SCALES.drain, SCALES.gulp), 0.06 * Math.sin(7 * t));
+    const level = 1.71 - 1.163 * ease(now, SCALES.drain, SCALES.gulp);
+    this.pool.mesh.position.y = level;
+    this.keyLight.light.intensity = water ? 0.32 : 0.59;
     if (water) {
-      this.keyLight.at.set(-0.62, this.sheet.position.y + 0.48, 0.78);
+      for (const boot of this.pool.boots) boot.value.setScalar(-100);
+      this.keyLight.at.set(0.025, level + 0.44, 0.34);
     } else {
+      const bones = this.pim.human.rig.bones;
+      bones[B.footL]!.getWorldPosition(this.pool.boots[0]!.value);
+      bones[B.footR]!.getWorldPosition(this.pool.boots[1]!.value);
       const bail = this.pim.anim.acting?.marks.lantern;
       if (bail) {
         this.spaces.get('bank')!.worldToLocal(bail.getWorldPosition(v));
@@ -89,12 +78,31 @@ export class ScalesSet extends SceneSet {
       this.keyLight.at.copy(this.lantern.root.position);
       this.keyLight.at.y += 0.11;
     }
-    const drop = (t - SCALES.water) / 0.56;
-    this.ripple.visible = drop > 0 && drop < 1;
-    this.ripple.scale.setScalar(0.04 + 0.31 * Math.max(0, drop));
+    const origin = this.spaces.get('bank')!.position;
+    this.pool.lamp.value.copy(this.keyLight.at).add(origin);
+    this.pool.level.value = origin.y + level;
+    this.pool.time.value = t;
+    this.pool.surge.value = 1.3 - 0.96 * ease(now, 2.85, 3.77);
+    this.pool.drop.value = Math.max(0, now - SCALES.water);
+    // Water sheds from the lips just uncovered. Beads accelerate out of
+    // a thin stream, disappearing as soon as they meet the moving surface.
+    let n = 0;
+    for (let i = 0; water && i < 42; i++) {
+      const row = i % 7;
+      const age = t - 0.87 - 0.23 * row - 0.132 * Math.floor(i / 7);
+      const y = 1.69 - 0.14 * row - 4.9 * age * age;
+      if (age < 0 || y <= level) continue;
+      const x = 0.43 * Math.sin(2.68 * row) + 0.018 * Math.cos(5 * i);
+      const r = 0.0035 + 0.0017 * Math.sin(i);
+      this.bead.makeScale(r, r + age * 0.088, r).setPosition(x, y, 0.27 + age * 0.17);
+      this.runoff.setMatrixAt(n++, this.bead);
+    }
+    this.runoff.count = n;
+    this.runoff.instanceMatrix.needsUpdate = true;
     const inhale = ease(t, SCALES.breath, SCALES.skid - 0.42) - ease(t, SCALES.skid - 0.42, SCALES.still);
     this.hide.position.z = 0.36 * inhale;
     this.hide.position.y = 3.92 + 0.12 * inhale;
+    this.pool.middle.value = origin.y + this.hide.position.y;
     this.hide.scale.x = 1.67 + 0.08 * inhale;
   }
 

@@ -43,5 +43,55 @@ I finished the ten minutes below the lift, still looking for the way on.
    and turn the tracker's arrow towards the next walkable bend even when
    the floating marker is out of view. Retire it at the landing.
 
-The camera clipping, cart prompt, map tag and flashing dialogue cue remain
-observations. This run documents one path, including time to inspect frames.
+## Replays
+
+All runs use the simulated phone above, with a fresh save, no scene skips
+and no access to the game state. Times include reading the captured frames
+and deciding what to do. They measure these attempts on a shared machine.
+
+Two attempts timed out on the train. The original left thumb started at
+(70, 655). At (80, 714), a resting finger instead drank a tonic and owned
+that button for the whole gesture. Moving Heal below the wheel and roll
+leaves both starting points open. The later walks start at (80, 714).
+
+[Where I lost time](roof-delays.jpg) shows the second freight car, ladder,
+sideways view after the fight, view back along the line, bench and train.
+I spent roughly 133 seconds on that car and 70 turning towards the engine.
+The ladder now clears the jump instruction. A turn after a roof fight
+brings the engine back into view unless I look for myself. The large arrow
+at the edge carries metres. Train fixed short taps between the crates.
+
+On the next complete run I reached the engine at 3:20 and had control at
+the bench at 3:59. I tapped Kenji at 4:13, left him at 4:17 and reached
+the lift stairs at 4:45. The camera swung back to the station as I went
+up. I stepped off and had to come round again. The lever appeared at
+5:44. I pulled it at 5:52. This missed the target.
+
+The last two flights shared a landing but the route had two points there,
+almost a metre apart in the wrong order. I replaced them with one and
+now point at the cage up the final stairs. The lamp signs are Train's.
+I sent the porch clipping to the camera lane. The cart no longer offers
+another ride, the large map leaves the goal clear and the dialogue cue
+stays lit.
+
+## Fresh walk after the freight and stair fixes
+
+I reached the lever in **3:28** and pulled it at **3:35**. This was a new
+game on the simulated 402 × 874 phone at 3×, starting at the title,
+choosing the sheepskin and playing by touch. No skips or helpers.
+[Nine frames from the walk](long-drop.jpg) read across, then down.
+
+| From the title | What I saw |
+| --- | --- |
+| 0:31–0:45 | Movement cue, lookout, then the quest card in daylight. |
+| 0:55–1:07 | First crossing, ladder and close fight. |
+| 1:12–1:46 | Missed the roll, fought on the freight, climbed again. |
+| 2:02 | The engine scene began. |
+| 2:35–2:45 | Kenji offered Talk. I tapped and read through to the lift. |
+| 2:54–3:04 | Off the porch, 22 m on the arrow, then the lit sign. |
+| 3:10–3:28 | Up the stairs, one look left, then the lever. |
+
+The porch roof still crossed the upper view. At the last turn I briefly
+faced the station again. A left swipe brought the cage back into sight
+and I walked straight in. The roof frames predate the fix that removes
+the thin strip under an unnamed map.
