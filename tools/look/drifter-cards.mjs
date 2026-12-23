@@ -21,7 +21,7 @@ function pose(actor) {
   const deg = Math.PI / 180;
   const neck = 3, headBone = 4, coatBack = 17; // src/chars/skeleton.ts
   const [turn, glance, chin, lift, distance] = [
-    [-39, 31, -3, 1.394, 2.12], [26, -18, 0, 1.446, 1.88], [-47, 38, 0, 1.331, 2.12]
+    [-39, 31, -3, 1.394, 2.12], [26, -18, 0, 1.446, 1.88], [-43, 41, -2, 1.346, 2.09]
   ][actor];
   const from = -22;
   f.root.rotation.y = (from+turn)*deg;
@@ -44,10 +44,18 @@ function pose(actor) {
     a.grip('R', handle, .12);
     a.hold('L', world(.174, 1.015, .146));
   } else {
-    a.hold('L', world(.133, .958, .165));
-    a.hold('R', world(-.09, 1.286, .166));
+    Object.assign(f.face.mood, { wide: .22, browUp: .07, smileL: .13 });
+    const strap = new T.Object3D();
+    strap.position.set(-.092, 1.258, .167);
+    strap.rotation.z = .74;
+    f.root.add(strap);
+    a.grip('R', strap, .63);
   }
   for (let i = 0; i < 40; i++) p.step(1 / 60);
+  if (actor === 2) {
+    a.hold('L', world(.119, .987, .12));
+    for (let i = 0; i < 6; i++) p.step(1 / 60);
+  }
   const head = new T.Quaternion().setFromEuler(new T.Euler(chin*deg, (from+turn+glance)*deg, [-.035, .018, -.055][actor], 'YXZ'));
   b[headBone].quaternion.copy(b[neck].getWorldQuaternion(new T.Quaternion()).invert()).multiply(head);
   if (handle) {
@@ -83,7 +91,9 @@ try {
     if (only && actor !== only) continue;
     const body = id === 0 ? 'drifter' : actor;
     const mood = id === 0 ? 'wry' : 'plain';
-    await page.open(url+'?tier=desktop&new&peace&hand&oldbody&fly=226,30,66,0,0&light=sun&level=near&dist=2.02&spot=233,94&people='+body+'-h&mood='+mood);
+    // A low lamp on the street lights the eyes under the bowler.
+    const fill = actor === 'survey' ? '&lamp=-.28,1.84,1.06,4' : '';
+    await page.open(url+'?tier=desktop&new&peace&hand&oldbody&fly=226,30,66,0,0&light=sun&level=near&dist=2.02&spot=233,94&people='+body+'-h&mood='+mood+fill);
     const ready = 'window.__people?.ready && __people.folks[0].near==="here"';
     for (let i = 0; i < 300 && !await page.eval(ready); i++) await sleep(200);
     if (!await page.eval(ready)) throw Error('Missing near mesh for ' + body);
