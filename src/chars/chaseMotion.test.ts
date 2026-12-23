@@ -116,3 +116,29 @@ it('casts one glance without breaking stride',()=>{
   expect(count).toBe(1);
   expect(back).toBe(false);
 });
+
+it('only the eyes rise on a peek, with no aim or reload',()=>{
+  for(const cover of [.7,1.2]){
+    const b=new HumanBody(tin,5), a=b.anim;
+    const head=b.human.rig.bones[B.head];
+    a.siege(-1,cover);
+    b.update(1/60);
+    const start=head.getWorldPosition(p).y;
+    let high=start, barrel=0;
+    for(let i=-24;i<=42;i++){
+      a.siege(i/60,cover,true);
+      b.update(1/60);
+      high=Math.max(high,head.getWorldPosition(p).y);
+      barrel=Math.max(barrel,b.weapon!.mesh.getWorldDirection(q).z);
+    }
+    if(process.env.MOTION)console.log('peek',cover,start,high,barrel);
+    expect(high).toBeGreaterThan(cover-.08);
+    expect(high).toBeGreaterThan(start+.1);
+    expect(high).toBeLessThan(1.41);
+    expect(barrel).toBeLessThan(.6);
+    expect(head.getWorldPosition(p).y).toBeCloseTo(start,2);
+    a.siege(0,cover);
+    b.update(1/60);
+    expect(b.weapon!.mesh.getWorldDirection(q).z).toBeGreaterThan(.9);
+  }
+});

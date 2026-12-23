@@ -996,11 +996,12 @@ export class HumanAnim {
     return this.deed.mark;
   }
 
-  siege(phase?: number, cover: number | 'window' = 1.2) {
+  siege(phase?: number, cover: number | 'window' = 1.2, peek = false) {
     if (phase === undefined) { this.coverFire = undefined; return; }
     const fire = this.coverFire ??= new SiegePose();
     fire.phase = phase;
     fire.cover = cover;
+    fire.peek = peek;
   }
 
   siegeRun(seconds?: number) { this.glance = seconds; }
