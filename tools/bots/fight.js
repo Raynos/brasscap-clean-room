@@ -236,7 +236,7 @@
     const go = (wx, wz) => move(-(wx * Math.cos(y) - wz * Math.sin(y)), wx * Math.sin(y) + wz * Math.cos(y));
     if (well?.state === 'below' && !down) {
       const p = g.hud.promptEl;
-      if (p.classList.contains('on') && /down the well/.test(g.hud.promptText.textContent)) return void (n % 20 === 0 && tapAny([p]));
+      if (p.classList.contains('on') && /down the well/.test(g.hud.promptText.textContent)) return void (n % 30 === 0 && tapAny([p.querySelector('.k') ?? p], 12));  // (the words cover no button: the hand beside them is the thing to press)
       const w = toWell(pl.pos);
       look(Math.atan2(w[0], w[1]), -0.1);
       return go(w[0], w[1]);
