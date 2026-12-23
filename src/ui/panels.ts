@@ -43,7 +43,11 @@ export interface PanelDeps {
   /** ui_click, ui_open, ui_close, ui_equip, ui_error, coin */
   play(sfx: string): void;
   /** Volume sliders, each 0..1. Called on change and once at start if saved settings exist. */
-  onVolume?: (master: number, music: number, sfx: number) => void;
+  onVolume?: (master: number, music: number, sfx: number, voice: number) => void;
+  /** Say a script line (its number) as it comes up in a talk, or hush (null). */
+  say?: (id: string | null) => void;
+  /** Who made the voices, under the sound settings. */
+  voiceCredit?: string;
   /** "Save & Quit to title". Defaults to location.reload(). */
   quit?: () => void;
   /** "Unstuck": the nearest open ground, or pressed again soon after, the hitching post (game/unstuck.ts). */
@@ -388,11 +392,12 @@ interface Prefs {
   master: number;
   music: number;
   sfx: number;
+  voice: number;
 }
 const PREFS_KEY = 'brasscap.prefs';
 
 function loadPrefs(): { prefs: Prefs; saved: boolean } {
-  const prefs: Prefs = { look: 1, mouse: 1, invertY: input.settings.invertY, gyro: input.settings.gyro, master: 0.8, music: 0.6, sfx: 0.9 };
+  const prefs: Prefs = { look: 1, mouse: 1, invertY: input.settings.invertY, gyro: input.settings.gyro, master: 0.8, music: 0.6, sfx: 0.9, voice: 1 };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (raw) {
@@ -407,7 +412,7 @@ function loadPrefs(): { prefs: Prefs; saved: boolean } {
 
 // ------------------------------------------------------------------ dialogue steps
 
-type Step = { k: 'line'; who: string; text: string } | { k: 'reward'; q: QuestView } | { k: 'offer'; q: QuestView };
+type Step = { k: 'line'; who: string; text: string; id?: string } | { k: 'reward'; q: QuestView } | { k: 'offer'; q: QuestView };
 
 interface Talk {
   conv: Conversation;
@@ -597,7 +602,7 @@ export class Panels {
   openDialogue(conv: Conversation, done: () => void): void {
     if (this.mode) this.hideSheet();
     const steps: Step[] = [];
-    for (const l of conv.lines) steps.push({ k: 'line', who: l.who, text: l.text });
+    for (const l of conv.lines) steps.push({ k: 'line', who: l.who, text: l.text, id: l.id });
     for (const q of conv.turnIns) steps.push({ k: 'reward', q });
     for (const q of conv.offers) steps.push({ k: 'offer', q });
     if (!steps.length) {
@@ -2206,7 +2211,9 @@ export class Panels {
       <h5 class="pn-h">Sound</h5>
       ${this.slider('master', 'Master volume', p.master, `${Math.round(p.master * 100)}%`)}
       ${this.slider('music', 'Music', p.music, `${Math.round(p.music * 100)}%`)}
-      ${this.slider('sfx', 'Effects', p.sfx, `${Math.round(p.sfx * 100)}%`)}`;
+      ${this.slider('voice', 'Voices', p.voice, `${Math.round(p.voice * 100)}%`)}
+      ${this.slider('sfx', 'Effects', p.sfx, `${Math.round(p.sfx * 100)}%`)}
+      ${this.deps.voiceCredit ? `<p class="pn-note">${this.deps.voiceCredit}</p>` : ''}`;
   }
 
   private controlsHtml(): string {
@@ -2325,11 +2332,11 @@ export class Panels {
       p[id] = m;
       if (out) out.textContent = `${m.toFixed(1)}×`;
     } else {
-      const k = id as 'master' | 'music' | 'sfx';
+      const k = id as 'master' | 'music' | 'sfx' | 'voice';
       p[k] = Math.round(v * 100) / 100;
       if (out) out.textContent = `${Math.round(v * 100)}%`;
     }
-    this.applyPrefs(id === 'master' || id === 'music' || id === 'sfx');
+    this.applyPrefs(id === 'master' || id === 'music' || id === 'sfx' || id === 'voice');
   }
 
   private applyPrefs(volumes: boolean): void {
@@ -2341,7 +2348,7 @@ export class Panels {
     s.mouseSens = d.mouseSens * p.mouse;
     s.invertY = p.invertY;
     s.gyro = p.gyro;
-    if (volumes) this.deps.onVolume?.(p.master, p.music, p.sfx);
+    if (volumes) this.deps.onVolume?.(p.master, p.music, p.sfx, p.voice);
   }
 
   private savePrefs(): void {
@@ -2383,6 +2390,7 @@ export class Panels {
     this.dlgEl.innerHTML = `<div class="dl-plate"><b>${esc(name)}</b>${role ? `<small>${esc(role)}</small>` : ''}</div>
       <div class="dl-box"><button type="button" class="dl-x" data-act="bye" aria-label="Leave">${icon('close')}</button>${body}<div class="dl-acts">${acts}</div></div>`;
     this.catchEl.classList.add('on');
+    this.deps.say?.((s.k === 'line' && s.id) || null);
     if (s.k === 'line') {
       t.shown = 0;
       t.t = 0;
@@ -2459,6 +2467,7 @@ export class Panels {
     const t = this.talk;
     if (!t) return;
     this.talk = null;
+    this.deps.say?.(null);
     this.dlgEl.classList.remove('on');
     this.catchEl.classList.remove('on');
     this.root.classList.remove('talking');

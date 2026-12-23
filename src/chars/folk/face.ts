@@ -44,6 +44,7 @@ export class Soft {
   private moves: Record<string, Move> = {};
   private P0: Float32Array;
   private N0: Float32Array;
+  private N: Float32Array;
   private on: Record<string, number> = {};
   private from = Infinity;
   private to = -1;
@@ -51,9 +52,11 @@ export class Soft {
 
   constructor(file: FolkFile, info: PieceInfo, private geo: THREE.BufferGeometry) {
     const p = geo.attributes.position!.array as Float32Array;
-    const n = geo.attributes.normal!.array as Float32Array;
+    const n = geo.attributes.normal!.array as Int8Array; // (by fours, 127 to one)
     this.P0 = p.slice();
-    this.N0 = n.slice();
+    this.N0 = new Float32Array(p.length);
+    for (let i = 0, k = 0; i < n.length; i += 4) for (let c = 0; c < 3; c++) this.N0[k++] = n[i + c]! / 127;
+    this.N = this.N0.slice();
     for (const [name, r] of Object.entries(info.moves ?? {}) as [string, MoveRun][]) {
       const m = { ids: view(file.data, r.ids) as Uint16Array, by: floats(file.data, r.by), turn: floats(file.data, r.turn) };
       this.moves[name] = m;
@@ -83,7 +86,7 @@ export class Soft {
     });
     if (same) return false;
     const P = this.geo.attributes.position!.array as Float32Array;
-    const N = this.geo.attributes.normal!.array as Float32Array;
+    const N = this.N;
     const a = this.from * 3;
     const z = (this.to + 1) * 3;
     P.set(this.P0.subarray(a, z), a);
@@ -93,7 +96,7 @@ export class Soft {
       this.on[k] = v;
       if (Math.abs(v) < 0.002) continue;
       const { ids, by, turn } = this.moves[k]!;
-      for (let i = 0, j = 0; i < ids.length; i++, j += 3) {
+      for (let i = 0, j = 0; i < ids.length; i++, j += 4) {
         const o = ids[i]! * 3;
         P[o] = P[o]! + by[j]! * v;
         P[o + 1] = P[o + 1]! + by[j + 1]! * v;
@@ -123,10 +126,18 @@ export class Soft {
         }
       }
     });
-    for (const k of ['position', 'normal']) {
+    const small = this.geo.attributes.normal!.array as Int8Array;
+    for (let i = this.from; i <= this.to; i++) {
+      const o = i * 3;
+      const k = 127 / (Math.hypot(N[o]!, N[o + 1]!, N[o + 2]!) || 1);
+      small[i * 4] = Math.round(N[o]! * k);
+      small[i * 4 + 1] = Math.round(N[o + 1]! * k);
+      small[i * 4 + 2] = Math.round(N[o + 2]! * k);
+    }
+    for (const [k, w] of [['position', 3], ['normal', 4]] as const) {
       const at = this.geo.attributes[k] as THREE.BufferAttribute;
       at.clearUpdateRanges();
-      at.addUpdateRange(a, z - a);
+      at.addUpdateRange(this.from * w, (this.to + 1 - this.from) * w);
       at.needsUpdate = true;
     }
     return true;

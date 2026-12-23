@@ -16,6 +16,8 @@ export class FightCam implements System {
   /** Who the camera is keeping in frame, if anybody. */
   foe: Mob | null = null;
   private view: Shot | null = null;
+  private pair: Shot = { rank: 'play' };
+  private stood = 0;
   private g: Game;
 
   constructor(g: Game) {
@@ -83,6 +85,17 @@ export class FightCam implements System {
       }
     }
     this.foe = foe;
+    // stopped in front of somebody to talk to: the arm swings round until the two stand side by side (from
+    // straight behind him his hat was all there was to see of them)
+    const with_ = afoot && !foe && g.combat.stance === 'melee' ? (g.rpg?.facing ?? null) : null;
+    this.stood = with_ && pl.speed < 1 ? this.stood + dt : 0;
+    if (with_ && (this.stood > 0.15 || (this.pair.second && pl.speed < 2.5))) {
+      this.pair.second = with_;
+      cam.director.ask('pair', this.pair);
+    } else if (this.pair.second) {
+      this.pair.second = undefined;
+      cam.director.drop('pair');
+    }
     if (!foe) {
       cam.director.drop('fight');
       this.view = null;

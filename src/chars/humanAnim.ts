@@ -671,6 +671,8 @@ export class HumanAnim {
   grounded = true;
   vy = 0;
   carry: Carry = 'none';
+  /** How easily he stands: 0 as V2 did, 1 with the weight well over one hip and a blade let hang by the holster. */
+  loose = 0;
   /** 0..1: raising the weapon to aim (third person). */
   aim = 0;
   aimPitch = 0;
@@ -760,6 +762,9 @@ export class HumanAnim {
    * no revolvers wears empty leather: 2).
    */
   gunsOut: 'auto' | 0 | 1 | 2 = 'auto';
+  /** The second of a pair of revolvers, in the left hand: aimed as the right one is. And whether that one fired last (the kick is its own). */
+  off: WeaponModel | null = null;
+  offFired = false;
   private wp = new THREE.Vector3();
   private human: Humanoid;
 
@@ -914,14 +919,15 @@ export class HumanAnim {
     const wsS = ws * (1.5 - 0.5 * ws * ws); // eased through the middle
     const onL = Math.max(0, wsS) * idle;
     const onR = Math.max(0, -wsS) * idle;
-    rot[B.hips * 3 + 2] = (0.045 * wsS + 0.012 * sway) * idle;
-    off[0] = (0.018 * wsS + 0.006 * sway) * idle;
+    const hip = 1 + 0.9 * this.loose;
+    rot[B.hips * 3 + 2] = (0.045 * hip * wsS + 0.012 * sway) * idle;
+    off[0] = (0.018 * hip * wsS + 0.006 * sway) * idle;
     off[1] = -0.012 * (1 - Math.abs(wsS)) * idle;
-    rot[B.spine * 3 + 2] = -0.03 * wsS * idle;
+    rot[B.spine * 3 + 2] = -0.03 * hip * wsS * idle;
     // (the breath is a breath: the ribs lift and the small of the back gives, a couple of centimetres at the shoulder)
     rot[B.spine * 3] = -0.016 * breath * idle;
     rot[B.chest * 3] = (0.02 + 0.04 * breath) * idle;
-    rot[B.chest * 3 + 2] = -0.025 * wsS * idle;
+    rot[B.chest * 3 + 2] = -0.025 * hip * hip * wsS * idle;
     rot[B.thighL * 3] = -0.1 * onR;
     rot[B.thighL * 3 + 2] = 0.02 * onL + 0.1 * onR;
     rot[B.shinL * 3] = 0.2 * onR;
@@ -1031,7 +1037,7 @@ export class HumanAnim {
     // ---------------------------------------------------- carried weapon (lowest-priority arm pose)
     const carryW = 1 - this.air * 0.5;
     if (this.carry === 'blade') {
-      const w = 0.85 * carryW;
+      const w = 0.85 * carryW * (1 - 0.8 * idle * this.loose);
       rot[B.armR * 3] = lerp(rot[B.armR * 3]!, -0.35 + rot[B.armR * 3]! * 0.3, w);
       rot[B.armR * 3 + 2] = lerp(rot[B.armR * 3 + 2]!, -0.28, w);
       rot[B.foreR * 3] = lerp(rot[B.foreR * 3]!, -0.95, w);
@@ -1083,14 +1089,15 @@ export class HumanAnim {
         set(B.head, 1, 0.6);
         set(B.head, 2, -0.18);
       } else {
-        // one hand, arm straight out
-        set(B.chest, 1, 0.3);
-        set(B.spine, 1, 0.12);
+        // one hand, arm straight out (a pair: both, and square on)
+        const sq = this.off ? 0.15 : 1;
+        set(B.chest, 1, 0.3 * sq);
+        set(B.spine, 1, 0.12 * sq);
         set(B.chest, 0, -p * 0.35);
         set(B.armR, 0, -1.52 - p * 0.6);
         set(B.armR, 2, 0.18);
         set(B.foreR, 0, -0.08);
-        set(B.head, 1, -0.3);
+        set(B.head, 1, -0.3 * sq);
         set(B.armL, 0, 0.1);
         set(B.armL, 2, 0.3);
         set(B.foreL, 0, -0.5);
@@ -1247,10 +1254,13 @@ export class HumanAnim {
         const flap = mv * (0.35 + run) * (0.09 * Math.sin(ph * 2 + side * 1.1) + 0.05 * Math.sin(t * 11.3 + i * 2.4));
         // streams behind with speed, is carried back by its own leg, and hangs plumb when the body leans
         let ax = s.ax + flap + Math.max(0, thigh) * 0.55 + 0.03 + gust * 0.03 * (1 - mv) - hipLean * 0.8;
-        ax = THREE.MathUtils.clamp(ax, -0.22, 1.4);
+        // (V3's duster is waxed canvas and long: a gale on a train's roof lifts it, but not off the seat)
+        ax = THREE.MathUtils.clamp(ax, -0.22, lerp(1.4, 0.8, this.loose));
         // in the saddle the tails go back over the cantle and lie on the horse's rump, lifting as she runs
         const sat1 = this.seated;
-        if (sat1 > 0.001) ax = lerp(ax, 1.42 + THREE.MathUtils.clamp(s.ax * 0.35, -0.05, 0.5) + gust * 0.02 + this.post * 1.5 + this.forward * 0.25, sat1);
+        // (a long duster lies there and only stirs: lifted as V2's short tails were, it stood up behind the rider and hid their back)
+        const stir = 1 - 0.85 * this.loose;
+        if (sat1 > 0.001) ax = lerp(ax, 1.42 + (THREE.MathUtils.clamp(s.ax * 0.35, -0.05, 0.5) + this.post * 1.5 + this.forward * 0.25) * stir + gust * 0.02, sat1);
         // Going over in a roll the coat is not a board on the hips: each tail folds in two round its own
         // leg, the upper half over the seat and the lower half on along the back of the thigh, and is
         // let go as the body comes up (the spring throws it out behind).
@@ -1271,7 +1281,7 @@ export class HumanAnim {
         // (in the tuck the lower half goes on round with the thigh)
         if (tumble > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, THREE.MathUtils.clamp((thigh - tuck) * 0.95, -1.1, 0.2), tumble);
         // (seated: the lower half breaks over the bedroll and follows the slope of her croup)
-        if (sat1 > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, -0.85 + THREE.MathUtils.clamp(s.ax * 0.5, -0.1, 0.6) + this.forward * 0.3 + 0.03 * Math.sin(t * 9 + i * 2) * Math.min(1, Math.abs(s.ax) * 3), sat1);
+        if (sat1 > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, -0.85 + (THREE.MathUtils.clamp(s.ax * 0.5, -0.1, 0.6) + this.forward * 0.3) * stir + 0.03 * Math.sin(t * 9 + i * 2) * Math.min(1, Math.abs(s.ax) * 3), sat1);
         rot[b2 * 3 + 2] = side * open * 0.5 - swing * 0.02 + side * sat1 * 0.3;
       }
     }
@@ -1458,16 +1468,17 @@ export class HumanAnim {
     const chest = bones[B.chest]!;
     if (aimW >= 0.002) {
       const yaw = root.rotation.y + this.aimYaw;
-      const p = this.aimPitch + this.recoil * 0.22;
+      const back = this.off && this.offFired ? 0 : this.recoil;
+      const p = this.aimPitch + back * 0.22;
       _e.set(-p, yaw, 0, 'YXZ');
       _wq.setFromEuler(_e);
       _f.set(0, 0, 1).applyQuaternion(_wq);
       _r.set(-Math.cos(yaw), 0, Math.sin(yaw));
       bones[B.armR]!.getWorldPosition(_g);
       const rifle = w.twoHanded;
-      _g.addScaledVector(_f, (rifle ? 0.27 : 0.5) * sc - this.recoil * 0.07 * sc);
+      _g.addScaledVector(_f, (rifle ? 0.27 : 0.5) * sc - back * 0.07 * sc);
       _g.y += (rifle ? -0.04 : 0.03) * sc;
-      _g.addScaledVector(_r, (rifle ? -0.05 : -0.1) * sc);
+      _g.addScaledVector(_r, (rifle ? -0.05 : this.off ? 0.02 : -0.1) * sc);
       // hand orientation that puts the socket (and so the gun) on that frame
       const sock = human.sockets.handR;
       _hq.copy(sock.quaternion).invert().premultiply(_wq);
@@ -1475,6 +1486,23 @@ export class HumanAnim {
       _g.sub(_o);
       solveLimb(chest, bones[B.armR]!, bones[B.foreR]!, bones[B.handR]!, _g, POLE_R, _hq, aimW);
       bones[B.armR]!.updateMatrixWorld(true);
+      if (this.off) {
+        const kick = this.recoil - back;
+        _e.set(-this.aimPitch - kick * 0.22, yaw, 0, 'YXZ');
+        _wq.setFromEuler(_e);
+        _f.set(0, 0, 1).applyQuaternion(_wq);
+        bones[B.armL]!.getWorldPosition(_g);
+        // (held wide: from over the right shoulder it is behind his own back otherwise)
+        _g.addScaledVector(_f, (0.44 - kick * 0.07) * sc);
+        _g.y += 0.02 * sc;
+        _g.addScaledVector(_r, -0.27 * sc);
+        const left = human.sockets.handL;
+        _hq.copy(left.quaternion).invert().premultiply(_wq);
+        _o.copy(left.position).multiplyScalar(sc).applyQuaternion(_hq);
+        _g.sub(_o);
+        solveLimb(chest, bones[B.armL]!, bones[B.foreL]!, bones[B.handL]!, _g, POLE_L, _hq, aimW);
+        bones[B.armL]!.updateMatrixWorld(true);
+      }
     }
     if (this.supportW >= 0.002) {
       _g.copy(w.support);

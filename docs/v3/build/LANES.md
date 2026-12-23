@@ -9,7 +9,7 @@ your brief. The lead merges; you own your files only.
   sibling project, or `main`. Do not push. The lead merges when you report.
 - Small commits, each with `npx tsc --noEmit` clean and the tests you touched
   green. End every commit message with these two lines:
-  `Claude-Session: https://claude.ai/code/session_01RWPv9NfT6j8dFvuJrHLxin`
+  `Claude-Session: https://claude.ai/code/session_01SqUR24ARHtSBVtts8G5hLg`
   `Assisted-by: Claude:claude-opus-5-6`
   Never a Co-Authored-By line.
 - `npm install`, then `npm run bake`, before you trust any test: some pass
@@ -70,3 +70,7 @@ above; the older lanes keep everything not named here.
   once before you report. Slow is not broken: retry before you call a fault.
 - Never `pkill -f` a pattern: it has killed other lanes' work. Stop only a
   process or browser session you started, by its PID or session name.
+- Jake must never get a permission prompt. Edit files with the edit and write
+  tools, not inline scripts; redirect only to literal paths; never use a
+  guard's allow-once override. If a command is blocked, do the job another
+  allowed way, or skip it and say so.

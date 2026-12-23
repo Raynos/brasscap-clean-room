@@ -168,6 +168,11 @@ export class Viewmodel {
     this.reloadT = -1;
   }
 
+  /** Seconds into the draw. */
+  get drawn(): number {
+    return this.drawS;
+  }
+
   /** Is it up far enough to fire? */
   get ready(): boolean {
     return this.drawS >= DRAW_FIRE;
@@ -211,10 +216,10 @@ export class Viewmodel {
     return out.sub(camera.position).multiplyScalar(1 / this.root.scale.x).add(camera.position);
   }
 
-  update(dt: number, o: { on: boolean; ads: number; speed: number; lookX: number; lookY: number; sprint: boolean; air: boolean; tanY?: number; aspect?: number; far?: number }): void {
+  update(dt: number, o: { on: boolean; /** Drawn at all? (Over the shoulder the body's own are; the draw is timed all the same.) */ seen?: boolean; ads: number; speed: number; lookX: number; lookY: number; sprint: boolean; air: boolean; tanY?: number; aspect?: number; far?: number }): void {
     this.up += ((o.on ? 1 : 0) - this.up) * Math.min(1, dt * (o.on ? 12 : 14));
     if (o.on) this.drawS += dt;
-    this.root.visible = this.up > 0.02 && !!this.cls;
+    this.root.visible = this.up > 0.02 && !!this.cls && o.seen !== false;
     if (!this.root.visible || !this.cls) return;
     const def = VM[this.cls] ?? VM.revolvers!;
     // springs
