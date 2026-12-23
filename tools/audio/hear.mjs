@@ -12,30 +12,12 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { loadavg } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { open, sleep } from '../ground/page.mjs';
+import { INIT, mean, pairs, weigh } from './ear.mjs';
 
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const stands = readFileSync(`${root}tools/scenes/stands.js`, 'utf8');
 const STANDS = new Function(stands + '\n;return STANDS;')();
 const loudly = process.argv.includes('-v');
-const EAR = `registerProcessor('ear', class extends AudioWorkletProcessor {
-  constructor(o) { super(); this.s = 0; this.n = 0; this.out = []; }
-  process(i) { const c = i[0]; for (const x of c) for (const v of x) this.s += v * v; this.n += 128;
-    if (this.n >= 512) { this.out.push(Math.round(100 * (currentTime + 128 / sampleRate)) / 100, Math.round(100 * Math.log10(this.s / this.n / Math.max(1, c.length) + 1e-12)) / 10); this.s = this.n = 0;
-      if (this.out.length > 40) { this.port.postMessage(this.out); this.out = []; } }
-    return true; } });`;
-const INIT = `window.__h = { level: [], rows: [], asked: [], bus: { sfx: [], music: [], voice: [] } };
-{ const f = AudioNode.prototype.connect; const done = new WeakSet();
-  const names = ['sfx', 'music', 'voice'];
-  AudioNode.prototype.connect = function (to, ...r) { const out = f.call(this, to, ...r);
-    // (the three that meet at the desk's way out, in the order mixer.ts connects them)
-    if (to instanceof DynamicsCompressorNode && to.threshold.value === -14 && names.length) { const name = names.shift(), c = this.context;
-      const hp = c.createBiquadFilter(), lp = c.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 400; lp.type = 'lowpass'; lp.frequency.value = 4000;
-      c.audioWorklet.addModule(URL.createObjectURL(new Blob([${JSON.stringify(EAR.replace("'ear'", "'ear-' + NAME").replace('registerProcessor', 'const NAME = "@"; registerProcessor'))}.replace('@', name)], { type: 'text/javascript' }))).then(() => {
-        const e = new AudioWorkletNode(c, 'ear-' + name, { numberOfOutputs: 0 }); e.port.onmessage = (m) => __h.bus[name].push(...m.data); f.call(this, hp); f.call(hp, lp); f.call(lp, e); }); }
-    if (to === this.context.destination && !(this instanceof AudioBufferSourceNode) && !done.has(this)) { done.add(this);
-      const c = this.context; c.audioWorklet.addModule(URL.createObjectURL(new Blob([${JSON.stringify(EAR)}], { type: 'text/javascript' }))).then(() => {
-        const e = new AudioWorkletNode(c, 'ear', { numberOfOutputs: 0 }); e.port.onmessage = (m) => __h.level.push(...m.data); f.call(this, e); __h.ctx = c; }); }
-    return out; }; }`;
 let red = 0;
 for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {
   const s = STANDS[id];
@@ -71,9 +53,8 @@ for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {
   if (on.length < 5) { bad('the scene did not play'); continue; }
   // the scene's clock, on the sound thread's
   const at = (t) => { const i = on.findIndex((r) => r[2] >= t); if (i < 1) return on[Math.max(0, i)][0]; const [a, b] = [on[i - 1], on[i]]; return a[0] + ((t - a[2]) / (b[2] - a[2] || 1)) * (b[0] - a[0]); };
-  const lev = []; for (let i = 0; i < got.level.length; i += 2) lev.push([got.level[i], got.level[i + 1]]);
+  const lev = pairs(got.level);
   const span = (a, b) => lev.filter((l) => l[0] >= a && l[0] < b).map((l) => l[1]);
-  const mean = (v) => (v.length ? 10 * Math.log10(v.reduce((n, x) => n + 10 ** (x / 10), 0) / v.length) : -120);
   const steps = on.slice(1).map((r, i) => r[2] - on[i][2]).sort((a, b) => a - b);
   const step = steps[Math.floor(steps.length * 0.95)];
   const [t0, t1] = [on[0][0], on.at(-1)[0]];
@@ -104,22 +85,13 @@ for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {
   const words = on.filter((r, i) => r[3] && r[3] !== on[i - 1]?.[3]).map((r) => `${r[3]} at ${r[2].toFixed(1)}`);
   console.log(`   lines: ${words.join(', ') || 'none'}; ${on.some((r) => r[4]) ? 'spoken' : 'none of them recorded yet'}`);
   // each line that is spoken, against all else, a tenth of a second at a time
-  const pair = (v) => { const o = []; for (let i = 0; i < v.length; i += 2) o.push([v[i], v[i + 1]]); return o; };
-  const [V, S, M] = [pair(got.bus.voice), pair(got.bus.sfx), pair(got.bus.music)];
-  const at10 = (v, a) => mean(v.filter((l) => l[0] >= a && l[0] < a + 0.1).map((l) => l[1]));
   for (const id2 of [...new Set(on.filter((r) => r[4] && r[3]).map((r) => r[3]))]) {
     const f = on.filter((r) => r[3] === id2 && r[4]);
-    const slots = [];
-    for (let a = f[0][0]; a < f.at(-1)[0]; a += 0.1) slots.push([a, at10(V, a), 10 * Math.log10(10 ** (at10(S, a) / 10) + 10 ** (at10(M, a) / 10))]);
-    const peak = Math.max(...slots.map((x) => x[1]));
-    const said = slots.filter((x) => x[1] > peak - 18);
-    const over = said.filter((x) => x[2] > x[1]);
-    let run = 0, worst = 0;
-    for (const x of said) { run = x[2] > x[1] ? run + 1 : 0; worst = Math.max(worst, run); }
-    const near = got.cues.filter((c) => over.some((x) => Math.abs(x[0] - at(c.t)) < 0.5)).map((c) => c.name);
-    console.log(`   spoken ${id2}: ${mean(said.map((x) => x[1])).toFixed(0)} dB against ${mean(said.map((x) => x[2])).toFixed(0)} of all else; covered ${over.length} of ${said.length} tenths, ${(worst / 10).toFixed(1)} s at the longest${near.length ? ` (by ${[...new Set(near)].join(', ')})` : ''}`);
-    if (!said.length) bad(`${id2} is not heard`);
-    else if (worst > 3 || (over.length > 1 && over.length > said.length / 6)) bad(`${id2} is covered`);
+    const w = weigh(got.bus, f[0][0], f.at(-1)[0]);
+    const near = got.cues.filter((c) => w.over.some((x) => Math.abs(x[0] - at(c.t)) < 0.5)).map((c) => c.name);
+    console.log(`   spoken ${id2}: ${w.voice.toFixed(0)} dB against ${w.rest.toFixed(0)} of all else; covered ${w.over.length} of ${w.said} tenths, ${w.worst.toFixed(1)} s at the longest${near.length ? ` (by ${[...new Set(near)].join(', ')})` : ''}`);
+    if (!w.said) bad(`${id2} is not heard`);
+    else if (w.covered) bad(`${id2} is covered`);
   }
   if (loudly) for (let t = -0.5; t < on.at(-1)[2] + 2; t += 1) console.log(`   ${t.toFixed(1).padStart(5)} ${Array.from({ length: 10 }, (_, i) => { const x = t < 0 || t > on.at(-1)[2] ? (t < 0 ? t0 + t : t1 + t - on.at(-1)[2]) : at(t); return mean(span(x + i / 10, x + (i + 1) / 10)).toFixed(0).padStart(4); }).join(' ')}`);
   writeFileSync(`${root}.shots/audio/hear-${id}.json`, JSON.stringify(got));

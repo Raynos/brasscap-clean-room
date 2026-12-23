@@ -243,6 +243,9 @@ def main(person, sheet, head, out):
     if who.get('arched brows'):
         from brows import arches
         arches(colour, run, y, mottle, noise, root)
+    if who.get('straight brows'):
+        from brows import straight
+        straight(colour, run, y, mottle, noise, root)
     # ---- the lines of the face, read off the paint as height
     light = np.log(np.maximum(colour @ lum, .004))
     band = gaussian_filter(light, 1.6) - gaussian_filter(light, 11)

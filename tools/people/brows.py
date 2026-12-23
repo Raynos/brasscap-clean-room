@@ -22,3 +22,21 @@ def arches(colour, skin, y, mottle, noise, root):
     edge = abs(y-ridge-.27*noise) - half
     ink = fade(.020, .035, u) * fade(.165, .146, u) * fade(1.4, -1.3, edge)
     colour += (root-colour)*(ink*np.clip(.91 + .07*noise, .64, .99))[..., None]
+
+
+def straight(colour, skin, y, mottle, noise, root):
+    """heavy brows that run nearly level and end square, in place of whatever was painted there"""
+    def fade(a, b, v):
+        t = np.clip((v-a)/(b-a), 0, 1)
+        return t*t*(3-2*t)
+
+    u = abs((np.arange(y.shape[1])+.5)/y.shape[1] - .5).astype(np.float32)
+    clear = fade(.004, .020, u) * fade(.190, .165, u) * fade(48, 38, y) * fade(5, 9, y)
+    base = skin * (1 + mottle - .16*fade(24, 9, y))[..., None]
+    colour += (base-colour)*clear[..., None]*.96
+    t = np.clip((u-.026)/.122, 0, 1)
+    ridge = 12.6 + 1.5*np.sin(t*2.4) - 2.6*t**3
+    half = 4.7 - .7*t - 1.5*t**4
+    edge = abs(y-ridge-.42*noise) - half
+    ink = fade(.017, .040, u) * fade(.158, .140, u) * fade(1.7, -1.5, edge)
+    colour += (root-colour)*(ink*np.clip(.86 + .10*noise, .55, .97))[..., None]

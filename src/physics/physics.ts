@@ -47,6 +47,8 @@ export interface RayHit {
 const _ray = { origin: { x: 0, y: 0, z: 0 }, dir: { x: 0, y: 0, z: 0 } };
 const _hit: RayHit = { dist: 0, point: new THREE.Vector3(), normal: new THREE.Vector3(), collider: null as unknown as RAPIER.Collider };
 const _to = new THREE.Vector3();
+const _out = new THREE.Vector3();
+const _face = new THREE.Vector3();
 const IDENT = { x: 0, y: 0, z: 0, w: 1 };
 
 export class Physics {
@@ -300,6 +302,8 @@ export class Physics {
    * alone: the camera's arm in a fight, where what is built fades instead.
    */
   rockOnly = false;
+  /** With `rockOnly`: does the sweep stop at what only the lens meets (a porch's roof) all the same? */
+  roofs = false;
   /**
    * A car, a lift, a boat: what carries people. The lens never goes through one as it does through a wall
    * (a caboose is not a wall but a room, and he would be on the far side of all of it); a crate on its deck
@@ -314,7 +318,7 @@ export class Physics {
     return is;
   };
   private readonly hulls = new Map<number, boolean>();
-  private readonly notThin = (c: RAPIER.Collider) => (!this.rockOnly || this.terrainHandles.has(c.handle) || this.hull(c)) && !this.thin.has(c.handle) && !this.around.has(c.handle) && !this.people.has(c.handle) && !this.veils.has(c.handle);
+  private readonly notThin = (c: RAPIER.Collider) => (!this.rockOnly || this.terrainHandles.has(c.handle) || this.hull(c) || (this.roofs && c.collisionGroups() >>> 16 === GROUP.LENS)) && !this.thin.has(c.handle) && !this.around.has(c.handle) && !this.people.has(c.handle) && !this.veils.has(c.handle);
   /** Upright posts at or under POST_R (a thin pole, a cactus trunk, a well's post): see `sphereCastPosts`. */
   readonly posts = new Set<number>();
   static readonly POST_R = 0.6;
@@ -344,6 +348,33 @@ export class Physics {
     return h ? h.time_of_impact : maxDist;
   }
   private _ball?: RAPIER.Ball;
+
+  /**
+   * Move `at` out of the built solid it is in, or against, to `r` clear of its nearest face, if that is no further than
+   * `most`. (Climbing the end of a boxcar his head goes into it: an arm that starts in there has no length at all.)
+   */
+  clearOf(at: THREE.Vector3, r: number, most: number): void {
+    const shape = (this._ball ??= new RAPIER.Ball(r));
+    shape.radius = r;
+    const p = this.led.copy(at).add(this.lead);
+    let out = most;
+    _out.set(0, 0, 0);
+    this.world.intersectionsWithShape(p, IDENT, shape, (c) => {
+      const q = c.projectPoint(p, false);
+      if (!q) return true;
+      _face.set(q.point.x - p.x, q.point.y - p.y, q.point.z - p.z);
+      const d = _face.length();
+      if (d < 1e-4) return true;
+      const far = q.isInside ? d + r : r - d;
+      if (far > 0 && far < out) {
+        out = far;
+        _out.copy(_face).multiplyScalar(((q.isInside ? 1 : -1) * far) / d);
+      }
+      return true;
+    }, undefined, QUERY_SOLID, undefined, undefined, this.isBuilt);
+    at.add(_out);
+  }
+  private readonly isBuilt = (c: RAPIER.Collider) => !this.terrainHandles.has(c.handle) && !this.thin.has(c.handle) && !this.people.has(c.handle) && !this.veils.has(c.handle);
 
   /** Is there ground or rock within `r` of a point? */
   rockWithin(at: THREE.Vector3, r: number): boolean {
