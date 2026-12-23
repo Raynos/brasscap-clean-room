@@ -1348,6 +1348,23 @@
     return false;
   };
 
+  // where the experience comes from: kills the step asks for, other kills, and all the rest (quests, places, activities)
+  const PAID = { asked: [0, 0], others: [0, 0], rest: 0, last: 0 };
+  bus.on('xp:gained', (e) => {
+    PAID.rest += e.amount;
+    PAID.last = e.amount;
+    setTimeout(() => (PAID.last = 0), 0);
+  });
+  bus.on('enemy:killed', (e) => {
+    const [q, i] = (P.now ?? '').split('.');
+    const o = Q.def(q)?.objectives[+i];
+    const wants = o?.type === 'kill' && [o.enemy].flat().includes(e.defId);
+    const to = wants ? PAID.asked : PAID.others;
+    to[0]++;
+    to[1] += PAID.last;
+    PAID.rest -= PAID.last;
+    PAID.last = 0;
+  });
   const MAINS = Array.from({ length: 13 }, (_, i) => `mq${String(i + 1).padStart(2, '0')}`);
   // how he comes off a moving train: what the last second of it was
   const trail = [];
@@ -1423,6 +1440,8 @@
         await sleep(stuck ? Math.min(5000, 400 * stuck.times) : 200);
       }
       log(`== ${id} done in ${f0(secs() - began)} s, level ${g.state.level}, ${P.deaths} deaths so far`);
+      log(`   $${g.state.save.money}; experience: ${PAID.asked[1]} from ${PAID.asked[0]} kills asked for, ${PAID.others[1]} from ${PAID.others[0]} others, ${PAID.rest} from the rest`);
+      Object.assign(PAID, { asked: [0, 0], others: [0, 0], rest: 0 });
     }
     P.done = 'finished all thirteen';
     log(P.done);
