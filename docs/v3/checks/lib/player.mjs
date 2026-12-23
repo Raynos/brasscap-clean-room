@@ -102,18 +102,20 @@ export function hands(P, o = {}) {
     /** forward along a train's roofs: faces the engine, runs, jumps at the ends, fights who comes */
     async roofs(secs, say = () => {}) {
       const end = st.secs + secs;
-      let last = '', stuck = 0, side = 1;
+      let last = '', stuck = 0, side = 1, caught = 0;
       const here = async () => JSON.parse(await P.eval(`(() => { const g = __bc.game, c = g.train.riding; if (!c) return 'null'; const l = g.train.toLocal(c, g.player.pos, new __bc.THREE.Vector3()); const w = (a) => Math.atan2(Math.sin(a), Math.cos(a)); return JSON.stringify({ i: g.train.vehicles.indexOf(c), x: l.x, z: l.z, end: Math.max(...c.model.decks.map((d) => d.maxZ)), off: w(c.yaw - g.cam.yaw) }); })()`));
       while (st.secs < end) {
         const e = await H.eyes();
         if (e.dead) { await H.fwd(false); return { ...e, over: 'dead' }; }
         if (e.foe?.aggro && e.foe.d < 3.6) { await H.fight(3); continue; }
         const f = await here();
-        if (!f) { await H.run(1.2); if (!(await here())) { await H.fwd(false); return { ...e, over: 'off the train' }; } continue; } // (in the air over a gap)
+        if (!f) { await H.run(1.2); if (!(await here())) { caught++; if (caught > 6) { await H.fwd(false); return { ...e, over: 'off the train' }; } } continue; } // (in the air over a gap)
         if (last !== f.i) { say(`car ${f.i} at ${st.secs.toFixed(0)} s, hp ${e.hp}`); last = f.i; stuck = 0; }
         if (Math.abs(f.off) > 0.1) await H.turn(f.off, 0, 0.2);
         await H.fwd(true);
-        await H.run(0.25);
+        if (f.end - f.z < 1.8 && f.i < (H.st.lastEnd ?? 99)) { H.st.lastEnd = f.i; }
+        else if (f.end - f.z < 1.8) { await H.act('dodge'); await H.run(0.9); continue; }
+        await H.run(Math.min(0.25, Math.max(0.08, (f.end - f.z - 0.8) / 8)));
         const g2 = await here();
         stuck = g2 && g2.i === f.i && Math.abs(g2.z - f.z) < 0.15 ? stuck + 1 : 0;
         // what a person does at a crate: the jump, if the glass offers one, then round it on one side, then the other
@@ -131,9 +133,18 @@ export function hands(P, o = {}) {
     /** walks at the quest's mark, or a place, straight as the picture shows it; stops when met, stuck or there */
     async go(secs, o = {}) {
       const end = st.secs + secs;
-      let best = 1e9, since = st.secs;
+      let best = 1e9, since = st.secs, was = null, still = 0, tries = 0;
       while (st.secs < end) {
         const e = await H.eyes();
+        if (e.menu) { await H.fwd(false); return { ...e, over: 'menu' }; }
+        // blocked: a person steps aside, further each time and to the other side, before calling it stuck
+        still = was && Math.hypot(e.at[0] - was[0], e.at[2] - was[2]) < 0.6 ? still + 1 : 0; was = e.at;
+        if (still >= 1 && !o.straight) {
+          const way = tries % 2 ? -1 : 1, long = 0.5 + 0.45 * Math.floor(tries / 2); tries++;
+          if (P.touch) { await H.stick(way, 0.25); await H.run(long); await H.stick(0, 1); }
+          else { const k = way > 0 ? 'KeyD' : 'KeyA'; await H.down(k); await H.run(long); await H.up(k); }
+          still = 0; was = null; continue;
+        }
         let w = e.way;
         if (o.to) { const [x, z] = o.to; const y = await P.eval(`(() => { const g = __bc.game, c = g.gfx.camera.position; return Math.atan2(${x} - c.x, ${z} - c.z) - g.cam.yaw; })()`); w = { yaw: Math.atan2(Math.sin(y), Math.cos(y)), d: Math.hypot(x - e.at[0], z - e.at[2]) }; }
         if (e.dead) { await H.fwd(false); return { ...e, over: 'dead' }; }
