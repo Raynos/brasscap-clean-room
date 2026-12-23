@@ -166,11 +166,12 @@ export function stationEquipment(d: Dresser, s: number, side: -1 | 1) {
     stand(points, 3.86, 13.66, 0, 0.24, 1.55);
   } else {
     // Freight to the west, away from the stair landings and the people
-    // at the coach steps. The loaded cart waits below the end of the deck.
+    // at the coach steps. The cave floor climbs at the end of the deck,
+    // so park the cart on the level ground beside the ore incline.
     stand(signal, 3.6, -7, Math.PI, 0.18, 4.16);
     stand(mail, 5.83, -3.4, -Math.PI / 2, 0.12, 2.7);
     stand(points, 5.14, -7.21, 0, 0.24, 1.55);
     stand(water, 4.06, -4.7, Math.PI / 2, 0.24, 3.48);
-    stand(cart, 6.25, -9, 0, 0, 0, UNDERHALT_Y);
+    stand(cart, 11.9, -9.25, 0, 0, 0, UNDERHALT_Y);
   }
 }
