@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { newGfx } from '../base/gfx';
-import { Terrain, createFarGround } from '../world/terrain';
+import { createFarland } from '../world/farland';
+import { Terrain } from '../world/terrain';
 import { APRON, ZONE } from '../world/layout';
 import { B, buildHumanoid } from '../chars/humanoid';
 import { riderPost } from '../game/horse-logic';
@@ -20,7 +21,7 @@ async function boot() {
   const terrain = new Terrain();
   await terrain.load();
   gfx.scene.add(terrain.group);
-  gfx.scene.add(await createFarGround(-APRON, ZONE + APRON));
+  gfx.scene.add(await createFarland());
 
   // --- debug fly camera (replaced by the player rig once the game is in)
   const q = new URLSearchParams(location.search);

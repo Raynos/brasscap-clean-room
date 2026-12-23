@@ -1,17 +1,18 @@
 // @ts-nocheck
 // The render base's surfaces: one physically based model for everything lit.
 // `litNode` is what `makeLit` hands out (vertex colour is albedo, vertex alpha
-// is gloss, facets are flat); `terrainNode` is the ground; `farGroundNode` the
-// desert beyond the zone. All three take the same sun, shadow, ambient and
-// lamps, because they are the same material class.
+// is gloss, facets are flat); `terrainNode` is the ground. Both take the same
+// sun, shadow, ambient and lamps, because they are the same material class.
+// (The country beyond the zone is farmat.ts.)
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, attribute, cameraPosition, clamp, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
+  Fn, If, abs, atan, attribute, cameraPosition, clamp, cos, dot, float, floor, max, min, mix, modelViewProjection, modelWorldMatrix, normalView, normalWorld,
   normalize, positionGeometry, positionLocal, reflect, positionViewDirection, positionWorld, pow, select, sin, smoothstep, sqrt, step, texture, uniform,
   uv, varying, vec2, vec3, vec4, vertexColor, cameraViewMatrix, cross, normalWorldGeometry, output, length, dFdx, dFdy, fract, mrt, normalFlat, screenCoordinate,
 } from 'three/tsl';
 import { hand } from '../render/lit';
 import { RIVER_Y } from '../world/layout';
+import { SEAMS } from '../world/beds';
 import { strataTexture } from '../world/terrain';
 import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
@@ -295,13 +296,23 @@ export function terrainNode(): THREE.Material {
     const yy = wp.y.sub(roll).add(nFine.sub(0.5).mul(0.5));
     const rock = texture(strata, vec2(0.5, yy.div(512))).rgb.toVar();
     const along = select(abs(sn.x).greaterThan(abs(sn.z)), wp.z, wp.x);
+    // The pale beds. Each is a string of lenses laid end to end: metres thick in one buttress, a hand
+    // in the next, gone where a fracture has shifted it. (As a row of the table it was one white
+    // stripe at one width round every rock in the country, ruled on, and it led the eye to nothing.)
+    const swell = N(vec2(along.div(74), roll.mul(0.2).add(wp.x.add(wp.z).div(610)))).g;
+    const step1 = vTone.sub(0.5).mul(2.6);
+    for (const q of SEAMS) {
+      const thick = smoothstep(0.36, 0.66, swell).mul(vTone.mul(0.5).add(0.75)).mul(q.t);
+      const off = abs(yy.sub(q.y).add(step1));
+      const lens = float(1).sub(smoothstep(thick.mul(0.5).sub(0.5), thick.mul(0.5).add(0.12), off)).mul(smoothstep(0.35, 1.3, thick));
+      rock.assign(mix(rock, srgb(178, 134, 104), lens.mul(0.72)));
+    }
     // each block weathers to a tone of its own (baked with it), and broad stains lie over many
     rock.mulAssign(vTone.sub(0.5).mul(0.3).add(1));
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.2)));
     rock.mulAssign(nFine.mul(0.28).add(0.86));
     // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
-    // leaves about a metre apart in some beds and not others, and a dark parting a hand high between
-    // one bed and the next. They run along the strata, so the eye reads laid rock, not paving.
+    // leaves about a metre apart in some beds and not others. They run along the strata, so the eye reads laid rock, not paving.
     const sy = yy;
     const b2 = N(vec2(0.37, sy.mul(0.071))).g;
     const b3 = N(vec2(0.71, sy.mul(0.29))).b;
@@ -311,8 +322,6 @@ export function terrainNode(): THREE.Material {
     // close on a sloping face read as rain running down it)
     const lamOn = smoothstep(12, 45, length(wp.sub(cameraPosition))).mul(step(vMat, 1.5));
     rock.mulAssign(float(1).add(lam.mul(0.12).mul(smoothstep(0.42, 0.66, b2)).mul(nearBed).mul(lamOn)));
-    const parting = fract(sy.mul(0.42).add(b2.mul(1.5)));
-    rock.mulAssign(float(1).sub(fall(0.0, 0.09, parting).mul(0.2).mul(nearBed.mul(0.7).add(0.3))));
     // (varnish runs down a cliff that stands under the sky. Underground, and on any face that leans
     // well back, the same streaks ran down the slope like rain.)
     const varnished = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(float(1).sub(smoothstep(0.3, 0.6, sn.y)));
@@ -387,9 +396,24 @@ export function terrainNode(): THREE.Material {
     const steady = fall(1.8, 3.2, max(abs(dFdx(ramp)), abs(dFdy(ramp))).div(max(span, 1e-4)));
     const onRoad = w.mul(step(0.03, rd.b)).mul(inside).mul(steady);
     alb.mulAssign(float(1).sub(onRoad.mul(rut.mul(0.36).add(crown.mul(0.1)))).add(onRoad.mul(berm).mul(0.12)));
-    // hoof and boot prints down the middle of a road: small dark dents, thickest between the ruts
-    const print = fall(0.34, 0.42, D(wp.xz.div(5.3).add(0.21)).b).mul(fall(0.2, 1.3, abs(off))).mul(onRoad);
-    alb.mulAssign(float(1).sub(print.mul(0.5)));
+    // Hoof prints down a road between its ruts: a horseshoe open at the heel, one foot then the other at a
+    // walk's stride, some blown away. They lie along the road, whose way is the slope of its ramp, taken
+    // to the nearest of sixteen so that a line of them does not shear as the road bends.
+    const over = vec2(rb(0.8, 0).sub(rb(-0.8, 0)), rb(0, 0.8).sub(rb(0, -0.8)));
+    const turn = atan(over.y, over.x.add(1e-5)).mul(8 / Math.PI).add(0.5).floor().mul(Math.PI / 8);
+    const way = vec2(sin(turn).negate(), cos(turn));
+    const hooves = float(0).toVar();
+    for (const [lane, stride, seed] of [[0.18, 0.92, 0], [-1.45, 1.05, 7.3]]) {
+      // (two riders came by: one down the middle, one wide of the ruts, the other way)
+      const across = off.sub(lane).add(N(wp.xz.div(13).add(seed)).r.sub(0.5).mul(0.7));
+      const along2 = dot(wp.xz, way).div(stride).add(step(0, across).mul(0.5));
+      const id = floor(along2).add(step(0, across).mul(57)).add(seed);
+      const rnd = fract(sin(id.mul(12.9898)).mul(43758.5453));
+      const foot = vec2(abs(across).sub(0.17), fract(along2).sub(0.5).mul(stride).add(rnd.sub(0.5).mul(0.16))).mul(seed ? vec2(1, -1) : vec2(1, 1));
+      const shoe = fall(0.02, 0.045, abs(length(foot.mul(vec2(1.12, 1))).sub(0.105))).mul(float(1).sub(smoothstep(0.02, 0.05, foot.y.negate().sub(abs(foot.x).mul(0.4))).mul(fall(0.03, 0.06, abs(foot.x)))));
+      hooves.addAssign(shoe.mul(step(0.3, rnd)).mul(rnd.mul(0.5).add(0.5)));
+    }
+    alb.mulAssign(float(1).sub(hooves.min(1).mul(onRoad).mul(fall(16, 42, gd)).mul(0.52)));
     // (and all over a street or a yard, thinner: trodden earth is pocked wherever people walk)
     const trod = fall(0.37, 0.43, D(wp.xz.div(4.1).add(0.53)).b).mul(w).mul(fall(25, 70, length(wp.sub(cameraPosition))));
     alb.mulAssign(float(1).sub(trod.mul(0.3)));
@@ -492,64 +516,5 @@ export function terrainNode(): THREE.Material {
   // without them draws nothing at all, and the phone lost every rock)
   if (surface.targets) m.mrtNode = mrt({ normal: veiledNormal(normalFlat) });
   m.uniforms = { tRoads: roadTex };
-  return m;
-}
-
-/** The desert beyond the zone's apron, out to the horizon. */
-export function farGroundNode(): THREE.Material {
-  const m = new THREE.MeshStandardNodeMaterial();
-  m.flatShading = true;
-  m.colorNode = Fn(() => {
-    const wp = positionWorld;
-    const sand = srgb(197, 128, 86).toVar();
-    // Rolling waves, not the noise map: stretched over a plain this size the map's own texels
-    // showed, a net of ruled lines crossing the desert.
-    const roll = (p: any) =>
-      sin(p.x.mul(6.283).add(sin(p.y.mul(4.1).add(0.7)).mul(2.1)))
-        .add(sin(p.y.mul(8.23).add(sin(p.x.mul(5.3).add(2.9)).mul(1.7))))
-        .mul(0.25)
-        .add(0.5);
-    // (each wave fades out before it is finer than the screen can draw)
-    const away = length(wp.sub(cameraPosition));
-    sand.assign(mix(sand, sand.mul(vec3(0.84, 0.62, 0.5)), smoothstep(0.42, 0.66, roll(wp.xz.div(120).add(0.37))).mul(0.45).mul(fall(900, 2600, away))));
-    sand.assign(mix(sand, sand.mul(vec3(1.14, 1.1, 1.02)), fall(0.3, 0.55, roll(wp.xz.div(310))).mul(0.55).mul(fall(2400, 7000, away))));
-    // long shadows of country we never see
-    sand.mulAssign(vec3(0.97, 0.9, 0.905).mul(0.8));
-    // brush and juniper, by the clump: near ones a few metres apart, far ones the size of a grove,
-    // each with its shadow (a plain with nothing growing on it was bare card to the horizon)
-    for (const [cell, n0, n1, f0, f1] of [[11, 160, 320, 1300, 2600], [34, 900, 1800, 4500, 9000]] as const) {
-      const scrub = farScrub(wp, cell, smoothstep(n0, n1, away).mul(fall(f0, f1, away)));
-      sand.assign(mix(sand, sand.mul(vec3(0.5, 0.44, 0.62)), scrub.y.mul(0.7)));
-      sand.assign(mix(sand, mix(srgb(80, 90, 62), srgb(112, 104, 66), scrub.z), scrub.x));
-    }
-    // (soft and faint: hard-edged and dark, seen edge-on from a rim, they were smeared bands)
-    return vec4(sand.mul(float(1).sub(smoothstep(0.38, 0.74, roll(wp.xz.div(900).add(0.11))).mul(0.34).mul(fall(7000, 20000, away)))), 1);
-  })();
-  m.roughnessNode = float(1);
-  m.metalnessNode = float(0);
-  // hazed here (the scene's haze does not reach a surface drawn at the far plane): by the horizon
-  // the plain is the sky's own colour, so the world has no edge
-  m.fog = false;
-  m.outputNode = Fn(() => {
-    const f = fogAmount(positionWorld, cameraPosition);
-    const dist = length(positionWorld.sub(cameraPosition));
-    const far = smoothstep(900, 7000, dist);
-    // (and by its edge it is the horizon's colour exactly: hazed only to the fog's own red it met
-    // the sky in a hard line, a pale band between the plain and the far mesas)
-    const hz = horizon(normalize(positionWorld.sub(cameraPosition))).mul(0.92);
-    const hazed = mix(output.rgb, mix(f.rgb, hz, 0.6), max(f.a, far));
-    return vec4(mix(hazed, hz, smoothstep(5000, 24000, dist)), 1);
-  })();
-  // The plain is level, and says so itself. Left to find its facet from the screen's own slopes,
-  // 30 km out, the normal broke into blocks on the phone tier and the low sun on them drew a grid
-  // of dashes to the horizon.
-  m.flatShading = false;
-  m.normalNode = normalize(cameraViewMatrix.mul(vec4(0, 1, 0, 0)).xyz);
-  // drawn at the far plane, behind all real rock (it runs 30 km out, past the camera's reach)
-  m.vertexNode = Fn(() => {
-    const p = modelViewProjection;
-    return vec4(p.xy, p.w.mul(0.99999), p.w);
-  })();
-  m.depthWrite = false;
   return m;
 }

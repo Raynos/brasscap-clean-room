@@ -200,7 +200,7 @@ export class Lariat implements System {
         icon: 'lariat',
         kind: 'ride',
         priority: 0.8,
-        enabled: () => this.ready(),
+        enabled: () => this.ready() && !this.saddled,
         use: () => this.cast({ kind: 'anchor', a, down: false }),
       });
       g.rpg.interact.add({
@@ -211,16 +211,21 @@ export class Lariat implements System {
         icon: 'lariat',
         kind: 'ride',
         priority: 0.8,
-        enabled: () => this.ready(),
+        enabled: () => this.ready() && !this.saddled,
         use: () => this.cast({ kind: 'anchor', a, down: true }),
       });
     }
   }
 
+  /** In the mare's saddle (not at a train's throttle, nor on a rope). */
+  private get saddled(): boolean {
+    return this.g.player.mode === 'ride' && !!this.g.horse?.mounted;
+  }
+
   /** Rope in hand, hands free. */
   private ready(): boolean {
     const g = this.g;
-    return this.phase === 'idle' && this.cd <= 0 && !!g.state.weapon('tool') && g.player.mode === 'move' && !g.state.dead;
+    return this.phase === 'idle' && this.cd <= 0 && !!g.state.weapon('tool') && (g.player.mode === 'move' || this.saddled) && !g.state.dead;
   }
 
   private reach(): number {
@@ -246,7 +251,7 @@ export class Lariat implements System {
     const facing = g.cam.yaw;
     const reach = this.reach();
     // a snag: stand at its foot and look up at it, or stand by it on top
-    for (const a of LARIAT_ANCHORS) {
+    for (const a of this.saddled ? [] : LARIAT_ANCHORS) {
       if (Math.hypot(a.top[0] - p.x, a.top[2] - p.z) < ROPE.topReach && Math.abs(a.top[1] - p.y) < 2.5) return { kind: 'anchor', a, down: true };
       const df = Math.hypot(a.foot[0] - p.x, a.foot[2] - p.z);
       if (df < ROPE.footReach && Math.abs(a.foot[1] - p.y) < 5 && Math.hypot(a.hook[0] - p.x, a.hook[1] - p.y, a.hook[2] - p.z) < reach + 8) {
@@ -501,7 +506,7 @@ export class Lariat implements System {
       return;
     }
     const riding = this.phase === 'haul' || this.phase === 'vault' || this.phase === 'step' || this.phase === 'drop';
-    if (g.state.dead || (riding && pl.mode !== 'ride') || (!riding && pl.mode !== 'move' && pl.mode !== 'roll')) {
+    if (g.state.dead || (riding && pl.mode !== 'ride') || (!riding && pl.mode !== 'move' && pl.mode !== 'roll' && !this.saddled)) {
       this.drop();
       return;
     }

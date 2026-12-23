@@ -61,9 +61,12 @@ interface StickState {
 }
 
 type Owner =
-  | { kind: 'button'; el: HTMLElement; b: ButtonBinding; src: string | null; look: LookTrack | null; touch: boolean }
+  | { kind: 'button'; el: HTMLElement; b: ButtonBinding; act: Action; src: string | null; look: LookTrack | null; touch: boolean }
   | { kind: 'stick'; el: HTMLElement; st: StickState; touch: boolean }
   | { kind: 'look'; el: HTMLElement; look: LookTrack; touch: boolean };
+
+/** The thumb left the stick less than `within` ms ago: its way is held `hold` ms more for a dodge. */
+export const STICK_CARRY = { within: 600, hold: 180 } as const;
 
 let bindingSeq = 0;
 
@@ -225,18 +228,20 @@ export class TouchInput {
       if (e.pointerType === 'mouse' && e.button !== 0) return;
       if (this.owners.has(e.pointerId)) return; // a deeper element owns it
       const repeat = opts.repeat && opts.repeat > 0 ? opts.repeat : 0;
+      const act = opts.as ? opts.as() : action;
+      if (act === 'dodge' || act === 'jump') this.carryStick();
       let src: string | null = null;
       if (opts.toggle) {
         const on = this.core.actions.toggle(action, `tog:${b.id}`, repeat);
         this.setAttr(el, on);
       } else {
         src = `btn:${b.id}:${e.pointerId}`;
-        this.core.actions.set(action, src, true, repeat);
+        this.core.actions.set(act, src, true, repeat);
         b.pointers++;
         this.setAttr(el, true);
       }
       const look = opts.lookWhileHeld ? newLook(e, this.core.settings.fireLookSlopPx) : null;
-      this.claim(e, el, { kind: 'button', el, b, src, look, touch: isTouchLike(e) });
+      this.claim(e, el, { kind: 'button', el, b, act, src, look, touch: isTouchLike(e) });
     };
     el.addEventListener('pointerdown', onDown, { passive: false });
     return () => {
@@ -361,9 +366,29 @@ export class TouchInput {
     b.ring.style.opacity = b.ringO0;
     b.knob.style.opacity = b.knobO0;
     b.ring.removeAttribute('data-active');
+    this.left = { x: this.moveX, y: this.moveY, t: performance.now() };
     this.moveX = 0;
     this.moveY = 0;
     this.sprint = false;
+  }
+
+  /** Which way the stick was held when the thumb last left it. */
+  private left = { x: 0, y: 0, t: -1e9 };
+
+  /**
+   * The dodge button is under the thumb that walks: it leaves the stick to
+   * press it. For a moment after, he still goes the way it was held, so a roll
+   * to the left is a roll to the left.
+   */
+  private carryStick(): void {
+    for (const o of this.owners.values()) if (o.kind === 'stick') return;
+    if (performance.now() - this.left.t > STICK_CARRY.within || Math.hypot(this.left.x, this.left.y) < 0.2) return;
+    this.moveX = this.left.x;
+    this.moveY = this.left.y;
+    setTimeout(() => {
+      for (const o of this.owners.values()) if (o.kind === 'stick') return;
+      this.moveX = this.moveY = 0;
+    }, STICK_CARRY.hold);
   }
 
   // --- look zone -----------------------------------------------------------
@@ -465,7 +490,7 @@ export class TouchInput {
     }
     if (o.kind === 'button') {
       if (o.src) {
-        this.core.actions.set(o.b.action, o.src, false);
+        this.core.actions.set(o.act, o.src, false);
         o.b.pointers = Math.max(0, o.b.pointers - 1);
         if (o.b.pointers === 0) this.setAttr(o.el, false);
       }

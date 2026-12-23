@@ -30,14 +30,21 @@ export interface Gait {
 //   walk    four beats, each hind followed by the fore on its own side
 //   trot    two beats, the diagonal pairs together
 //   canter  three beats on the near lead: off hind, the diagonal, near fore
-//   gallop  four beats: off hind, near hind, off fore, near fore, then air
+//   gallop  four beats: off hind, near hind, off fore, near fore, then air. Timed as horses are
+//           measured to: 0, 17, 30 and 50 hundredths of the stride (docs/v3/build/licences.md)
 const OFFS: [number, number, number, number][] = [
   [0.25, 0.75, 0, 0.5],
   [0.5, 1.0, 0, 0.5],
   [0.25, 1.0, 0, 0.7],
-  [0.37, 1.25, 0, 0.9],
+  [0.33, 1.13, 0, 0.83],
 ];
 const DUTY = [0.62, 0.44, 0.36, 0.27];
+/**
+ * How far before and behind its hip a planted hoof can be, metres. The body passes over it by twice
+ * this and no more, so the faster she goes the shorter a hoof stays down (at a gallop, a fifth of the
+ * stride, as horses do); held down longer it skated, 44 cm a stride.
+ */
+export const REACH = 0.5;
 /** Stride length against speed, straight lines between these. */
 const STRIDE: [number, number][] = [
   [0, 1.5],
@@ -81,8 +88,8 @@ export function gaitAt(speed: number, out: Gait = { offs: [0, 0, 0, 0], duty: 0,
     for (let k = 0; k < 4; k++) o += OFFS[k]![i]! * mix[k]!;
     out.offs[i] = o;
   }
-  out.duty = duty;
   out.stride = strideLength(speed);
+  out.duty = Math.min(duty, (2 * REACH) / out.stride);
   return out;
 }
 

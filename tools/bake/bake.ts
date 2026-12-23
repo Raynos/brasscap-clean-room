@@ -7,6 +7,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deflateSync } from 'node:zlib';
 import { freeAt, useAsBuilt } from '../../src/world/density';
+import { bakeFar } from './far';
 import { APRON, INTERIOR_MATS, ZONE, trackPath, riverPath } from '../../src/world/layout';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -29,7 +30,7 @@ if (args.includes('--if-stale') && existsSync(join(outDir, 'manifest.json'))) {
     ...readdirSync(here).map((f) => join(here, f)),
     join(root, 'src/core/noise.ts'),
   ];
-  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker)\.ts$/;
+  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far)\.ts$/;
   const stale = srcs.some((f) => BAKE_INPUTS.test(f) && statSync(f).mtimeMs > outTime);
   if (!stale) {
     console.log('[bake] up to date');
@@ -429,7 +430,9 @@ async function main() {
   const Bounce = new Float32Array(bounceSab);
   const shineSab = new SharedArrayBuffer(nVerts);
   const Shine = new Uint8Array(shineSab);
-  await runJobs(ranges(nVerts, nWorkers * 8).map(([from, to]) => ({ type: 'shine', pos: posSab, nrm: nrmSab, out: shineSab, before: bounceSab, from, to, pcell, pnx, pny, pnz })));
+  const westSab = new SharedArrayBuffer(nVerts);
+  const West = new Uint8Array(westSab);
+  await runJobs(ranges(nVerts, nWorkers * 8).map(([from, to]) => ({ type: 'shine', pos: posSab, nrm: nrmSab, out: shineSab, west: westSab, before: bounceSab, from, to, pcell, pnx, pny, pnz })));
   lap('bounced sunlight');
 
   // ---- 4. chunking
@@ -457,6 +460,7 @@ async function main() {
   }
   const posParts: Float32Array[] = [];
   const attParts: Uint8Array[] = [];
+  const westParts: Uint8Array[] = [];
   const idxParts: Uint16Array[] = [];
   const manifestChunks: any[] = [];
   let vOff = 0;
@@ -476,6 +480,7 @@ async function main() {
     if (used.length > 65535) throw new Error('chunk too big for uint16 indices');
     const p = new Float32Array(used.length * 3);
     const a = new Uint8Array(used.length * 4);
+    const west = new Uint8Array(used.length);
     const min = [Infinity, Infinity, Infinity];
     const max = [-Infinity, -Infinity, -Infinity];
     used.forEach((g, i) => {
@@ -489,10 +494,12 @@ async function main() {
       a[i * 4 + 1] = Shine[g]!;
       a[i * 4 + 2] = vmat[g]!;
       a[i * 4 + 3] = Tone[g]!;
+      west[i] = West[g]!;
       remap[g] = -1;
     });
     posParts.push(p);
     attParts.push(a);
+    westParts.push(west);
     idxParts.push(idx);
     manifestChunks.push({
       g: ch.g,
@@ -520,6 +527,7 @@ async function main() {
   const buf = (a: ArrayBufferView) => Buffer.from(a.buffer, a.byteOffset, a.byteLength);
   writeFileSync(join(outDir, 'terrain.pos.bin'), buf(cat(posParts, Float32Array)));
   writeFileSync(join(outDir, 'terrain.att.bin'), buf(cat(attParts, Uint8Array)));
+  writeFileSync(join(outDir, 'terrain.west.bin'), buf(cat(westParts, Uint8Array)));
   writeFileSync(join(outDir, 'terrain.idx.bin'), buf(cat(idxParts, Uint16Array)));
   lap(`chunks: ${manifestChunks.length} (${manifestChunks.filter((c) => c.g === 1).length} interior)`);
 
@@ -582,7 +590,11 @@ async function main() {
   writeFileSync(join(outDir, 'probe.bin'), Buffer.from(four));
   lap('heightmap + probes');
 
-  // ---- 7. manifest + debug map
+  // ---- 7. the country beyond the zone
+  for (const w of workers) void w.terminate();
+  const far = asBuilt ? undefined : await bakeFar(outDir, { x0, z0, step: cell, nx, nz, h: H, max: ZONE });
+
+  // ---- 8. manifest + debug map
   const manifest = {
     version: 2,
     cell,
@@ -593,6 +605,7 @@ async function main() {
     chunks: manifestChunks,
     height: { nx, nz, cell, x0, z0 },
     probe: { nx: pnx, ny: pny, nz: pnz, cell: pcell, x0, y0, z0 },
+    far,
   };
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest));
   writeDebugMap(H);

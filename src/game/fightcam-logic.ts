@@ -10,8 +10,8 @@ export const FC = {
   /** Past this it is behind the shoulder and the turn hurries. */
   behind: 1.75,
   /** Turn rates, per second of the angle left over. */
-  turn: 2.4,
-  hurry: 4.6,
+  turn: 3.2,
+  hurry: 7,
   /** Seconds after the thumb last moved the view before the camera helps again. */
   rest: 0.9,
   /** How far off a foe may be and still be "the fight", metres; bosses reach further. */

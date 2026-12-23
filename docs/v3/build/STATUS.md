@@ -38,7 +38,20 @@ merges first, alone.
   combined build; ceiling 1,039,000.
 - People build tools and the `?people=` page (People). No new person is in the
   game itself yet.
-- 929 tests pass; one is an expected failure: the mare still snags.
+- Talks, views, rides, ladders, the train, duels and aim all ask the one
+  camera director (Solid).
+- The mare runs along walls: 0 of 80 straight runs snag, 6 of 160 on other
+  headings, limit now 8. Whistle to saddle in under four seconds from 30 m
+  (Beasts).
+- Gold and violet walls, a horizon of real mesas, long shadows for people,
+  hoof prints, the ranch track, a bridge that reads (World). Main Street on
+  the simulated phone: 655,392 triangles, 277 draws.
+- The phone screen: four buttons, seven with guns, a row for each kind of
+  message; hud-2 and hud-3 behind `?hud=` (Solid). Less garbage per step.
+- The V3 courier in the player's place behind `?courier`, and Ada's second
+  round (People).
+- The bot plays the bottle shoot and has finished quest 2 (Story).
+- 978 tests pass, 2 skipped.
 
 ## Open
 
@@ -46,10 +59,15 @@ merges first, alone.
   run on a busy machine, then passed in two full runs and three alone. Cause
   not found. Solid owns it.
 
+- World: a crack about 1 to 1.5 m wide and 80 m deep at (342, 112), between
+  the rim and a loose block. Story measured it; nobody has looked yet.
+
 ## Waiting
 
-- **The mare's new ride** (`v3/beasts`): straight runs pass, but on the carved
-  rock 13 of 160 off-heading runs snag and the limit is 12. Beasts has the
-  spots. The limit stays.
+- **Voices.** Fish Audio Drama 3 is allowed for a free game with a credit, but
+  only Jake can say whether the game serves a business
+  (`docs/v3/build/licences.md`). Asked on the page. Until then both sets are
+  recorded and only VoxCPM2's may ship.
+
 - `tmp/wt/integrate` (branch `v3/integrate`, port 5300) is where merges are
   tested before they reach `main`.

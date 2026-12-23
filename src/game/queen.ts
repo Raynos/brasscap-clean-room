@@ -11,6 +11,7 @@
 // there, so her brain (mobs/brains.ts queenFight) fights from a standstill
 // while the world goes by.
 import * as THREE from 'three';
+import type { Shot } from './director-logic';
 import { bus } from '../core/events';
 import { RAIL_Y } from '../world/layout';
 import { BOSS_LEVELS } from './data/enemies';
@@ -52,9 +53,11 @@ export class QueenHunt implements System {
   private test: boolean;
   private testOff = 0;
   private wasOpen = false;
-  private boomWas = -1;
+  private framing: Shot | null = null;
   private rollT = -1;
   private rollShot = -1;
+  private rollShown = -1;
+  private rollShow: Shot | null = null;
   private rollFrom = new THREE.Vector3();
   private rollAt = new THREE.Vector3();
 
@@ -156,18 +159,17 @@ export class QueenHunt implements System {
   private view(on: boolean, dt: number): void {
     const cam = this.g.cam;
     if (!on) {
-      if (this.boomWas >= 0) {
-        cam.boom = this.boomWas;
-        cam.pivotUp = 0;
-        this.boomWas = -1;
-      }
+      if (this.framing) cam.director.drop('queen');
+      this.framing = null;
       return;
     }
-    if (this.g.train.driving) return;
-    if (this.boomWas < 0) this.boomWas = cam.boom;
-    const up = this.mob && !this.mob.burrowed;
-    cam.boom += ((up ? 8.4 : 6) - cam.boom) * Math.min(1, dt * 1.5);
-    cam.pivotUp += ((up ? 1.5 : 0.6) - cam.pivotUp) * Math.min(1, dt * 1.5);
+    // (at the throttle the cab has the arm, and only she is kept beside it)
+    const up = !!this.mob && !this.mob.burrowed;
+    const f = (this.framing ??= { rank: 'boss' });
+    f.arm = this.g.train.driving ? undefined : up ? 8.4 : 6;
+    f.lift = this.g.train.driving ? undefined : up ? 1.5 : 0.6;
+    f.second = up ? this.mob!.wpos : null;
+    cam.director.ask('queen', f);
   }
 
   pre(dt: number): void {
@@ -303,7 +305,7 @@ export class QueenHunt implements System {
     while (i < ROLL.length && t >= ROLL[i]!.secs) t -= ROLL[i++]!.secs;
     if (i >= ROLL.length || g.state.dead) {
       this.rollT = -1;
-      g.cam.cine = null;
+      g.cam.director.drop('roll');
       ui?.classList.remove('roll');
       bus.emit('toast', { text: 'The mesa is yours to ride. Bounties, courses and Old Thunder are still out there.', kind: 'quest' });
       return;
@@ -320,7 +322,12 @@ export class QueenHunt implements System {
     const u = t / shot.secs;
     this.rollFrom.set(shot.from[0] + shot.move[0] * u, shot.from[1] + shot.move[1] * u, shot.from[2] + shot.move[2] * u);
     this.rollAt.set(shot.at[0], shot.at[1], shot.at[2]);
-    g.cam.cine = { from: this.rollFrom, at: this.rollAt, fov: shot.fov, blend: 2.2 };
+    // (a crane laid out by hand: it moves as it was drawn, and eases from one to the next)
+    if (this.rollShown !== i) {
+      this.rollShown = i;
+      this.rollShow = { rank: 'scene', from: this.rollFrom, subject: this.rollAt, fov: shot.fov, fovTall: shot.fov, blend: 1.4, fixed: true };
+    }
+    g.cam.director.ask('roll', this.rollShow!);
   }
 }
 

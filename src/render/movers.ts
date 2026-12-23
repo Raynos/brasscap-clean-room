@@ -24,7 +24,7 @@ type Bounded = THREE.Mesh & { boundingSphere?: THREE.Sphere | null };
 
 /**
  * Where each body in the scene stands, as it is this frame: x, lowest bone's y, z, and half its
- * breadth, four numbers to a body. The frame lays a soft shade on the ground under each
+ * breadth, and the body's own number: five to a body. The frame lays a soft shade on the ground under each
  * (base/gfx.ts), which is what seats a figure where only lamps light it and nothing casts.
  */
 export const footprints: number[] = [];
@@ -84,7 +84,7 @@ export function boundMovers(scene: THREE.Scene, frame: number): void {
     }
     _box.makeEmpty();
     for (const b of m.skeleton.bones) _box.expandByPoint(_p.setFromMatrixPosition(b.matrixWorld));
-    if (shown(m)) footprints.push((_box.min.x + _box.max.x) / 2, _box.min.y, (_box.min.z + _box.max.z) / 2, Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / 2);
+    if (shown(m)) footprints.push((_box.min.x + _box.max.x) / 2, _box.min.y, (_box.min.z + _box.max.z) / 2, Math.max(_box.max.x - _box.min.x, _box.max.z - _box.min.z) / 2, m.id);
     // into the mesh's own space (the sphere is read with its matrixWorld)
     const s = m.boundingSphere!;
     _box.getBoundingSphere(s);
