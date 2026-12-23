@@ -3,10 +3,10 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, attribute, clamp, dot, float, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, attribute, clamp, dot, float, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { lighting, lights } from '../render/lit';
-import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
+import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
 import { APRON, ZONE } from '../world/layout';
 import { air, cloudShade } from './air';
 import { bakePools, poolLight, poolTier } from './pools';
@@ -46,6 +46,30 @@ const bounceTo = (n: any) => {
 };
 /** What the light has become when it comes off this rock: the sun's gold, and some of the copper. */
 const BOUNCE = uniform(new THREE.Color(4.1, 2.0, 1.45));
+/**
+ * The bright quarter of the evening sky, as a rock face takes it. Most of the great walls look away
+ * from the sun and stand in their own shade, but not in the dark: the sky from the sun round to the
+ * north of west burns gold, and it comes along those walls, so of a buttress's two faces one is lit
+ * by it and the other has only the violet behind. What of it each point can see is baked (`sn.w`).
+ */
+const WEST_TO = normalize(vec3(-1, 0.2, -0.035));
+const WEST = vec3(5.3, 3.1, 1.28);
+/** What is left of the sky's fill, by colour, on a rock face turned from that quarter. */
+const LEE = vec3(0.48, 0.56, 0.78);
+
+/**
+ * The light on open country past the reach of shadow maps and lamps (farmat.ts), times its own
+ * colour: what MesaAmbient and the sun give a face turned `n` under the whole sky. `nl` is how
+ * squarely it faces the sun, `vis` how much of the sun it sees, `ao` how much of the sky.
+ */
+export const openLight = (n: any, nl: any, vis: any, ao: any) => {
+  const up = n.y.mul(0.5).add(0.5);
+  const a = mix(air.groundCol, vec3(0.62, 0.41, 0.54), up.mul(up).mul(up.mul(-2).add(3))).toVar();
+  const toSun = dot(n, air.sunDir).mul(0.5).add(0.5);
+  a.addAssign(vec3(1.0, 0.5, 0.24).mul(air.dust).mul(toSun.mul(toSun).mul(0.65).add(0.35)).mul(2));
+  const c = sunColour();
+  return a.mul(1.8).add(BOUNCE.mul(mix(float(0.03), float(0.2), max(n.y.negate(), 0)))).mul(ao).add(vec3(c.r, c.g, c.b).mul(GLOW.xyz.mul(GLOW_OPEN).mul(float(1).sub(vis)).add(vis)).mul(nl));
+};
 
 /** How much sky a point sees, read from the probe on the CPU: 0 underground, 1 in the open. */
 export function skyAtPoint(p: THREE.Vector3): number {
@@ -103,15 +127,30 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       if (!ground) return bounceTo(n);
       const shine = varying(attribute('att', 'vec4').y);
       const lie = normalize(varying(attribute('sn', 'vec4').xyz));
-      return shine.mul(shine).mul(clamp(bounceTo(n).div(max(bounceTo(lie), 0.004)), 0.5, 1.7));
+      return shine.mul(shine).mul(pow(clamp(bounceTo(n).div(max(bounceTo(lie), 0.004)), 0.3, 1.8), 1.5)).mul(0.6);
     })();
+    const key = float(0).toVar();
+    if (ground) {
+      const to = dot(n, WEST_TO);
+      const seen = varying(attribute('sn', 'vec4').w);
+      const steep = float(1).sub(smoothstep(0.5, 0.85, n.y));
+      builder.context.irradiance.addAssign(WEST.mul(max(to, 0)).mul(seen).mul(steep).mul(float(1).sub(air.dust.mul(0.8))).mul(Math.PI));
+      // the canyon's own fill, below, comes by the same way: hard, too, or its walls were all one red
+      key.assign(smoothstep(-0.15, 0.8, to));
+      a.mulAssign(mix(vec3(1), LEE, steep.mul(smoothstep(0.25, -0.35, to))));
+      // and the lee side is not lit evenly either: the sky is paler to the north than over the land
+      // the sun has left, so there too one face of a buttress stands off from the next
+      a.mulAssign(dot(n, vec3(-0.2, 0.25, -0.95)).mul(steep).mul(0.6).add(1));
+    }
     // Down in a canyon little sky shows and less lit rock, but the canyon runs straight at the low sun:
     // the whole end of it is burning haze. So what fills it comes up its length from the sun's side,
     // peach, a soft key and not a glow from everywhere: each buttress has a lighter flank and a darker.
     // The flank that looks away from it has only the violet top of the sky.
     const along = dot(n, normalize(vec3(air.sunDir.x, 0.35, air.sunDir.z))).mul(0.5).add(0.5);
     const shut = float(1).sub(skyVis);
-    const deep = mix(vec3(0.34, 0.2, 0.36), vec3(1.5, 0.76, 0.52), along.mul(along)).mul(open).mul(shut).mul(shut).mul(5.5);
+    const deep = mix(vec3(0.34, 0.2, 0.36), vec3(1.5, 0.76, 0.52), along.mul(along)).toVar();
+    if (ground) deep.assign(mix(vec3(0.24, 0.17, 0.38), vec3(2.4, 1.36, 0.74), key));
+    deep.mulAssign(open.mul(shut).mul(shut).mul(5.5));
     // In a dust storm the air itself is lit: the low sun is scattered through the dust, so a rock in
     // a cliff's shade still has a glowing side, toward the sun, and a duller one. Without it the
     // Needle in a storm was one flat mauve, where its painting burns orange in the veil.
@@ -152,6 +191,25 @@ export interface ShadowTier {
    */
   reach?: number;
   behind?: number;
+  /**
+   * Set: what moves goes in a map of its own of this many texels, over the same box, redrawn at
+   * `every`; the still casters' map is redrawn only when the focus has left its middle.
+   */
+  moving?: number;
+}
+
+/**
+ * A 16-bit depth map: half the memory of the default. Over the deepest box here (1,500 m) a step is
+ * 2 cm, against a bias of 90 cm; over a near box (100 m) it is 2 mm.
+ */
+function short(made: any): any {
+  made.depthTexture.type = THREE.UnsignedShortType;
+  return made;
+}
+class ShortShadow extends THREE.ShadowNode {
+  setupRenderTarget(sh: any, builder: any) {
+    return short(super.setupRenderTarget(sh, builder));
+  }
 }
 
 class TierLight extends THREE.Object3D {
@@ -174,7 +232,7 @@ class SharedMapShadow extends THREE.ShadowNode {
     super(light, sh);
   }
   setupRenderTarget(sh: any, builder: any) {
-    return (this.pool.rt ??= super.setupRenderTarget(sh, builder));
+    return (this.pool.rt ??= short(super.setupRenderTarget(sh, builder)));
   }
   setupShadowPosition({ context, material }: any) {
     const p = material.receivedShadowPositionNode || context.shadowPositionWorld || positionWorld;
@@ -189,23 +247,31 @@ class SharedMapShadow extends THREE.ShadowNode {
 const SUN = vec3(SUN_DIR.x, SUN_DIR.y, SUN_DIR.z);
 const _o = new THREE.Matrix4();
 const _oi = new THREE.Matrix4();
+/** The evening glow in a far cliff's shadow, of the sun's own colour, and how much of it is left in the open. */
+const GLOW = vec4(0.6, 0.7, 1.1, 0);
+const GLOW_OPEN = 0.45;
+/** Frames a still map may stand before it is drawn again though the hero has not moved on: a door, a thing taken. */
+const STILL_FOR = 600;
 const _c = new THREE.Vector3();
 const _z = new THREE.Vector3();
 
 /**
  * The sun's shadow from maps of different reach, nearest first. Each is a box
- * round the focus, so turning the camera never invalidates one: the nearest
- * is redrawn every frame, wider ones a few times a second, and the map of the
- * whole zone once, because the sun never moves and the world never changes.
+ * round the focus, so turning the camera never invalidates one. What moves near
+ * the hero has a map to itself, redrawn every frame or two; what stands still
+ * there is redrawn when the hero has walked on, a wider map a few times a
+ * second, and the map of the whole zone once, because the sun never moves.
  * A map and its matrix are left as drawn, so a stale map still agrees with
  * itself.
  */
 export class SunShadowNode extends THREE.ShadowBaseNode {
-  readonly tiers: { def: ShadowTier; lw: TierLight; node: any; mat: any; at: THREE.Vector3; drawn: boolean; beyond?: any }[] = [];
+  readonly tiers: { def: ShadowTier; lw: TierLight; node: any; mat: any; at: THREE.Vector3; drawn: boolean; beyond?: any; live?: any }[] = [];
   /** The point the near maps centre on (the drifter). */
   readonly focus = new THREE.Vector3(ZONE / 2, ZONE / 2, ZONE / 2);
   /** Set when the static world has changed (it is built once, so: once). */
   farDirty = true;
+  /** Redraw the still map with the moving one: the dearest frame, which is the one the budget tools hold to its ceiling. */
+  eager = false;
   private frame = -1;
   private tick = 0;
 
@@ -213,7 +279,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     super(light);
     _o.lookAt(SUN_DIR, new THREE.Vector3(), new THREE.Vector3(0, 1, 0));
     _oi.copy(_o).invert();
-    for (const def of defs) {
+    const make = (def: ShadowTier, layer: number): any => {
       const lw = new TierLight();
       const sh = light.shadow.clone();
       sh.mapSize.set(def.size, def.size);
@@ -221,9 +287,16 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       sh.normalBias = def.normalBias;
       sh.autoUpdate = false;
       sh.needsUpdate = false;
-      sh.camera.layers.set(def.radius ? LAYER_SHADOW_NEAR : LAYER_SHADOW_FAR);
+      sh.camera.layers.set(layer);
       lw.shadow = sh;
-      this.tiers.push({ def, lw, node: def.radius ? shadow(lw, sh) : new SharedMapShadow(lw, sh, this.zoneMap, null), mat: uniform(sh.matrix), at: new THREE.Vector3(1e9, 0, 0), drawn: false });
+      const node = def.radius ? new ShortShadow(lw, sh) : new SharedMapShadow(lw, sh, this.zoneMap, null);
+      return { def, lw, node, mat: uniform(sh.matrix), at: new THREE.Vector3(1e9, 0, 0), drawn: false };
+    };
+    for (const def of defs) {
+      const t = make(def, def.radius ? LAYER_SHADOW_NEAR : LAYER_SHADOW_FAR);
+      if (def.moving) t.live = make({ ...def, size: def.moving }, LAYER_SHADOW_MOVE);
+      else if (def.radius) t.lw.shadow.camera.layers.enable(LAYER_SHADOW_MOVE);
+      this.tiers.push(t);
     }
     // a near map with a reach reads the zone map for what stands beyond it (see ShadowTier.reach)
     const zone = this.tiers[this.tiers.length - 1]!;
@@ -250,16 +323,18 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const P = vec3(shadowPositionWorld).toVar('sunAt');
       // how far inside a map the point is: 1 in the middle, 0 at its edge (and, for a map with a
       // reach, 0 in front of its front face or past its back)
-      const inside = (m: any, deep = false) => {
+      const inside = (m: any, deep = false, from = 0.84) => {
         const c = m.mul(vec4(P, 1)).xyz;
         const e = abs(c.xy.sub(0.5)).mul(2);
-        const k = float(1).sub(smoothstep(0.84, 0.98, max(e.x, e.y)));
+        const k = float(1).sub(smoothstep(from, from * 0.1 + 0.898, max(e.x, e.y)));
         return deep ? k.mul(smoothstep(0, 0.03, c.z)).mul(smoothstep(1, 0.95, c.z)) : k;
       };
       const n = this.tiers.length;
       // beyond the widest map there is nothing to say: lit. (Read past its edge, the map smeared its
-      // last texels into stripes across the far desert.)
-      const lit = mix(vec4(1), vec4(this.tiers[n - 1].node), inside(this.tiers[n - 1].mat)).toVar('sunShadow');
+      // last texels into stripes across the far desert. It is good to its last few metres: let go of
+      // sooner, a mesa's shadow stopped dead at the edge of the zone, short of the one baked for the
+      // plain beyond.)
+      const lit = mix(vec4(1), vec4(this.tiers[n - 1].node), inside(this.tiers[n - 1].mat, false, 0.975)).toVar('sunShadow');
       // what the casters close by leave lit, whatever a cliff a furlong off does (maps with a reach only)
       const local = vec4(1).toVar('sunLocal');
       for (let i = n - 2; i >= 0; i--) {
@@ -270,6 +345,8 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         }
         const far = vec4(t.beyond).toVar();
         const near = vec4(t.node).toVar();
+        // (the lesser of the two: a rider in a post's shadow does not darken it twice)
+        if (t.live) near.assign(min(near, vec4(t.live.node)));
         lit.assign(mix(lit, near.mul(far), inside(t.mat, true)));
         local.assign(mix(local, near, inside(t.mat, true)));
       }
@@ -280,7 +357,8 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       // rider there wants a lit side and a shadow. Two thirds of the sun, no more. (It was three times
       // the sun, to stand in for the light bounced off the rock: a wall in shade burned brighter
       // than one in the sun.)
-      const glow = vec4(0.6, 0.7, 1.1, 0);
+      // (out on the open mesa less of it: there a butte's shadow lies dark and violet across the ground)
+      const glow = GLOW.mul(mix(float(1), float(GLOW_OPEN), smoothstep(0.5, 0.85, skyVis)));
       lit.addAssign(float(1).sub(lit).mul(local).mul(glow));
       // no sun underground, whatever the maps think
       return lit.mul(smoothstep(0, 0.03, skyVis)).mul(cloudShade(positionWorld));
@@ -318,7 +396,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       cam.position.copy(t.lw.position);
       cam.lookAt(_c);
       cam.updateMatrixWorld(true);
-      pickNear(cam);
+      if (cam.layers.isEnabled(LAYER_SHADOW_NEAR)) pickNear(cam);
     }
     t.lw.shadow.needsUpdate = true;
     t.at.copy(centre);
@@ -332,6 +410,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
     const parent = this.light.parent;
     this.tiers.forEach((t, i) => {
       if (t.lw.parent === null && parent) parent.add(t.lw, t.lw.target);
+      if (t.live && t.live.lw.parent === null && parent) parent.add(t.live.lw, t.live.lw.target);
       if (t.def.radius === 0) {
         if (!this.farDirty && t.drawn) return;
         // the whole zone, apron and all
@@ -339,11 +418,19 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
         const r = Math.hypot(half + APRON, half + APRON) * 1.02;
         this.place(t, _z.set(half, half, half), r, 1500);
         this.farDirty = false;
+        for (const o of this.tiers) if (o.live) o.drawn = false; // (what stands near was not there before either)
         return;
       }
       const moved = t.at.distanceTo(this.focus) > t.def.radius * 0.22;
       const due = (this.tick + i * 3) % t.def.every === 0;
-      if (moved || due || !t.drawn) this.place(t, this.focus, t.def.radius, 560);
+      if (t.live) {
+        const still = moved || !t.drawn || (due && this.eager) || this.tick - t.live.since > STILL_FOR;
+        if (still) {
+          this.place(t, this.focus, t.def.radius, 560);
+          t.live.since = this.tick;
+        }
+        if (still || due) this.place(t.live, t.at, t.def.radius, 560);
+      } else if (moved || due || !t.drawn) this.place(t, this.focus, t.def.radius, 560);
     });
   }
 
@@ -352,6 +439,10 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       t.lw.parent?.remove(t.lw, t.lw.target);
       t.lw.shadow.dispose();
       t.node.dispose();
+      if (!t.live) continue;
+      t.live.lw.parent?.remove(t.live.lw, t.live.lw.target);
+      t.live.lw.shadow.dispose();
+      t.live.node.dispose();
     }
     super.dispose();
   }

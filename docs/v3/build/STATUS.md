@@ -14,6 +14,9 @@ collection: read them before each merge. Update `lanes`, `phases`, `wall`,
 | 4 Freeze                       | not started |
 | 5 Judge, ship, go again        | not started |
 
+**Ten lanes since the evening of 22 December 2026**: Town, Props, Scenes, Sound
+and Judge joined the five of wave 1 (see `LANES.md`).
+
 **Wave 1**, started 22 December 2026. Worktrees in `tmp/wt/<lane>`, branches
 `v3/<lane>`: Solid, World, People, Beasts, Story. World's three.js upgrade
 merges first, alone.
@@ -43,7 +46,32 @@ merges first, alone.
 - The mare runs along walls: 0 of 80 straight runs snag, 6 of 160 on other
   headings, limit now 8. Whistle to saddle in under four seconds from 30 m
   (Beasts).
-- 944 tests pass, 2 skipped, no expected failures left.
+- Gold and violet walls, a horizon of real mesas, long shadows for people,
+  hoof prints, the ranch track, a bridge that reads (World). Main Street on
+  the simulated phone: 655,392 triangles, 277 draws.
+- The phone screen: four buttons, seven with guns, a row for each kind of
+  message; hud-2 and hud-3 behind `?hud=` (Solid). Less garbage per step.
+- The V3 courier in the player's place behind `?courier`, and Ada's second
+  round (People).
+- The bot plays the bottle shoot and has finished quest 2 (Story).
+- The Silver Queen's new body in her fight, with the tunnel bite (Beasts).
+- The courier with braid, bag and one-piece coat, still behind `?courier`;
+  Ada's second round, behind `?people=` (People).
+- Weapons go away in talks and scenes; a voice channel and one-line voice
+  switch, no recordings in yet (Story).
+- Shadow maps in half the memory (World); shared body shaders (Solid).
+- **The courier is the first drifter's body**; `?oldbody` gives V2's (People).
+- The porch bay on every Main Street building (Town).
+- The crack at (342, 112) closed, and the bake closes others like it; quieter
+  hoof prints; a pole that wedged horses moved (World).
+- The Queen stays in the tunnel to the last and has half as much health again
+  (Beasts). Her new length is not yet reported.
+- MiniMax-Music3 and MOSS-SoundEffect licences read: both free to use here,
+  with a credit (Sound).
+- Main Street on the simulated phone: 680,093 triangles, 282 draws, 193 MB as
+  the renderer counts it.
+- 1,006 tests pass, 2 skipped. `npm test` allows 60 s a test, because ten
+  lanes make the machine slow.
 
 ## Open
 
@@ -51,7 +79,16 @@ merges first, alone.
   run on a busy machine, then passed in two full runs and three alone. Cause
   not found. Solid owns it.
 
+
+- The Queen may die too fast: a touch bot took 56% of her health in 40 s, and
+  the plan asks for 2 to 4 minutes. Beasts is timing every boss.
+
 ## Waiting
+
+- **Voices.** Fish Audio Drama 3 is allowed for a free game with a credit, but
+  only Jake can say whether the game serves a business
+  (`docs/v3/build/licences.md`). Asked on the page. Until then both sets are
+  recorded and only VoxCPM2's may ship.
 
 - `tmp/wt/integrate` (branch `v3/integrate`, port 5300) is where merges are
   tested before they reach `main`.

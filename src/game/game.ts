@@ -4,13 +4,15 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { Physics } from '../physics/physics';
 import { newGfx, type BaseGfx } from '../base/gfx';
+import { SUN_DIR } from '../render/atmosphere';
 import { lights } from '../render/lit';
 import { Hud } from '../ui/hud';
 import { LoadProgress } from './front-logic';
 import { openFrontDoor } from './front';
 import { APRON, ZONE } from '../world/layout';
 import { poi } from '../world/pois';
-import { Terrain, createFarGround } from '../world/terrain';
+import { createFarland } from '../world/farland';
+import { Terrain } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
@@ -46,6 +48,7 @@ import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readSave } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
+import { lookFor } from '../chars/looks';
 import { drifterOf } from '../story/drifters';
 import { Story } from '../story/story';
 
@@ -152,7 +155,7 @@ export class Game {
     });
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
-    g.gfx.scene.add(await createFarGround(-APRON, ZONE + APRON));
+    g.gfx.scene.add(await createFarland());
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();
@@ -171,14 +174,28 @@ export class Game {
     // it hangs over, is not its floor)
     const down = new THREE.Vector3(0, -1, 0);
     const from = new THREE.Vector3();
+    // Asked again for every body near, every frame, for the shade at its feet: 80 rays and as many KB
+    // thrown away. So what was found is kept for the hand's breadth it was found at, for a second or two.
+    const found = new Map<number, number | null>();
+    let foundAt = 0;
     (g.gfx as { floorUnder?: (p: THREE.Vector3) => number | null }).floorUnder = (p) => {
+      if (g.time - foundAt > 1.5 || g.time < foundAt || found.size > 2000) {
+        found.clear();
+        foundAt = g.time;
+      }
+      const key = ((Math.round(p.x * 8) & 8191) * 8192 + (Math.round(p.z * 8) & 8191)) * 4096 + (Math.round(p.y * 5) & 4095);
+      const was = found.get(key);
+      if (was !== undefined) return was;
       let low: number | null = null;
       for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const hit = physics.raycast(from.set(p.x + dx, p.y, p.z + dz), down, 24);
         if (hit && (low === null || hit.point.y < low)) low = hit.point.y;
       }
+      found.set(key, low);
       return low;
     };
+    // and whether a house or a rock close by has taken the sun from a figure (it lays a softer shade then)
+    (g.gfx as { sunBlocked?: (p: THREE.Vector3) => boolean }).sunBlocked = (p) => !!physics.raycast(from.copy(p).addScaledVector(SUN_DIR, 0.8), SUN_DIR, 40);
     g.gfx.scene.add(g.world.group);
     g.gfx.shadows.farDirty = true;
 
@@ -186,7 +203,12 @@ export class Game {
     const saved = q.has('new') ? null : readSave(defaultStorage(), undefined, g.worldStamp);
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
-    g.player = new Player(physics, g.gfx.scene, pick == null ? undefined : drifterOf(pick).look);
+    const look = pick == null ? undefined : drifterOf(pick).look;
+    // the first drifter has the body of V3 (docs/v3/build/people.md); `?oldbody`, or a file that will not come, gives V2's
+    const body = q.has('oldbody') || drifterOf(pick).id !== 0 ? undefined : await import('../chars/folk/folk')
+      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter') }))
+      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
+    g.player = new Player(physics, g.gfx.scene, look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
     // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
@@ -436,6 +458,7 @@ export class Game {
     const partner = this.rpg.talkPartner;
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
+    this.player.human.update?.(dt, this.gfx.camera);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;

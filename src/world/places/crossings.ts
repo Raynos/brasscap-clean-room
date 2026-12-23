@@ -1419,7 +1419,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
       [381.5, 63],
       [404.5, 65.5],
       [427.5, 64.3],
-      [437.2, 53],
+      [438, 53.2], // (hard against the wall's foot: a metre out from it, horse and rider wedged behind the pole)
       [441.6, 44.9],
     ],
     40,
@@ -1817,6 +1817,16 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
         for (let k = 0; k <= n; k++) out.push(fn(a + ((b - a) * k) / n));
         return out;
       };
+      // a dark stringer along either side under the planks: a board deck a hand thick, seen edge on from
+      // the far rim, was a dotted hair that came and went against the red wall
+      for (const x of [-0.7, 0.7]) {
+        const n = 10;
+        for (let i = 0; i < n; i++) {
+          const a = z0 + ((z1 - z0) * i) / n;
+          const b = z0 + ((z1 - z0) * (i + 1)) / n;
+          m.rod([x, deck(a) - 0.26, a], [x, deck(b) - 0.26, b], 0.17, 0.17, 4, 0x2a1b17, 0);
+        }
+      }
       // three foot cables, the planks lashed across them
       for (const x of [-0.62, 0, 0.62]) line(m, along(z0, z1, 9, (z) => [x, deck(z) - 0.08, z]), x === 0 ? 0.03 : 0.045, x === 0 ? shade(ROPE, 0.8) : CABLE, 4, 0.2);
       for (let k = Math.round((z0 - LA1) / STEP); k < Math.round((z1 - LA1) / STEP); k++) {

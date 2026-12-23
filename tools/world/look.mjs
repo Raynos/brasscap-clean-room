@@ -30,7 +30,8 @@ const VIEWS = opt('view', 'd,p').split(',');
 const Q = opt('q', '');
 const WAIT = Number(opt('wait', 40));
 const COST = flag('cost');
-const SESSION = process.env.LOOK_SESSION || 'world';
+// (a browser of its own each run: two runs that shared one closed it under each other)
+const SESSION = process.env.LOOK_SESSION || `world-${process.pid}`;
 
 const golden = {};
 for (const l of execFileSync('node', [join(HERE, '../budget-lenses.mjs')], { encoding: 'utf8' }).trim().split('\n')) {
@@ -57,6 +58,11 @@ const EXTRA = {
   'rim-east': L([462, 376, 460], [900, 290, 300]),
   'rim-south': L([330, 375, 492], [250, 290, 1200]),
 };
+// The golden lens at the Needles hangs in the air: it stood over a ledge of the uncarved rock, and the
+// drifter parked there now falls out of the frame. For judging the look, this one: the north rim by the
+// Longrope, boots on the ground at three quarters down, both spires whole in either shape of screen.
+EXTRA['needles-air'] = golden.needles;
+EXTRA.needles = { from: [341, 251.8, 88], at: [400, 262, 270], fov: 62, park: [343.2, 249, 95.4], dat: [425, 260, 250], dfov: 60 };
 const names = [];
 const lens = { ...golden, ...EXTRA };
 for (const a of args.length ? args : ['golden']) {
@@ -117,16 +123,20 @@ try {
         const frame = () => new Promise((r) => requestAnimationFrame(r));
         for (let i = 0; i < ${WAIT}${s.storm ? ' + 120' : ''}; i++) await frame();
         G.cost?.reset();
-        const D = [], T = [];
+        const D = [], T = [], T0 = [];
+        // (an ordinary frame first; then the dearest, the still shadow map drawn with the moving one)
+        for (let i = 0; i < 12; i++) { sh.__near = 0; await frame(); if (sh.__near) T0.push(G.stat.tris); }
+        sh.eager = true; G.cost?.reset(); await frame(); await frame();
         for (let i = 0; i < 24; i++) { sh.__near = 0; await frame(); if (sh.__near) { D.push(G.stat.draws); T.push(G.stat.tris); } }
         const med = (x) => x.sort((p, q) => p - q)[x.length >> 1] ?? 0;
+        sh.eager = false;
         const mem = G.renderer.info.memory;
-        return { draws: med(D), tris: med(T), n: D.length, mem: JSON.parse(JSON.stringify(mem)), cost: G.cost ? G.cost.table() : '' };
+        return { usual: med(T0), draws: med(D), tris: med(T), n: D.length, mem: JSON.parse(JSON.stringify(mem)), cost: G.cost ? G.cost.table() : '' };
       })()`, 120000);
       writeFileSync(join(OUT, `${name}-${v}.jpg`), await P.shot(w, h, v === 'p' ? 0.75 : 1, 88));
       if (COST) writeFileSync(join(OUT, `${name}-${v}.cost.txt`), st.cost + '\n');
       const MB = (b) => (b === undefined ? '' : (b / 1048576).toFixed(1));
-      rows.push([v, name, st.draws, st.tris, MB(st.mem.total), MB(st.mem.texturesSize), MB(st.mem.attributesSize)].join('\t'));
+      rows.push([v, name, st.draws, st.tris, MB(st.mem.total), MB(st.mem.texturesSize), MB(st.mem.attributesSize), st.usual].join('\t'));
       console.log(rows[rows.length - 1]);
     }
     writeFileSync(join(OUT, `mem-${v}.json`), JSON.stringify(await P.eval('JSON.parse(JSON.stringify(__bc.game.gfx.renderer.info.memory))'), null, 1));

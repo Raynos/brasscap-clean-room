@@ -65,6 +65,11 @@ export class Physics {
     const p = new Physics();
     p.world = new RAPIER.World({ x: 0, y: -24, z: 0 });
     p.world.timestep = 1 / 60;
+    // After each step Rapier 0.21 asks its solver for the handle of every body and collider, twice over,
+    // to find those a soft body made or took away. With our 5,000 that was 850 KB thrown away a frame,
+    // half of all the game's garbage. There is no soft body here, and what we add and take away ourselves
+    // is kept up as it is done (step.test.ts).
+    (p.world as unknown as { mapNewSoftBodies(): void }).mapNewSoftBodies = () => {};
     p.ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
     return p;
   }
@@ -97,12 +102,16 @@ export class Physics {
     return added;
   }
 
+  private readonly streamed = new THREE.Vector3(Infinity, 0, 0);
   /**
    * Make sure rock near `pos` is solid. `blocking` builds everything within
    * `near` right now (spawn / teleport); otherwise a few chunks per call.
    */
   streamTerrain(pos: THREE.Vector3, blocking = false, near = 70, far = 230): void {
     const drop = far + 60;
+    // (nothing left to build, and he has not gone three metres since: nothing to do)
+    if (!blocking && !this.pending.length && this.streamed.distanceToSquared(pos) < 9) return;
+    this.streamed.copy(pos);
     this.pending.length = 0;
     for (const c of this.chunks) {
       const d = c.center.distanceTo(pos) - c.radius;
@@ -121,6 +130,7 @@ export class Physics {
       this.pending.sort((a, b) => a.center.distanceToSquared(pos) - b.center.distanceToSquared(pos));
       const n = Math.min(this.pending.length, blocking ? 6 : 3);
       for (let i = 0; i < n; i++) this.addChunk(this.pending[i]!);
+      this.pending.splice(0, n);
     }
     if (blocking) this.world.step();
   }
@@ -243,6 +253,16 @@ export class Physics {
     return h ? h.time_of_impact : maxDist;
   }
   private _ball?: RAPIER.Ball;
+
+  /** Is there ground or rock within `r` of a point? */
+  rockWithin(at: THREE.Vector3, r: number): boolean {
+    const shape = (this._ball ??= new RAPIER.Ball(r));
+    shape.radius = r;
+    let hit = false;
+    this.world.intersectionsWithShape(at, IDENT, shape, () => !(hit = true), undefined, QUERY_SOLID, undefined, undefined, this.isRock);
+    return hit;
+  }
+  private readonly isRock = (c: RAPIER.Collider) => this.terrainHandles.has(c.handle);
 
   /** Sweep a sphere against the upright posts alone (see `posts`; not people); the distance travelled, maxDist if clear. */
   sphereCastPosts(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number): number {

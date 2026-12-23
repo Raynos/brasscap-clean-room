@@ -150,6 +150,7 @@ export class Face {
   private held: Record<string, number> = {};
   private blinkIn = 1.4;
   private blinkT = -1;
+  private busy = 0;
   private dart = 0;
   private dx = 0;
   private dy = 0;
@@ -189,11 +190,12 @@ export class Face {
       const end = this.line.keys[this.line.keys.length - 1]?.[0] ?? 0;
       if (this.lineT > end) this.line = null;
     }
-    const busy = Math.min(1, Object.values(talk).reduce((a, b) => a + Math.abs(b), 0) * 1.4);
-    for (const k in held) w[k] = held[k]! * (/^(smile|press|frown|jaw|close|stretch)/.test(k) ? 1 - 0.55 * busy : 1);
+    // (held between the sounds, so the smile does not flicker back at every closed one)
+    const busy = (this.busy += ((this.line ? 1 : 0) - this.busy) * (1 - Math.exp(-dt * 9)));
+    for (const k in held) w[k] = held[k]! * (/^(smile|press|frown|jaw|close|stretch)/.test(k) ? 1 - 0.85 * busy : 1);
     for (const k in talk) w[k] = (w[k] ?? 0) + talk[k]!;
     // stress lifts the brows a little, as it does in anyone
-    w.browUp = (w.browUp ?? 0) + Math.max(0, (talk.jaw ?? 0) - 0.32) * 0.5;
+    w.browUp = (w.browUp ?? 0) + Math.max(0, (talk.jaw ?? 0) - 0.6) * 0.5;
     // the eyes hold a point and dart about it
     this.dart -= dt;
     if (this.dart < 0) {

@@ -136,7 +136,7 @@ function choose(game: Game, c: 'continue' | 'new', hasSave: boolean): void {
 /** What the address keeps across the reload: a forced touch layout, and the opening's switch. */
 function keep(): string {
   const q = new URLSearchParams(location.search);
-  return `${q.has('touch') ? '&touch' : ''}${q.get('opening') ? `&opening=${encodeURIComponent(q.get('opening')!)}` : ''}`;
+  return `${q.has('touch') ? '&touch' : ''}${q.has('oldbody') ? '&oldbody' : ''}${q.get('opening') ? `&opening=${encodeURIComponent(q.get('opening')!)}` : ''}`;
 }
 
 /** Save, stop the world and show the front door ("Save & Quit to Title"). */

@@ -75,6 +75,10 @@ export class CostMeter {
       if (this.shadows.tiers[i].def.radius > 0) this.near = true;
       return `sun${i}`;
     }
+    if (this.shadows.tiers.some((t: any) => t.live?.lw.shadow.camera === cam)) {
+      this.near = true;
+      return 'sun moving';
+    }
     return 'post';
   }
 

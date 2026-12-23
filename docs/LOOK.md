@@ -23,6 +23,29 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   | colour 4.1, 2.0, 1.45
 - §2.3 | the evening glow is now 0.6 to 1.1 of the sun, from 2.8 to 3.7 times:
   at that strength it hid every shape in the shade
+- §5.4 | each storey of a buttress is a prow, two broad faces turned well to
+  either side, or a notch | faces fall away at 0.34 to 0.84 of their width
+- §2.3, no entry | the bright western quarter of the sky, as a light on rock:
+  what each vertex sees of it is baked (`terrain.west.bin`), each facet takes
+  it by its own turn; the lee side keeps a dim violet | 5.3, 3.1, 1.28 against
+  0.48, 0.56, 0.78 of the sky's fill
+- §4.2 | the white seam is a string of lenses that swell and pinch out | to
+  4.6 m thick, absent under 0.35 m
+- §5.1, §5.3 | the far country is a mesh, not a painting: 45 mesas in four
+  ranks (0.8 to 11.6 km), the canyon running on, and a plain with washes,
+  tracks and scrub from one warped 1,024 map (`src/world/far.ts`,
+  `tools/bake/far.ts`); lit by hand, shade baked | 101k triangles in all,
+  about a quarter in view
+- §2.4 | a figure whose sun a house has taken lays a long soft shade away from
+  the bright sky, one instanced strip on the ground | 6 m, 0.62
+- §4.4 | horseshoe prints along a road, turned to its own way: in short runs,
+  half blown away, the toe darkest | 13 cm, gone by 15 m
+- §4.4 | loose dirt lies over the wheel ruts and eats their edges | 2.3 m drifts
+- §2.4 | shadow maps in 16 bits; what moves has a map of its own, and the
+  still one is redrawn as the hero walks on | 1536, 22% of the map's half
+- §5.10 | the plain is drawn first with no depth, hazed into the horizon
+- §3.4 | each cloud heap stands on a base of its own height; on one shared
+  base they were a ruled line across the sky
 
 ## State of the loop
 

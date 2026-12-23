@@ -5,25 +5,27 @@
 //   &turn=20                    degrees the person is turned from the camera
 //   &mood=wry &say=1            a feeling; the spoken line, again and again
 //   &level=near|mid|far         hold one level of detail
-//   &walk=1.4 &clip=bow         walking (metres a second), or a clip of today's game
-//   &draw=1                     the revolver at the hip; drawn, held and put back, again and again (&gun=1: only worn)
+//   &walk=1.4 &clip=bow         walking (metres a second), or a clip of today's game (&seat=1 in the saddle, &air=1 falling)
+//   &draw=1                     the revolver at the hip; drawn, held and put back, again and again (without it the gun is only worn)
 //   &spot=x,z &from=degrees     stand somewhere else, seen from somewhere else
 //   &fill=0                     without the game's own light on a speaker's face
 // window.__people lets a script step time by hand (see tools/look/folk.sh).
 import * as THREE from 'three';
 import { HumanAnim } from '../chars/humanAnim';
 import { MOODS, type Line } from '../chars/folk/face';
-import { Draw, DRAW } from '../chars/folk/draw';
 import { makeFolk, type Folk, type Level } from '../chars/folk/folk';
 import { lights } from '../render/lit';
 import { castsDynamic } from '../render/shadows';
+import { buildWeapon } from '../chars/weapons';
+import { BodyDraw } from '../game/body-draw';
+import { BACK, DRAW } from '../game/hands-logic';
 
 const DEG = Math.PI / 180;
 /** where people stand: x, z, the compass bearing the camera looks from, and for a place under a roof a height to drop them from */
 export const SPOTS: Record<string, { x: number; z: number; from: number; y?: number }> = {
   sun: { x: 233, z: 95, from: -22 },
-  // the mine under the mesa: a hanging lamp two metres off, no sky at all
-  lamp: { x: 166.7, z: 76.6, y: 121.5, from: 190 },
+  // the mine under the mesa: a hanging lamp two metres off, no sky at all, and a gallery 38 m long to look down
+  lamp: { x: 166.7, z: 76.6, y: 121.5, from: 220 },
 };
 /** seconds a drawn gun stays on its target */
 const HOLD = 0.6;
@@ -64,7 +66,7 @@ export async function people(): Promise<PeoplePage> {
   const side = new THREE.Vector3(toCam.z, 0, -toCam.x);
   const folks: Folk[] = [];
   const anims: HumanAnim[] = [];
-  const draws: Draw[] = [];
+  const draws: { body: BodyDraw; gun: ReturnType<typeof buildWeapon> }[] = [];
   let clock = -0.5; // seconds into the draw
   const line: Record<string, Line> = {};
   for (const [i, id] of ids.entries()) {
@@ -82,10 +84,16 @@ export async function people(): Promise<PeoplePage> {
     anim.speed = Number(q.get('walk') ?? 0);
     const clip = q.get('clip');
     if (clip) anim.play(clip);
-    if (q.has('draw') || q.has('gun')) {
-      const d = new Draw(f);
-      castsDynamic(d.gun.mesh);
-      draws.push(d);
+    if (id.startsWith('drifter')) anim.loose = 1;
+    if (q.has('seat')) anim.seated = 1;
+    if (q.has('air')) {
+      anim.grounded = false;
+      anim.vy = -11;
+    }
+    if (q.has('draw')) {
+      const gun = buildWeapon('revolvers');
+      castsDynamic(gun.mesh);
+      draws.push({ body: new BodyDraw(f, anim), gun });
     }
     folks.push(f);
     anims.push(anim);
@@ -113,7 +121,12 @@ export async function people(): Promise<PeoplePage> {
     say: () => folks.forEach((f, i) => line[ids[i]!] && f.face.say(line[ids[i]!]!)),
     step(dt) {
       clock += dt;
-      if (clock > DRAW.end / 60 + HOLD + 0.6) clock = -0.4;
+      if (clock > (DRAW.end + BACK.end - BACK.from) / 60 + HOLD + 0.6) clock = -0.4;
+      for (const { body, gun } of draws) {
+        if (clock <= 0) continue;
+        if (clock < DRAW.end / 60 + HOLD) body.at(gun, Math.min(DRAW.end, clock * 60));
+        else if (body.state === 'hold') body.away(gun, () => gun.mesh.removeFromParent());
+      }
       folks.forEach((f, i) => {
         const anim = anims[i]!;
         if (anim.speed) {
@@ -123,7 +136,6 @@ export async function people(): Promise<PeoplePage> {
           f.root.position.y = spot.y ?? g.terrain.heightAt(f.root.position.x, f.root.position.z);
         }
         anim.update(dt);
-        if (q.has('draw') && clock > 0) draws[i]!.pose(clock < DRAW.back / 60 ? clock : Math.max(DRAW.back / 60, clock - HOLD));
         f.root.updateMatrixWorld(true);
       });
       // the camera: at a talker's eye line, or far enough back for the whole of them

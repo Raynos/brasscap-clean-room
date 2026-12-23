@@ -68,6 +68,19 @@ def slim(p, keep, moves=True):
     on /= np.linalg.norm(on, axis=1, keepdims=True) + 1e-12
     ks = cKDTree(np.c_[old, on * .01])
     tri = ks.query(np.c_[c, fn * .01])[1]
+    # a new triangle asks only the garment it came from: a cuff beside a bag must not take the bag's bones
+    was, now = parts_of(F, len(Q)), parts_of(f, len(q))
+    of_old, of_new = was[w[p.T[:, 0]]], now[f[:, 0]]
+    vote = {}
+    for a, b in zip(of_new, of_old[tri]):
+        vote.setdefault(a, {}).setdefault(b, 0)
+        vote[a][b] += 1
+    home = {a: max(v, key=v.get) for a, v in vote.items()}
+    wrong = np.array([home[a] != b for a, b in zip(of_new, of_old[tri])])
+    for b in {home[a] for a in of_new[wrong]}:
+        mine = np.nonzero(of_old == b)[0]
+        ask = np.nonzero(wrong & np.array([home[a] == b for a in of_new]))[0]
+        tri[ask] = mine[cKDTree(np.c_[old, on * .01][mine]).query(np.c_[c, fn * .01][ask])[1]]
     # each corner reads the old triangle its own triangle lies on, so a seam in the picture stays a seam
     corner = q[f].reshape(-1, 3)
     t = np.repeat(tri, 3)
@@ -105,6 +118,24 @@ def slim(p, keep, moves=True):
     out = Piece(corner[one], inv.reshape(-1, 3), N[one], U[one], {k: tame(x)[one] for k, x in p.moves.items()} if moves else {}, **more)
     out.turns = {k: tame(x)[one] for k, x in p.turns.items()} if moves else {}
     return out
+
+
+def parts_of(T, n):
+    """a number for each point: which connected piece it belongs to"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([T[:, :2], T[:, 1:]])
+    return connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(n, n)))[1]
+
+
+def sewn(p):
+    """points that share a place share their bones, or a seam opens when it moves"""
+    _, w = np.unique(np.round(p.P / 1e-4).astype(np.int64), axis=0, return_inverse=True)
+    w = w.ravel()
+    W, much = np.zeros((w.max() + 1, p.more['W'].shape[1])), np.bincount(w).astype(float)
+    np.add.at(W, w, p.more['W'])
+    p.more['W'] = (W / much[:, None])[w]
+    return p
 
 
 class File:
@@ -190,11 +221,14 @@ def sheriff(t, c, level):
     parts = wear.shirt(t, c['shirt']) + wear.waistcoat(t, c['vest'], brass=c['brass'])
     legs = wear.trousers(t, c['trousers'])
     under = [q for q in parts if len(q.T) > 60] + [t.neck]
-    turned = wear.collar(t, drum_of(under), c['shirt'])
-    parts += legs + turned + wear.boots(t, c['boots']) + wear.neckerchief(t, drum_of(under + turned), c['scarf'])
+    scarf = wear.neckerchief(t, drum_of(under), c['scarf'])
+    turned = wear.collar(t, scarf[:2], c['shirt'])
+    for p in turned + scarf:
+        p.fine = True
+    parts += legs + turned + wear.boots(t, c['boots']) + scarf
     d = wear.Drum(legs[0].P, legs[0].T, cz=-.01, low=.8, high=1.1, H=120).ease(3)
     parts += [strap(d, t, .965, .990, .050, .046, c['belt'], out=.009, tilt=.018, n=40 if level < 2 else 20), buckle(d.at(0., .965, .018), [0, 0, 1], .062, .050, .0042, c['brass'], t)]
-    parts += wear.holster(t, c['belt'])
+    parts += wear.holster(t, c.get('holster', c['belt']))
     return parts
 
 
@@ -204,7 +238,7 @@ def drifter(t, c, level):
     parts = under + legs + wear.boots(t, c['boots'], top=.455)
     d = wear.Drum(legs[0].P, legs[0].T, cz=-.01, low=.8, high=1.1, H=120).ease(3)
     parts += [strap(d, t, .975, .990, .046, .046, c['belt'], out=.009, tilt=.012, n=40 if level < 2 else 20), buckle(d.at(0., .975, .018), [0, 0, 1], .064, .054, .0045, c['brass'], t)]
-    parts += wear.holster(t, c['belt'])
+    parts += wear.holster(t, c.get('holster', c['belt']))
     over = coat.coat(t, c['coat'], level)
     cover = joined([Piece(p.P, p.T, p.N) for p in under[:1] + over[:5] + over[7:]])
     drum = wear.Drum(cover.P, cover.T, cz=-.01, low=1.0, high=1.62)
@@ -224,7 +258,25 @@ def parted(pieces):
         p.more['W'] = neck_bones(p.P)
         low = step(1.52, 1.44, p.P[:, 1])[:, None]
         p.more['W'] = p.more['W'] * (1 - low) + bone((2, 1)) * low
-    return joined([p for p in pieces if not any(p is q for q in long_)]), long_
+    worn = [p for p in pieces if not any(p is q for q in long_)]
+    whole = joined(worn)
+    whole.fine = np.concatenate([np.full(len(p.P), getattr(p, 'fine', False)) for p in worn])
+    return whole, long_
+
+
+def open_jaw(d, drop=26.):
+    """a jaw that opens far enough to be seen from a talker's distance: the chin sinks `drop` mm, the lower lip rolls out over it,
+    and the corners of the mouth come in and down, so that an open mouth is an oval and not a wide slit"""
+    P, jaw = d['P'].astype(float), d['m_jaw'].astype(float)
+    chin = (np.abs(P[:, 0]) < 14) & (P[:, 1] < -78) & (P[:, 1] > -98) & (P[:, 2] > 0)
+    now = -np.median(jaw[chin][:, 1])
+    lower = d['m_lowerDown'].astype(float)
+    corner = np.exp(-(((np.abs(P[:, 0]) - 25) / 13) ** 2 + ((P[:, 1] + 65) / 13) ** 2)) * (P[:, 2] > -30)
+    by = jaw * np.clip(drop / max(now, 1), 1, 2) + lower * .45
+    by[:, 0] -= np.sign(P[:, 0]) * corner * 4.5
+    by[:, 1] -= corner * 2.0
+    print(f'the chin sank {now:.0f} mm, now {-np.median(by[chin][:, 1]):.0f}')
+    return by
 
 
 def eye_shapes(info, k):
@@ -236,13 +288,19 @@ def main(person, kind, work, out):
     here = os.path.dirname(os.path.abspath(person))
     d = np.load(f"{work}/{kind}-{who['name']}.npz") if kind != 'F' else None
     planes = kind == 'F'
+    if d is not None:
+        d = {k: d[k] for k in d.files}
+        d['m_jaw'] = open_jaw(d)
     f, info = head.flesh(kind, d)
     size = IRIS / abs(info['eyes'][0][0]) if kind != 'F' else .985
     lash = head.lashes(info, planes=planes)
     skull = hair.Skull(info['P'], info['T'])
     hatted = who.get('hat')
     edge = (lambda P: np.where(np.abs(P[:, 0]) < 200, 52 + 3 * (P[:, 2] + 76) / 110, 52)) if hatted else (lambda P: np.full(len(P), 1e3))
-    locks = hair.tied_back(skull, edge, planes=planes, **who.get('hair', {}))
+    style = dict(who.get('hair', {})) if not planes else {}
+    locks = hair.tied_back(skull, edge, planes=planes, **style)
+    if style.get('shell'):
+        f = joined([f, hair.shell(f)])
     felt = []
     if hatted:
         for fine in (1., .5, .25):
@@ -292,7 +350,7 @@ def main(person, kind, work, out):
         s2 = Solid([(P, T), (worn.P, worn.T)], cell=.011, room=.7)
         bare.more['part'][:, 1] = s2.open(bare.P, bare.N) ** .6
         bare.more['part'][:, 2] = .25
-        worn.more['color'][:, 3] = s2.open(worn.P, worn.N, off=1.5) ** .8
+        worn.more['color'][:, 3] = np.maximum(.42, s2.open(worn.P, worn.N, off=1.5) ** .8)  # (never black: a point under a collar would draw its dark out into the open)
         name = ('near', 'mid', 'far')[level]
         n = levels[level]
         if level == 0:
@@ -303,8 +361,14 @@ def main(person, kind, work, out):
             strands = joined([thin_out(locks, n['hair'], level), lash]) if level == 1 else thin_out(locks, n['hair'], level)
             strands = joined([strands] + plait) if plait else strands
         if n.get('wear'):
-            worn = slim(worn, n['wear'], moves=False)
+            # small things keep their shape near by: a knot is spoilt long before a coat is
+            own = worn.fine
+            if level or not own.any():
+                worn = slim(worn, n['wear'], moves=False)
+            else:
+                worn = joined([slim(take(worn, ~own), n['wear'], moves=False), take(worn, own)])
         full = joined([worn] + felt[level]) if felt else worn
+        full = sewn(full)
         full.U = np.clip(full.U, -60, 60)
         flesh = joined([flesh, slim(bare, n['hands'], moves=level < 2)])
         print(kind, name, dict(flesh=len(flesh.T), hair=len(strands.T), wear=len(full.T)), 'whole', len(flesh.T) + len(strands.T) + len(full.T))

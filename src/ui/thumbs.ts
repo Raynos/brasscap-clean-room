@@ -1,0 +1,221 @@
+// The buttons under the thumbs on a phone, on the page: puts each where its
+// layout says (thumbs-logic.ts), shows those the moment calls for, and runs
+// the wheel. The buttons themselves are hud.ts's, shared with the desktop bar.
+import type { Game } from '../game/game';
+import { gapAhead } from '../game/gap';
+import { input } from '../input';
+import { bus } from '../core/events';
+import { icon } from './icons';
+import { aimDoes, dodgeDoes, LAYOUTS, pickLayout, placeOf, THUMBS, thumbsShown, WHEEL, WHEEL_AT, wheelPick, type Place, type Ride, type ThumbId, type WheelId } from './thumbs-logic';
+
+/** Which elements stand at a place (two where the blade's and the gun's differ). */
+const ELS: Record<Exclude<ThumbId, 'prompt'>, readonly string[]> = {
+  attack: ['attack', 'fire'],
+  aim: ['aim', 'draw'],
+  dodge: ['dodge'],
+  skill1: ['skill1'],
+  skill2: ['skill2'],
+  heal: ['heal'],
+  wheel: ['wheel'],
+};
+const WHEEL_EL: Record<WheelId, string> = { lariat: 'lariat', dynamite: 'dynamite', mount: 'mount', holster: 'holster', reload: 'reload', swap: 'swap' };
+
+export class Thumbs {
+  readonly layout = LAYOUTS[pickLayout(typeof location === 'undefined' ? '' : location.search)];
+  /** What is on the glass now (the checks read it). */
+  shown = new Set<ThumbId>();
+  private on = false;
+  private open = false;
+  private openT = 0;
+  private dodge: 'dodge' | 'jump' = 'dodge';
+  private gap = false;
+  private gapT = 0;
+  private gapHold = 0;
+  private catcher: HTMLElement;
+  private word: HTMLElement;
+  private drag: { id: number; x: number; y: number; was: boolean } | null = null;
+  private key = '';
+
+  constructor(
+    private root: HTMLElement,
+    actions: HTMLElement,
+    private btns: ReadonlyMap<string, HTMLElement>,
+    private prompt: HTMLElement,
+  ) {
+    this.catcher = document.createElement('div');
+    this.catcher.className = 'wheel-catch';
+    this.word = document.createElement('div');
+    this.word.className = 'wheel-word';
+    actions.prepend(this.catcher);
+    actions.append(this.word);
+    this.catcher.addEventListener('pointerdown', () => this.shut());
+    for (const w of WHEEL) this.btns.get(WHEEL_EL[w.id])?.classList.add('wi');
+    // (a tap on one of the wheel's things is a button like any other; the wheel shuts after it)
+    for (const w of WHEEL) this.btns.get(WHEEL_EL[w.id])?.addEventListener('pointerup', () => this.open && this.shut());
+    const b = this.btns.get('wheel');
+    if (b) {
+      b.addEventListener('pointerdown', (e) => {
+        if (!this.on || !input.enabled) return;
+        e.preventDefault();
+        this.drag = { id: e.pointerId, x: e.clientX, y: e.clientY, was: this.open };
+        try {
+          b.setPointerCapture(e.pointerId);
+        } catch {
+          /* the finger is gone already */
+        }
+        if (!this.open) this.show();
+      });
+      b.addEventListener('pointermove', (e) => {
+        if (this.drag?.id === e.pointerId) this.point(wheelPick(e.clientX - this.drag.x, e.clientY - this.drag.y, this.usable));
+      });
+      b.addEventListener('pointerup', (e) => {
+        const d = this.drag;
+        if (d?.id !== e.pointerId) return;
+        this.drag = null;
+        const id = wheelPick(e.clientX - d.x, e.clientY - d.y, this.usable);
+        if (id) {
+          input.inject.tap(WHEEL.find((w) => w.id === id)!.act);
+          this.shut();
+        } else if (d.was) this.shut();
+        else this.point(null);
+      });
+      b.addEventListener('pointercancel', () => {
+        this.drag = null;
+        this.shut();
+      });
+    }
+  }
+
+  /** The dodge button's action now (hud.ts binds it to this). */
+  readonly dodgeAct = () => this.dodge;
+
+  get wheelOpen(): boolean {
+    return this.open;
+  }
+
+  private usable = (id: WheelId): boolean => {
+    const e = this.btns.get(WHEEL_EL[id]);
+    return !!e && !e.classList.contains('hide') && !e.classList.contains('off') && !(id === 'reload' && !this.root.classList.contains('fp'));
+  };
+
+  private show(): void {
+    this.open = true;
+    this.openT = 0;
+    this.root.classList.add('wheel-on');
+    for (const w of WHEEL) {
+      const e = this.btns.get(WHEEL_EL[w.id])!;
+      e.classList.toggle('dim', !this.usable(w.id));
+      // (a second gun has a place only for whoever carries one)
+      e.classList.toggle('wx', w.id === 'swap' && e.classList.contains('hide'));
+    }
+    this.point(null);
+    bus.emit('sfx', { name: 'ui_click' });
+  }
+
+  shut(): void {
+    if (!this.open) return;
+    this.open = false;
+    this.root.classList.remove('wheel-on');
+  }
+
+  private point(id: WheelId | null): void {
+    for (const w of WHEEL) this.btns.get(WHEEL_EL[w.id])!.classList.toggle('at', w.id === id);
+    this.word.textContent = id ? WHEEL.find((w) => w.id === id)!.label : '';
+  }
+
+  /** Put every button where the layout has it; on a desktop, take our marks off. */
+  place(kind: 'portrait' | 'landscape' | 'desktop'): void {
+    this.on = kind !== 'desktop';
+    this.root.classList.toggle('ph', this.on);
+    this.root.classList.remove('lk-disc', 'lk-square', 'lk-plate');
+    this.key = '';
+    this.shut();
+    if (!this.on) {
+      for (const e of this.btns.values()) {
+        for (const k of ['left', 'right', 'bottom', 'width', 'height'] as const) e.style[k] = '';
+        e.classList.remove('off-glass');
+      }
+      return;
+    }
+    this.root.classList.add(`lk-${this.layout.look}`);
+    const side = kind === 'portrait' ? this.layout.tall : this.layout.wide;
+    const put = (e: HTMLElement | null | undefined, p: Place, size = p.w, h = p.h ?? size, ox = 0, oy = 0) => {
+      if (!e) return;
+      const s = e.style;
+      s.width = `${size}px`;
+      s.height = `${h}px`;
+      s.left = p.l !== undefined ? `calc(${p.l + ox - size / 2}px + var(--sl))` : 'auto';
+      s.right = p.l !== undefined ? 'auto' : `calc(${(p.r ?? 0) - ox - size / 2}px + var(--sr))`;
+      s.bottom = `calc(${p.b + oy - h / 2}px + var(--sb2))`;
+    };
+    for (const id of THUMBS) {
+      if (id === 'prompt') put(this.prompt.querySelector<HTMLElement>('.k'), placeOf(side, id));
+      else for (const n of ELS[id]) put(this.btns.get(n), placeOf(side, id));
+    }
+    const words = this.prompt.querySelector<HTMLElement>('.tx');
+    if (words) {
+      words.style.right = `calc(${side.words.r}px + var(--sr))`;
+      words.style.bottom = `calc(${side.words.b}px + var(--sb2))`;
+      words.style.maxWidth = `${side.words.w}px`;
+    }
+    for (const w of WHEEL) put(this.btns.get(WHEEL_EL[w.id]), side.ring, WHEEL_AT.item, WHEEL_AT.item, Math.sin(w.at) * side.ring.w, Math.cos(w.at) * side.ring.w);
+    put(this.word, side.ring, 96, 20);
+  }
+
+  private ride(g: Game): Ride {
+    if (g.horse?.mounted) return 'horse';
+    if (g.train?.driving) return 'cab';
+    if (g.handcar?.riding) return Math.abs(g.handcar.v) < 0.3 ? 'cab' : 'line';
+    if (g.carts?.riding) return 'line';
+    if (g.zipline?.on) return 'wire';
+    if (g.ladders?.on) return 'ladder';
+    return 'none';
+  }
+
+  update(dt: number, g: Game): void {
+    if (!this.on) return;
+    if (this.open) {
+      this.openT += dt;
+      if (this.openT > WHEEL_AT.shut || !input.enabled || g.state.dead) this.shut();
+      else g.slow(WHEEL_AT.slow, 0.05);
+    }
+    const st = g.state;
+    const p = g.player;
+    const ride = this.ride(g);
+    // the edge ahead, felt for ten times a second and held a moment, so the button does not flicker
+    this.gapT -= dt;
+    this.gapHold -= dt;
+    if (this.gapT <= 0) {
+      this.gapT = 0.1;
+      if (ride === 'none' && p.mode === 'move' && p.grounded && gapAhead(g.physics, p.pos.x, p.pos.y, p.pos.z, Math.sin(p.yaw), Math.cos(p.yaw))) this.gapHold = 0.3;
+    }
+    this.gap = this.gapHold > 0;
+    const gun = g.cam.fpTarget > 0.5 || g.combat?.stance === 'gun';
+    const has = (n: string) => !this.btns.get(n)?.classList.contains('hide');
+    const tonic = st.bestTonic();
+    const f = {
+      gun,
+      fight: (g.mobs?.inCombat ?? 0) > 0,
+      prompt: this.prompt.classList.contains('on'),
+      gap: this.gap,
+      marked: !!g.mobs?.underBlow,
+      hurt: st.hp < st.maxHp * 0.75,
+      tonics: tonic ? st.inv.count(tonic) : 0,
+      hasGun: has('holster'),
+      skill1: has('skill1'),
+      skill2: has('skill2'),
+      ride,
+    };
+    this.dodge = dodgeDoes(f) as 'dodge' | 'jump';
+    this.shown = thumbsShown(f);
+    const key = `${[...this.shown].join()}|${gun}|${this.dodge}`;
+    if (key === this.key) return;
+    this.key = key;
+    for (const id of THUMBS) if (id !== 'prompt') for (const n of ELS[id]) this.btns.get(n)?.classList.toggle('off-glass', !this.shown.has(id) || (n === 'draw' && aimDoes(gun) !== 'holster') || (n === 'aim' && aimDoes(gun) !== 'aim'));
+    const d = this.btns.get('dodge');
+    if (d && d.dataset.does !== this.dodge) {
+      d.dataset.does = this.dodge;
+      d.querySelector('svg')!.outerHTML = icon(this.dodge === 'jump' ? 'jump' : 'roll');
+    }
+  }
+}

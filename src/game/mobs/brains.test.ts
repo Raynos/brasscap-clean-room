@@ -694,6 +694,35 @@ describe('bosses', () => {
     expect(m.burrowed).toBe(false);
   });
 
+  it('the Silver Queen in the tunnel: one bite and no other, only from close behind, a second and a half in the coming', () => {
+    const { m, b } = setup('boss_silver_queen');
+    m.player.z = 12;
+    m.player.y = 4;
+    m.mem.bore = 1;
+    m.mem.near = 0;
+    run(m, b, 6);
+    expect(m.attacks.length).toBe(0);
+    m.mem.near = 1;
+    run(m, b, 30);
+    // about one every five seconds, and time between them to hit her
+    expect(m.attacks.length).toBeGreaterThan(4);
+    expect(m.attacks.length).toBeLessThan(9);
+    for (const x of m.attacks) {
+      expect(x.a).toMatchObject({ kind: 'aoe', anim: 'bite' });
+      expect(x.a.windup).toBeGreaterThanOrEqual(1.5);
+      expect(x.a.recover).toBeGreaterThan(2);
+    }
+  });
+
+  it('every blow of the Silver Queen is a full second in the coming, to the last of her', () => {
+    const { m, b } = setup('boss_silver_queen');
+    m.player.x = 15;
+    run(m, b, 90, (mm) => {
+      mm.hp = Math.max(0.05, 1 - mm.time / 60);
+    });
+    expect(Math.min(...m.attacks.map((x) => x.a.windup ?? 0))).toBeGreaterThanOrEqual(1);
+  });
+
   it('duelists sidestep when shot', () => {
     for (const id of ['boss_hanged_judge', 'boss_gentleman_ash']) {
       const { m, b } = setup(id);

@@ -611,7 +611,7 @@ export class CameraRig {
       this.heroSeeThrough = see;
       for (const m of this.heroMats) {
         m.transparent = see;
-        (m as unknown as { opacityNode: unknown }).opacityNode = see ? (m as THREE.ShaderMaterial).uniforms.uOpacity : null;
+        (m as unknown as { opacityNode: unknown }).opacityNode = see ? ((m as THREE.ShaderMaterial).uniforms.uOpacity as { node?: unknown }).node ?? (m as THREE.ShaderMaterial).uniforms.uOpacity : null;
         m.needsUpdate = true;
       }
     }
