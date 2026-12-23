@@ -13,6 +13,7 @@ import { BUGLE, cutUrl, issues } from '../game/extras/editions';
 import './timetable.css';
 import { dailyNotice } from './notices';
 import { PanelFocus } from './panel-focus';
+import { GunGuide } from './gun-guide';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
@@ -760,8 +761,10 @@ export class Panels {
   }
 
   /** Draw the HUD minimap (e.g. hud.miniCanvas, size = its pixel width). */
-  drawMinimap(ctx: CanvasRenderingContext2D, size: number): void {
+  private readonly guide = new GunGuide();
+  drawMinimap(ctx: CanvasRenderingContext2D, size: number, yaw = this.deps.player.yaw): void {
     this.syncMarks();
+    if (this.root.parentElement) this.guide.update(this.root.parentElement, this.wps, this.deps.player.pos, yaw);
     this.map.drawMini(ctx, size, this.deps.player, this.marks, this.wps, this.pins);
   }
 
