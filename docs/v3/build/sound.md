@@ -13,8 +13,7 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
 - **Scenes.** The opening and the Director's eight have their sounds on named
   marks. In Bess, Hobb and Crowe all else sinks before each small sound.
 - **Guns** are recorded, one bang a shot, and the canyon answers from where its
-  walls stand. The ground decides the boot and the hoof.
-- **Creatures** sound when they strike: coyote, wyrm, crawler, cougar.
+  walls stand. The ground decides the boot; creatures sound when they strike.
 - **Voices.** Quests 1 to 4, the raid, and the lines of the eight scenes: 123
   files. A line stays up until its voice is done. Files are fetched before they
   are wanted: by quest step, by scene, and from 25 m as you walk up.
@@ -37,27 +36,28 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
   before and 0.11 s after, words right to the Whisper check.
 - **Files today:** 2.3 MB in `public/audio` and 3.1 MB of voices, 2.8 MB of
   them for one player. No sound file before the tap, 134 kB before the game.
-- **Memory:** 6 to 7 MB decoded in a fight and in the opening, measured before
-  the newest recordings. Recorded lines add 8 MB at most, and are counted.
+- **Memory:** 6 to 7 MB decoded in a fight, before the newest recordings.
 
 ## What a phone may fetch and hold
 
-24 MB decoded; 12 MB fetched in one sitting of up to two hours; 18 MB for the
-whole main story. The Lead set this on 23 December in place of "12 MB to fetch".
-The story was 16 at first, on an estimate of mine that was too low. Estimates:
+24 MB decoded; 12 MB fetched in one sitting of up to two hours; 20 MB for the
+whole main story. **Changed by the Lead on 23 December**, from "12 MB to fetch":
+the story was 16, then 18, on estimates of mine that were too low, and is 20
+because a loop heard as one now lasts a minute. It does not move again: if the
+sum is higher, something gets smaller. Estimates, nothing measured yet:
 
 | What one phone fetches        | Limit | Estimate |
 |-------------------------------|-------|----------|
 | Quests 1 to 6 in one sitting  | 12 MB | 11.5 MB  |
 | Quests 10 to 13 in one        | 12 MB | 11.2 MB  |
-| Whole main story              | 18 MB | 19.6 MB  |
+| Whole main story              | 20 MB | 19.6 MB  |
 
-The whole story is **1.6 MB over**: voices 7.8, music 10, effects 1.8. No loop
-is under 60 s if it is heard as one. Side quest talk adds 4.9. To be measured.
+Voices 7.8, music 10, effects 1.8. Side quest talk adds 4.9. The theme stays at
+53 s, because a longer loop of it joins badly.
 
 ## What is still wrong
 
-- iPhones before iOS 16.4: the ring switch may mute the game.
+- Before iOS 16.4 the ring switch may mute the game.
 - In the opening, the "m" of "Sam!" (1.04) ends under the fourth whistle.
 - The hat scene is being made new; its skip check has to be run on that.
 - Howl, snort and saloon: the takes were bad, so they are still made in code.
@@ -65,9 +65,9 @@ is under 60 s if it is heard as one. Side quest talk adds 4.9. To be measured.
 
 ## What is next
 
-Music for fight, train and Queen; boots, blows and pain; five new voices and
-quests 5 to 11; horse and bell; seven tracks; four beds and doors; quests 12
-and 13; side quest talk. Then memory and download again with everything in.
+Music for fight, train and Queen; boots, blows and pain; new voices and quests 5
+to 11, and with them the sitting of quests 1 to 6 is measured; horse and bell;
+seven tracks; beds and doors; quests 12 and 13; side quest talk; the whole sum.
 
 ## Tools, in `tools/audio/`
 
