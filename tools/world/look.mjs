@@ -123,16 +123,20 @@ try {
         const frame = () => new Promise((r) => requestAnimationFrame(r));
         for (let i = 0; i < ${WAIT}${s.storm ? ' + 120' : ''}; i++) await frame();
         G.cost?.reset();
-        const D = [], T = [];
+        const D = [], T = [], T0 = [];
+        // (an ordinary frame first; then the dearest, the still shadow map drawn with the moving one)
+        for (let i = 0; i < 12; i++) { sh.__near = 0; await frame(); if (sh.__near) T0.push(G.stat.tris); }
+        sh.eager = true; G.cost?.reset(); await frame(); await frame();
         for (let i = 0; i < 24; i++) { sh.__near = 0; await frame(); if (sh.__near) { D.push(G.stat.draws); T.push(G.stat.tris); } }
         const med = (x) => x.sort((p, q) => p - q)[x.length >> 1] ?? 0;
+        sh.eager = false;
         const mem = G.renderer.info.memory;
-        return { draws: med(D), tris: med(T), n: D.length, mem: JSON.parse(JSON.stringify(mem)), cost: G.cost ? G.cost.table() : '' };
+        return { usual: med(T0), draws: med(D), tris: med(T), n: D.length, mem: JSON.parse(JSON.stringify(mem)), cost: G.cost ? G.cost.table() : '' };
       })()`, 120000);
       writeFileSync(join(OUT, `${name}-${v}.jpg`), await P.shot(w, h, v === 'p' ? 0.75 : 1, 88));
       if (COST) writeFileSync(join(OUT, `${name}-${v}.cost.txt`), st.cost + '\n');
       const MB = (b) => (b === undefined ? '' : (b / 1048576).toFixed(1));
-      rows.push([v, name, st.draws, st.tris, MB(st.mem.total), MB(st.mem.texturesSize), MB(st.mem.attributesSize)].join('\t'));
+      rows.push([v, name, st.draws, st.tris, MB(st.mem.total), MB(st.mem.texturesSize), MB(st.mem.attributesSize), st.usual].join('\t'));
       console.log(rows[rows.length - 1]);
     }
     writeFileSync(join(OUT, `mem-${v}.json`), JSON.stringify(await P.eval('JSON.parse(JSON.stringify(__bc.game.gfx.renderer.info.memory))'), null, 1));

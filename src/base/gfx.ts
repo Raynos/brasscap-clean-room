@@ -30,6 +30,7 @@ import { boundMovers, footprints } from '../render/movers';
 import { smallBase } from '../world/small';
 import { terrainBase } from '../world/terrain';
 import { air, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './air';
+import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
 import { litNode, surface } from './mat';
@@ -57,6 +58,9 @@ export interface Tier {
   clustered: boolean;
 }
 
+/** The layers of the shadow maps: whatever is on one of them casts. */
+const CASTS = (1 << LAYER_SHADOW_NEAR) | (1 << LAYER_SHADOW_FAR) | (1 << LAYER_SHADOW_MOVE);
+
 export function pickTier(): Tier {
   const small = Math.min(innerWidth, innerHeight) < 600;
   const phone = q.get('tier') ? q.get('tier') === 'phone' : isTouch && small;
@@ -66,7 +70,7 @@ export function pickTier(): Tier {
       maxDpr: 2,
       shadows: [
         // the near map holds what stands within 40 m of the drifter toward the sun (?reach=0: all of it)
-        { radius: 40, size: 2048, every: 2, bias: -0.0004, normalBias: 0.06, reach: Number(q.get('reach') ?? 40), behind: 60 },
+        { radius: 40, size: 2048, every: 2, bias: -0.0004, normalBias: 0.06, reach: Number(q.get('reach') ?? 40), behind: 60, moving: q.has('onemap') ? 0 : 1536 },
         { radius: 0, size: 2048, every: 0, bias: -0.0006, normalBias: 0.6 },
       ],
       screen: 'none',
@@ -80,7 +84,7 @@ export function pickTier(): Tier {
     shadows: [
       // (each near map holds the casters close by, and reads the zone map for the cliffs beyond: that
       // is what lets the evening glow tell a post's shadow from a mesa's, see SunShadowNode)
-      { radius: 24, size: 2048, every: 1, bias: -0.0003, normalBias: 0.04, reach: 40, behind: 60 },
+      { radius: 24, size: 2048, every: 1, bias: -0.0003, normalBias: 0.04, reach: 40, behind: 60, moving: q.has('onemap') ? 0 : 1536 },
       { radius: 100, size: 2048, every: 5, bias: -0.0004, normalBias: 0.14, reach: 70, behind: 110 },
       { radius: 0, size: 4096, every: 0, bias: -0.0006, normalBias: 0.45 },
     ],
@@ -316,7 +320,7 @@ export class BaseGfx {
     this.scene.traverse((o: any) => {
       if (!o.isMesh && !o.isPoints) return;
       const mat = o.material;
-      o.castShadow = (o.layers.mask & 6) !== 0 && !(mat && mat.transparent);
+      o.castShadow = (o.layers.mask & CASTS) !== 0 && !(mat && mat.transparent);
       o.receiveShadow = true;
       if (!o.isPoints || !mat || !mat.isShaderMaterial || o.userData.based) return;
       o.userData.based = true;

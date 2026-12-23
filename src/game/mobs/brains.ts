@@ -1174,6 +1174,9 @@ const croweFight: Fight = (m) => {
 
 const QUEEN_LINES = ['*a shriek like tearing steel*', '*the Queen dives beneath the rails*', '*silver blazing, the Queen rises for the last time*'];
 
+/** Down the roofs at whoever is on them: a second and a half to be off the spot, then her teeth are in the car and she is there to be hit. */
+const BORE_BITE: Attack = { kind: 'aoe', anim: 'bite', windup: 1.5, recover: 2.2, radius: 2.3, mult: 1.6, at: 'player', knockback: 3, armored: true };
+
 /**
  * The Silver Queen hunts the train. She does not walk: the hunt (game/queen.ts)
  * carries her along in the ground beside the line, on the side `mem.side`
@@ -1190,6 +1193,15 @@ const queenFight: Fight = (m) => {
     m.script('queen:driven_off', p - 1);
   });
   if (m.busy) return;
+  if (mem.bore === 1) {
+    // under the rock with the train: she lies along the cars behind the drifter, and bites down the roofs.
+    // (the hunt brings her up, `near`, and takes her away again)
+    m.facePlayer();
+    if (mem.near === 1 && m.burrowed) m.burrow(false);
+    // (the next is a breath after she has drawn back, not on the heels of it)
+    if (mem.near === 1 && mem.off !== 1 && ready(m) && fire(m, BORE_BITE)) mem.cd = m.time + BORE_BITE.windup + BORE_BITE.recover + rand(m, 0.9, 1.7);
+    return;
+  }
   if (mem.off === 1) {
     if (!m.burrowed) m.burrow(true);
     if (!m.burrowed) return;
@@ -1213,7 +1225,7 @@ const queenFight: Fight = (m) => {
   const e = ph >= 3 ? 0.8 : 1;
   const a = choose(m, [
     // silver, lobbed onto the roofs
-    { a: { kind: 'spit', windup: 1.0 * e, recover: 0.8, speed: 20, radius: 1.5, mult: 0.7, count: 3 + ph, fan: 28 + 8 * ph, arc: true }, w: 3, max: 1e3 },
+    { a: { kind: 'spit', windup: 1, recover: 0.8, speed: 20, radius: 1.5, mult: 0.7, count: 3 + ph, fan: 28 + 8 * ph, arc: true }, w: 3, max: 1e3 },
     // the whole length of her, down across the car
     { a: { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: 1.1, radius: 3.4, mult: 1.6, at: 'player', knockback: 2.5, armored: true }, w: 3, max: 1e3 },
   ]);
