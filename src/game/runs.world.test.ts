@@ -88,7 +88,8 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
       expect(s.rail, say(s)).toBe(true);
       expect(s.drop, say(s)).toBeGreaterThan(GUARD.drop);
     }
-    expect(r.metres).toBeGreaterThan(2000);
+    // (2000 until 2026-12-23: metres flown off an open rim counted as run. With the rims closed he makes 1977.)
+    expect(r.metres).toBeGreaterThan(1950);
   }, 900_000);
 
   it('a guard on flat ground is no guard over a drop, and nor is a wall at an edge', () => {
@@ -176,7 +177,8 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
       expect(s.rail, say(s)).toBe(true);
       expect(s.drop, say(s)).toBeGreaterThan(GUARD.drop);
     }
-    expect(r.metres).toBeGreaterThan(2500);
+    // (2500 until 2026-12-23, for the same reason: 2466 with the rims closed, 2496 without the new guards)
+    expect(r.metres).toBeGreaterThan(2440);
   }, 900_000);
 
   describe('on the mare', () => {
