@@ -47,3 +47,20 @@ The painting brings the river and lift closer. The actual gorge puts
 the approach camera against the bank. Its cut still shows under the
 near rail at the bottom of the tall view. The glass is dimmer than the
 lamps, particularly through the haze.
+
+## Ballast and the wet hollow
+
+[Simulated phone](choices/halt/bed-phone.jpg) ·
+[Desktop](choices/halt/bed-desktop.jpg)
+
+The two grades have separate shoulders. The spur crosses open timber
+where the bank drops. In the gap between tracks the hollow uses Main
+Street’s wet rim and sky. Its broken amber streak is painted into the
+water along the line to the door. The shape still looks smooth up close.
+
+The same three cells grew from 14,342 to 17,750 triangles. The 71 solids
+and 40 placements match. Approach and platform draws stayed at 131 and
+128 on the simulated phone and 177 and 321 on desktop. Both consoles were
+clear. The lower row uses the grade, hollow and cross views. After these
+shots a height limit kept chips and the high bank below the tie tops.
+The check away from both pools and the new cliff light are pending.
