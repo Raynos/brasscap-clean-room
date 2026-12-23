@@ -149,5 +149,30 @@ export class Nine {
       for (const w of this.who) w.a.root.visible = up;
     }
     if (up) for (const w of this.who) if (w.clip) w.a.anim.scrub(w.clip, Math.min(0.999, on / LOOKS));
+    if (up && this.rise) this.who.forEach((w, i) => this.stand(w.a, i, this.rise!(i)));
+  }
+
+  /** At the Halt: seconds since each of them was called (less than nothing: not yet). They get up, and go down the aisle to the far door. */
+  rise: ((i: number) => number) | null = null;
+  private stand(a: Actor, i: number, s: number): void {
+    if (s <= 0) return;
+    const seat = this.room.seats[i]!;
+    if (a.anim.seat) {
+      a.anim.seat = null;
+      a.anim.stop(NINE[i]!.sit);
+      feel(a.human, MOODS.plain!, [0, 0]);
+    }
+    // a step out from the bench, a turn, and after the others
+    const out = THREE.MathUtils.smoothstep(s, 0.15, 0.9);
+    const walk = Math.max(0, s - 0.95);
+    const z = seat.z + 1.15 * walk;
+    a.at(seat.x * (1 - 0.62 * out), seat.y - BENCH, Math.min(z, 5.2), seat.yaw * (1 - THREE.MathUtils.smoothstep(s, 0.5, 1.1)));
+    a.anim.speed = walk > 0 && z < 5.2 ? 1.15 : 0;
+    a.root.visible = this.shown && z < 5.1;
+  }
+
+  /** Whoever has been built, in seat order. */
+  each(f: (a: Actor, i: number) => void): void {
+    this.who.forEach((w, i) => f(w.a, i));
   }
 }

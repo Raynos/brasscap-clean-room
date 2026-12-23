@@ -2793,7 +2793,6 @@ ul.leg li {
   letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--brass);
-  transition: opacity 0.15s;
 }
 .dl-more i {
   width: 0;
@@ -2802,9 +2801,6 @@ ul.leg li {
   border-right: 6px solid transparent;
   border-top: 8px solid var(--brass-hi);
   animation: pnBob 0.9s ease-in-out infinite alternate;
-}
-.pn-dlg.typing .dl-more {
-  opacity: 0.25;
 }
 @keyframes pnBob {
   to {

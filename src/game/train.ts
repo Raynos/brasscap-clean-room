@@ -8,6 +8,7 @@
 // the change since last frame, and draws the cars there; `update` then asks
 // for the next transform. Rider, colliders and meshes always agree.
 import * as THREE from 'three';
+import { trainClimb } from '../chars/trainClimb';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUP, GROUPS_PLATFORM, RAPIER } from '../physics/physics';
@@ -21,7 +22,7 @@ import type { Path } from '../world/spline';
 import type { Game, System } from './game';
 import type { MobFrame } from './mobs/mob';
 import { MOVE } from './player';
-import { Holds } from './train-hold';
+import { Holds, aloft, overDeck } from './train-hold';
 
 /** Query filter: platforms only. */
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
@@ -561,6 +562,7 @@ export class Train implements System {
     // time in the air: enough to clear the height, longer for a long reach
     const T = THREE.MathUtils.clamp(0.42 + Math.max(0, dy) * 0.11 + dist * 0.03, 0.45, 0.95);
     const vy = dy / T + 0.5 * MOVE.gravity * T;
+    if (dy > 1.3 && (this.riding || this.airborneFrom)) pl.anim.trainClimb = trainClimb(v.node, v.model.kind, local.z, T);
     this.velocity(v, _w);
     pl.platformVel.copy(_w);
     pl.launch((_d.x - pl.pos.x) / T, vy, (_d.z - pl.pos.z) / T, T + 0.25);
@@ -618,6 +620,13 @@ export class Train implements System {
       const c = Math.cos(dyaw);
       const s = Math.sin(dyaw);
       pl.carry(was.pos.x + rx * c + rz * s, pl.pos.y + (was.pos.y - was.ppos.y), was.pos.z - rx * s + rz * c, dyaw);
+      this.g.cam.director.carry(dyaw);
+    } else if (this.airborneFrom && pl.mode === 'move') {
+      // (in the air over a car on a bend: round with it, as well as along)
+      const v = this.airborneFrom;
+      const dyaw = Math.atan2(Math.sin(v.yaw - v.pyaw), Math.cos(v.yaw - v.pyaw));
+      const o = aloft(pl.pos.x - v.ppos.x, pl.pos.z - v.ppos.z, dyaw);
+      pl.carry(pl.pos.x + o.x, pl.pos.y, pl.pos.z + o.z, dyaw);
       this.g.cam.director.carry(dyaw);
     }
   }
@@ -694,6 +703,17 @@ export class Train implements System {
         g.vfx.dust(pl.pos, 3);
       } else {
         this.velocity(this.airborneFrom, pl.platformVel);
+        // (with Bess on the train a jump is over a barrel, and not a way off)
+        const bess = g.trainFight?.bess;
+        if (bess && !bess.dead && this.safeOn === this.airborneFrom && pl.mode === 'move') {
+          this.toLocal(this.airborneFrom, pl.pos, _v);
+          const deck = this.airborneFrom.model.decks.find((d) => Math.abs(d.y - this.safe.y) < 0.5 && _v.z > d.minZ && _v.z < d.maxZ);
+          const x = deck && _v.y > this.safe.y - 0.4 ? overDeck(_v.x, deck) : _v.x;
+          if (x !== _v.x) {
+            this.toWorld(this.airborneFrom, _v.setX(x), _w);
+            pl.carry(_w.x, pl.pos.y, _w.z, 0);
+          }
+        }
         // a jump off the end of a car that would come down short is given the stride it lacks
         if (this.safeOn === this.airborneFrom) this.hopAcross(this.airborneFrom, 'air');
       }

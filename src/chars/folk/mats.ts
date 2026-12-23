@@ -292,6 +292,7 @@ export function hairMaterial(file, h, tier) {
   const brow = step(6.5, col).mul(step(col, 7.5));
   const st = vec2(min(col, 7).add(s.x.mul(0.96).add(0.02)).div(8), s.y);
   const lockTex = texture(file.locks, st);
+  m.locks = lockTex;
   const along = normalize(transformNormalToView(varying(attribute('along', 'vec3'))));
   const strands = info.planes ? float(0.5) : fabric(vec2(s.x.mul(9), s.y.mul(0.5)), 6).r;
   const bright = mix(lockTex.r, mix(0.25, 0.8, strands), solid);

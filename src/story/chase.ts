@@ -19,6 +19,8 @@ export class Chase {
   private s = 0;
   private t = 0;
   private near = 0;
+  private readonly lastPlayer = new THREE.Vector3();
+  private following = 0;
   private yaw = 0;
   private said = 0;
   private shots = 0;
@@ -37,8 +39,10 @@ export class Chase {
 
   get caught(): boolean { return this.near >= HOLD; }
 
-  /** One moving mark for the pursuit, then the actual leather bag. */
+  /** Find the bay first, then the rider, then the leather bag. */
   get at(): THREE.Vector3 | undefined {
+    const h = this.g.horse;
+    if (!this.caught && this.st.step('mq03') === 3 && h.present && !h.mounted) return h.pos;
     if (!this.body || this.over > 0) return;
     return this.thrown ? this.bag : this.pos;
   }
@@ -80,7 +84,18 @@ export class Chase {
     this.t += dt;
     const gap = Math.hypot(pl.x - this.pos.x, pl.z - this.pos.z);
     this.shootBack(dt, gap);
-    const speed = Math.min(pace(this.t, gap), this.aim > 0 ? 5.2 : Infinity);
+    // He can lap the ranch before the player even finds the bay. Check his
+    // horse short of someone waiting in the road. A return from Unstuck or
+    // a load isn't pursuit. Foot and mounted movement both count.
+    const travel = Math.hypot(pl.x - this.lastPlayer.x, pl.z - this.lastPlayer.z);
+    this.lastPlayer.copy(pl);
+    if (g.state.dead || travel > 24 * dt || Math.abs(pl.y - this.pos.y) > 3) this.following = 0;
+    else this.following = travel > 0.65 * dt ? 0.18 : Math.max(0, this.following - dt);
+    let speed = Math.min(pace(this.t, gap), this.aim > 0 ? 5.2 : Infinity);
+    if (!this.following && gap < REACH + 8) {
+      const next = runAt(this.s + speed * dt);
+      if (Math.hypot(next.x - pl.x, next.z - pl.z) < gap) speed = Math.min(speed, Math.max(0, gap - REACH - 2.5) * 1.8);
+    }
     this.s += speed * dt;
     const p = runAt(this.s);
     const d = Math.atan2(Math.sin(p.yaw - this.yaw), Math.cos(p.yaw - this.yaw));
@@ -95,7 +110,7 @@ export class Chase {
       if (!this.aim) this.body.man.anim.play('foreman_look', { exclusive: false });
       this.st.bark('3.13');
     }
-    this.near = gap < REACH && !g.state.dead ? this.near + dt : 0;
+    this.near = gap < REACH && this.following > 0 ? this.near + dt : 0;
     // Save distance along the measured run, never arbitrary world coordinates.
     g.state.setFlag('chase:s', this.s);
     g.state.setFlag('chase:time', this.t);
@@ -111,6 +126,8 @@ export class Chase {
     this.t = Number(g.state.getFlag('chase:time')) || 0;
     this.shots = Number(g.state.getFlag('chase:shots')) || 0;
     this.near = down || g.state.getFlag('chase:down') ? HOLD : 0;
+    this.lastPlayer.copy(g.player.pos);
+    this.following = 0;
     this.yaw = runAt(this.s).yaw;
     this.ride(pace(this.t, 0), 0, 1 / 60);
     if (this.caught) return;

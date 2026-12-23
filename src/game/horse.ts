@@ -857,6 +857,16 @@ export class Horse implements System {
     return !!this.g.physics.raycast(_d, _up, 40, QUERY_WORLD_ONLY);
   }
 
+  /** While the catch insert hides her, leave the approach to the other saddle open. */
+  clearSaddle(bag: THREE.Vector3): void {
+    if (!this.present || this.mounted || this.state === 'vault' || this.g.state.dead) return;
+    const p = this.g.player.pos;
+    if (this.pos.distanceToSquared(p) > 9 * 9 && this.pos.distanceToSquared(bag) > 6 * 6) return;
+    const yaw = Math.atan2(bag.x - p.x, bag.z - p.z);
+    const sides = spotsBehind(p.x, p.z, yaw, [5, 7, 9], [90, -90, 64, -64, 112, -112]);
+    this.waitAt(sides.map(({ x, z }) => ({ x, z, yaw })), p.y);
+  }
+
   /** Left to wait at the first of these places she can stand (feet near `py`), out of the way of a duel. */
   waitAt(spots: readonly { x: number; z: number; yaw: number }[], py: number): boolean {
     if (!this.owned || this.mounted) return false;

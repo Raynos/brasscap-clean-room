@@ -777,7 +777,7 @@ export class AudioBridge implements System {
   // ------------------------------------------------------------ plumbing
 
   private play(name: SfxName, o: { pos?: V3; vol?: number; pitch?: number; delay?: number; scene?: boolean } = {}): void {
-    if (this.still && !o.scene) return;
+    if (!o.scene && (this.still || NOT_HERE[this.scene.id]?.has(name))) return;
     const t = nowSec();
     const gap = GAP[name] ?? DEFAULT_GAP;
     const prev = this.last.get(name);

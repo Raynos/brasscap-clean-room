@@ -2,16 +2,18 @@
 // between workers. Coordinates are metres in the worker's frame, +z forward.
 import * as THREE from 'three';
 import { MeshBuilder } from './build';
+import { handTools, type HandJob } from './handWork';
 import { makeLit } from '../render/lit';
 
 export const JOBS = ['sweep', 'crate', 'wipe', 'smoke', 'paper', 'hammer', 'saw', 'pump', 'cards', 'horse'] as const;
 export type Job = typeof JOBS[number];
+export type Task = Job | HandJob;
 const pine = 0xc08349, oak = 0x744626, dark = 0x41271d, steel = 0x455057, brass = 0xd69849;
 const paper = 0xf7e2b0, red = 0xa63523, blue = 0x48747a;
-const cache = new Map<Job, THREE.BufferGeometry[]>();
+const cache = new Map<Task, THREE.BufferGeometry[]>();
 let material: THREE.ShaderMaterial | undefined;
 
-function build(job: Job) {
+function build(job: Task) {
   const tool = new MeshBuilder(), extra = new MeshBuilder();
   switch (job) {
     case 'sweep':
@@ -72,11 +74,13 @@ function build(job: Job) {
       tool.box(0,0,.039,.14,.078,.043,oak).box(0,0,.069,.132,.071,.018,0xd3ad69);
       tool.box(0,0,0,.104,.041,.042,dark);
       break;
+    default:
+      handTools(job, tool, extra);
   }
   return [tool,extra].map(m=>m.geometry());
 }
 
-export function workTools(job: Job) {
+export function workTools(job: Task) {
   let shapes = cache.get(job);
   if (!shapes) cache.set(job, shapes = build(job));
   material ??= makeLit({ rim:.25 });

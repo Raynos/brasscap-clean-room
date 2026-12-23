@@ -66,6 +66,17 @@ describe('which buttons show', () => {
   });
 });
 
+it('keeps the resting left thumb on the stick when the tonic appears', () => {
+  for (const [w,h] of SCREENS) {
+    for (const key of ['heal','wheel','dodge'] as const) {
+      const b = boxOf(LAYOUTS[1].tall.at[key], w, h);
+      for (const y of [h-160, h-219, h-265]) {
+        expect(y + 10, key).toBeLessThan(b.y);
+      }
+    }
+  }
+});
+
 describe.each([1, 2, 3] as const)('layout %i', (k) => {
   const l = LAYOUTS[k];
   const round = l.look === 'disc';

@@ -67,6 +67,11 @@
   color: #fff2d2;
 }
 #ui.ph:not(.desktop) .tracker.rpg { min-height: 48px; }
+#ui:is(.ph,.desktop) .tracker.rpg[style*="--turn"] .q:first-child[data-q="mq01"]::before {
+  width: 15px; height: 17px; left: 4px; top: 6px;
+  clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
+  transform: rotate(var(--turn));
+}
 #ui.ph:not(.desktop) > .plate::after {
   content: '';
   position: absolute;
@@ -99,6 +104,12 @@
 #ui.ph.portrait .target.on { width: 75vw; }
 #ui.ph.portrait .bossbar.on { top: calc(124px + var(--st)); }
 #ui.ph.portrait .target.on { top: calc(163px + var(--st)); }
+/* phone.css has a more specific rule for two bars than for one.
+   Keep room for the brass rim and the second name in either orientation. */
+#ui.ph.portrait:not(.desktop):has(.bossbar.on) .target.on { top: calc(172px + var(--st)); }
+#ui.ph.landscape:not(.desktop):has(.bossbar.on) .target.on { top: calc(58px + var(--st)); }
+#ui.ph.portrait:has(.bossbar.on):has(.target.on) { --row-say: 214px; }
+#ui.ph.landscape:has(.bossbar.on):has(.target.on) { --row-say: 100px; }
 #ui.ph.portrait:not(.desktop) { --row-say: 205px; }
 #ui.ph.landscape:not(.desktop) { --row-say: 90px; }
 #ui .rider-fx, #ui .foe-fx {
@@ -111,6 +122,12 @@
   text-align: center;
 }
 #ui :is(.rider-fx, .foe-fx):empty { display: none; }
+/* Give a short opening like Staggered the name's space above the same
+   health bar. A boss without a target frame keeps its own status line. */
+#ui .target .state:empty,
+#ui .target .nm:first-child:has(+ .state:not(:empty)),
+#ui .target.on ~ .foe-fx { display: none; }
+#ui .target .nm.state { color: #ffbd98; }
 #ui .foe-fx { color: #ffbd98; left: 50%; transform: translateX(-50%); }
 #ui.desktop .rider-fx {
   bottom: calc(142px * var(--k));
@@ -192,7 +209,8 @@
 }
 @keyframes still-message { 0%, 85% { opacity: 1; } 100% { opacity: 0; } }
 #ui .gun-guide { display: none; }
-#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]) {
+#ui.ph.fp:not(.desktop,.fallen) .gun-guide:not([hidden]),
+#ui:not(.fallen,.bn) .gun-guide.opening-guide:not([hidden]) {
   position: absolute;
   display: flex;
   align-items: center;
@@ -211,6 +229,7 @@
   clip-path: polygon(50% 0, 100% 100%, 50% 74%, 0 100%);
 }
 #ui .gun-guide.left { left: calc(6px + var(--sl)); }
+#ui .gun-guide.opening-guide i { width: 24px; height: 26px; }
 #ui .gun-guide.right { right: calc(6px + var(--sr)); flex-direction: row-reverse; }
 #ui.ph.fp .gun-guide.ahead { right: calc(12px + var(--sr)); top: calc(62px + var(--st)) !important; }
 

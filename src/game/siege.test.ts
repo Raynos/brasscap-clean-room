@@ -1,4 +1,4 @@
-import { afterEach, expect, it } from 'vitest';
+import { afterEach, expect, it, vi } from 'vitest';
 import { Vector3 } from 'three';
 import { bus } from '../core/events';
 import { POIS } from '../world/pois';
@@ -92,6 +92,8 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     const aPlayer = a.player.pos;
     const nearest = live().sort((a, b) => a.pos.distanceToSquared(aPlayer) - b.pos.distanceToSquared(aPlayer))[0]!;
     expect(log.waypoints().find((w) => w.questId === 'mq03')).toMatchObject({ x: nearest.x, z: nearest.z });
+    const holster = vi.spyOn(a.g.combat, 'putAway');
+    const turn = vi.spyOn(a.cam.director, 'follow');
     for (let i = 0; i < 8; i++) {
       const m = live().find((m) => m.aggro) ?? live()[0]!;
       expect(a.mobs.foeAt(m.spawnId)).toBe(m.wpos);
@@ -106,6 +108,10 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     expect(peak()).toBe(4);
     expect(log.objectiveIndex('mq03')).toBe(3);
     expect(shots).toContain('door');
+    expect(holster).toHaveBeenCalledOnce();
+    const first = turn.mock.calls[0]!;
+    expect(first[0]).toBe('play');
+    expect(first[1]).toBeCloseTo(Math.atan2(447.66 - aPlayer.x, 248.75 - aPlayer.z), 1);
     expect(a.g.gfx.scene.getObjectByName('Lazy K front door')).toBeTruthy();
     a.g.time += 90;
     tick(15);
@@ -121,6 +127,31 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     tick(60);
     expect(live()).toHaveLength(0);
     for (const p of posts) expect(a.mobs.foeAt(p.id)).toBeNull();
+  } finally {
+    done();
+  }
+});
+
+it('brings the north cutthroats through the landing posts, within reach from the deck', async () => {
+  const { live, stand, tick, hit, done } = await ranch(0);
+  try {
+    stand(435.2, 223);
+    const through = new Set<string>();
+    for (let i = 0; i < 210; i++) {
+      tick();
+      for (const m of live()) {
+        if (!m.camp.endsWith('siege_north') || m.def.brain !== 'melee') continue;
+        if (m.z < 226 && m.z > 224.5) {
+          const x = 436.29 + (m.z - 225.66) * (60.27 / 147.79);
+          expect(Math.abs(m.x - x), m.spawnId).toBeLessThan(0.7);
+          if (Math.hypot(m.x - 435.2, m.z - 223) < 2.8) {
+            through.add(m.spawnId);
+            expect(hit(m)).toBe(true);
+          }
+        }
+      }
+    }
+    expect([...through].sort()).toEqual(['lazy_k.siege_north.0', 'lazy_k.siege_north.2']);
   } finally {
     done();
   }

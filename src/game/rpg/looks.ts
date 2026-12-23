@@ -113,7 +113,7 @@ export const NPC_LOOKS: Record<string, HumanLook> = {
   },
   // Agnes Thorne, shift boss: broad, dark leather apron, sooty lamp cap.
   agnes: {
-    skin: SKIN.dark, hair: 0x2a2420, hairStyle: 'bun', female: true, bulk: 1.18, height: 1.03,
+    skin: SKIN.dark, softLight: true, hair: 0x2a2420, hairStyle: 'bun', female: true, bulk: 1.18, height: 1.03,
     shirt: 0x7a5a48, pants: 0x3a3630, boots: 0x1c1612, gloves: 0x2a2420,
     hat: 'miner', hatCol: 0x3a342c, coat: 'apron', coatCol: 0x2e2620, bandana: 0x8a2f28,
   },

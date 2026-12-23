@@ -1,5 +1,6 @@
 import type { Terrain } from './terrain';
-import { survey, type Placement } from './placement';
+import { survey } from './assemble';
+import type { Placement } from './placement';
 
 /** Quit before assembling so the worker's temporary builders can be reclaimed.
  * A missing or blocked script leaves the ordinary synchronous path intact. */
