@@ -158,7 +158,7 @@ export class Game {
     });
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
-    g.gfx.scene.add(await createFarland());
+    g.gfx.scene.add(await createFarland(g.terrain.manifest.far));
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();

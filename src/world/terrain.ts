@@ -10,7 +10,11 @@ import { sunLine } from './haze';
 import { castsStatic } from '../render/shadows';
 import { Blocks, piece } from './blocks';
 
+import type { FarManifest } from './farland';
+import { loadGround } from './world-files';
+
 export interface TerrainManifest {
+  far?: FarManifest;
   cell: number;
   origin: [number, number, number];
   dims: [number, number, number];
@@ -201,20 +205,16 @@ export class Terrain {
   }
 
   async load(onProgress?: (f: number) => void): Promise<void> {
-    const base = `${import.meta.env.BASE_URL}world/`;
-    const bin = async (name: string) => (await fetch(base + name)).arrayBuffer();
-    this.manifest = (await (await fetch(base + 'manifest.json')).json()) as TerrainManifest;
     onProgress?.(0.1);
-    const [posBuf, attBuf, idxBuf, hBuf, probeBuf, westBuf] = await Promise.all([
-      bin('terrain.pos.bin'),
-      bin('terrain.att.bin'),
-      bin('terrain.idx.bin'),
-      bin('height.bin'),
-      bin('probe.bin'),
-      bin('terrain.west.bin'),
-    ]);
+    const { manifest: m, buffers } = await loadGround();
+    this.manifest = m;
+    const posBuf = buffers['terrain.pos.bin']!;
+    const attBuf = buffers['terrain.att.bin']!;
+    const idxBuf = buffers['terrain.idx.bin']!;
+    const hBuf = buffers['height.bin']!;
+    const probeBuf = buffers['probe.bin']!;
+    const westBuf = buffers['terrain.west.bin']!;
     onProgress?.(0.6);
-    const m = this.manifest;
     this.heights = new Float32Array(hBuf);
     {
       const { nx, nz, cell, x0, z0 } = m.height;
@@ -299,8 +299,12 @@ export class Terrain {
     }
     if (terrainBase.far) {
       const t0 = performance.now();
-      const saved = await coarsen(wholes, terrainBase.far);
-      console.info(`terrain: far blocks coarsened by ${Math.round(saved / 1000)}k triangles in ${Math.round(performance.now() - t0)} ms`);
+      try {
+        const saved = await coarsen(wholes, terrainBase.far);
+        console.info(`terrain: far blocks coarsened by ${Math.round(saved / 1000)}k triangles in ${Math.round(performance.now() - t0)} ms`);
+      } catch (error) {
+        console.warn('Terrain simplifier unavailable. Keeping full blocks.', error);
+      }
     }
     onProgress?.(1);
   }

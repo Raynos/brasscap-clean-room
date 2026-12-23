@@ -21,7 +21,7 @@ async function boot() {
   const terrain = new Terrain();
   await terrain.load();
   gfx.scene.add(terrain.group);
-  gfx.scene.add(await createFarland());
+  gfx.scene.add(await createFarland(terrain.manifest.far));
 
   // --- debug fly camera (replaced by the player rig once the game is in)
   const q = new URLSearchParams(location.search);
