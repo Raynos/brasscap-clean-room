@@ -88,9 +88,9 @@ const ROUNDS: Record<string, Stop[]> = {
   // Sam sweeps the platform, then shifts freight along it (whichever way it runs clear: rpg/npcs.ts tries each stop)
   sam: [
     [0, 0, W, 'idle', 'sweeping the platform', 12, 18],
-    [3.6, -3.6, N, 'work', 'stacking crates', 7, 10],
-    [-3.6, 3.6, S, 'idle', 'listening for the whistle', 8, 12],
-    [3.2, 3.2, E, 'work', 'stacking crates', 7, 10],
+    [-3.6, 3.6, S, 'work', 'stacking crates', 7, 10],
+    [-1.8, 1.8, W, 'idle', 'listening for the whistle', 8, 12],
+    [-4.6, 4.6, S, 'work', 'stacking crates', 7, 10],
   ],
 };
 
