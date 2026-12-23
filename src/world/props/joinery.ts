@@ -831,3 +831,34 @@ export function plasterFace(m: MeshBuilder, x0: number, x1: number, y0: number, 
   plasterFace_(m, x0, x1, y0, y1, z, s, o);
   m.grainPop();
 }
+
+// ------------------------------------------------------------------ the lathe
+
+/** A flat many-sided face, counter-clockwise seen from its front, a colour to each corner. */
+export function face(m: MeshBuilder, pts: V3[], cols: Col[] | Col): void {
+  const one = !Array.isArray(cols) || typeof cols[0] === 'number';
+  const ids = pts.map((p, i) => m.vert(p[0], p[1], p[2], one ? (cols as Col) : (cols as Col[])[i]!, 0));
+  for (let i = 1; i < ids.length - 1; i++) m.tri(ids[0]!, ids[i]!, ids[i + 1]!);
+}
+
+/** One ring of a turned piece: radius, height, and its colour where it is not the piece's. */
+export type Turn = readonly [r: number, y: number, col?: Col];
+
+/** A piece off the lathe: rings from the foot up, `n` sides, closed at the top and (for its shadow) the bottom. `inward`: seen from inside, a shade. */
+export function turned(m: MeshBuilder, rings: readonly Turn[], n: number, col: Col, gloss = 0, inward = false, lids = 3): void {
+  const P = (k: number, i: number): V3 => {
+    const a = (k / n) * Math.PI * 2;
+    return [Math.sin(a) * rings[i]![0], rings[i]![1], Math.cos(a) * rings[i]![0]];
+  };
+  const c = (i: number, k: number): Col => shade(rings[i]![2] ?? col, k);
+  for (let i = 0; i < rings.length - 1; i++)
+    for (let k = 0; k < n; k++) {
+      if (inward) quad(m, P(k + 1, i), P(k, i), P(k, i + 1), P(k + 1, i + 1), c(i, 1), c(i, 1), c(i + 1, 1), c(i + 1, 1), gloss);
+      else quad(m, P(k, i), P(k + 1, i), P(k + 1, i + 1), P(k, i + 1), c(i, 1), c(i, 1), c(i + 1, 1), c(i + 1, 1), gloss);
+    }
+  if (inward) return;
+  const last = rings.length - 1;
+  const idx = Array.from({ length: n }, (_, k) => k);
+  if (lids & 1 && rings[last]![0] > 0.004) face(m, idx.map((k) => P(k, last)), c(last, 1.04));
+  if (lids & 2 && rings[0]![0] > 0.004) face(m, idx.map((k) => P(-k, 0)), c(0, 0.6));
+}

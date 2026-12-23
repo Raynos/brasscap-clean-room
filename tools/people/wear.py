@@ -13,7 +13,7 @@ from bases import loops
 from kit import Piece, grid, joined, tube
 from mesh import linear, normals, raster
 
-WEAVE = dict(pores=0, linen=1, wool=2, leather=3, felt=4, canvas=5, strands=6, plain=7, braid=8, brocade=9)  # (the last two: scrollwork painted on plain cloth, src/chars/folk/grain.ts. Not for gangs, whose dyes begin at 8)
+WEAVE = dict(pores=0, linen=1, wool=2, leather=3, felt=4, canvas=5, strands=6, plain=7, braid=8, brocade=9, calico=10)  # (the last three: scrollwork painted on plain cloth, sprigs printed on linen, src/chars/folk/grain.ts. Not for gangs, whose dyes begin at 8)
 
 
 def hexa(c):
@@ -626,7 +626,7 @@ def kerchief_bones(P):
     return w
 
 
-def collar(t, scarf, colour, spread=1.):
+def collar(t, scarf, colour, spread=1., behind=1.):
     """the shirt's collar: it stands close about the scarf and turns over it in a narrow leaf with two short points; it never reaches the waistcoat"""
     q = joined([Piece(p.P, p.T, p.N) for p in scarf])
     d = Drum(q.P, q.T, cz=-.01, low=1.45, high=1.62, H=60).ease(2)
@@ -635,9 +635,10 @@ def collar(t, scarf, colour, spread=1.):
     b = np.pi - a  # round the back, from one point to the other
     back = 1 - np.abs(a) / wide
     tip = (1 - back) ** 5
+    hang = behind * step(.42, .72, back)   # (behind it hangs over the notch of the shirt)
     ring = gaussian_filter(np.maximum.reduce([d.rad(b, y + 0 * a) for y in (1.55, 1.54, 1.53)]), 2)
     rows, shade = [], []
-    for y, q, c in ((1.500 - .035 * back, .000, .5), (1.556 - .010 * tip, .003, .85), (1.564 - .012 * tip, .007, 1.08), (1.560 - .015 * tip, .012, 1.06), (1.546 - .020 * tip, .015 + .003 * tip, 1.), (1.532 - .028 * tip, .017 + .007 * tip, .9)):
+    for y, q, c in ((1.500 - .035 * back, .000, .5), (1.556 - .010 * tip, .003, .85), (1.564 - .012 * tip, .007, 1.08), (1.560 - .015 * tip, .012, 1.06), (1.546 - .020 * tip - .008 * hang, .015 + .003 * tip, 1.), (1.532 - .028 * tip - .020 * hang, .017 + .007 * tip + .005 * hang, .9)):
         r_, y = ring + q * spread, y + .012 * back
         rows.append(d.c + np.stack([np.sin(b) * r_, 0 * b + y, np.cos(b) * r_], 1))
         shade.append(np.full(len(a), c))
@@ -647,6 +648,8 @@ def collar(t, scarf, colour, spread=1.):
 # mm. reach: how far the brim goes; roll: up (or down) at the sides; dip: down in front and behind; wave: how uneven the brim is; taper, pinch,
 # crease, dents, rise: the crown; plait: links in a plaited band
 HATS = dict(
+    rancher=dict(reach=142, roll=34, dip=8, tall=112, base=50, wave=4., pinch=.16, taper=30, rise=7, crease=15, dents=9, brim=dict(y=48, z=-76, rx=206, rz=206)),  # wide and pale: Walt's
+    straw=dict(reach=112, roll=70, dip=22, tall=112, base=50, wave=9., pinch=.17, taper=34, rise=7, crease=15, dents=8, weave='canvas', brim=dict(y=46, z=-76, rx=170, rz=178)),  # Hester's: plaited straw, rolled at the sides
     sheriff=dict(reach=94, roll=84, dip=13, tall=122, base=49, wave=4., pinch=.20, taper=32, rise=7, crease=17, dents=9),
     drifter=dict(reach=186, roll=9, dip=9, tall=78, base=47, wave=4., pinch=.02, taper=24, rise=3, crease=1, dents=0),  # broad and flat, dipping in front
     bowler=dict(reach=42, roll=20, dip=3, tall=74, base=46, wave=0., pinch=0., taper=30, rise=26, crease=0, dents=0, brim=dict(y=43, z=-76, rx=108, rz=108)),
@@ -679,7 +682,7 @@ def hat(colour, band, style='sheriff', fine=1.):
         return np.array([(96 - S['taper'] * t * t - 6 * t * z) * x * r, base - 3 + 2 * x + 3 * z + tall * t - (8 + 20 * z * z) * t ** 3, -76 + (113 - 27 * t * t) * z * r - 6 * t])
     parts = []
 
-    def felt(f, k, m=n, c=1., flip=False, weave='felt', col=colour, rough=.94, worn=0., shade=None):
+    def felt(f, k, m=n, c=1., flip=False, weave=S.get('weave', 'felt'), col=colour, rough=.94, worn=0., shade=None):
         P, T, N, U = grid(m, k, f)
         if (N[:, 1].sum() < 0) != flip:
             T, N = T[:, ::-1], -N
@@ -693,11 +696,11 @@ def hat(colour, band, style='sheriff', fine=1.):
     out_ = P - np.array([0, 60, -76])
     if (N * out_).sum() < 0:
         T, N = T[:, ::-1], -N
-    parts.append(dict(P=P, T=T, N=N, U=U * [.9, .01], c=np.tile(np.asarray(colour) * .9, (len(P), 1)), weave='felt', rough=.9))
+    parts.append(dict(P=P, T=T, N=N, U=U * [.9, .01], c=np.tile(np.asarray(colour) * .9, (len(P), 1)), weave=S.get('weave', 'felt'), rough=.9))
     P, T, N, U = grid(n, int(8 * k + .5), crown)
     if (N * (P - [0, 90, -76])).sum() < 0:
         T, N = T[:, ::-1], -N
-    parts.append(dict(P=P, T=T, N=N, U=U * [.6, .12], c=np.outer(1 + .05 * np.sin(U[:, 0] * 25 + 2) * U[:, 1], colour), weave='felt', rough=.94))
+    parts.append(dict(P=P, T=T, N=N, U=U * [.6, .12], c=np.outer(1 + .05 * np.sin(U[:, 0] * 25 + 2) * U[:, 1], colour), weave=S.get('weave', 'felt'), rough=.94))
 
     def top(u, t):  # a crease along the crown, and a dent to each side of it
         e = crown(u, 1)
@@ -712,7 +715,7 @@ def hat(colour, band, style='sheriff', fine=1.):
     ok = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) > 1e-6
     deep = np.exp(-(P[:, 0] / 12) ** 2) * U[:, 1]
     N = normals(P, T[ok])
-    parts.append(dict(P=P, T=T[ok], N=N, U=P[:, [0, 2]] / 1000, c=np.outer(1 - .18 * deep, colour), weave='felt', rough=.94))
+    parts.append(dict(P=P, T=T[ok], N=N, U=P[:, [0, 2]] / 1000, c=np.outer(1 - .18 * deep, colour), weave=S.get('weave', 'felt'), rough=.94))
 
     def ribbon(u, t):
         e = crown(u, .035 + (.13 if 'plait' in S else .21) * t)

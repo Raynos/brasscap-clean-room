@@ -1064,6 +1064,84 @@ const R: Record<SfxName, Recipe> = {
     body(S, 820, 0.03, 0.8, 0.004);
     S.metal({ t: 0.004, f: 1450, r: [1, 2.3, 3.8], amp: 0.12, d: 0.13 });
   },
+  // aboard: a set of points, 0.44 seconds from the lever's weight to the blades home against the rail, and the signal's arm
+  // after them; and somebody pulled up by the wrist: the grip, a sleeve, a coat
+  points: (S) => {
+    creak(S, 0, 0.3, 52, 0.3);
+    S.nz({ t: 0.1, k: 'pink', ft: 'bandpass', f: 900, f1: 1900, fd: 0.32, q: 2.2, a: 0.1, h: 0.16, d: 0.06, amp: 0.4 });
+    S.metal({ t: 0.44, f: 310, r: [1, 2.3, 3.9, 6.1], amp: 0.32, d: 0.5, click: 0.8 });
+    body(S, 520, 0.06, 1.1, 0.44);
+    S.metal({ t: 0.56, f: 740, r: [1, 2.4, 4.4], amp: 0.12, d: 0.22, click: 0.5 });
+    body(S, 880, 0.04, 0.4, 0.56);
+  },
+  hauled: (S) => {
+    body(S, 620, 0.04, 0.6);
+    S.nz({ t: 0.03, k: 'pink', ft: 'bandpass', f: 800, f1: 1700, fd: 0.3, q: 0.9, a: 0.16, h: 0.08, d: 0.16, amp: 0.55 });
+    S.nz({ t: 0.26, k: 'pink', ft: 'bandpass', f: 520, f1: 900, q: 0.8, a: 0.08, h: 0.1, d: 0.2, amp: 0.5 });
+    for (let i = 0; i < 9; i++) click(S, 0.08 + i * 0.045 + S.r(0, 0.02), S.r(1200, 2200), 0.16, 0.01);
+  },
+  // the Brass Bell comes down (a ton and a half of it): on the flags of the garth, a bell with a hand on it, and the stone
+  // it breaks; over and over on its rim for 2.7 seconds, slower and harder; down the shaft, wall to wall, for a second; and
+  // into the padres' water, where it goes on ringing with its mouth full
+  bell_crash: (S) => {
+    const sat = S.shaper(2);
+    sat.connect(S.out);
+    thud(S, 0, 88, 34, 0.5, 0.9, sat);
+    body(S, 430, 0.12, 1.5, 0, sat);
+    S.metal({ f: 196, r: [1, 2.02, 2.41, 3.01, 4.17, 5.43], amp: 0.34, d: 1.5, click: 1, to: sat });
+    // (what a phone has of it: the crack of the flags, and the high partials)
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1500, f1: 600, q: 0.7, a: 0.001, d: 0.3, amp: 1.5 });
+    S.metal({ f: 830, r: [1, 1.42, 2.11, 2.9], amp: 0.3, d: 0.9, click: 1 });
+    debris(S, 0.08, 1.3, 26, 0.34, 700, 2800);
+  },
+  bell_roll: (S) => {
+    S.nz({ k: 'brown', ft: 'lowpass', f: 260, a: 0.15, h: 2.1, d: 0.4, amp: 0.7 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 720, f1: 460, fd: 2.6, q: 0.9, a: 0.1, h: 2.1, d: 0.4, amp: 0.6 });
+    for (let t = 0.05, i = 0; t < 2.6; t += 0.21 + 0.035 * i++) {
+      S.metal({ t, f: 196 * S.r(0.99, 1.01), r: [1, 2.41, 4.17], amp: S.r(0.1, 0.17), d: 0.34, click: 0.7 });
+      S.metal({ t, f: S.r(800, 860), r: [1, 1.42, 2.11], amp: 0.1, d: 0.2, click: 0.6 });
+      body(S, S.r(420, 560), 0.06, S.r(0.5, 0.9), t);
+      debris(S, t, 0.18, 4, 0.12, 900, 2600);
+    }
+  },
+  bell_shaft: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: 420, f1: 240, fd: 0.95, q: 0.8, a: 0.5, h: 0.2, d: 0.25, amp: 0.5 });
+    for (const [t, v] of [[0.02, 1], [0.34, 0.7], [0.61, 0.5], [0.83, 0.36]] as const) {
+      S.metal({ t, f: 196, r: [1, 2.02, 3.01, 4.17], amp: 0.26 * v, d: 0.7, click: 0.9 });
+      S.metal({ t, f: 830, r: [1, 1.42, 2.11], amp: 0.22 * v, d: 0.5, click: 0.9 });
+      body(S, 470, 0.08, 1.1 * v, t);
+      debris(S, t + 0.03, 0.3, 6, 0.16 * v, 800, 2400);
+    }
+  },
+  bell_sunk: (S) => {
+    const sat = S.shaper(2);
+    sat.connect(S.out);
+    thud(S, 0, 92, 32, 0.55, 0.9, sat);
+    S.nz({ ft: 'lowpass', f: 4600, f1: 600, a: 0.002, d: 0.55, amp: 0.9, to: sat });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1300, f1: 700, q: 0.6, a: 0.002, d: 0.6, amp: 1.5 });
+    body(S, 560, 0.2, 1.5, 0, sat);
+    S.nz({ t: 0.25, k: 'pink', ft: 'bandpass', f: 1700, f1: 600, q: 0.6, a: 0.15, d: 1.4, amp: 0.45 });
+    // (open for a moment, and then the water shuts over it)
+    const lp = S.filter('lowpass', 2600, 0.6);
+    lp.frequency.setValueAtTime(2600, S.at(0.25));
+    lp.frequency.exponentialRampToValueAtTime(620, S.at(1.5));
+    lp.connect(S.out);
+    churchBell(S, 0.03, 196, 0.5, 6, lp);
+    debris(S, 0.4, 1.8, 18, 0.14, 900, 3000);
+    bubbles(S, 0.5, 2.6, 34, 0.13);
+  },
+  // after it: what is left of the note, under water, and the water against the ring; and a finger down a page of the book
+  bell_under: (S) => {
+    const lp = S.filter('lowpass', 900, 0.7);
+    lp.connect(S.out);
+    churchBell(S, 0, 196, 0.22, 2.9, lp);
+    for (const t of [0.25, 1.05, 1.95]) S.nz({ t, k: 'pink', ft: 'bandpass', f: S.r(520, 700), f1: 380, q: 1.2, a: 0.16, h: 0.05, d: 0.32, amp: 0.2 });
+    bubbles(S, 0.1, 2.4, 9, 0.07);
+  },
+  finger: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: 2100, f1: 1500, fd: 2.4, q: 0.9, a: 0.12, h: 2.1, d: 0.12, amp: 0.16 });
+    for (let t = 0.05; t < 2.2; t += S.r(0.025, 0.06)) S.nz({ t, k: 'pink', ft: 'bandpass', f: S.r(1500, 3200), q: 2.2, a: 0.001, d: S.r(0.006, 0.016), amp: S.r(0.08, 0.24) });
+  },
   // she rises: the rails feel her first; the river lifts, for 1.32 seconds; it breaks; and comes down off her in sheets
   rails: (S) => {
     S.tone({ f: 58, f1: 66, a: 0.6, h: 0.9, d: 0.9, amp: 0.3 });
@@ -1287,7 +1365,12 @@ const META: Partial<Record<SfxName, Meta>> = {
   firebox: STAGE, shovel: STAGE, coal: STAGE, cigar: STAGE, fuse_run: STAGE, cage: { ...STAGE, send: 0.3 },
   drain: { ...STAGE, send: 0.4 }, bail: { ...STAGE, send: 0.4 }, deep_breath: { ...STAGE, send: 0.8 },
   gasp: { ...STAGE, send: 0.5 }, skid: { ...STAGE, send: 0.4 }, grit: { ...STAGE, send: 0.5 },
-  steam_shut: { ...STAGE, send: 0.3 }, ratchet: { ...STAGE, send: 0.6 },
+  steam_shut: { ...STAGE, send: 0.3 }, ratchet: { ...STAGE, send: 0.6 }, points: { ...STAGE, send: 0.5 }, hauled: { ...STAGE, send: 0.2 },
+  bell_crash: { prio: 10, range: 250, ref: 18, send: 0.8, pv: 0.02, duck: 0.4, loose: 0.2 },
+  bell_roll: { prio: 9, range: 200, ref: 14, send: 0.5, pv: 0.02, loose: 0.2 },
+  bell_shaft: { prio: 9, range: 200, ref: 14, send: 0.9, pv: 0.02, loose: 0.2 },
+  bell_sunk: { prio: 10, range: 250, ref: 18, send: 1, pv: 0.01, duck: 0.3, loose: 0.2 },
+  bell_under: { ...STAGE, send: 0.8, pv: 0 }, finger: { ...STAGE, send: 0.08 },
   rails: STAGE, swell: STAGE, breach: { ...STAGE, send: 0.6, duck: 0.4 }, sheets: { ...STAGE, send: 0.3 },
   beams: { ...STAGE, send: 0.4 }, wave: { ...STAGE, send: 0.2 },
   ui_click: UI, ui_open: UI, ui_close: UI, ui_equip: UI, ui_error: UI,
@@ -1297,6 +1380,9 @@ const META: Partial<Record<SfxName, Meta>> = {
   duel_bell: { ...STINGER, send: 0.6, tuned: false }, duel_draw: { ...STINGER, send: 0.4, duck: 0.8, tuned: false },
   heartbeat: { ...UI, vol: 0.9 }, heal: UI, xp_tick: { ...UI, vol: 0.5 },
 };
+
+/** Words called out across the ground by a common foe: the canyon answers them, and a gun goes over them. */
+export const CALL: Omit<SfxDef, 'fn'> = { ...base, prio: 8, range: 90, ref: 8, send: 0.35, pv: 0, loose: 0 };
 
 /** The recording if it is here, the code-made sound if it is not. */
 function withRec(rec: (typeof REC)[SfxName], made: Recipe): Recipe {

@@ -4,6 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EnemyDef } from '../defs';
 import { ENEMIES, getEnemy } from '../data';
+import { BRASS } from '../queen-logic';
 import { brainFor } from './brains';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import type { Attack, Hazard, MobBrain, MobView, PlayerSense } from './types';
@@ -718,7 +719,7 @@ describe('bosses', () => {
       run(m, b, T, (mm) => {
         mm.hp = Math.max(0.02, 1 - mm.time / (T * 0.9));
       });
-      expect(m.phases()).toEqual([1, 2, 3]);
+      expect(m.phases()).toEqual(def.id === 'boss_crowe' || def.id === 'boss_silver_queen' ? [1, 2, 3, 4] : [1, 2, 3]);
       expect(m.barks.length).toBeGreaterThanOrEqual(3);
       expect(m.attacks.length).toBeGreaterThan(5);
       expect(m.errors).toEqual([]);
@@ -823,6 +824,26 @@ describe('bosses', () => {
     expect(up / n).toBeGreaterThan(0.7);
     const kinds = new Set(m.attacks.map((x) => x.a.kind));
     expect([...kinds].sort()).toEqual(['aoe', 'spit']);
+  });
+
+  it('the last of the Silver Queen: under the train and up on the other side, her teeth left in the roof, one blow more, and round again', () => {
+    const { m, b } = setup('boss_silver_queen');
+    m.player.x = 15;
+    m.player.y = 5;
+    Object.assign(m.mem, { phase: 3, carHalf: 6, carX: 15, carY: 4, carZ: 0 });
+    m.hp = 0.14;
+    const sides: number[] = [];
+    run(m, b, 70, (mm) => {
+      mm.aggro = true;
+      if (sides.at(-1) !== mm.mem.side) sides.push(mm.mem.side!);
+    });
+    expect(m.mem.phase).toBe(4);
+    // (nobody has driven her off: the quest counts two)
+    expect(m.scripts.some(([k]) => k === 'queen:driven_off')).toBe(false);
+    expect(sides.length).toBeGreaterThanOrEqual(4);
+    const lodged = m.attacks.filter((x) => x.a.kind === 'aoe' && x.a.anim === 'slam' && x.a.recover === BRASS.lodged).length;
+    expect(lodged).toBeGreaterThanOrEqual(3);
+    expect(m.attacks.length).toBeGreaterThanOrEqual(lodged * 2 - 1);
   });
 
   it('the Silver Queen stays under where the hunt says there is no ground to come up in', () => {

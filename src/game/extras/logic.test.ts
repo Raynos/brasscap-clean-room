@@ -145,7 +145,7 @@ describe('happenings', () => {
     const h = Object.assign(Object.create(Happenings.prototype), {
       run: null, time: 1000, nextAuto: 0, busy: () => false, talking: () => false, carried: () => false, wanted: new Set(['hap_raid']), forceAt: new Map(), readyAt: new Map(),
       begin: () => (asked++, true),
-      g: { state: { dead: false, level: 20 }, player: { pos: { x: 0, y: 0, z: 0 } }, rpg: { region: 'brasscap', quests: { stateOf: () => mq01, mainHolds: () => false } } },
+      g: { state: { dead: false, level: 20 }, player: { pos: { x: 0, y: 0, z: 0 } }, rpg: { region: 'brasscap', quests: { stateOf: () => mq01, mainHolds: () => false, finale: () => false } } },
     }) as { schedule(): void; wanted: Set<string>; time: number; nextAuto: number };
     h.schedule();
     expect(asked).toBe(0);

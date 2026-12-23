@@ -2,8 +2,9 @@
 // from far.ts), in slices by bearing, so what the lens is turned from costs nothing.
 import * as THREE from 'three';
 import { MAP_N } from './far';
+import { lidOf } from './far-lid';
 import { farFile, farSizes } from './world-files';
-import { standFor } from './unseen';
+import { cornersOf, standFor } from './unseen';
 
 export interface FarManifest {
   verts: number;
@@ -18,12 +19,15 @@ const slices: { mesh: THREE.Mesh; pts: Float32Array }[] = [];
 function slice(mesh: THREE.Mesh, cost: string): THREE.Mesh {
   const p = mesh.geometry.attributes.position!;
   const idx = mesh.geometry.index!;
-  const pts = standFor(idx.count, (i, out) => {
-    const v = idx.getX(i);
+  const at = (v: number, out: Float64Array) => {
     out[0] = p.getX(v);
     out[1] = p.getY(v);
     out[2] = p.getZ(v);
-  }, 48);
+  };
+  const spread = standFor(idx.count, (i, out) => at(idx.getX(i), out), 32);
+  // (the plain's slices share one list of points, so there it is asked by the index)
+  const corners = idx.count < p.count ? cornersOf(idx.count, (i, out) => at(idx.getX(i), out)) : cornersOf(p.count, at);
+  const pts = new Float32Array([...corners, ...spread]);
   mesh.matrixAutoUpdate = false;
   mesh.frustumCulled = false;
   mesh.userData.cost = cost;
@@ -116,6 +120,18 @@ async function fill(group: THREE.Group, far: FarManifest): Promise<void> {
     geo.setIndex(new THREE.BufferAttribute(idx.subarray(s.io, s.io + s.i), 1));
     const mesh = slice(new THREE.Mesh(geo, plainMat), 'far plain');
     mesh.renderOrder = -900;
+    group.add(mesh);
+  }
+  // (the plain has no depth, and beside the canyon it must hide what lies below it)
+  const lidMat = mat.farLidNode();
+  for (const side of [0, 1]) {
+    await new Promise((r) => setTimeout(r)); // (15 to 25 ms each on a desktop: not both in one frame of the ride)
+    const lid = lidOf(pos.array, idx, side);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(lid, 3));
+    geo.setIndex(Array.from({ length: lid.length / 3 }, (_, i) => i));
+    const mesh = slice(new THREE.Mesh(geo, lidMat), 'far plain');
+    mesh.renderOrder = -800;
     group.add(mesh);
   }
 }

@@ -3,14 +3,15 @@
 // going down over a wheel, and the garth's paving worn round it.
 //
 // The Brass Bell comes in over its north-east side: what stands there comes
-// and goes with the ring below, and `setWellBroken` says which.
+// and goes with the ring below, and `setWellBroken` (mission-bell.ts) says which.
 import * as THREE from 'three';
 import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { OCULUS } from '../mission';
 import { baulk, hoop, mbox, rope, type V3 } from '../props/joinery';
-import { WELL_BROKEN, WELL_WHOLE, flagRing, go, side } from './cistern';
+import { WELL_BROKEN, WELL_WHOLE } from '../mission-bell';
+import { flagRing, go, side } from './cistern';
 import { turned } from './furniture';
 import { IRON, STONE, STONE_D, STONE_L, TIMBER } from './mission';
 

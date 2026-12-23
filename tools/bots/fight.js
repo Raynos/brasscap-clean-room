@@ -22,6 +22,26 @@
   const pe = (el, type, x, y, id) => el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: id, pointerType: 'touch', clientX: x, clientY: y }));
   const under = (x, y) => document.elementFromPoint(x, y) || document.body;
 
+  // (outside the nave and the Deacon in it: round by the great door, as anybody would. It walked at the wall between
+  // them for a hundred seconds.) places/mission-top.ts has the measures.
+  const toNave = (p, q) => {
+    const inside = (v) => v.x > 85.8 && v.x < 102 && v.z > 215 && v.z < 223.6;
+    if (inside(p) || !inside(q)) return null;
+    const at = p.x < 84.6 ? (Math.abs(p.z - 219.2) < 0.9 ? [89, 219.2] : [83, 219.2]) : Math.abs(p.z - 219.2) < 1 && p.x < 87 ? [89, 219.2] : p.z < 219 ? (p.z > 212.6 ? [p.x - 0.5, 211.8] : [83.4, 212]) : p.z < 226.4 ? [p.x - 0.5, 227] : [83.4, 226.8];
+    const x = at[0] - p.x, z = at[1] - p.z, k = Math.hypot(x, z) || 1;
+    return [x / k, z / k];
+  };
+
+  // down the well after him, as the line on the glass says: out by the door, round to the garth, and the prompt at the ring
+  const toWell = (p) => {
+    if (p.y < 333) return null;
+    const inside = p.x > 85.8 && p.x < 102 && p.z > 215 && p.z < 223.6;
+    const at = inside ? (Math.abs(p.z - 219.2) < 1 ? [83, 219.2] : p.x < 88 ? [87.5, 219.2] : [p.x - 1, 219.2])
+      : p.x < 88 && p.z < 226 ? [83.4, p.x < 84.4 ? 228 : p.z] : [91.6, 241];
+    const x = at[0] - p.x, z = at[1] - p.z, k = Math.hypot(x, z) || 1;
+    return [x / k, z / k];
+  };
+
   // ---- the left thumb
   const stick = { on: false, x: 0, y: 0, el: null };
   const move = (sx, sy) => {
@@ -163,7 +183,7 @@
     let best = 1e9;
     for (const m of g.mobs.list) {
       if (m.dead || m.burrowed || m.invulnerable) continue;
-      if (m !== boss && !m.aggro) continue;
+      if (m !== boss ? !m.aggro : boss.mem.below === 1 && pl.pos.y > 333) continue;
       const d = m.wpos.distanceTo(pl.pos) + (m === boss ? 0 : 5);
       if (d < best && (m === boss || d < 40)) {
         best = d;
@@ -171,7 +191,9 @@
       }
     }
     // (the Deacon's bells: what the line on the glass says to shoot, once it has been read)
-    const bells = BOSS === 'boss_deacon' ? g.systems.find((s) => s.bells)?.bells.filter((b) => b.tolling) ?? [] : [];
+    const well = BOSS === 'boss_deacon' ? g.systems.find((s) => s.gong && s.follow) : null;
+    const down = well?.state === 'below' && pl.pos.y < 333;
+    const bells = BOSS !== 'boss_deacon' ? [] : down ? (well.rings <= 0 ? [{ pos: { x: well.gong.pos.x, y: well.gong.pos.y + 0.42, z: well.gong.pos.z } }] : []) : g.systems.find((s) => Array.isArray(s.bells))?.bells.filter((b) => b.tolling) ?? [];
     bellT = bells.length ? bellT + 1 / 60 : 0;
     const clear = (q) => g.physics.lineOfSight(g.gfx.camera.position, q);
     const bell = bellT > (o.person ? 2.5 : 0.5) ? bells.map((b) => new __bc.THREE.Vector3(b.pos.x, b.pos.y - 0.42, b.pos.z)).filter(clear).sort((a, b) => a.distanceTo(pl.pos) - b.distanceTo(pl.pos))[0] : null;
@@ -212,6 +234,13 @@
     // ---- a tenth of a second at a time: what to do about it
     const y = g.cam.yaw;
     const go = (wx, wz) => move(-(wx * Math.cos(y) - wz * Math.sin(y)), wx * Math.sin(y) + wz * Math.cos(y));
+    if (well?.state === 'below' && !down) {
+      const p = g.hud.promptEl;
+      if (p.classList.contains('on') && /down the well/.test(g.hud.promptText.textContent)) return void (n % 20 === 0 && tapAny([p]));
+      const w = toWell(pl.pos);
+      look(Math.atan2(w[0], w[1]), -0.1);
+      return go(w[0], w[1]);
+    }
     const rd = g.train.riding;
     if (o.train) {
       // how they left the train, if they do
@@ -337,9 +366,14 @@
       if (n % 30 === 0) tap('holster');
       return;
     }
-    const home = o.leash;
+    const home = down ? null : o.leash;
     if (!rd) {
       const k = home ? Math.hypot(home[0] - pl.pos.x, home[1] - pl.pos.z) : 0;
+      const back = BOSS === 'boss_deacon' ? toNave(pl.pos, boss.wpos) : null;
+      if (back) {
+        look(Math.atan2(back[0], back[1]), -0.05);
+        return go(back[0], back[1]);
+      }
       if (home && k > home[2]) go((home[0] - pl.pos.x) / k, (home[1] - pl.pos.z) / k);
       else if (wantGun) {
         if (Math.random() < 0.06) side = -side;

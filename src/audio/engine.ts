@@ -10,7 +10,7 @@ import { LOOPS, type LoopDef, type LoopImpl } from './loops';
 import { Mixer, type Volumes } from './mixer';
 import { Music } from './music';
 import { Score } from './score';
-import { SFX } from './sfx';
+import { CALL, SFX, type SfxDef } from './sfx';
 import type { Space } from './space';
 import { TrainVoice } from './train';
 import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound, V3 } from './types';
@@ -226,7 +226,16 @@ export class Engine {
 
   play(name: SfxName, opts: PlayOpts = {}): void {
     const def = SFX[name];
-    if (!def) return;
+    if (def) this.one(def, opts);
+  }
+
+  /** Somebody calls out from where they stand. Never over a line of the story: false if it was not said. */
+  call(buf: AudioBuffer, pos: V3, vol = 1): boolean {
+    if (this.speech || !this.aloud) return false;
+    return this.one({ ...CALL, fn: (S) => void S.con(S.buf(buf, 0), S.out) }, { pos, vol });
+  }
+
+  private one(def: SfxDef, opts: PlayOpts): boolean {
     const ctx = this.ctx;
     const now = ctx.currentTime;
     let t = now + 0.005 + Math.max(0, finite(opts.delay, 0));
@@ -235,7 +244,7 @@ export class Engine {
     let sp: Spatial | null = null;
     if (opts.pos && def.range < 1e8) {
       sp = this.spatial(opts.pos, def.range, def.ref);
-      if (!sp) return;
+      if (!sp) return false;
       t += sp.lag;
       send = def.send * Math.sqrt(sp.att) * (0.7 + 0.8 * sp.far);
       vol *= sp.att * (1 - 0.5 * sp.far);
@@ -244,7 +253,7 @@ export class Engine {
       vol *= def.yields;
       send *= def.yields;
     }
-    if (vol < 0.002 && send < 0.002) return;
+    if (vol < 0.002 && send < 0.002) return false;
 
     this.sweep(now);
     if (this.voices.length >= MAX_VOICES) {
@@ -258,7 +267,7 @@ export class Engine {
         }
       }
       const w = this.voices[victim];
-      if (!w || w.prio > def.prio) return;
+      if (!w || w.prio > def.prio) return false;
       // Quick fade, then dispose from the dying list (no click, frees the slot now).
       w.head.gain.cancelScheduledValues(now);
       w.head.gain.setTargetAtTime(0, now, 0.01);
@@ -282,7 +291,7 @@ export class Engine {
     } catch (e) {
       report(e);
       S.dispose();
-      return;
+      return false;
     }
     this.voices.push({ S, head, prio: def.prio, start: now, scene: !!opts.scene });
 
@@ -290,6 +299,7 @@ export class Engine {
       const k = def.duck * Math.min(1, vol * 1.5);
       if (k > 0.02) this.mix.hit(t, k);
     }
+    return true;
   }
 
   /** The scene was skipped, and its set is struck: what is still sounding of it goes too. */

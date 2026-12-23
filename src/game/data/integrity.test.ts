@@ -165,9 +165,8 @@ describe('references resolve', () => {
         expect(BOSS_LEVELS[e.id], e.id).toBeDefined();
         // the dungeon bosses are a minute or two with the kit of their level,
         // Old Thunder the longest fight in the game (data/balance.test.ts). The Deacon has less
-        // health than the rest: at 18, with his bells and a person's hands, he took about 150 s
-        // where 90 to 120 is wanted (one run of the bot; not yet timed at 15)
-        expect(e.hpMult, e.id).toBeGreaterThanOrEqual(15);
+        // health than the rest: 90 to 120 s is wanted with a person's hands, and 16 of those go on the way down the well)
+        expect(e.hpMult, e.id).toBeGreaterThanOrEqual(11);
         expect(e.hpMult, e.id).toBeLessThanOrEqual(75);
       }
       if (e.elite) {

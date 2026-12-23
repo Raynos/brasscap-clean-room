@@ -3,7 +3,7 @@
 // scene that is cut again keeps its sounds on their frames.
 import type { Ambience, SfxName } from '../audio/types';
 import { getScene } from '../story/scenes';
-import { BESS, CROWE, DEACON, FALLS, HAND, HOBB, RISES, SCALES, WAKES } from '../story/sets/marks';
+import { ABOARD, BESS, CROWE, DEACON, FALLS, HAND, HOBB, RISES, SCALES, WAKES } from '../story/sets/marks';
 import type { EnemyDef } from './defs';
 import type { Attack } from './mobs/types';
 
@@ -35,8 +35,13 @@ const DRAIN = 2.35;
 const SWELL = 1.32;
 /** The valve is home this long into its sound (sfx.ts, steam_shut). */
 const SHUT = 0.27;
+/** The blades are home this long into the sound of the points, and a boot finds the tread this long into the pull. */
+const HOME = 0.44;
+const TREAD = 0.42;
 /** The wave is past us this long into its sound (sfx.ts, wave). */
 const GONE_BY = 2.18;
+/** The Cistern, the street, Ada's door, the page: when each picture comes (scenes.ts, `ledger`). */
+const [, STREET = 3, ADA = 6, PAGE = 8, SOLD = 12] = (getScene('ledger')?.shots ?? []).map((s) => s.t);
 const BAR = getScene('wakes')?.shots.find((s) => s.frame.includes('glasses'))?.t ?? 10;
 
 export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
@@ -113,6 +118,30 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
     { t: CROWE.chain, name: 'chain', vol: 0.9 },
     { t: CROWE.ratchet, name: 'ratchet' },
   ],
+  // (the drifter speaks as the weight moves, and Sato over the wheels: both are quieter than they could be)
+  aboard: [
+    { t: ABOARD.throw - HOME, name: 'points', vol: 0.6 },
+    { t: ABOARD.throw + 0.46, name: 'steam_burst', vol: 0.35, pitch: 0.9 },
+    { t: ABOARD.brake, name: 'brake_screech', vol: 0.5, pitch: 0.85 },
+    { t: ABOARD.stop, name: 'coupler_clank', vol: 0.8 },
+    { t: ABOARD.stop + 0.12, name: 'steam_burst', vol: 0.4 },
+    { t: ABOARD.hands, name: 'tack', vol: 1.2 },
+    { t: ABOARD.pull, name: 'hauled' },
+    { t: ABOARD.pull + TREAD, name: 'step_metal', vol: 1.1, pitch: 0.9 },
+    { t: ABOARD.dust, name: 'seam_open', vol: 0.35, pitch: 0.8 },
+    { t: ABOARD.dust + 0.2, name: 'grit' },
+    { t: ABOARD.dust + 0.3, name: 'bail' },
+  ],
+  // nobody speaks: what is left of the bell, at the bottom of the well; three hats on Main Street, where it should be
+  // heard and is not; and a finger down a page, which stops at a name
+  ledger: [
+    { t: 0.05, name: 'bell_under', vol: 0.4 },
+    { t: 1.3, name: 'drip', vol: 0.8 },
+    { t: 2.35, name: 'drip', vol: 0.55 },
+    { t: STREET + 1.35, name: 'tack', vol: 0.8 },
+    { t: STREET + 1.75, name: 'tack', vol: 0.6 },
+    { t: PAGE + 0.45, name: 'finger', vol: 0.8 },
+  ],
   // (Sato's shout and the brakes are the hunt's own)
   rises: [
     { t: RISES.brakes, name: 'rails', vol: 0.4 },
@@ -151,6 +180,10 @@ export type Air = Readonly<Partial<Ambience>> | null;
 const AIR: Readonly<Record<string, readonly (readonly [number, Air])[]>> = {
   // she looks at us, and there is nothing at all; then a bar on Main Street, a long way over her; then the mine again
   wakes: [[WAKES.seen, {}], [BAR, { town: 0.75, wind: 0.15 }], [WAKES.mine, null]],
+  // the back of the train, where nobody is: a breath of the rock, and that is all until it moves
+  aboard: [[ABOARD.rear, { cave: 0.12 }], [ABOARD.wait, null]],
+  // the padres' water; the street with no bell over it; her door; and the altar, where the drifter reads
+  ledger: [[0, { cave: 0.3 }], [STREET, { wind: 0.3 }], [ADA, { wind: 0.16 }], [PAGE, { wind: 0.06 }], [SOLD, {}]],
   // the river, with nobody on it
   falls: [[FALLS.river, { river: 0.9, wind: 0.15 }]],
 };
@@ -173,6 +206,8 @@ const WORLD: Readonly<Record<string, readonly (readonly [number, number])[]>> = 
   hobb: [[0, 0.5]],
   crowe: [[0, 0.5]],
   rises: [[0, 0.5]],
+  // (the open car and the empty caboose: everybody else is aboard, and it is quiet back there)
+  aboard: [[0, 0.6], [ABOARD.rear, 0.12], [ABOARD.wait, 0.6]],
 };
 export function worldIn(id: string, t: number): number {
   let k = 1;
@@ -184,8 +219,9 @@ export function worldIn(id: string, t: number): number {
  * Scenes with no music under them: the whistle has the tune, and the theme answers it when they are over; and the mine has
  * to be quiet enough for five knocks, and for what hears them (the run out of it has the music). So with a wall that
  * breathes, and with the Queen: her music begins when she is up, and is done when she is down.
+ * And everybody going aboard: the car nobody is in has to be quiet. And the bell, which is not heard any more.
  */
-export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes', 'scales', 'rises', 'falls']);
+export const NO_MUSIC: ReadonlySet<string> = new Set(['hand', 'river', 'wakes', 'scales', 'aboard', 'rises', 'falls', 'ledger']);
 
 /** What the rest of the game may ask for in a scene, and must not have: the engine's own whistle half a second before Sam's
  *  hand is on the cord, and the small splash under the big one. */

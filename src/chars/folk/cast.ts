@@ -22,6 +22,12 @@ const BODIES: Record<string, string> = {
   jim: 'jim-h',
   wicks: 'wicks-h',
   mags: 'mags-h',
+  pruitt: 'pruitt-h',
+  kessler: 'kessler-h',
+  june: 'june-h',
+  ignacio: 'ignacio-h',
+  tobias: 'tobias-h',
+  agnes: 'agnes-h',
   // (whoever sits with their back to the street at the card table: nobody anybody knows)
   third: 'stranger-h',
 };

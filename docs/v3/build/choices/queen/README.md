@@ -164,7 +164,9 @@ clear, and the drifter at least a tenth of the picture height.
 At 5.5 m the previous camera lost 34 frames. Swinging towards the open
 shoulder left 26. Extending the arm from 8.9 to 9.95 m still left 26.
 The last coil folds right across the drifter. Letting that coil clear
-just the drifter’s outline after impact left eight. The lower jaw stays
+just the drifter’s outline after impact left eight. Letting the
+skull clear in the same outline, only once the blow has landed, leaves
+three of 144. The lower jaw stays
 solid throughout, as does the whole skull during a bite.
 
 The eight loose slabs have separate broken edges. They sample the rock’s
@@ -195,6 +197,8 @@ chose the two attacks and kept the drifter invulnerable. The hunt ran
 the camera. All six shots burst. Behind the drifter the mist continues
 along the car, thinning over the hat and coat. The nearest two jets
 still show a sharp fold along the side as they pass the lens.
+Since then each jet is one smooth skin of twelve sides and seven rings,
+with lobes that run along it, and the pool holds 12 shots, not 24.
 
 The simulated encounter peaked at 27,588 triangles in three draws for
 the Queen, her moving shadow and water. For a deliberately larger case,

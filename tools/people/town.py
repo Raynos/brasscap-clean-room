@@ -168,6 +168,58 @@ def flat_collar(t, over, colour, weave, level, broad=.074, front=.62, stand=.060
     return turned(sheet(rows, colour * 1.05, weave, .92, t, both=True, shade=np.repeat([.45, .7, 1.05, 1.1, 1.05, .9, .55], n + 1), W=kerchief_bones(np.array(rows).reshape(-1, 3))))
 
 
+def laid_collar(t, over, colour, level, front=.25, fold=1.572, dip=.044, wide=.040, point=.080, spread=.16, about=None, weave='linen'):
+    """a shirt's collar: it stands close round the neck, turns over, and its leaf is drawn taut down onto the shirt and lies there, longest at
+    its two points. `front`: the turn it ends at; `dip`: how much lower it folds in front; `about`: a cloth it goes round"""
+    q = joined([Piece(p.P, p.T, p.N) for p in over])
+    globe = coat.Globe(q.P, q.T, (0, 1.34, -.01), ease=2)
+    nk, n = t.neck_drum, (52, 28, 14)[level]
+    a = np.linspace(front, 2 * np.pi - front, n + 1)
+    ahead = .5 + .5 * np.cos(a)
+    end = np.minimum(np.arange(n + 1), n - np.arange(n + 1)) / n
+    tip = np.clip(1 - end / .15, 0, 1) ** 1.25
+    top = fold - dip * ahead ** 1.3
+    hug = np.minimum(np.max([nk.rad(a, h + 0 * a) for h in (1.53, 1.55, 1.57)], 0), nk.rad(a, 1.57 + 0 * a) + .012) + .003 + .004 * ahead
+    if about:
+        w = cover_of(about, low=1.42, high=1.62)
+        hug = np.maximum(hug, np.minimum(w.rad(a, top - .006) + .003, hug + .020))
+    hug = gaussian_filter1d(hug, n / 30, mode='nearest')
+    long_ = wide + (point - wide) * tip
+    el = np.linspace(1.40, -.5, 200)
+    way = np.stack([np.sin(a), 0 * a, np.cos(a)], 1)
+    S = globe.at(way[:, None] * np.cos(el)[None, :, None] + np.array([0, 1, 0]) * np.sin(el)[None, :, None])
+    R, Y = np.linalg.norm((S - globe.c)[..., [0, 2]], axis=2), S[..., 1]
+    vs = ((.10, .0050), (.32, .0050), (.60, .0050), (.80, .0050), (.85, .0038), (.90, .0050), (.985, .0042), (1., -.0010))
+    if level == 2:
+        vs = vs[1::2]
+    lie = np.zeros((len(vs), n + 1, 2))
+    for i in range(n + 1):
+        m = (R[i] > hug[i] + .003) & (Y[i] < top[i] - .004)
+        L = np.concatenate([[[hug[i] + .002, top[i]]], np.stack([R[i][m], Y[i][m]], 1)])
+        L = L[np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))] < .13]
+        k, taut = 0, [0]
+        while k < len(L) - 1:   # (a cloth over a hollow does not go down into it)
+            g = L[k + 1:] - L[k]
+            k += 1 + int(np.argmax(np.arctan2(g[:, 1], g[:, 0])))
+            taut.append(k)
+        L = L[taut]
+        far = np.r_[0, np.cumsum(np.linalg.norm(np.diff(L, axis=0), axis=1))]
+        for j, (v, up) in enumerate(vs):
+            s = v * long_[i]
+            p, p2 = (np.array([np.interp(x, far, L[:, c]) for c in (0, 1)]) for x in (s, s + .004))
+            g = (p2 - p) / (np.linalg.norm(p2 - p) + 1e-9)
+            lie[j, i] = p + np.array([-g[1], g[0]]) * up
+    lie = gaussian_filter1d(lie, n / 45, axis=1, mode='nearest')
+    side = np.where(a < np.pi, 1., -1.)
+    ring = lambda r, y, b=a: globe.c * [1, 0, 1] + np.stack([np.sin(b) * r, y + 0 * b, np.cos(b) * r], 1)
+    rows = [ring(hug - .001, top - .034), ring(hug - .001, top - .008), ring(hug + .0005, top + .0012)]
+    rows += [ring(*lie[j].T, a + side * spread * v * tip) for j, (v, _) in enumerate(vs)]
+    dark = [.80, .92, 1.08] + [1.06, 1.03, 1.03, 1.04, .74, 1.02, .92, .6][:len(vs)]
+    p = turned(sheet(rows, np.asarray(colour, float) * 1.04, weave, .88, t, both=True, shade=np.repeat(dark, n + 1), W=kerchief_bones(np.array(rows).reshape(-1, 3))))
+    p.fine = True
+    return p
+
+
 def flap(d, t, x, y, wide, high, colour, weave, side, out=.006):
     """a pocket's flap on the skirt of a coat"""
     u = np.linspace(0, 1, 6) if side > 0 else np.linspace(1, 0, 6)
@@ -229,7 +281,7 @@ def neck_cloth(t, over, colour, level=0, knot=(.004, 1.487), long_=.175, room=0.
     return out
 
 
-def shirt(t, colour, brass, level, open_to=1.36, roll=1.235, low=.98, band=True, wide=.034, full=.009, buttons=True):
+def shirt(t, colour, brass, level, open_to=1.36, roll=1.235, low=.98, band=True, wide=.034, full=.009, buttons=True, chest=0.):
     """a whole work shirt, sleeves rolled over the elbow, open at the throat down to `open_to`, with a standing band for a collar"""
     P = t.P
     colour = np.asarray(colour, float)
@@ -242,7 +294,7 @@ def shirt(t, colour, brass, level, open_to=1.36, roll=1.235, low=.98, band=True,
     f = t.cloth((t.trunk | (t.W[:, [5, 8]].sum(1) < .6)) & (P[:, 1] > low - .03) & (P[:, 1] < 1.60) & (t.W[:, [6, 7, 9, 10]].sum(1) < .05), lambda p: .0095 + full * step(1.24, 1.12, p[:, 1]) - (.004 + full) * step(1.095, 1.045, p[:, 1]) - .004 * step(.10, .15, np.abs(p[:, 0])) * step(1.33, 1.38, p[:, 1]), colour, 'linen', .88, ease=9, fold=fold,
                 tint=lambda p: 1 - .4 * np.exp(-((p[:, 0] - .017) / .0022) ** 2) * (p[:, 2] > 0) * (p[:, 1] < open_to))
     x, y, z = np.abs(f.P[:, 0]), f.P[:, 1], f.P[:, 2]
-    arm = np.interp(y, [1.27, 1.31, 1.36, 1.60], [.40, .20, .172, .172]) - x
+    arm = np.interp(y, [1.27, 1.31, 1.36, 1.60], [.40, .20, .172, .172]) + chest * step(1.44, 1.38, y) - x   # (`chest`: how much broader than most)
     neck = np.where(y > 1.44 + .090 * step(.01, -.03, z), (np.hypot(x / .066, (z + .004) / np.where(z > 0, .080, .036)) - 1) * .07, 1.)
     v = np.where((z > 0) & (y > open_to - .02), x - np.interp(y, [open_to, 1.50], [0, wide]), 1.)
     turn = .5 + .5 * np.cos(np.arctan2(f.P[:, 0], z + .01))
@@ -512,7 +564,8 @@ def coffee_pot(colour, iron, level=0):
 
 def sam(t, c, level):
     """off a chain gang and glad of it: a brick shirt, braces, baggy trousers tied into work boots, one iron still on the wrist"""
-    top = shirt(t, c['shirt'], c['brass'], level, open_to=1.33, wide=.046, low=1.035, roll=1.205)
+    top = shirt(t, c['shirt'], c['brass'], level, open_to=1.440, wide=.030, low=1.035, roll=1.205, band=False)
+    leaf = laid_collar(t, top, c['shirt'], level, front=.33, wide=.050)
     for p in top:  # soot, in long smears where he leans and wipes his hands
         s = np.clip(wear.ripple(p.P * [1, .45, 1], np.array([15., 13, 15]), 41) - .12, 0, 1) * 1.1 + .35 * wear.step(1.12, 1.03, p.P[:, 1])
         p.more['color'][:, :3] *= (1 - .62 * np.clip(s, 0, 1))[:, None]
@@ -521,7 +574,7 @@ def sam(t, c, level):
     parts = top + legs + work_boots(t, c, level, .285) + waistband(t, legs[0], c['trousers'] * .85, c['brass'], level)
     parts += braces(t, top + legs + parts[-1:], c['belt'], c['brass'], level)
     parts += patches(legs[0], [(-1, 0., .545, .040, .058, 1.), (1, .5, .520, .036, .048, .45)], c['patch'], t, level)
-    return parts + whistle(t, top, c['tin'], c['cord'], level) + irons(t, c['iron'], level)
+    return parts + [clear_of(leaf, top, .003)] + whistle(t, top, c['tin'], c['cord'], level) + irons(t, c['iron'], level)
 
 
 def rule(c, side, o, colour, brass, t, level):

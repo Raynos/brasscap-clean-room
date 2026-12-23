@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadHeightField } from '../world/heightfield.node';
 import { RAIL_Y, trackPath } from '../world/layout';
 import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildTender } from '../world/props/rolling';
-import { BRASS, HUNT, Lure, ahead, healthFor, inSpan, phaseFor, plateSpots, spans, standSpeed } from './queen-logic';
+import { BRASS, HUNT, Lure, QUEEN_LAST, ahead, healthFor, inSpan, phaseFor, plateSpots, spans, standSpeed } from './queen-logic';
 
 describe('the brass on the cars', () => {
   it('keeps the last ring in mind, for a while', () => {
@@ -72,6 +72,7 @@ describe('queen hunt: the line', () => {
     expect(healthFor(0)).toBe(1);
     expect(phaseFor(healthFor(1))).toBe(2);
     expect(phaseFor(healthFor(2))).toBe(3);
+    expect(phaseFor(QUEEN_LAST - 0.01)).toBe(4);
   });
 });
 

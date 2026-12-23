@@ -29,6 +29,8 @@ while :; do
   grep -q "QUEUE EMPTY" "$LOG.last" && { echo "$KIND $SEEDS DONE $(date +%H:%M)" | tee -a "$LOG"; exit 0; }
   if grep -q "^take" "$LOG.last"; then FAILS=0; elif [ $code -ne 0 ]; then FAILS=$((FAILS + 1)); fi
   [ $FAILS -ge 150 ] && { echo "$KIND GAVE UP"; tail -5 "$LOG.last"; exit 1; }
+  # one take was wanted, and it is there: no need to wake anything to be told so
+  [[ -n "$ONLY$SEEDS" && "$ONLY$SEEDS" != *,* && -f "$OUT/$ONLY/$SEEDS.wav" ]] && { echo "$KIND $ONLY $SEEDS DONE $(date +%H:%M)" | tee -a "$LOG"; exit 0; }
   # turned away: straight back to the door; after a batch: let the others in
   if [ $code -eq 75 ]; then sleep 2; else sleep 40; fi
 done

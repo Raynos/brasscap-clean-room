@@ -5,6 +5,9 @@
 /** The enemy she is. */
 export const QUEEN = 'boss_silver_queen';
 
+/** With this much of her left she goes round and round the train. */
+export const QUEEN_LAST = 0.15;
+
 export const HUNT = {
   /** How far out from the rails she runs, m. */
   lateral: 19,
@@ -187,5 +190,5 @@ export function healthFor(drivenOff: number): number {
 
 /** Which of her phases that much health is. */
 export function phaseFor(frac: number): number {
-  return frac < 0.33 ? 3 : frac < 0.66 ? 2 : 1;
+  return frac < QUEEN_LAST ? 4 : frac < 0.33 ? 3 : frac < 0.66 ? 2 : 1;
 }

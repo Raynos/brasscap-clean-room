@@ -3,12 +3,15 @@
 
   record.py design            a voice for everybody in cast.json who has none yet (job file)
   record.py say               a line of the script in both of the voices made for somebody new, to choose between (job file)
-  record.py page              the same as docs/v3/build/choices/sound/voice-<who>-a.mp3 and -b.mp3
+  record.py page              that line as the game has it, and one other take of it, as
+                              docs/v3/build/choices/sound/voice-<who>-in.mp3 and -other.mp3
   record.py jobs vox|drama    a job file for every line; `jobs vox 2` only for lines with no good take yet, round 2;
-                              `jobs vox 2 rosa wen` only theirs, `jobs vox 2 -rosa` everybody's but hers
+                              `jobs vox 2 rosa wen` only theirs, `jobs vox 2 -rosa` everybody's but hers,
+                              `jobs drama 7 51:63` only those numbers
   record.py check vox|drama   listens to every take (Whisper), measures pitch and pace, picks the best
   record.py cut vox           levels the picks into public/voice/<line>.mp3 and writes src/story/voiced.json
-  record.py cut drama <dir>   the same into a folder OUTSIDE the repo (docs/v3/build/licences.md says why)
+  record.py cut drama         the same for those who speak through Fish Audio Drama 3 ("fish" in cast.json: all of
+                              somebody's lines or none, so that nobody changes voice on the way)
 
 Each prints the command to run next. The models run through localai's bin/speech/run.sh, which takes the shared
 model lock itself. Run check with ~/ml/speech/drama-3/.venv/bin/python (numpy, soundfile).
@@ -26,9 +29,9 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 2}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (*range(1, 12), 14)
-# and single lines that are final before the rest of their quest is
-LINES = ("12.32", "12.33", "12.34", "12.35", "12.36", "13.13")
+QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64))
+# (the Deacon's shout as the great bell falls, and one of Lou's: the words wait for the fights)
+NOT_YET = ("51.05", "57.03")
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
 ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6}
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
@@ -41,7 +44,7 @@ def every():
 def script():
     out = []
     for l in every():
-        if int(l["id"].split(".")[0]) not in QUESTS and l["id"] not in LINES:
+        if int(l["id"].split(".")[0]) not in QUESTS or l["id"] in NOT_YET:
             continue
         for who in ([f"player-{i}" for i in range(3)] if l["who"] == "player" else [l["who"]]):
             out.append({**l, "voice": who, "file": l["id"].replace(".", "_") + (who[6:] if who.startswith("player") else "")})
@@ -70,7 +73,8 @@ def design():
 
 
 # one line each to know them by; `take` in cast.json says which of the two voices it is, 1 (a) or 2 (b)
-SAMPLE = {"wicks": "6.04", "jubal": "6.30", "rosa": "7.10", "wen": "10.32", "agnes": "10.23"}
+SAMPLE = {"wicks": "6.04", "jubal": "6.30", "rosa": "7.10", "wen": "10.32", "agnes": "10.23", "tobias": "22.02", "pim": "34.01",
+          "judge": "55.10", "ash": "56.02", "lou": "57.02", "hand2": "61.12", "outlaw": "62.01", "outlaw2": "62.12", "flock": "63.01"}
 
 
 def say():
@@ -81,20 +85,35 @@ def say():
 
 
 def page():
+    """The take that is in, and beside it the best of the other model, or the second best of its own, or the other voice made for them."""
+    heard = {k: json.loads((OUT / f"{k}-heard.json").read_text()) for k in ("vox", "drama") if (OUT / f"{k}-heard.json").exists()}
+    text = {l["id"]: l["text"] for l in every()}
     for w, i in SAMPLE.items():
-        for v in "ab":
-            finish(OUT / f"say/{w}-{v}__t1.wav", AF, ROOT / f"docs/v3/build/choices/sound/voice-{w}-{v}.mp3")
-            print(f"voice-{w}-{v}.mp3  line {i}  {CAST[w]['voice']}")
+        f, kind = i.replace(".", "_"), "drama" if CAST[w].get("fish") else "vox"
+        pick = json.loads((OUT / f"{kind}.json").read_text()).get(f) if (OUT / f"{kind}.json").exists() else None
+        if not pick or not pick["ok"]:
+            print("not recorded yet:", w, i)
+            continue
+        rest = [(k != kind, k, t) for k, d in heard.items() for t, h in d.items() if f"/{f}__" in t and t != pick["take"] and not errors(norm(text[i]), norm(h["heard"]))]
+        other = OUT / max(rest)[2] if rest else OUT / f"say/{w}-b__t1.wav"
+        for n, src in (("in", OUT / pick["take"]), ("other", other)):
+            finish(src, AF, ROOT / f"docs/v3/build/choices/sound/voice-{w}-{n}.mp3")
+        print(f"voice-{w}-in.mp3 {pick['take']}, voice-{w}-other.mp3 {other.relative_to(OUT)}: line {i}")
 
 
 def jobs(kind, rnd="1", *who):
     # jobs vox 6 rosa wen: only theirs; jobs vox 5 -rosa -wen: everybody else's
+    nums = [range(int(w.split(":")[0]), int(w.split(":")[1]) + 1) for w in who if ":" in w]
+    who = [w for w in who if ":" not in w]
+    # jobs drama 5: only those who speak through it
     out, only = {w[1:] for w in who if w[0] == "-"}, {w for w in who if w[0] != "-"}
+    if not only:
+        out |= {w for w, c in CAST.items() if bool(c.get("fish")) != (kind == "drama")}
     picks = OUT / f"{kind}.json"
     good = {k for k, v in json.loads(picks.read_text()).items() if v["ok"]} if picks.exists() and rnd != "1" else set()
     rows = []
     for l in script():
-        if l["file"] in good or l["voice"] in out or (only and l["voice"] not in only):
+        if l["file"] in good or l["voice"] in out or (only and l["voice"] not in only) or (nums and not any(int(l["id"].split(".")[0]) in r for r in nums)):
             continue
         wav, warm = ref(l["voice"])
         r = {"id": l["file"], "ref": str(wav)}
@@ -107,7 +126,8 @@ def jobs(kind, rnd="1", *who):
 ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
 TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 # the same sounds, spelled another way by the listener
-SAME = {"wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay"}
+SAME = {"wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
+        "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb"}
 
 
 def words(n):
@@ -176,7 +196,8 @@ def abrupt(path):
     return bool(e[-3:].max() > 0.18 * e.max())
 
 
-def check(kind):
+def check(kind, heard=None):
+    # check vox heard: choose among the takes listened to already, and wake no model
     home, picks, seen = {}, {}, {}
     cache = OUT / f"{kind}-heard.json"
     if cache.exists():
@@ -188,6 +209,9 @@ def check(kind):
         for wav in sorted(OUT.glob(f"{kind}-*/{l['file']}__t*.wav")):
             key = f"{wav.parent.name}/{wav.name}"
             if key not in seen:
+                # (a take that is right in every way is enough: the next is listened to only when this one is not)
+                if heard or (best and best[0][0] is False and best[0][2] < 0.25):
+                    continue
                 f0, secs = pitch(wav)
                 seen[key] = {"heard": hear(wav), "f0": round(f0), "secs": round(secs, 2)}
             s = seen[key]
@@ -195,7 +219,7 @@ def check(kind):
             ratio = s["f0"] / base if base else 0
             pace = len(want) / max(0.1, s["secs"])
             hi = 2.3 if LOUD.search(l["mood"]) else 1.4
-            ok = wrong == 0 and 0.7 <= ratio <= hi and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] <= ROOM.get(l["id"], 99) and not abrupt(wav)
+            ok = wrong == 0 and 0.7 <= ratio <= hi and s["secs"] >= 0.3 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] <= ROOM.get(l["id"], 99) and not abrupt(wav)
             score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1)
             if best is None or score < best[0]:
                 best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
@@ -257,23 +281,21 @@ def cut(kind, to=None, *only):
     # cut vox - 3_10 5_20: these alone, and the rest of voiced.json as it is
     to = None if to == "-" else to
     ship = Path(to).resolve() if to else ROOT / "public/voice"
-    if kind == "drama" and (not to or "brasscap-clean-room" in ship.parts):
-        sys.exit("The Drama 3 set stays out of the repo until its licence question is answered.")
     ship.mkdir(parents=True, exist_ok=True)
-    takes = json.loads((ROOT / "src/story/voiced.json").read_text()) if only else {}
+    takes = json.loads((ROOT / "src/story/voiced.json").read_text()) if not to else {}
     piped = {l["file"] for l in script() if PIPE.search(l["mood"])}
     for k, v in json.loads((OUT / f"{kind}.json").read_text()).items():
-        if only and k not in only:
+        if (only and k not in only) or (not to and bool(CAST[v["voice"]].get("fish")) != (kind == "drama")):
             continue
-        if v["wrong"]:
-            print("left out, words wrong:", k, v["text"], "|", v["heard"])
+        if v["wrong"] or (kind == "drama" and not v["ok"]):
+            print("left out, no good take:", k, v["text"], "|", v["heard"])
             continue
         dst = ship / f"{k}.mp3"
         finish(OUT / v["take"], (PIPED if k in piped else "") + AF, dst)
         loud, secs = loudness(dst)
         # (with the words it says: a line rewritten after this fails voices.test.ts, and the game leaves the file alone)
         takes[k] = {"secs": secs, "text": v["text"], "loud": loud}
-    (ROOT / "src/story/voiced.json" if kind == "vox" else ship / "voiced.json").write_text("{\n" + ",\n".join(f"{json.dumps(k)}:{json.dumps(v, separators=(chr(44), chr(58)))}" for k, v in sorted(takes.items())) + "\n}\n")
+    (ship / "voiced.json" if to else ROOT / "src/story/voiced.json").write_text("{\n" + ",\n".join(f"{json.dumps(k)}:{json.dumps(v, separators=(chr(44), chr(58)))}" for k, v in sorted(takes.items())) + "\n}\n")
     print(len(takes), "files,", round(sum(f.stat().st_size for f in ship.glob("*.mp3")) / 1e6, 2), "MB")
 
 

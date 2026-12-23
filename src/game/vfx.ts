@@ -1027,19 +1027,24 @@ export class Vfx {
       const n = m.n;
       _side.crossVectors(n, u);
       if (m.kind === 'scuff') {
-        // a kite dragged out the way the blow went, and the heel of it darker
-        const w = 0.13 + 0.05 * m.seed;
-        markPoint(m, _p0, -0.16, 0);
-        markPoint(m, _p1, 0.05, w);
-        markPoint(m, _p2, 0.05, -w);
-        markPoint(m, _p3, 0.62 + 0.2 * m.seed, 0.04 * (m.seed - 0.5));
-        f.tri(_p0, _p1, _p2, MARK_COL, 0.5 * al);
-        f.tri(_p1, _p3, _p2, MARK_COL, 0.5 * al, 0.12 * al, 0.5 * al);
-        // a second, shorter drag beside it
-        markPoint(m, _p0, -0.05, w * 1.5);
-        markPoint(m, _p1, 0.1, w * 2.3);
-        markPoint(m, _p2, 0.42, w * 1.9);
-        f.tri(_p0, _p1, _p2, MARK_COL, 0.4 * al, 0.4 * al, 0.08 * al);
+        // three drags of a heel side by side, worn away to nothing at both ends and at their edges
+        // (one dark kite a metre long, with an edge like cut paper, lay on the street after every blow)
+        for (let i = 0; i < 3; i++) {
+          const c = (i - 1) * 0.085 + 0.03 * (hash(i, m.seed) - 0.5);
+          const from = -0.12 + 0.16 * hash(i + 3, m.seed);
+          const to = from + 0.34 + 0.24 * hash(i + 6, m.seed);
+          const mid = from + (to - from) * 0.35;
+          const w = 0.026 + 0.018 * hash(i + 9, m.seed);
+          markPoint(m, _p0, from, c);
+          markPoint(m, _p1, mid, c);
+          markPoint(m, _p2, mid, c + w);
+          markPoint(m, _p3, to, c + 0.02 * (m.seed - 0.5));
+          f.tri(_p0, _p1, _p2, MARK_COL, 0, 0.42 * al, 0);
+          f.tri(_p1, _p3, _p2, MARK_COL, 0.42 * al, 0, 0);
+          markPoint(m, _p2, mid, c - w);
+          f.tri(_p0, _p2, _p1, MARK_COL, 0, 0, 0.42 * al);
+          f.tri(_p1, _p2, _p3, MARK_COL, 0.42 * al, 0, 0);
+        }
       } else if (m.kind === 'print') {
         // a sole cut to a toe, and a heel behind it
         markPoint(m, _p0, 0.02, -0.042);

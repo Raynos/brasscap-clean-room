@@ -26,7 +26,13 @@ import jim
 import beards
 import quest
 import canary
+import friar
+import stable
+import shift
 import mags
+import hester
+import walt
+import june
 import town
 import wear
 import wicks
@@ -34,7 +40,7 @@ from bases import loops
 from body import body
 from kit import MOVES, Piece, Solid, joined
 from mesh import linear, normals, sample, srgb
-from tidy import outward, real, tidied
+from tidy import outward, real, slivers, tidied
 from wear import Tailor, WEAVE, bone, buckle, clip, hexa, made, off, step, strap, take
 
 EYES = np.array([0, 1.705, .078])  # where the middle of the eyes lies in the game's rest pose, metres
@@ -223,13 +229,11 @@ AFAR = ('blinkL', 'blinkR', 'jaw', 'close', 'smileL', 'smileR', 'browUp', 'browD
 def write(f, p, kind, moves=True, small=5e-5):
     p = real(p)
     n = p.N / (np.linalg.norm(p.N, axis=1, keepdims=True) + 1e-9)
-    if kind == 'flesh':
-        # On the turned edge inside a shut mouth two opposite faces can
-        # cancel exactly. Continue the nearest lip normal across that point.
-        missing = np.linalg.norm(n, axis=1) < .95
-        if missing.any():
-            _, at = cKDTree(p.P[~missing]).query(p.P[missing])
-            n[missing] = n[~missing][at]
+    for i in np.nonzero(np.linalg.norm(n, axis=1) < .5)[0]:   # (in a fold shut on itself the faces cancel out: take the largest one's)
+        c = p.P[p.T[(p.T == i).any(1)]]
+        face = np.cross(c[:, 1] - c[:, 0], c[:, 2] - c[:, 0]) if len(c) else np.array([[0, 1., 0]])
+        size = np.linalg.norm(face, axis=1)
+        n[i] = face[size.argmax()] / size.max() if size.max() > 0 else [0, 1, 0]
     at = dict(position=f.scaled(p.P), normal=f.put(np.round(np.c_[n, 0 * n[:, 0]] * 127), 'i8', norm=True), uv=f.put(np.round(np.clip(p.U / SPAN[kind], -1, 1) * 32767), 'i16', norm=True))
     if kind == 'flesh':
         at['part'] = f.unit(p.more['part'])
@@ -310,12 +314,15 @@ def drifter(t, c, level):
 
 OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen, bess=town.bess, sato=town.sato, jim=jim.jim)
 OUTFITS.update(heroes.OUTFITS)
+OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger, mags=mags.mags, hester=hester.hester, walt=walt.walt, june=june.june)
 OUTFITS.update(quest.OUTFITS)
 OUTFITS.update(deacon=boss_clothes.deacon, hobb=boss_clothes.hobb)
+OUTFITS.update(ignacio=friar.ignacio, tobias=stable.tobias, agnes=shift.agnes)
 OUTFITS["pim"] = canary.pim
 heads.CAPS.add("canary")
 heads.STYLES["canary"] = canary.cap
-OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger, mags=mags.mags)
+heads.CAPS.add("dishcap")
+heads.STYLES["dishcap"] = shift.dish_cap
 
 
 def parted(pieces):
@@ -358,7 +365,9 @@ def thinned(worn, n, level, share=1., keep_apart=False):
     return joined([slim(take(worn, ~own), many - (len(kept_.T) if level else 0), moves=False), kept_])
 
 
-def tidy_cloth(p):
+def tidy_cloth(p, level=0):
+    if level or slivers(p.P, p.T).sum() > .0025 * len(p.T):  # (what was never thinned, a bead or a cord, has slivers of its own from a few metres off)
+        p = tidied(p)
     p = sewn(outward(p))
     p.U = np.clip(p.U, -60, 60)
     return p
@@ -439,7 +448,7 @@ def main(person, kind, work, out):
     if who.get('goatee'):
         locks = joined([locks, quest.goatee(f, info)])
     if who.get('whiskers'):
-        locks = joined([locks, heroes.beard(f, info, short=who['whiskers'] == 'short')])
+        locks = joined([locks, heroes.beard(f, info)])
     if bares:
         locks = hair.pressed(locks, skull, edge)
     if style.get('shell'):
@@ -478,9 +487,16 @@ def main(person, kind, work, out):
         a = sky.open(P, N, **k)
         return a if bare_ is None else np.where(P[:, 1] > edge(P) - 5, bare_.open(P, N, **k), a)
     f.more['part'][:, 1] = open_(f.P, f.N) ** .8
+    ear = (np.abs(f.P[:, 0]) > 55) & (np.hypot((f.P[:, 2] + 65) / 28, (f.P[:, 1] + 27) / 36) < 1)   # (its hollows are finer than that light sees)
+    about = np.hypot((f.P[:, 2] + 65) / 40, (f.P[:, 1] + 27) / 48) < 1
+    lug = Solid([(f.P, f.T[about[f.T].all(1)])], cell=1.1, room=26)
+    f.more['part'][ear, 1] = np.minimum(f.more['part'][ear, 1], .15 + .85 * lug.open(f.P[ear], f.N[ear]) ** 1.3)
     f.more['part'][:, 2] = np.maximum(f.more['part'][:, 2] * .3, .9 * step(66, 72, np.abs(f.P[:, 0])) * (np.abs(f.P[:, 1] + 20) < 45) * (np.abs(f.P[:, 2] + 76) < 40) + .5 * np.exp(-((np.linalg.norm(f.P - [0, -36, 38], axis=1)) / 14) ** 2)) * (f.more['part'][:, 0] < .5 / 255)
     hn = locks.N / np.linalg.norm(locks.N, axis=1, keepdims=True)
     locks.more['lock'][:, 2] = open_(locks.P, hn, off=2.6) ** .7 * step(-1, 9, skull_height(skull, locks.P)) ** .35
+    if who.get('full beard'):  # (the smooth skull that light is measured from stands out over a jaw: before the ear a beard came out black)
+        low = step(8, -8, locks.P[:, 1]) * step(-80, -72, locks.P[:, 2])
+        locks.more['lock'][:, 2] = np.maximum(locks.more['lock'][:, 2], .62 * low)
     if bares:
         hat_ = joined([Piece(q.P, q.T) for q in (felt[0][2:5] if hatted else felt[0])])
         hairline = lambda P: edge(P) + who.get('recede', 0.) * step(-48, -4, P[:, 2])
@@ -550,12 +566,12 @@ def main(person, kind, work, out):
             shed = {k: only(worn, k) for k in dict.fromkeys(worn.slot)}
             shed = {k: thinned(p, n, level, len(p.T) / all_, keep_apart=True) for k, p in shed.items()}
             shed['hat'] = joined(felt[level])
-            shed = {k: tidy_cloth(p) for k, p in shed.items()}
+            shed = {k: tidy_cloth(p, level) for k, p in shed.items()}
             full = shed.pop('')
             more_ = sum(len(p.T) for p in shed.values())
         else:
             worn = thinned(worn, n, level)
-            full, shed, more_ = tidy_cloth(joined([worn] + felt[level]) if felt else worn), {}, 0
+            full, shed, more_ = tidy_cloth(joined([worn] + felt[level]) if felt else worn, level), {}, 0
         flesh = joined([flesh, slim(bare, n['hands'], moves=level < 2)])
         print(kind, name, dict(flesh=len(flesh.T), hair=len(strands.T), wear=len(full.T) + more_), 'whole', len(flesh.T) + len(strands.T) + len(full.T) + more_, {k: len(p.T) for k, p in shed.items()} or '')
         for k, p in shed.items():
@@ -580,6 +596,8 @@ def main(person, kind, work, out):
     if b:
         k = size / 1000
         meta['brim'] = dict(y=EYES[1] + b['y'] * k - j, z=EYES[2] + b['z'] * k, rx=b['rx'] * k, rz=b['rz'] * k, dip=0)
+    if 'print' in who['colours']:
+        meta['print'] = [round(float(v), 4) for v in hexa(int(who['colours']['print'], 16))]
     if 'braid' in who['colours']:
         meta['braid'] = [round(float(v), 4) for v in hexa(int(who['colours']['braid'], 16))]
     if bares:  # where the hat's bone sits: the middle of its band
@@ -644,7 +662,7 @@ def arm_uv(P, gloves=None, hands='LR', top=GLOVE):
     U = np.stack([.5 + .16 * np.sin(a), .955 + .020 * np.sin((P[:, 1] - .8) * 45)], 1)
     if gloves:
         on = (P[:, 1] < top) & np.where(P[:, 0] > 0, 'L' in hands, 'R' in hands)
-        U = np.where(on[:, None], np.stack([.055 + .036 * np.sin(a), .945 + .036 * np.sin((P[:, 1] - .8) * 45)], 1), U)
+        U = np.where(on[:, None], np.stack([.036 + .027 * np.sin(a), .964 + .027 * np.sin((P[:, 1] - .8) * 45)], 1), U)   # (all of it lies in the older, larger corner too)
     return U
 
 

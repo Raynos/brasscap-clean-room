@@ -8,7 +8,7 @@
 // horizontal forward vector only.
 import { doorContext, shutDoor } from './door';
 import { Engine, LoopProxy } from './engine';
-import { Lines } from './lines';
+import { KEEP_CALLS, Lines } from './lines';
 import type { Space } from './space';
 import { Waker } from './wake';
 import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound, V3 } from './types';
@@ -21,6 +21,7 @@ let wake: Waker | null = null;
 let failed = false;
 const vols = { master: 0.9, sfx: 1, music: 0.55, voice: 1 };
 const lines = new Lines();
+const calls = new Lines(undefined, KEEP_CALLS);
 let early: readonly string[] = [];
 let saying = 0;
 const amb: Ambience = { wind: 0, canyon: 0, cave: 0, storm: 0, town: 0, river: 0, mission: 0, rain: 0, birds: 0, insects: 0 };
@@ -160,6 +161,23 @@ export const audio = {
     else for (const u of urls) void lines.get(u);
   },
 
+  /** Somebody calls a recorded line from where they stand. False: it was not said (a line of the story is being, or it came too late). */
+  async call(url: string, pos: V3): Promise<boolean> {
+    try {
+      if (!running() || !(vols.voice > 0)) return false;
+      const asked = eng!.ctx.currentTime;
+      const buf = await calls.get(url);
+      return !!buf && running() && eng!.ctx.currentTime - asked < 0.5 && eng!.call(buf, pos, vols.voice);
+    } catch {
+      return false;
+    }
+  },
+
+  /** Have these ready to be called. */
+  readyCalls(urls: readonly string[]): void {
+    if (running() && vols.voice > 0) for (const u of urls) void calls.get(u);
+  },
+
   loop(name: LoopName, opts: PlayOpts = {}): LoopHandle {
     const p = new LoopProxy(bridge, name, opts ?? {});
     try {
@@ -262,5 +280,5 @@ export const audio = {
 export function audioStats(): { voices: number; loops: number; music: number; bytes: number; packs: string[]; speaking: number; under: number; state: string } {
   if (!eng) return { voices: 0, loops: 0, music: 0, bytes: 0, packs: [], speaking: 0, under: 1, state: 'locked' };
   const s = eng.stats();
-  return { ...s, bytes: s.bytes + lines.bytes, state: eng.ctx.state };
+  return { ...s, bytes: s.bytes + lines.bytes + calls.bytes, state: eng.ctx.state };
 }

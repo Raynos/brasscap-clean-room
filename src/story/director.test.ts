@@ -226,7 +226,7 @@ describe('the scenes', () => {
       for (const aspect of [16 / 9, 402 / 874]) {
         const g = new Fake();
         const at: Record<string, Vector3> = {};
-        const names = [...new Set(s.shots.flatMap((x) => [...x.frame, ...(x.tall?.frame ?? [])]).map((m) => m.split('+')[0]!))];
+        const names = [...new Set(s.shots.flatMap((x) => [...x.frame, ...(x.tall?.frame ?? []), ...(x.from ? [x.from] : [])]).map((m) => m.split('+')[0]!))];
         names.forEach((n, i) => (at[n] = new Vector3((i - (names.length - 1) / 2) * 1.4, 0, i % 2 ? 0.6 : 0)));
         g.mark = (n, out) => out.copy(at[n]!);
         const dir = new SceneDirector(g, g);

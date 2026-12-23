@@ -28,6 +28,8 @@ export interface FolkInfo {
   hat?: [number, number, number];
   /** the colour (as light, not as picture numbers) of scrollwork painted on their clothes, if there is any: grain.ts */
   braid?: [number, number, number];
+  /** the colour of the sprigs on printed cotton */
+  print?: [number, number, number];
   pieces: Record<string, PieceInfo>;
   /** plain planes instead of soft skin */
   planes?: boolean;

@@ -4,9 +4,9 @@
 // telegraph: basic 0.45-0.8 s, heavy 0.9-1.3 s, so a phone player can read
 // and roll. brainFor(def) hands out a fresh brain per mob.
 import type { EnemyDef } from '../defs';
-import { BRASS } from '../queen-logic';
+import { BRASS, QUEEN_LAST } from '../queen-logic';
 import { throughLanding } from '../siege-logic';
-import { LASTS, NEED } from '../crowe-logic';
+import { LAST, LASTS, NEED } from '../crowe-logic';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import { inVoice, leaveLines, spotLines } from './shouts';
 import type { Attack, Hazard, MobBrain, MobView } from './types';
@@ -711,6 +711,12 @@ const riderFight: Fight = (m) => {
 /** Lou on his feet: seconds before he whistles, and how fast he backs off. */
 const WHISTLES = 6;
 const ON_FOOT = 4.4;
+/** He circles further off than a rope goes: when it is time for the loop he rides in for it. */
+function closeIn(m: MobView): boolean {
+  if (m.state !== 'gallop' || m.time < (m.mem.ropeAt ?? Infinity) || m.dist < 15 || m.dist >= 30 || m.blocked || m.player.mounted || m.staggered) return false;
+  orbit(m, 11, m.def.speed, false);
+  return true;
+}
 const LOU_THROWN = ['57.01', '57.02'];
 
 /**
@@ -769,17 +775,27 @@ const louFight: Fight = (m, dt) => {
       return;
     }
   }
-  // (he circles further off than a rope goes: when it is time for the loop he rides in for it)
-  if (m.state === 'gallop' && m.time >= mem.ropeAt && m.dist >= 15 && m.dist < 30 && !m.blocked && !m.player.mounted && !m.staggered) {
-    orbit(m, 11, m.def.speed, false);
-    return;
-  }
+  if (closeIn(m)) return;
   // (the loop is off, and they are getting up: round he comes)
   if (m.attackEnded && m.lastAttack === 'rope') {
     // (from where he is: he has room enough, and a wide swing would lose them)
     mem.chargeAt = m.time + rand(m, 9, 14);
     mem.pt = 0.3;
     m.setState('peel');
+  }
+  riderFight(m, dt);
+};
+
+/** The rider Lou calls in (`mem.hand`, see lou.ts): any rider, with a rope of his own. */
+const handFight: Fight = (m, dt) => {
+  const mem = m.mem;
+  if (mem.hand === 1) {
+    mem.ropeAt ??= m.time + rand(m, 2, 4);
+    if (m.state === 'gallop' && m.time >= mem.ropeAt && ready(m) && m.los && m.dist > 5 && m.dist < 17 && !m.player.mounted && fire(m, { ...loop })) {
+      mem.ropeAt = m.time + rand(m, 8, 11);
+      return;
+    }
+    if (closeIn(m)) return;
   }
   riderFight(m, dt);
 };
@@ -1120,7 +1136,7 @@ function specFor(d: EnemyDef): Spec {
     case 'thrower':
       return { fight: throwerFight, start: 'hold', idle: 'wander', barks: spotLines(d) };
     case 'rider':
-      return { fight: d.id === 'elite_lariat_lou' ? louFight : riderFight, start: 'gallop', idle: 'wander', barks: spotLines(d) };
+      return { fight: d.id === 'elite_lariat_lou' ? louFight : handFight, start: 'gallop', idle: 'wander', barks: spotLines(d) };
     case 'beast':
       return d.look === 'cougar'
         ? { fight: cougarFight, start: 'stalk', idle: 'wander', barks: ['*hiss*', '*low growl*'] }
@@ -1177,6 +1193,12 @@ const deaconFight: Fight = (m) => {
     }
     mem.bellAt = m.time + 1.5;
   });
+  // (at the bottom of the well he waits till whoever comes after him has their feet on the stones: deacon-fall.ts)
+  if (mem.below === 1 && mem.met !== 1) {
+    m.facePlayer();
+    mem.bellAt = m.time + 5;
+    return;
+  }
   mem.bellAt ??= m.time + 6;
   mem.sermon ??= m.time + rand(m, 8, 12);
   if (m.time >= mem.sermon) {
@@ -1189,7 +1211,9 @@ const deaconFight: Fight = (m) => {
     // the toll rippling out from where he stands
     mem.bellAt = m.time + (ph >= 3 ? 8 : 12);
     say(m, ['*BONG*'], 1, 0);
-    for (let k = 1; k <= 3; k++) {
+    // (down the well it is the bell in the pool that answers him: a ring round the water, with room between)
+    if (mem.below === 1) ring(m, mem.poolX!, mem.poolZ!, 4.3, 5, { kind: 'bell', radius: 1.5, delay: 1.5, mult: 0.9, knockback: 3 });
+    else for (let k = 1; k <= 3; k++) {
       ring(m, m.x, m.z, 4 * k, 4 + 3 * k, { kind: 'bell', radius: 1.7, delay: 1.0 + 0.55 * k, mult: 0.9, knockback: 3 });
     }
   }
@@ -1202,7 +1226,10 @@ const deaconFight: Fight = (m) => {
     if (fire(m, a)) return;
   }
   if (pistolWhip(m)) return;
-  holdRange(m, 9, 18, m.def.speed, m.def.speed * 0.5);
+  if (mem.below === 1) holdRange(m, 3.5, 8, m.def.speed * 0.7, m.def.speed * 0.35);
+  // (he keeps to his church: backing off as a gunman does, he went out at the door and round the walls, and half the fight was looking for him)
+  else if (Math.abs(m.x - m.homeX + 2.8) > 6.4 || Math.abs(m.z - m.homeZ) > 3.3) m.moveTo(m.homeX - 2.8, m.homeZ, m.def.speed);
+  else holdRange(m, 5, 13, m.def.speed, m.def.speed * 0.5);
 };
 
 const BESS_LINES = ['8.10', '8.11', '8.12'];
@@ -1281,7 +1308,8 @@ const hobbFight: Fight = (m) => {
   holdRange(m, 12, 20, sp, sp * 0.45);
 };
 
-const CROWE_LINES = ['12.32 12.33', '54.01', '12.34'];
+// (the last is for when his boiler splits; he shuts the second time without a word)
+const CROWE_LINES = ['12.32 12.33', '54.01', '', '12.34'];
 
 /** Out of the dark, the length of the hall: a second and a bit of his furnace blazing, and then he cannot turn. */
 const croweRush = (d: number): Attack => ({ kind: 'charge', windup: 1.25, recover: 0.9, speed: 14, seconds: clamp((d + 7) / 14, 0.8, 1.7), width: 2.2, mult: 1.5, knockback: 9 });
@@ -1324,15 +1352,40 @@ function croweShut(m: MobView): boolean {
   return true;
 }
 
+/**
+ * The last of him: no brake and no plate to hide in. He runs at them, and
+ * again from wherever that left him, and again, letting go steam where he
+ * turns; then he has nothing left and stands there (crowe-room.ts opens him).
+ */
+function croweLast(m: MobView): void {
+  const mem = m.mem;
+  mem.runs ??= LAST.runs;
+  if (m.attackEnded && m.lastAttack === 'charge') {
+    if (mem.runs > 0) ring(m, m.x, m.z, 1.6, 4, { kind: 'steam', radius: 1.4, delay: 1.0, mult: 0.5, linger: 1 });
+    else {
+      mem.runs = LAST.runs;
+      mem.spent = 1;
+      mem.runAt = m.time + LAST.spent + 0.7;
+      return;
+    }
+  }
+  if (m.busy || m.staggered) return;
+  if (m.time < (mem.runAt ?? 0)) return m.facePlayer();
+  if (!m.los) return approach(m, m.def.speed);
+  if (m.attack({ kind: 'charge', windup: 1.05, recover: 0.3, speed: 15, seconds: clamp((m.dist + 6) / 15, 0.8, 1.8), width: 2.4, mult: 1.4, knockback: 9 })) mem.runs--;
+}
+
 const croweFight: Fight = (m) => {
   const mem = m.mem;
-  const ph = bossPhase(m, [0.65, 0.35], CROWE_LINES, (m, p) => {
+  const ph = bossPhase(m, [0.7, 0.42, 0.2], CROWE_LINES, (m, p) => {
+    if (p === 4) m.mem.vent = m.mem.shut = 0;
     if (!NEED[p]) return;
     m.mem.vent = NEED[p]!;
     m.mem.ventEnd = m.time + LASTS[p]!;
     m.mem.shut = 0;
   });
   if (croweShut(m)) return;
+  if (ph >= 4) return croweLast(m);
   const e = ph >= 3 ? 0.8 : 1;
   const sp = m.def.speed * (ph >= 3 ? 1.2 : 0.85);
   const r = m.def.range;
@@ -1397,8 +1450,9 @@ const queenFight: Fight = (m) => {
   mem.side ??= 1;
   // brass rung on a car (game/queen-brass.ts): she goes for that and nobody else, and her teeth stay in it
   const brass = mem.lure === 1 ? { x: mem.lureX ?? 0, y: mem.lureY ?? 0, z: mem.lureZ ?? 0 } : null;
-  const ph = bossPhase(m, [0.66, 0.33], QUEEN_LINES, (m, p) => {
-    if (p < 2) return;
+  const ph = bossPhase(m, [0.66, 0.33, QUEEN_LAST], QUEEN_LINES, (m, p) => {
+    // (the last of her is fought where the third was: nobody has driven her off)
+    if (p < 2 || p > 3) return;
     mem.off = 1;
     m.script('queen:driven_off', p - 1);
   });
@@ -1445,6 +1499,23 @@ const queenFight: Fight = (m) => {
   if (brass) {
     fire(m, { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: BRASS.lodged, radius: 3.4, mult: 1.6, at: brass, knockback: 2.5, armored: true });
     return;
+  }
+  // the last of her: round the train, under it and up on the other side, and down on them with all her weight,
+  // so that her teeth stay in the roof as they do in the brass; then one more blow, and round again
+  if (ph >= 4) {
+    const turn = (mem.turn = (mem.turn ?? -1) + 1) % 3;
+    if (turn === 0) {
+      mem.side = -mem.side;
+      mem.off = 2;
+      mem.upAt = m.time + 1.5;
+      m.burrow(true);
+      return;
+    }
+    if (turn === 1) {
+      mem.last = 1;
+      if (!fire(m, { kind: 'aoe', anim: 'slam', windup: 1.6, recover: BRASS.lodged, radius: 3.4, mult: 1.6, at: 'player', knockback: 2.5, armored: true })) mem.turn--;
+      return;
+    }
   }
   // the car they are on, as the hunt has measured it (none of what is done to a whole car without one)
   const half = mem.carHalf ?? 0;

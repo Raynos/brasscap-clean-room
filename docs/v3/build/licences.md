@@ -25,6 +25,11 @@ not chosen, nothing of it ships.
 **VoxCPM2** (OpenBMB). Apache 2.0. Run on this Mac; the voice line it spoke
 ships as sound. The voice was described in words, not copied from a person.
 
+**Fish Audio Drama 3** (Fish Audio). Fish Audio Community License 1.0, read
+below under "Voices". Run on this Mac; the lines it spoke ship as sound, with
+"Built with Fish Audio" in the game's credits. Every voice it acts with was
+first made by VoxCPM2 from a description in words.
+
 **animaJS** (Max Liebscher). MIT. github.com/maxliebscher/animaJS, as noted in
 `docs/v3/research/x-sweep.md`. Four numbers only: when a galloping horse's
 hooves land (0, 17, 30 and 50% of the stride), in one row of `OFFS` in
@@ -90,9 +95,11 @@ What else it asks, and what it gives:
 - No imitating a real person without consent (IV b). Ours are invented.
 - The recordings may not be used to train another voice model (IV b).
 
-**Only the owner can answer:** is the game purely a free hobby piece, or does
-it serve a business? If a business, is the revenue counted above under
-$500,000? If either answer is unclear, use VoxCPM2 alone.
+**The owner's answer, 23 December 2026** (passed on by the lead): Brasscap is a
+hobby game, and Fish Audio is to be used for its voices, with the credit. So it
+ships under the first door, not commercial. If the game ever carries ads, is
+sold or promotes a business, this has to be read again first. The credit stands
+under the sound settings (`src/story/voice-set.ts`), and a test holds it there.
 
 ## Could VoxCPM2 alone carry the acting?
 

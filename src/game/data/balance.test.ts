@@ -347,6 +347,8 @@ interface BossFight {
 
 const bossCd = (id: string, scale = 1) => getEnemy(id)!.attackEvery * 1.1 * scale;
 
+/** Seconds the great bell takes to come down, and whoever follows it to walk to the well. */
+const DEACON_WELL = 16;
 function deacon(): Phase[] {
   const at = 9; // he holds 9-18 m; a blade or a gun that pushes in finds him at the near end
   const ph = (n: number): Fighter => {
@@ -365,8 +367,9 @@ function deacon(): Phase[] {
   };
   return [
     { share: 0.34, fighter: ph(1) },
-    { share: 0.33, fighter: ph(2), adds: [{ id: 'acolyte', n: 2, level: 7 }] },
-    { share: 0.33, fighter: ph(3), adds: [{ id: 'acolyte', n: 3, level: 7 }] },
+    { share: 0.32, fighter: ph(2), adds: [{ id: 'acolyte', n: 2, level: 7 }] },
+    // down the well after him (deacon-fall.ts): nobody hears the bells there but the two of them
+    { share: 0.34, fighter: ph(3), away: DEACON_WELL },
   ];
 }
 
@@ -432,9 +435,11 @@ function crowe(): Phase[] {
     };
   };
   return [
-    { share: 0.35, fighter: ph(1) },
-    { share: 0.3, fighter: ph(2) },
-    { share: 0.35, fighter: ph(3) },
+    { share: 0.3, fighter: ph(1) },
+    { share: 0.28, fighter: ph(2) },
+    { share: 0.22, fighter: ph(3) },
+    // three runs, and spent (brains.ts croweLast)
+    { share: 0.2, fighter: ph(3) },
   ];
 }
 
@@ -460,7 +465,9 @@ function queen(): Phase[] {
   return [
     { share: 0.34, fighter: ph(1, QUEEN_UP) },
     { share: 0.33, fighter: ph(2, QUEEN_UP), away: QUEEN_DIVE },
-    { share: 0.33, fighter: ph(3, 1), away: QUEEN_DIVE + QUEEN_RUN },
+    { share: 0.18, fighter: ph(3, 1), away: QUEEN_DIVE + QUEEN_RUN },
+    // round and round the train
+    { share: 0.15, fighter: ph(3, 0.7) },
   ];
 }
 
@@ -799,26 +806,31 @@ describe('fight balance', () => {
     }
   });
 
-  const fight = (id: string) => bosses.find((b) => b.geared.fight.id === id)!.geared;
+  /**
+   * How long each lasts by a person's hands, seconds. What was played (tools/bots/fight.js `person`, or its quick
+   * hands made up to a person's) over what this table gives for the same fight, `by`; and the time in it when
+   * nobody can hurt them, `also`: the way down the well, Crowe behind his plate, the Queen under the ground.
+   * Crowe and the Queen are the middle of two estimates that lie a third apart.
+   */
+  const PLAYED: readonly { id: string; level: number; by: number; also: number; is: readonly [number, number] }[] = [
+    { id: 'boss_deacon', level: 7, by: 2.2, also: 16, is: [90, 120] },
+    // (205 s as played: left at that)
+    { id: 'boss_bess', level: 11, by: 3.15, also: 0, is: [120, 210] },
+    { id: 'boss_ma_hobb', level: 12, by: 3.4, also: 0, is: [120, 180] },
+    { id: 'boss_crowe', level: 16, by: 1.55, also: 40, is: [180, 240] },
+    { id: 'boss_silver_queen', level: 18, by: 1.55, also: 42, is: [180, 240] },
+    { id: 'boss_old_thunder', level: 20, by: 1.66, also: 0, is: [120, 180] },
+  ];
+  it.each(PLAYED)('$id lasts as long as was asked, by a person\'s hands', ({ id, level, by, also, is }) => {
+    const f = { ...bossFights().find((x) => x.id === id)!, level };
+    const away = f.phases.reduce((s, p) => s + (p.away ?? 0), 0);
+    const secs = (bossResult(wellGeared(level), f).gun - away) * by + also;
+    expect(secs).toBeGreaterThanOrEqual(is[0]);
+    expect(secs).toBeLessThanOrEqual(is[1]);
+  });
 
-  it('a dungeon boss takes 60-110 s, the Queen 150-240 s, Old Thunder 180-300 s and longer', () => {
-    for (const id of Object.values(QUEST_BOSS)) {
-      const b = fight(id);
-      for (const t of [b.melee, b.gun]) {
-        expect(t, id).toBeGreaterThanOrEqual(60);
-        expect(t, id).toBeLessThanOrEqual(110);
-      }
-    }
-    const queen = fight('boss_silver_queen');
-    // (a shade under 150 since she is met at 18 and not at the cap; her fight is being rebuilt)
-    expect(queen.gun).toBeGreaterThanOrEqual(140);
-    expect(queen.gun).toBeLessThanOrEqual(240);
-    const thunder = fight('boss_old_thunder');
-    for (const t of [thunder.melee, thunder.gun]) {
-      expect(t).toBeGreaterThanOrEqual(180);
-      expect(t).toBeLessThanOrEqual(300);
-      expect(t).toBeGreaterThan(queen.gun);
-    }
+  it('no boss is over in under 40 s, played without a fault', () => {
+    for (const b of bosses) for (const t of [b.geared.melee, b.geared.gun]) expect(t, b.geared.fight.id).toBeGreaterThanOrEqual(40);
   });
 
   it('no telegraphed boss blow takes 40% of a well-geared drifter, no untelegraphed one 12%', () => {

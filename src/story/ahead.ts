@@ -3,6 +3,7 @@
 // the subtitle comes up is heard a third of a second after it. So: when a quest's step begins, whatever that step and the
 // next may call for.
 import { HEARD } from './heard';
+import { SCRIPT } from './script';
 
 /** What a step may call for that heard.ts does not name by its step: a fight's words, a chase's, a walk's; and the lines
  *  that open a scene in its first half second. */
@@ -23,6 +24,18 @@ const OVER: Readonly<Record<string, readonly string[]>> = {
   // the raid on Main Street: its first shout is the first anybody knows of it, and the others follow from that
   'shout:14.01': ['14.02', '14.03'],
 };
+
+/** Whose shouts are whose: the number each boss's begin with. They are fetched when he is near, whatever the quests say: he
+ *  can be fought again. */
+const SHOUTS: Readonly<Record<string, string>> = {
+  boss_deacon: '51', boss_bess: '52', boss_ma_hobb: '53', boss_crowe: '54', boss_hanged_judge: '55', boss_gentleman_ash: '56', elite_lariat_lou: '57',
+};
+/** From here, metres: two and a half seconds of a gallop before he sees you. */
+export const HAILS = 65;
+export function shoutsOf(defId: string): string[] {
+  const n = SHOUTS[defId];
+  return n ? SCRIPT.filter((l) => l.id.startsWith(`${n}.`)).map((l) => l.id) : [];
+}
 
 const nextOf = (step: string): string => {
   const [q, n] = step.split('.');

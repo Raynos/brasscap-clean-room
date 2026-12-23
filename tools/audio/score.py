@@ -4,11 +4,14 @@
   score.py look [track ...]              measure every take: loop, tempo, key, faults (nothing written)
   score.py motif <job>/<seed> ...        where the whistle's figure (long, short, short, long) is in a take's tune
   score.py stems [track ...]          split the chosen take into tune and drums (Demucs, MIT; takes the shared lock)
-  score.py build <track ...>             public/audio/<track>.mp3, <track>-d.mp3 and their part of src/audio/score.json
+  score.py build <track ...>             public/audio/tune_<track>.mp3, -d.mp3 and their part of src/audio/score.json
                                          (only those named: a track somebody has said yes to is not made again)
   score.py try <name> <job>/<seed> ...   a candidate as docs/v3/build/choices/sound/<name>.mp3, under 400 KB
 
 The choice of take is in picks.json: {"mesa": "mesa_fiddle/31"}; without one, the take that measures best.
+"handsup/32@+3" is that take played three semitones faster, as a tape is, tune and beat together: the model does not
+heed the key it is asked for, and a fight has to come out of the theme without a jolt. "mesa_iron/31~" is that take with
+its level ridden by a slow hand: what falls away is brought up, what leaps out is held, the playing is as it was.
 
 A loop file has no beginning: it is encoded three times over and the middle turn is kept, so the last frame runs into
 the first. Constant bit rate, no bit reservoir, 32 kHz: every frame is 1152 samples (36 ms) in the same number of
@@ -122,11 +125,49 @@ def faults(x, sr):
     return {"holes": round(float((r < mid * 0.06).mean()), 3), "clipped": int((np.abs(x) > 0.999).sum()), "wander": round(float(np.std(20 * np.log10(r + 1e-6))), 1)}
 
 
+def even(x, sr, of=None):
+    """A slow hand on the level: two seconds heard at a time, no more than 14 dB up or 5 down, never faster than 7 dB a second."""
+    of = x if of is None else of
+    h, w = sr // 10, 2 * sr
+    y = sosfiltfilt(butter(2, 90, "highpass", fs=sr, output="sos"), of.mean(1))
+    p = np.concatenate([[0], np.cumsum(np.pad(y, w // 2, mode="reflect") ** 2)])
+    e = np.array([10 * np.log10((p[i + w] - p[i]) / w + 1e-9) for i in range(0, len(y), h)])
+    g = np.clip(0.9 * (np.percentile(e, 70) - e), -5, 14)
+    for r in (range(1, len(g)), range(len(g) - 2, -1, -1)):
+        for i in r:
+            j = i - 1 if r.step > 0 else i + 1
+            g[i] = min(g[i], g[j] + 0.7)
+    return x * 10 ** (np.interp(np.arange(len(x)), np.arange(len(g)) * h, g) / 20)[:, None]
+
+
+def played(x, sr, k, of=None):
+    """The sound of a take, or of a stem of it (`of` the whole), at the speed and the evenness its name asks for."""
+    x = even(x, sr, of) if k.endswith("~") else x
+    semis = k.rstrip("~").partition("@")[2]
+    return librosa.resample(x.T, orig_sr=sr * 2 ** (float(semis) / 12), target_sr=sr).T if semis else x
+
+
+def plain(k):
+    return k.rstrip("~").partition("@")[0]
+
+
+def read(k):
+    x, sr = sf.read(RAW / f"{plain(k)}.wav", always_2d=True)
+    return played(x, sr, k), sr
+
+
+def picked():
+    return json.loads(PICKS.read_text()) if PICKS.exists() else {}
+
+
 def takes():
     out = {}
     for job, j in JOBS.items():
         for f in sorted((RAW / job).glob("*.wav")) if (RAW / job).exists() else []:
-            out.setdefault(j["track"], []).append((job, f))
+            out.setdefault(j["track"], []).append(f"{job}/{f.stem}")
+    for track, k in picked().items():
+        if k != plain(k):
+            out.setdefault(track, []).append(k)
     return out
 
 
@@ -137,10 +178,9 @@ def look(only):
     for track, fs in takes().items():
         if only and track not in only:
             continue
-        for job, f in fs:
-            k = f"{job}/{f.stem}"
+        for k in fs:
             if k not in seen:
-                x, sr = sf.read(f, always_2d=True)
+                x, sr = read(k)
                 m = librosa.resample(x.mean(1), orig_sr=sr, target_sr=22050)
                 i, tp, lra = lufs(x, sr)
                 key, name, sure = key_of(m, 22050)
@@ -163,8 +203,7 @@ def fits(s, home=("mesa_fiddle/31", 145.76, -2)):
 
 
 def chosen(seen):
-    picks = json.loads(PICKS.read_text()) if PICKS.exists() else {}
-    out = {}
+    picks, out = picked(), {}
     for k, s in seen.items():
         if not s["loop"]:
             continue
@@ -177,26 +216,30 @@ def chosen(seen):
     return {t: k for t, (_, k) in out.items()}
 
 
+def drums_of(k):
+    return WORK / f"{plain(k).replace('/', '-')}-drums.wav"
+
+
 def stems(only):
     import torch
     from demucs.apply import apply_model
     from demucs.pretrained import get_model
 
     seen = look([])
-    todo = [(t, k) for t, k in chosen(seen).items() if (not only or t in only) and not (WORK / f"{k.replace('/', '-')}-drums.wav").exists()]
+    todo = [(t, k) for t, k in chosen(seen).items() if (not only or t in only) and not drums_of(k).exists()]
     if not todo:
         print("QUEUE EMPTY")
         return
     model = get_model("htdemucs", repo=Path.home() / "projects/weights/manual/facebook/demucs").eval()
     for track, k in todo:
-        x, sr = sf.read(RAW / f"{k}.wav", always_2d=True)
+        x, sr = read(plain(k))
         y = librosa.resample(x.T, orig_sr=sr, target_sr=model.samplerate)
         y = np.repeat(y, 2, 0) if y.shape[0] == 1 else y
         with torch.no_grad():
             st = apply_model(model, torch.from_numpy(y.astype(np.float32))[None], device="cpu", split=True, overlap=0.25, shifts=1)[0]
         d = librosa.resample(st[model.sources.index("drums")].numpy(), orig_sr=model.samplerate, target_sr=sr).T[: len(x)]
         d = np.pad(d, ((0, len(x) - len(d)), (0, 0)))
-        sf.write(WORK / f"{k.replace('/', '-')}-drums.wav", d, sr, subtype="FLOAT")
+        sf.write(drums_of(k), d, sr, subtype="FLOAT")
         share = float((d**2).sum() / (x**2).sum())
         print(f"take {track} {k}: drums are {share:.0%} of its energy", flush=True)
 
@@ -247,10 +290,10 @@ def build(only):
         if track not in only:
             continue
         s, lp = seen[k], seen[k]["loop"]
-        x, sr = sf.read(RAW / f"{k}.wav", always_2d=True)
+        x, sr = read(k)
         x = np.repeat(x, 2, 1) if x.shape[1] == 1 else x
-        df = WORK / f"{k.replace('/', '-')}-drums.wav"
-        d = sf.read(df, always_2d=True)[0] if df.exists() else None
+        df = drums_of(k)
+        d = played(sf.read(df, always_2d=True)[0], sr, k, sf.read(RAW / f"{plain(k)}.wav", always_2d=True)[0]) if df.exists() else None
         if d is not None and (d**2).sum() < 0.004 * (x**2).sum():
             d = None
         whole, frames = turn(with_signal(x, sr, s, True) if track == "mesa" else x, sr, lp)
@@ -259,9 +302,11 @@ def build(only):
         drum = turn(d, sr, lp)[0] if d is not None else None
         base = (whole - drum if drum is not None else whole) * g
         info = {"frames": frames, "bpm": lp["bpm"], "beat": 0, "key": s["key"], "take": k}
-        info["base"] = {"file": f"{track}.mp3", "size": encode(base, KBIT["base"], OUT / f"{track}.mp3"), "ch": 2}
+        # (the packs of effects are called train and queen too: pack.py)
+        name = track if track in ("mesa", "brasscap") else f"tune_{track}"
+        info["base"] = {"file": f"{name}.mp3", "size": encode(base, KBIT["base"], OUT / f"{name}.mp3"), "ch": 2}
         if drum is not None:
-            info["drums"] = {"file": f"{track}-d.mp3", "size": encode(drum.mean(1, keepdims=True) * g, KBIT["drums"], OUT / f"{track}-d.mp3"), "ch": 1}
+            info["drums"] = {"file": f"{name}-d.mp3", "size": encode(drum.mean(1, keepdims=True) * g, KBIT["drums"], OUT / f"{name}-d.mp3"), "ch": 1}
         tracks[track] = info
         size = sum((OUT / info[n]["file"]).stat().st_size for n in ("base", "drums") if n in info)
         total += size
@@ -380,16 +425,17 @@ def room_for(x, sr, lp, key, short, times=2):
     return sorted((t, round(f, 2)) for f, t in got)
 
 
-def with_signal(x, sr, s, say=False, times=1):
-    """The take with the figure laid into its loop: once, since the loop comes round every minute of a long ride."""
+def with_signal(x, sr, s, say=False, times=0):
+    """The take with the figure laid into its loop: the four notes nearly alone to begin with, as the theme was chosen by; or `times` where it fits best."""
     x, short = x.copy(), pace(s["loop"])
     y = signal(s["key"], short, sr)
-    for t, fit in room_for(x, sr, s["loop"], s["key"], short, times):
+    first = not times
+    for t, fit in [(s["loop"]["a"] / sr, 0)] if first else room_for(x, sr, s["loop"], s["key"], short, times):
         a = int(t * sr)
         n = min(len(y), len(x) - a)
         under = np.sqrt((x[a : a + n] ** 2).mean())
         # (the band steps back for it, and comes back as its last note dies)
-        k = np.interp(np.arange(n) / sr, [0, 0.12, 6 * short, 8 * short + 0.6], [1, 0.55, 0.6, 1])[:, None]
+        k = np.interp(np.arange(n) / sr, [0, 0.12, 6 * short, 8 * short + 0.6], [1, 0.28, 0.4, 1] if first else [1, 0.55, 0.6, 1])[:, None]
         x[a : a + n] = x[a : a + n] * k + y[:n] * under * 1.1
         if say:
             print(f"  the figure is laid in at {t - s['loop']['a'] / sr:.1f} s of the loop, fit {fit:+.2f}")
@@ -397,7 +443,7 @@ def with_signal(x, sr, s, say=False, times=1):
 
 
 def candidate(name, take):
-    x, sr = sf.read(RAW / f"{take}.wav", always_2d=True)
+    x, sr = read(take)
     s = look(["none"])[take]
     whole = with_signal(x, sr, s, True, 2)
     # the figure alone, then the tune from the top of its loop

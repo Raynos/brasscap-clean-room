@@ -14,7 +14,7 @@ HEAD = 4
 def mags(t, c, level):
     t = frocks.figure(t, bust=.036, waist=.030)
     top = frocks.bodice(t, c['dress'], c['velvet'], c['velvet'], level, roll=1.185)
-    neck = frocks.standing(t, c['velvet'], c['dress'], level, top[4:6], high=.050)
+    neck = frocks.standing(t, c['velvet'], c['dress'], level, top[4:6], high=.050, foot_of=c['dress'], foot_rows=4 if level < 2 else 1)
     form = frocks.form_of(t)
     sk = frocks.Skirt(form, side=.305, ahead=.320, behind=.350, bustle=.030)
     skirt = sk.cloth(t, c['dress'], level, shade=lambda a, y: 1 - .45 * np.exp(-((np.abs(np.arctan2(np.sin(a), np.cos(a))) - .30) / .018) ** 2))

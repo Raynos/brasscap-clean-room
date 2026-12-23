@@ -385,7 +385,9 @@ export function wearMaterial(file, h, opts = {}) {
   const weave = varying(dye ? tag.sub(slot.mul(8)) : tag).setInterpolation('flat');
   const near = info.planes ? float(0.25) : smoothstep(9, 1.2, length(positionView));
   // (only somebody with painted scrollwork has the sums for it in their program)
-  const g = fabric(place, info.braid ? min(weave, 7) : weave);
+  const sprigged = info.print ? step(9.5, weave) : null;
+  const bolt = sprigged ? mix(weave, float(1), sprigged) : weave;
+  const g = fabric(place, info.braid ? min(bolt, 7) : bolt);
   const gilt = info.braid ? g.a.mul(step(7.5, weave)).mul(step(weave, 8.5)) : null;
   const metal = gilt ? max(had.y, gilt.mul(0.55)) : had.y;
   const rough = gilt ? mix(had.x, float(0.42), gilt) : had.x;
@@ -395,6 +397,7 @@ export function wearMaterial(file, h, opts = {}) {
   let lin = col.mul(col).mul(col.mul(0.305).add(0.683)).add(col.mul(0.0125)); // (the file's colours are sRGB)
   // gold laid on as paint, or the same lines woven into silk, tone on tone
   if (gilt) lin = mix(lin.mul(mix(vec3(1), vec3(0.62, 0.55, 0.42), g.a.mul(step(8.5, weave)))), vec3(...info.braid), gilt);
+  if (sprigged) lin = mix(lin, vec3(...info.print), g.a.mul(sprigged).mul(0.8));
   // sun and dust: paler where it rubs, darker in the weave
   let cc = lin.mul(g.b.sub(0.5).mul(0.55).mul(near).add(1)).mul(blot.mul(0.13).add(1));
   cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
