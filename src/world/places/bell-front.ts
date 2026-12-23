@@ -105,7 +105,14 @@ export function bellFront(d: Dresser, m: MeshBuilder, wins: WindowSpec[], width:
   // The rail is 16 m from the porch camera and 31 m from the street spawn.
   // Cull this whole group before the rest of the street comes into view.
   d.far(23, () => {
-    for (const w of wins) if (w.y < 3) curtains(m, w);
+    for (const w of wins) {
+      if (w.y < 3) curtains(m, w);
+      else {
+        // Lamplight in the linen behind the upper sash. Leave the balcony door open.
+        const half = w.w / 2 - 0.015;
+        pane(m, w.x - half, w.x + half, w.y - w.h / 2, w.y + w.h / 2, -0.146, [1.28, 0.54, 0.12], 0x974433);
+      }
+    }
     put(m, post, floor + 2.58, deck - 0.12, Math.PI, () => porchBell(m));
     put(m, 4.12, floor, 0.67, 0, () => geraniums(m));
     put(m, -5.5, 1.34, -9.35, 1.02, () => reserve(m));
@@ -122,7 +129,7 @@ export function bellFront(d: Dresser, m: MeshBuilder, wins: WindowSpec[], width:
     for (let i = 1; i < n; i++) {
       const x = i * width / n - width / 2;
       if (Math.abs(x) < 2.8) continue;
-      const c = shade(0xffbc56, 0.42 + (i % 4) * 0.09);
+      const c = shade(0xffbc56, 0.21 + (i % 4) * 0.045);
       quad(m, [x - 0.011, 5.73, 0.047], [x + 0.018, 5.73, 0.025], [x + 0.018, 8.16, 0.025], [x - 0.011, 8.16, 0.047], 0x6e2a22, 0x6e2a22, c, c);
     }
   });
