@@ -267,6 +267,24 @@ describe('interact picking', () => {
     for (const d of [1, 1.4, 1.8, 2.4]) for (const r of [1.5, 2.8, 4]) expect(mounted(d, r, () => CLAIM.word), `${d} m off, her within ${r} m`).toBe(0);
   });
 
+  it('faces a speaker to talk and turns back to use the ride, in either registration order', () => {
+    const ride = mk('ride', -0.8, 0, { kind: 'ride', radius: 2.6, priority: 0.9 });
+    for (const d of [1.2, 1.8, 2.4]) {
+      const talk = mk('speaker', d, 0, { kind: 'npc', claim: () => CLAIM.word });
+      for (const list of [[ride, talk], [talk, ride]]) {
+        expect(pickInteractable(list, 0, 0, 0, 1, 0)).toBe(talk);
+        expect(pickInteractable(list, 0, 0, 0, -1, 0)).toBe(ride);
+      }
+    }
+  });
+
+  it('leaves a ride usable beside a quiet or unavailable speaker', () => {
+    const ride = mk('ride', 1, 0, { kind: 'ride', priority: 0.9 });
+    const quiet = mk('quiet', 1.5, 0, { kind: 'npc', claim: () => 0 });
+    const busy = mk('busy', 1, 0, { kind: 'npc', claim: () => CLAIM.word, enabled: () => false });
+    expect(pickInteractable([busy, quiet, ride], 0, 0, 0, 1, 0)).toBe(ride);
+  });
+
   it('a person with work beats every other prompt, behind him or not', () => {
     const work = mk('sato', -2.8, 0, { kind: 'npc', claim: () => CLAIM.work });
     const list = [mk('mare', 0.6, 0, mare), mk('lever', 0.5, 0, { priority: 1 }), work, mk('gossip', 1, 0, { kind: 'npc', claim: () => CLAIM.word })];

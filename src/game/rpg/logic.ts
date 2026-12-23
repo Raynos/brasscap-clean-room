@@ -296,8 +296,9 @@ export const INTERACT_HEIGHT = 2.6;
  * favouring what is in front of them. `fx, fz` is the facing (unit).
  *
  * People come first: somebody with work beats every other prompt in reach, and
- * anybody with something to say beats the mare. (Talking to a sheriff with her
- * at his elbow mounted her a quarter to six times in ten.)
+ * anybody with something to say beats the mare. A speaker within 45 degrees
+ * of straight ahead also beats a ride. Turning to its other side still lets
+ * the player board without having to talk first.
  */
 export function pickInteractable(list: readonly Interactable[], px: number, py: number, pz: number, fx: number, fz: number): Interactable | null {
   let best: Interactable | null = null;
@@ -305,6 +306,8 @@ export function pickInteractable(list: readonly Interactable[], px: number, py: 
   let bestC = 0;
   let person: Interactable | null = null;
   let personS = Infinity;
+  let faced: Interactable | null = null;
+  let facedS = Infinity;
   for (let i = 0; i < list.length; i++) {
     const it = list[i]!;
     const dx = it.pos.x - px;
@@ -321,6 +324,10 @@ export function pickInteractable(list: readonly Interactable[], px: number, py: 
       personS = s;
       person = it;
     }
+    if (c >= CLAIM.word && d > 0.05 && facing >= Math.SQRT1_2 && s < facedS) {
+      facedS = s;
+      faced = it;
+    }
     const work = c >= CLAIM.work ? 1 : 0;
     if (work > bestC || (work === bestC && s < bestS)) {
       bestS = s;
@@ -328,6 +335,7 @@ export function pickInteractable(list: readonly Interactable[], px: number, py: 
       best = it;
     }
   }
+  if (best?.kind === 'ride' && faced) return faced;
   return best?.kind === 'horse' && person ? person : best;
 }
 
