@@ -96,3 +96,17 @@ export function haulEase(u: number): number {
 export function sag(u: number, dist: number, slack: number): number {
   return Math.sin(u * Math.PI) * dist * 0.11 * slack;
 }
+
+/** The ring's middle line, as a part of its sheet's width; and the most of the picture's width it may take. */
+const RING = 0.78;
+const MOST = 0.2;
+
+/**
+ * How wide the ring on what a throw would catch is drawn, m, `d` metres off
+ * where the picture is `across` metres wide. (At two metres it was half a
+ * phone's width, thicker than the arm of the foe behind it.)
+ */
+export function markSize(kind: string, d: number, across: number): number {
+  const size = (kind === 'mob' ? 1.5 : kind === 'anchor' ? 2.2 : 1.1) * Math.max(1, d / 14);
+  return Math.min(size, (across * MOST) / RING);
+}
