@@ -374,9 +374,9 @@ export class Game {
     g.rpg.placeSaved();
     const feet = new THREE.Vector3();
     bus.on('player:step', ({ speed }) => {
-      if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35);
+      if (speed > 4.5) g.vfx.dust(feet.copy(g.player.pos), speed > 7 ? 0.7 : 0.35, undefined, g.player.vel, 'boot');
     });
-    bus.on('player:roll', () => g.vfx.dust(feet.copy(g.player.pos), 1.6));
+    bus.on('player:roll', () => g.vfx.dust(feet.copy(g.player.pos), 1.6, undefined, g.player.forward, 'dodge'));
     bus.on('player:jump', () => g.vfx.dust(feet.copy(g.player.pos), 0.6));
     bus.on('player:levelup', ({ level }) => {
       g.hud.showBanner(`Level ${level}`, 'You feel the mesa give a little', true);
