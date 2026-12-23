@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { LARIAT_ANCHORS, LARIAT_POSTS } from '../world/lariat';
-import { ROPE, angleBetween, choose, flyTime, haulEase, haulPoint, sag } from './lariat-logic';
+import { markSize, ROPE, angleBetween, choose, flyTime, haulEase, haulPoint, sag } from './lariat-logic';
 
 describe('lariat: the throw', () => {
   it('takes longer the further it goes, within limits', () => {
@@ -79,4 +79,11 @@ describe('lariat: the plan', () => {
   it('has three posts to practise on', () => {
     expect(LARIAT_POSTS.length).toBeGreaterThanOrEqual(3);
   });
+});
+
+it('the ring on a foe never takes more than a fifth of the picture, and at ten metres is as it was', () => {
+  // a phone held upright: about 0.55 m of picture for every metre off
+  for (const d of [1, 2, 3, 5]) expect(markSize('mob', d, d * 0.55) * 0.78).toBeLessThanOrEqual(d * 0.55 * 0.2 + 1e-9);
+  expect(markSize('mob', 10, 10 * 1.8)).toBe(1.5);
+  expect(markSize('anchor', 28, 28 * 1.8)).toBe(4.4);
 });
