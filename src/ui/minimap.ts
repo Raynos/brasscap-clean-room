@@ -791,19 +791,23 @@ export class MapRenderer {
       this.diamond(c, x, y, i === 0 ? 11 : 9);
     }
 
-    // the tracked objectives' own labels come first: a place name gives way to them
+    // Reserve the slip's full extent, including its torn edge. The side
+    // column already holds these words on wider screens.
     c.font = WP_FONT;
-    for (let i = 0; i < wps.length && nb < 160; i++) {
-      const wp = wps[i]!;
-      const half = c.measureText(wp.label).width / 2 + 3;
-      const x = ox + wp.x * s;
-      const y = oy + wp.z * ns + 13;
-      const o = nb * 4;
-      this.boxes[o] = x - half;
-      this.boxes[o + 1] = y - 2;
-      this.boxes[o + 2] = x + half;
-      this.boxes[o + 3] = y + 16;
-      nb++;
+    const tagged = w <= h && !view.selected ? wps[0] : undefined;
+    if (tagged) {
+      const x = ox + tagged.x * s;
+      const top = oy + tagged.z * ns;
+      if (x >= 0 && x <= w && top >= 0 && top <= h) {
+        const width = Math.min(w - 36, c.measureText(tagged.label).width + 20);
+        const left = Math.max(8, Math.min(w - width - 8, x - width / 2));
+        const y = top > h - 54 ? top - 43 : top + 15;
+        this.boxes[0] = left - 5;
+        this.boxes[1] = y - 5;
+        this.boxes[2] = left + width + 5;
+        this.boxes[3] = y + 32;
+        nb++;
+      }
     }
 
     // labels, decluttered: selected and travel points first, then the rest
@@ -831,17 +835,23 @@ export class MapRenderer {
         if (lx + tw > edge - 4 && x - r - 5 - tw > 4) lx = x - r - 5 - tw;
         if (view.corner && !view.corner.bottom && y > h - 45 && lx < 312) continue;
         if (lx < 3 || lx + tw > edge - 3 || y < 11 || y > h - 11) continue;
-        const x0 = lx - 2;
-        const y0 = y - 9;
-        const x1 = lx + tw + 2;
-        const y1 = y + 9;
-        let hit = false;
-        for (let b = 0; b < nb && !hit; b++) {
-          const o = b * 4;
-          const bx = this.boxes;
-          if (x0 < bx[o + 2]! && x1 > bx[o]! && y0 < bx[o + 3]! && y1 > bx[o + 1]!) hit = true;
+        const x0 = lx - 4;
+        const x1 = lx + tw + 4;
+        let ly = y;
+        let hit = true;
+        for (const dy of [0, 24, -24]) {
+          ly = y + dy;
+          hit = ly < 11 || ly > h - 11;
+          for (let b = 0; b < nb && !hit; b++) {
+            const o = b * 4;
+            const bx = this.boxes;
+            if (x0 < bx[o + 2]! && x1 > bx[o]! && ly - 11 < bx[o + 3]! && ly + 11 > bx[o + 1]!) hit = true;
+          }
+          if (!hit) break;
         }
-        if (hit && pass > 0) continue;
+        if (hit) continue;
+        const y0 = ly - 11;
+        const y1 = ly + 11;
         if (nb < 160) {
           const o = nb * 4;
           this.boxes[o] = x0;
@@ -852,9 +862,9 @@ export class MapRenderer {
         }
         c.strokeStyle = '#ffebbe';
         c.lineWidth = 3.5;
-        c.strokeText(m.name, lx, y + 0.5);
+        c.strokeText(m.name, lx, ly + 0.5);
         c.fillStyle = m.id === view.selected ? '#851e10' : INK;
-        c.fillText(m.name, lx, y + 0.5);
+        c.fillText(m.name, lx, ly + 0.5);
       }
     }
 
@@ -866,7 +876,7 @@ export class MapRenderer {
       const wp = wps[i]!;
       const point = ox + wp.x * s;
       const top = oy + wp.z * ns;
-      if (point < 0 || point > w || top < 0 || top > h || w > h || view.selected) continue;
+      if (point < 0 || point > w || top < 0 || top > h || wp !== tagged) continue;
       const tw = Math.min(w - 36, c.measureText(wp.label).width + 20);
       const left = Math.max(8, Math.min(w - tw - 8,point - tw/2));
       const y = top > h - 54 ? top - 43 : top + 15;
