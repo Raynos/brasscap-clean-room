@@ -22,6 +22,7 @@ import head
 import heads
 import heroes
 import jim
+import mags
 import town
 import wear
 import wicks
@@ -289,7 +290,7 @@ def drifter(t, c, level):
 
 OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen, bess=town.bess, sato=town.sato, jim=jim.jim)
 OUTFITS.update(heroes.OUTFITS)
-OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger)
+OUTFITS.update(wicks=wicks.wicks, stranger=wicks.stranger, mags=mags.mags)
 
 
 def parted(pieces):
@@ -401,9 +402,11 @@ def main(person, kind, work, out):
         edge = lambda P: heads.cap_edge(P) + 2
     if gear == 'headscarf':
         style['band'] = lambda az: (float(heads.scarf_height(az)), 17.)
+    if gear == 'sweatcloth':
+        style['band'] = lambda az: (float(heads.scarf_height(az)), 9.5)
     locks = getattr(hair, style.pop('cut', 'tied_back'))(skull, edge, planes=planes, **style)
     if who.get('whiskers'):
-        locks = joined([locks, heroes.beard(f, info)])
+        locks = joined([locks, heroes.beard(f, info, short=who['whiskers'] == 'short')])
     if bares:
         locks = hair.pressed(locks, skull, edge)
     if style.get('shell'):

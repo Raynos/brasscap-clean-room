@@ -28,6 +28,10 @@ describe('where no camp may hunt', () => {
     const s = SPAWNS.find((q) => q.def === 'elite_old_scratch')!;
     expect(markFor(o)).toMatchObject({ x: s.x, z: s.z });
   });
+  it("leaves the way from Rosa's camp to the foot of the climbing rope to whoever is learning the climb: no burrow by it", () => {
+    for (const s of SPAWNS.filter((q) => (q.y ?? 250) < 60 && q.def.includes('wyrm')))
+      for (let k = 0; k <= 1; k += 0.1) expect(Math.hypot(s.x - (330 + 24 * k), s.z - (292 + 19 * k)), s.id).toBeGreaterThan(40);
+  });
   it('holds no camp of the mesa top', () => {
     const inside = SPAWNS.filter((s) => (s.y === undefined || Math.abs(s.y - 250) < 30) && (Math.hypot(s.x - STREETS.x, s.z - STREETS.z) < STREETS.r || onFirstWalk(s.x, s.z)));
     expect(inside.map((s) => s.id)).toEqual([]);
@@ -100,8 +104,8 @@ describe.skipIf(!hasBake())('the first quest road, on the ground as built', () =
     walk(stray, see);
     a.run(10, see);
     walk([[268, 107], [244, 90], [228, 74]], see);
-    // (they were there to be met)
-    expect([...up].filter((id) => id.includes('old_scratch')).length).toBeGreaterThan(0);
+    // (there were foes to be met)
+    expect([...up].filter((id) => id.includes('lift_rustlers')).length).toBeGreaterThan(0);
     expect([...roused]).toEqual([]);
     expect(log).toEqual([]);
   }, 900_000);
@@ -109,9 +113,10 @@ describe.skipIf(!hasBake())('the first quest road, on the ground as built', () =
   it('a pack already hunting breaks off at the edge of town and goes home', () => {
     (a.state.save.quests as any).mq01 = { state: 'done', objective: 0, count: 0 };
     // stand by the camp until it comes, then make for the streets
-    const camp = SPAWNS.find((s) => s.def === 'elite_old_scratch')!;
+    // (the rustlers east of town: Old Scratch lies the other side of the mesa now)
+    const camp = SPAWNS.find((s) => s.camp === 'stage_road.east_rustlers')!;
     const by = { x: camp.x - 8, z: camp.z - 4 };
-    const pack = () => a.mobs.list.filter((m) => m.spawnId.includes('old_scratch') && !m.dead);
+    const pack = () => a.mobs.list.filter((m) => m.spawnId.includes('east_rustlers') && !m.dead);
     a.player.teleport(by.x, w.heightAt(by.x, by.z) + 0.05, by.z, 0);
     a.run(4, () => (a.state.save.hp = 9999));
     expect(pack().some((m) => m.aggro)).toBe(true);

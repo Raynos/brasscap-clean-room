@@ -240,6 +240,10 @@ export class Engine {
       send = def.send * Math.sqrt(sp.att) * (0.7 + 0.8 * sp.far);
       vol *= sp.att * (1 - 0.5 * sp.far);
     } else send *= vol;
+    if (def.yields && this.speech) {
+      vol *= def.yields;
+      send *= def.yields;
+    }
     if (vol < 0.002 && send < 0.002) return;
 
     this.sweep(now);

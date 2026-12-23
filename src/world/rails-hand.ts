@@ -54,7 +54,11 @@ export const HAND_RAILS: RailSegment[] = [
   { id: 'hand-needles-8', place: 'needles', a: [430.6, 250.28, 68.1], b: [434.2, 250.32, 68.4], kind: 'rocks', why: 'rim south of the Needles post, 70 m fall' },
   { id: 'hand-needles-9', place: 'needles', a: [434.2, 250.32, 68.4], b: [437.4, 250.85, 67.5], kind: 'rope', why: 'rim south of the Needles post, 36 m fall' },
   { id: 'hand-needles-10', place: 'needles', a: [437.4, 250.85, 67.5], b: [441, 251.24, 67.15], kind: 'rope', why: 'rim south of the Needles post, 36 m fall' },
-  { id: 'hand-needles-11', place: 'needles', a: [441, 251.24, 67.15], b: [444.4, 252.5, 65.95], kind: 'rope', why: 'rim south of the Needles post, 36 m fall' },
+  // (and straight up the bank, till it is too steep to stand on. Along its foot, the ground rose inside the rope: a run
+  // was lifted onto it there, or went round its last stake, and off the lip)
+  { id: 'hand-needles-11', place: 'needles', a: [441, 251.24, 67.15], b: [442.6, 251.75, 65.9], kind: 'rope', why: 'rim south of the Needles post, 36 m fall' },
+  { id: 'hand-needles-12', place: 'needles', a: [442.6, 251.75, 65.9], b: [443.3, 252.5, 65.1], kind: 'rope', why: 'rim south of the Needles post, 45 m fall' },
+  { id: 'hand-needles-13', place: 'needles', a: [443.3, 252.5, 65.1], b: [444.2, 254, 64.1], kind: 'rope', why: 'rim south of the Needles post, 45 m fall' },
   // the east side of Boot Hill: a broken fence from the cairns to the corner of the hill
   { id: 'hand-boot_hill-3', place: 'boot_hill', a: [154.21, 248.5, 258.29], b: [158.7, 248.4, 258.2], kind: 'fence', why: 'edge by Boot Hill, 70 m fall' },
   { id: 'hand-boot_hill-4', place: 'boot_hill', a: [158.7, 248.4, 258.2], b: [161.4, 248.35, 256.9], kind: 'fence', why: 'edge by Boot Hill, 70 m fall' },
@@ -65,11 +69,36 @@ export const HAND_RAILS: RailSegment[] = [
   // openings of two metres and more between scanned pieces: Boot Hill 25 and 29, and past the end of 24
   { id: 'hand-boot_hill-9', place: 'boot_hill', a: [138.29, 250.16, 201.71], b: [140.29, 250.16, 202.21], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
   { id: 'hand-boot_hill-10', place: 'boot_hill', a: [135.29, 250.06, 259.79], b: [131.5, 250.85, 259.7], kind: 'rocks', why: 'edge by Boot Hill, 66 m fall' },
+  // (and the metre between 38 and 43)
+  { id: 'hand-boot_hill-11', place: 'boot_hill', a: [149.42, 250.36, 208.92], b: [150.04, 250.25, 207.96], kind: 'rail', why: 'edge by Boot Hill, 30 m fall' },
+  // (and eight metres beside the road between 21 and 25; the first piece laps 21 on its inner side, for end to end he
+  // climbed the seam)
+  { id: 'hand-boot_hill-12', place: 'boot_hill', a: [128.4, 250.18, 198.3], b: [131.6, 250.15, 199.8], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
+  { id: 'hand-boot_hill-13', place: 'boot_hill', a: [131.6, 250.15, 199.8], b: [134.3, 250.15, 200.7], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
+  { id: 'hand-boot_hill-14', place: 'boot_hill', a: [134.3, 250.15, 200.7], b: [137, 250.15, 201.8], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
+  // (and on along the same rim, from 18 to 17 and from 17 to 16, lapped in the same way)
+  { id: 'hand-boot_hill-15', place: 'boot_hill', a: [123.3, 250.2, 193.3], b: [120.9, 250.18, 190.75], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
+  { id: 'hand-boot_hill-16', place: 'boot_hill', a: [121.2, 250.18, 190.9], b: [118.2, 250.18, 189.5], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
+  { id: 'hand-boot_hill-17', place: 'boot_hill', a: [118.2, 250.18, 189.5], b: [117.45, 250.14, 186.6], kind: 'rocks', why: 'rim beside the boot hill road, 70 m fall' },
   // the Lazy K 17, 22 and 20
   { id: 'hand-lazy_k-2', place: 'lazy_k', a: [402.21, 248.14, 254.21], b: [402.64, 247.69, 255.86], kind: 'fence', why: 'rim of the Lazy K yard, 49 m fall' },
   { id: 'hand-lazy_k-3', place: 'lazy_k', a: [402.64, 247.69, 256.14], b: [402.71, 248.23, 258.21], kind: 'fence', why: 'rim of the Lazy K yard, 26 m fall' },
   // Perdition: from the wall of the Last Drop to 17
   { id: 'hand-perdition-2', place: 'perdition', a: [169.3, 120.75, 286.5], b: [171, 120.72, 286.7], kind: 'rail', why: 'lookout edge (houses from perdition), 54 m fall' },
+  // and the metre and a bit between 17 and 18, which three runs in 240 found
+  { id: 'hand-perdition-3', place: 'perdition', a: [172, 120.45, 287.7], b: [173.21, 120.56, 287.79], kind: 'rail', why: 'edge by Perdition, 27 m fall' },
+  // the end of Perdition's street: from the livery's back corner to the head of the River Stair
+  { id: 'hand-perdition-4', place: 'perdition', a: [206.2, 120.65, 278.25], b: [209.4, 120.4, 277.95], kind: 'rail', why: 'the end of the street (perdition), 60 m fall' },
+  // over the coach road's upper end: the crest of the bank, from the Draw's guard at the lip to the first post of the
+  // road's own rail. (The scan's pieces stand at the bank's foot, two to four metres down: whoever ran at them came off
+  // the crest and onto their tops)
+  { id: 'hand-draw-3', place: 'draw', a: [219.79, 130.43, 210.71], b: [219.3, 131.1, 212.3], kind: 'rail', why: 'the bank over the coach road, 100 m fall' },
+  { id: 'hand-draw-4', place: 'draw', a: [219.3, 131.1, 212.3], b: [219.1, 131.25, 214.8], kind: 'rail', why: 'the bank over the coach road, 100 m fall' },
+  { id: 'hand-draw-5', place: 'draw', a: [219.1, 131.25, 214.8], b: [219, 130.9, 217], kind: 'rail', why: 'the bank over the coach road, 100 m fall' },
+  { id: 'hand-draw-6', place: 'draw', a: [219, 130.9, 217], b: [218.5, 130.3, 219], kind: 'rail', why: 'the bank over the coach road, 90 m fall' },
+  { id: 'hand-draw-7', place: 'draw', a: [218.5, 130.3, 219], b: [218, 130.1, 221], kind: 'rail', why: 'the bank over the coach road, 90 m fall' },
+  { id: 'hand-draw-8', place: 'draw', a: [218, 130.1, 221], b: [217.5, 129.3, 223], kind: 'rail', why: 'the bank over the coach road, 88 m fall' },
+  { id: 'hand-draw-9', place: 'draw', a: [217.5, 129.3, 223], b: [217.4, 128.95, 224.4], kind: 'rail', why: 'the bank over the coach road, 88 m fall' },
   // the bank over the river by the post in Widow's Bend: steep earth, 10 m down. (Who runs into it slides along it, and
   // went off its ends: both are turned square to the way he comes from the post)
   { id: 'hand-widow-4', place: 'sorrow', a: [336, 16.72, 287], b: [332.9, 16.43, 287.2], kind: 'rope', why: 'the bank over the river, 9 m fall' },

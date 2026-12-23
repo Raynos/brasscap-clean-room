@@ -26,6 +26,7 @@ const occupations: Record<string, Job> = {
 };
 export const workLabel: Record<Task,string> = {
   write:'writing in a ledger', count:'counting coins', pour:'pouring coffee',
+  tack:'mending tack', rope:'coiling a lariat',
   whittle:'whittling a peg', rivet:'hammering a shoe', file:'filing an edge',
   sweep:'sweeping the boards', crate:'carrying a crate', wipe:'wiping the bar',
   smoke:'taking a smoke', paper:'reading the paper', hammer:'hammering a nail',
@@ -76,6 +77,8 @@ export class TownWork {
   private turn = 0;
   private rhythm: number;
   private pace = 1;
+  private streetLook = -1;
+  private nextLook = 0;
   constructor(readonly job: Task, private h: Humanoid, seed = 0) {
     this.rhythm = (Math.abs(seed) * .618034) % 1;
     this.wait = 7 + 9 * this.rhythm;
@@ -98,6 +101,8 @@ export class TownWork {
   /** Start once per worker, not again after conversation. */
   startRound() {
     this.phase = this.rhythm;
+    this.streetLook = this.rhythm * 6;
+    this.nextLook = 6 + 4 * this.rhythm;
     this.pace = .84 + .32 * ((this.rhythm * 7.13) % 1);
   }
 
@@ -364,6 +369,21 @@ export class TownWork {
       rot[B.neck*3+1] += .32 * turn * look;
       rot[B.head*3+1] += .52 * turn * look;
       rot[B.head*3+2] += tilt * look;
+    }
+    if(this.streetLook >= 0){
+      // Separate from the longer break. Finish the stroke while looking
+      // up for two seconds, lifting the brim clear of the eyes.
+      this.streetLook += dt;
+      if(this.streetLook >= this.nextLook){
+        this.streetLook -= this.nextLook;
+        this.nextLook = 6 + ((this.nextLook-6 + 2.472136) % 4);
+      }
+      const up = smooth(this.streetLook/.3) * smooth((2.6-this.streetLook)/.3);
+      const near = visitor && visitor.distanceToSquared(this.h.root.position) < 64;
+      const face = near ? 0 : this.nextLook < 8 ? -.49 : .49;
+      rot[B.head*3] += (-.21-bend-rot[B.head*3])*up;
+      rot[B.head*3+1] += (face-rot[B.head*3+1])*up;
+      rot[B.neck*3+1] *= 1-up;
     }
   }
 

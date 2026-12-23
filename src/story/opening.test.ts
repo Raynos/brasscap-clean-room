@@ -4,6 +4,7 @@ import { trackPath } from '../world/layout';
 import { BLOWN, FAST, HOLD, pace, REACH, RUN as RANGE, runAt } from './chase-logic';
 import { ahead, CAUGHT, ducked, lost, openingFor, RUN, startS, TO_TUNNEL } from './opening-logic';
 import { CALLS, callAt, COUNT } from './roll';
+import { lineSecs } from './script';
 import { LIFT } from './sets/marks';
 import { liftSpeed } from '../game/rides';
 import { LONG_DROP } from '../world/places/canyon';
@@ -32,13 +33,17 @@ describe('the opening', () => {
       g: {
         world: { rail: { portals: [] } }, train: { vehicles: Array(8).fill(car), hold() {}, jump() {}, path: { length: 900 } },
         player: { pos }, gfx: { camera: { position: { copy } } }, cam: { cutArm }, terrain: {}, mobs: { spawn() {} },
+        hud: { root: { classList: {contains: () => true} } },
       },
       st: { signal() {}, page: { black, hint() {} }, later, cast: { bring: () => ({ at: () => ({ anim: { play() {} } }) }) } },
       put() {}, hang() {}, storm() {},
     });
     opening.start(mode);
+    expect(opening.waitingForCue).toBe(mode === 'roof');
     expect(black.mock.calls).toEqual([[mode === 'roof' ? 0 : 1, 0]]);
     if (mode === 'roof') {
+      later.mock.calls[0]![1]();
+      expect(opening.waitingForCue).toBe(false);
       expect(cutArm).toHaveBeenCalledWith(2.1, 0.2);
       expect(copy).toHaveBeenCalledWith(pos);
     } else {
@@ -159,8 +164,10 @@ describe('the count', () => {
     expect(callAt(COUNT.sam + 0.1).call?.who.name).toBe('Samuel Reddick');
     expect(callAt(COUNT.length).n).toBe(60);
     expect(CALLS.filter((c) => c.by === 'sato').length).toBe(11);
-    // about a minute: long enough to feel, short enough to stay for
+    // nobody answers for the eleven, and there is room to hear that
+    for (const c of CALLS.filter((c) => c.who.dead)) expect(c.secs - lineSecs(c.say!), c.who.name).toBeGreaterThanOrEqual(1.3);
+    // a little over a minute: long enough to feel, short enough to stay for
     expect(COUNT.length).toBeGreaterThan(50);
-    expect(COUNT.length).toBeLessThan(75);
+    expect(COUNT.length).toBeLessThan(80);
   });
 });

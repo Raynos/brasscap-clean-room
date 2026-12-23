@@ -11,8 +11,9 @@ import { saddleFall } from '../../chars/saddleFall';
 import { GangPose } from '../../chars/gangPose';
 import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
-import { foeFor, type Foe } from '../../chars/folk/foe';
+import { foeFor, foeReady, type Foe, GANG_OF } from '../../chars/folk/foe';
 import { handOver } from '../../chars/folk/cast';
+import { awaits, engaged, forget, goOn } from '../../chars/folk/late';
 import { LEADERS, leaderFor, leads, lens, SENT_FOR } from '../../chars/folk/leaders';
 import { lookForEnemy } from '../../chars/looks';
 import { STEED, STEEDS, Steed } from '../../chars/steed';
@@ -40,7 +41,7 @@ export interface Body {
   readonly strides?: boolean;
   readonly surface?: FallGround;
   /** Told where the blow will land just before `attack`: in the frame it stands in, with where it stands and its facing. */
-  strikeAt?(at: THREE.Vector3, pos: THREE.Vector3, yaw: number): void;
+  strikeAt?(at: THREE.Vector3, pos: THREE.Vector3, yaw: number, way?: 1 | -1): void;
   /** Start the animation for an attack whose blow lands after `a.windup`. */
   attack(a: Attack): void;
   /** Guns: bring the weapon up (0..1) at a pitch. */
@@ -63,10 +64,23 @@ export interface Body {
   die(from: number, weak?: boolean, head?: boolean): void;
   /** How far in front of its middle the blow under way lands, m (undefined: it does not step to fit). */
   contact?(): number | undefined;
+  /** A beast: how far its middle stops from a drifter's, so that from their eyes, on a phone, its head and its mouth are in the picture (`resting`: when it is not biting). */
+  stand?(resting?: boolean): number | undefined;
   /** And how far off its facing (`askew`). */
   skew?(): number;
   /** Where its weapon is, for a glint. */
   edge?(out: THREE.Vector3): THREE.Vector3;
+  /** The middle of what there is to shoot at, where that is not over its feet: false if it is. */
+  mass?(out: THREE.Vector3): boolean;
+  /** And the balls it is made of just now, in the world, for a shot to meet: null for the plain capsule. */
+  balls?(): readonly { at: THREE.Vector3; r: number }[] | null;
+  /** A rider: is he on his own feet, put him there, call the horse, and up again when it has come (true once he is). */
+  readonly afoot?: boolean;
+  unseat?(): void;
+  whistle?(): void;
+  remount?(out: THREE.Vector3): number | null;
+  /** Which way along the train it is working from, by the frame's z. */
+  side?(): 1 | -1;
   update(dt: number, distance?: number, hidden?: boolean): void;
   head(out: THREE.Vector3): THREE.Vector3;
   muzzle(out: THREE.Vector3): THREE.Vector3;
@@ -75,14 +89,23 @@ export interface Body {
 
 const CARRY: Partial<Record<WeaponClass, Carry>> = { knife: 'blade', sabre: 'blade', hatchet: 'blade', pick: 'heavy', maul: 'heavy', revolvers: 'pistol', lever: 'rifle', coachgun: 'rifle', buffalo: 'rifle' };
 
+/** How far a horse goes that has lost its rider, and how near it must come for him to be up again, m. */
+const BOLTS = 24;
+const MOUNTS = 1.6;
 /** Seconds to get up off the ground. */
 export const RISE = 0.8;
 
-/** What somebody may be in the middle of when a new body comes: it is taken up again in that one. */
-const HELD = ['lean', 'duel_ready'];
-
 const _e = new THREE.Euler();
 const _at = new THREE.Vector3();
+const _h = new THREE.Vector3();
+
+/**
+ * Metres from a drifter's eyes to a small beast's head: as it bites, and as it
+ * stands about. Nearer than this a phone's picture has only its back in it.
+ */
+export const SEEN = { bite: 1.3, rest: 1.25 } as const;
+/** How far its bite carries its head out past where it stands, m at its natural size (measured: beast-stand.test.ts). */
+export const BITES: Record<string, number> = { beast: 0.04, snake: 0.79, crawler: 0.13, lode_crawler: 0.26, gilded_crawler: 0.26, elite_old_scratch: 0.31 };
 
 export class HumanBody implements Body {
   root: THREE.Object3D;
@@ -129,11 +152,14 @@ export class HumanBody implements Body {
     this.materials = (this.human as Partial<Foe>).materials ?? [this.human.material];
     this.armored = (look.tin ?? 0) >= 2;
     if (LEADERS[def.id]) this.own = 'no';
+    else if (GANG_OF[def.id] && !(this.human as Partial<Foe>).materials) this.own = 'gang';
+    if (this.own !== 'on') awaits(this);
     castsDynamic(this.root);
   }
 
-  /** Their own body (chars/folk/leaders.ts): not asked for, on its way, here but waiting for a quiet moment, or on. */
-  private own: 'no' | 'coming' | 'on' | Humanoid = 'on';
+  /** Their own body (chars/folk/leaders.ts): not asked for, on its way, here but waiting to be put on unseen (chars/folk/late.ts), or on;
+   *  or one of a gang's, whose file is on its way. */
+  private own: 'no' | 'coming' | 'gang' | 'on' | Humanoid = 'on';
   private gone = false;
 
   /** Send for the body of somebody who has one of their own. Asked twice it does nothing. */
@@ -141,17 +167,25 @@ export class HumanBody implements Body {
     if (this.own !== 'no' || !leads(this.def.id)) return;
     this.own = 'coming';
     void leaderFor(this.def.id, lookForEnemy(this.def), this.seed).then((h) => {
-      if (!h) return;
+      if (!h) return forget(this);
       if (this.gone) return h.dispose();
       this.own = h;
-      if (!this.busy()) this.become(h);
     });
   }
 
   /** In the middle of something that a change of body would show. */
   private busy(): boolean {
     // (whoever has fallen dead keeps the body they fell in)
-    return !!this.lying || !!this.anim.surface || this.dropT >= 0 || this.aimAmt > 0.05 || (this.anim.isPlaying() && !HELD.some((n) => this.anim.isPlaying(n)));
+    return !!this.lying || !!this.anim.surface || this.dropT >= 0 || this.aimAmt > 0.05 || engaged(this.anim);
+  }
+
+  /** (late.ts asks) */
+  ready(): boolean {
+    return !this.gone && (typeof this.own === 'object' || (this.own === 'gang' && foeReady(this.def.id))) && !this.busy();
+  }
+  change(): void {
+    const h = typeof this.own === 'object' ? this.own : foeFor(this.def.id, lookForEnemy(this.def), this.seed);
+    if (h) this.become(h);
   }
 
   /** Go on in another body, where and as they were. */
@@ -165,13 +199,13 @@ export class HumanBody implements Body {
     root.parent?.add(h.root);
     this.human = h;
     this.root = h.root;
-    this.materials = [h.material];
+    this.materials = (h as Partial<Foe>).materials ?? [h.material];
+    if (this.weapon) (h as Partial<Foe>).carries?.(this.weapon);
     const a = (this.anim = new HumanAnim(h));
-    for (const k of ['seed', 'weapon', 'carry', 'speed', 'moveAngle', 'lookYaw', 'grounded', 'gunsOut'] as const) (a as unknown as Record<string, unknown>)[k] = was[k];
     FightPose.dress(a, this.def.id);
     a.gang = was.gang;
     handOver(old, h);
-    for (const n of HELD) if (was.isPlaying(n)) a.play(n, { exclusive: false });
+    goOn(was, a);
     castsDynamic(h.root);
     this.own = 'on';
     a.update(0);
@@ -372,7 +406,6 @@ export class HumanBody implements Body {
     if (camera) {
       this.human.update?.(dt, camera);
       if (this.own === 'no' && this.root.getWorldPosition(_at).distanceTo(camera.position) < SENT_FOR) this.bring();
-      else if (typeof this.own === 'object' && !this.busy()) this.become(this.own);
     }
     if (this.dropT >= 0) this.drop(dt);
   }
@@ -388,6 +421,7 @@ export class HumanBody implements Body {
 
   dispose(): void {
     this.gone = true;
+    forget(this);
     if (typeof this.own === 'object') this.own.dispose?.();
     if (!this.human.dispose) return disposeTree(this.root, this.materials);
     this.weapon?.mesh.geometry.dispose();
@@ -434,6 +468,25 @@ export class CreatureBody implements Body {
     this.fallback = def.rig === 'crawler' ? 'claw' : 'bite';
     this.walks = def.rig !== 'serpent' && !(c instanceof Wyrm);
     castsDynamic(this.root);
+    // (wyrms and what flies have ways of their own)
+    this.bites = c instanceof Wyrm || def.rig === 'flyer' ? 0 : (BITES[def.id] ?? BITES[def.brain] ?? 0) * def.scale;
+    if (this.bites) {
+      c.root.updateMatrixWorld(true);
+      c.head(_h);
+      this.nose = _h.z - c.root.position.z;
+    }
+  }
+
+  /** Where its head is, in front of its middle, when it is only standing there, m. */
+  private nose = 0;
+  private readonly bites: number;
+  stand(resting = false): number | undefined {
+    if (!this.bites) return undefined;
+    return resting ? this.nose + SEEN.rest : this.nose + this.bites + SEEN.bite;
+  }
+  contact(): number | undefined {
+    const s = this.stand();
+    return s === undefined ? undefined : s - 0.34;
   }
 
   setMove(speed: number, turn: number): void {
@@ -498,7 +551,8 @@ export class CreatureBody implements Body {
     this.c.die();
   }
 
-  update(dt: number): void {
+  update(dt: number, distance = Infinity): void {
+    if (this.c instanceof Wyrm && this.c.canyon) this.c.canyon.distance = distance;
     if (this.walks) {
       const h = Math.min(dt, 1 / 30);
       const to = this.over * 1.35;
@@ -531,10 +585,16 @@ export class CreatureBody implements Body {
 
 /** A gunhand on horseback: the horse does the moving, the man does the shooting. */
 export class RiderBody implements Body {
-  readonly root: THREE.Object3D;
-  readonly height: number;
-  readonly radius: number;
-  readonly materials: THREE.ShaderMaterial[];
+  private worn: THREE.ShaderMaterial[] = [];
+  private all: THREE.ShaderMaterial[] = [];
+  /** (his own may change under way: his body may come late) */
+  get materials(): THREE.ShaderMaterial[] {
+    if (this.worn !== this.man.materials) this.all = [this.horse.material, ...(this.worn = this.man.materials)];
+    return this.all;
+  }
+  readonly root = new THREE.Object3D();
+  height: number;
+  radius: number;
   readonly armored: boolean;
   readonly horse: Steed;
   readonly man: HumanBody;
@@ -547,24 +607,80 @@ export class RiderBody implements Body {
     this.horse = new Steed(STEEDS[coats[seed % coats.length]!]!, seed);
     this.man = new HumanBody({ ...def, scale: 1 }, seed);
     this.man.mounted = true;
-    this.root = new THREE.Group();
     this.root.add(this.horse.root);
-    this.horse.seat!.add(this.man.root);
-    // sit the hips on the saddle
-    this.man.root.position.set(0, -STEED.seatDrop, 0);
-    this.man.anim.play('ride');
     this.man.anim.grounded = true;
-    this.man.anim.seated = 1;
+    this.saddle();
     this.man.anim.stirrup = new THREE.Vector3(...STEED.ankle);
     this.root.scale.setScalar(def.scale);
+    this.scale = def.scale;
     this.height = 2.5 * def.scale;
     this.radius = 0.75 * def.scale;
-    this.materials = [this.horse.material, ...this.man.materials];
     this.armored = this.man.armored;
     castsDynamic(this.root);
   }
 
-  setMove(speed: number, turn: number): void {
+  private readonly scale: number;
+  /** On his own feet: the horse is off on its own (`loose`), and comes when it is called. */
+  afoot = false;
+  private called = false;
+
+  private saddle(): void {
+    this.horse.seat!.add(this.man.root);
+    // sit the hips on the saddle
+    this.man.root.position.set(0, -STEED.seatDrop, 0);
+    this.man.root.rotation.set(0, 0, 0);
+    this.man.mounted = true;
+    this.man.anim.play('ride');
+    this.man.anim.seated = 1;
+  }
+
+  unseat(): void {
+    if (this.thrown || this.afoot || this.horse.dead) return;
+    this.root.updateMatrixWorld(true);
+    // (it bolts the way it was going)
+    this.loose = new LooseMare(this.horse, this.ground, BOLTS);
+    this.called = false;
+    this.afoot = true;
+    this.horse.act('rear', 0.15, 0.9);
+    this.root.add(this.man.root);
+    this.man.root.position.set(0, 0, 0);
+    this.man.root.rotation.set(0, 0, 0);
+    this.man.mounted = false;
+    this.man.anim.stop('ride');
+    this.man.anim.seated = 0;
+    this.man.anim.reins = 0;
+    this.man.anim.post = this.man.anim.forward = this.man.anim.bank = 0;
+    this.height = this.man.height * this.scale;
+    this.radius = this.man.radius * this.scale;
+  }
+
+  whistle(): void {
+    this.called = true;
+  }
+
+  /** Beside him: he is up. Where the horse stands goes in `out`, and which way it faces comes back. */
+  remount(out: THREE.Vector3): number | null {
+    if (!this.afoot || this.thrown || !this.called || !this.loose) return null;
+    const { at, yaw } = this.loose;
+    this.root.getWorldPosition(_h);
+    if (Math.hypot(at.x - _h.x, at.z - _h.z) > MOUNTS || Math.abs(at.y - _h.y) > 1.2) return null;
+    out.copy(at);
+    this.afoot = this.called = false;
+    this.loose = undefined;
+    this.horse.load(1);
+    this.horse.root.position.set(0, 0, 0);
+    this.horse.root.rotation.set(0, 0, 0);
+    this.saddle();
+    this.height = 2.5 * this.scale;
+    this.radius = 0.75 * this.scale;
+    return yaw;
+  }
+
+  setMove(speed: number, turn: number, moveAngle = 0): void {
+    if (this.afoot) {
+      this.man.setMove(speed, turn, moveAngle);
+      return;
+    }
     this.horse.speed = speed;
     this.horse.turn = turn;
     this.man.anim.speed = 0;
@@ -572,7 +688,7 @@ export class RiderBody implements Body {
 
   attack(a: Attack): void {
     if (a.kind === 'charge') this.horse.act('rear', a.windup, 0.3);
-    else this.man.attack(a);
+    else if (a.kind !== 'rope') this.man.attack(a);
   }
 
   aim(amount: number, pitch: number): void {
@@ -588,13 +704,32 @@ export class RiderBody implements Body {
 
   flinch(strength: number, from = 0): void {
     this.man.flinch(strength, from);
+    if (this.afoot) return;
     this.horse.flinch(strength * 0.5);
     this.horse.material.uniforms.uFlash!.value = Math.min(0.6, 0.2 + strength);
   }
 
-  stagger(): void {
+  stagger(from = 0): void {
+    if (this.afoot) {
+      this.man.stagger(from);
+      return;
+    }
     this.horse.act('rear', 0.3, 0.6);
     this.man.flinch(1);
+  }
+
+  /** (Only on his feet: mob.ts does not knock down a man in a saddle.) */
+  fall(from: number): void {
+    if (this.afoot) this.man.fall(from);
+  }
+
+  rise(): void {
+    if (this.afoot) this.man.rise();
+  }
+
+  daze(on: boolean): void {
+    if (this.afoot) this.man.daze(on);
+    else if (on) this.stagger();
   }
 
   /**
@@ -617,6 +752,8 @@ export class RiderBody implements Body {
 
   die(from: number, weak = false, head = false): void {
     if (this.thrown) return;
+    // (already on his own feet: he falls like any man, and his horse goes on by itself)
+    if (this.afoot) return this.man.die(from, weak, head);
     this.fallFromSaddle(from, weak, head);
     this.loose = new LooseMare(this.horse, this.ground);
   }
@@ -633,8 +770,13 @@ export class RiderBody implements Body {
   update(dt: number): void {
     const horse = this.horse;
     const a = this.man.anim;
+    if (this.called) this.loose?.come(this.root.getWorldPosition(_h));
     this.loose?.update(dt);
     horse.update(dt);
+    if (this.afoot) {
+      this.man.update(dt);
+      return;
+    }
     const riding = !this.thrown && !horse.dead;
     if (riding && !a.isPlaying('ride')) a.play('ride', { exclusive: false });
     // he rides as the drifter does: posting, leaning with her, a hand on the reins when it is not on the gun
@@ -657,6 +799,7 @@ export class RiderBody implements Body {
   }
 
   dispose(): void {
+    forget(this.man);
     disposeTree(this.root, this.materials);
   }
 }
@@ -665,5 +808,7 @@ export function buildBody(def: EnemyDef, seed: number, ground?: RunGround): Body
   if (def.brain === 'rider') return new RiderBody(def, seed, ground);
   if (def.rig === 'humanoid') return new HumanBody(def, seed);
   if (def.id === 'boss_silver_queen') return new QueenFoe();
-  return new CreatureBody(def, seed);
+  const body = new CreatureBody(def, seed);
+  if (body.c instanceof Wyrm && body.c.canyon) body.c.canyon.floor = ground;
+  return body;
 }

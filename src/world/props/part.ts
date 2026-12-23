@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MeshBuilder } from '../../chars/build';
 import { makeLit } from '../../render/lit';
-import { detailReady, shapeOf } from './packs';
+import { availableLevel, shapeOf } from './packs';
 
 /** A level of a piece as a shape, one for everything that wears it; `sides` of it stand round the origin (a fence is made as one side). */
 const shapes = new Map<string, THREE.BufferGeometry | null>();
@@ -63,8 +63,8 @@ export class Part extends THREE.Mesh {
   see(d: number): void {
     const [near, mid, gone] = this.reach;
     this.visible = this.shown && d < gone;
-    // (the close level comes later: the middle shape must not be kept under its name)
-    const lod = d < near && detailReady(this.piece) ? 0 : d < mid ? 1 : 2;
+    // Never cache a temporary shape under the name of a finer one.
+    const lod = availableLevel(this.piece, d < near ? 0 : d < mid ? 1 : 2);
     if (lod === this.lod) return;
     this.lod = lod;
     const s = shape(this.piece, lod, this.sides);

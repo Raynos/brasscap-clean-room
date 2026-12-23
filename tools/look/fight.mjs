@@ -18,6 +18,7 @@ const street=['townswoman_a','townsman_b','miner'].map(id=>take(id,'shots',[0,.1
 const duel=['elite_dandy_jim','amos','drifter'].map(id=>take(id,'duel',[0,.2,.48,1.2,2.39,2.62,3.06,3.76]));
 const leads=['drifter','amos','larkin'];
 const roof=leads.map(id=>take(id,'roof',[0,.65,.9,.95,1,1.067,1.167,1.35]));
+const rungs=['drifter',...leads].map((id,i)=>take(id,i?'climb':'before climb',[0,2,4,6,9,12,15,23].map(f=>f/60)));
 const recovery=leads.map(id=>take(id,'recovery',[0,.105,.22,.32,.42,.54,.67,.8]));
 const deed=leads.map(id=>take(id,'deed',[0,.34,.64,.89,1.1,1.33,1.61,1.84]));
 const volley=[0,.18,.33,.40,.48,.64,.89,1.11];
@@ -29,7 +30,7 @@ const shots={
   breakaway:[take('tin_rider','foreman_look',[0,.18,.32,.45,.55,.7,.92,1.1]),
     take('tin_rider','foreman_shot',[0,.34,.69,1.1,1.4,1.47,1.6,1.89]),
     take(gun,'break',[0,.21,.39,.6,.86,1.09,1.36,1.7])],
-  roof,profileRoof:roof,recovery,profileRecovery:recovery,
+  roof,profileRoof:roof,recovery,profileRecovery:recovery,rungs,profileRungs:rungs,
   pass:['old','brisk','heavy','regular','tired'].map((walk,i)=>take(
     ['townsman_a','townswoman_a','townsman_b','townswoman_b','miner'][i],walk,[0,.12,.24,.36,.48,.6,.72,.84])),
   saddle:['front','left','right'].map(side=>take('tin_rider',side,[0,.1,.15,.25,.39,.56,.75,1.25])),
@@ -150,6 +151,38 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       root.position.z-=anim.speed*1.5;
     }
     if(rider){body.setMove(6,0);body.aim(.9,0)}
+    if(act.endsWith('climb')){
+      // Real coach, real Climb up launch, sampled in the car's moving frame.
+      const model=window.coachStudy;
+      ground=model.mesh;
+      ground.position.copy(flat);g.gfx.scene.add(ground);
+      const v={node:ground,model,pos:flat,yaw:0};
+      const speed=new T.Vector3();
+      const player={anim,platformVel:new T.Vector3(),pos:root.position,
+        launch(x,y,z){speed.set(x,y,z);root.rotation.y=Math.atan2(x,z)}};
+      const train=Object.assign(Object.create(window.TrainStudy.prototype),{
+        g:{player,cam:{fovPunch:0},sound:{cue(){}}},speed:0,riding:v,
+      });
+      root.position.add(new T.Vector3(1.018,1.205,5.78));
+      gun=buildWeapon('sabre');h.sockets.handR.add(gun.mesh);
+      anim.weapon=gun;anim.carry='blade';anim.seed=0;
+      for(let k=0;k<30;k++)anim.update(1/60);
+      train.climb(v);
+      if(!anim.trainClimb)throw Error('Climb up did not start');
+      if(act==='before climb')anim.trainClimb=undefined;
+      let k=0;
+      roofTick=at=>{
+        while(k<Math.round(at*60)){
+          k++;
+          speed.y-=26/60;
+          root.position.addScaledVector(speed,1/60);
+          anim.speed=Math.hypot(speed.x,speed.z);
+          anim.vy=speed.y;anim.grounded=k/60<.08;
+          anim.update(1/60);
+        }
+      };
+      clock=0;return;
+    }
     if(act==='roof'){
       const m=new build.MeshBuilder();
       m.box(0,1.75,-2.45,4,3.5,4.8,0x814525);
@@ -313,7 +346,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     }
   };
   window.frame=async t=>{
-    if(action==='roof'){roofTick(t);clock=t}
+    if(action==='roof'||action.endsWith('climb')){roofTick(t);clock=t}
     while(clock<t-1e-6){
       const dt=Math.min(1/60,t-clock);
       clock+=dt;
@@ -401,6 +434,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(dog){angle=profile?-Math.PI/2:-1.06;up=.88;d=4.66;ahead=.46;rise=.48}
     if(ledge){angle=0;d=5.86;rise=.22}
     if(action==='roof'){angle=profile?-Math.PI/2:2.65;d=profile?3.94:3.55;rise=.34;up=.93;ahead=.045}
+    if(action.endsWith('climb')){angle=profile?1.39:-.46;d=3.45;rise=.43;up=.96;ahead=-.08}
     if(action==='recovery'){angle=profile?Math.PI/2:.78;d=profile?5.03:4.2;rise=.69;up=.72;ahead=-.34}
     if(cover){
       angle=profile?(action==='window'?.67:-1.33):action==='window'?-.22:-.35;
@@ -476,6 +510,10 @@ try {
     A.third(true);A.emptyStreet();A.marks(false);M.camFree();
     const {makeFolk}=await import('/src/chars/folk/folk.ts');
     const models={};
+    if(${process.argv.some(a=>/rungs|all/i.test(a))}){
+      window.coachStudy=(await import('/src/world/props/rolling.ts')).buildCoach();
+      window.TrainStudy=(await import('/src/game/train.ts')).Train;
+    }
     if(${process.argv.includes('releaseFist')})models.painted=await makeFolk('bess-h',{tier:g.gfx.tier.name,renderer:g.gfx.renderer});
     const {buildHumanoid}=await import('/src/chars/humanoid.ts'),{lookFor}=await import('/src/chars/looks.ts');
     const {NPC_LOOKS}=await import('/src/game/rpg/looks.ts');
@@ -489,7 +527,9 @@ try {
         const id='job_'+def.id,look=NPC_LOOKS[def.look],seed=101+17*i;
         models[id]=await newBody(def.look,look,seed,g.gfx)??buildHumanoid(look,seed);
         window.workSeed[id]=1+i*3.7;
-        window.trades.push([id,trades[def.id],[0,.18,.37,.56,.73,.94,1.23,1.67]]);
+        // After the 1.5 s warmup, catch both ends of this worker's first full look up.
+        const glance=4.5-2*((window.workSeed[id]*.618034)%1);
+        window.trades.push([id,trades[def.id],[0,.24,.46,.7,1.04,1.48,glance+.6,glance+1.85]]);
       }
     }
     window.StreetAlarm=(await import('/src/chars/shelter.ts')).StreetAlarm;

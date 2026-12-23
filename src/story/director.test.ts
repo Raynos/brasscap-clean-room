@@ -91,7 +91,7 @@ describe('the scene director', () => {
     expect(f.log.filter((x) => x.startsWith('say')).at(-1)).toBe('say null');
   });
 
-  it('a tap scene waits for ever, and a skip only brings you to the tap', () => {
+  it('a tap without a timeout waits for ever, and a skip only brings you to the tap', () => {
     d.play({ ...DEF, tap: { t: 4, label: 'Here.' } });
     d.hold(true, SKIP_HOLD);
     expect(d.scene).not.toBeNull();
@@ -106,6 +106,37 @@ describe('the scene director', () => {
     run(3);
     expect(d.scene).toBeNull();
     expect(happened()).toEqual(['shot', 'fall', 'commit test']);
+  });
+
+  it.each(['watch', 'hold'])('the drifter answers once after six seconds of silence (%s)', how => {
+    const knock = getScene('knock')!;
+    d.play(knock);
+    if (how === 'hold') d.hold(true, SKIP_HOLD);
+    d.update(knock.tap!.t, 1);
+    expect(d.waiting).toBe(true);
+    d.update(5.99, 1);
+    expect(d.waiting).toBe(true);
+    expect(f.log).not.toContain('knock_back');
+    d.update(0.01, 1);
+    expect(d.tapped).toBe(true);
+    expect(d.waiting).toBe(false);
+    d.tap(); // a simultaneous button press cannot repeat the answer
+    run(6);
+    expect(f.log.filter(e => e === 'knock_back')).toHaveLength(1);
+    expect(d.last).toEqual({ id: 'knock', why: 'end' });
+    expect(f.held).toBe(0);
+  });
+
+  it('only the cage can answer for the player at the shared tap mark', () => {
+    expect(getScene('count')!.tap!.autoAfter).toBeUndefined();
+    d.play(getScene('knock')!);
+    d.update(7.6, 1);
+    d.update(5.9, 1);
+    d.tap();
+    d.update(0.2, 1);
+    expect(f.log.filter(e => e === 'knock_back')).toHaveLength(1);
+    run(6);
+    expect(f.flags.has('knock')).toBe(true);
   });
 
   it('a free scene never takes the player, and gives up the lens at the first step or look', () => {

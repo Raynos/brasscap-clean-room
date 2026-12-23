@@ -20,6 +20,7 @@ const POST = { x: 1.95, h: 2.55 } as const;
 const JAR: Col = 0x9a5434;
 const ROPE: Col = 0x8a7650;
 const MOSS: Col = 0x4c5a3a;
+const EARTH: Col = 0xb27a5e;
 const MORTAR: Col = 0x866a55;
 /** How far back from the stones' faces the lime lies. */
 const BED = 0.075;
@@ -164,7 +165,8 @@ function frame(m: MeshBuilder): void {
     const a = (i / 6) * Math.PI;
     return [wx + Math.cos(a) * (wr - 0.012), wy + Math.sin(a) * (wr - 0.012), 0];
   });
-  rope(m, [[0.3, 0.04, 0.2], [0.3, 1.2, 0.1], ...over, [-x + 0.35, 1.32, 0.07], [-x + 0.1, 1.2, 0.1]], 0.016, ROPE);
+  // (it goes on down to the bucket's own length of it, cistern.ts `bucket`)
+  rope(m, [[0.3, -4.36, 0.2], [0.3, -0.6, 0.2], [0.3, 1.2, 0.1], ...over, [-x + 0.35, 1.32, 0.07], [-x + 0.1, 1.2, 0.1]], 0.016, ROPE);
   // the cleat on the west post, turns of rope on it and the tail hanging
   m.box(-x + 0.03, 1.18, 0.12, 0.05, 0.28, 0.05, IRON, 0.35);
   for (let i = 0; i < 3; i++) hoop(m, -x + 0.03, 0.12, 1.12 + i * 0.045, 0.045, 7, 0.035, ROPE);
@@ -188,6 +190,19 @@ function wreck(m: MeshBuilder): void {
   }
 }
 
+/** How far out the rock dips round its hole (up to 0.76 m, at the ring's foot), and so how far the trodden earth has to go. */
+const APRON = 3.45;
+
+/** Trodden earth under the paving, level, from the ring's foot out over the dip and into the ground. */
+function apron(m: MeshBuilder): void {
+  const n = 30;
+  const out = [1.6, 2.1, 2.7, 3.15, APRON];
+  const p = (i: number, k: number): V3 => at((i / n) * TAU, out[k]! + (k > 1 ? 0.22 * (R((i % n) * 3.3 + k) - 0.5) : 0), k === out.length - 1 ? -0.05 : 0.007);
+  const tone = (i: number, k: number): Col => shade(EARTH, 0.86 + 0.24 * R((i % n) * 2.1 + k * 5));
+  for (let k = 0; k < out.length - 1; k++)
+    for (let i = 0; i < n; i++) side(m, [p(i, k), p(i + 1, k), p(i + 1, k + 1), p(i, k + 1)], UP, [tone(i, k), tone(i + 1, k), tone(i + 1, k + 1), tone(i, k + 1)]);
+}
+
 /** A clay jar, `h` high, open at the neck. */
 function jar(m: MeshBuilder, x: number, z: number, h: number, seed: number): void {
   const c = shade(JAR, 0.85 + 0.3 * R(seed));
@@ -209,12 +224,7 @@ export function buildWellHead(d: Dresser, y: number): void {
       core(m);
       stones(m, (a, k) => !taken(a, k));
       post(m, -1, POST.h);
-      // the green light of the pool, a long way down (the rock's own hole is shut in what is drawn)
-      for (let i = 0; i < 16; i++) {
-        const [a, b] = [(i / 16) * TAU, ((i + 1) / 16) * TAU];
-        side(m, [at(a, 0, 0.04), at(a, 0.62, 0.04), at(b, 0.62, 0.04), at(b, 0, 0.04)], UP, [[0.11, 0.3, 0.22], [0.045, 0.13, 0.1], [0.045, 0.13, 0.1], [0.11, 0.3, 0.22]]);
-        side(m, [at(a, 0.62, 0.04), at(a, RING.ri, 0.04), at(b, RING.ri, 0.04), at(b, 0.62, 0.04)], UP, [[0.045, 0.13, 0.1], [0.008, 0.02, 0.018], [0.008, 0.02, 0.018], [0.045, 0.13, 0.1]]);
-      }
+      apron(m);
       d.hinges.piece(WELL_WHOLE, m, true, () => {
         stones(m, taken);
         lip(m);
@@ -224,7 +234,7 @@ export function buildWellHead(d: Dresser, y: number): void {
       // the paving, walked down to the dirt the further out it goes
       m.grainPush(2);
       const skip = (px: number, pz: number): boolean => pz < -3.35 || Math.hypot(px + 4.3, pz + 0.6) < 0.95;
-      flagRing(m, 0, 1.98, 2.56, 19, (s, px, pz) => R(s) < 0.06 || skip(px, pz));
+      flagRing(m, 0, 1.98, 2.56, 19, (_, px, pz) => skip(px, pz));
       flagRing(m, 1, 2.56, 3.24, 22, (s, px, pz) => R(s) < 0.16 || skip(px, pz));
       flagRing(m, 2, 3.24, 3.88, 27, (s, px, pz) => R(s) < 0.34 || skip(px, pz));
       flagRing(m, 3, 3.88, 4.6, 31, (s, px, pz) => R(s) < 0.62 || skip(px, pz));
@@ -241,11 +251,18 @@ export function buildWellHead(d: Dresser, y: number): void {
     },
     y,
   );
+  // small stones trodden into the earth between the flags, as on the ground round about
+  for (let i = 0; i < 11; i++) {
+    const [a, r] = [i * 2.4, 2.1 + 1.4 * R(i * 3.1)];
+    d.put('stones', x + Math.sin(a) * r, y + 0.01, z + Math.cos(a) * r, R(i) * 6, 0.5 + 0.35 * R(i * 7));
+  }
   d.post(x, y, z, 1.86, 0.95);
   d.post(x - POST.x, y, z, 0.1, POST.h);
   // (the east one is a stump once the bell has come through)
   d.post(x + POST.x, y, z, 0.1, 1.0);
   d.post(x - 1.62, y, z + 1.58, 0.3, 0.76);
-  // (low in the ring, so that it lights the stones' inside and leaves the rope and the timber to the sun)
-  d.lamps.push({ pos: new THREE.Vector3(x - 0.45, y + 0.3, z - 0.3), color: 0x3f8f76, radius: 2.2, flicker: 0.05 });
+  // the ground under the paving: the rock dips round its hole, and nobody may sink in there, or fall down the well
+  d.post(x, y - 0.95, z, APRON - 0.1, 0.95);
+  // (the pool's green on the shaft; low down, so that it leaves the rope and the timber to the sun)
+  d.lamps.push({ pos: new THREE.Vector3(x, y - 1.6, z + 0.4), color: 0x3f8f76, radius: 3, flicker: 0.05 });
 }

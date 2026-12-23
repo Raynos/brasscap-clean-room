@@ -44,6 +44,9 @@ export function sinceChoice(now = performance.now()): number {
 
 export class Opening {
   on = false;
+  /** The lit roof can show before the first instruction. A quest card
+   * started in that short gap would flash, disappear and then return. */
+  waitingForCue = false;
   /** Off the train; the bank is next. */
   private wet = false;
   private t = 0;
@@ -107,6 +110,7 @@ export class Opening {
     // Keep the cue timing, but the player can move on the first roof frame.
     const less = (full: number): number => Math.max(BREATH, full - sinceChoice());
     this.on = true;
+    this.waitingForCue = mode === 'roof';
     this.t = 0;
     this.st.page.black(mode === 'river' ? 1 : 0, 0);
     this.st.signal();
@@ -145,8 +149,10 @@ export class Opening {
     this.hang();
     this.storm(true);
     const cue = less(2.6);
-    this.st.later(cue + 0.6, () => this.st.page.hint('Go on',
-      g.hud.root.classList.contains('ph') ? 'Slide left thumb up' : 'Get to Sam on the engine', 3.5));
+    this.st.later(cue + 0.6, () => {
+      this.waitingForCue = false;
+      this.st.page.hint('Go on', g.hud.root.classList.contains('ph') ? 'Slide left thumb up' : 'Get to Sam on the engine', 3.5);
+    });
     this.st.later(cue + 2.9, () => this.st.bark('1.01'));
   }
 

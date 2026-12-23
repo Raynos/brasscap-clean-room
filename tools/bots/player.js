@@ -201,8 +201,8 @@
     }
     if (end < 0) return null;
     const path = [];
-    for (let i = end; i !== undefined; i = from.get(i)?.i) path.unshift({ n: i, x: N.xs[i], y: N.ys[i], z: N.zs[i], w: from.get(i)?.w });
-    return path;
+    for (let i = end; i !== undefined; i = from.get(i)?.i) path.push({ n: i, x: N.xs[i], y: N.ys[i], z: N.zs[i], w: from.get(i)?.w });
+    return path.reverse();
   };
 
   /** Is there floor that way (no walking backwards off a mesa in a fight)? */
@@ -266,6 +266,50 @@
     if (on.some((b) => b.fuse < 0.6 && flat(b.at, pl()) < b.radius)) hands.tap('dodge');
     return true;
   };
+  /** What the card tells him to do just now ("Shoot the bells silent", "Get a lamp post between you and Crowe"). */
+  let told = '';
+  const card = () => {
+    const line = document.querySelector('.main.task p')?.textContent ?? '';
+    if (line !== told) (told = line), line && log(`the card: ${line}`);
+    return line;
+  };
+  const system = (k) => (P[`sys:${k}`] ??= g.systems.find((x) => k in x));
+  /** The part of a boss's fight that is not hitting him, as the card has it. True: this beat is spent. */
+  const bidden = (m) => {
+    const line = card();
+    const p = pl();
+    // (a barrel down the roof: over it)
+    if (g.train.riding && g.trainFight?.barrels?.coming(p)) {
+      if (secs() - (P.leapt ?? -9) > 0.9) (P.leapt = secs()), hands.tap('jump');
+      return false;
+    }
+    if (/bells/i.test(line)) {
+      const e = g.gfx.camera.position;
+      const at = (system('bells')?.bells ?? []).filter((b) => b.tolling).map((b) => new THREE.Vector3(b.pos.x, b.pos.y - 0.42, b.pos.z));
+      const b = at.filter((q) => g.physics.lineOfSight(e, q)).sort((x, y) => x.distanceTo(p) - y.distanceTo(p))[0];
+      if (g.combat.stance !== 'gun') hands.tap('ranged');
+      if (b) {
+        still();
+        if (turn(Math.atan2(b.x - e.x, b.z - e.z), Math.atan2(b.y - e.y, Math.hypot(b.x - e.x, b.z - e.z)), 0.45) < 0.05) hands.tap('attack');
+        return true;
+      }
+      // none in sight from here: to the middle of the nave
+      if (at.length) push(94 - p.x, 219.2 - p.z);
+      return !!at.length;
+    }
+    if (/lamp post/i.test(line)) {
+      const posts = (system('crowe')?.posts ?? []).filter((q) => !q.down);
+      const q = posts.sort((a, b) => flat(a, p) - flat(b, p))[0];
+      if (!q) return false;
+      const k = Math.max(0.1, flat(q, m.wpos));
+      const to = { x: q.x + ((q.x - m.wpos.x) / k) * 2.4, z: q.z + ((q.z - m.wpos.z) / k) * 2.4 };
+      turn(Math.atan2(m.wpos.x - p.x, m.wpos.z - p.z), 0, 0.4);
+      if (flat(to, p) > 0.6) push(to.x - p.x, to.z - p.z);
+      else still();
+      return true;
+    }
+    return false;
+  };
   /** One beat of a fight with `m`: eye on it, off the line of a blow, hit it. */
   const beat = (m, o = {}) => {
     if ((m.def.boss || m.def.elite) && secs() - (P.tick ?? -9) > 1) {
@@ -280,6 +324,7 @@
     if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
     const [dx, dz] = [m.wpos.x - p.x, m.wpos.z - p.z];
     if (!o.melee && offMarks()) return;
+    if (m.def.boss && bidden(m)) return;
     // the blow you can see coming
     for (const x of g.mobs.list) {
       if (x.dead || !x.aggro || x.wpos.distanceTo(p) > 24) continue;
@@ -560,8 +605,12 @@
         if (g.state.dead || o.until?.()) break;
         if (g.rpg.panels.isOpen || g.story.page.sheetUp || g.story.director.scene) break;
         const hot = aggro(26).filter((m) => sees(m) || m.wpos.distanceTo(pl()) < 9);
-        if (hot.length && !o.run) {
+        if (hot.length && !o.run && secs() > (P.deaf ?? 0)) {
+          const asked = secs();
           await fight();
+          // Nobody it can get at (a man under the stair it stands on): walk on
+          // for a while. Asking again at once plans the whole map every time.
+          if (secs() - asked < 0.2) P.deaf = secs() + 4;
           break;
         }
         const q = path[i];
@@ -1159,33 +1208,59 @@
     return at(id) !== oi;
   };
 
-  /** Shoot the Queen from the roof she is not on, and stay off its edge. */
+  /** The Queen: do what the card says about each of her moves, and shoot her the rest of the time. */
   const queen = async (id, oi) => {
     const t0 = secs();
-    while (at(id) === oi && secs() - t0 < 600) {
-      await sleep(20); // every turn gives the page a frame, whatever below comes back at once
+    let was = '';
+    while (at(id) === oi && secs() - t0 < 900) {
+      await sleep(70);
       if (await alive()) continue;
       if (!g.train.riding) {
+        still();
         await board(id);
         continue;
       }
+      if (g.story.director.scene && !g.story.director.scene.free) {
+        await scenes();
+        continue;
+      }
+      const v = g.train.riding;
+      const line = document.querySelector('.main.task p')?.textContent ?? '';
+      if (line !== was) (was = line), line && log(`her card: ${line}`);
+      const p = pl();
+      const e = g.gfx.camera.position;
+      const look = (c, k = 0.45) => turn(Math.atan2(c.x - e.x, c.z - e.z), Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)), k);
+      const along = (k) => push(Math.sin(v.yaw) * k, Math.cos(v.yaw) * k);
+      const l = g.train.toLocal(v, p, new THREE.Vector3());
+      const car = g.train.vehicles.indexOf(v);
+      if (g.state.hp < g.state.maxHp * 0.6) hands.tap('heal');
+      if (g.combat.stance !== 'gun') hands.tap('ranged');
+      if (/next car|get off this car/i.test(line)) {
+        await roofs(car > g.train.vehicles.length / 2 ? 1 : -1, () => g.train.riding !== v || at(id) !== oi, 6);
+        still();
+        continue;
+      }
+      if (/tail/i.test(line) && g.mobs.underBlow) hands.tap('jump');
+      else if (g.mobs.underBlow || /off the mark/i.test(line)) {
+        along(l.z > 0 ? -1 : 1);
+        if (g.mobs.underBlow) hands.tap('dodge');
+        continue;
+      }
+      if (/heard the brass/i.test(line)) {
+        // away from the plate that rang, to the other end of this car
+        const q = g.queen.brass?.plates?.filter((x) => !x.gone).sort((x, y) => x.t - y.t)[0];
+        if (q && q.v === v && flat(q.pos, p) < 6) along(q.at.z > l.z ? -1 : 1);
+        else still();
+      } else if (/keep moving/i.test(line)) along(Math.floor(secs() / 1.4) % 2 ? 0.8 : -0.8);
+      else still();
       const m = g.queen.mob;
-      if (m && !m.dead && !m.burrowed) {
-        const p = pl();
-        const c = m.center(new THREE.Vector3());
-        const e = g.gfx.camera.position;
-        if (g.combat.stance !== 'gun') hands.tap('ranged');
-        const off = turn(Math.atan2(c.x - e.x, c.z - e.z), Math.atan2(c.y - e.y, Math.hypot(c.x - e.x, c.z - e.z)), 0.45);
-        if (off < 0.15) hands.tap('attack');
-        if (g.state.hp < g.state.maxHp * 0.6) hands.tap('heal');
-        if (g.mobs.underBlow && g.train.riding && Math.random() < 0.4) {
-          const yaw = g.train.riding.yaw + (Math.random() < 0.5 ? 0 : Math.PI);
-          push(Math.sin(yaw), Math.cos(yaw));
-          hands.tap('dodge');
-        } else still();
-        void p;
-      } else still();
-      await sleep(80);
+      let c = null;
+      if (/hit the brass/i.test(line)) {
+        const q = (g.queen.brass?.plates ?? []).filter((x) => !x.gone && flat(x.pos, p) > 6 && flat(x.pos, p) < 30 && g.physics.lineOfSight(e, x.pos)).sort((x, y) => flat(x.pos, p) - flat(y.pos, p))[0];
+        if (q) c = q.pos;
+      }
+      if (!c && m && !m.dead && !m.burrowed) c = m.center(new THREE.Vector3());
+      if (c && look(c) < 0.15) hands.tap('attack');
     }
     return at(id) !== oi;
   };
@@ -1318,6 +1393,23 @@
     return false;
   };
 
+  // where the experience comes from: kills the step asks for, other kills, and all the rest (quests, places, activities)
+  const PAID = { asked: [0, 0], others: [0, 0], rest: 0, last: 0 };
+  bus.on('xp:gained', (e) => {
+    PAID.rest += e.amount;
+    PAID.last = e.amount;
+    setTimeout(() => (PAID.last = 0), 0);
+  });
+  bus.on('enemy:killed', (e) => {
+    const [q, i] = (P.now ?? '').split('.');
+    const o = Q.def(q)?.objectives[+i];
+    const wants = o?.type === 'kill' && [o.enemy].flat().includes(e.defId);
+    const to = wants ? PAID.asked : PAID.others;
+    to[0]++;
+    to[1] += PAID.last;
+    PAID.rest -= PAID.last;
+    PAID.last = 0;
+  });
   const MAINS = Array.from({ length: 13 }, (_, i) => `mq${String(i + 1).padStart(2, '0')}`);
   // how he comes off a moving train: what the last second of it was
   const trail = [];
@@ -1393,6 +1485,8 @@
         await sleep(stuck ? Math.min(5000, 400 * stuck.times) : 200);
       }
       log(`== ${id} done in ${f0(secs() - began)} s, level ${g.state.level}, ${P.deaths} deaths so far`);
+      log(`   $${g.state.save.money}; experience: ${PAID.asked[1]} from ${PAID.asked[0]} kills asked for, ${PAID.others[1]} from ${PAID.others[0]} others, ${PAID.rest} from the rest`);
+      Object.assign(PAID, { asked: [0, 0], others: [0, 0], rest: 0 });
     }
     P.done = 'finished all thirteen';
     log(P.done);

@@ -20,7 +20,7 @@ import { cloudTexture, detailTexture } from './detail';
 import { boreAt, fromMouth, rockAtt, rockSn, roofed, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
 import { keyRim } from './rim';
-import { acrossTrack, hollowBed, nearHollow, onStreet, poolSky, rutLean, streetMarks } from './street';
+import { acrossTrack, hollowBed, layStraw, nearHollow, onStreet, poolSky, rutLean, streetMarks } from './street';
 import { keyHandles } from '../render/key';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
@@ -329,6 +329,9 @@ const ROCK_LOOKS = {
 };
 const LOOK = ROCK_LOOKS[(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('rock')) as 'now'] ?? ROCK_LOOKS.now;
 
+/** A die thrown for two whole numbers, 0 to 1; `k`: which throw. */
+const die = (a: any, b: any, k: number) => fract(sin(a.mul(12.9898).add(b.mul(78.233)).add(k * 37.719)).mul(43758.5453));
+
 /** The ground: strata on the faces, sand on the flats, roads, the mines' rock and silver, the river bed. */
 export function terrainNode(): THREE.Material {
   const m = new THREE.MeshPhysicalNodeMaterial();
@@ -445,7 +448,58 @@ export function terrainNode(): THREE.Material {
     // (varnish runs down a cliff that stands under the sky. Underground, and on any face that leans
     // well back, the same streaks ran down the slope like rain.)
     const varnished = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(float(1).sub(smoothstep(0.3, 0.6, sn.y)));
-    rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.14).mul(varnished)));
+    const drip = N(vec2(along.div(9), wp.y.div(210))).toVar();
+    rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, drip.g).mul(0.14).mul(varnished)));
+    // A plain wall still has joints: the flared foot of a buttress is smooth for thirty metres (the walls behind the
+    // Lazy K's barn), and it was one sheet of orange. Storeys of ten metres or so, each parted into blocks by clefts of
+    // its own, dark plum with the far lip in the sun; each block a shade of its own; and water has run down some of
+    // them from the parting above.
+    const plain = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(fall(0.62, 0.85, n.y)).mul(fall(260, 560, length(wp.sub(cameraPosition)))).mul(LOOK.mark).toVar();
+    If(plain.greaterThan(0.01), () => {
+      // (by the height itself, without the fine grain that frays the beds' colours: these are edges)
+      const y = wp.y.sub(roll).toVar();
+      const v = y.add(sin(y.mul(0.23)).mul(2)).div(10).toVar();
+      const k = floor(v).toVar();
+      const up = fract(v).toVar();
+      const u = along.div(8.5).add(die(k, float(0), 1).mul(7)).toVar();
+      const id = floor(u).toVar();
+      // Close by it must break as rock does, or it is laid stone: from nothing to its full width along the way, a third of
+      // them gone. Only that goes by how near one is, never where the cleft runs, or it would slide as one walks up to it.
+      const near = fall(22, 75, length(wp.sub(cameraPosition))).toVar();
+      // (straight, as rock parts, a few degrees off the plumb, and with a kink on its way up)
+      const kink = max(up.sub(die(id, k, 11).mul(0.5).add(0.25)), 0).mul(die(id, k, 12).sub(0.5)).mul(0.3);
+      const d = fract(u).sub(die(id, k, 2).mul(0.6).add(0.2)).add(chip.mul(0.05)).add(up.sub(0.5).mul(die(id, k, 3).sub(0.5)).mul(0.17)).add(kink).mul(8.5).toVar();
+      // (none where the rock leans well back: drawn down a flared foot they were long scratches in clay)
+      const open = step(0.3, die(id, k, 4)).mul(fall(0.24, 0.4, sn.y)).mul(mix(float(1), step(0.34, die(id, k, 13)), near)).toVar();
+      const way = select(die(id, k, 14).greaterThan(0.5), up, float(1).sub(up));
+      const wide = die(id, k, 5).mul(0.17).add(0.07).mul(mix(up.mul(-0.6).add(1.15), smoothstep(0.04, 0.8, way).mul(fall(0.86, 0.99, way)).mul(1.25), near)).add(0.004).toVar();
+      const cleft = fall(wide.mul(0.45), wide, abs(d)).mul(open);
+      const e = d.mul(select(select(abs(sn.x).greaterThan(abs(sn.z)), air.sunDir.z, air.sunDir.x).greaterThan(0), float(-1), float(1)));
+      const lip = smoothstep(wide.mul(0.7), wide, e).mul(fall(wide.add(0.1), wide.add(0.42), e)).mul(open).mul(smoothstep(0.01, 0.07, wide));
+      // (and there a block has no sides to part it from the next, so it has no shade of its own either)
+      const block = die(id.add(step(0, d)), k, 6).sub(0.5).mul(fall(0.24, 0.4, sn.y)).mul(near.mul(-0.45).add(1));
+      // (each block's parting lies at a height of its own, up to half a metre from the next one's: corners that miss)
+      const rise = up.sub(die(id.add(step(0, d)), k, 15).mul(0.05)).toVar();
+      // (from nothing to full along the block, one way or the other)
+      const over = fract(u);
+      const far = select(die(id, k, 16).greaterThan(0.5), over, float(1).sub(over));
+      const thin = mix(float(1), smoothstep(0.1, 0.75, far).mul(fall(0.8, 0.98, far)).mul(chip.mul(1.2).add(0.95)), near).mul(0.011).toVar();
+      const part = fall(thin, thin.mul(1.9).add(0.0004), abs(rise.sub(0.011))).mul(step(0.24, die(id.add(step(0, d)), k, 7))).mul(fall(0.24, 0.4, sn.y));
+      // the stain: a head at the parting, a ragged tail, and here and there a pale one, of lime
+      const s = along.div(5.4).toVar();
+      const sid = floor(s);
+      const run = float(1).sub(fract(v.div(3))).mul(30);
+      const reach = die(sid, floor(v.div(3)), 8).mul(20).add(8);
+      const wet = step(0.52, die(sid, floor(v.div(3)), 9)).mul(smoothstep(0, 0.22, fract(s))).mul(fall(0.72, 1, fract(s)))
+        .mul(smoothstep(0.3, 0.7, drip.b.add(drip.r).mul(0.5))).mul(smoothstep(0, 1.2, run)).mul(fall(reach.mul(0.35), reach, run));
+      const lime = step(0.78, die(sid, floor(v.div(3)), 10));
+      const look = vec3(block.mul(0.36).add(1)).toVar();
+      look.mulAssign(mix(vec3(1), mix(vec3(0.56, 0.46, 0.62), vec3(1.22, 1.28, 1.36), lime), wet.mul(0.75)));
+      look.mulAssign(mix(vec3(1), vec3(0.5, 0.4, 0.56), part));
+      look.mulAssign(mix(vec3(1), vec3(1.34, 1.36, 1.2), lip.mul(0.8)));
+      look.mulAssign(mix(vec3(1), vec3(0.36, 0.28, 0.46), cleft));
+      rock.mulAssign(mix(vec3(1), look, plain));
+    });
     // flats: sand by country
     const sand = mix(srgb(140, 104, 96), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
     sand.assign(mix(sand, srgb(186, 114, 80), smoothstep(170, 235, wp.y)));
@@ -581,6 +635,7 @@ export function terrainNode(): THREE.Material {
     // (less of it up a bank: there the rock's own facets come through the packed earth's edge)
     const earthK = smoothstep(0.32, 0.68, vEarth.add(nGrain.sub(0.5).mul(0.5)).add(N(wp.xz.div(9).add(0.17)).g.sub(0.5).mul(0.5)));
     alb.assign(mix(alb, srgb(176, 128, 92).mul(nGrain.mul(0.26).add(0.86)), earthK.mul(flatness.mul(smoothstep(0.7, 0.95, up).mul(0.7).add(0.3)))));
+    const worked = float(0).toVar();
     If(vMat.greaterThan(1.5).and(vMat.lessThan(2.5)), () => {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
         // on Mission Butte lay as charcoal slabs across the courtyard)
@@ -593,14 +648,13 @@ export function terrainNode(): THREE.Material {
         const wall = mix(rock.mul(vec3(0.8, 0.7, 0.7)), vec3(0.4, 0.46, 0.92).mul(dot(rock, vec3(0.3, 0.5, 0.2))).mul(vTone.mul(0.7).add(0.65)), bore);
         const bed = mix(srgb(78, 63, 62), srgb(50, 56, 84), bore).mul(nGrain.mul(0.3).add(0.8));
         alb.assign(mix(alb, mix(wall, bed, flatness), under));
+        // The cut through Underhalt shares a wall with the cavern. Its
+        // mixed faces span x 293..353, z 469..482. Carry the same joints
+        // right across the cut and lose them gradually along the track.
+        worked.assign(fall(32, 48, abs(wp.x.sub(323))).mul(smoothstep(455, 467, wp.z)));
       })
       .ElseIf(vMat.greaterThan(2.5).and(vMat.lessThan(3.5)), () => {
-        const cold = boreAt(vMat, wp);
-        const grey = dot(rock, vec3(0.3, 0.5, 0.2));
-        const mrock = mix(mix(rock, vec3(grey), 0.5).mul(vec3(0.6, 0.54, 0.52)), vec3(0.36, 0.33, 1.0).mul(grey).mul(vTone.mul(0.6).add(0.7)), cold);
-        alb.assign(mix(mrock, mix(srgb(84, 68, 66), srgb(66, 60, 82), cold).mul(nGrain.mul(0.35).add(0.75)), flatness));
-        // a hewn wall is blocks and the fractures between them (lode.ts); only where no sky is seen
-        alb.mulAssign(mix(float(1), hewn(vec2(along, wp.y), D), float(1).sub(flatness).mul(float(1).sub(smoothstep(0, 0.3, skyVis)))));
+        worked.assign(1);
       })
       .ElseIf(vMat.greaterThan(3.5).and(vMat.lessThan(4.5)), () => {
         // the Mother Lode's rock, slabs and veins and the light the veins throw on it: lode.ts
@@ -609,6 +663,15 @@ export function terrainNode(): THREE.Material {
         alb.assign(lode.alb);
         glossV.assign(lode.gloss);
       });
+    If(worked.greaterThan(0), () => {
+      const cold = boreAt(vMat, wp);
+      const grey = dot(rock, vec3(0.3, 0.5, 0.2));
+      const mrock = mix(mix(rock, vec3(grey), 0.5).mul(vec3(0.6, 0.54, 0.52)), vec3(0.36, 0.33, 1.0).mul(grey).mul(vTone.mul(0.6).add(0.7)), cold);
+      const face = mix(mrock, mix(srgb(84, 68, 66), srgb(66, 60, 82), cold).mul(nGrain.mul(0.35).add(0.75)), flatness);
+      // a hewn wall is blocks and the fractures between them (lode.ts); only where no sky is seen
+      const joints = mix(float(1), hewn(vec2(along, wp.y), D), float(1).sub(flatness).mul(float(1).sub(smoothstep(0, 0.3, skyVis))));
+      alb.assign(mix(alb, face.mul(joints), worked));
+    });
     // (after the authored materials, so a mine floor has its rubble too; no wind underground)
     // Stones and grit on the flats, fewer where wheels and boots pass. Three sizes: cobbles a hand
     // across, pebbles, and a fine fleck; each stone is lit on its sunward edge and dark on the other,
@@ -660,8 +723,9 @@ export function terrainNode(): THREE.Material {
     // ran down a cave wall like rain)
     alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, up)).mul(lie)));
     If(onStreet(wp).greaterThan(0.004), () => {
-      alb.assign(streetMarks(wp, alb, gd));
+      alb.assign(streetMarks(wp, alb));
     });
+    layStraw(wp, alb, gd);
     If(nearHollow(wp), () => {
       alb.mulAssign(hollowBed(wp));
     });

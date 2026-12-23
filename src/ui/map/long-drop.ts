@@ -18,8 +18,10 @@ function litBoards(): Step[] {
   const {x,z,bottom:y} = LONG_DROP;
   walk = [
     at(-7.08,4.18), at(-4.85,-1.25), at(-4,-6.2), at(-5,-7.66),
-    at(-12.9,-7.66), at(-15,-7.2), at(-15.6,-6), at(-18.5,-6,deck-1.2),
-    {x,y:y-1.2,z:z+5.5}, {x,y,z:z+2.3}, {x,y,z},
+    at(-12.9,-7.66), at(-15,-7.2), at(-15.6,-6),
+    // The two flights meet. One shared foot avoids pointing a metre
+    // back down the steps when the player has already started up.
+    {x,y:y-1.8,z:z+5.1}, {x,y,z:z+2.3}, {x,y,z},
   ];
   return walk;
 }
@@ -44,6 +46,8 @@ export function liftWalk(from: Position): (Route & { leg: number }) | undefined 
   }
   if (!next) return;
   while (next < pts.length - 1 && gap(from,pts[next]!) < .95) next++;
+  // Once on the lift stairs, the cage is visible straight ahead.
+  if (Math.abs(from.x-LONG_DROP.x) < 1.5 && from.z <= LONG_DROP.z+4.8) next = pts.length-1;
   const rest = pts.slice(next);
   let walk = gap(from,rest[0]!);
   for (let i = 1; i < rest.length; i++) walk += gap(rest[i-1]!,rest[i]!);

@@ -62,6 +62,11 @@ it('fits the simulated phone including a moving shadow pass and both cuff sets i
   expect(draws + 1).toBeLessThanOrEqual(14);
   expect(far * 2 + 18).toBeLessThanOrEqual(8000);
   expect(bytes).toBeLessThan(5000000);
+  // The close roof and tender pass fits the previous geometry. Count
+  // added vertex and index data even though these meshes ship as code.
+  expect(near).toBeLessThanOrEqual(42_192);
+  expect(far).toBeLessThanOrEqual(852);
+  expect(bytes).toBeLessThanOrEqual(1_184_416 + 40_000);
 });
 
 it('keeps the quartered rods on their crank pins and the crossheads on their guides', () => {
@@ -82,6 +87,24 @@ it('keeps the quartered rods on their crank pins and the crossheads on their gui
       const end = new THREE.Vector3(0, 0, 0.967).applyMatrix4(arm.matrix);
       expect(end.y).toBeCloseTo(piston.position.y);
       expect(end.z).toBeCloseTo(piston.position.z);
+    }
+  }
+});
+
+it('puts the fighting surface under both pairs of boots across the tender', () => {
+  const tender = buildTender();
+  const deck = tender.decks[0]!;
+  // Check across the water legs, the broken coal and the rear water lid
+  // with the suspension at rest. No test relies on the collision box.
+  const ray = new THREE.Raycaster(new THREE.Vector3(), new THREE.Vector3(0, -1, 0), 0, 1);
+  for (const x of [-1.2, -0.7, -0.36, 0, 0.36, 0.7, 1.2]) {
+    for (const z of [-2.91, -2.6, -2.19, -1.65, -0.92, -0.25, 0.64, 1.2, 1.96]) {
+      ray.ray.origin.set(x, deck.y + 0.5, z);
+      const hit = ray.intersectObject(tender.mesh, false)[0];
+      expect(hit, `no deck under ${x},${z}`).toBeDefined();
+      const rise = hit!.point.y - deck.y;
+      expect(rise, `gap under ${x},${z}`).toBeGreaterThanOrEqual(-0.07);
+      expect(rise, `obstacle at ${x},${z}`).toBeLessThan(0.12);
     }
   }
 });

@@ -13,6 +13,7 @@ import { house } from './homestead';
 import { deckFrame, gantry, handWheel, strip, wheelOfLamps } from './underhalt';
 import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
 import { WOOD, barrel, bench, crate, lanternBody, made, telegraphPole } from '../props/town';
+import { cup } from './furniture';
 import { levelOf } from '../props/packs';
 import { nearestTrackS, trackFrame } from '../rail';
 import type { KeepOut } from '../scatter';
@@ -797,7 +798,7 @@ function underhalt(d: Dresser): void {
         barrel(m, -0.8, 0.2, 0);
         barrel(m, -0.4, -0.6, 0, WOOD.dark);
         // a tarpaulin thrown over the low end of the stack
-        m.taper(3.9, 0.5, 2.3, 1.2, 0.95, 1.1, 0.8, 0.8, 0x5a5c4a, 0);
+        if (!made(m, 'tarp', 334.9 - 330.4, 0, 465.8 - 463.6, 0.7)) m.taper(3.9, 0.5, 2.3, 1.2, 0.95, 1.1, 0.8, 0.8, 0x5a5c4a, 0);
         // an open case: rifles in straw
         m.push().translate(-2.0, 0, 1.0).rotate(0, 0.5, 0);
         m.box(0, 0.2, 0, 1.5, 0.4, 0.55, 0x7d6648, 0);
@@ -925,6 +926,12 @@ function underhalt(d: Dresser): void {
         m.box(0, 4.06, 0.5, 4.6, 0.12, 0.14, IRON, 0.4);
         for (let k = 0; k < 2; k++) m.box(0, 4.4 + k * 0.6, 0.56, 7.5, 0.03, 0.02, shade(CONCRETE, 0.7), 0);
         m.box(0, -0.2, 0, 4.6, 0.3, 1.2, shade(CONCRETE, 0.8), 0);
+        // cribbing wedged between the lintel and the rock over it: sleepers laid lengthways and across, a course each
+        for (let l = 0; l < 7; l++) {
+          const y = 5.62 + l * 0.24;
+          if (l % 2) for (let k = 0; k < 9; k++) tbox(m, -3.4 + k * 0.85 + (hash1(k * 3.1 + l) - 0.5) * 0.2, y, 0, 0.24, 0.24, 1.2 + hash1(k + l) * 0.25, shade(TIM_D, 0.8 + 0.5 * hash1(k * 1.7 + l)));
+          else for (const z of [-0.42, 0, 0.42]) for (const s of [-1, 1]) tbox(m, s * 1.9 + (hash1(l + z) - 0.5) * 0.2, y, z, 3.75, 0.23, 0.24, shade(TIM_D, 0.8 + 0.5 * hash1(l * 2.3 + z + s)));
+        }
         // hazard stripes on the jamb edges
         for (const sx of [-1, 1]) for (let k = 0; k < 5; k++) m.box(sx * 2.28, 0.35 + k * 0.8, 0.58, 0.1, 0.4, 0.02, k % 2 ? 0x1a1816 : 0xd0a020, 0);
         m.push().translate(0, 4.85, 0.57);
@@ -955,6 +962,8 @@ function underhalt(d: Dresser): void {
       p[1],
     );
     for (const sx of [-1, 1]) d.solid(fr.x, fr.z, yaw, p[1], sx * 3.0, 2.2, 0, 0.75, 2.8, 0.55);
+    // (the lintel and the cribbing on it: the mare went up the bank beside the door, stood on the collar and fell off it)
+    d.solid(fr.x, fr.z, yaw, p[1], 0, 5.6, 0, 3.8, 1.6, 0.6);
     const [hx, hz] = loc(fr, HINGE_X, 0.62);
     d.solid(hx, hz, yaw + OPEN, p[1], -2.2, 2.0, 0, 2.2, 2.0, 0.14);
   }
@@ -3692,7 +3701,7 @@ export function shaftStation(d: Dresser, id: string, at: { board: Spot; bench: S
         pail(0.2, 0, 0.42, 0, 3);
         pail(-0.25, 0.1, 0.52, Math.PI / 2, 4);
         // a tin cup, a folded coat, somebody's cap
-        m.cyl(0.85, 0.485, 0.57, 0.05, 0.045, 0.04, 6, shade(TIN, 0.8), 0.6);
+        cup(m, 0.85, 0.485, 0.05, 0.9, true);
         m.box(0.12, 0.53, -0.02, 0.4, 0.09, 0.3, 0x3a3424, 0);
         m.cyl(0.12, 0.575, 0.65, -0.02, 0.11, 0.1, 7, 0x2a2622, 0);
         // candle stubs stuck on the back rail
