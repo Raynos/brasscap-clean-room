@@ -99,7 +99,16 @@
   border: 1px solid #d6a94e;
   color: #fff1d0;
 }
-#ui.desktop .prompt { min-height: 48px; }
+/* Leave the speaker and up to three lines at the foot of the picture.
+   The prompt is zoomed, the subtitles aren't. Wait out their fade. */
+#ui.desktop .prompt {
+  min-height: 48px;
+  transition: opacity .15s, transform .15s, margin-bottom 0s .15s;
+}
+#ui.desktop:has(#story .sub.on) .prompt {
+  margin-bottom: calc(108px / var(--k, 1));
+  transition-delay: 0s;
+}
 #ui.desktop .prompt.ride-quiet { visibility: hidden; pointer-events: none; }
 #ui .target .nm, #ui .bossbar .nm { background: #1d100dea; font-family: Georgia, serif; }
 #ui.ph.portrait .target.on { width: 75vw; }

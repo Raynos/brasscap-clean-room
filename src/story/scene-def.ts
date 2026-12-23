@@ -67,6 +67,7 @@ export interface SceneDef {
   free?: boolean;
   /** A blow struck ends it at once and gives the game back. */
   yields?: boolean;
-  /** It waits here for one tap. */
-  tap?: { t: number; label: string };
+  /** It waits here for one tap. Only a scene with autoAfter answers for
+   * the player, after that many unpaused seconds at the prompt. */
+  tap?: { t: number; label: string; autoAfter?: number };
 }
