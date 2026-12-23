@@ -235,9 +235,37 @@
   };
   let side = 1;
   let rolled = '';
+  /** Off a mark painted on the floor, a third of a second after it shows, as eyes and a thumb would. */
+  const lit = new WeakMap();
+  const offMarks = () => {
+    const on = [];
+    for (const b of g.mobs.bombs) {
+      if (!b.live) continue;
+      // (sticks are used again: a longer fuse than last time is a new one)
+      const was = lit.get(b);
+      if (!was || b.fuse > was.fuse + 0.05) lit.set(b, { t: secs(), fuse: b.fuse, blind: Math.random() < 0.12 });
+      else was.fuse = b.fuse;
+      const k = lit.get(b);
+      if (k.blind || secs() - k.t < 0.3 || Math.abs(b.at.y - pl().y) > 3) continue;
+      if (flat(b.at, pl()) < b.radius + 0.8) on.push(b);
+    }
+    if (!on.length) return false;
+    let best = null;
+    for (let i = 0; i < 12; i++) {
+      const [wx, wz] = [Math.sin((i * Math.PI) / 6), Math.cos((i * Math.PI) / 6)];
+      if (!safe(wx, wz, 2.5)) continue;
+      const to = { x: pl().x + wx * 4, z: pl().z + wz * 4 };
+      const clear = Math.min(...g.mobs.bombs.filter((b) => b.live).map((b) => flat(b.at, to) - b.radius));
+      if (!best || clear > best.clear) best = { wx, wz, clear };
+    }
+    if (!best) return false;
+    push(best.wx, best.wz);
+    if (on.some((b) => b.fuse < 0.6 && flat(b.at, pl()) < b.radius)) hands.tap('dodge');
+    return true;
+  };
   /** One beat of a fight with `m`: eye on it, off the line of a blow, hit it. */
   const beat = (m, o = {}) => {
-    if (m.def.boss && secs() - (P.tick ?? -9) > 1) {
+    if ((m.def.boss || m.def.elite) && secs() - (P.tick ?? -9) > 1) {
       P.tick = secs();
       (P.boss ??= []).push([f0(secs()), m.def.id, f0(m.hp), m.maxHp, m.mem.phase ?? 0, f0(g.state.hp), +(m.wpos.distanceTo(pl())).toFixed(1), sees(m) ? 1 : 0, +g.story.clock.toFixed(1)]);
       if (P.boss.length === 1 || P.boss.at(-2)[1] !== m.def.id) log(`fights ${m.def.id} (level ${m.level}, ${m.maxHp} hp) wearing ${JSON.stringify(g.state.save.equipped)}`);
@@ -248,6 +276,7 @@
     const gun = !!g.state.weapon('ranged');
     if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
     const [dx, dz] = [m.wpos.x - p.x, m.wpos.z - p.z];
+    if (!o.melee && offMarks()) return;
     // the blow you can see coming
     for (const x of g.mobs.list) {
       if (x.dead || !x.aggro || x.wpos.distanceTo(p) > 24) continue;
