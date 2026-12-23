@@ -58,6 +58,11 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   blue rock and a blue fill, so a lamp warms timber and faces and the rock only
   goes violet; it comes on from 7 to 24 m inside each mouth | albedo 0.4,
   0.46, 0.92 of the bed's brightness; fill 0.11, 0.18, 0.4 on lit planes
+- no entry | a built thing's walls and undersides take less of the sky's fill
+  than the open ground (`SHELTER`, `src/base/light.ts`): the probes know
+  nothing of a porch and a phone draws no occlusion | walls 0.45, undersides
+  0.28, bounce 0.55; the darkest twentieth under the Brass Bell's porch went
+  from 55, 11, 33 to 37, 5, 28 (painted 32, 12, 25)
 - no entry | under the rock the Queen has a light of her own, cold, on the
   lens's side; the drifter's lantern is small and warm; the bore's rock is a
   blue-grey that lets silver be silver | her light 0xb8c8ff, 24 m, 0.95 falling

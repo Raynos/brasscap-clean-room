@@ -208,6 +208,7 @@ export function litNode(opts: any = {}): THREE.Material {
     uWind: uniform(opts.wind ?? 0),
   };
   litNodes(m, opts, u);
+  if (opts.grain) m.userData.built = true; // (its walls and undersides have less of the sky's fill: light.ts)
   m.side = opts.side ?? THREE.FrontSide;
   m.transparent = opts.transparent ?? false;
   if (m.transparent) m.opacityNode = u.uOpacity;
