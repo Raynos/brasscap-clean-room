@@ -16,6 +16,7 @@ import type { Dresser, SignStyle } from '../dress';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
 import { WOOD, barrel, crate } from '../props/town';
 import { smallBase } from '../small';
+import { nameBoard } from './boards';
 import { DOOR, GLASS_DIM, casingIn, doorHole, doorIn, holeOf, openLeaf, sheath, wall, type Hole } from './facade';
 import {
   BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
@@ -1257,7 +1258,7 @@ function telegraph(c: RoomCtx): void {
     turned2(m, -1.15, y, 0.02, [[0.03, 0], [0.032, 0.04], [0.016, 0.05]], 0x1c2430);
   });
   c.solid(cx, fl + 1.0, CZ - 0.28, L / 2 + 0.03, 1.0, 0.36);
-  c.sign('Telegrams', cx - 1.6, fl + 2.16, CZ - 0.26, 0, 1.4, 0.35, { bg: '#2c2a2e', sub: 'Ten words, forty cents' });
+  nameBoard(c.d, m, 'Telegrams', cx - 1.6, fl + 2.16, CZ - 0.24, 1.4, 0.35, { bg: '#2c2a2e', sub: 'Ten words, forty cents' });
   // ---- the key, on a bench under the back wall, the wires going up from it
   put(m, -1.0, fl, zb + 0.38, 0, () => {
     const col = 0x6a4a30;

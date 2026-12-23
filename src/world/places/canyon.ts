@@ -6,6 +6,7 @@ import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
+import { nameBoard } from './boards';
 import { trackPath } from '../layout';
 import { nearestTrackS, trackFrame, type Railroad } from '../rail';
 import type { KeepOut } from '../scatter';
@@ -194,10 +195,7 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       ] as [number, number][]) {
         m.push().translate(-4.2, DECK, z).rotate(0, turn, 0);
         for (const sx of [-1, 1]) tbox(m, sx * 1.5, 1.25, 0, 0.12, 2.5, 0.12, WOOD.dark);
-        d.sign(m, 'BRASSCAP HALT', 0, 2.05, 0.08, 3.2, 0.7, { bg: '#e8dcc0', ink: '#2c2420', border: '#2c2420' });
-        m.push().rotate(0, Math.PI, 0);
-        d.sign(m, 'BRASSCAP HALT', 0, 2.05, 0.08, 3.2, 0.7, { bg: '#e8dcc0', ink: '#2c2420', border: '#2c2420' });
-        m.pop();
+        nameBoard(d, m, 'BRASSCAP HALT', 0, 2.05, 0.03, 3.2, 0.7, { bg: '#e8dcc0', ink: '#2c2420', border: '#2c2420' }, true);
         m.pop();
       }
     },
@@ -387,7 +385,7 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       m.push().translate(0, DT + 3.4, -2.6);
       for (const sx of [-1, 1]) tbox(m, sx * 1.75, -1.5, 0, 0.2, 3.9, 0.2, TIMBER);
       m.push().rotate(0, Math.PI, 0);
-      d.sign(m, 'THE LONG DROP', 0, 0, 0.08, 3.5, 0.8, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'Brasscap Halt · 750 ft down' });
+      nameBoard(d, m, 'THE LONG DROP', 0, 0, 0.03, 3.5, 0.8, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'Brasscap Halt · 750 ft down' }, true);
       m.pop();
       m.pop();
 
@@ -452,7 +450,7 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
       lampPost(d, m.push().translate(HW + 0.4, -0.4, HW + 0.2), 0, 0, true, DEEP_LAMP), m.pop();
       m.push().translate(-HW - 0.2, 0, HW + 0.4).rotate(0, 0.35, 0);
       for (const sx of [-1, 1]) tbox(m, sx * 1.2, 0.9, 0, 0.14, 2.6, 0.14, TIMBER);
-      d.sign(m, 'THE LONG DROP', 0, 1.75, 0.08, 2.7, 0.7, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'To Brasscap · Ring for the cage' });
+      nameBoard(d, m, 'THE LONG DROP', 0, 1.75, 0.03, 2.7, 0.7, { bg: '#2c2420', ink: '#e8c060', border: '#b8893a', sub: 'To Brasscap · Ring for the cage' }, true);
       m.pop();
     },
     by,
