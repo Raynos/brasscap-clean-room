@@ -23,6 +23,8 @@ describe('lines fetched ahead', () => {
     const ids = new Set(SCRIPT.map((l) => l.id));
     for (const s of steps) for (const id of linesAhead(s)) expect(ids.has(id), `${s}: ${id}`).toBe(true);
     expect(linesAhead('mq02.4')).toEqual(expect.arrayContaining(['2.22', '2.24', '2.28']));
+    expect(linesAhead('mq05.4')).toEqual(['5.21', '5.22', '5.23']);
+    expect(linesAhead('mq09.3')).toEqual(['9.11', '9.12', '9.15']);
     expect(linesAhead('mq12.7')).toEqual(expect.arrayContaining(['12.34', '12.35', '12.36']));
   });
 
