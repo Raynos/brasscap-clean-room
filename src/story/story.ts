@@ -9,15 +9,18 @@ import * as THREE from 'three';
 import { disposeTree } from '../render/dispose';
 import { bus } from '../core/events';
 import type { Game, System } from '../game/game';
+import { pointsThrown } from '../game/boarding-logic';
 import type { Shot } from '../game/director-logic';
 import { HIDE_RANGE, type NpcActor } from '../game/rpg/npcs';
-import { REGION_BANDS, REGION_NAMES, SCRIPT_SPOTS } from '../game/rpg/logic';
+import { REGION_BANDS, REGION_NAMES, SCRIPT_SPOTS, UNDERHALT_STRIP } from '../game/rpg/logic';
 import { RECAP_FLAG } from '../game/rules/migrate-v3';
 import { input } from '../input';
 import { hintDevice } from '../ui/hint-device';
 import { poi } from '../world/pois';
 import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
+import { Boarding } from './boarding';
+import { RETURN, station } from './underhalt';
 import { AT_YOUR_BACK, IN_THE_SADDLE, pressed } from './calm';
 import { Chase } from './chase';
 import { type Lens, type Look, SceneDirector, type Stage } from './director';
@@ -32,7 +35,7 @@ import { heldSecs } from './held';
 import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
 import { linesAhead } from './ahead';
-import { HEARD, scriptIds } from './heard';
+import { HEARD, idleTalk, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
@@ -108,6 +111,7 @@ const SAID: Readonly<Record<string, readonly [string, string, number]>> = {
 };
 
 export class Story implements System, Stage {
+  readonly boarding: Boarding;
   readonly page: StoryPage;
   readonly cast = new Cast(() => this.g.gfx);
   readonly director: SceneDirector;
@@ -136,6 +140,7 @@ export class Story implements System, Stage {
     this.director = new SceneDirector(new GameLens(g), this);
     this.opening = new Opening(g, this);
     this.chase = new Chase(g, this);
+    this.boarding = new Boarding(g);
     g.rpg.quests.markWorld.running = (key) => {
       if (key === 'foreman:caught') return this.chase.at;
       const run = g.extras.happenings.run;
@@ -162,7 +167,10 @@ export class Story implements System, Stage {
     });
     bus.on('mount:changed', ({ mounted }) => { if (mounted) this.page.hush('mount'); });
     bus.on('player:damaged', () => (this.quiet = 0));
-    bus.on('quest:objective', ({ questId, objective }) => this.heard(`${questId}.${objective + 1}`));
+    bus.on('quest:objective', ({ questId, objective }) => {
+      if (pointsThrown(questId, objective)) this.boarding.pending = true;
+      this.heard(`${questId}.${objective + 1}`);
+    });
     bus.on('quest:accepted', ({ questId }) => this.heard(`${questId}.0`));
     bus.on('interact', ({ id }) => this.heard(`use:${id}`));
     bus.on('activity:finished', ({ activityId, score }) => {
@@ -180,6 +188,7 @@ export class Story implements System, Stage {
         for (const id of scriptIds(String(value)) ?? []) {
           const intro = SAID[id];
           if (intro && (this.seen(intro[0]) || this.step(intro[1]) === intro[2])) continue;
+          if (idleTalk(id) && (this.barks.length || this.director.scene)) continue;
           this.bark(id);
         }
       }
@@ -219,7 +228,7 @@ export class Story implements System, Stage {
 
   private heard(on: string): void {
     if (on.startsWith('mq')) this.ready(linesAhead(on));
-    for (const h of HEARD) if (h.on === on) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
+    for (const h of HEARD) if (h.on === on && !(h.unless && getScene(h.unless))) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
   }
 
   /** Sam's signal, on the whistle. */
@@ -567,6 +576,15 @@ export class Story implements System, Stage {
     this.set = null;
     set?.strike();
     if (id === 'deed') this.chase.receive();
+    // Also runs if the set could not be built. The only thing that
+    // completes train:boarded is the player actually boarding a car.
+    if (id === 'wakes' || id === 'aboard') {
+      const { x, y, z } = id === 'wakes' ? UNDERHALT_STRIP : station(RETURN);
+      const yaw = id === 'wakes' ? UNDERHALT_STRIP.yaw : -0.63;
+      g.player.teleport(x, y, z, yaw);
+      g.cam.yaw = yaw;
+      g.cam.pitch = id === 'wakes' ? -0.1 : 0.06;
+    }
     if (id === 'hand') {
       // The hand is saved before the bank. A reload here must still reach Sato.
       g.state.setFlag('opening:bank', 1);
@@ -666,6 +684,7 @@ export class Story implements System, Stage {
     if (!this.opening.on && !this.fading) {
       this.chase.update(dt);
       this.triggers(dt);
+      this.boarding.update(dt);
     }
     if (this.held) {
       g.player.iframes = Math.max(g.player.iframes, 0.3);
@@ -782,6 +801,7 @@ export class Story implements System, Stage {
     if (this.step('mq11') === 5) return 'scales';
     if (this.step('mq12') === 7 && Math.abs(p.y - 6) < 5 && Math.hypot(p.x - 394, p.z - 422) < 20 && alive('boss_crowe')) return 'crowe';
     if (this.step('mq12') === 10) return 'wakes';
+    if (this.step('mq13') === 2 && this.boarding.pending) return 'aboard';
     if (this.step('mq13') === 4 && g.queen.atStand) return 'rises';
     if (this.step('mq13') === 5 && g.queen.mob?.dead) return 'falls';
   }

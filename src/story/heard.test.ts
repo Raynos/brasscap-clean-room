@@ -7,6 +7,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { bus } from '../core/events';
 import { getNpc, NPCS } from '../game/data';
+import { pointsThrown } from '../game/boarding-logic';
 import { idleOf, STALE_LINES } from '../game/data/npcs';
 import { QUESTS } from '../game/data/quests';
 import type { ObjectiveDef, QuestDef } from '../game/defs';
@@ -49,9 +50,12 @@ class Story13 {
 
   constructor() {
     this.log.rng = () => 0;
-    const hear = (on: string) => HEARD.filter((h) => h.on === on).forEach((h) => this.hear(h.say));
+    const hear = (on: string) => HEARD.filter((h) => h.on === on && !(h.unless && getScene(h.unless))).forEach((h) => this.hear(h.say));
     bus.on('quest:accepted', ({ questId }) => hear(`${questId}.0`));
-    bus.on('quest:objective', ({ questId, objective }) => hear(`${questId}.${objective + 1}`));
+    bus.on('quest:objective', ({ questId, objective }) => {
+      if (pointsThrown(questId, objective)) this.scene('aboard');
+      hear(`${questId}.${objective + 1}`);
+    });
     bus.on('interact', ({ id }) => hear(`use:${id}`));
     bus.on('script', ({ key }) => hear(`script:${key}`));
   }
@@ -155,7 +159,8 @@ describe('every numbered line', () => {
   const heard = new Set(w.said.map((s) => s.id));
 
   it('is played on the required path of the thirteen quests, or is one of the few you can miss', () => {
-    const lost = SCRIPT.filter((l) => !heard.has(l.id) && !(l.id in MAY_MISS)).map((l) => `${l.id} ${l.who}: ${l.text}`);
+    // (21 and up are side quests and activities: story-data.test.ts)
+    const lost = SCRIPT.filter((l) => Number(l.id) < 21 && !heard.has(l.id) && !(l.id in MAY_MISS)).map((l) => `${l.id} ${l.who}: ${l.text}`);
     expect(lost).toEqual([]);
   });
 
@@ -175,6 +180,7 @@ describe('every numbered line', () => {
       // (12.52 runs straight on into 13)
       const quest = Number(s.at.slice(2, 4));
       const of = Number(s.id.split('.')[0]);
+      if (of >= 21) continue; // (a boss's other shouts have numbers of their own)
       expect(of === quest || (of === 13 && s.at === 'mq12 hand-in'), `${s.id} at ${s.at}`).toBe(true);
     }
   });

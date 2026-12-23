@@ -4,7 +4,7 @@
 // Marks: 'you' is the player; an NPC's id is that person where they stand;
 // anything else is a mark story.ts sets (the hand on the cord, a hat, a car).
 import type { SceneDef } from './scene-def';
-import { CROWE, FALLS, RISES, SCALES, WAKES } from './second-half';
+import { ABOARD, CROWE, FALLS, RISES, SCALES, WAKES } from './second-half';
 import { COUNT } from './roll';
 import { BESS, COACH, CORD, DAYLIGHT, DEACON, EMPTY, HAND, HOBB, KNOCK, LIFT } from './sets/marks';
 import { lineSecs } from './script';
@@ -233,7 +233,7 @@ export const SCENES: readonly SceneDef[] = [
     events: [{ t: 0, do: 'dark' }, { t: KNOCK.call, do: 'knock' }, { t: KNOCK.reply, do: 'knock_back' }, { t: 12.2, do: 'light' }],
     tap: { t: 7.6, label: 'Knock back', autoAfter: 6 },
   },
-  SCALES, CROWE, WAKES, RISES, FALLS,
+  SCALES, CROWE, WAKES, ABOARD, RISES, FALLS,
   // 13. The train stops at the Halt (sets/count.ts). Sixty names, then yours
   {
     id: 'count',

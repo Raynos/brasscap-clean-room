@@ -1,5 +1,7 @@
 // Down in the Sorrow: Brasscap Halt on the line, and the Long Drop that
 // hangs its cage off the rim above it.
+import { LONG_DROP, WINDING } from '../place-data';
+export { LONG_DROP, WINDING } from '../place-data';
 import * as THREE from 'three';
 import { baulk, planks, plate, quad, tbox, trod } from '../props/joinery';
 import { stationEquipment } from '../props/rolling-stops';
@@ -16,11 +18,6 @@ import { nearestTrackS, trackFrame, type Railroad } from '../rail';
 import type { KeepOut } from '../scatter';
 import { PLATFORM, deckRail, luggageTruck, noticeBoard, platform, platformFloor, stationHouse, stationWire } from './halt';
 import { WOOD, barrel, bench, crate, lampPost, lanternBody, made, waterTower } from '../props/town';
-
-/** The Long Drop's shaft of air: where the cage hangs, and its two stops (floor heights). */
-export const LONG_DROP = { x: 258, z: 187, top: 250.42, bottom: 22.6 };
-/** Its wheel and its winding drum: their axles, from the cage's axis and the top landing's floor, and how far out the rope lies. */
-export const WINDING = { wheel: { y: 7.2, z: -0.95, r: 0.95 }, drum: { y: 1.03, z: -33.2, r: 0.755 } } as const;
 
 /** Down in the canyon's shade a lamp is the brightest thing there is: it throws further than one on the mesa in the sun. */
 const DEEP_LAMP = 20;

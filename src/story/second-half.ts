@@ -13,6 +13,20 @@ export const WAKES: SceneDef = {
   ],
 };
 
+const board = marks.ABOARD;
+export const ABOARD: SceneDef = {
+  id: 'aboard', length: board.end,
+  shots: [
+    { t: 0, frame: ['points'], laid: { in: 'strip', from: [24.6, 2.3, 0.55], look: [13, 1, 1.9] }, fov: 44, tall: { fov: 60 } },
+    { t: board.wheels, frame: ['cab'], laid: { in: 'strip', from: [21.5, 4.6, 1.9], look: [4.1, 1.4, 2.6], lookTo: [17.42, 1.55, 2.94], ease: 'even' }, fov: 34, tall: { fov: 50 } },
+    { t: board.brake, frame: ['coach'], laid: { in: 'strip', from: [13.6, 8.6, 3.4], look: [2, 3.4, 1.9], lookTo: [4.3, 2.9, 2.31] }, fov: 46, tall: { fov: 60 } },
+    { t: board.hands, frame: ['wrist'], laid: { in: 'strip', from: [8.6, 3.9, 2.55], look: [5.6, 1.5, 2.4], to: [7.71, 3.1, 2.75], lookTo: [5.6, 1.5, 2.68] }, fov: 32, tall: { fov: 46 } },
+    { t: board.rear, frame: ['lamp'], laid: { in: 'strip', from: [-14, 4.6, 2.4], look: [-29, 0.6, 1.9], to: [-18.4, 3.3, 2.31] }, fov: 40, tall: { fov: 56 } },
+    { t: board.wait, frame: ['you', 'step'], laid: { in: 'strip', from: [12.1, 10.6, 2], look: [6.75, 1.7, 1.88], hold: 0.68, to: [13.1, 10.4, 2.24], lookTo: [8.3, 5.12, 1.63], fovTo: 55 }, fov: 36, tall: { fov: 46, laid: { fovTo: 63 } } },
+  ],
+  lines: [{ t: 0.3, id: '13.05' }, { t: 2.1, id: '13.06' }],
+};
+
 export const RISES: SceneDef = {
   id: 'rises', length: 6, free: true,
   shots: [

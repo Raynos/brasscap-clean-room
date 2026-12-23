@@ -159,6 +159,28 @@ const STANDS = {
       await playing(g, 'wakes');
     },
   },
+  aboard: {
+    title: '13  All aboard (quest 13)', query: 'new&opening=none&poi=underhalt&peace',
+    frames: [0.65, 6.92, 10.27, 11.97, 14.21, 15.43],
+    async setup(g) {
+      quest(g, 'mq13', 1);
+      g.rpg.props.refresh();
+      const points = g.rpg.interact.get('deep_line_points'), p = points.pos;
+      g.player.teleport(p.x - 0.89, p.y + 0.11, p.z, Math.PI / 2);
+      await until(() => g.player.grounded);
+      const { x, y, z } = g.player.pos;
+      if (g.rpg.interact.pick(x, y, z, 1, 0) !== points) throw Error('points out of reach');
+      points.use();
+      await playing(g, 'aboard');
+    },
+    also(g) {
+      const tr = g.train, bad = [];
+      if (g.story.step('mq13') !== 2 || tr.riding) bad.push('boarded without the player');
+      if (tr.scripted || tr.speed || Math.abs(tr.s - tr.underhaltB) > 0.04) bad.push('coach left the side stairs');
+      if (g.story.boarding.platform || !g.story.boarding.passengers?.sam.root.visible) bad.push('nobody waiting on the step');
+      return bad;
+    },
+  },
   hand: {
     title: '1  Thrown off the train (quest 1)',
     query: 'new&opening=roof',

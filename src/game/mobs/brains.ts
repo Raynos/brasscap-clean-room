@@ -8,6 +8,7 @@ import { BRASS } from '../queen-logic';
 import { throughLanding } from '../siege-logic';
 import { LASTS, NEED } from '../crowe-logic';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
+import { inVoice, leaveLines, spotLines } from './shouts';
 import type { Attack, Hazard, MobBrain, MobView } from './types';
 
 type Fight = (m: MobView, dt: number) => void;
@@ -131,7 +132,9 @@ function follow(m: MobView, a: Attack): boolean {
 
 function say(m: MobView, lines: readonly string[], p = 1, gap = 5): void {
   if (!lines.length || m.time < (m.mem.barkAt ?? 0) || !chance(m, p)) return;
-  m.bark(pick(m, lines));
+  const mine = inVoice(lines, m);
+  if (!mine.length) return;
+  m.bark(pick(m, mine));
   m.mem.barkAt = m.time + gap;
 }
 
@@ -456,16 +459,10 @@ function startReturn(m: MobView, s: Spec): void {
     m.setInvulnerable(true);
     // (once dead, they are up again somewhere else before he is home)
     m.mem.over = m.player.dead || m.calledHome ? 1 : 0;
-  } else if (m.def.rig === 'humanoid' && !m.player.dead) say(m, RETURN_LINES, 0.5, 0);
+  } else if (m.def.rig === 'humanoid' && !m.player.dead) say(m, leaveLines(m.def), 0.5, 0);
   m.setState(RETURN);
   s.onReturn?.(m);
 }
-
-// ------------------------------------------------------------------ barks
-
-const HUMAN_LINES = ["There!", "Get 'im!", "Fresh meat!", "You lost, stranger?", "Over here, boys!", "Draw!"];
-const TIN_LINES = ["Tin Hand! Up and at 'em!", "Crowe pays double for this one.", "Sheriff's dog!", ...HUMAN_LINES];
-const RETURN_LINES = ["Ain't worth it.", "Back to camp.", "Next time, drifter."];
 
 // ------------------------------------------------------------------ melee
 
@@ -714,7 +711,7 @@ const riderFight: Fight = (m) => {
 /** Lou on his feet: seconds before he whistles, and how fast he backs off. */
 const WHISTLES = 6;
 const ON_FOOT = 4.4;
-const LOU_THROWN = ['Whoa! WHOA!', 'You put me in the DIRT?'];
+const LOU_THROWN = ['57.01', '57.02'];
 
 /**
  * Lariat Lou does with a rope what the drifter does with theirs. In the saddle
@@ -1110,10 +1107,6 @@ const crawlerFight: Fight = (m) => {
 
 // ------------------------------------------------------------------ specs per brain kind
 
-function crowdLines(d: EnemyDef): readonly string[] {
-  return d.title && /Tin|Crowe/.test(d.title) ? TIN_LINES : HUMAN_LINES;
-}
-
 const SPECS = {
   snake: { fight: snakeFight, start: 'coil', idle: 'still', barks: [], warn: '*rattle*' } as Spec,
 };
@@ -1121,13 +1114,13 @@ const SPECS = {
 function specFor(d: EnemyDef): Spec {
   switch (d.brain) {
     case 'melee':
-      return { fight: meleeFight(meleeMoves(d)), start: 'close', idle: 'wander', barks: crowdLines(d) };
+      return { fight: meleeFight(meleeMoves(d)), start: 'close', idle: 'wander', barks: spotLines(d) };
     case 'gunner':
-      return { fight: gunnerFight, start: 'hold', idle: d.weapon === 'buffalo' ? 'sentry' : 'wander', barks: crowdLines(d) };
+      return { fight: gunnerFight, start: 'hold', idle: d.weapon === 'buffalo' ? 'sentry' : 'wander', barks: spotLines(d) };
     case 'thrower':
-      return { fight: throwerFight, start: 'hold', idle: 'wander', barks: [...crowdLines(d), 'Fire in the hole!'] };
+      return { fight: throwerFight, start: 'hold', idle: 'wander', barks: spotLines(d) };
     case 'rider':
-      return { fight: d.id === 'elite_lariat_lou' ? louFight : riderFight, start: 'gallop', idle: 'wander', barks: [...crowdLines(d), 'Ride \'em down!'] };
+      return { fight: d.id === 'elite_lariat_lou' ? louFight : riderFight, start: 'gallop', idle: 'wander', barks: spotLines(d) };
     case 'beast':
       return d.look === 'cougar'
         ? { fight: cougarFight, start: 'stalk', idle: 'wander', barks: ['*hiss*', '*low growl*'] }
@@ -1169,13 +1162,8 @@ function specFor(d: EnemyDef): Spec {
 // ------------------------------------------------------------------ bosses
 
 // (a number is a line of src/story/script.ts: it is spoken, with a subtitle, and not written over the head)
-const DEACON_LINES = ['5.21 5.22 5.23', 'The bell calls my flock home!', 'Ashes to ashes, drifter!'];
-const DEACON_SERMON = [
-  'The silver hungers, and the Lord provides.',
-  'Every bell tolls for somebody.',
-  'Repent, and I will make it quick.',
-  'Blessed are the meek. You ain\'t meek.',
-];
+const DEACON_LINES = ['5.21 5.22 5.23', '51.01', '51.02'];
+const DEACON_SERMON = ['51.11', '51.12', '51.13', '51.14'];
 
 const deaconFight: Fight = (m) => {
   const mem = m.mem;
@@ -1253,7 +1241,7 @@ const bessFight: Fight = (m) => {
   else strafe(m, sp * 0.3);
 };
 
-const HOBB_LINES = ["Y'all come to the wrong house.", '9.11', '9.12'];
+const HOBB_LINES = ['53.01', '9.11', '9.12'];
 
 const hobbFight: Fight = (m) => {
   const mem = m.mem;
@@ -1280,7 +1268,7 @@ const hobbFight: Fight = (m) => {
   if (ready(m) && m.los && m.dist >= 5 && m.dist <= 26) {
     if ((mem.atk ?? 0) % 3 === 2) {
       // powder kegs rolled out around them
-      say(m, ['Mind the powder, sugar!', 'Kegs!'], 1, 2);
+      say(m, ['53.11', '53.12'], 1, 2);
       ring(m, m.player.x, m.player.z, rand(m, 3, 4.5), 3 + ph, { kind: 'blast', radius: 2.6, delay: 1.8, mult: 1.5, knockback: 6 }, 0.3);
       if (ph >= 3) m.hazard({ kind: 'blast', x: m.player.x, z: m.player.z, radius: 2.4, delay: 2.4, mult: 1.5, knockback: 6 });
       mem.atk = (mem.atk ?? 0) + 1;
@@ -1293,7 +1281,7 @@ const hobbFight: Fight = (m) => {
   holdRange(m, 12, 20, sp, sp * 0.45);
 };
 
-const CROWE_LINES = ['12.32 12.33', 'Vent the boilers!', '12.34'];
+const CROWE_LINES = ['12.32 12.33', '54.01', '12.34'];
 
 /** Out of the dark, the length of the hall: a second and a bit of his furnace blazing, and then he cannot turn. */
 const croweRush = (d: number): Attack => ({ kind: 'charge', windup: 1.25, recover: 0.9, speed: 14, seconds: clamp((d + 7) / 14, 0.8, 1.7), width: 2.2, mult: 1.5, knockback: 9 });
@@ -1555,8 +1543,8 @@ function thunderSpec(d: EnemyDef): Spec {
   };
 }
 
-const JUDGE_LINES = ['Court is in session.', 'The sentence is death.', 'Hang \'em HIGH!'];
-const ASH_LINES = ['A pleasure, I\'m sure.', 'Ah. Quicker than the rest.', 'Let us finish this like gentlemen.'];
+const JUDGE_LINES = ['55.01', '55.02', '55.03'];
+const ASH_LINES = ['56.01', '56.02', '56.03'];
 
 function duelistFight(ash: boolean): Fight {
   return (m) => {
@@ -1640,13 +1628,13 @@ function genericBoss(d: EnemyDef): Spec {
 function bossSpec(d: EnemyDef): Spec {
   switch (d.id) {
     case 'boss_deacon':
-      return { stays: true, fight: deaconFight, start: 'fight', idle: 'sentry', barks: ['Another lost lamb.'] };
+      return { stays: true, fight: deaconFight, start: 'fight', idle: 'sentry', barks: ['51.10'] };
     case 'boss_bess':
-      return { fight: bessFight, start: 'fight', idle: 'sentry', barks: ['Who let YOU aboard?'] };
+      return { fight: bessFight, start: 'fight', idle: 'sentry', barks: ['52.10'] };
     case 'boss_ma_hobb':
-      return { fight: hobbFight, start: 'fight', idle: 'sentry', barks: ['Company, boys!'] };
+      return { fight: hobbFight, start: 'fight', idle: 'sentry', barks: ['53.10'] };
     case 'boss_crowe':
-      return { stays: true, fight: croweFight, start: 'fight', idle: 'sentry', barks: ['So. The sheriff\'s dollar.'] };
+      return { stays: true, fight: croweFight, start: 'fight', idle: 'sentry', barks: ['54.10'] };
     case 'boss_silver_queen':
       return {
         fight: queenFight,
@@ -1658,9 +1646,9 @@ function bossSpec(d: EnemyDef): Spec {
     case 'boss_old_thunder':
       return thunderSpec(d);
     case 'boss_hanged_judge':
-      return { stays: true, fight: duelistFight(false), start: 'duel', idle: 'sentry', barks: ['The accused will rise.'] };
+      return { stays: true, fight: duelistFight(false), start: 'duel', idle: 'sentry', barks: ['55.10'] };
     case 'boss_gentleman_ash':
-      return { stays: true, fight: duelistFight(true), start: 'duel', idle: 'sentry', barks: ['Shall we?'] };
+      return { stays: true, fight: duelistFight(true), start: 'duel', idle: 'sentry', barks: ['56.10'] };
     default:
       return genericBoss(d);
   }

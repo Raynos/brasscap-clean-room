@@ -1,6 +1,8 @@
 // Ways across and things on the skyline: the bridges, the telegraph line, the
 // trail heads, the vistas. Everything here stands on the mesa tops (y ~250 and
 // up) and is surveyed against the baked ground at build time.
+import { PRUITT_LINE, LONGROPE } from '../place-data';
+export { PRUITT_LINE, LONGROPE } from '../place-data';
 import { baulk, beam, mbox, plate, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
@@ -11,7 +13,7 @@ import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, crate, hitchingPost, lanternBody, trough } from '../props/town';
 import { house } from './homestead';
-import { PRUITT_WIRE, shed } from './ranches';
+import { shed } from './ranches';
 
 type V3 = [number, number, number];
 interface Frame {
@@ -1383,9 +1385,6 @@ function poleLine(d: Dresser, pts: [number, number][], seed: number, first = POL
   return poles;
 }
 
-/** The old wire down to the Pruitt place (the wire ride): its two ends and the sag of its belly (see sagPts). */
-export const PRUITT_LINE = { top: [106.4, 260.1, 59.3] as V3, bottom: [PRUITT_WIRE.x, 254.24, PRUITT_WIRE.z] as V3, sag: 1.0 };
-
 /**
  * The Western Territorial's wire: out of Brasscap west to the relay under
  * Telegraph Hill and up the cliff to the mast, and east along the rim road to
@@ -1722,16 +1721,6 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
 }
 
 // ====================================================================== the Longrope
-
-/**
- * The Longrope's carrying cable, the zone's long wire ride: `top` is the saddle
- * over the loading deck of the tower on the north rim, `bottom` the lintel of
- * the landing frame on the Lazy K rim. The curve is sagPts(): the point a
- * fraction t of the way along is lerp(top, bottom, t) with its y lowered by
- * 4 * sag * t * (1 - t). With sag under a quarter of the drop it runs downhill
- * all the way and comes in level.
- */
-export const LONGROPE = { top: [376.02, 263.85, 77.87] as V3, bottom: [436.29, 253.5, 225.66] as V3, sag: 2.4 };
 
 /** A big rag pennant knotted on a cable at (x, y, z), hanging and blown toward local +x. */
 function pennant(m: MeshBuilder, x: number, y: number, z: number, seed: number, s = 1): void {

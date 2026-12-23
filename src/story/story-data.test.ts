@@ -56,9 +56,25 @@ describe('the spoken script', () => {
     }
   });
 
+  it('is what the side quests and the activities say, each from a range of its own, by whoever gives it', () => {
+    const side = QUESTS.filter((q) => q.kind === 'side' || q.kind === 'activity');
+    const from = side.map((q) => {
+      const said = [...q.offer, ...q.progress, ...q.complete];
+      for (const l of said) {
+        expect(l.id, `${q.id}: ${l.text}`).toBeTruthy();
+        expect([q.giver, q.turnIn, 'player'], `${q.id}: ${l.id}`).toContain(l.who);
+      }
+      const ranges = new Set(said.map((l) => l.id!.split('.')[0]));
+      expect([...ranges], q.id).toHaveLength(1);
+      expect(said.map((l) => l.id), q.id).toEqual(SCRIPT.filter((l) => l.id.split('.')[0] === [...ranges][0]).map((l) => l.id));
+      return [...ranges][0];
+    });
+    expect(new Set(from).size).toBe(side.length);
+  });
+
   it('has no line that nobody hears', () => {
     const src = (f: string): string => readFileSync(new URL(f, import.meta.url), 'utf8');
-    const places = ['./scenes.ts', './opening.ts', './chase.ts', './story.ts', './heard.ts', '../game/mobs/brains.ts', '../game/queen.ts', '../game/data/quests.ts'].map(src).join('\n');
+    const places = ['./scenes.ts', './opening.ts', './chase.ts', './story.ts', './heard.ts', '../game/mobs/brains.ts', '../game/queen.ts', '../game/data/quests.ts', '../game/mobs/shouts.ts', '../game/trainfight.ts', '../game/deacon-bells.ts'].map(src).join('\n');
     const heard = new Set([...places.matchAll(/\b\d+\.\d\d\b/g)].map((m) => m[0]));
     for (const c of CALLS) if (c.say) heard.add(c.say);
     expect(SCRIPT.filter((l) => !heard.has(l.id)).map((l) => l.id)).toEqual([]);

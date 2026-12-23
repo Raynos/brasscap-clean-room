@@ -1,4 +1,6 @@
 // The north workings under Brasscap: the Hollow and Candlewick, the Pump House, the Sump, the Singing Cave.
+import { SUMP_WL } from '../place-data';
+export { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from '../place-data';
 import { baulk, mixCol, planks as boardsOf, quad, roofPlane, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
@@ -1695,22 +1697,6 @@ function rowboat(m: MeshBuilder, x: number, y: number, z: number, yaw: number): 
   m.poly([[-1.4, 0.07, -0.3], [-1.4, 0.07, 0.3], [0.3, 0.07, 0.34], [0.3, 0.07, -0.34]], [0.02, 0.03, 0.04], 0, undefined, true);
   m.pop();
 }
-
-/** How deep the water stands in the Sump before the pumps run. */
-const SUMP_WL = 0.5;
-/**
- * The parts of the Sump that go down with the water once the pumps run, and
- * how far each can fall before it grounds: the water itself goes under the
- * floor, the boat settles on its keel, the flotsam lies where it is left.
- */
-export const SUMP_MOVERS: { name: string; drop: number }[] = [
-  { name: 'sump_water', drop: SUMP_WL + 0.14 },
-  { name: 'sump_afloat', drop: SUMP_WL - 0.02 },
-  { name: 'sump_boat', drop: SUMP_WL - 0.17 },
-];
-/** How far the water falls in all, and how long the pumps take over it (seconds). */
-export const SUMP_DROP = SUMP_WL + 0.14;
-export const SUMP_DRAIN_S = 45;
 
 /** The Sump: the bottom of the mine, where the water stands. A landing, plank walks, the foot of the pump column, and what the dark has kept. */
 function sump(d: Dresser): void {
