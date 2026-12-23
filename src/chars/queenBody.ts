@@ -306,6 +306,7 @@ export class QueenBody {
     }
   }
 
+  readonly breach = { centre: new T.Vector3(), radius: 0 };
   /** Point on the shell at the waterline or ground, in world space.
    * Use the first exposed part, including a tail-first breach. */
   wakeAt(out: T.Vector3, surface: number, angle: number): boolean {
@@ -320,6 +321,8 @@ export class QueenBody {
         const u = a / (a - b);
         out.lerpVectors(prev.position, next.position, u).applyMatrix4(this.mesh.matrixWorld);
         const reach = radius(i - 1 + u) * mixN(prev.scale.x, next.scale.x, u) * Math.hypot(e[0], e[1], e[2]);
+        this.breach.centre.copy(out).y = surface;
+        this.breach.radius = reach;
         out.x += cos(angle) * reach;
         out.z += sin(angle) * reach;
         out.y = surface;
