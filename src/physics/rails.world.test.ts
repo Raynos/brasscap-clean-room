@@ -13,8 +13,7 @@ describe.skipIf(!hasBake())('a guard where the ground rises just inside it', () 
   }, 900_000);
 
   // (Town's walks: he stepped up onto the rail at (211, 121, 266), walked off its far side and fell 88 m)
-  // (116 and 142 degrees wait for Town's guards on the lip: there he walks out past the end of one, on the ground)
-  it.each([135])('Perdition, stick held at %s degrees: nobody goes off the terrace', (deg) => {
+  it.each([116, 135, 142])('Perdition, stick held at %s degrees: nobody goes off the terrace', (deg) => {
     const post = POSTS.find((p) => p.id.includes('perdition'))!;
     const s = travelSpotAt(post.id, w.heightAt)!;
     const me = footRunner(w.physics);
@@ -27,6 +26,8 @@ describe.skipIf(!hasBake())('a guard where the ground rises just inside it', () 
       if (me.player.grounded) last = me.pos.toArray().map((v) => v.toFixed(2)).join(', ');
       if (me.pos.y < from - 12) break;
     }
-    expect(me.pos.y, `last footing ${last}`).toBeGreaterThan(from - 12);
+    const ends = me.pos.y;
+    me.leave();
+    expect(ends, `last footing ${last}`).toBeGreaterThan(from - 12);
   }, 120_000);
 });

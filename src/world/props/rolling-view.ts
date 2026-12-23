@@ -13,7 +13,7 @@ import { RailwaySiding } from './railway-siding';
 import { Suspension } from './rolling-motion';
 
 /** Scenes that stand their own close-up boiler in the cab (story/sets/cab.ts). */
-const CLOSE_CAB: ReadonlySet<string> = new Set(['hand', 'river', 'bess']);
+const CLOSE_CAB: ReadonlySet<string> = new Set(['hand', 'river', 'bess', 'cord']);
 const paint = { loco: 0x1b322b, tender: 0x253830, boxcar: 0x883726, coach: 0x28493b, caboose: 0x962c22, flatcar: 0x795336 };
 const iron = 0x27252a;
 const glass: [number, number, number] = [1.75, 1.04, 0.42];

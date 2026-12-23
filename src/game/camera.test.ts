@@ -172,6 +172,42 @@ describe('looking up at a foe overhead', () => {
   }, 60_000);
 });
 
+// The Judge, at the head of the back stair at Brasscap Halt: a strip of deck a metre wide with the station house along
+// it. With a thumb steering the view may not turn aside, and the lens sat on his hat while he stood there.
+describe('with his back to a house', () => {
+  const stand = async (aspect: number, thumb: boolean) => {
+    const ph = await Physics.create();
+    ph.addBox(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(60, 0.5, 60));
+    // (six metres deep, as high as its eaves and more)
+    ph.addBox(new THREE.Vector3(0, 3, -3.45), new THREE.Vector3(6, 3, 3));
+    ph.step();
+    const pl = new Player(ph, new THREE.Scene());
+    pl.teleport(0, 0, 0, 0, false);
+    const cam = new CameraRig(new THREE.PerspectiveCamera(60, aspect, 0.12, 500), ph);
+    cam.pitch = -0.12;
+    let gone = 0;
+    for (let i = 0; i < 180; i++) {
+      if (thumb) cam.director.idle = 0;
+      cam.update(1 / 60, pl);
+      if (i > 60 && cam.heroAlpha < 0.99) gone++;
+    }
+    return { gone, turned: Math.abs(cam.yaw), arm: cam.boomNow };
+  };
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('he is whole in the picture %s, and a view in the player\'s hand is not turned', async (_, aspect) => {
+    const held = await stand(aspect, true);
+    expect(held.gone).toBe(0);
+    expect(held.arm).toBeGreaterThan(2);
+    expect(held.turned).toBe(0);
+    // (left alone it turns along the wall, as it did)
+    const free = await stand(aspect, false);
+    expect(free.gone).toBe(0);
+    expect(free.turned).toBeGreaterThan(0.3);
+  }, 60_000);
+});
+
 // Mare's pictures of the canyon wyrm: 1.4 m through the neck and 4.5 m tall, and the arm went round it as round a man.
 describe('a foe as big as a wyrm', () => {
   it.each([

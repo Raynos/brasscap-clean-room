@@ -28,10 +28,15 @@ function loudness(): number {
   return Math.min(1, Math.max(0, p.master) * Math.max(0, p.music) * 2.1);
 }
 
-/** When the title has been painted and the page has a moment to itself (or in any case before long). */
+/**
+ * When the title stands: its picture is here (the page's load event) and has been drawn, and the page has a moment to
+ * itself, or in any case before long. The page is held still for half a second then, with nothing on it moving.
+ */
 function soon(fn: () => void): void {
   const idle = window.requestIdleCallback as typeof window.requestIdleCallback | undefined;
-  setTimeout(() => (idle ? idle.call(window, fn, { timeout: 1500 }) : fn()), 150);
+  const stands = (): void => void setTimeout(() => (idle ? idle.call(window, fn, { timeout: 1500 }) : fn()), 250);
+  if (typeof document === 'undefined' || document.readyState === 'complete') stands();
+  else window.addEventListener('load', stands, { once: true });
 }
 
 async function tune(c: AudioContext, url: string): Promise<void> {
