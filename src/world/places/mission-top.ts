@@ -402,9 +402,7 @@ function church(d: Dresser, y: number): void {
       }
       m.taper(0, 7.5, 0.3, 4.6, 1.2, 0.3, 0.3, 1, 0x6a3220, 0);
       m.blob(0, 8.0, 0.48, 0.34, 0.34, 0.04, 8, 2, [2.4, 1.7, 0.5], 0);
-      // the bell rope, down through the wall from the tower
-      m.rod([-2.9, 0.4, 0.5], [-2.9, 8.6, 0.3], 0.02, 0.02, 4, 0x9a8a70, 0);
-      m.blob(-2.9, 0.42, 0.5, 0.05, 0.09, 0.05, 4, 2, 0x9a8a70, 0);
+      // (the bell rope hangs at -3.02, 0.5, down through the wall from the tower: it moves, so it is in props/held.ts)
       // candle banks either side of the altar
       for (const sx of [-1, 1]) {
         for (let r = 0; r < 3; r++) m.box(sx * 2.9, 0.5 + r * 0.26, 1.0 + r * 0.22, 1.5, 0.05, 0.22, IRON, 0.3);
