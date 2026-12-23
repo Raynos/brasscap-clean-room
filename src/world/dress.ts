@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
 import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
-import { castsFarOnly, castsStatic } from '../render/shadows';
+import { castsDynamic, castsFarOnly, castsStatic } from '../render/shadows';
 import { Blocks, piece, type BoxBand, type Piece } from './blocks';
 import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
@@ -133,6 +133,20 @@ export class Dresser {
     if (!m) this.moving.set(name, (m = new MeshBuilder()));
     return m;
   }
+
+  /**
+   * The inside of a building at a spot, as one mesh of its own, drawn (and casting) only while the
+   * camera is within `sight` metres of its bounds: nobody reads a shop's shelves from down the
+   * street, and in the cells one room near enough to see would bring in every other in its cell.
+   */
+  room(name: string, sight: number, x: number, z: number, yaw: number, y: number, fn: (m: MeshBuilder) => void): void {
+    const m = new MeshBuilder();
+    m.push().translate(x, y, z).rotate(0, yaw, 0);
+    fn(m);
+    m.pop();
+    this.inner.push({ name, m, sight });
+  }
+  private inner: { name: string; m: MeshBuilder; sight: number }[] = [];
 
   /**
    * A far level for what is modelled into the cells: everything `fn` models
@@ -535,6 +549,15 @@ export class Dresser {
       tris += m.idx.length / 3;
     }
     this.moving.clear();
+    for (const { name, m, sight } of this.inner.splice(0)) {
+      const mesh = new THREE.Mesh(m.geometry(), this.propMat);
+      mesh.name = name;
+      mesh.userData.cost = 'rooms';
+      castsDynamic(mesh);
+      this.watch(mesh, null, mesh.geometry.boundingSphere!, mesh.geometry.boundingBox!, sight, false);
+      this.group.add(mesh);
+      tris += m.idx.length / 3;
+    }
     for (const [name, k] of this.kinds) {
       for (const [key, cell] of k.cells) {
         const n = cell.m.length / 16;

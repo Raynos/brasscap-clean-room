@@ -5,7 +5,7 @@
 import * as THREE from 'three/webgpu';
 import { Fn, abs, attribute, clamp, dot, float, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadow, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
-import { lighting, lights } from '../render/lit';
+import { indoors, lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
 import { APRON, ZONE } from '../world/layout';
 import { air, cloudShade } from './air';
@@ -70,6 +70,18 @@ export const openLight = (n: any, nl: any, vis: any, ao: any) => {
   const c = sunColour();
   return a.mul(1.8).add(BOUNCE.mul(mix(float(0.03), float(0.2), max(n.y.negate(), 0)))).mul(ao).add(vec3(c.r, c.g, c.b).mul(GLOW.xyz.mul(GLOW_OPEN).mul(float(1).sub(vis)).add(vis)).mul(nl));
 };
+
+/**
+ * What of the sky's fill is left inside a building (render/lit.ts `indoors`), 1 out of doors. The
+ * sun and the lamps are not touched by it: the walls stop the one and the others hang inside.
+ */
+export const roofed = (() => {
+  const to = positionWorld.sub(uniform(indoors.mid));
+  const out = abs(to).sub(uniform(indoors.half));
+  const fill = uniform(indoors.fill);
+  const level = mix(fill.y, fill.x, smoothstep(-1, 1.1, dot(to, uniform(indoors.front))));
+  return mix(level, float(1), smoothstep(-0.05, 0, max(max(out.x, out.y), out.z)));
+})();
 
 /** How much sky a point sees, read from the probe on the CPU: 0 underground, 1 in the open. */
 export function skyAtPoint(p: THREE.Vector3): number {
@@ -165,9 +177,9 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     // so each block of the wall has a lighter face and a darker)
     const caveSide = dot(n, vec3(0.62, -0.45, 0.64)).mul(0.5).add(0.5);
     const cave = mix(vec3(0.05, 0.03, 0.13), vec3(0.12, 0.095, 0.21), caveSide.mul(caveSide)).mul(float(1).sub(open));
-    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8));
-    builder.context.irradiance.addAssign(deep.mul(Math.PI));
-    builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI));
+    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roofed));
+    builder.context.irradiance.addAssign(deep.mul(Math.PI).mul(roofed));
+    builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI).mul(roofed));
     // the fixed lamps, from their baked map (only on a tier that lights by pools: see pools.ts)
     if (poolTier.on) builder.context.irradiance.addAssign(poolLight());
   }

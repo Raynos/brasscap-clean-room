@@ -16,7 +16,7 @@ import { SEAMS } from '../world/beds';
 import { strataTexture } from '../world/terrain';
 import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
-import { skyVis } from './light';
+import { roofed, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
 
 /** Plants lean with the gusts: the old vertex wind, in the model's own space after instancing. */
@@ -200,7 +200,7 @@ export function litNode(opts: any = {}): THREE.Material {
     const V = normalize(cameraPosition.sub(positionWorld));
     const rim = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 3);
     const toward = max(dot(V.negate(), air.sunDir), 0);
-    glow = glow.add(air.sunCol.mul(toward.mul(toward).mul(0.5).add(0.06)).mul(0.6).add(air.skyCol.mul(0.25)).mul(rim).mul(u.uRim).mul(skyVis));
+    glow = glow.add(air.sunCol.mul(toward.mul(toward).mul(0.5).add(0.06)).mul(0.6).add(air.skyCol.mul(0.25)).mul(rim).mul(u.uRim).mul(skyVis).mul(roofed));
   }
   if (opts.wrap) {
     // Flesh, cloth and leaves are not stone: light gets round them. The sun reaches a little past the
@@ -209,7 +209,7 @@ export function litNode(opts: any = {}): THREE.Material {
     const base = min(alb, vec3(1));
     const ndl = dot(normalWorld, air.sunDir);
     const round = clamp(ndl.add(u.uWrap).div(u.uWrap.add(1)), 0, 1).sub(max(ndl, 0));
-    const open = max(skyVis, 0.15);
+    const open = max(skyVis, 0.15).mul(roofed);
     // (The fill is half grey, and a dark leaf takes more of it than its colour alone would: under a
     // violet sky and off red ground a dark green had nothing to answer with, and the shaded side of
     // a saguaro was black, 44,29,31 in full daylight. And less of it over all: at 2.6 a pale tuft
