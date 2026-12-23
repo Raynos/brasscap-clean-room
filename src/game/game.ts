@@ -59,6 +59,8 @@ import { TrainFight } from './trainfight';
 import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
+import { SetBack } from './setback';
+import { harm } from './setback-logic';
 import { Unstuck } from './unstuck';
 import { lookFor } from '../chars/looks';
 import { drifterOf } from '../story/drifters';
@@ -114,6 +116,7 @@ export class Game {
   loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean; mark?: SaveMark } = { spot: null, was: null, stale: false };
   /** Never stuck in the world: the safe spot, the stuck watch, the Unstuck button. */
   unstuck!: Unstuck;
+  setBack!: SetBack;
   /** Game clock (seconds), stops while paused. */
   time = 0;
   private readonly stops = new Set<string>();
@@ -433,6 +436,8 @@ export class Game {
     g.story = new Story(g);
     g.systems.push(g.story);
     // last: judged after everything that moves or carries the drifter has had its turn
+    g.setBack = new SetBack(g);
+    g.systems.push(g.setBack);
     g.systems.push(g.unstuck);
     // the saved spot, now every solid is built (the lifts' landing blocks, the mission door): never before
     g.rpg.placeSaved();
@@ -458,9 +463,10 @@ export class Game {
     bus.on('player:land', ({ impact }) => {
       g.cam.land(impact);
       if (impact > 3) g.vfx.dust(feet.copy(g.player.pos), Math.min(3, impact * 0.22));
-      // a long fall hurts: nothing under ~6 m, dead from the height of a mesa wall
-      if (impact > 18 && g.player.iframes <= 0 && g.player.mode !== 'dead') {
-        const hurt = Math.round(g.state.maxHp * Math.min(1.5, (impact - 18) / 20));
+      const hurt = g.player.iframes <= 0 && g.player.mode !== 'dead' ? harm(impact, g.state.maxHp) : 0;
+      // (from a rim it is no death: setback.ts has him back at the edge)
+      if (g.setBack.takes(hurt)) return;
+      if (hurt > 0) {
         g.state.damage(hurt, 'fall');
         g.cam.shake(Math.min(1, 0.3 + hurt / g.state.maxHp));
         g.sound.cue('hit_heavy', g.player.pos);
