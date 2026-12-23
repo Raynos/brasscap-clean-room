@@ -232,6 +232,10 @@ export function hands(P, o = {}) {
         if (g.typing) { await H.run(0.5); continue; }
         if (g.text !== was) { say('  | ' + g.text); was = g.text; await H.run(Math.min(3, 0.6 + g.text.length / 40)); }
         const yes = g.b.find((b) => /accept|take the|take it|claim|collect|turn in|done|ride|yes|equip/i.test(b.t) && !/trade|leave|close/i.test(b.t)) ?? g.b.find((b) => /gold|primary|pri/.test(b.c));
+        // (a reward to choose: one of the rows first, the last unless o.take says which)
+        const rows = JSON.parse(await P.eval(`JSON.stringify([...document.querySelectorAll('.pn-dlg .row.ri')].filter((e) => e.checkVisibility()).map((e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }))`));
+        if (rows.length > 1 && !st.chose) { st.chose = true; const r = rows[o.take ?? rows.length - 1]; await hit(r[0], r[1]); await H.run(0.6); continue; }
+        if (rows.length < 2) st.chose = false;
         if (yes) { say('  > ' + yes.t); await hit(yes.x, yes.y); await H.run(0.8); was = ''; continue; }
         const pick = g.b.filter((b) => !/trade|leave|close|ghost/i.test(b.t + b.c));
         if (pick.length) { say('  ? ' + pick.map((b) => b.t).join(' / ')); await hit(pick[0].x, pick[0].y); } else await hit(g.x, g.y);
