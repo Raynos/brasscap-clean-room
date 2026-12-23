@@ -207,13 +207,16 @@ export function cup(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, ti
   if (!made(m, 'enamel_cup', x, y, z, yaw, [0.85, 0.85, 0.85], tin ? TINNED : undefined)) mug(m, x, y, z, tin ? 0x9a9ea2 : 0x3d5a80);
 }
 
+/** Stands a made piece, and says if it could: `made` in the open, `piece` in a room (rooms.ts). */
+type Stand = (name: string, x: number, y: number, z: number, yaw: number, scale: readonly [number, number, number], tint?: readonly [number, number, number]) => boolean;
+
 /** What makes a pan's iron copper. */
-const COPPER = [7.2, 3.1, 1.25] as const;
+const COPPER = [3.3, 2.2, 1.55] as const;
 /** A pan hung by the eye of its handle at (x, y, z), its inside toward +z. Drawn 33 cm across at `s` 1. */
-export function hungPan(m: MeshBuilder, x: number, y: number, z: number, s = 1, copper = false): void {
+export function hungPan(m: MeshBuilder, x: number, y: number, z: number, s = 1, copper = false, stand: Stand = (...at) => made(m, ...at)): void {
   m.push().translate(x, y, z).rotate(0, Math.PI / 2, Math.PI / 2);
   // (the handle runs along the piece's +x: its eye is 0.352 along and 0.06 up)
-  const there = made(m, 'skillet', -0.352 * s, -0.06 * s, 0, 0, [s, s, s], copper ? COPPER : undefined);
+  const there = stand('skillet', -0.352 * s, -0.06 * s, 0, 0, [s, s, s], copper ? COPPER : undefined);
   if (!there) {
     m.push().translate(-0.352 * s, -0.06 * s, 0);
     turned(m, [[0.12 * s, 0], [0.165 * s, 0.05 * s]], 10, copper ? 0x8a5a34 : 0x2e2c2c, 0.6, false, 3);

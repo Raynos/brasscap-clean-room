@@ -1765,7 +1765,9 @@ function leavings(d: Dresser, keep: KeepOut[]): void {
     campfire(d, m, 0, 0);
     // a coffee pot on a flat stone, a skillet, a spit
     if (!made(m, 'coffee_pot', 0.62, 0.02, 0.2, 0.5)) m.cyl(0.62, 0.06, 0.3, 0.2, 0.1, 0.075, 6, 0x3a3e44, 0.6);
-    if (!made(m, 'skillet', -0.5, 0.02, -0.5, 2.2)) m.cyl(-0.5, 0.05, 0.08, -0.5, 0.17, 0.17, 7, IRON, 0.5);
+    // (the ground rises on that side)
+    const up = d.ground.heightAt(165.5, 277.5) - d.ground.heightAt(166, 278) + 0.04;
+    if (!made(m, 'skillet', -0.5, up, -0.5, 2.2)) m.cyl(-0.5, up, up + 0.03, -0.5, 0.17, 0.17, 7, IRON, 0.5);
     for (const sx of [-0.75, 0.75]) m.rod([sx, 0, -0.1], [sx * 0.93, 0.75, -0.05], 0.025, 0.02, 4, WEATHER, 0);
     m.rod([-0.74, 0.72, -0.05], [0.74, 0.72, -0.05], 0.014, 0.014, 3, IRON, 0.4);
     // bedrolls, saddlebags, rifles stacked

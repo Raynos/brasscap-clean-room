@@ -1051,7 +1051,7 @@ function sheriff(c: RoomCtx): void {
   const [sx, sz] = c.flue;
   put(m, sx, fl, sz, 0, () => {
     stove(m, top - fl);
-    coffeePot(m, 0.03, 0.995, 0.06);
+    if (!piece(c, 'coffee_pot', 0.03, 0.995, 0.06, 0.3)) coffeePot(m, 0.03, 0.995, 0.06);
   });
   c.post(sx, sz, 0.33, 1.1);
   put(m, -hx + 0.45, fl, -0.95, 1.9, () => chair(m));
@@ -1218,6 +1218,15 @@ function targetSheet(m: MeshBuilder, x: number, y: number): void {
   m.pop();
 }
 
+/** A made piece in a room, whose builder has no field of its own (saloon.ts has the same for its fittings). */
+function piece({ m, d }: RoomCtx, name: string, x: number, y: number, z: number, yaw = 0, scale: readonly [number, number, number] = [1, 1, 1], tint?: readonly [number, number, number]): boolean {
+  if (!d.packs.ready) return false;
+  m.push().translate(x, y, z).rotate(0, yaw, 0).scale(...scale);
+  d.packs.add(name, m.matrix(), { tint, bare: true });
+  m.pop();
+  return true;
+}
+
 /** Odalys Quint's: shelves to the ceiling on three sides, a long counter, and a table of cloth in the light from the street. */
 function store(c: RoomCtx): void {
   const { m, fl, hx, zb, top } = c;
@@ -1304,7 +1313,7 @@ function store(c: RoomCtx): void {
     const x = -4.2 + i * 0.42;
     wire(m, [x, top - 0.2, -4.3], [x, top - 0.42, -4.3], 0.006, IRON_DARK, 0.4);
     m.push().translate(x, top - 0.42, -4.3).rotate(0, 0.3 * i - 0.7, 0);
-    hungPan(m, 0, 0, 0, 0.7 + 0.1 * (i % 3), i % 2 === 0);
+    hungPan(m, 0, 0, 0, 0.7 + 0.1 * (i % 3), i % 2 === 0, (...at) => piece(c, ...at));
     m.pop();
   }
   for (let i = 0; i < 3; i++) {
