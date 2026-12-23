@@ -23,9 +23,13 @@ export const NEW_LEVEL = 3;
 /** The wink on the weapon comes this long before the blow lands (the parry's cue). */
 export const GLINT = 0.5;
 
-/** Seconds from the start of an attack to its first harm. */
+/**
+ * Seconds from the start of an attack to the first moment it could do harm. A
+ * stoop and a gob of spit cross no ground at all to somebody close by, so
+ * their flight is not counted as warning (a bat overhead was on them in 0.03 s).
+ */
 export function warningOf(a: Attack): number {
-  return landsIn(a, 0);
+  return a.kind === 'swoop' || a.kind === 'spit' ? a.windup : landsIn(a, 0);
 }
 
 /** The same attack with its wind-up stretched so the warning is a full WARN. */
