@@ -182,13 +182,16 @@ script fell from 566,178 to 533,150 compressed bytes. The 83 references
 to `rawrigidbodyset` disappeared there and remained in the game.
 
 On the next twelfth snapshot, `3e61c824` moved shared dimensions and
-drawing helpers out of the place builders. The synchronous fallback
-remains available. The game script fell from 910,876 to 693,676 bytes,
+drawing helpers out of the place builders. With the placement worker
+blocked at construction on a simulated phone at 1×, the game loaded the
+328,305-byte fallback once. It drew the detailed train, counted 78,809
+placements and entered play with world stamp `c596d701f9dd159f`.
+The game script fell from 910,876 to 693,676 bytes,
 and the 18 startup scripts together fell by 217,012. The build checks
 that the game chunk does not absorb the builders again.
 
 With the smaller rider textures, the same 51 paths as the quiet run,
-adjusted for new hashes and staged filenames, cost **5,642,961 bytes**.
+adjusted for new hashes and staged filenames, cost **5,643,071 bytes**.
 This is a file budget using the Judge's gzip level 6 and the first drifter.
 It is not another timed run. On the frozen twelfth the same calculation
 reproduced the browser's 6,158,900 exactly. The ninth's reported 9.11 MB
@@ -203,16 +206,16 @@ was a request upper bound and cannot measure a completed-byte saving.
 | Drifter and initial textures | 350,508 | 347,831 |
 | Train fighters | 150,464 | 147,330 |
 | **Binary subtotal** | **3,378,475** | **3,212,681** |
-| JavaScript including workers | 1,889,540 | 1,736,983 |
-| Title images, HTML, CSS and sound | 374,946 | 371,350 |
-| **Total** | **5,642,961** | **5,321,014** |
+| JavaScript including workers | 1,889,652 | 1,737,267 |
+| Title images, HTML, CSS and sound | 374,944 | 371,349 |
+| **Total** | **5,643,071** | **5,321,297** |
 
 With today's binary files, the placement worker (533,577) and renderer
 entry (303,781) bring the subtotal to **4,215,833 bytes** before counting
 any other code or the title. Under 4 MB therefore needs a change in what
 is delivered or how it is encoded. This lower bound applies only to these
-files. The rest of JavaScript includes the game (693,685), human animation
-(104,681), the Three.js module (90,278) and 163,538 in other scripts.
+files. The rest of JavaScript includes the game (693,680), human animation
+(104,682), the Three.js module (90,279) and 163,653 in other scripts.
 
 ### What else could move
 
@@ -228,8 +231,8 @@ files. The rest of JavaScript includes the game (693,685), human animation
   scene sets, panels and map code together freed about 114 kB gzip. This
   is an upper estimate. Play uses some of it immediately, including opening
   scenes, and Continue must restore its saved systems.
-- Brotli quality 6 with the smaller representation per file gives 5,486,808
-  bytes on existing files. The 5,321,014 figure above also unwraps inner
+- Brotli quality 6 with the smaller representation per file gives 5,487,091
+  bytes on existing files. The 5,321,297 figure above also unwraps inner
   gzip before compression. The host would have to negotiate Brotli and
   serve decoded payloads to matching readers. No V3 host is assumed.
   The two reductions are worth at most 0.78 or 1.61 s of saturated transfer
@@ -259,11 +262,45 @@ twelfth's uncapped 4× run took a median 102 ms from physics to fields
 and 429 ms from 60% ground progress to terrain ready. Those intervals
 include other work and cannot be attributed solely to decoding.
 
-A 1 mm grid saves
-320,501 bytes, or 1.60 s. The grid changes the collision surface and height
+A 1 mm grid saves 320,501 bytes, or 1.60 s. It changes collision and height
 queries by up to 0.5 mm per coordinate. A changed height can affect placement
 and the save stamp. It also risks cracks against unmodified later chunks.
 Do not apply that change just to the early payload.
+
+### Could a ready-made strip replace the worker at startup?
+
+I sampled the placement worker's real reply at the opening. The path runs
+from 22 m behind the last coach to 110 m beyond its position ten seconds
+later, with one sample every 3 m. The 88 samples start from the same mark
+as `ridePath` (track distance 59 m, tunnel mouth 527 m). From 248 cells I
+kept whole cells whose boxes reach the given distance on both horizontal
+axes. The height cut also rejects cells entirely above or below the margin
+around rail height, 20.6 m. These are candidates for transfer, not a
+visibility test.
+
+| Static meshes only | Cells | Bytes before gzip | Bytes after gzip |
+| --- | ---: | ---: | ---: |
+| 44 m | 37 | 18,530,040 | 4,341,126 |
+| 44 m with height cut | 25 | 15,272,940 | 3,653,502 |
+| 60 m | 43 | 21,777,495 | 5,077,158 |
+| 60 m with height cut | 28 | 15,835,274 | 3,809,511 |
+| 100 m | 89 | 37,419,529 | 8,200,639 |
+
+The packet uses JSON metadata followed by typed arrays. For 16- and
+32-bit words I took per-channel deltas, zigzagged and separated the byte
+planes before gzip level 6. Plain gzip on the 44 m packet cost 6,202,729.
+Adding nearby solids (1,595), placed props (419) and 27 instance batches
+to the 60 m horizontal case brought it to **6,252,030 bytes**. Some batch
+geometry could come from packs. This omits other items such as lights and
+does not guarantee complete distant views or collision coverage.
+
+Even the 44 m height cut adds 3,119,925 bytes over the worker alone,
+**15.60 s extra** at 1.6 Mbit/s. The uncapped simulated 4× median from
+survey to worker reply was 3.968 s, including the artificial worker delay
+and overlapping terrain work. Assembly then took 0.763 s. A packet would
+still need decoding and assembly. Starting the worker later would also
+require a handoff without duplicate meshes, changed collider order or a
+different save stamp. Continue needs the whole world. Keep the worker.
 
 ### Can physics wait for a scene?
 
@@ -278,3 +315,25 @@ was a median 30 ms uncapped and 2,966 ms on the early slow line, with
 the page and workers slowed 4×. That interval excludes later world and
 controller construction. Report an earlier picture separately if a new
 shot is ever added.
+
+## Two experiments to approve first
+
+1. **Exact zigzag on positions and heights.** Save 54,215 bytes even when
+   the host only serves gzip. Check every reconstructed word against the
+   bake, including the boundary with later ground, and preserve old reads
+   or version the format. At 1.6 Mbit/s the transfer gain buys at most
+   271 ms of extra work. Keep each main-thread slice below 50 ms.
+2. **Negotiate Brotli for raw payloads and scripts.** Save up to 321,774
+   bytes with today's encoding. Use HTTP `Content-Encoding` and
+   `Vary: Accept-Encoding` with a gzip fallback. Test the same decoded
+   bytes on both paths, the old inner gzip and a cache hit. Otherwise the
+   loader could decompress twice or a cache could serve the wrong variant.
+   This requires host support. Browser-side HTTP decoding avoids relying
+   on a Brotli `DecompressionStream`, which the test browser lacked.
+
+These are studies only. The proposed decoders have no phone timings yet.
+At quality 6, exact zigzag saves a further 52,193 bytes on the Brotli
+case. Together they project **5,269,104 bytes**, still 1,269,104 over the
+goal. The maximum transfer gain is 1.87 s on the slow line. The sizes
+exclude any extra decoder code. A fresh run must measure latency and CPU
+after approval.
