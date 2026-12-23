@@ -5,8 +5,16 @@ import { RAPIER } from '../physics/physics';
 import { hasBake, headlessWorld } from '../world/headless.node';
 import { arena, type Arena } from './arena.node';
 import { HALL, NEED, POSTS, rammed, SHUT } from './crowe-logic';
-import { CroweRoom } from './crowe-room';
+import { CroweRoom, ended } from './crowe-room';
 import type { Mob } from './mobs/mob';
+
+it('stays dead in a save made between his survey and the hand-in, and comes for whoever has yet to take it', () => {
+  const at = (state: string, i: number) => ended({ stateOf: () => state, objectiveIndex: () => i });
+  expect([7, 8, 9, 10].map((i) => at('active', i))).toEqual([false, false, true, true]);
+  expect(at('ready', -1)).toBe(true);
+  // (after that his flag has him gone, or a day's run has him back)
+  expect(at('done', -1)).toBe(false);
+});
 
 describe('running into a post', () => {
   const posts = [{ x: 0, z: 10, down: false }];
