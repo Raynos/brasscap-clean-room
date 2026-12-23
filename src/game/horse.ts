@@ -14,6 +14,7 @@ import { B } from '../chars/humanoid';
 import { forwardSeat } from '../chars/gait';
 import { STEED, STEEDS, Steed } from '../chars/steed';
 import { MareSeat } from '../chars/mareSeat';
+import { HorseRefuge } from './horse-refuge';
 import { MareHearing } from '../chars/mareLife';
 import { bus } from '../core/events';
 import { input } from '../input';
@@ -95,8 +96,6 @@ const _t3 = { x: 0, y: 0, z: 0 };
 const OVER = 1.25;
 const _ask: StrideAsk = { dt: 0, groups: GROUPS_PLAYER, push: false, vaultAfter: 0 };
 const _at = new THREE.Vector3();
-/** A fight sends her this far off, metres; anyone after the drifter nearer to her than `trot` hurries her. */
-const SHY = { far: 20, trot: 9 } as const;
 /** How far off she looks for an edge along a way she might take, metres. */
 const RIM_LOOK = [1.4, 2.6, 4, 5.5];
 
@@ -187,10 +186,7 @@ export class Horse implements System {
   private rehomed = false;
   /** Asked for as she came: the drifter swings up when she is in reach. */
   private eager = false;
-  /** Walking off from a fight: the heading, and when to think again. */
-  private offYaw = 0;
-  private offT = 0;
-  private shyT = 0;
+  private refuge = new HorseRefuge();
   private peelT = 0;
   private peelSpeed = 0;
   private peelYaw = 0;
@@ -288,6 +284,7 @@ export class Horse implements System {
       return;
     }
     const dist = this.present ? Math.hypot(pl.pos.x - this.pos.x, pl.pos.z - this.pos.z) : Infinity;
+    this.refuge.reset(3);
     if (dist < 6) {
       this.voice('snort', 0.7);
       return;
@@ -313,6 +310,7 @@ export class Horse implements System {
     if (!this.canMount(false)) return;
     const pl = this.g.player;
     this.hurry = this.speed > 4 || this.g.mobs.inCombat > 0;
+    this.refuge.reset();
     this.state = 'vault';
     this.body.root.updateMatrixWorld(true);
     this.body.seat!.getWorldPosition(_seat);
@@ -685,41 +683,18 @@ export class Horse implements System {
     }
   }
 
-  /** A fight by her: she walks off from it, and trots if it comes close. True while she is going. */
+  private refugeGround = (x: number, z: number) => this.ground(x, z, this.g.player.pos.y, true);
+
   private shy(dt: number, dist: number): boolean {
-    const near = this.g.mobs.inCombat > 0;
-    this.shyT = near ? Math.min(1, this.shyT + dt) : 0;
-    if (this.shyT < 0.4 || dist > SHY.far) return false;
-    this.offT -= dt;
-    let close = Infinity;
-    if (this.offT <= 0) {
-      this.offT = 0.8;
-      // away from the middle of it: the drifter, and whoever is after them
-      let x = this.pos.x - this.g.player.pos.x;
-      let z = this.pos.z - this.g.player.pos.z;
-      const l = Math.hypot(x, z) || 1;
-      x /= l;
-      z /= l;
-      for (const m of this.g.mobs.list) {
-        if (!m.aggro || m.dead) continue;
-        const ex = this.pos.x - m.wpos.x;
-        const ez = this.pos.z - m.wpos.z;
-        const d = Math.max(1, Math.hypot(ex, ez));
-        if (d < close) this.hearing.hear(this.body, m.wpos);
-        close = Math.min(close, d);
-        x += (ex / d) * (6 / d);
-        z += (ez / d) * (6 / d);
-      }
-      this.offYaw = Math.atan2(x, z);
-      this.offFast = close < SHY.trot;
-    }
+    const r = this.refuge;
+    if (!r.step(this.g, dt, this.pos, this.yaw, dist, this.refugeGround)) return false;
+    if (r.heard) this.hearing.hear(this.body, r.heard);
     this.body.alert = 1;
     this.grazing = false;
     this.look(0, 0, dt);
-    this.drive(dt, wrap(this.offYaw - this.yaw), this.offFast ? HORSE.trot : HORSE.walk + 0.4, false);
+    this.drive(dt, wrap(r.yaw - this.yaw), r.speed, false);
     return true;
   }
-  private offFast = false;
 
   /** Standing about: an eye on the drifter when close, grazing when not. */
   private idle(dt: number, dist: number, dx: number, dz: number): void {
@@ -745,6 +720,7 @@ export class Horse implements System {
   }
 
   private come(): void {
+    this.refuge.reset(3);
     this.state = 'come';
     this.comeMax = this.speed;
     this.comeT = 0;
@@ -866,6 +842,7 @@ export class Horse implements System {
 
   /** Put her somewhere at once (feet at y), standing. */
   private warp(x: number, y: number, z: number, yaw: number): void {
+    this.refuge.reset();
     this.pos.set(x, y, z);
     const gy = this.g.physics.groundY(x, y + 1.5, z, 6);
     if (gy > -Infinity) this.pos.y = gy;
