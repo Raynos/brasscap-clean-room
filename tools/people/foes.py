@@ -23,8 +23,6 @@ HIPS, SPINE, CHEST, NECK, HEAD, COAT_L, COAT_R, GUN_L, GUN_R, HAT = 0, 1, 2, 3, 
 # more hats for wear.hat
 wear.HATS.update(
     outlaw=dict(reach=100, roll=62, dip=16, tall=112, base=48, wave=5., pinch=.18, taper=32, rise=6, crease=15, dents=8),
-    flat=dict(reach=112, roll=5, dip=4, tall=74, base=48, wave=2., pinch=.02, taper=16, rise=2, crease=1, dents=0),
-    bowler=dict(reach=42, roll=20, dip=3, tall=74, base=46, wave=0., pinch=0., taper=30, rise=26, crease=0, dents=0),
     sombrero=dict(reach=176, roll=46, dip=-40, tall=132, base=48, wave=6., pinch=.10, taper=48, rise=8, crease=6, dents=4))
 
 
@@ -191,7 +189,7 @@ def shirt(g, c, level, open_to=1.485, roll=1.235):
     return town.shirt(g.t, c['shirt'], c['brass'], level, open_to=open_to, roll=roll, low=1.0, band=False, wide=.014, full=.004, buttons=False)
 
 
-def sleeves(g, c, level, off=.010, dye='shirt', weave='linen', full=0., cuff=.955):
+def sleeves(g, c, level, off=.010, dye='shirt', weave='linen', full=0., cuff=.955, hole=1.):
     """long sleeves alone, for under plate or a coat's cape"""
     t, out = g.t, []
     for s, bones in ((1, (5, 6, 7)), (-1, (8, 9, 10))):
@@ -201,7 +199,7 @@ def sleeves(g, c, level, off=.010, dye='shirt', weave='linen', full=0., cuff=.95
             return e * (.0045 * np.sin(y * 115 + 1.3 * np.sin(a + s) + 2 * np.sin(y * 27 + a)) + .004 * ripple(p, np.array([26., 16, 26]), 13 + s))
         q = t.cloth((t.W[:, list(bones)].sum(1) > .02) & (t.P[:, 1] > cuff - .03), lambda p: off + full * step(1.42, 1.28, p[:, 1]) * step(cuff - .01, cuff + .09, p[:, 1]), c[dye], weave, .9, ease=10, fold=fold, centre=lambda p: np.array([s * SX, 0]))
         # (inward it ends at the armhole: what is worn on the trunk goes on from there)
-        out.append(clip(q, np.minimum(q.P[:, 1] - cuff, s * q.P[:, 0] - np.interp(q.P[:, 1], [1.25, 1.33, 1.45], [.0, .150, .125]))))
+        out.append(clip(q, np.minimum(q.P[:, 1] - cuff, s * q.P[:, 0] - np.interp(q.P[:, 1], [1.25, 1.33, 1.45], [.0, .150 * hole, .125 * hole]))))
     return out
 
 
@@ -217,8 +215,99 @@ def trousers(g, c, level, into=.36, room=.004, blouse=.0):
     return wear.trousers(g.t, c['trousers'], into=into, top=1.04, room=room, blouse=blouse)
 
 
-def boots(g, c, level, top=.40, blunt=.2):
-    return wear.boots(g.t, c['boots'], top=top, blunt=blunt)
+def boots(g, c, level, top=.40, blunt=.2, colour='boots'):
+    return wear.boots(g.t, c[colour], top=top, blunt=blunt)
+
+
+def shanks(g, level, low, high, off, colour, weave, rough, fold=None, ahead=None, metal=False):
+    """a layer round both shins, from `low` to `high`; `ahead`: only so far round from the front"""
+    t, out = g.t, []
+    for s, b in ((1, 12), (-1, 15)):
+        q = t.cloth((t.W[:, [b, b + 1]].sum(1) > .6) & (t.P[:, 1] < high + .06) & (t.P[:, 1] > low - .06), lambda p: off + .010 * step(.20, .36, p[:, 1]), colour, weave, rough, ease=20,
+                    fold=None if fold is None else lambda p: fold(p, np.arctan2(p[:, 0] - s * .1, p[:, 2] + .02) * s), centre=lambda p: np.array([s * .1, 0]))
+        k = np.minimum(q.P[:, 1] - low, high - q.P[:, 1])
+        if ahead is not None:
+            k = np.minimum(k, (ahead - np.abs(np.arctan2(q.P[:, 0] - s * .1, q.P[:, 2] + .03))) * .08)
+        q = clip(q, k)
+        out.append(wear.hem(q, .005, lip=.003, dark=.7) if metal and level < 2 else q)
+    return out
+
+
+def puttees(g, c, level, low=.115, high=.395):
+    """long strips of cloth wound round the shin from the boot to the knee"""
+    def wound(p, a):
+        k = (p[:, 1] / .042 + a / (2 * np.pi)) % 1
+        return .0055 * (k - .5)
+    return shanks(g, level, low, high, .017, c['canvas'] * 1.25, 'canvas', .95, wound)
+
+
+def greaves(g, c, level, low=.13, high=.43):
+    """a plate over the front of each shin"""
+    return [tin(q, seed=11 + i) for i, q in enumerate(shanks(g, level, low, high, .026, c['tin'], 'plain', .42, ahead=1.5, metal=True))]
+
+
+def leg_points(g, b):
+    """the skin of one leg, whose bones start at `b`: what is worn on it moves with this and nothing else"""
+    return g.t.W[:, [b, b + 1, b + 2]].sum(1) > .6
+
+
+def leg_drum(g, s):
+    """how far out one trouser leg is at each turn and height"""
+    q = g.once('one leg', lambda: wear.trousers(g.t, np.ones(3) * .3, into=.36, top=1.04, room=.016))[0]
+    q = take(q, (q.P[:, 0] * s > .004) & (q.P[:, 1] < .97))
+    return Drum(q.P, q.T, cx=s * .1, cz=-.01, low=.36, high=.97).ease(2)
+
+
+def stripes(g, c, level, at=(1.57,), wide=.016, colour='accent', low=.40, high=.93):
+    """strips sewn down each trouser leg; `at`: how far round from the front, outward"""
+    out = []
+    for s, b in ((1, 11), (-1, 14)):
+        d = g.once(f'leg {s}', lambda: leg_drum(g, s))
+        for a in at if level < 2 else at[-1:]:
+            rows = []
+            for y in np.linspace(high, low, 7 if level < 2 else 3):
+                m = d.at(a * s, y, .006)
+                side = np.array([np.cos(a * s), 0, -np.sin(a * s)]) * wide / 2
+                rows.append([m - side, m + side])
+            out.append(town.outward(sheet(rows, c[colour], 'plain', .8, g.t, W=g.t.weights(np.array(rows).reshape(-1, 3), only=leg_points(g, b)))))
+    return out
+
+
+def knees(g, c, level, sides=(1, -1)):
+    """a round plate strapped over the knee"""
+    out = []
+    for s in sides:
+        d = g.once(f'leg {s}', lambda: leg_drum(g, s))
+        b = 11 if s > 0 else 14
+        w = bone((b, .5), (b + 1, .5))
+        line = [(0, .020), (.034, .015), (.058, .002), (.064, -.016)] if level < 2 else [(0, .020), (.060, -.010)]
+        out.append(tin(lathed(d.at(.10 * s, .52, .012), line, 10 if level < 2 else 5, c['tin'], 'plain', .42, w, axis=(s * .1, .05, 1.), ahead=(0, 1, 0), wide=1., deep=1.2), seed=21))
+    return out
+
+
+def chaps(g, c, level, low=.075, colour='tan'):
+    """leather over the front and outside of the legs, down over the boots, fringed along the seam"""
+    t, out = g.t, []
+    for s, b in ((1, 11), (-1, 14)):
+        q = t.cloth((t.W[:, [0, b, b + 1, b + 2]].sum(1) > .5) & (t.P[:, 0] * s > -.01) & (t.P[:, 1] > low - .05) & (t.P[:, 1] < 1.0), lambda p: .026 + .016 * step(.72, .60, p[:, 1]) + .012 * step(.30, .08, p[:, 1]), c[colour], 'leather', .72, ease=26,
+                    fold=lambda p: .004 * ripple(p, np.array([18., 7, 18]), 31 + s), centre=lambda p: np.array([s * .1, 0]))
+        a = np.arctan2((q.P[:, 0] - s * .1) * s, q.P[:, 2] + .01)  # 0 ahead, outward up to pi, inward below nought
+        y = q.P[:, 1]
+        inward = np.interp(y, [.45, .74, .90], [-1.9, -1.2, .1])
+        k = np.minimum.reduce([(a - inward) * .09, (2.5 - a) * .09, y - low, .94 + .03 * np.clip(a, 0, 1.6) - y])
+        q = clip(q, np.where(np.abs(a) > 3.0, -.01, k))
+        out.append(q)
+        if level < 2:
+            d = Drum(q.P, q.T, cx=s * .1, cz=-.01, low=low, high=.95).ease(1)
+            P, T = [], []
+            for y0 in np.linspace(.88, .16, 17):
+                m = len(P)
+                p = d.at(1.62 * s, y0, .002)
+                P += [p + [0, .020, 0], p - [0, .020, 0], p + [s * .040, -.040, -.012]]
+                T.append([m, m + 1, m + 2])
+            P, T = np.array(P), np.array(T)
+            out.append(town.outward(made(P, T, normals(P, T), P[:, :2], c[colour] * .8, 'leather', .8, t.weights(P, only=leg_points(g, b)))))
+    return out
 
 
 def legs_of(g):
@@ -281,7 +370,7 @@ def poncho(g, c, level, hem=.80):
     t = g.t
     whole = g.once('sleeved', lambda: sleeves(g, {'shirt': np.ones(3)}, level, off=.012) + body_cloth(g, {'shirt': np.ones(3)}, level))
     globe = coat.Globe(np.concatenate([p.P for p in whole]), np.concatenate([p.T + n for p, n in zip(whole, np.r_[0, np.cumsum([len(p.P) for p in whole])])]), (0, 1.36, -.01), ease=5)
-    n = 36 if level < 2 else 16
+    n = 30 if level < 2 else 16
     a = np.linspace(0, 2 * np.pi, n + 1)
     # the way down each side: over the shoulder, then straight down from the widest place
     el = np.linspace(1.35, -1.3, 110)
@@ -289,7 +378,7 @@ def poncho(g, c, level, hem=.80):
     S = globe.at(d, .016)
     r, y = np.hypot(S[..., 0], S[..., 2] + .01), S[..., 1]
     r = np.maximum.accumulate(r, 1)
-    out, bands = [], [(0, .30, 'coat', 5), (.30, .36, 'accent', 1), (.36, .40, 'coat', 1), (.40, .43, 'accent', 1), (.43, .74, 'coat', 4), (.74, .80, 'accent', 1), (.80, 1., 'coat', 2)]
+    out, bands = [], [(0, .30, 'coat', 4), (.30, .36, 'accent', 1), (.36, .40, 'coat', 1), (.40, .43, 'accent', 1), (.43, .74, 'coat', 3), (.74, .80, 'accent', 1), (.80, 1., 'coat', 2)]
     if level == 2:
         bands = [(0, .30, 'coat', 2), (.30, .42, 'accent', 1), (.42, .74, 'coat', 1), (.74, .80, 'accent', 1), (.80, 1., 'coat', 1)]
     low = hem + .05 * np.cos(a * 2) + .055 * np.abs(np.sin(a)) ** 3  # (long before and behind, short over the hands)
@@ -476,13 +565,13 @@ def plume(g, c, level):
 
 # ---------------------------------------------------------------- tin
 
-def breastplate(g, c, level, out=.022, low=1.05, back=True, slash=True, rivets=True, side=1.):
+def breastplate(g, c, level, out=.022, low=1.05, back=True, slash=True, rivets=True, side=1., wide=1., high=0.):
     """a chest and back beaten out of boiler tin, the gang's red stroke across it"""
     t = g.t
     q = t.cloth(t.trunk & (t.P[:, 1] > low - .04) & (t.P[:, 1] < 1.52), lambda p: out + .010 * np.exp(-((p[:, 1] - 1.33) / .10) ** 2) * (p[:, 2] > 0) + .006 * step(1.12, low, p[:, 1]), c['tin'], 'plain', .42, ease=30)
     x, y, z = np.abs(q.P[:, 0]), q.P[:, 1], q.P[:, 2]
-    arm = (np.interp(y, [1.27, 1.30, 1.335, 1.38, 1.43, 1.49], [.40, .22, .160, .138, .128, .124]).clip(None, side) - x)
-    neck = np.where(z > 0, np.interp(x, [0, .05, .085, .12], [1.405, 1.415, 1.455, 1.475]) - y, 1.455 - y)
+    arm = (np.interp(y, [1.27, 1.30, 1.335, 1.38, 1.43, 1.49], [.40, .22, .160, .138, .128, .124]).clip(None, side) - x / wide)
+    neck = np.where(z > 0, np.interp(x / wide, [0, .05, .085, .12], [1.405, 1.415, 1.455, 1.475]) + high - y, 1.455 + high - y)
     q = wear.hem(clip(q, np.minimum.reduce([arm, neck, y - low - .010 * np.cos(np.arctan2(q.P[:, 0], z) * 2), 1. + 0 * y if back else z + .01])), .006, lip=.004, dark=.7)
     parts = [tin(q)]
     d = cover_of([q], low=low, high=1.5).ease(1)

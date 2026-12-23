@@ -13,7 +13,7 @@ from bases import loops
 from kit import Piece, grid, joined, tube
 from mesh import linear, normals, raster
 
-WEAVE = dict(pores=0, linen=1, wool=2, leather=3, felt=4, canvas=5, strands=6, plain=7)
+WEAVE = dict(pores=0, linen=1, wool=2, leather=3, felt=4, canvas=5, strands=6, plain=7, braid=8, brocade=9)  # (the last two: scrollwork painted on plain cloth, src/chars/folk/grain.ts. Not for gangs, whose dyes begin at 8)
 
 
 def hexa(c):
@@ -129,6 +129,14 @@ def clip(p, f, moved=None):
     out = {n: np.concatenate([val[n], np.array(extra[n])]) if extra[n] else val[n] for n in names}
     used, T2 = np.unique(T2, return_inverse=True)
     return Piece(out['P'][used], T2.reshape(-1, 3), out['N'][used], out['U'][used], **{n: out[n][used] for n in p.more})
+
+
+def off(slot, parts):
+    """mark what comes off when a drifter changes clothes (gear.py): front (the shirt as far as their own coat shows it), coat, bag,
+    legs, boots. The hat needs no mark. Whatever has none is never taken off"""
+    for p in parts:
+        p.comes_off = slot
+    return parts
 
 
 def take(p, mask):
@@ -641,6 +649,10 @@ def collar(t, scarf, colour, spread=1.):
 HATS = dict(
     sheriff=dict(reach=94, roll=84, dip=13, tall=122, base=49, wave=4., pinch=.20, taper=32, rise=7, crease=17, dents=9),
     drifter=dict(reach=186, roll=9, dip=9, tall=78, base=47, wave=4., pinch=.02, taper=24, rise=3, crease=1, dents=0),  # broad and flat, dipping in front
+    bowler=dict(reach=42, roll=20, dip=3, tall=74, base=46, wave=0., pinch=0., taper=30, rise=26, crease=0, dents=0, brim=dict(y=43, z=-76, rx=108, rz=108)),
+    flat=dict(reach=112, roll=5, dip=4, tall=74, base=48, wave=2., pinch=.02, taper=16, rise=2, crease=1, dents=0, brim=dict(y=43, z=-76, rx=178, rz=178)),
+    stetson=dict(reach=104, roll=52, dip=14, tall=118, base=48, wave=4., pinch=.17, taper=30, rise=7, crease=16, dents=8, brim=dict(y=46, z=-76, rx=166, rz=172)),
+    dandy=dict(reach=139, roll=16, dip=9, tall=72, base=48, wave=3., pinch=.0, taper=16, rise=2, crease=1, dents=0, brim=dict(y=43, z=-76, rx=205, rz=205)),  # wide, flat, sure of itself: Jim's
     slouch=dict(reach=116, roll=-46, dip=4, tall=90, base=50, wave=12., pinch=.12, taper=28, rise=4, crease=6, dents=6, plait=26))  # old and soft: Amos's
 
 
