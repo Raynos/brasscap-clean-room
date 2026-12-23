@@ -72,8 +72,6 @@ export class Carts implements System {
   private boardT = 0;
   private from = new THREE.Vector3();
   private seat = new THREE.Vector3();
-  private boomWas = 4.3;
-  private lookIdle = 9;
   private sparkT = 0;
   private joint = 0;
   private braking = false;
@@ -187,11 +185,7 @@ export class Carts implements System {
     pl.vel.set(0, 0, 0);
     this.hull.setEnabled(false);
     this.floor.setEnabled(true);
-    const cam = this.g.cam;
-    this.boomWas = cam.boom;
-    cam.boom = 4.3;
-    cam.pivotUp = 0.55;
-    this.lookIdle = 9;
+    this.g.cam.director.ask('cart', { rank: 'ride', arm: 4.3, lift: 0.55 });
     this.g.sound.cue('jump', pl.pos);
     return true;
   }
@@ -267,8 +261,7 @@ export class Carts implements System {
     this.hullOff = true;
     if (pl.mode === 'ride') pl.mode = 'move';
     pl.anim.crouch = 0;
-    g.cam.boom = this.boomWas;
-    g.cam.pivotUp = 0;
+    g.cam.director.drop('cart');
     this.braking = false;
     this.tip = 0;
     this.wide = 0;
@@ -404,13 +397,7 @@ export class Carts implements System {
       }
       // ---- the camera rides behind and looks down the grade
       const cam = g.cam;
-      if (Math.abs(input.lookX) + Math.abs(input.lookY) > 1e-5) this.lookIdle = 0;
-      else this.lookIdle += dt;
-      if (this.lookIdle > 0.8) {
-        const k = 1 - Math.exp(-dt * 6);
-        cam.yaw = wrapPi(cam.yaw + wrapPi(this.yaw - cam.yaw) * k);
-        cam.pitch += (-0.16 - this.pitch * 0.7 - cam.pitch) * (1 - Math.exp(-dt * 3.5));
-      }
+      cam.director.follow('ride', this.yaw, 6, dt, { pitch: -0.16 - this.pitch * 0.7, pitchRate: 3.5 });
       const wide = 11 * clamp((sp - 6) / 14, 0, 1);
       this.wide += (wide - this.wide) * (1 - Math.exp(-dt * 3));
       cam.fovPunch = Math.max(cam.fovPunch, this.wide);

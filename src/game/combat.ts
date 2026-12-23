@@ -832,8 +832,7 @@ export class Combat implements System {
       }
       if (pull > 0) {
         const k = Math.min(1, dt * pull);
-        cam.yaw += dyaw * k;
-        cam.pitch += dpit * k * 0.8;
+        cam.director.assist(dyaw * k, dpit * k * 0.8, input.lookX, input.lookY);
       }
     }
     this.snapT -= dt;
@@ -1441,7 +1440,7 @@ export class Combat implements System {
     const spot = g.rpg.props.travelSpot(best.id);
     if (spot) {
       pl.teleport(spot.x, spot.y + 0.5, spot.z, spot.yaw);
-      g.cam.yaw = spot.yaw;
+      g.cam.director.cutTo(spot.yaw);
       // (once the place is solid round them, find the camera some room)
       this.later(0.16, () => {
         if (!g.state.dead) g.cam.arrive(pl, spot.yaw, spot.post);

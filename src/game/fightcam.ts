@@ -72,8 +72,9 @@ export class FightCam implements System {
         if (d > (m.def.boss ? FC.bossReach : FC.reach) || Math.abs(m.wpos.y - pl.pos.y) > 12) continue;
         // the one already in frame keeps it unless another is clearly the better
         // (nor one he is not facing: a swing turns him to the foe it will hit)
-        const ahead = Math.cos(Math.atan2(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z) - pl.yaw);
-        const w = weigh(d, !!m.def.boss, m.busy) * (m === this.foe ? 0.8 : 1) * (1.15 - 0.25 * ahead);
+        // and of two alike the one already in the picture: the view does not swing off to one behind it)
+        const at = Math.atan2(m.wpos.x - pl.pos.x, m.wpos.z - pl.pos.z);
+        const w = weigh(d, !!m.def.boss, m.busy) * (m === this.foe ? 0.8 : 1) * (1.15 - 0.25 * Math.cos(at - pl.yaw)) * (1.2 - 0.3 * Math.cos(at - cam.yaw));
         if (w < best) {
           best = w;
           foe = m;

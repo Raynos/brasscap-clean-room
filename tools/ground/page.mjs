@@ -7,10 +7,11 @@
 //
 // The server: GROUND_URL (default http://127.0.0.1:5301/). "Phone" is a
 // 402 x 874 screen at 3x on this machine's own graphics chip: a simulated
-// phone, never the real one.
+// phone, never the real one. (This machine's agent-browser also holds pages to
+// 30 frames a second: no speed read here means anything.)
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { browserUrlAsync, closeSession, connect } from '../media/cdp.mjs';
+import { ab, browserUrlAsync, closeSession, connect } from '../media/cdp.mjs';
 
 export const SCREENS = {
   phone: [402, 874, 3],
@@ -36,6 +37,10 @@ export async function open({ screen = 'phone', query = '', session = 'bc-solid',
   await P.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: dpr, mobile: phone });
   if (phone) await P.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
   if (init) await P.initScript(init);
+  // agent-browser shuts a browser its command line has not touched for two minutes (a guard against
+  // forgotten ones, and what we do here goes past it): touched once a minute, for as long as this runs
+  const alive = setInterval(() => ab(session, 'get', 'cdp-url').catch(() => {}), 60000);
+  alive.unref();
   const page = {
     P,
     w,
@@ -62,6 +67,7 @@ export async function open({ screen = 'phone', query = '', session = 'bc-solid',
       writeFileSync(file, Buffer.from(r.data, 'base64'));
     },
     async close() {
+      clearInterval(alive);
       P.close();
       await closeSession(session);
     },

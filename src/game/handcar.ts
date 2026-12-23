@@ -88,8 +88,6 @@ export class Handcar implements System {
   private hopDur = 0.5;
   private from = new THREE.Vector3();
   private seat = new THREE.Vector3();
-  private boomWas = 4.3;
-  private lookIdle = 9;
   private hullOff = false;
   private hinted = false;
   private warned = false;
@@ -344,11 +342,7 @@ export class Handcar implements System {
     pl.vel.set(0, 0, 0);
     this.hull.setEnabled(false);
     this.floor.setEnabled(true);
-    const cam = g.cam;
-    this.boomWas = cam.boom;
-    cam.boom = 5.8;
-    cam.pivotUp = 0.45;
-    this.lookIdle = 9;
+    g.cam.director.ask('handcar', { rank: 'ride', arm: 5.8, lift: 0.45 });
     this.warned = false;
     this.flipArmed = false;
     g.sound.cue('jump', pl.pos);
@@ -380,8 +374,7 @@ export class Handcar implements System {
     this.hullOff = true;
     if (pl.mode === 'ride') pl.mode = 'move';
     pl.anim.stop('pump');
-    g.cam.boom = this.boomWas;
-    g.cam.pivotUp = 0;
+    g.cam.director.drop('handcar');
     this.glow.visible = false;
     this.heat = 0;
     this.streak = 0;
@@ -523,7 +516,6 @@ export class Handcar implements System {
           this.v = 0;
           this.phase = 0.5;
           g.sound.cue('creak', this.node.position);
-          this.lookIdle = 9;
         }
       } else this.backT = 0;
       if (!held && input.pressed('attack')) {
@@ -652,14 +644,8 @@ export class Handcar implements System {
 
       // ---- the camera rides behind and looks down the line
       const cam = g.cam;
-      if (Math.abs(input.lookX) + Math.abs(input.lookY) > 1e-5) this.lookIdle = 0;
-      else this.lookIdle += dt;
-      if (this.lookIdle > 0.8) {
-        const k = 1 - Math.exp(-dt * 4);
-        // a little off her quarter, so the beam and the line ahead both show past the rider
-        cam.yaw = wrapPi(cam.yaw + wrapPi(n.rotation.y + 0.36 - cam.yaw) * k);
-        cam.pitch += (-0.2 - cam.pitch) * (1 - Math.exp(-dt * 3));
-      }
+      // a little off her quarter, so the beam and the line ahead both show past the rider
+      cam.director.follow('ride', n.rotation.y + 0.36, 4, dt, { pitch: -0.2, pitchRate: 3 });
       const wide = 9 * clamp((this.v - 6) / 6, 0, 1);
       this.wide += (wide - this.wide) * (1 - Math.exp(-dt * 3));
       cam.fovPunch = Math.max(cam.fovPunch, this.wide);
