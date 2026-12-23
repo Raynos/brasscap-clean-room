@@ -35,7 +35,7 @@ describe('happenings: data', () => {
 
   it('brings real, non-boss enemies and pays in things that exist', () => {
     for (const h of HAPPENINGS) {
-      for (const id of [...h.enemies, ...(h.waves ?? []).flat()]) {
+      for (const id of [...h.enemies, ...(h.waves ?? []).flatMap((w) => w.foes)]) {
         expect(getEnemy(id), `${h.id} ${id}`).toBeDefined();
         expect(getEnemy(id)!.boss, `${h.id} ${id}`).toBeFalsy();
       }

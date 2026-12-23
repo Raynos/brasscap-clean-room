@@ -25,9 +25,12 @@
     const still = Math.hypot(sx, sy) < 0.1;
     if (!stick.on) {
       if (still) return;
-      stick.x = 72;
-      stick.y = innerHeight - 160;
+      // (where the ring is drawn: lower down is the tonic's button, and a thumb resting on that held it
+      // down from the first step, so that not one of her tonics was drunk)
+      stick.x = 95;
+      stick.y = innerHeight - 287;
       stick.el = under(stick.x, stick.y);
+      if (stick.el.closest('[data-act]')) Q.log.push(`${at()} THE STICK IS ON A BUTTON: ${stick.el.closest('[data-act]').dataset.act}`);
       pe(stick.el, 'pointerdown', stick.x, stick.y, 11);
       stick.on = true;
     }

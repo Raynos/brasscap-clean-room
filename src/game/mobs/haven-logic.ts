@@ -42,6 +42,9 @@ export function inHaven(p: { x: number; y: number; z: number }, first: boolean):
 /** The middle of Main Street, by the saloon, and how far from where they rode in raiders will hold (inside a leash of 40 m). */
 export const RAID = { x: 228, z: 82, reach: 30 };
 
+/** Which end of the street a spot is at: the depot is south of the saloon. */
+export const raidEnd = (s: { z: number }): 'depot' | 'top' => (s.z > RAID.z ? 'depot' : 'top');
+
 /**
  * A raider comes for the street, not for the edge of town it rode in at: it is
  * roused there, and what it holds, and is leashed to, is up toward the saloon.
