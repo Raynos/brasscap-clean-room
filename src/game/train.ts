@@ -232,7 +232,9 @@ export class Train implements System {
     this.vehicles[0]!.node.add(beam);
     this.lamp = lights.add(new THREE.Vector3(), 0xffc470, 26, { priority: 2 });
     this.fire = lights.add(new THREE.Vector3(0, -9999, 0), 0xff882f, 1.65, { flicker: 0.32, ttl: 60, life: 60, intensity: 0.37 });
-    this.lantern = lights.add(new THREE.Vector3(0, -9999, 0), 0xffb86a, 28, { priority: 2, flicker: 0.12 });
+    // (a pale flame: at a deep orange, ivory teeth and a cream coat were both the colour of the mark on the
+    // roof. Not under 24 m of reach: a phone bakes smaller lasting lamps where they first stand, light.ts `pooled`)
+    this.lantern = lights.add(new THREE.Vector3(0, -9999, 0), 0xe0b68a, 24, { priority: 2, flicker: 0.12 });
 
     // hop aboard from the trackside, the platform, or a horse
     for (let i = 0; i < this.vehicles.length; i++) {
