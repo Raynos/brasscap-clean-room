@@ -347,6 +347,8 @@ export class Opening {
     pl.iframes = 2;
     this.st.page.title('Brasscap Mesa', 'End of the Line', 2.6);
     this.st.later(3, () => {
+      // (asked for twice, when a save picks up at the river: the second would hand the train back under the scene)
+      if (this.st.director.scene || this.st.seen('river')) return;
       this.st.page.black(0, 1.2);
       this.on = false;
       g.train.scripted = false;

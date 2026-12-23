@@ -5,7 +5,7 @@
 // anything else is a mark story.ts sets (the hand on the cord, a hat, a car).
 import type { SceneDef } from './scene-def';
 import { COUNT } from './roll';
-import { CORD, HAND, LIFT } from './sets/marks';
+import { COACH, CORD, HAND, LIFT } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -24,6 +24,8 @@ const until = (lines: { t: number; id: string }[]) => {
 const river = talk(1.2, 0.3, '1.10', '1.11');
 /** Where "Chained." begins, in "There's people on it. Chained." */
 const CHAINED = river[1]!.t + 1.12;
+/** And then who: the nine. */
+const COUNTED = CHAINED + 1.75;
 const rim = talk(0.6, 0.5, '2.30');
 const rim2 = talk(until(rim) + 3.4, 0.8, '2.31', '2.32', '2.33', '2.34');
 const dollar = talk(1.0, 0.35, '4.10', '4.11', '4.12', '4.13');
@@ -56,13 +58,15 @@ export const SCENES: readonly SceneDef[] = [
   // the bank (sets/river.ts): Sato and the trestle; "Chained" is said over the hand on the cord
   {
     id: 'river',
-    length: CHAINED + 1.75,
+    length: COUNTED + COACH.secs,
     shots: [
       { t: 0, frame: ['sato+1.2', 'you+0.9'], laid: { in: 'bank', from: [-0.55, 0.98, 3.5], look: [0.34, 1.0, 0], to: [-0.4, 0.98, 3.2], sway: 0.006 }, fov: 36, focus: 'face', open: 0.5, tall: { fov: 50 } },
       { t: river[0]!.t + 2.75, frame: ['sato+1.5'], laid: { in: 'bank', from: [-0.15, 1.32, 1.3], look: [0.98, 1.56, -0.6], sway: 0.004 }, fov: 28, focus: 'sato+1.6', open: 0.8, tall: { fov: 36 } },
       // chest up, the whole hat; the lantern on one cheek and the storm on the other
       { t: river[1]!.t - 0.35, frame: ['you+1.5'], laid: { in: 'bank', from: [0.55, 0.84, 2.2], look: [0.07, 0.93, 0.06], to: [0.53, 0.84, 2.08], sway: 0.004 }, fov: 26, focus: 'face', open: 0.8, tall: { fov: 38 } },
       { t: CHAINED, frame: ['hand'], laid: { in: 'cab', from: [-0.21, 2.96, -2.34], look: [-0.215, 2.96, CORD.z], to: [-0.235, 2.98, -2.24], sway: 0.0015 }, fov: 34, focus: 'hand', open: 0.7, tall: { fov: 46 } },
+      // down the aisle of the coach: count them (the same picture again in quest 8, and at the Halt)
+      { t: COUNTED, frame: ['coach'], laid: COACH.laid, fov: COACH.fov, tall: { fov: COACH.tall } },
     ],
     lines: river,
     events: [{ t: CHAINED + 0.45, do: 'whistle' }],
