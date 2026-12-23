@@ -413,10 +413,19 @@ export class Game {
     show();
     await paint();
     // shader warm-up: compile every material in the scene now, not on the first frames of play
+    const warm = performance.now();
+    let result = 'fallback';
+    let timer: ReturnType<typeof setTimeout> | undefined;
     try {
-      await Promise.race([g.gfx.renderer.compileAsync(g.gfx.scene, g.gfx.camera), new Promise((r) => setTimeout(r, 6000))]);
+      result = await Promise.race([
+        g.gfx.renderer.compileAsync(g.gfx.scene, g.gfx.camera).then(() => 'ready'),
+        new Promise<string>((resolve) => { timer = setTimeout(() => resolve('timeout'), 6000); }),
+      ]);
     } catch {
-      // (a driver without async compile compiles on first use, as before)
+      // A driver without async compile compiles on first use.
+    } finally {
+      clearTimeout(timer);
+      performance.measure('startup:shaders', { start: warm, detail: result });
     }
     load.done('warmup');
     show();
