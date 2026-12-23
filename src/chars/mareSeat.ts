@@ -47,19 +47,24 @@ export class MareSeat {
     seat.getWorldQuaternion(orientation);
     this.elapsed += dt;
     const f = this.duration ? Math.min(1, this.elapsed / this.duration) : 1;
-    const u = riding ? 1 : this.mounting ? f : 1 - f;
+    const approach = this.mounting ? Math.max(0, this.duration - 0.42) / (this.duration || 1) : 0;
+    const u = riding ? 1 : this.mounting ? Math.max(0, (f - approach) / (1 - approach)) : 1 - f;
     if (f === 1) this.duration = 0;
-    const load = smooth(0.12, 0.37, u);
+    const load = smooth(0, 0.14, u);
+    const push = smooth(0.22, 0.56, u);
     const across = smooth(0.38, 0.88, u);
     const swing = Math.sin(Math.PI * across);
     if (!riding) {
       // Rise on the near boot, clear the cantle, then settle. The action
       // starts late enough that a long approach can still be seen.
       const settle = (seam - 0.0065 - 0.06) * across;
-      position.set(this.side * 0.54 * (1 - across), -0.33 * (1 - smooth(0.2, 0.54, u)) + 0.105 * swing + settle, 0.03 * (1 - u));
+      position.set(this.side * 0.61 * (1 - across), 0.105 * swing + settle, 0.03 * (1 - u));
       position.applyMatrix4(seat.matrixWorld);
       position.y -= STEED.seatDrop;
       root.position.lerp(position, load);
+      // The capsule is already airborne. Keep the outside sole planted
+      // until the near boot has taken the rider's weight in the iron.
+      root.position.y = THREE.MathUtils.lerp(mare.root.position.y - 0.035, position.y, push);
       // The player's root keeps its pitch and roll between frames. Only
       // turn it in yaw so a slope cannot leave them tilted on foot.
       const yaw = mare.root.rotation.y - root.rotation.y;
@@ -87,16 +92,17 @@ export class MareSeat {
     for (const side of sides) {
       const thigh = side > 0 ? B.thighL : B.thighR;
       const trailing = side !== this.side;
-      const w = riding ? 1 : trailing ? smooth(0.3, 0.52, u) : load;
+      const w = riding ? 1 : trailing ? smooth(0, 0.08, u) : load;
       if (!w) continue;
       // Solve for the sole under the ball of the foot, heel down.
       aim.set(side * STEED.stirrup[0], STEED.stirrup[1] - STEED.seat[1], STEED.stirrup[2] - STEED.seat[2]);
       if (!riding && trailing) {
-        aim.x += this.side * 0.95 * (1 - across);
+        aim.x += this.side * 1.035 * (1 - across);
         aim.y += 0.65 * swing;
         aim.z -= 0.63 * swing;
       }
       aim.applyMatrix4(seat.matrixWorld);
+      if (!riding && trailing) aim.y = THREE.MathUtils.lerp(mare.root.position.y, aim.y, push);
       foot.setFromEuler(euler.set(-0.105, side * 0.18, 0, 'YXZ')).premultiply(orientation);
       aim.sub(ball.set(0, courier ? -0.0555 : -0.07, 0.105).applyQuaternion(foot));
       knee.set(side * 0.64, 0, 1);
@@ -113,8 +119,25 @@ export class MareSeat {
     if (!riding) {
       const arm = this.side > 0 ? B.armL : B.armR;
       aim.set(0, 0.14, 0.27).applyMatrix4(seat.matrixWorld);
-      elbow.x = 0.68 * this.side;
+      elbow.set(0.68 * this.side, -0.64, -0.3);
       solveLimb(bones[B.chest], bones[arm], bones[arm + 1], bones[arm + 2], aim, elbow, null, load);
+    }
+    if (riding && !anim.weapon && !anim.isPlaying() && !anim.isPlaying('lasso_spin')) {
+      // Bring both palms to the two ends of the reins. The chest is
+      // already posed, so posting and banking don't break the grip.
+      for (const side of sides) {
+        const arm = side > 0 ? B.armL : B.armR;
+        const palm = side > 0 ? human.sockets.handL : human.sockets.handR;
+        aim.set(side * 0.042, 0.325 + anim.post * 0.5 - anim.forward * 0.04, 0.315 + anim.reinGive + anim.forward * 0.1);
+        aim.applyMatrix4(seat.matrixWorld);
+        foot.setFromEuler(euler.set(-1.25, -side * 0.33, 0, 'YXZ')).premultiply(orientation);
+        aim.sub(ball.copy(palm.position).applyQuaternion(foot));
+        elbow.set(side * 0.54, -0.83, -0.32);
+        solveLimb(bones[B.chest], bones[arm], bones[arm + 1], bones[arm + 2], aim, elbow, foot, anim.reinHold);
+        palm.updateWorldMatrix(true, false);
+      }
+      mare.reinTo(human.sockets.handL, root, anim.reinHold, human.sockets.handR);
+      return;
     }
     const hand = bones[B.handL];
     hand.updateWorldMatrix(true, false);
