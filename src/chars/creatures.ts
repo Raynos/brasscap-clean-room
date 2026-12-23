@@ -838,6 +838,7 @@ export function buildCreature(look: string, seed = 1): Creature | null {
   if (look === 'vulture' || look === 'bone_picker') return new Vulture(look === 'bone_picker', seed);
   if (look === 'cave_bat' || look === 'ghost_bat') return new CaveBat(look === 'ghost_bat', seed);
   if (look === 'deep_crawler' || look === 'queensguard_crawler') return new DeepCrawler(look === 'queensguard_crawler', seed);
+  if (look === 'scorpion' || look === 'emperor_scorpion') return new DeepCrawler(look === 'emperor_scorpion', seed, true);
   if (CRAWLERS[look]) return new Crawler(CRAWLERS[look]!, seed);
   return null;
 }

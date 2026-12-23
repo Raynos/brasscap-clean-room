@@ -10,6 +10,7 @@ const kinds: [string, string, number, number, number][] = [
   ['cave_bat', 'ghost_bat', 0.4, 0.4, 6000],
   ['vulture', 'bone_picker', 0.7, 0.6, 6000],
   ['rattler', 'diamondback_king', 0.45, 0.4, 6000],
+  ['scorpion', 'emperor_scorpion', 0.9 * 0.75, 0.9 * 0.55, 6000],
 ];
 for (const [id, rare, height, radius, cap] of kinds)
   it(id + ' keeps its hurt volume, three levels and a distinct rare outline', () => {
@@ -113,54 +114,56 @@ it('raises the warning at the booked spot, keeps the cap buried and opens all fo
   for (const b of c.rig.bones.slice(12, 16)) expect(b.quaternion.angleTo(new T.Quaternion())).toBeGreaterThan(0.68);
 });
 
-it('anchors all eight feet through scuttles and sidesteps', () => {
-  const c = buildCreature('queensguard_crawler') as import('./creaturesCrawler').DeepCrawler;
-  const scale = 1.3 * 1.12;
-  c.root.scale.setScalar(scale);
-  const land = Array.from({ length: 8 }, () => new T.Vector3()),
-    p = new T.Vector3();
-  c.turn = 0.7;
-  let worst = 0;
-  for (const hz of [30, 60])
-    for (const side of [false, true])
-      for (const speed of [1.4, 3.3, 6]) {
-        c.speed = speed;
-        let last = 0,
-          all = 0;
-        for (let i = 0; i < 2 * hz; i++) {
-          c.root.rotation.y += c.turn / hz;
-          if (side) c.root.translateX((scale * speed) / hz);
-          else c.root.translateZ((scale * speed) / hz);
-          c.update(1 / hz);
-          c.root.updateMatrixWorld(true);
-          for (let j = 0; j < 8; j++)
-            if (c.contacts & (1 << j)) {
-              c.rig.bones[3 + j * 3].getWorldPosition(p);
-              if (last & (1 << j)) worst = Math.max(worst, p.distanceTo(land[j]));
-              else land[j].copy(p);
-            }
-          all |= last = c.contacts;
+for (const id of ['queensguard_crawler', 'emperor_scorpion'])
+  it(id + ' anchors all eight feet through scuttles and sidesteps', () => {
+    const c = buildCreature(id) as import('./creaturesCrawler').DeepCrawler;
+    const scale = id === 'emperor_scorpion' ? 1.23 : 1.3 * 1.12;
+    c.root.scale.setScalar(scale);
+    const land = Array.from({ length: 8 }, () => new T.Vector3()),
+      p = new T.Vector3();
+    c.turn = 0.7;
+    let worst = 0;
+    for (const hz of [30, 60])
+      for (const side of [false, true])
+        for (const speed of [1.4, 3.3, 6]) {
+          c.speed = speed;
+          let last = 0,
+            all = 0;
+          for (let i = 0; i < 2 * hz; i++) {
+            c.root.rotation.y += c.turn / hz;
+            if (side) c.root.translateX((scale * speed) / hz);
+            else c.root.translateZ((scale * speed) / hz);
+            c.update(1 / hz);
+            c.root.updateMatrixWorld(true);
+            for (let j = 0; j < 8; j++)
+              if (c.contacts & (1 << j)) {
+                c.rig.bones[3 + j * 3].getWorldPosition(p);
+                if (last & (1 << j)) worst = Math.max(worst, p.distanceTo(land[j]));
+                else land[j].copy(p);
+              }
+            all |= last = c.contacts;
+          }
+          expect(all).toBe(255);
         }
-        expect(all).toBe(255);
+    expect(worst).toBeLessThan(0.02);
+  });
+for (const id of ['deep_crawler', 'scorpion'])
+  it(id + ' opens both claws, draws five links back to sting, and sinks for a leap', () => {
+    const c = buildCreature(id)!;
+    const p = new T.Vector3();
+    for (const name of ['claw', 'sting', 'leap'] as const) {
+      c.act(name, 1, 0.6);
+      for (let i = 0; i < 59; i++) c.update(1 / 60);
+      if (name === 'claw') for (const i of [33, 36]) expect(c.rig.rot[3 * i]).toBeGreaterThan(0.78);
+      if (name === 'leap') expect(c.rig.off[1]).toBeLessThan(-0.095);
+      if (name === 'sting') {
+        const b = c.rig.bones[30],
+          back = b.getWorldPosition(p).z;
+        for (let i = 0; i < 6; i++) c.update(1 / 60);
+        expect(b.getWorldPosition(p).z - back).toBeGreaterThan(0.75);
       }
-  expect(worst).toBeLessThan(0.02);
-});
-it('opens both claws, draws the five links back to sting, and sinks for a leap', () => {
-  const c = buildCreature('deep_crawler')!;
-  const p = new T.Vector3();
-  for (const name of ['claw', 'sting', 'leap'] as const) {
-    c.act(name, 1, 0.6);
-    for (let i = 0; i < 59; i++) c.update(1 / 60);
-    if (name === 'claw') for (const i of [33, 36]) expect(c.rig.rot[3 * i]).toBeGreaterThan(0.78);
-    if (name === 'leap') expect(c.rig.off[1]).toBeLessThan(-0.095);
-    if (name === 'sting') {
-      const b = c.rig.bones[30],
-        back = b.getWorldPosition(p).z;
-      for (let i = 0; i < 6; i++) c.update(1 / 60);
-      expect(b.getWorldPosition(p).z - back).toBeGreaterThan(0.75);
     }
-  }
-});
+  });
 
 it('folds the wrists, brings the feet through and flares near the bottom of the swoop', () => {
   const c = buildCreature('cave_bat')!,

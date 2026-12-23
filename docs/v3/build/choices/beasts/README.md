@@ -127,3 +127,16 @@ extension. The close crops follow one attack from coil through recoil.
 The later distance strip shows the darker diamonds on olive at 10, 6
 and 3 m in the simulated game camera, cropped in pairs. Directly above,
 the dark patches hold up better than at a grazing angle.
+
+## Giant Scorpion
+
+Five amber links rise above a dark hooked barb. The old common had 870
+triangles. The new one has 3,462 / 1,518 / 352, using 189,528 bytes.
+The eight-foot solver is shared with the mine crawler at the smaller
+0.90 m body length. The emperor has a wider shield, dark crushers and
+ivory tips. Seen head on, one tip can still hide the lower jaw.
+
+In the simulated phone fight, four were visible for 75 frames with
+27,696 triangles and eight draws at peak. Mean body time was 0.034 ms
+over 512 samples. The extra strip shows the 1.05 s sting, a low gather
+and the emperor opening both claws.
