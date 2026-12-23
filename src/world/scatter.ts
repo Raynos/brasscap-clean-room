@@ -262,6 +262,12 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   const F = readLand(g, keep);
   // ?natoff=trees,rock,scrub,ground: leave a layer unsown, to weigh what each costs
   const off = typeof location !== 'undefined' ? (new URLSearchParams(location.search).get('natoff') ?? '').split(',') : [];
+  // The pair in the view from the yard gate. Keep the feed ground free
+  // of scrub without changing the random stream for the rest of the map.
+  const yardCattle = off.includes('sib') ? [] : [
+    [425.45, 258.3, 2.02, 1.052, 0x924024, 2],
+    [429.65, 271.95, Math.PI, 1, 0x46251d, 0],
+  ] as const;
   const rng = new Rng(90210);
   const R = (a: number, b: number): number => rng.range(a, b);
   const at = (x: number, z: number): number => {
@@ -414,7 +420,10 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     const v = R(0.86, 1.12);
     const t: RGB = [tint[0] * v, tint[1] * v, tint[2] * v];
     const yaw = R(0, 6.3);
-    d.put(kind, x, y - F.SL[k]! * 0.2, z, yaw, s, t, s * R(0.8, 1.25), R(-0.1, 0.1));
+    const tall = s * R(0.8, 1.25), lean = R(-0.1, 0.1);
+    // Still seed the rest of the clump beyond the feet of the steer.
+    if (yardCattle.some(([cx, cz]) => (cx - x) ** 2 + (cz - z) ** 2 < 1.55 ** 2)) return true;
+    d.put(kind, x, y - F.SL[k]! * 0.2, z, yaw, s, t, tall, lean);
     count(kind);
     // (a bush claims no ground, but what is set down last should not stand in one)
     const b = bucket(x, z);
@@ -1196,10 +1205,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     steer(429.82, 234.2, 2.94, 'lie');
     // Authored coats by the hitching rail and in the first shaded stall.
     const yard: Stock[] = [];
-    for (const [x, z, yaw, scale, hide, pattern] of [
-      [425.45, 258.3, 2.02, 1.052, 0x924024, 2],
-      [429.65, 271.95, Math.PI, 1, 0x46251d, 0],
-    ] as const) {
+    for (const [x, z, yaw, scale, hide, pattern] of yardCattle) {
       yard.push({ x, y: g.heightAt(x, z), z, yaw, scale, pose: 'stand', old: false, hide, pattern });
       claim(x, z, 1.55);
     }
