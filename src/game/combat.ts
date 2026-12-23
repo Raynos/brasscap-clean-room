@@ -479,6 +479,7 @@ export class Combat implements System {
 
   // ================================================================ melee
   private endSwing(): void {
+    this.mark = null;
     const pl = this.game.player;
     if (this.drawn >= 0) {
       this.drawn = -1;
@@ -549,10 +550,11 @@ export class Combat implements System {
 
   /** Steer the last of the way: the blow lands on them, not short of them and not through them. */
   private stepIn(): void {
+    if (this.didHit) return;
     const pl = this.game.player;
     // (one who has come into reach since it was begun will do)
     const m = (this.mark ??= this.game.mobs.nearest(pl.pos, 3, pl.yaw, 120));
-    if (!m || m.dead || m.burrowed || pl.mode === 'ride' || this.didHit) return;
+    if (!m || m.dead || m.burrowed || pl.mode === 'ride') return;
     const dx = m.wpos.x - pl.pos.x;
     const dz = m.wpos.z - pl.pos.z;
     const gap = Math.hypot(dx, dz) - m.radius;
@@ -739,6 +741,7 @@ export class Combat implements System {
         const sp = this.special;
         const mult = sp ? sp.mult : ((w.swingMults ?? [1])[this.swingI] ?? 1);
         const n = this.strike(w, mult, sp ? { stagger: sp.stagger, finish: sp.finish && this.mark ? this.mark : undefined } : {});
+        this.mark = null;
         pl.lunge = 0;
         if (sp?.finish && n) {
           g.slow(0.3, 0.22);
