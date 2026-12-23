@@ -102,7 +102,8 @@ export class CroweRoom implements System {
     if (!on) this.word = false;
     else if (shut && !this.word) {
       this.word = true;
-      bus.emit('toast', { text: 'Sato: The posts, drifter. Make him hit a post.', kind: 'quest' });
+      // (12.36: he says it himself, story/heard.ts)
+      bus.emit('script', { key: 'crowe:posts' });
     }
     this.dim(shut ? 0 : 1, dt);
     this.furnace(shut && c.mem.shut === 1 ? c : null, dt);
