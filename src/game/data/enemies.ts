@@ -231,7 +231,7 @@ const ELITES: EnemyDef[] = [
   elite('elite_tin_marshal', 'The Tin Marshal', tinBruiser, { title: 'Tin Hand', weapon: 'sabre', speed: 4.8, attackEvery: 1.9 }),
   // 13-15
   elite('elite_sawbones_mccready', 'Sawbones McCready', claimJumper, { title: 'Wanted', weapon: 'knife', attackEvery: 1.2 }, 6),
-  elite('elite_mule_kick_malone', 'Mule-Kick Malone', blastSapper, { title: 'Powder Boss' }, 6),
+  elite('elite_mule_kick_malone', 'Mule-Kick Malone', blastSapper, { title: 'Powder Boss' }),
   // 16-18
   elite('elite_iron_voss', 'Iron Sergeant Voss', tinplateGuard, { title: "Crowe's Own" }),
   elite('elite_widowmaker', 'The Widowmaker', silverbackWyrm, { title: 'Elite' }, 4),
