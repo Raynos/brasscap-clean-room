@@ -123,7 +123,7 @@ export interface RiserDef {
 
 export const RISERS: RiserDef[] = [
   // West mesa: the lone butte the mission stands on.
-  { name: 'mission-butte', spine: [[92, 236, 30]], base: 250, top: 336, talus: 16, proud: 4.5 },
+  { name: 'mission-butte', spine: [[92, 236, 30]], base: 250, top: 336, talus: 16, proud: 5.5 },
   { name: 'preacher', spine: [[30, 296, 7]], base: 250, top: 402, talus: 8 },
   // South mesa: the high rim and its spires.
   {

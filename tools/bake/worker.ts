@@ -163,6 +163,34 @@ const SIDES = [
   [0, 1, 0],
 ];
 
+// The evening sky is not one brightness: low round the sun it burns, a quarter
+// of the way round it is still gold, and behind you it is violet. Most of the
+// great walls face away from the sun and stand wholly in their own shade, and
+// this is what lights one face of a buttress and not the next (base/light.ts).
+// So what each point of the rock sees of that bright quarter is worked out here.
+const WEST: number[][] = [];
+{
+  const sa = Math.atan2(SUN[2]!, SUN[0]!);
+  for (let i = 0; i < 9; i++)
+    for (let j = 0; j < 4; j++) {
+      const da = ((i + 0.5) / 9 - 0.5) * 3.5;
+      const el = 0.05 + j * 0.16;
+      WEST.push([Math.cos(sa + da) * Math.cos(el), Math.sin(el), Math.sin(sa + da) * Math.cos(el), (0.5 + 0.5 * Math.cos(da)) ** 1.5 * Math.exp(-el / 0.4)]);
+    }
+}
+/** How much of the bright quarter in front of a face can be seen from it, 0 to 1. */
+function west(px: number, py: number, pz: number, a: number, b: number, c: number): number {
+  let s = 0;
+  let t = 0;
+  for (const d of WEST) {
+    const w = d[3]! * Math.max(0, d[0]! * a + d[1]! * b + d[2]! * c);
+    if (w <= 0) continue;
+    t += w;
+    if (open(px, py, pz, d[0]!, d[1]!, d[2]!, 240, cell)) s += w;
+  }
+  return t > 0 ? s / t : 0;
+}
+
 const one = new Float32Array(2);
 const oneMat = new Uint8Array(2);
 const dens = (x: number, y: number, z: number): number => {
@@ -273,6 +301,7 @@ parentPort!.on('message', (msg: any) => {
     const pos = new Float32Array(msg.pos as SharedArrayBuffer);
     const nrm = new Float32Array(msg.nrm as SharedArrayBuffer);
     const out = new Uint8Array(msg.out as SharedArrayBuffer);
+    const glow = new Uint8Array(msg.west as SharedArrayBuffer);
     before = { p: new Float32Array(msg.before as SharedArrayBuffer), nx: pnx, ny: pny, nz: pnz, cell: pcell };
     for (let i = from; i < to; i++) {
       const a = nrm[i * 3]!;
@@ -287,6 +316,9 @@ parentPort!.on('message', (msg: any) => {
         if (w > 0) e += w * seen(px, py, pz, d[0]!, d[1]!, d[2]!);
       }
       out[i] = Math.round(Math.sqrt(Math.min(1, (e * 4) / ROUND.length)) * 255);
+      // (a face the sun is on has the sun: little of the sky about it is added to that)
+      const lit = inSun(Math.round((px - x0) / cell), Math.round((py - y0) / cell), Math.round((pz - z0) / cell));
+      glow[i] = Math.round(west(px, py, pz, a, b, c) * (lit ? 0.22 : 1) * 127);
     }
     parentPort!.postMessage({ type: 'done' });
   } else if (msg.type === 'density') {

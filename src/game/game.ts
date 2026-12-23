@@ -10,7 +10,8 @@ import { LoadProgress } from './front-logic';
 import { openFrontDoor } from './front';
 import { APRON, ZONE } from '../world/layout';
 import { poi } from '../world/pois';
-import { Terrain, createFarGround } from '../world/terrain';
+import { createFarland } from '../world/farland';
+import { Terrain } from '../world/terrain';
 import { buildWorld, type World } from '../world/world';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
@@ -145,7 +146,7 @@ export class Game {
     });
     load.done('terrain');
     g.gfx.scene.add(g.terrain.group);
-    g.gfx.scene.add(await createFarGround(-APRON, ZONE + APRON));
+    g.gfx.scene.add(await createFarland());
     physics.setTerrain(g.terrain.chunks);
     load.set('world', 0);
     show();

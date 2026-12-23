@@ -170,7 +170,7 @@ const riverPoly = (() => {
 // ------------------------------------------------------------ profiles
 
 /** Signed distance to a (t, y) polyline; positive below it (inside rock). */
-function profileSD(pt: Float64Array, py: Float64Array, n: number, t: number, y: number): number {
+export function profileSD(pt: Float64Array, py: Float64Array, n: number, t: number, y: number): number {
   let best = Infinity;
   let yAt = py[n - 1]!;
   let found = false;
@@ -323,11 +323,11 @@ function opIndex(): OpIndex {
 // ------------------------------------------------------------ the carved walls
 
 /** The slow wander of every wall's line. */
-const warpAt = (x: number, z: number): number => 9 * fbm2(x / 70 + 3.1, z / 70 - 1.7, 3) + 3 * fbm2(x / 23, z / 23, 2);
+export const warpAt = (x: number, z: number): number => 9 * fbm2(x / 70 + 3.1, z / 70 - 1.7, 3) + 3 * fbm2(x / 23, z / 23, 2);
 
 /** Ledges on a canyon's walls are this much of the table's width, and its rim is set this far back. */
-const canyonRun = (half: number): number => 0.72 * clamp(half / 64, 0.3, 1);
-const CANYON_BACK = 5;
+export const canyonRun = (half: number): number => 0.72 * clamp(half / 64, 0.3, 1);
+export const CANYON_BACK = 5;
 
 const canyonFields: Field[] = canyonPolys.map((poly, c) => ({
   id: c + 1,
@@ -659,6 +659,8 @@ export function densityColumn(
 
   // --- risers
   let nrz = 0;
+  /** Is this about the foot or the face of a butte with rooms behind it (layout.ts `proud`)? */
+  let hollow = false;
   for (let r = 0; r < RISERS.length; r++) {
     const def = RISERS[r]!;
     const poly = riserPolys[r];
@@ -683,6 +685,7 @@ export function densityColumn(
     e.k = clamp(radius / 22, 0.3, 1);
     riserProfile(e, def.base, def.top, talus, radius);
     layButte(butteScarps[nrz++]!, butteFields[r]!, x, z, def.base, def.top);
+    if (def.proud && rd < 14) hollow = true;
   }
 
   // --- river
@@ -748,6 +751,7 @@ export function densityColumn(
     } else {
       // how free the rock is here to be carved: not at all where something stands on it
       let near2 = PIN_FAR * PIN_FAR;
+      let open2 = PIN_FAR * PIN_FAR;
       // (and how near, across the level, to something below that stands under the open sky)
       let sky2 = PIN_FAR * PIN_FAR;
       // (and how much of the old wall must stay under something above, so it is not left on a shelf)
@@ -763,10 +767,15 @@ export function densityColumn(
           continue;
         }
         if (q < near2) near2 = q;
-        if (dv < 0 && colPins[i + 2] === 1 && hd < sky2) sky2 = hd;
+        if (q < open2 && colPins[i + 2] === 1) open2 = q;
+        // (the hollow butte's foot spreads wider than its face: high over it rock may stand out a few
+        // metres, but never above its stair or anything else out there)
+        if (dv < 0 && colPins[i + 2] === 1 && hd < sky2 && !(hollow && dv < -14 && hd > 30)) sky2 = hd;
         if (dv > 0) hang = Math.min(hang, Math.max(0, Math.sqrt(hd) - PIN_NEAR) * 0.8 + Math.max(0, dv - 4) * 0.3);
       }
       const free = asBuilt ? 0 : smoothstep(PIN_NEAR, PIN_FAR, Math.sqrt(near2));
+      // (a butte hollowed out behind its face can still grow outward, where nothing stands before it)
+      const grow = asBuilt || !hollow ? 0 : smoothstep(PIN_NEAR, PIN_FAR * 0.7, Math.sqrt(open2));
       const under = sky2 < PIN_FAR * PIN_FAR;
       d = 0;
       const deep = asBuilt ? 0 : 1 - smoothstep(PIN_NEAR, PIN_FAR, Math.sqrt(deep2));
@@ -790,7 +799,7 @@ export function densityColumn(
           d = -smin(-d, -sd, 2);
         }
       }
-      if (free > 0) {
+      if (free > 0 || grow > 0) {
         const ci = courseAt(y - roll);
         let g = 1e9;
         for (let i = 0; i < ne; i++) {
@@ -815,7 +824,8 @@ export function densityColumn(
         if (hang < 9 && y > 30) g = Math.max(g, d - hang);
         if (deep > 0) g = Math.max(g, d - (1 - deep) * 9);
         if (under) g = Math.min(g, d + Math.max(0, Math.sqrt(sky2) - PIN_NEAR));
-        d += (g - d) * free;
+        if (grow > free) g = Math.min(g, d + 5);
+        d += (g - d) * (g > d ? Math.max(free, grow) : free);
       }
     }
 

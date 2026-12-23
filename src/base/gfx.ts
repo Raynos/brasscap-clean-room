@@ -24,6 +24,7 @@ import { fxaa } from 'three/addons/tsl/display/FXAANode.js';
 import { SUN_DIR, atmo } from '../render/atmosphere';
 import { litBase } from '../render/lit';
 import { Blocks } from '../world/blocks';
+import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
 import { smallBase } from '../world/small';
 import { terrainBase } from '../world/terrain';
@@ -101,7 +102,7 @@ const _footP = new THREE.Vector3();
 /** The game's renderer and frame (`game.gfx`), made by `newGfx`. */
 export class BaseGfx {
   readonly scene = new THREE.Scene();
-  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 1600);
+  readonly camera = new THREE.PerspectiveCamera(60, 1, 0.12, 20000);
   readonly tier: Tier;
   /** The sun's shadow maps; the game sets `farDirty` when the static world is built. */
   readonly shadows: any;
@@ -491,6 +492,7 @@ export class BaseGfx {
       cam.updateMatrixWorld();
       _view.setFromProjectionMatrix(_vp.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse), cam.coordinateSystem);
       Blocks.seeAll(_view);
+      seeFarland(_view);
     }
     // the skinned bodies culled by a bound about their bones (render/movers.ts)
     if (!q.has('nobound')) {

@@ -30,7 +30,8 @@ const VIEWS = opt('view', 'd,p').split(',');
 const Q = opt('q', '');
 const WAIT = Number(opt('wait', 40));
 const COST = flag('cost');
-const SESSION = process.env.LOOK_SESSION || 'world';
+// (a browser of its own each run: two runs that shared one closed it under each other)
+const SESSION = process.env.LOOK_SESSION || `world-${process.pid}`;
 
 const golden = {};
 for (const l of execFileSync('node', [join(HERE, '../budget-lenses.mjs')], { encoding: 'utf8' }).trim().split('\n')) {
@@ -57,6 +58,11 @@ const EXTRA = {
   'rim-east': L([462, 376, 460], [900, 290, 300]),
   'rim-south': L([330, 375, 492], [250, 290, 1200]),
 };
+// The golden lens at the Needles hangs in the air: it stood over a ledge of the uncarved rock, and the
+// drifter parked there now falls out of the frame. For judging the look, this one: the north rim by the
+// Longrope, boots on the ground at three quarters down, both spires whole in either shape of screen.
+EXTRA['needles-air'] = golden.needles;
+EXTRA.needles = { from: [341, 251.8, 88], at: [400, 262, 270], fov: 62, park: [343.2, 249, 95.4], dat: [425, 260, 250], dfov: 60 };
 const names = [];
 const lens = { ...golden, ...EXTRA };
 for (const a of args.length ? args : ['golden']) {

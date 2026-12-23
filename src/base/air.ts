@@ -61,7 +61,8 @@ const stormCol = (k: any, d: any) => {
 export const horizon = Fn(([d]: any) => {
   const az = sunAz(d);
   const c = mix(vec3(0.4, 0.25, 0.4), vec3(0.95, 0.44, 0.33), smoothstep(0.05, 0.62, az)).toVar();
-  c.assign(mix(c, vec3(1.55, 0.72, 0.2), pow(az, 4)));
+  // (the gold keeps close about the sun: spread a quarter of the way round it was a yellow strip)
+  c.assign(mix(c, vec3(1.5, 0.74, 0.27), pow(az, 7)));
   return mix(c, stormCol(az.mul(az), d), air.dust.mul(0.85));
 });
 
@@ -126,35 +127,6 @@ export const veiledNormal = (n: any) => {
 };
 
 /**
- * One rank of far country: x how high the skyline stands in direction dxz (0 to 1), y a number of
- * that mesa's own, z where across the mesa this is (-1 one edge, 1 the other). Each of `cells`
- * bearings round the horizon holds a mesa, a butte or nothing: its own breadth and height, cliffs
- * on a talus skirt, one shoulder a step lower. (Cut from one band of noise at one level, a rank
- * was the same long slab in every view, a wall of one tone standing on the horizon.)
- */
-const mesaRank = (dxz: any, cells: number, seed: number) => {
-  const u = atan(dxz.y, dxz.x).mul(cells / (2 * Math.PI));
-  const c = floor(u);
-  const cw = c.sub(floor(c.div(cells)).mul(cells));
-  const r = (o: number) => fract(sin(cw.mul(12.9898).add(seed * 7.13 + o)).mul(43758.5453));
-  const r1 = r(0.3);
-  const r2 = r(3.1);
-  const r3 = r(7.7);
-  const r4 = r(11.9);
-  const butte = step(0.6, r2);
-  const wd = mix(mix(float(0.1), float(0.3), r3), mix(float(0.03), float(0.07), r3), butte);
-  const H = mix(mix(float(0.42), float(0.8), r4), mix(float(0.5), float(1), r4), butte);
-  const x = fract(u).sub(0.5).sub(r(5.3).sub(0.5).mul(0.14));
-  const ax = abs(x);
-  const cliff = clamp(wd.sub(ax).div(mix(float(0.012), float(0.02), butte)), 0, 1);
-  const step1 = float(1).sub(step(wd.mul(0.5), x.mul(sign(r1.sub(0.5)))).mul(r4.mul(0.25).add(0.08)));
-  const skirt = clamp(wd.mul(1.35).add(0.03).sub(ax).div(wd.mul(0.35).add(0.03)), 0, 1).mul(0.2);
-  const h = max(cliff.mul(step1), skirt).mul(H).mul(step(0.38, r1));
-  return vec3(h, r3, x.div(wd));
-};
-
-/** The whole sky as a background node: sun, streaked cloud, stars, three ranks of far mesas. */
-/**
  * Cloud shadow on the ground: 1 in the open, less under a cloud. One read of the same field the sky's
  * low deck is drawn from, laid out as a sheet 700 m up and drifting with it, so patches of shade a
  * hundred metres or so across cross the mesa with the wind.
@@ -170,6 +142,7 @@ export const cloudShade = Fn(([wp]: any) => {
   return float(1).sub(mix(float(0.22), smoothstep(0.52, 0.68, den), near).mul(0.5));
 });
 
+/** The whole sky as a background node: sun, streaked cloud, stars. (The far mesas are real: farmat.ts.) */
 export const skyBackground = Fn(() => {
   const d = normalize(normalWorldGeometry);
   const az = sunAz(d);
@@ -257,7 +230,10 @@ export const skyBackground = Fn(() => {
         const ly = l ? r.mul(0.95).add(y0) : r.mul(0.3).add(y0);
         const dx = u.sub(lx).mul(w);
         const dy = d.y.sub(ly);
-        const sj = float(1).sub(length(vec2(dx, dy)).div(max(rr, 1e-4)));
+        // (each cloud lies on a base of its own height. On one shared level the heaps of a rank ran
+        // together toward the sun, and their foot was a ruled line across the whole sky.)
+        const foot = lobeRnd(cw, k * 2.3 + 4.4).sub(0.5).mul(y0 * 0.42);
+        const sj = min(float(1).sub(length(vec2(dx, dy.sub(foot))).div(max(rr, 1e-4))), d.y.sub(foot).sub(y0).div(max(rr.mul(0.4), 1e-4)));
         best.assign(max(best, sj));
       }
     }
@@ -265,7 +241,7 @@ export const skyBackground = Fn(() => {
     // line round each lobe: outlined, they were soap bubbles)
     const lump = C0(vec2(brg.mul(24).add(t.mul(0.5)), d.y.mul(4).add(k * 0.37))).r.sub(0.5).mul(0.6)
       .add(C0(vec2(brg.mul(72).add(t.mul(0.9)), d.y.mul(12).add(k * 0.61))).r.sub(0.5).mul(0.3));
-    const inside = smoothstep(0, 0.1, best.add(lump.mul(smoothstep(-0.45, 0.05, best)))).mul(smoothstep(0, 0.004 + k * 0.002, d.y.sub(y0)));
+    const inside = smoothstep(0, 0.1, best.add(lump.mul(smoothstep(-0.45, 0.05, best))));
     // (lit by height in the heap and by the noise, never by which lobe this is: shaded lobe by lobe,
     // every lobe's lower arc was drawn across the cloud, and it was a pile of discs)
     const bill = C0(vec2(brg.mul(40).add(t.mul(0.7)), d.y.mul(7).add(k * 0.23))).r.sub(0.5);
@@ -281,35 +257,11 @@ export const skyBackground = Fn(() => {
   // (in a storm a cloud is a paler or darker patch of the same dust)
   const clS = mix(cl, stormCol(az.mul(az), d).mul(light.mul(0.3).add(0.85)), air.dust.mul(0.85));
   col.assign(mix(col, clS, clA.mul(float(1).sub(disc.mul(0.6)))));
-  // far country
-  const dxz = normalize(d.xz.add(1e-5));
   const hz = horizon(d);
   const el = d.y;
-  const sunSide = sign(dxz.x.mul(air.sunDir.z).sub(dxz.y.mul(air.sunDir.x)));
-  for (let i = 0; i < 3; i++) {
-    const mr = mesaRank(dxz, [41, 29, 19][i], 3.7 + i * 11.3);
-    const h = mr.x;
-    const top = h.mul(0.11).mul(0.5 + i * 0.25).sub(0.001);
-    const m = fall(top.sub(0.0012), top.add(0.0012), el).mul(step(0.0005, h));
-    // A far mesa has faces and beds like a near one: the end of it that is toward the sun is lit
-    // and the other in shade, upright faces break each, and two pale beds run across at heights
-    // of that mesa's own. (As one flat tone each rank was a paper cut-out; with the same two
-    // stripes on every one they were all from one mould. The haze still thins it with distance.)
-    const hN = el.div(0.11 * (0.5 + i * 0.25));
-    const face = smoothstep(0.1, 0.9, sin(dxz.x.mul(83 + i * 17).add(dxz.y.mul(47)).add(i * 2.1)).mul(sin(dxz.y.mul(31 + i * 9).sub(dxz.x.mul(19)))).mul(0.5).add(0.5));
-    const lit = clamp(smoothstep(-0.7, 0.7, mr.z.mul(sunSide)).mul(0.7).add(face.mul(0.3)), 0, 1);
-    const bedAt = mr.y.sub(0.5).mul(0.16);
-    const bed = float(1).sub(smoothstep(0.012, 0.03, abs(hN.sub(bedAt.add(0.3))))).mul(0.55)
-      .add(float(1).sub(smoothstep(0.008, 0.022, abs(hN.sub(bedAt.mul(-1.4).add(0.5))))).mul(0.4))
-      .mul(step(top.mul(0.24), el));
-    const rock0 = mix(vec3(0.2, 0.09, 0.13), vec3(0.42, 0.16, 0.1), az).mul(mr.y.mul(0.24).add(0.88));
-    const rock = mix(rock0.mul(mix(vec3(0.66, 0.62, 0.88), vec3(1.45, 1.24, 1.02), lit)), vec3(0.95, 0.7, 0.6), bed);
-    const mc = mix(rock, hz, 0.86 - i * 0.2).add(vec3(1.3, 0.6, 0.2).mul(pow(az, 6)).mul(smoothstep(top.sub(0.012), top, el)).mul(0.22));
-    col.assign(mix(col, mc, m));
-  }
   // below the horizon: the desert floor lost in dust
   const floorCol = mix(hz.mul(vec3(0.62, 0.5, 0.56)), hz.mul(vec3(0.3, 0.22, 0.34)), fall(-0.4, 0.0, el));
-  // just under the horizon the floor is the far desert's own hazed colour: the desert's sheet stops
+  // just under the horizon the floor is the far plain's own hazed colour: the plain's sheet stops
   // 30 km out, a hair short of the horizon, and a darker floor showed there as a hard line
   const lip = mix(floorCol, hz.mul(0.92), smoothstep(-0.03, -0.004, el));
   col.assign(mix(col, lip, fall(-0.002, 0.002, el)));
