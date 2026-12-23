@@ -15,6 +15,7 @@ import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
+import { inHaven } from './haven-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import type { Rect } from '../../ui/spread-logic';
@@ -833,6 +834,7 @@ export class Mobs implements System, MobHost {
     s.rolling = pl.mode === 'roll';
     s.aiming = g.cam.fpTarget > 0.5;
     s.sheltered = this.atPost(pl.pos);
+    s.haven = inHaven(pl.pos, g.state.save.quests?.mq01?.state === 'active' || g.state.save.quests?.mq01?.state === 'ready');
     s.aboard = this.lineBlind && !!g.trainFight?.aboard;
 
     this.scanT -= dt;

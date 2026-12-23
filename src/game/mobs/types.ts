@@ -25,6 +25,8 @@ export interface PlayerSense {
   aiming: boolean;
   /** Standing at a hitching post: nobody who is not already after them takes notice. */
   sheltered?: boolean;
+  /** In Brasscap's streets, or on the first quest's road: no camp hunts them there (haven-logic.ts). */
+  haven?: boolean;
   /** Aboard the train (a leap between cars included): the ground does not take notice of them going by. */
   aboard?: boolean;
 }
@@ -104,6 +106,8 @@ export interface MobView {
   readonly uid: number;
   readonly def: EnemyDef;
   readonly level: number;
+  /** Its quarry has got to where no camp may hunt: it breaks off. */
+  readonly calledHome?: boolean;
   // ---- self
   readonly x: number;
   readonly y: number;
