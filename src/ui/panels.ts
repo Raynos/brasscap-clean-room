@@ -718,9 +718,8 @@ export class Panels {
     for (const q of conv.turnIns) steps.push({ k: 'reward', q });
     for (const q of conv.offers) steps.push({ k: 'offer', q });
     if (!steps.length) {
-      const npc = getNpc(conv.npc);
-      const idle = npc?.idle ?? [];
-      steps.push({ k: 'line', who: conv.npc, text: idle.length ? idle[Math.floor(Math.random() * idle.length)]! : '…' });
+      // (small talk comes with the conversation: none there, and there is a reason for it)
+      steps.push({ k: 'line', who: conv.npc, text: '…' });
     }
     this.talk = { conv, done, steps, aside, i: 0, shown: 0, t: 0, choice: null };
     this.root.classList.add('talking');

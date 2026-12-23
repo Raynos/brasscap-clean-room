@@ -446,7 +446,7 @@ export class Game {
       g.hud.showBanner(`Level ${level}`, 'You feel the mesa give a little', true);
       // XP arrives on the killing blow, one tick before the director takes
       // the roof. Leave the reward intact without a ring across the shot.
-      if (g.story.director.filming || g.queen.mob?.dead) return;
+      if (g.state.sceneHeld || g.story.director.filming || g.queen.mob?.dead) return;
       g.vfx.glitter(g.player.center(feet), 50);
       g.vfx.ring(g.player.pos, 0.3, 5, 0.7, [6, 4.4, 1.6]);
       g.slow(0.4, 0.35);

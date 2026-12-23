@@ -266,7 +266,8 @@ def street_lamp(k):
 
 @piece('chandelier', seed=9)
 def chandelier(k):
-    """A wagon wheel hung flat on three chains, five lamps round it. The ring it hangs by is at the origin."""
+    """A wagon wheel hung flat on three chains, five lamps round it. The ring it hangs by is at the origin. It is seen
+    from some metres below and never closer, so its links are long ones."""
     k.ground = False
     k.dust_top = 0.25
     R = 0.92
@@ -274,18 +275,18 @@ def chandelier(k):
     ring_eye(k, 0, -0.05, 0.05, 0.013)
     for i in range(3):
         a = i / 3 * math.tau + 0.5
-        chain(k, [(0, -0.09, 0), (math.cos(a) * (R - 0.05), Y + 0.09, math.sin(a) * (R - 0.05))], 0.07, BLACK)
+        chain(k, [(0, -0.09, 0), (math.cos(a) * (R - 0.05), Y + 0.09, math.sin(a) * (R - 0.05))], 0.19, BLACK)
         if k.lod == 2:
             k.tube([(0, -0.09, 0), (math.cos(a) * (R - 0.05), Y + 0.09, math.sin(a) * (R - 0.05))], 0.012, None, 3, 'iron', BLACK, 0.4, 0)
     with k.at(0, Y, 0, rz=math.pi / 2):
         wheel(k, R, 0x6A4028, 12, 0.1, felloe=0.11)
-    n = 9 if k.lod == 0 else 6 if k.lod == 1 else 4
+    n = 7 if k.lod == 0 else 6 if k.lod == 1 else 4
     for i in range(5):
         a = i / 5 * math.tau + 0.2
         with k.at(math.cos(a) * (R - 0.055), Y + 0.05, math.sin(a) * (R - 0.055)):
             if k.lod < 2:
-                k.lathe([(0.05, 0.0), (0.075, 0.012), (0.06, 0.03), (0.034, 0.05), (0.044, 0.07), (0.034, 0.09)] if k.lod == 0 else [(0.07, 0.0), (0.04, 0.08)], n, 'brass', 0x9A6A2C, 0.6, 40)
-            globe(k, [(0.032, 0.085), (0.056, 0.13), (0.05, 0.18), (0.03, 0.24), (0.034, 0.3)] if k.lod == 0 else [(0.034, 0.085), (0.056, 0.15), (0.032, 0.3)] if k.lod == 1 else [(0.05, 0.02), (0.036, 0.3)], n, [HOT[0], HOT[1], HOT[2], HOT[3], v3(1.4, 0.55, 0.16)] if k.lod == 0 else [HOT[0], HOT[1], HOT[3]] if k.lod == 1 else [HOT[1], HOT[3]])
+                k.lathe([(0.05, 0.0), (0.075, 0.015), (0.034, 0.045), (0.04, 0.085)] if k.lod == 0 else [(0.07, 0.0), (0.04, 0.08)], n, 'brass', 0x9A6A2C, 0.6, 40)
+            globe(k, [(0.032, 0.085), (0.056, 0.14), (0.031, 0.23), (0.034, 0.3)] if k.lod == 0 else [(0.034, 0.085), (0.056, 0.15), (0.032, 0.3)] if k.lod == 1 else [(0.05, 0.02), (0.036, 0.3)], n, [HOT[0], HOT[1], HOT[3], v3(1.4, 0.55, 0.16)] if k.lod == 0 else [HOT[0], HOT[1], HOT[3]] if k.lod == 1 else [HOT[1], HOT[3]])
 
 
 @piece('candle', seed=10)

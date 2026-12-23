@@ -328,7 +328,7 @@ def hay_bale(k):
     k.sheet(rows, 'cloth', HAY, closed=True, both=False, limit=30, cols=cols, axis=(1, 0, 0))
     for r_, rev in ((rows[-1], False), (rows[0], True)):
         f = tuple(range(m))
-        k.mesh(r_, [f[::-1] if rev else f], 'cloth', shade(HAY, 0.66))
+        k.mesh(r_, [f[::-1] if rev else f], 'cloth', shade(HAY, 0.46))
     if L2:
         return
     for x in (-0.28, 0.28):
@@ -342,7 +342,8 @@ def hay_bale(k):
         strokes(k, 34, lambda: ((k.r(-0.46, 0.46), 0.47, k.r(-0.2, 0.2)), (0, 1, 0), (0, 0, 1)), along=True)
         for s in (-1, 1):
             strokes(k, 36, lambda: ((k.r(-0.46, 0.46), k.r(0.07, 0.4), s * 0.258), (0, 0, s), (0, 1, 0)), 0.07, 0.2, along=True)
-            strokes(k, 20, lambda: ((s * 0.5, k.r(0.05, 0.4), k.r(-0.19, 0.19)), (s, 0, 0), (0, 1, 0)), 0.03, 0.08)
+            # (the cut end: every stalk is short here, and lies any way)
+            strokes(k, 44, lambda: ((s * 0.5, k.r(0.04, 0.42), k.r(-0.21, 0.21)), (s, 0, 0), (0, 1, 0)), 0.02, 0.07, 0.004)
 
 
 @piece('hay_heap', seed=77)

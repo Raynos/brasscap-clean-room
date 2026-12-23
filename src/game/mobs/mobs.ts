@@ -787,7 +787,7 @@ export class Mobs implements System, MobHost {
     // a daily run is fought for the pay and the loot: the story's quest items were had the first time
     if (m.rule) drops = drops.filter((x) => getItem(x.id)?.kind !== 'quest');
     this.onDrops(m, drops);
-    bus.emit('enemy:killed', { uid: m.uid, defId: d.id, level: m.level, pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, rare: !!d.rareOf, elite: !!d.elite, boss: !!d.boss });
+    bus.emit('enemy:killed', { uid: m.uid, defId: d.id, level: m.level, pos: { x: m.wpos.x, y: m.wpos.y, z: m.wpos.z }, rare: !!d.rareOf, elite: !!d.elite, boss: !!d.boss, camp: m.camp });
     // a rare or better goes down with ceremony
     if (d.boss) {
       g.slow(0.25, 1.4);
@@ -979,7 +979,7 @@ export class Mobs implements System, MobHost {
       cands.push({
         uid: m.uid,
         dist: Math.hypot(m.wpos.x - pp.x, m.wpos.z - pp.z),
-        boss: !!m.def.boss,
+        boss: !!m.def.boss || m.leads,
         held: m.slot,
         idle: m.time - Math.max(m.attackAt, m.slotAt),
         hitAgo: m.time - m.hitAt,
@@ -1039,6 +1039,8 @@ export class Mobs implements System, MobHost {
    * to the right). The ring is now about the drifter himself and small enough to clear every
    * button, so a pointer is plainly his.
    */
+  /** One the drifter has been looking for too long: a steady dart shows the way to it while it is out of the picture, and its plate is up. */
+  pointed: Mob | null = null;
   private updateIncoming(dt: number): void {
     const g = this.game;
     const pp = g.player.pos;
@@ -1055,6 +1057,8 @@ export class Mobs implements System, MobHost {
         if (!edgeWarn(t, onScreen)) continue;
         inc.push({ uid: m.uid, ang: Math.atan2(m.wpos.x - pp.x, m.wpos.z - pp.z) - g.cam.yaw, t });
       }
+      const q = this.pointed;
+      if (q && !q.dead && !inc.some((i) => i.uid === q.uid)) inc.push({ uid: q.uid, ang: Math.atan2(q.wpos.x - pp.x, q.wpos.z - pp.z) - g.cam.yaw, t: WARN_LEAD });
     }
     const struck = this.struck;
     for (let i = struck.length - 1; i >= 0; i--) {

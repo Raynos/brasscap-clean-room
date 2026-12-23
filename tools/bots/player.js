@@ -51,7 +51,8 @@
 
   bus.on('player:died', ({ source }) => {
     P.deaths++;
-    log(`DIED (${source}) at ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)} on ${P.now}`);
+    const hits = taps.filter((t) => t[0].startsWith('HIT') && secs() - t[1] < 15).map((t) => t[0].slice(4)).join(', ');
+    log(`DIED (${source}) with ${tonics()} of healing left, hit by ${hits} at ${f0(pl().x)},${f0(pl().y)},${f0(pl().z)} on ${P.now}`);
   });
   bus.on('quest:accepted', ({ questId }) => log(`took ${questId}`));
   bus.on('quest:completed', ({ questId }) => log(`handed in ${questId}, $${g.state.save.money}`));
@@ -235,9 +236,37 @@
   };
   let side = 1;
   let rolled = '';
+  /** Off a mark painted on the floor, a third of a second after it shows, as eyes and a thumb would. */
+  const lit = new WeakMap();
+  const offMarks = () => {
+    const on = [];
+    for (const b of g.mobs.bombs) {
+      if (!b.live) continue;
+      // (sticks are used again: a longer fuse than last time is a new one)
+      const was = lit.get(b);
+      if (!was || b.fuse > was.fuse + 0.05) lit.set(b, { t: secs(), fuse: b.fuse, blind: Math.random() < 0.12 });
+      else was.fuse = b.fuse;
+      const k = lit.get(b);
+      if (k.blind || secs() - k.t < 0.3 || Math.abs(b.at.y - pl().y) > 3) continue;
+      if (flat(b.at, pl()) < b.radius + 0.8) on.push(b);
+    }
+    if (!on.length) return false;
+    let best = null;
+    for (let i = 0; i < 12; i++) {
+      const [wx, wz] = [Math.sin((i * Math.PI) / 6), Math.cos((i * Math.PI) / 6)];
+      if (!safe(wx, wz, 2.5)) continue;
+      const to = { x: pl().x + wx * 4, z: pl().z + wz * 4 };
+      const clear = Math.min(...g.mobs.bombs.filter((b) => b.live).map((b) => flat(b.at, to) - b.radius));
+      if (!best || clear > best.clear) best = { wx, wz, clear };
+    }
+    if (!best) return false;
+    push(best.wx, best.wz);
+    if (on.some((b) => b.fuse < 0.6 && flat(b.at, pl()) < b.radius)) hands.tap('dodge');
+    return true;
+  };
   /** One beat of a fight with `m`: eye on it, off the line of a blow, hit it. */
   const beat = (m, o = {}) => {
-    if (m.def.boss && secs() - (P.tick ?? -9) > 1) {
+    if ((m.def.boss || m.def.elite) && secs() - (P.tick ?? -9) > 1) {
       P.tick = secs();
       (P.boss ??= []).push([f0(secs()), m.def.id, f0(m.hp), m.maxHp, m.mem.phase ?? 0, f0(g.state.hp), +(m.wpos.distanceTo(pl())).toFixed(1), sees(m) ? 1 : 0, +g.story.clock.toFixed(1)]);
       if (P.boss.length === 1 || P.boss.at(-2)[1] !== m.def.id) log(`fights ${m.def.id} (level ${m.level}, ${m.maxHp} hp) wearing ${JSON.stringify(g.state.save.equipped)}`);
@@ -248,6 +277,7 @@
     const gun = !!g.state.weapon('ranged');
     if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
     const [dx, dz] = [m.wpos.x - p.x, m.wpos.z - p.z];
+    if (!o.melee && offMarks()) return;
     // the blow you can see coming
     for (const x of g.mobs.list) {
       if (x.dead || !x.aggro || x.wpos.distanceTo(p) > 24) continue;
@@ -336,6 +366,33 @@
     }
     still();
     await alive();
+    await mend();
+  };
+  /** The heal in the bags, tonics only. */
+  const tonics = () => g.state.save.bags.reduce((n, b) => n + (P.item?.(b?.id)?.heal ?? 0) * (b?.count ?? 0), 0);
+  /** After a fight, as anybody does: a drink, or something to eat, before walking on into the next. */
+  const mend = async () => {
+    const low = () => g.state.hp < g.state.maxHp * 0.7 && !g.state.dead && !aggro(24).length && !g.story.director.scene;
+    let ate = 0;
+    for (let t = 0; t < 14 && low(); t++) {
+      still();
+      if (tonics()) hands.tap('heal');
+      const i = g.state.save.bags.findIndex((b) => P.item?.(b?.id)?.healOverTime);
+      if (i < 0 && !tonics()) return;
+      if (i >= 0 && ate < 3 && !g.rpg.panels.isOpen && !g.train.riding) {
+        ate++;
+        const id = g.state.save.bags[i].id;
+        hands.tap('bags');
+        await sleep(500);
+        hands.click(pn(`[data-act="pick"][data-arg="${i}"]`));
+        await sleep(250);
+        hands.click(pn(`[data-act="use"][data-arg="${id}"]`));
+        await sleep(250);
+        hands.click(pn('[data-act="close"]'));
+        await sleep(400);
+      }
+      for (let k = 0; k < 20 && low(); k++) await sleep(150);
+    }
   };
   const alive = async () => {
     if (!g.state.dead) return false;
@@ -604,6 +661,50 @@
     return false;
   };
 
+  /** Before a job, with money in hand and little left to drink: to whoever sells tonics nearest. */
+  const provision = async () => {
+    const SELL = ['shop_doc', 'shop_general', 'shop_candlewick'];
+    const lvl = g.state.level;
+    if (g.train.riding || tonics() > g.state.maxHp * 1.5 || g.state.save.money < 120 || secs() - (P.shopped ?? -999) < 240) return;
+    P.shopped = secs();
+    const by = (n) => Math.hypot(n.pos.x - pl().x, (n.pos.y - pl().y) * 3, n.pos.z - pl().z) + (n.def.shop === 'shop_general' ? 40 : 0);
+    const who = g.rpg.npcs.list.filter((n) => SELL.includes(n.def.shop) && !(n.def.shop === 'shop_candlewick' && lvl < 13)).sort((a, b) => by(a) - by(b))[0];
+    if (!who || by(who) > 700) return;
+    const at0 = tonics();
+    if (!(await goto(() => ({ x: who.pos.x, y: who.pos.y, z: who.pos.z }), 2, { max: 300 }))) return;
+    for (let t = 0; t < 40 && !g.rpg.panels.isOpen; t++) {
+      const [dx, dz] = [who.pos.x - pl().x, who.pos.z - pl().z];
+      turn(Math.atan2(dx, dz), -0.05, 0.6);
+      if (Math.hypot(dx, dz) > 1.7) push(dx, dz, 0.5);
+      else still();
+      await press((it) => it.id === `npc:${who.def.id}`);
+      await sleep(60);
+    }
+    still();
+    await sleep(500);
+    hands.click(pn('[data-act="trade"]'));
+    await sleep(500);
+    const had = g.state.save.money;
+    for (const [id, need] of [['tonic_great', 16], ['tonic_strong', 11], ['tonic', 6], ['tonic_small', 1]]) {
+      if (lvl < need) continue;
+      const row = pn(`[data-act="stock"][data-arg="${id}"]`);
+      if (!row) continue;
+      hands.click(row);
+      await sleep(250);
+      // (no more than a third of what he has)
+      for (let n = 0; n < 6 && g.state.save.money > had * 0.67 + P.item(id).price; n++) {
+        hands.click(pn('[data-act="buy"]'));
+        await sleep(220);
+      }
+      break;
+    }
+    for (let k = 0; k < 6 && g.rpg.panels.isOpen; k++) {
+      hands.click(pn('[data-act="close"]'));
+      await sleep(300);
+    }
+    log(`bought at ${who.def.shop}: $${had - g.state.save.money}, ${at0} to ${tonics()} of healing in the bags`);
+  };
+
   /** Between fights: wear what is better, from the bags, by the buttons. */
   const dress = async () => {
     const slots = { melee: 'dmg', ranged: 'dmg', hat: 'armor', coat: 'armor', boots: 'armor', charm: 'armor', tool: 'dmg', thrown: 'dmg' };
@@ -817,6 +918,28 @@
   };
 
   /** Off the train where it slows for the Halt, onto the side with ground beside it. */
+  /** Up to the cab, open her up, and ease off for the last of the way: she never stops, so he steps down at a walk. */
+  const drive = async (id, oi, w) => {
+    const t0 = secs();
+    while (at(id) === oi && g.train.riding && !g.state.dead && secs() - t0 < 400) {
+      if (g.train.riding !== g.train.loco) {
+        await roofs(1, () => at(id) !== oi || g.train.riding === g.train.loco, 90);
+        continue;
+      }
+      if (!g.train.driving) {
+        const it = g.rpg.interact.get('train:throttle');
+        if (it) push(it.pos.x - pl().x, it.pos.z - pl().z, 0.6);
+        await press((x) => x.id === 'train:throttle');
+        await sleep(300);
+        continue;
+      }
+      hands.stick(0, flat(w, pl()) < 200 ? -1 : 1);
+      await sleep(100);
+    }
+    still();
+    log(`drove ${f0(secs() - t0)} s, ${f0(flat(w, pl()))} m from the mark at ${g.train.speed.toFixed(1)} m/s`);
+    return at(id) !== oi;
+  };
   const leaveTrain = async () => {
     const t0 = secs();
     if (g.train.driving) hands.tap('dodge');
@@ -1035,6 +1158,7 @@
     const w = wpOf(id);
     switch (o.type) {
       case 'reach':
+        if (g.train.riding && w) return drive(id, oi, w);
         return goto(w, Math.max(2, (o.radius ?? 12) * 0.6), { max: 500, until: () => at(id) !== oi, dy: 9 });
       case 'talk':
         return talk(o.npc);
@@ -1110,7 +1234,10 @@
           const who = { rim: 'amos', dollar: 'amos' }[key.slice(6)];
           const n = who && g.rpg.npcs.get(who);
           if (n) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 500, until: () => g.story.director.scene });
-          else await fight(20);
+          else if (w && flat(w, pl()) > 12) {
+            if (g.train.riding) await leaveTrain();
+            await goto(w, 2.5, { max: 500, until: () => g.story.director.scene });
+          } else await fight(20);
           still();
           const asked = secs();
           for (let t = 0; t < 700 && at(id) === oi; t++) {
@@ -1218,8 +1345,9 @@
           return;
         }
         if (id !== 'mq01') await dress();
+        if (id !== 'mq01' && !g.state.dead && !aggro().length) await provision();
         const oi = at(id);
-        if (g.train.riding && (s !== 'active' || !['mq08', 'mq13'].includes(id))) await leaveTrain();
+        if (g.train.riding && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
         else if (s === 'available') await talk(def.giver);
         else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);

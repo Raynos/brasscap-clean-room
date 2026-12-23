@@ -16,6 +16,14 @@ const quest = (g, id, step) => {
   for (let i = 1; i <= step; i++) q.scripts(def.onStep?.[i]);
 };
 
+// These stands hand control back to a live boss. Start a fresh fight at the
+// level of the quest, with the same loadout as the new save.
+const fight = (g, id, step) => {
+  g.state.save.level = g.rpg.quests.def(id).level;
+  g.state.revive();
+  quest(g, id, step);
+};
+
 // Start at the middle of the hunt's own surveyed span. For the last shot
 // take the real kill, so both the quest and the dead body's clock are running.
 const trestle = async (g, kill) => {
@@ -47,35 +55,46 @@ const STANDS = {
   },
   falls: {
     car: true,
-    frames: [0.24, 1.14, 1.87, 2.61, 3.45, 4.29, 4.73, 6.94],
+    frames: [0.24, 1.14, 1.9, 2.62, 3.35, 4.05, 4.68, 6.94],
     title: '14  She falls (quest 13)', query: 'new&opening=none&peace', settle: 0.8,
     async setup(g) { await trestle(g, true); },
   },
   scales: {
-    again: true, settle: 0.8,
+    settle: 3.2,
     frames: [0.72, 2.76, 4.27, 6.5, 8.45, 9.53],
-    title: '10  The wall has scales (quest 11)', query: 'new&opening=none&poi=pump_house',
+    title: '10  The wall has scales (quest 11)', query: 'new&opening=none&poi=pump_house&peace',
     async setup(g) {
-      quest(g, 'mq11', 5);
+      // The previous objective cleared the pump floor. Approach the actual
+      // spindle and use its prompt, so the shot depends on the live event.
+      quest(g, 'mq11', 4);
+      g.rpg.props.refresh();
+      const wheel = g.rpg.interact.get('main_pump'), p = wheel.pos;
+      g.player.teleport(p.x - 1.45, p.y + 0.12, p.z, Math.PI / 2);
+      await until(() => g.player.grounded);
+      const { x, y, z } = g.player.pos;
+      if (g.rpg.interact.pick(x, y, z, 1, 0) !== wheel) throw Error('wheel out of reach');
+      wheel.use();
       await playing(g, 'scales');
     },
     also(g) { return g.state.getFlag('script:pumps:running') ? [] : ['the pumps are off']; },
   },
   crowe: {
-    again: true,
-    frames: [0.63, 2.51, 3.58, 5.42, 7.72, 10.52, 11.59],
+    settle: 0.8,
+    frames: [0.63, 1.48, 2.51, 3.58, 5.42, 7.72, 10.52, 11.59],
     title: '11  Tinplate Crowe (quest 12)', query: 'new&opening=none&poi=mother_lode',
     async setup(g) {
       g.player.teleport(386, 6.1, 422, Math.PI / 2);
-      quest(g, 'mq12', 7);
+      fight(g, 'mq12', 7);
       await playing(g, 'crowe');
     },
   },
   wakes: {
-    again: true, settle: 0.8,
+    // After the fight and Sam's conversation the chamber is clear. Give
+    // the game's exposure time to adapt to the mine after the street cut.
+    again: true, settle: 3.2,
     frames: [1.48, 5.46, 6.31, 7.44, 8.61, 9.47, 11.88, 14.85],
     title: '12  She wakes (quest 12)',
-    query: 'new&opening=none&poi=mother_lode',
+    query: 'new&opening=none&poi=mother_lode&peace',
     async setup(g) {
       g.player.teleport(392, 6.1, 424, 0);
       quest(g, 'mq12', 10);
@@ -127,28 +146,26 @@ const STANDS = {
     },
   },
   deacon: {
-    again: true,
     frames: [0.54, 1.65, 3.75, 5.42],
     title: '5  The Deacon (quest 5, yields)',
     query: 'new&opening=none&poi=mission',
     // (awake, he comes for you)
     settle: 1.5,
     async setup(g) {
-      quest(g, 'mq05', 5);
+      fight(g, 'mq05', 5);
       g.player.teleport(88.4, 336.2, 219.2, Math.PI / 2);
       g.cam.yaw = Math.PI / 2;
       await playing(g, 'deacon');
     },
   },
   bess: {
-    again: true,
     car: true,
     frames: [0.98, 2.64, 3.62, 4.56],
     title: '8  Boiler Bess (quest 8, yields)',
     query: 'new&opening=none',
     settle: 1.5,
     async setup(g) {
-      quest(g, 'mq08', 3);
+      fight(g, 'mq08', 3);
       const tender = g.train.vehicles[1];
       const v = g.player.pos.clone();
       g.train.toWorld(tender, v.set(0, 2.8, -2.4), v);
@@ -157,13 +174,12 @@ const STANDS = {
     },
   },
   hobb: {
-    again: true,
     frames: [1.01, 2.23, 3.56, 5.48],
     title: '9  Ma Hobb (quest 9, yields)',
     query: 'new&opening=none&poi=houses_river',
     settle: 1.5,
     async setup(g) {
-      quest(g, 'mq09', 3);
+      fight(g, 'mq09', 3);
       g.player.teleport(90, 18.3, 331, -Math.PI / 2);
       g.cam.yaw = -Math.PI / 2;
       await playing(g, 'hobb');
