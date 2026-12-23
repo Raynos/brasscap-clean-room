@@ -14,6 +14,8 @@ const deacon='boss_deacon',bess='boss_bess',hobb='boss_ma_hobb',crowe='boss_crow
 const gun='tin_gunhand',rifle='tin_rifleman',rust='rustler_gun';
 const hero=(action,times)=>take('drifter',action,times);
 const shots={
+  release:[[bess,1.4],[crowe,1.2],[deacon,2.65]].map(([id,t])=>take(id,id===deacon?'bell':'steam',[0,.15,t*.43,t*.68,t-.08,t,t+.09,t+.24])),
+  profile:[boss(deacon,'bell',1.55),boss(bess,'steam'),boss(crowe,'charge'),boss(hobb,'kegs',1.8)],
   bess:[boss(bess,'slam',1.2),boss(bess,'heavy'),boss(bess,'coals')],
   crowe:[boss(crowe,'charge'),boss(crowe,'slam',1.1),boss(crowe,'shot')],
   deacon:[boss(deacon,'shot'),boss(deacon,'fan'),boss(deacon,'bell',1.55)],
@@ -35,7 +37,7 @@ const shots={
 function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildWeapon,fairAttack,reactionOf,Mob) {
   const T=A.THREE,g=A.g,p=g.player;
   const tick=g.cam.update.bind(g.cam);
-  let body,h,anim,clock,action,ground,gun,who,corpse;
+  let body,h,anim,clock,action,ground,gun,who,corpse,profile,baseline,release;
   g.cam.update=(dt,pl)=>{
     tick(dt,pl);
     if(g.combat.held)g.combat.held.mesh.visible=false;
@@ -52,6 +54,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     body=def?new HumanBody(def,19):null;
     h=body?.human??models[id];
     anim=body?.anim??new HumanAnim(h);
+    if(baseline)anim.fight=undefined;
     if(!body){anim.loose=1;anim.seed=17}
     h.root.position.copy(flat);h.root.rotation.y=0;
     g.gfx.scene.add(h.root);
@@ -87,7 +90,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(act==='holster'||act==='reload')anim.aim=1;
     for(let i=0;i<90;i++)body?body.update(1/60):anim.update(1/60);
     clock=0;
-    const windup=times.at(-1);
+    const windup=release?times[5]:times.at(-1);
     if(act==='draw'){new BodyDraw(h,anim).draw(gun);anim.aim=1}
     if(act==='holster'){new BodyDraw(h,anim).away(gun,()=>gun.mesh.removeFromParent());anim.aim=0}
     if(act==='sabre')anim.play('slash_1',{land:{at:.275,hit:.35}});
@@ -105,7 +108,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(['heavy','slam','slash','coals','throw','charge','shot','fan'].includes(act)){
       const kind={slam:'aoe',slash:'melee',heavy:'melee',coals:'spit',fan:'shot'}[act]??act;
       body.attack(fairAttack({kind,anim:act,windup,shots:act==='fan'?6:id==='boss_crowe'?2:3,fuse:1.6}));
-      if(kind==='shot')body.aim(1,0);
+      if(kind==='shot'){body.signal?.(act,windup);body.aim(1,0)}
     }
     if(marks[act])body.signal?.(marks[act],windup);
     if(act==='retreat')body.aim(1,0);
@@ -139,6 +142,8 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(action==='roll'){angle=-1.16;d=3.56;up=.84}
     if(action==='landing'){angle=-1.06;d=3.13}
     if(action==='sabre'){angle=-.27;d=3.72}
+    if(release){angle=who==='boss_bess'?2.31:who==='boss_crowe'?-1.06:.76;d=2.98;rise=.16}
+    if(profile){angle=-Math.PI/2;d=4.04;rise=.1}
     at.y+=up*s;at.z+=ahead*s;
     const from=at.clone().add(new T.Vector3(d*Math.sin(angle)*s,rise,d*Math.cos(angle)*s));
     g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:53,fovTall:53,fixed:true,blend:0});
@@ -148,6 +153,9 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
   window.sheet=document.createElement('canvas');
   const ctx=sheet.getContext('2d');
   window.board=(name,rows)=>{
+    release=name.startsWith('release');
+    profile=name.startsWith('profile');
+    baseline=name.endsWith('before');
     sheet.width=8*166;sheet.height=rows*380+44;
     ctx.fillStyle='#1c1715';ctx.fillRect(0,0,sheet.width,sheet.height);
     ctx.fillStyle='#ffe2b2';ctx.font='bold 22px system-ui';
