@@ -3,7 +3,9 @@
 // views, memory over it all. NOT a phone: this Mac's graphics chip, no heat, no
 // memory pressure. The machine's load is noted beside every timing.
 //   node docs/v3/checks/phone.mjs [load] [tour] [views] [--mins=10] [--slow=4] [--tag=name]
-//   load --net=1.6: only that line speed (Mbit/s), the CPU slowed from before the title. It needs a build, and lib/serve.mjs up.
+//   load            the computing: CPU 4x from before the title, no line limit, three samples (goal: under 12 s from the choice)
+//   load --net=1.6  the slow line, the same way; --times=n samples; --all: this Mac and every line speed
+//   Either needs a build and lib/serve.mjs up. startup.mjs --five is the separate gate at full speed, on a quiet machine.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -21,45 +23,59 @@ const FILE = join(OUT, 'phone.json');
 const put = (id, v) => { const all = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}; all[id + (TAG ? '_' + TAG : '')] = v; writeFileSync(FILE, JSON.stringify(all, null, 1)); console.log(`${id} [load ${load()}]`, JSON.stringify(v).slice(0, 1800)); };
 const METER = readFileSync(join(HERE, 'meter.js'), 'utf8') + `
 ;(() => { const raf = requestAnimationFrame.bind(window); let last = 0; window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); const b = performance.now(); if (b - a > 0.3) { __m.frames.push([+(t - last).toFixed(2), +(b - a).toFixed(2)]); last = t; __m.endFrame(); } }); })();`;
-const B = await launch();
-for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B.close(); process.exit(130); });
+let B = null; // the tour's and the views' browser: opened only for them, so nothing idles beside a load being timed
+let timed = null; // the load's own, one to a sample
+for (const s of ['SIGINT', 'SIGTERM']) process.on(s, async () => { await B?.close(); await timed?.close(); process.exit(130); });
 const q = (xs, p) => { if (!xs.length) return null; const s = [...xs].sort((a, b) => a - b); return +s[Math.min(s.length - 1, Math.floor(p * s.length))].toFixed(1); };
 const pace = (fr, gpu) => { const iv = fr.map((f) => f[0]).filter((v) => v > 0 && v < 2000), js = fr.map((f) => f[1]); const secs = iv.reduce((a, b) => a + b, 0) / 1000; return { frames: iv.length, fps: +(iv.length / secs).toFixed(1), gapP50: q(iv, 0.5), gapP95: q(iv, 0.95), gapP99: q(iv, 0.99), worst: q(iv, 1), over20: +((iv.filter((v) => v > 20).length / iv.length) * 100).toFixed(1), over50: iv.filter((v) => v > 50).length, jsP10: q(js, 0.1), jsP50: q(js, 0.5), jsP95: q(js, 0.95), gpuP10: q(gpu.map((g) => g[0]), 0.1), gpuP50: q(gpu.map((g) => g[0]), 0.5), gpuP95: q(gpu.map((g) => g[0]), 0.95) }; };
 
 try {
   if (on('load')) {
+    // Agreed with Review: the CPU slowed from before the page opens, both clocks (from opening, from the
+    // choice), to the first game frame, three samples and the middle one, the machine's load beside each.
+    const NET = opt('net', '0'), TIMES = Number(opt('times', 3));
+    const lines = args.includes('--all') ? [[1, 0], [SLOW, 0], [SLOW, 50], [SLOW, 10], [SLOW, 1.6]] : [[SLOW, Number(NET)]];
     const out = [];
-    for (const [name, slow, net] of [['this Mac', 1, 0], [`CPU ${SLOW}x slower`, SLOW, 0], [`CPU ${SLOW}x, 50 Mbit/s`, SLOW, 50], [`CPU ${SLOW}x, 10 Mbit/s`, SLOW, 10], [`CPU ${SLOW}x, 1.6 Mbit/s`, SLOW, 1.6]]) {
-      if (opt('net', '') && Number(opt('net')) !== net) continue;
-      const own = await launch(); // (a stranger's: no save, nothing kept)
-      const P = await own.page({ screen: 'phone', clock: false, slow, before: METER });
-      await P.send('Network.enable');
-      await P.send('Network.setCacheDisabled', { cacheDisabled: true });
-      if (net) await P.send('Network.emulateNetworkConditions', { offline: false, latency: net > 10 ? 40 : 150, downloadThroughput: (net * 1e6) / 8, uploadThroughput: 1e6 });
-      await fetch(BASE + '__count', { method: 'POST' });
-      const t0 = Date.now();
-      // the way a player comes in: the title, New game, a drifter, the train
-      const when = {};
-      let titleFiles = [];
-      await P.front({ hold: false, at: async (n) => { when[n] = Date.now() - t0; if (n === 'title') titleFiles = await (await fetch(BASE + '__count')).json(); } });
-      const files = await (await fetch(BASE + '__count')).json();
-      const mb = (fs) => +(fs.reduce((a, f) => a + (f[1] > 404 ? f[1] : 0), 0) / 1e6).toFixed(2);
-      out.push({ name, titleMs: when.title, titleMb: mb(titleFiles), chosenMs: when.who, playableMs: when.game, waitMs: when.game - when.who, load: load(), files: files.length, mb: mb(files) });
-      if (slow === 1) {
-        // as a host would send it: each file squeezed as Cloudflare or GitHub Pages do
-        let gz = 0, br = 0;
-        const top = [];
-        for (const [u, n] of files) { const f = join(ROOT, 'dist', u === '/' ? 'index.html' : u); if (n === 404 || !existsSync(f)) continue; const d = readFileSync(f); const zip = /\.(js|css|html|json|bin|svg)$/.test(f); const z = zip ? gzipSync(d, { level: 6 }).length : n; gz += z; br += zip ? brotliCompressSync(d, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length : n; top.push([u, +(n / 1e6).toFixed(2), +(z / 1e6).toFixed(2)]); }
-        out[0].gzipMb = +(gz / 1e6).toFixed(1); out[0].brotliMb = +(br / 1e6).toFixed(1); out[0].top = top.sort((a, b) => b[2] - a[2]).slice(0, 12);
+    for (const [slow, net] of lines) {
+      const name = `simulated phone, CPU ${slow}x${net ? `, ${net} Mbit/s` : ', no line limit'}`, runs = [];
+      for (let i = 0; i < TIMES; i++) {
+        const own = (timed = await launch()); // (a stranger's: no save, nothing kept)
+        try {
+          const P = await own.page({ screen: 'phone', clock: false, slow, before: METER });
+          await P.send('Network.enable');
+          await P.send('Network.setCacheDisabled', { cacheDisabled: true });
+          if (net) await P.send('Network.emulateNetworkConditions', { offline: false, latency: net > 10 ? 40 : 150, downloadThroughput: (net * 1e6) / 8, uploadThroughput: 1e6 / 8 });
+          await fetch(BASE + '__count', { method: 'POST' });
+          const before = load(), t0 = Date.now(), when = {};
+          let titleFiles = [];
+          // the way a player comes in: the title, New game, a drifter, the train
+          await P.front({ hold: false, at: async (n) => { when[n] = Date.now() - t0; if (n === 'title') titleFiles = await (await fetch(BASE + '__count')).json(); } });
+          const files = await (await fetch(BASE + '__count')).json();
+          const mb = (fs) => +(fs.reduce((a, f) => a + (f[1] > 404 ? f[1] : 0), 0) / 1e6).toFixed(2);
+          // the stages of the start, if the page marks them: milliseconds from its opening
+          const stages = await P.eval("performance.getEntriesByType('mark').slice(0, 60).map((m) => [m.name, Math.round(m.startTime)])");
+          runs.push({ titleMs: when.title, titleMb: mb(titleFiles), chosenMs: when.who, playableMs: when.game, waitMs: when.game - when.who, loadBefore: before, loadAfter: load(), files: files.length, mb: mb(files), stages, lines: P.lines.slice(0, 6) });
+          console.log(name, JSON.stringify(runs.at(-1)));
+          if (!out.length && !i) out.push({ name });
+          if (out.length === 1 && !i && !out[0].top) {
+            // as a host would send it: each file squeezed as Cloudflare or GitHub Pages do
+            let gz = 0, br = 0;
+            const top = [];
+            for (const [u, n] of files) { const f = join(ROOT, 'dist', u === '/' ? 'index.html' : u); if (n === 404 || !existsSync(f)) continue; const d = readFileSync(f); const zip = /\.(js|css|html|json|bin|svg)$/.test(f); const z = zip ? gzipSync(d, { level: 6 }).length : n; gz += z; br += zip ? brotliCompressSync(d, { params: { [constants.BROTLI_PARAM_QUALITY]: 5 } }).length : n; top.push([u, +(n / 1e6).toFixed(2), +(z / 1e6).toFixed(2)]); }
+            out[0].gzipMb = +(gz / 1e6).toFixed(1); out[0].brotliMb = +(br / 1e6).toFixed(1); out[0].top = top.sort((a, b) => b[2] - a[2]).slice(0, 12);
+          }
+        } finally { timed = null; await own.close(); }
       }
-      out.at(-1).lines = P.lines.slice(0, 6);
-      await own.close();
-      console.log(JSON.stringify(out.at(-1)));
+      const mid = [...runs].sort((a, b) => a.waitMs - b.waitMs)[runs.length >> 1];
+      const row = out.find((o) => o.name === name) ?? (out.push({ name }), out.at(-1));
+      Object.assign(row, { middle: { titleMs: mid.titleMs, waitMs: mid.waitMs, playableMs: mid.playableMs }, waits: runs.map((r) => [r.waitMs, r.loadBefore, r.loadAfter]), runs });
+      console.log('MIDDLE', name, JSON.stringify(row.middle), 'waits [ms, load before, load after]', JSON.stringify(row.waits));
     }
     put('load', out);
   }
 
   if (on('tour') || on('views')) {
+    B = await launch();
     const P = await B.page({ screen: 'phone', clock: false, slow: SLOW, before: METER });
     await P.send('Performance.enable', { timeDomain: 'threadTicks' });
     await P.open('play&opening=none&lvl=8&gear&horse', { hold: false, frames: 30 });
@@ -154,4 +170,4 @@ try {
     put('lost', await P.eval('__m.lost'));
     await P.close();
   }
-} finally { await B.close(); }
+} finally { await B?.close(); }
