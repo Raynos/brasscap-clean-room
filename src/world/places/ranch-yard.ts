@@ -5,7 +5,8 @@ import { BARN_PATH } from '../roads';
 import { lariat } from './bell-front';
 import { fall, skirt } from './scree';
 import { turned } from './furniture';
-import { wire } from '../props/joinery';
+import type { MeshBuilder, Col } from '../../chars/build';
+import { baulk, quad, wire, type V3 } from '../props/joinery';
 
 function hoofprints(d: Dresser): void {
   const r = new Rng(1701);
@@ -34,9 +35,43 @@ function hoofprints(d: Dresser): void {
   }
 }
 
+// Fresh wood where the axe clipped the head of the post.
+export function ranchPost(m: MeshBuilder, x: number, y: number, z: number): void {
+  baulk(m, [x, y - 0.039, z], [x, y + 0.013, z], 0.174, 0.164, 0xfac578, { caps: 2, arris: true });
+}
+
+// A strip of broken heartwood below the worn upper edge. The bevel and
+// the grain follow both the fall of the ground and each timber's own lean.
+export function ranchRail(m: MeshBuilder, a: V3, b: V3, col: Col): void {
+  const dx = b[0] - a[0], dz = b[2] - a[2];
+  const length = Math.hypot(dx, dz), rise = b[1] - a[1];
+  m.push().translate(...a).rotate(0, Math.atan2(-dz, dx), 0);
+  baulk(m, [0, 0, 0], [length, rise, 0], 0.094, 0.112, col, { arris: true });
+  m.grainPush(1, length, rise, 0);
+  for (const side of [-1, 1]) {
+    const at = (t: number, h: number, z = 0.049): V3 => [length * t, h + rise * t, z * side];
+    m.poly([at(0, 0.035), at(1, 0.035), at(1, 0.058, 0.032), at(0, 0.058, 0.032)], 0xffc974, 0, 0, true);
+    const r = new Rng(Math.floor(a[1] * 1000 + b[0] * 23));
+    for (let i = 0; i < 4; i++) {
+      const start = r.next() * 0.62, end = start + r.range(0.12, 0.36);
+      const y = i * 0.016 - 0.029;
+      m.poly([at(start, y), at(start + 0.1, y + 0.008), at(end, y + 0.002)], i % 2 ? 0x352032 : 0xb88751, 0, 0, true);
+    }
+  }
+  m.grainPop();
+  m.pop();
+}
+
 function hitch(d: Dresser): void {
   // The travel marker is set three metres west and south of the landmark.
   d.place(427, 253, 5 * Math.PI / 4, m => {
+    // Keep the brass travel plate clear between the two worn lengths.
+    m.grainPush(1, 1, 0, 0);
+    for (const [a, b] of [[-1.22, -0.12], [0.12, 1.21]] as const) {
+      quad(m, [a, 0.993, 0.079], [b, 0.993, 0.079], [b, 1.033, 0.048], [a, 1.033, 0.048], 0xab6436, 0xc29157, 0xffcc7c, 0xffbf65);
+      m.poly([[a, 0.964, 0.078], [b, 0.972, 0.078], [a + 0.29, 0.979, 0.079]], 0x774531, 0, 0, true);
+    }
+    m.grainPop();
     m.push().translate(0.61, 1.05, 0);
     lariat(m);
     m.pop();
