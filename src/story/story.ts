@@ -6,6 +6,7 @@
 // GameLens is the only thing here that touches the camera. The Solid lane's
 // camera director replaces that one class.
 import * as THREE from 'three';
+import { disposeTree } from '../render/dispose';
 import { bus } from '../core/events';
 import type { Game, System } from '../game/game';
 import type { Shot } from '../game/director-logic';
@@ -405,8 +406,9 @@ export class Story implements System, Stage {
     };
     fall();
     this.later(40, () => {
-      hat.removeFromParent();
-      if (this.hat === hat) this.hat = null;
+      if (this.hat !== hat) return;
+      disposeTree(hat);
+      this.hat = null;
     });
   }
 

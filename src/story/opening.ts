@@ -4,6 +4,7 @@
 // kept off. Until the hand on the cord has been seen nobody dies and nobody
 // leaves: a fall is caught. Then Bess, the river, and Sato's bank.
 import * as THREE from 'three';
+import { disposeTree } from '../render/dispose';
 import { bus } from '../core/events';
 import type { Game } from '../game/game';
 import type { Mob } from '../game/mobs/mob';
@@ -147,9 +148,10 @@ export class Opening {
   }
 
   private douse(): void {
+    // All posts share the same three meshes' geometry and two materials.
+    if (this.lanterns.length) disposeTree(this.lanterns[0]!.post);
     for (const l of this.lanterns) {
       l.post.removeFromParent();
-      for (const m of l.post.children) (m as THREE.Mesh).geometry.dispose();
       lights.remove(l.light);
     }
     this.lanterns.length = 0;
@@ -327,8 +329,7 @@ export class Opening {
   private storm(on: boolean): void {
     const g = this.g;
     if (!on) {
-      this.rain?.removeFromParent();
-      this.rain?.geometry.dispose();
+      if (this.rain) disposeTree(this.rain);
       this.rain = null;
       g.gfx.fx.exposure = 1;
       g.gfx.fx.desat = 0;

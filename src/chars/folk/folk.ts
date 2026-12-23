@@ -175,6 +175,8 @@ export class Folk implements Humanoid {
   /** for whoever takes this person out of the world */
   dispose(): void {
     this.gone = true;
+    this.iron.geometry.dispose();
+    this.rig.skeleton.dispose();
     this.letGo();
     for (const l of Object.values(this.levels)) for (const m of l) m.geometry.dispose();
     for (const m of Object.values(this.mats)) m.dispose();

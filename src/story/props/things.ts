@@ -130,6 +130,7 @@ export function cuff(open = 0, r = 0.0385): THREE.Group {
           out[3] = 0.42 + 0.4 * e;
         },
       });
+      geo.userData.kept = true;
       cuffs.set(key, geo);
     }
     return new THREE.Mesh(geo, metal());
