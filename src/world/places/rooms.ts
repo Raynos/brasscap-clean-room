@@ -265,7 +265,17 @@ export function hollow(d: Dresser, s: HollowSpec): void {
       skin(m, width + T, fl - 0.12, top + 0.06, [...holes, ...doors]);
       if (shadow) {
         shadow.push().setMatrix(m.matrix());
-        skin(shadow, width + T, fl - 0.12, top + 0.06, [...holes, ...doors]);
+        // The upper street windows project to the piano wall. Keep their
+        // blinds and sashes or the panes merge into two white patches.
+        const windows = holes.map(o => o.blind === undefined ? o : { ...o, y1: o.blind });
+        skin(shadow, width + T, fl - 0.12, top + 0.06, [...windows, ...doors]);
+        if (pz === -T) for (const o of holes) {
+          if (o.y0 < 3.75) continue;
+          const mid = (o.x0 + o.x1) / 2;
+          const cross = o.y0 + (o.y1 - o.y0) * 0.52;
+          pane(shadow, mid - 0.02, mid + 0.02, o.y0, o.y1, -0.06, def.trim);
+          pane(shadow, o.x0, o.x1, cross - 0.07, cross + 0.07, -0.06, def.trim);
+        }
         shadow.pop();
       }
       m.pop();
@@ -526,7 +536,7 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
     const k = Math.min(a, b) * 0.4 + a * b * 0.6;
     // The gallery shades the stair and stock behind the Brass Bell's open door.
     const stair = def === ROOMS.saloon && ly < 3.6 ? Math.min(1, Math.max(0, -lx / 4), Math.max(0, -lz / 4)) : 0;
-    const q = k * (0.7 + 0.3 * e) * (1 - stair * 0.68);
+    const q = k * (0.7 + 0.3 * e) * (1 - stair * 0.52);
     if (over) {
       for (let j = 0; j < 3; j++) m.col[k0 + j] = m.col[k0 + j]! * q * 0.42 * TINT[j]!;
       continue;
@@ -591,12 +601,12 @@ const SHERIFF_BARRED = [-3.5, -2.4, -1.3];
 
 const ROOMS: Record<RoomKind, RoomDef> = {
   saloon: {
-    wall: 0x606e62, dado: 0x4b2428, trim: 0x633922, floor: 0x674635, ceiling: 0x493132, beams: 0x5b3828, rail: 1.05, boards: 'batten', sides: 'upper', open: [-1.76, -6, -10.24],
+    wall: 0x606e62, dado: 0x4b2428, trim: 0x633922, floor: 0x73513d, ceiling: 0x493132, beams: 0x5b3828, rail: 1.05, boards: 'batten', sides: 'upper', open: [-1.76, -6, -10.24],
     // three windows over the gallery at the back, a shut door either side of them, and one below
     back: [{ x: -2.6, y: 5.3, w: 1.0, h: 1.3 }, { x: 0, y: 5.3, w: 1.0, h: 1.3 }, { x: 2.6, y: 5.3, w: 1.0, h: 1.3 }],
     shut: [{ x: 1.4, y: 0.34 }, { x: -4.05, y: 3.75 }, { x: 5.85, y: 3.75 }],
     flue: [-5.3, -12.15],
-    fill: [0.72, 0.52], build: saloon,
+    fill: [0.79, 0.61], build: saloon,
   },
   sheriff: {
     wall: 0xd4c0a6, dado: 0x7e5238, trim: 0x6a4028, floor: 0x966e54, ceiling: 0xa48c78, beams: 0x5e3826, rail: 0.95, boards: 'clap', sides: 'all', cool: -5.78,
@@ -682,7 +692,15 @@ function saloon(c: RoomCtx): void {
     balustrade(m, a, b, wood, turnings);
     const cx = (a[0] + b[0]) / 2;
     const cz = (a[2] + b[2]) / 2;
-    shadow?.box(cx, G + 0.95, cz, Math.max(0.1, Math.abs(b[0] - a[0])), 0.1, Math.max(0.1, Math.abs(b[2] - a[2])));
+    if (shadow) {
+      const w = Math.max(0.1, Math.abs(b[0] - a[0]));
+      const depth = Math.max(0.1, Math.abs(b[2] - a[2]));
+      shadow.box(cx, G + 0.95, cz, w, 0.1, depth);
+      if (cx === X || cz === ZF) {
+        // The lower rail cuts the same shaft just above the boards.
+        shadow.box(cx, G + 0.09, cz, w, 0.08, depth);
+      }
+    }
     c.solid(cx, G + 0.5, cz, Math.max(0.06, Math.abs(b[0] - a[0]) / 2), 0.5, Math.max(0.06, Math.abs(b[2] - a[2]) / 2));
   }
   // posts from the floor to the roof, a knee each way under the gallery and under the ceiling
@@ -872,7 +890,7 @@ function saloon(c: RoomCtx): void {
     if (!fit('whisky', 0.36, 0.771, 0.14, 0.4)) bottle(m, 0.36, 0.768, 0.14, 11);
   }, true);
   // Reflected light reaches the chair backs under the stair.
-  c.light(-4.24, fl + 1.52, -6.4, 4.1, 0.23, 0);
+  c.light(-4.58, fl + 1.52, -6.4, 4.7, 0.31, 0);
   table(-3.7, -6.4, [0.9, 3.0, 4.7], () => {
     if (!fit('enamel_cup', 0.2, 0.768, 0.1, -0.3)) mug(m, 0.2, 0.768, 0.1);
     fit('coffee_pot', 0.19, 0.768, -0.19, -0.26);
