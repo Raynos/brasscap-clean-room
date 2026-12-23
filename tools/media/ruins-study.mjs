@@ -1,0 +1,87 @@
+// Reproduce the two kit studies on the same late save, in the actual game.
+// node tools/media/ruins-study.mjs perdition before phone [view ...]
+import { browserUrlAsync, connect, closeSession } from './cdp.mjs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+const [site, tag, tier = 'phone', ...wanted] = process.argv.slice(2);
+const phone = tier === 'phone';
+const w = phone ? 402 : 1440,
+  h = phone ? 874 : 900;
+const session = 'ruins-' + process.pid;
+const source = (name) => readFileSync('tools/media/' + name + '.js', 'utf8');
+process.env.AGENT_BROWSER_IDLE_TIMEOUT = '1800000';
+process.env.AGENT_BROWSER_ARGS = '--mute-audio,--enable-unsafe-webgpu';
+mkdirSync('.shots', { recursive: true });
+const lenses = {
+  perdition: [
+    ['street', [197, 128, 279], [165, 125, 282], [185, 122.8, 279], 67, 55],
+    ['pier', [188, 130, 283.4], [172.5, 128, 294], [172, 124, 282.6], 84, 50],
+    ['bell', [178.7, 128.8, 287.3], [172.5, 130.2, 291.1], [172, 124, 282.6], 80, 61],
+    ['deck', [173.6, 128.5, 288.1], [172.5, 126, 294], [172, 124, 282.6], 78, 59],
+    ['jail', [181.6, 125.6, 282.1], [185, 124.6, 275.4], [181.8, 123, 279], 91, 56],
+    ['chapel', [173.2, 127.2, 279.4], [160.8, 129.2, 276.3], [175, 123, 280], 81, 63],
+    ['well', [191.5, 124.6, 281.9], [188.6, 123, 279.5], [183, 123, 279], 86, 53],
+    ['keys', [166.5, 123.72, 288.4], [167.2, 122.96, 290.9], [164, 124, 283], 84, 55],
+    ['shacks', [171.7, 126, 281], [168.6, 126, 274.2], [178, 123, 280], 87, 56],
+  ],
+  'mother-lode': [
+    ['entrance', [398, 10, 408], [388, 12, 450], [394, 7.7, 417], 66, 55],
+    ['drill', [399, 10.1, 426], [407.3, 11, 435.2], [395, 7.2, 420], 75, 52],
+    ['seam', [403.2, 10.6, 432], [406.5, 10.9, 434.8], [395, 7.2, 420], 82, 58],
+    ['table', [405.9, 9.21, 426.5], [407.2, 8.12, 425.65], [399, 7.2, 421], 68, 55],
+    ['stands', [386, 9.1, 417], [379.2, 10.5, 414.4], [393, 7.2, 421], 75, 57],
+    ['back', [385.2, 9.7, 429], [382.6, 8.25, 431.8], [393, 7.2, 421], 76, 55],
+  ],
+};
+if (!lenses[site]) throw Error('Use perdition or mother-lode');
+const p = await connect(await browserUrlAsync(session));
+try {
+  await p.send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: phone ? 3 : 1, mobile: phone });
+  await p.initScript('window.__MEDIA_OPTS={touch:' + phone + ',virtualNow:true};' + source('init'));
+  await p.open('http://127.0.0.1:5315/?media&opening=none&tier=' + tier + (phone ? '&touch' : ''));
+  await p.eval(source('runner') + '\n' + source('adapter') + '\n(()=>{' + source('shots') + '\nMEDIA.shots=MEDIA_SHOTS;})()');
+  // The director resolves a legacy cine request on the next frame.
+  // Submit the whole pose at once, before it reads that request.
+  await p.eval(`MEDIA.A.applyHold = function() {
+    if (!this._hold?.pos || !this.g) return
+    const {pos,at,fov} = this._hold, V = this.THREE.Vector3
+    this.g.cam.cine = {from:new V(...pos), at:new V(...at), fov, cut:true}
+  }; true`);
+  const status = await p.eval('MEDIA.start("golden/' + site + '","' + (phone ? 'p' : 'd') + '",{fast:true,real:3}); MEDIA.done', 240000);
+  if (status !== 'done') throw Error(await p.eval('MEDIA.error'));
+  console.log(await p.eval('[innerWidth,innerHeight,devicePixelRatio,MEDIA.A.g.gfx.tier.name]'));
+  for (const [name, eye, at, park, narrow, wide] of lenses[site]) {
+    if (wanted.length && !wanted.includes(name)) continue;
+    const view = [eye, at, park, phone ? narrow : wide];
+    console.log(name, await p.eval('(' + take.toString() + ')(' + JSON.stringify(view) + ')', 90000));
+    writeFileSync('.shots/' + [site, tag, tier, name].join('-') + '.jpg', await p.shot(w, h, phone ? 0.75 : 1, 94));
+  }
+} finally {
+  p.close();
+  await closeSession(session);
+}
+
+async function take([eye, aim, [x, y, z], fov]) {
+  const A = MEDIA.A,
+    g = A.g,
+    V = A.THREE.Vector3;
+  const from = new V(...eye),
+    at = new V(...aim);
+  A.god(true);
+  A.clear();
+  A.marks(false);
+  A.place(x, z, Math.atan2(at.x - x, at.z - z), y);
+  MEDIA.cam({ pos: eye, at: aim, fov });
+  g.titleCam = (_, c) => {
+    c.position.copy(from);
+    c.lookAt(at);
+    c.fov = fov;
+    c.updateProjectionMatrix();
+    return at;
+  };
+  await MEDIA.step(36);
+  if (g.gfx.camera.position.distanceTo(from) > 0.01) throw Error('lens moved');
+  const { drawCalls, triangles } = g.gfx.renderer.info.render;
+  const packs = g.world.dresser.packs;
+  const levels = packs.placed.filter((p) => ['perdition', 'silver'].includes(p.def.pack) && p.lod >= 0).map((p) => p.name + '/' + p.lod);
+  return { drawCalls, triangles, packs: packs.stat, levels };
+}

@@ -4,13 +4,14 @@
 // metres deep: the north row of buildings backs onto the cliff, the south row
 // stands half out over the drop on stilts. The sun sets down the street, so the
 // gallows pier is on the south rim where the arriving rider sees it in the sun.
-import { mbox, tbox, trod } from '../props/joinery';
+import { mbox, slab, tbox, trod } from '../props/joinery';
+import { levelOf } from '../props/packs';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng, hash1, noise2 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { campfire, lanternBody, wagon } from '../props/town';
+import { campfire, lanternBody, made, wagon } from '../props/town';
 import { stairs } from './canyon';
 import { gangway, stairTower } from './crossings';
 
@@ -1213,14 +1214,23 @@ function gallows(d: Dresser, keep: KeepOut[]): void {
     (m) => {
       // ---- the deck: planks across two great stringers, cut round the traps
       const np = Math.round(L / 0.31);
+      m.grainPush(1, 1, 0, 0);
       for (let k = 0; k < np; k++) {
         const z = (k + 0.5) * (L / np);
-        const c = shade(mixCol(ASH, TIMBER, hash1(k * 3.3) * 0.6), 0.72 + 0.42 * hash1(k * 7.1 + 2));
+        const c = shade(mixCol(0x86624a, TIMBER, hash1(k * 3.3) * 0.75), 0.68 + 0.52 * hash1(k * 7.1 + 2));
         const over = 0.12 * hash1(k * 5.7);
         const trap = TRAPS.find((t) => Math.abs(z - t) < TH + 0.04);
-        if (trap === undefined) m.box(0, -0.05, z, 2 * HW + over, 0.1, L / np - 0.025, c, 0);
-        else for (const sx of [-1, 1]) m.box(sx * (HW + TH + 0.04) * 0.5, -0.05, z, HW - TH - 0.04 + over, 0.1, L / np - 0.025, c, 0);
+        if (trap === undefined) slab(m, 0, -0.05, z, 2 * HW + over, 0.1, L / np - 0.025, c);
+        else for (const sx of [-1, 1]) slab(m, sx * (HW + TH + 0.04) * 0.5, -0.05, z, HW - TH - 0.04 + over, 0.1, L / np - 0.025, c);
+        for (const sx of [-1, 1]) {
+          slab(m, sx * 1.55, 0.002, z, 0.037, 0.003, 0.037, IRON, 'Y');
+          if (k % 3 === 1) {
+            const x = sx * (HW + over * 0.45);
+            m.poly([[x, 0.004, z], [x, 0.004, z + 0.026], [x - sx * (0.18 + over * 3), 0.004, z + 0.012]], DARK, 0, 0, true);
+          }
+        }
       }
+      m.grainPop();
       for (const sx of [-1, 1]) tbox(m, sx * 1.55, -0.32, L / 2, 0.3, 0.44, L + 0.2, shade(TIMBER, 0.9));
       for (let z = 0.4; z < L; z += 1.6) tbox(m, 0, -0.2, z, 2 * HW - 0.2, 0.18, 0.16, shade(TIMBER, 0.75));
       // ---- the traps: two closed, the far one sprung and planked over
@@ -1229,7 +1239,10 @@ function gallows(d: Dresser, keep: KeepOut[]): void {
         tbox(m, 0, -0.13, t + TH + 0.06, 2 * TH + 0.3, 0.16, 0.14, TIMBER);
         if (i < 2) {
           for (const sx of [-1, 1]) {
-            m.box(sx * (TH / 2 + 0.01), -0.06 - (i === 1 && sx > 0 ? 0.03 : 0), t, TH - 0.03, 0.08, 2 * TH - 0.03, shade(WEATHER, 0.62 + 0.1 * i), 0);
+            const y = -0.06 - (i === 1 && sx > 0 ? 0.03 : 0);
+            m.grainPush(1, 0, 0, 1);
+            for (const edge of [-1, 1]) slab(m, sx * (TH / 2 + 0.01) + edge * 0.15, y, t, 0.29, 0.08, 2 * TH - 0.03, shade(0x55443d, 0.8 + edge * 0.13 + i * 0.1));
+            m.grainPop();
             for (const dz of [-0.4, 0.4]) m.box(sx * (TH - 0.12), -0.012, t + dz, 0.42, 0.02, 0.07, IRON, 0.4);
           }
           m.box(0, -0.005, t, 0.5, 0.03, 0.06, IRON, 0.5);
@@ -1240,7 +1253,7 @@ function gallows(d: Dresser, keep: KeepOut[]): void {
             m.pop();
           }
           for (const a of [0.5, -0.62]) {
-            m.push().translate(0.05 * a, 0.03, t + a * 0.3).rotate(0, a, 0);
+            m.push().translate(0.05 * a, a > 0 ? 0.069 : 0.023, t + a * 0.3).rotate(0, a, 0);
             m.box(0, 0, 0, 2.0, 0.045, 0.26, shade(BONE, 0.9), 0);
             m.pop();
           }
@@ -1265,54 +1278,56 @@ function gallows(d: Dresser, keep: KeepOut[]): void {
       trod(m, [-HW + 0.08, 1.06, L - 0.15], [HW - 0.08, 1.06, L - 0.15], 0.045, 0.045, shade(TIMBER, 1.15));
       trod(m, [-HW + 0.08, 0.55, L - 0.15], [HW - 0.08, 0.55, L - 0.15], 0.035, 0.035, shade(TIMBER, 0.9));
 
-      // ---- the frame: two posts, the beam, knee braces; the north post carried up for the bell
-      const POSTC = shade(TIMBER, 0.7);
-      m.box(0, (BEAM + 2.6) / 2 - 0.3, P0, 0.26, BEAM + 2.6 + 0.6, 0.26, POSTC, 0);
-      m.box(0, BEAM / 2 - 0.3, P1, 0.26, BEAM + 0.6, 0.26, POSTC, 0);
-      tbox(m, 0, BEAM + 0.16, (P0 + P1) / 2 + 0.1, 0.28, 0.32, P1 - P0 + 1.8, shade(TIMBER, 0.62));
-      trod(m, [0, BEAM - 1.5, P0], [0, BEAM, P0 + 1.5], 0.09, 0.09, POSTC);
-      trod(m, [0, BEAM - 1.5, P1], [0, BEAM, P1 - 1.5], 0.09, 0.09, POSTC);
-      for (const sx of [-1, 1]) {
-        trod(m, [sx * 1.3, 0, P0], [0, 1.9, P0], 0.07, 0.07, POSTC);
-        trod(m, [sx * 1.3, 0, P1], [0, 1.9, P1], 0.07, 0.07, POSTC);
-      }
-      // iron straps where beam meets post
-      for (const z of [P0, P1]) m.box(0, BEAM + 0.1, z, 0.32, 0.5, 0.08, IRON, 0.4);
-      // ---- three nooses, the wind in the middle one
-      const NOOSE: [number, number, number, number][] = [
-        [1.75, 0.5, 0, 0.03],
-        [1.95, -0.35, 0.1, -0.12],
-        [1.6, 0.7, -0.03, 0.05],
-      ];
-      TRAPS.forEach((t, i) => {
-        const [len, turn, rx, rz] = NOOSE[i]!;
-        m.push().translate(0, BEAM, t).rotate(rx, 0, rz);
-        noose(m, len, turn);
-        m.pop();
-        m.cyl(0, BEAM - 0.03, BEAM + 0.35, t, 0.05, 0.05, 6, shade(ROPE, 0.8), 0); // the hitch round the beam
-      });
-      // ---- the bell: the chapel's, slung off the north post over the head of the steps
       const BY = BEAM + 2.2;
-      m.box(0, BY, P0 - 0.75, 0.2, 0.2, 1.9, POSTC, 0);
-      trod(m, [0, BY - 1.3, P0], [0, BY - 0.05, P0 - 1.3], 0.07, 0.07, POSTC);
-      m.box(0, BY + 0.5, P0, 0.5, 0.08, 0.5, shade(SHINGLE, 0.8), 0);
-      const bz = P0 - 1.25;
-      m.box(0, BY - 0.2, bz, 0.5, 0.12, 0.12, IRON, 0.4);
-      const BR: Col = 0x9a7a3a;
-      m.loft(
-        [
-          { p: [0, BY - 0.26, bz], rx: 0.1, rz: 0.1, col: shade(BR, 0.8), gloss: 0.5 },
-          { p: [0, BY - 0.36, bz], rx: 0.2, rz: 0.2, col: BR, gloss: 0.6 },
-          { p: [0, BY - 0.62, bz], rx: 0.25, rz: 0.25, col: shade(BR, 1.15), gloss: 0.6 },
-          { p: [0, BY - 0.86, bz], rx: 0.36, rz: 0.36, col: BR, gloss: 0.6 },
-          { p: [0, BY - 0.92, bz], rx: 0.39, rz: 0.39, col: shade(BR, 0.7), gloss: 0.5 },
-        ],
-        8,
-        true,
-        false,
-      );
-      m.rod([0, BY - 0.5, bz], [0.05, BY - 1.02, bz + 0.04], 0.03, 0.045, 4, IRON, 0.4);
-      m.rod([0.05, BY - 1.02, bz + 0.04], [0.35, 1.5, bz + 0.5], 0.018, 0.018, 3, ROPE, 0);
+      if (!levelOf('gallows_frame', 0) || !made(m, 'gallows_frame', 0, 0, (P0 + P1) / 2, -Math.PI / 2)) {
+        // ---- the frame: two posts, the beam, knee braces; the north post carried up for the bell
+        const POSTC = shade(TIMBER, 0.7);
+        m.box(0, (BEAM + 2.6) / 2 - 0.3, P0, 0.26, BEAM + 2.6 + 0.6, 0.26, POSTC, 0);
+        m.box(0, BEAM / 2 - 0.3, P1, 0.26, BEAM + 0.6, 0.26, POSTC, 0);
+        tbox(m, 0, BEAM + 0.16, (P0 + P1) / 2 + 0.1, 0.28, 0.32, P1 - P0 + 1.8, shade(TIMBER, 0.62));
+        trod(m, [0, BEAM - 1.5, P0], [0, BEAM, P0 + 1.5], 0.09, 0.09, POSTC);
+        trod(m, [0, BEAM - 1.5, P1], [0, BEAM, P1 - 1.5], 0.09, 0.09, POSTC);
+        for (const sx of [-1, 1]) {
+          trod(m, [sx * 1.3, 0, P0], [0, 1.9, P0], 0.07, 0.07, POSTC);
+          trod(m, [sx * 1.3, 0, P1], [0, 1.9, P1], 0.07, 0.07, POSTC);
+        }
+        // iron straps where beam meets post
+        for (const z of [P0, P1]) m.box(0, BEAM + 0.1, z, 0.32, 0.5, 0.08, IRON, 0.4);
+        // ---- three nooses, the wind in the middle one
+        const NOOSE: [number, number, number, number][] = [
+          [1.75, 0.5, 0, 0.03],
+          [1.95, -0.35, 0.1, -0.12],
+          [1.6, 0.7, -0.03, 0.05],
+        ];
+        TRAPS.forEach((t, i) => {
+          const [len, turn, rx, rz] = NOOSE[i]!;
+          m.push().translate(0, BEAM, t).rotate(rx, 0, rz);
+          noose(m, len, turn);
+          m.pop();
+          m.cyl(0, BEAM - 0.03, BEAM + 0.35, t, 0.05, 0.05, 6, shade(ROPE, 0.8), 0); // the hitch round the beam
+        });
+        // ---- the bell: the chapel's, slung off the north post over the head of the steps
+        m.box(0, BY, P0 - 0.75, 0.2, 0.2, 1.9, POSTC, 0);
+        trod(m, [0, BY - 1.3, P0], [0, BY - 0.05, P0 - 1.3], 0.07, 0.07, POSTC);
+        m.box(0, BY + 0.5, P0, 0.5, 0.08, 0.5, shade(SHINGLE, 0.8), 0);
+        const bz = P0 - 1.25;
+        m.box(0, BY - 0.2, bz, 0.5, 0.12, 0.12, IRON, 0.4);
+        const BR: Col = 0x9a7a3a;
+        m.loft(
+          [
+            { p: [0, BY - 0.26, bz], rx: 0.1, rz: 0.1, col: shade(BR, 0.8), gloss: 0.5 },
+            { p: [0, BY - 0.36, bz], rx: 0.2, rz: 0.2, col: BR, gloss: 0.6 },
+            { p: [0, BY - 0.62, bz], rx: 0.25, rz: 0.25, col: shade(BR, 1.15), gloss: 0.6 },
+            { p: [0, BY - 0.86, bz], rx: 0.36, rz: 0.36, col: BR, gloss: 0.6 },
+            { p: [0, BY - 0.92, bz], rx: 0.39, rz: 0.39, col: shade(BR, 0.7), gloss: 0.5 },
+          ],
+          8,
+          true,
+          false,
+        );
+        m.rod([0, BY - 0.5, bz], [0.05, BY - 1.02, bz + 0.04], 0.03, 0.045, 4, IRON, 0.4);
+        m.rod([0.05, BY - 1.02, bz + 0.04], [0.35, 1.5, bz + 0.5], 0.018, 0.018, 3, ROPE, 0);
+      }
       // ---- a corpse-light on the beam's north end
       const lz = P0 - 0.75;
       m.rod([0, BEAM, lz], [0, BEAM - 0.45, lz], 0.012, 0.012, 3, IRON, 0.4);
