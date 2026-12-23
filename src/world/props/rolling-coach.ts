@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { MeshBuilder, shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
+import { plank } from './rolling-finish';
 import { movingParts } from './rolling-batch';
 
 const gold = 0xd89a46;
@@ -68,11 +69,13 @@ export function coachBody(m: MeshBuilder, paint: Col, seed: number, home = false
       m.box(0, 0, 0, 0.86, 0.119, 0.783, shade(iron, 0.92 + hash1(i + seed) * 0.39), 0.22).pop();
     }
     m.box(s * 1.52, 3.32, 0, 0.084, 0.148, 10.2, iron);
-    m.box(s * 0.769, 3.991, 0, 0.045, 0.038, 10.2, trim, 0.65);
-    for (let j = -2; j <= 2; j++) m.box(s * 0.69, 4, j * 2.42, 0.105, 0.019, 0.09, 0x513529, 0.3);
+    // Brass rail outboard of the clerestory, below the running surface.
+    // Keep the open end and all 1.6 m of the deck free.
+    m.box(s * 0.998, 3.977, 0, 0.047, 0.053, 10.15, 0xb48848, 0.63);
+    for (let j = -3; j <= 3; j++) m.box(s * 0.998, 3.772, j * 1.643, 0.047, 0.408, 0.051, 0x8d6138, 0.54);
   }
   for (let i = 0; i < 13; i++) m.box((i - 6) * 0.21, 1.147, 0, 0.204, 0.078, 10.2, shade(0x443736, 0.68 + hash1(seed + i) * 0.66));
-  m.box(0, 3.912, 0, 1.71, 0.076, 10.2, iron);
+  m.box(0, 3.939, 0, 1.71, 0.13, 10.2, iron);
   for (let i = -3; i <= 3; i++) {
     m.box(0, 3.817, i * bay, 1.48, 0.111, 0.099, walnut);
     for (const s of sides) {
@@ -80,8 +83,11 @@ export function coachBody(m: MeshBuilder, paint: Col, seed: number, home = false
       m.box(s * 0.714, 3.56, i * bay, 0.083, 0.055, 0.126, gold, 0.52);
     }
   }
-  for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++)
-    m.box(0.312 * i, 3.98, 3.4 * j, 0.303, 0.06, 3.385, shade(0x906042, 0.8 + 0.35 * hash1(i * 8 + j + seed)));
+  for (let i = -2; i <= 2; i++) for (let j = -1; j <= 1; j++) {
+    m.push().translate(0.317 * i, 4.008, 3.4 * j);
+    plank(m, 0.305, 3.377, i * 8 + j + seed, Math.abs(i) === 2 ? 0x48342d : 0x604535);
+    m.pop();
+  }
 
   for (const s of sides) {
     const z = 5.06 * s;
