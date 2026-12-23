@@ -21,17 +21,18 @@ import {
   texture,
   vec2,
   vec3,
+  uniform,
   vertexColor,
 } from 'three/tsl';
 import type { ShaderMaterial } from 'three';
 import { makeLit } from '../render/lit';
 import { cloudTexture } from '../base/detail';
 import { air } from '../base/air';
-import { count, inside, pitch, queenGeometry } from './queenShell';
+import { count, inside, loosePlates, pitch, plateRoot, queenGeometry } from './queenShell';
 
 // Gloss doubles as a material selector. Reserve 255 for the iris.
 // Reflect the two hemispheres and a thin band of bright horizon in native silver.
-function queenMaterial() {
+function queenMaterial(wet = uniform(0)) {
   const m = makeLit({ side: T.DoubleSide, wrap: 0.12, rim: 0.28 }) as unknown as T.MeshStandardNodeMaterial;
   if (!m.colorNode) return m as unknown as ShaderMaterial; // (no renderer under it: a test)
   const gloss = vertexColor().a;
@@ -49,7 +50,11 @@ function queenMaterial() {
     .add(vec3(1, 0.81, 0.67).mul(band))
     .mul(metal.mul(metal).mul(metal))
     .mul(fresnel.add(0.14));
-  m.metalnessNode = metal.mul(0.58);
+  // Water fills the pits in the ore and leaves a tighter reflection.
+  // The wet film belongs to the shell, never the teeth, throat or iris.
+  const film = wet.mul(metal).mul(float(1).sub(eye)).mul(cloud.r.mul(0.4).add(0.6));
+  m.metalnessNode = metal.mul(0.52);
+  m.roughnessNode = mix(float(0.78).sub(metal.mul(0.27)), float(0.19), film);
   // A close frequency of flaking metal. Both samples stay in rest space.
   const fleck = texture(cloudTexture(), vec2(p.x.add(p.y.mul(0.45)), p.z.sub(p.y.mul(0.71))).mul(1.27));
   const worn = smoothstep(0.62, 0.81, fleck.g).mul(metal);
@@ -58,7 +63,8 @@ function queenMaterial() {
   m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88)));
   m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
     .mul(float(1).sub(hollow.mul(0.94)))
-    .add(sheen.mul(worn.mul(1.6).add(1)))
+    .add(sheen.mul(worn.mul(1.2).add(0.74)).mul(float(1).sub(eye)))
+    .add(sky.mul(film).mul(fresnel.add(band.mul(0.52))))
     .add(vec3(4.8, 1.02, 0.012).mul(eye));
   return m as unknown as ShaderMaterial;
 }
@@ -130,13 +136,21 @@ export function restingPose(): QueenPose {
 export class QueenBody {
   readonly near = queenGeometry(true);
   readonly far = queenGeometry(false);
-  readonly material = queenMaterial();
+  readonly wet = uniform(0);
+  readonly material = queenMaterial(this.wet);
   readonly mesh = new T.SkinnedMesh(this.near, this.material as unknown as T.Material);
   // The sun only needs the outline. Draw the distant skin into the moving
   // shadow map, sharing the same palette of bone matrices as the colour pass.
   readonly shadow = new T.SkinnedMesh(this.far, this.mesh.material);
   readonly spine = Array.from({ length: count }, () => new T.Bone());
   readonly mandible = new T.Bone();
+  readonly plates = loosePlates.map(([i, d]) => {
+    const b = new T.Bone();
+    b.name = 'queen-scale-' + i;
+    b.position.set(...plateRoot(i, d));
+    this.spine[i]!.add(b);
+    return b;
+  });
   private readonly tangent = new T.Vector3();
   private readonly previous = new T.Vector3();
 
@@ -148,7 +162,7 @@ export class QueenBody {
     });
     this.mandible.name = 'queen-jaw';
     this.spine[0]!.add(this.mandible);
-    this.mesh.bind(new T.Skeleton([...this.spine, this.mandible]));
+    this.mesh.bind(new T.Skeleton([...this.spine, this.mandible, ...this.plates]));
     this.shadow.bind(this.mesh.skeleton, this.mesh.bindMatrix);
     this.shadow.name = 'Silver Queen shadow';
     this.shadow.layers.set(LAYER_SHADOW_MOVE);
@@ -178,8 +192,28 @@ export class QueenBody {
   pose(p: QueenPose): void {
     // QueenFoe marks every descendant as a caster after construction.
     this.mesh.layers.disable(LAYER_SHADOW_MOVE);
+    this.flexPlates(p);
     if (p.bore) this.along(p);
     else this.reared(p);
+  }
+
+  /** Re-wet the silver at the river crossing. The water runs off between surges. */
+  soak(): void {
+    this.wet.value = 1;
+  }
+
+  private lastTime = 0;
+  // Each hanging edge catches up a little after its part of the spine.
+  private flexPlates(p: QueenPose): void {
+    const elapsed = Math.max(0, p.t - this.lastTime);
+    this.lastTime = p.t;
+    this.wet.value = Math.max(0, this.wet.value - elapsed / 4.5);
+    for (let j = 0; j < loosePlates.length; j++) {
+      const [i, d] = loosePlates[j]!;
+      const ripple = max(0, sin(p.t * 3.1 - i * 0.71));
+      const lift = (0.027 + 0.085 * ripple * ripple + 0.19 * p.snap) * (1 - p.limp);
+      this.plates[j]!.rotation.set(lift * 0.28, -d * lift, 0);
+    }
   }
 
   // Integrate from the skull back down the neck. The unexposed length

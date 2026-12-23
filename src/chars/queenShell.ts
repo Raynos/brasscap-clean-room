@@ -96,6 +96,21 @@ function polar(a: number, k: number, r: number): Pt {
   return [r * sin(a), r * cos(a), -k * pitch];
 }
 
+// These scales hinge at the lip nearest the head. Keep every spine index
+// (including the jaw) stable for the attack shapes and hit volumes.
+export const loosePlates = [
+  [2, -1],
+  [3, 1],
+  [5, 1],
+  [6, -1],
+  [8, 1],
+  [10, -1],
+] as const;
+export function plateRoot(station: number, side: number): Pt {
+  const [x, y] = polar(side * 1.28, 0, radius(station) * 0.91);
+  return [x, y, 0.48 * pitch];
+}
+
 function body(s: Skin) {
   s.grid(s.near ? 18 : 10, 27 * (s.near ? 2 : 1), (u, v) => {
     const a = (u - 0.5) * tau,
@@ -103,17 +118,17 @@ function body(s: Skin) {
     const cord = cos(14 * a + 2.5 * sin(k * 0.97) + k * 2);
     const fold = sin(tau * k + 0.8 * cos(3 * a));
     const r = radius(k) * (0.88 + 0.026 * cord + 0.023 * fold);
-    s.v(...polar(a, k, r), k, abs(a) > 2.3 ? 0x9c7973 : 0x423545, 0.74 + 0.18 * cord + 0.17 * fold);
+    s.v(...polar(a, k, r), k, abs(a) > 2.3 ? 0xa8847b : 0x5f5365, 0.74 + 0.18 * cord + 0.17 * fold);
   });
   for (let i = 0; i < 27; i++) {
     // Crescent breast shields with a rolled shadow under the trailing edge.
-    s.grid(s.near ? 4 : 2, s.near ? 3 : 2, (u, v) => {
+    s.grid(s.near ? 6 : 2, s.near ? 3 : 2, (u, v) => {
       const x = 2 * u - 1,
         a = PI + x * 0.945,
         t = abs(x);
       const k = i - 0.52 + 1.33 * v + 0.4 * t + 0.024 * sin(9 * x + i);
-      const f = 0.85 + 0.15 * sin(2.15 * v) - 0.106 * pow(t, 5) - 0.17 * pow(v, 18) + 0.028 * cos(x * PI);
-      const c = v === 1 ? 0x51343d : t > 0.83 ? 0x987575 : 0xc1a7a1;
+      const f = 0.87 + 0.165 * sin(2.15 * v) - 0.106 * pow(t, 5) - 0.17 * pow(v, 18) + 0.028 * cos(x * PI);
+      const c = v === 1 ? 0x705363 : t > 0.83 ? 0x99838b : 0xb6a2a5;
       s.v(...polar(a, k, radius(i) * f), i, c, 0.28 + 0.71 * v + 0.09 * cos(x * 5 + i), 0.22);
     });
     for (const side of [-1, 1]) {
@@ -122,53 +137,66 @@ function body(s: Skin) {
           width = [0.57, 0.54, 0.36][row];
         const seed = i * 8.13 + side * 7 + row * 4.37;
         const jitter = sin(seed);
+        const loose = loosePlates.findIndex(([station, d]) => station === i && side === d && row === 1);
+        const bone = loose < 0 ? i : jaw + 1 + loose;
         const at = (x: number, v: number): Pt => {
-          const wear = 0.029 * sin(x * 10 + seed) + 0.018 * sin(17 * x - 3 * i);
-          const aft = 1 - abs(x) ** 2;
-          const k = i - 0.68 + 0.17 * row + v * (1.17 + 0.39 * aft + 0.13 * x + 0.1 * jitter + wear);
-          const a = side * (mid + width * x * (0.91 + 0.1 * sin(PI * v)) + 0.16 * v + 0.035 * jitter + wear);
+          const wear = 0.048 * sin(x * 8 + seed) + 0.033 * sin(17 * x - 3 * i);
+          const aft = 1 - abs(x);
+          // Tuck the root under the previous row. The tip curls away
+          // from the muscle, then turns under in a narrow dark bevel.
+          const k = i - 0.67 + 0.18 * row + v * (1.12 + 0.56 * aft + 0.17 * x + 0.09 * jitter + wear);
+          const a = side * (mid + width * x * (1.03 - 0.13 * v) + 0.12 * v + 0.026 * jitter + 0.47 * wear);
           const f =
-            0.845 + (0.21 - row * 0.016) * sin(1.76 * v) + 0.04 * aft + 0.05 * v - 0.108 * pow(abs(x), 6) - 0.12 * pow(v, 20) + wear * 0.52;
+            0.855 + (0.212 - row * 0.015) * sin(v * 1.71) + 0.072 * aft + 0.053 * v - 0.11 * pow(abs(x), 5) - 0.093 * pow(v, 23) + wear * 0.41;
           return polar(a, k, radius(i) * f);
         };
-        const cuts = !s.near || i >= 19 ? 2 : i < 8 ? 4 : 3;
-        s.grid(cuts, cuts, (u, v) => {
-          const x = 2 * u - 1;
-          const rim = v === 1 || abs(x) > 0.99;
-          const vein = cos(x * 8 + 1.3 * sin(v * 6) + seed);
-          const c = rim ? iron : v > 0.79 ? 0xb0b0bf : row === 2 ? steel : 0x514e64;
-          const tone = (0.28 + 0.69 * v + 0.18 * vein + 0.15 * jitter) * (rim ? 0.38 : 1);
-          s.v(...at(x, v), i, c, tone, rim ? 0.36 : 0.68);
+        const cuts = !s.near || i >= 20 ? 2 : i < 7 ? 5 : i < 15 ? 4 : 3;
+        const start = s.p.length;
+        s.grid(cuts, cuts, (u, t) => {
+          const x = 2 * u - 1,
+            bevel = t === 1,
+            ledge = t > 1 - 1.5 / cuts;
+          const v = cuts > 2 && !bevel ? (t * 0.94 * cuts) / (cuts - 1) : t;
+          const sideEdge = abs(x) > 0.99;
+          const ore = cos(x * 8 + 1.3 * sin(v * 6) + seed);
+          const c = bevel ? 0x756d80 : sideEdge ? 0x595467 : ledge ? (row === 2 ? 0xb6abb2 : 0xbab6ca) : row === 2 ? 0x877a80 : 0x83839a;
+          const tone = (0.54 + 0.32 * v + 0.14 * ore + 0.108 * jitter) * (bevel ? 0.65 : 1);
+          s.v(...at(x, v), bone, c, tone, sideEdge || bevel ? 0.36 : ledge ? 0.88 : 0.68);
         });
-        // Tapered, split scar with a raised pale lower edge on the scute.
-        if (s.near && (i + 3 * side + row) % 4 === 0 && i < 12) {
-          s.grid(2, 5, (u, v) => {
-            const x = v * 1.39 - 0.66;
-            const y = 0.31 + v * 0.49 + 0.029 * sin(v * 21) + 0.059 * (u - 0.5) * sin(PI * v);
-            const [px, py, pz] = at(x, y);
-            const k = 1.014 + 0.012 * sin(u * PI);
-            s.v(px * k, py * k, pz, i, u < 0.68 ? 0x571d26 : 0xcb8873, 0.79);
+        if (!s.near || i > 17 || (row === 2 && (i + side) % 3)) continue;
+        // Native silver threads out from a seam, branching along a chip.
+        // Use the same surface samples as the plate so it travels with it.
+        const vein = (branch: boolean) => {
+          s.grid(2, branch ? 3 : 5, (u, v) => {
+            const x = branch ? 0.04 - 0.58 * v : -0.87 + 1.64 * v;
+            const y = (branch ? 0.81 - 0.38 * v : 0.78 + 0.12 * v) + 0.037 * sin(seed + v * 14);
+            const w = sin(v * PI) ** 0.6;
+            const a = (x + 1) * 0.5 * cuts;
+            const b = ((y + (u - 0.5) * w * (branch ? 0.076 : 0.113)) * (cuts - 1)) / 0.94;
+            const col = Math.floor(a),
+              row = Math.floor(b);
+            const du = a - col,
+              dv = b - row,
+              stride = 3 * (cuts + 1);
+            const index = start + row * stride + col * 3;
+            // Follow the grid's actual diagonal. An analytic sample would
+            // float above a coarse, flat face partway along the curve.
+            const sample = (n: number) => {
+              const j = index + n,
+                p = s.p;
+              return du + dv < 1
+                ? p[j]! * (1 - du - dv) + p[j + 3]! * du + p[j + stride]! * dv
+                : p[j + 3 + stride]! * (du + dv - 1) + p[j + 3]! * (1 - dv) + p[j + stride]! * (1 - du);
+            };
+            const px = sample(0),
+              py = sample(1),
+              pz = sample(2);
+            const k = 1.003 + 0.016 * w * sin(PI * u);
+            s.v(px * k, py * k, pz, bone, u === 0 ? iron : u === 1 ? silver : edge, 0.97, 0.94);
           });
-        }
-        // Broken ore runs in the direction of growth, ending in a projecting hook.
-        if (s.near && row === 1 && i < 17) {
-          const A = at(-0.72, 0.46),
-            B = at(0.14, 0.92),
-            C = at(0.96, 1.06);
-          const h = radius(i);
-          B[0] *= 1.23;
-          B[1] *= 1.23;
-          C[0] *= 1.18;
-          C[1] *= 1.14;
-          C[2] -= 0.36;
-          s.sweep(i, A, B, C, h * 0.153, 0.92, steel, silver, 0.94, 0.45, 0.02, 0.245);
-          if (i < 4) {
-            const p = at(-0.5, 0.74),
-              q = at(0, 0.83);
-            const m: Pt = [p[0] * 1.21, p[1] * 1.21, p[2] - 0.23];
-            s.sweep(i, p, m, q, h * (0.091 + 0.018 * jitter), 1, steel, edge, 0.91, 0.3, 0.22, 0.34);
-          }
-        }
+        };
+        vein(false);
+        if (row === 1 && i < 9) vein(true);
       }
     }
   }

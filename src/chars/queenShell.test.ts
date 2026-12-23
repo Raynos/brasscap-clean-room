@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { LAYER_SHADOW_MOVE } from '../render/shadows';
 import { QueenBody, restingPose } from './queenBody';
-import { count, jaw, pitch } from './queenShell';
+import { count, jaw, loosePlates, pitch } from './queenShell';
 
 describe('the silver skin', () => {
   it('keeps a single rig and spends the close triangles on the head', () => {
@@ -37,6 +37,35 @@ describe('the silver skin', () => {
     expect(mesh.geometry).toBe(near);
     q.dispose();
   });
+  it('hinges the loose ledges without pulling their roots away and dries the wet film', () => {
+    const q = new QueenBody(),
+      p = restingPose();
+    const roots = q.plates.map((b) => b.position.clone());
+    p.raised = 1;
+    q.pose(p);
+    const quiet = q.plates.map((b) => Math.abs(b.rotation.y));
+    q.soak();
+    p.snap = 1;
+    p.t = 1;
+    q.pose(p);
+    expect(q.wet.value).toBeCloseTo(1 - 1 / 4.5);
+    for (let j = 0; j < loosePlates.length; j++) {
+      const b = q.plates[j]!;
+      expect(b.parent).toBe(q.spine[loosePlates[j]![0]]);
+      expect(b.position.distanceTo(roots[j]!)).toBeLessThan(1e-6);
+      expect(Math.abs(b.rotation.y)).toBeGreaterThan(quiet[j]! + 0.09);
+      for (const g of [q.near, q.far]) {
+        const a = g.attributes.skinIndex!;
+        let attached = 0;
+        for (let k = 0; k < a.count; k++) if (a.getX(k) === jaw + j + 1) attached++;
+        expect(attached).toBeGreaterThan(4);
+      }
+    }
+    p.t = 5;
+    q.pose(p);
+    expect(q.wet.value).toBe(0);
+    q.dispose();
+  });
   it('keeps a pair of amber eyes, hinged teeth and a dark throat at either distance', () => {
     const q = new QueenBody();
     for (const g of [q.near, q.far]) {
@@ -55,7 +84,7 @@ describe('the silver skin', () => {
         }
         if (c.getX(i) > 0.65 && c.getY(i) > 0.55 && p.getZ(i) > 2 && Math.abs(c.getW(i) - 0.39) < 0.005) teeth.add(b);
         if (Math.abs(c.getW(i) - 0.47) < 0.004 && p.getZ(i) < 0) throat++;
-        expect(b).toBeLessThanOrEqual(jaw);
+        expect(b).toBeLessThanOrEqual(jaw + loosePlates.length);
       }
       expect(eye).toEqual(new Set([-1, 1]));
       expect(teeth).toEqual(new Set([0, jaw]));

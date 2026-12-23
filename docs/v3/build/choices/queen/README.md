@@ -21,3 +21,17 @@ two passes submitted 137,440 triangles. Geometry and bone matrices took
 fight peaked at 24,544 triangles in two draws and 573,488 bytes of model
 buffers including both distances and the shared skeleton. No custom
 bitmaps. The existing QueenFoe constructor makes the mesh at spawn.
+
+## A2 · Silver scales
+
+[Shale edges and branching ore](scales.jpg) follow the triangles of
+each scale. The mean upper edge before lighting is sRGB 169, 163, 177.
+[Six loose plates](scales-motion.jpg) have roots on the spine. Each
+tips up in the lunge and settles back. The [simulated bite](scales-simulated.jpg)
+peaked at two draws, 21,008 colour triangles and 4,448 shadow triangles.
+Both levels and the rig use 599,072 bytes.
+
+[Dry above and wet below](scales-wet.jpg) uses a fixed inspection camera
+by the trestle and the simulated game renderer. This comparison sets the
+water film directly. The glint is subtle in diffuse light. It dries over
+4.5 seconds. The river signal is part of the separate wake hook.
