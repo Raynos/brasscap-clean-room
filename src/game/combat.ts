@@ -363,6 +363,7 @@ export class Combat implements System {
     const cam = g.cam;
     const hud = g.hud;
 
+    pl.anim.loading.weight = 0;
     if (this.deadT >= 0) {
       this.deadT += dt / Math.max(0.2, g.slowmo);
       this.vm.update(dt, { on: false, ads: 0, speed: 0, lookX: 0, lookY: 0, sprint: false, air: false });
@@ -427,12 +428,16 @@ export class Combat implements System {
     // (the body in first person, or with the lens close to him, is hidden or faded by the camera
     // itself, after it has placed the lens this frame: CameraRig.showHero)
     if (gunOut) {
+      if (this.loading) {
+        const {t,plan} = this.loading;
+        pl.anim.loading.set(t,plan.open,plan.each,reloadLength(plan),plan.close);
+      }
       pl.anim.aim = 1;
       pl.anim.aimPitch = cam.pitch;
       pl.anim.aimYaw = 0;
       if (this.pair) {
         // (it leaves its holster as the hand closes on it)
-        const out = this.vm.drawn > DRAW.grip / 60;
+        const out = this.vm.drawn > DRAW.grip / 60 && pl.anim.loading.weight < .8;
         this.pair.mesh.visible = out;
         pl.anim.gunsOut = out ? 2 : 1;
       }
