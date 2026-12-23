@@ -11,6 +11,7 @@ import { MISSION } from '../world/mission';
 import { MISSION_TOP } from '../world/places/mission-top';
 import type { Game, System } from './game';
 import { rideMaterial } from './rides';
+import { aheadFlag } from './quests/questlog';
 import { MISSION_DOOR, missionDoorBar } from './ride-solids';
 
 export { MISSION_DOOR };
@@ -21,6 +22,8 @@ const OAK: Col = 0x3d2a1e;
 const IRON: Col = 0x242120;
 
 export class Mission implements System {
+  /** The bell is down (deacon-fall.ts): nothing tolls from the tower. */
+  bellDown = false;
   /** 0 shut, 1 thrown back against the walls. */
   swing = 0;
   private g: Game;
@@ -81,7 +84,9 @@ export class Mission implements System {
       use: () => this.tryOpen(),
     });
 
-    g.mobs.barred = (s) => !!s.camp?.startsWith('mission.') && this.fallen();
+    // (killed before the last of his flock, he is dead all the same after a reload; once Ada has heard, a day's run has him back)
+    const slain = (): boolean => !g.state.getFlag(SILENCED) && !!g.state.getFlag(aheadFlag('mq05', 5));
+    g.mobs.barred = (s) => !!s.camp?.startsWith('mission.') && (this.fallen() || (s.def === 'boss_deacon' && slain()));
 
     this.isOpen = !!g.state.getFlag(OPEN_FLAG) || new URLSearchParams(location.search).has('unlock');
     if (this.isOpen) this.swing = 1;
@@ -150,7 +155,7 @@ export class Mission implements System {
 
     // the bell: it carries to Boot Hill and no further
     // (it falls silent with him, not when Ada hears of it)
-    if (g.state.getFlag(SILENCED) || g.rpg.quests.past('mq05', 6)) return;
+    if (this.bellDown || g.state.getFlag(SILENCED) || g.rpg.quests.past('mq05', 6)) return;
     const d = Math.hypot(p.x - this.bell.x, p.z - this.bell.z);
     if (d > 150) {
       this.tollT = 2;

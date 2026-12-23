@@ -16,6 +16,7 @@ import { MISSION_TOP, setTowerBell } from '../world/places/mission-top';
 import type { DeaconBells } from './deacon-bells';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
+import { aheadFlag } from './quests/questlog';
 
 const SILENCED = 'script:mission:bell_silenced';
 const TOP = MISSION.top;
@@ -28,6 +29,8 @@ export const FALL = {
   /** Seconds the bell in the pool takes to be worth hitting again, and he listens when it is. */
   again: 11,
   listens: 3.5,
+  /** Seconds they have their feet on the stones before he does anything. */
+  stands: 0.8,
 } as const;
 
 /** Its way, second by second, by its middle: out of the arch, down, over the garth (clear of the arcade's columns), and in at the ring. */
@@ -61,8 +64,13 @@ export class DeaconFall implements System {
   private calm = 0;
   private rings = 0;
   private told: string | null = null;
-  private chute = false;
+  private toldFor = 0;
+  /** Seconds left of the way down the neck of the well. */
+  private chute = 0;
   private hit = false;
+  private stood = 0;
+  private marked = '';
+  private readonly head = V(OCULUS.x, TOP, OCULUS.z);
   private home = { at: new THREE.Vector3(), yaw: 0 };
   private readonly pool = V(OCULUS.x, room('cistern').floorY, OCULUS.z);
   private readonly gong = { pos: V(OCULUS.x - 0.1, room('cistern').floorY + 0.95, OCULUS.z - 0.1), radius: 0.95, struck: (): void => this.rung() };
@@ -81,7 +89,7 @@ export class DeaconFall implements System {
       icon: 'interact',
       kind: 'quest',
       priority: 1,
-      enabled: () => this.state === 'below' && this.above,
+      enabled: () => this.state === 'below' && this.above && this.chute <= 0,
       use: () => this.follow(),
     });
   }
@@ -93,11 +101,13 @@ export class DeaconFall implements System {
   /** Is the bell down for good, as the story has it? */
   private get past(): boolean {
     const g = this.g;
-    return !!g.state.getFlag(SILENCED) || !!g.rpg?.quests.past('mq05', 6);
+    // (killed before the last of his flock, the quest still counts them; the log keeps that he is dead)
+    return !!g.state.getFlag(SILENCED) || !!g.state.getFlag(aheadFlag('mq05', 5)) || !!g.rpg?.quests.past('mq05', 6);
   }
 
   update(dt: number): void {
     const g = this.g;
+    this.toldFor += dt;
     const m = g.mobs.list.find((o) => o.def.id === 'boss_deacon') ?? null;
     if (this.past) {
       this.show(true);
@@ -120,11 +130,11 @@ export class DeaconFall implements System {
     this.calm = m.aggro || this.state === 'falling' ? 0 : this.calm + dt;
     if (this.calm > 3 && m.hp >= m.maxHp * 0.9) {
       m.place(this.home.at.x, this.home.at.y, this.home.at.z, this.home.yaw);
-      m.mem.below = 0;
+      m.mem.below = m.mem.met = 0;
       return this.leave();
     }
     if (this.state === 'falling') this.fall(m, dt);
-    else this.under(dt);
+    else this.under(m, dt);
   }
 
   private start(m: Mob): void {
@@ -137,7 +147,7 @@ export class DeaconFall implements System {
     this.home.yaw = m.homeYaw;
     m.invulnerable = true;
     this.build();
-    g.mobs.bark(m, 'Let it come down. LET IT ALL COME DOWN!');
+    g.mobs.bark(m, 'Let it come down. Let it ALL come down!');
     g.sound.cue('bell_toll', _v.set(T.x, TOP + 15, T.z), 2);
     g.cam.shake(0.35);
     // out over the fallen stretch of the south wall, over the garth, and in at the ring when the bell has gone before him
@@ -160,7 +170,8 @@ export class DeaconFall implements System {
     this.t += dt;
     const on = (at: number): boolean => was < at && this.t >= at;
     this.tell('The great bell is coming down. Get out of its way!');
-    if (was === 0) setTowerBell(g.world.dresser.hinges, false);
+    this.mark(m, true);
+    if (was === 0) this.tower(false);
     this.pose();
     const p = this.bell!.position;
     if (on(GROUND)) this.crash(p, 0.7);
@@ -190,25 +201,40 @@ export class DeaconFall implements System {
     m.mem.poolZ = this.pool.z;
     m.invulnerable = false;
     m.least = 0;
-    m.setAggro(true);
-    m.alerted = true;
+    // (and if they died of it while it came down, he has won: he mends, and is met in the nave again)
+    m.setAggro(!g.state.dead);
+    m.alerted = !g.state.dead;
+    if (g.state.dead) m.mem.mend = 1;
     g.combat.gongs.set(this, this.gong);
   }
 
   /** The two of them at the bottom. */
-  private under(dt: number): void {
+  private under(m: Mob, dt: number): void {
     const g = this.g;
     this.rings -= dt;
+    this.chute = Math.max(0, this.chute - dt);
     const p = g.player;
+    // (the mark goes on the way down to him, and on him from there)
+    this.mark(m, this.above);
     if (this.above) {
+      this.stood = 0;
+      if (this.chute > 0) return;
       this.tell('He went down the well after it. Follow him down');
-      this.chute = false;
       return;
     }
     // out of the neck of the well, clear of the bell and on to the stones
-    if (this.chute && p.pos.y < OCULUS.y0 - 0.4) {
-      this.chute = false;
+    if (this.chute > 0 && p.pos.y < OCULUS.y0 - 0.4) {
+      this.chute = 0;
       p.impulse.set(-2.6, 0, 3.2);
+    }
+    // the water breaks the fall: it costs nothing, and nothing is thrown till they stand
+    if (m.mem.met !== 1) {
+      this.stood = p.grounded && this.chute <= 0 ? this.stood + dt : 0;
+      if (this.stood < FALL.stands) p.iframes = Math.max(p.iframes, 0.3);
+      else {
+        m.mem.met = 1;
+        m.mem.cd = m.time + 0.6;
+      }
     }
     this.tell(this.rings <= 0 ? 'The bell still rings. Shoot it, and he stops to listen' : 'Bring down The Deacon');
   }
@@ -217,7 +243,8 @@ export class DeaconFall implements System {
     const g = this.g;
     g.player.teleport(OCULUS.x, TOP - 1.3, OCULUS.z + 0.45, Math.PI / 2, false);
     g.cam.yaw = Math.PI / 2;
-    this.chute = true;
+    this.chute = 2.5;
+    g.player.iframes = Math.max(g.player.iframes, 1);
     bus.emit('interact', { id: 'deacon_well', kind: 'quest' });
   }
 
@@ -237,16 +264,30 @@ export class DeaconFall implements System {
     if (this.state === 'nave' && !this.told) return;
     this.tell(null);
     this.g.combat.gongs.delete(this);
+    this.g.mobs.markAt.delete(this.marked);
     if (this.bell) this.bell.visible = false;
     if (back) this.state = 'nave';
+    // (whatever is up or down is said again next frame: the tower's went before the well did)
+    this.broken = null;
     this.calm = 0;
+  }
+
+  private mark(m: Mob, well: boolean): void {
+    this.marked = m.spawnId ?? '';
+    if (well) this.g.mobs.markAt.set(this.marked, this.head);
+    else this.g.mobs.markAt.delete(this.marked);
   }
 
   private show(broken: boolean): void {
     if (this.broken === broken) return;
     this.broken = broken;
     setWellBroken(this.g.world.dresser.hinges, broken);
-    setTowerBell(this.g.world.dresser.hinges, !broken);
+    this.tower(!broken);
+  }
+
+  private tower(on: boolean): void {
+    setTowerBell(this.g.world.dresser.hinges, on);
+    if (this.g.mission) this.g.mission.bellDown = !on;
   }
 
   private crash(at: THREE.Vector3, shake: number): void {
@@ -296,8 +337,10 @@ export class DeaconFall implements System {
   }
 
   private tell(text: string | null): void {
-    if (text === this.told) return;
+    // (the card drops a line it has not heard again in ninety seconds)
+    if (text === this.told && (!text || this.toldFor < 60)) return;
     this.told = text;
+    this.toldFor = 0;
     bus.emit('task', { by: 'deacon-fall', title: 'The Deacon', text });
   }
 }

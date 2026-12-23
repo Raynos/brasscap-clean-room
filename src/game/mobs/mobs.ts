@@ -1092,11 +1092,12 @@ export class Mobs implements System, MobHost {
   }
 
   /** Where the one from a spawn stands: null if it is dead, or not to be met now; undefined if it is only not up yet. */
+  readonly markAt = new Map<string, THREE.Vector3>();
   foeAt(spawnId: string): THREE.Vector3 | null | undefined {
     const g = this.game;
     const st = (this.byId ??= new Map(this.spawns.map((x) => [x.s.id, x]))).get(spawnId);
     if (!st) return undefined;
-    if (st.mob) return st.mob.dead || st.mob.gone ? null : st.mob.wpos;
+    if (st.mob) return st.mob.dead || st.mob.gone ? null : (this.markAt.get(spawnId) ?? st.mob.wpos);
     const { ifFlag, unlessFlag } = st.s;
     return g.time < st.nextAt || (ifFlag && !g.state.getFlag(ifFlag)) || (unlessFlag && g.state.getFlag(unlessFlag)) ? null : undefined;
   }

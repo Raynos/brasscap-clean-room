@@ -1205,6 +1205,12 @@ const deaconFight: Fight = (m) => {
     }
     mem.bellAt = m.time + 1.5;
   });
+  // (at the bottom of the well he waits till whoever comes after him has their feet on the stones: deacon-fall.ts)
+  if (mem.below === 1 && mem.met !== 1) {
+    m.facePlayer();
+    mem.bellAt = m.time + 5;
+    return;
+  }
   mem.bellAt ??= m.time + 6;
   mem.sermon ??= m.time + rand(m, 8, 12);
   if (m.time >= mem.sermon) {

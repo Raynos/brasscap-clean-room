@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { arena, type Arena } from './arena.node';
 import { DeaconFall, FALL } from './deacon-fall';
 import type { Mob } from './mobs/mob';
+import { bus } from '../core/events';
+import { aheadFlag } from './quests/questlog';
 
 const FLOOR = 336;
 
@@ -73,6 +75,9 @@ describe("the Deacon's last bell", () => {
     expect(m.home.y).toBeLessThan(FLOOR - 9);
     expect(m.mem.below).toBe(1);
     expect(rides[0]!.enabled!()).toBe(true);
+    // nothing of his is thrown at somebody still on their way, and the mark is on the way down to him
+    expect(m.mem.met).not.toBe(1);
+    expect(a.mobs.markAt.size).toBe(1);
   });
   it('the bell in the pool still stops him, not every time it is hit', () => {
     run(0.2);
@@ -89,6 +94,29 @@ describe("the Deacon's last bell", () => {
     ring();
     expect(m.openT).toBeCloseTo(FALL.listens, 1);
   });
+  it('waits till they stand at the bottom, and the fall costs nothing', () => {
+    run(0.2);
+    hit(m.maxHp * 5);
+    run(8);
+    rides[0]!.use();
+    expect(a.player.iframes).toBeGreaterThan(0.5);
+    expect(a.player.pos.y).toBeLessThan(FLOOR - 1);
+    expect(m.mem.met).not.toBe(1);
+    // (no Cistern under this bare floor: put on the stones by hand)
+    a.g.physics.addBox(new THREE.Vector3(92, 324.97, 248), new THREE.Vector3(8, 0.5, 8));
+    a.player.teleport(92, 325.5, 249, Math.PI / 2, false);
+    let hurtBy = -1;
+    let stood = -1;
+    const t0 = a.real;
+    run(2.5, () => {
+      if (stood < 0 && m.mem.met === 1) stood = a.real - t0;
+      if (hurtBy < 0 && m.busy) hurtBy = a.real - t0;
+    });
+    expect(stood).toBeGreaterThan(FALL.stands - 0.1);
+    expect(stood).toBeLessThan(FALL.stands + 0.8);
+    if (hurtBy >= 0) expect(hurtBy).toBeGreaterThanOrEqual(stood);
+    expect(a.mobs.markAt.size).toBe(0);
+  });
   it('whoever he beat meets him in the nave again, and the bell is in its tower', () => {
     run(0.2);
     hit(m.maxHp * 5);
@@ -103,6 +131,26 @@ describe("the Deacon's last bell", () => {
     expect(shown.get('tower-bell')).toBe(true);
     expect(shown.get('cistern-bell')).toBe(false);
     expect(a.combat.gongs.size).toBe(0);
+    expect(a.mobs.markAt.size).toBe(0);
+    expect(m.mem.met).toBe(0);
+  });
+  it('killed before the last of his flock, the bell stays in the pool', () => {
+    const flag = aheadFlag('mq05', 5);
+    a.state.setFlag(flag, 1);
+    a.clear();
+    run(0.2);
+    expect(shown.get('cistern-bell')).toBe(true);
+    expect(shown.get('tower-bell')).toBe(false);
+    delete a.state.save.flags[flag];
+  });
+  it('says again where he went, before the card lets the line go', () => {
+    const said: string[] = [];
+    const off = bus.on('task', (e) => void (e.by === 'deacon-fall' && e.text && said.push(e.text)));
+    run(0.2);
+    hit(m.maxHp * 5);
+    run(75);
+    if (typeof off === 'function') off();
+    expect(said.filter((t) => /went down the well/.test(t)).length).toBe(2);
   });
   it('past the quest the bell lies in the pool, and he dies where he stands', () => {
     past = true;
