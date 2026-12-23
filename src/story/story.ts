@@ -590,7 +590,7 @@ export class Story implements System, Stage {
     const tr = g.train;
     this.page.black(1, 0.8);
     this.later(1.0, () => {
-      tr.hold(0);
+      tr.hold('story', 0);
       tr.speed = 0;
       const coach = tr.vehicles[4]!;
       tr.jump(tr.haltS + coach.off);
@@ -613,7 +613,7 @@ export class Story implements System, Stage {
     g.train.riding = null;
     this.beside('larkin');
     this.later(0.5, () => this.page.black(0, 1.2));
-    this.later(14, () => g.train.hold(null));
+    this.later(14, () => g.train.hold('story', null));
   }
 
   // ------------------------------------------------------------ pages

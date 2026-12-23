@@ -26,8 +26,8 @@ export const SLOT_DROP = 30;
 export const SLOT_IDLE = 6;
 /** A waiting one the drifter has hit this recently is first in line for a free slot. */
 export const HIT_FIRST = 3;
-/** Seconds before a blow lands that an off-screen attacker is shown at the edge. */
-export const WARN_LEAD = 0.6;
+/** Seconds before a blow lands that an off-screen attacker is shown at the edge: the full second, since it is the first the drifter sees of it. */
+export const WARN_LEAD = 1.0;
 
 export interface SlotCandidate {
   uid: number;

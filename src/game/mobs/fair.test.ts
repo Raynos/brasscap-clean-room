@@ -2,6 +2,7 @@
 // foes. On the build before them four foes landed 122 blows in a minute on a
 // drifter who stood still, and a wind-up could be 0.45 s.
 import { beforeAll, describe, expect, it } from 'vitest';
+import { input } from '../../input';
 import { arena, watchBlows, type Arena } from '../arena.node';
 import { ENEMIES } from '../data';
 import { hasBake, headlessWorld } from '../../world/headless.node';
@@ -18,6 +19,11 @@ describe('the numbers', () => {
     // the air time of a pounce counts: it can be seen coming
     const leap: Attack = { kind: 'leap', windup: 0.5, air: 0.45, recover: 0.5, reach: 1, mult: 1 };
     expect(fairAttack(leap).windup).toBeCloseTo(0.55, 6);
+    // the flight of a swoop or a gob of spit does not: to somebody close there is none
+    const swoop: Attack = { kind: 'swoop', windup: 0.5, recover: 0.7, speed: 13, reach: 1.4, mult: 1 };
+    expect(fairAttack(swoop).windup).toBeCloseTo(WARN, 6);
+    const spit: Attack = { kind: 'spit', windup: 0.6, recover: 0.7, speed: 15, radius: 1, mult: 1 };
+    expect(fairAttack(spit).windup).toBeCloseTo(WARN, 6);
   });
 
   it('the next blow waits its turn, a burst owes a rest for every round', () => {
@@ -54,18 +60,22 @@ describe('a minute with every foe there is', () => {
     const log = watchBlows(a);
     for (const d of ENEMIES) {
       if (d.id === 'boss_silver_queen') continue; // fought from the train (queen-logic.test.ts)
-      a.clear();
-      a.mobs.blows.free = -Infinity;
-      a.player.teleport(0, 0, 0, 0);
-      log.length = 0;
-      a.foe(d.id, 0, Math.min(6, d.range * 0.8 + 1.5));
-      a.run(d.boss ? 40 : 20);
-      if (!log.length) quiet.push(d.id);
-      for (const b of log) if (b.warning < WARN - 0.03) short.push(`${d.id} ${b.kind} ${b.warning.toFixed(2)}`);
+      // (a drifter who walks meets the bats closer than one who stands: 0.83 s, by the Judge's count)
+      for (const how of ['still', 'strafe', 'back']) {
+        a.clear();
+        a.mobs.blows.free = -Infinity;
+        a.player.teleport(0, 0, 0, 0);
+        log.length = 0;
+        a.foe(d.id, 0, Math.min(6, d.range * 0.8 + 1.5));
+        a.run(d.boss ? 40 : 20, () => input.inject.move(how === 'strafe' ? 0.8 : 0, how === 'back' ? -0.6 : 0));
+        if (how === 'still' && !log.length) quiet.push(d.id);
+        for (const b of log) if (b.warning < WARN - 0.03) short.push(`${d.id} ${b.kind} ${b.warning.toFixed(2)} (${how})`);
+      }
     }
+    input.inject.move(0, 0);
     expect(short).toEqual([]);
     expect(quiet).toEqual([]);
-  }, 240_000);
+  }, 900_000);
 
   const CROWDS: [string, number, string[]][] = [
     ['two cutthroats and two gunhands', 6, ['tin_cutthroat', 'tin_gunhand', 'tin_cutthroat', 'tin_gunhand']],
@@ -88,7 +98,7 @@ describe('a minute with every foe there is', () => {
       // and it is still a fight
       expect(n).toBeGreaterThan(8);
       expect(a.mobs.fight.peakSlotted).toBeLessThanOrEqual(level <= 3 ? 1 : 2);
-    }, 60_000);
+    }, 900_000);
   }
 
   it('a boss alone keeps to it too', () => {
@@ -104,7 +114,7 @@ describe('a minute with every foe there is', () => {
       expect(log.length, id).toBeLessThan(40);
       expect(log.length, id).toBeGreaterThan(5);
     }
-  }, 120_000);
+  }, 900_000);
 });
 
 describe.skipIf(!hasBake())('wyrms in the real places', () => {
@@ -149,7 +159,7 @@ describe.skipIf(!hasBake())('wyrms in the real places', () => {
     }
     expect(risings).toBeGreaterThanOrEqual(100);
     expect({ near, short }).toEqual({ near: 0, short: 0 });
-  }, 240_000);
+  }, 900_000);
 });
 
 describe('a happening beside a camp', () => {

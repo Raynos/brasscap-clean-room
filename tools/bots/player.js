@@ -5,6 +5,7 @@
 // buttons that are on the page. No teleports, no flags, no emitted events, no
 // given items, no healing, no god mode. When it cannot get on it writes a
 // stall and tries again; after `giveUp` seconds on one step it stops there.
+// On a phone the hands are thumbs.js: pointer events on the page's own controls.
 //
 // It knows the ground from tools/bots/navmap.ts (a player learns it by eye).
 // Run it with tools/bots/player.sh.
@@ -12,7 +13,7 @@
   if (window.__pl) return 'already here';
   const { game: g, input, THREE, bus } = window.__bc;
   const Q = g.rpg.quests;
-  const P = (window.__pl = { out: [], stalls: [], steps: [], done: null, t0: performance.now(), deaths: 0, now: '' });
+  const P = (window.__pl = { miss: null, out: [], stalls: [], steps: [], done: null, t0: performance.now(), deaths: 0, now: '' });
   const secs = () => (performance.now() - P.t0) / 1000;
   const f0 = (v) => Math.round(v);
   const log = (s) => P.out.push(`${secs().toFixed(0).padStart(5)}s L${g.state.level} ${s}`);
@@ -22,13 +23,15 @@
   const flat = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 
   // ================================================================ the hands: the only things that act
-  const hands = {
+  const hands = window.__thumbs?.(g, input) ?? {
     stick: (x, y) => input.inject.move(x, y),
     look: (dx, dy) => input.inject.look(dx, dy),
     tap: (a) => input.inject.tap(a),
     hold: (a, on) => input.inject.hold(a, on),
     click: (el) => el?.click(),
   };
+
+  P.miss = hands.miss ?? null;
 
   /** Turn the eye toward a heading and pitch, as fast as a thumb would. */
   const turn = (yaw, pitch = null, rate = 0.3) => {

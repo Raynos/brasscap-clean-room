@@ -21,5 +21,10 @@ if (q.has('cam') || q.has('show')) {
     .then(() => import('./game/game'))
     .then(({ Game }) => Game.boot(canvas, document.getElementById('ui') as HTMLElement))
     .then(() => (q.has('people') ? import('./debug/people') : undefined))
-    .catch(fail);
+    .catch(async (e) => {
+      // (soon after the graphics chip was taken away: a card and a button, not a page of code)
+      const { lostAtBoot } = await import('./game/lost');
+      if (lostAtBoot()) console.error(e);
+      else fail(e);
+    });
 }
