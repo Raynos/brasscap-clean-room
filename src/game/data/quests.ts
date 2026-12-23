@@ -130,9 +130,9 @@ const MAIN_QUESTS: QuestDef[] = [
     ],
     complete: say('1.40', '1.41', '1.42', '1.43', '1.44', '1.45', '1.46'),
     objectives: [
-      event('script', 'opening:hand', 'Cross the roofs to free Sam'),
-      talk('sato', 'Sit with the one who pulled you out'),
-      event('ride:ended', 'long_drop', 'Ride the lift up, while it is paid for', { where: 'brasscap_halt' }),
+      event('script', 'opening:hand', 'Cross the roofs to the engine'),
+      talk('sato', 'Talk to Kenji Sato'),
+      event('ride:ended', 'long_drop', 'Ride the lift behind the station', { where: 'brasscap_halt' }),
       talk('amos', 'Take the coffee'),
       reach('saloon', 'Go up Main Street to the sheriff', 16),
       talk('larkin', 'Tell the sheriff what Sato counted'),
