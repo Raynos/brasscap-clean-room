@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { GROUPS_PLATFORM, Physics } from '../physics/physics';
 import { buildCaboose, buildFlatcar, type VehicleModel } from '../world/props/rolling';
 import { buildCreature, type Wyrm } from '../chars/creatures';
+import { Dresser } from '../world/dress';
 import { CameraRig, craneArm } from './camera';
 import { segSegDist } from './camera-logic';
 import { DrawnNear } from './drawn';
@@ -206,6 +207,54 @@ describe('with his back to a house', () => {
     expect(free.gone).toBe(0);
     expect(free.turned).toBeGreaterThan(0.3);
   }, 60_000);
+});
+
+// Screens' first ten minutes: the first drag of a finger under the porch of Brasscap Halt took the lens up through the
+// red roof, and the drifter was seen through a hole in it. The roof is there for the lens alone (dress.ts `awning`).
+describe('under the roof of a porch', () => {
+  const EDGE = 2.6;
+  const roof = (z: number): number => 3.6 - ((3.6 - 2.85) * z) / 2.95;
+  const look = async (aspect: number, yaw: number, pitch: number, thumb: boolean) => {
+    const ph = await Physics.create();
+    ph.addBox(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(60, 0.5, 60));
+    // (the house behind him, and its porch out over his head)
+    ph.addBox(new THREE.Vector3(0, 3, -3.2), new THREE.Vector3(6, 3, 3.2));
+    new Dresser(ph, { heightAt: () => 0 }).awning(0, 0, 0, 0, [-6, 6, roof(0)], [-6, 6, roof(2.95)], 2.95);
+    ph.step();
+    const pl = new Player(ph, new THREE.Scene());
+    pl.teleport(0, 0, 1.3, yaw, false);
+    const lens = new THREE.PerspectiveCamera(60, aspect, 0.12, 500);
+    const cam = new CameraRig(lens, ph);
+    cam.yaw = yaw;
+    let over = 0;
+    for (let i = 0; i < 240; i++) {
+      if (thumb) {
+        cam.director.idle = 0;
+        cam.yaw = yaw;
+      }
+      cam.pitch = pitch;
+      cam.update(1 / 60, pl);
+      const e = lens.position;
+      if (e.z > 0 && e.z < EDGE && Math.abs(e.x) < 5.5 && e.y > roof(e.z)) over++;
+    }
+    lens.updateMatrixWorld(true);
+    return { over, arm: cam.boomNow, off: Math.abs(new THREE.Vector3(0, 1.1, 1.3).project(lens).x) };
+  };
+  it.each([
+    ['on a phone', 402 / 874],
+    ['on a desktop', 1440 / 900],
+  ])('the lens stays under it with him, on an arm worth the name %s', async (_, aspect) => {
+    for (const thumb of [true, false])
+      for (const yaw of [0, 0.6, 1.57, 2.4, 3.14])
+        for (const pitch of [-0.12, -0.35, -0.55]) {
+          const at = `heading ${yaw}, pitch ${pitch}, ${thumb ? 'steered' : 'left alone'}`;
+          const l = await look(aspect, yaw, pitch, thumb);
+          expect(l.over, at).toBe(0);
+          // (looking steeply down toward the low eaves there is no more than that)
+          expect(l.arm, at).toBeGreaterThan(1.5);
+          expect(l.off, at).toBeLessThan(0.6);
+        }
+  }, 120_000);
 });
 
 // Mare's pictures of the canyon wyrm: 1.4 m through the neck and 4.5 m tall, and the arm went round it as round a man.

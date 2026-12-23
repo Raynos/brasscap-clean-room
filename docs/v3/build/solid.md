@@ -21,6 +21,10 @@ is held to 30 frames a second, so no speed is quoted.
   dodge button is Jump when something low is ahead or the hint says jump.
 - **Memory and the graphics device:** mines load on going down and are given
   back 40 s after leaving; a lost device comes back where you stood.
+- **Mouse:** after a panel or a talk the view turns again. The lock is asked for
+  once Escape is up; if the browser refuses, "Click to look around" says so.
+- **Guard rails** that lean with the ground have one solid of their own shape.
+- **Talk camera** steps round a steer or a horse that stands in the way.
 
 ## Measured
 
@@ -35,6 +39,17 @@ is held to 30 frames a second, so no speed is quoted.
 | Train through the lens, Halt      | 2-5 frames  | 0, 7 runs   |
 | Garbage a frame, phone, walking   | 1,933 KB    | 454-462 KB  |
 | Shaders built in a 15 s walk      | 59          | 13          |
+| Hero see-through, back stair, down| 4 of 37     | 0 of 40     |
+
+Memory over three tours of the map, phone, in MB. Growth was 135, 77 and 62
+before the mend; it is 111, 7 and -7 now.
+
+| Reading      | script | arrays | buffers | textures |   all |
+|--------------|-------:|-------:|--------:|---------:|------:|
+| Start        |   75.2 |  221.2 |    79.5 |    178.0 | 553.9 |
+| After tour 1 |  108.9 |  246.9 |   128.2 |    180.8 | 664.8 |
+| After tour 2 |  109.1 |  244.7 |   126.3 |    191.4 | 671.5 |
+| After tour 3 |  109.5 |  247.3 |   127.1 |    180.8 | 664.7 |
 
 Desktop vultures: most looks still missing the bird have it inside the butte.
 It flies through rock (`mob.ts`, Beasts). Behind a lip only 34 of the 60 set-ups
@@ -43,11 +58,9 @@ can be seen without swinging the lens out over the drop.
 ## Still wrong
 
 - Garbage: the goal of 50 KB a frame is not reached.
-- Memory grew 135, 77 and 62 MB over three tours before the last mend. The tours
-  after it are **not measured yet**.
 - Halt, view -2.21: the coat touches the right edge of the phone's picture.
-- Halt, south stair: the hero turns see-through on the way down. Not looked at
-  since the stair was rebuilt.
+- Halt, back stair, coming up toward the lens: see-through in 6 frames of 39
+  (it was 1 of 41). The stair's hand rails are not solid.
 - `unstuck.world.test.ts`, "every cage", failed once on a busy machine. Cause
   not found.
 - `?aim=third` has no reload on the body.
