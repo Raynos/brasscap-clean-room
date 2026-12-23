@@ -12,6 +12,7 @@ import type { Game, System } from '../game/game';
 import { pointsThrown } from '../game/boarding-logic';
 import type { Shot } from '../game/director-logic';
 import { HIDE_RANGE, type NpcActor } from '../game/rpg/npcs';
+import { boardsAt } from '../game/quests/marks';
 import { REGION_BANDS, REGION_NAMES, SCRIPT_SPOTS, UNDERHALT_STRIP } from '../game/rpg/logic';
 import { RECAP_FLAG } from '../game/rules/migrate-v3';
 import { input } from '../input';
@@ -147,6 +148,13 @@ export class Story implements System, Stage {
     this.opening = new Opening(g, this);
     this.chase = new Chase(g, this);
     this.boarding = new Boarding(g);
+    // off the train in a step that is done on it: the mark is where it is boarded, and once awake again he is told
+    g.rpg.quests.markWorld.ashore = () => g.player.grounded && !g.train.riding;
+    bus.on('player:respawned', () => {
+      const q = g.rpg.quests;
+      const o = (['mq08', 'mq13'] as const).map((id) => q.def(id)?.objectives[q.objectiveIndex(id)]).find((x) => x && boardsAt(x));
+      if (o) bus.emit('toast', { text: boardsAt(o) === 'underhalt' ? 'Sato is bringing the train back to Underhalt. Get aboard there.' : "The train comes round again. Catch it at the Widow's Needle.", kind: 'quest' });
+    });
     g.rpg.quests.markWorld.running = (key) => {
       if (key === 'foreman:caught') return this.chase.at;
       const run = g.extras.happenings.run;
