@@ -58,3 +58,40 @@ export function raidStreet(m: { home: { x: number; z: number }; alerted: boolean
   m.home.z += dz * k;
   m.alerted = true;
 }
+
+/** What raiders hold is wherever the drifter is in the streets: not one of them stays where it rode in, or goes back there. */
+export function raidAfter(p: { x: number; y: number; z: number }, up: readonly { home: { x: number; y: number; z: number }; aggro: boolean; alerted: boolean }[]): void {
+  if (!inHaven(p, false)) return;
+  for (const m of up) {
+    m.home.x = p.x;
+    m.home.y = p.y;
+    m.home.z = p.z;
+    if (!m.aggro) m.alerted = true;
+  }
+}
+
+/** After this long without a shot or a blow landing on a raider, a mark shows where the nearest is, s. */
+export const LOST_THEM = 10;
+/** With none of them this near, the drifter is waiting on them, and the clock waits too, m. */
+export const RAID_NEAR = 30;
+
+/**
+ * What a raid owes whoever is holding the street: its clock runs only while
+ * there is somebody to fight, and if they cannot be found they are pointed out.
+ * (A wave stood 65 m down the street for a minute with nothing to say so, and
+ * the raid was lost for time.)
+ */
+export class RaidWatch {
+  private quiet = 0;
+  private hp = 0;
+
+  /** `left`: those standing. Says whether the clock runs, and whom to point at. */
+  step<T extends { hp: number; dist: number }>(dt: number, left: readonly T[]): { runs: boolean; point: T | null } {
+    const hp = left.reduce((n, m) => n + m.hp, 0);
+    // (a new wave puts it up, a blow puts it down: either way they have just been heard of)
+    this.quiet = hp === this.hp ? this.quiet + dt : 0;
+    this.hp = hp;
+    const near = left.reduce<T | null>((a, m) => (!a || m.dist < a.dist ? m : a), null);
+    return { runs: !!near && near.dist < RAID_NEAR, point: this.quiet >= LOST_THEM ? near : null };
+  }
+}

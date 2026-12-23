@@ -5,6 +5,7 @@
 // and roll. brainFor(def) hands out a fresh brain per mob.
 import type { EnemyDef } from '../defs';
 import { BRASS } from '../queen-logic';
+import { LASTS, NEED } from '../crowe-logic';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import type { Attack, Hazard, MobBrain, MobView } from './types';
 
@@ -146,7 +147,7 @@ interface Move {
 }
 
 function choose(m: MobView, moves: readonly Move[]): Attack | null {
-  const ok = moves.filter((mv) => m.dist <= mv.max && m.dist >= (mv.min ?? 0));
+  const ok = moves.filter((mv) => mv.w > 0 && m.dist <= mv.max && m.dist >= (mv.min ?? 0));
   if (!ok.length) return null;
   let total = 0;
   for (const mv of ok) total += mv.w;
@@ -211,7 +212,9 @@ interface Spec {
   onReturn?: (m: MobView) => void;
 }
 
-const KEEP = new Set(['ready', 'off', 'alt']);
+const KEEP = new Set(['ready', 'off', 'alt', 'letGo']);
+/** Seconds after it has let go before anything but a hurt brings it back: at the edge of its ground it came and went. */
+const LET_GO = 6;
 
 class Core implements MobBrain {
   constructor(private readonly s: Spec) {}
@@ -261,6 +264,8 @@ class Core implements MobBrain {
     if (m.hurt > 0) {
       m.alert(rand(m, 12, 16));
       this.enterFight(m);
+    } else if (m.time < (m.mem.letGo ?? 0)) {
+      return;
     } else if (m.alerted) {
       this.beginNotice(m, false);
     } else if (m.los && m.dist <= m.def.sight) {
@@ -287,7 +292,9 @@ class Core implements MobBrain {
         const dz = m.z - m.homeZ;
         const d = Math.hypot(dx, dz) || 1;
         const err = clamp((d - 5) / 3, -1, 1);
-        m.move(-dz / d - (dx / d) * err, dx / d - (dz / d) * err, sp * 0.35);
+        turnBack(m);
+        const s = side(m);
+        m.move((-dz / d) * s - (dx / d) * err, (dx / d) * s - (dz / d) * err, sp * 0.35);
         return;
       }
       case 'wander':
@@ -363,6 +370,7 @@ class Core implements MobBrain {
     m.setInvulnerable(false);
     m.setAggro(false);
     faceHome(m);
+    m.mem.letGo = m.time + LET_GO;
     for (const k of Object.keys(m.mem)) if (!KEEP.has(k)) delete m.mem[k];
     m.mem.side = chance(m, 0.5) ? 1 : -1;
     m.setState(IDLE);
@@ -648,6 +656,60 @@ const riderFight: Fight = (m) => {
   }
 };
 
+/** Lou on his feet: seconds before he whistles, and how fast he backs off. */
+const WHISTLES = 8;
+const ON_FOOT = 4.4;
+const LOU_THROWN = ['Whoa! WHOA!', 'You put me in the DIRT?'];
+
+/**
+ * Lariat Lou does with a rope what the drifter does with theirs. In the saddle
+ * he circles, shoots, rides them down, and now and then throws a loop: whoever
+ * it finds goes along behind the horse until they roll out of it. Twice he
+ * comes out of the saddle by what he has taken, and any time a lariat finds
+ * him: then he is a man on foot with a rifle until the horse comes to his whistle.
+ */
+const louFight: Fight = (m, dt) => {
+  const mem = m.mem;
+  const spills = m.hpFrac < 0.33 ? 2 : m.hpFrac < 0.66 ? 1 : 0;
+  if (!m.afoot && spills > (mem.spills ?? 0) && !m.staggered) {
+    mem.spills = spills;
+    m.unseat?.();
+    say(m, [LOU_THROWN[spills - 1]!], 1, 0);
+    return;
+  }
+  if (m.afoot) {
+    // (off by a rope: that counts as the spill he was near)
+    mem.spills = Math.max(mem.spills ?? 0, spills);
+    mem.footAt ??= m.time;
+    if (m.busy || m.staggered) return;
+    if (m.time - mem.footAt > WHISTLES) {
+      if (mem.called !== 1) {
+        mem.called = 1;
+        say(m, ['*whistles*'], 1, 0);
+        m.whistle?.();
+      }
+      if (m.remount?.()) {
+        delete mem.footAt;
+        delete mem.called;
+        mem.ropeAt = m.time + rand(m, 3, 5);
+        m.setState('gallop');
+        return;
+      }
+    }
+    if (ready(m) && m.los && m.dist <= 26 && fire(m, { kind: 'shot', windup: 0.6, recover: 0.5, shots: 2, interval: 0.4, spread: 3, mult: 0.8 })) return;
+    holdRange(m, 8, 16, ON_FOOT, ON_FOOT * 0.6);
+    return;
+  }
+  mem.ropeAt ??= m.time + rand(m, 4, 6);
+  if (m.state === 'gallop' && m.time >= mem.ropeAt && ready(m) && m.los && m.dist > 5 && m.dist < 17 && !m.player.mounted) {
+    if (fire(m, { kind: 'rope', windup: 1.1, fly: 0.45, drag: 1.8, pull: 6, recover: 0.8, mult: 0.35 })) {
+      mem.ropeAt = m.time + rand(m, 9, 13);
+      return;
+    }
+  }
+  riderFight(m, dt);
+};
+
 // ------------------------------------------------------------------ beast
 
 const coyoteFight: Fight = (m) => {
@@ -680,7 +742,9 @@ const coyoteFight: Fight = (m) => {
       } else if (mem.leapy === 1 && m.los && m.dist >= 3.5 && m.dist <= 6) {
         if (fire(m, { kind: 'leap', windup: 0.5, recover: 0.6, air: 0.45, reach: 1.4, mult: 1.0 })) return;
       }
-      approach(m, sp);
+      // (not its turn yet: it waits where they can see its teeth, not on their boots)
+      if (m.dist > r + 0.7) approach(m, sp);
+      else m.facePlayer();
       if (m.stateTime > 2.5) m.setState('circle');
       return;
     }
@@ -787,6 +851,9 @@ function wyrmKit(d: EnemyDef): WyrmKit {
   };
 }
 
+/** Seconds a wyrm looks for a way up under the drifter before it goes back the way it came. */
+const TURNS_BACK = 11;
+
 function wyrmFight(k: WyrmKit): Fight {
   return (m) => {
     const mem = m.mem;
@@ -799,7 +866,10 @@ function wyrmFight(k: WyrmKit): Fight {
           else if (m.stateTime > 2) surfaced(m, k);
           return;
         }
-        m.moveTo(m.player.x, m.player.z, sp * 1.1, 0.5);
+        // (no clear ground to come up on anywhere near them: it turns for home, and comes up at the
+        // first there is on the way. Old Thunder lay under a cleft for five minutes.)
+        if (m.stateTime > TURNS_BACK) m.moveTo(m.homeX, m.homeZ, sp * 1.1, 0.5);
+        else m.moveTo(m.player.x, m.player.z, sp * 1.1, 0.5);
         mem.ut ??= rand(m, k.track[0], k.track[1]);
         // (a pack comes up one after another: the runtime books each blow, fair-logic.ts)
         if (m.stateTime >= mem.ut && m.dist < 3.5 && !m.player.dead && m.time >= (mem.cd ?? 0) - 1) {
@@ -876,6 +946,13 @@ function wyrmOnFight(m: MobView): void {
  */
 const FIGHT_ALT = 3.4;
 
+/** Rock ahead: it wheels the other way, and gives that a moment before it changes its mind. */
+function turnBack(m: MobView): void {
+  if (!m.blocked || m.time < (m.mem.turnAt ?? 0)) return;
+  m.mem.turnAt = m.time + 0.9;
+  m.mem.side = -side(m);
+}
+
 const flyerFight: Fight = (m) => {
   const mem = m.mem;
   const bat = m.def.look === 'cave_bat';
@@ -883,6 +960,7 @@ const flyerFight: Fight = (m) => {
   mem.r ??= bat ? rand(m, 4, 6) : rand(m, 8, 10);
   m.setAltitude(Math.min(mem.alt || 7, FIGHT_ALT));
   if (m.busy || m.staggered) return;
+  turnBack(m);
   if (bat && m.time >= (mem.jt ?? 0)) {
     // erratic: new jitter and sometimes a reversal every few tenths
     mem.jt = m.time + rand(m, 0.3, 0.6);
@@ -972,7 +1050,7 @@ function specFor(d: EnemyDef): Spec {
     case 'thrower':
       return { fight: throwerFight, start: 'hold', idle: 'wander', barks: [...crowdLines(d), 'Fire in the hole!'] };
     case 'rider':
-      return { fight: riderFight, start: 'gallop', idle: 'wander', barks: [...crowdLines(d), 'Ride \'em down!'] };
+      return { fight: d.id === 'elite_lariat_lou' ? louFight : riderFight, start: 'gallop', idle: 'wander', barks: [...crowdLines(d), 'Ride \'em down!'] };
     case 'beast':
       return d.look === 'cougar'
         ? { fight: cougarFight, start: 'stalk', idle: 'wander', barks: ['*hiss*', '*low growl*'] }
@@ -1026,8 +1104,8 @@ const deaconFight: Fight = (m) => {
   const mem = m.mem;
   const ph = bossPhase(m, [0.66, 0.33], DEACON_LINES, (m, p) => {
     if (p < 2) return;
-    // the bell tolls and the flock answers
-    const n = p === 2 ? 2 : 3;
+    // the bell tolls and the flock answers: these at once, and more until it is stopped (deacon-bells.ts)
+    const n = p === 2 ? 1 : 2;
     for (let i = 0; i < n; i++) {
       const a = (i / n) * Math.PI * 2 + m.rng();
       m.spawn('acolyte', m.x + Math.sin(a) * 4, m.z + Math.cos(a) * 4);
@@ -1092,7 +1170,9 @@ const bessFight: Fight = (m) => {
     if (a && fire(m, a, ph >= 3 ? 0.7 : 1)) return;
   }
   maybeFlip(m, 1.5, 3);
-  if (m.dist > m.def.range * 0.9) approach(m, sp, 0.15);
+  // (at the far end of a roof with her barrels, she lets them come to her: trainfight.ts)
+  if (mem.perch === 1 && m.dist > 4.5) m.facePlayer();
+  else if (m.dist > m.def.range * 0.9) approach(m, sp, 0.15);
   else strafe(m, sp * 0.3);
 };
 
@@ -1138,9 +1218,56 @@ const hobbFight: Fight = (m) => {
 
 const CROWE_LINES = ['12.32 12.33', 'Vent the boilers!', '12.34'];
 
+/** Out of the dark, the length of the hall: a second and a bit of his furnace blazing, and then he cannot turn. */
+const croweRush = (d: number): Attack => ({ kind: 'charge', windup: 1.25, recover: 0.9, speed: 14, seconds: clamp((d + 7) / 14, 0.8, 1.7), width: 2.2, mult: 1.5, knockback: 9 });
+
+/**
+ * Shut in his own plate with the lamps out, and running at whoever is there
+ * till a post of his hall comes down on him (crowe-logic.ts). True while it
+ * has the fight.
+ */
+function croweShut(m: MobView): boolean {
+  const mem = m.mem;
+  if (!((mem.vent ?? 0) > 0)) return false;
+  if (m.time >= mem.ventEnd!) {
+    mem.vent = 0;
+    mem.shut = 0;
+    return false;
+  }
+  if (m.staggered) return true;
+  if (mem.shut !== 1) {
+    // the valves go: a ring of steam that shoves off anybody at his elbow
+    mem.shut = 1;
+    mem.rushAt = m.time + 1.8;
+    mem.shoveAt = m.time + 5;
+    ring(m, m.x, m.z, 2.4, 6, { kind: 'steam', radius: 1.7, delay: 0.9, mult: 0.5, linger: 1.2, knockback: 8 });
+  }
+  if (m.busy) return true;
+  if (m.dist < 3.4 && m.time >= mem.shoveAt!) {
+    if (m.attack({ kind: 'aoe', anim: 'slam', windup: 1.1, recover: 0.7, radius: 4.2, mult: 1.3, at: 'self', knockback: 10, armored: true })) {
+      mem.shoveAt = m.time + 7;
+      mem.rushAt = m.time + 2.2;
+    }
+    return true;
+  }
+  if (m.time >= mem.rushAt! && m.dist > 2.5 && !m.player.dead && m.attack(croweRush(m.dist))) {
+    mem.rushAt = m.time + rand(m, 3.6, 4.4);
+    return true;
+  }
+  if (m.dist > 9) approach(m, m.def.speed);
+  else m.facePlayer();
+  return true;
+}
+
 const croweFight: Fight = (m) => {
   const mem = m.mem;
-  const ph = bossPhase(m, [0.65, 0.35], CROWE_LINES);
+  const ph = bossPhase(m, [0.65, 0.35], CROWE_LINES, (m, p) => {
+    if (!NEED[p]) return;
+    m.mem.vent = NEED[p]!;
+    m.mem.ventEnd = m.time + LASTS[p]!;
+    m.mem.shut = 0;
+  });
+  if (croweShut(m)) return;
   const e = ph >= 3 ? 0.8 : 1;
   const sp = m.def.speed * (ph >= 3 ? 1.2 : 0.85);
   const r = m.def.range;
@@ -1189,6 +1316,9 @@ const QUEEN_LINES = ['*a shriek like tearing steel*', '*the Queen dives beneath 
 
 /** Down the roofs at whoever is on them: a second and a half to be off the spot, then her teeth are in the car and she is there to be hit. */
 const BORE_BITE: Attack = { kind: 'aoe', anim: 'bite', windup: 1.5, recover: 2.2, radius: 2.3, mult: 1.6, at: 'player', knockback: 3, armored: true };
+
+/** Hurt this share of her health while her loop stands open, and she lets go of the car. */
+const COIL_LOOSE = 0.035;
 
 /**
  * The Silver Queen hunts the train. She does not walk: the hunt (game/queen.ts)
@@ -1251,13 +1381,38 @@ const queenFight: Fight = (m) => {
     fire(m, { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: BRASS.lodged, radius: 3.4, mult: 1.6, at: brass, knockback: 2.5, armored: true });
     return;
   }
+  // the car they are on, as the hunt has measured it (none of what is done to a whole car without one)
+  const half = mem.carHalf ?? 0;
+  const car = { x: mem.carX ?? 0, y: mem.carY ?? 0, z: mem.carZ ?? 0 };
+  const has = half > 0 ? 1 : 0;
+  // (from the end of it that is further from them: it is all in front of them, and the way off is behind)
+  const way = m.player.z > car.z ? -1 : 1;
+  // never the same twice running: each is told by her outline, and one that repeats is not read again
+  const w = (move: number, n: number): number => (mem.last === move ? 0 : n);
+  const moves: Attack[] = [
+    // her head low, one drop at her lips: silver, lobbed onto the roofs
+    { kind: 'spit', windup: 1.5 * e + 0.2, recover: 0.8, speed: 20, radius: 1.5, mult: 0.7, count: 3 + ph, fan: 28 + 8 * ph, arc: true },
+    // folded over them, snout down: the whole length of her across the car
+    { kind: 'aoe', anim: 'slam', windup: 1.75 * e + 0.1, recover: 1.1, radius: 3.4, mult: 1.6, at: 'player', knockback: 2.5, armored: true },
+    // (the two with her tail are longer after: it goes down before her head is up again)
+    // her tail drawn back, and across the roofs: over it, or under
+    { kind: 'deck', move: 'sweep', windup: 2.2 * e + 0.5, recover: 2.2, mult: 1.3, at: { x: car.x, y: car.y, z: m.player.z }, half: 13, knockback: 4, armored: true },
+    // up beside the car out of the ground, under their feet
+    { kind: 'aoe', anim: 'below', windup: 1.8, recover: 1.0, radius: 3, mult: 1.5, at: 'player', knockback: 5, armored: true },
+    // a loop round the car, and closed: off it, or hurt her till she lets go
+    { kind: 'deck', move: 'coil', windup: 3.2, recover: 2.6, mult: 1.9, at: car, half, way, knockback: 3, loose: COIL_LOOSE, armored: true },
+    // from the end of the car, the whole length of it
+    { kind: 'deck', move: 'breath', windup: 2.7, recover: 1.7, mult: 1.6, at: car, half, way, knockback: 2, armored: true },
+  ];
   const a = choose(m, [
-    // silver, lobbed onto the roofs
-    { a: { kind: 'spit', windup: 1, recover: 0.8, speed: 20, radius: 1.5, mult: 0.7, count: 3 + ph, fan: 28 + 8 * ph, arc: true }, w: 3, max: 1e3 },
-    // the whole length of her, down across the car
-    { a: { kind: 'aoe', anim: 'slam', windup: 1.45 * e, recover: 1.1, radius: 3.4, mult: 1.6, at: 'player', knockback: 2.5, armored: true }, w: 3, max: 1e3 },
+    { a: moves[0]!, w: w(0, 3), max: 1e3 },
+    { a: moves[1]!, w: w(1, 3), max: 1e3 },
+    { a: moves[2]!, w: w(2, 3 * has), max: 1e3 },
+    { a: moves[3]!, w: w(3, ph >= 2 ? 2 : 0), max: 1e3 },
+    { a: moves[4]!, w: w(4, ph >= 2 ? 2.5 * has : 0), max: 1e3 },
+    { a: moves[5]!, w: w(5, ph >= 3 ? 3 * has : 0), max: 1e3 },
   ]);
-  if (a) fire(m, a, ph >= 3 ? 0.7 : 0.9);
+  if (a && fire(m, a, ph >= 3 ? 0.7 : 0.9)) mem.last = moves.indexOf(a);
 };
 
 const THUNDER_LINES = ['*the mesa trembles*', '*Old Thunder bellows*', '*the High Rim cracks open*'];

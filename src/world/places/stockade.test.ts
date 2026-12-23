@@ -20,7 +20,7 @@ describe('Tin Hand camps', () => {
     it(name + ' keeps its lines and fits the original cells', () => {
       const shapes: unknown[] = [], keep: KeepOut[] = [];
       // Dresser reuses the argument vectors. Copy them before they move.
-      const record = (...args: unknown[]) => shapes.push(JSON.parse(JSON.stringify(args)));
+      const record = (...args: unknown[]) => shapes.push(JSON.parse(JSON.stringify(args.slice(0, 4))));
       const d = new Dresser({ addBox: record, addCylinder: record } as unknown as Physics, { heightAt: () => 18 });
       registerCampKinds(d);
       camp(d, keep);

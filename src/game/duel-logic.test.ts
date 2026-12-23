@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { getEnemy } from './data/enemies';
 import { QUESTS, questScripts } from './data/quests';
-import { DUELS, HEAD_UP, firstCrossing, getDuel, judgeShot, muzzleOffset, standoff } from './duel-logic';
+import { DUELS, HEAD_UP, firstCrossing, getDuel, judgeShot, muzzleOffset, standoff, lesson } from './duel-logic';
 
 describe('duels', () => {
   it('every duel a quest opens exists, and its man is a real enemy', () => {
@@ -54,4 +54,9 @@ describe('duels', () => {
       }
     }
   });
+});
+
+it('the first duel says each tap in turn, in the words of the device in hand', () => {
+  expect([lesson('draw', true), lesson('aim', true)]).toEqual(['Tap to draw', 'Tap when the ring is red']);
+  expect(lesson('draw', false)).toBe('Click to draw');
 });
