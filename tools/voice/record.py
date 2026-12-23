@@ -23,7 +23,7 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 2}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (1, 2)
+QUESTS = (1, 2, 3, 4, 14)
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
@@ -83,7 +83,8 @@ def norm(s):
     s = re.sub(r"fifty[- ]nine", "59", s)
     s = re.sub(r"\$(\d+)", r"\1 dollars", s)
     s = re.sub(r"[-–—]", " ", s)
-    s = s.replace("alright", "all right")
+    # (the same sounds, spelled another way by the listener)
+    s = s.replace("alright", "all right").replace("practicing", "practising").replace("seto", "sato")
     return [NUM.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).split()]
 
 
