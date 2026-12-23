@@ -71,9 +71,9 @@ function chair(): THREE.Mesh {
 }
 
 /** A body of V3 whose hat has a bone of its own (People pack them so one by one). The others keep it on. */
-const loose = (h: Humanoid): boolean => !!(h as { file?: { info?: { hat?: unknown } } }).file?.info?.hat;
+export const loose = (h: Humanoid): boolean => !!(h as { file?: { info?: { hat?: unknown } } }).file?.info?.hat;
 /** Put that hat somewhere in the world, for this frame: `on`'s place, `at` and `turn` in it. The animator has it back on the head by the next. */
-function hatTo(h: Humanoid, on: THREE.Object3D, at: THREE.Vector3Tuple, turn: THREE.Vector3Tuple): void {
+export function hatTo(h: Humanoid, on: THREE.Object3D, at: THREE.Vector3Tuple, turn: THREE.Vector3Tuple): void {
   const b = h.rig.bones[B.hat]!;
   const head = b.parent!;
   head.updateWorldMatrix(true, false);

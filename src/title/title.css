@@ -57,19 +57,32 @@
 .title-screen nav button.ts-confirm { text-transform: none; letter-spacing: 0.02em; text-indent: 0; border-color: #e0614a; background: rgba(110, 24, 18, 0.72); }
 .title-screen .msg { min-height: 1.3em; text-shadow: 0 1px 5px #000; }
 
-.title-screen h2 { top: calc(env(safe-area-inset-top, 0px) + 9%); margin: 0; font-weight: 400; font-size: 30px; letter-spacing: 0.04em; text-shadow: 0 1px 8px #000; }
-.ts-who { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 900px; margin: 0 auto; padding: 0 10px; }
-.ts-who button { display: flex; flex-direction: column; gap: 6px; padding: 14px 6px; min-height: 118px; }
-.ts-who b { font-weight: 400; font-size: 18px; line-height: 1.15; color: #ffdf9a; }
-.ts-who span { font-size: 14px; line-height: 1.25; }
-.title-screen .ts-back { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); min-width: 120px; border-color: transparent; background: none; text-shadow: 0 1px 5px #000; }
+/* Who is it: three portraits. On an upright screen one over another, each a band across the face; on a wide one side by side and whole. */
+.title-screen { --who-top: calc(env(safe-area-inset-top, 0px) + 84px); --who-foot: calc(env(safe-area-inset-bottom, 0px) + 78px); }
+.title-screen h2 { top: calc(env(safe-area-inset-top, 0px) + 30px); margin: 0; font-weight: 400; font-size: 30px; letter-spacing: 0.04em; text-shadow: 0 1px 8px #000; }
+.title-screen[data-page='who'] .ts-shade { background: rgba(14, 6, 20, 0.62); }
+.ts-who { top: var(--who-top); bottom: var(--who-foot); display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0 auto; padding: 0 14px; max-width: 560px; }
+.title-screen .ts-who button { position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 1px; padding: 0 14px 10px; min-height: 0; text-align: left; background: #2a1230; }
+.ts-who img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 6%; opacity: 0; transition: opacity 0.35s ease; }
+.ts-who img.in { opacity: 1; }
+.ts-who button::after { content: ''; position: absolute; inset: 40% 0 0; background: linear-gradient(180deg, rgba(24, 6, 26, 0) 0%, rgba(24, 6, 26, 0.86) 78%); }
+.ts-who b, .ts-who span { position: relative; z-index: 1; text-shadow: 0 1px 5px rgba(12, 2, 14, 0.9); }
+.ts-who b { font-weight: 400; font-size: 22px; line-height: 1.15; color: #ffdf9a; }
+.ts-who span { font-size: 15px; line-height: 1.25; }
+.title-screen .ts-back { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); min-width: 120px; border-color: transparent; background: none; text-shadow: 0 1px 5px #000; }
+@media (min-aspect-ratio: 1/1) {
+  .ts-who { grid-template: minmax(0, 1fr) / repeat(3, minmax(0, 1fr)); gap: 14px; max-width: calc((100vh - 162px) * 1.72); }
+  .ts-who img { object-position: 50% 0; }
+  .title-screen .ts-who button { padding: 0 18px 20px; text-align: center; }
+  .ts-who button::after { inset: 62% 0 0; }
+}
 
 .title-screen[data-page='title'] :is(h2, .ts-who, .ts-back),
 .title-screen[data-page='who'] :is(header, nav),
 .title-screen.answered :is(nav, .ts-back) { display: none; }
 .title-screen.answered button { pointer-events: none; outline: none; }
 .title-screen.answered .ts-who button:not(.picked) { opacity: 0.35; }
-.ts-who button.picked { border-color: var(--gold); background: rgba(110, 74, 24, 0.6); }
+.title-screen .ts-who button.picked { border-color: var(--gold); box-shadow: 0 0 0 1.5px var(--gold); }
 
 /* a phone on its side */
 @media (max-height: 480px) {
@@ -79,11 +92,15 @@
   .title-screen nav { flex-flow: row wrap; justify-content: center; width: min(86vw, 520px); bottom: 6%; }
   .title-screen nav .msg { flex: 0 0 100%; }
   .title-screen nav button { flex: 1; }
-  .title-screen h2 { top: 5%; font-size: 24px; }
-  .ts-who { bottom: 72px; }
-  .ts-who button { min-height: 84px; padding: 8px 6px; }
-  .title-screen .ts-back { bottom: 10px; }
+  .title-screen { --who-top: 46px; --who-foot: 56px; }
+  .title-screen h2 { top: 9px; font-size: 24px; }
+  .ts-who { max-width: 720px; }
+  .ts-who img { object-position: 50% 7%; }
+  .title-screen .ts-who button { padding: 0 8px 8px; }
+  .ts-who b { font-size: 18px; }
+  .ts-who span { font-size: 13px; }
+  .title-screen .ts-back { bottom: 2px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ts-still { transition: none; }
+  .ts-still, .ts-who img { transition: none; }
 }

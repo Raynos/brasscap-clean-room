@@ -81,7 +81,11 @@ export function openTitle(o: TitleOpts): Title {
     n.textContent = w.name;
     const s = document.createElement('span');
     s.textContent = w.sub;
-    b.append(n, s);
+    const face = document.createElement('img');
+    face.alt = '';
+    face.decoding = 'async';
+    face.onload = () => face.classList.add('in');
+    b.append(face, n, s);
     $('.ts-who').append(b);
   }
 
@@ -95,7 +99,14 @@ export function openTitle(o: TitleOpts): Title {
     fresh.classList.toggle('ts-confirm', logic.armed);
     if (!turned) return;
     if (logic.page === 'title') (o.hasSave ? cont : fresh).focus({ preventScroll: true });
-    if (logic.page === 'who') $('[data-drifter]').focus({ preventScroll: true });
+    if (logic.page === 'who') {
+      // (the portraits are asked for now and not before: whoever comes back to a save never sees this page)
+      for (const w of WHO) {
+        const face = $<HTMLImageElement>(`[data-drifter="${w.id}"] img`);
+        if (!face.src) face.src = still.p.replace(/[^/]*$/, `title/drifter-${w.id + 1}.webp`); // (by the still, wherever the game is served from)
+      }
+      $('[data-drifter]').focus({ preventScroll: true });
+    }
     o.onPage?.(logic.page);
   };
   const answer = (a: TitleAnswer | null): void => {

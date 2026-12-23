@@ -120,7 +120,6 @@ export class Story implements System, Stage {
   private called: string | null = null;
   private quiet = 0;
   private anchor = { x: 0, y: -999, z: 0 };
-  private hat: THREE.Mesh | null = null;
   private ending = 0;
   private signalled = false;
   private rollFrom = -1;
@@ -435,7 +434,6 @@ export class Story implements System, Stage {
       const cab = loco.model.cab!;
       return g.train.toWorld(loco, _v.set(-0.55, cab[1] + 1.55, cab[2] + 0.5), out);
     }
-    if (name === 'hatmark') return this.hat ? out.copy(this.hat.position) : null;
     const a = this.cast.get(name);
     if (a) return a.root.getWorldPosition(out);
     const n = this.npcAt(name);
@@ -512,13 +510,6 @@ export class Story implements System, Stage {
         return this.signal(this.mark('train', new THREE.Vector3())!);
       case 'whistle_plain':
         return g.sound.cue('whistle', this.mark('train', _v)!);
-      case 'hat': {
-        g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
-        g.vfx.dust(_v.copy(pl.pos).setY(pl.pos.y + 1.8), 1);
-        pl.anim.play('flinch');
-        this.dropHat(pl.pos.x + 0.5, pl.pos.y + 1.9, pl.pos.z + 0.4, 1.6);
-        return;
-      }
       case 'amos_shot':
         // (sets/dollar.ts has it; played bare, it is only heard)
         return g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
@@ -588,32 +579,6 @@ export class Story implements System, Stage {
       if (cage) cage.stuck = false;
     }
     if (id === 'count') this.home();
-  }
-
-  /** A hat, falling. Grey: a brim and a crown. */
-  private dropHat(x: number, y: number, z: number, up: number): void {
-    const g = this.g;
-    if (!this.hat) {
-      const geo = new THREE.LatheGeometry([[0, 0.13], [0.09, 0.13], [0.1, 0.02], [0.2, 0], [0.2, -0.01], [0, -0.01]].map(([a, b]) => new THREE.Vector2(a, b)), 14);
-      this.hat = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x5a4028, roughness: 0.95, side: THREE.DoubleSide }));
-      g.gfx.scene.add(this.hat);
-    }
-    const hat = this.hat;
-    const floor = g.physics.groundY(x, y + 0.2, z, 12);
-    hat.position.set(x, y, z);
-    let v = up * 2;
-    const fall = () => {
-      v -= 9 * (1 / 30);
-      hat.position.y = Math.max(floor + 0.02, hat.position.y + v / 30);
-      hat.rotation.set(hat.position.y > floor + 0.03 ? hat.rotation.x + 0.12 : 0, hat.rotation.y + 0.06, 0);
-      if (hat.position.y > floor + 0.03) this.later(1 / 30, fall);
-    };
-    fall();
-    this.later(40, () => {
-      if (this.hat !== hat) return;
-      disposeTree(hat);
-      this.hat = null;
-    });
   }
 
   // ------------------------------------------------------------ frames

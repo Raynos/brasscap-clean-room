@@ -136,11 +136,19 @@ export class BellSet extends SceneSet {
       a.root.visible = s >= -0.2 && t < ada;
       if (clip && s >= 0) {
         if (a.anim.acting?.name !== clip) a.anim.play(clip);
+        a.anim.lookYaw = 0;
         // (as far as the hat on the chest: they look up still, nobody bows)
-        a.anim.scrub(clip, Math.min(i ? 2.55 : 2.31, 0.35 + s * 0.95) / 4);
-      } else feel(a.human, MOODS.plain!, [0, 0.34 - 0.05 * i]);
+        a.anim.scrub(clip, (i ? Math.min(2.55, 1.35 + s * 1.1) : Math.min(2.31, 0.35 + s * 0.95)) / 4);
+      } else {
+        // (at the hat beside her first, and only then up)
+        const after = ease(s, 0.5, 1.4);
+        feel(a.human, MOODS.plain!, [0.25 * (1 - after), 0.3 * after]);
+        a.anim.lookYaw = 0.5 * (1 - after);
+        a.anim.lookPitch = 0.7 * after - 0.05;
+        continue;
+      }
       // up, to where it would come from (and against the clip's own bow)
-      a.anim.lookPitch = 0.42 - 0.06 * i + (clip ? 0.75 * ease(s, 1.0, 2.0) : 0);
+      a.anim.lookPitch = 0.42 - 0.06 * i + 0.75 * ease(s, 1.0, 2.0);
     }
     // ---- Ada: waiting for the next, and it does not come
     this.ada.root.visible = t >= ada - 0.2 && t < page;
