@@ -979,7 +979,7 @@ export class Mobs implements System, MobHost {
       cands.push({
         uid: m.uid,
         dist: Math.hypot(m.wpos.x - pp.x, m.wpos.z - pp.z),
-        boss: !!m.def.boss,
+        boss: !!m.def.boss || m.leads,
         held: m.slot,
         idle: m.time - Math.max(m.attackAt, m.slotAt),
         hitAgo: m.time - m.hitAt,
