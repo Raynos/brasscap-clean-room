@@ -4,6 +4,8 @@
 import { BufferAttribute, BufferGeometry, Matrix4, Mesh, Vector3, type Material } from 'three';
 import { castsStatic } from '../../render/shadows';
 import { Rng } from '../../core/noise';
+import { mixCol, shade, type Col } from '../../chars/build';
+import { bedColour, rock } from '../props/nature';
 import type { Apron, Dresser } from '../dress';
 import { levelOf, shapeOf } from '../props/packs';
 import type { V3 } from '../props/joinery';
@@ -105,4 +107,68 @@ export function bank(d: Dresser, sections: Section[], seed: number) {
     }
   }
   return { seat, stone };
+}
+
+type Fracture = [x: number, z: number, toeX: number, toeZ: number, strike: number, radius: number, style: 'block' | 'boulder' | 'slab'];
+
+/** A fracture in an existing slope. The big blocks follow the bedding plane
+ * with a little pitch; the smaller stones have rolled and turned in the wash. */
+export function rubble(d: Dresser, seed: number, runs: Fracture[]): void {
+  const rng = new Rng(seed);
+  const h = (x: number, z: number) => d.ground.heightAt(x, z);
+  for (const [x, z, tx, tz, strike, size, style] of runs) {
+    const dx = tx - x, dz = tz - z;
+    const w = Math.hypot(dx, dz);
+    const col = mixCol(bedColour(h(x, z) + rng.range(3, 18)), 0xb07d5c, 0.41);
+    const stone = (px: number, pz: number, r: number, shape: Fracture[6], main = false): void => {
+      // The height map rounds a steep corner across a whole two-metre
+      // cell. Seat gravel on the lower of the two possible diagonals.
+      const y = main ? h(px, pz) : gravelHeight(h, px, pz);
+      if (y > h(tx, tz) + (main ? 4.5 : 1.14)) return;
+      const high = r * (shape === 'slab' ? 0.52 : rng.range(0.64, 0.94));
+      const dust = mixCol(col, 0xc08e62, main ? 0.06 : rng.range(0.29, 0.61));
+      const tone = shade(dust, rng.range(0.86, 1.15));
+      const colour: Col = [tone[0] * 0.72, tone[1] * 0.59, tone[2] * 0.68];
+      const depth = r * rng.range(0.58, 0.87);
+      // World's block has its own random turn. Leave it on the gravel,
+      // but align a large broken face with the seam it came from.
+      const piece = rng.int(1, 999999);
+      const yaw = main && shape !== 'boulder' ? strike - new Rng(piece).range(0, 6.3) : rng.range(-3, 3);
+      d.place(px, pz, 0, m => {
+        const start = m.pos.length;
+        m.rotate(0, strike, 0).rotate(main ? rng.range(0.12, 0.37) : rng.range(-0.36, 0.36), yaw - strike, rng.range(-0.38, 0.38));
+        rock(m, new Rng(piece), r, high, depth, colour, { style: shape, cheap: r < 0.24, sink: 0.55 });
+        // Pin the buried corners below the downhill side as well. These
+        // same points form the collision hull, including the broken corner.
+        for (let i = start; i < m.pos.length; i += 3) {
+          if (m.pos[i + 1]! < y - high * 0.1) {
+            m.pos[i + 1] = Math.min(m.pos[i + 1]!, h(m.pos[i]!, m.pos[i + 2]!) - 0.16 * r);
+          }
+        }
+        if (main || r > 0.54) {
+          const centre = new Vector3(px, y, pz);
+          const hull = m.pos.slice(start).map((v, i) => v - centre.getComponent(i % 3));
+          d.physics.addHull(centre, new Float32Array(hull));
+        }
+      }, y - high * (main ? 0.21 : 0.09));
+    };
+    stone(x, z, size, style, true);
+    d.far(75, () => {
+      for (let i = 0; i < 40; i++) {
+        const t = i < 8 ? rng.range(0.28, 0.64) : rng.range(0.41, 1.24);
+        const spread = rng.range(-1, 1) * size * (0.84 + t * 0.7);
+        const r = i < 8 ? rng.range(0.27, 0.56) : rng.range(0.11, 0.31);
+        stone(x + dx * t - dz * spread / w, z + dz * t + dx * spread / w,
+          r * (1.12 - 0.26 * t), rng.chance(0.26) ? 'block' : 'boulder');
+      }
+    });
+  }
+}
+
+function gravelHeight(h: (x: number, z: number) => number, x: number, z: number): number {
+  const a = 2 * Math.floor(x / 2), b = 2 * Math.floor(z / 2);
+  const u = (x - a) / 2, v = (z - b) / 2;
+  const aa = h(a, b), ab = h(a, b + 2), ba = h(a + 2, b), bb = h(a + 2, b + 2);
+  const twist = aa - ab - ba + bb;
+  return aa + u * (ba - aa) + v * (ab - aa) + twist * (twist > 0 ? Math.max(0, u + v - 1) : Math.min(u, v));
 }

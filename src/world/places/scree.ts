@@ -4,7 +4,7 @@ import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { levelOf } from '../props/packs';
 import { turned } from './furniture';
-import { bank } from './talus';
+import { bank, rubble } from './talus';
 
 type Bed = [x: number, z: number, foot: number, yaw: number, scale: number, wedge?: boolean];
 
@@ -37,7 +37,7 @@ export function skirt(d: Dresser, x: number, z: number, yaw: number, length: num
   }
 }
 
-export function widowsBend(d: Dresser): void {
+function widowsBend(d: Dresser): void {
   // The rim disappears into the rock. Leave the footbridge approach and
   // the diagonal out through the gate clear below the western end.
   const fan = bank(d, [
@@ -85,4 +85,17 @@ export function widowsBend(d: Dresser): void {
     turned(m, [[0.115, 0], [0.15, 0.05], [0.15, 0.19], [0.16, 0.2, 0x25223c]], 9, 0xffefce, 0.45);
     m.cyl(0, 0.2, 0.215, 0, 0.142, 0.142, 9, 0x251924);
   }));
+}
+
+// Each fracture sends a tongue of small fragments down the existing slope.
+// Fall lines are hand placed to finish above trails, fence lines and graves.
+export function buildScree(d: Dresser): void {
+  widowsBend(d);
+  // The Preacher, above Boot Hill’s southwest spoke.
+  rubble(d, 83, [
+    [35.43, 282.02, 36.5, 281.27, -0.48, 0.57, 'boulder'],
+    [39.02, 284.13, 39.93, 282.54, -0.49, 1.08, 'block'],
+    [40.94, 285.33, 42.89, 283.61, -0.67, 1.36, 'boulder'],
+    [43.96, 287.64, 44.62, 286.06, -1.35, 1.06, 'slab'],
+  ]);
 }
