@@ -6,19 +6,21 @@ about three shots in five on the body, slow to read a new line on the glass.
 
 ## Boss lengths
 
-Test gear for the level, no gun fits, person's hands.
+Test gear for the level, no gun fits, person's hands. "Figures" is worked
+out in `balance.test.ts` from what was played; "played" is one bot run.
 
-| Boss         | Level | Target    | Length | Health lost | Tonics |
-|--------------|------:|-----------|-------:|------------:|-------:|
-| The Deacon   |     7 | 90-120 s  |  to do |             |        |
-| Lariat Lou   |    13 | 2-3 min   |  95 s  |   116 / 365 |      0 |
-| Boiler Bess  |    11 | 2-3 min   | 205 s  |   421 / 295 |      6 |
-| Ma Hobb      |    12 | 2-3 min   |  to do |             |        |
-| Crowe        |    18 | 3-4 min   |  to do |             |        |
-| Old Thunder  |    20 | 2-3 min   |  to do |             |        |
-| Silver Queen |    18 | 3-4 min   |  to do |             |        |
+| Boss         | Level | Target    | Figures | Played                  |
+|--------------|------:|-----------|--------:|-------------------------|
+| The Deacon   |     7 | 90-120 s  |   112 s | not since the change    |
+| Lariat Lou   |    13 | 2-3 min   |       - | 135 s, 139 of 365 lost  |
+| Boiler Bess  |    11 | 2-3 min   |   206 s | 205 s, 6 tonics         |
+| Ma Hobb      |    12 | 2-3 min   |   163 s | not since the change    |
+| Crowe        |    16 | 3-4 min   |   210 s | last fifth: 36 s        |
+| Silver Queen |    18 | 3-4 min   |   204 s | last fifth: 31 s, died  |
+| Old Thunder  |    20 | 2-3 min   |   151 s | not since the change    |
 
-One run each. Lou was played before Tully rode in; Bess is left at 205 s.
+Crowe turns on the gear: a drifter of 17 or 18 has guns that halve him.
+Ma Hobb's figure is the weakest: only the bot's quick hands have met her.
 
 ## What each fight asks
 
@@ -34,8 +36,11 @@ One run each. Lou was played before Tully rode in; Bess is left at 205 s.
   boxcar roof: jump, step round, or shoot. The one button is a jump while
   one is near (`bess-barrels.ts`).
 - **Crowe.** Behind his plate until a post is brought down on him
-  (`crowe-room.ts`).
-- **The Queen.** Six moves, each known by its outline (`queen.ts`).
+  (`crowe-room.ts`). At a fifth of his health his boiler splits: three runs
+  on end, then he is spent and open for four and a half seconds.
+- **The Queen.** Six moves, each known by its outline (`queen.ts`). With a
+  seventh of her health left she goes round and round the train: up on the
+  other side, her teeth left in the roof, one blow more, and under again.
 
 ## Rules that hold for all
 
@@ -49,16 +54,14 @@ One run each. Lou was played before Tully rode in; Bess is left at 205 s.
 
 ## Still wrong, or not seen
 
-- Not yet seen in a browser: the Deacon's end in the Cistern, Tully, the
-  jump button as it changes, the flash in slow time, Crowe's fallen lamp,
-  the roof foe coming down, the siege yard, Jim's body after the duel.
+- Not yet seen in a browser: Crowe's fallen lamp, the roof foe coming down,
+  the siege yard, Jim's body after the duel.
 - A foe in the middle of a blow on a stair can be pushed over the rail. It
   walks round again.
 - The mare snagged on 14 of 240 tries, last measured before the eleventh.
 
 ## Next
 
-1. The Deacon's length with the walk down in it, 90 to 120 s.
-2. The other four lengths, then Mule-Kick Malone (long and harmless) and
-   Sawbones McCready (unknown).
+1. Play each boss once through and correct `PLAYED` in `balance.test.ts`.
+2. Mule-Kick Malone (long and harmless), Sawbones McCready (unknown).
 3. The raid again with the mended bot; 75 to 105 s is the mark.

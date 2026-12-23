@@ -258,7 +258,7 @@ const BOSSES: EnemyDef[] = [
   }),
   boss('boss_silver_queen', 'The Silver Queen', 'serpent', '20', {
     // she is fought from the roofs of a moving train, with guns, and in the tunnel as well as out of it
-    title: 'Mother of Wyrms', scale: 8, hpMult: 54, dmgMult: 2.2, range: 30, attackEvery: 3, speed: 14, sight: 200, leash: 1000, poise: 1, xpMult: 15,
+    title: 'Mother of Wyrms', scale: 8, hpMult: 62, dmgMult: 2.2, range: 30, attackEvery: 3, speed: 14, sight: 200, leash: 1000, poise: 1, xpMult: 15,
   }),
   boss('boss_old_thunder', 'Old Thunder', 'serpent', '20', {
     title: 'Elder Wyrm', scale: 4.5, hpMult: 30, dmgMult: 2.3, range: 8, attackEvery: 2.6, speed: 9, sight: 60, leash: 120, poise: 1, xpMult: 12,
