@@ -259,6 +259,7 @@ export class Terrain {
       const mesh = new THREE.Mesh(geo, this.material);
       mesh.matrixAutoUpdate = false;
       mesh.userData.cost = c.g === 0 ? 'terrain' : 'terrain inside';
+      if (c.g === 1) mesh.userData.deep = true; // (render/letgo.ts)
       // the rock outside casts in both ranges, and the near pass may skip a chunk whose shadow
       // cannot be seen (shadows.ts); the inside of the mines casts nothing: its walls see no sky,
       // and with no sky there is no sun to shadow (base/light.ts), while from outside the rock over them
