@@ -12,6 +12,9 @@ export interface Foe {
 /** Near enough to be the fight you are in, across and up or down (m). */
 export const CLOSE = { flat: 24, high: 7 } as const;
 
+/** What the card says while a scene is due and somebody will not let it begin. */
+export const AT_YOUR_BACK = 'Not with them at your back.';
+
 /** Somebody after this body, and near enough to spoil a scene. */
 export function pressed(foes: readonly Foe[], p: { x: number; y: number; z: number }): boolean {
   return foes.some((m) => m.aggro && !m.dead && !m.gone && Math.hypot(m.wpos.x - p.x, m.wpos.z - p.z) < CLOSE.flat && Math.abs(m.wpos.y - p.y) < CLOSE.high);

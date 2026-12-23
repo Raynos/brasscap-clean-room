@@ -18,7 +18,7 @@ import { hintDevice } from '../ui/hint-device';
 import { poi } from '../world/pois';
 import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
-import { pressed } from './calm';
+import { AT_YOUR_BACK, pressed } from './calm';
 import { Chase } from './chase';
 import { type Lens, type Look, SceneDirector, type Stage } from './director';
 import type { Pose } from './frame';
@@ -839,6 +839,7 @@ export class Story implements System, Stage {
       if (id && !this.seen(id)) return this.insert(id);
     }
     this.walkHome();
+    this.heldUp(dt);
     if (!this.calm(dt)) return;
     if (this.wantRecap) {
       this.wantRecap = false;
@@ -870,6 +871,32 @@ export class Story implements System, Stage {
       return;
     }
   }
+
+  /** The scene a quest waits for, if you are where it plays. */
+  private awaited(): { quest: string; id: string } | null {
+    for (const quest of Object.keys(this.g.state.save.quests)) {
+      const id = this.due(quest);
+      if (!id) continue;
+      const there = id === 'rim' ? this.near('amos', 7) && atEnd(HOME_BY_THE_RIM, this.npcAt('amos')!.pos) : id === 'dollar' ? this.near('amos', 14) : id !== 'cord';
+      return there ? { quest, id } : null;
+    }
+    return null;
+  }
+
+  /** A scene that waits for a fight to be over says so on the card, under what you came to do. */
+  private heldUp(dt: number): void {
+    const g = this.g;
+    const by = !this.director.scene && !this.dead() && pressed(g.mobs.list, g.player.pos) ? this.awaited() : null;
+    this.heldFor = by ? this.heldFor + dt : 0;
+    const on = this.heldFor > 0.5;
+    // (the card drops a line it has not heard again in ninety seconds)
+    if (on === this.toldAt >= 0 && !(on && this.heldFor - this.toldAt > 60)) return;
+    this.toldAt = on ? this.heldFor : -1;
+    const title = by ? g.rpg.quests.def(by.quest)?.objectives[this.step(by.quest)]?.text : undefined;
+    bus.emit('task', { by: 'story', title, text: on ? AT_YOUR_BACK : null });
+  }
+  private heldFor = 0;
+  private toldAt = -1;
 
   /** Amos walks home by the rim with you, and has a word to say on the way. */
   private walkHome(): void {
