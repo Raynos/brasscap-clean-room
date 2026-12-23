@@ -1217,7 +1217,9 @@ const deaconFight: Fight = (m) => {
     // the toll rippling out from where he stands
     mem.bellAt = m.time + (ph >= 3 ? 8 : 12);
     say(m, ['*BONG*'], 1, 0);
-    for (let k = 1; k <= 3; k++) {
+    // (down the well it is the bell in the pool that answers him: a ring round the water, with room between)
+    if (mem.below === 1) ring(m, mem.poolX!, mem.poolZ!, 4.3, 5, { kind: 'bell', radius: 1.5, delay: 1.5, mult: 0.9, knockback: 3 });
+    else for (let k = 1; k <= 3; k++) {
       ring(m, m.x, m.z, 4 * k, 4 + 3 * k, { kind: 'bell', radius: 1.7, delay: 1.0 + 0.55 * k, mult: 0.9, knockback: 3 });
     }
   }
@@ -1230,7 +1232,8 @@ const deaconFight: Fight = (m) => {
     if (fire(m, a)) return;
   }
   if (pistolWhip(m)) return;
-  holdRange(m, 9, 18, m.def.speed, m.def.speed * 0.5);
+  if (mem.below === 1) holdRange(m, 3.5, 8, m.def.speed * 0.7, m.def.speed * 0.35);
+  else holdRange(m, 9, 18, m.def.speed, m.def.speed * 0.5);
 };
 
 const BESS_LINES = ['8.10', '8.11', '8.12'];

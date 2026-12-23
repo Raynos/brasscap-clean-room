@@ -52,6 +52,7 @@ import { Handcar } from './handcar';
 import { QueenHunt } from './queen';
 import { CroweRoom } from './crowe-room';
 import { DeaconBells } from './deacon-bells';
+import { DeaconFall } from './deacon-fall';
 import { LouRope } from './lou';
 import { Ziplines } from './zipline';
 import { Mission } from './mission';
@@ -446,7 +447,8 @@ export class Game {
     g.systems.push(g.queen);
     g.systems.push(new CroweRoom(g));
     g.systems.push(new LouRope(g));
-    g.systems.push(new DeaconBells(g));
+    const bells = new DeaconBells(g);
+    g.systems.push(bells, new DeaconFall(g, bells));
     g.handcar = new Handcar(g);
     g.systems.push(g.handcar);
     g.horse = new Horse(g);
