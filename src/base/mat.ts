@@ -326,6 +326,9 @@ const ROCK_LOOKS = {
 };
 const LOOK = ROCK_LOOKS[(typeof location === 'undefined' ? null : new URLSearchParams(location.search).get('rock')) as 'now'] ?? ROCK_LOOKS.now;
 
+/** A die thrown for two whole numbers, 0 to 1; `k`: which throw. */
+const die = (a: any, b: any, k: number) => fract(sin(a.mul(12.9898).add(b.mul(78.233)).add(k * 37.719)).mul(43758.5453));
+
 /** The ground: strata on the faces, sand on the flats, roads, the mines' rock and silver, the river bed. */
 export function terrainNode(): THREE.Material {
   const m = new THREE.MeshPhysicalNodeMaterial();
@@ -442,7 +445,47 @@ export function terrainNode(): THREE.Material {
     // (varnish runs down a cliff that stands under the sky. Underground, and on any face that leans
     // well back, the same streaks ran down the slope like rain.)
     const varnished = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(float(1).sub(smoothstep(0.3, 0.6, sn.y)));
-    rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, N(vec2(along.div(9), wp.y.div(210))).g).mul(0.14).mul(varnished)));
+    const drip = N(vec2(along.div(9), wp.y.div(210))).toVar();
+    rock.mulAssign(float(1).sub(smoothstep(0.58, 0.72, drip.g).mul(0.14).mul(varnished)));
+    // A plain wall still has joints: the flared foot of a buttress is smooth for thirty metres (the walls behind the
+    // Lazy K's barn), and it was one sheet of orange. Storeys of ten metres or so, each parted into blocks by clefts of
+    // its own, dark plum with the far lip in the sun; each block a shade of its own; and water has run down some of
+    // them from the parting above.
+    const plain = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(fall(0.62, 0.85, n.y)).mul(fall(260, 560, length(wp.sub(cameraPosition)))).mul(LOOK.mark).toVar();
+    If(plain.greaterThan(0.01), () => {
+      // (by the height itself, without the fine grain that frays the beds' colours: these are edges)
+      const y = wp.y.sub(roll).toVar();
+      const v = y.add(sin(y.mul(0.23)).mul(2)).div(10).toVar();
+      const k = floor(v).toVar();
+      const up = fract(v).toVar();
+      const u = along.div(8.5).add(die(k, float(0), 1).mul(7)).toVar();
+      const id = floor(u).toVar();
+      // (straight, as rock parts, from one parting to the next; it leans a little, and is wider at the foot)
+      const d = fract(u).sub(die(id, k, 2).mul(0.6).add(0.2)).add(chip.mul(0.05)).add(up.sub(0.5).mul(die(id, k, 3).sub(0.5)).mul(0.11)).mul(8.5).toVar();
+      // (none where the rock leans well back: drawn down a flared foot they were long scratches in clay)
+      const open = step(0.3, die(id, k, 4)).mul(fall(0.24, 0.4, sn.y)).toVar();
+      const wide = die(id, k, 5).mul(0.17).add(0.07).mul(up.mul(-0.6).add(1.15)).toVar();
+      const cleft = fall(wide.mul(0.45), wide, abs(d)).mul(open);
+      const e = d.mul(select(select(abs(sn.x).greaterThan(abs(sn.z)), air.sunDir.z, air.sunDir.x).greaterThan(0), float(-1), float(1)));
+      const lip = smoothstep(wide.mul(0.7), wide, e).mul(fall(wide.add(0.1), wide.add(0.42), e)).mul(open);
+      // (and there a block has no sides to part it from the next, so it has no shade of its own either)
+      const block = die(id.add(step(0, d)), k, 6).sub(0.5).mul(fall(0.24, 0.4, sn.y));
+      const part = fall(0.01, 0.021, up.add(chip.mul(0.012))).mul(step(0.24, die(id.add(step(0, d)), k, 7))).mul(fall(0.24, 0.4, sn.y));
+      // the stain: a head at the parting, a ragged tail, and here and there a pale one, of lime
+      const s = along.div(5.4).toVar();
+      const sid = floor(s);
+      const run = float(1).sub(fract(v.div(3))).mul(30);
+      const reach = die(sid, floor(v.div(3)), 8).mul(20).add(8);
+      const wet = step(0.52, die(sid, floor(v.div(3)), 9)).mul(smoothstep(0, 0.22, fract(s))).mul(fall(0.72, 1, fract(s)))
+        .mul(smoothstep(0.3, 0.7, drip.b.add(drip.r).mul(0.5))).mul(smoothstep(0, 1.2, run)).mul(fall(reach.mul(0.35), reach, run));
+      const lime = step(0.78, die(sid, floor(v.div(3)), 10));
+      const look = vec3(block.mul(0.36).add(1)).toVar();
+      look.mulAssign(mix(vec3(1), mix(vec3(0.56, 0.46, 0.62), vec3(1.22, 1.28, 1.36), lime), wet.mul(0.75)));
+      look.mulAssign(mix(vec3(1), vec3(0.5, 0.4, 0.56), part));
+      look.mulAssign(mix(vec3(1), vec3(1.34, 1.36, 1.2), lip.mul(0.8)));
+      look.mulAssign(mix(vec3(1), vec3(0.36, 0.28, 0.46), cleft));
+      rock.mulAssign(mix(vec3(1), look, plain));
+    });
     // flats: sand by country
     const sand = mix(srgb(140, 104, 96), srgb(186, 118, 78), smoothstep(40, 105, wp.y)).toVar();
     sand.assign(mix(sand, srgb(186, 114, 80), smoothstep(170, 235, wp.y)));
