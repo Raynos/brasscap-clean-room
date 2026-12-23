@@ -523,7 +523,7 @@ def mesquite(k, trunks, twigs, crowns, live=True):
             # a root heaved out of the ground beside it
             x, _, z = path[0]
             a = math.atan2(z, x) + 0.5
-            limb(k, [(x, 0.2, z), (x + math.cos(a) * 0.32, 0.07, z + math.sin(a) * 0.32), (x + math.cos(a) * 0.66, -0.06, z + math.sin(a) * 0.66)], r0 * 0.6, r0 * 0.2, 3, c, 0)
+            limb(k, [(x, 0.2, z), (x + math.cos(a) * 0.32, 0.07, z + math.sin(a) * 0.32), (x + math.cos(a) * 0.66, -0.15, z + math.sin(a) * 0.66)], r0 * 0.6, r0 * 0.2, 3, c, 0)
     for path, r in twigs if k.lod < 2 or not live else [q for q in twigs if q[1] >= 0.05]:
         pts = path if k.lod == 0 else [path[0], path[-1]]
         limb(k, pts, r, r * (0.5 if live else 0.3), 3, c, 0.3, not live)
@@ -616,3 +616,261 @@ def mesquite_c(k):
 def mesquite_dead(k):
     """The fork, dead: bare to its points against the sky."""
     mesquite(k, FORK['trunks'], FORK['twigs'] + FAN['twigs'][1:4:2], [], live=False)
+
+
+# --------------------------------------------------------------- trees that carry their leaf in tufts
+def scallop(k, p, at, d, out, L, w, c, deep=0.7, tip=1.14):
+    """A blunt leaf of three round lobes, cupped a little to the light."""
+    d = norm(d)
+    s = norm(np.cross(d, out))
+    n = np.cross(s, d)
+    q = lambda u, v, h=0.0: at + d * L * u + s * w * v + n * w * h
+    corner(
+        k, p,
+        [q(0.04, 0), q(0.24, -0.46, -0.14), q(0.6, -0.56, -0.2), q(0.62, -0.24, 0.02), q(0.96, -0.2, -0.08), q(0.99, 0.18, -0.08), q(0.64, 0.24, 0.02), q(0.64, 0.56, -0.2), q(0.26, 0.48, -0.14)],
+        [(0, i + 1, i) for i in range(1, 8)],
+        (deep, 0.94, tip * 0.96, 0.86, tip, tip, 0.88, tip, 0.96),
+        c,
+    )
+
+
+def clump(k, at, r, c, tip, squash=0.78, n=9):
+    """A tuft of broad lobed leaves standing off a dark heart, thick above and thin below."""
+    n = (n, 6, 0)[k.lod]
+    x, y, z = at
+    s = (0.72, 0.78, 1.05)[k.lod]
+    # the heart: a cut stone of shade, all there is of it far off
+    m = 5 if k.lod < 2 else 4
+    p = leaf_part(k, c, 6)
+    a0 = k.r(0, 6.3)
+    ring = [(x + math.cos(a0 + i / m * math.tau) * r * s * k.r(0.85, 1.15), y + r * squash * k.r(-0.2, 0.12), z + math.sin(a0 + i / m * math.tau) * r * s * k.r(0.85, 1.15)) for i in range(m)]
+    o = k.put(p, ring + [(x + k.r(-0.2, 0.2) * r, y + r * squash * s, z + k.r(-0.2, 0.2) * r), (x, y - r * squash * s * 0.6, z)])
+    lum = 0.62 if k.lod < 2 else 1.0
+    p.vcol = [mix(col(c), col(tip), k.r(0, 0.3)) * lum * k.r(0.75, 0.95) for _ in range(m)] + [mix(col(c), col(tip), 0.4) * lum * 1.15, col(c) * 0.36]
+    for i in range(m):
+        q = (i + 1) % m
+        p.f += [((o + i, o + m, o + q), False, None, None), ((o + q, o + m + 1, o + i), False, None, None)]
+    f = leaf_part(k, c, 6)
+    for i in range(n):
+        u = (i + 0.5) / n
+        sy = 1 - 1.45 * u  # from the crown to a little under the waist
+        cy = math.sqrt(max(0, 1 - sy * sy))
+        a = i * 2.39996 + k.r(-0.3, 0.3)
+        d = v3(math.cos(a) * cy, sy, math.sin(a) * cy)
+        # the leaf lies along the tuft's skin, its tip lifted off it
+        t = norm(np.cross(d, v3(k.r(-1, 1), k.r(-1, 1), k.r(-1, 1)) + v3(0.01, 0, 0)))
+        ld = norm(t * 0.75 + d * k.r(0.35, 0.8))
+        L = r * k.r(0.72, 1.0) * (1.0 if k.lod == 0 else 1.25)
+        base_ = v3(x, y, z) + d * v3(1, squash, 1) * r * k.r(0.5, 0.68) - ld * L * 0.4
+        cc = mix(col(c), col(tip), k.r(0, 0.7) * (0.35 + 0.65 * max(0, sy))) * (0.72 + 0.34 * (0.5 + 0.5 * sy)) * k.r(0.88, 1.1)
+        if k.lod == 0:
+            scallop(k, f, base_, ld, d, L * 1.12, L * 1.12, cc)
+        else:
+            lobed(k, f, base_, ld, d, L, L * 0.95, cc, 1, 0.72, 1.14)
+
+
+def tufted(k, trunk, limbs, tufts, bark, c, tip, roots=3, wring=0.62):
+    """trunk: (path, r0, r1). limbs: (path, r). tufts: (x, y, z, r)."""
+    plant(k)
+    k.ao = 0.5
+    k.reach = 0.6
+    path, r0, r1 = trunk
+    pts = path if k.lod == 0 else [path[0], path[len(path) // 2], path[-1]]
+    limb(k, [(path[0][0], -0.2, path[0][2])] + list(pts), r0 * 1.35, r1, (8, 5, 3)[k.lod], bark, (wring, 0.3, 0)[k.lod])
+    if k.lod == 0:
+        for i in range(roots):
+            a = i / roots * math.tau + 0.4
+            limb(k, [(math.cos(a) * r0 * 0.5, r0 * 1.1, math.sin(a) * r0 * 0.5), (math.cos(a) * r0 * 1.6, r0 * 0.35, math.sin(a) * r0 * 1.6), (math.cos(a + 0.3) * r0 * 2.5, -0.15, math.sin(a + 0.3) * r0 * 2.5)], r0 * 0.6, r0 * 0.2, 4, bark, 0.3)
+    for lp, r in limbs if k.lod < 2 else limbs[:3]:
+        limb(k, lp if k.lod == 0 else [lp[0], lp[-1]], r * 1.35, r * 0.42, 4 if k.lod == 0 else 3, bark, 0.4)
+    for x, y, z, r in tufts:
+        clump(k, (x, y, z), r, c, tip)
+
+
+JUNIPER = 0x5E6A38
+JUNIPER_TIP = 0x98964C
+BARK_J = 0x80543C
+GOLD = 0xB08C2C
+GOLD_TIP = 0xDCB848
+BARK_C = 0x86644C
+
+
+@piece('juniper_a', seed=71)
+def juniper_a(k):
+    """The painted one: a wrung trunk, its head thrown to one side."""
+    tufted(
+        k,
+        ([(-0.12, 0, 0), (0.06, 0.28, 0.06), (0.2, 0.6, 0.1), (0.1, 0.94, 0.04), (-0.08, 1.18, 0.0), (-0.04, 1.44, -0.06)], 0.27, 0.17),
+        [
+            ([(-0.1, 1.1, 0.0), (-0.6, 1.3, 0.2), (-1.15, 1.36, 0.3)], 0.1),
+            ([(-0.04, 1.36, -0.06), (0.45, 1.6, -0.24), (1.02, 1.62, -0.3)], 0.1),
+            ([(-0.04, 1.4, -0.06), (0.0, 1.8, 0.02), (-0.14, 2.3, 0.04)], 0.11),
+            ([(0.0, 1.0, 0.08), (0.36, 1.26, 0.5), (0.66, 1.34, 0.9)], 0.08),
+            ([(-0.1, 1.3, -0.04), (-0.4, 1.56, -0.5), (-0.56, 1.66, -0.86)], 0.08),
+            ([(-0.02, 1.76, 0.02), (0.36, 2.06, 0.2), (0.6, 2.2, 0.28)], 0.07),
+        ],
+        [(-1.24, 1.44, 0.32, 0.5), (-0.74, 1.72, 0.24, 0.52), (1.14, 1.66, -0.32, 0.52), (0.6, 1.92, -0.26, 0.5), (-0.2, 2.42, 0.04, 0.6), (0.72, 1.42, 1.0, 0.46), (-0.62, 1.76, -0.94, 0.5), (0.62, 2.28, 0.34, 0.5), (-0.62, 2.14, -0.4, 0.46)],
+        BARK_J, JUNIPER, JUNIPER_TIP,
+    )
+
+
+@piece('juniper_b', seed=72)
+def juniper_b(k):
+    """Two stems from one root, the crown flat."""
+    tufted(
+        k,
+        ([(0, 0, 0), (-0.14, 0.32, 0.04), (-0.3, 0.7, 0.0), (-0.34, 1.1, -0.1), (-0.52, 1.5, -0.1)], 0.24, 0.12),
+        [
+            ([(0.02, 0.1, 0.02), (0.34, 0.56, 0.16), (0.52, 1.02, 0.14), (0.86, 1.4, 0.2)], 0.16),
+            ([(-0.5, 1.44, -0.1), (-0.9, 1.7, 0.1), (-1.12, 1.84, 0.16)], 0.08),
+            ([(-0.34, 1.1, -0.1), (-0.5, 1.4, -0.56), (-0.42, 1.52, -0.92)], 0.08),
+            ([(-0.5, 1.5, -0.1), (-0.32, 1.86, -0.06), (-0.2, 2.1, 0.0)], 0.08),
+            ([(0.54, 1.06, 0.14), (0.46, 1.36, 0.6), (0.36, 1.46, 0.92)], 0.07),
+            ([(0.84, 1.36, 0.2), (1.16, 1.5, -0.1), (1.34, 1.62, -0.22)], 0.07),
+        ],
+        [(-1.18, 1.92, 0.18, 0.54), (-0.68, 2.08, -0.16, 0.54), (-0.14, 2.22, 0.02, 0.58), (-0.42, 1.6, -1.02, 0.5), (0.34, 1.56, 1.02, 0.48), (0.86, 1.72, 0.24, 0.6), (1.42, 1.66, -0.26, 0.46), (0.38, 1.96, -0.46, 0.48)],
+        BARK_J, JUNIPER, JUNIPER_TIP,
+    )
+
+
+@piece('juniper_c', seed=73)
+def juniper_c(k):
+    """A young one, upright still."""
+    tufted(
+        k,
+        ([(0.08, 0, 0), (-0.06, 0.28, -0.04), (-0.12, 0.58, 0.04), (0.06, 0.98, 0.04), (0.0, 1.62, 0.0)], 0.2, 0.1),
+        [
+            ([(0.0, 0.62, 0.02), (0.4, 0.86, 0.12), (0.72, 0.94, 0.16)], 0.07),
+            ([(0.02, 0.8, 0.02), (-0.36, 1.06, 0.18), (-0.6, 1.14, 0.3)], 0.07),
+            ([(0.02, 1.5, 0.0), (0.04, 1.9, 0.0), (0.02, 2.3, 0.02)], 0.08),
+            ([(0.02, 0.9, 0.02), (0.02, 1.16, -0.4), (0.04, 1.2, -0.64)], 0.06),
+        ],
+        [(0.78, 1.02, 0.18, 0.46), (-0.66, 1.24, 0.34, 0.48), (0.04, 1.3, -0.7, 0.46), (0.42, 1.6, 0.2, 0.46), (-0.3, 1.82, -0.14, 0.48), (0.04, 2.36, 0.02, 0.52), (0.1, 1.34, 0.62, 0.42)],
+        BARK_J, JUNIPER, JUNIPER_TIP, 2,
+    )
+
+
+# --------------------------------------------------------------- agave, yucca, ocotillo
+def rosette(k, n, L, w, up, c, tip, y=0.0, deep=0.55, fold=0.35):
+    """Stiff leaves out of one heart, each folded along its rib, the inner ones upright."""
+    n = n[k.lod]
+    p = leaf_part(k, c, 8)
+    g = (1, 1.35, 1.9)[k.lod]
+    for i in range(n):
+        u = (i + 0.5) / n
+        el = up[0] + (up[1] - up[0]) * u + k.r(-0.07, 0.07)
+        a = i * 2.39996 + k.r(-0.14, 0.14)
+        d = v3(math.cos(a) * math.cos(el), math.sin(el), math.sin(a) * math.cos(el))
+        s = v3(-math.sin(a), 0, math.cos(a))
+        out = np.cross(s, d)
+        out = out if out[1] > 0 else -out
+        ll = L * k.r(0.82, 1.1) * (0.8 + 0.3 * math.sin(math.pi * (0.2 + 0.6 * u)))
+        cc = mix(col(c), col(tip), k.r(0, 0.35) + 0.25 * u) * k.r(0.86, 1.1)
+        b = v3(math.cos(a) * 0.02, y, math.sin(a) * 0.02)
+        W = w * g / 2
+        mid = b + d * ll * 0.45
+        if k.lod < 2:
+            corner(k, p, [b - s * W * 0.7, b + s * W * 0.7, mid + s * W + out * W * fold, mid - out * W * fold, mid - s * W + out * W * fold, b + d * ll + v3(0, -0.02, 0)], [(0, 3, 4), (0, 1, 3), (1, 2, 3), (4, 3, 5), (3, 2, 5)], (deep, deep, 1.06, 0.7, 0.96, 1.25), cc)
+        else:
+            corner(k, p, [b - s * W * 0.8, b + s * W * 0.8, b + d * ll], [(0, 1, 2)], (deep, deep, 1.15), cc)
+
+
+@piece('agave', seed=81)
+def agave(k):
+    """Blue-grey, broad, thick at the waist."""
+    plant(k)
+    k.ao = 0.4
+    rosette(k, (22, 11, 7), 0.6, 0.15, (0.2, 1.35), 0x6E8A88, 0xA4B8AE)
+
+
+@piece('yucca', seed=82)
+def yucca(k):
+    """A head of bayonets, and one stalk hung with small pale bells."""
+    plant(k)
+    k.ao = 0.4
+    rosette(k, (30, 13, 7), 0.66, 0.055, (0.05, 1.4), 0x7C8656, 0xB4B682, 0.12)
+    y0, y1 = 0.3, 1.7
+    c = 0x8C8450
+    k.tube([(0, 0, 0), (0.03, 0.9, 0.01), (0.06, y1, 0.03)], 0.024, 0.01, (4, 3, 3)[k.lod], 'leaf', c, 0, 0)
+    p = leaf_part(k, 0xCFC6A0, 10)
+    for i in range((14, 6, 3)[k.lod]):
+        u = i / (14, 6, 3)[k.lod]
+        a = i * 2.4
+        y = 1.0 + u * 0.66
+        r = (0.13 - 0.08 * u) * (1, 1.3, 1.9)[k.lod]
+        o = v3(0.04 + math.cos(a) * 0.02, y, 0.02 + math.sin(a) * 0.02)
+        d = v3(math.cos(a), -0.35, math.sin(a))
+        s = v3(-math.sin(a), 0, math.cos(a)) * r * 0.42
+        corner(k, p, [o, o + d * r * 0.6 + s, o + d * r * 1.2, o + d * r * 0.6 - s], [(0, 1, 2), (0, 2, 3)], (0.75, 1.05, 1.2, 0.9), 0xCFC6A0)
+
+
+@piece('ocotillo', seed=83)
+def ocotillo(k):
+    """Canes from one root, bent outward, small leaf up all their length and a red brush at the tip."""
+    plant(k)
+    k.ao = 0.3
+    n = 10 if k.lod < 2 else 7
+    lf = leaf_part(k, 0x7E8646, 10)
+    red = leaf_part(k, 0xC2482C, 10)
+    for i in range(n):
+        a = i / n * math.tau * 1.0 + k.r(-0.25, 0.25)
+        out = k.r(0.35, 1.0)
+        h = k.r(2.2, 3.1)
+        c, s = math.cos(a), math.sin(a)
+        q = lambda t: v3(c * (0.05 + out * t ** 1.7), h * t - 0.1 * (1 - t), s * (0.05 + out * t ** 1.7)) + v3(-s, 0, c) * 0.1 * math.sin(t * 5 + i)
+        ts = (0, 0.3, 0.62, 1.0) if k.lod == 0 else (0, 0.55, 1.0)
+        w = (0.026, 0.03, 0.036)[k.lod]
+        k.tube([q(t) for t in ts], w, w * 0.4, 3, 'leaf', mix(col(0x6E6A44), col(0x7E8646), k.r()), 0, 0, 30)
+        if k.lod < 2:
+            m = 9 if k.lod == 0 else 3
+            for j in range(m):
+                t = 0.12 + 0.8 * (j + k.r(0, 0.6)) / m
+                b = j * 2.4 + i
+                d = v3(math.cos(b), 0.7, math.sin(b))
+                L = 0.09 if k.lod == 0 else 0.17
+                sd = v3(-math.sin(b), 0, math.cos(b)) * L * 0.32
+                corner(k, lf, [q(t), q(t) + d * L * 0.6 + sd, q(t) + d * L * 0.6 - sd], [(0, 1, 2)], (0.7, 1.1, 1.0), 0x7E8646)
+        e = q(1.0)
+        d = norm(q(1.0) - q(0.85))
+        sd = norm(np.cross(d, v3(c, 0.1, s))) * 0.04
+        o2 = np.cross(d, sd)
+        L = 0.24
+        corner(k, red, [e, e + d * L * 0.35 + sd, e + d * L, e + d * L * 0.35 - sd, e + d * L * 0.35 + o2], [(0, 1, 4), (1, 2, 4), (2, 3, 4), (3, 0, 4)], (0.8, 1, 1.3, 1, 1.1), 0xC2482C)
+
+
+@piece('cottonwood_a', seed=91)
+def cottonwood_a(k):
+    """A tall one: a thick grey trunk that forks at a man and a half's height, all its leaf in separate heads."""
+    tufted(
+        k,
+        ([(0, 0, 0), (0.12, 0.8, 0.05), (0.0, 1.6, 0.12), (0.14, 2.4, 0.04), (0.1, 3.0, 0.0)], 0.42, 0.26),
+        [
+            ([(0.1, 2.9, 0.0), (-0.7, 3.8, 0.4), (-1.5, 4.7, 0.6)], 0.2),
+            ([(0.1, 2.9, 0.0), (0.9, 3.9, -0.4), (1.5, 5.0, -0.6)], 0.2),
+            ([(0.1, 2.9, 0.0), (0.0, 4.4, -0.2), (0.2, 6.2, -0.1)], 0.2),
+            ([(0.1, 2.5, 0.05), (0.7, 3.2, 1.0), (1.0, 3.7, 1.7)], 0.13),
+            ([(0.06, 2.3, 0.08), (-0.8, 2.9, -0.8), (-1.3, 3.4, -1.3)], 0.13),
+            ([(0.04, 4.2, -0.2), (0.5, 5.0, 0.7), (0.7, 5.6, 1.0)], 0.1),
+        ],
+        [(-1.7, 4.9, 0.7, 1.1), (-0.9, 5.7, 0.1, 1.05), (1.7, 5.2, -0.7, 1.15), (1.0, 6.1, -0.2, 1.0), (0.1, 6.9, -0.1, 1.2), (1.1, 3.9, 1.9, 0.95), (-1.5, 3.6, -1.5, 0.95), (0.7, 5.5, 1.3, 0.95), (-0.2, 4.7, -1.1, 0.9), (-2.1, 3.9, 0.3, 0.8), (2.2, 4.1, 0.2, 0.8)],
+        BARK_C, 0x7C7A44, 0xB4A050, 4,
+    )
+
+
+@piece('cottonwood_b', seed=92)
+def cottonwood_b(k):
+    """The same, turned gold."""
+    tufted(
+        k,
+        ([(0, 0, 0), (-0.1, 0.7, 0.05), (0.06, 1.5, 0.0), (0.0, 2.2, 0.12), (0.12, 2.8, 0.1)], 0.4, 0.25),
+        [
+            ([(0.1, 2.7, 0.1), (0.8, 3.7, 0.5), (1.6, 4.5, 0.8)], 0.2),
+            ([(0.1, 2.7, 0.1), (-0.6, 3.8, 0.2), (-1.3, 5.0, 0.0)], 0.2),
+            ([(0.1, 2.7, 0.1), (0.3, 4.2, -0.2), (0.4, 5.9, -0.3)], 0.19),
+            ([(0.02, 2.2, 0.1), (-0.5, 2.9, 1.0), (-0.7, 3.4, 1.6)], 0.13),
+            ([(0.04, 2.1, 0.06), (0.6, 2.8, -0.9), (0.9, 3.3, -1.4)], 0.13),
+            ([(-0.5, 3.6, 0.2), (-1.4, 3.8, -0.5), (-1.9, 4.0, -0.8)], 0.1),
+        ],
+        [(1.8, 4.7, 0.9, 1.1), (1.2, 5.5, 0.2, 1.0), (-1.5, 5.2, 0.0, 1.15), (-0.6, 6.0, 0.1, 1.05), (0.4, 6.6, -0.3, 1.2), (-0.8, 3.7, 1.8, 0.95), (1.0, 3.6, -1.6, 0.95), (-2.1, 4.1, -0.9, 0.9), (0.3, 4.9, 1.2, 0.9), (0.2, 4.8, -1.4, 0.85)],
+        BARK_C, GOLD, GOLD_TIP, 4,
+    )

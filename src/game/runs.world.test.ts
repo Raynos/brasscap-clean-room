@@ -34,7 +34,7 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
     expect(r.missing).toEqual([]);
     expect(snags(r)).toEqual([]);
     // (30 on 2026-12-22: rock faces, corners of buildings, rails over a drop)
-    expect(barriers(r)).toBeLessThanOrEqual(32);
+    expect(barriers(r)).toBeLessThanOrEqual(31);
     expect(r.metres).toBeGreaterThan(2000);
   }, 900_000);
 

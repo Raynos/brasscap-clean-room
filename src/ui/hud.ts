@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { bus } from '../core/events';
 import { hudShow, type HudShow } from './quiet-logic';
 import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
+import { clearDamage } from './fight-labels';
 import { clampLabel, placeNumber } from './spread-logic';
 import { input, type Action } from '../input';
 import type { Game } from '../game/game';
@@ -98,6 +99,8 @@ interface Num {
   vy: number;
   live: boolean;
   big: boolean;
+  damage: boolean;
+  anchor?: THREE.Vector3;
   /** Where it was put to stand clear of the others (screen px from its point), and its size. */
   ox: number;
   oy: number;
@@ -250,6 +253,7 @@ export class Hud {
     this.promptEl = el('div', 'prompt', `<span class="k"></span><span class="tx"></span>`);
     this.promptKey = this.promptEl.querySelector('.k')!;
     this.promptText = this.promptEl.querySelector('.tx')!;
+    input.bindButton(this.promptText, 'interact', { tapOrLook: true });
     input.bindButton(this.promptEl, 'interact');
     this.cross = el('div', 'cross', '<i></i><i></i><i></i><i></i><i></i>');
     this.ammo = el('div', 'ammo', '<b>6</b><small>/ 24</small>');
@@ -530,19 +534,20 @@ export class Hud {
   }
 
   /** A number that pops out of the world at `pos`. */
-  number(pos: THREE.Vector3, text: string, kind: '' | 'crit' | 'hurt' | 'heal' | 'xp' | 'miss' = ''): void {
+  number(pos: THREE.Vector3, text: string, kind: '' | 'crit' | 'hurt' | 'heal' | 'xp' | 'miss' = '', follow = false): void {
     let n = this.nums.find((x) => !x.live);
     if (!n) {
       if (this.nums.length >= 28) return;
       const e = document.createElement('span');
       this.numsEl.append(e);
-      n = { el: e, t: 0, life: 1, pos: new THREE.Vector3(), vx: 0, vy: 0, live: false, big: false, ox: 0, oy: 0, w: 0, h: 0, sx: 0, sy: 0 };
+      n = { el: e, t: 0, life: 1, pos: new THREE.Vector3(), vx: 0, vy: 0, live: false, big: false, damage: false, ox: 0, oy: 0, w: 0, h: 0, sx: 0, sy: 0 };
       this.nums.push(n);
     }
     n.live = true;
     n.t = 0;
     n.life = kind === 'crit' ? 1.15 : 0.85;
     n.pos.copy(pos);
+    n.anchor = follow ? pos : undefined;
     n.vy = -(120 + Math.random() * 50);
     if (kind === 'xp') {
       // the kill's pay rises straight up off the body, slower than a blow's number
@@ -550,6 +555,7 @@ export class Hud {
       n.vy = -110;
     }
     n.big = kind === 'crit';
+    n.damage = (kind === '' || n.big || kind === 'hurt') && /^\d+$/.test(text);
     n.el.className = kind;
     n.el.textContent = text;
     n.el.style.display = '';
@@ -558,8 +564,9 @@ export class Hud {
     // his back where the foes' numbers are. His goes out to his left; each takes the first clear place
     // on a fan about its point, and drifts on away from it (spread-logic.ts).
     const cam = this.game?.gfx.camera;
-    n.w = n.el.offsetWidth * 1.2;
-    n.h = n.el.offsetHeight * 0.8;
+    const maxScale = n.big ? 1.5 : 1.2;
+    n.w = n.el.offsetWidth * maxScale + 4;
+    n.h = n.el.offsetHeight * maxScale + 4;
     n.ox = 0;
     n.oy = 0;
     if (cam) {
@@ -567,11 +574,12 @@ export class Hud {
       const w = innerWidth;
       const h = innerHeight;
       const k = this.layoutKind === 'desktop' ? 1.5 : 1;
-      const px = (_p.x * 0.5 + 0.5) * w + (kind === 'hurt' ? -70 * k : 0);
+      const side = _p.x < 0 ? -1 : 1;
+      const px = (_p.x * 0.5 + 0.5) * w + (kind === 'hurt' ? -70 * k : n.damage ? side * (24 * k + n.w / 2) : 0);
       const py = (-_p.y * 0.5 + 0.5) * h;
       const live: { x: number; y: number; w: number; h: number }[] = [];
       for (const o of this.nums) if (o !== n && o.live && o.t < 0.6) live.push({ x: o.sx, y: o.sy, w: o.w, h: o.h });
-      const at = placeNumber(px, py, n.w, n.h, live, w, h, k);
+      const at = placeNumber(px, py - (n.damage ? n.h / 2 : 0), n.w, n.h, live, w, h, k);
       n.ox = at.x - (_p.x * 0.5 + 0.5) * w;
       n.oy = at.y - py;
       n.sx = at.x;
@@ -702,15 +710,24 @@ export class Hud {
         n.el.style.display = 'none';
         continue;
       }
-      _p.copy(n.pos).project(cam);
+      _p.copy(n.anchor ?? n.pos).project(cam);
       // (a blow landed off the glass shows nothing: kept whole, it stood at the edge with no one there)
       if (_p.z > 1 || Math.abs(_p.x) > 1.08) {
         n.el.style.opacity = '0';
         continue;
       }
       // (kept whole on the glass: a "+20 XP" at the left edge lost its plus)
-      const x = clampLabel((_p.x * 0.5 + 0.5) * w + n.ox + n.vx * u, n.w, w);
-      const y = (-_p.y * 0.5 + 0.5) * h + n.oy + n.vy * (1 - (1 - u) * (1 - u)) * 0.5;
+      let x = clampLabel((_p.x * 0.5 + 0.5) * w + n.ox + n.vx * u, n.w, w);
+      let y = (-_p.y * 0.5 + 0.5) * h + n.oy + n.vy * (1 - (1 - u) * (1 - u)) * 0.5;
+      if (n.damage) {
+        const spot = clearDamage(x, y, n.w, n.h, w, h, this.layoutKind === 'desktop', g.mobs.plateRects);
+        if (!spot) {
+          n.el.style.opacity = '0';
+          continue;
+        }
+        x = spot.x;
+        y = spot.y;
+      }
       n.sx = x;
       n.sy = y;
       const pop = u < 0.12 ? 0.6 + (u / 0.12) * (n.big ? 0.9 : 0.6) : (n.big ? 1.5 : 1.2) - Math.min(1, (u - 0.12) * 3) * (n.big ? 0.5 : 0.2);

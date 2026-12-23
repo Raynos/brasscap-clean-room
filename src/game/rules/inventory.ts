@@ -59,9 +59,12 @@ function sortKey(def: AnyItemDef | undefined): [number, number, number, string] 
   return [group, -RARITY_RANK[def.rarity], -level, def.name];
 }
 
-const isQuest = (id: string): boolean => {
+/** Ordinary goods that a job asks for (questlog.test.ts checks every job). */
+const ASKED = new Set(['wyrm_tooth']);
+/** Takes no room: what a quest needs, and the caps and novels that nobody buys. */
+const roomless = (id: string): boolean => {
   const d = getDef(id);
-  return d?.type === 'item' && d.kind === 'quest';
+  return d?.type === 'item' && (d.kind === 'quest' || d.kind === 'collectible' || ASKED.has(id));
 };
 
 export class Inventory {
@@ -71,9 +74,9 @@ export class Inventory {
     public capacity: number = BASE_BAG_SLOTS,
   ) {}
 
-  /** Slots in use. A quest item takes none: it always fits, or full bags could stop the story. */
+  /** Slots in use. What a quest needs takes none: it always fits, or full bags could stop the story. */
   get used(): number {
-    return this.bags.reduce((n, s) => n + (isQuest(s.id) ? 0 : 1), 0);
+    return this.bags.reduce((n, s) => n + (roomless(s.id) ? 0 : 1), 0);
   }
 
   get free(): number {
@@ -111,7 +114,7 @@ export class Inventory {
       s.count += put;
       left -= put;
     }
-    while (left > 0 && (isQuest(id) || this.used < this.capacity)) {
+    while (left > 0 && (roomless(id) || this.used < this.capacity)) {
       const put = Math.min(left, max);
       this.bags.push({ id, count: put });
       left -= put;

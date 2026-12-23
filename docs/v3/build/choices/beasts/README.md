@@ -1,4 +1,4 @@
-# Four beasts
+# Beasts of the mesa
 
 The first row of each comparison comes from the cast sheet. Below it are
 the old and new rigs at the same scale, including the rare on the right.
@@ -62,3 +62,101 @@ using 201,688 bytes. In the simulated fight all four were drawn together
 for 80 frames. Peaks were eight draws, two per animal and 17,136 triangles.
 Two melee attacks fired. Mean update was 0.042 ms over 512 samples.
 Direct sunlight can still wash the indigo out of the top of the shell.
+
+## Cave Bat
+
+The membrane follows the elbow, wrist, four fingers and trailing feet.
+The ghost has higher ears, long points and a white bib. A common bat
+spanned up to 0.951 m in flight, 0.503 m near the end of the warning
+and 0.926 m on braking. The warning lasts one second after the game
+extends it. The camera looks slightly up at the new bat. The old bat
+was seen from slightly above, at the same scale.
+
+The old mesh had 501 triangles. The new common has 2,876 / 1,166 / 170
+and uses 162,772 bytes. In the simulated fight all four were drawn for
+77 frames, with peaks of eight draws, two per animal and 11,582 triangles.
+Mean update was 0.011 ms over 512 samples. Two swoops began. After the
+first wide frame the strip crops in on the first attacker from 0.27 to
+1.37 seconds. The white parry cue briefly covers much of this small foe.
+
+## Vulture
+
+Six primaries on each hand spread in the glide. The wrists fold for the
+swoop, feet reach past the breast and the wings flare on the way out.
+The Bone Picker has a heavier ruff, pale coverts and a red eye. The extra
+strip shows the rig landing and lifting off. Combat AI stays airborne.
+The wingtips still bunch together when seen edge on during the turn.
+
+The old mesh had 474 triangles. The new one has 3,110 / 1,876 / 362 and
+uses 260,664 bytes. Four appeared together for 78 simulated phone frames,
+peaking at eight draws, two per bird, and 17,476 submitted triangles.
+Mean body time was 0.023 ms over 512 samples. The fight strip follows one
+bird through 1.28 s of the swoop. In rig space the span closed from
+2.28 m to 1.34 m. Both sets of talons settled within 3 mm of the ground.
+
+## Lazy K longhorns
+
+The stock comparison shows the sheet, old boxes and new herd. The last two
+rows show grazing and raising the head with a weight shift. On the simulated
+phone the first five views match the old pens. The last view moves east to
+the open range. In the follow-up strip the resting steer lies east of the rack.
+The herd now mixes solid, belted, pied and dark-backed coats.
+
+The old standing prop had 344 triangles. The new standing steer uses 892
+near and 304 at 60 m. Lying down it uses 756 and 280. The nine animals
+in this build share one skin and one draw per pass. Across colour and shadow
+we saw two draws, with 4,928 triangles per pass from the pens and 5,516
+from the range. Each animal switches independently. The muzzle rose from
+3 cm to 1.02 m on the flat. Four planted soles stay fixed. Two solid boxes
+follow the barrel and neck at each animal's yaw and placement scale.
+Collision stays fixed through head turns, so the horn tips are decorative.
+
+## Rattler
+
+A 32-segment spine carries two rows of diamonds. The jaws open, fangs
+unfold and the neck draws into an S as the rattle shakes to one side.
+The king has a deeper chestnut hide, raised brows and a seven-piece
+rattle. The bite reaches 1.20 m from the local origin on the contact
+frame. The old body had 438 triangles. The new one uses 4,308 / 1,558 /
+414 and 210,424 bytes. Four were drawn together for all 128 simulated
+phone frames. Peak submissions were eight draws and 23,464 triangles.
+Mean body time was 0.032 ms over 512 samples. The attack flash can
+obscure the fangs. The body near the tail still folds tightly at full
+extension. The close crops follow one attack from coil through recoil.
+
+The later distance strip shows the darker diamonds on olive at 10, 6
+and 3 m in the simulated game camera, cropped in pairs. Directly above,
+the dark patches hold up better than at a grazing angle.
+
+## Giant Scorpion
+
+Five amber links rise above a dark hooked barb. The old common had 870
+triangles. The new one has 3,678 / 1,630 / 352, using 201,688 bytes.
+The eight-foot solver is shared with the mine crawler at the smaller
+0.90 m body length. The emperor has a wider shield, dark crushers and
+ivory tips. The pincers have teeth on both edges and a gap of 15 cm
+at rest, 37 cm in warning and 3 cm at the pinch. Some teeth disappear
+when viewed from directly in front.
+
+In the simulated phone fight, four were visible for 75 frames with
+25,328 triangles and eight draws at peak. Mean body time was 0.036 ms
+over 512 samples. The extra strip shows the 1.05 s sting, a low gather
+and the emperor opening both claws.
+
+## Cougar
+
+A low 0.72 m back, broad cheeks, rounded ears, a long tail and a black
+tip distinguish the cat. The Painted Cougar carries its tail higher
+and has a brick-red ridge. The first two extra rows show the ears fold,
+chest drop by 0.23 m and forepaws lead. The third shows a single swipe.
+The smaller ears sit farther apart, the brow slopes over narrow eyes
+and the deeper jaw opens in the crouch to show both fangs. The tail
+can overlap the face when viewed from directly in front.
+
+The old mesh had 588 triangles. The new one has 3,784 / 1,836 / 412,
+using 210,288 bytes. Four were together for 80 frames in the simulated
+phone fight. Six crops follow one pounce. Peaks were eight draws and
+18,584 submitted triangles. Mean body time was 0.053 ms for 512 samples.
+The shared coyote and cat foot solver now releases a paw that would be
+pulled past its reach when speeds change abruptly. On a flat turning
+course at 30 and 60 Hz, planted paw drift was below 0.01 mm.

@@ -16,6 +16,7 @@ import { QUESTS } from '../data/quests';
 import { SPAWN_REGIONS } from '../data/spawns';
 import type { Game } from '../game';
 import type { Mob } from '../mobs/mob';
+import { raidEnd, raidStreet } from '../mobs/haven-logic';
 import { sackModel, seamModel, steerModel, wreckModel } from './art';
 import { Batch, beamGeometry, beamMaterial } from './batch';
 import { extrasMaterial, groundAt, onPlayerShot, payReward, requestSave, type ShotRay } from './common';
@@ -52,6 +53,7 @@ for (const r of SPAWN_REGIONS) {
 const PEOPLE = /rustler|tin_|robber|bandit|outlaw/;
 
 interface Run {
+  helped?: boolean;
   def: HappeningDef;
   forced: boolean;
   left: number;
@@ -74,6 +76,9 @@ const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
 const _along = { x: 0, z: 0, dx: 0, dz: 1 };
 const _lead = { x: 0, y: 0, z: 0 };
+
+/** Seconds between the shout and the first of a wave. */
+const RAID_WARN = 4;
 
 export class Happenings {
   /** The one running, if any. */
@@ -134,6 +139,20 @@ export class Happenings {
         if (!e.pos && (e.name === 'swing' || e.name === 'swing_heavy')) this.swing();
       }),
     );
+  }
+
+  // A passing rider can spare a tonic once. Leave the fight, the credit and
+  // the payout entirely to the drifter who took the job.
+  private help(run: Run): void {
+    const g = this.g, st = g.state;
+    if (run.helped || st.dead || st.hp >= st.maxHp * .6) return;
+    const town = g.rpg.town;
+    const friend = town.drifters.find(d => d.def.ride && d.shown && d.dist < 15 && Math.abs(d.pos.y - g.player.pos.y) < 3);
+    if (!friend) return;
+    const line = g.extras.talk.say(['Here. Half a bottle left.', 'Have mine. I’ve got another.', 'Drink up. I’ll hold the cork.'], Math.random);
+    if (!line || !st.heal(st.maxHp * .2)) return;
+    run.helped = true;
+    town.sayFor(friend, line);
   }
 
   /** Queue a happening (quests, scripts, the console): starts when the player is somewhere it can. */
@@ -338,8 +357,8 @@ export class Happenings {
     const region = g.rpg.region;
     switch (run.def.kind) {
       case 'raid': {
-        run.need = run.def.waves!.reduce((n, w) => n + w.length, 0);
-        this.wave(run);
+        run.need = run.def.waves!.reduce((n, w) => n + w.foes.length, 0);
+        this.call(run);
         break;
       }
       case 'storm':
@@ -397,17 +416,32 @@ export class Happenings {
     }
   }
 
+  /** The next wave is on its way: the bell, a shout that says from which end, and RAID_WARN seconds to turn round. */
+  private call(run: Run): void {
+    const w = run.def.waves![run.wave]!;
+    run.phase = 1;
+    run.pause = RAID_WARN;
+    bus.emit('toast', { text: w.call, kind: 'warn' });
+    this.g.sound.cue('bell_toll', run.site);
+  }
+
   private wave(run: Run): void {
     const g = this.g;
-    const list = run.def.waves![run.wave]!;
+    const w = run.def.waves![run.wave]!;
     const p = g.player.pos;
-    const site = pickSite(HAPPENING_SITES.raid!, p, 18, 130, mathRandom, (x, z) => g.terrain.heightAt(x, z), SAME_LEVEL, this.beside());
-    if (site) run.site.set(site.x, groundAt(g, site.x, site.z, site.y), site.z);
-    for (const id of list) this.spawn(run, id, run.site.x, run.site.y, run.site.z, 2.5 + mathRandom.next() * 2, true);
-    if (run.wave > 0) {
-      bus.emit('toast', { text: `Wave ${run.wave + 1} rides in`, kind: 'warn' });
-      g.sound.cue('shout', run.site);
-    }
+    run.phase = 0;
+    const sites = w.from.map((end) => pickSite(HAPPENING_SITES.raid!.filter((s) => raidEnd(s) === end), p, 18, 130, mathRandom, (x, z) => g.terrain.heightAt(x, z), SAME_LEVEL, this.beside()));
+    w.foes.forEach((id, i) => {
+      // (an end with a camp beside it, or the drifter on top of it, is no way in: they all come by the other)
+      const site = sites[i % sites.length] ?? sites.find((s) => s) ?? null;
+      if (site) run.site.set(site.x, groundAt(g, site.x, site.z, site.y), site.z);
+      const lead = !!w.led && i === 0;
+      const m = this.spawn(run, id, run.site.x, run.site.y, run.site.z, 2.5 + mathRandom.next() * 2, true, lead ? 1 : 0);
+      if (!m) return;
+      raidStreet(m);
+      if (lead) run.leader = m;
+    });
+    g.sound.cue('shout', run.site);
   }
 
   private line(run: Run): string {
@@ -504,6 +538,7 @@ export class Happenings {
     const g = this.g;
     // Resolve the fall before a final wave or the end of the storm.
     if (g.state.dead) return this.end(false, 'you went down');
+    this.help(run);
     const p = g.player.pos;
     switch (run.def.kind) {
       case 'raid': {
@@ -511,10 +546,14 @@ export class Happenings {
         let alive = 0;
         for (const m of run.mobs) m.dead ? dead++ : alive++;
         run.n = dead;
-        if (alive === 0) {
-          if (++run.wave >= run.def.waves!.length) return this.end(true);
-          this.wave(run);
-        }
+        if (run.phase === 1) {
+          if ((run.pause -= dt) <= 0) this.wave(run);
+        } else if (run.wave + 1 < run.def.waves!.length) {
+          if (alive <= 1) {
+            run.wave++;
+            this.call(run);
+          }
+        } else if (alive === 0) return this.end(true);
         break;
       }
       case 'storm': {

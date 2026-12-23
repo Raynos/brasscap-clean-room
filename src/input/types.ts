@@ -77,6 +77,8 @@ export interface ButtonOpts {
    * style).
    */
   lookWhileHeld?: boolean;
+  /** A prompt label fires on release. Dragging it instead turns the camera. */
+  tapOrLook?: boolean;
   /** Fire `pressed` repeatedly while held, every n seconds (0 = no repeat). */
   repeat?: number;
   /** What the button does now, asked as it goes down (dodge is jump at the edge of a gap); the bound action if left out. */

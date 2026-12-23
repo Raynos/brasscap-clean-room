@@ -172,7 +172,7 @@ def spectacles(info, colour, fine=1., crack=True):
         out.append(part(P, T, N, U * .02, colour, **wire))
         if s > 0 and crack and fine > .6:
             g = np.array([.80, .82, .84])
-            for line in ([(-14, -13), (-5, -4), (2, 3), (4, 15)], [(-5, -4), (6, -8), (15, -9)], [(2, 3), (12, 7)], [(-5, -4), (-16, 2)]):
+            for line in ([(1.6, -20.5), (4, -14), (8.5, -8.5), (14, -4), (20.5, 2)], [(8.5, -8.5), (7, -4), (7.4, -1.5)], [(8.5, -8.5), (13, -9), (17, -10.5)]):  # (low and outward, clear of the eye)
                 L = np.array([c + [x, y, -s * x / r * 3.2 + .3] for x, y in line])
                 P, T, N, U = tube(L, .22, 3, up=(0, 0, 1), cap=False)
                 out.append(part(P, T, N, U * .02, g, 'plain', .25))
