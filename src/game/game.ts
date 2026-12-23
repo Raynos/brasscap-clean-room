@@ -193,6 +193,8 @@ export class Game {
       show();
     }, roof);
     load.done('terrain');
+    // (the gangs' new bodies come while the town is built; until they are in, the old ones stand in)
+    if (!q.has('oldbody')) void import('../chars/folk/foe').then((m) => m.bringGangs());
     g.gfx.scene.add(g.terrain.group);
     // Tool cameras expect the whole horizon on frame one. Players can start without it.
     const streamFar = bootState(location.search) !== 'play';
