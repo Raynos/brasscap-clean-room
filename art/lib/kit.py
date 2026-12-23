@@ -139,6 +139,7 @@ class Kit:
         k.dust_h = 0.35
         k.dust_top = 0.28
         k.wear = 1.0
+        k.rust = 1.0
         k.ground = True  # it stands on something (its underside is not seen)
         k.dust_col = col(DUST)
         k.prints = []
@@ -658,7 +659,7 @@ class Kit:
         c = np.where(iron[:, None], c + (col(STEEL) - c) * (w * 0.7)[:, None], c)
         cg = np.where(iron, np.clip(cg + w * 0.25, 0, 1), cg)
         # rust where iron is sheltered or low, in patches
-        ru = np.where(iron, np.clip(noise(cp + off, 7.0) * 1.7 - 0.62 + (1 - ca) * 0.35, 0, 0.85), 0)
+        ru = np.where(iron, np.clip(noise(cp + off, 7.0) * 1.7 - 0.62 + (1 - ca) * 0.35, 0, 0.85) * k.rust, 0)
         c = c + (col(RUST) * (0.7 + 0.5 * n2)[:, None] - c) * ru[:, None]
         cg = cg * (1 - ru * 0.8)
         # dust: thrown up from the road, and settled on what looks at the sky
