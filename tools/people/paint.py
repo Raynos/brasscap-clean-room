@@ -57,6 +57,7 @@ def main(person, sheet, head, out):
     XN = (N[:len(P)][d['marks_T']] * d['marks_W'][..., None]).sum(1)
     total, weight, trusts, tone = np.zeros((S, S, 3), np.float32), np.zeros((S, S), np.float32), {}, {}
     cheek = (np.abs(np.abs(pos[..., 0]) - 36) < 14) & (np.abs(pos[..., 1] + 34) < 14) & (nor[..., 2] > .3) & inside
+    main_ = 'front' if 'front' in who['views'] else 'quarter'  # (one three-quarter portrait can do: its near half, turned over for the other)
     for view, box in who['views'].items():
         if view == 'side':
             names = {int(k): v for k, v in who['side'].items()}
@@ -106,15 +107,29 @@ def main(person, sheet, head, out):
         trust = step(.3, .05, sample(wall, xy)) * step(.2, .75, face) ** 1.4 * step(5, 1.5, hidden) * step(2, 12, edge)
         trust, c = trust.reshape(S, S).astype(np.float32), sample(a, xy).reshape(S, S, 3).astype(np.float32)
         tone[view] = np.median(c[cheek & (trust > .3)], 0)
-        c *= tone['front'] / tone[view]
+        c *= tone[main_] / tone[view]
         w = trust * {'front': 1.5, 'quarter': 1., 'side': 1.}[view]
-        if view != 'front':  # the eyes, nose and mouth come from the front alone, so nothing is seen twice
+        if view != main_:  # the eyes, nose and mouth come from the front alone, so nothing is seen twice
             wide = 47 + 11 * step(-4, 6, pos[..., 1]) * step(34, 22, pos[..., 1])  # (and the brows to their tails)
             w = w * (1 - .985 * np.exp(-((pos[..., 0] / wide) ** 6)) * step(-85, -45, pos[..., 2]) * step(-128, -112, pos[..., 1]))
+        if view != main_:  # hair the sheet shows over the neck and behind the ear is not skin: our own locks hang there
+            lum_ = (c @ np.array([.3, .59, .11], np.float32)) / (tone[main_] @ np.array([.3, .59, .11], np.float32))
+            back = np.maximum(step(-66, -84, pos[..., 2]) * step(4, -14, pos[..., 1]), step(-36, -46, pos[..., 1]) * step(-38, -50, pos[..., 2]))
+            w = w * (1 - back * step(.62, .45, gaussian_filter(lum_, 5)))
+            # (nor is the grey wall that shows at the edge of the neck)
+            w = w * (1 - step(-60, -75, pos[..., 1]) * step(2.0, 1.5, gaussian_filter(c[..., 0], 3) / np.maximum(gaussian_filter(c[..., 1], 3), .01)))
+        if view == main_ and main_ != 'front':
+            w = w * step(4, -4, pos[..., 0]) * (1 - step(-52, -66, pos[..., 1]) * step(-50, -70, pos[..., 2]))
+            # dark strands that cross the cheek and brow are hair, not skin; the brows, eyes, nostrils and lips are not strands
+            lum_ = (c @ np.array([.3, .59, .11], np.float32)) / (tone[main_] @ np.array([.3, .59, .11], np.float32))
+            ax, y_ = np.abs(pos[..., 0]), pos[..., 1]
+            keep = np.maximum(step(47, 43, ax) * step(-22, -14, y_) * step(27, 22, y_ + .25 * np.maximum(ax - 30, 0)), step(34, 28, ax) * step(-88, -80, y_) * step(-30, -40, y_))
+            dark = gaussian_filter(np.maximum(step(.52, .40, lum_), step(.10, .24, gaussian_filter(lum_, 7) - lum_)) * (1 - keep), 2.2)
+            w = w * (1 - step(.10, .35, dark)) * np.maximum(step(55, 44, ax), step(-70, -82, y_))
         # each view shows her right side: the left takes the same, turned over
         for flip in ((False, True) if view != 'front' else (False,)):
             cc, ww = (c[:, ::-1], w[:, ::-1]) if flip else (c, w)
-            ww = ww ** 3 * (.5 if flip else 1)
+            ww = ww ** 3 * (.5 if flip and view != main_ else 1)
             total += cc * ww[..., None]
             weight += ww
         trusts[view] = trust
@@ -122,22 +137,26 @@ def main(person, sheet, head, out):
     known = step(.0002, .02, gaussian_filter(weight, 2)) * step(.0001, .01, weight)
     # where no view looks, the tone of the nearest paint runs on
     lum = np.array([.3, .59, .11], np.float32)
-    skinlike = known * step(.35, .6, (colour @ lum) / (tone['front'] @ lum))
+    skinlike = known * step(.35, .6, (colour @ lum) / (tone[main_] @ lum))
     run, rest = np.zeros_like(colour), np.ones((S, S), np.float32)
     for sigma in (4, 12, 36, 100, 240):
         c, k = over_mask(colour, skinlike, sigma)
         here = rest * step(.02, .2, k)
         run += c * here[..., None]
         rest -= here
-    run += rest[..., None] * tone['front']
+    run += rest[..., None] * tone[main_]
+    if main_ != 'front':  # the flush of the cheeks does not run on over the ears and neck
+        jaw = (skinlike > .5) & (pos[..., 1] < -78) & (pos[..., 1] > -108) & (pos[..., 2] > -10)
+        plain = np.median(colour[jaw], 0) * .5 + tone[main_] * .5
+        run = run * .3 + plain * .7
     rng = np.random.default_rng(4)
     noise = rng.normal(size=(S, S)).astype(np.float32)
     mottle = sum(k * (lambda g: g / g.std())(gaussian_filter(noise, s)) for k, s in ((.035, 2), (.03, 7), (.03, 22)))
     colour = colour * known[..., None] + run * (1 + mottle[..., None] * np.array([.7, 1.1, 1.2], np.float32)) * (1 - known[..., None])
     x, y, z = np.abs(pos[..., 0]), pos[..., 1], pos[..., 2]
     # the sheet's own soft shading: the broad part of it goes, half way
-    c, _ = over_mask(colour, (inside & (colour @ lum > .4 * tone['front'] @ lum)).astype(np.float32), 60)
-    broad = (c @ lum) / (tone['front'] @ lum)
+    c, _ = over_mask(colour, (inside & (colour @ lum > .4 * tone[main_] @ lum)).astype(np.float32), 60)
+    broad = (c @ lum) / (tone[main_] @ lum)
     flat = np.clip(broad, .55, 1.4) ** (-who.get('flatten', .45))
     face = step(-100, -70, z)
     colour *= (1 + (flat - 1) * face)[..., None]
@@ -150,7 +169,7 @@ def main(person, sheet, head, out):
     colour = colour * (1 - lidrim[..., None] * .75) + c * np.array([.80, .60, .56], np.float32) * lidrim[..., None] * .75
     # the hair at the edge of the face stays as painted; over the skull it is the ground under the locks
     hairline = who.get('hairline', 56)
-    scalp = np.maximum(step(hairline + 6, hairline + 24, y + step(30, 70, x) * 22), step(-62, -92, z) * step(-70, -40, y) * step(60, 48, np.abs(y - 0) * 0 + 40))
+    scalp = np.maximum(step(hairline + 6, hairline + 24, y + step(30, 70, x) * 22), step(-66, -92, z) * step(-78, -50, y) * step(60, 48, np.abs(y - 0) * 0 + 40))
     lug = (x > 66 * who.get('size', 1)) & (y > -58) & (y < 22) & (z > -104)
     scalp = gaussian_filter((scalp * ~lug).astype(np.float32), 5)
     root = np.array(who['root'], np.float32)
@@ -174,7 +193,7 @@ def main(person, sheet, head, out):
         return c.reshape(S // 2, 2, S // 2, 2, -1).mean((1, 3))
     save(out + '-color.png', down(np.clip(colour * np.array(who.get('tint', [1, 1, 1]), np.float32), 0, 1)))
     save(out + '-detail.png', down(np.stack([np.clip(gu * .5 + .5, 0, 1), np.clip(gv * .5 + .5, 0, 1), rough], 2)), raw=True)
-    print('skin', tone['front'].round(3))
+    print('skin', tone[main_].round(3))
 
 
 if __name__ == '__main__':

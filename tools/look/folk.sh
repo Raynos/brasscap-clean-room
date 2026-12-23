@@ -6,7 +6,7 @@
 # PEOPLE_JS runs in the page once it is ready, before each picture; STEPS how many 1/60 s to move on first (default 90).
 set -euo pipefail
 export AGENT_BROWSER_SESSION="${AGENT_BROWSER_SESSION:-brasscap-folk}"
-export AGENT_BROWSER_ARGS="${AGENT_BROWSER_ARGS:---mute-audio,--headless=new,--enable-gpu,--use-angle=metal,--ignore-gpu-blocklist,--enable-unsafe-webgpu}"
+export AGENT_BROWSER_ARGS="${AGENT_BROWSER_ARGS:---mute-audio,--password-store=basic,--use-mock-keychain,--headless=new,--enable-gpu,--use-angle=metal,--ignore-gpu-blocklist,--enable-unsafe-webgpu}"
 export AGENT_BROWSER_DEFAULT_TIMEOUT=60000
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 OUT="$ROOT/.shots"; W=1440; H=900; DPR=1; TIER=desktop

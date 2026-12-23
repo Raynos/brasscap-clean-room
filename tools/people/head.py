@@ -220,8 +220,13 @@ def flesh(kind, data, eye_iris=6.2):
     t = np.concatenate([np.concatenate([np.stack([i + k * m, i + (k + 1) * m, j + k * m], 1), np.stack([j + k * m, i + (k + 1) * m, j + (k + 1) * m], 1)]) for k in range(len(rows) - 1)])
     if (np.cross(A[t[:, 1]] - A[t[:, 0]], A[t[:, 2]] - A[t[:, 0]]) * (c - [0, 0, 14] - A[t].mean(1))).sum() < 0:
         t = t[:, ::-1]
-    bag = Piece(A, t, None, np.tile(uv(q / (1.04 if kind == 'F' else 1)), (len(rows), 1)), {k: np.concatenate([v[mouth_ring] * w for w in weights]) for k, v in moves.items()})
-    bag.more['part'] = np.concatenate([part(SKIN, m, .7), part(GUM, m * (len(rows) - 1), .5)])
+    # shut at the back, and behind the lips seen from both sides: a wide mouth from the side must never look through her
+    t = np.concatenate([t, np.stack([np.roll(i, -1) + (len(rows) - 1) * m, i + (len(rows) - 1) * m, np.full(m, len(A))], 1)])
+    A = np.concatenate([A, [rows[-1].mean(0) - [0, 0, 3]]])
+    n = normals(A, t)
+    t = np.concatenate([t, t[:, ::-1]])
+    bag = Piece(A, t, n, np.concatenate([np.tile(uv(q / (1.04 if kind == 'F' else 1)), (len(rows), 1)), uv(q[:1])]), {k: np.concatenate([v[mouth_ring] * w for w in weights] + [v[mouth_ring].mean(0, keepdims=True) * weights[-1]]) for k, v in moves.items()})
+    bag.more['part'] = np.concatenate([part(SKIN, m, .7), part(GUM, m * (len(rows) - 1) + 1, .3)])
     pieces.append(bag)
     seam = np.array([0, np.median(q[np.abs(q[:, 0]) < 6][:, 1]), q[np.abs(q[:, 0]) < 6][:, 2].mean()])
     jaw = moves['jaw']

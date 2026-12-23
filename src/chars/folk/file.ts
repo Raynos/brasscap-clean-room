@@ -1,4 +1,4 @@
-// Reads a person that tools/people/pack.py made: one file of meshes and moves, and the pictures that go with it.
+// Reads a person that tools/people/person.py made: one file of meshes and moves, and the pictures that go with it.
 // Metres, Y up, facing +Z, in the rest pose of the game's skeleton (src/chars/skeleton.ts).
 import * as THREE from 'three';
 
@@ -26,9 +26,13 @@ export interface FolkInfo {
   pieces: Record<string, PieceInfo>;
   /** plain planes instead of soft skin */
   planes?: boolean;
-  look: { iris: [number, number, number]; ring: [number, number, number]; hairRoot: [number, number, number]; hairTip: [number, number, number]; grey: [number, number, number] };
+  look: { iris: [number, number, number]; ring: [number, number, number]; hairRoot: [number, number, number]; hairTip: [number, number, number]; grey: [number, number, number]; gloss?: number };
   /** how the face rests: the painted expression */
   rest: Record<string, number>;
+  /** the name of a spoken line under public/people/voice */
+  voice?: string;
+  /** which hanging parts the skeleton should swing */
+  parts?: { tails?: boolean; skirt?: boolean };
 }
 export interface FolkFile { info: FolkInfo; data: ArrayBuffer; color: THREE.Texture; detail: THREE.Texture; locks: THREE.Texture }
 

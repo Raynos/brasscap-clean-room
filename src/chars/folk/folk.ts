@@ -39,7 +39,7 @@ export class Folk implements Humanoid {
   constructor(readonly file: FolkFile, o: FolkOpts = {}) {
     const { info } = file;
     this.look = o.look ?? ({ skin: 0x9a6a48, hair: 0, shirt: 0, pants: 0, boots: 0 } as HumanLook);
-    this.parts = { tails: !!o.tails, skirt: false, scarf: false, cape: false, guns: 1 };
+    this.parts = { tails: !!o.tails, skirt: false, scarf: false, cape: false, guns: 1, ...(info.parts ?? {}) };
     this.h = handles(info);
     const mats: Record<string, THREE.Material> = {
       flesh: fleshMaterial(file, this.h) as THREE.Material,
@@ -73,13 +73,18 @@ export class Folk implements Humanoid {
     this.sockets = {
       handR: socket(B.handR, 0.012, -0.085, 0.03, Math.PI / 2),
       handL: socket(B.handL, -0.012, -0.085, 0.03, Math.PI / 2),
-      hip: socket(B.thighR, -0.11, -0.08, 0.02, Math.PI / 2),
+      hip: socket(B.thighR, -0.1, 0.005, 0.0, Math.PI / 2),
       back: socket(B.chest, 0.01, -0.13, -0.245),
       head: socket(B.head, 0, 0.1, 0),
     };
     this.face = new Face(info, o.seed ?? 1);
     this.face.update(0);
     castsDynamic(this.root);
+  }
+
+  /** close the right hand: 0 as it hangs, 1 a fist */
+  fist(shut: number): void {
+    this.face.grip[1] = shut;
   }
 
   /** where the eyes are now, in the world */

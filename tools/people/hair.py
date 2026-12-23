@@ -111,13 +111,13 @@ def wedge(line, out, width, own, grey, high=.45):
     return p.flat(planes)
 
 
-def tied_back(skull, hat, seed=5, planes=False, size=1.):
+def tied_back(skull, hat, seed=5, planes=False, size=1., bun=True, loose=8, grey=1., curl=1., near=0., full=1.):
     """hair swept back over the ears into a low bun: how Sheriff Larkin wears it. `hat(P)` is the height of the hat's edge over a place"""
     r = np.random.default_rng(seed)
-    out = []
-    bun = np.array([0, -66., -170.])
+    out, greys = [], grey
+    knot, bun = bun, np.array([0, -66., -170.])
 
-    def lay(az, el, lift, width, column, grey, n=11, wave=2.2, twist=0., end=1.):
+    def lay(az, el, lift, width, column, grey, n=15, wave=3.4, twist=0., end=1.):
         side = np.sign(az) or 1
         a = abs(az)
         # over the ear and down the back of the skull to the knot
@@ -128,11 +128,12 @@ def tied_back(skull, hat, seed=5, planes=False, size=1.):
         up = lift * (np.sin(np.pi * np.clip(s * 1.15 + .04, 0, 1)) ** .6 * .75 + .25) + 1.2
         phase = r.uniform(0, 6.3)
         tilt = np.cross(d, np.gradient(d, axis=0))
+        tilt = np.stack([np.convolve(np.pad(tilt[:, k], 3, 'edge'), np.ones(7) / 7, 'valid') for k in range(3)], 1)
         tilt /= np.linalg.norm(tilt, axis=1, keepdims=True) + 1e-9
-        line = C + d * (skull(d) + up)[:, None] + tilt * (wave * np.sin(s * r.uniform(6, 9) + phase) * s ** .5)[:, None]
+        line = C + d * (skull(d) + up + .5 * wave * np.sin(s * 8 + a * .05 + .6))[:, None] + tilt * (wave * np.sin(s * 9 + a * .06 + phase * .18) * np.clip(s * 4, 0, 1))[:, None]
         # it stands clear of the ear it passes over
         near = np.clip(1 - np.hypot(line[:, 1] - 2, (line[:, 2] + 78)) / 26, 0, 1)
-        line[:, 0] += side * near * 5
+        line[:, 0] += side * near * 6
         w = width * np.interp(s, [0, .12, .6, 1], [.75, 1, .95, .55])
         return line, d, w, column, grey
 
@@ -147,7 +148,7 @@ def tied_back(skull, hat, seed=5, planes=False, size=1.):
             out.append(wedge(line[k], d[k], w[k], own, grey))
         else:
             v = k / (len(line) - 1)
-            out.append(strip(line[k], d[k], w[k], column, own, grey, twist, across=across, v0=v[0] * .9 + .02, v1=v[-1] * .9 + .02))
+            out.append(strip(line[k], d[k], w[k], column, own, grey * greys, twist, across=across, v0=v[0] * .9 + .02, v1=v[-1] * .9 + .02))
     if planes:
         for side in (1, -1):
             for az, el, lift, w, g in ((47, 16, 5, 25, .55), (52, 0, 4, 21, .3), (60, 26, 8, 28, .2), (72, 12, 6, 28, .1), (84, 26, 7, 30, .5), (100, 14, 7, 30, .08), (116, 24, 6, 32, .2), (134, 12, 6, 32, .06), (150, 22, 5, 32, .12), (166, 8, 5, 30, .05)):
@@ -155,29 +156,31 @@ def tied_back(skull, hat, seed=5, planes=False, size=1.):
     else:
         for side in (1, -1):
             # a close layer first, then fuller locks over it, then the fine ones at the edge of the face
-            for layer, (many, lift, width, cols) in enumerate(((20, 3.0, 25, (0, 1, 2)), (18, 6.5, 22, (0, 1, 2)), (15, 9.5, 17, (1, 2, 3)), (11, 11.5, 13, (3, 4)))):
+            for layer, (many, lift, width, cols) in enumerate(((22, 3.5, 27, (0, 1, 2)), (19, 8.0, 24, (0, 1, 2)), (16, 12., 19, (1, 2, 3)), (12, 14.5, 13, (3, 4)))):
                 for i in range(many):
-                    a = 48 + (178 - 48) * ((i + r.uniform(.1, .9)) / many) ** 1.1
-                    el = np.interp(a, [48, 60, 90, 178], [17, 27, 26, 20]) + r.normal(0, 3) - layer * 1.
+                    a = 45 + (178 - 45) * ((i + r.uniform(.1, .9)) / many) ** 1.1
+                    el = np.interp(a, [45, 60, 90, 178], [17, 27, 26, 20]) + r.normal(0, 2.4) - layer * 1.5
                     g = float(np.clip(r.beta(1.1, 3.2) * (1.35 if a < 95 else .8), .03, .85))
-                    add(*lay(a * side, el, lift + r.normal(0, .7), width * r.uniform(.8, 1.2), r.choice(cols), g))
+                    add(*lay(a * side, el, lift * full + r.normal(0, .7), width * r.uniform(.8, 1.2), r.choice(cols), g))
             # from the temple, before the ear, back over it
             for i in range(15):
                 e = np.linspace(20, -13, 15)[i] + r.normal(0, 1)
-                a = np.interp(e, [-13, 0, 20], [66, 56, 47]) + r.normal(0, 1.3)
+                a = np.interp(e, [-13, 0, 20], [64, 54, 45]) - near + r.normal(0, 1.3)
                 g = float(np.clip(r.beta(1.3, 2.2), .05, .9))
-                add(*lay(a * side, e, 2.0 + i % 3 * 1.8, r.uniform(9, 15), r.choice((1, 2, 3, 3, 4)), g, wave=1.6))
+                add(*lay(a * side, e, (2.5 + i % 3 * 3.0) * full, r.uniform(10, 17), r.choice((1, 2, 3, 3, 4)), g, wave=1.6))
             # what has worked loose hangs by the cheek
-            for i in range(6):
-                x0 = way(np.array([r.uniform(47, 62)]), np.array([r.uniform(4, 22)]))[0] * [side, 1, 1]
-                top = C + x0 * (skull(x0) + 2.5)
-                L = r.uniform(62, 104)
+            for i in range(loose):
+                x0 = way(np.array([r.uniform(46 - near, 66 + (loose > 8) * 24)]), np.array([r.uniform(30, 42)]))[0] * [side, 1, 1]
+                top = C + x0 * (skull(x0) + 5. * full)
+                L = r.uniform(118, 172 + 10 * (loose > 8))
                 s = np.linspace(0, 1, 11)
                 f, p = r.uniform(4, 6.5), r.uniform(0, 6.3)
-                line = top + np.stack([side * (9 * np.sin(s * 2.0) + 2.4 * (np.sin(s * f + p) - np.sin(p)) * s), -L * s ** 1.15, -6 * s + 4.5 * (np.sin(s * f * .8 + p + 1) - np.sin(p + 1)) * s - 9 * s * s], 1)
+                line = top + np.stack([side * (9 * np.sin(s * 2.0) + 2.4 * curl * (np.sin(s * f * curl ** .5 + p) - np.sin(p)) * s), -L * s ** 1.15, -6 * s + 4.5 * curl * (np.sin(s * f * curl ** .5 * .8 + p + 1) - np.sin(p + 1)) * s - 9 * s * s], 1)
                 out_ = np.tile([side * .8, 0, .6], (11, 1))
-                own = strip(line, out_, r.uniform(5, 9), r.choice((5, 6)), r.uniform(), float(r.uniform(.1, .8)), across=1, bend=0)
+                own = strip(line, out_, r.uniform(5, 9) * (1.9 if loose > 8 and i % 3 else 1), r.choice((3, 4, 5) if loose > 8 and i % 3 else (5, 6)), r.uniform(), float(r.uniform(.1, .7)) * grey, across=1, bend=0)
                 out.append(own)
+    if not knot:
+        return joined(out)
     # the knot: a ball of hair, and locks wound round it
     def knob(u, v):
         a, b = u * 2 * np.pi, v * np.pi
@@ -192,14 +195,14 @@ def tied_back(skull, hat, seed=5, planes=False, size=1.):
     ball = Piece(P, T, N, U[:, ::-1], lock=np.tile([8 / 255, .3, .7, .12], (len(P), 1)), along=around)
     out.append(ball.flat(np.arange(len(T)) % (len(T) // 2)) if planes else ball)
     if not planes:
-        for i in range(34):
-            tilt, start, turn = r.normal(0, .5), r.uniform(0, 6.3), r.uniform(2.2, 3.9)
-            s = np.linspace(0, 1, 10)
+        for i in range(40):
+            tilt, start, turn = r.normal(0, .5), r.uniform(0, 6.3), r.uniform(1.8, 3.2)
+            s = np.linspace(0, 1, 12)
             a = start + s * turn
-            swirl = np.interp(s, [0, 1], [r.uniform(.72, 1.02), r.uniform(.45, .98)])
+            swirl = np.interp(s, [0, 1], [r.uniform(.6, 1.02), r.uniform(.2, .98)])
             u = np.stack([np.cos(a) * swirl, np.sin(a) * swirl, -np.sqrt(np.clip(1.04 - swirl ** 2, 0, 1)) + tilt * .3 * np.cos(a)], 1)
             u /= np.linalg.norm(u, axis=1, keepdims=True)
-            line = bun + u * [36, 30, 26] * (1 + r.uniform(-.02, .07))
+            line = bun + u * [36, 30, 26] * (1 + r.uniform(-.02, .10) * np.sin(s * np.pi)[:, None])
             out.append(strip(line, u, r.uniform(10, 17), r.choice((0, 1, 2, 3)), r.uniform(), float(np.clip(r.beta(1, 4), .03, .7)), across=2, v0=.05, v1=.9))
         for i in range(7):  # ends that will not stay in
             a = r.uniform(0, 6.3)
@@ -208,11 +211,11 @@ def tied_back(skull, hat, seed=5, planes=False, size=1.):
             line = bun + u * [33, 28, 24] + (u * [1, .7, 1] * 26 * s + np.array([0, -26, -4]) * s ** 2)
             out.append(strip(line, np.tile([0, .4, -1.], (7, 1)), r.uniform(5, 8), r.choice((5, 6)), r.uniform(), .3, across=1, bend=0))
         for side in (1, -1):  # short hairs of the nape and before the ear
-            for i in range(9):
-                a, e = (side * r.uniform(128, 176), r.uniform(-44, -34)) if i < 6 else (side * r.uniform(70, 78), r.uniform(-22, -8))
+            for i in range(5):
+                a, e = (side * r.uniform(140, 178), r.uniform(-32, -24)) if i < 3 else (side * r.uniform(70, 78), r.uniform(-22, -8))
                 x0 = way(np.array([a]), np.array([e]))[0]
                 s = np.linspace(0, 1, 6)[:, None]
                 top = C + x0 * (skull(x0) + 1.)
-                line = top + np.array([side * 2., -r.uniform(14, 26), -3]) * s + x0 * 4 * s ** 2
-                out.append(strip(line, np.tile(x0, (6, 1)), r.uniform(6, 10), r.choice((4, 5)), r.uniform(), .15, across=1, bend=0))
+                line = top + np.array([side * 2., -r.uniform(18, 34), -5]) * s + x0 * 4 * s ** 2
+                out.append(strip(line, np.tile(x0, (6, 1)), r.uniform(7, 13), r.choice((5, 6)), r.uniform(), .08, across=1, bend=0))
     return joined(out)

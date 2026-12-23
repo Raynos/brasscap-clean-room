@@ -4,7 +4,7 @@
 // screen-space trick, one shine per light.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, atan, min, attribute, cameraPosition, cameraWorldMatrix, clamp, cross, dFdx, dFdy, diffuseColor, dot, float, fract, fwidth, length, max, mix, mx_noise_float,
+  Fn, If, abs, atan, min, attribute, cameraPosition, cameraWorldMatrix, clamp, cross, dFdx, dFdy, diffuseColor, dot, faceDirection, float, fract, fwidth, length, max, mix, mx_noise_float,
   normalView, normalViewGeometry, normalWorld, normalize, positionGeometry, positionView, positionViewDirection, positionWorld, pow, reflect, screenCoordinate, select, sin, smoothstep, sqrt,
   step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
@@ -117,7 +117,7 @@ export function fleshMaterial(file, h) {
   const pores = fabric(uv().mul(vec2(34, 34)), 0);
   const near = smoothstep(1.5, 0.35, length(positionView));
   const mottled = mx_noise_float(at.mul(90)).mul(0.6).add(mx_noise_float(at.mul(260)).mul(0.4));
-  let col = map.rgb.mul(h.uTint);
+  let col = map.rgb.mul(h.uTint).mul(0.82);
   col = col.mul(mix(vec3(1), vec3(1.05, 0.965, 0.95), smoothstep(-0.3, 0.6, mottled)));
   // (a closed lid is painted from a sliver of skin: it takes the tone round it)
   for (const [i, e] of h.eyes.entries()) {
@@ -128,7 +128,7 @@ export function fleshMaterial(file, h) {
   col = mix(col, vec3(0.42, 0.4, 0.38), h.clay);
   // --- the inside of the mouth: the deeper the darker
   const deep = smoothstep(-0.026, 0.004, at.z.sub(info.mouth[2]));
-  const mouthCol = mix(vec3(0.3, 0.075, 0.06), vec3(0.62, 0.54, 0.42), isTooth).mul(deep.mul(0.85).add(0.06)).mul(mix(0.35, 1, h.open)).mul(sky.mul(0.6).add(0.4));
+  const mouthCol = mix(vec3(0.3, 0.075, 0.06), vec3(0.62, 0.54, 0.42), isTooth).mul(deep.mul(0.85).add(0.06)).mul(mix(0.6, 1.15, h.open)).mul(mix(sky.mul(0.4).add(0.8), sky.mul(0.25).add(0.75), isTooth));
   // --- eyes: an iris behind a wet cornea
   const side = step(1.5, id);
   const ball = mix(h.eyes[0], h.eyes[1], side);
@@ -188,7 +188,7 @@ export function fleshMaterial(file, h) {
     const k = select(s.greaterThan(0), float(1).div(sqrt(max(s, 1e-24))), float(0));
     return normalize(n.sub(T.mul(slope.x).add(B.mul(slope.y)).mul(k)));
   })();
-  const shade = mix(mix(max(sky, 0.1), sky.mul(0.5).mul(h.open), isMouth), float(0.85), isEye);
+  const shade = mix(mix(max(sky, 0.1), mix(sky.mul(0.5), sky.mul(0.4).add(0.3), isTooth).mul(h.open), isMouth), float(0.85), isEye);
   m.specularIntensityNode = mix(shade.mul(info.planes ? 0.25 : 0.8), float(1), isEye);
   m.aoNode = mix(pow(shade, 1.1), float(0.8), isEye);
   // the sky in a wet eye: without it an eye is a painted ball
@@ -205,7 +205,7 @@ export function fleshMaterial(file, h) {
   })();
   const edge = pow(float(1).sub(max(dot(normalView, V), 0)), 2.6);
   m.emissiveNode = mix(glass, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
-  m.flesh = new FleshLight(skin.mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.9, nose: info.planes ? 0 : 0.75, head: 0.85 }));
+  m.flesh = new FleshLight(skin.mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.72, nose: info.planes ? 0 : 0.7, head: 0.85 }));
   m.uniforms = h;
   return m;
 }
@@ -259,11 +259,13 @@ export function hairMaterial(file, h, tier) {
   const deep = mix(lockTex.g, mix(0.45, 0.8, strands), solid);
   const hairNo = mix(lockTex.b, strands, solid);
   // grey comes hair by hair, and thickest in the streaks that sweep back from the brow
-  const isGrey = smoothstep(float(1).sub(grey), float(1.12).sub(grey), hairNo.mul(0.75).add(own.mul(0.25)));
+  const isGrey = smoothstep(float(0.86).sub(grey), float(1.3).sub(grey), hairNo.mul(0.75).add(own.mul(0.25))).mul(0.85);
   const base = mix(vec3(...info.look.hairRoot), vec3(...info.look.hairTip), smoothstep(0.05, 0.9, s.y).mul(0.6).add(own.mul(0.4)));
   const hue = info.planes ? mix(base, vec3(...info.look.grey), grey) : mix(base, vec3(...info.look.grey), isGrey);
   m.colorNode = mix(hue.mul(bright.mul(bright).mul(1.2).add(0.18)).mul(deep.mul(0.6).add(0.4)), vec3(...info.look.hairRoot).mul(0.9), brow).mul(h.uTint);
-  const alpha = mix(lockTex.a, 1, solid);
+  // a hair thinner than a pixel fades from the small copies of the picture: give it back what they lost
+  const small = max(fwidth(st.x).mul(1024), fwidth(st.y).mul(1024)).max(1).log2();
+  const alpha = mix(clamp(lockTex.a.mul(small.mul(0.55).add(1)), 0, 1), 1, solid);
   if (!info.planes) {
     if (tier === 'phone') {
       // four samples a pixel carry the half tones of a hair's edge
@@ -284,7 +286,7 @@ export function hairMaterial(file, h, tier) {
   m.emissiveNode = h.uFlashCol.mul(edge).mul(h.uFlash);
   m.hairs = new HairLight({
     along, shift: hairNo.sub(0.5).mul(0.34).add(own.sub(0.5).mul(0.22)), open: sky.mul(0.85).add(0.15),
-    gloss: info.planes ? float(0.25) : pow(bright, 2).mul(2.2).add(0.15).mul(float(1).sub(brow.mul(0.7))), keep: kept(h, info, { brim: 0.92, head: 0.5 }),
+    gloss: info.planes ? float(0.25) : pow(bright, 2).mul(2.2 * (info.look.gloss ?? 1)).add(0.15).mul(float(1).sub(brow.mul(0.7))), keep: kept(h, info, { brim: 0.92, head: 0.5 }),
   });
   m.uniforms = h;
   return m;
@@ -315,13 +317,13 @@ class WearMaterial extends THREE.MeshPhysicalNodeMaterial {
 /** attribute `color`: the cloth's colour, alpha open to the sky; `stuff`: x which weave (see grain.ts), y roughness, z metal, w how worn; uv in metres of cloth */
 export function wearMaterial(file, h, opts = {}) {
   const { info } = file;
-  const m = new WearMaterial({ side: opts.side ?? THREE.FrontSide });
+  const m = new WearMaterial({ side: opts.side ?? THREE.DoubleSide });
   const c = attribute('color', 'vec4');
   const stuff = attribute('stuff', 'vec4');
   const col = varying(c.rgb), sky = varying(c.a);
   const weave = varying(stuff.x.mul(255)).setInterpolation('flat');
   const rough = varying(stuff.y), metal = varying(stuff.z), worn = varying(stuff.w);
-  const near = smoothstep(9, 1.2, length(positionView));
+  const near = info.planes ? float(0.25) : smoothstep(9, 1.2, length(positionView));
   const g = fabric(uv(), weave);
   const at = varying(positionGeometry);
   const blot = mx_noise_float(at.mul(9)).mul(0.6).add(mx_noise_float(at.mul(31)).mul(0.4));
@@ -329,7 +331,9 @@ export function wearMaterial(file, h, opts = {}) {
   // sun and dust: paler where it rubs, darker in the weave
   let cc = lin.mul(g.b.sub(0.5).mul(0.55).mul(near).add(1)).mul(blot.mul(0.13).add(1));
   cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
-  m.colorNode = cc.mul(h.uTint);
+  // (the evening sun is fierce: cloth is dyed darker than the painting so that it lands on the painting)
+  // (a lining is darker than the cloth it lines)
+  m.colorNode = cc.mul(h.uTint).mul(faceDirection.mul(0.14).add(0.46));
   m.roughnessNode = clamp(rough.add(g.b.sub(0.5).mul(-0.25)), 0.12, 1);
   m.metalnessNode = metal;
   m.specularIntensityNode = mix(sky.mul(0.5), float(1), metal);
@@ -338,7 +342,7 @@ export function wearMaterial(file, h, opts = {}) {
   m.normalNode = Fn(() => {
     const u = uv();
     const px = dFdx(positionView), py = dFdy(positionView), a = dFdx(u), b = dFdy(u);
-    const n = info.planes ? normalize(cross(px, py)) : normalize(normalViewGeometry);
+    const n = info.planes ? normalize(cross(px, py)) : normalize(normalViewGeometry).mul(faceDirection);
     const T = cross(py, n).mul(a.x).add(cross(n, px).mul(b.x));
     const B = cross(py, n).mul(a.y).add(cross(n, px).mul(b.y));
     const s = max(dot(T, T), dot(B, B));

@@ -5,22 +5,28 @@
 //   &turn=20                    degrees the person is turned from the camera
 //   &mood=wry &say=1            a feeling; the spoken line, again and again
 //   &level=near|mid|far         hold one level of detail
-//   &walk=1.4 &clip=draw        walking (metres a second), or a clip
+//   &walk=1.4 &clip=bow         walking (metres a second), or a clip of today's game
+//   &draw=1                     the revolver at the hip; drawn, held and put back, again and again (&gun=1: only worn)
 //   &spot=x,z &from=degrees     stand somewhere else, seen from somewhere else
 //   &fill=0                     without the game's own light on a speaker's face
 // window.__people lets a script step time by hand (see tools/look/folk.sh).
 import * as THREE from 'three';
 import { HumanAnim } from '../chars/humanAnim';
 import { MOODS, type Line } from '../chars/folk/face';
+import { Draw, DRAW } from '../chars/folk/draw';
 import { makeFolk, type Folk, type Level } from '../chars/folk/folk';
 import { lights } from '../render/lit';
+import { castsDynamic } from '../render/shadows';
 
 const DEG = Math.PI / 180;
-/** where people stand: x, z, the compass bearing the camera looks from, and a lamp of the page's own if the place needs one */
+/** where people stand: x, z, the compass bearing the camera looks from, and for a place under a roof a height to drop them from */
 export const SPOTS: Record<string, { x: number; z: number; from: number; y?: number }> = {
-  sun: { x: 226, z: 66, from: -62 },
-  lamp: { x: 226, z: 66, from: -62 },
+  sun: { x: 233, z: 95, from: -22 },
+  // the mine under the mesa: a hanging lamp two metres off, no sky at all
+  lamp: { x: 166.7, z: 76.6, y: 121.5, from: 190 },
 };
+/** seconds a drawn gun stays on its target */
+const HOLD = 0.6;
 const FAR: Record<string, number> = { talk: 0.95, full: 3.6 };
 
 export interface PeoplePage {
@@ -44,6 +50,10 @@ export async function people(): Promise<PeoplePage> {
     spot.y = p[2];
   }
   if (q.get('from')) spot.from = Number(q.get('from'));
+  if (spot.y !== undefined) {
+    const hit = g.physics.raycast(new THREE.Vector3(spot.x, spot.y, spot.z), new THREE.Vector3(0, -1, 0), 8);
+    if (hit) spot.y = hit.point.y;
+  }
   const at = q.get('dist') ?? 'talk';
   const dist = FAR[at] ?? Number(at);
   const tier = g.gfx.tier?.name ?? g.gfx.tierName ?? (q.get('tier') || 'desktop');
@@ -54,6 +64,8 @@ export async function people(): Promise<PeoplePage> {
   const side = new THREE.Vector3(toCam.z, 0, -toCam.x);
   const folks: Folk[] = [];
   const anims: HumanAnim[] = [];
+  const draws: Draw[] = [];
+  let clock = -0.5; // seconds into the draw
   const line: Record<string, Line> = {};
   for (const [i, id] of ids.entries()) {
     const f = await makeFolk(id, { tier, seed: i + 3 });
@@ -70,6 +82,11 @@ export async function people(): Promise<PeoplePage> {
     anim.speed = Number(q.get('walk') ?? 0);
     const clip = q.get('clip');
     if (clip) anim.play(clip);
+    if (q.has('draw') || q.has('gun')) {
+      const d = new Draw(f);
+      castsDynamic(d.gun.mesh);
+      draws.push(d);
+    }
     folks.push(f);
     anims.push(anim);
     const voice = (f.file.info as { voice?: string }).voice;
@@ -95,6 +112,8 @@ export async function people(): Promise<PeoplePage> {
     ready: false,
     say: () => folks.forEach((f, i) => line[ids[i]!] && f.face.say(line[ids[i]!]!)),
     step(dt) {
+      clock += dt;
+      if (clock > DRAW.end / 60 + HOLD + 0.6) clock = -0.4;
       folks.forEach((f, i) => {
         const anim = anims[i]!;
         if (anim.speed) {
@@ -104,6 +123,7 @@ export async function people(): Promise<PeoplePage> {
           f.root.position.y = spot.y ?? g.terrain.heightAt(f.root.position.x, f.root.position.z);
         }
         anim.update(dt);
+        if (q.has('draw') && clock > 0) draws[i]!.pose(clock < DRAW.back / 60 ? clock : Math.max(DRAW.back / 60, clock - HOLD));
         f.root.updateMatrixWorld(true);
       });
       // the camera: at a talker's eye line, or far enough back for the whole of them
