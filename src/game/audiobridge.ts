@@ -477,6 +477,8 @@ export class AudioBridge implements System {
       }
       // (black, and the river carrying them, before the bank)
       if (s.id === 'hand') this.hushed = 9;
+      // (the four notes are still ringing over the river: they are the last thing said to her)
+      if (s.id === 'falls') this.hushed = 3.5;
       if (NO_MUSIC.has(id) || NO_MUSIC.has(s.id)) this.envT = 0;
       if (s.id && cutShort(s.id, s.t)) audio.strike();
       s.id = id;

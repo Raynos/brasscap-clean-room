@@ -965,6 +965,160 @@ const R: Record<SfxName, Recipe> = {
     }
   },
 
+  // the Deacon: the bell's rope takes a weight, strand by strand; its knot goes through a glove; one stroke of a bell with a
+  // hand laid on it
+  rope: (S) => {
+    creak(S, 0, 1.05, 38, 0.34);
+    for (let t = 0.02; t < 1.1; t += S.r(0.03, 0.1)) S.nz({ t, k: 'pink', ft: 'bandpass', f: S.r(700, 1900), q: 4, a: 0.001, d: S.r(0.008, 0.03), amp: S.r(0.12, 0.4) * (1 - 0.4 * t) });
+  },
+  knot: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: 620, f1: 1500, q: 1.3, a: 0.03, h: 0.1, d: 0.1, amp: 0.8 });
+    for (let i = 0; i < 14; i++) click(S, i * 0.016 + S.r(0, 0.004), S.r(1300, 2400), 0.3, 0.008);
+    body(S, 480, 0.06, 0.6, 0.23);
+  },
+  bell_held: (S) => {
+    const lp = S.filter('lowpass', 1300, 0.5);
+    lp.connect(S.out);
+    churchBell(S, 0, 220, 0.34, 3.2, lp);
+    body(S, 520, 0.05, 0.4);
+  },
+  // Boiler Bess: her fire, 3.3 seconds of it; the shovel on the plate; coal; and the haft of the maul caught
+  firebox: (S) => {
+    S.nz({ k: 'brown', ft: 'lowpass', f: 420, a: 0.05, h: 2, d: 1.2, amp: 0.8 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 640, f1: 520, q: 0.7, a: 0.05, h: 2, d: 1.2, amp: 0.5 });
+    for (let t = 0; t < 2.8; t += S.r(0.05, 0.22)) S.nz({ t, k: 'pink', ft: 'bandpass', f: S.r(1200, 4200), q: 2, a: 0.0005, d: S.r(0.01, 0.04), amp: S.r(0.1, 0.4) });
+  },
+  shovel: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1500, f1: 2700, q: 1.4, a: 0.04, h: 0.05, d: 0.08, amp: 0.6 });
+    S.metal({ t: 0.09, f: 410, r: [1, 2.3, 3.9, 5.7], amp: 0.3, d: 0.4, click: 0.6 });
+    body(S, 660, 0.06, 0.9, 0.09);
+  },
+  coal: (S) => {
+    for (let i = 0; i < 18; i++) {
+      const k = Math.pow(i / 18, 1.5);
+      body(S, S.r(480, 1000), S.r(0.02, 0.045), S.r(0.3, 0.75) * (1 - 0.7 * k), 0.62 * k + S.r(0, 0.02));
+    }
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1500, f1: 700, q: 0.7, a: 0.03, d: 0.45, amp: 0.3 });
+  },
+  // Ma Hobb: a draw on a cigar; the fire running away down a fuse, to the right; the bars of a cage, shaken
+  cigar: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1100, f1: 1900, q: 1.1, a: 0.5, h: 0.12, d: 0.14, amp: 0.35 });
+    for (let t = 0.12; t < 0.75; t += S.r(0.02, 0.07)) S.nz({ t, ft: 'bandpass', f: S.r(2600, 6500), q: 3, a: 0.0005, d: S.r(0.004, 0.014), amp: S.r(0.08, 0.3) });
+  },
+  fuse_run: (S) => {
+    const D = 1.9;
+    const pan = S.pan(-0.1);
+    S.ramp(pan.pan, 0, -0.1, D, 0.7, false);
+    pan.connect(S.out);
+    S.nz({ ft: 'bandpass', f: 4200, f1: 1900, q: 0.8, a: 0.03, h: 0.3, d: D - 0.33, amp: 0.55, to: pan });
+    for (let t = 0; t < D * 0.8; t += S.r(0.015, 0.05)) S.nz({ t, ft: 'bandpass', f: S.r(2200, 6500), q: 3, a: 0.0005, d: S.r(0.004, 0.02), amp: S.r(0.15, 0.5) * (1 - t / D), to: pan });
+  },
+  cage: (S) => {
+    for (let t = 0; t < 0.62; t += S.r(0.055, 0.095)) {
+      S.metal({ t, f: S.r(380, 590), r: [1, 2.76, 5.4], amp: S.r(0.12, 0.26) * (1 - t), d: S.r(0.08, 0.2), click: 0.5 });
+      body(S, S.r(560, 760), 0.03, 0.4 * (1 - t), t);
+    }
+  },
+  // the wall with scales: water going down a drain for 2.35 seconds, and the gulp of air at the end; a lamp's bail; one
+  // breath of something as long as a street; a gasp; a boot that goes from under somebody; and the grit
+  drain: (S) => {
+    const D = 2.35;
+    S.nz({ k: 'pink', ft: 'bandpass', f: 480, f1: 980, fd: D, q: 1.3, a: 0.15, h: D - 0.4, d: 0.2, amp: 0.45 });
+    for (let t = 0; t < D - 0.2; t += S.r(0.05, 0.12)) {
+      const f = S.r(420, 760) * (1 + (0.5 * t) / D);
+      S.tone({ t, f, f1: f * S.r(1.4, 2), sw: 0.05, a: 0.004, d: S.r(0.03, 0.07), amp: S.r(0.08, 0.22) });
+    }
+    for (const [t, f, a] of [[D - 0.17, 380, 0.5], [D, 300, 0.7]] as const) {
+      S.tone({ t, f, f1: f * 2.6, sw: 0.09, a: 0.006, d: 0.1, amp: a });
+      S.nz({ t, k: 'pink', ft: 'bandpass', f: 700, f1: 1500, q: 1.6, a: 0.02, d: 0.1, amp: a });
+    }
+  },
+  bail: (S) => {
+    for (const [t, a] of [[0, 1], [0.24, 0.7], [0.43, 0.45]] as const) S.metal({ t, f: S.r(2300, 2600), r: [1, 2.3, 3.7], amp: 0.12 * a, d: 0.09, click: 0.4 * a });
+  },
+  deep_breath: (S) => {
+    S.nz({ k: 'brown', ft: 'lowpass', f: 95, f1: 170, a: 0.85, d: 0.85, amp: 0.95 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 430, f1: 640, fd: 0.9, q: 1.3, a: 0.8, h: 0.05, d: 0.8, amp: 0.6 });
+    // (the plates lift on it, one after another, and lie down)
+    for (let i = 0; i < 11; i++) S.metal({ t: 0.35 + i * 0.11 + S.r(0, 0.04), f: S.r(900, 1700), r: [1, 2.4, 4.1], amp: S.r(0.015, 0.045), d: S.r(0.04, 0.12), click: 0.12 });
+  },
+  gasp: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: 1100, f1: 1900, q: 2, a: 0.2, d: 0.05, amp: 0.7 });
+    S.nz({ ft: 'bandpass', f: 3300, f1: 4600, q: 1.6, a: 0.19, d: 0.05, amp: 0.16 });
+  },
+  skid: (S) => {
+    S.nz({ k: 'pink', ft: 'bandpass', f: 950, f1: 560, q: 1.2, a: 0.02, h: 0.14, d: 0.16, amp: 0.8 });
+    debris(S, 0.03, 0.45, 12, 0.3, 1100, 4200);
+  },
+  grit: (S) => debris(S, 0, 1.2, 18, 0.28, 1300, 6000),
+  // Tinplate Crowe: the steam he has been letting go is shut off; one tooth of a ratchet
+  steam_shut: (S) => {
+    S.nz({ ft: 'highpass', f: 1300, a: 0.12, h: 0.12, d: 0.05, amp: 0.4 });
+    S.metal({ t: 0.27, f: 520, r: [1, 2.4, 4.4], amp: 0.22, d: 0.2, click: 0.6 });
+    body(S, 740, 0.04, 0.8, 0.27);
+  },
+  ratchet: (S) => {
+    click(S, 0, 2300, 0.7);
+    body(S, 820, 0.03, 0.8, 0.004);
+    S.metal({ t: 0.004, f: 1450, r: [1, 2.3, 3.8], amp: 0.12, d: 0.13 });
+  },
+  // she rises: the rails feel her first; the river lifts, for 1.32 seconds; it breaks; and comes down off her in sheets
+  rails: (S) => {
+    S.tone({ f: 58, f1: 66, a: 0.6, h: 0.9, d: 0.9, amp: 0.3 });
+    for (let t = 0; t < 2.3; t += S.r(0.05, 0.075)) S.metal({ t, f: S.r(520, 560), r: [1, 2.76, 5.4], amp: 0.055 * Math.min(1, 0.3 + t), d: 0.09, click: 0.15 });
+  },
+  swell: (S) => {
+    const D = 1.32;
+    S.nz({ k: 'brown', ft: 'lowpass', f: 110, f1: 300, fd: D, a: D * 0.92, d: 0.12, amp: 0.95 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 380, f1: 900, fd: D, q: 0.9, a: D * 0.92, d: 0.1, amp: 0.65 });
+    bubbles(S, 0.25, D - 0.3, 20, 0.14);
+  },
+  breach: (S) => {
+    const sat = S.shaper(2.4);
+    sat.connect(S.out);
+    thud(S, 0, 78, 30, 0.55, 0.9, sat);
+    body(S, 540, 0.3, 1.9, 0, sat);
+    S.nz({ ft: 'lowpass', f: 6500, f1: 700, a: 0.004, d: 0.9, amp: 0.95, to: sat });
+    S.nz({ t: 0.12, k: 'pink', ft: 'bandpass', f: 2100, f1: 900, q: 0.5, a: 0.15, h: 0.3, d: 1.5, amp: 0.6 });
+    S.nz({ t: 0.1, k: 'brown', ft: 'lowpass', f: 420, f1: 160, a: 0.2, h: 0.4, d: 1.6, amp: 0.8 });
+    debris(S, 0.4, 1.6, 26, 0.24, 800, 3600);
+  },
+  sheets: (S) => {
+    S.nz({ ft: 'bandpass', f: 2600, f1: 1300, q: 0.6, a: 0.12, h: 0.5, d: 1.2, amp: 0.45 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 720, q: 0.8, a: 0.12, h: 0.4, d: 1.1, amp: 0.4 });
+    // (over one plate and on to the next)
+    for (let i = 0; i < 26; i++) {
+      const k = i / 26;
+      const f = S.r(700, 1900);
+      S.tone({ t: 0.1 + 1.7 * k, f, f1: f * 1.8, sw: 0.03, a: 0.001, d: S.r(0.02, 0.05), amp: S.r(0.04, 0.13) * (1 - 0.7 * k) });
+    }
+  },
+  // she falls: her teeth on the timbers; the timbers coming back up; and the wave, 2.7 seconds, over us two thirds in
+  teeth: (S) => {
+    for (let i = 0; i < 10; i++) {
+      const t = 0.95 * Math.pow(i / 10, 0.8) + S.r(0, 0.05);
+      const a = S.r(0.5, 1) * (1 - 0.05 * i);
+      S.metal({ t, f: S.r(780, 1500), r: [1, 1.9, 3.3], amp: 0.14 * a, d: S.r(0.05, 0.16), click: 0.5 * a });
+      body(S, S.r(500, 800), 0.04, 0.6 * a, t);
+    }
+  },
+  beams: (S) => {
+    const sat = S.shaper(1.8);
+    sat.connect(S.out);
+    creak(S, 0, 0.75, 30, 0.6, sat);
+    creak(S, 0.12, 0.7, 44, 0.45, sat);
+    for (const [t, a] of [[0.72, 1], [0.86, 0.5]] as const) {
+      body(S, 470, 0.1, 1.5 * a, t);
+      thud(S, t, 88, 42, 0.25, 0.7 * a);
+    }
+  },
+  wave: (S) => {
+    S.nz({ k: 'brown', ft: 'lowpass', f: 150, f1: 460, fd: 1.8, a: 1.8, d: 0.9, amp: 0.95 });
+    S.nz({ k: 'pink', ft: 'bandpass', f: 420, f1: 1500, fd: 1.8, q: 0.6, a: 1.75, h: 0.1, d: 0.85, amp: 0.85 });
+    S.nz({ t: 1.6, ft: 'bandpass', f: 3600, f1: 1700, q: 0.6, a: 0.2, h: 0.15, d: 0.9, amp: 0.35 });
+    debris(S, 1.75, 0.9, 16, 0.18, 900, 3000);
+  },
+
   // ---- ui
   ui_click: (S) => {
     S.nz({ ft: 'bandpass', f: 2600, q: 2, a: 0.0005, d: 0.025, amp: 0.25 });
@@ -1135,6 +1289,13 @@ const META: Partial<Record<SfxName, Meta>> = {
   target_ding: { ...IMPACT, prio: 8, range: 200, send: 0.5, pv: 0.03 },
   wicks: { ...STAGE, send: 0.5 }, seam_open: { ...STAGE, send: 0.8 }, plates_move: { ...STAGE, send: 0.45 },
   glasses: STAGE, intake: { ...STAGE, send: 0.6 },
+  rope: { ...STAGE, send: 0.3 }, knot: { ...STAGE, send: 0.25 }, bell_held: { ...STAGE, send: 0.8, pv: 0 },
+  firebox: STAGE, shovel: STAGE, coal: STAGE, cigar: STAGE, fuse_run: STAGE, cage: { ...STAGE, send: 0.3 },
+  drain: { ...STAGE, send: 0.4 }, bail: { ...STAGE, send: 0.4 }, deep_breath: { ...STAGE, send: 0.8 },
+  gasp: { ...STAGE, send: 0.5 }, skid: { ...STAGE, send: 0.4 }, grit: { ...STAGE, send: 0.5 },
+  steam_shut: { ...STAGE, send: 0.3 }, ratchet: { ...STAGE, send: 0.6 },
+  rails: STAGE, swell: STAGE, breach: { ...STAGE, send: 0.6, duck: 0.4 }, sheets: { ...STAGE, send: 0.3 },
+  teeth: { ...STAGE, send: 0.3 }, beams: { ...STAGE, send: 0.4 }, wave: { ...STAGE, send: 0.2 },
   ui_click: UI, ui_open: UI, ui_close: UI, ui_equip: UI, ui_error: UI,
   coin: { ...UI, pv: 0.03 }, loot: { ...UI, tuned: true }, loot_rare: { ...UI, duck: 0.3, tuned: true },
   quest_accept: { ...STINGER, duck: 0.3 }, quest_progress: { ...UI, tuned: true }, quest_complete: STINGER,
