@@ -84,7 +84,7 @@ export class RiderPortrait {
         finally { renderer.setCanvasTarget(prev); }
       } else { canvas.width = w; canvas.height = h; }
       this.sized = true;
-      const half = Math.max(1.28, 1.47 * height / width);
+      const half = Math.max(1.28, 1.29 * height / width);
       camera.top = half;
       camera.bottom = -half;
       camera.right = half * width / height;
