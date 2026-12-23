@@ -61,6 +61,8 @@ export interface Shot {
   fixed?: boolean;
   /** Laid out by hand to the last thing in it (a scene): what is near the lens is meant to be, so nothing fades, he least of all. */
   whole?: boolean;
+  /** In a scene nobody fades unless it says so here: then whoever stands between the lens and the drifter does. */
+  thin?: boolean;
   /** Metres over the subject the lens looks (under: negative), on a wide screen and on a tall one, whose bottom is thumbs and words. */
   aim?: number;
   aimTall?: number;
