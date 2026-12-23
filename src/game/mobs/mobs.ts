@@ -1039,6 +1039,8 @@ export class Mobs implements System, MobHost {
    * to the right). The ring is now about the drifter himself and small enough to clear every
    * button, so a pointer is plainly his.
    */
+  /** One the drifter has been looking for too long: a steady dart shows the way to it while it is out of the picture, and its plate is up. */
+  pointed: Mob | null = null;
   private updateIncoming(dt: number): void {
     const g = this.game;
     const pp = g.player.pos;
@@ -1055,6 +1057,8 @@ export class Mobs implements System, MobHost {
         if (!edgeWarn(t, onScreen)) continue;
         inc.push({ uid: m.uid, ang: Math.atan2(m.wpos.x - pp.x, m.wpos.z - pp.z) - g.cam.yaw, t });
       }
+      const q = this.pointed;
+      if (q && !q.dead && !inc.some((i) => i.uid === q.uid)) inc.push({ uid: q.uid, ang: Math.atan2(q.wpos.x - pp.x, q.wpos.z - pp.z) - g.cam.yaw, t: WARN_LEAD });
     }
     const struck = this.struck;
     for (let i = struck.length - 1; i >= 0; i--) {
