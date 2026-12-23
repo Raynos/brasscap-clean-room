@@ -18,8 +18,9 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
   fetched before it is wanted, from 25 m as you walk up to somebody and from
   65 m before a foe who will shout.
 - **Music.** Iron is the main theme: four notes nearly alone, then the tune.
-  Recorded too: the fight, the train, Main Street, the Queen. Everything else
-  is made in code, and so is any recording that has not loaded.
+  Recorded too: the fight, the train, Main Street, the Queen, Crowe's fight.
+  Everything else is made in code, and so is any recording that has not
+  loaded.
 
 ## Voices: two models, one for each person
 
@@ -48,8 +49,8 @@ person, so the others can be switched later, each whole.
 | What one phone fetches        | Limit | Measured |
 |-------------------------------|-------|----------|
 | Quests 1 to 6 in one sitting  | 12 MB |  8.5 MB  |
-| Quests 10 to 13 in one        | 12 MB |  7.5 MB  |
-| Whole main story              | 20 MB | 13.2 MB  |
+| Quests 10 to 13 in one        | 12 MB |  8.4 MB  |
+| Whole main story              | 20 MB | 14.1 MB  |
 
 Added up from the files, as if all of it were asked for. Side quests add
 1.0 MB of voices, each track still to come about 0.8 MB.
@@ -64,11 +65,11 @@ Added up from the files, as if all of it were asked for. Side quests add
 
 ## What is next
 
-Music for Crowe's fight, the Deacon's fight, the mine, the canyon, Boot Hill,
-the run out of the mine, the count at the end; the people shipped with VoxCPM2
-through Fish Audio, each whole; drums of the fight on their own; horse, bell,
-howl, saloon, beds and doors, all still made in code. A person has to listen:
-Ma Hobb and Lou first, then Iron.
+Music for the Deacon's fight, the mine, the canyon, Boot Hill, the run out of
+the mine, the count at the end; the people shipped with VoxCPM2 through Fish
+Audio, each whole; drums of the fight on their own; horse, bell, howl, saloon,
+beds and doors, all still made in code. A person has to listen: Ma Hobb and
+Lou first, then Iron.
 
 ## Tools, in `tools/audio/`
 
