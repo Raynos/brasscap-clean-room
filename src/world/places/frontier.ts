@@ -361,8 +361,8 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
     if (two && s.porch === 'balcony') {
       // its balcony can be walked out on: a floor, and the rail round it
       d.solid(x, z, yaw, gy, 0, BALCONY_Y - 0.09, deck / 2, w / 2 + 0.3, 0.09, deck / 2);
-      d.solid(x, z, yaw, gy, 0, BALCONY_Y + 0.5, deck - 0.05, w / 2 + 0.3, 0.5, 0.06);
-      for (const sx of [-1, 1]) d.solid(x, z, yaw, gy, sx * (w / 2 + 0.24), BALCONY_Y + 0.5, deck / 2, 0.06, 0.5, deck / 2);
+      d.rails(x, z, yaw, gy, 0, BALCONY_Y + 0.5, deck - 0.05, w / 2 + 0.3, 0.5, 0.06, [0.14, 0.94], 0.04);
+      for (const sx of [-1, 1]) d.rails(x, z, yaw, gy, sx * (w / 2 + 0.24), BALCONY_Y + 0.5, deck / 2, 0.06, 0.5, deck / 2, [0.14, 0.94], 0.04);
     }
   } else d.solid(x, z, yaw, gy, 0, h / 2, -dep / 2, w / 2, h / 2 + 1, dep / 2);
   if (deck > 0) {

@@ -30,6 +30,7 @@ export interface Railroad {
   /** Arc lengths where the line enters or leaves the rock; `out` points into the open. */
   portals: { s: number; out: 1 | -1; x: number; z: number; yaw: number }[];
   kindAt(s: number): RailKind;
+  kinds: RailKind[];
 }
 
 const P: [number, number, number] = [0, 0, 0];
@@ -66,6 +67,12 @@ function frame(s: number): { x: number; y: number; z: number; tx: number; tz: nu
   return { x: P[0], y: P[1], z: P[2], tx, tz, nx: -tz, nz: tx, yaw: Math.atan2(tx, tz) };
 }
 
+/** Rail survey sampled once per metre, including the wrap at the end of the loop. */
+export function trackKinds(kinds: RailKind[]): Railroad['kindAt'] {
+  const n = kinds.length;
+  return (s) => kinds[((Math.floor(s) % n) + n) % n]!;
+}
+
 export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
   const path = trackPath();
   const L = path.length;
@@ -100,7 +107,7 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
     i += len;
     k += len;
   }
-  const kindAt = (s: number): RailKind => kinds[(((Math.floor(s / STEP) % n) + n) % n)]!;
+  const kindAt = trackKinds(kinds);
 
   // ---------------------------------------------------------------- ties
   d.kind(
@@ -288,7 +295,7 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
     }
   }
 
-  return { spans, portals, kindAt };
+  return { spans, portals, kindAt, kinds };
 }
 
 // ====================================================================== trestle

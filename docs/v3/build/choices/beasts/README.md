@@ -160,3 +160,28 @@ phone fight. Six crops follow one pounce. Peaks were eight draws and
 The shared coyote and cat foot solver now releases a paw that would be
 pulled past its reach when speeds change abruptly. On a flat turning
 course at 30 and 60 Hz, planted paw drift was below 0.01 mm.
+
+## Main Street dog
+
+[The dog](dog-motion.jpg) shares the coyote skeleton and foot placement.
+A separate brown and white coat, floppy ears, white blaze and wagging tail
+fit in 1,352 triangles. The standing shoulder is 0.50 m high. There is one
+dog in Brasscap and one draw, with no extra shadow pass or combat body.
+
+[Simulated street views](dog-simulated.jpg) advance the patrol between
+shots. The dog crosses Main Street, sniffs and sits by the porch. F and
+the [touch prompt](dog-prompt.jpg) each started the wag. A nearby shot
+sent the dog behind the trough. The dog returns after the noise stops.
+The dog tilts its head for a still player and steps to 1.05 m on use.
+The crown is 0.614–0.621 m high while seated. Street walkers steer round
+the dog and take the kneeling pair together. The walker tests leave over
+0.75 m to a stationary dog. A running dog can still cross someone's path.
+
+[The yard gate](yard-simulated.jpg) adds a 1.40 m pied steer facing
+the rail and a dark steer under the lean-to. All eleven cattle share
+one skin. The simulated inspection submitted 6,720 triangles per pass
+beside the gate. Some views also drew the moving shadow pass. A sage
+bush 35 cm from the pied steer's root was cleared without moving the
+other nine animals. [The shoulder](shoulder-simulated.jpg) follows the
+blade down to the elbow. The pale patch crosses the joint. The change
+brings a standing steer to 896 triangles near and a lying one to 744.

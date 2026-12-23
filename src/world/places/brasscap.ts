@@ -7,7 +7,7 @@ import { BALCONY_Y, building } from './frontier';
 import { JOINER_TOP, PUMP_HINGE, SAW_CUT, SAW_TOP, handPump, joinerBench, sawBench } from './furniture';
 import { REACH, addSpot, clearSpots, type JobName } from './spots';
 import { bountyBoard, dressMainStreet } from '../props/dressing';
-import { PAINT, WOOD, barrel, bench, campfire, crate, fence, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
+import { PAINT, WOOD, barrel, bench, campfire, crate, fence, fenceBays, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -63,15 +63,12 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   }, 0);
   // the rails stop a body, panel by panel as the ground goes
   const fenceSolid = (x0: number, z0: number, x1: number, z1: number) => {
-    const n = Math.max(1, Math.round(Math.hypot(x1 - x0, z1 - z0) / 2.4));
-    for (let i = 0; i < n; i++) {
-      const ax = x0 + ((x1 - x0) * i) / n;
-      const az = z0 + ((z1 - z0) * i) / n;
-      const bx = x0 + ((x1 - x0) * (i + 1)) / n;
-      const bz = z0 + ((z1 - z0) * (i + 1)) / n;
+    for (const bay of fenceBays(x0, z0, x1, z1, (x, z) => d.ground.heightAt(x, z))) {
+      const [ax, , az] = bay.a;
+      const [bx, , bz] = bay.b;
       const mx = (ax + bx) / 2;
       const mz = (az + bz) / 2;
-      d.solid(mx, mz, Math.atan2(bx - ax, bz - az), d.ground.heightAt(mx, mz), 0, 0.6, 0, 0.09, 0.7, Math.hypot(bx - ax, bz - az) / 2 + 0.07);
+      d.solid(mx, mz, Math.atan2(bx - ax, bz - az), d.ground.heightAt(mx, mz), 0, 0.6, 0, 0.09, 0.7, Math.hypot(bx - ax, bz - az) / 2 + 0.07, bay);
     }
   };
   fenceSolid(206, 119, 206, 132);

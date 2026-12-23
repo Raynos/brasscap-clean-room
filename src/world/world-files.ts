@@ -51,7 +51,10 @@ interface Ground {
   remainder?: () => Promise<Chunk[]>;
 }
 
-export async function loadGround(packed = typeof DecompressionStream !== 'undefined', opening = false): Promise<Ground> {
+export async function loadGround(
+  packed = typeof DecompressionStream !== 'undefined', opening: boolean | Promise<boolean> = false,
+  onFields?: (manifest: TerrainManifest, height: ArrayBuffer, probe: ArrayBuffer) => void,
+): Promise<Ground> {
   const manifest = await groundFile('manifest.json', packed, (data) => {
     const m = JSON.parse(new TextDecoder().decode(data)) as TerrainManifest;
     if (!Array.isArray(m.chunks) || !Object.values(groundSizes(m)).every(n => n > 0)) throw new Error('Invalid terrain manifest');
@@ -63,7 +66,8 @@ export async function loadGround(packed = typeof DecompressionStream !== 'undefi
     buffers[name] = await groundFile(name, packed, data => check(name, sizes[name], data));
   };
   const mesh = ['terrain.pos.bin', 'terrain.idx.bin', 'terrain.att.bin', 'terrain.west.bin'] as const;
-  const maps = Promise.all([read('height.bin'), read('probe.bin')]);
+  const maps = Promise.all([read('height.bin'), read('probe.bin')]).then(() =>
+    onFields?.(manifest, buffers['height.bin']!, buffers['probe.bin']!));
   const all = manifest.chunks;
   const stream = packed && manifest.stream;
   if (!stream) {
@@ -92,7 +96,7 @@ export async function loadGround(packed = typeof DecompressionStream !== 'undefi
   let split = false;
   await Promise.all([maps, load('opening.bin', near).then(() => { split = true; }, fallback)]);
   if (!split) return { manifest, buffers, chunks: all };
-  if (opening) return { manifest, buffers, chunks: near, remainder };
+  if (await opening) return { manifest, buffers, chunks: near, remainder };
   await remainder();
   return { manifest, buffers, chunks: all };
 }

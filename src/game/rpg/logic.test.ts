@@ -9,6 +9,7 @@ import { POIS, poi } from '../../world/pois';
 import {
   CLAIM,
   arriving,
+  hidePlaces,
   regionWarning,
   discoveryLine,
   GONE,
@@ -371,6 +372,11 @@ describe('places found on a walk are said in one line', () => {
   });
 });
 it('only announces places reached on foot or horseback, with warnings three levels up', () => {
+  expect(hidePlaces(true, false, false, false)).toBe(true);
+  expect(hidePlaces(false, true, false, false)).toBe(true);
+  expect(hidePlaces(false, false, true, false)).toBe(true);
+  expect(hidePlaces(false, false, false, true)).toBe(true);
+  expect(hidePlaces(false, false, false, false)).toBe(false);
   expect(arriving(true, false, true, false)).toBe(false);
   expect(arriving(true, false, false, true)).toBe(false);
   expect(arriving(false, false, false, false)).toBe(false);

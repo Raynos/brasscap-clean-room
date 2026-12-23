@@ -74,7 +74,7 @@ export function markAxle(m: MeshBuilder, start: number, z: number, r: number) {
 export function drawGear(m: MeshBuilder, geometry: THREE.BufferGeometry) {
   const ranges = knuckles.get(m) ?? [], axles = wheels.get(m) ?? [];
   const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
-  pos.setUsage(THREE.DynamicDrawUsage);
+  pos.setUsage(THREE.StreamDrawUsage);
   const bars = ranges.map(({ start, end }) => pos.array.slice(start * 3, end * 3));
   const webs = axles.map(({ start, end }) => pos.array.slice(start * 3, end * 3));
   const brake = brakes.get(m);

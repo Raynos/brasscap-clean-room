@@ -4,11 +4,12 @@ import { input } from '../input';
 import { PlayerState } from '../game/rules/player-state';
 import { MemoryStorage, readSave, writeSave } from '../game/rules/save';
 import { SceneDirector } from './director';
-import { SCENES } from './scenes';
+import { getScene, SCENES } from './scenes';
 import { CRASHES, Story } from './story';
 
 vi.mock('./sets', () => ({ makeSet: () => null }));
-vi.mock('./voices', () => ({ readyLines: () => {} }));
+const spoken: unknown[] = [];
+vi.mock('./voices', () => ({ readyLines: () => {}, speak: (id: unknown) => spoken.push(id) }));
 
 // Real calls, input, damage, clock and save. Stand-ins for the picture and sound.
 function stage(state = new PlayerState()) {
@@ -98,6 +99,8 @@ it('releases damage and movement even when scene setup throws', () => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   st.page.hush = () => { throw Error('setup'); };
   expect(() => st.play('count')).toThrow('setup');
+  // (nor does its voice go on)
+  expect(spoken.at(-1)).toBeNull();
   expect(st.seen('count')).toBe(false);
   expect(st.director.scene).toBeNull();
   expect(input.heldBy('scene')).toBe(false);
@@ -165,4 +168,16 @@ it('the cage in quest 10 is let go again when its scene throws', () => {
   Object.assign(st, { jim: () => {}, bark: () => {}, step: (q: string) => (q === 'mq10' ? 1 : -1), play: () => { throw Error('broken'); } });
   expect(() => st['triggers'](0.1)).toThrow('broken');
   expect(cage.stuck).toBe(false);
+});
+
+it.each(['skip', 'end', 'dead'] as const)('4.19 is said however the scene at the table ends (%s)', (why) => {
+  const said: string[] = [];
+  const st: any = Object.assign(Object.create(Story.prototype), {
+    g: { state: { getFlag: () => 0 } }, still: [], set: null, cast: { off() {} }, jimShown: true, director: { last: { id: 'dollar', why } },
+    later: (_s: number, fn: () => void) => fn(), bark: (id: string) => said.push(id),
+  });
+  st.after('dollar');
+  // (watched to the end, the scene says it itself, once it has that line)
+  const own = why === 'end' && getScene('dollar')!.lines!.some((l) => l.id === '4.19');
+  expect(said).toEqual(own ? [] : ['4.19']);
 });

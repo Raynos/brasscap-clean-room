@@ -28,17 +28,27 @@ import { StoryPage } from './page';
 import { COAT_NAME } from './roster';
 import type { P3, SceneDef } from './scene-def';
 import { getScene } from './scenes';
-import { lineSecs, scriptLine } from './script';
+import { heldSecs } from './held';
+import { scriptLine } from './script';
 import { DialogueMotion } from '../chars/dialogueMotion';
 import { HEARD, scriptIds } from './heard';
 import { callAt } from './roll';
 import { readyLines, speak } from './voices';
 import { recap } from './recap';
+import { HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
+import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
+import { hatLies } from './sets/dollar';
 import type { SceneSet } from './sets/set';
 
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
+
+/** Is that in front of the lens? */
+function inSight(cam: THREE.Camera, p: THREE.Vector3): boolean {
+  cam.getWorldDirection(_d);
+  return _d.dot(_v.copy(p).sub(cam.position).normalize()) > 0.3;
+}
 
 /** Today's camera, as the scenes see it. */
 class GameLens implements Lens {
@@ -140,6 +150,7 @@ export class Story implements System, Stage {
     bus.on('npc:talked', ({ npcId }) => {
       if (npcId === 'amos' && g.state.getFlag('name') === undefined) this.wantName = true;
     });
+    bus.on('mount:changed', ({ mounted }) => { if (mounted) this.page.hush('mount'); });
     bus.on('player:damaged', () => (this.quiet = 0));
     bus.on('quest:objective', ({ questId, objective }) => this.heard(`${questId}.${objective + 1}`));
     bus.on('quest:accepted', ({ questId }) => this.heard(`${questId}.0`));
@@ -155,6 +166,11 @@ export class Story implements System, Stage {
     });
     bus.on('script', ({ key, value }) => {
       if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+      // (a warning: whoever is talking is talked over)
+      else if (key === 'shout') {
+        this.barks.length = 0;
+        for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+      }
       else this.heard(`script:${key}`);
     });
   }
@@ -175,7 +191,7 @@ export class Story implements System, Stage {
   /** A line over play: nobody stops for it. One at a time, in order. */
   bark(id: string): void {
     if (this.held) return;
-    this.barks.push({ id, left: lineSecs(id) });
+    this.barks.push({ id, left: heldSecs(id) });
   }
 
   private heard(on: string): void {
@@ -205,7 +221,7 @@ export class Story implements System, Stage {
     const touch = hintDevice(input.device, this.g.hud.root) === 'touch';
     if (a === 'jump') return touch ? 'Tap the tall arrow to jump' : input.device === 'pad' ? 'Press A to jump' : 'Press Space to jump';
     if (a === 'dodge') return touch ? 'Tap the double arrow to roll' : input.device === 'pad' ? 'Press B to roll' : 'Press C to roll';
-    return touch ? 'Tap the saddle' : input.device === 'pad' ? 'Mount' : 'Press V beside the bay';
+    return touch ? 'Tap Mount' : input.device === 'pad' ? 'Mount' : 'Press V beside the bay';
   }
 
   /** Set the player down an arm's length from somebody, on the same floor, face to face, with nothing between. */
@@ -353,6 +369,7 @@ export class Story implements System, Stage {
     this.hold(false);
     this.director.cancel();
     this.page.subtitle(null);
+    speak(null, 0);
     this.page.closeSheet();
     this.page.roll(null);
     this.rollFrom = -1;
@@ -448,6 +465,9 @@ export class Story implements System, Stage {
     this.gestures.cue(line, body(line.who), g.player.anim, ...listeners);
   }
 
+  /** Nothing is played or said for as long as this is so: no music, and nobody behind the saloon's doors (audiobridge.ts). */
+  stopped = false;
+
   seen(id: string): boolean {
     return !!this.g.state.getFlag(`script:${KEY[id] ?? `scene:${id}`}`);
   }
@@ -479,12 +499,9 @@ export class Story implements System, Stage {
         this.dropHat(pl.pos.x + 0.5, pl.pos.y + 1.9, pl.pos.z + 0.4, 1.6);
         return;
       }
-      case 'amos_shot': {
-        g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
-        const a = this.npcAt('amos');
-        if (a) this.dropHat(a.pos.x, a.pos.y + 1.2, a.pos.z, 0);
-        return;
-      }
+      case 'amos_shot':
+        // (sets/dollar.ts has it; played bare, it is only heard)
+        return g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
       case 'hush':
         return;
       case 'brasscap':
@@ -535,6 +552,8 @@ export class Story implements System, Stage {
     if (id === 'dollar') {
       this.cast.off('jim');
       this.jimShown = false;
+      // who was shot is said, however the scene ended
+      if (this.director.last?.why !== 'end' || !getScene('dollar')?.lines?.some((l) => l.id === '4.19')) this.later(1, () => this.bark('4.19'));
       // no walk between: he has stood up, and so have you
       this.later(0.4, () => {
         if (g.state.getFlag('script:duel:open:act_duel_dandy_jim')) g.duels.start('act_duel_dandy_jim');
@@ -680,9 +699,30 @@ export class Story implements System, Stage {
     return !!n && Math.hypot(n.pos.x - p.x, n.pos.z - p.z) < r && Math.abs(n.pos.y - p.y) < 3;
   }
 
+  /** Amos's hat is in the street until Jim has been seen to, and Ada told. */
+  private lying: Hat | null = null;
+  private left(): void {
+    const q = this.g.state.save.quests.mq04;
+    const want = this.seen('dollar') && !this.director.scene && !!q && q.state !== 'done';
+    if (want && !this.lying) {
+      const at = hatLies(this.g);
+      this.lying = new Hat();
+      this.lying.root.position.set(at.x, at.y, at.z);
+      this.lying.root.rotation.set(0.05, at.yaw, 0.03, 'YXZ');
+      const shade = under(0.21, 0.23, 0.75);
+      shade.position.y = 0.004 - HAT_LIES;
+      this.lying.root.add(shade);
+      this.g.gfx.scene.add(this.lying.root);
+    } else if (!want && this.lying) {
+      disposeTree(this.lying.root);
+      this.lying = null;
+    }
+  }
+
   private triggers(dt: number): void {
     const g = this.g;
     this.jim();
+    this.left();
     // the cage, halfway down, before anything asks for a quiet moment
     const cage = g.rides.lift('consolidated_cage');
     if (cage && !this.seen('knock') && this.step('mq10') === 1 && cage.riding && cage.v < -2 && !this.director.scene) {
@@ -708,6 +748,7 @@ export class Story implements System, Stage {
     const loco = g.train.riding;
     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
 
+    this.walkHome();
     if (!this.calm(dt)) return;
     if (this.wantRecap) {
       this.wantRecap = false;
@@ -739,6 +780,27 @@ export class Story implements System, Stage {
       return;
     }
   }
+
+  /** Amos walks home by the rim with you, and has a word to say on the way. */
+  private walkHome(): void {
+    const g = this.g;
+    const a = this.npcAt('amos');
+    if (!a) return;
+    if (this.step('mq02') !== 5 || a.place !== 'amos_home') {
+      if (this.walk) a.led = this.walk = null;
+      return;
+    }
+    if (this.walk) return;
+    const w = (this.walk = startWalk(HOME_BY_THE_RIM, g.player.pos));
+    let said = SAID_AT.filter((m) => m < w.s).length;
+    a.led = (dt) => {
+      const s = stepWalk(w, g.player.pos, dt, !inSight(g.gfx.camera, a.pos));
+      if (s.waits) this.bark('2.28');
+      if (said < SAID_AT.length && w.s >= SAID_AT[said]! && a.dist < 14 && !this.barks.length) bus.emit('script', { key: `home:${++said}` });
+      return s;
+    };
+  }
+  private walk: Walk | null = null;
 
   private face(npc: string): void {
     const n = this.npcAt(npc);

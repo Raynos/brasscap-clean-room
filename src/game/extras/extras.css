@@ -101,6 +101,24 @@
   font-size: 19px;
 }
 
+/* Passed by: one line at the side (it outweighs every place the card has, phone.css too). */
+#ui#ui .xcard.fold {
+  left: auto;
+  right: calc(8px + var(--sr));
+  transform: none;
+  width: auto;
+  min-width: 0;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+#ui#ui .xcard.fold .xt {
+  font-size: 10px;
+}
+#ui#ui .xcard.fold .xl,
+#ui#ui .xcard.fold .xv {
+  display: none;
+}
+
 .xcount {
   position: absolute;
   left: 0;
