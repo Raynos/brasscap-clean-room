@@ -1,0 +1,142 @@
+import * as THREE from 'three';
+import type { Game } from '../../game/game';
+import type { Vehicle } from '../../game/train';
+import type { StarOpts } from '../../game/vfx';
+import type { MeshBuilder } from '../../chars/build';
+
+interface Knuckle { start: number; end: number; dir: number; z: number; reach: number }
+const knuckles = new WeakMap<MeshBuilder, Knuckle[]>();
+
+/** The pocket stays fixed. The drawbar slides inside it and takes up
+ * compression at the joint without shifting a jump target or collider. */
+export function coupler(m: MeshBuilder, z: number, dir: number, reach = 0.4) {
+  m.box(0, 0.838, z, 0.365, 0.236, 0.31, 0x242128);
+  const start = m.count;
+  m.box(0, 0.838, z + dir * (reach / 2 - 0.053), 0.179, 0.149, reach + 0.154, 0x4a4241, 0.39);
+  const face = z + dir * reach;
+  m.box(0, 0.838, face - dir * 0.064, 0.295, 0.191, 0.105, 0x312f31, 0.54);
+  m.box(dir * 0.084, 0.838, face + dir * 0.034, 0.132, 0.174, 0.123, 0x524942, 0.48);
+  m.cyl(dir * 0.107, 0.749, 0.953, face - dir * 0.041, 0.037, 0.037, 5, 0x9e7040, 0.53);
+  const ranges = knuckles.get(m) ?? [];
+  ranges.push({ start, end: m.count, dir, z, reach });
+  knuckles.set(m, ranges);
+}
+
+interface Axle { start: number; end: number; z: number; r: number }
+const wheels = new WeakMap<MeshBuilder, Axle[]>();
+
+export function markAxle(m: MeshBuilder, start: number, z: number, r: number) {
+  const ranges = wheels.get(m) ?? [];
+  ranges.push({ start, end: m.count, z, r });
+  wheels.set(m, ranges);
+}
+
+/** Wheel webs and drawbars occupy disjoint ranges of the car's own draw.
+ * Always start from the rest shape so long journeys cannot deform them. */
+export function drawGear(m: MeshBuilder, geometry: THREE.BufferGeometry) {
+  const ranges = knuckles.get(m) ?? [], axles = wheels.get(m) ?? [];
+  const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
+  pos.setUsage(THREE.DynamicDrawUsage);
+  const bars = ranges.map(({ start, end }) => pos.array.slice(start * 3, end * 3));
+  const webs = axles.map(({ start, end }) => pos.array.slice(start * 3, end * 3));
+  let last = Infinity, travelled = 0, lead = 0, tail = 0;
+  return (slack: number, distance: number, front = 0, rear = 0) => {
+    if (Math.abs(last - slack) < 0.0005 && travelled === distance && front === lead && rear === tail) return;
+    last = slack;
+    travelled = distance;
+    lead = front;
+    tail = rear;
+    pos.clearUpdateRanges();
+    for (let i = 0; i < ranges.length; i++) {
+      const { start, end, dir, z, reach } = ranges[i], rest = bars[i];
+      const angle = Math.atan2(dir * (dir > 0 ? front : rear), reach);
+      const c = Math.cos(angle), s = Math.sin(angle);
+      for (let j = start; j < end; j++) {
+        const p = (j - start) * 3, x = rest[p], dz = rest[p + 2] - z + dir * slack;
+        pos.setX(j, x * c + dz * s);
+        pos.setZ(j, z - x * s + dz * c);
+      }
+      pos.addUpdateRange(start * 3, (end - start) * 3);
+    }
+    for (let i = 0; i < axles.length; i++) {
+      const { start, end, z, r } = axles[i], rest = webs[i];
+      const sin = Math.sin(distance / r), cos = Math.cos(distance / r);
+      for (let j = start; j < end; j++) {
+        const p = (j - start) * 3;
+        const y0 = rest[p + 1] - r, z0 = rest[p + 2] - z;
+        pos.setY(j, r + y0 * cos - z0 * sin);
+        pos.setZ(j, z + y0 * sin + z0 * cos);
+      }
+      pos.addUpdateRange(start * 3, (end - start) * 3);
+    }
+    pos.needsUpdate = true;
+  };
+}
+
+const limit = THREE.MathUtils.clamp;
+
+/** Swing each knuckle toward the midpoint of the two facing drawbars.
+ * The last 15 cm on either side bridge the game's fixed 30 cm gap. */
+function across(v: Vehicle, adjacent: Vehicle | undefined, forward: boolean) {
+  if (!adjacent) return 0;
+  const end = forward ? adjacent.rear - 0.15 : adjacent.front + 0.15;
+  const dx = adjacent.pos.x - v.pos.x, dz = adjacent.pos.z - v.pos.z;
+  const x = dx * Math.cos(v.yaw) - dz * Math.sin(v.yaw) + end * Math.sin(adjacent.yaw - v.yaw);
+  return limit(x * 0.5, -0.18, 0.18);
+}
+
+export class Suspension {
+  private readonly at = new THREE.Vector3();
+  private readonly dir = new THREE.Vector3();
+  private readonly spray: StarOpts = {
+    dir: this.dir, n: 5, fan: 0.39, hole: 0.04, r: 0.55, w: 0.019, tip: 0,
+    c0: [7, 2.6, 0.43], c1: [9, 5.6, 1.7], life: 0.105, add: true,
+  };
+  private readonly springs: { load: number; rate: number; roll: number }[];
+  private speed?: number;
+  private phase = 0;
+  private sparks = 0;
+  private beat = 0;
+
+  constructor(private readonly cars: Vehicle[]) {
+    this.springs = cars.map(() => ({ load: 0, rate: 0, roll: 0 }));
+  }
+
+  update(g: Game, dt: number, far: boolean) {
+    const speed = g.train.speed;
+    const acceleration = limit((speed - (this.speed ?? speed)) / Math.max(0.001, dt), -2.6, 1.6);
+    this.speed = speed;
+    this.phase += speed * dt;
+    const step = Math.min(1 / 24, dt);
+    this.sparks -= dt;
+    const k = Math.min(1, speed / 12);
+    for (let i = 0; i < this.cars.length; i++) {
+      const v = this.cars[i], spring = this.springs[i];
+      const target = i ? this.springs[i - 1].load : acceleration / 2.6;
+      // Spring and damper in each draft pocket transmit load down the line.
+      spring.rate += ((target - spring.load) * 165 - spring.rate * 20) * step;
+      spring.load = limit(spring.load + spring.rate * step, -1, 1);
+      const turn = Math.sin(v.yaw - v.pyaw) / Math.max(dt, 0.001);
+      const lean = limit(turn * speed * 0.0022, -0.008, 0.008);
+      spring.roll += (lean - spring.roll) * Math.min(1, dt * 4);
+      if (far) continue;
+      const body = v.model.mesh;
+      const wave = Math.sin((this.phase - v.off) * 0.79);
+      body.rotation.z = spring.roll + 0.0028 * k * wave;
+      body.position.x = k * 0.009 * wave;
+      body.position.z = -spring.load * (i - (this.cars.length - 1) / 2) * 0.009;
+      v.model.running(spring.load * 0.023, this.phase, across(v, this.cars[i - 1], true), across(v, this.cars[i + 1], false));
+    }
+    if (far || acceleration > -0.35 || speed < 1 || this.sparks > 0) return;
+    this.sparks = 0.073;
+    const v = this.cars[this.beat++ % 2 ? 1 : 0];
+    const z = v.model.kind === 'loco' ? 2.15 : -0.93;
+    for (let side = -1; side <= 1; side += 2) {
+      this.at.set(side * 0.746, 0.078, z);
+      g.train.toWorld(v, this.at, this.at);
+      this.dir.set(-Math.sin(v.yaw) + side * 0.43 * Math.cos(v.yaw), 0.31, -Math.cos(v.yaw) - side * 0.43 * Math.sin(v.yaw)).normalize();
+      g.vfx.sparks(this.at, this.dir, 5);
+      g.vfx.star(this.at, this.spray);
+    }
+  }
+}
