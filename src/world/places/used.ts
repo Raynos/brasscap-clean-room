@@ -1,0 +1,637 @@
+// What hands leave: the ring under a cup, a form half written, a trunk with its strap undone, a tally kept on a wall.
+// And the stone of the ranches with a mason's face on it. Every one is drawn into the mesh it is handed, a few hundred
+// triangles at most; nothing here is solid.
+import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
+import { hash1 } from '../../core/noise';
+import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
+import { WOOD } from '../props/town';
+import { cup, papers, put, turned } from './furniture';
+
+const PAPER: Col = 0xe0d2ae;
+const INK: Col = 0x3a3036;
+const CHALK: Col = 0xd8d2c4;
+const LEATHER: Col = 0x6a3a22;
+const BRASS: Col = 0xb8893a;
+
+const face3 = (m: MeshBuilder, a: V3, b: V3, c: V3, col: Col, gloss = 0): void => {
+  m.tri(m.vert(a[0], a[1], a[2], col, gloss), m.vert(b[0], b[1], b[2], col, gloss), m.vert(c[0], c[1], c[2], col, gloss));
+};
+
+// ------------------------------------------------------------------ stone
+
+/**
+ * A squared stone as a mason leaves it: a dressed margin round each face named (`Z z X x`), the middle broken off rough
+ * and standing out of it. Its top is drawn, for the next course sets back a finger.
+ */
+export function ashlar(m: MeshBuilder, x: number, y: number, z: number, w: number, h: number, d: number, col: Col, seed: number, faces = 'Z', top = true): void {
+  const r = (k: number): number => hash1(seed * 13.7 + k * 5.3);
+  const [hw, hh, hd] = [w / 2, h / 2, d / 2];
+  let k = 0;
+  for (const f of faces) {
+    const long = f === 'Z' || f === 'z';
+    const [a, out] = long ? [hw, hd] : [hd, hw];
+    const s = f === 'Z' || f === 'X' ? 1 : -1;
+    // (u runs to the right of whoever looks at the face)
+    const P = (u: number, v: number, o: number): V3 => (long ? [x + u * s, y + v, z + (out + o) * s] : [x + (out + o) * s, y + v, z - u * s]);
+    const e = Math.min(0.045, a * 0.3, hh * 0.34);
+    const q = (i: number): number => e * (0.7 + 0.9 * r(k + i));
+    const o = (i: number): number => 0.014 + 0.026 * r(k + 10 + i);
+    const rim: V3[] = [P(-a, -hh, 0), P(a, -hh, 0), P(a, hh, 0), P(-a, hh, 0)];
+    const mid: V3[] = [P(-a + q(0), -hh + q(1), o(0)), P(a - q(2), -hh + q(3), o(1)), P(a - q(4), hh - q(5), o(2)), P(-a + q(6), hh - q(7), o(3))];
+    const c = shade(col, (long ? 1 : 0.9) * (0.96 + 0.08 * r(k + 20)));
+    quad(m, rim[0]!, rim[1]!, mid[1]!, mid[0]!, shade(c, 0.62), shade(c, 0.62), shade(c, 0.86), shade(c, 0.86));
+    quad(m, rim[1]!, rim[2]!, mid[2]!, mid[1]!, shade(c, 0.76), shade(c, 0.8), shade(c, 0.95), shade(c, 0.92));
+    quad(m, rim[2]!, rim[3]!, mid[3]!, mid[2]!, shade(c, 1.12), shade(c, 1.12), shade(c, 1.06), shade(c, 1.06));
+    quad(m, rim[3]!, rim[0]!, mid[0]!, mid[3]!, shade(c, 0.94), shade(c, 0.86), shade(c, 0.94), shade(c, 1.0));
+    // the break across the middle: one scar from edge to edge, off the straight, the stone a little fuller on one side of it
+    const t0 = 0.25 + 0.5 * r(k + 30);
+    const t1 = 0.25 + 0.5 * r(k + 31);
+    const across = a > hh * 1.15;
+    const pt = (i: number, j: number, t: number): V3 => {
+      const [p, q2] = [mid[i]!, mid[j]!];
+      const b = 0.004 + 0.012 * r(k + 32 + i);
+      return [p[0] + (q2[0] - p[0]) * t + (long ? 0 : s * b), p[1] + (q2[1] - p[1]) * t, p[2] + (q2[2] - p[2]) * t + (long ? s * b : 0)];
+    };
+    const [n0, n1] = [0.95 + 0.07 * r(k + 41), 0.98 + 0.09 * r(k + 42)];
+    if (across) {
+      const [e0, e1] = [pt(0, 1, t0), pt(3, 2, t1)];
+      quad(m, mid[0]!, e0, e1, mid[3]!, shade(c, n0));
+      quad(m, e0, mid[1]!, mid[2]!, e1, shade(c, n1));
+    } else {
+      const [e0, e1] = [pt(0, 3, t0), pt(1, 2, t1)];
+      quad(m, mid[0]!, mid[1]!, e1, e0, shade(c, n0 * 0.95));
+      quad(m, e0, e1, mid[2]!, mid[3]!, shade(c, n1));
+    }
+    k += 50;
+  }
+  if (top) quad(m, [x - hw, y + hh, z + hd], [x + hw, y + hh, z + hd], [x + hw, y + hh, z - hd], [x - hw, y + hh, z - hd], shade(col, 1.12));
+}
+
+// ------------------------------------------------------------------ on a table
+
+/** Where a wet cup stood: a dark ring in the wood, not quite closed. */
+export function cupRing(m: MeshBuilder, x: number, y: number, z: number, wood: Col, turn = 0, r = 0.043): void {
+  const c = shade(wood, 0.42);
+  for (let i = 0; i < 13; i++) {
+    const a = turn + (i / 15) * 6.283;
+    const b = turn + ((i + 1) / 15) * 6.283;
+    const w = 0.0035 + 0.0035 * hash1(i * 3.1 + turn);
+    quad(m, [x + Math.sin(a) * (r + w), y + 0.0016, z + Math.cos(a) * (r + w)], [x + Math.sin(b) * (r + w), y + 0.0016, z + Math.cos(b) * (r + w)], [x + Math.sin(b) * (r - w), y + 0.0016, z + Math.cos(b) * (r - w)], [x + Math.sin(a) * (r - w), y + 0.0016, z + Math.cos(a) * (r - w)], c);
+  }
+}
+
+/** A cup somebody drinks from, and the rings it has left beside it. */
+export function drunk(m: MeshBuilder, x: number, y: number, z: number, wood: Col, turn = 0.6, tin = false): void {
+  cupRing(m, x - 0.1, y, z + 0.035, wood, turn);
+  cupRing(m, x - 0.055, y, z - 0.07, wood, turn + 2.4, 0.041);
+  cup(m, x, y, z, turn, tin);
+}
+
+export function pencil(m: MeshBuilder, x: number, y: number, z: number, yaw: number, l = 0.15): void {
+  const [dx, dz] = [Math.sin(yaw), Math.cos(yaw)];
+  wire(m, [x, y + 0.006, z], [x + dx * l * 0.86, y + 0.006, z + dz * l * 0.86], 0.0052, 0xa8482a, 0.3);
+  wire(m, [x + dx * l * 0.86, y + 0.006, z + dz * l * 0.86], [x + dx * l, y + 0.003, z + dz * l], 0.003, 0x2a2220);
+}
+
+/** A telegraph form: its printed head and rules, and the words as far as they go. */
+export function telegram(m: MeshBuilder, x: number, y: number, z: number, yaw: number, lines = 3, s = 1): void {
+  m.push().translate(x, y, z).rotate(0, yaw, 0).scale(s);
+  const [w, h] = [0.2, 0.26];
+  const line = (u0: number, u1: number, v: number, t: number, c: Col): void => quad(m, [u0, 0.0034, v + t], [u1, 0.0034, v + t], [u1, 0.0034, v], [u0, 0.0034, v], c);
+  slab(m, 0, 0.001, 0, w, 0.002, h, PAPER, 'YZX');
+  line(-0.062, 0.062, -0.116, 0.011, INK);
+  line(-0.09, 0.09, -0.098, 0.0022, INK);
+  for (let i = 0; i < 8; i++) line(-0.09, 0.09, -0.068 + i * 0.024, 0.0011, 0xa89a80);
+  // the hand: word after word, the last line broken off
+  for (let i = 0; i < lines; i++) {
+    let u = -0.086;
+    const end = i === lines - 1 ? -0.01 : 0.08;
+    for (let k = 0; u < end; k++) {
+      const l = 0.014 + 0.03 * hash1(i * 7.3 + k * 3.1 + yaw);
+      const v = -0.076 + i * 0.024;
+      const lift = 0.004 * (hash1(i + k * 1.7) - 0.5);
+      quad(m, [u, 0.0036, v + 0.007 + lift], [Math.min(u + l, 0.088), 0.0036, v + 0.007], [Math.min(u + l, 0.088), 0.0036, v + 0.0015], [u, 0.0036, v + lift + 0.002], 0x2c2c40);
+      u += l + 0.007;
+    }
+  }
+  m.pop();
+}
+
+/** A sheet somebody thought better of. */
+export function crumpled(m: MeshBuilder, x: number, y: number, z: number, seed: number, r = 0.045): void {
+  m.push().translate(x, y + r * 0.8, z).rotate(hash1(seed) * 3, hash1(seed * 3) * 6, 0);
+  const ring = [0, 1, 2, 3, 4].map((i): V3 => {
+    const a = i * 1.2566;
+    const q = r * (0.75 + 0.5 * hash1(seed * 5 + i));
+    return [Math.cos(a) * q, r * 0.4 * (hash1(seed * 7 + i) - 0.5), Math.sin(a) * q];
+  });
+  for (let i = 0; i < 5; i++) {
+    const [a, b] = [ring[i]!, ring[(i + 1) % 5]!];
+    face3(m, b, a, [0, r, 0], shade(PAPER, 0.8 + 0.3 * hash1(seed + i)));
+    face3(m, a, b, [0, -r, 0], shade(PAPER, 0.6 + 0.2 * hash1(seed + i * 2)));
+  }
+  m.pop();
+}
+
+/** A narrow account book lying open, the count kept in fives, and its pencil. */
+export function tallyBook(m: MeshBuilder, x: number, y: number, z: number, yaw: number): void {
+  m.push().translate(x, y, z).rotate(0, yaw, 0);
+  slab(m, 0, 0.004, 0, 0.36, 0.008, 0.3, 0x3c2a22, 'xXYzZ', 0.2);
+  for (const s of [-1, 1]) {
+    const lo = shade(PAPER, 0.74);
+    const flat = (u: number): number => 0.03 - 0.012 * u / 0.17;
+    const Q = (u0: number, u1: number, v0: number, v1: number, c: Col, up = 0): void => {
+      const [a, b] = s > 0 ? [u0, u1] : [-u1, -u0];
+      quad(m, [a, flat(Math.abs(a)) + up, v1], [b, flat(Math.abs(b)) + up, v1], [b, flat(Math.abs(b)) + up, v0], [a, flat(Math.abs(a)) + up, v0], c);
+    };
+    Q(0, 0.02, -0.14, 0.14, lo);
+    Q(0.02, 0.17, -0.14, 0.14, PAPER);
+    slab(m, s * 0.085, 0.013, 0, 0.17, 0.012, 0.28, shade(PAPER, 0.72), 'xXzZ');
+    Q(0.05, 0.052, -0.14, 0.14, 0xa8483a, 0.0008);
+    const n = s > 0 ? 3 : 7;
+    for (let i = 0; i < n; i++) {
+      const v = -0.115 + i * 0.034;
+      Q(0.026, 0.044, v + 0.002, v + 0.014, INK, 0.0008);
+      for (let g = 0; g < (i % 3) + 1; g++) {
+        for (let k = 0; k < (i === n - 1 && s > 0 ? 2 : 4); k++) Q(0.06 + g * 0.034 + k * 0.0055, 0.0618 + g * 0.034 + k * 0.0055, v, v + 0.017, INK, 0.0008);
+        if (!(i === n - 1 && s > 0)) quad(m, ...([[-0.002, 0.004], [0.022, 0.012], [0.022, 0.0095], [-0.002, 0.0015]].map(([du, dv]): V3 => {
+          const u = (0.06 + g * 0.034 + du!) * s;
+          return [s > 0 ? u : u, flat(Math.abs(u)) + 0.001, v + dv!];
+        }).sort(() => 0) as [V3, V3, V3, V3]), INK);
+      }
+    }
+  }
+  pencil(m, 0.05, 0.026, 0.1, 1.9, 0.13);
+  m.pop();
+}
+
+// ------------------------------------------------------------------ on a wall (facing +z, the wall at z = 0)
+
+/** A count chalked on boards: fives, struck through, and what is over. */
+export function chalkTally(m: MeshBuilder, x: number, y: number, z: number, count: number, s = 1, cols = 4, col: Col = CHALK): void {
+  const bar = (a: V3, b: V3, t: number): void => {
+    const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+    const l = Math.hypot(dx, dy);
+    const [nx, ny] = [(-dy / l) * t, (dx / l) * t];
+    quad(m, [a[0] - nx, a[1] - ny, a[2]], [b[0] - nx, b[1] - ny, b[2]], [b[0] + nx, b[1] + ny, b[2]], [a[0] + nx, a[1] + ny, a[2]], col);
+  };
+  for (let i = 0, left = count; left > 0; i++, left -= 5) {
+    const gx = x + (i % cols) * 0.13 * s;
+    const gy = y - Math.floor(i / cols) * 0.13 * s;
+    for (let k = 0; k < Math.min(4, left); k++) {
+      const u = gx + (k * 0.022 + 0.008 * (hash1(i * 3 + k) - 0.5)) * s;
+      bar([u + 0.004, gy - 0.04 * s, z], [u, gy + 0.04 * s * (0.8 + 0.4 * hash1(i + k * 5)), z], 0.0036 * s);
+    }
+    if (left >= 5) bar([gx - 0.014 * s, gy - 0.022 * s, z + 0.0006], [gx + 0.084 * s, gy + 0.026 * s, z + 0.0006], 0.0036 * s);
+  }
+}
+
+/** Bills on a nail, the newest over the rest. */
+export function billsOnNail(m: MeshBuilder, x: number, y: number, z: number, seed: number, n = 4): void {
+  for (let i = 0; i < n; i++) {
+    const t = (hash1(seed * 7 + i * 3) - 0.5) * 0.36;
+    const [w, h] = [0.13 + 0.05 * hash1(seed + i), 0.2 + 0.07 * hash1(seed * 3 + i)];
+    m.push().translate(x, y, z + 0.004 + i * 0.004).rotate(0, 0, t);
+    quad(m, [-w / 2, -h, 0.022], [w / 2, -h, 0.014], [w / 2, 0.02, 0], [-w / 2, 0.02, 0], shade(PAPER, 0.62 + 0.13 * i), shade(PAPER, 0.7 + 0.11 * i));
+    if (i === n - 1) for (let k = 0; k < 6; k++) quad(m, [-w * 0.38, -h * 0.2 - k * 0.026 - 0.006, 0.0125], [w * (0.1 + 0.28 * hash1(k * 3 + seed)), -h * 0.2 - k * 0.026 - 0.006, 0.0125], [w * (0.1 + 0.28 * hash1(k * 3 + seed)), -h * 0.2 - k * 0.026, 0.0115], [-w * 0.38, -h * 0.2 - k * 0.026, 0.0115], INK);
+    m.pop();
+  }
+  wire(m, [x, y, z], [x, y + 0.012, z + 0.055], 0.004, IRON_DARK, 0.4);
+}
+
+/** A board on two iron angles; what is put on it stands at `y`. */
+export function wallShelf(m: MeshBuilder, x: number, y: number, w: number, d = 0.24, col: Col = WOOD.dark): void {
+  m.grainPush(1, 1, 0, 0);
+  slab(m, x, y - 0.014, d / 2, w, 0.028, d, col, 'xXyYZ', 0.12);
+  m.grainPop();
+  for (const s of [-1, 1]) {
+    const u = x + s * (w / 2 - 0.1);
+    wire(m, [u, y - 0.03, 0.012], [u, y - 0.03, d - 0.05], 0.009, IRON_DARK, 0.4);
+    wire(m, [u, y - 0.2, 0.012], [u, y - 0.03, 0.012], 0.009, IRON_DARK, 0.4);
+    wire(m, [u, y - 0.18, 0.012], [u, y - 0.03, d - 0.08], 0.007, IRON_DARK, 0.4);
+  }
+}
+
+/** A glass insulator off a crossarm, as they come out of the crate. */
+export function insulator(m: MeshBuilder, x: number, y: number, z: number, col: Col = 0x3f8f86): void {
+  put(m, x, y, z, 0, () => turned(m, [[0.044, 0, shade(col, 0.7)], [0.052, 0.018, shade(col, 1.25)], [0.046, 0.046], [0.027, 0.054, shade(col, 0.8)], [0.031, 0.062], [0.031, 0.088, shade(col, 1.2)], [0.014, 0.104]], 9, col, 0.9));
+}
+
+/** A lineman's belt and climbing irons on a nail. */
+export function climbers(m: MeshBuilder, x: number, y: number): void {
+  wire(m, [x, y, 0], [x, y + 0.02, 0.07], 0.007, IRON_DARK, 0.4);
+  const loop = (r: number, h: number, z: number, w: number, c: Col, off = 0): void => {
+    const n = 12;
+    const at = (i: number): [number, number] => {
+      const a = (i / n) * 6.283;
+      return [x + off + Math.sin(a) * r * (1 - 0.25 * Math.cos(a)), y - h / 2 + 0.01 + (Math.cos(a) * h) / 2];
+    };
+    for (let i = 0; i < n; i++) {
+      const [[ax, ay], [bx, by]] = [at(i), at(i + 1)];
+      const cc = shade(c, 0.8 + 0.35 * Math.max(0, Math.cos((i / n) * 6.283)));
+      quad(m, [ax, ay, z], [ax, ay, z + w], [bx, by, z + w], [bx, by, z], cc);
+      quad(m, [ax, ay, z], [bx, by, z], [bx, by, z + w], [ax, ay, z + w], shade(cc, 0.7));
+      // (it lies half turned to the room: its breadth is seen)
+      const k = 1 - 0.034 / r;
+      const my = y - h / 2 + 0.01;
+      const [cx, cy, dx2, dy2] = [x + off + (ax - x - off) * k, my + (ay - my) * k, x + off + (bx - x - off) * k, my + (by - my) * k];
+      quad(m, [ax, ay, z + w], [cx, cy, z + w + 0.012], [dx2, dy2, z + w + 0.012], [bx, by, z + w], shade(cc, 1.15), shade(cc, 1.15), shade(cc, 1.15), shade(cc, 1.15), 0.15);
+    }
+  };
+  loop(0.15, 0.62, 0.02, 0.05, LEATHER);
+  loop(0.09, 0.42, 0.045, 0.03, shade(LEATHER, 0.7), 0.02);
+  slab(m, x - 0.005, y - 0.6, 0.048, 0.06, 0.05, 0.012, BRASS, 'xXyYZ', 0.8);
+  for (const s of [-1, 1]) {
+    // the iron: a long shank, a stirrup under the boot, the spur turned in
+    const u = x + s * 0.045 + 0.02;
+    wire(m, [u, y - 0.03, 0.085], [u + s * 0.05, y - 0.46, 0.09], 0.011, 0x4a4644, 0.5);
+    wire(m, [u + s * 0.05, y - 0.46, 0.09], [u - s * 0.035, y - 0.49, 0.1], 0.011, 0x4a4644, 0.5);
+    wire(m, [u + s * 0.045, y - 0.4, 0.09], [u - s * 0.01, y - 0.46, 0.13], 0.007, 0x6a6664, 0.6);
+    slab(m, u + s * 0.02, y - 0.16, 0.088, 0.1, 0.035, 0.02, LEATHER, 'xXyYZ', 0.2);
+  }
+}
+
+/** Three red buckets in a row on their rail, sand to the brim in one. */
+export function fireBuckets(m: MeshBuilder, x: number, y: number, n = 3): void {
+  const L = n * 0.36;
+  slab(m, x, y, 0.014, L, 0.09, 0.028, shade(WOOD.dark, 1.1), 'xXyYZ');
+  for (let i = 0; i < n; i++) {
+    const u = x - L / 2 + 0.18 + i * 0.36;
+    const c = shade(0xa8281c, 0.86 + 0.2 * hash1(i * 7 + x));
+    wire(m, [u, y, 0.02], [u, y + 0.035, 0.15], 0.009, IRON_DARK, 0.4);
+    const top = y - 0.2 - 0.012 * (i % 2);
+    m.push().translate(u, top - 0.24, 0.155).rotate(0, 0, (i - 1) * 0.03);
+    turned(m, [[0.095, 0, shade(c, 0.66)], [0.142, 0.235, c], [0.148, 0.245, shade(c, 1.2)]], 11, c, 0.35, false, 2);
+    turned(m, [[0.095, 0.12, shade(c, 0.3)], [0.14, 0.245, shade(c, 0.6)]], 11, c, 0.1, true);
+    if (i === 1) turned(m, [[0.13, 0.2], [0.06, 0.225], [0.002, 0.232]], 9, 0x9a7a5a);
+    for (const s of [-1, 1]) wire(m, [s * 0.142, 0.225, 0], [s * 0.05, 0.42, -0.004], 0.0055, IRON_DARK, 0.5);
+    wire(m, [-0.05, 0.42, -0.004], [0.05, 0.42, -0.004], 0.009, WOOD.tan);
+    m.pop();
+  }
+}
+
+/** A towel on its nail, gone grey. */
+export function towel(m: MeshBuilder, x: number, y: number, col: Col = 0xb8ac94): void {
+  const w = 0.15;
+  const prof = [[0, 0.3, 0.035], [-0.05, 0.68, 0.05], [-0.34, 0.9, 0.055], [-0.6, 0.96, 0.045]] as const;
+  for (let i = 0; i < 3; i++) {
+    const [a, wa, za] = prof[i]!;
+    const [b, wb, zb] = prof[i + 1]!;
+    for (let k = 0; k < 4; k++) {
+      const u = (q: number, ww: number): number => x + (q / 4 - 0.5) * 2 * w * ww;
+      const fold = (q: number): number => (q % 2 ? 0.03 : 0);
+      quad(m, [u(k, wb), y + b, zb + fold(k)], [u(k + 1, wb), y + b, zb + fold(k + 1)], [u(k + 1, wa), y + a, za + fold(k + 1) * 0.6], [u(k, wa), y + a, za + fold(k) * 0.6], shade(col, k % 2 ? 0.74 : 1), shade(col, k % 2 ? 0.74 : 1));
+    }
+  }
+  quad(m, [x - w, y - 0.5, 0.05], [x - w * 0.5, y - 0.5, 0.084], [x - w * 0.5, y - 0.46, 0.083], [x - w, y - 0.46, 0.05], 0x8a3a2e);
+  quad(m, [x + w * 0.5, y - 0.5, 0.054], [x, y - 0.5, 0.054], [x, y - 0.46, 0.054], [x + w * 0.5, y - 0.46, 0.054], 0x8a3a2e);
+  wire(m, [x, y - 0.01, 0], [x, y + 0.012, 0.05], 0.005, IRON_DARK, 0.4);
+}
+
+// ------------------------------------------------------------------ slept in
+
+/** A cloth or a cushion from a height at each point: `nu` by `nv` cells over x0..x1, z0..z1, coloured by the cell. */
+function sheet(m: MeshBuilder, x0: number, x1: number, z0: number, z1: number, nu: number, nv: number, at: (u: number, v: number) => V3, col: (u: number, v: number) => Col): void {
+  const P = (i: number, j: number): V3 => {
+    const [u, v] = [i / nu, j / nv];
+    const [dx, y, dz] = at(u, v);
+    return [x0 + (x1 - x0) * u + dx, y, z0 + (z1 - z0) * v + dz];
+  };
+  for (let i = 0; i < nu; i++)
+    for (let j = 0; j < nv; j++) {
+      const [a, b, c, d] = [P(i, j + 1), P(i + 1, j + 1), P(i + 1, j), P(i, j)];
+      // (which way it leans is its tone: a fold reads in the lamplight's shade too)
+      const lean = (b[1] - a[1] + c[1] - d[1]) * 1.6 + (d[1] - a[1]) * 1.2;
+      quad(m, a, b, c, d, shade(col((i + 0.5) / nu, (j + 0.5) / nv), Math.min(1.25, Math.max(0.62, 1 + lean * 4))));
+    }
+}
+
+/**
+ * A bed as it was left: a tick in its stripes, a pillow with a head's dent in it, a blanket thrown back in folds with one
+ * edge down over the side. Along x, the head at -x; `w` wide, its tick lying on y = 0. `made`: drawn up and tucked in.
+ */
+export function bedding(m: MeshBuilder, L: number, w: number, seed: number, col: Col, tidy = false): void {
+  const r = (k: number): number => hash1(seed * 11.3 + k * 6.1);
+  const T = 0.1;
+  const tick: Col = 0xb0a68c;
+  for (let i = 0; i < 6; i++) {
+    const z0 = -w / 2 + (i * w) / 6;
+    quad(m, [-L / 2, T, z0 + w / 6], [L / 2, T, z0 + w / 6], [L / 2, T, z0], [-L / 2, T, z0], i % 2 ? 0x6a7082 : tick);
+  }
+  slab(m, 0, T / 2, 0, L, T, w, shade(tick, 0.7), 'xXzZ');
+  // the pillow
+  const [px, pw, pl] = [-L / 2 + 0.21, w * 0.66, 0.34];
+  const dent = (r(1) - 0.5) * 0.3;
+  sheet(m, px - pl / 2, px + pl / 2, -pw / 2, pw / 2, 4, 5, (u, v) => {
+    const [a, b] = [u * 2 - 1, v * 2 - 1];
+    const full = (1 - Math.abs(a) ** 3) * (1 - Math.abs(b) ** 3);
+    return [a * 0.025 * Math.abs(b), T + 0.012 + 0.1 * full - 0.055 * Math.exp(-((a - 0.1) ** 2 + (b - dent) ** 2) * 5), b * 0.03 * Math.abs(a)];
+  }, () => 0xc4baa2);
+  // the blanket: from the foot up to where it was thrown back, a doubled roll at that end
+  const back = tidy ? -L / 2 + 0.44 : -L / 2 + 0.62 + 0.35 * r(2);
+  const side = r(3) < 0.5 ? 1 : -1;
+  const over = tidy ? 0.09 : 0.16 + 0.1 * r(4);
+  const slip = tidy ? 0 : 0.16 * (r(5) - 0.5);
+  const nu = 8;
+  sheet(m, back, L / 2 + 0.012, -w / 2 - 0.015, w / 2 + 0.015, nu, 7, (u, v) => {
+    const e = side > 0 ? v : 1 - v;
+    const roll = Math.max(0, 1 - Math.abs(u - 0.09) / 0.12) * (tidy ? 0.025 : 0.07);
+    const fold = tidy ? 0.012 * Math.sin(u * 9 + v * 4 + seed) + 0.006 : 0.03 * Math.sin(u * 11 + v * 5 * side + seed) * (1 - 0.6 * u) + 0.018 * Math.sin(v * 13 - u * 6 + seed * 2);
+    // (the last strip on one side hangs down over the edge)
+    const hang = e > 0.99 ? 1 : 0;
+    const x = hang ? 0 : slip * (1 - u) * v;
+    return [x, hang ? T - over : T + 0.028 + roll + Math.max(-0.012, fold), hang ? side * 0.012 : 0];
+  }, (u) => (u > 0.12 && u < 0.24 ? shade(mixCol(col, 0xd0c4a4, 0.6), 1) : col));
+}
+
+/** One boot, its shaft gone soft at the top; the toe toward +z. */
+export function boot(m: MeshBuilder, x: number, y: number, z: number, yaw: number, col: Col = 0x3a261c, over = false): void {
+  m.push().translate(x, y, z).rotate(0, yaw, 0);
+  if (over) m.translate(0, 0.05, 0).rotate(0, 0, Math.PI / 2);
+  const ring = (cy: number, cz: number, rx: number, rz: number, tilt = 0): V3[] => Array.from({ length: 7 }, (_, i): V3 => {
+    const a = (i / 7) * 6.283;
+    return [Math.sin(a) * rx, cy + Math.cos(a) * rz * tilt, cz + Math.cos(a) * rz];
+  });
+  const tube = (rings: V3[][], c: Col): void => {
+    for (let k = 0; k < rings.length - 1; k++) for (let i = 0; i < 7; i++) quad(m, rings[k]![i]!, rings[k]![(i + 1) % 7]!, rings[k + 1]![(i + 1) % 7]!, rings[k + 1]![i]!, shade(c, 0.82 + 0.05 * k), shade(c, 0.82 + 0.05 * k), shade(c, 0.9 + 0.05 * k), shade(c, 0.9 + 0.05 * k), 0.12);
+  };
+  tube([ring(0.025, 0.05, 0.05, 0.135), ring(0.07, 0.035, 0.048, 0.115, -0.12), ring(0.115, -0.01, 0.045, 0.07, -0.3), ring(0.22, -0.035, 0.05, 0.055), ring(0.31, -0.03, 0.056, 0.06, 0.3)], col);
+  tube([ring(0.31, -0.03, 0.05, 0.054, 0.3), ring(0.2, -0.035, 0.044, 0.05)].map((r) => r.slice().reverse()), shade(col, 0.4));
+  slab(m, 0, 0.012, 0.05, 0.09, 0.024, 0.25, shade(col, 0.5), 'xXzZ');
+  m.pop();
+}
+/** A pair, stepped out of. */
+export function boots(m: MeshBuilder, x: number, y: number, z: number, yaw: number, seed: number, col?: Col): void {
+  m.push().translate(x, y, z).rotate(0, yaw, 0);
+  boot(m, -0.075, 0, 0, 0.14, col);
+  boot(m, 0.085, 0, 0.05 * hash1(seed), -0.12 - 0.4 * hash1(seed * 3), col, hash1(seed * 7) > 0.6);
+  m.pop();
+}
+
+// ------------------------------------------------------------------ on the floor
+
+/**
+ * A travelling trunk set down in a hurry: slats, iron at the corners, a round lid. One strap is buckled, the other
+ * hangs open to the boards, and a sleeve is shut in the lid. Its front faces +z; 0.92 wide, 0.5 deep, 0.62 high.
+ */
+export function trunk(m: MeshBuilder, x: number, y: number, z: number, yaw: number, col: Col = 0x5a6a5c): void {
+  m.push().translate(x, y, z).rotate(0, yaw, 0);
+  const [W, D, H] = [0.92, 0.5, 0.4];
+  const slat = 0x8a5c38;
+  const iron = 0x4a3c34;
+  slab(m, 0, H / 2 + 0.03, 0, W, H, D, col, 'xXzZ', 0.08);
+  slab(m, 0, 0.018, 0, W - 0.04, 0.036, D - 0.04, shade(slat, 0.6), 'xXzZ');
+  // the lid: five flats over
+  const lid: [number, number][] = [[D / 2 + 0.008, 0], [D / 2 + 0.008, 0.07], [D * 0.34, 0.15], [0, 0.185], [-D * 0.34, 0.15], [-D / 2 - 0.008, 0.07], [-D / 2 - 0.008, 0]];
+  const y0 = H + 0.03;
+  const LW = W / 2 + 0.006;
+  const band = (a: number, b: number, off: number, c: Col, gloss = 0.08): void => {
+    for (let i = 0; i < lid.length - 1; i++) {
+      const [z0, h0] = lid[i]!;
+      const [z1, h1] = lid[i + 1]!;
+      const [nz, ny] = [h1 - h0, z0 - z1];
+      const l = Math.hypot(nz, ny);
+      const [oz, oy] = [(nz / l) * off, (ny / l) * off];
+      const t = [0.86, 1.0, 1.12, 1.08, 0.9, 0.8][i]!;
+      quad(m, [a, y0 + h0 + oy, z0 + oz], [b, y0 + h0 + oy, z0 + oz], [b, y0 + h1 + oy, z1 + oz], [a, y0 + h1 + oy, z1 + oz], shade(c, t), shade(c, t), shade(c, t), shade(c, t), gloss);
+    }
+  };
+  band(-LW, LW, 0, col);
+  for (const s of [-1, 1]) for (let i = 1; i < lid.length - 1; i++) {
+    const [a, b] = [lid[i]!, lid[i + 1]!];
+    const P = (p: [number, number]): V3 => [s * LW, y0 + p[1], p[0]];
+    if (s > 0) face3(m, P(lid[0]!), P(b), P(a), shade(col, 0.86));
+    else face3(m, P(lid[0]!), P(a), P(b), shade(col, 0.86));
+  }
+  // slats along the lid and round the box, iron bound at the ends
+  m.grainPush(1, 1, 0, 0);
+  for (const [u, h, t] of [[D * 0.18, 0.176, 0.24], [-D * 0.18, 0.176, -0.24]] as const) {
+    m.push().translate(0, y0 + h, u).rotate(t, 0, 0);
+    slab(m, 0, 0, 0, W + 0.012, 0.016, 0.055, slat, 'xXYzZ', 0.12);
+    m.pop();
+  }
+  for (const yy of [0.075, 0.24, 0.405]) for (const s of [-1, 1]) slab(m, 0, yy, s * (D / 2 + 0.006), W + 0.012, 0.045, 0.014, shade(slat, 0.96), s > 0 ? 'xXyYZ' : 'xXyYz', 0.12);
+  m.grainPop();
+  for (const s of [-1, 1]) {
+    for (const f of [-1, 1]) slab(m, s * (W / 2 - 0.02), H / 2 + 0.03, f * (D / 2 + 0.011), 0.052, H + 0.004, 0.014, iron, s * f > 0 ? 'xXZz' : 'xXZz', 0.35);
+    for (const f of [-1, 1]) for (const yy of [0.07, 0.41]) pane2(m, s * (W / 2 - 0.02), yy, f * (D / 2 + 0.0185), f, BRASS);
+    band(s > 0 ? LW - 0.05 : -LW - 0.004, s > 0 ? LW + 0.004 : -LW + 0.05, 0.007, iron, 0.35);
+    // a leather handle on each end
+    wire(m, [s * (W / 2 + 0.005), 0.27, -0.09], [s * (W / 2 + 0.035), 0.235, 0], 0.012, LEATHER, 0.15);
+    wire(m, [s * (W / 2 + 0.035), 0.235, 0], [s * (W / 2 + 0.005), 0.27, 0.09], 0.012, LEATHER, 0.15);
+  }
+  // the hasp
+  slab(m, 0, H + 0.005, D / 2 + 0.02, 0.075, 0.13, 0.016, BRASS, 'xXyYZ', 0.8);
+  pane(m, -0.008, 0.008, H - 0.03, H - 0.002, D / 2 + 0.0285, 0x1a1210);
+  // the strap that is done up, its tongue through the keeper
+  const strap = (u: number): void => band(u - 0.024, u + 0.024, 0.02, LEATHER, 0.2);
+  strap(-0.27);
+  slab(m, -0.27, 0.25, D / 2 + 0.024, 0.048, 0.38, 0.008, LEATHER, 'xXZ', 0.2);
+  slab(m, -0.27, 0.33, D / 2 + 0.031, 0.068, 0.056, 0.008, BRASS, 'xXyYZ', 0.8);
+  // and the one that is not: thrown back over the lid, its end down on the boards
+  strap(0.27);
+  quad(m, [0.262, 0.1, D / 2 + 0.05], [0.31, 0.1, D / 2 + 0.044], [0.294, y0 + 0.004, D / 2 + 0.03], [0.246, y0 + 0.004, D / 2 + 0.03], shade(LEATHER, 0.8), shade(LEATHER, 0.8), LEATHER, LEATHER, 0.2);
+  quad(m, [0.3, 0.006, D / 2 + 0.15], [0.342, 0.006, D / 2 + 0.128], [0.31, 0.1, D / 2 + 0.044], [0.262, 0.1, D / 2 + 0.05], shade(LEATHER, 1.1), shade(LEATHER, 1.1), shade(LEATHER, 0.8), shade(LEATHER, 0.8), 0.2);
+  quad(m, [0.36, 0.007, D / 2 + 0.27], [0.4, 0.007, D / 2 + 0.246], [0.342, 0.006, D / 2 + 0.128], [0.3, 0.006, D / 2 + 0.15], shade(LEATHER, 1.15), shade(LEATHER, 1.15), shade(LEATHER, 1.1), shade(LEATHER, 1.1), 0.2);
+  slab(m, 0.27, 0.13, D / 2 + 0.018, 0.048, 0.14, 0.008, LEATHER, 'xXyYZ', 0.2);
+  for (const [a, b] of [[[0.238, 0.2], [0.302, 0.2]], [[0.302, 0.2], [0.302, 0.25]], [[0.302, 0.25], [0.238, 0.25]], [[0.238, 0.25], [0.238, 0.2]]] as const) wire(m, [a[0], a[1], D / 2 + 0.03], [b[0], b[1], D / 2 + 0.036], 0.005, BRASS, 0.8);
+  // the sleeve shut in it, and a label from the last hotel
+  const cloth = 0xb8b0a0;
+  quad(m, [0.04, 0.3, D / 2 + 0.03], [0.15, 0.285, D / 2 + 0.03], [0.17, y0 + 0.006, D / 2 + 0.016], [0.07, y0 + 0.006, D / 2 + 0.016], shade(cloth, 0.8), cloth, cloth, shade(cloth, 0.8));
+  quad(m, [0.15, 0.285, D / 2 + 0.03], [0.2, 0.31, D / 2 + 0.022], [0.2, y0 + 0.006, D / 2 + 0.012], [0.17, y0 + 0.006, D / 2 + 0.016], shade(cloth, 0.7), shade(cloth, 0.6), shade(cloth, 0.7), cloth);
+  quad(m, [-0.15, 0.13, D / 2 + 0.0145], [-0.02, 0.137, D / 2 + 0.0145], [-0.025, 0.215, D / 2 + 0.0145], [-0.155, 0.208, D / 2 + 0.0145], shade(PAPER, 0.86));
+  quad(m, [-0.13, 0.155, D / 2 + 0.0155], [-0.045, 0.159, D / 2 + 0.0155], [-0.047, 0.175, D / 2 + 0.0155], [-0.132, 0.171, D / 2 + 0.0155], 0x8a3a2e);
+  m.pop();
+}
+const pane2 = (m: MeshBuilder, x: number, y: number, z: number, f: number, col: Col): void => {
+  const r = 0.008;
+  if (f > 0) pane(m, x - r, x + r, y - r, y + r, z, col, col, 0.7);
+  else quad(m, [x - r, y - r, z], [x - r, y + r, z], [x + r, y + r, z], [x + r, y - r, z], col, col, col, col, 0.7);
+};
+
+/** A rocking chair: bent runners, a slatted back that leans, arms worn pale at their ends. */
+export function rocker(m: MeshBuilder, x: number, y: number, z: number, yaw: number, col: Col = WOOD.raw): void {
+  const dark = shade(col, 0.72);
+  m.push().translate(x, y, z).rotate(-0.07, yaw, 0);
+  for (const s of [-1, 1]) {
+    const u = s * 0.24;
+    let was: V3 | null = null;
+    for (let i = 0; i <= 6; i++) {
+      const t = i / 6;
+      const p: V3 = [u, 0.03 + 0.34 * (t - 0.52) ** 2, 0.46 - t * 0.98];
+      if (was) slabTo(m, was, p, 0.036, 0.045, dark);
+      was = p;
+    }
+    slabTo(m, [u, 0.05, 0.2], [u, 0.64, 0.2], 0.04, 0.04, dark);
+    slabTo(m, [u, 0.04, -0.2], [u * 0.97, 1.16, -0.4], 0.04, 0.045, dark);
+    slabTo(m, [u * 1.06, 0.65, 0.27], [u * 1.02, 0.67, -0.27], 0.07, 0.024, col);
+    slab(m, u * 1.06, 0.664, 0.2, 0.05, 0.003, 0.1, shade(col, 1.35), 'Y', 0.2);
+  }
+  m.grainPush(1, 1, 0, 0);
+  for (let i = 0; i < 4; i++) slab(m, 0, 0.42 + i * 0.004, 0.17 - i * 0.12, 0.5, 0.022, 0.112, shade(col, 0.92 + 0.12 * hash1(i * 5 + x)), 'xXyYzZ', 0.06);
+  slabTo(m, [-0.24, 0.24, 0.2], [0.24, 0.24, 0.2], 0.03, 0.03, dark);
+  for (const [h, dz] of [[1.12, -0.392], [0.6, -0.3]] as const) slabTo(m, [-0.25, h, dz], [0.25, h, dz], 0.03, h > 1 ? 0.12 : 0.06, col);
+  m.grainPop();
+  for (let i = 0; i < 5; i++) slabTo(m, [-0.16 + i * 0.08, 0.6, -0.3], [-0.16 + i * 0.08, 1.1, -0.388], 0.045, 0.014, shade(col, 0.88 + 0.16 * hash1(i * 3 + z)));
+  m.pop();
+}
+/** A stick from a to b, `w` across and `h` the other way. */
+const slabTo = (m: MeshBuilder, a: V3, b: V3, w: number, h: number, col: Col): void => baulk(m, a, b, w, h, col, { caps: 0, seed: 3 });
+
+/** A plank bench along a wall, sat and written on: its top lies at `h`. */
+export function plankBench(m: MeshBuilder, w: number, h: number, col: Col = WOOD.grey, d = 0.36): void {
+  m.grainPush(1, 1, 0, 0);
+  for (const s of [-1, 1]) slab(m, 0, h - 0.02, s * (d / 4 + 0.003), w, 0.04, d / 2 - 0.008, shade(col, s > 0 ? 1.04 : 0.9), 'xXyYzZ', 0.05);
+  slab(m, 0, h - 0.09, d / 2 - 0.05, w - 0.2, 0.09, 0.026, shade(col, 0.76), 'xXyZ');
+  m.grainPop();
+  for (const s of [-1, 1]) slab(m, s * (w / 2 - 0.13), h / 2 - 0.02 - 0.15, 0, 0.045, h + 0.26, d - 0.05, shade(col, 0.72), 'xXzZ');
+}
+
+/** A tin basin with yesterday's water in it, and the soap. */
+export function basin(m: MeshBuilder, x: number, y: number, z: number): void {
+  const c = 0x8a9096;
+  put(m, x, y, z, 0, () => {
+    turned(m, [[0.11, 0, shade(c, 0.6)], [0.175, 0.085, c], [0.2, 0.09, shade(c, 1.2)]], 14, c, 0.6, false, 2);
+    turned(m, [[0.09, 0.03, shade(c, 0.5)], [0.172, 0.088, shade(c, 0.86)]], 14, c, 0.6, true);
+    turned(m, [[0.146, 0.056], [0.001, 0.057]], 12, 0x6a6a64, 0.95);
+  });
+  slab(m, x + 0.27, y + 0.014, z + 0.05, 0.085, 0.028, 0.055, 0xc8b07a, 'xXYzZ', 0.3);
+}
+
+/** Loose papers under a stone. */
+export function heldDown(m: MeshBuilder, x: number, y: number, z: number, seed: number): void {
+  papers(m, x, y, z, 3, seed, 0.17, 0.24);
+  m.blob(x + 0.02, y + 0.022, z + 0.01, 0.04, 0.024, 0.032, 6, 3, mixCol(0x8a7a6a, 0x6a4438, hash1(seed)), 0);
+}
+
+/** Links of iron from `a` to `b`, drawn tight: one flat to the eye, the next on edge. */
+export function tautChain(m: MeshBuilder, a: V3, b: V3, c: Col = 0x3a3634): void {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+  const L = Math.hypot(...d);
+  const n = Math.max(2, Math.round(L / 0.062));
+  const at = (t: number): V3 => [a[0] + d[0] * t, a[1] + d[1] * t, a[2] + d[2] * t];
+  // (across it, level)
+  const h = Math.hypot(d[0], d[2]);
+  const s: V3 = h > 0.05 ? [-d[2] / h, 0, d[0] / h] : [1, 0, 0];
+  const e: V3 = [(d[1] * s[2] - d[2] * s[1]) / L, (d[2] * s[0] - d[0] * s[2]) / L, (d[0] * s[1] - d[1] * s[0]) / L];
+  for (let i = 0; i < n; i++) {
+    const [p, q] = [at((i - 0.18) / n), at((i + 1.18) / n)];
+    const w = i % 2 ? s : e;
+    for (const k of [-0.0135, 0.0135]) wire(m, [p[0] + w[0] * k, p[1] + w[1] * k, p[2] + w[2] * k], [q[0] + w[0] * k, q[1] + w[1] * k, q[2] + w[2] * k], 0.0048, c, 0.45);
+  }
+}
+
+/** A shackle on `n` links hung from (x, y, z) on a wall that faces +z, swung a little to one side. */
+export function chain(m: MeshBuilder, at: V3, n: number, lean = 0): void {
+  const L = n * 0.062;
+  const end: V3 = [at[0] + L * 0.14 * lean, at[1] - L, at[2] + 0.02];
+  tautChain(m, at, end);
+  // the cuff, open
+  for (let i = 0; i < 9; i++) {
+    const [p, q] = [i, i + 1].map((k) => 0.5 + (k / 10) * 5.6) as [number, number];
+    const o = (t: number, r: number, z: number): V3 => [end[0] + Math.sin(t) * r, end[1] - 0.05 + Math.cos(t) * r, end[2] + z];
+    quad(m, o(p, 0.05, 0.02), o(q, 0.05, 0.02), o(q, 0.05, -0.015), o(p, 0.05, -0.015), 0x4a4440, undefined, undefined, undefined, 0.45);
+    quad(m, o(q, 0.043, 0.02), o(p, 0.043, 0.02), o(p, 0.043, -0.015), o(q, 0.043, -0.015), 0x2a2624, undefined, undefined, undefined, 0.45);
+    quad(m, o(q, 0.05, 0.02), o(p, 0.05, 0.02), o(p, 0.043, 0.02), o(q, 0.043, 0.02), 0x5a5450, undefined, undefined, undefined, 0.45);
+  }
+}
+
+/** One apple, its middle at (x, y, z): most of them red, some still green. */
+export function apple(m: MeshBuilder, x: number, y: number, z: number, seed: number, s = 1, lie: V3 = [0, seed, 0]): void {
+  const c = hash1(seed * 5.1 + 3) < 0.74 ? shade(0xa82c1e, 0.85 + 0.35 * hash1(seed * 2.3)) : shade(0xb0a040, 0.95);
+  m.push().translate(x, y, z).rotate(...lie).scale(s);
+  turned(m, [[0.016, -0.034, shade(c, 0.7)], [0.036, -0.018], [0.041, 0.006, shade(c, 1.08)], [0.032, 0.028, shade(c, 1.15)], [0.012, 0.03, shade(c, 0.8)]], 7, c, 0.5);
+  wire(m, [0, 0.026, 0], [0.006, 0.05, 0], 0.003, 0x4a3422);
+  m.pop();
+}
+
+/**
+ * Plaster still holding to a wall that faces +z: the patch `pts` (seen from in front, against the clock) with its edge
+ * broken off by the finger, its own thickness along the foot, two cracks, and a hole or two through to the wall.
+ */
+export function plaster(m: MeshBuilder, pts: readonly (readonly [number, number])[], z: number, col: Col, wall: Col, seed: number): void {
+  const r = (k: number): number => hash1(seed * 17.3 + k * 3.1);
+  const T = 0.022;
+  const cx = pts.reduce((s, p) => s + p[0], 0) / pts.length;
+  const cy = pts.reduce((s, p) => s + p[1], 0) / pts.length;
+  const rim: [number, number][] = [];
+  let k = 0;
+  pts.forEach((p, i) => {
+    const q = pts[(i + 1) % pts.length]!;
+    const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    const n = Math.max(2, Math.round(L / 0.13));
+    // (the break wanders: a slow bend with a finger's roughness on it)
+    const [nx, ny] = [(q[1] - p[1]) / L, -(q[0] - p[0]) / L];
+    for (let j = 0; j < n; j++, k++) {
+      const t = j / n;
+      const o = 0.16 * Math.sin(t * 9 + r(i) * 6) * Math.sin(t * Math.PI) + 0.09 * (r(k + 40) - 0.5);
+      rim.push([p[0] + (q[0] - p[0]) * t + nx * o, p[1] + (q[1] - p[1]) * t + ny * o]);
+    }
+  });
+  const N = rim.length;
+  // three rings to the middle, each its own tone: the edge is stained, the middle holds the wash
+  const ring = (f: number, j: number): V3 => {
+    const p = rim[j % N]!;
+    return [cx + (p[0] - cx) * f, cy + (p[1] - cy) * f, z + T];
+  };
+  const tone = (f: number, j: number): Col => shade(mixCol(col, wall, f > 0.95 ? 0.42 : 0.22 * f * r((j % N) + 300)), 0.9 + 0.12 * r((j % N) * 3 + Math.round(f * 7)));
+  for (let j = 0; j < N; j++) {
+    for (const [a, b] of [[1, 0.86], [0.86, 0.5]] as const) quad(m, ring(a, j), ring(a, j + 1), ring(b, j + 1), ring(b, j), tone(a, j), tone(a, j + 1), tone(b, j + 1), tone(b, j));
+    m.tri(...([ring(0.5, j), ring(0.5, j + 1), [cx, cy, z + T] as V3].map((p, i) => m.vert(p[0], p[1], p[2], tone(i < 2 ? 0.5 : 0, j + i), 0)) as [number, number, number]));
+    const [p, q] = [rim[j]!, rim[(j + 1) % N]!];
+    quad(m, [p[0], p[1], z], [q[0], q[1], z], [q[0], q[1], z + T], [p[0], p[1], z + T], shade(col, q[0] > p[0] ? 0.42 : 1.1));
+  }
+  for (let c = 0; c < 3; c++) {
+    let [x, y] = rim[Math.floor(r(c + 500) * N)]!;
+    const [ex, ey] = [cx + (r(c + 510) - 0.5) * 0.5, cy + (r(c + 520) - 0.5) * 0.7];
+    const n = 9;
+    for (let i = 0; i < n; i++) {
+      const f = 1 / (n - i);
+      const nx = x + (ex - x) * f + (i < n - 1 ? 0.1 * (r(c * 20 + i + 530) - 0.5) : 0);
+      const ny = y + (ey - y) * f + (i < n - 1 ? 0.12 * (r(c * 20 + i + 540) - 0.5) : 0);
+      const L = Math.hypot(nx - x, ny - y) || 1;
+      const w = 0.005 * (1 - i / n) + 0.0012;
+      const [ox, oy] = [(-(ny - y) / L) * w, ((nx - x) / L) * w];
+      const v = z + T + 0.0025;
+      quad(m, [x - ox, y - oy, v], [nx - ox, ny - oy, v], [nx + ox, ny + oy, v], [x + ox, y + oy, v], shade(wall, 0.42));
+      [x, y] = [nx, ny];
+    }
+  }
+  for (let c = 0; c < 2; c++) {
+    const [hx, hy] = [cx + (r(c + 700) - 0.5) * 1.1, cy + (r(c + 710) - 0.5) * 1.4];
+    const n = 11;
+    const at = (i: number, f: number): V3 => {
+      const a = (i / n) * 6.283;
+      const q = f * (0.07 + 0.1 * r(c * 30 + (i % n) + 720)) * (1 + 0.6 * r(c + 740));
+      return [hx + Math.cos(a) * q * 1.3, hy + Math.sin(a) * q, z + T + 0.002];
+    };
+    for (let i = 0; i < n; i++) {
+      m.tri(...([at(i, 1), at(i + 1, 1), [hx, hy, z + T + 0.002] as V3].map((p, j) => m.vert(p[0], p[1], p[2], shade(wall, j < 2 ? (Math.sin((i / n) * 6.283) > 0 ? 0.5 : 0.78) : 0.8), 0)) as [number, number, number]));
+    }
+  }
+}
+
+/** A bushel basket of apples: splints up and down, two hoops, wire handles, the fruit heaped over the rim. */
+export function bushel(m: MeshBuilder, x: number, y: number, z: number, s = 1, full = true): void {
+  m.push().translate(x, y, z).scale(s);
+  const splint: Col = 0xb0905c;
+  const n = 14;
+  for (let i = 0; i < n; i++) {
+    const [a, b] = [(i / n) * 6.283, ((i + 0.9) / n) * 6.283];
+    const P = (t: number, r: number, v: number): V3 => [Math.sin(t) * r, v, Math.cos(t) * r];
+    const c = shade(splint, 0.82 + 0.3 * hash1(i * 3.7 + x));
+    quad(m, P(a, 0.165, 0), P(b, 0.165, 0), P(b, 0.222, 0.22), P(a, 0.222, 0.22), shade(c, 0.72), shade(c, 0.72), c, c);
+    for (const [v, r] of [[0.02, 0.176], [0.105, 0.198], [0.196, 0.222]] as const) quad(m, P((i / n) * 6.283, r, v), P(((i + 1) / n) * 6.283, r, v), P(((i + 1) / n) * 6.283, r + 0.006, v + 0.026), P((i / n) * 6.283, r + 0.006, v + 0.026), shade(splint, 0.98), shade(splint, 0.98), shade(splint, 1.2), shade(splint, 1.2));
+  }
+  if (full) turned(m, [[0.215, 0.2, shade(splint, 0.5)], [0.02, 0.215, 0x4a2a1a]], 12, 0x4a2a1a, 0, false, 2);
+  else turned(m, [[0.16, 0.012, shade(splint, 0.4)], [0.216, 0.22, shade(splint, 0.86)]], 14, splint, 0, true);
+  for (const q of [-1, 1]) {
+    wire(m, [q * 0.222, 0.19, -0.05], [q * 0.262, 0.225, 0], 0.0045, 0x3a3634, 0.4);
+    wire(m, [q * 0.262, 0.225, 0], [q * 0.222, 0.19, 0.05], 0.0045, 0x3a3634, 0.4);
+  }
+  for (let i = 0; i < (full ? 15 : 0); i++) {
+    const [r, t, v] = i < 9 ? [0.15, (i / 9) * 6.283, 0.225] : i < 14 ? [0.078, ((i - 9) / 5) * 6.283 + 0.4, 0.262] : [0, 0, 0.296];
+    apple(m, Math.sin(t) * r, v, Math.cos(t) * r, i + x, 1, [hash1(i) * 0.7, i * 1.3, 0.4 * hash1(i * 3)]);
+  }
+  m.pop();
+}

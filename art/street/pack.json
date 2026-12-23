@@ -405,30 +405,6 @@
         ]
       ]
     },
-    "skillet": {
-      "why": "on the rail in Candlewick's cookhouse, from the store's joists, on the chuck wagon and by the squatters' fire",
-      "size": [0.55, 0.07, 0.33],
-      "max": [420, 150, 50],
-      "hangs": true
-    },
-    "stockpot": {
-      "why": "on Candlewick's range; low and wide it is the chuck wagon's oven",
-      "size": [0.43, 0.27, 0.36],
-      "max": [560, 170, 70],
-      "hangs": true
-    },
-    "stew_pot": {
-      "why": "on the tripod over a camp's fire",
-      "size": [0.59, 0.49, 0.59],
-      "max": [660, 220, 90],
-      "hangs": true
-    },
-    "tin_plate": {
-      "why": "stacked on Candlewick's counter and the chuck wagon, laid on the powder deck's table",
-      "size": [0.26, 0.02, 0.26],
-      "max": [200, 70, 30],
-      "hangs": true
-    },
     "coil": {
       "why": "on the depot walk and by the livery",
       "size": [
@@ -560,6 +536,25 @@
         120,
         70
       ]
+    },
+    "fire_stones": {
+      "why": "round every campfire, and the cold ones at the bluff perch and the wire gang's camp",
+      "size": [1.5, 0.21, 1.36],
+      "max": [860, 250, 140],
+      "near": [7, 24],
+      "hangs": true
+    },
+    "fire_logs": {
+      "why": "in every ring of stones, burnt through",
+      "size": [0.96, 0.26, 0.96],
+      "max": [280, 140, 40],
+      "hangs": true
+    },
+    "fire_coals": {
+      "why": "under the logs of a live fire",
+      "size": [0.43, 0.13, 0.46],
+      "max": [180, 90, 24],
+      "hangs": true
     }
   }
 }

@@ -36,6 +36,16 @@
       "why": "the red box at every shaft station and by the adit",
       "size": [0.99, 0.69, 0.62],
       "max": [600, 220, 72]
+    },
+    "cook_range": {
+      "why": "in Candlewick's cookhouse, under the pots",
+      "size": [2.42, 1.19, 1.14],
+      "max": [900, 300, 60]
+    },
+    "pot_stove": {
+      "why": "in the bunk room at Underhalt",
+      "size": [0.94, 1.46, 1.0],
+      "max": [800, 260, 80]
     }
   }
 }

@@ -24,6 +24,7 @@ import {
   picture, pigeonholes, put, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
 import { newel } from './porch';
+import { billsOnNail, chalkTally, climbers, crumpled, drunk, insulator, pencil, telegram, wallShelf } from './used';
 import { saloonKit } from './saloon';
 import { REACH, addSpot, type JobName } from './spots';
 
@@ -1331,6 +1332,11 @@ function telegraph(c: RoomCtx): void {
     for (const x of [-1.7, 0, 1.7]) for (const z of [-0.3, 0.3]) baulk(m, [x, 0, z], [x, 0.74, z], 0.08, 0.08, shade(col, 0.86), { caps: 0, seed: 2 });
     telegraphSet(m, 0.1, 0.788, 0.12);
     telegraphSet(m, -1.1, 0.788, 0.1);
+    // the message he was in the middle of, the two before it that would not do, and the coffee
+    telegram(m, -0.4, 0.797, 0.17, 0.16, 4);
+    pencil(m, -0.36, 0.801, 0.12, 2.1);
+    crumpled(m, -0.7, 0.785, 0.22, 3);
+    drunk(m, 1.06, 0.785, 0.16, shade(col, 1.15), 0.5);
     oilLamp(m, 0.75, 0.785, -0.15, 1.2);
     books(m, 1.4, 0.785, -0.1, 3, 7);
     pigeonholes(m, -0.4, 1.35, 9, 6, 4);
@@ -1351,7 +1357,40 @@ function telegraph(c: RoomCtx): void {
   c.light(-0.9, fl + 1.8, zb + 1.2, 7, 1.25);
   // ---- the clock the town sets itself by, and the map with the line on it
   put(m, 0, fl, zb, 0, () => clock(m, 1.9, 2.25));
-  put(m, hx, fl, 0, -Math.PI / 2, () => wallMap(m, -1.6, 1.75, 1.25, 0.88));
+  put(m, hx, fl, 0, -Math.PI / 2, () => {
+    wallMap(m, -1.6, 1.75, 1.25, 0.88);
+    // behind the counter: his coat and hat, a shelf of what the line eats, the wire it is mended with
+    pegs(m, -7.0, 1.66, 4, 11);
+    put(m, -5.55, 1.36, 0, 0, () => {
+      wallShelf(m, 0, 0, 1.15, 0.25, shade(0x6a4a30, 0.9));
+      for (let i = 0; i < 5; i++) insulator(m, -0.47 + i * 0.125, 0, 0.09 + 0.05 * (i % 2), i === 3 ? 0x8a9a94 : 0x3f8f86);
+      books(m, 0.28, 0, 0.12, 2, 31);
+      oilLamp(m, 0.46, 0, 0.12, 0.8);
+    });
+    billsOnNail(m, -5.95, 2.06, 0.02, 4, 5);
+    billsOnNail(m, -5.62, 2.04, 0.02, 8, 3);
+    telegram(m.push().translate(-5.24, 1.92, 0.02).rotate(Math.PI / 2, 0, 0.05), 0, 0, 0, 0, 7, 1.05);
+    m.pop();
+  });
+  // and across from it the board the line is kept on, with a lineman's irons beside it
+  put(m, -hx, fl, 0, Math.PI / 2, () => {
+    climbers(m, 5.2, 1.82);
+    put(m, 6.5, 1.72, 0, 0, () => {
+      slab(m, 0, 0, 0.012, 1.3, 0.92, 0.024, 0x24282a, 'Z', 0.06);
+      for (const s of [-1, 1]) {
+        slab(m, 0, s * 0.475, 0.018, 1.4, 0.05, 0.036, 0x6a4a30, 'xXyYZ', 0.15);
+        slab(m, s * 0.675, 0, 0.018, 0.05, 1.0, 0.036, 0x6a4a30, 'xXyYZ', 0.15);
+      }
+      slab(m, 0, -0.52, 0.045, 1.1, 0.018, 0.07, 0x6a4a30, 'xXyYZ', 0.15);
+      slab(m, 0.3, -0.5, 0.05, 0.07, 0.022, 0.018, 0xd8d2c4, 'xXYZ');
+      chalkTally(m, 0.12, -0.02, 0.026, 13, 0.8);
+      chalkTally(m, 0.12, -0.17, 0.026, 4, 0.8);
+      chalkTally(m, 0.12, -0.32, 0.026, 19, 0.8);
+    });
+  });
+  c.sign('Line open', -hx + 0.029, fl + 2.0, -6.5, Math.PI / 2, 1.16, 0.26, { bg: '#24282a', ink: '#d8d2c4', border: '#24282a' });
+  for (const [t, y] of [['Halt', 1.7], ['Underhalt', 1.55], ['Perdition', 1.4]] as const) c.sign(t, -hx + 0.029, fl + y, -6.18, Math.PI / 2, 0.52, 0.13, { bg: '#24282a', ink: '#c8c2b4', border: '#24282a' });
+  for (const [x, z, s] of [[-0.35, zb + 0.95, 5], [0.1, zb + 1.3, 8], [-1.6, zb + 1.2, 13]] as const) crumpled(m, x, fl, z, s, 0.05);
   // ---- out front: a bench, notices, a sack of mail
   put(m, -hx + 0.3, fl, -1.7, Math.PI / 2, () => {
     slab(m, 0, 0.45, 0, 1.6, 0.05, 0.4, 0x6a4a30, 'xXyYzZ', 0.15);

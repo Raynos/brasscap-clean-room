@@ -8,6 +8,8 @@ import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { LARIAT_ANCHORS, type LariatAnchor } from '../lariat';
 import type { KeepOut } from '../scatter';
+import { mbox } from '../props/joinery';
+import { fireRing } from '../props/town';
 import { cup } from './furniture';
 
 const SNAG = 0x8f8474; // sun-silvered juniper
@@ -71,27 +73,6 @@ function anchor(d: Dresser, a: LariatAnchor, i: number, keep: KeepOut[]): void {
   d.post(bx, gy, bz, 0.26, Math.max(0.9, (hy - gy) * 0.6));
   keep.push({ x: bx, z: bz, r: 2.2 });
 
-  // on top: somebody sat here a while, watching the bend
-  const tx = a.top[0] - ox * 1.6 - oz * 1.1;
-  const tz = a.top[2] - oz * 1.6 + ox * 1.1;
-  d.place(tx, tz, Math.atan2(ox, oz), (m) => {
-    for (let k = 0; k < 7; k++) {
-      const an = (k / 7) * 6.28;
-      m.blob(Math.cos(an) * 0.42, 0.06, Math.sin(an) * 0.42, 0.16, 0.11, 0.14, 5, 3, k % 2 ? STONE_D : shade(STONE_D, 0.7), 0);
-    }
-    m.blob(0, 0.03, 0, 0.3, 0.05, 0.3, 6, 3, 0x1c1814, 0);
-    m.rod([-0.25, 0.08, 0.1], [0.3, 0.12, -0.12], 0.045, 0.04, 5, 0x241c16, 0);
-    // a bedroll, a tin cup, a canteen
-    m.push().translate(-0.2, 0.13, -1.0).rotate(0, 0.3, Math.PI / 2);
-    m.cyl(0, -0.45, 0.45, 0, 0.14, 0.14, 8, 0x6a5a48, 0);
-    m.cyl(0, -0.3, -0.24, 0, 0.15, 0.15, 8, 0x3a2a1e, 0);
-    m.cyl(0, 0.24, 0.3, 0, 0.15, 0.15, 8, 0x3a2a1e, 0);
-    m.pop();
-    cup(m, 0.6, 0, 0.3, 2.2, true);
-    m.blob(0.75, 0.1, -0.5, 0.13, 0.05, 0.13, 6, 3, 0x4a3a2a, 0);
-  });
-  keep.push({ x: tx, z: tz, r: 1.6 });
-
   // at the foot: a cairn, a stake with the same red rag
   const fx = a.foot[0] + oz * 1.4;
   const fz = a.foot[2] - ox * 1.4;
@@ -114,6 +95,37 @@ function anchor(d: Dresser, a: LariatAnchor, i: number, keep: KeepOut[]): void {
   keep.push({ x: fx, z: fz, r: 1.2 });
 }
 
+/** Behind the lip of the bluff somebody sat a while, watching the bend. The bench falls away as steep as a roof, so they
+ * laid up its own flat stones and levelled a hearth on them. Local x runs along the bench, +z into the bank. */
+function perch(d: Dresser, keep: KeepOut[]): void {
+  const [x, y, z, yaw] = [361.7, 45.5, 308.35, 0.6435]; // (the rock's own height, off its triangles: heightAt is 0.6 m out here)
+  d.place(x, z, yaw, (m) => {
+    const stone = (i: number, sx: number, sy: number, sz: number, turn: number): void => {
+      m.push().translate(sx, sy, sz).rotate(0, turn + (hash1(i * 3.3) - 0.5) * 0.24, (hash1(i * 1.9) - 0.5) * 0.07);
+      mbox(m, 0, 0, 0, 0.44 + 0.14 * hash1(i * 7.1), 0.225, 0.32 + 0.1 * hash1(i * 2.7), shade(i % 3 ? STONE : STONE_D, 0.8 + 0.4 * hash1(i * 5.3)));
+      m.pop();
+    };
+    for (let c = 0; c < 5; c++) {
+      const sy = -0.13 - c * 0.22;
+      for (let k = 0; k < 3; k++) stone(c * 9 + k, (k - 1) * 0.5 + (c % 2 ? 0.12 : -0.1), sy, -0.56 - c * 0.02, 0);
+      for (const s of [-1, 1]) for (let k = 0; k < Math.min(2, 3 - c); k++) stone(c * 9 + 4 + k * 2 + s, s * (0.66 + c * 0.02), sy, -0.18 + k * 0.42, Math.PI / 2);
+    }
+    m.cyl(0, -0.3, -0.03, 0.02, 0.74, 0.7, 11, shade(STONE, 0.72), 0);
+    if (!fireRing(m, 0, -0.03, 0, 0.85)) for (let k = 0; k < 7; k++) m.blob(Math.cos(k * 0.9) * 0.42, 0.04, Math.sin(k * 0.9) * 0.42, 0.16, 0.11, 0.14, 5, 3, k % 2 ? STONE_D : shade(STONE_D, 0.7), 0);
+    cup(m, -0.62, -0.02, -0.42, 2.2, true);
+    // a bedroll along the bench, a canteen by its head
+    m.push().translate(-1.42, -0.4, 0.1).rotate(0, 0.12, Math.PI / 2);
+    m.cyl(0, -0.45, 0.45, 0, 0.14, 0.14, 8, 0x6a5a48, 0);
+    m.cyl(0, -0.3, -0.24, 0, 0.15, 0.15, 8, 0x3a2a1e, 0);
+    m.cyl(0, 0.24, 0.3, 0, 0.15, 0.15, 8, 0x3a2a1e, 0);
+    m.pop();
+    m.blob(0.62, 0.02, -0.44, 0.13, 0.05, 0.13, 7, 4, 0x4a3a2a, 0);
+  }, y);
+  d.solid(x, z, yaw, y, 0, -0.5, -0.12, 0.85, 0.47, 0.62);
+  keep.push({ x, z, r: 1.8 });
+}
+
 export function buildLariat(d: Dresser, keep: KeepOut[]): void {
   LARIAT_ANCHORS.forEach((a, i) => anchor(d, a, i, keep));
+  perch(d, keep);
 }

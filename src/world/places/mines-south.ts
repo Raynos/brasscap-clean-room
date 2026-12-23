@@ -14,6 +14,7 @@ import { POINTS, deckFrame, gantry, handWheel, shore, strip, wheelOfLamps } from
 import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
 import { WOOD, barrel, bench, crate, lanternBody, made, telegraphPole } from '../props/town';
 import { cup } from './furniture';
+import { bedding, boots } from './used';
 import { levelOf } from '../props/packs';
 import { nearestTrackS, trackFrame } from '../rail';
 import type { KeepOut } from '../scatter';
@@ -2379,9 +2380,9 @@ function bunk(m: MeshBuilder, x: number, y: number, z: number, yaw: number, seed
     for (const sz of [-1, 1]) tbox(m, 0, by + 0.09, sz * 0.41, 1.92, 0.16, 0.04, TIM);
     if (R(seed * 5 + k) > 0.22) {
       // a straw tick, a blanket thrown back, a pillow
-      m.box(-0.04, by + 0.09, 0, 1.76, 0.1, 0.72, 0x7a705c, 0);
-      m.box(0.3, by + 0.16, 0.02, 1.0 + 0.3 * R(seed + k), 0.05, 0.74, shade(BLANKETS[Math.floor(R(seed * 7 + k) * BLANKETS.length)]!, 0.9), 0);
-      m.box(-0.7, by + 0.18, 0, 0.3, 0.09, 0.46, 0xb8ae96, 0);
+      m.push().translate(0, by + 0.03, 0);
+      bedding(m, 1.82, 0.76, seed * 3 + k, shade(BLANKETS[Math.floor(R(seed * 7 + k) * BLANKETS.length)]!, 0.9), R(seed * 11 + k) < 0.3);
+      m.pop();
     } else {
       m.push().translate(0.5, by + 0.13, 0).rotate(0, 0.2, Math.PI / 2);
       m.cyl(0, -0.3, 0.3, 0, 0.1, 0.1, 6, BLANKETS[Math.floor(R(seed * 9) * BLANKETS.length)]!, 0);
@@ -2392,23 +2393,26 @@ function bunk(m: MeshBuilder, x: number, y: number, z: number, yaw: number, seed
   for (const sz of [-0.2, 0.2]) tbox(m, 1.03, 0.9, sz, 0.04, 1.8, 0.04, TIM);
   for (let k = 0; k < 4; k++) tbox(m, 1.03, 0.3 + k * 0.38, 0, 0.03, 0.03, 0.4, shade(PLANK, 0.9));
   // boots under it
-  m.box(-0.5 + 0.6 * R(seed), 0.09, 0.56, 0.11, 0.18, 0.26, 0x2a1e18, 0);
-  m.box(-0.34 + 0.6 * R(seed), 0.09, 0.6, 0.11, 0.18, 0.26, 0x2a1e18, 0);
+  boots(m, -0.42 + 0.6 * R(seed), 0, 0.6, 0.3 * R(seed * 3) - 0.1, seed);
   m.pop();
 }
 
 /** A pot-bellied stove with its pipe run up to pipeTop. */
 export function potStove(m: MeshBuilder, x: number, y: number, z: number, pipeTop: number): void {
-  for (let i = 0; i < 3; i++) m.rod([x + Math.cos(i * 2.094) * 0.3, y, z + Math.sin(i * 2.094) * 0.3], [x + Math.cos(i * 2.094) * 0.22, y + 0.2, z + Math.sin(i * 2.094) * 0.22], 0.03, 0.03, 4, IRON, 0.4);
-  m.cyl(x, y + 0.16, y + 0.22, z, 0.36, 0.36, 8, IRON, 0.4);
-  m.cyl(x, y + 0.22, y + 0.72, z, 0.25, 0.35, 8, 0x2a2624, 0.3);
-  m.cyl(x, y + 0.72, y + 1.12, z, 0.35, 0.24, 8, 0x322c28, 0.3);
-  m.cyl(x, y + 1.12, y + 1.18, z, 0.28, 0.28, 8, IRON, 0.4);
-  m.box(x, y + 0.6, z + 0.32, 0.24, 0.22, 0.05, FIRE, 0);
-  for (let k = 0; k < 3; k++) m.box(x - 0.08 + k * 0.08, y + 0.6, z + 0.35, 0.02, 0.24, 0.02, IRON, 0.4);
-  m.box(x, y + 0.36, z + 0.33, 0.2, 0.06, 0.04, EMBER, 0);
-  m.cyl(x, y + 1.18, pipeTop, z - 0.1, 0.075, 0.075, 6, IRON, 0.3);
-  m.cyl(x, y + 2.2, y + 2.28, z - 0.1, 0.09, 0.09, 6, 0x4a4642, 0.3);
+  // (art/mine: with the pipe's first length)
+  const there = made(m, 'pot_stove', x, y, z, 0);
+  if (!there) {
+    for (let i = 0; i < 3; i++) m.rod([x + Math.cos(i * 2.094) * 0.3, y, z + Math.sin(i * 2.094) * 0.3], [x + Math.cos(i * 2.094) * 0.22, y + 0.2, z + Math.sin(i * 2.094) * 0.22], 0.03, 0.03, 4, IRON, 0.4);
+    m.cyl(x, y + 0.16, y + 0.22, z, 0.36, 0.36, 8, IRON, 0.4);
+    m.cyl(x, y + 0.22, y + 0.72, z, 0.25, 0.35, 8, 0x2a2624, 0.3);
+    m.cyl(x, y + 0.72, y + 1.12, z, 0.35, 0.24, 8, 0x322c28, 0.3);
+    m.cyl(x, y + 1.12, y + 1.18, z, 0.28, 0.28, 8, IRON, 0.4);
+    m.box(x, y + 0.6, z + 0.32, 0.24, 0.22, 0.05, FIRE, 0);
+    for (let k = 0; k < 3; k++) m.box(x - 0.08 + k * 0.08, y + 0.6, z + 0.35, 0.02, 0.24, 0.02, IRON, 0.4);
+    m.box(x, y + 0.36, z + 0.33, 0.2, 0.06, 0.04, EMBER, 0);
+  }
+  m.cyl(x, y + (there ? 1.44 : 1.18), pipeTop, z - 0.1, 0.075, 0.075, 8, IRON, 0.3);
+  for (let h = y + 2.6; h < pipeTop - 0.4; h += 1.4) m.cyl(x, h, h + 0.07, z - 0.1, 0.09, 0.09, 8, 0x4a4642, 0.3);
   // the kettle
   if (made(m, 'coffee_pot', x + 0.08, y + 1.18, z + 0.12, 0.4)) return;
   m.blob(x + 0.08, y + 1.3, z + 0.02, 0.13, 0.11, 0.13, 6, 3, 0x1e1c1c, 0.4);

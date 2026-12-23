@@ -11,7 +11,8 @@ import { hash1 } from '../../core/noise';
 import type { Fence } from '../../physics/fence';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, crate, hitchingPost, lanternBody, trough } from '../props/town';
+import { WOOD, barrel, crate, fireRing, hitchingPost, lanternBody, trough } from '../props/town';
+import { coffeePot } from './furniture';
 import { house } from './homestead';
 import { shed } from './ranches';
 
@@ -1595,9 +1596,8 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
     m.pop();
     m.cyl(-2.3, 0, 0.1, 0.5, 0.36, 0.34, 8, CABLE, 0.3);
     m.cyl(-2.3, 0.1, 0.18, 0.5, 0.32, 0.3, 8, shade(CABLE, 1.3), 0.3);
-    for (let k = 0; k < 6; k++) m.blob(-0.6 + Math.cos(k * 1.05) * 0.42, 0.07, 2.4 + Math.sin(k * 1.05) * 0.42, 0.16, 0.11, 0.14, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.9), 0);
-    m.cyl(-0.6, 0.02, 0.26, 2.4, 0.11, 0.08, 6, 0x3a3e44, 0.6);
-    m.rod([-0.5, 0.2, 2.4], [-0.36, 0.26, 2.4], 0.014, 0.014, 3, 0x3a3e44, 0.6);
+    if (!fireRing(m, -0.6, 0, 2.4, 0.85)) for (let k = 0; k < 6; k++) m.blob(-0.6 + Math.cos(k * 1.05) * 0.42, 0.07, 2.4 + Math.sin(k * 1.05) * 0.42, 0.16, 0.11, 0.14, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.9), 0);
+    coffeePot(m, -0.6, 0.04, 3.2, 0.8);
     crate(m, -2.2, -0.9, 0, 0.6, 0.3);
     // a low wall of cap rock on the weather side
     for (let k = 0; k < 9; k++) block(m, -2.2 - (k % 2) * 0.1, 0.18 + (k % 3 === 2 ? 0.34 : 0), -1.9 - Math.floor(k / 1.5) * 0.42, 0.5, 0.36, 0.44, k * 3 + 1);
