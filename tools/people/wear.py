@@ -641,7 +641,7 @@ def collar(t, scarf, colour, spread=1.):
 HATS = dict(
     sheriff=dict(reach=94, roll=84, dip=13, tall=122, base=49, wave=4., pinch=.20, taper=32, rise=7, crease=17, dents=9),
     drifter=dict(reach=186, roll=9, dip=9, tall=78, base=47, wave=4., pinch=.02, taper=24, rise=3, crease=1, dents=0),  # broad and flat, dipping in front
-    slouch=dict(reach=116, roll=-46, dip=4, tall=86, base=50, wave=12., pinch=.16, taper=30, rise=4, crease=10, dents=9, plait=26))  # old and soft: Amos's
+    slouch=dict(reach=116, roll=-46, dip=4, tall=90, base=50, wave=12., pinch=.12, taper=28, rise=4, crease=6, dents=6, plait=26))  # old and soft: Amos's
 
 
 def hat(colour, band, style='sheriff', fine=1.):

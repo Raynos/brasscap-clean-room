@@ -377,7 +377,8 @@ def main(person, kind, work, out):
     hn = locks.N / np.linalg.norm(locks.N, axis=1, keepdims=True)
     locks.more['lock'][:, 2] = open_(locks.P, hn, off=2.6) ** .7 * step(-1, 9, skull_height(skull, locks.P)) ** .35
     if bares:
-        locks = joined([locks, hair.crown(skull, edge, style.get('seed', 5), style.get('grey', 1.))])
+        hat_ = joined([Piece(q.P, q.T) for q in felt[0][2 if hatted else 0:]])
+        locks = hair.inside(joined([locks, hair.crown(skull, edge, style.get('seed', 5), style.get('grey', 1.), who.get('white', 0.))]), skull, hat_.P, hat_.T)
     for q in sum(felt, []):
         q.more['color'][:, 3] = sky.open(q.P, q.N, off=2.)
         place(q, size)
