@@ -145,8 +145,8 @@ function coatMaterial() {
   const mat = fabric as unknown as MeshStandardNodeMaterial;
   if (mat.colorNode) {
     const p = positionGeometry;
-    const cloth = weave(vec2(p.x.sub(p.z.mul(0.7)), p.y).mul(6), WEAVE.canvas);
-    mat.colorNode = mat.colorNode.mul(cloth.b.sub(0.56).mul(0.96).add(1));
+    const cloth = weave(vec2(p.x.sub(p.z.mul(0.7)), p.y).mul(18), WEAVE.canvas);
+    mat.colorNode = mat.colorNode.mul(cloth.b.sub(0.56).mul(0.48).add(1));
   }
   return fabric;
 }
