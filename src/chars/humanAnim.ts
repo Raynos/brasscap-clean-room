@@ -1607,7 +1607,7 @@ export class HumanAnim {
     }
     rot[B.hips * 3 + 1] += spin;
     if (this.fight) {
-      this.fight.pose(rig, dt);
+      this.fight.pose(rig, dt, !!this.human.update);
       legW *= 1 - this.fight.planting;
     }
 
