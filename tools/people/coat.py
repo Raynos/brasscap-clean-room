@@ -48,8 +48,8 @@ class Globe:
 
 def opening(y):
     """half the turn the coat stands open in front, left and right: on the right it hangs behind the holster"""
-    left = np.interp(y, [.4, .9, 1.02, 1.2, 1.38, 1.5], [1.05, 1.02, .92, .62, .55, .5])
-    right = np.interp(y, [.4, .9, 1.02, 1.2, 1.38, 1.5], [1.9, 1.82, 1.30, .78, .58, .5])
+    left = np.interp(y, [.4, .9, 1.02, 1.2, 1.38, 1.5], [.98, .90, .80, .62, .52, .48])
+    right = np.interp(y, [.4, .9, 1.02, 1.2, 1.38, 1.5], [1.95, 1.90, 1.68, 1.08, .64, .48])
     return left, right
 
 
@@ -151,7 +151,7 @@ def coat(t, colour, level=0):
     rows, shade = [], []
     for j in range(k + 1):
         v = j / k
-        hang = 1.262 + .030 * np.cos(a * 2) + .010 * np.sin(a * 5)
+        hang = 1.268 + .012 * np.cos(a * 2) + .006 * np.sin(a * 5) + .062 * np.abs(np.sin(a)) ** 6  # (short over the arms, so they lift under it)
         lo = np.full(len(a), -.6)
         hi = np.full(len(a), 1.2)
         for _ in range(18):  # the slope that ends at the hem's height
@@ -170,6 +170,12 @@ def coat(t, colour, level=0):
     far, i = cKDTree(everything.P).query(F, k=20)
     f = 1 / (far + .012) ** 2
     w = (under[i] * f[..., None]).sum(1) / f.sum(1)[:, None]
+    # but it hangs from the upper chest: only the caps of the shoulders carry it with the arm, and those less than half way
+    arms = [5, 6, 7, 8, 9, 10]
+    share = w[:, arms].sum(1)
+    keep = .42 * step(.115, .20, np.abs(F[:, 0]))
+    w[:, arms] *= np.minimum(1, keep / np.maximum(share, 1e-6))[:, None]
+    w[:, CHEST] += 1 - w.sum(1)
     out.append(sheet(rows, colour * 1.04, 'canvas', .9, t, both=True, shade=np.concatenate(shade), W=w))
     # the big collar, turned half up
     d, neck = t.neck_drum, None

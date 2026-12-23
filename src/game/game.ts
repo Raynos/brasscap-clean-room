@@ -48,6 +48,7 @@ import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, newGame, nukeLegacySaves, readSave } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
+import { lookFor } from '../chars/looks';
 import { drifterOf } from '../story/drifters';
 import { Story } from '../story/story';
 
@@ -190,7 +191,10 @@ export class Game {
     const saved = q.has('new') ? null : readSave(defaultStorage(), undefined, g.worldStamp);
     // which of the three drifters: from the save, or as just chosen on the siding (front.ts)
     const pick = q.get('drifter') ?? saved?.data?.flags.drifter;
-    g.player = new Player(physics, g.gfx.scene, pick == null ? undefined : drifterOf(pick).look);
+    const look = pick == null ? undefined : drifterOf(pick).look;
+    // `?courier`: the first drifter in the body of V3 (docs/v3/build/people.md)
+    const body = q.has('courier') && !Number(pick ?? 0) ? await (await import('../chars/folk/folk')).makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter') }) : undefined;
+    g.player = new Player(physics, g.gfx.scene, look, body);
     g.cam = new CameraRig(g.gfx.camera, physics);
     g.cam.plants = new PlantLens(g.world.group, g.world.dresser);
     // what the director judges a picture by: everything built (plants fade of themselves, lens.ts)
@@ -440,6 +444,7 @@ export class Game {
     const partner = this.rpg.talkPartner;
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
+    this.player.human.update?.(dt, this.gfx.camera);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
     this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;

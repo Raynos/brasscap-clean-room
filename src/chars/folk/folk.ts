@@ -6,6 +6,7 @@ import { Rig } from '../rig';
 import type { Humanoid } from '../humanoid';
 import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
+import { buildWeapon } from '../weapons';
 import { Face, Soft } from './face';
 import { geometry, loadFolk, type FolkFile } from './file';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
@@ -35,6 +36,8 @@ export class Folk implements Humanoid {
   private levels: Record<Level, THREE.SkinnedMesh[]> = { near: [], mid: [], far: [] };
   private softs: Record<Level, Soft[]> = { near: [], mid: [], far: [] };
   readonly h: any;
+  /** the revolver that waits in the holster: shown while the holster's bone says it is there */
+  readonly iron = buildWeapon('revolvers').mesh;
 
   constructor(readonly file: FolkFile, o: FolkOpts = {}) {
     const { info } = file;
@@ -73,18 +76,16 @@ export class Folk implements Humanoid {
     this.sockets = {
       handR: socket(B.handR, 0.012, -0.085, 0.03, Math.PI / 2),
       handL: socket(B.handL, -0.012, -0.085, 0.03, Math.PI / 2),
-      hip: socket(B.thighR, -0.1, 0.005, 0.0, Math.PI / 2),
+      hip: socket(B.thighR, -0.126, 0.002, -0.023, Math.PI / 2), // (where game/body-draw.ts reaches for it)
       back: socket(B.chest, 0.01, -0.13, -0.245),
       head: socket(B.head, 0, 0.1, 0),
     };
+    this.sockets.hip.add(this.iron);
+    // (the barrel is a hand longer than the pouch)
+    this.iron.scale.z = 0.78;
     this.face = new Face(info, o.seed ?? 1);
     this.face.update(0);
     castsDynamic(this.root);
-  }
-
-  /** close the right hand: 0 as it hangs, 1 a fist */
-  fist(shut: number): void {
-    this.face.grip[1] = shut;
   }
 
   /** where the eyes are now, in the world */
@@ -97,6 +98,10 @@ export class Folk implements Humanoid {
   update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null): void {
     const head = this.rig.bones[B.head]!;
     this.root.updateWorldMatrix(true, true);
+    this.iron.visible = this.parts.guns > 0 && this.rig.bones[B.gunR]!.scale.x > 0.5;
+    // a hand hangs half curled, and shuts on what it is given
+    const q = 1 - Math.exp(-dt * 40);
+    for (const [i, s] of [this.sockets.handL, this.sockets.handR].entries()) this.face.grip[i] = this.face.grip[i]! + ((s.children.length ? 1 : 0.28) - this.face.grip[i]!) * (dt ? q : 1);
     _m.copy(head.matrixWorld).invert();
     this.h.toHead.value.copy(_m);
     const far = this.eyes(_eye).distanceTo(camera.position);
@@ -137,5 +142,5 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  return new Folk(await loadFolk(id), o);
+  return new Folk(await loadFolk(id, o.tier === 'phone'), o);
 }

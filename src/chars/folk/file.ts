@@ -89,15 +89,16 @@ function picture(url: string, colour: boolean): Promise<THREE.Texture> {
   return got;
 }
 
-export async function loadFolk(id: string, base = '/people'): Promise<FolkFile> {
+/** `small`: the lines of the face and the hair at half size, as a phone takes them */
+export async function loadFolk(id: string, small = false, base = '/people'): Promise<FolkFile> {
   const [raw, color, detail, locks] = await Promise.all([
     fetch(`${base}/${id}.bin`).then((r) => {
       if (!r.ok) throw new Error(`${base}/${id}.bin: ${r.status}`);
       return r.arrayBuffer();
     }),
     picture(`${base}/${id}-color.webp`, true),
-    picture(`${base}/${id}-detail.webp`, false),
-    picture(`${base}/locks.webp`, false),
+    picture(`${base}/${id}-detail${small ? '-s' : ''}.webp`, false),
+    picture(`${base}/locks${small ? '-s' : ''}.webp`, false),
   ]);
   const n = new DataView(raw).getUint32(0, true);
   const info = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))) as FolkInfo;

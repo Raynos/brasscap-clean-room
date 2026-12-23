@@ -6,7 +6,7 @@ and shows one column of locks.png. Hair that lies under a hat is not made.
 import numpy as np
 
 from kit import Piece, grid, joined
-from mesh import raster
+from mesh import normals, raster
 
 C = np.array([0, 12., -84])  # the middle of the skull
 
@@ -111,7 +111,32 @@ def wedge(line, out, width, own, grey, high=.45):
     return p.flat(planes)
 
 
-def tied_back(skull, hat, seed=5, planes=False, size=1., bun=True, loose=8, grey=1., curl=1., near=0., full=1.):
+def shell(f, lift=11.):
+    """the body of the hair: the painted scalp itself, raised off the skull, thin at its edge and full above the ears. `f`: the flesh"""
+    P = f.P
+    x, y, z = np.abs(P[:, 0]), P[:, 1], P[:, 2]
+    front = np.interp(y, [-44, -10, 0, 25, 40, 52, 60, 75], [-46, -43, -39, -27, -8, 14, 30, 90]) - z
+    low = y - np.interp(z, [-150, -122, -106, -96, -60, -52, -44], [-80, -76, -58, 5, 5, -38, -44])
+    d = np.minimum(front, low)
+    ok = (d > -1) & (np.round(f.more['part'][:, 0] * 255) == 0) & (y < 75)
+    t = f.T[ok[f.T].all(1)]
+    used, t = np.unique(t, return_inverse=True)
+    t = t.reshape(-1, 3)
+    q, k = P[used], np.clip(d[used] / 17, 0, 1)
+    out = q - C
+    out /= np.linalg.norm(out, axis=1, keepdims=True)
+    # long soft waves, running back and a little down
+    run = -q[:, 2] * .09 + q[:, 1] * .02
+    wave = np.sin(q[:, 1] * .30 + 1.6 * np.sin(run) + .4) * 1.5 + np.sin(q[:, 1] * .62 + 2.2 * np.sin(run * .8 + 1)) * .7
+    up = (k * (2 - k)) ** .8
+    A = q + out * (.25 + up * lift + wave * k)[:, None]
+    p = Piece(A, t, normals(A, t), f.U[used], {n: v[used] * (1 - up)[:, None] for n, v in f.moves.items()}, **{n: v[used].copy() for n, v in f.more.items()})
+    p.more['part'][:, 3] = np.clip(k * 3, 0, 1)
+    p.turns = {n: v[used] * 0 for n, v in f.turns.items()}
+    return p
+
+
+def tied_back(skull, hat, seed=5, planes=False, size=1., bun=True, loose=8, grey=1., curl=1., near=0., full=1., shell=False):
     """hair swept back over the ears into a low bun: how Sheriff Larkin wears it. `hat(P)` is the height of the hat's edge over a place"""
     r = np.random.default_rng(seed)
     out, greys = [], grey
@@ -157,6 +182,8 @@ def tied_back(skull, hat, seed=5, planes=False, size=1., bun=True, loose=8, grey
         for side in (1, -1):
             # a close layer first, then fuller locks over it, then the fine ones at the edge of the face
             for layer, (many, lift, width, cols) in enumerate(((22, 3.5, 27, (0, 1, 2)), (19, 8.0, 24, (0, 1, 2)), (16, 12., 19, (1, 2, 3)), (12, 14.5, 13, (3, 4)))):
+                if shell:  # the painted shell is the body of it: only the fine locks lie on top
+                    many, lift = (0, 12, 14, 15)[layer], lift + 1.5
                 for i in range(many):
                     a = 45 + (178 - 45) * ((i + r.uniform(.1, .9)) / many) ** 1.1
                     el = np.interp(a, [45, 60, 90, 178], [17, 27, 26, 20]) + r.normal(0, 2.4) - layer * 1.5
@@ -168,6 +195,15 @@ def tied_back(skull, hat, seed=5, planes=False, size=1., bun=True, loose=8, grey
                 a = np.interp(e, [-13, 0, 20], [64, 54, 45]) - near + r.normal(0, 1.3)
                 g = float(np.clip(r.beta(1.3, 2.2), .05, .9))
                 add(*lay(a * side, e, (2.5 + i % 3 * 3.0) * full, r.uniform(10, 17), r.choice((1, 2, 3, 3, 4)), g, wave=1.6))
+            # the nape's own hair is drawn up and back into the knot
+            for i in range(16 if shell else 0):
+                a = np.linspace(92, 172, 16)[i] + r.normal(0, 2)
+                e = np.interp(a, [92, 110, 135, 172], [-14, -26, -36, -40]) + r.normal(0, 2) + (i % 2) * 9
+                q = curve([[a, e], [a + (172 - a) * .45, e * .85 - 4], [172, -39 + r.normal(0, 3)]], 11)
+                d = way(q[:, 0] * side, q[:, 1])
+                s = np.linspace(0, 1, 11)
+                line = C + d * (skull(d) + 2.5 + 7 * np.sin(np.pi * np.clip(s * .8 + .1, 0, 1)) + (i % 2) * 2)[:, None]
+                add(line, d, r.uniform(17, 25) * np.interp(s, [0, .2, 1], [.8, 1, .6]), r.choice((0, 1, 2)), float(np.clip(r.beta(1.1, 4), .03, .6)))
             # what has worked loose hangs by the cheek
             for i in range(loose):
                 x0 = way(np.array([r.uniform(46 - near, 66 + (loose > 8) * 24)]), np.array([r.uniform(30, 42)]))[0] * [side, 1, 1]
@@ -177,7 +213,7 @@ def tied_back(skull, hat, seed=5, planes=False, size=1., bun=True, loose=8, grey
                 f, p = r.uniform(4, 6.5), r.uniform(0, 6.3)
                 line = top + np.stack([side * (9 * np.sin(s * 2.0) + 2.4 * curl * (np.sin(s * f * curl ** .5 + p) - np.sin(p)) * s), -L * s ** 1.15, -6 * s + 4.5 * curl * (np.sin(s * f * curl ** .5 * .8 + p + 1) - np.sin(p + 1)) * s - 9 * s * s], 1)
                 out_ = np.tile([side * .8, 0, .6], (11, 1))
-                own = strip(line, out_, r.uniform(5, 9) * (1.9 if loose > 8 and i % 3 else 1), r.choice((3, 4, 5) if loose > 8 and i % 3 else (5, 6)), r.uniform(), float(r.uniform(.1, .7)) * grey, across=1, bend=0)
+                own = strip(line, out_, r.uniform(5, 9) * (1.9 if loose > 20 and i % 3 else 1), r.choice((3, 4, 5) if loose > 20 and i % 3 else (5, 6)), r.uniform(), float(r.uniform(.1, .7)) * grey, across=1, bend=0)
                 out.append(own)
     if not knot:
         return joined(out)

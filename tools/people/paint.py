@@ -101,20 +101,31 @@ def main(person, sheet, head, out):
         _, _, deep = raster(np.c_[pq[:, :2] * [1, -1], np.ones(len(P))] @ M, pq[:, 2], T, im.width, im.height)
         hidden = sample(np.where(deep < -1e8, -999, deep), xy) - p[:, 2]
         face = turn(nor.reshape(-1, 3), deg)[:, 2]
-        wall = gaussian_filter((np.abs(a - grey).max(2) < .06).astype(np.float32), 2.5)
+        wall = gaussian_filter((np.abs(a - grey).max(2) < .09).astype(np.float32), 4.5)
         x0, y0, x1, y1 = box
         edge = np.minimum.reduce([xy[:, 0] - x0, xy[:, 1] - y0, x1 - xy[:, 0], y1 - xy[:, 1]])
-        trust = step(.3, .05, sample(wall, xy)) * step(.2, .75, face) ** 1.4 * step(5, 1.5, hidden) * step(2, 12, edge)
+        trust = step(.2, .03, sample(wall, xy)) * step(.2, .75, face) ** 1.4 * step(5, 1.5, hidden) * step(2, 12, edge)
         trust, c = trust.reshape(S, S).astype(np.float32), sample(a, xy).reshape(S, S, 3).astype(np.float32)
         tone[view] = np.median(c[cheek & (trust > .3)], 0)
         c *= tone[main_] / tone[view]
+        if view != main_:  # the light falls a little differently in each view: its broad part follows the main one
+            both = np.minimum(trust, trusts[main_]) * (nor[..., 2] > .2)
+            top, low_ = np.zeros_like(c), np.zeros_like(c)
+            for s_, f_ in ((40, 1.), (120, .05), (400, .002)):
+                m_ = gaussian_filter(both, s_)[..., None]
+                top += f_ * soft(firsts * both[..., None], s_) + 0 * m_
+                low_ += f_ * soft(c * both[..., None], s_)
+            c = c * np.clip(top / np.maximum(low_, 1e-7), .6, 1.6)
+        else:
+            firsts = c.copy()
         w = trust * {'front': 1.5, 'quarter': 1., 'side': 1.}[view]
         if view != main_:  # the eyes, nose and mouth come from the front alone, so nothing is seen twice
-            wide = 47 + 11 * step(-4, 6, pos[..., 1]) * step(34, 22, pos[..., 1])  # (and the brows to their tails)
+            wide = 54 + 9 * step(-4, 6, pos[..., 1]) * step(34, 22, pos[..., 1])  # (and the brows to their tails)
             w = w * (1 - .985 * np.exp(-((pos[..., 0] / wide) ** 6)) * step(-85, -45, pos[..., 2]) * step(-128, -112, pos[..., 1]))
         if view != main_:  # hair the sheet shows over the neck and behind the ear is not skin: our own locks hang there
             lum_ = (c @ np.array([.3, .59, .11], np.float32)) / (tone[main_] @ np.array([.3, .59, .11], np.float32))
-            back = np.maximum(step(-66, -84, pos[..., 2]) * step(4, -14, pos[..., 1]), step(-36, -46, pos[..., 1]) * step(-38, -50, pos[..., 2]))
+            top_ = (-34, -52) if who.get('painted hair') else (4, -14)
+            back = np.maximum(step(-66, -84, pos[..., 2]) * step(*top_, pos[..., 1]), step(-36, -46, pos[..., 1]) * step(-38, -50, pos[..., 2]))
             w = w * (1 - back * step(.62, .45, gaussian_filter(lum_, 5)))
             # (nor is the grey wall that shows at the edge of the neck)
             w = w * (1 - step(-60, -75, pos[..., 1]) * step(2.0, 1.5, gaussian_filter(c[..., 0], 3) / np.maximum(gaussian_filter(c[..., 1], 3), .01)))
@@ -169,11 +180,13 @@ def main(person, sheet, head, out):
     colour = colour * (1 - lidrim[..., None] * .75) + c * np.array([.80, .60, .56], np.float32) * lidrim[..., None] * .75
     # the hair at the edge of the face stays as painted; over the skull it is the ground under the locks
     hairline = who.get('hairline', 56)
-    scalp = np.maximum(step(hairline + 6, hairline + 24, y + step(30, 70, x) * 22), step(-66, -92, z) * step(-78, -50, y) * step(60, 48, np.abs(y - 0) * 0 + 40))
+    scalp = np.maximum(step(hairline + 6, hairline + 24, y + step(30, 70, x) * 22), step(-66, -92, z) * step(*(np.interp(z, [-130, -95, -70], [-104, -84, -76]) + np.array([0, 22]).reshape(2, *[1] * np.ndim(z))), y) * step(60, 48, np.abs(y - 0) * 0 + 40))
     lug = (x > 66 * who.get('size', 1)) & (y > -58) & (y < 22) & (z > -104)
     scalp = gaussian_filter((scalp * ~lug).astype(np.float32), 5)
     root = np.array(who['root'], np.float32)
     streak = gaussian_filter(rng.normal(size=(S, S)).astype(np.float32), (40, 1.6))
+    if who.get('painted hair'):  # the sheet's own hair stays: a raised shell of it lies under the locks
+        scalp = scalp * (1 - known * step(-112, -92, z) * step(.03, .10, np.abs(colour - run).max(2)))
     colour = colour * (1 - scalp[..., None] * .9) + root * (1 + .5 * (streak / streak.std()).clip(-1.5, 2))[..., None] * scalp[..., None] * .9
     # ---- the lines of the face, read off the paint as height
     light = np.log(np.maximum(colour @ lum, .004))
