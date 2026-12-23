@@ -245,7 +245,8 @@
         if (rd) {
           // along the roofs, toward whichever end of the car is farther
           g.train.toLocal(rd, pl.pos, c);
-          const k = c.z > (rd.front + rd.rear) / 2 ? -1 : 1;
+          // (never forward off the engine's cab: that way is a round boiler, and the ground)
+          const k = rd === g.train.vehicles[0] || c.z > (rd.front + rd.rear) / 2 ? -1 : 1;
           go(Math.sin(rd.yaw) * k, Math.cos(rd.yaw) * k);
         } else {
           side = -side;
