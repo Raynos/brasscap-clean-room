@@ -19,8 +19,11 @@ was no real one.
   far, held calm in the lowest 6 m. `?rock=plain` and `?rock=calm` still work.
 - The train's bore and Underhalt are one rock, in blocks with clefts between,
   with twice the lanterns.
-- Five grounds of their own, with nothing more to download: the Stage Road,
-  Boot Hill, the Needles, the Lazy K, the Sorrow's banks.
+- Seven grounds of their own, with nothing more to download: the Stage Road,
+  Boot Hill, the Needles, the Lazy K, the Sorrow's banks, east of town, the
+  High Rim.
+- The stair to the Mission Gate stands on rock, not on ten metres of courses.
+- The plain hides what lies under it: no bushes hang over the canyon.
 - `tools/world/look.mjs` fails if a shader is refused, or hands on more than
   15 values from corner to pixel. The card's limit is 16.
 

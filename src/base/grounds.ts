@@ -1,6 +1,7 @@
 // @ts-nocheck
-// Five grounds of their own. The Stage Road, Boot Hill, the Needles, the Lazy K and the Sorrow's banks lay on one floor of
-// red earth and pebbles, and without a landmark in view nobody could say where they stood. Each has a soil now (its own
+// Seven grounds of their own. The Stage Road, Boot Hill, the Needles, the Lazy K, the Sorrow's banks, the country east of
+// town and the High Rim lay on one floor of red earth and pebbles, and without a landmark in view nobody could say where
+// they stood. Each has a soil now (its own
 // colour, for the road and the packed earth on it too) and marks no other has. They are drawn from the two textures the
 // ground reads already: nothing more to download. A place's marks are only worked out where it is.
 //
@@ -8,6 +9,8 @@
 //   Boot Hill        dark grave earth turned in plots, bone-pale grit
 //   the Needles      bare slickrock: ribs of rose and cream that sweep and cut each other off, sand in the hollows
 //   the Lazy K       brown corral earth, pocked by hooves, straw trodden in
+//   east of town     red sand the wind has laid in ripples, dark crust between
+//   the High Rim     pale caprock in broken flags, thin gold earth and needles in the joints
 //   the Sorrow       grey river clay, cracked in plates where it dries, wet and dark by the water, blue pebbles
 import { If, abs, cos, dot, float, floor, fract, length, max, mix, sin, smoothstep, step, vec2, vec3 } from 'three/tsl';
 import { RIVER_Y } from '../world/layout';
@@ -19,6 +22,8 @@ const SOIL = {
   slick: srgb(196, 128, 100),
   corral: srgb(116, 76, 50),
   clay: srgb(134, 122, 112),
+  sand: srgb(186, 98, 66),
+  cap: srgb(182, 152, 124),
 };
 /** An oval on the mesa, 1 in it and 0 past its edge; the edge wanders by some metres, for no soil ends on a line. */
 const oval = (wp: any, x: number, z: number, rx: number, rz: number, wander: any) =>
@@ -32,6 +37,9 @@ export function groundsAt(wp: any, sky: any) {
     graves: oval(wp, 148, 228, 50, 46, wander).toVar(),
     slick: oval(wp, 442, 48, 84, 74, wander).toVar(),
     corral: oval(wp, 428, 250, 74, 52, wander).toVar(),
+    sand: oval(wp, 338, 104, 82, 76, wander).mul(fall(290, 300, wp.y)).toVar(),
+    // (a tableland: all that lies high in the south)
+    cap: smoothstep(296, 312, wp.y).mul(smoothstep(330, 372, wp.z.add(wander.mul(90)))).toVar(),
     clay: fall(30, 38, wp.y).mul(smoothstep(0.12, 0.3, sky)).toVar(),
   };
 }
@@ -44,7 +52,7 @@ export function soilOf(g: any, c: any, k: any) {
 }
 /** How many of the country's own stones lie there: none on bare rock, few in a corral. */
 export const stonesOf = (g: any) =>
-  float(1).sub(g.slick.mul(0.95)).sub(g.corral.mul(0.85)).sub(g.graves.mul(0.7)).max(0);
+  float(1).sub(g.slick.mul(0.95)).sub(g.corral.mul(0.85)).sub(g.graves.mul(0.7)).sub(g.sand.mul(0.75)).sub(g.cap.mul(0.6)).max(0);
 
 /** The marks of each place, on `alb`. `flat`: how level and loose it lies here; `road`: how much a road; `far`: metres off. */
 export function groundMarks(g: any, wp: any, alb: any, gloss: any, D: any, flat: any, road: any, far: any) {
@@ -104,7 +112,7 @@ export function groundMarks(g: any, wp: any, alb: any, gloss: any, D: any, flat:
     const bed = sin(t.mul(0.62)).mul(0.6).add(sin(t.mul(0.23).add(1.3)).mul(0.4)).mul(0.5).add(0.5);
     alb.assign(mix(alb, mix(srgb(178, 104, 84), srgb(214, 160, 124), smoothstep(0.15, 0.85, bed)), k.mul(mid.mul(0.3).add(0.3))));
     // the ribs on them: a lit brow, a dark foot
-    const rib = fract(t.mul(1.55).add(N(wp.xz.div(9)).b.mul(0.7))).toVar();
+    const rib = fract(t.mul(1.55).add(N(wp.xz.div(11)).g.mul(0.9))).toVar();
     const brow = fall(0.0, 0.16, rib).mul(near);
     const foot = smoothstep(0.7, 0.95, rib).mul(near);
     alb.mulAssign(float(1).add(brow.mul(0.24).mul(k)));
@@ -156,6 +164,42 @@ export function groundMarks(g: any, wp: any, alb: any, gloss: any, D: any, flat:
     const show = fall(7, 24, far);
     alb.assign(mix(alb, srgb(226, 180, 96), hay.mul(strewn).mul(k).mul(show).mul(0.9)));
     alb.assign(mix(alb, srgb(190, 142, 78), strewn.mul(k).mul(float(1).sub(show.mul(0.65))).mul(0.4)));
+  });
+
+  on(g.sand, () => {
+    const k = g.sand.mul(flat).mul(float(1).sub(road.mul(0.8))).toVar();
+    // the wind's ripples, a hand apart, square to it; they fork and lose themselves
+    const t = dot(wp.xz, vec2(0.83, 0.56)).add(N(wp.xz.div(31)).g.mul(1.5)).add(N(wp.xz.div(5.7).add(0.3)).r.mul(0.22)).toVar();
+    const wave = fract(t.mul(5.2)).toVar();
+    const laid = smoothstep(0.34, 0.52, N(wp.xz.div(29).add(0.66)).g).toVar();
+    const fine = fall(9, 30, far);
+    alb.mulAssign(fall(0.0, 0.4, wave).mul(0.12).mul(laid).mul(k).mul(fine).add(1));
+    alb.mulAssign(mix(vec3(1), vec3(0.84, 0.76, 0.8), smoothstep(0.55, 0.95, wave).mul(laid).mul(k).mul(fine)));
+    // long low drifts, paler on their backs
+    const drift = sin(t.mul(0.55).add(N(wp.xz.div(71)).r.mul(5))).mul(0.5).add(0.5);
+    alb.assign(mix(alb, srgb(214, 134, 86), smoothstep(0.45, 0.95, drift).mul(k).mul(0.4)));
+    // between them the old crust, dark and knobbed
+    const crust = float(1).sub(laid).mul(smoothstep(0.42, 0.6, N(wp.xz.div(2.1)).b)).toVar();
+    alb.mulAssign(mix(vec3(1), vec3(0.82, 0.74, 0.76), crust.mul(k).mul(mid)));
+  });
+
+  on(g.cap, () => {
+    const k = g.cap.mul(flat).mul(float(1).sub(road.mul(0.7))).toVar();
+    // flags of the cap bed, a metre or two across, each its own grey or cream
+    const p = wp.xz.add(N(wp.xz.div(9)).rg.sub(0.5).mul(0.8)).div(25).toVar();
+    const flag = D(p).toVar();
+    const bare = smoothstep(0.4, 0.58, N(wp.xz.div(33).add(0.07)).g).toVar();
+    alb.mulAssign(flag.g.sub(0.5).mul(0.3).mul(bare).mul(k).mul(mid).add(1));
+    alb.mulAssign(mix(vec3(1), vec3(0.62, 0.55, 0.6), smoothstep(0.55, 0.95, flag.r).mul(bare).mul(k).mul(mid)));
+    alb.mulAssign(max(D(p.add(sun.mul(0.0016))).r.sub(flag.r), 0).mul(bare).mul(k).mul(near).mul(0.3).add(1));
+    // lichen on some of them, grey-green, in rosettes
+    const moss = smoothstep(0.62, 0.72, N(wp.xz.div(1.7).add(0.4)).g).mul(smoothstep(0.5, 0.62, N(wp.xz.div(12)).r)).mul(bare);
+    alb.assign(mix(alb, srgb(136, 142, 112), moss.mul(k).mul(mid).mul(0.6)));
+    // where no flag lies bare, thin gold earth with the pines' needles on it
+    const earth = float(1).sub(bare).toVar();
+    alb.assign(mix(alb, srgb(168, 112, 66), earth.mul(k).mul(0.6)));
+    const s = smoothstep(0.52, 0.7, N(vec2(wp.x.mul(0.8).add(wp.z.mul(0.6)).div(0.5), wp.z.mul(0.8).sub(wp.x.mul(0.6)).div(3.1))).b);
+    alb.mulAssign(mix(vec3(1), vec3(0.72, 0.58, 0.54), s.mul(earth).mul(k).mul(near).mul(0.7)));
   });
 
   on(g.clay, () => {

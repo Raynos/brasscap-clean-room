@@ -145,9 +145,13 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
 - no entry | the train's bore and Underhalt are one rock in the bake: blocks of
   6 to 8 m, each with a tilted face and a tone, a cleft between two
   (`density.ts` `hewnBlock`) | up to 3.4 m back into the rock, never forward
-- no entry | five grounds of their own (`src/base/grounds.ts`): a soil and marks
-  each for the Stage Road, Boot Hill, the Needles, the Lazy K and the Sorrow's
-  banks, from the two textures the ground already reads | soil 0.9, roads 0.7
+- no entry | seven grounds of their own (`src/base/grounds.ts`): a soil and marks
+  each for the Stage Road, Boot Hill, the Needles, the Lazy K, the Sorrow's
+  banks, east of town and the High Rim, from the two textures the ground
+  already reads | soil 0.9, roads 0.7
+- no entry | under the stair to the Mission Gate the butte's own rock, built at
+  the start (`src/world/places/crag.ts`): columns 0.8 to 4 m, courses 1.3 m,
+  each third one soft, the bands at the shader's heights | 0.2 to 1 m out
 
 ## State of the loop
 
