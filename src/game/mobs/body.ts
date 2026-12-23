@@ -19,6 +19,7 @@ import { riderPost } from '../horse-logic';
 import { forwardSeat } from '../../chars/gait';
 import { QueenFoe } from './queen-foe';
 import type { Attack } from './types';
+import type { Physics } from '../../physics/physics';
 
 export interface Body {
   readonly root: THREE.Object3D;
@@ -426,7 +427,8 @@ export class CreatureBody implements Body {
     this.c.die();
   }
 
-  update(dt: number): void {
+  update(dt: number, distance = Infinity): void {
+    if (this.c instanceof Wyrm && this.c.canyon) this.c.canyon.distance = distance;
     if (this.walks) {
       const h = Math.min(dt, 1 / 30);
       const to = this.over * 1.35;
@@ -577,9 +579,11 @@ export class RiderBody implements Body {
   }
 }
 
-export function buildBody(def: EnemyDef, seed: number): Body {
+export function buildBody(def: EnemyDef, seed: number, floor?: Pick<Physics, 'groundY'>): Body {
   if (def.brain === 'rider') return new RiderBody(def, seed);
   if (def.rig === 'humanoid') return new HumanBody(def, seed);
   if (def.id === 'boss_silver_queen') return new QueenFoe();
-  return new CreatureBody(def, seed);
+  const body = new CreatureBody(def, seed);
+  if (body.c instanceof Wyrm && body.c.canyon) body.c.canyon.floor = floor;
+  return body;
 }
