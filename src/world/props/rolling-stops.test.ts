@@ -7,6 +7,9 @@ import { npcSpot, SCRIPT_SPOTS, TOWN_SPOTS } from '../../game/rpg/logic';
 import { poi } from '../pois';
 import { MeshBuilder } from '../../chars/build';
 import { Dresser } from '../dress';
+import { unpackGeometry } from '../geometry-packet';
+import { Hinges } from '../hinges';
+import { POINTS, setPoints } from '../underhalt-points';
 import { platform } from '../places/halt';
 import { loadPacksFromDisk } from './packs.node';
 import { shapeOf } from './packs';
@@ -55,6 +58,30 @@ it('rests all four baggage tyres on the curved Halt platform at every level', ()
   }
 });
 
+it('drops the platform semaphore and exchanges the red and green glass even when the points precede the scenery', () => {
+  const hinges = new Hinges();
+  setPoints(hinges, 1);
+  const d = new Dresser({ addBox() {}, addCylinder() {}, addHull() {}, addTrimesh() {} }, { heightAt: () => 20 });
+  stationEquipment(d, 775, 1);
+  const cell = d.prepare().cells.find(c => c.leaves?.some(s => s.key === POINTS.signal))!;
+  const parts = cell.leaves!.filter(s => s.key === POINTS.signal);
+  expect(parts).toHaveLength(3);
+  const [arm, danger, clear] = parts;
+  const mesh = new Mesh(unpackGeometry(cell.shape));
+  hinges.bindSpans(parts, mesh);
+  const pos = mesh.geometry.getAttribute('position');
+  function height({ start, end }: typeof arm) {
+    const ys = Array.from({ length: end - start }, (_, i) => pos.getY(start + i));
+    return Math.max(...ys) - Math.min(...ys);
+  }
+  for (const t of [1, 0, 1]) {
+    setPoints(hinges, t);
+    expect(height(arm) > 1).toBe(!!t);
+    expect(height(danger) > 0.2).toBe(!t);
+    expect(height(clear) > 0.2).toBe(!!t);
+  }
+});
+
 it.each([-1, 1] as const)('keeps the boarding strip and station door clear of freight on side %i', side => {
   const halt = side < 0;
   const s = halt ? nearestTrackS(264, 206) : nearestTrackS(317, 478);
@@ -66,7 +93,8 @@ it.each([-1, 1] as const)('keeps the boarding strip and station door clear of fr
   };
   const shapes: ((x: number, z: number) => number)[] = [];
   const geometry: MeshBuilder[] = [];
-  const d: Pick<Dresser, 'place' | 'far' | 'post' | 'solid' | 'ground'> = {
+  const d: Pick<Dresser, 'place' | 'far' | 'post' | 'solid' | 'ground' | 'hinges'> = {
+    hinges: new Hinges(),
     ground: { heightAt: () => centre.y },
     place(x, z, yaw, build, y = centre.y) {
       const m = new MeshBuilder().translate(x, y, z).rotate(0, yaw, 0);
