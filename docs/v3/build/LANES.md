@@ -45,3 +45,28 @@ same in under 400 words. Report failures as plainly as successes.
 |        |      | fights, duels, lariat, weapons in the hand            |
 | Story  | 5305 | data/quests, quests, rpg, scenes, dialogue, audio,    |
 |        |      | saves, happenings                                     |
+
+## Five more lanes, from 22 December, evening
+
+Jake asked for up to ten. These five take their files over from the lanes
+above; the older lanes keep everything not named here.
+
+| Lane   | Port | Owns                                                  |
+|--------|-----:|-------------------------------------------------------|
+| Town   | 5306 | world/houses, world/layout, world/places: buildings,  |
+|        |      | porches, shop rooms, the saloon, Main Street          |
+| Props  | 5307 | world/props, the model importer, `art/`: every pack   |
+|        |      | of loose things, their page, placing by data          |
+| Scenes | 5308 | the scene director's stage and all 15 cutscenes, the  |
+|        |      | title screen, the zone map                            |
+| Sound  | 5309 | audio: music, effects, ambience, the voice mix        |
+| Judge  | 5310 | docs/v3/checks, the simulated phone runs, playing.    |
+|        |      | Writes findings, never game code                      |
+
+- World keeps rock, light, sky, ground, rails, water, scatter and culling.
+- Story keeps quests, script, saves, the bot and recording the voices.
+- Ten lanes share 18 cores. Run one heavy job at a time (bake, whole suite,
+  browser), run only the tests you touched while working, and the whole suite
+  once before you report. Slow is not broken: retry before you call a fault.
+- Never `pkill -f` a pattern: it has killed other lanes' work. Stop only a
+  process or browser session you started, by its PID or session name.
