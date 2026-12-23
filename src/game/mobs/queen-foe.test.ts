@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { QUEEN_SIZE } from '../../chars/queenBody';
-import { BORE, boreRoom } from '../queen-logic';
+import { BORE, boreRoom, boreRound } from '../queen-logic';
 import { LUNGE, QueenFoe, biteAt } from './queen-foe';
 import type { Attack } from './types';
 
@@ -106,6 +106,24 @@ describe('the Queen bites', () => {
     f.setSunk(1);
     run(f, 1.1);
     expect(f.body.mesh.visible).toBe(false);
+    f.dispose();
+  });
+});
+
+describe('the lens under the rock', () => {
+  it('stands as far round as the timbers allow, wherever they are on the roof', () => {
+    for (let x = -1.4; x <= BORE.cross; x += 0.1) {
+      const a = boreRound(x);
+      expect(x + Math.sin(a) * BORE.arm * 1.08).toBeLessThanOrEqual(BORE.elbow + 1e-6);
+      expect(a).toBeGreaterThan(0.35);
+    }
+  });
+  it('sees her teeth come down in front of whoever stood still, and inside the mark', () => {
+    const f = new QueenFoe();
+    f.bore(true);
+    f.strikeAt(new THREE.Vector3(0, 4.07, 0), v.set(0, 4.07, -12), 0);
+    expect(f.mark.z).toBeLessThan(-0.8);
+    expect(-f.mark.z).toBeLessThan(BITE.kind === 'aoe' ? BITE.radius : 0);
     f.dispose();
   });
 });

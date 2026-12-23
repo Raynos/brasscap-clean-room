@@ -58,7 +58,7 @@ function game(r: Rig): { g: Game; u: Unstuck; pl: Player } {
     physics: r.ph,
     terrain: { heightAt: r.probe.heightAt },
     player: pl,
-    state: { dead: false, save: { discovered: [] } },
+    state: { dead: false, save: { discovered: [], quests: {} } },
     cam: { yaw: 0, arrive() {}, director: { cutTo() {} } },
   } as unknown as Game;
   const u = new Unstuck(g);

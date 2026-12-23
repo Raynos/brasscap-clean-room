@@ -65,7 +65,11 @@ const mirror = (rough: any) => {
 
 let made: Record<string, any> = {};
 /** One material of each kind: they share a program. (Kinds with their own handles are made afresh.) */
-const once = (k: string, f: () => any) => (made[k] ??= f());
+const once = (k: string, f: () => any) => {
+  const m = made[k] ??= f();
+  m.userData.kept = true;
+  return m;
+};
 
 export const flesh = (): any =>
   once('flesh', () => {

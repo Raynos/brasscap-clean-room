@@ -26,7 +26,7 @@ export interface MobHost {
   /** Deal a blow to the player; false if it was dodged or out of reach. */
   hurtPlayer(m: Mob, mult: number, o?: { knockback?: number; kind?: 'melee' | 'shot' | 'blast' }): boolean;
   /** Paint a warning on the ground (world space); `frame` carries it on a moving deck. */
-  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null): void;
+  warn(x: number, y: number, z: number, radius: number, seconds: number, frame?: THREE.Object3D | null, deck?: number): void;
   bomb(m: Mob, from: THREE.Vector3, to: THREE.Vector3, fuse: number, radius: number, mult: number): void;
   spit(m: Mob, from: THREE.Vector3, vel: THREE.Vector3, radius: number, mult: number, gravity: number): void;
   hazard(m: Mob, h: Hazard): void;
@@ -60,6 +60,8 @@ export interface MobFrame {
   maxZ: number;
   /** Footprints (local x/z centre and half extents) of things on the deck to walk round: crates, a cupola. */
   solids?: readonly FrameSolid[];
+  /** Half the width of the deck a blow is painted on, where that is narrower than the blow (a roof). */
+  deck?: number;
   /** World velocity of the frame, if what is thrown from it should carry it (the Queen pacing the train). */
   vel?: THREE.Vector3;
 }
@@ -118,6 +120,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const CORPSE_LIES = 6;
 const CORPSE_SINKS = 3.2;
 /** Height of the feeler that stops a walker at a wall, metres over the feet. */
+/** How far under its own spot a boss will step down, m. */
+const BOSS_FLOOR = 2.5;
 const KNEE = 0.55;
 
 export class Mob implements MobView {
@@ -410,12 +414,12 @@ export class Mob implements MobView {
       const c = a.at === 'self' ? this.pos : this.to;
       if (a.at === 'self') this.to.copy(this.pos);
       this.toWorld(_a.copy(c));
-      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null);
+      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
       this.body.strikeAt?.(this.to, this.pos, this.yaw);
       this.body.attack(a);
     } else if (a.kind === 'erupt') {
       this.toWorld(_a.copy(this.to));
-      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null);
+      this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
     } else this.body.attack(a);
     return true;
   }
@@ -524,9 +528,9 @@ export class Mob implements MobView {
     return armourFactor(this.plate, this.sundered ? this.splitArmor : 0, pierce);
   }
 
-  /** Bleed `total` over `seconds` (a second cut adds to the first). */
+  /** Bleed `total` over `seconds` (a second cut adds to the first). What cannot be hurt now cannot be cut. */
   cut(total: number, seconds: number): void {
-    if (this.dead) return;
+    if (this.dead || this.invulnerable || this.burrowed) return;
     this.bleed += total;
     this.bleedT = Math.max(this.bleedT, seconds);
     if (this.dripT <= 0) this.dripT = Math.min(1, seconds);
@@ -606,7 +610,8 @@ export class Mob implements MobView {
 
   /** What it has bled since last asked (0 most frames): the manager takes it off and shows it. */
   bled(dt: number): number {
-    if (this.bleedT <= 0 || this.dead) return 0;
+    // (behind a shield or under the ground an old wound waits)
+    if (this.bleedT <= 0 || this.dead || this.invulnerable || this.burrowed) return 0;
     this.bleedT -= dt;
     this.dripT -= dt;
     const last = this.bleedT <= 1e-6;
@@ -996,7 +1001,9 @@ export class Mob implements MobView {
         this.skirt = -this.skirt;
       }
     }
-    if (gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || (!this.burrowed && this.roofed)) {
+    // (a boss keeps to the floor it fights on: the Deacon went down the side of his butte a step at a time)
+    const off = !!this.def.boss && !this.burrowed && gy < this.home.y - BOSS_FLOOR && gy < this.pos.y;
+    if (off || gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || (!this.burrowed && this.roofed)) {
       // a drop, or rock hanging too low to walk under: stay put (`roofed` is a walker's; a burrower
       // goes under the rock, and the flag it surfaced with would hold it there)
       this.blocked = true;

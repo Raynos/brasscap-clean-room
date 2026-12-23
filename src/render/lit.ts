@@ -6,6 +6,10 @@ import * as THREE from 'three';
 
 /** The baked sky-visibility probe volume: the terrain loads it, the base reads it (src/base/light.ts). */
 export const lighting = {
+  /** The height the sun reaches down to over each column, and the ground there (world/haze.ts). */
+  uSunLine: { value: null as THREE.Texture | null },
+  uSunLineO: { value: new THREE.Vector2() },
+  uSunLineInv: { value: new THREE.Vector2(1, 1) },
   uProbe: { value: null as THREE.Texture | null },
   uProbeO: { value: new THREE.Vector3() },
   uProbeInv: { value: new THREE.Vector3(1, 1, 1) },
@@ -38,6 +42,24 @@ export interface LitOpts {
   emissiveStrength?: number;
   depthWrite?: boolean;
 }
+
+/**
+ * The room nearest the camera that a body can walk into (world/places/rooms.ts sets it): a box in
+ * the world, and how much of the sky's fill gets to its front and to its back. The probes stand ten
+ * metres apart and know nothing of roofs. The base reads it (src/base/light.ts `roofed`).
+ */
+export const indoors = {
+  mid: new THREE.Vector3(0, -9999, 0),
+  half: new THREE.Vector3(),
+  /** From its middle toward its front, over half its depth: its dot with an offset is -1 at the back wall, 1 at the door. */
+  front: new THREE.Vector3(),
+  /** x at the front, y at the back. */
+  fill: new THREE.Vector2(1, 1),
+  /** The colour of that light once it has been round the walls. */
+  tint: new THREE.Vector3(1, 1, 1),
+  /** What the sun is multiplied by in there: an eye used to a dim room sees a window's light on its floor as bright and gold. */
+  beam: new THREE.Vector3(1, 1, 1),
+};
 
 /** Lighting for things held in first person, set by whoever owns the view model. */
 export const hand = { sun: { value: 1 }, key: { value: new THREE.Vector3(0, 1, 0) } };

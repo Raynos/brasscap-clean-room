@@ -136,6 +136,130 @@ def shell(f, lift=11.):
     return p
 
 
+def curling(skull, hat, seed=5, many=120, grey=1., curl=1., low=(-30, -46), start=74, full=1., whiskers=0, planes=False):
+    """hair that falls in loose curls from under a hat, over the ears and down to the nape; and side-whiskers, if asked for.
+    `low`: where the ends lie before the ear and at the back, in degrees; `start`: how far round from the face it begins"""
+    r = np.random.default_rng(seed)
+    out = []
+
+    def add(line, d, w, column, g, across=2):
+        keep = line[:, 1] < hat(line) - 1
+        if keep.sum() < 3:
+            return
+        k = np.arange(np.nonzero(keep)[0][0], len(line))
+        v = k / (len(line) - 1)
+        out.append(strip(line[k], d[k], w[k], column, r.uniform(), float(np.clip(g, .03, .95)) * grey, across=across, v0=v[0] * .9 + .02, v1=.96))
+    for side in (1, -1):
+        for i in range(many // 2):
+            layer = i % 3
+            a = start + (181 - start) * ((i + r.uniform()) / (many // 2)) ** .95
+            e1 = np.interp(a, [start, 110, 180], [low[0], low[1] + 4, low[1]]) + r.normal(0, 5) + layer * 7
+            n = 13
+            s = np.linspace(0, 1, n)
+            az = a + (r.normal(4, 7)) * s
+            el = np.interp(s, [0, .3, 1], [36, 24, e1])
+            d = way(az * side, el)
+            f, p = r.uniform(5.5, 9) * curl ** .5, r.uniform(0, 6.3)
+            swing = (4.2 * curl * (.25 + s))[:, None]
+            across_ = way(az * side + 90 * side, 0 * el)
+            base = C + d * skull(d)[:, None]
+            # close under the hat, full below it; and past the widest of the skull it hangs, for the neck goes in and hair does not
+            under = np.clip((np.minimum(hat(base), 60) - base[:, 1]) / 34, 0, 1)
+            lift = full * (1.5 + under * (2 + 4.5 * layer + 9 * np.sin(np.pi * np.clip(s * .9, 0, 1)) + 6 * s ** 3))
+            line = base + d * lift[:, None]
+            k = int(np.argmax(line[:, 1] < -26)) if (line[:, 1] < -26).any() else n
+            if k < n:
+                fall = np.linalg.norm(np.diff(way(az * side, np.interp(s, [0, .3, 1], [36, 24, e1])), axis=0), axis=1)[k - 1:].cumsum() * 88
+                line[k:] = line[k - 1] + np.stack([side * .10 * fall, -fall, 0 * fall], 1)[:n - k]
+            line = line + d * (2.6 * curl * np.cos(s * f + p) * s)[:, None] + across_ * swing * np.sin(s * f + p)[:, None]
+            # it stands clear of the ear it passes over
+            line[:, 0] += side * 9 * np.clip(1 - np.hypot(line[:, 1] + 16, line[:, 2] + 76) / 42, 0, 1) ** .7
+            line[:, 1] += 5 * curl * s ** 4
+            # (a close layer of broad locks, and finer ones over it)
+            add(line, d, r.uniform(*((15, 22), (9, 15), (6, 11))[layer]) * np.interp(s, [0, .15, .7, 1], [.8, 1, .9, .45]), r.choice(((1, 2), (2, 3, 4), (3, 4, 5, 6))[layer]), r.normal(.55, .13) + .12 * (a < 100), across=2 if layer == 0 else 1)
+        for i in range(whiskers // 2):
+            # from before the ear, down the cheek to the corner of the jaw, combed down and out
+            t = r.uniform() ** .8
+            y = 18 - 92 * t + r.normal(0, 3)
+            z = np.interp(t, [0, .4, 1], [-50, -42, -33]) + r.uniform(-14, 13) * (.4 + .6 * t)
+            q = np.array([side * 60., y, z]) - C
+            x0 = q / np.linalg.norm(q)
+            root = C + x0 * (skull(x0) - .5)
+            n = 9
+            s = np.linspace(0, 1, n)[:, None]
+            L = r.uniform(20, 40) * (1 - .2 * t)
+            f, p = r.uniform(6, 10), r.uniform(0, 6.3)
+            down = np.array([side * r.uniform(.05, .55), -1, r.uniform(-.55, .40)])
+            line = root + x0 * (8 * np.sin(s * np.pi * .62) + 3 * (i % 3)) + down * L * s + np.array([0, 0, 1.]) * 3.2 * curl * np.sin(s * f + p) * s + x0 * 2.6 * curl * np.cos(s * f + p) * s
+            add(line, np.tile(x0, (n, 1)), r.uniform(5, 11) * np.interp(s[:, 0], [0, .3, 1], [.8, 1, .5]), r.choice((3, 4, 5, 6)), r.uniform(.55, .95), across=1)
+    return joined(out)
+
+
+def tangle(skull, hat, seed=5, many=470, grey=1., full=1., high=46., band=None, planes=False):
+    """a high tangle of short black coils over a head-scarf, and what the scarf lets out below it. `band(az)`: the middle of
+    the scarf and half its width; `high`: how far the hair stands off the crown, millimetres"""
+    r = np.random.default_rng(seed)
+    out = []
+
+    def stand(az, el):
+        """how deep the hair is over a place of the skull"""
+        d = way(az, el)
+        y = (C + d * float(skull(d)))[1]
+        mid, half = band(az)
+        a = abs((az + 180) % 360 - 180)
+        up = np.clip((y - mid - half * .55) / 26, 0, 1) ** .6
+        down = np.clip((mid - half * .6 - y) / 12, 0, 1) * (a > 72)
+        return y - mid, full * max(up * high * (.72 + .28 * np.clip((y - mid) / 60, 0, 1)), down * 13)
+    # a dark cushion of it first, so that no skull shows between the coils
+    n, k = 40, 13
+    lump = lambda a, e: 1 + .13 * np.sin(a * .11 + 2.1 * np.sin(e * .09)) + .11 * np.sin(e * .23 + a * .07)
+
+    def cushion(u, v):
+        az, el = u * 360 - 180, -30 + 120 * v
+        dy, deep = stand(az, el)
+        d = way(az, el)
+        return C + d * (float(skull(d)) + (deep * .66 * lump(az, el) if deep > 1 else -3.))
+    P, T, N, U = grid(n, k, cushion)
+    if (N * (P - C)).sum() < 0:
+        T, N = T[:, ::-1], -N
+    ok = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) > 1e-6
+    d = P - C
+    along = np.cross(np.tile([0, 1., 0], (len(P), 1)), d)
+    along /= np.linalg.norm(along, axis=1, keepdims=True) + 1e-6
+    hairy = np.linalg.norm(d, axis=1) - skull(d) > 1
+    T = T[ok]
+    out.append(Piece(P, T[hairy[T].any(1)], N, U * [6, 3], lock=np.tile([8 / 255, .3, .45, .04], (len(P), 1)), along=along))
+    made_, tries = 0, 0
+    while made_ < many and tries < many * 20:
+        tries += 1
+        az, el = r.uniform(-180, 180), np.degrees(np.arcsin(r.uniform(-.55, 1)))
+        dy, deep = stand(az, el)
+        if deep < 5 or (dy < 0 and r.uniform() < .35):
+            continue
+        made_ += 1
+        above = dy > 0
+        d = way(az, el)
+        # a coil: it leaves the cushion outward, and winds a turn or two about its own line
+        e1 = np.cross(d, r.normal(size=3))
+        e1 /= np.linalg.norm(e1)
+        e2 = np.cross(d, e1)
+        lean = d + .55 * e1 * r.uniform(-1, 1) + .55 * e2 * r.uniform(-1, 1) + np.array([0, .30 if above else -.55, 0])
+        lean /= np.linalg.norm(lean)
+        b1 = np.cross(lean, r.normal(size=3))
+        b1 /= np.linalg.norm(b1)
+        b2 = np.cross(lean, b1)
+        n = 11
+        s = np.linspace(0, 1, n)
+        th = r.uniform(0, 6.3) + s * r.uniform(7, 12) * r.choice((-1, 1))
+        R = r.uniform(4.5, 8.5) * (1 if above else .7) * np.interp(s, [0, .25, 1], [.5, 1, .75])
+        L = r.uniform(16, 34) * (1 if above else .5)
+        root = C + d * (float(skull(d)) + deep * r.uniform(.45, .80))
+        round_ = b1 * np.cos(th)[:, None] + b2 * np.sin(th)[:, None]
+        line = root + lean * (L * s)[:, None] + round_ * R[:, None]
+        out.append(strip(line, round_ + .2 * lean, r.uniform(4.5, 8) * np.interp(s, [0, .3, .8, 1], [.8, 1, .9, .4]), r.choice((3, 4, 5, 6)), r.uniform(), float(np.clip(r.beta(1.2, 3.5), .02, .8)) * grey, across=1, bend=.1, v0=.1, v1=.96))
+    return joined(out)
+
+
 def tied_back(skull, hat, seed=5, planes=False, size=1., bun=True, loose=8, grey=1., curl=1., near=0., full=1., shell=False):
     """hair swept back over the ears into a low bun: how Sheriff Larkin wears it. `hat(P)` is the height of the hat's edge over a place"""
     r = np.random.default_rng(seed)

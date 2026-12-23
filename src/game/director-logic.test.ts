@@ -76,6 +76,15 @@ describe('a foe is not hidden behind the drifter', () => {
     expect(partSwing(0.05, SWING.far + 1, 4.3, 1).swing).toBe(0);
   });
 
+  it('stands at least so far round a big one, near or far, on the side asked for', () => {
+    for (const dist of [2, 6, 14, 40])
+      for (const side of [-1, 1] as const) {
+        const { swing } = partSwing(0, dist, 4.1, side, 0.53);
+        expect(swing * side).toBeLessThanOrEqual(-0.53 + 1e-9);
+        expect(swing * side).toBeGreaterThanOrEqual(-SWING.most);
+      }
+  });
+
   it('holds the side he is on until he is well across', () => {
     expect(partSwing(-0.2, 3, 4.3, 1).side).toBe(1);
     expect(partSwing(-0.5, 3, 4.3, 1).side).toBe(-1);
