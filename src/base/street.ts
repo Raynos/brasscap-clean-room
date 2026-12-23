@@ -99,9 +99,9 @@ const skyIn = (wp: any, mid: any, long: number, pool: any) => {
 const wagonPool = (wp: any) => inPool(acrossTrack(wp).add(HALF), wp.z.sub(POOL.z), POOL);
 const wetBed = (pool: any) => float(1).sub(pool.z.mul(0.5)).mul(float(1).sub(pool.x.mul(0.97)));
 
-// The narrow flat between the two grades, 3.54 m across and 7.72 m
+// The narrow flat between the two grades, 3.34 m across and 7.54 m
 // along the Halt frame. Take the heavy work only inside its small box.
-const HOLLOW = { x: 263.882, z: 216.831, wide: 0.7, long: 1.54 };
+const HOLLOW = { x: 263.863, z: 216.56, wide: 0.60, long: 1.39 };
 export const nearHollow = (wp: any) => abs(wp.x.sub(HOLLOW.x)).lessThan(2.2)
   .and(abs(wp.z.sub(HOLLOW.z)).lessThan(2.2)).and(abs(wp.y.sub(20.18)).lessThan(0.24));
 const hollowOffset = (wp: any) => {
@@ -127,10 +127,12 @@ export const poolSky = Fn(([wp]: any) => {
     // Broken light beneath the station door, seen from across the tracks.
     // In the level water the streak points back towards the doorway.
     const along = dot(q, vec2(0.812, 0.584));
-    const across = dot(q, vec2(-0.584, 0.812)).add(sin(along.mul(35)).mul(0.045));
-    const light = fall(0.07, 0.32, abs(across)).mul(fall(0.32, 0.81, abs(along)))
-      .mul(sin(along.mul(48)).mul(0.23).add(0.7)).mul(smoothstep(0, 3, cameraPosition.z.sub(wp.z)));
-    c.assign(mix(sky, vec3(1.9, 0.81, 0.18), light).mul(pool.x));
+    const ripple = sin(along.mul(31).add(q.y.mul(2))).add(sin(along.mul(72)).mul(0.42));
+    const across = dot(q, vec2(-0.584, 0.812)).add(ripple.mul(0.037));
+    const light = fall(0.055, 0.17, abs(across)).mul(fall(0.19, 0.76, abs(along)))
+      .mul(ripple.mul(0.18).add(0.65)).mul(smoothstep(0, 3, cameraPosition.z.sub(wp.z)));
+    const dusk = mix(sky, vec3(0.17, 0.08, 0.095), smoothstep(0.42, 1, pool.y).mul(0.68));
+    c.assign(mix(dusk, vec3(1.72, 0.72, 0.17), light).mul(pool.x));
   });
   return c;
 });
