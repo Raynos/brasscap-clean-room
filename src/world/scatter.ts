@@ -1194,6 +1194,15 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     steer(431.6, 233.2, Math.PI * 0.96, 'graze');
     steer(435.8, 233.5, -1.9, 'stand');
     steer(429.82, 234.2, 2.94, 'lie');
+    // Authored coats by the hitching rail and in the first shaded stall.
+    const yard: Stock[] = [];
+    for (const [x, z, yaw, scale, hide, pattern] of [
+      [425.45, 258.3, 2.02, 1.052, 0x924024, 2],
+      [429.65, 271.95, Math.PI, 1, 0x46251d, 0],
+    ] as const) {
+      yard.push({ x, y: g.heightAt(x, z), z, yaw, scale, pose: 'stand', old: false, hide, pattern });
+      claim(x, z, 1.55);
+    }
     // bunches on open ground: x, z, head count, how far they have spread
     for (const [bx, bz, n, spread] of [
       [425, 254, 5, 7],
@@ -1215,6 +1224,8 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
         got++;
       }
     }
+    cattle.push(...yard);
+    count('steer', yard.length);
   }
 
   dressHerd(d, cattle);
