@@ -2,7 +2,8 @@
 """Turn the music model's takes into the game's score: loops cut on bars, in two layers, in files a player can count in.
 
   score.py look [track ...]              measure every take: loop, tempo, key, faults (nothing written)
-  score.py stems [track ...]             split the chosen take into tune and drums (Demucs, MIT; takes the shared lock)
+  score.py motif <job>/<seed> ...        where the whistle's figure (long, short, short, long) is in a take's tune
+  score.py stems [track ...]          split the chosen take into tune and drums (Demucs, MIT; takes the shared lock)
   score.py build                         public/audio/<track>.mp3, <track>-d.mp3 and src/audio/score.json
   score.py try <name> <job>/<seed> ...   a candidate as docs/v3/build/choices/sound/<name>.mp3, under 400 KB
 
@@ -251,6 +252,50 @@ def build():
     print(f"all: {total / 1e6:.2f} MB")
 
 
+def tune_of(x, sr):
+    """The line on top, as notes: [(start s, seconds, MIDI number)]. A guess: the strongest voice between C4 and D6."""
+    m = librosa.effects.harmonic(librosa.resample(x.mean(1), orig_sr=sr, target_sr=22050), margin=2)
+    hop, lo = 256, 60
+    C = np.abs(librosa.cqt(m, sr=22050, hop_length=hop, fmin=librosa.midi_to_hz(lo), n_bins=12 * 4 * 3, bins_per_octave=36))
+    n = 26 * 3
+    # a note is as strong as itself and its first two overtones
+    s = C[:n] + 0.5 * C[36 : 36 + n] + 0.3 * C[57 : 57 + n]
+    p = np.round(s.argmax(0) / 3).astype(int) + lo
+    loud_ = s.max(0)
+    p = np.array([int(np.median(p[max(0, i - 6) : i + 7])) for i in range(len(p))])
+    p[loud_ < np.median(loud_) * 0.35] = 0
+    out, i = [], 0
+    while i < len(p):
+        j = i
+        while j < len(p) and p[j] == p[i]:
+            j += 1
+        if p[i] and (j - i) * hop / 22050 > 0.09:
+            out.append((i * hop / 22050, (j - i) * hop / 22050, int(p[i])))
+        i = j
+    return out
+
+
+def motif(x, sr):
+    """Where the whistle's figure is in the tune: long, short, short, long, each note higher than the last."""
+    t = tune_of(x, sr)
+    found = []
+    for q in zip(t, t[1:], t[2:], t[3:]):
+        at, d = [n[0] for n in q], [n[1] for n in q]
+        gaps = [at[1] - at[0], at[2] - at[1], at[3] - at[2]]
+        up = [n[2] for n in q]
+        if gaps[0] > 1.5 * max(gaps[1:]) and max(gaps[1:]) < 1.8 * min(gaps[1:]) and d[3] > 1.4 * max(gaps[1:]) and max(gaps) < 3:
+            found.append((round(at[0], 1), " ".join(NOTES[n % 12] for n in up), up[0] < up[1] < up[2] < up[3]))
+    return found
+
+
+def figure(take):
+    x, sr = sf.read(RAW / f"{take}.wav", always_2d=True)
+    f = motif(x, sr)
+    print(f"{take}: long short short long {len(f)} times, rising {sum(u for *_, u in f)} times")
+    for at, n, up in f:
+        print(f"  {at:5.1f} s  {n}{'  rising' if up else ''}")
+
+
 def candidate(name, take):
     x, sr = sf.read(RAW / f"{take}.wav", always_2d=True)
     i, peak, _ = lufs(x, sr)
@@ -274,6 +319,9 @@ if __name__ == "__main__":
         stems(rest)
     elif cmd == "build":
         build()
+    elif cmd == "motif":
+        for t in rest:
+            figure(t)
     elif cmd == "try":
         for n, t in zip(rest[::2], rest[1::2]):
             candidate(n, t)

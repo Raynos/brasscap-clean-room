@@ -67,7 +67,7 @@ export async function bench() {
       if (process.env.BENCH_BARE) job = { ...job, bare: true };
       const r = await ask(`bench.render(${JSON.stringify(name)}, ${JSON.stringify(job)})`);
       if (r.errors.length) console.log(`${name}: ${r.errors.length} errors, first ${r.errors[0]}`);
-      return `${OUT}${name}.wav`;
+      return `${OUT}${name}.wav${process.env.BENCH_BYTES ? `  held ${(r.peak / 1e6).toFixed(1)} MB at most, made ${(r.made / 1e6).toFixed(1)} MB` : ''}`;
     },
     async close() { clearInterval(awake); P.close(); await closeSession('bc-bench'); await server.close(); },
   };

@@ -36,9 +36,18 @@ export interface Job {
 
 type Buses = Partial<Record<string, GainNode>>;
 
+/** Bytes of decoded sound: the most the engine says it held at once, and all it ever made (an old engine cannot say). */
+let peak = 0;
+let made = 0;
+
 async function render(job: Job): Promise<Float32Array[]> {
   dice(job.seed ?? 7);
   const ctx = new OfflineAudioContext(2, Math.ceil(job.secs * SR), SR);
+  const create = ctx.createBuffer.bind(ctx);
+  ctx.createBuffer = (ch, n, rate) => {
+    made += ch * n * 4;
+    return create(ch, n, rate);
+  };
   const eng = new Engine(ctx as unknown as AudioContext);
   await (eng as unknown as { ready?: Promise<unknown> }).ready;
   // without the recordings: what is written in code, alone
@@ -100,6 +109,7 @@ async function render(job: Job): Promise<Float32Array[]> {
       }
     }
     eng.update();
+    peak = Math.max(peak, (eng as unknown as { stats?: () => { bytes?: number } }).stats?.().bytes ?? 0);
   };
   const hz = job.hz ?? 30;
   run(0);
@@ -130,15 +140,15 @@ async function send(name: string, ch: Float32Array[]): Promise<void> {
   await fetch(`/__wav/${encodeURIComponent(name)}`, { method: 'POST', body: f.buffer });
 }
 
-/** Bytes of sound held decoded by the engine that was made last (what it counts itself, or its noise and rooms). */
 Object.assign(window, {
   bench: {
     SFX_NAMES, LOOP_NAMES,
     async render(name: string, job: Job) {
       const t = performance.now();
+      made = peak = 0;
       const ch = await render(job);
       await send(name, ch);
-      return { name, took: Math.round(performance.now() - t), errors: audioErrors.map(String) };
+      return { name, took: Math.round(performance.now() - t), peak, made, errors: audioErrors.map(String) };
     },
   },
 });
