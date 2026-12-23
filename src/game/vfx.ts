@@ -831,7 +831,7 @@ export class Vfx {
    * to the lens), smoke that hangs for a second, a wink of light. `smoke` false: fired from the
    * drifter's own hands in first person, a hand from the eye.
    */
-  muzzle(at: THREE.Vector3, dir: THREE.Vector3, power = 1, smoke = true, gun = ''): void {
+  muzzle(at: THREE.Vector3, dir: THREE.Vector3, power = 1, smoke: boolean | 'none' = true, gun = ''): void {
     const own = !smoke;
     const dist = at.distanceTo(this.eye);
     const rifle = gun === 'lever' || gun === 'buffalo' || gun === 'rifle';
@@ -848,7 +848,9 @@ export class Vfx {
     // it was sand-coloured on sand, and eight frames of firing showed none. It is cut from flat pale
     // facets of its own.) His own leaves the barrel a hand's breadth across and is thinned to nothing
     // within an arm's length of the lens, so no puff ever blanks the view.
-    if (smoke) this.smoke(at, dir, Math.round(3 * power), 0.06 * power, 0.25 * power, 3.4, 0.36, 0.9);
+    // ('none': whoever fired it brings a smoke of their own)
+    if (smoke === 'none') void 0;
+    else if (smoke) this.smoke(at, dir, Math.round(3 * power), 0.06 * power, 0.25 * power, 3.4, 0.36, 0.9);
     else this.smoke(_b.copy(at).addScaledVector(dir, 0.35), dir, Math.round(4 * power), 0.03 * power, 0.13 * power, 5, 0.34, 1.5);
     // (sparks from a barrel a hand from the eye are specks, not the lamps they would be at their size across the street)
     const near = THREE.MathUtils.clamp(dist / 6, 0.14, 1);

@@ -149,6 +149,9 @@ export class TownLife {
   }
 
   /** Put a line over a drifter's head for a few seconds. */
+  /** A stretch of street to be kept empty, while it is: where one at a spot goes to be out of it, or null (duels). */
+  clear: ((p: P) => P | null) | null = null;
+
   sayFor(d: Drifter, text: string): void {
     d.tag.bark = text;
     d.barkLeft = 4;
@@ -227,7 +230,7 @@ export class TownLife {
         // Keep returns staggered even if the last shot came long after the first.
         if (fight) f.wait = .24 * ((f.seed-401) % 13);
         else f.wait -= dt;
-        if (f.wait <= 0 && this.outCount < limit && mayGoOut(this.outCount, fight)) this.goOut(f, doors);
+        if (f.wait <= 0 && !this.clear && this.outCount < limit && mayGoOut(this.outCount, fight)) this.goOut(f, doors);
         continue;
       }
       // Pick the nearest door once. Replanning on every tick used to
@@ -236,7 +239,14 @@ export class TownLife {
         this.headIn(f,doors);
         f.anim!.shelter = this.alarm;
       }
-      const pace = f.anim!.shelter?.pace(f.anim!.seed) ?? f.pace;
+      // (a duel: whoever is in its way goes in at the nearest door on their own side, and nobody walks into it)
+      const inWay = !!this.clear?.(f.pos);
+      if (inWay && !this.leaving.has(f)) {
+        this.leaving.add(f);
+        const side = f.pos.x < 228;
+        this.headIn(f, doors.filter((i) => DOORS[i]!.x < 228 === side));
+      } else if (!this.clear) this.leaving.delete(f);
+      const pace = f.anim!.shelter?.pace(f.anim!.seed) ?? (inWay ? Math.max(1.9, f.pace) : f.pace);
       const tgt = f.path[f.leg]!;
       const dx = tgt.x - f.pos.x;
       const dz = tgt.z - f.pos.z;
@@ -257,7 +267,7 @@ export class TownLife {
       }
       let way = d > 1e-4 && Math.abs(p.y - f.pos.y) < 3 ? giveWay(dx / d, dz / d, ox, oz, room) : { x: dx / (d || 1), z: dz / (d || 1), wait: false };
       if (dog && !talk && Math.abs(dog.pos.y - f.pos.y) < 1.5) way = passDog(way, f.pos, dog.pos);
-      const step = way.wait ? 0 : pace * dt;
+      const step = way.wait || (!inWay && this.clear?.({ x: f.pos.x + way.x * 0.6, z: f.pos.z + way.z * 0.6 })) ? 0 : pace * dt;
       if (d <= step) {
         f.pos.x = tgt.x;
         f.pos.z = tgt.z;
@@ -348,7 +358,9 @@ export class TownLife {
   }
 
   /** Turn a walker for the nearest door from where they are. */
+  private readonly leaving = new Set<Folk>();
   private headIn(f: Folk, doors: number[]): void {
+    if (!doors.length) return;
     let best = doors[0]!;
     let bd = Infinity;
     for (const i of doors) {
@@ -390,7 +402,9 @@ export class TownLife {
       // they step round the drifter in their way and stop only when right on them, or while a fight is near;
       // otherwise they keep going, seen or not
       const hold = d.dist < PASS_STOP || (fighting && d.dist < FIGHT_NEAR);
-      const v = hold ? 0 : d.def.speed;
+      // (nor into a duel; one already in the way of it goes on, well to the side)
+      const inWay = this.clear?.(d.pos);
+      const v = hold || (this.clear && !inWay && this.clear(alongTrip(d.line, d.L, d.s + 2))) ? 0 : d.def.speed;
       d.s += v * dt;
       const at = alongTrip(d.line, d.L, d.s);
       const fx = Math.sin(at.yaw);
@@ -398,7 +412,8 @@ export class TownLife {
       const rx = p.x - at.x;
       const rz = p.z - at.z;
       const want = Math.abs(p.y - d.pos.y) < 3 ? passBy(rx * fx + rz * fz, rx * fz - rz * fx, d.off) : 0;
-      d.off += (want - d.off) * Math.min(1, dt * 2.5);
+      const out = this.clear?.(at);
+      d.off += ((out ? (out.x - at.x) * fz - (out.z - at.z) * fx : want) - d.off) * Math.min(1, dt * 2.5);
       d.pos.x = at.x + fz * d.off;
       d.pos.z = at.z - fx * d.off;
       const face = d.dist < PASS_STOP + 1 ? Math.atan2(p.x - d.pos.x, p.z - d.pos.z) : at.yaw;
