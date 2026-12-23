@@ -147,7 +147,7 @@ export function hands(P, o = {}) {
     /** along the way a person would see (lib/ways.mjs) to the quest's mark, or `to` [x, y, z]; stops when there, for a foe, or stuck */
     async walk(secs, o = {}) {
       const end = st.secs + secs, near = o.near ?? 2;
-      let path = null, held = 0, was = null, fails = 0, goal = null;
+      let path = null, held = 0, was = null, fails = 0, goal = null, lost = 0;
       const stop = async (e, over) => { await H.fwd(false); return { ...e, over }; };
       while (st.secs < end) {
         const e = await H.eyes(), at = e.at;
@@ -165,7 +165,9 @@ export function hands(P, o = {}) {
         // the farthest spot of the way that lies ahead within a stride or two
         let i = 0, bd = 1e9;
         path.forEach((p, k) => { const d = Math.hypot(p[0] - at[0], p[2] - at[2]) + Math.abs(p[1] - at[1]); if (d < bd) { bd = d; i = k; } });
-        if (bd > 5) { path = null; continue; }
+        // (the map has no spot by his feet: time goes by, and after a few tries he says so; it once turned here for ever)
+        if (bd > 5) { path = null; if (++lost > 4) return stop(e, 'off the map'); await H.run(0.2); continue; }
+        lost = 0;
         const reach = e.mount ? 5 : 2.2;
         let k = i;
         while (k < path.length - 1 && Math.hypot(path[k][0] - at[0], path[k][2] - at[2]) < reach) k++;
