@@ -222,9 +222,9 @@ function flags(m: MeshBuilder): void {
       const cut = (j: number): number => ((j + 0.5 * (k % 2) + 0.3 * (R(k * 17 + (j % n) * 2.3) - 0.5)) / n) * TAU;
       const [a, b] = [cut(i) + 0.022 / r0, cut(i + 1) - 0.022 / r0];
       const c = shade(R(s + 2) > 0.7 ? STONE_D : STONE, 0.6 + 0.24 * R(s));
-      const t = 0.022 + 0.014 * R(s + 9);
+      const t = 0.016 + 0.01 * R(s + 9);
       const p = (q: number, d: number, y: number): V3 => [Math.sin(q) * d, y, Math.cos(q) * d];
-      const [ia, ib, i0, i1] = [a + 0.03 / r0, b - 0.03 / r0, r0 + 0.05, r1 - 0.05];
+      const [ia, ib, i0, i1] = [a + 0.014 / r0, b - 0.014 / r0, r0 + 0.034, r1 - 0.034];
       side(m, [p(ia, i0, t), p(ib, i0, t), p(ib, i1, t), p(ia, i1, t)], UP, [c, shade(c, 1.08), c, shade(c, 0.94)]);
       const [low, edge] = [-0.03, shade(c, 0.62)];
       side(m, [p(a, r0 + 0.02, low), p(b, r0 + 0.02, low), p(ib, i0, t), p(ia, i0, t)], go(p((a + b) / 2, -1, 0), UP, 1), [edge, edge, c, c]);
@@ -301,18 +301,21 @@ function hanging(m: MeshBuilder, y: number, z: number): void {
 
 /** The Brass Bell as it hung in the tower (mission-top.ts: a metre and more at the lip), about its own axis: crown up, lip at y = 0. */
 export function brassBell(m: MeshBuilder): void {
-  // (old bronze: green in the hollows, bright only where it has been rubbed)
-  const lit = shade(BRASS, 0.6);
-  const dull = shade(mixCol(BRASS, 0x33463a, 0.5), 0.55);
+  // (old bronze, near black where the weather had it, green in the grooves, and bright only along the rim where it
+  // struck: the cave's lamps are strong, so what looks like brass there is a third of brass)
+  const old: Col = 0x38260f;
+  const rub: Col = 0x4d3a20;
+  const green: Col = 0x2a3626;
+  const bright = shade(BRASS, 0.75);
   turned(m, [
-    [1.06, 0, shade(lit, 1.3)], [1.07, 0.1, lit], [0.98, 0.2], [0.86, 0.38], [0.8, 0.52], [0.825, 0.55, lit], [0.825, 0.6, lit], [0.77, 0.64],
-    [0.68, 1.02], [0.62, 1.32], [0.645, 1.35, lit], [0.645, 1.4, lit], [0.6, 1.43], [0.56, 1.58], [0.44, 1.74], [0.24, 1.82], [0.2, 1.84],
-  ], 24, dull, 0.35, false, 1);
-  turned(m, [[1.06, 0, shade(lit, 1.1)], [0.9, 0.12, shade(lit, 0.6)], [0.72, 0.5, shade(lit, 0.32)], [0.6, 1.2, shade(lit, 0.16)], [0.3, 1.66, shade(lit, 0.08)], [0, 1.7, shade(BRASS, 0.1)]], 24, BRASS, 0.35, true);
+    [1.06, 0, bright], [1.07, 0.035, bright], [1.07, 0.05, rub], [1.065, 0.11, rub], [1.0, 0.18, green], [0.96, 0.23], [0.86, 0.38], [0.8, 0.51, green], [0.825, 0.55, rub], [0.825, 0.6, rub], [0.77, 0.64, green], [0.755, 0.7],
+    [0.68, 1.02], [0.62, 1.31, green], [0.645, 1.35, rub], [0.645, 1.4, rub], [0.6, 1.43, green], [0.56, 1.58], [0.44, 1.74, rub], [0.24, 1.82], [0.2, 1.84, green],
+  ], 24, old, 0.55, false, 1);
+  turned(m, [[1.06, 0, bright], [1.0, 0.05, rub], [0.9, 0.12, old], [0.72, 0.5, shade(old, 0.6)], [0.6, 1.2, shade(old, 0.35)], [0.3, 1.66, shade(old, 0.2)], [0, 1.7, shade(old, 0.15)]], 24, old, 0.3, true);
   // four panels cast on its waist
   for (let k = 0; k < 4; k++) {
     m.push().rotate(0, (k / 4) * TAU + 0.4, 0).translate(0, 0.98, 0.695).rotate(-0.17, 0, 0);
-    for (const [x, y, w, h] of [[0, 0.24, 0.56, 0.035], [0, -0.24, 0.56, 0.035], [-0.27, 0, 0.035, 0.5], [0.27, 0, 0.035, 0.5]] as const) m.box(x, y, 0, w, h, 0.05, shade(lit, 0.9), 0.35);
+    for (const [x, y, w, h] of [[0, 0.24, 0.56, 0.035], [0, -0.24, 0.56, 0.035], [-0.27, 0, 0.035, 0.5], [0.27, 0, 0.035, 0.5]] as const) m.box(x, y, 0, w, h, 0.05, rub, 0.55);
     m.pop();
   }
   // the loops it hung by
@@ -321,7 +324,7 @@ export function brassBell(m: MeshBuilder): void {
     const n = 7;
     for (let i = 0; i < n; i++) {
       const p = (j: number): V3 => [Math.cos((j / n) * Math.PI) * 0.19, 1.8 + Math.sin((j / n) * Math.PI) * 0.3, 0];
-      m.rod(p(i), p(i + 1), 0.055, 0.055, 6, shade(dull, 0.9), 0.35);
+      m.rod(p(i), p(i + 1), 0.055, 0.055, 6, i % 3 ? old : green, 0.45);
     }
     m.pop();
   }
