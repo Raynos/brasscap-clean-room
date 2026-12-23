@@ -9,6 +9,7 @@ import type { HumanLook } from '../humanoid';
 import { castsDynamic } from '../../render/shadows';
 import { buildWeapon } from '../weapons';
 import { Face, Soft } from './face';
+import { prepareGrain } from './grain';
 import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
 import { lips } from './lips';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
@@ -329,5 +330,6 @@ export class Folk implements Humanoid {
 }
 
 export async function makeFolk(id: string, o: FolkOpts = {}): Promise<Folk> {
-  return new Folk(await loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc')), o);
+  const [file] = await Promise.all([loadFolk(id, !!o.renderer?.hasFeature('texture-compression-astc')), prepareGrain()]);
+  return new Folk(file, o);
 }
