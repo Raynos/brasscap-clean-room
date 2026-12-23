@@ -12,7 +12,7 @@
 //   __fight.report()   // how long, how much of it she could not be hit, every warning's length
 (() => {
   const { game: g, bus, THREE } = window.__bc;
-  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, landed: 0, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, immune: false, log: [], path: [], falls: 0, deaths: 0, off: 0, where: '' };
+  const Q = { t0: g.time, met: -1, won: -1, died: -1, taken: 0, hits: 0, rolls: 0, shots: 0, landed: 0, onBody: 0, hitAt: -1, swings: 0, tonics: 0, drunk: 0, hid: 0, up: 0, gap: 0, gapMax: 0, tells: {}, immune: false, log: [], path: [], falls: 0, deaths: 0, off: 0, where: '' };
   let BOSS = '';
   let o = {};
   let n = 0;
@@ -94,6 +94,9 @@
   });
   bus.on('enemy:damaged', (e) => {
     if (e.defId === BOSS) Q.landed++;
+    // (a shotgun's pellets are one shot)
+    if (g.time - Q.hitAt > 0.06) Q.onBody++;
+    Q.hitAt = g.time;
   });
   bus.on('enemy:killed', (e) => {
     if (e.defId === BOSS && Q.won < 0) Q.won = g.time;
@@ -173,7 +176,14 @@
         if (h.foe !== foe) Object.assign(h, { foe, trail: [], from: g.time });
         h.trail.push([g.time, c.x, c.y, c.z]);
         while (h.trail.length > 1 && h.trail[1][0] <= g.time - h.slow) h.trail.shift();
-        [, c.x, c.y, c.z] = h.trail[0];
+        // (the hand keeps going the way the eye last saw them go: it is late when they turn, not all the time.
+        // Aimed at the bare old place, 5 shots in 48 were on the Deacon.)
+        const [t0, x0, y0, z0] = h.trail[0];
+        const [t1, x1, , z1] = h.trail[Math.min(6, h.trail.length - 1)];
+        const on = t1 > t0 ? (g.time - t0) / (t1 - t0) : 0;
+        c.x = x0 + (x1 - x0) * on;
+        c.y = y0;
+        c.z = z0 + (z1 - z0) * on;
         const away = g.time % 10 < 0.9;
         const d = Math.max(1, Math.hypot(c.x - pl.pos.x, c.z - pl.pos.z));
         const off = (h.wide ? (h.wide * ((foe.radius ?? 0.5) + 0.8)) / d : 0) + (away ? 1.2 : 0);
@@ -288,9 +298,9 @@
     if (wantGun ? n % 12 === 0 : d < 3.2 + (foe.radius ?? 0)) {
       if (tap('attack')) {
         if (wantGun) Q.shots++;
+        else Q.swings++;
         // (the next one: on the body three times in five)
         if (o.person) Object.assign(hand, { wide: Math.random() < 0.4 ? (Math.random() < 0.5 ? -1 : 1) : 0, slow: 0.35 + Math.random() * 0.15 });
-        else Q.swings++;
       }
     }
     if (foe === boss && n % 60 === 0) tap(n % 120 ? 'skill1' : 'skill2');
@@ -315,6 +325,8 @@
       rolls: Q.rolls,
       shots: Q.shots,
       landed: Q.landed,
+      // (shots that hit anyone, of all shots: a person's hands should be near 0.6)
+      share: +(Q.onBody / (Q.shots || 1)).toFixed(2),
       person: !!o.person,
       swings: Q.swings,
       offTrain: +(Q.falls / 10).toFixed(1),
