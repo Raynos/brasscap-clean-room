@@ -26,6 +26,11 @@ export function frontState(): FrontState {
   return state;
 }
 
+/** Is a game being played on this page: not loading, not at the title? Only then may it write the save. */
+export function inPlay(): boolean {
+  return state === 'play' && card === null;
+}
+
 function move(game: Game, e: FrontEvent, hasSave: boolean): FrontState {
   state = frontNext(state, e, { hasSave, direct: false });
   game.paused = state === 'title';
@@ -121,6 +126,8 @@ export function showTitle(game: Game, view: TitleView, onChoice: (c: 'continue' 
 
 /** The title's choices: continue where the world stands, or wipe and ride in fresh. */
 function choose(game: Game, c: 'continue' | 'new', hasSave: boolean): void {
+  // (played on in another tab since this title went up: show that game, not this page's old one)
+  if (c === 'continue' && game.rpg.reloadIfStale()) return;
   if (c === 'continue') {
     move(game, 'continue', hasSave);
     return;

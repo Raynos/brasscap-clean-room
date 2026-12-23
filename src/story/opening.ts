@@ -201,7 +201,7 @@ export class Opening {
     } else this.offFor += dt;
     if (this.safeOn) {
       tr.toLocal(this.safeOn, pl.pos, _v);
-      if (lost({ riding: !!on, offFor: this.offFor, under: this.safe.y - _v.y, grounded: pl.grounded && pl.mode !== 'leap' })) this.haul();
+      if (lost({ riding: !!on, offFor: this.offFor, under: this.safe.y - _v.y, away: Math.hypot(_v.x, _v.z), grounded: pl.grounded && pl.mode !== 'leap' })) this.haul();
     }
 
     // ---- the freight on a flatcar has no way round: say so once
