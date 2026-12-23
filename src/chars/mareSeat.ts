@@ -127,7 +127,7 @@ export class MareSeat {
       // already posed, so posting and banking don't break the grip.
       for (const side of sides) {
         const arm = side > 0 ? B.armL : B.armR;
-        const palm = side > 0 ? human.sockets.handL : human.sockets.handR;
+        const palm = anim.reinPalm(side > 0);
         aim.set(side * 0.042, 0.325 + anim.post * 0.5 - anim.forward * 0.04, 0.315 + anim.reinGive + anim.forward * 0.1);
         aim.applyMatrix4(seat.matrixWorld);
         foot.setFromEuler(euler.set(-1.25, -side * 0.33, 0, 'YXZ')).premultiply(orientation);
@@ -136,10 +136,10 @@ export class MareSeat {
         solveLimb(bones[B.chest], bones[arm], bones[arm + 1], bones[arm + 2], aim, elbow, foot, anim.reinHold);
         palm.updateWorldMatrix(true, false);
       }
-      mare.reinTo(human.sockets.handL, root, anim.reinHold, human.sockets.handR);
+      mare.reinTo(anim.reinPalm(true), root, anim.reinHold, anim.reinPalm(false));
       return;
     }
-    const hand = bones[B.handL];
+    const hand = riding && courier ? anim.reinPalm(true) : bones[B.handL];
     hand.updateWorldMatrix(true, false);
     mare.reinTo(hand, root, riding ? anim.reinHold : 0);
   }
