@@ -42,6 +42,14 @@
   two skipped. The touch-only mouse setting change also passed tsc and the
   six panel tests. Touch proof was repeated after the change.
 
+- After the fourth merge the new mare turned with the rider on both
+  simulated phone layouts. The WebGPU portrait used nine visible meshes,
+  31,492 triangles. Both canvas and preview released on close. See
+  `choices/screens/final/{portrait,landscape}-turn.jpg`.
+- `bash tools/screens/hit-test.sh` on port 5313 checks for invisible
+  overlays after closing the legend, selected detail, alert and dialogue.
+  It caught both the legend and the portrait detail before the fix.
+
 ## Limits and next checks
 
 - Clothing follows the live model. Some inventory swaps have no matching

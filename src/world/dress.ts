@@ -3,6 +3,7 @@
 // vegetation and clutter are instanced per cell so they can sway and cull.
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
+import { Retire } from './retire';
 import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
 import { castsDynamic, castsFarOnly, castsStatic } from '../render/shadows';
@@ -75,6 +76,7 @@ export interface SignStyle {
 }
 
 export class Dresser {
+  readonly retire = new Retire();
   readonly group = new THREE.Group();
   private cells = new Map<string, MeshBuilder>();
   /** What of each cell is not drawn far (see `far`): by cell, by distance, its triangles' indices. */
@@ -431,6 +433,7 @@ export class Dresser {
       sphere.radius = Math.sqrt(sphere.radius);
       const reach = { base, bands, box, sphere };
       const mesh = new THREE.Mesh(m.geometry(), this.propMat);
+      this.retire.bind(m, mesh);
       const rock = key.endsWith(',r');
       const source = key.includes('|') ? key.slice(0, key.indexOf('|')) : null;
       mesh.userData.cost = source ?? 'props';
