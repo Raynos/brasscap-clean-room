@@ -42,9 +42,8 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
   the latest 50 ms after its mark.
 - **Voices over all else**, 400 to 4000 Hz, in the eight scenes: 8 to 26 dB.
   Only 13.13 is touched, 0.2 s of it, by the Queen's breach.
-- **Talks** of quests 2, 3 and 4, offers and hand-ins: every line within 0.1 s
-  of its words, but for two first lines when the drifter was set down beside
-  Ada (1.4 and 1.5 s). The 25 m rule came after that.
+- **Talks** of quests 2, 3 and 4: every line within 0.1 s of its words, but for
+  two first lines, 1.4 and 1.5 s late, before the 25 m rule.
 - **Voice files:** -18.7 to -16.9 LUFS, none clipped, at most 0.03 s of silence
   before and 0.11 s after, words right to the Whisper check.
 - **To fetch:** 2.3 MB in `public/audio` (134 kB before the game is up) and
