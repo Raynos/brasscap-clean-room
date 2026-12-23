@@ -55,6 +55,8 @@ import { Rpg } from './rpg/rpg';
 import { PlayerState, defaultStorage, deleteSave, newGame, nukeLegacySaves, readMark, readSave, type SaveMark } from './rules';
 import { brasscapStamp } from '../physics/stamp';
 import { Unstuck } from './unstuck';
+import { Wardrobe } from './wardrobe';
+import { bringLeaders } from '../chars/folk/leaders';
 import { lookFor } from '../chars/looks';
 import { drifterOf } from '../story/drifters';
 import { Story } from '../story/story';
@@ -106,6 +108,7 @@ export class Game {
   worldStamp = '';
   /** The loaded save's spot, when written in this very world (still to be checked for open ground), and the spot it held at all. */
   loaded: { spot: [number, number, number] | null; was: [number, number, number] | null; stale: boolean; mark?: SaveMark } = { spot: null, was: null, stale: false };
+  private readonly wardrobe = new Wardrobe();
   /** Never stuck in the world: the safe spot, the stuck watch, the Unstuck button. */
   unstuck!: Unstuck;
   /** Game clock (seconds), stops while paused. */
@@ -195,6 +198,7 @@ export class Game {
     load.done('terrain');
     // (the gangs' new bodies come while the town is built; until they are in, the old ones stand in)
     if (!q.has('oldbody')) void import('../chars/folk/foe').then((m) => m.bringGangs());
+    bringLeaders(g.gfx);
     g.gfx.scene.add(g.terrain.group);
     // Tool cameras expect the whole horizon on frame one. Players can start without it.
     const streamFar = bootState(location.search) !== 'play';
@@ -563,6 +567,7 @@ export class Game {
     const partner = this.rpg.talkPartner;
     (this.gfx as { portrait?: THREE.Vector3 | null }).portrait = partner ? this.face.copy(partner.pos).setY(partner.pos.y + 1.6) : null;
     this.terrain.cull(this.gfx.camera.position);
+    this.wardrobe.follow(this.player.human, this.state.save.equipped);
     this.player.human.update?.(dt, this.gfx.camera);
     giveRoles(this.player.human.material, this.horse.body.material, this.player.mode === 'ride', this.mobs.list, this.mobs.focus);
     this.gfx.render(dt, this.time + this.drift);
