@@ -12,10 +12,10 @@ const EAST = 238.6;
 
 /** Each room: its door on the street, which way in is, and places a body must get to (along the way in, and across to the right of it as one walks in). */
 const ROOMS: { name: string; x: number; z: number; into: 1 | -1; to: [number, number][] }[] = [
-  { name: 'the Brass Bell', x: EAST, z: 75.2, into: 1, to: [[2.5, 0], [5.6, 2.1], [9.6, 2.1]] },
+  { name: 'the Brass Bell', x: EAST, z: 75.2, into: 1, to: [[2.5, 0], [4.0, 0.55], [9.9, 0.55]] },
   // up the stair on the left wall, round the gallery over the bar, and out over the street
   { name: 'the Brass Bell, upstairs', x: EAST, z: 75.2, into: 1, to: [[2.35, 0], [2.35, -6.2], [8.8, -6.2], [11.5, -6.2], [11.5, 5.9], [1.0, 5.9], [1.0, 0], [-1.6, 0]] },
-  { name: 'the sheriff', x: WEST, z: 58, into: -1, to: [[2.2, 0], [5.2, 0]] },
+  { name: 'the sheriff', x: WEST, z: 58, into: -1, to: [[1.6, 0.1], [2.6, 0.62], [5.2, 0.62]] },
   { name: "Fitch's Guns", x: WEST, z: 89.5, into: -1, to: [[2.4, 0]] },
   { name: 'Quint Mercantile', x: EAST, z: 98, into: 1, to: [[2.4, 0], [4.8, 0]] },
   { name: 'the telegraph', x: EAST, z: 52, into: 1, to: [[2.0, 0]] },

@@ -397,8 +397,8 @@ const C: Record<string, ClipDef> = {
     events: [{ t: 0.5, name: 'release' }],
     keys: [
       { t: 0, r: { chest: [-0.1, -0.4, 0], armR: [0.6, 0, -0.6], foreR: [-1.6, 0, 0], armL: [-1.0, 0, 0.3], foreL: [-0.5, 0, 0] } },
-      { t: 0.34, ease: 'out', r: { chest: [-0.35, -0.8, 0], spine: [-0.15, -0.3, 0], armR: [0.4, 0, -1.5], foreR: [-1.9, 0, 0], armL: [-1.3, 0, 0.2], foreL: [-0.3, 0, 0], head: [0, 0.5, 0] } },
-      { t: 0.55, ease: 'snap', r: { chest: [0.4, 0.6, 0], spine: [0.2, 0.25, 0], armR: [-1.9, 0, 0.1], foreR: [-0.15, 0, 0], armL: [0.5, 0, 0.5], foreL: [-0.8, 0, 0], head: [0, -0.4, 0] } },
+      { t: 0.34, ease: 'out', r: { chest: [-0.35, -0.8, 0], spine: [-0.15, -0.3, 0], armR: [0.1, 0, -1.27], foreR: [-1.9, 0, 0], armL: [-1.3, 0, 0.2], foreL: [-0.3, 0, 0], head: [0, 0.5, 0] } },
+      { t: 0.55, ease: 'snap', r: { chest: [0.4, 0.6, 0], spine: [0.2, 0.25, 0], armR: [-1.82, 0, 0.05], foreR: [-0.23, 0, 0], armL: [0.5, 0, 0.5], foreL: [-0.8, 0, 0], head: [0, -0.4, 0] } },
       { t: 1, r: { chest: [0.1, 0.2, 0], armR: [-0.5, 0, 0], foreR: [-0.6, 0, 0], armL: [0.1, 0, 0.3], foreL: [-0.6, 0, 0] } },
     ],
   },
@@ -555,7 +555,7 @@ const C: Record<string, ClipDef> = {
 };
 
 Object.assign(C, HIT_CLIPS);
-const cardChair = { y: .4725, z: 0 };
+
 const CLIPS: Record<string, Clip> = {};
 for (const k of Object.keys(C)) CLIPS[k] = compile(C[k]!);
 export const CLIP_NAMES = Object.keys(C);
@@ -1349,8 +1349,8 @@ export class HumanAnim {
     rot[B.hips * 3 + 1] += spin;
 
     this.work?.pose(dt, mv);
-    if (this.work?.dealing) {
-      chair = 'sit_cards';
+    if (this.work?.seat) {
+      chair = this.work.job === 'paper' ? 'sit' : 'sit_cards';
       sitting = 1;
     } else if (this.seat && !chair) {
       chair = 'sit';
@@ -1358,7 +1358,7 @@ export class HumanAnim {
       sample(CLIPS.sit, (t / CLIPS.sit.def.dur) % 1, rot, off, 1, false);
     }
     if (sitting) {
-      sitOn(this.human, chair, this.work?.dealing ? cardChair : this.seat, sitting);
+      sitOn(this.human, chair, this.work?.seat ?? this.seat, sitting);
       legW = Math.max(legW, sitting);
     }
 

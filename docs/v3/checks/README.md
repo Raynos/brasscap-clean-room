@@ -16,7 +16,10 @@ written in `../build/judge/`. Bake and build first, then serve the build:
 | `bosses.mjs [name]`              | seven bosses: length, longest wait       |
 | `long.mjs garbage memory`        | garbage a frame; three tours             |
 | `phone.mjs [load] [tour] [views]`| the simulated phone, in real time        |
-| `seat.mjs start phone`           | a game held open, played by hand         |
+| `stops.mjs`                      | pictures of where a straight run stopped |
+| `leak.mjs [--tours=2]`           | what holds bodies after a tour, by chain |
+| `gallery.mjs [people] [foes] ..` | every face, foe, place and panel         |
+| `seat.mjs start phone new`       | a game held open, played by hand         |
 
 `world.ts` runs with `node_modules/.bin/tsx`, the rest with `node`. Results are
 kept as JSON in `.shots/checks/`, pictures beside them. `--screen=phone` or
@@ -24,6 +27,11 @@ kept as JSON in `.shots/checks/`, pictures beside them. `--screen=phone` or
 
 - **A clock of its own** (`lib/clock.js`). Every check but `phone.mjs` steps the
   page in exact sixtieths of a second, so a busy machine cannot change a result.
+- **Never a count on a page that runs free.** `step` refuses until the page is
+  held. A reload drops the hold, and choosing a drifter is a reload: come in by
+  `P.front()`, or `P.open(query)` for a query, and it is held from the first
+  frame. (A whole playthrough was once timed on a page that was not.)
+- **One way in** (`P.front` in `lib/chrome.mjs`): title, New game, drifter, game.
 - **Its own browser** (`lib/chrome.mjs`), headless and muted, closed by its PID.
 - **Real input** (`lib/player.mjs`). The seat plays with keys, mouse and touches
   the browser delivers. It reads the game to aim, as eyes would; it never writes.

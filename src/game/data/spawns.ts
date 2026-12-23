@@ -11,6 +11,7 @@
 //
 // Yaw: 0 faces south (+z), PI/2 east (+x).
 import type { LevelBand } from '../defs';
+import { guardFlag, siteByCamp } from '../extras/rail-sites';
 import type { SpawnDef } from '../mobs/mobs';
 
 /** Named world elites come back slowly. */
@@ -116,6 +117,7 @@ function region(id: string, band: LevelBand, groups: Group[]): SpawnRegion {
     const campId = `${id}.${g.name}`;
     g.members.forEach((m, i) => {
       const s: SpawnDef = { id: `${campId}.${i}`, def: m.def, x: m.x, z: m.z, camp: campId };
+      if (siteByCamp.has(campId)) s.unlessFlag = guardFlag(s.id);
       if (m.y !== undefined) s.y = m.y;
       if (m.yaw !== undefined) s.yaw = m.yaw;
       if (m.respawn !== undefined) s.respawn = m.respawn;
