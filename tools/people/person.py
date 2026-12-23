@@ -24,6 +24,7 @@ import wear
 from body import body
 from kit import MOVES, Piece, Solid, joined
 from mesh import linear, normals, sample, srgb
+from tidy import outward, real, tidied
 from wear import Tailor, WEAVE, bone, buckle, clip, hexa, made, step, strap, take
 
 EYES = np.array([0, 1.705, .078])  # where the middle of the eyes lies in the game's rest pose, metres
@@ -126,7 +127,7 @@ def slim(p, keep, moves=True):
     N = mean(N)
     out = Piece(corner[one], inv.reshape(-1, 3), N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9), mean(U), {k: mean(tame(x)) for k, x in p.moves.items()} if moves else {}, **more)
     out.turns = {k: mean(tame(x)) for k, x in p.turns.items()} if moves else {}
-    return out
+    return outward(tidied(out))
 
 
 def welded(place_, U, N, ids, C, reach):
@@ -209,6 +210,7 @@ AFAR = ('blinkL', 'blinkR', 'jaw', 'close', 'smileL', 'smileR', 'browUp', 'browD
 
 
 def write(f, p, kind, moves=True, small=5e-5):
+    p = real(p)
     n = p.N / (np.linalg.norm(p.N, axis=1, keepdims=True) + 1e-9)
     at = dict(position=f.scaled(p.P), normal=f.put(np.round(np.c_[n, 0 * n[:, 0]] * 127), 'i8', norm=True), uv=f.put(np.round(np.clip(p.U / SPAN[kind], -1, 1) * 32767), 'i16', norm=True))
     if kind == 'flesh':
@@ -325,7 +327,7 @@ def main(person, kind, work, out):
         d['m_jaw'] = open_jaw(d)
     f, info = head.flesh(kind, d)
     size = IRIS / abs(info['eyes'][0][0]) if kind != 'F' else .985
-    lash = head.lashes(info, planes=planes)
+    lash = head.lashes(info, planes=planes, **who.get('lashes', {}))
     skull = hair.Skull(info['P'], info['T'])
     hatted = who.get('hat')
     edge = (lambda P: np.where(np.abs(P[:, 0]) < 200, 52 + 3 * (P[:, 2] + 76) / 110, 52)) if hatted else (lambda P: np.full(len(P), 1e3))
@@ -345,7 +347,7 @@ def main(person, kind, work, out):
     if gear or who.get('spectacles'):
         for fine in (1., .5, .25):
             worn = heads.STYLES[gear](skull, hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), fine) if gear else []
-            if who.get('spectacles'):
+            if who.get('spectacles') and fine > .25:  # (a wire that thin is less than a pixel, far off)
                 worn += heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine)
             felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((4, 1)), metal=q['metal']) for q in worn])
     # --- how open to the sky each place about the head is
@@ -367,6 +369,15 @@ def main(person, kind, work, out):
     for q in (f, lash, locks):
         place(q, size)
         q.more['W'] = neck_bones(q.P)
+    if who.get('throat'):  # an open collar: the foot of the neck is as light as the chest it runs on into
+        foot = step(1.575, 1.515, f.P[:, 1]) * step(-.01, .03, f.P[:, 2])
+        f.more['part'][:, 1] = np.maximum(f.more['part'][:, 1], .85 * foot)
+        # and it runs down onto that chest without a step
+        chest = wear.Drum(t_near.P, t_near.T[t_near.trunk[t_near.T].all(1)], cz=-.01, low=1.45, high=1.62)
+        a, r = np.arctan2(f.P[:, 0], f.P[:, 2] + .01), np.hypot(f.P[:, 0], f.P[:, 2] + .01)
+        down = step(1.548, 1.500, f.P[:, 1]) * step(-.02, .02, f.P[:, 2])
+        k = 1 + down * ((chest.rad(a, f.P[:, 1]) + .0006) / r.clip(1e-3) - 1)
+        f.P[:, 0], f.P[:, 2] = f.P[:, 0] * k, (f.P[:, 2] + .01) * k - .01
     lash.more['W'] = np.tile(bone((4, 1)), (len(lash.P), 1))
     ids = np.round(f.more['part'][:, 0] * 255)
     f.more['W'][ids > .5] = bone((4, 1))
@@ -393,7 +404,8 @@ def main(person, kind, work, out):
                 bare.moves[k] = bare.more['grip'] * (bare.P[:, :1] * side > 0)
         del bare.more['grip']
         s2 = Solid([(P, T), (worn.P, worn.T)], cell=.011, room=.7)
-        bare.more['part'][:, 1] = s2.open(bare.P, bare.N) ** .6
+        bare.more['part'][:, 1] = np.maximum(.55, s2.open(bare.P, bare.N) ** .6)  # (the creases of an open hand are not black when it shuts)
+        bare.more['part'][bare.P[:, 1] > 1.45, 1] = .85  # (as the neck above it)
         bare.more['part'][:, 2] = .25
         worn.more['color'][:, 3] = np.maximum(.42, s2.open(worn.P, worn.N, off=1.5) ** .8)  # (never black: a point under a collar would draw its dark out into the open)
         name = ('near', 'mid', 'far')[level]
@@ -413,7 +425,7 @@ def main(person, kind, work, out):
             else:
                 worn = joined([slim(take(worn, ~own), n['wear'], moves=False), take(worn, own)])
         full = joined([worn] + felt[level]) if felt else worn
-        full = sewn(full)
+        full = sewn(outward(full))
         full.U = np.clip(full.U, -60, 60)
         flesh = joined([flesh, slim(bare, n['hands'], moves=level < 2)])
         print(kind, name, dict(flesh=len(flesh.T), hair=len(strands.T), wear=len(full.T)), 'whole', len(flesh.T) + len(strands.T) + len(full.T))
@@ -476,7 +488,8 @@ def arm_uv(P):
     """forearms and hands take their skin from the plain strip of the neck at the foot of the head's picture"""
     s = np.sign(P[:, 0])
     a = np.arctan2(P[:, 0] - s * .215, P[:, 2])
-    return np.stack([.5 + .33 * np.sin(a), .955 + .018 * np.sin((P[:, 1] - .8) * 9)], 1)
+    # (nearly as many pores to a centimetre along the arm as round it, or they draw out into streaks)
+    return np.stack([.5 + .16 * np.sin(a), .955 + .020 * np.sin((P[:, 1] - .8) * 45)], 1)
 
 
 def thin_out(p, keep, level):
@@ -489,6 +502,11 @@ def thin_out(p, keep, level):
     e = np.concatenate([p.T[:, :2], p.T[:, 1:]])
     c = connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(n, n)))[1]
     solid = np.array([p.more['lock'][c == k][0, 0] > 7.5 / 255 for k in range(c.max() + 1)])
+    body_ = solid[c[p.T[:, 0]]]
+    if body_.sum() > keep * .6:  # a solid mass of hair is thinned as a mass, and the locks share what it leaves
+        mass = slim(take(p, solid[c]), int(keep * .6), moves=False)
+        loose = take(p, ~solid[c])
+        return joined([mass, thin_out(loose, keep - len(mass.T), level)])
     share = keep / len(p.T)
     r = np.random.default_rng(3)
     stay = solid | (r.uniform(size=len(solid)) < share * 1.1)

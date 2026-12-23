@@ -6,6 +6,7 @@
 // every frame. Loops, music state, ambience and volumes set before unlock
 // are remembered and start on unlock. World is y-up; pan uses the
 // horizontal forward vector only.
+import { doorContext, shutDoor } from './door';
 import { Engine, LoopProxy } from './engine';
 import type { Space } from './space';
 import { Waker } from './wake';
@@ -74,20 +75,28 @@ export const audio = {
       if (!eng) {
         const C = ctor();
         if (!C) return;
-        const ctx = new C({ latencyHint: 'interactive' });
+        const ctx = doorContext() ?? new C({ latencyHint: 'interactive' });
         eng = new Engine(ctx);
         wake = new Waker(ctx, (up, secs) => eng?.mix.curtain(up, secs));
         eng.setVolumes(vols);
         eng.setAmbience(amb);
         if (space) eng.setSpace(space);
         if (listener) eng.setListener(listener.pos, listener.fwd);
-        if (musicState !== 'silence') eng.setMusic(musicState, musicPush);
+        if (musicState !== 'silence') {
+          eng.setMusic(musicState, musicPush);
+          shutDoor();
+        }
         for (const p of pending.splice(0)) if (!p.dead) eng.startLoop(p);
       }
       wake?.gesture();
     } catch {
       if (!eng) failed = true;
     }
+  },
+
+  /** The title's tap has already let us sound (door.ts): there is no need to wait for another. */
+  get let(): boolean {
+    return !!doorContext();
   },
 
   get ready(): boolean {
@@ -153,6 +162,7 @@ export const audio = {
         if (typeof v === 'number' && Number.isFinite(v)) amb[k] = Math.max(0, Math.min(1, v));
       }
       eng?.setAmbience(amb);
+      if (eng) shutDoor();
     } catch {
       /* ignore */
     }
@@ -191,6 +201,7 @@ export const audio = {
     try {
       musicState = state;
       musicPush = push;
+      if (eng) shutDoor();
       eng?.setMusic(state, push);
     } catch {
       /* ignore */

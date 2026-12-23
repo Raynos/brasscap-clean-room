@@ -68,25 +68,29 @@ export const reachOf = (def: PieceDef, lod: number, r: number): number => {
   return def.far ?? Math.min(260, 24 + 170 * r);
 };
 
-/** Stretches of a buffer, handed out first fit and joined again when given back. */
+/** Stretches of a buffer, handed out from the smallest hole that will do and joined again when given back. */
 export class Stretches {
   private free: [number, number][];
   constructor(readonly size: number) {
     this.free = [[0, size]];
   }
   take(n: number): number {
+    // (the first hole that would do broke the big ones up: on a long walk through the town a piece in reach was
+    // not drawn in 239 looks of 36,000, against 4 this way)
+    let b = -1;
     for (let i = 0; i < this.free.length; i++) {
-      const f = this.free[i]!;
-      if (f[1] < n) continue;
-      const at = f[0];
-      if (f[1] === n) this.free.splice(i, 1);
-      else {
-        f[0] += n;
-        f[1] -= n;
-      }
-      return at;
+      const [, len] = this.free[i]!;
+      if (len >= n && (b < 0 || len < this.free[b]![1])) b = i;
     }
-    return -1;
+    if (b < 0) return -1;
+    const f = this.free[b]!;
+    const at = f[0];
+    if (f[1] === n) this.free.splice(b, 1);
+    else {
+      f[0] += n;
+      f[1] -= n;
+    }
+    return at;
   }
   give(at: number, n: number): void {
     let i = 0;
@@ -622,7 +626,8 @@ export class PackField {
     let at = this.room.take(v.n);
     if (at < 0) {
       // full, or in pieces: give this one's own stretch back and ask again, else leave it as it is
-      if (p.lod < 0) return 0;
+      // (with nothing drawn yet, a lighter level is better than a gap where it stands)
+      if (p.lod < 0) return lod + 1 < p.def.levels.length ? this.write(p, lod + 1) : 0;
       const { at: a0, n: n0 } = p;
       this.room.give(a0, n0);
       at = this.room.take(v.n);

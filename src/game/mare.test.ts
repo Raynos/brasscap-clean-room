@@ -91,6 +91,60 @@ describe('the mare', () => {
     expect(H.speed).toBeLessThan(0.1);
   });
 
+  for (const yaw of [0, 1.7])
+    it('clears the line of sight, waits, then returns at yaw ' + yaw, () => {
+      A.cam.yaw = yaw;
+      const fx = Math.sin(yaw),
+        fz = Math.cos(yaw);
+      H.warp(-2.7 * fx, Y, -2.7 * fz, yaw + Math.PI * 0.5);
+      H.state = 'idle';
+      const m = A.foe('tin_cutthroat', fx * 8, fz * 8, { idle: true, hp: 1e6 });
+      m.setAggro(true);
+      const d = () => Math.hypot(H.pos.x, H.pos.z);
+      run(2);
+      expect(Math.abs(H.pos.x * fz - H.pos.z * fx)).toBeGreaterThan(3);
+      run(5);
+      expect(d()).toBeGreaterThanOrEqual(8);
+      expect(d()).toBeLessThanOrEqual(15);
+      expect(H.speed).toBeLessThan(0.1);
+      A.cam.yaw = Math.atan2(-H.pos.x, -H.pos.z);
+      run(8);
+      expect(d()).toBeGreaterThanOrEqual(8);
+      expect(d()).toBeLessThanOrEqual(15);
+      expect(H.pos.x * Math.sin(A.cam.yaw) + H.pos.z * Math.cos(A.cam.yaw)).toBeGreaterThan(-0.5 * d());
+      A.clear();
+      run(8);
+      expect(d()).toBeLessThan(4);
+      expect(H.speed).toBeLessThan(0.1);
+    });
+
+  it('rejects a broken trail and answers a whistle from her waiting place', () => {
+    H.warp(0, Y, -2, Math.PI * 0.5);
+    H.state = 'idle';
+    const m = A.foe('tin_cutthroat', 0, 8, { idle: true, hp: 1e6 });
+    m.setAggro(true);
+    const ph: import('../physics/physics').Physics = A.g.physics,
+      ground = ph.groundY.bind(ph);
+    const rim = vi
+      .spyOn(ph, 'groundY')
+      .mockImplementation((x: number, y: number, z: number, h?: number) => (x > 2 && x < 6 ? -Infinity : ground(x, y, z, h)));
+    try {
+      let max = 0;
+      run(8, () => {
+        max = Math.max(max, H.pos.x);
+      });
+      expect(max).toBeLessThan(2);
+      expect(H.pos.x).toBeLessThan(-7);
+      H.callCd = 0;
+      H.call();
+      run(3);
+      expect(Math.hypot(H.pos.x, H.pos.z)).toBeLessThan(4);
+      expect(H.state).toBe('idle');
+    } finally {
+      rim.mockRestore();
+    }
+  });
+
   it('comes to the whistle in the middle of a fight', () => {
     const m = A.foe('tin_cutthroat', 0, 14, { idle: true, hp: 1e6 });
     m.setAggro(true);

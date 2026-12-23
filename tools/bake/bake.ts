@@ -1,7 +1,8 @@
 // Offline world bake: density volume -> surface-nets mesh -> AO -> chunk files.
 //   npx tsx tools/bake/bake.ts [--if-stale] [--cell 2.5] [--as-built] [--out dir]
 import { Worker } from 'node:worker_threads';
-import { cpus } from 'node:os';
+import { createHash } from 'node:crypto';
+import { bakeThreads } from './threads';
 import { mkdirSync, readFileSync, writeFileSync, statSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -71,10 +72,13 @@ const lap = (label: string) => console.log(`[bake] ${label} (${((performance.now
 
 // ---------------------------------------------------------------- grid
 const cell = argVal('--cell', 2);
-const x0 = -APRON;
-const z0 = -APRON;
+// The determinism check runs the real density, crack closure and mesher on
+// a square of the north canyon wall. It never writes to the shipping bake.
+const checkRegion = args.includes('--check-region');
+const x0 = checkRegion ? 338 : -APRON;
+const z0 = checkRegion ? 78 : -APRON;
 const y0 = 0;
-const nx = Math.round((ZONE + 2 * APRON) / cell) + 1;
+const nx = Math.round((checkRegion ? 48 : ZONE + 2 * APRON) / cell) + 1;
 const nz = nx;
 const ny = Math.round(ZONE / cell) + 3;
 const grid = { nx, ny, nz, cell, x0, y0, z0 };
@@ -87,7 +91,7 @@ const mats = new Uint8Array(matSab);
 const vi = (ix: number, iy: number, iz: number) => (iz * nx + ix) * ny + iy;
 
 // ---------------------------------------------------------------- workers
-const nWorkers = Math.max(2, Math.min(cpus().length - 2, 14));
+const nWorkers = bakeThreads();
 const workers = Array.from(
   { length: nWorkers },
   () =>
@@ -423,6 +427,15 @@ async function main() {
     }
   };
   await extract(1, (wx, wz) => wx > -EDGE - 2 && wx < ZONE + EDGE + 2 && wz > -EDGE - 2 && wz < ZONE + EDGE + 2);
+  if (checkRegion) {
+    await Promise.all(workers.map(w => w.terminate()));
+    if (!tris.length) throw new Error('No rock in sample');
+    const hash = createHash('sha256');
+    for (const data of [vol, mats, new Float64Array(pos), new Uint8Array(vmat), new Uint32Array(tris)])
+      hash.update(data);
+    console.log('[sample]', hash.digest('hex'));
+    return;
+  }
   const fineTris = tris.length / 3;
   await extract(2, (wx, wz) => !(wx > -EDGE + 3 && wx < ZONE + EDGE - 3 && wz > -EDGE + 3 && wz < ZONE + EDGE - 3));
   // Where a canyon runs out through the edge of the baked country the mesher shuts its mouth with a
@@ -796,7 +809,7 @@ async function main() {
   lap('heightmap + probes');
 
   // ---- 7. the country beyond the zone
-  for (const w of workers) void w.terminate();
+  await Promise.all(workers.map(w => w.terminate()));
   const far = asBuilt ? undefined : await bakeFar(outDir, { x0, z0, step: cell, nx, nz, h: H, max: ZONE });
 
   // ---- 8. manifest + debug map
@@ -816,7 +829,6 @@ async function main() {
   if (!complete()) throw new Error('Incomplete world bake in ' + outDir);
   writeDebugMap(H);
   lap('done');
-  for (const w of workers) await w.terminate();
 }
 
 // ---------------------------------------------------------------- debug map

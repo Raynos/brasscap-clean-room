@@ -125,12 +125,17 @@ export function postHold(arm: number, at: number, clear: number = POST.clear): n
  * People near the lens or between it and the drifter: how see-through, 0..1
  * (1 whole). `lens` is how far the lens is from their body's surface, metres;
  * `across` whether the line from the lens to the drifter passes through them.
+ * Half is as far as anyone goes (at less, somebody standing about by the lens
+ * was a man of glass), but for one right against it, where he would be all there is.
  */
-export const BODY = { gone: 0.3, whole: 1.5, across: 0.28 } as const;
+export const BODY = { gone: 0.2, half: 0.5, whole: 1.3, faint: 0.5 } as const;
 export function bodyAlpha(lens: number, across: boolean): number {
-  const t = Math.min(1, Math.max(0, (lens - BODY.gone) / (BODY.whole - BODY.gone)));
-  const a = t * t * (3 - 2 * t);
-  return across ? Math.min(a, BODY.across) : a;
+  const ease = (from: number, to: number) => {
+    const t = Math.min(1, Math.max(0, (lens - from) / (to - from)));
+    return t * t * (3 - 2 * t);
+  };
+  const a = BODY.faint * ease(BODY.gone, BODY.half) + (1 - BODY.faint) * ease(BODY.half, BODY.whole);
+  return across ? Math.min(a, BODY.faint) : a;
 }
 
 /**

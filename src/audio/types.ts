@@ -15,7 +15,7 @@ export const SFX_NAMES = [
   'swing_light', 'swing_heavy', 'hit_slash', 'hit_blunt', 'hit_pick', 'maul_slam', 'block_clang',
   // movement
   'step_sand', 'step_rock', 'step_wood', 'step_metal', 'step_water',
-  'jump', 'land', 'land_hard', 'roll', 'ladder', 'splash',
+  'jump', 'land', 'land_hard', 'roll', 'ladder', 'splash', 'plunge', 'fall_air', 'chain',
   // dynamite
   'fuse_light', 'explosion', 'explosion_far',
   // lariat
@@ -28,6 +28,7 @@ export const SFX_NAMES = [
   'coyote_howl', 'coyote_yip', 'growl', 'rattle', 'snake_hiss',
   'wyrm_roar', 'wyrm_burst', 'vulture_screech', 'bat_squeak',
   'crawler_chitter', 'cougar_snarl', 'queen_roar', 'queen_bite',
+  'wyrm_stones', 'wyrm_gape', 'wyrm_snap', 'claw_snap', 'scuttle', 'bite_snap',
   // people
   'grunt', 'pain', 'death', 'shout',
   // world
@@ -114,4 +115,6 @@ export interface TrainSound {
   rail: number;
   /** Metres between the two trucks of a car. */
   trucks: number;
+  /** How much of her is let through, 0..1 (a scene holds her down); 1 when it is not said. */
+  level?: number;
 }

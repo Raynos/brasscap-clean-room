@@ -57,6 +57,16 @@
 .xcard.urgent .xv {
   color: #ff9a80;
 }
+#ui .xcard.on.urgent {
+  opacity: 1;
+  transition: none;
+}
+#ui .xcard.on .xl {
+  font-size: 15px;
+}
+.xtra:has(.xresult.on) .xcard:not(.on) {
+  transition: none;
+}
 
 /* Landscape: the strip of sky between the health plate and the menu row, above the boss bar. */
 #ui.landscape .xcard {

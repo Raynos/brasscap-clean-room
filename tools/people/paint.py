@@ -52,6 +52,18 @@ def main(person, sheet, head, out):
     nor = spread(N, F, tri, bary)[near[0], near[1]].astype(np.float32)
     nor /= np.linalg.norm(nor, axis=2, keepdims=True) + 1e-9
     im = Image.open(sheet).convert('RGB')
+    if who.get('erase'):  # what is worn on the face (spectacles) is made as a shape: its painting comes off the skin
+        import cv2
+        e = who['erase']
+        x0, y0, k = e['from']
+        put = lambda p: tuple(int(round(v)) for v in ((x0 + p[0] / k) * 16, (y0 + p[1] / k) * 16))
+        mask = np.zeros((im.height, im.width), np.uint8)
+        for cx, cy, rx, ry in e['ovals']:
+            cv2.ellipse(mask, put((cx, cy)), (int(rx / k * 16), int(ry / k * 16)), 0, 0, 360, 255, e['wide'], cv2.LINE_8, 4)
+        for line in e['lines']:
+            for a_, b_ in zip(line, line[1:]):
+                cv2.line(mask, put(a_), put(b_), 255, e['wide'], cv2.LINE_8, 4)
+        im = Image.fromarray(cv2.inpaint(np.asarray(im), mask, 5, cv2.INPAINT_TELEA))
     if who.get('mirror'):  # a portrait that shows the left cheek: the sheet is turned over, for all below looks for the right one
         im = im.transpose(Image.FLIP_LEFT_RIGHT)
         who['views'] = {k: [im.width - b[2], b[1], im.width - b[0], b[3]] for k, b in who['views'].items()}
@@ -139,7 +151,9 @@ def main(person, sheet, head, out):
             # dark strands that cross the cheek and brow are hair, not skin; the brows, eyes, nostrils and lips are not strands
             lum_ = (c @ np.array([.3, .59, .11], np.float32)) / (tone[main_] @ np.array([.3, .59, .11], np.float32))
             ax, y_ = np.abs(pos[..., 0]), pos[..., 1]
-            keep = np.maximum(step(47, 43, ax) * step(-22, -14, y_) * step(27, 22, y_ + .25 * np.maximum(ax - 30, 0)), step(34, 28, ax) * step(-88, -80, y_) * step(-30, -40, y_))
+            brow, beard = who.get('brow', 27), who.get('beard', -88)  # (how high the brows go, how low a beard)
+            tail = who.get('brow tail', 45)  # (and how far out they run)
+            keep = np.maximum(step(tail + 2, tail - 2, ax) * step(-22, -14, y_) * step(brow, brow - 5, y_ + .25 * np.maximum(ax - 30, 0)), step(34, 28, ax) * step(beard, beard + 8, y_) * step(-30, -40, y_))
             dark = gaussian_filter(np.maximum(step(.52, .40, lum_), step(.10, .24, gaussian_filter(lum_, 7) - lum_)) * (1 - keep), 2.2)
             w = w * (1 - step(.10, .35, dark)) * np.maximum(step(55, 44, ax), step(-70, -82, y_))
         # each view shows her right side: the left takes the same, turned over
@@ -202,6 +216,16 @@ def main(person, sheet, head, out):
     if who.get('painted hair'):  # the sheet's own hair stays: a raised shell of it lies under the locks
         scalp = scalp * (1 - known * step(-112, -92, z) * step(.03, .10, np.abs(colour - run).max(2)))
     colour = colour * (1 - scalp[..., None] * .9) + root * (1 + .5 * (streak / streak.std()).clip(-1.5, 2))[..., None] * scalp[..., None] * .9
+    if who.get('temples'):  # hair cropped short before the ears, down to this height, thinning out toward the cheek
+        low = who['temples']
+        crop = step(-36, -54, z) * step(-86, -74, z) * step(low, low + 26, y) * step(46, 58, x) * (z > -90)
+        crop = gaussian_filter((crop * (1 - scalp)).astype(np.float32), 3) * np.clip(.78 + .16 * gaussian_filter(streak, .8) / gaussian_filter(streak, .8).std(), .35, .95)
+        colour = colour * (1 - crop[..., None]) + root * crop[..., None]
+    for sx, sy, rx, ry, much in who.get('soot', []):  # coal rubbed on one side of the face: where, how broad and high (mm), how black
+        d_ = ((pos[..., 0] - sx) + .35 * (y - sy)) / rx, (y - sy) / ry
+        rub = np.exp(-(d_[0] ** 2 + d_[1] ** 2) ** 1.5) * (z > -70) * np.clip(.75 + .22 * mottle / mottle.std() + .18 * noise, 0, 1.2)
+        rub = (rub * much).clip(0, .92)[..., None]
+        colour = colour * (1 - rub) + np.array([.022, .019, .019], np.float32) * rub
     # ---- the lines of the face, read off the paint as height
     light = np.log(np.maximum(colour @ lum, .004))
     band = gaussian_filter(light, 1.6) - gaussian_filter(light, 11)

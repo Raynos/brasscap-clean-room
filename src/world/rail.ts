@@ -224,7 +224,10 @@ export function buildRailroad(d: Dresser, keep: KeepOut[]): Railroad {
     keep.push({ x: f.x, z: f.z, r: 5.2 });
   }
   let poleI = 0;
+  // (Brasscap Halt has a pole of its own, behind the house: the line's came up through its platform beside Sato)
+  const halt = nearestTrackS(264, 206);
   for (let s = 14; s < L; s += 42) {
+    if (Math.abs(s - halt) < 17) continue;
     if (kindAt(s) !== 'grade' || kindAt(s - 6) !== 'grade' || kindAt(s + 6) !== 'grade') continue;
     const f = frame(s);
     const side = poleI++ % 2 ? 1 : 1;
