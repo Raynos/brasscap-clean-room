@@ -1143,8 +1143,9 @@ function guns(c: RoomCtx): void {
   c.solid(hx - 0.12, fl + 0.7, -1.7, 0.13, 0.7, 0.7);
   // (past the rack, all of it on the wall: the pistols he will not lend out, what he shot, belts for the ones he sells)
   put(m, hx, fl, 0, -Math.PI / 2, () => {
-    pistolCase(m, -3.5, 1.62);
-    antlers(m, -5.3, 1.95);
+    // (clear of the side window, which ends 4.7 m back)
+    pistolCase(m, -5.6, 1.62);
+    antlers(m, -7.1, 2.32);
     slab(m, -7.1, 1.78, 0.014, 1.3, 0.1, 0.028, WOOD.dark, 'xXyYZ', 0.2);
     for (let i = 0; i < 4; i++) gunBelt(m, -7.58 + i * 0.32, 1.78, [0x6a3a22, 0x3a2620, 0x8a5a34, 0x5a3426][i]!, i);
   });

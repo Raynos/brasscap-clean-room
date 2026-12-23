@@ -156,15 +156,15 @@ function kinds(d: Dresser): void {
       for (let k = 0; k + 1 < rings.length; k++)
         for (let i = 0; i < n; i++) {
           const c = shade(0x82745a, 0.9 + 0.2 * hash1(k * 1.9 + i * 4.7));
-          const [a, b, e, f] = [P(k, i), P(k, i + 1), P(k + 1, i + 1), P(k + 1, i)];
+          const [a, b, e, f] = [P(k + 1, i), P(k + 1, i + 1), P(k, i + 1), P(k, i)];
           const t = (v: number[]): number => 0.56 + 2.1 * v[1]!;
           const at = (v: [number, number, number]): number => m.vert(v[0], v[1], v[2], shade(c, t(v)), 0);
           const [i0, i1, i2, i3] = [at(a), at(b), at(e), at(f)];
           m.tri(i0, i1, i2);
           m.tri(i0, i2, i3);
         }
-      m.poly(Array.from({ length: n }, (_, i) => P(0, i)), 0x5e5340, 0);
-      m.poly(Array.from({ length: n }, (_, i) => P(rings.length - 1, n - i)), 0x5e5340, 0);
+      m.poly(Array.from({ length: n }, (_, i) => P(0, i)), 0x6e624b, 0);
+      m.poly(Array.from({ length: n }, (_, i) => P(rings.length - 1, n - i)), 0x6e624b, 0);
       m.poly([[0.32, 0.09, -0.1], [0.385, 0.075, -0.115], [0.375, 0.12, 0.02], [0.39, 0.1, 0.12], [0.32, 0.12, 0.1]], 0x8c7e62, 0, 0, true);
     },
     'none',
@@ -2493,14 +2493,18 @@ function mantlet(m: MeshBuilder, x: number, y: number, z: number, yaw: number): 
     };
     for (let i = 0; i < nx; i++)
       for (let j = 0; j < ny; j++) {
-        const q = shade(mixCol(c, 0x8a4a28, 0.55 * r(i * 5 + j * 11 + s) ** 2 + (j === 0 ? 0.3 : 0)), 0.86 + 0.26 * r(i + j * 3 + s * 5));
-        const flat = (A: V3, B: V3, C: V3, D: V3, k: number): void => {
-          const v = [A, B, C, D].map((p) => m.vert(p[0], p[1], p[2], shade(q, k), 0.3));
+        // (toned at the corners, so that the rust runs from one into the next: a tone to a panel read as patchwork)
+        const flat = (at: readonly (readonly [number, number])[], zz: number, k: number): void => {
+          const v = at.map(([a, b]) => {
+            const p = P(a, b, zz);
+            const rust = 0.5 * r(a * 5 + b * 11 + s) ** 2 + (b === 0 ? 0.45 : b === 1 ? 0.15 : 0);
+            return m.vert(p[0], p[1], p[2], shade(mixCol(c, 0x7a4428, rust), k * (0.9 + 0.18 * r(a + b * 3 + s * 5))), 0.3);
+          });
           m.tri(v[0]!, v[1]!, v[2]!);
           m.tri(v[0]!, v[2]!, v[3]!);
         };
-        flat(P(i + 1, j, -0.022), P(i, j, -0.022), P(i, j + 1, -0.022), P(i + 1, j + 1, -0.022), 1);
-        flat(P(i, j, 0.022), P(i + 1, j, 0.022), P(i + 1, j + 1, 0.022), P(i, j + 1, 0.022), 0.8);
+        flat([[i + 1, j], [i, j], [i, j + 1], [i + 1, j + 1]], -0.022, 1);
+        flat([[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]], 0.022, 0.8);
       }
     m.box(cx, h - 0.004, 0, w * 1.84, 0.012, 0.05, shade(c, 1.5), 0.4);
     for (const e of [-1, 1]) m.box(cx + e * (w - 0.004), h / 2 - 0.03, 0, 0.012, h - 0.09, 0.05, shade(c, 1.25), 0.4);
