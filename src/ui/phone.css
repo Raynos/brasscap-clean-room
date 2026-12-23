@@ -445,6 +445,10 @@
 #ui.ph:not(.desktop) .coach.on {
   transform: translate(-50%, 0);
 }
+/* (the count of three under the card with the rule, not across it) */
+#ui.ph:not(.desktop) .xcount {
+  top: 50%;
+}
 #ui.ph:not(.desktop) .xcard {
   left: 50%;
   right: auto;

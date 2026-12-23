@@ -169,13 +169,14 @@ export function groundMarks(g: any, wp: any, alb: any, gloss: any, D: any, flat:
 
   on(g.sand, () => {
     const k = g.sand.mul(flat).mul(float(1).sub(road.mul(0.8))).toVar();
-    // the wind's ripples, a hand apart, square to it; they fork and lose themselves
-    const t = dot(wp.xz, vec2(0.83, 0.56)).add(N(wp.xz.div(31)).g.mul(1.5)).add(N(wp.xz.div(5.7).add(0.3)).r.mul(0.22)).toVar();
+    // the wind's ripples, a hand apart, square to it; they fork and lose themselves (bent more than this they closed into
+    // rings like a map's height lines, and the noise's own steps cut teeth into them)
+    const t = dot(wp.xz, vec2(0.83, 0.56)).add(N(wp.xz.div(31)).g.mul(0.45)).add(N(wp.xz.div(5.7).add(0.3)).r.mul(0.07)).toVar();
     const wave = fract(t.mul(5.2)).toVar();
     const laid = smoothstep(0.34, 0.52, N(wp.xz.div(29).add(0.66)).g).toVar();
     const fine = fall(9, 30, far);
-    alb.mulAssign(fall(0.0, 0.4, wave).mul(0.12).mul(laid).mul(k).mul(fine).add(1));
-    alb.mulAssign(mix(vec3(1), vec3(0.84, 0.76, 0.8), smoothstep(0.55, 0.95, wave).mul(laid).mul(k).mul(fine)));
+    alb.mulAssign(fall(0.08, 0.45, wave).mul(smoothstep(0, 0.08, wave)).mul(0.12).mul(laid).mul(k).mul(fine).add(1));
+    alb.mulAssign(mix(vec3(1), vec3(0.84, 0.76, 0.8), smoothstep(0.5, 0.88, wave).mul(fall(0.9, 1, wave)).mul(laid).mul(k).mul(fine)));
     // long low drifts, paler on their backs
     const drift = sin(t.mul(0.55).add(N(wp.xz.div(71)).r.mul(5))).mul(0.5).add(0.5);
     alb.assign(mix(alb, srgb(214, 134, 86), smoothstep(0.45, 0.95, drift).mul(k).mul(0.4)));

@@ -619,11 +619,11 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     const style = o.style ?? 'boulder';
     const ry = r * (o.flat ?? (style === 'slab' ? R(0.3, 0.5) : style === 'block' ? R(0.8, 1.5) : style === 'cobble' ? R(0.7, 1.0) : R(0.95, 1.6)));
     // On a slope it lies as deep as its lower edge asks. (Set by the ground under its middle, a boulder on a bank stood
-    // half in the air like a shelf.) Where that would bury it, there is none: it has rolled on.
+    // half in the air like a shelf.) Never more than half its height deeper, and never left out: one by the Needles is all that
+    // stands between a runner and the edge (rails.world.test.ts).
     let low = y;
     for (let i = 0; i < 8; i++) low = Math.min(low, g.heightAt(x + Math.cos(i * 0.785) * r * 0.85, z + Math.sin(i * 0.785) * r * 0.85));
-    const lie = Math.min(y - sl * r * 0.5, low + 0.28 * ry);
-    if (y - lie > 0.75 * ry && y - low > 0.5 * r) return;
+    const lie = Math.max(Math.min(y - sl * r * 0.5, low + 0.28 * ry), y - sl * r * 0.5 - ry * 0.5);
     const col = o.col ?? rockCol(k, y, r < 0.4 ? 0.4 : r < 0.8 ? 0.15 : 0);
     const drawn: { m: MeshBuilder | null; from: number } = { m: null, from: 0 };
     build(

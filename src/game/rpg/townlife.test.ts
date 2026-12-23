@@ -8,6 +8,7 @@ import {
   ATTEND,
   BECKON,
   chainRoads,
+  lineFor,
   DOORS,
   DRIFTERS,
   drifterShown,
@@ -191,7 +192,7 @@ describe('a town with hours: drifters on the roads', () => {
   it('chains each route from real roads into one unbroken line', () => {
     for (const d of DRIFTERS) {
       for (const id of d.route) expect(ROADS.find((r) => r.id === id), id).toBeDefined();
-      const line = chainRoads(d.route, ROADS);
+      const line = lineFor(d, ROADS);
       expect(line.length).toBeGreaterThan(2);
       // every leg is a leg of one of its roads, or a short join between two
       const legs = new Set<string>();
@@ -209,6 +210,18 @@ describe('a town with hours: drifters on the roads', () => {
         expect(Math.hypot(b.x - a.x, b.z - a.z), `${d.id} join at leg ${i}`).toBeLessThan(8);
       }
       expect(lineLength(line)).toBeGreaterThan(40);
+    }
+  });
+
+  it('takes nobody up a Needle, or over the well on Main Street', () => {
+    for (const d of DRIFTERS) {
+      const line = lineFor(d, ROADS);
+      const L = lineLength(line);
+      for (let s = 0; s < L; s += 0.5) {
+        const p = alongTrip(line, L, s);
+        expect(Math.hypot(p.x - 400, p.z - 47), `${d.id} at the Needle`).toBeGreaterThan(18);
+        expect(Math.hypot(p.x - 228, p.z - 88), `${d.id} at the well`).toBeGreaterThan(1.8);
+      }
     }
   });
 
