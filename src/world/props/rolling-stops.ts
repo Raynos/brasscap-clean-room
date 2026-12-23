@@ -149,10 +149,16 @@ export function stationEquipment(d: Dresser, s: number, side: -1 | 1) {
   for (let i = -half; i <= half; i++) stand(m => edge(m, length), 1.88, i * length, side < 0 ? Math.PI : 0);
   // The Halt takes water from the tank. Underhalt has a swivelling jib.
   if (side > 0) stand(water, 3.96, -3.91, Math.PI / 2, 0.24, 3.48);
-  stand(signal, side < 0 ? 4.64 : 4.21, side < 0 ? 6.49 : 4.88, side > 0 ? Math.PI : 0, 0.18, 4.16);
-  stand(mail, 5.46, 3.47, side > 0 ? Math.PI : 0, 0.12, 2.7);
-  stand(points, 4.26, side < 0 ? 11.34 : 2.32, 0, 0.24, 1.55);
-  // Keep the central deck free for the mare coming off the hitching rail.
-  if (side < 0) stand(cart, 4.58, 9.12);
-  else stand(cart, 4.34, 0.57);
+  if (side < 0) {
+    // Beyond Sam and Sato, clear of the approach from the hitching rail.
+    stand(signal, 4.05, 9.8, 0, 0.18, 4.16);
+    stand(mail, 5.72, 9.97, -Math.PI / 2, 0.12, 2.7);
+    stand(cart, 4.04, 11.61);
+    stand(points, 3.86, 13.66, 0, 0.24, 1.55);
+  } else {
+    stand(signal, 4.21, 4.88, Math.PI, 0.18, 4.16);
+    stand(mail, 5.46, 3.47, Math.PI, 0.12, 2.7);
+    stand(points, 4.26, 2.32, 0, 0.24, 1.55);
+    stand(cart, 4.34, 0.57);
+  }
 }

@@ -1,4 +1,8 @@
 import { expect, it } from 'vitest';
+import { Triangle, Vector3 } from 'three';
+import { NPCS } from '../../game/data/npcs';
+import { npcSpot, SCRIPT_SPOTS, TOWN_SPOTS } from '../../game/rpg/logic';
+import { poi } from '../pois';
 import { MeshBuilder } from '../../chars/build';
 import type { Dresser } from '../dress';
 import { nearestTrackS, trackFrame } from '../rail';
@@ -14,8 +18,13 @@ it.each([-1, 1] as const)('keeps the boarding strip and station door clear of fr
     z: centre.z - doorX * centre.tx + doorZ * centre.tz,
   };
   const shapes: ((x: number, z: number) => number)[] = [];
+  const geometry: MeshBuilder[] = [];
   const d: Pick<Dresser, 'place' | 'far' | 'post' | 'solid'> = {
-    place(_x, _z, _yaw, build) { build(new MeshBuilder(), 0); },
+    place(x, z, yaw, build, y = centre.y) {
+      const m = new MeshBuilder().translate(x, y, z).rotate(0, yaw, 0);
+      build(m, y);
+      geometry.push(m);
+    },
     far(_range, build) { build(); },
     post(x, _y, z, radius) {
       shapes.push((px, pz) => Math.hypot(px - x, pz - z) - radius);
@@ -40,5 +49,35 @@ it.each([-1, 1] as const)('keeps the boarding strip and station door clear of fr
       min = Math.min(min, clearance(frame.x + edge * frame.tz, frame.z - edge * frame.tx));
     }
     expect(min).toBeGreaterThanOrEqual(1.2);
+  }
+
+  // Every talk lens lies within 1.9 m plus 20 cm of shoulder offset.
+  // Check the full circle, including the sack that hangs off the post.
+  const people = new Map(Object.entries(TOWN_SPOTS));
+  for (const [name, spot] of Object.entries(SCRIPT_SPOTS)) {
+    const p = poi(spot.poi);
+    people.set(name, { x: p.x + spot.dx, z: p.z + spot.dz, yaw: 0 });
+  }
+  const home = halt ? 'brasscap_halt' : 'underhalt';
+  const group = NPCS.filter(n => n.poi === home);
+  for (const n of group) people.set(n.id, npcSpot(n, home, poi, group.map(a => a.id))!);
+  const tri = new Triangle(), eye = new Vector3(), closest = new Vector3();
+  for (const [name, spot] of people) {
+    if (Math.hypot(spot.x - centre.x, spot.z - centre.z) > 40) continue;
+    for (const clearance of shapes) expect(clearance(spot.x, spot.z), name).toBeGreaterThanOrEqual(2.5);
+    eye.set(spot.x, 0, spot.z);
+    let min = Infinity;
+    for (const { pos, idx } of geometry) {
+      for (let i = 0; i < idx.length; i += 3) {
+        tri.a.fromArray(pos, 3 * idx[i]);
+        tri.b.fromArray(pos, 3 * idx[i+1]);
+        tri.c.fromArray(pos, 3 * idx[i+2]);
+        const { a, b, c } = tri;
+        if (Math.max(a.y,b.y,c.y) < centre.y + 2.15 || Math.min(a.y,b.y,c.y) > centre.y + 3.25) continue;
+        a.y = b.y = c.y = 0;
+        min = Math.min(min, tri.closestPointToPoint(eye, closest).distanceTo(eye));
+      }
+    }
+    expect(min, name).toBeGreaterThanOrEqual(2.5);
   }
 });
