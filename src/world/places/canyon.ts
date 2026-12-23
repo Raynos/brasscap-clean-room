@@ -186,7 +186,7 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
       m.box(0.1, 1.15, 0.3, 0.5, 0.2, 0.36, 0x7a6a4a, 0);
       m.pop();
       // lamps along the back of the strip
-      for (const z of [-13, -4.2, 6.6, 14.5]) lampPost(d, m.push().translate(-6.1, DECK, z), 0, 0, true, DEEP_LAMP), m.pop();
+      for (const z of [-13, -4.2, 6.6, 14.5]) lampPost(d, m.push().translate(-6.1, DECK, z), 0, 0, false, DEEP_LAMP), m.pop();
       // name boards at both ends, lettered for the driver and for the platform
       for (const [z, turn] of [
         [-15.2, Math.PI],
@@ -218,9 +218,11 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
     bx,
     bz,
     f.yaw + Math.PI / 2,
-    { w: 11.5, d: 6.4, h: 3.6, wall: WOOD.white, trim: WOOD.green, roof: 0x6a3a2c, porch: 'roof', door: 'single', windows: 2, lit: 2, sign: 'Brasscap Halt', signSub: 'Brasscap & Sorrow R.R.', signBg: '#2c2420', chimney: true, deck: 0, seed: 31 },
+    { w: 11.5, d: 6.4, h: 3.6, wall: WOOD.white, trim: WOOD.green, roof: 0x6a3a2c, porch: 'roof', door: 'single', windows: 2, lit: 0, sign: 'Brasscap Halt', signSub: 'Brasscap & Sorrow R.R.', signBg: '#2c2420', chimney: true, deck: 0, seed: 31 },
     top - 0.3,
   );
+
+  d.place(bx, bz, f.yaw + Math.PI / 2, (m) => d.retire.record('brasscap_halt', m, () => haltWindows(m, false)), top - 0.3);
 
   // ---- ways down: off the back toward the Long Drop, and off the south end
   let [sx, sz] = loc(f, X0, -6);
@@ -464,3 +466,4 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
   stairs(d, X, LONG_DROP.z + 2.3, 0, by, 2.4);
   keep.push({ x: X, z: LONG_DROP.z + 2, r: 7 });
 }
+import { haltWindows } from '../rail-fixtures';
