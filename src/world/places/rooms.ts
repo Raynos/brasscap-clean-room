@@ -516,7 +516,7 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
     const k = Math.min(a, b) * 0.4 + a * b * 0.6;
     // The gallery shades the stair and stock behind the Brass Bell's open door.
     const stair = def === ROOMS.saloon && ly < 3.6 ? Math.min(1, Math.max(0, -lx / 4), Math.max(0, -lz / 4)) : 0;
-    const q = k * (0.7 + 0.3 * e) * (1 - stair * 0.88);
+    const q = k * (0.7 + 0.3 * e) * (1 - stair * 0.68);
     if (over) {
       for (let j = 0; j < 3; j++) m.col[k0 + j] = m.col[k0 + j]! * q * 0.42 * TINT[j]!;
       continue;
@@ -776,14 +776,15 @@ function saloon(c: RoomCtx): void {
   // the bell, on a long brass bracket off the post over the till, where whoever comes in sees it first
   put(m, X - 0.1, 0, -6, 0, () => {
     const y = fl + 2.86;
-    slab(m, 0.0, y - 0.16, 0, 0.03, 0.5, 0.09, BRASS, 'xXyYzZ', 0.8);
-    slab(m, -0.36, y + 0.02, 0, 0.72, 0.05, 0.045, BRASS, 'xXyYzZ', 0.8);
+    const bronze = 0x7c4d23;
+    slab(m, 0.0, y - 0.16, 0, 0.03, 0.5, 0.09, bronze, 'xXyYzZ', 0.8);
+    slab(m, -0.36, y + 0.02, 0, 0.72, 0.05, 0.045, bronze, 'xXyYzZ', 0.8);
     for (let i = 0; i < 5; i++) {
       // the brace under the arm, a quarter round
       const p = (k: number): V3 => [-0.4 * Math.sin((k / 5) * (Math.PI / 2)), y - 0.36 * Math.cos((k / 5) * (Math.PI / 2)), 0];
-      wire(m, p(i), p(i + 1), 0.016, BRASS, 0.8);
+      wire(m, p(i), p(i + 1), 0.016, bronze, 0.8);
     }
-    put(m, -0.62, y, 0, 0, () => brassBell(m, 0.2));
+    put(m, -0.62, y, 0, 0, () => brassBell(m, 0.2, true));
   });
   const wick = 1 / 3;
   for (const dz of [1.6, -1.8]) {
@@ -851,6 +852,8 @@ function saloon(c: RoomCtx): void {
     tumbler(m, -0.3, 0.768, 0.26, false);
     if (!fit('whisky', 0.36, 0.771, 0.14, 0.4)) bottle(m, 0.36, 0.768, 0.14, 11);
   }, true);
+  // Reflected light reaches the chair backs under the stair.
+  c.light(-4.24, fl + 1.52, -6.4, 4.1, 0.23, 0);
   table(-3.7, -6.4, [0.9, 3.0, 4.7], () => {
     if (!fit('enamel_cup', 0.2, 0.768, 0.1, -0.3)) mug(m, 0.2, 0.768, 0.1);
     fit('coffee_pot', 0.19, 0.768, -0.19, -0.26);
