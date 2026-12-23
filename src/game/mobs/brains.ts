@@ -5,6 +5,7 @@
 // and roll. brainFor(def) hands out a fresh brain per mob.
 import type { EnemyDef } from '../defs';
 import { BRASS } from '../queen-logic';
+import { throughLanding } from '../siege-logic';
 import { HOLD_FAR, HOLD_NEAR } from './slots-logic';
 import type { Attack, Hazard, MobBrain, MobView } from './types';
 
@@ -420,6 +421,7 @@ function waiting(m: MobView): boolean {
  */
 function holdOff(m: MobView): void {
   const mem = m.mem;
+  if (mem.siegeGate && throughLanding(m)) return;
   mem.hr ??= rand(m, HOLD_NEAR + 1, HOLD_FAR - 1);
   if (m.busy || m.staggered) return;
   const d = m.def;
@@ -510,6 +512,14 @@ function meleeFight(moves: Move[]): Fight {
       }
     }
     if (m.busy || m.staggered) return;
+    if (mem.siegeGate && throughLanding(m)) {
+      // Keep the usual blade and cooldown, but no sidestep on a plank.
+      if (m.dist <= r && ready(m) && m.los) {
+        const a = choose(m, moves);
+        if (a) fire(m, a);
+      }
+      return;
+    }
     switch (m.state) {
       case 'circle':
         maybeFlip(m, 1.5, 3);
