@@ -62,6 +62,8 @@ const SLAB = (() => {
 })();
 /** What is left of the sky's fill, by colour, on a rock face turned from that quarter. */
 const LEE = vec3(0.48, 0.56, 0.78);
+/** What fills the lee side of the canyon's lower walls, by colour, of what would fill it higher up. */
+const LOW_LEE = vec3(0.4, 0.74, 1.36);
 /** The sky's fill, by colour, on Main Street's ground. */
 const STREET_SHADE = vec3(0.52, 0.9, 1.34);
 
@@ -192,6 +194,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const key = float(0).toVar();
     const share = float(1).toVar();
     const shareB = float(1).toVar();
+    const lee = vec3(1).toVar();
     if (builder.material?.userData?.built) {
       const top = smoothstep(0.3, 0.9, n.y); // (a floor, a roof and a step have it all)
       share.assign(mix(float(1), mix(mix(SHELTER.y, SHELTER.x, smoothstep(-0.9, -0.1, n.y)), float(1), top), outOfRoom));
@@ -214,6 +217,9 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       key.assign(smoothstep(-0.15, 0.8, to));
       const away = steep.mul(smoothstep(0.25, -0.35, to));
       a.mulAssign(mix(vec3(1), LEE, away));
+      // low in the canyon little red gets round to that side: under the orange rim the face is a cool plum
+      lee.assign(mix(vec3(1), LOW_LEE, away.mul(fall(80, 150, positionWorld.y))));
+      a.mulAssign(lee);
       // and the lee side is not lit evenly either: the sky is paler to the north than over the land
       // the sun has left, so there too one face of a buttress stands off from the next
       a.mulAssign(dot(normalize(mix(n, lie, afar)), vec3(-0.2, 0.25, -0.95)).mul(steep).mul(0.6).add(1));
@@ -228,7 +234,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const shut = float(1).sub(skyVis);
     const deep = mix(vec3(0.34, 0.2, 0.36), vec3(1.5, 0.76, 0.52), along.mul(along)).toVar();
     if (ground) deep.assign(mix(vec3(0.24, 0.17, 0.38), vec3(2.4, 1.36, 0.74), key));
-    deep.mulAssign(open.mul(shut).mul(shut).mul(5.5));
+    deep.mulAssign(open.mul(shut).mul(shut).mul(5.5).mul(lee));
     // In a dust storm the air itself is lit: the low sun is scattered through the dust, so a rock in
     // a cliff's shade still has a glowing side, toward the sun, and a duller one. Without it the
     // Needle in a storm was one flat mauve, where its painting burns orange in the veil.
@@ -251,7 +257,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     }
     builder.context.irradiance.addAssign(a.mul(skyEff).mul(share).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roomFill));
     builder.context.irradiance.addAssign(deep.mul(Math.PI).mul(roomFill));
-    builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(shareB).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI).mul(roomFill));
+    builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(lee).mul(shareB).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI).mul(roomFill));
     // the fixed lamps, from their baked map (only on a tier that lights by pools: see pools.ts)
     if (poolTier.on) builder.context.irradiance.addAssign(poolLight());
   }

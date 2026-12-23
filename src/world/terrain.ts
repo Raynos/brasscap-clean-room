@@ -67,7 +67,9 @@ export function strataTexture(): THREE.DataTexture {
     data[i * 4] = Math.round(Math.min(1, c.r) * 255);
     data[i * 4 + 1] = Math.round(Math.min(1, c.g) * 255);
     data[i * 4 + 2] = Math.round(Math.min(1, c.b) * 255);
-    data[i * 4 + 3] = 255;
+    // how far the nearest parting of the courses is, below (+) or above (-), to two metres: the rock's lips are drawn by it
+    const over = co + 1 < COURSES.length ? COURSES[co + 1]!.y - y : 99;
+    data[i * 4 + 3] = Math.round((Math.max(-2, Math.min(2, inC < over ? inC : -over)) / 4 + 0.5) * 255);
   }
   const tex = new THREE.DataTexture(data, 1, N, THREE.RGBAFormat);
   tex.colorSpace = THREE.SRGBColorSpace;

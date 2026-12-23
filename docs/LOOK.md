@@ -103,6 +103,12 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   (`BOARD_SKY`), so red paint in the shade is not a pure red | 0.12, 0.34, 0.42
   before the paint's four parts in a hundred; under the Brass Bell's deck green
   went from 9 to 14, on sunlit boards from 44 to 47
+- §5.4 | here and there a course has a lip over its parting, gold on the brow
+  and plum in the hollow, some blocks long, shifted at each fracture; the
+  distance to the parting lies in the bed table's alpha, so it is no new read |
+  20 cm and 45 cm, gone by 420 m
+- no entry | low in the canyon the side away from the bright west has little red
+  in its fill (`LOW_LEE`) | 0.4, 0.74, 1.36, gone between y 80 and 150
 
 ## State of the loop
 

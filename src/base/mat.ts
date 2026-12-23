@@ -389,6 +389,15 @@ export function terrainNode(): THREE.Material {
     // close on a sloping face read as rain running down it)
     const lamOn = smoothstep(12, 45, length(wp.sub(cameraPosition))).mul(step(vMat, 1.5));
     rock.mulAssign(float(1).add(lam.mul(0.12).mul(smoothstep(0.42, 0.66, b2)).mul(nearBed).mul(lamOn)));
+    // Here and there a course stands a hand out over its parting: a lip that takes the light, and the
+    // hollow under it. It runs a few blocks and stops, and every fracture shifts it by a hand, for
+    // a line that goes round the whole tower is a ruler's.
+    // (chipped every few hands, and not by the fine grain that frays the beds' colours: a lip is stone, that was fur)
+    const chip = N(vec2(along.div(11), yy.div(47))).g.sub(0.5).mul(0.5);
+    const brow = row.a.sub(0.5).mul(4).sub(nFine.sub(0.5).mul(0.5)).sub(0.4).sub(vTone.sub(0.5).mul(0.4)).add(chip).toVar();
+    const lipOn = smoothstep(0.47, 0.53, N(vec2(along.div(33), yy.div(19))).g).mul(step(vMat, 1.5)).mul(fall(0.35, 0.6, sn.y)).mul(fall(170, 420, length(wp.sub(cameraPosition))));
+    rock.mulAssign(mix(vec3(1), vec3(1.9, 2.2, 1.25), smoothstep(-0.02, 0.03, brow).mul(fall(0.13, 0.22, brow)).mul(lipOn)));
+    rock.mulAssign(mix(vec3(1), vec3(0.52, 0.44, 0.68), smoothstep(-0.5, -0.06, brow).mul(fall(-0.03, 0.01, brow)).mul(lipOn)));
     // (varnish runs down a cliff that stands under the sky. Underground, and on any face that leans
     // well back, the same streaks ran down the slope like rain.)
     const varnished = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(float(1).sub(smoothstep(0.3, 0.6, sn.y)));
