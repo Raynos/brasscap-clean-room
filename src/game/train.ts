@@ -102,7 +102,7 @@ export class Train implements System {
   private fixed = -1;
   private holds = new Holds();
   private smokeT = 0;
-  /** A scene draws the engine's smoke and steam itself (story/sets). */
+  /** A scene draws the engine's smoke and steam itself, and has its own lamps: no brakeman's lantern either (story/sets). */
   quiet = false;
   private landY = 0;
   /** Where the rider last stood, in the car's own space. */
@@ -828,6 +828,8 @@ export class Train implements System {
     const car = this.riding;
     const under = !!car && g.terrain.heightAt(car.pos.x, car.pos.z) - car.pos.y > 10;
     this.lanternK += ((under ? 1 : 0) - this.lanternK) * Math.min(1, dt * 2.5);
+    // (half a second under an overhang, 2 m from a face in close-up, and the whole picture was white)
+    if (this.quiet) this.lanternK = 0;
     if (car && this.lanternK > 0.02) {
       // (at roof height, not above it: over the rider's head it would be up in the rock of a low bore)
       // (held for a set piece it is a small flame that lights who stands by it: at its full reach it dyed the walls,
