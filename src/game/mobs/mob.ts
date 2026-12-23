@@ -808,7 +808,7 @@ export class Mob implements MobView {
       else {
         _a.copy(this.wpos).setY(this.wpos.y + this.body.height * 0.85);
         _b.set(host.sense.x, host.sense.y + 1.3, host.sense.z);
-        this.los = host.physics.lineOfSight(_a, _b);
+        this.los = host.physics.clearShot(_a, _b);
       }
       this.allies = host.alliesNear(this);
     }
@@ -1376,7 +1376,7 @@ export class Mob implements MobView {
       // how close does it pass the player?
       const along = Math.max(0, _d.subVectors(chest, muzzle).dot(dir));
       const miss = _d.copy(muzzle).addScaledVector(dir, along).distanceTo(chest);
-      const wall = host.physics.raycast(muzzle, dir, 90);
+      const wall = host.physics.shot(muzzle, dir, 90);
       const wallDist = wall ? wall.dist : 90;
       const hit = miss < 0.42 && wallDist > along - 0.2 && !s.dead;
       const end = new THREE.Vector3().copy(muzzle).addScaledVector(dir, hit ? along : wallDist);

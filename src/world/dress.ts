@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
 import { Retire } from './retire';
+import type { Fence } from '../physics/fence';
 import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics/physics';
 import { makeLit } from '../render/lit';
 import { castsDynamic, castsFarOnly, castsStatic } from '../render/shadows';
@@ -260,14 +261,29 @@ export class Dresser {
     m.pop();
   }
 
-  /** A solid box in the local frame of (x, z, yaw): centre (cx, cy, cz), half extents. */
-  solid(x: number, z: number, yaw: number, y: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number): void {
+  /**
+   * A railing or a fence on level ground: `solid` to a body, but a bullet meets only its rails, `heights` over
+   * the foot of the box and `half` thick each way, which run the long way of it (physics/fence.ts).
+   */
+  rails(x: number, z: number, yaw: number, y: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, heights: readonly number[], half = 0.05): void {
+    const s = Math.sin(yaw);
+    const c = Math.cos(yaw);
+    const end = (k: number): [number, number, number] => {
+      const lx = cx + (hx > hz ? k * hx : 0);
+      const lz = cz + (hx > hz ? 0 : k * hz);
+      return [x + lx * c + lz * s, y + cy - hy, z - lx * s + lz * c];
+    };
+    this.solid(x, z, yaw, y, cx, cy, cz, hx, hy, hz, { a: end(-1), b: end(1), rails: heights.map((h) => [h, h, half] as const), stakes: [] });
+  }
+
+  /** A solid box in the local frame of (x, z, yaw): centre (cx, cy, cz), half extents. `fence`: what a bullet meets of it, if not all. */
+  solid(x: number, z: number, yaw: number, y: number, cx: number, cy: number, cz: number, hx: number, hy: number, hz: number, fence?: Fence): void {
     const s = Math.sin(yaw);
     const c = Math.cos(yaw);
     _c.set(x + cx * c + cz * s, y + cy, z - cx * s + cz * c);
     _h.set(hx, hy, hz);
     _q.setFromEuler(_e.set(0, yaw, 0));
-    this.physics.addBox(_c, _h, _q, GROUPS_WORLD);
+    this.physics.addBox(_c, _h, _q, GROUPS_WORLD, fence);
   }
 
   /**
