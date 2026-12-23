@@ -88,6 +88,15 @@ export function farPlainNode(map: THREE.Texture): THREE.Material {
   return m;
 }
 
+/** Depth and no colour: the ground of the plain beside the canyon (world/far-lid.ts), for the rock behind it. */
+export function farLidNode(): THREE.Material {
+  const m = new THREE.MeshBasicNodeMaterial();
+  m.fog = false;
+  m.colorWrite = false;
+  if (surface.targets) m.mrtNode = mrt({ normal: veiledNormal(normalFlat) });
+  return m;
+}
+
 /** The mesas and the canyon's further reaches. */
 export function farRockNode(map: THREE.Texture): THREE.Material {
   const m = new THREE.MeshBasicNodeMaterial();

@@ -2,6 +2,7 @@
 // from far.ts), in slices by bearing, so what the lens is turned from costs nothing.
 import * as THREE from 'three';
 import { MAP_N } from './far';
+import { lidOf } from './far-lid';
 import { farFile, farSizes } from './world-files';
 import { cornersOf, standFor } from './unseen';
 
@@ -119,6 +120,18 @@ async function fill(group: THREE.Group, far: FarManifest): Promise<void> {
     geo.setIndex(new THREE.BufferAttribute(idx.subarray(s.io, s.io + s.i), 1));
     const mesh = slice(new THREE.Mesh(geo, plainMat), 'far plain');
     mesh.renderOrder = -900;
+    group.add(mesh);
+  }
+  // (the plain has no depth, and beside the canyon it must hide what lies below it)
+  const lidMat = mat.farLidNode();
+  for (const side of [0, 1]) {
+    await new Promise((r) => setTimeout(r)); // (15 to 25 ms each on a desktop: not both in one frame of the ride)
+    const lid = lidOf(pos.array, idx, side);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(lid, 3));
+    geo.setIndex(Array.from({ length: lid.length / 3 }, (_, i) => i));
+    const mesh = slice(new THREE.Mesh(geo, lidMat), 'far plain');
+    mesh.renderOrder = -800;
     group.add(mesh);
   }
 }
