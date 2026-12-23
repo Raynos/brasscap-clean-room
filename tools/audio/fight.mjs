@@ -16,7 +16,7 @@ import { INIT, weigh } from './ear.mjs';
 const root = fileURLToPath(new URL('../..', import.meta.url));
 const stands = readFileSync(`${root}tools/scenes/stands.js`, 'utf8');
 const STANDS = new Function(stands + '\n;return STANDS;')();
-/** [share of his health, seconds to stay there, what to do first]; what he must say; whose words they are by def id. */
+/** [share of his health, seconds to stay there, what to do first, what to wait for]; what he must say; whose words they are by def id. */
 const FIGHTS = {
   raid: {
     query: 'new&opening=none', step: ['mq05', 0], say: ['14.01', '14.02', '14.03'], on: 'g.extras.happenings.run',
@@ -45,8 +45,8 @@ const FIGHTS = {
   },
   // (thrown twice from the saddle; the first time he calls for a rope, and later he whistles his horse back)
   lou: {
-    boss: 'elite_lariat_lou', query: 'new&opening=none&poi=tin_camp_east', step: ['bounty_lariat_lou', 0], way: [[0.95, 5], [0.6, 24], [0.3, 7]], say: ['57.01', '57.03', '57.02'],
-    start: `quest(g, 'bounty_lariat_lou', 0); g.state.save.level = 13; g.player.teleport(305, g.physics.groundY(305, 24, 233, 12) + 0.1, 233, Math.PI / 2);
+    boss: 'elite_lariat_lou', query: 'new&opening=none&lvl=13&gear', step: ['bounty_lariat_lou', 0], way: [[0.95, 5], [0.6, 6], [0.3, 7, '', '!m.afoot']], say: ['57.01', '57.03', '57.02'],
+    start: `quest(g, 'bounty_lariat_lou', 0); g.state.save.level = 13; g.state.setFlag('lift_long_drop', 1); g.player.teleport(312, 18, 233, Math.PI / 2);
       for (let i = 0; i < 40 && !g.mobs.list.some((m) => m.def.id === 'elite_lariat_lou'); i++) await new Promise((ok) => setTimeout(ok, 250));`,
   },
 };
@@ -78,7 +78,8 @@ for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {
     for (let i = 0; i < 60 && (await p.eval('!!__bc.game.story.director.scene')); i++) await sleep(500);
     await p.eval('__bc.game.gfx.render = () => undefined; 1');
     await F.play?.(p);
-    for (const [share, secs, first] of F.way ?? []) {
+    for (const [share, secs, first, when] of F.way ?? []) {
+      for (let i = 0; when && i < 90 && !(await p.eval(`(() => { const m = __bc.game.mobs.list.find((x) => x.def.id === '${F.boss}'); return !!m && (${when}); })()`)); i++) await sleep(500);
       const st = await p.eval(`(() => { const g = __bc.game, m = g.mobs.list.find((x) => x.def.id === '${F.boss}'); if (!m) return 'gone'; ${first ?? ''}; m.aggro = true; ${share ? `m.hp = m.maxHp * ${share};` : `m.hp = 1; g.mobs.damage(m, 50, { dir: new __bc.THREE.Vector3(0, 0, 1), kind: 'bullet', flat: true });`} return [m.hp, m.maxHp, m.dead, Math.hypot(m.wpos.x - g.player.pos.x, m.wpos.z - g.player.pos.z).toFixed(1)].join(); })()`);
       console.log(`   at ${share}: ${st}`);
       await sleep(secs * 1000);
