@@ -175,22 +175,13 @@ export class Game {
     g.gfx = newGfx();
     performance.mark('boot:graphics');
     if (entry) await paint();
-    const [physics] = await Promise.all([Physics.create()]);
+    // Finish the streamed physics module first. Eight competing requests
+    // here kept it and the load indicator waiting for most of the transfer.
+    const physics = await Physics.create();
     g.physics = physics;
     load.done('physics');
     performance.mark('boot:physics');
     show();
-    const answer = await entry?.answer;
-    performance.mark('boot:choice ready');
-    if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
-    const q = new URLSearchParams(location.search);
-    const roof = answer?.what === 'new' && !q.has('opening');
-    // Once a new drifter has been chosen their download can overlap building
-    // the world. Continue still waits for a validated save before picking.
-    const courier = (look: ReturnType<typeof lookFor> | undefined) => import('../chars/folk/folk')
-      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
-      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
-    let chosen: ReturnType<typeof courier> | undefined;
     const packs = loadPacks();
     performance.mark('boot:packs started');
     g.terrain = new Terrain();
@@ -201,6 +192,27 @@ export class Game {
     };
     let placement: ReturnType<typeof prepareWorld> | undefined;
     let worldProgress = 0, showingWorld = false;
+    if (entry) {
+      const flags = new URLSearchParams(location.search);
+      g.terrain.prime(entry.answer.then(a => a.what === 'new' && !flags.has('opening')), () => {
+        performance.mark('boot:fields');
+        if (!flags.has('kit') && !flags.has('cost') && !flags.has('natoff') && !flags.has('natlog'))
+          placement = prepareWorld(g.terrain, packs, f => {
+            worldProgress = f;
+            if (showingWorld) onWorld(f);
+          });
+      });
+    }
+    const answer = await entry?.answer;
+    performance.mark('boot:choice ready');
+    if (answer?.what === 'new') history.replaceState(null, '', rideAddress(answer.drifter));
+    const q = new URLSearchParams(location.search);
+    // Once a new drifter has been chosen their download can overlap building
+    // the world. Continue still waits for a validated save before picking.
+    const courier = (look: ReturnType<typeof lookFor> | undefined) => import('../chars/folk/folk')
+      .then((m) => m.makeFolk('drifter-h', { tier: g.gfx.tier.name, look: look ?? lookFor('drifter'), renderer: g.gfx.renderer }))
+      .catch((e: unknown) => void console.warn('the courier could not be loaded; the old body stands in', e));
+    let chosen: ReturnType<typeof courier> | undefined;
     // the terrain says 0.1 with its manifest, 0.6 with its data fetched, 1 with its mesh built
     await g.terrain.load((f) => {
       // Use the connection during mesh assembly, after the terrain bytes are in.
@@ -210,12 +222,6 @@ export class Game {
       if (f <= 0.6) load.set('fetch', f / 0.6);
       else load.set('terrain', (f - 0.6) / 0.4);
       show();
-    }, roof, () => {
-      if (entry && !q.has('kit') && !q.has('cost') && !q.has('natoff') && !q.has('natlog'))
-        placement = prepareWorld(g.terrain, packs, f => {
-          worldProgress = f;
-          if (showingWorld) onWorld(f);
-        });
     });
     load.done('terrain');
     performance.mark('boot:terrain');
