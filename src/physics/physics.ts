@@ -217,7 +217,12 @@ export class Physics {
    * drifter had no camera arm at all, up, back or aside, and was not seen.
    */
   readonly veils = new Set<number>();
-  private readonly notThin = (c: RAPIER.Collider) => !this.thin.has(c.handle) && !this.around.has(c.handle) && !this.people.has(c.handle) && !this.veils.has(c.handle);
+  /**
+   * While set, a sweep asked to `skipThin` stops at the ground and the rock
+   * alone: the camera's arm in a fight, where what is built fades instead.
+   */
+  rockOnly = false;
+  private readonly notThin = (c: RAPIER.Collider) => (!this.rockOnly || this.terrainHandles.has(c.handle)) && !this.thin.has(c.handle) && !this.around.has(c.handle) && !this.people.has(c.handle) && !this.veils.has(c.handle);
   /** Upright posts at or under POST_R (a thin pole, a cactus trunk, a well's post): see `sphereCastPosts`. */
   readonly posts = new Set<number>();
   static readonly POST_R = 0.6;
@@ -233,7 +238,7 @@ export class Physics {
     // standing in a juniper's crown is not seen from inside his own collar
     this.around.clear();
     if (skipThin && filter & GROUP.LENS) this.world.intersectionsWithShape(origin, IDENT, shape, (c) => (this.around.add(c.handle), true), undefined, QUERY_LENS_ONLY);
-    const pred = skipThin && (this.thin.size || this.around.size || this.people.size || this.veils.size) ? this.notThin : undefined;
+    const pred = skipThin && (this.rockOnly || this.thin.size || this.around.size || this.people.size || this.veils.size) ? this.notThin : undefined;
     const h = this.world.castShape(origin, IDENT, dir, shape, 0, maxDist, true, undefined, filter, undefined, undefined, pred);
     return h ? h.time_of_impact : maxDist;
   }

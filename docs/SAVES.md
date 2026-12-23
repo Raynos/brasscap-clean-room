@@ -46,6 +46,13 @@ The rules:
 - Change the save schema: bump `SAVE_VERSION` and add a step to
   `MIGRATIONS`, or add none and every older save is dropped (its key
   removed). A save is never half loaded.
+- Version 3 is The Count. `rules/migrate-v3.ts` moves a V2 save over:
+  steps are mapped by meaning, four errands and the Section Crew are
+  closed (and paid, if they were under way), and nothing handed in pays
+  again. `data/fixtures/v2-saves.json.gz` holds the saves the V2 build
+  itself wrote, before, during and after every quest;
+  `v2-saves.test.ts` and `walkthrough.test.ts` load them all and play
+  each one on to the end.
 - A save of a NEWER version (a newer build wrote it; an older cached
   build can still run on the shared origin) is left alone: not loaded,
   not removed (not by a load, not by New game), never written over, and

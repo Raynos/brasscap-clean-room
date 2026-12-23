@@ -9,6 +9,7 @@ import { POIS, poi } from '../../world/pois';
 import {
   CLAIM,
   discoveryLine,
+  GONE,
   boardConversation,
   talkHolds,
   TALK,
@@ -295,7 +296,9 @@ describe('NPC looks and places', () => {
     const find = (id: string) => POIS.find((p) => p.id === id);
     for (const n of NPCS) {
       const place = npcPlace(n, undefined, () => 'locked');
-      expect(npcSpot(n, place, find, [n.id]), n.id).not.toBeNull();
+      // (Sam is below, and nobody's to find, until the cavern)
+      if (place === GONE) expect(n.id).toBe('sam');
+      else expect(npcSpot(n, place, find, [n.id]), n.id).not.toBeNull();
     }
     for (const id of Object.keys(TOWN_SPOTS)) expect(getNpc(id), id).toBeTruthy();
   });

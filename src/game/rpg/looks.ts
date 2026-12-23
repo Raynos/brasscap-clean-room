@@ -15,6 +15,17 @@ export const NPC_LOOKS: Record<string, HumanLook> = {
     hat: 'stetson', hatCol: 0x8a7a62, hatBand: 0x2a2320,
     coat: 'vest', coatCol: 0x33363f, bandana: 0x2f4a6b, star: true, gunbelt: true, height: 1.02,
   },
+  // Deputy Amos Clay: short, thick, droop-brimmed hat, patched coat, sandy grey hair.
+  amos: {
+    skin: SKIN.ruddy, hair: 0xb8a88a, moustache: true, height: 0.94, bulk: 1.18,
+    shirt: 0xcfc0a0, pants: 0x4a4038, boots: 0x33241a,
+    hat: 'stetson', hatCol: 0x5a4030, hatBand: 0x33241a, coat: 'duster', coatCol: 0x7a6a50, coatTrim: 0x5a4a36, star: true, gunbelt: true,
+  },
+  // Sam Reddick, a year at the firebox: wiry, black curls, ochre scarf at the neck, coal everywhere.
+  sam: {
+    skin: SKIN.dark, hair: 0x14100e, height: 1.0, bulk: 0.86,
+    shirt: 0x5a5048, pants: 0x2e2a28, boots: 0x1c1612, hat: 'none', bandana: 0xc98a2a,
+  },
   // Gideon Fitch, gunsmith: bareheaded, grey beard, leather shop apron, black work gloves.
   fitch: {
     skin: SKIN.pale, hair: 0x8a8580, beard: true, moustache: true,

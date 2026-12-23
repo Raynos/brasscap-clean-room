@@ -6,10 +6,10 @@ import { noise2 } from '../core/noise';
 import { input } from '../input';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
-import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, pickShoulder, POST, postHold, segDist, SHOULDER, tightness } from './camera-logic';
+import { ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, tightness } from './camera-logic';
 import type { BodyLens } from './bodies';
 import { BASE, Director, type Pose } from './director';
-import { partSwing, SWING, type P3 } from './director-logic';
+import { partSwing, SWING, type P3, PAIR, pairTurn } from './director-logic';
 import type { PlantLens } from './lens';
 import type { Player } from './player';
 
@@ -310,6 +310,16 @@ export class CameraRig {
     // cranes up over the hat and looks down, and with no room up either it turns along the wall
     _back.copy(_dir).multiplyScalar(-1);
     let straight = this.reach(_tp, _back, want);
+    // in a fight with no room behind him the arm goes through what is built, which fades, and stops at rock alone:
+    // craned up over his hat there was nothing in the picture but the hat
+    if (foe && straight < want * THROUGH.at) this.throughT = THROUGH.hold;
+    else this.throughT = foe ? this.throughT - dt : 0;
+    const through = this.throughT > 0;
+    if (through) {
+      this.physics.rockOnly = true;
+      this.armRoot(_tp, shoulder * this.shoulderNow);
+      straight = this.reach(_tp, _back, want);
+    }
     // pressed against a well or a doorpost at his elbow, the eye crosses to the other shoulder if that has room
     if (straight < Math.min(want, ARM.craneAt) && this.fp < 0.5) {
       const there = this.reach(this.armRoot(_o2, -shoulder * this.shoulderSide), _back, want);
@@ -345,7 +355,7 @@ export class CameraRig {
     // a post, a lamp post, a cactus trunk, on the arm or beside it: passed while it stays well in front
     // of the lens, else the lens stops short of it (camera-logic.ts `POST`)
     const arm = Math.min(want, free);
-    const target = this.fp < 0.5 ? postHold(arm, this.physics.sphereCastPosts(_tp, _back, ARM_R + POST.pad, arm), portrait ? POST.clearTall : POST.clear) : arm;
+    const target = this.fp < 0.5 && !foe ? postHold(arm, this.physics.sphereCastPosts(_tp, _back, ARM_R + POST.pad, arm), portrait ? POST.clearTall : POST.clear) : arm;
     // pull in quickly, ease back out slowly; never past what the sweep found clear
     if (target < this.curBoom) this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 18));
     else this.curBoom += (target - this.curBoom) * (1 - Math.exp(-dt * 3.5));
@@ -373,6 +383,8 @@ export class CameraRig {
       _tp.addScaledVector(_side, Math.max(0, Math.min(Math.abs(this.aside), room)));
     }
 
+    this.physics.rockOnly = false;
+
     // ---- first person eyes
     this.eyeY += ((player.mode === 'roll' ? 1.0 : 1.66) - this.eyeY) * (1 - Math.exp(-dt * 12));
     _fp.set(player.pos.x, player.pos.y + this.eyeY * h + this.dip, player.pos.z);
@@ -394,14 +406,15 @@ export class CameraRig {
       sr = (noise2(t, 13.1) - 0.5) * 0.08 * s;
     }
     let y2 = yaw + sy;
-    if (foe && this.swing !== 0 && e < 0.5) {
+    this.pair += ((foe && e < 0.5 ? 1 : 0) - this.pair) * (1 - Math.exp(-dt * PAIR.rate));
+    if (foe) {
       // the view turns so the two share the picture, one either side of the middle
       const hx = Math.atan2(player.pos.x - cam.position.x, player.pos.z - cam.position.z);
-      const fx = Math.atan2(foe.x - cam.position.x, foe.z - cam.position.z);
-      const to = hx + Math.atan2(Math.sin(fx - hx), Math.cos(fx - hx)) * 0.5;
-      const w = Math.min(1, Math.abs(this.swing) / 0.5) * (1 - e);
-      y2 += Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw)) * w;
+      const sep = Math.atan2(foe.x - cam.position.x, foe.z - cam.position.z) - hx;
+      const to = hx + pairTurn(Math.atan2(Math.sin(sep), Math.cos(sep)), Math.atan(Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * cam.aspect));
+      this.pairYaw = Math.atan2(Math.sin(to - yaw), Math.cos(to - yaw));
     }
+    y2 += this.pairYaw * this.pair * (1 - e);
     // a craned arm looks down a little, to keep the drifter in the picture below it
     let p2 = pitch + sp - this.crane * 0.4 * (1 - e);
     // and a craned or short arm looks down on him as far as it takes to keep him whole above the hotbar
@@ -456,7 +469,7 @@ export class CameraRig {
       const s2 = live.shot!;
       if (last.shot !== s2) {
         // a new shot opens on a cut unless it asked to be eased to; from one shot to the next the lens moves
-        if (!(s2.blend! > 0)) this.shotW = 1;
+        if (!(s2.blend! > 0)) this.shotW = this.shotFrom = 1;
         else if (this.shotW > 0.99) this.shotFrom = 0;
         last.shot = s2;
       }
@@ -498,14 +511,22 @@ export class CameraRig {
     this.heroAlpha = e > 0.5 ? 0 : heroAlpha(dist, shot);
     this.showHero(player);
     this.plants?.update(dt, cam.position, _hips, _head, e < 0.5);
-    this.bodies?.update(dt, cam.position, _hips, _head, e < 0.5, shot);
+    this.bodies?.update(dt, cam.position, _hips, _head, e < 0.5, shot && this.shot ? dir.of(this.shot.shot!) : null);
     // what fills the lens or hides him, judged by what is drawn, fades (the arm's own picture; a set shot is judged as it is chosen)
     if (shot) atmo.uLensTo.value.copy(last.at);
     else {
       const p = this.armPoints;
       p.length = 0;
       p.push(_head, _hips);
-      if (foe) p.push(this.foeAt.set(foe.x, foe.y + 1.1, foe.z));
+      dir.wideWant = 0;
+      if (foe) {
+        p.push(this.foeAt.set(foe.x, foe.y + 1.1, foe.z));
+        // (what fades is on the line to the middle of the two, and wide enough for both)
+        const d = Math.hypot(foe.x - player.pos.x, foe.z - player.pos.z);
+        const w = Math.min(0.5, 2 / Math.max(0.1, d));
+        atmo.uLensTo.value.set(player.pos.x + (foe.x - player.pos.x) * w, player.pos.y + 1.1, player.pos.z + (foe.z - player.pos.z) * w);
+        dir.wideWant = Math.min(1.2, 0.3 + d * w * 0.5);
+      }
       dir.judgeArm(dt, _look, fov, p, e < 0.5 && player.mode !== 'dead');
     }
     dir.fades(dt);
@@ -518,6 +539,11 @@ export class CameraRig {
     }
   }
   private sprintFov = 0;
+  /** Seconds left of the arm going through what is built. */
+  private throughT = 0;
+  /** 0..1: the view shared with a foe, and how far it is turned for them. */
+  private pair = 0;
+  private pairYaw = 0;
   private shotFrom = 1;
   private armPoints: P3[] = [];
   private foeAt = new THREE.Vector3();

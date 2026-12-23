@@ -1,56 +1,10 @@
 // The front door: the logic half. Where the game is between the page opening
 // and the drifter having the reins (loading -> title -> continue | new game ->
-// a short ride in -> play, and back to the title from Save & Quit), and how far
+// `ridein`, the reload -> play, and back to the title from Save & Quit), and how far
 // the load has really got. front.ts shows it; game.ts feeds the load.
 
 export type FrontState = 'loading' | 'title' | 'ridein' | 'play';
 export type FrontEvent = 'loaded' | 'continue' | 'new' | 'skip' | 'arrived' | 'quit';
-
-/** How long the ride in lasts unless skipped (seconds). */
-export const RIDE_IN = 7;
-
-/** How far ahead along the road the ride in steers for (metres): corners are taken round, not at a point. */
-export const RIDE_AHEAD = 13;
-
-/**
- * The heading (yaw, forward = (sin, cos)) that keeps a walker on a road: at
- * the point of the line nearest them, then `ahead` metres on along it. The
- * ride in turns the camera to this, and the drifter walks the way it looks,
- * so the stage road brings him in rather than a straight line off the trail
- * head (which ran into the legs of the water tower).
- */
-export function rideHeading(x: number, z: number, line: readonly (readonly [number, number])[], ahead = RIDE_AHEAD): number {
-  let best = Infinity;
-  let at = 0;
-  let run = 0;
-  for (let i = 1; i < line.length; i++) {
-    const [ax, az] = line[i - 1]!;
-    const [bx, bz] = line[i]!;
-    const L = Math.hypot(bx - ax, bz - az);
-    // (past the last point the line runs on straight)
-    const u = L > 0 ? ((x - ax) * (bx - ax) + (z - az) * (bz - az)) / (L * L) : 0;
-    const t = Math.max(0, i === line.length - 1 ? u : Math.min(1, u));
-    const d = Math.hypot(ax + (bx - ax) * t - x, az + (bz - az) * t - z);
-    if (d < best) {
-      best = d;
-      at = run + t * L;
-    }
-    run += L;
-  }
-  // the point `ahead` on along the line (past its end, straight on)
-  let s = at + ahead;
-  for (let i = 1; i < line.length; i++) {
-    const [ax, az] = line[i - 1]!;
-    const [bx, bz] = line[i]!;
-    const L = Math.hypot(bx - ax, bz - az);
-    if (s <= L || i === line.length - 1) {
-      const k = L > 0 ? s / L : 0;
-      return Math.atan2(ax + (bx - ax) * k - x, az + (bz - az) * k - z);
-    }
-    s -= L;
-  }
-  return 0;
-}
 
 export interface FrontFacts {
   /** A save exists to continue. */

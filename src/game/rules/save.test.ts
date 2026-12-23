@@ -197,8 +197,10 @@ describe('the saves from before the stamp', () => {
 });
 
 describe('migration', () => {
+  const shipped = { ...MIGRATIONS };
   afterEach(() => {
     for (const k of Object.keys(MIGRATIONS)) delete MIGRATIONS[Number(k)];
+    Object.assign(MIGRATIONS, shipped);
   });
 
   it('runs registered steps up to the current version', () => {
@@ -210,6 +212,7 @@ describe('migration', () => {
   });
 
   it('drops a save of another version with no migration: never half-loaded', () => {
+    delete MIGRATIONS[SAVE_VERSION - 1];
     expect(() => migrate({ v: SAVE_VERSION - 1 })).toThrow(SaveDropped);
     const store = new MemoryStorage();
     store.setItem(SAVE_KEY, JSON.stringify({ ...newGame(), v: SAVE_VERSION - 1, version: SAVE_VERSION - 1, world: WORLD }));
@@ -237,6 +240,7 @@ describe('migration', () => {
   });
 
   it('still drops an older save with no migration', () => {
+    delete MIGRATIONS[SAVE_VERSION - 1];
     const store = new MemoryStorage();
     store.setItem(SAVE_KEY, JSON.stringify({ ...newGame(), v: SAVE_VERSION - 1, version: SAVE_VERSION - 1, world: WORLD }));
     expect(readSave(store).source).toBe('none');

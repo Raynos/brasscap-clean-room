@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { bus } from '../core/events';
 import { RAIL_Y } from '../world/layout';
+import { BOSS_LEVELS } from './data/enemies';
 import type { Game, System } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
 import { HUNT, QUEEN, healthFor, inSpan, phaseFor, spans, standSpeed, type Span } from './queen-logic';
@@ -124,7 +125,7 @@ export class QueenHunt implements System {
 
   private spawn(drivenOff: number): void {
     const g = this.g;
-    const m = g.mobs.spawn(QUEEN, 0, 0, 0, 0, { frame: this.frame, camp: 'queen', level: 20 });
+    const m = g.mobs.spawn(QUEEN, 0, 0, 0, 0, { frame: this.frame, camp: 'queen', level: BOSS_LEVELS[QUEEN] });
     if (!m) return;
     const frac = this.hp > 0 ? Math.min(this.hp, healthFor(drivenOff)) : healthFor(drivenOff);
     m.hp = Math.max(1, Math.round(m.maxHp * frac));

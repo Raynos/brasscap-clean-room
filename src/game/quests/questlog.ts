@@ -126,9 +126,10 @@ export class QuestLog implements IQuestLog {
    * Quests another quest takes on with it (`accept:` in its onAccept), by the
    * quest that takes them: the poster for a main quest's boss. They are not
    * offered on their own before that quest is taken, so the kill is never
-   * spent early (a duel won for good, a boss that does not come back).
+   * spent early (a duel won for good, a boss that does not come back); nor
+   * before the step that takes them, for one taken on part way (onStep).
    */
-  private readonly takenBy = new Map<string, string>();
+  private readonly takenBy = new Map<string, { quest: string; step: number }>();
   private readonly unsubs: (() => void)[] = [];
   private rev = 0;
   private lastPos: V3 | null = null;
@@ -154,7 +155,7 @@ export class QuestLog implements IQuestLog {
   ) {
     this.defs = defs;
     this.byId = new Map(defs.map((d) => [d.id, d]));
-    for (const d of defs) for (const k of d.onAccept ?? []) if (k.startsWith('accept:')) this.takenBy.set(k.slice('accept:'.length), d.id);
+    for (const d of defs) for (const [step, keys] of [[0, d.onAccept ?? []] as const, ...Object.entries(d.onStep ?? {}).map(([i, ks]) => [Number(i), ks] as const)]) for (const k of keys) if (k.startsWith('accept:')) this.takenBy.set(k.slice('accept:'.length), { quest: d.id, step });
 
     const on = <K extends keyof GameEvents>(type: K, fn: (p: GameEvents[K]) => void) => this.unsubs.push(bus.on(type, fn));
     on('enemy:killed', (p) => this.onKill(p.defId, p.pos));
@@ -213,7 +214,10 @@ export class QuestLog implements IQuestLog {
     const e = this.save[id];
     if (e) return e.state;
     const taker = this.takenBy.get(id);
-    if (taker && !this.save[taker]) return 'locked';
+    if (taker) {
+      const t = this.save[taker.quest];
+      if (!t || (t.state === 'active' && t.objective < taker.step)) return 'locked';
+    }
     return def.requires.every((r) => this.save[r]?.state === 'done') ? 'available' : 'locked';
   }
 
@@ -554,6 +558,7 @@ export class QuestLog implements IQuestLog {
     c.e.count = 0;
     this.bump();
     bus.emit('quest:objective', { questId: id, objective: done });
+    this.scripts(c.def.onStep?.[done + 1]);
     // (what to do next is the tracker's to say: it opens out and flashes when an objective moves,
     // and a line in the feed as well said it twice)
     this.settle(id);
@@ -597,6 +602,7 @@ export class QuestLog implements IQuestLog {
       e.count = 0;
       this.bump();
       bus.emit('quest:objective', { questId: id, objective: before });
+      this.scripts(def.onStep?.[before + 1]);
     }
   }
 

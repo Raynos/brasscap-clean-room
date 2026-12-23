@@ -257,6 +257,8 @@ export type ObjectiveDef =
 export interface DialogLine {
   who: string; // npc id, or 'player'
   text: string;
+  /** Its number in the spoken script (src/story/script.ts), when it has one: the voice clip's name. */
+  id?: string;
 }
 
 export interface QuestDef {
@@ -279,6 +281,8 @@ export interface QuestDef {
   rewards: { xp: number; money: number; items?: { id: string; count: number }[]; choice?: string[] };
   /** Script keys emitted on accept / complete (the world reacts to these). */
   onAccept?: string[];
+  /** Script keys fired when the objective at this index comes up (a poster that goes up after a shot, a horse for a chase). */
+  onStep?: Readonly<Record<number, string[]>>;
   onComplete?: string[];
 }
 
