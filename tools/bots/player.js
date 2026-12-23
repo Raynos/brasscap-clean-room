@@ -846,6 +846,28 @@
   };
 
   /** Off the train where it slows for the Halt, onto the side with ground beside it. */
+  /** Up to the cab, open her up, and ease off for the last of the way: she never stops, so he steps down at a walk. */
+  const drive = async (id, oi, w) => {
+    const t0 = secs();
+    while (at(id) === oi && g.train.riding && !g.state.dead && secs() - t0 < 400) {
+      if (g.train.riding !== g.train.loco) {
+        await roofs(1, () => at(id) !== oi || g.train.riding === g.train.loco, 90);
+        continue;
+      }
+      if (!g.train.driving) {
+        const it = g.rpg.interact.get('train:throttle');
+        if (it) push(it.pos.x - pl().x, it.pos.z - pl().z, 0.6);
+        await press((x) => x.id === 'train:throttle');
+        await sleep(300);
+        continue;
+      }
+      hands.stick(0, flat(w, pl()) < 200 ? -1 : 1);
+      await sleep(100);
+    }
+    still();
+    log(`drove ${f0(secs() - t0)} s, ${f0(flat(w, pl()))} m from the mark at ${g.train.speed.toFixed(1)} m/s`);
+    return at(id) !== oi;
+  };
   const leaveTrain = async () => {
     const t0 = secs();
     if (g.train.driving) hands.tap('dodge');
@@ -1064,6 +1086,7 @@
     const w = wpOf(id);
     switch (o.type) {
       case 'reach':
+        if (g.train.riding && w) return drive(id, oi, w);
         return goto(w, Math.max(2, (o.radius ?? 12) * 0.6), { max: 500, until: () => at(id) !== oi, dy: 9 });
       case 'talk':
         return talk(o.npc);
@@ -1139,7 +1162,10 @@
           const who = { rim: 'amos', dollar: 'amos' }[key.slice(6)];
           const n = who && g.rpg.npcs.get(who);
           if (n) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 500, until: () => g.story.director.scene });
-          else await fight(20);
+          else if (w && flat(w, pl()) > 12) {
+            if (g.train.riding) await leaveTrain();
+            await goto(w, 2.5, { max: 500, until: () => g.story.director.scene });
+          } else await fight(20);
           still();
           const asked = secs();
           for (let t = 0; t < 700 && at(id) === oi; t++) {
@@ -1248,7 +1274,7 @@
         }
         if (id !== 'mq01') await dress();
         const oi = at(id);
-        if (g.train.riding && (s !== 'active' || !['mq08', 'mq13'].includes(id))) await leaveTrain();
+        if (g.train.riding && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
         else if (s === 'available') await talk(def.giver);
         else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);
