@@ -43,7 +43,8 @@ export function silhouette(kind: VehicleKind, length: number, index: number) {
     if (caboose) {
       m.box(0, 3.86, 0.2, 1.9, 0.84, 1.9, color);
       m.box(0, 4.34, 0.2, 2.18, 0.13, 2.18, iron);
-      m.box(0, 3.91, 0.2, 1.97, 0.4, 1.5, glass);
+      m.box(0, 3.91, 0.2, 1.97, 0.42, 1.94, [4.1, 2.1, 0.67]);
+      for (const s of [-1, 1]) m.box(s * 1.46, 2.71, -3.17, 0.29, 0.33, 0.31, [8, 0.51, 0.22]);
     }
     if (coach || caboose) {
       const n = coach ? 8 : 2;
@@ -90,6 +91,10 @@ export class RollingView {
     }
     if (!this.far) {
       this.cars[0].model.gear?.();
+      const cab = this.cars[0].model.fittings!;
+      cab.face.visible = g.story.director.scene?.id !== 'hand';
+      cab.cuff.rotation.x = Math.sin(g.time * 4.7) * Math.min(0.26, g.train.speed * 0.016);
+      cab.pose();
       interior.swing(g.time, g.train.speed);
     }
     const dark = g.story.opening.on || g.world.rail.kindAt(g.train.s - this.coach.off) === 'tunnel';

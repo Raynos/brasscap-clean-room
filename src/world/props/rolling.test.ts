@@ -59,4 +59,26 @@ it('fits the simulated phone including a moving shadow pass and both cuff sets i
   expect(draws + 1).toBeLessThanOrEqual(14);
   expect(far * 2 + 18).toBeLessThanOrEqual(8000);
   expect(bytes).toBeLessThan(5000000);
-})
+});
+
+it('keeps the quartered rods on their crank pins and the crossheads on their guides', () => {
+  const loco = buildLoco(), gear = loco.mesh.getObjectByName('Running gear')!;
+  const r = loco.drivers[0].r;
+  for (let i = 0; i < 32; i++) {
+    const a = i * Math.PI / 16, y = Math.cos(a) * loco.crank, z = Math.sin(a) * loco.crank;
+    for (const d of loco.drivers) d.mesh.rotation.x = a;
+    loco.rods[0].position.set(0.93, r + y, 0.25 + z);
+    loco.rods[1].position.set(-0.93, r - z, 0.25 + y);
+    loco.gear!();
+    for (let side = 0; side < 2; side++) {
+      const pin = loco.rods[side].position;
+      const arm = gear.children[2 * side], piston = gear.children[2 * side + 1];
+      expect(arm.position.y).toBeCloseTo(pin.y);
+      expect(arm.position.z).toBeCloseTo(pin.z + 1.9);
+      expect(piston.position.y).toBeCloseTo(0.86);
+      const end = new THREE.Vector3(0, 0, 0.967).applyMatrix4(arm.matrix);
+      expect(end.y).toBeCloseTo(piston.position.y);
+      expect(end.z).toBeCloseTo(piston.position.z);
+    }
+  }
+});

@@ -7,6 +7,7 @@ import { hash1 } from '../../core/noise';
 import { makeLit } from '../../render/lit';
 import { coachBody, furnishCoach } from './rolling-coach';
 import { movingParts } from './rolling-batch';
+import { cabInterior } from './rolling-cab';
 
 export type VehicleKind = 'loco' | 'tender' | 'boxcar' | 'flatcar' | 'coach' | 'caboose';
 
@@ -34,6 +35,7 @@ export interface VehicleModel {
   drivers: { mesh: THREE.Object3D; r: number }[];
   rods: THREE.Object3D[];
   gear?: () => void;
+  fittings?: ReturnType<typeof cabInterior>;
   coach?: ReturnType<typeof furnishCoach>;
   /** Crank radius of the rods. */
   crank: number;
@@ -73,15 +75,25 @@ function tubeZ(m: MeshBuilder, x: number, y: number, pts: [z: number, r: number,
 function wheel(m: MeshBuilder, x: number, y: number, z: number, r: number, col: Col, spokes = 0): void {
   const side = Math.sign(x) || 1;
   m.push().translate(x, y, z).rotate(0, 0, -Math.PI / 2);
-  // tyre and flange
-  m.cyl(0, -0.07, 0.07, 0, r, r, 12, IRON_LT, 0.6);
-  m.cyl(0, -0.07 * side - 0.02, -0.07 * side + 0.02, 0, r + 0.05, r + 0.05, 12, IRON, 0.3);
+  // The spoked wheels have an open web. A solid disc would hide the crank.
+  if (spokes) {
+    for (let i = 0; i < 16; i++) {
+      m.push().rotate(0, Math.PI * i / 8, 0);
+      m.box(r - 0.043, 0, 0, 0.086, 0.137, 0.315, IRON_LT, 0.63);
+      m.box(r - 0.096, side * 0.024, 0, 0.038, 0.135, 0.301, col, 0.32);
+      m.pop();
+    }
+  } else {
+    m.cyl(0, -0.07, 0.07, 0, r, r, 10, IRON_LT, 0.6);
+    m.cyl(0, -0.07 * side - 0.02, -0.07 * side + 0.02, 0, r + 0.05, r + 0.05, 10, IRON, 0.3);
+  }
   if (spokes) {
     for (let i = 0; i < spokes; i++) {
       const a = (i / spokes) * Math.PI * 2;
       m.rod([0, 0.03, 0], [Math.cos(a) * (r - 0.05), 0.03, Math.sin(a) * (r - 0.05)], 0.05, 0.035, 4, col, 0.2);
     }
-    m.cyl(0, -0.02, 0.1, 0, r * 0.22, r * 0.2, 8, col, 0.3);
+    m.cyl(0, -0.102, 0.102, 0, r * 0.22, r * 0.2, 8, col, 0.3);
+    m.cyl(0, side * 0.109 - 0.017, side * 0.109 + 0.017, 0, 0.102, 0.102, 8, BRASS, 0.6);
     // counterweight
     m.push().rotate(0, 2.2, 0);
     m.box(r * 0.62, 0.03, 0, r * 0.34, 0.09, r * 0.9, col, 0.2);
@@ -133,10 +145,7 @@ export function buildLoco(): VehicleModel {
   m.box(0, 1.02, 1.3, 1.5, 0.22, 8.6, IRON, 0.1);
   for (const sx of [-1, 1]) m.box(sx * 1.2, 1.5, 1.6, 0.5, 0.07, 5.6, IRON_LT, 0.3); // running boards
   // leading truck
-  for (const dz of [3.55, 4.75]) {
-    for (const sx of [-1, 1]) wheel(m, sx * 0.72, 0.38, dz, 0.38, RED);
-    m.rod([-0.72, 0.38, dz], [0.72, 0.38, dz], 0.06, 0.06, 5, IRON, 0.2);
-  }
+  const pilotAxles = [3.55, 4.75];
   m.box(0, 0.62, 4.15, 1.7, 0.16, 1.9, IRON, 0.1);
   // cylinders and steam chests
   for (const sx of [-1, 1]) {
@@ -145,7 +154,8 @@ export function buildLoco(): VehicleModel {
     tubeZ(m, sx * 1.22, 0.86, [[4.8, 0.39, BRASS, 0.55], [4.86, 0.39, BRASS, 0.55]], 8);
     m.box(sx * 1.2, 1.36, 4.15, 0.5, 0.3, 1.0, IRON, 0.3);
     // crosshead guide
-    m.box(sx * 1.22, 0.86, 2.9, 0.08, 0.34, 1.2, IRON_LT, 0.6);
+    for (const y of [0.699, 1.021]) m.box(sx * 1.121, y, 2.92, 0.114, 0.053, 1.25, IRON_LT, 0.6);
+    m.cyl(sx * 1.45, 0.57, 0.83, 4.3, 0.06, 0.042, 6, BRASS, 0.62);
   }
   // ---- boiler: firebox, barrel, smokebox, with brass bands
   tubeZ(
@@ -182,13 +192,14 @@ export function buildLoco(): VehicleModel {
   };
   dome(1.2, 0.4, 0.5, BRASS, 0.55);
   dome(3.0, 0.3, 0.3, IRON, 0.5);
+  m.cyl(0, BY + BR + 0.44, BY + BR + 0.85, 3, 0.135, 0.107, 8, IRON_LT, 0.5);
   m.cyl(0, BY + BR + 0.85, BY + BR + 0.95, 3.0, 0.2, 0.16, 8, BRASS, 0.55);
   // bell on its yoke
   for (const sx of [-1, 1]) m.box(sx * 0.2, BY + BR + 0.3, 2.15, 0.05, 0.62, 0.07, BRASS, 0.55);
   m.box(0, BY + BR + 0.6, 2.15, 0.46, 0.05, 0.07, BRASS, 0.55);
   m.cyl(0, BY + BR + 0.2, BY + BR + 0.52, 2.15, 0.2, 0.08, 8, BRASS, 0.55);
   // whistle
-  m.cyl(0.3, BY + BR + 0.1, BY + BR + 0.55, 0.45, 0.05, 0.05, 6, BRASS, 0.55);
+  m.cyl(0.3, BY + BR - 0.13, BY + BR + 0.55, 0.45, 0.05, 0.05, 6, BRASS, 0.55);
   // hand rails
   for (const sx of [-1, 1]) m.rod([sx * 0.98, BY + 0.5, 0.4], [sx * 0.98, BY + 0.5, 4.9], 0.025, 0.025, 4, BRASS, 0.55);
   // ---- headlamp: a great box lamp on a bracket
@@ -197,7 +208,7 @@ export function buildLoco(): VehicleModel {
   m.box(0, BY + BR + 1.02, 5.12, 0.7, 0.07, 0.7, BRASS, 0.55);
   m.cyl(0, BY + BR + 1.05, BY + BR + 1.25, 5.12, 0.1, 0.06, 6, BRASS, 0.55);
   m.push().translate(0, BY + BR + 0.6, 5.43).rotate(Math.PI / 2, 0, 0);
-  m.cyl(0, -0.02, 0.03, 0, 0.27, 0.27, 10, [7, 5.2, 2.6], 0);
+  m.cyl(0, 0.046, 0.071, 0, 0.27, 0.27, 12, [7, 5.2, 2.6], 0);
   m.cyl(0, -0.03, 0.045, 0, 0.31, 0.31, 10, BRASS, 0.55);
   m.pop();
   // ---- pilot (cowcatcher)
@@ -266,11 +277,15 @@ export function buildLoco(): VehicleModel {
     );
   }
   m.box(0, 3.98, (rz0 + rz1) / 2, 0.8, 0.1, 1.0, IRON, 0.2);
-  // inside: the backhead, a glowing fire door, the levers
-  m.box(0, 2.2, CZ1 - 0.14, 1.5, 1.5, 0.2, IRON, 0.4);
-  m.box(0, 1.85, CZ1 - 0.26, 0.5, 0.36, 0.06, [5, 2.2, 0.6], 0);
-  m.rod([0.5, 2.0, CZ1 - 0.3], [0.62, 2.9, CZ1 - 0.75], 0.03, 0.03, 4, BRASS, 0.55);
-  m.rod([-0.5, 1.55, CZ1 - 0.5], [-0.5, 2.5, CZ1 - 0.7], 0.035, 0.035, 4, IRON_LT, 0.6);
+  // Arched ceiling ribs and painted waist moulding around the cab.
+  for (const z of [-2.73, -1.74, -0.76]) for (const s of [-1, 1]) {
+    m.rod([0, 3.886, z], [s * 0.9, 3.804, z], 0.054, 0.054, 5, TIMBER);
+    m.rod([s * 0.9, 3.804, z], [s * 1.424, 3.56, z], 0.054, 0.054, 5, TIMBER);
+  }
+  for (const s of [-1, 1]) {
+    m.box(s * 1.473, 1.9, -1.725, 0.02, 0.35, 1.12, RED_DK);
+    m.box(s * 1.454, 3.492, -1.725, 0.082, 0.055, 2.04, BRASS, 0.5);
+  }
   lantern(m, cw / 2 + 0.16, 3.0, CZ0 + 0.1, 0.8);
   coupler(m, CZ0 - 0.1, -1);
 
@@ -309,23 +324,62 @@ export function buildLoco(): VehicleModel {
     parts.push({ shape: w, node: mesh });
     v.drivers.push({ mesh, r: DR });
   }
-  // side rods (one each side), and main rods back from the crossheads
+  v.fittings = cabInterior(rollingMaterial());
+  v.mesh.add(v.fittings.face);
+  for (const z of pilotAxles) {
+    const shape = new MeshBuilder();
+    for (const s of [-1, 1]) {
+      wheel(shape, s * 0.72, 0, 0, 0.38, RED);
+      shape.box(s * 0.81, 0.116, 0, 0.033, 0.16, 0.065, BRASS);
+    }
+    shape.rod([-0.72, 0, 0], [0.72, 0, 0], 0.06, 0.06, 5, IRON);
+    const node = new THREE.Object3D();
+    node.position.set(0, 0.38, z);
+    parts.push({ shape, node });
+  }
+  const pistons: { link: THREE.Object3D; slider: THREE.Object3D }[] = [];
+  const reach = 0.967;
   for (const sx of [1, -1]) {
     const r = new MeshBuilder();
     r.box(0, 0, 0.95, 0.07, 0.14, 2.2, IRON_LT, 0.8);
     r.box(0, 0, 0, 0.09, 0.22, 0.22, BRASS, 0.55);
     r.box(0, 0, 1.9, 0.09, 0.22, 0.22, BRASS, 0.55);
-    // the main rod reaches forward from the leading crank pin to the crosshead
-    r.box(0.07, 0, 2.55, 0.06, 0.12, 1.3, IRON_LT, 0.8);
+    const link = new THREE.Object3D();
+    const slider = new THREE.Object3D();
+    const arm = new MeshBuilder().box(0, 0, reach / 2, 0.076, 0.104, reach, 0x988a76, 0.69);
+    arm.box(0, 0, 0, 0.118, 0.158, 0.18, BRASS, 0.55);
+    const piston = new MeshBuilder().box(0, 0, 0, 0.236, 0.221, 0.242, IRON_LT, 0.54);
+    piston.box(0, 0, 0.477, 0.073, 0.081, 0.946, 0xbba69a, 0.71);
+    parts.push({ shape: arm, node: link }, { shape: piston, node: slider });
+    pistons.push({ link, slider });
     const mesh = new THREE.Object3D();
     mesh.position.x = sx * 0.93;
     parts.push({ shape: r, node: mesh });
     v.rods.push(mesh);
   }
   const gear = movingParts(parts, rollingMaterial());
+  gear.mesh.name = 'Running gear';
+  for (const { link, slider } of pistons) gear.mesh.add(link, slider);
   v.mesh.add(gear.mesh);
-  v.gear = gear.pose;
+  v.gear = () => {
+    for (let i = 2; i < 4; i++) parts[i].node.rotation.x = v.drivers[0].mesh.rotation.x * DR / 0.38;
+    for (let i = 0; i < 2; i++) {
+      const pin = v.rods[i].position;
+      const { link, slider } = pistons[i];
+      // A fixed-length rod pivots at the leading pin. Its other end is
+      // constrained to the cylinder axis, not carried round with the pin.
+      const angle = Math.asin((pin.y - 0.86) / reach);
+      const sign = i ? -1 : 1;
+      link.position.set(sign * 1.023, pin.y, pin.z + 1.9);
+      link.rotation.x = angle;
+      slider.position.set(sign * 1.12, 0.86, link.position.z + Math.cos(angle) * reach);
+    }
+    gear.pose();
+  };
   v.crank = DR * 0.42;
+  v.rods[0].position.set(0.93, DR + v.crank, 0.25);
+  v.rods[1].position.set(-0.93, DR, 0.25 + v.crank);
+  v.gear();
   return v;
 }
 
@@ -342,7 +396,14 @@ export function buildTender(): VehicleModel {
   for (const sx of [-1, 1]) {
     m.box(sx * 1.05, 1.85, -0.2, 0.7, 1.5, L - 1.0, G, 0.4);
     m.box(sx * 1.05, 2.63, -0.2, 0.78, 0.07, L - 0.9, BRASS, 0.55);
-    m.box(sx * 1.41, 1.9, -0.2, 0.03, 0.9, L - 1.8, BRASS, 0.55);
+    for (const edge of [-1, 1]) {
+      m.box(sx * 1.411, 1.9 + edge * 0.51, -0.2, 0.028, 0.049, 4.93, BRASS, 0.61);
+      m.box(sx * 1.411, 1.9, -0.2 + edge * 2.45, 0.028, 1.05, 0.043, BRASS, 0.61);
+      for (let k = 0; k < 9; k++) m.box(sx * 1.423, 1.9 + edge * 0.648, -2.8 + k * 0.65, 0.048, 0.051, 0.051, IRON_LT, 0.53);
+    }
+    m.push().translate(sx * 1.422, 1.9, -0.2).rotate(Math.PI / 4, 0, 0);
+    m.box(0, 0, 0, 0.038, 0.58, 0.58, BRASS, 0.64);
+    m.box(sx * 0.016, 0, 0, 0.033, 0.43, 0.43, RED_DK).pop();
     // flared collar
     m.taper(sx * 1.05, 2.66, -0.2, 0.7, 0.3, L - 1.0, 1.25, 1.02, G, 0.4);
   }
@@ -350,11 +411,12 @@ export function buildTender(): VehicleModel {
   m.box(0, 2.63, -2.6, 2.86, 0.07, 1.06, BRASS, 0.55);
   m.cyl(0, 2.66, 2.86, -2.6, 0.3, 0.3, 8, IRON, 0.4); // water hatch
   m.box(0, 1.3, 0.6, 1.4, 0.4, L - 2.4, G, 0.3);
-  // coal
-  for (let i = 0; i < 16; i++) {
+  // A bed under the loose coal keeps boots level with the tender deck.
+  m.box(0, 2.048, 0, 1.48, 1.087, 4.21, 0x1d1b22, 0.16);
+  for (let i = 0; i < 38; i++) {
     const a = hash1(i * 3.1);
     const b = hash1(i * 7.7 + 2);
-    m.blob((a - 0.5) * 1.2, 1.75 + b * 0.7 - Math.abs(a - 0.5) * 0.5, -1.5 + (i / 16) * 3.6, 0.42, 0.34, 0.46, 5, 2, shade(0x15161a, 0.8 + b * 0.5), 0.35);
+    m.blob((a - 0.5) * 1.23, 2.566 + b * 0.069, -1.85 + (i / 38) * 3.81, 0.32, 0.12, 0.29, 5, 2, shade(0x292831, 0.65 + b * 0.65), 0.35);
   }
   // footplate toward the cab, a tool box, the brake wheel
   m.box(0, 1.52, L / 2 - 0.35, 2.6, 0.08, 0.7, TIMBER, 0);
