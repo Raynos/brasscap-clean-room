@@ -519,9 +519,9 @@ export function terrainNode(): THREE.Material {
     const over = vec2(rb(0.8, 0).sub(rb(-0.8, 0)), rb(0, 0.8).sub(rb(0, -0.8)));
     const steady = fall(1.5, 2.4, length(over).mul(12 / 1.6));
     const onRoad = w.mul(step(0.03, rd.b)).mul(inside).mul(steady);
-    // (Main Street has one wagon's ruts of its own, street.ts, and only a trace of these)
+    // Main Street has one wagon's ruts of its own in street.ts.
     const street = onStreet(wp).toVar();
-    const rutted = onRoad.mul(float(1).sub(street.mul(0.8)));
+    const rutted = onRoad.mul(float(1).sub(street));
     alb.mulAssign(float(1).sub(rutted.mul(rut.mul(0.36).add(crown.mul(0.1)))).add(rutted.mul(berm).mul(0.12)));
     // Hoof prints down a road between its ruts: a horseshoe a hand across, open at the heel, one foot
     // then the other at a walk's stride. They come in runs, where the earth is soft, and each is half
@@ -545,11 +545,18 @@ export function terrainNode(): THREE.Material {
       const hand = step(0, across);
       const along2 = dot(wp.xz, way).div(stride).add(hand.mul(0.5));
       const rnd = fract(sin(floor(along2).add(hand.mul(57)).add(seed).mul(12.9898)).mul(43758.5453));
-      const foot = vec2(abs(across).sub(0.15), fract(along2).sub(0.5).mul(stride).add(rnd.sub(0.5).mul(0.2)).mul(dir));
+      // A rider changing line in the street: heels splay at different
+      // angles and miss one another by a few fingers on the turn.
+      const pitch = rnd.sub(0.5).mul(inTown);
+      const heelAt = fract(along2).sub(0.5).mul(stride).add(rnd.sub(0.5).mul(0.2)).mul(dir);
+      const foot = vec2(abs(across).sub(0.15).add(pitch.mul(heelAt.mul(0.56).add(0.105))), heelAt);
       const r = length(foot.mul(vec2(1.12, 1)));
       const toe = smoothstep(-0.03, 0.045, foot.y);
       const heel = float(1).sub(smoothstep(0.012, 0.03, foot.y.negate().sub(abs(foot.x).mul(0.4))).mul(fall(0.018, 0.036, abs(foot.x))));
-      const soft = smoothstep(0.34, 0.48, N(wp.xz.div(12).add(seed * 0.13 + 0.37)).g).mul(step(0.24, rnd)).mul(heel).mul(rnd.mul(0.4).add(0.65));
+      const take = smoothstep(0.34, 0.48, N(wp.xz.div(12).add(seed * 0.13 + 0.37)).g);
+      // The damp earth between the wheels holds a better impression.
+      const damp = lane > 0 ? inTown : float(0);
+      const soft = mix(take, float(1), damp.mul(0.46)).mul(step(float(0.24).sub(damp.mul(0.14)), rnd)).mul(heel).mul(rnd.mul(0.4).add(0.65));
       bit.addAssign(fall(0.008, 0.024, abs(r.sub(0.064))).mul(soft).mul(mix(crumb.mul(0.7), float(1), toe)));
       // (the way to the sun, in the print's own frame)
       const toSun = vec2(dot(sunG, side).mul(hand.mul(2).sub(1)), dot(sunG, way).mul(dir));
