@@ -3,7 +3,7 @@
 // material receives, the sun with shadow maps drawn only as often as they
 // change, and the game's lamps and flashes as real point lights.
 import * as THREE from 'three/webgpu';
-import { Fn, abs, attribute, cameraPosition, clamp, dot, float, length, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec3, vec4 } from 'three/tsl';
+import { Fn, abs, attribute, cameraPosition, clamp, dot, float, length, max, min, mix, normalWorld, normalWorldGeometry, normalize, positionWorld, pow, shadowPositionWorld, smoothstep, texture3D, uniform, varying, vec2, vec3, vec4 } from 'three/tsl';
 import { SUN_DIR } from '../render/atmosphere';
 import { indoors, lighting, lights } from '../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR, pickNear } from '../render/shadows';
@@ -176,6 +176,9 @@ export class MesaAmbient extends THREE.Light {
 const ACROSS = vec3(0.9, 0.12, 0.42);
 const BACK = vec3(3.3, 2.3, 1.35);
 const BACK_ROSE = vec3(1.7, 1.25, 1.15);
+/** The bay the station at Brasscap Halt stands in (x, z), and the way its south wall is lit from. */
+const HALT_YARD = vec2(256, 186);
+const OFF_YARD = vec3(0.42, -0.1, 0.9);
 
 class MesaAmbientNode extends THREE.AnalyticLightNode {
   setup(builder: any) {
@@ -236,7 +239,10 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       // knows of it, and says so little that a wall behind a station was near black.)
       // It goes block by block, as each lies and as it is toned (both baked), or a tall face was one smooth sheet of red.
       const block = varying(attribute('att', 'vec4').w).sub(0.5);
-      const square = dot(normalize(mix(n, lie, afar.mul(0.6))), ACROSS).add(block.mul(0.3)).toVar();
+      // (behind Brasscap Halt it comes off the sunlit yard and the sand as well, so the wall that looks south over them has it too)
+      const face = normalize(mix(n, lie, afar.mul(0.6)));
+      const yard = fall(40, 60, length(positionWorld.xz.sub(HALT_YARD)));
+      const square = max(dot(face, ACROSS), dot(face, OFF_YARD).mul(yard)).add(block.mul(0.3)).toVar();
       const back = steep.mul(fall(80, 150, positionWorld.y)).mul(smoothstep(0, 0.12, skyVis)).mul(smoothstep(0.02, 0.13, shine0).mul(0.35).add(0.65));
       const given = mix(BACK_ROSE.mul(smoothstep(0.44, 0.72, square)), BACK, smoothstep(0.72, 0.98, square)).mul(block.mul(1.1).add(1));
       builder.context.irradiance.addAssign(given.mul(back).mul(float(1).sub(air.dust.mul(0.8))).mul(Math.PI));
