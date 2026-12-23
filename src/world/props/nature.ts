@@ -1309,7 +1309,9 @@ const SCRUB = 125;
 // How far the first and the second level of a made kind reach, metres on the phone, to the nearest point
 // of the square (so the first of these is for the square he stands in and what is hard by it).
 const GRASS_AT = [2, 18] as const;
-const SAGE_AT = [0.01, 26] as const;
+// (the box round the plants ends at their tops, and the phone's camera hangs a metre over it: at 0.01 the near shape
+// was never drawn, and a sage at his feet had 30 big leaves)
+const SAGE_AT = [4, 26] as const;
 const TREE_AT = [14, 60] as const;
 const BLADE_AT = [6, 36] as const;
 

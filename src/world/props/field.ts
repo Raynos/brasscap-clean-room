@@ -42,6 +42,8 @@ export interface PlaceOpts {
   print?: string | ({ text: string } & SignStyle);
   /** No shade under it (it hangs, or stands on something that has one). */
   bare?: boolean;
+  /** Too low to cast a shadow one would see: it is left out of the sun's maps. */
+  low?: boolean;
 }
 
 export interface Placed {
@@ -55,6 +57,7 @@ export interface Placed {
   /** Ground under it (null: it stands on boards, or hangs). */
   readonly on: number | null;
   readonly bare: boolean;
+  readonly low: boolean;
   /** The level written in the mesh now (-1 none), and where. */
   lod: number;
   at: number;
@@ -252,6 +255,7 @@ export class PackField {
       rock: inRock(y, top, this.d.ground.skyAt ? this.d.ground.skyAt(x, y + 1, z) : 1),
       on: Math.abs(y - top) < 0.12 ? top : null,
       bare: !!o.bare,
+      low: !!o.low,
       lod: -1,
       at: 0,
       n: 0,
@@ -340,6 +344,7 @@ export class PackField {
   private cast(): void {
     const by = new Map<string, Placed[]>();
     for (const p of this.placed) {
+      if (p.low) continue;
       const k = `${Math.floor(p.c.x / 90)},${Math.floor(p.c.z / 90)}${storey(p.c.y)}${p.rock ? ',r' : ''}`;
       let l = by.get(k);
       if (!l) by.set(k, (l = []));
