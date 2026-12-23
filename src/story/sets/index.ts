@@ -3,6 +3,7 @@
 import type { Game } from '../../game/game';
 import type { SceneDef } from '../scene-def';
 import type { Story } from '../story';
+import { AboardSet } from './aboard';
 import { BellSet } from './bell';
 import { BessSet } from './bess';
 import { CatchSet, DeedSet } from './catch';
@@ -28,6 +29,7 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   scales: ScalesSet,
   crowe: CroweSet,
   wakes: WakesSet,
+  aboard: AboardSet,
   rises: TrestleSet,
   falls: TrestleSet,
   hand: HandSet,
