@@ -617,6 +617,19 @@ export class Mob implements MobView {
     this.push.addScaledVector(_c, speed * (1 - this.poise * 0.8));
   }
 
+  private waitingForEntrance = false;
+
+  /** A scene has a stand-in for this fighter. An attack begun before
+   * the cut must not land without its warning when the real body returns. */
+  waitForEntrance(): () => void {
+    this.callOff();
+    this.setAggro(false);
+    this.setState('idle');
+    this.vel.set(0, 0, 0);
+    this.waitingForEntrance = true;
+    return () => { this.waitingForEntrance = false; };
+  }
+
   /** Out of the fight for `seconds` (a boss shakes it off in half the time). */
   stun(seconds: number): void {
     if (this.dead || this.invulnerable || this.burrowed) return;
@@ -745,6 +758,10 @@ export class Mob implements MobView {
   }
 
   update(dt: number): void {
+    if (this.waitingForEntrance && !this.dead) {
+      this.sync();
+      return;
+    }
     this.time += dt;
     this.stateTime += dt;
     const host = this.host;
