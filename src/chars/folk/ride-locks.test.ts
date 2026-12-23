@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { gunzipSync, gzipSync } from 'node:zlib';
 import { Folk } from './folk';
-import { blocks, rideLocks } from './file';
+import { blocks, ridePicture } from './file';
 import { splitLocks } from '../../../tools/ride-locks';
 
 const packed = readFileSync('public/people/locks.ktx2');
@@ -12,16 +12,16 @@ const original = blocks(bytes.buffer, false);
 const halves = splitLocks(packed);
 
 it.each([false, true])('publishes once and frees only the private texture (disposed during fetch %s)', async gone => {
-  const first = { dispose: vi.fn() }, full = { dispose: vi.fn() };
-  const file = { locks: first, fullLocks: async () => full };
+  const first = { image: { width: 255 }, dispose: vi.fn() }, full = { dispose: vi.fn() };
+  const file = { locks: first, upgrades: { locks: async () => full } };
   const node = { value: first };
   const rider: Folk = Object.assign(Object.create(Folk.prototype), {
-    file, nearFile: { ...file }, mats: { hair: { locks: node } }, gone: false,
+    file, h: { locksStep: { value: 0 } }, nearFile: { ...file }, mats: { hair: { locks: node } }, gone: false,
   });
-  const pending = rider.finishLocks();
+  const pending = rider.finishPictures();
   if (gone) Object.assign(rider, { gone: true });
   await pending;
-  await rider.finishLocks();
+  await rider.finishPictures();
   expect(node.value).toBe(gone ? first : full);
   expect(first.dispose).toHaveBeenCalledTimes(gone ? 0 : 1);
   expect(full.dispose).not.toHaveBeenCalled();
@@ -36,12 +36,12 @@ it.each(['', 'ride', 'detail'])('restores the exact hair texture even after a ba
     const raw = which === bad ? gzipSync('bad') : which === 'full' ? packed : halves[which];
     return new Response(Uint8Array.from(raw));
   });
-  const { locks, fullLocks } = await rideLocks(url);
+  const { texture: locks, upgrade: fullLocks } = await ridePicture(url, 'locks');
   if (!(locks instanceof CompressedTexture)) throw Error('Expected ASTC hair');
   if (bad !== 'ride') {
     expect(calls).toEqual([url + '.ride.bin']);
-    expect(locks.image.width).toBe(original.image.width / 2);
-    expect(locks.mipmaps).toHaveLength(original.mipmaps!.length - 1);
+    expect(locks.image.width).toBe(Math.ceil(original.image.width / 4 / 6) * 6);
+    expect(locks.mipmaps).toHaveLength(original.mipmaps!.length - 2);
     expect(halves.ride.byteLength).toBeLessThan(packed.byteLength / 2);
   }
   const full = await (fullLocks?.() ?? locks);

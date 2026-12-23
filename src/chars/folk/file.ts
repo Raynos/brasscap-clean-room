@@ -47,7 +47,8 @@ export interface FolkInfo {
     hang?: { bone: number; at: [number, number, number]; /** it hangs from the wrist: the hand holds nothing */ worn?: boolean };
   };
 }
-export interface FolkFile { info: FolkInfo; data: ArrayBuffer; color: THREE.Texture; detail: THREE.Texture; locks: THREE.Texture; fullLocks?: () => Promise<THREE.Texture>; base: string; astc: boolean }
+export type Picture = 'locks' | 'color' | 'detail';
+export interface FolkFile { info: FolkInfo; data: ArrayBuffer; color: THREE.Texture; detail: THREE.Texture; locks: THREE.Texture; upgrades?: Partial<Record<Picture, () => Promise<THREE.Texture>>>; base: string; astc: boolean }
 
 const KINDS = { f32: Float32Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, i8: Int8Array, u8: Uint8Array } as const;
 
@@ -139,15 +140,20 @@ export function blocks(b: ArrayBuffer, colour: boolean, first = 0): THREE.Compre
   const v = new DataView(b);
   const format = ASTC[v.getUint32(12, true)];
   if (v.getUint32(0) !== 0xab4b5458 || !format || v.getUint32(44, true)) throw new Error(`not a KTX2 of plain ASTC (format ${v.getUint32(12, true)})`);
-  const w = v.getUint32(20, true), h = v.getUint32(24, true);
+  // WebGPU requires an integral number of ASTC blocks at level zero.
+  // The 255-pixel mip already contains 43 six-pixel blocks. Expose the
+  // padded extent and check the whole chain before handing it to the GPU.
+  const side = format === THREE.RGBA_ASTC_6x6_Format ? 6 : 8;
+  const extent = (n: number) => Math.ceil((n >> first) / side) * side;
+  const w = extent(v.getUint32(20, true)), h = extent(v.getUint32(24, true));
   const mips = Array.from({ length: v.getUint32(40, true) - first }, (_, j) => {
     const i = first + j;
-    return {
-      data: new Uint8Array(b, Number(v.getBigUint64(80 + i * 24, true)), Number(v.getBigUint64(88 + i * 24, true))),
-      width: Math.max(1, w >> i), height: Math.max(1, h >> i),
-    };
+    const width = Math.max(1, w >> j), height = Math.max(1, h >> j);
+    const length = Number(v.getBigUint64(88 + i * 24, true));
+    if (length !== Math.ceil(width / side) * Math.ceil(height / side) * 16) throw Error('Unexpected ASTC block count');
+    return { data: new Uint8Array(b, Number(v.getBigUint64(80 + i * 24, true)), length), width, height };
   });
-  const t = new THREE.CompressedTexture(mips as unknown as THREE.CompressedTextureMipmap[], w >> first, h >> first, format);
+  const t = new THREE.CompressedTexture(mips as unknown as THREE.CompressedTextureMipmap[], w, h, format);
   t.needsUpdate = true;
   return setup(t, colour) as THREE.CompressedTexture;
 }
@@ -165,27 +171,29 @@ function picture(url: string, colour: boolean, astc: boolean): Promise<THREE.Tex
   return p;
 }
 /** Only the opening rider owns the small texture. Everyone shares the full one. */
-export async function rideLocks(url: string): Promise<Pick<FolkFile, 'locks' | 'fullLocks'>> {
+export async function ridePicture(url: string, kind: Picture) {
+  const colour = kind === 'color';
   if (!pictures.has(url)) {
     try {
       const low = await unzipped(await got(url + '.ride.bin'));
-      const locks = blocks(low, false, 1);
+      const first = kind === 'locks' ? 2 : 1;
+      const small = blocks(low, colour, first);
       const restore = async () => {
         try {
           const high = await unzipped(await got(url + '.detail.bin'));
           const bytes = new Uint8Array(low.byteLength + high.byteLength);
           bytes.set(new Uint8Array(low));
           bytes.set(new Uint8Array(high), low.byteLength);
-          return blocks(bytes.buffer, false);
-        } catch { return fresh(url, false, true); }
+          return blocks(bytes.buffer, colour);
+        } catch { return fresh(url, colour, true); }
       };
-      return { locks, fullLocks: () => {
+      return { texture: small, upgrade: () => {
         if (!pictures.has(url)) pictures.set(url, restore());
         return pictures.get(url)!;
       } };
     } catch { /* Older deployment or broken prefix. Use the whole file. */ }
   }
-  return { locks: await picture(url, false, true) };
+  return { texture: await picture(url, colour, true), upgrade: undefined };
 }
 
 /** the face at twice the size, for the one person in close-up; whoever asks frees it */
@@ -200,9 +208,15 @@ export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Tex
 /** A person without the level for talk. `astc`: this card reads ASTC (every phone of the plan does); others get plain pictures. */
 export async function loadFolk(id: string, astc = false, dir = `${import.meta.env?.BASE_URL ?? '/'}people`, ride = false): Promise<FolkFile> {
   const base = `${dir}/${id}`;
-  const [{ info, data }, color, detail, hair] = await Promise.all([
-    got(`${base}.bin`).then(unpack), picture(`${base}-color`, true, astc), picture(`${base}-detail`, false, astc),
-    ride && astc ? rideLocks(`${dir}/locks`) : picture(`${dir}/locks`, false, astc).then(locks => ({ locks })),
+  const upgrades: FolkFile['upgrades'] = {};
+  const get = async (url: string, kind: Picture) => {
+    if (!ride || !astc) return picture(url, kind === 'color', astc);
+    const { texture, upgrade } = await ridePicture(url, kind);
+    if (upgrade) upgrades[kind] = upgrade;
+    return texture;
+  };
+  const [{ info, data }, color, detail, locks] = await Promise.all([
+    got(`${base}.bin`).then(unpack), get(`${base}-color`, 'color'), get(`${base}-detail`, 'detail'), get(`${dir}/locks`, 'locks'),
   ]);
-  return { info, data, color, detail, ...hair, base, astc };
+  return { info, data, color, detail, locks, upgrades, base, astc };
 }

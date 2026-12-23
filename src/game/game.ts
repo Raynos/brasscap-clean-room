@@ -534,7 +534,7 @@ export class Game {
     requestAnimationFrame(g.frame);
     performance.mark('boot:ready');
     if (streamFar) void g.finishLandscape();
-    void body?.finishLocks();
+    void body?.finishPictures();
     if (staged) void bringGangs();
     return g;
   }

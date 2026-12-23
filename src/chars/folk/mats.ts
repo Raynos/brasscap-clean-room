@@ -125,6 +125,19 @@ const amount = (x) => clamp(varying(x).setInterpolation('perspective', 'centroid
 /** how far a surface turns away from the eye; never less than nothing, for a power of that is no number */
 const askew = (n, v) => float(1).sub(clamp(dot(n, v), 0, 1));
 
+// Keep the old texel footprint at the swap, then let the hardware filter
+// progressively finer mips. Only the opening rider uses this sampling path.
+function rideMap(file, h, kind, st) {
+  const map = texture(file[kind], st);
+  if (!file.upgrades?.[kind]) return map;
+  const minimum = h[kind + 'Step'] = uniform(0);
+  const widen = d => d.mul(max(1, minimum.div(max(length(d), 1e-7))));
+  // The small base level occupies 255 pixels of its 43 ASTC blocks.
+  // Derive the scale from the bound texture so a close-up needs no reset.
+  const at = st.mul(select(map.size(0).x.equal(258), 255 / 258, 1));
+  return map.sample(at).grad(widen(dFdx(at)), widen(dFdy(at)));
+}
+
 /** attribute `part`: x which part (0 skin, 1 his left eye, 2 his right eye, 3 teeth, 4 gums, tongue and throat), y open to the sky, z how thin, w spare */
 export function fleshMaterial(file, h) {
   const { info } = file;
@@ -144,8 +157,8 @@ export function fleshMaterial(file, h) {
   const skin = float(1).sub(step(0.5, id));
   const at = varying(positionGeometry);
   // --- skin
-  const map = texture(file.color, place);
-  const detail = texture(file.detail, place);
+  const map = rideMap(file, h, 'color', place);
+  const detail = rideMap(file, h, 'detail', place);
   const pores = fabric(place.mul(vec2(34, 34)), 0);
   const near = smoothstep(1.5, 0.35, length(positionView));
   const mottled = mx_noise_float(at.mul(90)).mul(0.6).add(mx_noise_float(at.mul(260)).mul(0.4));
@@ -291,7 +304,7 @@ export function hairMaterial(file, h, tier) {
   const solid = step(7.5, col); // the shell under the locks, and hair cut in planes
   const brow = step(6.5, col).mul(step(col, 7.5));
   const st = vec2(min(col, 7).add(s.x.mul(0.96).add(0.02)).div(8), s.y);
-  const lockTex = texture(file.locks, st);
+  const lockTex = rideMap(file, h, 'locks', st);
   m.locks = lockTex;
   const along = normalize(transformNormalToView(varying(attribute('along', 'vec3'))));
   const strands = info.planes ? float(0.5) : fabric(vec2(s.x.mul(9), s.y.mul(0.5)), 6).r;

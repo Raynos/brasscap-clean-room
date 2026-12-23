@@ -11,7 +11,7 @@ import { buildWeapon } from '../weapons';
 import { Face, Soft } from './face';
 import { changes, choice, joined, loadGear, sources, type GearFile, type Worn } from './gear';
 import { prepareGrain } from './grain';
-import { closeUp, geometry, loadFolk, loadNear, type FolkFile } from './file';
+import { closeUp, geometry, loadFolk, loadNear, type FolkFile, type Picture } from './file';
 import { lips } from './lips';
 import { fleshMaterial, hairMaterial, handles, wearMaterial } from './mats';
 
@@ -106,6 +106,7 @@ export class Folk implements Humanoid {
   private away = 0;
   private big: [THREE.Texture, THREE.Texture] | null = null;
   private gone = false;
+  private pictureSteps?: { value: number }[];
   private noBig = false;
   private pendingFace: ReturnType<typeof closeUp> | null = null;
   private facing = 1;
@@ -305,28 +306,37 @@ export class Folk implements Humanoid {
     this.big = null;
   }
 
-  /** After the first picture, replace the rider's private mip chain once. */
-  async finishLocks(): Promise<void> {
+  /** Only the opening rider owns private low mips. Fully loaded textures are shared. */
+  async finishPictures(): Promise<void> {
     const { file } = this;
-    if (!file.fullLocks || this.gone) return;
-    const first = file.locks;
-    try {
-      const full = await file.fullLocks();
-      if (this.gone || file.locks !== first) return;
-      file.locks = this.mats.hair.locks.value = full;
-      file.fullLocks = undefined;
-      if (this.nearFile) {
-        this.nearFile.locks = full;
-        this.nearFile.fullLocks = undefined;
-      }
-      first.dispose();
-    } catch (error) { console.warn('Keeping smaller hair texture', error); }
+    if (!file.upgrades || this.gone) return;
+    await Promise.all((Object.keys(file.upgrades) as Picture[]).map(async kind => {
+      const load = file.upgrades?.[kind];
+      if (!load) return;
+      const first = file[kind];
+      try {
+        const full = await load();
+        if (this.gone || file[kind] !== first) return;
+        file[kind] = full;
+        delete file.upgrades![kind];
+        if (this.nearFile) this.nearFile[kind] = full;
+        // A live close-up has its own pair. letGo reads the new pair later.
+        if (kind === 'locks' || !this.big) {
+          const node = kind === 'locks' ? this.mats.hair.locks : this.mats.flesh[kind === 'color' ? 'face' : 'lines'];
+          node.value = full;
+          const step = this.h[kind + 'Step'];
+          step.value = 1 / 255;
+          (this.pictureSteps ??= []).push(step);
+        }
+        first.dispose();
+      } catch (error) { console.warn('Keeping smaller ' + kind + ' texture', error); }
+    }));
   }
 
   /** for whoever takes this person out of the world */
   dispose(): void {
     this.gone = true;
-    if (this.file.fullLocks) this.file.locks.dispose();
+    for (const kind of Object.keys(this.file.upgrades ?? {}) as Picture[]) this.file[kind].dispose();
     retire(this.root);
     this.iron.geometry.dispose();
     this.rig.skeleton.dispose();
@@ -355,6 +365,11 @@ export class Folk implements Humanoid {
 
   /** after the skeleton is posed: choose the level, move the face, tell the materials where the head is */
   update(dt: number, camera: THREE.Camera, lookAt: THREE.Vector3 | null = null): void {
+    if (this.pictureSteps) {
+      const delta = Math.min(dt, 1 / 24) / (255 * 0.32);
+      for (const step of this.pictureSteps) step.value = Math.max(0, step.value - delta);
+      if (!this.pictureSteps.some(step => step.value > 0)) this.pictureSteps = undefined;
+    }
     // A hidden speaker still ages out even a late delivery. Skip the entire pose.
     if (!this.root.visible) {
       if (this.near !== 'none' || inCloseUp === this) this.keepNear(dt, Infinity);

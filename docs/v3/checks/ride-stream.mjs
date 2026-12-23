@@ -13,7 +13,7 @@ function delay() {
   window.fetch = async (...args) => {
     const path = String(args[0]).split('/').pop();
     requested.push(path);
-    if (['track.bin.gz.bin', 'country.bin.gz.bin', 'locks.detail.bin', 'tin-hand.detail.gang'].includes(path)) {
+    if (['track.bin.gz.bin', 'country.bin.gz.bin', 'locks.detail.bin', 'drifter-h-color.detail.bin', 'drifter-h-detail.detail.bin', 'tin-hand.detail.gang'].includes(path)) {
       await new Promise(resolve => { gates[path.split('.')[0]] = resolve; });
     }
     return fetchNow(...args);
@@ -36,6 +36,7 @@ try {
     ${doFirst}
     return {
       foes: Object.keys(s.opening.fighters[0]?.body.human.gang?.info.foes ?? {}),
+      pictures: [g.player.human.file.color, g.player.human.file.detail, g.player.human.file.locks].map(t => t.image.width),
       hair: g.player.human.file.locks.image.width,
       material: g.player.human.mats.hair.locks.value.image.width,
       train: g.train.s, length: g.train.path.length, speed: g.train.speed,
@@ -60,13 +61,14 @@ try {
   const first = await inspect();
   assert.ok(first.roof && first.track && first.country && first.ride);
   assert.ok(!first.detail && first.chunks < first.corridor);
-  assert.deepEqual(first.gates.sort(), ['locks', 'tin-hand', 'track']);
+  assert.deepEqual(first.gates.sort(), ['drifter-h-color', 'drifter-h-detail', 'locks', 'tin-hand', 'track']);
+  assert.deepEqual(first.pictures, [258, 258, 258]);
   assert.deepEqual(first.foes, ['tin_cutthroat']);
   assert.equal(first.hair, first.material);
-  await inspect("d.gates.locks(); d.gates['tin-hand']()");
-  const restored = await until(r => r.hair > first.hair && r.foes.includes('tin_gunhand'));
+  await inspect("d.gates.locks(); d.gates['drifter-h-color'](); d.gates['drifter-h-detail'](); d.gates['tin-hand']()");
+  const restored = await until(r => r.pictures.every(n => n > 258) && r.foes.includes('tin_gunhand'));
   assert.equal(restored.material, restored.hair);
-  assert.equal(restored.hair, first.hair * 2);
+  assert.deepEqual(restored.pictures, [510, 510, 1020]);
   await p.step(730, 120);
   const waiting = await inspect();
   const metres = (waiting.train - first.train + first.length) % first.length;
