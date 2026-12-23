@@ -43,8 +43,11 @@ export function cadence(speed: number, sprint: number): number {
 const STAND = 0.125;
 /** A standing foot further than this from its mark steps back onto it, metres. */
 const OFF = 0.09;
-/** Seconds a settling step takes. */
-const SETTLE = 0.22;
+/** Seconds a settling step takes, and the one that catches the weight at a stop. */
+const SETTLE = 0.25;
+const CATCH = 0.14;
+/** A foot coming down is where it will stay from this height on, metres: it is set down, it does not skate in. */
+const SET = 0.03;
 /** A foot this far behind its hip has to come up whatever the clock says, metres. */
 const REAR = 0.54;
 
@@ -65,10 +68,18 @@ export class Stride {
   unsettled = false;
   /** Fraction of the cycle a foot is down. */
   duty = 0.6;
+  /** On the ground: a body in the air slows without stopping. */
+  grounded = true;
   private lastSpeed = 0;
   private brace = -1;
   private hold = 0;
   private landing = false;
+  /** How high each foot was when its swing began (a foot caught in the air by a stop starts from there). */
+  private from = [0, 0];
+  /** Coming down on a place that will not change any more. */
+  private set = [false, false];
+  /** How far ahead a foot strikes: it lets go of a run slowly, so that the foot in the air at a stop still lands ahead. */
+  private ahead = 0;
 
   /** First contact after a running drop. The trailing leg comes through
    * from its airborne pose instead of starting another full swing. */
@@ -82,12 +93,22 @@ export class Stride {
     right.lx=right.x; right.lz=right.z; right.y=.145;
     right.lp=right.pitch=.46; right.yaw=-.07;
     this.landing=true;
+    this.from[1]=0;
+    this.set[1]=false;
     this.stepped=0;
   }
 
   constructor(private rest = 0) {
     this.feet[0].z = rest;
     this.feet[1].z = 0 - rest;
+  }
+
+  /** The ground goes by under the body, and a foot that is on it, or as good as, goes with it. */
+  private ground(f: Foot, cy: number, sy: number, gx: number, gz: number): void {
+    const x = f.x;
+    const z = f.z;
+    f.x = x * cy + z * sy - gx;
+    f.z = -x * sy + z * cy - gz;
   }
 
   /** Put a foot where the pose already has it (while the legs are not planted). */
@@ -120,8 +141,23 @@ export class Stride {
       // under the body, then collect the bracing foot once the weight is off it.
       this.brace = feet[0].z > feet[1].z ? 0 : 1;
       if (feet[this.brace].down && !feet[1 - this.brace].down) this.brace = 1 - this.brace;
-      this.hold = .38;
+      this.hold = .42;
     }
+    if (!moving && this.lastSpeed > .25) {
+      // The clock has stopped with a foot in the air. From where it is it goes to where it has to stand; one that
+      // is as good as down is let down there.
+      for (let i = 0; i < 2; i++) {
+        const f = feet[i]!;
+        if (f.down) continue;
+        this.set[i] ||= f.s > .6 && f.y < .05;
+        this.from[i] = f.y;
+        f.lx = f.x;
+        f.lz = f.z;
+        f.lp = f.pitch;
+        f.s = 0;
+      }
+    }
+    const slowing = this.grounded && speed < this.lastSpeed - 8 * dt;
     this.lastSpeed = speed;
     this.hold = moving ? 0 : Math.max(0, this.hold - dt);
     const dx = Math.sin(moveAngle);
@@ -134,7 +170,8 @@ export class Stride {
     this.duty = duty;
     const S = moving ? (speed * duty) / hz : 0;
     // a walker's heel lands well ahead of the hip, a runner's foot nearly under it
-    const front = (skirt ? .16 : .38 - .165 * run) * S;
+    const strike = (skirt ? .16 : .38 - .165 * run) * S;
+    const front = this.ahead = moving ? (slowing ? Math.max(strike, this.ahead * Math.exp(-dt * 3)) : strike) : 0;
     const w = moving ? style.width * (1 - run) + .055 * run : STAND;
     const ch = Math.cos(turn);
     const sh = Math.sin(turn);
@@ -165,9 +202,7 @@ export class Stride {
       f.yaw += ry;
       if (f.down) {
         // Travel is expressed in the NEW facing. Rotate the planted mark first.
-        const x = f.x, z = f.z;
-        f.x = x * cy + z * sy - dx * speed * dt;
-        f.z = -x * sy + z * cy - dz * speed * dt;
+        this.ground(f, cy, sy, dx * speed * dt, dz * speed * dt);
         const along = (f.x - nx) * dx + (f.z - nz) * dz;
         let lift: boolean;
         // (from a standstill the two do not leave together: one waits for the other to be well through)
@@ -196,32 +231,48 @@ export class Stride {
           f.lx = f.x;
           f.lz = f.z;
           f.lp = f.pitch;
+          this.from[i] = 0;
+          this.set[i] = false;
         }
       } else {
         unsettled = true;
+        // (caught by a stop in its last centimetres it does not jump on to its mark)
+        if ((slowing || !moving) && f.s > .6 && f.y < SET) this.set[i] = true;
         if (moving) f.s = wrapped ? 1 : f.s + (1 - f.s) * sat((u - f.u) / Math.max(1e-4, 1 - f.u));
-        else f.s += dt / (bracing ? .105 : SETTLE);
+        else f.s += dt / (bracing ? CATCH : this.set[i] ? .07 : SETTLE);
         if (f.s >= 1) {
           f.down = true;
           f.s = 0;
-          f.x = tx;
-          f.z = tz;
+          if (this.set[i]) this.ground(f, cy, sy, dx * speed * dt, dz * speed * dt);
+          else {
+            f.x = tx;
+            f.z = tz;
+          }
+          this.set[i] = false;
+          this.from[i] = 0;
           f.y = 0;
           f.pitch = moving ? toeUp : 0;
           f.yaw = yaw;
           this.stepped = i === 0 ? 1 : 2;
         } else {
           const s = f.s;
-          const h = s * s * (3 - 2 * s);
+          // (standing, it comes up before it goes and is there before it goes down)
+          const q = moving ? s : sat((s - .08) / .66);
+          const h = q * q * (3 - 2 * q);
           // it leaves the ground still going back with it and lands already coming back to meet it,
           // so neither end of the swing is a jerk
           const m = speed * T * (0.35 * s * (1 - s) * (1 - s) + 0.55 * s * s * (s - 1));
-          f.x = f.lx + (tx - f.lx) * h - dx * m;
-          f.z = f.lz + (tz - f.lz) * h - dz * m;
+          if (this.set[i]) this.ground(f, cy, sy, dx * speed * dt, dz * speed * dt);
+          else {
+            f.x = f.lx + (tx - f.lx) * h - dx * m;
+            f.z = f.lz + (tz - f.lz) * h - dz * m;
+          }
           f.yaw += (yaw - f.yaw) * Math.min(1, dt * (9 + 12 * s));
           // In a closed skirt the boot skims the ground under the hem.
           const H = !moving ? .05 : skirt ? .096 : style.lift * (1-run) + .3*run + .1*sprint;
-          f.y = H * Math.sin(Math.PI * Math.pow(s, 0.8));
+          const high = this.from[i]!;
+          f.y = H * (1 - sat(high / .08)) * Math.sin(Math.PI * Math.pow(s, 0.8)) + high * (1 - s * s * (3 - 2 * s));
+          if (s > .6 && f.y < SET && (slowing || !moving)) this.set[i] = true;
           // a runner's heel flicks up behind before the knee comes through
           f.pitch = f.lp + ((moving ? toeUp : 0) - f.lp) * h + 0.5 * run * Math.sin(Math.PI * s) * (1 - s) * roll;
         }

@@ -19,6 +19,7 @@ import { SPAWNS } from '../data/spawns';
 import type { ObjectiveDef, QuestDef } from '../defs';
 import { DUELS } from '../duel-logic';
 import { Interactions, SCRIPT_SPOTS } from '../rpg/logic';
+import { boardsAt, markFor } from './marks';
 import { QuestLog } from './questlog';
 import type { Waypoint } from './types';
 
@@ -200,4 +201,19 @@ describe('quest marks', () => {
   it('nobody a step sends you to is missing from the cast', () => {
     for (const q of QUESTS) for (const o of q.objectives) if (o.type === 'talk') expect(getNpc(o.npc), `${q.id} ${o.npc}`).toBeTruthy();
   });
+});
+
+it('a step done on the train points to where it is boarded, for whoever came off it', () => {
+  const steps = ['mq08', 'mq13'].flatMap((id) => QUESTS.find((q) => q.id === id)!.objectives.map((o) => [id, o] as const)).filter(([, o]) => boardsAt(o));
+  expect(steps.map(([id, o]) => `${id} ${name(o)}`)).toEqual([
+    'mq08 script train:engine', 'mq08 kill boss_bess', 'mq08 collect throttle_key', 'mq08 train:captured', 'mq08 script scene:cord',
+    'mq13 script queen:driven_off', 'mq13 kill boss_silver_queen',
+  ]);
+  for (const [id, o] of steps) {
+    // (where the train eases through on every lap, or stands and waits)
+    const p = POIS.find((x) => x.id === (id === 'mq08' ? 'brasscap_halt' : 'underhalt'))!;
+    const m = markFor(o, { ashore: () => true })!;
+    expect(Math.hypot(m.x - p.x, m.z - p.z), name(o)).toBeLessThan(25);
+    expect(markFor(o, { ashore: () => false }), name(o)).toBeUndefined();
+  }
 });

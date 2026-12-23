@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Brasscap Mesa: open a chapter</title>
+<style>
+  :root { color-scheme: dark; --paper: #f4e6c8; --dim: #c9b38f; --brass: #d9a441; --ink: #1a0f12; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; background: linear-gradient(#2a1a33, #6b2f22 60%, #2a1412); background-attachment: fixed; color: var(--paper); font: 17px/1.45 Georgia, 'Times New Roman', serif; }
+  main { max-width: 640px; margin: 0 auto; padding: max(28px, env(safe-area-inset-top)) 18px 48px; }
+  h1 { margin: 0 0 8px; font-size: 30px; font-weight: 400; letter-spacing: .04em; }
+  p { margin: 0 0 18px; color: var(--dim); }
+  ol { list-style: none; margin: 0; padding: 0; }
+  button { width: 100%; min-height: 56px; padding: 10px 14px; display: flex; gap: 12px; align-items: baseline; text-align: left; font: inherit; color: inherit; background: rgba(26, 15, 18, .62); border: 0; border-bottom: 1px solid rgba(217, 164, 65, .28); cursor: pointer; }
+  button:hover, button:focus-visible { background: rgba(26, 15, 18, .9); outline: 2px solid var(--brass); outline-offset: -2px; }
+  button b { flex: 0 0 34px; color: var(--brass); font-weight: 400; }
+  button span { flex: 1; }
+  button small { color: var(--dim); }
+  li.boss button { padding-left: 60px; }
+  #mine { margin: 0 0 18px; border: 1px solid var(--brass); justify-content: center; }
+  [hidden] { display: none !important; }
+</style>
+<main>
+  <h1>Open a chapter</h1>
+  <p>Each one starts from a real saved game at that point in the story. Your own game is put aside, and comes back with one button here.</p>
+  <button id="mine" hidden>Back to my own game</button>
+  <ol id="list"></ol>
+  <p id="msg" role="status"></p>
+</main>
+<script>
+  const KEY = 'brasscap.save.v2', KEYS = [KEY, KEY + '.bak', KEY + '.run'], ASIDE = 'brasscap.mine';
+  const LIST = [
+    ['02', '2', 'A Dollar a Day'], ['03', '3', 'The Lazy K'], ['04', '4', 'Sundown on Main Street'], ['05', '5', 'The Brass Bell'],
+    ['deacon', '', 'The Deacon'], ['06', '6', 'The Long Drop'], ['07', '7', 'Rope and Iron'], ['08', '8', 'Running the Gauntlet'],
+    ['bess', '', 'Boiler Bess'], ['09', '9', 'The Hanging Houses'], ['hobb', '', 'Black-Powder Ma Hobb'], ['10', '10', 'Going Down'],
+    ['11', '11', 'Ore and Thunder'], ['12', '12', 'The Mother Lode'], ['crowe', '', 'Tinplate Crowe'], ['13', '13', 'The Silver Queen'],
+    ['queen', '', 'The Silver Queen herself'],
+  ];
+  const msg = document.getElementById('msg'), mine = document.getElementById('mine'), list = document.getElementById('list');
+  const put = (k, v) => (v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v));
+  mine.hidden = localStorage.getItem(ASIDE) == null;
+  mine.onclick = () => {
+    const was = JSON.parse(localStorage.getItem(ASIDE));
+    KEYS.forEach((k, i) => put(k, was[i]));
+    localStorage.removeItem(ASIDE);
+    location.href = '../';
+  };
+  for (const [file, n, name] of LIST) {
+    const li = document.createElement('li');
+    if (!n) li.className = 'boss';
+    const b = document.createElement('button');
+    b.innerHTML = (n ? `<b>${n}</b>` : '') + `<span>${name}</span>` + (n ? '' : '<small>the fight</small>');
+    b.onclick = async () => {
+      try {
+        const r = await fetch(file + '.json');
+        if (!r.ok) throw new Error(r.status);
+        const save = await r.text();
+        JSON.parse(save);
+        if (localStorage.getItem(ASIDE) == null) localStorage.setItem(ASIDE, JSON.stringify(KEYS.map((k) => localStorage.getItem(k))));
+        KEYS.forEach((k) => localStorage.removeItem(k));
+        localStorage.setItem(KEY, save);
+        location.href = '../';
+      } catch (e) {
+        msg.textContent = 'That chapter did not open. Your own game is untouched.';
+      }
+    };
+    li.append(b);
+    list.append(li);
+  }
+</script>
+</html>

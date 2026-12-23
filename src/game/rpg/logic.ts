@@ -439,6 +439,11 @@ export const SCRIPT_SPOTS: Record<string, { poi: string; dx: number; dz: number;
 /** On the strip at Underhalt, two metres from Sam and facing them: where the last ride begins, and a save from before the boarding wakes. */
 export const UNDERHALT_STRIP = { x: 323, y: 21.75, z: 472.4, yaw: -0.4 } as const;
 
+/** In quest 13 the train waits at Underhalt for whoever is not on it, up to the Queen's end: there he wakes, from a death as from a save. */
+export function wakesAtUnderhalt(q: { stateOf(id: string): string; objectiveIndex(id: string): number }): boolean {
+  return q.stateOf('mq13') === 'active' && q.objectiveIndex('mq13') <= 4;
+}
+
 /**
  * Where an NPC stands: their town spot, else around their POI. People who
  * share a POI (Candlewick) stand in a loose ring facing outward.
