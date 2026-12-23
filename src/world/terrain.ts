@@ -86,7 +86,7 @@ export function strataTexture(): THREE.DataTexture {
  * block's whole a coarser body: the error allowed, in metres, by how near the block may be drawn
  * whole (blocks-logic.ts LEVELS).
  */
-export const terrainBase: { far: Record<number, number> | null } = { far: null };
+export const terrainBase: { far: Record<number, number> | null; make?: () => THREE.Material } = { far: null };
 
 /**
  * A coarser body for each far block of the rock: its triangles simplified (meshoptimizer) to within
@@ -251,9 +251,8 @@ export class Terrain {
     lighting.uProbeO.value.set(p.x0 - p.cell / 2, p.y0 - p.cell / 2, p.z0 - p.cell / 2);
     lighting.uProbeInv.value.set(1 / (p.nx * p.cell), 1 / (p.ny * p.cell), 1 / (p.nz * p.cell));
 
-    // the rock's material is the render base's (loaded here, not imported, so the unit tests never load the base)
-    const { terrainNode } = await import('../base/mat');
-    this.material = terrainNode() as unknown as THREE.ShaderMaterial;
+    // installBase already has the material. A second import made startup depend on a 48-byte re-export.
+    this.material = terrainBase.make!() as THREE.ShaderMaterial;
     const pos = new Float32Array(posBuf);
     const att = new Uint8Array(attBuf);
     const idx = new Uint16Array(idxBuf);

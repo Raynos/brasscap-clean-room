@@ -35,7 +35,7 @@ import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR } from '../rende
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
 import { lens, throughLens } from './focus';
-import { litNode, surface } from './mat';
+import { litNode, surface, terrainNode } from './mat';
 import { poolTier } from './pools';
 import { frame, fxLight, installPorts, particleTwin, unported } from './ports';
 
@@ -638,6 +638,7 @@ export async function installBase(canvas: HTMLCanvasElement): Promise<void> {
   // the phone lights its fixed lamps from the baked map and keeps real lights for what moves or dies
   poolTier.on = q.has('pools') ? q.get('pools') !== '0' : pickTier().name === 'phone';
   litBase.make = litNode;
+  terrainBase.make = terrainNode;
   // the phone draws far blocks of rock coarser (?farlod=a,b: the error allowed past 75 and 150 m; 0 for none)
   const farlod = (q.get('farlod') ?? '0.15,0.3').split(',').map(Number);
   terrainBase.far = pickTier().name === 'phone' && farlod[0]! > 0 ? { 75: farlod[0]!, 150: farlod[1] ?? farlod[0]! } : null;
