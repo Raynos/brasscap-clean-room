@@ -30,8 +30,8 @@ VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 2}
 # the quests whose words are final: only these are listened to, recorded and cut
 QUESTS = (*range(1, 15), *range(21, 36), *range(41, 45), *range(51, 58), *range(61, 64))
-# (the Deacon's shout as the great bell falls, and one of Lou's: the words wait for the fights)
-NOT_YET = ("51.05", "57.03")
+# (words that wait for something)
+NOT_YET = ()
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
 ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6}
 # (what a model is told instead of the script's own direction, where that took somebody out of their voice or their shot)
@@ -134,7 +134,7 @@ TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 SAME = {"wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
         "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb",
         "crowes": "crows", "patience": "patients", "mourning": "morning", "u": "you", "wens": "when", "breaks": "brakes", "ore": "or", "pym": "pim", "pyms": "pims", "underholt": "underhalt",
-        "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori"}
+        "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him"}
 
 
 def words(n):
@@ -226,7 +226,9 @@ def check(kind, heard=None):
             ratio = s["f0"] / base if base else 0
             pace = len(want) / max(0.1, s["secs"])
             hi = 2.3 if LOUD.search(l["mood"]) or "!" in l["text"] else 1.4
-            ok = wrong == 0 and 0.7 <= ratio <= hi and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav)
+            # (what is called out in a fight, 51 to 63, is far over somebody's talking voice, or a growl under it)
+            lo, hi = (0.62, 3) if int(l["id"].split(".")[0]) > 50 else (0.7, hi)
+            ok = wrong == 0 and lo <= ratio <= hi and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav)
             score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1)
             if best is None or score < best[0]:
                 best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
