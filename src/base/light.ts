@@ -637,12 +637,14 @@ export class Lamps {
     this.baked = -1; // lamps baked before the floor was known are baked again
   }
   private baked = -1;
+  private turned = 0;
   /** Bake the fixed lamps into the pool map, again whenever their number changes (a place lighting up as it is built). */
   private bake(): void {
     let n = 0;
     for (const l of lights.lights) if (pooled(l)) n++;
-    if (n === this.baked) return;
+    if (n === this.baked && lights.turned === this.turned) return;
     this.baked = n;
+    this.turned = lights.turned;
     const fixed = [];
     for (const l of lights.lights) {
       if (!pooled(l)) continue;
