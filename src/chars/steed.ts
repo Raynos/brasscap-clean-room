@@ -3,10 +3,10 @@
 // and a tucked belly, hindquarters with stifles and hocks, fetlocks and
 // hooves, an arched neck, a head with a jaw and ears that move, a mane and
 // a tail that fly, and a western rig (blanket, saddle with horn and cantle,
-// fenders and stirrups, two cinches, a breast collar, saddlebags, a bedroll,
-// a rope on the horn, a bridle, and reins that go to the rider's hand).
+// fenders and stirrups, two cinches, a breast collar, saddlebags, a bridle,
+// and reins that go to the rider's hand). ?oldmare keeps the V2 comparison.
 //
-// One skinned mesh, one material, bones resting unrotated like every other
+// One skinned mesh per distance, one material, bones resting unrotated like every other
 // creature. Her feet are placed, not swung: each hoof follows the gait clock
 // (gait.ts) along the ground and the leg is solved back to the hip, so a
 // walk is four beats, a trot is diagonal pairs, and a gallop gathers and
@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
 import { Base, lerp, smooth } from './creature';
 import { Stride } from './gait';
+import { mareMesh, S } from './mareMesh';
 import type { BoneDef } from './rig';
 
 export interface SteedTack {
@@ -26,6 +27,8 @@ export interface SteedTack {
 }
 
 export interface SteedSpec {
+  /** The Lazy K mare, with a star and indigo saddle cloth. */
+  bay?: boolean;
   col: Col;
   /** Along the spine. */
   back: Col;
@@ -50,7 +53,7 @@ const GREY: [Col, Col, Col, Col] = [0x5a5650, 0xa89c80, 0x8a2f22, 0x1c1614];
 
 export const STEEDS: Record<string, SteedSpec> = {
   // Kessler's bay: red-brown with black points, a blaze and one white sock
-  horse_bay: { col: 0x66391e, back: 0x522c16, belly: 0x744528, points: 0x1a1412, mane: 0x15100e, muzzle: 0x241a16, hoof: 0x1c1816, blaze: true, socks: 4, tack: { leather: 0x5a3a22, blanket: RED, roll: 0x56626e } },
+  horse_bay: { bay: true, col: 0x66391e, back: 0x522c16, belly: 0x744528, points: 0x1a1412, mane: 0x15100e, muzzle: 0x241a16, hoof: 0x1c1816, blaze: true, socks: 4, tack: { leather: 0x5a3a22, blanket: RED, roll: 0x56626e } },
   horse_palomino: { col: 0xae8848, back: 0x9c783c, belly: 0xbc9a5c, points: 0xa47e42, mane: 0xd6cab0, muzzle: 0x8a6a4a, hoof: 0x6a5a48, socks: 3, tack: { leather: 0x4a2a1a, blanket: BLUE, roll: 0x8a7a5a } },
   horse_black: { col: 0x231c1a, back: 0x191413, belly: 0x2c2422, points: 0x120e0d, mane: 0x0c0a09, muzzle: 0x161110, hoof: 0x100d0c, tack: { leather: 0x3a2618, blanket: OCHRE, roll: 0x6a5a48 } },
   horse_grey: { col: 0x8a857c, back: 0x76716a, belly: 0x9e9990, points: 0x4a4744, mane: 0x3a3836, muzzle: 0x3a3634, hoof: 0x2a2826, blaze: true, tack: { leather: 0x5a3a22, blanket: GREY, roll: 0x4a5a4a } },
@@ -78,36 +81,6 @@ export const STEED = {
   ankle: [0.36, 0.353, 0.09] as [number, number, number],
 };
 
-const S = {
-  body: 0,
-  chest: 1,
-  neck1: 2,
-  neck2: 3,
-  head: 4,
-  jaw: 5,
-  earL: 6,
-  earR: 7,
-  mane1: 8,
-  mane2: 9,
-  tail1: 10,
-  tail2: 11,
-  tail3: 12,
-  flu: 13,
-  fll: 14,
-  flp: 15,
-  fru: 16,
-  frl: 17,
-  frp: 18,
-  hlf: 19,
-  hlg: 20,
-  hlc: 21,
-  hlp: 22,
-  hrf: 23,
-  hrg: 24,
-  hrc: 25,
-  hrp: 26,
-  rein: 27,
-};
 
 const PASTERN = [S.flp, S.frp, S.hlp, S.hrp];
 
@@ -285,12 +258,7 @@ function band(m: MeshBuilder, z0: number, z1: number, angles: number[], out: num
   }
 }
 
-interface Built {
-  m: MeshBuilder;
-  bones: BoneDef[];
-}
-
-function build(s: SteedSpec): Built {
+function legacyMesh(s: SteedSpec): MeshBuilder {
   const m = new MeshBuilder();
   const col = s.col;
 
@@ -620,6 +588,10 @@ function build(s: SteedSpec): Built {
   legs(-1, false, !!(socks & 8));
 
   if (s.tack) tack(m, s.tack);
+  return m;
+}
+
+function steedBones(): BoneDef[] {
 
   const rel = (a: YZ, b: YZ, x = 0): [number, number, number] => [x, a[0] - b[0], a[1] - b[1]];
   const rel3 = (a: readonly [number, number, number], b: readonly [number, number, number], sx: number): [number, number, number] => [sx * (a[0] - b[0]), a[1] - b[1], a[2] - b[2]];
@@ -656,7 +628,7 @@ function build(s: SteedSpec): Built {
     bones.push({ name: `h${o}p`, parent: f + 2, pos: rel3(HFET, HOCK, sx) });
   }
   bones.push({ name: 'rein', parent: S.body, pos: rel(REIN, BODY) });
-  return { m, bones };
+  return bones;
 }
 
 /** The western rig. */
@@ -1036,6 +1008,7 @@ export class Steed extends Base {
   /** Metres her mouth has gone forward (+) of where a steady hand would be: a rider's rein hand follows it. */
   reinGive = 0;
   readonly spec: SteedSpec;
+  readonly legacy = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldmare');
 
   private st: Stride;
   private rearK = 0;
@@ -1072,8 +1045,20 @@ export class Steed extends Base {
     this.st = new Stride(seed * 0.37);
     this.restT = 2 + ((seed * 7) % 5);
     this.selfSnort = 6 + ((seed * 3) % 7);
-    const b = build(spec);
-    this.finish(b.m, b.bones, 0.7);
+    this.finish(this.legacy ? legacyMesh(spec) : mareMesh(spec, 0, STEED.stirrup), steedBones(), 0.7);
+    if (!this.legacy) {
+      const lod = new THREE.LOD();
+      lod.addLevel(this.mesh, 0);
+      for (const level of [1, 2] as const) {
+        const geo = mareMesh(spec, level, STEED.stirrup).geometry({ skinned: true });
+        const mesh = new THREE.SkinnedMesh(geo, this.material);
+        mesh.bind(this.rig.skeleton, this.mesh.bindMatrix);
+        mesh.frustumCulled = false;
+        mesh.visible = false;
+        lod.addLevel(mesh, level === 1 ? 11 : 29, 0.1);
+      }
+      this.root.add(lod);
+    }
     this.height = 1.85;
     this.radius = 0.525;
     this.headBone = S.head;

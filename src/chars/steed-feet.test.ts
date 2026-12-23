@@ -8,6 +8,27 @@ const GAITS = { walk: 1.9, trot: 4.6, canter: 8.6, gallop: 13 };
 /** Pastern bones in hoof order: near fore, off fore, near hind, off hind. */
 const PASTERN = [15, 18, 22, 26];
 
+it('draws one skin at each distance within the mare budget', () => {
+  const s = new Steed(STEEDS.horse_bay!);
+  const lod = s.root.children.find(o => o instanceof THREE.LOD) as THREE.LOD;
+  const camera = new THREE.PerspectiveCamera();
+  let bytes = s.rig.skeleton.boneMatrices!.byteLength;
+  for (const [i, distance] of [4, 16, 38].entries()) {
+    camera.position.z = distance;
+    camera.updateMatrixWorld();
+    lod.update(camera);
+    const visible = lod.children.filter(m => m.visible);
+    expect(visible).toHaveLength(1);
+    const mesh = visible[0] as THREE.SkinnedMesh;
+    expect(mesh.skeleton).toBe(s.rig.skeleton);
+    const g = mesh.geometry;
+    expect(g.index!.count / 3).toBeLessThanOrEqual([18000, 6000, 1500][i]);
+    bytes += g.index!.array.byteLength;
+    for (const a of Object.values(g.attributes)) bytes += a.array.byteLength;
+  }
+  expect(bytes).toBeLessThan(3_000_000);
+});
+
 /** Metres each planted hoof slides over the ground: the worst in one frame at 60 a second, and over a whole stance. */
 export function slide(speed: number, seconds = 5): { frame: number; stance: number; under: number } {
   const s = new Steed(STEEDS.horse_bay!, 1);
