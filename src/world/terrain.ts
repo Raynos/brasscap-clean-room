@@ -15,6 +15,7 @@ import { loadGround } from './world-files';
 
 export interface TerrainManifest {
   far?: FarManifest;
+  stream?: { first: number[]; rock: string; sizes: number[] };
   cell: number;
   origin: [number, number, number];
   dims: [number, number, number];

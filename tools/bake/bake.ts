@@ -11,6 +11,7 @@ import { freeAt, useAsBuilt } from '../../src/world/density';
 import { RAILS } from '../../src/world/rails-data';
 import { HAND_RAILS } from '../../src/world/rails-hand';
 import { bakeFar } from './far';
+import { packGround } from './pack-ground';
 import { APRON, INTERIOR_MATS, ZONE, trackPath, riverPath } from '../../src/world/layout';
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -35,6 +36,7 @@ function complete(): boolean {
     for (const [name, bytes] of Object.entries(sizes)) {
       if (!bytes || statSync(join(outDir, name)).size !== bytes) return false;
     }
+    if (!asBuilt) packGround(outDir, m);
     if (!asBuilt) for (const name of ['manifest.json', ...Object.keys(sizes)]) {
       const raw = join(outDir, name);
       const packed = raw + '.gz.bin';
@@ -55,7 +57,7 @@ if (args.includes('--if-stale') && existsSync(join(outDir, 'manifest.json'))) {
     ...readdirSync(here).map((f) => join(here, f)),
     join(root, 'src/core/noise.ts'),
   ];
-  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far|rails-data|rails-hand)\.ts$/;
+  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far|pack-ground|mesh-pack|rails-data|rails-hand)\.ts$/;
   const stale = srcs.some((f) => BAKE_INPUTS.test(f) && statSync(f).mtimeMs > outTime);
   if (!stale && complete()) {
     console.log('[bake] up to date');
