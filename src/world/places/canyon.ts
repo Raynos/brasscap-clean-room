@@ -6,6 +6,7 @@ import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
+import { haltWindows } from '../rail-fixtures';
 import { nameBoard } from './boards';
 import { trackPath } from '../layout';
 import { nearestTrackS, trackFrame, type Railroad } from '../rail';
@@ -464,4 +465,3 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
   stairs(d, X, LONG_DROP.z + 2.3, 0, by, 2.4);
   keep.push({ x: X, z: LONG_DROP.z + 2, r: 7 });
 }
-import { haltWindows } from '../rail-fixtures';

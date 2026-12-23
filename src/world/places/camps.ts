@@ -8,6 +8,7 @@ import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { Rng, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
+import { semaphore } from '../rail-fixtures';
 import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, trough } from '../props/town';
@@ -1683,6 +1684,8 @@ function buildWidowsBend(d: Dresser, keep: KeepOut[]): void {
   const GATE = -0.72; // north-east, toward the Needle and the footbridge
   palisadeArc(d, CX, CZ, R, -2.75, 0.3, [GATE], 12);
   campGate(d, CX, CZ, R, GATE);
+  // The torn standard is visible from the cook fire as well as the approach.
+  d.place(271, 261, 2.5, m => d.retire.record('tin_camp_basin', m, () => banner(m, 6.2, SOOT, BLOOD, 18)));
   tinFire(d, CX, CZ, 2, 'tin_camp_basin');
   // a squat crow's nest on the river side, where they watch the water
   tower(d, 270.6, 280.4, toward(270.6, 280.4, CX, CZ), { H: 4.6, base: 2.8, top: 2.2, wood: 0x3f2e24, roof: 'canvas', roofCol: 0x3f3733, lamp: true, hand: BLOOD, seed: 22 });
@@ -2910,4 +2913,3 @@ export function buildCanyonCamps(d: Dresser, keep: KeepOut[]): void {
   footbridge(d, keep, 298.8, 268.3, 323.2, 295.0, { e0: 1.8, e1: 1.0, lamps: [true, false], seed: 1 });
   footbridge(d, keep, 149.3, 306, 152.1, 337.9, { e0: 1.6, e1: 1.6, lamps: [true, true], seed: 2 });
 }
-import { semaphore } from '../rail-fixtures';
