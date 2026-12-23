@@ -47,3 +47,18 @@ One of the four erupted during the run. At close range its back can
 obscure the player. The neutral view cuts the new rig at ground level.
 The old view includes the section below ground. The sign row zooms in
 on the lifting stones. It returns to full scale as the animal rises.
+
+## Deep Crawler
+
+The old eight legs swung from one point each. A bent knee now places
+each foot. At 30 and 60 Hz the worst planted drift stayed below 0.01 mm
+on level ground at Queensguard scale. The test goes forward and sideways
+at 1.4, 3.3 and 6 body units per second, turning at 0.7 rad/s. The attack
+strip shows the sting, leap and rare pincers. The split crystal crown
+leaves the barb a path. The raised claws read best from an angle.
+
+The old mesh had 930 triangles. The new common has 3,654 / 1,638 / 368,
+using 201,688 bytes. In the simulated fight all four were drawn together
+for 80 frames. Peaks were eight draws, two per animal and 17,136 triangles.
+Two melee attacks fired. Mean update was 0.042 ms over 512 samples.
+Direct sunlight can still wash the indigo out of the top of the shell.
