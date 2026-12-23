@@ -308,7 +308,8 @@ export class PrintPage {
   }
 
   build(): THREE.Mesh | null {
-    if (!this.of.length) return null;
+    // (no document, as in a test: nothing to paint the letters on, and things stand unlettered)
+    if (!this.of.length || typeof document === 'undefined') return null;
     const area = [...this.cells.values()].reduce((s, c) => s + (c.w + 3) * (c.h + 3), 0);
     const W = area > 2.4e6 ? 2048 : 1024;
     let H = this.lay(W);

@@ -1,6 +1,7 @@
 import { MeshBuilder, shade } from '../../chars/build';
 import type { Dresser } from '../dress';
 import { trackFrame } from '../rail';
+import { made } from './town';
 
 const iron = 0x373234, red = 0xb42e1c, brass = 0xc18742, wood = 0x804628;
 const sides = [-1, 1];
@@ -139,7 +140,9 @@ export function stationEquipment(d: Dresser, s: number, side: -1 | 1) {
     const f = trackFrame(s + z);
     d.place(f.x, f.z, f.yaw, m => {
       m.push().translate(side * x, 1.15, 0).rotate(0, yaw, 0);
-      d.far(88, () => build(m), 'railway equipment');
+      // (the cart and the mail are models; the plain shapes stand in when the pack does not come)
+      const piece = build === cart ? 'baggage_cart' : build === mail ? 'mail_crane' : null;
+      if (!piece || !made(m, piece, 0, 0, 0, 0)) d.far(88, () => build(m), 'railway equipment');
       m.pop();
     }, f.y);
     if (build === cart) d.solid(f.x, f.z, f.yaw, f.y, side * x, 1.15 + 0.72, 0, 0.54, 0.72, 1.09);
