@@ -29,7 +29,7 @@ import { seeFarland } from '../world/farland';
 import { boundMovers, footprints } from '../render/movers';
 import { smallBase } from '../world/small';
 import { terrainBase } from '../world/terrain';
-import { air, fall, fogAmount, skyBackground, syncAir, veiledNormal } from './air';
+import { air, fall, fogAmount, haze, inMesaShade, placeHaze, skyBackground, syncAir, veiledNormal } from './air';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_MOVE, LAYER_SHADOW_NEAR } from '../render/shadows';
 import { Lamps, MesaAmbient, makeSun, skyAtPoint, syncProbe, type ShadowTier } from './light';
 import { CostMeter } from './cost';
@@ -134,6 +134,7 @@ export class BaseGfx {
     frame.targets = tier.screen === 'one';
     if (tier.clustered) renderer.lighting = new ClusteredLighting(256, 32, 24, 32);
 
+    haze.layers = q.has('nohaze') ? 0 : tier.screen === 'none' ? 3 : 5; // (before any material is built)
     scene.backgroundNode = skyBackground();
     // aerial perspective, in every material that takes fog
     scene.fogNode = Fn(() => {
@@ -407,7 +408,9 @@ export class BaseGfx {
     // (a ray or two for one body every quarter of a second)
     if (this.stat.frames >= l.due) {
       l.due = this.stat.frames + 14 + (id % 5);
-      l.to = this.sunBlocked && skyAtPoint(_footP.set(x, y + 1, z)) > 0.25 && this.sunBlocked(_footP.set(x, y + 0.45, z)) ? 1 : 0;
+      // (a mesa's shade by the line the sun reaches down to: the ray looks 40 m, and most of the
+      // country in shade has its mesa further off than that)
+      l.to = skyAtPoint(_footP.set(x, y + 1, z)) > 0.25 && (inMesaShade(x, y, z) || this.sunBlocked?.(_footP.set(x, y + 0.45, z))) ? 1 : 0;
       // laid along the ground as it lies: from the feet to where its far end comes down
       if (l.to) l.rise = THREE.MathUtils.clamp((this.floorOf?.(_footP.set(x + dx * L, y + 1.6, z + dz * L)) ?? y) - y, -1.2, 1.2);
     }
@@ -534,6 +537,7 @@ export class BaseGfx {
   render(dt: number, time: number): void {
     atmo.uTime.value = time;
     syncAir();
+    placeHaze(this.camera.position);
     syncProbe();
     this.lamps.update(dt, this.camera.position, time);
     this.lamps.portrait(this.portrait, this.camera, dt);
