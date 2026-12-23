@@ -1,0 +1,26 @@
+{
+  "place": "The talus fans below the canyon walls, starting behind Widow’s Bend.",
+  "licence": "ours: art/scree/pieces.py",
+  "pieces": {
+    "fall_slab": {
+      "why": "a long broken bed of red sandstone, one end buried in gravel",
+      "size": [5.6, 2.21, 3.15],
+      "max": [96, 64, 48],
+      "solids": [[-1.17, 0.87, 0, 1.23, 0.98, 1.24], [1.06, 0.53, 0, 1.1, 0.65, 1.22]],
+      "near": [14, 48], "far": 150
+    },
+    "fall_wedge": {
+      "why": "a steep split block at the head of a fan",
+      "size": [3.9, 2.71, 3.05],
+      "max": [84, 56, 42],
+      "solids": [[-0.82, 1.02, 0, 0.78, 1.13, 1.1], [0.65, 0.58, 0, 0.71, 0.7, 1.1]],
+      "near": [13, 41], "far": 135
+    },
+    "fall_chips": {
+      "why": "low loose fragments where the rockfall meets the dirt",
+      "size": [2.05, 0.24, 1.11],
+      "max": [178, 112, 68],
+      "near": [6, 16], "far": 62
+    }
+  }
+}
