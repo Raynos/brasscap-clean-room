@@ -4,6 +4,7 @@ import { bodyOf } from '../chars/folk/cast';
 import { LEADERS } from '../chars/folk/leaders';
 import { load, rider } from '../chars/folk/rider.node';
 import { lookFor } from '../chars/looks';
+import { B } from '../chars/skeleton';
 import { getEnemy } from '../game/data/enemies';
 import { HumanBody } from '../game/mobs/body';
 import { Actor, Cast } from './actors';
@@ -53,17 +54,22 @@ it.each(roles)('%s keeps the fight capsule, height and weapon when dressed', asy
   const body = new HumanBody(def, 51);
   const before = [body.height, body.radius, body.root.scale.y];
   const weapon = body.anim.weapon!.mesh;
-  const h = await rider(name + '-h');
-  h.root.scale.setScalar(lookFor(id).height ?? 1);
+  const source = await rider(name + '-h');
+  const h = source.forStage({ look: lookFor(id), seed: 51 });
+  source.dispose();
   h.who = name;
   body['own'] = h;
   const cast = new Cast(() => ({ camera: new PerspectiveCamera(), renderer: {}, tier: { name: 'phone' } }));
-  const actor = cast.bring(name, { ...lookFor(id), height: 1 }, 51, new Group(), body.speaker());
+  const actor = cast.bring(name, { ...lookFor(id), height: 1, pack: undefined }, 51, new Group(), body.speaker());
   actor.stage(clip, .36);
   expect(actor.ready(), 'the fighter already has the file').toBe(true);
   actor.changeAtCut();
   expect(actor.human.rig).not.toBe(h.rig);
   expect(actor.root.scale.y).toBe(1);
+  if (name === 'hobb') {
+    expect(h.rig.bones[B.scarf]!.scale.x).toBe(1);
+    expect(actor.human.rig.bones[B.scarf]!.scale.x).toBeLessThan(.001);
+  }
   cast.clear();
   body.change();
   try {

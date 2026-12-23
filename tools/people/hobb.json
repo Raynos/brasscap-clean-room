@@ -28,7 +28,8 @@
  "shape":{"0":-0.65,"1":2.0,"2":0.65},
  "colours":{
   "hat":"322a29","band":"ae3429","dress":"742729","velvet":"4d2426","skirt":"422933","boots":"372320",
-  "leather":"4b291f","tin":"865f56","brass":"c99e59","collar":"d1bba2","accent":"bd3328","belt":"42251f"
+  "leather":"4b291f","tin":"865f56","brass":"c99e59","collar":"d1bba2","accent":"bd3328","belt":"42251f",
+  "wood":"87512f","iron":"473f3c"
  },
  "look":{
   "iris":[0.139,0.107,0.055],"ring":[0.052,0.032,0.019],
@@ -36,7 +37,7 @@
   "grey":[0.76,0.67,0.53],"gloss":0.28
  },
  "rest":{"press":0.11,"smileL":0.24,"browOutR":0.27,"browDownL":0.12,"squint":0.12},
- "parts":{"skirt":true,"guns":0},
+ "parts":{"skirt":true,"guns":0,"keg":true},
  "tidy":true,
  "levels":[{"hands":2280,"wear":13300},{"flesh":3520,"hands":710,"hair":1800,"wear":5350},{"flesh":560,"hands":100,"hair":210,"wear":925}]
 }

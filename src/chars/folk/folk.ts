@@ -135,6 +135,7 @@ export class Folk implements Humanoid {
       all: wearMaterial(file, this.h, { caster: true }) as THREE.Material,
     };
     this.root.add(this.rig.root);
+    if (info.parts?.keg && this.look.pack !== 'keg') this.rig.bones[B.scarf]!.scale.setScalar(.0001);
     const held = info.parts?.hang;
     this.hang = held ? new Hang(this.rig, held.bone, held.at) : null;
     this.holds = !!held && !held.worn;

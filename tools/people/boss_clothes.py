@@ -90,4 +90,20 @@ def hobb(t, c, level):
         belt.append(wear.buckle(d.at(0.,1.047,.021),[0,0,1],.105,.074,.008,c['brass'],t))
         collar = town.cover_of([neck]+top[4:], low=1.38, high=1.61)
         belt.append(wear.button(collar.at_x(0.,1.514,.007),.019,c['brass'],t))
-    return top + [neck,skirt] + plate + belt + frocks.heeled(t,c['boots'],level) + powder(t,d,c,level)
+    return (top + [neck,skirt] + plate + belt + frocks.heeled(t,c['boots'],level)
+            + powder(t,d,c,level) + keg(g,c,level))
+
+
+def keg(g, c, level):
+    """The old fight silhouette, a 38 cm oak keg. The spare scarf bone rides the chest."""
+    drum = foes.keg(g, c, level)
+    centre = np.array([0., 1.27, -.175 - float(g.t.drum.rad(np.pi, 1.28))])
+    for q in drum[:-2]:
+        q.P = (q.P-centre)*.8 + centre + [0, 0, .028]
+    if level < 2:
+        fuse = centre + [.032,.18,.018]
+        drum.append(foes.rod([fuse,fuse+[.003,.042,.002],fuse+[.028,.062,.005]],
+                             .005, 6, c['collar'], 'linen', .86, bone((26,1)), up=(0,0,1)))
+    for q in drum:
+        q.more['W'][:] = bone((26,1))
+    return drum

@@ -40,6 +40,8 @@ export interface FolkInfo {
   parts?: {
     tails?: boolean;
     skirt?: boolean;
+    /** A powder keg tied to the spare scarf joint during the fight. */
+    keg?: boolean;
     guns?: 0 | 1 | 2;
     /** Centre of the work hammer's grip while it hangs at the belt. */
     hammer?: [number, number, number];
