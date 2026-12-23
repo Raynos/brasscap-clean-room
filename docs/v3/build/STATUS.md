@@ -485,6 +485,20 @@ at 9. Under 7: P7 really done, P3 every square metre, P2 no slop, G2 detail,
 M11 world and return, W9 density and flow, M10 audio. The marks were made before
 the last mends.
 
+**After the finish, 23 December 2026.** Jake opened `npm run dev` and it was
+black. Then everything was gone through again: a new game, all 17 chapters and
+all 56 places on desktop and on the simulated phone, and every menu and shop.
+No errors. What was found and mended:
+
+- `npm run dev` had two copies of `three` and drew nothing. The build was fine.
+- In a small room with a wall at his back, the camera was outside and the hole
+  in the wall did not reach him, so nobody was in the picture.
+- Ma Hobb and Old Thunder stood again, in full health, for whoever loaded a
+  save between the fight and the hand-in.
+- Wen stayed in her cage until the hand-in, while Rosa told how she had left.
+
+What is left, and where to start, is in `NEXT.md`.
+
 **For a later version.** The rows under 7 are in `judge/twelfth.md`. Besides:
 
 - Nobody has listened to a voice or a piece of music; levels and words were
