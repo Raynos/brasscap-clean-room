@@ -350,31 +350,40 @@ export const skyBackground = Fn(() => {
     const u = brg.mul(N).add(t.mul(N * 0.02 * (1 + k * 0.5))).add(k * 13.7);
     const c0 = floor(u);
     const best = float(-1).toVar();
+    const full = float(1).toVar(); // how full a heap the nearest one is
     for (let jj = -1; jj <= 1; jj++) {
       const cell = c0.add(jj);
       const cw = cell.sub(floor(cell.div(N)).mul(N));
-      const m = smoothstep(heapTh, heapTh + 0.16, C0(vec2(cw.add(0.5).div(N), 0.13 + k * 0.31)).r);
-      const r = m.mul(lobeRnd(cw, k * 7.1 + 1.3).mul(0.75).add(0.45)).mul(w);
+      // (a heap that is hardly there is no cloud: one small lobe was a clean disc with its foot cut off, a soap bubble
+      // on the sky. The least are left out, and a small one lies wide and low, and is torn more)
+      const got = smoothstep(heapTh, heapTh + 0.16, C0(vec2(cw.add(0.5).div(N), 0.13 + k * 0.31)).r).toVar();
+      const m = got.mul(step(0.3, got));
+      const low = smoothstep(0.3, 0.85, got).mul(0.5).add(0.5);
+      const r = m.mul(lobeRnd(cw, k * 7.1 + 1.3).mul(0.75).add(0.45)).mul(k ? w : w * 0.65);
       const cx = cell.add(0.5).add(lobeRnd(cw, k * 3.7 + 5.1).sub(0.5).mul(0.5));
       for (let l = 0; l < 2; l++) {
         // (the second lobe is smaller and rides the first one's shoulder)
         const rr = l ? r.mul(0.62) : r;
         const lx = l ? cx.add(lobeRnd(cw, k * 5.3 + 9.7).sub(0.5).mul(0.8)) : cx;
         const ly = l ? r.mul(0.95).add(y0) : r.mul(0.3).add(y0);
-        const dx = u.sub(lx).mul(w);
+        const dx = u.sub(lx).mul(w).mul(low).mul(k ? 1 : 0.6);
         const dy = d.y.sub(ly);
         // (each cloud lies on a base of its own height. On one shared level the heaps of a rank ran
         // together toward the sun, and their foot was a ruled line across the whole sky.)
         const foot = lobeRnd(cw, k * 2.3 + 4.4).sub(0.5).mul(y0 * 0.42);
         const sj = min(float(1).sub(length(vec2(dx, dy.sub(foot))).div(max(rr, 1e-4))), d.y.sub(foot).sub(y0).div(max(rr.mul(0.4), 1e-4)));
+        full.assign(select(sj.greaterThan(best), got, full));
         best.assign(max(best, sj));
       }
     }
     // (a little noise on the edge, so a heap is lumpy and not a row of clean circles; and no bright
     // line round each lobe: outlined, they were soap bubbles)
-    const lump = C0(vec2(brg.mul(24).add(t.mul(0.5)), d.y.mul(4).add(k * 0.37))).r.sub(0.5).mul(0.6)
-      .add(C0(vec2(brg.mul(72).add(t.mul(0.9)), d.y.mul(12).add(k * 0.61))).r.sub(0.5).mul(0.3));
-    const inside = smoothstep(0, 0.1, best.add(lump.mul(smoothstep(-0.45, 0.05, best))));
+    // (and the noise as much finer as the rank is smaller: at one grain for all, the far heaps kept their clean domes)
+    const fine = [3, 1.5, 1][k];
+    const lump = C0(vec2(brg.mul(24 * fine).add(t.mul(0.5)), d.y.mul(4 * fine).add(k * 0.37))).r.sub(0.5).mul(0.6)
+      .add(C0(vec2(brg.mul(72 * fine).add(t.mul(0.9)), d.y.mul(12 * fine).add(k * 0.61))).r.sub(0.5).mul(mix(float(0.85), float(0.3), smoothstep(0.3, 0.85, full))));
+    // (the far ones melt into the haze)
+    const inside = smoothstep(0, [0.5, 0.2, 0.1][k], best.add(lump.mul(smoothstep(-0.45, 0.05, best))));
     // (lit by height in the heap and by the noise, never by which lobe this is: shaded lobe by lobe,
     // every lobe's lower arc was drawn across the cloud, and it was a pile of discs)
     const bill = C0(vec2(brg.mul(40).add(t.mul(0.7)), d.y.mul(7).add(k * 0.23))).r.sub(0.5);

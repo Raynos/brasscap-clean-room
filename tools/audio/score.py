@@ -67,8 +67,9 @@ def beats_of(m, sr):
     return b
 
 
-def loop_of(x, sr, longest=74.0, shortest=38.0):
-    """Two beats, a whole number of bars apart, with the same music on both sides of each."""
+def loop_of(x, sr, longest=78.0, shortest=60.0):
+    """Two beats, a whole number of bars apart, with the same music on both sides of each: a minute at least, or it is
+    heard as a loop. (The theme's is 53 s, from before that rule: over a minute, the same take joins badly, 0.77 for 0.96.)"""
     m = librosa.resample(x.mean(1), orig_sr=sr, target_sr=22050)
     b = beats_of(m, 22050)
     if len(b) < 40:

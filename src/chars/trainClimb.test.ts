@@ -5,7 +5,29 @@ import { rider } from './folk/rider.node';
 import { HumanAnim } from './humanAnim';
 import type { Humanoid } from './humanoid';
 import { B } from './skeleton';
-import { trainClimb } from './trainClimb';
+import { boxcarRise, trainClimb } from './trainClimb';
+
+it('stays outside for the first 40% on either end and reaches the same roof mark on a bend',()=>{
+  const car = new Group();
+  for(const s of [-1,1]){
+    const start = new Vector3(s*.97,1.21,s*5.66), end = new Vector3(s*.75,4.12,s*3.95);
+    car.position.set(20,1,13);
+    car.rotation.y = .4;
+    const path = boxcarRise(car,car.localToWorld(start),end,.8)!;
+    end.setScalar(0); // Train.leapTo reuses its scratch point for the platform velocity.
+    for(let i=1;i<=50;i++){
+      car.rotation.y += .004;
+      car.position.z += .21;
+      const p = car.worldToLocal(path(.016));
+      if(i<=20) expect(s*p.z).toBeGreaterThanOrEqual(5.56-1e-6);
+      if(i===21) expect(s*p.z).toBeLessThan(5.56);
+      if(i===50){
+        expect(s*p.x).toBeCloseTo(.75);
+        expect(s*p.z).toBeCloseTo(3.95);
+      }
+    }
+  }
+});
 
 // Independent measurements from the car builders, both ends. The boxcar
 // has no platform; exercise it from a neighbouring deck at the same height.
@@ -27,6 +49,7 @@ function jump(h: Humanoid, c: typeof cars[number], sign: number, hz: number, gra
   const duration = .42+dy*.11+Math.hypot(dx,dz)*.03;
   let vy = dy/duration+13*duration, y = start.y;
   const yaw = Math.atan2(dx,dz);
+  const path = grab && c.kind==='boxcar' ? boxcarRise(car,start,end,duration) : undefined;
   const point = new Vector3();
   const gap = (p: Vector3, height: number) => {
     car.worldToLocal(p);
@@ -39,7 +62,10 @@ function jump(h: Humanoid, c: typeof cars[number], sign: number, hz: number, gra
   const place = (t:number) => {
     car.position.set(31+t*8,5,20+t*11);
     car.rotation.y = .63+t*.08;
-    car.localToWorld(h.root.position.set(start.x+dx*t/duration,y,start.z+dz*t/duration));
+    if(path && t>0){
+      h.root.position.copy(path(dt));
+      h.root.position.y = car.position.y+y;
+    } else car.localToWorld(h.root.position.set(start.x+dx*t/duration,y,start.z+dz*t/duration));
     h.root.rotation.y = yaw+.63;
   };
   place(0);
@@ -57,7 +83,7 @@ function jump(h: Humanoid, c: typeof cars[number], sign: number, hz: number, gra
     expect(h.root.position.equals(root)).toBe(true);
     expect(h.root.rotation.y).toBeCloseTo(yaw+.63,8);
     const palm = gap(h.sockets.handL.localToWorld(point.set(-.028,-.03,-.018)),c.top);
-    const boot = gap(sole(B.footR),c.top-(c.kind==='caboose'?3:4)*c.pitch+c.lip);
+    const boot = gap(sole(B.footR),c.top-(c.kind==='coach'?4:3)*c.pitch+c.lip);
     const toe = gap(sole(B.footL),c.top+c.lip);
     if(Math.max(palm,boot)<together) { together=Math.max(palm,boot); pull=k; }
     if(toe<over) { over=toe; step=k; }
