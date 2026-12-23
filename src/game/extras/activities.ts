@@ -10,7 +10,6 @@ import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
 import { fence } from '../../world/props/town';
 import { ACTIVITIES, activityPaidFlag, type ActivityDef } from '../data/activities';
-import { DYNAMITE_ITEM } from '../data/weapons';
 import type { Game } from '../game';
 import type { Burst } from '../vfx';
 import { bottleModel, gateModel, kegModel, postModel, startPostModel, tinModel, type TinKind } from './art';
@@ -50,8 +49,7 @@ interface Run {
   targets: Target[];
   next: number;
   blasts: number;
-  gave: number;
-  before: number;
+  powder?: { sticks: number };
   off: number;
 }
 
@@ -69,6 +67,11 @@ const _c: P3 = { x: 0, y: 0, z: 0 };
 
 export class Activities {
   run: Run | null = null;
+
+  /** The range supplies its own powder. It never enters bags, shops or saves. */
+  get powder(): { sticks: number } | undefined {
+    return this.run?.powder;
+  }
   /** Set by the facade: true while a happening is running. */
   busy: () => boolean = () => false;
 
@@ -264,7 +267,7 @@ export class Activities {
     // Sato wheels the handcar out to the mark, and the drifter gets on
     if (def.needs === 'handcar' && !g.handcar.riding && !g.handcar.take(true)) return false;
 
-    const run: Run = { def, phase: 'count', c: 3.6, t: 0, score: 0, shown: '', course: null, targets: [], next: 1.2, blasts: 0, gave: 0, before: 0, off: 0 };
+    const run: Run = { def, phase: 'count', c: 3.6, t: 0, score: 0, shown: '', course: null, targets: [], next: 1.2, blasts: 0, off: 0 };
     this.run = run;
     this.hud.hideResult();
     run.targets = [...new Set((this.props.get(def.id) ?? []).map((p) => p.t))];
@@ -280,10 +283,7 @@ export class Activities {
       run.phase = 'wait';
       run.c = 0;
     }
-    if (def.kind === 'dynamite') {
-      run.before = g.state.inv.count(DYNAMITE_ITEM);
-      run.gave = STICKS - g.state.giveItem(DYNAMITE_ITEM, STICKS);
-    }
+    if (def.kind === 'dynamite') run.powder = { sticks: 0 };
     this.hud.showCard(def.name, this.objective(run), '');
     return true;
   }
@@ -330,15 +330,10 @@ export class Activities {
   private clearRun(): void {
     const run = this.run;
     if (!run) return;
-    const g = this.g;
     this.run = null;
     this.hud.hideCard();
     this.gates.clear();
     this.beams.clear();
-    if (run.gave > 0) {
-      const extra = Math.min(run.gave, g.state.inv.count(DYNAMITE_ITEM) - run.before);
-      if (extra > 0) g.state.takeItem(DYNAMITE_ITEM, extra);
-    }
     this.resetProps(run.def, 'idle');
   }
 
@@ -494,6 +489,7 @@ export class Activities {
       }
       if (run.c <= 0) {
         run.phase = 'run';
+        if (run.powder) run.powder.sticks = STICKS;
         this.hud.countdown('Go!');
         g.sound.cue('duel_bell');
       }
