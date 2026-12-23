@@ -1040,7 +1040,6 @@ function guns(c: RoomCtx): void {
       const x = -2.75 + i * 1.36 + (r % 2) * 0.12;
       const y = 2.3 - r * 0.34;
       rackGun(m, x, y, 0.09, r * 7 + i);
-      for (const s of [-0.28, 0.26]) wire(m, [x + s, y - 0.04, 0.03], [x + s, y - 0.02, 0.13], 0.012, WOOD.raw);
     }
   m.pop();
   // the bench under them: a vice, a barrel in it, tools, tins of oil
