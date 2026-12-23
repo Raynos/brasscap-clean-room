@@ -1,12 +1,19 @@
-// The audio engine: context + bus graph, canyon echo network, cave reverb,
-// voice management (cap + priority stealing), cheap spatialisation, loops,
-// ambience and music. Only constructed after unlock() in a browser.
+// The audio engine: what sounds, where, and how much of it at once: voice
+// management (cap + priority stealing), cheap spatialisation, loops, the train,
+// ambience and music. mixer.ts is the desk it plays through, echo.ts the canyon.
+// Only constructed after unlock() in a browser.
 import { AmbienceMgr } from './ambience';
+import { Bank } from './bank';
 import { clamp, Core, Fx, report } from './core';
+import { Echo } from './echo';
 import { LOOPS, type LoopDef, type LoopImpl } from './loops';
+import { Mixer, type Volumes } from './mixer';
 import { Music } from './music';
+import { Score } from './score';
 import { SFX } from './sfx';
-import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, V3 } from './types';
+import type { Space } from './space';
+import { TrainVoice } from './train';
+import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound, V3 } from './types';
 
 const MAX_VOICES = 24;
 const MAX_LOOPS = 16;
@@ -76,6 +83,7 @@ export interface LoopRun {
   proxy: LoopProxy;
   def: LoopDef;
   S: Fx;
+  head: GainNode;
   impl: LoopImpl;
   lp: BiquadFilterNode;
   panner: StereoPannerNode;
@@ -84,6 +92,9 @@ export interface LoopRun {
   events: Fx[];
   dyingAt: number;
   audible: boolean;
+  /** The code-made part, let down when its recording comes. */
+  made: GainNode;
+  rec: boolean;
 }
 
 function finite(v: number | undefined, d: number): number {
@@ -93,59 +104,43 @@ function finite(v: number | undefined, d: number): number {
 export class Engine {
   readonly ctx: AudioContext;
   readonly core: Core;
-  private master: GainNode;
-  private sfxBus: GainNode;
-  private musicBus: GainNode;
-  private duck: GainNode;
+  readonly mix: Mixer;
+  readonly bank: Bank;
   private sendIn: GainNode;
-  private echoRet: GainNode;
   private caveRet: GainNode;
-  private ambBus: GainNode;
+  private echo: Echo;
   private music: Music;
+  readonly score: Score;
   private amb: AmbienceMgr;
+  private train_: TrainVoice;
+  private trainNow: TrainSound | null = null;
+  private speech: { src: AudioBufferSourceNode; g: GainNode } | null = null;
 
   private lis = { x: 0, y: 0, z: 0, fx: 0, fz: -1, rx: 1, rz: 0 };
   private voices: Voice[] = [];
   private dying: Fx[] = [];
   private loops: LoopRun[] = [];
-  private ambience: Ambience = { wind: 0, canyon: 0, cave: 0, storm: 0, town: 0 };
+  private ambience: Ambience = { wind: 0, canyon: 0, cave: 0, storm: 0, town: 0, river: 0, mission: 0, rain: 0, birds: 0, insects: 0 };
+  private space: Space = { taps: [{ time: 0.35, gain: 0.3, a: 1 }, { time: 0.62, gain: 0.22, a: 4 }], tail: 0.4 };
+  private tidyAt = 0;
 
-  constructor(ctx: AudioContext) {
+  constructor(ctx: AudioContext, bank?: Bank) {
     this.ctx = ctx;
     const core = (this.core = new Core(ctx));
+    this.bank = core.bank = bank ?? new Bank(ctx);
+    const mix = (this.mix = new Mixer(ctx, core));
     const g = (v = 1) => {
       const n = ctx.createGain();
       n.gain.value = v;
       return n;
     };
 
-    // Output: buses -> pre -> compressor -> master -> destination
-    const comp = ctx.createDynamicsCompressor();
-    comp.threshold.value = -14;
-    comp.knee.value = 8;
-    comp.ratio.value = 4;
-    comp.attack.value = 0.004;
-    comp.release.value = 0.25;
-    const pre = g(0.9);
-    this.master = g(0.9);
-    pre.connect(comp);
-    comp.connect(this.master);
-    this.master.connect(ctx.destination);
-
-    this.sfxBus = g(1);
-    this.sfxBus.connect(pre);
-    this.duck = g(1);
-    this.musicBus = g(0.55);
-    this.musicBus.connect(this.duck);
-    this.duck.connect(pre);
-    this.ambBus = g(1);
-    this.ambBus.connect(this.sfxBus);
-
     // Shared send for all world sounds: feeds both the canyon echo and the cave reverb.
     this.sendIn = g(1);
-    this.echoRet = g(0.3);
+    const echoRet = g(1);
+    echoRet.connect(mix.world);
+    this.echo = new Echo(ctx, this.sendIn, echoRet);
     this.caveRet = g(0.12);
-    this.buildEcho(this.sendIn, this.echoRet);
     const cave = ctx.createConvolver();
     cave.buffer = core.ir(1.4, 2.6, { early: 10, dark: 0.55, pre: 0.008 });
     const caveHp = ctx.createBiquadFilter();
@@ -154,70 +149,21 @@ export class Engine {
     this.sendIn.connect(caveHp);
     caveHp.connect(cave);
     cave.connect(this.caveRet);
-    this.echoRet.connect(this.sfxBus);
-    this.caveRet.connect(this.sfxBus);
+    this.caveRet.connect(mix.world);
 
     // Music hall reverb.
-    const musicPre = g(1);
-    musicPre.connect(this.musicBus);
     const hall = ctx.createConvolver();
     hall.buffer = core.ir(2.8, 3, { early: 6, dark: 0.45, pre: 0.02 });
     const hallIn = g(1);
     const hallRet = g(0.6);
     hallIn.connect(hall);
     hall.connect(hallRet);
-    hallRet.connect(this.musicBus);
+    hallRet.connect(mix.music);
 
-    this.music = new Music(core, musicPre, hallIn);
-    this.amb = new AmbienceMgr(core, this.ambBus, (n, o) => this.play(n, o), (a, b, dy) => this.around(a, b, dy));
-  }
-
-  /** Canyon: discrete lowpassed wall slaps panned across the field plus a long feedback tail. */
-  private buildEcho(input: AudioNode, ret: GainNode): void {
-    const ctx = this.ctx;
-    const hp = ctx.createBiquadFilter();
-    hp.type = 'highpass';
-    hp.frequency.value = 160;
-    const lp = ctx.createBiquadFilter();
-    lp.type = 'lowpass';
-    lp.frequency.value = 2600;
-    input.connect(hp);
-    hp.connect(lp);
-    const taps: [number, number, number][] = [
-      [0.29, 0.55, -0.65],
-      [0.47, 0.4, 0.7],
-      [0.71, 0.32, -0.25],
-      [1.05, 0.26, 0.45],
-      [1.52, 0.18, -0.7],
-    ];
-    for (const [time, gain, pan] of taps) {
-      const d = ctx.createDelay(2);
-      d.delayTime.value = time;
-      const tg = ctx.createGain();
-      tg.gain.value = gain;
-      const p = ctx.createStereoPanner();
-      p.pan.value = pan;
-      lp.connect(d);
-      d.connect(tg);
-      tg.connect(p);
-      p.connect(ret);
-    }
-    // Feedback tail: each pass darker.
-    const fd = ctx.createDelay(3);
-    fd.delayTime.value = 1.9;
-    const fl = ctx.createBiquadFilter();
-    fl.type = 'lowpass';
-    fl.frequency.value = 1400;
-    const fg = ctx.createGain();
-    fg.gain.value = 0.42;
-    const fo = ctx.createGain();
-    fo.gain.value = 0.22;
-    lp.connect(fd);
-    fd.connect(fl);
-    fl.connect(fg);
-    fg.connect(fd);
-    fl.connect(fo);
-    fo.connect(ret);
+    this.music = new Music(core, mix.music, hallIn);
+    this.score = new Score(ctx, mix.music, (st) => this.music.set(st, this.ctx.currentTime));
+    this.train_ = new TrainVoice(core, mix.world, this.sendIn);
+    this.amb = new AmbienceMgr(core, mix.beds, (n, o) => this.play(n, o), (a, b, dy) => this.around(a, b, dy), (p) => this.spatial(p, 120, 9));
   }
 
   // ------------------------------------------------------------ listener
@@ -312,13 +258,14 @@ export class Engine {
       this.dying.push(w.S);
     }
 
-    const pitch = Math.max(0.05, finite(opts.pitch, 1)) * (1 + (Math.random() * 2 - 1) * def.pv);
+    const pitch = Math.max(0.05, finite(opts.pitch, 1)) * (1 + (Math.random() * 2 - 1) * def.pv) * (def.tuned ? Math.pow(2, this.score.key / 12) : 1);
     const S = new Fx(this.core, null, t, pitch);
+    S.loose = def.loose;
     const head = S.out as GainNode;
     let tail: AudioNode = head;
     if (sp && sp.cut < 16000) tail = S.con(tail, S.filter('lowpass', sp.cut, 0.5));
     if (sp && Math.abs(sp.pan) > 0.01) tail = S.con(tail, S.pan(sp.pan));
-    S.con(tail, S.gain(vol), this.sfxBus);
+    S.con(tail, S.gain(vol), def.range < 1e8 || def.prio < 10 ? this.mix.world : this.mix.ui);
     if (send > 0.002) S.con(tail, S.gain(Math.min(1.5, send)), this.sendIn);
     S.out = head;
     try {
@@ -332,12 +279,7 @@ export class Engine {
 
     if (def.duck > 0) {
       const k = def.duck * Math.min(1, vol * 1.5);
-      if (k > 0.02) {
-        const p = this.duck.gain;
-        p.cancelScheduledValues(t);
-        p.setTargetAtTime(1 - k, t, 0.02);
-        p.setTargetAtTime(1, t + 0.25, 0.7);
-      }
+      if (k > 0.02) this.mix.hit(t, k);
     }
   }
 
@@ -374,19 +316,21 @@ export class Engine {
     const panner = S.pan(0);
     const dry = S.gain(0);
     const send = S.gain(0);
-    S.con(head, lp, panner, dry, this.sfxBus);
+    S.con(head, lp, panner, dry, this.mix.world);
     panner.connect(send);
     send.connect(this.sendIn);
     // Loop content feeds `head`; fade the whole loop in.
     head.gain.setValueAtTime(0, now);
     head.gain.linearRampToValueAtTime(1, now + 0.15);
-    const run: LoopRun = { proxy: p, def, S, impl: {}, lp, panner, dry, send, events: [], dyingAt: 0, audible: true };
-    S.out = head;
+    const made = S.gain(1);
+    made.connect(head);
+    const run: LoopRun = { proxy: p, def, S, head, impl: {}, lp, panner, dry, send, events: [], dyingAt: 0, audible: true, made, rec: false };
+    S.out = made;
     run.impl = def.build({
       S,
       pitch: () => p.pitch,
       ev: (at) => {
-        const E = new Fx(this.core, head, at);
+        const E = new Fx(this.core, made, at);
         run.events.push(E);
         return E;
       },
@@ -406,7 +350,7 @@ export class Engine {
     const run = p.run;
     if (!run) return;
     const now = this.ctx.currentTime;
-    const g = (run.S.out as GainNode).gain;
+    const g = run.head.gain;
     g.cancelScheduledValues(now);
     g.setValueAtTime(g.value, now);
     g.linearRampToValueAtTime(0, now + Math.max(0.02, fade));
@@ -457,29 +401,87 @@ export class Engine {
       if (typeof v === 'number' && Number.isFinite(v)) this.ambience[k] = clamp(v, 0, 1);
     }
     this.amb.set(this.ambience, now);
-    const { canyon, cave, storm } = this.ambience;
-    // Canyon = long discrete echoes, cave = short dense reverb; storm masks echoes a little.
-    const echo = (0.3 + 0.9 * canyon) * (1 - 0.85 * cave) * (1 - 0.3 * storm);
-    const rev = 0.12 + 0.9 * cave;
-    this.echoRet.gain.setTargetAtTime(echo, now, 0.6);
-    this.caveRet.gain.setTargetAtTime(rev, now, 0.6);
+    this.caveRet.gain.setTargetAtTime(0.05 + 0.9 * this.ambience.cave, now, 0.6);
+    this.answer();
   }
 
-  setMusic(st: MusicState): void {
-    this.music.set(st, this.ctx.currentTime);
+  /** What the canyon answers with from here (space.ts); a storm swallows some of it. */
+  setSpace(space: Space): void {
+    this.space = space;
+    this.answer();
   }
 
-  setVolumes(v: { master: number; sfx: number; music: number }): void {
+  private answer(): void {
+    const { cave, storm } = this.ambience;
+    const k = (1 - 0.92 * cave) * (1 - 0.55 * storm);
+    this.echo.set(this.space.taps.map((t) => ({ ...t, gain: t.gain * k })), this.space.tail * k, Math.atan2(this.lis.fx, this.lis.fz));
+  }
+
+  /** The train this frame, or null when there is none to hear. */
+  setTrain(t: TrainSound | null): void {
+    this.trainNow = t;
+  }
+
+  /** `push`: 0 at rest, 1 in the thick of it (the drums come in). */
+  setMusic(st: MusicState, push = 1): void {
+    this.score.set(st, push, this.ctx.currentTime);
+  }
+
+  setVolumes(v: Volumes): void {
+    this.mix.volumes(v);
+  }
+
+  /** Say a recorded line, over the last one; everything steps back for it. Null: hush. */
+  speak(buf: AudioBuffer | null, vol = 1): void {
     const now = this.ctx.currentTime;
-    this.master.gain.setTargetAtTime(v.master, now, 0.05);
-    this.sfxBus.gain.setTargetAtTime(v.sfx, now, 0.05);
-    this.musicBus.gain.setTargetAtTime(v.music, now, 0.05);
+    const was = this.speech;
+    this.speech = null;
+    if (was) {
+      was.g.gain.setTargetAtTime(0, now, 0.03);
+      was.src.stop(now + 0.15);
+    }
+    if (!buf) {
+      this.mix.hush();
+      return;
+    }
+    const src = this.ctx.createBufferSource();
+    const g = this.ctx.createGain();
+    src.buffer = buf;
+    g.gain.value = vol;
+    src.connect(g);
+    g.connect(this.mix.voice);
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+      if (this.speech?.src === src) this.speech = null;
+    };
+    // (the others are out of the way by the time the first word is)
+    src.start(now + 0.06);
+    this.speech = { src, g };
+    this.mix.talk(buf.duration + 0.06);
+  }
+
+  /** Every pack asked for is here (the offline bench waits on this). */
+  async settled(): Promise<void> {
+    await this.bank.settled();
+    await this.score.settled();
   }
 
   update(): void {
     const now = this.ctx.currentTime;
+    this.score.weather(this.ambience.storm, this.trainNow?.riding ? this.trainNow.bore : 0, now);
+    this.score.update(now);
     this.music.update(now);
     this.amb.update(now);
+    try {
+      this.train_.update(now, this.trainNow, this.lis, { x: this.lis.rx, z: this.lis.rz });
+    } catch (e) {
+      report(e);
+    }
+    if (now > this.tidyAt) {
+      this.tidyAt = now + 10;
+      this.bank.tidy(now);
+    }
     const to = now + 0.2;
     for (let i = this.loops.length - 1; i >= 0; i--) {
       const run = this.loops[i];
@@ -492,6 +494,14 @@ export class Engine {
       }
       this.applyLoop(run, now);
       if (run.audible) {
+        const rec = run.def.rec;
+        if (rec && !run.rec && this.bank.has(rec.clip)) {
+          run.rec = true;
+          const R = new Fx(this.core, run.head, now);
+          R.end = Infinity;
+          if (R.wide(rec.clip, rec.amp)) run.made.gain.setTargetAtTime(rec.under, now, 0.6);
+          run.events.push(R);
+        }
         try {
           run.impl.tick?.(now, to);
         } catch (e) {
@@ -511,7 +521,7 @@ export class Engine {
   }
 
   /** Debug counters for the audition page. */
-  stats(): { voices: number; loops: number; music: number } {
-    return { voices: this.voices.length, loops: this.loops.length, music: this.music.voiceCount };
+  stats(): { voices: number; loops: number; music: number; bytes: number; packs: string[] } {
+    return { voices: this.voices.length, loops: this.loops.length + (this.train_.live ? 1 : 0), music: this.music.voiceCount, bytes: this.core.bytes + this.bank.bytes + this.score.bytes, packs: this.bank.packs };
   }
 }

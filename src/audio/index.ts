@@ -1,24 +1,44 @@
-// Public API of the procedural audio engine. Everything here is a silent
-// no-op (never throws) without WebAudio (node/vitest) or before unlock().
+// Public API of the audio engine. Everything here is a silent no-op (never
+// throws) without WebAudio (node/vitest) or before unlock().
 //
-// Wiring: call audio.unlock() from pointerdown/keydown (every gesture is
+// Wiring: call audio.unlock() from pointerdown/pointerup/keydown (every gesture is
 // fine), audio.setListener(cameraPos, cameraForward) and audio.update(dt)
 // every frame. Loops, music state, ambience and volumes set before unlock
 // are remembered and start on unlock. World is y-up; pan uses the
 // horizontal forward vector only.
 import { Engine, LoopProxy } from './engine';
-import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, V3 } from './types';
+import type { Space } from './space';
+import { Waker } from './wake';
+import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound, V3 } from './types';
 
-export type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName } from './types';
+export type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound } from './types';
 export { SFX_NAMES, LOOP_NAMES, MUSIC_STATES } from './types';
 
 let eng: Engine | null = null;
+let wake: Waker | null = null;
 let failed = false;
-let lastResume = 0;
-const vols = { master: 0.9, sfx: 1, music: 0.55 };
-const amb: Ambience = { wind: 0, canyon: 0, cave: 0, storm: 0, town: 0 };
+const vols = { master: 0.9, sfx: 1, music: 0.55, voice: 1 };
+/** Recorded lines, decoded as they are needed; the last few are kept. */
+const spoken = new Map<string, Promise<AudioBuffer | null>>();
+let saying = 0;
+
+function fetchLine(url: string): Promise<AudioBuffer | null> {
+  let p = spoken.get(url);
+  if (p) return p;
+  const e = eng!;
+  p = fetch(url)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+    .then((b) => e.ctx.decodeAudioData(b))
+    .catch(() => null);
+  spoken.set(url, p);
+  if (spoken.size > 24) spoken.delete(spoken.keys().next().value!);
+  return p;
+}
+const amb: Ambience = { wind: 0, canyon: 0, cave: 0, storm: 0, town: 0, river: 0, mission: 0, rain: 0, birds: 0, insects: 0 };
 let musicState: MusicState = 'silence';
+let musicPush = 1;
 let listener: { pos: V3; fwd: V3 } | null = null;
+let space: Space | null = null;
 const pending: LoopProxy[] = [];
 
 const bridge = {
@@ -55,28 +75,16 @@ export const audio = {
         const C = ctor();
         if (!C) return;
         const ctx = new C({ latencyHint: 'interactive' });
-        try {
-          // iOS: play through the silent switch like a game, not like a notification.
-          const nav = navigator as unknown as { audioSession?: { type: string } };
-          if (nav.audioSession) nav.audioSession.type = 'playback';
-        } catch {
-          /* optional API */
-        }
         eng = new Engine(ctx);
+        wake = new Waker(ctx, (up, secs) => eng?.mix.curtain(up, secs));
         eng.setVolumes(vols);
         eng.setAmbience(amb);
+        if (space) eng.setSpace(space);
         if (listener) eng.setListener(listener.pos, listener.fwd);
-        if (musicState !== 'silence') eng.setMusic(musicState);
+        if (musicState !== 'silence') eng.setMusic(musicState, musicPush);
         for (const p of pending.splice(0)) if (!p.dead) eng.startLoop(p);
       }
-      const ctx = eng.ctx;
-      if (ctx.state !== 'running') void ctx.resume().catch(() => undefined);
-      // iOS unlock: start a silent buffer inside the gesture.
-      const s = ctx.createBufferSource();
-      s.buffer = ctx.createBuffer(1, 1, ctx.sampleRate);
-      s.connect(ctx.destination);
-      s.onended = () => s.disconnect();
-      s.start(0);
+      wake?.gesture();
     } catch {
       if (!eng) failed = true;
     }
@@ -104,6 +112,27 @@ export const audio = {
     }
   },
 
+  /** Say a recorded line (a file), cutting off the last; null: hush. A line that comes in too late is not said. */
+  speak(url: string | null, vol = 1): void {
+    const n = ++saying;
+    try {
+      if (!running()) return;
+      eng!.speak(null);
+      if (!url) return;
+      const asked = eng!.ctx.currentTime;
+      void fetchLine(url).then((buf) => {
+        if (buf && n === saying && running() && eng!.ctx.currentTime - asked < 0.8) eng!.speak(buf, vol);
+      });
+    } catch {
+      /* ignore */
+    }
+  },
+
+  /** Have these lines ready. */
+  readySpeech(urls: readonly string[]): void {
+    if (running()) for (const u of urls) void fetchLine(u);
+  },
+
   loop(name: LoopName, opts: PlayOpts = {}): LoopHandle {
     const p = new LoopProxy(bridge, name, opts ?? {});
     try {
@@ -115,7 +144,7 @@ export const audio = {
     return p;
   },
 
-  /** Crossfades continuous beds and drives the echo (canyon) / reverb (cave) character. */
+  /** Crossfades continuous beds (place.ts says how much of each). */
   setAmbience(a: Partial<Ambience>): void {
     try {
       if (!a) return;
@@ -129,21 +158,52 @@ export const audio = {
     }
   },
 
-  music(state: MusicState): void {
+  /** What a loud noise comes back from where the drifter stands (space.ts). */
+  setSpace(s: Space): void {
     try {
-      musicState = state;
-      eng?.setMusic(state);
+      space = s;
+      eng?.setSpace(s);
     } catch {
       /* ignore */
     }
   },
 
-  setVolumes(v: { master?: number; sfx?: number; music?: number }): void {
+  /** The train this frame; null when there is none to hear. */
+  setTrain(t: TrainSound | null): void {
+    try {
+      eng?.setTrain(t);
+    } catch {
+      /* ignore */
+    }
+  },
+
+  /** Fetch recorded sounds about to be wanted (bank.json has the packs). */
+  readyPacks(names: readonly string[]): void {
+    try {
+      if (eng) for (const n of names) void eng.bank.want(n);
+    } catch {
+      /* ignore */
+    }
+  },
+
+  /** `push`: 0 at rest, 1 in the thick of it (the drums come in). */
+  music(state: MusicState, push = 1): void {
+    try {
+      musicState = state;
+      musicPush = push;
+      eng?.setMusic(state, push);
+    } catch {
+      /* ignore */
+    }
+  },
+
+  setVolumes(v: { master?: number; sfx?: number; music?: number; voice?: number }): void {
     try {
       if (!v) return;
       vols.master = clamp01(v.master, vols.master);
       vols.sfx = clamp01(v.sfx, vols.sfx);
       vols.music = clamp01(v.music, vols.music);
+      vols.voice = clamp01(v.voice, vols.voice);
       eng?.setVolumes(vols);
     } catch {
       /* ignore */
@@ -152,27 +212,19 @@ export const audio = {
 
   /** Call every frame with dt seconds (sequencer scheduling, smoothing). */
   update(dt: number): void {
+    void dt;
     try {
       if (!eng) return;
-      const ctx = eng.ctx;
-      if (ctx.state !== 'running') {
-        // iOS interruptions (calls, backgrounding): try to come back on our own.
-        const t = typeof performance !== 'undefined' ? performance.now() : Date.now();
-        if (t - lastResume > 2000) {
-          lastResume = t;
-          void ctx.resume().catch(() => undefined);
-        }
-        return;
-      }
-      eng.update();
+      wake?.tick();
+      if (eng.ctx.state === 'running') eng.update();
     } catch {
       /* ignore */
     }
   },
 };
 
-/** Debug counters (live one-shot voices, loops, music note groups). */
-export function audioStats(): { voices: number; loops: number; music: number; state: string } {
-  if (!eng) return { voices: 0, loops: 0, music: 0, state: 'locked' };
+/** Debug counters (live one-shot voices, loops, music note groups, decoded bytes held). */
+export function audioStats(): { voices: number; loops: number; music: number; bytes: number; packs: string[]; state: string } {
+  if (!eng) return { voices: 0, loops: 0, music: 0, bytes: 0, packs: [], state: 'locked' };
   return { ...eng.stats(), state: eng.ctx.state };
 }
