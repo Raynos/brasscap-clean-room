@@ -151,6 +151,14 @@ export abstract class SceneSet {
     return l;
   }
 
+  /** The world's own lamps within `r` of a place, to be turned down while a face is under one: back when it is over. */
+  worldLamps(at: THREE.Vector3, r: number): (k: number) => void {
+    const near = lights.lights.filter((l) => l.ttl === Infinity && !this.lamps.some((m) => m.light === l) && l.pos.distanceTo(at) < r).map((l) => ({ l, was: l.intensity }));
+    const set = (k: number) => near.forEach(({ l, was }) => (l.intensity = was * k));
+    this.after(() => set(1));
+    return set;
+  }
+
   /** Somebody who is only here for this. */
   bring(key: string, look: HumanLook, seed: number, to: THREE.Object3D = this.g.gfx.scene): Actor {
     const a = this.st.cast.bring(key, look, seed, to);

@@ -1,0 +1,168 @@
+// 5. The Bell (docs/v3/art/scenes/the-bell.jpg). The bell that counted them, in
+// the water under the mission; the street, hearing nothing, and what it does
+// about it; Ada, waiting for the next one; and what the bell was for, in a
+// clerk's hand. Nobody speaks and nothing is played over it.
+//
+// The scene is `ledger`, the last of quest 5: the page is read at the altar,
+// where the drifter is stood for it, and left.
+import * as THREE from 'three';
+import { MOODS } from '../../chars/folk/face';
+import { lookFor } from '../../chars/looks';
+import type { HumanLook } from '../../chars/humanoid';
+import { OCULUS, room as rooms } from '../../world/mission';
+import type { Actor } from '../actors';
+import { drifterOf } from '../drifters';
+import { bell, Ledger } from '../props/book';
+import { Hand } from '../props/hand';
+import { Pool, shaft } from '../props/pool';
+import { feel } from './pose';
+import { SceneSet } from './set';
+
+/** Where it lies in the pool, from the middle of it, and which way its mouth has come round. */
+const LIES = { at: [-0.34, 0.1, -0.42], mouth: [0.83, 0.34, 0.44] } as const;
+/** Three on Main Street, looking up; the lens goes by them northward. */
+const STREET = { x: 223.6, z: 98, yaw: Math.PI } as const;
+const THREE_OF_THEM: readonly { who: string; look: () => HumanLook; x: number; z: number; yaw: number; clip: string }[] = [
+  { who: 'tobias', look: () => lookFor('tobias'), x: -0.34, z: 1.55, yaw: Math.PI + 0.28, clip: 'hat_off_heart' },
+  { who: 'mags', look: () => lookFor('mags'), x: 0.36, z: 2.55, yaw: Math.PI - 0.2, clip: '' },
+  { who: 'old_hand', look: () => ({ skin: 0xb97a50, hair: 0xd8d2c8, beard: true, height: 0.97, shirt: 0x8a7a5c, pants: 0x3a332e, boots: 0x2a1c14, hat: 'bowler', hatCol: 0x4a3a2a, coat: 'vest', coatCol: 0x4a4a3c }), x: 0.02, z: 4.3, yaw: Math.PI + 0.1, clip: 'hat_off_slow' },
+];
+/** Ada at the door of her office (the west side of the street: it faces east). */
+const ADA = { x: 218.55, z: 62.1, yaw: Math.PI / 2 } as const;
+/** The altar's top, and the book open at its edge; the reader has the nave behind them. */
+const DESK = { x: 99.94, y: 337.549, z: 219.2, yaw: -Math.PI / 2 } as const;
+const READS = { x: 99.16, y: 336.46, z: 219.2, yaw: Math.PI / 2 } as const;
+
+const _v = new THREE.Vector3();
+const _w = new THREE.Vector3();
+const _m = new THREE.Matrix4();
+const ease = THREE.MathUtils.smoothstep;
+
+export class BellSet extends SceneSet {
+  private pool!: Pool;
+  private folk: { a: Actor; clip: string }[] = [];
+  private ada!: Actor;
+  private book!: Ledger;
+  private hand!: Hand;
+  private onPage!: { light: { intensity: number } }[];
+  private onAda!: { light: { intensity: number } }[];
+  private inWater!: { light: { intensity: number } }[];
+
+  enter(): void {
+    const g = this.g;
+    // ---- the Cistern
+    const c = rooms('cistern');
+    const pond = this.space('cistern', OCULUS.x, c.floorY + 0.43, OCULUS.z, 0);
+    this.pool = new Pool(2.27);
+    this.add(this.pool.mesh, pond);
+    const b = bell();
+    const mouth = _v.set(...LIES.mouth).normalize();
+    b.quaternion.setFromUnitVectors(_w.set(0, -1, 0), mouth);
+    b.position.set(...LIES.at).addScaledVector(mouth, -0.42);
+    this.add(b, pond);
+    pond.updateWorldMatrix(true, false);
+    pond.localToWorld(_v.set(LIES.at[0], LIES.at[1], LIES.at[2]));
+    this.pool.thing.value.set(_v.x, _v.y, _v.z, 0.42);
+    this.pool.hole.value.set(OCULUS.x, OCULUS.y0, OCULUS.z, OCULUS.r * 0.8);
+    const light = shaft(0.85, 1.05, 5, [0.5, 0.33, 0.17]);
+    light.position.y = 2.5;
+    this.add(light, pond);
+    this.inWater = [this.lamp([0.3, 2.3, 0.35], 0xffcf90, 3.4, { on: pond, intensity: 0 }), this.lamp([-1.7, 0.7, -1.5], 0xff9a48, 3, { on: pond, intensity: 0, flicker: 0.12 })];
+
+    // ---- the street
+    const y = g.physics.groundY(STREET.x, g.terrain.heightAt(STREET.x, STREET.z) + 2, STREET.z, 5);
+    const street = this.space('street', STREET.x, y, STREET.z, STREET.yaw);
+    for (const p of THREE_OF_THEM) {
+      const a = this.bring(p.who, p.look(), 31 + this.folk.length, street);
+      a.at(p.x, 0, p.z, p.yaw);
+      this.folk.push({ a, clip: p.clip });
+    }
+    // ---- her porch
+    const up = g.physics.groundY(ADA.x, g.terrain.heightAt(ADA.x, ADA.z) + 2, ADA.z, 5);
+    const porch = this.space('office', ADA.x, up, ADA.z, ADA.yaw);
+    this.away('larkin', 'tobias', 'mags');
+    this.ada = this.bring('larkin', lookFor('larkin'), 5, porch).at(0, 0, 0, 0);
+    this.onAda = [this.lamp([0.9, 1.75, 1.1], 0xffb070, 3, { on: porch, intensity: 0 }), this.lamp([-0.9, 2.1, -0.3], 0xff8a4a, 2.4, { on: porch, intensity: 0 })];
+
+    // ---- the page
+    const desk = this.space('desk', DESK.x, DESK.y, DESK.z, DESK.yaw);
+    this.book = new Ledger(this.st.name);
+    this.add(this.book.root, desk);
+    this.after(() => this.book.dispose());
+    const d = drifterOf(g.state.getFlag('drifter') as number | undefined).look;
+    this.hand = new Hand({ skin: d.skin, sleeve: { col: d.coatCol ?? d.shirt, from: 0.1 }, size: 0.96 });
+    this.add(this.hand.root, desk);
+    this.onPage = [this.lamp([-0.75, 0.62, 0.75], 0xffb468, 2.2, { on: desk, intensity: 0 }), this.lamp([0.7, 0.5, -0.5], 0xff9a4c, 1.6, { on: desk, intensity: 0, flicker: 0.05 })];
+
+    const pl = g.player;
+    pl.teleport(READS.x, READS.y, READS.z, READS.yaw);
+    pl.anim.stopAll();
+    g.cam.yaw = READS.yaw;
+    this.grade({ eye: 1, vignette: 1.05, warm: { in: desk, from: [-0.75, 0.5, 0.55], color: [2.3, 1.35, 0.6] }, cool: [0.3, 0.2, 0.34] });
+  }
+
+  override mark(name: string, out: THREE.Vector3): THREE.Vector3 | null {
+    if (name === 'bell') return this.spaces.get('cistern')!.localToWorld(out.set(LIES.at[0], LIES.at[1], LIES.at[2]));
+    if (name === 'page') return this.spaces.get('desk')!.localToWorld(this.book.on(0.5, 5.5, out));
+    if (name === 'sold') return this.spaces.get('desk')!.localToWorld(this.book.on(0.4, 6.5, out));
+    return null;
+  }
+
+  override update(t: number): void {
+    const [, street, ada, page, sold] = [0, 1, 2, 3, 4].map((i) => this.cut(i)) as [number, number, number, number, number];
+    const lit = (ls: { light: { intensity: number } }[], on: boolean, ks: number[]) => ls.forEach((l, i) => (l.light.intensity = on ? ks[i]! : 0));
+    lit(this.inWater, t < street, [2.2, 1.1]);
+    lit(this.onAda, t >= ada && t < page, [1.0, 0.9]);
+    lit(this.onPage, t >= page, [1.5, 0.8]);
+    // the rings, nearly done
+    this.pool.stir.value = 0.75 * Math.exp(-t * 0.55);
+    // ---- they had set their clocks by it: up to where the sound would come from, and then the hats
+    const s = t - street;
+    for (const [i, { a, clip }] of this.folk.entries()) {
+      a.root.visible = s >= -0.2 && t < ada;
+      if (clip && s >= 0) {
+        if (a.anim.acting?.name !== clip) a.anim.play(clip);
+        a.anim.scrub(clip, Math.min(0.999, (s + 0.35) / 4));
+      } else feel(a.human, MOODS.plain!, [0, 0.34 - 0.05 * i]);
+    }
+    // ---- Ada: waiting for the next, and it does not come
+    this.ada.root.visible = t >= ada - 0.2 && t < page;
+    feel(this.ada.human, { ...MOODS.hard, browUp: 0.25 * ease(t, ada + 0.5, ada + 1.4) }, [0.1, -0.12 + 0.42 * ease(t, ada + 0.35, ada + 1.3)]);
+    // ---- the finger down the page, to him
+    if (t >= page - 0.2) {
+      const down = ease(t, page + 0.3, sold - 0.9);
+      const row = 1.4 + 4.15 * down;
+      this.point(0.3 + 0.12 * Math.sin(down * 9), row, 0.02 * (1 - ease(t, page, page + 0.5)) + 0.05 * ease(t, sold - 0.25, sold));
+      this.hand.root.visible = t < sold;
+      this.book.ink(ease(t, sold + 0.05, sold + 1.3));
+    }
+  }
+
+  /** The tip of the first finger on a place of the page, the arm away over the reader's right. */
+  private point(u: number, row: number, off: number): void {
+    const h = this.hand;
+    h.pose('point');
+    h.wrist(-0.25, 0.1);
+    // palm down, fingers up the page and to the left; the back of it to the lens
+    const f = _v.set(-0.52, -0.42, -0.74).normalize();
+    const palm = _w.set(-0.2, -0.86, 0.34);
+    palm.addScaledVector(f, -palm.dot(f)).normalize();
+    const y = f.clone().negate();
+    const z = palm.clone().cross(y).normalize();
+    h.root.quaternion.setFromRotationMatrix(_m.makeBasis(palm, y, z));
+    h.root.position.set(0, 0, 0);
+    h.root.updateMatrixWorld(true);
+    // (the last joint of that finger, and the length of its tip)
+    const tip = h.bones[4]!.localToWorld(_v.set(0, -0.021, 0));
+    this.spaces.get('desk')!.worldToLocal(tip);
+    this.book.on(u, row, _w);
+    h.root.position.copy(_w).sub(tip);
+    h.root.position.y += 0.006 + off;
+  }
+
+  override leave(): void {
+    const pl = this.g.player;
+    pl.teleport(READS.x, READS.y, READS.z, READS.yaw);
+    this.g.cam.yaw = READS.yaw;
+  }
+}

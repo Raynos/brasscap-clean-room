@@ -272,6 +272,13 @@ export class Activities {
     this.hud.hideResult();
     run.targets = [...new Set((this.props.get(def.id) ?? []).map((p) => p.t))];
     this.resetProps(def, 'down');
+    // face what is to be shot (the drifter was left facing whoever they had been talking to, the bottles behind them)
+    if ((def.kind === 'bottles' || def.kind === 'gallery') && run.targets.length) {
+      const p = g.player;
+      const mid = run.targets.reduce((a, t) => ((a.x += t.x / run.targets.length), (a.z += t.z / run.targets.length), a), { x: 0, z: 0 });
+      p.yaw = Math.atan2(mid.x - p.pos.x, mid.z - p.pos.z);
+      g.cam.director.cutTo(p.yaw, 0.02);
+    }
     if (def.kind === 'course') {
       run.course = new CourseRun(
         def.checkpoints!.map((c) => ({ x: c.x, y: c.y ?? groundAt(g, c.x, c.z, c.y), z: c.z })),

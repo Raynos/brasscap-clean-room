@@ -139,7 +139,7 @@ export class Folk implements Humanoid {
     this.mesh = new THREE.SkinnedMesh(this.levels.mid[0]!.geometry, this.mats.flesh);
     castsDynamic(this.mesh);
     // the old bodies' blow and tint go by these names; the materials hold the same handles
-    this.material = { uniforms: { uFlash: this.h.uFlash, uFlashCol: this.h.uFlashCol, uTint: this.h.uTint, uOpacity: this.h.uOpacity, uRole: this.h.uRole } } as unknown as THREE.ShaderMaterial;
+    this.material = { uniforms: { uFlash: this.h.uFlash, uFlashCol: this.h.uFlashCol, uTint: this.h.uTint, uWet: this.h.uWet, uOpacity: this.h.uOpacity, uRole: this.h.uRole } } as unknown as THREE.ShaderMaterial;
     const socket = (bone: number, x: number, y: number, z: number, rx = 0) => {
       const s = new THREE.Object3D();
       s.position.set(x, y, z);

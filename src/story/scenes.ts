@@ -53,7 +53,7 @@ export const SCENES: readonly SceneDef[] = [
       // from the side, the engine running on ahead
       { t: HAND.blow, frame: ['you+1', 'bess+1'], laid: { in: 'tender', from: [-5.6, 3.7, -1.1], look: [0, 4.05, 0.5], lookTo: [0, 4.05, 0.15], sway: 0.012 }, fov: 32, tall: { fov: 54 } },
       // the river
-      { t: HAND.drop, frame: ['you'], laid: { in: 'river', from: [0, 0.16, 0], look: [12, 6.8, -5.4], sway: 0.014 }, fov: 58, tall: { fov: 68 } },
+      { t: HAND.drop, frame: ['you'], laid: { in: 'river', from: [0, 0.16, 0], look: [12, 6.8, -5.4], sway: 0.014 }, fov: 58, tall: { fov: 74, laid: { look: [12, 9.2, -5.4], lookTo: [12, 10, -5.4] } } },
     ],
     lines: [{ t: HAND.you + 0.15, id: '1.04' }, { t: HAND.sam + 0.3, id: '1.05' }, { t: HAND.bess + 0.75, id: '1.06' }],
     events: [{ t: 0.85, do: 'grip' }, { t: 0.95, do: 'whistle' }, { t: HAND.bess, do: 'bess' }, { t: HAND.blow + 0.36, do: 'hit' }, { t: HAND.black - 0.12, do: 'splash' }],
@@ -83,7 +83,10 @@ export const SCENES: readonly SceneDef[] = [
       { t: 0, frame: ['you+1.4'], laid: { in: 'cage', from: [0.38, 1.45, -0.52], look: [-1.15, 1.56, 0.6], to: [0.34, 1.5, -0.5], sway: 0.005 }, fov: 50, tall: { fov: 64 } },
       { t: LIFT.side, frame: ['you+1'], laid: { in: 'cage', from: [-3.4, 2.1, -2.2], look: [0.1, 1.1, 1.1], to: [-4.1, 2.9, -2.9], ease: 'even', sway: 0.01 }, fov: 46, tall: { fov: 60 } },
       { t: LIFT.own, frame: ['you'], own: true, fov: 50 },
-      { t: LIFT.top, frame: ['you'], laid: { in: 'street', from: [0.21, 1.5, 1.4], look: [11.5, 6.4, -74.5], to: [0.18, 1.68, 1.3], sway: 0.004 }, fov: 36, tall: { fov: 46 } },
+      // from the pier, the rope running; and up into the picture they come, with the gulf behind them
+      { t: LIFT.crest, frame: ['you+1.4'], laid: { in: 'pier', from: [1.05, 0.95, -4.7], look: [-0.3, 1.25, 0], to: [0.8, 1.1, -4.3], ease: 'even', sway: 0.004 }, fov: 44, tall: { fov: 58 } },
+      // and there it is: the lens low, and looking up at it
+      { t: LIFT.top, frame: ['you'], laid: { in: 'street', from: [0.24, 1.12, 1.5], look: [11.5, 13.2, -74.5], to: [0.16, 1.3, 1.15], lookTo: [11.5, 11.6, -74.5], sway: 0.004 }, fov: 36, tall: { fov: 46 } },
     ],
     events: [{ t: LIFT.top + 0.3, do: 'brasscap' }],
   },
