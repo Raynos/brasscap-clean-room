@@ -96,6 +96,11 @@ export class CameraRig {
   private arm = BASE.arm as number;
   private pivotUpNow = 0;
   private curBoom = 4.3;
+  /** A cut has no previous shot to ease out of. Still obey wall clearance on the first update. */
+  cutArm(length: number, lift: number): void {
+    this.curBoom = this.arm = length;
+    this.pivotUpNow = lift;
+  }
   /** How far the arm is craned up over the hat (radians, eased): a wall close behind. */
   crane = 0;
   /** How far behind the drifter the camera actually is right now (walls shorten it). */

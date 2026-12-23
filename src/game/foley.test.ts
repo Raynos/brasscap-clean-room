@@ -3,7 +3,7 @@ import { SFX_NAMES } from '../audio/types';
 import { getScene } from '../story/scenes';
 import { FALLS, HAND, WAKES } from '../story/sets/marks';
 import { ENEMIES } from './data/enemies';
-import { airIn, blowCues, cutShort, due, NO_MUSIC, PLATES, SCENE_CUES, stillIn } from './foley';
+import { airIn, blowCues, cutShort, due, NO_MUSIC, PLATES, SCENE_CUES, stillIn, roomFor } from './foley';
 
 const SFX = new Set<string>(SFX_NAMES);
 
@@ -67,6 +67,21 @@ describe('the sounds of a scene', () => {
     for (const c of SCENE_CUES.falls!) expect(c.t, c.name).toBeGreaterThanOrEqual(FALLS.beams);
     // (it is over us 1.8 seconds into its sound, and comes on with its picture)
     expect(Math.abs(SCENE_CUES.falls!.find((c) => c.name === 'wave')!.t - FALLS.wave)).toBeLessThan(0.3);
+  });
+
+  it('makes room before each small sound, and until it has been heard', () => {
+    for (const id of ['bess', 'hobb', 'crowe']) {
+      let down = -1;
+      let last = 0;
+      for (let t = 0.03; t < getScene(id)!.length; t += 0.03) {
+        const secs = roomFor(id, last || -1, t);
+        if (secs > 0) down = t + secs;
+        for (const c of due(id, last || -1, t)) expect(down, `${id} ${c.name} at ${c.t}`).toBeGreaterThan(t + 0.3);
+        last = t;
+      }
+      expect(down).toBeGreaterThan(0);
+    }
+    expect(roomFor('hand', 0, 1)).toBe(0);
   });
 
   it('knows a scene that was skipped from one that ran out', () => {

@@ -617,11 +617,17 @@ export class RiderBody implements Body {
 
   die(from: number, weak = false, head = false): void {
     if (this.thrown) return;
+    this.fallFromSaddle(from, weak, head);
+    this.loose = new LooseMare(this.horse, this.ground);
+  }
+
+  /** The chase keeps the empty saddle on its route. A loose mare chooses her own way. */
+  fallFromSaddle(from: number, weak = false, head = false): void {
+    if (this.thrown) return;
     this.thrown = true;
     saddleFall(this.man.human, this.man.anim, this.root, this.horse.seat!, from, this.horse.speed);
     this.man.mounted = false;
     this.man.die(from, weak, head);
-    this.loose = new LooseMare(this.horse, this.ground);
   }
 
   update(dt: number): void {
