@@ -17,18 +17,11 @@ import { SceneSet } from './set';
 const STAND = { x: -0.62, z: 0.465, yaw: -Math.PI / 2 } as const;
 /** Main Street, by the lamp before the depot: the wagon, the pump and the water tower are all up the street from there. */
 const STREET = { x: 222.5, z: 115.5, yaw: Math.PI - 0.15 } as const;
-/** The lever, until the cage's own is in (lift.levers.up): one of its size in its place, thrown through 22 degrees either way. */
-const LEVER = { at: [-1.04, 1.1, 0.25], grip: 0.18, long: 0.15, thick: 0.032, throw: 0.384 } as const;
 
-const _v = new THREE.Vector3();
-const _w = new THREE.Vector3();
 const ease = THREE.MathUtils.smoothstep;
 
 export class LiftSet extends SceneSet {
   private let = false;
-  private lever = new THREE.Group();
-  /** The middle of the handle, +y along it. */
-  private handle = new THREE.Object3D();
 
   enter(): void {
     const g = this.g;
@@ -39,8 +32,8 @@ export class LiftSet extends SceneSet {
     // (still on the cage's floor, at the height they were standing at)
     pl.placeUnchecked(LONG_DROP.x + STAND.x, pl.pos.y, LONG_DROP.z + STAND.z);
     pl.yaw = STAND.yaw;
-    this.standIn(lift.node);
-    pl.anim.grip('R', this.handle);
+    this.lantern(lift.node);
+    pl.anim.grip('R', lift.levers.up.grip);
     // (the bonnet's bare tin underside outshone everybody: boards under it)
     const b = new MeshBuilder();
     for (let i = 0; i < 9; i++) b.box(-1.2 + i * 0.3, CAGE_H - 0.135, 0, 0.29, 0.03, 2.68, shade(0x2c1d15, 0.8 + 0.35 * ((i * 0.37) % 1)), 0);
@@ -54,9 +47,8 @@ export class LiftSet extends SceneSet {
     feel(pl.human, {}, [0, 0.25]);
   }
 
-  /** A red grip on an iron rod, and the old brass knob out of its way while it stands there. */
-  private standIn(cage: THREE.Object3D): void {
-    // (and a lantern at the south-west post, where the cage's own will hang)
+  /** A lantern at the south-west post, until the cage's own hangs there. */
+  private lantern(cage: THREE.Object3D): void {
     const l = new MeshBuilder();
     l.cyl(0, 0.16, 0.34, 0, 0.004, 0.004, 4, 0x2f2c2a, 0.3);
     l.cyl(0, 0.12, 0.17, 0, 0.075, 0.03, 8, 0x8a6430, 0.45);
@@ -65,26 +57,9 @@ export class LiftSet extends SceneSet {
     const lantern = new THREE.Mesh(l.geometry(), rideMaterial());
     lantern.position.set(-0.92, 2.05, 0.92);
     this.add(lantern, cage);
-    const b = new MeshBuilder();
-    b.cyl(0, 0, LEVER.grip - LEVER.long / 2, 0, 0.012, 0.012, 6, 0x2f2c2a, 0.35);
-    b.cyl(0, LEVER.grip - LEVER.long / 2, LEVER.grip + LEVER.long / 2, 0, LEVER.thick / 2, LEVER.thick / 2, 10, 0xa3231b, 0.35);
-    this.lever.add(new THREE.Mesh(b.geometry(), rideMaterial()));
-    this.lever.position.set(...LEVER.at);
-    this.handle.position.y = LEVER.grip;
-    this.lever.add(this.handle);
-    this.add(this.lever, cage);
-    const pos = ((cage.children[0] as THREE.Mesh).geometry as THREE.BufferGeometry).attributes.position as THREE.BufferAttribute;
-    const kept = pos.array.slice();
-    for (let i = 0; i < pos.count; i++) if (_v.fromBufferAttribute(pos, i).distanceTo(_w.set(-1, 1.3, 0.32)) < 0.1) pos.setXYZ(i, -1, 1.2, 0.32);
-    pos.needsUpdate = true;
-    this.after(() => {
-      pos.array.set(kept);
-      pos.needsUpdate = true;
-    });
   }
 
   override update(t: number): void {
-    this.lever.rotation.x = THREE.MathUtils.lerp(LEVER.throw, -LEVER.throw, ease(t, 0.15, 0.75));
     if (this.let) return;
     const pl = this.g.player;
     if (t >= this.cut(3)) return this.street();
