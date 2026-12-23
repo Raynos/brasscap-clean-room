@@ -2,7 +2,7 @@
 // cut. (A knife in shielded Bess at one health paid four times over and left
 // her standing at -27: the wound took its health past the shield.)
 import * as THREE from 'three';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bus } from '../core/events';
 import { arena, type Arena } from './arena.node';
 import type { Mob } from './mobs/mob';
@@ -36,9 +36,14 @@ describe('an open wound', () => {
     const b = a.foe('boss_bess', 0, 8, { idle: true, level: 11 });
     b.setInvulnerable(true);
     b.hp = 1;
+    // (that it reached her at all: iron rings and sparks fly, for no word says so)
+    const vfx = (a.mobs as unknown as { vfx: { clang: (...x: unknown[]) => void } }).vfx;
+    const rang = vi.fn();
+    vfx.clang = rang;
     a.tap('skill2');
     a.run(8);
-    expect(a.said.map((s) => s.text)).toContain('IMMUNE');
+    expect(rang).toHaveBeenCalled();
+    expect(a.said.map((s) => s.text)).not.toContain('IMMUNE');
     expect(b.bleeding).toBe(false);
     expect(b.hp).toBe(1);
     expect(b.dead).toBe(false);

@@ -339,7 +339,18 @@ land holds.
   new body, worn gear, the siege of the Lazy K, the end of the chase, Town's new
   places, the eight rockfalls, the mines hidden behind rock, the bake that drops
   loose rock.
-- TESTLINE
+- Whole suite: 2,111 passed, 2 skipped, 1 failed: it asked for the word IMMUNE,
+  taken away on purpose. Now it asks that iron rings, and it passed with the
+  other 6 of its file; the whole suite was not run again after that. Type check
+  and build are clean. Daylight: 10 plays of 10 end where they should. Five
+  places looked at on the simulated phone; dearest view, Main Street, 694,142
+  triangles.
+
+**After the tenth**, on main by itself (23 December 2026): quest 2 could hang at
+the rim. Amos took no step while more than 100 m from the player, so after a
+reload there, or a trip there by the map, he never came. It was on main since
+the ninth. 5 cases tested, 209 story and quest tests passed; the whole suite was
+not run for it.
 
 ## Open
 
