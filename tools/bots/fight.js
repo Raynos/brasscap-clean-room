@@ -234,6 +234,9 @@
         move(side * 0.6, d > 18 ? 0.8 : d < 7 ? -0.8 : 0);
       } else move(0, d > 1.9 ? 0.95 : 0);
     }
+    // (a press while she is loading fires what is home and drops the rest: with a finger tapping all the time she had
+    // one round in the gun from the first empty to the last)
+    if (wantGun && g.combat.loading) return;
     if (wantGun ? n % 12 === 0 : d < 3.2 + (foe.radius ?? 0)) {
       if (tap('attack')) {
         if (wantGun) Q.shots++;
