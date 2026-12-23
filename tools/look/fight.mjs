@@ -15,7 +15,10 @@ const gun='tin_gunhand',rifle='tin_rifleman',rust='rustler_gun';
 const hero=(action,times)=>take('drifter',action,times);
 const pet=['drifter','amos','larkin'].map(id=>take(id,'pet',[0,.31,.65,1.18,1.82,2.63,2.99,3.3]));
 const street=['townswoman_a','townsman_b','miner'].map(id=>take(id,'shots',[0,.15,.27,.54,.73,.98,1.33,1.79]));
+const duel=['elite_dandy_jim','amos','drifter'].map(id=>take(id,'duel',[0,.2,.48,1.2,2.39,2.62,3.06,3.76]));
 const shots={
+  duel,profileDuel:duel,
+  shutters:['shop','street'].map(view=>take('fitch',view,[.24,2.15,4.2,4.65,4.93,5.65,21.14,22.6])),
   pet,profilePet:pet,
   hatReturn:['slip','put on','back'].map((label,i)=>hero('cord '+label,i?[.87,2.12,2.31,2.47,2.63,2.78,2.95,3.31]:[0,.16,.31,.41,.49,.57,.68,.89])),
   release:[[bess,1.4],[crowe,1.2],[deacon,2.65]].map(([id,t])=>take(id,id===deacon?'bell':'steam',[0,.15,t*.43,t*.68,t-.08,t,t+.09,t+.24])),
@@ -46,7 +49,7 @@ const shots={
 function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildWeapon,fairAttack,reactionOf,Mob) {
   const T=A.THREE,g=A.g,p=g.player;
   const tick=g.cam.update.bind(g.cam);
-  let dog,alarm;
+  let dog,alarm,draw;
   let body,h,anim,clock,action,ground,gun,who,corpse,profile,baseline,release,ledge;
   g.cam.update=(dt,pl)=>{
     tick(dt,pl);
@@ -55,6 +58,41 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
   };
   const flat=p.pos.clone();
   const marks={bell:'bell',kegs:'blast',rocks:'rockfall',steam:'steam'};
+  // Render the same instant from both sides of the actual window. Advance
+  // the shop clock alone between exposures, including the twenty-second wait.
+  window.windowStudy=async()=>{
+    const town=g.rpg.town, hinges=g.world.dresser.hinges;
+    A.place(226,87,0,250.4);
+    await M.step(24);
+    const crew=town.workers, update=crew.update.bind(crew);
+    const actor=[...crew.staff.values()].find(row=>row.root.name==='guns-bench');
+    const stand=hinges.stand('guns-shutters');
+    if(!actor||!stand)throw Error('Fitch or his window missing');
+    crew.update=()=>{};
+    const {x,y,z}=stand;
+    const shot=new window.StreetAlarm();
+    shot.shot(p.pos);
+    let time=0;
+    window.windowFrame=async(t,row)=>{
+      while(time<t-1e-6){
+        const dt=Math.min(1/60,t-time);
+        shot.tick(dt);time+=dt;
+        update(g.gfx.scene,p.pos,dt,!!shot.remaining,shot.remaining?shot:undefined,baseline?undefined:hinges);
+      }
+      const subject=new T.Vector3(x+.42,y+1.25,z);
+      const from=new T.Vector3(x+4.48,y+1.46,z);
+      if(row===0){
+        subject.set(x+.14,y+1.1,z);
+        from.set(x-1.26,y+1.55,z+2.61);
+        if(t<3){
+          subject.copy(actor.root.position);subject.y+=1.08;
+          from.copy(subject).add(new T.Vector3(1.8,1.44,2.43));
+        }
+      }
+      g.cam.director.ask('study',{rank:'scene',from,subject,fov:68,fovTall:68,fixed:true,blend:0});
+      await M.step(3);
+    };
+  };
   window.start=(id,act,times)=>{
     if(h)h.root.removeFromParent();
     if(dog)dog.root.removeFromParent();
@@ -64,10 +102,10 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(ground)ground.removeFromParent();
     action=act;who=id;
     const def=enemies.get(id);
-    body=def?new HumanBody(def,19):null;
+    body=def?new HumanBody(def,act==='duel'?7:19):null;
     h=body?.human??models[id];
     anim=body?.anim??new HumanAnim(h);
-    if(baseline){anim.fight=undefined;anim.gang=undefined}
+    if(baseline&&act!=='duel'){anim.fight=undefined;anim.gang=undefined}
     if(!body){anim.loose=1;anim.seed=17}
     alarm=null;
     if(act==='shots'){
@@ -124,6 +162,14 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
         anim.weapon=gun=buildWeapon('lever');h.sockets.handR.add(gun.mesh);anim.carry='rifle';
       }
     }
+    if(act==='duel'){
+      gun=body?.weapon??buildWeapon('revolvers');
+      if(!body)h.sockets.handR.add(gun.mesh);
+      anim.weapon=gun;anim.carry='pistol';anim.gunsOut=0;
+      gun.mesh.visible=false;
+      draw=new BodyDraw(h,anim);
+      anim.play('lean',{exclusive:false});
+    }
     if(act==='rise')anim.play('death_back');
     if(act==='moving reload'||act==='retreat'){anim.speed=2;anim.moveAngle=act==='retreat'?Math.PI:0}
     if(act==='landing'){anim.grounded=false;anim.vy=-3}
@@ -131,6 +177,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(act==='reload')body.aim(1,0);
     for(let i=0;i<90;i++)body?body.update(1/60):anim.update(1/60);
     clock=0;
+    if(act==='duel')anim.play('duel_ready',{exclusive:false});
     if(alarm&&!baseline)anim.shelter=alarm;
     const windup=release?times[5]:times.at(-1);
     if(act==='draw'){new BodyDraw(h,anim).draw(gun);anim.aim=1}
@@ -188,6 +235,17 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
         anim.loading.set(clock,.32,1.024/(gun.twoHanded?6:3),1.6,.256);
         if(anim.off)anim.gunsOut=(anim.off.mesh.visible=anim.loading.weight<.8)?2:1;
       }
+      if(action==='duel'&&clock>=2.4){
+        const t=clock-2.4;
+        if(t<dt){
+          anim.stop('duel_ready');
+          gun.mesh.visible=true;anim.gunsOut='auto';
+        }
+        const aim=Math.min(1,t*1.15/1.3);
+        if(body)body.aim(aim,0);else anim.aim=aim;
+        if(t<1.3)draw.at(gun,33*Math.min(1,t/(1.3*.96)));
+        else if(t-dt<1.3){draw.finish();anim.fire()}
+      }
       if(action==='walk')body.setMove(clock>=4?1.8:0,0,0);
       if(action==='landing'){
         if(!anim.grounded&&clock>=.3)anim.land(5);
@@ -216,6 +274,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       d=action==='cord slip'?3.94:2.83;
       rise=.14;
     }
+    if(action==='duel'){angle=0;d=3.46;up=.96;rise=.05}
     if(action==='roll'){angle=-1.16;d=3.56;up=.84}
     if(action==='landing'){angle=-1.06;d=3.13}
     if(action==='sabre'){angle=-.27;d=3.72}
@@ -310,7 +369,14 @@ try {
   for(const name of names.includes('all')?Object.keys(shots):names){
     const rows=shots[name];
     await P.eval(`board('${name}  /  ${take}',${rows.length})`);
-    for(const [j,[who,act,times]] of rows.entries()){
+    if(name==='shutters'){
+      await P.eval('windowStudy()',60000);
+      for(const [i,t] of rows[0][2].entries()) for(const [j,[who,act]] of rows.entries()){
+        await P.eval(`windowFrame(${t},${j})`,60000);
+        const photo=await P.shot(402,874,.5,90);
+        await P.eval(`expose('${photo.toString('base64')}',${i},${j},${t},'${who} / ${act}')`);
+      }
+    } else for(const [j,[who,act,times]] of rows.entries()){
       await P.eval(`start('${who}','${act}',${JSON.stringify(times)})`);
       for(const [i,t] of times.entries()){
         await P.eval(`frame(${t})`,60000);
