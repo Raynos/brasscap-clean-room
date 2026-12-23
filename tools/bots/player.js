@@ -266,6 +266,50 @@
     if (on.some((b) => b.fuse < 0.6 && flat(b.at, pl()) < b.radius)) hands.tap('dodge');
     return true;
   };
+  /** What the card tells him to do just now ("Shoot the bells silent", "Get a lamp post between you and Crowe"). */
+  let told = '';
+  const card = () => {
+    const line = document.querySelector('.main.task p')?.textContent ?? '';
+    if (line !== told) (told = line), line && log(`the card: ${line}`);
+    return line;
+  };
+  const system = (k) => (P[`sys:${k}`] ??= g.systems.find((x) => k in x));
+  /** The part of a boss's fight that is not hitting him, as the card has it. True: this beat is spent. */
+  const bidden = (m) => {
+    const line = card();
+    const p = pl();
+    // (a barrel down the roof: over it)
+    if (g.train.riding && g.trainFight?.barrels?.coming(p)) {
+      if (secs() - (P.leapt ?? -9) > 0.9) (P.leapt = secs()), hands.tap('jump');
+      return false;
+    }
+    if (/bells/i.test(line)) {
+      const e = g.gfx.camera.position;
+      const at = (system('bells')?.bells ?? []).filter((b) => b.tolling).map((b) => new THREE.Vector3(b.pos.x, b.pos.y - 0.42, b.pos.z));
+      const b = at.filter((q) => g.physics.lineOfSight(e, q)).sort((x, y) => x.distanceTo(p) - y.distanceTo(p))[0];
+      if (g.combat.stance !== 'gun') hands.tap('ranged');
+      if (b) {
+        still();
+        if (turn(Math.atan2(b.x - e.x, b.z - e.z), Math.atan2(b.y - e.y, Math.hypot(b.x - e.x, b.z - e.z)), 0.45) < 0.05) hands.tap('attack');
+        return true;
+      }
+      // none in sight from here: to the middle of the nave
+      if (at.length) push(94 - p.x, 219.2 - p.z);
+      return !!at.length;
+    }
+    if (/lamp post/i.test(line)) {
+      const posts = (system('crowe')?.posts ?? []).filter((q) => !q.down);
+      const q = posts.sort((a, b) => flat(a, p) - flat(b, p))[0];
+      if (!q) return false;
+      const k = Math.max(0.1, flat(q, m.wpos));
+      const to = { x: q.x + ((q.x - m.wpos.x) / k) * 2.4, z: q.z + ((q.z - m.wpos.z) / k) * 2.4 };
+      turn(Math.atan2(m.wpos.x - p.x, m.wpos.z - p.z), 0, 0.4);
+      if (flat(to, p) > 0.6) push(to.x - p.x, to.z - p.z);
+      else still();
+      return true;
+    }
+    return false;
+  };
   /** One beat of a fight with `m`: eye on it, off the line of a blow, hit it. */
   const beat = (m, o = {}) => {
     if ((m.def.boss || m.def.elite) && secs() - (P.tick ?? -9) > 1) {
@@ -280,6 +324,7 @@
     if (g.state.hp < g.state.maxHp * 0.55) hands.tap('heal');
     const [dx, dz] = [m.wpos.x - p.x, m.wpos.z - p.z];
     if (!o.melee && offMarks()) return;
+    if (m.def.boss && bidden(m)) return;
     // the blow you can see coming
     for (const x of g.mobs.list) {
       if (x.dead || !x.aggro || x.wpos.distanceTo(p) > 24) continue;
