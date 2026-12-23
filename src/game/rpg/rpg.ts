@@ -124,7 +124,7 @@ export class Rpg implements System {
   private readonly poiY = new Map<string, number>();
   private travelling = false;
 
-  constructor(private readonly game: Game) {
+  constructor(private readonly game: Game, private readonly storage = defaultStorage()) {
     const g = game;
     const st = g.state;
 
@@ -268,10 +268,15 @@ export class Rpg implements System {
     this.autosave = cheats
       ? null
       : new Autosave({
-          storage: defaultStorage(),
+          storage,
           world: g.worldStamp,
           mark: g.loaded.mark,
           may: inPlay,
+          onStorageWarning: (show) => {
+            const text = 'Autosave failed. Check browser storage before leaving.';
+            if (show) g.hud.toast(text, 'warn');
+            else g.hud.messages.unsay(text);
+          },
           onStale: () => {
             if (!this.toldStale) bus.emit('toast', { text: 'You have played on in another tab. Nothing is saved here: reload to carry on from there.', kind: 'warn' });
             this.toldStale = true;
@@ -297,18 +302,21 @@ export class Rpg implements System {
       if (e.boss || e.elite) save();
     });
     const flush = () => {
-      if (!this.forgotten) this.autosave?.flush(true);
+      if (!this.forgotten) this.autosave?.hide();
+    };
+    const resume = () => {
+      if (document.visibilityState !== 'hidden' && !this.reloadIfStale()) this.autosave?.resume();
     };
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') flush();
-      else this.reloadIfStale();
+      else resume();
     });
     addEventListener('pagehide', flush);
     // (a page a phone froze, or the back button kept, wakes as it was)
     addEventListener('pageshow', (e) => {
-      if (e.persisted) this.reloadIfStale();
+      if (e.persisted) resume();
     });
-    document.addEventListener('resume', () => this.reloadIfStale());
+    document.addEventListener('resume', resume);
 
     this.ui = { update: (dt) => this.uiUpdate(dt) };
     this.refresh();
@@ -333,7 +341,7 @@ export class Rpg implements System {
   forgetSave(): void {
     this.autosave?.dispose();
     this.forgotten = true;
-    deleteSave(defaultStorage());
+    deleteSave(this.storage);
   }
   private forgotten = false;
 

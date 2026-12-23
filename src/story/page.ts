@@ -29,7 +29,7 @@ export class StoryPage {
     this.root.id = 'story';
     this.root.innerHTML = `<div class="bars"></div><div class="black"></div><div class="roll"><div class="up"></div><div class="trade"></div><div class="n"></div></div>
       <div class="hint"></div><div class="sub" aria-live="polite"></div><button type="button" class="tap"></button>
-      <button type="button" class="skip"><i></i><span></span></button><div class="sheet"></div>`;
+      <div class="sheet"></div><button type="button" class="skip"><i></i><span></span></button>`;
     const q = (s: string) => this.root.querySelector<HTMLElement>(s)!;
     this.el = { black: q('.black'), sub: q('.sub'), hint: q('.hint'), skip: q('.skip'), tap: q('.tap'), sheet: q('.sheet'), roll: q('.roll') };
     hud.append(this.root);

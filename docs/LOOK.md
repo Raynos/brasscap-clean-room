@@ -54,6 +54,10 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   nearest lamp (`src/render/key.ts`, `src/base/rim.ts`), by who matters
   (`src/game/roles.ts`) | hero, mount, foe 1, others in the fight 0.5, the
   street 0.22; sun 4.4, 2.7, 1.25; a lamp 2.6 in its own colour
+- no entry | the train's bore is cold (`boreAt`, `src/base/light.ts`): slate
+  blue rock and a blue fill, so a lamp warms timber and faces and the rock only
+  goes violet; it comes on from 7 to 24 m inside each mouth | albedo 0.24,
+  0.33, 1.2 of the bed's brightness; fill 0.11, 0.18, 0.4 on lit planes
 - §2.4 | the near map's bias toward the sun is centimetres, so a small thing's
   shadow touches it | 6 cm phone, 5 desktop, normal 5 and 4
 - §3.2 | haze laid by hand: 14 shallow heaps (`src/world/haze.ts`), the nearest

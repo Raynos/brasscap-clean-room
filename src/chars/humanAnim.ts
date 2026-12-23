@@ -1,6 +1,7 @@
 // Procedural animation for people: a locomotion cycle driven by speed, air
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
+import { disposeTree, retire } from '../render/dispose';
 import { HIT_CLIPS } from './hitClips';
 import { Speaking, type SpokenLine } from './speaking';
 import { TownWork, type WorkSpot } from './townWork';
@@ -823,7 +824,12 @@ export class HumanAnim {
   /** Release any mare left at the previous stop. */
   clearJobs(): void {
     this.setJob(null);
-    this.stations?.forEach(work => work.station.removeFromParent());
+    this.stations?.forEach(work => {
+      // The station owns its mare, but tool shapes and paint belong to the cache.
+      disposeTree(work.station);
+      delete work.group.userData.kept;
+      retire(work.group);
+    });
     this.stations?.clear();
   }
 
@@ -844,6 +850,7 @@ export class HumanAnim {
     let station = this.stations.get(job);
     if (!station) {
       station = new TownWork(job, this.human);
+      station.group.userData.kept = true;
       this.stations.set(job, station);
     } else this.human.root.add(station.group);
     station.spot = spot;
