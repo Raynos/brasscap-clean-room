@@ -15,7 +15,7 @@ export const SHEET = [
   'railway-spike', 'rattle', 'bell-clapper', 'breastplate', 'serape', 'spoor',
 ] as const;
 const rows = Math.ceil(SHEET.length / 6);
-type Art = typeof SHEET[number];
+type Art = typeof SHEET[number] | 'sombrero';
 const arms: Record<WeaponClass, Art> = {
   hatchet: 'hatchet', knife: 'knife', sabre: 'sabre', pick: 'pick', maul: 'spike-maul', revolvers: 'revolver',
   lever: 'repeater', coachgun: 'shotgun', buffalo: 'long-rifle', dynamite: 'dynamite', lariat: 'lariat',
@@ -73,6 +73,7 @@ export function artFor(d: AnyItemDef): Art | undefined {
   const art = goods.get(d.id);
   if (art) return art;
   if (d.type === 'gear') {
+    if (d.look === 'hat_sombrero') return 'sombrero';
     if (d.slot === 'charm') return d.id === 'charm_watch_fob' ? 'watch' : undefined;
     if (d.slot === 'coat' && d.id.includes('vest')) return 'vest';
     return d.slot;
@@ -104,6 +105,7 @@ export function receipt(text: string, color?: string): AnyItemDef | undefined {
 
 export function painting(art?: Art): string {
   if (!art) return '';
+  if (art === 'sombrero') return '<span class="painting sombrero" aria-hidden="true"></span>';
   const i = SHEET.indexOf(art);
   return `<span class="painting" aria-hidden="true" style="background-position:${i % 6 * 20}% ${Math.floor(i / 6) * 100 / (rows - 1)}%"></span>`;
 }

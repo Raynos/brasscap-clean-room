@@ -11,12 +11,17 @@ import { CAGE_H } from '../../game/ride-solids';
 import { rideMaterial } from '../../game/rides';
 import { LONG_DROP } from '../../world/places/canyon';
 import { feel } from './pose';
+import { input } from '../../input';
 import { SceneSet } from './set';
+import { TownAtDusk } from './street';
 
 /** Where a body stands to the lever (up, in the west rail). */
 const STAND = { x: -0.62, z: 0.465, yaw: -Math.PI / 2 } as const;
 /** Main Street, by the lamp before the depot: the wagon, the pump and the water tower are all up the street from there. */
 const STREET = { x: 222.5, z: 115.5, yaw: Math.PI - 0.15 } as const;
+
+/** The middle of it, as seen from the lift. */
+const TOWN = { x: 228, z: 92 } as const;
 
 const ease = THREE.MathUtils.smoothstep;
 
@@ -27,17 +32,22 @@ export class LiftSet extends SceneSet {
     const g = this.g;
     const lift = g.rides.lift('long_drop')!;
     this.spaces.set('cage', lift.node);
+    this.space('pier', LONG_DROP.x, LONG_DROP.top, LONG_DROP.z, 0);
     this.space('street', STREET.x, g.terrain.heightAt(STREET.x, STREET.z), STREET.z, 0);
     const pl = g.player;
     // (still on the cage's floor, at the height they were standing at)
     pl.placeUnchecked(LONG_DROP.x + STAND.x, pl.pos.y, LONG_DROP.z + STAND.z);
     pl.yaw = STAND.yaw;
-    this.lantern(lift.node);
+    // (the cage of Props' has its own roof boards and its own lantern: then these stay in the box)
+    const furnished = !!lift.node.getObjectByName('lift-lantern');
+    if (!furnished) this.lantern(lift.node);
     pl.anim.grip('R', lift.levers.up.grip);
     // (the bonnet's bare tin underside outshone everybody: boards under it)
-    const b = new MeshBuilder();
-    for (let i = 0; i < 9; i++) b.box(-1.2 + i * 0.3, CAGE_H - 0.135, 0, 0.29, 0.03, 2.68, shade(0x2c1d15, 0.8 + 0.35 * ((i * 0.37) % 1)), 0);
-    this.add(new THREE.Mesh(b.geometry(), rideMaterial()), lift.node);
+    if (!furnished) {
+      const b = new MeshBuilder();
+      for (let i = 0; i < 9; i++) b.box(-1.2 + i * 0.3, CAGE_H - 0.135, 0, 0.29, 0.03, 2.68, shade(0x2c1d15, 0.8 + 0.35 * ((i * 0.37) % 1)), 0);
+      this.add(new THREE.Mesh(b.geometry(), rideMaterial()), lift.node);
+    }
     // the cage's own lantern lit the bonnet and not the rider: one at the south-west post, over the hat, and its kick
     const was = lift.lamp.intensity;
     lift.lamp.intensity = 0.25;
@@ -59,10 +69,10 @@ export class LiftSet extends SceneSet {
     this.add(lantern, cage);
   }
 
-  override update(t: number): void {
-    if (this.let) return;
+  override update(t: number, dt: number): void {
+    if (this.let) return this.arrive(dt);
     const pl = this.g.player;
-    if (t >= this.cut(3)) return this.street();
+    if (t >= this.cut(4)) return this.street();
     pl.yaw = STAND.yaw;
     // down at the lever, then up to where it is going
     const up = ease(t, 1.1, 2.2);
@@ -79,6 +89,30 @@ export class LiftSet extends SceneSet {
     this.reins();
     this.g.player.teleport(STREET.x, this.spaces.get('street')!.position.y + 0.05, STREET.z, STREET.yaw);
     this.g.cam.yaw = STREET.yaw;
+    this.g.cam.pitch = 0.05;
+    this.faced = true;
+    this.town();
+  }
+
+  /** Ridden to the top with the reins in hand: the view comes round to the town, unless they are looking at something. */
+  private faced = false;
+  private arrive(dt: number): void {
+    const g = this.g;
+    if (this.faced || g.rides.lift('long_drop')!.at !== 1) return;
+    this.town();
+    const pl = g.player.pos;
+    const off = THREE.MathUtils.euclideanModulo(Math.atan2(TOWN.x - pl.x, TOWN.z - pl.z) - g.cam.yaw + Math.PI, Math.PI * 2) - Math.PI;
+    g.cam.yaw += off * Math.min(1, dt * 2.4);
+    g.cam.pitch += (0.04 - g.cam.pitch) * Math.min(1, dt * 2.4);
+    if (Math.abs(off) < 0.04 || Math.hypot(input.lookX, input.lookY) > 0.004) this.faced = true;
+  }
+
+  /** Smoke, the bell, somebody riding in: from now, and whoever has the lens. */
+  private met = false;
+  private town(): void {
+    if (this.met) return;
+    this.met = true;
+    this.st.goOn(new TownAtDusk(this.g));
   }
 
   override reins(): void {

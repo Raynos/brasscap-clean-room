@@ -202,3 +202,61 @@ it('on every third courier roll, waits for quiet and reaches over the shoulder t
     }
   }
 });
+
+// A duelist already waiting in the street has a looping lean. Calling him
+// out keeps the same body. A direct start skips the wait entirely.
+it('plants both heels and toes from the street through Steady, the draw and the shot', async () => {
+  const { HumanBody } = await import('../game/mobs/body');
+  const { getEnemy } = await import('../game/data/enemies');
+  const { REST } = await import('./skeleton');
+  const { BodyDraw } = await import('../game/body-draw');
+  const { buildWeapon } = await import('./weapons');
+  const jim = new HumanBody(getEnemy('elite_dandy_jim')!, 7);
+  for (const id of ['jim', 'amos', 'drifter']) {
+    const h = id === 'jim' ? jim.human : await actor(id);
+    const a = id === 'jim' ? jim.anim : new HumanAnim(h);
+    if (id !== 'jim') a.loose = 1;
+    a.seed = 7 * 1.37;
+    h.root.position.set(228, 11, 59);
+    h.root.rotation.y = .54;
+    const gun = jim.human === h ? jim.weapon! : buildWeapon('revolvers');
+    h.sockets.handR.add(gun.mesh);
+    a.weapon = gun;
+    a.carry = 'pistol';
+    const draw = new BodyDraw(h, a);
+    const update = (dt:number) => id === 'jim' ? jim.update(dt) : a.update(dt);
+    for (const wait of [false, true]) {
+      if (wait) a.play('lean', {exclusive:false});
+      for (let i=0; i<90; i++) update(1/60);
+      a.play('duel_ready', {exclusive:false});
+      const p = new Vector3(), marks:Vector3[] = [];
+      let height = 0, drift = 0;
+      for (let i=0; i<=390; i++) {
+        if (i === 300) {
+          a.stop('duel_ready');
+          if (id === 'jim') jim.aim(1, 0);
+          else a.aim = 1;
+        }
+        if (i >= 300 && i < 378) draw.at(gun, 33 * (i - 300) / (78 * .96));
+        if (i === 378) {
+          draw.finish();
+          a.fire();
+        }
+        update(1/60);
+        let j = 0;
+        for (const foot of [B.footL, B.footR]) for (const z of [-.06, .15]) {
+          h.rig.bones[foot].localToWorld(p.set(0, -REST.ankleY, z));
+          marks[j] ??= p.clone();
+          drift = Math.max(drift, p.distanceTo(marks[j++]));
+          height = Math.max(height, Math.abs(p.y - h.root.position.y));
+        }
+      }
+      if (process.env.MOTION) console.log('duel', id, {wait, height, drift});
+      expect.soft(height, id+' off ground').toBeLessThan(.002);
+      expect.soft(drift, id+' moved').toBeLessThan(.002);
+      expect.soft(a.isPlaying('lean')).toBe(false);
+      jim.aim(0, 0);
+      a.aim = 0;
+    }
+  }
+});

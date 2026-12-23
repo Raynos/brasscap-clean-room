@@ -140,6 +140,22 @@ describe('who has the input', () => {
       return yes;
     });
 
+  it('lets only a scene see an attack, and never through the pause menu', () => {
+    const i = createInput();
+    i.take('scene', true);
+    i.inject.tap('attack');
+    i.beginFrame(DT);
+    expect(i.sceneStrike).toBe(true);
+    expect(i.pressed('attack')).toBe(false);
+    i.take('panel', true);
+    expect(i.sceneStrike).toBe(false);
+    i.take('panel', false);
+    i.take('scene', false);
+    expect(i.sceneStrike).toBe(false);
+    expect(i.pressed('attack')).toBe(true);
+    i.endFrame();
+  });
+
   it('a panel leaves every UI action, a scene only its skip and pause, a page or the title only their buttons', () => {
     const i = createInput();
     expect(heard(i, ACTIONS)).toEqual(ACTIONS);
