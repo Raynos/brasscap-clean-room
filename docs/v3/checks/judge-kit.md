@@ -16,8 +16,9 @@ Use V3 plan §§4, 8 and 9. The plan sets release gates. Additional sample sizes
 
 ## Corrections by the Judge lane, from running the checks
 Codex Astra wrote the kit. These lines change it. Rows marked † below carry an edit.
-- **No people here.** Tests that ask four of five newcomers, or listeners, cannot be run in the lanes. Bots and a judge who knows the plot are not newcomers. Write **n** (needs people) for that test, and never yes. Such a row gets a provisional mark from its other tests, written like 6n, and cannot pass 8 until people have played.
-- **No iPhone here.** Every phone number is simulated: Chromium at 402 × 874 × 3, or the iPhone simulator. It can fail a row (a button off the edge is off the edge) but cannot pass a hardware test. Write **h** (needs hardware).
+- **No people here.** Tests that ask four of five newcomers, or listeners, cannot be run in the lanes. Bots and a judge who knows the plot are not newcomers. Such a test is never a yes. Score the row from its other tests, write **agents only** beside the mark, and hold it at 8 or under until people have played.
+- **No iPhone here.** Every phone number is simulated: Chromium at 402 × 874 × 3, or the iPhone simulator. It can fail a row (a button off the edge is off the edge) but cannot pass a hardware test. Write **simulated** beside the mark.
+- **Both kinds are listed apart** at the end of every scoring, with the take each one still needs, so the owner sees what no agent can settle.
 - **Busy machine.** Frame times taken at a load average above about 20 on 18 cores measure the other lanes. Count work instead (draws, triangles, garbage, passes) and take times only on a quiet machine, with the load beside each.
 - **Stops are not snags.** A straight run at a house should stop. Lead’s ruling: snags are the mark, 0 of 80, and the stopped count stands beside it. “Barrier” is Solid’s own rule, so a judge looks at a picture of every stop before believing it (`stops.mjs`).
 - **A foe just born is not a camera fault.** Count “both visible” from one second after a foe joins, foe by foe, and never as one average across fights: the average hides the two camps where the lens fails.

@@ -25,7 +25,9 @@ try {
     await P.eval(KIT);
     const rows = [];
     for (const [i, s] of D[who].entries()) {
-      const at = D.spots[s.post];
+      // (the mare drifts on a long run, so hers starts five metres short of the stop)
+      const a = (s.deg * Math.PI) / 180, near = who === 'mare', back = Math.min(5, Math.hypot(s.x - D.spots[s.post][0], s.z - D.spots[s.post][2]));
+      const at = near ? [s.x - Math.sin(a) * back, s.y, s.z - Math.cos(a) * back] : D.spots[s.post];
       const r = JSON.parse(await P.eval(`(async () => {
         const g = __bc.game, k = __k, inp = __bc.input, mare = ${who === 'mare'}, h = g.horse;
         const yaw = ${(s.deg * Math.PI) / 180}, dx = Math.sin(yaw), dz = Math.cos(yaw);
@@ -41,7 +43,7 @@ try {
         const hold = () => { const y = g.cam.yaw; inp.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)), dx * Math.sin(y) + dz * Math.cos(y)); };
         const xs = []; const p = mare ? h.pos : g.player.pos; let stopped = 0; let t = 0;
         const speed = mare ? 9 : 6;
-        await k.run(${Math.min(7, s.secs + 0.6)}, () => { hold(); t += 1 / 60; xs.push([p.x, p.z]); const n = xs.length; if (!stopped && n > 60) { const a = xs[n - 37], b = xs[n - 1]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < speed * 0.6 * 0.2) stopped = t; } });
+        await k.run(${near ? 2.6 : Math.min(7, s.secs + 0.6)}, () => { hold(); t += 1 / 60; xs.push([p.x, p.z]); const n = xs.length; if (!stopped && n > 60) { const a = xs[n - 37], b = xs[n - 1]; if (Math.hypot(b[0] - a[0], b[1] - a[1]) < speed * 0.6 * 0.2) stopped = t; } });
         window.__hold = hold;
         return JSON.stringify({ mounted: h.mounted, stopped: +stopped.toFixed(1), at: [p.x, p.y, p.z].map((v) => +v.toFixed(1)) });
       })()`));
