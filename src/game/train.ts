@@ -12,7 +12,7 @@ import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUP, GROUPS_PLATFORM, RAPIER } from '../physics/physics';
 import { lights, type PointLight } from '../render/lit';
-import { castsDynamic } from '../render/shadows';
+import { RollingView } from '../world/props/rolling-view';
 import { trackPath } from '../world/layout';
 import { poi } from '../world/pois';
 import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildLoco, buildTender, type VehicleModel } from '../world/props/rolling';
@@ -106,6 +106,7 @@ export class Train implements System {
   private anchors: { x: number; y: number; z: number }[] = [];
   private cabPos = { x: 0, y: 0, z: 0 };
   private beam: THREE.ShaderMaterial;
+  private readonly rolling: RollingView;
 
   constructor(g: Game) {
     this.g = g;
@@ -136,7 +137,6 @@ export class Train implements System {
       const rear = c.rear ?? -L / 2;
       const node = new THREE.Group();
       node.add(c.m.mesh);
-      castsDynamic(node);
       g.gfx.scene.add(node);
       // Fixed bodies that we teleport, not kinematic ones: Rapier's character
       // controller drags riders along kinematic ground by its own estimate,
@@ -172,6 +172,7 @@ export class Train implements System {
       behind += front - rear + GAP;
     }
     this.length = behind;
+    this.rolling = new RollingView(g, this.vehicles);
 
     // the Halt, and the places the engineer pulls the cord
     const halt = poi('brasscap_halt');
@@ -729,6 +730,7 @@ export class Train implements System {
     const cz = Math.sin(this.wheel) * crank;
     loco.model.rods[0]!.position.set(0.93, dr + cy, 0.25 + cz);
     loco.model.rods[1]!.position.set(-0.93, dr - cz, 0.25 + cy);
+    this.rolling.update(dt);
 
     // ---- smoke: four beats to a turn of the drivers, and a plume that hangs
     this.toWorld(loco, _v.set(...loco.model.stack!), _w);
