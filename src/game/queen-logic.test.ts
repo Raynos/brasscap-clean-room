@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadHeightField } from '../world/heightfield.node';
 import { RAIL_Y, trackPath } from '../world/layout';
 import { buildBoxcar, buildCaboose, buildCoach, buildFlatcar, buildTender } from '../world/props/rolling';
-import { BRASS, HUNT, Lure, QUEEN_LAST, ahead, healthFor, inSpan, phaseFor, plateSpots, spans, standSpeed } from './queen-logic';
+import { BRASS, HUNT, Lure, QUEEN_LAST, ahead, healthFor, inSpan, phaseFor, plateSpots, shoveClear, spans, standSpeed } from './queen-logic';
 
 describe('the brass on the cars', () => {
   it('keeps the last ring in mind, for a while', () => {
@@ -112,4 +112,28 @@ describe('queen hunt: the railroad as baked', () => {
     }
     expect(open / n).toBeGreaterThan(0.85);
   });
+});
+
+it('whoever is in her head when it comes down is carried just clear of it, and never off the end of the roof', () => {
+  // (as player.ts spends an impulse: it dies at 6 a second)
+  const ends = (from: number, ahead: number, behind: number): number => {
+    let z = from;
+    let v = 0;
+    for (let i = 0; i < 120; i++) {
+      v = shoveClear(z, ahead - (z - from), behind + (z - from)) || v;
+      z += v / 60;
+      v *= Math.exp(-6 / 60);
+    }
+    return z;
+  };
+  for (const from of [0, 0.4, -0.4, 1.5, -2.5]) {
+    const z = ends(from, 8, 8);
+    expect(Math.abs(z), `from ${from}`).toBeGreaterThan(2.55);
+    expect(Math.abs(z), `from ${from}`).toBeLessThan(4);
+    expect(Math.sign(z)).toBe(from < 0 ? -1 : 1);
+  }
+  // a pace from the front end of the car: back through, not over the edge
+  expect(ends(0.5, 1, 12)).toBeLessThan(-2.55);
+  expect(ends(-0.5, 12, 1)).toBeGreaterThan(2.55);
+  expect(shoveClear(2.7, 8, 8)).toBe(0);
 });

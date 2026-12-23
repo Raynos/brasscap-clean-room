@@ -182,6 +182,23 @@ export function standSpeed(s: number, trestles: Span[], length: number, run: num
   return out;
 }
 
+/** Half as wide as her head, and a drifter's shoulders, m. */
+const HEAD_ROOM = 2.6;
+
+/**
+ * Her head is down across a car, and somebody is `along` metres up the line
+ * from the middle of it: the shove along the roof that carries them just clear
+ * (it dies at 6 a second), 0 for whoever is. `ahead` and `behind` are how much
+ * roof there is each way: nobody is shoved off the end of it.
+ */
+export function shoveClear(along: number, ahead: number, behind: number): number {
+  if (Math.abs(along) >= HEAD_ROOM) return 0;
+  const [on, back] = [HEAD_ROOM - along, HEAD_ROOM + along];
+  // the short way, unless the roof ends there
+  const fore = on <= back ? ahead > on || behind <= back : ahead > on && behind <= back;
+  return Math.min(14, 6 * (fore ? on : back) + 0.6) * (fore ? 1 : -1);
+}
+
 /** What is left of her when a hunt is picked up again: all, two thirds, or the last third. */
 export function healthFor(drivenOff: number): number {
   // a hair under the line, so picking her up again does not drive her off again

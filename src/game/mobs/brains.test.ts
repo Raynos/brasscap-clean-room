@@ -763,6 +763,37 @@ describe('bosses', () => {
     expect(m.attacks.some((x) => x.a.kind === 'throw' && (x.a.count ?? 1) > 1)).toBe(true);
   });
 
+  it('Mule-Kick Malone: three sticks, a train of powder that runs to the drifter and past, one cut short, and then empty hands', () => {
+    const { m, b } = setup('elite_mule_kick_malone');
+    m.frozen = true;
+    m.player.z = 12;
+    run(m, b, 30);
+    const throws = m.attacks.filter((x) => x.a.kind === 'throw');
+    expect(throws.slice(0, 4).map((x) => x.a.kind === 'throw' && (x.a.count ?? 1))).toEqual([3, 1, 3, 1]);
+    // (nothing for five seconds after the one cut short: go to him)
+    expect(throws[2]!.t - throws[1]!.t).toBeGreaterThanOrEqual(5);
+    const train = m.hazards.filter((h) => h.kind === 'blast').slice(0, 7);
+    expect(train.map((h) => +h.z.toFixed(1))).toEqual([2.4, 4.8, 7.2, 9.6, 12, 14.4, 16.8]);
+    for (let i = 1; i < train.length; i++) expect(train[i]!.delay).toBeGreaterThan(train[i - 1]!.delay);
+    // (three metres to one side is clear of all of it)
+    expect(Math.max(...train.map((h) => h.radius))).toBeLessThan(2);
+
+    // hurt, he runs it twice, a second and a half apart
+    const hurt = setup('elite_mule_kick_malone');
+    hurt.m.frozen = true;
+    hurt.m.player.z = 12;
+    hurt.m.hp = 0.4;
+    run(hurt.m, hurt.b, 14);
+    expect(hurt.m.hazards.length).toBe(14);
+
+    // and whoever stands against him is sent back
+    const near = setup('elite_mule_kick_malone');
+    near.m.frozen = true;
+    near.m.player.z = 2;
+    run(near.m, near.b, 6);
+    expect(near.m.attacks.some((x) => x.a.kind === 'melee' && (x.a.knockback ?? 0) >= 10)).toBe(true);
+  });
+
   it('Bess vents steam and shovels coals', () => {
     const { m, b } = setup('boss_bess');
     m.player.z = 6;

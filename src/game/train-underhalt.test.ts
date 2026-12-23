@@ -218,10 +218,13 @@ it.each([3, 4])('comes round to the same steps after a lost rider at mq13 step %
   }
   tick();
   expect(fight.aboard).toBe(false);
-  expect(tr.s).toBeGreaterThan(before);
+  // (dead, he wakes on the platform: she comes from just out of sight, and he does not wait for a lap)
+  if (step === 4) expect(stop - tr.s).toBeGreaterThan(120);
+  if (step === 4) expect(stop - tr.s).toBeLessThan(175);
+  else expect(tr.s).toBeGreaterThan(before);
   for (let i = 0; i < 250; i++) tick();
   tr.hold('queen', null);
-  let wrapped = false;
+  let wrapped = step === 4;
   for (let i = 0; i < 4500 && tr.speed > 0; i++) {
     const s = tr.s;
     tick();
