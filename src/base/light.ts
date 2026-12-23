@@ -662,6 +662,8 @@ export class Lamps {
     for (const l of lights.lights) {
       // a small lamp that never moves or dies is in the baked map on a tier that lights by pools
       if (poolTier.on && pooled(l)) continue;
+      // one that is out takes nobody's place (a phone has twelve)
+      if (l.intensity <= 0) continue;
       const d = l.pos.distanceTo(cam);
       if (d > 150 + l.radius) continue;
       sc.push({ l, s: d - l.radius * 1.5 - l.priority * 40, d });
