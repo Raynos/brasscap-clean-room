@@ -1,6 +1,7 @@
 // Every enemy in the zone: where they stand, when they wake, how the
 // player's blows find them, the warnings they paint on the ground, the
 // things they throw, and what falls out of their pockets.
+import { siteOf } from '../../chars/impact';
 import { scriptIds } from '../../story/heard';
 import { cameFrom, PARRY, PERFECT, reactionOf, REPRIEVE, strainOf } from '../blows-logic';
 import * as THREE from 'three';
@@ -13,6 +14,7 @@ import type { Game, System } from '../game';
 import { enemyHit, killXp, levelColor, resolveStagger, rollEnemyLevel, rollEnemyLoot } from '../rules';
 import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
+import type { Body } from './body';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
 import { inHaven } from './haven-logic';
@@ -254,7 +256,7 @@ export class Mobs implements System, MobHost {
   }
 
   /** Put one enemy in the world right now (quests, bosses, adds, the train). */
-  spawn(defId: string, x: number, y: number, z: number, yaw = 0, o: { camp?: string; frame?: MobFrame; level?: number; rare?: boolean } = {}): Mob | null {
+  spawn(defId: string, x: number, y: number, z: number, yaw = 0, o: { camp?: string; frame?: MobFrame; level?: number; rare?: boolean; body?: Body } = {}): Mob | null {
     let def: EnemyDef | undefined = getEnemy(defId);
     if (!def) return null;
     if (o.rare !== false && !def.boss && !def.elite && !def.rareOf) {
@@ -262,7 +264,7 @@ export class Mobs implements System, MobHost {
       for (const r of raresOf(def.id)) if (this.rng.chance(r.rareChance ?? 0.06)) def = r;
     }
     const level = o.level ?? rollEnemyLevel(def, this.rand);
-    const m = new Mob(def, level, brainFor(def), this, Math.floor(this.rng.next() * 1e6) + 1);
+    const m = new Mob(def, level, brainFor(def), this, Math.floor(this.rng.next() * 1e6) + 1, o.body);
     m.camp = o.camp ?? '';
     m.place(x, y, z, yaw, o.frame ?? null);
     if (!o.frame) this.game.gfx.scene.add(m.body.root);
@@ -720,7 +722,9 @@ export class Mobs implements System, MobHost {
     amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor)));
     const shove = resolveStagger({ stagger: o.stagger ?? 0.2, poise: m.poise, mult: o.staggerMult, crit: o.crit });
     if (o.flat && !shove.knockdown && !m.def.boss) Object.assign(shove, { flinch: true, knockdown: true, seconds: Math.max(1.4, shove.seconds) });
-    const killed = m.takeHit(amount, shove, o.dir);
+    const impact = m.def.rig === 'humanoid' && o.kind === 'bullet' && o.point
+      ? siteOf(m.body.root, o.point, !!o.head) : undefined;
+    const killed = m.takeHit(amount, shove, o.dir, impact);
     if (o.push) m.shove(o.dir, o.push);
     if (o.finish) m.shut();
     else if (!killed && m.strainBy(strainOf({ stagger: o.stagger ?? 0.2, mult: o.staggerMult, crit: o.crit, poise: m.poise, kind: o.kind ?? 'blast', elite: m.def.elite || !!m.def.rareOf, boss: m.def.boss }))) this.opened(m);
@@ -763,6 +767,12 @@ export class Mobs implements System, MobHost {
   private killed(m: Mob): void {
     const g = this.game;
     const d = m.def;
+    if (d.boss || d.elite || d.rareOf) {
+      for (const other of this.list) {
+        if (!other.dead && other.aggro && other.camp === m.camp && other.wpos.distanceToSquared(m.wpos) < 24*24)
+          other.body.signal?.('panic', 1.35);
+      }
+    }
     if (m.aggro) {
       m.aggro = false;
       if (this.boss === m) this.boss = null;
@@ -1149,7 +1159,7 @@ export class Mobs implements System, MobHost {
     const pd = g.player.center(_a).distanceTo(pos);
     g.cam.shake(Math.max(0, 1.1 - pd / (radius * 4)));
     if (owner) {
-      if (pd < radius + 0.4 && (!volley || volley !== this.volleyHurt) && this.physics.lineOfSight(_b.copy(pos).setY(pos.y + 0.4), _a)) {
+      if (pd < radius + 0.4 && (!volley || volley !== this.volleyHurt) && this.physics.clearShot(_b.copy(pos).setY(pos.y + 0.4), _a)) {
         const fall = 1 - 0.5 * Math.min(1, pd / radius);
         if (this.hurtPlayerRaw(owner.level, owner.dmgMult, mult * fall, pos, owner.def.id, 9) && volley) this.volleyHurt = volley;
       }
@@ -1176,7 +1186,7 @@ export class Mobs implements System, MobHost {
         b.vel.y -= 20 * dt;
         const sp = b.vel.length();
         _n.copy(b.vel).divideScalar(sp || 1);
-        const h = this.physics.raycast(b.pos, _n, sp * dt + 0.06);
+        const h = this.physics.shot(b.pos, _n, sp * dt + 0.06);
         if (h) {
           b.pos.copy(h.point).addScaledVector(h.normal, 0.05);
           // one dull bounce, then it lies there fizzing
@@ -1225,7 +1235,7 @@ export class Mobs implements System, MobHost {
       s.vel.y -= s.g * dt;
       const sp = s.vel.length();
       _n.copy(s.vel).divideScalar(sp || 1);
-      const h = this.physics.raycast(s.pos, _n, sp * dt + 0.05);
+      const h = this.physics.shot(s.pos, _n, sp * dt + 0.05);
       let end = s.life <= 0;
       if (h) {
         s.pos.copy(h.point);

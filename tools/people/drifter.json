@@ -25,6 +25,7 @@
  "outfit": "drifter",
  "hair": {
   "bun": false,
+  "light": true,
   "loose": 34,
   "grey": 0.05,
   "curl": 2.6,

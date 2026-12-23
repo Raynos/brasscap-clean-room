@@ -15,11 +15,11 @@ const HOP = 1.05;
 const DROP = 3.2;
 const MAX = 900_000;
 /**
- * Where a metre is too coarse: the two stair towers up to Perdition, whose
+ * Where a metre is too coarse: Perdition and Telegraph Hill, whose
  * landings are a metre and a half deep between rails. [x0, z0, x1, z1], walked
  * by the half metre.
  */
-const FINE: readonly [number, number, number, number][] = [[217, 268, 236, 280]];
+const FINE: readonly [number, number, number, number][] = [[217, 268, 236, 280], [91, 38, 104, 61]];
 const whole = (v: number): boolean => Number.isInteger(v);
 
 export interface WalkMap {

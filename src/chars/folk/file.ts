@@ -24,6 +24,8 @@ export interface FolkInfo {
   mouth: [number, number, number];
   /** what stands between a light and the face: [x, y, z, rx, ry, rz], metres from the head joint */
   brim?: { y: number; z: number; rx: number; rz: number; dip: number };
+  /** the middle of the hat's band at rest, metres: where the bone `hat` sits, if anything rides on it */
+  hat?: [number, number, number];
   pieces: Record<string, PieceInfo>;
   /** plain planes instead of soft skin */
   planes?: boolean;
@@ -70,11 +72,11 @@ export function geometry(file: FolkFile, name: string): THREE.BufferGeometry {
       const f = new Float32Array(r.n * 3);
       for (let i = 0; i < r.n; i++) for (let c = 0; c < 3; c++) f[i * 3 + c] = v[i * r.size + c]!;
       const at = new THREE.BufferAttribute(f, 3);
-      if (p.moves) at.setUsage(THREE.DynamicDrawUsage);
+      if (p.moves) at.setUsage(THREE.StreamDrawUsage);
       g.setAttribute(k, at);
     } else {
       const at = new THREE.BufferAttribute(view(file.data, r), r.size, !!r.norm);
-      if (k === 'normal' && p.moves) at.setUsage(THREE.DynamicDrawUsage);
+      if (k === 'normal' && p.moves) at.setUsage(THREE.StreamDrawUsage);
       g.setAttribute(k, at);
     }
   }

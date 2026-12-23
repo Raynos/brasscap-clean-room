@@ -105,11 +105,14 @@ export class Stride {
   private nx = 0;
   private nz = 0;
   private lane: RAPIER.Capsule;
+  /** The lane from his boots to a step's height, for guard rails alone: one is never stepped up on, however low its top. */
+  private low: RAPIER.Capsule;
   private hip: RAPIER.Capsule;
   private foot: RAPIER.Ball;
   private stand: RAPIER.Capsule;
   private whole: RAPIER.Capsule;
   private laneUp: number;
+  private lowUp: number;
   /** What the last `walk` made: how far on, how far up, and the flat normal of what stopped it (0, 0 nothing). */
   private wGot = 0;
   private wUp = 0;
@@ -126,6 +129,8 @@ export class Stride {
     const tall = b.centre + b.half + b.radius - b.stepUp - 0.04;
     this.lane = new RAPIER.Capsule(Math.max(0.05, tall / 2 - r), r);
     this.laneUp = b.stepUp + 0.04 + tall / 2;
+    this.low = new RAPIER.Capsule(b.stepUp / 2, r);
+    this.lowUp = 0.1 + r + b.stepUp / 2;
     // going over, it is tucked up: a metre of it over the top
     this.hip = new RAPIER.Capsule(0.18, b.radius * 0.8);
     this.foot = new RAPIER.Ball(b.radius * 0.7);
@@ -143,14 +148,47 @@ export class Stride {
     this.nx = this.nz = 0;
   }
 
-  private move(x: number, y: number, z: number, groups: number): boolean {
+  private move(p: { x: number; y: number; z: number }, x: number, y: number, z: number, groups: number): boolean {
     const b = this.body;
+    const c = b.ctrl;
     _d.x = x;
     _d.y = y;
     _d.z = z;
-    b.ctrl.computeColliderMovement(b.collider, _d, undefined, groups, b.skip);
-    b.ctrl.computedMovement(_m);
-    return b.ctrl.computedGrounded();
+    c.computeColliderMovement(b.collider, _d, undefined, groups, b.skip);
+    c.computedMovement(_m);
+    const high = c.autostepMaxHeight();
+    if (_m.y > 0.02 && high !== null && this.ontoRail(p, x, z, Math.hypot(_m.x, _m.z))) {
+      const wide = c.autostepMinWidth()!;
+      const moving = c.autostepIncludesDynamicBodies()!;
+      c.disableAutostep();
+      c.computeColliderMovement(b.collider, _d, undefined, groups, b.skip);
+      c.computedMovement(_m);
+      c.enableAutostep(high, wide, moving);
+    }
+    return c.computedGrounded();
+  }
+
+  /**
+   * Would a step put him up on a guard rail he does not stand on now? A rail is never a step, wherever the ground
+   * lies: where it rose just inside one the top was 0.41 m over his boots, he stepped up onto it, and off the rim.
+   */
+  private ontoRail(p: { x: number; y: number; z: number }, dx: number, dz: number, on: number): boolean {
+    const l = Math.hypot(dx, dz);
+    if (l < 1e-6) return false;
+    // (a hand further than the step goes: his round foot is up on its edge before it is over its top)
+    const d = (on + 0.15) / l;
+    const up = this.body.stepUp;
+    return this.railUnder(p.x + dx * d, p.y + up, p.z + dz * d, up) > 0.05 && this.railUnder(p.x, p.y, p.z, 0.1) < 0.7;
+  }
+
+  /** How flat the rail is that a body let down there from `y` meets within `drop`, 0..1 (its edge under his round foot is less than its top); 0 none, or one that stands higher. */
+  private railUnder(x: number, y: number, z: number, drop: number): number {
+    const b = this.body;
+    _o.x = x;
+    _o.y = y + b.centre + 0.05;
+    _o.z = z;
+    const h = this.ph.world.castShape(_o, IDENT, DOWN, this.whole, 0, drop + 0.05, true, undefined, QUERY_RAIL, b.collider, undefined, b.skip);
+    return h ? Math.abs(h.normal1.y) : 0;
   }
 
   /** What stands over a step's height within reach that way: its flat normal eased into nx, nz. False when nothing does. */
@@ -162,7 +200,11 @@ export class Stride {
     _v.y = 0;
     _v.z = dz;
     const b = this.body;
-    const h = this.ph.world.castShape(_o, IDENT, _v, this.lane, 0, SLIDE.ahead, true, undefined, groups, b.collider, undefined, b.skip);
+    let h = this.ph.world.castShape(_o, IDENT, _v, this.lane, 0, SLIDE.ahead, true, undefined, groups, b.collider, undefined, b.skip);
+    if (!h) {
+      _o.y = p.y + this.lowUp;
+      h = this.ph.world.castShape(_o, IDENT, _v, this.low, 0, SLIDE.ahead, true, undefined, QUERY_RAIL, b.collider, undefined, b.skip);
+    }
     if (!h) return false;
     this.turnTo(h.normal1.x, h.normal1.z, dx, dz);
     return true;
@@ -197,18 +239,23 @@ export class Stride {
     return h ? h.time_of_impact : len;
   }
 
+  /** How far the lane is clear that way: for his trunk over a step's height, and for his boots of any guard rail. */
+  private clear(x: number, y: number, z: number, vx: number, vz: number, len: number, groups: number): number {
+    const on = this.free(this.lane, x, y + this.laneUp, z, vx, vz, len, groups);
+    return on > 0 ? this.free(this.low, x, y + this.lowUp, z, vx, vz, on, QUERY_RAIL) : 0;
+  }
+
   /** Room to go round on side `s`: metres sideways to the first place with a clear lane on, or none. */
   private way(p: { x: number; y: number; z: number }, dx: number, dz: number, s: -1 | 1, groups: number, out: Way): void {
     const b = this.body;
-    const y = p.y + this.laneUp;
     // (a hand back off the face)
     const ox = p.x - dx * 0.08;
     const oz = p.z - dz * 0.08;
     const need = b.radius * 2 + 0.4;
-    out.side = this.free(this.lane, ox, y, oz, -dz * s, dx * s, SLIDE.way, groups);
+    out.side = this.clear(ox, p.y, oz, -dz * s, dx * s, SLIDE.way, groups);
     out.ahead = 0;
     for (let a = 0.3; a <= out.side + 1e-6; a += 0.22) {
-      const on = this.free(this.lane, ox - dz * s * a, y, oz + dx * s * a, dx, dz, need, groups);
+      const on = this.clear(ox - dz * s * a, p.y, oz + dx * s * a, dx, dz, need, groups);
       if (on >= need - 1e-3) {
         out.side = a;
         out.ahead = on;
@@ -227,7 +274,7 @@ export class Stride {
     const { dt, groups } = ask;
     g.vault = null;
     g.how = 'free';
-    g.grounded = this.move(x, y, z, groups);
+    g.grounded = this.move(p, x, y, z, groups);
     g.x = _m.x;
     g.y = _m.y;
     g.z = _m.z;
@@ -321,7 +368,7 @@ export class Stride {
     const bx = g.x;
     const bz = g.z;
     const bg = g.grounded;
-    g.grounded = this.move(tx * len, y, tz * len, groups);
+    g.grounded = this.move(p, tx * len, y, tz * len, groups);
     const got = Math.hypot(_m.x, _m.z);
     if (got < len * SLIDE.stuck && (this.squeeze(p, tx, tz, len, groups) || this.aside(p, tx, tz, len, groups))) {
       // (a lip along the foot of it, or the next length of it standing a hand proud)
@@ -393,6 +440,11 @@ export class Stride {
     // (higher than it was, and too steep to stand on: a bank, unless it is only the edge of something flat)
     if (up - down > 0.02 && this.ny < SLIDE.steep && this.ny > 0 && !this.flatPast(p.x + dx * on, p.y, p.z + dz * on, dx, dz)) return false;
     this.wx = this.wz = 0;
+    if (up - down > 0.02 && this.ontoRail(p, dx, dz, on)) {
+      // (what stopped him is the side of it)
+      this.sweep(p.x, y0, p.z, dx, 0, dz, len + b.radius, QUERY_RAIL);
+      return false;
+    }
     g.x = dx * on;
     g.y = Math.max(-0.35, up - down);
     g.z = dz * on;

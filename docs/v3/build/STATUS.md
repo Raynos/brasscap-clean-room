@@ -222,25 +222,86 @@ merges first, alone.
 - **The land bake is the same for any number of threads** (Review, e69e3d1).
   Every older bake differs from it: bake again after this merge.
 - Main Street on the simulated phone: 675,240 triangles, 301 draws, 182 MB.
-- **One test is red, and known.** Whole suite on 124bfbea: 1,628 passed, 2
-  skipped, 1 failed. `runs.world.test.ts`, "on foot: eighty start": 32 of the
-  80 walks end at something with no way past, against a limit of 31. None ends
-  on a snag. Town's new south stair at the Halt (2970441f) is better to walk
-  but does not lower the count. After it: tsc clean, 28 test files again, 148
-  passed and the same 1 failed, build clean. The limit stays; the cure is owed
-  in the eighth merge (Town, perhaps World's rock at the Lazy K).
+- Tests. Whole suite on 124bfbea: 1,628 passed, 2 skipped, 1 failed ("on
+  foot: eighty start", 32 walks with no way past against a limit of 31). The
+  cause was a scattered boulder that the new bake had rolled across the way
+  out of the Needles camp. Cured in 90241526 (Town, two spots kept clear; no
+  bake). After it: tsc clean, runs, unstuck and camera 26 of 26. Town counted
+  30 walks. The whole suite has not been run again since.
+
+**Eighth merge** (23 December 2026):
+
+- **Starting is faster** (Review): the land is laid by a worker, all 24 colour
+  shaders are ready before the first frame, and the title page's longest
+  freeze went from 847 ms to about 100 ms. Tap to first frame at 4x slower
+  CPU, no line limit, single runs: 9.2 and 10.1 s on a calmer Mac, 12.6 and
+  16.9 s on a busy one. At 1.6 Mbit/s after 15 s on the title: 30.2 s. The
+  five-run median on a quiet Mac is still owed.
+- **Amos's last scene** (Scenes, People): table, hat, a shot nobody sees,
+  the street, then the duel. His hat now comes off.
+- New bodies: Bess, Sato, courier and Wen with hats that come off (People).
+- **The hand-drawn map** with pencil places that turn to ink, and a walker
+  that followed only the marker to 87 marks in 13 quests, twice (Screens).
+- The Silver Queen in cold light, wet and drying; Old Thunder; the town dog;
+  the Lazy K's herd (World, Mare).
+- Guns that move and throw brass; three gang camps (Train).
+- Hits, falls, the gang's cover and reloads, townspeople who run from shots,
+  a courier's hat that slips in a roll (Motion).
+- Shade under porches is dark: the sky's fill ignored the roofs (World).
+- Lifts, station carts, mail cranes and lantern posts; near level of all packs
+  a quarter lighter (Props). The Brass Bell, the Lazy K and the slope at the
+  Widow's Bend after their paintings (Paint).
+- Bullets pass between a fence's rails (Town).
+- The lens: a mark at a lip for foes below, and a mouse at rest gets help
+  (Solid). Desktop still loses the vultures in 23 of 56 looks.
+- **Two side quests nobody could finish** are mended (Story): Old Thunder lay
+  on a shelf without a way up, and a splice post stood on a spire. A test now
+  asks whether every place a quest sends you to can be reached.
+- The worker had lost two meshes, the herd and the slope; the test that
+  compares both worlds byte by byte caught it before the merge.
+- Whole suite on 6e6ace82, new bake, quiet Mac: 1,792 passed, 2 skipped, none
+  failed, in 58 s; type check and build clean. On the way seven were red: Old
+  Thunder had no height after his move, two tests were behind the game, the
+  drifter stopped 0.3 m from a guard he could not feel (cured in stride.ts), and
+  the walking tests left their runners standing in each other's way.
+- A new game's first second showed the inside of a coat at 30 frames a second:
+  the lens now goes along with the cars (bbde275b).
+- Start, for the ninth (v3/fixes 538d90b5; simulated phone, processor 4x slower,
+  median of five): 4.5 s from the choice without a line limit, worker threads
+  not slowed, so a best case; 24.8 s at 1.6 Mbit/s after 15 s on the title.
+  Not to be compared with the older 16.0 s: another build, on a busy Mac. The
+  61.6 s and 69.8 s figures came from a server that sent code unpacked, which
+  no real host does. A quick tap on a slow line is not measured yet (Judge).
+
+**Ninth merge** (23 December 2026): eleven lanes. No new bake: the eighth's
+land holds.
+
+- Start: the first download is 1.6 MB lighter, the train slows until there is
+  ground ahead, and a builder that adds a mesh to the worker's group fails
+  loudly (Review).
+- Eight new scenes: the Deacon, Bess, Hobb, the wall with scales, Crowe, She
+  wakes, She rises, She falls. The mine drains when the wheel is fitted, not
+  after the tags are picked up.
+- First picture of a new game: the drifter from close behind. The arrival by
+  lift goes on up over the crest to the town.
+- Main Street: ground with ruts and plum shade, treads at the porches, shutters
+  that can close, roofs as solid as they are drawn. Candlewick after its
+  painting. The mission, its graves, the saloon in walnut, Perdition's pier and
+  street, the livery, the mine's timber sets, twenty prints.
+- The mine stair has solid rails: 216 runs at its sides, no fall.
+- The duel: Jim stands on both feet, and the man who is hit is the man who
+  stood there.
+- The character page: rider and mare turn while things are tried on. The desktop
+  bar hides when nothing needs it.
+- All packs together: 2.69 MB of the 3 MB allowed.
+- Not in it: Beasts' new fights and Mare's Queen, the nine Tin Hand, Jim's new
+  body, drifters two and three, the voices recorded today.
+- TESTLINE
 
 ## Open
 
-- **Amos's death does not show** (Judge, quest 4): at the shot Amos stands and
-  smiles, with the hat round the neck. Scenes, first of all.
-- **A foe 3 to 4 m below a lip is never in the picture** (0 of 60 looks). The
-  old test left those cases out. Solid.
-- Start at 4x slower CPU, no limit on the line, single runs: 21.4 s before,
-  11.2 s with the land built by a worker, 16 s when the graphics queue stalls
-  (Review; for the eighth merge).
-- Main Street sent 3.25 MB to the graphics chip in every frame, standing still.
-  61 kB on v3/fixes, for the eighth merge.
+- On desktop the porch lamp burns out Amos's face in his last scene. Scenes.
+- The download before the first frame is 8.25 MB; the aim is under 4. Review.
 - Crowe fell in 33 s in one bot run; 2 to 3 minutes are wanted. Beasts.
 - The edge light whitens cloth and takes the sun indoors. World, with measured
   target colours.

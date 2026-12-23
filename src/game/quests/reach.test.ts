@@ -16,7 +16,12 @@ import { POIS } from '../../world/pois';
 import { trackPath } from '../../world/layout';
 import { walkMap, type WalkMap } from '../../world/walk.node';
 import { ZIPS } from '../zipline';
-import { RIM_SPAWNS } from '../data/dungeon-spawns';
+import { ACTIVITIES } from '../data/activities';
+import { DUNGEON_SPAWNS } from '../data/dungeon-spawns';
+import { HAPPENING_SITES, STAMPEDE_ROUTES, TRACKSIDE } from '../data/happenings';
+import { getEnemy } from '../data/index';
+import { SPAWNS } from '../data/spawns';
+import { DUELS } from '../duel-logic';
 import { getQuest, QUESTS } from '../data/quests';
 import type { SaveData } from '../defs';
 import { LIFTS } from '../ride-solids';
@@ -24,12 +29,10 @@ import { getNpc } from '../data/npcs';
 import { findable, npcFlag, npcPlace, npcSpot, recordWorldScript } from '../rpg/logic';
 import { homePost, travelSpotAt, wakePost } from '../rpg/posts';
 import { newGame, PlayerState } from '../rules';
-import { QuestLog } from './questlog';
+import { QuestLog, REACH_HEIGHT, REACH_RADIUS } from './questlog';
 
 const MAINS = QUESTS.filter((q) => q.kind === 'main');
 type At = [number, number, number];
-/** Hunts for one beast, late in the game, in a place of his own. */
-const HUNTED = [['sq_old_thunder', RIM_SPAWNS[0]!]] as const;
 const DEEP = new Set(['hollis_cage', 'winze_cage']);
 
 /** The save of somebody at step `i` of a quest, with every main quest before it done. */
@@ -183,28 +186,66 @@ describe.skipIf(!hasBake())('every step can be got to from wherever you are set 
     expect(cut).toEqual([]);
   }, 600_000);
 
-  it.each(HUNTED)('%s: where he lies, and where the mark falls back to, can be got to from town', (id, spawn) => {
-    // (the last of the story behind them: every lift and the lariat)
+  // Not only the thirteen: every place anything in the game sends you to, or
+  // keeps a boss in, can be got to from town by the end of the story.
+  it('and so can every side quest, bounty, happening, match, duel and lair', () => {
     const save = saveAt('mq13', 0);
-    const out = joins(save, true);
-    // (joins are kept by where they end: turn them about)
     const on = new Map<number, number[]>();
-    for (const [to, list] of out) for (const f of list) on.set(f, [...(on.get(f) ?? []), to]);
-    const s = travelSpotAt('brasscap', heightAt)!;
+    for (const [to, list] of joins(save, true)) for (const f of list) on.set(f, [...(on.get(f) ?? []), to]);
+    const town = travelSpotAt('brasscap', heightAt)!;
     const ok = new Uint8Array(map.xs.length);
-    const stack = at([s.x, s.y, s.z]);
+    const stack = [...at([town.x, town.y, town.z])];
     for (const n of stack) ok[n] = 1;
     while (stack.length) {
       const n = stack.pop()!;
       for (const m of [...map.to[n]!, ...(on.get(n) ?? [])]) if (m >= 0 && !ok[m]) (ok[m] = 1), stack.push(m);
     }
-    const o = getQuest(id)!.objectives[0]!;
-    const poi = POIS.find((p) => 'where' in o && p.id === o.where)!;
-    for (const [what, p] of [['he', spawn], ['the mark', poi]] as const) {
-      const near = at([p.x, p.y ?? heightAt(p.x, p.z), p.z], 4);
-      expect(near.some((n) => ok[n]), `${what} at ${p.x}, ${p.z}`).toBe(true);
+    const cut: string[] = [];
+    let asked = 0;
+    const want = (what: string, p: { x: number; y?: number; z: number }, r = 4) => {
+      asked++;
+      const y = p.y ?? heightAt(p.x, p.z);
+      if (!at([p.x, y, p.z], r).some((n) => ok[n])) cut.push(`${what} (${p.x.toFixed(0)}, ${y.toFixed(0)}, ${p.z.toFixed(0)})`);
+    };
+    // A place, not a thing: it is got to as the game counts it (questlog.ts near()), at the foot of it if it stands high.
+    const foot = (what: string, p: { x: number; y?: number; z: number }, r: number) => {
+      asked++;
+      for (let n = 0; n < map.xs.length; n++)
+        if (ok[n] && Math.hypot(map.xs[n]! - p.x, map.zs[n]! - p.z) <= r && (p.y === undefined || Math.abs(map.ys[n]! - p.y) <= REACH_HEIGHT)) return;
+      cut.push(`${what} (${p.x.toFixed(0)}, ${p.z.toFixed(0)}), nobody within ${r} m`);
+    };
+    for (const q of QUESTS) {
+      for (let i = 0; i <= q.objectives.length; i++) {
+        const o = q.objectives[i];
+        const st = new PlayerState({ ...saveAt('mq13', 0), quests: { ...save.quests, [q.id]: { state: o ? 'active' : 'ready', objective: i, count: 0 } as never } });
+        const log = new QuestLog(st);
+        log.npcAt = (id) => {
+          const npc = getNpc(id)!;
+          // (people as they stand at that step of their own quest, or by the end)
+          const from = q.kind === 'main' ? new PlayerState(saveAt(q.id, i)) : st;
+          const its = q.kind === 'main' ? new QuestLog(from) : log;
+          const spot = npcSpot(npc, npcPlace(npc, from.getFlag(npcFlag(id)), (x) => its.stateOf(x)), (x) => POIS.find((p) => p.id === x), []);
+          return spot ? { x: spot.x, y: spot.y ?? heightAt(spot.x, spot.z), z: spot.z } : undefined;
+        };
+        const w = log.waypoints().find((x) => x.questId === q.id);
+        const words = `${q.id}.${i} "${o?.text ?? 'hand it in'}"`;
+        if (w && o?.type === 'reach') foot(words, w, o.radius ?? REACH_RADIUS);
+        else if (w) want(words, w);
+        // the mark falls back to the place that is named, when what it stood on has gone
+        const poi = o && 'where' in o ? POIS.find((p) => p.id === o.where) : undefined;
+        if (poi) foot(`${words}, the place named: ${poi.id}`, poi, 15);
+        log.dispose();
+      }
     }
-  });
+    for (const [key, list] of Object.entries(HAPPENING_SITES)) for (const p of list) want(`happening site, ${key}`, p);
+    STAMPEDE_ROUTES.forEach((r, i) => r.forEach((p) => want(`stampede route ${i}`, p)));
+    for (const [id, x, z, y] of TRACKSIDE) want(`mail sack, ${id}`, { x, y, z }, 6);
+    for (const a of ACTIVITIES) want(`match ${a.id}`, a.start);
+    for (const d of DUELS) want(`duel ${d.id}`, d.mark);
+    for (const s of [...SPAWNS, ...DUNGEON_SPAWNS]) if (getEnemy(s.def)!.boss || getEnemy(s.def)!.elite) want(`lair of ${s.def}`, s);
+    expect(asked).toBeGreaterThan(250);
+    expect(cut).toEqual([]);
+  }, 600_000);
 
   it("the wait at the Widow's Needle is a run beside the line, where the train is slow", () => {
     // forty metres of ground a horse can gallop, near enough to the cars to jump, begun in the Halt's slow stretch

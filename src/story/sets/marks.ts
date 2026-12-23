@@ -5,7 +5,13 @@
 export const CORD = { x: -0.3, y: 3.02, z: -1.62 } as const;
 
 /** 2. Up the wall, seconds from the lever: the lever, the cage from the side, the player's own look, the street (the ride takes 17.2: a test). */
-export const LIFT = { side: 3.9, own: 7.8, top: 17.6, end: 21.8 } as const;
+export const LIFT = { side: 3.9, own: 7.8, crest: 14.8, top: 17.6, end: 23.6 } as const;
+
+/** 6. Daylight: the lens at the rim, out over the river, round to the portal; the ride is the player's again. */
+export const DAYLIGHT = { out: 3, train: 5, end: 8.6 } as const;
+
+/** 8. The empty chain, seconds: the coach, the cab door, the cuff, the drifter, outside; then, after that cut, their call and the canyon's. */
+export const EMPTY = { door: 3.0, cuff: 5.8, you: 9.1, out: 11.6, end: 18.0, call: 0.45, echo: 3.1 } as const;
 
 /** 1. Thrown off the train: when each picture comes. */
 export const HAND = { you: 2.9, sam: 4.1, bess: 5.5, blow: 7.5, drop: 8.5, black: 10.5 } as const;
@@ -30,4 +36,4 @@ export const SCALES = { valve: 0.47, drain: 0.65, gulp: 3, bail: 3.36, water: 6.
 export const CROWE = { picks: [0.62, 1.45, 2.36], valve: 3, boots: [3.75, 4.55, 5.36], pressure: 5.87, glass: 6.05, chain: 9.44, ratchet: 11 } as const;
 export const WAKES = { knocks: [0.08, 1.03, 1.43, 1.83, 2.78], wicks: 3.83, thin: 5.38, seam: 6.32, plates: 7.12, seen: 8.68, glass: 10.82, mine: 13, breath: 14.2 } as const;
 export const RISES = { brakes: 0, swell: 1.2, breach: 2.52, sheets: 3.5, growl: 5.1 } as const;
-export const FALLS = { hit: 0, teeth: 0.23, beams: 1.25, head: 2.3, wave: 3, wash: 5.7, river: 6, notes: 6.28 } as const;
+export const FALLS = { hit: 0, teeth: 0.23, beams: 1.25, head: 2.3, wave: 3, wash: 5.18, river: 5.35, notes: 6.28 } as const;

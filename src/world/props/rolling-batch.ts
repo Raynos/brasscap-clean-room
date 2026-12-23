@@ -14,7 +14,7 @@ export function movingParts(parts: { shape: MeshBuilder; node: THREE.Object3D }[
   const mesh = new THREE.Mesh(geometry, material);
   mesh.frustumCulled = false;
   const pos = geometry.getAttribute('position') as THREE.BufferAttribute;
-  pos.setUsage(THREE.DynamicDrawUsage);
+  pos.setUsage(THREE.StreamDrawUsage);
   const rest = pos.array.slice();
   const point = new THREE.Vector3();
   function pose() {

@@ -4,6 +4,7 @@
 // (The game's own particles are cut stones of dust a hand across; one of them
 // four metres wide is a hexagon.) It is the title's four notes too.
 import * as THREE from 'three/webgpu';
+import { changedPrefix } from '../../render/stream';
 import {
   Fn, attribute, cameraProjectionMatrix, cameraViewMatrix, clamp, dot, float, length, max, mix, mrt, normalize, positionGeometry, smoothstep, sqrt, uniform, varying, vec2, vec3, vec4,
 } from 'three/tsl';
@@ -61,8 +62,8 @@ export class Steam {
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0]), 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
-    this.pos.setUsage(THREE.DynamicDrawUsage);
-    this.how.setUsage(THREE.DynamicDrawUsage);
+    this.pos.setUsage(THREE.StreamDrawUsage);
+    this.how.setUsage(THREE.StreamDrawUsage);
     g.setAttribute('sPos', this.pos);
     g.setAttribute('sHow', this.how);
     g.instanceCount = 0;
@@ -155,7 +156,8 @@ export class Steam {
       const a = p.alpha * Math.min(1, p.age / Math.max(p.swell, 1e-3)) * (1 - u) ** 0.9;
       this.how.array.set([a, u, p.seed, p.white], i * 4);
     });
-    this.pos.needsUpdate = this.how.needsUpdate = true;
+    changedPrefix(this.pos, this.live.length);
+    changedPrefix(this.how, this.live.length);
     this.mesh.geometry.instanceCount = this.live.length;
   }
 }

@@ -18,7 +18,7 @@ const WANT: Record<keyof typeof WORK_SPOTS, JobName[]> = {
   guns: ['wipe', 'sweep', 'hammer'],
   store: ['wipe', 'sweep', 'crate'],
   telegraph: ['paper', 'sweep'],
-  street: ['smoke', 'smoke', 'smoke', 'sweep', 'sweep', 'pump', 'hammer', 'saw', 'crate', 'crate', 'crate', 'horse', 'paper'],
+  street: ['smoke', 'smoke', 'smoke', 'sweep', 'sweep', 'pump', 'hammer', 'saw', 'crate', 'crate', 'crate', 'crate', 'horse', 'paper'],
 };
 
 describe.skipIf(!hasBake())('places to work', () => {

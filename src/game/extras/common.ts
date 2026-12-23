@@ -96,7 +96,7 @@ export function onPlayerShot(g: Game, fn: (ray: ShotRay) => void): () => void {
     ray.o.x = cam.position.x;
     ray.o.y = cam.position.y;
     ray.o.z = cam.position.z;
-    const wall = g.physics.raycast(cam.position, dir, 120);
+    const wall = g.physics.shot(cam.position, dir, 120);
     ray.far = wall ? wall.dist + 0.3 : 120;
     fn(ray);
   });

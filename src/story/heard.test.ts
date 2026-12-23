@@ -79,7 +79,12 @@ class Story13 {
     if (o.type === 'kill') {
       const id = [o.enemy].flat()[0]!;
       if (id === 'boss_silver_queen') for (const key of QUEEN_KEYS) bus.emit('script', { key });
-      this.hear(BOSSES[id] ?? []);
+      // The approach and the fight share some lines. Story suppresses the
+      // boss's repeat once the entrance has been seen.
+      const intro = ({ boss_deacon: 'deacon', boss_ma_hobb: 'hobb', boss_bess: 'bess', boss_crowe: 'crowe' } as Record<string, string>)[id];
+      if (intro) this.scene(intro);
+      const spoken = getScene(intro)?.lines ?? [];
+      this.hear((BOSSES[id] ?? []).filter(line => !spoken.some(l => l.id === line)));
       const p = (o.where ? poi(o.where) : { x: 0, y: 0, z: 0 });
       if (o.region) bus.emit('region:entered', { regionId: o.region });
       for (let n = 0; n < o.count; n++) bus.emit('enemy:killed', { uid: this.uid++, defId: id, level: 1, pos: { x: p.x, y: p.y ?? 0, z: p.z }, rare: false, elite: false, boss: false });
@@ -103,7 +108,7 @@ class Story13 {
     if (o.key === 'foreman:caught') this.hear(barks('./chase.ts'));
     // (as the cage drops, and as you come up to the porch: story.ts)
     if (o.key === 'scene:knock') this.hear(['10.12']);
-    if (o.key === 'scene:dollar') this.hear(['4.05', '4.19']);
+    if (o.key === 'scene:dollar') this.hear(['4.05']);
     if (o.key === 'scene:rim') SAID_AT.forEach((_, n) => bus.emit('script', { key: `home:${n + 1}` }));
     if (o.key!.startsWith('scene:')) this.scene(o.key!.slice(6));
     if (o.key === 'scene:count') this.hear(CALLS.flatMap((c) => (c.say ? [c.say] : [])));

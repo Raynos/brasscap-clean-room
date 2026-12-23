@@ -1,4 +1,5 @@
 import type { Object3D, Vector3 } from 'three';
+import type { StreetAlarm } from './shelter';
 import { HumanAnim } from './humanAnim';
 import { buildHumanoid } from './humanoid';
 import { lookFor } from './looks';
@@ -11,7 +12,7 @@ import { WORK_SPOTS } from '../world/places/spots';
 // filled the lists. The remaining marks are alternatives, not extra bodies.
 export const STAFF_MARKS = [
   'saloon-bar', 'saloon-cards', 'sheriff-floor', 'guns-bench', 'store-stock',
-  'telegraph-bench', 'fitch-pump', 'joiner-trestles', 'saloon-rail', 'livery-yard', 'street-wagon',
+  'telegraph-bench', 'fitch-pump', 'joiner-trestles', 'saloon-rail', 'livery-yard', 'street-wagon', 'street-wagon-tail',
 ] as const;
 export function roomStaff(): ShopWorkers | undefined {
   if (!WORK_SPOTS.saloon.length) return;
@@ -44,7 +45,7 @@ export class ShopWorkers {
     }
   }
 
-  update(parent: Object3D, eye: Vector3, dt: number, fighting: boolean): void {
+  update(parent: Object3D, eye: Vector3, dt: number, fighting: boolean, alarm?: StreetAlarm): void {
     let built = false;
     for (let i=0; i<this.marks.length; i++) {
       const spot = this.marks[i];
@@ -81,7 +82,9 @@ export class ShopWorkers {
         built = true;
       }
       person.root.visible = true;
-      if (!fighting) person.anim.update(dt, eye);
+      // Hold the job clock and both tool grips while the worker ducks.
+      person.anim.shelter = alarm;
+      if (!fighting || alarm) person.anim.update(alarm ? 0 : dt, alarm ? undefined : eye);
     }
   }
 }

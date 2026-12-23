@@ -176,7 +176,9 @@ export function platformFloor(d: Dresser, f: Frame, s0: number): void {
   for (let i = -6; i <= 6; i++) {
     const q = trackFrame(s0 + i * 2.2);
     const joint = i % 2 !== 0;
-    d.solid(q.x, q.z, q.yaw, q.y, mid, Y - 0.15 - (joint ? 0.004 : 0), 0, wide - (joint ? 0.05 : 0), 0.15, joint ? 1.0 : 2.4);
+    // (the last at each end is the line's edge alone: behind it the boards stop square, and the wing below is their floor)
+    if (Math.abs(i) === 6) d.solid(q.x, q.z, q.yaw, q.y, (edge - 5.3) / 2, Y - 0.15, 0, (edge + 5.3) / 2, 0.15, 2.4);
+    else d.solid(q.x, q.z, q.yaw, q.y, mid, Y - 0.15 - (joint ? 0.004 : 0), 0, wide - (joint ? 0.05 : 0), 0.15, joint ? 1.0 : 2.4);
   }
   d.solid(f.x, f.z, f.yaw, f.y, -5.5, Y - 0.156, 0, 0.8, 0.15, z1 + 0.2);
   // the wings, out past the yard

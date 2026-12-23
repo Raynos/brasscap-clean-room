@@ -232,9 +232,8 @@ export class Train implements System {
     this.vehicles[0]!.node.add(beam);
     this.lamp = lights.add(new THREE.Vector3(), 0xffc470, 26, { priority: 2 });
     this.fire = lights.add(new THREE.Vector3(0, -9999, 0), 0xff882f, 1.65, { flicker: 0.32, ttl: 60, life: 60, intensity: 0.37 });
-    // (a pale flame: at a deep orange, ivory teeth and a cream coat were both the colour of the mark on the
-    // roof. Not under 24 m of reach: a phone bakes smaller lasting lamps where they first stand, light.ts `pooled`)
-    this.lantern = lights.add(new THREE.Vector3(0, -9999, 0), 0xe0b68a, 24, { priority: 2, flicker: 0.12 });
+    // (a pale flame: at a deep orange, ivory teeth and a cream coat were both the colour of the mark on the roof)
+    this.lantern = lights.add(new THREE.Vector3(0, -9999, 0), 0xe0b68a, 24, { priority: 2, flicker: 0.12, moves: true });
 
     // hop aboard from the trackside, the platform, or a horse
     for (let i = 0; i < this.vehicles.length; i++) {
@@ -738,6 +737,10 @@ export class Train implements System {
       v.body.setTranslation(_t3, false);
       v.body.setRotation(this.quat(v.tyaw), false);
     }
+    // (the lens sweeps after this, from where he is now: physics.ts `lead`)
+    const his = this.riding ?? this.airborneFrom;
+    if (his && this.settled) g.physics.lead.subVectors(his.tpos, his.pos);
+    else g.physics.lead.set(0, 0, 0);
     if (!this.settled) {
       // first frame: nothing to interpolate from
       this.settled = true;
@@ -805,9 +808,13 @@ export class Train implements System {
     this.lanternK += ((under ? 1 : 0) - this.lanternK) * Math.min(1, dt * 2.5);
     if (car && this.lanternK > 0.02) {
       // (at roof height, not above it: over the rider's head it would be up in the rock of a low bore)
+      // (held for a set piece it is a small flame that lights who stands by it: at its full reach it dyed the walls,
+      // the roof and a silver beast all one orange, and the warning on the roof was lost in it)
+      this.lantern.radius = this.lanternAt ? 9 : 24;
+      this.lantern.color.setHex(this.lanternAt ? 0xffb060 : 0xe0b68a);
       if (this.lanternAt) this.lantern.pos.copy(this.lanternAt);
-      else this.toWorld(car, _v.set(0, 4.8, 0), this.lantern.pos);
-      this.lantern.intensity = this.lanternK * (this.lanternAt ? 1.5 : 2.1);
+      else this.toWorld(car, _v.set(0, 4.8, 3.4), this.lantern.pos); // (not at mid car: it burned whoever stood there)
+      this.lantern.intensity = this.lanternK * (this.lanternAt ? 1 : 2.1);
     } else this.lantern.pos.set(0, -9999, 0);
 
     // ---- sound (the wheels and the engine are src/audio/train.ts's: the bridge tells it where she is)

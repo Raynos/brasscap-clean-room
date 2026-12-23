@@ -17,7 +17,7 @@ import { makeLit } from '../../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, castsFarOnly, castsStatic } from '../../render/shadows';
 import { inRock, mesaHidden, rockSeen, storey } from '../cull-logic';
 import { smallBase } from '../small';
-import { PIECES, levelOf, packsLoaded, type PieceDef } from './packs';
+import { PIECES, detailReady, levelOf, packRevision, packsLoaded, type PieceDef } from './packs';
 import { DENSE, PrintPage } from './prints';
 
 export interface Quality {
@@ -30,7 +30,7 @@ export interface Quality {
   /** How dark the shade under a piece is (a tier that works out occlusion needs less). */
   shade: number;
 }
-const PHONE: Quality = { reach: 1, tris: 46000, corners: 72000, shade: 0.62 };
+const PHONE: Quality = { reach: 1, tris: 46000, corners: 120000, shade: 0.62 };
 const DESKTOP: Quality = { reach: 2, tris: 210000, corners: 260000, shade: 0.4 };
 
 export interface PlaceOpts {
@@ -118,6 +118,15 @@ export class Stretches {
     this.free.splice(i, 1, ...parts);
     return true;
   }
+  /** Move into the adjacent gap. The source and destination may overlap. */
+  slide(at: number, n: number, right: boolean): number {
+    const gap = this.free.find(([a, len]) => right ? a === at + n : a + len === at);
+    if (!gap) return at;
+    const to = right ? at + gap[1] : gap[0];
+    this.give(at, n);
+    if (!this.claim(to, n)) throw Error('Lost a stretch while closing a gap');
+    return to;
+  }
   clear(): void {
     this.free = [[0, this.size]];
   }
@@ -196,11 +205,10 @@ export class PackField {
   private near: Placed[] = [];
   /** Not all of it could be written at the last look, or it was made before the view was known: look again. */
   private owing = false;
+  private detail = -1;
 
   /** Everything lettered, on one page and in one draw. */
-  readonly prints = new PrintPage();
-
-  constructor(private d: Dresser) {
+  constructor(private d: Dresser, readonly prints = new PrintPage()) {
     this.prints.setDensity(smallBase.per > 500 ? DENSE.desktop : DENSE.phone);
   }
 
@@ -290,8 +298,10 @@ export class PackField {
     this.cast();
     const n = this.q.corners;
     this.room = new Stretches(n);
+    // DynamicDrawUsage forces a full upload on every unchanged pass in
+    // Three r188. All writes here already mark their ranges and version.
     const dyn = <T extends THREE.BufferAttribute>(a: T): T => {
-      a.setUsage(THREE.DynamicDrawUsage);
+      a.setUsage(THREE.StreamDrawUsage);
       return a;
     };
     this.pos = dyn(new THREE.BufferAttribute(new Float32Array(n * 3), 3));
@@ -406,8 +416,8 @@ export class PackField {
     const n = PackField.SHADES * 12;
     this.shadePos = new THREE.BufferAttribute(new Float32Array(n * 3), 3);
     this.shadeCol = new THREE.BufferAttribute(new Float32Array(n * 4), 4);
-    this.shadePos.setUsage(THREE.DynamicDrawUsage);
-    this.shadeCol.setUsage(THREE.DynamicDrawUsage);
+    this.shadePos.setUsage(THREE.StreamDrawUsage);
+    this.shadeCol.setUsage(THREE.StreamDrawUsage);
     // four corners at full dark, and round them eight out where it is gone
     const idx: number[] = [];
     for (let s = 0; s < PackField.SHADES; s++) {
@@ -497,9 +507,16 @@ export class PackField {
   }
 
   // ------------------------------------------------------------ the picture
-  private want(p: Placed, dist: number, k: number): number {
+  private want(p: Placed, dist: number, k: number, seen: boolean): number {
+    // Preserve the first five metres even in town. Only a view too dense
+    // to hold that circle alone (e.g. a warehouse of crates) can shrink it.
+    const close = 5 * Math.min(1, k / 0.15);
     const q = this.q.reach * k;
-    if (dist < reachOf(p.def, 0, p.r) * q) return 0;
+    if (dist < close) return detailReady(p.name) ? 0 : 1;
+    // Spend spare corners on the next turn, never at the expense of what
+    // is in the picture. The view already includes an eleven-degree margin.
+    if (!seen && dist > reachOf(p.def, 2, p.r) * q) return -1;
+    if (dist < reachOf(p.def, 0, p.r) * q) return detailReady(p.name) ? 0 : 1;
     if (dist < reachOf(p.def, 1, p.r) * q) return 1;
     return dist < reachOf(p.def, 2, p.r) * this.q.reach ? 2 : -1;
   }
@@ -512,7 +529,8 @@ export class PackField {
     if (!this.mesh) return;
     const moved = this.was.distanceToSquared(cam) > 0.8 * 0.8;
     const turned = this.eye.known && this.looked.dot(this.eye.dir) < Math.cos(THREE.MathUtils.degToRad(7));
-    if (!moved && !turned && !this.owing) return;
+    if (!moved && !turned && !this.owing && this.detail === packRevision()) return;
+    this.detail = packRevision();
     this.owing = !this.eye.known;
     this.was.copy(cam);
     this.looked.copy(this.eye.dir);
@@ -548,36 +566,49 @@ export class PackField {
     // draw the levels in until the view keeps to its count
     let k = 1;
     let tris = 0;
-    for (let pass = 0; pass < 12; pass++) {
+    const target: number[] = [];
+    for (let pass = 0; pass < 24; pass++) {
       tris = 0;
       let corners = 0;
       for (let i = 0; i < near.length; i++) {
-        const w = this.want(near[i]!, dist[i]!, k);
+        const w = this.want(near[i]!, dist[i]!, k, seen[i]!);
+        target[i] = Math.min(w, near[i]!.def.levels.length - 1);
         if (w < 0) continue;
         const l = near[i]!.def.levels[Math.min(w, near[i]!.def.levels.length - 1)]!;
         corners += l[1]!;
         if (seen[i]) tris += l[3]! / 3;
       }
       if (tris <= this.q.tris && corners <= this.q.corners * 0.9) break;
-      k *= 0.85;
+      if (pass < 23) k *= 0.85;
     }
-    // write what changed: what is in view first
-    let written = 0;
-    const order = near.map((_, i) => i).sort((a, b) => Number(seen[b]) - Number(seen[a]) || dist[a]! - dist[b]!);
-    for (const i of order) {
-      const p = near[i]!;
-      let w = this.want(p, dist[i]!, k);
-      if (w >= 0) w = Math.min(w, p.def.levels.length - 1);
+    // Give space back before asking for more. Within each pass the things
+    // in view go first, nearest first.
+    const shrink: number[] = [], grow: number[] = [];
+    for (let i = 0; i < near.length; i++) {
+      const p = near[i]!, w = target[i]!;
       if (w === p.lod) continue;
+      if (w < 0) { this.drop(p); continue; }
       // (a step coarser is worth waiting for: a piece on the line does not go back and forth)
       if (p.lod >= 0 && w === p.lod + 1 && dist[i]! < reachOf(p.def, p.lod, p.r) * this.q.reach * k * 1.12) continue;
+      (p.lod >= 0 && w > p.lod ? shrink : grow).push(i);
+    }
+    const first = (a: number, b: number) => Number(seen[b]) - Number(seen[a]) || dist[a]! - dist[b]!;
+    let written = 0;
+    let blocked: Placed | undefined;
+    for (const i of [...shrink.sort(first), ...grow.sort(first)]) {
+      const p = near[i]!, w = target[i]!;
       // no more than a few thousand corners a look, unless a piece in view has nothing at all
       if (written > 14000 && (p.lod >= 0 || !seen[i])) {
         this.owing = true;
         continue;
       }
       written += this.write(p, w);
+      if (p.lod !== w && levelOf(p.name, w)) {
+        this.owing = true;
+        if (!blocked && this.room.left + p.n >= p.def.levels[w]![1]!) blocked = p;
+      }
     }
+    if (blocked && written < 14000) written += this.compact(blocked, 14000 - written);
     this.stat.written = written;
     // the triangles in view, one after another
     const out = this.idx.array as Uint32Array;
@@ -606,6 +637,31 @@ export class PackField {
     this.stat.squeeze = k;
     this.layShades(cam);
     this.prints.show((o) => this.placed[o]!.lod >= 0 && this.placed[o]!.lod < 2);
+  }
+
+  /** Close holes incrementally, before making this look's indices. Copy
+   * already transformed corners, including their packed colour bits. */
+  private compact(blocked: Placed, limit: number): number {
+    // Pack towards both ends so the hole meets the old shape. Its own
+    // corners may be needed for the larger replacement to fit.
+    const held = this.near.filter(p => p.lod >= 0 && p !== blocked).sort((a, b) => a.at - b.at);
+    let left = 0, right = held.length - 1, moved = 0;
+    while (left <= right) {
+      const up = blocked.lod >= 0 && held[right]!.at > blocked.at;
+      const p = up ? held[right--]! : held[left++]!;
+      if (moved + p.n > limit) break;
+      const to = this.room.slide(p.at, p.n, up);
+      if (to === p.at) continue;
+      for (const b of [this.pos, this.nrm, this.grn, this.col]) {
+        const stride = b.itemSize;
+        b.array.copyWithin(to * stride, p.at * stride, (p.at + p.n) * stride);
+        b.addUpdateRange(to * stride, p.n * stride);
+        b.needsUpdate = true;
+      }
+      p.at = to;
+      moved += p.n;
+    }
+    return moved;
   }
 
   private drop(p: Placed): void {

@@ -56,6 +56,19 @@
 #ui .paper .bags .slotb.empty .it { border: 1px dashed #a57045; background: #2b160d88; }
 #ui .paper .bags .slotb.on .it { outline: 3px solid #ffe59b; }
 
+/* Leave the pockets reachable above the item on the flap. The two halves
+   scroll independently, even with all the extra saddle rolls fitted. */
+#ui.portrait .pn-split.bags.sel .pn-dscrim { background: transparent; pointer-events: none; }
+#ui.portrait .bags.sel .pn-list { flex: 0 1 42%; }
+#ui.portrait .bags.sel .pn-detail { height: 55%; max-height: 55%; box-shadow: 0 -4px 10px #13070488; }
+#ui.portrait .bags.sel .pn-detail > .pn-scroll { flex: 1; }
+#ui.portrait .bags .pn-dfoot .pb { padding-inline: 10px; white-space: normal; }
+#ui:is(.portrait,.desktop) .bags .cd-head .it.big {
+  width: clamp(88px, 27vw, 128px);
+  height: clamp(88px, 27vw, 128px);
+}
+#ui.landscape .pn .bags .cd-head .it.big { width: 78px; height: 78px; }
+
 /* Ruled counter ledger. Keep the tiles on leather, amounts in the outer column. */
 #ui .pn .gun-fits {
   height: 100%;
@@ -182,10 +195,11 @@
   width: 90%;
   aspect-ratio: 1;
   background: var(--item-sheet) no-repeat;
-  background-size: 600% 500%;
+  background-size: 600% var(--item-height);
   pointer-events: none;
 }
 #ui[data-items="ready"] .painting + .ic,
 #ui[data-items="ready"] .rw-m .painting + .cn .ic { display: none; }
+#ui[data-items="ready"] .painting.sombrero { background: url('./sombrero.svg?inline') center / contain no-repeat; }
 #ui[data-items="ready"] .rw-m .painting { width: 27px; vertical-align: middle; margin-right: 4px; }
 #ui .ct-row .it { width: 40px; height: 40px; }

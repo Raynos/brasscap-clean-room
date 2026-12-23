@@ -37,6 +37,7 @@ import {
   markerLook,
   recordWorldScript,
   arriving,
+  hidePlaces,
   regionWarning,
   REGION_NAMES,
   RegionMap,
@@ -50,6 +51,7 @@ import { Chat } from './chat';
 import { Daily } from './daily';
 import { RpgProps } from './props';
 import { Tags, type Tag } from './tags';
+import { Waymark } from '../../ui/map/waymark';
 import { Tracker } from './tracker';
 
 /** Where the bounty board stands on Main Street (src/world/places/brasscap.ts). */
@@ -98,6 +100,7 @@ export class Rpg implements System {
   private boardMk: MarkerLook = { glyph: '', tone: 'grey' };
   private readonly boardPos: THREE.Vector3;
   private readonly tracker: Tracker;
+  private readonly waymark = new Waymark();
   private readonly autosave: Autosave | null;
   private readonly fadeEl: HTMLElement;
   private readonly miniCtx: CanvasRenderingContext2D | null;
@@ -167,6 +170,7 @@ export class Rpg implements System {
       state: st,
       quests: this.quests,
       terrain: g.terrain,
+      locomotive: () => g.train?.loco,
       player: g.player,
       onOpenChange: () => this.syncPause(),
       travel: (id) => this.travel(id),
@@ -371,6 +375,7 @@ export class Rpg implements System {
     this.quests.update(dt, pl.pos);
     if (this.quests.revision !== this.rev) this.refresh();
     this.npcs.update(dt);
+    this.down(dt);
     this.holdTalk();
     this.town.update(dt);
     this.chat.update(dt);
@@ -384,14 +389,14 @@ export class Rpg implements System {
     if (this.placeT <= 0) {
       this.placeT = 0.25;
       // (half the canyon goes by in the opening's dark: none of it is found from there)
-      if (!g.story?.opening.on) {
+      if (!this.placesHidden()) {
         if (this.canArrive()) this.checkDiscovery();
         this.checkRegion();
         this.readyTalk();
       }
     }
     // the places found on a walk are said in one line, once the walk has gone a few seconds without another
-    if (this.found.length) {
+    if (this.found.length && !this.placesHidden()) {
       this.foundT += dt;
       this.foundAge += dt;
       if (this.foundT > FOUND_QUIET || this.foundAge > FOUND_MAX) this.sayFound();
@@ -457,6 +462,18 @@ export class Rpg implements System {
   private talkHurt = false;
   private talkFight = false;
 
+  /** Asked for from the saddle: it begins when the drifter's feet are on the ground, or soon after. */
+  private getDown: { to: NpcActor; chained: boolean; left: number } | null = null;
+  private down(dt: number): void {
+    const d = this.getDown;
+    if (!d) return;
+    const pl = this.game.player;
+    d.left -= dt;
+    if (d.left > 0 && (this.game.horse?.mounted || pl.mode !== 'move' || !pl.grounded)) return;
+    this.getDown = null;
+    if (!this.game.horse?.mounted && !this.game.state.dead) this.talkTo(d.to, d.chained);
+  }
+
   /** A talk holds the drifter; the world carrying the two apart, a blow or a new fight ends it. */
   private holdTalk(): void {
     const a = this.talkWith;
@@ -485,6 +502,12 @@ export class Rpg implements System {
     // (nor in a scene: one that breaks in on a talk ends it, and the next job is not offered behind it)
     if (this.panels.isOpen || input.heldBy('scene')) return;
     const g = this.game;
+    if (g.horse?.mounted) {
+      // out of the saddle first, and then the talk: from up there her head is in the picture
+      g.horse.dismount();
+      this.getDown = { to: a, chained, left: 1.2 };
+      return;
+    }
     const id = a.def.id;
     this.npcs.beginTalk(a, chained);
     const conv = buildConversation(this.quests, id, g.state.level);
@@ -639,12 +662,18 @@ export class Rpg implements System {
     this.fadeEl.classList.toggle('on', on);
   }
 
+  private placesHidden(): boolean {
+    const g = this.game;
+    return hidePlaces(!!g.story?.opening.on, !!g.story?.director.scene, !!g.train?.scripted, this.quests.objectiveIndex('mq01') === 0);
+  }
+
   private canArrive(): boolean {
     const g = this.game;
     return arriving(g.player.grounded, !!g.horse?.mounted, !!g.train?.riding, !!g.rides?.lifts.some(l => l.riding));
   }
 
   private checkRegion(now = false): void {
+    if (this.placesHidden()) return;
     const id = this.regions.at(this.game.player.pos);
     const pos = this.game.player.pos;
     const firstLift = id === 'sorrow' && Math.hypot(pos.x - 264, pos.z - 206) < 70 &&
@@ -712,8 +741,18 @@ export class Rpg implements System {
     }
   }
 
+  private hidingPlaces = false;
+
   private uiUpdate(dt: number): void {
     const g = this.game;
+    const hidden = this.placesHidden();
+    if (hidden && !this.hidingPlaces) {
+      g.hud.dropBanners(b => !!b.soft && (isRegionCard(b) || POIS.some(p => p.name === b.title)));
+      g.hud.setRegion('');
+      this.pendingN = 0;
+      this.inTransit = true;
+    }
+    this.hidingPlaces = hidden;
     // whoever is asking goes on living while the world waits for the answer
     if (this.pausedByUs && this.talkWith) {
       this.npcs.keep(this.talkWith, dt);
@@ -733,6 +772,8 @@ export class Rpg implements System {
     const p = g.player.pos;
     this.boardTag.dist = Math.abs(p.y - this.boardPos.y) > 30 ? Infinity : Math.hypot(p.x - this.boardPos.x, p.z - this.boardPos.z);
     this.tags.update(g.gfx.camera);
+    const guiding = !this.pausedByUs && !g.story?.director.scene && !g.mobs.inCombat && !g.train?.riding;
+    this.waymark.project(g.hud.root, g.gfx.camera, guiding ? this.panels.walkingAim : undefined);
 
     this.miniT -= dt;
     if (this.miniT <= 0 && this.miniCtx && !this.pausedByUs) {

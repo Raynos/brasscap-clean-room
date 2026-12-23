@@ -143,7 +143,7 @@ def coat(t, colour, level=0, cut=None):
         h = step(.98, .60, F[:, 1]) if cut else step(.93, .54, F[:, 1])  # (the seat of it stays with the hips: the tails part low down, not at the belt)
         f = np.tile(step(.75, .05, back), k + 1) * .5  # (the front edge goes half way with its tail, so no cloth is drawn out between them)
         l2 = step(.80, .50, F[:, 1])
-        w = np.zeros((len(F), 27))
+        w = np.zeros((len(F), 28))
         w[:, HIPS] = 1 - h
         w[:, COAT_L if s > 0 else COAT_R] = h * f
         w[:, TAIL_L if s > 0 else TAIL_R] = h * (1 - f) * (1 - l2)
@@ -151,7 +151,7 @@ def coat(t, colour, level=0, cut=None):
         shade = np.concatenate(shade)
         if s < 0:
             rows = rows[:, ::-1]
-            w = w.reshape(k + 1, n + 1, 27)[:, ::-1].reshape(-1, 27)
+            w = w.reshape(k + 1, n + 1, 28)[:, ::-1].reshape(-1, 28)
             shade = shade.reshape(k + 1, n + 1)[:, ::-1].ravel()
         out.append(sheet(rows, colour, weave, .92, t, both=True, shade=shade, W=w))
     if cut:
@@ -279,7 +279,7 @@ def satchel(t, over, colour, brass, level=0, size=(.104, .092, .044), y=.950, ke
         rows.append(globe.at(d + across * (.046 * h / np.linalg.norm(globe.at(d) - globe.c, axis=1))[:, None], o))  # (as broad low down as on the shoulder)
         shade.append(np.full(n + 1, c))
     F = np.array(rows).reshape(-1, 3)
-    W = np.zeros((len(F), 27))
+    W = np.zeros((len(F), 28))
     c, s = step(1.16, 1.34, F[:, 1]), step(1.10, .98, F[:, 1])
     W[:, CHEST], W[:, HIPS], W[:, SPINE] = c, s * (1 - c), (1 - s) * (1 - c)
     q = sheet(rows, colour * .85, 'leather', .55, t, loop=True, shade=np.concatenate(shade), W=W)

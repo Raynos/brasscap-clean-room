@@ -17,9 +17,11 @@ import { makeFolk, type Folk, type Level } from '../chars/folk/folk';
 import { lights } from '../render/lit';
 import { castsDynamic } from '../render/shadows';
 import { buildWeapon } from '../chars/weapons';
+import { B } from '../chars/skeleton';
 import { BodyDraw } from '../game/body-draw';
 import { BACK, DRAW } from '../game/hands-logic';
 
+const OFF = new THREE.Vector3(0.3, 0.02, 0.05);
 const DEG = Math.PI / 180;
 /** where people stand: x, z, the compass bearing the camera looks from, and for a place under a roof a height to drop them from */
 export const SPOTS: Record<string, { x: number; z: number; from: number; y?: number }> = {
@@ -155,6 +157,8 @@ export async function people(): Promise<PeoplePage> {
       g.fly = [cx, cy, cz, Math.atan2(look.x - cx, look.z - cz) / DEG, Math.atan2(look.y - cy, Math.hypot(look.x - cx, look.z - cz)) / DEG, fov];
       cam.position.set(cx, cy, cz);
       g.player.human.root.visible = false;
+      // (the hat held out to one side, to look at what is under it)
+      if (q.get('hat') === 'off') for (const f of folks) f.rig.bones[B.hat]!.position.copy(f.rig.rest[B.hat]!).add(OFF);
       for (const f of folks) f.update(dt, cam, q.get('gaze') === '0' ? null : cam.position);
     },
   };

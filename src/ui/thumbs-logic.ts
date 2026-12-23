@@ -203,7 +203,7 @@ export const WHEEL: readonly { id: WheelId; act: Action; at: number; label: stri
   { id: 'holster', act: 'holster', at: 0, label: 'Gun' },
   { id: 'lariat', act: 'lariat', at: Math.PI / 3, label: 'Rope' },
   { id: 'dynamite', act: 'dynamite', at: (2 * Math.PI) / 3, label: 'Dynamite' },
-  { id: 'mount', act: 'mount', at: Math.PI, label: 'Horse' },
+  { id: 'mount', act: 'mount', at: Math.PI, label: 'Mount' },
   { id: 'reload', act: 'reload', at: (4 * Math.PI) / 3, label: 'Reload' },
   // (only for whoever carries two guns)
   { id: 'swap', act: 'ranged', at: (5 * Math.PI) / 3, label: 'Other gun' },
@@ -218,8 +218,19 @@ export const WHEEL_AT = {
   slow: 0.3,
 } as const;
 
-/** The thing a thumb slid `dx`, `dy` px points at, or null: not far enough, or nothing there to use. */
-export function wheelPick(dx: number, dy: number, usable: (id: WheelId) => boolean): WheelId | null {
+/** Picture centres relative to this finger's starting point, in CSS pixels. */
+export type WheelTarget = { id: WheelId; x: number; y: number };
+
+export function wheelPick(dx: number, dy: number, usable: (id: WheelId) => boolean, targets: readonly WheelTarget[] = []): WheelId | null {
+  // The ring is inset from the edge. Sliding onto a picture beats a flick
+  // direction, even when that picture is disabled (never take its neighbour).
+  let hit: WheelId | null = null;
+  let near = WHEEL_AT.item / 2;
+  for (const t of targets) {
+    const dist = Math.hypot(t.x - dx, t.y - dy);
+    if (dist <= near) { hit = t.id; near = dist; }
+  }
+  if (hit) return usable(hit) ? hit : null;
   if (Math.hypot(dx, dy) < WHEEL_AT.slide) return null;
   const a = Math.atan2(dx, -dy);
   for (const w of WHEEL) {
