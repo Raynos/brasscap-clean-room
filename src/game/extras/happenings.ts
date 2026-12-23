@@ -445,7 +445,7 @@ export class Happenings {
     const w = run.def.waves![run.wave]!;
     run.phase = 1;
     run.pause = RAID_WARN;
-    bus.emit('toast', { text: w.call, kind: 'warn' });
+    bus.emit('script', { key: 'shout', value: w.call });
     this.g.sound.cue('bell_toll', run.site);
   }
 

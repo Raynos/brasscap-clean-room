@@ -167,7 +167,13 @@ it('the raid comes in waves from both ends: shouted first, the next when one man
   const came: number[] = [];
   let t = 0;
   let won = false;
-  bus.on('toast', () => calls.push(t));
+  // (Mags's own voice, by line: story/script.ts)
+  const said: unknown[] = [];
+  bus.on('script', ({ key, value }) => {
+    if (key !== 'shout') return;
+    calls.push(t);
+    said.push(value);
+  });
   type Man = { dead: boolean; left: number; hp: number; dist: number; aggro: boolean; alerted: boolean; home: { x: number; y: number; z: number }; wpos: Vector3 };
   const run = { def, wave: 0, phase: 0, pause: 0, n: 0, left: 180, need: 0, mobs: [] as Man[], site: { x: 0, y: 0, z: 0 } };
   const h = Object.assign(Object.create(Happenings.prototype), {
@@ -192,5 +198,6 @@ it('the raid comes in waves from both ends: shouted first, the next when one man
   expect(run.mobs.length).toBe(12);
   expect(most).toBeLessThanOrEqual(5);
   expect(came.length).toBe(3);
+  expect(said).toEqual(['14.01', '14.02', '14.03']);
   came.forEach((at, i) => expect(at - calls[i]!, `wave ${i + 1}`).toBeGreaterThanOrEqual(3.8));
 });
