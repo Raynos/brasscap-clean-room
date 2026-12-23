@@ -119,6 +119,9 @@ try {
         window.__storm = ${!!s.storm || STORM};
         if (hap && !window.__stormHook) { window.__stormHook = 1; const u = hap.update.bind(hap); hap.update = (dt) => { u(dt); hap.storm = window.__storm ? 1 : 0; }; }
         if (hap) { hap.nextAuto = Infinity; }
+        // (a new game's canyon floor lies in the opening's own storm until the first ride up)
+        const op = g.story?.opening;
+        if (op && !op.on && !window.__calm) { window.__calm = 1; if (op.rain) op.storm(false); op.update = () => {}; }
         const G = g.gfx, sh = G.shadows;
         if (!sh.__hook) { const p0 = sh.place.bind(sh); sh.place = (t, ...r) => { p0(t, ...r); if (t.def.radius > 0) sh.__near = 1; }; sh.__hook = 1; }
         const frame = () => new Promise((r) => requestAnimationFrame(r));

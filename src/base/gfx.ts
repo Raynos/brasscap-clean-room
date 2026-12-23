@@ -14,7 +14,7 @@
 import * as THREE from 'three/webgpu';
 import {
   Fn, If, Loop, attribute, builtinAOContext, cameraPosition, clamp, dot, float, fract, length, log2, max, mix, mrt, normalView, output, packNormalToRGB, pass,
-  positionGeometry, positionWorld, pow, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
+  positionGeometry, positionLocal, positionWorld, pow, sample, screenCoordinate, screenUV, sin, smoothstep, texture, uniform, unpackRGBToNormal, vec2, vec3, vec4, velocity,
 } from 'three/tsl';
 import { ClusteredLighting } from 'three/addons/lighting/ClusteredLighting.js';
 import { bloom } from 'three/addons/tsl/display/BloomNode.js';
@@ -71,7 +71,9 @@ export function pickTier(): Tier {
       maxDpr: 2,
       shadows: [
         // the near map holds what stands within 40 m of the drifter toward the sun (?reach=0: all of it)
-        { radius: 40, size: 2048, every: 2, bias: -0.0004, normalBias: 0.06, reach: Number(q.get('reach') ?? 40), behind: 60, moving: q.has('onemap') ? 0 : 1536 },
+        // (a bias of 6 cm toward the sun: at 22 a rafter's shadow began a hand below the rafter, and a
+        // porch beam wore a row of loose smudges. 32 m round the drifter, a texel is 3 cm.)
+        { radius: 32, size: 2048, every: 2, bias: -0.06 / 559, normalBias: 0.05, reach: Number(q.get('reach') ?? 40), behind: 60, moving: q.has('onemap') ? 0 : 1536 },
         { radius: 0, size: 2048, every: 0, bias: -0.0006, normalBias: 0.6 },
       ],
       screen: 'none',
@@ -85,7 +87,7 @@ export function pickTier(): Tier {
     shadows: [
       // (each near map holds the casters close by, and reads the zone map for the cliffs beyond: that
       // is what lets the evening glow tell a post's shadow from a mesa's, see SunShadowNode)
-      { radius: 24, size: 2048, every: 1, bias: -0.0003, normalBias: 0.04, reach: 40, behind: 60, moving: q.has('onemap') ? 0 : 1536 },
+      { radius: 24, size: 2048, every: 1, bias: -0.05 / 559, normalBias: 0.04, reach: 40, behind: 60, moving: q.has('onemap') ? 0 : 1536 },
       { radius: 100, size: 2048, every: 5, bias: -0.0004, normalBias: 0.14, reach: 70, behind: 110 },
       { radius: 0, size: 4096, every: 0, bias: -0.0006, normalBias: 0.45 },
     ],
@@ -379,13 +381,16 @@ export class BaseGfx {
     g.rotateX(-Math.PI / 2);
     g.translate(0, 0, 0.5);
     g.setAttribute('k', new THREE.InstancedBufferAttribute(new Float32Array(16), 1));
+    g.setAttribute('bow', new THREE.InstancedBufferAttribute(new Float32Array(16), 1));
     const m = new THREE.MeshBasicNodeMaterial({ transparent: true, depthWrite: false });
-    m.colorNode = vec3(0.05, 0.02, 0.05);
+    m.colorNode = vec3(0.06, 0.02, 0.05);
     const z = positionGeometry.z;
+    // bent to the ground at its middle too: laid straight, a hump of ground cut it off short
+    m.positionNode = positionLocal.add(vec3(0, attribute('bow', 'float').mul(z).mul(float(1).sub(z)).mul(4), 0));
     // (narrow at the boots, broad at the shoulder, softer all the way out)
     const side = positionGeometry.x.abs().mul(2);
     const edge = mix(float(0.42), float(0.72), smoothstep(0, 0.6, z));
-    m.opacityNode = float(1).sub(smoothstep(edge.mul(float(1).sub(z.mul(0.7).add(0.25))), edge.add(z.mul(0.2)), side)).mul(float(1).sub(smoothstep(0.35, 1, z))).mul(smoothstep(0, 0.04, z)).mul(attribute('k', 'float'));
+    m.opacityNode = float(1).sub(smoothstep(edge.mul(float(0.3).sub(z.mul(0.3))), edge.add(z.mul(0.25)).add(0.06), side)).mul(float(1).sub(smoothstep(0.08, 0.95, z))).mul(smoothstep(0, 0.04, z)).mul(attribute('k', 'float'));
     m.polygonOffset = true;
     m.polygonOffsetFactor = -3;
     m.polygonOffsetUnits = -3;
@@ -397,10 +402,10 @@ export class BaseGfx {
     return mesh;
   })();
   /** By body: how much of its shade in the lee is laid now, and what it is easing to. */
-  private leeOf = new Map<number, { k: number; to: number; due: number; rise: number }>();
+  private leeOf = new Map<number, { k: number; to: number; due: number; rise: number; bow: number }>();
   private placeLee(n: number, id: number, x: number, y: number, z: number, half: number, fade: number): void {
     let l = this.leeOf.get(id);
-    if (!l) this.leeOf.set(id, (l = { k: 0, to: 0, due: 0, rise: 0 }));
+    if (!l) this.leeOf.set(id, (l = { k: 0, to: 0, due: 0, rise: 0, bow: 0 }));
     const L = 6;
     const h = Math.hypot(SUN_DIR.x, SUN_DIR.z);
     const dx = -SUN_DIR.x / h;
@@ -410,9 +415,14 @@ export class BaseGfx {
       l.due = this.stat.frames + 14 + (id % 5);
       // (a mesa's shade by the line the sun reaches down to: the ray looks 40 m, and most of the
       // country in shade has its mesa further off than that)
-      l.to = skyAtPoint(_footP.set(x, y + 1, z)) > 0.25 && (inMesaShade(x, y, z) || this.sunBlocked?.(_footP.set(x, y + 0.45, z))) ? 1 : 0;
-      // laid along the ground as it lies: from the feet to where its far end comes down
-      if (l.to) l.rise = THREE.MathUtils.clamp((this.floorOf?.(_footP.set(x + dx * L, y + 1.6, z + dz * L)) ?? y) - y, -1.2, 1.2);
+      // (and fainter there: the ground is dark already, and at full strength it lay like a black plank)
+      l.to = skyAtPoint(_footP.set(x, y + 1, z)) <= 0.25 ? 0 : inMesaShade(x, y, z) ? 0.6 : this.sunBlocked?.(_footP.set(x, y + 0.45, z)) ? 1 : 0;
+      // laid along the ground as it lies: from the feet, over its middle, to where its far end comes down
+      if (l.to) {
+        const fall = (t: number, most: number) => THREE.MathUtils.clamp((this.floorOf?.(_footP.set(x + dx * L * t, y + 1.6, z + dz * L * t)) ?? y) - y, -most, most);
+        l.rise = fall(1, 1.2);
+        l.bow = fall(0.5, 1) - l.rise / 2;
+      }
     }
     l.k += (l.to - l.k) * 0.12;
     const at = this.lee.geometry.attributes.k;
@@ -421,11 +431,12 @@ export class BaseGfx {
       this.lee.setMatrixAt(n, _footM.makeScale(0, 0, 0));
       return;
     }
-    const w = THREE.MathUtils.clamp(half * 2.2, 0.8, 2.6);
+    const w = THREE.MathUtils.clamp(half * 2.8, 1.15, 3);
     // x across, z along (its columns are where each axis goes)
     _footM.set(dz * w, 0, dx * L, x, 0, 1, l.rise, y + 0.035, -dx * w, 0, dz * L, z, 0, 0, 0, 1);
     this.lee.setMatrixAt(n, _footM);
-    at.setX(n, 0.62 * l.k * fade);
+    at.setX(n, 0.55 * l.k * fade);
+    this.lee.geometry.attributes.bow.setX(n, l.bow);
   }
   private placeFeet(): void {
     const cam = this.camera.position;
@@ -465,7 +476,7 @@ export class BaseGfx {
       this.lee.setMatrixAt(n++, _footM);
     }
     this.feet.instanceMatrix.needsUpdate = this.lee.instanceMatrix.needsUpdate = true;
-    k.needsUpdate = this.lee.geometry.attributes.k.needsUpdate = true;
+    k.needsUpdate = this.lee.geometry.attributes.k.needsUpdate = this.lee.geometry.attributes.bow.needsUpdate = true;
     if (this.leeOf.size > 200) this.leeOf.clear();
   }
   private eye = 1;
