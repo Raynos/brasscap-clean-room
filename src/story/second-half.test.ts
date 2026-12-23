@@ -2,6 +2,7 @@
 // Include everything visible in the set, even just outside the frustum.
 import * as THREE from 'three';
 import { describe, expect, it, vi } from 'vitest';
+import { buildHumanoid } from '../chars/humanoid';
 import { lookFor } from '../chars/looks';
 import type { Game } from '../game/game';
 import { Actor, Cast } from './actors';
@@ -84,8 +85,16 @@ function rehearsal(id: string, landed = false) {
       expect(resume).not.toHaveBeenCalled();
     }
     for (let frame = 0; d.scene && frame <= def.length * 10 + 2; frame++) {
+      // A streamed body can arrive while the lamp is held up at the wall.
+      const pim = id === 'scales' && frame === 70 ? cast.get('pim') : undefined;
+      const bail = pim?.anim.acting?.marks.lantern?.getWorldPosition(new THREE.Vector3());
+      if (pim) pim.become(buildHumanoid(lookFor('pim'), 126, true));
       cast.update(0.1);
       set.tick(d.t, 0.1);
+      if (pim) {
+        const after = pim.anim.acting?.marks.lantern?.getWorldPosition(new THREE.Vector3());
+        expect(after?.distanceTo(bail!)).toBeLessThan(0.001);
+      }
       d.update(0.1, 402 / 874);
       if (d.waiting) {
         // Even a long frame stopped at the prompt cannot make the reply.
