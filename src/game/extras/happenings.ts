@@ -502,6 +502,8 @@ export class Happenings {
 
   private tick(run: Run, dt: number): void {
     const g = this.g;
+    // Resolve the fall before a final wave or the end of the storm.
+    if (g.state.dead) return this.end(false, 'you went down');
     const p = g.player.pos;
     switch (run.def.kind) {
       case 'raid': {
@@ -587,7 +589,6 @@ export class Happenings {
     }
     run.left -= dt;
     if (run.left <= 0) return this.end(false, 'out of time');
-    if (g.state.dead) return this.end(false, 'you went down');
     if (Math.hypot(run.site.x - p.x, run.site.z - p.z) > LEAVE && run.def.kind !== 'storm') return this.end(false, 'you left it behind');
     this.hud.setLine(this.line(run));
     this.hud.setValue(formatClock(run.left));
