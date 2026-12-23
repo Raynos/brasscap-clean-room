@@ -403,7 +403,9 @@ not run for it.
 
 - Jake's picks: rich bands in the rock, "Iron" as the main theme, walnut and old
   brass guns, Fish Audio voices with a credit on screen.
-- People: every named person has a new body and face. Nobody wears an old one.
+- People: the three drifters and the named people have new bodies and faces, all
+  but Old Jubal. He, the coach's passengers and most street walkers are still the
+  old faceted ones.
 - Land: far mesas in the same bands, five grounds of their own (Stage Road,
   Boot Hill, the Needles, the Lazy K, the Sorrow's banks), every known gap in the
   rims shut, no loose rock in the air, light in the tunnels by Underhalt.
