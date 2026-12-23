@@ -84,7 +84,7 @@ export class EmptySet extends SceneSet {
     this.door = cabDoor();
     this.door.position.set(DOOR.x, DOOR.y, DOOR.z);
     this.add(this.door, node);
-    this.hand = new Hand({ skin: me.skin, sleeve: { col: me.coatCol ?? me.shirt, from: 0.1 } });
+    this.hand = new Hand({ skin: me.skin, sleeve: { col: me.coatCol ?? me.shirt, from: 0.1, to: 0.66 } });
     this.hand.root.position.set(DOOR.w - 0.115, -0.03, -0.075);
     // palm to the door, fingers round the bar of the handle, the arm coming from below and behind the lens
     this.hand.root.quaternion.setFromRotationMatrix(GRIP);
@@ -133,7 +133,6 @@ export class EmptySet extends SceneSet {
     const o = t - latch;
     this.door.visible = t >= latch && t < iron;
     this.door.rotation.y = -(0.1 * ease(o, 0.35, 0.75) + 1.05 * ease(o, 1.0, 2.6));
-    this.hand.root.visible = o < 2.4;
 
     // the train's own sway, dying away in it as the door stops
     const s = t - iron;

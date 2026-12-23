@@ -13,9 +13,11 @@ import { DeaconSet } from './deacon';
 import { DollarSet } from './dollar';
 import { EmptySet } from './empty';
 import { HandSet } from './hand';
+import { HatSet } from './hat';
 import { HobbSet } from './hobb';
 import { KnockSet } from './knock';
 import { LiftSet } from './lift';
+import { RimSet } from './rim';
 import { RiverSet } from './river';
 import { ScalesSet } from './scales';
 import { TrestleSet } from './trestle';
@@ -33,6 +35,8 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   hand: HandSet,
   river: RiverSet,
   lift: LiftSet,
+  hat: HatSet,
+  rim: RimSet,
   dollar: DollarSet,
   deacon: DeaconSet,
   ledger: BellSet,

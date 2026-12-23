@@ -15,6 +15,7 @@ import { REGION_BANDS, REGION_NAMES, SCRIPT_SPOTS } from '../game/rpg/logic';
 import { RECAP_FLAG } from '../game/rules/migrate-v3';
 import { input } from '../input';
 import { hintDevice } from '../ui/hint-device';
+import { Blocks } from '../world/blocks';
 import { poi } from '../world/pois';
 import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
@@ -43,6 +44,7 @@ import { FALLS, KNOCK } from './sets/marks';
 import { inNave } from './sets/deacon';
 import { hatLies } from './sets/dollar';
 import { onLanding } from './sets/hobb';
+import { WAITS } from './sets/hat';
 import type { SceneSet } from './sets/set';
 
 const _v = new THREE.Vector3();
@@ -61,6 +63,11 @@ class GameLens implements Lens {
   show(p: Pose, cut: boolean, o: Look = {}): void {
     // (camera.ts opens a shot whole on the first frame it sees a new object)
     if (cut || !this.shot) this.shot = { rank: 'scene', from: new THREE.Vector3(), subject: new THREE.Vector3(), fixed: true };
+    if (cut) {
+      // (what is drawn is picked before the camera is posed: for the new place, not the last one)
+      this.g.gfx.camera.position.copy(p.pos);
+      Blocks.cut();
+    }
     const s = this.shot;
     (s.from as THREE.Vector3).copy(p.pos);
     (s.subject as THREE.Vector3).copy(p.look);
@@ -119,7 +126,6 @@ export class Story implements System, Stage {
   private called: string | null = null;
   private quiet = 0;
   private anchor = { x: 0, y: -999, z: 0 };
-  private hat: THREE.Mesh | null = null;
   private ending = 0;
   private signalled = false;
   private rollFrom = -1;
@@ -437,7 +443,6 @@ export class Story implements System, Stage {
       const cab = loco.model.cab!;
       return g.train.toWorld(loco, _v.set(-0.55, cab[1] + 1.55, cab[2] + 0.5), out);
     }
-    if (name === 'hatmark') return this.hat ? out.copy(this.hat.position) : null;
     const a = this.cast.get(name);
     if (a) return a.root.getWorldPosition(out);
     const n = this.npcAt(name);
@@ -514,13 +519,6 @@ export class Story implements System, Stage {
         return this.signal(this.mark('train', new THREE.Vector3())!);
       case 'whistle_plain':
         return g.sound.cue('whistle', this.mark('train', _v)!);
-      case 'hat': {
-        g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
-        g.vfx.dust(_v.copy(pl.pos).setY(pl.pos.y + 1.8), 1);
-        pl.anim.play('flinch');
-        this.dropHat(pl.pos.x + 0.5, pl.pos.y + 1.9, pl.pos.z + 0.4, 1.6);
-        return;
-      }
       case 'amos_shot':
         // (sets/dollar.ts has it; played bare, it is only heard)
         return g.sound.cue('shot_revolver', this.cast.get('jim')?.root.position ?? pl.pos);
@@ -590,32 +588,6 @@ export class Story implements System, Stage {
       if (cage) cage.stuck = false;
     }
     if (id === 'count') this.home();
-  }
-
-  /** A hat, falling. Grey: a brim and a crown. */
-  private dropHat(x: number, y: number, z: number, up: number): void {
-    const g = this.g;
-    if (!this.hat) {
-      const geo = new THREE.LatheGeometry([[0, 0.13], [0.09, 0.13], [0.1, 0.02], [0.2, 0], [0.2, -0.01], [0, -0.01]].map(([a, b]) => new THREE.Vector2(a, b)), 14);
-      this.hat = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x5a4028, roughness: 0.95, side: THREE.DoubleSide }));
-      g.gfx.scene.add(this.hat);
-    }
-    const hat = this.hat;
-    const floor = g.physics.groundY(x, y + 0.2, z, 12);
-    hat.position.set(x, y, z);
-    let v = up * 2;
-    const fall = () => {
-      v -= 9 * (1 / 30);
-      hat.position.y = Math.max(floor + 0.02, hat.position.y + v / 30);
-      hat.rotation.set(hat.position.y > floor + 0.03 ? hat.rotation.x + 0.12 : 0, hat.rotation.y + 0.06, 0);
-      if (hat.position.y > floor + 0.03) this.later(1 / 30, fall);
-    };
-    fall();
-    this.later(40, () => {
-      if (this.hat !== hat) return;
-      disposeTree(hat);
-      this.hat = null;
-    });
   }
 
   // ------------------------------------------------------------ frames
@@ -935,19 +907,42 @@ export class Story implements System, Stage {
   /** Dandy Jim is on the porch when he is wanted: the hat (1), the cards (4). */
   private jim(): void {
     const g = this.g;
-    const want = (this.step('mq01') === 5 && !this.seen('hat')) || this.step('mq04') === 0 || this.step('mq04') === 1;
-    if (want && !this.jimShown) {
-      const a = this.porch();
+    // (in the street already when they come up it; and in his chair by the fourth)
+    const street = (this.step('mq01') === 4 || this.step('mq01') === 5) && !this.seen('hat');
+    const want = street || this.step('mq04') === 0 || this.step('mq04') === 1;
+    if (want && (!this.jimShown || this.jimStreet !== street)) {
+      const a = street ? this.jimWaits() : this.porch();
       if (!a) return;
       this.jimShown = true;
-      this.cast.bring('jim', lookFor('dandy_jim'), 77, g.gfx.scene).at(a.x, a.y, a.z, a.yaw).anim.play('lean', { exclusive: false });
-      if (this.step('mq01') !== 5) g.duels.soon('act_duel_dandy_jim');
+      this.jimStreet = street;
+      const jim = this.cast.bring('jim', lookFor('dandy_jim'), 77, g.gfx.scene).at(a.x, a.y, a.z, a.yaw);
+      if (!street) {
+        jim.anim.play('lean', { exclusive: false });
+        g.duels.soon('act_duel_dandy_jim');
+      }
     }
     if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded) this.play('hat');
-    if (!want && this.jimShown && !this.director.scene) {
+    if (!want && this.jimShown && !this.director.scene && !this.jimSeen()) {
       this.jimShown = false;
       this.cast.off('jim');
     }
+  }
+
+  private jimStreet = false;
+  /** Would he be seen to go? */
+  private jimSeen(): boolean {
+    const p = this.cast.get('jim')?.root.position;
+    if (!p) return false;
+    const c = this.g.gfx.camera;
+    _v.copy(p).sub(c.position);
+    return _v.length() < 26 && _v.dot(c.getWorldDirection(_d)) > 0;
+  }
+
+  /** The middle of Main Street, looking down it at who comes. */
+  private jimWaits(): { x: number; y: number; z: number; yaw: number } | null {
+    const { x, z } = WAITS;
+    const y = this.g.physics.groundY(x, this.g.terrain.heightAt(x, z) + 1.5, z, 4);
+    return y > -Infinity ? { x, y, z, yaw: 0.15 } : null;
   }
 
   /** Where Jim deals: on the porch, by Amos's chair. */

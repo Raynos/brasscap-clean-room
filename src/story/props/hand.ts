@@ -19,8 +19,8 @@ export interface HandLook {
   /** Broad (1.15) or slight (0.9). */
   size?: number;
   left?: boolean;
-  /** A sleeve from this far up the arm, metres; rolled if `rolled`. */
-  sleeve?: { col: number; from: number; rolled?: boolean; r?: number };
+  /** A sleeve from this far up the arm, metres, and to there (0.4); rolled if `rolled`. */
+  sleeve?: { col: number; from: number; to?: number; rolled?: boolean; r?: number };
   /** Old hands: deeper creases, thinner flesh. */
   worn?: number;
   /** Triangles about 1/cell²: 0.0026 for a hand that fills the picture. */
@@ -331,15 +331,16 @@ function sleeve(o: NonNullable<HandLook['sleeve']>, left: boolean): THREE.Buffer
   const [r, g, b] = rgb(o.col);
   const R = o.r ?? 0.047;
   const y0 = o.from;
+  const y1 = o.to ?? 0.4;
   const f = (x: number, y: number, z: number): number => {
     const a = Math.atan2(z, x);
     // folds: it hangs, so they run round it and gather underneath
     const w = Math.sin(y * 95 + Math.sin(a * 2 + 1) * 1.6) * 0.0022 + Math.sin(y * 47 - a * 1.7) * 0.0026 + Math.sin(a * 3 + y * 30) * 0.0016;
     const grow = 1 + (y - y0) * 0.9;
     const rad = Math.hypot(x / 0.94, z / 1.06);
-    let d = Math.max(rad - R * grow - w, y0 - y, y - 0.4);
+    let d = Math.max(rad - R * grow - w, y0 - y, y - y1);
     // hollow, with the thickness of cloth at the mouth
-    d = Math.max(d, -(rad - R * grow - w + 0.0035) * (y < y0 + 0.02 ? 1 : -1));
+    d = Math.max(d, -(rad - R * grow - w + (y1 > 0.5 ? 0.006 : 0.0035)) * (y < y0 + 0.02 ? 1 : -1));
     if (o.rolled)
       for (const [dy, out, t] of [[0.012, 0.0055, 0.0115], [0.03, 0.0065, 0.011]] as const) {
         const yy = y - y0 - dy - Math.sin(a * 2.3 + dy * 90) * 0.0025;
@@ -347,7 +348,7 @@ function sleeve(o: NonNullable<HandLook['sleeve']>, left: boolean): THREE.Buffer
       }
     return d;
   };
-  return net(f, [-0.1, y0 - 0.012, -0.1], [0.1, 0.4, 0.1], 0.0042, {
+  return net(f, [-0.1 - (y1 - 0.4) * 0.07, y0 - 0.012, -0.1 - (y1 - 0.4) * 0.07], [0.1 + (y1 - 0.4) * 0.07, y1, 0.1 + (y1 - 0.4) * 0.07], 0.0042 * (y1 > 0.5 ? 1.12 : 1), {
     paint(x, y, z, nx, ny, nz, out) {
       const cave = Math.min(1, Math.max(0, f(x + nx * 0.008, y + ny * 0.008, z + nz * 0.008) / 0.008));
       const weave = 1 + 0.05 * Math.sin(y * 2600) * Math.sin(Math.atan2(z, x) * 160);
