@@ -635,13 +635,14 @@ export class Mobs implements System, MobHost {
     m.body.signal?.(h.kind, h.delay);
   }
 
-  spawnAdd(m: Mob, defId: string, x: number, z: number): void {
+  spawnAdd(m: Mob, defId: string, x: number, z: number): Mob | null {
     const add = this.spawn(defId, x, m.pos.y, z, m.yaw, { camp: m.camp, frame: m.frame ?? undefined, level: Math.max(1, m.level - 1), rare: false });
-    if (!add) return;
+    if (!add) return null;
     // called in under the day's rule, it fights under it
     if (m.rule) add.underRule({ id: m.rule, foeHp: m.hpScale, foeDamage: m.dmgScale });
     add.alerted = true;
     this.vfx.poof(add.center(_a), [0.9, 0.6, 0.4], 1);
+    return add;
   }
 
   bark(m: Mob, text: string): void {
@@ -878,7 +879,7 @@ export class Mobs implements System, MobHost {
     if (m.dead || m.invulnerable || m.burrowed) return;
     // the drop that kills goes in by the same door as any other blow: refused, it is no death and pays nothing
     const killed = amount >= m.hp && m.takeHit(amount, resolveStagger({ stagger: 0, poise: 1 }), _n.set(0, 0, 1));
-    if (!killed) m.hp = Math.max(1, m.hp - amount);
+    if (!killed) m.hp = Math.max(1, Math.min(m.hp, m.least), m.hp - amount);
     this.game.hud.number(this.aboveHead(m), String(amount), '', true);
     this.vfx.burst(m.center(_b).setY(m.wpos.y + m.height * 0.8), { n: 5, speed: [0.5, 2], life: [0.2, 0.5], size: [0.03, 0.08], color: [0.45, 0.03, 0.02], gravity: 9 });
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: false, pos: { x: m.wpos.x, y: m.wpos.y + 1, z: m.wpos.z }, killed });
@@ -1107,11 +1108,12 @@ export class Mobs implements System, MobHost {
   }
 
   /** Where the one from a spawn stands: null if it is dead, or not to be met now; undefined if it is only not up yet. */
+  readonly markAt = new Map<string, THREE.Vector3>();
   foeAt(spawnId: string): THREE.Vector3 | null | undefined {
     const g = this.game;
     const st = (this.byId ??= new Map(this.spawns.map((x) => [x.s.id, x]))).get(spawnId);
     if (!st) return undefined;
-    if (st.mob) return st.mob.dead || st.mob.gone ? null : st.mob.wpos;
+    if (st.mob) return st.mob.dead || st.mob.gone ? null : (this.markAt.get(spawnId) ?? st.mob.wpos);
     const { ifFlag, unlessFlag } = st.s;
     return g.time < st.nextAt || (ifFlag && !g.state.getFlag(ifFlag)) || (unlessFlag && g.state.getFlag(unlessFlag)) ? null : undefined;
   }

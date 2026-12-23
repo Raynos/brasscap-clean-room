@@ -347,6 +347,8 @@ interface BossFight {
 
 const bossCd = (id: string, scale = 1) => getEnemy(id)!.attackEvery * 1.1 * scale;
 
+/** Seconds the great bell takes to come down, and whoever follows it to walk to the well. */
+const DEACON_WELL = 16;
 function deacon(): Phase[] {
   const at = 9; // he holds 9-18 m; a blade or a gun that pushes in finds him at the near end
   const ph = (n: number): Fighter => {
@@ -365,8 +367,9 @@ function deacon(): Phase[] {
   };
   return [
     { share: 0.34, fighter: ph(1) },
-    { share: 0.33, fighter: ph(2), adds: [{ id: 'acolyte', n: 2, level: 7 }] },
-    { share: 0.33, fighter: ph(3), adds: [{ id: 'acolyte', n: 3, level: 7 }] },
+    { share: 0.32, fighter: ph(2), adds: [{ id: 'acolyte', n: 2, level: 7 }] },
+    // down the well after him (deacon-fall.ts): nobody hears the bells there but the two of them
+    { share: 0.34, fighter: ph(3), away: DEACON_WELL },
   ];
 }
 

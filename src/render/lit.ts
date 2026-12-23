@@ -125,6 +125,9 @@ export interface PointLight {
   edges?: object;
 }
 
+/** A light added for no longer than this is a flash, seconds. */
+const FLASH = 0.1;
+
 /** The game's point lights; the base draws them (src/base/light.ts `Lamps`). */
 class LightPool {
   readonly lights: PointLight[] = [];
@@ -153,13 +156,17 @@ class LightPool {
     if (i >= 0) this.lights.splice(i, 1);
   }
 
-  /** Age the short-lived lights and drop the spent ones. */
-  update(dt: number, _cam: THREE.Vector3, _time: number): void {
+  /**
+   * Age the short-lived lights and drop the spent ones. `real`: seconds on the clock on the wall. A flash
+   * is a flash however slow the game runs: held by a duel's slow time it burnt whoever stood in it white
+   * for half a second.
+   */
+  update(dt: number, _cam: THREE.Vector3, _time: number, real = dt): void {
     const ls = this.lights;
     for (let i = ls.length - 1; i >= 0; i--) {
       const l = ls[i]!;
       if (l.ttl !== Infinity) {
-        l.ttl -= dt;
+        l.ttl -= l.life <= FLASH ? Math.max(dt, real) : dt;
         if (l.ttl <= 0) ls.splice(i, 1);
       }
     }
