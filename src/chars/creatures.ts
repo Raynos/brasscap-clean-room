@@ -9,6 +9,7 @@ import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
 import { Base, hide, lerp, smooth, zloft } from './creature';
 import type { Creature } from './creature';
 import { Flyer } from './flyers';
+import { Coyote } from './creaturesCoyote';
 import type { BoneDef } from './rig';
 import { STEEDS, Steed } from './steed';
 
@@ -930,6 +931,7 @@ export const CRAWLERS: Record<string, CrawlerSpec> = {
 
 /** Build the body for an enemy look key (non-humanoid). Returns null if the key is not a creature. */
 export function buildCreature(look: string, seed = 1): Creature | null {
+  if (look === 'coyote' || look === 'ghost_coyote') return new Coyote(look === 'ghost_coyote', seed);
   if (STEEDS[look]) return new Steed(STEEDS[look]!, seed);
   if (QUADS[look]) return new Quadruped(QUADS[look]!, seed);
   if (look === 'rattler') return new Snake(2.0, 0x6c6850, seed);
