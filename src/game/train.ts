@@ -582,10 +582,11 @@ export class Train implements System {
       ty = deck.y + 0.05;
       tx = Math.sign(_v.x) * 0.55;
       tz = this.clearZ(v, deck, tx, _v.z);
-    } else if (v.model.kind === 'boxcar') {
-      // nothing to stand on but the roof
-      tz = THREE.MathUtils.clamp(_v.z, deck.minZ + 0.8, deck.maxZ - 0.8);
-      ty = deck.y + 0.05;
+    } else if (v.model.kind === 'boxcar' || (v.model.kind !== 'loco' && this.underhaltStep() === 'hunt')) {
+      // nothing to stand on but the roof (and she is fought from the roofs: from the coach's end there is its wall to see, and a passenger's hat)
+      const top = v.model.decks[0]!;
+      tz = THREE.MathUtils.clamp(_v.z, top.minZ + 0.8, top.maxZ - 0.8);
+      ty = top.y + 0.05;
     } else if (v.model.kind !== 'loco') {
       // the nearer end platform
       let best = Infinity;
