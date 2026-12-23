@@ -113,6 +113,8 @@ export interface QueenPose {
   bore: boolean;
   /** The line's bend there, 1/m, + to her left. */
   bend: number;
+  /** Her head turned across the line, radians, + to her left. */
+  look: number;
   /** The roofs she comes over stand this far above the deck she bites at. */
   over: number;
   /** Metres back from her mouth to the end of the train. */
@@ -120,7 +122,7 @@ export interface QueenPose {
 }
 
 export function restingPose(): QueenPose {
-  return { t: 0, raised: 0, snap: 0, jaw: 0, aim: new T.Vector3(0, 5, 19), toss: 0, limp: 0, bore: false, bend: 0, over: 0, end: 30 };
+  return { t: 0, raised: 0, snap: 0, jaw: 0, aim: new T.Vector3(0, 5, 19), toss: 0, limp: 0, bore: false, bend: 0, look: 0, over: 0, end: 30 };
 }
 
 export class QueenBody {
@@ -208,16 +210,19 @@ export class QueenBody {
     // the skull goes up by what the jaw comes down, so her chin stays where it lies
     const up = p.jaw * 0.92 * (1 - limp);
     const head = this.spine[0]!;
-    head.position.set(0.12 * sin(t * 1.9) * (1 - p.snap), chin + 0.35 * p.jaw + p.toss, -mouth);
+    // (turned about the middle of her mouth, which stays where the bite is)
+    const look = p.look * (1 - limp);
+    head.position.set(0.12 * sin(t * 1.9) * (1 - p.snap) - mouth * sin(look), chin + 0.35 * p.jaw + p.toss, -mouth * cos(look));
     this.mandible.rotation.x = shut + p.jaw;
-    head.rotation.set(-up, p.toss * 0.5 + 0.05 * sin(t * 1.3), 0.06 * sin(t * 1.7) + p.toss * 0.4 + limp * 0.35, 'YXZ');
+    head.rotation.set(-up, look + p.toss * 0.5 + 0.05 * sin(t * 1.3), 0.06 * sin(t * 1.7) + p.toss * 0.4 + limp * 0.35, 'YXZ');
     for (let i = 1; i < count; i++) {
       const d = mouth + i * pitch;
       const m = d * bore;
       // (behind the last roof she is down on the track)
       const drop = smooth(p.end - 1, p.end + 7, m) * (p.over + 2.9);
       const y = mixN(chin, 2.2, smooth(0, 3, i)) + (p.over * smooth(1, 5, i) - drop) / bore + 0.22 * sin(i * 0.7 - t * 3.4) * smooth(1, 5, i);
-      const x = (0.5 * p.bend * m * m) / bore + 0.3 * sin(i * 0.55 - t * 2.3) * smooth(0, 6, i);
+      // (the neck curves out to where the hinge has gone, and back to the line)
+      const x = (0.5 * p.bend * m * m) / bore - mouth * sin(look) * 1.25 * (1 - smooth(1, 7, i)) + 0.3 * sin(i * 0.55 - t * 2.3) * smooth(0, 6, i);
       this.spine[i]!.position.set(x, y, -d);
     }
     for (let i = 1; i < count; i++) {

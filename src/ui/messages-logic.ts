@@ -192,6 +192,12 @@ export class Messages {
     this.tq.length = 0;
   }
 
+  /** A line whose moment is over: off the screen, or never put up if it was still waiting. */
+  unsay(text: string): void {
+    for (let i = this.tq.length - 1; i >= 0; i--) if (this.tq[i]!.text === text) this.tq.splice(i, 1);
+    if (this.now?.kind === 'toast' && this.now.toast.text === text) this.end('cut');
+  }
+
   /** Make way: a line, a hint or a place card on screen goes now, so what comes next (a death's card) is up at once. */
   hush(): void {
     for (let i = this.bq.length - 1; i >= 0; i--) if (this.bq[i]!.soft) this.bq.splice(i, 1);

@@ -225,6 +225,11 @@ export class Mobs implements System, MobHost {
     this.bossGhost = this.bossEl.querySelector('b')!;
   }
 
+  /** A set piece says itself what to do about its blows (in the errand's place): "Get clear" is not said over it. */
+  told(on: boolean): void {
+    this.dangerEl.classList.toggle('told', on);
+  }
+
   get physics() {
     return this.game.physics;
   }

@@ -547,7 +547,7 @@ export class CameraRig {
         const big = dir.round !== 0;
         const w = big ? 1 : Math.min(0.5, 2 / Math.max(0.1, d));
         atmo.uLensTo.value.set(player.pos.x + (foe.x - player.pos.x) * w, big ? this.foeAt.y : player.pos.y + 1.1, player.pos.z + (foe.z - player.pos.z) * w);
-        dir.wideWant = big ? 0.6 : Math.min(1.2, 0.3 + d * w * 0.5);
+        dir.wideWant = big ? 1.1 : Math.min(1.2, 0.3 + d * w * 0.5);
       }
       dir.judgeArm(dt, _look, fov, p, e < 0.5 && player.mode !== 'dead');
     }
