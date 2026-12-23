@@ -158,6 +158,7 @@ export class Rpg implements System {
     // eslint-disable-next-line @typescript-eslint/no-this-alias
     const self = this;
     this.panels = new Panels({
+      payroll: () => g.extras.payroll,
       root: g.hud.panels,
       state: st,
       quests: this.quests,

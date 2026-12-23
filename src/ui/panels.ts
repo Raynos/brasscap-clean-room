@@ -13,6 +13,8 @@ import { dailyNotice } from './notices';
 import { PanelFocus } from './panel-focus';
 import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
+import { PAYROLL, type Payroll } from '../game/extras/payroll';
+import { formatClock } from '../game/extras/logic';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
 import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RARITY_NAME } from '../game/data';
 import type { Conversation, IQuestLog, QuestView, Waypoint } from '../game/quests/types';
@@ -43,6 +45,7 @@ export type PanelName = 'map' | 'bags' | 'quests' | 'character' | 'chat' | 'paus
 type Mode = PanelName | 'shop';
 
 export interface PanelDeps {
+  payroll?: () => Payroll;
   /** hud.panels */
   root: HTMLElement;
   state: PlayerState;
@@ -505,6 +508,7 @@ export class Panels {
 
   // dialogue
   private talk: Talk | null = null;
+  private payrollSheet = false;
   private cueSeen = false;
   private readonly focus: PanelFocus;
 
@@ -653,6 +657,7 @@ export class Panels {
   }
 
   openDialogue(conv: Conversation, done: () => void): void {
+    this.payrollSheet = false;
     if (this.mode) this.hideSheet();
     const steps: Step[] = [];
     // The board hands us a notice followed by today's posters. Keep them
@@ -1108,6 +1113,24 @@ export class Panels {
       }
 
       // ---- shop
+      case 'run-list': {
+        if (this.talk?.conv.npc !== 'board') return;
+        const run = this.deps.payroll?.();
+        if (!run?.available) return;
+        if (run.active) {
+          this.confirm('Call off the run?', 'You will forfeit the pay.', 'Call off', () => { run.stop(); this.close(); });
+        } else {
+          this.payrollSheet = !this.payrollSheet;
+          this.showStep();
+        }
+        return;
+      }
+      case 'run-take': {
+        if (this.talk?.conv.npc !== 'board' || !this.payrollSheet) return;
+        if (this.deps.payroll?.().start(Number(arg))) this.close();
+        else this.flash('Finish the job at hand first.', true);
+        return;
+      }
       case 'poster': {
         const t = this.talk;
         if (t?.conv.npc !== 'board') return;
@@ -2508,7 +2531,7 @@ export class Panels {
     const who = s.k === 'line' ? (me ? undefined : getNpc(s.who)) : npc;
     const board = t.conv.npc === 'board';
     const name = me ? 'You' : (who?.name ?? npc?.name ?? (board ? 'Bounty Board' : ''));
-    const role = me ? '' : (who?.role ?? (board && s.k === 'line' ? 'TODAY' : ''));
+    const role = me ? '' : (who?.role ?? (board && s.k === 'line' ? (this.payrollSheet ? 'SILVER PAYROLL' : 'TODAY') : ''));
     const trade = t.conv.shop ? `<button type="button" class="pb ghost sm" data-act="trade">${icon('coin')}<span>Trade</span></button>` : '';
     let body = '';
     let acts = '';
@@ -2518,6 +2541,15 @@ export class Panels {
         `<button type="button" class="poster" data-act="poster" data-arg="${esc(q.id)}"><small>WANTED</small>${icon('hat')}<strong>${esc(q.name)}</strong><b>$${q.rewards.money}</b></button>`).join('');
       body = `<div class="dl-card notices">${daily}${jobs || (!daily ? `<p>${esc(s.text)}</p>` : '')}</div>`;
       acts = `<button type="button" class="pb pri grow" data-act="dlgnext">${jobs ? 'Read poster' : 'Done'}</button>`;
+      const run = this.deps.payroll?.();
+      if (run?.available && this.payrollSheet) {
+        body = `<div class="dl-card notices">${PAYROLL.map((q, i) =>
+          `<button type="button" class="poster" data-act="run-take" data-arg="${i}"><small>PAYROLL</small>${icon('coin')}<strong>${q.name}</strong><span>${q.spots.length} guard${i ? 's' : ''} · Rear cars</span><span>Board at the Halt</span><b>$${q.pay}</b></button>`).join('')}</div>`;
+        acts = '<button type="button" class="pb grow" data-act="run-list">Back to posters</button>';
+      } else if (run?.available) {
+        const label = run.active ? 'Call off run' : run.wait ? 'Payroll in ' + formatClock(run.wait) : 'Silver payroll';
+        acts = `<button type="button" class="pb grow" data-act="run-list" ${!run.active && run.wait ? 'disabled' : ''}>${label}</button>` + acts;
+      }
     } else if (s.k === 'line') {
       body = `<p class="dl-text"><span class="a"></span><span class="b"></span></p>`;
       const last = t.i === t.steps.length - 1;
