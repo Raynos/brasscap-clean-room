@@ -55,7 +55,17 @@ function observe() {
     }
     return { encodedCompleted, networkMs: Math.round(network) };
   }
+  // Read the actual first pose synchronously, before a second draw can
+  // replace the far train or a timer can uncover an initially black frame.
+  let pose;
+  Object.defineProperty(window, '__bc', { configurable: true, set(value) {
+    Object.defineProperty(window, '__bc', { configurable: true, writable: true, value });
+    const g = value.game;
+    pose = { frame: g.frames, curtain: getComputedStyle(document.querySelector('#story .black')).opacity,
+      detailed: g.train.vehicles.every(v => v.model.mesh.visible), boom: g.cam.boomNow };
+  } });
   window.firstFrame = () => ({
+    pose,
     pickMs: Math.round(picked),
     longestInteractiveGapMs: Math.round(gap),
     // A response finishing after GPU readiness never counts as a whole file.
@@ -107,6 +117,8 @@ try {
   };
   console.log(process.argv.includes('--json') ? JSON.stringify(sample) : sample);
   if (r.tier !== 'phone' || !r.roof || !r.used) throw Error('Missing train colour pass');
+  if (r.pose.frame !== 1 || Number(r.pose.curtain) || !r.pose.detailed || r.pose.boom > 3)
+    throw Error('First pose hidden or distant: ' + JSON.stringify(r.pose));
   if (r.misses.length) throw Error('Cold pipelines on first draw: ' + r.misses.join(', '));
   if (!(r.marks['gpu ready'] >= r.marks.submitted && r.marks.frame >= r.marks['gpu ready']))
     throw Error('First frame counted before GPU completion');
