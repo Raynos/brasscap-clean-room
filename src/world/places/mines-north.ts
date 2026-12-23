@@ -13,6 +13,7 @@ import { awning, boardWalk, boardWalkFloor, campRock, hopper, kneeBrace, messBoa
 import { doorHole, doorIn, holeOf, wall, windowIn, type Near, type WindowSpec } from './facade';
 import { chamber, galleryPath } from '../mines';
 import { ENGINE, boiler, dial, engine, risingMain } from './pump-house';
+import { shore } from './underhalt';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, crate, lanternBody, made } from '../props/town';
 import { coffeePot, cup, hungPan, plates } from './furniture';
@@ -1233,6 +1234,8 @@ function buildHollow(d: Dresser): void {
   oreDock(d, FY);
   chapel(d, FY);
   spring(d, FY);
+  // the bank shored from the end of the staging: behind it was a nook of rock that a runner stuck in
+  shore(d, 127.8, 68.3, 124.5, 66.65, FY, 1.9, 0.2, 13);
 
   // ---- the floor of the camp: the mess, stalagmites kept as street furniture, the way in
   stage(d, 142, 56, FY, (m) => {

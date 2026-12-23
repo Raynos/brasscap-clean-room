@@ -5,6 +5,7 @@
 // Data in, triangles out: nothing here touches the page or the live scene.
 import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { hash1 } from '../../core/noise';
+import type { Dresser } from '../dress';
 import { IRON_DARK, baulk, plate, quad, slab, strap, wire, type V3 } from '../props/joinery';
 import { WOOD, lanternBody } from '../props/town';
 import { trackFrame } from '../rail';
@@ -179,6 +180,45 @@ export function handWheel(m: MeshBuilder, r: number, col: Col): void {
   m.cyl(0, -0.08, 0.1, 0, 0.16, 0.15, 8, shade(col, 0.8), 0.4);
   m.cyl(0, 0.1, 0.16, 0, 0.1, 0.06, 8, 0xc9973a, 0.7);
   m.pop();
+}
+
+/**
+ * A bank held back: boards on edge behind driven posts, a waling along their
+ * heads. Its middle is at x = 0 and it faces +z; `h` high over y = 0, and it
+ * goes `down` under that, for the ground is not level.
+ */
+export function lagging(m: MeshBuilder, len: number, h: number, down: number, seed: number): void {
+  const n = Math.max(2, Math.round(len / 1.35));
+  const xAt = (i: number): number => -len / 2 + 0.1 + (i / n) * (len - 0.2);
+  // the boards, each over two bays and broken over a post, no two courses alike
+  const rows = Math.ceil((h + down) / 0.23);
+  m.grainPush(1, 1, 0, 0);
+  for (let r = 0; r < rows; r++) {
+    const y = -down + 0.11 + r * 0.23;
+    if (y > h - 0.06) break;
+    for (let i = r % 2 ? -1 : 0; i < n; i += 2) {
+      const a = xAt(Math.max(0, i)) - (i <= 0 ? 0.1 : 0);
+      const b = xAt(Math.min(n, i + 2)) + (i + 2 >= n ? 0.1 : 0);
+      const k = seed * 7.3 + r * 3.1 + i;
+      slab(m, (a + b) / 2, y, (R(k) - 0.5) * 0.035, b - a - 0.015, 0.212, 0.05, mixCol(shade(TIM, 0.72 + 0.42 * R(k + 0.4)), WOOD.grey, 0.3 * R(k + 0.7)), 'ZYxX');
+    }
+  }
+  m.grainPop();
+  for (let i = 0; i <= n; i++) {
+    const lean = (R(seed + i * 1.7) - 0.5) * 0.08;
+    baulk(m, [xAt(i), -down - 0.2, 0.125], [xAt(i) + lean, h + 0.1 + 0.1 * R(seed + i), 0.115], 0.17, 0.17, shade(TIM, 0.85 + 0.25 * R(seed + i * 2.3)), { arris: true, caps: 2, seed: seed + i, k0: 0.62, k1: 1.06 });
+  }
+  baulk(m, [-len / 2, h - 0.16, 0.255], [len / 2, h - 0.2, 0.25], 0.09, 0.17, shade(TIM, 1.05), { arris: true, seed });
+  for (let i = 0; i <= n; i += 2) plate(m, [xAt(i), h - 0.18, 0.302], [0, 0, 1], [1, 0, 0], 0.12, 0.12, 1);
+}
+
+/** The lagging stood from a to b (world x, z) over the floor at y, with its solid. It faces (az - bz, bx - ax). */
+export function shore(d: Dresser, ax: number, az: number, bx: number, bz: number, y: number, h: number, down: number, seed: number): void {
+  const len = Math.hypot(bx - ax, bz - az);
+  const yaw = Math.atan2(az - bz, bx - ax);
+  const [x, z] = [(ax + bx) / 2, (az + bz) / 2];
+  d.place(x, z, yaw, (m) => lagging(m, len, h, down, seed), y);
+  d.solid(x, z, yaw, y, 0, (h - down) / 2, 0.08, len / 2, (h + down) / 2 + 0.1, 0.16);
 }
 
 // (their names, and the call that throws them, are the running game's too: it may import nothing from this folder)
