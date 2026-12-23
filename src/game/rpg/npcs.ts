@@ -321,6 +321,23 @@ export class NpcActor {
   }
 }
 
+/** Metres a second for somebody stepping out of the way. */
+const STEP_OUT = 1.9;
+/** Walks one over to a spot, and has them face `yaw` there. */
+function walkOver(a: NpcActor, to: { x: number; z: number }, yaw: () => number, there?: () => void): NonNullable<NpcActor['led']> {
+  return (dt) => {
+    const dx = to.x - a.pos.x;
+    const dz = to.z - a.pos.z;
+    const d = Math.hypot(dx, dz);
+    const step = STEP_OUT * dt;
+    if (d <= step) {
+      there?.();
+      return { x: to.x, z: to.z, yaw: yaw(), speed: 0 };
+    }
+    return { x: a.pos.x + (dx / d) * step, z: a.pos.z + (dz / d) * step, yaw: Math.atan2(dx, dz), speed: STEP_OUT };
+  };
+}
+
 /** After a talk: how long somebody the story moves on may stand there still, and how near the drifter must be for it (s, m). */
 const LINGER = 20;
 const LINGER_NEAR = 15;
@@ -464,6 +481,35 @@ export class NpcActors {
     if (keep.length < 2) keep.push(turnStation(home));
     return keep;
   }
+
+  /**
+   * Everybody in somebody's way steps out of it, and stands there looking on; `null`: back to where they were.
+   * `way` says where one at a spot goes, on the side asked for, or null if they are in nobody's way.
+   */
+  stepOut(way: ((p: { x: number; z: number }, side: number) => { x: number; z: number } | null) | null): void {
+    for (const [a, o] of this.out) {
+      const back = o.led;
+      this.out.delete(a);
+      a.led = back ?? walkOver(a, o.from, () => o.yaw, () => (a.led = null));
+    }
+    if (!way) return;
+    const ph = this.game.physics;
+    for (const a of this.list) {
+      if (!a.built || a.dist > 50 || !a.free) continue;
+      const to = [0, -1, 1].map((side) => way(a.pos, side)).find((t) => {
+        if (!t) return false;
+        // (from outside their own body, which is solid)
+        const d = Math.hypot(t.x - a.pos.x, t.z - a.pos.z) || 1;
+        _a.set(a.pos.x + ((t.x - a.pos.x) / d) * 0.6, a.pos.y + 0.9, a.pos.z + ((t.z - a.pos.z) / d) * 0.6);
+        return ph.lineOfSight(_a, _b.set(t.x, _a.y, t.z));
+      });
+      if (!to) continue;
+      const from = { x: a.pos.x, z: a.pos.z };
+      this.out.set(a, { from, yaw: a.homeYaw, led: a.led });
+      a.led = walkOver(a, to, () => Math.atan2(from.x - to.x, from.z - to.z));
+    }
+  }
+  private readonly out = new Map<NpcActor, { from: { x: number; z: number }; yaw: number; led: NpcActor['led'] }>();
 
   /** One of them, breathing and looking at the drifter while the rest of the world is stopped. */
   keep(a: NpcActor, dt: number): void {
