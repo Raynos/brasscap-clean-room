@@ -274,6 +274,11 @@ function chandelier(d: Dresser, x: number, y: number, z: number, chain: number, 
     z,
     hash1(x + z) * 3,
     (m) => {
+      // the made one (art/lamps): the chain takes its ring, and its lamps stand on the wheel, just under the light
+      if (made(m, 'chandelier', 0, 0.5, 0, 0, [1.25, 1.25, 1.25])) {
+        m.rod([0, 0.47, 0], [0, chain, 0], 0.025, 0.025, 4, IRON, 0.3);
+        return;
+      }
       m.rod([0, 0.9, 0], [0, chain, 0], 0.025, 0.025, 4, IRON, 0.3);
       const R = 1.15;
       for (let i = 0; i < 6; i++) {

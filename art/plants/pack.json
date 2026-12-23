@@ -95,14 +95,14 @@
     "pear_1": {
       "why": "every prickly pear in the country: replaces pricklyPear()",
       "size": [1.46, 1.0, 0.61],
-      "max": [1292, 294, 110],
+      "max": [1292, 294, 116],
       "near": [6, 20],
       "far": 130
     },
     "pear_2": {
       "why": "the same, a low one",
       "size": [1.38, 0.78, 0.74],
-      "max": [846, 192, 80],
+      "max": [846, 192, 84],
       "near": [6, 20],
       "far": 120
     },
