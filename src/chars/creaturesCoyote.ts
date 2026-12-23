@@ -38,7 +38,7 @@ function fur(ghost: boolean, l: Level) {
     k = [9, 6, 4][l];
   const rust = ghost ? 0xcabfb6 : 0x995b36,
     saddle = ghost ? 0xa49ea4 : 0x413e40,
-    straw = ghost ? 0xfff4dd : 0xead8b8,
+    straw = ghost ? 0xfff4dd : 0xc7b496,
     flank = ghost ? 0xe1d8ca : 0x887764;
   const coal = 0x23191b,
     inner = ghost ? 0xb77b74 : 0x743e2a;
@@ -222,7 +222,7 @@ function fur(ghost: boolean, l: Level) {
           [d * x * 0.47, y + 0.053, z + 0.047],
           [d * (x + 0.027), y + 0.016, z],
           [d * x, y + 0.14, z - 0.058],
-          [d * (x + 0.016), 0.202 + 0.098 * Math.abs(2 * u - 1) + 0.035 * Math.cos(j * 4), z - 0.073],
+          [d * (x + 0.016), [0.18, 0.306, 0.248][j % 3] + 0.082 * Math.abs(2 * u - 1), z - 0.073],
           j % 2 ? 0xfef6e3 : 0xded4c9,
           1,
         );
@@ -232,7 +232,7 @@ function fur(ghost: boolean, l: Level) {
             [d * 0.087, y + 0.075, z],
             [d * (x + 0.049), y + 0.1, z - 0.026],
             [d * x, y + 0.163, z],
-            [d * (x + 0.072), y - 0.081, z - 0.121],
+            [d * (x + 0.072), y - [0.104, 0.062, 0.13][j % 3], z - [0.156, 0.113, 0.067][j % 3]],
             j % 2 ? 0xf8efe7 : 0xd6cbc6,
             1,
           );
@@ -311,6 +311,7 @@ export class Coyote extends Base {
     this.seed = seed;
     this.phase = seed * 0.317;
     this.finish(fur(ghost, 0), skeleton(), 0.75);
+    if (!ghost) this.material.uniforms.uRim!.value = 0.26;
     distances(this, (l) => fur(ghost, l));
     this.height = 0.67;
     this.radius = 0.62 * 0.42;
