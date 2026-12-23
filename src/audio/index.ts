@@ -8,6 +8,7 @@
 // horizontal forward vector only.
 import { doorContext, shutDoor } from './door';
 import { Engine, LoopProxy } from './engine';
+import { Lines } from './lines';
 import type { Space } from './space';
 import { Waker } from './wake';
 import type { Ambience, LoopHandle, LoopName, MusicState, PlayOpts, SfxName, TrainSound, V3 } from './types';
@@ -19,22 +20,9 @@ let eng: Engine | null = null;
 let wake: Waker | null = null;
 let failed = false;
 const vols = { master: 0.9, sfx: 1, music: 0.55, voice: 1 };
-/** Recorded lines, decoded as they are needed; the last few are kept. */
-const spoken = new Map<string, Promise<AudioBuffer | null>>();
+const lines = new Lines();
+let early: readonly string[] = [];
 let saying = 0;
-
-function fetchLine(url: string): Promise<AudioBuffer | null> {
-  let p = spoken.get(url);
-  if (p) return p;
-  const e = eng!;
-  p = fetch(url)
-    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
-    .then((b) => e.ctx.decodeAudioData(b))
-    .catch(() => null);
-  spoken.set(url, p);
-  if (spoken.size > 24) spoken.delete(spoken.keys().next().value!);
-  return p;
-}
 const amb: Ambience = { wind: 0, canyon: 0, cave: 0, storm: 0, town: 0, river: 0, mission: 0, rain: 0, birds: 0, insects: 0 };
 let musicState: MusicState = 'silence';
 let musicPush = 1;
@@ -127,9 +115,9 @@ export const audio = {
     try {
       if (!running()) return;
       eng!.speak(null);
-      if (!url) return;
+      if (!url || !(vols.voice > 0)) return;
       const asked = eng!.ctx.currentTime;
-      void fetchLine(url).then((buf) => {
+      void lines.get(url).then((buf) => {
         if (buf && n === saying && running() && eng!.ctx.currentTime - asked < 0.8) eng!.speak(buf, vol);
       });
     } catch {
@@ -137,9 +125,12 @@ export const audio = {
     }
   },
 
-  /** Have these lines ready. */
+  /** Have these lines ready (with the voices off, nothing is fetched). */
   readySpeech(urls: readonly string[]): void {
-    if (running()) for (const u of urls) void fetchLine(u);
+    if (!(vols.voice > 0)) return;
+    // (asked for before the first touch: fetched with it)
+    if (!running()) early = [...early, ...urls].slice(-12);
+    else for (const u of urls) void lines.get(u);
   },
 
   loop(name: LoopName, opts: PlayOpts = {}): LoopHandle {
@@ -227,7 +218,13 @@ export const audio = {
     try {
       if (!eng) return;
       wake?.tick();
-      if (eng.ctx.state === 'running') eng.update();
+      if (eng.ctx.state !== 'running') return;
+      eng.update();
+      if (early.length) {
+        const now = early;
+        early = [];
+        audio.readySpeech(now);
+      }
     } catch {
       /* ignore */
     }
@@ -237,5 +234,6 @@ export const audio = {
 /** Debug counters (live one-shot voices, loops, music note groups, decoded bytes held). */
 export function audioStats(): { voices: number; loops: number; music: number; bytes: number; packs: string[]; speaking: number; under: number; state: string } {
   if (!eng) return { voices: 0, loops: 0, music: 0, bytes: 0, packs: [], speaking: 0, under: 1, state: 'locked' };
-  return { ...eng.stats(), state: eng.ctx.state };
+  const s = eng.stats();
+  return { ...s, bytes: s.bytes + lines.bytes, state: eng.ctx.state };
 }
