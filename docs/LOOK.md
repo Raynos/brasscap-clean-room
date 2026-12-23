@@ -5,6 +5,25 @@ room's starting point is `docs/REMASTER.md`. The top of this file is
 the loop's state. The whole plan (round 1, the review, the sibling
 rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
 
+## V3 receipts, the World lane
+
+`Bible entry | what is used | starting values`
+
+- §4.2, §5.4, §5.6, §5.7 | the rock is carved in the density function
+  (`src/world/scarp.ts`), not painted: a wall is jointed cells with flat
+  fronts, each cell with its own stand, storeys, arches and broken top | big
+  cells 22 to 40 m, columns 5 to 12 m, faces to 45% forward of the line
+- §5.4 | one table of beds (`src/world/beds.ts`) gives a bed its height, its
+  run-out, its lip and its colour, in the bake and in the shader
+- §5.2 | the mesher is dual contouring on the density function's own normals,
+  so an edge is an edge; near anything built it is the old mesher, to the
+  centimetre (`src/world/pins.ts`, made by `tools/world/pins.ts`)
+- no entry | sunlight thrown back by rock, two bounces, baked per vertex and
+  into the 10 m probes, so rock, props and people take the same light
+  | colour 4.1, 2.0, 1.45
+- §2.3 | the evening glow is now 0.6 to 1.1 of the sun, from 2.8 to 3.7 times:
+  at that strength it hid every shape in the shade
+
 ## State of the loop
 
 | Step | State |

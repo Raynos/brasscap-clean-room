@@ -1,0 +1,58 @@
+/* The story's own page over the picture: words, a hold to skip, the book, the roll. */
+#story { position: absolute; inset: 0; z-index: 60; pointer-events: none; font-family: var(--f-body); color: var(--cream); }
+#story .black { position: absolute; inset: 0; background: #0b0706; opacity: 0; }
+#story .bars::before, #story .bars::after { content: ''; position: absolute; left: 0; right: 0; height: 7%; background: #0b0706; transition: transform .35s; }
+#story .bars::before { top: 0; transform: translateY(-100%); }
+#story .bars::after { bottom: 0; transform: translateY(100%); }
+#story.held .bars::before, #story.held .bars::after { transform: none; }
+#story .sub { position: absolute; left: 50%; bottom: calc(var(--sb) + 13%); transform: translateX(-50%); width: min(92%, 40em); text-align: center; font-size: 19px; line-height: 1.32; opacity: 0; transition: opacity .15s; text-shadow: 0 1px 2px #000, 0 0 10px rgba(0,0,0,.85); }
+#story .sub.on { opacity: 1; }
+#story .sub b { display: block; font: 600 12px/1.6 var(--f-title); letter-spacing: .14em; text-transform: uppercase; color: var(--brass-hi); }
+#story:not(.held) .sub { bottom: calc(var(--sb) + 21%); }
+#ui.portrait #story .sub { bottom: calc(var(--sb) + 21%); font-size: 18px; }
+#ui.portrait #story:not(.held) .sub { bottom: calc(var(--sb) + 43%); }
+#ui.landscape #story .sub { bottom: calc(var(--sb) + 10%); font-size: 16px; width: 60%; }
+#story .hint { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); font: 600 22px/1.2 var(--f-title); letter-spacing: .06em; text-align: center; color: #fff2c8; text-shadow: 0 2px 0 #5a1c10, 0 0 18px rgba(0,0,0,.8); opacity: 0; transition: opacity .12s; }
+#story .hint.on { opacity: 1; }
+#story .hint small { display: block; font: 500 14px/1.5 var(--f-body); letter-spacing: .02em; color: var(--cream); }
+#story .title { position: absolute; left: 0; right: 0; top: 40%; text-align: center; font: 600 clamp(34px, 9vw, 84px)/1.05 var(--f-title); letter-spacing: .04em; color: var(--brass-hi); animation: storyTap .7s both; }
+#story .title small { display: block; margin-top: .5em; font: 500 18px/1.2 var(--f-title); letter-spacing: .12em; color: var(--cream); }
+#story button { pointer-events: auto; font-family: var(--f-body); color: var(--cream); background: rgba(27,15,11,.7); border: 1px solid var(--brass-lo); border-radius: 6px; min-height: 44px; padding: 0 18px; font-size: 15px; }
+#story .skip { position: absolute; right: calc(var(--sr) + 16px); bottom: calc(var(--sb) + 16px); display: none; overflow: hidden; touch-action: none; }
+#story.held .skip { display: block; }
+#story .skip i { position: absolute; inset: 0; transform-origin: 0 50%; transform: scaleX(0); background: rgba(214,169,78,.45); }
+#story .skip span { position: relative; }
+#story .tap { position: absolute; left: 50%; bottom: calc(var(--sb) + 24%); transform: translateX(-50%); display: none; min-width: 180px; min-height: 60px; font: 600 24px/1 var(--f-title); border-color: var(--brass); }
+#story .tap.on { display: block; animation: storyTap .5s both; }
+@keyframes storyTap { from { opacity: 0; } }
+#story .sheet { position: absolute; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(10,6,5,.45); }
+#story .sheet.on { display: flex; pointer-events: auto; }
+#story .paper { width: min(88vw, 26em); max-height: 84vh; overflow: auto; padding: 26px 26px 22px; color: #2b1a10; background: #e4d2a8; box-shadow: 0 14px 50px rgba(0,0,0,.6), inset 0 0 60px rgba(120,80,30,.35); font: 17px/1.5 'Hoefler Text', Baskerville, Georgia, serif; }
+#story .paper h3 { margin: 0 0 10px; font: 600 15px/1.3 var(--f-title); letter-spacing: .06em; }
+#story .paper p { margin: 0 0 12px; }
+#story .paper table { width: 100%; border-collapse: collapse; font-size: 16px; }
+#story .paper td { padding: 5px 4px; border-bottom: 1px solid rgba(80,50,20,.35); }
+#story .paper td:nth-child(n+2) { text-align: right; }
+#story .paper tr.sam td { font-weight: 700; background: rgba(140,40,20,.14); }
+#story .paper .sold { margin-top: 16px; display: flex; justify-content: space-between; opacity: 0; transition: opacity .8s; font-size: 18px; }
+#story .paper .sold.on { opacity: 1; }
+#story .paper .sold em { font: italic 600 22px/1 'Snell Roundhand', 'Hoefler Text', Georgia, serif; }
+#story .paper input { width: 100%; box-sizing: border-box; padding: 8px 6px; font: italic 600 26px/1.2 'Snell Roundhand', 'Hoefler Text', Georgia, serif; color: #2b1a10; background: none; border: 0; border-bottom: 2px solid #6a4a28; outline: none; user-select: text; }
+#story .paper button { display: block; width: 100%; margin-top: 18px; color: var(--cream); background: #4a2c1a; }
+#story .roll { position: absolute; left: 0; right: 0; top: 11%; text-align: center; display: none; text-shadow: 0 1px 3px #000, 0 0 14px rgba(0,0,0,.9); }
+#story .roll.on { display: block; }
+#story .roll .up { font: 600 30px/1.2 var(--f-title); min-height: 1.25em; }
+#story .roll .up.quiet { color: #b9b0a2; }
+#story .roll .up.soft { font-size: 21px; opacity: .85; }
+#story .roll .trade { font-size: 14px; color: var(--dim); min-height: 1.4em; }
+#story .roll .n { margin-top: 4px; font-size: 13px; letter-spacing: .12em; color: var(--brass-hi); }
+.story-on > *:not(#story) { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
+/* the three on the siding */
+#ui.at-title > .siding { visibility: visible !important; }
+.siding { position: absolute; inset: 0; z-index: 91; display: grid; grid-template-columns: repeat(3, 1fr); font-family: var(--f-body); }
+.siding button { background: none; border: 0; color: var(--cream); pointer-events: auto; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; text-align: center; padding: 0 6px calc(var(--sb) + 28px); gap: 4px; text-shadow: 0 1px 3px #000, 0 0 12px #000; }
+.siding button:focus { outline: none; }
+.siding button:focus-visible b { text-decoration: underline; text-underline-offset: 5px; }
+.siding button b { font: 600 17px/1.2 var(--f-title); color: var(--brass-hi); }
+.siding button span { font-size: 13px; min-height: 2.6em; }
+.siding h2 { position: absolute; left: 0; right: 0; top: calc(var(--st) + 7%); margin: 0; text-align: center; font: 600 24px/1.2 var(--f-title); text-shadow: 0 1px 3px #000, 0 0 12px #000; }

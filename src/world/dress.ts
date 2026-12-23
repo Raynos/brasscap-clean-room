@@ -7,6 +7,7 @@ import { GROUPS_LENS, GROUPS_RAIL, GROUPS_WORLD, type Physics } from '../physics
 import { makeLit } from '../render/lit';
 import { castsFarOnly, castsStatic } from '../render/shadows';
 import { Blocks, piece, type BoxBand, type Piece } from './blocks';
+import { bySize } from './small';
 import { cellKey, inRock, mesaHidden, MESA_TOP, rockSeen } from './cull-logic';
 import { RAILS } from './rails-data';
 import { guardBox } from './rails-logic';
@@ -481,7 +482,14 @@ export class Dresser {
       if (m.count === 0) continue;
       // what is not drawn far goes last, the band that reaches furthest first (blocks-logic.ts `Reach`)
       const bands: BoxBand[] = [];
+      const small = bySize(m.pos, m.idx);
+      m.idx.length = 0;
+      for (const i of small.base) m.idx.push(i);
       const base = m.idx.length;
+      for (const [far, l] of small.bands) {
+        const into = this.band(key, far);
+        for (const i of l) into.push(i);
+      }
       const tails = this.tails.get(key);
       if (tails)
         for (const far of [...tails.keys()].sort((a, b) => b - a)) {

@@ -89,7 +89,6 @@ describe('deck frames', () => {
 
 describe('the crew', () => {
   const mq08 = QUESTS.find((q) => q.id === QUEST)!;
-  const guards = mq08.objectives.find((o) => o.type === 'kill' && o.enemy !== BESS)!;
 
   it('is 9-14 hands of the 10-12 band, Bess on the tender', () => {
     expect(CREW.length).toBeGreaterThanOrEqual(9);
@@ -107,11 +106,9 @@ describe('the crew', () => {
     expect(new Set(CREW.map((s) => s.id)).size).toBe(CREW.length);
   });
 
-  it('carries more guards than the quest asks for', () => {
-    if (guards.type !== 'kill') throw new Error('no guards step');
-    const ids = Array.isArray(guards.enemy) ? guards.enemy : [guards.enemy];
-    const n = CREW.filter((s) => ids.includes(s.def)).length;
-    expect(n).toBeGreaterThan(guards.count);
+  it('guards the way to the engine: reaching it is the job, not a count of six', () => {
+    expect(mq08.objectives.some((o) => o.type === 'kill' && o.enemy !== BESS)).toBe(false);
+    expect(CREW.filter((s) => s.def !== BESS).length).toBeGreaterThan(6);
   });
 
   it('stands everyone on clear deck, apart from each other', () => {
@@ -134,9 +131,9 @@ describe('the quest chain', () => {
   const mq08 = QUESTS.find((q) => q.id === QUEST)!;
   const at = (pred: (o: (typeof mq08.objectives)[number]) => boolean) => mq08.objectives.findIndex(pred);
 
-  it('runs boarded, guards, Bess, key, throttle in that order', () => {
+  it('runs boarded, the engine, Bess, key, throttle in that order', () => {
     const boarded = at((o) => o.type === 'event' && o.event === 'train:boarded');
-    const guards = at((o) => o.type === 'kill' && o.enemy !== BESS);
+    const guards = at((o) => o.type === 'event' && o.key === 'train:engine');
     const bess = at((o) => o.type === 'kill' && o.enemy === BESS);
     const key = at((o) => o.type === 'collect' && o.item === THROTTLE_KEY);
     const captured = at((o) => o.type === 'event' && o.event === 'train:captured');

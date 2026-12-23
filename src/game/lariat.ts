@@ -9,6 +9,7 @@ import { input } from '../input';
 import { GROUPS_PLATFORM, RAPIER } from '../physics/physics';
 import { makeLit } from '../render/lit';
 import { LARIAT_ANCHORS, LARIAT_POSTS, type LariatAnchor, type LariatPost } from '../world/lariat';
+import { getSkill } from './data/skills';
 import type { Game, System } from './game';
 import { ROPE, choose, flyTime, haulEase, haulPoint, sag, type Candidate } from './lariat-logic';
 import { RiderBody } from './mobs/body';
@@ -119,6 +120,8 @@ export class Lariat implements System {
   private t = 0;
   private dur = 0;
   private cd = 0;
+  /** Game time the next hogtie is ready. */
+  private tieAt = -1;
   /** Loop centre, its radius and the way its opening faces. */
   private tip = new THREE.Vector3();
   private loopR = 0.55;
@@ -382,6 +385,13 @@ export class Lariat implements System {
     const rider = m.body instanceof RiderBody;
     const hit = playerHit({ weapon: w, level: g.state.level, targetLevel: m.level, power: g.state.power, rng: this.rand });
     g.hitstop(0.06);
+    // the tie: four seconds on the ground, when he has the wind for it (the card's cooldown and cost)
+    const hog = w.skills.includes('lariat_hogtie') ? getSkill('lariat_hogtie') : undefined;
+    let tie = 0;
+    if (hog && !big && g.time >= this.tieAt && g.state.spendStamina(hog.cost)) {
+      this.tieAt = g.time + hog.cooldown;
+      tie = hog.params.holdSeconds!;
+    }
     if (rider && !big) {
       // out of the saddle: the fall does the rest
       const tough = !!m.def.rareOf;
@@ -389,8 +399,8 @@ export class Lariat implements System {
       bus.emit('script', { key: 'lariat:unhorse' });
       bus.emit('toast', { text: tough ? 'Dragged half out of the saddle!' : 'Unhorsed!', kind: 'info' });
       g.cam.shake(0.3);
-      g.mobs.damage(m, tough ? Math.ceil(m.maxHp * 0.45) : m.hp + 1, { dir: _n1.clone(), stagger: 1, staggerMult: 3, kind: 'melee' });
-      if (!m.dead) m.roped(_n1.x, _n1.z, ROPE.pull * 0.6, ROPE.down + 0.8);
+      g.mobs.damage(m, tough ? Math.ceil(m.maxHp * 0.45) : m.hp + 1, { dir: _n1.clone(), stagger: 1, staggerMult: 3, kind: 'melee', pierceArmor: 1 });
+      if (!m.dead) m.roped(_n1.x, _n1.z, ROPE.pull * 0.6, tie || ROPE.down + 0.8, !!tie);
       return;
     }
     g.mobs.damage(m, Math.max(1, hit.damage), { dir: _n1.clone(), stagger: w.stagger ?? 0.7, staggerMult: big ? 0.5 : 3, kind: 'melee' });
@@ -402,7 +412,8 @@ export class Lariat implements System {
     }
     // dragged to arm's length and left on his back
     const pull = Math.min(ROPE.pull, Math.max(0, d - 2.2) * 5.2);
-    m.roped(_n1.x, _n1.z, pull, ROPE.down);
+    m.roped(_n1.x, _n1.z, pull, tie || ROPE.down, !!tie);
+    if (tie) g.hud.number(m.center(_c).setY(m.wpos.y + m.height + 0.3), 'TIED', 'crit');
   }
 
   private beginHaul(a: LariatAnchor): void {

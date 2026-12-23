@@ -126,6 +126,8 @@ describe('happenings', () => {
     const p = { x: 0, y: 0, z: 0 };
     expect(pickSite(sites, p, 30, 120, seq(0.99), () => 0)).toEqual({ x: 60, z: 0 });
     expect(pickSite(sites, p, 100, 120, seq(0), () => 0)).toBeNull();
+    // not beside a living camp
+    expect(pickSite(sites, p, 30, 120, seq(0), () => 0, 25, (x) => x === 60)).toBeNull();
   });
 
   it('walks a route', () => {

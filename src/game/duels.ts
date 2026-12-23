@@ -14,6 +14,8 @@ import { input } from '../input';
 import { getEnemy } from './data/enemies';
 import { DUELS, HEAD_UP, judgeShot, muzzleOffset, standoff, type DuelDef, type Shot } from './duel-logic';
 import type { Game, System } from './game';
+import { BodyDraw, TAIL } from './body-draw';
+import { backFrame, DRAW } from './hands-logic';
 import { HumanBody } from './mobs/body';
 import type { Mob } from './mobs/mob';
 
@@ -99,7 +101,6 @@ export class Duels implements System {
   private g: Game;
   private stands: Stand[] = [];
   private run: Run | null = null;
-  private last = performance.now();
   private tapped = false;
   private root: HTMLElement;
   private card: HTMLElement;
@@ -108,6 +109,7 @@ export class Duels implements System {
   private ret: HTMLElement;
   private flash: HTMLElement;
   private gun: WeaponModel | null = null;
+  private hands = new Map<HumanBody, BodyDraw>();
   private was: { weapon: WeaponModel | null; carry: string } | null = null;
   private wasOut: 'auto' | 0 | 1 | 2 = 'auto';
   private from = new THREE.Vector3();
@@ -198,7 +200,6 @@ export class Duels implements System {
     this.run = { stand: st, def, phase: 'intro', t: 0, bell: so.bell, feints: so.feints, drew: -1, cock: 0, seed: Math.random(), shot: 'miss', time: 0, settled: false, foeFired: false, shotN: 0, early: false, cut: -1 };
     this.active = true;
     this.tapped = false;
-    this.last = performance.now();
 
     // toe the line, hands empty
     const my = g.terrain.heightAt(def.mark.x, def.mark.z);
@@ -308,13 +309,31 @@ export class Duels implements System {
     pl.anim.weapon = this.gun;
     pl.anim.carry = 'pistol';
     pl.anim.gunsOut = 1;
-    pl.anim.stop('duel_ready');
+  }
+
+  /** A man's hand at a frame of the draw (body-draw.ts), his gun in the leather until frame 8. */
+  private hand(who: 'you' | 'him', frame: number): void {
+    const over = frame >= DRAW.end + TAIL;
+    if (who === 'you') {
+      const d = this.g.combat.bodyDraw;
+      if (over) d.finish();
+      else if (this.gun) d.at(this.gun, frame);
+      return;
+    }
+    const b = this.run!.stand.body;
+    if (!b.weapon || b.weapon.cls !== 'revolvers' || !b.human.parts.guns) return;
+    let d = this.hands.get(b);
+    if (!d) this.hands.set(b, (d = new BodyDraw(b.human, b.anim)));
+    b.weapon.mesh.visible = true;
+    if (over) d.finish();
+    else d.at(b.weapon, frame);
   }
 
   /** The gun goes home: out of the hand and back in the holster. */
   private holster(): void {
     const a = this.g.player.anim;
     if (a.weapon !== this.gun || !this.gun) return;
+    this.g.combat.bodyDraw.finish();
     this.gun.mesh.removeFromParent();
     a.weapon = null;
     a.carry = 'none';
@@ -324,6 +343,7 @@ export class Duels implements System {
   /** His revolver in his holster (if he wears one) or in his hand. */
   private leather(st: Stand, holstered: boolean): void {
     const b = st.body;
+    this.hands.get(b)?.finish();
     if (!b.weapon || b.weapon.cls !== 'revolvers' || !b.human.parts.guns) return;
     b.weapon.mesh.visible = !holstered;
     b.anim.gunsOut = holstered ? 0 : 'auto';
@@ -372,7 +392,7 @@ export class Duels implements System {
         const dmg = def.boss ? Math.round(m.maxHp * (head ? 0.5 : 0.35)) : m.maxHp * 3;
         m.center(_a);
         if (head) _a.y += 0.5;
-        g.mobs.damage(m, dmg, { dir: _c, point: _a, kind: 'bullet', head, crit: head, stagger: 3 });
+        g.mobs.damage(m, dmg, { dir: _c, point: _a, kind: 'bullet', head, crit: head, stagger: 3, pierceArmor: 1 });
         g.vfx.hit(_a, _c, true);
         st.mob = m;
         if (def.boss) m.setAggro(true);
@@ -419,6 +439,7 @@ export class Duels implements System {
     g.cam.director.cutTo(pl.yaw, -0.08);
     if (pl.mode === 'ride') pl.mode = 'move';
     a.stop('duel_ready');
+    g.combat.bodyDraw.finish();
     a.aim = 0;
     if (this.gun) this.gun.mesh.removeFromParent();
     a.gunsOut = this.wasOut;
@@ -441,9 +462,8 @@ export class Duels implements System {
 
   update(dt: number): void {
     const g = this.g;
-    const now = performance.now();
-    const real = Math.min(0.1, (now - this.last) / 1000);
-    this.last = now;
+    // the game's own frame, unslowed: it stops when the game is paused
+    const real = g.realDt;
 
     // ---- who is standing in the street
     this.checkT -= real;
@@ -506,8 +526,10 @@ export class Duels implements System {
         // his hand twitches; a drifter who bites has drawn on an unready man
         for (let i = 0; i < r.feints.length; i++) {
           const f = r.feints[i]!;
-          if (r.t >= f && r.t - real < f) st.body.aim(0.3, 0);
-          if (r.t >= f + 0.16 && r.t - real < f + 0.16) st.body.aim(0, 0);
+          // (to the grip and off it again, in a fifth of a second)
+          const u = (r.t - f) / 0.2;
+          if (u >= 0 && u < 1) this.hand('him', 6.5 * Math.sin(Math.PI * u));
+          else if (u >= 1 && r.t - real < f + 0.2) this.leather(st, true);
         }
         if (tap) {
           r.early = true;
@@ -535,6 +557,7 @@ export class Duels implements System {
         this.shot(3, 0);
         // his gun comes up over his draw time
         st.body.aim(Math.min(1, (r.t / def.draw) * 1.15), 0);
+        this.hand('him', 33 * Math.min(1, r.t / (def.draw * 0.96)));
         if (r.t > 0.5) this.word.className = 'word';
         if (r.drew < 0) {
           if (tap) {
@@ -545,6 +568,8 @@ export class Duels implements System {
         } else {
           const u = r.t - r.drew;
           pl.anim.aim = Math.min(1, u / 0.16);
+          // out in a third of a second, and then it is his own arm again, free to kick
+          this.hand('you', u * 100);
           const off = muzzleOffset(u, r.seed);
           const on = judgeShot(off, def.zone) !== 'miss';
           this.placeReticle(off.x, off.y, on);
@@ -556,6 +581,7 @@ export class Duels implements System {
             if (r.shot !== 'miss') {
               r.time = r.t;
               r.phase = 'won';
+              this.hands.get(st.body)?.finish();
               r.t = 0;
               this.ret.className = 'ret';
               g.slow(0.16, 1.5);
@@ -577,7 +603,9 @@ export class Duels implements System {
       case 'won': {
         // the muzzle stays on him while he falls, then comes down and the gun goes home
         pl.anim.aim = 1 - Math.min(1, Math.max(0, (r.t - 1.75) / 0.4));
-        if (r.t > 2.2) this.holster();
+        if (r.t > 2.55) this.holster();
+        else if (r.t > 1.75) this.hand('you', backFrame(45 + (r.t - 1.75) * 54));
+        else this.hand('you', (r.time - r.drew + r.t) * 100);
         // stay over the gun: watch it land, pushing in as he goes down
         this.shot(3, Math.min(1, r.t / 1.6));
         if (r.t > 0.05) this.settle(true);
@@ -586,6 +614,7 @@ export class Duels implements System {
       }
       case 'lost': {
         st.body.aim(1, 0);
+        this.hand('him', r.early ? r.t * 90 : 33 + r.t * 60);
         // a beat for his gun to come level, then the shot
         if (r.t > (r.early ? 0.38 : 0.02)) this.settle(false);
         if (r.t > 2.4) this.end();

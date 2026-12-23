@@ -39,7 +39,7 @@ function emittedCues(): string[] {
 describe('cue resolution', () => {
   it('finds the cues the game emits', () => {
     const cues = emittedCues();
-    for (const c of ['draw', 'holster', 'swing', 'swing_heavy', 'hit_blade', 'hit_heavy', 'reload', 'shot_revolvers', 'coin', 'enemy_shot', 'explosion']) {
+    for (const c of ['draw', 'holster', 'swing', 'swing_heavy', 'hit_blade', 'hit_heavy', 'reload_open', 'load_round', 'shot_revolvers', 'coin', 'enemy_shot', 'explosion']) {
       expect(cues).toContain(c);
     }
   });

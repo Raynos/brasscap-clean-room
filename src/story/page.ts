@@ -1,0 +1,272 @@
+// The story's page: subtitles, black, a hold to skip, the one tap, the book
+// Amos writes in, the page of the ledger, and the roll. Drawing only: the
+// director and story.ts say what is on it. Ticked on the clock, not the game's.
+import './story.css';
+import { input } from '../input';
+import { npcName } from './names';
+import { callAt, COUNT } from './roll';
+import { COAT_NAME, cleanName, ROSTER } from './roster';
+import { scriptLine } from './script';
+
+const KEYS = new Set(['Space', 'Enter', 'KeyE', 'KeyF', 'Escape']);
+
+export class StoryPage {
+  readonly root = document.createElement('div');
+  /** Wants the reins off the player: bars, no HUD, a skip. */
+  private isHeld = false;
+  private down = new Set<string>();
+  private pressed = false;
+  private line: string | null = null;
+  private blackTo = 0;
+  private blackNow = 0;
+  private blackRate = 3;
+  private hintLeft = 0;
+  private readonly el: Record<'black' | 'sub' | 'hint' | 'skip' | 'tap' | 'sheet' | 'roll', HTMLElement>;
+  private sheetKey: ((e: KeyboardEvent) => void) | null = null;
+
+  constructor(private readonly hud: HTMLElement) {
+    this.root.id = 'story';
+    this.root.innerHTML = `<div class="bars"></div><div class="black"></div><div class="roll"><div class="up"></div><div class="trade"></div><div class="n"></div></div>
+      <div class="hint"></div><div class="sub" aria-live="polite"></div><button type="button" class="tap"></button>
+      <button type="button" class="skip"><i></i><span></span></button><div class="sheet"></div>`;
+    const q = (s: string) => this.root.querySelector<HTMLElement>(s)!;
+    this.el = { black: q('.black'), sub: q('.sub'), hint: q('.hint'), skip: q('.skip'), tap: q('.tap'), sheet: q('.sheet'), roll: q('.roll') };
+    hud.append(this.root);
+    const hold = (e: PointerEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      this.down.add('skip');
+    };
+    this.el.skip.addEventListener('pointerdown', hold);
+    for (const ev of ['pointerup', 'pointercancel', 'blur'] as const) addEventListener(ev, () => this.down.delete('skip'));
+    addEventListener('blur', () => this.down.clear());
+    this.el.tap.addEventListener('click', () => (this.pressed = true));
+    addEventListener('keydown', (e) => {
+      if (!this.isHeld || this.sheetKey || !KEYS.has(e.code)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.repeat) {
+        this.down.add(e.code);
+        this.pressed = true;
+      }
+    }, true);
+    addEventListener('keyup', (e) => this.down.delete(e.code), true);
+  }
+
+  /** A scene has the screen, or gives it back. */
+  held(on: boolean): void {
+    if (on === this.isHeld) return;
+    this.isHeld = on;
+    this.root.classList.toggle('held', on);
+    this.hud.classList.toggle('story-on', on);
+    this.down.clear();
+    this.pressed = false;
+    if (on) this.el.skip.querySelector('span')!.textContent = input.device === 'touch' ? 'Hold to skip' : 'Hold Space to skip';
+  }
+
+  /** Is a skip held this frame (the button, a key, the pad)? */
+  get skipping(): boolean {
+    return this.isHeld && (this.down.size > 0 || input.down('confirm'));
+  }
+
+  /** The one tap, once. */
+  takeTap(): boolean {
+    const p = this.pressed || input.pressed('confirm');
+    this.pressed = false;
+    return p;
+  }
+
+  subtitle(id: string | null): void {
+    if (id === this.line) return;
+    this.line = id;
+    const l = id ? scriptLine(id) : null;
+    this.el.sub.classList.toggle('on', !!l);
+    if (!l) return;
+    this.el.sub.replaceChildren();
+    const who = document.createElement('b');
+    who.textContent = npcName(l.who);
+    this.el.sub.append(who, l.text);
+  }
+
+  /** Words up the middle for a moment ("Get down!"). */
+  hint(text: string, sub = '', secs = 2.5): void {
+    this.el.hint.replaceChildren(text);
+    if (sub) {
+      const s = document.createElement('small');
+      s.textContent = sub;
+      this.el.hint.append(s);
+    }
+    this.el.hint.classList.add('on');
+    this.hintLeft = secs;
+    this.clearOf();
+  }
+
+  /**
+   * The big words go under whatever the HUD has up in the middle of the picture (the tracker, a foe's
+   * card, a lesson), wherever this layout keeps it: measured, so no width can print one on another.
+   */
+  private clearOf(): void {
+    const h = this.el.hint;
+    const ui = h.closest('#ui');
+    if (!ui) return;
+    h.style.top = '';
+    const mine = h.getBoundingClientRect();
+    const all = ui.getBoundingClientRect();
+    let y = mine.top;
+    for (const sel of ['.tracker .q', '.coach.on', '.target.on', '.vitals']) {
+      for (const el of ui.querySelectorAll(sel)) {
+        const r = el.getBoundingClientRect();
+        if (r.height && r.right > mine.left - 6 && r.left < mine.right + 6 && r.bottom + 10 > y && r.top < y + mine.height + 10) y = r.bottom + 10;
+      }
+    }
+    if (y !== mine.top) h.style.top = `${y - all.top}px`;
+  }
+
+  /** The name of the thing, over black. */
+  title(text: string, sub: string, secs: number): void {
+    const el = document.createElement('div');
+    el.className = 'title';
+    const s = document.createElement('small');
+    s.textContent = sub;
+    el.append(text, s);
+    this.root.append(el);
+    setTimeout(() => el.remove(), secs * 1000);
+  }
+
+  /** Fade to black (1) or out of it (0) over `secs`. */
+  black(to: number, secs = 0.4): void {
+    this.blackTo = to;
+    this.blackRate = secs > 0 ? 1 / secs : Infinity;
+    if (secs <= 0) {
+      this.blackNow = to;
+      this.el.black.style.opacity = String(to);
+    }
+  }
+
+  tick(dt: number, s: { held: number; waiting: string | null }): void {
+    if (this.blackNow !== this.blackTo) {
+      const d = this.blackRate * dt;
+      this.blackNow = this.blackTo > this.blackNow ? Math.min(this.blackTo, this.blackNow + d) : Math.max(this.blackTo, this.blackNow - d);
+      this.el.black.style.opacity = String(this.blackNow);
+    }
+    if (this.hintLeft > 0 && (this.hintLeft -= dt) <= 0) this.el.hint.classList.remove('on');
+    if (this.isHeld) (this.el.skip.firstElementChild as HTMLElement).style.transform = `scaleX(${s.held})`;
+    const on = !!s.waiting;
+    if (this.el.tap.classList.contains('on') !== on) {
+      this.el.tap.classList.toggle('on', on);
+      if (on) {
+        this.el.tap.textContent = s.waiting;
+        this.pressed = false;
+      }
+    }
+  }
+
+  // ---------------------------------------------------------------- sheets
+
+  get sheetUp(): boolean {
+    return this.el.sheet.classList.contains('on');
+  }
+
+  private sheet(html: string): HTMLElement {
+    this.el.sheet.innerHTML = `<div class="paper">${html}</div>`;
+    this.el.sheet.classList.add('on');
+    return this.el.sheet.firstElementChild as HTMLElement;
+  }
+
+  closeSheet(): void {
+    this.el.sheet.classList.remove('on');
+    this.el.sheet.replaceChildren();
+    if (this.sheetKey) removeEventListener('keydown', this.sheetKey, true);
+    this.sheetKey = null;
+  }
+
+  /** The Deacon's page: Sam's line among the others, and who sold them. */
+  ledger(name: string): void {
+    const i = ROSTER.findIndex((r) => r.lamp === 212);
+    const rows = ROSTER.slice(i - 3, i + 3);
+    const p = this.sheet('<h3>Received at the Mission, for J. T. Crowe</h3><table><tbody></tbody></table><div class="sold"><span>Sold by</span><em></em></div>');
+    const body = p.querySelector('tbody')!;
+    for (const r of rows) {
+      const tr = document.createElement('tr');
+      if (r.lamp === 212) tr.className = 'sam';
+      const [first, ...rest] = r.name.split(' ');
+      for (const t of [rest.length ? `${rest.join(' ')}, ${first === 'Samuel' ? 'Sam' : first}` : r.name, `Lamp ${r.lamp}`, `$${r.owed}`]) {
+        const td = document.createElement('td');
+        td.textContent = t;
+        tr.append(td);
+      }
+      body.append(tr);
+    }
+    p.querySelector('em')!.textContent = name;
+    setTimeout(() => p.querySelector('.sold')?.classList.add('on'), 3200);
+  }
+
+  /** Amos's book: the name is in it already. Resolves with what is left there. */
+  book(current: string): Promise<string> {
+    return new Promise((done) => {
+      const p = this.sheet('<h3>A. Clay, Deputy. Persons met.</h3><p>Out of the river, on the paid lift, no hat to speak of:</p><input maxlength="12" autocomplete="off" autocapitalize="words" spellcheck="false" aria-label="Your name"><button type="button">That\'s it</button>');
+      const inp = p.querySelector('input')!;
+      inp.value = current || COAT_NAME;
+      const end = () => {
+        if (!this.sheetUp) return;
+        const name = cleanName(inp.value);
+        this.closeSheet();
+        done(name);
+      };
+      p.querySelector('button')!.addEventListener('click', end);
+      this.keys((e) => e.code === 'Enter' || e.code === 'Escape' ? end() : undefined);
+    });
+  }
+
+  /** One page for somebody who was here before the story was. */
+  recap(paras: readonly string[]): Promise<void> {
+    return new Promise((done) => {
+      const p = this.sheet('<h3>Since you were last here</h3><div></div><button type="button">Go on</button>');
+      for (const t of paras) {
+        const el = document.createElement('p');
+        el.textContent = t;
+        p.querySelector('div')!.append(el);
+      }
+      const end = () => {
+        if (!this.sheetUp) return;
+        this.closeSheet();
+        done();
+      };
+      p.querySelector('button')!.addEventListener('click', end);
+      this.keys((e) => e.code === 'Enter' || e.code === 'Escape' ? end() : undefined);
+    });
+  }
+
+  /** While a sheet is up the game hears no keys. */
+  private keys(fn: (e: KeyboardEvent) => void): void {
+    this.sheetKey = (e) => {
+      e.stopPropagation();
+      if (e.code === 'Enter' || e.code === 'Escape') e.preventDefault();
+      fn(e);
+    };
+    addEventListener('keydown', this.sheetKey, true);
+  }
+
+  // ---------------------------------------------------------------- the roll
+
+  /** The count, `t` seconds in; null puts it away. */
+  roll(t: number | null, name = ''): void {
+    const r = this.el.roll;
+    r.classList.toggle('on', t !== null);
+    if (t === null) return;
+    const [up, trade, n] = [...r.children] as HTMLElement[];
+    const { n: k, call } = callAt(t);
+    if (t >= COUNT.you) {
+      up!.className = 'up';
+      up!.textContent = name;
+      trade!.textContent = '';
+      n!.textContent = `${COUNT.names} and one`;
+      return;
+    }
+    up!.className = `up${call?.by ? '' : ' soft'}${call?.who.dead ? ' quiet' : ''}`;
+    up!.textContent = call ? call.who.name : '';
+    // (the dead get their own line from Sato, under the name, when the name has been said)
+    trade!.textContent = !call ? '' : call.who.dead ? (t > call.t + 0.7 ? call.who.line : '') : call.who.trade;
+    n!.textContent = k ? `${k} of ${COUNT.names}` : '';
+  }
+}

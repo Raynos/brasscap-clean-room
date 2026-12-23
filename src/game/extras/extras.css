@@ -249,3 +249,12 @@
   /* down here the tracker has the right half of the row */
   max-width: 44%;
 }
+
+/* a narrow window with a mouse: the feed's corner is under the health bar there, so the lesson stands above it */
+@media (max-width: 700px) {
+  #ui.desktop .coach {
+    bottom: 128px;
+    max-width: calc(100% - 60px);
+    font-size: 15px;
+  }
+}

@@ -781,13 +781,6 @@ function wyrmKit(d: EnemyDef): WyrmKit {
   };
 }
 
-/**
- * The wyrm that last began to erupt under the drifter, and when by its own
- * clock (each mob keeps its own). The wall clock is only a stop against a
- * wyrm that was put away mid-rise and so never ticks again.
- */
-let erupter: { m: MobView; t: number; wall: number } | null = null;
-
 function wyrmFight(k: WyrmKit): Fight {
   return (m) => {
     const mem = m.mem;
@@ -802,21 +795,19 @@ function wyrmFight(k: WyrmKit): Fight {
         }
         m.moveTo(m.player.x, m.player.z, sp * 1.1, 0.5);
         mem.ut ??= rand(m, k.track[0], k.track[1]);
-        // (a pack comes up one after another: three at once under the same boots is no fight at all)
-        const wall = performance.now();
-        const held = !!erupter && erupter.m !== m && erupter.m.hpFrac > 0 && erupter.m.time < erupter.t + 1.1 && wall < erupter.wall + 3000;
-        if (m.stateTime >= mem.ut && m.dist < 3.5 && !m.player.dead && m.time >= (mem.cd ?? 0) - 1 && !held) {
+        // (a pack comes up one after another: the runtime books each blow, fair-logic.ts)
+        if (m.stateTime >= mem.ut && m.dist < 3.5 && !m.player.dead && m.time >= (mem.cd ?? 0) - 1) {
           if (m.attack(k.erupt())) {
-            erupter = { m, t: m.time, wall };
             m.mem.cd = m.time + m.def.attackEvery * rand(m, 0.6, 0.9);
             m.setState('rise');
             return;
           }
         }
-        // cannot reach them (a ledge, a roof): come up anyway so it can be fought
-        if (m.stateTime > 8) {
-          m.burrow(false);
-          surfaced(m, k);
+        // cannot reach them (a ledge, a roof): come up anyway so it can be fought, behind the same
+        // second of warning as any rise. (It came up where it was, with no ring.)
+        if (m.stateTime > 8 && !m.player.dead && m.attack(k.erupt())) {
+          mem.cd = m.time + m.def.attackEvery * rand(m, 0.6, 0.9);
+          m.setState('rise');
         }
         return;
       }
@@ -830,7 +821,12 @@ function wyrmFight(k: WyrmKit): Fight {
         return;
       default: {
         if (m.busy || m.staggered) return;
-        if (m.burrowed) m.burrow(false);
+        if (m.burrowed) {
+          // put under by something else: it comes up as it always does, not out of nowhere
+          delete mem.ut;
+          m.setState('under');
+          return;
+        }
         if (m.stateTime >= (mem.sd ?? 8)) {
           m.burrow(true);
           delete mem.ut;
@@ -934,7 +930,8 @@ const crawlerFight: Fight = (m) => {
   }
   const [ux, uz] = toPlayer(m);
   const s = side(m);
-  const fwd = m.dist > r * 1.5 ? 1 : m.dist < r * 0.8 ? -0.3 : 0.15;
+  // (its turn: it comes in. It skittered round just out of its own reach for as long as you stood still.)
+  const fwd = m.dist > r * 1.5 || (m.dist > r && ready(m)) ? 1 : m.dist < r * 0.8 ? -0.3 : 0.15;
   m.move(ux * fwd - uz * s, uz * fwd + ux * s, sp * 1.2);
   m.facePlayer();
   if (m.blocked) mem.side = -s;

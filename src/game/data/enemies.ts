@@ -277,7 +277,7 @@ export const BOSS_LEVELS: Readonly<Record<string, number>> = {
   boss_bess: 11,
   boss_ma_hobb: 12,
   boss_crowe: 18,
-  boss_silver_queen: 20,
+  boss_silver_queen: 18, // the end of the main quest, met at 17 or 18
   boss_old_thunder: 20,
   boss_hanged_judge: 20,
   boss_gentleman_ash: 20,

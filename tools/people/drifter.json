@@ -1,0 +1,112 @@
+{
+ "name": "drifter",
+ "views": {
+  "quarter": [
+   1090,
+   60,
+   1650,
+   620
+  ]
+ },
+ "root": [
+  0.012,
+  0.0085,
+  0.007
+ ],
+ "hairline": 42,
+ "flatten": 0.7,
+ "lines": 0.45,
+ "tint": [
+  1,
+  1,
+  1
+ ],
+ "hat": "drifter",
+ "outfit": "drifter",
+ "hair": {
+  "bun": false,
+  "loose": 34,
+  "grey": 0.05,
+  "curl": 2.6,
+  "near": 9,
+  "seed": 11,
+  "full": 1.7
+ },
+ "bare": 1.0,
+ "shape": {
+  "0": -2.0,
+  "1": 1.0
+ },
+ "colours": {
+  "hat": "3b3330",
+  "band": "a8712e",
+  "coat": "b08e5c",
+  "shirt": "33405a",
+  "trousers": "2c2624",
+  "boots": "3d2c22",
+  "scarf": "8e2620",
+  "tie": "8e2620",
+  "belt": "4a2a1e",
+  "satchel": "6a2420",
+  "brass": "b8862f"
+ },
+ "look": {
+  "iris": [
+   0.16,
+   0.075,
+   0.022
+  ],
+  "ring": [
+   0.014,
+   0.007,
+   0.004
+  ],
+  "hairRoot": [
+   0.01,
+   0.007,
+   0.006
+  ],
+  "hairTip": [
+   0.026,
+   0.016,
+   0.011
+  ],
+  "grey": [
+   0.05,
+   0.03,
+   0.02
+  ],
+  "gloss": 0.4
+ },
+ "rest": {
+  "smileR": 0.1,
+  "press": 0.03,
+  "squint": 0.1,
+  "browDownL": 0.12,
+  "browDownR": 0.1,
+  "browOutR": 0.3,
+  "browOutL": 0.05
+ },
+ "parts": {
+  "tails": true,
+  "skirt": true
+ },
+ "levels": [
+  {
+   "hands": 2200,
+   "wear": 10500
+  },
+  {
+   "flesh": 3600,
+   "hands": 700,
+   "hair": 2000,
+   "wear": 6000
+  },
+  {
+   "flesh": 640,
+   "hands": 110,
+   "hair": 360,
+   "wear": 1000
+  }
+ ]
+}
