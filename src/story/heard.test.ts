@@ -49,7 +49,7 @@ class Story13 {
 
   constructor() {
     this.log.rng = () => 0;
-    const hear = (on: string) => HEARD.filter((h) => h.on === on).forEach((h) => this.hear(h.say));
+    const hear = (on: string) => HEARD.filter((h) => h.on === on && !(h.unless && getScene(h.unless))).forEach((h) => this.hear(h.say));
     bus.on('quest:accepted', ({ questId }) => hear(`${questId}.0`));
     bus.on('quest:objective', ({ questId, objective }) => hear(`${questId}.${objective + 1}`));
     bus.on('interact', ({ id }) => hear(`use:${id}`));
@@ -176,6 +176,7 @@ describe('every numbered line', () => {
       // (12.52 runs straight on into 13)
       const quest = Number(s.at.slice(2, 4));
       const of = Number(s.id.split('.')[0]);
+      if (of >= 21) continue; // (a boss's other shouts have numbers of their own)
       expect(of === quest || (of === 13 && s.at === 'mq12 hand-in'), `${s.id} at ${s.at}`).toBe(true);
     }
   });
