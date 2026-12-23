@@ -799,3 +799,36 @@ same THREE LIVING trees, ONE DEAD fork, two tumbleweeds and a single even
 smaller upright courier. Very small against peach sky and receding violet
 mesas, tawny dirt. Preserve their distinct open shapes at distance. No
 foreground props, no close trees, no lettering.
+
+## fx
+
+A strictly aligned rectangular contact sheet for Brasscap Mesa a stylized
+low poly western game. Aspect ratio TWO TO ONE landscape. Exactly THREE ROWS
+and THREE COLUMNS, nine separate wide small game frames joined edge to edge
+without margins, borders or gutters. Each tile exactly TWICE as wide as
+high. Each ROW repeats the SAME landscape EXACT SAME viewpoint three times
+left to right, with ONE light or atmosphere effect that appears then
+vanishes. No words, type, lettering, icons, dots, or people. Readable like
+stamps at tiny size. Cut-paper low-poly 3D game, crisp flat planes, broad
+shapes, very few colors, violet and russet shadow, pale amber highlights, no
+photo textures, no blur.
+TOP ROW three matching views of a low split rail fence in front of a dark
+iconic saguaro cactus fifteen metres from the camera, against a western
+sunset with distant purple flat mesas. First panel clear air, first thin
+streaks of dust. CENTER panel A RAGING DUST STORM, blowing saffron orange
+horizontal sheets, the fence and saguaro just silhouettes in streaming haze
+and a few large sharp dark flecks of grit flying close across lens. Right
+panel air clear again with crisp distant mesas.
+MIDDLE ROW three matching views INSIDE a low dark indigo rock mine, a
+horizontal timber cap on two vertical posts in the middle, very dark. First
+panel one thin pale sunbeam slants from upper left to floor, CENTER panel
+huge beautiful single diagonal shaft of golden light pouring from upper left
+through this tunnel to light a small flat warm oval on floor lower right, a
+few angular motes in the shaft. Right panel same setting, beam vanished back
+to dark blue shadow only.
+BOTTOM ROW three matching views closeup of a single hanging 1880s kerosene
+lantern against dark violet planks. First panel one tiny wick amber, CENTER
+panel intense creamy yellow lit glass inside lantern surrounded by generous
+three nested octagonal translucent planes of bright copper amber lamplight
+across planks, right panel extinguished lamp with NO light, dark blue. Same
+lantern same size same position. Exactly 3 by 3 rectangular grid.
