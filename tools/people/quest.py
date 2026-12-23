@@ -7,9 +7,10 @@ import gear
 import hair
 import jim
 import town
+import towns
 import wear
 from heroes import rod
-from kit import joined
+from kit import Piece, joined, tube
 from wear import bone, buckle, button
 
 
@@ -223,4 +224,82 @@ def rosa(t, c, level):
             + town.gauntlets(t, c['glove'], level, high=.48) + wrap + [collar, loose_waves(wrap, level)] + reata(c, level))
 
 
-OUTFITS = dict(fitch=fitch, doc=doc, rosa=rosa)
+def coronet(skull):
+    """Three plaits interlaced over the swept hair, from the nape to the forehead."""
+    out = []
+    a = np.linspace(-np.pi, np.pi, 91)
+    d = np.stack([np.sin(a), .62*np.cos(a)+.20, np.cos(a)], 1)
+    d /= np.linalg.norm(d, axis=1, keepdims=True)
+    tangent = np.gradient(d, axis=0)
+    tangent /= np.linalg.norm(tangent, axis=1, keepdims=True)
+    across = np.cross(tangent, d)
+    for i in range(3):
+        phase = 10*a + 2*np.pi*i/3
+        line = hair.C + d*(skull(d)+14+6*np.sin(2*phase))[:, None] + across*(11*np.sin(phase))[:, None]
+        p, tri, n, uv = tube(line, 10., 5, up=(0, 1, 0), cap=False)
+        out.append(Piece(p, tri, n, uv*[2, 16], lock=np.tile([8/255, .19+.21*i, 1, .014], (len(p), 1)),
+                         along=np.repeat(np.gradient(line, axis=0), 6, axis=0)))
+    return joined(out)
+
+
+def ledger(c, level):
+    """A calf-bound daybook along the left forearm, gilt bands at the spine."""
+    w = bone((6, .80), (town.HAND_L, .20))
+    p = town.GRIP_R * [-1, 1, 1] + [.003, .110, .035]
+
+    def board(x, half, high, wide, colour):
+        # Octagonal cross section with just the corners knocked off square.
+        line = [p + [x, -high, wide], p + [x, high, wide]]
+        book = rod(line, [(half, wide)]*2, colour, w, 8, 'leather', up=(0, 0, 1))
+        for axis, centre, radius in [(0, p[0]+x, half), (2, p[2]+wide, wide)]:
+            book.P[:, axis] = centre + np.clip((book.P[:, axis]-centre)*1.40, -radius, radius)
+        return book
+
+    parts = [board(.003, .016, .122, .079, c['leaf'])]
+    for s in (-1, 1):
+        parts.append(board(.003+s*.018, .003, .129, .083, c['book']))
+    parts.append(rod([p + [0, y, 0] for y in (-.129, .129)], .021, c['book'], w, 9, 'leather'))
+    if level < 2:
+        for y in (-.112, -.098, .098, .112):
+            parts.append(rod([p + [0, y, 0], p + [0, y+.004, 0]], .022, c['brass'], w, 9, metal=.65))
+    return parts
+
+
+def keys(d, c, level):
+    if level == 2:
+        return []
+    centre = d.at(-.57, .990, .021)
+    angle = np.linspace(0, 2*np.pi, (19, 11)[level])
+    ring = centre + np.stack([.029*np.sin(angle), .029*np.cos(angle), .014*np.sin(angle)], 1)
+    w = bone((0, 1))
+    out = [rod(ring, .0035, c['brass'], w, 5, metal=.86, up=(0, 0, 1), cap=False)]
+    for i in (-1, 0, 1):
+        start = centre + [.012*i, -.025, .006*i]
+        foot = start + [.010*i, -.096+.014*i, .026]
+        out += [rod([start, foot], .004, c['brass'], w, 6, metal=.84),
+                rod([foot, foot+[.014, 0, .008]], .006, c['brass'], w, 5, metal=.84)]
+    return out
+
+
+def odalys(t, c, level):
+    g = gear.Cut(t, level, None, None)
+    dyes = dict(coat=c['dress'], accent=c['dress']*.72, brass=c['dress']*.62)
+    top = towns.bodice(g, dyes, level)
+    skirt = towns.skirt(g, dyes, level, low=.105, wide=.087, border=False)
+    band = towns.waistband(g, dyes, level)
+    waist = town.cover_of(skirt + band, low=.87, high=1.08).ease(2)
+    neck = [town.dickey(t, top[:1], c['trim'], level, high=1.548, low=1.466),
+            jim.wing_collar(t, c['trim'], level)]
+    if level < 2:
+        d = town.cover_of(neck, low=1.45, high=1.59)
+        at = d.at_x(0., 1.514, .008)
+        w = bone((2, .63), (3, .37))
+        for r, depth, dye in [(.022, .006, 'brass'), (.017, .011, 'velvet')]:
+            neck.append(rod([at, at+[0, 0, depth]], [(.8*r, r)]*2, c[dye], w, 14, metal=.6))
+        for q in neck:
+            q.fine = True
+    return (top + skirt + band + neck + jim.shirt_cuffs(t, c['trim'], level) + keys(waist, c, level)
+            + ledger(c, level) + wear.boots(t, c['boots'], top=.21, blunt=.74))
+
+
+OUTFITS = dict(fitch=fitch, doc=doc, rosa=rosa, odalys=odalys)

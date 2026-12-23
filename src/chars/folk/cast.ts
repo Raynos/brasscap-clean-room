@@ -9,6 +9,7 @@ const BODIES: Record<string, string> = {
   fitch: 'fitch-h',
   doc: 'doc-h',
   rosa: 'rosa-h',
+  odalys: 'odalys-h',
   sam: 'sam-h',
   wen: 'wen-h',
   larkin: 'larkin-h',
