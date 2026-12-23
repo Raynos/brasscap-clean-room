@@ -15,6 +15,7 @@ import * as THREE from 'three';
 import { MeshBuilder, mixCol, shade, type Col, type Skin } from './build';
 import { Base, lerp, smooth } from './creature';
 import { Stride } from './gait';
+import { HoofPlant, MareStride } from './mareGait';
 import { mareMesh, S } from './mareMesh';
 import type { BoneDef } from './rig';
 
@@ -1011,6 +1012,10 @@ export class Steed extends Base {
   readonly legacy = typeof location !== 'undefined' && new URLSearchParams(location.search).has('oldmare');
 
   private st: Stride;
+  /** Bits in hoof order for load-bearing feet. The skid is deliberately free. */
+  contacts = 0;
+  private plants = PASTERN.map(() => new HoofPlant());
+  private targetZ = new Float64Array(4);
   private rearK = 0;
   private wasUp = false;
   private air = 0;
@@ -1042,7 +1047,7 @@ export class Steed extends Base {
     super();
     this.spec = spec;
     this.seed = seed;
-    this.st = new Stride(seed * 0.37);
+    this.st = this.legacy ? new Stride(seed * 0.37) : new MareStride(seed * 0.37);
     this.restT = 2 + ((seed * 7) % 5);
     this.selfSnort = 6 + ((seed * 3) % 7);
     this.finish(this.legacy ? legacyMesh(spec) : mareMesh(spec, 0, STEED.stirrup), steedBones(), 0.7);
@@ -1081,6 +1086,7 @@ export class Steed extends Base {
   }
   set stride(v: number) {
     this.st.set(v, this.speed);
+    for (const plant of this.plants) plant.reset();
   }
 
   /** 0 running free .. 1 sat back on her hocks in a slide. */
@@ -1180,7 +1186,8 @@ export class Steed extends Base {
     let bob = mw * moving * (-0.012 * w2 - 0.012) + mt * (0.032 * t2 - 0.012) + mc * (0.045 * Math.cos(TAU * (c - 0.65)) - 0.02) + mg * (0.05 * Math.cos(TAU * (c - 0.77)) - 0.03);
     bob *= 1 - air;
     let pitch = (mc * -0.075 * cant + mg * -0.055 * gal) * (1 - air);
-    const nod = mw * moving * 0.075 * Math.cos(2 * TAU * (c - 0.25)) + mt * 0.016 * t2;
+    const nod = mw * moving * 0.075 * Math.cos(2 * TAU * (c - 0.25)) + mt * 0.016 * t2
+      + (this.legacy ? 0 : .086 * mc * Math.cos(TAU * (c - .35)));
     const sway = mw * moving * 0.022 * Math.sin(TAU * c) + mt * 0.012 * Math.sin(TAU * c);
     const breath = Math.sin(t * (1.5 + this.heat * 2.6));
     const bobVel = dt > 0 ? (bob - this.lastBob) / dt : 0;
@@ -1204,6 +1211,13 @@ export class Steed extends Base {
     O[S.body * 3 + 1] = bob + sag + Math.sin(t * 1.7) * 0.004 * idle - rest * 0.012 - bk * 0.1;
     O[S.body * 3 + 2] = -bk * 0.09;
     R[S.chest * 3] = gather * 0.07 - pitch * 0.2;
+    if (!this.legacy) {
+      // Rock onto the trailing hind, lift the forehand, then fold the loin
+      // as the hind feet pass underneath in suspension.
+      R[S.chest * 3] += mc * .039 * cant + mg * .05 * gal;
+      O[S.chest * 3 + 2] = -.042 * gather;
+      O[S.body * 3 + 1] -= .032 * bk;
+    }
     R[S.chest * 3 + 1] = THREE.MathUtils.clamp(this.turn * 0.1, -0.24, 0.24);
     R[S.chest * 3 + 2] = -sway * 1.6;
     // the ribs spread as she breathes, harder when she is blown
@@ -1275,6 +1289,7 @@ export class Steed extends Base {
     const liftH = (mw * 0.07 + mt * 0.15 + mc * 0.2 + mg * 0.26) * moving;
     const half = g.duty * g.stride * 0.5;
     const plant = smooth(0.02, 0.25, sp);
+    this.contacts = 0;
     for (let i = 0; i < 4; i++) {
       const fore = i < 2;
       const left = i % 2 === 0;
@@ -1289,15 +1304,27 @@ export class Steed extends Base {
       if (ci < g.duty) {
         const k = ci / g.duty;
         tz += A * (1 - 2 * k);
-        ty -= 0.012 * Math.sin(Math.PI * k) * moving;
-        curl = smooth(0.78, 1, k) * 0.45 * moving;
+        if (this.legacy) {
+          ty -= 0.012 * Math.sin(Math.PI * k) * moving;
+          curl = smooth(0.78, 1, k) * 0.45 * moving;
+        }
       } else {
         const k = (ci - g.duty) / (1 - g.duty);
         tz += -A + 2 * A * (k * k * (3 - 2 * k));
         const up = Math.sin(Math.PI * Math.pow(k, 0.8));
         ty += (fore ? liftF : liftH) * up;
         curl = (fore ? 1.0 : 0.7) * up * moving + 0.45 * moving * (1 - smooth(0, 0.2, k));
+        if (!this.legacy) {
+          // Break over the toe AFTER release, fold early and reach out
+          // before touchdown. The hind limbs gather under the barrel.
+          const sweep = Math.sin(TAU * k);
+          tz -= sweep * (fore ? .09 + .145 * run : .055 + .105 * run) * moving;
+          curl = (fore ? .96 : .68) * up * moving * (1 - smooth(.58,.94,k));
+          ty += .04 * run * Math.sin(Math.PI*k);
+        }
       }
+      this.targetZ[i] = tz;
+      if (grounded && ci < g.duty && rear < .01 && bk < .01 && air < .01 && sp >= .25) this.contacts |= 1 << i;
       if (!fore && rest > 0.001 && (left ? 1 : -1) === restSide) {
         // the resting leg: hock bent, the toe tipped on the ground
         ty += 0.045 * rest;
@@ -1433,6 +1460,18 @@ export class Steed extends Base {
       R[S.neck2 * 3] = lerp(R[S.neck2 * 3]!, 0.2, k);
     }
     r.apply();
+    if (!this.legacy) {
+      if (grounded && rear < .01 && bk < .01 && air < .01 && sp >= .25) {
+        this.root.updateWorldMatrix(true, true);
+        for (let i = 0; i < 4; i++) {
+          const p = PASTERN[i];
+          this.plants[i].solve(this.root, r.bones[p - (i < 2 ? 2 : 3)], r.bones[p],
+            this.targetZ[i], i % 2 === 0, st.cycle(i), g.duty);
+        }
+      } else {
+        for (const plant of this.plants) plant.reset();
+      }
+    }
     // with nobody holding them the reins fall back on her neck (whoever has them calls reinTo after this)
     if (!this.reinHeld) this.reinW *= Math.exp(-dt * 9);
     this.reinHeld = false;

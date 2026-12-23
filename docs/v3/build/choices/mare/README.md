@@ -31,3 +31,13 @@ and is not a hardware phone measurement. One draw per pass, up to two seen.
 Mesh buffer bytes across all distances rose from 108,436 to 687,738.
 The skeleton adds 1,792 bytes of matrices. V2 drew 2,308 triangles at all
 distances. The new levels draw 12,801, 5,591 and 1,409 respectively.
+
+## Stride
+
+Gaits-v2 and gaits show eight phases per row, walk through gallop. The
+simulated game camera holds a canter pose. In the side strips the fast
+tail runs out of frame. Its straight profile and the spikes at the gallop
+are the next pass. At 30 and 60 Hz the worst straight-line drift at sole
+centre fell from 128.4 mm to 0.035 mm. The tests include turns at 0.55
+rad/s, an acceleration and deceleration, and two complete beat sequences.
+These are level-ground measurements. A deliberate skid is not a plant.
