@@ -9,7 +9,7 @@ import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, campfire, cartWheel, crate, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
+import { WOOD, barrel, campfire, cartWheel, crate, hitchingPost, lanternBody, made, tent, trough, well } from '../props/town';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
 
@@ -38,6 +38,11 @@ const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] +
 /** One shared stream of variation: every plank a little different, the same every load. */
 let rg = new Rng(1873);
 const vary = (c: Col, lo = 0.82, span = 0.32): [number, number, number] => shade(c, lo + span * rg.next());
+
+/** Where a made model stands in: pass over the chances its plain shape would have drawn, so nothing after it moves. */
+const skip = (n: number): void => {
+  for (let i = 0; i < n; i++) rg.next();
+};
 
 /** Model in world coordinates, filed under the cell of (cx, cz). */
 function world(d: Dresser, cx: number, cz: number, fn: (m: MeshBuilder) => void): void {
@@ -250,6 +255,10 @@ function gateLeaf(m: MeshBuilder, len: number, col: Col = WOOD.grey): void {
 /** A pressed bale, metre long: it swells between its two twines and is drawn in under them, its corners rubbed round, its cut ends darker. */
 function hayBale(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, tilt = 0): void {
   m.push().translate(x, y, z).rotate(0, yaw, tilt);
+  if (made(m, 'hay_bale', 0, 0, 0, 0, [1, 1, 1], shade(0xffffff, 0.9 + 0.2 * hash1(x * 5.7 + z * 2.9 + y)))) {
+    m.pop();
+    return skip(297);
+  }
   const base = vary(HAY, 0.92, 0.26);
   // it is pressed in flakes a hand thick, each its own tone and a finger in or out of the next
   const prof: [number, number][] = [
@@ -338,6 +347,7 @@ function hayBale(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, tilt 
 
 /** A loose heap of hay. */
 function hayHeap(m: MeshBuilder, x: number, y: number, z: number, r: number, h: number): void {
+  if (made(m, 'hay_heap', x, y, z, x * 3 + z, [r * 1.06, h * 1.2, r])) return skip(2);
   m.blob(x, y + h * 0.36, z, r, h * 0.62, r * 0.9, 7, 3, vary(HAY, 0.86, 0.2), 0);
   m.blob(x + r * 0.3, y + h * 0.62, z - r * 0.1, r * 0.62, h * 0.42, r * 0.6, 6, 3, vary(HAY, 0.98, 0.2), 0);
 }
@@ -387,6 +397,7 @@ function hayWagon(m: MeshBuilder): void {
 
 /** A stock saddle thrown over a rail (the rail runs along local z through the origin). */
 function saddle(m: MeshBuilder, x: number, y: number, z: number, yaw: number, blanket: Col): void {
+  if (made(m, 'saddle', x, y - 0.03, z, yaw)) return skip(1);
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.taper(0, -0.14, 0, 0.74, 0.44, 0.7, 0.5, 1, blanket, 0);
   m.taper(0, -0.1, 0, 0.66, 0.4, 0.56, 0.52, 1, vary(LEATHER, 0.9, 0.2), 0.25);
@@ -622,6 +633,7 @@ function sack(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, col: Col
 
 /** An anvil on a stump. */
 function anvil(m: MeshBuilder, x: number, z: number, yaw = 0): void {
+  if (made(m, 'anvil', x, 0, z, yaw)) return skip(1);
   m.push().translate(x, 0, z).rotate(0, yaw, 0);
   m.cyl(0, -0.1, 0.52, 0, 0.3, 0.27, 8, vary(0x7a5c40, 0.8, 0.2), 0);
   m.taper(0, 0.6, 0, 0.3, 0.16, 0.24, 0.6, 0.7, IRON, 0.5);
@@ -817,8 +829,10 @@ function barnGear(m: MeshBuilder): void {
   m.taper(0.05, 0.16, 0.1, 0.2, 0.34, 0.6, 0.3, 0.6, IRON, 0.6);
   m.pop();
   // a fork leaning by the door, a barrel at the corner, bales nobody has carried in
-  m.rod([2.9, 0, 0.55], [3.1, 1.75, 0.2], 0.022, 0.022, 5, WOOD.tan, 0);
-  for (const sx of [-0.07, 0, 0.07]) m.rod([3.1 + sx, 1.75, 0.2], [3.13 + sx * 1.5, 2.1, 0.16], 0.01, 0.008, 3, IRON, 0.5);
+  if (!made(m, 'pitchfork', 3.0, 0, 0.14, 0)) {
+    m.rod([2.9, 0, 0.55], [3.1, 1.75, 0.2], 0.022, 0.022, 5, WOOD.tan, 0);
+    for (const sx of [-0.07, 0, 0.07]) m.rod([3.1 + sx, 1.75, 0.2], [3.13 + sx * 1.5, 2.1, 0.16], 0.01, 0.008, 3, IRON, 0.5);
+  }
   barrel(m, 4.3, 0.55);
   hayBale(m, -3.5, 0, 0.9, 0.1);
   hayBale(m, -3.6, 0, 1.5, -0.1);
