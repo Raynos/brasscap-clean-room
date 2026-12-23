@@ -25,6 +25,7 @@ import { WOOD, barrel, crate, lanternBody, made } from '../props/town';
 import { familyRail, gravePiece } from './graves';
 import { roadEdge } from '../roads';
 import type { KeepOut } from '../scatter';
+import { ashlar } from './used';
 
 /** The butte the graveyard rings. */
 const CX = 92;
@@ -384,6 +385,7 @@ function masonry(m: MeshBuilder, x0: number, x1: number, base: (x: number) => nu
   for (let r = 0; r < rows; r++) {
     const y = ymin + r * bh;
     let x = x0 - (r % 2 ? bw * 0.5 : 0) - rnd(seed + r * 7.7) * 0.3;
+    const row: { a: number; b: number; h: number; k: number }[] = [];
     for (let k = 0; x < x1; k++) {
       const w = bw * (0.7 + 0.6 * rnd(seed * 3.1 + r * 13.7 + k * 5.3));
       const a = Math.max(x0, x);
@@ -394,11 +396,21 @@ function masonry(m: MeshBuilder, x0: number, x1: number, base: (x: number) => nu
       if (y + bh < base(cx)) continue; // wholly underground
       const h = Math.min(bh, top(cx) - y);
       if (h < 0.14) continue;
+      row.push({ a, b, h, k });
+    }
+    row.forEach(({ a, b, h, k }, i) => {
+      const cx = (a + b) / 2;
       const u = rnd(seed * 1.7 + r * 3.3 + k * 9.1);
       const v = rnd(seed * 0.7 + r * 5.9 + k * 2.3);
       // each block lit along its top and dark in its bed joint; the courses near the ground are stained by it
-      mbox(m, cx, y + h / 2, (v - 0.5) * 0.06, b - a, h, t + (u - 0.5) * 0.08, mixCol(shade(col, 0.86 + 0.2 * u), 0x8a4a30, 0.4 * Math.max(0, 1 - (y - base(cx)) / 1.2)));
-    }
+      const c = mixCol(shade(col, 0.86 + 0.2 * u), 0x8a4a30, 0.4 * Math.max(0, 1 - (y - base(cx)) / 1.2));
+      // up to a hand over a rider's eye the weather has had each block: its edges gone round and a break across its face.
+      // (All to one plane, so nothing shows between two; an end is drawn where the neighbour stops short of it.)
+      if (y - base(cx) < 3.1 && b - a > 0.2 && t > 0.3) {
+        const bare = (o: { a: number; b: number; h: number } | undefined, gap: (o: { a: number; b: number }) => number): boolean => !o || o.h < h - 0.01 || Math.abs(gap(o)) > 0.01;
+        ashlar(m, cx, y + h / 2, 0, b - a, h, t, c, seed + r * 7.3 + k * 3.9, 'Zz' + (bare(row[i + 1], (o) => o.a - b) ? 'X' : '') + (bare(row[i - 1], (o) => o.b - a) ? 'x' : ''));
+      } else mbox(m, cx, y + h / 2, (v - 0.5) * 0.06, b - a, h, t + (u - 0.5) * 0.08, c);
+    });
   }
 }
 

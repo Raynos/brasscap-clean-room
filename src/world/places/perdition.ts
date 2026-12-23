@@ -14,6 +14,7 @@ import { Rng, hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { campfire, lanternBody, made, wagon } from '../props/town';
+import { ashlar, bedding, boot, chain, chalkTally, tautChain } from './used';
 import { stairs } from './canyon';
 import { gangway, stairTower } from './crossings';
 
@@ -608,7 +609,9 @@ function stoneWall(m: MeshBuilder, rng: Rng, len: number, y0: number, h: number,
         const depth = t * rng.range(0.9, 1.08);
         const rock = mixCol(shade(col, 0.66 + rng.next() * 0.52), 0x8a4a30, 0.42 * Math.max(0, 1 - (ya - y0) / 1.4));
         mbox(m, (a + b) / 2, yc, 0, b - a, yb - ya, depth, rock);
-        if (ya > -0.6 && b - a > 0.12) {
+        // (up to a hand over the eye each face is dressed: a drawn edge, a rough middle, the break across it)
+        if (ya > -0.6 && ya < 2.4 && b - a > 0.2) ashlar(m, (a + b) / 2, yc, 0, b - a - 0.012, yb - ya - 0.012, depth + 0.012, rock, r * 7.3 + a * 3.1 + len, 'Zz', false);
+        else if (ya > -0.6 && b - a > 0.12) {
           const f = depth / 2 + 0.003;
           quad(m, [a, ya, f], [b, ya, f], [b - 0.02, ya + 0.028, f], [a + 0.04, ya + 0.052, f], shade(rock, 0.32));
           quad(m, [a, ya, f], [a + 0.028, ya + 0.04, f], [a + 0.017, yb - 0.038, f], [a, yb, f], shade(rock, 0.49));
@@ -858,8 +861,17 @@ function jail(d: Dresser, keep: KeepOut[]): void {
       // a bunk on chains, a bucket, shackles on the back wall
       const bunkY = d.ground.heightAt(X + 1.4, Z - 3.9) - gy + 0.55;
       tbox(m, 1.35, bunkY, -D + T + 0.45, 1.9, 0.07, 0.75, WEATHER);
-      for (const sx of [0.45, 2.25]) m.rod([sx, bunkY, -D + T + 0.8], [sx, bunkY + 0.9, -D + T + 0.05], 0.015, 0.015, 3, IRON, 0.4);
-      for (const sx of [-0.9, -0.3]) m.rod([sx, 2.3, -D + T + 0.03], [sx + 0.05, 1.5, -D + T + 0.07], 0.018, 0.018, 3, IRON, 0.4);
+      for (const sx of [0.45, 2.25]) tautChain(m, [sx, bunkY + 0.03, -D + T + 0.8], [sx, bunkY + 0.9, -D + T + 0.05]);
+      // (somebody counted the days over it, and the last to sleep there left the blanket and one boot)
+      m.push().translate(1.35, bunkY + 0.035, -D + T + 0.45);
+      bedding(m, 1.8, 0.7, 41, 0x5a5648);
+      m.pop();
+      boot(m, 1.9, bunkY - 0.55, -D + T + 1.05, 2.2, 0x33231b, true);
+      chalkTally(m, 0.62, bunkY + 0.62, -D + T + 0.024, 47, 1.0, 5, 0xc8c0ae);
+      for (const sx of [-0.9, -0.3]) {
+        plate(m, [sx, 1.62, -D + T + 0.03], [0, 0, 1], [1, 0, 0], 0.13, 0.13, 1);
+        chain(m, [sx, 1.6, -D + T + 0.06], 12, sx < -0.5 ? 0.35 : -0.2);
+      }
       // ---- the board over the door
       tbox(m, DOOR, 2.82, 0.04, 2.3, 0.62, 0.06, shade(WEATHER, 0.8));
       d.sign(m, 'Jail', DOOR, 2.82, 0.075, 2.2, 0.55, { bg: SIGN_BG, ink: SIGN_INK, border: SIGN_INK, sub: 'Hon. A. Whitcomb · Presiding' });
