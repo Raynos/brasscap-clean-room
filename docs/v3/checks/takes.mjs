@@ -44,8 +44,9 @@ const LENS = `(() => {
 const fresh = (set) => { const d = join(OUT, set); rmSync(d, { recursive: true, force: true }); mkdirSync(d, { recursive: true }); return d; };
 const sheet = (set) => {
   const dir = join(OUT, set), files = readdirSync(dir).filter((f) => f.endsWith('.jpg')).sort().map((f) => join(dir, f));
-  if (files.length) execFileSync('magick', ['montage', '-label', '%t', ...files, '-tile', '1x', '-geometry', '1800x+2+2', '-background', '#222', '-fill', 'white', '-quality', '82', join(OUT, `${set}.jpg`)]);
-  console.log(set, files.length, 'strips, load', load());
+  // (one under another at one width; no labels: this ImageMagick has no font of its own, so the order is said below)
+  if (files.length) execFileSync('magick', [...files, '-resize', '1600x', '-background', '#222', '-splice', '0x4', '-append', '-quality', '80', join(OUT, `${set}.jpg`)]);
+  console.log(set, files.length, 'strips from the top:', files.map((f) => f.split('/').pop().replace('.jpg', '')).join(', '), '| load', load());
 };
 
 const open = async (q = '') => {
@@ -158,7 +159,8 @@ try {
     if (!m) return 'nobody';
     window.__him = m; m.def = { ...m.def, aggroRange: 0, sight: 0 }; if (${hp}) { m.maxHp = ${hp}; m.hp = ${hp}; }
     await k.run(0.3);
-    __beside(__me, { az: 1.57, d: 3.4, keep: true });
+    // (nearer him than the drifter: he is who the row is about)
+    __beside(() => ({ p: { x: p.x + (m.wpos.x - p.x) * 0.7, y: p.y, z: p.z + (m.wpos.z - p.z) * 0.7 }, yaw: 0 }), { az: 1.57, d: 4, at: 0.85, fov: 42, keep: true });
     await k.run(0.1);
     return m.state + ' ' + m.wpos.distanceTo(p).toFixed(2);
   })()`;
@@ -226,11 +228,13 @@ try {
         const g = __bc.game, k = __k, T = __bc.THREE, V = T.Vector3, S = g.gfx.scene; __free();
         g.player.mode = 'move'; k.at(${x - Math.sin(t) * 6}, ${y}, ${z - Math.cos(t) * 6}, 0); await k.run(0.9);
         const npc = g.rpg.npcs.list[${i}], root = npc.human?.root; if (!root) return;
-        g.cam.director.ask('judge', { rank: 'scene', from: new V(${x + Math.sin(t) * 30}, ${y + 1.5}, ${z + Math.cos(t) * 30}), subject: new V(${x}, ${y + 0.95}, ${z}), fov: 5, fovTall: 5, blend: 0 });
-        const off = []; const keep = new Set(); for (let o = root; o; o = o.parent) keep.add(o); root.traverse((o) => keep.add(o));
-        const lights = (o) => o.isLight;
-        S.traverse((o) => { if (!keep.has(o) && o.visible && !lights(o) && (o.isMesh || o.isPoints || o.isLine || o.isSprite)) { off.push(o); o.visible = false; } });
-        window.__back = () => { for (const o of off) o.visible = true; S.overrideMaterial = null; S.background = bg; S.backgroundNode = bn; S.fogNode = fn; S.fog = fg; };
+        // (where they stand now: far off they are put down before the ground is; and high enough that no rise is in the lens)
+        const q = npc.pos, rise = Math.max(1.5, ...[6, 12, 18, 24, 30].map((r) => k.ground(q.x + Math.sin(${t}) * r, q.z + Math.cos(${t}) * r) - q.y + 1));
+        const up = rise > 5 ? 1.5 : rise; // (more than that is a roof, and a roof is not in the picture)
+        g.cam.director.ask('judge', { rank: 'scene', from: new V(q.x + Math.sin(${t}) * 30, q.y + up, q.z + Math.cos(${t}) * 30), subject: new V(q.x, q.y + 0.95, q.z), fov: 5, fovTall: 5, blend: 0 });
+        // (the shape alone by a layer of its own: what is hidden by hand the world shows again next frame)
+        const cam = g.gfx.camera, L = cam.layers.mask; root.traverse((o) => o.layers.enable(9)); cam.layers.set(9);
+        window.__back = () => { cam.layers.mask = L; root.traverse((o) => o.layers.disable(9)); S.overrideMaterial = null; S.background = bg; S.backgroundNode = bn; S.fogNode = fn; S.fog = fg; };
         const bg = S.background, bn = S.backgroundNode, fn = S.fogNode, fg = S.fog;
         S.backgroundNode = null; S.background = new T.Color(1, 1, 1); S.fogNode = null; S.fog = null;
         S.overrideMaterial = new T.MeshBasicMaterial({ color: 0 });
@@ -241,7 +245,7 @@ try {
     }
     // (numbered, not named: whoever reads the shapes guesses first, and the key is in the log)
     const files = readdirSync(d).filter((f) => f.startsWith('_')).sort();
-    for (let i = 0; i < files.length; i += 6) execFileSync('magick', [...files.slice(i, i + 6).map((f) => join(d, f)), '-gravity', 'center', '-crop', '45%x100%+0+0', '+repage', '+append', '-quality', '84', join(d, `row-${i / 6}.jpg`)]);
+    for (let i = 0; i < files.length; i += 6) execFileSync('magick', [...files.slice(i, i + 6).map((f) => join(d, f)), '-gravity', 'center', '-crop', '45%x100%+0+0', '+repage', '+append', '-gravity', 'west', '-background', '#222', '-extent', '1944x450', '-quality', '84', join(d, `row-${i / 6}.jpg`)]);
     for (const f of files) rmSync(join(d, f));
     console.log('key:', all.map((n, i) => `${i}=${n.id}`).join(' '));
     await P.close();
