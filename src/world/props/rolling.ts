@@ -622,7 +622,7 @@ export function buildFlatcar(seed = 1): VehicleModel {
   });
 }
 
-export function buildCoach(color: Col = 0x2f4a3a, seed = 1): VehicleModel {
+export function buildCoach(color: Col = 0x2f4a3a, seed = 1, home = false): VehicleModel {
   const m = new MeshBuilder();
   const L = 12.8;
   const W = 2.9;
@@ -630,7 +630,7 @@ export function buildCoach(color: Col = 0x2f4a3a, seed = 1): VehicleModel {
   const Y1 = 3.4;
   underframe(m, L);
   const BL = L - 2.6;
-  coachBody(m, color, seed);
+  coachBody(m, color, seed, home);
   const v = finish(m, {
     kind: 'coach',
     length: L,
@@ -645,7 +645,7 @@ export function buildCoach(color: Col = 0x2f4a3a, seed = 1): VehicleModel {
     ],
     board: [0, 1.24, BL / 2 + 0.6],
   });
-  v.coach = furnishCoach(v.mesh, rollingMaterial());
+  if (!home) v.coach = furnishCoach(v.mesh, rollingMaterial());
   return v;
 }
 

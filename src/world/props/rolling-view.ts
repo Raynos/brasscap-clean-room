@@ -6,6 +6,7 @@ import { LAYER_SHADOW_MOVE } from '../../render/shadows';
 import { lights } from '../../render/lit';
 import { rollingMaterial, type VehicleKind } from './rolling';
 import { movingParts } from './rolling-batch';
+import { RailwaySiding } from './railway-siding';
 import { Suspension } from './rolling-motion';
 
 const paint = { loco: 0x1b322b, tender: 0x253830, boxcar: 0x883726, coach: 0x28493b, caboose: 0x962c22, flatcar: 0x795336 };
@@ -56,6 +57,7 @@ export function silhouette(kind: VehicleKind, length: number, index: number) {
 }
 
 export class RollingView {
+  readonly siding: RailwaySiding;
   private readonly suspension: Suspension;
   private readonly distant;
   private readonly coach;
@@ -63,6 +65,7 @@ export class RollingView {
   private lastState = '';
   private far = false;
   constructor(private readonly g: Game, private readonly cars: Vehicle[]) {
+    this.siding = new RailwaySiding(g);
     this.suspension = new Suspension(cars);
     this.coach = cars.find(v => v.model.coach)!;
     // A finite life keeps travelling lights out of the stationary lamp bake.
@@ -77,6 +80,7 @@ export class RollingView {
   }
 
   update(dt: number) {
+    this.siding.update();
     const eye = this.g.gfx.camera.position;
     let range = Infinity;
     for (const v of this.cars) range = Math.min(range, eye.distanceToSquared(v.pos));
