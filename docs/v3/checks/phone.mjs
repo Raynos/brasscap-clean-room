@@ -5,6 +5,9 @@
 //   node docs/v3/checks/phone.mjs [load] [tour] [views] [--mins=10] [--slow=4] [--tag=name]
 //   load            the computing: CPU 4x from before the title, no line limit, three samples (goal: under 12 s from the choice)
 //   load --net=1.6  the slow line, the same way; --times=n samples; --all: this Mac and every line speed
+//   load --wait=15  so many seconds spent on the title before the choice (0.5 without it: the hurried player)
+//   load --workers  the page's worker threads slowed as well: Chrome's own slowing never reaches them. Their
+//                   answers are held back until a thread that much slower would have had them
 //   Either needs a build and lib/serve.mjs up. startup.mjs --five is the separate gate at full speed, on a quiet machine.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
@@ -21,6 +24,7 @@ const on = (id) => !want.length || want.includes(id);
 const SLOW = Number(opt('slow', 4)), MINS = Number(opt('mins', 10)), TAG = opt('tag', '');
 const FILE = join(OUT, 'phone.json');
 const put = (id, v) => { const all = existsSync(FILE) ? JSON.parse(readFileSync(FILE, 'utf8')) : {}; all[id + (TAG ? '_' + TAG : '')] = v; writeFileSync(FILE, JSON.stringify(all, null, 1)); console.log(`${id} [load ${load()}]`, JSON.stringify(v).slice(0, 1800)); };
+const WORKERS = readFileSync(join(HERE, 'workers.js'), 'utf8');
 const METER = readFileSync(join(HERE, 'meter.js'), 'utf8') + `
 ;(() => { const raf = requestAnimationFrame.bind(window); let last = 0; window.requestAnimationFrame = (f) => raf((t) => { const a = performance.now(); f(t); const b = performance.now(); if (b - a > 0.3) { __m.frames.push([+(t - last).toFixed(2), +(b - a).toFixed(2)]); last = t; __m.endFrame(); } }); })();`;
 let B = null; // the tour's and the views' browser: opened only for them, so nothing idles beside a load being timed
@@ -33,15 +37,25 @@ try {
   if (on('load')) {
     // Agreed with Review: the CPU slowed from before the page opens, both clocks (from opening, from the
     // choice), to the first game frame, three samples and the middle one, the machine's load beside each.
-    const NET = opt('net', '0'), TIMES = Number(opt('times', 3));
+    const NET = opt('net', '0'), TIMES = Number(opt('times', 3)), WAIT = Number(opt('wait', 0.5));
+    let took = null; // (each worker's own time, from one start at full speed)
     const lines = args.includes('--all') ? [[1, 0], [SLOW, 0], [SLOW, 50], [SLOW, 10], [SLOW, 1.6]] : [[SLOW, Number(NET)]];
     const out = [];
+    if (args.includes('--workers')) {
+      const own = (timed = await launch());
+      try {
+        const P = await own.page({ screen: 'phone', clock: false, before: WORKERS });
+        await P.front({ hold: false });
+        took = Object.fromEntries((await P.eval('__workers')).map((w) => [w.name, w.took]));
+        console.log('the workers at full speed, ms:', JSON.stringify(took), 'load', load());
+      } finally { timed = null; await own.close(); }
+    }
     for (const [slow, net] of lines) {
-      const name = `simulated phone, CPU ${slow}x${net ? `, ${net} Mbit/s` : ', no line limit'}`, runs = [];
+      const name = `simulated phone, CPU ${slow}x${took ? ', workers too' : ''}${net ? `, ${net} Mbit/s` : ', no line limit'}, chosen after ${WAIT} s`, runs = [];
       for (let i = 0; i < TIMES; i++) {
         const own = (timed = await launch()); // (a stranger's: no save, nothing kept)
         try {
-          const P = await own.page({ screen: 'phone', clock: false, slow, before: METER });
+          const P = await own.page({ screen: 'phone', clock: false, slow, before: `window.__hold = ${JSON.stringify(took ? { k: slow, took } : {})};\n${WORKERS}\n${METER}` });
           await P.send('Network.enable');
           await P.send('Network.setCacheDisabled', { cacheDisabled: true });
           if (net) await P.send('Network.emulateNetworkConditions', { offline: false, latency: net > 10 ? 40 : 150, downloadThroughput: (net * 1e6) / 8, uploadThroughput: 1e6 / 8 });
@@ -49,12 +63,13 @@ try {
           const before = load(), t0 = Date.now(), when = {};
           let titleFiles = [];
           // the way a player comes in: the title, New game, a drifter, the train
-          await P.front({ hold: false, at: async (n) => { when[n] = Date.now() - t0; if (n === 'title') titleFiles = await (await fetch(BASE + '__count')).json(); } });
+          await P.front({ hold: false, sit: WAIT, at: async (n) => { when[n] = Date.now() - t0; if (n === 'title') titleFiles = await (await fetch(BASE + '__count')).json(); } });
           const files = await (await fetch(BASE + '__count')).json();
           const mb = (fs) => +(fs.reduce((a, f) => a + (f[1] > 404 ? f[1] : 0), 0) / 1e6).toFixed(2);
           // the stages of the start, if the page marks them: milliseconds from its opening
+          const workers = await P.eval('__workers');
           const stages = await P.eval("performance.getEntriesByType('mark').slice(0, 60).map((m) => [m.name, Math.round(m.startTime)])");
-          runs.push({ titleMs: when.title, titleMb: mb(titleFiles), chosenMs: when.who, playableMs: when.game, waitMs: when.game - when.who, loadBefore: before, loadAfter: load(), files: files.length, mb: mb(files), stages, lines: P.lines.slice(0, 6) });
+          runs.push({ titleMs: when.title, titleMb: mb(titleFiles), chosenMs: when.who, playableMs: when.game, waitMs: when.game - when.who, loadBefore: before, loadAfter: load(), files: files.length, mb: mb(files), workers, stages, lines: P.lines.slice(0, 6) });
           console.log(name, JSON.stringify(runs.at(-1)));
           if (!out.length && !i) out.push({ name });
           if (out.length === 1 && !i && !out[0].top) {

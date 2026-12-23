@@ -17,6 +17,8 @@ written in `../build/judge/`. Bake and build first, then serve the build:
 | `long.mjs garbage memory`        | garbage a frame; three tours             |
 | `phone.mjs load`                 | start at 4x, no line limit, three times  |
 | `phone.mjs load --net=1.6`       | the same on a 1.6 Mbit/s line            |
+| `phone.mjs load --workers`       | the same, worker threads slowed as well  |
+| `phone.mjs load --wait=15`       | the same, 15 s on the title first        |
 | `phone.mjs [tour] [views]`       | the simulated phone, in real time        |
 | `sound.mjs [--slow=4]`           | the first tap starts the sound, both ways|
 | `stops.mjs`                      | pictures of where a straight run stopped |
