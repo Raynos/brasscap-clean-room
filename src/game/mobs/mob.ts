@@ -192,6 +192,8 @@ export class Mob implements MobView {
   /** Metres a second an attack's lunge is carrying the body this frame, straight ahead. */
   private carried = 0;
   invulnerable = false;
+  /** Health it cannot be brought below: a set piece has something for it to do first (deacon-fall.ts). */
+  least = 0;
   burrowed = false;
   staggerT = 0;
   hurt = 0;
@@ -447,7 +449,7 @@ export class Mob implements MobView {
     this.host.vfx.poof(_a.copy(this.wpos).setY(this.wpos.y + 0.3), [0.9, 0.55, 0.32], 1.5 * this.def.scale);
   }
   attack(a: Attack): boolean {
-    if (this.busy) return false;
+    if (this.busy || this.going) return false;
     if (a.kind === 'erupt' && !this.burrowed) return false;
     if (a.kind !== 'erupt' && this.burrowed) return false;
     if (a.kind === 'swoop' && !this.flying) return false;
@@ -790,7 +792,7 @@ export class Mob implements MobView {
       this.frame.node.getWorldQuaternion(_q).invert();
       dir = _c.copy(dir).applyQuaternion(_q);
     }
-    this.hp -= amount;
+    this.hp = Math.max(Math.min(this.hp, this.least), this.hp - amount);
     this.hurt += amount;
     this.hitAt = this.time;
     this.mendAt = this.time + MEND_AFTER;
@@ -1070,11 +1072,44 @@ export class Mob implements MobView {
 
   /** How long it has been up on something over its own ground and over whoever it is after, and the jump down it is making. */
   private highT = 0;
-  private hop: { from: THREE.Vector3; to: THREE.Vector3; t: number; s: number } | null = null;
+  private hop: { from: THREE.Vector3; to: THREE.Vector3; t: number; s: number; up?: number } | null = null;
+  /** Where a set piece has it go, leg after leg, through whatever stands there: `up` metres over the straight line, none to run it. */
+  private legs: { to: THREE.Vector3; s: number; up: number }[] = [];
+  go(legs: readonly { to: THREE.Vector3; s: number; up: number }[]): void {
+    this.callOff();
+    this.staggerT = this.openT = 0;
+    this.body.aim(0, 0);
+    this.legs = [...legs];
+    this.hop = null;
+  }
+  get going(): boolean {
+    return this.legs.length > 0 || this.hop?.up !== undefined;
+  }
+
 
   /** Up on a roof with no way off but the eave, it goes to the edge and jumps: true while it is in the air. */
   private getDown(dt: number): boolean {
+    const leg = !this.hop && this.legs.shift();
+    if (leg) {
+      this.hop = { from: this.pos.clone(), to: leg.to.clone(), t: 0, s: Math.max(0.05, leg.s), up: leg.up };
+      this.body.setAir(leg.up > 0);
+    }
     const h = this.hop;
+    if (h?.up !== undefined) {
+      h.t += dt;
+      const u = Math.min(1, h.t / h.s);
+      this.pos.lerpVectors(h.from, h.to, u);
+      this.pos.y += h.up * 4 * u * (1 - u);
+      this.vel.set(0, 0, 0);
+      const [dx, dz] = [h.to.x - h.from.x, h.to.z - h.from.z];
+      if (Math.hypot(dx, dz) > 0.2) this.yaw += THREE.MathUtils.clamp(wrap(Math.atan2(dx, dz) - this.yaw), -9 * dt, 9 * dt);
+      if (!h.up) this.carried = Math.hypot(dx, dz) / h.s;
+      if (u >= 1) {
+        this.hop = null;
+        if (h.up) this.body.setAir(false);
+      }
+      return true;
+    }
     if (h) {
       h.t += dt;
       const u = Math.min(1, h.t / h.s);

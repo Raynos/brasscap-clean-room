@@ -863,7 +863,7 @@ export class Mobs implements System, MobHost {
     if (m.dead || m.invulnerable || m.burrowed) return;
     // the drop that kills goes in by the same door as any other blow: refused, it is no death and pays nothing
     const killed = amount >= m.hp && m.takeHit(amount, resolveStagger({ stagger: 0, poise: 1 }), _n.set(0, 0, 1));
-    if (!killed) m.hp = Math.max(1, m.hp - amount);
+    if (!killed) m.hp = Math.max(1, Math.min(m.hp, m.least), m.hp - amount);
     this.game.hud.number(this.aboveHead(m), String(amount), '', true);
     this.vfx.burst(m.center(_b).setY(m.wpos.y + m.height * 0.8), { n: 5, speed: [0.5, 2], life: [0.2, 0.5], size: [0.03, 0.08], color: [0.45, 0.03, 0.02], gravity: 9 });
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: false, pos: { x: m.wpos.x, y: m.wpos.y + 1, z: m.wpos.z }, killed });
