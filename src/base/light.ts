@@ -302,6 +302,13 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       const shared = smoothstep(460, 470, positionWorld.z).mul(fall(34, 37, aside));
       const tube = bore.mul(max(fall(2.4, 2.6, mat), shared)).mul(smoothstep(12, 30, aside));
       cave.addAssign(mix(vec3(0.07, 0.075, 0.15), vec3(0.42, 0.44, 0.78), caveSide).mul(tube).mul(float(1).sub(open)));
+      // A narrow working between two lamps has a floor of plum light, a lighter and a darker side to each block, so its
+      // walls and its next bend can be read and a timber stands on something. (More than half of a phone's glass was black
+      // there.) What the bake shades in a corner is given back, for in a tunnel that is all of it. Not Underhalt's hall,
+      // not the bore, not the Mother Lode; and nothing that sees any sky.
+      const hall = length(positionWorld.sub(vec3(322, 28, 454)).div(vec3(32, 13, 25)));
+      const narrow = smoothstep(2.6, 2.85, mat).mul(fall(3.1, 3.35, mat)).mul(smoothstep(1.08, 1.25, hall));
+      cave.addAssign(mix(vec3(0.8, 0.44, 0.52), vec3(1.25, 0.72, 0.8), caveSide).mul(rockAtt.w.mul(0.7).add(0.65)).div(max(rockAtt.x, 0.16)).mul(narrow).mul(float(1).sub(open)));
     }
     builder.context.irradiance.addAssign(a.mul(skyEff).mul(share).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roomFill));
     builder.context.irradiance.addAssign(deep.mul(Math.PI).mul(roomFill));

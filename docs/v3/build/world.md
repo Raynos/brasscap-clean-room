@@ -24,6 +24,8 @@ was no real one.
   High Rim.
 - Steep slopes are drawn as the wall's rubble, not as a flat sheet of earth;
   joints differ in weight; boulders on a bank no longer hang in the air.
+- The narrow workings have a floor of plum light: walls and bends can be read
+  between two lamps. Underhalt's hall is as it was.
 - The stair to the Mission Gate stands on rock, not on ten metres of courses.
 - The plain hides what lies under it: no bushes hang over the canyon.
 - `tools/world/look.mjs` fails if a shader is refused, or hands on more than

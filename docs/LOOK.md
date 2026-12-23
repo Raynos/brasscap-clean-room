@@ -153,9 +153,17 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   so no wall is a stack of barrels with one black line at every joint | clefts
   0.25 to 1, partings 0.1 to 0.95
 - no entry | a boulder on a slope lies by the ground under its lower edge, not
-  under its middle; where the slope could not hold it, it has rolled on
-  (`scatter.ts` `putRock`, `boothill.ts`) | sunk to 0.28 of its height above
-  the lowest of eight points round it (Boot Hill 0.2, less 0.3 m)
+  under its middle (`scatter.ts` `putRock`): there none is ever left out, for one
+  by the Needles keeps a runner off the edge; round Boot Hill's butte each has
+  rolled on to where the slope holds it, or is not there (`boothill.ts`) | 0.28 of its height
+  above the lowest of eight points round it, at most half its height deeper;
+  Boot Hill 0.2, less 0.3 m
+- no entry | the narrow workings have a floor of plum light on their rock, so
+  walls and the next bend can be read between two lamps; not in Underhalt's
+  hall, the bore or the Mother Lode, nor where any sky is seen
+  (`src/base/light.ts`, `narrow`) | 0.8, 0.44, 0.52 on a block's dark side,
+  1.25, 0.72, 0.8 on its light side, by the block's own tone, over the baked
+  corner shade (taken as at least 0.16)
 - no entry | seven grounds of their own (`src/base/grounds.ts`): a soil and marks
   each for the Stage Road, Boot Hill, the Needles, the Lazy K, the Sorrow's
   banks, east of town and the High Rim, from the two textures the ground
