@@ -193,8 +193,12 @@
       const l = g.train.toLocal(v, new THREE.Vector3(pl().x + (wx / n) * Math.min(d, 1.4), pl().y, pl().z + (wz / n) * Math.min(d, 1.4)), new THREE.Vector3());
       return Math.abs(l.x) < 1.15;
     }
-    const p = { x: pl().x + (wx / n) * d, y: pl().y, z: pl().z + (wz / n) * d };
-    return near(p, 1, 1.4) >= 0;
+    // all the way there and a pace beyond: he slides a little when he stops
+    for (const k of [d / 2, d, d + 1.2]) {
+      const p = { x: pl().x + (wx / n) * k, y: pl().y, z: pl().z + (wz / n) * k };
+      if (near(p, 0, 1.4) < 0) return false;
+    }
+    return true;
   };
 
   // ================================================================ fighting

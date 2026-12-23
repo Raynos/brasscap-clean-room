@@ -16,6 +16,8 @@ export AGENT_BROWSER_SESSION="${PL_SESSION:-brasscap-player}"
 export AGENT_BROWSER_ARGS="--mute-audio"
 mkdir -p "$SHOTS"
 [ -s "$SHOTS/nav.bin" ] || (cd "$ROOT" && npx tsx tools/bots/navmap.ts)
+# stop this run, and only this one, with: kill "$(cat .shots/player.pid)"
+echo $$ > "$SHOTS/player.pid"
 ev() { agent-browser eval --stdin 2>/dev/null; }
 
 # begin <save file or nothing> <query>
