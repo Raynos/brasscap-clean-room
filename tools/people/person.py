@@ -68,6 +68,19 @@ def slim(p, keep, moves=True):
     on /= np.linalg.norm(on, axis=1, keepdims=True) + 1e-12
     ks = cKDTree(np.c_[old, on * .01])
     tri = ks.query(np.c_[c, fn * .01])[1]
+    # a new triangle asks only the garment it came from: a cuff beside a bag must not take the bag's bones
+    was, now = parts_of(F, len(Q)), parts_of(f, len(q))
+    of_old, of_new = was[w[p.T[:, 0]]], now[f[:, 0]]
+    vote = {}
+    for a, b in zip(of_new, of_old[tri]):
+        vote.setdefault(a, {}).setdefault(b, 0)
+        vote[a][b] += 1
+    home = {a: max(v, key=v.get) for a, v in vote.items()}
+    wrong = np.array([home[a] != b for a, b in zip(of_new, of_old[tri])])
+    for b in {home[a] for a in of_new[wrong]}:
+        mine = np.nonzero(of_old == b)[0]
+        ask = np.nonzero(wrong & np.array([home[a] == b for a in of_new]))[0]
+        tri[ask] = mine[cKDTree(np.c_[old, on * .01][mine]).query(np.c_[c, fn * .01][ask])[1]]
     # each corner reads the old triangle its own triangle lies on, so a seam in the picture stays a seam
     corner = q[f].reshape(-1, 3)
     t = np.repeat(tri, 3)
@@ -87,12 +100,18 @@ def slim(p, keep, moves=True):
     U = read(p.U)
     N = tame(p.N)
     N /= np.linalg.norm(N, axis=1, keepdims=True) + 1e-9
-    key = np.concatenate([f.reshape(-1, 1), np.round(U * 200).astype(int), np.round(N * 4).astype(int)], 1)
-    ids = p.more['part'][:, 0] if 'part' in p.more else None
-    if ids is not None:
-        key = np.c_[key, np.round(ids[p.T[t][:, 0]] * 255).astype(int)]
-    _, one, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
-    more = {k: tame(x)[one] for k, x in p.more.items()}
+    ids = np.round(p.more['part'][:, 0] * 255)[p.T[t][:, 0]] if 'part' in p.more else np.zeros(len(t))
+    # how far apart two corners at one place may be in the picture and still be one: a third of a triangle's own reach there
+    reach = np.linalg.norm(U.reshape(-1, 3, 2) - np.roll(U.reshape(-1, 3, 2), 1, 1), axis=2).max(1).repeat(3)
+    inv = welded(f.reshape(-1), U, N, ids, tame(p.more['color'])[:, :3] if 'color' in p.more else np.zeros((len(t), 1)), reach * .34)
+    one = np.unique(inv, return_index=True)[1]
+    share = np.bincount(inv).astype(float)
+
+    def mean(x):
+        out = np.zeros((len(one), x.shape[1]))
+        np.add.at(out, inv, x)
+        return out / share[:, None]
+    more = {k: mean(tame(x)) for k, x in p.more.items()}
     if 'W' in p.more:  # corners that share a place share their bones, or the cloth tears there when it moves
         place_, much = f.reshape(-1), np.zeros((len(q), 1))
         W = np.zeros((len(q), p.more['W'].shape[1]))
@@ -102,9 +121,46 @@ def slim(p, keep, moves=True):
     for k, col in (('part', 0), ('lock', 0), ('stuff', 0)):  # (names, not amounts)
         if k in p.more:
             more[k][:, col] = p.more[k][p.T[t][:, 0], col][one]
-    out = Piece(corner[one], inv.reshape(-1, 3), N[one], U[one], {k: tame(x)[one] for k, x in p.moves.items()} if moves else {}, **more)
-    out.turns = {k: tame(x)[one] for k, x in p.turns.items()} if moves else {}
+    N = mean(N)
+    out = Piece(corner[one], inv.reshape(-1, 3), N / (np.linalg.norm(N, axis=1, keepdims=True) + 1e-9), mean(U), {k: mean(tame(x)) for k, x in p.moves.items()} if moves else {}, **more)
+    out.turns = {k: mean(tame(x)) for k, x in p.turns.items()} if moves else {}
     return out
+
+
+def welded(place_, U, N, ids, C, reach):
+    """which corners are one point: they share a place, face much the same way, and lie together in the picture"""
+    out, n = np.full(len(place_), -1), 0
+    order = np.argsort(place_, kind='stable')
+    for run in np.split(order, np.nonzero(np.diff(place_[order]))[0] + 1):
+        heads = []
+        for i in run:
+            for j in heads:
+                if ids[i] == ids[j] and N[i] @ N[j] > .64 and np.abs(U[i] - U[j]).max() < max(reach[i], reach[j]) and np.abs(C[i] - C[j]).max() < .12:
+                    out[i] = out[j]
+                    break
+            else:
+                heads.append(i)
+                out[i] = n
+                n += 1
+    return out
+
+
+def parts_of(T, n):
+    """a number for each point: which connected piece it belongs to"""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    e = np.concatenate([T[:, :2], T[:, 1:]])
+    return connected_components(coo_matrix((np.ones(len(e)), e.T), shape=(n, n)))[1]
+
+
+def sewn(p):
+    """points that share a place share their bones, or a seam opens when it moves"""
+    _, w = np.unique(np.round(p.P / 1e-4).astype(np.int64), axis=0, return_inverse=True)
+    w = w.ravel()
+    W, much = np.zeros((w.max() + 1, p.more['W'].shape[1])), np.bincount(w).astype(float)
+    np.add.at(W, w, p.more['W'])
+    p.more['W'] = (W / much[:, None])[w]
+    return p
 
 
 class File:
@@ -128,8 +184,8 @@ class File:
         return run
 
     def scaled(self, a):
-        s = max(float(np.abs(a).max()), 1e-6) / 32767
-        return self.put(np.round(a / s), 'i16', scale=s)
+        s = max(float(np.abs(a).max()) / 32767, 3e-5)  # (a thirtieth of a millimetre is plenty)
+        return self.put(np.round(np.c_[a, 0 * a[:, :1]] / s), 'i16', scale=s)
 
     def unit(self, a):
         return self.put(np.round(np.clip(a, 0, 1) * 255), 'u8', norm=True)
@@ -144,10 +200,15 @@ class File:
         return self.put(np.where(q > 0, i, 0), 'u8'), self.put(q, 'u8', norm=True)
 
 
-def write(f, p, kind, moves=True):
+# how far a picture place may be from 0: kept as a fraction of this (src/chars/folk/mats.ts multiplies it back)
+SPAN = dict(flesh=2, hair=8, wear=64, far=64)
+# what a face still does past talking distance
+AFAR = ('blinkL', 'blinkR', 'jaw', 'close', 'smileL', 'smileR', 'browUp', 'browDown', 'gripL', 'gripR')
+
+
+def write(f, p, kind, moves=True, small=5e-5):
     n = p.N / (np.linalg.norm(p.N, axis=1, keepdims=True) + 1e-9)
-    at = dict(position=f.scaled(p.P), normal=f.put(np.round(np.c_[n, 0 * n[:, 0]] * 127), 'i8', norm=True), uv=f.put(p.U, 'f32'))
-    at['normal']['size'] = 4
+    at = dict(position=f.scaled(p.P), normal=f.put(np.round(np.c_[n, 0 * n[:, 0]] * 127), 'i8', norm=True), uv=f.put(np.round(np.clip(p.U / SPAN[kind], -1, 1) * 32767), 'i16', norm=True))
     if kind == 'flesh':
         at['part'] = f.unit(p.more['part'])
     if kind in ('hair', 'far'):
@@ -167,10 +228,10 @@ def write(f, p, kind, moves=True):
     if moves and p.moves:
         out['moves'] = {}
         for k, v in p.moves.items():
-            i = np.nonzero(np.abs(v).max(1) > 2e-5)[0]
+            i = np.nonzero(np.abs(v).max(1) > small)[0]
             if len(i):
                 turn = p.turns.get(k, np.zeros_like(v))[i]
-                out['moves'][k] = dict(ids=f.put(i, 'u16'), by=f.scaled(v[i]), turn=f.put(np.round(np.clip(turn / 2, -1, 1) * 127), 'i8', scale=2 / 127))
+                out['moves'][k] = dict(ids=f.put(i, 'u16'), by=f.scaled(v[i]), turn=f.put(np.round(np.clip(np.c_[turn, 0 * turn[:, :1]] / 2, -1, 1) * 127), 'i8', scale=2 / 127))
     return out
 
 
@@ -319,7 +380,7 @@ def main(person, kind, work, out):
         s2 = Solid([(P, T), (worn.P, worn.T)], cell=.011, room=.7)
         bare.more['part'][:, 1] = s2.open(bare.P, bare.N) ** .6
         bare.more['part'][:, 2] = .25
-        worn.more['color'][:, 3] = s2.open(worn.P, worn.N, off=1.5) ** .8
+        worn.more['color'][:, 3] = np.maximum(.42, s2.open(worn.P, worn.N, off=1.5) ** .8)  # (never black: a point under a collar would draw its dark out into the open)
         name = ('near', 'mid', 'far')[level]
         n = levels[level]
         if level == 0:
@@ -337,11 +398,14 @@ def main(person, kind, work, out):
             else:
                 worn = joined([slim(take(worn, ~own), n['wear'], moves=False), take(worn, own)])
         full = joined([worn] + felt[level]) if felt else worn
+        full = sewn(full)
         full.U = np.clip(full.U, -60, 60)
         flesh = joined([flesh, slim(bare, n['hands'], moves=level < 2)])
         print(kind, name, dict(flesh=len(flesh.T), hair=len(strands.T), wear=len(full.T)), 'whole', len(flesh.T) + len(strands.T) + len(full.T))
         if level < 2:
-            pieces[f'{name}.flesh'] = write(file, flesh, 'flesh')
+            if level:
+                flesh.moves = {k: v for k, v in flesh.moves.items() if k in AFAR}
+            pieces[f'{name}.flesh'] = write(file, flesh, 'flesh', small=2e-4 if level else 5e-5)
             pieces[f'{name}.hair'] = write(file, strands, 'hair')
             pieces[f'{name}.wear'] = write(file, full, 'wear')
         else:
@@ -358,21 +422,22 @@ def main(person, kind, work, out):
     name = f"{who['name']}-{kind.lower()}"
     h = json.dumps(meta, separators=(',', ':')).encode()
     h += b' ' * (-(len(h) + 4) % 4)
-    with open(f'{out}/{name}.bin', 'wb') as o:
+    with open(f'{work}/out/{name}.bin', 'wb') as o:  # (squeeze.mjs makes what ships of it)
         o.write(struct.pack('<I', len(h)) + h + b''.join(file.data))
     if planes:
         color, detail = plane_maps(who)
     else:
         color, detail = (Image.open(f"{work}/out/{kind}-{who['name']}-{x}.png") for x in ('color', 'detail'))
-    color.save(f'{out}/{name}-color.webp', quality=88, method=6)
-    detail.save(f'{out}/{name}-detail.webp', quality=86, method=6)
-    # a phone takes the lines of the face at half the size, and the hair at half its length: 13 MB for a speaker, not 20
-    detail.resize((512, 512), Image.LANCZOS).save(f'{out}/{name}-detail-s.webp', quality=88, method=6)
+    # everyone at 510 (a sixth of it is whole, as the card's blocks of six ask); the one person in close-up at 1024, in blocks of eight
+    for x, im in (('color', color), ('detail', detail)):
+        for s in (510, 1024):
+            im.convert('RGB').resize((s, s), Image.LANCZOS).save(f'{work}/out/{name}-{x}-{s}.png')
+        im.convert('RGB').resize((512, 512), Image.LANCZOS).save(f'{out}/{name}-{x}.webp', quality=88, method=6)  # (for a card that cannot read ASTC)
     locks_png = f'{work}/tmp/locks.png'
     if os.path.exists(locks_png):
         im = Image.open(locks_png)
         im.save(f'{out}/locks.webp', quality=86, method=6)
-        im.resize((im.width, im.height // 2), Image.LANCZOS).save(f'{out}/locks-s.webp', quality=88, method=6)
+        im.resize((1020, 1020), Image.LANCZOS).save(f'{work}/out/locks-1020.png')
     print(name, {n: os.path.getsize(f'{out}/{n}') // 1024 for n in sorted(os.listdir(out)) if n.startswith(name)}, 'KB')
 
 

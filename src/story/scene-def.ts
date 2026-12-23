@@ -4,6 +4,27 @@
 
 /** An actor or a mark by name, with an optional height over their feet: 'amos+1.5'. */
 export type Mark = string;
+export type P3 = readonly [x: number, y: number, z: number];
+
+/**
+ * A shot laid out by hand in one of the scene's own places (a cab, a porch, a
+ * page): metres in that place, which may itself be moving. For a picture the
+ * board draws, where what is near the lens matters as much as what it is of.
+ */
+export interface Laid {
+  /** The place (sets/*.ts `spaces`). */
+  in: string;
+  from: P3;
+  look: P3;
+  /** Where the lens is by the end of the shot, and what it looks at. */
+  to?: P3;
+  lookTo?: P3;
+  fovTo?: number;
+  /** How it goes there: eased at both ends (the default), at one speed, or arriving. */
+  ease?: 'both' | 'even' | 'out';
+  /** The lens breathes in somebody's hands: metres (0.004 is a held camera). */
+  sway?: number;
+}
 
 export interface Shot {
   /** Seconds into the scene it comes on (always a cut). */
@@ -11,16 +32,22 @@ export interface Shot {
   frame: readonly Mark[];
   /** The lens stands at this mark and looks at what is in frame (az, el and push are not used). */
   from?: Mark;
+  /** Laid out by hand: `frame` then only says who is in it. */
+  laid?: Laid;
   /** Metres of room round each thing in frame. */
   room?: number;
   /** Which way the lens looks, degrees round from the scene's own facing; and how far over them it stands. */
-  az: number;
-  el: number;
+  az?: number;
+  el?: number;
   fov: number;
   /** Ends at this share of the distance (0.8 creeps in). */
   push?: number;
+  /** What is sharp: metres from the lens, or a mark. Nothing: all of it. */
+  focus?: number | Mark;
+  /** How shallow: 1 is a long lens wide open. */
+  open?: number;
   /** What changes on a tall screen. */
-  tall?: Partial<Pick<Shot, 'frame' | 'room' | 'az' | 'el' | 'fov'>>;
+  tall?: Partial<Pick<Shot, 'frame' | 'room' | 'az' | 'el' | 'fov' | 'focus' | 'open'>> & { laid?: Partial<Laid> };
 }
 
 export interface SceneDef {

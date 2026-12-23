@@ -5,6 +5,7 @@
 // anything else is a mark story.ts sets (the hand on the cord, a hat, a car).
 import type { SceneDef } from './scene-def';
 import { COUNT } from './roll';
+import { CORD, HAND } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -29,17 +30,26 @@ const SHOT = until(dollar) + 0.5;
 const deal = talk(SHOT + 2.6, 0, '4.14');
 
 export const SCENES: readonly SceneDef[] = [
-  // 1. The hand on the cord: ten seconds, the reason for everything after
+  // 1. The hand on the cord: ten seconds, the reason for everything after (sets/hand.ts)
   {
     id: 'hand',
-    length: 10,
+    length: HAND.black,
     shots: [
-      { t: 0, frame: ['hand+0.05'], room: 0.3, az: 14, el: -4, fov: 34, push: 0.85, tall: { frame: ['hand+0.05', 'sam+1.5'], room: 0.28, az: 4 } },
-      { t: 3.2, frame: ['sam+1.6'], room: 0.36, az: -8, el: 3, fov: 34 },
-      { t: 5.4, frame: ['you+1.4', 'bess+1.5'], room: 0.6, az: 78, el: 8, fov: 44, tall: { az: 25, el: 14 } },
+      // the cord, from behind a shoulder; the fire beyond
+      { t: 0, frame: ['hand'], laid: { in: 'cab', from: [-0.2, 2.96, -2.36], look: [-0.215, 2.96, CORD.z], to: [-0.235, 3.0, -2.2], lookTo: [-0.235, 2.985, CORD.z], sway: 0.0015 }, fov: 34, focus: 'hand', open: 1, tall: { fov: 40 } },
+      // who it was meant for
+      { t: HAND.you, frame: ['you+1.5'], laid: { in: 'tender', from: [-0.55, 4.16, 2.95], look: [0.12, 4.32, 1.35], to: [-0.5, 4.16, 2.85], sway: 0.004 }, fov: 30, focus: 'you+1.6', open: 0.8, tall: { fov: 33 } },
+      // the cord in one hand, and round to see
+      { t: HAND.sam, frame: ['sam+1.6'], laid: { in: 'cab', from: [-0.95, 3.16, -2.62], look: [-0.06, 3.14, -1.54], sway: 0.003 }, fov: 30, focus: 'sam+1.6', open: 0.7, tall: { fov: 42 } },
+      // up out of the cab, over a brim
+      { t: HAND.bess, frame: ['bess+1.5'], laid: { in: 'tender', from: [-0.42, 4.1, -0.55], look: [0.0, 4.35, 2.3], sway: 0.004 }, fov: 40, focus: 'bess+1.5', open: 0.5, tall: { fov: 52 } },
+      // from the side
+      { t: HAND.blow, frame: ['you+1', 'bess+1'], laid: { in: 'tender', from: [-6.2, 3.5, 0.6], look: [0, 3.9, 0.9], sway: 0.01 }, fov: 32, tall: { fov: 50, laid: { from: [-6.6, 3.4, 0.4] } } },
+      // the river
+      { t: HAND.drop, frame: ['you'], laid: { in: 'river', from: [0, 0.14, 0], look: [12, 9.5, 6.5], sway: 0.012 }, fov: 58, tall: { fov: 68, laid: { look: [12, 9.8, 5] } } },
     ],
-    lines: [{ t: 2.0, id: '1.04' }, { t: 3.6, id: '1.05' }, { t: 5.9, id: '1.06' }],
-    events: [{ t: 0.2, do: 'whistle' }, { t: 5.4, do: 'bess' }, { t: 7.2, do: 'hit' }, { t: 7.4, do: 'thrown' }],
+    lines: [{ t: HAND.you + 0.15, id: '1.04' }, { t: HAND.sam + 0.3, id: '1.05' }, { t: HAND.bess + 0.75, id: '1.06' }],
+    events: [{ t: 0.85, do: 'grip' }, { t: 0.95, do: 'whistle' }, { t: HAND.bess, do: 'bess' }, { t: HAND.blow + 0.36, do: 'hit' }, { t: HAND.black - 0.12, do: 'splash' }],
   },
   // the bank: the picture comes up on Sato, wringing out a sleeve
   {
@@ -120,7 +130,8 @@ export const SCENES: readonly SceneDef[] = [
       { t: COUNT.sam, frame: ['sam+1.5'], room: 0.38, az: 170, el: 1, fov: 32 },
       { t: COUNT.you, frame: ['you+1.5'], room: 0.38, az: 195, el: 1, fov: 30, push: 0.85 },
     ],
-    events: [{ t: 0, do: 'hush' }, { t: 0, do: 'roll' }, { t: COUNT.length + 0.1, do: 'here' }],
+    lines: [{ t: COUNT.sam + 1.9, id: '13.46' }, { t: COUNT.more, id: '13.50' }, { t: COUNT.length + 0.1, id: '13.51' }],
+    events: [{ t: 0, do: 'hush' }, { t: 0, do: 'roll' }, { t: COUNT.length + 1.1, do: 'here' }],
     tap: { t: COUNT.length, label: 'Here.' },
   },
 ];

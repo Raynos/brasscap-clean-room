@@ -1,6 +1,7 @@
-// Reads a person that tools/people/person.py made: one file of meshes and moves, and the pictures that go with it.
+// Reads a person that tools/people made: a file for the far and middle levels, one for talk, and the pictures.
 // Metres, Y up, facing +Z, in the rest pose of the game's skeleton (src/chars/skeleton.ts).
 import * as THREE from 'three';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 type Kind = 'f32' | 'i16' | 'u16' | 'u32' | 'i8' | 'u8';
 interface Run { at: number; n: number; size: number; kind: Kind; norm?: boolean; scale?: number }
@@ -34,7 +35,7 @@ export interface FolkInfo {
   /** which hanging parts the skeleton should swing */
   parts?: { tails?: boolean; skirt?: boolean };
 }
-export interface FolkFile { info: FolkInfo; data: ArrayBuffer; color: THREE.Texture; detail: THREE.Texture; locks: THREE.Texture }
+export interface FolkFile { info: FolkInfo; data: ArrayBuffer; color: THREE.Texture; detail: THREE.Texture; locks: THREE.Texture; base: string; astc: boolean }
 
 const KINDS = { f32: Float32Array, i16: Int16Array, u16: Uint16Array, u32: Uint32Array, i8: Int8Array, u8: Uint8Array } as const;
 
@@ -51,13 +52,13 @@ export function floats(data: ArrayBuffer, r: Run): Float32Array {
   return out;
 }
 
-/** a piece as geometry; `position` and `normal` are floats, since a face rewrites them */
+/** a piece as geometry; `position` is floats, since a face rewrites it; the rest goes to the card as small as it came */
 export function geometry(file: FolkFile, name: string): THREE.BufferGeometry {
   const p = file.info.pieces[name];
   if (!p) throw new Error(`${file.info.name} has no piece called ${name}`);
   const g = new THREE.BufferGeometry();
   for (const [k, r] of Object.entries(p.attributes)) {
-    if (k === 'position' || k === 'normal') {
+    if (k === 'position') {
       // (kept as four on disk, since a card reads small numbers by fours)
       const v = floats(file.data, r);
       const f = new Float32Array(r.n * 3);
@@ -65,42 +66,98 @@ export function geometry(file: FolkFile, name: string): THREE.BufferGeometry {
       const at = new THREE.BufferAttribute(f, 3);
       if (p.moves) at.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute(k, at);
-    } else g.setAttribute(k, new THREE.BufferAttribute(view(file.data, r), r.size, !!r.norm));
+    } else {
+      const at = new THREE.BufferAttribute(view(file.data, r), r.size, !!r.norm);
+      if (k === 'normal' && p.moves) at.setUsage(THREE.DynamicDrawUsage);
+      g.setAttribute(k, at);
+    }
   }
   g.setIndex(new THREE.BufferAttribute(view(file.data, p.index), 1));
   return g;
 }
 
-const textures = new THREE.TextureLoader();
-const pictures = new Map<string, Promise<THREE.Texture>>();
-function picture(url: string, colour: boolean): Promise<THREE.Texture> {
-  let got = pictures.get(url);
-  if (!got) {
-    got = textures.loadAsync(url).then((t) => {
-      t.flipY = false;
-      t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-      t.anisotropy = 4;
-      t.generateMipmaps = true;
-      t.minFilter = THREE.LinearMipmapLinearFilter;
-      return t;
-    });
-    pictures.set(url, got);
-  }
-  return got;
+/** undo gzip; the browser does it itself */
+async function unzipped(raw: ArrayBuffer): Promise<ArrayBuffer> {
+  return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
 }
 
-/** `small`: the lines of the face and the hair at half size, as a phone takes them */
-export async function loadFolk(id: string, small = false, base = '/people'): Promise<FolkFile> {
-  const [raw, color, detail, locks] = await Promise.all([
-    fetch(`${base}/${id}.bin`).then((r) => {
-      if (!r.ok) throw new Error(`${base}/${id}.bin: ${r.status}`);
-      return r.arrayBuffer();
-    }),
-    picture(`${base}/${id}-color.webp`, true),
-    picture(`${base}/${id}-detail${small ? '-s' : ''}.webp`, false),
-    picture(`${base}/locks${small ? '-s' : ''}.webp`, false),
+/** what tools/people/squeeze.mjs packed, as it was: what is known, and one block of numbers that the runs point into */
+export async function unpack(raw: ArrayBuffer): Promise<{ info: FolkInfo; data: ArrayBuffer }> {
+  const [b] = await Promise.all([unzipped(raw), MeshoptDecoder.ready]);
+  const n = new DataView(b).getUint32(0, true);
+  const { packed, size, ...info } = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as FolkInfo & { packed: [number, number, number, 'v' | 'i' | 's', number][]; size: number };
+  const data = new ArrayBuffer(size);
+  let from = 4 + n;
+  for (const [at, count, stride, mode, bytes] of packed) {
+    const source = new Uint8Array(b, from, bytes);
+    const target = new Uint8Array(data, at, count * stride);
+    if (mode === 'v') MeshoptDecoder.decodeVertexBuffer(target, count, stride, source);
+    else if (mode === 'i') MeshoptDecoder.decodeIndexBuffer(target, count, stride, source);
+    else MeshoptDecoder.decodeIndexSequence(target, count, stride, source);
+    from += bytes;
+  }
+  return { info, data };
+}
+
+async function got(url: string): Promise<ArrayBuffer> {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url}: ${r.status}`);
+  return r.arrayBuffer();
+}
+
+/** the level for talk, brought only when somebody comes near (Folk.update) */
+export async function loadNear(file: FolkFile): Promise<FolkFile> {
+  const { info, data } = await unpack(await got(`${file.base}.near.bin`));
+  return { ...file, info: { ...file.info, pieces: info.pieces }, data };
+}
+
+const setup = (t: THREE.Texture, colour: boolean) => {
+  t.flipY = false;
+  t.colorSpace = colour ? THREE.SRGBColorSpace : THREE.NoColorSpace;
+  t.anisotropy = 4;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  t.magFilter = THREE.LinearFilter;
+  return t;
+};
+/** VkFormat of the blocks we write, plain and sRGB (KTX 2.0) */
+const ASTC: Record<number, THREE.CompressedPixelFormat> = { 165: THREE.RGBA_ASTC_6x6_Format, 166: THREE.RGBA_ASTC_6x6_Format, 171: THREE.RGBA_ASTC_8x8_Format, 172: THREE.RGBA_ASTC_8x8_Format };
+/** a KTX2 file whose blocks go to the card as they are: a header, a list of levels, and the blocks. No transcoder. */
+export function blocks(b: ArrayBuffer, colour: boolean): THREE.CompressedTexture {
+  const v = new DataView(b);
+  const format = ASTC[v.getUint32(12, true)];
+  if (v.getUint32(0) !== 0xab4b5458 || !format || v.getUint32(44, true)) throw new Error(`not a KTX2 of plain ASTC (format ${v.getUint32(12, true)})`);
+  const w = v.getUint32(20, true), h = v.getUint32(24, true);
+  const mips = Array.from({ length: v.getUint32(40, true) }, (_, i) => ({
+    data: new Uint8Array(b, Number(v.getBigUint64(80 + i * 24, true)), Number(v.getBigUint64(88 + i * 24, true))),
+    width: Math.max(1, w >> i), height: Math.max(1, h >> i),
+  }));
+  const t = new THREE.CompressedTexture(mips as unknown as THREE.CompressedTextureMipmap[], w, h, format);
+  t.needsUpdate = true;
+  return setup(t, colour) as THREE.CompressedTexture;
+}
+
+const textures = new THREE.TextureLoader();
+const pictures = new Map<string, Promise<THREE.Texture>>();
+async function fresh(url: string, colour: boolean, astc: boolean): Promise<THREE.Texture> {
+  if (astc) return blocks(await unzipped(await got(`${url}.ktx2`)), colour);
+  return setup(await textures.loadAsync(`${url}.webp`), colour);
+}
+/** one copy of a picture, whoever asks */
+function picture(url: string, colour: boolean, astc: boolean): Promise<THREE.Texture> {
+  let p = pictures.get(url);
+  if (!p) pictures.set(url, (p = fresh(url, colour, astc)));
+  return p;
+}
+/** the face at twice the size, for the one person in close-up; whoever asks frees it */
+export async function closeUp(file: FolkFile): Promise<[THREE.Texture, THREE.Texture] | null> {
+  return file.astc ? Promise.all([fresh(`${file.base}-color-close`, true, true), fresh(`${file.base}-detail-close`, false, true)]) : null;
+}
+
+/** A person without the level for talk. `astc`: this card reads ASTC (every phone of the plan does); others get plain pictures. */
+export async function loadFolk(id: string, astc = false, dir = '/people'): Promise<FolkFile> {
+  const base = `${dir}/${id}`;
+  const [{ info, data }, color, detail, locks] = await Promise.all([
+    got(`${base}.bin`).then(unpack), picture(`${base}-color`, true, astc), picture(`${base}-detail`, false, astc), picture(`${dir}/locks`, false, astc),
   ]);
-  const n = new DataView(raw).getUint32(0, true);
-  const info = JSON.parse(new TextDecoder().decode(new Uint8Array(raw, 4, n))) as FolkInfo;
-  return { info, data: raw.slice(4 + n), color, detail, locks };
+  return { info, data, color, detail, locks, base, astc };
 }

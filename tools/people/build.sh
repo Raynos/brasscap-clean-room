@@ -22,6 +22,7 @@ for h in "${heads[@]}"; do
   case "$step" in
     fit) [ "$h" = F ] || { "$PY" "$HERE/fit.py" "$WORK/$h.npz" "$WORK/$PERSON-target.npz" "$WORK/$h-$PERSON.npz" 2>/dev/null; "$PY" "$HERE/outline.py" "$HERE/$PERSON.json" "$WORK/$h-$PERSON.npz"; } ;;
     paint) [ "$h" = F ] || "$PY" "$HERE/paint.py" "$HERE/$PERSON.json" "$SHEET" "$WORK/$h-$PERSON.npz" "$WORK/out/$h-$PERSON" 2>/dev/null ;;
-    pack) "$PY" "$HERE/person.py" "$HERE/$PERSON.json" "$h" "$WORK" "$HERE/../../public/people" ;;
+    pack) "$PY" "$HERE/person.py" "$HERE/$PERSON.json" "$h" "$WORK" "$HERE/../../public/people"
+      node "$HERE/squeeze.mjs" "$WORK/out" "$HERE/../../public/people" "$PERSON-$(echo "$h" | tr A-Z a-z)" ;;
   esac
 done

@@ -411,6 +411,7 @@ export class Mob implements MobView {
       if (a.at === 'self') this.to.copy(this.pos);
       this.toWorld(_a.copy(c));
       this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null);
+      this.body.strikeAt?.(this.to, this.pos, this.yaw);
       this.body.attack(a);
     } else if (a.kind === 'erupt') {
       this.toWorld(_a.copy(this.to));
@@ -454,6 +455,10 @@ export class Mob implements MobView {
   }
   spawn(defId: string, x: number, z: number): void {
     this.host.spawnAdd(this, defId, x, z);
+  }
+  putHome(): void {
+    this.pos.set(this.home.x, this.home.y, this.home.z);
+    this.vel.set(0, 0, 0);
   }
   bark(text: string): void {
     this.host.bark(this, text);

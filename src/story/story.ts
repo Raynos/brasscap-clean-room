@@ -8,6 +8,7 @@
 import * as THREE from 'three';
 import { bus } from '../core/events';
 import type { Game, System } from '../game/game';
+import type { Shot } from '../game/director-logic';
 import type { NpcActor } from '../game/rpg/npcs';
 import { SCRIPT_SPOTS } from '../game/rpg/logic';
 import { RECAP_FLAG } from '../game/rules/migrate-v3';
@@ -16,34 +17,45 @@ import { poi } from '../world/pois';
 import { lookFor } from '../chars/looks';
 import { Cast } from './actors';
 import { Chase } from './chase';
-import { type Lens, SceneDirector, type Stage } from './director';
+import { type Lens, type Look, SceneDirector, type Stage } from './director';
 import type { Pose } from './frame';
 import { Opening } from './opening';
 import { openingFor } from './opening-logic';
 import { StoryPage } from './page';
 import { COAT_NAME } from './roster';
-import type { SceneDef } from './scene-def';
+import type { P3, SceneDef } from './scene-def';
 import { getScene } from './scenes';
 import { lineSecs } from './script';
+import { HEARD, scriptIds } from './heard';
+import { callAt } from './roll';
+import { readyLines, speak } from './voices';
 import { recap } from './recap';
+import { makeSet } from './sets';
+import type { SceneSet } from './sets/set';
 
 const _v = new THREE.Vector3();
 const _d = new THREE.Vector3();
 
 /** Today's camera, as the scenes see it. */
 class GameLens implements Lens {
-  private shot: NonNullable<Game['cam']['cine']> | null = null;
+  private shot: Shot | null = null;
   constructor(private readonly g: Game) {}
-  show(p: Pose, cut: boolean): void {
-    // (camera.ts opens a `cut` shot whole on the first frame it sees a new object)
-    if (cut || !this.shot) this.shot = { from: new THREE.Vector3(), at: new THREE.Vector3(), fov: p.fov, blend: 60, cut: true };
-    this.shot.from.copy(p.pos);
-    this.shot.at.copy(p.look);
-    this.shot.fov = p.fov;
-    this.g.cam.cine = this.shot;
+  show(p: Pose, cut: boolean, o: Look = {}): void {
+    // (camera.ts opens a shot whole on the first frame it sees a new object)
+    if (cut || !this.shot) this.shot = { rank: 'scene', from: new THREE.Vector3(), subject: new THREE.Vector3(), fixed: true };
+    const s = this.shot;
+    (s.from as THREE.Vector3).copy(p.pos);
+    (s.subject as THREE.Vector3).copy(p.look);
+    s.fov = s.fovTall = p.fov;
+    s.whole = !!o.laid;
+    this.g.cam.director.ask('scene', s);
+    const f = this.g.gfx.focus;
+    f.at = o.focus ?? 0;
+    f.open = o.open ?? 0.5;
   }
   release(): void {
-    if (this.g.cam.cine === this.shot) this.g.cam.cine = null;
+    this.g.cam.director.drop('scene');
+    this.g.gfx.focus.at = 0;
     this.shot = null;
   }
   clear(from: THREE.Vector3, to: THREE.Vector3): boolean {
@@ -60,6 +72,8 @@ const KEY: Record<string, string> = { hand: 'opening:hand' };
 const NOTES = [['whistle_long', 1.15], ['whistle_short', 0.6], ['whistle_short', 0.6], ['whistle_long', 0]] as const;
 /** The knock: five blows, the pattern in the four gaps (s). */
 const GAPS = [0.95, 0.4, 0.4, 0.95, 0] as const;
+/** Amos's time along the fence, in seconds: eight bottles, on a good day. */
+const AMOS_BOTTLES = 13;
 
 export class Story implements System, Stage {
   readonly page: StoryPage;
@@ -69,7 +83,8 @@ export class Story implements System, Stage {
   readonly chase: Chase;
   private queue: { at: number; fn: () => void }[] = [];
   private clock = 0;
-  private barks: { id: string; left: number }[] = [];
+  private barks: { id: string; left: number; said?: boolean }[] = [];
+  private called: string | null = null;
   private quiet = 0;
   private anchor = { x: 0, y: -999, z: 0 };
   private hat: THREE.Mesh | null = null;
@@ -106,8 +121,18 @@ export class Story implements System, Stage {
       if (npcId === 'amos' && g.state.getFlag('name') === undefined) this.wantName = true;
     });
     bus.on('player:damaged', () => (this.quiet = 0));
+    bus.on('quest:objective', ({ questId, objective }) => this.heard(`${questId}.${objective + 1}`));
+    bus.on('interact', ({ id }) => this.heard(`use:${id}`));
+    bus.on('activity:finished', ({ activityId, score }) => {
+      // the dollar with Amos (a time, in seconds)
+      if (activityId === 'act_bottles' && this.step('mq02') >= 3) this.later(0.8, () => this.bark(score <= AMOS_BOTTLES ? '2.20' : '2.21'));
+    });
+    bus.on('script', ({ key, value }) => {
+      if (key === 'say') for (const id of scriptIds(String(value)) ?? []) this.bark(id);
+    });
   }
   private wantName = false;
+  private dropping = false;
 
   // ------------------------------------------------------------ for the rest
 
@@ -123,6 +148,10 @@ export class Story implements System, Stage {
   /** A line over play: nobody stops for it. One at a time, in order. */
   bark(id: string): void {
     this.barks.push({ id, left: lineSecs(id) });
+  }
+
+  private heard(on: string): void {
+    for (const h of HEARD) if (h.on === on) this.later(h.wait, () => h.say.forEach((id) => this.bark(id)));
   }
 
   /** Sam's signal, on the whistle. */
@@ -190,12 +219,18 @@ export class Story implements System, Stage {
   play(id: string): boolean {
     const def = getScene(id);
     if (!def || !this.director.play(def)) return false;
+    this.set = makeSet(id, this.g, this);
+    this.g.combat.putAway();
+    readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
     // everybody in it stands still for it, whatever work they were about
     this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
     for (const n of this.still) n.talking = true;
+    this.set?.begin();
     return true;
   }
   private still: NpcActor[] = [];
+  /** What the scene that is on is played in (sets/), if it has one of its own. */
+  private set: SceneSet | null = null;
 
   // ------------------------------------------------------------ Stage
 
@@ -218,6 +253,8 @@ export class Story implements System, Stage {
   mark(name: string, out: THREE.Vector3): THREE.Vector3 | null {
     const g = this.g;
     const loco = g.train.loco;
+    const own = this.set?.mark(name, out);
+    if (own) return own;
     if (name === 'you') return out.copy(g.player.pos);
     if (name === 'train') return out.copy(loco.pos);
     if (name === 'cuff' || name === 'hand') {
@@ -233,6 +270,10 @@ export class Story implements System, Stage {
     return n ? out.copy(n.pos) : null;
   }
 
+  place(space: string, p: P3, out: THREE.Vector3): THREE.Vector3 | null {
+    return this.set?.place(space, p, out) ?? null;
+  }
+
   yaw(def: SceneDef): number {
     const g = this.g;
     if (def.id === 'hand' || def.id === 'cord' || def.id === 'count') return g.train.loco.yaw;
@@ -245,7 +286,11 @@ export class Story implements System, Stage {
 
   say(id: string | null): void {
     this.page.subtitle(id);
-    // (the voice: a file by this number, when the cast is chosen)
+    this.voice(id);
+  }
+
+  private voice(id: string | null): void {
+    speak(id, Number(this.g.state.getFlag('drifter') ?? 0));
   }
 
   seen(id: string): boolean {
@@ -266,6 +311,7 @@ export class Story implements System, Stage {
   act(e: string): void {
     const g = this.g;
     const pl = g.player;
+    if (this.set?.act(e)) return;
     switch (e) {
       case 'whistle':
         return this.signal(this.mark('train', new THREE.Vector3())!);
@@ -318,6 +364,9 @@ export class Story implements System, Stage {
     const g = this.g;
     for (const n of this.still) n.talking = false;
     this.still = [];
+    const set = this.set;
+    this.set = null;
+    set?.strike();
     if (id === 'hand') this.later(0.05, () => this.opening.bank());
     if (id === 'dollar') {
       this.cast.off('jim');
@@ -393,16 +442,25 @@ export class Story implements System, Stage {
       g.player.iframes = Math.max(g.player.iframes, 0.3);
       if (g.mobs.inCombat) g.mobs.calm();
     }
+    this.set?.tick(this.director.t, dt);
     this.director.update(dt, g.gfx.camera.aspect);
     // (the roll keeps the scene's own time, so a skip takes it along)
     if (this.rollFrom >= 0) {
       const on = this.director.scene?.id === 'count' && !this.director.tapped;
       this.page.roll(on ? this.director.t : null, this.name);
+      // the names that are said: they are on the screen already, so there is no subtitle
+      const say = on ? (callAt(this.director.t).call?.say ?? null) : null;
+      if (say && say !== this.called) this.voice(say);
+      this.called = say;
       if (!on) this.rollFrom = -1;
     }
     // barks have the subtitle when no scene does
     if (!this.director.scene || this.director.scene.free) {
       const b = this.barks[0];
+      if (b && !b.said && !this.director.line) {
+        b.said = true;
+        this.voice(b.id);
+      }
       if (!this.director.line) this.page.subtitle(b?.id ?? null);
       if (b && (b.left -= dt) <= 0) this.barks.shift();
     }
@@ -445,6 +503,11 @@ export class Story implements System, Stage {
     // the cage, halfway down, before anything asks for a quiet moment
     const cage = g.rides.lift('consolidated_cage');
     if (cage && !this.seen('knock') && this.step('mq10') === 1 && cage.riding && cage.v < -2 && !this.director.scene) {
+      if (!this.dropping) {
+        this.dropping = true;
+        this.barks.length = 0;
+        this.bark('10.12');
+      }
       const stops = cage.def.stops;
       if (cage.y < (stops[0]! + stops.at(-1)!) / 2) {
         cage.stuck = true;

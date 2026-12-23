@@ -1419,7 +1419,7 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
       [381.5, 63],
       [404.5, 65.5],
       [427.5, 64.3],
-      [437.2, 53],
+      [438, 53.2], // (hard against the wall's foot: a metre out from it, horse and rider wedged behind the pole)
       [441.6, 44.9],
     ],
     40,
