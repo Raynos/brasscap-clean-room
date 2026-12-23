@@ -231,7 +231,7 @@ const ELITES: EnemyDef[] = [
   elite('elite_tin_marshal', 'The Tin Marshal', tinBruiser, { title: 'Tin Hand', weapon: 'sabre', speed: 4.8, attackEvery: 1.9 }),
   // 13-15
   elite('elite_sawbones_mccready', 'Sawbones McCready', claimJumper, { title: 'Wanted', weapon: 'knife', attackEvery: 1.2 }, 6),
-  elite('elite_mule_kick_malone', 'Mule-Kick Malone', blastSapper, { title: 'Powder Boss' }, 6),
+  elite('elite_mule_kick_malone', 'Mule-Kick Malone', blastSapper, { title: 'Powder Boss' }),
   // 16-18
   elite('elite_iron_voss', 'Iron Sergeant Voss', tinplateGuard, { title: "Crowe's Own" }),
   elite('elite_widowmaker', 'The Widowmaker', silverbackWyrm, { title: 'Elite' }, 4),
@@ -241,8 +241,8 @@ const BOSSES: EnemyDef[] = [
   boss('boss_deacon', 'The Deacon', 'humanoid', '7-9', {
     // he lets you come up the aisle: the fight starts in the nave, not at the top of the stair
     // (a moving drifter of his level, guns out, outlasts him on bitters: he was a wall at x1.15.
-    // A person takes about 14 a second off him: 63 s in the nave, 16 on the way down the well, 33 in the Cistern)
-    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 11, dmgMult: 0.85, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9, sight: 15,
+    // Played by a person's hands: about 73 s in the nave, 24 till they have followed him down, 21 in the Cistern)
+    title: 'Silas Mourn', weapon: 'revolvers', hpMult: 10, dmgMult: 0.85, range: 18, attackEvery: 1.1, speed: 5, xpMult: 9, sight: 15,
   }),
   boss('boss_bess', 'Boiler Bess Maddox', 'humanoid', '10-12', {
     // fought on a deck three metres wide that a drifter cannot back away down: she hits as a
@@ -254,7 +254,7 @@ const BOSSES: EnemyDef[] = [
     title: 'Wanted', weapon: 'dynamite', hpMult: 16, dmgMult: 2, range: 18, attackEvery: 2.6, speed: 4, xpMult: 10, sight: 19,
   }),
   boss('boss_crowe', 'Tinplate Crowe', 'humanoid', '16-18', {
-    title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 28, dmgMult: 1.7, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
+    title: 'Boss of the Tin Hand', weapon: 'maul', scale: 1.5, hpMult: 17, dmgMult: 1.7, range: 3, attackEvery: 1.7, speed: 4.6, poise: 0.95, xpMult: 12,
   }),
   boss('boss_silver_queen', 'The Silver Queen', 'serpent', '20', {
     // she is fought from the roofs of a moving train, with guns, and in the tunnel as well as out of it

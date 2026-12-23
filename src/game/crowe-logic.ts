@@ -10,7 +10,7 @@ export const HALL = { x: 393, z: 422, y: 6, r: 30 };
 export const POSTS: readonly { x: number; z: number }[] = [0.35, 1.6, 2.86, 4.12, 5.37].map((a) => ({ x: HALL.x + Math.sin(a) * 7.2, z: HALL.z + Math.cos(a) * 7.2 }));
 
 /** What gets through the shut plate from in front. (Wen: "See the pipes on his back? Aim there.") */
-export const SHUT = 0.2;
+export const SHUT = 0.35;
 /** Is a blow travelling along (dx, dz) into the back of somebody facing `yaw`? */
 export const behind = (dx: number, dz: number, yaw: number): boolean => dx * Math.sin(yaw) + dz * Math.cos(yaw) > 0.35 * (Math.hypot(dx, dz) || 1);
 /** This near a post he sets it creaking and shedding dust, m. */
@@ -19,7 +19,8 @@ export const CREAKS = 3.6;
 export const OPENED = { more: 3.6, last: 5.5 };
 /** Posts he must be run into each time he shuts, by the phase he shuts in; and how long before the boiler blows itself out. */
 export const NEED: Record<number, number> = { 2: 1, 3: 2 };
-export const LASTS: Record<number, number> = { 2: 24, 3: 36 };
+// (played: at 24 s a bot with a person's hands stood the whole of it out and nothing came off him)
+export const LASTS: Record<number, number> = { 2: 14, 3: 22 };
 
 /** The last of him: the boiler splits and he cannot stop. So many runs, each from where the last one left him, and then he is spent for so long, s. */
 export const LAST = { runs: 3, spent: 4.5 } as const;

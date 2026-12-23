@@ -13,7 +13,7 @@ import { IRON_DARK, SHINGLE, TIN_ROOF, baulk, mbox, pane, planks, quad, roofPlan
 import { WOOD } from '../props/town';
 import { CASING, GLASS_DIM, GLASS_LIT, casing, doorHole, doorIn, drift, eave, holeOf, plinth, spans, wall as boardUp, windowIn, type Hole, type Near, type WindowSpec } from './facade';
 import { DUST, bracket, postAt, rafter, rail, type Finish } from './porch';
-import { ashlar } from './used';
+import { ashlar, endGrain } from './used';
 
 const STONE: Col = 0x8a7a6a;
 const BRICK: Col = 0x8f4a36;
@@ -310,8 +310,7 @@ function logUp(m: MeshBuilder, L: number, y0: number, y1: number, col: Col, half
       ] as const) {
         if (Math.abs(x) < L / 2) continue;
         m.push().translate(x + s * 0.002, y, -0.02).rotate(0, (s * Math.PI) / 2, 0);
-        const ring = Array.from({ length: 7 }, (_, i): V3 => [Math.cos((i / 7) * Math.PI * 2) * rr * 0.98, Math.sin((i / 7) * Math.PI * 2) * rr * 0.98, 0]);
-        m.poly(ring, shade(mixCol(WOOD.tan, WOOD.grey, 0.45), 0.8 + 0.25 * hash1(seed + n * 11)), 0);
+        endGrain(m, rr * 0.99, seed + n * 11 + s, mixCol(WOOD.tan, WOOD.grey, 0.4), 7, shade(c, 0.6));
         m.pop();
       }
     }

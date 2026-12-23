@@ -384,6 +384,13 @@
     let on = { uid: -1, hp: 0, t: 0 };
     while (secs() - t0 < max && !g.state.dead) {
       await sleep(20); // every turn gives the page a frame, whatever below comes back at once
+      // (the Deacon goes down the well at his last third, and is not to be hurt till he is followed)
+      const well = g.rpg.interact.get('deacon_well');
+      if (well?.enabled?.()) {
+        await goto(well.pos, 2.4, { max: 40, until: () => picked()?.id === 'deacon_well' || !well.enabled() });
+        await press((x) => x.id === 'deacon_well');
+        continue;
+      }
       const list = aggro()
         // (aboard, the ones two cars off are for when he gets there)
         .filter((m) => m.def.boss || !g.train.riding || g.train.speed < 3 || m.wpos.distanceTo(pl()) < 12)

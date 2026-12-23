@@ -24,7 +24,7 @@ import { QueenBrass } from './queen-brass';
 import { QueenMarks } from './queen-marks';
 import { lights, type PointLight } from '../render/lit';
 import type { Vehicle } from './train';
-import { BORE, BRASS, HUNT, QUEEN, boreRoom, boreRound, healthFor, inSpan, phaseFor, spans, standSpeed, type Span } from './queen-logic';
+import { BORE, BRASS, HUNT, QUEEN, boreRoom, boreRound, healthFor, inSpan, phaseFor, shoveClear, spans, standSpeed, type Span } from './queen-logic';
 
 /** Set when the main quest's last chapter is taken (mq13 onAccept, a recorded script). */
 const HUNT_FLAG = 'script:queen:hunt';
@@ -152,6 +152,7 @@ export class QueenHunt implements System {
 
   /** What to do, by what she is doing; when nothing is coming it is the brass, until they have tried it. */
   private todo(m: Mob, lunge: number): string {
+    if (this.low()) return 'Climb to the roof';
     if (lunge > 0.9) return 'Strike while her teeth are in the roof';
     if (this.brass.called()) return 'She heard the brass. Keep away from it';
     if (m.busy) return (m.mem.bore !== 1 && m.body instanceof QueenFoe && m.body.act && TODO[m.body.act.kind]) || 'Get off the mark';
@@ -162,6 +163,14 @@ export class QueenHunt implements System {
       bus.emit('script', { key: 'queen:brass' });
     }
     return 'Hit the brass: she strikes where it rings';
+  }
+
+  /** Is the drifter down at the end of a car with a roof over it? She is fought from the roofs. */
+  private low(): boolean {
+    const { train: tr, player: pl } = this.g;
+    const v = tr.riding;
+    if (!v || !['coach', 'caboose'].includes(v.model.kind)) return false;
+    return v.model.decks[0]!.y > tr.toLocal(v, pl.pos, _v).y + 1.3;
   }
 
   /** What to do about her this moment, where the errand is written the rest of the time. */
@@ -440,6 +449,7 @@ export class QueenHunt implements System {
     else if (m.burrowed && (m.mem.phase ?? 1) >= 4) this.job('She is going round the train. Turn about');
     else this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
     if (m.body instanceof QueenFoe) m.body.wall = Math.abs(this.lat) - 1.47;
+    this.clear(m, yaw);
 
     // ---- the ground she tears up
     const up = !m.burrowed;
@@ -604,6 +614,21 @@ export class QueenHunt implements System {
       }
     }
     return true;
+  }
+
+  /** Out in the open too nobody stands in her head: it lies across the car, so the way off is along it. */
+  private clear(m: Mob, yaw: number): void {
+    const foe = m.body;
+    if (!(foe instanceof QueenFoe) || foe.act?.kind !== 'slam' || foe.lunge < 0.9) return;
+    const pl = this.g.player;
+    this.node.worldToLocal(_v.copy(pl.pos));
+    if (Math.abs(_v.y - foe.mark.y) > 2) return;
+    const half = m.mem.carHalf ?? 0;
+    const z = m.mem.carZ ?? 0;
+    const push = shoveClear(_v.z - foe.mark.z, half > 0 ? z + half - _v.z : 9, half > 0 ? _v.z - z + half : 9);
+    if (!push) return;
+    pl.impulse.x = Math.sin(yaw) * push;
+    pl.impulse.z = Math.cos(yaw) * push;
   }
 
   /** The car they are on, in the frame she fights from, for what is done to the whole of one. */

@@ -17,7 +17,7 @@ import { shore } from './underhalt';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, crate, lanternBody, made } from '../props/town';
 import { coffeePot, cup, goods, hungPan, ledger, plates, scales } from './furniture';
-import { bedding, boots, chalkTally, drunk, pencil } from './used';
+import { bedding, boots, chalkTally, drunk, pencil, sackOf } from './used';
 import { bowlY, emit, flat, inAir, reach, roofY, rubble, sagLine, shaftStation, toolRack, tube } from './mines-south';
 import { chamberLamps, hang, oreCart } from './workings';
 
@@ -224,6 +224,7 @@ function stalagmite(m: MeshBuilder, x: number, z: number, r: number, h: number, 
 }
 
 function sack(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, col: Col = 0xb8a070): void {
+  if (sackOf(m, x, y, z, yaw + Math.PI / 2, col, 1.08, true)) return;
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.blob(0, 0.2, 0, 0.3, 0.2, 0.44, 6, 3, col, 0);
   m.box(0, 0.3, 0.44, 0.14, 0.1, 0.1, shade(col, 0.8), 0);

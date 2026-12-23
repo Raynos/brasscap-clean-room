@@ -13,7 +13,9 @@
 // fence, the undertaker's with its coffin shop and hearse, the little chapel
 // ruin and its ossuary wall, and the Mission Gate at the head of a stone
 // stair up the butte's foot. Out among the rows are the graves with a story.
-import { mbox, tbox } from '../props/joinery';
+import { dressGuards } from '../props/guards';
+import type { RailSegment } from '../rails-data';
+import { mbox, tbox, type V3 } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
@@ -171,7 +173,7 @@ const ADOBE: Col = 0xc48f66;
 const PLASTER: Col = 0xdcc7a2;
 const TILE: Col = 0xa2492f;
 const SANDSTONE: Col = 0xbd8660;
-const EARTH: Col = 0xc88654;
+const EARTH: Col = 0x8a6454; // turned grave earth, a little paler and warmer than the soil it came out of (base/grounds.ts)
 const IRON: Col = 0x2c2a29;
 const RUST: Col = 0x6e3d26;
 const BRASS: Col = 0xc9973a;
@@ -903,17 +905,28 @@ function sowTheDead(d: Dresser, keep: KeepOut[]): void {
       else if (u < 0.19) d.put('skull', x, y, z, yaw, 1.1, 1);
     }
   }
-  // talus boulders shed off the butte, right at its foot
+  // The ground under the lower edge of a rock `w` wide: set by the ground under its middle, one on the butte's flared
+  // foot stood half in the air like a shelf.
+  const under = (x: number, z: number, w: number): number => {
+    let low = d.ground.heightAt(x, z);
+    for (let k = 0; k < 8; k++) low = Math.min(low, d.ground.heightAt(x + Math.cos(k * 0.785) * w, z + Math.sin(k * 0.785) * w));
+    return low;
+  };
+  // talus boulders shed off the butte: each has rolled down its foot to where the slope could hold it
   for (let i = 0; i < 46; i++) {
     const th = (i / 46) * 6.283 + (rnd(i * 3.3) - 0.5) * 0.1;
-    const r = 43.5 + rnd(i * 5.1) * 3.2;
+    let r = 43.5 + rnd(i * 5.1) * 3.2;
+    const s = 0.9 + 1.5 * rnd(i * 7.7);
+    const high = s * (i % 3 === 0 ? 1.1 : i % 3 === 1 ? 0.8 : 0.6);
+    const drop = (): number => d.ground.heightAt(CX + Math.cos(th) * r, CZ + Math.sin(th) * r) - under(CX + Math.cos(th) * r, CZ + Math.sin(th) * r, 0.8 * s);
+    const from = r;
+    while (r < from + 6 && drop() > 0.7 * high) r += 0.5;
+    if (r >= from + 6) continue;
     const x = CX + Math.cos(th) * r;
     const z = CZ + Math.sin(th) * r;
     if (pathDist(x, z) < 3 || cleared(x, z, 1.5)) continue;
-    const g = d.ground;
-    const y = g.heightAt(x, z);
+    const y = Math.min(d.ground.heightAt(x, z), under(x, z, 0.8 * s) + 0.2 * high);
     if (y > 262 || y < 248) continue;
-    const s = 0.9 + 1.5 * rnd(i * 7.7);
     d.put(i % 3 === 0 ? 'boulder_c' : i % 3 === 1 ? 'boulder_a' : 'boulder_b', x, y - 0.3, z, rnd(i * 2.3) * 6.28, s, 0.85 + 0.25 * rnd(i * 9.1));
     if (s > 1.5) d.post(x, y - 0.3, z, 0.55 * s, 0.8 * s);
   }
@@ -1706,6 +1719,25 @@ function buildMissionGate(d: Dresser): void {
   const L2 = n2 * RUN;
   wallBetween(d, LX1 + 0.22, LZ1, LX1 + 0.22, LZ1 + L2 + 0.4, (s) => down(s) + 0.5, 0.45, SANDSTONE, 107, 1.2, 0.55, true, -1);
   wallBetween(d, LX0 - 0.02, LZ1 + 0.3, LX0 - 0.02, LZ1 + L2 + 0.4, (s) => down(s + 0.3) + 0.5, 0.45, SANDSTONE, 109, 1.2, 0.55, true, 1);
+  // The scan railed the north cheek and the rampart as far as z 242 (rails-data.ts, mission-104 to -107). The other sides
+  // had half a metre of stone and up to nine metres of rock under it: one ran straight off them. The same rail goes on.
+  {
+    const [zs, xe, xw] = [LZ1 + 0.22, LX1 + 0.22, LX0 - 0.02];
+    const line = (n: number, a: V3, b: V3): RailSegment => ({ id: `gatestair-${n}`, place: 'mission', a, b, kind: 'rail', why: 'edge of the stair to the Mission Gate' });
+    const foot: V3 = [0, down(L2) + 0.5, LZ1 + L2 + 0.1];
+    const mid = (z: number): number => LY + 0.5 - ((z - LZ1) / RUN) * 0.25;
+    const segs = [
+      line(1, [SX0 + 0.35, T + 0.4, zs], [xw, LY + 0.55, zs]),
+      line(2, [xw, LY + 0.55, zs], [xw, foot[1], foot[2]]),
+      line(3, [138.2, 258, 242], [xe, mid(245.6), 245.6]),
+      line(4, [xe, mid(245.6), 245.6], [xe, foot[1], foot[2]]),
+    ];
+    // (their solids stand half a metre higher than they are drawn: running down along a side one gets up on its stones,
+    // and from there went over; the first of them does the same for mission-107)
+    d.guard([138.2, 261.25, 239], [138.2, 258.75, 242]);
+    for (const { a, b } of segs) d.guard([a[0], a[1] + 0.5, a[2]], [b[0], b[1] + 0.5, b[2]]);
+    dressGuards(d, segs);
+  }
   // newel stones at the foot, one with a skull, and a marker cross for the first step
   const fz = LZ1 + L2 + 0.55;
   for (const sx of [-1, 1]) {
