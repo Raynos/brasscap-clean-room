@@ -15,6 +15,7 @@ import { brainFor } from './brains';
 import { Mob, type MobFrame, type MobHost } from './mob';
 import { WARN_LEAD, assignSlots, edgeWarn, type SlotCandidate } from './slots-logic';
 import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, inSight, restFor } from './fair-logic';
+import { inHaven } from './haven-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import type { Rect } from '../../ui/spread-logic';
@@ -545,6 +546,7 @@ export class Mobs implements System, MobHost {
     const pp = this.game.player.pos;
     if (Math.hypot(pp.x - p.x, pp.z - p.z) < h.radius + 0.3 && Math.abs(pp.y - p.y) < 2.6) this.blows.bookHazard(this.game.time, h);
     this.warn(p.x, p.y, p.z, h.radius, h.delay, z.frame);
+    m.body.signal?.(h.kind, h.delay);
   }
 
   spawnAdd(m: Mob, defId: string, x: number, z: number): void {
@@ -833,6 +835,7 @@ export class Mobs implements System, MobHost {
     s.rolling = pl.mode === 'roll';
     s.aiming = g.cam.fpTarget > 0.5;
     s.sheltered = this.atPost(pl.pos);
+    s.haven = inHaven(pl.pos, g.state.save.quests?.mq01?.state === 'active' || g.state.save.quests?.mq01?.state === 'ready');
     s.aboard = this.lineBlind && !!g.trainFight?.aboard;
 
     this.scanT -= dt;

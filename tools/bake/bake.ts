@@ -1,7 +1,8 @@
 // Offline world bake: density volume -> surface-nets mesh -> AO -> chunk files.
 //   npx tsx tools/bake/bake.ts [--if-stale] [--cell 2.5] [--as-built] [--out dir]
 import { Worker } from 'node:worker_threads';
-import { cpus } from 'node:os';
+import { createHash } from 'node:crypto';
+import { bakeThreads } from './threads';
 import { mkdirSync, readFileSync, writeFileSync, statSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +14,7 @@ import { HAND_RAILS } from '../../src/world/rails-hand';
 import { bakeFar } from './far';
 import { packGround } from './pack-ground';
 import { APRON, INTERIOR_MATS, ZONE, trackPath, riverPath } from '../../src/world/layout';
+import { inside, mouthRocks, normalOf } from '../../src/world/ledges';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, '../..');
@@ -57,7 +59,7 @@ if (args.includes('--if-stale') && existsSync(join(outDir, 'manifest.json'))) {
     ...readdirSync(here).map((f) => join(here, f)),
     join(root, 'src/core/noise.ts'),
   ];
-  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far|pack-ground|mesh-pack|rails-data|rails-hand)\.ts$/;
+  const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far|pack-ground|mesh-pack|rails-data|rails-hand|ledges)\.ts$/;
   const stale = srcs.some((f) => BAKE_INPUTS.test(f) && statSync(f).mtimeMs > outTime);
   if (!stale && complete()) {
     console.log('[bake] up to date');
@@ -70,10 +72,13 @@ const lap = (label: string) => console.log(`[bake] ${label} (${((performance.now
 
 // ---------------------------------------------------------------- grid
 const cell = argVal('--cell', 2);
-const x0 = -APRON;
-const z0 = -APRON;
+// The determinism check runs the real density, crack closure and mesher on
+// a square of the north canyon wall. It never writes to the shipping bake.
+const checkRegion = args.includes('--check-region');
+const x0 = checkRegion ? 338 : -APRON;
+const z0 = checkRegion ? 78 : -APRON;
 const y0 = 0;
-const nx = Math.round((ZONE + 2 * APRON) / cell) + 1;
+const nx = Math.round((checkRegion ? 48 : ZONE + 2 * APRON) / cell) + 1;
 const nz = nx;
 const ny = Math.round(ZONE / cell) + 3;
 const grid = { nx, ny, nz, cell, x0, y0, z0 };
@@ -86,7 +91,7 @@ const mats = new Uint8Array(matSab);
 const vi = (ix: number, iy: number, iz: number) => (iz * nx + ix) * ny + iy;
 
 // ---------------------------------------------------------------- workers
-const nWorkers = Math.max(2, Math.min(cpus().length - 2, 14));
+const nWorkers = bakeThreads();
 const workers = Array.from(
   { length: nWorkers },
   () =>
@@ -422,6 +427,15 @@ async function main() {
     }
   };
   await extract(1, (wx, wz) => wx > -EDGE - 2 && wx < ZONE + EDGE + 2 && wz > -EDGE - 2 && wz < ZONE + EDGE + 2);
+  if (checkRegion) {
+    await Promise.all(workers.map(w => w.terminate()));
+    if (!tris.length) throw new Error('No rock in sample');
+    const hash = createHash('sha256');
+    for (const data of [vol, mats, new Float64Array(pos), new Uint8Array(vmat), new Uint32Array(tris)])
+      hash.update(data);
+    console.log('[sample]', hash.digest('hex'));
+    return;
+  }
   const fineTris = tris.length / 3;
   await extract(2, (wx, wz) => !(wx > -EDGE + 3 && wx < ZONE + EDGE - 3 && wz > -EDGE + 3 && wz < ZONE + EDGE - 3));
   // Where a canyon runs out through the edge of the baked country the mesher shuts its mouth with a
@@ -450,6 +464,56 @@ async function main() {
     }
     tris.length = triCell.length = o;
   }
+  // The rock drawn by hand over the tunnel's mouths (ledges.ts): laid in with the rest, each facet with
+  // corners of its own, so it takes the light by the way it faces and keeps its edges.
+  /** The height of the ground's top at the lattice column nearest a place. */
+  const topAt = (x: number, z: number): number => {
+    const ix = Math.round((x - x0) / cell);
+    const iz = Math.round((z - z0) / cell);
+    for (let iy = ny - 2; iy >= 0; iy--) {
+      const d = vol[vi(ix, iy, iz)]!;
+      if (d > 0) return y0 + (iy + d / (d - vol[vi(ix, iy + 1, iz)]!)) * cell;
+    }
+    return y0;
+  };
+  const ledges = asBuilt ? [] : mouthRocks(topAt);
+  // (a facet with every corner well inside the cliff is never seen)
+  const deep = (p: readonly number[]): boolean => vol[vi(Math.round((p[0]! - x0) / cell), Math.round((p[1]! - y0) / cell), Math.round((p[2]! - z0) / cell))]! > 1.2;
+  const drawn = ledges.flat().filter((f) => !f.p.every(deep));
+  const firstDrawn = pos.length / 3;
+  for (const f of drawn) {
+    const v = pos.length / 3;
+    const mid = [0, 1, 2].map((q) => (f.p[0][q]! + f.p[1][q]! + f.p[2][q]!) / 3);
+    for (const p of f.p) pos.push(...p), vmat.push(f.mat);
+    tris.push(v, v + 1, v + 2);
+    triCell.push(Math.floor((mid[0]! - x0) / cell), Math.floor((mid[1]! - y0) / cell), Math.floor((mid[2]! - z0) / cell));
+  }
+  /**
+   * They are not in the density, so while the light is worked out they are stood in it, and taken out
+   * again before anything asks how high the ground is.
+   */
+  const stood: [at: number, was: number][] = [];
+  const stand = (on: boolean): void => {
+    if (!on) {
+      for (const [i, was] of stood) vol[i] = was;
+      stood.length = 0;
+      return;
+    }
+    for (const b of ledges) {
+      const lo = [0, 1, 2].map((q) => Math.min(...b.flatMap((f) => f.p.map((p) => p[q]!))));
+      const hi = [0, 1, 2].map((q) => Math.max(...b.flatMap((f) => f.p.map((p) => p[q]!))));
+      for (let iz = Math.floor((lo[2]! - z0) / cell); iz <= Math.ceil((hi[2]! - z0) / cell); iz++)
+        for (let ix = Math.floor((lo[0]! - x0) / cell); ix <= Math.ceil((hi[0]! - x0) / cell); ix++)
+          for (let iy = Math.floor((lo[1]! - y0) / cell); iy <= Math.ceil((hi[1]! - y0) / cell); iy++) {
+            const i = vi(ix, iy, iz);
+            if (vol[i]! > 0) continue;
+            let n = 0;
+            for (let c = 0; c < 8; c++) if (inside(b, x0 + (ix + (c & 1) * 0.5 - 0.25) * cell, y0 + (iy + ((c >> 1) & 1) * 0.5 - 0.25) * cell, z0 + (iz + (c >> 2) * 0.5 - 0.25) * cell)) n++;
+            if (n >= 3) stood.push([i, vol[i]!]), (vol[i] = 0.5);
+          }
+    }
+  };
+  if (drawn.length) console.log(`[bake] over the tunnel's mouths: ${ledges.length} blocks, ${drawn.length} tris`);
   const nVerts = pos.length / 3;
   const posSab = new SharedArrayBuffer(nVerts * 12);
   const P = new Float32Array(posSab);
@@ -496,11 +560,17 @@ async function main() {
     Nrm[i * 3 + 1] = gy;
     Nrm[i * 3 + 2] = gz;
   }
+  drawn.forEach((f, t) => {
+    const n = normalOf(f);
+    for (let c = 0; c < 9; c++) Nrm[(firstDrawn + t * 3) * 3 + c] = n[c % 3]!;
+  });
+  stand(true);
   const aoSab = new SharedArrayBuffer(nVerts * 2);
   const toneSab = new SharedArrayBuffer(nVerts);
   const Tone = new Uint8Array(toneSab);
   await runJobs(ranges(nVerts, nWorkers * 8).map(([from, to]) => ({ type: 'ao', pos: posSab, nrm: nrmSab, out: aoSab, tone: toneSab, from, to })));
   const AO = new Uint8Array(aoSab);
+  drawn.forEach((f, t) => Tone.fill(Math.round(f.tone * 255), firstDrawn + t * 3, firstDrawn + t * 3 + 3));
   lap('ao + sky visibility');
 
   // The lie of the rock at each point: its normal, evened along the surface with the neighbours that
@@ -579,6 +649,7 @@ async function main() {
     for (let i = 0; i < nVerts; i++)
       West[i] = Math.round(West[i]! * Math.max(0, (lie[i * 3]! * w[0]! + lie[i * 3 + 1]! * w[1]! + lie[i * 3 + 2]! * w[2]!) / l));
   }
+  stand(false);
   lap('bounced sunlight');
 
   // ---- 4. chunking
@@ -696,6 +767,7 @@ async function main() {
   writeFileSync(join(outDir, 'height.bin'), buf(H));
 
   // ---- 6. sky-visibility probe volume
+  stand(true); // (the arch, and whoever is under the ledge, take their light from these)
   const probeSab = new SharedArrayBuffer(pnx * pny * pnz);
   await runJobs(
     ranges(pnz, nWorkers * 4).map(([from, to]) => ({ type: 'probe', out: probeSab, px0: x0, py0: y0, pz0: z0, pcell, pnx, pny, pnz, from, to })),
@@ -737,7 +809,7 @@ async function main() {
   lap('heightmap + probes');
 
   // ---- 7. the country beyond the zone
-  for (const w of workers) void w.terminate();
+  await Promise.all(workers.map(w => w.terminate()));
   const far = asBuilt ? undefined : await bakeFar(outDir, { x0, z0, step: cell, nx, nz, h: H, max: ZONE });
 
   // ---- 8. manifest + debug map
@@ -757,7 +829,6 @@ async function main() {
   if (!complete()) throw new Error('Incomplete world bake in ' + outDir);
   writeDebugMap(H);
   lap('done');
-  for (const w of workers) await w.terminate();
 }
 
 // ---------------------------------------------------------------- debug map

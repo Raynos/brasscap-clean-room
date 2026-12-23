@@ -15,7 +15,8 @@ import type { PlayerState } from './rules';
 
 type Any = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
-function stubBrowser(): Any {
+/** (Call it before `headlessWorld`, whose own stub is only good for textures, if both are wanted.) */
+export function stubBrowser(): Any {
   const g = globalThis as Any;
   g.location ??= { search: '', href: 'http://localhost/', hash: '', reload() {} };
   g.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };

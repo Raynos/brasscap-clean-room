@@ -1311,6 +1311,7 @@ const SCRUB = 125;
 const GRASS_AT = [2, 18] as const;
 const SAGE_AT = [0.01, 26] as const;
 const TREE_AT = [14, 60] as const;
+const BLADE_AT = [6, 36] as const;
 
 /**
  * Register every natural kind on the dresser.
@@ -1342,15 +1343,15 @@ export function registerNature(d: Dresser): void {
   d.kind('sage_a', (m) => scrub(m, rng, { r: 0.5, h: 0.56, lift: 0.07, leaves: 18, len: 0.16, up: 0.25, col: SAGE, dark: SAGE_D, tip: SAGE_L }), 'grass', false, SCRUB, CELL, { made: 'sage_a', reach: SAGE_AT });
   d.kind('sage_b', (m) => scrub(m, rng, { r: 0.36, h: 0.64, lift: 0.2, leaves: 16, len: 0.2, up: 0.7, col: SAGE, dark: SAGE_D, tip: 0xc4c08e, stems: 3 }), 'grass', false, SCRUB, CELL, { made: 'sage_b', reach: SAGE_AT });
   d.kind('sage_c', (m) => scrub(m, rng, { r: 0.56, h: 0.3, lift: 0.02, leaves: 16, len: 0.13, up: 0.35, col: SAGE, dark: SAGE_D, tip: SAGE_L, stems: 1 }), 'grass', false, SCRUB, CELL, { made: 'sage_c', reach: SAGE_AT });
-  d.kind('yucca', (m) => yucca(m, rng), 'leaf', true, 200);
-  d.kind('agave', (m) => agave(m, rng), 'leaf', false, 130, 100);
-  d.kind('ocotillo', (m) => ocotillo(m, rng), 'leaf', true, 220);
+  d.kind('yucca', (m) => yucca(m, rng), 'leaf', true, 200, CELL, { made: 'yucca', reach: BLADE_AT });
+  d.kind('agave', (m) => agave(m, rng), 'leaf', false, 130, 100, { made: 'agave', reach: BLADE_AT });
+  d.kind('ocotillo', (m) => ocotillo(m, rng), 'leaf', true, 220, CELL, { made: 'ocotillo', reach: BLADE_AT });
   // ---- trees: they sway, so they are instanced. In the cell's own square: a wide one would put a whole
   // grove in the near shadow map for one tree in reach (far ones are merged by the Dresser's far blocks)
-  for (const v of ['a', 'b', 'c']) d.kind(`juniper_${v}`, (m) => juniper(m, rng), 'leaf', true);
-  d.kind('cottonwood_a', (m) => cottonwood(m, rng, LEAF), 'leaf', true);
-  d.kind('cottonwood_b', (m) => cottonwood(m, rng, LEAF_GOLD), 'leaf', true);
-  d.kind('cottonwood_c', (m) => cottonwood(m, rng, mixCol(LEAF, LEAF_GOLD, 0.45)), 'leaf', true);
+  for (const v of ['a', 'b', 'c']) d.kind(`juniper_${v}`, (m) => juniper(m, rng), 'leaf', true, 1e9, CELL, { made: `juniper_${v}`, reach: TREE_AT });
+  d.kind('cottonwood_a', (m) => cottonwood(m, rng, LEAF), 'leaf', true, 1e9, CELL, { made: 'cottonwood_a', reach: TREE_AT });
+  d.kind('cottonwood_b', (m) => cottonwood(m, rng, LEAF_GOLD), 'leaf', true, 1e9, CELL, { made: 'cottonwood_b', reach: TREE_AT });
+  d.kind('cottonwood_c', (m) => cottonwood(m, rng, mixCol(LEAF, LEAF_GOLD, 0.45)), 'leaf', true, 1e9, CELL, { made: 'cottonwood_a', reach: TREE_AT });
   d.kind('mesquite_a', (m) => mesquite(m, rng), 'leaf', true, 1e9, CELL, { made: 'mesquite_a', reach: TREE_AT });
   d.kind('mesquite_b', (m) => mesquite(m, rng), 'leaf', true, 1e9, CELL, { made: 'mesquite_b', reach: TREE_AT });
   d.kind('willow_a', (m) => willow(m, rng), 'leaf', true, 260);

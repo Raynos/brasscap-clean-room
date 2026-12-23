@@ -530,9 +530,10 @@ export class QuestLog implements IQuestLog {
         if (op === 'give') {
           const [item, n] = itemArg(arg);
           // gear handed over for the job goes straight into an empty slot: a loaned gun is for shooting
-          const left = this.state.giveItem(item, n);
-          if (left > 0) this.state.owe(item, left);
-          else if (n === 1) this.state.equipIfFree(item);
+          // (full bags do not come into it: the next step may need the thing in hand)
+          if (n === 1 && this.state.wearIfFree(item)) {
+            // in hand
+          } else this.state.grant(item, n);
         } else if (op === 'take') {
           const [item, n] = itemArg(arg);
           const have = this.state.inv.count(item);

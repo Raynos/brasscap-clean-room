@@ -1,6 +1,7 @@
 import { bus } from '../../core/events';
 import type { SaveData } from '../defs';
 import { dayKey } from '../rpg/daily-logic';
+import { nextRumour } from './trails';
 import { AFTER, BEFORE, TALES, type Deed } from './town-lines';
 
 type TrainClock = { s: number; speed: number; length: number; haltS: number; path: { length: number } };
@@ -80,10 +81,20 @@ export class TownTalk {
         return line;
       }
     }
+    const news = this.rumour();
+    if (news) return news;
     const when = hour(train);
     const set = this.lines;
     const topical = when === 'due' ? set.slice(0, 4) : when === 'gone' ? set.slice(4, 8) : [];
     return this.say(topical, rand) ?? this.say(set.slice(8), rand);
+  }
+
+  rumour(): string | undefined {
+    const clue = nextRumour(this.save);
+    if (!clue) return;
+    const line = this.say([clue.text], () => 0);
+    if (line) this.save.flags[clue.flag] = 'heard';
+    return line;
   }
 
   // The chat log and speech bubbles share a clock. Pausing and reloading

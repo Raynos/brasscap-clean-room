@@ -15,6 +15,9 @@ import { Happenings, happeningDoneFlag } from './happenings';
 import { ExtrasHud } from './hud';
 import { Railway } from './railway';
 import { Payroll } from './payroll';
+import { Bugle } from './bugle';
+import { Grey } from './grey';
+import { Lookouts } from './lookouts';
 import { TownTalk } from './town-talk';
 import { formatScore, medalFor, type Medal } from './logic';
 
@@ -48,7 +51,10 @@ export class Extras implements System {
   private inkRequested = false;
   readonly railway: Railway;
   readonly payroll: Payroll;
+  readonly bugle: Bugle;
   readonly talk: TownTalk;
+  readonly lookouts: Lookouts;
+  readonly grey: Grey;
   readonly hud: ExtrasHud;
   readonly collect: Collect;
   readonly containers: Containers;
@@ -58,15 +64,18 @@ export class Extras implements System {
   constructor(private readonly g: Game) {
     this.talk = new TownTalk(g.state.save);
     this.talk.listen();
+    this.grey = new Grey(g);
+    this.lookouts = new Lookouts(g, this.talk);
     this.railway = new Railway(g);
     this.hud = new ExtrasHud(g.hud.root);
     this.payroll = new Payroll(g, this.hud);
+    this.bugle = new Bugle(g);
     this.collect = new Collect(g);
     this.containers = new Containers(g);
     this.happenings = new Happenings(g, this.hud);
     this.activities = new Activities(g, this.hud);
     // nothing new comes up over a race, or over a boss: the Queen's hunt and a boss's fight have the stage
-    this.happenings.busy = () => this.payroll.active || !!this.activities.run || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
+    this.happenings.busy = () => this.payroll.active || !!this.activities.run || !!g.story?.director.scene || !!g.queen?.mob || g.mobs.list.some((m) => m.def.boss && m.aggro && !m.dead);
     this.activities.busy = () => this.payroll.active || !!this.happenings.run;
   }
 
@@ -77,6 +86,9 @@ export class Extras implements System {
       void loadPortraits().then(ready => { if (ready) prints.reprint?.('wanted-'); });
     }
     this.railway.update(dt);
+    this.bugle.update(dt);
+    this.lookouts.update(dt);
+    this.grey.update(dt);
     this.payroll.update(dt);
     this.collect.update(dt);
     this.containers.update(dt);

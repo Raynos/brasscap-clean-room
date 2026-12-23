@@ -173,3 +173,19 @@
 #ui.landscape .pn .board .notices { padding-block: 3px; }
 #ui.portrait .pn .board .poster { padding-block: 20px 12px; }
 #ui.portrait .pn .bags .bg-cap .bar { display: none; }
+
+/* Keep the ink drawing until the whole sheet is decoded. */
+.painting { display: none; }
+#ui[data-items="ready"] .painting {
+  display: inline-block;
+  flex: none;
+  width: 90%;
+  aspect-ratio: 1;
+  background: var(--item-sheet) no-repeat;
+  background-size: 600% 500%;
+  pointer-events: none;
+}
+#ui[data-items="ready"] .painting + .ic,
+#ui[data-items="ready"] .rw-m .painting + .cn .ic { display: none; }
+#ui[data-items="ready"] .rw-m .painting { width: 27px; vertical-align: middle; margin-right: 4px; }
+#ui .ct-row .it { width: 40px; height: 40px; }

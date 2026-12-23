@@ -16,6 +16,11 @@ it('reconstructs every byte of the current bake and its whole rock digest from t
   const later = m.chunks.filter((_, i) => !first.includes(i));
   expect(chunks.length).toBeGreaterThan(0);
   expect(later.length).toBeGreaterThan(0);
+  // Neither the Halt nor the initial trailhead has to wait for free play.
+  for (const [x, z] of [[264, 206], [250, 8]] as const) {
+    expect(later.some(c => c.min[0]! <= x + 40 && c.max[0]! >= x - 40 &&
+      c.min[2]! <= z + 40 && c.max[2]! >= z - 40)).toBe(false);
+  }
   const path = trackPath();
   const p: [number, number, number] = [0, 0, 0];
   for (let s = 0; s < path.length; s += 4) {

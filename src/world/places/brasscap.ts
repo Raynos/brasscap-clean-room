@@ -192,6 +192,8 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   // wagons
   d.place(224.2, 100.5, 0.25, (m) => wagon(m, 0, 0, 0, false));
   d.solid(224.2, 100.5, 0.25, d.ground.heightAt(224.2, 100.5), 0, 0.9, 0, 0.9, 0.9, 1.8);
+  // (it is being loaded from the street side: who is seen first, up Main Street from the lift)
+  mark('street-wagon', 'crate', 224.2 + 1.5, 100.1, W + 0.25, 0, 0.45);
   d.place(232.6, 117, Math.PI - 0.15, (m) => wagon(m, 0, 0, 0, true));
   d.solid(232.6, 117, Math.PI - 0.15, d.ground.heightAt(232.6, 117), 0, 1.3, 0, 0.95, 1.3, 1.8);
   // its freight goes from the tail of it to the crates on the depot's porch, and back for more

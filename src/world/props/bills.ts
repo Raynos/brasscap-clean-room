@@ -628,3 +628,30 @@ export const PRINTS: Record<string, Painter> = {
     },
   },
 };
+
+/** Replaces the original Bugle cell at both copies in town. */
+export function frontPage(text: { headline: string; left: string; right: string }, cut: CanvasImageSource): Painter['paint'] {
+  return (c, W, H, r) => {
+    sheet(c, W, H, r, '#e6dcc0', 0.2);
+    full(c, 'Brasscap Bugle', W, H * 0.045, H * 0.086, 'tuscan', INK, 0.9);
+    rule(c, W, H * 0.151, H * 0.006, 0.9);
+    full(c, text.headline, W, H * 0.176, H * 0.054, 'slab', INK, 0.9);
+    c.save();
+    c.globalCompositeOperation = 'multiply';
+    c.drawImage(cut, W * 0.05, H * 0.26, W * 0.9, W * 0.6);
+    c.restore();
+    rule(c, W, H * 0.708, H * 0.004, 0.9);
+    [text.left, text.right].forEach((column, i) => {
+      let line = '', y = H * 0.735;
+      const put = () => {
+        set(c, line, { x: W * (0.27 + 0.46 * i), y, h: H * 0.032, max: W * 0.42, face: 'slab', ink: INK, gap: 0.05 });
+        y += H * 0.051;
+      };
+      for (const word of column.split(' ')) {
+        if (line && line.length + word.length >= 13) { put(); line = ''; }
+        line += (line ? ' ' : '') + word;
+      }
+      if (line) put();
+    });
+  };
+}
