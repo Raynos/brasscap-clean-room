@@ -591,7 +591,9 @@
       const on = P.item(g.state.save.equipped[def.slot] ?? '');
       if (worth(def) > worth(on)) want.push({ id: s.id, slot: def.slot, v: worth(def) });
     }
-    if (!want.length) return;
+    // no room left: what is no better than what is worn goes (a player sells it; this one drops it)
+    const full = () => __bc.game.state.inv.free < 3;
+    if (!want.length && !full()) return;
     want.sort((a, b) => b.v - a.v);
     const once = new Set();
     hands.tap('bags');
@@ -605,6 +607,21 @@
       hands.click(pn(`[data-act="equip"][data-arg^="${w.id}"]`));
       await sleep(300);
       log(`wears ${w.id}${g.state.save.equipped[w.slot] === w.id ? '' : ' (did not take)'}`);
+    }
+    for (let n = 0; n < 10 && full() && g.rpg.panels.isOpen; n++) {
+      const spare = g.state.save.bags.map((b, i) => ({ i, id: b.id, def: P.item(b.id) }))
+        .filter((b) => b.def && (b.def.slot ? worth(b.def) <= worth(P.item(g.state.save.equipped[b.def.slot] ?? '')) : b.def.kind !== 'quest' && b.def.kind !== 'consumable' && b.def.kind !== 'ammo'))
+        .sort((a, b) => (b.def.slot ? 1 : 0) - (a.def.slot ? 1 : 0))[0];
+      if (!spare) break;
+      const had = g.state.save.bags.length;
+      hands.click(pn(`[data-act="pick"][data-arg="${spare.i}"]`));
+      await sleep(250);
+      hands.click(pn(`[data-act="drop"][data-arg="${spare.i}"]`));
+      await sleep(300);
+      hands.click(pn('[data-act="mok"]'));
+      await sleep(300);
+      log(`drops ${spare.id}${g.state.save.bags.length < had ? '' : ' (still there)'}`);
+      if (g.state.save.bags.length >= had && n > 3) break;
     }
     for (let t = 0; t < 8 && g.rpg.panels.isOpen; t++) {
       hands.click(pn('.pn-x'));
@@ -640,6 +657,14 @@
         }
         still();
         if (!ok && !m.dead) await sleep(400);
+        continue;
+      }
+      // one asleep in the ground: its dust shows where, and walking over it brings it up
+      const low = g.mobs.list.filter((x) => x.burrowed && !x.dead && !x.gone && is(x) && x.wpos.distanceTo(pl()) < 40).sort((a, b) => a.wpos.distanceTo(pl()) - b.wpos.distanceTo(pl()))[0];
+      if (low) {
+        await goto(() => ({ x: low.wpos.x, y: low.wpos.y, z: low.wpos.z }), 1.5, { until: () => !low.burrowed || low.dead || low.aggro, max: 40, dy: 6 });
+        await sleep(600);
+        if (low.burrowed && !low.aggro && k++ > 6) return stall(`${low.def.id} will not come up`), false;
         continue;
       }
       const s = spots.length ? spots[k++ % spots.length] : w;

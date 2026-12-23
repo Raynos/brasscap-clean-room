@@ -333,7 +333,7 @@ describe('turn-in, rewards and scripts', () => {
     expect(st.inv.free).toBe(0);
   });
 
-  it('a quest gift of a gun goes into an empty hand, and waits if the bags are full', () => {
+  it('a quest gift of a gun goes into an empty hand, and waits only if the hand and the bags are full', () => {
     const st = stateAt(2);
     const log = new QuestLog(st, [base({ id: 'g', onAccept: ['give:rev_navy'] })]);
     log.accept('g');
@@ -343,7 +343,28 @@ describe('turn-in, rewards and scripts', () => {
     full.inv.capacity = full.inv.used;
     const log2 = new QuestLog(full, [base({ id: 'g', onAccept: ['give:rev_navy'] })]);
     log2.accept('g');
-    expect(full.owed()).toEqual([{ id: 'rev_navy', count: 1 }]);
+    expect(full.save.equipped.ranged).toBe('rev_navy');
+    expect(full.inv.free).toBe(0);
+    // something in that hand already, and no room: it waits
+    const both = stateAt(9);
+    both.wearIfFree('rev_peacemaker');
+    both.save.equipped.ranged2 ??= 'rev_navy';
+    both.inv.capacity = both.inv.used;
+    new QuestLog(both, [base({ id: 'g', onAccept: ['give:rev_navy'] })]).accept('g');
+    expect(both.owed()).toEqual([{ id: 'rev_navy', count: 1 }]);
+  });
+
+  it("Rosa's lariat is in hand when her lesson starts, however full the bags, and in a save where it was left waiting", () => {
+    const st = stateAt(11);
+    st.inv.capacity = st.inv.used;
+    new QuestLog(st, [base({ id: 'r', onAccept: ['give:lariat_reata'] })]).accept('r');
+    expect(st.save.equipped.tool).toBe('lariat_reata');
+    const old = stateAt(11);
+    old.inv.capacity = old.inv.used;
+    old.owe('lariat_reata', 1);
+    old.deliverOwed();
+    expect(old.save.equipped.tool).toBe('lariat_reata');
+    expect(old.owed()).toEqual([]);
   });
 
   it('completes auto turn-ins at once and claims bounties', () => {
