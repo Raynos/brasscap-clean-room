@@ -3,17 +3,20 @@
 import type { Game } from '../../game/game';
 import type { SceneDef } from '../scene-def';
 import type { Story } from '../story';
+import { BellSet } from './bell';
 import { BessSet } from './bess';
 import { CroweSet } from './crowe';
+import { DaylightSet } from './daylight';
 import { DeaconSet } from './deacon';
 import { DollarSet } from './dollar';
+import { EmptySet } from './empty';
 import { HandSet } from './hand';
 import { HobbSet } from './hobb';
 import { LiftSet } from './lift';
+import { RiverSet } from './river';
 import { ScalesSet } from './scales';
 import { TrestleSet } from './trestle';
 import { WakesSet } from './wakes';
-import { RiverSet } from './river';
 import type { SceneSet } from './set';
 
 const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> = {
@@ -27,7 +30,10 @@ const SETS: Record<string, new (g: Game, st: Story, def: SceneDef) => SceneSet> 
   lift: LiftSet,
   dollar: DollarSet,
   deacon: DeaconSet,
+  ledger: BellSet,
+  daylight: DaylightSet,
   bess: BessSet,
+  cord: EmptySet,
   hobb: HobbSet,
 };
 

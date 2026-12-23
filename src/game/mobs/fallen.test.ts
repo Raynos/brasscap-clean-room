@@ -1,0 +1,127 @@
+// Camps that stay dead: the siege's first camp does not stand again behind the drifter, before a load or after one.
+import { beforeAll, describe, expect, it } from 'vitest';
+import { arena, type Arena } from '../arena.node';
+import { QUESTS } from '../data/quests';
+import { SPAWNS } from '../data/spawns';
+import type { Mob } from './mob';
+import { BACK, FALLEN, counted, mayRise, readFallen, writeFallen } from './fallen-logic';
+
+const mq03 = QUESTS.find((q) => q.id === 'mq03')!;
+const step = mq03.objectives.findIndex((o) => o.type === 'kill');
+const siege = SPAWNS.filter((s) => s.id.startsWith('lazy_k.siege_')).map((s) => s.id);
+const north = siege.filter((id) => id.includes('north'));
+
+describe('who stays dead', () => {
+  const at = (n: number, count: number) => [{ objectives: mq03.objectives, at: n, count }];
+
+  it('the four of the first camp, while the second is still to do, and all eight till it is handed in', () => {
+    const down = new Set(north);
+    const some = counted(at(step, 4), down, (id) => !down.has(id));
+    expect([...some.held].sort()).toEqual([...north].sort());
+    expect(some.wanted.size).toBe(0);
+    const all = new Set(siege);
+    expect(counted(at(mq03.objectives.length, 0), all, () => false).held.size).toBe(8);
+    expect(counted([], all, () => false).held.size).toBe(0);
+  });
+
+  it('but a step short of standing foes gets them back, so nobody is stuck', () => {
+    const down = new Set(siege.slice(0, 6));
+    const r = counted(at(step, 4), down, (id) => !down.has(id));
+    expect(r.held.size).toBe(0);
+    expect(r.wanted.size).toBe(6);
+  });
+
+  it('others come back after ten minutes and a hundred and twenty metres; counted ones only from another country', () => {
+    const w = { held: false, wanted: false, counted: false, since: BACK.after, after: BACK.after, far: BACK.far, sameCountry: true };
+    expect(mayRise(w)).toBe(true);
+    expect(mayRise({ ...w, since: 599 })).toBe(false);
+    expect(mayRise({ ...w, far: 119 })).toBe(false);
+    expect(mayRise({ ...w, counted: true })).toBe(false);
+    expect(mayRise({ ...w, counted: true, sameCountry: false })).toBe(true);
+    expect(mayRise({ ...w, held: true, since: 9e9, far: 900 })).toBe(false);
+    expect(mayRise({ ...w, wanted: true, since: 90, far: 61 })).toBe(true);
+    expect(mayRise({ ...w, wanted: true, since: 90, far: 40 })).toBe(false);
+  });
+
+  it('goes into the save and out again; a save without it, or with rubbish, has nobody down', () => {
+    const f = new Map([['lazy_k.siege_north.0', { due: 1490, counted: true }], ['needles.coyotes.1', { due: 77, counted: false }]]);
+    expect(readFallen(writeFallen(f))).toEqual(f);
+    expect(readFallen(undefined).size).toBe(0);
+    expect(readFallen('').size).toBe(0);
+    expect(readFallen(5).size).toBe(0);
+    expect(readFallen('x~|~3|a~b').size).toBe(0);
+  });
+});
+
+describe('in the world', () => {
+  let a: Arena;
+  const id = 'lazy_k.siege_north.0';
+  const spawn = SPAWNS.find((s) => s.id === id)!;
+  const log = { revision: 1, list: (s: string) => (s === 'active' && log.on ? [{ id: 'mq03', current: step }] : []), def: () => mq03, on: true };
+  let region = 'lazy_k';
+  /** Seconds of play that nobody need sit through. */
+  const later = (s: number): void => void (a.state.save.playSeconds += s);
+  const up = () => a.g.mobs.list.find((m: Mob) => m.spawnId === id && !m.dead);
+  const stand = (d: number): void => {
+    a.player.teleport(d, 0, 0, 0);
+    a.state.save.hp = a.state.maxHp;
+    a.run(1);
+  };
+  beforeAll(async () => {
+    a = await arena({ level: 5 });
+    (a.g as unknown as { rpg: unknown }).rpg = { quests: log, regions: { at: () => region }, talkPartner: null };
+    a.state.save.quests.mq03 = { state: 'active', objective: step, count: 4 };
+    a.g.mobs.addSpawns([{ ...spawn, x: 0, z: 0, y: 0 }]);
+  });
+
+  it('a siege man killed is still dead an hour on, after a load, and after the hand-in till they have left the country', () => {
+    stand(40);
+    const m = up()!;
+    expect(m).toBeTruthy();
+    m.takeHit(1e6, { flinch: false, knockdown: false, seconds: 0 } as never, a.player.pos.clone().set(0, 0, 1));
+    a.run(12);
+    expect(up()).toBeUndefined();
+    expect(String(a.state.save.flags[FALLEN])).toContain(id);
+    // (seven others of the eight are not in this world: held because the log still counts him, not by luck)
+    a.state.save.quests.mq03!.count = 8;
+    log.revision++;
+    later(3600);
+    stand(200);
+    stand(40);
+    expect(up()).toBeUndefined();
+    // a load: the spawns are laid out afresh and read the save
+    const inner = a.g.mobs as unknown as { fallen: Map<string, unknown>; spawns: unknown[] };
+    inner.fallen.clear();
+    inner.spawns.length = 0;
+    a.g.mobs.addSpawns([{ ...spawn, x: 0, z: 0, y: 0 }]);
+    stand(40);
+    expect(up()).toBeUndefined();
+    // handed in: still not while they are about
+    log.on = false;
+    log.revision++;
+    stand(200);
+    stand(40);
+    expect(up()).toBeUndefined();
+    region = 'needles';
+    stand(200);
+    region = 'lazy_k';
+    stand(40);
+    expect(up()).toBeTruthy();
+    expect(String(a.state.save.flags[FALLEN])).not.toContain(id);
+  });
+
+  it('and nobody starts on a drifter who is talking', () => {
+    const rpg = a.g.rpg as unknown as { talkPartner: unknown };
+    a.clear();
+    a.player.teleport(0, 0, 0, 0);
+    const foe = a.foe('tin_cutthroat', 0, 7);
+    foe.setAggro(false);
+    foe.alerted = false;
+    rpg.talkPartner = {};
+    a.run(5);
+    expect(foe.aggro).toBe(false);
+    rpg.talkPartner = null;
+    a.run(3);
+    expect(foe.aggro).toBe(true);
+  });
+});

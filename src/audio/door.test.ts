@@ -81,6 +81,22 @@ describe('the first tap', () => {
     }
   });
 
+  it('waits for the title to have its picture', async () => {
+    vi.stubGlobal('document', { readyState: 'interactive', addEventListener: () => undefined });
+    vi.useFakeTimers();
+    try {
+      const { openDoor } = await import('./door');
+      openDoor('door.mp3');
+      vi.advanceTimersByTime(5000);
+      expect(made.length).toBe(0);
+      page.dispatchEvent(new Event('load'));
+      vi.advanceTimersByTime(2000);
+      expect(made.length).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('leaves Safari as it was: made inside the tap', async () => {
     vi.stubGlobal('navigator', { vendor: 'Apple Computer, Inc.' });
     vi.useFakeTimers();

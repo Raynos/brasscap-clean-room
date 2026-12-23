@@ -732,6 +732,8 @@ export class HumanAnim {
   }
   /** How easily he stands: 0 as V2 did, 1 with the weight well over one hip and a blade let hang by the holster. */
   loose = 0;
+  /** A scene has the lens on him: he breathes, and does nothing of his own accord (no hand to the belt or the brow, no look at the ground). */
+  still = false;
   /** 0..1: raising the weapon to aim (third person). */
   aim = 0;
   aimPitch = 0;
@@ -1261,7 +1263,7 @@ export class HumanAnim {
     rot[B.head * 3 + 2] = (.06 * character + .073 * wsS) * idle;
     // Check the glove, let a thumb rest at the belt, shade the eyes.
     // The look precedes the hand. A held prop, dialogue or aim owns that arm.
-    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work && !this.speech && !this.rollHat) {
+    if (idle > .01 && !this.still && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length && !this.work && !this.speech && !this.rollHat) {
       const beat = restTime % 16;
       const check = hold(beat, .98, 3.5);
       const belt = hold(beat, 4.6, 9.4);

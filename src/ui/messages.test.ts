@@ -145,6 +145,14 @@ describe('one queue for what the HUD says', () => {
     expect(m.banners).toBe(1);
   });
 
+  it('shows the final level when Ada pays for two levels at once', () => {
+    const m = new Messages();
+    m.banner({ title: 'Level 3', level: true, now: true });
+    m.banner({ title: 'Level 4', level: true, now: true });
+    m.banner({ title: 'A Dollar a Day', sub: 'Quest complete' });
+    expect(run(m, 10)).toEqual(['b:A Dollar a Day / Quest complete · Level 4']);
+  });
+
   it('takes a banner down at once when a talk opens, holds the rest until it closes, and drops place cards', () => {
     const m = new Messages();
     m.banner({ title: 'A Dollar a Day', sub: 'Main quest accepted' });
