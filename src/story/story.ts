@@ -748,6 +748,9 @@ export class Story implements System, Stage {
     const loco = g.train.riding;
     if (loco && this.step('mq08') === 2 && g.train.vehicles.indexOf(loco) <= 1) bus.emit('script', { key: 'train:engine' });
 
+    // Sam has finished talking at the winch. The quest already points at the
+    // escape, even if the player skips the picture or its set cannot be built.
+    if (this.step('mq12') === 10 && !this.seen('wakes') && !this.director.scene && !g.rpg.panels.isOpen && !this.dead()) return void this.play('wakes');
     this.walkHome();
     if (!this.calm(dt)) return;
     if (this.wantRecap) {

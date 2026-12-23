@@ -17,6 +17,15 @@ const quest = (g, id, step) => {
 };
 
 const STANDS = {
+  wakes: {
+    title: '12  She wakes (quest 12)',
+    query: 'new&opening=none&poi=mother_lode',
+    async setup(g) {
+      g.player.teleport(392, 6.1, 424, 0);
+      quest(g, 'mq12', 10);
+      await playing(g, 'wakes');
+    },
+  },
   hand: {
     title: '1  Thrown off the train (quest 1)',
     query: 'new&opening=roof',
