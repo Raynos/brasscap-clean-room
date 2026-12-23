@@ -623,8 +623,8 @@ const BALL = 0.15;
 /** The furthest a planted ankle is let get from its hip: just short of a locked knee. */
 const REACH = HUMAN.thigh + HUMAN.shin - 0.008;
 const COAT = [B.coatB, B.coatL, B.coatR];
-function humanGrip(h: Humanoid): h is Humanoid & { face: { grip: number[] } } {
-  return 'face' in h && !!(h.face as { grip?: number[] })?.grip;
+function hold(t: number, start: number, end: number): number {
+  return easeInOut(sat((t - start) / .52)) * easeInOut(sat((end - t) / .75));
 }
 const _tb = { root: 0, mid: 0 };
 const soleQ = new THREE.Quaternion();
@@ -947,18 +947,21 @@ export class HumanAnim {
 
     // ---------------------------------------------------- idle (weight 1 - mv)
     const idle = 1 - mv;
-    const breath = Math.sin(t * 1.7);
-    const sway = Math.sin(t * 0.55);
+    const character = Math.sin(this.seed * 2.327);
+    const restTime = t * (1 + .116 * character);
+    const breath = Math.sin(restTime * 1.7);
+    const sway = Math.sin(restTime * .55);
     // a hip-shot stance: the weight settles on one leg, the other knee soft, and every so
     // often it shifts across (ws: +1 on the left leg, -1 on the right, dwelling at each)
-    const ws = THREE.MathUtils.clamp(Math.sin(t * 0.36 + 1.2 + 0.7 * Math.sin(t * 0.093)) * 3.5, -1, 1);
+    const ws = THREE.MathUtils.clamp(Math.sin(restTime * .48 + 1.2 + .75 * Math.sin(t * .137)) * 2.75, -1, 1);
     const wsS = ws * (1.5 - 0.5 * ws * ws); // eased through the middle
     const onL = Math.max(0, wsS) * idle;
     const onR = Math.max(0, -wsS) * idle;
     const hip = 1 + 0.9 * this.loose;
     rot[B.hips * 3 + 2] = (0.045 * hip * wsS + 0.012 * sway) * idle;
-    off[0] = (0.018 * hip * wsS + 0.006 * sway) * idle;
-    off[1] = -0.012 * (1 - Math.abs(wsS)) * idle;
+    off[0] = ((.057 + .01 * this.loose + .009 * character) * wsS + .009 * sway) * idle;
+    off[1] = (-.046 + .024 * Math.abs(wsS) + .004 * breath) * idle;
+    rot[B.hips * 3 + 1] = (.122 * wsS + .063 * character) * idle;
     rot[B.spine * 3 + 2] = -0.03 * hip * wsS * idle;
     // (the breath is a breath: the ribs lift and the small of the back gives, a couple of centimetres at the shoulder)
     rot[B.spine * 3] = -0.016 * breath * idle;
@@ -984,13 +987,38 @@ export class HumanAnim {
     rot[B.neck * 3 + 1] = 0.2 * gl * idle;
     rot[B.head * 3 + 1] = (0.12 * Math.sin(t * 0.31) + 0.34 * gl) * idle;
     rot[B.head * 3] = (0.03 * Math.sin(t * 0.43 + 1) - 0.024 * breath) * idle;
-    rot[B.chest * 3 + 1] = 0.07 * gl * idle;
+    rot[B.chest * 3 + 1] = (.12 * gl - .195 * wsS) * idle;
+    rot[B.head * 3 + 2] = (.06 * character + .073 * wsS) * idle;
+    // Check the glove, let a thumb rest at the belt, shade the eyes.
+    // The look precedes the hand. A held prop, dialogue or aim owns that arm.
+    if (idle > .01 && this.grounded && !this.seated && this.aimSm < .05 && !this.playing.length) {
+      const beat = restTime % 16;
+      const check = hold(beat, .98, 3.5);
+      const belt = hold(beat, 4.6, 9.4);
+      const shade = hold(beat, 10.9, 13.8);
+      const right = this.carry === 'none' && character >= -.3;
+      const side = right ? -1 : 1;
+      const arm = 3 * (right ? B.armR : B.armL);
+      const free = this.carry === 'none' || this.carry === 'blade' ? idle : 0;
+      rot[arm] += (.42 * belt - .33 * check - 1.23 * shade) * free;
+      rot[arm + 1] -= side * (.73 * belt + .47 * check + .35 * shade) * free;
+      rot[arm + 2] += side * (.42 * belt + .16 * check + .34 * shade) * free;
+      rot[arm + 3] -= (.97 * belt + 1.64 * check + 1.73 * shade) * free;
+      rot[arm + 4] += side * check * (.65 + .38 * Math.sin(beat * 5)) * free;
+      rot[arm + 6] += (.27 * belt - .31 * check + .76 * shade) * free;
+      rot[arm + 8] += side * (.24 * check + .47 * shade) * free;
+      rot[B.chest * 3] += (.13 * check - .075 * shade) * free;
+      const glanceDown = hold(beat, .73, 3.42) * free;
+      rot[B.head * 3] += .34 * glanceDown - .105 * shade * free;
+      rot[B.head * 3 + 1] += side * (.31 * glanceDown + .43 * shade * free);
+      rot[B.chest * 3 + 1] += side * (.16 * shade + .08 * belt) * free;
+    }
 
     // ---------------------------------------------------- locomotion
     if (mv > 0.001) {
       const A = lerp(0.42, 0.82, run) + sprint * 0.16; // thigh swing
       const K = lerp(0.95, 1.4, run) + sprint * 0.25; // knee lift
-      const lean = lerp(.025, .206, run) + sprint * .023;
+      const lean = lerp(.02, .216, run) + sprint * .024;
       const swingL = Math.pow(0.5 + 0.5 * cL, 1.6);
       const swingR = Math.pow(0.5 - 0.5 * cL, 1.6);
       const bias = lerp(0.05, 0.22, run);
@@ -1005,7 +1033,7 @@ export class HumanAnim {
       const midStance = this.phase - 0.25 - st.duty * 0.5;
       const compression = Math.cos(2 * TAU * (this.phase - .25 - lerp(.055, st.duty * .5, run)));
       off[1] -= lerp(.043 + .021 * compression, .047 + .04 * compression, run) * mv;
-      off[2] += .077 * run * mv * Math.cos(moveAngle);
+      off[2] += .118 * run * mv * Math.cos(moveAngle);
       const load = Math.cos(TAU * midStance) * mv;
       const walk = (1 - run) * mv;
       off[0] += load * lerp(style.weight, .018, run);
@@ -1014,34 +1042,31 @@ export class HumanAnim {
       rot[B.spine * 3 + 2] -= .161 * load;
       rot[B.spine * 3] += style.slouch * walk;
       rot[B.head * 3] += (this.walk === 'tired' ? .12 : -.45 * style.slouch) * walk;
-      rot[B.hips * 3] += lean * .76 * mv;
-      rot[B.spine * 3] += lean * .2 * mv;
-      rot[B.chest * 3] += lean * .04 * mv;
+      rot[B.hips * 3] += lean * 1.12 * mv;
+      rot[B.spine * 3] += lean * .15 * mv;
+      rot[B.chest * 3] -= lean * .27 * mv;
       rot[B.chest * 3 + 1] += (.36 + .13 * run) * (sL - .12 * cL) * mv;
       rot[B.head * 3] -= lean * mv;
       rot[B.head * 3 + 1] += -0.14 * A * sL * mv;
       // arms counter the legs
       // The upper arm drives behind the seam. A tucked elbow brings the
       // fist up to the ribs without sweeping the forearm across the chest.
-      const pump = sat((speed - 1.9) / 1.7) * mv;
-      const Aa = lerp(.42 * style.swing, .91, pump);
-      const elbow = lerp(this.walk === 'brisk' ? .63 : .36, 1.54, pump);
-      const trail = .05 + .35 * pump;
+      const pump = sat((speed - 1.9) / 1.26) * mv;
+      const Aa = lerp(.42 * style.swing, .66, pump);
+      const elbow = lerp(this.walk === 'brisk' ? .63 : .36, 1.6, pump);
+      const trail = .05 + .56 * pump;
       rot[B.armL * 3] += (Aa * sL + trail) * mv;
       rot[B.armR * 3] += (-Aa * (sL - .16 * cL) + trail) * mv;
       rot[B.armL * 3 + 1] += pump * .12;
       rot[B.armR * 3 + 1] -= pump * .12;
       rot[B.handL * 3] -= pump * .19;
       rot[B.handR * 3] -= pump * .19;
-      if (humanGrip(this.human)) {
-        this.human.face.grip[0] = Math.max(this.human.face.grip[0], pump * .93);
-        this.human.face.grip[1] = Math.max(this.human.face.grip[1], pump * .93);
-      }
+      this.human.root.userData.runningGrip = pump;
       rot[B.foreR * 3] -= (this.walk === 'old' ? .34 : .08) * walk;
       rot[B.armL * 3 + 2] += 0.1 * mv;
       rot[B.armR * 3 + 2] += -0.1 * mv;
-      rot[B.foreL * 3] -= (elbow - .13 * sL * pump) * mv;
-      rot[B.foreR * 3] -= (elbow + .13 * sL * pump) * mv;
+      rot[B.foreL * 3] -= (elbow - .82 * sL * pump) * mv;
+      rot[B.foreR * 3] -= (elbow + .82 * sL * pump) * mv;
       // strafing: turn the hips into the direction of travel, keep the chest square
       rot[B.hips * 3 + 1] += hipYaw;
       rot[B.spine * 3 + 1] += -hipYaw * 0.5;

@@ -112,7 +112,7 @@ export class Stride {
     this.duty = duty;
     const S = moving ? (speed * duty) / hz : 0;
     // a walker's heel lands well ahead of the hip, a runner's foot nearly under it
-    const front = (0.38 - 0.08 * run) * S;
+    const front = (.38 - .165 * run) * S;
     const w = moving ? style.width * (1 - run) + .055 * run : STAND;
     const ch = Math.cos(turn);
     const sh = Math.sin(turn);
