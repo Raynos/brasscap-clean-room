@@ -19,11 +19,21 @@ import { later, splitPacks } from './props/ride-detail';
 import { reachOf } from './props/field';
 import { ridePath } from './ride-path';
 import { splitOpening } from '../../tools/ride-ground';
+import { splitPack } from '../../tools/ride-packs';
 import { gunzipSync } from 'node:zlib';
 import { BUILT_PLANTS } from './lens-logic';
 
 async function threaded(t: Terrain): Promise<Placement> {
-  const worker = new Worker(new URL('./place-test.node.mjs', import.meta.url), { workerData: survey(t) });
+  // Give the worker only the bytes that a new ride has. The reference build
+  // below sees full packs, so the mesh comparison also detects a builder
+  // permanently baking a deferred shape into an instance batch.
+  const input = survey(t);
+  const packs = new Map(input.packs);
+  for (const name of splitPacks) {
+    const packed = splitPack(join(BAKE_DIR, '..'), name).ride;
+    packs.set(name, Uint8Array.from(gunzipSync(packed)).buffer);
+  }
+  const worker = new Worker(new URL('./place-test.node.mjs', import.meta.url), { workerData: { ...input, packs } });
   try {
     return await new Promise<Placement>((resolve, reject) => {
       worker.on('message', (p) => { if (typeof p !== 'number') resolve(p); });
