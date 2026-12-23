@@ -12,6 +12,10 @@
   once wrote an old save format, and the sweeps passed without testing that.
 - Look at the phone picture first. What matters sits in rows 175 to 698 of 874.
   `tall` in a shot holds what changes on a phone.
+- The films run on a fixed 60 Hz clock, so a fault of 20 to 30 frames a second
+  does not show in them. `start.mjs` films a new game by the real clock.
+- After some steps the Bugle's card for the next chapter comes up and stops the
+  game for 3 s, with the story's black waiting under it. A player taps it away.
 
 **Sets**
 - Change the world only through the helpers in `sets/set.ts` (`add`, `lamp`,
@@ -55,11 +59,11 @@ the Deacon closed the browser three times and I did not find out why.
 
 | Scene             | Lane     | State                           |
 | ----------------- | -------- | ------------------------------- |
-| Opening, 3 parts  | Scenes   | in; Judge's three points open   |
+| First picture, arrival | Scenes | in; no chimney smoke seen yet |
+| River, the bench  | Scenes   | filmed; the skip sweep is owed  |
 | It is only a dollar | Scenes | in; desktop face too bright     |
-| Bell and ledger   | Scenes   | set drafted, not wired          |
-| Empty chain       | Scenes   | being written                   |
-| Count, Daylight   | Scenes   | not begun                       |
+| Rim, bell, Daylight | Scenes | wired, never run                |
+| Empty chain, count | Scenes  | wired, never run                |
 | Deacon, Bess, Hobb | Director | drafts, see above              |
 | Wall has scales, Crowe | Director | not begun                  |
 | She wakes, rises, falls | Director | not begun                 |

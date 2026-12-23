@@ -40,6 +40,8 @@ export function handles(info) {
     uFlashCol: uniform(new THREE.Color(3, 1.9, 1.1)),
     uTint: uniform(new THREE.Color(1, 1, 1)),
     uOpacity: uniform(1),
+    /** 1: out of the river just now, wet to the shoulders; it drains and dries from the top down */
+    uWet: uniform(0),
     /** the edge the sun or the nearest lamp draws, and how much of it this person has (render/key.ts) */
     ...edgeHandles(),
     eyes: [eye(0), eye(1)],
@@ -368,12 +370,16 @@ export function wearMaterial(file, h, opts = {}) {
   // sun and dust: paler where it rubs, darker in the weave
   let cc = lin.mul(g.b.sub(0.5).mul(0.55).mul(near).add(1)).mul(blot.mul(0.13).add(1));
   cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
+  // water in the cloth: darker, and it shines
+  const line = h.uWet.mul(1.95).sub(0.3);
+  const wet = smoothstep(line.sub(0.22), line.add(0.12), at.y.add(blot.mul(0.07))).oneMinus().mul(smoothstep(0, 0.06, h.uWet)).mul(metal.oneMinus()).toVar();
+  cc = cc.mul(wet.mul(-0.52).add(1));
   // (the evening sun is fierce: cloth is dyed darker than the painting so that it lands on the painting)
   // (a lining is darker than the cloth it lines)
   m.colorNode = cc.mul(h.uTint).mul(keyFall(h.uKeyDir, h.uKeyCol)).mul(mix(faceDirection.mul(0.14).add(0.46), float(1), metal));
-  m.roughnessNode = clamp(rough.add(g.b.sub(0.5).mul(-0.25)), 0.12, 1);
+  m.roughnessNode = mix(clamp(rough.add(g.b.sub(0.5).mul(-0.25)), 0.12, 1), float(0.3), wet.mul(0.85));
   m.metalnessNode = metal;
-  m.specularIntensityNode = mix(sky.mul(0.5), float(1), metal);
+  m.specularIntensityNode = mix(sky.mul(wet.mul(0.5).add(0.5)), float(1), metal);
   m.aoNode = sky;
   const slope = g.rg.sub(0.5).mul(1.1).mul(near).mul(info.planes ? 0 : 1);
   m.normalNode = Fn(() => {

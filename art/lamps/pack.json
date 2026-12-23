@@ -41,6 +41,14 @@
       "far": 90,
       "hangs": true
     },
+    "chandelier": {
+      "why": "the three wheels of lamps high over Underhalt and the Deep Workings: replaces the ring of rods in mines-south.ts",
+      "size": [1.84, 1.26, 1.84],
+      "max": [2800, 700, 260],
+      "near": [8, 26],
+      "far": 140,
+      "hangs": true
+    },
     "hung_sign": {
       "why": "over the walk at seven fronts, so a shop is read from up and down the street",
       "size": [1.18, 0.92, 0.08],

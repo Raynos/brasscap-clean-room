@@ -3,6 +3,7 @@
 // go. Like the rides, the climber is carried: a scrap of floor is kept under
 // the boots so the drifter's own physics has nothing to argue with.
 import * as THREE from 'three';
+import { plantOnRungs } from '../chars/rungs';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUPS_PLATFORM, RAPIER } from '../physics/physics';
@@ -47,7 +48,7 @@ export class Ladders implements System {
           pos: { x: p[0], y: p[1] + 0.9, z: p[2] },
           radius: 1.5,
           label: end === 'bottom' ? 'Climb up' : 'Climb down',
-          icon: 'interact',
+          icon: end === 'bottom' ? 'climb' : 'interact',
           kind: 'ride',
           priority: 0.85,
           enabled: () => this.phase === 'off' && g.player.mode === 'move' && g.player.grounded && !g.state.dead && Math.abs(g.player.pos.y - p[1]) < 1.4,
@@ -211,6 +212,7 @@ export class Ladders implements System {
 
   update(_dt: number): void {
     const l = this.on;
+    plantOnRungs(this.g.player.human, this.phase === 'on' ? l : null, this.y, this.sliding);
     if (!l) return;
     const pl = this.g.player;
     const a = pl.anim;

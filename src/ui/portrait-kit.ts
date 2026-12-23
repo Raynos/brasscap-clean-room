@@ -3,10 +3,10 @@ import { MeshBuilder } from '../chars/build';
 import { buildHat } from '../chars/hats';
 import { B, buildHumanoid, HEAD_SCALE, type HatStyle, type HumanLook, type Humanoid } from '../chars/humanoid';
 import { buildWeapon, weaponMaterial } from '../chars/weapons';
-import { getDef } from '../game/data';
+import { getDef, getGear } from '../game/data';
 import type { SaveData } from '../game/defs';
 import { fittedGun, fittings } from '../game/extras/fittings';
-import type { Equipped, EquipSlot } from '../game/rules/inventory';
+import type { EquipSlot } from '../game/rules/inventory';
 import { gearLook, trialSlots, type GearLook } from './gear-look';
 
 type Dresser = Humanoid & {
@@ -16,7 +16,12 @@ type Resource = { dispose(): void };
 
 /** The existing wardrobe stands in until the detailed body has a dresser.
  * Keep the original drifter's clothes for the starting outfit. */
-function wardrobe(base: HumanLook, slots: Equipped, pieces: GearLook): HumanLook {
+function wardrobe(base: HumanLook, slots: GearLook): HumanLook {
+  const pieces = {
+    hat: getGear(slots.hat ?? '')?.look,
+    coat: getGear(slots.coat ?? '')?.look,
+    boots: getGear(slots.boots ?? '')?.look,
+  };
   const look = { ...base };
   if (slots.hat !== 'hat_trail_stetson') {
     look.hat = (pieces.hat?.slice(4) ?? 'none') as HatStyle;
@@ -54,11 +59,11 @@ function keepTriangles(geo: THREE.BufferGeometry, keep: (bone: number) => boolea
   geo.setIndex(out);
 }
 
-function standIn(model: Humanoid, copy: THREE.Group, slots: Equipped, pieces: GearLook, owned: Resource[]) {
+function standIn(model: Humanoid, copy: THREE.Group, slots: GearLook, owned: Resource[]) {
   const hat = slots.hat !== 'hat_trail_stetson';
   const clothes = slots.coat !== 'coat_homespun_vest' || slots.boots !== 'boots_cracked';
   if (!hat && !clothes) return;
-  const look = wardrobe(model.look, slots, pieces);
+  const look = wardrobe(model.look, slots);
   const skins = copy.children.filter((o): o is THREE.SkinnedMesh => o instanceof THREE.SkinnedMesh && o.visible);
   const wear = skins.find(o => o.name.endsWith('.wear'));
   const skin = wear ?? skins[0];
@@ -143,9 +148,9 @@ export function dressPortrait(model: Dresser, copy: THREE.Group, bones: Record<s
     const release = model.dressPreview(copy, pieces);
     if (release) owned.push({ dispose: release });
   } else {
-    standIn(model, copy, slots, pieces, owned);
-    if (pieces.charm) pendant(pieces.charm, bones.chest, owned);
+    standIn(model, copy, pieces, owned);
   }
+  if (pieces.charm) pendant(pieces.charm, bones.chest, owned);
 
   if (d?.type === 'weapon') {
     const pair = d.cls === 'revolvers';

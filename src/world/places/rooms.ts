@@ -17,6 +17,7 @@ import type { Dresser, SignStyle } from '../dress';
 import { IRON_DARK, baulk, pane, quad, slab, wire, type V3 } from '../props/joinery';
 import { WOOD, barrel, crate } from '../props/town';
 import { smallBase } from '../small';
+import { bellOpenings, ROOM_BOXES } from '../room-view';
 import { nameBoard } from './boards';
 import { DOOR, GLASS_DIM, casingIn, doorHole, doorIn, holeOf, openLeaf, sheath, wall, type Hole } from './facade';
 import {
@@ -35,6 +36,7 @@ export type RoomKind = 'saloon' | 'sheriff' | 'guns' | 'store' | 'telegraph';
 export interface RoomCtx {
   d: Dresser;
   m: MeshBuilder;
+  shadow?: MeshBuilder;
   /** Inside faces of the walls: x from -hx to hx, z from zb at the back to zf at the front. */
   hx: number;
   zb: number;
@@ -48,7 +50,7 @@ export interface RoomCtx {
   solid(cx: number, cy: number, cz: number, hx: number, hy: number, hz: number): void;
   /** An upright round one, from the floor (or `y`). */
   post(x: number, z: number, r: number, h: number, y?: number): void;
-  light(x: number, y: number, z: number, radius: number, intensity?: number): void;
+  light(x: number, y: number, z: number, radius: number, intensity?: number, haloScale?: number): void;
   sign(text: string, x: number, y: number, z: number, yaw: number, w: number, h: number, style?: SignStyle): void;
   /** A place to work at what has just been built (spots.ts): the boots on the floor, the way they face, the height worked at, the free radius. */
   spot(id: string, job: JobName, x: number, z: number, yaw: number, surface: number, clearance: number): void;
@@ -86,7 +88,7 @@ interface RoomDef {
 const TINT: V3 = [1.08, 0.98, 0.92];
 const BEAM: V3 = [1.55, 1.5, 1.45];
 
-export const ROOM_BOXES: { mid: THREE.Vector3; half: THREE.Vector3; front: THREE.Vector3; fill: [number, number] }[] = [];
+export { ROOM_BOXES };
 
 /**
  * Each frame: the room nearest the camera is the one the light knows about
@@ -228,10 +230,14 @@ export function hollow(d: Dresser, s: HollowSpec): void {
   const T = THICK;
   const top = h - 0.07;
   const glows: Glow[] = [];
-  d.room(`room:${s.kind}`, 14, x, z, yaw, gy, (m) => {
+  d.room(`room:${s.kind}`, 14, x, z, yaw, gy, (m, cast) => {
+    // The shell already casts the roof and floor; the packs cast the furniture.
+    // Keep the window cuts and the gallery in the phone's moving shadow map.
+    const shadow = s.kind === 'saloon' && smallBase.per <= 500 ? cast : undefined;
     const c: RoomCtx = {
       d,
       m,
+      shadow,
       hx: w / 2 - T,
       zb: -dep + T,
       zf: -T,
@@ -243,8 +249,8 @@ export function hollow(d: Dresser, s: HollowSpec): void {
         const p = m.xf(px, y, pz);
         d.post(p.x, p.y, p.z, r, ph);
       },
-      light: (px, py, pz, radius, intensity = 1) => {
-        d.lamps.push({ pos: m.xf(px, py, pz), color: 0xffa24a, radius, flicker: 0.1, intensity });
+      light: (px, py, pz, radius, intensity = 1, haloScale) => {
+        d.lamps.push({ pos: m.xf(px, py, pz), color: 0xffa24a, radius, flicker: 0.1, intensity, haloScale });
         glows.push({ x: px, y: py, z: pz, r: radius, k: intensity });
       },
       sign: (text, sx, sy, sz, syaw, sw, sh, style) => {
@@ -258,6 +264,21 @@ export function hollow(d: Dresser, s: HollowSpec): void {
       m.push().translate(px, 0, pz).rotate(0, r, 0);
       lining(m, def, { w: width, fl, top, holes, doors, seed });
       skin(m, width + T, fl - 0.12, top + 0.06, [...holes, ...doors]);
+      if (shadow) {
+        shadow.push().setMatrix(m.matrix());
+        // The upper street windows project to the piano wall. Keep their
+        // blinds and sashes or the panes merge into two white patches.
+        const windows = holes.map(o => o.blind === undefined ? o : { ...o, y1: o.blind });
+        skin(shadow, width + T, fl - 0.12, top + 0.06, [...windows, ...doors]);
+        if (pz === -T) for (const o of holes) {
+          if (o.y0 < 3.75) continue;
+          const mid = (o.x0 + o.x1) / 2;
+          const cross = o.y0 + (o.y1 - o.y0) * 0.52;
+          pane(shadow, mid - 0.02, mid + 0.02, o.y0, o.y1, -0.06, def.trim);
+          pane(shadow, o.x0, o.x1, cross - 0.07, cross + 0.07, -0.06, def.trim);
+        }
+        shadow.pop();
+      }
       m.pop();
     };
     line(0, -T, Math.PI, w - T * 2, s.front.filter((o) => !s.doors.includes(o)).map(flip), s.doors.map(flip), s.seed + 1);
@@ -309,6 +330,8 @@ export function hollow(d: Dresser, s: HollowSpec): void {
     half: corner.set(Math.abs(corner.x), Math.abs(corner.y), Math.abs(corner.z)),
     front: front.divideScalar(Math.max(0.01, front.lengthSq())),
     fill: def.fill,
+    // The Bell's back doors are shut and its real side windows are upstairs.
+    portals: s.kind === 'saloon' ? bellOpenings(x, gy, z, w, dep, s.front, (def.back ?? []).map(holeOf), s.left, s.right) : undefined,
   });
 }
 
@@ -515,8 +538,9 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
     const e = def.open ? 1 : near(c.top - ly);
     const k = Math.min(a, b) * 0.4 + a * b * 0.6;
     // The gallery shades the stair and stock behind the Brass Bell's open door.
-    const stair = def === ROOMS.saloon && ly < 3.6 ? Math.min(1, Math.max(0, -lx / 4), Math.max(0, -lz / 4)) : 0;
-    const q = k * (0.7 + 0.3 * e) * (1 - stair * 0.88);
+    const stair = def === ROOMS.saloon && ly < 3.6 ?
+      Math.min(1, Math.max(0, -lx / 4), Math.max(0, -lz / 4), Math.max(0, (lz - c.zb) / 3.5)) : 0;
+    const q = k * (0.7 + 0.3 * e) * (1 - stair * 0.52);
     if (over) {
       for (let j = 0; j < 3; j++) m.col[k0 + j] = m.col[k0 + j]! * q * 0.42 * TINT[j]!;
       continue;
@@ -540,6 +564,13 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
       }
       // (and so have a counter and a chair, which stand in the map's own band of light: this starts over them)
       warm = Math.min(1.1, warm) * Math.min(1, Math.max(0, (ly - c.fl - 0.9) / 1.1));
+    }
+    // The sconces return some amber from the plaster over the piano
+    // and across the gallery. Keep it off the tables and the floor.
+    if (def === ROOMS.saloon) {
+      const end = Math.max(0, 1 - (lz - c.zb) / 5.5);
+      const high = Math.min(1, Math.max(0, (ly - c.fl - 0.94) / 1.1));
+      warm += high * (0.44 * end + 0.18 * Math.max(0, 1 - Math.abs(ly - 4.1) / 2.1));
     }
     // (kept under 1: brighter than that a colour is a light of its own, lit.ts)
     const lift = (i: number, tint: number): void => {
@@ -581,12 +612,12 @@ const SHERIFF_BARRED = [-3.5, -2.4, -1.3];
 
 const ROOMS: Record<RoomKind, RoomDef> = {
   saloon: {
-    wall: 0x606e62, dado: 0x4b2428, trim: 0x633922, floor: 0x674635, ceiling: 0x493132, beams: 0x5b3828, rail: 1.05, boards: 'batten', sides: 'upper', open: [-1.76, -6, -10.24],
+    wall: 0x606e62, dado: 0x4b2428, trim: 0x633922, floor: 0x73513d, ceiling: 0x493132, beams: 0x5b3828, rail: 1.05, boards: 'batten', sides: 'upper', open: [-1.76, -6, -10.24],
     // three windows over the gallery at the back, a shut door either side of them, and one below
     back: [{ x: -2.6, y: 5.3, w: 1.0, h: 1.3 }, { x: 0, y: 5.3, w: 1.0, h: 1.3 }, { x: 2.6, y: 5.3, w: 1.0, h: 1.3 }],
     shut: [{ x: 1.4, y: 0.34 }, { x: -4.05, y: 3.75 }, { x: 5.85, y: 3.75 }],
     flue: [-5.3, -12.15],
-    fill: [0.72, 0.52], build: saloon,
+    fill: [0.79, 0.61], build: saloon,
   },
   sheriff: {
     wall: 0xd4c0a6, dado: 0x7e5238, trim: 0x6a4028, floor: 0x966e54, ceiling: 0xa48c78, beams: 0x5e3826, rail: 0.95, boards: 'clap', sides: 'all', cool: -5.78,
@@ -606,7 +637,7 @@ const ROOMS: Record<RoomKind, RoomDef> = {
  * the balcony over the street.
  */
 function saloon(c: RoomCtx): void {
-  const { m, fl, hx, zb, zf, top } = c;
+  const { m, shadow, fl, hx, zb, zf, top } = c;
   const house = saloonKit(c);
   const { fit } = house;
   const G = 3.75; // the gallery's floor: the balcony's too
@@ -627,6 +658,7 @@ function saloon(c: RoomCtx): void {
 
   // ---- the gallery: joists, boards over and under, a deep beam at its edge
   const deck = (x0: number, x1: number, z0: number, z1: number, along: 'x' | 'z'): void => {
+    shadow?.box((x0 + x1) / 2, G - 0.1, (z0 + z1) / 2, x1 - x0, 0.2, z1 - z0);
     const L = along === 'x' ? x1 - x0 : z1 - z0;
     const W = along === 'x' ? z1 - z0 : x1 - x0;
     const n = Math.max(2, Math.round(W / 0.26));
@@ -671,6 +703,15 @@ function saloon(c: RoomCtx): void {
     balustrade(m, a, b, wood, turnings);
     const cx = (a[0] + b[0]) / 2;
     const cz = (a[2] + b[2]) / 2;
+    if (shadow) {
+      const w = Math.max(0.1, Math.abs(b[0] - a[0]));
+      const depth = Math.max(0.1, Math.abs(b[2] - a[2]));
+      shadow.box(cx, G + 0.95, cz, w, 0.1, depth);
+      if (cx === X || cz === ZF) {
+        // The lower rail cuts the same shaft just above the boards.
+        shadow.box(cx, G + 0.09, cz, w, 0.08, depth);
+      }
+    }
     c.solid(cx, G + 0.5, cz, Math.max(0.06, Math.abs(b[0] - a[0]) / 2), 0.5, Math.max(0.06, Math.abs(b[2] - a[2]) / 2));
   }
   // posts from the floor to the roof, a knee each way under the gallery and under the ceiling
@@ -683,6 +724,7 @@ function saloon(c: RoomCtx): void {
     [-2.2, ZF, [[-1, 0], [1, 0]]],
   ] as const) {
     pillar(m, x, z, fl, top, wood);
+    shadow?.box(x, (fl + top) / 2, z, 0.19, top - fl, 0.19);
     for (const [dx, dz] of dirs) {
       knee(m, x, z, G - 0.3, dx, dz, dark);
       knee(m, x, z, top - 0.2, dx, dz, dark, 0.8);
@@ -699,6 +741,10 @@ function saloon(c: RoomCtx): void {
     const z0 = ZL + N * run; // its foot
     const xa = -hx;
     const xb = XL;
+    if (shadow) {
+      quad(shadow, [xa, fl, z0], [xa, G, ZL], [xb, G, ZL], [xb, fl, z0], wood);
+      face3(shadow, [xb, fl, z0], [xb, fl, ZL], [xb, G, ZL], wood);
+    }
     for (let i = 0; i < N; i++) {
       const y = fl + (i + 1) * rise;
       const za = z0 - i * run;
@@ -738,6 +784,8 @@ function saloon(c: RoomCtx): void {
     const def = ROOMS.saloon;
     const under = G - 0.06;
     const L = PZ - zb;
+    shadow?.box(PX + 0.06, (fl + G) / 2, (PZ + zb) / 2, 0.12, G - fl, L);
+    shadow?.box((PX + hx) / 2, (fl + G) / 2, PZ - 0.06, hx - PX, G - fl, 0.12);
     put(m, PX, 0, (PZ + zb) / 2, -Math.PI / 2, () => lining(m, def, { w: L, fl, top: under, holes: [], doors: [], seed: 71 }));
     put(m, (PX + hx) / 2, 0, PZ, 0, () => {
       lining(m, def, { w: hx - PX, fl, top: under, holes: [], doors: [doorHole('single', 0.1, fl, false)], seed: 72 });
@@ -776,19 +824,21 @@ function saloon(c: RoomCtx): void {
   // the bell, on a long brass bracket off the post over the till, where whoever comes in sees it first
   put(m, X - 0.1, 0, -6, 0, () => {
     const y = fl + 2.86;
-    slab(m, 0.0, y - 0.16, 0, 0.03, 0.5, 0.09, BRASS, 'xXyYzZ', 0.8);
-    slab(m, -0.36, y + 0.02, 0, 0.72, 0.05, 0.045, BRASS, 'xXyYzZ', 0.8);
+    const bronze = 0x7c4d23;
+    slab(m, 0.0, y - 0.16, 0, 0.03, 0.5, 0.09, bronze, 'xXyYzZ', 0.8);
+    slab(m, -0.36, y + 0.02, 0, 0.72, 0.05, 0.045, bronze, 'xXyYzZ', 0.8);
     for (let i = 0; i < 5; i++) {
       // the brace under the arm, a quarter round
       const p = (k: number): V3 => [-0.4 * Math.sin((k / 5) * (Math.PI / 2)), y - 0.36 * Math.cos((k / 5) * (Math.PI / 2)), 0];
-      wire(m, p(i), p(i + 1), 0.016, BRASS, 0.8);
+      wire(m, p(i), p(i + 1), 0.016, bronze, 0.8);
     }
-    put(m, -0.62, y, 0, 0, () => brassBell(m, 0.2));
+    put(m, -0.62, y, 0, 0, () => brassBell(m, 0.2, true));
   });
-  shadeLamp(m, BX + 0.35, fl + 2.45, BZ + 1.6, G - 0.05);
-  shadeLamp(m, BX + 0.35, fl + 2.45, BZ - 1.8, G - 0.05);
-  c.light(BX + 0.1, fl + 2.1, BZ + 1.5, 5.5, 0.95);
-  c.light(BX + 0.1, fl + 2.1, BZ - 1.7, 5.5, 0.95);
+  const wick = 1 / 3;
+  for (const dz of [1.6, -1.8]) {
+    shadeLamp(m, BX + 0.35, fl + 2.45, BZ + dz, G - 0.05);
+    c.light(BX + 0.35, fl + 2.38, BZ + dz, 5.5, 0.95, wick);
+  }
 
   // ---- the piano against the back wall, its stool, a picture either side
   put(m, -3.0, fl, zb, 0, () => {
@@ -804,8 +854,9 @@ function saloon(c: RoomCtx): void {
   sconce(m, 1.3, G + 1.6);
   sconce(m, -1.3, G + 1.6);
   m.pop();
-  c.light(-2.9, fl + 2.1, zb + 1.0, 6, 0.52);
-  c.light(0, G + 1.7, zb + 1.1, 7, 0.8);
+  // Back wall sconces above the piano. The gallery's bounce has no wick.
+  for (const x of [-4.2, -1.7]) c.light(x, fl + 2.122, zb + 0.18, 5.2, 0.32, wick);
+  c.light(0, G + 1.7, zb + 1.1, 7, 0.64, 0);
 
   // ---- the stove in the corner by the piano, its pipe going up through both storeys and the roof
   put(m, c.flue[0], fl, c.flue[1], 0.5, () => stove(m, top + roofRise(14) * (1 - Math.abs(c.flue[0]) / hx) - fl));
@@ -839,6 +890,9 @@ function saloon(c: RoomCtx): void {
     seat(px, pz, dealer + Math.PI);
     c.spot('saloon-cards', 'cards', px, pz, dealer + Math.PI, 0.768, 0.3);
   }
+  // A small flame below the dealer's chin. A broad pool at head height
+  // flattens both sides of his hat, especially on the phone's light map.
+  c.light(tx + 0.05, fl + 0.983, tz - 0.02, 2.2, 0.12, wick);
   table(tx, tz, [0.4, 2.0, 5.1], () => {
     oilLamp(m, 0.05, 0.768, -0.02);
     cards(m, -0.05, 0.771, 0.22, 4);
@@ -846,12 +900,15 @@ function saloon(c: RoomCtx): void {
     tumbler(m, -0.3, 0.768, 0.26, false);
     if (!fit('whisky', 0.36, 0.771, 0.14, 0.4)) bottle(m, 0.36, 0.768, 0.14, 11);
   }, true);
+  // Reflected light reaches the chair backs under the stair.
+  c.light(-4.58, fl + 1.52, -6.4, 4.7, 0.31, 0);
   table(-3.7, -6.4, [0.9, 3.0, 4.7], () => {
     if (!fit('enamel_cup', 0.2, 0.768, 0.1, -0.3)) mug(m, 0.2, 0.768, 0.1);
     fit('coffee_pot', 0.19, 0.768, -0.19, -0.26);
     papers(m, -0.1, 0.768, 0.05, 2, 5, 0.3, 0.42);
     tumbler(m, -0.3, 0.768, -0.2);
   });
+  c.light(-1.37, fl + 0.983, -8.57, 2.2, 0.12, wick);
   table(-1.35, -8.6, [0.2, 2.2, 4.2], () => {
     oilLamp(m, -0.02, 0.768, 0.03);
     if (!fit('whisky', 0.2, 0.768, 0.12, -0.2)) bottle(m, 0.2, 0.768, 0.12, 21);
@@ -873,8 +930,7 @@ function saloon(c: RoomCtx): void {
   });
   // the wheel, from the middle truss
   wheelLamp(m, -0.6, G + 0.5, -6, top - 0.28, 1.05);
-  c.light(-0.6, G + 0.5, -6, 8.5, 0.6);
-  c.light(-1.3, fl + 1.6, -5.1, 4.5, 0.6);
+  c.light(-0.6, G + 0.5, -6, 6.5, 0.24, 0);
   // barrels and a crate under the stair's head, where the stock is waiting to be carried in
   barrel(m, -6.3, -9.0, fl, WOOD.raw);
   barrel(m, -6.25, -9.75, fl, WOOD.raw);

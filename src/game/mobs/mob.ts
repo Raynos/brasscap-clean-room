@@ -161,6 +161,8 @@ export class Mob implements MobView {
   alerted = false;
   /** Sees nobody (a train's crew, of someone standing by the line: they are not looking for a fight on the platform). */
   blind = false;
+  /** At the head of the others: it does not wait its turn, any more than a boss does (slots-logic.ts). */
+  leads = false;
   /** Holds one of the drifter's attack slots (set each frame by the manager, slots-logic.ts). */
   slot = false;
   /** Own clock: when it last took a slot, began an attack, was hit by the drifter. */
@@ -181,6 +183,8 @@ export class Mob implements MobView {
   openT = 0;
   /** Flat on the ground. */
   down = false;
+  /** Dead, and not to be taken by the dust yet: a scene is played over the body. */
+  lies = false;
   /** Bound with the rope until then (own clock). */
   tiedUntil = -1;
   private mendAt = 0;
@@ -261,7 +265,7 @@ export class Mob implements MobView {
   ) {
     this.random = new Rng(seed * 2654435761 + 17);
     this.brain = brain;
-    this.body = standing ?? buildBody(def, seed);
+    this.body = standing ?? buildBody(def, seed, host.physics);
     this.plate = plateOf(def, this.body.armored);
     this.maxHp = Math.max(1, Math.round(enemyBaseHp(level) * def.hpMult * (1 - this.plate)));
     this.hp = this.maxHp;
@@ -617,6 +621,19 @@ export class Mob implements MobView {
     this.push.addScaledVector(_c, speed * (1 - this.poise * 0.8));
   }
 
+  private waitingForEntrance = false;
+
+  /** A scene has a stand-in for this fighter. An attack begun before
+   * the cut must not land without its warning when the real body returns. */
+  waitForEntrance(): () => void {
+    this.callOff();
+    this.setAggro(false);
+    this.setState('idle');
+    this.vel.set(0, 0, 0);
+    this.waitingForEntrance = true;
+    return () => { this.waitingForEntrance = false; };
+  }
+
   /** Out of the fight for `seconds` (a boss shakes it off in half the time). */
   stun(seconds: number): void {
     if (this.dead || this.invulnerable || this.burrowed) return;
@@ -745,6 +762,10 @@ export class Mob implements MobView {
   }
 
   update(dt: number): void {
+    if (this.waitingForEntrance && !this.dead) {
+      this.sync();
+      return;
+    }
     this.time += dt;
     this.stateTime += dt;
     const host = this.host;
@@ -773,6 +794,7 @@ export class Mob implements MobView {
       // goes under in three seconds, with dust rising off it, and it leaves a dark patch where it lay.
       // (It went down at half a metre a second: a lying man was gone in one half-second frame, his hat
       // and his raised pistol a frame after him.)
+      if (this.lies) this.deadT = Math.min(this.deadT, CORPSE_LIES);
       if (this.deadT > CORPSE_LIES) {
         const depth = Math.max(0.56 * this.def.scale, this.body.radius * 1.4);
         const u = (this.deadT - CORPSE_LIES) / CORPSE_SINKS;

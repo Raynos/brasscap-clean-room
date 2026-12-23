@@ -53,6 +53,8 @@ export function airCuts(f: Facets, eye: THREE.Vector3, forward: THREE.Vector3, r
   }
   let count = 0;
   for (const l of lights.lights) {
+    const halo = l.haloScale ?? 1;
+    if (halo <= 0) continue;
     if (l.ttl !== Infinity || l.flicker < 0.08 || l.flicker > 0.24 || l.radius > 22 || l.intensity <= 0 || l.color.b > l.color.g) continue;
     p.subVectors(l.pos, eye);
     const d = p.dot(forward);
@@ -61,9 +63,9 @@ export function airCuts(f: Facets, eye: THREE.Vector3, forward: THREE.Vector3, r
     const ph = l.pos.x * 3.1 + l.pos.z * 1.7;
     const power = 1 - l.flicker * (0.5 + 0.3 * Math.sin(time * 11 + ph) + 0.2 * Math.sin(time * 23.7 + ph * 2.3));
     const fade = Math.min(1, d - 0.72, (24 - d) / 8, l.intensity);
-    p.copy(l.pos).addScaledVector(forward, -0.14);
+    p.copy(l.pos).addScaledVector(forward, -0.14 * halo);
     for (let layer = 0; layer < 2; layer++) {
-      const radius = (layer ? 0.213 : 0.62) * power;
+      const radius = (layer ? 0.213 : 0.62) * power * halo;
       const alpha = -(layer ? 1.04 : 0.31) * power * fade;
       a.copy(p).addScaledVector(right, radius);
       for (let j = 1; j <= 8; j++) {

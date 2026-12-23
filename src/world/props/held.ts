@@ -6,7 +6,7 @@ import type { Dresser } from '../dress';
 import { MISSION } from '../mission';
 import { BELL_ROPE, SAM_WINCH, WINCH, winchPlace } from './hands-on';
 import { Part, grip, partMaterial } from './part';
-import { made } from './town';
+import { lanternBody, made } from './town';
 
 const IRON = 0x2f2c2a;
 const HEMP = 0x9a8a70;
@@ -38,6 +38,13 @@ export function winchStand(d: Dresser, at = SAM_WINCH): void {
     p.z,
     p.yaw,
     (m) => {
+      // a lamp to work by, on an iron crook at the far end: nothing else lights this corner of the cavern
+      const [lx, ly, lz] = [0.98, 1.5, -0.3];
+      m.rod([0.7, 0.5, lz], [0.7, 1.78, lz], 0.016, 0.014, 5, IRON, 0.4);
+      m.rod([0.7, 1.78, lz], [0.84, 1.9, lz], 0.014, 0.013, 5, IRON, 0.4);
+      m.rod([0.84, 1.9, lz], [lx, 1.86, lz], 0.013, 0.011, 5, IRON, 0.4);
+      lanternBody(m, lx, ly, lz, true, 0.02, 1, [3.2, 1.7, 0.6]);
+      d.lamps.push({ pos: m.xf(lx, ly, lz), color: 0xffa050, radius: 7, flicker: 0.08 });
       if (made(m, 'winch', 0, 0, 0, 0)) return;
       m.box(0.05, 0.28, 0, 1.6, 0.56, 1.06, 0x6e5a54, 0.05);
       for (const sx of [-1, 1]) m.box(sx * 0.52, 0.88, 0, 0.11, 0.64, 0.5, IRON, 0.3);
