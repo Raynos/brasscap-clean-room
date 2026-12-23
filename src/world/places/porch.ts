@@ -418,7 +418,7 @@ interface Frame {
 }
 
 /** A rail between two posts: a bevelled hand rail that sheds rain, a foot rail, and square balusters set cornerwise so each has a lit side and a dark one. */
-function rail(m: MeshBuilder, a: V3, b: V3, col: Col): void {
+export function rail(m: MeshBuilder, a: V3, b: V3, col: Col): void {
   const dx = b[0] - a[0];
   const dz = b[2] - a[2];
   const len = Math.hypot(dx, dz);
@@ -448,7 +448,8 @@ function rail(m: MeshBuilder, a: V3, b: V3, col: Col): void {
   m.grainPop();
 }
 
-function newel(m: MeshBuilder, x: number, z: number, y: number, col: Col): void {
+/** The post a rail ends on, capped. */
+export function newel(m: MeshBuilder, x: number, z: number, y: number, col: Col): void {
   baulk(m, [x, y - 0.05, z], [x, y + 1.06, z], 0.115, 0.115, col, { caps: 0, arris: true, k0: 0.84, seed: 9 });
   // a cap with four falls to it
   slab(m, x, y + 1.08, z, 0.17, 0.04, 0.17, shade(col, 1.04), 'xXyzZ');
