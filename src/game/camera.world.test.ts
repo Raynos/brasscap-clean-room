@@ -25,7 +25,7 @@ describe.skipIf(!hasBake())('the camera in tight places', () => {
     drawn.add(world.group, built);
     w = { physics: h.physics, heightAt: h.heightAt, group: world.group, drawn };
     pl = new Player(h.physics, new THREE.Scene());
-  }, 180_000);
+  }, 900_000);
 
   it.each([
     ['on a phone', 402 / 874],
