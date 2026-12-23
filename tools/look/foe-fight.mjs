@@ -53,9 +53,10 @@ try {
         g.duels.start(st.def.id);
         return;
       }
-      const [x,z,y,yaw]=place==='lamp'?[166.7,76.6,121.5,220*Math.PI/180]:[230.5,97,undefined,Math.PI];
+      const [x,z,y,yaw]=place==='lamp'?[166.7,76.6,121.5,250*Math.PI/180]:[230.5,97,undefined,Math.PI];
       await A.put(M,x,z,yaw,y);
-      M.cam({yaw:yaw+${process.env.LENS ? 0 : 0.55},pitch:-.2,boom:${process.env.LENS ? 4 : 5.2},clip:true});
+      window.HOLD={yaw:yaw+${process.env.LENS ? 0 : 0.55},pitch:-.2,boom:${process.env.LENS ? 4 : 5.2},clip:true};
+      M.cam(HOLD);
       g.combat.setStance('melee');
       who.forEach((k,i)=>{
         const a=yaw+(i-(who.length-1)/2)*.42;
@@ -85,6 +86,22 @@ try {
       // (one more blow of the ordinary kind)
       if (i > n / 3 && !process.env.LENS) await p.eval(`(()=>{const g=MEDIA.A.g,m=FOES.find(m=>m&&!m.dead);if(m&&${i}%9===4){const d=m.wpos.clone().sub(g.player.pos).setY(0).normalize();const at=m.wpos.clone();at.y+=1.2;g.mobs.damage(m,m.maxHp*2,{dir:d,point:at,kind:'melee',stagger:1})}return true})()`);
     }
+    // (the lens looks past the drifter at whoever is struck, and stays on them for three seconds once they are down)
+    if (place !== 'duel' && !process.env.LENS) await p.eval(`(()=>{
+      const g=MEDIA.A.g,q=g.player.pos;
+      FOES.forEach(m=>{if(m.dead)m.downAt??=${i}});
+      const m=FOES.find(m=>m.dead&&${i}-m.downAt<${(3 * 60) / STEP})??FOES.find(m=>!m.dead)??FOES[FOES.length-1];
+      const to=Math.atan2(m.wpos.x-q.x,m.wpos.z-q.z)+.5,d=Math.atan2(Math.sin(to-HOLD.yaw),Math.cos(to-HOLD.yaw));
+      HOLD.yaw+=d*.16;
+      if(m.dead&&window.OVER!==m){
+        // (from the drifter's side of the body, a little to the right of them, 3.4 m off)
+        window.OVER=m;const a=Math.atan2(q.x-m.wpos.x,q.z-m.wpos.z)+.6,from=m.wpos.clone();
+        from.x+=Math.sin(a)*3.4;from.y+=1.75;from.z+=Math.cos(a)*3.4;
+        window.AT=m.wpos.clone();
+        g.cam.director.ask('fight-film',{rank:'scene',from,subject:AT,fov:58,fovTall:58,blend:0,fixed:true});
+      }else if(!m.dead&&window.OVER){window.OVER=null;g.cam.director.drop('fight-film');}
+      if(m.dead){AT.copy(m.wpos);AT.y+=.55;}
+      return true})()`);
     await p.eval(`MEDIA.step(${STEP})`, 60000);
     const row = await p.eval(`(()=>{const g=MEDIA.A.g,d=g.duels,m=${place === 'duel' ? '[STAND.mob]' : 'FOES'};return [d.run?d.run.phase:'',d.run?+d.run.t.toFixed(2):0,m.map(m=>m?[m.body.constructor.name,(m.body.human??m.body.man?.human)?.constructor.name,(m.body.human??m.body.man?.human)?.level??'v2',m.dead?'dead':Math.round(m.hp),+(m.body.materials[0].uniforms.uOpacity?.value??1).toFixed(2),+(m.body.materials[0].uniforms.uFlash?.value??0).toFixed(2)].join(' '):'-'),window.FIRST&&STAND.mob?STAND.mob.body===FIRST:null]})()`);
     // of a duel only what comes from a second before the draw on is kept
