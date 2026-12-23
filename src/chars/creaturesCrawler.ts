@@ -177,7 +177,7 @@ function armour(queen: boolean, l: Level) {
   for (let j = 0; j < 2; j++) {
     const d = sides[j],
       b = arm + j * 3,
-      w = queen ? 1.44 : 1;
+      w = queen ? 1.92 : 1;
     const path: Slice[] = [
       [[d * 0.172, 0.251, 0.268], 0.058, 0.075, coal, b],
       [[d * 0.413, 0.342, 0.42], 0.066, 0.072, indigo, b],
@@ -217,7 +217,7 @@ function armour(queen: boolean, l: Level) {
       point(m, [d * 0.606, 0.371, 0.928], [d * 0.668, 0.381, 0.97], [d * 0.689, 0.335, 1.06], [d * 0.573, 0.218, 1.233], steel, b + 1, 0.5);
     }
     if (queen)
-      point(m, [d * 0.459, 0.322, 0.779], [d * 0.64, 0.495, 0.81], [d * 0.724, 0.359, 0.88], [d * 0.632, 0.581, 0.592], 0xdedbe6, b + 1, 0.52);
+      point(m, [d * 0.459, 0.322, 0.779], [d * 0.64, 0.495, 0.81], [d * 0.724, 0.359, 0.88], [d * 0.647, 0.668, 0.551], 0xdedbe6, b + 1, 0.52);
     if (!far)
       for (let i = 0; i < (near ? 5 : 3); i++) {
         const z = 0.886 + 0.053 * i;
