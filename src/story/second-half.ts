@@ -17,15 +17,16 @@ export const RISES: SceneDef = {
   id: 'rises', length: 6, free: true,
   shots: [
     { t: 0, frame: ['train'], laid: { in: 'span', from: [5, 56, -1.2], look: [5, 0, 0] }, fov: 39, tall: { fov: 56 } },
-    { t: 2.5, frame: ['queen'], laid: { in: 'span', from: [-11.2, 24.8, -6.6], look: [15, 10, 0], lookTo: [14, 22, 0] }, fov: 42, tall: { fov: 61 } },
+    { t: 2.5, frame: ['queen'], laid: { in: 'span', from: [-5.3, 15.22, -3.3], look: [13, 17.4, 1], lookTo: [13, 20.5, 1] }, fov: 43, tall: { fov: 55 } },
+    { t: 3.52, frame: ['queen'], laid: { in: 'span', from: [2.3, 14.6, -3.6], look: [12, 12.4, 0.6], lookTo: [11, 21.3, 0.4] }, fov: 42, tall: { fov: 65 } },
   ],
 };
 
 export const FALLS: SceneDef = {
   id: 'falls', length: 8,
   shots: [
-    { t: 0, frame: ['queen'], laid: { in: 'span', from: [10.5, 46, 0], look: [10, 0, 0] }, fov: 49, tall: { fov: 65 } },
-    { t: marks.FALLS.wave, frame: ['wave'], laid: { in: 'span', from: [17, 1.15, -6.8], look: [10, 0.62, 0], to: [21, 1.43, -10.9], ease: 'even' }, fov: 52, tall: { fov: 61 } },
+    { t: 0, frame: ['queen'], laid: { in: 'roof', hold: 0.31, from: [-3.3, 0.76, -0.91], look: [11, 2.45, -0.15], to: [4.3, 2.15, -4.45], lookTo: [12, -16.5, 1.15] }, fov: 50, tall: { fov: 69 } },
+    { t: marks.FALLS.wave, frame: ['wave'], laid: { in: 'span', from: [-5.1, 1.3, -5.6], look: [1, 1.5, -1.25], to: [-6.37, 1.35, -5.96], ease: 'even' }, fov: 50, tall: { fov: 62 } },
     { t: marks.FALLS.river, frame: ['river'], laid: { in: 'span', from: [21, 1.43, -10.9], look: [10, 0.52, 0] }, fov: 41, tall: { fov: 53 } },
   ],
 };

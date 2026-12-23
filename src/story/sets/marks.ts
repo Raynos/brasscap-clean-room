@@ -30,4 +30,4 @@ export const SCALES = { valve: 0.47, drain: 0.65, gulp: 3, bail: 3.36, water: 6.
 export const CROWE = { picks: [0.62, 1.45, 2.36], valve: 3, boots: [3.75, 4.55, 5.36], pressure: 5.87, glass: 6.05, chain: 9.44, ratchet: 11 } as const;
 export const WAKES = { knocks: [0.08, 1.03, 1.43, 1.83, 2.78], wicks: 3.83, thin: 5.38, seam: 6.32, plates: 7.12, seen: 8.68, glass: 10.82, mine: 13, breath: 14.2 } as const;
 export const RISES = { brakes: 0, swell: 1.2, breach: 2.52, sheets: 3.5, growl: 5.1 } as const;
-export const FALLS = { hit: 0, teeth: 0.23, beams: 1.25, head: 2.3, wave: 3, wash: 5.7, river: 6, notes: 6.28 } as const;
+export const FALLS = { hit: 0, teeth: 0.23, beams: 1.25, head: 2.3, wave: 3, wash: 5.18, river: 5.35, notes: 6.28 } as const;
