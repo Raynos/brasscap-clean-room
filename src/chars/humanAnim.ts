@@ -2,6 +2,7 @@
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
 import { HIT_CLIPS } from './hitClips';
+import type { FightPose } from './fightPose';
 import { Acting, ACTING_CLIPS } from './acting';
 import { Speaking, type SpokenLine } from './speaking';
 import { TownWork, type WorkSpot } from './townWork';
@@ -693,6 +694,7 @@ export class HumanAnim {
   grounded = true;
   vy = 0;
   carry: Carry = 'none';
+  fight?: FightPose;
   /** How easily he stands: 0 as V2 did, 1 with the weight well over one hip and a blade let hang by the holster. */
   loose = 0;
   /** 0..1: raising the weapon to aim (third person). */
@@ -1320,6 +1322,8 @@ export class HumanAnim {
       rot[B.foreL * 3] = lerp(rot[B.foreL * 3]!, -1.25, w);
     }
 
+    this.fight?.stance(rig, dt, t, ph, mv, !!this.playing.length);
+
     // ---------------------------------------------------- aiming (third person)
     if (this.aimSm > 0.001) {
       const w = this.aimSm;
@@ -1437,6 +1441,10 @@ export class HumanAnim {
       if (def.spin) spin += def.spin * TAU * easeInOut(sat((u - 0.06) / 0.8));
     }
     rot[B.hips * 3 + 1] += spin;
+    if (this.fight) {
+      this.fight.pose(rig, dt);
+      legW *= 1 - this.fight.planting;
+    }
 
     this.work?.pose(dt, mv, visitor);
     if (this.work?.seat) {
@@ -1620,6 +1628,7 @@ export class HumanAnim {
     if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
     this.acting?.count?.dress();
     this.solveHands(dt);
+    this.fight?.hands(this.human, this.weapon, this.aimPitch);
     this.solveSeat(dt);
     this.work?.solve();
     if (sitting && this.human.sockets.back.children.length) this.sling ??= new LapSling();
@@ -1819,13 +1828,14 @@ export class HumanAnim {
         bones[B.armL]!.updateMatrixWorld(true);
       }
     }
-    if (this.supportW >= 0.002) {
+    const support = this.supportW * (1 - (this.fight?.release ?? 0));
+    if (support >= 0.002) {
       _g.copy(w.support);
       w.mesh.localToWorld(_g);
       bones[B.armL]!.getWorldPosition(_o);
       _o.sub(_g).normalize();
       _g.addScaledVector(_o, 0.07 * sc);
-      solveLimb(chest, bones[B.armL]!, bones[B.foreL]!, bones[B.handL]!, _g, POLE_L, null, this.supportW);
+      solveLimb(chest, bones[B.armL]!, bones[B.foreL]!, bones[B.handL]!, _g, POLE_L, null, support);
     }
   }
 }
