@@ -6,10 +6,14 @@
 // skip the CLI's per-call cost. Node 22+ (global WebSocket).
 import { execFile, execFileSync } from 'node:child_process';
 
+// (as tools/look.sh has them: muted, on the graphics card, and never a keychain question on the screen)
+const ARGS = '--mute-audio,--password-store=basic,--use-mock-keychain,--headless=new,--enable-gpu,--use-angle=metal,--ignore-gpu-blocklist,--enable-unsafe-webgpu';
+
 const abEnv = (session) => {
   // (we talk past its daemon, which takes that for nothing going on: with a short idle time in its settings it
   // shut the browser under a shoot, and that looked like the game crashing)
   const env = { AGENT_BROWSER_IDLE_TIMEOUT_MS: '1800000', ...process.env, AGENT_BROWSER_SESSION: session };
+  env.AGENT_BROWSER_ARGS ||= ARGS;
   delete env.AGENT_BROWSER_INIT_SCRIPTS;
   return env;
 };
