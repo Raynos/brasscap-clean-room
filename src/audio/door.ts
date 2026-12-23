@@ -1,7 +1,11 @@
 // The first tap. The title is on the screen before anything of the game is here, and the tap on it is the only leave a
 // browser gives a page to sound (Safari takes no other): so the sound is started inside that tap, by this small file, and
 // handed to the engine when it comes (index.ts). Until then sixteen bars of the main theme go round, looped by the browser
-// itself, so that building the world cannot make them stumble. Nothing is fetched and nothing is made before the tap.
+// itself, so that building the world cannot make them stumble. Nothing is fetched before the tap.
+//
+// Chrome holds the page still while it finds a loudspeaker for a new sound context: 0.3 to 0.7 s on a slowed-down phone,
+// with the player's finger on the button. So there the context is made while the title stands and nobody has touched it,
+// and the tap has only to wake it (which is what Chrome asks of a page). Safari is left as it was: made inside the tap.
 
 /** The file has a little of its end before its beginning, and the other way round: seconds to the loop, and round it. */
 const LEAD = 0.1;
@@ -22,6 +26,12 @@ function loudness(): number {
     /* a private window */
   }
   return Math.min(1, Math.max(0, p.master) * Math.max(0, p.music) * 2.1);
+}
+
+/** When the title has been painted and the page has a moment to itself (or in any case before long). */
+function soon(fn: () => void): void {
+  const idle = window.requestIdleCallback as typeof window.requestIdleCallback | undefined;
+  setTimeout(() => (idle ? idle.call(window, fn, { timeout: 1500 }) : fn()), 150);
 }
 
 async function tune(c: AudioContext, url: string): Promise<void> {
@@ -81,6 +91,16 @@ export function openDoor(url: string, now = false): void {
     }
   };
   for (const e of EVENTS) window.addEventListener(e, tap, { capture: true, passive: true });
+  if (!now && !/Apple/.test(navigator.vendor ?? '')) {
+    soon(() => {
+      if (ctx || shut) return;
+      try {
+        ctx = new C({ latencyHint: 'interactive' });
+      } catch {
+        ctx = null;
+      }
+    });
+  }
   if (now) {
     try {
       const c = (ctx = new C({ latencyHint: 'interactive' }));
@@ -93,7 +113,8 @@ export function openDoor(url: string, now = false): void {
   }
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', () => {
-      if (!shut && ctx) void (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => undefined);
+      // (one that no tap has woken yet is asleep already)
+      if (!shut && ctx && playing) void (document.hidden ? ctx.suspend() : ctx.resume()).catch(() => undefined);
     });
   }
 }

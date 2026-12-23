@@ -3,7 +3,7 @@
 // Everything down in the Sorrow that is not the railroad or the Halt. Each
 // prop stands on the baked ground at its own spot; positions are surveyed
 // against the height map and the game's spawn / chest / post tables.
-import { bankRun, hewn, scree, towerRoll, woodpile } from './stockade';
+import { bankRun, freightChest, hewn, scree, towerRoll, woodpile, yardPaths } from './stockade';
 import { beam, mbox, tbox, trod } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
@@ -1128,12 +1128,17 @@ function tinHand(m: MeshBuilder, x: number, y: number, z: number, s: number, col
 }
 
 /** The mark nailed to a board of three planks (hang it or stand it). */
-function handBoard(m: MeshBuilder, x: number, y: number, z: number, s = 1): void {
+function handBoard(m: MeshBuilder, x: number, y: number, z: number, s = 1, gate = false): void {
   m.push().translate(x, y, z).scale(s);
   for (let i = 0; i < 3; i++) m.box(-0.36 + i * 0.36, 0, 0, 0.35, 1.4 + (i === 1 ? 0.12 : 0), 0.05, shade(SOOT, 0.9 + i * 0.25), 0);
   tbox(m, 0, 0.45, -0.035, 1.1, 0.09, 0.04, TIMBER);
   tbox(m, 0, -0.45, -0.035, 1.1, 0.09, 0.04, TIMBER);
   tinHand(m, 0, 0.08, 0.05, 1.0);
+  if (gate) {
+    // Painted on the inside between the cross battens. The thumb points
+    // to the same side as on the tin face as you approach from the fire.
+    handMark(m, (u, v) => [-u, 0.035 + v, -0.028], 0.68, 0xc02e22);
+  }
   m.pop();
 }
 
@@ -1198,15 +1203,15 @@ function bottles(m: MeshBuilder, x: number, z: number, n: number, seed = 1, y = 
 }
 
 /** A crate of dynamite: red sticks in sawdust when open, the lid slid off. */
-function dynamiteCrate(m: MeshBuilder, x: number, z: number, y = 0, yaw = 0, open = true): void {
+function dynamiteCrate(m: MeshBuilder, x: number, z: number, y = 0, yaw = 0, open = true, low = false): void {
   m.push().translate(x, y, z).rotate(0, yaw, 0);
-  crate(m, 0, 0, 0, 0.62, 0, 0x8a6a3a);
+  crate(m, 0, 0, 0, 0.62, 0, low ? 0x422e2b : 0x8a6a3a);
   m.box(0, 0.36, 0.316, 0.5, 0.16, 0.012, 0xb53a2a, 0);
   if (open) {
-    m.box(0, 0.6, 0, 0.54, 0.04, 0.54, 0xc2a368, 0);
+    m.box(0, 0.6, 0, 0.54, 0.04, 0.54, low ? 0x66432d : 0xc2a368, 0);
     for (let i = 0; i < 5; i++) m.rod([-0.2 + i * 0.1, 0.65, -0.2], [-0.2 + i * 0.1, 0.65, 0.16], 0.04, 0.04, 5, i % 2 ? 0xb5302a : 0x9a2822, 0.2);
     m.rod([0.1, 0.72, -0.1], [0.24, 0.7, 0.2], 0.04, 0.04, 5, 0xb5302a, 0.2);
-    m.box(0.33, 0.66, -0.5, 0.6, 0.04, 0.5, shade(0x8a6a3a, 0.85), 0);
+    m.box(0.33, 0.66, -0.5, 0.6, 0.04, 0.5, low ? 0x493129 : shade(0x8a6a3a, 0.85), 0);
   }
   m.pop();
 }
@@ -1273,11 +1278,19 @@ function moneySack(m: MeshBuilder, x: number, z: number, y = 0, s = 1): void {
 }
 
 /** A crate stencilled for the railroad: a pale band and a red corner. */
-function rrCrate(m: MeshBuilder, x: number, z: number, y = 0, s = 0.8, yaw = 0): void {
+function rrCrate(m: MeshBuilder, x: number, z: number, y = 0, s = 0.8, yaw = 0, stamp?: Dresser): void {
   crate(m, x, z, y, s, yaw, 0x5f6e58);
   m.push().translate(x, y, z).rotate(0, yaw, 0);
-  for (const sz of [-1, 1]) m.box(0, s * 0.55, sz * (s / 2 + 0.012), s * 0.7, s * 0.22, 0.01, 0xd8ccb4, 0);
-  for (const sx of [-1, 1]) m.box(sx * (s / 2 + 0.012), s * 0.55, 0, 0.01, s * 0.22, s * 0.7, 0xd8ccb4, 0);
+  for (let i = 0; i < 4; i++) {
+    m.push().rotate(0, i * Math.PI / 2, 0);
+    m.box(0, s * 0.55, s / 2 + 0.012, s * 0.7, s * 0.22, 0.01, stamp ? 0x9c805b : 0xd8ccb4, 0);
+    if (stamp) {
+      const p = m.xf(0, s * 0.55, s / 2 + 0.02);
+      const face = m.matrix().elements;
+      stamp.packs.pin('st-rail', p.x, p.y, p.z, Math.atan2(face[8], face[10]), s * 0.62);
+    }
+    m.pop();
+  }
   m.box(s * 0.28, s * 0.84, s / 2 + 0.014, s * 0.2, s * 0.14, 0.01, 0xb53a2a, 0);
   m.pop();
 }
@@ -1503,7 +1516,7 @@ function campGate(d: Dresser, cx: number, cz: number, r: number, a: number, lit 
       }
       m.rod([-HW - 0.9, 4.2, 0], [HW + 0.9, 4.28, 0], 0.17, 0.15, 6, BARK, 0);
       for (const sx of [-0.4, 0.4]) m.rod([sx, 4.15, 0.06], [sx, 3.72, 0.1], 0.015, 0.015, 3, IRON, 0.5);
-      handBoard(m, 0, 3.1, 0.12, 0.95);
+      handBoard(m, 0, 3.1, 0.12, 0.95, true);
       // the leaves: lashed poles, swung in and left open
       for (const sx of [-1, 1]) {
         m.push().translate(sx * (HW - 0.28), 0, -0.1).rotate(0, swing(sx), 0);
@@ -1613,14 +1626,18 @@ function tinPicket(d: Dresser, keep: KeepOut[], x: number, z: number, faceX: num
 /** A stack of the railroad's goods, lifted: crates, kegs, a barrel. */
 function plunder(d: Dresser, x: number, z: number, yaw: number, seed: number): void {
   d.place(x, z, yaw, (m) => {
-    rrCrate(m, 0, 0, 0, 0.9, 0.1);
-    rrCrate(m, 0.95, 0.15, 0, 0.8, -0.2);
-    rrCrate(m, 0.4, 0.1, 0.9, 0.7, 0.4);
-    crate(m, -0.9, 0.3, 0, 0.7, 0.3);
-    barrel(m, 1.2, 1.0, 0, WOOD.dark);
-    keg(m, -0.6, 1.1);
-    keg(m, -1.1, 1.3, 0, 0.6);
-    bottles(m, 0.2, 1.1, 3, seed);
+    rrCrate(m, 0.1, 0, 0, 0.8, 0, d);
+    rrCrate(m, 0.91, 0.02, 0, 0.8, 0, d);
+    crate(m, -0.71, 0.01, 0, 0.8, 0.01);
+    freightChest(m);
+    for (const side of [-1, 1]) {
+      const p = m.xf(-0.055, 1.25, 0.04 + side * 0.454);
+      d.packs.pin('st-ammo', p.x, p.y, p.z, yaw + (side < 0 ? Math.PI : 0), 0.31);
+    }
+    barrel(m, 0.93, 0.73, 0, WOOD.dark);
+    keg(m, -0.13, 0.74);
+    keg(m, -0.77, 0.75, 0, 1.56);
+    bottles(m, 0.3, 0.77, 3, seed);
   });
   d.solid(x, z, yaw, d.ground.heightAt(x, z), 0.1, 0.7, 0.3, 1.25, 0.7, 0.75);
 }
@@ -1637,6 +1654,7 @@ function buildNarrows(d: Dresser, keep: KeepOut[]): void {
   scree(d, 413, 175.35, -0.32, 11);
   woodpile(d, 377.78, 192.99, -1.79);
   campGate(d, CX, CZ, R, N);
+  yardPaths(d, CX, CZ, R, N, [[392.6, 205.6], [382.4, 197.4], [401.8, 198.2]]);
   tinFire(d, CX, CZ, 1, 'tin_camp_east');
   // the tower inside the wall, west of the gate, its ladder toward the fire
   tower(d, 385.6, 188.4, toward(385.6, 188.4, CX, CZ), { H: 7.2, base: 3.2, top: 2.1, wood: 0x3f2e24, roof: 'plank', roofCol: 0x4a403a, lamp: true, hand: BLOOD, seed: 21 });
@@ -1665,8 +1683,8 @@ function buildNarrows(d: Dresser, keep: KeepOut[]): void {
   d.solid(397.8, 204.4, -0.5, 18, -0.3, 0.6, -0.2, 1.3, 0.6, 0.9);
   plunder(d, 397.2, 185.4, 0.3, 5);
   d.place(387.6, 184.6, 0.9, (m) => {
-    dynamiteCrate(m, 0, 0, 0, 0.2);
-    dynamiteCrate(m, 0.8, 0.3, 0, -0.3, false);
+    dynamiteCrate(m, 0, 0, 0, 0.2, true, true);
+    dynamiteCrate(m, 0.8, 0.3, 0, -0.3, false, true);
     keg(m, -0.7, 0.4);
   });
   d.solid(387.6, 184.6, 0.9, 18, 0.2, 0.35, 0.1, 0.8, 0.35, 0.5);
@@ -1693,6 +1711,7 @@ function buildWidowsBend(d: Dresser, keep: KeepOut[]): void {
   palisadeArc(d, CX, CZ, R, -2.75, 0.3, [GATE], 12);
   scree(d, 279.5, 253, -1.14, 12);
   woodpile(d, 260.48, 256.86, -2.85);
+  yardPaths(d, CX, CZ, R, GATE, [[256.2, 276.2], [266.6, 259.8], [273.6, 267.6]]);
   campGate(d, CX, CZ, R, GATE);
   // The torn standard is visible from the cook fire as well as the approach.
   d.place(271, 261, 2.5, m => d.retire.record('tin_camp_basin', m, () => banner(m, 6.2, SOOT, BLOOD, 18)));
@@ -1718,7 +1737,7 @@ function buildWidowsBend(d: Dresser, keep: KeepOut[]): void {
   // the still against the west wall, and the corn for it
   d.place(256.6, 262.6, 0.8, (m) => still(d, m));
   d.solid(256.6, 262.6, 0.8, 16.8, 0.6, 0.6, 0.2, 1.4, 0.6, 0.7);
-  plunder(d, 270.6, 262.0, -0.6, 7);
+  plunder(d, 269.76, 261.01, -0.85, 7);
   d.place(258.2, 281.8, 1.4, (m) => gunRack(m));
   d.solid(258.2, 281.8, 1.4, 16.8, 0, 0.7, 0, 1.0, 0.7, 0.25);
   // their horses' rail and water on the open river side
@@ -1746,6 +1765,7 @@ function buildGateRock(d: Dresser, keep: KeepOut[]): void {
   palisadeArc(d, CX, CZ, R, -3.6, 0.25, [GATE], 13);
   scree(d, 130.4, 390.9, -2.91, 13);
   woodpile(d, 126.9, 364.45, -3.06);
+  yardPaths(d, CX, CZ, R, GATE, [[124.2, 387.4], [119.2, 373.2], [118.6, 382.0]]);
   campGate(d, CX, CZ, R, GATE);
   tinFire(d, CX, CZ, 3, 'tin_camp_west');
   tower(d, 134.4, 386.2, toward(134.4, 386.2, CX, CZ), { H: 6.4, base: 3.0, top: 2.1, wood: 0x3f2e24, roof: 'plank', roofCol: 0x4a403a, lamp: true, hand: BLOOD, seed: 23 });

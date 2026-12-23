@@ -116,6 +116,8 @@ export interface PointLight {
   ttl: number;
   life: number;
   flicker: number;
+  /** Radius of the air glow relative to a street lantern. Zero for a fill without a wick. */
+  haloScale?: number;
   priority: number;
   /** It goes about: a phone, which bakes its small lasting lamps where they stand, must not bake this one. */
   moves?: boolean;

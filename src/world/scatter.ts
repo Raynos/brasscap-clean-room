@@ -572,6 +572,46 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
       y,
     );
   };
+  /**
+   * A big rock as a body meets it: an upright drum of radius `r` about (x, z), its top cut to the rock
+   * drawn in `m` from the index `from` on, and drawn in where the rock is narrower. (Under a flat top he
+   * stood up to 0.7 m over the block's low side.) Draws nothing random.
+   */
+  const rockSolid = (m: MeshBuilder, from: number, x: number, y: number, z: number, r: number): void => {
+    /** The top of the drawing over (dx, dz), over the foot; -Infinity beside it. */
+    const topAt = (dx: number, dz: number): number => {
+      let top = -Infinity;
+      for (let i = from; i < m.idx.length; i += 3) {
+        const [a, b, c] = [m.idx[i]! * 3, m.idx[i + 1]! * 3, m.idx[i + 2]! * 3];
+        const [ax, az, bx, bz, cx, cz] = [m.pos[a]! - x - dx, m.pos[a + 2]! - z - dz, m.pos[b]! - x - dx, m.pos[b + 2]! - z - dz, m.pos[c]! - x - dx, m.pos[c + 2]! - z - dz];
+        const area = (bx - ax) * (cz - az) - (bz - az) * (cx - ax);
+        if (Math.abs(area) < 1e-7) continue;
+        const u = (bx * cz - bz * cx) / area;
+        const v = (cx * az - cz * ax) / area;
+        if (u < 0 || v < 0 || u + v > 1) continue;
+        top = Math.max(top, u * m.pos[a + 1]! + v * m.pos[b + 1]! + (1 - u - v) * m.pos[c + 1]! - y);
+      }
+      return top;
+    };
+    const pts: [number, number, number][] = [];
+    for (let i = 0; i < 12; i++) {
+      const [c, s] = [Math.cos((i / 6) * Math.PI), Math.sin((i / 6) * Math.PI)];
+      let k = r;
+      while (k > r * 0.4 && topAt(c * k, s * k) < 0.2) k -= r * 0.05;
+      pts.push([c * k, -0.5, s * k], [c * k, Math.max(0.2, topAt(c * k, s * k)), s * k]);
+    }
+    // its own corners, where they stand inside the drum
+    const seen = new Set<string>();
+    for (let i = from; i < m.idx.length; i++) {
+      const a = m.idx[i]! * 3;
+      const p: [number, number, number] = [m.pos[a]! - x, m.pos[a + 1]! - y, m.pos[a + 2]! - z];
+      const key = p.map((v) => v.toFixed(2)).join();
+      if (p[1] < 0.2 || Math.hypot(p[0], p[2]) > r || seen.has(key)) continue;
+      seen.add(key);
+      pts.push(p);
+    }
+    d.hull(x, z, 0, y, pts);
+  };
   const putRock = (x: number, z: number, r: number, o: RockOpts & { flat?: number; col?: RGB; solid?: boolean } = {}): void => {
     const k = at(x, z);
     const y = g.heightAt(x, z);
@@ -579,18 +619,21 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
     const style = o.style ?? 'boulder';
     const ry = r * (o.flat ?? (style === 'slab' ? R(0.3, 0.5) : style === 'block' ? R(0.8, 1.5) : style === 'cobble' ? R(0.7, 1.0) : R(0.95, 1.6)));
     const col = o.col ?? rockCol(k, y, r < 0.4 ? 0.4 : r < 0.8 ? 0.15 : 0);
+    const drawn: { m: MeshBuilder | null; from: number } = { m: null, from: 0 };
     build(
       x,
       z,
       y - sl * r * 0.5,
       (m) => {
+        drawn.m = m;
+        drawn.from = m.idx.length;
         m.rotate(R(-0.16, 0.16), 0, R(-0.16, 0.16));
         rock(m, rng, r * R(0.85, 1.2), ry, r * R(0.75, 1.1), col, { style, sink: o.sink ?? 0.32, cheap: o.cheap ?? r < 0.4, seam: o.seam ?? (r > 0.7 && rng.chance(0.3) ? 0xdcb08a : undefined) });
       },
       0.7,
     );
     claim(x, z, r * 0.9);
-    if (o.solid && r >= 0.95 && ry > 0.9) d.post(x, y - 0.5, z, r * 0.78, ry * 0.8 + 0.5);
+    if (o.solid && r >= 0.95 && ry > 0.9 && drawn.m) rockSolid(drawn.m, drawn.from, x, y, z, r * 0.78);
     count(r < 0.4 ? 'scree' : 'rock');
   };
   /** A block pile: one rock, smaller ones leaning on it, stones and grass at its foot. */

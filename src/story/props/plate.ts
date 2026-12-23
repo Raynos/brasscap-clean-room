@@ -10,11 +10,10 @@ export function painted(g: THREE.BufferGeometry, color: number, gloss: number, m
   const n = g.attributes.position!.count;
   const c = new Float32Array(n * 4);
   for (let i = 0; i < n; i++) c.set([r, gg, b, gloss], i * 4);
-  const out = g.index ? g : g.toNonIndexed();
-  out.setAttribute('color', new THREE.BufferAttribute(c, 4));
-  if (!out.attributes.uv) out.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-  if (m) out.applyMatrix4(m);
-  return out;
+  g.setAttribute('color', new THREE.BufferAttribute(c, 4));
+  if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  if (m) g.applyMatrix4(m);
+  return g;
 }
 const T = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(s, s, s));
 export { T as at };

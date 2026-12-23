@@ -180,7 +180,7 @@ export const SCENES: readonly SceneDef[] = [
     shots: [
       { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [-0.62, 1.12, 2.04], look: [-0.14, 1.0, 0.18], to: [-0.68, 1.18, 1.68], lookTo: [-0.26, 0.95, 0.33], sway: 0.004 }, fov: 32, focus: 'face', open: 0.5, tall: { fov: 48 } },
       { t: HOBB.hiss, frame: ['spark'], laid: { in: 'wharf', from: [92.45, 3.25, 328.55], look: [94.3, 0.24, 331.55], to: [92.36, 6.7, 330.22], lookTo: [94.43, 0.22, 336.2], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
-      { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.02, 1.42, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 32, tall: { fov: 46 } },
+      { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.185, 1.42, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 32, tall: { fov: 49 } },
     ],
     lines: [{ t: HOBB.greeting, id: '9.10' }],
     events: [{ t: 4.75, do: 'name:Ma Hobb' }],
