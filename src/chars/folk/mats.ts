@@ -103,6 +103,13 @@ class FleshMaterial extends THREE.MeshPhysicalNodeMaterial {
 /** picture places are kept as fractions of these (tools/people/person.py) */
 const SPAN = { flesh: 2, hair: 8, wear: 64 };
 
+/** an amount from 0 to 1 that is kept on the points. A phone draws four samples a pixel, and reads such a number in the middle
+ *  of the pixel: past the rim of a triangle thinner than that, where it runs on far beyond what any corner said (a strap's edge
+ *  flashed red, one frame in a hundred). So it is read inside the triangle, and held to what it can be. */
+const amount = (x) => clamp(varying(x).setInterpolation('perspective', 'centroid'), 0, 1);
+/** how far a surface turns away from the eye; never less than nothing, for a power of that is no number */
+const askew = (n, v) => float(1).sub(clamp(dot(n, v), 0, 1));
+
 /** attribute `part`: x which part (0 skin, 1 his left eye, 2 his right eye, 3 teeth, 4 gums, tongue and throat), y open to the sky, z how thin, w spare */
 export function fleshMaterial(file, h) {
   const { info } = file;
@@ -110,9 +117,9 @@ export function fleshMaterial(file, h) {
   const m = new FleshMaterial();
   const part = attribute('part', 'vec4');
   const id = varying(part.x.mul(255)).setInterpolation('flat');
-  const sky = varying(part.y);
-  const thinV = varying(part.z);
-  const shell = varying(part.w); // the painted body of the hair, raised off the skull: no blood under it
+  const sky = amount(part.y);
+  const thinV = amount(part.z);
+  const shell = amount(part.w); // the painted body of the hair, raised off the skull: no blood under it
   const isEye = step(0.5, id).mul(step(id, 2.5));
   const isMouth = step(2.5, id);
   const isTooth = isMouth.mul(step(id, 3.5));
@@ -211,7 +218,7 @@ export function fleshMaterial(file, h) {
     });
     return c;
   })();
-  const edge = pow(float(1).sub(max(dot(normalView, V), 0)), 2.6);
+  const edge = pow(askew(normalView, V), 2.6);
   m.emissiveNode = mix(glass, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
   m.flesh = new FleshLight(skin.mul(float(1).sub(shell)).mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.72, brow: 0.62, nose: info.planes ? 0 : 0.7, head: 0.85 }));
   m.uniforms = h;
@@ -257,7 +264,7 @@ export function hairMaterial(file, h, tier) {
   const { info } = file;
   const m = new HairMaterial({ side: info.planes ? THREE.FrontSide : THREE.DoubleSide, metalness: 0 });
   const lock = attribute('lock', 'vec4');
-  const own = varying(lock.y), sky = varying(lock.z), grey = varying(lock.w);
+  const own = varying(lock.y), sky = amount(lock.z), grey = amount(lock.w);
   const col = varying(lock.x.mul(255)).setInterpolation('flat');
   const s = uv().mul(SPAN.hair);
   const solid = step(7.5, col); // the shell under the locks, and hair cut in planes
@@ -297,7 +304,7 @@ export function hairMaterial(file, h, tier) {
   m.roughnessNode = float(0.62);
   m.specularIntensityNode = float(0.2);
   m.aoNode = sky.mul(deep.mul(0.6).add(0.4));
-  const rimmed = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.6);
+  const rimmed = pow(askew(normalView, positionViewDirection), 2.6);
   m.emissiveNode = h.uFlashCol.mul(rimmed).mul(h.uFlash);
   m.hairs = new HairLight({
     along, shift: hairNo.sub(0.5).mul(0.34).add(own.sub(0.5).mul(0.22)), open: sky.mul(0.85).add(0.15),
@@ -336,9 +343,9 @@ export function wearMaterial(file, h, opts = {}) {
   const m = new WearMaterial({ side: opts.side ?? THREE.DoubleSide });
   const c = attribute('color', 'vec4');
   const stuff = attribute('stuff', 'vec4');
-  const col = varying(c.rgb), sky = varying(c.a);
+  const col = amount(c.rgb), sky = amount(c.a);
   const weave = varying(stuff.x.mul(255)).setInterpolation('flat');
-  const rough = varying(stuff.y), metal = varying(stuff.z), worn = varying(stuff.w);
+  const rough = amount(stuff.y), metal = amount(stuff.z), worn = amount(stuff.w);
   const near = info.planes ? float(0.25) : smoothstep(9, 1.2, length(positionView));
   const g = fabric(place, weave);
   const at = varying(positionGeometry);
@@ -365,7 +372,7 @@ export function wearMaterial(file, h, opts = {}) {
     const k = select(s.greaterThan(0), float(1).div(sqrt(max(s, 1e-24))), float(0));
     return normalize(n.sub(T.mul(slope.x).add(B.mul(slope.y)).mul(k)));
   })();
-  const edge = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.6);
+  const edge = pow(askew(normalView, positionViewDirection), 2.6);
   // brass and buckles need something to mirror
   const Rv = reflect(normalize(positionWorld.sub(cameraPosition)), normalWorld);
   const mirror = mix(air.groundCol, skyCol(vec3(Rv.x, max(Rv.y, 0.02), Rv.z)), smoothstep(-0.2, 0.2, Rv.y)).mul(cc).mul(metal).mul(skyVis.mul(0.8).add(0.12)).mul(sky);
