@@ -10,7 +10,7 @@ from wear import bone, button, clip, made, sheet, step
 
 HIPS, CHEST, HEAD, HAMMER = 0, 2, 4, 17  # the short coat leaves the back skirt bone free
 wear.HATS.update(
-    railhand=dict(reach=92, roll=57, dip=14, tall=125, base=49, wave=6., pinch=.23, taper=32,
+    railhand=dict(reach=95, roll=66, dip=9, tall=125, base=49, wave=6., pinch=.23, taper=32,
                   rise=6, crease=19, dents=11, brim=dict(y=42, z=-76, rx=164, rz=171)),
 )
 
@@ -41,17 +41,17 @@ def beard(face, info):
     # Sample by area, or the dense topology of the lips gets most of the hair.
     a, b, c = face.P[tris].transpose(1, 0, 2)
     area = np.linalg.norm(np.cross(b-a, c-a), axis=1)
-    for tri in tris[rng.choice(len(tris), 185, p=area / area.sum())]:
+    for tri in tris[rng.choice(len(tris), 355, p=area / area.sum())]:
         w = rng.dirichlet([1, 1, 1])
         p, n = w @ face.P[tri], w @ face.N[tri]
         n /= np.linalg.norm(n)
         u = np.linspace(0, 1, 5)[:, None]
         side = np.array([n[2], 0, -n[0]])
-        fall = np.array([-.2 * np.sign(p[0]), -1, .13]) * rng.uniform(10, 18)
+        fall = np.array([-.2 * np.sign(p[0]), -1, .13]) * rng.uniform(8, 15)
         curl = np.sin(u * 7 + rng.uniform(0, 6.28))
-        line = p + n * (w @ rise[tri] - 2 + 8 * np.sin(u * 2.1)) + fall*u + side*curl*2
-        q = hair.strip(line, np.tile(n, (5, 1)), [5, 9, 10, 7, 3], rng.integers(2, 6), rng.uniform(),
-                       rng.uniform(.36, .94) * (.45 + .55 * step(-42, -86, p[1])), across=1)
+        line = p + n * (w @ rise[tri] - 2 + 6 * np.sin(u * 2.1)) + fall*u + side*curl*1.2
+        q = hair.strip(line, np.tile(n, (5, 1)), [2, 4, 5, 3, 1], rng.integers(2, 6), rng.uniform(),
+                       rng.uniform(.27, .68) * (.38 + .62 * step(-42, -86, p[1])), across=1)
         q.moves['jaw'] = np.tile(w @ face.moves['jaw'][tri], (len(q.P), 1))
         parts.append(q)
     return joined(parts)
@@ -71,6 +71,16 @@ def belt(t, legs, c, level):
         b.fine = True
         parts.append(b)
     return parts + wear.holster(t, c['holster']), d
+
+
+def ease_shoulders(pieces):
+    # Skin creases sharply in the armpit. Both layers of cloth bridge the fold
+    # when the hand reaches overhead, even on the longer edges of the far mesh.
+    for p in pieces:
+        x, y, _ = p.P.T
+        blend = .18 * step(.10, .16, abs(x)) * step(1.23, 1.32, y) * step(1.49, 1.40, y)
+        w = p.more['W']
+        p.more['W'] = w + (bone((CHEST, 1)) - w) * blend[:, None]
 
 
 def jacket(t, c, level, gap, weave):
@@ -124,7 +134,7 @@ def driver_kit(t, c, level, belt_drum):
     w = bone((HAMMER, 1))
     n = (10, 8, 5)[level]
     hammer = [rod([at + [0, y, 0] for y in (-.08, -.065, .070, .19, .25)],
-                  [.017, .019, .016, .019, .021], c['wood'], w, n, 'leather')]
+                  [.017, .019, .016, .019, .021] if level < 2 else .029, c['wood'], w, n, 'leather')]
     for y, r, h, tint in ((.185, .023, .043, 1.), (.257, .017, .008, 1.3)):
         hammer.append(rod([at + [0, y, 0], at + [0, y+h, 0]], r, c['iron'] * tint, w, n, metal=.7))
     hammer.append(rod([at + [x, .226, 0] for x in (-.093, -.086, -.065, -.037, .037, .065, .086, .093)],
@@ -147,16 +157,29 @@ def shirt_band(t, colour, level):
         if y < 1.50:
             radius = np.maximum(radius, t.drum.rad(a, y) + .003)
         rows.append(np.stack([np.sin(a)*radius, y+0*a, np.cos(a)*radius-.01], 1))
-    return sheet(rows, colour, 'linen', .85, t, loop=True, W=wear.kerchief_bones(np.vstack(rows)))
+    band = sheet(rows, colour, 'linen', .85, t, loop=True, W=wear.kerchief_bones(np.vstack(rows)))
+    return band
 
 
-def spike(t, c, level):
+def sleeves(t, colour):
+    """Close linen sleeves to the wrists. Leave room for an outer coat over them."""
+    out = []
+    for side, arm in ((1, 5), (-1, 8)):
+        mask = (t.W[:, arm:arm+3].sum(1) > .025) & (t.P[:, 1] > .935)
+        sleeve = t.cloth(mask, lambda p: .004 + .003*step(1.36, 1.24, p[:, 1]),
+                         colour, 'linen', .91, ease=10, centre=lambda p: np.array([side*town.SX, 0]))
+        out.append(wear.hem(clip(sleeve, sleeve.P[:, 1] - .972), .005))
+    return out
+
+
+def spike_layers(t, c, level):
     legs = wear.trousers(t, c['trousers'], into=.174, top=1.05, room=.008)
-    parts = legs + town.work_boots(t, c, level, .215)
+    boots = town.work_boots(t, c, level, .215)
+    parts = list(legs)
     parts += town.turn_ups(t, legs[0], c['trousers'] * 1.35, level, .205, .059)
     waist, d = belt(t, legs, c, level)
     parts += waist + driver_kit(t, c, level, d)
-    shirt = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.46, low=1.005, wide=.018)[4:]
+    shirt = town.shirt(t, c['shirt'], c['brass'], level, open_to=1.46, low=1.005, wide=.018, band=False)[4:]
     over = jacket(t, c, level, [.46, .42, .52, .58], 'leather')
     # Rubbed suede and the darker seam across the shoulder blades.
     for p in over:
@@ -165,12 +188,19 @@ def spike(t, c, level):
         yoke = np.exp(-((y - 1.331 - .16*abs(x)) / .006)**2) * (z < 0)
         p.more['color'][:, :3] *= (1 + .19*rub - .37*yoke)[:, None]
         p.more['stuff'][:, 1] = .92
+    # Turn the sheepskin into the neck. Fade the lining out inside the
+    # fold so the yoke at the back keeps its clean leather edge.
+    x, y, z = over[4].P.T
+    fold = step(1.432, 1.483, y) * step(.185, .115, abs(x)) * step(-.080, -.025, z)
+    lining = over[4].more['color'][:, :3]
+    lining += (c['fleece']*.83 - lining) * fold[:, None]
+    y -= .021 * fold
     d = town.cover_of(shirt[:1] + [over[4]], 1.04).ease(2)
     edge = lambda y: np.interp(y, [1.15, 1.35, 1.50], [.055, .067, .070])
     wide = lambda y: np.interp(y, [1.16, 1.30, 1.38, 1.42, 1.43, 1.50], [.003, .041, .094, .069, .04, .035])
     fleece = town.lapels(t, d, c['fleece'], 'wool', edge, wide, 1.49, 1.16, level, out=.014)
     fleece.append(town.flat_collar(t, over[:5] + fleece, c['fleece'], 'wool', level,
-                                   broad=.131, front=.48, stand=.047))
+                                   broad=.114, front=.40, stand=.034))
     rng = np.random.default_rng(14)
     for p in fleece:
         p.P += p.N * rng.uniform(.001, .009, (len(p.P), 1))
@@ -178,14 +208,25 @@ def spike(t, c, level):
         p.fine = True
     if level < 2:
         for y in (1.105, 1.193):
-            parts.append(button(d.at_x(-.087, y, .008), .014, c['belt'], t))
+            over.append(button(d.at_x(-.087, y, .008), .014, c['belt'], t))
         # The brass hoop passes through the left lobe.
         ring = np.linspace(0, 2*np.pi, 17)
         hoop = np.array([.074, 1.652, .016]) + np.stack([.009*np.cos(ring), .013*np.sin(ring), .005*np.cos(ring)], 1)
         earring = rod(hoop, .0022, c['brass']*1.45, bone((HEAD, 1)), 5, metal=.91, up=(-.5, 0, 1), cap=False)
         earring.fine = True
         parts.append(earring)
-    return parts + shirt + over + fleece + [shirt_band(t, c['shirt'], level)]
+    shirt += sleeves(t, c['shirt'])
+    ease_shoulders(shirt + over)
+    band = shirt_band(t, c['shirt'], level)
+    band.fine = True
+    under = parts + shirt + [band]
+    return under, over + fleece, boots
+
+
+def spike(t, c, level):
+    # Hats are already separate in person.py (felt). Skin is packed with the face.
+    under, outer, boots = spike_layers(t, c, level)
+    return under + outer + boots
 
 
 OUTFITS = dict(spike=spike)

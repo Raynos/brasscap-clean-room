@@ -25,21 +25,21 @@
  "playerHands": true,
  "shape": { "0": -0.34, "1": -0.52 },
  "colours": {
-  "hat": "94552e", "band": "492e23", "coat": "904522", "fleece": "e6c299", "shirt": "4c515c",
+  "hat": "825632", "band": "492e23", "coat": "824626", "fleece": "dbb993", "shirt": "4c515c",
   "trousers": "433733", "boots": "56392c", "lace": "af7d4c", "belt": "4d2c1e", "holster": "743820",
   "brass": "c58a3c", "glove": "c99359", "iron": "5d5249", "wood": "754027"
  },
  "look": {
   "iris": [0.075, 0.031, 0.012], "ring": [0.012, 0.006, 0.004],
   "hairRoot": [0.015, 0.012, 0.011], "hairTip": [0.056, 0.041, 0.036],
-  "grey": [0.43, 0.39, 0.36], "gloss": 0.29
+  "grey": [0.25, 0.22, 0.21], "gloss": 0.25
  },
  "rest": { "smileL": 0.28, "smileR": 0.43, "squint": 0.15, "browUp": 0.15, "browOutL": 0.18 },
  "parts": { "guns": 1, "hammer": [0.113, 0.83, -0.177] },
  "tidy": true,
  "levels": [
-  { "hands": 2200, "wear": 10900 },
-  { "flesh": 3600, "hands": 700, "hair": 1480, "wear": 5700 },
-  { "flesh": 560, "hands": 100, "hair": 210, "wear": 830 }
+  { "hands": 2200, "wear": 12500 },
+  { "flesh": 3600, "hands": 700, "hair": 1480, "wear": 6550 },
+  { "flesh": 560, "hands": 100, "hair": 210, "wear": 1190 }
  ]
 }
