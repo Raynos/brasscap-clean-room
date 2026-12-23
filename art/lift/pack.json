@@ -70,12 +70,12 @@
     },
     "winch": {
       "why": "in the cavern of raw silver, where Sam works: the stand (scenes/crowe.jpg, third frame)",
-      "size": [1.6, 1.16, 1.06],
+      "size": [1.6, 1.21, 1.06],
       "max": [600, 220, 100]
     },
     "winch_drum": {
-      "why": "what turns on it, its crank and the handle Sam holds",
-      "size": [1.84, 0.84, 0.83],
+      "why": "what turns on it, and the bar Sam holds in both hands",
+      "size": [2.08, 0.84, 0.84],
       "max": [2800, 300, 200],
       "hangs": true
     }

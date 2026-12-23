@@ -13,7 +13,7 @@ import { buildMinesNorth } from './mines-north';
 import { buildMinesSouth } from './mines-south';
 import type { KeepOut } from '../scatter';
 import { building } from './frontier';
-import { WOOD, barrel, crate, lanternBody } from '../props/town';
+import { WOOD, barrel, crate, lanternBody, made } from '../props/town';
 
 const TIM: Col = 0x5a4130;
 const TIM_D: Col = 0x46321f;
@@ -53,6 +53,8 @@ function kinds(d: Dresser): void {
     'none',
     false,
     110,
+    undefined,
+    { made: 'mine_set', reach: [9, 26] },
   );
   // cribbing round a shaft: a square of timbers wedged against the rock
   d.kind(
@@ -84,6 +86,7 @@ function kinds(d: Dresser): void {
 
 /** An ore cart standing on the frame's origin, running along local z. */
 export function oreCart(m: MeshBuilder, x: number, y: number, z: number, yaw: number, full = true): void {
+  if (made(m, full ? 'ore_cart_full' : 'ore_cart', x, y, z, yaw)) return; // (art/mine)
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   for (const sz of [-1, 1]) {
     for (const sx of [-1, 1]) {

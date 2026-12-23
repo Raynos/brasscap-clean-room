@@ -12,7 +12,8 @@ import type { Game, System } from './game';
 import { homePost } from './rpg/posts';
 import { WINDING } from '../world/places/canyon';
 import { blockClear, CAGE_H, CAGE_HW, LANTERN, LEVER, LIFTS, liftSolids, syncLiftSolids, type LiftDef, type LiftSolids } from './ride-solids';
-import { detailReady, shapeOf } from '../world/props/packs';
+import { Part, partMaterial } from '../world/props/part';
+import { BellRope, WinchDrum } from '../world/props/held';
 
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
 const _v = new THREE.Vector3();
@@ -33,20 +34,6 @@ export function rideMaterial(): THREE.ShaderMaterial {
   return mat;
 }
 
-/**
- * What the lift wears: a ride's, with next to no light round its edges. That light is for looking towards the low
- * sun, and on a big flat face seen aslant it is not an edge: the drum's ends and the wheel stood cream over the town.
- */
-let liftMat: THREE.ShaderMaterial | null = null;
-function liftMaterial(): THREE.ShaderMaterial {
-  if (!liftMat) {
-    liftMat = makeLit({ rim: 0.03 });
-    liftMat.uniforms.uTint!.value.setScalar(0.8);
-    liftMat.userData.kept = true;
-  }
-  return liftMat;
-}
-
 export type { LiftDef };
 
 /** How fast a cage may be going `left` metres from its stop, to pull up gently. */
@@ -64,48 +51,6 @@ export function nextStop(stops: readonly number[], at: number, dir: number): num
 
 const HW = CAGE_HW;
 const H = CAGE_H;
-
-/** A level of a piece as a shape, one for all the lifts. */
-const shapes = new Map<string, THREE.BufferGeometry | null>();
-function shape(piece: string, lod: number): THREE.BufferGeometry | null {
-  const key = `${piece}.${lod}`;
-  let s = shapes.get(key);
-  if (s === undefined) shapes.set(key, (s = shapeOf(piece, lod)));
-  return s;
-}
-
-/** A piece of the lift pack that moves: its level goes by how far off the lens is, and past `gone` it is not drawn. */
-class Part extends THREE.Mesh {
-  /** Is it there at all (a gate that is up, a landing's chain)? */
-  shown = true;
-  private readonly piece: string;
-  private readonly reach: readonly [near: number, mid: number, gone: number];
-  private lod = 2;
-
-  constructor(piece: string, reach: readonly [number, number, number], plain: (m: MeshBuilder) => void) {
-    // (the pack did not come: plain boxes)
-    const old = (): THREE.BufferGeometry => {
-      const m = new MeshBuilder();
-      plain(m);
-      return m.geometry();
-    };
-    super(shape(piece, 2) ?? old(), liftMaterial());
-    this.name = piece;
-    this.piece = piece;
-    this.reach = reach;
-  }
-
-  see(d: number): void {
-    const [near, mid, gone] = this.reach;
-    this.visible = this.shown && d < gone;
-    // Do not cache the temporary middle shape under the close model's key.
-    const lod = d < near && detailReady(this.piece) ? 0 : d < mid ? 1 : 2;
-    if (lod === this.lod) return;
-    this.lod = lod;
-    const s = shape(this.piece, lod);
-    if (s) this.geometry = s;
-  }
-}
 
 /**
  * A lever of the cage, turned about its pin. `over` is -1 leaning back, where it stands, to 1 thrown; it goes to
@@ -244,7 +189,7 @@ export class Lift {
     // the rope, stretched from the bridle to the sheave
     const rb = new MeshBuilder();
     rb.cyl(0, 0, 1, 0, 0.021, 0.021, 6, 0x6e5a3e, 0);
-    this.rope = new THREE.Mesh(rb.geometry(), liftMaterial());
+    this.rope = new THREE.Mesh(rb.geometry(), partMaterial());
     this.rope.position.y = H + 0.9;
     this.rope.frustumCulled = false;
     this.node.add(this.rope);
@@ -493,9 +438,16 @@ export class Lift {
 
 export class Rides implements System {
   readonly lifts: Lift[] = [];
+  /** What a scene puts hands on: Sam's winch, the mission's bell rope (world/props/held.ts). */
+  readonly winch = new WinchDrum();
+  readonly bellRope = new BellRope();
 
-  constructor(g: Game) {
+  constructor(private readonly g: Game) {
     for (const def of LIFTS) this.lifts.push(new Lift(g, def));
+    for (const h of [this.winch, this.bellRope]) {
+      castsDynamic(h);
+      g.gfx.scene.add(h);
+    }
   }
 
   lift(id: string): Lift | undefined {
@@ -508,5 +460,7 @@ export class Rides implements System {
 
   update(dt: number): void {
     for (const l of this.lifts) l.update(dt);
+    const packs = (this.g.world as Game['world'] | undefined)?.dresser.packs;
+    if (packs) for (const h of [this.winch, this.bellRope]) h.see(this.g.gfx.camera.position, packs.reach);
   }
 }
