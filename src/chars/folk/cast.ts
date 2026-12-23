@@ -10,6 +10,8 @@ const BODIES: Record<string, string> = {
   wen: 'wen-h',
   larkin: 'larkin-h',
   bess: 'bess-h',
+  sato: 'sato-h',
+  sato_bank: 'sato-h',
 };
 
 /** the files of somebody's new body, or null */
