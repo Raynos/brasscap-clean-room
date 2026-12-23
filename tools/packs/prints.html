@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf8><title>prints</title><body style="margin:0;background:#8a7258">
+<script type=module>
+// every print and a few boards, as big as they are drawn (?k=2 doubles them), for judging them by eye
+import { PRINTS } from '/src/world/props/bills.ts';
+import { paintBoard, rng, DENSE } from '/src/world/props/prints.ts';
+const q = new URLSearchParams(location.search);
+const k = Number(q.get('k') ?? 1);
+const D = DENSE[q.get('tier') ?? 'phone'];
+const add = (w, h, paint, name) => {
+  const c = document.createElement('canvas');
+  c.width = Math.round(w); c.height = Math.round(h);
+  c.style.cssText = `width:${c.width * k}px;margin:5px;vertical-align:top;image-rendering:auto`;
+  c.title = name;
+  paint(c.getContext('2d'), c.width, c.height);
+  document.body.append(c);
+};
+const only = q.get('only');
+for (const [n, p] of Object.entries(PRINTS)) if (!only || n.startsWith(only)) { const d = D.paper * (p.fine ?? 1); add(p.w * d, (p.w / p.shape) * d, (c, W, H) => p.paint(c, W, H, rng(n)), n); }
+if (!only || only === 'board') for (const [t, w, h, st] of [
+  ['The Brass Bell', 4.6, 1.1, { bg: '#6a1f18', sub: 'Saloon' }], ["Fitch's Guns", 3.6, 0.9, { bg: '#1c1a1e' }], ['Mercantile', 4, 1, { bg: '#22405a', sub: 'Quint & Daughter' }], ['Brasscap Depot', 5, 1.2, { bg: '#7a5230', sub: 'Freight · The Long Drop' }],
+  ['Turn back', 1.66, 0.54, { bg: '#d9cdb0', ink: '#6a1a14', border: '#3a2a20', sub: 'The bell tolls for the Deacon now' }], ['Rim Race', 4.9, 1.2, { bg: '#e6d8b4', ink: '#8a1e16', border: '#8a1e16', sub: 'Round the rim and home' }],
+]) add(w * D.board, h * D.board, (c, W, H) => paintBoard(c, W, H, t, st, h), t);
+document.title = 'ok';
+</script>

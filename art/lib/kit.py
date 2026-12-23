@@ -85,7 +85,7 @@ def frame(a, b, up):
 class Part:
     """One solid: its corners are its own, and light rounds only the edges inside it."""
 
-    __slots__ = ('v', 'f', 'mat', 'col', 'gloss', 'axis', 'limit', 'decal', 'glow', 'wear', 'dusty', 'keep', 'seed')
+    __slots__ = ('v', 'f', 'mat', 'col', 'gloss', 'axis', 'limit', 'decal', 'glow', 'wear', 'dusty', 'keep', 'seed', 'vcol')
 
     def __init__(s, mat, c, gloss, axis, limit, seed):
         s.v = []
@@ -101,6 +101,7 @@ class Part:
         s.dusty = 1.0
         s.keep = False
         s.seed = seed
+        s.vcol = None  # a colour a corner, in place of the part's own
 
 
 def _hash(ix, iy, iz):
@@ -289,8 +290,8 @@ class Kit:
         if ends & 2:
             p.f.append((tuple(reversed(last)), False, None, eg))
 
-    def nail(k, at, n, r=0.007, streak=0.0, base=None, down=(0, -1, 0)):
-        """An iron nail head on a face, and the rust it has wept down the board (level 0 only)."""
+    def nail(k, at, n, r=0.007, streak=0.0, base=None, down=(0, -1, 0), h=0.0035):
+        """An iron nail head on a face (a bolt's, when it is large and stands `h` proud), and the rust it has wept down the board (level 0 only)."""
         if k.lod:
             return
         at, n = np.asarray(at, float), norm(np.asarray(n, float))
@@ -300,8 +301,8 @@ class Kit:
         r *= k.r(0.8, 1.2)
         p = k.part('iron', 0x35302C, 0.35, None, 80)
         p.decal = True
-        o = at + n * 0.0035
-        pts = [o + (t * math.cos(i * math.pi / 2.5) + q * math.sin(i * math.pi / 2.5)) * r - n * 0.002 for i in range(5)] + [o]
+        o = at + n * h
+        pts = [o + (t * math.cos(i * math.pi / 2.5) + q * math.sin(i * math.pi / 2.5)) * r - n * (h - 0.0015) for i in range(5)] + [o]
         k.put(p, pts)
         for i in range(5):
             p.f.append(((i, (i + 1) % 5, 5), False, None, None))
@@ -474,14 +475,27 @@ class Kit:
                 p.keep = True
         return p
 
+    def print_(k, name, at, n=(0, 0, 1), up=(0, 1, 0), w=0.4, h=None, tone=0.8):
+        """Something lettered on it (src/world/props/bills.ts), its middle a hair off the face it is on."""
+        if k.lod:
+            return
+        n = k.D(n)
+        x = norm(np.cross(k.D(up), n))
+        y = np.cross(n, x)
+        d = dict(n=name, p=[round(float(q), 4) for q in k.P(at) + n * 0.003], x=[round(float(q), 4) for q in x], y=[round(float(q), 4) for q in y], w=round(w, 4), tone=tone)
+        if h:
+            d['h'] = round(h, 4)
+        k.prints.append(d)
+
     # ---------------------------------------------------------------- finish
     def solid(k, ground=None):
         """All faces as arrays, hidden ones left out, corners lit and dirtied. Returns the level's arrays."""
         ground = k.ground if ground is None else ground
-        P, F, meta = [], [], []
+        P, F, meta, own = [], [], [], []
         for pi, p in enumerate(k.parts):
             o = len(P)
             P.extend(p.v)
+            own.extend(p.vcol if p.vcol else [None] * len(p.v))
             for f in p.f:
                 F.append(tuple(o + i for i in f[0]))
                 meta.append((pi, f[1], f[2], f[3]))
@@ -508,6 +522,8 @@ class Kit:
             A.append(a / 2)
         N = np.array(N)
         A = np.array(A)
+        # how far out of flat each face is: a folded one stands that much over its own middle
+        fold = [float(np.abs((P[list(f)] - P[list(f)].mean(0)) @ N[i]).max()) for i, f in enumerate(F)]
 
         # rays: a fixed even dome of directions, turned to each face
         def dome(m):
@@ -555,7 +571,7 @@ class Kit:
             W = D24[:, 0:1] * t + D24[:, 1:2] * b + D24[:, 2:3] * N[i]
             out = 0
             for s in [c] + [c + (x - c) * 0.8 for x in q]:
-                oo = Vector(s + N[i] * 0.0012)
+                oo = Vector(s + N[i] * (0.0012 + fold[i] * 1.05))
                 for w in W:
                     if tree.ray_cast(oo, Vector(w), 30)[0] is None:
                         out += 1
@@ -597,12 +613,12 @@ class Kit:
                     near = min(0.12, 0.012 / (np.linalg.norm(dd) + 1e-6))
                     a = 0.0
                     for pull, wt in (((near, 0.45), (0.4, 0.55)) if k.lod == 0 else ((0.3, 0.5), (0.7, 0.5))):
-                        a += wt * open_(P[q] + dd * pull + N[i] * 0.002, N[i], D24, k.reach)
+                        a += wt * open_(P[q] + dd * pull + N[i] * (0.002 + fold[i] * 1.05), N[i], D24, k.reach)
                     ao_seen[key] = a
                 cp.append(P[q])
                 cn.append(n)
                 ca.append(a)
-                cc.append(p.col if fc is None else fc)
+                cc.append(own[q] if own[q] is not None else p.col if fc is None else fc)
                 cg.append(p.gloss)
                 cm.append(p.mat)
                 cax.append(p.axis if p.axis is not None else np.zeros(3))

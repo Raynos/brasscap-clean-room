@@ -1462,6 +1462,11 @@
 #ui.desktop .plates .boss .hp {
   height: 11px;
 }
+/* a boss whose bar is across the top: only what is said stays over the head */
+.plate.barred .nm,
+.plate.barred .hp {
+  display: none;
+}
 .plate .say {
   font-size: 11px;
   font-style: italic;

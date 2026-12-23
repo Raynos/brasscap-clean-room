@@ -1,58 +1,46 @@
 import * as THREE from 'three';
-import { describe, expect, it } from 'vitest';
-import { AWAY, DEEP, letGo, WorldKeep } from './letgo';
+import { describe, expect, it, vi } from 'vitest';
+import { AWAY, DEEP, checkDetached, WorldKeep } from './letgo';
 
-/** A renderer as far as letgo.ts reads one. */
 function fake() {
-  const list = new Set<{ object: THREE.Object3D; scene: THREE.Scene; dispose(): void }>();
-  const pipe = new Map<unknown, { usedTimes: number }>();
   const up = new Set<object>();
   return {
-    list,
     up,
-    draw(object: THREE.Object3D, scene: THREE.Scene, pipeline: { usedTimes: number }) {
-      const r = { object, scene, dispose: () => (list.delete(r), void pipeline.usedTimes--) };
-      pipeline.usedTimes++;
-      pipe.set(r, pipeline);
-      list.add(r);
-      return r;
-    },
-    renderer: { _objects: { _renderObjects: list }, _pipelines: { get: (o: unknown) => ({ pipeline: pipe.get(o) }) }, _nodes: { get: () => ({}) }, _attributes: { get: (a: object) => (up.has(a) ? { version: 0 } : {}) } },
+    renderer: { _attributes: { get: (a: object) => (up.has(a) ? { version: 0 } : {}) }, _geometries: { has: () => true } },
   };
 }
 
-describe('what leaves the world is let go', () => {
-  it('forgets a mesh out of the scene for a while, and nothing sooner, and nothing else', () => {
-    const f = fake();
-    const scene = new THREE.Scene();
-    const other = new THREE.Scene();
-    const shader = { usedTimes: 0 };
-    const hand = new THREE.Group();
-    const gun = new THREE.Mesh();
-    hand.add(gun);
-    const stays = new THREE.Mesh();
-    scene.add(hand, stays);
-    const apart = new THREE.Mesh();
-    f.draw(gun, scene, shader);
-    f.draw(stays, scene, shader);
-    f.draw(apart, other, shader);
-    letGo(f.renderer, scene, 1000);
+it('warns once about forgotten draws, skipping hidden, briefly detached and kept props', () => {
+  const scene = new THREE.Scene();
+  const hand = new THREE.Group();
+  const gun = new THREE.Mesh();
+  gun.name = 'discarded pistol';
+  hand.add(gun);
+  const hidden = new THREE.Mesh();
+  hidden.visible = false;
+  const kept = new THREE.Mesh();
+  kept.userData.kept = true;
+  scene.add(hand, hidden, kept);
+  const draws = new Set([gun, hidden, kept].map(object => ({ object, scene })));
+  const renderer = { _objects: { _renderObjects: draws } };
+  const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  try {
     hand.removeFromParent();
-    letGo(f.renderer, scene, 1010);
-    letGo(f.renderer, scene, 1010 + AWAY - 2);
-    expect(f.list.size).toBe(3);
-    // back for a moment: the wait begins again
+    kept.removeFromParent();
+    checkDetached(renderer, scene, 1000);
+    checkDetached(renderer, scene, 1000 + AWAY - 2);
     scene.add(hand);
-    letGo(f.renderer, scene, 1010 + AWAY + 2);
+    checkDetached(renderer, scene, 1000 + AWAY + 2);
     hand.removeFromParent();
-    letGo(f.renderer, scene, 1010 + AWAY + 6);
-    letGo(f.renderer, scene, 1010 + AWAY + 12);
-    expect(f.list.size).toBe(3);
-    expect(letGo(f.renderer, scene, 1020 + 2 * AWAY)).toBe(1);
-    expect([...f.list].map((r) => r.object)).toEqual([stays, apart]);
-    // the shader they shared is held once more than it is used: the last one leaving does not throw it away
-    expect(shader.usedTimes).toBe(3);
-  });
+    checkDetached(renderer, scene, 1000 + AWAY + 6);
+    expect(warn).not.toHaveBeenCalled();
+    checkDetached(renderer, scene, 1010 + 2 * AWAY);
+    checkDetached(renderer, scene, 1020 + 3 * AWAY);
+    expect(warn).toHaveBeenCalledExactlyOnceWith(expect.stringContaining('discarded pistol'));
+    expect(draws.size).toBe(3);
+  } finally {
+    warn.mockRestore();
+  }
 });
 
 describe('the world is held once', () => {

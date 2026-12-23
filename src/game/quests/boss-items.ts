@@ -15,6 +15,11 @@ export interface BossItem {
   gate: string;
 }
 
+/** Every placed boss that never comes back, by the flag that says so. */
+export const BOSS_GATES: ReadonlyMap<string, string> = new Map(
+  [...SPAWNS, ...DUNGEON_SPAWNS].filter((s) => getEnemy(s.def)?.boss && s.respawn === 0 && s.unlessFlag).map((s) => [s.def, s.unlessFlag!]),
+);
+
 /** Every quest item in the loot of a placed boss that never comes back. */
 export const BOSS_QUEST_ITEMS: readonly BossItem[] = (() => {
   const out: BossItem[] = [];

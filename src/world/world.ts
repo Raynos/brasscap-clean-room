@@ -15,6 +15,7 @@ import { buildHouses } from './places/houses';
 import { buildLariat } from './places/lariat';
 import { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from './places/mines-north';
 import { buildMission } from './places/mission';
+import { lightRooms } from './places/rooms';
 import { buildWorkings } from './places/workings';
 import { buildGuards } from './props/guards';
 import { registerNature } from './props/nature';
@@ -69,6 +70,7 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
     group,
     update(dt, cam, pumps = false) {
       d.cull(cam);
+      lightRooms(cam);
       const want = pumps ? 1 : 0;
       if (drained < 0) drained = want;
       else if (drained < want) drained = Math.min(want, drained + dt / SUMP_DRAIN_S);

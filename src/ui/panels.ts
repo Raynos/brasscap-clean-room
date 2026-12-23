@@ -61,7 +61,7 @@ export interface PanelDeps {
   /** Who made the voices, under the sound settings. */
   voiceCredit?: string;
   /** "Save & Quit to title". Defaults to location.reload(). */
-  quit?: () => void;
+  quit?: () => string | void;
   /** "Unstuck": the nearest open ground, or pressed again soon after, the hitching post (game/unstuck.ts). */
   unstuck?: () => void;
   /** The chat log (src/game/rpg/chat.ts). */
@@ -616,8 +616,14 @@ export class Panels {
     return k === 'offer' || k === 'reward';
   }
 
+  /** A scene has the input: its pause menu may open, and nothing else (whoever asks: a key, a tab, a hitching post). */
+  private mayOpen(name: PanelName): boolean {
+    if (input.heldBy('sheet') || input.heldBy('title')) return false;
+    return name === 'pause' || !input.heldBy('scene');
+  }
+
   open(name: PanelName): void {
-    if (this.talk) return;
+    if (this.talk || !this.mayOpen(name)) return;
     const was = this.mode;
     if (was === name) return;
     this.mode = name;
@@ -804,7 +810,8 @@ export class Panels {
   private setOpen(open: boolean): void {
     if (open === this.wasOpen) return;
     this.wasOpen = open;
-    input.setEnabled(!open);
+    // (by name: in the middle of a scene the scene still has it when this closes)
+    input.take('panel', open);
     this.deps.onOpenChange(open);
   }
 
@@ -1161,9 +1168,10 @@ export class Panels {
         this.deps.unstuck?.();
         return;
       case 'quit':
-        this.confirm('Save & quit to title?', 'Your progress is saved where you stand.', 'Quit', () => {
-          if (this.deps.quit) this.deps.quit();
-          else location.reload();
+        this.confirm('Save & quit to title?', 'Return to the title after saving your progress?', 'Quit', () => {
+          if (!this.deps.quit) return location.reload();
+          const warning = this.deps.quit();
+          if (warning) this.flash(warning, true);
         }, true);
         return;
 
@@ -1260,7 +1268,7 @@ export class Panels {
     this.qRev = this.deps.quests.revision;
     this.renderToken++;
     this.sheet.dataset.panel = m;
-    this.sheet.classList.toggle('nonav', m === 'shop');
+    this.sheet.classList.toggle('nonav', m === 'shop' || input.heldBy('scene'));
     for (const b of this.nav.children) b.classList.toggle('on', (b as HTMLElement).dataset.arg === m);
 
     // keep scroll positions of the list and (same item) detail
@@ -2298,7 +2306,7 @@ export class Panels {
       ${btn('resume', '', 'jump', 'Resume', 'pri')}
       ${btn('page', 'settings', 'gear', 'Settings')}
       ${btn('page', 'controls', this.ctlDevice === 'kbm' ? 'keyboard' : this.ctlDevice === 'pad' ? 'gamepad' : 'interact', 'Controls')}
-      ${this.deps.unstuck ? btn('unstuck', '', 'compass', 'Unstuck', 'quiet') : ''}
+      ${this.deps.unstuck && !input.heldBy('scene') ? btn('unstuck', '', 'compass', 'Unstuck', 'quiet') : ''}
       ${btn('quit', '', 'close', 'Save &amp; Quit to Title', 'quiet')}
     </div><p class="pz-ver">Brasscap Mesa · Level ${this.deps.state.level} · ${this.playTime()}</p>`;
     const detail = page === 'controls' ? this.controlsHtml() : this.settingsHtml();
