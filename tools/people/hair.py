@@ -449,9 +449,10 @@ def crown(skull, hat, seed=5, grey=.2, white=0.):
     return p
 
 
-def moustache(f, info, many=150, wide=33., drop=11., thick=6.2, up=10.5, full=4., grey=.2, seed=3):
+def moustache(f, info, many=150, wide=33., drop=11., thick=6.2, up=10.5, full=4., grey=.2, seed=3, curls=0.):
     """a combed moustache: the skin under it swells, and short locks lie on it from the middle out and down. Both go with the
-    lip when it moves. `up`: how far its middle line lies above the line of the lips, mm; `drop`: how far its ends come down"""
+    lip when it moves. `up`: how far its middle line lies above the line of the lips, mm; `drop`: how far its ends come down;
+    `curls`: waxed ends that leave the face and curl up, 1 as large as Jim's"""
     r = np.random.default_rng(seed)
     mx, my, mz = info['seam']
     mid = lambda x: my + up - drop * (np.abs(x) / wide) ** 1.8
@@ -494,4 +495,21 @@ def moustache(f, info, many=150, wide=33., drop=11., thick=6.2, up=10.5, full=4.
         q.more['lock'][:, 2] = .62 + .3 * (v > 0)
         q.moves = {k: np.repeat(at(xy, m), 2, 0) for k, m in moves.items()}
         out.append(q)
+    for s in (1, -1) if curls else ():  # each end is one twist of waxed hair: seven strands round a line that thins to nothing
+        x = np.array([[mx + s * wide * .84, float(mid(np.array(wide * .84)))]])
+        root, face = at(x, P)[0], at(x, N)[0]
+        go = curve(np.array([[-9, 3, 0], [0, 0, 1], [11, -4, 1], [21, -2, -2], [29, 6, -5], [30, 16, -7], [24, 22, -8], [17, 19, -8], [17, 12, -8]]) * curls, 17)
+        line = root + face * 1.5 + go * [s, 1, 1]
+        along = np.gradient(line, axis=0)
+        along /= np.linalg.norm(along, axis=1, keepdims=True)
+        flat_ = np.cross(along, [0, 0, 1.])
+        flat_ /= np.linalg.norm(flat_, axis=1, keepdims=True) + 1e-9
+        fat = 3.1 * np.interp(np.linspace(0, 1, len(line)), [0, .25, .7, 1], [.7, 1, .6, .12])[:, None]
+        for j in range(7):
+            a = j / 7 * 2 * np.pi + np.linspace(0, 2.2, len(line))[:, None]
+            d = flat_ * np.cos(a) + np.cross(along, flat_) * np.sin(a)
+            q = strip(line + d * fat, d, 3.4 * fat[:, 0] / 3.1 + .5, 3 + j % 4, r.uniform(), r.uniform(.1, .7) * grey, across=1, v0=.1, v1=.97)
+            q.more['lock'][:, 2] = .8
+            q.moves = {k: np.tile(at(x, m)[0], (len(q.P), 1)) for k, m in moves.items()}
+            out.append(q)
     return joined(out)

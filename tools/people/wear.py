@@ -652,7 +652,7 @@ HATS = dict(
     bowler=dict(reach=42, roll=20, dip=3, tall=74, base=46, wave=0., pinch=0., taper=30, rise=26, crease=0, dents=0, brim=dict(y=43, z=-76, rx=108, rz=108)),
     flat=dict(reach=112, roll=5, dip=4, tall=74, base=48, wave=2., pinch=.02, taper=16, rise=2, crease=1, dents=0, brim=dict(y=43, z=-76, rx=178, rz=178)),
     stetson=dict(reach=104, roll=52, dip=14, tall=118, base=48, wave=4., pinch=.17, taper=30, rise=7, crease=16, dents=8, brim=dict(y=46, z=-76, rx=166, rz=172)),
-    dandy=dict(reach=139, roll=16, dip=9, tall=72, base=48, wave=3., pinch=.0, taper=16, rise=2, crease=1, dents=0, brim=dict(y=43, z=-76, rx=205, rz=205)),  # wide, flat, sure of itself: Jim's
+    dandy=dict(reach=139, roll=20, dip=-20, tall=94, base=53, wave=5., pinch=.0, taper=20, rise=4, crease=3, dents=2, brim=dict(y=52, z=-76, rx=205, rz=205)),  # wide, flat, sure of itself: Jim's
     slouch=dict(reach=116, roll=-46, dip=4, tall=90, base=50, wave=12., pinch=.12, taper=28, rise=4, crease=6, dents=6, plait=26))  # old and soft: Amos's
 
 

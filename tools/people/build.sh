@@ -18,6 +18,7 @@ case "$PERSON" in
   spike|survey)
     if [ "$PERSON" = spike ]; then TARGET=hero-2; else TARGET=hero-3; fi
     SHEET="${SHEET:-$HERE/../../docs/v3/art/cast/$TARGET.jpg}" ;;
+  stranger) TARGET=wicks; SHEET="${SHEET:-$HERE/../../docs/v3/art/cast/wicks.jpg}" ;;  # (nobody: Wicks' head in other clothes)
   *) SHEET="${SHEET:-$HERE/../../docs/v3/art/cast/$PERSON.jpg}" ;;
 esac
 export FACE_MODEL="${FACE_MODEL:-$WORK/face_landmarker.task}"
@@ -36,6 +37,8 @@ for h in "${heads[@]}"; do
     fit) [ "$h" = F ] || { "$PY" "$HERE/fit.py" "$WORK/$h.npz" "$WORK/$TARGET-target.npz" "$WORK/$h-$PERSON.npz" 2>"$LOG"; "$PY" "$HERE/outline.py" "$HERE/$PERSON.json" "$WORK/$h-$PERSON.npz"; } ;;
     paint) [ "$h" = F ] || "$PY" "$HERE/paint.py" "$HERE/$PERSON.json" "$SHEET" "$WORK/$h-$PERSON.npz" "$WORK/out/$h-$PERSON" 2>"$LOG" ;;
     pack) "$PY" "$HERE/person.py" "$HERE/$PERSON.json" "$h" "$WORK" "$HERE/../../public/people" 2>"$LOG"
-      node "$HERE/squeeze.mjs" "$WORK/out" "$HERE/../../public/people" "$PERSON-$(echo "$h" | tr A-Z a-z)" ;;
+      id="$PERSON-$(echo "$h" | tr A-Z a-z)"
+      node "$HERE/squeeze.mjs" "$WORK/out" "$HERE/../../public/people" "$id"
+      if grep -q '"changes": true' "$HERE/$PERSON.json"; then node "$HERE/squeeze.mjs" "$WORK/out" "$HERE/../../public/people" "$id-gear"; fi ;;
   esac
 done

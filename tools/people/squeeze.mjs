@@ -84,9 +84,9 @@ function ship(file, meta, pieces) {
   writeFileSync(file, z);
   return `${(z.length / 1024).toFixed(0)} KB, ${(p.size / 1048576).toFixed(2)} MB unpacked`;
 }
-if (info.gang) { // (a gang has no face, so no level for talk and no pictures)
+if (info.gang || info.gear) { // (a gang or a wardrobe has no face, so no level for talk and no pictures)
   const { pieces, ...rest } = info;
-  console.log(name, ship(`${to}/${name}.gang`, rest, pieces));
+  console.log(name, ship(info.gear ? `${to}/${name.replace('-gear', '.gear')}` : `${to}/${name}.gang`, rest, pieces));
   process.exit(0);
 }
 const { pieces, ...rest } = info;
