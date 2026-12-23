@@ -564,7 +564,7 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
         const a = postX(i);
         const b = postX(i + 1);
         if (steps.some((u) => u > a && u < b)) continue;
-        d.solid(x, z, yaw, gy, (a + b) / 2, fl + 0.5, pd - 0.14, (b - a) / 2, 0.5, 0.06);
+        d.rails(x, z, yaw, gy, (a + b) / 2, fl + 0.5, pd - 0.14, (b - a) / 2, 0.5, 0.06, [0.14, 0.94], 0.04);
       }
     }
   }
@@ -578,9 +578,9 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
         const a = postZ(j);
         const b = postZ(j + 1);
         if (sideSteps.some((u) => -dep / 2 - dir * u > a && -dep / 2 - dir * u < b)) continue;
-        d.solid(x, z, yaw, gy, px, fl + 0.5, (a + b) / 2, 0.06, 0.5, (b - a) / 2);
+        d.rails(x, z, yaw, gy, px, fl + 0.5, (a + b) / 2, 0.06, 0.5, (b - a) / 2, [0.14, 0.94], 0.04);
       }
-      if (pd) d.solid(x, z, yaw, gy, px, fl + 0.5, (pd - 0.14) / 2, 0.06, 0.5, (pd - 0.14) / 2);
+      if (pd) d.rails(x, z, yaw, gy, px, fl + 0.5, (pd - 0.14) / 2, 0.06, 0.5, (pd - 0.14) / 2, [0.14, 0.94], 0.04);
     }
   }
   return gy;

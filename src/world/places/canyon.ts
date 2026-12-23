@@ -168,11 +168,11 @@ export function buildHalt(d: Dresser, keep: KeepOut[]): void {
   );
   platformFloor(d, f, s0);
   // rails are solid too
-  d.solid(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z0 - 7.2) / 2, 0.07, 0.55, (-7.2 - Z0) / 2);
-  d.solid(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z1 - 4.8) / 2, 0.07, 0.55, (Z1 + 4.8) / 2);
-  d.solid(f.x, f.z, f.yaw, f.y, (X0 + X1) / 2, DECK + 0.55, Z0 + 0.08, (X1 - X0) / 2, 0.55, 0.07);
-  d.solid(f.x, f.z, f.yaw, f.y, (X0 - 12.2) / 2, DECK + 0.55, Z1 - 0.08, (-12.2 - X0) / 2, 0.55, 0.07);
-  d.solid(f.x, f.z, f.yaw, f.y, (-9.8 + X1) / 2, DECK + 0.55, Z1 - 0.08, (X1 + 9.8) / 2, 0.55, 0.07);
+  d.rails(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z0 - 7.2) / 2, 0.07, 0.55, (-7.2 - Z0) / 2, [0.52, 0.99], 0.065);
+  d.rails(f.x, f.z, f.yaw, f.y, X0 + 0.08, DECK + 0.55, (Z1 - 4.8) / 2, 0.07, 0.55, (Z1 + 4.8) / 2, [0.52, 0.99], 0.065);
+  d.rails(f.x, f.z, f.yaw, f.y, (X0 + X1) / 2, DECK + 0.55, Z0 + 0.08, (X1 - X0) / 2, 0.55, 0.07, [0.52, 0.99], 0.065);
+  d.rails(f.x, f.z, f.yaw, f.y, (X0 - 12.2) / 2, DECK + 0.55, Z1 - 0.08, (-12.2 - X0) / 2, 0.55, 0.07, [0.52, 0.99], 0.065);
+  d.rails(f.x, f.z, f.yaw, f.y, (-9.8 + X1) / 2, DECK + 0.55, Z1 - 0.08, (X1 + 9.8) / 2, 0.55, 0.07, [0.52, 0.99], 0.065);
 
   // ---- the station house, facing the line
   const [bx, bz] = loc(f, -8.3, -0.8);
@@ -372,7 +372,7 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
   // the deck, its rails, the frame posts, the engine
   d.solid(X, ZR, 0, ry, 0, DT - 0.15, (TIP - 3) / 2, 1.65, 0.15, (TIP + 3) / 2);
   for (const sx of [-1, 1]) {
-    d.solid(X, ZR, 0, ry, sx * 1.6, DT + 0.55, (TIP - 3) / 2, 0.07, 0.55, (TIP + 3) / 2);
+    d.rails(X, ZR, 0, ry, sx * 1.6, DT + 0.55, (TIP - 3) / 2, 0.07, 0.55, (TIP + 3) / 2, [0.55, 1.1], 0.04);
     d.solid(X, ZR, 0, ry, sx * 1.55, DT + 3.1, TIP - 0.2, 0.16, 3.1, 0.16);
     d.solid(X, ZR, 0, ry, sx * 1.55, DT + 3.1, TIP - 2.6, 0.14, 3.1, 0.14);
     d.post(X + sx * 3.4, ry - 0.6, ZR + 0.6, 0.3, 4);
@@ -415,9 +415,9 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
     by,
   );
   d.solid(X, LONG_DROP.z, 0, by, 0, -0.15, 0, 2.3, 0.15, 2.3);
-  d.solid(X, LONG_DROP.z, 0, by, -2.24, 0.55, 0, 0.07, 0.55, 2.3);
-  d.solid(X, LONG_DROP.z, 0, by, 2.24, 0.55, 0, 0.07, 0.55, 2.3);
-  d.solid(X, LONG_DROP.z, 0, by, 0, 0.55, -2.24, 2.3, 0.55, 0.07);
+  d.rails(X, LONG_DROP.z, 0, by, -2.24, 0.55, 0, 0.07, 0.55, 2.3, [0.525, 1.05], 0.04);
+  d.rails(X, LONG_DROP.z, 0, by, 2.24, 0.55, 0, 0.07, 0.55, 2.3, [0.525, 1.05], 0.04);
+  d.rails(X, LONG_DROP.z, 0, by, 0, 0.55, -2.24, 2.3, 0.55, 0.07, [0.525, 1.05], 0.04);
   stairs(d, X, LONG_DROP.z + 2.3, 0, by, 2.4);
   keep.push({ x: X, z: LONG_DROP.z + 2, r: 7 });
 }
