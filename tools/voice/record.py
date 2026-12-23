@@ -2,7 +2,10 @@
 """The spoken script, recorded on this Mac: the quests in QUESTS, every line of src/story/script.ts.
 
   record.py design            a voice for everybody in cast.json who has none yet (job file)
-  record.py jobs vox|drama    a job file for every line; `jobs vox 2` only for lines with no good take yet, round 2
+  record.py say               a line of the script in both of the voices made for somebody new, to choose between (job file)
+  record.py page              the same as docs/v3/build/choices/sound/voice-<who>-a.mp3 and -b.mp3
+  record.py jobs vox|drama    a job file for every line; `jobs vox 2` only for lines with no good take yet, round 2;
+                              `jobs vox 2 rosa wen` only theirs, `jobs vox 2 -rosa` everybody's but hers
   record.py check vox|drama   listens to every take (Whisper), measures pitch and pace, picks the best
   record.py cut vox           levels the picks into public/voice/<line>.mp3 and writes src/story/voiced.json
   record.py cut drama <dir>   the same into a folder OUTSIDE the repo (docs/v3/build/licences.md says why)
@@ -23,18 +26,21 @@ RUN = "bin/speech/run.sh"
 VOX = "--model ~/projects/weights/store/voxcpm2-mlx"
 TAKES = {"vox": 3, "drama": 2}
 # the quests whose words are final: only these are listened to, recorded and cut
-QUESTS = (1, 2, 3, 4, 14)
+QUESTS = (*range(1, 12), 14)
 # and single lines that are final before the rest of their quest is
-LINES = ("5.20", "8.10", "9.10", "12.32", "12.33", "12.34", "12.35", "12.36", "13.13")
+LINES = ("12.32", "12.33", "12.34", "12.35", "12.36", "13.13")
 # said in a shot that is over so many seconds later (src/story/held.test.ts)
 ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.33": 1.6}
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
+def every():
+    return json.loads(subprocess.run(["npx", "tsx", "tools/story/lines.ts"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+
+
 def script():
-    raw = subprocess.run(["npx", "tsx", "tools/story/lines.ts"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     out = []
-    for l in json.loads(raw):
+    for l in every():
         if int(l["id"].split(".")[0]) not in QUESTS and l["id"] not in LINES:
             continue
         for who in ([f"player-{i}" for i in range(3)] if l["who"] == "player" else [l["who"]]):
@@ -59,16 +65,36 @@ def write(name, rows, cmd):
 
 
 def design():
-    rows = [{"id": w, "text": c["warm"], "instruct": c["voice"]} for w, c in CAST.items() if "ref" not in c]
+    rows = [{"id": w, "text": c["warm"], "instruct": c["voice"]} for w, c in CAST.items() if "ref" not in c and not (OUT / f"design/{w}__t1.wav").exists()]
     write("brass-cast.json", rows, f"{VOX} --out {OUT}/design --takes 2 --seed 1")
 
 
-def jobs(kind, rnd="1"):
+# one line each to know them by; `take` in cast.json says which of the two voices it is, 1 (a) or 2 (b)
+SAMPLE = {"wicks": "6.04", "jubal": "6.30", "rosa": "7.10", "wen": "10.32", "agnes": "10.23"}
+
+
+def say():
+    text = {l["id"]: l for l in every()}
+    rows = [{"id": f"{w}-{v}", "ref": str(OUT / f"design/{w}__t{t}.wav"), "text": text[i]["text"], "instruct": text[i]["mood"].split(";")[0]}
+            for w, i in SAMPLE.items() for v, t in (("a", 1), ("b", 2))]
+    write("brass-say.json", rows, f"{VOX} --out {OUT}/say --takes 1 --seed 1")
+
+
+def page():
+    for w, i in SAMPLE.items():
+        for v in "ab":
+            finish(OUT / f"say/{w}-{v}__t1.wav", AF, ROOT / f"docs/v3/build/choices/sound/voice-{w}-{v}.mp3")
+            print(f"voice-{w}-{v}.mp3  line {i}  {CAST[w]['voice']}")
+
+
+def jobs(kind, rnd="1", *who):
+    # jobs vox 6 rosa wen: only theirs; jobs vox 5 -rosa -wen: everybody else's
+    out, only = {w[1:] for w in who if w[0] == "-"}, {w for w in who if w[0] != "-"}
     picks = OUT / f"{kind}.json"
     good = {k for k, v in json.loads(picks.read_text()).items() if v["ok"]} if picks.exists() and rnd != "1" else set()
     rows = []
     for l in script():
-        if l["file"] in good:
+        if l["file"] in good or l["voice"] in out or (only and l["voice"] not in only):
             continue
         wav, warm = ref(l["voice"])
         r = {"id": l["file"], "ref": str(wav)}
@@ -78,19 +104,29 @@ def jobs(kind, rnd="1"):
     write(f"brass-{kind}-{rnd}.json", rows, f"{VOX if kind == 'vox' else ''} --out {OUT}/{kind}-{rnd} --takes {TAKES[kind]} --seed {int(rnd) * 10 + 1}")
 
 
-NUM = {"eleven": "11", "thirty": "30", "forty": "40", "sixty": "60", "four": "4", "nine": "9", "six": "6", "ten": "10", "one": "1", "two": "2"}
+ONES = "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split()
+TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
+# the same sounds, spelled another way by the listener
+SAME = {"wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay"}
+
+
+def words(n):
+    """A number as it is said: the listener writes 20 and the script says twenty."""
+    if n < 20:
+        return ONES[n]
+    if n < 100:
+        return TENS[n // 10] + (" " + ONES[n % 10] if n % 10 else "")
+    k, name = (1000, "thousand") if n >= 1000 else (100, "hundred")
+    return f"{words(n // k)} {name}" + (" " + words(n % k) if n % k else "")
 
 
 def norm(s):
     s = re.sub(r"\[.*?\]", "", s.lower()).replace("’", "'")
-    s = re.sub(r"fifty[- ]eight", "58", s)
-    s = re.sub(r"fifty[- ]nine", "59", s)
+    s = re.sub(r"(\d),(\d{3})", r"\1\2", s)
     s = re.sub(r"\$(\d+)", r"\1 dollars", s)
-    s = re.sub(r"[-–—]", " ", s)
-    # (the same sounds, spelled another way by the listener)
-    s = s.replace("alright", "all right").replace("practicing", "practising").replace("seto", "sato")
-    s = re.sub(r"\bcrowe\b", "crow", s).replace("scatter gun", "scattergun").replace("long rope", "longrope").replace("pharaoh", "faro").replace("lampposts", "lamp posts")
-    return [NUM.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).split()]
+    s = re.sub(r"[-–—:]", " ", s)
+    s = re.sub(r"\d+", lambda m: f" {words(int(m.group()))} ", s)
+    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).split()).split()
 
 
 def errors(a, b):
@@ -241,4 +277,4 @@ def cut(kind, to=None, *only):
     print(len(takes), "files,", round(sum(f.stat().st_size for f in ship.glob("*.mp3")) / 1e6, 2), "MB")
 
 
-{"design": design, "jobs": jobs, "check": check, "cut": cut}[sys.argv[1]](*sys.argv[2:])
+{"design": design, "say": say, "page": page, "jobs": jobs, "check": check, "cut": cut}[sys.argv[1]](*sys.argv[2:])

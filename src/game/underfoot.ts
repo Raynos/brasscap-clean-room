@@ -21,7 +21,8 @@ export interface Under {
 }
 
 export function groundOf(u: Under): Ground {
-  if (u.y < u.water - 0.06) return 'water';
+  // (the deep workings lie lower than the river, and are dry)
+  if (!u.under && u.y < u.water - 0.06) return 'water';
   if (u.on === 'train') {
     // iron on the engine and the tender, tin roofs on the cars, boards on the flats and inside
     if (u.car === 'loco' || u.car === 'tender') return 'metal';

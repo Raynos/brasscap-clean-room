@@ -3,25 +3,20 @@
 # a take that is there is not made again.
 #   tools/audio/queue-all.sh
 Q="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/queue.sh"
-# 1. the main theme, two takes to choose between
-"$Q" music 31 mesa_fiddle,mesa_iron
-# 2. the opening: the train and the storm
-"$Q" sfx 1 chuff,chuff_fast,wheels,coupler,steam,brakes,bed_storm,thunder,bed_canyon,engine_bell
-# 3. the guns
-"$Q" sfx 1 rifle,shotgun,buffalo,ricochet,explosion,lever,cylinder
-# (the model likes to fire twice at once: more takes of the two guns that had only one clean shot in theirs)
-"$Q" sfx 2,3 revolver,shotgun
-# the opening's splash, and the new creatures: the wyrm (stones, then the mouth), the crawler, the coyote
-"$Q" sfx 1 splash,wyrm_burst,wyrm_roar,crawler,coyote_growl,coyote_howl,rockfall
-# 4. the street at sunset
-"$Q" music 31 brasscap
-"$Q" sfx 1 bed_street,bed_saloon,boot_wood,boot_dirt,hoof_dirt,snort,batwing,door,insects,birds
-# 5. a fight
-"$Q" music 31 handsup
-"$Q" sfx 1 hit_flesh,hit_blunt,hit_blade,hit_wood,hit_rock,hit_tin,bodyfall,pain,death,shout
-# 6. the Queen
-"$Q" music 31 queen,train
-"$Q" sfx 1 queen_roar,queen_plates,queen_bite,wyrm_roar,wyrm_burst
-# then the rest
-"$Q" sfx 1 bell,boot_rock,boot_metal,hoof_rock,hoof_wood,whinny,saddle,bed_rim,bed_river,bed_mine,bed_mission,rockfall,coyote_howl,coyote_growl,cougar,rattle,raven,vulture,glass,splash,pick,chest,lift,cart,bats,crawler
+# (done: the theme, Main Street, the opening's train and storm, the guns, boots on dirt and boards, the hoof on dirt,
+# three beds, the coyote, the crawler and the wyrm)
+# 1. the fight, the train and the Queen, in the theme's key and on its beat
+"$Q" music 32 handsup,train,queen
+# 2. what a listener meets first and most often: the roofs of the opening, and a blow given or taken
+"$Q" sfx 1 boot_metal,boot_rock,hit_flesh,pain,hit_blunt,hit_blade,bodyfall,death,shout,hit_rock,hit_tin,hit_wood
+# 3. the voices, quests 5 to 11: tools/voice/record.py says how
+# 4. the horse (nothing a synthesizer does worse than an animal), and the bell, alone in a quiet place
+"$Q" sfx 1 whinny,hoof_rock,hoof_wood,saddle,bell
+"$Q" sfx 2 snort,coyote_howl
+# 5. the other seven tracks
 "$Q" music 31 sorrow,hollow,boothill,flock,tinplate,everybodyout,count
+# 6. the beds, the mine first (the last chapters are all down there), and the doors
+"$Q" sfx 1 bed_mine,bed_river,bed_rim,bed_mission,batwing,door
+"$Q" sfx 1 queen_roar,queen_plates,queen_bite
+# then the rest
+"$Q" sfx 1 cougar,rattle,raven,vulture,glass,pick,chest,lift,cart,bats

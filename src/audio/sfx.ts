@@ -26,6 +26,8 @@ export interface SfxDef {
   pv: number;
   /** Duck music by this fraction. */
   duck: number;
+  /** How much of it is left while somebody speaks: a cry and a blow at your own ear are made of the same notes as words. */
+  yields?: number;
   /** How far one play strays from the next, 0..1 (Fx.loose). */
   loose: number;
 }
@@ -1224,7 +1226,7 @@ const META: Partial<Record<SfxName, Meta>> = {
   shell_drop: { ...MECH, prio: 3, pv: 0.1, vol: 0.6 },
   bullet_whiz: { prio: 8, range: 40, ref: 6, send: 0.1, pv: 0.12 },
   ricochet: { ...IMPACT, range: 150, send: 0.45, pv: 0.15 },
-  impact_flesh: IMPACT, impact_tin: { ...IMPACT, send: 0.35 }, impact_rock: IMPACT, impact_wood: IMPACT,
+  impact_flesh: { ...IMPACT, yields: 0.5 }, impact_tin: { ...IMPACT, send: 0.35 }, impact_rock: IMPACT, impact_wood: IMPACT,
   swing_light: MELEE, swing_heavy: MELEE, hit_slash: MELEE, hit_blunt: MELEE, hit_pick: MELEE,
   maul_slam: { ...MELEE, prio: 8, range: 90, send: 0.4, duck: 0.2 },
   block_clang: { ...MELEE, send: 0.3 },
@@ -1266,7 +1268,7 @@ const META: Partial<Record<SfxName, Meta>> = {
   cougar_snarl: CREATURE,
   queen_roar: { prio: 10, range: 250, ref: 50, send: 0.9, pv: 0.03, vol: 1, duck: 0.5 },
   queen_bite: { prio: 10, range: 200, ref: 18, send: 0.5, pv: 0.06, vol: 1, duck: 0.35 },
-  grunt: PERSON, pain: PERSON, death: PERSON, shout: { ...PERSON, range: 100, send: 0.35 },
+  grunt: PERSON, pain: { ...PERSON, yields: 0.4 }, death: PERSON, shout: { ...PERSON, range: 100, send: 0.35 },
   bell_toll: { prio: 7, range: 250, ref: 40, send: 0.8, pv: 0.005, loose: 0.1 },
   crow: { ...CREATURE, range: 150, send: 0.5 },
   wind_gust: { prio: 3, range: 1e9, ref: 1e9, send: 0.1, pv: 0.15 },

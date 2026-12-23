@@ -57,19 +57,153 @@
 .title-screen nav button.ts-confirm { text-transform: none; letter-spacing: 0.02em; text-indent: 0; border-color: #e0614a; background: rgba(110, 24, 18, 0.72); }
 .title-screen .msg { min-height: 1.3em; text-shadow: 0 1px 5px #000; }
 
-.title-screen h2 { top: calc(env(safe-area-inset-top, 0px) + 9%); margin: 0; font-weight: 400; font-size: 30px; letter-spacing: 0.04em; text-shadow: 0 1px 8px #000; }
-.ts-who { bottom: calc(env(safe-area-inset-bottom, 0px) + 96px); display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 900px; margin: 0 auto; padding: 0 10px; }
-.ts-who button { display: flex; flex-direction: column; gap: 6px; padding: 14px 6px; min-height: 118px; }
-.ts-who b { font-weight: 400; font-size: 18px; line-height: 1.15; color: #ffdf9a; }
-.ts-who span { font-size: 14px; line-height: 1.25; }
-.title-screen .ts-back { left: 50%; right: auto; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 26px); min-width: 120px; border-color: transparent; background: none; text-shadow: 0 1px 5px #000; }
+/* Evening cabinet photographs, printed with the names from the story.
+   Back, the three choices and the heading each have their own row. */
+.title-screen[data-page='who']:not(.waiting) .ts-shade {
+  background: linear-gradient(#0b101ed9, #170f1680 52%, #100c16e8);
+}
+.title-screen h2 {
+  top: calc(env(safe-area-inset-top, 0px) + 7vh);
+  margin: 0;
+  font-size: clamp(26px, 4.7vh, 46px);
+  font-weight: 400;
+  letter-spacing: .055em;
+  text-shadow: 0 2px 6px #090409;
+}
+.title-screen h2::before, .title-screen h2::after {
+  content: '';
+  display: inline-block;
+  width: min(12vw, 80px);
+  margin: 0 .6em;
+  vertical-align: middle;
+  border-top: 3px double var(--gold);
+}
+.ts-who {
+  --ink: #321c13;
+  --rule: #946132;
+  inset: calc(env(safe-area-inset-top, 0px) + 17vh) env(safe-area-inset-right, 0px)
+    calc(env(safe-area-inset-bottom, 0px) + max(74px, 13vh)) env(safe-area-inset-left, 0px);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: minmax(0, 1fr);
+  gap: clamp(10px, 2vw, 26px);
+  max-width: min(1040px, 123vh);
+  max-height: 520px;
+  margin: auto;
+  padding: 0 16px;
+}
+.ts-who button {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr);
+  position: relative;
+  min-width: 0;
+  padding: clamp(9px, 1.65vh, 16px);
+  background: linear-gradient(110deg, #d3a369, #ffe9bc 23%, #f5d297 77%, #c99a5f);
+  color: var(--ink);
+  border: 1px solid #462b18;
+  box-shadow: inset 0 0 0 4px #f0cd92, inset 0 0 0 5px var(--rule), 0 5px 15px #11080580;
+  font: 400 clamp(15px, 2vh, 18px)/1.28 Georgia, serif;
+}
+.ts-who img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: cover;
+  object-position: 50% 29%;
+  border: 1px solid var(--rule);
+  background: #39231e;
+}
+.ts-caption {
+  padding: clamp(6px, 1.5vh, 16px) 4px 3px;
+  position: relative;
+  align-self: center;
+  text-wrap: balance;
+}
+.ts-caption b {
+  display: block;
+  font: bold clamp(19px, 3.1vh, 29px)/1.1 var(--roman);
+  margin-bottom: .25em;
+}
+.ts-who button.missing img { display: none; }
+.ts-who button.missing .ts-caption { grid-area: 1 / 1 / -1 / -1; padding: 10px; }
+.title-screen .ts-back {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 3vh);
+  min-width: 136px;
+  background: #1b1110cf;
+  text-shadow: 0 1px 5px #000;
+}
+
+/* Two alternatives for the owner. The tintype carries the caption
+   on the print. The oval sits inside a leather case. */
+.ts-who:is([data-cards='tintype'], [data-cards='cameo']) button {
+  color: var(--ivory);
+  background: #281615;
+  border: 1px solid var(--gold);
+  box-shadow: inset 0 0 0 4px #291415, inset 0 0 0 5px #a87941, 0 5px 15px #11080599;
+}
+.ts-who[data-cards='tintype'] button { padding: 0; }
+.ts-who[data-cards='tintype'] img { grid-area: 1 / 1 / -1 / -1; border: none; }
+.ts-who[data-cards='tintype'] .ts-caption {
+  grid-area: 1 / 1 / -1 / -1;
+  align-self: end;
+  padding: 54px 12px 18px;
+  background: linear-gradient(transparent, #170f0cfa 38%);
+}
+.ts-who[data-cards='cameo'] img {
+  width: 85%;
+  justify-self: center;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #e5bb73, 0 0 0 5px #5a3321;
+}
+.ts-who[data-cards='cameo'] .ts-caption b { color: #ffdc92; }
+@media (hover: hover) {
+  .ts-who button:hover { outline: 2px solid var(--gold); outline-offset: 2px; }
+}
+.ts-who button:active { filter: brightness(.85); }
 
 .title-screen[data-page='title'] :is(h2, .ts-who, .ts-back),
 .title-screen[data-page='who'] :is(header, nav),
 .title-screen.answered :is(nav, .ts-back) { display: none; }
 .title-screen.answered button { pointer-events: none; outline: none; }
 .title-screen.answered .ts-who button:not(.picked) { opacity: 0.35; }
-.ts-who button.picked { border-color: var(--gold); background: rgba(110, 74, 24, 0.6); }
+.ts-who button.picked { border-color: var(--gold); }
+
+@media (orientation: portrait), (max-width: 599px) {
+  .title-screen h2 { top: calc(env(safe-area-inset-top, 0px) + 4vh); }
+  .ts-who {
+    top: calc(env(safe-area-inset-top, 0px) + 12vh);
+    bottom: calc(env(safe-area-inset-bottom, 0px) + max(72px, 11vh));
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: repeat(3, minmax(0, 1fr));
+    max-width: 560px;
+    max-height: 750px;
+    gap: clamp(8px, 1.6vh, 16px);
+    padding: 0 12px;
+  }
+  .ts-who button {
+    grid-template-rows: minmax(0, 1fr);
+    grid-template-columns: min(40%, 18vh) minmax(0, 1fr);
+    padding: 10px;
+    text-align: left;
+    font-size: clamp(15px, 2vh, 18px);
+  }
+  .ts-who .ts-caption { padding: 0 6px 0 clamp(10px, 3vw, 20px); }
+  .ts-caption b { font-size: clamp(19px, 5.6vw, 29px); }
+  .ts-who[data-cards='tintype'] img { grid-area: 1 / 1; width: 124%; }
+  .ts-who[data-cards='tintype'] .ts-caption {
+    grid-area: 1 / 2;
+    align-self: stretch;
+    display: flex;
+    justify-content: center;
+    flex-direction: column;
+    padding: 0 8px 0 18%;
+    background: linear-gradient(90deg, transparent, #21120ff7 15%, #21120f);
+  }
+}
 
 /* a phone on its side */
 @media (max-height: 480px) {
@@ -79,10 +213,11 @@
   .title-screen nav { flex-flow: row wrap; justify-content: center; width: min(86vw, 520px); bottom: 6%; }
   .title-screen nav .msg { flex: 0 0 100%; }
   .title-screen nav button { flex: 1; }
-  .title-screen h2 { top: 5%; font-size: 24px; }
-  .ts-who { bottom: 72px; }
-  .ts-who button { min-height: 84px; padding: 8px 6px; }
-  .title-screen .ts-back { bottom: 10px; }
+  .title-screen h2 { top: calc(env(safe-area-inset-top, 0px) + 2vh); font-size: 24px; }
+  .ts-who { top: calc(env(safe-area-inset-top, 0px) + 44px); bottom: calc(env(safe-area-inset-bottom, 0px) + 62px); max-width: 192vh; }
+  .ts-who .ts-caption { padding: 6px 0 2px; }
+  .ts-who[data-cards='tintype'] .ts-caption { padding: 42px 6px 10px; }
+  .title-screen .ts-back { bottom: calc(env(safe-area-inset-bottom, 0px) + 6px); min-height: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .ts-still { transition: none; }

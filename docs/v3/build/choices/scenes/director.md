@@ -108,3 +108,21 @@ simulated phone. Each was watched, skipped at three points and interrupted
 by death. All five falls left a usable prompt on the saddle and no paper in
 the inventory. All five takes left exactly one deed and Walt ready for the
 hand-in. These checks used the south turn with the siege already over.
+
+The drifter’s bay could hide the saddle in that last shot. While the
+camera is still on the buckles, the bay now steps to a clear patch beside
+the approach. The horse tests cover an obstructed view, a repeated exit
+and a dead bay.
+
+## Quest 10 · Knock back
+
+The drifter listens to the five blows, looks down and closes a fist above
+the gate. The Count’s answer button appears at 7.6 seconds. Tapping it
+starts the reply. If nobody taps, the drifter answers after six unpaused
+seconds. Holding skip before the prompt takes us to it. A second hold
+after the answer skips the rest.
+
+The lens and the visible body follow the cage. The player keeps their
+place on the floor. If the quest still needs an answer after a reload at
+a landing, the gates are open, so the drifter uses the fixed side rail.
+The quest still advances through the original ride and scene events.

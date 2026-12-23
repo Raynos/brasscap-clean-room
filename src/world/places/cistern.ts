@@ -219,6 +219,8 @@ function lining(m: MeshBuilder): void {
       side(m, [at(a, ya + 0.012), at(b, ya + 0.012), at(b, yb - 0.012), at(a, yb - 0.012)], inn, [shade(c, 0.86), shade(c, 0.9), shade(c, 1.12), shade(c, 1.08)]);
       // the bed behind, seen in the joints
       side(m, [at(u, ya, 0.03), at(v, ya, 0.03), at(v, yb, 0.03), at(u, yb, 0.03)], inn, shade(STONE_D, 0.34 * lit));
+      // and its back: between the ring and the rock one looks up past the shaft, and through it at the sky
+      side(m, [at(u, ya, 0.05), at(v, ya, 0.05), at(v, yb, 0.05), at(u, yb, 0.05)], [-inn[0], 0, -inn[2]], shade(STONE_D, 0.3));
     }
   }
   m.grainPop();

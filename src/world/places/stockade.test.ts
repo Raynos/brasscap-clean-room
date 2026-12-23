@@ -1,5 +1,7 @@
 import { createHash } from 'node:crypto';
+import { Mesh, PerspectiveCamera, Vector3 } from 'three';
 import { describe, expect, it } from 'vitest';
+import { built, DrawnNear } from '../../game/drawn';
 import { Physics, RAPIER, QUERY_WORLD_ONLY } from '../../physics/physics';
 import { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
@@ -16,6 +18,32 @@ const survey = [
 ] as const;
 
 describe('Tin Hand camps', () => {
+  it('keeps the Bend lintel clear of the phone lens looking back up the bank', () => {
+    const noop = () => {};
+    const d = new Dresser({ addBox: noop, addCylinder: noop, addTrimesh: noop, addHull: noop }, { heightAt: () => 16.75 });
+    registerCampKinds(d);
+    tinCamps[1](d, []);
+    const drawn = new DrawnNear();
+    for (const cell of d['cells'].values()) drawn.add(new Mesh(cell.geometry()), built);
+    expect(drawn.meshes).toBeGreaterThan(0);
+
+    // The gate approach from the shelf, run 3 of the Bend camera probe.
+    // As in lensRuns, count the 12 by 12 rays hitting wood within a metre.
+    const cam = new PerspectiveCamera(60, 402 / 874, 0.05, 500);
+    cam.position.set(274.6, 21.3, 264);
+    cam.lookAt(277.4, 18.6 + 1.4, 262.8);
+    cam.updateMatrixWorld(true);
+    const dirs = new Float32Array(144 * 3);
+    const hit = new Float32Array(144);
+    const ray = new Vector3();
+    for (let i = 0; i < hit.length; i++) {
+      ray.set(((i % 12) + 0.5) / 6 - 1, (Math.floor(i / 12) + 0.5) / 6 - 1, 0.5)
+        .unproject(cam).sub(cam.position).normalize().toArray(dirs, i * 3);
+    }
+    drawn.cast(cam.position, dirs, hit.length, 1, hit);
+    expect(hit.filter(t => t < 1).length / hit.length).toBeLessThanOrEqual(0.15);
+  });
+
   it('leaves all twenty walking lines clear through the Bend gate', async () => {
     const ph = await Physics.create();
     try {

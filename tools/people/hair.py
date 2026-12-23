@@ -195,7 +195,7 @@ def curling(skull, hat, seed=5, many=120, grey=1., curl=1., low=(-30, -46), star
     return joined(out)
 
 
-def tangle(skull, hat, seed=5, many=470, grey=1., full=1., high=46., band=None, planes=False):
+def tangle(skull, hat, seed=5, many=470, grey=1., full=1., high=46., band=None, planes=False, coil=1., behind=72):
     """a high tangle of short black coils over a head-scarf, and what the scarf lets out below it. `band(az)`: the middle of
     the scarf and half its width; `high`: how far the hair stands off the crown, millimetres"""
     r = np.random.default_rng(seed)
@@ -208,7 +208,7 @@ def tangle(skull, hat, seed=5, many=470, grey=1., full=1., high=46., band=None, 
         mid, half = band(az)
         a = abs((az + 180) % 360 - 180)
         up = np.clip((y - mid - half * .55) / 26, 0, 1) ** .6
-        down = np.clip((mid - half * .6 - y) / 12, 0, 1) * (a > 72) * np.clip((y + 74) / 16, 0, 1)  # (to the nape, and no lower)
+        down = np.clip((mid - half * .6 - y) / 12, 0, 1) * (a > behind) * np.clip((y + 74) / 16, 0, 1)  # (to the nape, and no lower)
         return y - mid, full * max(up * high * (.72 + .28 * np.clip((y - mid) / 60, 0, 1)), down * 13)
     # a dark cushion of it first, so that no skull shows between the coils
     n, k = 40, 13
@@ -234,7 +234,7 @@ def tangle(skull, hat, seed=5, many=470, grey=1., full=1., high=46., band=None, 
         tries += 1
         az, el = r.uniform(-180, 180), np.degrees(np.arcsin(r.uniform(-.55, 1)))
         dy, deep = stand(az, el)
-        if deep < 5 or (dy < 0 and r.uniform() < .35):
+        if deep < 5 or (dy < 0 and r.uniform() < .35) or (coil < .8 and abs(az) > 100 and r.uniform() < .55):
             continue
         made_ += 1
         above = dy > 0
@@ -250,15 +250,15 @@ def tangle(skull, hat, seed=5, many=470, grey=1., full=1., high=46., band=None, 
         b1 = np.cross(lean, r.normal(size=3))
         b1 /= np.linalg.norm(b1)
         b2 = np.cross(lean, b1)
-        n = 10
+        n = 10 if coil > .8 else 7
         s = np.linspace(0, 1, n)
-        th = r.uniform(0, 6.3) + s * r.uniform(6, 9.5) * r.choice((-1, 1))
-        R = r.uniform(6, 10.5) * (1 if above else .6) * np.interp(s, [0, .25, 1], [.6, 1, .75])
-        L = r.uniform(14, 30) * (1 if above else .5)
+        th = r.uniform(0, 6.3) + s * r.uniform(6, 9.5) * (1 if coil > .8 else .75) * r.choice((-1, 1))
+        R = coil * r.uniform(6, 10.5) * (1 if above else .6) * np.interp(s, [0, .25, 1], [.6, 1, .75])
+        L = coil * r.uniform(14, 30) * (1 if above else .5)
         root = C + d * (min(float(skull(d)), 112.) + deep * r.uniform(.66, .84))
         round_ = b1 * np.cos(th)[:, None] + b2 * np.sin(th)[:, None]
         line = root + lean * (L * s)[:, None] + round_ * R[:, None]
-        out.append(strip(line, round_ + .2 * lean, r.uniform(7, 12) * (1 if above else .7) * np.interp(s, [0, .3, .8, 1], [.8, 1, .9, .4]), r.choice((3, 4, 5, 6)), r.uniform(), float(np.clip(r.beta(1.2, 3.5), .02, .8)) * grey, across=1, bend=.1, v0=.1, v1=.96))
+        out.append(strip(line, round_ + .2 * lean, coil ** .5 * r.uniform(7, 12) * (1 if above else .7) * np.interp(s, [0, .3, .8, 1], [.8, 1, .9, .4]), r.choice((3, 4, 5, 6)), r.uniform(), float(np.clip(r.beta(1.2, 3.5), .02, .8)) * grey, across=1, bend=.1, v0=.1, v1=.96))
     return joined(out)
 
 
@@ -382,6 +382,129 @@ def tied_back(skull, hat, seed=5, planes=False, size=1., bun=True, loose=8, grey
                 line = top + np.array([side * 2., -r.uniform(18, 34), -5]) * s + x0 * 4 * s ** 2
                 out.append(strip(line, np.tile(x0, (6, 1)), r.uniform(7, 13), r.choice((5, 6)), r.uniform(), .08, across=1, bend=0))
     return joined(out)
+
+
+def knot_of(at, r, size=(33, 27, 23), many=40, ends=7, grey=.7):
+    """hair wound into a knot at `at`: a ball of it, locks laid round, and ends that will not stay in"""
+    at, size = np.asarray(at, float), np.asarray(size, float)
+
+    def knob(u, v):
+        a, b = u * 2 * np.pi, v * np.pi
+        k = 1 + .05 * np.sin(3 * a + 4 * b)
+        return at + size * [np.sin(b) * np.cos(a) * k, np.cos(b) * k, np.sin(b) * np.sin(a) * k]
+    P, T, N, U = grid(14, 8, knob)
+    if (N * (P - at)).sum() < 0:
+        T, N = T[:, ::-1], -N
+    around = np.cross(np.tile([0, 0, 1.], (len(P), 1)), P - at)
+    around /= np.linalg.norm(around, axis=1, keepdims=True) + 1e-6
+    out = [Piece(P, T, N, U[:, ::-1], lock=np.tile([8 / 255, .3, .7, .12], (len(P), 1)), along=around)]
+    for i in range(many):
+        tilt, start, turn = r.normal(0, .5), r.uniform(0, 6.3), r.uniform(1.8, 3.2)
+        s = np.linspace(0, 1, 12)
+        a = start + s * turn
+        swirl = np.interp(s, [0, 1], [r.uniform(.6, 1.02), r.uniform(.2, .98)])
+        u = np.stack([np.cos(a) * swirl, np.sin(a) * swirl, -np.sqrt(np.clip(1.04 - swirl ** 2, 0, 1)) + tilt * .3 * np.cos(a)], 1)
+        u /= np.linalg.norm(u, axis=1, keepdims=True)
+        line = at + u * (size + 3) * (1 + r.uniform(-.02, .12) * np.sin(s * np.pi)[:, None])
+        out.append(strip(line, u, r.uniform(10, 17), r.choice((0, 1, 2, 3)), r.uniform(), float(np.clip(r.beta(1, 4), .03, .7)) * grey, across=2, v0=.05, v1=.9))
+    for i in range(ends):
+        a = r.uniform(0, 6.3)
+        u = np.array([np.cos(a), np.sin(a) * .9, -.5])
+        s = np.linspace(0, 1, 7)[:, None]
+        line = at + u * size + (u * [1, .7, 1] * 26 * s + np.array([0, -26, -4]) * s ** 2)
+        out.append(strip(line, np.tile([0, .4, -1.], (7, 1)), r.uniform(5, 8), r.choice((5, 6)), r.uniform(), .3, across=1, bend=0))
+    return out
+
+
+def piled(skull, hat, seed=5, planes=False, high=24., wide=17., many=104, broad=84, ringlets=13, grey=1., curl=1., knot=(0, -46., -172.), streak=(46, 80), part=-9.):
+    """hair no hat hides: brushed up from the brow and the temples in full waves, over the crown and back into a low knot, with
+    ringlets let down before the ears. `high`, `wide`: how full it stands on the crown and at the sides, mm; `streak`: where, in
+    degrees from the face, the grey has come in"""
+    r = np.random.default_rng(seed)
+    knot = np.asarray(knot, float)
+    line_ = lambda a: np.interp(np.abs(a), [0, 22, 42, 56, 68, 80, 92, 106, 118, 140, 180], [33, 30.5, 22, 11, 0, 2, 5, -8, -24, -36, -41])
+
+    def full(d):
+        """how deep the hair lies over the skull in a direction: thin at its edge, full above the brow and over the ears"""
+        az, el = np.degrees(np.arctan2(d[..., 0], d[..., 2])), np.degrees(np.arcsin(np.clip(d[..., 1], -1, 1)))
+        k = np.clip((el - line_(az)) / 24, 0, 1)
+        k = (k * (2 - k)) ** .75
+        top = np.clip((el - 5) / 45, 0, 1)
+        back = np.clip((np.abs(az) - 110) / 50, 0, 1) * (1 - top)
+        # (it comes forward over the brow in one roll, sinks a little behind it)
+        roll = 7 * np.exp(-((el - 50) / 14) ** 2) * np.clip(1 - np.abs(az) / 80, 0, 1)
+        return k * ((wide + (high - wide) * top) * (1 - .45 * back) + roll)
+    wave = lambda az, el, p=0.: np.sin(np.radians(el) * 7.5 + .035 * az + 1.3 * np.sin(np.radians(az) * 2.5) + p)
+
+    def cushion(u, v):
+        az = u * 360 - 180
+        lo = float(line_(az)) - 2
+        d = way(az, lo + (90 - lo) * v)
+        return C + d * (float(skull(d)) - .8 + (float(full(d)) * .86 + 1.6 * wave(az, lo + (90 - lo) * v) * min(1, v * 5) if v > 0 else 0))
+    P, T, N, U = grid(56, 16, cushion)
+    if (N * (P - C)).sum() < 0:
+        T, N = T[:, ::-1], -N
+    ok = np.linalg.norm(np.cross(P[T[:, 1]] - P[T[:, 0]], P[T[:, 2]] - P[T[:, 0]]), axis=1) > 1e-6
+    n = P - C
+    n /= np.linalg.norm(n, axis=1, keepdims=True)
+    to = knot - P
+    to -= n * (to * n).sum(1, keepdims=True)
+    out = [Piece(P, T[ok], N, U[:, ::-1] * [8, 1], lock=np.tile([8 / 255, .3, .62, .10], (len(P), 1)), along=to / (np.linalg.norm(to, axis=1, keepdims=True) + 1e-6))]
+    back = (knot - C) / np.linalg.norm(knot - C)
+    for i in range(broad + many):
+        under = i < broad   # broad locks first, laid close, so that nowhere is there only the ground of it
+        layer = i % 3 if not under else 1 if i % 2 else 0
+        # roots all along the edge, and some within it, so that no lock is seen to begin anywhere but at the brow
+        a = 180 * (((i + r.uniform()) / broad) if under else ((i - broad + r.uniform()) / many) ** 1.15) * (1 if r.uniform() < .5 else -1)
+        inner = r.uniform(0, 34) if layer == 2 and abs(a) < 120 else r.uniform(-1.5, 3)
+        d0 = way(a, min(float(line_(a)) + inner, 84))
+        # it leaves the brow upward and forward, then turns back: the way of a comb
+        up = way(a * .82, min(float(line_(a)) + inner + 34 * np.clip(1 - abs(a) / 115, 0, 1) + 7, 88))
+        way_ = [d0, up, (up + back * 1.15) / 2 + np.array([0, .28 * max(up[1], 0), 0]), back + way(a, 0) * .20 + np.array([0, .16 * np.sign(d0[1] - back[1]), 0])]
+        if abs(a) < 78:   # in front it falls to both sides of a parting, and goes back over the ears
+            g = 1 if a > part else -1
+            side = np.array([g, 0, 0.])
+            if layer == 1:
+                d0 = way(part + (g if i % 4 else -14 * g), r.uniform(float(line_(part)) + 1, 122 if i % 8 else 150))
+            up = d0 + side * r.uniform(.30, .42) + np.array([0, .16 if layer != 1 else .02, 0])
+            over = np.clip((np.degrees(np.arctan2(d0[1], d0[2])) - 45) / 65, 0, 1) if layer == 1 else 0   # (from the crown it goes straight back)
+            way_ = [d0, up / np.linalg.norm(up), side * (.95 - .5 * over) + np.array([0, r.uniform(.12, .42) + .3 * over, r.uniform(-.35, .05) - .6 * over]), back + side * .28 * (1 - over) + np.array([0, .12, 0])]
+        if layer == 1 and i % 4 == 1:   # and over the crown, straight back: the parting does not run down behind
+            x = r.uniform(-1, 1)
+            d0 = way(part + 25 * x, r.uniform(72, 108))
+            way_ = [d0] + [np.array(p) / np.linalg.norm(p) for p in ([.42 * x, .95, -.5], [.55 * x, .45, -1.])] + [back + np.array([.16 * x, .16, 0])]
+        q = curve(way_, 14)
+        d = q / np.linalg.norm(q, axis=1, keepdims=True)
+        s = np.linspace(0, 1, 14)
+        end = r.uniform(.55, .9) if layer == 2 else 1.
+        tilt = np.cross(d, np.gradient(d, axis=0))
+        tilt /= np.linalg.norm(tilt, axis=1, keepdims=True) + 1e-9
+        f, p = r.uniform(9, 14) * curl ** .5, a * .045 + r.normal(0, .5)
+        swell = np.clip(s * 5, 0, 1)
+        deep = full(d)
+        lift = deep * (.88 + (0 if under else .05 * layer)) + (.6 if under else 1.2) + (.9 if under else 1.4 + layer * 1.5) * swell
+        line = C + d * (skull(d) + lift + 2.6 * curl * np.sin(s * f + p) * swell)[:, None] + tilt * (4.6 * curl * np.sin(s * f * .9 + p + 1.3) * swell)[:, None]
+        if layer == 2:   # (its end curls up and out of the rest)
+            tip = np.clip((s - end + .25) / .25, 0, 1)
+            line += d * (7 * np.sin(tip * 2.6))[:, None] * curl
+        k = np.arange(int(np.ceil(end * 13)) + 1)
+        g = (r.beta(3.2, 3) * (.6 if under else 1)) if streak[0] < abs(a) < streak[1] else float(np.clip(r.beta(1, 9), .01, .22))
+        w = r.uniform(*((26, 38) if under else ((17, 25), (12, 18), (7, 12))[layer])) * np.interp(s, [0, .12, .7, 1], [.55, 1, .95, .5])
+        out.append(strip(line[k], d[k], w[k], r.choice(((0, 1, 2), (1, 2, 3), (3, 4, 5))[layer]), r.uniform(), float(np.clip(g, .01, .95)) * grey, across=2 if layer < 1 else 1, bend=.16, v0=.02, v1=.95))
+    for i in range(ringlets):
+        side = 1 if i % 2 else -1
+        a = r.uniform(50, 72) if i < ringlets * .75 else r.uniform(100, 135)
+        d0 = way(np.array([a * side]), np.array([float(line_(a)) + r.uniform(2, 12)]))[0]
+        top = C + d0 * (float(skull(d0)) + float(full(d0)) + 3)
+        L = r.uniform(62, 128) if i > 3 else r.uniform(120, 150)
+        n = 15
+        s = np.linspace(0, 1, n)
+        turns, p, R = L / r.uniform(26, 34), r.uniform(0, 6.3), r.uniform(4.5, 7.5) * np.interp(s, [0, .2, 1], [.15, 1, .85])
+        th = p + s * turns * 6.28 * r.choice((-1, 1))
+        line = top + np.stack([side * (10 * np.sin(s * 1.7)) + R * np.cos(th), -L * s ** 1.05 + 5 * s, 3 * np.sin(s * 2) * (1 if a < 90 else -2) + R * np.sin(th)], 1)
+        face = np.stack([np.cos(th) * .5 + side * .6, 0 * th, np.sin(th) * .5 + .35], 1)
+        out.append(strip(line, face, r.uniform(7, 12), r.choice((3, 4, 5)), r.uniform(), float(r.uniform(.0, .22)) * grey, across=1, bend=0, v0=.05, v1=.97))
+    return joined(out + knot_of(knot, r, (37, 31, 26), 46, 9))
 
 
 def pressed(p, skull, hat):
