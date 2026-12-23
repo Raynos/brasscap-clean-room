@@ -386,6 +386,8 @@ const MAIN_QUESTS: QuestDef[] = [
       interact('section_crew_tags', 'See what the water left on the ledge', 'sump'),
     ],
     rewards: { xp: story('mq11', 15), money: 450, choice: ['lever_express', 'maul_trestle'] },
+    // The wheel starts the drain. Repeat on hand-in for older saves already past the wheel.
+    onStep: { 5: ['pumps:running'] },
     onComplete: ['flag:pumps_running', 'pumps:running'],
   },
   {

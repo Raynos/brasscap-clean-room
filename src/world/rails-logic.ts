@@ -22,6 +22,13 @@ export const GUARD = {
   over: 0.1,
 } as const;
 
+/**
+ * Guards of the scan that are not built: on the stair to the drain level it laid them a foot and more inside the
+ * edge of the steps, where they took half the lane and were a step up over the stair's own rail (mines-north.ts
+ * `flight`, 'held'). They stay in rails-data.ts, which the bake reads.
+ */
+export const UNBUILT: ReadonlySet<string> = new Set([127, 128, 131, 133, 134, 135, 136, 137, 140, 141, 142, 143, 144].map((n) => `sorrow-${n}`));
+
 export interface GuardBox {
   center: [number, number, number];
   half: [number, number, number];

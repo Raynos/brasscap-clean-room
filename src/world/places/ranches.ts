@@ -10,10 +10,10 @@ import { Rng, hash1 } from '../../core/noise';
 import type { Fence } from '../../physics/fence';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPost, lanternBody, tent, trough, well } from '../props/town';
+import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPost, lanternBody, made, tent, trough, well } from '../props/town';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
-import { ranchYard } from './ranch-yard';
+import { ranchPost, ranchRail, ranchYard } from './ranch-yard';
 
 const E = Math.PI / 2; // facing east (+x)
 const W = -Math.PI / 2; // facing west
@@ -40,6 +40,11 @@ const lerp3 = (a: V3, b: V3, t: number): V3 => [a[0] + (b[0] - a[0]) * t, a[1] +
 /** One shared stream of variation: every plank a little different, the same every load. */
 let rg = new Rng(1873);
 const vary = (c: Col, lo = 0.82, span = 0.32): [number, number, number] => shade(c, lo + span * rg.next());
+
+/** Where a made model stands in: pass over the chances its plain shape would have drawn, so nothing after it moves. */
+const skip = (n: number): void => {
+  for (let i = 0; i < n; i++) rg.next();
+};
 
 /** Model in world coordinates, filed under the cell of (cx, cz). */
 function world(d: Dresser, cx: number, cz: number, fn: (m: MeshBuilder) => void): void {
@@ -188,6 +193,7 @@ interface FenceOpts {
   /** Rail heights above the ground. */
   rails?: number[];
   postH?: number;
+  worn?: boolean;
   col?: Col;
   /** Indices of spans (post i → i+1) left open as gateways. */
   gaps?: number[];
@@ -216,6 +222,7 @@ function poleFence(d: Dresser, pp: [number, number][], o: FenceOpts = {}): void 
       const lx = (rg.next() - 0.5) * 0.07;
       const lz = (rg.next() - 0.5) * 0.07;
       baulk(m, [ax, ay - 0.5, az], [ax + lx, ay + ph, az + lz], 0.17, 0.16, vary(col, 0.78, 0.26), { caps: 2, arris: true, k0: 0.6, k1: 1.08 });
+      if (o.worn) ranchPost(m, ax + lx, ay + ph, az + lz);
       if (i === pp.length - 1 || o.gaps?.includes(i)) continue;
       const [bx, bz] = pp[i + 1]!;
       const by = g.heightAt(bx, bz);
@@ -229,7 +236,10 @@ function poleFence(d: Dresser, pp: [number, number][], o: FenceOpts = {}): void 
         const j1 = (rg.next() - 0.5) * 0.08;
         const thin = rg.chance(0.5);
         poles[i]!.push([rh + j0, rh + j1, r * 0.92]);
-        trod(m, [ax - ux, ay + rh + j0 - dy, az - uz], [bx + ux, by + rh + j1 + dy, bz + uz], r * (thin ? 0.95 : 1.18), r * (thin ? 1.18 : 0.95), vary(col, 0.82, 0.32));
+        const a: V3 = [ax - ux, ay + rh + j0 - dy, az - uz], b: V3 = [bx + ux, by + rh + j1 + dy, bz + uz];
+        const wood = vary(col, 0.82, 0.32);
+        if (o.worn) ranchRail(m, a, b, wood);
+        else trod(m, a, b, r * (thin ? 0.95 : 1.18), r * (thin ? 1.18 : 0.95), wood);
       }
     }
   });
@@ -259,6 +269,10 @@ function gateLeaf(m: MeshBuilder, len: number, col: Col = WOOD.grey): void {
 /** A pressed bale, metre long: it swells between its two twines and is drawn in under them, its corners rubbed round, its cut ends darker. */
 function hayBale(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, tilt = 0): void {
   m.push().translate(x, y, z).rotate(0, yaw, tilt);
+  if (made(m, 'hay_bale', 0, 0, 0, 0, [1, 1, 1], shade(0xffffff, 0.9 + 0.2 * hash1(x * 5.7 + z * 2.9 + y)))) {
+    m.pop();
+    return skip(297);
+  }
   const base = vary(HAY, 0.92, 0.26);
   // it is pressed in flakes a hand thick, each its own tone and a finger in or out of the next
   const prof: [number, number][] = [
@@ -347,6 +361,7 @@ function hayBale(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, tilt 
 
 /** A loose heap of hay. */
 function hayHeap(m: MeshBuilder, x: number, y: number, z: number, r: number, h: number): void {
+  if (made(m, 'hay_heap', x, y, z, x * 3 + z, [r * 1.06, h * 1.2, r])) return skip(2);
   m.blob(x, y + h * 0.36, z, r, h * 0.62, r * 0.9, 7, 3, vary(HAY, 0.86, 0.2), 0);
   m.blob(x + r * 0.3, y + h * 0.62, z - r * 0.1, r * 0.62, h * 0.42, r * 0.6, 6, 3, vary(HAY, 0.98, 0.2), 0);
 }
@@ -396,6 +411,7 @@ function hayWagon(m: MeshBuilder): void {
 
 /** A stock saddle thrown over a rail (the rail runs along local z through the origin). */
 function saddle(m: MeshBuilder, x: number, y: number, z: number, yaw: number, blanket: Col): void {
+  if (made(m, 'saddle', x, y - 0.03, z, yaw)) return skip(1);
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.taper(0, -0.14, 0, 0.74, 0.44, 0.7, 0.5, 1, blanket, 0);
   m.taper(0, -0.1, 0, 0.66, 0.4, 0.56, 0.52, 1, vary(LEATHER, 0.9, 0.2), 0.25);
@@ -631,6 +647,7 @@ function sack(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, col: Col
 
 /** An anvil on a stump. */
 function anvil(m: MeshBuilder, x: number, z: number, yaw = 0): void {
+  if (made(m, 'anvil', x, 0, z, yaw)) return skip(1);
   m.push().translate(x, 0, z).rotate(0, yaw, 0);
   m.cyl(0, -0.1, 0.52, 0, 0.3, 0.27, 8, vary(0x7a5c40, 0.8, 0.2), 0);
   m.taper(0, 0.6, 0, 0.3, 0.16, 0.24, 0.6, 0.7, IRON, 0.5);
@@ -755,8 +772,7 @@ function smithy(d: Dresser, x: number, z: number, yaw: number, lit: boolean): vo
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, 1.3, -dep, w / 2, 1.6, 0.12);
-  for (const sx of [-1, 1]) d.solid(x, z, yaw, gy, sx * (w / 2 - 0.03), 1.3, -dep / 2, 0.12, 1.6, dep / 2);
+  shedWalls(d, x, z, yaw, gy, w, dep, hf, hb, 0.12);
   d.solid(x, z, yaw, gy, -w / 2 + 1.25, 0.6, -dep + 0.95, 0.8, 0.8, 0.7);
   d.solid(x, z, yaw, gy, w / 2 - 0.55, 0.45, -2.9, 0.42, 0.5, 1.6);
   d.solid(x, z, yaw, gy, 0.5, 0.4, -2.1, 0.3, 0.5, 0.3);
@@ -826,8 +842,10 @@ function barnGear(m: MeshBuilder): void {
   m.taper(0.05, 0.16, 0.1, 0.2, 0.34, 0.6, 0.3, 0.6, IRON, 0.6);
   m.pop();
   // a fork leaning by the door, a barrel at the corner, bales nobody has carried in
-  m.rod([2.9, 0, 0.55], [3.1, 1.75, 0.2], 0.022, 0.022, 5, WOOD.tan, 0);
-  for (const sx of [-0.07, 0, 0.07]) m.rod([3.1 + sx, 1.75, 0.2], [3.13 + sx * 1.5, 2.1, 0.16], 0.01, 0.008, 3, IRON, 0.5);
+  if (!made(m, 'pitchfork', 3.0, 0, 0.14, 0)) {
+    m.rod([2.9, 0, 0.55], [3.1, 1.75, 0.2], 0.022, 0.022, 5, WOOD.tan, 0);
+    for (const sx of [-0.07, 0, 0.07]) m.rod([3.1 + sx, 1.75, 0.2], [3.13 + sx * 1.5, 2.1, 0.16], 0.01, 0.008, 3, IRON, 0.5);
+  }
   barrel(m, 4.3, 0.55);
   hayBale(m, -3.5, 0, 0.9, 0.1);
   hayBale(m, -3.6, 0, 1.5, -0.1);
@@ -1010,7 +1028,7 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
     ],
     2.45,
   );
-  poleFence(d, pen, { rails: [0.4, 0.8, 1.2, 1.55], postH: 1.8 });
+  poleFence(d, pen, { rails: [0.4, 0.8, 1.2, 1.55], postH: 1.8, col: 0x8b6855, worn: true });
   keep.push({ x: 430.55, z: 233.25, r: 0, hx: 6.4, hz: 3.1, yaw: 0 });
   d.place(436.6, 236, 2.2, (m) => gateLeaf(m, 2.9));
   d.place(431, 231.5, 0, (m) => trough(m, 0, 0, 0));
@@ -1150,7 +1168,10 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
       m.rod([1.85 - t, t * 2.9, 2.05 - t * 1.3], [1.95 - t, t * 2.9, 2.55 - t * 1.3], 0.022, 0.022, 3, WOOD.tan, 0);
     }
   });
-  d.post(420.5, g.heightAt(420.5, 238), 238, 2.0, 2.6);
+  // (round as `hayStack` lofts it, to its crown)
+  d.hull(420.5, 238, 0.4, g.heightAt(420.5, 238), [[-0.3, 0.92], [0.86, 1.02], [1.56, 0.88], [2.2, 0.65], [2.72, 0.4], [3.12, 0.08]].flatMap(([y, k]) =>
+    Array.from({ length: 9 }, (_, i) => [Math.cos((i / 4.5) * Math.PI) * 2.25 * k!, y!, Math.sin((i / 4.5) * Math.PI) * 2.25 * k!] as [number, number, number]),
+  ));
   keep.push({ x: 420.5, z: 238.5, r: 4.2 });
   d.place(424.6, 240.6, 0.35, (m) => feedRack(m, 2.8));
   d.solid(424.6, 240.6, 0.35, g.heightAt(424.6, 240.6), 0, 0.7, 0, 1.4, 0.8, 0.6);
@@ -1496,6 +1517,15 @@ function buildRimRace(d: Dresser, keep: KeepOut[]): void {
 
 const EARTH: Col = 0x96482c;
 
+/** The back and the two sides of a shed as a body meets them, `t` thick to each side: the sides cut to the fall of its roof, from `hf` at the front to `hb`. */
+function shedWalls(d: Dresser, x: number, z: number, yaw: number, gy: number, w: number, dep: number, hf: number, hb: number, t: number): void {
+  d.solid(x, z, yaw, gy, 0, (hb - 0.4) / 2, -dep, w / 2, (hb + 0.4) / 2, t);
+  for (const sx of [-1, 1]) {
+    const u = sx * (w / 2 - 0.03);
+    d.prism(x, z, yaw, gy, [[-dep, -0.4], [0, -0.4], [0, hf], [-dep, hb]], u - t, u + t, true);
+  }
+}
+
 /**
  * A three-walled board shed under a tin roof that falls to the back. Local
  * frame: origin at the middle of the front (+z), the body running back -z.
@@ -1552,16 +1582,28 @@ export function shed(d: Dresser, x: number, z: number, yaw: number, o: { w: numb
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, hb / 2, -dep, w / 2, hb / 2 + 0.4, 0.1);
-  for (const sx of [-1, 1]) d.solid(x, z, yaw, gy, sx * (w / 2 - 0.03), hb / 2, -dep / 2, 0.1, hb / 2 + 0.4, dep / 2);
+  shedWalls(d, x, z, yaw, gy, w, dep, hf, hb, 0.1);
+  d.prism(x, z, yaw, gy, [[-dep - 0.4, hb], [0.6, hf + 0.19], [0.6, hf + 0.26], [-dep - 0.4, hb + 0.07]], -w / 2 - 0.35, w / 2 + 0.35, true);
   if (o.front === 'door') {
     const a = (doorU - DW / 2 + w / 2) / 2;
     const b = (w / 2 - doorU - DW / 2) / 2;
-    if (a > 0.05) d.solid(x, z, yaw, gy, -w / 2 + a, hf / 2, -0.03, a, hf / 2 + 0.3, 0.1);
-    if (b > 0.05) d.solid(x, z, yaw, gy, w / 2 - b, hf / 2, -0.03, b, hf / 2 + 0.3, 0.1);
+    if (a > 0.05) d.solid(x, z, yaw, gy, -w / 2 + a, hf / 2 - 0.1, -0.03, a, hf / 2 + 0.2, 0.1);
+    if (b > 0.05) d.solid(x, z, yaw, gy, w / 2 - b, hf / 2 - 0.1, -0.03, b, hf / 2 + 0.2, 0.1);
   }
   return gy;
 }
+
+/** The earth heaped over a root cellar `L` long, ring by ring. */
+const moundOf = (L: number): { p: [number, number, number]; rx: number; rz: number; col: Col }[] => {
+  const cz = -L / 2 - 0.5;
+  return [
+    { p: [0, -0.7, cz], rx: 3.4, rz: L / 2 + 0.9, col: shade(EARTH, 0.8) },
+    { p: [0.05, 0.6, cz], rx: 3.0, rz: L / 2 + 0.5, col: shade(EARTH, 0.92) },
+    { p: [-0.05, 1.5, cz - 0.1], rx: 2.3, rz: L / 2 - 0.1, col: EARTH },
+    { p: [0, 2.15, cz - 0.15], rx: 1.4, rz: L / 2 - 0.9, col: mixCol(EARTH, 0x8a8a4a, 0.3) },
+    { p: [0, 2.45, cz - 0.2], rx: 0.4, rz: L / 2 - 1.9, col: mixCol(EARTH, 0x8a8a4a, 0.45) },
+  ];
+};
 
 /**
  * A root cellar: a stone face and a plank door let into a mound of earth.
@@ -1580,13 +1622,7 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
       // the mound: earth heaped over the vault, turfed with whatever would grow
       const cz = -L / 2 - 0.5;
       m.loft(
-        [
-          { p: [0, -0.7, cz], rx: 3.4, rz: L / 2 + 0.9, col: shade(EARTH, 0.8) },
-          { p: [0.05, 0.6, cz], rx: 3.0, rz: L / 2 + 0.5, col: shade(EARTH, 0.92) },
-          { p: [-0.05, 1.5, cz - 0.1], rx: 2.3, rz: L / 2 - 0.1, col: EARTH },
-          { p: [0, 2.15, cz - 0.15], rx: 1.4, rz: L / 2 - 0.9, col: mixCol(EARTH, 0x8a8a4a, 0.3) },
-          { p: [0, 2.45, cz - 0.2], rx: 0.4, rz: L / 2 - 1.9, col: mixCol(EARTH, 0x8a8a4a, 0.45) },
-        ],
+        moundOf(L),
         9,
         false,
         true,
@@ -1630,8 +1666,11 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, 0.6, -L / 2 - 0.5, 2.5, 0.75, L / 2 + 0.3);
-  d.solid(x, z, yaw, gy, 0, 1.5, -L / 2 - 0.6, 1.5, 0.6, L / 2 - 0.6);
+  // (the mound as it is heaped: three blocks of earth had square shoulders a hand and more over the turf)
+  d.hull(x, z, yaw, gy, moundOf(L).flatMap(({ p, rx, rz }) => Array.from({ length: 9 }, (_, i): [number, number, number] => {
+    const a = ((i + 0.2) / 9) * Math.PI * 2;
+    return [p[0] + Math.cos(a) * rx, p[1], p[2] + Math.sin(a) * rz];
+  })));
   d.solid(x, z, yaw, gy, 0, 0.9, -0.26, 1.65, 1.2, 0.3);
   for (const sx of [-1, 1]) d.solid(x, z, yaw, gy, sx * 0.98, 0.2, 0.7, 0.22, 0.6, 0.7);
 }

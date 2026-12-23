@@ -24,4 +24,6 @@ it('uses the item on the receipt, never guesses at unmatched loot', () => {
   expect(artFor(mustDef('lift_key'))).toBe('brass-key');
   expect(artFor(mustDef('lift_token'))).toBe('brass-disc');
   expect(artFor(mustDef('coat_brocade_vest'))).toBe('vest');
+  expect(artFor(mustDef('hat_vaquero'))).toBe('sombrero');
+  expect(artFor(mustDef('hat_trail_stetson'))).toBe('hat');
 });

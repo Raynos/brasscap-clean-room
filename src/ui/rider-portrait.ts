@@ -2,11 +2,14 @@ import * as THREE from 'three/webgpu';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { Game } from '../game/game';
 import type { Rig } from '../chars/rig';
+import type { EquipSlot } from '../game/rules/inventory';
+import { retire } from '../render/dispose';
+import { dressPortrait } from './portrait-kit';
 
 // Pose copies of the two live rigs. Geometry, textures, kit and shaders belong
 // to the game. A paused attack, fall or ride must not pose the portrait.
 function stand(model: { root: THREE.Group; rig: Rig }, x: number, z: number, yaw: number) {
-  const copy = clone(model.root);
+  const copy = clone(model.root) as THREE.Group;
   copy.visible = true;
   copy.position.set(x, 0, z);
   copy.rotation.set(0, yaw, 0);
@@ -29,6 +32,7 @@ export class RiderPortrait {
   private target?: THREE.CanvasTarget;
   private ctx?: CanvasRenderingContext2D;
   private turn = 0;
+  private riderYaw = .32;
   private t = 0;
   private wait = 0;
   private dirty = true;
@@ -36,6 +40,7 @@ export class RiderPortrait {
   private reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private rider: ReturnType<typeof stand>;
   private mare: ReturnType<typeof stand>;
+  private undress: () => void;
   private shadow = new THREE.CircleGeometry(1, 32);
   private shade = new THREE.MeshBasicMaterial({ color: 0x392214, transparent: true, opacity: .45 });
   private viewport = new THREE.Vector4();
@@ -51,6 +56,10 @@ export class RiderPortrait {
     b.foreR!.rotation.x = -.13;
     b.thighL!.rotation.z = .09;
     b.thighR!.rotation.z = -.09;
+    const slot = canvas.dataset.slot as EquipSlot | undefined;
+    this.undress = dressPortrait(g.player.human, this.rider.copy, b, g.state.save, slot, canvas.dataset.preview);
+    if (slot === 'boots') this.riderYaw = .8;
+    if (slot === 'ranged' || slot === 'ranged2') this.riderYaw = -.04;
     scene.add(this.mare.copy, this.rider.copy);
     scene.background = new THREE.Color(0xeabd83);
     scene.add(new THREE.HemisphereLight(0xfff1de, 0xffd0a1, 2.1));
@@ -84,7 +93,9 @@ export class RiderPortrait {
         finally { renderer.setCanvasTarget(prev); }
       } else { canvas.width = w; canvas.height = h; }
       this.sized = true;
-      const half = Math.max(1.28, 1.29 * height / width);
+      // The taller desktop frame is width-limited. Keep a hand of room
+      // for the brim and the boots in the wider phone frame.
+      const half = Math.max(1.10, 1.10 * height / width);
       camera.top = half;
       camera.bottom = -half;
       camera.right = half * width / height;
@@ -116,8 +127,15 @@ export class RiderPortrait {
     this.wait = .05;
     this.dirty = false;
     const { scene, camera, rider, mare, t } = this;
-    rider.copy.rotation.y = .32 + this.turn;
+    rider.copy.rotation.y = this.riderYaw + this.turn;
     mare.copy.rotation.y = -.54 + this.turn;
+    // Broadside the muzzle extends past the saddle by a full yard. Ease
+    // both figures inward at the edge without changing the rider's scale.
+    const side = Math.sin(mare.copy.rotation.y);
+    const reach = (side > 0 ? 1.36 : 1.08) * Math.abs(side) + .12;
+    const shift = Math.max(0, .48 + reach - camera.right);
+    mare.copy.position.x = .48 - shift;
+    rider.copy.position.x = Math.max(.59 - camera.right, -.58 - shift * .35);
     rider.bones.chest!.rotation.x = Math.sin(t * 2) * .018;
     rider.bones.head!.rotation.y = -.23 + Math.sin(t * .84) * .17;
     mare.bones.neck1!.rotation.x = .09 + Math.sin(t * 1.4) * .06;
@@ -148,6 +166,8 @@ export class RiderPortrait {
   dispose(): void {
     this.observer.disconnect();
     this.target?.dispose();
+    retire(this.scene);
+    this.undress();
     this.scene.traverse(o => { if (o instanceof THREE.SkinnedMesh) o.skeleton.dispose(); });
     this.shade.dispose();
     this.shadow.dispose();

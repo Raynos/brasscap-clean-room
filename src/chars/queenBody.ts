@@ -32,11 +32,11 @@ import type { ShaderMaterial } from 'three';
 import { makeLit } from '../render/lit';
 import { cloudTexture } from '../base/detail';
 import { air } from '../base/air';
-import { count, inside, loosePlates, pitch, plateRoot, queenGeometry } from './queenShell';
+import { count, inside, loosePlates, pitch, plateRoot, queenGeometry, radius } from './queenShell';
 
 // Gloss doubles as a material selector. Reserve 255 for the iris.
 // Reflect the two hemispheres and a thin band of bright horizon in native silver.
-function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0)) {
+function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0), light = uniform(1)) {
   const m = makeLit({ side: T.DoubleSide, wrap: 0.12, rim: 0.28 }) as unknown as T.MeshStandardNodeMaterial;
   if (!m.colorNode) return m as unknown as ShaderMaterial; // (no renderer under it: a test)
   const gloss = vertexColor().a;
@@ -82,18 +82,24 @@ function queenMaterial(wet = uniform(0), flow = uniform(0), height = uniform(0))
   const shine = lip.mul(smoothstep(0.1, 0.82, band.add(fresnel))).mul(cloud.g.add(0.08));
   // The hollow of her mouth takes an eighth of the light and none of a blow's flash: a dark throat, and her teeth against it.
   const hollow = float(1).sub(smoothstep(0.006, 0.009, gloss.sub(inside).abs()));
-  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp, 1));
+  // The canyon sun would otherwise keep the amber iris bright after the
+  // emission dies. Leave only the dark glass of the eye in the socket.
+  const glass = float(1).sub(eye.mul(float(1).sub(light)).mul(0.98));
+  m.colorNode = m.colorNode!.mul(grain).mul(fleck.b.mul(0.42).add(0.77)).add(worn.mul(0.12)).mul(float(1).sub(hollow.mul(0.88))).mul(vec4(damp.mul(glass), 1));
   m.emissiveNode = vec3(m.emissiveNode as T.Node<'vec3'>)
-    .mul(float(1).sub(hollow.mul(0.94)))
+    .mul(float(1).sub(hollow.mul(0.94))).mul(glass)
     .add(sheen.mul(worn.mul(1.2).add(0.74)).mul(float(1).sub(eye)))
     .mul(damp)
     .add(vec3(0.69, 0.91, 1.17).mul(film).mul(runs.mul(0.87).add(glint.mul(1.6)).add(shine)))
-    .add(vec3(4.8, 1.02, 0.012).mul(eye));
+    .add(vec3(4.8, 1.02, 0.012).mul(eye).mul(light));
   return m as unknown as ShaderMaterial;
 }
 
 const smooth = (a: number, b: number, t: number) => T.MathUtils.smoothstep(t, a, b);
 const mixN = T.MathUtils.lerp;
+// A crest crosses one 2.25 m joint in 0.30 s. The scales and roll follow
+// the pressure wave, even where the train turns underneath her.
+const crest = (t: number, i: number) => t * 2.1 - i * 0.63;
 const { sin, cos, acos, min, max } = Math;
 
 /** Her numbers, metres at full size, the hinge of the jaw at the origin and her nose toward +z. */
@@ -162,7 +168,8 @@ export class QueenBody {
   readonly wet = uniform(0);
   readonly flow = uniform(0);
   readonly hingeHeight = uniform(0);
-  readonly material = queenMaterial(this.wet, this.flow, this.hingeHeight);
+  readonly eyeLight = uniform(1);
+  readonly material = queenMaterial(this.wet, this.flow, this.hingeHeight, this.eyeLight);
   readonly mesh = new T.SkinnedMesh(this.near, this.material as unknown as T.Material);
   // The sun only needs the outline. Draw the distant skin into the moving
   // shadow map, sharing the same palette of bone matrices as the colour pass.
@@ -217,28 +224,117 @@ export class QueenBody {
   pose(p: QueenPose): void {
     // QueenFoe marks every descendant as a caster after construction.
     this.mesh.layers.disable(LAYER_SHADOW_MOVE);
-    this.flexPlates(p);
     if (p.bore) this.along(p);
     else this.reared(p);
     this.hingeHeight.value = this.spine[0]!.position.y;
+    this.eyeLight.value = 1 - smooth(0.04, 0.58, p.limp);
+    this.flexPlates(p);
   }
 
   /** Re-wet the silver at the river crossing. The water runs off between surges. */
-  soak(): void {
+  private waterDepth = 0;
+  soak(surface?: number): void {
     this.wet.value = 1;
+    if (surface !== undefined) {
+      this.mesh.updateWorldMatrix(true, false);
+      this.waterDepth = max(0, surface - this.mesh.matrixWorld.elements[13]);
+    }
+  }
+
+  readonly breach = { centre: new T.Vector3(), radius: 0 };
+  /** Point on the shell at the waterline or ground, in world space.
+   * Use the first exposed part, including a tail-first breach. */
+  wakeAt(out: T.Vector3, surface: number, angle: number): boolean {
+    this.mesh.updateWorldMatrix(true, false);
+    const e = this.mesh.matrixWorld.elements;
+    const above = (p: T.Vector3) => e[1] * p.x + e[5] * p.y + e[9] * p.z + e[13] - surface;
+    let a = above(this.spine[0]!.position);
+    for (let i = 1; i < count; i++) {
+      const prev = this.spine[i - 1]!, next = this.spine[i]!;
+      const b = above(next.position);
+      if (a * b <= 0 && Math.abs(a - b) > 1e-6) {
+        const u = a / (a - b);
+        out.lerpVectors(prev.position, next.position, u).applyMatrix4(this.mesh.matrixWorld);
+        const reach = radius(i - 1 + u) * mixN(prev.scale.x, next.scale.x, u) * Math.hypot(e[0], e[1], e[2]);
+        this.breach.centre.copy(out).y = surface;
+        this.breach.radius = reach;
+        out.x += cos(angle) * reach;
+        out.z += sin(angle) * reach;
+        out.y = surface;
+        return true;
+      }
+      a = b;
+    }
+    return false;
+  }
+
+  /** A drop leaves the lower lip just inside the corner of the jaw. */
+  dripAt(out: T.Vector3, side: number): T.Vector3 {
+    return this.mandible.localToWorld(out.set(side < 0 ? -1.13 : 1.13, -0.78, 4.43));
+  }
+
+  // The brass targets belong to the cars. The broken shell only records
+  // the phases of the fight, including a late entry after a chase.
+  private stage = 1;
+  private breaking = 0;
+  private readonly chips = loosePlates.map(() => ({
+    released: false,
+    origin: new T.Vector3(),
+    velocity: new T.Vector3(),
+    rotation: new T.Quaternion(),
+  }));
+  private readonly inverse = new T.Quaternion();
+
+  fracture(phase: number) {
+    if (phase <= this.stage) return;
+    this.stage = phase;
+    for (const geo of [this.near, this.far]) geo.setDrawRange(0, geo.index!.count);
+    if (phase >= 3) this.breaking = this.lastTime;
+  }
+
+  // A plate stays in the one skin. Once its hinge breaks, solve the
+  // world-space tumble back into its moving spine joint every frame.
+  private shed(j: number, age: number) {
+    const chip = this.chips[j]!, plate = this.plates[j]!;
+    const parent = plate.parent!, side = loosePlates[j]![1];
+    if (age > 1.45) {
+      plate.scale.setScalar(0.0001);
+      return;
+    }
+    if (!chip.released) {
+      chip.released = true;
+      plate.getWorldPosition(chip.origin);
+      plate.getWorldQuaternion(chip.rotation);
+      parent.getWorldQuaternion(this.inverse);
+      chip.velocity.set(side * (4.1 + 0.26 * j), 1.2, -0.9).applyQuaternion(this.inverse);
+      chip.velocity.y += 2.2;
+    }
+    plate.position.copy(chip.origin).addScaledVector(chip.velocity, age);
+    plate.position.y -= 6.4 * age * age;
+    parent.worldToLocal(plate.position);
+    parent.getWorldQuaternion(this.inverse).invert();
+    plate.quaternion.copy(this.inverse).multiply(chip.rotation);
+    plate.rotateX(age * (2.3 + 0.22 * j));
+    plate.rotateZ(side * age * 2.7);
+    plate.scale.setScalar(max(0.0001, 1 - smooth(1.1, 1.45, age)));
   }
 
   private lastTime = 0;
   // Each hanging edge catches up a little after its part of the spine.
   private flexPlates(p: QueenPose): void {
+    if (p.limp > 0 && this.stage < 3) this.fracture(3);
     const elapsed = Math.max(0, p.t - this.lastTime);
     this.lastTime = this.flow.value = p.t;
     this.wet.value = Math.max(0, this.wet.value - elapsed / 4.5);
     for (let j = 0; j < loosePlates.length; j++) {
       const [i, d] = loosePlates[j]!;
-      const ripple = max(0, sin(p.t * 3.1 - i * 0.71));
-      const lift = (0.027 + 0.085 * ripple * ripple + 0.19 * p.snap) * (1 - p.limp);
+      const ripple = max(0, sin(crest(p.t, i) - 0.42));
+      const age = p.t - this.breaking + 2.1 * p.limp - 0.41 - j * 0.19;
+      const crack = this.stage === 1 ? 0 : 0.12 + 0.06 * sin(i * 1.74);
+      const tear = this.stage >= 3 ? 0.56 * smooth(-0.37, 0, age) : 0;
+      const lift = (0.027 + 0.085 * ripple * ripple + 0.19 * p.snap) * (1 - p.limp) + crack + tear;
       this.plates[j]!.rotation.set(lift * 0.28, -d * lift, 0);
+      if (this.stage >= 3 && age >= 0) this.shed(j, age);
     }
   }
 
@@ -249,8 +345,10 @@ export class QueenBody {
     const head = this.spine[0]!;
     const x = (0.79 + 1.2 * sin(t * 1.047)) * (1 - snap) * (1 - limp);
     // (dead, her head comes down short of the cars)
-    const y = mixN(mixN(-9, 23.7, raised), 2.2, limp);
-    const z = mixN(4 + 1.5 * raised, 11, limp);
+    // The hunt anchors her to the riverbed. Settle the back at the surface.
+    const water = this.wet.value > 0 ? this.waterDepth : 0;
+    const y = mixN(mixN(-9, 23.7, raised), water + 0.15, limp) + 1.3 * sin(Math.PI * limp);
+    const z = mixN(4 + 1.5 * raised, 5, limp);
     // the hinge that puts her teeth on the mark, her head down over the edge of the roof
     const c = cos(BITE_PITCH);
     const s = sin(BITE_PITCH);
@@ -259,17 +357,26 @@ export class QueenBody {
     this.mandible.rotation.x = shut + p.jaw;
     for (let i = 0; i < count; i++) {
       const b = this.spine[i]!;
-      const wave = sin(i * 0.68 - t * 2.094) * (1 - limp);
+      const beat = crest(t, i);
+      const wave = -sin(beat) * (1 - limp);
       const watch = 0.16 + 0.137 * raised + 0.055 * wave;
       const crane = watch - 2.42 * smooth(-0.45, 4.9, i) + 0.96 * smooth(4.8, 9.4, i) - 0.58 * smooth(9.6, 14, i);
       const strike = BITE_PITCH - 1.97 * smooth(0.15, 6.6, i);
-      const lying = 0.12 - 1.7 * smooth(1, 9, i);
-      const a = mixN(mixN(crane, strike, snap), lying, limp) - p.toss * (1 - smooth(0, 9, i));
-      const yaw = (0.5 + 0.13 * wave) * (1 - snap) * (1 - limp) + 0.16 * sin(i * 0.5) * max(snap, limp);
+      // The head rolls free first. Unwind along the river in a broad S,
+      // leaving the last turns of the tail gripping until the end.
+      const release = smooth(i * 0.018, 0.61 + i * 0.014, limp);
+      const lying = 0.085 * cos(i * 0.58) - 0.023;
+      const a = mixN(mixN(crane, strike, snap), lying, release) - p.toss * (1 - smooth(0, 9, i));
+      const standing = (0.5 + 0.13 * wave) * (1 - snap) + 0.16 * sin(i * 0.5) * snap;
+      const yaw = mixN(standing, 1.55 + 0.81 * sin(i * 0.48 + 0.36), release);
       b.rotation.set(a, yaw, 0.09 * wave + limp * 0.5 * (1 - smooth(0, 8, i)), 'YXZ');
       this.tangent.set(0, 0, 1).applyQuaternion(b.quaternion);
-      // A lateral travelling bend shows the flank on the raised neck.
-      this.tangent.x += 0.29 * raised * (1 - snap) * (1 - limp) * sin(i * 0.65 - 0.55);
+      // The skull finds its mark first. The lower coils continue to carry
+      // weight through the strike. The chain never stretches between them.
+      const load = raised * (1 - limp) * smooth(0, 3, i);
+      const heave = load * (1 - snap * (1 - 0.6 * smooth(3, 10, i)));
+      this.tangent.x -= heave * (0.37 * sin(beat + 0.55) + 0.067 * sin(2 * beat));
+      this.tangent.z += 0.115 * heave * cos(beat);
       this.tangent.normalize();
       if (i) b.position.copy(this.spine[i - 1]!.position).addScaledVector(this.previous.add(this.tangent).normalize(), -pitch);
       this.previous.copy(this.tangent);
@@ -293,15 +400,22 @@ export class QueenBody {
       const m = d * bore;
       // (behind the last roof she is down on the track)
       const drop = smooth(p.end - 1, p.end + 7, m) * (p.over + 2.9);
-      const y = mixN(chin, 2.2, smooth(0, 3, i)) + (p.over * smooth(1, 5, i) - drop) / bore + 0.22 * sin(i * 0.7 - t * 3.4) * smooth(1, 5, i);
-      // (the neck curves out to where the hinge has gone, and back to the line)
-      const x = (0.5 * p.bend * m * m) / bore - mouth * sin(look) * 1.25 * (1 - smooth(1, 7, i)) + 0.3 * sin(i * 0.55 - t * 2.3) * smooth(0, 6, i);
-      this.spine[i]!.position.set(x, y, -d);
+      const beat = crest(t, i);
+      const load = smooth(1, 5, i) * (1 - limp);
+      const y = mixN(chin, 2.2, smooth(0, 3, i)) + (p.over * smooth(1, 5, i) - drop) / bore + 0.23 * cos(beat) * load;
+      // Follow a circular rail arc. Measure the sway across the local track,
+      // so the tail still follows the last car on a bend.
+      const turn = p.bend * m;
+      const arc = Math.abs(turn) > 1e-5;
+      const x = arc ? d * (1 - cos(turn)) / turn : 0;
+      const z = arc ? -d * sin(turn) / turn : -d;
+      const sway = -mouth * sin(look) * 1.25 * (1 - smooth(1, 7, i)) - 0.53 * sin(beat) * load;
+      this.spine[i]!.position.set(x + cos(turn) * sway, y, z + sin(turn) * sway);
     }
     for (let i = 1; i < count; i++) {
       const b = this.spine[i]!;
       this.tangent.subVectors(this.spine[i - 1]!.position, this.spine[min(count - 1, i + 1)]!.position).normalize();
-      b.rotation.set(-Math.asin(this.tangent.y), Math.atan2(this.tangent.x, this.tangent.z), 0.12 * sin(i * 0.5 - t * 1.7), 'YXZ');
+      b.rotation.set(-Math.asin(this.tangent.y), Math.atan2(this.tangent.x, this.tangent.z), -0.135 * sin(crest(t, i) - 0.3) * (1 - limp), 'YXZ');
     }
   }
 }

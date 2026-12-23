@@ -100,7 +100,7 @@ function reserve(m: MeshBuilder): void {
   }
 }
 
-export function bellFront(d: Dresser, m: MeshBuilder, wins: WindowSpec[], width: number, deck: number, floor: number, stepW: number): void {
+export function bellFront(d: Dresser, m: MeshBuilder, wins: WindowSpec[], width: number, deck: number, floor: number, stepW: number, steps: { y: number; to: number }[]): void {
   const post = postLines(width).filter(x => x < 0).at(-1)!;
   // The rail is 16 m from the porch camera and 31 m from the street spawn.
   // Cull this whole group before the rest of the street comes into view.
@@ -118,8 +118,8 @@ export function bellFront(d: Dresser, m: MeshBuilder, wins: WindowSpec[], width:
     put(m, -5.5, 1.34, -9.35, 1.02, () => reserve(m));
     const rail = m.xf(2.15, 0, 4.3);
     put(m, 2.15, d.ground.heightAt(rail.x, rail.z) - rail.y + 1.065, 4.3, 0, () => lariat(m));
-    // The two worn board edges, following the existing step and deck.
-    for (const [z, y] of [[deck + 0.375, floor * 0.52], [deck + 0.04, floor]] as const) {
+    // The worn board edges, following the treads and the deck.
+    for (const [z, y] of [...steps.map((t) => [t.to + 0.03, t.y] as const), [deck + 0.04, floor] as const]) {
       const edge = stepW / 2 - 0.06;
       pane(m, -edge, edge, y - 0.023, y, z + 0.003, 0xc17630, 0xffce6f);
       quad(m, [-edge, y, z], [edge, y, z], [edge, y + 0.006, z - 0.067], [-edge, y + 0.006, z - 0.067], 0xffbf56, 0xffcf83, 0xd48849, 0xc67d47);

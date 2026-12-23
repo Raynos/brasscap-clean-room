@@ -620,7 +620,10 @@ export function waterTower(d: Dresser, x: number, z: number, yaw = 0.3): void {
       d.post(x + sx * r * c + sz * r * s, y + y0, z - sx * r * s + sz * r * c, 0.2, len);
     }
   }
-  d.post(x, y + 7.5, z, 1.85, 4.6);
+  d.post(x, y + 7.5, z, 1.85, 3.25);
+  // its roof is a cone, not a drum's lid
+  const ring = Array.from({ length: 12 }, (_, i): [number, number, number] => [Math.cos((i / 6) * Math.PI) * 1.95, 10.72, Math.sin((i / 6) * Math.PI) * 1.95]);
+  d.hull(x, z, yaw, y, [...ring, [0, 12, 0]]);
 }
 
 export function windmill(d: Dresser, x: number, z: number): void {
