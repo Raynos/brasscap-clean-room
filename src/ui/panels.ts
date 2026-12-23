@@ -497,6 +497,7 @@ export class Panels {
   // per-panel state
   private selBag = -1;
   private selSlot: EquipSlot | null = null;
+  private tryOn: string | null = null;
   riderCanvas?: HTMLCanvasElement;
   private cTab: 'gear' | 'skills' | 'records' = 'gear';
   private selRec: RecordSection | null = null;
@@ -832,6 +833,8 @@ export class Panels {
         this.selBag = Number(key);
         break;
       case 'character':
+        this.tryOn = null;
+        this.compareSlot = null;
         if (this.cTab === 'records') this.selRec = key as RecordSection;
         else this.selSlot = key as EquipSlot;
         break;
@@ -857,6 +860,7 @@ export class Panels {
     if (tab === 'active' || tab === 'available' || tab === 'done') this.qTab = tab;
     if (tab === 'gear' || tab === 'skills' || tab === 'records') {
       this.cTab = tab;
+      this.tryOn = null;
       this.selSlot = null;
       this.selRec = null;
     }
@@ -872,6 +876,7 @@ export class Panels {
   }
 
   private resetTransient(): void {
+    this.tryOn = null;
     this.compareSlot = null;
     this.selBag = -1;
     this.selSlot = null;
@@ -884,6 +889,7 @@ export class Panels {
   }
 
   private show(fresh: boolean): void {
+    this.snack.classList.remove('on');
     this.render(true);
     this.body.classList.remove('swap');
     void this.body.offsetWidth;
@@ -924,7 +930,7 @@ export class Panels {
   /** Cancel: close the topmost thing. */
   private back(): void {
     const portrait = this.layout() === 'portrait';
-    if (portrait && this.hasSelection()) {
+    if ((this.mode === 'character' && this.tryOn) || (portrait && this.hasSelection())) {
       this.deselect();
       this.deps.play('ui_click');
       return;
@@ -957,6 +963,8 @@ export class Panels {
   }
 
   private clearSelection(): void {
+    this.tryOn = null;
+    this.compareSlot = null;
     this.selBag = -1;
     this.selSlot = null;
     this.selRec = null;
@@ -969,6 +977,12 @@ export class Panels {
   }
 
   private deselect(): void {
+    if (this.mode === 'character' && this.tryOn) {
+      this.tryOn = null;
+      this.compareSlot = null;
+      this.render(false);
+      return;
+    }
     this.clearSelection();
     const split = this.body.querySelector('.pn-split');
     if (this.layout() !== 'portrait' || !split) {
@@ -1132,8 +1146,18 @@ export class Panels {
 
       // ---- character
       case 'slot':
+        this.tryOn = null;
         this.pick(() => (this.selSlot = arg as EquipSlot), this.selSlot === arg);
         return;
+      case 'try': {
+        const def = getDef(arg);
+        if (!this.selSlot || !def || !slotsFor(def).includes(this.selSlot) || !st.save.bags.some(b => b.id === arg)) return;
+        this.tryOn = arg;
+        this.compareSlot = null;
+        this.deps.play('ui_click');
+        this.render(false);
+        return;
+      }
       case 'rec':
         this.pick(() => (this.selRec = arg as RecordSection), this.selRec === arg);
         return;
@@ -1416,6 +1440,7 @@ export class Panels {
       this.deps.play('ui_equip');
       this.flash(`Equipped ${getDef(id)?.name ?? id}`);
       if (this.mode === 'bags') this.selBag = -1;
+      if (this.mode === 'character') this.clearSelection();
     } else {
       const lvl = reqLevel(getDef(id)!);
       const why = { unknown: 'Unknown item', 'not-equippable': "That can't be worn", 'wrong-slot': "That doesn't go there", level: `Requires level ${lvl}`, 'not-in-bags': 'Not in your saddlebags', 'bags-full': 'Your saddlebags are full', empty: 'Nothing there' }[r.reason];
@@ -1683,7 +1708,7 @@ export class Panels {
       const drop =
         def.type === 'item' && def.kind === 'quest'
           ? ''
-          : `<button type="button" class="pb ico ghost" data-act="drop" data-arg="${this.selBag}" aria-label="Drop">${icon('trash')}</button>`;
+          : `<button type="button" class="pb ghost" data-act="drop" data-arg="${this.selBag}">Drop</button>`;
       if (def.type === 'item') {
         const usable = def.kind === 'consumable' || BAG_UPGRADE_SLOTS[def.id] !== undefined;
         const lbl = BAG_UPGRADE_SLOTS[def.id] !== undefined ? 'Fit to saddle' : 'Use';
@@ -1696,7 +1721,7 @@ export class Panels {
             drop +
             slots.map((sl) => `<button type="button" class="pb ${sl === slot ? 'pri' : ''} grow" data-act="equip" data-arg="${def.id}|${sl}" ${lock ? 'disabled' : ''}>Equip ${SLOT_NAME[sl].replace('Ranged ', '')}</button>`).join('');
         } else {
-          foot = drop + `<button type="button" class="pb pri grow" data-act="equip" data-arg="${def.id}" ${lock ? 'disabled' : ''}>${lock ? `Level ${reqLevel(def)} needed` : 'Equip'}</button>`;
+          foot = drop + `<button type="button" class="pb pri grow" data-act="equip" data-arg="${def.id}" ${lock ? 'disabled' : ''}>${lock ? `Level ${reqLevel(def)} needed` : def.type === 'gear' ? 'Wear' : 'Equip'}</button>`;
         }
       }
     }
@@ -1759,8 +1784,24 @@ export class Panels {
   private charHtml(): string {
     const st = this.deps.state;
     const eq = st.save.equipped;
-    const portrait = `<button type="button" class="ch-portrait" aria-label="Turn your rider and mare"><canvas></canvas><span>Drag to turn</span></button>`;
+    const preview = this.tryOn && st.save.bags.some(b => b.id === this.tryOn) ? getDef(this.tryOn) : undefined;
+    const slot = this.compareSlot ?? this.selSlot;
+    const trial = preview && slot && slotsFor(preview).includes(slot);
+    const attrs = trial ? ` data-preview="${preview.id}" data-slot="${slot}"` : '';
+    const portrait = `<button type="button" class="ch-portrait" aria-label="Turn your rider and mare"><canvas${attrs}></canvas><span>Drag to turn</span></button>`;
     const upright = this.layout() === 'portrait';
+    if (trial) {
+      const locked = reqLevel(preview) > st.level;
+      const wear = preview.type === 'gear' ? 'Wear' : slot === 'ranged2' ? 'Equip II' : slot === 'ranged' ? 'Equip I' : 'Equip';
+      return this.split({
+        cls: 'char trying',
+        list: upright ? '' : portrait,
+        detail: (upright ? portrait : '') + this.itemCard(preview, { compare: slot }),
+        key: 'try-' + preview.id,
+        foot: `<button type="button" class="pb ghost" data-act="deselect">Back</button>
+          <button type="button" class="pb pri grow" data-act="equip" data-arg="${preview.id}|${slot}" ${locked ? 'disabled' : ''}>${locked ? `Level ${reqLevel(preview)} needed` : wear}</button>`,
+      });
+    }
     if (this.cTab === 'skills') return this.split({
       cls: 'char', list: this.skillsHtml(), empty: upright ? '' : portrait, detail: '', key: '',
     });
@@ -1811,10 +1852,10 @@ export class Panels {
         if (!d || !slotsFor(d).includes(s)) continue;
         const lock = reqLevel(d) > st.level;
         cands.push(
-          `<button type="button" class="row ${lock ? 'locked' : ''}" data-act="equip" data-arg="${d.id}|${s}" ${lock ? 'disabled' : ''}>${tile(d, { level: st.level })}<span class="rw-t"><b style="color:${RARITY_COLOR[d.rarity]}">${esc(d.name)}</b><small>${lock ? `Requires level ${reqLevel(d)}` : typeLine(d)}</small></span>${lock ? '' : headline(d, s, st)}</button>`,
+          `<button type="button" class="row" data-act="try" data-arg="${d.id}">${tile(d, { level: st.level })}<span class="rw-t"><b style="color:${RARITY_COLOR[d.rarity]}">${esc(d.name)}</b><small>${lock ? `Requires level ${reqLevel(d)}` : typeLine(d)}</small></span>${lock ? '' : headline(d, s, st)}</button>`,
         );
       }
-      detail += `<h5 class="pn-h">${def ? 'Swap for' : 'From your saddlebags'}</h5>${
+      detail += `<h5 class="pn-h">Compare from your saddlebags</h5>${
         cands.length ? `<div class="rows">${cands.join('')}</div>` : `<p class="pn-none">Nothing in your saddlebags fits here.</p>`
       }`;
     }

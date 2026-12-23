@@ -1469,6 +1469,15 @@ button.row:active {
 #ui.portrait .ch-portrait { height: clamp(205px, 30vh, 320px); margin-bottom: 10px; }
 #ui.landscape .ch-portrait span { inset-inline: auto 8px; }
 #ui.landscape .char.none .pn-detail > .pn-scroll { padding: 6px 10px; }
+#ui .char.trying .pn-list > .pn-scroll { mask-image: none; padding-block: 8px; }
+#ui.portrait .char.trying .pn-detail { height: 100%; max-height: 100%; border-radius: 0; }
+#ui.portrait .char.trying .pn-detail > .pn-scroll { flex: 1; }
+#ui.portrait .char.trying .pn-grab { display: none; }
+#ui.portrait .char.trying .ch-portrait { margin-top: 6px; height: clamp(180px, 33vh, 350px); }
+#ui .char.trying .pb { text-transform: none; }
+#ui.landscape .char.trying .pn-detail > .pn-scroll {
+  mask-image: linear-gradient(black calc(100% - 18px), transparent);
+}
 .ch-skills { margin-bottom: 16px; }
 .ch-skills h3, .ch-skills h4 { display: flex; align-items: center; gap: 10px; margin: 0; font: bold 19px Georgia, serif; }
 .ch-skills h3 { color: var(--brass-hi); padding: 8px 0; }
