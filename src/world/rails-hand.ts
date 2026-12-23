@@ -86,6 +86,35 @@ export const HAND_RAILS: RailSegment[] = [
   { id: 'hand-boot_hill-20', place: 'boot_hill', a: [111.7, 250.2, 183], b: [108.8, 250.2, 180.95], kind: 'fence', why: 'corner of the boot hill road, 70 m fall' },
   { id: 'hand-draw-10', place: 'draw', a: [108.2, 250.2, 180.8], b: [105.5, 250.2, 178.95], kind: 'fence', why: 'corner of the boot hill road, 70 m fall' },
   { id: 'hand-draw-11', place: 'draw', a: [105.5, 250.2, 178.95], b: [102.8, 250.15, 178.55], kind: 'fence', why: 'corner of the boot hill road, 70 m fall' },
+  // (and north from that corner, where he came round the end of the Draw's hand-draw-1)
+  { id: 'hand-draw-12', place: 'draw', a: [102.4, 250.15, 178.9], b: [102.4, 250.05, 174.2], kind: 'fence', why: 'edge west of the Draw, 60 m fall' },
+  { id: 'hand-draw-13', place: 'draw', a: [102.4, 250.05, 174.2], b: [99.9, 250, 172.8], kind: 'fence', why: 'edge west of the Draw, 60 m fall' },
+  { id: 'hand-draw-14', place: 'draw', a: [99.9, 250, 172.8], b: [97.6, 250, 171.1], kind: 'fence', why: 'edge west of the Draw, 60 m fall' },
+  { id: 'hand-draw-15', place: 'draw', a: [97.6, 250, 171.1], b: [95.9, 250.08, 169.9], kind: 'fence', why: 'edge west of the Draw, 60 m fall' },
+  // what the runs from the roads went over (tools/world/rims.ts): the bank north of the road east, from the Needles' 51 to
+  // the first rope (hand-needles-1)
+  { id: 'hand-needles-14', place: 'needles', a: [391.5, 248.6, 78.3], b: [393.3, 248.7, 75.6], kind: 'rope', why: 'rim north of the road east, 78 m fall' },
+  { id: 'hand-needles-15', place: 'needles', a: [393.3, 248.7, 75.6], b: [395.4, 248.85, 73.9], kind: 'rope', why: 'rim north of the road east, 78 m fall' },
+  { id: 'hand-needles-16', place: 'needles', a: [395.4, 248.85, 73.9], b: [398.5, 248.85, 73.5], kind: 'rope', why: 'rim north of the road east, 78 m fall' },
+  { id: 'hand-needles-17', place: 'needles', a: [398.5, 248.85, 73.5], b: [401.5, 249.05, 73.9], kind: 'rope', why: 'rim north of the road east, 78 m fall' },
+  { id: 'hand-needles-18', place: 'needles', a: [401.5, 249.05, 73.9], b: [404.1, 249.2, 73.3], kind: 'rope', why: 'rim north of the road east, 78 m fall' },
+  { id: 'hand-needles-19', place: 'needles', a: [404.1, 249.2, 73.3], b: [406.2, 249.15, 72.1], kind: 'rope', why: 'rim north of the road east, 78 m fall' },
+  { id: 'hand-needles-20', place: 'needles', a: [406.2, 249.15, 72.1], b: [408.2, 249.4, 71.2], kind: 'rope', why: 'rim north of the road east, 78 m fall' },
+  // (and the open yard between the Needles' 40 and 42)
+  { id: 'hand-needles-21', place: 'needles', a: [382.1, 248.95, 79.7], b: [385.6, 248.85, 79.7], kind: 'fence', why: 'rim beside a worked yard, 35 m fall' },
+  // (the ranch track, between the Lazy K's 47 and 48)
+  { id: 'hand-lazy_k-4', place: 'lazy_k', a: [432.9, 250.45, 226.8], b: [435.3, 250.45, 225.9], kind: 'fence', why: 'rim north of the Lazy K, 85 m fall' },
+  { id: 'hand-lazy_k-5', place: 'lazy_k', a: [435.3, 250.45, 225.9], b: [437.8, 250.45, 224.7], kind: 'fence', why: 'rim north of the Lazy K, 85 m fall' },
+  // (and west of it, over the cracks between 13, 14 and 15)
+  { id: 'hand-lazy_k-6', place: 'lazy_k', a: [400.9, 248.3, 274.6], b: [401.5, 248.35, 270.4], kind: 'fence', why: 'rim west of the Lazy K, 120 m fall' },
+  // (the open edge a run of seven seconds north of the coach road)
+  { id: 'hand-draw-16', place: 'draw', a: [193.3, 251.1, 162.9], b: [196.6, 251.2, 165], kind: 'rocks', why: 'edge over the Draw, 100 m fall' },
+  { id: 'hand-draw-17', place: 'draw', a: [196.6, 251.2, 165], b: [199.6, 251.05, 166.2], kind: 'rocks', why: 'edge over the Draw, 100 m fall' },
+  { id: 'hand-draw-18', place: 'draw', a: [199.6, 251.05, 166.2], b: [203.2, 251.25, 167.6], kind: 'rocks', why: 'edge over the Draw, 100 m fall' },
+  { id: 'hand-draw-19', place: 'draw', a: [201.9, 251.15, 166.9], b: [205.6, 251.1, 168.5], kind: 'rocks', why: 'edge over the Draw, 100 m fall' },
+  { id: 'hand-draw-20', place: 'draw', a: [205.6, 251.1, 168.5], b: [208.4, 251, 170.3], kind: 'rocks', why: 'edge over the Draw, 100 m fall' },
+  { id: 'hand-draw-21', place: 'draw', a: [208.4, 251, 170.3], b: [210.4, 250.5, 172.7], kind: 'rocks', why: 'edge over the Draw, 100 m fall' },
+  { id: 'hand-draw-22', place: 'draw', a: [210.4, 250.5, 172.7], b: [213.4, 249.9, 173.4], kind: 'rocks', why: 'edge over the Draw, 100 m fall' },
   // the Lazy K 17, 22 and 20
   { id: 'hand-lazy_k-2', place: 'lazy_k', a: [402.21, 248.14, 254.21], b: [402.64, 247.69, 255.86], kind: 'fence', why: 'rim of the Lazy K yard, 49 m fall' },
   { id: 'hand-lazy_k-3', place: 'lazy_k', a: [402.64, 247.69, 256.14], b: [402.71, 248.23, 258.21], kind: 'fence', why: 'rim of the Lazy K yard, 26 m fall' },

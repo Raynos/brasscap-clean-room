@@ -90,6 +90,44 @@ it.each([
   expect(wait(free)).toBe(false);
 });
 
+// The Judge: Wyrm Sign came up over quest 13, while the drifter was on the way to the Queen.
+it('nothing calls the drifter away from the end of the story, and what was asked for comes after it', () => {
+  const state = new PlayerState(newGame());
+  state.save.level = 20;
+  for (let i = 1; i <= 11; i++) state.save.quests[`mq${String(i).padStart(2, '0')}`] = { state: 'done', objective: 0, count: 0 };
+  const begun: string[] = [];
+  const h = Object.assign(Object.create(Happenings.prototype), {
+    g: { state, rpg: { quests: new QuestLog(state), region: 'sorrow' }, player: { pos: { x: 0, y: 0, z: 0 } } },
+    wanted: new Set(['hap_wyrm_sign']), forceAt: new Map(), readyAt: new Map(), manual: new Set(), run: null, time: 9999, nextAuto: 0,
+    busy: () => false, talking: () => false, carried: () => false, begin: (d: { id: string }) => (begun.push(d.id), true),
+  });
+  const comes = () => {
+    begun.length = 0;
+    for (let n = 0; n < 40; n++) (h.schedule(), (h.time += 3));
+    return begun[0];
+  };
+  const last = QUESTS.find((q) => q.id === 'mq12')!.objectives.length - 1;
+  expect(last).toBe(10);
+  state.save.quests.mq12 = { state: 'active', objective: last - 1, count: 0 };
+  expect(comes()).toBe('hap_wyrm_sign');
+  for (const [mq12, mq13] of [[['active', last]], [['ready', last + 1]], [['done', last + 1]], ...[0, 1, 2, 3, 4, 5].map((i) => [['done', last + 1], ['active', i]]), [['done', last + 1], ['ready', 6]]] as [string, number][][]) {
+    state.save.quests.mq12 = { state: mq12![0], objective: mq12![1], count: 0 } as never;
+    if (mq13) state.save.quests.mq13 = { state: mq13[0], objective: mq13[1], count: 0 } as never;
+    expect(comes(), `${mq12} ${mq13}`).toBeUndefined();
+  }
+  state.save.quests.mq13 = { state: 'done', objective: 6, count: 0 };
+  expect(comes()).toBe('hap_wyrm_sign');
+});
+
+it('a boss who is awake has the stage, one who sleeps or is dead has not', () => {
+  const on = (m: object, queen: unknown = null) => Happenings.stage({ story: { director: { scene: null } }, queen: { mob: queen }, mobs: { list: [m] } } as never);
+  expect(on({ def: { boss: true }, aggro: true, dead: false })).toBe(true);
+  expect(on({ def: { boss: true }, aggro: false, dead: false })).toBe(false);
+  expect(on({ def: { boss: true }, aggro: true, dead: true })).toBe(false);
+  expect(on({ def: {}, aggro: true, dead: false })).toBe(false);
+  expect(on({ def: {}, aggro: false, dead: false }, {})).toBe(true);
+});
+
 it('folds when it is walked away from, opens for whoever turns back, and is over for whoever does not', () => {
   const walk = (d: (t: number) => number, busy = false) => {
     const w = new PassedBy();

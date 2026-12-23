@@ -1023,9 +1023,12 @@ function picketFence(d: Dresser, pts: [number, number][], seed: number): void {
       y0,
     );
     // solid while it still stands
+    // (and nobody goes over it with the stick held: it stands a stride inside the rim, and from its top he cleared the rocks)
     bays.forEach(({ a, b, stakes }, k) => {
       const s = ((k + 0.5) / nc) * len;
-      if (decay(s) <= 0.55) d.solid(ax, az, yaw, y0, s, gy(s) + 0.55, 0, len / nc / 2, 0.6, 0.07, { a, b, rails: [], stakes });
+      if (decay(s) > 0.55) return;
+      d.solid(ax, az, yaw, y0, s, gy(s) + 0.55, 0, len / nc / 2, 0.6, 0.07, { a, b, rails: [], stakes });
+      d.guard(a, b);
     });
     run += len;
   }
