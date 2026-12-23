@@ -786,11 +786,19 @@
         if (g.horse.present && d < 14 && secs() - t0 < 45) {
           push(h.x - pl().x, h.z - pl().z);
           turn(Math.atan2(h.x - pl().x, h.z - pl().z), 0, 0.3);
-          if (d < 2.7) (still(), hands.tap('mount'));
+          if (d < 2.7) {
+            // once: the same key gets him down again
+            still();
+            hands.tap('mount');
+            await sleep(1300);
+          }
           await sleep(120);
           continue;
         }
-        if (secs() - t0 < 30 && Math.random() < 0.02) hands.tap('mount');
+        // no horse: whistle, and go after him on foot by the ground there is
+        if (Math.random() < 0.3) (hands.tap('mount'), await sleep(1300));
+        if (!g.horse.present || flat(g.horse.pos, pl()) > 14) await goto(() => ({ x: F.pos.x, y: F.pos.y, z: F.pos.z }), 4, { run: true, max: 5, dy: 5, until: () => at(id) !== oi || g.horse.mounted });
+        continue;
       }
       const [dx, dz] = [F.pos.x - pl().x, F.pos.z - pl().z];
       turn(Math.atan2(dx, dz), -0.1, 0.25);
