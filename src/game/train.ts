@@ -572,9 +572,9 @@ export class Train implements System {
 
   /** Pull the whistle cord. */
   pull(): void {
-    this.toWorld(this.loco, _v.set(...this.loco.model.stack!), _w);
+    this.toWorld(this.loco, _v.set(...this.loco.model.whistle!), _w);
     this.g.sound.cue('whistle', _w);
-    this.g.vfx.burst(_w.setY(_w.y - 0.6), { n: 14, speed: [2, 6], dir: _up, cone: 0.3, life: [0.6, 1.4], size: [0.3, 0.5], grow: 4, color: [1, 0.97, 0.94], alpha: 0.5, drag: 1.5, gravity: -1.2 });
+    this.g.vfx.burst(_w, { n: 14, speed: [2, 6], dir: _up, cone: 0.3, life: [0.6, 1.4], size: [0.22, 0.44], grow: 4, color: [1, 0.97, 0.94], alpha: 0.33, drag: 1.5, gravity: -1.2 });
   }
 
   // ------------------------------------------------------------------ frame
@@ -754,7 +754,7 @@ export class Train implements System {
     }
     // cylinder cocks: white steam low at the sides
     this.steamT -= dt;
-    if (this.steamT <= 0 && view < 120) {
+    if (ds > 0 && this.steamT <= 0 && view < 120) {
       this.steamT = 0.11;
       const side = Math.sin(this.wheel) > 0 ? 1 : -1;
       this.toWorld(loco, _v.set(side * 1.45, 0.57, 4.3), _w);
