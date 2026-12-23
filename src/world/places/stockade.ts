@@ -272,3 +272,84 @@ export function towerRoll(m: MeshBuilder, width: number) {
   }
   m.pop();
 }
+
+/** The whole stack is solid to 1.4 m. Give the waist-high shipping
+ * chest a continuous battered lid and a pale canvas wrap that reads
+ * from the yard as well as the gate. No loose prop pokes above cover. */
+export function freightChest(m: MeshBuilder) {
+  m.push().translate(0.1, 0.8, 0.04);
+  m.grainPush(1, 1, 0, 0);
+  for (let i = 0; i < 3; i++) {
+    const col = [0x74503d, 0x926042, 0x754b38][i];
+    slab(m, 0, 0.09 + i * 0.17, 0, 2.31, 0.169, 0.77, col, 'xXzZ');
+  }
+  slab(m, 0, 0.555, 0, 2.38, 0.087, 0.84, 0xad8256);
+  for (const z of [-1, 1]) {
+    slab(m, 0, 0.58, z * 0.423, 2.32, 0.016, 0.008, 0xe7c088);
+    for (const x of [-1.06, -0.51, 0.51, 1.06]) {
+      slab(m, x, 0.27, z * 0.39, 0.07, 0.52, 0.025, 0x383138);
+      for (const h of [0.07, 0.46]) slab(m, x, h, z * 0.408, 0.027, 0.027, 0.012, 0xaf8858);
+    }
+  }
+  m.grainPop();
+  // One patch of sun-bleached cloth folded over the rim. Raised
+  // edges catch the low sun at both ends of the yard.
+  slab(m, -0.17, 0.607, 0, 0.53, 0.016, 0.86, 0xc3ad79);
+  for (const z of [-1, 1]) {
+    const end = z * 0.431;
+    m.poly(
+      [
+        [-0.435, 0.613, end],
+        [0.095, 0.613, end],
+        [0.084, 0.32, end],
+        [-0.2, 0.27, end + z * 0.023],
+        [-0.445, 0.305, end],
+      ],
+      0xc6a76b,
+      0,
+      0,
+      true,
+    );
+    slab(m, -0.32, 0.468, z * 0.453, 0.037, 0.299, 0.005, 0x8c382a);
+  }
+  m.pop();
+}
+
+/** Hooves have exposed the lighter clay left of the freight.
+ * The scuffs are part of the static ground dressing, with no solid. */
+export function wornApproach(d: Dresser, cx: number, cz: number, r: number, a: number) {
+  const u = Math.cos(a),
+    v = Math.sin(a);
+  const x = cx + r * u,
+    z = cz + r * v;
+  const rng = new Rng(708);
+  d.place(x, z, Math.atan2(u, v), (m, y) => {
+    const pt = (s: number, t: number, rise = 0.018): V3 => [s, d.ground.heightAt(x + s * v + t * u, z - s * u + t * v) - y + rise, t];
+    const centre = (t: number) => -0.12 + 0.09 * Math.sin(t) - Math.max(0, t - 1) * 0.22;
+    let prev: V3[] = [];
+    for (let i = 0; i <= 22; i++) {
+      const t = 3.5 - i * 0.4;
+      const w = Math.min(1, i / 4, (22 - i) / 5);
+      const now = [-1, -0.6, 0.6, 1].map((s) =>
+        pt(centre(t) + s * rng.range(0.56, 0.8) * w, t + rng.range(-0.1, 0.1), Math.abs(s) === 1 ? -0.008 : 0.018),
+      );
+      const dirt = 0x824834,
+        clay = shade(0x996345, rng.range(0.94, 1.04));
+      if (i) {
+        quad(m, prev[0], prev[1], now[1], now[0], dirt, clay, clay, dirt);
+        quad(m, prev[1], prev[2], now[2], now[1], clay);
+        quad(m, prev[2], prev[3], now[3], now[2], clay, dirt, dirt, clay);
+      }
+      prev = now;
+    }
+    for (let i = 0; i < 18; i++) {
+      const t = 2.73 - 0.42 * i,
+        s = centre(t) + (i % 2 ? -1 : 1) * rng.range(0.07, 0.18);
+      // A short toe and a few small flakes, kicked to either shoulder.
+      m.poly([pt(s - 0.051, t, 0.027), pt(s + 0.055, t, 0.027), pt(s + 0.04, t - 0.11, 0.027), pt(s - 0.035, t - 0.13, 0.027)], 0x804632);
+      const edge = centre(t) + (i % 2 ? 1 : -1) * rng.range(0.52, 0.86);
+      const [px, py, pz] = pt(edge, t, 0);
+      stone(m, px, py, pz, rng.range(0.06, 0.18), 0.074, 0.092, 0.2, rng.pick([0x965637, 0xab6843, 0xca955a]));
+    }
+  });
+}

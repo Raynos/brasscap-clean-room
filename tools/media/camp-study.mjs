@@ -79,7 +79,7 @@ async function inside(p, shot) {
       12.6,
       -0.72,
       [
-        ['crates', 270.6, 262],
+        ['crates', 269.76, 261.01],
         ['coach', 275.8, 275.6],
         ['tent', 266.6, 259.8],
         ['still', 256.6, 262.6],
@@ -106,7 +106,7 @@ async function inside(p, shot) {
     const info = await p.eval('insideCamp(' + JSON.stringify(site) + ')', 90000);
     console.log(JSON.stringify(info));
     await shot(site[0] + '-entry');
-    for (const key of ['yard', 'exit', 'flank']) {
+    for (const key of ['yard', 'cover', 'exit', 'flank']) {
       await p.eval('MEDIA.A.clear(); takeCamp("' + key + '")', 90000);
       await shot(site[0] + '-' + key);
     }
@@ -127,8 +127,14 @@ async function installSurvey() {
     const u = Math.cos(a),
       v = Math.sin(a);
     const pt = (side, h, dist) => new V(x + side * v + dist * u, y + h, z - side * u + dist * v);
+    // Look back from the fire side so the stack's top and the ground
+    // between it and the gate are both visible.
+    const [cx, cz] = kit[0].slice(1);
+    const face = { narrows: 0.3, widows_bend: -0.85, gate_rock: 1.9 - Math.PI }[name];
+    const nearCover = new V(cx + Math.sin(face) * 5.6 + Math.cos(face) * 1.55, y + 2.35, cz + Math.cos(face) * 5.6 - Math.sin(face) * 1.55);
     const views = {
-      entry: [pt(0, 2.2, r + 7.6), pt(0, 1.45, r - 4), pt(0, 0, r + 4.4)],
+      entry: [pt(0, 2.2, r + 7.6), pt(0, 1.45, r - 4), pt(0, 0, r + (name === 'widows_bend' ? 1.85 : 4.4))],
+      cover: [nearCover, new V(cx, y + 0.9, cz).lerp(nearCover, 0.29), pt(0, 0, r - 5)],
       yard: [pt(0, 2.1, r - 0.7), pt(0, 1.1, 0), pt(0, 0, r - 3.5)],
       exit: [pt(0, 2.05, 1.6), pt(0, 1.3, r), pt(0.4, 0, 4.5)],
       flank: [pt(-7.5, 2.35, 3.2), pt(5, 1.1, 3.9), pt(-4.6, 0, 3.3)],

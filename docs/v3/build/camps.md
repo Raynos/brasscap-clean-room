@@ -30,17 +30,17 @@ The capture skips the opening to keep its storm out of the late save.
 ## Checks and limits
 
 All 136 original solids, keep-outs and 429 log and spike transforms match
-the old survey, including the gaps. The test fixes the ground height so a
+the old survey in the exterior pass. The test fixes the ground height so a
 rebake cannot move its reference. The baked comparison also matched.
-There are no new colliders or spawn changes. The new decoration supplies
-no cover. Town owns the rays through fences.
+There are no new colliders or spawn changes. Town owns the rays through
+fences. The later gate adjustment below moved one box.
 
 At the Narrows the bank of red slabs reads lower than the painting.
 The existing outer pikes overlap the kindling from some angles. The
 fixed camera can fade part of a rail or tower leg on its sightline,
 as it did before. Check the sightlines again in the merged game.
 
-## Inside the gates, seventh build
+## Inside the gates
 
 [Simulated phone survey](choices/camps/inside-simulated.jpg). Rows are
 Narrows, Bend and Gate Rock. Columns run from the approach into the fight,
@@ -48,25 +48,28 @@ across the yard and back out. The two fight views stage the four guards
 at the positions in spawns.ts. The approach and return isolate the gate.
 Run `node tools/media/camp-study.mjs yard --inside` to repeat.
 
-The pale hand marks the entrance at every site. The reverse face is blank.
-Inside, the fire against the orange slit of the tent draws the eye first.
-At Gate Rock the bright tunnel rim pulls left. The right-hand powder tarp
-reads from across the yard. Only the Bend clearly shows its crate stack
-while approaching. The Narrows powder boxes look useful but are too low.
+[Revised yards, simulated phone](choices/camps/inside-after-simulated.jpg).
+The second column now looks straight at the freight. Pale canvas marks
+the lid where the original box stops a shot at 1.4 m. A red hand on the
+reverse of the entrance sign marks the exit. The fire and tent still
+pull the eye into the yard. Gate Rock's bright tunnel competes on the
+left. Narrows powder stays low and dark since it offers little cover.
 
-| Site | Clear offsets | Chest behind crates | Head behind crates |
+| Camp | Clear lines before → after | Yard triangles | Draws |
 |---|---:|---:|---:|
-| Narrows | 20 | 4/4 | 0/4 |
-| Widow's Bend | 6 | 4/4 | 0/4 |
-| Gate Rock | 20 | 4/4 | 0/4 |
+| Narrows | 20 → 20 | 28,500 | 4 |
+| Widow's Bend | 6 → 20 | 25,520 | 1 |
+| Gate Rock | 20 → 20 | 29,979 | 2 |
 
-The offsets are player capsule centres, sampled every 10 cm through a
-5 m straight sweep. The Bend clears only 0.7 to 0.2 m left of centre.
-The crate collider at 270.51, 262.30 blocks the middle and right.
-All four standing positions see the player 3.5 m inside each gate.
+A worn patch marks the dirt through Bend. Moving the loot stack 1.37 m
+from (270.51, 262.30) to (269.60, 261.28) clears the middle and right.
+The baked survey matched all other solids, stake positions and lamps.
+The test sweeps a player capsule 5 m through the gate every 10 cm from
+0.7 m left to 1.2 m right. The live survey includes Paint's bank.
 
-The cover check counts first hits on the named object from the four
-posts at 1.45 m to a standing spot behind it at 1.15 and 1.65 m.
-It picks the best sampled spot still inside the wall. These are static
-sightlines, not hit rates. Narrows powder blocks zero of four at either
-height. Gate Rock powder blocks four at chest height and none at head.
+All four guards see the player 3.5 m inside each gate. From their posts
+at 1.45 m, all four lines to the best sampled spot behind each stack hit
+the freight first at chest height (1.15 m). No line hits it at head
+height (1.65 m). The Narrows powder boxes stop zero of four lines at
+either height. Gate Rock powder stops four at chest height. The survey
+measures static cover. Moving enemies can still flank the player.
