@@ -10,7 +10,7 @@ import { CROWE } from './marks';
 import { SceneSet } from './set';
 import { MINE } from './wakes';
 
-const v = new THREE.Vector3(), w = new THREE.Vector3();
+const v = new THREE.Vector3(), w = new THREE.Vector3(), intoArmor = new THREE.Matrix4();
 
 export class CroweSet extends SceneSet {
   private readonly miners: Actor[] = [];
@@ -18,6 +18,7 @@ export class CroweSet extends SceneSet {
   private boss!: Actor;
   private sam!: Actor;
   private steam!: Steam;
+  private shine!: THREE.Mesh;
   private keyLight!: ReturnType<SceneSet['lamp']>;
   private next = 0;
   private side = 1;
@@ -45,7 +46,9 @@ export class CroweSet extends SceneSet {
     this.boss.anim.play('crowe_steam');
     this.boss.update(0);
     this.add(boiler(), this.boss.anim.acting!.marks.boiler);
-    this.add(visor(), this.boss.human.sockets.head);
+    const helm = visor();
+    this.add(helm.mask, this.boss.human.sockets.head);
+    this.shine = helm.shine;
     this.spaces.set('visor', this.boss.human.sockets.head);
     this.steam = new Steam();
     this.add(this.steam.mesh);
@@ -77,6 +80,18 @@ export class CroweSet extends SceneSet {
     light.light.intensity = winch ? 2.45 : picks ? 0.33 : 0.69;
     if (picks) this.miners.forEach((a, i) => a.anim.scrub('miner_stop_' + (i + 1), t / 3.1));
     this.boss.anim.scrub('crowe_steam', t / 12);
+    // The cylinder turns with his head. The reflected lamp stays put.
+    this.shine.visible = now >= this.cut(2) && now < this.cut(3);
+    if (this.shine.visible) {
+      const head = this.boss.human.sockets.head;
+      const axis = this.spaces.get('armor')!;
+      v.set(0, 0, 1);
+      head.localToWorld(v);
+      v.sub(head.getWorldPosition(w));
+      axis.updateWorldMatrix(true, false);
+      v.transformDirection(intoArmor.copy(axis.matrixWorld).invert());
+      this.shine.rotation.y = THREE.MathUtils.clamp(-0.5 * Math.atan2(v.x, v.z), -0.062, 0.062);
+    }
     const anim = this.sam.anim;
     if (anim.acting?.name !== 'sam_winch') anim.play('sam_winch');
     anim.scrub('sam_winch', t / 12);
