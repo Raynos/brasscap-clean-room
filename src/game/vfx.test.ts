@@ -26,6 +26,19 @@ function stage() {
 }
 
 describe('the Queen’s wake', () => {
+  it.each([0.01, 0.58, 1])('takes one wet drop from the same budget at strength %s', k => {
+    const jaw = new THREE.Vector3(3, 4, 0);
+    for (const wet of [true, false]) {
+      const { fx } = stage();
+      fx.queenWake(at, wet, k, jaw);
+      const drops = fx['ps'].filter(p => p.shape === 'drop' && p.life > 0);
+      expect(drops).toHaveLength(wet ? Math.ceil(11 * k) : 0);
+      const drip = drops.filter(p => p.x === jaw.x && p.y === jaw.y && p.z === jaw.z);
+      expect(drip).toHaveLength(wet ? 1 : 0);
+      if (wet) expect(drip[0].vy).toBeLessThan(0);
+      expect(jaw.toArray()).toEqual([3, 4, 0]);
+    }
+  });
   it.each([true, false])('shares the batch and leaves no bullet marks (wet = %s)', wet => {
     const { fx, step, scene, count } = stage();
     fx.queenWake(at, wet, 0);
