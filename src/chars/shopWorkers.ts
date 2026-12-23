@@ -81,7 +81,7 @@ export class ShopWorkers {
         built = true;
       }
       person.root.visible = true;
-      if (!fighting) person.anim.update(dt);
+      if (!fighting) person.anim.update(dt, eye);
     }
   }
 }

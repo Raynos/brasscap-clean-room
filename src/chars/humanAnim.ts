@@ -843,7 +843,7 @@ export class HumanAnim {
     this.stations ??= new Map();
     let station = this.stations.get(job);
     if (!station) {
-      station = new TownWork(job, this.human);
+      station = new TownWork(job, this.human, this.seed);
       this.stations.set(job, station);
     } else this.human.root.add(station.group);
     station.spot = spot;
@@ -926,7 +926,7 @@ export class HumanAnim {
     this.scarf.kick(-k, 0);
   }
 
-  update(dt: number): void {
+  update(dt: number, visitor?: THREE.Vector3): void {
     const rig = this.rig;
     const rot = rig.rot;
     const off = rig.off;
@@ -1348,7 +1348,7 @@ export class HumanAnim {
     }
     rot[B.hips * 3 + 1] += spin;
 
-    this.work?.pose(dt, mv);
+    this.work?.pose(dt, mv, visitor);
     if (this.work?.seat) {
       chair = this.work.job === 'paper' ? 'sit' : 'sit_cards';
       sitting = 1;

@@ -124,6 +124,71 @@ for (const [job, surfaceHeight, face] of [
   expect(miss).toBeLessThan(.02);
 });
 
+const atWork = { sweep:0, crate:0, wipe:1.09, smoke:1.1, paper:.475, hammer:.92, saw:.92, pump:1.21, cards:.768, horse:0 };
+
+for (const job of JOBS) it(job + ' pauses between strokes and returns with both hands on the job', { timeout: 30000 }, () => {
+  const h = buildHumanoid(lookFor(job === 'paper' ? 'townswoman_b' : 'townsman_b'), 17);
+  h.root.scale.setScalar(1);
+  const a = new HumanAnim(h);
+  a.seed = 3.7;
+  a.workAt({ job, position:{x:2,y:0,z:-3}, facing:.79, surfaceHeight:atWork[job], clearance:.5 });
+  const w = a['work']!;
+  const clock = w['wait'];
+  expect(clock).toBeGreaterThan(6);
+  w['wait'] = 0;
+  w.phase = .85;
+  const hand = new Vector3(), foot = new Vector3(), first = new Vector3();
+  let gap = 0, slip = 0, peak = 0, held = 0, change = 0;
+  for (let frame=0; frame<225; frame++) {
+    a.update(1/60);
+    const at = (o: typeof h.sockets.handL) => h.root.worldToLocal(o.getWorldPosition(hand));
+    gap = Math.max(gap, at(h.sockets.handR).distanceTo(w.right), at(h.sockets.handL).distanceTo(w.left));
+    h.rig.bones[B.footR].getWorldPosition(foot);
+    if (!frame) first.copy(foot);
+    slip = Math.max(slip, first.distanceTo(foot));
+    if (w.phase === 0) {
+      held++;
+      peak = Math.max(peak, Math.abs(h.rig.rot[3*B.head+1]));
+      if (job === 'horse' && frame%10 === 0) {
+        h.root.updateMatrixWorld(true);
+        const from = w.tool.getWorldPosition(hand);
+        const dir = new Vector3(0,0,1).transformDirection(w.tool.matrixWorld);
+        const hit = new Raycaster(from,dir).intersectObject(w.horse!.root,true)[0];
+        expect(hit).toBeDefined();
+        expect(Math.abs(hit!.distance - .078)).toBeLessThan(.02);
+      }
+    }
+    if (held && w['pause'] < 0) { change = w.phase; break; }
+  }
+  if (process.env.MOTION) console.log(job + ' pause', {gap,slip,peak,held,change});
+  expect(held).toBeGreaterThan(65);
+  expect(change).toBeGreaterThan(0);
+  expect(w['wait']).toBeGreaterThan(12);
+  expect(peak).toBeGreaterThan(.12);
+  expect(gap).toBeLessThan(.02);
+  expect(slip).toBeLessThan(.002);
+});
+
+it('the dealer looks toward an arrival on either side, then finishes the visit without another interruption', () => {
+  for (const side of [-1,1]) {
+    const h = buildHumanoid(lookFor('townsman_b'), 17);
+    const a = new HumanAnim(h);
+    a.seed = 7.4;
+    a.workAt({ job:'cards', position:{x:0,y:0,z:0}, facing:Math.PI/2, surfaceHeight:.768, clearance:.3 });
+    const w = a['work']!;
+    const visitor = new Vector3(3,0,side*3);
+    let turns = 0, last = false, peak = 0;
+    for (let i=0; i<600; i++) {
+      a.update(1/60,visitor);
+      if (w['pause'] >= 0 && !last) turns++;
+      last = w['pause'] >= 0;
+      peak = Math.max(peak, -side*h.rig.rot[B.head*3+1]);
+    }
+    expect(turns).toBe(1);
+    expect(peak).toBeGreaterThan(.36);
+  }
+});
+
 it('carries the load between stops without letting go', () => {
   const h = buildHumanoid(lookFor('townsman_b'), 17);
   const a = new HumanAnim(h);

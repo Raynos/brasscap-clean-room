@@ -1,11 +1,12 @@
 // Run with a muted headless WebGPU MEDIA_SESSION, Vite on 5311 and the world baked.
-// node tools/look/motion.mjs walk|stand|hit|rest|work|tall|seat|coach|anchor|talk [before-ref]
+// node tools/look/motion.mjs walk|stand|hit|rest|work|tall|seat|coach|anchor|beats|talk [before-ref]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
 
 const [series, ref = 'HEAD'] = process.argv.slice(2);
-const kind = series === 'tall' || series === 'anchor' ? 'work' : series;
+const beats = series === 'beats';
+const kind = beats || series === 'tall' || series === 'anchor' ? 'work' : series;
 const moments = {
   walk: ['push', 'walk', 'pass', 'jog', 'run', 'flight', 'turn', 'brake'],
   stand: ['0.5 s', '2 s', '4 s', '6 s', '8 s', '10 s', '12 s', '14 s'],
@@ -25,7 +26,7 @@ const out = 'docs/v3/build/choices/motion';
 mkdirSync(out, { recursive: true });
 mkdirSync('.shots/motion', { recursive: true });
 const snapshots = ['humanAnim', 'stride', 'hitClips'];
-if (series === 'tall' || series === 'anchor') snapshots.push('workTools', 'townWork');
+if (beats || series === 'tall' || series === 'anchor') snapshots.push('workTools', 'townWork');
 for (const name of snapshots) {
   const ts = execFileSync('git', ['show', ref + ':src/chars/' + name + '.ts'], { encoding: 'utf8' });
   // Rewriting the same comparison source can trigger a Vite reload mid-shot.
@@ -34,7 +35,7 @@ for (const name of snapshots) {
     .replaceAll("from '../render/", "from '/src/render/");
   if (!existsSync(file) || readFileSync(file, 'utf8') !== source) writeFileSync(file, source);
 }
-if (kind === 'seat' || kind === 'coach' || series === 'anchor') {
+if (kind === 'seat' || kind === 'coach' || beats || series === 'anchor') {
   // Use Town's actual slatted chair and saloon stool in the studio even
   // when the rooms have yet to land on this branch.
   const path = 'src/world/places/furniture.ts';
@@ -67,8 +68,8 @@ try {
     const after=await import('/src/chars/humanAnim.ts');
     const seated=kind==='seat'||kind==='coach';
     const voices=kind==='talk'&&await Promise.all([import('/src/chars/humanoid.ts'),import('/src/game/rpg/looks.ts')]);
-    const anchor=${series==='anchor'};
-    const fixtures=(seated||anchor) && await Promise.all([import('/.shots/motion/furniture.ts'),import('/src/world/props/town.ts'),
+    const anchor=${series==='anchor'}, beats=${beats};
+    const fixtures=(seated||anchor||beats) && await Promise.all([import('/.shots/motion/furniture.ts'),import('/src/world/props/town.ts'),
       import('/src/chars/build.ts'),import('/src/render/lit.ts'),import('/src/chars/humanoid.ts'),import('/src/chars/looks.ts'),
       import('/src/chars/sitting.ts')]);
     const tick=g.cam.update.bind(g.cam);
@@ -131,18 +132,20 @@ try {
       }
       if(kind==='work'){
         if(window.phone)M.cam({yaw:job==='horse'?-.65:2.35,pitch:job==='horse'?-.26:-.12});
-        if(anchor&&!old) {
+        if(beats||anchor&&!old) {
           const [room,town,build,lit]=fixtures,m=new build.MeshBuilder();
-          const surfaceHeight={smoke:1.035,cards:.768,wipe:1.09,hammer:.92,saw:.92}[job]??0;
+          const surfaceHeight={smoke:1.035,cards:.768,wipe:1.09,hammer:.92,saw:.92,paper:.475,pump:1.21}[job]??0;
+          if(job==='paper')town.bench(m,0,-.56,0);
           if(job==='wipe')room.put(m,0,0,.456,Math.PI,()=>room.bar(m,2.4));
           if(job==='smoke')town.hitchingPost(m,0,.395,0,2);
           if(job==='cards'){room.chair(m);room.put(m,0,0,.85,0,()=>room.roundTable(m))}
           if(job==='hammer'||job==='saw')room.put(m,0,0,.41,Math.PI,()=>room.counter(m,1.32,undefined,1,.8775));
-          if(surfaceHeight){chair=new A.THREE.Mesh(m.geometry(),lit.makeLit({rim:.25,grain:true}));g.gfx.scene.add(chair)}
+          if(surfaceHeight&&job!=='pump'){chair=new A.THREE.Mesh(m.geometry(),lit.makeLit({rim:.25,grain:true}));g.gfx.scene.add(chair)}
           a.workAt({job,position:p.pos,facing:0,surfaceHeight,clearance:.7});
         } else if(a.setJob)a.setJob(job);
         else a.play('work');
       }
+      if(beats&&!old){a.work.wait=0;a.work.phase=.85}
       const count=voices?(i%2?153:26):anchor?[30,39,40,50,84,49,42,52][i]:seated?60:kind==='walk'?[7,40,53,94,134,141,162,181][i]:
         kind==='stand'?[30,120,240,360,480,600,720,840][i]:
         kind==='rest'?[47,73,40,61,33,66,33,87][i]:
@@ -152,7 +155,8 @@ try {
         if(chair){chair.position.copy(p.pos);body.root.position.copy(p.pos);h.root.visible=body===h}
         h.root.rotation.y=0;
         h.root.position.copy(p.pos);
-        for(let j=1;j<=count;j++){
+        for(let j=1;j<= (beats&&!old?120:count);j++){
+          if(beats&&!old&&a.work.pause>=.82)break;
           if(kind==='walk'){
             a.speed=j<63?1.55:j<110?3.3:j<174?5.6:0;
             if(j>146&&j<=168)h.root.rotation.y+=.045;
@@ -165,7 +169,7 @@ try {
         h.root.updateMatrixWorld(true);
       };
       await M.step(1);
-      window.clean=()=>{a.setJob?.(null);a.sling?.update(body,false);chair?.removeFromParent();if(body!==h)body.root.removeFromParent();h.root.visible=true;pose=()=>{}};
+      window.clean=()=>{a.setJob?.(null);a.clearJobs?.();a.sling?.update(body,false);chair?.removeFromParent();if(body!==h)body.root.removeFromParent();h.root.visible=true;pose=()=>{}};
     };
     window.view=async phone=>{
       window.phone=phone;
@@ -177,7 +181,7 @@ try {
       } else if(phone)M.cam({yaw:seated?2.37:kind==='rest'?.72:kind==='work'?2.35:kind==='hit'?.36:.72,pitch:kind==='rest'?-.46:-.12});
       else {
         M.camFree();
-        const at=p.pos.clone();at.y+=seated?.79:.96;at.z+=seated?.19:kind==='work'?.35:kind==='hit'?-.57:0;
+        const at=p.pos.clone();at.y+=seated?.79:.96;at.z+=seated?.19:beats?.08:kind==='work'?.35:kind==='hit'?-.57:0;
         if(voices){at.y+=.26;at.z+=.18}
         const from=at.clone();from.x-=(voices?2.4:seated?3.15:kind==='hit'?5.8:kind==='work'?4.3:3.35)/(2*Math.tan(Math.PI*33/360));
         g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:33,fovTall:33,fixed:true,blend:0});
