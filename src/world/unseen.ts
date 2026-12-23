@@ -23,7 +23,7 @@ export function clear(h: HeightAt, ex: number, ey: number, ez: number, x: number
   const dx = ex - x;
   const dy = ey - y;
   const dz = ez - z;
-  const d = Math.hypot(dx, dy, dz);
+  const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
   if (d < SKIP * 3) return true;
   let eaves = true;
   for (let t = SKIP; t < d - SKIP; t += t < 40 || d - t < 40 ? 3 : 6) {
