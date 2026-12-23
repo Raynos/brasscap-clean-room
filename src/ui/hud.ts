@@ -176,6 +176,7 @@ export class Hud {
   readonly said: { t: number; kind: string; text: string }[] = [];
   private msgRev = -1;
   private bannerUp = false;
+  private bannerHeld = false;
   private bannerH!: HTMLElement;
   private bannerP!: HTMLElement;
   private readonly riderFx = el('div', 'rider-fx');
@@ -718,14 +719,22 @@ export class Hud {
     // what the HUD says: one thing at a time (messages-logic.ts). A talk, a fight and a full panel
     // are what it needs to know.
     const msg = this.messages;
-    msg.tick(dt, { talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0 });
+    msg.tick(dt, {
+      talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0,
+      // CSS animations run even while the GPU is preparing its first frame.
+      holdBanners: g.player.mode !== 'dead' && (this.boot.isConnected || g.story?.page.speaking),
+    });
     if (msg.rev !== this.msgRev) {
       this.msgRev = msg.rev;
       this.drawMessage();
     }
     // the banner fades over its last 0.75 s: the tracker (and the names and bubbles under it) wait
     // until it is gone, not nearly gone, so the two never cross
-    const up = msg.now?.kind === 'banner';
+    if (msg.bannersHeld !== this.bannerHeld) {
+      this.bannerHeld = msg.bannersHeld;
+      this.banner.classList.toggle('held', this.bannerHeld);
+    }
+    const up = msg.now?.kind === 'banner' && !this.bannerHeld;
     if (up !== this.bannerUp) {
       this.bannerUp = up;
       this.root.classList.toggle('bn', up);
