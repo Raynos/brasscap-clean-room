@@ -153,9 +153,10 @@ function kinds(d: Dresser): void {
 }
 
 function hangLadder(d: Dresser, l: Ladder, above = 1): void {
-  // the ladder stands a forearm in front of the climber
-  const lx = l.x + Math.sin(l.yaw) * 0.42;
-  const lz = l.z + Math.cos(l.yaw) * 0.42;
+  // the ladder stands a forearm in front of the climber, and off the mud where it leans on a wall of the houses
+  const out = l.id === 'front_roof' || l.id === 'back_roof' ? 0.35 : 0.42;
+  const lx = l.x + Math.sin(l.yaw) * out;
+  const lz = l.z + Math.cos(l.yaw) * out;
   const top = l.y1 + above;
   for (let y = l.y0; y < top - 0.01; y += 1) d.put(l.rope ? 'hh_rope_ladder' : 'hh_ladder', lx, y, lz, l.yaw, 1, 0.85 + 0.25 * hash1(y * 3.1 + l.x), Math.min(1, top - y));
 }
@@ -219,6 +220,9 @@ function shack(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: nu
   d.prism(cx, cz, 0, y, [[zf, shackRoof(dp, h, zf) - 0.08], [zf, shackRoof(dp, h, zf)], [zb, shackRoof(dp, h, zb)], [zb, h - 0.05], [dp / 2, h - 0.05]], -w / 2 - 0.2, w / 2 + 0.2, true);
 }
 
+/** The mud of a south face leans out at its foot: it stands this far back in the solid, so that a ladder is not sunk in it. */
+const SET = 0.12;
+
 /**
  * A block of the old houses: coursed sandstone, T-shaped doors, little square
  * windows, roof beams poking out under the parapet. Its roof is a terrace. Solid.
@@ -228,10 +232,10 @@ function block(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: nu
   const cx = (x0 + x1) / 2;
   const cz = (z0 + z1) / 2;
   const w = x1 - x0;
-  const dp = z1 - z0;
+  const dp = z1 - z0 - SET;
   d.place(
     cx,
-    cz,
+    cz - SET / 2,
     0,
     (m) => {
       // south face: doors, windows
@@ -263,15 +267,15 @@ function block(d: Dresser, x0: number, x1: number, z0: number, z1: number, y: nu
   // vigas under each floor line, and stones standing proud
   for (let st = 1; st <= storeys; st++) {
     const vy = y + (st / storeys) * h - 0.42;
-    for (let x = x0 + 0.7; x < x1 - 0.5; x += 1.25) d.put('hh_viga', x + 0.2 * (hash1(x * 3.3 + st) - 0.5), vy, z1, 0, 0.85 + 0.3 * hash1(x * 1.7 + seed), 0.8 + 0.3 * hash1(x + st));
+    for (let x = x0 + 0.7; x < x1 - 0.5; x += 1.25) d.put('hh_viga', x + 0.2 * (hash1(x * 3.3 + st) - 0.5), vy, z1 - SET, 0, 0.85 + 0.3 * hash1(x * 1.7 + seed), 0.8 + 0.3 * hash1(x + st));
   }
   const n = Math.round(w * h * 0.5);
   for (let i = 0; i < n; i++) {
     const sx = x0 + 0.5 + hash1(i * 2.3 + seed) * (w - 1);
     const sy = y + 0.2 + Math.floor(hash1(i * 5.9 + seed * 3) * (h / 0.3 - 1)) * 0.3;
-    d.put('hh_stone', sx, sy, z1, 0, 0.7 + 0.7 * hash1(i * 7.1), hash1(i * 3.3 + seed) > 0.5 ? 1.0 : 0.72);
+    d.put('hh_stone', sx, sy, z1 - SET, 0, 0.7 + 0.7 * hash1(i * 7.1), hash1(i * 3.3 + seed) > 0.5 ? 1.0 : 0.72);
   }
-  d.solid(cx, cz, 0, y, 0, h / 2, 0, w / 2, h / 2, dp / 2);
+  d.solid(cx, cz, 0, y, 0, h / 2, 0, w / 2, h / 2, (z1 - z0) / 2);
 }
 
 // ====================================================================== the rim and the chimney
