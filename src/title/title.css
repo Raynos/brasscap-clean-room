@@ -71,11 +71,6 @@
 .title-screen.answered .ts-who button:not(.picked) { opacity: 0.35; }
 .ts-who button.picked { border-color: var(--gold); background: rgba(110, 74, 24, 0.6); }
 
-.ts-wait { display: none; bottom: calc(env(safe-area-inset-bottom, 0px) + 5%); width: min(66vw, 300px); margin: 0 auto; text-shadow: 0 1px 5px #000; }
-.title-screen.answered.waiting .ts-wait { display: block; }
-.ts-wait div { height: 2px; margin-top: 10px; background: rgba(247, 233, 204, 0.24); overflow: hidden; }
-.ts-wait i { display: block; height: 100%; background: var(--gold); transform: scaleX(0); transform-origin: left; transition: transform 0.25s ease; }
-
 /* a phone on its side */
 @media (max-height: 480px) {
   .title-screen header { top: 7%; }
@@ -90,5 +85,5 @@
   .title-screen .ts-back { bottom: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ts-still, .ts-wait i { transition: none; }
+  .ts-still { transition: none; }
 }

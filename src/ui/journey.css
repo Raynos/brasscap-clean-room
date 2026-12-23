@@ -1,6 +1,9 @@
 /* Initial paint uses the game's own Main Street plate. Pull it away only
    when a real frame is on the canvas. The separate title owns .front. */
 #ui .boot.journey {
+  /* A new ride opens under the scene's black fade. Keep the ticket in
+     front until the handoff, without lifting the fade or starting a clock. */
+  z-index: 65;
   padding: calc(var(--st) + 7vh) calc(var(--sr) + 16px) calc(var(--sb) + 6vh) calc(var(--sl) + 16px);
   transition: opacity .45s ease;
 }
@@ -12,28 +15,6 @@
   text-shadow: 0 3px 0 #5a2214, 0 4px 15px #210c07;
 }
 #ui .journey h1 small { font-size: max(16px, .35em); opacity: 1; }
-.journey .foot {
-  box-sizing: border-box;
-  width: min(480px, 100%);
-  gap: 9px;
-  color: #fff2d6;
-  background: linear-gradient(165deg, #452616fa, #21130ff7);
-  border: 3px double #dcb571;
-  padding: 13px 18px;
-  box-shadow: 0 4px 20px #170c0870;
-}
-.journey .msg {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 10px;
-  width: 100%;
-  font: bold 17px/1.2 Georgia, serif;
-  letter-spacing: .02em;
-}
-.journey .msg::after { content: attr(data-percent); color: #ffdc95; font-variant-numeric: tabular-nums; }
-.journey .bar { width: 100%; height: 8px; border-radius: 2px; background: #0e0807; }
-.journey .bar i { transition: none; background: linear-gradient(#fff3bf, #d29942); }
 #ui.at-title .journey { visibility: hidden; }
 #ui .journey.arrived {
   background: linear-gradient(transparent 66%, #1b0b0785);
@@ -41,7 +22,7 @@
 }
 .journey.arrived h1 { visibility: hidden; }
 #ui:has(.journey.arrived:not(.gone)) > :not(.boot, .pn, #story) { visibility: hidden !important; }
-#ui .journey.arrived.gone { opacity: 0; transition: none; }
+#ui .journey.arrived.gone { opacity: 0; transition: opacity .22s ease; }
 #ui.fallen > :not(.banner, .rpg-fade, .pn, .boot) { visibility: hidden !important; }
 #ui.fallen:is(.portrait, .landscape, .desktop) > .banner.on {
   width: auto;
@@ -72,5 +53,5 @@
 #ui.fallen .banner p { font: 16px/1.35 Georgia, serif; text-transform: none; letter-spacing: .02em; }
 #ui.fallen .rpg-fade { z-index: 5; }
 @media (prefers-reduced-motion: reduce) {
-  #ui .boot.journey { transition: none; }
+  #ui .boot.journey, #ui .journey.arrived.gone { transition: none; }
 }

@@ -16,7 +16,7 @@ it('names every piece, including charms, without putting it in the save', () => 
   const save = newGame(), original = structuredClone(save);
   for (const d of GEAR) {
     const slots = trialSlots(save.equipped, d.slot, d.id);
-    expect(gearLook(slots)[d.slot]).toBe(d.slot === 'charm' ? d.id : d.look);
+    expect(gearLook(slots)[d.slot]).toBe(d.id);
   }
   for (const w of WEAPONS) {
     const def = getDef(w.id)!;
@@ -48,9 +48,17 @@ it('hands the dresser the clone, and retires only the pieces it lends us', () =>
   const h = buildHumanoid(DRIFTERS[0].look);
   const { copy, bones } = portrait(h);
   const release = vi.fn(), dressPreview = vi.fn(() => release);
-  const close = dressPortrait({ ...h, dressPreview }, copy, bones, newGame(), 'coat', 'coat_serape');
-  expect(dressPreview).toHaveBeenCalledWith(copy, { hat: 'hat_stetson', coat: 'coat_poncho', boots: 'boots_plain', charm: null });
+  const save = newGame();
+  save.equipped.hat = 'hat_silverbelly';
+  save.equipped.charm = 'charm_wyrm_tooth';
+  const close = dressPortrait({ ...h, dressPreview }, copy, bones, save, 'coat', 'coat_serape');
+  expect(dressPreview).toHaveBeenCalledWith(copy, { hat: 'hat_silverbelly', coat: 'coat_serape', boots: 'boots_cracked', charm: 'charm_wyrm_tooth' });
+  const charm = bones.chest.children.find(o => o instanceof THREE.Mesh) as THREE.Mesh;
+  expect(charm.material).toBe(weaponMaterial());
+  const freed = vi.fn();
+  charm.geometry.addEventListener('dispose', freed);
   close();
+  expect(freed).toHaveBeenCalledOnce();
   expect(release).toHaveBeenCalledOnce();
 });
 
