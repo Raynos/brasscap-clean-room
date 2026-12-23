@@ -120,6 +120,8 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 const CORPSE_LIES = 6;
 const CORPSE_SINKS = 3.2;
 /** Height of the feeler that stops a walker at a wall, metres over the feet. */
+/** How far under its own spot a boss will step down, m. */
+const BOSS_FLOOR = 2.5;
 const KNEE = 0.55;
 
 export class Mob implements MobView {
@@ -1001,7 +1003,9 @@ export class Mob implements MobView {
         this.skirt = -this.skirt;
       }
     }
-    if (gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || (!this.burrowed && this.roofed)) {
+    // (a boss keeps to the floor it fights on: the Deacon went down the side of his butte a step at a time)
+    const off = !!this.def.boss && !this.burrowed && gy < this.home.y - BOSS_FLOOR && gy < this.pos.y;
+    if (off || gy === -Infinity || gy < this.pos.y - 2.6 || (this.burrowed && gy > this.pos.y + 0.45) || (!this.burrowed && this.roofed)) {
       // a drop, or rock hanging too low to walk under: stay put (`roofed` is a walker's; a burrower
       // goes under the rock, and the flag it surfaced with would hold it there)
       this.blocked = true;

@@ -52,7 +52,8 @@ try {
           const b = D.boss(), p = g.player.pos;
           if (b && !D.on) { D.on = true; D.t0 = D.T; b.setAggro(true); b.alerted = true; }
           if (g.state.dead) { if (!D.was) { D.deaths++; D.was = true; D.dmg.push('DIED ' + D.T.toFixed(0)); } return; }
-          D.was = false;
+          // sent to town by a death: back to the fight, and the boss starts again
+          if (D.was) { D.was = false; const A = ${JSON.stringify(F.at ?? null)}; if (A) { k.at(...A); D.wait = 0; D.again = (D.again ?? 0) + 1; const x = D.boss(); if (x) { x.setAggro(true); x.alerted = true; } } }
           ${F.train !== undefined ? `// off the train: back on where he was, and it is counted
           if (!g.train.riding) { D.off = (D.off ?? 0) + dt; if (D.off > 2.5) { D.falls++; D.off = 0; const c = g.train.vehicles[seat]; g.player.teleport(c.pos.x, c.pos.y + 4.6, c.pos.z, c.yaw, true); } } else { D.off = 0; seat = g.train.vehicles.indexOf(g.train.riding); }` : ''}
           // can he do anything? the boss or one of its people to be hit, with a clear line or a walk
@@ -79,7 +80,7 @@ try {
             if (b) { D.had = true; D.hpLast = b.hp; }
           }
           const L = ${JSON.stringify(F.leash ?? null)};
-          k.fight({ boss: '${F.id}', roll: ${ROLL}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
+          k.fight({ boss: '${F.id}', roll: ${ROLL}, sight: ${F.train === undefined}, stand: 16, stay: ${F.train !== undefined && !F.crew}, far: 70, first: ${!F.crew} });
           ${F.crew ? `// forward along the roofs, when nobody is near
           const near = g.mobs.list.some((m) => !m.dead && m.aggro && !m.invulnerable && m.wpos.distanceTo(p) < 26); const c = g.train.riding; if (c && !near) { const y = c.yaw - g.cam.yaw; __bc.input.inject.look(-Math.max(-0.1, Math.min(0.1, Math.atan2(Math.sin(y), Math.cos(y)))), 0); __bc.input.inject.move(0, 1); D.gap = g.train.toLocal(c, p, v).z; const half = (c.model?.length ?? 9) / 2; if (D.gap > half - 1.6) __bc.input.inject.tap('jump'); }` : ''}
           if (L && Math.hypot(p.x - L[0], p.z - L[1]) > L[2]) { const y = g.cam.yaw, dx = L[0] - p.x, dz = L[1] - p.z, n = Math.hypot(dx, dz); __bc.input.inject.move(-(dx * Math.cos(y) - dz * Math.sin(y)) / n, (dx * Math.sin(y) + dz * Math.cos(y)) / n); }

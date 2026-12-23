@@ -6,6 +6,7 @@
 // badge: only lines meant for the drifter count.
 
 import { bus } from '../../core/events';
+import { idleOf } from '../data/npcs';
 import type { Game } from '../game';
 import type { NpcActor } from './npcs';
 import type { Drifter, TownLife } from './townlife';
@@ -70,7 +71,7 @@ export class Chat {
     const out: Voice[] = [];
     for (const a of this.people()) {
       if (!a.built || !a.free || a.talking || a.dist >= HEAR) continue;
-      out.push({ name: a.def.name, lines: a.def.idle, dist: a.dist, say: (text) => a.say(text) });
+      out.push({ name: a.def.name, lines: idleOf(a.def, this.game.rpg.quests.past), dist: a.dist, say: (text) => a.say(text) });
     }
     for (const d of this.town.drifters) {
       if (!d.shown || d.dist >= HEAR) continue;
@@ -89,7 +90,7 @@ export class Chat {
   /** The world's tick (not while paused): passing remarks and people calling the drifter over. */
   update(_dt: number): void {
     // about one passing remark a minute, from someone near enough to hear
-    if (this.clock.due(this.t)) {
+    if (this.clock.due(this.t) && !this.game.story?.hushed) {
       const v = pickSpeaker(this.voices(), rand);
       if (v) {
         const text = v.lines[Math.floor(rand() * v.lines.length)]!;

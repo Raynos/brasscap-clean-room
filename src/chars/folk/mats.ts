@@ -10,7 +10,16 @@ import {
 } from 'three/tsl';
 import { air, skyCol } from '../../base/air';
 import { skyVis } from '../../base/light';
+import { keyFall, keyRim } from '../../base/rim';
+import { keyHandles } from '../../render/key';
 import { fabric } from './grain';
+
+const edgeHandles = () => {
+  const k = keyHandles();
+  return { uRole: k.uRole, uKeyDir: uniform(k.uKeyDir.value), uKeyCol: uniform(k.uKeyCol.value) };
+};
+/** that edge on this surface; a fold that hardly sees the sky hardly sees the light */
+const edgeOn = (h, sky) => keyRim(h.uKeyDir, h.uKeyCol).mul(smoothstep(0.1, 0.6, sky));
 
 /** what a person's materials ask of the person each frame */
 export function handles(info) {
@@ -29,6 +38,8 @@ export function handles(info) {
     uFlashCol: uniform(new THREE.Color(3, 1.9, 1.1)),
     uTint: uniform(new THREE.Color(1, 1, 1)),
     uOpacity: uniform(1),
+    /** the edge the sun or the nearest lamp draws, and how much of it this person has (render/key.ts) */
+    ...edgeHandles(),
     eyes: [eye(0), eye(1)],
     clay: uniform(0),
   };
@@ -212,7 +223,8 @@ export function fleshMaterial(file, h) {
     return c;
   })();
   const edge = pow(float(1).sub(max(dot(normalView, V), 0)), 2.6);
-  m.emissiveNode = mix(glass, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
+  const lit = glass.add(edgeOn(h, sky).mul(float(1).sub(isEye)).mul(float(1).sub(isMouth)).mul(0.8));
+  m.emissiveNode = mix(lit, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
   m.flesh = new FleshLight(skin.mul(float(1).sub(shell)).mul(info.planes ? 0.55 : 1), thinV.mul(skin), kept(h, info, { brim: 0.72, brow: 0.62, nose: info.planes ? 0 : 0.7, head: 0.85 }));
   m.uniforms = h;
   // (the two pictures, so that a close-up can lend its own)
@@ -298,7 +310,7 @@ export function hairMaterial(file, h, tier) {
   m.specularIntensityNode = float(0.2);
   m.aoNode = sky.mul(deep.mul(0.6).add(0.4));
   const rimmed = pow(float(1).sub(max(dot(normalView, positionViewDirection), 0)), 2.6);
-  m.emissiveNode = h.uFlashCol.mul(rimmed).mul(h.uFlash);
+  m.emissiveNode = h.uFlashCol.mul(rimmed).mul(h.uFlash).add(edgeOn(h, sky).mul(0.45));
   m.hairs = new HairLight({
     along, shift: hairNo.sub(0.5).mul(0.34).add(own.sub(0.5).mul(0.22)), open: sky.mul(0.85).add(0.15),
     gloss: info.planes ? float(0.25) : pow(bright, 2).mul(2.2 * (info.look.gloss ?? 1)).add(0.15).mul(float(1).sub(brow.mul(0.7))), keep: kept(h, info, { brim: 0.92, head: 0.5 }),
@@ -349,7 +361,7 @@ export function wearMaterial(file, h, opts = {}) {
   cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
   // (the evening sun is fierce: cloth is dyed darker than the painting so that it lands on the painting)
   // (a lining is darker than the cloth it lines)
-  m.colorNode = cc.mul(h.uTint).mul(mix(faceDirection.mul(0.14).add(0.46), float(1), metal));
+  m.colorNode = cc.mul(h.uTint).mul(keyFall(h.uKeyDir, h.uKeyCol)).mul(mix(faceDirection.mul(0.14).add(0.46), float(1), metal));
   m.roughnessNode = clamp(rough.add(g.b.sub(0.5).mul(-0.25)), 0.12, 1);
   m.metalnessNode = metal;
   m.specularIntensityNode = mix(sky.mul(0.5), float(1), metal);
@@ -369,7 +381,7 @@ export function wearMaterial(file, h, opts = {}) {
   // brass and buckles need something to mirror
   const Rv = reflect(normalize(positionWorld.sub(cameraPosition)), normalWorld);
   const mirror = mix(air.groundCol, skyCol(vec3(Rv.x, max(Rv.y, 0.02), Rv.z)), smoothstep(-0.2, 0.2, Rv.y)).mul(cc).mul(metal).mul(skyVis.mul(0.8).add(0.12)).mul(sky);
-  m.emissiveNode = mix(mirror, h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
+  m.emissiveNode = mix(mirror.add(edgeOn(h, sky)), h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
   m.wear = new WearLight(kept(h, info, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
   // (a shadow is cast by a plainer body than the one it falls on: drawn in by a centimetre, it leaves no blotches there)
   // (and by three where the hair is: the plain body's is a thicker cap, and put her own silver locks in the dark)

@@ -4,11 +4,14 @@
 // now and then say something to nobody in particular.
 
 import * as THREE from 'three';
+import { bodyOf, newBody } from '../../chars/folk/cast';
 import { HumanAnim } from '../../chars/humanAnim';
+import { occupation, workLabel } from '../../chars/townWork';
 import { buildHumanoid, type Humanoid } from '../../chars/humanoid';
+import { bus } from '../../core/events';
 import { castsDynamic } from '../../render/shadows';
 import { POIS } from '../../world/pois';
-import { NPCS } from '../data/npcs';
+import { idleOf, NPCS } from '../data/npcs';
 import type { NpcDef } from '../defs';
 import type { Game } from '../game';
 import { GONE, npcFlag, npcPlace, npcSpot } from './logic';
@@ -54,6 +57,8 @@ export class NpcActor {
   /** Horizontal distance to the player (Infinity when on another level). */
   dist = Infinity;
   talking = false;
+  /** Seconds they may still stand about after a talk before they are where the story wants them next. */
+  linger = 0;
   bark = '';
   barkLeft = 0;
   private barkCd: number;
@@ -100,6 +105,7 @@ export class NpcActor {
 
   /** Give them a work round (already checked clear by NpcActors). */
   setRound(stations: Station[]): void {
+    this.anim?.clearJobs();
     this.round = stations;
     this.roundSt = stations.length > 1 ? startRound(rand, stations) : null;
     this.doing = stations[0]?.label ?? '';
@@ -129,15 +135,35 @@ export class NpcActor {
 
   build(game: Game): void {
     const look = NPC_LOOKS[this.def.look];
-    if (!look) return;
-    const h = buildHumanoid(look, 101 + this.index * 17);
+    if (!look || this.coming) return;
+    const seed = 101 + this.index * 17;
+    const old = () => {
+      const h = buildHumanoid(look, seed);
+      castsDynamic(h.root);
+      return h;
+    };
+    if (!bodyOf(this.def.look)) return this.wear(old(), game);
+    this.coming = true;
+    void newBody(this.def.look, look, seed, game.gfx).then((h) => this.wear(h ?? old(), game));
+  }
+  /** Their body is asked for, and on its way. */
+  coming = false;
+
+  private wear(h: Humanoid, game: Game): void {
     this.human = h;
     this.anim = new HumanAnim(h);
     this.anim.seed = this.index * 3.7 + 1;
-    castsDynamic(h.root);
+    // (a body with a level for every distance stands and hangs as people do: HumanAnim.loose)
+    if (h.update) this.anim.loose = 1;
     h.root.position.copy(this.pos);
     h.root.rotation.y = this.yaw;
     game.gfx.scene.add(h.root);
+  }
+
+  /** Tell a body of V3 where it is seen from, once it is posed: its level, its face, and whom it looks at. */
+  seen(dt: number, game: Game): void {
+    const h = this.human;
+    if (h?.update && h.root.visible) h.update(dt, game.gfx.camera, this.dist < 11 ? _a.copy(game.player.pos).setY(game.player.pos.y + 1.6) : null);
   }
 
   /** Put the feet on whatever is solid under the spot (boardwalks, mine floors). */
@@ -194,7 +220,17 @@ export class NpcActor {
       if (this.collider) this.collider.setTranslation({ x: this.pos.x, y: this.pos.y + 0.95, z: this.pos.z });
     }
     this.doing = s.act ? (this.round[st.i]?.label ?? '') : '';
-    this.setAct(s.act, dt);
+    const task = occupation(this.round[st.i]?.label ?? '');
+    const carrying = task === 'crate' && st.mode === 'walk';
+    const atMark = st.mode === 'dwell' && Math.abs(wrap(this.homeYaw - this.yaw)) < .04;
+    const job = this.dist < 30 && (carrying || atMark) && !this.talking && !this.fight && this.barkLeft <= 0 ? task : null;
+    if (job && atMark && this.human) {
+      this.yaw = this.human.root.rotation.y = this.homeYaw;
+      this.human.root.position.copy(this.pos);
+    }
+    this.anim?.setJob(job, true);
+    if (job) this.doing = workLabel[job];
+    this.setAct(job ? null : s.act, dt);
     return s.speed;
   }
   private groundY = 0;
@@ -243,6 +279,8 @@ export class NpcActor {
       else if (this.act !== 'talk') anim.stop('talk');
     }
 
+    human.root.position.copy(this.pos);
+    human.root.rotation.y = this.yaw;
     // far ones animate at a fraction of the frame rate
     this.acc += dt;
     const step = this.dist < 30 ? 1 : this.dist < 60 ? 2 : 4;
@@ -250,8 +288,6 @@ export class NpcActor {
       anim.update(this.acc);
       this.acc = 0;
     }
-    human.root.position.copy(this.pos);
-    human.root.rotation.y = this.yaw;
   }
 
   /** Count down the bark; true when it may start a new one. */
@@ -268,6 +304,10 @@ export class NpcActor {
     this.barkCd = 14 + Math.random() * 16;
   }
 }
+
+/** After a talk: how long somebody the story moves on may stand there still, and how near the drifter must be for it (s, m). */
+const LINGER = 20;
+const LINGER_NEAR = 15;
 
 export class NpcActors {
   readonly list: NpcActor[] = [];
@@ -290,11 +330,40 @@ export class NpcActors {
     return this.byId.get(id);
   }
 
-  /** Where everyone should be, from flags and quest state; moves only those whose place changed. */
-  placeAll(questState: (id: string) => string = () => 'locked'): void {
+  /**
+   * Must this one stay put for now? Nobody is taken away in the middle of a
+   * talk (Sam was, 74 m off, by the talk's own quest, and the whole reunion was
+   * lost), nor vanishes from in front of the drifter as it ends.
+   */
+  private stays(a: NpcActor): boolean {
+    if (a.talking) return true;
+    if (a.linger <= 0) return false;
+    const g = this.game;
+    if (Math.hypot(a.pos.x - g.player.pos.x, a.pos.z - g.player.pos.z) > LINGER_NEAR) return false;
+    const cam = g.gfx.camera;
+    cam.getWorldDirection(_a);
+    return _a.dot(_b.copy(a.pos).sub(cam.position)) > 0;
+  }
+
+  /** A talk opens: they are held first, then the word goes round (it may send them somewhere else, for after). */
+  beginTalk(a: NpcActor, chained = false): void {
+    a.talking = true;
+    if (!chained) bus.emit('npc:talked', { npcId: a.def.id });
+  }
+
+  endTalk(a: NpcActor): void {
+    a.talking = false;
+    a.linger = LINGER;
+  }
+
+  private questState: (id: string) => string = () => 'locked';
+
+  /** Where everyone should be, from flags and quest state; moves only those whose place changed and who may go now. */
+  placeAll(questState: (id: string) => string = this.questState): void {
+    this.questState = questState;
     const st = this.game.state;
     const places = new Map<NpcActor, string>();
-    for (const a of this.list) places.set(a, npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState));
+    for (const a of this.list) places.set(a, a.place && this.stays(a) ? a.place : npcPlace(a.def, st.getFlag(npcFlag(a.def.id)), questState));
     // places someone left or arrived at get re-seated (the ring at Candlewick changes)
     const dirty = new Set<string>();
     for (const a of this.list) {
@@ -385,6 +454,7 @@ export class NpcActors {
     if (!a.human) return;
     const p = this.game.player.pos;
     a.update(dt, p.x, p.y, p.z, this.frame);
+    a.seen(dt, this.game);
   }
 
   update(dt: number): void {
@@ -393,6 +463,13 @@ export class NpcActors {
     const eye = g.gfx.camera.position;
     this.frame++;
     this.barkGap -= dt;
+    for (const a of this.list) {
+      if (a.linger <= 0 || a.talking) continue;
+      a.linger -= dt;
+      if (this.stays(a)) continue;
+      a.linger = 0;
+      this.placeAll();
+    }
     const fighting = (g.mobs?.inCombat ?? 0) > 0;
     for (const a of this.list) {
       const dx = p.x - a.pos.x;
@@ -404,7 +481,7 @@ export class NpcActors {
         if (a.barkLeft > 0) a.tickBark(dt);
         continue;
       }
-      if (!a.built && a.dist < BUILD_RANGE) {
+      if (!a.built && !a.coming && a.dist < BUILD_RANGE) {
         a.build(g);
         // the world round them is solid now: their round is checked against it again
         const h = this.homes.get(a);
@@ -416,12 +493,14 @@ export class NpcActors {
       if (a.human.root.visible === inLens) a.human.root.visible = !inLens;
       if (!a.isSettled && (this.frame + a.index) % 6 === 0) a.settle(g);
       a.fight = fighting && a.dist < FIGHT_RANGE;
-      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && a.def.idle.length) {
-        a.say(a.def.idle[Math.floor(Math.random() * a.def.idle.length)]!);
+      if (a.tickBark(dt) && a.dist < BARK_RANGE && a.dist > 2.2 && !a.talking && this.barkGap <= 0 && !g.story?.hushed) {
+        const idle = idleOf(a.def, g.rpg.quests.past);
+        a.say(idle[Math.floor(Math.random() * idle.length)] ?? '');
         a.resetBark();
         this.barkGap = 9;
       }
       a.update(dt, p.x, p.y, p.z, this.frame, g);
+      a.seen(dt, g);
     }
   }
 }

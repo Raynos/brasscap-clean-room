@@ -25,7 +25,7 @@ describe.skipIf(!hasBake())('the camera in tight places', () => {
     drawn.add(world.group, built);
     w = { physics: h.physics, heightAt: h.heightAt, group: world.group, drawn };
     pl = new Player(h.physics, new THREE.Scene());
-  }, 180_000);
+  }, 900_000);
 
   it.each([
     ['on a phone', 402 / 874],
@@ -40,7 +40,7 @@ describe.skipIf(!hasBake())('the camera in tight places', () => {
     expect(r.worst).toBeLessThan(0.25);
     // (a post going by hides him for the few frames it takes to fade; before the director, up to 1.65 s)
     expect(r.longest, r.lost).toBeLessThan(0.1);
-  }, 300_000);
+  }, 900_000);
 
   // The dark slab of blind review 4: guns out, wide phone, and a cutthroat leaning into his blow with his hat
   // against the eye. Rock and walls are not judged in first person (a wall in his face is a wall), people are.

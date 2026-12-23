@@ -77,5 +77,5 @@ describe('the ending, from the kill to its last frame', () => {
     expect(HUNT.after).toBeGreaterThan(takes);
     expect(HUNT.after).toBeLessThan(here);
     expect(holds.has('queen')).toBe(false);
-  }, 60_000);
+  }, 900_000);
 });

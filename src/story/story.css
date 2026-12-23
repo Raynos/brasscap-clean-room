@@ -34,8 +34,9 @@
 #story .paper td { padding: 5px 4px; border-bottom: 1px solid rgba(80,50,20,.35); }
 #story .paper td:nth-child(n+2) { text-align: right; }
 #story .paper tr.sam td { font-weight: 700; background: rgba(140,40,20,.14); }
-#story .paper .sold { margin-top: 16px; display: flex; justify-content: space-between; opacity: 0; transition: opacity .8s; font-size: 18px; }
-#story .paper .sold.on { opacity: 1; }
+#story .paper .sold td { border-top: 0; text-align: right; font-weight: 400; }
+#story .paper .sold td > * { opacity: 0; transition: opacity .8s; }
+#story .paper .sold.on td > * { opacity: 1; }
 #story .paper .sold em { font: italic 600 22px/1 'Snell Roundhand', 'Hoefler Text', Georgia, serif; }
 #story .paper input { width: 100%; box-sizing: border-box; padding: 8px 6px; font: italic 600 26px/1.2 'Snell Roundhand', 'Hoefler Text', Georgia, serif; color: #2b1a10; background: none; border: 0; border-bottom: 2px solid #6a4a28; outline: none; user-select: text; }
 #story .paper button { display: block; width: 100%; margin-top: 18px; color: var(--cream); background: #4a2c1a; }
@@ -46,7 +47,9 @@
 #story .roll .up.soft { font-size: 21px; opacity: .85; }
 #story .roll .trade { font-size: 14px; color: var(--dim); min-height: 1.4em; }
 #story .roll .n { margin-top: 4px; font-size: 13px; letter-spacing: .12em; color: var(--brass-hi); }
-.story-on > *:not(#story) { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
+.story-on:not(.at-title) > *:not(#story):not(.pn.open) { opacity: 0 !important; pointer-events: none !important; transition: opacity .25s; }
+/* (the pause menu, over the bars and the words) */
+#ui.story-on > .pn.open { z-index: 61; }
 /* the three on the siding */
 #ui.at-title > .siding { visibility: visible !important; }
 .siding { position: absolute; inset: 0; z-index: 91; display: grid; grid-template-columns: repeat(3, 1fr); font-family: var(--f-body); }

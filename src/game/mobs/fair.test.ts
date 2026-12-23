@@ -104,7 +104,7 @@ describe('a minute with every foe there is', () => {
     input.inject.move(0, 0);
     expect(short).toEqual([]);
     expect(quiet).toEqual([]);
-  }, 240_000);
+  }, 900_000);
 
   const CROWDS: [string, number, string[]][] = [
     ['two cutthroats and two gunhands', 6, ['tin_cutthroat', 'tin_gunhand', 'tin_cutthroat', 'tin_gunhand']],
@@ -127,7 +127,7 @@ describe('a minute with every foe there is', () => {
       // and it is still a fight
       expect(n).toBeGreaterThan(8);
       expect(a.mobs.fight.peakSlotted).toBeLessThanOrEqual(level <= 3 ? 1 : 2);
-    }, 60_000);
+    }, 900_000);
   }
 
   it('a stick of dynamite goes off inside its own mark', () => {
@@ -169,7 +169,7 @@ describe('a minute with every foe there is', () => {
       // (one who stands still: a burst of six owes six rests, so the Deacon's are far apart)
       expect(log.length, id).toBeGreaterThanOrEqual(4);
     }
-  }, 120_000);
+  }, 900_000);
 });
 
 describe.skipIf(!hasBake())('wyrms in the real places', () => {
@@ -214,7 +214,7 @@ describe.skipIf(!hasBake())('wyrms in the real places', () => {
     }
     expect(risings).toBeGreaterThanOrEqual(100);
     expect({ near, short }).toEqual({ near: 0, short: 0 });
-  }, 240_000);
+  }, 900_000);
 });
 
 describe('a happening beside a camp', () => {

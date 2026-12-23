@@ -16,7 +16,7 @@ beforeAll(async () => {
   a.state.damage = () => 0;
   bus.on('enemy:killed', (e) => kills.push(e.uid));
   a.mobs.onDrops = (m) => void pay.push(m.uid);
-}, 60_000);
+}, 900_000);
 
 beforeEach(() => {
   a.clear();

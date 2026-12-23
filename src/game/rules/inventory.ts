@@ -59,6 +59,11 @@ function sortKey(def: AnyItemDef | undefined): [number, number, number, string] 
   return [group, -RARITY_RANK[def.rarity], -level, def.name];
 }
 
+const isQuest = (id: string): boolean => {
+  const d = getDef(id);
+  return d?.type === 'item' && d.kind === 'quest';
+};
+
 export class Inventory {
   constructor(
     readonly bags: Bags,
@@ -66,13 +71,13 @@ export class Inventory {
     public capacity: number = BASE_BAG_SLOTS,
   ) {}
 
-  /** Slots in use. */
+  /** Slots in use. A quest item takes none: it always fits, or full bags could stop the story. */
   get used(): number {
-    return this.bags.length;
+    return this.bags.reduce((n, s) => n + (isQuest(s.id) ? 0 : 1), 0);
   }
 
   get free(): number {
-    return Math.max(0, this.capacity - this.bags.length);
+    return Math.max(0, this.capacity - this.used);
   }
 
   count(id: string): number {
@@ -106,7 +111,7 @@ export class Inventory {
       s.count += put;
       left -= put;
     }
-    while (left > 0 && this.bags.length < this.capacity) {
+    while (left > 0 && (isQuest(id) || this.used < this.capacity)) {
       const put = Math.min(left, max);
       this.bags.push({ id, count: put });
       left -= put;

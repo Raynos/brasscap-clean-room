@@ -107,13 +107,17 @@ export function boreRound(x: number): number {
 }
 
 /** Is there room for her on the roofs: the drifter well inside, and the way out not too near? */
-export function boreRoom(tunnels: readonly Span[], s: number, length: number): { in: boolean; left: number } {
+export function boreRoom(tunnels: readonly Span[], s: number, length: number, out = { in: false, left: 0 }) {
   for (const t of tunnels) {
     const p = s < t.s0 ? s + length : s;
     if (p < t.s0 || p > t.s1) continue;
-    return { in: p - t.s0 > BORE.into && t.s1 - p > BORE.out, left: t.s1 - p };
+    out.left = t.s1 - p;
+    out.in = p - t.s0 > BORE.into && out.left > BORE.out;
+    return out;
   }
-  return { in: false, left: 0 };
+  out.in = false;
+  out.left = 0;
+  return out;
 }
 
 export interface Span {
@@ -161,7 +165,7 @@ export function ahead(s: number, to: number, length: number): number {
  * The speed to hold so as to stop at the middle of the next trestle: full
  * running speed until the brakes are needed, then down to nothing.
  */
-export function standSpeed(s: number, trestles: Span[], length: number, run: number): { speed: number; on: boolean } {
+export function standSpeed(s: number, trestles: Span[], length: number, run: number, out = { speed: 0, on: false }) {
   let best = Infinity;
   for (const t of trestles) {
     const mid = (t.s0 + t.s1) / 2;
@@ -170,9 +174,9 @@ export function standSpeed(s: number, trestles: Span[], length: number, run: num
     const near = d > length - 4 ? 0 : d;
     if (near < best) best = near;
   }
-  if (best === Infinity) return { speed: run, on: false };
-  if (best < 1.5) return { speed: 0, on: true };
-  return { speed: Math.min(run, Math.sqrt(2 * HUNT.brake * 0.8 * best) + 0.6), on: false };
+  out.on = best < 1.5;
+  out.speed = out.on ? 0 : Math.min(run, Math.sqrt(2 * HUNT.brake * 0.8 * best) + 0.6);
+  return out;
 }
 
 /** What is left of her when a hunt is picked up again: all, two thirds, or the last third. */

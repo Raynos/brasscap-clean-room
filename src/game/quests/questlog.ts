@@ -16,12 +16,15 @@
 import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { DialogLine, ObjectiveDef, QuestDef, SaveData } from '../defs';
 import { getEnemy, getItem, getNpc, LOOT } from '../data';
+import { idleOf } from '../data/npcs';
 import { QUESTS } from '../data/quests';
-import { ACTIVITIES } from '../data/activities';
+import { collectiblesOf } from '../data/collectibles';
 import { POIS, type Poi } from '../../world/pois';
 import { questRewardXp } from '../rules/leveling';
 import type { PlayerState } from '../rules/player-state';
-import { BOSS_QUEST_ITEMS } from './boss-items';
+import { DUELS } from '../duel-logic';
+import { BOSS_GATES, BOSS_QUEST_ITEMS } from './boss-items';
+import { markFor, type MarkWorld } from './marks';
 import type {
   Conversation,
   IQuestLog,
@@ -92,6 +95,8 @@ function nearestPoi(pos: V3): Poi | undefined {
   return best;
 }
 
+const surveyCaps = collectiblesOf('brass_cap').map(c => c.id);
+
 function objectiveNeed(o: ObjectiveDef): number {
   if (o.type === 'kill' || o.type === 'collect') return Math.max(1, o.count);
   if (o.type === 'event') return Math.max(1, o.count ?? 1);
@@ -146,6 +151,8 @@ export class QuestLog implements IQuestLog {
    * the POI. Without it, the POI.
    */
   npcAt?: (npcId: string) => V3 | undefined;
+  /** What the running game can tell a mark (marks.ts): who still stands, what lies on the ground. */
+  markWorld: MarkWorld = {};
   /** Random source for idle lines (tests may pin it). */
   rng: () => number = Math.random;
 
@@ -161,6 +168,9 @@ export class QuestLog implements IQuestLog {
     on('enemy:killed', (p) => this.onKill(p.defId, p.pos));
     on('item:gained', (p) => this.onItems(p.itemId));
     on('item:lost', (p) => this.onItems(p.itemId));
+    on('collectible:found', ({ kind }) => {
+      if (kind === 'cap') this.onItems('brass_cap');
+    });
     on('npc:talked', (p) => this.onTalked(p.npcId));
     on('interact', (p) => this.onInteract(p.id));
     on('region:entered', (p) => {
@@ -358,7 +368,8 @@ export class QuestLog implements IQuestLog {
     const owed = this.owedBeats.get(npcId);
     this.owedBeats.delete(npcId);
     const involved = this.open()
-      .filter((d) => this.stateOf(d.id) === 'active')
+      // (the talk itself may have been the last thing it wanted: Agnes, with the spectacles in your bag already)
+      .filter((d) => this.stateOf(d.id) === 'active' || (owed?.has(d.id) && this.stateOf(d.id) === 'ready'))
       .filter((d) => owed?.has(d.id) || this.talkTarget(d) === npcId || d.giver === npcId || d.turnIn === npcId)
       .sort((a, b) => {
         const ta = owed?.has(a.id) || this.talkTarget(a) === npcId ? 0 : 1;
@@ -383,10 +394,8 @@ export class QuestLog implements IQuestLog {
     }
 
     // 4. Small talk.
-    if (npc && npc.idle.length) {
-      const i = Math.floor(this.rng() * npc.idle.length) % npc.idle.length;
-      conv.lines.push({ who: npcId, text: npc.idle[i]! });
-    }
+    const idle = npc ? idleOf(npc, this.past) : [];
+    if (idle.length) conv.lines.push({ who: npcId, text: idle[Math.floor(this.rng() * idle.length) % idle.length]! });
     return conv;
   }
 
@@ -441,6 +450,8 @@ export class QuestLog implements IQuestLog {
     bus.emit('toast', { text: `Quest complete: ${def.name}`, kind: 'quest' });
     bus.emit('banner', { title: def.name, sub: def.kind === 'bounty' ? 'Bounty claimed' : 'Quest complete' });
     this.scripts(def.onComplete);
+    // (a boss just shut away for good may be the last thing a poster was waiting for)
+    for (const id of this.activeIds()) this.settle(id);
     this.restoreBossItems();
     this.autoAccept();
     return true;
@@ -584,7 +595,7 @@ export class QuestLog implements IQuestLog {
       }
       const o = def.objectives[e.objective]!;
       if (o.type === 'collect') {
-        const have = Math.min(o.count, this.state.inv.count(o.item));
+        const have = Math.min(o.count, this.collected(o.item));
         if (have !== e.count) {
           e.count = have;
           this.bump();
@@ -593,7 +604,9 @@ export class QuestLog implements IQuestLog {
       } else if (o.type === 'reach') {
         if (!this.lastPos || !this.near(o.poi, o.radius, this.lastPos)) return;
       } else if (o.type === 'kill') {
-        if (!this.state.getFlag(aheadFlag(id, e.objective))) return;
+        if (!this.state.getFlag(aheadFlag(id, e.objective)) && !(o.count === 1 && this.spent(o.enemy))) return;
+      } else if (o.type === 'event' && o.event === 'duel:finished' && o.key) {
+        if (!this.state.getFlag(`duel:done:${o.key}`)) return;
       } else {
         return;
       }
@@ -604,6 +617,19 @@ export class QuestLog implements IQuestLog {
       bus.emit('quest:objective', { questId: id, objective: before });
       this.scripts(def.onStep?.[before + 1]);
     }
+  }
+
+  /**
+   * Dead for good: a duel won, or a boss the story has shut away. A poster for
+   * one of these (given up, and taken again after the kill) is settled when it
+   * is taken, or it would hang there for ever.
+   */
+  private spent(enemy: string | readonly string[]): boolean {
+    return [enemy].flat().every((id) => {
+      const duel = DUELS.find((d) => d.enemy === id);
+      const gate = BOSS_GATES.get(id as string);
+      return (!!duel && !!this.state.getFlag(`duel:done:${duel.id}`)) || (!!gate && !!this.state.getFlag(gate));
+    });
   }
 
   private near(poiId: string, radius: number | undefined, pos: V3): boolean {
@@ -642,11 +668,19 @@ export class QuestLog implements IQuestLog {
     });
   }
 
+  private collected(itemId: string): number {
+    if (itemId !== 'brass_cap') return this.state.inv.count(itemId);
+    // Older saves can have finds without their bag items. Each real spot counts once.
+    let found = 0;
+    for (const id of surveyCaps) if (this.state.save.collected.includes(id)) found++;
+    return found;
+  }
+
   private onItems(itemId: string): void {
     for (const id of this.activeIds()) {
       const c = this.current(id);
       if (c?.o.type !== 'collect' || c.o.item !== itemId) continue;
-      this.progress(id, this.state.inv.count(itemId), true);
+      this.progress(id, this.collected(itemId), true);
     }
   }
 
@@ -749,15 +783,11 @@ export class QuestLog implements IQuestLog {
         const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
         return npc && p ? this.atNpc(at(def.id, o.text, p, { npc: npc.id })) : undefined;
       }
-      case 'kill': {
-        const p = (o.where ? POI_BY_ID.get(o.where) : undefined) ?? (o.region ? regionPoi(o.region) : undefined);
-        return p ? at(def.id, o.text, p) : undefined;
-      }
       default: {
-        // a pastime to finish: point at its start post, not the middle of the place
-        const act = o.type === 'event' && o.event === 'activity:finished' ? ACTIVITIES.find((a) => a.id === o.key) : undefined;
-        const p = o.where ? POI_BY_ID.get(o.where) : undefined;
-        if (act) return { questId: def.id, label: o.text, x: act.start.x, z: act.start.z, ...(act.start.y !== undefined ? { y: act.start.y } : {}), ...(p ? { poi: p.id } : {}) };
+        // on the thing itself where there is one (marks.ts), else on the place
+        const p = (o.where ? POI_BY_ID.get(o.where) : undefined) ?? (o.type === 'kill' && o.region ? regionPoi(o.region) : undefined);
+        const m = markFor(o, this.markWorld);
+        if (m) return { questId: def.id, label: o.text, ...m, ...(p ? { poi: p.id } : {}) };
         return p ? at(def.id, o.text, p) : undefined;
       }
     }
@@ -776,6 +806,12 @@ export class QuestLog implements IQuestLog {
   }
 
   /** Index of the current objective of an active quest (-1 otherwise); for world scripts. */
+  /** Is that step of that quest behind the player? */
+  readonly past = (id: string, step: number): boolean => {
+    const e = this.save[id];
+    return !!e && (e.state === 'done' || e.state === 'ready' || (e.state === 'active' && e.objective >= step));
+  };
+
   objectiveIndex(id: string): number {
     const e = this.save[id];
     return e && e.state === 'active' ? e.objective : -1;
