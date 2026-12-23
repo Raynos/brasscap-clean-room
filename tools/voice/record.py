@@ -39,7 +39,10 @@ HOW = {"5.21": "low, warm, slow, pleased", "9.10": "quick and low, sweet", "9.22
        "13.30": "low, even, slow, reading a name", "13.35": "low, even, slow and clear, reading a name", "13.51": "low, calm, plain, slow", "23.03": "low, flat, a question", "41.01": "dry, slow, very clear", "41.02": "low, dry, unhurried"}
 # (a growl the pitch finder reads an octave or two too high: measured again by hand, 83 to 92 Hz, where their others are.
 # And who is excited there, though the words have no mark for it: a dust storm, a whole river, a cave of silver)
-PITCH_OK = {"24.02", "28.21", "33.02", "31.02", "31.04", "32.20", "34.20"}
+# ("28.20" is whispered and has no pitch; Wicks is only low and quiet in 21.21 and 30.21)
+PITCH_OK = {"24.02", "28.21", "33.02", "31.02", "31.04", "32.20", "34.20", "28.20", "21.21", "30.21"}
+# one word heard wrong in every take, by one sound: "Hold thunder" for "Old Thunder", "set a Mass" for "said a Mass"
+NEARLY = {"28.01", "33.20"}
 # said so much faster in the cut, at the same pitch: every take was a little longer than its shot
 TEMPO = {"9.10": 1.15, "13.05": 1.08}
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
@@ -137,7 +140,7 @@ TENS = "zero ten twenty thirty forty fifty sixty seventy eighty ninety".split()
 SAME = {"wyrm": "worm", "wyrms": "worms", "spoor": "spore", "reata": "riata", "riatta": "riata", "matteo": "mateo", "wen": "when", "crowe": "crow", "seto": "sato", "alright": "all right", "practicing": "practising", "pharaoh": "faro", "scattergun": "scatter gun", "longrope": "long rope", "lampposts": "lamp posts", "grey": "gray", "ok": "okay",
         "li": "lee", "bored": "board", "past": "pass", "mahob": "ma hobb", "mahab": "ma hobb", "mahop": "ma hobb",
         "crowes": "crows", "patience": "patients", "mourning": "morning", "u": "you", "wens": "when", "breaks": "brakes", "ore": "or", "pym": "pim", "pyms": "pims", "underholt": "underhalt",
-        "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him", "jinglebobs": "jingle bobs", "wyrmlings": "wormlings", "hisself": "his self", "ha": "", "pas": "pause", "witch": "which"}
+        "armour": "armor", "ive": "i", "silvester": "sylvester", "sing": "singh", "kentamori": "kenta mori", "em": "him", "ten": "tin", "wrote": "rode", "jinglebobs": "jingle bobs", "wyrmlings": "wormlings", "hisself": "his self", "ha": "", "pas": "pause", "witch": "which"}
 
 
 def words(n):
@@ -156,7 +159,7 @@ def norm(s):
     s = re.sub(r"\$(\d+)", r"\1 dollars", s)
     s = re.sub(r"[-–—:]", " ", s)
     s = re.sub(r"\d+", lambda m: f" {words(int(m.group()))} ", s)
-    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).split()).split()
+    return " ".join(SAME.get(w, w) for w in re.sub(r"[^a-z0-9 ]", "", s).replace("a round", "around").split()).split()
 
 
 def errors(a, b):
@@ -231,7 +234,7 @@ def check(kind, heard=None):
             hi = 2.3 if LOUD.search(l["mood"]) or "!" in l["text"] else 1.4
             # (what is called out in a fight, 51 to 63, is far over somebody's talking voice, or a growl under it)
             lo, hi = (0.62, 3) if int(l["id"].split(".")[0]) > 50 else (0.7, hi)
-            ok = wrong == 0 and (lo <= ratio <= hi or l["id"] in PITCH_OK) and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav)
+            ok = (wrong == 0 or wrong == 1 and l["id"] in NEARLY) and (lo <= ratio <= hi or l["id"] in PITCH_OK) and s["secs"] >= 0.2 and (len(want) < 4 or 1.3 <= pace <= (5 if l["id"] in ROOM else 4.6)) and s["secs"] / TEMPO.get(l["id"], 1) <= ROOM.get(l["id"], 99) and not abrupt(wav)
             score = (not ok, wrong, abs(ratio - (1.3 if hi > 2 else 1)) + abs(pace - 2.7) * 0.1)
             if best is None or score < best[0]:
                 best = (score, {"take": key, "ok": ok, "wrong": wrong, "ratio": round(ratio, 2), "pace": round(pace, 1), "secs": s["secs"], "heard": s["heard"]})
@@ -299,7 +302,7 @@ def cut(kind, to=None, *only):
     for k, v in json.loads((OUT / f"{kind}.json").read_text()).items():
         if (only and k not in only) or (not to and bool(CAST[v["voice"]].get("fish")) != (kind == "drama")):
             continue
-        if v["wrong"] or (kind == "drama" and not v["ok"]):
+        if v["wrong"] and not v["ok"] or (kind == "drama" and not v["ok"]):
             print("left out, no good take:", k, v["text"], "|", v["heard"])
             continue
         dst = ship / f"{k}.mp3"
