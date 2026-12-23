@@ -1369,7 +1369,7 @@ export function scatterNature(d: Dresser, keep: KeepOut[]): void {
   if (sib) {
     // in the pen (x 424.5..436.6, z 230.5..236): one at the trough, one at the rack, one lying by the gate
     steer(431.6, 233.2, Math.PI * 0.96, 'graze');
-    steer(435.8, 233.5, -1.9, 'stand');
+    steer(435.1, 233.5, -1.9, 'stand');
     steer(429.82, 234.2, 2.94, 'lie');
     // Authored coats by the hitching rail and in the first shaded stall.
     const yard: Stock[] = [];
