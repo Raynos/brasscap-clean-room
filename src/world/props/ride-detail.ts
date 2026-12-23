@@ -9,7 +9,7 @@ export const splitPacks = [
   'paper', 'perdition', 'graves', 'saloon', 'silver', 'plants',
 ];
 const early = new Set([
-  'barrel', 'bench', 'crate', 'lantern', 'street_lamp', 'hitch', 'saddle',
+  'barrel', 'bench', 'crate', 'lantern', 'street_lamp', 'hitch', 'saddle', 'skull',
   // The camera can pass these while looking back from the last coach.
   'pear_1', 'pear_2', 'pear_3', 'skirt',
   ...instancePieces.values(),

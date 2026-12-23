@@ -98,7 +98,7 @@ it('defers off-route props and keeps the saddle and permanent batches whole', as
     expect(PIECES.has(name), name).toBe(true);
     expect(detailReady(name), name).toBe(false);
   }
-  for (const name of ['pear_1', 'pear_2', 'pear_3', 'skirt', 'saddle', 'mine_set', 'grave_cross', 'grave_board', 'grave_stone', 'cairn'])
+  for (const name of ['pear_1', 'pear_2', 'pear_3', 'skirt', 'skull', 'saddle', 'mine_set', 'grave_cross', 'grave_board', 'grave_stone', 'cairn'])
     expect(detailReady(name), name).toBe(true);
   await finishPacks();
 });
