@@ -6,6 +6,7 @@ import { FlyingHat } from './flyingHat';
 import { protect, fold, type Impact } from './impact';
 import { HIT_CLIPS } from './hitClips';
 import type { GangPose } from './gangPose';
+import { Pet, type Dog } from './pet';
 import { Loading } from './loading';
 import type { FightPose } from './fightPose';
 import { Acting, ACTING_CLIPS } from './acting';
@@ -704,6 +705,12 @@ export class HumanAnim {
   fight?: FightPose;
   gang?: GangPose;
   readonly loading = new Loading();
+  private pat?: Pet;
+  private petHeld = false;
+  pet(dog: Dog) {
+    if (dog.petting && !this.petHeld) this.pat = new Pet(dog);
+    this.petHeld = dog.petting;
+  }
   surface?: FallGround;
   private flyingHat?: FlyingHat;
 
@@ -1505,6 +1512,13 @@ export class HumanAnim {
       if (!this.speech.advance(this.human, dt, free, !!this.holdL, !!this.holdR)) this.speech = null;
     }
 
+    if (this.pat) {
+      const down = this.pat.pose(this.human,dt, !this.grounded || this.speed>.35 || !!this.seated ||
+        !!this.aim || this.isPlaying() || !!this.holdR || !!this.acting);
+      if (!down) this.pat = undefined;
+      else legW = kneel = Math.max(legW,down);
+    }
+
     // ---------------------------------------------------- landing crouch
     if (Math.abs(this.crouch) > 0.001) {
       const c = Math.max(0, -this.crouch);
@@ -1613,7 +1627,7 @@ export class HumanAnim {
         // the lower half trails the upper: a soft whip
         const lag = (this.tailLag[i] = this.tailLag[i]! + (ax - this.tailLag[i]!) * (1 - Math.exp(-dt * 7)));
         rot[b2 * 3] = THREE.MathUtils.clamp((lag - ax) * 0.9 * (1 - tumble) + s.ax * 0.22 + mv * (0.3 + run) * 0.08 * Math.sin(ph * 2 + side * 1.1 - 1.3), -0.7, 0.9);
-        if (kneel) rot[b2 * 3] = Math.max(rot[b2 * 3]!, .89 * kneel);
+        if (kneel) rot[b2 * 3] = Math.max(rot[b2 * 3]!, (this.pat ? .59 : .89) * kneel);
         // (in the tuck the lower half goes on round with the thigh)
         if (tumble > 0.001) rot[b2 * 3] = lerp(rot[b2 * 3]!, THREE.MathUtils.clamp((thigh - tuck) * 0.95, -1.1, 0.2), tumble);
         // (seated: the lower half breaks over the bedroll and follows the slope of her croup)
@@ -1654,6 +1668,7 @@ export class HumanAnim {
     // floor and each limb swung up to lie along it. (A man on his face had a hand and a hat 40 cm in it.)
     if (this.flipAngle || this.isPlaying('roll')) this.offFloor(true);
     else if (this.playing.some((p) => GROUNDED.has(p.name))) this.offFloor();
+    this.pat?.feet(this.human);
     this.acting?.count?.dress();
     this.solveHands(dt);
     this.fight?.hands(this.human, this.weapon, this.aimPitch);
@@ -1666,6 +1681,7 @@ export class HumanAnim {
     if (this.holdL) holdPoint(this.human, 'L', this.holdL);
     if (this.holdR) holdPoint(this.human, 'R', this.holdR);
     this.after?.(dt);
+    this.pat?.hand(this.human);
     this.flyingHat?.update(this.human,dt);
   }
 

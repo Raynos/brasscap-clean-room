@@ -13,7 +13,9 @@ const boss=(who,action,time=1)=>take(who,action,time===1?warning:[0,.08,.15,.4,.
 const deacon='boss_deacon',bess='boss_bess',hobb='boss_ma_hobb',crowe='boss_crowe';
 const gun='tin_gunhand',rifle='tin_rifleman',rust='rustler_gun';
 const hero=(action,times)=>take('drifter',action,times);
+const pet=['drifter','amos','larkin'].map(id=>take(id,'pet',[0,.31,.65,1.18,1.82,2.63,2.99,3.3]));
 const shots={
+  pet,profilePet:pet,
   release:[[bess,1.4],[crowe,1.2],[deacon,2.65]].map(([id,t])=>take(id,id===deacon?'bell':'steam',[0,.15,t*.43,t*.68,t-.08,t,t+.09,t+.24])),
   profile:[boss(deacon,'bell',1.55),boss(bess,'steam'),boss(crowe,'charge'),boss(hobb,'kegs',1.8)],
   bess:[boss(bess,'slam',1.2),boss(bess,'heavy'),boss(bess,'coals')],
@@ -42,6 +44,7 @@ const shots={
 function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildWeapon,fairAttack,reactionOf,Mob) {
   const T=A.THREE,g=A.g,p=g.player;
   const tick=g.cam.update.bind(g.cam);
+  let dog;
   let body,h,anim,clock,action,ground,gun,who,corpse,profile,baseline,release,ledge;
   g.cam.update=(dt,pl)=>{
     tick(dt,pl);
@@ -52,6 +55,8 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
   const marks={bell:'bell',kegs:'blast',rocks:'rockfall',steam:'steam'};
   window.start=(id,act,times)=>{
     if(h)h.root.removeFromParent();
+    if(dog)dog.root.removeFromParent();
+    dog=null;
     if(gun)gun.mesh.removeFromParent();
     if(anim?.off)anim.off.mesh.removeFromParent();
     if(ground)ground.removeFromParent();
@@ -89,6 +94,15 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       gun=buildWeapon(act==='sabre'?'sabre':'revolvers');
       h.sockets.handR.add(gun.mesh);
       anim.weapon=gun;anim.carry=act==='sabre'?'blade':'pistol';
+    }
+    if(act==='pet'){
+      dog=new window.Dog();
+      dog.root.position.copy(flat);dog.root.position.z+=1.42;
+      dog.root.rotation.y=Math.PI;
+      dog.headAt=out=>dog.rig.bones[2].localToWorld(out.set(0,.121,.015));
+      dog.petting=true;
+      g.gfx.scene.add(dog.root);
+      dog.update(1/60);
     }
     if(act==='moving reload'){
       anim.aim=1;
@@ -145,6 +159,13 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
         corpse.settle(corpse.host.physics.groundY(p.x,p.y+.6,p.z),dt);
         corpse.lie(dt);
       }
+      if(dog){
+        dog.wag=dog.sit=1-Math.exp(-clock*9);
+        dog.root.position.z=flat.z+1.05+.37*Math.max(0,1-clock/.6);
+        dog.speed=clock<.6?.77:0;
+        dog.update(dt);
+        if(!baseline)anim.pet(dog);
+      }
       if(action==='moving reload'&&!baseline){
         anim.loading.set(clock,.32,1.024/(gun.twoHanded?6:3),1.6,.256);
         if(anim.off)anim.gunsOut=(anim.off.mesh.visible=anim.loading.weight<.8)?2:1;
@@ -176,6 +197,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(action==='sabre'){angle=-.27;d=3.72}
     if(release){angle=who==='boss_bess'?2.31:who==='boss_crowe'?-1.06:.76;d=2.98;rise=.16}
     if(profile){angle=-Math.PI/2;d=4.04;rise=.1}
+    if(dog){angle=profile?-Math.PI/2:-1.06;up=.88;d=4.66;ahead=.46;rise=.48}
     if(ledge){angle=0;d=5.86;rise=.22}
     at.y+=up*s;at.z+=ahead*s;
     const from=at.clone().add(new T.Vector3(d*Math.sin(angle)*s,rise,d*Math.cos(angle)*s));
@@ -226,6 +248,10 @@ try {
       (await import('/src/game/mobs/mob.ts')).Mob);
   })()`,120000);
   const [take,...names]=process.argv.slice(2);
+  if(names.some(n=>/pet|all/i.test(n))){
+    const dog=process.env.MOTION_DOG_MODULE||'/src/chars/townDog.ts';
+    await P.eval(`import('${dog}').then(m=>{window.Dog=m.TownDogBody})`);
+  }
   const dir='.shots/motion/fight-'+take;
   mkdirSync(dir,{recursive:true});
   for(const name of names.includes('all')?Object.keys(shots):names){
