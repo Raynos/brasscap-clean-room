@@ -1405,114 +1405,72 @@ button.row:active {
 
 /* ------------------------------------------------------------ character */
 .ch-doll {
-  --ds: 58px;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-  align-items: center;
-  gap: 4px;
-  padding: 2px 0 8px;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  gap: 10px;
+  align-items: start;
 }
-#ui.landscape .ch-doll {
-  --ds: 46px;
-}
-#ui.desktop .ch-doll {
-  --ds: 62px;
-}
-.ch-col {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-#ui.landscape .ch-col {
-  gap: 4px;
-}
+.ch-col { display: grid; gap: 6px; min-width: 0; }
 .dslot {
   display: flex;
-  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  min-width: 74px;
-  padding: 2px;
-  border: 0;
-  background: none;
-  transition: transform 0.08s;
+  gap: 8px;
+  min-width: 0;
+  padding: 6px;
+  text-align: left;
+  border: 1px solid var(--line);
+  background: #28150f;
+  border-radius: 5px;
 }
-.dslot:active {
-  transform: scale(0.94);
-}
-.dslot .it {
-  width: var(--ds);
-  height: var(--ds);
-}
-.dslot .sl {
-  font-family: var(--f-title);
-  font-weight: 700;
-  font-size: var(--caption);
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: var(--dim);
-  white-space: nowrap;
-}
-.dslot.on .it {
-  outline: 2px solid var(--brass-hi);
-  outline-offset: 2px;
-  box-shadow: 0 0 18px rgba(248, 226, 166, 0.4);
-}
-.dslot.on .sl {
-  color: var(--brass-hi);
-}
-.ch-fig {
+.dslot .it { width: 44px; height: 44px; flex-shrink: 0; }
+.dslot .sl { color: var(--dim); overflow-wrap: anywhere; }
+.dslot strong { display: block; color: var(--cream); font: bold 16px/1.14 Georgia,serif; }
+.dslot.on { border-color: var(--brass); background: #4b3020; }
+.ch-portrait {
+  display: block;
+  width: 100%;
+  padding: 0;
+  background: #32190f;
   position: relative;
-  width: 112px;
-  height: 236px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  height: 100%;
+  overflow: hidden;
+  border: 3px double var(--brass);
+  border-radius: 5px;
+  isolation: isolate;
 }
-.ch-fig::before {
+.ch-portrait canvas { width: 100%; height: 100%; display: block; touch-action: pan-y; cursor: grab; }
+.ch-portrait canvas:active { cursor: grabbing; }
+.ch-portrait::after {
   content: '';
   position: absolute;
-  left: -10%;
-  right: -10%;
-  bottom: 2px;
-  height: 34px;
-  border-radius: 50%;
-  background: radial-gradient(closest-side, rgba(244, 185, 62, 0.24), transparent);
+  inset: 0;
+  pointer-events: none;
+  background: var(--grain), radial-gradient(ellipse, transparent 44%, #260f0366 92%),
+    linear-gradient(#461d0a45, transparent 24%, transparent 66%, #75350a29 69%, #210e09a8);
+  mix-blend-mode: multiply;
 }
-.ch-fig .fig {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  filter: drop-shadow(0 8px 14px rgba(0, 0, 0, 0.7));
-}
-#ui.landscape .ch-fig {
-  width: 86px;
-  height: 196px;
-}
-#ui.desktop .ch-fig {
-  width: 140px;
-  height: 290px;
-}
-.ch-lv {
+.ch-portrait span {
   position: absolute;
-  left: 50%;
-  bottom: 0;
-  transform: translateX(-50%);
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 30%, #6b3f25, #24140f 78%);
-  border: 2px solid var(--brass);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6), inset 0 0 0 2px rgba(0, 0, 0, 0.45);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-family: var(--f-title);
-  font-weight: 700;
-  font-size: 17px;
-  color: var(--brass-hi);
+  bottom: 6px;
+  inset-inline: 0;
+  font: bold 15px Georgia, serif;
+  color: #fff0cb;
+  text-align: center;
+  text-shadow: 0 1px 3px #130c07, 0 0 6px #130c07;
+  pointer-events: none;
+  z-index: 1;
 }
+#ui.portrait .ch-portrait { height: clamp(205px, 30vh, 320px); margin-bottom: 10px; }
+#ui.landscape .ch-portrait span { inset-inline: auto 8px; }
+#ui.landscape .char.none .pn-detail > .pn-scroll { padding: 6px 10px; }
+.ch-skills { margin-bottom: 16px; }
+.ch-skills h3, .ch-skills h4 { display: flex; align-items: center; gap: 10px; margin: 0; font: bold 19px Georgia, serif; }
+.ch-skills h3 { color: var(--brass-hi); padding: 8px 0; }
+#ui .ch-skills h3 svg { width: 30px; height: 30px; }
+.ch-skills h4 span { font-size: 16px; border: 1px solid var(--brass); padding: 3px 8px; }
+.ch-skills section { padding: 12px; border-block-start: 1px solid var(--line); background: #10090766; }
+.ch-skills p { margin: 6px 0; font: 16px/1.35 var(--f-body); }
+.ch-skills small { font-size: 15px; color: var(--dim); }
 .ch-xp {
   margin: 6px 0 4px;
   padding: 10px 12px 12px;

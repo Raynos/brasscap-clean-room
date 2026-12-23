@@ -1412,8 +1412,11 @@
 }
 .plate.elite .nm::before,
 .plate.boss .nm::before {
-  content: '◆';
-  font-size: 8px;
+  content: '';
+  width: 6px;
+  height: 6px;
+  transform: rotate(45deg);
+  background: currentColor;
   align-self: center;
   color: var(--brass);
 }

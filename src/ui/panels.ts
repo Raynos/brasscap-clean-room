@@ -392,10 +392,6 @@ function headline(def: AnyItemDef, slot: EquipSlot, st: PlayerState): string {
   return `<em class="dl ${cls}">${esc(sa.label)} ${Math.abs(d) < 1e-6 ? '=' : fmtStat(d, sa.fmt, true)}</em>`;
 }
 
-// ------------------------------------------------------------------ the rider silhouette
-
-const FIGURE = `<svg class="fig" viewBox="0 0 100 200" aria-hidden="true"><defs><linearGradient id="pnfig" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a3826"/><stop offset="1" stop-color="#24140f"/></linearGradient></defs><g fill="url(#pnfig)" stroke="rgba(214,169,78,.55)" stroke-width="1"><path d="M36 29C36 16 41 9 50 9s14 7 14 20Z"/><path d="M15 30c9 5 22 7 35 7s26-2 35-7c-2 8-17 12-35 12S17 38 15 30Z"/><path d="M50 41c6.5 0 10.5 5 10.5 10.5 0 7-4.6 11.5-10.5 11.5S39.5 58.5 39.5 51.5C39.5 46 43.5 41 50 41Z"/><path d="M31 66c6-3 13-4 19-4s13 1 19 4l11 6 6 50-6 2-4-30 7 62-23 2-1 38H45l-1-38-23-2 7-62-4 30-6-2 6-50Z"/></g><path d="M50 64 44 92h12Z" fill="rgba(0,0,0,.35)"/><circle cx="50" cy="110" r="2" fill="#d6a94e"/><circle cx="50" cy="122" r="2" fill="#d6a94e"/></svg>`;
-
 // ------------------------------------------------------------------ settings persistence
 
 interface Prefs {
@@ -465,7 +461,8 @@ export class Panels {
   // per-panel state
   private selBag = -1;
   private selSlot: EquipSlot | null = null;
-  private cTab: 'gear' | 'records' = 'gear';
+  riderCanvas?: HTMLCanvasElement;
+  private cTab: 'gear' | 'skills' | 'records' = 'gear';
   private selRec: RecordSection | null = null;
   private qTab: 'active' | 'available' | 'done' = 'active';
   private chatTab: ChatTab = 'talk';
@@ -746,11 +743,12 @@ export class Panels {
     this.render(false);
   }
 
-  /** Harness/debug: switch the sub-tab (active|available|done, buy|sell, gear|records). */
+  /** Harness/debug: switch the sub-tab (active|available|done, buy|sell, gear|skills|records). */
   setTab(tab: string): void {
     if (tab === 'active' || tab === 'available' || tab === 'done') this.qTab = tab;
-    if (tab === 'gear' || tab === 'records') {
+    if (tab === 'gear' || tab === 'skills' || tab === 'records') {
       this.cTab = tab;
+      this.selSlot = null;
       this.selRec = null;
     }
     if (tab === 'buy' || tab === 'sell') this.shop.tab = tab;
@@ -792,6 +790,7 @@ export class Panels {
 
   private hideSheet(): void {
     this.mode = null;
+    this.riderCanvas = undefined;
     this.root.classList.remove('open');
     (document.activeElement as HTMLElement | null)?.blur?.();
   }
@@ -913,7 +912,7 @@ export class Panels {
   };
 
   private onKey = (e: KeyboardEvent): void => {
-    const sl = (e.target as HTMLElement).closest?.('.sl') as HTMLElement | null;
+    const sl = (e.target as HTMLElement).closest?.('[data-sl]') as HTMLElement | null;
     if (sl && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
       e.preventDefault();
       e.stopPropagation();
@@ -1278,6 +1277,7 @@ export class Panels {
         sub = `Level ${st.level} Drifter`;
         tabs = this.tabsHtml([
           ['gear', 'Outfit', -1],
+          ['skills', 'Skills', -1],
           ['records', 'Records', -1],
         ], this.cTab);
         html = this.cTab === 'records' ? this.recordsHtml() : this.charHtml();
@@ -1342,6 +1342,7 @@ export class Panels {
     (this.head.querySelector('.pn-sub') as HTMLElement).textContent = sub;
     this.tabs.innerHTML = tabs;
     this.body.innerHTML = html;
+    this.riderCanvas = this.body.querySelector<HTMLCanvasElement>('.ch-portrait canvas') ?? undefined;
 
     const split = this.body.querySelector('.pn-split');
     if (m === 'map') {
@@ -1540,14 +1541,35 @@ export class Panels {
 
   // ------------------------------------------------------------------ character
 
+  private skillsHtml(): string {
+    const list = (['melee', 'ranged', 'ranged2'] as const).map(slot => {
+      const w = this.deps.state.weapon(slot);
+      if (!w?.skills.length) return '';
+      const rows = w.skills.map((id, i) => {
+        const skill = getSkill(id);
+        if (!skill) return '';
+        const key = this.layout() === 'desktop' ? ['Q', 'E'][i] : ['I', 'II'][i];
+        return `<section><h4><span>${key}</span>${esc(skill.name)}</h4>
+          <p>${esc(skill.desc)}</p><small>${skill.cost} stamina · ${skill.cooldown} s cooldown</small></section>`;
+      }).join('');
+      return `<article class="ch-skills"><h3>${icon(CLASS_GLYPH[w.cls])}${esc(w.name)}</h3>${rows}</article>`;
+    }).join('');
+    return list || this.emptyHtml('star', 'Weapon skills', 'Equip a weapon to see its skills.');
+  }
+
   private charHtml(): string {
     const st = this.deps.state;
     const eq = st.save.equipped;
+    const portrait = `<button type="button" class="ch-portrait" aria-label="Turn your rider and mare"><canvas></canvas><span>Drag to turn</span></button>`;
+    const upright = this.layout() === 'portrait';
+    if (this.cTab === 'skills') return this.split({
+      cls: 'char', list: this.skillsHtml(), empty: upright ? '' : portrait, detail: '', key: '',
+    });
     const slotBtn = (s: EquipSlot) => {
       const id = eq[s];
       const def = id ? getDef(id) : undefined;
       const inner = def ? tile(def) : `<span class="it socket">${icon(SLOT_GLYPH[s])}</span>`;
-      return `<button type="button" class="dslot ${this.selSlot === s ? 'on' : ''} ${def ? '' : 'emp'}" data-act="slot" data-arg="${s}">${inner}<span class="sl">${SLOT_NAME[s]}</span></button>`;
+      return `<button type="button" class="dslot ${this.selSlot === s ? 'on' : ''} ${def ? '' : 'emp'}" data-act="slot" data-arg="${s}">${inner}<span class="sl">${SLOT_NAME[s]}<strong>${def ? esc(def.name) : 'Empty'}</strong></span></button>`;
     };
     const left = (['hat', 'coat', 'boots', 'charm'] as EquipSlot[]).map(slotBtn).join('');
     const right = (['melee', 'ranged', 'ranged2', 'thrown', 'tool'] as EquipSlot[]).map(slotBtn).join('');
@@ -1556,7 +1578,7 @@ export class Panels {
     const rw = st.weapon('ranged');
     const red = armorReduction(st.armor, st.level);
     const row = (k: string, v: string, note = '') => `<div class="cs"><span>${k}</span><b>${v}</b>${note ? `<small>${note}</small>` : ''}</div>`;
-    const list = `<div class="ch-doll"><div class="ch-col">${left}</div><div class="ch-fig">${FIGURE}<span class="ch-lv">${st.level}</span></div><div class="ch-col">${right}</div></div>
+    const list = `${upright && !this.selSlot ? portrait : ''}<div class="ch-doll"><div class="ch-col">${left}</div><div class="ch-col">${right}</div></div>
       <div class="ch-xp"><div class="ch-xpt"><span>Level ${st.level}</span><b>${st.xpNeeded > 0 ? `${fmtInt(st.xp)} / ${fmtInt(st.xpNeeded)} XP` : 'Max level'}</b></div><i class="bar"><i style="transform:scaleX(${xpF.toFixed(4)})"></i></i></div>
       <div class="ch-stats">
         ${row('Health', `${fmtInt(Math.ceil(st.hp))} / ${fmtInt(st.maxHp)}`)}
@@ -1603,7 +1625,7 @@ export class Panels {
       detail,
       key: s ?? '',
       foot,
-      empty: this.emptyHtml('character', 'Equipment', `${tapWord()} a slot to see what you carry there, or to put something else on.`),
+      empty: upright ? '' : portrait,
     });
   }
 
@@ -2383,7 +2405,7 @@ export class Panels {
   }
 
   private onSliderDown = (e: PointerEvent): void => {
-    const sl = (e.target as Element).closest<HTMLElement>('.sl');
+    const sl = (e.target as Element).closest<HTMLElement>('[data-sl]');
     if (!sl) return;
     e.preventDefault();
     sl.setPointerCapture(e.pointerId);

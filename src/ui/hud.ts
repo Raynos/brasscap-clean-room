@@ -8,6 +8,7 @@ import { clampLabel, placeNumber } from './spread-logic';
 import { input, type Action } from '../input';
 import type { Game } from '../game/game';
 import { icon } from './icons';
+import { RiderPortrait } from './rider-portrait';
 import { Thumbs } from './thumbs';
 import './phone.css';
 import './play.css';
@@ -121,6 +122,7 @@ export class Hud {
   private boot: HTMLElement;
   private bootBar: HTMLElement;
   private bootMsg: HTMLElement;
+  private portrait?: RiderPortrait;
   private game: Game | null = null;
   private btns = new Map<string, HTMLButtonElement>();
   /** The buttons under the thumbs, on a phone (thumbs.ts). */
@@ -574,6 +576,12 @@ export class Hud {
     if (!g) return;
     const fp = g.cam.fpTarget > 0.5;
     this.thumbs.update(dt, g);
+    const canvas = g.rpg?.panels.riderCanvas;
+    if (canvas !== this.portrait?.canvas) {
+      this.portrait?.dispose();
+      this.portrait = canvas ? new RiderPortrait(g, canvas) : undefined;
+    }
+    this.portrait?.draw(dt);
     if (this.layoutKind === 'desktop') {
       if (input.moveX || input.moveY || input.lookX || input.lookY) this.awakeUntil = performance.now() + 4000;
       const idle = performance.now() > this.awakeUntil && !g.mobs?.inCombat;

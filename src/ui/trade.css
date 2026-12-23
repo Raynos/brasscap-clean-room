@@ -137,8 +137,8 @@
 #ui .pn .poster svg { width: 50px; height: 32px; flex-shrink: 0; }
 #ui .pn .poster b { font: bold 26px/1 Georgia, serif; margin-top: auto; }
 .poster .tally { display: flex; gap: 8px; align-items: center; padding: 3px; }
-.tally i { display: inline-block; width: 5px; height: 12px; border: 1px solid; transform: skew(-12deg); margin: 0 2px; }
-.tally i.filled { background: currentColor; }
+.tally i { display: inline-block; width: 10px; height: 10px; border: 1.5px solid; border-radius: 50%; margin: 0 2px; }
+.tally i.filled { background: currentColor; box-shadow: 0 0 0 1px #42220f55; }
 #ui.landscape .pn .board .poster { gap: 2px; padding-block: 17px 11px; }
 #ui.landscape .pn .board .poster strong { font-size: 18px; }
 #ui.landscape .pn .board .poster svg { height: 24px; }
