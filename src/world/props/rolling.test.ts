@@ -62,6 +62,11 @@ it('fits the simulated phone including a moving shadow pass and both cuff sets i
   expect(draws + 1).toBeLessThanOrEqual(14);
   expect(far * 2 + 18).toBeLessThanOrEqual(8000);
   expect(bytes).toBeLessThan(5000000);
+  // The close roof and tender pass fits the previous geometry. Count
+  // added vertex and index data even though these meshes ship as code.
+  expect(near).toBeLessThanOrEqual(42_192);
+  expect(far).toBeLessThanOrEqual(852);
+  expect(bytes).toBeLessThanOrEqual(1_184_416 + 40_000);
 });
 
 it('keeps the quartered rods on their crank pins and the crossheads on their guides', () => {
