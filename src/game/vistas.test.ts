@@ -36,17 +36,30 @@ const PERDITION = [198, 123.6, 279] as const;
 describe('a first sight that leaves him out of the picture', () => {
   afterEach(() => input.inject.move(0, 0));
 
-  it('holds him still with the stick still pushed, and until the lens is back', () => {
+  it('holds him still with the stick still pushed, a second and a half at most, and until the lens is back', () => {
     const { g, v, live, run } = at(...PERDITION);
     run(0.5, 1);
     expect(v.now?.id).toBe('perdition');
     expect(live.has('vista')).toBe(true);
     expect(g.player.looking).toBe(true);
-    run(3.2, 1);
+    run(0.7, 1);
+    expect(v.now?.id).toBe('perdition');
+    run(0.5, 1);
     expect(v.now).toBeNull();
     expect(live.has('vista')).toBe(false);
     expect(g.player.looking).toBe(true);
     run(1, 1);
+    expect(g.player.looking).toBe(false);
+  });
+
+  it('and shows all of it to somebody who has let go', () => {
+    const { g, v, run } = at(...PERDITION);
+    run(0.3, 1);
+    run(2.8, 0);
+    expect(v.now?.id).toBe('perdition');
+    run(0.8, 0);
+    expect(v.now).toBeNull();
+    run(1, 0);
     expect(g.player.looking).toBe(false);
   });
 

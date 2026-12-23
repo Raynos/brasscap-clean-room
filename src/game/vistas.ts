@@ -2,8 +2,9 @@
 // camera turns to it and holds a few seconds, then gives the view back. Any
 // touch of the look thumb gives it back at once. Where the lens leaves him
 // for it he stands still until it is his again (at Perdition the stick, still
-// held, walked him off an edge he could not see), and a fresh push of the
-// stick or any button of his ends it too. Once per save (flag `vista:<id>`).
+// held, walked him off an edge he could not see). A fresh push of the stick
+// or any button of his ends it at once; the stick held right through ends it
+// after HELD, and he walks on when the lens is behind him. Once per save (flag `vista:<id>`).
 // The spots are data: data/vistas.ts.
 
 import * as THREE from 'three';
@@ -16,6 +17,8 @@ import type { Game, System } from './game';
 const HOLD = 3.4;
 /** What he does when he would rather get on. */
 const GO = ['jump', 'dodge', 'attack', 'interact'] as const;
+/** The stick held on from before gives the view this long, seconds: he is on his way, and may not feel stuck. */
+const HELD = 1.5;
 /** The lens takes about this long to be behind him again, seconds. */
 const BACK = 0.9;
 /** How fast the view comes round, per second of the angle left. */
@@ -73,7 +76,8 @@ export class Vistas implements System {
     }
     const v = this.now;
     this.t += dt;
-    if (thumb || (go && this.shot) || this.t > (v.hold ?? HOLD) || !this.free()) {
+    const held = this.shot !== null && !this.loose && this.t > HELD;
+    if (thumb || (go && this.shot) || held || this.t > (v.hold ?? HOLD) || !this.free()) {
       this.now = null;
       if (this.shot) g.cam.director.drop('vista');
       this.back = this.shot && !thumb && !go && g.player.mode === 'move' ? BACK : 0;
