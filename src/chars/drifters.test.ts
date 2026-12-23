@@ -44,6 +44,7 @@ it('the driver carries the maul by its shaft, leaving the right hand free to cli
   a.loose = 1;
   let gap = 0;
   for (let i = 0; i < 120; i++) {
+    h.parts.tails = i >= 60; // The maul swings wider with a duster.
     a.speed = i < 30 ? 0 : 3;
     h.root.rotation.y = i * .012;
     a.update(1/60);
