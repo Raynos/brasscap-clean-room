@@ -318,3 +318,154 @@ No other hands. No feather, guns, adornments or jewellery. Face remains
 dominant and clearly visible.
 
 </details>
+
+## Newspaper cuts
+
+Nine 768 × 512 opaque PNGs. Multiply over newsprint like the portraits.
+For the robbery use the masked rifleman in the plain hat. The morning
+after uses long shadows and work clothes on the line to show time passing.
+The homecoming is an illustration for the paper. The game sky stays fixed.
+
+| Story | File |
+| --- | --- |
+| The train robbed | [news-train-robbed.png](news-train-robbed.png) |
+| The lift at Brasscap | [news-brasscap-lift.png](news-brasscap-lift.png) |
+| The mission bell | [news-mission-bell.png](news-mission-bell.png) |
+| The drop to the river | [news-river-drop.png](news-river-drop.png) |
+| The engine in the Halt | [news-halt.png](news-halt.png) |
+| The Hanging Houses wharf | [news-wharf.png](news-wharf.png) |
+| The miners come up | [news-miners.png](news-miners.png) |
+| The Queen on the river | [news-queen.png](news-queen.png) |
+| The morning after | [news-morning.png](news-morning.png) |
+
+<details>
+<summary>Wood engraving prompts</summary>
+
+Start with Jim’s print for cutting style. Other references are JPGs under
+`docs/v3/art`, in the order given. Use the portrait export method at 3:2.
+
+ONE rectangular full-bleed original 1880s American frontier
+illustrated-newspaper WOOD ENGRAVING, wide HORIZONTAL landscape 3:2, a single
+scene. The printed picture only, for tiny reproduction in a column. Reference
+one is an example of the INK CUTS ONLY; do not depict that portrait. Other
+references specify location or story only. ONE dark #2a1c14 ink printed on
+plain pure WHITE #ffffff. Decisive clean edges. Carve strong white incisions
+out of great solid near-black masses, angular sweeping shapes, a FEW bold
+tapered parallel hatch groups turn the planes, open white sky and broad
+untouched light. At least a third of the frame uninked. Dynamic depth and an
+unforgettable immediately legible large foreground silhouette with a simple
+quieter distance. NO greyscale modelling, faux distress, noise, toning,
+border, frame, poster, scroll, lettering, letters, headlines, symbols, inset
+pictures, numbers, UI, diagrams or words anywhere even on signs. All people
+fully dressed fictional adults. One image across the whole canvas.
+
+**The train robbed** — packs/c10-train, cast/foes-tin-hand.
+
+The stolen train in motion on the high timber trestle. A single masked Tin
+Hand outlaw in a broad felt hat, wind-whipped bandanna over his nose, diagonal
+bright stripe on his dark plate vest, knees bent on the coach roof, holding a
+lever rifle across his chest. His stark silhouette is large to the LEFT
+against rolling white steam. On the RIGHT a black brass-trim 1880s engine
+hauling the coaches away over the gorge round a bend. See the wheels and
+flaring smokestack, a cliff and the drops between bridge supports. View from
+just above the trailing roof. No horses, no modern objects, no firing.
+
+Second cut with the first print as input.
+
+Preserve this exact dark brown on white railroad robbery woodcut in every
+respect except the outlaw's head. REMOVE the entire feather sticking out of
+his hat and any decoration attached to it. Replace it with empty white sky.
+Give him a plain dark flat-topped felt hat with a simple dark band, short dark
+hair, mask still covering his face. Keep the scarf tails blowing left, his tin
+armour with diagonal stripe and lever rifle, train, white steam and trestle
+exactly as painted. One ink. No lettering. Full bleed landscape 3:2.
+
+**The lift at Brasscap** — packs/c15-lift, places/main-street.
+
+Low angle from the dusty main street looking UP at the rim hoist of Brasscap.
+One huge sturdy thick timber A-frame with a big spoked cable wheel standing
+out against white sky. A cross-braced square lift cage with a pyramid cap and
+warm lantern hangs just level with the landing inside it. A taut diagonal
+cable runs to the big winding drum at right. Short rails lead us into the
+cage. A single small fully clothed adult in a cowboy hat with their back to us
+gives scale. One wooden false front shop, water tower and faint sandstone
+buttes in distance. Simple powerful triangular composition, NOT an oil well or
+watchtower.
+
+**The mission bell** — places/mission, places/cistern.
+
+One huge heavy bronze mission bell has just broken free beneath the arched
+opening of a crumbling adobe mission belfry. Dynamic close shot looking
+upwards from below the falling bell: lip tips toward us, black oval opening
+cut against bright sky and a single round-headed iron clapper. The chipped
+flared rim and two parallel bright moulding bands read in silhouette. Broken
+timber and just a few pieces of masonry still falling as the bell leaves the
+empty yoke. Preserve an identifiable sunlit adobe arch, roof tiles, a glimpse
+of cross and distant mesas. The bell fills half the whole image. No people.
+
+**The drop to the river** — scenes/daylight, packs/c15-lift.
+
+A dizzying bird's-eye view DOWN the cliff, with one large square roofed timber
+cage dropping on taut cables flush against the shadowed left wall, a woman
+drifter with a broad hat inside. Far below a brilliant WHITE river twists in
+an S through immense dark terraced sandstone cliffs. Tiny railway trestle
+crossing the bottom bend. Glorious depth, a diagonal bird soaring for scale.
+No horizon or sky. ONE uninterrupted picture, no panels or writing.
+
+**The engine in the Halt** — places/brasscap-halt, packs/c10-train.
+
+At track level a single steam locomotive thunders through Brasscap Halt, large
+three-quarter front, round headlamp, iron cowcatcher cutting a diagonal,
+driving rods and high smoke plume. Locomotive points to lower left. White jets
+of steam spread low across black wheels. At right an open wooden platform, one
+small waiting adult, clapboard depot with deep overhanging roof on posts and a
+timber water tank under immense cliffs. Keep entire station sign completely
+blank. No track numbers. Locomotive in motion.
+
+**The Hanging Houses wharf** — places/hanging-houses, scenes/ma-hobb.
+
+Vast drop! A precarious wooden wharf juts straight out from a rough cliff
+village in a deep rock overhang on the left. A sharply silhouetted huge timber
+jib crane on the wharf lifts one iron-banded keg on a vertical rope over the
+canyon void to the RIGHT. Diagonal bracing, a line of kegs on deck, a steep
+ladder leading down to a lower cliff walkway, simple adobe round tower at
+rear. Across the chasm a pale layered mesa with the river far below. No people
+needed. Hero is the hanging keg in white space.
+
+**The miners come up** — cast/sam, places/underhalt.
+
+The freed mining crew climbing up out of the dark. Low eye-level close shot of
+three exhausted adult miners emerging up a diagonal stair from a timbered mine
+shaft into glaring white daylight. In foreground at right a wiry Black stoker
+in his thirties, high curls above head scarf with two ends, rolled work shirt
+and suspenders, little pennywhistle at his chest, extending an arm back to
+help an older worker up the last step. Lifted faces squint into unfamiliar
+light, glad and tired. One woman in a low miner's cap with a small wick lamp
+behind them. Heavy black overhead beam frames white daylight, timber handrail
+on left. Clear hands and eyes, no tools or weapons. No text.
+
+**The Queen on the river** — cast/queen, scenes/she-rises.
+
+Front page revelation of an enormous ancient silver wyrm rising straight out
+of river spray behind a moving passenger train on a timber trestle. The blunt
+wedge-shaped whale-like reptilian head and huge curved neck with broken
+overlapping silver ore scutes dominate the entire upper centre of frame, open
+black throat and white ivory teeth, small ancient eye, dripping water. Exactly
+the beast in the reference. No horns, wings, ears or limbs. Beneath her, one
+line of small lit train windows crossing in FRONT of the neck, plume of steam,
+dark trestle uprights and white waves at bottom. A few faint mesas. Single
+low-angle view. No inserts.
+
+**The morning after** — places/main-street, packs/c15-lift.
+
+A quiet wide view along Brasscap Main Street the morning after the rescue.
+Main motif on left foreground: a work shirt and a miner's cap hung out to dry
+on a porch clothesline beside the hanging lantern, with a few bold white cuts
+catching the light. Through the open porch, two small adults embracing on the
+boardwalk, a saddled horse waiting at a hitching rail with head down, a
+distant hoist wheel and water tower at the end of the dusty street. Very long
+slanted shadows from low sun, broad open uninked street and sky. A relieved
+homecoming after the train. Keep wooden storefronts blank with no signs. No
+deputy in the foreground.
+
+</details>
