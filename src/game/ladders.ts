@@ -47,7 +47,7 @@ export class Ladders implements System {
           pos: { x: p[0], y: p[1] + 0.9, z: p[2] },
           radius: 1.5,
           label: end === 'bottom' ? 'Climb up' : 'Climb down',
-          icon: 'interact',
+          icon: end === 'bottom' ? 'climb' : 'interact',
           kind: 'ride',
           priority: 0.85,
           enabled: () => this.phase === 'off' && g.player.mode === 'move' && g.player.grounded && !g.state.dead && Math.abs(g.player.pos.y - p[1]) < 1.4,
