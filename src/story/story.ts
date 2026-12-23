@@ -10,7 +10,7 @@ import { disposeTree } from '../render/dispose';
 import { bus } from '../core/events';
 import type { Game, System } from '../game/game';
 import type { Shot } from '../game/director-logic';
-import type { NpcActor } from '../game/rpg/npcs';
+import { HIDE_RANGE, type NpcActor } from '../game/rpg/npcs';
 import { REGION_BANDS, REGION_NAMES, SCRIPT_SPOTS } from '../game/rpg/logic';
 import { RECAP_FLAG } from '../game/rules/migrate-v3';
 import { input } from '../input';
@@ -874,7 +874,7 @@ export class Story implements System, Stage {
     const w = (this.walk = startWalk(HOME_BY_THE_RIM, g.player.pos));
     let said = SAID_AT.filter((m) => m < w.s).length;
     a.led = (dt) => {
-      const s = stepWalk(w, g.player.pos, dt, !inSight(g.gfx.camera, a.pos));
+      const s = stepWalk(w, g.player.pos, dt, a.dist > HIDE_RANGE || !inSight(g.gfx.camera, a.pos));
       if (s.waits) this.bark('2.28');
       if (said < SAID_AT.length && w.s >= SAID_AT[said]! && a.dist < 14 && !this.barks.length) bus.emit('script', { key: `home:${++said}` });
       return s;
