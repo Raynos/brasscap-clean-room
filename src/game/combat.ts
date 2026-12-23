@@ -185,6 +185,10 @@ export class Combat implements System {
       g.vfx.print(pl.pos, pl.yaw, pl.anim.stepped === 1);
     });
     bus.on('player:died', () => this.onDeath());
+    bus.on('mount:changed', ({ mounted }) => {
+      // The first weapon input draws again via TAKE_OUT below.
+      if (mounted && this.stance === 'melee' && !this.swinging && this.drawn < 0 && !this.dash && !this.multi) this.putAway();
+    });
     bus.on('item:equipped', () => this.refreshHands(true));
     this.bodyDraw = new BodyDraw(g.player.human, g.player.anim);
     this.refreshHands(true);
@@ -379,7 +383,7 @@ export class Combat implements System {
       this.empty = false;
       this.refreshHands(true);
     }
-    if (input.pressed('holster')) this.setStance(this.stance === 'gun' ? 'melee' : 'gun');
+    if (input.pressed('holster')) this.setStance(this.stance === 'gun' ? 'melee' : 'gun', this.stance === 'gun' && !!g.horse?.mounted);
     if (input.pressed('melee')) this.setStance('melee');
     if (input.pressed('ranged')) {
       if (this.stance !== 'gun') this.setStance('gun');
