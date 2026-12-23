@@ -84,7 +84,7 @@ export class HobbSet extends SceneSet {
       ...lookFor('boss_ma_hobb'), pack: undefined, smoke: false, age: 0.96, skin: 0xb77855,
       hair: 0xbab2aa, tinCol: 0x51343a, coatCol: 0x542236,
       face: { smile: 0.007, eyeSize: 1.14, browArch: 0.006, mouthW: 1.13, lid: 0.48, cheek: 0.005 },
-    }, 23, deck);
+    }, 23, deck, this.foes.find(m => m.def.id === 'boss_ma_hobb')?.body.speaker?.());
     this.speak = portrait(this.ma.human);
     this.ma.at(CHAIR.x, 0, CHAIR.z, CHAIR.yaw);
     this.chair = this.add(rocker(), seat);
@@ -167,9 +167,9 @@ export class HobbSet extends SceneSet {
       const f = 0.38;
       this.ma.at(BARS.x - Math.sin(BARS.yaw) * f, 0, BARS.z - Math.cos(BARS.yaw) * f, BARS.yaw);
     }
+    if (t < bars && t + dt >= bars) this.ma.changeAtCut();
+    this.ma.stage(CLIP, Math.min(0.999, t / LONG));
     const a = this.ma.anim;
-    if (a.acting?.name !== CLIP) a.play(CLIP);
-    a.scrub(CLIP, Math.min(0.999, t / LONG));
     this.ma.root.visible = shot !== 1;
     this.wen.root.visible = shot === 2;
     // Rebind on a body swap, when the new hands and sockets arrive.
@@ -184,7 +184,9 @@ export class HobbSet extends SceneSet {
     if (marks?.cigar && this.smoke.root.parent !== marks.cigar) marks.cigar.add(this.smoke.root);
     if (marks?.fuse && this.inHand.parent !== marks.fuse) marks.fuse.add(this.inHand);
     this.smoke.root.visible = this.inHand.visible = shot === 0;
-    this.speak(vowels(t, [3.38, 3.65, 3.88, 4.42, 4.57, 4.8, 5.02, 5.21, 5.5]));
+    const open = vowels(t, [3.38, 3.65, 3.88, 4.42, 4.57, 4.8, 5.02, 5.21, 5.5]);
+    if ('face' in this.ma.human) a.acting!.mood.jaw = open * .47;
+    else this.speak(open);
     this.smoke.tip.getWorldPosition(this.coal.at);
     this.coal.light.intensity = shot === 0 ? 0.047 + 0.11 * vowels(t, [HOBB.cigar, HOBB.fuse]) : 0;
 

@@ -23,6 +23,7 @@
  "hair": { "cut": "curling", "many": 100, "whiskers": 36, "grey": 0.51, "curl": 1.65, "low": [-8, -32], "start": 65, "seed": 19, "full": 0.42 },
  "bare": 1.0,
  "playerHands": true,
+ "changes": true,
  "shape": { "0": -0.34, "1": -0.52 },
  "colours": {
   "hat": "825632", "band": "492e23", "coat": "824626", "fleece": "dbb993", "shirt": "4c515c",
@@ -40,6 +41,6 @@
  "levels": [
   { "hands": 2200, "wear": 11450 },
   { "flesh": 3600, "hands": 700, "hair": 1480, "wear": 6550 },
-  { "flesh": 560, "hands": 100, "hair": 210, "wear": 1190 }
+  { "flesh": 560, "hands": 100, "hair": 210, "wear": 1120 }
  ]
 }

@@ -26,6 +26,7 @@ export class DeaconSet extends SceneSet {
   private him!: Actor;
   private foe: Mob | undefined;
   private readonly nave: Mob[] = [];
+  private gloves!: ReturnType<typeof bellGloves>;
   private speak!: ReturnType<typeof portrait>;
 
   enter(): void {
@@ -50,9 +51,10 @@ export class DeaconSet extends SceneSet {
     this.him = this.bring('deacon', {
       ...lookFor('boss_deacon'), height: 1, age: 0.94, skin: 0xb47c5f, hair: 0x493930, stubble: true,
       face: { cheek: -0.009, browTilt: 0.005, eyeSize: 1.1, noseHook: 0.004 },
-    }, 51, at).at(0, 0, 0, 0);
+    }, 51, at, this.foe?.body.speaker?.()).at(0, 0, 0, 0);
     this.speak = portrait(this.him.human);
-    bellGloves(this.him.human);
+    this.gloves = bellGloves();
+    this.after(this.gloves.dispose);
     this.after(() => g.rides.bellRope.hang());
     this.player();
     // the low sun through the west door on his face; the candles behind him on one edge
@@ -76,14 +78,16 @@ export class DeaconSet extends SceneSet {
     return null;
   }
 
-  override update(t: number): void {
+  override update(t: number, dt = 0): void {
     for (const m of this.nave) m.body.root.visible = false;
-    this.speak(vowels(t, [2.73, 2.92, 3.14, 3.47, 3.72]));
-    // (kept to the scene's own clock, so it is right after a cut, and when his other body arrives in the middle)
-    const a = this.him.anim;
-    if (a.acting?.name !== CLIP) a.play(CLIP);
-    a.scrub(CLIP, Math.min(0.999, t / LONG));
-    const hand = a.acting?.marks.rope;
+    if (t < this.cut(1) && t + dt >= this.cut(1)) this.him.changeAtCut();
+    this.him.stage(CLIP, Math.min(0.999, t / LONG));
+    this.gloves.fit(this.him.human);
+    const acting = this.him.anim.acting!;
+    const open = vowels(t, [2.73, 2.92, 3.14, 3.47, 3.72]);
+    if ('face' in this.him.human) acting.mood.jaw = open * .47;
+    else this.speak(open);
+    const hand = acting.marks.rope;
     if (hand) {
       hand.getWorldPosition(this.g.rides.bellRope.position);
       this.spaces.get('hold')!.position.y = hand.position.y;

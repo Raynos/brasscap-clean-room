@@ -210,6 +210,9 @@ def main(person, sheet, head, out):
     lidrim = step(r + 2.1, r + .7, far) * (z > 0)
     c, _ = over_mask(colour, (inside & (lidrim < .05) & (z > -20)).astype(np.float32), 9)
     colour = colour * (1 - lidrim[..., None] * .75) + c * np.array([.80, .60, .56], np.float32) * lidrim[..., None] * .75
+    if who.get('young'):
+        import canary
+        colour = canary.complexion(colour, pos, X, plain_, soft)
     # the hair at the edge of the face stays as painted; over the skull it is the ground under the locks
     hairline = who.get('hairline', 56)
     scalp = np.maximum(step(hairline + 6, hairline + 24, y + step(30, 70, x) * 22), step(-66, -92, z) * step(*(np.interp(z, [-130, -95, -70], [-104, -84, -76]) + np.array([0, 22]).reshape(2, *[1] * np.ndim(z))), y) * step(60, 48, np.abs(y - 0) * 0 + 40))
@@ -220,6 +223,9 @@ def main(person, sheet, head, out):
     if who.get('painted hair'):  # the sheet's own hair stays: a raised shell of it lies under the locks
         scalp = scalp * (1 - known * step(-112, -92, z) * step(.03, .10, np.abs(colour - run).max(2)))
     colour = colour * (1 - scalp[..., None] * .9) + root * (1 + .5 * (streak / streak.std()).clip(-1.5, 2))[..., None] * scalp[..., None] * .9
+    if who.get('grin'):
+        import lips
+        colour = lips.shut(colour.astype(np.float32), who['grin'], noise)
     if who.get('freckles'):  # thickest over the nose and cheeks, fewer on the brow and neck; none on hair, lids and lips
         spots = np.zeros((S, S), np.float32)
         for many, wide in ((5200, 1.1), (2600, 1.9)):
@@ -240,6 +246,9 @@ def main(person, sheet, head, out):
         rub = np.exp(-(d_[0] ** 2 + d_[1] ** 2) ** 1.5) * (z > -70) * np.clip(.75 + .22 * mottle / mottle.std() + .18 * noise, 0, 1.2)
         rub = (rub * much).clip(0, .92)[..., None]
         colour = colour * (1 - rub) + np.array([.022, .019, .019], np.float32) * rub
+    if who.get('full beard'):
+        import beards
+        colour = beards.ground(colour, pos, noise, float(X[[13, 14], 1].mean()), root, who['look']['grey'], **who['full beard'])
     if who.get('arched brows'):
         from brows import arches
         arches(colour, run, y, mottle, noise, root)
