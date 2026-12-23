@@ -162,16 +162,62 @@ merges first, alone.
   opening is caught as a fall, 0 of 7 across (Story is on it); the edge light
   whitens cloth and uses the sun indoors (World is on it).
 
+**Sixth merge of 22 December, night**
+
+- **The new opening**: the cord, Bess, the fall, the bank and the lift, staged
+  and cut; 35 of 35 watched or skipped runs end right on the simulated phone.
+  From the coach roof the flat car can be reached, tested with a real body at
+  every gap from seven places (Scenes, Story).
+- No car between lens and drifter at the Halt: 0 frames in four headings, with
+  a train passing (Solid).
+- The Queen's bite and the brass plates; dynamite lands on its mark; no foe
+  strikes from outside the picture unannounced (Beasts).
+- Coyote, canyon wyrm and deep crawler, each with its rare form (Mare).
+- Ten people at work in five rooms (Motion, Town). Twelve bare sign backs
+  closed; a test looks behind every board (Town).
+- Six railway sites can be freed, twenty guards stay dead after a reload, and
+  what never comes back pays into the bag (Screens, Fixes).
+- Effects: guns, blades, dynamite, dust, steam; a near blast went from 59
+  layers to 8 (Train). Desert plants in place of block trees (Props).
+- The ride starts at 59.2 s and 8.4 MB at 1.6 Mbps with the CPU at full speed
+  (Fixes). With the CPU 4x slower, which is nearer to a phone, the fifth merge
+  took about 80 s, and 19 s with no limit on the line (Review; the Judge's own
+  numbers had an idle browser beside them and are being taken again). Aim: under 12 s.
+- Main Street on the simulated phone: 690,085 triangles, 299 draws, 180 MB as
+  the renderer counts it. Desktop: 1,052,110 and 391.
+- **Two faults that could cost a save, both on `main` until now**: one held
+  Enter on the title went through the warning and wiped a level 6 save; and the
+  warning itself was invisible and could not be pressed. Now a fresh press is
+  needed after the warning has stood 0.4 s (Review; checked by the lead on the
+  simulated phone).
+- **Beams up to 163 m long across the town**, in the path of quests 1 and 2,
+  because two placed pieces got the same corners (found by the Judge). Mended,
+  with a test that was red before.
+- By a rock the lens no longer looks down into it (Solid); at the Halt, 7 of 7
+  runs with a train passing are clean on the simulated phone.
+- The first full run had 5 failures of 1,408. All are mended: plant roots, hay
+  bales in a lane, the lens at Rosa's camp, and two tests that lagged behind.
+  The second full run, on 5f15478: 163 files, 1,409 passed, 2 skipped, none
+  failed; the build is clean.
+
 ## Open
 
-- A red glow on the courier's back at the satchel strap, in the fixed Main
-  Street view and while riding. With People.
-- Dynamite lands on its mark now (it bounced 1.2 m past it, and 5 of 47 sticks
-  hurt a player who had got clear); on v3/beasts, for the next merge.
-- First load: New Game is within its limit. The ride starts at 65.5 s at
-  1.6 Mbps; the limit of 60 s for it is not met yet.
-- Straight runs on foot are at 32 stops, the limit. Props is moving clutter to
-  bring it to 28 or lower; the limit stays 32.
+- **A new game is silent until the second tap**: the title comes up before any
+  sound code listens. On `main` since the fifth merge. Sound is on it.
+- The land bake depended on the order of its workers (cracks up to 1.5 m). Mended
+  on v3/fixes e69e3d1, for the seventh merge.
+- The edge light whitens cloth and takes the sun indoors. World, with measured
+  target colours.
+- A red flash on the courier's satchel strap, 11 frames of 1,000. Cured on
+  v3/people (0 of 2,000), for the seventh merge. Riding is not tested yet.
+- The opening's dust storm blows until the first ride up, also under rock, and
+  turns the Halt and Underhalt brown. With World.
+- The simulated phone's browser died twice near Underhalt: not the game but the
+  browser tool, which shuts down after two minutes without its own commands. 25
+  rounds there in 7 minutes held, memory flat at 185 to 193 MB (World). This
+  does not show what a real phone does when memory runs short.
+- Straight runs on foot: 31 stops by Props' count. The limit here is 32; it
+  goes to 31 in the seventh merge.
 - Safari in the iOS simulator gives no WebGPU, so it runs the WebGL2 fallback.
   Only a real iPhone can give a WebGPU number.
 

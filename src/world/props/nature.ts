@@ -12,7 +12,9 @@
 import { MeshBuilder, mixCol, rgb, shade, type Col } from '../../chars/build';
 import { Rng, hash3 } from '../../core/noise';
 import { BEDS, bedAt } from '../beds';
-import type { Dresser } from '../dress';
+import { CELL, type Dresser } from '../dress';
+import { notePlant } from '../lens-logic';
+import { PIECES } from './packs';
 
 type V3 = [number, number, number];
 type RGB = [number, number, number];
@@ -483,8 +485,42 @@ export function balancedRock(m: MeshBuilder, rng: Rng, h: number, y0: number): v
 
 // ---------------------------------------------------------------- cactus
 
-/** A saguaro: a ribbed column with a bevelled crown, arms that each turn their own elbow. */
+/** The made saguaros (art/plants) by arms, and how tall each was made. */
+const SAGUAROS: readonly (readonly [string, number])[] = [
+  ['saguaro_1', 2.6],
+  ['saguaro_2', 4.2],
+  ['saguaro_3', 5.4],
+  ['saguaro_4', 6.6],
+];
+
+/**
+ * Stand a made plant where the builder is, and note it for the camera, which keeps clear of what the
+ * scatter models (lens-logic.ts).
+ */
+function stand(m: MeshBuilder, name: string, scale: number, turn: number): void {
+  const { lo, hi } = PIECES.get(name)!;
+  m.push().rotate(0, turn, 0).scale(scale);
+  m.field!.add(name, m.matrix());
+  const pos: number[] = [];
+  for (const x of [lo[0]!, hi[0]!]) for (const y of [lo[1]!, hi[1]!]) for (const z of [lo[2]!, hi[2]!]) pos.push(...m.xf(x * 0.8, y, z * 0.8).toArray());
+  notePlant(pos, 0);
+  m.pop();
+}
+
+/**
+ * A saguaro `h` metres tall: a made one, or where the packs are not here one modelled on the spot. (The
+ * old shape is modelled either way, and let go: the whole country is sown off one stream of chance, and
+ * a plant that drew less of it would move all the rest.)
+ */
 export function saguaro(m: MeshBuilder, rng: Rng, h: number, arms = -1): void {
+  if (!m.field?.ready) return void saguaroShape(m, rng, h, arms);
+  const n = saguaroShape(new MeshBuilder(), rng, h, arms);
+  const [name, tall] = SAGUAROS[Math.min(3, n)]!;
+  stand(m, name, h / tall, h * 17.3);
+}
+
+/** A ribbed column with a bevelled crown, arms that each turn their own elbow. Returns how many arms. */
+function saguaroShape(m: MeshBuilder, rng: Rng, h: number, arms: number): number {
   const r = 0.24 + h * 0.024;
   const hue = rng.next();
   const C = mixCol(CACTUS, 0x6c7a4e, hue * 0.6);
@@ -548,6 +584,7 @@ export function saguaro(m: MeshBuilder, rng: Rng, h: number, arms = -1): void {
       bud(m, [lx + Math.cos(a) * r * 0.3, h + r * 0.1, lz + Math.sin(a) * r * 0.3], [lx + Math.cos(a) * r * 0.5, h + r * 0.38, lz + Math.sin(a) * r * 0.5], 0.05, L, 0xe9e2c0, 0xf2ecd2, 0.6);
     }
   }
+  return n;
 }
 
 /** One pad of a prickly pear in the builder's frame: it stands on its base, flat face toward z. */
@@ -570,8 +607,18 @@ function pad(m: MeshBuilder, rng: Rng, r: number, col: Col): void {
   }
 }
 
-/** A prickly pear: pads growing from pads, a few fruits on the top rims. */
+/** A prickly pear: a made one, or one modelled on the spot (see `saguaro`). */
 export function pricklyPear(m: MeshBuilder, rng: Rng, size = 1): void {
+  if (!m.field?.ready) return pearShape(m, rng, size);
+  const b = new MeshBuilder();
+  pearShape(b, rng, size);
+  // (which one, and how it stands, by the shape it was dealt: the same plant each time)
+  const n = b.count;
+  stand(m, `pear_${1 + (n % 3)}`, size * (0.86 + (n % 7) * 0.05), n * 0.7);
+}
+
+/** Pads growing from pads, a few fruits on the top rims. */
+function pearShape(m: MeshBuilder, rng: Rng, size: number): void {
   const grow = (r: number, depth: number): void => {
     pad(m, rng, r, depth % 2 ? PEAR : mixCol(PEAR, CACTUS, 0.6));
     const kids = depth >= 2 ? 0 : depth === 0 ? rng.int(1, 2) : rng.int(0, 1);
@@ -1259,6 +1306,11 @@ export function longhorn(m: MeshBuilder, rng: Rng, pose: 'graze' | 'stand' | 'li
 const NEAR = 42;
 const MID = 100;
 const SCRUB = 125;
+// How far the first and the second level of a made kind reach, metres on the phone, to the nearest point
+// of the square (so the first of these is for the square he stands in and what is hard by it).
+const GRASS_AT = [2, 18] as const;
+const SAGE_AT = [0.01, 26] as const;
+const TREE_AT = [14, 60] as const;
 
 /**
  * Register every natural kind on the dresser.
@@ -1272,24 +1324,24 @@ const SCRUB = 125;
 export function registerNature(d: Dresser): void {
   const rng = new Rng(4242);
   // ---- ground cover, near ring: no shadows, gone past a stone's throw
-  d.kind('grass_a', (m) => grassTuft(m, rng, 0.5, 11, GRASS, GRASS_D, GRASS_L, 1), 'grass', false, NEAR, 25);
+  d.kind('grass_a', (m) => grassTuft(m, rng, 0.5, 11, GRASS, GRASS_D, GRASS_L, 1), 'grass', false, NEAR, 25, { made: 'grass_a', reach: GRASS_AT });
   // (the sown country uses grass_a alone, and bunches past it: the other two are for a place that wants a short or a green tuft)
   // (dry straw, not cream: at 0xd8c890 with tips of 0xece2b8 it was the palest thing on the ground,
   // and where the evening's rose light fell on red earth a tuft of it read as lit from inside)
-  d.kind('grass_b', (m) => grassTuft(m, rng, 0.34, 10, 0xb39a5e, 0x7a6238, 0xc9b177, 1), 'grass', false, NEAR, 25);
-  d.kind('grass_c', (m) => grassTuft(m, rng, 0.6, 7, 0x9aa04e, 0x5f6a30, 0xbcbf6c, 1), 'grass', false, NEAR, 25);
+  d.kind('grass_b', (m) => grassTuft(m, rng, 0.34, 10, 0xb39a5e, 0x7a6238, 0xc9b177, 1), 'grass', false, NEAR, 25, { made: 'grass_b', reach: GRASS_AT });
+  d.kind('grass_c', (m) => grassTuft(m, rng, 0.6, 7, 0x9aa04e, 0x5f6a30, 0xbcbf6c, 1), 'grass', false, NEAR, 25, { made: 'grass_c', reach: GRASS_AT });
   d.kind('stones', (m) => stones(m, rng, 4, 0.5, 0.12), 'none', false, NEAR, 25);
   // ---- mid ring
-  d.kind('bunch', (m) => grassBunch(m, rng), 'grass', false, MID);
+  d.kind('bunch', (m) => grassBunch(m, rng), 'grass', false, MID, CELL, { made: 'bunch', reach: GRASS_AT });
   // (a hat-sized stone, for a place to set by hand; the sown ones are modelled into the cells)
   d.kind('stone', (m) => stone(m, rng), 'none', false, MID);
-  d.kind('tumble', (m) => tumbleweed(m, rng), 'leaf', false, 110, 100);
+  d.kind('tumble', (m) => tumbleweed(m, rng), 'leaf', false, 110, 100, { made: 'tumbleweed', reach: SAGE_AT });
   d.kind('reeds', (m) => reeds(m, rng), 'leaf', false, 130);
   // ---- scrub: the dome, the broom, the mat. Sage by default; the tint makes rabbitbrush, greasewood, blackbrush
   // (no shadow of their own: a bush is too small for the map, and each kind in a cell would be drawn again by it)
-  d.kind('sage_a', (m) => scrub(m, rng, { r: 0.5, h: 0.56, lift: 0.07, leaves: 18, len: 0.16, up: 0.25, col: SAGE, dark: SAGE_D, tip: SAGE_L }), 'grass', false, SCRUB);
-  d.kind('sage_b', (m) => scrub(m, rng, { r: 0.36, h: 0.64, lift: 0.2, leaves: 16, len: 0.2, up: 0.7, col: SAGE, dark: SAGE_D, tip: 0xc4c08e, stems: 3 }), 'grass', false, SCRUB);
-  d.kind('sage_c', (m) => scrub(m, rng, { r: 0.56, h: 0.3, lift: 0.02, leaves: 16, len: 0.13, up: 0.35, col: SAGE, dark: SAGE_D, tip: SAGE_L, stems: 1 }), 'grass', false, SCRUB);
+  d.kind('sage_a', (m) => scrub(m, rng, { r: 0.5, h: 0.56, lift: 0.07, leaves: 18, len: 0.16, up: 0.25, col: SAGE, dark: SAGE_D, tip: SAGE_L }), 'grass', false, SCRUB, CELL, { made: 'sage_a', reach: SAGE_AT });
+  d.kind('sage_b', (m) => scrub(m, rng, { r: 0.36, h: 0.64, lift: 0.2, leaves: 16, len: 0.2, up: 0.7, col: SAGE, dark: SAGE_D, tip: 0xc4c08e, stems: 3 }), 'grass', false, SCRUB, CELL, { made: 'sage_b', reach: SAGE_AT });
+  d.kind('sage_c', (m) => scrub(m, rng, { r: 0.56, h: 0.3, lift: 0.02, leaves: 16, len: 0.13, up: 0.35, col: SAGE, dark: SAGE_D, tip: SAGE_L, stems: 1 }), 'grass', false, SCRUB, CELL, { made: 'sage_c', reach: SAGE_AT });
   d.kind('yucca', (m) => yucca(m, rng), 'leaf', true, 200);
   d.kind('agave', (m) => agave(m, rng), 'leaf', false, 130, 100);
   d.kind('ocotillo', (m) => ocotillo(m, rng), 'leaf', true, 220);
@@ -1299,8 +1351,8 @@ export function registerNature(d: Dresser): void {
   d.kind('cottonwood_a', (m) => cottonwood(m, rng, LEAF), 'leaf', true);
   d.kind('cottonwood_b', (m) => cottonwood(m, rng, LEAF_GOLD), 'leaf', true);
   d.kind('cottonwood_c', (m) => cottonwood(m, rng, mixCol(LEAF, LEAF_GOLD, 0.45)), 'leaf', true);
-  d.kind('mesquite_a', (m) => mesquite(m, rng), 'leaf', true);
-  d.kind('mesquite_b', (m) => mesquite(m, rng), 'leaf', true);
+  d.kind('mesquite_a', (m) => mesquite(m, rng), 'leaf', true, 1e9, CELL, { made: 'mesquite_a', reach: TREE_AT });
+  d.kind('mesquite_b', (m) => mesquite(m, rng), 'leaf', true, 1e9, CELL, { made: 'mesquite_b', reach: TREE_AT });
   d.kind('willow_a', (m) => willow(m, rng), 'leaf', true, 260);
   d.kind('willow_b', (m) => willow(m, rng), 'leaf', true, 260);
   // ---- kept for the places: what the sown country models afresh each time, as fixed kinds
@@ -1327,4 +1379,6 @@ export function registerNature(d: Dresser): void {
     }
   }, 'none', false, 70);
   d.kind('skull', (m) => steerSkull(m), 'none', false, 90);
+  // (off a stream of its own, so the kinds above stay as they were dealt)
+  d.kind('mesquite_c', (m) => mesquite(m, new Rng(63)), 'leaf', true, 1e9, CELL, { made: 'mesquite_c', reach: TREE_AT });
 }

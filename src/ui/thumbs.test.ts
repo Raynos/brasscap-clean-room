@@ -49,6 +49,21 @@ describe('which buttons show', () => {
     expect(aimDoes(true)).toBe('aim');
     expect(aimDoes(false)).toBe('holster');
   });
+
+  it('jumps what is low and ahead, foes or not; with nothing there it is the roll', () => {
+    expect(dodgeDoes({ gap: false, low: true, ride: 'none' })).toBe('jump');
+    expect(dodgeDoes({ gap: false, low: true, ride: 'none', marked: true })).toBe('jump');
+    expect(dodgeDoes({ gap: false, low: false, ride: 'none', marked: true })).toBe('dodge');
+    // (the brake stays the brake)
+    expect(dodgeDoes({ gap: false, low: false, ride: 'line' })).toBe('dodge');
+  });
+
+  it('does what the hint on the screen says, whatever else is so', () => {
+    for (const gap of [false, true])
+      for (const low of [false, true])
+        for (const marked of [false, true])
+          for (const hint of ['jump', 'dodge'] as const) expect(dodgeDoes({ gap, low, marked, hint, ride: 'none' })).toBe(hint);
+  });
 });
 
 describe.each([1, 2, 3] as const)('layout %i', (k) => {

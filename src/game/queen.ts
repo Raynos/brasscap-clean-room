@@ -19,13 +19,15 @@ import { BOSS_LEVELS } from './data/enemies';
 import type { Game, System } from './game';
 import type { Mob, MobFrame } from './mobs/mob';
 import { QueenFoe } from './mobs/queen-foe';
+import { QueenBrass } from './queen-brass';
 import { QueenMarks } from './queen-marks';
 import { lights, type PointLight } from '../render/lit';
 import type { Vehicle } from './train';
-import { BORE, HUNT, QUEEN, boreRoom, boreRound, healthFor, inSpan, phaseFor, spans, standSpeed, type Span } from './queen-logic';
+import { BORE, BRASS, HUNT, QUEEN, boreRoom, boreRound, healthFor, inSpan, phaseFor, spans, standSpeed, type Span } from './queen-logic';
 
 /** Set when the main quest's last chapter is taken (mq13 onAccept, a recorded script). */
 const HUNT_FLAG = 'script:queen:hunt';
+const FOLLOWED = 'Sato: She has followed us in. Behind you, on the roofs!';
 const _p: [number, number, number] = [0, 0, 0];
 const _t: [number, number, number] = [0, 0, 0];
 const _v = new THREE.Vector3();
@@ -60,6 +62,9 @@ export class QueenHunt implements System {
   private deck = 4.07;
   private bites = 0;
   private marks = new QueenMarks();
+  /** What she can be called with, and how often she had been when last looked at. */
+  private brass: QueenBrass;
+  private rung = 0;
   private glow: PointLight;
   private setAt = 0;
   private said = new Set<string>();
@@ -77,6 +82,7 @@ export class QueenHunt implements System {
 
   constructor(g: Game) {
     this.g = g;
+    this.brass = new QueenBrass(g);
     this.frame = { node: this.node, y: 0, minX: -1, maxX: 1, minZ: -1, maxZ: 1, vel: this.vel };
     g.gfx.scene.add(this.node);
     this.glow = lights.add(new THREE.Vector3(0, -9999, 0), 0xa58cff, 13, { priority: 2, flicker: 0.2 });
@@ -109,10 +115,45 @@ export class QueenHunt implements System {
     });
   }
 
+  /** Tell her which plate was rung, in the frame she fights from. */
+  private call(m: Mob): void {
+    const p = this.brass.called();
+    m.mem.lure = p ? 1 : 0;
+    const rung = this.brass.lure.rung;
+    const more = rung > this.rung;
+    this.rung = rung;
+    if (more) {
+      if (rung === 1) bus.emit('script', { key: 'queen:brass_rung' });
+      // she does not wait her turn for it
+      if (!m.busy) m.mem.cd = Math.min(m.mem.cd ?? 0, m.time + BRASS.soon);
+    }
+    if (!p) return;
+    this.node.worldToLocal(_w.copy(p.v.model.mesh.localToWorld(_v.copy(p.at))));
+    m.mem.lureX = _w.x;
+    m.mem.lureY = _w.y;
+    m.mem.lureZ = _w.z;
+    m.mem.lureSide = p.side;
+  }
+
+  /** What to do, by what she is doing; when nothing is coming it is the brass, until they have tried it. */
+  private todo(m: Mob, lunge: number): string {
+    if (lunge > 0.9) return 'Strike while her teeth are in the roof';
+    if (this.brass.called()) return 'She heard the brass. Keep away from it';
+    if (m.busy) return 'Get off the mark';
+    if (this.brass.lure.rung) return 'Keep your feet and shoot';
+    // (the moment for somebody to say it aloud: Story plays 13.07 on this)
+    if (!this.said.has('brass')) {
+      this.said.add('brass');
+      bus.emit('script', { key: 'queen:brass' });
+    }
+    return 'Hit the brass: she strikes where it rings';
+  }
+
   /** What to do about her this moment, where the errand is written the rest of the time. */
   private job(text: string | null): void {
     if (text === this.told) return;
     this.told = text;
+    this.g.mobs.told(text !== null && this.mob?.mem.bore === 1);
     bus.emit('task', { by: 'queen', title: 'The Silver Queen', text });
   }
   private told: string | null = null;
@@ -166,6 +207,7 @@ export class QueenHunt implements System {
     m.alerted = true;
     this.mob = m;
     this.stood = false;
+    this.brass.hang(true);
     this.say('rails', 'The rails are singing.');
   }
 
@@ -189,6 +231,7 @@ export class QueenHunt implements System {
     g.train.hold('queen', null);
     this.stood = false;
     this.stand();
+    this.brass.hang(false);
     this.marks.clear();
     this.job(null);
     this.view(false, 0);
@@ -257,6 +300,7 @@ export class QueenHunt implements System {
     const tr = g.train;
     const pl = g.player;
     this.marks.update(dt);
+    this.brass.update(dt);
 
     // she is dead: the train stands a moment over the river, then goes on
     if (this.fellT >= 0) {
@@ -265,6 +309,7 @@ export class QueenHunt implements System {
       if (this.fellT <= 0) {
         this.fellT = -1;
         this.mob = null;
+        this.brass.hang(false);
         this.view(false, 0);
       }
       return;
@@ -342,6 +387,8 @@ export class QueenHunt implements System {
 
     this.view(true, dt);
     this.landed(m, car);
+    this.call(m);
+    if (!this.stood) this.job(m.burrowed ? null : this.todo(m, m.body instanceof QueenFoe ? m.body.lunge : 0));
     if (m.body instanceof QueenFoe) m.body.wall = Math.abs(this.lat) - 1.47;
 
     // ---- the ground she tears up
@@ -397,7 +444,7 @@ export class QueenHunt implements System {
       foe.bore(true);
       m.burrow(false);
       g.sound.cue('queen_roar', m.wpos, 0.6);
-      this.say('bore', 'Sato: She has followed us in. Behind you, on the roofs!');
+      this.say('bore', FOLLOWED);
     }
     tr.hold('queen', HUNT.bore);
     this.view(true, dt);
@@ -438,12 +485,16 @@ export class QueenHunt implements System {
     const at = foe.mark;
     const k = foe.lunge;
     const z = lie + (at.z - lie) * k;
-    m.pos.set(THREE.MathUtils.clamp(at.x, -0.6, 0.6) * Math.max(0, k), f.y, z);
+    // (between bites she lies over toward the far side from the lens, and all of her head is in the picture)
+    const over = -this.lens * BORE.lie * (1 - THREE.MathUtils.clamp(k, 0, 1));
+    m.pos.set(THREE.MathUtils.clamp(at.x, -0.6, 0.6) * Math.max(0, k) + over, f.y, z);
     this.node.localToWorld(this.face.set(m.pos.x, f.y + 0.7, z - 1.6));
     // how the rest of her lies: round the bend, down onto the track behind the caboose
     tr.path.tangent((((s - 20) % L) + L) % L, _t);
     const turn = Math.atan2(_t[0], _t[2]) - yaw;
     foe.p.bend = -Math.atan2(Math.sin(turn), Math.cos(turn)) / 20;
+    // (her head turned a little across the car, so that the lens has an eye and her brow and not only a mouth)
+    foe.p.look = -this.lens * BORE.look * (1 - 0.45 * THREE.MathUtils.clamp(k, 0, 1));
     foe.p.over = 4.07 - this.deck;
     foe.p.end = Math.max(2, tr.length - this.along + z);
 
@@ -466,7 +517,9 @@ export class QueenHunt implements System {
       }
     }
     this.landed(m, car);
-    this.job(this.going ? null : k > 0.9 ? 'Strike while her teeth are in the roof' : m.busy ? 'Get off the mark' : 'Keep your feet and shoot');
+    this.call(m);
+    mem.open = k > 0.9 && foe.bites > 0 ? 1 : 0;
+    this.job(this.going ? null : this.todo(m, k));
     // nobody stands in her head: whoever is on the spot when it comes down is shoved off along the roof
     if (k > 0.6) {
       const pl = g.player;
@@ -503,6 +556,7 @@ export class QueenHunt implements System {
     this.bites = foe.bites;
     const g = this.g;
     this.node.localToWorld(_w.copy(foe.mark));
+    this.brass.bitten(_w);
     // (the car the mark is on, which need not be the one they have got to)
     let on = car;
     for (const v of g.train.vehicles) {
@@ -511,6 +565,9 @@ export class QueenHunt implements System {
     }
     g.train.toLocal(on, _w, _v);
     this.marks.bite(on, _v, m.mem.bore === 1 ? 0 : Math.PI / 2);
+    // (she is here: nobody need be told she is coming)
+    g.hud.messages.unsay(FOLLOWED);
+    g.hud.messages.hush();
     g.cam.shake(0.75);
     g.hitstop(0.05);
     g.sound.cue('queen_bite', _w);

@@ -3,6 +3,8 @@
 // the map panel. Drawing never allocates; only build() does.
 
 import { hash2, noise2 } from '../core/noise';
+import type { SaveData } from '../game/defs';
+import { openFlag, siteByPoi } from '../game/extras/rail-sites';
 import type { Waypoint } from '../game/quests/types';
 import { POIS, type PoiKind } from '../world/pois';
 import { icon } from './icons';
@@ -40,6 +42,7 @@ export interface MapMark {
   /** Drawn with its name (discovered, known from the start, or a shop in a known town). Else a "?". */
   named: boolean;
   discovered: boolean;
+  reopened?: string;
 }
 
 export interface MapPlayer {
@@ -67,7 +70,7 @@ export interface MapView {
 }
 
 /** Map marks for every POI given the discovered list. Reuses `out`. */
-export function buildMarks(discovered: readonly string[], out: MapMark[] = []): MapMark[] {
+export function buildMarks(discovered: readonly string[], out: MapMark[] = [], flags?: SaveData['flags']): MapMark[] {
   const seen = new Set(discovered);
   const named = new Set<string>();
   for (const p of POIS) if (seen.has(p.id) || p.known) named.add(p.id);
@@ -75,7 +78,9 @@ export function buildMarks(discovered: readonly string[], out: MapMark[] = []): 
   for (const p of POIS) {
     const d = seen.has(p.id);
     const n = named.has(p.id) || (p.kind === 'shop' && named.has(p.region));
-    out.push({ id: p.id, name: p.name, kind: p.kind, x: p.x, z: p.z, travel: !!p.travel, named: n, discovered: d });
+    const site = siteByPoi.get(p.id);
+    const reopened = site && flags?.[openFlag(site)] ? site.news : undefined;
+    out.push({ id: p.id, name: p.name, kind: p.kind, x: p.x, z: p.z, travel: !!p.travel, named: n || !!reopened, discovered: d, reopened });
   }
   return out;
 }
@@ -552,6 +557,7 @@ export class MapRenderer {
     else if (m.kind === 'dungeon') this.glyph(c, 'skull', x, y, r, '#7d1c14', CREAM, '#f0c9a0');
     else if (m.kind === 'shop') this.glyph(c, 'coin', x, y, r, '#3a2218', '#f8e2a6', BRASS);
     else this.glyph(c, KIND_GLYPH[m.kind], x, y, r, INK, CREAM, BRASS);
+    if (m.reopened) this.glyph(c, 'flag', x + r * 0.84, y - r * 0.72, r * 0.76, '#16503c', CREAM, '#ffd879');
   }
 
   /**

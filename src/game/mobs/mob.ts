@@ -412,8 +412,10 @@ export class Mob implements MobView {
       // a wink of light off the barrel: the tell
       this.host.vfx.glint(this.body.muzzle(_a), 0.3, 0.18, [4, 3.5, 2.5]);
     } else if (a.kind === 'aoe') {
+      // (on itself, at the drifter's feet, or at a spot it has been called to)
       const c = a.at === 'self' ? this.pos : this.to;
       if (a.at === 'self') this.to.copy(this.pos);
+      else if (a.at !== 'player') this.to.copy(a.at);
       this.toWorld(_a.copy(c));
       this.host.warn(_a.x, _a.y, _a.z, a.radius, a.windup, this.frame?.node ?? null, this.frame?.deck);
       this.body.strikeAt?.(this.to, this.pos, this.yaw);

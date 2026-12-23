@@ -16,7 +16,7 @@ it('the hunt never builds quest views, including after the ending', () => {
   const quests = new QuestLog(state);
   const list = vi.spyOn(quests, 'list');
   const hunt = Object.assign(Object.create(QueenHunt.prototype), {
-    g: { state, rpg: { quests }, train: {} }, marks: { update() {} }, said: new Set(), off: 10, fellT: -1,
+    g: { state, rpg: { quests }, train: {} }, marks: { update() {} }, brass: { update() {} }, said: new Set(), off: 10, fellT: -1,
   });
   for (let frame = 0; frame < 120; frame++) {
     if (frame === 60) state.save.quests.mq13.state = 'done';

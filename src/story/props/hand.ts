@@ -304,6 +304,7 @@ function sculpt(o: HandLook): { geo: THREE.BufferGeometry; js: Joint[]; bind: TH
     },
     !!o.left,
   );
+  base.userData.kept = true;
   const made = { geo: base, js, bind };
   base.userData.kept = true;
   cache.set(key, made);
