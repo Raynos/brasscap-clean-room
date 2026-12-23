@@ -252,6 +252,12 @@ export interface Door extends P {
 /** Main Street: the walking lanes either side of the well, and the doorsteps on the boardwalks. */
 export const MAIN_STREET = { laneW: 224.8, laneE: 231.2, z0: 50, z1: 124 };
 
+/** The two wagons being loaded stand in the lanes (world/places/brasscap.ts): between `z0` and `z1` one walks at `x`. */
+export const ROUND_WAGONS = [
+  { lane: MAIN_STREET.laneW, x: 226.9, z0: 96.5, z1: 104.5 },
+  { lane: MAIN_STREET.laneE, x: 230.3, z0: 113.6, z1: 120.4 },
+] as const;
+
 /** Doorsteps along Main Street (on the boardwalk, in front of each door). */
 export const DOORS: Door[] = [
   ...[58, 78, 89.5, 107, 118.5].map((z) => ({ x: 219.8, z, yaw: E })),
@@ -272,7 +278,18 @@ export function streetPath(a: Door, b: Door, lanes = MAIN_STREET): P[] {
   // the street runs along z; walking north (-z) your right hand is east (+x)
   const north = b.z < a.z;
   const lane = north ? lanes.laneE : lanes.laneW;
-  const pts: P[] = [{ x: a.x, z: a.z }, { x: lane, z: a.z }, { x: lane, z: b.z }, { x: b.x, z: b.z }];
+  const w = lanes === MAIN_STREET ? ROUND_WAGONS.find((o) => o.lane === lane) : undefined;
+  const at = (z: number): P => ({ x: w && z > w.z0 && z < w.z1 ? w.x : lane, z });
+  // (round the wagon that stands in it: they walked over the bed of it, above the heads of the men at work)
+  const by: P[] = [];
+  if (w) {
+    for (const [z, out] of [[w.z0, -1.2], [w.z1, 1.2]] as const) {
+      if (z <= Math.min(a.z, b.z) || z >= Math.max(a.z, b.z)) continue;
+      by.push({ x: lane, z: z + out }, { x: w.x, z });
+    }
+    by.sort((p, q) => (north ? q.z - p.z : p.z - q.z));
+  }
+  const pts: P[] = [{ x: a.x, z: a.z }, at(a.z), ...by, at(b.z), { x: b.x, z: b.z }];
   // drop zero-length legs (a door on the lane's own side)
   return pts.filter((p, i) => i === 0 || dist(p, pts[i - 1]!) > 0.05);
 }
@@ -482,6 +499,16 @@ export function giveWay(tx: number, tz: number, px: number, pz: number, room: nu
   const z = tz - side * tx * k;
   const l = Math.hypot(x, z) || 1;
   return { x: x / l, z: z / l, wait: false };
+}
+
+/**
+ * Whoever has waited nose to nose with somebody who does not move steps out
+ * sideways, on the side they already lean to. (Two of them stood inside each
+ * other behind a drifter for a minute.)
+ */
+export function stepAside(tx: number, tz: number, px: number, pz: number): ReturnType<typeof giveWay> {
+  const side = px * tz - pz * tx >= 0 ? -1 : 1;
+  return { x: side * tz, z: -side * tx, wait: false };
 }
 
 /** Pass the kneeling pair together. Otherwise allow a shorter step round the dog. */

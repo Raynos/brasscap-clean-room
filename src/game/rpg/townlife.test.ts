@@ -25,6 +25,7 @@ import {
   roundFor,
   startRound,
   stepRound,
+  ROUND_WAGONS,
   streetPath,
   TOWNSFOLK,
   TOWNSFOLK_LOOKS,
@@ -34,6 +35,7 @@ import {
   type Station,
   giveWay,
   passDog,
+  stepAside,
   BERTH,
 } from './townlife-logic';
 
@@ -155,10 +157,22 @@ describe('a town with hours: townsfolk on Main Street', () => {
         expect(p.at(-1)).toEqual({ x: DOORS[b]!.x, z: DOORS[b]!.z });
         // along the street on a lane
         const lane = p.slice(1, -1);
-        for (const q of lane) expect([MAIN_STREET.laneW, MAIN_STREET.laneE]).toContain(q.x);
-        if (lane.length === 2) expect(lane[0]!.x).toBe(DOORS[b]!.z < DOORS[a]!.z ? MAIN_STREET.laneE : MAIN_STREET.laneW);
+        const wagon = ROUND_WAGONS.map((o) => o.x as number);
+        for (const q of lane) expect([MAIN_STREET.laneW, MAIN_STREET.laneE, ...wagon]).toContain(q.x);
+        // and round the two wagons that stand in the lanes, with their men (brasscap.ts)
+        for (let i = 1; i < p.length; i++) {
+          for (let u = 0; u <= 1; u += 0.02) {
+            const x = p[i - 1]!.x + (p[i]!.x - p[i - 1]!.x) * u, z = p[i - 1]!.z + (p[i]!.z - p[i - 1]!.z) * u;
+            for (const [wx, wz, yaw] of [[224.2, 100.5, 0.25], [232.6, 117, -0.15]] as const) {
+              const dx = x - wx, dz = z - wz;
+              const side = Math.abs(dx * Math.cos(yaw) - dz * Math.sin(yaw)), along = Math.abs(dx * Math.sin(yaw) + dz * Math.cos(yaw));
+              expect(side > 0.95 + 0.35 || along > 1.8 + 0.35, `${a} to ${b} at ${x.toFixed(1)}, ${z.toFixed(1)}`).toBe(true);
+            }
+          }
+        }
+        if (lane.length === 2 && !wagon.includes(lane[0]!.x)) expect(lane[0]!.x).toBe(DOORS[b]!.z < DOORS[a]!.z ? MAIN_STREET.laneE : MAIN_STREET.laneW);
         // the well stands at (228, 88), 1.1 m round: a lane passes it with room for a body
-        for (const q of lane) expect(Math.abs(q.x - 228)).toBeGreaterThan(1.1 + 0.6);
+        for (const q of lane) if (Math.abs(q.z - 88) < 6) expect(Math.abs(q.x - 228)).toBeGreaterThan(1.1 + 0.6);
       }
     }
   });
@@ -319,6 +333,26 @@ describe('a town with hours: giving the drifter room', () => {
     }
     expect(near).toBeGreaterThan(0.9);
     expect(t).toBeLessThan(20 / WALK + 6);
+  });
+
+  it('steps out from behind somebody who does not move, and goes on', () => {
+    for (const lean of [0, 0.2, -0.3]) {
+      let x = lean, z = 7.5, held = 0, t = 0;
+      const dt = 1 / 30;
+      for (; t < 60 && z < 19.9; t += dt) {
+        const d = Math.hypot(x, 20 - z);
+        let w = giveWay(-x / d, (20 - z) / d, -x, 8 - z);
+        if (w.wait) {
+          held += dt;
+          if (held > 2) w = stepAside(-x / d, (20 - z) / d, -x, 8 - z);
+        }
+        if (!w.wait) {
+          x += w.x * WALK * dt;
+          z += w.z * WALK * dt;
+        }
+      }
+      expect(t).toBeLessThan(12.5 / WALK + 6);
+    }
   });
 
   it('keeps a straight line past someone off to the side or behind', () => {

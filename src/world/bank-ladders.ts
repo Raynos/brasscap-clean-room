@@ -22,6 +22,8 @@ const SPOTS: readonly (readonly [id: string, at: [number, number], up: [number, 
   // the south bank, down-river from her
   ['south_1', [301.8, 306.0], [2.4, 1.8], -7.65, 3.6, 16.2],
   ['south_2', [275.4, 318.0], [3.0, 1.2], -5.05, 4.2, 16.25],
+  // (under the riders of Widow's Bend)
+  ['south_4', [237.6, 338.4], [2.4, 5.4], -0.6, 6.2, 17.25],
   ['south_3', [159.6, 336.0], [-3.6, 1.8], -8.9, 4.4, 16.6],
   // the north bank, from the Halt's side
   ['north_1', [298.2, 274.8], [-1.2, -1.8], -5.75, 3.0, 16.1],

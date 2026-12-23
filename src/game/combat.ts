@@ -1,5 +1,6 @@
 // The drifter's hands: blade combos in third person, guns in first person
 // with a proper view model, skills, dynamite, dying and getting back up.
+import { RIVER_Y } from '../world/layout';
 import { askew, BUFFER, closeSpeed, contactOf, FINISH, HEAVY, heavyMult, HIT_AT, REPRIEVE } from './blows-logic';
 import * as THREE from 'three';
 import { disposeTree } from '../render/dispose';
@@ -195,8 +196,8 @@ export class Combat implements System {
     g.vfx.ground = (x, y, z) => g.physics.groundY(x, y + 0.5, z, 4);
     bus.on('player:step', ({ speed }) => {
       const pl = g.player;
-      // prints in the dirt, at more than a stroll: not on boards, and not on a floor laid over the mesa
-      if (speed < 2 || Math.abs(g.terrain.heightAt(pl.pos.x, pl.pos.z) - pl.pos.y) > 0.25) return;
+      // prints in the dirt, at more than a stroll: not on boards, not on a floor laid over the mesa, not in the river
+      if (speed < 2 || pl.pos.y < RIVER_Y || Math.abs(g.terrain.heightAt(pl.pos.x, pl.pos.z) - pl.pos.y) > 0.25) return;
       g.vfx.print(pl.pos, pl.yaw, pl.anim.stepped === 1);
     });
     bus.on('player:died', () => this.onDeath());

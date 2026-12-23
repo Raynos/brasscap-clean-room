@@ -25,7 +25,7 @@ import {
   DOORS,
   DRIFTERS,
   drifterShown,
-  giveWay,
+  giveWay, stepAside,
   passDog,
   BERTH,
   lineLength,
@@ -71,6 +71,8 @@ export interface Folk {
   yaw: number;
   groundY: number;
   groundT: number;
+  /** Seconds stood behind the drifter. */
+  held?: number;
 }
 
 export interface Drifter {
@@ -266,6 +268,11 @@ export class TownLife {
         room = BERTH.room + Math.hypot(talk.pos.x - p.x, talk.pos.z - p.z) / 2 + 0.6;
       }
       let way = d > 1e-4 && Math.abs(p.y - f.pos.y) < 3 ? giveWay(dx / d, dz / d, ox, oz, room) : { x: dx / (d || 1), z: dz / (d || 1), wait: false };
+      // (one after the other, so that two who came together do not go on as one)
+      if (way.wait) {
+        f.held = (f.held ?? 0) + dt;
+        if (!talk && f.held > 1.2 + (f.seed % 5) * 0.7) way = stepAside(dx / d, dz / d, px, pz);
+      } else if (Math.hypot(px, pz) > BERTH.room) f.held = 0;
       if (dog && !talk && Math.abs(dog.pos.y - f.pos.y) < 1.5) way = passDog(way, f.pos, dog.pos);
       const step = way.wait || (!inWay && this.clear?.({ x: f.pos.x + way.x * 0.6, z: f.pos.z + way.z * 0.6 })) ? 0 : pace * dt;
       if (d <= step) {

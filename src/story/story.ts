@@ -943,7 +943,7 @@ export class Story implements System, Stage {
         g.duels.soon('act_duel_dandy_jim');
       }
     }
-    if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded) this.play('hat');
+    if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded && this.jimFaces()) this.play('hat');
     if (!want && this.jimShown && !this.director.scene && !this.jimSeen()) {
       this.jimShown = false;
       this.cast.off('jim');
@@ -958,6 +958,16 @@ export class Story implements System, Stage {
     const c = this.g.gfx.camera;
     _v.copy(p).sub(c.position);
     return _v.length() < 26 && _v.dot(c.getWorldDirection(_d)) > 0;
+  }
+
+  /** Nothing between him and the drifter. (Coming up by the alley one lost the hat to a shot through a house.) */
+  private jimFaces(): boolean {
+    const p = this.cast.get('jim')?.root.position;
+    if (!p) return false;
+    const him = this.g.player.pos;
+    _v.set(p.x, p.y + 1.5, p.z);
+    _d.set(him.x, him.y + 1.5, him.z);
+    return _v.distanceTo(_d) < 40 && this.g.physics.lineOfSight(_d, _v);
   }
 
   /** The middle of Main Street, looking down it at who comes. */

@@ -134,9 +134,11 @@ export async function launch({ flags = [] } = {}) {
          * The one way in from the bare address: the title, New game, who it is, and then the
          * game. The title may be a page without the game (it is since the light title came) or
          * the game itself: both have the same two choices. `hold`: stand still from the game's
-         * first frame. `at(name)` hears 'title', 'who' and 'game' as each is there.
+         * first frame. `at(name)` hears 'title', 'who' and 'game' as each is there. `sit`: no
+         * choice before so many seconds from the opening.
          */
-        async front({ drifter = 0, hold = clock, at = () => {}, ms = 400000 } = {}) {
+        async front({ drifter = 0, hold = clock, at = () => {}, sit = 0, ms = 400000 } = {}) {
+          const opened = Date.now();
           await P.nav('');
           await P.press(`document.querySelector('[data-front="new"]')`, 'New game', ms);
           await at('title');
@@ -148,6 +150,7 @@ export async function launch({ flags = [] } = {}) {
           // (a title with the game behind it loads the page afresh on the choice; the light title brings the game into its own page)
           const afresh = await P.eval('window.__title = true, !!window.__bc?.game');
           if (hold && !afresh) await P.eval('window.__jcAuto = true, 1');
+          await sleep(Math.max(0, sit * 1000 - (Date.now() - opened))); // (whoever reads the title first)
           await P.press(`document.querySelector('[data-drifter="${drifter}"]')`, 'the drifter', ms);
           await at('who');
           for (const t0 = Date.now(); ; await sleep(20)) {
