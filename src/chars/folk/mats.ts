@@ -147,13 +147,14 @@ export function fleshMaterial(file, h) {
   const near = smoothstep(1.5, 0.35, length(positionView));
   const mottled = mx_noise_float(at.mul(90)).mul(0.6).add(mx_noise_float(at.mul(260)).mul(0.4));
   // (the evening sun is strongly orange: her brown is held by leaving out some of the red that the sun puts back)
-  let col = map.rgb.mul(h.uTint).mul(mix(vec3(0.46, 0.58, 0.8), vec3(0.62, 0.7, 0.75), shell));
+  const held = h.uTint.mul(mix(vec3(0.46, 0.58, 0.8), vec3(0.62, 0.7, 0.75), shell));
+  let col = map.rgb.mul(held);
   col = col.mul(mix(vec3(1), vec3(1.05, 0.965, 0.95), smoothstep(-0.3, 0.6, mottled)));
   // (a closed lid is painted from a sliver of skin: it takes the tone round it)
   for (const [i, e] of h.eyes.entries()) {
     const q = at.sub(e.xyz).div(vec3(0.0175, 0.0115, 0.03));
     const on = smoothstep(1, 0.5, length(vec3(q.x, q.y, q.z.sub(0.4).mul(0.6)))).mul(i ? h.shut.y : h.shut.x);
-    col = mix(col, map.level(5).rgb.mul(vec3(0.86, 0.76, 0.72)), on.mul(0.8).mul(skin));
+    col = mix(col, map.level(5).rgb.mul(held).mul(vec3(0.92, 0.86, 0.84)), on.mul(0.8).mul(skin));
   }
   col = mix(col, vec3(0.42, 0.4, 0.38), h.clay);
   // --- the inside of the mouth: the deeper the darker
