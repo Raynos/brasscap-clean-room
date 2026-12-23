@@ -51,7 +51,7 @@ These use the same simulated phone and scoring scale as the first pass.
 | [Boiler Bess](bess-retake.jpg) | 9 | 7 | 8 | 8 | **32** | We see the scoop turn and the coal slide out. The low lens has room for the backswing. Light catches both eyes, though the bright edge of the cap still pulls focus. |
 | [Ma Hobb](hobb-retake.jpg) | 8 | 8 | 8 | 8 | **32** | Her eyes stay on us through the draw. The ember lights her face and leads to the spark running down the pier. Wen reads behind her. Ma still travels from the chair to the cage faster than the length of the pier suggests. |
 | [Knock back](knock-retake.jpg) | 8 | 8 | 8 | 9 | **33** | The tilt of the head reads as listening. The eyes drop, then the fist waits in the light above the iron. We see contact and cut back to listen. There is still a hard edge along the forehead under the hat. |
-| [The wall has scales](scales-retake.jpg) | 8 | 9 | 8 | 9 | **34** | A moving gold reflection, the retreating wet edge and the last drops give the water depth. The lamp picks out one plate, then the whole wall moves and Pim steps back. The green edge is a little too even. |
+| [The wall has scales](scales-retake.jpg) | 8 | 9 | 7 | 9 | **33** | A moving gold reflection, the retreating wet edge and the last drops give the water depth. The lamp picks out one plate, then the whole wall moves and Pim steps back. The step sells the surprise. The angular face stays fixed through both close views, which brings the acting down to 7 on a second look. |
 | [She rises](rises-retake.jpg) | 8 | 8 | 8 | 8 | **32** | The water swells unevenly across the span. Both windows go dark as the head comes past them. The eye looking back down earns the cut. The pale swell still looks softer than the river beside it. |
 | [She falls](falls-retake.jpg) | 8 | 8 | 8 | 8 | **32** | Her head and the drifter share the roof. We can follow the crossed braces through the crest and see air rising as it passes. The far end of the white lip is still quite straight. |
 
@@ -60,6 +60,21 @@ The Deacon and Ma Hobb were filmed at `2a9d40e8`. The other five use
 manual reply. The 11.1 s frame shows the third blow after that tap.
 The new shots use at most 48,602 added triangles and 11 draws on these
 phone sheets. The hand and its sleeve account for the triangle peak.
+
+### Wide pass
+
+The [seven retakes at 16:9](retakes-wide.jpg) use the same six moments
+as the phone sheets, filmed at 1280 × 720 on `74532d4a`. The three name
+cards clear the faces. Wen and both bars read behind Ma Hobb. In the fall,
+the bright disc at screen left is the brass gong on the roof. It pulls
+the eye a little before the head comes to rest.
+
+In the knock the hat is the Trail Stetson throughout. On phone and desktop
+the 3.72 and 6.02 s frames used the same near mesh with 9,744 vertices
+in the clothing layer. The head pitches from −0.08 to +0.15 radians,
+showing the band to the lamp and turning the brim edge-on. During the
+insert of the fist the game releases that detail level. At 13.83 s it
+has loaded the same clothing again.
 
 ## What the camera could test
 
