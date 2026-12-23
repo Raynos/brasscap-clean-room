@@ -64,7 +64,8 @@ it.each([30,60])('rounds the counter and touches both moving leaves at %i Hz, th
   }
   const line = new Line3(), p = new Vector3(), q = new Vector3(), n = new Vector3();
   const prev = root.position.clone();
-  let gap = 0, miss = '', peakSpeed = 0, contact = 0, reached = false;
+  let gap = 0, miss = '', peakSpeed = 0, contact = 0, reached = false, span = 0;
+  const begins = [-1,-1];
   let hammer: Vector3 | undefined, drift = 0, clearance = Infinity;
   const height = () => anim.rig.bones[B.head].getWorldPosition(p).y-root.position.y;
   alarm.shot(eye);
@@ -89,11 +90,15 @@ it.each([30,60])('rounds the counter and touches both moving leaves at %i Hz, th
     const apart = ends[0].distanceTo(ends[1]);
     if (apart < .10) reached = true;
     if (reached && alarm.remaining > 0) expect(apart).toBeLessThan(.10);
-    const t = anim.shutters['shut'];
-    if (t<=0 || t>=1) continue;
-    contact++;
+    if (!anim.shutters['phase']) continue;
     root.updateMatrixWorld(true);
+    span = Math.max(span,anim.rig.bones[B.handR].getWorldPosition(p)
+      .distanceTo(anim.rig.bones[B.handL].getWorldPosition(q)));
     for (let j=0;j<2;j++) {
+      if (begins[j]<0 && ends[j].distanceTo(open[j])>.01) begins[j]=i/hz;
+      const t = anim.shutters['shut'][j];
+      if (t<=0 || t>=1) continue;
+      contact++;
       slat(j,line);
       line.delta(q);
       n.set(-q.z,0,q.x).normalize().multiplyScalar(j ? 1 : -1);
@@ -111,7 +116,9 @@ it.each([30,60])('rounds the counter and touches both moving leaves at %i Hz, th
       if (error > gap) {gap = error; miss = i/hz+' leaf '+j+' swing '+t;}
     }
   }
-  if (process.env.MOTION) console.log('shutters',{gap,miss,peakSpeed,contact,clearance,drift});
+  if (process.env.MOTION) console.log('shutters',{gap,miss,peakSpeed,contact,clearance,drift,span,begins});
+  expect(begins[1]-begins[0]).toBeCloseTo(.5,2);
+  expect(span).toBeLessThan(1.26);
   expect(reached).toBe(true);
   expect(contact).toBeGreaterThan(1.7*hz);
   expect(gap,miss).toBeLessThan(.015);

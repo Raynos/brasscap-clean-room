@@ -15,7 +15,9 @@ export const SHUTTERS = 'guns-shutters';
 type Stand = NonNullable<ReturnType<Hinges['stand']>>;
 const wrist = new Vector3(), pole = new Vector3(), offset = new Vector3();
 const angle = new Euler(), hand = new Quaternion(), facing = new Quaternion();
-const end = 2.04;
+const delay = .5;
+const start = .54, finish = 1.13;
+const end = finish+delay+.48;
 const normal = new Vector3(), inHand = new Vector3();
 const inverse = new Quaternion();
 const palms = new WeakMap<Humanoid,Vector3[][]>();
@@ -43,8 +45,8 @@ export class ShutterRun {
   private readonly length: number;
   private distance = 0;
   private phase = 0;
-  private shut = 0;
-  private reach = 0;
+  private readonly shut = [0,0];
+  private readonly reach = [0,0];
   private peek = 0;
   private elapsed = 0;
   private readonly hammer: Object3D;
@@ -93,14 +95,16 @@ export class ShutterRun {
       a.workAt(this.home);
     } else {
       a.speed = a.moveAngle = 0;
-      // A cautious look through the crack on opening. Keep both hands on
-      // the wood during the pause, and reverse immediately at a new shot.
-      const slow = alarm ? 0 : ease((this.phase-1.14)/.11)*ease((1.38-this.phase)/.1);
+      // On the return, open just the second leaf a crack and look out.
+      const slow = alarm ? 0 : ease((this.phase-1.32)/.095)*ease((1.51-this.phase)/.075);
       this.peek += (slow-this.peek)*(1-Math.exp(-dt*10));
       this.phase = Math.min(end,Math.max(0,this.phase+dt*(alarm ? 1 : -.9+.77*slow)));
-      this.shut = ease((this.phase-.65)/.91);
-      this.reach = ease((this.phase-.24)/.41)*ease((1.94-this.phase)/.38);
-      this.hinges.close(SHUTTERS,this.shut);
+      for (let i=0; i<2; i++) {
+        const p = this.phase-i*delay;
+        this.shut[i] = ease((p-start)/(finish-start));
+        this.reach[i] = ease((p-start+.32)/.32)*ease((finish+.28-p)/.28);
+      }
+      this.hinges.close(SHUTTERS,this.shut[0],this.shut[1]);
     }
     if (this.root.visible) a.update(dt);
   }
@@ -110,8 +114,12 @@ export class ShutterRun {
   pose(h: Humanoid) {
     if (!this.phase) return;
     const {rot:r,off} = h.rig;
-    const w = ease(this.phase/.36), back = ease((this.shut-.76)/.24);
-    const duck = ease((this.phase-1.56)/.47);
+    const w = ease(this.phase/.36), back = ease((this.shut[1]-.76)/.24);
+    const duck = ease((this.phase-finish-delay)/.47);
+    // Move the belt under the reaching shoulder. The eyes cross to the
+    // second handle just before the weight does.
+    const lean = (2*ease((this.phase-.79)/.31)-1)*(1-ease((this.phase-1.31)/.29));
+    const gaze = (2*ease((this.phase-.65)/.26)-1)*(1-ease((this.phase-1.29)/.29));
     const bend = .83-.33*back+.55*duck;
     const look = Math.sin(this.elapsed*3.3);
     const set = (i:number,x:number,y=0,z=0) => {
@@ -119,14 +127,14 @@ export class ShutterRun {
       r[i*3+1] += (y-r[i*3+1])*w;
       r[i*3+2] += (z-r[i*3+2])*w;
     };
-    off[0] *= 1-w;
+    off[0] += (.082*lean-off[0])*w;
     off[1] += (-.188-.45*duck+.012*look-off[1])*w;
     off[2] += (.216-.16*back-.12*duck-off[2])*w;
-    set(B.hips,.29*bend);
-    set(B.spine,.47*bend);
-    set(B.chest,.24*bend);
-    set(B.neck,-.3*bend,.08*look);
-    set(B.head,-.58*bend-.12*this.peek,.22*look+.41*this.peek);
+    set(B.hips,.29*bend,.05*lean,-.077*lean);
+    set(B.spine,.47*bend,.05*lean,-.105*lean);
+    set(B.chest,.24*bend,.08*lean,-.084*lean);
+    set(B.neck,-.3*bend,.08*look+.15*gaze);
+    set(B.head,-.58*bend-.12*this.peek,.22*look+.41*this.peek+.37*gaze,.12*lean);
     for (const side of [-1,1]) {
       const arm = side>0 ? B.armL : B.armR;
       set(arm,-.22+.39*duck,0,side*.32);
@@ -135,7 +143,7 @@ export class ShutterRun {
   }
 
   hands(h: Humanoid) {
-    if (!this.reach) return;
+    if (!this.reach[0] && !this.reach[1]) return;
     const b = h.rig.bones;
     b[B.chest].updateWorldMatrix(true,false);
     h.root.getWorldQuaternion(facing);
@@ -143,10 +151,11 @@ export class ShutterRun {
     const palms = palmPoints(h);
     // The free edges start 2.79 m apart. Catch each slat just outboard
     // of its pin, then slide to the free edge over the last part of the arc.
-    const catchUp = ease((this.shut-.62)/.38);
     for (let i=0; i<2; i++) {
+      if (!this.reach[i]) continue;
+      const catchUp = ease((this.shut[i]-.62)/.38);
       const side = i ? 1 : -1;
-      const leaf = this.stand.facing-side*Math.PI*this.shut;
+      const leaf = this.stand.facing-side*Math.PI*this.shut[i];
       const arm = i ? B.armL : B.armR;
       const socket = i ? h.sockets.handL : h.sockets.handR;
       const along = -side*.596*(1-catchUp);
@@ -165,7 +174,7 @@ export class ShutterRun {
       for (const v of palms[i]) nearest = Math.min(nearest,v.dot(inHand));
       if (Number.isFinite(nearest)) wrist.addScaledVector(normal,.025-nearest+offset.dot(normal));
       pole.set(side*.16,-.65,1);
-      solveLimb(b[B.chest],b[arm],b[arm+1],b[arm+2],wrist,pole,hand,this.reach);
+      solveLimb(b[B.chest],b[arm],b[arm+1],b[arm+2],wrist,pole,hand,this.reach[i]);
     }
   }
 }
