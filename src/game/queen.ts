@@ -427,7 +427,7 @@ export class QueenHunt implements System {
           body.fracture(m.mem.phase ?? 1);
           if (wet) body.soak(RIVER_Y);
           const jaw = wet ? body.dripAt(_w, Math.cos(a)) : undefined;
-          g.vfx.queenWake(_v, wet, tr.speed > 2 ? 1 : 0.4, jaw && jaw.y > RIVER_Y ? jaw : undefined);
+          g.vfx.queenWake(_v, wet, tr.speed > 2 ? 1 : 0.4, jaw && jaw.y > RIVER_Y ? jaw : undefined, wet ? body.breach : undefined);
         }
       }
       // the roofs shake with her
