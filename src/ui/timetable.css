@@ -1,0 +1,57 @@
+/* Printed beside the rail schedule. Rules, brass knobs and dark ink. */
+#ui .pn .pause .set .sl { height: 48px; }
+#ui .pn .pause .pz-ver { letter-spacing: .05em; }
+#ui .pn .pause .pz-b.quiet { color: #eed9b5; border-color: #bd9565; margin-top: 0; }
+#ui .pn .pause .quiet .ic { color: var(--brass); }
+#ui .pn .pause .pz-b.on { box-shadow: inset 5px 0 #ffdb8a; }
+#ui .pn .pause .pz-b[data-act=quit] { margin-top: 8px; }
+#ui.landscape .pn .pause .pz-menu { gap: 4px; }
+#ui.landscape .pn .pause .pz-b { min-height: 48px; }
+#ui.portrait .pn .pause .pn-list > .pn-scroll { justify-content: safe center; }
+#ui .pn.paper .pn-split.pause.page .pn-detail {
+  --cream: #28170e;
+  --dim: #513422;
+  --brass-hi: #502711;
+  --line-lo: #6e421f50;
+  --line: #794e28;
+  color: var(--cream);
+  background: linear-gradient(to right, #622f162b, transparent 12px, transparent 98%, #522a1626), var(--pulp);
+  text-shadow: none;
+  border-left: 3px double #6d4423;
+}
+#ui .paper .pause .pn-detail > .pn-scroll { padding-inline: 20px; }
+#ui .paper .pause .pz-h {
+  font: bold 24px Georgia, serif;
+  text-align: center;
+  text-transform: uppercase;
+  color: var(--cream);
+  padding-block: 5px;
+  margin: 0 0 8px;
+  border-block: 3px double;
+}
+#ui .paper .pause .pn-h {
+  color: var(--cream);
+  padding: 5px 0;
+  margin: 10px 0 0;
+  font: bold 17px Georgia, serif;
+  letter-spacing: .12em;
+  border-bottom: 2px solid;
+}
+#ui .paper .pause .pn-h::after { display: none; }
+#ui .paper .pause :is(.set, .pn-note, .ctl, .ctl-g p) { color: var(--cream); }
+#ui .paper .pause :is(.set, .ctl li) { padding-inline: 8px; }
+#ui .paper .pause :is(.set:nth-of-type(even), .ctl li:nth-child(even)) { background: #673b1310; }
+#ui .paper .pause .set { padding-block: 3px 0; }
+#ui .paper .pause .set.tg { padding-block: 8px; }
+#ui .paper .pause .set .sl::before { background: #9a734b70; box-shadow: inset 0 0 0 1px #613d20; }
+#ui .paper .pause .set .sl i, #ui .paper .pause .tg.on > i { background: #573018; }
+#ui .paper .pause .set .sl b { outline: 2px solid #633b15; box-shadow: 0 2px 4px #42210d77; }
+#ui .paper .pause .tg:not(.on) > i { background: #9e794a55; }
+#ui .paper .pause .tg:not(.on) > i::after { background: #432613; }
+#ui .paper .pause :is(.seg, .pn-grab, kbd) { background: #321b11; color: #fff0d1; }
+#ui .paper .pause .seg button:not(.on) { color: #ffe4b7; }
+#ui .paper .pause .ctl-g { background: none; border: 1px solid #6a4028; border-radius: 0; }
+#ui .paper .pause .kc.rd { background: #3d281c; color: #ffedbf; }
+#ui .paper .pause .pn-detail :is(.tg, [data-sl]):focus-visible { outline: 3px solid #5e310d; outline-offset: -2px; }
+#ui.portrait .paper .pause.page .pn-grab { color: #fff0d1; padding-inline: calc(14px + var(--sl)); }
+#ui.landscape .paper .pause .pn-detail > .pn-scroll { padding-right: calc(16px + var(--sr)); }

@@ -77,7 +77,7 @@ export type Attack =
   /** A straight run that tramples whatever is in the lane. */
   | { kind: 'charge'; windup: number; recover: number; speed: number; seconds: number; width: number; mult: number; knockback?: number }
   /** A slam or blast around the mob (or at the player's feet), ring telegraph on the ground. */
-  | { kind: 'aoe'; anim?: string; windup: number; recover: number; radius: number; mult: number; at: 'self' | 'player'; knockback?: number; armored?: boolean }
+  | { kind: 'aoe'; anim?: string; windup: number; recover: number; radius: number; mult: number; at: 'self' | 'player' | { x: number; y: number; z: number }; knockback?: number; armored?: boolean }
   /** Only while burrowed: rumble under the player's position, then burst out of the ground there. */
   | { kind: 'erupt'; windup: number; recover: number; radius: number; mult: number; knockback?: number }
   /** Only while flying: dive through the player's position and climb out. */

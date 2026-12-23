@@ -3,8 +3,12 @@
 
 /** How fast the train is held through the opening, m/s. */
 export const RUN = 13;
-/** From the first step on the roof to the tunnel mouth, for somebody who gets on with it (s). */
-export const TO_TUNNEL = 24;
+/**
+ * From the first step on the roof to the tunnel mouth (s). Long enough that somebody finding their
+ * feet has met the first of them in the open, over the river: the dark is the second beat, not the
+ * first. (At 24 a stranger's first fight in the game was in the tunnel.)
+ */
+export const TO_TUNNEL = 36;
 /** The shout comes this long before the mouth reaches you (s). */
 export const WARN = 2.6;
 /** A roll this recently is down (s). */

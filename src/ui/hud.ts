@@ -12,6 +12,7 @@ import { RiderPortrait } from './rider-portrait';
 import { Thumbs } from './thumbs';
 import './phone.css';
 import './play.css';
+import './journey.css';
 import { foeEffects, riderEffects } from './effects';
 
 export type HudLayout = 'portrait' | 'landscape' | 'desktop';
@@ -172,7 +173,7 @@ export class Hud {
   constructor(root: HTMLElement) {
     this.root = root;
     // ---- loading card
-    this.boot = el('div', 'boot', `<h1>Brasscap<small>Mesa</small></h1><div class="foot"><div class="bar"><i></i></div><div class="msg"></div></div>`);
+    this.boot = el('div', 'boot journey', `<h1>Brasscap<small>Mesa</small></h1><div class="foot"><div class="msg"></div><div class="bar" role="progressbar" aria-label="Loading"><i></i></div></div>`);
     this.bootBar = this.boot.querySelector('.bar i')!;
     this.bootMsg = this.boot.querySelector('.msg')!;
     root.append(this.boot);
@@ -287,6 +288,8 @@ export class Hud {
       if (this.takeToast?.(t)) return;
       this.toast(t.text, t.kind, t.color, t.key);
     });
+    bus.on('player:died', () => root.classList.add('fallen'));
+    bus.on('player:respawned', () => root.classList.remove('fallen'));
     bus.on('banner', (b) => this.showBanner(b.title, b.sub, b.now, b.soft));
     this.messages.onShow = (kind, text) => {
       this.said.push({ t: Math.round(performance.now()) / 1000, kind, text });
@@ -297,12 +300,25 @@ export class Hud {
 
   // ------------------------------------------------------------ boot
   loading(f: number, msg: string): void {
-    this.bootBar.style.width = `${Math.round(f * 100)}%`;
+    // The final percent belongs to the first frame, even if warm-up timed out.
+    this.showProgress(Math.min(99, Math.floor(100 * f)), msg);
+  }
+
+  private showProgress(n: number, msg: string): void {
+    this.bootBar.style.width = `${n}%`;
+    this.bootBar.parentElement!.setAttribute('aria-valuenow', String(n));
+    this.bootMsg.dataset.percent = `${n}%`;
     this.bootMsg.textContent = msg;
   }
 
   loaded(): void {
-    this.boot.classList.add('gone');
+    if (this.game && this.game.frames === 0) {
+      requestAnimationFrame(() => this.loaded());
+      return;
+    }
+    this.showProgress(100, this.bootMsg.textContent ?? '');
+    this.boot.classList.add('arrived');
+    setTimeout(() => this.boot.classList.add('gone'), 480);
     setTimeout(() => this.boot.remove(), 1200);
   }
 
@@ -369,7 +385,9 @@ export class Hud {
 
   /** `level`: a level up ("Level 2"), which rides on a quest's card that comes with it. */
   showBanner(title: string, sub?: string, now = false, soft = false, level = /^Level \d+$/.test(title)): void {
-    this.messages.banner({ title, sub, now, soft, level });
+    const card = { title, sub, now, soft, level };
+    if (this.game?.player.mode === 'dead' && !level && !soft) this.messages.fall(card);
+    else this.messages.banner(card);
   }
 
   /**

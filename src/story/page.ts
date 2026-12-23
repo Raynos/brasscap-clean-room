@@ -65,6 +65,11 @@ export class StoryPage {
     if (on) this.el.skip.querySelector('span')!.textContent = input.device === 'touch' ? 'Hold to skip' : 'Hold Space to skip';
   }
 
+  /** A free scene has the lens: the HUD is out of the picture, but every button still answers. */
+  soft(on: boolean): void {
+    this.hud.classList.toggle('story-soft', on);
+  }
+
   /** Something is up over the scene (the pause menu): its keys are not ours, and none is held through it. */
   set away(on: boolean) {
     if (on && !this.isAway) {
@@ -110,6 +115,12 @@ export class StoryPage {
     this.el.hint.classList.add('on');
     this.hintLeft = secs;
     this.clearOf();
+  }
+
+  /** Whatever was being said to the player before a scene began is gone when it does. */
+  hush(): void {
+    this.el.hint.classList.remove('on');
+    this.hintLeft = 0;
   }
 
   /**

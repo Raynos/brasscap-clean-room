@@ -15,6 +15,7 @@ import { atmo } from '../render/atmosphere';
 import { hand } from '../render/lit';
 import { lieYaw } from './camera-logic';
 import { POIS } from '../world/pois';
+import { strikeSurface } from './vfx-surface';
 import { DYNAMITE_ITEM, SKILLS } from './data';
 import type { SkillDef, WeaponClass, WeaponDef } from './defs';
 import type { Game, System } from './game';
@@ -99,7 +100,16 @@ type Stance = 'melee' | 'gun';
 /** What brings a put-by weapon back to the hand. */
 const TAKE_OUT = ['attack', 'melee', 'ranged', 'holster', 'skill1', 'skill2'] as const;
 
+/** A thing that is no foe, and answers a blow or a ball: a plate of brass on a car's roof. */
+export interface Gong {
+  pos: THREE.Vector3;
+  radius: number;
+  struck: () => void;
+}
+
 export class Combat implements System {
+  /** By whoever hung them, who takes them down again. */
+  readonly gongs = new Map<object, Gong>();
   stance: Stance = 'melee';
   /** Hands empty: put by for a talk or a scene, out again at the first press that wants a weapon. */
   private empty = false;
@@ -162,7 +172,7 @@ export class Combat implements System {
   /** Hatchets lying where they struck. */
   private stuck: { pos: THREE.Vector3; mob: Mob | null; at: THREE.Vector3; mesh: THREE.Object3D; t: number; reach: number }[] = [];
   /** A lit stick in the hand: seconds held, and how many sticks it has become. */
-  private cook: { t: number; sticks: number; def: WeaponDef } | null = null;
+  private cook: { t: number; sticks: number; def: WeaponDef; range?: { sticks: number } } | null = null;
   // --- life
   private deadT = -1;
   private outT = 0;
@@ -186,6 +196,10 @@ export class Combat implements System {
       g.vfx.print(pl.pos, pl.yaw, pl.anim.stepped === 1);
     });
     bus.on('player:died', () => this.onDeath());
+    bus.on('mount:changed', ({ mounted }) => {
+      // The first weapon input draws again via TAKE_OUT below.
+      if (mounted && this.stance === 'melee' && !this.swinging && this.drawn < 0 && !this.dash && !this.multi) this.putAway();
+    });
     bus.on('item:equipped', () => this.refreshHands(true));
     this.bodyDraw = new BodyDraw(g.player.human, g.player.anim);
     this.refreshHands(true);
@@ -324,6 +338,7 @@ export class Combat implements System {
     const was = this.current;
     this.empty = empty;
     this.stance = s;
+    this.assist = null;
     this.endSwing();
     this.endEye();
     this.loading = null;
@@ -338,6 +353,10 @@ export class Combat implements System {
 
   // ---------------------------------------------------------------- frame
   update(dt: number): void {
+    // Ray and arc results are scratch space. Aim is recomputed by updateGun.
+    _hit.mob = null as unknown as Mob;
+    _mobs.length = 0;
+    this.assist = null;
     const g = this.game;
     const pl = g.player;
     const st = g.state;
@@ -376,7 +395,7 @@ export class Combat implements System {
       this.empty = false;
       this.refreshHands(true);
     }
-    if (input.pressed('holster')) this.setStance(this.stance === 'gun' ? 'melee' : 'gun');
+    if (input.pressed('holster')) this.setStance(this.stance === 'gun' ? 'melee' : 'gun', this.stance === 'gun' && !!g.horse?.mounted);
     if (input.pressed('melee')) this.setStance('melee');
     if (input.pressed('ranged')) {
       if (this.stance !== 'gun') this.setStance('gun');
@@ -471,7 +490,7 @@ export class Combat implements System {
     hud.count('heal', tonic ? st.inv.count(tonic) : 0);
     const thrown = st.weapon('thrown');
     hud.show('dynamite', !!thrown);
-    if (thrown) hud.count('dynamite', st.inv.count(DYNAMITE_ITEM));
+    if (thrown) hud.count('dynamite', g.extras?.activities?.powder?.sticks ?? st.inv.count(DYNAMITE_ITEM));
     hud.show('lariat', !!st.weapon('tool'));
     hud.show('mount', !!g.horse?.owned);
     hud.cooldown('dodge', pl.stamina >= 1 ? 0 : 1 - (pl.stamina % 1), 0);
@@ -570,6 +589,14 @@ export class Combat implements System {
     const st = g.state;
     const reach = o.reach ?? w.reach ?? 2;
     const list = o.radius ? g.mobs.inRadius(pl.center(_a), o.radius, _mobs) : g.mobs.inArc(pl.pos, pl.yaw, reach + 0.25, (o.arc ?? w.arc ?? 90) + 20, _mobs);
+    for (const q of [...this.gongs.values()]) {
+      const dx = q.pos.x - pl.pos.x;
+      const dz = q.pos.z - pl.pos.z;
+      const far = Math.hypot(dx, dz);
+      if (far - q.radius > (o.radius ?? reach + 0.25) || Math.abs(q.pos.y - pl.pos.y - 1) > 1.4) continue;
+      const off = Math.atan2(dx, dz) - pl.yaw;
+      if (o.radius || far < 0.7 || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) < (((o.arc ?? w.arc ?? 90) + 40) / 2) * DEG) q.struck();
+    }
     let n = 0;
     let crit = false;
     let kill = false;
@@ -980,7 +1007,7 @@ export class Combat implements System {
     g.player.anim.offFired = left;
     const inHand = left ? this.pair : this.held;
     const muzzle = cam.third && inHand ? new THREE.Vector3().copy(inHand.tip).applyMatrix4(inHand.mesh.matrixWorld) : this.vm.muzzle(cg, new THREE.Vector3());
-    g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false);
+    g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false, w.cls);
     const right = new THREE.Vector3().crossVectors(base, cg.up).normalize();
     const up = new THREE.Vector3().crossVectors(right, base);
     let hits = 0;
@@ -1001,7 +1028,8 @@ export class Combat implements System {
       }
       const wall = g.physics.raycast(eye, dir, maxDist);
       let wallDist = wall ? wall.dist : maxDist;
-      const wallN = wall ? wall.normal.clone() : null;
+      let wallN = wall ? wall.normal.clone() : null;
+      let surface = wall ? strikeSurface(g.physics, wall) : 'rock' as const;
       if (wall && special?.walls) {
         // a double charge goes on through one wall, if there is air again behind it within `walls` metres
         const in_ = wallDist;
@@ -1010,7 +1038,11 @@ export class Combat implements System {
         if (back && back.dist > 0.01) {
           const on = g.physics.raycast(_c, dir, Math.max(0.1, maxDist - in_));
           wallDist = on ? in_ + special.walls + 0.05 + on.dist : maxDist;
-          g.vfx.impact(_a.copy(eye).addScaledVector(dir, in_), wallN!, 'rock');
+          g.vfx.impact(_a.copy(eye).addScaledVector(dir, in_), wallN!, surface, dir);
+          if (on) {
+            surface = strikeSurface(g.physics, on);
+            wallN!.copy(on.normal);
+          } else wallN = null;
         }
       }
       let pierce = (special?.pierce ?? 0) + (w.pierce ?? 0);
@@ -1051,9 +1083,14 @@ export class Combat implements System {
         }
         from = dist + 0.6;
       }
+      for (const q of [...this.gongs.values()]) {
+        _a.subVectors(q.pos, eye);
+        const on = _a.dot(dir);
+        if (on > 0 && on < end + 0.3 && _a.lengthSq() - on * on < q.radius * q.radius) q.struck();
+      }
       _c.copy(eye).addScaledVector(dir, end);
       if (i < 5) g.vfx.tracer(muzzle, _c, special ? 0.05 : 0.028, special ? [8, 6, 3] : [6, 4.2, 2], true);
-      if (end === wallDist && wallN) g.vfx.impact(_c, wallN, 'rock');
+      if (end === wallDist && wallN) g.vfx.impact(_c, wallN, surface, dir);
     }
     if (hits) g.hud.hitMarker(kills > 0);
     if (kills) g.hitstop(0.03);
@@ -1275,14 +1312,15 @@ export class Combat implements System {
       }
     }
     const thrown = st.weapon('thrown');
+    const range = g.extras?.activities?.powder;
     if (!this.cook) {
       if (thrown && input.pressed('dynamite') && !busy && this.throwCd <= 0) {
-        if (!st.inv.has(DYNAMITE_ITEM)) {
+        if (!(range?.sticks ?? st.inv.count(DYNAMITE_ITEM))) {
           bus.emit('toast', { text: 'Out of dynamite', kind: 'warn' });
           return;
         }
         // lit in the hand: let go at once and it is an ordinary throw, hold it and the fuse burns (Cook the Fuse)
-        this.cook = { t: 0, sticks: 1, def: thrown };
+        this.cook = { t: 0, sticks: 1, def: thrown, range };
         bus.emit('sfx', { name: 'fuse' });
       }
       return;
@@ -1295,7 +1333,7 @@ export class Combat implements System {
     c.t += dt;
     const bundle = SKILL.dyn_bundle!;
     const had = this.cds.dyn_bundle ?? 0;
-    if (c.sticks === 1 && c.t >= bundle.params.holdSeconds! && had <= 0 && st.inv.count(DYNAMITE_ITEM) >= bundle.params.sticks! && st.spendStamina(bundle.cost)) {
+    if (c.sticks === 1 && c.t >= bundle.params.holdSeconds! && had <= 0 && (range?.sticks ?? st.inv.count(DYNAMITE_ITEM)) >= bundle.params.sticks! && st.spendStamina(bundle.cost)) {
       c.sticks = bundle.params.sticks!;
       this.cds.dyn_bundle = bundle.cooldown;
       bus.emit('toast', { text: 'Three wired together', kind: 'info' });
@@ -1312,13 +1350,17 @@ export class Combat implements System {
   }
 
   /** Let the stick go, with whatever fuse it has left. */
-  private lob(c: { t: number; sticks: number; def: WeaponDef }): void {
+  private lob(c: NonNullable<Combat['cook']>): void {
     const g = this.game;
     const st = g.state;
     const pl = g.player;
     const thrown = c.def;
     this.cook = null;
-    st.takeItem(DYNAMITE_ITEM, c.sticks);
+    if (c.range) {
+      // A stick lit on the range cannot be carried out on a stopped run.
+      if (c.range !== g.extras?.activities?.powder || c.range.sticks < c.sticks) return;
+      c.range.sticks -= c.sticks;
+    } else if (!st.takeItem(DYNAMITE_ITEM, c.sticks)) return;
     this.throwCd = 1.1;
     const cooked = c.t > SKILL.dyn_cook!.params.holdFrom!;
     const cg = g.gfx.camera;

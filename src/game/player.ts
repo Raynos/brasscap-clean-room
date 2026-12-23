@@ -64,6 +64,8 @@ export class Player {
   stamina = 3;
   /** Set by combat: face the camera's heading instead of the direction of travel. */
   strafe = false;
+  /** A view is being shown with him out of the picture (vistas.ts): he stands, though the stick is still held. */
+  looking = false;
   /** Set by combat while an attack owns the body: scales movement input. */
   moveScale = 1;
   /** Forward push (m/s) from attacks; decays. */
@@ -301,7 +303,7 @@ export class Player {
     // ------------------------------------------------ what the stick wants
     let mx = input.moveX;
     let my = input.moveY;
-    if (this.mode === 'dead' || this.mode === 'ride') mx = my = 0;
+    if (this.mode === 'dead' || this.mode === 'ride' || this.looking) mx = my = 0;
     const mag = Math.min(1, Math.hypot(mx, my));
     const fx = Math.sin(camYaw);
     const fz = Math.cos(camYaw);

@@ -28,7 +28,8 @@ import { newGame, SAVE_VERSION } from './player-state';
 export { SAVE_VERSION };
 
 /** The save's key. The version in it moved with the envelope: no save from before the world stamp is ever read. */
-export const SAVE_KEY = 'brasscap.save.v2';
+import { SAVE_KEY } from './slot';
+export { SAVE_KEY };
 const backupKey = (key: string) => `${key}.bak`;
 
 /**

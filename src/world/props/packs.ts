@@ -1,6 +1,9 @@
 // The packs: every model made in art/ and brought in by tools/packs/make.mjs. What a piece is (its
 // size, its colliders, its lamps) is in the .json beside this and always known, so a test needs no
 // download to place one; its shape is in public/packs/<pack>.pack, fetched before the world is built.
+import * as THREE from 'three';
+import lamps from './packs/lamps.json';
+import plants from './packs/plants.json';
 import street from './packs/street.json';
 import wagons from './packs/wagons.json';
 
@@ -30,7 +33,7 @@ interface Pack {
   pieces: Record<string, PieceDef>;
 }
 
-const PACKS = [street, wagons] as unknown as Pack[];
+const PACKS = [street, wagons, lamps, plants] as unknown as Pack[];
 
 /** Every piece by name, and the pack it is in. */
 export const PIECES = new Map<string, PieceDef & { pack: string }>();
@@ -91,4 +94,28 @@ export function levelOf(name: string, lod: number): Level | null {
   l = { n, u16: new Uint16Array(raw, v, n * 8), i8: new Int8Array(raw, v, n * 16), u8: new Uint8Array(raw, v, n * 16), idx: new Uint16Array(raw, i, k) };
   levels.set(key, l);
   return l;
+}
+
+/** One level of a piece as a plain shape, for what is instanced and not stood in the field (a tuft of grass); null when its pack is not here. */
+export function shapeOf(name: string, lod: number): THREE.BufferGeometry | null {
+  const l = levelOf(name, lod);
+  if (!l) return null;
+  const def = PIECES.get(name)!;
+  const pos = new Float32Array(l.n * 3);
+  const col = new Float32Array(l.n * 4);
+  for (let i = 0; i < l.n; i++) {
+    for (let e = 0; e < 3; e++) {
+      pos[i * 3 + e] = def.lo[e]! + (l.u16[i * 8 + e]! / 65535) * (def.hi[e]! - def.lo[e]!);
+      col[i * 4 + e] = (l.u8[i * 16 + 10 + e]! / 255) ** 2;
+    }
+    col[i * 4 + 3] = Math.min(1, l.u8[i * 16 + 13]! / 250);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 4));
+  g.setAttribute('grain', new THREE.BufferAttribute(new Int8Array(l.n * 4), 4, true));
+  g.setIndex(new THREE.BufferAttribute(Uint16Array.from(l.idx), 1));
+  g.computeBoundingSphere();
+  g.computeBoundingBox();
+  return g;
 }

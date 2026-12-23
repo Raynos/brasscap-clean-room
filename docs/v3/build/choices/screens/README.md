@@ -32,3 +32,18 @@ Before pause and settings coincide on wide screens by design.
   audio controls below the fold.
 - Controls — cramped keycaps, old phone bindings, small device switch.
 - Death — active-looking actions, quest and map remain, ordinary place banner.
+
+## After
+
+- `system/*-options.jpg` pairs the default pocketbook with dark leather.
+  `?trim=red` and `?trim=teal` keep both darker choices available.
+- `play/` has the real roof opening, talk and offer cards, tracker,
+  prompt, idle bar and active effects.
+- `trade/` has comparisons, the ledger, receipts and the saddlebag.
+  `rider/*-board.jpg` shows the final round progress marks.
+- `rider/` has the outfit, skills, records and a turned WebGL2 view.
+- `final/` shows the larger portrait, loading, arrival, pause, settings,
+  controls and death. The camera holds a copy of the live arrival card
+  after the first rendered frame so slower runs can catch it.
+- The images are reduced for review, all under 60 KB. Original viewport
+  dimensions and device pixel ratios are set before capture.

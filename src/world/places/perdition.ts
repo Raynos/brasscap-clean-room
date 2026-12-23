@@ -1736,16 +1736,20 @@ function coachRoad(d: Dresser, keep: KeepOut[]): void {
  */
 function rimRail(d: Dresser): void {
   const g = d.ground;
-  const RUNS: { pts: [number, number][]; sag: number[] }[] = [
+  const RUNS: { pts: [number, number][]; sag: number[]; deck?: number; tall?: number }[] = [
     // west of the Last Drop, behind the chapel's side of the street
     { pts: [[147.0, 279.0], [149.6, 281.0], [152.6, 281.1], [155.4, 283.0], [158.6, 283.1]], sag: [1] },
     // between the gallows pier and the Grand Hotel
     { pts: [[175.3, 287.3], [178.4, 289.0], [181.6, 289.2], [184.8, 289.2], [187.8, 289.0], [189.3, 287.5]], sag: [2] },
+    // between the Grand Hotel and the livery: the ground ends under both, and the way between them went 73 m down
+    { pts: [[198.05, 282.6], [198.25, 280.35], [199.0, 279.9], [199.75, 279.8]], sag: [], tall: 1.2 },
+    // and the open corner of the hotel's porch beside it
+    { pts: [[198.05, 282.72], [199.15, 282.72], [199.15, 283.4]], sag: [], deck: 121.6, tall: 1.2 },
   ];
   RUNS.forEach((run, r) => {
     for (let i = 0; i < run.pts.length; i++) {
       const [x, z] = run.pts[i]!;
-      const y = g.heightAt(x, z);
+      const y = run.deck ?? g.heightAt(x, z);
       const nx = run.pts[i + 1];
       const k = r * 17 + i;
       d.place(
@@ -1759,7 +1763,7 @@ function rimRail(d: Dresser): void {
           if (!nx) return;
           const dx = nx[0] - x;
           const dz = nx[1] - z;
-          const dy = g.heightAt(nx[0], nx[1]) - y;
+          const dy = (run.deck ?? g.heightAt(nx[0], nx[1])) - y;
           m.rod([0, 0.55, 0], [dx, dy + 0.55, dz], 0.04, 0.035, 4, shade(WEATHER, 0.8 + 0.25 * hash1(k + 0.55)), 0);
           if (run.sag.includes(i)) {
             // the top rail let go at the far post: it hangs from this one, its end in the dust
@@ -1776,8 +1780,10 @@ function rimRail(d: Dresser): void {
       d.post(x, y - 0.2, z, 0.1, 1.4);
       if (nx) {
         const len = Math.hypot(nx[0] - x, nx[1] - z);
-        const y1 = g.heightAt(nx[0], nx[1]);
-        solid(d, (x + nx[0]) / 2, (z + nx[1]) / 2, Math.atan2(nx[0] - x, nx[1] - z), Math.min(y, y1), 0, 0.7 + Math.abs(y1 - y) / 2, 0, 0.05, 0.7 + Math.abs(y1 - y) / 2, len / 2);
+        // (half its height; `tall` where the ground slopes to it and he would vault it, into the air)
+        const hold = run.tall ?? 0.7;
+        const y1 = run.deck ?? g.heightAt(nx[0], nx[1]);
+        solid(d, (x + nx[0]) / 2, (z + nx[1]) / 2, Math.atan2(nx[0] - x, nx[1] - z), Math.min(y, y1), 0, hold + Math.abs(y1 - y) / 2, 0, 0.05, hold + Math.abs(y1 - y) / 2, len / 2);
       }
     }
   });

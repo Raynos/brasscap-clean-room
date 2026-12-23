@@ -17,7 +17,7 @@ import { Chain, cuff, rope } from '../props/things';
 import { CORD } from './marks';
 import type { SceneSet } from './set';
 
-const DOOR = { x: -0.26, y: 2.62, r: 0.3, drop: 0.3, z: -1.0 } as const;
+const DOOR = { x: -0.24, y: 2.78, r: 0.32, drop: 0.36, z: -1.13 } as const;
 
 const _v = new THREE.Vector3();
 const _w = new THREE.Vector3();
@@ -26,10 +26,10 @@ const _q = new THREE.Quaternion();
 /** The boiler's face: riveted plate, the fire behind an arched door, brass, a glass. */
 function boiler(): { root: THREE.Group; fire: THREE.Mesh } {
   const root = new THREE.Group();
-  const IRON = 0x2c2826;
+  const IRON = 0x241f1e;
   const BRASS = 0xb98a3c;
   const cy = 2.55;
-  const p: THREE.BufferGeometry[] = [painted(plate(2.7, 1.95, 0.03, { x: DOOR.x, y: DOOR.y - cy, r: DOOR.r, drop: DOOR.drop }), IRON, 0.4, at(0, cy, DOOR.z))];
+  const p: THREE.BufferGeometry[] = [painted(plate(2.7, 1.95, 0.03, { x: DOOR.x, y: DOOR.y - cy, r: DOOR.r, drop: DOOR.drop }), IRON, 0.22, at(0, cy, DOOR.z))];
   const z = DOOR.z - 0.006;
   // rivets round the arch, along the seams
   for (let i = 0; i <= 14; i++) {
@@ -61,10 +61,10 @@ function boiler(): { root: THREE.Group; fire: THREE.Mesh } {
   for (let i = 0; i < 3; i++) p.push(painted(new THREE.CylinderGeometry(0.007, 0.007, 0.2, 6), 0x7a2a20, 0.6, at(-0.78, 2.35, z - 0.12, 0, 0, (i * Math.PI) / 3)));
   p.push(painted(new THREE.CylinderGeometry(0.014, 0.014, 0.12, 8), BRASS, 0.8, at(-0.78, 2.35, z - 0.06, Math.PI / 2)));
   root.add(forge(metal(), p));
-  const face = forge(glaze(), [painted(new THREE.CircleGeometry(0.084, 26), 0xd8cdb4, 0.5, at(0.2, 3.12, z - 0.084, 0, Math.PI)), painted(new THREE.PlaneGeometry(0.006, 0.075), 0x1a1210, 0.2, at(0.183, 3.14, z - 0.09, 0, Math.PI, 0.6))]);
+  const face = forge(glaze(), [painted(new THREE.CircleGeometry(0.084, 26), 0x8f8468, 0.4, at(0.2, 3.12, z - 0.084, 0, Math.PI)), painted(new THREE.PlaneGeometry(0.006, 0.075), 0x1a1210, 0.2, at(0.183, 3.14, z - 0.09, 0, Math.PI, 0.6))]);
   root.add(face);
   // the fire: a bed of it, set back in the throat, and the throat itself red with it
-  const f = new THREE.Mesh(new THREE.PlaneGeometry(DOOR.r * 2.2, DOOR.r * 2.4), fire(3.4));
+  const f = new THREE.Mesh(new THREE.PlaneGeometry(DOOR.r * 2.2, DOOR.r * 2.4), fire(1.7));
   f.position.set(DOOR.x, DOOR.y - 0.04, DOOR.z + 0.16);
   f.rotation.y = Math.PI;
   const throat = new THREE.Mesh(new THREE.CylinderGeometry(DOOR.r * 1.02, DOOR.r * 1.1, 0.17, 26, 1, true), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.95, 0.2, 0.03), side: THREE.BackSide }));
@@ -95,7 +95,8 @@ export class Cab {
     this.cord.position.set(CORD.x, 3.62, CORD.z);
     set.add(this.cord, this.node);
     // the fire, thrown back into the cab; the lantern by the door; a little of the storm's own light
-    set.lamp([DOOR.x, DOOR.y - 0.05, DOOR.z - 0.32], 0xff7a26, 5.5, { on: this.node, intensity: 1.15, flicker: 0.28 });
+    // (it stands in the throat: the plate's own face is dark, and everything before the door is edged with it)
+    set.lamp([DOOR.x, DOOR.y - 0.08, DOOR.z + 0.05], 0xff7a26, 5.5, { on: this.node, intensity: 1.7, flicker: 0.1 });
   }
 
   /** Sam at the cord: the body behind, and a hand made to be looked at in front of it. */
@@ -105,7 +106,7 @@ export class Cab {
     a.at(0.12, 1.55, CORD.z + 0.12, 0);
     // the band round the hair (the bodies' wardrobe has none)
     const band = new THREE.Group();
-    band.add(forge(cloth(), [painted(new THREE.TorusGeometry(0.104, 0.017, 8, 30).scale(1, 1.12, 1.25), 0xc9962a, 0, at(0, 0.028, -0.008, Math.PI / 2 - 0.16)), painted(new THREE.SphereGeometry(0.024, 10, 8).scale(1.3, 0.9, 0.8), 0xc9962a, 0, at(0.012, 0.008, -0.142)), painted(new THREE.ConeGeometry(0.017, 0.085, 8), 0xc9962a, 0, at(0.028, -0.034, -0.142, 0.25, 0, 0.5)), painted(new THREE.ConeGeometry(0.015, 0.07, 8), 0xb98420, 0, at(-0.012, -0.032, -0.145, 0.25, 0, -0.4))]));
+    band.add(forge(cloth(), [painted(new THREE.CylinderGeometry(0.114, 0.112, 0.034, 26, 2, true).scale(1, 1, 1.18), 0xb8862a, 0, at(0, 0.07, -0.012, -0.2)), painted(new THREE.SphereGeometry(0.024, 10, 8).scale(1.3, 0.9, 0.8), 0xc9962a, 0, at(0.012, 0.05, -0.148)), painted(new THREE.ConeGeometry(0.017, 0.085, 8), 0xc9962a, 0, at(0.03, 0.005, -0.15, 0.25, 0, 0.5)), painted(new THREE.ConeGeometry(0.015, 0.07, 8), 0xb98420, 0, at(-0.012, 0.008, -0.152, 0.25, 0, -0.4))]));
     a.human.sockets.head!.add(band);
     // (their own right arm is out of the picture: the hand on the cord is this one)
     a.anim.after = () => a.human.rig.bones[B.armR]!.scale.setScalar(0.001);
