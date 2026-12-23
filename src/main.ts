@@ -25,6 +25,7 @@ if (q.has('cam') || q.has('show')) {
     .then(() => import('./game/game'))
     .then(({ Game }) => Game.boot(canvas, root, entry))
     .then(() => (q.has('people') ? import('./debug/people') : undefined))
+    .then(() => (q.has('foes') ? import('./debug/foes') : undefined))
     .catch(async (e) => {
       // (soon after the graphics chip was taken away: a card and a button, not a page of code)
       entry?.screen.close();

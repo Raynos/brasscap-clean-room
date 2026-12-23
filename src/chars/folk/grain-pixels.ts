@@ -118,9 +118,49 @@ function heights(kind: number): Float32Array {
   return h;
 }
 
+/**
+ * Scrollwork as a painter lays it on a coat: a cord along the edge, a vine beside it, a curl in each bend of the vine.
+ * 0 is cloth, 1 is paint. One turn of the vine along x (150 mm), the width of the band up y (60 mm). It tiles along x.
+ */
+function scrolls(): Float32Array {
+  const [W, H] = [150, 60];
+  const d = new Float32Array(S * S).fill(99);
+  const dot = (x: number, y: number, r: number) => {
+    const [px, py] = [(x / W) * S, (y / H) * S];
+    const [rx, ry] = [((r + 1) / W) * S, ((r + 1) / H) * S];
+    for (let j = Math.max(0, Math.floor(py - ry)); j <= Math.min(S - 1, py + ry); j++)
+      for (let i = Math.floor(px - rx); i <= px + rx; i++) {
+        const k = j * S + (((i % S) + S) % S);
+        d[k] = Math.min(d[k]!, Math.hypot(((i + 0.5 - px) * W) / S, ((j + 0.5 - py) * H) / S) - r);
+      }
+  };
+  for (let i = 0; i < 700; i++) {
+    const t = i / 700;
+    dot(t * W, 5.2, 1.9);
+    dot(t * W, 57.4, 0.8);
+    dot(t * W, 32 + 12 * Math.sin(t * TAU), 1.2);
+  }
+  for (const [x, up] of [[W * 0.25, -1], [W * 0.75, 1]] as const) {
+    // thinner as it winds in, to a dot; and a leaf behind it
+    for (let i = 0; i < 500; i++) {
+      const t = i / 500;
+      const a = t * TAU * 1.55 + Math.PI * 0.9;
+      const r = 13.5 * (1 - t) ** 0.8 + 1.2;
+      dot(x - 6 + r * Math.cos(a), 32 + up * (5 + r * Math.sin(a) * 0.8), 1.25 - 0.45 * t);
+    }
+    dot(x - 5, 32 + up * 5, 2);
+    for (let i = 0; i < 60; i++) {
+      const t = i / 60;
+      dot(x + 12 + 15 * t, 32 + up * (2 - 13 * t * (1 - 0.4 * t)), 0.5 + 1.9 * Math.sin(Math.PI * t));
+    }
+  }
+  return d.map((v) => Math.max(0, Math.min(1, 0.5 - v / 0.5)));
+}
+
 export function grainPixels() {
   const n = 8;
   const px = new Uint8Array(S * S * 4 * n);
+  const paint = scrolls();
   for (let k = 0; k < n; k++) {
     const h = heights(k);
     const steep = [0.9, 1.0, 0.9, 1.2, 0.7, 1.2, 0.8, 0][k]!;
@@ -132,7 +172,8 @@ export function grainPixels() {
         px[i] = c(0.5 + (at(x + 1, y) - at(x - 1, y)) * 0.5 * steep);
         px[i + 1] = c(0.5 + (at(x, y + 1) - at(x, y - 1)) * 0.5 * steep);
         px[i + 2] = c(0.5 + at(x, y) * 0.5);
-        px[i + 3] = 255;
+        // (the last picture is of plain cloth; its fourth number says where scrollwork is painted on it)
+        px[i + 3] = k === 7 ? c(paint[y * S + x]!) : 255;
       }
   }
   return px;

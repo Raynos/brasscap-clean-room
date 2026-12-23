@@ -84,6 +84,11 @@ function ship(file, meta, pieces) {
   writeFileSync(file, z);
   return `${(z.length / 1024).toFixed(0)} KB, ${(p.size / 1048576).toFixed(2)} MB unpacked`;
 }
+if (info.gang) { // (a gang has no face, so no level for talk and no pictures)
+  const { pieces, ...rest } = info;
+  console.log(name, ship(`${to}/${name}.gang`, rest, pieces));
+  process.exit(0);
+}
 const { pieces, ...rest } = info;
 const some = (near) => Object.fromEntries(Object.entries(pieces).filter(([k]) => k.startsWith('near') === near));
 console.log(name, 'far and mid', ship(`${to}/${name}.bin`, rest, some(false)), '| near', ship(`${to}/${name}.near.bin`, { name: info.name }, some(true)));

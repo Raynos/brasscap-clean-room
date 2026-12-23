@@ -5,6 +5,7 @@
 #     fit    bend the free heads to the painted person (needs WORK/<name>-target.npz: see fetch.sh)
 #     paint  lay the painted sheet over them
 #     pack   put the person together and write public/people/
+#   WORK=/some/dir tools/people/build.sh gang tin-hand      a whole gang (gangs/<name>.json, docs/v3/build/people-parts.md)
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 : "${WORK:?set WORK to the folder that fetch.sh filled}"
@@ -24,6 +25,11 @@ mkdir -p "$WORK/out"
 LOG="$WORK/out/$PERSON-$1.log"
 trap 'echo "FAILED: $step $PERSON (what it said: $LOG)" >&2; tail -5 "$LOG" >&2 2>/dev/null; exit 1' ERR
 step="$1"; shift
+if [ "$step" = gang ]; then  # build.sh gang tin-hand [part ...]: every foe of one gang (or only those who wear these parts)
+  "$PY" "$HERE/gang.py" "$HERE/gangs/$1.json" "$WORK" "${@:2}" 2>"$LOG"
+  [ $# -gt 1 ] || node "$HERE/squeeze.mjs" "$WORK/out" "$HERE/../../public/people" "$1"
+  exit 0
+fi
 heads=("$@"); [ ${#heads[@]} = 0 ] && { [ "$PERSON" = larkin ] && heads=(H M F) || heads=(H); }
 for h in "${heads[@]}"; do
   case "$step" in

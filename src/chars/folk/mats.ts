@@ -4,7 +4,7 @@
 // screen-space trick, one shine per light.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, If, abs, atan, min, attribute, cameraPosition, cameraWorldMatrix, clamp, cross, dFdx, dFdy, diffuseColor, dot, faceDirection, float, fract, fwidth, length, max, mix, mx_noise_float,
+  Fn, If, abs, atan, min, attribute, cameraPosition, cameraWorldMatrix, clamp, cross, dFdx, dFdy, diffuseColor, dot, faceDirection, float, floor, fract, fwidth, length, max, mix, mx_noise_float,
   normalLocal, normalView, normalViewGeometry, normalWorld, normalize, positionGeometry, positionLocal, positionView, positionViewDirection, positionWorld, pow, reflect, screenCoordinate, select, sin, smoothstep, sqrt,
   step, texture, transformNormalToView, uniform, uv, varying, vec2, vec3, vec4,
 } from 'three/tsl';
@@ -357,14 +357,23 @@ export function wearMaterial(file, h, opts = {}) {
   const m = new WearMaterial({ side: opts.side ?? THREE.DoubleSide });
   const c = attribute('color', 'vec4');
   const stuff = attribute('stuff', 'vec4');
-  const col = amount(c.rgb), sky = amount(c.a);
-  const weave = varying(stuff.x.mul(255)).setInterpolation('flat');
-  const rough = amount(stuff.y), metal = amount(stuff.z), worn = amount(stuff.w);
+  // (a gang's points say which dye they are in, beside their weave: tools/people/gang.py)
+  const tag = stuff.x.mul(255), slot = floor(tag.add(0.5).div(8));
+  const dye = opts.dyes?.reduce((d, u, i) => select(abs(slot.sub(i + 1)).lessThan(0.5), u, d), vec3(1));
+  const col = amount(dye ? c.rgb.mul(dye) : c.rgb), sky = amount(c.a);
+  const weave = varying(dye ? tag.sub(slot.mul(8)) : tag).setInterpolation('flat');
   const near = info.planes ? float(0.25) : smoothstep(9, 1.2, length(positionView));
-  const g = fabric(place, weave);
+  // (only somebody with painted scrollwork has the sums for it in their program)
+  const g = fabric(place, info.braid ? min(weave, 7) : weave);
+  const gilt = info.braid ? g.a.mul(step(7.5, weave)).mul(step(weave, 8.5)) : null;
+  const metal = gilt ? max(amount(stuff.z), gilt.mul(0.55)) : amount(stuff.z);
+  const rough = gilt ? mix(amount(stuff.y), float(0.42), gilt) : amount(stuff.y);
+  const worn = amount(stuff.w);
   const at = varying(positionGeometry);
   const blot = mx_noise_float(at.mul(9)).mul(0.6).add(mx_noise_float(at.mul(31)).mul(0.4));
-  const lin = col.mul(col).mul(col.mul(0.305).add(0.683)).add(col.mul(0.0125)); // (the file's colours are sRGB)
+  let lin = col.mul(col).mul(col.mul(0.305).add(0.683)).add(col.mul(0.0125)); // (the file's colours are sRGB)
+  // gold laid on as paint, or the same lines woven into silk, tone on tone
+  if (gilt) lin = mix(lin.mul(mix(vec3(1), vec3(0.62, 0.55, 0.42), g.a.mul(step(8.5, weave)))), vec3(...info.braid), gilt);
   // sun and dust: paler where it rubs, darker in the weave
   let cc = lin.mul(g.b.sub(0.5).mul(0.55).mul(near).add(1)).mul(blot.mul(0.13).add(1));
   cc = mix(cc, cc.mul(0.55).add(vec3(0.16, 0.075, 0.04).mul(0.55)), clamp(worn.add(blot.mul(0.3).mul(worn)), 0, 0.8));
@@ -391,7 +400,7 @@ export function wearMaterial(file, h, opts = {}) {
   const Rv = reflect(normalize(positionWorld.sub(cameraPosition)), normalWorld);
   const mirror = mix(air.groundCol, skyCol(vec3(Rv.x, max(Rv.y, 0.02), Rv.z)), smoothstep(-0.2, 0.2, Rv.y)).mul(cc).mul(metal).mul(skyVis.mul(0.8).add(0.12)).mul(sky);
   m.emissiveNode = mix(mirror.add(edgeOn(h, sky, cc.mul(h.uTint).mul(0.6))), h.uFlashCol.mul(edge.mul(0.9).add(0.015)), h.uFlash);
-  m.wear = new WearLight(kept(h, info, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
+  m.wear = new WearLight(opts.dyes ? () => float(1) : kept(h, info, { brim: 0.85, head: 0.8 }), smoothstep(0.75, 1, rough));
   // (a shadow is cast by a plainer body than the one it falls on: drawn in by a centimetre, it leaves no blotches there)
   // (and by three where the hair is: the plain body's is a thicker cap, and put her own silver locks in the dark)
   if (opts.caster) {
@@ -399,6 +408,39 @@ export function wearMaterial(file, h, opts = {}) {
     const hair = step(1.5, g.y).mul(step(g.y, 1.735)).mul(step(length(g.xz), 0.15));
     m.castShadowPositionNode = positionLocal.sub(normalLocal.mul(hair.mul(0.022).add(0.01)));
   }
+  m.uniforms = h;
+  return m;
+}
+
+// ---------------------------------------------------------------- the gangs
+/** what a gang's points may be dyed with, in the order of tools/people/gang.py SLOTS */
+export const DYES = ['shirt', 'trousers', 'coat', 'hat', 'accent', 'tin', 'skin'];
+/** how much lighter than its dye a place may be (gang.py ROOM) */
+const DYE_ROOM = 1.6;
+/** a handle of whichever foe is being drawn */
+const ofFoe = (name, start) => uniform(start).onObjectUpdate((f) => f.object?.material?.uniforms?.[name]?.value);
+const foeNodes = {};
+
+/** One foe's material. All foes have one set of nodes between them, so the card has one program for every gang and a newcomer
+ *  costs nothing to write; the colours, the blow and the edge are each foe's own. `caster`: the plain body that casts the shadow */
+export function foeMaterial(dyes, caster = false) {
+  const m = new WearMaterial({ side: THREE.DoubleSide });
+  const h = {
+    uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(3, 1.9, 1.1) }, uTint: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 1 },
+    ...keyHandles(),
+  };
+  // (kept as the picture's own numbers, as the points are: a product of two such is the product of the lights)
+  for (const d of DYES) h[`dye_${d}`] = { value: new THREE.Vector3(...[16, 8, 0].map((s) => Math.min(1, (((parseInt(dyes[d] ?? '808080', 16) >> s) & 255) / 255) * DYE_ROOM ** (1 / 2.4)))) };
+  let first = foeNodes[caster];
+  if (!first) {
+    const u = {};
+    for (const [k, v] of Object.entries(h)) u[k] = ofFoe(k, v.value?.clone ? v.value.clone() : v.value);
+    first = foeNodes[caster] = wearMaterial({ info: { eyes: [] } }, u, { caster, dyes: DYES.map((d) => u[`dye_${d}`]) });
+    first.uniforms = null;
+    first.faint = u.uOpacity;
+  }
+  for (const n of ['colorNode', 'roughnessNode', 'metalnessNode', 'specularIntensityNode', 'aoNode', 'normalNode', 'emissiveNode', 'castShadowPositionNode', 'wear']) m[n] = first[n];
+  h.uOpacity.node = first.faint;
   m.uniforms = h;
   return m;
 }
