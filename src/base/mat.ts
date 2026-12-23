@@ -463,17 +463,28 @@ export function terrainNode(): THREE.Material {
       const up = fract(v).toVar();
       const u = along.div(8.5).add(die(k, float(0), 1).mul(7)).toVar();
       const id = floor(u).toVar();
-      // (straight, as rock parts, from one parting to the next; it leans a little, and is wider at the foot)
-      const d = fract(u).sub(die(id, k, 2).mul(0.6).add(0.2)).add(chip.mul(0.05)).add(up.sub(0.5).mul(die(id, k, 3).sub(0.5)).mul(0.11)).mul(8.5).toVar();
+      // Close by it must break as rock does, or it is laid stone: from nothing to its full width along the way, a third of
+      // them gone. Only that goes by how near one is, never where the cleft runs, or it would slide as one walks up to it.
+      const near = fall(22, 75, length(wp.sub(cameraPosition))).toVar();
+      // (straight, as rock parts, a few degrees off the plumb, and with a kink on its way up)
+      const kink = max(up.sub(die(id, k, 11).mul(0.5).add(0.25)), 0).mul(die(id, k, 12).sub(0.5)).mul(0.3);
+      const d = fract(u).sub(die(id, k, 2).mul(0.6).add(0.2)).add(chip.mul(0.05)).add(up.sub(0.5).mul(die(id, k, 3).sub(0.5)).mul(0.17)).add(kink).mul(8.5).toVar();
       // (none where the rock leans well back: drawn down a flared foot they were long scratches in clay)
-      const open = step(0.3, die(id, k, 4)).mul(fall(0.24, 0.4, sn.y)).toVar();
-      const wide = die(id, k, 5).mul(0.17).add(0.07).mul(up.mul(-0.6).add(1.15)).toVar();
+      const open = step(0.3, die(id, k, 4)).mul(fall(0.24, 0.4, sn.y)).mul(mix(float(1), step(0.34, die(id, k, 13)), near)).toVar();
+      const way = select(die(id, k, 14).greaterThan(0.5), up, float(1).sub(up));
+      const wide = die(id, k, 5).mul(0.17).add(0.07).mul(mix(up.mul(-0.6).add(1.15), smoothstep(0.04, 0.8, way).mul(fall(0.86, 0.99, way)).mul(1.25), near)).add(0.004).toVar();
       const cleft = fall(wide.mul(0.45), wide, abs(d)).mul(open);
       const e = d.mul(select(select(abs(sn.x).greaterThan(abs(sn.z)), air.sunDir.z, air.sunDir.x).greaterThan(0), float(-1), float(1)));
-      const lip = smoothstep(wide.mul(0.7), wide, e).mul(fall(wide.add(0.1), wide.add(0.42), e)).mul(open);
+      const lip = smoothstep(wide.mul(0.7), wide, e).mul(fall(wide.add(0.1), wide.add(0.42), e)).mul(open).mul(smoothstep(0.01, 0.07, wide));
       // (and there a block has no sides to part it from the next, so it has no shade of its own either)
-      const block = die(id.add(step(0, d)), k, 6).sub(0.5).mul(fall(0.24, 0.4, sn.y));
-      const part = fall(0.01, 0.021, up.add(chip.mul(0.012))).mul(step(0.24, die(id.add(step(0, d)), k, 7))).mul(fall(0.24, 0.4, sn.y));
+      const block = die(id.add(step(0, d)), k, 6).sub(0.5).mul(fall(0.24, 0.4, sn.y)).mul(near.mul(-0.45).add(1));
+      // (each block's parting lies at a height of its own, up to half a metre from the next one's: corners that miss)
+      const rise = up.sub(die(id.add(step(0, d)), k, 15).mul(0.05)).toVar();
+      // (from nothing to full along the block, one way or the other)
+      const over = fract(u);
+      const far = select(die(id, k, 16).greaterThan(0.5), over, float(1).sub(over));
+      const thin = mix(float(1), smoothstep(0.1, 0.75, far).mul(fall(0.8, 0.98, far)).mul(chip.mul(1.2).add(0.95)), near).mul(0.011).toVar();
+      const part = fall(thin, thin.mul(1.9).add(0.0004), abs(rise.sub(0.011))).mul(step(0.24, die(id.add(step(0, d)), k, 7))).mul(fall(0.24, 0.4, sn.y));
       // the stain: a head at the parting, a ragged tail, and here and there a pale one, of lime
       const s = along.div(5.4).toVar();
       const sid = floor(s);
