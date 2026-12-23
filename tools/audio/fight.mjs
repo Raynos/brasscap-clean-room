@@ -39,8 +39,9 @@ const FIGHTS = {
   crowe: { boss: 'boss_crowe', step: ['mq12', 7], way: [[0.9, 5], [0.6, 12], [0.35, 9], [0.15, 9], [0, 8]], say: ['12.36', '54.01', '12.34', '12.35'] },
   // (at a third of his health he has the bell brought down, and loses no more till he is met at the bottom of the well)
   deacon: {
-    boss: 'boss_deacon', step: ['mq05', 5], way: [[0.95, 13], [0.6, 9], [0.34, 12], [0.34, 4, 'g.player.teleport(95.2, 326.4, 247, 2.4)'], [0.32, 9]],
-    say: ['5.21', '5.23', '51.01', '51.05', '51.02'],
+    boss: 'boss_deacon', step: ['mq05', 5], way: [[0.95, 13], [0.6, 9], [0.34, 12], [0.34, 4, 'g.player.teleport(95.2, 326.4, 247, 2.4)'], [0.2, 14]],
+    // (51.02 is for one who fights him again later: the bell has fallen by then)
+    say: ['5.21', '5.23', '51.01', '51.05'],
   },
 };
 let red = 0;

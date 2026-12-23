@@ -1347,7 +1347,7 @@ const META: Partial<Record<SfxName, Meta>> = {
   queen_roar: { prio: 10, range: 250, ref: 50, send: 0.9, pv: 0.03, vol: 1, duck: 0.5 },
   queen_bite: { prio: 10, range: 200, ref: 18, send: 0.5, pv: 0.06, vol: 1, duck: 0.35 },
   grunt: PERSON, pain: { ...PERSON, yields: 0.4 }, death: PERSON, shout: { ...PERSON, range: 100, send: 0.35 },
-  bell_toll: { prio: 7, range: 250, ref: 40, send: 0.8, pv: 0.005, loose: 0.1 },
+  bell_toll: { prio: 7, range: 250, ref: 40, send: 0.8, pv: 0.005, loose: 0.1, yields: 0.6 },
   crow: { ...CREATURE, range: 150, send: 0.5 },
   wind_gust: { prio: 3, range: 1e9, ref: 1e9, send: 0.1, pv: 0.15 },
   thunder_far: { prio: 6, range: 1e9, ref: 1e9, send: 0.5, pv: 0.15 },

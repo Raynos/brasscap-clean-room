@@ -14,12 +14,12 @@ nothing under 400 Hz. No iPhone and no Safari has been tested.
   the bell in the well have their sounds on named marks.
 - **Guns, blows, boots and cries** are recorded. The ground decides the boot;
   each of the three drifters cries out at a pitch of their own.
-- **Voices.** Every line of quests 1 to 14, all 54 shouts: 364 files, each
+- **Voices.** Every line of quests 1 to 14, all 54 shouts: 395 files, each
   fetched before it is wanted, from 25 m as you walk up to somebody and from
   65 m before a foe who will shout.
 - **Music.** Iron is the main theme: four notes nearly alone, then the tune.
-  Recorded too: the fight, the train, Main Street. Everything else is made in
-  code, and so is any recording that has not loaded.
+  Recorded too: the fight, the train, Main Street, the Queen. Everything else
+  is made in code, and so is any recording that has not loaded.
 
 ## Voices: two models, one for each person
 
@@ -35,8 +35,8 @@ person, so the others can be switched later, each whole.
   two seconds were at -37 dB and are at -30. The playing was not touched.
 - **Loops:** about -20.4 LUFS each, over a minute, none clipped.
 - **The scenes**, played: 64 of 64 cues heard, the latest 50 ms late.
-- **Voices over all else**, 400 to 4000 Hz: 8 to 26 dB in the scenes, 10 to 15
-  in Crowe's fight, where each line starts within 0.05 s of its words.
+- **Voices over all else**, 400 to 4000 Hz: 8 to 26 dB in the scenes, 8 to 15
+  in Crowe's and the Deacon's fights; each line within 0.05 s of its words.
 - **Voice files:** -18.7 to -16.7 LUFS, none clipped, words right to the
   Whisper check. Words that only sound alike were passed by their spelling,
   not by an ear.
@@ -48,11 +48,11 @@ person, so the others can be switched later, each whole.
 | What one phone fetches        | Limit | Measured |
 |-------------------------------|-------|----------|
 | Quests 1 to 6 in one sitting  | 12 MB |  8.5 MB  |
-| Quests 10 to 13 in one        | 12 MB |  6.8 MB  |
-| Whole main story              | 20 MB | 12.5 MB  |
+| Quests 10 to 13 in one        | 12 MB |  7.5 MB  |
+| Whole main story              | 20 MB | 13.2 MB  |
 
 Added up from the files, as if all of it were asked for. Side quests add
-0.0 MB of voices, each track still to come about 0.8 MB.
+1.0 MB of voices, each track still to come about 0.8 MB.
 
 ## What is still wrong
 
@@ -60,16 +60,15 @@ Added up from the files, as if all of it were asked for. Side quests add
 - In the opening, the "m" of "Sam!" (1.04) ends under the fourth whistle.
 - The four notes cannot be asked of the music model: they are laid over the
   opening of the take.
-- The Deacon's, Lou's and the Queen's fights were not played with their
-  shouts.
+- Lou's fight was not played with his shouts.
 
 ## What is next
 
-Music for the Queen, Crowe's fight, the Deacon's fight, the mine, the canyon,
-Boot Hill, the run out of the mine, the count at the end; the people shipped
-with VoxCPM2 through Fish Audio, each whole; drums of the fight on their own;
-horse, bell, howl, saloon, beds and doors, all still made in code. A person
-has to listen: Ma Hobb and Lou first, then Iron.
+Music for Crowe's fight, the Deacon's fight, the mine, the canyon, Boot Hill,
+the run out of the mine, the count at the end; the people shipped with VoxCPM2
+through Fish Audio, each whole; drums of the fight on their own; horse, bell,
+howl, saloon, beds and doors, all still made in code. A person has to listen:
+Ma Hobb and Lou first, then Iron.
 
 ## Tools, in `tools/audio/`
 
