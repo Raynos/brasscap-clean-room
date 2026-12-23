@@ -9,7 +9,7 @@
   const rt = new T.RenderTarget(W, H, { samples: 4 }) /* as the game draws: what is fading fades by coverage */;
   const c = new T.PerspectiveCamera();
   const v = new T.Vector3();
-  const K = (window.__k = { rows: [], hits: [], seen: new Map(), t: 0, log: [] });
+  const K = (window.__k = { rows: [], hits: [], seen: new WeakMap(), t: 0, log: [] });
   const wrap = (a) => Math.atan2(Math.sin(a), Math.cos(a));
 
   K.at = (x, y, z, yaw = 0) => { g.player.teleport(x, y, z, yaw, true); g.cam.yaw = yaw; g.cam.pitch = -0.12; };
@@ -88,11 +88,13 @@
   K.watch = (dt) => {
     const marked = new Set(g.mobs.incoming.map((i) => i.uid));
     for (const m of g.mobs.list) {
-      if (m.dead || m.burrowed || !m.aggro) continue;
-      const see = inView(m);
+      if (m.dead || !m.aggro) continue;
+      const see = !m.burrowed && inView(m);
+      // (one under the ground warns by the ring it draws under his feet, and he is always in the picture)
+      const ring = m.burrowed && !!g.mobs.underBlow;
       let l = K.seen.get(m);
       if (!l) K.seen.set(m, (l = []));
-      l.push({ t: g.time, dt, see, any: see || marked.has(m.uid) || m.invulnerable });
+      l.push({ t: g.time, dt, see, any: see || ring || marked.has(m.uid) || m.invulnerable });
       if (l.length > 240) l.splice(0, 120);
     }
   };
