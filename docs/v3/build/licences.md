@@ -50,6 +50,63 @@ Humanoit contributors). The licence leaves out its models, data and art.
 - Also avoided: SAFE-Hair (non-commercial). BodyParts3D is CC BY 4.0, not used.
 - `lock-curl.js` there is adapted from GroomLab (Apache 2.0): not used.
 
-## Looked at and not used
+## Voices: may we use Fish Audio Drama 3?
 
-**Fish Audio Drama 3.** Its community licence limits business use.
+Read whole on 22 December 2026: Fish Audio Community License 1.0 (13 October
+2026), from huggingface.co/fishaudio/drama-3, `LICENSE`. The copy beside our
+weights is the same file, byte for byte. This is a plain reading, not a
+lawyer's.
+
+**Yes, for a free public browser game, with a credit.** Two doors lead there:
+
+- **Not commercial (section II).** Free of charge, and no limit on what you
+  earn, if the game is "not primarily intended for commercial advantage or
+  monetary compensation". A free hobby game with no ads, no sales and no
+  company to promote fits that.
+- **Commercial (section III a).** Also free, but only while the user's whole
+  revenue for the last twelve months, from every source and with any company
+  they control counted in, is under $500,000. Over it: write to them within 30
+  days, and a paid licence is needed after 90.
+
+What else it asks, and what it gives:
+
+- Show "Built with Fish Audio" on the site, the about page or the credits
+  (IV a). We must add this before a Drama 3 line ships.
+- Speech for "game or app characters" is named as allowed (III c 1). Players
+  must not be able to make their own speech with it. Ours cannot.
+- We own the recordings (IV c iii). The model itself never ships.
+- No imitating a real person without consent (IV b). Ours are invented.
+- The recordings may not be used to train another voice model (IV b).
+
+**Only the owner can answer:** is the game purely a free hobby piece, or does
+it serve a business? If a business, is the revenue counted above under
+$500,000? If either answer is unclear, use VoxCPM2 alone.
+
+## Could VoxCPM2 alone carry the acting?
+
+**Probably yes.** Its licence has no such limit. Apache 2.0: the code's
+`LICENSE` at github.com/OpenBMB/VoxCPM and the model's own page, which says
+"free for commercial use". It asks that AI speech be labelled: one line in the
+credits.
+
+Tested on this Mac: the same nine auditions, and a shout, a whisper and a plea
+done by both models. Files in `choices/story/voxcpm2-alone/`.
+
+| Measured              | VoxCPM2 alone    | With Drama 3     |
+|-----------------------|------------------|------------------|
+| Clips with a slip     | 5 of 36          | 0 of 24          |
+| Pitch movement        | 1 to 4.7 st      | 1.6 to 5.1 st    |
+| Same voice each take  | slides, see text | steadier         |
+| Direction inside line | no, cut in two   | yes              |
+
+"st" is semitones, the spread of the voice within a clip. The slide: Ada C's
+first line sat at 230 Hz in one take and 320 in the next. So VoxCPM2 alone
+needs three or four takes a line and a check that throws out the ones whose
+pitch or words are off. That costs minutes, not money. The slips were small
+("of" for "a"), but one take lost its first word. The numbers say it moves as
+much as Drama 3 and is less steady. **Nobody has listened yet**, and only ears can say whether
+it acts as well.
+
+**Recommended:** VoxCPM2 alone, unless the three hard pairs sound clearly worse
+to the owner. It takes the revenue question away for good. The full script is
+not recorded until that is settled.
