@@ -20,11 +20,16 @@ PICK = {
 }
 # (the bot stood in the river when she was next: he starts where he stood after her, on the wharf)
 AT = {'hobb': 'player.mq09.ready'}
+# (a fight opened by itself starts with a few tonics: the bot had drunk his on the way)
+FIGHTS = ('deacon', 'bess', 'hobb', 'crowe', 'queen')
 OUT.mkdir(parents=True, exist_ok=True)
 for name, src in PICK.items():
     d = json.loads((SRC / f'{src}.json').read_text())
     if name in AT:
         d['pos'] = json.loads((SRC / f'{AT[name]}.json').read_text())['pos']
+    if name in FIGHTS:
+        t = next(b for b in d['bags'] if b and b['id'] == 'tonic_small')
+        t['count'] = max(6, t['count'])
     d['world'] = STAMP
     d['hp'] = 9999  # (the game brings it down to his most)
     (OUT / f'{name}.json').write_text(json.dumps(d, separators=(',', ':')))
