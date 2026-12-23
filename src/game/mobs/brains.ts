@@ -382,7 +382,7 @@ function holdOff(m: MobView): void {
     m.facePlayer();
     return;
   }
-  if (d.rig === 'flyer') m.setAltitude(mem.alt || 7);
+  if (d.rig === 'flyer') m.setAltitude(Math.min(mem.alt || 7, FIGHT_ALT));
   if (d.brain === 'wyrm' && !m.burrowed) m.burrow(true);
   maybeFlip(m, 2.5, 5);
   const off = Math.abs(m.dist - mem.hr);
@@ -864,12 +864,18 @@ function wyrmOnFight(m: MobView): void {
 
 // ------------------------------------------------------------------ flyer
 
+/**
+ * A flyer in a fight comes down to where the camera has it in the picture: at
+ * the seven metres it wheels at, its swoop began over the top edge of a phone.
+ */
+const FIGHT_ALT = 3.4;
+
 const flyerFight: Fight = (m) => {
   const mem = m.mem;
   const bat = m.def.look === 'cave_bat';
   const sp = m.def.speed;
   mem.r ??= bat ? rand(m, 4, 6) : rand(m, 8, 10);
-  m.setAltitude(mem.alt || 7);
+  m.setAltitude(Math.min(mem.alt || 7, FIGHT_ALT));
   if (m.busy || m.staggered) return;
   if (bat && m.time >= (mem.jt ?? 0)) {
     // erratic: new jitter and sometimes a reversal every few tenths
