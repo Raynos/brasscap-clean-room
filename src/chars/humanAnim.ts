@@ -3,6 +3,7 @@
 // layered on top, plus cloth springs. No baked animation data anywhere.
 import { HIT_CLIPS } from './hitClips';
 import { TownWork } from './townWork';
+import { SEAT_CLIPS, sitOn, seatCloth, holdPoint, cradleHead, type Contact, type HandSide, type Seat } from './sitting';
 import type { Job } from './workTools';
 import * as THREE from 'three';
 import { B, HUMAN, type Humanoid } from './humanoid';
@@ -490,17 +491,7 @@ const C: Record<string, ClipDef> = {
       { t: 1, r: { chest: [-0.08, 0, 0], armL: [-0.3, 0, 0.5], foreL: [-1.9, 0, 0.6], armR: [-0.3, 0, -0.5], foreR: [-1.9, 0, -0.6], thighR: [-0.5, 0, 0], shinR: [1.3, 0, 0], head: [0.12, 0, 0] }, hips: [0, -0.02, -0.05] },
     ],
   },
-  sit: {
-    dur: 4,
-    loop: true,
-    fadeIn: 0.4,
-    fadeOut: 0.4,
-    keys: [
-      { t: 0, r: { thighL: [-1.5, 0, 0.12], shinL: [1.5, 0, 0], thighR: [-1.5, 0, -0.12], shinR: [1.5, 0, 0], chest: [0.1, 0, 0], armL: [-0.4, 0, 0.2], foreL: [-1.0, 0, 0], armR: [-0.4, 0, -0.2], foreR: [-1.0, 0, 0] }, hips: [0, -0.5, 0] },
-      { t: 0.5, r: { thighL: [-1.5, 0, 0.12], shinL: [1.5, 0, 0], thighR: [-1.5, 0, -0.12], shinR: [1.5, 0, 0], chest: [0.14, 0.05, 0], armL: [-0.4, 0, 0.2], foreL: [-1.0, 0, 0], armR: [-0.4, 0, -0.2], foreR: [-1.0, 0, 0], head: [0, 0.2, 0] }, hips: [0, -0.5, 0] },
-      { t: 1, r: { thighL: [-1.5, 0, 0.12], shinL: [1.5, 0, 0], thighR: [-1.5, 0, -0.12], shinR: [1.5, 0, 0], chest: [0.1, 0, 0], armL: [-0.4, 0, 0.2], foreL: [-1.0, 0, 0], armR: [-0.4, 0, -0.2], foreR: [-1.0, 0, 0] }, hips: [0, -0.5, 0] },
-    ],
-  },
+  ...SEAT_CLIPS,
   work: {
     dur: 1.1,
     loop: true,
@@ -613,6 +604,7 @@ const _fu = new THREE.Vector3();
 export type Carry = 'none' | 'blade' | 'heavy' | 'pistol' | 'rifle';
 
 interface Playing {
+  fadeIn?: number;
   clip: Clip;
   name: string;
   time: number;
@@ -799,6 +791,23 @@ export class HumanAnim {
   offFired = false;
   private wp = new THREE.Vector3();
   private human: Humanoid;
+  /** Scene furniture, independent of the riding controller. */
+  seat: Seat | null = null;
+  private holdL: Contact | null = null;
+  private holdR: Contact | null = null;
+
+  hold(side: HandSide, worldPoint: THREE.Vector3 | null, joint: 'palm' | 'wrist' = 'palm'): void {
+    const current = side === 'L' ? this.holdL : this.holdR;
+    if (worldPoint && current) {
+      current.point = worldPoint;
+      current.wrist = joint === 'wrist';
+      return;
+    }
+    const contact = worldPoint ? { point: worldPoint, wrist: joint === 'wrist' } : null;
+    if (side === 'L') this.holdL = contact;
+    else this.holdR = contact;
+  }
+
   private work: TownWork | null = null;
   private stations?: Map<Job, TownWork>;
 
@@ -834,7 +843,7 @@ export class HumanAnim {
   }
 
   /** Start a clip. Returns its duration in seconds (at the given speed). */
-  play(name: string, opts: { speed?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
+  play(name: string, opts: { speed?: number; fadeIn?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
     // reactions come from either side, turn about
@@ -844,7 +853,8 @@ export class HumanAnim {
       // new full-body / upper-body action replaces older one-shots
       for (const p of this.playing) if (!p.clip.def.loop || p.name === name) p.done = true;
     }
-    this.playing.push({ clip, name, time: 0, speed: opts.speed ?? 1, weight: 0, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1, land: opts.land, clock: 0 });
+    if (SEAT_CLIPS[name]) for (const p of this.playing) if (SEAT_CLIPS[p.name]) p.done = true;
+    this.playing.push({ clip, name, time: 0, speed: opts.speed ?? 1, weight: (opts.fadeIn ?? clip.def.fadeIn) === 0 ? 1 : 0, fadeIn: opts.fadeIn, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1, land: opts.land, clock: 0 });
     return clip.def.dur / (opts.speed ?? 1);
   }
 
@@ -1270,7 +1280,7 @@ export class HumanAnim {
         }
       }
       const rollingUp = p.name === 'rise_back' && this.playing.some(prev => prev.name === 'death_side' || prev.name === 'death_crumple');
-      const fin = rollingUp ? .28 : def.fadeIn ?? .08;
+      const fin = p.fadeIn ?? (rollingUp ? .28 : def.fadeIn ?? .08);
       const fout = def.fadeOut ?? 0.15;
       // Keep the actual fallen pose underneath the get-up until it has
       // taken the full weight. Fading both to idle made the torso pop up.
@@ -1288,6 +1298,7 @@ export class HumanAnim {
     let hipW = 0;
     let spin = 0;
     let kneel = 0;
+    let chair = '', sitting = 0;
     for (const p of this.playing) {
       const def = p.clip.def;
       let u = p.time / def.dur;
@@ -1304,6 +1315,10 @@ export class HumanAnim {
         off.fill(0, 0, B.coatB * 3);
       }
       sample(p.clip, u, rot, off, w, upperOnly, p.mirror, legK);
+      if (SEAT_CLIPS[p.name]) {
+        chair = p.name;
+        sitting = w;
+      }
       if (!upperOnly) {
         if (p.clip.legs) legW = Math.max(legW, w * legK);
         if (p.clip.hips && (!p.clip.legs || legK < 1)) hipW = Math.max(hipW, w * (p.clip.legs ? 1 - legK : 1));
@@ -1316,6 +1331,15 @@ export class HumanAnim {
     rot[B.hips * 3 + 1] += spin;
 
     this.work?.pose(dt, mv);
+    if (this.seat && !chair) {
+      chair = 'sit';
+      sitting = 1;
+      sample(CLIPS.sit, (t / CLIPS.sit.def.dur) % 1, rot, off, 1, false);
+    }
+    if (sitting) {
+      sitOn(this.human, chair, this.seat, sitting);
+      legW = Math.max(legW, sitting);
+    }
 
     // how far the trunk is tipped, for cloth that hangs plumb whatever the body does
     const hipLean = THREE.MathUtils.clamp(rot[B.hips * 3]!, -0.6, 0.8);
@@ -1462,6 +1486,7 @@ export class HumanAnim {
       this.rig.bones[B.gunL]!.scale.setScalar(out >= 2 ? 0.001 : 1);
     }
 
+    if (sitting) seatCloth(this.human, sitting);
     rig.apply();
     // Cancel the complete parent orientation. Subtracting Euler angles rolls
     // the boot sideways on a bank and turns the toe with the twisting pelvis.
@@ -1479,6 +1504,9 @@ export class HumanAnim {
     this.solveHands(dt);
     this.solveSeat(dt);
     this.work?.solve();
+    if (chair === 'sit_head' && !this.holdR && sitting === 1) cradleHead(this.human);
+    if (this.holdL) holdPoint(this.human, 'L', this.holdL);
+    if (this.holdR) holdPoint(this.human, 'R', this.holdR);
     this.after?.(dt);
   }
 
