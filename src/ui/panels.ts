@@ -1661,7 +1661,7 @@ export class Panels {
         const who = l.who ? `<b>${esc(l.who)}${l.forYou ? ' · to you' : ''}</b>` : '';
         const text = l.emote ? `<i>${esc(l.text)}</i>` : esc(l.text);
         const tint = l.color ? ` style="color:${esc(l.color)}"` : '';
-        const item = l.channel === 'loot' ? receipt(l.text) : undefined;
+        const item = l.channel === 'loot' ? receipt(l.text, l.color) : undefined;
         const picture = item ? tile(item) : l.channel === 'money' ? `<span class="it purse">${painting('coin-purse')}${icon('coin')}</span>` : '';
         return `<div class="row ct-row${l.forYou ? ' you' : ''}">${picture}<span class="rw-t">${who}<small${tint}>${text}</small></span></div>`;
       })
