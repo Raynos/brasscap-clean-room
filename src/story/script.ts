@@ -2,7 +2,8 @@
 // maker all read these same lines, so a word changed here changes in all three
 // (tools/story/lines.ts prints them for the voice maker and the clock).
 //
-// All thirteen quests are here, then the side quests and the activities. `keep` marks a line of V2's that stays word
+// All thirteen quests are here, then the side quests, the activities and the
+// shouts in a fight. `keep` marks a line of V2's that stays word
 // for word. `mood` is the direction for whoever says it: close, tired, amused;
 // nobody plays the joke, and nobody puts on an accent. `secs` is the timed read
 // (tools/story/clock.py, macOS `say` at 165 words a minute, plus a breath).
@@ -32,6 +33,14 @@ export const VOICES: Readonly<Record<string, string>> = {
   deacon: 'The Deacon',
   hobb: 'Ma Hobb',
   crowe: 'Tinplate Crowe',
+  judge: 'The Hanged Judge',
+  ash: 'Gentleman Ash',
+  lou: 'Lariat Lou',
+  // (two voices for each kind of common foe, and one for the flock)
+  hand2: 'Tin Hand',
+  outlaw: 'An outlaw',
+  outlaw2: 'An outlaw',
+  flock: "The Deacon's flock",
 };
 
 const L = (id: string, who: string, mood: string, text: string): ScriptLine => ({ id, who, mood, text });
@@ -452,6 +461,74 @@ export const SCRIPT: readonly ScriptLine[] = [
   L('44.02', 'pim', 'excited, earnest, quick', "You have to lean on the curves or the wheels come up! Lean the way it's turning. Agnes says that's science."),
   L('44.10', 'pim', 'bold, quick, bright', "The cart's at the top of the line. Climb in, push off, and don't touch the brake. The brake is for cowards."),
   L('44.20', 'pim', 'a delighted yell, breathless', 'WHOA. You were so fast your hat came off. Did your hat come off? It should have.'),
+
+  // ------------------------------------------------------------ 51 to 57. The bosses, 61 to 63. Common foes
+  // (from .10 on a boss is only passing the time: not said while anybody else is speaking, heard.ts idleTalk.
+  //  The common ones are over the head and in no subtitle: game/mobs/shouts.ts)
+  // 51. The Deacon
+  L('51.01', 'deacon', 'a ringing, joyful shout', 'The bell calls my flock home!'),
+  L('51.02', 'deacon', 'shouting, fervent, merciless', 'Ashes to ashes, drifter!'),
+  L('51.04', 'deacon', 'shaken, small, lost', 'Who... who stopped the bell?'),
+  L('51.05', 'deacon', 'shouting, breaking, wild', 'Let it come down. Let it ALL come down!'),
+  L('51.10', 'deacon', 'warm, sorry, fatherly', 'Another lost lamb.'),
+  L('51.11', 'deacon', 'warm, preaching, sure', 'The silver hungers, and the Lord provides.'),
+  L('51.12', 'deacon', 'gentle, preaching, slow', 'Every bell tolls for somebody.'),
+  L('51.13', 'deacon', 'kind, patient, chilling', 'Repent, and I will make it quick.'),
+  L('51.14', 'deacon', 'warm, amused, preaching', 'Blessed are the meek. You are not meek, friend.'),
+  // 52. Boiler Bess
+  L('52.01', 'bess', 'bellowing, pleased, ready', 'Just you and me now, drifter.'),
+  L('52.10', 'bess', 'bellowing, outraged, big', 'Who let YOU aboard?'),
+  L('52.11', 'bess', 'bellowing, taunting, big', 'Get past my boys first!'),
+  L('52.12', 'bess', 'bellowing, proud, fierce', "You ain't touchin' my footplate!"),
+  L('52.13', 'bess', 'bellowing, bossy, impatient', 'Boys! Earn your pay!'),
+  // 53. Ma Hobb
+  L('53.01', 'hobb', 'sweet, false, certain', 'Honey, you come to the wrong house.'),
+  L('53.10', 'hobb', 'a bright, bossy shout', 'Company, boys!'),
+  L('53.11', 'hobb', 'a cheerful, careless shout', 'Mind the powder, sugar!'),
+  L('53.12', 'hobb', 'a sharp, gleeful shout', 'Kegs!'),
+  // 54. Tinplate Crowe
+  L('54.01', 'crowe', 'a hard, urgent order', 'Vent the boilers!'),
+  L('54.10', 'crowe', 'pleasant, close, weighing', "So. The sheriff's dollar."),
+  // 55. The Hanged Judge
+  L('55.01', 'judge', 'dry, hollow, formal', 'Court is in session.'),
+  L('55.02', 'judge', 'hollow, level, final', 'The sentence is death.'),
+  L('55.03', 'judge', 'a hollow, furious shout', "Hang 'em HIGH!"),
+  L('55.10', 'judge', 'dry, hollow, formal', 'The accused will rise.'),
+  // 56. Gentleman Ash
+  L('56.01', 'ash', 'smooth, polite, bored', "A pleasure, I'm sure."),
+  L('56.02', 'ash', 'smooth, interested, quiet', 'Ah. Quicker than the rest.'),
+  L('56.03', 'ash', 'smooth, cold, polite', 'Let us finish this politely.'),
+  L('56.10', 'ash', 'smooth, courteous, light', 'Shall we?'),
+  // 57. Lariat Lou
+  L('57.01', 'lou', 'shouting, startled, falling', 'Whoa! WHOA!'),
+  L('57.02', 'lou', 'shouting, outraged, winded', 'You put me in the DIRT?'),
+  L('57.03', 'lou', 'shouting, urgent, bossy', "Tully! Get a rope on 'em!"),
+  // 61. The Tin Hand
+  L('61.01', 'hand', 'a rough, rousing shout', "Tin Hand! Up and at 'em!"),
+  L('61.02', 'hand', 'shouting, greedy, glad', 'Double pay for this one!'),
+  L('61.03', 'hand', 'shouting, sharp, warning', "Look sharp! We've got one!"),
+  L('61.05', 'hand', 'loud, bored, spitting', "Ain't worth it. Back to camp."),
+  L('61.06', 'hand', 'a gleeful, rough yell', 'Fire in the hole!'),
+  L('61.07', 'hand', 'a quick, urgent yell', 'Heads down, boys!'),
+  L('61.11', 'hand2', 'shouting, scornful, harsh', "It's the sheriff's dog!"),
+  L('61.12', 'hand2', 'loud, mocking, slow', 'You lost, stranger?'),
+  L('61.13', 'hand2', 'shouting, hoarse, eager', 'Over here, boys!'),
+  L('61.14', 'hand2', 'shouting, hard, short', 'Drop it where you stand!'),
+  L('61.16', 'hand2', 'loud, sour, promising', 'Next time, drifter.'),
+  L('61.17', 'hand2', 'a wild, whooping yell', "Ride 'em down!"),
+  // 62. Rustlers, grave robbers and claim jumpers
+  L('62.01', 'outlaw', 'shouting, wary, quick', 'Company! Spread out!'),
+  L('62.02', 'outlaw', 'shouting, hungry, glad', 'Fresh meat!'),
+  L('62.03', 'outlaw', 'shouting, greedy, first', 'I get the boots!'),
+  L('62.04', 'outlaw', 'loud, tired, spitting', 'Let it go, boys.'),
+  L('62.11', 'outlaw2', 'shouting, cold, short', 'Draw!'),
+  L('62.12', 'outlaw2', 'loud, drawling, amused', 'Wrong road, friend.'),
+  L('62.13', 'outlaw2', 'shouting, hostile, rough', "You ain't from here!"),
+  L('62.14', 'outlaw2', 'loud, mocking, lazy', 'Run along, then.'),
+  // 63. The Deacon's flock
+  L('63.01', 'flock', 'calling out, glad, feverish', 'Come and be counted!'),
+  L('63.02', 'flock', 'calling out, glad, feverish', 'Another name for the book!'),
+  L('63.03', 'flock', 'calling, mild, blessing', 'Go in peace.'),
 ];
 
 const BY_ID: ReadonlyMap<string, ScriptLine> = new Map(SCRIPT.map((l) => [l.id, l]));

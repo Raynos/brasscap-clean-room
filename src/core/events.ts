@@ -15,6 +15,8 @@ export interface GameEvents {
   'enemy:killed': { uid: number; defId: string; level: number; pos: V3; rare: boolean; elite: boolean; boss: boolean; /** `<region>.<camp>`, or `hap:<id>` for one a happening brought. */ camp?: string };
   'enemy:damaged': { uid: number; defId: string; amount: number; crit: boolean; pos: V3; killed: boolean };
   'enemy:aggro': { uid: number; defId: string };
+  /** A common foe calls out: a line of the script, from where he stands. */
+  'enemy:shout': { id: string; uid: number; pos: { x: number; y: number; z: number } };
   'player:damaged': { amount: number; source: string; pos?: V3 };
   'player:healed': { amount: number };
   'player:died': { source: string };

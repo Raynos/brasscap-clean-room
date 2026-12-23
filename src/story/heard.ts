@@ -8,6 +8,8 @@ export interface Heard {
   say: readonly string[];
   /** Seconds before the first word. */
   wait: number;
+  /** Not said here once there is a scene of this name: it says them. */
+  unless?: string;
 }
 
 export const HEARD: readonly Heard[] = [
@@ -37,7 +39,7 @@ export const HEARD: readonly Heard[] = [
   { on: 'mq12.8', say: ['12.35'], wait: 1 },
   // the platform at Underhalt (13.01 to 13.03 follow straight on from 12.52)
   { on: 'mq13.1', say: ['13.04'], wait: 1 },
-  { on: 'mq13.2', say: ['13.05', '13.06'], wait: 1 },
+  { on: 'mq13.2', say: ['13.05', '13.06'], wait: 1, unless: 'aboard' },
   // the Queen quiet for the first time, and nobody has rung the brass (queen.ts)
   { on: 'script:queen:brass', say: ['13.07'], wait: 0 },
 ];
@@ -70,6 +72,9 @@ export const MAY_MISS: Readonly<Record<string, string>> = {
   '14.02': 'the raid',
   '14.03': 'the raid',
 };
+
+/** What a boss says to pass the time (51.10 and on): never over anybody else, nor late, after them. */
+export const idleTalk = (id: string): boolean => /^5\d\.[1-9]\d$/.test(id);
 
 /** Script numbers in place of words: '5.21 5.22' is two lines of the script, in order. */
 export function scriptIds(text: string): string[] | null {

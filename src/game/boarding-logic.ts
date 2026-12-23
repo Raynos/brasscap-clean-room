@@ -4,6 +4,9 @@ import type { SaveData } from './defs';
 
 export type Crossing = 'platform' | 'hand' | 'aboard' | 'halt';
 
+/** quest:objective names the step just finished, not the new step. */
+export const pointsThrown = (questId: string, objective: number) => questId === 'mq13' && objective === 1;
+
 export function crossing(quests: SaveData['quests']): Crossing | null {
   const q = quests.mq13;
   if (q) {
