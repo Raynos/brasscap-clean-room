@@ -32,7 +32,7 @@ function near([x, y, z], r, dy) {
 }
 
 /** The way on foot from one place to within `r` of another, as [x, y, z] a metre or so apart; null if there is none. */
-export function way(from, to, r = 1.5) {
+export function way(from, to, r = 1.5, dy = 1.6) {
   if (!load()) return null;
   const s = near(from, 3, 2.6);
   if (s < 0) return null;
@@ -48,7 +48,7 @@ export function way(from, to, r = 1.5) {
     const i = pop()[1];
     if (shut.has(i)) continue;
     shut.add(i);
-    if (h(i) <= 0 && Math.abs(M.ys[i] - to[1]) < 3.5) {
+    if (h(i) <= 0 && Math.abs(M.ys[i] - to[1]) < dy) {
       const path = [];
       for (let k = i; k !== undefined; k = came.get(k)) path.unshift([M.xs[k], M.ys[k], M.zs[k]]);
       return path;

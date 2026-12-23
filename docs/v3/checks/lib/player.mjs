@@ -4,7 +4,8 @@
 const KEYS = { Space: [' ', 32], Enter: ['Enter', 13], Escape: ['Escape', 27], ShiftLeft: ['Shift', 16], AltLeft: ['Alt', 18], Tab: ['Tab', 9] };
 const keyOf = (code) => KEYS[code] ?? (code.startsWith('Key') ? [code[3].toLowerCase(), code.charCodeAt(3)] : code.startsWith('Digit') ? [code[5], code.charCodeAt(5)] : [code, 0]);
 
-import { way } from './ways.mjs';
+// (as it stands on disk now, when the seat asks for these hands afresh)
+const { way } = await import('./ways.mjs?' + (import.meta.url.split('?')[1] ?? ''));
 
 export function hands(P, o = {}) {
   const st = o.st ?? { x: P.w / 2, y: P.h / 2, touches: new Map(), draw: o.draw ?? 2, secs: 0 };
@@ -149,32 +150,40 @@ export function hands(P, o = {}) {
         if (e.dead) return stop(e, 'dead');
         if (e.menu) return stop(e, 'menu');
         if (e.foe?.aggro && e.foe.d < (o.brave ?? 14) && !o.run) return stop(e, 'foe');
-        const to = o.to ?? (e.way && [e.way.x, e.way.y, e.way.z]);
+        const to = o.to ?? (e.way && [e.way.x, e.way.y ?? at[1], e.way.z]);
         if (!to) return stop(e, 'no mark');
-        if (Math.hypot(to[0] - at[0], to[2] - at[2]) < near && Math.abs(to[1] - at[1]) < 4) return stop(e, 'there');
+        if (Math.hypot(to[0] - at[0], to[2] - at[2]) < near && Math.abs(to[1] - at[1]) < 2) return stop(e, 'there');
         if (!path || !goal || Math.hypot(goal[0] - to[0], goal[2] - to[2]) > 2) {
           goal = to;
-          path = way(at, to, near * 0.7);
+          path = way(at, to, near * 0.7) ?? way(at, to, near * 0.7, 4) ?? way(at, to, near + 3, 4);
           if (!path) return stop(e, 'no way');
         }
-        // the farthest spot of the way that lies ahead within a few strides
+        // the farthest spot of the way that lies ahead within a stride or two
         let i = 0, bd = 1e9;
         path.forEach((p, k) => { const d = Math.hypot(p[0] - at[0], p[2] - at[2]) + Math.abs(p[1] - at[1]); if (d < bd) { bd = d; i = k; } });
         if (bd > 5) { path = null; continue; }
-        const reach = e.mount ? 7 : 3;
+        const reach = e.mount ? 5 : 2.2;
         let k = i;
         while (k < path.length - 1 && Math.hypot(path[k][0] - at[0], path[k][2] - at[2]) < reach) k++;
+        // straight on for a while? then at a run, else at a jog; the thumb steers and the view follows
+        const far = path[Math.min(path.length - 1, k + 8)];
         const aim = path[k];
-        const yaw = await P.eval(`(() => { const g = __bc.game, y = Math.atan2(${aim[0]} - g.player.pos.x, ${aim[2]} - g.player.pos.z) - g.cam.yaw; return Math.atan2(Math.sin(y), Math.cos(y)); })()`);
-        if (Math.abs(yaw) > 0.1) await H.turn(yaw, 0, Math.abs(yaw) > 1 ? 0.3 : 0.12);
-        await H.fwd(true);
-        await H.run(0.2);
-        held = was && Math.hypot(at[0] - was[0], at[2] - was[2]) < 0.35 ? held + 1 : 0;
+        const [rel, off] = JSON.parse(await P.eval(`(() => { const g = __bc.game, p = g.player.pos, w = (a) => Math.atan2(Math.sin(a), Math.cos(a)), t = (x, z) => Math.atan2(x - p.x, z - p.z); return JSON.stringify([w(t(${aim[0]}, ${aim[2]}) - g.cam.yaw), w(t(${far[0]}, ${far[2]}) - t(${aim[0]}, ${aim[2]}))]); })()`));
+        const m = Math.abs(off) < 0.25 && path.length - k > 8 ? 1 : 0.7;
+        if (P.touch) {
+          await H.stick(-Math.sin(rel) * m, Math.cos(rel) * m);
+          if (Math.abs(rel) > 0.3) await H.look(Math.max(-60, Math.min(60, -rel * 120)), 0, 0.1); else await H.run(0.1);
+        } else {
+          if (Math.abs(rel) > 0.12) await H.turn(rel, 0, 0.1);
+          await H.fwd(Math.abs(rel) < 1.2);
+          await H.run(0.1);
+        }
+        held = was && Math.hypot(at[0] - was[0], at[2] - was[2]) < 0.15 ? held + 1 : 0;
         was = at;
-        if (held >= 2) {
+        if (held >= 5) {
           held = 0; fails++;
           if (fails > (o.patience ?? 7)) return stop(e, 'stuck');
-          await H.act(fails % 2 ? 'jump' : 'dodge');
+          if (fails > 3) await H.act('jump'); // (a rail is there for a reason: over it only when nothing else has done)
           const side = fails % 4 < 2 ? 1 : -1;
           if (P.touch) { await H.stick(side, 0.3); await H.run(0.5); await H.stick(0, 1); } else { const c = side > 0 ? 'KeyD' : 'KeyA'; await H.down(c); await H.run(0.5); await H.up(c); }
           path = null;

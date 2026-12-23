@@ -116,11 +116,11 @@ export async function launch({ flags = [] } = {}) {
           if (hold) await P.eval('__jc.hold(), 1');
         },
         async open(q, o) { await P.nav(q); await P.ready(o); },
-        /** presses what `find` (page code giving an element) finds, once it can be pressed: a real finger or mouse, in the middle of it */
+        /** presses what `find` (page code giving an element) finds, once it can be seen and pressed: a real finger or mouse, in the middle of it; never by script */
         async press(find, what, ms = 60000) {
           for (const t0 = Date.now(); ; await sleep(50)) {
             let at = null;
-            try { at = await P.eval(`(() => { const b = ${find}, r = b?.getBoundingClientRect(); if (!r?.width || b.disabled) return null; const x = r.x + r.width / 2, y = r.y + r.height / 2; return b.contains(document.elementFromPoint(x, y)) ? [x, y] : null; })()`, 30000); } catch { /* navigating */ }
+            try { at = await P.eval(`(() => { const b = ${find}, r = b?.getBoundingClientRect(); if (!r?.width || b.disabled || !b.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return null; const x = r.x + r.width / 2, y = r.y + r.height / 2; return b.contains(document.elementFromPoint(x, y)) ? [x, y] : null; })()`, 30000); } catch { /* navigating */ }
             if (at) {
               const [x, y] = at;
               if (F.touch) { await s('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await s('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }

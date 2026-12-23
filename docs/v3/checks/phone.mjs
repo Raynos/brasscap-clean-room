@@ -3,6 +3,7 @@
 // views, memory over it all. NOT a phone: this Mac's graphics chip, no heat, no
 // memory pressure. The machine's load is noted beside every timing.
 //   node docs/v3/checks/phone.mjs [load] [tour] [views] [--mins=10] [--slow=4] [--tag=name]
+//   load --net=1.6: only that line speed (Mbit/s), the CPU slowed from before the title. It needs a build, and lib/serve.mjs up.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -29,6 +30,7 @@ try {
   if (on('load')) {
     const out = [];
     for (const [name, slow, net] of [['this Mac', 1, 0], [`CPU ${SLOW}x slower`, SLOW, 0], [`CPU ${SLOW}x, 50 Mbit/s`, SLOW, 50], [`CPU ${SLOW}x, 10 Mbit/s`, SLOW, 10], [`CPU ${SLOW}x, 1.6 Mbit/s`, SLOW, 1.6]]) {
+      if (opt('net', '') && Number(opt('net')) !== net) continue;
       const own = await launch(); // (a stranger's: no save, nothing kept)
       const P = await own.page({ screen: 'phone', clock: false, slow, before: METER });
       await P.send('Network.enable');
@@ -43,7 +45,7 @@ try {
       const files = await (await fetch(BASE + '__count')).json();
       const mb = (fs) => +(fs.reduce((a, f) => a + (f[1] > 404 ? f[1] : 0), 0) / 1e6).toFixed(2);
       out.push({ name, titleMs: when.title, titleMb: mb(titleFiles), chosenMs: when.who, playableMs: when.game, waitMs: when.game - when.who, load: load(), files: files.length, mb: mb(files) });
-      if (name === 'this Mac') {
+      if (slow === 1) {
         // as a host would send it: each file squeezed as Cloudflare or GitHub Pages do
         let gz = 0, br = 0;
         const top = [];
