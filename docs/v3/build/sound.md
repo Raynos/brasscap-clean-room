@@ -36,7 +36,7 @@ person, so the others can be switched later, each whole.
   two seconds were at -37 dB and are at -30. The playing was not touched.
 - **Loops:** about -20.4 LUFS each, over a minute, none clipped.
 - **The scenes**, played: 64 of 64 cues heard, the latest 50 ms late.
-- **Voices over all else**, 400 to 4000 Hz: 8 to 26 dB in the scenes, 3 to 16
+- **Voices over all else**, 400 to 4000 Hz: 8 to 26 dB in the scenes, 5 to 16
   in the fights with Crowe, the Deacon and Lou.
 - **Voice files:** -18.7 to -16.7 LUFS, none clipped, words right to the
   Whisper check. Words that only sound alike were passed by their spelling,
@@ -59,7 +59,7 @@ Added up from the files, as if all of it were asked for. Side quests add
 
 - Before iOS 16.4 the ring switch may mute the game.
 - In the opening, the "m" of "Sam!" (1.04) ends under the fourth whistle.
-- The theme's four notes are laid over the opening of the take.
+- Small talk that has no number in the script is still silent.
 - Jubal's 28.01 is heard by the checker as "Hold thunders", Ignacio's 33.20 as
   "set a Mass".
 
