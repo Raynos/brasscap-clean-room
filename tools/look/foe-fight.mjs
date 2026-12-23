@@ -3,6 +3,7 @@
 //   node tools/look/foe-fight.mjs sun tin_bruiser out                    the same on Main Street
 //   node tools/look/foe-fight.mjs duel elite_dandy_jim out               the duel on Main Street, won: every frame about the hit
 // The foes are struck with real blows; whoever still stands at a third of the film is felled. The dead lie six seconds and sink for three.
+//   node tools/look/foe-fight.mjs group tin_bruiser,tin_shotgunner,... out     a whole camp on Main Street: each is staggered, knocked flat, gets up and is killed, in turn; what they cost is counted
 // LENS=1 puts the first foe between the lens and the drifter instead, to see that body thin out.
 // Writes <out>.mp4 and <out>.jpg. Needs the dev server up (BASE_URL, default http://127.0.0.1:5303/). SECS: how long (default 15).
 import { execFileSync } from 'node:child_process';
@@ -59,8 +60,8 @@ try {
       M.cam(HOLD);
       g.combat.setStance('melee');
       who.forEach((k,i)=>{
-        const a=yaw+(i-(who.length-1)/2)*.42;
-        const m=A.spawn(k,x+Math.sin(a)*(2.6+.5*i),z+Math.cos(a)*(2.6+.5*i),{level:14,aggro:true,...(y===undefined?{}:{y})});
+        const wide=place==='group',a=yaw+(i-(who.length-1)/2)*(wide?.17:.42),far=wide?4+1.5*(i%2):2.6+.5*i;
+        const m=A.spawn(k,x+Math.sin(a)*far,z+Math.cos(a)*far,{level:14,aggro:true,...(y===undefined?{}:{y})});
         FOES.push(m);
       });
       await M.secs(.3);
@@ -76,18 +77,51 @@ try {
     await p.eval('MEDIA.step(6)', 60000);
   }
   if (process.env.LENS) await p.eval(`(()=>{const g=MEDIA.A.g,m=FOES[0],c=g.gfx.camera.position,q=g.player.pos;m.def={...m.def,speed:0};m.wpos.set(c.x*.45+q.x*.55,q.y,c.z*.45+q.z*.55);m.pos.copy(m.wpos);return true})()`);
+  // (each in turn: a blow that turns him, one that lays him flat, the last one; all by the game's own rules)
+  const blows = (t) => {
+    const g = MEDIA.A.g, q = g.player.pos, mid = q.clone().set(0, 0, 0);
+    FOES.forEach((m, i) => {
+      m.told ??= 0;
+      const at = [1 + i * 0.3, 3 + i * 0.3, 7 + i * 0.3][m.told];
+      if (!m.dead && t >= at) {
+        const dir = m.wpos.clone().sub(q).setY(0).normalize(), point = m.wpos.clone();
+        point.y += 1.25;
+        g.mobs.damage(m, m.told === 2 ? m.maxHp * 9 : 1, { dir, point, kind: 'melee', stagger: [0.45, 1, 0.8][m.told], flat: m.told === 1 });
+        m.told++;
+      }
+      mid.addScaledVector(m.wpos, 1 / FOES.length);
+    });
+    if (!window.WIDE) {
+      const back = q.clone().sub(mid).setY(0).normalize(), from = q.clone().addScaledVector(back, 3.6);
+      from.y += 2.5;
+      window.WIDE = mid.clone();
+      g.cam.director.ask('fight-film', { rank: 'scene', from, subject: WIDE, fov: 62, fovTall: 62, blend: 0, fixed: true });
+    }
+    WIDE.lerp(mid, 0.05).setY(mid.y + 0.7);
+    // what the gang itself costs, body and weapon, and what the whole picture costs
+    const own = { bodies: 0, tris: 0, draws: 0 };
+    for (const m of FOES) if (m.body.root.visible && m.body.root.parent) {
+      own.bodies++;
+      m.body.root.traverseVisible((o) => { if (o.isMesh) { own.draws++; own.tris += (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3; } });
+    }
+    const r = g.gfx.renderer.info.render;
+    if (!window.COST || own.tris > COST.own.tris) window.COST = { own, picture: { draws: r.drawCalls ?? r.calls, tris: r.triangles }, at: t };
+    return true;
+  };
   const seen = [];
   for (let i = 0, k = 0; k < n; i++) {
     const t = (i * STEP) / 60;
     if (place === 'duel') {
       await p.eval(`(()=>{const d=MEDIA.A.g.duels,r=d.run;if(r&&r.phase==='draw'&&r.t>.2)d.tapped=true;return true})()`);
+    } else if (place === 'group') {
+      await p.eval(`(${blows})(${t})`);
     } else {
       if (i % 9 === 0 && i < n / 3 && !process.env.LENS) await p.eval('MEDIA.A.tap("attack");true');
       // (one more blow of the ordinary kind)
       if (i > n / 3 && !process.env.LENS) await p.eval(`(()=>{const g=MEDIA.A.g,m=FOES.find(m=>m&&!m.dead);if(m&&${i}%9===4){const d=m.wpos.clone().sub(g.player.pos).setY(0).normalize();const at=m.wpos.clone();at.y+=1.2;g.mobs.damage(m,m.maxHp*2,{dir:d,point:at,kind:'melee',stagger:1})}return true})()`);
     }
     // (the lens looks past the drifter at whoever is struck, and stays on them for three seconds once they are down)
-    if (place !== 'duel' && !process.env.LENS) await p.eval(`(()=>{
+    if (place !== 'duel' && place !== 'group' && !process.env.LENS) await p.eval(`(()=>{
       const g=MEDIA.A.g,q=g.player.pos;
       FOES.forEach(m=>{if(m.dead)m.downAt??=${i}});
       const m=FOES.find(m=>m.dead&&${i}-m.downAt<${(3 * 60) / STEP})??FOES.find(m=>!m.dead)??FOES[FOES.length-1];
@@ -112,6 +146,7 @@ try {
     seen.push(row);
     writeFileSync(join(dir, `${String(k++).padStart(4, '0')}.jpg`), await p.shot(402, 874, 1, 88));
   }
+  if (place === 'group') console.log('the gang, and the whole picture, at the dearest moment', JSON.stringify(await p.eval('COST')));
   let last = '';
   seen.forEach((r, i) => {
     const s = JSON.stringify([r[0], r[2], r[3]]);
