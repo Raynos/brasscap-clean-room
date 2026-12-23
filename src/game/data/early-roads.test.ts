@@ -3,6 +3,7 @@
 // nor on the straight ride between one step and the next, may more than MOST
 // come at once: whoever would see them there, and whoever those would call.
 import { describe, expect, it } from 'vitest';
+import { loadHeightField } from '../../world/heightfield.node';
 import { POIS } from '../../world/pois';
 import { ROADS } from '../../world/roads';
 import { getEnemy } from './enemies';
@@ -55,6 +56,12 @@ describe('the roads of the first four quests', () => {
       }
       expect(worst.n, `${worst.at}: ${worst.who.join(' ')}`).toBeLessThanOrEqual(MOST);
     });
+
+  // (level ground over 240 m is a spire's top as well: the wyrmlings stood on one, 384 m up)
+  const hf = loadHeightField();
+  it.skipIf(!hf)('stands the camps that were moved on the flat of the mesa', () => {
+    for (const s of SPAWNS) if (/old_scratch|flats_coyotes|grandfather|rim_camp|flat_wyrmlings/.test(s.id)) expect(Math.abs(hf!.heightAt(s.x, s.z) - 251), s.id).toBeLessThan(5);
+  });
 
   it('keeps Old Scratch and his pack sixty metres off all of them', () => {
     for (const s of SPAWNS.filter((x) => x.id.startsWith('stage_road.old_scratch')))
