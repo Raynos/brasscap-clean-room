@@ -6,6 +6,7 @@ import { buildCreature, Wyrm, type Creature, type CreatureAct } from '../../char
 import { HumanAnim, type Carry } from '../../chars/humanAnim';
 import { nextFall, type Impact } from '../../chars/impact';
 import { FallGround } from '../../chars/fallGround';
+import { GangPose } from '../../chars/gangPose';
 import { FightPose } from '../../chars/fightPose';
 import { B, buildHumanoid, type Humanoid } from '../../chars/humanoid';
 import { lookForEnemy } from '../../chars/looks';
@@ -61,7 +62,7 @@ export interface Body {
   skew?(): number;
   /** Where its weapon is, for a glint. */
   edge?(out: THREE.Vector3): THREE.Vector3;
-  update(dt: number): void;
+  update(dt: number, distance?: number, hidden?: boolean): void;
   head(out: THREE.Vector3): THREE.Vector3;
   muzzle(out: THREE.Vector3): THREE.Vector3;
   dispose(): void;
@@ -106,6 +107,7 @@ export class HumanBody implements Body {
     this.anim = new HumanAnim(this.human);
     this.anim.seed = seed * 1.37;
     FightPose.dress(this.anim, def.id);
+    if (!def.boss && def.brain !== 'rider') this.anim.gang = new GangPose();
     this.weapon = def.weapon ? buildWeapon(def.weapon) : null;
     if (this.weapon) {
       this.human.sockets.handR.add(this.weapon.mesh);
@@ -132,6 +134,7 @@ export class HumanBody implements Body {
   }
 
   signal(kind: string, seconds: number): void {
+    this.anim.gang?.signal(kind, seconds);
     if (kind === 'shot' || kind === 'fan') this.anim.fight?.wind(kind, seconds);
     else this.anim.fight?.signal(kind, seconds);
   }
@@ -217,6 +220,8 @@ export class HumanBody implements Body {
     if (!this.mounted) this.anim.surface = new FallGround(this.human);
     if (head && !this.mounted) this.anim.loseHat(from);
     this.anim.fight?.clear();
+    this.anim.gang = undefined;
+    this.anim.loading.weight = 0;
     if (this.lying) {
       // (killed where he lies, he stays there)
       this.anim.play(this.lying.clip, { mirror: this.lying.mirror, speed: 3 });
@@ -284,8 +289,20 @@ export class HumanBody implements Body {
     }
   }
 
-  update(dt: number): void {
+  private pending = 0;
+
+  update(dt: number, distance = 0, hidden = false): void {
     const an = this.anim;
+    if (an.gang) an.gang.hidden = hidden;
+    // Never decimate a marked attack, a fall or gunfire. Distant travelling
+    // bodies still cover the whole elapsed distance on their next update.
+    if (distance > 32 && an.gang && !an.gang.active && !this.aimAmt && !an.isPlaying()
+      && this.pending + dt < (distance > 60 ? .062 : .032)) {
+      this.pending += dt;
+      return;
+    }
+    dt += this.pending;
+    this.pending = 0;
     an.aim += (this.aimAmt - an.aim) * Math.min(1, dt * 9);
     const f = this.human.material.uniforms.uFlash!;
     f.value = Math.max(0, f.value - dt * 6);

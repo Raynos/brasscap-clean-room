@@ -350,6 +350,7 @@ export class Mob implements MobView {
   setState(s: string): void {
     if (s !== this.state) {
       this.state = s;
+      if (s === 'notice' && this.mem.spot) this.body.signal?.('shout', .62);
       this.stateTime = 0;
     }
   }
@@ -895,7 +896,7 @@ export class Mob implements MobView {
     this.carried = 0;
     // eyes on the drifter once he is seen, whichever way the feet are going
     if (this.body.look) this.body.look(this.aggro && this.los ? wrap(Math.atan2(this.player.x - this.pos.x, this.player.z - this.pos.z) - this.yaw) : 0);
-    this.body.update(dt);
+    this.body.update(dt, this.dist, this.aggro && !this.los && !this.busy);
     if (this.burrowed && hs > 0.5) {
       this.dustT -= dt;
       if (this.dustT <= 0) {
@@ -1149,6 +1150,7 @@ export class Mob implements MobView {
             this.shots++;
             this.shotT += a.interval;
             this.fireShot(a);
+            if (this.shots === a.shots) this.body.signal?.('reload', a.recover);
           }
           if (this.shots >= a.shots) done(a.windup + (a.shots - 1) * a.interval + a.recover);
         }

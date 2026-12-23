@@ -763,6 +763,12 @@ export class Mobs implements System, MobHost {
   private killed(m: Mob): void {
     const g = this.game;
     const d = m.def;
+    if (d.boss || d.elite || d.rareOf) {
+      for (const other of this.list) {
+        if (!other.dead && other.aggro && other.camp === m.camp && other.wpos.distanceToSquared(m.wpos) < 24*24)
+          other.body.signal?.('panic', 1.35);
+      }
+    }
     if (m.aggro) {
       m.aggro = false;
       if (this.boss === m) this.boss = null;
