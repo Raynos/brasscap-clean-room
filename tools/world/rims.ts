@@ -3,12 +3,12 @@
 // through the real world with the real drifter, no browser. It says where he
 // went over an edge, and what guard stood by.
 //
-//   npx tsx tools/world/rims.ts [--step 15] [--by 60] [--every 10] [--at x,z[,top]] [--out file.json] [--world dir]
+//   npx tsx tools/world/rims.ts [--step 15] [--by 60] [--every 10] [--at x,z[,top]/x,z[,top]...] [--out file.json] [--world dir]
 //
 // It takes minutes, so it is no test: run it after a change to the rock, the
 // roads or the guards (src/world/rails-hand.ts). The test that runs with the
 // suite is the 720 from the posts (src/physics/rails.world.test.ts).
-// With --at it starts there only (`top`: look for the ground under this height).
+// With --at it starts at those places only (`top`: look for the ground under this height).
 // Ends with status 1 if anyone went over.
 import '../../docs/v3/checks/stub.ts';
 import { writeFileSync } from 'node:fs';
@@ -37,10 +37,12 @@ interface Start { id: string; x: number; y: number; z: number }
 const starts: Start[] = [];
 const at = arg('--at');
 if (at) {
-  const [x, z, top] = at.split(',').map(Number) as [number, number, number?];
-  ph.ensureTerrain({ x, y: top ?? w.heightAt(x, z), z });
-  ph.step();
-  starts.push({ id: `(${x}, ${z})`, x, y: top === undefined ? w.heightAt(x, z) : ph.groundY(x, top, z, 9), z });
+  for (const one of at.split('/')) {
+    const [x, z, top] = one.split(',').map(Number) as [number, number, number?];
+    ph.ensureTerrain({ x, y: top ?? w.heightAt(x, z), z });
+    ph.step();
+    starts.push({ id: `(${x}, ${z})`, x, y: top === undefined ? w.heightAt(x, z) : ph.groundY(x, top, z, 9), z });
+  }
 } else {
   const posts = POSTS.map((p) => travelSpotAt(p.id, w.heightAt)).filter((p) => !!p);
   for (const road of ROADS) {
