@@ -10,7 +10,7 @@ import { GROUP, RAPIER } from '../physics/physics';
 import { lights, makeLit, type PointLight } from '../render/lit';
 import { castsDynamic } from '../render/shadows';
 import type { Game, System } from './game';
-import { CAGE_H, CAGE_HW, LIFTS, liftSolids, syncLiftSolids, type LiftDef, type LiftSolids } from './ride-solids';
+import { blockClear, CAGE_H, CAGE_HW, LIFTS, liftSolids, syncLiftSolids, type LiftDef, type LiftSolids } from './ride-solids';
 
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
 const _v = new THREE.Vector3();
@@ -220,6 +220,15 @@ export class Lift {
     this.send(n);
   }
 
+  /** Have it standing at a stop already, unseen (the story: Sato rang for it before the drifter woke). */
+  park(stop: number): void {
+    if (this.at < 0 || this.at === stop || this.riding) return;
+    this.at = this.target = this.from = stop;
+    this.y = this.cy = this.def.stops[stop]!;
+    this.node.position.y = this.y;
+    this.syncSolids();
+  }
+
   /** Send the cage to a stop. */
   send(stop: number): void {
     if (this.at < 0 || stop === this.at || stop < 0 || stop >= this.def.stops.length) return;
@@ -245,7 +254,7 @@ export class Lift {
   }
 
   private syncSolids(): void {
-    const shut = syncLiftSolids(this.solids, this.def, this.at);
+    const shut = syncLiftSolids(this.solids, this.def, this.at, this.y);
     for (let i = 0; i < 2; i++) this.gateBars[i]!.visible = shut[i]!;
     for (let i = 0; i < this.chains.length; i++) this.chains[i]!.visible = this.at !== i;
   }
@@ -280,7 +289,9 @@ export class Lift {
       const dir = target > from ? 1 : -1;
       const sp = liftSpeed(Math.abs(target - this.y), Math.abs(this.y - from), d.speed);
       this.v = this.stuck ? 0 : dir * sp;
+      const was = this.y;
       this.y += this.v * dt;
+      if (d.stops.some((s) => blockClear(was, s) !== blockClear(this.y, s))) this.syncSolids();
       if ((dir < 0 && this.y <= target) || (dir > 0 && this.y >= target)) {
         this.y = target;
         this.v = 0;
