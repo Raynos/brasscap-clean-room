@@ -83,6 +83,11 @@ original outfit restores the pieces from the starting file. The heaviest
 near combinations use 43,048 triangles for the driver and 41,239 for the
 surveyor. Both keep their own belt equipment through every change.
 
+The [driver](spike-worn.jpg) and [surveyor](survey-worn.jpg) wear their
+starting clothes, jacket, vest, canvas duster, serape and breastplate in
+that order. In the duster the driver holds his upper arm farther out to
+clear the coat while his grip stays in the same place on the shaft.
+
 The existing climb clip still moves the torso. After it runs, the hands
 and feet follow the three rungs in each metre of the built ladder. A slide
 puts both hands on the rails. At a hatch with no projecting stiles the hands
