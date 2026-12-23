@@ -4,7 +4,7 @@
 // counts). Made for before-and-after pairs of a change to rock, light or air.
 //
 //   node tools/world/look.mjs --out <dir> [--url http://127.0.0.1:5302]
-//     [--view d,p] [--q extra&flags] [--cost] [--wait frames] [lens ...]
+//     [--view d,p] [--q extra&flags] [--cost] [--mem] [--wait frames] [lens ...]
 //
 //   lens   a golden id (main-street, needles, ...), "golden" for all of them,
 //          a name from EXTRA below, "extra" for all of those, or
@@ -12,6 +12,9 @@
 //          name=@px,py,pz:yaw[,pitch][:foe,ahead,aside]  (the game's own camera
 //          behind him, yaw in degrees; a foe of that id before him, held)
 //   --cost also writes <lens>-<view>.cost.txt, by pass and by source
+//   --mem  also writes textures-<view>.tsv: every texture on the card at the end, the
+//          largest first, with size, format, levels and samples as the card was asked
+//   --dpr  how many pixels the desktop's screen has to each of the page's (1; most Macs have 2)
 //   --opening leaves the opening's own dust storm blowing in the canyon, as a new
 //          game has it until the first ride up (it is cleared otherwise)
 //   --air  also measures the air: how far apart the light and the dark are within
@@ -37,10 +40,12 @@ const OUT = resolve(opt('out', '.shots/look'));
 const VIEWS = opt('view', 'd,p').split(',');
 const Q = opt('q', '');
 const WAIT = Number(opt('wait', 40));
+const DPR = Number(opt('dpr', 1));
 const COST = flag('cost');
 const STORM = flag('storm'); // every lens in the dust storm
 const OPENING = flag('opening');
 const AIR = flag('air');
+const MEM = flag('mem');
 // (a browser of its own each run: two runs that shared one closed it under each other)
 const SESSION = process.env.LOOK_SESSION || `world-${process.pid}`;
 // (stopped half way it takes its browser with it: left open, one stood in the way of another project's measuring)
@@ -142,13 +147,35 @@ await P.initScript(`{
     return make.call(this, d);
   };
 }`);
+/** Bytes of one texel, or of a block of a compressed one, [bytes, block's side]. */
+const TEXEL = { r8unorm: 1, rg8unorm: 2, r16float: 2, rg16float: 4, r32float: 4, rgba16float: 8, rgba32float: 16, rg32float: 8, depth24plus: 4, 'depth24plus-stencil8': 4, depth32float: 4, 'depth32float-stencil8': 8, depth16unorm: 2 };
+if (MEM) await P.initScript(`{
+  window.__tex = new Set();
+  const D = window.GPUDevice && GPUDevice.prototype, make = D && D.createTexture;
+  if (make) D.createTexture = function (d) {
+    const t = make.call(this, d), z = d.size, q = { label: d.label || '', w: z.width ?? z[0], h: z.height ?? z[1] ?? 1, n: z.depthOrArrayLayers ?? z[2] ?? 1, format: d.format, levels: d.mipLevelCount ?? 1, samples: d.sampleCount ?? 1, use: d.usage };
+    __tex.add(q);
+    const end = t.destroy.bind(t);
+    t.destroy = () => { __tex.delete(q); end(); };
+    return t;
+  };
+}`);
+const bytesOf = (q) => {
+  const block = /^astc-(\d+)x(\d+)/.exec(q.format);
+  let sum = 0;
+  for (let i = 0; i < q.levels; i++) {
+    const [w, h] = [Math.max(1, q.w >> i), Math.max(1, q.h >> i)];
+    sum += block ? Math.ceil(w / block[1]) * Math.ceil(h / block[2]) * 16 : w * h * (TEXEL[q.format] ?? 4);
+  }
+  return sum * q.n * q.samples;
+};
 P.on((m) => {
   if (m.method === 'Runtime.consoleAPICalled' && /error|warning/.test(m.params.type)) logs.push(m.params.type + ': ' + m.params.args.map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 300));
   if (m.method === 'Runtime.exceptionThrown') logs.push('exception: ' + (m.params.exceptionDetails.exception?.description ?? m.params.exceptionDetails.text).slice(0, 300));
 });
 try {
   for (const v of VIEWS) {
-    const [w, h, dpr] = v === 'p' ? [402, 874, 2] : [1440, 900, 1];
+    const [w, h, dpr] = v === 'p' ? [402, 874, 2] : [1440, 900, DPR];
     await P.viewport(w, h, dpr);
     const f = lens[names[0]];
     const url = `${URL0}/?new&peace${v === 'p' ? '&touch&tier=phone' : '&tier=desktop'}${COST ? '&cost' : ''}${Q ? '&' + Q : ''}&fly=${f.from.join(',')},${f.fov}&look=${f.at.join(',')}&at=${f.park.join(',')},0`;
@@ -241,6 +268,11 @@ try {
     const passed = Object.entries(await P.eval('window.__passed')).sort((a, b) => b[1] - a[1]);
     console.log(`${v}: values handed from corner to pixel, at most ${passed[0]?.[1] ?? 'unknown'} of 16 (${passed.slice(0, 3).map(([l, n]) => `${l} ${n}`).join(', ')}; ${passed.length} shaders)`);
     if (!passed.length || passed[0][1] > PASSED) { broken = true; console.error(`${v}: FAILED: ${passed.length ? `more than ${PASSED}` : 'no shader was counted'}`); }
+    if (MEM) {
+      const all = (await P.eval('[...window.__tex]')).map((q) => ({ ...q, mb: bytesOf(q) / 1048576 })).sort((a, b) => b.mb - a.mb);
+      writeFileSync(join(OUT, `textures-${v}.tsv`), 'MB\tsize\tlayers\tlevels\tsamples\tformat\tname\n' + all.map((q) => [q.mb.toFixed(2), `${q.w}x${q.h}`, q.n, q.levels, q.samples, q.format, q.label].join('\t')).join('\n') + '\n');
+      console.log(`${v}: ${all.length} textures on the card, ${all.reduce((n, q) => n + q.mb, 0).toFixed(1)} MB`);
+    }
     writeFileSync(join(OUT, `mem-${v}.json`), JSON.stringify(await P.eval('JSON.parse(JSON.stringify(__bc.game.gfx.renderer.info.memory))'), null, 1));
   }
 } finally {
