@@ -23,7 +23,7 @@ import { BlowClock, GLINT, HAZARD_TICK, Unseen, WARN, attackersFor, bladeReaches
 import { inHaven } from './haven-logic';
 import { isCommon } from './shouts';
 import { Siege } from './siege';
-import { BACK, FALLEN, counted, mayRise, readFallen, writeFallen, type Fallen } from './fallen-logic';
+import { BACK, FALLEN, behindHim, counted, mayRise, readFallen, writeFallen, type Fallen } from './fallen-logic';
 import type { Attack, Hazard, PlayerSense } from './types';
 import { POIS } from '../../world/pois';
 import type { Rect } from '../../ui/spread-logic';
@@ -373,7 +373,7 @@ export class Mobs implements System, MobHost {
       if (f) {
         const after = Math.max(s.respawn ?? BACK.after, BACK.after);
         const country = here === s.id.slice(0, s.id.indexOf('.'));
-        if (!mayRise({ held: held.has(s.id), wanted: wanted.has(s.id), counted: f.counted, since: played - f.due + after, after, far: d, sameCountry: country })) continue;
+        if (!mayRise({ held: held.has(s.id), wanted: wanted.has(s.id), counted: f.counted, since: played - f.due + after, after, far: d, sameCountry: country, behind: behindHim(p.x, p.z, g.cam.yaw, s.x, s.z) })) continue;
         this.fallen.delete(s.id);
         this.fallenRev++;
         st.nextAt = 0;

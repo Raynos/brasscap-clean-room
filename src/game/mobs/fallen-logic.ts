@@ -18,7 +18,15 @@ export const BACK = {
   /** The same for one a step is short of. */
   short: 90,
   unseen: 60,
+  /** And how near they may stand up behind his back: a step's own marker can hold him nearer than `unseen` for good. */
+  behind: 28,
 } as const;
+
+/** Is (x, z) well out of the picture, seen from (px, pz) with the lens at `yaw`? (Half a wide screen is 50 degrees.) */
+export function behindHim(px: number, pz: number, yaw: number, x: number, z: number): boolean {
+  const d = Math.hypot(x - px, z - pz);
+  return d > 0 && ((x - px) * Math.sin(yaw) + (z - pz) * Math.cos(yaw)) / d < 0.25;
+}
 
 /** The save's flag: `id~due` parted by `|`, a `!` before the id of one a quest has counted. */
 export const FALLEN = 'fallen';
@@ -54,10 +62,10 @@ export function counted(quests: readonly Counting[], down: ReadonlySet<string>, 
   const wanted = new Set<string>();
   for (const q of quests) {
     const o: ObjectiveDef | undefined = q.objectives[q.at];
-    if (!o || (o.type !== 'kill' && o.type !== 'collect')) continue;
+    if (!o) continue;
     const ids = quarry(o).map((s) => s.id);
     // (what is carried does not always fall: those are never held, and come back soon)
-    const enough = o.type === 'kill' && ids.filter(up).length >= o.count - q.count;
+    const enough = o.type !== 'collect' && ids.filter(up).length >= ('count' in o ? o.count ?? 1 : 1) - q.count;
     for (const id of ids) if (down.has(id)) (enough ? held : wanted).add(id);
   }
   for (const id of wanted) held.delete(id);
@@ -65,8 +73,8 @@ export function counted(quests: readonly Counting[], down: ReadonlySet<string>, 
 }
 
 /** May one who is down stand again (out of sight, for the next time they are near)? */
-export function mayRise(w: { held: boolean; wanted: boolean; counted: boolean; since: number; after: number; far: number; sameCountry: boolean }): boolean {
+export function mayRise(w: { held: boolean; wanted: boolean; counted: boolean; since: number; after: number; far: number; sameCountry: boolean; behind?: boolean }): boolean {
   if (w.held) return false;
-  if (w.wanted) return w.since >= Math.min(w.after, BACK.short) && w.far >= BACK.unseen;
+  if (w.wanted) return w.since >= Math.min(w.after, BACK.short) && w.far >= (w.behind ? BACK.behind : BACK.unseen);
   return w.since >= w.after && w.far >= BACK.far && !(w.counted && w.sameCountry);
 }

@@ -430,6 +430,19 @@ export function terrainNode(): THREE.Material {
     rock.mulAssign(vTone.sub(0.5).mul(0.3 * LOOK.tone).add(1));
     rock.mulAssign(float(1).sub(smoothstep(0.56, 0.78, nFace).mul(0.2 * LOOK.mark)));
     rock.mulAssign(nFine.mul(0.28).add(0.86));
+    // Within a few paces a wall has a grain: chips and hairline cracks in patches, lying the way the beds lie. (On the
+    // road under a bank there was nothing in the picture but a blur.)
+    const off0 = length(wp.sub(cameraPosition)).toVar();
+    If(off0.lessThan(16).and(vMat.lessThan(1.5)), () => {
+      const k = fall(6, 16, off0).toVar();
+      const q = grainUv.mul(select(n.y.greaterThan(0.6), vec2(1), vec2(1, 2.2))).add(N(grainUv.div(1.9)).rg.sub(0.5).mul(0.3)).toVar();
+      const chips = D(q.div(6.1).add(0.37)).toVar();
+      const grit = D(q.div(1.7).add(0.11)).toVar();
+      const some = smoothstep(0.42, 0.6, N(grainUv.div(6.3).add(0.2)).g).toVar();
+      rock.mulAssign(chips.g.sub(0.5).mul(0.3).mul(k).mul(some.mul(0.7).add(0.3)).add(1));
+      rock.mulAssign(mix(vec3(1), vec3(0.55, 0.45, 0.52), chips.r.mul(some).mul(k).mul(0.7)));
+      rock.mulAssign(grit.g.sub(0.5).mul(0.16).add(grit.a.sub(0.5).mul(0.22)).mul(k).add(1));
+    });
     // The wall is built of beds (the sibling study's recipe 2, from Signal Dunes): thin pale and dark
     // leaves about a metre apart in some beds and not others. They run along the strata, so the eye reads laid rock, not paving.
     const sy = yy;
@@ -449,7 +462,8 @@ export function terrainNode(): THREE.Material {
     const brow = row.a.sub(0.5).mul(4).sub(nFine.sub(0.5).mul(0.5)).sub(0.4).sub(vTone.sub(0.5).mul(0.4)).add(chip).toVar();
     const lipOn = smoothstep(0.47, 0.53, N(vec2(along.div(33), yy.div(19))).g).mul(step(vMat, 1.5)).mul(fall(0.35, 0.6, sn.y)).mul(fall(170, 420, length(wp.sub(cameraPosition)))).mul(Math.min(1, LOOK.mark));
     rock.mulAssign(mix(vec3(1), vec3(1.9, 2.2, 1.25), smoothstep(-0.02, 0.03, brow).mul(fall(0.13, 0.22, brow)).mul(lipOn)));
-    rock.mulAssign(mix(vec3(1), vec3(0.52, 0.44, 0.68), smoothstep(-0.5, -0.06, brow).mul(fall(-0.03, 0.01, brow)).mul(lipOn)));
+    const deepLip = smoothstep(0.3, 0.7, N(vec2(along.div(19), yy.div(23).add(0.37))).r).mul(0.85).add(0.15);
+    rock.mulAssign(mix(vec3(1), vec3(0.52, 0.42, 0.62), smoothstep(-0.5, -0.06, brow).mul(fall(-0.03, 0.01, brow)).mul(lipOn).mul(deepLip)));
     // (varnish runs down a cliff that stands under the sky. Underground, and on any face that leans
     // well back, the same streaks ran down the slope like rain.)
     const varnished = step(vMat, 1.5).mul(smoothstep(0.05, 0.3, skyVis)).mul(float(1).sub(smoothstep(0.3, 0.6, sn.y)));
@@ -478,7 +492,8 @@ export function terrainNode(): THREE.Material {
       const open = step(0.3, die(id, k, 4)).mul(fall(0.24, 0.4, sn.y)).mul(mix(float(1), step(0.34, die(id, k, 13)), near)).toVar();
       const way = select(die(id, k, 14).greaterThan(0.5), up, float(1).sub(up));
       const wide = die(id, k, 5).mul(0.17).add(0.07).mul(mix(up.mul(-0.6).add(1.15), smoothstep(0.04, 0.8, way).mul(fall(0.86, 0.99, way)).mul(1.25), near)).add(0.004).toVar();
-      const cleft = fall(wide.mul(0.45), wide, abs(d)).mul(open);
+      // (each its own weight: all alike, a mesa in full sun was barrels in black hoops)
+      const cleft = fall(wide.mul(0.45), wide, abs(d)).mul(open).mul(die(id, k, 18).mul(0.75).add(0.25));
       const e = d.mul(select(select(abs(sn.x).greaterThan(abs(sn.z)), air.sunDir.z, air.sunDir.x).greaterThan(0), float(-1), float(1)));
       const lip = smoothstep(wide.mul(0.7), wide, e).mul(fall(wide.add(0.1), wide.add(0.42), e)).mul(open).mul(smoothstep(0.01, 0.07, wide));
       // (and there a block has no sides to part it from the next, so it has no shade of its own either)
@@ -489,7 +504,7 @@ export function terrainNode(): THREE.Material {
       const over = fract(u);
       const far = select(die(id, k, 16).greaterThan(0.5), over, float(1).sub(over));
       const thin = mix(float(1), smoothstep(0.1, 0.75, far).mul(fall(0.8, 0.98, far)).mul(chip.mul(1.2).add(0.95)), near).mul(0.011).toVar();
-      const part = fall(thin, thin.mul(1.9).add(0.0004), abs(rise.sub(0.011))).mul(step(0.24, die(id.add(step(0, d)), k, 7))).mul(fall(0.24, 0.4, sn.y));
+      const part = fall(thin, thin.mul(1.9).add(0.0004), abs(rise.sub(0.011))).mul(step(0.24, die(id.add(step(0, d)), k, 7))).mul(fall(0.24, 0.4, sn.y)).mul(die(id.add(step(0, d)), k, 17).mul(0.85).add(0.1));
       // the stain: a head at the parting, a ragged tail, and here and there a pale one, of lime
       const s = along.div(5.4).toVar();
       const sid = floor(s);
@@ -500,9 +515,9 @@ export function terrainNode(): THREE.Material {
       const lime = step(0.78, die(sid, floor(v.div(3)), 10));
       const look = vec3(block.mul(0.36).add(1)).toVar();
       look.mulAssign(mix(vec3(1), mix(vec3(0.56, 0.46, 0.62), vec3(1.22, 1.28, 1.36), lime), wet.mul(0.75)));
-      look.mulAssign(mix(vec3(1), vec3(0.5, 0.4, 0.56), part));
+      look.mulAssign(mix(vec3(1), vec3(0.52, 0.4, 0.5), part));
       look.mulAssign(mix(vec3(1), vec3(1.34, 1.36, 1.2), lip.mul(0.8)));
-      look.mulAssign(mix(vec3(1), vec3(0.36, 0.28, 0.46), cleft));
+      look.mulAssign(mix(vec3(1), vec3(0.42, 0.3, 0.42), cleft));
       rock.mulAssign(mix(vec3(1), look, plain));
     });
     // flats: sand by country
@@ -643,6 +658,35 @@ export function terrainNode(): THREE.Material {
     // (less of it up a bank: there the rock's own facets come through the packed earth's edge)
     const earthK = smoothstep(0.32, 0.68, vEarth.add(nGrain.sub(0.5).mul(0.5)).add(N(wp.xz.div(9).add(0.17)).g.sub(0.5).mul(0.5)));
     alb.assign(mix(alb, soilOf(own, srgb(176, 128, 92), 0.75).mul(nGrain.mul(0.26).add(0.86)), earthK.mul(flatness.mul(smoothstep(0.7, 0.95, up).mul(0.7).add(0.3)))));
+    // Scree: what lies on a slope no sand would stay on is the wall's own rubble. Blocks a metre across and hand-sized
+    // ones between, the big ones low down; chutes where it still runs, darker, and pale tongues of what came last.
+    // (Painted as earth, the cone behind the Halt was one flat sheet, paler than any wall round it.)
+    // (by the facet more than by the rounded slope: where a cone meets the flat that one says level half way up it)
+    const leans = mix(up, n.y, 0.65).toVar();
+    const rubble = smoothstep(0.36, 0.5, leans).mul(fall(0.84, 0.93, leans)).mul(smoothstep(0.02, 0.2, flatness)).mul(step(vMat, 1.5)).mul(smoothstep(0.05, 0.3, skyVis)).toVar();
+    If(rubble.greaterThan(0.01), () => {
+      const from = texture(strata, vec2(0.5, yy.add(16).div(512))).level(6).rgb.toVar();
+      // (edges broken by a noise, and lit on one side and dark on the other: outlined they were a giraffe's coat)
+      const p = grainUv.add(N(grainUv.div(2.7)).rg.sub(0.5).mul(0.38)).toVar();
+      const toSun = air.sunDir.xz.normalize();
+      const big = D(p.div(17).add(0.29)).toVar();
+      const little = D(p.div(5.9).add(0.53)).toVar();
+      const bigEdge = D(p.add(toSun.mul(0.09)).div(17).add(0.29)).r.sub(big.r).toVar();
+      const littleEdge = D(p.add(toSun.mul(0.035)).div(5.9).add(0.53)).r.sub(little.r).toVar();
+      const close = fall(16, 60, gd).toVar();
+      const wide = fall(120, 420, gd).toVar();
+      const chute = N(vec2(atan(sn.z, sn.x).mul(0.9).add(along.div(47)), wp.y.div(170))).g.toVar();
+      const run = smoothstep(0.52, 0.66, chute).toVar();
+      const look = vec3(1).toVar();
+      look.mulAssign(big.g.sub(0.5).mul(0.55).mul(wide).mul(float(1).sub(run.mul(0.7))).add(1));
+      look.mulAssign(little.g.sub(0.5).mul(0.5).mul(close).add(1));
+      look.mulAssign(bigEdge.mul(wide).mul(float(1).sub(run)).mul(0.34).add(1));
+      look.mulAssign(littleEdge.mul(close).mul(0.3).add(1));
+      look.mulAssign(mix(vec3(1), vec3(0.6, 0.48, 0.56), big.r.mul(wide).mul(step(big.g, 0.4)).mul(0.6)));
+      look.mulAssign(mix(vec3(1), vec3(0.74, 0.66, 0.74), run));
+      look.mulAssign(mix(vec3(1), vec3(1.22, 1.14, 1.04), fall(0.3, 0.42, chute)));
+      alb.assign(mix(alb, from.mul(1.12).mul(look), rubble.mul(0.92)));
+    });
     const worked = float(0).toVar();
     If(vMat.greaterThan(1.5).and(vMat.lessThan(2.5)), () => {
         // (where a passage breaks out under the sky its rock is the mesa's own again: the stair's head
@@ -730,7 +774,10 @@ export function terrainNode(): THREE.Material {
     // (only on ground that lies level: carried up a slope by the map's own projection, the ripples
     // ran down a cave wall like rain)
     alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, up)).mul(lie)));
-    groundMarks(own, wp, alb, glossV, D, flatness.mul(lie).mul(smoothstep(0.7, 0.92, up)).mul(float(1).sub(street)), w, gd);
+    // (by the rounded slope: asked of the facet, a triangle that leans over a rim had half of them and its neighbour all,
+    // and lay on the slickrock like a sheet of glass. Only where the facet itself is a wall are there none)
+    const lies = smoothstep(0.62, 0.86, normalize(vSn).y).mul(smoothstep(0.3, 0.5, n.y));
+    groundMarks(own, wp, alb, glossV, D, flatness.mul(lies).mul(float(1).sub(street)), w, gd);
     If(onStreet(wp).greaterThan(0.004), () => {
       alb.assign(streetMarks(wp, alb));
     });

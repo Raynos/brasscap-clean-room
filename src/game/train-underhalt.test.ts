@@ -218,10 +218,13 @@ it.each([3, 4])('comes round to the same steps after a lost rider at mq13 step %
   }
   tick();
   expect(fight.aboard).toBe(false);
-  expect(tr.s).toBeGreaterThan(before);
+  // (dead, he wakes on the platform: she comes from just out of sight, and he does not wait for a lap)
+  if (step === 4) expect(stop - tr.s).toBeGreaterThan(120);
+  if (step === 4) expect(stop - tr.s).toBeLessThan(175);
+  else expect(tr.s).toBeGreaterThan(before);
   for (let i = 0; i < 250; i++) tick();
   tr.hold('queen', null);
-  let wrapped = false;
+  let wrapped = step === 4;
   for (let i = 0; i < 4500 && tr.speed > 0; i++) {
     const s = tr.s;
     tick();
@@ -239,4 +242,14 @@ it.each([['mq08', 1], ['mq12', 1], ['mq12', 2], ['mq13', 5]] as const)('keeps ro
   const { tr } = await load(saveAt(step, id));
   expect(tr.speed).toBeGreaterThan(0);
   expect(tr.passengerDoorsOpen).toBe(false);
+});
+
+it.each([['with everybody, by Sam, at the end of the coach', 2, 1.2], ['into the hunt, on the roof she is fought from', 3, 4.01]] as const)('boards %s', async (_, step, floor) => {
+  const { tr, coach, pl, tick } = await load(saveAt(step));
+  const side = tr.toWorld(coach, new THREE.Vector3(2.4, 1.25, -4), new THREE.Vector3());
+  pl.teleport(side.x, side.y, side.z, 0, false);
+  tr.hopAboard(coach);
+  for (let i = 0; i < 90 && !(tr.riding && pl.grounded); i++) tick(1 / 30, true);
+  expect(tr.riding).toBe(coach);
+  expect(tr.toLocal(coach, pl.pos, new THREE.Vector3()).y).toBeCloseTo(floor, 0);
 });

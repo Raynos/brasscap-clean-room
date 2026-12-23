@@ -5,7 +5,7 @@
 // bottle fence), so each spread is laid out round its routes, never on them.
 import { PRUITT_WIRE } from '../place-data';
 export { PRUITT_WIRE } from '../place-data';
-import { IRON_DARK, IRON_RUST, baulk, hoop, mbox, pane, planks, quad, roofPlane, staves, tbox, trod } from '../props/joinery';
+import { IRON_DARK, IRON_RUST, baulk, hoop, mbox, pane, planks, quad, roofPlane, slab, staves, tbox, trod, wire } from '../props/joinery';
 import type { MeshBuilder } from '../../chars/build';
 import { mixCol, shade, type Col } from '../../chars/build';
 import { Rng, hash1 } from '../../core/noise';
@@ -13,7 +13,9 @@ import type { Fence } from '../../physics/fence';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, fence, fenceBays, hitchingPost, lanternBody, made, tent, trough, well } from '../props/town';
-import { cup } from './furniture';
+import { coffeePot, cup, plates, turned } from './furniture';
+import { apple, ashlar, basin, bushel, drunk, plankBench, rocker, sackOf, stick, towel, wallShelf } from './used';
+import { shapeOf } from '../props/packs';
 import { stairs } from './canyon';
 import { barn, house, stoneChimney } from './homestead';
 import { ranchPost, ranchRail, ranchYard } from './ranch-yard';
@@ -471,7 +473,7 @@ function woodpile(m: MeshBuilder, len: number, rows: number): void {
     for (let i = 0; i < n; i++) {
       const x = -len / 2 + 0.15 + (r % 2) * 0.15 + i * 0.3;
       const c = vary(0x8a6a48, 0.72, 0.4);
-      m.rod([x, 0.14 + r * 0.25, -0.3], [x, 0.14 + r * 0.25, 0.3], 0.13, 0.13, 5, c, 0);
+      stick(m, x, 0.14 + r * 0.25, 0, 0.6 + 0.1 * (hash1(r * 9 + i) - 0.5), 0.145, c, r * 31 + i);
     }
   }
   for (const sx of [-1, 1]) tbox(m, sx * (len / 2 + 0.05), 0.5, 0, 0.09, 1.2, 0.09, WOOD.dark);
@@ -642,6 +644,7 @@ function cowSkull(m: MeshBuilder, x: number, y: number, z: number, s = 1): void 
 
 /** A feed sack slumped on the ground. */
 function sack(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, col: Col = CANVAS): void {
+  if (sackOf(m, x, y, z, yaw, col, 1.04, true)) return void vary(col, 0.8, 0.25); // (one number spent, as the shape below does)
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.blob(0, 0.2, 0, 0.36, 0.22, 0.26, 6, 3, vary(col, 0.8, 0.25), 0);
   m.box(0.34, 0.26, 0, 0.1, 0.1, 0.14, shade(col, 0.7), 0);
@@ -907,7 +910,7 @@ function buildLazyK(d: Dresser, keep: KeepOut[]): void {
     const FL = 0.36;
     lantern(d, m, -1.0, FL + 2.1, 2.3, true, 11);
     lantern(d, m, -5.4, FL + 2.1, -2.2, true, 9);
-    rockingChair(m, 2.6, FL, 1.1, 0.35);
+    rocker(m, 2.6, FL, 1.1, 0.35);
     // the siege: bales stacked behind the rail, a table tipped on its side
     hayBale(m, -2.6, FL, 2.05, 0.05);
     hayBale(m, -1.6, FL, 2.1, -0.04);
@@ -1599,7 +1602,7 @@ export function shed(d: Dresser, x: number, z: number, yaw: number, o: { w: numb
 
 /** The earth heaped over a root cellar `L` long, ring by ring. */
 const moundOf = (L: number): { p: [number, number, number]; rx: number; rz: number; col: Col }[] => {
-  const cz = -L / 2 - 0.5;
+  const cz = -L / 2 - 0.98; // (its brow behind the stone face: at 0.5 it came through the doorway before the door)
   return [
     { p: [0, -0.7, cz], rx: 3.4, rz: L / 2 + 0.9, col: shade(EARTH, 0.8) },
     { p: [0.05, 0.6, cz], rx: 3.0, rz: L / 2 + 0.5, col: shade(EARTH, 0.92) },
@@ -1608,6 +1611,77 @@ const moundOf = (L: number): { p: [number, number, number]; rx: number; rz: numb
     { p: [0, 2.45, cz - 0.2], rx: 0.4, rz: L / 2 - 1.9, col: mixCol(EARTH, 0x8a8a4a, 0.45) },
   ];
 };
+
+/** Turf cut from a dry wash: brown under, its own dead grass on top. */
+const SOD: Col = 0x5c3a28;
+/**
+ * The bank laid in sods, as such a bank is: course on course round the mound `rings` draw, each block a spade's cut with
+ * its own slump, set back on the one below so that a ledge of dead grass shows. None across the stone face.
+ */
+function sods(m: MeshBuilder, rings: ReturnType<typeof moundOf>, seed: number): void {
+  const r = (k: number): number => hash1(seed + k * 3.31);
+  const at = (y: number, a: number, out: number): V3 => {
+    let i = 0;
+    while (i < rings.length - 2 && rings[i + 1]!.p[1] < y) i++;
+    const [p, q] = [rings[i]!, rings[i + 1]!];
+    const f = Math.min(1.1, (y - p.p[1]) / (q.p[1] - p.p[1]));
+    const mix = (u: number, v: number): number => u + (v - u) * f;
+    return [mix(p.p[0], q.p[0]) + Math.cos(a) * Math.max(0.1, mix(p.rx, q.rx) + out), y, mix(p.p[2], q.p[2]) + Math.sin(a) * Math.max(0.1, mix(p.rz, q.rz) + out)];
+  };
+  // (one side of a sod, its winding against the clock from outside: `at` runs with it, so the corners go in turned about)
+  const face = (a: V3, b: V3, c: V3, d: V3, lo: Col, hi: Col): void => quad(m, b, a, d, c, lo, lo, hi, hi);
+  const H = 0.27;
+  for (let c = 0; -0.3 + c * H < 2.3; c++) {
+    const y = -0.3 + c * H;
+    const [e0, e1] = [at(y, 0, 0), at(y, Math.PI / 2, 0)];
+    const round = 2 * Math.PI * Math.sqrt(((e0[0] - rings[0]!.p[0]) ** 2 + (e1[2] - rings[0]!.p[2]) ** 2) / 2);
+    // (cut with a spade, so no two of a length; the walk round the course ends where it ends)
+    let u = r(c * 97) * 0.4;
+    const end = u + round;
+    for (let j = 0; u < end - 0.15; j++) {
+      const k = c * 61 + j;
+      const len = Math.min(end - u, 0.34 + 0.5 * r(k));
+      const [a0, a1] = [(u / round) * 6.283, ((u + len - 0.012) / round) * 6.283];
+      u += len;
+      const am = (a0 + a1) / 2;
+      const mid = at(y, am, 0);
+      if (mid[2] > -0.66 && Math.abs(mid[0]) < 2.1) continue;
+      // each has slumped as it liked: out of its course, down at one end, worn round at the brow
+      const [o, h] = [-0.02 + 0.13 * r(k + 700), H * (0.86 + 0.26 * r(k + 900))];
+      const [s0, s1] = [0.09 * r(k + 1100), 0.09 * r(k + 1150)];
+      const [f0, f1] = [0.05 * r(k + 1200) - 0.02, 0.05 * r(k + 1250) - 0.02];
+      const foot = [at(y - 0.03 + f0, a0, o), at(y - 0.03, am, o + 0.05), at(y - 0.03 + f1, a1, o)] as const;
+      const waist = [at(y + h * 0.55 - s0, a0, o - 0.005), at(y + h * 0.5, am, o + 0.06), at(y + h * 0.55 - s1, a1, o - 0.005)] as const;
+      const brow = [at(y + h - s0, a0, o - 0.075), at(y + h, am, o - 0.03), at(y + h - s1, a1, o - 0.075)] as const;
+      const back = [at(y + H + 0.012, a0, -0.09), at(y + H + 0.03, am, -0.11), at(y + H + 0.012, a1, -0.09)] as const;
+      const e = shade(mixCol(SOD, EARTH, 0.35 * r(k + 300) ** 2), 0.72 + 0.4 * r(k + 500));
+      const dry = r(k + 1300);
+      const g = shade(mixCol(mixCol(0x94823f, 0x66693a, dry), SOD, 0.7 * r(k + 1500) ** 2), 0.78 + 0.36 * r(k + 1700));
+      for (const i of [0, 1] as const) {
+        face(foot[i]!, foot[i + 1]!, waist[i + 1]!, waist[i]!, shade(e, 0.55), e);
+        face(waist[i]!, waist[i + 1]!, brow[i + 1]!, brow[i]!, e, shade(mixCol(e, g, 0.55), 0.95));
+        face(brow[i]!, brow[i + 1]!, back[i + 1]!, back[i]!, g, shade(g, 0.7));
+      }
+      // its two ends, in the joint's own shade
+      face(at(y, a0, -0.1), foot[0], waist[0], at(y + h * 0.6, a0, -0.1), shade(e, 0.5), shade(e, 0.66));
+      face(foot[2], at(y, a1, -0.1), at(y + h * 0.6, a1, -0.1), waist[2], shade(e, 0.5), shade(e, 0.66));
+      // the turf's own grass, matted over the brow and hanging, a few blades of it still up
+      const blades = Math.round(len / 0.055);
+      for (let q = 0; q < blades; q++) {
+        const w = (q + r(k * 5 + q)) / blades;
+        const t = a0 + (a1 - a0) * w;
+        const by = y + h - (w < 0.5 ? s0 * (1 - 2 * w) : s1 * (2 * w - 1));
+        const wide = (0.03 + 0.03 * r(k * 7 + q)) / Math.max(0.6, round / 6.283);
+        const lean = (r(k * 11 + q) - 0.5) * 0.05;
+        const c0 = shade(g, 0.86 + 0.4 * r(k * 13 + q));
+        const up = r(k * 17 + q) > 0.72;
+        const tip = up ? at(by + 0.07 + 0.13 * r(k * 19 + q), t + lean, o + 0.02) : at(by - 0.05 - 0.13 * r(k * 19 + q), t + lean, o + 0.075);
+        const [l, rt] = [at(by + (up ? -0.01 : 0.012), t - wide, o - 0.045), at(by + (up ? -0.01 : 0.012), t + wide, o - 0.045)];
+        m.poly(up ? [rt, l, tip] : [l, rt, tip], c0, 0, 0, up);
+      }
+    }
+  }
+}
 
 /**
  * A root cellar: a stone face and a plank door let into a mound of earth.
@@ -1626,12 +1700,13 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
       // the mound: earth heaped over the vault, turfed with whatever would grow
       const cz = -L / 2 - 0.5;
       m.loft(
-        moundOf(L),
-        9,
+        moundOf(L).map((r) => ({ ...r, rx: r.rx * 0.93, rz: r.rz * 0.95, col: SOD })),
+        14,
         false,
         true,
         0.2,
       );
+      sods(m, moundOf(L), x * 3.7 + z);
       // the stone face, coursed round the doorway
       const CH = 0.3;
       const FW = 3.3;
@@ -1642,13 +1717,49 @@ export function rootCellar(d: Dresser, x: number, z: number, yaw: number, o: { l
         while (a < half - 0.05) {
           const b = Math.min(half, a + 0.32 + rg.next() * 0.38);
           const mid = (a + b) / 2;
-          if (!(Math.abs(mid) < 0.72 && y < 1.75)) mbox(m, mid, y + CH / 2, -0.26 + (rg.next() - 0.5) * 0.05, b - a + 0.01, CH + 0.01, 0.52, vary(rg.chance(0.3) ? 0x9a8468 : STONE, 0.72, 0.4));
+          if (!(Math.abs(mid) < 0.72 && y < 1.75)) ashlar(m, mid, y + CH / 2, -0.26 + (rg.next() - 0.5) * 0.05, b - a - 0.016, CH - 0.016, 0.52, vary(rg.chance(0.3) ? 0x9a8468 : STONE, 0.72, 0.4), k * 13 + a * 5.1 + x, `Z${a <= -half + 0.01 ? 'x' : ''}${b >= half - 0.01 ? 'X' : ''}`);
           a = b;
         }
       }
       // wing walls stepping down either side of the dug way
       for (const sx of [-1, 1]) {
-        for (let k = 0; k < 3; k++) mbox(m, sx * 0.98, 0.42 - k * 0.24, 0.42 + k * 0.52, 0.42, 1.15 - k * 0.3, 0.56, vary(STONE, 0.7, 0.36));
+        for (let k = 0; k < 3; k++) {
+          // (coursed as the face is, down to the dug ground)
+          const col = vary(STONE, 0.86, 0.24);
+          let y = 0.995 - k * 0.39;
+          for (let c = 0; y > -0.2; c++) {
+            const h = 0.25 + 0.08 * hash1(k * 7 + c * 3 + sx);
+            ashlar(m, sx * (0.98 + 0.03 * (hash1(k + c * 5.7) - 0.5)), y - h / 2, 0.42 + k * 0.52, 0.42, h - 0.014, 0.53, shade(mixCol(col, 0x9a8468, 0.6 * hash1(k * 3 + c * 11 + sx)), 0.84 + 0.3 * hash1(k * 5 + c * 13)), k * 17 + c * 5 + sx * 3 + z, c ? 'xXZ' : 'xXYZ');
+            y -= h;
+          }
+        }
+      }
+      // the bank itself: stones that came out of the hole, lying where the turf has let them show, and what took root
+      {
+        const rings = moundOf(L);
+        const on = (t: number, a: number): V3 => {
+          const i = Math.min(rings.length - 2, Math.floor(t));
+          const f = t - i;
+          const [p, q] = [rings[i]!, rings[i + 1]!];
+          const mix = (u: number, v: number): number => u + (v - u) * f;
+          return [mix(p.p[0], q.p[0]) + Math.cos(a) * mix(p.rx, q.rx), mix(p.p[1], q.p[1]), mix(p.p[2], q.p[2]) + Math.sin(a) * mix(p.rz, q.rz)];
+        };
+        for (let i = 0; i < 30; i++) {
+          const [px, py, pz] = on(0.55 + 2.1 * hash1(i * 3.7 + x), i * 2.39996);
+          if (pz > -0.75) continue;
+          const s = 0.05 + 0.13 * hash1(i * 5.1) ** 2;
+          m.blob(px * 0.985, py, pz, s * 1.4, s, s * 1.15, 6, 3, shade(i % 3 ? mixCol(EARTH, STONE, 0.55) : STONE, 0.72 + 0.4 * hash1(i * 7.3)), 0);
+        }
+        // (thickest along the crown, where the rain stands; it leans down the bank)
+        for (let i = 0; i < 64; i++) {
+          const a = i * 2.39996 + 0.9;
+          const [px, py, pz] = on(0.7 + 3.1 * hash1(i * 2.9 + z) ** 0.8, a);
+          if (pz > -1.0) continue;
+          const kind = ['grass_a', 'grass_c', 'weeds', 'grass_b', 'grass_a', 'grass_c', 'sage', 'grass_b'][i % 8]!;
+          const k = 1.0 + 0.5 * hash1(i * 1.7);
+          if (made(m, kind, px, py - 0.04, pz, a * 3, [k, k, k])) continue;
+          for (let q = 0; q < 5; q++) m.rod([px, py - 0.04, pz], [px + Math.cos(q * 1.3 + i) * 0.1, py + 0.18 + 0.1 * hash1(q + i), pz + Math.sin(q * 1.3 + i) * 0.1], 0.012, 0.002, 3, 0x9a8a4a, 0);
+        }
       }
       // lintel, jambs, and the door leaning back into the bank
       tbox(m, 0, 1.84, -0.12, 2.1, 0.22, 0.4, vary(WOOD.dark, 0.85, 0.2));
@@ -1983,21 +2094,10 @@ function familyGrave(m: MeshBuilder, hat: boolean): void {
   }
 }
 
-/** A rocking chair facing local +z. */
-function rockingChair(m: MeshBuilder, x: number, y: number, z: number, yaw: number): void {
-  m.push().translate(x, y, z).rotate(0, yaw, 0);
-  tbox(m, 0, 0.42, 0, 0.5, 0.05, 0.46, WOOD.raw);
-  tbox(m, 0, 0.8, -0.22, 0.5, 0.7, 0.05, WOOD.raw);
-  for (const sx of [-0.24, 0.24]) {
-    tbox(m, sx, 0.24, 0, 0.05, 0.44, 0.05, WOOD.dark);
-    tbox(m, sx, 0.04, 0, 0.05, 0.05, 0.8, WOOD.dark);
-    tbox(m, sx, 0.62, 0.02, 0.05, 0.05, 0.5, WOOD.dark);
-  }
-  m.pop();
-}
-
 /** A bottle standing at (x, y, z). */
 function bottle(m: MeshBuilder, x: number, y: number, z: number, col: Col = 0x3f6a4a): void {
+  const k = 0.72 + 0.14 * hash1(x * 5 + z);
+  if (made(m, 'whisky', x, y, z, x * 7 + z * 3, [k, k, k], [[0.42, 0.62, 0.5], [0.5, 0.34, 0.3], [0.8, 0.7, 0.66]][Math.floor(hash1(x * 3 + z * 7) * 2.99)] as [number, number, number])) return;
   m.cyl(x, y, y + 0.2, z, 0.04, 0.04, 6, col, 0.8);
   m.cyl(x, y + 0.2, y + 0.3, z, 0.04, 0.015, 6, col, 0.8);
 }
@@ -2040,7 +2140,7 @@ function buildPruitt(d: Dresser, keep: KeepOut[]): void {
   keep.push({ x: HX - 1.6, z: HZ, r: 0, hx: 5.4, hz: 5.6, yaw: 0 });
   d.place(HX, HZ, E, (m) => {
     lantern(d, m, 0.95, FL + 2.0, 2.0, true, 11);
-    rockingChair(m, -2.5, FL, 1.0, 0.3);
+    rocker(m, -2.5, FL, 1.0, 0.3);
     // a quilt over the chair arm, her knitting on the boards
     m.box(-2.24, FL + 0.66, 1.02, 0.07, 0.3, 0.44, 0x8c3a2a, 0);
     m.blob(-1.9, FL + 0.08, 1.3, 0.09, 0.08, 0.09, 5, 2, 0xb8507a, 0);
@@ -2450,23 +2550,21 @@ function buildPruitt(d: Dresser, keep: KeepOut[]): void {
 
 // ====================================================================== the Hollis homestead
 
-/** An apple tree in fruit: a forked trunk and three clumps. */
-function appleTree(m: MeshBuilder, seed: number, s = 1): void {
+/** An apple tree in fruit: a broad small crown on a forked trunk, and the fruit hung where its leaves are. */
+function appleTree(d: Dresser, x: number, z: number, yaw: number, seed: number, s: number): void {
+  const kind = seed % 2 ? 'cottonwood_a' : 'cottonwood_b';
+  d.put(kind, x, d.ground.heightAt(x, z), z, yaw, s, [0.94, 0.98, 0.72]);
+  const at = shapeOf(kind, 2)?.getAttribute('position');
+  if (!at) return;
   const r = new Rng(seed * 131 + 7);
-  const bark: Col = 0x5a4636;
-  m.rod([0, -0.2, 0], [0.1 * s, 1.3 * s, 0.05], 0.14 * s, 0.1 * s, 5, bark, 0);
-  for (const [x, y, z, q] of [
-    [-0.6, 2.2, 0.2, 0.95],
-    [0.65, 2.45, -0.3, 1.0],
-    [0.1, 2.95, 0.45, 0.8],
-  ] as [number, number, number, number][]) {
-    m.rod([0.1 * s, 1.25 * s, 0.05], [x * s * 0.8, (y - 0.3) * s, z * s * 0.8], 0.07 * s, 0.04 * s, 4, bark, 0);
-    m.blob(x * s, y * s, z * s, q * s, q * 0.72 * s, q * 0.95 * s, 6, 3, shade(0x5d7a3c, 0.82 + 0.3 * r.next()), 0);
-    for (let k = 0; k < 5; k++) {
-      const a = r.next() * Math.PI * 2;
-      m.blob(x * s + Math.cos(a) * q * s * 0.86, y * s - q * 0.3 * s + (r.next() - 0.5) * 0.5 * s, z * s + Math.sin(a) * q * s * 0.82, 0.075, 0.075, 0.075, 4, 2, k % 3 ? 0xb8402a : 0xc9a03a, 0.3);
+  d.place(x, z, yaw, (m) => {
+    for (let k = 0, n = 0; k < 400 && n < 16; k++) {
+      const i = Math.floor(r.next() * at.count);
+      const [px, py, pz] = [at.getX(i), at.getY(i), at.getZ(i)];
+      if (py < 2.6 || py > 6.4 || Math.hypot(px, pz) < 1.3) continue;
+      apple(m, px * s * 1.02, py * s - 0.05, pz * s * 1.02, seed * 20 + n++, 1.15);
     }
-  }
+  });
 }
 
 /**
@@ -2504,6 +2602,7 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
     porchH: 2.25,
     rail: true,
     steps: [-0.9],
+    flakes: 1,
     front: [
       { u: -0.9, k: 'door', w: 0.95 },
       { u: 1.7, k: 'win', lit: 2, w: 1.0 },
@@ -2516,36 +2615,44 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
     HZ,
     YAW,
     (m) => {
-      // the stone base: three courses under the walls and the porch
-      const course = (x0: number, z0: number, x1: number, z1: number, seed: number): void => {
+      // the stone base: five courses under the walls and the porch
+      const course = (x0: number, z0: number, x1: number, z1: number, seed: number, face: string): void => {
         const len = Math.hypot(x1 - x0, z1 - z0);
-        const n = Math.round(len / 0.85);
+        const n = Math.round(len / 0.62);
         const alongX = Math.abs(x1 - x0) > Math.abs(z1 - z0);
         const r = new Rng(seed);
-        for (let row = 0; row < 3; row++) {
-          const h = (FL + 0.9) / 3;
+        // (the mortar, a finger back)
+        slab(m, (x0 + x1) / 2, (FL - 0.9) / 2, (z0 + z1) / 2, alongX ? len + 0.4 : 0.42, FL + 0.88, alongX ? 0.42 : len + 0.4, shade(0x8a7460, 0.6), 'xXzZ');
+        for (let row = 0; row < 5; row++) {
+          const h = (FL + 0.9) / 5;
           for (let k = 0; k < n; k++) {
             const t = (k + 0.5 + (row % 2 ? 0.25 : -0.25) * (k > 0 && k < n - 1 ? 1 : 0)) / n;
-            mbox(m, x0 + (x1 - x0) * t, -0.9 + (row + 0.5) * h, z0 + (z1 - z0) * t, alongX ? len / n - 0.04 : 0.46, h - 0.04, alongX ? 0.46 : len / n - 0.04, shade(STONE, 0.72 + 0.4 * r.next()));
+            ashlar(m, x0 + (x1 - x0) * t, -0.9 + (row + 0.5) * h, z0 + (z1 - z0) * t, alongX ? len / n - 0.03 : 0.46, h - 0.03, alongX ? 0.46 : len / n - 0.03, shade(STONE, 0.72 + 0.4 * r.next()), seed * 7 + row * 31 + k, face, row === 4);
           }
         }
       };
       const hw = Wd / 2 - 0.1;
-      course(-hw, -Dp + 0.1, hw, -Dp + 0.1, 11);
-      course(hw, -Dp + 0.1, hw, PD - 0.15, 12);
-      course(hw, PD - 0.15, -hw, PD - 0.15, 13);
-      course(-hw, PD - 0.15, -hw, -Dp + 0.1, 14);
+      course(-hw, -Dp + 0.1, hw, -Dp + 0.1, 11, 'zxX');
+      course(hw, -Dp + 0.1, hw, PD - 0.15, 12, 'X');
+      course(hw, PD - 0.15, -hw, PD - 0.15, 13, 'ZxX');
+      course(-hw, PD - 0.15, -hw, -Dp + 0.1, 14, 'x');
       // a boarded landing over the step, and what is on the porch
       tbox(m, -0.9, FL - 0.03, PD + 0.24, 1.9, 0.06, 0.52, vary(WOOD.grey, 0.8, 0.15));
       lantern(d, m, 0.3, FL + 2.0, PD - 0.3, true, 12);
-      rockingChair(m, 2.3, FL, 0.9, -0.5);
+      rocker(m, 2.3, FL, 0.9, -0.5);
+      // by the rocker: a crate stood on end, the coffee somebody left on it, the ring from every other morning
+      crate(m, 3.02, 0.78, FL, 0.46, 0.12);
+      drunk(m, 3.07, FL + 0.47, 0.8, WOOD.tan, 0.9);
+      if (!made(m, 'coffee_pot', 2.92, FL + 0.465, 0.68, 2.2)) coffeePot(m, 2.92, FL + 0.465, 0.68);
       // a chair kicked over, a rifle by the door, bottles along the rail: the Tin Hand have the house
       m.push().translate(0.6, FL + 0.22, 1.2).rotate(1.5, 0.6, 0);
-      tbox(m, 0, 0.44, 0, 0.42, 0.04, 0.42, WOOD.tan);
-      for (const sx of [-0.18, 0.18]) for (const sz of [-0.18, 0.18]) tbox(m, sx, sz < 0 ? 0.5 : 0.22, sz, 0.04, sz < 0 ? 1.0 : 0.44, 0.04, WOOD.dark);
+      if (!made(m, 'spindle_chair', 0, 0, 0, 0)) {
+        tbox(m, 0, 0.44, 0, 0.42, 0.04, 0.42, WOOD.tan);
+        for (const sx of [-0.18, 0.18]) for (const sz of [-0.18, 0.18]) tbox(m, sx, sz < 0 ? 0.5 : 0.22, sz, 0.04, sz < 0 ? 1.0 : 0.44, 0.04, WOOD.dark);
+      }
       m.pop();
       m.rod([-1.6, FL, 0.12], [-1.55, FL + 1.25, 0.05], 0.022, 0.018, 4, 0x2c201a, 0.3);
-      for (let k = 0; k < 5; k++) m.cyl(1.0 + k * 0.42, FL + 1.02, FL + 1.26, PD - 0.14, 0.04, 0.03, 5, k % 2 ? 0x4a5a3a : 0x6a4a2a, 0.7);
+      for (let k = 0; k < 4; k++) bottle(m, 1.42 + k * 0.37 + 0.12 * hash1(k * 5), FL + 0.978, PD - 0.14, k % 2 ? 0x4a5a3a : 0x6a4a2a);
       // a board swing on the porch beam for the children
       for (const sx of [-0.28, 0.28]) m.rod([-2.6 + sx, FL + 2.2, PD - 0.5], [-2.6 + sx, FL + 0.55, PD - 0.5], 0.012, 0.012, 3, ROPE, 0);
       tbox(m, -2.6, FL + 0.53, PD - 0.5, 0.7, 0.04, 0.22, WOOD.tan);
@@ -2560,6 +2667,27 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
     keep.push({ x: kx, z: kz, r: 0, hx: Wd / 2 + 1.2, hz: Dp / 2 + 2.6, yaw: YAW });
     const [cx, cz] = at(Wd / 2, -2.6);
     stoneChimney(d, cx, cz, YAW + Math.PI / 2, { shoulder: FL + 2.3, top: FL + 5.4, smoke: false });
+    // the wash bench beside it: the basin, the soap, a cup and its rings; over it the towel and the tub on their nails
+    const [ax, az] = at(Wd / 2 + 0.34, -0.86);
+    const by = Math.max(g.heightAt(...at(Wd / 2 + 0.34, -0.3)), g.heightAt(...at(Wd / 2 + 0.34, -1.4)));
+    d.place(ax, az, YAW + Math.PI / 2, (m) => {
+      plankBench(m, 1.3, 0.62, WOOD.grey, 0.38);
+      basin(m, -0.28, 0.62, 0.0);
+      drunk(m, 0.42, 0.62, 0.05, WOOD.grey, 0.7, true);
+      m.push().translate(0, 0, -0.27);
+      towel(m, 0.44, 1.62);
+      m.pop();
+      wallShelf(m.push().translate(-0.26, 1.42, -0.24), 0, 0, 0.62, 0.17);
+      m.pop();
+      m.push().translate(-0.42, 1.42, -0.15);
+      // the razor in its mug, a comb, and what is left of the mirror
+      if (!made(m, 'enamel_cup', 0, 0, 0, 2.4, [0.8, 0.8, 0.8])) cup(m, 0, 0, 0);
+      m.rod([0.01, 0.02, 0], [0.035, 0.15, 0.012], 0.004, 0.006, 4, 0xe0d8c0, 0.4);
+      m.poly([[0.16, 0.012, -0.05], [0.34, 0.012, -0.05], [0.33, 0.2, -0.074], [0.27, 0.27, -0.082], [0.18, 0.24, -0.078]], 0x9ab0b8, 0.98, undefined, true);
+      m.pop();
+    }, by);
+    d.packs.place('tub', ...at(Wd / 2 + 1.0, -2.0 + 2.55), YAW + 1.9);
+    d.solid(ax, az, YAW + Math.PI / 2, by, 0, 0.31, 0, 0.65, 0.31, 0.19);
   }
   // the woodpile and the block against the north-west wall
   {
@@ -2595,14 +2723,14 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
     if (k === 4) {
       // one cut down for firewood by the visitors
       d.place(x, z, 0.7, (m) => {
-        m.cyl(0, -0.1, 0.35, 0, 0.15, 0.13, 6, 0x5a4636, 0);
-        m.cyl(0, 0.35, 0.36, 0, 0.13, 0.13, 6, 0xc9b088, 0);
-        m.rod([0.3, 0.12, 0.2], [1.9, 0.2, 0.9], 0.1, 0.06, 5, 0x5a4636, 0);
-        m.blob(2.2, 0.4, 1.0, 0.7, 0.4, 0.6, 6, 3, shade(0x5d7a3c, 0.7), 0);
+        // (sawn through, the last of it torn; its rings)
+        turned(m, [[0.21, -0.15, 0x6a5644], [0.155, 0.04, 0x75604c], [0.14, 0.33, 0x6a5644], [0.132, 0.345, 0x8a7458], [0.075, 0.35, 0xc9b088], [0.06, 0.351, 0x9a8058], [0.012, 0.352, 0xd0b890]], 11, 0x6a5644);
+        m.poly([[-0.1, 0.34, -0.06], [0.1, 0.34, -0.075], [0.03, 0.44, -0.075], [-0.02, 0.37, -0.068], [-0.06, 0.41, -0.066]], 0xb89c70, 0, 0, true);
       });
+      d.put('cottonwood_b', x + 0.5, g.heightAt(x, z) + 0.16, z + 0.2, 0.7, 0.33, [0.86, 0.8, 0.56], 0.33, 1.45);
       return;
     }
-    d.place(x, z, k * 1.7, (m) => appleTree(m, k + 1, sc));
+    appleTree(d, x, z, k * 1.7, k + 1, sc * 0.44);
     d.post(x, g.heightAt(x, z), z, 0.16, 1.4);
   });
   paling(
@@ -2611,13 +2739,16 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
       [301.5, 433.5],
       [307.4, 433.5],
       [307.4, 436.3],
-      [307.4, 441.4],
+      [307.4, 440.4],
+      [303.4, 441.4],
       [299.5, 441.4],
       [299.5, 433.5],
       [300.0, 433.5],
     ],
     1.2,
-    [1], // (a length down on the east side: whoever ran in by the gate stopped dead in that corner)
+    // (a length down on the east side: whoever ran in by the gate stopped dead in that corner; and none across the
+    // foot of the cliff, which is fence enough: it climbed five metres of it)
+    [1, 3],
     WHITE,
   );
   d.place(303.4, 436.4, 0.4, (m) => {
@@ -2629,11 +2760,14 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
       [1.5, 1.1, false],
       [-1.6, 2.6, true],
     ] as [number, number, boolean][]) {
-      m.cyl(bx, 0, 0.3, bz, 0.2, 0.27, 8, 0xa88a58, 0);
-      if (full) for (let k = 0; k < 6; k++) m.blob(bx + Math.cos(k) * 0.12, 0.31, bz + Math.sin(k) * 0.12, 0.07, 0.07, 0.07, 4, 2, k % 3 ? 0xb8402a : 0xc9a03a, 0.3);
+      bushel(m, bx, 0, bz, 1.2, full);
     }
     const r = new Rng(77);
-    for (let k = 0; k < 16; k++) m.blob(-2.2 + r.next() * 5.5, 0.05, -1.4 + r.next() * 5.4, 0.065, 0.06, 0.065, 4, 2, k % 3 ? 0xa8382a : 0xb89a3a, 0.2);
+    for (let k = 0; k < 16; k++) {
+      const [ax, az] = [-2.2 + r.next() * 5.5, -1.4 + r.next() * 5.4];
+      const p = m.xf(ax, 0, az);
+      apple(m, ax, g.heightAt(p.x, p.z) - p.y + 0.035, az, k, 1.1, [r.next() * 3, k, r.next() * 3]);
+    }
   });
   keep.push({ x: 303.4, z: 437.4, r: 0, hx: 4.4, hz: 4.4, yaw: 0 });
 
@@ -2727,13 +2861,16 @@ function buildHollis(d: Dresser, keep: KeepOut[]): void {
           [-0.68, -0.1, 0.85],
           [-0.45, 0.08, 1.1],
         ] as V3[]) {
-          m.cyl(jx, 0.9, 0.9 + 0.3 * s, jz, 0.1 * s, 0.085 * s, 7, shade(0x8a6a48, 0.8 + 0.3 * s), 0.3);
-          m.cyl(jx, 0.9 + 0.3 * s, 0.9 + 0.4 * s, jz, 0.04 * s, 0.035 * s, 5, 0x5a4636, 0.3);
+          const jug = shade(0x8a6a48, 0.8 + 0.3 * s);
+          m.push().translate(jx, 0.9, jz).scale(s);
+          turned(m, [[0.088, 0, shade(jug, 0.8)], [0.1, 0.03], [0.1, 0.19], [0.086, 0.25, shade(0x4a2c1c, 1)], [0.045, 0.3, shade(0x4a2c1c, 1.1)], [0.034, 0.33], [0.042, 0.36], [0.03, 0.362, 0x6a5038], [0.026, 0.4, 0x7a6044]], 10, jug, 0.42);
+          wire(m, [0.04, 0.33, 0], [0.105, 0.3, 0], 0.011, shade(0x4a2c1c, 1.1), 0.4);
+          wire(m, [0.105, 0.3, 0], [0.1, 0.22, 0], 0.011, shade(0x4a2c1c, 1.1), 0.4);
+          m.pop();
         }
         for (let k = 0; k < 4; k++) cup(m, -0.1 + k * 0.15, 0.9, -0.14 + (k % 2) * 0.12, 0.4 + k * 1.1, true);
-        m.cyl(0.55, 0.91, 1.12, 0.0, 0.2, 0.26, 8, 0xa88a58, 0);
-        for (let k = 0; k < 7; k++) m.blob(0.55 + Math.cos(k * 0.9) * 0.13, 1.14 + (k % 2) * 0.03, Math.sin(k * 0.9) * 0.13, 0.07, 0.07, 0.07, 4, 2, k % 3 ? 0xb8402a : 0xc9a03a, 0.3);
-        m.cyl(1.0, 0.91, 1.02, 0.08, 0.14, 0.14, 8, 0xd8c070, 0.2);
+        bushel(m, 0.55, 0.906, 0.0);
+        if (!made(m, 'apples_cheese', 1.0, 0.906, 0.08, 0.7)) m.cyl(1.0, 0.91, 1.02, 0.08, 0.14, 0.14, 8, 0xd8c070, 0.2);
         m.box(0.2, 0.95, 0.12, 0.2, 0.09, 0.13, 0x4f6478, 0.5);
         // the press: a screw in a stout frame over a slatted tub, the pomace heaped by it, a keg under the spout
         m.push().translate(-2.25, 0, -0.1);
@@ -2787,7 +2924,7 @@ function buildNeedlesCamp(d: Dresser, keep: KeepOut[]): void {
     for (const sx of [-0.8, 0.8]) m.rod([sx, 0, 0.1], [sx * 0.95, 1.1, 0.05], 0.03, 0.025, 4, WOOD.dark, 0);
     m.rod([-0.78, 1.05, 0.05], [0.78, 1.05, 0.05], 0.016, 0.016, 3, IRON, 0.4);
     m.rod([0, 1.05, 0.05], [0, 0.6, 0.05], 0.008, 0.008, 3, IRON, 0.4);
-    m.cyl(0, 0.36, 0.6, 0.05, 0.13, 0.1, 7, 0x3a3e44, 0.6);
+    coffeePot(m, 0, 0.29, 0.05, 0.6);
     // log seats, tin plates, a Dutch oven
     for (const [a, len] of [
       [0.5, 2.0],
@@ -2798,8 +2935,8 @@ function buildNeedlesCamp(d: Dresser, keep: KeepOut[]): void {
       const cz = Math.sin(a) * 1.9;
       m.rod([cx - (Math.sin(a) * len) / 2, 0.2, cz + (Math.cos(a) * len) / 2], [cx + (Math.sin(a) * len) / 2, 0.2, cz - (Math.cos(a) * len) / 2], 0.2, 0.18, 6, vary(0x6a5038, 0.85, 0.2), 0);
     }
-    m.cyl(0.9, 0, 0.2, -0.7, 0.2, 0.18, 8, IRON, 0.5);
-    for (let k = 0; k < 3; k++) m.cyl(-0.9 + k * 0.3, 0.02, 0.04, 1.0 + (k % 2) * 0.2, 0.12, 0.12, 7, TIN, 0.6);
+    if (!made(m, 'stockpot', 0.9, 0, -0.7, 0.4, [1.15, 0.8, 1.15])) m.cyl(0.9, 0, 0.2, -0.7, 0.2, 0.18, 8, IRON, 0.5);
+    for (let k = 0; k < 3; k++) plates(m, -0.9 + k * 0.3, 0.02, 1.0 + (k % 2) * 0.2);
   });
   keep.push({ x: 426.4, z: 52.4, r: 3.2 });
   // ---- two tents and a fly

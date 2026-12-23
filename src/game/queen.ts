@@ -152,6 +152,7 @@ export class QueenHunt implements System {
 
   /** What to do, by what she is doing; when nothing is coming it is the brass, until they have tried it. */
   private todo(m: Mob, lunge: number): string {
+    if (this.low()) return 'Climb to the roof';
     if (lunge > 0.9) return 'Strike while her teeth are in the roof';
     if (this.brass.called()) return 'She heard the brass. Keep away from it';
     if (m.busy) return (m.mem.bore !== 1 && m.body instanceof QueenFoe && m.body.act && TODO[m.body.act.kind]) || 'Get off the mark';
@@ -162,6 +163,14 @@ export class QueenHunt implements System {
       bus.emit('script', { key: 'queen:brass' });
     }
     return 'Hit the brass: she strikes where it rings';
+  }
+
+  /** Is the drifter down at the end of a car with a roof over it? She is fought from the roofs. */
+  private low(): boolean {
+    const { train: tr, player: pl } = this.g;
+    const v = tr.riding;
+    if (!v || !['coach', 'caboose'].includes(v.model.kind)) return false;
+    return v.model.decks[0]!.y > tr.toLocal(v, pl.pos, _v).y + 1.3;
   }
 
   /** What to do about her this moment, where the errand is written the rest of the time. */

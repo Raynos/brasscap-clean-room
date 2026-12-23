@@ -11,9 +11,10 @@ import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { IRON_DARK, baulk, planks, plate, quad, slab, trod, wire, type V3 } from '../props/joinery';
-import { WOOD, cartWheel, telegraphPole } from '../props/town';
+import { WOOD, cartWheel, lanternBody, made, telegraphPole } from '../props/town';
 import { trackFrame } from '../rail';
 import { house } from './homestead';
+import { billsOnNail, chalkTally, fireBuckets, tallyBook, wallShelf } from './used';
 
 type Frame = ReturnType<typeof trackFrame>;
 
@@ -313,6 +314,7 @@ export function stationHouse(d: Dresser, x: number, z: number, yaw: number, y: n
     right: [{ ...side, u: 0 }],
     back: [{ ...side, u: -2.6, lit: 0 }],
     age: 0.3,
+    flakes: 0.7,
     finish: 'scroll',
     seed: 31,
   });
@@ -358,6 +360,17 @@ export function stationHouse(d: Dresser, x: number, z: number, yaw: number, y: n
       slab(m, -1.2, 3.16, 0.03, 0.1, 0.2, 0.03, IRON_DARK, 'xXyYZ', 0.4);
       wire(m, [-1.2, 3.2, 0.04], [-1.2, 3.22, 0.27], 0.013, IRON_DARK, 0.4);
       wire(m, [-1.2, 3.08, 0.04], [-1.2, 3.21, 0.2], 0.01, IRON_DARK, 0.4);
+      // ---- what the agent uses, along the front: the desk by the door with the freight book open under its lantern, the
+      // count on the boards over it; the hours in their place; the fire buckets
+      m.push().translate(-1.62, FL + 1.06, 0.045);
+      wallShelf(m, 0, 0, 0.98, 0.34, shade(WOOD.dark, 1.15));
+      tallyBook(m, 0.12, 0, 0.18, 0.12);
+      lanternBody(m, -0.33, 0.14, 0.17, false, 0);
+      m.pop();
+      chalkTally(m, -2.06, FL + 1.74, 0.052, 27, 1.15);
+      billsOnNail(m, -1.24, FL + 1.98, 0.045, 5, 4);
+      fireBuckets(m, 4.62, FL + 1.72);
+      billsOnNail(m, 2.05, FL + 1.72, 0.045, 9, 2);
       // ---- the stove pipe: out through a sheet of lead, a collar, a band, a hat on three legs
       const [px, pz] = [2.53, -3.84];
       const iron = mixCol(IRON_DARK, 0x5a4a44, 0.35);
@@ -376,6 +389,8 @@ export function stationHouse(d: Dresser, x: number, z: number, yaw: number, y: n
     },
     y,
   );
+  const [lx, lz] = [1.42, 0.062];
+  d.packs.pin('job-timetable', x + lx * Math.cos(yaw) + lz * Math.sin(yaw), y + FL + 1.62, z - lx * Math.sin(yaw) + lz * Math.cos(yaw), yaw, 0.46, -0.012);
 }
 
 /** The railroad's wire: a pole at the back corner of the yard, and the lead-in to the gable. */

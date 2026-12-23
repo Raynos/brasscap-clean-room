@@ -1,7 +1,7 @@
 // The north workings under Brasscap: the Hollow and Candlewick, the Pump House, the Sump, the Singing Cave.
 import { SUMP_WL } from '../place-data';
 export { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from '../place-data';
-import { baulk, mixCol, planks as boardsOf, quad, roofPlane, tbox, trod } from '../props/joinery';
+import { baulk, mixCol, planks as boardsOf, quad, roofPlane, slab, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
@@ -16,7 +16,8 @@ import { ENGINE, boiler, dial, engine, risingMain } from './pump-house';
 import { shore } from './underhalt';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, bench, crate, lanternBody, made } from '../props/town';
-import { coffeePot, cup, hungPan, plates } from './furniture';
+import { coffeePot, cup, goods, hungPan, ledger, plates, scales } from './furniture';
+import { bedding, boots, chalkTally, drunk, pencil, sackOf } from './used';
 import { bowlY, emit, flat, inAir, reach, roofY, rubble, sagLine, shaftStation, toolRack, tube } from './mines-south';
 import { chamberLamps, hang, oreCart } from './workings';
 
@@ -223,6 +224,7 @@ function stalagmite(m: MeshBuilder, x: number, z: number, r: number, h: number, 
 }
 
 function sack(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, col: Col = 0xb8a070): void {
+  if (sackOf(m, x, y, z, yaw + Math.PI / 2, col, 1.08, true)) return;
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.blob(0, 0.2, 0, 0.3, 0.2, 0.44, 6, 3, col, 0);
   m.box(0, 0.3, 0.44, 0.14, 0.1, 0.1, shade(col, 0.8), 0);
@@ -360,15 +362,16 @@ function bunkBay(d: Dresser, m: MeshBuilder, w: number, h: number, seed: number)
       tbox(m, bx, y, -1.13, 0.78, 0.06, 2.05, shade(PLANK, 0.72 + 0.25 * R(seed + t)));
       tbox(m, bx - sx * 0.38, y + 0.08, -1.13, 0.04, 0.16, 2.05, TIM_D);
       const c = pick(CLOTH, R(seed * 3.3 + t * 5.1 + sx));
-      m.box(bx, y + 0.08, -0.85, 0.72, 0.1, 1.35, shade(c, 0.8), 0);
-      m.box(bx, y + 0.09, -1.92, 0.5, 0.1, 0.3, CANVAS, 0);
-      if (R(seed * 7.7 + t * 3 + sx * 2) < 0.45) m.blob(bx, y + 0.22, -1.0, 0.27, 0.17, 0.72, 5, 3, shade(c, 0.95), 0);
+      const asleep = R(seed * 7.7 + t * 3 + sx * 2) < 0.45;
+      m.push().translate(bx, y + 0.03, -1.13).rotate(0, -Math.PI / 2, 0);
+      bedding(m, 1.98, 0.7, seed * 5 + t * 3 + sx, shade(c, 0.86), asleep || R(seed * 2.1 + t + sx * 4) < 0.3);
+      m.pop();
+      if (asleep) m.blob(bx, y + 0.24, -0.95, 0.27, 0.17, 0.72, 7, 4, shade(c, 0.95), 0);
     }
   }
   crate(m, 0.05, -1.95, 0, 0.5, 0.2);
   put(d, m, 'mn_candles', 0.05, 0.5, -1.95, 0.9);
-  m.box(-0.2, 0.1, -0.5, 0.12, 0.2, 0.3, 0x2c2420, 0);
-  m.box(0.0, 0.1, -0.56, 0.12, 0.2, 0.3, 0x2c2420, 0);
+  boots(m, -0.1, 0, -0.5, 0.25, seed);
   put(d, m, 'mn_bulb', 0, h - 0.02, -0.25, 0.9);
 }
 
@@ -391,8 +394,10 @@ function lampRoom(d: Dresser, m: MeshBuilder, w: number, h: number, seed: number
     for (let k = 0; k < 6; k++) {
       const x = -0.55 + k * 0.33;
       if (R(seed + s * 7 + k * 3) < 0.2) continue; // out on shift
+      const lit = R(seed * 2 + s * 5 + k) < 0.3;
+      if (made(m, 'mine_lamp', x, y + 0.026, -1.42, 6 * R(seed + k + s), [0.9, 0.9, 0.9])) continue;
       m.box(x, y + 0.06, -1.42, 0.13, 0.07, 0.13, IRON, 0.4);
-      m.box(x, y + 0.18, -1.42, 0.09, 0.17, 0.09, R(seed * 2 + s * 5 + k) < 0.3 ? FLAME : 0x4a4a40, 0.3);
+      m.box(x, y + 0.18, -1.42, 0.09, 0.17, 0.09, lit ? FLAME : 0x4a4a40, 0.3);
       m.box(x, y + 0.29, -1.42, 0.12, 0.05, 0.12, BRASS, 0.7);
     }
   }
@@ -402,6 +407,10 @@ function lampRoom(d: Dresser, m: MeshBuilder, w: number, h: number, seed: number
     if (R(seed + i * 5.5) < 0.45) continue;
     m.box(-w / 2 + 0.1, 1.25 + Math.floor(i / 5) * 0.2, -1.2 + (i % 5) * 0.2, 0.02, 0.08, 0.08, BRASS, 0.8);
   }
+  // (and the shift before's count, chalked where the paint has gone)
+  m.push().translate(w / 2 - 0.03, 0, -0.8).rotate(0, -Math.PI / 2, 0);
+  chalkTally(m, -0.3, 1.75, 0.02, 34, 1.1);
+  m.pop();
   // the half door, a can of lamp oil, a funnel
   boards(m, -w / 2 + 0.1, w / 2 - 0.1, 0, 1.05, WOOD.green, seed + 3, 0.28);
   tbox(m, 0, 1.08, -0.02, w - 0.1, 0.06, 0.3, shade(PLANK, 1.05));
@@ -426,15 +435,14 @@ function companyStore(d: Dresser, m: MeshBuilder, W: number, h: number, seed: nu
   for (let s = 0; s < 4; s++) {
     const y = 0.5 + s * 0.56;
     tbox(m, 0, y, -2.3, W - 0.2, 0.05, 0.36, shade(PLANK, 0.8));
-    let x = -W / 2 + 0.25;
-    for (let k = 0; x < W / 2 - 0.4; k++) {
-      const r = R(seed + s * 17.3 + k * 3.1);
-      const w = 0.14 + 0.24 * R(seed + s * 5.9 + k * 7.7);
-      const gh = 0.14 + 0.3 * R(seed + s * 9.1 + k * 1.3);
-      const col: Col = r < 0.25 ? pick(CLOTH, R(k * 3.3 + s)) : r < 0.45 ? 0xb8a070 : r < 0.65 ? 0x8a8f94 : r < 0.82 ? 0x8c2a22 : 0x3d5a5e;
-      if (r > 0.07) m.box(x + w / 2, y + 0.025 + gh / 2, -2.3 + (R(k * 1.1 + s) - 0.5) * 0.08, w, gh, 0.22, col, r > 0.45 ? 0.45 : 0);
-      x += w + 0.04 + 0.12 * R(k * 3.7 + s * 2.1);
+    // (what sells: heavy at the foot, tins and jars at the eye, cloth and boots' boxes over them)
+    const n = 4;
+    const w = (W - 0.5) / n;
+    for (let k = 0; k < n; k++) {
+      const kind = ([['sacks', 'boxes', 'sacks', 'boxes'], ['tins', 'jars', 'tins', 'bottles'], ['jars', 'tins', 'ammo', 'tins'], ['cloth', 'boxes', 'cloth', 'boxes']] as const)[s]![k]!;
+      goods(m, -W / 2 + 0.25 + k * w, -W / 2 + 0.25 + (k + 1) * w - 0.05, y + 0.026, -2.13, kind, seed + s * 7 + k * 3, 0.42);
     }
+    for (let k = 1; k < n; k++) slab(m, -W / 2 + 0.22 + k * w, y + 0.28, -2.3, 0.035, 0.5, 0.33, shade(PLANK, 0.7), 'xXZ');
   }
   // the counter, with a flap at the left end
   m.push().translate(0, 0, -0.08);
@@ -446,16 +454,18 @@ function companyStore(d: Dresser, m: MeshBuilder, W: number, h: number, seed: nu
   d.packs.pin('job-lost-dog', dog.x, dog.y, dog.z, STAGING_YAW, 0.32, 0.05);
   tbox(m, -W / 2 + 1.02, 0.5, -0.3, 0.08, 1.0, 0.6, TIM_D);
   // on it: the scales, the ledger, a cash box, a jar of boiled sweets, a lamp
-  m.box(-0.9, 1.1, -0.3, 0.3, 0.06, 0.18, IRON, 0.4);
-  m.box(-0.9, 1.3, -0.3, 0.04, 0.4, 0.04, BRASS, 0.8);
-  m.box(-0.9, 1.5, -0.3, 0.56, 0.03, 0.03, BRASS, 0.8);
-  for (const s of [-1, 1]) m.cyl(-0.9 + s * 0.26, 1.34, 1.36, -0.3, 0.1, 0.1, 6, BRASS, 0.8);
-  m.push().translate(0.2, 1.08, -0.28).rotate(0, 0.25, 0);
-  m.box(0, 0.02, 0, 0.5, 0.04, 0.36, 0x3a2a22, 0);
-  m.box(0, 0.045, 0, 0.46, 0.02, 0.32, 0xe0d6bc, 0);
+  scales(m, -0.9, 1.066, -0.3);
+  ledger(m, 0.2, 1.066, -0.28, 0.25);
+  pencil(m, 0.5, 1.07, -0.2, 1.1);
+  drunk(m, 0.78, 1.066, -0.14, shade(PLANK, 1.08), 0.4, true);
+  // the cash box, its lid up, and the slate of who owes
+  slab(m, 1.16, 1.106, -0.4, 0.3, 0.08, 0.2, 0x3a4a4e, 'xXZz', 0.5);
+  slab(m, 1.16, 1.09, -0.4, 0.27, 0.01, 0.17, 0x1a1c1e, 'Y');
+  m.push().translate(1.16, 1.146, -0.5).rotate(-0.4, 0, 0);
+  slab(m, 0, 0.09, 0, 0.3, 0.18, 0.014, 0x3a4a4e, 'xXYyZz', 0.5);
   m.pop();
-  m.box(1.1, 1.14, -0.35, 0.3, 0.16, 0.2, 0x4a4e52, 0.5);
-  m.cyl(1.8, 1.07, 1.37, -0.3, 0.1, 0.1, 7, 0x9a5a4a, 0.7);
+  for (let i = 0; i < 6; i++) m.cyl(1.07 + (i % 3) * 0.07, 1.095, 1.104 + 0.012 * R(i * 3 + seed), -0.44 + Math.floor(i / 3) * 0.08, 0.017, 0.017, 7, i % 2 ? BRASS : 0xa8aab0, 0.8);
+  goods(m, 1.55, 2.05, 1.066, -0.3, 'jars', seed + 40, 0.4);
   lanternBody(m, 2.4, 1.28, -0.4, true, 0, 1, GLASS);
   // hung from the joists: lanterns, a coil of fuse, a side of bacon
   for (const x of [-1.9, 0.4, 2.2]) put(d, m, 'mn_bulb', x, h - 0.02, -0.75, 1.05);
@@ -777,12 +787,14 @@ function cookhouse(d: Dresser, FY: number): void {
         }
       }
       // ---- inside: the range, its pots, pans on a rail
-      m.box(1.7, 0.47, -3.0, 2.3, 0.86, 0.95, 0x1e1c1c, 0.4);
-      m.box(1.7, 0.92, -3.0, 2.45, 0.06, 1.05, 0x2a2828, 0.5);
-      for (const sx of [-1, 1]) m.box(1.7 + sx * 1.0, 0.03, -3.0, 0.12, 0.08, 0.8, IRON, 0.4);
-      m.box(1.15, 0.42, -2.51, 0.5, 0.3, 0.03, EMBER, 0);
-      m.box(1.15, 0.42, -2.5, 0.62, 0.42, 0.02, IRON, 0.4);
-      m.box(2.2, 0.5, -2.51, 0.7, 0.5, 0.03, 0x262424, 0.5);
+      if (!made(m, 'cook_range', 1.7, 0, -3.0, 0)) {
+        m.box(1.7, 0.47, -3.0, 2.3, 0.86, 0.95, 0x1e1c1c, 0.4);
+        m.box(1.7, 0.92, -3.0, 2.45, 0.06, 1.05, 0x2a2828, 0.5);
+        for (const sx of [-1, 1]) m.box(1.7 + sx * 1.0, 0.03, -3.0, 0.12, 0.08, 0.8, IRON, 0.4);
+        m.box(1.15, 0.42, -2.51, 0.5, 0.3, 0.03, EMBER, 0);
+        m.box(1.15, 0.42, -2.5, 0.62, 0.42, 0.02, IRON, 0.4);
+        m.box(2.2, 0.5, -2.51, 0.7, 0.5, 0.03, 0x262424, 0.5);
+      }
       if (!made(m, 'stockpot', 1.1, 0.95, -3.0, 0.35, [1.75, 1.7, 1.75])) m.cyl(1.1, 0.95, 1.4, -3.0, 0.34, 0.3, 8, 0x333336, 0.5);
       if (!made(m, 'stockpot', 1.8, 0.95, -2.85, -0.3, [1.15, 0.8, 1.15])) m.cyl(1.95, 0.95, 1.15, -2.85, 0.2, 0.2, 7, 0x4a4a4e, 0.5);
       coffeePot(m, 2.45, 0.95, -2.78, 2.6);
@@ -815,7 +827,7 @@ function cookhouse(d: Dresser, FY: number): void {
       for (let i = 0; i < pipe.length - 1; i++) {
         const a = pipe[i]!;
         const b = pipe[i + 1]!;
-        m.rod(a, b, 0.19, 0.19, 7, i % 2 ? 0x2a2725 : IRON, 0.35);
+        m.rod(a, b, 0.19, 0.19, i ? 7 : 12, i % 2 ? 0x2a2725 : IRON, 0.35);
         const n = Math.floor((b[1] - a[1]) / 2.3);
         for (let k = 0; k <= n; k++) {
           const t = n ? k / n : 0;

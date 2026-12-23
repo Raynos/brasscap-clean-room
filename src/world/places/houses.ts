@@ -10,8 +10,9 @@ import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { HATCH_Z, HOUSES, LADDERS, hatchX, type Ladder } from '../houses';
-import { lanternBody, made } from '../props/town';
-import { plates } from './furniture';
+import { crate as townCrate, lanternBody, made } from '../props/town';
+import { plates, turned } from './furniture';
+import { handCloth, sackOf } from './used';
 import type { KeepOut } from '../scatter';
 
 const TIM: Col = 0x5c4230;
@@ -65,41 +66,36 @@ function lantern(d: Dresser, m: MeshBuilder, x: number, y: number, z: number, wx
 }
 
 function crate(m: MeshBuilder, x: number, y: number, z: number, s = 0.7, yaw = 0, col: Col = PLANK): void {
-  m.push().translate(x, y, z).rotate(0, yaw, 0);
-  m.box(0, s / 2, 0, s, s, s, shade(col, 0.9), 0);
-  for (const sx of [-1, 1]) m.box(sx * (s / 2 - 0.04), s / 2, 0, 0.07, s + 0.03, s + 0.03, shade(col, 0.7), 0);
-  m.box(0, s / 2, 0, s + 0.03, 0.08, s + 0.03, shade(col, 0.7), 0);
-  m.pop();
+  townCrate(m, x, z, y, s, yaw, col);
 }
 
 function keg(m: MeshBuilder, x: number, y: number, z: number, s = 1, red = false): void {
+  if (made(m, 'keg', x, y, z, x * 5 + z, [1.72 * s, 1.35 * s, 1.72 * s], red ? [1.25, 0.5, 0.42] : undefined)) return;
   m.cyl(x, y, y + 0.3 * s, z, 0.25 * s, 0.31 * s, 8, shade(red ? 0x8a3226 : TIM, 0.95), 0);
   m.cyl(x, y + 0.3 * s, y + 0.6 * s, z, 0.31 * s, 0.25 * s, 8, shade(red ? 0x8a3226 : TIM, 1.05), 0);
   for (const yy of [0.1, 0.5]) m.cyl(x, y + yy * s, y + (yy + 0.04) * s, z, 0.305 * s, 0.305 * s, 8, IRON, 0.4);
 }
 
 function sack(m: MeshBuilder, x: number, y: number, z: number, yaw = 0): void {
+  if (sackOf(m, x, y, z, yaw, 0x9a8258, 1.05, true)) return;
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.blob(0, 0.16, 0, 0.42, 0.17, 0.26, 6, 3, 0x86704a, 0);
   m.pop();
 }
 
 function pot(m: MeshBuilder, x: number, y: number, z: number, s = 1, col: Col = CLAY): void {
-  m.cyl(x, y, y + 0.22 * s, z, 0.12 * s, 0.24 * s, 8, col, 0);
-  m.cyl(x, y + 0.22 * s, y + 0.4 * s, z, 0.24 * s, 0.14 * s, 8, shade(col, 1.08), 0);
-  m.cyl(x, y + 0.4 * s, y + 0.46 * s, z, 0.14 * s, 0.17 * s, 8, shade(col, 0.9), 0);
-  m.box(x, y + 0.26 * s, z + 0.235 * s, 0.2 * s, 0.03, 0.01, 0x2a1c16, 0);
+  // (coiled and scraped, a painted line round its shoulder, the smoke of its firing up one side)
+  const [ink, k] = [shade(col, 0.4), 0.9 + 0.2 * hash1(x * 7 + z * 3)];
+  const c = shade(col, k);
+  m.push().translate(x, y, z).rotate(0, x * 5, 0).scale(s);
+  turned(m, [[0.11, 0, shade(c, 0.6)], [0.17, 0.05, shade(c, 0.8)], [0.228, 0.15], [0.24, 0.22], [0.232, 0.262, shade(c, 1.05)], [0.23, 0.264, ink], [0.222, 0.29, ink], [0.221, 0.292, shade(c, 1.08)], [0.19, 0.35, shade(c, 1.1)], [0.14, 0.4, shade(c, 1.04)], [0.142, 0.43], [0.172, 0.462, shade(c, 1.2)], [0.158, 0.464, shade(c, 0.8)], [0.13, 0.42, shade(c, 0.24)]], 14, c, 0.1);
+  m.pop();
 }
 
 /** The Tin Hand's rag: grey cloth, a black hand on it, hung from (x, y, z) facing local +z. */
 function rag(m: MeshBuilder, x: number, y: number, z: number, w = 1, h = 1.6): void {
   tbox(m, x, y, z, w + 0.24, 0.05, 0.05, TIM_D);
-  m.box(x, y - h / 2, z, w, h, 0.03, RAG, 0);
-  // palm and fingers
-  m.box(x, y - h * 0.62, z + 0.02, 0.34 * w, 0.3 * w, 0.02, DARK, 0);
-  for (let i = 0; i < 4; i++) m.box(x - 0.13 * w + i * 0.087 * w, y - h * 0.62 + 0.27 * w - 0.03 * Math.abs(i - 1.5) * w, z + 0.02, 0.06 * w, 0.26 * w, 0.02, DARK, 0);
-  m.box(x + 0.21 * w, y - h * 0.62 + 0.02, z + 0.02, 0.14 * w, 0.07 * w, 0.02, DARK, 0);
-  for (let i = 0; i < 3; i++) m.box(x - w / 2 + (i + 0.5) * (w / 3), y - h - 0.08 * (i % 2), z, w / 3 - 0.02, 0.2, 0.03, shade(RAG, 0.85), 0);
+  handCloth(m, x, y, z, w, h + 0.1, RAG, DARK, x * 2.3 + y * 1.7 + z);
 }
 
 function kinds(d: Dresser): void {

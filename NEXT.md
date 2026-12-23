@@ -162,12 +162,12 @@ command, `shoot.mjs trailer`, as `docs/media/README.md` says.
 node tools/media/shoot.mjs --url http://127.0.0.1:5203 all
 ```
 
-The loading pictures are the title camera's first frame:
+The loading pictures are the title camera's first frame, with Ada, Sato,
+Walt and Pim put in the street:
 
 ```sh
-Q='peace&fly=228,257.5,26,55&look=228,251,100'
-tools/look/base.sh "ld=$Q"       # then 1280x800 to public/loading-d.jpg
-tools/look/base.sh -p "ldp=$Q"   # then 540x1174 to public/loading-p.jpg
+node tools/look/title-still.mjs .shots/title d  # best of 8, 1280x800, to public/loading-d.jpg
+node tools/look/title-still.mjs .shots/title p  # best of 8, 540x1174, to public/loading-p.jpg
 ```
 
 ### Traps in the look loop

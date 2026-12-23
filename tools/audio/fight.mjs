@@ -36,7 +36,7 @@ const FIGHTS = {
       }
     },
   },
-  crowe: { boss: 'boss_crowe', step: ['mq12', 7], way: [[0.9, 5], [0.6, 12], [0.3, 14], [0, 8]], say: ['12.36', '12.34', '12.35'] },
+  crowe: { boss: 'boss_crowe', step: ['mq12', 7], way: [[0.9, 5], [0.6, 12], [0.35, 9], [0.15, 9], [0, 8]], say: ['12.36', '54.01', '12.34', '12.35'] },
 };
 let red = 0;
 for (const id of process.argv.slice(2).filter((a) => a !== '-v')) {

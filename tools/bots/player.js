@@ -384,6 +384,13 @@
     let on = { uid: -1, hp: 0, t: 0 };
     while (secs() - t0 < max && !g.state.dead) {
       await sleep(20); // every turn gives the page a frame, whatever below comes back at once
+      // (the Deacon goes down the well at his last third, and is not to be hurt till he is followed)
+      const well = g.rpg.interact.get('deacon_well');
+      if (well?.enabled?.()) {
+        await goto(well.pos, 2.4, { max: 40, until: () => picked()?.id === 'deacon_well' || !well.enabled() });
+        await press((x) => x.id === 'deacon_well');
+        continue;
+      }
       const list = aggro()
         // (aboard, the ones two cars off are for when he gets there)
         .filter((m) => m.def.boss || !g.train.riding || g.train.speed < 3 || m.wpos.distanceTo(pl()) < 12)
@@ -1093,6 +1100,7 @@
       if (!(await useProp(`extras:act:${act}`))) return false;
       await sleep(600);
       for (let t = 0; t < 1200 && A.run && at(id) === oi; t++) {
+        still(); // (whatever pressed the post may still lean on the stick, and he walked off the line)
         if (g.combat.stance !== 'gun' && t % 8 === 0) hands.tap('ranged');
         const e = g.gfx.camera.position;
         const b = A.run.targets.filter((x) => !x.hit).sort((p, q) => flat(p, pl()) - flat(q, pl()))[0];
@@ -1375,6 +1383,8 @@
           const asked = secs();
           for (let t = 0; t < 700 && at(id) === oi; t++) {
             await scenes();
+            // (whoever leads the way has gone on: after them)
+            if (n && !g.story.director.scene && flat(n.pos, pl()) > 3.5) await goto(() => ({ x: n.pos.x, y: n.pos.y, z: n.pos.z }), 2.5, { max: 60, until: () => g.story.director.scene });
             if (!g.story.director.scene && secs() - asked > 15) {
               const m = g.mobs.list.filter((x) => x.aggro && !x.dead).map((x) => `${x.def.id} ${f0(x.wpos.distanceTo(pl()))} m`);
               stall(`${key} will not start (${g.player.mode}, ${g.player.grounded ? 'standing' : 'off the ground'}, panel ${g.rpg.panels.isOpen}, after me: ${m.join(', ') || 'nobody'})`);
@@ -1497,7 +1507,7 @@
         if (id !== 'mq01') await dress();
         if (id !== 'mq01' && !g.state.dead && !aggro().length) await provision();
         const oi = at(id);
-        if (g.train.riding && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
+        if (g.train.riding && !g.story.opening.on && (s !== 'active' || !(['mq08', 'mq13'].includes(id) || key === 'mq12.2'))) await leaveTrain();
         if (s === 'active') await step(id, oi, def.objectives[oi]);
         else if (s === 'available') await talk(def.giver);
         else if (s === 'ready' && def.turnIn !== 'auto') await talk(def.turnIn);

@@ -1,5 +1,6 @@
 # Main Street: what stands where the buildings meet bare dirt, and out in front of them.
 import math
+import random
 
 from kit import *
 from shapes import *
@@ -570,93 +571,6 @@ def milk_can(k):
             k.tube([(sx * 0.13, 0.47, 0), (sx * 0.2, 0.49, 0), (sx * 0.2, 0.4, 0), (sx * 0.168, 0.37, 0)], 0.009, None, 5 if k.lod == 0 else 3, 'iron', 0x6A6864, 0.45)
 
 
-# --------------------------------------------------------------- what is cooked in
-POT = 0x34322F
-
-
-@piece('skillet')
-def skillet(k):
-    """A cast frying pan, its handle along +x with an eye to hang it by."""
-    k.dust = 0
-    n = (18, 10, 7)[k.lod]
-    IN, RUB = 0x1E1C1B, 0x4A4642
-    if k.lod == 2:
-        k.lathe([(0.12, 0), (0.165, 0.05), (0.13, 0.016), (0, 0.016)], n, 'iron', POT, 0.4, 40, cap0=True, cols=[POT, IN, IN])
-        k.box(0.255, 0.04, 0, 0.2, 0.012, 0.034, POT, 'iron', 0.4)
-        return
-    k.lathe([(0.12, 0), (0.128, 0.004), (0.158, 0.046), (0.166, 0.05), (0.166, 0.056), (0.156, 0.056), (0.128, 0.013), (0, 0.012)] if k.lod == 0 else [(0.124, 0), (0.165, 0.054), (0.154, 0.054), (0.126, 0.013), (0, 0.012)], n, 'iron', POT, 0.45, 40, cap0=True,
-            cols=[POT, POT, RUB, RUB, RUB, IN, IN] if k.lod == 0 else [POT, RUB, IN, IN])
-    # the handle: narrow at the neck, broad at the end, and the eye
-    x = [0.15, 0.2, 0.29, 0.335] if k.lod == 0 else [0.15, 0.335]
-    w = [0.026, 0.013, 0.019, 0.022] if k.lod == 0 else [0.018, 0.022]
-    y = [0.046, 0.05, 0.058, 0.06] if k.lod == 0 else [0.047, 0.06]
-    pts, faces = [], []
-    for a, b, c in zip(x, w, y):
-        pts += [(a, c - 0.006, -b), (a, c - 0.006, b), (a, c + 0.006, b * 0.8), (a, c + 0.006, -b * 0.8)]
-    for i in range(len(x) - 1):
-        for j in range(4):
-            q = (j + 1) % 4
-            faces.append((i * 4 + j, i * 4 + q, i * 4 + 4 + q, i * 4 + 4 + j)[::-1])
-    k.mesh(pts, faces, 'iron', POT, 0.45, limit=40)
-    k.tube([(0.352 + 0.02 * math.cos(i / 6 * math.tau), 0.06, 0.02 * math.sin(i / 6 * math.tau)) for i in range(6)], 0.008, None, 4 if k.lod == 0 else 3, 'iron', POT, 0.45, closed=True)
-
-
-@piece('stockpot')
-def stockpot(k):
-    """A lidded pot, two ears at its shoulder, a knob on the lid. Drawn for 0.24 m high; it is scaled up and down."""
-    k.dust = 0
-    n = (20, 11, 7)[k.lod]
-    LID, SOOT = 0x46423E, 0x1D1B1A
-    if k.lod == 2:
-        k.lathe([(0.155, 0), (0.168, 0.2), (0.176, 0.215), (0.03, 0.245), (0.03, 0.27), (0, 0.27)], n, 'iron', POT, 0.45, 46, cols=[POT, LID, LID, LID, LID])
-        return
-    body = [(0.145, 0), (0.158, 0.012), (0.164, 0.06), (0.166, 0.196), (0.175, 0.204), (0.175, 0.211)] if k.lod == 0 else [(0.152, 0), (0.166, 0.196), (0.175, 0.209)]
-    k.lathe(body, n, 'iron', POT, 0.45, 40, cols=[SOOT, SOOT, POT, POT, LID] if k.lod == 0 else [POT, LID])
-    lid = [(0.178, 0.211), (0.178, 0.219), (0.15, 0.226), (0.06, 0.24), (0.0, 0.243)] if k.lod == 0 else [(0.178, 0.209), (0.172, 0.22), (0, 0.243)]
-    k.lathe(lid, n, 'iron', LID, 0.55, 40)
-    k.lathe([(0.012, 0.24), (0.012, 0.252), (0.024, 0.258), (0.024, 0.268), (0, 0.273)] if k.lod == 0 else [(0.016, 0.24), (0.024, 0.262), (0, 0.273)], 8 if k.lod == 0 else 5, 'iron', SOOT, 0.5, 45)
-    for sx in (-1, 1):
-        k.tube([(sx * 0.162, 0.165, -0.045), (sx * 0.2, 0.175, -0.04), (sx * 0.212, 0.178, 0), (sx * 0.2, 0.175, 0.04), (sx * 0.162, 0.165, 0.045)] if k.lod == 0 else [(sx * 0.162, 0.165, -0.045), (sx * 0.21, 0.177, 0), (sx * 0.162, 0.165, 0.045)], 0.009, None, 5 if k.lod == 0 else 3, 'iron', SOOT, 0.45)
-
-
-@piece('stew_pot', seed=9)
-def stew_pot(k):
-    """A belly pot on three stub feet, its bail standing up to the hook at 0.49 m, stew in it."""
-    k.dust = 0
-    n = (18, 10, 7)[k.lod]
-    SOOT, RIM, STEW = 0x1B1918, 0x3D3935, 0x8A4A22
-    prof = [(0.1, 0.03), (0.2, 0.06), (0.275, 0.14), (0.295, 0.22), (0.27, 0.3), (0.262, 0.32), (0.292, 0.35), (0.292, 0.36), (0.268, 0.36), (0.25, 0.32)]
-    cols = [SOOT] * 4 + [POT, POT, RIM, RIM, RIM]
-    if k.lod:
-        prof, cols = [(0.13, 0.03), (0.285, 0.16), (0.265, 0.31), (0.292, 0.355), (0.255, 0.33)], [SOOT, SOOT, POT, RIM]
-    k.lathe(prof, n, 'iron', POT, 0.35, 42, cap0=True, cols=cols)
-    k.lathe([(0.256, 0.328), (0, 0.332)], n, 'cloth', STEW, 0.35)
-    arc = 9 if k.lod == 0 else 5 if k.lod == 1 else 3
-    k.tube([(math.cos(i / (arc - 1) * math.pi) * 0.285, 0.33 + math.sin(i / (arc - 1) * math.pi) * 0.155, 0) for i in range(arc)], 0.008, None, 5 if k.lod == 0 else 3, 'iron', RIM, 0.45)
-    if k.lod == 2:
-        return
-    for i in range(3):
-        a = i / 3 * math.tau + 0.4
-        k.tube([(math.cos(a) * 0.17, 0.07, math.sin(a) * 0.17), (math.cos(a) * 0.2, 0.0, math.sin(a) * 0.2)], 0.028, 0.018, 5 if k.lod == 0 else 3, 'iron', SOOT, 0.3)
-    if k.lod == 0:
-        for i, c in enumerate((0xC27A34, 0xA8693A, 0xCFA257, 0x6E3A1E, 0xC27A34, 0x7F8A46)):
-            a, r_ = i * 1.9, 0.07 + 0.026 * i
-            k.box(math.cos(a) * r_, 0.334, math.sin(a) * r_, 0.05, 0.024, 0.042, c, 'cloth', 0.3, ch=0.009)
-
-
-@piece('tin_plate')
-def tin_plate(k):
-    """One tin plate, 26 cm: a stack is four of them 22 mm apart."""
-    k.dust = 0
-    n = (16, 10, 7)[k.lod]
-    T, W = 0x9A9EA2, 0xB4B7B8
-    if k.lod == 2:
-        k.lathe([(0.08, 0), (0.13, 0.02), (0, 0.006)], n, 'iron', T, 0.6, 40)
-        return
-    k.lathe([(0.084, 0), (0.1, 0.012), (0.13, 0.019), (0.131, 0.023), (0.1, 0.017), (0.082, 0.005), (0, 0.004)] if k.lod == 0 else [(0.086, 0), (0.131, 0.02), (0.09, 0.007), (0, 0.005)], n, 'iron', T, 0.62, 40,
-            cols=[T, T, W, W, T, T] if k.lod == 0 else [T, W, T])
-
-
 # --------------------------------------------------------------- what grows or blows in
 @piece('weeds', seed=12)
 def weeds(k):
@@ -694,3 +608,152 @@ def tumbleweed(k):
             s = ax * w * (1.25 - t)
             rows.append([q - s, q + s])
         k.sheet(rows, 'leaf', k.rnd.choice([0xB89664, 0xA08050, 0xC8A878]))
+
+
+# --------------------------------------------------------------- a camp's fire
+RIVER = (0x8E7F72, 0xA39488, 0x74706E, 0xA88A74, 0x7E685C, 0x968C84)
+CHAR, BARK_, ASH = 0x17120F, 0x5E4433, 0x8F867C
+
+
+def river_stone(k, i, x, z, w, h, d, ry, sunk=0.4):
+    """Rounded by water, no two alike, bedded in the dirt, black on the side that looks at the fire (the middle of the piece)."""
+    rnd = random.Random(i * 77 + 5)
+    n = (8, 6, 4)[k.lod]
+    ts = ((-0.4, 0.2, 0.66, 0.93), (-0.4, 0.66), (-0.4, 0.68))[k.lod]
+    e = rnd.uniform(1.9, 2.9)
+    # (worn uneven: a long side and a blunt one, the crown off its middle)
+    wob = [1 + 0.13 * math.sin(q / 8 * math.tau * 2 + i) + rnd.uniform(-0.09, 0.09) for q in range(8)]
+    lean = (rnd.uniform(-0.3, 0.3), rnd.uniform(-0.3, 0.3))
+    off = (rnd.uniform(-0.12, 0.12) * w, rnd.uniform(-0.1, 0.1) * d)
+    R = math.hypot(x, z) or 1
+    pts, tone = [], []
+    c, s = math.cos(ry), math.sin(ry)
+    for t in ts:
+        q = (1 - abs(t) ** e) ** (1 / e)
+        for j in range(n):
+            a = (j + 0.5 * (i % 2)) / n * math.tau
+            r_ = q * wob[j * 8 // n] * (1 + (rnd.uniform(-0.06, 0.06) if k.lod == 0 else 0))
+            u, v = math.cos(a) * w / 2 * r_ + off[0] * t, math.sin(a) * d / 2 * r_ + off[1] * t
+            px, pz = u * c + v * s, -u * s + v * c
+            y = (t * 0.5 + 0.5 - sunk) * h + (px * lean[0] + pz * lean[1]) * (0.4 + 0.6 * max(0, t))
+            pts.append((x + px, max(y, -0.07), z + pz))
+            face = -(px * x + pz * z) / (R * max(1e-6, math.hypot(px, pz)))
+            f = min(1.0, max(0.0, 0.4 + 0.75 * face + rnd.uniform(-0.1, 0.1)))
+            tone.append(1.12 - 1.07 * f * f * (3 - 2 * f))
+    faces, tones = [], []
+    m = len(ts)
+    for r_ in range(m - 1):
+        for j in range(n):
+            q = (j + 1) % n
+            f = (r_ * n + q, r_ * n + j, r_ * n + n + j, r_ * n + n + q)
+            faces.append(f)
+            tones.append(tuple(tone[e_] for e_ in f))
+    top = tuple((m - 1) * n + j for j in range(n))[::-1]
+    faces.append(top)
+    tones.append(tuple(tone[e_] for e_ in top))
+    k.mesh(pts, faces, 'stone', RIVER[i % len(RIVER)], 0.05, limit=62, tones=tones)
+
+
+def ash_bed(k):
+    """Trodden earth, a ring of black, grey ash heaped in the middle: no edge in it."""
+    rnd = random.Random(8)
+    n = (13, 9, 6)[k.lod]
+    rings = ((0.52, -0.05, 0.5), (0.41, 0.012, 0.1), (0.27, 0.022, 0.16), (0.15, 0.042, 0.75)) if k.lod < 2 else ((0.5, -0.05, 0.4), (0.38, 0.016, 0.12))
+    pts, tone = [], []
+    for r_, y, t in rings:
+        for q in range(n):
+            a, w = q / n * math.tau, rnd.uniform(0.86, 1.12)
+            pts.append((math.cos(a) * r_ * w, y, math.sin(a) * r_ * w))
+            tone.append(t * rnd.uniform(0.75, 1.25))
+    pts.append((0, 0.05, 0))
+    tone.append(1.0 if k.lod < 2 else 0.4)
+    faces = [(j * n + q, j * n + n + q, j * n + n + (q + 1) % n, j * n + (q + 1) % n) for j in range(len(rings) - 1) for q in range(n)]
+    faces += [((len(rings) - 1) * n + q, len(pts) - 1, (len(rings) - 1) * n + (q + 1) % n) for q in range(n)]
+    k.mesh(pts, faces, 'dirt', 0x8A7A6E, 0, limit=88, tones=[tuple(tone[e] for e in f) for f in faces])
+
+
+@piece('fire_stones', seed=31)
+def fire_stones(k):
+    """River stones round a bed of ash, no two of a size, half sunk. 0.52 m to the middle of a stone."""
+    k.dust, k.dust_h, k.dust_top, k.ao = 0.04, 0.05, 0.02, 0.7
+    rnd = random.Random(12)
+    a, i = 0.2, 0
+    sizes = (0.27, 0.19, 0.23, 0.3, 0.17, 0.25, 0.21, 0.28, 0.18, 0.24, 0.22)
+    gap = (math.tau - sum(s / 0.52 for s in sizes)) / len(sizes)
+    for w in sizes:
+        a += w / 0.52 / 2
+        r_ = 0.52 + rnd.uniform(-0.03, 0.045)
+        river_stone(k, i, math.cos(a) * r_, -math.sin(a) * r_, w * 1.04, w * rnd.uniform(0.62, 0.92), rnd.uniform(0.16, 0.23), a + math.pi / 2 + rnd.uniform(-0.25, 0.25), rnd.uniform(0.34, 0.46))
+        a += w / 0.52 / 2 + gap
+        i += 1
+    if k.lod == 0:
+        # one that rolled out, and two small ones wedged behind
+        for x, z, w in ((0.78, 0.2, 0.13), (-0.42, 0.56, 0.1), (0.1, -0.71, 0.11)):
+            river_stone(k, i, x, z, w, w * 0.7, w * 0.85, i * 1.3, 0.35)
+            i += 1
+    ash_bed(k)
+
+
+def burnt_log(k, i, a, b, r0, r1, burn):
+    """A stick with its bark on where `burn` is 1, burnt to charcoal where it is 0: one number for each ring along it."""
+    rnd = random.Random(i * 13 + 3)
+    n = (7, 5, 3)[k.lod]
+    m = len(burn) - 1
+    a, b = v3(*a), v3(*b)
+    d = norm(b - a)
+    s = norm(np.cross(d, v3(0, 1, 0)))
+    t = np.cross(d, s)
+    wob = [1 + rnd.uniform(-0.12, 0.12) for _ in range(n)]
+    pts, tone = [], []
+    for j, live_ in enumerate(burn):
+        f = j / m
+        # (char shrinks, and unevenly; it is cracked across, so no two corners are one black)
+        o = a + (b - a) * f + v3(0, 0.014 * math.sin(f * math.pi), 0)
+        for q in range(n):
+            r_ = (r0 + (r1 - r0) * f) * wob[q] * (1 if live_ > 0.8 else rnd.uniform(0.8, 1.03))
+            pts.append(o + (s * math.cos(q / n * math.tau) + t * math.sin(q / n * math.tau)) * r_)
+            tone.append(0.07 + 0.95 * live_ * live_ + (rnd.uniform(0, 0.09) if live_ < 0.5 else 0))
+    faces = [(j * n + q, j * n + (q + 1) % n, j * n + n + (q + 1) % n, j * n + n + q) for j in range(m) for q in range(n)]
+    tones = [tuple(tone[e] for e in f) for f in faces]
+    ends = [tuple(range(n))[::-1], tuple(m * n + q for q in range(n))]
+    k.mesh(pts, faces + ends, 'wood', BARK_, 0.02, axis=d, limit=50, tones=tones + [None, None],
+           cols=[None] * len(faces) + [col(0xB08E62 if burn[0] > 0.8 else CHAR), col(0x8A8078 if burn[-1] < 0.5 else 0xB08E62)])
+
+
+@piece('fire_logs', seed=32)
+def fire_logs(k):
+    """What has been burning: one log across and nearly through, one that burnt in two, two pushed in from the side."""
+    k.dust, k.dust_top, k.ao = 0.03, 0.02, 0.6
+    cut = (lambda q: q) if k.lod == 0 else (lambda q: (q[0], q[len(q) // 2], q[-1])) if k.lod == 1 else (lambda q: (q[len(q) // 2],) * 2)
+    burnt_log(k, 0, (-0.46, 0.08, 0.08), (0.42, 0.18, -0.09), 0.074, 0.06, cut((1, 0.9, 0.2, 0, 0.1, 0.55)))
+    burnt_log(k, 1, (0.14, 0.09, 0.46), (0.03, 0.19, 0.06), 0.068, 0.026, cut((1, 0.85, 0.1, 0)))
+    burnt_log(k, 2, (-0.2, 0.08, -0.45), (-0.04, 0.13, -0.1), 0.064, 0.02, cut((1, 0.7, 0)))
+    if k.lod < 2:
+        burnt_log(k, 3, (0.45, 0.09, 0.25), (0.06, 0.24, 0.0), 0.058, 0.028, cut((1, 0.9, 0.15, 0)))
+        # the end that fell off, outside the heat
+        burnt_log(k, 4, (-0.38, 0.055, 0.28), (-0.17, 0.06, 0.39), 0.05, 0.034, cut((1, 0.8, 0)))
+
+
+@piece('fire_coals', seed=33)
+def fire_coals(k):
+    """The live bed under the logs: lumps, white-hot in the middle."""
+    k.ground = False
+    hot = lambda f: tuple(a + (b - a) * f for a, b in zip((6.4, 2.5, 0.5), (1.5, 0.22, 0.03)))
+    if k.lod == 2:
+        p = k.lathe([(0.23, 0.02), (0.13, 0.1), (0, 0.125)], 6, 'glass', 0xFFFFFF, 0, 88)
+        p.vcol = [hot(1.0)] * 6 + [hot(0.35)] * 6 + [hot(0)] * 6
+        p.f = [(f[0], False, None, None) for f in p.f]
+        p.col, p.glow, p.keep = v3(1, 1, 1), 1.0, True
+        return
+    rnd = random.Random(4)
+    for i in range(17 if k.lod == 0 else 8):
+        f = math.sqrt((i + 0.4) / (17 if k.lod == 0 else 8))
+        a = i * 2.4
+        w = rnd.uniform(0.055, 0.085) * (1 if k.lod == 0 else 1.5) * (1.1 - 0.35 * f)
+        with k.at(math.cos(a) * 0.23 * f, 0.045 + 0.075 * (1 - f), math.sin(a) * 0.23 * f, ry=rnd.uniform(0, 3), rx=rnd.uniform(-0.6, 0.6), rz=rnd.uniform(-0.6, 0.6)):
+            X, Y, Z = w / 2, w * 0.36, w * 0.4
+            pts = [(-X, -Y, Z), (X, -Y, Z), (X, -Y, -Z), (-X, -Y, -Z), (-X * 0.8, Y, Z * 0.75), (X * 0.75, Y, Z * 0.8), (X * 0.8, Y, -Z * 0.7), (-X * 0.75, Y, -Z * 0.8)]
+            p = k.mesh(pts, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7), (4, 5, 6, 7)], 'glass', 0xFFFFFF, 0, limit=20)
+            g = min(1.0, max(0.0, f + rnd.uniform(-0.25, 0.2)))
+            p.vcol = [hot(min(1, g + 0.25))] * 4 + [hot(g)] * 4
+            p.col, p.glow, p.keep = v3(1, 1, 1), 1.0, True

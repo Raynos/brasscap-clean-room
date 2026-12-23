@@ -66,6 +66,9 @@ const _up = new THREE.Vector3(0, 1, 0);
 const _quat = { x: 0, y: 0, z: 0, w: 1 };
 const _t3 = { x: 0, y: 0, z: 0 };
 
+/** How far off the train is, at most, when somebody wakes at Underhalt to get aboard again, metres. */
+const BACK_FROM = 170;
+
 export class Train implements System {
   readonly vehicles: Vehicle[] = [];
   readonly path: Path;
@@ -222,7 +225,11 @@ export class Train implements System {
     };
     bus.on('train:left', returnForRider);
     bus.on('player:died', returnForRider);
-    bus.on('player:respawned', returnForRider);
+    bus.on('player:respawned', () => {
+      returnForRider();
+      // (he wakes on that platform, and nobody there sees a lap of the canyon: she is in the tunnel already)
+      if (this.returning && !this.scripted && this.wrap(this.underhaltB - this.s) > BACK_FROM) this.jump(this.wrap(this.underhaltB - BACK_FROM));
+    });
     // the headlamp's beam: a cone of lit dust ahead of the pilot
     const cone = new THREE.ConeGeometry(3.4, 30, 18, 1, true);
     cone.translate(0, -15, 0);
@@ -575,10 +582,11 @@ export class Train implements System {
       ty = deck.y + 0.05;
       tx = Math.sign(_v.x) * 0.55;
       tz = this.clearZ(v, deck, tx, _v.z);
-    } else if (v.model.kind === 'boxcar') {
-      // nothing to stand on but the roof
-      tz = THREE.MathUtils.clamp(_v.z, deck.minZ + 0.8, deck.maxZ - 0.8);
-      ty = deck.y + 0.05;
+    } else if (v.model.kind === 'boxcar' || (v.model.kind !== 'loco' && this.underhaltStep() === 'hunt')) {
+      // nothing to stand on but the roof (and she is fought from the roofs: from the coach's end there is its wall to see, and a passenger's hat)
+      const top = v.model.decks[0]!;
+      tz = THREE.MathUtils.clamp(_v.z, top.minZ + 0.8, top.maxZ - 0.8);
+      ty = top.y + 0.05;
     } else if (v.model.kind !== 'loco') {
       // the nearer end platform
       let best = Infinity;

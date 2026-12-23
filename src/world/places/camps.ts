@@ -14,6 +14,7 @@ import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, made, trough } from '../props/town';
 import { coffeePot, cup, hungPan, plates } from './furniture';
+import { bottle, foldedBlanket, groundBed, powderKeg, ropeCoil, ropeWrap, sitLog, spurBox, tiedSack } from './used';
 import { stoneChimney } from './homestead';
 import { shed } from './ranches';
 
@@ -63,7 +64,7 @@ function sagPts(a: V3, b: V3, sag: number, n: number): V3[] {
 
 /** A rope lashing round a joint. */
 function lash(m: MeshBuilder, x: number, y: number, z: number, r = 0.15, h = 0.16): void {
-  m.cyl(x, y - h / 2, y + h / 2, z, r, r, 5, ROPE, 0);
+  ropeWrap(m, x, y, z, r, h, ROPE);
 }
 
 /** A hanging lantern (glass, cap, bail) with its light; `lit` false for a cold one. */
@@ -306,13 +307,7 @@ function leanTo(m: MeshBuilder, col: Col, seed = 1, w = 3.4): void {
 
 /** A bedroll laid out along local z, pillow roll at the -z end. */
 function bedroll(m: MeshBuilder, x: number, z: number, yaw: number, col: Col, band: Col): void {
-  m.push().translate(x, 0, z).rotate(0, yaw, 0);
-  m.box(0, 0.05, 0.1, 0.72, 0.07, 1.7, col, 0);
-  m.box(0, 0.09, 0.45, 0.74, 0.03, 0.2, band, 0);
-  m.box(0, 0.09, -0.1, 0.74, 0.03, 0.08, band, 0);
-  m.rod([-0.36, 0.13, -0.88], [0.36, 0.13, -0.88], 0.13, 0.13, 6, shade(col, 0.8), 0);
-  for (const sx of [-0.2, 0.2]) m.rod([sx - 0.03, 0.13, -0.88], [sx + 0.03, 0.13, -0.88], 0.14, 0.14, 6, LEATHER, 0);
-  m.pop();
+  groundBed(m, x, 0, z, yaw, col, band, x * 3.3 + z * 1.9);
 }
 
 /** A stockman's saddle over a striped blanket, sitting on something at height y (spine along local x). */
@@ -402,17 +397,12 @@ function cookTripod(m: MeshBuilder): void {
 
 /** A log to sit on, along local x. */
 function logSeat(m: MeshBuilder, x: number, z: number, yaw: number, len = 1.9, r = 0.21): void {
-  m.push().translate(x, r * 0.8, z).rotate(0, yaw, 0);
-  m.rod([-len / 2, 0, 0], [len / 2, 0, 0], r, r * 0.92, 7, BARK, 0);
-  m.rod([-len / 2 - 0.01, 0, 0], [-len / 2 + 0.01, 0, 0], r * 0.86, r * 0.86, 7, CUT, 0);
-  m.rod([len / 2 - 0.01, 0, 0], [len / 2 + 0.01, 0, 0], r * 0.8, r * 0.8, 7, CUT, 0);
-  m.pop();
+  sitLog(m, x, z, yaw, len, r, BARK, CUT);
 }
 
 /** A sack of feed or flour, slumped. */
 function sack(m: MeshBuilder, x: number, z: number, y = 0, col: Col = 0xb8a57c, s = 1): void {
-  m.blob(x, y + 0.22 * s, z, 0.3 * s, 0.24 * s, 0.24 * s, 6, 2, col, 0);
-  m.cyl(x + 0.02, y + 0.4 * s, y + 0.52 * s, z, 0.07 * s, 0.11 * s, 5, shade(col, 0.85), 0);
+  tiedSack(m, x, y, z, col, s);
 }
 
 function hayBale(m: MeshBuilder, x: number, z: number, y: number, yaw: number): void {
@@ -426,18 +416,7 @@ function hayBale(m: MeshBuilder, x: number, z: number, y: number, yaw: number): 
 
 /** A coil of rope lying flat or hung (set `up` to stand it on edge). */
 function coil(m: MeshBuilder, x: number, y: number, z: number, r = 0.22, up = false, col: Col = ROPE): void {
-  m.push().translate(x, y, z);
-  if (up) m.rotate(Math.PI / 2, 0, 0);
-  for (let k = 0; k < 3; k++) {
-    const rr = r - k * 0.03;
-    const pts: V3[] = [];
-    for (let i = 0; i <= 8; i++) {
-      const a = (i / 8) * Math.PI * 2;
-      pts.push([Math.cos(a) * rr, k * 0.035, Math.sin(a) * rr]);
-    }
-    rope(m, pts, 0.022, shade(col, 0.9 + k * 0.08), 3);
-  }
-  m.pop();
+  ropeCoil(m, x, y, z, r, up, col);
 }
 
 // ====================================================================== wheels and wagons
@@ -830,12 +809,7 @@ function buildRosa(d: Dresser, keep: KeepOut[]): void {
 
   // ---- the fire: a ring of stones, the stew pot on its tripod, logs to sit on
   P(FX, FZ, 0.4, (m) => {
-    for (let i = 0; i < 11; i++) {
-      const a = (i / 11) * Math.PI * 2;
-      m.blob(Math.cos(a) * 0.82, 0.1, Math.sin(a) * 0.82, 0.2 + 0.06 * hash1(i * 5), 0.15, 0.17, 5, 2, i % 2 ? 0x7a655a : 0x645248, 0);
-    }
-    m.cyl(0, 0.01, 0.03, 0, 0.75, 0.75, 9, 0x2a2220, 0);
-    campfire(d, m, 0, 0);
+    campfire(d, m, 0, 0, 0, 1.5);
     cookTripod(m);
     // a coffee pot keeping warm on a flat stone, tin cups
     m.blob(1.15, 0.06, 0.5, 0.26, 0.08, 0.22, 6, 2, 0x6e5a50, 0);
@@ -936,9 +910,8 @@ function buildRosa(d: Dresser, keep: KeepOut[]): void {
       // a bench of goods in front: spurs box, a folded blanket, a quirt
       tbox(m, 0, 0.5, 0.75, 2.2, 0.06, 0.55, shade(PLANK, 0.92));
       for (const sx of [-0.95, 0.95]) crate(m, sx, 0.75, 0, 0.46, 0.1);
-      for (let i = 0; i < 4; i++) m.box(-0.6, 0.56 + i * 0.05, 0.75, 0.5, 0.05, 0.4, SERAPE[i]!, 0);
-      m.box(0.2, 0.6, 0.72, 0.36, 0.14, 0.26, 0x4a2a1e, 0.2);
-      m.cyl(0.2, 0.67, 0.69, 0.72, 0.07, 0.07, 6, 0xb9c0c4, 0.9);
+      for (let i = 0; i < 4; i++) foldedBlanket(m, -0.6, 0.53 + i * 0.053, 0.75, 0.5, 0.4, [0, 1, 0, 2, 0, 1, 0].map((k) => SERAPE[(k + i) % SERAPE.length]!), i);
+      spurBox(m, 0.2, 0.53, 0.72);
       coil(m, 0.78, 0.55, 0.78, 0.17, false, 0xb89a68);
     });
     d.solid(x, z, yaw, d.ground.heightAt(x, z), 0, 0.9, 0.3, 1.35, 0.9, 0.6);
@@ -1196,14 +1169,9 @@ function bottles(m: MeshBuilder, x: number, z: number, n: number, seed = 1, y = 
     const bx = x + rng.range(-0.35, 0.35);
     const bz = z + rng.range(-0.35, 0.35);
     const c = rng.pick([0x35523a, 0x6a3a22, 0x3a5a66, 0x7a6a3a]);
-    if (rng.chance(0.3)) {
-      const a = rng.next() * 6.28;
-      m.rod([bx, y + 0.045, bz], [bx + Math.cos(a) * 0.2, y + 0.045, bz + Math.sin(a) * 0.2], 0.045, 0.045, 5, c, 0.8);
-      m.rod([bx + Math.cos(a) * 0.2, y + 0.045, bz + Math.sin(a) * 0.2], [bx + Math.cos(a) * 0.3, y + 0.045, bz + Math.sin(a) * 0.3], 0.02, 0.018, 4, c, 0.8);
-    } else {
-      m.cyl(bx, y, y + 0.2, bz, 0.045, 0.045, 5, c, 0.8);
-      m.cyl(bx, y + 0.2, y + 0.31, bz, 0.04, 0.016, 5, c, 0.8);
-    }
+    const over = rng.chance(0.3);
+    if (over) rng.next(); // (keeps what follows where it was)
+    bottle(m, bx, y, bz, c, bx * 3.1 + bz * 7.7 + i, over);
   }
 }
 
@@ -1225,18 +1193,7 @@ function dynamiteCrate(m: MeshBuilder, x: number, z: number, y = 0, yaw = 0, ope
 function keg(m: MeshBuilder, x: number, z: number, y = 0, onSide = 0): void {
   m.push().translate(x, y, z);
   if (onSide) m.rotate(0, onSide, 0).translate(0, 0.25, 0).rotate(Math.PI / 2, 0, 0).translate(0, -0.28, 0);
-  m.loft(
-    [
-      { p: [0, 0, 0], rx: 0.2, rz: 0.2, col: shade(SOOT, 1.2) },
-      { p: [0, 0.2, 0], rx: 0.26, rz: 0.26, col: 0x3a302a },
-      { p: [0, 0.38, 0], rx: 0.26, rz: 0.26, col: 0x443830 },
-      { p: [0, 0.56, 0], rx: 0.2, rz: 0.2, col: shade(SOOT, 1.3) },
-    ],
-    7,
-  );
-  m.cyl(0, 0.25, 0.33, 0, 0.268, 0.268, 7, 0xb5302a, 0.1);
-  m.cyl(0, 0.08, 0.11, 0, 0.235, 0.24, 7, IRON, 0.4);
-  m.cyl(0, 0.46, 0.49, 0, 0.24, 0.235, 7, IRON, 0.4);
+  powderKeg(m, x * 5 + z);
   m.pop();
 }
 
@@ -1565,12 +1522,7 @@ function tinTent(d: Dresser, keep: KeepOut[], x: number, z: number, tx: number, 
 /** The fire the gang stands round: stones, a spit with a haunch on it, logs, empties. */
 function tinFire(d: Dresser, x: number, z: number, seed: number, site?: string): void {
   d.place(x, z, seed * 0.7, (m) => {
-    for (let i = 0; i < 10; i++) {
-      const a = (i / 10) * Math.PI * 2;
-      m.blob(Math.cos(a) * 0.8, 0.1, Math.sin(a) * 0.8, 0.2 + 0.05 * hash1(i * 5 + seed), 0.14, 0.17, 5, 2, i % 2 ? 0x5a4a44 : 0x463a36, 0);
-    }
-    m.cyl(0, 0.01, 0.03, 0, 0.74, 0.74, 9, 0x1c1614, 0);
-    campfire(d, m, 0, 0);
+    campfire(d, m, 0, 0, 0, 1.45);
     for (const sx of [-1, 1]) {
       m.rod([sx * 1.05, -0.2, 0.1], [sx * 1.05, 1.2, 0], 0.04, 0.035, 4, IRON, 0.3);
       m.rod([sx * 1.05, 1.1, 0], [sx * 1.12, 1.28, 0.08], 0.03, 0.02, 4, IRON, 0.3);

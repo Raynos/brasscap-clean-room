@@ -470,7 +470,7 @@ export class NpcActors {
         a.led = walkOver(a, PAST_WALT, () => -Math.PI / 2, () => (a.led = home));
       } else a.moveTo(spot.x, y, spot.z, spot.yaw, this.game);
       // a round at home only (a captive or a guest keeps still), and only along clear lines
-      if (place === a.def.poi) {
+      if (place === a.def.poi || place === 'sam_halt') { // (once it is all over Sam lives and works at the Halt)
         this.homes.set(a, { spot, y });
         a.setRound(this.clearRound(roundFor(a.def.id, spot), y));
       } else {

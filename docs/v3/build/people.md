@@ -1,88 +1,66 @@
-# How to use the workshop
+# People: what stands, what was measured, what is wrong, what is next
 
-For whoever makes a named person with `tools/people`. Each script says at its top
-what it does. This page has what they do not say. Licences: `licences.md`.
+How to make a person: `people-workshop.md`. A gang's parts: `people-parts.md`.
+Heroes' seven people: `choices/people/heroes.md`. Licences: `licences.md`.
 
-## Order of steps
+## What works
 
-`WORK` is the folder with the free heads (about 5 GB, never in git).
+- **The base is H** (Meta's MHR, Apache notice kept): 72 moves of the face, 45
+  body shapes, head and body from one source in several levels. M (MakeHuman,
+  CC0) is lighter in the flesh but head and body need more joining. F is the
+  fallback. No Epic data anywhere. I would ship H; everybody below is an H.
+- **In their own body and face:** the three drifters, Amos, Sam, Wen, Bess, Sato,
+  Jim, Wicks, Mags, Hester, Walt, June, Ignacio, Tobias, Agnes, Fitch, Doc, Rosa,
+  Odalys, Pim, the Deacon, Ma Hobb and one stranger.
+- **Known from across the street:** Walt's lasso, Ignacio's habit and cord,
+  Tobias's long duster with reins, Agnes's lamp and pick.
+- **Shirt collars** lie on the cloth (`laid_collar` in `tools/people/town.py`).
+- **The gangs** share one file each, with levels for a crowd.
+- **A body that comes late** is put on out of view or behind a cut. Seen in the
+  running game with the gang's file held back.
+- **Worn gear**: hat, coat and boots from rules/data show on all three drifters.
+- **At a stop** the boots are set down and stay. **A jump** pushes, tucks,
+  reaches and lands with weight (`src/chars/settle.test.ts` measures both).
+- **Walt and Sam work**: a lariat, a broom, crates. Both seen in the game.
 
-1. A line in `tools/people/sheets.txt`: name, portrait crop, small three-quarter
-   head, small front head.
-2. `WORK=… bash tools/people/fetch.sh gnm`: fits a head to the paintings. About
-   9 minutes a person. It skips whoever has `gnm/<name>.npz`.
-   **hero-2 and hero-3 are done**: their `*-target.npz` are in WORK. Do not refit.
-3. `tools/people/<name>.json`. Start from `drifter.json` (hero) or `amos.json`.
-4. `WORK=… PERSON=<name> bash tools/people/build.sh fit H`, then `paint H`, then
-   `pack H`. Not timed. Only `pack` writes to `public/people/`.
-5. `build.sh see`: draws what was packed without a browser, in 15 seconds on one
-   core, to `WORK/tmp/seen-<name>.jpg`. It is not the game's shading, but it shows
-   seams, holes, teeth on lips, brows and hair as they are. (`seen.py <name> full`
-   for the whole body.) Use it before you ask for a browser seat.
-6. Look, change, repeat from the step that reads what you changed:
-   `outline`, `chin`, `top`: fit. Skin, brows, `erase`, `gloves`, `grin`, the
-   ground of a beard: paint.
-   Clothes, hair, hat, body `shape`, `rest`, `look`, `levels`: pack.
+## What was measured
 
-H is the only head to use. A step that breaks says `FAILED: step person` and
-shows the end of `WORK/out/<name>-<step>.log`.
+Triangles as packed. "Phone" is a simulated phone, never a real one.
 
-## Where your code goes
+| who     | near   | middle | far   |
+|---------|--------|--------|-------|
+| Mags    | 44,900 | 13,333 | 1,942 |
+| Bess    | 44,784 | 14,565 | 2,074 |
+| Walt    | 44,903 | 14,648 | 2,133 |
+| Sam     | 44,428 | 14,843 | 2,026 |
+| Hester  | 44,366 | 14,339 | 2,188 |
+| Ignacio | 44,258 | 13,849 | 2,038 |
+| Tobias  | 41,272 | 14,590 | 2,317 |
+| Agnes   | 41,063 | 14,393 | 2,324 |
+| June    | 40,836 | 14,805 | 2,154 |
 
-- Clothes: a function `(tailor, colours, level)` that returns pieces, in a new
-  file, with one entry in `OUTFITS` in `person.py`. Levels 0 near, 1 mid, 2 far.
-  Read `coat.py` and `town.py` first: `cover_of`, `lapels`, `flat_collar`,
-  `neck_cloth`, `ribbon` and `Limb.patch` do most of the work.
-- A hat: `wear.HATS.update(...)` in your own file. It also needs a line in
-  `wear.hat_brim`, or the pack stops with a KeyError.
-- In the game, `src/game/game.ts` gives a V3 body to drifter 0 only, in three
-  places: the early load, the choice of body, and the file name in `courier`.
+- The limits are 45,000, 15,000 and 2,500. Draws: 3, 3, 1, and 1 for the shadow.
+- One person is 0.84 to 1.12 MB to fetch, without the close pictures.
+- Memory, simulated phone, measured earlier: a drifter 1.8 MB (was 14), 3.5
+  close up; whoever speaks 4.0; five named people about 8.
+- The face costs about 0.6 ms near and 0.2 ms at the middle level.
+- Eight foes of one gang: 29,162 triangles in 14 draws, 2.11 MB unpacked.
+- Boot slip at a stop: worst 23.2 cm before, under 3 cm now.
 
-## Traps
+## What is still wrong
 
-- `folk.sh` uses port 5303 and the browser session `brasscap-folk`. Set your own
-  `BASE_URL=http://127.0.0.1:5317/` and `AGENT_BROWSER_SESSION`, or we take each
-  other's page.
-- A copied WORK keeps its old paths inside `gnm/repo/.venv`. Fitting anew from
-  the copy may read the first folder.
-- A portrait that shows the left cheek needs `"mirror": true`.
-- Light baked into the painting gives a red skin or a scowl. Take colour from the
-  shaded side (`skin`, `tint`), and set the expression in `rest`.
-- A head fitted to a painted grin has parted lips: `"shut": true`. The sheet's
-  teeth then lie on the lower lip: `"grin"`, see `lips.py`, and `mouth.py` to
-  read its numbers off.
-- Dresses: `frocks.py` (bodice, standing collar, skirt that swings, sash, bow,
-  apron). A full beard: `beards.py`, painted ground and locks, no plate.
-- Printed cotton: the weave `calico`, its sprigs in `colours.print`.
-- A hat rides on bone 27, which `person.py` does for `hat` and for the caps. Hair
-  must lie under it: look with `hat=off`. If the crown shows pale or dark, set
-  `white` in the JSON (how grey the hair under the hat is).
-- Two cloths nearer than 6 mm come through each other when the body bends.
-- What hangs below the belt needs a share of the thigh or tail bones.
-- Small things that thinning would spoil: `piece.fine = True`. They keep all
-  their triangles, and those come on top of `levels[0].wear`.
-- Keep the hand moves `gripL` and `gripR` as they are: Motion's one number for
-  how far a hand curls works on every body through them.
-- `keyRim()` needs the material's own colour as its third argument, through
-  `edgeOn(h, sky, body)`. Two arguments break in the shader, and `tsc` is silent.
-- A picture can be older than the command that should have made it. Check its time.
-- Bake before trusting tests: some pass without it.
+- Nothing was seen on a real iPhone.
+- Landing at a run, the next boot still skims up to 9 cm over the ground.
+- When Jim's card scene opens, some people stand in their old faceted bodies
+  until the files are in; they change at a cut.
+- Jubal, the coach's passengers and most walkers of the street are still faceted.
+- Sam: plain skin in the open shirt, bald-looking patches in the hair.
+- June: dark brows under orange hair. Tobias: a stiff collar. Hester: no basket.
+- Mags: a white strand behind. Wen: a dark wedge in the collar. Sato: a yellow
+  sliver at the collar. Amos: a notch at the nape. Wicks: strawy hair.
+- Ada: the hat's crown is boxier than painted. Bess's steam pull has no lever.
 
-## Budgets (`folk.test.ts` holds them)
+## What is next
 
-| What                              | At most   |
-|-----------------------------------|-----------|
-| near, whole                       | 45,000    |
-| near, flesh with hair             | 30,500    |
-| mid, whole                        | 15,000    |
-| far, whole                        | 2,500     |
-| download without close-ups        | 1.2 MB    |
-| meshes unpacked                   | 1.2 MB    |
-
-The courier has 42,995 near by. Long hair is what goes over: `"light": true`.
-
-## Look at it
-
-`people=<name>-h&light=sun&dist=talk` or `dist=full`, with `turn`, `fov`, `up`,
-`hat=off`, `level`: all in `src/debug/people.ts`. Look at front, side and back,
-with the hat off, in talk, and in a run: a rest pose hides most faults.
+Load the bodies before a scene opens; Jubal; a town family and the coach's
+passengers from the gang kit; the running landing.
