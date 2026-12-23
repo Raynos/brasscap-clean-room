@@ -16,7 +16,7 @@ import { SEAMS } from '../world/beds';
 import { strataTexture } from '../world/terrain';
 import { N, air, fall, fogAmount, horizon, srgb, veiledNormal } from './air';
 import { cloudTexture, detailTexture } from './detail';
-import { boreAt, fromMouth, roofed, skyVis } from './light';
+import { boreAt, fromMouth, rockAtt, rockSn, roofed, skyVis } from './light';
 import { hewn, lodeGlow, lodeRock } from './lode';
 import { keyRim } from './rim';
 import { acrossTrack, hollowBed, nearHollow, onStreet, poolSky, rutLean, streetMarks } from './street';
@@ -335,14 +335,14 @@ export function terrainNode(): THREE.Material {
   roads.needsUpdate = true;
   const roadTex = texture(roads);
   const att = attribute('att', 'vec4');
-  const vAo = varying(att.x);
-  const vTone = varying(att.w);
+  const vAo = rockAtt.x;
+  const vTone = rockAtt.w;
   const vMat = varying(floor(att.z.mul(255).add(0.5))).setInterpolation('flat');
   const vEarth = varying(max(float(1).sub(abs(att.z.mul(255).sub(1))), 0));
   // The ground's rounded normal (terrain.ts): what tells ground from wall, and what loose sand is
   // lit by. Asked of the facet, each triangle of a slope answered for itself, and a bank of scree
   // came out a harlequin of sand and rock, lit and unlit.
-  const vSn = varying(attribute('sn', 'vec4').xyz);
+  const vSn = rockSn.xyz;
   const upOf = (n: any) => mix(n.y, normalize(vSn).y, 0.85);
   /** How much this point is ground a boot could stand on (sand, earth), 0 on a rock face. */
   const groundOf = (wp: any, n: any) => {

@@ -160,6 +160,17 @@ export const boreAt = (mat: any, wp: any) => {
   return max(of(2).mul(smoothstep(7, 24, din)).mul(under(55, 70)), of(3).mul(under(97, 113)));
 };
 
+// ------------------------------------------------------------ what the bake says of the rock
+/**
+ * What the bake knows of the rock, handed to each pixel whole and once. `att`: how open it stands, the light that
+ * bounced here, what it is made of, its block's tone. `sn`: the way its slab lies, and what that sees of the west.
+ * Take them from here, and make no `varying()` of a part of them: a card hands on sixteen values from the corners to a
+ * pixel, each `varying()` is one of them however small, and at seventeen the desktop drew no ground at all.
+ * tools/world/look.mjs counts them, and fails past fifteen.
+ */
+export const rockAtt = varying(attribute('att', 'vec4'));
+export const rockSn = varying(attribute('sn', 'vec4'));
+
 // ------------------------------------------------------------ ambient
 /** The room's painted ambient: violet sky above, warm rock bounce below and from the sunlit walls. */
 export class MesaAmbient extends THREE.Light {
@@ -199,8 +210,8 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     const ground = !!builder.material?.userData?.ground;
     const bounce = (() => {
       if (!ground) return bounceTo(n);
-      const shine = varying(attribute('att', 'vec4').y);
-      const lie = normalize(varying(attribute('sn', 'vec4').xyz));
+      const shine = rockAtt.y;
+      const lie = normalize(rockSn.xyz);
       return shine.mul(shine).mul(pow(clamp(bounceTo(n).div(max(bounceTo(lie), 0.004)), 0.3, 1.8), 1.5)).mul(0.6);
     })();
     const key = float(0).toVar();
@@ -216,13 +227,13 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       builder.context.radiance.addAssign(BOARD_SKY.mul(skyEff).mul(float(1).sub(top)).mul(outOfRoom));
     }
     if (ground) {
-      const shine0 = varying(attribute('att', 'vec4').y);
+      const shine0 = rockAtt.y;
       // Close to, every facet takes it by its own turn; from afar the slab takes it as one face. (By
       // the facet's turn at any distance, a wall of two-metre facets was bright upright stripes.)
-      const lie = normalize(varying(attribute('sn', 'vec4').xyz));
+      const lie = normalize(rockSn.xyz);
       const afar = smoothstep(45, 170, length(positionWorld.sub(cameraPosition))).mul(SLAB);
       const to = dot(normalize(mix(n, lie, afar)), WEST_TO).toVar();
-      const west = varying(attribute('sn', 'vec4').w); // what it sees of it, by how its slab faces
+      const west = rockSn.w; // what it sees of it, by how its slab faces
       const own = clamp(max(dot(n, WEST_TO), 0).div(max(dot(lie, WEST_TO), 0.12)), 0, 2);
       const steep = float(1).sub(smoothstep(0.5, 0.85, n.y));
       builder.context.irradiance.addAssign(WEST.mul(west).mul(mix(own, float(1), afar)).mul(steep).mul(float(1).sub(air.dust.mul(0.8))).mul(Math.PI));
@@ -238,7 +249,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       // takes it back: orange on the blocks that face it square, rose on the rest, and plum left in the clefts. (The bake
       // knows of it, and says so little that a wall behind a station was near black.)
       // It goes block by block, as each lies and as it is toned (both baked), or a tall face was one smooth sheet of red.
-      const block = varying(attribute('att', 'vec4').w).sub(0.5);
+      const block = rockAtt.w.sub(0.5);
       // (behind Brasscap Halt it comes off the sunlit yard and the sand as well, so the wall that looks south over them has it too)
       const face = normalize(mix(n, lie, afar.mul(0.6)));
       const yard = fall(40, 60, length(positionWorld.xz.sub(HALT_YARD)));
@@ -278,7 +289,7 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
     if (ground) {
       // The train's bore has a colder dusk again, and a harder one: a wall that goes by in blue planes,
       // for lit timbers and lit faces to stand on.
-      const bore = boreAt(varying(attribute('att', 'vec4').z).mul(255), positionWorld);
+      const bore = boreAt(rockAtt.z.mul(255), positionWorld);
       cave.addAssign(mix(vec3(0.01, 0.02, 0.05), vec3(0.11, 0.18, 0.4), caveSide.mul(caveSide).mul(caveSide)).mul(bore).mul(float(1).sub(open)));
     }
     builder.context.irradiance.addAssign(a.mul(skyEff).mul(share).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roomFill));
