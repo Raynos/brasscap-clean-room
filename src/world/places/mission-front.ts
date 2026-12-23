@@ -7,8 +7,8 @@ import type { Dresser } from '../dress';
 import { IRON_DARK, pane, quad, slab, type V3 } from '../props/joinery';
 import { turned } from './furniture';
 
-export const LIME = 0xe4ccd3;
-export const CLAY = 0x8f605b;
+export const LIME = 0xd2d5c9;
+export const CLAY = 0x995540;
 const INDIGO = 0x584962;
 const JOINT = 0x4c303e;
 
@@ -75,10 +75,10 @@ export function naveFace(m: MeshBuilder, x0: number, x1: number, y0: number, y1:
       if (b - a < 0.01) continue;
       const k = hash1(row * 71 + j * 137 + phase);
       if (k < 0.054) continue;
-      const c = mixCol(CLAY, 0xb28c82, k * k * 0.63);
+      const c = mixCol(CLAY, 0xaa6a58, k * k * 0.63);
       const loss = Math.min(0.065, (b - a) * 0.44, (top - bottom) * 0.57);
       const depth = z + 0.009 + 0.014 * k;
-      const heel = mixCol(0x503859, c, 0.61 + k * 0.26);
+      const heel = mixCol(0x593249, c, 0.61 + k * 0.26);
       quad(m, [a, bottom, depth], [b, bottom, depth], [b - (k < 0.24 ? loss : 0), top, depth],
         [a, top - (k > 0.86 ? loss : 0), depth], heel, heel, c, shade(c, 1.12));
     }
@@ -86,20 +86,35 @@ export function naveFace(m: MeshBuilder, x0: number, x1: number, y0: number, y1:
   const face = z + 0.041;
   for (let i = 0; i < count; i++) {
     const a = cut[i]!, b = cut[i + 1]!;
-    const tone = shade(mixCol(LIME, 0xf1d6d7, 0.37), 0.92 + 0.07 * Math.sin(a.x * 1.8 + phase));
+    const tone = shade(mixCol(LIME, 0xe0e2d3, 0.37), 0.92 + 0.07 * Math.sin(a.x * 1.8 + phase));
     if (a.high > a.low || b.high > b.low) {
       const la: V3 = [a.x, a.low, face], lb: V3 = [b.x, b.low, face];
       const ha: V3 = [a.x, a.high, face], hb: V3 = [b.x, b.high, face];
-      const worn = mixCol(tone, 0x8a5264, 0.25 + 0.08 * Math.sin(2.5 * a.x));
+      const worn = mixCol(tone, 0x987b70, 0.29 + 0.09 * Math.sin(2.5 * a.x));
       const p = m.vert(...la, worn, 0), q = m.vert(...hb, tone, 0);
       if (b.high > b.low) m.tri(p, m.vert(...lb, worn, 0), q);
       if (a.high > a.low) m.tri(p, q, m.vert(...ha, tone, 0));
       quad(m, la, [a.x, a.low, z], [b.x, b.low, z], lb, 0x543042);
-      quad(m, ha, hb, [b.x, b.high, z], [a.x, a.high, z], 0xffdda2);
+      quad(m, ha, hb, [b.x, b.high, z], [a.x, a.high, z], 0xe3bb8a);
       if (a.high - a.low > 0.28 && b.high - b.low > 0.28) {
         const edge = face + 0.006;
-        const chip = (x: number) => 0.027 + 0.12 * hash1(x * 67 + phase) ** 2;
-        quad(m, [a.x, a.low, edge], [b.x, b.low, edge], [b.x, b.low + chip(b.x), edge], [a.x, a.low + chip(a.x), edge], 0x533040, 0x664256, worn, worn);
+        const chip = (x: number) => 0.063 + 0.14 * hash1(x * 67 + phase) ** 2;
+        quad(m, [a.x, a.low, edge], [b.x, b.low, edge], [b.x, b.low + chip(b.x), edge], [a.x, a.low + chip(a.x), edge], 0x331e28, 0x432635, worn, worn);
+      }
+      // Rain has run down from the rim and lifted small flakes. Put
+      // the stains in the lime itself, away from the open brickwork.
+      const span = Math.min(a.high, b.high) - Math.max(a.low, b.low);
+      if (span > 0.22) {
+        const f = face + 0.004;
+        const k = hash1(phase + a.x * 159);
+        const y = Math.max(a.low, b.low) + (span - 0.16) * k;
+        const x = a.x + 0.014;
+        const w = Math.min(b.x - a.x - 0.01, 0.026 + k * 0.031);
+        const h = 0.022 + hash1(a.x * 281) * 0.114;
+        const stain = mixCol(worn, 0x935f49, 0.16 + 0.33 * k);
+        quad(m, [x + w * 0.35, y, f], [x + w, y + h * 0.42, f], [x + w * 0.65, y + h, f], [x, y + h * 0.83, f],
+          worn, stain, stain, worn);
+        if (k > 0.62) quad(m, [a.x, a.high - 0.052, f], [b.x, b.high - 0.11, f], [b.x, b.high, f], [a.x, a.high, f], tone, worn, 0x84533c, 0xaf7849);
       }
       const split = near ? a.x <= 2.87 && b.x > 2.87 : hash1(a.x * 26) > 0.85;
       if (split && a.high - a.low > 0.48) {
@@ -108,7 +123,7 @@ export function naveFace(m: MeshBuilder, x0: number, x1: number, y0: number, y1:
         for (let j = 1; j <= 9; j++) {
           const nx = x + (hash1(a.x * 67 + j * 19) - 0.52) * 0.174;
           const nh = h - 0.05 - hash1(a.x * 35 + j * 11) * 0.137;
-          quad(m, [nx, nh, zc], [nx + w * 0.89, nh, zc], [x + w, h, zc], [x, h, zc], 0x71495a);
+          quad(m, [nx, nh, zc], [nx + w * 0.89, nh, zc], [x + w, h, zc], [x, h, zc], 0x643b32);
           x = nx; h = nh; w *= 0.89;
         }
       }
@@ -200,20 +215,25 @@ export function wellRing(m: MeshBuilder, radius: number, count: number): void {
       const c = point(r1, y1, 1), e = point(r1, y1, -1);
       quad(m, a, b, c, e, bottom, bottom, top, top);
       quad(m, point(r0 + 0.003, y0 + 0.002, -1), point(r0 + 0.003, y0 + 0.002, -0.963),
-        point(r1 + 0.003, y1 + 0.002, -0.963), point(r1 + 0.003, y1 + 0.002, -1), 0x654655);
+        point(r1 + 0.003, y1 + 0.002, -0.963), point(r1 + 0.003, y1 + 0.002, -1), 0x583434);
     };
     const outer = radius + 0.23, inner = radius - 0.23;
-    const stone = shade(0xb19a9e, 0.75 + 0.27 * k);
-    const cap = shade(0xd6b9a7, 0.81 + 0.23 * k);
+    const stone = shade(0xaa806e, 0.74 + 0.38 * k);
+    const cap = shade(0x9f7e71, 0.76 + 0.33 * k);
     band(outer, -1.14, outer, 0.06, 0x534358, 0x675265);
-    band(outer, 0.06, outer, 0.78, 0x7a606d, stone);
+    band(outer, 0.06, outer, 0.78, 0x79525a, stone);
     band(outer, 0.78, outer + 0.048, 0.808, 0x503544, 0x725764);
     band(outer + 0.048, 0.808, outer + 0.048, 0.903, stone, cap);
-    band(outer + 0.048, 0.903, outer + 0.016, 0.943, cap, 0xe7c5aa);
+    band(outer + 0.048, 0.903, outer + 0.016, 0.943, cap, 0xc19a7d);
     band(outer + 0.016, 0.943, inner - 0.045, 0.943, cap, shade(cap, 1.13));
     band(inner - 0.045, 0.943, inner - 0.045, 0.786, cap, stone);
     band(inner - 0.045, 0.786, inner, 0.764, 0x564158, 0x564158);
     band(inner, 0.764, inner, -1.14, stone, 0x372938);
+    // A spall at the arris of the end joint, rubbed dark with rope tar.
+    const x = (outer + 0.016) * tangent;
+    const r = outer + 0.016, y = 0.947;
+    const w = 0.049 + 0.105 * k;
+    quad(m, [-x, y, r], [-x + w, y, r], [-x + w * 0.5, y, r - 0.04], [-x + w * 0.069, y, r - w], 0x694334, stone, stone, 0x5a3937);
     m.pop();
   }
 }
@@ -221,8 +241,8 @@ export function wellRing(m: MeshBuilder, radius: number, count: number): void {
 export function courtyard(d: Dresser, y: number): void {
   const r = new Rng(724);
   for (const [x, z] of [[88.29, 224.94], [97.28, 224.99]] as const) {
-    d.put('agave', x, y - 0.025, z, r.next() * 4, 0.8, [0.21, 0.46, 0.67]);
-    d.put('agave', x + 0.32, y - 0.035, z + 0.14, 2.6, 0.59, [0.19, 0.41, 0.52]);
+    d.put('agave', x, y - 0.025, z, r.next() * 4, 0.8, [0.16, 0.28, 0.19]);
+    d.put('agave', x + 0.32, y - 0.035, z + 0.14, 2.6, 0.59, [0.135, 0.225, 0.163]);
     d.place(x, z, 0, m => {
       for (let i = 0; i < 9; i++) {
         const a = i * 2.4, w = r.range(0.26, 0.45);

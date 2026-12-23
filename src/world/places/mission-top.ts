@@ -124,7 +124,7 @@ function wall(d: Dresser, ax: number, az: number, bx: number, bz: number, y: num
             // pieces across the bed rather than leaving a level coping.
             m.push().translate(x - 0.14, h + 0.052, -0.022).rotate(-0.074, k * 0.36, -0.11);
             mbox(m, 0, 0, 0, width * 0.62, 0.167, 0.58, CLAY);
-            mbox(m, 0.328, -0.037, -0.074, 0.183, 0.119, 0.402, 0x754a4f);
+            mbox(m, 0.328, -0.037, -0.074, 0.183, 0.119, 0.402, 0x77382b);
             m.pop();
             continue;
           }
@@ -665,7 +665,7 @@ function cloister(d: Dresser, y: number): void {
         const gx = G.x0 + 1.4 + i * 1.5;
         const gz = G.z0 + 2.4;
         if (i % 3 === 1 && gravePiece(m, 'grave_cross', gx, 0, gz, 0, [0.91, 0.79, 0.94])) continue;
-        m.box(gx, 0.08, gz + 0.9, 0.7, 0.16, 1.7, shade(0x9a7458, 0.9 + 0.1 * (i % 2)), 0);
+        m.box(gx, 0.08, gz + 0.9, 0.7, 0.16, 1.7, shade(0x995842, 0.88 + 0.11 * (i % 2)), 0);
         if (i % 3 === 2 && gravePiece(m, 'grave_iron', gx, 0, gz, 0, [0.84, 0.91, 0.84])) continue;
         mbox(m, gx, 0.55, gz, 0.12, 1.1, 0.1, STONE_L);
         mbox(m, gx, 0.78, gz, 0.5, 0.12, 0.1, STONE_L);
@@ -681,7 +681,7 @@ function cloister(d: Dresser, y: number): void {
       m.rod([tx + 1.3, 3.65, tz + 0.35], [tx + 1.3, 2.7, tz + 0.35], 0.012, 0.012, 3, 0x9a8a70, 0);
       m.taper(tx + 1.3, 1.5, tz + 0.35, 0.4, 1.2, 0.3, 0.7, 0.8, 0x4a3628, 0);
       skull(m, tx + 1.3, 2.62, tz + 0.37, 1.1, BONE);
-      for (let i = 0; i < 3; i++) m.box(G.x0 + 7.5 + i * 2.2, 0.1, G.z0 + 9.5, 1.6, 0.2, 3.4, shade(0x7a5a44, 0.9 + 0.08 * i), 0);
+      for (let i = 0; i < 3; i++) m.box(G.x0 + 7.5 + i * 2.2, 0.1, G.z0 + 9.5, 1.6, 0.2, 3.4, shade(0x844533, 0.83 + 0.11 * i), 0);
     },
     y,
   );
