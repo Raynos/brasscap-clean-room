@@ -4,12 +4,14 @@
 import { baulk, beam, mbox, plate, tbox, trod } from '../props/joinery';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
-import { shade, type Col } from '../../chars/build';
+import { mixCol, shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
+import type { Fence } from '../../physics/fence';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, crate, hitchingPost, lanternBody, trough } from '../props/town';
-import { PRUITT_WIRE, house, shed } from './ranches';
+import { house } from './homestead';
+import { PRUITT_WIRE, shed } from './ranches';
 
 type V3 = [number, number, number];
 interface Frame {
@@ -65,7 +67,7 @@ const _se = new THREE.Euler();
  * cambered or sagging deck piece): `hw` half the width, `th` thick, `over`
  * extra length at each end so neighbours overlap.
  */
-function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06): void {
+function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06, fence?: Fence): void {
   const dx = b[0] - a[0];
   const dy = b[1] - a[1];
   const dz = b[2] - a[2];
@@ -79,7 +81,7 @@ function slab(d: Dresser, a: V3, b: V3, hw: number, th: number, over = 0.06): vo
   _sc.y += (a[1] + b[1]) / 2;
   _sc.z += (a[2] + b[2]) / 2;
   _sh.set(hw, th / 2, len / 2 + over);
-  d.physics.addBox(_sc, _sh, _sq);
+  d.physics.addBox(_sc, _sh, _sq, undefined, fence);
 }
 
 /** A hanging lantern (glass, cap, bail) with its light; `lit` false for a cold one. */
@@ -1022,6 +1024,8 @@ function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER): voi
   }
   baulk(m, [a[0], a[1] + 1.02, a[2]], [b[0], b[1] + 1.02, b[2]], 0.1, 0.07, shade(col, 1.2), { caps: 0 });
   baulk(m, [a[0], a[1] + 0.52, a[2]], [b[0], b[1] + 0.52, b[2]], 0.05, 0.09, shade(col, 1.0), { caps: 0 });
+  // (a bullet goes between the rails: physics/fence.ts)
+  const drawn: Fence = { a, b, rails: [[1.02, 1.02, 0.035], [0.52, 0.52, 0.045]], stakes: Array.from({ length: n + 1 }, (_, k) => [(len * k) / n, 0.045, 1.05] as const) };
   // upright walls only: a tilted slab would poke an unseen corner out past the head of a flight
   const ns = Math.max(1, Math.ceil(Math.abs(b[1] - a[1]) / 1.0));
   for (let k = 0; k < ns; k++) {
@@ -1030,7 +1034,7 @@ function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER): voi
     const p1 = p((k + 1) / ns);
     const hi = Math.max(p0[1], p1[1]) + 1.1;
     const lo = Math.min(p0[1], p1[1]) - 0.15;
-    slab(d, [p0[0], hi, p0[2]], [p1[0], hi, p1[2]], 0.05, hi - lo, 0.02);
+    slab(d, [p0[0], hi, p0[2]], [p1[0], hi, p1[2]], 0.05, hi - lo, 0.02, drawn);
   }
 }
 
@@ -1605,15 +1609,13 @@ function telegraphLine(d: Dresser, keep: KeepOut[]): void {
   house(d, RX, RZ, 0, {
     w: 4.6,
     dep: 3.6,
-    h: 2.5,
+    h: 2.85,
     pitch: 0.5,
     gable: 'front',
     style: 'board',
     wall: WOOD.ochre,
     trim: WOOD.dark,
-    roof: 0x7f8388,
-    roofGloss: 0.45,
-    roofRust: 0.3,
+    tin: true,
     porch: 1.5,
     porchH: 2.05,
     rail: false,
@@ -1753,6 +1755,10 @@ function pennant(m: MeshBuilder, x: number, y: number, z: number, seed: number, 
  */
 function longrope(d: Dresser, keep: KeepOut[]): void {
   const g = d.ground;
+  // (its own timber, paler than the mine crossings': near black, the posts at its foot were two holes in the sunset)
+  const POST: Col = 0x7a5640;
+  const DECK: Col = 0x7c5844;
+  const HAND: Col = 0x7d6446;
   const [tx, ty, tz] = LONGROPE.top;
   const [bx, by, bz] = LONGROPE.bottom;
   const f = facing(tx, tz, bx, bz);
@@ -1843,7 +1849,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
         const h = hash1(k * 5.77 + 2.9);
         const fresh = h > 0.9;
         const broken = !fresh && hash1(k * 9.1 + 3) < 0.03 && k > 8 && k < nPl - 8;
-        const col = fresh ? shade(0xb89466, 0.9 + 0.15 * hash1(k)) : shade(PLANK, 0.56 + 0.44 * h);
+        const col = fresh ? shade(0xb89466, 0.9 + 0.15 * hash1(k)) : shade(DECK, 0.62 + 0.42 * h);
         m.push()
           .translate((hash1(k * 2.3) - 0.5) * 0.07, deck(z), z)
           .rotate(-Math.atan(slope) + (hash1(k * 3.9) - 0.5) * 0.05, (hash1(k * 4.3) - 0.5) * 0.06, (hash1(k * 6.1) - 0.5) * 0.05);
@@ -1859,7 +1865,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       }
       // hand cables, a hanger and a diagonal at every pace, rags where the nerve goes
       for (const sx of [-1, 1]) {
-        line(m, along(z0, z1, 9, (z) => [sx * RX, hand(z), z]), 0.034, shade(CABLE, 1.15), 4, 0.25);
+        line(m, along(z0, z1, 9, (z) => [sx * RX, hand(z), z]), 0.034, HAND, 5);
         line(m, along(z0, z1, 9, (z) => [sx * (RX - 0.02), deck(z) + 0.55, z]), 0.016, ROPE, 3);
         const HS = 1.2;
         for (let k = Math.ceil((z0 - LA1) / HS); k * HS + LA1 < z1; k++) {
@@ -1900,7 +1906,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
     const n = Math.round((z1 - z0) / 0.3);
     for (let k = 0; k < n; k++) {
       const z = z0 + (k + 0.5) * ((z1 - z0) / n);
-      tbox(m, (hash1(k * 3.1 + out) - 0.5) * 0.08, y - 0.035, z, 1.76 + (hash1(k * 1.9 + out) - 0.5) * 0.14, 0.07, (z1 - z0) / n - 0.03, shade(PLANK, 0.66 + 0.36 * hash1(k * 7.3 + out * 11)));
+      tbox(m, (hash1(k * 3.1 + out) - 0.5) * 0.08, y - 0.035, z, 1.76 + (hash1(k * 1.9 + out) - 0.5) * 0.14, 0.07, (z1 - z0) / n - 0.03, shade(DECK, 0.68 + 0.36 * hash1(k * 7.3 + out * 11)));
     }
     for (const sx of [-1, 1]) trod(m, [sx * 0.72, y - 0.17, z0 - 0.15], [sx * 0.72, y - 0.17, z1 + 0.15], 0.1, 0.1, shade(TIMBER, 0.85 + 0.1 * sx));
     for (let k = 0; k < 4; k++) {
@@ -1922,17 +1928,25 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
         const z = zp + ((zb - zp) * k) / 5;
         pts.push([sx * (RX + (1.02 - RX) * (1 - k / 5)), hand(z), z]);
       }
-      line(m, pts, 0.034, shade(CABLE, 1.15), 4, 0.25);
+      line(m, pts, 0.034, HAND, 5);
       // the portal post, stones at its foot, turns of cable where things make off
       const px = sx * 1.02;
       const gy = gAt(px, zp);
       const top: V3 = [px + sx * 0.08, lintelY + 1.2, zp];
-      trod(m, [px, gy - 0.8, zp], top, 0.2, 0.12, shade(TIMBER, 0.82 + 0.16 * hash1(out * 3 + sx)));
+      // (a whole tree trunk, barked and gone pale at the shoulder, darker where it goes into the ground)
+      const post = shade(POST, 0.9 + 0.16 * hash1(out * 3 + sx));
+      const mid: V3 = [px + sx * 0.03, hand(zp), zp];
+      m.rod([px, gy - 0.8, zp], [px, gy + 0.5, zp], 0.225, 0.212, 11, shade(post, 0.72), 0);
+      m.rod([px, gy + 0.45, zp], mid, 0.213, 0.196, 11, post, 0);
+      m.rod(mid, top, 0.196, 0.15, 11, shade(post, 1.08), 0);
       for (let k = 0; k < 5; k++) {
         const a = k * 1.3 + out;
         m.blob(px + Math.cos(a) * 0.36, gy + 0.08, zp + Math.sin(a) * 0.36, 0.22, 0.17, 0.2, 5, 2, shade(k % 2 ? STONE : STONE_DK, 0.85 + 0.2 * hash1(k + out)), 0);
       }
-      m.cyl(px + sx * 0.03, hand(zp) - 0.1, hand(zp) + 0.1, zp, 0.19, 0.19, 6, CABLE, 0.3);
+      // an iron collar with a bolt through it where the hand rope makes off, and the turns of rope under it
+      m.cyl(mid[0], mid[1] - 0.02, mid[1] + 0.12, zp, 0.214, 0.212, 11, mixCol(IRON, 0x5a3a2a, 0.35), 0.35);
+      for (const s of [-1, 1]) m.box(mid[0], mid[1] + 0.05, zp + s * 0.215, 0.075, 0.075, 0.05, IRON, 0.5);
+      for (let k = 0; k < 3; k++) m.cyl(mid[0], mid[1] - 0.09 - k * 0.065, mid[1] - 0.03 - k * 0.065, zp, 0.232, 0.232, 11, shade(HAND, 1.1 - k * 0.12), 0);
       // a string of pennants from the post head out to the hand cable
       const zr = zp - out * 12;
       const sp = sagPts(top, [sx * RX, hand(zr), zr], 0.7, 10);
@@ -1957,7 +1971,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
       }
     }
     // the lintel with the name under it, a lantern on the canyon side
-    trod(m, [-1.5, lintelY, zp], [1.5, lintelY + 0.06, zp], 0.11, 0.1, shade(TIMBER, 0.9));
+    m.rod([-1.55, lintelY, zp], [1.55, lintelY + 0.06, zp], 0.125, 0.11, 9, shade(POST, 0.94), 0);
     for (const sx of [-1, 1]) m.cyl(sx * 1.08, lintelY - 0.16, lintelY + 0.2, zp, 0.18, 0.18, 5, shade(ROPE, 0.75), 0);
     m.push().translate(0, lintelY - 0.52, zp + out * 0.14).rotate(0.05, out < 0 ? Math.PI : 0, 0.015);
     tbox(m, 0, 0, -0.025, 1.76, 0.56, 0.04, shade(WOOD.dark, 0.85));
@@ -2484,7 +2498,8 @@ function trailGate(d: Dresser, x: number, z: number, yaw: number, hw: number, te
     const [wx, wz] = loc(f, sx * hw, 0);
     d.post(wx, g.heightAt(wx, wz) - 0.3, wz, 0.22, H + 0.8);
   }
-  d.solid(x, z, yaw, gy, 0, 0.7, o.bar === 'gate' ? 0.05 : 0.3, hw, 0.75, 0.08);
+  if (o.bar === 'gate') d.rails(x, z, yaw, gy, 0, 0.7, 0.05, hw, 0.75, 0.08, [0.365, 0.635, 0.905, 1.175, 1.445], 0.04);
+  else d.rails(x, z, yaw, gy, 0, 0.7, 0.3, hw, 0.75, 0.08, [1.07], 0.06);
 }
 
 function trailHeads(d: Dresser, keep: KeepOut[]): void {

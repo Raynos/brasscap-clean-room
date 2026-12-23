@@ -281,7 +281,7 @@ export class Lariat implements System {
       const c = choose(list, facing, reach, 0.75);
       if (!c) break;
       // nothing through a wall
-      if (c.what.kind === 'mob' && !g.physics.lineOfSight(_b, c.what.mob.center(_c))) {
+      if (c.what.kind === 'mob' && !g.physics.clearShot(_b, c.what.mob.center(_c))) {
         list.splice(list.indexOf(c), 1);
         continue;
       }

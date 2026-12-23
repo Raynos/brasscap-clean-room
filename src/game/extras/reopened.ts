@@ -65,7 +65,8 @@ export function reopened(site: RailSite, ground: Ground) {
     lanternBody(m, -1.2, 2.8, 0.24);
     lamp(-1.2, 2.7, 0.41, 8);
     m.pop();
-    flag(m, -6.6, 3.0, 3.7, f.yaw > 0 ? -1.25 : 1.25);
+    // (clear of the porch roof, off the north end of it)
+    flag(m, -6.35, -7.4, 3.7, f.yaw > 0 ? -1.25 : 1.25);
     caseOf(m, -5.8, 0, 1.2, 1.62, 0xaf5328);
     caseOf(m, -5.8, 0.43, 1.2, 1.38, 0x355649);
     caseOf(m, -5.3, 0, 0.6, 1.08, 0xc4984d);

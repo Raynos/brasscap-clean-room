@@ -12,7 +12,8 @@ import { semaphore } from '../rail-fixtures';
 import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
 import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, trough } from '../props/town';
-import { shed, stoneChimney } from './ranches';
+import { stoneChimney } from './homestead';
+import { shed } from './ranches';
 
 type V3 = [number, number, number];
 
@@ -752,7 +753,7 @@ function ropeCorral(d: Dresser, cx: number, cz: number, r: number, n: number, ga
       const b = pts[i + 1]!;
       const mx = cx + (p[0] + b[0]) / 2;
       const mz = cz + (p[2] + b[2]) / 2;
-      d.solid(mx, mz, toward(p[0], p[2], b[0], b[2]), gy + (p[1] + b[1]) / 2, 0, 0.65, 0, 0.05, 0.65, Math.hypot(b[0] - p[0], b[2] - p[2]) / 2);
+      d.rails(mx, mz, toward(p[0], p[2], b[0], b[2]), gy + (p[1] + b[1]) / 2, 0, 0.65, 0, 0.05, 0.65, Math.hypot(b[0] - p[0], b[2] - p[2]) / 2, []); // (rope stops no bullet)
     }
   });
 }
@@ -1977,7 +1978,7 @@ function footbridge(d: Dresser, keep: KeepOut[], ax: number, az: number, bx: num
   const rl = (tB - tA) / nr;
   for (let i = 0; i < nr; i++) {
     const t = tA + (i + 0.5) * rl;
-    for (const sx of [-1, 1]) d.solid(ax, az, yaw, y0, sx * (hw + 0.14), deckY(t) + 0.55, t, 0.05, 0.75, rl / 2);
+    for (const sx of [-1, 1]) d.rails(ax, az, yaw, y0, sx * (hw + 0.14), deckY(t) + 0.55, t, 0.05, 0.75, rl / 2, []);
   }
   keep.push({ x: w0[0], z: w0[1], r: 3 }, { x: w1[0], z: w1[1], r: 3 });
 }

@@ -827,7 +827,7 @@ export class Combat implements System {
       this.farT = 0.1;
       const cg = this.game.gfx.camera;
       const m = this.assist;
-      const h = m ? null : this.game.physics.raycast(this.aimFrom(), cg.getWorldDirection(_d), 60);
+      const h = m ? null : this.game.physics.shot(this.aimFrom(), cg.getWorldDirection(_d), 60);
       this.far = Math.max(4, m ? m.wpos.distanceTo(cg.position) : h ? h.dist : 60);
     }
     return this.far;
@@ -889,7 +889,7 @@ export class Combat implements System {
         best = m;
       }
     }
-    if (best && !g.physics.lineOfSight(eye, best.center(_a))) best = null;
+    if (best && !g.physics.clearShot(eye, best.center(_a))) best = null;
     this.assist = best;
     const onTarget = !!best && bestAng < (touch ? 2.6 : 1.2) * DEG;
     input.setLookScale((1 - cam.ads * (1 - zoom) * 0.85) * (touch && onTarget ? 0.55 : 1));
@@ -1026,7 +1026,7 @@ export class Combat implements System {
         const a2 = Math.acos(THREE.MathUtils.clamp(_b.dot(dir) / d, -1, 1)) - Math.atan2(m.radius, d);
         if (a2 < (cam.ads > 0.5 ? 1.1 : 1.8) * DEG) dir.copy(_b).divideScalar(d);
       }
-      const wall = g.physics.raycast(eye, dir, maxDist);
+      const wall = g.physics.shot(eye, dir, maxDist);
       let wallDist = wall ? wall.dist : maxDist;
       let wallN = wall ? wall.normal.clone() : null;
       let surface = wall ? strikeSurface(g.physics, wall) : 'rock' as const;
@@ -1036,7 +1036,7 @@ export class Combat implements System {
         _c.copy(eye).addScaledVector(dir, in_ + special.walls + 0.05);
         const back = g.physics.raycast(_c, _d.copy(dir).multiplyScalar(-1), special.walls, undefined, undefined, false);
         if (back && back.dist > 0.01) {
-          const on = g.physics.raycast(_c, dir, Math.max(0.1, maxDist - in_));
+          const on = g.physics.shot(_c, dir, Math.max(0.1, maxDist - in_));
           wallDist = on ? in_ + special.walls + 0.05 + on.dist : maxDist;
           g.vfx.impact(_a.copy(eye).addScaledVector(dir, in_), wallN!, surface, dir);
           if (on) {
@@ -1239,7 +1239,7 @@ export class Combat implements System {
         const from = pl.center(new THREE.Vector3()).setY(pl.pos.y + 1.4);
         const dir = m ? m.center(new THREE.Vector3()).sub(from).normalize() : new THREE.Vector3(Math.sin(pl.yaw), 0, Math.cos(pl.yaw));
         const range = p.range ?? 22;
-        const wall = g.physics.raycast(from, dir, range);
+        const wall = g.physics.shot(from, dir, range);
         const h = g.mobs.raycast(from, dir, wall ? wall.dist : range, _hit);
         const end = from.clone().addScaledVector(dir, h ? h.dist : wall ? wall.dist : range);
         g.vfx.tracer(from, end, 0.06, [5, 5, 5.5]);
@@ -1366,7 +1366,7 @@ export class Combat implements System {
     const cg = g.gfx.camera;
     cg.getWorldDirection(_dir);
     // where the eye is looking, twenty-odd paces out at most
-    const wall = g.physics.raycast(cg.position, _dir, 26);
+    const wall = g.physics.shot(cg.position, _dir, 26);
     const to = new THREE.Vector3().copy(cg.position).addScaledVector(_dir, wall ? wall.dist : 20);
     if (!wall) {
       const gy = g.physics.groundY(to.x, to.y + 4, to.z, 40);
@@ -1406,7 +1406,7 @@ export class Combat implements System {
       e.same -= real;
       cg.getWorldDirection(_dir);
       const eye = cg.position;
-      const wall = g.physics.raycast(eye, _dir, w.falloff?.[1] ?? 60);
+      const wall = g.physics.shot(eye, _dir, w.falloff?.[1] ?? 60);
       const h = g.mobs.raycast(eye, _dir, wall ? wall.dist : (w.falloff?.[1] ?? 60), _hit);
       // the same man again only after a moment on him
       if (h && e.marks.length < e.max && (h.mob !== e.last || e.same <= 0)) {
