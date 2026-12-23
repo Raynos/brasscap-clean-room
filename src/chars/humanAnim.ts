@@ -1267,6 +1267,21 @@ export class HumanAnim {
       rot[B.chest * 3 + 1] += (.36 + .13 * run) * (sL - .12 * cL) * mv;
       rot[B.head * 3] -= lean * mv;
       rot[B.head * 3 + 1] += -0.14 * A * sL * mv;
+      if (onFoot && this.carry === 'none' && !this.shelter && walk > .001) {
+        // At the pass, the shoulder over the bearing foot drops against
+        // the belt. Keep the eyes level and let the loose hand clear the hip.
+        const shift = load * (1 - run);
+        const slope = (.071 - .24 * style.slouch) * shift;
+        off[0] += .011 * shift;
+        rot[B.chest * 3 + 2] -= slope;
+        rot[B.head * 3 + 2] += slope + .034 * shift;
+        const turn = .036 * walk * sL;
+        rot[B.hips * 3 + 1] -= turn;
+        rot[B.chest * 3 + 1] += turn * 2;
+        rot[B.head * 3 + 1] -= turn;
+        rot[B.armL * 3 + 2] += .075 * walk + slope;
+        rot[B.armR * 3 + 2] += -.075 * walk + slope;
+      }
       // arms counter the legs
       // The upper arm drives behind the seam. A tucked elbow brings the
       // fist up to the ribs without sweeping the forearm across the chest.
@@ -1690,7 +1705,20 @@ export class HumanAnim {
       this.rig.bones[B.gunL]!.scale.setScalar(out >= 2 ? 0.001 : 1);
     }
 
-    if (!sitting && this.shelter && human.look.coat === 'dress') this.shelter.hem(human);
+    if (!sitting && human.look.coat === 'dress') {
+      if (this.shelter) this.shelter.hem(human);
+      else if (onFoot && mv > .001) {
+        // A closed skirt has one front. Both pleats ride over whichever
+        // knee is coming through, with the waistband still on the belt.
+        const knee = Math.max(0,-Math.sin(rot[B.thighL*3]),-Math.sin(rot[B.thighR*3]));
+        const push = mv * Math.min(1,knee*1.4);
+        for (const j of [B.coatL,B.coatR]) {
+          rot[3*j] *= 1-.86*mv;
+          off[3*j] += (j===B.coatL ? .052 : -.052)*push;
+          off[3*j+2] += .025*mv+.25*push;
+        }
+      }
+    }
     if (sitting) seatCloth(this.human, sitting, chair === 'sit_stool');
     rig.apply();
     // Cancel the complete parent orientation. Subtracting Euler angles rolls
