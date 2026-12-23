@@ -130,6 +130,7 @@ describe.skipIf(!hasBake())('straight runs from every post, in the world as buil
       }
       const at = body.pos.clone();
       body.frame(1 / 60, yaw, false);
+      body.leave();
       return { at, low };
     };
 

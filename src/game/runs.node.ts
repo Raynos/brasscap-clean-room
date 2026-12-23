@@ -37,6 +37,8 @@ export interface Runner {
   /** One frame with the stick held at heading `yaw` (`go` false: let go). */
   frame(dt: number, yaw: number, go: boolean): void;
   readonly pos: THREE.Vector3;
+  /** Go out of the world: a runner left standing at the last post is a wall to whoever runs there next. */
+  leave(): void;
 }
 
 export interface Stop {
@@ -202,6 +204,7 @@ export function straightRuns(ph: Physics, heightAt: (x: number, z: number) => nu
       body.frame(DT, yaw, false);
     }
   }
+  body.leave();
   return out;
 }
 
