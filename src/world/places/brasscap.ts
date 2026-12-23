@@ -3,8 +3,10 @@ import { Rng } from '../../core/noise';
 import type { Dresser } from '../dress';
 import type { KeepOut } from '../scatter';
 import { brasscapBacks } from '../props/backs';
+import { BALCONY_Y, building } from './frontier';
+import { JOINER_TOP, PUMP_HINGE, SAW_CUT, SAW_TOP, handPump, joinerBench, sawBench } from './furniture';
+import { REACH, addSpot, clearSpots, type JobName } from './spots';
 import { bountyBoard, dressMainStreet } from '../props/dressing';
-import { building } from './frontier';
 import { PAINT, WOOD, barrel, bench, campfire, crate, fence, hitchingPost, lampPost, telegraphPole, tent, trough, wagon, waterTower, well, windmill } from '../props/town';
 
 const E = Math.PI / 2; // facing east (+x)
@@ -18,6 +20,11 @@ const EAST_X = 238.6;
 
 export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   const rng = new Rng(1881);
+  clearSpots();
+  // a place to work out of doors (spots.ts): on the ground, or `up` over the ground a building stands on
+  const mark = (id: string, job: JobName, x: number, z: number, facing: number, surface: number, clearance: number, on?: { x: number; z: number; up: number }) =>
+    addSpot('street', id, job, { x, y: on ? d.ground.heightAt(on.x, on.z) + on.up : d.ground.heightAt(x, z), z }, facing, surface, clearance);
+  const WALK = 0.34; // a boardwalk over its building's ground
   // what the street furniture stops: a trough (2.2 x 0.7, 0.6 high, local x along it), an A tent
   // (3.2 long, 3 wide at the foot, 1.9 to the ridge: a wide low box and a narrow high one)
   const troughSolid = (x: number, z: number, yaw: number) => d.solid(x, z, yaw, d.ground.heightAt(x, z), 0, 0.3, 0, 1.15, 0.3, 0.38);
@@ -145,15 +152,53 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
     d.place(x, z, E, (m) => hitchingPost(m, 0, 0, 0, 3.2));
     d.solid(x, z, E, d.ground.heightAt(x, z), 0, 0.6, 0, 1.7, 0.6, 0.1);
   }
+  // two of them have somebody leaning on them, on the houses' side, looking at the street
+  const lean = (id: string, [x, z]: [number, number, number], along: number) => {
+    const out = x < 228 ? E : W;
+    mark(id, 'smoke', x - Math.sin(out) * REACH.rail, z + along, out, 1.1, 0.3);
+  };
+  lean('sheriff-rail', rails[0]!, 0.8);
+  lean('saloon-rail', rails[3]!, 0.7);
+  // and one on the saloon's balcony (its rail stands 6 cm in from the edge of the deck, which is 2.6 deep)
+  mark('saloon-balcony', 'smoke', EAST_X - (2.54 - REACH.rail), 76.9, W, 0.94, 0.3, { x: EAST_X, z: 75.2, up: BALCONY_Y });
+  // the porches that get swept
+  mark('bank-porch', 'sweep', EAST_X - 1.3, 64.1, N, 0, 0.7, { x: EAST_X, z: 61.8, up: WALK });
+  mark('mesa-porch', 'sweep', WEST_X + 1.3, 79.6, S, 0, 0.7, { x: WEST_X, z: 78, up: WALK });
   d.place(234.2, 68.5, E, (m) => trough(m, 0, 0, 0));
   d.place(221.8, 84.5, E, (m) => trough(m, 0, 0, 0));
   troughSolid(234.2, 68.5, E);
   troughSolid(221.8, 84.5, E);
+  // the pump that fills the trough outside Fitch's
+  {
+    const [x, z] = [221.8, 86.05];
+    d.place(x, z, 0, (m) => handPump(m));
+    d.post(x, d.ground.heightAt(x, z), z, 0.14, 1.2);
+    mark('fitch-pump', 'pump', x, z + REACH.pump, N, PUMP_HINGE, 0.5);
+  }
+  // the undertaker's joiner works in the open, south of it: a bench, and a board on two trestles
+  {
+    // (out from the wall: his lumber is stacked along it, props/dressing.ts)
+    const b = { x: 213.0, z: 125.1 };
+    const t = { x: 216.5, z: 125.7 };
+    d.place(b.x, b.z, 0, (m) => joinerBench(m));
+    d.solid(b.x, b.z, 0, d.ground.heightAt(b.x, b.z), 0, 0.5, 0, 0.95, 0.5, 0.31);
+    d.place(t.x, t.z, 0, (m) => sawBench(m));
+    d.solid(t.x, t.z, 0, d.ground.heightAt(t.x, t.z), 0, 0.36, 0, 1.05, 0.36, 0.2);
+    // (he strikes 0.18 to the right of his middle, and saws 0.14)
+    mark('joiner-bench', 'hammer', b.x + 0.1, b.z + 0.31 + REACH.edge, N, JOINER_TOP, 0.3);
+    mark('joiner-trestles', 'saw', t.x + SAW_CUT - 0.14, t.z + 0.19 + REACH.edge, N, SAW_TOP, 0.3);
+    keep.push({ x: 214.8, z: 125.6, r: 3.4 });
+  }
   // wagons
   d.place(224.2, 100.5, 0.25, (m) => wagon(m, 0, 0, 0, false));
   d.solid(224.2, 100.5, 0.25, d.ground.heightAt(224.2, 100.5), 0, 0.9, 0, 0.9, 0.9, 1.8);
   d.place(232.6, 117, Math.PI - 0.15, (m) => wagon(m, 0, 0, 0, true));
   d.solid(232.6, 117, Math.PI - 0.15, d.ground.heightAt(232.6, 117), 0, 1.3, 0, 0.95, 1.3, 1.8);
+  // its freight goes from the tail of it to the crates on the depot's porch, and back for more
+  mark('depot-wagon', 'crate', 232.6 + 1.55, 117.6, W, 0, 0.45);
+  mark('depot-porch', 'crate', EAST_X - 1.75, 118.4, E, 0, 0.45, { x: EAST_X, z: 121.6, up: WALK });
+  // a horse is brushed before the livery's doors: it stands across him, 0.8 m ahead
+  mark('livery-yard', 'horse', 203 + 3.9, 112.4, W, 0, 0.45);
   d.place(243, 132, 1.9, (m) => wagon(m, 0, 0, 0, false));
   d.solid(243, 132, 1.9, d.ground.heightAt(243, 132), 0, 0.9, 0, 0.9, 0.9, 1.8);
 
@@ -191,6 +236,7 @@ export function buildBrasscap(d: Dresser, keep: KeepOut[]): void {
   clutter(WEST_X + 0.7, 104.4, E, 2);
   clutter(WEST_X + 0.8, 121, E, 1);
   clutter(EAST_X - 0.7, 49.5, W, 2);
+  mark('telegraph-porch', 'paper', EAST_X - 0.7 - 0.56, 49.5, W, 0.485, 0.3, { x: EAST_X, z: 52, up: WALK });
   clutter(EAST_X - 0.8, 70.2, W, 0);
   clutter(EAST_X - 0.7, 80.6, W, 2);
   clutter(EAST_X - 0.9, 94.2, W, 1);
