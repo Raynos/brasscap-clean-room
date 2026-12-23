@@ -19,7 +19,7 @@ import { buildWorld, type World } from '../world/world';
 import { assemble } from '../world/placement';
 import { prepareWorld } from '../world/prepare-world';
 import { buildRoadMask } from '../world/roads';
-import { loadPacks } from '../world/props/packs';
+import { finishPacks, loadPacks } from '../world/props/packs';
 import { AudioBridge } from './audiobridge';
 import { CameraRig } from './camera';
 import { built, DrawnNear } from './drawn';
@@ -185,7 +185,7 @@ export class Game {
     load.done('physics');
     performance.mark('boot:physics');
     show();
-    const packs = loadPacks();
+    const packs = loadPacks(undefined, !!entry && import.meta.env.PROD && g.gfx.tier.name === 'phone');
     performance.mark('boot:packs started');
     g.terrain = new Terrain();
     const onWorld = (f: number) => {
@@ -239,6 +239,7 @@ export class Game {
     show();
     await paint();
     await packs;
+    if (!g.terrain.finishGround) await finishPacks();
     performance.mark('boot:packs');
     const packet = await placement;
     placement = undefined;
@@ -443,6 +444,9 @@ export class Game {
     bus.on('player:jump', () => g.vfx.dust(feet.copy(g.player.pos), 0.6));
     bus.on('player:levelup', ({ level }) => {
       g.hud.showBanner(`Level ${level}`, 'You feel the mesa give a little', true);
+      // XP arrives on the killing blow, one tick before the director takes
+      // the roof. Leave the reward intact without a ring across the shot.
+      if (g.story.director.filming || g.queen.mob?.dead) return;
       g.vfx.glitter(g.player.center(feet), 50);
       g.vfx.ring(g.player.pos, 0.3, 5, 0.7, [6, 4.4, 1.6]);
       g.slow(0.4, 0.35);
@@ -494,10 +498,10 @@ export class Game {
   private async finishLandscape(): Promise<void> {
     const terrain = this.terrain;
     if (terrain.finishGround) {
-      // There is rock under the whole circuit. Do not let even an early skip
-      // leave that circuit for free play before the other colliders are ready.
+      // The train can keep moving through the cab scene. Hold only the
+      // dark cut to the bank, including on an immediate skip.
       const gate = { update: () => {
-        if (this.story.opening.on && !this.story.opening.busy) return;
+        if (this.story.opening.on && !this.state.getFlag('opening:bank')) return;
         if (this.frames < 2) return;
         this.stop('terrain', true);
         this.hud.showBanner('Riding in the maps', 'Waiting for the rest of the country');
@@ -505,9 +509,20 @@ export class Game {
       } };
       this.uiSystems.push(gate);
       try {
+        const publish = () => {
+          this.physics.setTerrain(terrain.chunks);
+          this.physics.streamTerrain(this.player.pos, true);
+          this.gfx.shadows.farDirty = true;
+        };
+        if (terrain.finishTrack) {
+          await terrain.finishTrack();
+          publish();
+          performance.mark('boot:track');
+        }
+        void finishPacks().then(() => performance.mark('boot:detail'));
         await terrain.finishGround();
-        this.physics.setTerrain(terrain.chunks);
-        this.gfx.shadows.farDirty = true;
+        publish();
+        performance.mark('boot:country');
         this.gfx.keep = new WorldKeep(this.world.group, terrain.group);
       } catch (error) {
         console.error(error);

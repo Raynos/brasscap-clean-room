@@ -65,6 +65,12 @@ export function construct(input: ReturnType<typeof survey>, progress: (f: number
   const solids = new Solids();
   const signs = new Signs();
   const d = new Dresser(solids, terrain, signs);
+  // Only the packet crosses to the renderer. A builder attaching a draw
+  // directly here would silently drop it from the worker's result.
+  d.group.add = (...objects) => {
+    const names = objects.map(o => o.name || o.type).join(', ');
+    throw new Error(`d.group.add(${names}) in world worker: send placement data and assemble the draw on the main thread`);
+  };
   const { kinds, portals, spans } = placeWorld(d, progress);
   const meshes = d.prepare();
   const batches = d.batches();

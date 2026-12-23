@@ -322,8 +322,17 @@ export class Physics {
   /** Lens-only colliders the sweep under way starts inside (see `sphereCast`). */
   private readonly around = new Set<number>();
 
+  /**
+   * How far the solids of the car he rides stand ahead of the car as it is drawn, and of him: they are set to
+   * where it will be next, a frame's travel on. The lens's sweeps go along with them. Without it, at 30 frames
+   * a second and 13 m/s, a wall 0.4 m behind his back was on him, and the arm shut into his collar.
+   */
+  readonly lead = new THREE.Vector3();
+  private readonly led = new THREE.Vector3();
+
   /** Sweep a sphere; returns the distance travelled before touching (maxDist if clear). */
   sphereCast(origin: THREE.Vector3, dir: THREE.Vector3, radius: number, maxDist: number, filter = QUERY_SOLID, skipThin = false): number {
+    if (skipThin) origin = this.led.copy(origin).add(this.lead);
     const shape = (this._ball ??= new RAPIER.Ball(radius));
     shape.radius = radius;
     // a lens-only collider the sweep starts in is passed, not stopped at: the drifter

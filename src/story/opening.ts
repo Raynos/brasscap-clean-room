@@ -13,6 +13,7 @@ import { input } from '../input';
 import { lookFor } from '../chars/looks';
 import { atmo } from '../render/atmosphere';
 import { lights, type PointLight } from '../render/lit';
+import { rideSpeed } from '../world/ride-path';
 import { ahead, ducked, FLOOR, lost, type OpeningMode, RUN, startS, TELL, WARN } from './opening-logic';
 import type { Story } from './story';
 
@@ -29,6 +30,9 @@ const DUST = 0.5;
 const HAZE = 0.0016;
 /** Which cars the lookouts stand on (from the engine: 0), and how far along. */
 const LOOKOUTS: readonly [car: number, z: number][] = [[5, 0.5], [3, 0], [2, 1]];
+
+/** The lens at the drifter's shoulder, in front of the cupola. */
+const CLOSE = { rank: 'ride', arm: 2.1, lift: 0.2 } as const;
 
 /** The least of black before the first picture (s). */
 const BREATH = 0.6;
@@ -54,6 +58,7 @@ export class Opening {
   private flash = 0;
   private strikeIn = 4;
   private mouth = 0;
+  private waitingFrom: number | null = null;
   /** Pushing at the freight on a flatcar and getting nowhere (s). */
   private stopped = 0;
   private tellAt = 0;
@@ -111,6 +116,7 @@ export class Opening {
     tr.speed = RUN;
     const last = tr.vehicles[7]!;
     tr.jump(startS(this.mouth, last.off, tr.path.length));
+    this.waitingFrom = g.terrain.finishTrack ? tr.s : null;
     const top = last.model.decks[0]!;
     this.put(last, _v.set(0, top.y + 0.06, top.maxZ - 0.8));
     g.player.yaw = g.cam.yaw = last.yaw;
@@ -226,6 +232,11 @@ export class Opening {
     this.sinceRoll += dt;
     this.weather(dt);
     this.lamplight();
+    if (this.waitingFrom !== null) {
+      tr.hold('story', g.terrain.finishTrack ? rideSpeed(this.waitingFrom, tr.s, tr.path.length) : RUN);
+      if (!g.terrain.finishTrack) this.waitingFrom = null;
+    }
+    this.behind();
     if (this.wet) return;
     // nobody dies up here
     g.state.save.hp = Math.max(g.state.save.hp, Math.ceil(g.state.maxHp * FLOOR));
@@ -271,6 +282,18 @@ export class Opening {
 
     // ---- the tender
     if (v && tr.vehicles.indexOf(v) <= 1 && pl.grounded) this.hand();
+  }
+
+  /**
+   * Before the caboose's cupola the lens stands close: from a whole arm away the first picture of the game was
+   * the cupola's roof and two lit windows, with the drifter from the belt up over the top of it.
+   */
+  private behind(): void {
+    const tr = this.g.train;
+    const dir = this.g.cam.director;
+    const last = tr.vehicles[7]!;
+    if (!this.wet && tr.riding === last && tr.toLocal(last, this.g.player.pos, _v).z > 0.9) dir.ask('caboose', CLOSE);
+    else dir.drop('caboose');
   }
 
   /** A fall is caught. */
@@ -343,6 +366,12 @@ export class Opening {
   /** The bank, by Sato: out of the river, and the quest goes on from there. */
   bank(): void {
     const g = this.g;
+    // Keep the cut to black until the bank is solid. The saved opening:bank
+    // trigger retries this transition when the country has arrived.
+    if (g.terrain.finishGround) {
+      this.st.page.black(1, 0);
+      return;
+    }
     if (!this.st.fadeTo('river', 3, () => {
       this.st.page.black(0, 1.2);
       this.on = false;

@@ -259,7 +259,16 @@ merges first, alone.
   asks whether every place a quest sends you to can be reached.
 - The worker had lost two meshes, the herd and the slope; the test that
   compares both worlds byte by byte caught it before the merge.
-- TESTLINE
+- Whole suite on 6e6ace82, new bake, quiet Mac: 1,792 passed, 2 skipped, none
+  failed, in 58 s; type check and build clean. On the way seven were red: Old
+  Thunder had no height after his move, two tests were behind the game, the
+  drifter stopped 0.3 m from a guard he could not feel (cured in stride.ts), and
+  the walking tests left their runners standing in each other's way.
+- A new game's first second showed the inside of a coat at 30 frames a second:
+  the lens now goes along with the cars (bbde275b).
+- Start, for the ninth (v3/fixes 538d90b5; simulated phone, processor 4x slower,
+  median of five): 4.5 s without a limit (16.0 before), 24.8 s at 1.6 Mbit/s
+  after 15 s on the title, 61.6 s when chosen at once and served unpacked.
 
 ## Open
 

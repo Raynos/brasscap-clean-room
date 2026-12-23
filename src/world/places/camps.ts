@@ -12,7 +12,7 @@ import type { Dresser } from '../dress';
 import { semaphore } from '../rail-fixtures';
 import { RIVER_Y } from '../layout';
 import type { KeepOut } from '../scatter';
-import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, trough } from '../props/town';
+import { WOOD, barrel, campfire, cartWheel, crate, lanternBody, made, trough } from '../props/town';
 import { stoneChimney } from './homestead';
 import { shed } from './ranches';
 
@@ -348,7 +348,13 @@ function saddleRail(m: MeshBuilder, len: number, saddles: Col[][]): void {
     lash(m, x, y - 0.02, 0, 0.09, 0.1);
   }
   m.rod([-len / 2, y, 0], [len / 2, y, 0], 0.075, 0.07, 6, TIMBER_LT, 0);
-  saddles.forEach((st, i) => saddle(m, -len / 2 + ((i + 0.5) * len) / saddles.length + (i % 2 ? 0.05 : -0.04), y + 0.08, 0, i % 2 ? 0.06 : -0.05, st));
+  saddles.forEach((st, i) => {
+    const x = -len / 2 + ((i + 0.5) * len) / saddles.length + (i % 2 ? 0.05 : -0.04);
+    const yaw = i % 2 ? 0.06 : -0.05;
+    // (art/livery: its horn is at +z and its origin is the rail's middle; a dark outfit's is a darker one)
+    const dark = st[0]! === SOOT;
+    if (!made(m, 'saddle', x, y, 0, yaw + Math.PI / 2, [1, 1, 1], dark ? [0.6, 0.55, 0.55] : undefined)) saddle(m, x, y + 0.08, 0, yaw, st);
+  });
   // a bridle hung off the end
   rope(m, [[len / 2 - 0.08, y, 0.02], [len / 2 - 0.02, y - 0.5, 0.06], [len / 2 - 0.14, y - 0.52, 0.05], [len / 2 - 0.1, y, -0.02]], 0.014, LEATHER);
 }
@@ -408,6 +414,7 @@ function sack(m: MeshBuilder, x: number, z: number, y = 0, col: Col = 0xb8a57c, 
 }
 
 function hayBale(m: MeshBuilder, x: number, z: number, y: number, yaw: number): void {
+  if (made(m, 'hay_bale', x, y, z, yaw)) return;
   m.push().translate(x, y, z).rotate(0, yaw, 0);
   m.box(0, 0.26, 0, 1.0, 0.5, 0.55, STRAW, 0);
   m.box(0, 0.53, 0, 0.9, 0.06, 0.48, shade(STRAW, 1.12), 0);

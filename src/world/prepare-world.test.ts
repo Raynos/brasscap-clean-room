@@ -1,4 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { Group } from 'three';
+import { construct, survey } from './placement';
+import * as world from './world';
 import { Terrain } from './terrain';
 import { prepareWorld } from './prepare-world';
 
@@ -16,6 +19,16 @@ afterEach(() => {
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   vi.useRealTimers();
+});
+
+it('rejects direct scene additions in the worker before a builder can lose a mesh', () => {
+  vi.spyOn(world, 'placeWorld').mockImplementationOnce(d => {
+    const mesh = new Group();
+    mesh.name = 'stray herd';
+    d.group.add(mesh);
+    throw new Error('Builder continued after an unsupported addition');
+  });
+  expect(() => construct(survey(terrain), progress)).toThrow(/d\.group\.add.*stray herd.*placement/i);
 });
 
 it('ends the worker after its final message and forwards progress', async () => {
