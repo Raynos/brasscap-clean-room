@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
 import type * as THREE from 'three';
 import { it, expect } from 'vitest';
+import type { StaticSolids } from './dress';
+import type { Fence } from '../physics/fence';
 import { BAKE_DIR, hasBake } from './heightfield.node';
 import { stubDocument } from './headless.node';
 import { loadPacksFromDisk } from './props/packs.node';
@@ -59,9 +61,26 @@ it.skipIf(!hasBake())('the real worker returns the same world and every solid in
   });
   t.setRoadMask = () => {};
   const direct = new Solids(), replay = new Solids();
-  const before = snapshot(buildWorld(t, direct, () => {}));
+  // Observe both calls outside the recorder. Using only Solids on both
+  // sides would also pass if its addBox silently dropped argument five.
+  function watch(s: StaticSolids, fences: Map<number, Fence>): StaticSolids {
+    let box = 0;
+    return {
+      addBox(...args) {
+        if (args[4]) fences.set(box, args[4]);
+        box++;
+        s.addBox(...args);
+      },
+      addCylinder: s.addCylinder.bind(s),
+    };
+  }
+  const expected = new Map<number, Fence>(), actual = new Map<number, Fence>();
+  const before = snapshot(buildWorld(t, watch(direct, expected), () => {}));
   const p = await threaded(t);
-  const after = snapshot(assemble(p, t, replay, () => {}));
+  const after = snapshot(assemble(p, t, watch(replay, actual), () => {}));
+  expect(expected.size).toBeGreaterThan(200);
+  expect(actual.size).toBe(expected.size);
+  expect(actual).toEqual(expected);
   expect(direct.list.length).toBeGreaterThan(1000);
   expect(replay.list).toEqual(direct.list);
   expect(after.meshes.length).toBeGreaterThan(100);

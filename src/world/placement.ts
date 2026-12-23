@@ -2,6 +2,7 @@
 // the tier. It must not fetch, create a renderer or touch a live physics world.
 import * as THREE from 'three';
 import { MeshBuilder } from '../chars/build';
+import type { Fence } from '../physics/fence';
 import { lighting } from '../render/lit';
 import { Dresser, type StaticSolids } from './dress';
 import { BUILT_PLANTS } from './lens-logic';
@@ -34,13 +35,13 @@ class Signs extends PrintPage {
 }
 
 type Solid = { at: number[]; group?: number } & (
-  { half: number[]; turn?: number[] } | { height: number; radius: number }
+  { half: number[]; turn?: number[]; fence?: Fence } | { height: number; radius: number }
 );
 
 export class Solids implements StaticSolids {
   list: Solid[] = [];
-  addBox(c: THREE.Vector3, h: THREE.Vector3, q?: THREE.Quaternion, group?: number) {
-    this.list.push({ at: c.toArray(), half: h.toArray(), turn: q?.toArray(), group });
+  addBox(c: THREE.Vector3, h: THREE.Vector3, q?: THREE.Quaternion, group?: number, fence?: Fence) {
+    this.list.push({ at: c.toArray(), half: h.toArray(), turn: q?.toArray(), group, fence });
   }
   addCylinder(c: THREE.Vector3, height: number, radius: number, group?: number) {
     this.list.push({ at: c.toArray(), height, radius, group });
@@ -78,7 +79,7 @@ export function assemble(p: Placement, terrain: Terrain, physics: StaticSolids, 
   const pos = new THREE.Vector3(), half = new THREE.Vector3(), turn = new THREE.Quaternion();
   for (const s of p.solids) {
     pos.fromArray(s.at);
-    if ('half' in s) physics.addBox(pos, half.fromArray(s.half), s.turn ? turn.fromArray(s.turn) : undefined, s.group);
+    if ('half' in s) physics.addBox(pos, half.fromArray(s.half), s.turn ? turn.fromArray(s.turn) : undefined, s.group, s.fence);
     else physics.addCylinder(pos, s.height, s.radius, s.group);
   }
   for (const l of p.lamps) d.lamps.push({ ...l, pos: new THREE.Vector3().copy(l.pos) });
