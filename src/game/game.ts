@@ -171,12 +171,24 @@ export class Game {
     // it hangs over, is not its floor)
     const down = new THREE.Vector3(0, -1, 0);
     const from = new THREE.Vector3();
+    // Asked again for every body near, every frame, for the shade at its feet: 80 rays and as many KB
+    // thrown away. So what was found is kept for the hand's breadth it was found at, for a second or two.
+    const found = new Map<number, number | null>();
+    let foundAt = 0;
     (g.gfx as { floorUnder?: (p: THREE.Vector3) => number | null }).floorUnder = (p) => {
+      if (g.time - foundAt > 1.5 || g.time < foundAt || found.size > 2000) {
+        found.clear();
+        foundAt = g.time;
+      }
+      const key = ((Math.round(p.x * 8) & 8191) * 8192 + (Math.round(p.z * 8) & 8191)) * 4096 + (Math.round(p.y * 5) & 4095);
+      const was = found.get(key);
+      if (was !== undefined) return was;
       let low: number | null = null;
       for (const [dx, dz] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const) {
         const hit = physics.raycast(from.set(p.x + dx, p.y, p.z + dz), down, 24);
         if (hit && (low === null || hit.point.y < low)) low = hit.point.y;
       }
+      found.set(key, low);
       return low;
     };
     g.gfx.scene.add(g.world.group);
