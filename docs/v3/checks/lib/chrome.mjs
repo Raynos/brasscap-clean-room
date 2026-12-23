@@ -116,6 +116,40 @@ export async function launch({ flags = [] } = {}) {
           if (hold) await P.eval('__jc.hold(), 1');
         },
         async open(q, o) { await P.nav(q); await P.ready(o); },
+        /** presses what `find` (page code giving an element) finds, once it can be pressed: a real finger or mouse, in the middle of it */
+        async press(find, what, ms = 60000) {
+          for (const t0 = Date.now(); ; await sleep(50)) {
+            let at = null;
+            try { at = await P.eval(`(() => { const b = ${find}, r = b?.getBoundingClientRect(); if (!r?.width || b.disabled) return null; const x = r.x + r.width / 2, y = r.y + r.height / 2; return b.contains(document.elementFromPoint(x, y)) ? [x, y] : null; })()`, 30000); } catch { /* navigating */ }
+            if (at) {
+              const [x, y] = at;
+              if (F.touch) { await s('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await s('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); }
+              else for (const type of ['mousePressed', 'mouseReleased']) await s('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 });
+              return at;
+            }
+            if (Date.now() - t0 > ms) throw new Error(`nothing to press: ${what}. ` + lines.slice(-3).join(' | '));
+          }
+        },
+        /**
+         * The one way in from the bare address: the title, New game, who it is, and then the
+         * game. The title may be a page without the game (it is since the light title came) or
+         * the game itself: both have the same two choices. `hold`: stand still from the game's
+         * first frame. `at(name)` hears 'title', 'who' and 'game' as each is there.
+         */
+        async front({ drifter = 0, hold = clock, at = () => {}, ms = 400000 } = {}) {
+          await P.nav('');
+          await P.press(`document.querySelector('[data-front="new"]')`, 'New game', ms);
+          await at('title');
+          if (hold) await s('Page.addScriptToEvaluateOnNewDocument', { source: 'window.__jcAuto = true;' });
+          await P.eval('window.__title = true'); // (the choice loads the page afresh: the game is the page without this)
+          await P.press(`document.querySelector('[data-drifter="${drifter}"]')`, 'the drifter', ms);
+          await at('who');
+          for (const t0 = Date.now(); ; await sleep(20)) {
+            try { if (await P.eval(`!window.__title && !!(window.__bc?.game?.frames > 0)${hold ? ' && __jc.held' : ''}`, 30000)) break; } catch { /* navigating */ }
+            if (Date.now() - t0 > ms) throw new Error('the game did not start: ' + lines.slice(-6).join(' | '));
+          }
+          await at('game');
+        },
         step: (n, draw = 1) => P.eval(`__jc.step(${Math.round(n)}, { draw: ${draw} })`),
         /** a JPEG, `px` picture pixels to a CSS pixel */
         async shot(file, { px = F.touch ? 1.5 : 1, quality = 80 } = {}) {
