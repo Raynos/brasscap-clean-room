@@ -37,13 +37,13 @@ def scarf_height(az):
     return np.interp(a, [0, 40, 90, 140, 180], [SCARF[0], SCARF[0] - 3, SCARF[1], SCARF[2] + 10, SCARF[2]])
 
 
-def headscarf(skull, colour, band, fine=1.):
-    """a cloth wound twice round the head and knotted at the left temple, its two ends standing out"""
+def headscarf(skull, colour, band, fine=1., half=17., tie=62.):
+    """a cloth wound twice round the head and knotted at the left temple, its two ends standing out; or, tied behind, hanging down"""
     n, k = (60, 9) if fine > .6 else (28, 5) if fine > .3 else (14, 2)
     u, v = np.meshgrid(np.linspace(0, 1, n + 1), np.linspace(0, 1, k + 1))
     az = u * 360 - 180
     fold = np.sin(v * np.pi * 3.2 + .9 * np.sin(np.radians(az) * 2 + 1) + .5 * np.sin(np.radians(az) * 5))
-    wide = 17 * (1 + .12 * np.sin(np.radians(az) * 3)) * (1 - .35 * np.exp(-((az - 62) / 14) ** 2))
+    wide = half * (1 + .12 * np.sin(np.radians(az) * 3)) * (1 - .35 * np.exp(-((az - tie) / 14) ** 2))
     y = scarf_height(az) + (.5 - v) * 2 * wide
     P = on(skull, az, y, 1.5 + 5.5 * np.sin(np.pi * np.clip(v, .02, .98)) ** .5 + 1.7 * fold * np.sin(np.pi * v)).reshape(-1, 3)
     i, j = np.meshgrid(np.arange(n), np.arange(k))
@@ -51,13 +51,15 @@ def headscarf(skull, colour, band, fine=1.):
     T = np.concatenate([np.stack([a, a + 1, a + n + 1], 1), np.stack([a + 1, a + n + 2, a + n + 1], 1)])
     U = np.stack([u.ravel() * .55, v.ravel() * .05], 1)
     out = [part(P, T, normals(P, T), U, np.outer((1 + .26 * fold * np.sin(np.pi * v)).ravel(), colour), 'linen', .88, out=C)]
-    c = on(skull, 62., float(scarf_height(62)) - 1, 10.)
-    o = way(62., 6.)
+    c = on(skull, tie, float(scarf_height(tie)) - 1, 10. if half > 12 else 7.)
+    small = min(1, half / 13)
+    o = way(tie, 6.)
     s = np.array([o[2], 0, -o[0]])
-    P, T, N, U = grid(12 if fine > .6 else 6, 7 if fine > .6 else 3, lambda p, q: c + s * 9 * np.sin(q * np.pi) * np.cos(p * 2 * np.pi) + np.array([0, 13 * np.cos(q * np.pi), 0]) + o * 9 * np.sin(q * np.pi) * np.sin(p * 2 * np.pi) * (1 + .15 * np.sin(q * 9)))
+    P, T, N, U = grid(12 if fine > .6 else 6, 7 if fine > .6 else 3, lambda p, q: c + small * (s * 9 * np.sin(q * np.pi) * np.cos(p * 2 * np.pi) + np.array([0, 13 * np.cos(q * np.pi), 0]) + o * 9 * np.sin(q * np.pi) * np.sin(p * 2 * np.pi) * (1 + .15 * np.sin(q * 9))))
     out.append(part(P, T, N, U * .05, np.outer(1 + .2 * np.sin(U[:, 1] * 22 + U[:, 0] * 6), colour), 'linen', .88, out=c))
     m, k = (6, 10) if fine > .6 else (4, 5) if fine > .3 else (2, 2)
-    for up, long_, turn in ((.42, 88, .30), (-.50, 80, -.12)):
+    behind = abs(tie) > 120
+    for up, long_, turn in ((-2.5, 25, .95), (-2.9, 19, -.80)) if behind else ((.42, 88, .30), (-.50, 80, -.12)):
         # each end: narrow at the knot, broad in the middle, a point at the tip
         d = np.array([o[0], 0, o[2]]) + s * turn
         d /= np.linalg.norm(d)
@@ -67,7 +69,7 @@ def headscarf(skull, colour, band, fine=1.):
             w = 4 + 13 * np.sin(np.pi * min(1, t * .92 + .06)) ** 1.2 * (1 - .15 * t)
             if t == 1:
                 w = .6
-            r = [mid + np.array([0, 1, 0]) * q * w * (1 if up > 0 else 1) - d * q * w * up * .8 + s * 3.5 * np.sin(q * 3.4 + t * 4) for q in np.linspace(-1, 1, m + 1)]
+            r = [mid + (s * q * w * .72 + o * 2.2 * np.sin(q * 3.4 + t * 4)) * small if behind else mid + np.array([0, 1, 0]) * q * w * (1 if up > 0 else 1) - d * q * w * up * .8 + s * 3.5 * np.sin(q * 3.4 + t * 4) for q in np.linspace(-1, 1, m + 1)]
             rows.append(r)
             shade.append(1 + .25 * np.sin(np.linspace(-1, 1, m + 1) * 3.4 + t * 4))
         P = np.array(rows).reshape(-1, 3)
@@ -208,7 +210,12 @@ def guard_cap(skull, colour, band, fine=1.):
     return lamp_cap(skull, colour, band, fine, lamp=False, peak_=40., drop=14., tall=tall, panels=0, weave='wool', stiff=np.array([.018, .015, .014]))
 
 
-STYLES = dict(headscarf=headscarf, lampcap=lamp_cap, railcap=rail_cap, guardcap=guard_cap)
+def sweat_cloth(skull, colour, band, fine=1.):
+    """Sam's since he was found too like somebody: narrow, dark with sweat, knotted at the nape"""
+    return headscarf(skull, colour, band, fine, half=9.5, tie=178.)
+
+
+STYLES = dict(headscarf=headscarf, sweatcloth=sweat_cloth, lampcap=lamp_cap, railcap=rail_cap, guardcap=guard_cap)
 CAPS = {'lampcap', 'railcap', 'guardcap'}  # these come off the head whole, and need the hair cut to their edge
 
 

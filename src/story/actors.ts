@@ -3,13 +3,12 @@
 // the world for good is an NPC: game/rpg/npcs.ts.)
 import * as THREE from 'three';
 import { bodyOf, handOver, newBody } from '../chars/folk/cast';
+import { awaits, engaged, forget, goOn } from '../chars/folk/late';
 import { disposeTree } from '../render/dispose';
 import { HumanAnim } from '../chars/humanAnim';
 import { buildHumanoid, type Humanoid, type HumanLook } from '../chars/humanoid';
 import { castsDynamic } from '../render/shadows';
 
-/** What an actor may be in the middle of when their body of V3 arrives: it is taken up again. */
-const HELD = ['lasso_spin', 'lean'];
 /** What a body of V3 has to know of the game to be made and seen. */
 export interface Seen { tier: { name: string }; renderer: unknown; camera: THREE.Camera }
 
@@ -25,6 +24,22 @@ export class Actor {
     castsDynamic(this.human.root);
     parent.add(this.human.root);
   }
+  readonly height = 1.8;
+  private own: Humanoid | null = null;
+  /** Their own body is here. It is put on when nobody sees it (chars/folk/late.ts). */
+  dress(h: Humanoid | null): void {
+    if (this.gone || !h) return forget(this), h?.dispose?.();
+    this.own = h;
+  }
+  ready(): boolean {
+    return !!this.own && !engaged(this.anim);
+  }
+  change(): void {
+    const h = this.own!;
+    this.own = null;
+    this.become(h);
+  }
+
   /** Go on in another body, where and as they were. */
   become(h: Humanoid): void {
     const old = this.human;
@@ -38,10 +53,8 @@ export class Actor {
     this.anim = new HumanAnim(h);
     this.anim.seed = this.seed * 1.7;
     this.anim.loose = 1;
-    this.anim.still = was.still;
     // (a scene has the last word on them: on this body too)
-    this.anim.after = was.after;
-    for (const n of HELD) if (was.isPlaying(n)) this.anim.play(n, { exclusive: false });
+    goOn(was, this.anim);
     disposeTree(old.root, [old.material]);
   }
   get root(): THREE.Object3D {
@@ -58,6 +71,8 @@ export class Actor {
   }
   dispose(): void {
     this.gone = true;
+    forget(this);
+    this.own?.dispose?.();
     if (this.human.dispose) {
       this.root.removeFromParent();
       this.human.dispose();
@@ -75,7 +90,10 @@ export class Cast {
     this.off(key);
     const a = new Actor(look, seed, parent);
     this.on.set(key, a);
-    if (this.seen && bodyOf(key)) void newBody(key, look, seed, this.seen()).then((h) => h && a.become(h));
+    if (this.seen && bodyOf(key)) {
+      awaits(a);
+      void newBody(key, look, seed, this.seen()).then((h) => a.dress(h));
+    }
     return a;
   }
   off(...keys: string[]): void {

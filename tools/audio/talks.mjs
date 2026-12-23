@@ -37,10 +37,9 @@ try {
       if (!'${step}') delete g.state.save.quests['${q}'];
       g.rpg.quests.refresh?.();
       const a = g.rpg.npcs.list.find((n) => n.def.id === '${who}');
-      g.player.pos.set(a.pos.x + 1.6, a.pos.y, a.pos.z);
+      // (from 40 m off at a sprint, and spoken to on the spot: her first words are fetched on the way)
+      await new Promise((ok) => { const t0 = performance.now(); const run = () => { const d = Math.max(1.6, 40 - 0.0075 * (performance.now() - t0)); g.player.pos.set(a.pos.x + d, a.pos.y, a.pos.z); d > 1.6 ? requestAnimationFrame(run) : ok(); }; run(); });
       __v.said.length = 0;
-      // (as long as it takes to walk up: that is when a person's lines are fetched)
-      await new Promise((ok) => setTimeout(ok, 3500));
       g.rpg.talkTo(a);
       return !!g.rpg.panels.talk; })()`);
     if (!up) { bad('the talk did not open'); continue; }

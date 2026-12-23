@@ -77,6 +77,24 @@ describe('somebody up a stair', () => {
     expect(out).toBeLessThan(6);
   });
 
+  // (on the stair at the Halt he stood with the steps 1.2 m over his feet, and nothing would let him out)
+  it.each([-1.9, -1.6])('one wedged under the low end of the flight, at %s, gets out and up', (z) => {
+    a.clear();
+    const at = { x: 0, y: H + 0.05, z: -RUN - 0.75 };
+    a.player.teleport(at.x, at.y, at.z, 0);
+    const m = a.foe('tin_bruiser', 1.7, z);
+    m.pos.set(1.7, 0, z);
+    expect(headroom(a.physics, 1.7, 0, z, 2)).toBeLessThan(1.3);
+    let up = Infinity;
+    const t0 = a.real;
+    a.run(20, () => {
+      a.state.save.hp = a.state.maxHp;
+      a.player.teleport(at.x, at.y, at.z, 0);
+      if (up === Infinity && Math.abs(m.pos.y - at.y) < 1.6 && m.dist < 3) up = a.real - t0;
+    });
+    expect(up).toBeLessThan(20);
+  });
+
   it.each(['tin_bruiser', 'coyote', 'tin_shotgunner'])('with no way up, a %s draws back to where it can be seen, and strikes at nothing', (id) => {
     a.clear();
     a.player.teleport(60, 3.45, 0, 0);

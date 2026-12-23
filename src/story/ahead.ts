@@ -34,3 +34,42 @@ export function linesAhead(step: string): string[] {
   }
   return [...out];
 }
+
+/** From here the nearest person with something to say has the first of it fetched, from here all of it, and out here they
+ *  are forgotten (others may have taken the room). A sprint is three seconds from the first to their face. */
+const FIRST = 25;
+const ALL = 14;
+const GONE = 32;
+
+/** Who you are walking up to, and how much of what they may say is at hand. */
+export class TalkAhead<P extends { readonly dist: number }> {
+  private readonly at = new Map<P, { rev: number; ids: readonly string[]; got: 0 | 1 | 2 }>();
+
+  constructor(
+    private readonly may: (p: P) => readonly string[],
+    private readonly fetch: (ids: readonly string[]) => void,
+  ) {}
+
+  /** `rev`: goes up with every change in the quests, and what they may say with it. */
+  step(people: readonly P[], rev: number): void {
+    let near: P | null = null;
+    for (const p of people) {
+      if (p.dist > FIRST) {
+        if (p.dist > GONE) this.at.delete(p);
+        continue;
+      }
+      let e = this.at.get(p);
+      if (e?.rev !== rev) this.at.set(p, (e = { rev, ids: this.may(p), got: 0 }));
+      if (!e.ids.length) continue;
+      if (!near || p.dist < near.dist) near = p;
+      if (p.dist > ALL || e.got === 2) continue;
+      e.got = 2;
+      this.fetch(e.ids);
+    }
+    // (one person at a time: on Main Street half the town has something to say)
+    const e = near && this.at.get(near)!;
+    if (!e || e.got) return;
+    e.got = 1;
+    this.fetch(e.ids.slice(0, 2));
+  }
+}
