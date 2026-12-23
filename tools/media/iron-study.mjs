@@ -28,19 +28,38 @@ return [g.gfx.tier.name,innerWidth,innerHeight,devicePixelRatio,g.player.human.f
 await p.eval('advance(35)',110000)
 await p.eval(`(async()=>{
 const {planReload}=await import('/src/game/hands-logic.ts')
-const v=G.combat.vm, update=v.update.bind(v);
+const {buildWeapon}=await import('/src/chars/weapons.ts')
+const {GunCycle}=await import('/src/game/gun-cycle.ts')
+const v=G.combat.vm, update=v.update.bind(v), effects=G.vfx.update.bind(G.vfx);
 window.pose=(cls,action,iron)=>{
   const url=new URL(location.href);
   url.searchParams.set('iron',iron);
   history.replaceState(null,'',url);
   v.set(null);
-  v.set(cls);
+  v.set(cls,0,iron==='rare'?{id:cls==='revolvers'?'rev_psalm_and_verse':'display',rarity:'rare'}:undefined);
   v.draw(); v.side=0;v.kick.fill(0);v.kickV.fill(0);v.bob=0;v.leverT=-1;
   const ads=action==='aim'?1:0;
   const cam=G.gfx.camera;
+  G.vfx.update=effects;
+  effects(4,cam,innerHeight);
   const opts={on:true,seen:true,ads,speed:0,lookX:0,lookY:0,sprint:false,air:false,tanY:Math.tan(cam.fov*Math.PI/360),aspect:cam.aspect,far:30};
   for(let i=0;i<55;i++)update(1/60,opts);
   if(action==='fire'){v.fire(1.17,false);for(let i=0;i<5;i++)update(1/60,opts)}
+  if(action==='work'){
+    const held=buildWeapon(cls);
+    const cycle=new GunCycle();
+    cycle.equip(held);
+    for(let j=0;j<3;j++){
+      v.fire(1.17,false);cycle.fire(held,v.side===0);
+      for(let i=0;i<(j<2?25:cls==='lever'?16:cls==='revolvers'?4:7);i++){
+        update(1/60,opts);cam.updateMatrixWorld(true);
+        cycle.update(1/60,v,G.vfx,cam,false,0,null,null);
+        G.vfx.update(1/60,cam,innerHeight)
+      }
+    }
+    G.vfx.update=()=>{};
+    held.mesh.geometry.dispose();
+  }
   if(action==='load'){
     const n={revolvers:12,lever:10,coachgun:2,buffalo:1}[cls];
     const plan=planReload(cls,n,n,2.4);
@@ -56,12 +75,12 @@ window.pose=(cls,action,iron)=>{
   let tris=0,draws=0,arms=0;
   v.root.traverseVisible(m=>{
     if(!m.isMesh)return;
-    const n=(m.geometry.index?.count??m.geometry.attributes.position.count)/3;
+    const n=Math.min(m.geometry.drawRange.count,m.geometry.index?.count??m.geometry.attributes.position.count)/3;
     draws++;tris+=n;
     if(['grip','support','feed','sleeve'].includes(m.name))arms+=n;
   });
   if(arms>=7000 || draws>6 || !G.cam.heroHidden || G.combat.held?.mesh.layers.mask!==8 || v.gunR.mesh.layers.mask!==1 || v.gunR.fittings!==0)throw Error('viewmodel budget, layers or fittings');
-  return {tris,draws,arms,iron:v.gunR.mesh.geometry.index.count/3};
+  return {tris,draws,arms,iron:v.gunR.near??v.gunR.mesh.geometry.index.count/3};
 };
 return true;
 })()`)
@@ -72,7 +91,7 @@ const capture=async (name,n=3)=>{
 }
 for(const iron of study==='navy'?['a','b','c']:[study]){
   for(const cls of study==='navy'?['revolvers']:['revolvers','lever','coachgun','buffalo']){
-    for(const action of study==='navy'?['rest','aim','turn']:['rest','aim','load']){
+    for(const action of study==='navy'?['rest','aim','turn']:(study==='motion'?['rest','aim','work','load']:['rest','aim','load'])){
       console.log(iron,cls,action,await p.eval('pose("'+cls+'","'+action+'","'+iron+'")'));
       await capture(iron+'-'+cls+'-'+action);
     }

@@ -1,7 +1,8 @@
 // Two in one picture when the foe is over his head or under his feet: a
 // vulture hovering above the top edge, a gunman below the ledge he stands on.
-// How far the view tilts and how much longer the arm gets. Pure numbers: no
-// three.js, no DOM. camera.ts does the casting and the easing.
+// How far the view tilts, how much longer the arm gets, and which way round it
+// goes when the ground itself is in the way. Pure numbers: no three.js, no
+// DOM. camera.ts does the casting and the easing.
 
 export const TILT = {
   /**
@@ -74,4 +75,44 @@ export const FOE = { gone: 0.15, whole: 0.6 } as const;
 export function foeAlpha(near: number): number {
   const t = Math.min(1, Math.max(0, (near - FOE.gone) / (FOE.whole - FOE.gone)));
   return t * t * (3 - 2 * t);
+}
+
+/** Rock between the lens and the foe: the arm looks for a place that sees over it. */
+export const ROUND = {
+  /** Turns tried, radians round from the player's own heading, and cranes over the straight arm. */
+  turns: [0, 0.25, -0.25, 0.5, -0.5, 1, -1, 1.5, -1.5],
+  cranes: [0, 0.45, 0.9, 1.15],
+  /** Metres added to the arm. */
+  longer: [0, 2],
+  /** He must have been hidden this long, seconds, and the search is made this often. */
+  patience: 0.2,
+  every: 0.25,
+  /** Nowhere showed him: this much longer before the next search. */
+  rest: 0.6,
+  /** The two stand at least this far inside the width of the picture between them, radians (the lens turns to the middle of them). */
+  edge: 0.12,
+  /** ...and seen from the player's own view this long before it is given back. */
+  back: 0.7,
+  /** The least arm worth having (over his shoulder, with rock at his back). */
+  least: 1.4,
+} as const;
+
+export interface Place {
+  turn: number;
+  crane: number;
+  arm: number;
+  /** Rays to him that no rock stops, 0..1. */
+  seen: number;
+  /** The angle at the lens between the two, radians, and half the lens's width. */
+  part: number;
+  half: number;
+}
+
+/** What place `p` costs, the arm being at `turn` and `crane` now and `want` metres long; Infinity for one that does not show him. */
+export function placeCost(p: Place, turn: number, crane: number, want: number): number {
+  if (p.seen <= 0 || p.arm < ROUND.least) return Infinity;
+  // (seen past the rock, but off the edge of the picture, is not seen)
+  if (p.part > 2 * p.half - ROUND.edge) return Infinity;
+  const close = Math.max(0, 0.22 - p.part);
+  return (1 - p.seen) * 1.2 + Math.abs(p.turn - turn) * 0.55 + Math.abs(p.turn) * 0.45 + Math.abs(p.crane - crane) * 0.2 + p.crane * 0.4 + Math.max(0, want - p.arm) * 0.35 + Math.max(0, p.arm - want) * 0.1 + close * 3;
 }

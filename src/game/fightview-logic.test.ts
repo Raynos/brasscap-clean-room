@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { partAngle, partSwing, SWING } from './director-logic';
-import { armFor, FOE, foeAlpha, foeTop, TILT, tiltFor } from './fightview-logic';
+import { armFor, FOE, foeAlpha, foeTop, placeCost, ROUND, TILT, tiltFor, type Place } from './fightview-logic';
 
 const rad = (d: number) => (d * Math.PI) / 180;
 
@@ -67,5 +67,24 @@ describe('a foe at his back', () => {
     expect(foeAlpha(FOE.whole)).toBe(1);
     expect(foeAlpha(2)).toBe(1);
     expect(foeAlpha(0.1)).toBe(0);
+  });
+});
+
+describe('a foe behind rock', () => {
+  const p = (o: Partial<Place>): Place => ({ turn: 0, crane: 0, arm: 4.3, seen: 1, part: 0.4, half: 0.4, ...o });
+  it('takes no place that does not show him, nor one with no room', () => {
+    expect(placeCost(p({ seen: 0 }), 0, 0, 4.3)).toBe(Infinity);
+    expect(placeCost(p({ arm: ROUND.least - 0.1 }), 0, 0, 4.3)).toBe(Infinity);
+  });
+  it('likes the least change best, the whole of him, and both of them in the width of the picture', () => {
+    const c = (o: Partial<Place>, turn = 0) => placeCost(p(o), turn, 0, 4.3);
+    expect(c({ turn: 0.5 })).toBeLessThan(c({ turn: 1.5 }));
+    expect(c({ crane: 0.45 })).toBeLessThan(c({ crane: 0.9 }));
+    expect(c({ turn: 1 }, 1)).toBeLessThan(c({ turn: -1 }, 1));
+    // (his head and shoulders over the ledge are worth a small turn to better, not a swing right round)
+    expect(c({ turn: 0.5 })).toBeLessThan(c({ seen: 0.5 }));
+    expect(c({ turn: 1 })).toBeGreaterThan(c({ seen: 0.5 }));
+    // (past the rock, but off the edge of the picture: no place at all)
+    expect(c({ part: 1.2 })).toBe(Infinity);
   });
 });

@@ -13,7 +13,9 @@ The cloth uses the existing canvas weave. No new asset downloads.
 ## Simulated phone
 
 402 by 874 at 3x, phone tier, all three fittings. Both arms together
-take 5,560 triangles and four draws. The table includes the guns.
+took 5,560 triangles and four draws in this pass. The table includes
+the original guns. The later [Navy grip](guns.md) takes both arms to
+6,864 triangles at the same draw count.
 The original arms took 428 triangles and two draws together.
 
 | Pose | Old triangles | New triangles | Old draws | New draws |

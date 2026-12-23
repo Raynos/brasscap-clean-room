@@ -4,6 +4,7 @@
 // fresh geometry; callers build each once and instance it.
 import * as THREE from 'three';
 import { MeshBuilder, shade, type Col } from '../../chars/build';
+import { lanternPost } from '../../world/props/marks';
 import { barrel, crate, wagon, WOOD } from '../../world/props/town';
 
 const BRASS: Col = 0xd6a94e;
@@ -156,8 +157,10 @@ export function cacheModel(open: boolean): THREE.BufferGeometry {
   return done(m);
 }
 
-/** A glowing brass-capped post: where an activity starts. */
+/** A post with a lit lantern on it: where an activity starts. */
 export function startPostModel(): THREE.BufferGeometry {
+  const made = lanternPost(0);
+  if (made) return made;
   const m = new MeshBuilder();
   m.cyl(0, 0, 1.4, 0, 0.09, 0.07, 6, WOOD.grey, 0);
   m.box(0, 1.15, 0.08, 0.5, 0.34, 0.04, WOOD.dark, 0);

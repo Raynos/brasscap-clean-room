@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { Vector3 } from 'three';
 import { LAYER_SHADOW_MOVE } from '../render/shadows';
 import { QueenBody, restingPose } from './queenBody';
 import { count, jaw, loosePlates, pitch } from './queenShell';
@@ -66,6 +67,62 @@ describe('the silver skin', () => {
     expect(q.wet.value).toBe(0);
     q.dispose();
   });
+  it('carries a crest down the cars at 0.30 s per joint, then settles when limp', () => {
+    const q = new QueenBody(), p = restingPose();
+    p.bore = true;
+    p.end = 44;
+    for (let k = 0; k < 16; k++) {
+      p.t = k / 5;
+      q.pose(p);
+      const at = q.spine[7]!.position.clone();
+      p.t += 0.9;
+      q.pose(p);
+      const next = q.spine[10]!.position;
+      expect(next.x).toBeCloseTo(at.x, 5);
+      expect(next.y).toBeCloseTo(at.y, 5);
+      expect(at.z - next.z).toBeCloseTo(pitch * 3);
+    }
+    p.bend = 0.016;
+    p.limp = 1;
+    q.pose(p);
+    const tip = q.spine[count - 1]!.position.clone();
+    p.t += 1.5;
+    q.pose(p);
+    expect(tip.distanceTo(q.spine[count - 1]!.position)).toBeLessThan(1e-5);
+    expect(tip.x).toBeGreaterThan(12);
+    expect(tip.length()).toBeLessThan(65);
+    q.dispose();
+  });
+
+  it('places the wake on the posed spine and follows the lower jaw through a bite', () => {
+    const q = new QueenBody(), p = restingPose();
+    q.mesh.position.set(120, 8.2, -230);
+    q.mesh.rotation.y = 1.3;
+    const east = new Vector3(), west = new Vector3(), center = new Vector3();
+    expect(q.wakeAt(east, 8.2, 0)).toBe(false);
+    p.raised = 1;
+    for (const t of [0, 0.6, 1.5, 2.1]) {
+      p.t = t;
+      q.pose(p);
+      expect(q.wakeAt(east, 8.2, 0)).toBe(true);
+      expect(q.wakeAt(west, 8.2, Math.PI)).toBe(true);
+      expect(east.y).toBe(8.2);
+      expect(east.distanceTo(west)).toBeGreaterThan(5);
+      center.lerpVectors(east, west, 0.5);
+      const i = q.spine.findIndex(b => b.position.y < 0);
+      const a = q.spine[i - 1]!.position, b = q.spine[i]!.position;
+      const crossing = a.clone().lerp(b, a.y / (a.y - b.y));
+      expect(q.mesh.localToWorld(crossing).distanceTo(center)).toBeLessThan(1e-5);
+    }
+    const shut = q.dripAt(new Vector3(), 1);
+    p.jaw = 0.85;
+    q.pose(p);
+    const open = q.dripAt(new Vector3(), 1);
+    expect(open.y).toBeLessThan(shut.y - 1.5);
+    expect(open.distanceTo(q.dripAt(west, -1))).toBeCloseTo(2.26);
+    q.dispose();
+  });
+
   it('keeps a pair of amber eyes, hinged teeth and a dark throat at either distance', () => {
     const q = new QueenBody();
     for (const g of [q.near, q.far]) {

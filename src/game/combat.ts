@@ -25,6 +25,7 @@ import type { Mob } from './mobs/mob';
 import { COMBO_CHAIN, playerHit, reloadSeconds, TRIGGER_REPEAT } from './rules';
 import { Trail } from './vfx';
 import { Climb, DRAW, planReload, reloadLength, roundsIn, type Reload } from './hands-logic';
+import { GunCycle } from './gun-cycle';
 import { Viewmodel } from './viewmodel';
 import { BodyDraw } from './body-draw';
 import { wakePost } from './rpg/posts';
@@ -147,6 +148,7 @@ export class Combat implements System {
   private counterT = 0;
   // --- guns
   private vm: Viewmodel;
+  private readonly cycle = new GunCycle();
   private clips: Record<string, number> = {};
   private fireCd = 0;
   private bloom = 0;
@@ -252,7 +254,7 @@ export class Combat implements System {
     if (to === 'gun') {
       if (!this.held) return;
       if (was) {
-        this.blade = buildWeapon(was.cls);
+        this.blade = buildWeapon(was.cls, undefined, 0, was);
         this.blade.mesh.layers.mask = pl.human.root.layers.mask;
         this.layBy(this.blade);
       }
@@ -260,7 +262,7 @@ export class Combat implements System {
       return;
     }
     if (!was) return;
-    const gun = buildWeapon(was.cls, undefined, fittings(was));
+    const gun = buildWeapon(was.cls, undefined, fittings(was), was);
     gun.mesh.layers.mask = pl.human.root.layers.mask;
     const slung = was.cls !== 'revolvers' ? pl.human.stowed : undefined;
     if (slung) slung.mesh.visible = false;
@@ -295,7 +297,7 @@ export class Combat implements System {
       this.held = null;
     }
     if (w) {
-      this.held = buildWeapon(w.cls, undefined, fittings(w));
+      this.held = buildWeapon(w.cls, undefined, fittings(w), w);
       castsDynamic(this.held.mesh);
       pl.human.sockets.handR.add(this.held.mesh);
       // The camera hides the live hierarchy. The original skin may already be detached.
@@ -306,7 +308,7 @@ export class Combat implements System {
       this.pair = null;
     }
     if (g.cam.third && w?.cls === 'revolvers') {
-      this.pair = buildWeapon(w.cls, undefined, fittings(w));
+      this.pair = buildWeapon(w.cls, undefined, fittings(w), w);
       pl.human.sockets.handL.add(this.pair.mesh);
       this.pair.mesh.layers.mask = pl.human.root.layers.mask;
     }
@@ -317,8 +319,9 @@ export class Combat implements System {
     const guns = [g.state.weapon('ranged'), g.state.weapon('ranged2')];
     pl.anim.gunsOut = !guns.some((x) => x?.cls === 'revolvers') ? 2 : w?.cls === 'revolvers' ? 1 : 0;
     const slung = guns.find((x) => x && x !== w && x.cls !== 'revolvers');
-    stowOnBack(pl.human, slung ? slung.cls : null, fittings(slung));
-    this.vm.set(this.stance === 'gun' && w ? w.cls : null, fittings(w));
+    stowOnBack(pl.human, slung ? slung.cls : null, fittings(slung), slung);
+    this.vm.set(this.stance === 'gun' && w ? w.cls : null, fittings(w), w);
+    this.cycle.equip(this.held);
     if (this.held) this.trail.reset(pl.pos);
   }
 
@@ -446,6 +449,7 @@ export class Combat implements System {
     } else if (!this.swinging) pl.anim.aim = 0;
     this.vm.update(dt, { on: gunOut && !busy, seen: !cam.third, ads: cam.ads, speed: pl.speed, lookX: input.lookX, lookY: input.lookY, sprint: false, air: !pl.grounded, tanY: Math.tan((g.gfx.camera.fov * DEG) / 2), aspect: g.gfx.camera.aspect, far: this.markFar(dt) });
     if (gunOut) {
+      this.cycle.update(dt, this.vm, g.vfx, g.gfx.camera, cam.third, cam.ads, this.pair, this.loading);
       // light the hands as the head is lit: in the sun unless something stands between the eye and it
       const cg = g.gfx.camera;
       const sunDir = atmo.uSunDir.value;
@@ -834,7 +838,7 @@ export class Combat implements System {
       this.farT = 0.1;
       const cg = this.game.gfx.camera;
       const m = this.assist;
-      const h = m ? null : this.game.physics.raycast(this.aimFrom(), cg.getWorldDirection(_d), 60);
+      const h = m ? null : this.game.physics.shot(this.aimFrom(), cg.getWorldDirection(_d), 60);
       this.far = Math.max(4, m ? m.wpos.distanceTo(cg.position) : h ? h.dist : 60);
     }
     return this.far;
@@ -896,7 +900,7 @@ export class Combat implements System {
         best = m;
       }
     }
-    if (best && !g.physics.lineOfSight(eye, best.center(_a))) best = null;
+    if (best && !g.physics.clearShot(eye, best.center(_a))) best = null;
     this.assist = best;
     const onTarget = !!best && bestAng < (touch ? 2.6 : 1.2) * DEG;
     input.setLookScale((1 - cam.ads * (1 - zoom) * 0.85) * (touch && onTarget ? 0.55 : 1));
@@ -1013,6 +1017,7 @@ export class Combat implements System {
     const left = !!this.pair && this.vm.side === 0;
     g.player.anim.offFired = left;
     const inHand = left ? this.pair : this.held;
+    this.cycle.fire(inHand, w.cls === 'revolvers' && this.vm.side === 0);
     const muzzle = cam.third && inHand ? new THREE.Vector3().copy(inHand.tip).applyMatrix4(inHand.mesh.matrixWorld) : this.vm.muzzle(cg, new THREE.Vector3());
     g.vfx.muzzle(muzzle, base, w.cls === 'coachgun' || w.cls === 'buffalo' ? 1.6 : 1, false, w.cls);
     const right = new THREE.Vector3().crossVectors(base, cg.up).normalize();
@@ -1033,7 +1038,7 @@ export class Combat implements System {
         const a2 = Math.acos(THREE.MathUtils.clamp(_b.dot(dir) / d, -1, 1)) - Math.atan2(m.radius, d);
         if (a2 < (cam.ads > 0.5 ? 1.1 : 1.8) * DEG) dir.copy(_b).divideScalar(d);
       }
-      const wall = g.physics.raycast(eye, dir, maxDist);
+      const wall = g.physics.shot(eye, dir, maxDist);
       let wallDist = wall ? wall.dist : maxDist;
       let wallN = wall ? wall.normal.clone() : null;
       let surface = wall ? strikeSurface(g.physics, wall) : 'rock' as const;
@@ -1043,7 +1048,7 @@ export class Combat implements System {
         _c.copy(eye).addScaledVector(dir, in_ + special.walls + 0.05);
         const back = g.physics.raycast(_c, _d.copy(dir).multiplyScalar(-1), special.walls, undefined, undefined, false);
         if (back && back.dist > 0.01) {
-          const on = g.physics.raycast(_c, dir, Math.max(0.1, maxDist - in_));
+          const on = g.physics.shot(_c, dir, Math.max(0.1, maxDist - in_));
           wallDist = on ? in_ + special.walls + 0.05 + on.dist : maxDist;
           g.vfx.impact(_a.copy(eye).addScaledVector(dir, in_), wallN!, surface, dir);
           if (on) {
@@ -1246,7 +1251,7 @@ export class Combat implements System {
         const from = pl.center(new THREE.Vector3()).setY(pl.pos.y + 1.4);
         const dir = m ? m.center(new THREE.Vector3()).sub(from).normalize() : new THREE.Vector3(Math.sin(pl.yaw), 0, Math.cos(pl.yaw));
         const range = p.range ?? 22;
-        const wall = g.physics.raycast(from, dir, range);
+        const wall = g.physics.shot(from, dir, range);
         const h = g.mobs.raycast(from, dir, wall ? wall.dist : range, _hit);
         const end = from.clone().addScaledVector(dir, h ? h.dist : wall ? wall.dist : range);
         g.vfx.tracer(from, end, 0.06, [5, 5, 5.5]);
@@ -1373,7 +1378,7 @@ export class Combat implements System {
     const cg = g.gfx.camera;
     cg.getWorldDirection(_dir);
     // where the eye is looking, twenty-odd paces out at most
-    const wall = g.physics.raycast(cg.position, _dir, 26);
+    const wall = g.physics.shot(cg.position, _dir, 26);
     const to = new THREE.Vector3().copy(cg.position).addScaledVector(_dir, wall ? wall.dist : 20);
     if (!wall) {
       const gy = g.physics.groundY(to.x, to.y + 4, to.z, 40);
@@ -1413,7 +1418,7 @@ export class Combat implements System {
       e.same -= real;
       cg.getWorldDirection(_dir);
       const eye = cg.position;
-      const wall = g.physics.raycast(eye, _dir, w.falloff?.[1] ?? 60);
+      const wall = g.physics.shot(eye, _dir, w.falloff?.[1] ?? 60);
       const h = g.mobs.raycast(eye, _dir, wall ? wall.dist : (w.falloff?.[1] ?? 60), _hit);
       // the same man again only after a moment on him
       if (h && e.marks.length < e.max && (h.mob !== e.last || e.same <= 0)) {

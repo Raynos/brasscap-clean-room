@@ -555,7 +555,11 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
   );
 
   // ---- collision: the body, the decks (walkable), the steps, the rails
-  d.solid(x, z, yaw, gy, 0, (h + rise) / 2, -dep / 2, w / 2, (h + rise) / 2 + 0.5, dep / 2);
+  d.solid(x, z, yaw, gy, 0, (h - 0.5) / 2, -dep / 2, w / 2, (h + 0.5) / 2, dep / 2);
+  // (its roof as `gableRoof` lays it: a box to the ridge was half a metre of air for whoever got up there)
+  const over = (mid: number, half: number): [number, number][] => [[mid - half, h - 0.3], [mid + half, h - 0.3], [mid + half, h + 0.09], [mid, h + rise + 0.09], [mid - half, h + 0.09]];
+  if (sideGable) d.prism(x, z, yaw, gy, over(-dep / 2, dep / 2), -w / 2, w / 2, true);
+  else d.prism(x, z, yaw, gy, over(0, w / 2), -dep, 0);
   if (pd && !s.onDeck) {
     d.solid(x, z, yaw, gy, (xl + xr) / 2, fl / 2 - 0.3, pd / 2, (xr - xl) / 2, fl / 2 + 0.3, pd / 2);
     for (const u of steps) d.solid(x, z, yaw, gy, u, fl / 4 - 0.3, pd + 0.24, 0.85, fl / 4 + 0.3, 0.23);
@@ -564,7 +568,7 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
         const a = postX(i);
         const b = postX(i + 1);
         if (steps.some((u) => u > a && u < b)) continue;
-        d.solid(x, z, yaw, gy, (a + b) / 2, fl + 0.5, pd - 0.14, (b - a) / 2, 0.5, 0.06);
+        d.rails(x, z, yaw, gy, (a + b) / 2, fl + 0.5, pd - 0.14, (b - a) / 2, 0.5, 0.06, [0.14, 0.94], 0.04);
       }
     }
   }
@@ -578,9 +582,9 @@ export function house(d: Dresser, x: number, z: number, yaw: number, s: HouseSpe
         const a = postZ(j);
         const b = postZ(j + 1);
         if (sideSteps.some((u) => -dep / 2 - dir * u > a && -dep / 2 - dir * u < b)) continue;
-        d.solid(x, z, yaw, gy, px, fl + 0.5, (a + b) / 2, 0.06, 0.5, (b - a) / 2);
+        d.rails(x, z, yaw, gy, px, fl + 0.5, (a + b) / 2, 0.06, 0.5, (b - a) / 2, [0.14, 0.94], 0.04);
       }
-      if (pd) d.solid(x, z, yaw, gy, px, fl + 0.5, (pd - 0.14) / 2, 0.06, 0.5, (pd - 0.14) / 2);
+      if (pd) d.rails(x, z, yaw, gy, px, fl + 0.5, (pd - 0.14) / 2, 0.06, 0.5, (pd - 0.14) / 2, [0.14, 0.94], 0.04);
     }
   }
   return gy;
@@ -673,7 +677,10 @@ export function stoneChimney(d: Dresser, x: number, z: number, yaw: number, o: {
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, o.top / 2, 0.36, bw / 2, o.top / 2 + 0.3, 0.4);
+  // wide to its shoulder, drawn in over 0.8 m, and the stack
+  d.solid(x, z, yaw, gy, 0, (o.shoulder - 0.3) / 2, 0.36, bw / 2, (o.shoulder + 0.3) / 2, 0.4);
+  d.prism(x, z, yaw, gy, [[-bw / 2, o.shoulder - 0.1], [bw / 2, o.shoulder - 0.1], [bw / 2, o.shoulder], [0.43, o.shoulder + 0.8], [-0.43, o.shoulder + 0.8], [-bw / 2, o.shoulder]], -0.04, 0.7);
+  d.solid(x, z, yaw, gy, 0, (o.shoulder + o.top) / 2 + 0.03, 0.3, 0.43, (o.top - o.shoulder) / 2 + 0.03, 0.34);
 }
 
 // ------------------------------------------------------------------ the barn
@@ -740,7 +747,7 @@ export function barn(d: Dresser, x: number, z: number, yaw: number, parts: BarnP
       parts.bale(m, 0.95, F + 0.92, -0.46, 0.05);
 
       // ---- the loft's door, thrown open, its hay, and the hoist under the hood
-      const dark = shade(RED, 0.12);
+      const dark = 0x100916;
       pane(m, loft.x0, loft.x1, loft.y0, loft.y1, -0.75, shade(dark, 0.8), dark);
       for (const sx of [-1, 1]) {
         const xx = sx * 0.75;
@@ -797,7 +804,7 @@ export function barn(d: Dresser, x: number, z: number, yaw: number, parts: BarnP
       // ---- the roof: four slopes, the upper two run forward into the hood
       const r = new MeshBuilder();
       const rng = new Rng(977);
-      const ROOF = shade(SHINGLE, 0.9);
+      const ROOF = 0x494260;
       const kl = KY + 0.06;
       const top = RY + 0.06;
       for (const sx of [-1, 1] as const) {
@@ -851,7 +858,7 @@ export function barn(d: Dresser, x: number, z: number, yaw: number, parts: BarnP
       const za = ZB + 0.2;
       const zb = LZ0 + 0.35;
       const slope = (3.75 - 2.4) / (LW + 0.35);
-      roofPlane(m, [lx - 0.35, 2.4, za], [0, 0, zb - za], [LW + 0.35, 1.35, 0], TIN_ROOF, rng, true, true);
+      roofPlane(m, [lx - 0.35, 2.4, za], [0, 0, zb - za], [LW + 0.35, 1.35, 0], ROOF, rng, true, true);
       for (let i = 0; i < 8; i++) {
         const pz = lerp(za + 0.15, zb - 0.15, i / 7);
         baulk(m, [lx - 0.25, 2.33, pz], [-w / 2, 2.33 + slope * (LW + 0.25), pz], 0.07, 0.12, shade(WOOD.dark, 1.05), { caps: 1, seed: i });
@@ -889,7 +896,10 @@ export function barn(d: Dresser, x: number, z: number, yaw: number, parts: BarnP
     },
     gy,
   );
-  d.solid(x, z, yaw, gy, 0, RY / 2, -dep / 2, w / 2, RY / 2 + 0.5, dep / 2);
+  d.solid(x, z, yaw, gy, 0, (h - 0.5) / 2, -dep / 2, w / 2, (h + 0.5) / 2, dep / 2);
+  // the gambrel over it: at the wall, at the knee, at the ridge
+  const wy = h - 0.43 + (0.4 / (w / 2 + 0.4 - KX)) * (KY - h + 0.52);
+  d.prism(x, z, yaw, gy, [[-w / 2, h - 0.5], [w / 2, h - 0.5], [w / 2, wy], [KX, KY + 0.09], [0, RY + 0.09], [-KX, KY + 0.09], [-w / 2, wy]], -dep, 0);
   for (let i = 0; i < 4; i++) {
     const pz = -3.1 + (i * (-dep + 3 + 0.2)) / 3;
     const c = Math.cos(yaw);

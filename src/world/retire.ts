@@ -16,8 +16,15 @@ export class Retire {
     this.pending.set(m, spans);
   }
 
+  spans(m: MeshBuilder) {
+    return this.pending.get(m);
+  }
+
   bind(m: MeshBuilder, mesh: Mesh): void {
-    const spans = this.pending.get(m);
+    this.bindSpans(this.spans(m), mesh);
+  }
+
+  bindSpans(spans: ReturnType<Retire['spans']>, mesh: Mesh): void {
     if (!spans) return;
     // The far block merge rebases all indices by the same amount and
     // shares its position buffer with the near piece. Keep no builder.

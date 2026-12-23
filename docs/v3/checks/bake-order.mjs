@@ -4,13 +4,16 @@ import { strictEqual } from 'node:assert';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-function sample(threads) {
-  const output = execFileSync(process.execPath, ['--import', 'tsx', 'tools/bake/bake.ts', '--check-region'], {
+function sample(region, threads) {
+  const args = ['--import', 'tsx', 'tools/bake/bake.ts', '--check-region'];
+  if (region === 'butte') args.push('--butte');
+  const output = execFileSync(process.execPath, args, {
     cwd: root, encoding: 'utf8', env: { ...process.env, BAKE_THREADS: String(threads) },
   });
   const digest = output.match(/^\[sample\] ([a-f0-9]{64})$/m)?.[1];
   if (!digest) throw new Error(output);
-  console.log(threads, 'workers', digest);
+  console.log(region, threads, 'workers', digest);
   return digest;
 }
-strictEqual(sample(1), sample(4), 'Terrain depends on worker scheduling');
+for (const region of ['canyon', 'butte'])
+  strictEqual(sample(region, 1), sample(region, 4), region + ' depends on worker scheduling');

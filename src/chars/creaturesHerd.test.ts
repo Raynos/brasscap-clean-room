@@ -77,3 +77,13 @@ it('blocks a crossing through the shoulder, flank or head, leaving the ground al
     ph.world.free();
   }
 });
+
+it('keeps a chosen coat at both distances regardless of the order of the cattle', () => {
+  const solid = { ...steer, pattern: 0 as const, hide: 0x46251d };
+  const pied = { ...solid, pattern: 2 as const };
+  const herd = new LonghornHerd([solid, pied, solid]);
+  const { color } = herd.mesh.geometry.attributes;
+  const size = color.array.length / 3;
+  expect(color.array.slice(0, size)).toEqual(color.array.slice(2 * size));
+  expect(color.array.slice(0, size)).not.toEqual(color.array.slice(size, size * 2));
+});

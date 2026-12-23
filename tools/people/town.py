@@ -703,7 +703,7 @@ def sato(t, c, level):
     top = shirt(t, c['shirt'], c['brass'], level, open_to=1.47, low=1.0, band=False, full=-.002, buttons=False)
     vest = wear.waistcoat(t, c['vest'], star=False, brass=c['brass'])
     legs = wear.trousers(t, c['trousers'], into=.085, top=1.05, room=.012)
-    scarf = neck_cloth(t, cover_of(top[4:5] + vest[:1] + [t.neck]), c['scarf'], level, long_=.10, knot=(.004, 1.497), room=.028)
+    scarf = neck_cloth(t, cover_of(top[4:5] + vest[:1] + [t.neck]), c['scarf'], level, long_=.10, knot=(.004, 1.497), room=.022)
     leaf = wear.collar(t, scarf[:1], c['shirt'])
     for p in scarf + leaf:
         p.fine = True

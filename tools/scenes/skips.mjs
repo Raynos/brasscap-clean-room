@@ -25,6 +25,8 @@ const flag = (n) => { const i = args.indexOf('--' + n); if (i < 0) return false;
 const N = Number(opt('n', 8));
 /** --only die: just the watched go and that one. */
 const ONLY = opt('only', '');
+/** --at 8.52,3: just the watched go and these moments. */
+const AT = opt('at', '').split(',').filter(Boolean).map(Number);
 const OUT = opt('out', '');
 const wide = flag('desktop');
 const SESSION = 'bc-scenes';
@@ -99,6 +101,8 @@ const ONCE = `async (id, how, at) => {
     const seenAgain = d.scene ? false : d.play(scene);
     if (seenAgain) { bad.push('played twice'); d.stop('skip'); }
     const v = g.train.riding;
+    // (lightning over the bank lifts the picture for a third of a second: that is the weather, not the scene)
+    await until(() => !(st.opening.flash > 0), 2);
     return { id, how, at: +at.toFixed(2), why, bad, next, step: ['mq01', 'mq02', 'mq03', 'mq04', 'mq05', 'mq06', 'mq07', 'mq08', 'mq09', 'mq10', 'mq11', 'mq12', 'mq13'].map((q) => q + ':' + st.step(q)).join(' '), on: v ? 'car ' + g.train.vehicles.indexOf(v) : 'ground', pos: [pl.pos.x, pl.pos.y, pl.pos.z].map((x) => +x.toFixed(2)), fx: [g.gfx.fx.exposure, g.gfx.fx.desat, g.gfx.fx.vignette].map((x) => +x.toFixed(2)), cast: [...st.cast.on.keys()].length, def: { length: scene.length, cuts: scene.shots.map((x) => x.t), tap: scene.tap?.t ?? null } };
   } finally { st.act = act; st.commit = commit; delete st.reins; }
 }`;
@@ -178,7 +182,7 @@ try {
     const seen = await go(id, 'watch', 0);
     const len = seen.def;
     const length = len?.length ?? 10;
-    const at = [...new Set([0.05, ...Array.from({ length: N }, (_, i) => ((i + 0.5) / N) * length), ...(len?.cuts ?? []).map((t) => t + 0.02), length - 0.15].map((t) => Math.round(Math.min(length - 0.1, t) * 100) / 100))].sort((a, b) => a - b);
+    const at = AT.length ? AT : [...new Set([0.05, ...Array.from({ length: N }, (_, i) => ((i + 0.5) / N) * length), ...(len?.cuts ?? []).map((t) => t + 0.02), length - 0.15].map((t) => Math.round(Math.min(length - 0.1, t) * 100) / 100))].sort((a, b) => a - b);
     const rows = [];
     for (const [how, t] of [['watch', 0], ...at.map((t) => ['skip', t]), ['die', length * 0.4]]) {
       if (ONLY && how !== 'watch' && how !== ONLY) continue;

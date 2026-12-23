@@ -8,6 +8,7 @@
 //
 // The frame is the building's (frontier.ts): the front wall along x at z = 0,
 // the room running back along -z, y from the ground.
+import { rackGun, trayGun } from '../../chars/iron-far';
 import type * as THREE from 'three';
 import { mixCol, shade, type Col, type MeshBuilder } from '../../chars/build';
 import { hash1, Rng } from '../../core/noise';
@@ -20,7 +21,7 @@ import { nameBoard } from './boards';
 import { DOOR, GLASS_DIM, casingIn, doorHole, doorIn, holeOf, openLeaf, sheath, wall, type Hole } from './facade';
 import {
   BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
-  picture, pigeonholes, put, rifle, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
+  picture, pigeonholes, put, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
 import { newel } from './porch';
 import { REACH, addSpot, type JobName } from './spots';
@@ -84,7 +85,7 @@ interface RoomDef {
 const TINT: V3 = [1.08, 0.98, 0.92];
 const BEAM: V3 = [1.55, 1.5, 1.45];
 
-const ROOM_BOXES: { mid: THREE.Vector3; half: THREE.Vector3; front: THREE.Vector3; fill: [number, number] }[] = [];
+export const ROOM_BOXES: { mid: THREE.Vector3; half: THREE.Vector3; front: THREE.Vector3; fill: [number, number] }[] = [];
 
 /**
  * Each frame: the room nearest the camera is the one the light knows about
@@ -159,8 +160,9 @@ export function shell(m: MeshBuilder, s: HollowSpec): void {
   // the room, and nearer than the shadow's bias they let a thread of sun in at every corner)
   const T = 0.02;
   const { w, dep, h, fl } = s;
-  const lo = shade(GLASS_DIM, 0.14);
-  const hi = shade(GLASS_DIM, 0.78);
+  const glass = s.kind === 'saloon' ? 0x57303a : GLASS_DIM;
+  const lo = shade(glass, 0.14);
+  const hi = shade(glass, 0.78);
   const def = ROOMS[s.kind];
   const side = (x: number, z: number, yaw: number, width: number, holes: Hole[]): void => {
     m.push().translate(x, 0, z).rotate(0, yaw, 0);
@@ -184,7 +186,7 @@ export function shell(m: MeshBuilder, s: HollowSpec): void {
   } else quad(m, [-a, h - 0.02, -dep + T], [a, h - 0.02, -dep + T], [a, h - 0.02, -T], [-a, h - 0.02, -T], shade(GLASS_DIM, 0.3));
 }
 
-/** A hollow building's walls, floor and roof as boxes, with its doors left open. */
+/** A hollow building's walls and floor as boxes, with its doors left open, and its roof. */
 export function hollowSolids(d: Dresser, s: HollowSpec): void {
   const { x, z, yaw, gy, w, dep, h, fl } = s;
   const t = THICK / 2;
@@ -207,7 +209,15 @@ export function hollowSolids(d: Dresser, s: HollowSpec): void {
   for (const sx of [-1, 1]) box(sx * (w / 2 - t), h / 2 - 0.3, -dep / 2, t, hy, dep / 2);
   box(0, h / 2 - 0.3, -dep + t, w / 2, hy, t);
   box(0, fl / 2 - 0.3, -dep / 2, w / 2, fl / 2 + 0.3, dep / 2);
-  box(0, h + 0.47, -dep / 2, w / 2, 0.53, dep / 2);
+  gableSolid(d, x, z, yaw, gy, w, dep, h, h - 0.06);
+}
+
+/** The roof of a town building as a body meets it: two slopes over its walls, as frontier.ts draws them, solid down to `from`. */
+export function gableSolid(d: Dresser, x: number, z: number, yaw: number, gy: number, w: number, dep: number, h: number, from: number): void {
+  const eave = h + 0.05;
+  // (the drawn ridge sags between its gables, more the longer it is: half of that here)
+  const ridge = eave + (w / 2) * 0.4 - 0.02 - 0.006 * dep;
+  d.prism(x, z, yaw, gy, [[-w / 2, from], [w / 2, from], [w / 2, eave], [0, ridge], [-w / 2, eave]], -dep, 0);
 }
 
 /** The room itself: its lining, then what is in it. */
@@ -494,7 +504,9 @@ function settleLight(m: MeshBuilder, c: RoomCtx, glows: readonly Glow[], def: Ro
     const over = !!def.open && ly > c.top + 0.02;
     const e = def.open ? 1 : near(c.top - ly);
     const k = Math.min(a, b) * 0.4 + a * b * 0.6;
-    const q = k * (0.7 + 0.3 * e);
+    // The gallery shades the stair and stock behind the Brass Bell's open door.
+    const stair = def === ROOMS.saloon && ly < 3.6 ? Math.min(1, Math.max(0, -lx / 4), Math.max(0, -lz / 4)) : 0;
+    const q = k * (0.7 + 0.3 * e) * (1 - stair * 0.88);
     if (over) {
       for (let j = 0; j < 3; j++) m.col[k0 + j] = m.col[k0 + j]! * q * 0.42 * TINT[j]!;
       continue;
@@ -750,8 +762,8 @@ function saloon(c: RoomCtx): void {
   });
   shadeLamp(m, BX + 0.35, fl + 2.45, BZ + 1.6, G - 0.05);
   shadeLamp(m, BX + 0.35, fl + 2.45, BZ - 1.8, G - 0.05);
-  c.light(BX + 0.1, fl + 2.1, BZ + 1.5, 5.5, 1.3);
-  c.light(BX + 0.1, fl + 2.1, BZ - 1.7, 5.5, 1.3);
+  c.light(BX + 0.1, fl + 2.1, BZ + 1.5, 5.5, 0.95);
+  c.light(BX + 0.1, fl + 2.1, BZ - 1.7, 5.5, 0.95);
 
   // ---- the piano against the back wall, its stool, a picture either side
   put(m, -3.0, fl, zb, 0, () => piano(m));
@@ -765,8 +777,8 @@ function saloon(c: RoomCtx): void {
   sconce(m, 1.3, G + 1.6);
   sconce(m, -1.3, G + 1.6);
   m.pop();
-  c.light(-2.9, fl + 2.1, zb + 1.0, 6, 0.7);
-  c.light(0, G + 1.7, zb + 1.1, 7, 1.1);
+  c.light(-2.9, fl + 2.1, zb + 1.0, 6, 0.52);
+  c.light(0, G + 1.7, zb + 1.1, 7, 0.8);
 
   // ---- the stove in the corner by the piano, its pipe going up through both storeys and the roof
   put(m, c.flue[0], fl, c.flue[1], 0.5, () => stove(m, top + roofRise(14) * (1 - Math.abs(c.flue[0]) / hx) - fl));
@@ -827,8 +839,8 @@ function saloon(c: RoomCtx): void {
   });
   // the wheel, from the middle truss
   wheelLamp(m, -0.6, G + 0.5, -6, top - 0.28, 1.05);
-  c.light(-0.6, G + 0.5, -6, 8.5, 0.8);
-  c.light(-1.3, fl + 1.6, -5.1, 4.5, 0.8);
+  c.light(-0.6, G + 0.5, -6, 8.5, 0.6);
+  c.light(-1.3, fl + 1.6, -5.1, 4.5, 0.6);
   // barrels and a crate under the stair's head, where the stock is waiting to be carried in
   barrel(m, -6.3, -9.0, fl, WOOD.raw);
   barrel(m, -6.25, -9.75, fl, WOOD.raw);
@@ -1022,7 +1034,7 @@ function guns(c: RoomCtx): void {
     // a tray lined with green cloth, and five revolvers on it
     slab(m, 0.6, y + 0.01, -0.22, 1.5, 0.05, 0.42, 0x3a2418, 'xXYzZ', 0.3);
     slab(m, 0.6, y + 0.037, -0.22, 1.42, 0.004, 0.34, 0x2a4a34, 'Y');
-    for (let i = 0; i < 5; i++) revolver(m, 0.06 + i * 0.27, y + 0.052, -0.22, 0.5 + 0.2 * hash1(i));
+    for (let i = 0; i < 5; i++) trayGun(m, 0.06 + i * 0.27, y + 0.052, -0.22, 0.5 + 0.2 * hash1(i));
     oilLamp(m, -0.7, y, -0.3, 1.15);
     goods(m, -2.3, -1.2, y, -0.12, 'ammo', 7, 0.3);
     papers(m, 2.55, y, -0.2, 2, 8, 0.14, 0.2);
@@ -1038,8 +1050,7 @@ function guns(c: RoomCtx): void {
       if (r === 3 && i > 2) continue;
       const x = -2.75 + i * 1.36 + (r % 2) * 0.12;
       const y = 2.3 - r * 0.34;
-      rifle(m, x, y, 0.09, 1.16, r * 7 + i);
-      for (const s of [-0.28, 0.26]) wire(m, [x + s, y - 0.04, 0.03], [x + s, y - 0.02, 0.13], 0.012, WOOD.raw);
+      rackGun(m, x, y, 0.09, r * 7 + i);
     }
   m.pop();
   // the bench under them: a vice, a barrel in it, tools, tins of oil
@@ -1074,24 +1085,14 @@ function guns(c: RoomCtx): void {
   c.solid(-hx + 0.19, fl + 0.95, -1.75, 0.2, 0.95, 0.98);
   put(m, hx, fl, -1.7, -Math.PI / 2, () => gunRack(m, 8, 0x3a281c, 9));
   c.solid(hx - 0.12, fl + 0.7, -1.7, 0.13, 0.7, 0.7);
-  put(m, 2.6, fl, -0.55, 0.3, () => {
+  // (in the corner: whoever pulls the shutters to stands at the window, brasscap.ts `shutters`)
+  put(m, 3.42, fl, -0.5, 0.3, () => {
     barrelOfRods(m);
   });
-  c.post(2.6, -0.55, 0.28, 0.8);
+  c.post(3.42, -0.5, 0.28, 0.8);
   shadeLamp(m, -0.9, fl + 2.1, CZ - 0.2, top, 0x2a3a34);
   c.light(-0.9, fl + 1.95, CZ, 7, 1.25);
   put(m, 0, 0, zf - 0.02, Math.PI, () => targetSheet(m, -1.15, fl + 1.8));
-}
-
-function revolver(m: MeshBuilder, x: number, y: number, z: number, yaw: number): void {
-  m.push().translate(x, y, z).rotate(0, yaw, 0);
-  const s = 0x3a3a42;
-  m.rod([0.03, 0, 0], [0.17, 0, 0], 0.009, 0.008, 6, s, 0.8);
-  m.rod([-0.03, 0, 0], [0.03, 0, 0], 0.02, 0.02, 7, shade(s, 1.2), 0.8);
-  slab(m, -0.01, 0, 0.0, 0.1, 0.02, 0.03, s, 'xXyYzZ', 0.75);
-  slab(m, -0.07, 0, 0.045, 0.04, 0.024, 0.1, 0x5a2e18, 'xXyYzZ', 0.35);
-  wire(m, [-0.03, 0, 0.018], [0.0, 0, 0.04], 0.004, BRASS, 0.8);
-  m.pop();
 }
 
 function barrelOfRods(m: MeshBuilder): void {

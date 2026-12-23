@@ -12,6 +12,8 @@ import { homeSilhouette } from './railway-car';
 import { RailwaySiding } from './railway-siding';
 import { Suspension } from './rolling-motion';
 
+/** Scenes that stand their own close-up boiler in the cab (story/sets/cab.ts). */
+const CLOSE_CAB: ReadonlySet<string> = new Set(['hand', 'river', 'bess']);
 const paint = { loco: 0x1b322b, tender: 0x253830, boxcar: 0x883726, coach: 0x28493b, caboose: 0x962c22, flatcar: 0x795336 };
 const iron = 0x27252a;
 const glass: [number, number, number] = [1.75, 1.04, 0.42];
@@ -118,7 +120,7 @@ export class RollingView {
     if (!this.far) {
       this.cars[0].model.gear?.();
       const cab = this.cars[0].model.fittings!;
-      cab.face.visible = g.story.director.scene?.id !== 'hand';
+      cab.face.visible = !CLOSE_CAB.has(g.story.director.scene?.id ?? '');
       cab.cuff.rotation.x = Math.sin(g.time * 4.7) * Math.min(0.26, g.train.speed * 0.016);
       cab.pose();
       interior.swing(g.time, g.train.speed);

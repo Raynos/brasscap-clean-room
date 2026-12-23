@@ -8,7 +8,7 @@ import score from '../src/audio/score.json' with { type: 'json' };
 
 type Sound = { file: string };
 interface Media {
-  voices: Record<string, number>;
+  voices: Record<string, unknown>;
   packs: Record<string, Sound>;
   tracks: Record<string, { base: Sound; drums?: Sound }>;
   props: readonly string[];

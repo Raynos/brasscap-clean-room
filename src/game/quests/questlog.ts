@@ -271,7 +271,7 @@ export class QuestLog implements IQuestLog {
       state: st,
       giver: def.giver,
       turnIn: def.turnIn,
-      summary: def.summary,
+      summary: def.turned && this.past(def.id, def.turned.step) ? def.turned.summary : def.summary,
       objectives,
       current,
       rewards: {
@@ -350,6 +350,23 @@ export class QuestLog implements IQuestLog {
   }
 
   // ------------------------------------------------------------ conversation
+
+  /** The numbered lines a talk with this NPC may hold just now, for the voices to be fetched. Changes nothing. */
+  mayTalk(npcId: string): string[] {
+    const out: DialogLine[] = [];
+    for (const d of this.defs) {
+      const state = this.stateOf(d.id);
+      if (state === 'ready' && d.turnIn === npcId) out.push(...d.complete);
+      if (state !== 'active') continue;
+      const wanted = this.talkTarget(d) === npcId;
+      if (wanted || d.giver === npcId || d.turnIn === npcId) out.push(...beatOf(d.progress, npcId));
+      // (the talk may be the last thing it wanted, and the hand-in follows at once)
+      if (wanted && d.turnIn === npcId && this.save[d.id]!.objective >= d.objectives.length - 1) out.push(...d.complete);
+    }
+    const offers = this.defs.filter((d) => d.giver === npcId && this.canAccept(d)).sort((a, b) => this.order(a, b));
+    if (offers.length) out.push(...offers[0]!.offer);
+    return out.flatMap((l) => (l.id ? [l.id] : []));
+  }
 
   talk(npcId: string): Conversation {
     const npc = getNpc(npcId);
@@ -770,7 +787,31 @@ export class QuestLog implements IQuestLog {
       const p = npc ? POI_BY_ID.get(npc.poi) : undefined;
       if (next && npc && p) out.unshift(this.atNpc(at(next.id, `${next.name}: see ${npc.name}`, p, { npc: npc.id })));
     }
+    if (this.extra) out.push(this.extra);
     return out;
+  }
+
+  /** Something that is on just now and is no quest's (a happening): on the map after the quests. */
+  pointAt(wp: Waypoint | null): void {
+    this.extra = wp;
+    this.bump();
+  }
+  private extra: Waypoint | null = null;
+
+  /**
+   * Does the main story have the stage, so that nothing may start by chance? A
+   * chase and a walk with somebody have it wherever they go; a fight, a match,
+   * a duel, a scene or a ride has it all round its place; and whatever the step
+   * is, so has the last of the way to it.
+   */
+  mainHolds(p: V3): boolean {
+    const def = this.open().find((d) => d.kind === 'main');
+    const e = def && this.save[def.id]!;
+    const o = def && e!.state === 'active' ? def.objectives[e!.objective] : undefined;
+    if (o?.type === 'event' && (o.key === 'foreman:caught' || o.key === 'scene:rim')) return true;
+    const at = def ? this.waypointFor(def) : this.waypoints().find((w) => this.def(w.questId)?.kind === 'main');
+    const r = o?.type === 'event' || o?.type === 'kill' ? 250 : 80;
+    return !!at && Math.hypot(at.x - p.x, at.z - p.z) < r;
   }
 
   /** A waypoint to a person, moved onto them when the world knows where they stand. */

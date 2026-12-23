@@ -170,7 +170,7 @@ const BEDS: Record<keyof Ambience, BedDef> = {
   },
   town: {
     gain: 0.95,
-    rec: { clip: 'bed_street', amp: 0.8, under: 0.25 },
+    rec: { clip: 'bed_street', amp: 0.36, under: 0.3 },
     build(S) {
       // Stylised crowd murmur: formant bands with syllable-rate wobble.
       for (const [side, rates] of [[-0.5, [4.1, 5.3, 3.7]], [0.5, [3.3, 4.7, 5.9]]] as const) {
