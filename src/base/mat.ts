@@ -730,7 +730,10 @@ export function terrainNode(): THREE.Material {
     // (only on ground that lies level: carried up a slope by the map's own projection, the ripples
     // ran down a cave wall like rain)
     alb.mulAssign(mix(float(1), fleck.add(ripple).add(1), flatness.mul(smoothstep(0.82, 0.96, up)).mul(lie)));
-    groundMarks(own, wp, alb, glossV, D, flatness.mul(lie).mul(smoothstep(0.7, 0.92, up)).mul(float(1).sub(street)), w, gd);
+    // (by the rounded slope: asked of the facet, a triangle that leans over a rim had half of them and its neighbour all,
+    // and lay on the slickrock like a sheet of glass. Only where the facet itself is a wall are there none)
+    const lies = smoothstep(0.62, 0.86, normalize(vSn).y).mul(smoothstep(0.3, 0.5, n.y));
+    groundMarks(own, wp, alb, glossV, D, flatness.mul(lies).mul(float(1).sub(street)), w, gd);
     If(onStreet(wp).greaterThan(0.004), () => {
       alb.assign(streetMarks(wp, alb));
     });
