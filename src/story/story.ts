@@ -698,6 +698,13 @@ export class Story implements System, Stage {
     }
     // barks have the subtitle when no scene does
     if (!this.director.scene || this.director.scene.free) {
+      // A practice lesson can begin before aggro. Cut the recording too,
+      // without muting the tunnel warning, a boss tell or a directed line.
+      if (g.mobs.inCombat && !this.director.line) {
+        while (this.barks.length && scriptLine(this.barks[0]!.id).mood === 'teaching') {
+          if (this.barks.shift()!.said) this.say(null);
+        }
+      }
       const b = this.barks[0];
       if (b && !b.said && !this.director.line) {
         b.said = true;
@@ -900,6 +907,7 @@ export class Story implements System, Stage {
       if (!a) return;
       this.jimShown = true;
       this.cast.bring('jim', lookFor('dandy_jim'), 77, g.gfx.scene).at(a.x, a.y, a.z, a.yaw).anim.play('lean', { exclusive: false });
+      if (this.step('mq01') !== 5) g.duels.soon('act_duel_dandy_jim');
     }
     if (this.jimShown && this.step('mq01') === 5 && !this.seen('hat') && !this.director.scene && g.player.grounded) this.play('hat');
     if (!want && this.jimShown && !this.director.scene) {

@@ -6,6 +6,7 @@ import { deskIdle, hudShow, LINGER, type HudShow } from './quiet-logic';
 import { getSkill } from '../game/data/skills';
 import { Messages, TOAST_HOLD, type Banner } from './messages-logic';
 import { clearDamage } from './fight-labels';
+import { openingTurn } from './gun-guide';
 import { clampLabel, placeNumber } from './spread-logic';
 import { input, type Action } from '../input';
 import type { Game } from '../game/game';
@@ -245,7 +246,7 @@ export class Hud {
 
     // ---- quest tracker + target frame
     this.tracker = el('div', 'tracker');
-    this.target = el('div', 'target', `<div class="nm"></div><div class="bar-hp"><b></b><i></i></div>`);
+    this.target = el('div', 'target', `<div class="nm"></div><div class="nm state"></div><div class="bar-hp"><b></b><i></i></div>`);
     this.tName = this.target.querySelector('.nm')!;
     this.tFill = this.target.querySelector('.bar-hp i')!;
     this.tGhost = this.target.querySelector('.bar-hp b')!;
@@ -667,7 +668,10 @@ export class Hud {
         if (this.layoutKind === 'desktop') mount.title = mount.dataset.title;
       }
       if (own !== this.riderFx.textContent) this.riderFx.textContent = own;
-      if (other !== this.foeFx.textContent) this.foeFx.textContent = other;
+      if (other !== this.foeFx.textContent) {
+        this.foeFx.textContent = other;
+        this.target.querySelector('.state')!.textContent = other;
+      }
     }
     if (this.layoutKind !== 'desktop' && (input.moveX || input.moveY)) this.root.classList.add('moved');
     if (fp !== this.last.fp) {
@@ -677,6 +681,13 @@ export class Hud {
     // the quiet HUD: health and dodge pips only when they matter, the tracker one line at rest
     {
       const fight = (g.mobs?.inCombat ?? 0) > 0;
+      // Every lookout on the train has aggro from the start, even four
+      // cars away. Keep the compass on the roofs as the camera turns.
+      const turn = (fight && !g.story?.opening.on) || g.story?.director.scene ? undefined : openingTurn(g.cam.yaw,
+        g.story?.opening.on ? g.train?.riding?.yaw : undefined,
+        g.state?.save.quests.mq01?.objective, g.rpg?.panels.walkingAim, g.player.pos.x, g.player.pos.z);
+      if (turn !== undefined) this.tracker.style.setProperty('--turn', turn.toFixed(2) + 'rad');
+      else if (this.tracker.style.getPropertyValue('--turn')) this.tracker.style.removeProperty('--turn');
       const s = g.state;
       if (s && Math.ceil(s.hp) !== this.lastHp) {
         this.lastHp = Math.ceil(s.hp);
@@ -733,7 +744,8 @@ export class Hud {
     msg.tick(dt, {
       talk: !!g.rpg?.panels.isOpen, fight: (g.mobs?.inCombat ?? 0) > 0,
       // CSS animations run even while the GPU is preparing its first frame.
-      holdBanners: g.player.mode !== 'dead' && (this.boot.isConnected || g.story?.page.speaking),
+      holdBanners: g.player.mode !== 'dead' && (this.boot.isConnected || g.story?.page.coversBanner ||
+        (!!g.story?.opening.on && !!g.mobs?.focus)),
     });
     if (msg.rev !== this.msgRev) {
       this.msgRev = msg.rev;

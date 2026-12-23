@@ -15,7 +15,9 @@ import * as THREE from 'three';
 import type { Dresser, SignStyle } from '../dress';
 import { makeLit } from '../../render/lit';
 import { LAYER_SHADOW_FAR, LAYER_SHADOW_NEAR, castsFarOnly, castsStatic } from '../../render/shadows';
+import { Blocks } from '../blocks';
 import { inRock, mesaHidden, rockSeen, storey } from '../cull-logic';
+import { clear, underRock } from '../unseen';
 import { smallBase } from '../small';
 import { PIECES, detailReady, levelOf, packRevision, packsLoaded, type PieceDef } from './packs';
 import { DENSE, PrintPage } from './prints';
@@ -63,6 +65,9 @@ export interface Placed {
   at: number;
   n: number;
 }
+
+/** Past this many metres a piece in a mine is asked whether the land hides it (as the blocks are, blocks-logic.ts). */
+const ASK = 75;
 
 /** How far a level of a thing of radius r reaches on the phone, metres. */
 export const reachOf = (def: PieceDef, lod: number, r: number): number => {
@@ -549,13 +554,15 @@ export class PackField {
     const seen: boolean[] = [];
     // the view, eleven degrees wider all round than it is, so a turn between two looks shows no gap
     const cosOf = (a: number) => Math.cos(Math.min(Math.PI, a));
+    // (an eye in the open does not see into a mine through the rock over it: unseen.ts)
+    const land = Blocks.land && !underRock(Blocks.land, cam.x, cam.y, cam.z) ? Blocks.land : null;
     for (const p of this.placed) {
       const d = p.c.distanceTo(cam);
       if (d - p.r > reachOf(p.def, 2, p.r) * this.q.reach) {
         this.drop(p);
         continue;
       }
-      if (p.rock ? !rockSeen(d, p.r) : mesaHidden(p.c.y - p.r, cam.y, sky)) {
+      if (p.rock ? !rockSeen(d, p.r) || (land && d - p.r > ASK && !clear(land, cam.x, cam.y, cam.z, p.c.x, p.c.y, p.c.z)) : mesaHidden(p.c.y - p.r, cam.y, sky)) {
         this.drop(p);
         continue;
       }

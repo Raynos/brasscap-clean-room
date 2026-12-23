@@ -85,8 +85,13 @@ export function platform(m: MeshBuilder, f: Frame, s0: number, groundAt: (x: num
     quad(m, P(a.o, Y), P(a.w, Y), P(b.w, Y), P(b.o, Y), lip, shade(lip, 0.9), shade(lip, 0.9), lip);
     // (paler down the middle, where the boots go)
     const [c0, c1, c2] = [shade(c, 0.9), shade(mixCol(c, WOOD.grey, 0.2), 1.12), shade(c, 0.86)];
-    quad(m, P(a.w, Y), P(a.k, Y), P(b.k, Y), P(b.w, Y), c0, c1, c1, c0);
-    quad(m, P(a.k, Y), P(a.i, Y), P(b.i, Y), P(b.k, Y), c1, c2, c2, c1);
+    // The pale centre turns away from the track at the lift sign.
+    const boots = (z: number) => Math.max(0, Math.min(1, (4.8 - z) / 1.6, (z + 9.1) / 1.3));
+    const bend = (z: number) => Math.max(0, 1 - Math.abs(z + 7.66) / 1.12);
+    const ca = shade(c1, 1 + boots(a.k[1]) * 0.33);
+    const cb = shade(c1, 1 + boots(b.k[1]) * 0.33);
+    quad(m, P(a.w, Y), P(a.k, Y), P(b.k, Y), P(b.w, Y), c0, ca, cb, c0);
+    quad(m, P(a.k, Y), P(a.i, Y), P(b.i, Y), P(b.k, Y), ca, shade(c2, 1 + bend(a.i[1])), shade(c2, 1 + bend(b.i[1])), cb);
     if (a.open) quad(m, P(a.i, Y - 0.09), P(b.i, Y - 0.09), P(b.i, Y), P(a.i, Y), shade(c, 0.6), shade(c, 0.6), shade(c, 0.95), shade(c, 0.95));
     m.grainPop();
   }
@@ -139,7 +144,17 @@ export function platform(m: MeshBuilder, f: Frame, s0: number, groundAt: (x: num
   // ---- the yard, square to the house: boards along the line in three lengths, butted over the joists
   for (let k = 0; k < 3; k++) {
     const za = z0 + ((z1 - z0) * k) / 3;
-    planks(m, [x1 - 0.004, Y, za + 0.006], [x0 - x1, 0, 0], [0, 0, (z1 - z0) / 3 - 0.012], DECKING, 60 + k, { bw: 0.29, gap: 0.014, th: 0.09, ends: k === 0 ? 1 : k === 2 ? 2 : 0, edges: true, under: true, k0: 0.88, k1: 1.02 });
+    // Reuse the same board widths and seed across the worn stripe.
+    // Its edges fade within the timber, with no sheet over the gaps.
+    const end = za + (z1 - z0) / 3 - 0.006;
+    const cuts = k === 0 ? [[za + 0.006, 0.88], [-8.75, 1], [-7.66, 1.85], [-6.58, 1.03], [end, 1.02]]
+      : [[za + 0.006, 0.88], [end, 1.02]];
+    for (let j = 1; j < cuts.length; j++) {
+      const [a, k0] = cuts[j - 1]!, [b, k1] = cuts[j]!;
+      planks(m, [x1 - 0.004, Y, a], [x0 - x1, 0, 0], [0, 0, b - a], DECKING, 60 + k, {
+        bw: 0.29, gap: 0.014, th: 0.09, ends: k === 0 && j === 1 ? 1 : k === 2 ? 2 : 0, edges: true, under: true, k0, k1,
+      });
+    }
   }
   // (a batten under every seam: the ground is in the sun, and a finger's gap was a bright line)
   const bat = shade(DECKING, 0.3);

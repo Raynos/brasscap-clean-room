@@ -8,7 +8,7 @@ import { SUN_DIR } from '../render/atmosphere';
 import { lighting } from '../render/lit';
 import { sunLine } from './haze';
 import { castsStatic } from '../render/shadows';
-import { Blocks, piece } from './blocks';
+import { Blocks, piece, type Piece } from './blocks';
 
 import type { FarManifest } from './farland';
 import { loadGround } from './world-files';
@@ -228,16 +228,18 @@ export class Terrain {
 
   /** Both title choices need the same fields and first mesh. Let placement
    * use the fields as soon as they arrive, without waiting for the mesh. */
-  prime(opening: Promise<boolean>, onFields: () => void): void {
-    this.requested = loadGround(undefined, opening, (m, height, probe) => {
-      this.manifest = m;
-      this.heights = new Float32Array(height);
-      this.sky = new Uint8Array(probe);
-      onFields();
-    }, import.meta.env.PROD);
-    // A connection can fail while the player is still choosing. load awaits
-    // the original promise and reports the error through the usual path.
-    void this.requested.catch(() => {});
+  prime(opening: Promise<boolean>): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.requested = loadGround(undefined, opening, (m, height, probe) => {
+        this.manifest = m;
+        this.heights = new Float32Array(height);
+        this.sky = new Uint8Array(probe);
+        resolve();
+      }, import.meta.env.PROD);
+      // Free a waiting worker if the fields fail. load() still awaits the
+      // original request, including a possible later failure of the mesh.
+      void this.requested.catch(reject);
+    });
   }
 
   async load(onProgress?: (f: number) => void): Promise<void> {
@@ -288,7 +290,9 @@ export class Terrain {
     this.material = terrainBase.make!() as THREE.ShaderMaterial;
     await this.addGround(buffers, chunks);
     if (track) this.finishTrack = async () => {
-      await this.addGround(buffers, await track());
+      const rest = await track();
+      probe.needsUpdate = true;
+      await this.addGround(buffers, rest);
       this.finishTrack = undefined;
     };
     if (remainder) this.finishGround = async () => {
@@ -336,6 +340,8 @@ export class Terrain {
       if (c.g === 0) castsStatic(mesh, geo.boundingSphere);
       if (c.g === 0) this.blocks.add('ground', piece(mesh, geo.boundingBox));
       this.group.add(mesh);
+      const inner = c.g === 1 ? piece(mesh, geo.boundingBox) : null;
+      if (inner) this.blocks.alone(inner), this.inside.push(inner);
       this.chunks.push({ mesh, interior: c.g === 1, center, radius, positions, indices });
     }
     const wholes = this.blocks.build(() => ({ type: 'mesh', made: (o) => castsStatic(o, (o as THREE.Mesh).geometry.boundingSphere!) }));
@@ -400,11 +406,13 @@ export class Terrain {
     return v / 255;
   }
 
+  /** The inside of the mines, chunk by chunk. */
+  private readonly inside: Piece[] = [];
   /** Hide underground chunks that the camera cannot be seeing; draw far blocks of the outside whole. */
   cull(cam: THREE.Vector3): void {
-    for (const c of this.chunks) {
-      if (!c.interior) continue;
-      c.mesh.visible = c.center.distanceTo(cam) < c.radius + 150;
+    for (const p of this.inside) {
+      const s = (p.o as THREE.Mesh).geometry.boundingSphere!;
+      p.want = s.center.distanceTo(cam) < s.radius + 150;
     }
     this.blocks.update(cam);
   }

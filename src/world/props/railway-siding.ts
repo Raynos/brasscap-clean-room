@@ -5,6 +5,7 @@ import type { Dresser } from '../dress';
 import { GAUGE, nearestTrackS, trackFrame } from '../rail';
 import { roomSolids } from './railway-room';
 import { buildRailwayCar } from './railway-car';
+import { haltBallast } from './railway-ballast';
 import { made } from './town';
 
 export function sidingFrame() {
@@ -34,6 +35,7 @@ export function laySiding(d: Dresser) {
     bed(20.4);
     m.pop();
     const floor = (x: number, z: number) => d.ground.heightAt(f.x + f.tz * x + f.tx * z, f.z - f.tx * x + f.tz * z) - f.y;
+    haltBallast(m, f.halt, floor);
     for (const z of [-10.8, -8, -5, -2, 1, 4, 7, 9]) {
       for (const s of [-1, 1]) {
         const foot = Math.min(-0.84, floor(s * 0.78, z) - 0.23);
@@ -44,7 +46,7 @@ export function laySiding(d: Dresser) {
     }
     // Thin gravel and dry bunches on the shoulder. No props in either
     // gauge, or on the approach to the boarding steps of the private car.
-    for (const [i, z] of [-11.1, -6.4, -4.9, -2.1, 1.24, 4.95, 6.1, 10.32, 12.7].entries()) {
+    for (const [i, z] of [-11.1, -6.4, -4.9, -2.1, 1.24, 3.82, 8.53, 10.32, 12.7].entries()) {
       const x = -2.52 - (i % 3) * 0.38;
       const y = floor(x, z);
       if (y > -0.25 || y < -1.1) continue;

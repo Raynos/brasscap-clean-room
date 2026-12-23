@@ -10,12 +10,9 @@ STAKE = 0x837A46  # the stakes on its sides, never repainted
 GEAR = 0xA23A22  # running gear in oxide red, which is what a wagon is known by from far away
 
 
-def running_gear(k, front=1.12, rear=-1.12, rf=0.5, rr=0.62, track=0.86, spokes=(12, 14), c=GEAR, bed=0.98):
-    """Wheels, axles, bolsters and the reach between them."""
-    for z, r, sp in ((front, rf, spokes[0]), (rear, rr, spokes[1])):
-        for sx in (-1, 1):
-            with k.at(sx * track, r, z, ry=0 if sx > 0 else math.pi, rx=k.r(0, 0.5)):
-                wheel(k, r, c, sp)
+def running_gear(k, front=1.12, rear=-1.12, rf=0.5, rr=0.62, track=0.86, c=GEAR, bed=0.98):
+    """Axles, bolsters and the reach between them. The wheels are a piece of their own, stood on them four times by wagon() in town.ts."""
+    for z, r in ((front, rf), (rear, rr)):
         k.board((-track + 0.05, r, z), (track - 0.05, r, z), 0.1, 0.1, (0, 1, 0), shade(c, 0.72), seg=1, ch=0.012, two=True)
         k.board((-0.6, bed - 0.065, z), (0.6, bed - 0.065, z), 0.12, 0.11, (0, 1, 0), shade(c, 0.8), seg=1, ch=0.012, two=True)
         if k.lod < 2:
@@ -133,6 +130,16 @@ def brake(k, side=-1, rear=-1.12, rr=0.62, track=0.86, y=0.98):
     x = side * (track + 0.02)
     k.board((x, rr - 0.02, z + 0.1), (x + side * 0.05, y + 1.0, z + 0.42), 0.055, 0.04, (side, 0, 0), 0x8A7050, seg=3, ch=0.009, two=True, endch=True)
     k.plate((x + side * 0.004, y + 0.36, z + 0.31), (side, 0, 0), (0, 0.1, 1), 0.34, 0.04, 0.006, bolts=2)
+
+
+@piece('wagon_wheel', seed=12)
+def wagon_wheel(k):
+    """The rear wheel, its hub's face toward +x; the front one is the same, smaller."""
+    k.dust_h = 0.75
+    k.dust = 0.62
+    k.wear = 1.15
+    with k.at(0, 0.62, 0, rx=0.17):
+        wheel(k, 0.62, GEAR, 14)
 
 
 @piece('freight_wagon', seed=11)

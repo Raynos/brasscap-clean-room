@@ -514,7 +514,12 @@
     hands.hold('sprint', false);
     hands.tap('pause');
     await sleep(700);
-    hands.click(pn('[data-act="unstuck"]'));
+    const button = pn('[data-act="unstuck"]');
+    if (!button || !g.rpg.panels.isOpen) {
+      stall('could not open Pause for Unstuck');
+      return;
+    }
+    hands.click(button);
     await sleep(1200);
     if (g.rpg.panels.isOpen) hands.click(pn('[data-act="resume"]'));
     await sleep(500);
@@ -1045,6 +1050,11 @@
     while (at(id) === oi && secs() - t0 < 200) {
       await sleep(20); // every turn gives the page a frame, whatever below comes back at once
       if (await alive()) continue;
+      if (!F.body || F.caught || g.horse.state === 'vault') {
+        still();
+        await sleep(120);
+        continue;
+      }
       if (aggro(16).length && !g.horse.mounted) await fight(15);
       if (!g.horse.mounted) {
         const h = g.horse.pos;

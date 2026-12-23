@@ -40,6 +40,7 @@ export class ScalesSet extends SceneSet {
   private ripple!: THREE.Mesh;
   private hide!: THREE.Mesh;
   private keyLight!: ReturnType<SceneSet['lamp']>;
+  private bounce!: ReturnType<SceneSet['lamp']>;
 
   enter(): void {
     this.hideDrifter();
@@ -63,11 +64,13 @@ export class ScalesSet extends SceneSet {
     bank.add(this.lantern.root);
     this.grade({ ...MINE, exposure: 0.68 });
     this.keyLight = this.lamp([0, 0, 0], 0xff9c43, 2.65, { on: bank, intensity: 0.34, flicker: 0.07 });
-    this.keyLight.light.moves = true;
+    // Cold light off the drained ledge catches the back of the coat in the wide shot.
+    this.bounce = this.lamp([-0.54, 1.76, 1.46], 0x89b9ec, 1.53, { on: bank, intensity: 0 });
   }
 
   override update(t: number, dt: number): void {
     const now = t + dt, water = now < SCALES.gulp;
+    this.bounce.light.intensity = 2.09 * ease(now, 6.92, 7.18);
     this.pim.anim.scrub('pim_lantern', t / 10);
     this.pim.root.visible = this.lantern.root.visible = !water;
     this.sheet.visible = water;

@@ -71,7 +71,8 @@ describe('the people that ship', () => {
     expect(i.pieces['near.flesh']!.tris + i.pieces['near.hair']!.tris).toBeLessThanOrEqual(30500);
     expect(tris(i, 'mid')).toBeLessThanOrEqual(15000);
     expect(tris(i, 'far')).toBeLessThanOrEqual(2500);
-    expect(Object.keys(i.pieces).filter((k) => k.startsWith('far'))).toEqual(['far.all']);
+    // (what a drifter can take off lies beside it, and is joined to it before it is drawn: gear.ts)
+    expect(Object.keys(i.pieces).filter((k) => /^far\.[^.]+$/.test(k))).toEqual(['far.all']);
   });
 
   it.each(ids)('%s can blink, speak and close a hand', async (id) => {
@@ -80,7 +81,8 @@ describe('the people that ship', () => {
   });
 
   it.each(ids)('%s is a small download, and small when it stands in the street', async (id) => {
-    const all = readdirSync(dir).filter((f) => f.startsWith(`${id}.`) || (f.startsWith(`${id}-`) && f.endsWith('.ktx2') && !f.includes('close')));
+    // (a drifter's wardrobe is no part of it: it comes after the opening, or when something from it is worn. gear.test.ts has its size)
+    const all = readdirSync(dir).filter((f) => (f.startsWith(`${id}.`) && !f.endsWith('.gear')) || (f.startsWith(`${id}-`) && f.endsWith('.ktx2') && !f.includes('close')));
     expect(all.reduce((n, f) => n + readFileSync(`${dir}/${f}`).length, 0)).toBeLessThan(1.2 * 1048576);
     expect((await info(id)).bytes).toBeLessThan(1.2 * 1048576);
   });
@@ -126,8 +128,9 @@ describe('the people that ship', () => {
           high = Math.max(high, P[k * q + 1]!);
         }
         const at = `${file} ${name}: ${on} points, ${low.toFixed(3)} to ${high.toFixed(3)} m, bone at ${i.hat[1]}`;
-        // (hair and flesh stay on the head)
-        if (/flesh|hair/.test(name)) expect(on, at).toBe(0);
+        // (hair and flesh stay on the head; whoever can change clothes has the hat apart from the rest)
+        const apart = Object.keys(i.pieces).some((k) => k.endsWith('.hat'));
+        if (/flesh|hair/.test(name) || (apart && !name.endsWith('.hat'))) expect(on, at).toBe(0);
         else {
           expect(on, at).toBeGreaterThan(20);
           expect(shared, at).toBe(0);

@@ -53,16 +53,29 @@ it('can fall back to synchronous construction if the script is blocked', async (
   expect(progress).not.toHaveBeenCalled();
 });
 
-it('terminates a stalled worker even if the prop download is still pending', async () => {
-  const postMessage = vi.fn();
-  vi.stubGlobal('Worker', class { terminate = terminate; postMessage = postMessage; });
+it('fetches the worker early and gives it its full deadline after the last input arrives', async () => {
+  const postMessage = vi.fn(), started = vi.fn();
+  vi.stubGlobal('Worker', class { constructor() { started(); } terminate = terminate; postMessage = postMessage; });
   let finish!: () => void;
   const packs = new Promise<void>(resolve => { finish = resolve; });
   const result = prepareWorld(terrain, packs, progress);
-  await vi.runAllTimersAsync();
-  expect(await result).toBeNull();
+  expect(started).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(35000);
+  expect(terminate).not.toHaveBeenCalled();
+  expect(postMessage).not.toHaveBeenCalled();
   finish();
-  await packs;
+  await vi.advanceTimersByTimeAsync(29999);
+  expect(postMessage).toHaveBeenCalledOnce();
+  expect(terminate).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await result).toBeNull();
+  expect(terminate).toHaveBeenCalledOnce();
+});
+
+it('terminates without posting an incomplete survey when a field fails', async () => {
+  const postMessage = vi.fn();
+  vi.stubGlobal('Worker', class { terminate = terminate; postMessage = postMessage; });
+  expect(await prepareWorld(terrain, Promise.reject(Error('height')), progress)).toBeNull();
   expect(terminate).toHaveBeenCalledOnce();
   expect(postMessage).not.toHaveBeenCalled();
 });

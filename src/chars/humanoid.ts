@@ -130,6 +130,8 @@ export interface Humanoid {
   fingersR?: [number, number];
   /** A body with levels of detail and a face of its own is told where it is seen from, once a frame, after it is posed. */
   update?(dt: number, camera: THREE.Camera, lookAt?: THREE.Vector3 | null): void;
+  /** Put these on: the ids of items, or null for their own clothes (chars/folk/gear.ts). */
+  dress?(worn: { hat?: string | null; coat?: string | null; boots?: string | null }): Promise<void>;
   /** Such a body lets go of its own meshes and pictures. */
   dispose?(): void;
 }

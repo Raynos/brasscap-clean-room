@@ -9,7 +9,7 @@ import { Dresser } from '../dress';
 import { Solids } from '../placement';
 import { registerNature } from './nature';
 import { PackField } from './field';
-import { detailReady, finishPacks, giveShapes, levelOf, loadPacks, packShapes, PIECES } from './packs';
+import { detailReady, finishPacks, giveShapes, levelOf, loadPacks, packShapes, PIECES, readPack } from './packs';
 import { loadPacksFromDisk, packFile } from './packs.node';
 import { later, splitPacks } from './ride-detail';
 
@@ -37,7 +37,7 @@ function serve(bad = '') {
 it('keeps lighter levels byte exact, then restores every corner and index without fetching full packs', async () => {
   const requests = serve();
   await loadPacks('/packs/', true);
-  const original = new Map(splitPacks.map(name => [name, gunzipSync(readFileSync(packFile(name)))]));
+  const original = new Map(splitPacks.map(name => [name, Buffer.from(readPack(name, gunzipSync(readFileSync(packFile(name)))))]));
   expect(requests.some(s => s.endsWith('.detail.pack'))).toBe(false);
   for (const [name, def] of PIECES) {
     const full = original.get(def.pack);
@@ -85,7 +85,7 @@ it('builds the same permanent plant shapes from the worker’s early bytes', () 
   expect(full.get('tumble')?.[0]?.indices.length).toBe(PIECES.get('tumbleweed')!.levels[0]![3]);
   // A fresh placement worker gets the first files and never sees the rest.
   for (const name of splitPacks)
-    giveShapes(name, Uint8Array.from(gunzipSync(files.get(name + '.ride.pack')!)).buffer);
+    giveShapes(name, readPack(name, gunzipSync(files.get(name + '.ride.pack')!), 'ride'));
   const early = plants();
   for (const [name, shapes] of full)
     expect(isDeepStrictEqual(early.get(name), shapes), name).toBe(true);
