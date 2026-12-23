@@ -779,6 +779,7 @@ export class Story implements System, Stage {
       if (this.step('mq13') === 4 && g.queen.atStand && !this.seen('rises')) return void this.play('rises');
       if (this.step('mq13') === 5 && g.queen.mob?.dead && !this.seen('falls')) return void this.play('falls');
     }
+    if (!this.director.scene && this.step('mq11') === 5 && !this.seen('scales') && !g.rpg.panels.isOpen) return void this.play('scales');
     const p = g.player.pos;
     if (!this.director.scene && this.step('mq12') === 7 && !this.seen('crowe') && Math.abs(p.y - 6) < 5 &&
         Math.hypot(p.x - 394, p.z - 422) < 20 && g.mobs.list.some(m => m.def.id === 'boss_crowe' && !m.dead)) return void this.play('crowe');

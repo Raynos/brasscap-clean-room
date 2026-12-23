@@ -45,6 +45,14 @@ const STANDS = {
     title: '14  She falls (quest 13)', query: 'new&opening=none&peace', settle: 0.8,
     async setup(g) { await trestle(g, true); },
   },
+  scales: {
+    title: '10  The wall has scales (quest 11)', query: 'new&opening=none&poi=pump_house',
+    async setup(g) {
+      quest(g, 'mq11', 5);
+      await playing(g, 'scales');
+    },
+    also(g) { return g.state.getFlag('script:pumps:running') ? [] : ['the pumps are off']; },
+  },
   crowe: {
     title: '11  Tinplate Crowe (quest 12)', query: 'new&opening=none&poi=mother_lode',
     async setup(g) {

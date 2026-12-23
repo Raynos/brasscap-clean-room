@@ -42,3 +42,12 @@ export const CROWE: SceneDef = {
   lines: [{ t: marks.CROWE.glass, id: '12.32' }, { t: 10.18, id: '12.33' }],
   events: [{ t: marks.CROWE.ratchet, do: 'name:Tinplate Crowe' }],
 };
+
+export const SCALES: SceneDef = {
+  id: 'scales', length: 10,
+  shots: [
+    { t: 0, frame: ['water'], laid: { in: 'bank', from: [-0.32, 2.04, 1.58], look: [-0.14, 1.79, 0.14], to: [0, 0.9, 1.52], lookTo: [0, 0.64, 0.14] }, fov: 32, tall: { fov: 50 } },
+    { t: marks.SCALES.gulp, frame: ['pim', 'lamp'], laid: { in: 'bank', from: [1.74, 1.03, 1.27], look: [0.28, 1.04, 0.61], to: [1.47, 1.39, 2.23], lookTo: [0, 1.68, 0.69] }, fov: 42, tall: { fov: 63 } },
+    { t: 7, frame: ['pim', 'wall'], laid: { in: 'bank', from: [0.21, 1.22, 6.31], look: [0, 2.51, 0.04] }, fov: 45, tall: { fov: 59, laid: { look: [0, 2.77, 0.04] } } },
+  ],
+};
