@@ -2,6 +2,8 @@
 """The spoken script, recorded on this Mac: the quests in QUESTS, every line of src/story/script.ts.
 
   record.py design            a voice for everybody in cast.json who has none yet (job file)
+  record.py say               a line of the script in both of the voices made for somebody new, to choose between (job file)
+  record.py page              the same as docs/v3/build/choices/sound/voice-<who>-a.mp3 and -b.mp3
   record.py jobs vox|drama    a job file for every line; `jobs vox 2` only for lines with no good take yet, round 2
   record.py check vox|drama   listens to every take (Whisper), measures pitch and pace, picks the best
   record.py cut vox           levels the picks into public/voice/<line>.mp3 and writes src/story/voiced.json
@@ -31,10 +33,13 @@ ROOM = {"4.11": 1.6, "5.20": 3.1, "8.10": 2.45, "9.10": 2.5, "12.32": 3.9, "12.3
 LOUD = re.compile(r"shout|yell|bellow|whoop|brassy|big, flat|urgent")
 
 
+def every():
+    return json.loads(subprocess.run(["npx", "tsx", "tools/story/lines.ts"], cwd=ROOT, capture_output=True, text=True, check=True).stdout)
+
+
 def script():
-    raw = subprocess.run(["npx", "tsx", "tools/story/lines.ts"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
     out = []
-    for l in json.loads(raw):
+    for l in every():
         if int(l["id"].split(".")[0]) not in QUESTS and l["id"] not in LINES:
             continue
         for who in ([f"player-{i}" for i in range(3)] if l["who"] == "player" else [l["who"]]):
@@ -59,8 +64,26 @@ def write(name, rows, cmd):
 
 
 def design():
-    rows = [{"id": w, "text": c["warm"], "instruct": c["voice"]} for w, c in CAST.items() if "ref" not in c]
+    rows = [{"id": w, "text": c["warm"], "instruct": c["voice"]} for w, c in CAST.items() if "ref" not in c and not (OUT / f"design/{w}__t1.wav").exists()]
     write("brass-cast.json", rows, f"{VOX} --out {OUT}/design --takes 2 --seed 1")
+
+
+# one line each to know them by; `take` in cast.json says which of the two voices it is, 1 (a) or 2 (b)
+SAMPLE = {"wicks": "6.04", "jubal": "6.30", "rosa": "7.10", "wen": "10.32", "agnes": "10.23"}
+
+
+def say():
+    text = {l["id"]: l for l in every()}
+    rows = [{"id": f"{w}-{v}", "ref": str(OUT / f"design/{w}__t{t}.wav"), "text": text[i]["text"], "instruct": text[i]["mood"].split(";")[0]}
+            for w, i in SAMPLE.items() for v, t in (("a", 1), ("b", 2))]
+    write("brass-say.json", rows, f"{VOX} --out {OUT}/say --takes 1 --seed 1")
+
+
+def page():
+    for w, i in SAMPLE.items():
+        for v in "ab":
+            finish(OUT / f"say/{w}-{v}__t1.wav", AF, ROOT / f"docs/v3/build/choices/sound/voice-{w}-{v}.mp3")
+            print(f"voice-{w}-{v}.mp3  line {i}  {CAST[w]['voice']}")
 
 
 def jobs(kind, rnd="1"):
@@ -251,4 +274,4 @@ def cut(kind, to=None, *only):
     print(len(takes), "files,", round(sum(f.stat().st_size for f in ship.glob("*.mp3")) / 1e6, 2), "MB")
 
 
-{"design": design, "jobs": jobs, "check": check, "cut": cut}[sys.argv[1]](*sys.argv[2:])
+{"design": design, "say": say, "page": page, "jobs": jobs, "check": check, "cut": cut}[sys.argv[1]](*sys.argv[2:])
