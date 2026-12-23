@@ -102,7 +102,7 @@ const AMOS_BOTTLES = 10;
 const BET = 'bet:amos';
 
 /** Lines a boss would open the fight with, and the scene that has said them. */
-const SAID: Readonly<Record<string, string>> = { '8.10': 'bess', '12.32': 'crowe' };
+const SAID: Readonly<Record<string, string>> = { '8.10': 'bess', '12.32': 'crowe', '12.33': 'crowe' };
 
 export class Story implements System, Stage {
   readonly page: StoryPage;
@@ -779,6 +779,9 @@ export class Story implements System, Stage {
       if (this.step('mq13') === 4 && g.queen.atStand && !this.seen('rises')) return void this.play('rises');
       if (this.step('mq13') === 5 && g.queen.mob?.dead && !this.seen('falls')) return void this.play('falls');
     }
+    const p = g.player.pos;
+    if (!this.director.scene && this.step('mq12') === 7 && !this.seen('crowe') && Math.abs(p.y - 6) < 5 &&
+        Math.hypot(p.x - 394, p.z - 422) < 20 && g.mobs.list.some(m => m.def.id === 'boss_crowe' && !m.dead)) return void this.play('crowe');
     // Sam has finished talking at the winch. The quest already points at the
     // escape, even if the player skips the picture or its set cannot be built.
     if (this.step('mq12') === 10 && !this.seen('wakes') && !this.director.scene && !g.rpg.panels.isOpen && !this.dead()) return void this.play('wakes');

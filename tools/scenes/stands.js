@@ -45,6 +45,14 @@ const STANDS = {
     title: '14  She falls (quest 13)', query: 'new&opening=none&peace', settle: 0.8,
     async setup(g) { await trestle(g, true); },
   },
+  crowe: {
+    title: '11  Tinplate Crowe (quest 12)', query: 'new&opening=none&poi=mother_lode',
+    async setup(g) {
+      g.player.teleport(386, 6.1, 422, Math.PI / 2);
+      quest(g, 'mq12', 7);
+      await playing(g, 'crowe');
+    },
+  },
   wakes: {
     title: '12  She wakes (quest 12)',
     query: 'new&opening=none&poi=mother_lode',
