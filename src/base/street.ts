@@ -108,21 +108,21 @@ const hollowOffset = (wp: any) => {
   const d = wp.xz.sub(vec2(HOLLOW.x, HOLLOW.z));
   return vec2(dot(d, vec2(0.718947, 0.695065)), dot(d, vec2(-0.695065, 0.718947)));
 };
-// A soft transition from water to wet grit. Leave the sand texture
-// showing through the shallows, with no bright line round the perimeter.
+// Measure the shore in metres so the wet margin stays a finger wide
+// even at the long ends. Only the last centimetre of water goes clear.
 const hollow = (q: any) => {
   const p = inPool(q.x, q.y, HOLLOW);
-  return vec3(fall(0.69, 1.03, p.y), p.y, max(p.z, fall(0.83, 1.22, p.y)));
+  const shore = p.y.sub(1).mul(max(0.45, length(q)));
+  return vec3(fall(-0.008, 0.009, shore), p.y, fall(0.018, 0.064, shore));
 };
 export const hollowBed = (wp: any) => {
   const pool = hollow(hollowOffset(wp));
-  return float(1).sub(pool.z.mul(0.67)).mul(float(1).sub(pool.x.mul(0.94)));
+  return float(1).sub(pool.z.mul(0.56)).mul(float(1).sub(pool.x.mul(0.94)));
 };
 
-// A painted reflection for the low view across the rails. The underside
-// of the platform lies at the far bank, then the dark doorway, the lit
-// glass and finally the eave at our feet. The post crosses all four.
-// Keep the ripples thin and let them deflect the picture sideways.
+// From the opposite bank the violet sky clears the lip of the canyon.
+// The door lies lengthwise in the plum of the shaded wall. Three narrow
+// ripples break the streak without scalloping the whole reflection.
 const stationInWater = (wp: any, q: any) => {
   const eye = normalize(cameraPosition.xz.sub(wp.xz).add(vec2(0, 0.0001)));
   const toward = dot(eye, vec2(0.178, 0.984));
@@ -134,16 +134,16 @@ const stationInWater = (wp: any, q: any) => {
     .add(fall(0.002, 0.012, abs(line.sub(0.055))))
     .add(fall(0.001, 0.011, abs(line.sub(0.213).add(u0.mul(0.04))))).toVar();
   const u = u0.add(folds.mul(0.052)).add(sin(v.mul(17)).mul(0.009)).toVar();
-  const wall = smoothstep(-0.58, -0.38, v).mul(fall(0.28, 0.42, v.add(u.mul(0.08))));
-  const post = fall(0.038, 0.079, abs(u.add(0.31)));
-  const door = fall(0.16, 0.23, abs(u));
-  const timber = mix(vec3(0.049, 0.028, 0.033), vec3(0.24, 0.143, 0.099), wall)
-    .mul(float(1).sub(door.mul(0.64))).mul(float(1).sub(post.mul(0.87)));
-  const shaft = fall(0.037, 0.125, abs(u)).add(fall(0.05, 0.235, abs(u)).mul(0.26));
-  const glass = shaft.mul(smoothstep(-0.56, -0.07, v)).mul(fall(0.23, 0.48, v))
-    .mul(float(1).sub(folds.mul(0.68)));
-  const dusk = vec3(0.13, 0.096, 0.117).add(v.mul(0.032));
-  return mix(dusk, timber.add(vec3(1.08, 0.49, 0.12).mul(glass)), smoothstep(0.19, 0.82, toward));
+  const skyline = v.add(u.mul(0.13)).add(folds.mul(0.021));
+  const sky = fall(-0.43, -0.37, skyline.add(smoothstep(0.12, 0.16, u).mul(0.105)));
+  const shade = smoothstep(-0.035, 0.015, u.add(v.mul(0.07))).mul(0.35)
+    .add(smoothstep(0.21, 0.28, v.sub(u.mul(0.22))).mul(0.48));
+  const wall = mix(srgb(148, 100, 130), srgb(93, 65, 101), shade);
+  const water = mix(wall, srgb(184, 166, 213), sky);
+  const shaft = fall(0.028, 0.11, abs(u)).add(fall(0.055, 0.202, abs(u)).mul(0.2));
+  const glass = shaft.mul(smoothstep(-0.47, -0.11, v)).mul(fall(0.23, 0.51, v))
+    .mul(float(1).sub(folds.mul(0.83))).mul(smoothstep(0.19, 0.82, toward));
+  return water.add(vec3(1.27, 0.62, 0.096).mul(glass));
 };
 
 export const poolSky = Fn(([wp]: any) => {
