@@ -2,10 +2,11 @@
 //   npx tsx tools/bake/bake.ts [--if-stale] [--cell 2.5] [--as-built] [--out dir]
 import { Worker } from 'node:worker_threads';
 import { cpus } from 'node:os';
-import { mkdirSync, writeFileSync, statSync, readdirSync, existsSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync, statSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { deflateSync } from 'node:zlib';
+import { deflateSync, gzipSync } from 'node:zlib';
+import { groundSizes, farSizes } from '../../src/world/world-files';
 import { freeAt, useAsBuilt } from '../../src/world/density';
 import { RAILS } from '../../src/world/rails-data';
 import { HAND_RAILS } from '../../src/world/rails-hand';
@@ -25,6 +26,28 @@ const argVal = (name: string, def: number) => {
   return i >= 0 ? Number(args[i + 1]) : def;
 };
 
+// Ground and collision data cannot just be omitted. Ship gzip first and keep
+// the ordinary bake as a fallback if a file goes missing on the host.
+function complete(): boolean {
+  try {
+    const m = JSON.parse(readFileSync(join(outDir, 'manifest.json'), 'utf8'));
+    const ground = groundSizes(m);
+    const sizes = { ...ground, ...(!asBuilt && farSizes(m.far)) };
+    for (const [name, bytes] of Object.entries(sizes)) {
+      if (!bytes || statSync(join(outDir, name)).size !== bytes) return false;
+    }
+    if (!asBuilt) for (const name of ['manifest.json', ...Object.keys(ground)]) {
+      const raw = join(outDir, name);
+      const packed = raw + '.gz.bin';
+      if (!existsSync(packed) || statSync(packed).mtimeMs < statSync(raw).mtimeMs || !statSync(packed).size)
+        writeFileSync(packed, gzipSync(readFileSync(raw)));
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // ---------------------------------------------------------------- staleness
 if (args.includes('--if-stale') && existsSync(join(outDir, 'manifest.json'))) {
   const outTime = statSync(join(outDir, 'manifest.json')).mtimeMs;
@@ -35,7 +58,7 @@ if (args.includes('--if-stale') && existsSync(join(outDir, 'manifest.json'))) {
   ];
   const BAKE_INPUTS = /(layout|density|scarp|beds|pins|mines|houses|mission|spline|noise|bake|worker|far|rails-data|rails-hand|ledges)\.ts$/;
   const stale = srcs.some((f) => BAKE_INPUTS.test(f) && statSync(f).mtimeMs > outTime);
-  if (!stale) {
+  if (!stale && complete()) {
     console.log('[bake] up to date');
     process.exit(0);
   }
@@ -788,6 +811,7 @@ async function main() {
     far,
   };
   writeFileSync(join(outDir, 'manifest.json'), JSON.stringify(manifest));
+  if (!complete()) throw new Error('Incomplete world bake in ' + outDir);
   writeDebugMap(H);
   lap('done');
   for (const w of workers) await w.terminate();

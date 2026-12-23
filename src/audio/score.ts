@@ -39,6 +39,9 @@ interface TrackInfo {
 }
 const TRACKS = SCORE.tracks as unknown as Record<string, TrackInfo>;
 
+/** Shown in the menu, under the sound settings. */
+export const MUSIC_CREDIT = Object.keys(TRACKS).length ? 'Music made with an AI model, MiniMax-Music3.' : '';
+
 interface Cue {
   track: string | null;
   /** How much of the drums, at rest and in the thick of it. */
@@ -53,6 +56,8 @@ interface Cue {
 /** The occasions, and what is played on them. A null track: the code-made score has it, always. */
 export const CUES: Record<MusicState, Cue> = {
   silence: { track: null, drums: [0, 0], gain: 0, in: 1.5, made: 'silence' },
+  // the title, the opening and the ending: the main theme with everybody playing (out on the mesa it goes on without drums)
+  theme: { track: 'mesa', drums: [0.7, 1], gain: 0.9, in: 2, made: 'explore' },
   explore: { track: 'mesa', drums: [0, 1], gain: 0.8, in: 4, made: 'explore' },
   town: { track: 'brasscap', drums: [1, 1], gain: 0.75, in: 3, made: 'town' },
   canyon: { track: 'sorrow', drums: [0, 1], gain: 0.8, in: 5, made: 'explore' },

@@ -57,6 +57,10 @@ export const indoors = {
   front: new THREE.Vector3(),
   /** x at the front, y at the back. */
   fill: new THREE.Vector2(1, 1),
+  /** The colour of that light once it has been round the walls. */
+  tint: new THREE.Vector3(1, 1, 1),
+  /** What the sun is multiplied by in there: an eye used to a dim room sees a window's light on its floor as bright and gold. */
+  beam: new THREE.Vector3(1, 1, 1),
 };
 
 /** Lighting for things held in first person, set by whoever owns the view model. */

@@ -76,17 +76,27 @@ export const openLight = (n: any, nl: any, vis: any, ao: any) => {
   return a.mul(1.8).add(BOUNCE.mul(mix(float(0.03), float(0.2), max(n.y.negate(), 0)))).mul(ao).add(vec3(c.r, c.g, c.b).mul(GLOW.xyz.mul(GLOW_OPEN).mul(float(1).sub(vis)).add(vis)).mul(nl));
 };
 
+const roomAt = positionWorld.sub(uniform(indoors.mid));
+/** 0 inside the room the light knows about (render/lit.ts `indoors`), 1 out of it. */
+const outOfRoom = (() => {
+  const out = abs(roomAt).sub(uniform(indoors.half));
+  return smoothstep(-0.05, 0, max(max(out.x, out.y), out.z));
+})();
 /**
- * What of the sky's fill is left inside a building (render/lit.ts `indoors`), 1 out of doors. The
- * sun and the lamps are not touched by it: the walls stop the one and the others hang inside.
+ * What of the sky's fill is left inside a building, 1 out of doors. The lamps are not touched by it:
+ * they hang inside. The sun has its own (`beam`).
  */
 export const roofed = (() => {
-  const to = positionWorld.sub(uniform(indoors.mid));
-  const out = abs(to).sub(uniform(indoors.half));
   const fill = uniform(indoors.fill);
-  const level = mix(fill.y, fill.x, smoothstep(-1, 1.1, dot(to, uniform(indoors.front))));
-  return mix(level, float(1), smoothstep(-0.05, 0, max(max(out.x, out.y), out.z)));
+  return mix(mix(fill.y, fill.x, smoothstep(-1, 1.1, dot(roomAt, uniform(indoors.front)))), float(1), outOfRoom);
 })();
+/** `roofed` in the colour that light has indoors. */
+const roomFill = mix(vec3(uniform(indoors.tint)), vec3(1), outOfRoom).mul(roofed);
+/**
+ * What the sun through a window is multiplied by (`indoors.beam`), 1 out of doors: more of it on a
+ * floor, which so low a sun only grazes and which is where the shape of the window is read.
+ */
+const beam = mix(vec3(uniform(indoors.beam)).mul(max(normalWorldGeometry.y, 0).mul(3.6).add(1)), vec3(1), outOfRoom);
 
 /** How much sky a point sees, read from the probe on the CPU: 0 underground, 1 in the open. */
 export function skyAtPoint(p: THREE.Vector3): number {
@@ -208,9 +218,9 @@ class MesaAmbientNode extends THREE.AnalyticLightNode {
       const bore = boreAt(varying(attribute('att', 'vec4').z).mul(255), positionWorld);
       cave.addAssign(mix(vec3(0.01, 0.02, 0.05), vec3(0.11, 0.18, 0.4), caveSide.mul(caveSide).mul(caveSide)).mul(bore).mul(float(1).sub(open)));
     }
-    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roofed));
-    builder.context.irradiance.addAssign(deep.mul(Math.PI).mul(roofed));
-    builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI).mul(roofed));
+    builder.context.irradiance.addAssign(a.mul(skyEff).add(vec3(0.01, 0.009, 0.016)).add(cave).mul(Math.PI * 1.8).mul(roomFill));
+    builder.context.irradiance.addAssign(deep.mul(Math.PI).mul(roomFill));
+    builder.context.irradiance.addAssign(BOUNCE.mul(bounce).mul(float(1).sub(air.dust.mul(0.7))).mul(Math.PI).mul(roomFill));
     // the fixed lamps, from their baked map (only on a tier that lights by pools: see pools.ts)
     if (poolTier.on) builder.context.irradiance.addAssign(poolLight());
   }
@@ -404,7 +414,7 @@ export class SunShadowNode extends THREE.ShadowBaseNode {
       const glow = GLOW.mul(mix(float(1), float(GLOW_OPEN), smoothstep(0.5, 0.85, skyVis)));
       lit.addAssign(float(1).sub(lit).mul(local).mul(glow));
       // no sun underground, whatever the maps think
-      return lit.mul(smoothstep(0, 0.03, skyVis)).mul(cloudShade(positionWorld));
+      return lit.mul(smoothstep(0, 0.03, skyVis)).mul(cloudShade(positionWorld)).mul(vec4(beam, 1));
     })();
   }
 

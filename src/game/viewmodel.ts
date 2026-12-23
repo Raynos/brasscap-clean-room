@@ -1,5 +1,6 @@
 // The hands and guns in first person: arms, draw, recoil, reload, sway.
 import * as THREE from 'three';
+import { disposeTree } from '../render/dispose';
 import { MeshBuilder, mixCol, type Col } from '../chars/build';
 import { buildWeapon, type WeaponModel } from '../chars/weapons';
 import { makeLit } from '../render/lit';
@@ -113,8 +114,7 @@ export class Viewmodel {
     this.support = null;
     for (const g of [this.right, this.left, this.feedR, this.feedL]) {
       for (const c of [...g.children]) {
-        g.remove(c);
-        c.traverse((o) => (o as THREE.Mesh).geometry?.dispose());
+        disposeTree(c, []);
       }
     }
     this.gunR = this.gunL = null;

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PAD, padButtonAction, padButtonDown } from './gamepad';
-import { createInput, input, requestGyroPermission } from './index';
+import { ACTIONS, createInput, input, PANEL_ACTIONS, requestGyroPermission, UI_ACTIONS, type Action, type Input } from './index';
 import { keyAction, keysToMove } from './kbm';
 
 const DT = 1 / 60;
@@ -124,6 +124,65 @@ describe('Input hub (via inject)', () => {
     const i = createInput();
     expect(() => i.setLookScale(NaN)).not.toThrow();
     expect(() => i.setLookScale(0.4)).not.toThrow();
+  });
+});
+
+describe('who has the input', () => {
+  /** Which of `list` read as pressed when each is tapped alone. */
+  const heard = (i: Input, list: readonly Action[]): Action[] =>
+    list.filter((a) => {
+      i.inject.tap(a);
+      i.beginFrame(DT);
+      const yes = i.pressed(a) || i.down(a);
+      i.endFrame();
+      i.beginFrame(DT);
+      i.endFrame();
+      return yes;
+    });
+
+  it('a panel leaves every UI action, a scene only its skip and pause, a page or the title only their buttons', () => {
+    const i = createInput();
+    expect(heard(i, ACTIONS)).toEqual(ACTIONS);
+    i.take('panel', true);
+    expect(heard(i, ACTIONS)).toEqual(ACTIONS.filter((a) => UI_ACTIONS.has(a)));
+    i.take('panel', false);
+    i.take('scene', true);
+    expect(heard(i, ACTIONS)).toEqual(['pause', 'confirm', 'cancel']);
+    // (nor from inside the scene's own pause menu)
+    i.take('panel', true);
+    expect(heard(i, ACTIONS)).toEqual(['pause', 'confirm', 'cancel']);
+    i.take('panel', false);
+    i.take('scene', false);
+    for (const who of ['sheet', 'title'] as const) {
+      i.take(who, true);
+      expect(heard(i, ACTIONS), who).toEqual(['confirm', 'cancel']);
+      i.take(who, false);
+    }
+    expect(heard(i, ACTIONS)).toEqual(ACTIONS);
+  });
+
+  it.each([...PANEL_ACTIONS, 'pause'] as Action[])('closing what %s opened gives back what was before, never plain "on"', () => {
+    const i = createInput();
+    // in the middle of a scene: still the scene's
+    i.take('scene', true);
+    i.take('panel', true);
+    i.take('panel', false);
+    expect(i.enabled).toBe(false);
+    expect(i.heldBy('scene')).toBe(true);
+    // a scene that begins while one is up, and the panel put away by it
+    i.take('scene', false);
+    expect(i.enabled).toBe(true);
+    i.take('panel', true);
+    i.take('scene', true);
+    i.take('panel', false);
+    expect(i.enabled).toBe(false);
+    i.take('scene', false);
+    expect(i.enabled).toBe(true);
+    // letting go twice, or of what was never held, gives nobody anything
+    i.take('scene', true);
+    i.take('panel', false);
+    i.setEnabled(true);
+    expect(i.enabled).toBe(false);
   });
 });
 
