@@ -189,7 +189,27 @@ def native(k):
         flake(k,x,0,z,r,1.62*r,r,r*0.18,ORE,True,5 if k.lod==0 else 4)
 
 
-def bar(k,x,y,z,turn,extra=0):
+def hand_stamp(k):
+    # The same short thumb and four fingers as the mark on the shipping
+    # cases. A dark impression on the top and on both sloping long faces.
+    palm = [(-0.46,-0.47,0.46,0.01),(-0.68,-0.15,-0.46,0.16)]
+    fingers = [(-0.46+i*0.245,0,-0.28+i*0.245,h) for i,h in enumerate((0.37,0.53,0.47,0.32))]
+    pts, faces = [], []
+    for side in (-1,0,1):
+        for x0,y0,x1,y1 in palm + fingers:
+            j = len(pts)
+            for u,v in ((x0,y0),(x1,y0),(x1,y1),(x0,y1)):
+                if not side:
+                    pts.append((0.135*u,0.11536,-0.16*v))
+                else:
+                    h = 0.054 + 0.079*v
+                    slope = (0.141-(h-0.012)*0.03/0.087) if not k.lod else (0.14-h*0.035/0.115)
+                    pts.append((side*(slope+0.0012),h,-side*u*0.112))
+            faces.append((j,j+1,j+2,j+3))
+    k.mesh(pts,faces,'iron',0x302738,0.12)
+
+
+def bar(k,x,y,z,turn,extra=0,stamped=False):
     # Foot, two arrises and the smaller flat face of the casting.
     with k.at(x,y,z,ry=turn):
         pts, faces, colors = [], [], []
@@ -219,12 +239,17 @@ def bar(k,x,y,z,turn,extra=0):
         faces.append(tuple(range(j,j+n)))
         colors.append(shade(0xB8BCBF,k.r(0.78,1.1)))
         k.mesh(pts,faces,'silver',ORE,0.83,limit=10,cols=colors)
+        if stamped:
+            hand_stamp(k)
 
 
 @piece('cast_silver', seed=1605)
 def ingots(k):
     underground(k)
     for row in range(3):
+        if row == 2:
+            bar(k,0.029,0.23,-0.02,0.31,stamped=k.lod<2)
+            continue
         if k.lod == 2:
             bar(k,0,row*0.115,0,0,(2-row)*0.145)
             continue
