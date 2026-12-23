@@ -54,7 +54,17 @@ export function speak(id: string | null, drifter: number): void {
   else aloud(null);
 }
 
+const urls = (ids: readonly string[], drifter: number): string[] => ids.map((i) => voiceUrl(i, drifter)).filter((u): u is string => !!u);
+
+/** A common foe calls a line out from where he stands. False: there is no recording, or it was not said. */
+export async function callOut(id: string, pos: { x: number; y: number; z: number }): Promise<boolean> {
+  const url = voiceUrl(id, 0);
+  return !!url && audio.call(url, pos);
+}
+/** Fetch what he may call. */
+export const readyCalls = (ids: readonly string[]): void => audio.readyCalls(urls(ids, 0));
+
 /** Fetch the lines about to be wanted. */
 export function readyLines(ids: readonly string[], drifter: number): void {
-  audio.readySpeech(ids.map((i) => voiceUrl(i, drifter)).filter((u): u is string => !!u));
+  audio.readySpeech(urls(ids, drifter));
 }

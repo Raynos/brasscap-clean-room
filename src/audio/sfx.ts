@@ -1298,6 +1298,9 @@ const META: Partial<Record<SfxName, Meta>> = {
   heartbeat: { ...UI, vol: 0.9 }, heal: UI, xp_tick: { ...UI, vol: 0.5 },
 };
 
+/** Words called out across the ground by a common foe: the canyon answers them, and a gun goes over them. */
+export const CALL: Omit<SfxDef, 'fn'> = { ...base, prio: 8, range: 90, ref: 8, send: 0.35, pv: 0, loose: 0 };
+
 /** The recording if it is here, the code-made sound if it is not. */
 function withRec(rec: (typeof REC)[SfxName], made: Recipe): Recipe {
   return rec ? (S) => void (recorded(S, rec) || made(S)) : made;

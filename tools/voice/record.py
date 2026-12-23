@@ -70,7 +70,8 @@ def design():
 
 
 # one line each to know them by; `take` in cast.json says which of the two voices it is, 1 (a) or 2 (b)
-SAMPLE = {"wicks": "6.04", "jubal": "6.30", "rosa": "7.10", "wen": "10.32", "agnes": "10.23"}
+SAMPLE = {"wicks": "6.04", "jubal": "6.30", "rosa": "7.10", "wen": "10.32", "agnes": "10.23", "tobias": "22.02", "pim": "34.01",
+          "judge": "55.10", "ash": "56.02", "lou": "57.02", "hand2": "61.12", "outlaw": "62.01", "outlaw2": "62.12", "flock": "63.01"}
 
 
 def say():

@@ -10,6 +10,8 @@ import { echoes, feel } from '../audio/space';
 import type { Ambience, TrainSound } from '../audio/types';
 import { GROUP, QUERY_SOLID, QUERY_WORLD_ONLY } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
+import { HAILS, shoutsOf } from '../story/ahead';
+import { callOut, readyCalls, readyLines } from '../story/voices';
 import { RIVER_Y, riverPath } from '../world/layout';
 import { poi } from '../world/pois';
 import { getDef } from './data';
@@ -18,6 +20,7 @@ import type { EnemyDef, WeaponClass } from './defs';
 import { NOT_HERE, NO_MUSIC, airIn, blowCues, cutShort, due, roomFor, stillIn, worldIn, type Air } from './foley';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
+import { inVoice, leaveLines, spotLines } from './mobs/shouts';
 import { groundOf, type Ground } from './underfoot';
 
 // ================================================================ cues
@@ -277,6 +280,9 @@ export class AudioBridge implements System {
   /** Of each creature: which of its attacks was last heard, and how far into it. */
   private readonly blows = new WeakMap<Mob, { n: number; t: number }>();
   private scuttleT = 0;
+  /** Those whose words have been fetched, and who has just called something out, and when. */
+  private readonly hailed = new WeakSet<Mob>();
+  private readonly called = new Map<number, number>();
   /** The nearest thing that goes under the ground: which it is, whether it is under, and the sound it makes there. */
   private readonly under = { uid: -1, down: false, name: '', loop: null as LoopHandle | null };
 
@@ -437,6 +443,20 @@ export class AudioBridge implements System {
     if (this.envT <= 0) {
       this.envT = 0.25;
       this.environment();
+      this.hail();
+    }
+  }
+
+  /** What the people ahead may call out is fetched before they have seen you. */
+  private hail(): void {
+    if (!audio.ready) return;
+    const p = this.game.player.pos;
+    for (const m of this.game.mobs?.list ?? []) {
+      if (m.dead || m.def.rig !== 'humanoid' || this.hailed.has(m) || m.wpos.distanceToSquared(p) > HAILS * HAILS) continue;
+      this.hailed.add(m);
+      const own = shoutsOf(m.def.id);
+      if (own.length) readyLines(own, 0);
+      else if (!m.def.boss) readyCalls(inVoice([...spotLines(m.def), ...leaveLines(m.def)], m));
     }
   }
 
@@ -914,6 +934,17 @@ export class AudioBridge implements System {
       }),
     );
     on.push(
+      bus.on('enemy:shout', ({ id, uid, pos }) => {
+        const on = this.game.story?.director.scene;
+        if (this.still || (on && !on.free)) return;
+        void callOut(id, pos).then((said) => {
+          if (!said) return;
+          if (this.called.size > 40) this.called.clear();
+          this.called.set(uid, nowSec());
+        });
+      }),
+    );
+    on.push(
       bus.on('enemy:aggro', ({ uid, defId }) => {
         const d = getEnemy(defId);
         const m = this.mob(uid);
@@ -921,6 +952,8 @@ export class AudioBridge implements System {
         // (nobody shouts across a scene they are not in)
         const on = this.game.story?.director.scene;
         if (on && !on.free) return;
+        // (nor twice in a breath: he has just said it in words)
+        if (nowSec() - (this.called.get(uid) ?? -9) < 2) return;
         const v = enemyVoice(d).aggro;
         this.play(v.name, { pos: m.wpos, vol: v.vol, pitch: v.pitch });
       }),
