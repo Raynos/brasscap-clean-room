@@ -540,6 +540,11 @@ export class NpcActors {
       const dz = p.z - a.pos.z;
       const dy = p.y - a.pos.y;
       a.dist = Math.abs(dy) > 30 ? Infinity : Math.sqrt(dx * dx + dz * dz);
+      if (a.place === 'kessler_inside' && a.anim?.weapon && a.dist < 55) {
+        a.dist = Infinity; // the siege poses him in the window, without a tag or greeting
+        a.seen(dt, g);
+        continue;
+      }
       if (a.dist > HIDE_RANGE || a.place.endsWith('_inside')) {
         if (a.human && a.human.root.visible) a.human.root.visible = false;
         if (a.human?.update) a.seen(dt, g);
