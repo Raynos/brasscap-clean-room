@@ -111,6 +111,8 @@ export class Rpg implements System {
   private pausedByUs = false;
   private lastMode: string | null = null;
   private prompted: Interactable | null = null;
+  private promptLabel?: string;
+  private promptIcon?: string;
   /** The person the prompt offers to talk to, where they stand (the camera sets the two side by side: fightcam.ts). */
   get facing(): { x: number; y: number; z: number } | null {
     return this.prompted?.kind === 'npc' ? this.prompted.pos : null;
@@ -415,8 +417,12 @@ export class Rpg implements System {
       best = this.interact.pick(pl.pos.x, pl.pos.y, pl.pos.z, f.x, f.z);
     }
     pl.hasPrompt = best !== null;
-    if (best !== this.prompted) {
+    // A car can still be in reach when its action changes from boarding
+    // to climbing. Compare what we showed, since the car updates in place.
+    if (best !== this.prompted || best?.label !== this.promptLabel || best?.icon !== this.promptIcon) {
       this.prompted = best;
+      this.promptLabel = best?.label;
+      this.promptIcon = best?.icon;
       g.hud.prompt(best ? best.label : null, best?.icon ?? 'interact');
     }
     if (best && input.pressed('interact')) this.use(best);

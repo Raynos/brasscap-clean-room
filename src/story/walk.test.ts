@@ -4,7 +4,7 @@ import { npcSpot, SCRIPT_SPOTS } from '../game/rpg/logic';
 import { getNpc } from '../game/data';
 import { loadHeightField } from '../world/heightfield.node';
 import { POIS } from '../world/pois';
-import { HOME_BY_THE_RIM as WAY, length, nearestOn, pointAt, SAID_AT, startWalk, stepWalk, TOP } from './walk';
+import { atEnd, HOME_BY_THE_RIM as WAY, length, nearestOn, pointAt, SAID_AT, startWalk, stepWalk, TOP } from './walk';
 
 const DT = 1 / 30;
 const spot = (place: string) => npcSpot(getNpc('amos')!, place, (id) => POIS.find((p) => p.id === id), ['amos'])!;
@@ -37,6 +37,18 @@ describe('Amos walks you home by the rim', () => {
     expect(Math.hypot(b.x - WAY.at(-1)!.x, b.z - WAY.at(-1)!.z)).toBeLessThan(0.1);
     expect(SCRIPT_SPOTS.amos_home).toEqual(SCRIPT_SPOTS.amos_fence);
     expect(SAID_AT.at(-1)!).toBeLessThan(end - 25);
+  });
+
+  it('has the talk at the rim begin at the rim, not in the yard he sets out from', () => {
+    // (it began in Hester's garden for anyone who stood by him when the last rustler fell)
+    expect(atEnd(WAY, spot('amos_home'))).toBe(false);
+    for (const s of SAID_AT) expect(atEnd(WAY, pointAt(WAY, s))).toBe(false);
+    expect(atEnd(WAY, spot('amos_rim'))).toBe(true);
+    // and it does begin: walked to his side there, he has arrived, at a stroll or at a run
+    for (const v of [1.5, 5.6]) {
+      const { w } = together(() => v);
+      expect(atEnd(WAY, pointAt(WAY, w.s))).toBe(true);
+    }
   });
 
   const hf = loadHeightField();
