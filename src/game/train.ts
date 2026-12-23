@@ -8,6 +8,7 @@
 // the change since last frame, and draws the cars there; `update` then asks
 // for the next transform. Rider, colliders and meshes always agree.
 import * as THREE from 'three';
+import { trainClimb } from '../chars/trainClimb';
 import { bus } from '../core/events';
 import { input } from '../input';
 import { GROUP, GROUPS_PLATFORM, RAPIER } from '../physics/physics';
@@ -561,6 +562,7 @@ export class Train implements System {
     // time in the air: enough to clear the height, longer for a long reach
     const T = THREE.MathUtils.clamp(0.42 + Math.max(0, dy) * 0.11 + dist * 0.03, 0.45, 0.95);
     const vy = dy / T + 0.5 * MOVE.gravity * T;
+    if (dy > 1.3 && (this.riding || this.airborneFrom)) pl.anim.trainClimb = trainClimb(v.node, v.model.kind, local.z, T);
     this.velocity(v, _w);
     pl.platformVel.copy(_w);
     pl.launch((_d.x - pl.pos.x) / T, vy, (_d.z - pl.pos.z) / T, T + 0.25);
