@@ -1,9 +1,15 @@
 """Clothes and tools of the people met on the first errands."""
 import numpy as np
 
+import coat
+import foes
+import gear
+import hair
+import jim
 import town
 import wear
 from heroes import rod
+from kit import joined
 from wear import bone, buckle, button
 
 
@@ -41,4 +47,80 @@ def fitch(t, c, level):
             + town.work_boots(t, c, level, .285) + stock(c, level))
 
 
-OUTFITS = dict(fitch=fitch)
+def goatee(face, info):
+    """White locks, widest below the corners of the mouth, combed to a point under the chin."""
+    rng = np.random.default_rng(62)
+    x, y, z = face.P.T
+    lip = info['seam'][1]
+    skin = (face.more['part'][:, 0] == 0) & (face.N[:, 2] > .45) & (z > 0)
+    roots = np.flatnonzero(skin & (abs(x) < 23) & (y < lip - 12) & (y > lip - 34))
+    parts = []
+    for i in rng.choice(roots, 106):
+        p = face.P[i]
+        u = np.linspace(0, 1, 7)
+        line = np.tile(p, (len(u), 1))
+        line[:, 0] *= 1 - .91 * u**1.6
+        line[:, 0] += 1.55 * np.sin(6*u + rng.uniform(0, 6.28))
+        line[:, 1] += (lip - 75 + .75 * abs(p[0]) - p[1] + rng.uniform(-5, 8)) * u
+        line[:, 2] += np.sin(u * 2.4) * rng.uniform(4, 13) - 1
+        lock = hair.strip(line, np.tile([0., 0., 1.], (len(u), 1)), [2, 4, 5, 5, 4, 2, .55],
+                          rng.integers(2, 6), rng.uniform(), rng.uniform(.74, 1.), across=1)
+        lock.moves['jaw'] = np.tile(face.moves['jaw'][i], (len(lock.P), 1))
+        parts.append(lock)
+    return joined(parts)
+
+
+def doctors_bag(t, c, level):
+    """A hinged brass frame and two rolled handles over a bellied leather case."""
+    w = bone((town.HANG, 1))
+    at = town.GRIP_R + [-.042, -.092, .0]
+    dark, gold = c['case'], c['brass']
+    a = np.linspace(0, 2*np.pi, (29, 17, 9)[level])
+    square = lambda k: np.sign(k) * abs(k)**.51
+    x, z = square(np.sin(a)), square(np.cos(a))
+    rows = [at + np.stack([x*rx, y + 0*a, z*rz], 1) for y, rx, rz in [
+        (.0, .008, .143), (-.016, .048, .153), (-.063, .078, .163), (-.171, .087, .172),
+        (-.209, .082, .170), (-.220, .07, .157), (-.220, .001, .002)]]
+    body = wear.turned(wear.sheet(rows, dark, 'leather', .66, t, loop=True, W=w), cx=at[0], cz=at[2])
+    out = [body, rod([at + [0, 0, -.146], at + [0, 0, .146]], .009, gold, w, 6, metal=.86)]
+    for s in (-1, 1):
+        line = [at + [s*.011, 0, -.084], at + [.029+s*.009, .078, -.062],
+                at + [.043+s*.008, .094, -.041], at + [.043+s*.008, .094, .041],
+                at + [.029+s*.009, .078, .062], at + [s*.011, 0, .084]]
+        out.append(rod(line, .009, dark*.75, w, 6, 'leather', up=(1, 0, 0)))
+        if level < 2:
+            for end in (-1, 1):
+                seam = [row[np.argmax(x*s + z*end)] for row in rows[:-1]]
+                out.append(rod(seam, .0035, dark*1.7, w, 5, 'leather', up=(1, 0, 0)))
+            out.append(buckle(at + [s*.079, -.062, 0], [s, .25, 0], .044, .048, .005, gold, t, W=w))
+    return out
+
+
+def doc(t, c, level):
+    front = coat.shirt_front(t, c['shirt'], c['brass'])[:1]
+    front.append(town.dickey(t, front, c['shirt'], level, high=1.552))
+    vest = wear.waistcoat(t, c['vest'], star=False, brass=c['brass'])[:7]
+    vest[:3] = [wear.clip(p, 1.423 - p.P[:, 1]) for p in vest[:3]]
+    vest[0].more['stuff'][:, 0] = wear.WEAVE['brocade'] / 255
+    vest[0].U = vest[0].U[:, ::-1] * [.54, 1.1]
+    legs = wear.trousers(t, c['trousers'], into=.125, top=1.045, room=.012)
+    over = foes.long_coat(gear.Cut(t, level, None, None), c, level, hem=.595, flare=.066, brass=False)
+    collar = jim.wing_collar(t, c['shirt'], level)
+    under = town.cover_of(front + vest[:1] + [t.neck], low=1.)
+    scarf = town.neck_cloth(t, under, c['scarf'], level, knot=(.004, 1.51), long_=.18, out=.045, room=.012)
+    for p in scarf + [collar]:
+        p.fine = True
+    if level < 2:
+        d = town.cover_of(front + vest[:1] + over[4:7], low=.85).ease(2)
+        for y in (1.19, 1.11, 1.03):
+            over.append(button(d.at_x(-.076, y, .009), .009, c['brass']*.62, t))
+        knot = town.cover_of(scarf, low=1.4, high=1.56)
+        scarf.append(button(knot.at_x(.004, 1.505, .004), .012, c['brass'], t))
+        u = np.linspace(0, 1, (18, 10)[level])
+        line = [d.at_x(.045*k, 1.19-.046*np.sin(np.pi*k)-.009*k, .012) for k in u]
+        over.append(rod(line, .0024, c['brass'], bone((1, 1)), 4, metal=1, up=(0, 0, 1)))
+    return (front + vest + legs + town.work_boots(t, c, level, .215) + over + [collar]
+            + scarf + jim.shirt_cuffs(t, c['shirt'], level) + doctors_bag(t, c, level))
+
+
+OUTFITS = dict(fitch=fitch, doc=doc)

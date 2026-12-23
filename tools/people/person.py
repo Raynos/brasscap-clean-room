@@ -404,6 +404,8 @@ def main(person, kind, work, out):
     if gear == 'headscarf':
         style['band'] = lambda az: (float(heads.scarf_height(az)), 17.)
     locks = getattr(hair, style.pop('cut', 'tied_back'))(skull, edge, planes=planes, **style)
+    if who.get('goatee'):
+        locks = joined([locks, quest.goatee(f, info)])
     if who.get('whiskers'):
         locks = joined([locks, heroes.beard(f, info)])
     if bares:
