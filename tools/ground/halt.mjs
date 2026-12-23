@@ -3,8 +3,9 @@
 // drifter. (The Judge saw cars cut across the picture and a yellow slab fill
 // the bottom third.) The page takes the counts itself, every frame drawn.
 //
-//   node tools/ground/halt.mjs [phone|phoneWide|desktop] [--turn=<radians>] [--before] [--out=<dir>]
+//   node tools/ground/halt.mjs [phone|phoneWide|desktop] [--turn=<radians>] [--at=<x>,<y>,<z>,<view>] [--before] [--out=<dir>]
 //
+// --at: stand there and look that way instead of where the opening ends (262.3,21.8,209.3,-3.11 was its end until the sixth merge).
 // --before: without the rule that keeps the lens off a line with a train on it (src/game/gauge.ts).
 import { mkdirSync } from 'node:fs';
 import { open, sleep } from './page.mjs';
@@ -26,6 +27,8 @@ await until(`__bc.game.story.director.scene?.id === 'river'`, 120);
 await until(`!__bc.game.story.director.scene && __bc.input.enabled`, 180);
 if (process.argv.includes('--before')) await p.eval(`(__bc.game.cam.keepOff = null)`);
 await sleep(3000);
+const spot = arg('at', null)?.split(',').map(Number);
+if (spot) await p.eval(`(() => { const g = __bc.game; g.player.teleport(${spot[0]}, ${spot[1]}, ${spot[2]}, ${spot[3]}, true); g.cam.yaw = ${spot[3]}; })()`);
 await p.eval(`__bc.game.cam.yaw += ${Number(arg('turn', 0))}`);
 await sleep(1500);
 await p.eval(`(() => {
