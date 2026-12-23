@@ -56,3 +56,33 @@ The [courier](../cast/hero-1.jpg) stands in for the chosen drifter.
 5. 0.18 m above the page, slide along the same rule for 2 s — Isolate “Sold by” and the player’s saved name. Neither music nor dialogue softens the reveal.
 
 The Queen's eye follows her own sheet, `../cast/queen.jpg`, not the amber painted in `she-wakes.jpg`.
+
+## [A zone that remembers](zone-remembers.jpg)
+
+Read left to right from the same camera, before and after clearance.
+The sun, land, railway and structures stay fixed. Save each change
+with the site and use the same state on the map. The flags and jobs
+shown here are proposed signs of recovery. [Painting prompt](prompts.md)
+
+| Site | Before | After |
+| --- | --- | --- |
+| East signal | Horizontal arm, cold shack | Clear arm, flag, two crew |
+| Brasscap Halt | Shutters nailed over glass | Lamps, baggage and arrivals |
+| Widow's Bend | Tin Hand flag and sentries | Supper and a freight wagon |
+
+**East signal.** Use the shack at (435.5, 191.5) in `camps.ts`. Drop
+the red blade by 0.75 radians and light the green lens. Keep the white
+stripe. Light the door lamp and window, then add thin stovepipe smoke.
+Use rungs on the mast in place of the painted leaning ladder.
+
+**Brasscap Halt.** Keep the platform edge and stairs in `canyon.ts`.
+The couple is too close to the line. Route arrivals up the existing
+stairs. Leave the unlit lamp posts in place before clearance. Put the
+green flag on the platform, clear of the cage. Preserve Sato's story
+appearances even when the platform has no ambient travellers.
+
+**Widow's Bend.** Look through the northeast gate from the fire at
+(264, 270). The view compresses the yard. Keep the 4.6 m river lookout
+and the open river side in `buildWidowsBend`. Replace the torn hand
+banner, light the tent and tower, and return the plunder. Move the
+painted wisp beside the tent to the embers directly under the pot.

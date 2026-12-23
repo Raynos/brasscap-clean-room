@@ -1133,6 +1133,7 @@ export class Steed extends Base {
     const rein = this.rig.bones[S.rein]!;
     const rest = this.rig.rest[S.rein]!;
     rein.position.set(lerp(rest.x, this.reinAt.x, w), lerp(rest.y, this.reinAt.y, w), lerp(rest.z, this.reinAt.z, w));
+    if (!this.legacy && this.spec.tack) this.drapeReins();
   }
 
   update(dt: number): void {
