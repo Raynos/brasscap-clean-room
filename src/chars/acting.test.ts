@@ -53,7 +53,14 @@ it.each(['drifter','amos','larkin'])('%s keeps contact through the whole scene, 
       }
       for(const side of ['L','R'] as const) {
         const g=(side==='L'?a['holdL']:a['holdR'])?.grip;
-        if(!g) continue;
+        if(!g) {
+          const cuff=marks['cuff'+side];
+          if(cuff) {
+            const d=cuff.getWorldPosition(p).distanceTo(h.rig.bones[side==='L'?B.handL:B.handR].getWorldPosition(q));
+            if(d>gap){gap=d;worst=side+' cuff '+(i/30).toFixed(3)}
+          }
+          continue;
+        }
         const distance=g.marker.getWorldPosition(p).distanceTo(g.handle.getWorldPosition(q));
         if(process.env.TRACE && id==='drifter' && distance>.004 && i%3===0) console.log(name,side,i/30,distance);
         if(distance>gap) {

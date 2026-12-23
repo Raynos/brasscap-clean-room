@@ -5,6 +5,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
 
 const shots = {
+  coach: ['../packs/c10-train',[0,2.77,0,2.28,0,1.35,1.88,2.72]],
   hobb_fuse: ['ma-hobb',[0,.51,1.28,2.21,3.25,3.83,4.53,5.65]],
   pim_lantern: ['the-wall-has-scales',[2.3,3.02,4.81,6.44,7.91,8.43,8.94,9.7]],
   crowe_steam: ['crowe',[.31,1.57,2.92,3.44,4.68,6.44,9.38,10.72]],
@@ -14,7 +15,7 @@ const shots = {
 function studio(A,M,build,lit,HumanAnim,models) {
   const T=A.THREE,g=A.g,p=g.player;
   const tick=g.cam.update.bind(g.cam);
-  let body,anim,duration,clock;
+  let body,anim,duration,clock,neighbor,other;
   g.cam.update=(dt,pl)=>{
     tick(dt,pl);
     if(g.combat.held)g.combat.held.mesh.visible=false;
@@ -27,6 +28,16 @@ function studio(A,M,build,lit,HumanAnim,models) {
   }
   const wood=0x975433,iron=0x47545d;
   function props(m) {
+    if(m.chain) prop(m.chain,b=>{
+      b.rod([-.108,0,0],[.108,0,0],.014,.014,8,iron);
+      for(const x of [-.047,.047]) {
+        b.rod([x,0,-.027],[x,0,.025],.047,.047,12,iron);
+        for(let j=0;j<4;j++) {
+          const z=.017*(j%2);
+          b.rod([x+j*.04,-j*.016,z],[x+(j+1)*.04,-(j+1)*.016,.017-z],.007,.008,8,iron);
+        }
+      }
+    });
     if(m.rocker) prop(m.rocker,b=>{
       b.box(0,-.025,0,.58,.05,.46,wood);
       for(const x of [-.24,.24]){
@@ -86,6 +97,7 @@ function studio(A,M,build,lit,HumanAnim,models) {
     });
   }
   window.start=(name,i)=>{
+    if(other){other.stopAll();neighbor.root.removeFromParent();other=null}
     if(anim)anim.stopAll();
     if(body)body.root.removeFromParent();
     body=models[i];
@@ -99,6 +111,20 @@ function studio(A,M,build,lit,HumanAnim,models) {
     duration=anim.play(name);
     if(!anim.acting)throw Error('No acting track for '+name);
     props(anim.acting.marks);
+    if(name.startsWith('coach_')){
+      prop(anim.acting.root,b=>{
+        b.box(0,.41,0,1.78,.1,.45,wood);
+        for(let j=0;j<6;j++) b.box(0,.54+.13*j,-.252,1.78,.117,.052,wood);
+        b.box(0,.16,-.138,1.5,.32,.062,wood);
+      });
+      if(name==='coach_round'){
+        neighbor=models[(i+1)%3];
+        neighbor.root.position.copy(p.pos);neighbor.root.position.x+=.68;
+        g.gfx.scene.add(neighbor.root);
+        other=new HumanAnim(neighbor);
+        other.play('coach_asleep');props(other.acting.marks);
+      }
+    }
     if(name==='crowe_steam')anim.acting.marks.maul.children[0].rotation.z=Math.PI;
   };
   window.frame=async(name,t)=>{
@@ -106,6 +132,7 @@ function studio(A,M,build,lit,HumanAnim,models) {
       const dt=Math.min(1/30,t-clock);
       anim.update(dt);
       body.face.update(dt);
+      if(other){other.update(dt);neighbor.face.update(dt)}
       clock+=dt;
     }
     anim.scrub(name,t/duration);
@@ -113,6 +140,10 @@ function studio(A,M,build,lit,HumanAnim,models) {
     body.root.updateMatrixWorld(true);
     const at=body.root.position.clone();
     let angle=-.85,up=1.0,d=2.22,fov=53,ahead=.13;
+    if(name.startsWith('coach_')){
+      angle=-.47;up=.82;d=1.88;
+      if(other){at.x+=.34;d=2.62;angle=.18;up=.95}
+    }
     if(name==='hobb_fuse'){angle=t<2.5?-1.1:t<4?-.95:.48;ahead=.23;up=t<2.5?.87:1.03;d=t<2.5?1.73:2.42}
     if(name==='pim_lantern'){angle=-1.14;ahead=anim.rig.off[2]+.15;d=2.48}
     if(name==='crowe_steam'){angle=-.32;ahead=anim.rig.off[2]+.045;d=t<6?3.02:1.09;up=t<6?1:1.57}
@@ -134,6 +165,7 @@ function studio(A,M,build,lit,HumanAnim,models) {
     const from=at.clone().add(new T.Vector3(d*Math.sin(angle),.12,d*Math.cos(angle)));
     g.cam.director.ask('study',{rank:'scene',from,subject:at,fov,fovTall:fov,fixed:true,blend:0});
     body.update(0,g.gfx.camera);
+    if(other)neighbor.update(0,g.gfx.camera);
     await M.step(2);
     body.update(0,g.gfx.camera);
     await M.step(1);
@@ -150,7 +182,8 @@ function studio(A,M,build,lit,HumanAnim,models) {
     const img=new Image();img.src='/docs/v3/art/scenes/'+file+'.jpg';await img.decode();
     const w=img.width/4;
     for(let j=0;j<3;j++){
-      ctx.drawImage(img,w*(1+j),0,w,img.height,1,69+j*361,164,359);
+      if(name==='coach')ctx.drawImage(img,221+j*204,65,203,444,1,69+j*361,164,359);
+      else ctx.drawImage(img,w*(1+j),0,w,img.height,1,69+j*361,164,359);
       ctx.fillStyle='#291e17';ctx.fillRect(166,69+j*361,137,28);
     }
   };
@@ -189,7 +222,7 @@ try {
     for(let j=0;j<3;j++){
       let prev;
       for(const [i,t] of times.entries()){
-        const track=name==='crowe_steam'?(t<3?'miner_stop_'+(j+1):t>=9?'sam_winch':name):name;
+        const track=name==='coach'?'coach_'+[['window','wall','heavy'],['head','straight','door'],['sprawl','asleep','round']][j][i<2?0:i<4?1:2]:name==='crowe_steam'?(t<3?'miner_stop_'+(j+1):t>=9?'sam_winch':name):name;
         if(prev!==track)await P.eval("start('"+track+"',"+j+")");
         prev=track;
         await P.eval("frame('"+track+"',"+t+")",60000);
@@ -197,7 +230,7 @@ try {
         await P.eval(`expose('${jpeg}',${i},${j})`);
       }
     }
-    const dest='docs/v3/build/choices/motion/'+name+'-simulated.jpg';
+    const dest='docs/v3/build/choices/motion/'+(name==='coach'?'coach_reaction':name)+'-simulated.jpg';
     for(const quality of [.82,.76,.7,.64]){
       const data=await P.eval("sheet.toDataURL('image/jpeg',"+quality+").split(',')[1]");
       if(Buffer.byteLength(data,'base64')>=400000)continue;

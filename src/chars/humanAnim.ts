@@ -1360,7 +1360,7 @@ export class HumanAnim {
     for (let i = this.playing.length - 1; i >= 0; i--) {
       const p = this.playing[i]!;
       const def = p.clip.def;
-      if (p.done && ACTING_CLIPS[p.name]) {
+      if (p.done && (ACTING_CLIPS[p.name] || (this.acting && SEAT_CLIPS[p.name]))) {
         this.playing.splice(i, 1);
         continue;
       }
@@ -1419,8 +1419,9 @@ export class HumanAnim {
       }
       sample(p.clip, u, rot, off, w, upperOnly, p.mirror, legK);
       if (this.acting?.name === p.name) this.acting.update(u * def.dur);
-      if (SEAT_CLIPS[p.name]) {
-        chair = p.name;
+      const coach = this.acting?.name === p.name ? this.acting.chair : undefined;
+      if (coach || SEAT_CLIPS[p.name]) {
+        chair = coach ?? p.name;
         sitting = w;
       }
       if (!upperOnly) {

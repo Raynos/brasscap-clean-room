@@ -4,7 +4,7 @@ import { Object3D, Vector3 } from 'three';
 import type { ClipDef, HumanAnim, Key } from './humanAnim';
 import type { Humanoid } from './humanoid';
 import type { Face } from './folk/face';
-import type { HandSide } from './sitting';
+import { SEAT_CLIPS, COACH_POSES, type HandSide } from './sitting';
 import { B } from './skeleton';
 import { Stride } from './stride';
 
@@ -169,6 +169,38 @@ for(const [i,hit] of lastBlows.entries()) {
   ACTING_CLIPS['miner_stop_'+(i+1)]=clip(3.1,[[hit,'iron'],[hit+.23,'notice'],[3,'steam']],keys);
 }
 
+// Run alongside the car clock. The chain at rest is fixed relative to the
+// bench. Ruth brings her short length of slack up over Hanna's shoulder.
+export const COACH_ACTING = COACH_POSES.map(p=>'coach_'+p.slice(4));
+const notices = [1.33,.29,2.06,1.82,1.08,.77,1.62,4.26,1.04];
+for (const [i,seat] of COACH_POSES.entries()) {
+  const ref=SEAT_CLIPS[seat].keys[0].r!;
+  const at=notices[i], direction=i<5?1:-1;
+  const change=(t:number,lift:number,turn:number,lean:number):Key=>{
+    const r={...ref};
+    const add=(name:keyof typeof B,x:number,y:number,z:number)=>{
+      const v=ref[name]!;
+      r[name]=[v[0]+x,v[1]+y,v[2]+z];
+    };
+    add('head',-.38*lift,direction*.41*turn,-.09*turn);
+    add('neck',-.15*lift,direction*.19*turn,0);
+    add('chest',-.14*lean,direction*.11*turn,.12*lean);
+    add('spine',-.12*lean,direction*.1*turn,.17*lean);
+    return {t,r};
+  };
+  const sleep=i===7, shield=i===8, w=sleep?.11:i===1?.55:i===4?.45:1;
+  const l=shield?-1.12:sleep?.13:i===3?1.13:.41;
+  const look=i===1?1.3:i===5?1.34:i===8?-.89:sleep?.12:.76;
+  ACTING_CLIPS[COACH_ACTING[i]]=clip(6,[
+    [at,sleep?'stir':i===1?'first_look':'notice'],[at+.44,'chain'],
+    [at+.95,shield?'shield':'hold'],[6,'cut'],
+  ],[
+    change(0,0,0,0),change(at,.02,0,0),change(at+.36,w,look*.85,0),
+    change(at+.91,w*.91,look,l),change(at+1.42,w*.82,look*.88,l*.94),
+    change(6,w*.84,look*.88,l*.96),
+  ]);
+}
+
 const ease = (t:number,a:number,b:number) => {
   const u = Math.min(1,Math.max(0,(t-a)/(b-a)));
   return u*u*(3-2*u);
@@ -230,7 +262,9 @@ export class Acting {
   private prior?: { mood: Record<string,number>; yaw:number; pitch:number };
   private readonly hands: Partial<Record<HandSide,Object3D>> = {};
 
+  private readonly passenger:number;
   constructor(readonly name: string, private h: Humanoid, private anim: HumanAnim) {
+    this.passenger=COACH_ACTING.indexOf(name);
     this.root.name = name;
     h.root.add(this.root);
     if ('face' in h) {
@@ -262,7 +296,39 @@ export class Acting {
     }
   }
 
+  get chair() { return COACH_POSES[this.passenger]; }
+  private cuffL = new Vector3();
+  private cuffR = new Vector3();
+
+  private coach(t:number) {
+    const seat=this.anim.seat;
+    const i=this.passenger, scale=this.h.root.scale.y;
+    const y=(seat?.y??.46)/scale,z=(seat?.z??0)/scale;
+    const cover=i===8?ease(t,1.4,2.1):0;
+    const nod=ease(t,notices[i]-.17,notices[i]+.08);
+    const chain=this.node('chain');
+    chain.position.set(.318*cover,y+.264/scale+.327*cover,z+.337/scale-.036*cover);
+    chain.rotation.z=-.71*cover;
+    const l=this.node('cuffL',chain),r=this.node('cuffR',chain);
+    l.position.x=.047; r.position.x=-.047;
+    l.getWorldPosition(this.cuffL);r.getWorldPosition(this.cuffR);
+    this.anim.hold('L',this.cuffL,'wrist');
+    this.anim.hold('R',this.cuffR,'wrist');
+    this.h.sockets.handR.userData.gripCurl=.56;
+    this.h.sockets.handL.userData.gripCurl=.52;
+    if(i===7) {
+      this.mood.blinkL=this.mood.blinkR=1-.11*nod;
+      this.mood.lidsDown=1;
+      this.mood.jaw=.13;
+    } else {
+      this.eyes((i<5?.33:-.33)*(nod-ease(t,notices[i]+.31,notices[i]+.68)),.19*nod);
+      this.mood.wide=(i===1?.78:.39)*nod;
+      this.mood.browUp=(i===8?.87:.43)*nod;
+    }
+  }
+
   update(t:number) {
+    if (this.chair) return this.coach(t);
     switch (this.name) {
       case 'hobb_fuse': {
         const rocker=this.node('rocker');
@@ -425,6 +491,12 @@ export class Acting {
   }
 
   end() {
+    if (this.chair) {
+      this.anim.hold('L',null);
+      this.anim.hold('R',null);
+      delete this.h.sockets.handL.userData.gripCurl;
+      delete this.h.sockets.handR.userData.gripCurl;
+    }
     this.hand('L',null);
     this.hand('R',null);
     if (this.face && this.prior && this.face.mood===this.mood) {
