@@ -1,5 +1,5 @@
 import { Group, Raycaster, Vector3 } from 'three';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { roundFor } from '../game/rpg/townlife-logic';
 import { HumanAnim } from './humanAnim';
 import { B, buildHumanoid } from './humanoid';
@@ -77,12 +77,34 @@ it('reads on the real bench behind the boot mark with both hands on the paper', 
   expect(h.sockets.handL.getWorldPosition(new Vector3()).distanceTo(w.left)).toBeLessThan(.02);
 });
 
+it('keeps detached tools for the same round and releases only their draws at the end', () => {
+  const h = buildHumanoid(lookFor('townsman_b'), 17);
+  const a = new HumanAnim(h);
+  a.setJob('crate');
+  const work = a['work']!;
+  const draw = vi.fn(), geometry = vi.fn();
+  const tool = work.tool as import('three').Mesh;
+  tool.addEventListener('dispose', draw);
+  tool.geometry.addEventListener('dispose', geometry);
+  a.setJob(null);
+  expect(work.group.parent).toBeNull();
+  expect(work.group.userData.kept).toBe(true);
+  a.setJob('crate');
+  expect(a['work']).toBe(work);
+  expect(draw).not.toHaveBeenCalled();
+  a.clearJobs();
+  expect(draw).toHaveBeenCalledOnce();
+  expect(geometry).not.toHaveBeenCalled();
+  tool.geometry.removeEventListener('dispose', geometry);
+});
+
 it('leaves the mare at the stop until the round changes', () => {
   const h = buildHumanoid(lookFor('townsman_b'), 17);
   const a = new HumanAnim(h);
   h.root.position.set(23, 4, 16);
   a.setJob('horse', true);
   const counter = a['work']!.station;
+  const disposed = vi.spyOn(a['work']!.horse!.rig.skeleton, 'dispose');
   a.setJob(null);
   h.root.position.x += 6;
   h.root.rotation.y = .7;
@@ -90,6 +112,7 @@ it('leaves the mare at the stop until the round changes', () => {
   expect(counter.getWorldPosition(new Vector3()).toArray()).toEqual([23, 4, 16]);
   a.clearJobs();
   expect(counter.parent).toBeNull();
+  expect(disposed).toHaveBeenCalledOnce();
 });
 
 for (const [job, surfaceHeight, face] of [
