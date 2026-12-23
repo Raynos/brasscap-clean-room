@@ -239,6 +239,10 @@ export class AudioBridge implements System {
   private listener: V3 = { x: 0, y: 0, z: 0 };
 
   private music: MusicState = 'silence';
+  private waiting = true;
+  private begun = 0;
+  private seen = 0;
+  private flowing = 0;
   private push = 0;
   private pushed = 0;
   private sinceCombat = 99;
@@ -373,11 +377,27 @@ export class AudioBridge implements System {
     this.fires.clear();
   }
 
+  /**
+   * The title's tap has let us sound already. The engine takes over from the title's theme (audio/door.ts) when frames
+   * flow, not on the first: that one can stand for seconds while the shaders are made, and an engine that is not fed
+   * is silent, while the title's loop goes round by itself. Nor are the tracks fetched while the world still is.
+   */
+  private enter(): void {
+    const t = nowSec();
+    this.begun ||= t;
+    this.flowing = t - this.seen < 0.2 ? this.flowing + 1 : 0;
+    this.seen = t;
+    if (!audio.ready && this.flowing < 8 && t - this.begun < 12) return;
+    this.waiting = false;
+    if (audio.let && !audio.ready) audio.unlock();
+  }
+
   // ------------------------------------------------------------ frame
 
   update(dt: number): void {
     const g = this.game;
     this.frameCount = 0;
+    if (this.waiting) this.enter();
     const cam = g.gfx.camera;
     cam.getWorldPosition(_pos);
     cam.getWorldDirection(_fwd);

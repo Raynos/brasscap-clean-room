@@ -144,3 +144,35 @@ describe('a train going by behind him', () => {
     expect(after).toBeLessThan(8);
   }, 600_000);
 });
+
+// Merge six: at Rosa's camp a boulder holds the arm in, and the deeper look made for the Halt showed 33% rock.
+describe('on a tall phone, the look goes down on him for a train\'s line and not for a rock', () => {
+  /** With the arm held 3 m long: how far down the lens looks, and how high his belt stands in the picture (0 the top). */
+  const held = async (by: 'nothing' | 'rock' | 'line') => {
+    const ph = await Physics.create();
+    ph.addBox(new THREE.Vector3(0, -0.5, 0), new THREE.Vector3(40, 0.5, 40));
+    if (by === 'rock') ph.addBox(new THREE.Vector3(0, 10, -3.8), new THREE.Vector3(30, 10, 0.5));
+    ph.step();
+    const lens = new THREE.PerspectiveCamera(60, 402 / 874, 0.12, 500);
+    const cam = new CameraRig(lens, ph);
+    if (by === 'line') cam.keepOff = (_o, _d, len) => Math.min(len, 3);
+    const pl = new Player(ph, new THREE.Scene());
+    cam.yaw = 0;
+    cam.pitch = -0.12;
+    for (let i = 0; i < 240; i++) {
+      pl.teleport(0, 0, 0, 0, false);
+      cam.update(1 / 60, pl);
+    }
+    lens.updateMatrixWorld(true);
+    const arm = Math.hypot(lens.position.x, lens.position.z);
+    return { arm, down: -Math.asin(lens.getWorldDirection(new THREE.Vector3()).y), belt: 0.5 - new THREE.Vector3(0, 0.85, 0).project(lens).y / 2, crane: lens.position.y };
+  };
+  it('is the ordinary look by a rock, and lifts him over the thumbs by a line', async () => {
+    const [free, rock, line] = [await held('nothing'), await held('rock'), await held('line')];
+    const said = JSON.stringify({ free, rock, line });
+    expect(rock.arm, said).toBeLessThan(3.6);
+    expect(line.arm, said).toBeLessThan(3.6);
+    expect(rock.down, said).toBeLessThan(line.down - 0.03);
+    expect(line.belt, said).toBeLessThan(0.6);
+  }, 60_000);
+});
