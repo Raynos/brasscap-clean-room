@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
+import { made, modelled } from '../props/town';
 import type { Dresser } from '../dress';
 import { MISSION, OCULUS, WINDOWS, room, stairPath } from '../mission';
 import type { KeepOut } from '../scatter';
@@ -30,6 +31,7 @@ export const CLOTH: Col = 0x6e1f1c;
 
 /** A skull, facing local +z, sitting on y = 0. */
 export function skull(m: MeshBuilder, x: number, y: number, z: number, s = 1, col: Col = BONE): void {
+  if (made(m, 'skull', x, y, z, 0, [s, s, s])) return; // (art/mission)
   m.blob(x, y + 0.11 * s, z, 0.085 * s, 0.1 * s, 0.1 * s, 5, 3, col, 0);
   m.box(x, y + 0.035 * s, z + 0.04 * s, 0.1 * s, 0.07 * s, 0.09 * s, shade(col, 0.9), 0);
   m.box(x - 0.035 * s, y + 0.115 * s, z + 0.088 * s, 0.035 * s, 0.035 * s, 0.02, 0x1c1614, 0);
@@ -101,7 +103,7 @@ function kinds(d: Dresser): void {
     false,
     90,
   );
-  d.kind('mission_skull', (m) => skull(m, 0, 0, 0), 'none', false, 45);
+  d.kind('mission_skull', (m) => void (modelled(m, 'skull', 1) || skull(m, 0, 0, 0)), 'none', false, 45);
   // a course of thigh-bone ends, a metre of it
   d.kind(
     'mission_bones',

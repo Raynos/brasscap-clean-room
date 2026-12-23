@@ -9,7 +9,7 @@ import { shade, type Col } from '../../chars/build';
 import { hash1 } from '../../core/noise';
 import type { Dresser } from '../dress';
 import { HATCH_Z, HOUSES, LADDERS, hatchX, type Ladder } from '../houses';
-import { lanternBody } from '../props/town';
+import { lanternBody, made } from '../props/town';
 import type { KeepOut } from '../scatter';
 
 const TIM: Col = 0x5c4230;
@@ -400,7 +400,7 @@ function buildChimney(d: Dresser): void {
       m.rod([4.4, 0.95, 2.2], [4.75, 1.25, 2.3], 0.03, 0.03, 4, IRON, 0.3);
       // a skull on a stake, and the hand
       trod(m, [5.2, 0, -1.6], [5.25, 2.1, -1.6], 0.05, 0.04, TIM_D);
-      m.blob(5.25, 2.2, -1.6, 0.1, 0.12, 0.12, 5, 3, 0xe2d6b8, 0);
+      if (!made(m, 'skull', 5.25, 2.08, -1.6, Math.PI / 2)) m.blob(5.25, 2.2, -1.6, 0.1, 0.12, 0.12, 5, 3, 0xe2d6b8, 0);
       m.push().translate(5.25, 1.75, -1.55).rotate(0, Math.PI / 2, 0);
       rag(m, 0, 0, 0, 0.7, 1.0);
       m.pop();

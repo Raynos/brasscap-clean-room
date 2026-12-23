@@ -9,6 +9,7 @@ import type { Dresser } from '../dress';
 import { nameBoard } from './boards';
 import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
 import { WOOD, barrel, bench, crate, lanternBody, made, telegraphPole } from '../props/town';
+import { cup } from './furniture';
 import { levelOf } from '../props/packs';
 import { nearestTrackS, trackFrame } from '../rail';
 import type { KeepOut } from '../scatter';
@@ -897,7 +898,7 @@ function underhalt(d: Dresser): void {
         barrel(m, -0.8, 0.2, 0);
         barrel(m, -0.4, -0.6, 0, WOOD.dark);
         // a tarpaulin thrown over the low end of the stack
-        m.taper(3.9, 0.5, 2.3, 1.2, 0.95, 1.1, 0.8, 0.8, 0x5a5c4a, 0);
+        if (!made(m, 'tarp', 334.9 - 330.4, 0, 465.8 - 463.6, 0.7)) m.taper(3.9, 0.5, 2.3, 1.2, 0.95, 1.1, 0.8, 0.8, 0x5a5c4a, 0);
         // an open case: rifles in straw
         m.push().translate(-2.0, 0, 1.0).rotate(0, 0.5, 0);
         m.box(0, 0.2, 0, 1.5, 0.4, 0.55, 0x7d6648, 0);
@@ -3793,7 +3794,7 @@ export function shaftStation(d: Dresser, id: string, at: { board: Spot; bench: S
         pail(0.2, 0, 0.42, 0, 3);
         pail(-0.25, 0.1, 0.52, Math.PI / 2, 4);
         // a tin cup, a folded coat, somebody's cap
-        m.cyl(0.85, 0.485, 0.57, 0.05, 0.045, 0.04, 6, shade(TIN, 0.8), 0.6);
+        cup(m, 0.85, 0.485, 0.05, 0.9, true);
         m.box(0.12, 0.53, -0.02, 0.4, 0.09, 0.3, 0x3a3424, 0);
         m.cyl(0.12, 0.575, 0.65, -0.02, 0.11, 0.1, 7, 0x2a2622, 0);
         // candle stubs stuck on the back rail
