@@ -145,6 +145,17 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
 - no entry | the train's bore and Underhalt are one rock in the bake: blocks of
   6 to 8 m, each with a tilted face and a tone, a cleft between two
   (`density.ts` `hewnBlock`) | up to 3.4 m back into the rock, never forward
+- no entry | a slope too steep for sand is the wall's own rubble: its colour,
+  blocks a metre across and hand-sized ones between, dark chutes and pale
+  tongues; within 16 m a wall has chips and hairline cracks (`src/base/mat.ts`)
+  | facets 21 to 69 degrees from level; blocks at 17 m and 5.9 m a tile
+- no entry | each cleft and each parting between beds has a weight of its own,
+  so no wall is a stack of barrels with one black line at every joint | clefts
+  0.25 to 1, partings 0.1 to 0.95
+- no entry | a boulder on a slope lies by the ground under its lower edge, not
+  under its middle; where the slope could not hold it, it has rolled on
+  (`scatter.ts` `putRock`, `boothill.ts`) | sunk to 0.28 of its height above
+  the lowest of eight points round it (Boot Hill 0.2, less 0.3 m)
 - no entry | seven grounds of their own (`src/base/grounds.ts`): a soil and marks
   each for the Stage Road, Boot Hill, the Needles, the Lazy K, the Sorrow's
   banks, east of town and the High Rim, from the two textures the ground
