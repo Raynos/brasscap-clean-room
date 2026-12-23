@@ -14,7 +14,13 @@ export function addFittings(m: MeshBuilder, cls: WeaponClass, mask: number): voi
   if (cls !== 'revolvers' && cls !== 'lever' && cls !== 'coachgun' && cls !== 'buffalo') return;
   const [axis, z, y, lock, gate] = points[cls];
   const brass = 0xe7ac48, steel = 0xabb8b8, ebony = 0x29242a;
-  if (mask & 1) {
+  if ((mask & 1) && cls === 'coachgun') {
+    // Tight collars on the two bores, below the existing bead.
+    for (const x of [-0.014, 0.014]) {
+      m.rod([x, axis, 0.582], [x, axis, 0.604], 0.016, 0.014, 8, steel, 0.9);
+      m.rod([x, axis, 0.604], [x, axis, 0.605], 0.01, 0.01, 8, ebony, 0.1);
+    }
+  } else if (mask & 1) {
     // A pale bead set into a dark shoe over the original blade.
     m.box(0, y - 0.003, z, 0.015, 0.009, 0.018, ebony, 0.6);
     m.rod([0, y + 0.004, z - 0.01], [0, y + 0.004, z + 0.007], 0.006, 0.005, 6, 0xffecba, 0.8);

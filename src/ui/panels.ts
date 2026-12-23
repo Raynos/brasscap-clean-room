@@ -15,7 +15,7 @@ import { bus } from '../core/events';
 import { railMask } from '../game/extras/rail-sites';
 import { PAYROLL, type Payroll } from '../game/extras/payroll';
 import { buyCarStage, CAR_STAGES, railwayCarStage } from '../game/extras/car';
-import { buyFit, FITS, fittings, fittedGun } from '../game/extras/fittings';
+import { buyFit, FITS, fitName, fittings, fittedGun } from '../game/extras/fittings';
 import { formatClock } from '../game/extras/logic';
 import type { AnyItemDef, GearDef, ItemDef, WeaponClass, WeaponDef } from '../game/defs';
 import { BAG_UPGRADE_SLOTS, getDef, getNpc, getShop, getSkill, RARITY_COLOR, RARITY_NAME } from '../game/data';
@@ -1122,8 +1122,11 @@ export class Panels {
         const [id, bit] = arg.split(':');
         const f = FITS.find(f => f.bit === Number(bit));
         if (!id || !f || !st.canAfford(f.price)) return;
-        this.confirm(`Fit ${f.name.toLowerCase()}?`, `${getDef(id)?.name} · $${f.price}. You'll have $${st.money - f.price} left.`, 'Fit', () => {
-          if (buyFit(st, id, f.bit)) { this.render(true); this.flash(f.name + ' fitted'); }
+        const gun = getDef(id);
+        if (gun?.type !== 'weapon') return;
+        const name = fitName(gun.cls, f);
+        this.confirm(`Fit ${name.toLowerCase()}?`, `${gun.name} · $${f.price}. You'll have $${st.money - f.price} left.`, 'Fit', () => {
+          if (buyFit(st, id, f.bit)) { this.render(false); this.flash(name + ' fitted'); }
           else this.flash('Check the gun and your purse.', true);
         });
         return;
@@ -2242,7 +2245,7 @@ export class Panels {
         const fmt = (x: number) => Number(x.toFixed(3)) + f.unit;
         const change = fmt(v) + (on ? '' : ' → ' + fmt(v * f.scale));
         list += `<button type="button" class="row stk" data-act="fit" data-arg="${w.id}:${f.bit}" ${on || st.money < f.price ? 'disabled' : ''}>
-          <span class="rw-t"><b>${f.name}</b><small>${f.label} · ${change}</small></span>
+          <span class="rw-t"><b>${fitName(w.cls, f)}</b><small>${f.label} · ${change}</small></span>
           ${on ? '<strong>Fitted</strong>' : coin(f.price, st.money < f.price ? 'bad' : '')}</button>`;
       }
     }

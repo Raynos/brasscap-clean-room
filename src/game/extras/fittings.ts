@@ -1,12 +1,22 @@
 import { bus } from '../../core/events';
-import type { WeaponDef, SaveData } from '../defs';
+import type { WeaponClass, WeaponDef, SaveData } from '../defs';
 import type { PlayerState } from '../rules/player-state';
 
 export const FITS = [
-  { bit: 1, name: 'Ivory bead', stat: 'spreadAimed', label: 'Aimed spread', unit: '°', scale: 0.6, price: 90 },
-  { bit: 2, name: 'Weighted brass', stat: 'recoil', label: 'Kick', unit: '°', scale: 0.7, price: 125 },
-  { bit: 4, name: 'Polished action', stat: 'reload', label: 'Full reload', unit: 's', scale: 0.75, price: 165 },
+  { bit: 1, stat: 'spreadAimed', label: 'Aimed spread', unit: '°', scale: 0.6, price: 90 },
+  { bit: 2, stat: 'recoil', label: 'Kick', unit: '°', scale: 0.7, price: 125 },
+  { bit: 4, stat: 'reload', label: 'Full reload', unit: 's', scale: 0.75, price: 165 },
 ] as const;
+
+const bench = {
+  revolvers: ['Ivory bead', 'Barrel weights', 'Polished loading gates'],
+  lever: ['Barleycorn sight', 'Brass barrel bands', 'Smoothed carrier'],
+  coachgun: ['Full choke', 'Weighted rib', 'Spring extractors'],
+  buffalo: ['Globe sight', 'Heavy muzzle ring', 'Honed falling block'],
+};
+export function fitName(cls: WeaponClass, fit: typeof FITS[number]): string {
+  return bench[cls as keyof typeof bench]?.[FITS.indexOf(fit)] ?? fit.label;
+}
 
 const variants = new WeakMap<WeaponDef, Map<number, WeaponDef>>();
 const masks = new WeakMap<WeaponDef, number>();
