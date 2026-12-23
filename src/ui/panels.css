@@ -3257,3 +3257,11 @@ ul.leg li {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* a line of small print under a group of settings */
+.pn-note {
+  margin: 10px 2px 0;
+  font-size: 12px;
+  line-height: 1.4;
+  opacity: 0.62;
+}

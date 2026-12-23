@@ -7,6 +7,7 @@
 //   game.systems.push(game.rpg);    // world tick (stops while paused)
 //   game.uiSystems.push(game.rpg.ui) // real-time tick (panels, minimap, tags)
 
+import { speak, VOICE_CREDIT } from '../../story/voices';
 import '../../ui/rpg.css';
 import * as THREE from 'three';
 import { bus, type GameEvents } from '../../core/events';
@@ -63,7 +64,7 @@ const MINIMAP_EVERY = 0.1;
 
 /** What the audio bridge offers for the volume sliders (optional: compiles without it). */
 interface VolumeSink {
-  setVolumes(master: number, music: number, sfx: number): void;
+  setVolumes(master: number, music: number, sfx: number, voice: number): void;
 }
 
 const poiById = new Map(POIS.map((p) => [p.id, p]));
@@ -159,7 +160,9 @@ export class Rpg implements System {
       onOpenChange: () => this.syncPause(),
       travel: (id) => this.travel(id),
       play: (name) => bus.emit('sfx', { name }),
-      onVolume: (m, mu, s) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s),
+      onVolume: (m, mu, s, v) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s, v),
+      say: (id) => speak(id, Number(st.getFlag('drifter') ?? 0)),
+      voiceCredit: VOICE_CREDIT,
       quit: () => quitToTitle(g),
       unstuck: () => g.unstuck.press(),
       // (the chat is made once the people are; the panel only asks once it is open)

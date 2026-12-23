@@ -233,8 +233,8 @@ export class AudioBridge implements System {
   // ------------------------------------------------------------ public
 
   /** Volume sliders, each 0..1 (the pause menu calls this). */
-  setVolumes(master: number, music: number, sfx: number): void {
-    audio.setVolumes({ master, music, sfx });
+  setVolumes(master: number, music: number, sfx: number, voice = 1): void {
+    audio.setVolumes({ master, music, sfx, voice });
   }
 
   /** A UI sound by cue or SfxName (ui_click, ui_open, coin...). Never positioned. */

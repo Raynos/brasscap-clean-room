@@ -101,6 +101,8 @@ export class Engine {
   private echoRet: GainNode;
   private caveRet: GainNode;
   private ambBus: GainNode;
+  private voiceBus: GainNode;
+  private speech: { src: AudioBufferSourceNode; g: GainNode } | null = null;
   private music: Music;
   private amb: AmbienceMgr;
 
@@ -140,6 +142,8 @@ export class Engine {
     this.duck.connect(pre);
     this.ambBus = g(1);
     this.ambBus.connect(this.sfxBus);
+    this.voiceBus = g(1);
+    this.voiceBus.connect(pre);
 
     // Shared send for all world sounds: feeds both the canyon echo and the cave reverb.
     this.sendIn = g(1);
@@ -469,8 +473,38 @@ export class Engine {
     this.music.set(st, this.ctx.currentTime);
   }
 
-  setVolumes(v: { master: number; sfx: number; music: number }): void {
+  /** Say a recorded line, over the last one; the music steps back for it. Null: hush. */
+  speak(buf: AudioBuffer | null, vol = 1): void {
     const now = this.ctx.currentTime;
+    const was = this.speech;
+    this.speech = null;
+    if (was) {
+      was.g.gain.setTargetAtTime(0, now, 0.03);
+      was.src.stop(now + 0.15);
+    }
+    if (!buf) return;
+    const src = this.ctx.createBufferSource();
+    const g = this.ctx.createGain();
+    src.buffer = buf;
+    g.gain.value = vol;
+    src.connect(g);
+    g.connect(this.voiceBus);
+    src.onended = () => {
+      src.disconnect();
+      g.disconnect();
+      if (this.speech?.src === src) this.speech = null;
+    };
+    src.start(now);
+    this.speech = { src, g };
+    const p = this.duck.gain;
+    p.cancelScheduledValues(now);
+    p.setTargetAtTime(0.4, now, 0.12);
+    p.setTargetAtTime(1, now + buf.duration, 0.5);
+  }
+
+  setVolumes(v: { master: number; sfx: number; music: number; voice?: number }): void {
+    const now = this.ctx.currentTime;
+    this.voiceBus.gain.setTargetAtTime(v.voice ?? 1, now, 0.05);
     this.master.gain.setTargetAtTime(v.master, now, 0.05);
     this.sfxBus.gain.setTargetAtTime(v.sfx, now, 0.05);
     this.musicBus.gain.setTargetAtTime(v.music, now, 0.05);
