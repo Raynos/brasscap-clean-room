@@ -106,8 +106,18 @@ window.__thumbs = (g, input) => {
       case 'melee':
         return wheel('holster');
       case 'mount':
+        if (g.rpg.prompted?.id === 'horse:mount' && press(q('.prompt.on .k'))) return;
+        return wheel(a);
       case 'lariat':
         return wheel(a);
+      case 'pause':
+        // The phone has no Escape button. The rider's page carries the tabs.
+        if (!g.rpg.panels.isOpen) press(q('#ui > .plate'));
+        setTimeout(() => {
+          const tab = q('.pn .nv-pause');
+          if (press(tab)) tab.click();
+        }, 350);
+        return;
       case 'bags':
         press(q('.plate'));
         setTimeout(() => press(q('[data-act="tab"][data-arg="bags"]')), 350);
