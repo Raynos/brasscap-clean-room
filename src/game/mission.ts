@@ -8,7 +8,7 @@ import { bus } from '../core/events';
 import type { RAPIER } from '../physics/physics';
 import { castsDynamic } from '../render/shadows';
 import { MISSION } from '../world/mission';
-import { MISSION_TOP } from '../world/places/mission-top';
+import { MISSION_TOP } from '../world/place-data';
 import type { Game, System } from './game';
 import { rideMaterial } from './rides';
 import { MISSION_DOOR, missionDoorBar } from './ride-solids';

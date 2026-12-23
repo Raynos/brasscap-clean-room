@@ -7,6 +7,8 @@
 // cloister's north-west corner, against the nave's south wall. West round the
 // corner is the atrium and the great west front; through its door the nave
 // runs east to the sanctuary, under the tower where the Brass Bell hangs.
+import { MISSION_TOP } from '../place-data';
+export { MISSION_TOP } from '../place-data';
 import * as THREE from 'three';
 import type { MeshBuilder } from '../../chars/build';
 import { shade, type Col } from '../../chars/build';
@@ -21,21 +23,6 @@ import { CLAY, LIME, brokenWindow, courtyard, gableBell, naveFace } from './miss
 import { ADOBE, BRASS, CLOTH, EMBER, FLAME, IRON, STONE, STONE_D, STONE_L, TIMBER, TORCH, banner, candle, skull } from './mission';
 import { buildGarth } from './garth';
 import { buildWellHead } from './well-head';
-
-/** Where things stand on the top (world x, z). Game code reads this for the boss, spawns and posts. */
-export const MISSION_TOP = {
-  /** Inside faces of the nave walls. */
-  nave: { x0: 86, x1: 102, z0: 215, z1: 223.4 },
-  /** The great door, in the west front. */
-  door: { x: 85.5, z: 219.2 },
-  /** The sanctuary step and the altar on it. */
-  altar: { x: 100.2, z: 219.2 },
-  tower: { x: 106.2, z: 219.2, half: 3.2 },
-  /** The atrium cross, west of the door. */
-  cross: { x: 78.6, z: 219.2 },
-  /** Cloister garth. */
-  garth: { x0: 84.5, x1: 98.5, z0: 228.5, z1: 247 },
-} as const;
 
 const WALL = 0.9;
 const TILE: Col = 0x8f3f2a;
