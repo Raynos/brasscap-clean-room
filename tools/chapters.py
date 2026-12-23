@@ -15,7 +15,7 @@ OUT = pathlib.Path(__file__).resolve().parent.parent / 'public/chapters'
 PICK = {
     '02': 'player.mq02.0', '03': 'player.mq03.0', '04': 'player.mq04.0', '05': 'player.mq05.0', 'deacon': 'player.mq05.5',
     '06': 'player.mq06.0', '07': 'player.mq07.0', '08': 'player.mq08.0', 'bess': 'player.mq08.3', '09': 'player.mq09.0',
-    'hobb': 'player.mq09.3', '10': 'player.mq10.0', '11': 'player.mq11.0', '12': 'player.mq12.0', 'crowe': 'start.crowe16',
+    'hobb': 'player.mq09.3', '10': 'player.mq10.0', '11': 'player.mq11.0', '12': 'player.mq12.0', 'crowe': 'start.mq12.7',
     '13': 'player.mq13.1', 'queen': 'player.mq13.3',
 }
 # (the bot stood in the river when she was next: he starts where he stood after her, on the wharf)

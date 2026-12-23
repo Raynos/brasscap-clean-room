@@ -28,7 +28,7 @@ import { Climb, DRAW, planReload, reloadLength, roundsIn, type Reload } from './
 import { GunCycle } from './gun-cycle';
 import { Viewmodel } from './viewmodel';
 import { BodyDraw } from './body-draw';
-import { UNDERHALT_STRIP, wakesAtUnderhalt } from './rpg/logic';
+import { CROWE_LEDGE, UNDERHALT_STRIP, wakesAtCrowe, wakesAtUnderhalt } from './rpg/logic';
 import { wakePost } from './rpg/posts';
 
 const SKILL: Record<string, SkillDef> = Object.fromEntries(SKILLS.map((s) => [s.id, s]));
@@ -1538,7 +1538,8 @@ export class Combat implements System {
     // wake at the nearest hitching post you have found; off the train, at the Halt it eases through
     // (the nearest found post: rpg/posts.ts, which the unstuck facility wakes at too)
     // (but in the Queen's hunt it goes back to the platform at Underhalt, and waits)
-    const strip = wakesAtUnderhalt(g.rpg.quests);
+    // (and from Crowe's hall it is the ledge over it, not back through all his men)
+    const strip = wakesAtUnderhalt(g.rpg.quests) ? UNDERHALT_STRIP : wakesAtCrowe(g.rpg.quests, pl.pos) ? CROWE_LEDGE : null;
     const halt = !strip && this.diedAboard ? POIS.find((p) => p.id === 'brasscap_halt') : undefined;
     if (halt) bus.emit('toast', { text: 'The train comes back round through the Halt.', kind: 'info' });
     this.diedAboard = false;
@@ -1551,10 +1552,10 @@ export class Combat implements System {
     // point is where its people stand, and the camera woke inside one of them)
     const spot = strip ? null : g.rpg.props.travelSpot(best.id);
     if (strip) {
-      const s = UNDERHALT_STRIP;
+      const s = strip;
       pl.teleport(s.x, s.y + 0.1, s.z, s.yaw);
       g.cam.director.cutTo(s.yaw);
-      bus.emit('toast', { text: 'Sato brings the train back to the platform. Get aboard.', kind: 'info' });
+      if (s === UNDERHALT_STRIP) bus.emit('toast', { text: 'Sato brings the train back to the platform. Get aboard.', kind: 'info' });
     } else if (spot) {
       pl.teleport(spot.x, spot.y + 0.5, spot.z, spot.yaw);
       g.cam.director.cutTo(spot.yaw);
