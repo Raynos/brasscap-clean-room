@@ -15,6 +15,7 @@ export const SCREENS = {
   phone: { w: 402, h: 874, dpr: 3, touch: true },
   phoneWide: { w: 874, h: 402, dpr: 3, touch: true },
   desktop: { w: 1440, h: 900, dpr: 1, touch: false },
+  mac: { w: 1728, h: 998, dpr: 2, touch: false }, // Jake's: a full Chrome window on the MacBook's own screen
 };
 const CLOCK = readFileSync(join(HERE, 'clock.js'), 'utf8');
 

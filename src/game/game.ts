@@ -7,6 +7,7 @@ import { newGfx, type BaseGfx } from '../base/gfx';
 import { SUN_DIR } from '../render/atmosphere';
 import { B } from '../chars/skeleton';
 import { lights } from '../render/lit';
+import { FpsCounter } from '../ui/fps';
 import { Hud } from '../ui/hud';
 import { LipMark } from '../ui/lip';
 import { bootState, LoadProgress } from './front-logic';
@@ -88,6 +89,7 @@ export class Game {
   player!: Player;
   cam!: CameraRig;
   hud!: Hud;
+  fps!: FpsCounter;
   vfx!: Vfx;
   mobs!: Mobs;
   combat!: Combat;
@@ -187,6 +189,7 @@ export class Game {
     show();
     if (entry) await paint();
     g.gfx = newGfx();
+    g.fps = new FpsCounter(ui, g.gfx);
     performance.mark('boot:graphics');
     if (entry) await paint();
     // Finish the streamed physics module first. Eight competing requests
@@ -616,7 +619,9 @@ export class Game {
     rankFoes(this.mobs.list, this.gfx.camera, this.realDt);
     this.gfx.render(dt, this.time + this.drift);
     input.endFrame();
-    this.ms = this.ms * 0.95 + (performance.now() - t0) * 0.05;
+    const spent = performance.now() - t0;
+    this.ms = this.ms * 0.95 + spent * 0.05;
+    this.fps.frame(now, spent);
     this.frames++;
   };
 

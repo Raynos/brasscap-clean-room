@@ -38,8 +38,11 @@
     return track(ct.call(this, d), 'tex', w * h * n * BPP(d.format) * mips * (d.sampleCount ?? 1), `${d.label || 'texture'} ${w}x${h}x${n} ${d.format} ${d.sampleCount > 1 ? d.sampleCount + 'x' : ''}`);
   };
   // ---- how long the passes take on the chip
+  const sizes = new WeakMap(), cv = GPUTexture.prototype.createView;
+  GPUTexture.prototype.createView = function (d) { const v = cv.call(this, d); sizes.set(v, `${this.label || 'texture'} ${this.width}x${this.height}${this.sampleCount > 1 ? ' ' + this.sampleCount + 'x' : ''} ${this.format}${d?.baseArrayLayer ? ' layer ' + d.baseArrayLayer : ''}`); return v; };
   const E = GPUCommandEncoder.prototype, brp = E.beginRenderPass, fin = E.finish, sub = GPUQueue.prototype.submit;
-  let set = null, at = 0, dev = null;
+  let set = null, at = 0, dev = null, names = [];
+  M.by = {}; // by pass: what it draws into -> [ms in all, times]
   const Q = 256;
   const req = GPUAdapter.prototype.requestDevice;
   GPUAdapter.prototype.requestDevice = async function (d) {
@@ -53,12 +56,15 @@
   const fresh = () => {
     set = dev.createQuerySet({ type: 'timestamp', count: Q });
     at = 0;
+    names = [];
   };
   E.beginRenderPass = function (d) {
     if (M.time && M.stamps && !d.timestampWrites && at < Q - 2) {
       if (!set) fresh();
       d = { ...d, timestampWrites: { querySet: set, beginningOfPassWriteIndex: at, endOfPassWriteIndex: at + 1 } };
       at += 2;
+      const v = [...(d.colorAttachments ?? [])].find(Boolean)?.view ?? d.depthStencilAttachment?.view;
+      names.push(sizes.get(v) ?? d.label ?? '?');
     }
     return brp.call(this, d);
   };
@@ -66,7 +72,7 @@
   /** at a frame's end: read what its passes took */
   M.endFrame = () => {
     if (!M.time || !set || !at) return;
-    const n = at, s = set;
+    const n = at, s = set, who = names;
     set = null;
     const r = cb.call(dev, { size: n * 8, usage: 0x200 | 0x4 });
     const m = cb.call(dev, { size: n * 8, usage: 0x1 | 0x8 });
@@ -77,7 +83,7 @@
     m.mapAsync(1).then(() => {
       const t = new BigUint64Array(m.getMappedRange());
       let sum = 0, a = null, b = null;
-      for (let i = 0; i < n; i += 2) { const x = Number(t[i]), y = Number(t[i + 1]); if (y > x) { sum += y - x; a = a === null ? x : Math.min(a, x); b = b === null ? y : Math.max(b, y); } }
+      for (let i = 0; i < n; i += 2) { const x = Number(t[i]), y = Number(t[i + 1]); if (y > x) { const w = (M.by[who[i / 2]] ??= [0, 0]); w[0] += (y - x) / 1e6; w[1]++; sum += y - x; a = a === null ? x : Math.min(a, x); b = b === null ? y : Math.max(b, y); } }
       M.gpu.push([+(sum / 1e6).toFixed(2), a === null ? 0 : +((b - a) / 1e6).toFixed(2), n / 2]);
       m.unmap(); m.destroy(); r.destroy(); s.destroy();
     }).catch(() => {});

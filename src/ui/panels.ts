@@ -83,6 +83,7 @@ export interface PanelDeps {
   /** ui_click, ui_open, ui_close, ui_equip, ui_error, coin */
   play(sfx: string): void;
   /** Volume sliders, each 0..1. Called on change and once at start if saved settings exist. */
+  onFps?: (on: boolean) => void;
   onVolume?: (master: number, music: number, sfx: number, voice: number) => void;
   /** Say a script line (its number) as it comes up in a talk, or hush (null). */
   say?: (id: string | null, words?: { who: string; text: string }) => void;
@@ -431,6 +432,7 @@ interface Prefs {
   mouse: number;
   invertY: boolean;
   gyro: boolean;
+  fps: boolean;
   master: number;
   music: number;
   sfx: number;
@@ -439,7 +441,7 @@ interface Prefs {
 const PREFS_KEY = 'brasscap.prefs';
 
 function loadPrefs(): { prefs: Prefs; saved: boolean } {
-  const prefs: Prefs = { look: 1, mouse: 1, invertY: input.settings.invertY, gyro: input.settings.gyro, master: 0.8, music: 0.6, sfx: 0.9, voice: 1 };
+  const prefs: Prefs = { look: 1, mouse: 1, invertY: input.settings.invertY, gyro: input.settings.gyro, fps: true, master: 0.8, music: 0.6, sfx: 0.9, voice: 1 };
   try {
     const raw = localStorage.getItem(PREFS_KEY);
     if (raw) {
@@ -1344,7 +1346,7 @@ export class Panels {
         this.render(false);
         return;
       case 'toggle': {
-        const k = arg as 'invertY' | 'gyro';
+        const k = arg as 'invertY' | 'gyro' | 'fps';
         this.prefs[k] = !this.prefs[k];
         if (k === 'gyro' && this.prefs.gyro) void input.requestGyroPermission().then((ok) => {
           if (!ok) {
@@ -2618,7 +2620,7 @@ export class Panels {
     return `<div class="set"><label>${label}</label><output>${out}</output><div class="sl" data-sl="${id}" tabindex="0" role="slider" aria-label="${label}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.round(v * 100)}" aria-valuetext="${out}" style="--v:${v.toFixed(3)}"><i></i><b></b></div></div>`;
   }
 
-  private toggle(id: 'invertY' | 'gyro', label: string, note = ''): string {
+  private toggle(id: 'invertY' | 'gyro' | 'fps', label: string, note = ''): string {
     const on = this.prefs[id];
     return `<button type="button" class="set tg ${on ? 'on' : ''}" data-act="toggle" data-arg="${id}" role="switch" aria-checked="${on}"><span><b>${label}</b>${note ? `<small>${note}</small>` : ''}</span><i></i></button>`;
   }
@@ -2635,6 +2637,8 @@ export class Panels {
       ${mouse ? this.slider('mouse', 'Mouse sensitivity', look(p.mouse), `${p.mouse.toFixed(1)}×`) : ''}
       ${this.toggle('invertY', 'Invert look up / down')}
       ${touch ? this.toggle('gyro', 'Gyro aim', 'Tilt the phone to fine-tune your aim') : ''}
+      <h5 class="pn-h">Picture</h5>
+      ${this.toggle('fps', 'Frame counter', 'Frames a second, in the corner')}
       <h5 class="pn-h">Sound</h5>
       ${this.slider('master', 'Master volume', p.master, `${Math.round(p.master * 100)}%`)}
       ${this.slider('music', 'Music', p.music, `${Math.round(p.music * 100)}%`)}
@@ -2779,6 +2783,7 @@ export class Panels {
     s.mouseSens = d.mouseSens * p.mouse;
     s.invertY = p.invertY;
     s.gyro = p.gyro;
+    this.deps.onFps?.(p.fps);
     if (volumes) this.deps.onVolume?.(p.master, p.music, p.sfx, p.voice);
   }
 

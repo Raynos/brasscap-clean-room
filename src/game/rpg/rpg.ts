@@ -186,6 +186,7 @@ export class Rpg implements System {
       onOpenChange: () => this.syncPause(),
       travel: (id) => this.travel(id),
       play: (name) => bus.emit('sfx', { name }),
+      onFps: (on) => { g.fps.on = on; },
       onVolume: (m, mu, s, v) => (g as unknown as { sound?: VolumeSink }).sound?.setVolumes(m, mu, s, v),
       say: (id, words) => {
         const drifter = Number(st.getFlag('drifter') ?? 0);
