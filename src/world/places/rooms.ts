@@ -21,7 +21,7 @@ import { bellOpenings, ROOM_BOXES } from '../room-view';
 import { nameBoard } from './boards';
 import { DOOR, GLASS_DIM, casingIn, doorHole, doorIn, holeOf, openLeaf, sheath, wall, type Hole } from './facade';
 import {
-  BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
+  BRASS, COUNTER_TOP, MAHOGANY, backBar, balustrade, bar, bars, batteries, books, bottle, brassBell, cards, chair, clock, coffeePot, cot, hungPan, counter, desk, goods, gunRack, keyRing, ledger, mug, oilLamp, papers, pegs, piano,
   picture, pigeonholes, put, roundTable, sack, safe, scales, sconce, shadeLamp, shelves, spittoon, star, stool, stove, telegraphSet, tumbler, turned, wallMap, wheelLamp,
 } from './furniture';
 import { newel } from './porch';
@@ -1303,8 +1303,8 @@ function store(c: RoomCtx): void {
   for (let i = 0; i < 6; i++) {
     const x = -4.2 + i * 0.42;
     wire(m, [x, top - 0.2, -4.3], [x, top - 0.42, -4.3], 0.006, IRON_DARK, 0.4);
-    m.push().translate(x, top - 0.56, -4.3).rotate(Math.PI / 2 - 0.15, 0.3 * i, 0);
-    turned(m, [[0.08 + 0.018 * (i % 3), 0], [0.11 + 0.018 * (i % 3), 0.05]], 10, i % 2 ? 0x2e2c2c : 0x8a5a34, 0.6, false, 3);
+    m.push().translate(x, top - 0.42, -4.3).rotate(0, 0.3 * i - 0.7, 0);
+    hungPan(m, 0, 0, 0, 0.7 + 0.1 * (i % 3), i % 2 === 0);
     m.pop();
   }
   for (let i = 0; i < 3; i++) {

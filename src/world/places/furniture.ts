@@ -207,7 +207,28 @@ export function cup(m: MeshBuilder, x: number, y: number, z: number, yaw = 0, ti
   if (!made(m, 'enamel_cup', x, y, z, yaw, [0.85, 0.85, 0.85], tin ? TINNED : undefined)) mug(m, x, y, z, tin ? 0x9a9ea2 : 0x3d5a80);
 }
 
-export function coffeePot(m: MeshBuilder, x: number, y: number, z: number): void {
+/** What makes a pan's iron copper. */
+const COPPER = [7.2, 3.1, 1.25] as const;
+/** A pan hung by the eye of its handle at (x, y, z), its inside toward +z. Drawn 33 cm across at `s` 1. */
+export function hungPan(m: MeshBuilder, x: number, y: number, z: number, s = 1, copper = false): void {
+  m.push().translate(x, y, z).rotate(0, Math.PI / 2, Math.PI / 2);
+  // (the handle runs along the piece's +x: its eye is 0.352 along and 0.06 up)
+  const there = made(m, 'skillet', -0.352 * s, -0.06 * s, 0, 0, [s, s, s], copper ? COPPER : undefined);
+  if (!there) {
+    m.push().translate(-0.352 * s, -0.06 * s, 0);
+    turned(m, [[0.12 * s, 0], [0.165 * s, 0.05 * s]], 10, copper ? 0x8a5a34 : 0x2e2c2c, 0.6, false, 3);
+    m.pop();
+  }
+  m.pop();
+}
+
+/** Tin plates, one on another. */
+export function plates(m: MeshBuilder, x: number, y: number, z: number, n = 1): void {
+  for (let i = 0; i < n; i++) if (!made(m, 'tin_plate', x + i * 0.007 * (i % 2 ? 1 : -1), y + i * 0.022, z, i * 1.7)) m.cyl(x, y + i * 0.022, y + 0.018 + i * 0.022, z, 0.13, 0.13, 8, 0x9a9ea2, 0.6);
+}
+
+export function coffeePot(m: MeshBuilder, x: number, y: number, z: number, yaw = 0.3): void {
+  if (made(m, 'coffee_pot', x, y, z, yaw)) return;
   m.push().translate(x, y, z);
   turned(m, [[0.095, 0], [0.09, 0.02], [0.06, 0.19], [0.064, 0.2], [0.02, 0.235], [0.018, 0.26]], 9, 0x3c4650, 0.5);
   wire(m, [0.075, 0.1, 0], [0.13, 0.19, 0], 0.014, 0x3c4650, 0.5);
