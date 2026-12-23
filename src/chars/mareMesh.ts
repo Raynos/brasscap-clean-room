@@ -54,7 +54,7 @@ export function mareMesh(spec: SteedSpec, level: 0 | 1 | 2, stirrup: Point): Mes
   const black = bay ? 0x1d1718 : spec.points;
   const hair = bay ? 0x201a20 : spec.mane;
   const grey = bay ? 0x4c403d : spec.muzzle;
-  const leather = bay ? 0x783b25 : (spec.tack?.leather ?? shadow);
+  const leather = bay ? 0x64432b : (spec.tack?.leather ?? shadow);
   const welt = shade(leather, 1.65),
     dark = shade(leather, 0.5);
   const N = near ? 16 : far ? 6 : 10;

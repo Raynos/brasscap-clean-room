@@ -1,7 +1,13 @@
 // Her hooves plant: while a hoof is down it stays where it landed.
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
-import { Steed, STEEDS } from './steed';
+import { B, buildHumanoid } from './humanoid';
+import { lookFor } from './looks';
+import { HumanAnim } from './humanAnim';
+import { MareSeat } from './mareSeat';
+import { Steed, STEEDS, STEED } from './steed';
+import { riderPost } from '../game/horse-logic';
+import { forwardSeat } from './gait';
 
 const GAITS = { walk: 1.9, trot: 4.6, canter: 8.6, gallop: 13 };
 /** Pastern bones in hoof order: near fore, off fore, near hind, off hind. */
@@ -81,9 +87,9 @@ describe('hoof placement', () => {
       s.update(1 / 60);
       s.root.updateMatrixWorld(true);
       for (let k = 0; k < 4; k++) {
-        p.set(0, -.15, k < 2 ? .045 : .035).applyMatrix4(s.rig.bones[PASTERN[k]].matrixWorld);
-        if (i && prior & s.contacts & (1 << k)) expect(p.distanceTo(feet[k])).toBeLessThan(.002);
-        if (i) expect(Math.abs(p.z - feet[k].z - s.speed / 60)).toBeLessThan(.33);
+        p.set(0, -0.15, k < 2 ? 0.045 : 0.035).applyMatrix4(s.rig.bones[PASTERN[k]].matrixWorld);
+        if (i && prior & s.contacts & (1 << k)) expect(p.distanceTo(feet[k])).toBeLessThan(0.002);
+        if (i) expect(Math.abs(p.z - feet[k].z - s.speed / 60)).toBeLessThan(0.33);
         feet[k].copy(p);
       }
       prior = s.contacts;
@@ -123,4 +129,65 @@ describe('hoof placement', () => {
       if (speed === 1.9) expect(suspension).toBe(0);
     }
   });
+});
+
+it('holds the boot soles on moving treads and the rein ends at the hand', () => {
+  const s = new Steed(STEEDS.horse_bay!);
+  const h = buildHumanoid(lookFor('drifter'), 1);
+  const a = new HumanAnim(h);
+  const pose = new MareSeat();
+  a.stirrup = new THREE.Vector3(...STEED.ankle);
+  a.seated = a.reins = 1;
+  a.play('ride', { exclusive: false });
+  const p = new THREE.Vector3(),
+    q = new THREE.Vector3();
+  for (const v of Object.values(GAITS)) {
+    s.speed = v;
+    s.turn = 0.3;
+    for (let i = 0; i < 75; i++) {
+      s.root.position.z += v / 60;
+      s.update(1 / 60);
+      s.root.updateMatrixWorld(true);
+      s.seat!.getWorldPosition(h.root.position);
+      h.root.position.y -= STEED.seatDrop;
+      a.post = riderPost(v, (s.stride - 0.22) * Math.PI * 2);
+      a.forward = forwardSeat(v);
+      a.reinGive = s.reinGive;
+      a.update(1 / 60);
+      pose.pose(1 / 60, s, h, a, true, false);
+      if (i < 50) continue;
+      for (const side of [1, -1]) {
+        p.set(0, -0.07, 0.105);
+        h.rig.bones[side > 0 ? B.footL : B.footR].localToWorld(p);
+        q.set(STEED.stirrup[0] * side, STEED.stirrup[1] - STEED.seat[1], STEED.stirrup[2] - STEED.seat[2]);
+        s.seat!.localToWorld(q);
+        expect(p.distanceTo(q)).toBeLessThan(0.001);
+      }
+      p.set(0, -0.125, 0);
+      h.rig.bones[B.hips].localToWorld(p);
+      s.seat!.worldToLocal(p);
+      const gap = p.y + 0.0065 - p.z * 0.061;
+      expect(Math.abs(gap - a.post - Math.max(0, a.forward) * 0.035)).toBeLessThan(0.001);
+      s.rig.bones[s.rig.index.rein].getWorldPosition(p);
+      h.rig.bones[B.handL].getWorldPosition(q);
+      expect(p.distanceTo(q)).toBeLessThan(0.004);
+    }
+  }
+});
+
+it('puts the leading boot in the iron on the way up and the way down', () => {
+  const s = new Steed(STEEDS.horse_bay!);
+  const h = buildHumanoid(lookFor('drifter'), 1);
+  const a = new HumanAnim(h);
+  const pose = new MareSeat();
+  for (const up of [true, false])
+    for (const side of [-1, 1]) {
+      h.root.position.set(side * 0.66, 0.62, 0);
+      h.root.quaternion.identity();
+      a.update(1 / 60);
+      pose.begin(up, side, 0.5);
+      pose.pose(0.25, s, h, a, false, up);
+      const boot = h.rig.bones[side > 0 ? B.footL : B.footR].localToWorld(new THREE.Vector3(0, -0.07, 0.105));
+      expect(boot.distanceTo(new THREE.Vector3(side * 0.37, 0.93, 0.1))).toBeLessThan(0.015);
+    }
 });
