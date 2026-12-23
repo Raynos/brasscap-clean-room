@@ -38,7 +38,7 @@ import { recap } from './recap';
 import { atEnd, HOME_BY_THE_RIM, SAID_AT, startWalk, stepWalk, type Walk } from './walk';
 import { Hat, HAT_LIES, under } from './props/hat';
 import { makeSet } from './sets';
-import { FALLS } from './sets/marks';
+import { FALLS, KNOCK } from './sets/marks';
 import { inNave } from './sets/deacon';
 import { hatLies } from './sets/dollar';
 import { onLanding } from './sets/hobb';
@@ -91,8 +91,6 @@ export const CRASHES = 3;
 const TOLD = new Set(['roll', 'here', 'page', 'page_off', 'knock', 'whistle']);
 /** The whistle's four notes, and the gap after each (s). */
 const NOTES = [['whistle_long', 1.15], ['whistle_short', 0.6], ['whistle_short', 0.6], ['whistle_long', 0]] as const;
-/** The knock: five blows, the pattern in the four gaps (s). */
-const GAPS = [0.95, 0.4, 0.4, 0.95, 0] as const;
 /** Where the lens comes to stand behind a drifter set down by somebody: metres from the somebody, and how far round (radians). */
 const LENS = 6.2;
 const ASIDE = 0.32;
@@ -227,11 +225,7 @@ export class Story implements System, Stage {
 
   /** The same, on iron. */
   knock(vol = 1): void {
-    let t = 0;
-    for (const gap of GAPS) {
-      this.later(t, () => this.g.sound.cue('knock_iron', undefined, vol));
-      t += gap;
-    }
+    for (const t of KNOCK.hits) this.later(t, () => this.g.sound.cue('knock_iron', undefined, vol));
   }
 
   /** What to press, for this player's hands. */

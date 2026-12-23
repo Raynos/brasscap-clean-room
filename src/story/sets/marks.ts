@@ -7,6 +7,9 @@ export const CORD = { x: -0.3, y: 3.02, z: -1.62 } as const;
 /** 2. Up the wall, seconds from the lever: the lever, the cage from the side, the player's own look, the street (the ride takes 17.2: a test). */
 export const LIFT = { side: 3.9, own: 7.8, crest: 14.8, top: 17.6, end: 23.6 } as const;
 
+/** The iron of the cage and, later, the stone beneath the glove. */
+export const KNOCK = { call: 2.4, reply: 7.7, hits: [0, 0.95, 1.35, 1.75, 2.7] } as const;
+
 /** 6. Daylight: the lens at the rim, out over the river, round to the portal; the ride is the player's again. */
 export const DAYLIGHT = { out: 3, train: 5, end: 8.6 } as const;
 

@@ -6,7 +6,7 @@
 import type { SceneDef } from './scene-def';
 import { CROWE, FALLS, RISES, SCALES, WAKES } from './second-half';
 import { COUNT } from './roll';
-import { BESS, COACH, CORD, DAYLIGHT, DEACON, EMPTY, HAND, HOBB, LIFT } from './sets/marks';
+import { BESS, COACH, CORD, DAYLIGHT, DEACON, EMPTY, HAND, HOBB, KNOCK, LIFT } from './sets/marks';
 import { lineSecs } from './script';
 
 /** Lines one after another from `t`, each given its time and a gap. */
@@ -224,9 +224,14 @@ export const SCENES: readonly SceneDef[] = [
   {
     id: 'knock',
     length: 12.6,
-    shots: [{ t: 0, frame: ['you+1.4'], room: 0.5, az: 195, el: 4, fov: 36, push: 0.9 }],
-    events: [{ t: 0, do: 'dark' }, { t: 2.4, do: 'knock' }, { t: 7.7, do: 'knock_back' }, { t: 12.2, do: 'light' }],
-    tap: { t: 7.6, label: 'Knock back' },
+    shots: [
+      { t: 0, frame: ['you+1.4'], laid: { in: 'cage', from: [0.72, 1.18, 2.07], look: [-0.04, 1.51, 0.61], to: [0.51, 1.2, 1.85] }, fov: 40, tall: { fov: 64 } },
+      { t: 2.29, frame: ['you+1.6'], laid: { in: 'cage', from: [0.41, 1.55, 1.4], look: [0.093, 1.66, 0.64], to: [0.34, 1.56, 1.32], lookTo: [0.045, 1.65, 0.65] }, fov: 32, tall: { fov: 48 } },
+      { t: 6.28, frame: ['you+1.2'], laid: { in: 'cage', from: [-0.61, 1.27, 1.48], look: [-0.21, 1.165, 1.125], to: [-0.58, 1.26, 1.44] }, fov: 41, tall: { fov: 61 } },
+      { t: 10.75, frame: ['you+1.6'], laid: { in: 'cage', from: [-0.48, 1.39, 1.59], look: [0, 1.6, 0.62], to: [-0.54, 1.34, 1.76] }, fov: 39, tall: { fov: 54 } },
+    ],
+    events: [{ t: 0, do: 'dark' }, { t: KNOCK.call, do: 'knock' }, { t: KNOCK.reply, do: 'knock_back' }, { t: 12.2, do: 'light' }],
+    tap: { t: 7.6, label: 'Knock back', autoAfter: 6 },
   },
   SCALES, CROWE, WAKES, RISES, FALLS,
   // 13. The train stops at the Halt. Sixty names, then yours
