@@ -402,6 +402,8 @@ export class Autosave {
   private readonly delay: number;
   private readonly maxWait: number;
   private readonly mark: SaveMark;
+  /** The progress as it was last written: closing a page tells it twice, and the second time there is nothing new. */
+  private wrote = '';
 
   constructor(private readonly opts: AutosaveOptions) {
     this.delay = opts.delayMs ?? 2000;
@@ -438,7 +440,12 @@ export class Autosave {
         this.opts.onStale?.();
         return false;
       }
-      if (!writeSave(this.opts.storage, this.opts.get(), this.opts.world, this.opts.key ?? SAVE_KEY, this.mark)) return false;
+      const key = this.opts.key ?? SAVE_KEY;
+      const data = this.opts.get();
+      const text = JSON.stringify(data);
+      if (text === this.wrote && this.opts.storage.getItem(key) !== null) return true;
+      if (!writeSave(this.opts.storage, data, this.opts.world, key, this.mark)) return false;
+      this.wrote = text;
     } catch {
       // Quota or blocked storage: the next request tries again.
       return false;

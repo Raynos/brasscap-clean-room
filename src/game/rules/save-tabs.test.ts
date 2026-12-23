@@ -96,6 +96,23 @@ describe('two tabs and one save', () => {
     expect(money(store)).toBe(6);
   });
 
+  it('closing a page with nothing new writes nothing: the backup stays the save before', () => {
+    const store = new MemoryStorage();
+    const a = open(store);
+    a.earn(10);
+    a.earn(10);
+    const bak = store.getItem(BACKUP);
+    expect(JSON.parse(bak!).money).toBe(10);
+    expect(a.close()).toEqual([true, true]);
+    expect(store.getItem(BACKUP)).toBe(bak);
+  });
+
+  it('a first visit that never leaves the title makes no save to continue', () => {
+    const store = new MemoryStorage();
+    open(store, { may: () => false }).close();
+    expect(readSave(store).source).toBe('none');
+  });
+
   it('a save from before the count was kept is read, and written on from', () => {
     const store = new MemoryStorage();
     const env = { ...newGame(), v: SAVE_VERSION, version: SAVE_VERSION, world: WORLD, savedAt: 1, money: 44 };
