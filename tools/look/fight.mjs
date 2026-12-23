@@ -19,7 +19,7 @@ const duel=['elite_dandy_jim','amos','drifter'].map(id=>take(id,'duel',[0,.2,.48
 const shots={
   pass:['old','brisk','heavy','regular','tired'].map((walk,i)=>take(
     ['townsman_a','townswoman_a','townsman_b','townswoman_b','miner'][i],walk,[0,.12,.24,.36,.48,.6,.72,.84])),
-  saddle:['front','left','right'].map(side=>take('tin_rider',side,[0,.09,.18,.29,.41,.54,.75,1.25])),
+  saddle:['front','left','right'].map(side=>take('tin_rider',side,[0,.1,.15,.25,.39,.56,.75,1.25])),
   duel,profileDuel:duel,
   shutters:['shop','street'].map(view=>take('fitch',view,[.24,2.15,4.2,4.65,4.93,5.65,21.14,22.6])),
   pet,profilePet:pet,
@@ -105,9 +105,9 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     if(ground)ground.removeFromParent();
     action=act;who=id;
     const def=enemies.get(id);
-    passing=['old','brisk','heavy','regular','tired'].indexOf(act);
+    passing=def?-1:['old','brisk','heavy','regular','tired'].indexOf(act);
     rider=id==='tin_rider';
-    body=rider?new window.RiderBody(def,act==='right'?18:19):def?new HumanBody(def,act==='duel'?7:19):null;
+    body=rider?new window.RiderBody(def,act==='right'?18:19,g.physics):def?new HumanBody(def,act==='duel'?7:19):null;
     const human=rider?body.man:body;
     h=human?.human??models[passing>=0?'pass_'+id:id];
     anim=human?.anim??new HumanAnim(h);
@@ -265,6 +265,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
         if(t<1.3)draw.at(gun,33*Math.min(1,t/(1.3*.96)));
         else if(t-dt<1.3){draw.finish();anim.fire()}
       }
+      if(rider)body.setMove(0,0);
       if(passing>=0)h.root.position.z+=anim.speed*dt;
       if(action==='walk')body.setMove(clock>=4?1.8:0,0,0);
       if(action==='landing'){
@@ -296,7 +297,12 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
     }
     if(action==='duel'){angle=0;d=3.46;up=.96;rise=.05}
     if(passing>=0){angle=0;d=3/s;up=.94;rise=.22;ahead=0}
-    if(rider){angle=action==='front'?0:action==='right'?1.04:-1.04;up=1.17;d=6.85;rise=1.86;ahead=.11}
+    if(rider){
+      angle=action==='front'?2.62:action==='right'?1.04:-1.04;
+      const u=Math.min(1,t/.62);
+      up=1.18-.50*u;d=6.74;rise=1.76;ahead=.18+u*1.39;
+      at.x+=(action==='left'?-1:1)*u*.85;
+    }
     if(action==='roll'){angle=-1.16;d=3.56;up=.84}
     if(action==='landing'){angle=-1.06;d=3.13}
     if(action==='sabre'){angle=-.27;d=3.72}
