@@ -103,7 +103,9 @@ Life compares the old and new ears, weight shift and snort. In still,
 the top row shows a weight shift and swish, the bottom a snort. Life-phone
 is the idle mare in the simulated game camera. Mounts shows both approaches
 and the head going down to graze. On level ground with the steady grazing
-input the lowest head or jaw vertex was 57–69 mm up, down from 599–612 mm.
+input the lowest head or jaw vertex was 74–104 mm up, down from 599–612 mm.
+The muzzle reaches 47 cm beyond the extended toe. On the second frame
+the near boot is already in the iron and the other is still on the ground.
 
 Over 30 seconds at 30 Hz the hip centre travelled 40 mm each way, up from
 zero, and a point 27 cm below the last tail joint reached 500 mm from

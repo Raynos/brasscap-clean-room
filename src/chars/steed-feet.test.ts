@@ -189,8 +189,11 @@ it('puts the leading boot in the iron on the way up and the way down', () => {
       h.root.position.set(side * 0.66, 0.62, 0);
       h.root.quaternion.identity();
       a.update(1 / 60);
-      pose.begin(up, side, 0.5);
-      pose.pose(0.25, s, h, a, false, up);
+      const duration = up ? 0.42 : 0.38;
+      pose.begin(up, side, duration);
+      pose.pose((up ? 1 : 6) * duration / 7, s, h, a, false, up);
+      const pushOff = h.rig.bones[side > 0 ? B.footR : B.footL].localToWorld(new THREE.Vector3(0, -0.07, 0.105));
+      expect(Math.abs(pushOff.y)).toBeLessThan(0.02);
       const boot = h.rig.bones[side > 0 ? B.footL : B.footR].localToWorld(new THREE.Vector3(0, -0.07, 0.105));
       expect(boot.distanceTo(new THREE.Vector3(side * 0.37, 0.93, 0.1))).toBeLessThan(0.015);
     }
@@ -266,13 +269,18 @@ it('lowers the muzzle into the grass with the forefeet apart', () => {
   const m = s.mesh;
   const v = new THREE.Vector3();
   const joints = m.geometry.attributes.skinIndex;
-  let lip = Infinity;
+  let lip = Infinity, reach = 0;
   for (let i = 0; i < joints.count; i++) {
     if (joints.getX(i) !== s.rig.index.head && joints.getX(i) !== s.rig.index.jaw) continue;
     m.getVertexPosition(i, v);
-    lip = Math.min(lip, v.y);
+    if (v.y < lip) {
+      lip = v.y;
+      reach = v.z;
+    }
   }
   expect(lip).toBeGreaterThan(0);
   expect(lip).toBeLessThan(0.1);
-  expect(s.hoof(0, v).z - s.hoof(1, v).z).toBeGreaterThan(0.18);
+  const front = s.hoof(0, v).z;
+  expect(front - s.hoof(1, v).z).toBeGreaterThan(0.18);
+  expect(reach - (front + 0.14)).toBeGreaterThan(0.35);
 });

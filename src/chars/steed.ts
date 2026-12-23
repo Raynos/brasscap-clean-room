@@ -1288,9 +1288,15 @@ export class Steed extends Base {
     // the neck at its root, open the poll and crop close to the ground.
     const graze = this.legacy ? 0 : idle * smooth(0.12, 1.5, lp) * (1 - rear);
     if (graze > 0) {
-      R[S.neck1 * 3] += graze * (0.96 + 0.024 * Math.sin(t * 2.7));
+      R[S.neck1 * 3] += graze * (0.68 + 0.024 * Math.sin(t * 2.7));
       R[S.neck2 * 3] += graze * 0.07;
-      R[S.head * 3] -= graze * 1.35;
+      R[S.head * 3] -= graze * 1.39;
+      // Let the shoulder slide down over the leading foreleg. The neck
+      // stretches along its own axis, keeping the lips clear of the toe.
+      O[S.neck1 * 3 + 2] += 0.08 * graze;
+      O[S.neck1 * 3 + 1] -= 0.055 * graze;
+      O[S.neck2 * 3 + 2] += 0.10 * graze;
+      O[S.head * 3 + 2] += 0.062 * graze;
       R[S.jaw * 3] += graze * (0.06 + 0.045 * Math.sin(t * 9));
       O[S.chest * 3 + 1] -= 0.05 * graze;
     }
