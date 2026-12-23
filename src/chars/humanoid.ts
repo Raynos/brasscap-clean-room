@@ -123,7 +123,7 @@ export interface Humanoid {
   sockets: { handR: THREE.Object3D; handL: THREE.Object3D; hip: THREE.Object3D; back: THREE.Object3D; head: THREE.Object3D };
   look: HumanLook;
   /** What this body has that the animation needs to drive. */
-  parts: { tails: boolean; skirt: boolean; scarf: boolean; cape: boolean; guns: 0 | 1 | 2 };
+  parts: { tails: boolean; skirt: boolean; scarf: boolean; cape: boolean; guns: 0 | 1 | 2; hammer?: [number, number, number] };
   /** A long gun slung across the back (see stowOnBack). */
   stowed?: WeaponModel;
   /** Vertices of the four right fingers, first and past the last (they open for a grip: game/body-draw.ts). */
