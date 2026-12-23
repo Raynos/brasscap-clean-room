@@ -7,7 +7,7 @@ import type { SaveData } from '../game/defs';
 import { openFlag, siteByPoi } from '../game/extras/rail-sites';
 import type { Waypoint } from '../game/quests/types';
 import { POIS, type PoiKind } from '../world/pois';
-import { doors, fitScale, hasCut, inkGround, northScale, level, placeLevel, Survey, trail, workings, type Layer } from './map/survey';
+import { doors, fitScale, hasCut, inkGround, northScale, level, localLevel, placeLevel, sameFloor, seeTrain, Survey, trail, workings, type Layer } from './map/survey';
 import type { Route } from './map/route';
 import { icon } from './icons';
 import { PIN_GLYPHS, type MapPin, type PinKind } from './mappins';
@@ -395,6 +395,9 @@ export class MapRenderer {
     c.fillStyle = '#244843';
     c.beginPath();
     c.moveTo(-r * .55, r); c.lineTo(r * .55, r); c.lineTo(0, r * 1.7);
+    c.strokeStyle = CREAM;
+    c.lineWidth = r * .24;
+    c.stroke();
     c.fill();
     c.restore();
   }
@@ -586,7 +589,9 @@ export class MapRenderer {
     c.beginPath();
     c.arc(R, R, R, 0, TAU);
     c.clip();
-    c.fillStyle = '#c9ad7c';
+    const layer = localLevel(player.pos, this.terrain);
+    const below = layer === 'Below';
+    c.fillStyle = below ? '#392723' : '#c9ad7c';
     c.fillRect(0, 0, size, size);
 
     // crop the relief; clamp the source rect (Safari draws nothing past the edge)
@@ -622,13 +627,12 @@ export class MapRenderer {
       dh -= cut * k;
     }
     c.imageSmoothingEnabled = true;
-    if (sw > 0.5 && sh > 0.5 && dw > 0 && dh > 0) c.drawImage(relief, sx, sy, sw, sh, dx, dy, dw, dh);
+    if (!below && sw > 0.5 && sh > 0.5 && dw > 0 && dh > 0) c.drawImage(relief, sx, sy, sw, sh, dx, dy, dw, dh);
 
     // POIs (named only), smaller than on the big map
     const gk = size / 190;
-    const layer = placeLevel(player.pos, this.terrain);
-    if (layer === 'Below') workings(c, R - px*s, R - pz*s, s);
-    else doors(c, R - px*s, R - pz*s, s, gk);
+    if (below) workings(c, R - px*s, R - pz*s, s, player.pos.y);
+    else if (layer === 'Rim') doors(c, R - px*s, R - pz*s, s, gk);
     const lim = R - 8 * gk;
     for (let i = 0; i < pois.length; i++) {
       const m = pois[i]!;
@@ -637,22 +641,26 @@ export class MapRenderer {
       const oz = (m.z - pz) * s;
       if (ox * ox + oz * oz > lim * lim) continue;
       const site = POIS[i]?.id === m.id ? POIS[i]! : m;
+      if (below && 'y' in site && !sameFloor(player.pos.y,site.y)) continue;
       if (placeLevel(site, this.terrain) !== layer) continue;
       this.mark(c, m, R + ox, R + oz, 0.72 * gk);
     }
 
-    if (locomotive && layer !== 'Below') this.engine(c, locomotive, R - px*s, R - pz*s, s, gk * 10);
     // who has work or pay, and the pastimes (finds and old foes stay on the big map)
     if (pins) {
       for (let i = 0; i < pins.length; i++) {
         const p = pins[i]!;
         if (p.kind === 'find' || p.kind === 'foe') continue;
+        if (below && !sameFloor(player.pos.y,p.y)) continue;
         const ox = (p.x - px) * s;
         const oz = (p.z - pz) * s;
         if (ox * ox + oz * oz > lim * lim || placeLevel(p, this.terrain) !== layer) continue;
         this.pin(c, p, R + ox, R + oz, 0.74 * gk, false);
       }
     }
+
+    if (locomotive && seeTrain(layer,player.pos.y))
+      this.engine(c, locomotive, R - px*s, R - pz*s, s, gk * 14);
 
     // quest waypoints: on the map if in range, else pinned to the rim with an arrow
     const rim = R - 11 * gk;
