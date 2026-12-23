@@ -1,11 +1,73 @@
 # Underhalt: 49 people and one train
 
-The page for the scene `aboard`. Written by Scenes from the code and from
-`docs/v3/art/places/underhalt.jpg`; built and filmed by Director. Nothing here
-has been stood up in the game yet: every place is worked out from `layout.ts`,
-`mines-south.ts` and `rolling.ts`, and is a first guess for the lens.
+Scenes planned `aboard` from [the painting](../art/places/underhalt.jpg)
+and the dimensions in `layout.ts`, `mines-south.ts` and `rolling.ts`.
+Director built and filmed it in the game. The [phone](choices/scenes/aboard.jpg)
+and [desktop](choices/scenes/aboard-desktop.jpg) strips show all six shots.
+The [longer strip](choices/scenes/aboard-moves.jpg) follows the movement
+from the signal changing to [Sam’s invitation](choices/scenes/aboard-hand.jpg).
+The original blocking follows the measurements below.
 
-**The one thing it must say:** everybody goes, and they wait for you.
+**Everybody goes, and they wait for you.**
+
+## Underhalt in play
+
+The [station survey](choices/scenes/underhalt-cost.jpg) came first on
+`1590b75d`. The first three views put the engine at A, A and B with the
+passenger groups absent. The next three repeat the cameras with the
+waiting crowd at A and the loaded train at B. The seventh looks up the
+stairs from the return to play. These are whole views on a simulated
+402 × 874 phone. Visibility, streaming and level of detail change as
+the camera moves. Subtracting the rows would give a misleading crowd cost.
+
+| People | A from the stairs | A along the platform | B from the yard |
+| --- | ---: | ---: | ---: |
+| Before the quest | 299,087 | 294,839 | 208,541 |
+| At their quest marks | 348,180 | 423,705 | 177,218 |
+
+The 43 waiting passengers share one mesh of 24,162 triangles. The largest
+body uses 646. The four who walk use 10,780 together. The closer people
+and the train are already in the view when the scene takes over.
+
+The whole view peaked at **434,809 triangles** in 124 rendered samples
+on the simulated phone. The limit is 700,000. Every tick was simulated.
+The renderer drew previews every 0.2 seconds and extra frames around the
+28 stills. The last two columns count only actors and props added by the
+scene. The passenger groups belong to the quest and appear in the whole
+view. The 1280 × 720 desktop pass peaked at 783,684 triangles.
+
+| Cut | Samples | Whole view, peak triangles | Added triangles | Added draws |
+| --- | ---: | ---: | ---: | ---: |
+| Points | 17 | 400,862 | 4,030 | 1 |
+| Cab | 39 | 416,453 | 44,614 | 5 |
+| Coach | 23 | 434,809 | 3,438 | 1 |
+| Hands | 15 | 256,893 | 3,222 | 2 |
+| Rear cars | 15 | 184,973 | 3,404 | 5 |
+| Sam waits | 15 | 279,475 | 0 | 0 |
+
+The lever starts the scene once. The camera moves past the red disc to
+keep Sato in the window. A higher view follows the helpers to the coach.
+Will wears blue so his arm stays distinct against Sam’s red sleeve.
+Sam draws Will in and reaches out again after the cut to the empty cars.
+He holds the rail with his right hand through the return to play.
+The camera positions in the plan below are the original survey marks.
+The final moves are in `src/story/second-half.ts`.
+
+The [exit checks](choices/scenes/critic/retake-exits.json) begin by using
+the points in play. Watching, skipping at 0.08, 8.2 or 15.4 seconds and
+dying at 6.56 all leave the drifter at (326.75, 20.36–20.37, 469.88).
+The player is still on foot at step 2. A reload there uses the platform
+spawn, leaves Sam reaching out and never replays the throw. A fall after
+boarding brings the train back with the passengers still on it.
+
+After *She wakes*, the requested spawn is (323, 21.75, 472.4).
+On all five exits the player settled at (322.13, 21.75, 471.90),
+2.3 m from Sam. The saved quest step controls the crowd on every load.
+The tests in `platform.test.ts` and `boarding.test.ts` use a save round
+trip and check the same 49 names, clear stairs, coach and boxcars,
+quest prompts, hand positions and train holds.
+
+## Original plan
 
 ## How places are written
 
@@ -133,10 +195,8 @@ train waits. Three steps, one tap on any car, and it leaves.
 | **Platform, all people**                   |     **122,600** |
 | During the hunt: 27 far forms and Sam      |          33,900 |
 
-These are the tests' upper limits, not counts. The far form does not exist yet:
-a few posed bodies, thinned, tinted and drawn as instances. **Nobody has
-measured this station with the train standing in it. Do that first:** the phone
-aims at 700,000 for a whole frame, which leaves 577,000 for everything else.
+These are planning allowances. The phone target is 700,000 for a whole frame.
+The measurements above include the station and the train.
 
 ## What the tests should prove
 
