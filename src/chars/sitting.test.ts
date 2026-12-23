@@ -107,6 +107,46 @@ it('gives up the reins for a weapon, throw or dismount, leaving scene grips alon
   check(.28,.28);
 });
 
+it('keeps the leather between the courier’s fists through four gaits', {timeout:60000}, async () => {
+  const { MareSeat } = await import('./mareSeat');
+  const { Steed, STEEDS, STEED } = await import('./steed');
+  const { riderPost } = await import('../game/horse-logic');
+  const { forwardSeat } = await import('./gait');
+  const h = await courier(), a = new HumanAnim(h), seat = new MareSeat();
+  const mare = new Steed(STEEDS.horse_bay,17);
+  const left = new Vector3(), right = new Vector3(), leather = new Vector3();
+  let gap = 0, spread = 0, socketMiss = 0;
+  a.reins = a.seated = 1;
+  a.stirrup = new Vector3(...STEED.ankle);
+  a.play('ride',{exclusive:false});
+  for (const speed of [1.9,4.6,8.6,13]) {
+    mare.speed = speed;
+    mare.turn = .3;
+    for (let i=0; i<75; i++) {
+      mare.root.position.z += speed / 60;
+      mare.update(1/60);
+      mare.root.updateMatrixWorld(true);
+      mare.seat!.getWorldPosition(h.root.position);
+      h.root.position.y -= STEED.seatDrop;
+      a.post = riderPost(speed,(mare.stride-.22)*Math.PI*2);
+      a.forward = forwardSeat(speed);
+      a.reinGive = mare.reinGive;
+      a.update(1/60);
+      seat.pose(1/60,mare,h,a,true,false);
+      if (i<50) continue;
+      a.reinPalm(true).getWorldPosition(left);
+      a.reinPalm(false).getWorldPosition(right);
+      spread = Math.max(spread,Math.abs(left.distanceTo(right)-.084));
+      socketMiss = Math.max(socketMiss,h.sockets.handR.getWorldPosition(leather).distanceTo(right));
+      mare.rig.bones[mare.rig.index.rein].getWorldPosition(leather);
+      gap = Math.max(gap,leather.distanceTo(left.lerp(right,.5)));
+    }
+  }
+  if (process.env.MOTION) console.log('leather',{gap,spread,socketMiss});
+  expect(spread).toBeLessThan(.005);
+  expect(gap).toBeLessThan(.004);
+});
+
 it('fits a 32 mm shaft inside the courier’s curled fingers and opens on release', { timeout: 60000 }, async () => {
   const h = await courier();
   const a = new HumanAnim(h), camera = new PerspectiveCamera();

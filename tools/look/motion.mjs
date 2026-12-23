@@ -1,5 +1,5 @@
 // Run with a muted headless WebGPU MEDIA_SESSION, Vite on 5311 and the world baked.
-// node tools/look/motion.mjs walk|stand|hit|rest|work|tall|seat|coach|anchor|beats|lever|talk [before-ref]
+// node tools/look/motion.mjs walk|stand|hit|rest|work|tall|seat|coach|anchor|beats|lever|reins|talk [before-ref]
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { browserUrl, connect } from '../media/cdp.mjs';
@@ -12,6 +12,7 @@ const moments = {
   stand: ['0.5 s', '2 s', '4 s', '6 s', '8 s', '10 s', '12 s', '14 s'],
   hit: ['front', 'back', 'left', 'right', 'fold', 'fall', 'down', 'rise'],
   rest: ['back roll', 'back', 'brace', 'front', 'side roll', 'side', 'kneel', 'folded'],
+  reins: ['walk', 'bank', 'rise', 'trot', 'canter', 'turn', 'gallop', 'gather'],
   lever: ['92% −22°', '92% −7°', '92% +7°', '92% +22°', '108% −22°', '108% −7°', '108% +7°', '108% +22°'],
   talk: ['Ada 1', 'Ada 2', 'Amos 1', 'Amos 2', 'Mags 1', 'Mags 2', 'June 1', 'June 2'],
   seat: ['bench', 'skirt', 'chair', 'cards', 'stool', 'lean', 'head', 'asleep'],
@@ -27,6 +28,7 @@ const out = 'docs/v3/build/choices/motion';
 mkdirSync(out, { recursive: true });
 mkdirSync('.shots/motion', { recursive: true });
 const snapshots = ['humanAnim', 'stride', 'hitClips'];
+if (series === 'reins') snapshots.push('mareSeat');
 if (beats || series === 'tall' || series === 'anchor') snapshots.push('workTools', 'townWork');
 for (const name of snapshots) {
   const ts = execFileSync('git', ['show', ref + ':src/chars/' + name + '.ts'], { encoding: 'utf8' });
@@ -67,6 +69,8 @@ try {
     A.third(true); A.emptyStreet(); A.marks(false);
     const before=await import('/.shots/motion/humanAnim.ts');
     const after=await import('/src/chars/humanAnim.ts');
+    const saddle=kind==='reins'&&await Promise.all([import('/src/chars/steed.ts'),import('/src/chars/mareSeat.ts'),
+      import('/.shots/motion/mareSeat.ts'),import('/src/game/horse-logic.ts'),import('/src/chars/gait.ts')]);
     const lever=kind==='lever'&&await Promise.all([import('/src/chars/build.ts'), import('/src/render/lit.ts')]);
     const seated=kind==='seat'||kind==='coach';
     const voices=kind==='talk'&&await Promise.all([import('/src/chars/humanoid.ts'),import('/src/game/rpg/looks.ts')]);
@@ -117,6 +121,47 @@ try {
       }
       a.seed=0;a.loose=1;
       const clips=['flinch','flinch_back','flinch_side','stagger_side','death_crumple','death_side','death_back','rise_back'];
+      if(saddle){
+        const [{Steed,STEEDS,STEED},now,then,logic,gait]=saddle,T=A.THREE;
+        const rider=new (old?then:now).MareSeat(), mare=new Steed(STEEDS.horse_bay,17);
+        mare.root.position.copy(p.pos);
+        mare.speed=[1.9,1.9,4.6,4.6,8.6,8.6,13,13][i];
+        mare.turn=[0,.46,0,0,0,-.54,0,0][i];
+        g.gfx.scene.add(mare.root);
+        const socket=h.sockets.handR,stash=socket.children.slice();
+        for(const item of stash)item.removeFromParent();
+        a.stirrup=new T.Vector3(...STEED.ankle);
+        a.reins=a.seated=1;
+        a.play('ride',{exclusive:false});
+        const at=p.pos.clone();at.y+=1.89;at.z+=.29;
+        let ticks=65+(i%2)*12;
+        pose=()=>{
+          h.root.rotation.y=0;
+          for(let j=0;j<ticks;j++){
+            mare.update(1/60);mare.root.updateMatrixWorld(true);
+            mare.seat.getWorldPosition(h.root.position);h.root.position.y-=STEED.seatDrop;
+            a.post=logic.riderPost(mare.speed,(mare.stride-.22)*Math.PI*2);
+            a.forward=gait.forwardSeat(mare.speed);
+            a.reinGive=mare.reinGive;
+            a.update(1/60);rider.pose(1/60,mare,h,a,true,false);
+          }
+          ticks=1;
+          h.update?.(0,g.gfx.camera);
+        };
+        if(!window.phone){
+          pose();
+          mare.rig.bones[mare.rig.index.rein].getWorldPosition(at);
+        }
+        const from=at.clone().add(window.phone?new T.Vector3(-2.28,.68,1.52):new T.Vector3(i%2?1.18:-1.18,.64,.86));
+        g.cam.director.ask('study',{rank:'scene',from,subject:at,fov:window.phone?66:23,fovTall:window.phone?66:23,fixed:true,blend:0});
+        await M.step(2);
+        window.clean=()=>{
+          a.seated=a.reins=0;a.update(1/60);
+          mare.root.removeFromParent();for(const item of stash)socket.add(item);
+          h.root.position.copy(p.pos);pose=()=>{};
+        };
+        return;
+      }
       if(lever){
         // A shaft at Props' dimensions. The cage is turned so -X faces +Z.
         const [build,lit]=lever,T=A.THREE,m=new build.MeshBuilder();
@@ -210,7 +255,7 @@ try {
     };
     window.view=async phone=>{
       window.phone=phone;
-      if(lever){M.camFree();return}
+      if(lever||saddle){M.camFree();return}
       if(voices)g.cam.director.drop('talk');
       if(phone&&voices){
         M.camFree();
