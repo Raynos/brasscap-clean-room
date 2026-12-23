@@ -3,6 +3,7 @@ import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { QuestDef, SaveData } from '../defs';
 import { getItem, getNpc } from '../data';
 import { QUESTS } from '../data/quests';
+import { collectiblesOf } from '../data/collectibles';
 import { poi } from '../../world/pois';
 import { newGame, PlayerState } from '../rules/player-state';
 import { killXp, totalXpAt } from '../rules/leveling';
@@ -656,6 +657,7 @@ describe('the whole catalogue plays through the engine', () => {
           break;
         }
         case 'collect':
+          if (o.item === 'brass_cap') st.save.collected.push(...collectiblesOf(o.item).slice(0, o.count).map(c => c.id));
           st.giveItem(o.item, o.count - st.inv.count(o.item));
           break;
         case 'talk':

@@ -41,6 +41,7 @@ export class Collect {
   private readonly found: Set<string>;
   private checkT = 0;
   private glintT = 0;
+  private warnT = 0;
   private pendingT = 0;
 
   constructor(private readonly g: Game) {
@@ -106,13 +107,17 @@ export class Collect {
     if (!s || this.found.has(id)) return false;
     const g = this.g;
     const st = g.state;
+    if (s.set.item && st.giveItem(s.set.item, 1) > 0) {
+      if (this.warnT <= 0) bus.emit('toast', { text: 'Saddlebags full. Make room and come back.', kind: 'warn' });
+      this.warnT = 4;
+      return false;
+    }
     this.found.add(id);
     st.save.collected.push(id);
     this.refresh(s);
     _p.set(s.row.x, s.y + 0.6, s.row.z);
     g.vfx.glitter(_p, 26);
     g.sound.cue(s.set.kind === 'vista' ? 'quest_progress' : 'coin', _p);
-    if (s.set.item && st.giveItem(s.set.item, 1) > 0) bus.emit('toast', { text: 'Bags full: it stays in your pocket', kind: 'warn' });
     const xp = questXp(st.level, s.set.xpEach);
     if (xp > 0) {
       st.gainXp(xp);
@@ -138,6 +143,7 @@ export class Collect {
     const p = g.player.pos;
     for (const b of this.batches.values()) b.update(dt, p.x, p.y, p.z);
 
+    this.warnT -= dt;
     this.pendingT -= dt;
     if (this.pendingT <= 0) {
       this.pendingT = 2;

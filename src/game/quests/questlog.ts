@@ -17,6 +17,7 @@ import { bus, type GameEvents, type V3 } from '../../core/events';
 import type { DialogLine, ObjectiveDef, QuestDef, SaveData } from '../defs';
 import { getEnemy, getItem, getNpc, LOOT } from '../data';
 import { QUESTS } from '../data/quests';
+import { collectiblesOf } from '../data/collectibles';
 import { POIS, type Poi } from '../../world/pois';
 import { questRewardXp } from '../rules/leveling';
 import type { PlayerState } from '../rules/player-state';
@@ -93,6 +94,8 @@ function nearestPoi(pos: V3): Poi | undefined {
   return best;
 }
 
+const surveyCaps = collectiblesOf('brass_cap').map(c => c.id);
+
 function objectiveNeed(o: ObjectiveDef): number {
   if (o.type === 'kill' || o.type === 'collect') return Math.max(1, o.count);
   if (o.type === 'event') return Math.max(1, o.count ?? 1);
@@ -164,6 +167,9 @@ export class QuestLog implements IQuestLog {
     on('enemy:killed', (p) => this.onKill(p.defId, p.pos));
     on('item:gained', (p) => this.onItems(p.itemId));
     on('item:lost', (p) => this.onItems(p.itemId));
+    on('collectible:found', ({ kind }) => {
+      if (kind === 'cap') this.onItems('brass_cap');
+    });
     on('npc:talked', (p) => this.onTalked(p.npcId));
     on('interact', (p) => this.onInteract(p.id));
     on('region:entered', (p) => {
@@ -589,7 +595,7 @@ export class QuestLog implements IQuestLog {
       }
       const o = def.objectives[e.objective]!;
       if (o.type === 'collect') {
-        const have = Math.min(o.count, this.state.inv.count(o.item));
+        const have = Math.min(o.count, this.collected(o.item));
         if (have !== e.count) {
           e.count = have;
           this.bump();
@@ -662,11 +668,19 @@ export class QuestLog implements IQuestLog {
     });
   }
 
+  private collected(itemId: string): number {
+    if (itemId !== 'brass_cap') return this.state.inv.count(itemId);
+    // Older saves can have finds without their bag items. Each real spot counts once.
+    let found = 0;
+    for (const id of surveyCaps) if (this.state.save.collected.includes(id)) found++;
+    return found;
+  }
+
   private onItems(itemId: string): void {
     for (const id of this.activeIds()) {
       const c = this.current(id);
       if (c?.o.type !== 'collect' || c.o.item !== itemId) continue;
-      this.progress(id, this.state.inv.count(itemId), true);
+      this.progress(id, this.collected(itemId), true);
     }
   }
 
