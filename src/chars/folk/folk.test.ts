@@ -2,8 +2,10 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { Vector3 } from 'three';
-import { blocks, floats, unpack, view, type FolkInfo, type PieceInfo } from './file';
+import { BufferAttribute, DynamicDrawUsage, Vector3 } from 'three';
+import { B } from '../skeleton';
+import { Soft } from './face';
+import { blocks, floats, geometry, unpack, view, type FolkFile, type FolkInfo, type PieceInfo } from './file';
 
 const dir = 'public/people';
 const bin = (f: string) => {
@@ -47,6 +49,21 @@ describe('the people that ship', () => {
 
   it('are there', () => expect(ids.length).toBeGreaterThan(0));
 
+  it('a moving face sends both changed spans and a resting face sends neither', async () => {
+    const file = await unpack(bin(`${ids[0]}.near.bin`)) as FolkFile;
+    file.info = await info(ids[0]!);
+    const g = geometry(file, 'near.flesh');
+    const face = new Soft(file, file.info.pieces['near.flesh']!, g);
+    expect(face.set({ jaw: 1 }, [0, 0], 0)).toBe(true);
+    expect(face.set({ jaw: 1 }, [0, 0], 0)).toBe(false);
+    for (const key of ['position', 'normal']) {
+      const a = g.attributes[key] as BufferAttribute;
+      expect(a.usage).not.toBe(DynamicDrawUsage);
+      expect(a.version).toBe(1);
+      expect(a.updateRanges[0]!.count).toBeGreaterThan(0);
+    }
+  });
+
   it.each(ids)('%s keeps to its budget at every distance', async (id) => {
     const i = await info(id);
     // in talk (one at a time): 30,000 for the head with its hair and hat, and a body under it
@@ -83,6 +100,39 @@ describe('the people that ship', () => {
           // (what is left are laces, stitches and wires, thin on purpose)
           expect(c.thin, at).toBeLessThanOrEqual(p.tris * 0.003);
           expect(c.away, at).toBeLessThanOrEqual(p.tris * (name.startsWith('far') ? 0.03 : 0.003));
+        }
+      }
+    }
+  });
+
+  it.each(ids)('%s, if a hat can come off, wears the whole of it on the hat bone at every distance', async (id) => {
+    for (const file of [`${id}.bin`, `${id}.near.bin`]) {
+      const { info: i, data } = await unpack(bin(file));
+      if (!i.hat) continue;
+      for (const [name, p] of Object.entries(i.pieces)) {
+        const [B4, W4, P] = [view(data, p.attributes.skinIndex!), view(data, p.attributes.skinWeight!), floats(data, p.attributes.position!)];
+        const [b, w, q] = [p.attributes.skinIndex!.size, p.attributes.skinWeight!.size, p.attributes.position!.size];
+        let [on, shared, low, high] = [0, 0, 9, -9];
+        for (let k = 0; k < p.points; k++) {
+          let [hat, all] = [0, 0];
+          for (let c = 0; c < 4; c++) {
+            all += W4[k * w + c]!;
+            if (B4[k * b + c] === B.hat) hat += W4[k * w + c]!;
+          }
+          if (!hat) continue;
+          on++;
+          if (hat < all * 0.99) shared++;
+          low = Math.min(low, P[k * q + 1]!);
+          high = Math.max(high, P[k * q + 1]!);
+        }
+        const at = `${file} ${name}: ${on} points, ${low.toFixed(3)} to ${high.toFixed(3)} m, bone at ${i.hat[1]}`;
+        // (hair and flesh stay on the head)
+        if (/flesh|hair/.test(name)) expect(on, at).toBe(0);
+        else {
+          expect(on, at).toBeGreaterThan(20);
+          expect(shared, at).toBe(0);
+          expect(low, at).toBeLessThan(i.hat[1]);
+          expect(high, at).toBeGreaterThan(i.hat[1]);
         }
       }
     }

@@ -11,13 +11,11 @@ const root = fileURLToPath(new URL('../..', import.meta.url));
 const tap = readFileSync(`${root}tools/audio/record.js`, 'utf8');
 const save = readFileSync(`${root}.shots/audio/saves/player.mq05.4.json`, 'utf8');
 const put = `try { if (!sessionStorage.put) { sessionStorage.put = 1; localStorage.setItem('brasscap.save.v2', ${JSON.stringify(save)}); } } catch {}`;
-const p = await open({ screen: process.argv[2] ?? 'desktop', query: '', session: 'bc-sound', init: `${put}\nif (location.pathname === '/') ${tap}` });
+const p = await open({ sound: true, screen: process.argv[2] ?? 'desktop', query: '', session: 'bc-sound', init: `${put}\nif (location.pathname === '/') ${tap}` });
 const log = [];
 const take = async () => log.push(...JSON.parse(await p.eval('__rec.take()')));
 try {
-  await p.eval('window.dispatchEvent(new PointerEvent("pointerdown")); 1');
   await sleep(1500);
-  await p.eval('[...document.querySelectorAll("button")].find((b) => /continue/i.test(b.textContent))?.click(); 1');
   await sleep(4000);
   await p.eval(`(() => { const st = __bc.game.state; st.giveItem('lever_brass', 1); st.save.equipped.ranged2 = 'lever_brass';
     // (the train is stood on the far side of its loop, or it may come by 4 m away in the middle of a shot)

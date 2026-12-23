@@ -177,6 +177,11 @@ export class Mixer {
     for (const d of this.dips) step(d.gain, FOR_VOICE.dip, 0);
   }
 
+  /** How far down the music is for a voice just now: 1 not at all, FOR_VOICE.music all the way. */
+  get under(): number {
+    return this.musicTalk.gain.value;
+  }
+
   /** The line was cut off. */
   hush(): void {
     const now = this.ctx.currentTime;

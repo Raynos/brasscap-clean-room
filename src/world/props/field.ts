@@ -198,9 +198,7 @@ export class PackField {
   private owing = false;
 
   /** Everything lettered, on one page and in one draw. */
-  readonly prints = new PrintPage();
-
-  constructor(private d: Dresser) {
+  constructor(private d: Dresser, readonly prints = new PrintPage()) {
     this.prints.setDensity(smallBase.per > 500 ? DENSE.desktop : DENSE.phone);
   }
 
@@ -290,8 +288,10 @@ export class PackField {
     this.cast();
     const n = this.q.corners;
     this.room = new Stretches(n);
+    // DynamicDrawUsage forces a full upload on every unchanged pass in
+    // Three r188. All writes here already mark their ranges and version.
     const dyn = <T extends THREE.BufferAttribute>(a: T): T => {
-      a.setUsage(THREE.DynamicDrawUsage);
+      a.setUsage(THREE.StreamDrawUsage);
       return a;
     };
     this.pos = dyn(new THREE.BufferAttribute(new Float32Array(n * 3), 3));
@@ -406,8 +406,8 @@ export class PackField {
     const n = PackField.SHADES * 12;
     this.shadePos = new THREE.BufferAttribute(new Float32Array(n * 3), 3);
     this.shadeCol = new THREE.BufferAttribute(new Float32Array(n * 4), 4);
-    this.shadePos.setUsage(THREE.DynamicDrawUsage);
-    this.shadeCol.setUsage(THREE.DynamicDrawUsage);
+    this.shadePos.setUsage(THREE.StreamDrawUsage);
+    this.shadeCol.setUsage(THREE.StreamDrawUsage);
     // four corners at full dark, and round them eight out where it is gone
     const idx: number[] = [];
     for (let s = 0; s < PackField.SHADES; s++) {

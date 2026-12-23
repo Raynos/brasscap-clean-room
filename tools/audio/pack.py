@@ -192,6 +192,9 @@ def cut(only):
                     c = y[v["a"] : v["b"]].copy()
                     if name == "dry_fire" and len(c) > 0.2 * SR:
                         c = c[: int(0.1 * SR)]
+                    # loudest where it ends: cut off in the middle of itself
+                    if np.argmax(np.abs(c)) > 0.93 * len(c):
+                        continue
                     if name in GUNS:
                         if not once(c):
                             continue
@@ -199,7 +202,7 @@ def cut(only):
                         v = {**v, "clear": max(v["clear"], 20)}
                     got.append({**v, "take": take.stem, "x": c, "shape": shape(c)})
             # one good shot, over and over, is worse than the code-made gun, which is never twice the same
-            if not got or (name in GUNS and len(got) < 2):
+            if not got or (name in GUNS | {"coyote_howl"} and len(got) < 2):
                 for f in (CUTS / name).glob("*.wav"):
                     f.unlink()
                 print(f"{name:14} {len(got)} good in {fam}: left to the code")
@@ -242,6 +245,12 @@ def cut(only):
                     best = (score, x[s : s + n + fade], take.stem, s / SR)
         if best is None:
             print(f"{name:14} no stretch long enough in {fam}")
+            continue
+        if best[0] > 15:
+            # something in it stands out so far that a player would hear the bed come round
+            for f in (CUTS / name).glob("*.wav"):
+                f.unlink()
+            print(f"{name:14} unevenness {best[0]:.1f}: left to the code")
             continue
         _, x, take, s = best
         k = np.linspace(0, 1, fade)

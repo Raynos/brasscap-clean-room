@@ -11,6 +11,7 @@ import { CASING, DOOR, GLASS_DIM, GLASS_LIT, STEP, batwings, blindFoot, cornice,
 import { WOOD, lanternBody, wallLamp } from '../props/town';
 import { boardwalk, porch as raisePorch, settle, type Cover, type Finish, type PorchMade } from './porch';
 import { backHoles, flueOf, hollow, hollowSolids, realSides, shell, type HollowSpec, type RoomKind } from './rooms';
+import { bellFront, porchShade } from './bell-front';
 
 const IRON = 0x33302e;
 /** The floor of a two-storey porch's balcony (porch.ts `porch`, with its beam at 2.98 over the walk). */
@@ -146,12 +147,17 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
       }
 
       // ---- the front
+      const start = m.count;
       boardUp(m, { w, y0: fl, y1: top, crown: stepped ? 'stepped' : peak || !s.front ? 'peak' : undefined, rise: crownH, col: wall, style: clad, holes, seed });
       for (const o of wins) windowIn(m, o, near);
       const leafCol = aged(s.doorCol ?? (doorKind === 'barn' ? s.wall : WOOD.dark), 0.1);
       doorIn(m, { kind: doorKind, x: 0, y: fl, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: fin, over: overDoor, open: !!inside }, near);
       if (inside) inside.leaf = leafCol;
       if (inside && doorKind === 'batwing') batwings(m, 0, fl, -0.05, DOOR.batwing.w, leafCol, 1.25);
+      if (s.room === 'saloon') {
+        porchShade(m, start, gy);
+        bellFront(d, m, wins, w, deck, fl, stepW);
+      }
       if (balcony) doorIn(m, { kind: inside ? 'shop' : 'single', open: !!inside, x: 0, y: BALCONY_Y, trim, col: leafCol, glow: lit > 0 ? GLASS_DIM : null, finish: 'sawn', over: false }, near);
       // a skirting along the foot of the wall, up to the door and on from it
       for (const sx of [-1, 1]) {
@@ -315,6 +321,7 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
         const cover = s.cover ?? (tinRoof ? 'tin' : pr.pick(['shingle', 'shingle', 'board', 'tin'] as const));
         made = raisePorch(b, { w, deck, fl, head, kind, post: s.porchCol === undefined ? trim : aged(s.porchCol, 0.1), finish: fin, cover, roof: cover === 'shingle' ? roofCol : undefined, seed: s.seed ?? 1 });
         settle(b, -w / 2, w / 2, fl + 0.4, fl + head, kind === 'balcony' ? 0.03 : 0.035 + 0.05 * pr.next(), (pr.next() - 0.5) * 0.012);
+        if (s.room === 'saloon') porchShade(b, 0, 0);
         m.merge(b);
         const by = rng.chance(0.5) ? -1 : 1;
         if (!lit || !wallLamp(d, m, by * (doorHalf + 0.12), fl + 2.15, 0.05)) lantern(d, m, by * (doorHalf + 0.5), made.hookY - 0.35, made.beamZ - 0.32, lit > 0);
@@ -354,8 +361,8 @@ export function building(d: Dresser, x: number, z: number, yaw: number, s: Build
     if (two && s.porch === 'balcony') {
       // its balcony can be walked out on: a floor, and the rail round it
       d.solid(x, z, yaw, gy, 0, BALCONY_Y - 0.09, deck / 2, w / 2 + 0.3, 0.09, deck / 2);
-      d.solid(x, z, yaw, gy, 0, BALCONY_Y + 0.5, deck - 0.05, w / 2 + 0.3, 0.5, 0.06);
-      for (const sx of [-1, 1]) d.solid(x, z, yaw, gy, sx * (w / 2 + 0.24), BALCONY_Y + 0.5, deck / 2, 0.06, 0.5, deck / 2);
+      d.rails(x, z, yaw, gy, 0, BALCONY_Y + 0.5, deck - 0.05, w / 2 + 0.3, 0.5, 0.06, [0.14, 0.94], 0.04);
+      for (const sx of [-1, 1]) d.rails(x, z, yaw, gy, sx * (w / 2 + 0.24), BALCONY_Y + 0.5, deck / 2, 0.06, 0.5, deck / 2, [0.14, 0.94], 0.04);
     }
   } else d.solid(x, z, yaw, gy, 0, h / 2, -dep / 2, w / 2, h / 2 + 1, dep / 2);
   if (deck > 0) {

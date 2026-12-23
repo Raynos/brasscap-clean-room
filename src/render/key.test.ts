@@ -54,6 +54,16 @@ describe('the light that draws a body’s edge', () => {
     expect(far).toBeLessThan(pickKey(at(34, 1, 0), key()).col.r);
   });
 
+  it('is a body’s own lamp before any nearer one, and that lamp draws nobody else’s', () => {
+    keyAir.sky = () => 0;
+    const hers = keyHandles();
+    lights.add(at(3, 1, 0), 0xffaa55, 17);
+    lights.add(at(-12, 1, 0), 0xb8c8ff, 24, { moves: true, edges: hers });
+    expect(pickKey(at(0, 1, 0), key(), hers).dir.x).toBeLessThan(-0.9);
+    expect(pickKey(at(0, 1, 0), key(), keyHandles()).dir.x).toBeGreaterThan(0.9);
+    expect(pickKey(at(0, 1, 0), key()).dir.x).toBeGreaterThan(0.9);
+  });
+
   it('takes a lamp hung high as one at the shoulder, on its own side', () => {
     keyAir.sky = () => 0;
     lights.add(at(1, 14, -3), 0x88aaff, 50);

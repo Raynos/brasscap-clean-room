@@ -12,7 +12,7 @@ const tap = readFileSync(`${root}tools/audio/record.js`, 'utf8');
 // (a save the bot left in quest 5: a new game would still be in the opening, which has the theme itself)
 const save = readFileSync(`${root}.shots/audio/saves/player.mq05.4.json`, 'utf8');
 const put = `try { if (!sessionStorage.put) { sessionStorage.put = 1; localStorage.setItem('brasscap.save.v2', ${JSON.stringify(save)}); } } catch {}`;
-const p = await open({ screen: process.argv[2] ?? 'desktop', query: '', session: 'bc-sound', init: `${put}\nif (location.pathname === '/') ${tap}` });
+const p = await open({ sound: true, screen: process.argv[2] ?? 'desktop', query: '', session: 'bc-sound', init: `${put}\nif (location.pathname === '/') ${tap}` });
 const music = [];
 const seen = [];
 const T0 = Date.now();
@@ -23,8 +23,6 @@ const look = async () => {
   return JSON.parse(s);
 };
 try {
-  await p.eval('window.dispatchEvent(new PointerEvent("pointerdown")); 1');
-  await p.eval('[...document.querySelectorAll("button")].find((b) => /continue/i.test(b.textContent))?.click(); 1');
   await sleep(4000);
   await look();
   await p.eval(`(() => {

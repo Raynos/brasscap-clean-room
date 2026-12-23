@@ -1,12 +1,14 @@
 // The painted map: a parchment-and-ink relief of the zone built once from
 // the height field, then cropped for the HUD minimap and panned/zoomed for
-// the map panel. Drawing never allocates; only build() does.
+// the map panel. The full sheet and routes load only on opening the map.
 
 import { hash2, noise2 } from '../core/noise';
 import type { SaveData } from '../game/defs';
 import { openFlag, siteByPoi } from '../game/extras/rail-sites';
 import type { Waypoint } from '../game/quests/types';
 import { POIS, type PoiKind } from '../world/pois';
+import { doors, fitScale, hasCut, inkGround, northScale, level, placeLevel, Survey, trail, workings, type Layer } from './map/survey';
+import type { Route } from './map/route';
 import { icon } from './icons';
 import { PIN_GLYPHS, type MapPin, type PinKind } from './mappins';
 
@@ -16,9 +18,6 @@ const GRID = 250;
 /** Relief canvas size: 2 px per metre. */
 const RES = 1000;
 const PPM = RES / ZONE_M;
-/** Parchment margin around the relief on the full-map sheet (px). */
-const MARGIN = 84;
-const SHEET = RES + MARGIN * 2;
 /** Metres across the minimap. */
 export const MINI_SPAN = 110;
 const TAU = Math.PI * 2;
@@ -27,10 +26,9 @@ const INK = '#2a160d';
 const CREAM = '#fff3d2';
 const BRASS = '#d6a94e';
 const GOLD = '#f4b93e';
-const PARCH = '#e4cfa2';
-const LABEL_FONT = "700 12px Copperplate, 'Copperplate Gothic Bold', Rockwell, Georgia, serif";
-const LABEL_FONT_BIG = "700 14px Copperplate, 'Copperplate Gothic Bold', Rockwell, Georgia, serif";
-const WP_FONT = "600 12px 'Avenir Next Condensed', 'Avenir Next', 'Segoe UI', system-ui, sans-serif";
+const LABEL_FONT = "700 15px Georgia, 'Copperplate Gothic Bold', Rockwell, Georgia, serif";
+const LABEL_FONT_BIG = "700 17px Georgia, 'Copperplate Gothic Bold', Rockwell, Georgia, serif";
+const WP_FONT = "600 15px 'Avenir Next Condensed', 'Avenir Next', 'Segoe UI', system-ui, sans-serif";
 
 export interface MapMark {
   id: string;
@@ -46,7 +44,7 @@ export interface MapMark {
 }
 
 export interface MapPlayer {
-  pos: { x: number; z: number };
+  pos: { x: number; y?: number; z: number };
   /** Facing: 0 = +z (south), forward = (sin yaw, cos yaw). */
   yaw: number;
 }
@@ -60,6 +58,9 @@ export interface MapView {
   /** Device pixel ratio of the canvas backing store. */
   dpr: number;
   player: MapPlayer;
+  locomotive?: MapPlayer;
+  layer?: Layer;
+  route?: Route | null;
   pois: readonly MapMark[];
   waypoints: readonly Waypoint[];
   /** Quest givers, pastimes, finds and beaten foes, bottom first. */
@@ -106,6 +107,7 @@ export function poiGlyph(m: { kind: PoiKind; travel: boolean }): string {
 /** Shops crowd the town; only show them zoomed in. */
 function visibleAt(m: MapMark, scale: number): boolean {
   if (m.kind === 'shop') return m.named && scale >= 2.4;
+  if (scale < 1.5 && !hasCut(m.id) && !m.named && !m.travel && !siteByPoi.has(m.id) && m.kind !== 'dungeon' && m.kind !== 'ride') return false;
   return true;
 }
 
@@ -127,7 +129,7 @@ const PIN_CROWD = 17;
 
 /** Finds crowd the trails and beaten foes the camps: only show them zoomed in. */
 function pinVisible(p: MapPin, scale: number): boolean {
-  return p.kind === 'find' ? scale >= 1.5 : p.kind === 'foe' ? scale >= 1.0 : true;
+  return p.kind === 'activity' ? scale >= 1.25 : p.kind === 'find' ? scale >= 1.5 : p.kind === 'foe' ? scale >= 1.0 : true;
 }
 
 function pinRadius(p: MapPin): number {
@@ -167,7 +169,10 @@ function ramp(h: number, out: Float32Array): void {
 
 export class MapRenderer {
   private relief: HTMLCanvasElement | null = null;
-  private sheet: HTMLCanvasElement | null = null;
+  readonly survey = new Survey();
+  private heights?: Float32Array;
+  private wash?: HTMLCanvasElement;
+  private washed?: Layer;
   private glyphs = new Map<string, Glyph>();
   private vignette: CanvasGradient | null = null;
   private vignetteSize = 0;
@@ -187,7 +192,7 @@ export class MapRenderer {
     if (this.relief) return;
     const t0 = performance.now();
     this.relief = this.paintRelief();
-    this.sheet = this.paintSheet(this.relief);
+    inkGround(this.relief, this.terrain);
     for (const name of new Set([...Object.values(KIND_GLYPH), 'horseshoe', ...PIN_GLYPHS])) this.glyphs.set(name, parseGlyph(name));
     if (import.meta.env?.DEV) console.debug(`[map] built in ${(performance.now() - t0).toFixed(0)} ms`);
   }
@@ -265,6 +270,7 @@ export class MapRenderer {
         M[i] = lerp2(mg, i0, i1, tx, tz);
       }
     }
+    this.heights = hg;
     const col = new Float32Array(3);
     const cv = document.createElement('canvas');
     cv.width = RES;
@@ -321,197 +327,53 @@ export class MapRenderer {
         b = b * 0.9 + 0xa8 * 0.1;
         const m = M[i]! * 9 + (hash2(px, py) - 0.5) * 7;
         const o = i * 4;
-        d[o] = r + m;
-        d[o + 1] = g + m * 0.92;
-        d[o + 2] = b + m * 0.75;
-        d[o + 3] = 255;
+        // Ochre wash and pen strokes on steep faces. Let the ink run out
+        // at the edge instead of printing a hard square on the paper.
+        const incline = Math.hypot(hr - hl, hd - hu);
+        const hatch = incline > 1 && (px + py * .45 + h * .1) % 6 < 1.6 ? 34 : 0;
+        d[o] = 124 + .59 * r + m - hatch;
+        d[o + 1] = 76 + .73 * g + m - hatch;
+        d[o + 2] = 40 + .79 * b + m - hatch;
+        const edge = Math.min(px, py, RES - px, RES - py);
+        d[o + 3] = Math.max(0, edge + M[i]! * 35 - 6) * 5;
       }
     }
     ctx.putImageData(img, 0, 0);
     return cv;
   }
 
-  private paintSheet(relief: HTMLCanvasElement): HTMLCanvasElement {
-    const cv = document.createElement('canvas');
-    cv.width = SHEET;
-    cv.height = SHEET;
-    const c = cv.getContext('2d')!;
-    // parchment with scorched edges
-    c.fillStyle = PARCH;
-    c.fillRect(0, 0, SHEET, SHEET);
-    const burn = c.createRadialGradient(SHEET / 2, SHEET / 2, SHEET * 0.36, SHEET / 2, SHEET / 2, SHEET * 0.74);
-    burn.addColorStop(0, 'rgba(120,70,30,0)');
-    burn.addColorStop(0.75, 'rgba(120,70,30,0.28)');
-    burn.addColorStop(1, 'rgba(60,30,12,0.85)');
-    c.fillStyle = burn;
-    c.fillRect(0, 0, SHEET, SHEET);
-    for (let i = 0; i < 900; i++) {
-      const x = hash2(i, 7) * SHEET;
-      const y = hash2(i, 13) * SHEET;
-      c.fillStyle = `rgba(90,55,25,${(0.04 + hash2(i, 3) * 0.08).toFixed(3)})`;
-      c.beginPath();
-      c.arc(x, y, 1 + hash2(i, 5) * 9, 0, TAU);
-      c.fill();
+  // A light wash over the other elevations retains the neighbouring contours.
+  private washLayer(c: CanvasRenderingContext2D, layer: Layer, x: number, y: number, s: number): void {
+    if (layer === 'All' || layer === 'Below') return;
+    if (!this.wash || this.washed !== layer) {
+      const cv = this.wash ??= document.createElement('canvas');
+      cv.width = cv.height = GRID;
+      const ctx = cv.getContext('2d')!;
+      const image = ctx.createImageData(GRID, GRID);
+      for (let i = 0; i < GRID * GRID; i++) {
+        if (level(this.heights![i]!) === layer) continue;
+        const j = i * 4;
+        image.data[j] = 246;
+        image.data[j + 1] = 224;
+        image.data[j + 2] = 183;
+        image.data[j + 3] = 199;
+      }
+      ctx.putImageData(image, 0, 0);
+      this.washed = layer;
     }
-
-    // relief, with a soft inked shadow under it
-    c.save();
-    c.shadowColor = 'rgba(40,20,8,0.55)';
-    c.shadowBlur = 10;
-    c.fillStyle = INK;
-    c.fillRect(MARGIN, MARGIN, RES, RES);
-    c.restore();
-    c.drawImage(relief, MARGIN, MARGIN);
-    c.strokeStyle = INK;
-    c.lineWidth = 2;
-    c.strokeRect(MARGIN - 1, MARGIN - 1, RES + 2, RES + 2);
-
-    // graticule ticks every 50 m
-    c.lineWidth = 1.5;
-    for (let m = 0; m <= ZONE_M; m += 50) {
-      const p = MARGIN + m * PPM;
-      const L = m % 100 === 0 ? 10 : 6;
-      c.beginPath();
-      c.moveTo(p, MARGIN - 2);
-      c.lineTo(p, MARGIN - 2 - L);
-      c.moveTo(p, MARGIN + RES + 2);
-      c.lineTo(p, MARGIN + RES + 2 + L);
-      c.moveTo(MARGIN - 2, p);
-      c.lineTo(MARGIN - 2 - L, p);
-      c.moveTo(MARGIN + RES + 2, p);
-      c.lineTo(MARGIN + RES + 2 + L, p);
-      c.stroke();
-    }
-
-    // brass double border
-    const bg = c.createLinearGradient(0, 0, SHEET, SHEET);
-    bg.addColorStop(0, '#8a6426');
-    bg.addColorStop(0.3, '#f8e2a6');
-    bg.addColorStop(0.5, '#b8862f');
-    bg.addColorStop(0.72, '#f3d58c');
-    bg.addColorStop(1, '#8a6426');
-    c.strokeStyle = bg;
-    c.lineWidth = 7;
-    c.strokeRect(20, 20, SHEET - 40, SHEET - 40);
-    c.strokeStyle = INK;
-    c.lineWidth = 1;
-    c.strokeRect(16, 16, SHEET - 32, SHEET - 32);
-    c.strokeRect(24, 24, SHEET - 48, SHEET - 48);
-    c.strokeStyle = bg;
-    c.lineWidth = 2;
-    c.strokeRect(34, 34, SHEET - 68, SHEET - 68);
-    for (const [x, y] of [
-      [34, 34],
-      [SHEET - 34, 34],
-      [34, SHEET - 34],
-      [SHEET - 34, SHEET - 34],
-    ] as const) {
-      c.fillStyle = bg;
-      c.beginPath();
-      c.moveTo(x, y - 11);
-      c.lineTo(x + 11, y);
-      c.lineTo(x, y + 11);
-      c.lineTo(x - 11, y);
-      c.closePath();
-      c.fill();
-      c.strokeStyle = INK;
-      c.lineWidth = 1;
-      c.stroke();
-    }
-
-    // title cartouche
-    c.fillStyle = INK;
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.font = "700 30px Copperplate, 'Copperplate Gothic Bold', Rockwell, Georgia, serif";
-    trySpacing(c, '6px');
-    c.fillText('BRASSCAP MESA', SHEET / 2, MARGIN / 2 + 6);
-    c.font = "700 11px Copperplate, 'Copperplate Gothic Bold', Rockwell, Georgia, serif";
-    trySpacing(c, '4px');
-    const tw = 270;
-    c.fillRect(SHEET / 2 - tw / 2 - 140, MARGIN / 2 + 6, 110, 1.5);
-    c.fillRect(SHEET / 2 + tw / 2 + 30, MARGIN / 2 + 6, 110, 1.5);
-    trySpacing(c, '0px');
-
-    // scale bar, bottom right
-    const sx = MARGIN + RES - 220;
-    const sy = MARGIN + RES + 34;
-    for (let k = 0; k < 4; k++) {
-      c.fillStyle = k % 2 ? PARCH : INK;
-      c.fillRect(sx + k * 50, sy, 50, 7);
-    }
-    c.strokeStyle = INK;
-    c.lineWidth = 1.2;
-    c.strokeRect(sx, sy, 200, 7);
-    c.fillStyle = INK;
-    c.font = "700 11px Copperplate, 'Copperplate Gothic Bold', Rockwell, Georgia, serif";
-    c.fillText('0', sx, sy + 20);
-    c.fillText('50', sx + 100, sy + 20);
-    c.fillText('100 M', sx + 200, sy + 20);
-
-    // compass rose, south-west corner
-    this.paintRose(c, MARGIN + 78, MARGIN + RES - 78, 62);
-    return cv;
+    c.drawImage(this.wash, x, y, s * ZONE_M, s * ZONE_M);
   }
 
-  private paintRose(c: CanvasRenderingContext2D, x: number, y: number, R: number): void {
+  private engine(c: CanvasRenderingContext2D, train: MapPlayer, ox: number, oy: number, s: number, r: number, ns = s): void {
+    const x = ox + train.pos.x * s, y = oy + train.pos.z * ns;
+    this.glyph(c, 'train', x, y, r, '#244843', CREAM, '#ffedba');
     c.save();
     c.translate(x, y);
-    c.fillStyle = 'rgba(232,212,168,0.86)';
+    c.rotate(-train.yaw);
+    c.fillStyle = '#244843';
     c.beginPath();
-    c.arc(0, 0, R * 0.78, 0, TAU);
+    c.moveTo(-r * .55, r); c.lineTo(r * .55, r); c.lineTo(0, r * 1.7);
     c.fill();
-    c.strokeStyle = INK;
-    c.lineWidth = 1.5;
-    c.stroke();
-    c.lineWidth = 0.8;
-    c.beginPath();
-    c.arc(0, 0, R * 0.7, 0, TAU);
-    c.stroke();
-    for (let k = 0; k < 72; k++) {
-      const a = (k / 72) * TAU;
-      const r0 = R * (k % 9 === 0 ? 0.62 : 0.66);
-      c.beginPath();
-      c.moveTo(Math.sin(a) * r0, -Math.cos(a) * r0);
-      c.lineTo(Math.sin(a) * R * 0.7, -Math.cos(a) * R * 0.7);
-      c.stroke();
-    }
-    const point = (a: number, len: number, w: number) => {
-      const sa = Math.sin(a);
-      const ca = Math.cos(a);
-      const tip = [sa * len, -ca * len];
-      const l = [Math.sin(a - Math.PI / 2) * w, -Math.cos(a - Math.PI / 2) * w];
-      const r = [Math.sin(a + Math.PI / 2) * w, -Math.cos(a + Math.PI / 2) * w];
-      c.fillStyle = INK;
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(tip[0]!, tip[1]!);
-      c.lineTo(l[0]!, l[1]!);
-      c.closePath();
-      c.fill();
-      c.fillStyle = BRASS;
-      c.beginPath();
-      c.moveTo(0, 0);
-      c.lineTo(tip[0]!, tip[1]!);
-      c.lineTo(r[0]!, r[1]!);
-      c.closePath();
-      c.fill();
-      c.strokeStyle = INK;
-      c.lineWidth = 0.8;
-      c.stroke();
-    };
-    for (let k = 0; k < 4; k++) point((k + 0.5) * (Math.PI / 2), R * 0.46, R * 0.09);
-    for (let k = 0; k < 4; k++) point(k * (Math.PI / 2), R * (k === 0 ? 0.98 : 0.8), R * 0.14);
-    c.fillStyle = BRASS;
-    c.beginPath();
-    c.arc(0, 0, R * 0.07, 0, TAU);
-    c.fill();
-    c.stroke();
-    c.fillStyle = INK;
-    c.font = "700 17px Copperplate, 'Copperplate Gothic Bold', Rockwell, Georgia, serif";
-    c.textAlign = 'center';
-    c.textBaseline = 'middle';
-    c.fillText('N', 0, -R * 1.12);
     c.restore();
   }
 
@@ -538,6 +400,24 @@ export class MapRenderer {
 
   private mark(c: CanvasRenderingContext2D, m: MapMark, x: number, y: number, k: number): void {
     const r = glyphRadius(m) * k;
+    if (m.discovered) {
+      c.beginPath();
+      c.arc(x, y, r + 2.7, 0, TAU);
+      c.strokeStyle = '#613423';
+      c.lineWidth = 1.6;
+      c.stroke();
+    }
+    if (!m.named && hasCut(m.id)) {
+      c.font = 'bold italic 15px Georgia, serif';
+      c.fillStyle = INK;
+      c.strokeStyle = '#f8e3ba';
+      c.lineWidth = 2.5;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      c.strokeText('?',x+12,y+6);
+      c.fillText('?',x+12,y+6);
+      return;
+    }
     if (!m.named) {
       c.fillStyle = 'rgba(42,22,13,0.72)';
       c.beginPath();
@@ -671,7 +551,7 @@ export class MapRenderer {
    * North-up circular minimap centred on the player, MINI_SPAN metres across,
    * drawn into a square canvas `size` px wide. No allocations.
    */
-  drawMini(c: CanvasRenderingContext2D, size: number, player: MapPlayer, pois: readonly MapMark[], waypoints: readonly Waypoint[], pins?: readonly MapPin[]): void {
+  drawMini(c: CanvasRenderingContext2D, size: number, player: MapPlayer, pois: readonly MapMark[], waypoints: readonly Waypoint[], pins?: readonly MapPin[], locomotive?: MapPlayer): void {
     this.build();
     const relief = this.relief!;
     const R = size / 2;
@@ -724,6 +604,9 @@ export class MapRenderer {
 
     // POIs (named only), smaller than on the big map
     const gk = size / 190;
+    const layer = placeLevel(player.pos, this.terrain);
+    if (layer === 'Below') workings(c, R - px*s, R - pz*s, s);
+    else doors(c, R - px*s, R - pz*s, s, gk);
     const lim = R - 8 * gk;
     for (let i = 0; i < pois.length; i++) {
       const m = pois[i]!;
@@ -731,9 +614,12 @@ export class MapRenderer {
       const ox = (m.x - px) * s;
       const oz = (m.z - pz) * s;
       if (ox * ox + oz * oz > lim * lim) continue;
+      const site = POIS[i]?.id === m.id ? POIS[i]! : m;
+      if (placeLevel(site, this.terrain) !== layer) continue;
       this.mark(c, m, R + ox, R + oz, 0.72 * gk);
     }
 
+    if (locomotive && layer !== 'Below') this.engine(c, locomotive, R - px*s, R - pz*s, s, gk * 10);
     // who has work or pay, and the pastimes (finds and old foes stay on the big map)
     if (pins) {
       for (let i = 0; i < pins.length; i++) {
@@ -741,7 +627,7 @@ export class MapRenderer {
         if (p.kind === 'find' || p.kind === 'foe') continue;
         const ox = (p.x - px) * s;
         const oz = (p.z - pz) * s;
-        if (ox * ox + oz * oz > lim * lim) continue;
+        if (ox * ox + oz * oz > lim * lim || placeLevel(p, this.terrain) !== layer) continue;
         this.pin(c, p, R + ox, R + oz, 0.74 * gk, false);
       }
     }
@@ -808,34 +694,32 @@ export class MapRenderer {
   /** Screen position (CSS px) of a world point under `view`. */
   toScreen(view: MapView, w: number, h: number, x: number, z: number, out: { x: number; y: number }): void {
     out.x = w / 2 + (x - view.cx) * view.scale;
-    out.y = h / 2 + (z - view.cz) * view.scale;
+    out.y = h / 2 + (z - view.cz) * northScale(view.scale,w,h);
   }
 
   /** Smallest scale that shows the whole sheet. */
   static fitScale(w: number, h: number): number {
-    return Math.min(w, h) / (ZONE_M + 24);
+    return fitScale(w,h);
   }
 
   drawFull(c: CanvasRenderingContext2D, w: number, h: number, view: MapView): void {
     this.build();
-    const sheet = this.sheet!;
+    const layer = view.layer ?? 'All';
     const s = view.scale;
+    const ns = northScale(s,w,h);
     c.setTransform(view.dpr, 0, 0, view.dpr, 0, 0);
     c.fillStyle = '#160c09';
     c.fillRect(0, 0, w, h);
     const ox = w / 2 - view.cx * s;
-    const oy = h / 2 - view.cz * s;
-    const sm = (MARGIN / PPM) * s;
-    const ss = (SHEET / PPM) * s;
+    const oy = h / 2 - view.cz * ns;
+    this.survey.draw(c, w, h, ox, oy, s, this.relief!, layer, this.terrain, view.pois);
     c.save();
-    c.shadowColor = 'rgba(0,0,0,0.6)';
-    c.shadowBlur = 18;
-    c.fillStyle = '#3a2218';
-    c.fillRect(ox - sm, oy - sm, ss, ss);
+    c.translate(0,oy);
+    c.scale(1,ns/s);
+    this.washLayer(c, layer, ox, 0, s);
+    if (s >= 2.4 && layer !== 'Below') doors(c, ox, 0, s, 1);
+    if (view.route && (layer === 'All' || view.selected || view.waypoints.length)) trail(c, view.route, ox, 0, s);
     c.restore();
-    c.imageSmoothingEnabled = true;
-    c.imageSmoothingQuality = 'high';
-    c.drawImage(sheet, ox - sm, oy - sm, ss, ss);
 
     const pois = view.pois;
     const k = Math.max(0.85, Math.min(1.25, 0.8 + s * 0.12));
@@ -843,9 +727,9 @@ export class MapRenderer {
     // marks first (labels after, so glyphs never hide text)
     for (let i = 0; i < pois.length; i++) {
       const m = pois[i]!;
-      if (!visibleAt(m, s)) continue;
+      if (!visibleAt(m, s) && !(view.layer && view.layer !== 'All' && m.kind !== 'shop')) continue;
       const x = ox + m.x * s;
-      const y = oy + m.z * s;
+      const y = oy + m.z * ns;
       if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
       if (m.id === view.selected) {
         c.strokeStyle = GOLD;
@@ -866,7 +750,7 @@ export class MapRenderer {
         const p = pins[i]!;
         if (QUEST_PIN[p.kind] || !pinVisible(p, s)) continue;
         const x = ox + p.x * s;
-        const y = oy + p.z * s;
+        const y = oy + p.z * ns;
         if (x < -30 || y < -30 || x > w + 30 || y > h + 30) continue;
         this.pin(c, p, x, y, k, p.id === view.selected);
       }
@@ -875,7 +759,7 @@ export class MapRenderer {
         const p = pins[i]!;
         if (!QUEST_PIN[p.kind]) continue;
         const x = ox + p.x * s;
-        const y = oy + p.z * s;
+        const y = oy + p.z * ns;
         if (x < -30 || y < -10 || x > w + 30 || y > h + 50) continue;
         let crowded = false;
         if (p.id !== view.selected) {
@@ -895,29 +779,15 @@ export class MapRenderer {
       }
     }
 
-    // waypoints: a dotted line from the rider to the first, then the diamonds
+    if (view.locomotive && (layer === 'All' || layer === 'Floor')) this.engine(c, view.locomotive, ox, oy, s, 11, ns);
     const wps = view.waypoints;
-    if (wps.length) {
-      const a = view.player.pos;
-      const b = wps[0]!;
-      c.save();
-      c.setLineDash([2, 7]);
-      c.lineCap = 'round';
-      c.lineWidth = 2.4;
-      c.strokeStyle = 'rgba(42,22,13,0.7)';
-      c.beginPath();
-      c.moveTo(ox + a.x * s, oy + a.z * s);
-      c.lineTo(ox + b.x * s, oy + b.z * s);
-      c.stroke();
-      c.restore();
-    }
     c.font = WP_FONT;
     c.textAlign = 'center';
     c.textBaseline = 'top';
     for (let i = 0; i < wps.length; i++) {
       const wp = wps[i]!;
       const x = ox + wp.x * s;
-      const y = oy + wp.z * s;
+      const y = oy + wp.z * ns;
       this.diamond(c, x, y, i === 0 ? 11 : 9);
     }
 
@@ -927,7 +797,7 @@ export class MapRenderer {
       const wp = wps[i]!;
       const half = c.measureText(wp.label).width / 2 + 3;
       const x = ox + wp.x * s;
-      const y = oy + wp.z * s + 13;
+      const y = oy + wp.z * ns + 13;
       const o = nb * 4;
       this.boxes[o] = x - half;
       this.boxes[o + 1] = y - 2;
@@ -950,7 +820,7 @@ export class MapRenderer {
         if (pri !== pass) continue;
         if (pass === 2 && s < 1.25 && m.kind !== 'trailhead' && m.kind !== 'dungeon') continue;
         const x = ox + m.x * s;
-        const y = oy + m.z * s;
+        const y = oy + m.z * ns;
         if (x < -200 || y < -30 || x > w + 30 || y > h + 30) continue;
         const big = m.kind === 'town';
         c.font = big ? LABEL_FONT_BIG : LABEL_FONT;
@@ -959,6 +829,8 @@ export class MapRenderer {
         let lx = x + r + 5;
         const edge = (view.corner?.bottom ? y > h - ch - 9 : y < ch + 9) ? cw : w;
         if (lx + tw > edge - 4 && x - r - 5 - tw > 4) lx = x - r - 5 - tw;
+        if (view.corner && !view.corner.bottom && y > h - 45 && lx < 312) continue;
+        if (lx < 3 || lx + tw > edge - 3 || y < 11 || y > h - 11) continue;
         const x0 = lx - 2;
         const y0 = y - 9;
         const x1 = lx + tw + 2;
@@ -978,38 +850,45 @@ export class MapRenderer {
           this.boxes[o + 3] = y1;
           nb++;
         }
-        c.strokeStyle = 'rgba(27,15,11,0.92)';
+        c.strokeStyle = '#ffebbe';
         c.lineWidth = 3.5;
         c.strokeText(m.name, lx, y + 0.5);
-        c.fillStyle = m.id === view.selected ? GOLD : m.travel ? '#f8e2a6' : CREAM;
+        c.fillStyle = m.id === view.selected ? '#851e10' : INK;
         c.fillText(m.name, lx, y + 0.5);
       }
     }
 
-    // waypoint labels under the diamonds
+    // Ink on a slip of laid paper, tied to its diamond.
     c.font = WP_FONT;
     c.textAlign = 'center';
     c.textBaseline = 'top';
     for (let i = 0; i < wps.length; i++) {
       const wp = wps[i]!;
-      const x = ox + wp.x * s;
-      const y = oy + wp.z * s + 13;
-      c.strokeStyle = 'rgba(27,15,11,0.92)';
-      c.lineWidth = 3.5;
-      c.strokeText(wp.label, x, y);
-      c.fillStyle = GOLD;
-      c.fillText(wp.label, x, y);
+      const point = ox + wp.x * s;
+      const top = oy + wp.z * ns;
+      if (point < 0 || point > w || top < 0 || top > h || w > h || view.selected) continue;
+      const tw = Math.min(w - 36, c.measureText(wp.label).width + 20);
+      const left = Math.max(8, Math.min(w - tw - 8,point - tw/2));
+      const y = top > h - 54 ? top - 43 : top + 15;
+      c.beginPath();
+      c.moveTo(left+5,y); c.lineTo(left+tw,y+1); c.lineTo(left+tw-3,y+14);
+      c.lineTo(left+tw,y+27); c.lineTo(left,y+26); c.lineTo(left+3,y+10); c.closePath();
+      c.fillStyle = '#ffebbb'; c.fill();
+      c.strokeStyle = '#845b32'; c.lineWidth = 1; c.stroke();
+      c.fillStyle = INK;
+      c.fillText(wp.label,left+tw/2,y+5,tw-14);
     }
 
     const p = view.player;
-    this.arrow(c, ox + p.pos.x * s, oy + p.pos.z * s, p.yaw, 12, true);
+    this.arrow(c, ox + p.pos.x * s, oy + p.pos.z * ns, Math.atan2(Math.sin(p.yaw)*s,Math.cos(p.yaw)*ns), 13, true);
   }
 
   /** The place or pin under a tap at CSS px (sx, sy), or null. A pin wins a tie: it is drawn on top. */
   hitTest(sx: number, sy: number, w: number, h: number, view: MapView): MapMark | MapPin | null {
     const s = view.scale;
+    const ns = northScale(s,w,h);
     const ox = w / 2 - view.cx * s;
-    const oy = h / 2 - view.cz * s;
+    const oy = h / 2 - view.cz * ns;
     const k = Math.max(0.85, Math.min(1.25, 0.8 + s * 0.12));
     let best: MapMark | MapPin | null = null;
     let bestD = Infinity;
@@ -1017,7 +896,7 @@ export class MapRenderer {
       if (!pinVisible(p, s)) continue;
       const quest = !!QUEST_PIN[p.kind];
       const dx = ox + p.x * s - sx;
-      const dy = oy + p.z * s - (quest ? PIN_RISE * k : 0) - sy;
+      const dy = oy + p.z * ns - (quest ? PIN_RISE * k : 0) - sy;
       const d = Math.hypot(dx, dy);
       const reach = quest ? 20 : Math.max(16, pinRadius(p) * k + 7);
       if (d < reach && d - 4 < bestD) {
@@ -1026,9 +905,9 @@ export class MapRenderer {
       }
     }
     for (const m of view.pois) {
-      if (!visibleAt(m, s)) continue;
+      if (!visibleAt(m, s) && !(view.layer && view.layer !== 'All' && m.kind !== 'shop')) continue;
       const dx = ox + m.x * s - sx;
-      const dy = oy + m.z * s - sy;
+      const dy = oy + m.z * ns - sy;
       const d = Math.hypot(dx, dy);
       const reach = Math.max(22, glyphRadius(m) * k + 10);
       if (d < reach && d < bestD) {
@@ -1038,11 +917,6 @@ export class MapRenderer {
     }
     return best;
   }
-}
-
-function trySpacing(c: CanvasRenderingContext2D, v: string): void {
-  const cc = c as CanvasRenderingContext2D & { letterSpacing?: string };
-  if ('letterSpacing' in cc) cc.letterSpacing = v;
 }
 
 /** Turn an icon's SVG markup into Path2Ds (cut-out overlays are skipped). */
