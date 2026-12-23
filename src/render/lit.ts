@@ -20,6 +20,8 @@ export interface LitOpts {
   map?: THREE.Texture;
   /** Built things: timber takes a grain along each piece and masonry cracks (needs the builder's `grain` attribute). */
   grain?: boolean;
+  /** Built, and it moves (a train car): it leaves the picture as built things do where it is in the camera's way. `grain` has this already. */
+  lens?: boolean;
   /** Wrap lighting amount (soft terminator on characters / foliage). */
   wrap?: number;
   /** Back-light rim strength. */
