@@ -719,7 +719,7 @@ export class Mobs implements System, MobHost {
     g.hud.number(_b.copy(point).setY(point.y + 0.25), String(amount), o.crit ? 'crit' : '');
     _n.copy(o.dir).multiplyScalar(-1);
     if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
-    else this.vfx.hit(point, o.dir, !!o.crit || killed);
+    else this.vfx.hit(point, o.dir, !!o.crit || killed, false, !!o.finish);
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: !!o.crit, pos: { x: point.x, y: point.y, z: point.z }, killed });
     if (killed) this.killed(m);
     return killed;
