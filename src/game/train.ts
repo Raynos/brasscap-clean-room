@@ -21,6 +21,7 @@ import type { Path } from '../world/spline';
 import type { Game, System } from './game';
 import type { MobFrame } from './mobs/mob';
 import { MOVE } from './player';
+import { Holds } from './train-hold';
 
 /** Query filter: platforms only. */
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
@@ -98,7 +99,7 @@ export class Train implements System {
   private steamT = 0;
   private aboard = false;
   private fixed = -1;
-  private held = -1;
+  private holds = new Holds();
   private smokeT = 0;
   private landY = 0;
   /** Where the rider last stood, in the car's own space. */
@@ -289,9 +290,9 @@ export class Train implements System {
    * the quest's last step is taking this throttle), and for good after the
    * Running the Gauntlet job (or with the cheat).
    */
-  /** Someone else has the regulator (a set piece): run at this speed, or null to give it back. */
-  hold(speed: number | null): void {
-    this.held = speed === null ? -1 : speed;
+  /** Someone else has the regulator (a set piece): run at this speed, or null to give it back. Only `who` can give back what `who` holds. */
+  hold(who: string, speed: number | null): void {
+    this.holds.set(who, speed);
   }
 
   /** A set piece has the train: its own crew stays off, and nobody is told they boarded. */
@@ -696,7 +697,7 @@ export class Train implements System {
       if (ahead) want = THREE.MathUtils.lerp(HALT_SPEED, CRUISE, THREE.MathUtils.smoothstep(near, 30, 140));
     }
     if (this.fixed >= 0 && !this.driving) this.speed = want = this.fixed;
-    if (this.held >= 0) want = this.held;
+    want = this.holds.speed ?? want;
     const acc = want > this.speed ? 1.6 : 2.6;
     this.speed += THREE.MathUtils.clamp(want - this.speed, -acc * dt, acc * dt);
     const ds = this.speed * dt;

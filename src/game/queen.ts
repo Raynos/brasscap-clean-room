@@ -176,7 +176,7 @@ export class QueenHunt implements System {
       }
       this.mob = null;
     }
-    g.train.hold(null);
+    g.train.hold('queen', null);
     this.stood = false;
     this.stand();
     this.marks.clear();
@@ -237,7 +237,7 @@ export class QueenHunt implements System {
     // she is dead: the train stands a moment over the river, then goes on
     if (this.fellT >= 0) {
       this.fellT -= dt;
-      tr.hold(this.fellT > 0 ? 0 : null);
+      tr.hold('queen', this.fellT > 0 ? 0 : null);
       if (this.fellT <= 0) {
         this.fellT = -1;
         this.mob = null;
@@ -283,13 +283,13 @@ export class QueenHunt implements System {
     if (last) {
       // run for the trestle, and stand on the middle of it
       const st = standSpeed(s, this.trestles, L, HUNT.run);
-      tr.hold(st.speed);
+      tr.hold('queen', st.speed);
       if (st.on && tr.speed < 0.6 && !this.stood) {
         this.stood = true;
         this.say('stand', '13.13');
         bus.emit('task', { by: 'queen', title: 'The Silver Queen', text: 'Finish her while she is out of the river' });
       }
-    } else tr.hold(inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
+    } else tr.hold('queen', inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
 
     // ---- her side of the line: she crosses only under the ground
     const side = (m.mem.side ?? 1) >= 0 ? 1 : -1;
@@ -372,7 +372,7 @@ export class QueenHunt implements System {
       g.sound.cue('queen_roar', m.wpos, 0.6);
       this.say('bore', 'Sato: She has followed us in. Behind you, on the roofs!');
     }
-    tr.hold(HUNT.bore);
+    tr.hold('queen', HUNT.bore);
     this.view(true, dt);
 
     // ---- the node goes with the train, on the rail under the drifter; she lies back along it

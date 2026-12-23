@@ -86,7 +86,7 @@ export class Opening {
       });
       return;
     }
-    tr.hold(RUN);
+    tr.hold('story', RUN);
     tr.speed = RUN;
     const last = tr.vehicles[7]!;
     tr.jump(startS(this.mouth, last.off, tr.path.length));
@@ -299,7 +299,7 @@ export class Opening {
     this.st.page.black(1, 0);
     this.st.cast.clear();
     this.douse();
-    g.train.hold(null);
+    g.train.hold('story', null);
     const pl = g.player;
     pl.anim.stopAll();
     pl.platformVel.set(0, 0, 0);
