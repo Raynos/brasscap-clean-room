@@ -1117,13 +1117,18 @@ export class Steed extends Base {
    * is where they will be drawn; `w` is how firmly the hand has them (0 drops
    * them back on her neck).
    */
-  reinTo(hand: THREE.Object3D, rider: THREE.Object3D, w: number): void {
+  reinTo(hand: THREE.Object3D, rider: THREE.Object3D, w: number, other?: THREE.Object3D): void {
     this.reinW = w;
     this.reinHeld = true;
     if (w <= 0.001) return;
     // where the hand is on the rider as last posed, carried to where the rider is now
     _m4.copy(rider.matrixWorld).invert();
-    _v3.setFromMatrixPosition(hand.matrixWorld).applyMatrix4(_m4);
+    _v3.setFromMatrixPosition(hand.matrixWorld);
+    if (other) {
+      const m = other.matrixWorld.elements;
+      _v3.set((_v3.x + m[12]) / 2, (_v3.y + m[13]) / 2, (_v3.z + m[14]) / 2);
+    }
+    _v3.applyMatrix4(_m4);
     rider.updateWorldMatrix(true, false);
     _v3.applyMatrix4(rider.matrixWorld);
     const body = this.rig.bones[S.body]!;

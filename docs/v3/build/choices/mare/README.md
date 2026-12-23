@@ -79,3 +79,20 @@ at walk, 57.3 mm at trot, 7.7 mm at canter and 83.2 mm at gallop including
 the deliberate rise. At walk the near trousers still sink by up to 7 mm.
 The far leg crosses rather quickly during the vault. The hand and rein
 anchors agree within 1 mm in the fully held pose.
+
+## Free hands and a flash
+
+The default melee stance kept the knife drawn. The mount event now uses
+Combat.putAway for an idle blade. An attack or weapon press draws again.
+With no weapon both palms meet the reins. The mounts above predate the
+change. Ride-side and ride-rear were captured again with the hook active.
+
+Strap shows the simulated game paused on a repeat of the white flash.
+Read across. First row shows the control, then hiding the courier, the
+clothes and the hair in turn. Second row hides props and horse in turn,
+then dulls metal and cloth separately. Last row shows the control, then
+the directional light hidden, then the control. With clothes hidden peak
+white fell from 255 to 171. Bisecting the index range until just one
+triangle remained isolated vertices 3945, 3942 and 3946 on the back of
+the courier's leather strap at middle distance. Damage flash was zero.
+People has the findings. The precise shader cause is still open.

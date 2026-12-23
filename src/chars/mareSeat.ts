@@ -113,8 +113,25 @@ export class MareSeat {
     if (!riding) {
       const arm = this.side > 0 ? B.armL : B.armR;
       aim.set(0, 0.14, 0.27).applyMatrix4(seat.matrixWorld);
-      elbow.x = 0.68 * this.side;
+      elbow.set(0.68 * this.side, -0.64, -0.3);
       solveLimb(bones[B.chest], bones[arm], bones[arm + 1], bones[arm + 2], aim, elbow, null, load);
+    }
+    if (riding && !anim.weapon && !anim.isPlaying() && !anim.isPlaying('lasso_spin')) {
+      // Bring both palms to the two ends of the reins. The chest is
+      // already posed, so posting and banking don't break the grip.
+      for (const side of sides) {
+        const arm = side > 0 ? B.armL : B.armR;
+        const palm = side > 0 ? human.sockets.handL : human.sockets.handR;
+        aim.set(side * 0.042, 0.325 + anim.post * 0.5 - anim.forward * 0.04, 0.315 + anim.reinGive + anim.forward * 0.1);
+        aim.applyMatrix4(seat.matrixWorld);
+        foot.setFromEuler(euler.set(-1.25, -side * 0.33, 0, 'YXZ')).premultiply(orientation);
+        aim.sub(ball.copy(palm.position).applyQuaternion(foot));
+        elbow.set(side * 0.54, -0.83, -0.32);
+        solveLimb(bones[B.chest], bones[arm], bones[arm + 1], bones[arm + 2], aim, elbow, foot, anim.reinHold);
+        palm.updateWorldMatrix(true, false);
+      }
+      mare.reinTo(human.sockets.handL, root, anim.reinHold, human.sockets.handR);
+      return;
     }
     const hand = bones[B.handL];
     hand.updateWorldMatrix(true, false);

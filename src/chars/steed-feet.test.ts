@@ -169,7 +169,10 @@ it('holds the boot soles on moving treads and the rein ends at the hand', () => 
       const gap = p.y + 0.0065 - p.z * 0.061;
       expect(Math.abs(gap - a.post - Math.max(0, a.forward) * 0.035)).toBeLessThan(0.001);
       s.rig.bones[s.rig.index.rein].getWorldPosition(p);
-      h.rig.bones[B.handL].getWorldPosition(q);
+      h.sockets.handL.getWorldPosition(q);
+      const other = h.sockets.handR.getWorldPosition(new THREE.Vector3());
+      expect(q.distanceTo(other)).toBeCloseTo(0.084, 2);
+      q.lerp(other, 0.5);
       expect(p.distanceTo(q)).toBeLessThan(0.004);
     }
   }
