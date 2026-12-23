@@ -159,6 +159,15 @@ export const OVER = { arm: 2.3, armWide: 2.5, armAim: 1.7, side: 0.4, sideWide: 
 /** The query's `aim`: 'third', or the eyes. */
 export const aimThird = (search: string): boolean => new URLSearchParams(search).get('aim') === 'third';
 
+/**
+ * How long the walking arm is on a tall phone, as a share of what is asked for:
+ * he is a quarter of the picture's height (24.7%), boots 72% down. `?walk=far`,
+ * to be picked or not, has him at 16% with more of the street round him,
+ * the lens `farUp` metres higher so his boots are as far down.
+ */
+export const TALL_ARM = { near: 1.08, far: 1.71, farUp: 0.9 } as const;
+export const walkFar = (search: string): boolean => new URLSearchParams(search).get('walk') === 'far';
+
 /** How tight the shot is, 0..1: 1 with the arm craned or a short arm, 0 at a comfortable length. */
 export function tightness(crane: number, boom: number): number {
   const c = Math.min(1, crane / 0.45);

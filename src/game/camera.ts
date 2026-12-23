@@ -6,7 +6,7 @@ import { noise2 } from '../core/noise';
 import { input } from '../input';
 import { QUERY_SOLID, type Physics } from '../physics/physics';
 import { atmo } from '../render/atmosphere';
-import { aimThird, ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, OVER, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, tightness } from './camera-logic';
+import { aimThird, ARM, armPlan, DEATH, deathEl, deathWeight, heroAlpha, keepPitch, OVER, pickShoulder, POST, postHold, segDist, SHOULDER, THROUGH, TALL_ARM, tightness, walkFar } from './camera-logic';
 import type { BodyLens } from './bodies';
 import { BASE, Director, type Pose } from './director';
 import { partSwing, SWING, type P3, PAIR, pairTurn } from './director-logic';
@@ -67,6 +67,8 @@ export class CameraRig {
   fpTarget = 0;
   /** `?aim=third`: aimed over the shoulder and not through his eyes (camera-logic.ts `OVER`). */
   third = typeof location !== 'undefined' && aimThird(location.search);
+  /** `?walk=far`: the longer arm on a tall phone (camera-logic.ts `TALL_ARM`). */
+  private far = typeof location !== 'undefined' && walkFar(location.search);
   /** 0..1 over the shoulder (eased). */
   over = 0;
   /** 0..1 aim-down-sights zoom (eased). */
@@ -314,9 +316,11 @@ export class CameraRig {
     const upFree = rise > 0 ? this.physics.sphereCast(_arm, _UP, ARM_R, rise, QUERY_SOLID, true) : 0;
     // (a lifted look point, as over the locomotive's cab, is placed, not swept)
     _pivot.set(player.pos.x, player.pos.y + ARM_FROM + Math.min(rise, Math.max(0, upFree - ARM_SKIN)) + this.pivotUpNow + OVER.lift * over, player.pos.z);
+    const far = this.far && portrait && dir.top === 'play';
+    if (far) _pivot.y += Math.max(0, this.physics.sphereCast(_pivot, _UP, ARM_R, TALL_ARM.farUp, QUERY_SOLID, true) - ARM_SKIN);
     // looking down pulls the pivot back so the body doesn't fill a tall screen
     const aimArm = THREE.MathUtils.lerp(portrait ? OVER.arm : OVER.armWide, OVER.armAim, this.ads);
-    const want = THREE.MathUtils.lerp(this.arm * dir.pull * (portrait ? 1.08 : 1) * (1 + Math.max(0, pitch) * 0.25), aimArm, over);
+    const want = THREE.MathUtils.lerp(this.arm * dir.pull * (portrait ? (far ? TALL_ARM.far : TALL_ARM.near) : 1) * (1 + Math.max(0, pitch) * 0.25), aimArm, over);
     // over the shoulder, then a hand up: each only as far as there is room
     this.shoulderNow += (this.shoulderSide - this.shoulderNow) * (1 - Math.exp(-dt * (this.curBoom < 1.2 ? SHOULDER.rate * 3 : SHOULDER.rate)));
     this.armRoot(_tp, shoulder * this.shoulderNow);
