@@ -11,6 +11,7 @@ import { buildCrossings } from './places/crossings';
 import { buildCanyonMouths } from './places/mouths';
 import { buildPerdition } from './places/perdition';
 import { buildRanches } from './places/ranches';
+import { widowsBend } from './places/scree';
 import { buildHouses } from './places/houses';
 import { buildLariat } from './places/lariat';
 import { SUMP_DRAIN_S, SUMP_DROP, SUMP_MOVERS } from './places/mines-north';
@@ -45,6 +46,7 @@ export function buildWorld(terrain: Terrain, physics: Physics, onProgress: (f: n
   buildLineLamps(d, rail);
   buildCanyonMouths(d, keep);
   buildCanyonCamps(d, keep);
+  widowsBend(d);
   buildPerdition(d, keep);
   buildRanches(d, keep);
   buildBootHill(d, keep);
