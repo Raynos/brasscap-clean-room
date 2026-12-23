@@ -3,7 +3,7 @@
 // scene that is cut again keeps its sounds on their frames.
 import type { Ambience, SfxName } from '../audio/types';
 import { getScene } from '../story/scenes';
-import { BESS, CROWE, DEACON, FALLS, HAND, HOBB, RISES, SCALES, WAKES } from '../story/sets/marks';
+import { ABOARD, BESS, CROWE, DEACON, FALLS, HAND, HOBB, RISES, SCALES, WAKES } from '../story/sets/marks';
 import type { EnemyDef } from './defs';
 import type { Attack } from './mobs/types';
 
@@ -35,6 +35,9 @@ const DRAIN = 2.35;
 const SWELL = 1.32;
 /** The valve is home this long into its sound (sfx.ts, steam_shut). */
 const SHUT = 0.27;
+/** The blades are home this long into the sound of the points, and a boot finds the tread this long into the pull. */
+const HOME = 0.44;
+const TREAD = 0.42;
 /** The wave is past us this long into its sound (sfx.ts, wave). */
 const GONE_BY = 2.18;
 const BAR = getScene('wakes')?.shots.find((s) => s.frame.includes('glasses'))?.t ?? 10;
@@ -113,6 +116,20 @@ export const SCENE_CUES: Readonly<Record<string, readonly Cue[]>> = {
     { t: CROWE.chain, name: 'chain', vol: 0.9 },
     { t: CROWE.ratchet, name: 'ratchet' },
   ],
+  // (the drifter speaks as the weight moves, and Sato over the wheels: both are quieter than they could be)
+  aboard: [
+    { t: ABOARD.throw - HOME, name: 'points', vol: 0.6 },
+    { t: ABOARD.throw + 0.46, name: 'steam_burst', vol: 0.35, pitch: 0.9 },
+    { t: ABOARD.brake, name: 'brake_screech', vol: 0.5, pitch: 0.85 },
+    { t: ABOARD.stop, name: 'coupler_clank', vol: 0.8 },
+    { t: ABOARD.stop + 0.12, name: 'steam_burst', vol: 0.4 },
+    { t: ABOARD.hands, name: 'tack', vol: 1.2 },
+    { t: ABOARD.pull, name: 'hauled' },
+    { t: ABOARD.pull + TREAD, name: 'step_metal', vol: 1.1, pitch: 0.9 },
+    { t: ABOARD.dust, name: 'seam_open', vol: 0.35, pitch: 0.8 },
+    { t: ABOARD.dust + 0.2, name: 'grit' },
+    { t: ABOARD.dust + 0.3, name: 'bail' },
+  ],
   // (Sato's shout and the brakes are the hunt's own)
   rises: [
     { t: RISES.brakes, name: 'rails', vol: 0.4 },
@@ -173,6 +190,8 @@ const WORLD: Readonly<Record<string, readonly (readonly [number, number])[]>> = 
   hobb: [[0, 0.5]],
   crowe: [[0, 0.5]],
   rises: [[0, 0.5]],
+  // (the open car and the empty caboose: everybody else is aboard, and it is quiet back there)
+  aboard: [[0, 0.6], [ABOARD.rear, 0.12], [ABOARD.wait, 0.6]],
 };
 export function worldIn(id: string, t: number): number {
   let k = 1;
