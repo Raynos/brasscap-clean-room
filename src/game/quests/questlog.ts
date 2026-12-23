@@ -875,7 +875,7 @@ export class QuestLog implements IQuestLog {
       default: {
         // on the thing itself where there is one (marks.ts), else on the place
         const p = (o.where ? POI_BY_ID.get(o.where) : undefined) ?? (o.type === 'kill' && o.region ? regionPoi(o.region) : undefined);
-        const m = markFor(o, this.markWorld);
+        const m = markFor(o, this.markWorld, this.lastPos);
         if (m) return { questId: def.id, label: o.text, ...m, ...(p ? { poi: p.id } : {}) };
         return p ? at(def.id, o.text, p) : undefined;
       }

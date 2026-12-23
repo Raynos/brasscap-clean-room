@@ -118,6 +118,15 @@ export const audio = {
     }
   },
 
+  /** Something small is about to be heard: the place, the train and the music sink for so many seconds. */
+  room(secs: number): void {
+    try {
+      eng?.mix.room(secs);
+    } catch {
+      /* ignore */
+    }
+  },
+
   /** Nothing is heard at all, music, voices and places included; or everything again. */
   still(on: boolean): void {
     try {
