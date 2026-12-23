@@ -10,7 +10,9 @@ import { GROUP, RAPIER } from '../physics/physics';
 import { lights, makeLit, type PointLight } from '../render/lit';
 import { castsDynamic } from '../render/shadows';
 import type { Game, System } from './game';
-import { homePost } from './rpg/posts';import { blockClear, CAGE_H, CAGE_HW, LIFTS, liftSolids, syncLiftSolids, type LiftDef, type LiftSolids } from './ride-solids';
+import { homePost } from './rpg/posts';
+import { blockClear, CAGE_H, CAGE_HW, LEVER, LIFTS, liftSolids, syncLiftSolids, type LiftDef, type LiftSolids } from './ride-solids';
+import { shapeOf } from '../world/props/packs';
 
 const QUERY_PLATFORM = (0xffff << 16) | GROUP.PLATFORM;
 const _v = new THREE.Vector3();
@@ -49,6 +51,42 @@ export function nextStop(stops: readonly number[], at: number, dir: number): num
 const HW = CAGE_HW;
 const H = CAGE_H;
 
+/**
+ * A lever of the cage, turned about its pin. `over` is -1 leaning back, where it stands, to 1 thrown; it goes to
+ * `goal` by itself. `grip` is the middle of the handle, +y along it: a hand put there stays on it as it goes over.
+ */
+export class LiftLever extends THREE.Group {
+  readonly grip = new THREE.Object3D();
+  goal = -1;
+  private over = -1;
+
+  constructor(name: string, piece: string, side: number, col: Col) {
+    super();
+    this.name = name;
+    let shape = shapeOf(piece, 0);
+    if (!shape) {
+      const m = new MeshBuilder();
+      m.rod([0, 0, 0], [0, 0.115, 0], 0.018, 0.018, 5, IRON, 0.4);
+      m.rod([0, 0.115, 0], [0, 0.265, 0], 0.016, 0.018, 7, col, 0.4);
+      shape = m.geometry();
+    }
+    this.add(new THREE.Mesh(shape, rideMaterial()));
+    this.grip.name = 'grip_r'; // (what a hand holds is named so in every model: Motion's anim.grip)
+    this.grip.position.y = LEVER.grip;
+    this.add(this.grip);
+    this.position.set(side * LEVER.x, LEVER.y, LEVER.z);
+    this.rotation.x = LEVER.swing;
+  }
+
+  /** Over in half a second, slow at both ends. */
+  update(dt: number): void {
+    if (this.over === this.goal) return;
+    const step = dt * 4;
+    this.over = this.goal > this.over ? Math.min(this.goal, this.over + step) : Math.max(this.goal, this.over - step);
+    this.rotation.x = -LEVER.swing * Math.sin((this.over * Math.PI) / 2);
+  }
+}
+
 export class Lift {
   readonly def: LiftDef;
   readonly node = new THREE.Group();
@@ -69,6 +107,8 @@ export class Lift {
   private floor: RAPIER.Collider;
   private rope: THREE.Mesh;
   private gateBars: THREE.Object3D[] = [];
+  /** Up is the red one, on the west rail; down is black, on the east. The game throws them. */
+  readonly levers: { up: LiftLever; down: LiftLever };
   /** Where the colliders are now (`y` is where they were asked to be). */
   private cy: number;
   private loop: LoopHandle | null = null;
@@ -103,14 +143,15 @@ export class Lift {
     m.box(0, H + 0.05, 0, 2 * HW + 0.1, 0.1, 2 * HW + 0.1, TIMBER, 0);
     m.taper(0, H + 0.1, 0, 2 * HW + 0.3, 0.42, 2 * HW + 0.3, 0.25, 0.25, 0x7f8388, 0.4);
     m.cyl(0, H + 0.5, H + 0.9, 0, 0.07, 0.07, 6, IRON, 0.4);
-    // a lantern under the bonnet, and the two levers: brass up on the west post, red down on the east
+    // a lantern under the bonnet, and a post in each side rail for its lever
     m.box(0.95, H - 0.3, -0.95, 0.12, 0.2, 0.12, [4.2, 2.3, 0.7], 0);
     m.box(0.95, H - 0.17, -0.95, 0.18, 0.05, 0.18, IRON, 0.3);
     m.box(0.95, H - 0.43, -0.95, 0.16, 0.04, 0.16, IRON, 0.3);
-    m.rod([-0.92, 0, 0.2], [-1.0, 1.25, 0.32], 0.03, 0.03, 4, IRON, 0.3);
-    m.blob(-1.0, 1.3, 0.32, 0.075, 0.075, 0.075, 5, 3, 0xb8893a, 0.5);
-    m.rod([0.92, 0, 0.2], [1.0, 1.25, 0.08], 0.03, 0.03, 4, IRON, 0.3);
-    m.blob(1.0, 1.3, 0.08, 0.075, 0.075, 0.075, 5, 3, 0xb53a2a, 0.3);
+    for (const s of [-1, 1]) {
+      m.box(s * (HW - 0.06), 0.52, LEVER.z, 0.07, 1.04, 0.07, IRON, 0.35);
+      for (const t of [-1, 1]) m.box(s * LEVER.x + t * 0.05, LEVER.y - 0.02, LEVER.z, 0.02, 0.12, 0.16, IRON, 0.4);
+      m.box(s * (LEVER.x + 0.03), LEVER.y - 0.075, LEVER.z, 0.18, 0.05, 0.2, IRON, 0.4);
+    }
     const cage = new THREE.Mesh(m.geometry(), rideMaterial());
     cage.frustumCulled = false;
     this.node.add(cage);
@@ -131,6 +172,8 @@ export class Lift {
     this.rope.position.y = H + 0.9;
     this.rope.frustumCulled = false;
     this.node.add(this.rope);
+    this.levers = { up: new LiftLever('lever-up', 'lift_lever', -1, 0xa62a20), down: new LiftLever('lever-down', 'lift_lever_down', 1, 0x7a4e2e) };
+    this.node.add(this.levers.up, this.levers.down);
     castsDynamic(this.node);
     this.node.position.set(def.x, this.y, def.z);
     g.gfx.scene.add(this.node);
@@ -251,6 +294,7 @@ export class Lift {
     this.carried = this.aboard();
     this.g.sound.cue(this.carried ? 'coupler_clank' : 'train_bell', this.node.position);
     if (this.carried) {
+      this.levers[stop > this.from ? 'up' : 'down'].goal = 1;
       this.g.cam.shake(0.25);
       bus.emit('ride:started', { kind: 'lift', id: this.def.id });
     }
@@ -277,6 +321,8 @@ export class Lift {
   update(dt: number): void {
     const g = this.g;
     const d = this.def;
+    this.levers.up.update(dt);
+    this.levers.down.update(dt);
     const pl = g.player;
     // who is on the floor
     this.riding = false;
@@ -308,6 +354,7 @@ export class Lift {
           if (this.carried) bus.emit('ride:ended', { kind: 'lift', id: d.id });
         }
         this.carried = false;
+        this.levers.up.goal = this.levers.down.goal = -1;
       }
       if (!this.loop) this.loop = audio.loop('lift_winch', { pos: this.node.position });
       this.loop.setPos(this.node.position);

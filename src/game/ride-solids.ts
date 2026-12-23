@@ -50,6 +50,12 @@ export const LIFTS: readonly LiftDef[] = [
 /** The cage's half width (m) and height. */
 export const CAGE_HW = 1.2;
 export const CAGE_H = 2.5;
+/**
+ * The two levers, in the cage's own space (its floor at 0): the pin each turns on, x to the west for "up" and
+ * to the east for "down", and how far it goes over either side of upright, along z. The hand closes round a grip
+ * 32 mm through and 150 mm long, its middle `grip` above the pin: 1.28 m off the floor (agreed with Motion and Scenes).
+ */
+export const LEVER = { x: 1.04, y: 1.1, z: 0.25, grip: 0.19, swing: (22 * Math.PI) / 180 } as const;
 /** A landing's block (in the shaft while the cage is away) reaches this far from the shaft's axis, and is this tall. */
 export const BLOCK_HW = CAGE_HW + 0.3;
 export const BLOCK_H = 1.4;
