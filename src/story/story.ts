@@ -254,18 +254,64 @@ export class Story implements System, Stage {
     return o?.type === 'event' && o.event === 'script' && o.key?.startsWith('scene:') ? o.key.slice(6) : null;
   }
 
+  private fading = false;
+
+  /** Reserve the whole transition. The scene's own clock starts after the fade.
+   * A refused call leaves its quest or opening trigger in place for a retry. */
+  fadeTo(id: string, seconds: number, place: () => void): boolean {
+    if (this.fading || this.director.scene || this.dead() || this.seen(id) || !getScene(id)) return false;
+    this.fading = true;
+    try {
+      this.hold(true);
+    } catch (error) {
+      this.fading = false;
+      this.hold(false);
+      throw error;
+    }
+    this.later(seconds, () => {
+      this.fading = false;
+      try {
+        if (this.dead() || this.seen(id)) return;
+        place();
+        this.play(id);
+      } finally {
+        if (!this.director.scene || this.director.scene.free) this.hold(false);
+        if (!this.director.scene) this.page.black(0, 0.4);
+      }
+    });
+    return true;
+  }
+
   play(id: string): boolean {
     const def = getScene(id);
-    if (!def || !this.director.play(def)) return false;
-    this.page.hush();
-    this.set = makeSet(def, this.g, this);
-    this.g.combat.putAway();
-    readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
-    // everybody in it stands still for it, whatever work they were about
-    this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
-    for (const n of this.still) n.talking = true;
-    this.set?.begin();
-    return true;
+    if (!def || this.fading || this.director.scene) return false;
+    try {
+      if (!this.director.play(def)) return false;
+      this.page.hush();
+      this.set = makeSet(def, this.g, this);
+      this.g.combat.putAway();
+      readyLines((def.lines ?? []).map((l) => l.id), Number(this.g.state.getFlag('drifter') ?? 0));
+      // everybody in it stands still for it, whatever work they were about
+      this.still = this.g.rpg.npcs.list.filter((n) => def.shots.some((s) => s.frame.some((m) => m.split('+')[0] === n.def.id)));
+      for (const n of this.still) n.talking = true;
+      this.set?.begin();
+      return true;
+    } catch (error) {
+      this.abort();
+      throw error;
+    }
+  }
+
+  /** An exception is not an outcome. Return the controls before touching the set. */
+  private abort(): void {
+    this.hold(false);
+    this.director.cancel();
+    for (const n of this.still) n.talking = false;
+    this.still = [];
+    const set = this.set;
+    this.set = null;
+    set?.strike();
+    this.page.black(0, 0.4);
   }
   private still: NpcActor[] = [];
   /** What the scene that is on is played in (sets/), if it has one of its own. */
@@ -275,10 +321,12 @@ export class Story implements System, Stage {
 
   hold(on: boolean): void {
     const g = this.g;
-    if (on === this.held) return;
+    const changed = on !== this.held;
     this.held = on;
-    this.page.held(on);
+    g.state.sceneHeld = on;
     input.take('scene', on);
+    this.page.held(on && !this.fading);
+    if (!changed) return;
     if (on) {
       if (g.horse?.mounted) g.horse.dismount();
       g.rpg.panels.close();
@@ -419,7 +467,12 @@ export class Story implements System, Stage {
     const set = this.set;
     this.set = null;
     set?.strike();
-    if (id === 'hand') this.later(0.05, () => this.opening.bank());
+    if (id === 'hand') {
+      // The hand is saved before the bank. A reload here must still reach Sato.
+      g.state.setFlag('opening:bank', 1);
+      this.opening.bank();
+    }
+    if (id === 'river') delete g.state.save.flags['opening:bank'];
     if (id === 'dollar') {
       this.cast.off('jim');
       this.jimShown = false;
@@ -472,8 +525,13 @@ export class Story implements System, Stage {
     // (the pause menu is up over the scene: the keys are its own)
     this.page.away = this.g.paused;
     if (this.g.paused) return;
-    if (d.waiting && this.page.takeTap()) d.tap();
-    else d.hold(this.page.skipping, real);
+    try {
+      if (d.waiting && this.page.takeTap()) d.tap();
+      else d.hold(this.page.skipping, real);
+    } catch (error) {
+      this.abort();
+      throw error;
+    }
   }
 
   /** Before anybody has looked where the drifter is standing: they may be about to stand somewhere else. */
@@ -483,13 +541,18 @@ export class Story implements System, Stage {
     this.boot();
   }
 
-  update(dt: number): void {
-    const g = this.g;
+  private advance(dt: number): void {
     this.clock += dt;
     for (let i = this.queue.length - 1; i >= 0; i--) if (this.queue[i]!.at <= this.clock) this.queue.splice(i, 1)[0]!.fn();
+  }
+
+  update(dt: number): void {
+    const g = this.g;
+    this.advance(dt);
+    if (g.state.getFlag('opening:bank') && !this.fading && !this.director.scene && !this.dead() && !this.seen('river')) this.opening.bank();
     this.cast.update(dt);
     this.opening.update(dt);
-    if (!this.opening.on) {
+    if (!this.opening.on && !this.fading) {
       this.chase.update(dt);
       this.triggers(dt);
     }
@@ -497,8 +560,13 @@ export class Story implements System, Stage {
       g.player.iframes = Math.max(g.player.iframes, 0.3);
       if (g.mobs.inCombat) g.mobs.calm();
     }
-    this.set?.tick(this.director.t, dt);
-    this.director.update(dt, g.gfx.camera.aspect);
+    try {
+      this.set?.tick(this.director.t, dt);
+      this.director.update(dt, g.gfx.camera.aspect);
+    } catch (error) {
+      this.abort();
+      throw error;
+    }
     this.page.soft(this.director.filming);
     // (the roll keeps the scene's own time, so a skip takes it along)
     if (this.rollFrom >= 0) {
@@ -648,12 +716,9 @@ export class Story implements System, Stage {
     const g = this.g;
     this.ending += dt;
     if (this.ending < 3) return;
-    this.ending = -1e9;
+    this.ending = 0;
     const tr = g.train;
-    this.page.black(1, 0.8);
-    // in the dark, Sam on the cord: it is what brings Ada down to the Halt
-    this.later(0.3, () => this.signal());
-    this.later(3.4, () => {
+    if (!this.fadeTo('count', 3.4, () => {
       tr.hold('story', 0);
       tr.speed = 0;
       const coach = tr.vehicles[4]!;
@@ -665,8 +730,10 @@ export class Story implements System, Stage {
       g.player.yaw = coach.yaw + Math.PI / 2;
       tr.riding = coach;
       this.page.black(0, 1.6);
-      if (!this.play('count')) this.commit('count');
-    });
+    })) return;
+    this.page.black(1, 0.8);
+    // in the dark, Sam on the cord: it is what brings Ada down to the Halt
+    this.later(0.3, () => this.signal());
   }
 
   /** "Here." is said: down onto the platform, beside Ada, and the train goes round again. */

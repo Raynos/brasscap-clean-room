@@ -108,6 +108,16 @@ export class SceneDirector {
     return true;
   }
 
+  /** Setup or a frame threw. Do not run the remaining events or mark it seen. */
+  cancel(): void {
+    const s = this.scene;
+    this.scene = null;
+    this.line = null;
+    this.held = 0;
+    this.waiting = false;
+    if (s && !s.free) this.lens.release(true);
+  }
+
   /** The one way a scene ends. A death before the end leaves it unseen only if nothing has happened in it yet. */
   stop(why: Why): void {
     const s = this.scene;
