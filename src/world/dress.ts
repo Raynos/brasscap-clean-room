@@ -521,15 +521,18 @@ export class Dresser {
    * What stands in the open leaves the rock's cells. A thing is filed whole by the height it was placed at, and what is
    * modelled in the world's own coordinates is placed at height 0: the fence round the country, head frames, a stair
    * from a yard down into its mine. Filed as rock, it kept its cell, 250 m tall, in every view near it, and cast no
-   * near shadow. So each triangle goes by where it lies itself. (Not in a cell with leaves that swing or things that
-   * are taken away: those are known by their place in it.)
+   * near shadow. So each triangle goes by where it lies itself. (Not in a cell with things that are taken away: those
+   * are known by their place in it. Leaves that swing and parts that go over are known by their vertices: such a cell
+   * gives up what stands in the open, and keeps every vertex where it is.)
    */
   private sortRock(): void {
     for (const [key, m] of [...this.cells]) {
-      if (!key.endsWith(',r') || this.retire.spans(m) || this.hinges.spans(m)) continue;
+      if (!key.endsWith(',r') || this.retire.spans(m)) continue;
+      const leaves = this.hinges.spans(m);
       const source = key.slice(0, key.indexOf('|') + 1);
       const moved = new Map<MeshBuilder, Map<number, number>>();
       const carry = (n: MeshBuilder, v: number): number => {
+        if (n === m) return v;
         let map = moved.get(n);
         if (!map) moved.set(n, (map = new Map()));
         let w = map.get(v);
@@ -541,8 +544,9 @@ export class Dresser {
         }
         return w;
       };
-      const rest = new MeshBuilder();
+      const rest = leaves ? m : new MeshBuilder();
       const lists: [number, number[]][] = [[0, m.idx], ...(this.tails.get(key) ?? [])];
+      const used = new Set<number>();
       for (const [far, idx] of lists) {
         const stay: number[] = [];
         for (let t = 0; t < idx.length; t += 3) {
@@ -550,7 +554,7 @@ export class Dresser {
           const [x, y, z] = [0, 1, 2].map((k) => (m.pos[a * 3 + k]! + m.pos[b * 3 + k]! + m.pos[c * 3 + k]!) / 3) as [number, number, number];
           let to = stay;
           let n = rest;
-          if (!this.rockAt(x, y, z, this.ground.heightAt(x, z))) {
+          if (!leaves?.some((s) => a >= s.start && a < s.end) && !this.rockAt(x, y, z, this.ground.heightAt(x, z))) {
             const k = source + cellKey(x, z, false, CELL, y);
             const cell = this.cells.get(k);
             if (cell) n = cell;
@@ -561,7 +565,11 @@ export class Dresser {
         }
         if (far) this.tails.get(key)!.set(far, stay);
         else rest.idx = stay;
+        if (leaves) for (const v of stay) used.add(v);
       }
+      // (what has gone leaves its vertices behind: they go to one that is still drawn, or the cell would stay as tall)
+      const [home] = used;
+      if (home !== undefined) for (let v = 0; v < m.count; v++) if (!used.has(v)) for (let k = 0; k < 3; k++) m.pos[v * 3 + k] = m.pos[home * 3 + k]!;
       this.cells.set(key, rest);
     }
   }

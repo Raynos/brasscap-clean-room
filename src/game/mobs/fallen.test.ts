@@ -61,7 +61,7 @@ describe('in the world', () => {
   const mq02 = QUESTS.find((q) => q.id === 'mq02')!;
   const raid = mq02.objectives.findIndex((o) => o.type === 'kill' && o.region === 'telegraph_hill');
   const spawn = SPAWNS.find((s) => s.id === id)!;
-  const log = { revision: 1, list: (s: string) => (s === 'active' && log.on ? [{ id: 'mq02', current: raid }] : []), def: () => mq02, on: true };
+  const log = { revision: 1, list: (s: string) => (s === 'active' && log.on ? [{ id: 'mq02', current: raid }] : []), def: () => mq02, past: () => false, on: true };
   let region = 'telegraph_hill';
   /** Seconds of play that nobody need sit through. */
   const later = (s: number): void => void (a.state.save.playSeconds += s);

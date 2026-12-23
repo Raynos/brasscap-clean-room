@@ -1016,8 +1016,12 @@ function world(d: Dresser, cx: number, cz: number, fn: (m: MeshBuilder) => void)
   );
 }
 
-/** A post-and-two-rail guard from a to b (world points on the deck), with its collision. */
-function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER): void {
+/**
+ * A post-and-two-rail guard from a to b (world points on the deck), with its collision. `held`: nobody hops over it with
+ * the stick held, for these stand on stairs and landings up to a hundred metres high.
+ */
+function guard(d: Dresser, m: MeshBuilder, a: V3, b: V3, col: Col = TIMBER, held = true): void {
+  if (held) d.guard(a, b);
   const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
   const n = Math.max(1, Math.round(len / 1.7));
   for (let k = 0; k <= n; k++) {
@@ -2130,8 +2134,9 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
     for (let k = 0; k < 3; k++) m.blob(-0.3 + k * 0.3, LY + 0.36, ZPB - 0.16, 0.2, 0.26, 0.14, 6, 2, shade(0xb8a27a, 0.8 + 0.12 * k), 0);
     // raking struts behind the posts (no room for guys: the bunkhouse is at their backs)
     for (const sx of [-1, 1]) trod(m, [sx * 1.04, deck(LB0) + 2.7, ZPB], [sx * 1.25, gAt(sx * 1.25, ZPB + 2.2) - 0.3, ZPB + 2.2], 0.08, 0.08, TIMBER_LT);
-    // a cairn with rags, the ranch's own warning nailed to a stake
-    m.push().translate(-2.4, gAt(-2.4, LEN + 0.6), LEN + 0.6);
+    // a cairn with rags, the ranch's own warning nailed to a stake (well inside the rim's fence: from a cairn against it he
+    // jumped over)
+    m.push().translate(-2.4, gAt(-2.4, LEN + 2.6), LEN + 2.6);
     let y = 0;
     for (let k = 0; k < 6; k++) {
       const r = 0.42 - k * 0.055;
@@ -2212,7 +2217,7 @@ function longrope(d: Dresser, keep: KeepOut[]): void {
   for (const sx of [-1, 1]) d.solid(tx, tz, f.yaw, Y0, sx * 3.8, gAt(sx * 3.8, -12.6) + 0.2, -12.6, 0.7, 0.35, 0.5);
   d.solid(tx, tz, f.yaw, Y0, -3.15, gAt(-3.15, -2) + 0.5, -2, 0.45, 0.5, 0.9);
   {
-    const [cx, cz] = loc(f, -2.4, LEN + 0.6);
+    const [cx, cz] = loc(f, -2.4, LEN + 2.6);
     d.post(cx, g.heightAt(cx, cz), cz, 0.4, 0.9);
   }
   const kn = loc(f, 0, -5);
@@ -2412,8 +2417,6 @@ export function gangway(d: Dresser, a: V3, b: V3, hw = 0.75, rails: 'both' | 'no
         const oz = -ux * sx * (hw + 0.03);
         const [p, q]: [V3, V3] = [[a[0] + ox, a[1], a[2] + oz], [b[0] + ox, b[1], b[2] + oz]];
         guard(d, m, p, q);
-        // (and a guard's solid in it: these hang fifty metres up, and he hopped over the rail with the stick held)
-        d.guard(p, q);
       }
     }
   });
@@ -2429,7 +2432,7 @@ function edgeFence(d: Dresser, pts: [number, number][], col: Col = WOOD.grey): v
     for (let i = 0; i < pts.length - 1; i++) {
       const [ax, az] = pts[i]!;
       const [bx, bz] = pts[i + 1]!;
-      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col);
+      guard(d, m, [ax, g.heightAt(ax, az), az], [bx, g.heightAt(bx, bz), bz], col, false);
     }
   });
 }

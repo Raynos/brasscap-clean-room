@@ -81,7 +81,10 @@ describe.skipIf(!hasBake())('never stuck in the world as built', () => {
       expect(boot.indexOf('new Mission(g)')).toBeLessThan(placed);
       // and the RPG layer no longer places it as it is built (before them)
       const rpg = readFileSync(join(import.meta.dirname, 'rpg/rpg.ts'), 'utf8');
-      expect(rpg.match(/placeLoaded\(/g)?.length).toBe(1);
+      const from = rpg.indexOf('  placeSaved(): void {'), to = rpg.indexOf('\n  }\n', from);
+      const at = [...rpg.matchAll(/placeLoaded\(/g)].map((m) => m.index);
+      expect(at.length).toBeGreaterThan(0);
+      for (const i of at) expect(i > from && i < to).toBe(true);
     });
   });
 
