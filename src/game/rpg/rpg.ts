@@ -419,7 +419,8 @@ export class Rpg implements System {
   private talkKey: PointLight | null = null;
 
   talkTo(a: NpcActor, chained = false): void {
-    if (this.panels.isOpen) return;
+    // (nor in a scene: one that breaks in on a talk ends it, and the next job is not offered behind it)
+    if (this.panels.isOpen || input.heldBy('scene')) return;
     const g = this.game;
     const id = a.def.id;
     if (!chained) bus.emit('npc:talked', { npcId: id });
@@ -616,7 +617,7 @@ export class Rpg implements System {
     const full = mode !== null || this.panels.asking;
     if (full !== this.pausedByUs) {
       this.pausedByUs = full;
-      this.game.paused = full;
+      this.game.stop('panel', full);
       this.tags.setHidden(full);
     }
     if (this.lastMode === 'shop' && mode !== 'shop') this.autosave?.request();
