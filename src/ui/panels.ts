@@ -49,7 +49,7 @@ export interface PanelDeps {
   /** Who made the voices, under the sound settings. */
   voiceCredit?: string;
   /** "Save & Quit to title". Defaults to location.reload(). */
-  quit?: () => void;
+  quit?: () => string | void;
   /** "Unstuck": the nearest open ground, or pressed again soon after, the hitching post (game/unstuck.ts). */
   unstuck?: () => void;
   /** The chat log (src/game/rpg/chat.ts). */
@@ -1102,9 +1102,10 @@ export class Panels {
         this.deps.unstuck?.();
         return;
       case 'quit':
-        this.confirm('Save & quit to title?', 'Your progress is saved where you stand.', 'Quit', () => {
-          if (this.deps.quit) this.deps.quit();
-          else location.reload();
+        this.confirm('Save & quit to title?', 'Return to the title after saving your progress?', 'Quit', () => {
+          if (!this.deps.quit) return location.reload();
+          const warning = this.deps.quit();
+          if (warning) this.flash(warning, true);
         }, true);
         return;
 

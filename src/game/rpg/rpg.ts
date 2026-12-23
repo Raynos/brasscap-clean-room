@@ -314,8 +314,8 @@ export class Rpg implements System {
   }
 
   /** Write the save now (Save & Quit). */
-  saveNow(): void {
-    this.autosave?.flush(true);
+  saveNow(): string | null {
+    return this.autosave ? this.autosave.saveNow() : 'Saving is disabled in this session.';
   }
 
   /** Wipe the save and stop writing it (New game, just before the page reloads). */

@@ -2,11 +2,11 @@
 // (three for the drifter's own: one for each of the three), made on a Mac by
 // tools/voice/record.py. No file: the subtitle does the work alone.
 //
-// To change who made the voices, change the one line marked below. The credit
-// under Settings follows it.
+// The selection in voice-set.ts controls both Settings and the build check.
 import { audio } from '../audio';
 import RECORDED from './voiced.json';
 import { scriptLine } from './script';
+import { VOICE_SET } from './voice-set';
 
 /** One recording: its length, the words it says, and how loud it is, 0 to 1, LOUD_RATE times a second. */
 export interface Voiced {
@@ -17,18 +17,8 @@ export interface Voiced {
 export const LOUD_RATE = 20;
 export const VOICED: Readonly<Record<string, Voiced>> = RECORDED;
 
-const SETS = {
-  /** Apache 2.0: free for any use. It asks that machine speech be called that. */
-  voxcpm2: { dir: 'voice', credit: 'Voices are machine-made, from written descriptions, with VoxCPM2 by OpenBMB.' },
-  /** Not in this repo: see docs/v3/build/licences.md first. */
-  drama3: { dir: 'voice-drama3', credit: 'Voices are machine-made, from written descriptions. Built with Fish Audio.' },
-  none: { dir: '', credit: '' },
-} as const;
-
-/** THE SWITCH: whose voices the game has. */
-const SET: keyof typeof SETS = 'voxcpm2';
-
-export const VOICE_CREDIT: string = SETS[SET].credit;
+/** Shown under Settings, once there is a voice to credit. */
+export const VOICE_CREDIT: string = Object.keys(VOICED).length ? VOICE_SET.credit : '';
 
 const fileOf = (id: string, drifter: number): string => id.replace('.', '_') + (scriptLine(id).who === 'player' ? `-${drifter}` : '');
 
@@ -51,7 +41,7 @@ export function loudAt(id: string, drifter: number, t: number): number {
 
 /** The file for a line, or null if it has none. `drifter`: which of the three is being played. */
 export function voiceUrl(id: string, drifter: number): string | null {
-  const { dir } = SETS[SET];
+  const { dir } = VOICE_SET;
   return dir && voiceOf(id, drifter) ? `${import.meta.env.BASE_URL}${dir}/${fileOf(id, drifter)}.mp3` : null;
 }
 

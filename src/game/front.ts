@@ -149,13 +149,14 @@ function keep(): string {
 }
 
 /** Save, stop the world and show the front door ("Save & Quit to Title"). */
-export function quitToTitle(game: Game): void {
+export function quitToTitle(game: Game): string | void {
   if (card) return;
-  game.rpg.saveNow();
+  const warning = game.rpg.saveNow();
+  if (warning) return warning;
   game.rpg.panels.close();
   state = 'play';
   move(game, 'quit', true);
-  showTitle(game, { msg: 'Saved where you stood', hasSave: true }, (c) => choose(game, c, true));
+  showTitle(game, { msg: 'Progress saved', hasSave: true }, (c) => choose(game, c, true));
 }
 
 /** Once the game has loaded: the title, a new game's first minute, or straight to play. */

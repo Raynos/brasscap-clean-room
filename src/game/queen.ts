@@ -129,18 +129,19 @@ export class QueenHunt implements System {
     this.tunnels = spans(path.length, 4, (s) => under(s) > RAIL_Y + HUNT.wall);
   }
 
-  /** 0 = no hunt; 1 = she is to be driven off; 2 = she is to be finished. And how often she has been driven off. */
-  private stage(): [Stage, number] {
-    if (this.test) return [this.testOff >= 2 ? 2 : 1, Math.min(2, this.testOff)];
-    if (!this.g.state.getFlag(HUNT_FLAG)) return [0, 0];
+  private readonly room = { in: false, left: 0 };
+  private readonly stop = { speed: 0, on: false };
+
+  /** 0 = no hunt, 1 = drive her off, 2 = finish her. */
+  private stage(): Stage {
+    if (this.test) return this.testOff >= 2 ? 2 : 1;
+    if (!this.g.state.getFlag(HUNT_FLAG)) return 0;
     const q = this.g.rpg.quests;
-    const v = q.list('active').find((x) => x.id === 'mq13');
-    if (!v) return [0, 0];
-    const o = q.def('mq13')?.objectives[v.current];
-    if (!o) return [0, 0];
-    if (o.type === 'event' && o.key === 'queen:driven_off') return [1, v.objectives[v.current]?.count ?? 0];
-    if (o.type === 'kill') return [2, 2];
-    return [0, 0];
+    const i = q.objectiveIndex('mq13');
+    if (i < 0) return 0;
+    const o = q.def('mq13')?.objectives[i];
+    if (o?.type === 'event' && o.key === 'queen:driven_off') return 1;
+    return o?.type === 'kill' ? 2 : 0;
   }
 
   private spawn(drivenOff: number): void {
@@ -246,7 +247,7 @@ export class QueenHunt implements System {
       return;
     }
 
-    const [stage, drivenOff] = this.stage();
+    const stage = this.stage();
     const aboard = !!tr.riding && !g.state.dead;
     if (aboard) this.off = 0;
     else this.off += dt;
@@ -260,7 +261,7 @@ export class QueenHunt implements System {
     this.survey();
     if (!this.mob) {
       if (!aboard) return;
-      this.spawn(drivenOff);
+      this.spawn(stage === 2 ? 2 : this.test ? this.testOff : g.state.save.quests.mq13!.count);
       if (!this.mob) return;
     }
     const m = this.mob;
@@ -274,7 +275,10 @@ export class QueenHunt implements System {
     // (not while a blow is coming: its mark would creep along the roof after them)
     if (!m.busy) this.along += (want - this.along) * Math.min(1, dt * (m.mem.bore === 1 ? 4 : 1.2));
     const s = (((tr.s - this.along) % L) + L) % L;
-    const inTunnel = this.tunnels.some((t) => inSpan(t, s, L));
+    let inTunnel = false;
+    for (const tunnel of this.tunnels) {
+      if (inSpan(tunnel, s, L)) { inTunnel = true; break; }
+    }
 
     const last = stage === 2 || (m.mem.phase ?? 1) >= 3;
     if (this.underRock(m, car, s, last, dt)) return;
@@ -282,7 +286,7 @@ export class QueenHunt implements System {
     // ---- Sato's hand on the regulator
     if (last) {
       // run for the trestle, and stand on the middle of it
-      const st = standSpeed(s, this.trestles, L, HUNT.run);
+      const st = standSpeed(s, this.trestles, L, HUNT.run, this.stop);
       tr.hold('queen', st.speed);
       if (st.on && tr.speed < 0.6 && !this.stood) {
         this.stood = true;
@@ -324,7 +328,7 @@ export class QueenHunt implements System {
       if (up) {
         g.cam.shake(0.5);
         _v.set(x, this.gy + 0.5, z);
-        for (let i = 0; i < 5; i++) g.vfx.poof(_w.copy(_v).add(_v.clone().set((Math.random() - 0.5) * 7, Math.random() * 3, (Math.random() - 0.5) * 7)), [0.9, 0.6, 0.4], 3);
+        for (let i = 0; i < 5; i++) g.vfx.poof(_w.set((Math.random() - 0.5) * 7, Math.random() * 3, (Math.random() - 0.5) * 7).add(_v), [0.9, 0.6, 0.4], 3);
       }
     }
     if (up) {
@@ -357,7 +361,7 @@ export class QueenHunt implements System {
     if (!(foe instanceof QueenFoe)) return false;
     const mem = m.mem;
     const L = tr.path.length;
-    const room = boreRoom(this.tunnels, s, L);
+    const room = boreRoom(this.tunnels, s, L, this.room);
     if (mem.bore !== 1) {
       // (in the last of it too, while Sato runs for the trestle: the whole tunnel with nothing in it is no fight)
       if (this.stood || !room.in || !m.burrowed || m.busy || mem.off === 1 || mem.off === 2 || !tr.riding) return false;

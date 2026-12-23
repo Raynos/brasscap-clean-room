@@ -43,6 +43,8 @@ const NEAR = 9;
 /** Half a hat brim. */
 const HAT = 0.3;
 
+const vacant = new THREE.Object3D();
+const empty: readonly THREE.Material[] = [];
 const _v = new THREE.Vector3();
 const _p: number[] = [0, 0, 0, 0, 0, 0];
 const _q: number[] = [0, 0, 0, 0, 0, 0];
@@ -87,7 +89,13 @@ export class BodyLens {
     if (this.gathered === g.frames && this.from.distanceToSquared(lens) < 0.25) return out;
     this.gathered = g.frames;
     this.from.copy(lens);
-    this.rows.push(...out);
+    // A row left over from a crowded fight can sit in the pool for hours.
+    for (const w of out) {
+      w.root = vacant;
+      w.mats = empty;
+      w.body = null;
+      this.rows.push(w);
+    }
     out.length = 0;
     const near = (x: number, z: number) => Math.abs(x - lens.x) < NEAR && Math.abs(z - lens.z) < NEAR;
     const rpg = g.rpg;
