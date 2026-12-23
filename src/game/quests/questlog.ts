@@ -21,7 +21,9 @@ import { ACTIVITIES } from '../data/activities';
 import { POIS, type Poi } from '../../world/pois';
 import { questRewardXp } from '../rules/leveling';
 import type { PlayerState } from '../rules/player-state';
-import { BOSS_QUEST_ITEMS } from './boss-items';
+import { DUELS } from '../duel-logic';
+import { BOSS_GATES, BOSS_QUEST_ITEMS } from './boss-items';
+import { markFor, type MarkWorld } from './marks';
 import type {
   Conversation,
   IQuestLog,
@@ -442,6 +444,8 @@ export class QuestLog implements IQuestLog {
     bus.emit('banner', { title: def.name, sub: def.kind === 'bounty' ? 'Bounty claimed' : 'Quest complete' });
     this.scripts(def.onComplete);
     this.restoreBossItems();
+    // (a boss just shut away for good may be the last thing a poster was waiting for)
+    for (const id of this.activeIds()) this.settle(id);
     this.autoAccept();
     return true;
   }
@@ -593,7 +597,9 @@ export class QuestLog implements IQuestLog {
       } else if (o.type === 'reach') {
         if (!this.lastPos || !this.near(o.poi, o.radius, this.lastPos)) return;
       } else if (o.type === 'kill') {
-        if (!this.state.getFlag(aheadFlag(id, e.objective))) return;
+        if (!this.state.getFlag(aheadFlag(id, e.objective)) && !(o.count === 1 && this.spent(o.enemy))) return;
+      } else if (o.type === 'event' && o.event === 'duel:finished' && o.key) {
+        if (!this.state.getFlag(`duel:done:${o.key}`)) return;
       } else {
         return;
       }
@@ -607,6 +613,19 @@ export class QuestLog implements IQuestLog {
   }
 
   private near(poiId: string, radius: number | undefined, pos: V3): boolean {
+  /**
+   * Dead for good: a duel won, or a boss the story has shut away. A poster for
+   * one of these (given up, and taken again after the kill) is settled when it
+   * is taken, or it would hang there for ever.
+   */
+  private spent(enemy: string | readonly string[]): boolean {
+    return [enemy].flat().every((id) => {
+      const duel = DUELS.find((d) => d.enemy === id);
+      const gate = BOSS_GATES.get(id as string);
+      return (!!duel && !!this.state.getFlag(`duel:done:${duel.id}`)) || (!!gate && !!this.state.getFlag(gate));
+    });
+  }
+
     const p = POI_BY_ID.get(poiId);
     if (!p) return false;
     const r = radius ?? REACH_RADIUS;
