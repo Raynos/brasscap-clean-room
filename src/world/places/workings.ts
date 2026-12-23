@@ -54,7 +54,7 @@ function kinds(d: Dresser): void {
     false,
     110,
     undefined,
-    { made: 'mine_set', reach: [9, 26] },
+    { reach: [9, 26] },
   );
   // cribbing round a shaft: a square of timbers wedged against the rock
   d.kind(
