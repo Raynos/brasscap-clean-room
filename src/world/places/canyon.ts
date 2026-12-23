@@ -12,10 +12,12 @@ import { trackPath } from '../layout';
 import { nearestTrackS, trackFrame, type Railroad } from '../rail';
 import type { KeepOut } from '../scatter';
 import { building } from './frontier';
-import { WOOD, barrel, bench, crate, lampPost, lanternBody, waterTower } from '../props/town';
+import { WOOD, barrel, bench, crate, lampPost, lanternBody, made, waterTower } from '../props/town';
 
 /** The Long Drop's shaft of air: where the cage hangs, and its two stops (floor heights). */
 export const LONG_DROP = { x: 258, z: 187, top: 250.42, bottom: 22.6 };
+/** Its wheel and its winding drum: their axles, from the cage's axis and the top landing's floor, and how far out the rope lies. */
+export const WINDING = { wheel: { y: 7.2, z: -0.95, r: 0.95 }, drum: { y: 1.03, z: -33.2, r: 0.755 } } as const;
 
 /** Down in the canyon's shade a lamp is the brightest thing there is: it throws further than one on the mesa in the sun. */
 const DEEP_LAMP = 20;
@@ -356,30 +358,29 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
 
       // ---- the headframe at the tip: a gallows over the cage, the sheave in its jaws
       const HH = 6.2;
+      // (dark, as the pier is: seen from town it has the red wall behind it, and red timber was lost there)
+      const gallows = made(m, 'lift_gallows', 0, DT, CAGE, 0, undefined, [0.5, 0.46, 0.5]);
       for (const sx of [-1, 1]) {
-        tbox(m, sx * 1.55, DT + HH / 2, TIP - 0.2, 0.3, HH, 0.3, TIMBER);
-        tbox(m, sx * 1.55, DT + HH / 2, TIP - 2.6, 0.26, HH, 0.26, TIMBER);
-        // the jib reaching out over the cage, and its brace
-        tbox(m, sx * 1.2, DT + HH, CAGE - 1.2, 0.3, 0.36, 6.2, shade(TIMBER, 1.1));
-        trod(m, [sx * 1.55, DT + 2.8, TIP - 0.2], [sx * 1.2, DT + HH - 0.2, CAGE + 1.5], 0.12, 0.12, shade(TIMBER, 0.85));
-        trod(m, [sx * 1.55, DT + 3.4, TIP - 2.6], [sx * 1.55, DT + HH - 0.3, TIP - 0.2], 0.09, 0.09, shade(TIMBER, 0.85));
         // stays from the mast to the jib's nose
-        m.rod([sx * 0.2, MH, 0.6], [sx * 1.2, DT + HH + 0.2, CAGE + 1.7], 0.03, 0.03, 4, IRON, 0.4);
+        m.rod([sx * 0.2, MH, 0.6], [sx * 1.2, DT + HH + 0.24, CAGE + 1.7], 0.03, 0.03, 4, IRON, 0.4);
         // guide wires all the way to the canyon floor
         m.rod([sx * 1.32, DT + HH - 0.2, CAGE], [sx * 1.32, LONG_DROP.bottom - ry - 0.5, CAGE], 0.03, 0.03, 4, IRON, 0.4);
+        if (gallows) continue;
+        tbox(m, sx * 1.55, DT + HH / 2, TIP - 0.2, 0.3, HH, 0.3, TIMBER);
+        tbox(m, sx * 1.55, DT + HH / 2, TIP - 2.6, 0.26, HH, 0.26, TIMBER);
+        tbox(m, sx * 1.2, DT + HH, CAGE - 1.2, 0.3, 0.36, 6.2, shade(TIMBER, 1.1));
+        trod(m, [sx * 1.55, DT + 2.8, TIP - 0.2], [sx * 1.2, DT + HH - 0.2, CAGE + 1.5], 0.12, 0.12, shade(TIMBER, 0.85));
       }
-      tbox(m, 0, DT + HH, TIP - 0.2, 3.4, 0.3, 0.3, TIMBER);
-      tbox(m, 0, DT + HH, TIP - 2.6, 3.4, 0.26, 0.26, TIMBER);
-      tbox(m, 0, DT + HH + 0.05, CAGE + 1.7, 2.7, 0.3, 0.3, TIMBER);
-      // the sheave
-      m.push().translate(0, DT + HH + 0.55, CAGE).rotate(0, 0, Math.PI / 2);
-      m.cyl(0, -0.1, 0.1, 0, 1.0, 1.0, 14, IRON, 0.5);
-      m.cyl(0, -0.16, 0.16, 0, 0.82, 0.82, 14, 0x4a2a22, 0.2);
-      m.cyl(0, -0.5, 0.5, 0, 0.12, 0.12, 6, IRON, 0.5);
-      m.pop();
-      for (const sx of [-1, 1]) m.box(sx * 0.5, DT + HH + 0.4, CAGE, 0.14, 0.7, 0.5, IRON, 0.3);
-      // the hoist rope running back along the jib to the winding drum on the rim
-      m.rod([0, DT + HH + 1.5, CAGE - 0.3], [0, 1.6, -5.2], 0.03, 0.03, 4, 0x8a7a5a, 0);
+      if (!gallows) for (const z of [TIP - 0.2, TIP - 2.6, CAGE + 1.7]) tbox(m, 0, DT + HH, z, 3.0, 0.28, 0.28, TIMBER);
+      // the hoist rope: over the wheel (game/rides.ts turns it, and the drum), then back to the drum on the rim
+      const { wheel, drum } = WINDING;
+      const R = wheel.r + 0.02;
+      const at = (y: number, z: number): [number, number, number] => [0, DT + y, CAGE + z];
+      const run: [number, number, number][] = [];
+      for (let i = 0; i <= 8; i++) run.push(at(wheel.y + R * Math.sin((i / 8) * 1.76), wheel.z + R * Math.cos((i / 8) * 1.76)));
+      const [y0, z0] = [run[8]![1] - DT, run[8]![2] - CAGE];
+      for (let i = 1; i <= 6; i++) run.push(at(y0 + ((drum.y + 0.98 * drum.r - y0) * i) / 6 - 0.3 * 4 * (i / 6) * (1 - i / 6), z0 + ((drum.z - 0.19 * drum.r - z0) * i) / 6));
+      for (let i = 1; i < run.length; i++) m.rod(run[i - 1]!, run[i]!, 0.022, 0.022, 4, 0x6e5a3e, 0);
       // lamps at the root and under the headframe
       lampPost(d, m.push().translate(-1.9, 0, -2.4), 0, 0, true, DEEP_LAMP), m.pop();
       lanternBody(m, 0, DT + HH - 0.6, TIP - 1.4, true, 0.06, 1.5);
@@ -394,21 +395,14 @@ export function buildLongDrop(d: Dresser, keep: KeepOut[]): void {
 
       // ---- the winding engine: a drum on a timber bed, a boiler beside it
       m.push().translate(0, 0, -6.2);
-      m.box(0, 0.25, 0, 3.6, 0.5, 2.6, 0x6b5a4c, 0);
-      m.push().translate(0, 1.45, 0).rotate(0, 0, Math.PI / 2);
-      m.cyl(0, -1.0, 1.0, 0, 0.75, 0.75, 12, 0x8a7a5a, 0);
-      m.cyl(0, -1.12, -1.0, 0, 1.05, 1.05, 12, IRON, 0.4);
-      m.cyl(0, 1.0, 1.12, 0, 1.05, 1.05, 12, IRON, 0.4);
-      m.pop();
-      for (const sx of [-1, 1]) tbox(m, sx * 1.3, 1.0, 0, 0.3, 1.2, 0.9, TIMBER);
-      m.push().translate(3.2, 0, 0.2);
-      m.cyl(0, 0.4, 2.6, 0, 0.8, 0.8, 10, IRON, 0.5);
-      m.cyl(0, 2.6, 2.95, 0, 0.8, 0.5, 10, IRON, 0.5);
-      m.cyl(0, 2.9, 5.2, 0, 0.2, 0.18, 6, IRON, 0.4);
-      m.box(0, 1.0, 0.82, 0.5, 0.4, 0.06, [5, 2.2, 0.6], 0);
-      m.cyl(0, 1.3, 1.36, 0, 0.83, 0.83, 10, 0xb8893a, 0.55);
-      m.cyl(0, 2.2, 2.26, 0, 0.83, 0.83, 10, 0xb8893a, 0.55);
-      m.pop();
+      if (!made(m, 'lift_engine', 0, 0, 0, 0)) {
+        m.box(0, 0.25, 0, 3.6, 0.5, 2.6, 0x6b5a4c, 0);
+        for (const sx of [-1, 1]) tbox(m, sx * 1.3, 1.0, 0, 0.3, 1.2, 0.9, TIMBER);
+      }
+      if (!made(m, 'lift_boiler', 3.2, 0, 0.2, 0)) {
+        m.cyl(3.2, 0.4, 2.6, 0.2, 0.8, 0.8, 10, IRON, 0.5);
+        m.cyl(3.2, 2.6, 5.2, 0.2, 0.3, 0.18, 6, IRON, 0.4);
+      }
       m.pop();
     },
     ry,
