@@ -106,6 +106,17 @@ function rehearsal(id: string, landed = false) {
         d.tap();
       }
       if (how === 'watch') {
+        // Allow for an entire packed person and their shadow, even
+        // when this offline rehearsal has only the fallback body.
+        const actor = cast.get('pim');
+        if (actor?.root.visible) {
+          actor.root.visible = false;
+          const setOnly = cost(scene);
+          actor.root.visible = true;
+          const body = d.t < def.shots[2]!.t ? 45_000 : 15_000;
+          expect(setOnly.triangles + body + 2_500).toBeLessThanOrEqual(60_000);
+          expect(setOnly.draws + 4).toBeLessThanOrEqual(15);
+        }
         const { triangles, draws } = cost(scene);
         maxTris = Math.max(maxTris, triangles);
         maxDraws = Math.max(maxDraws, draws);
