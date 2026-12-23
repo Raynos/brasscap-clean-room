@@ -27,17 +27,17 @@ const CASES = [
   ['4x, workers slowed too', RUNS, ['--workers']],
   ['1.6 Mbit/s, quick tap', RUNS, ['--net=1.6']],
   ['1.6 Mbit/s, after 15 s', RUNS, ['--net=1.6', '--wait=15']],
-  ['1.6 Mbit/s, workers too', 1, ['--net=1.6', '--workers']],
+  ['1.6 Mbit/s, workers', 1, ['--net=1.6', '--workers']],
 ];
-const L = ['| Simulated phone         | Wait, ms | Opened | Spread | Runs | Load     | Idle |',
-  '|-------------------------|---------:|-------:|-------:|-----:|----------|-----:|'];
+const L = ['| Simulated phone        | Wait, ms | Opened | Spread | Runs | Load     | Idle |',
+  '|------------------------|---------:|-------:|-------:|-----:|----------|-----:|'];
 let mb = 0;
 for (const [i, [name, times, a]] of CASES.entries()) {
   const free = idle(), tag = `quiet_${TAG}_${i}`;
   run('phone.mjs', 'load', `--times=${times}`, `--tag=${tag}`, ...a);
   const r = JSON.parse(readFileSync(join(OUT, 'phone.json'), 'utf8'))['load_' + tag][0], w = r.waits.map((x) => x[0]);
   mb = r.gzipMb;
-  const cells = [name.padEnd(23), String(r.middle.waitMs).padStart(8), ((r.middle.playableMs / 1000).toFixed(1) + ' s').padStart(6), String(Math.max(...w) - Math.min(...w)).padStart(6), String(w.length).padStart(4), (r.waits[0][1] + ' to ' + r.waits.at(-1)[2]).padEnd(8), (Math.round(free) + '%').padStart(4)];
+  const cells = [name.padEnd(22), String(r.middle.waitMs).padStart(8), ((r.middle.playableMs / 1000).toFixed(1) + ' s').padStart(6), String(Math.max(...w) - Math.min(...w)).padStart(6), String(w.length).padStart(4), (r.waits[0][1] + ' to ' + r.waits.at(-1)[2]).padEnd(8), (Math.round(free) + '%').padStart(4)];
   L.push('| ' + cells.join(' | ') + ' |');
   console.log(L.at(-1));
 }
