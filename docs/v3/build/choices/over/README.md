@@ -21,11 +21,25 @@ Keep the stepped skyline against the rose sky and the drifter’s silhouette.
 Keep the well’s thin iron triangle over turquoise water and the grave spacing.
 
 1. Cover half the nave wall in bone plaster #efbe8b over 35 × 15 cm red brick.
-2. Frame the centre breach with a 1.6 m brick arch missing 50 cm of its crown.
-3. Hang a 65 cm bronze bell in a 1 m recess under the tower cross on the left.
+2. Curve brick round the 1.3 m far window and leave 50 cm out of the crown.
+3. Hang a 65 cm bronze bell in a 1 m recess under the left gable cross.
 4. Run a worn 55 cm indigo band #584962 along the wall foot and into shade.
 5. Cut one 35 cm sun stripe through the gap toward the right graves on the dirt.
 6. Nest 45 cm blue agaves in loose brick at the left pier and right wall foot.
 
-Keep the playable opening and altar behind the arch. The paint hides the altar.
-Use the existing sun for the stripe. The floor needs no second light.
+The paint merges the near breach and far window. Keep the low south wall,
+pews and east altar in place. The gable bell is small. The Brass Bell stays
+in the east tower. Use the existing sun for the stripe.
+
+## [Camp](camp.jpg)
+
+Keep the lanterns against the dark stakes and the narrow sunlit cliff slot.
+
+1. Bank 1–3 m tilted red slabs behind the right stakes, smaller chips below.
+2. Sink the stockade into a 25 cm dirt bank with 40 cm sage and yucca clumps.
+3. Bevel stake tips unevenly and vary log faces from cedar to #432d39 plum.
+4. Lash a 15 cm cross rail to every sixth log, clear of the projecting spikes.
+5. Set a 45 cm stump, split wood and pale chips left of the worn footpath.
+6. Hang a 70 cm red hand pennant on the tower rail beside a rolled bedroll.
+
+The painting drops some outer spikes. Keep the original defensive line.
