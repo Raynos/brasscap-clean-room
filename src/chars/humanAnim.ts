@@ -1,6 +1,7 @@
 // Procedural animation for people: a locomotion cycle driven by speed, air
 // and landing poses, aiming, authored key-pose clips (attacks, rolls, deaths)
 // layered on top, plus cloth springs. No baked animation data anywhere.
+import { protect, fold, type Impact } from './impact';
 import { HIT_CLIPS } from './hitClips';
 import type { FightPose } from './fightPose';
 import { Acting, ACTING_CLIPS } from './acting';
@@ -608,6 +609,8 @@ const _fu = new THREE.Vector3();
 export type Carry = 'none' | 'blade' | 'heavy' | 'pistol' | 'rifle';
 
 interface Playing {
+  impact?: Impact;
+  folded?: boolean;
   fadeIn?: number;
   clip: Clip;
   name: string;
@@ -935,7 +938,7 @@ export class HumanAnim {
   }
 
   /** Start a clip. Returns its duration in seconds (at the given speed). */
-  play(name: string, opts: { speed?: number; fadeIn?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
+  play(name: string, opts: { impact?: Impact; folded?: boolean; speed?: number; fadeIn?: number; onEvent?: (name: string) => void; exclusive?: boolean; mirror?: boolean; gain?: number; land?: { at: number; hit: number; draw?: number } } = {}): number {
     const clip = CLIPS[name];
     if (!clip) return 0;
     if (this.acting && (opts.exclusive !== false || ACTING_CLIPS[name])) this.stop(this.acting.name);
@@ -951,7 +954,7 @@ export class HumanAnim {
       for (const p of this.playing) if (!p.clip.def.loop || p.name === name) p.done = true;
     }
     if (SEAT_CLIPS[name]) for (const p of this.playing) if (SEAT_CLIPS[p.name]) p.done = true;
-    this.playing.push({ clip, name, time: 0, speed: opts.speed ?? 1, weight: (opts.fadeIn ?? clip.def.fadeIn) === 0 ? 1 : 0, fadeIn: opts.fadeIn, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1, land: opts.land, clock: 0 });
+    this.playing.push({ clip, name, impact: opts.impact, folded: opts.folded, time: 0, speed: opts.speed ?? 1, weight: (opts.fadeIn ?? clip.def.fadeIn) === 0 ? 1 : 0, fadeIn: opts.fadeIn, done: false, fired: 0, onEvent: opts.onEvent, mirror, gain: opts.gain ?? 1, land: opts.land, clock: 0 });
     return clip.def.dur / (opts.speed ?? 1);
   }
 
@@ -1425,6 +1428,8 @@ export class HumanAnim {
         off.fill(0, 0, B.coatB * 3);
       }
       sample(p.clip, u, rot, off, w, upperOnly, p.mirror, legK);
+      if (p.impact) protect(rig, p.impact, u, w);
+      if (p.folded) fold(rig, p.mirror, u*w);
       if (this.acting?.name === p.name) this.acting.update(def.loop ? u * def.dur : p.time);
       const coach = this.acting?.name === p.name ? this.acting.chair : undefined;
       if (coach || SEAT_CLIPS[p.name]) {

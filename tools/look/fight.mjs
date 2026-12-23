@@ -23,6 +23,7 @@ const shots={
   vents:[boss(bess,'steam'),boss(crowe,'steam'),boss(crowe,'rocks',1.4)],
   blades:[boss(bess,'slash'),boss(crowe,'heavy',1.2),boss(crowe,'slash')],
   stance:[deacon,bess,hobb,crowe].map(id=>take(id,'walk',walk)),
+  flinches:[take(rust,'arm',hit),take(rifle,'leg',hit),take(gun,'head',hit)],
   impacts:['head','arm','chest','leg'].map(zone=>take(gun,zone,hit)),
   ground:[take(gun,'slope',fall),take(rifle,'step',fall),take(rust,'edge',fall)],
   gang:[take(rifle,'cover',pause),take(gun,'reload',pause),take(rust,'retreat',pause)],
@@ -102,7 +103,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
       const r=reactionOf('flinch',{left:1.57,right:-1.57,back:Math.PI}[act],true);
       anim.play(r.clip,{mirror:r.mirror});
     }
-    if(['head','arm','chest','leg'].includes(act))body.flinch(.82,0,act);
+    if(['head','arm','chest','leg'].includes(act))body.flinch(.82,0,baseline?undefined:{site:act,left:false});
     if(act==='stagger')body.stagger(1.57);
     if(floor)body.die({slope:0,step:Math.PI,edge:1.57}[act]);
     if(['heavy','slam','slash','coals','throw','charge','shot','fan'].includes(act)){
@@ -154,7 +155,7 @@ function studio(A,M,build,lit,HumanAnim,models,HumanBody,enemies,BodyDraw,buildW
   const ctx=sheet.getContext('2d');
   window.board=(name,rows)=>{
     release=name.startsWith('release');
-    profile=name.startsWith('profile');
+    profile=name.startsWith('profile')||name.startsWith('flinches');
     baseline=name.endsWith('before');
     sheet.width=8*166;sheet.height=rows*380+44;
     ctx.fillStyle='#1c1715';ctx.fillRect(0,0,sheet.width,sheet.height);
