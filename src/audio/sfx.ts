@@ -1064,6 +1064,22 @@ const R: Record<SfxName, Recipe> = {
     body(S, 820, 0.03, 0.8, 0.004);
     S.metal({ t: 0.004, f: 1450, r: [1, 2.3, 3.8], amp: 0.12, d: 0.13 });
   },
+  // aboard: a set of points, 0.44 seconds from the lever's weight to the blades home against the rail, and the signal's arm
+  // after them; and somebody pulled up by the wrist: the grip, a sleeve, a coat
+  points: (S) => {
+    creak(S, 0, 0.3, 52, 0.3);
+    S.nz({ t: 0.1, k: 'pink', ft: 'bandpass', f: 900, f1: 1900, fd: 0.32, q: 2.2, a: 0.1, h: 0.16, d: 0.06, amp: 0.4 });
+    S.metal({ t: 0.44, f: 310, r: [1, 2.3, 3.9, 6.1], amp: 0.32, d: 0.5, click: 0.8 });
+    body(S, 520, 0.06, 1.1, 0.44);
+    S.metal({ t: 0.56, f: 740, r: [1, 2.4, 4.4], amp: 0.12, d: 0.22, click: 0.5 });
+    body(S, 880, 0.04, 0.4, 0.56);
+  },
+  hauled: (S) => {
+    body(S, 620, 0.04, 0.6);
+    S.nz({ t: 0.03, k: 'pink', ft: 'bandpass', f: 800, f1: 1700, fd: 0.3, q: 0.9, a: 0.16, h: 0.08, d: 0.16, amp: 0.55 });
+    S.nz({ t: 0.26, k: 'pink', ft: 'bandpass', f: 520, f1: 900, q: 0.8, a: 0.08, h: 0.1, d: 0.2, amp: 0.5 });
+    for (let i = 0; i < 9; i++) click(S, 0.08 + i * 0.045 + S.r(0, 0.02), S.r(1200, 2200), 0.16, 0.01);
+  },
   // she rises: the rails feel her first; the river lifts, for 1.32 seconds; it breaks; and comes down off her in sheets
   rails: (S) => {
     S.tone({ f: 58, f1: 66, a: 0.6, h: 0.9, d: 0.9, amp: 0.3 });
@@ -1287,7 +1303,7 @@ const META: Partial<Record<SfxName, Meta>> = {
   firebox: STAGE, shovel: STAGE, coal: STAGE, cigar: STAGE, fuse_run: STAGE, cage: { ...STAGE, send: 0.3 },
   drain: { ...STAGE, send: 0.4 }, bail: { ...STAGE, send: 0.4 }, deep_breath: { ...STAGE, send: 0.8 },
   gasp: { ...STAGE, send: 0.5 }, skid: { ...STAGE, send: 0.4 }, grit: { ...STAGE, send: 0.5 },
-  steam_shut: { ...STAGE, send: 0.3 }, ratchet: { ...STAGE, send: 0.6 },
+  steam_shut: { ...STAGE, send: 0.3 }, ratchet: { ...STAGE, send: 0.6 }, points: { ...STAGE, send: 0.5 }, hauled: { ...STAGE, send: 0.2 },
   rails: STAGE, swell: STAGE, breach: { ...STAGE, send: 0.6, duck: 0.4 }, sheets: { ...STAGE, send: 0.3 },
   beams: { ...STAGE, send: 0.4 }, wave: { ...STAGE, send: 0.2 },
   ui_click: UI, ui_open: UI, ui_close: UI, ui_equip: UI, ui_error: UI,
