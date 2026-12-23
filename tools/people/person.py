@@ -15,6 +15,7 @@ from PIL import Image
 from scipy.spatial import cKDTree
 
 import base_planes
+import boss_clothes
 import coat
 import gear as wardrobe
 import hair
@@ -222,6 +223,13 @@ AFAR = ('blinkL', 'blinkR', 'jaw', 'close', 'smileL', 'smileR', 'browUp', 'browD
 def write(f, p, kind, moves=True, small=5e-5):
     p = real(p)
     n = p.N / (np.linalg.norm(p.N, axis=1, keepdims=True) + 1e-9)
+    if kind == 'flesh':
+        # On the turned edge inside a shut mouth two opposite faces can
+        # cancel exactly. Continue the nearest lip normal across that point.
+        missing = np.linalg.norm(n, axis=1) < .95
+        if missing.any():
+            _, at = cKDTree(p.P[~missing]).query(p.P[missing])
+            n[missing] = n[~missing][at]
     at = dict(position=f.scaled(p.P), normal=f.put(np.round(np.c_[n, 0 * n[:, 0]] * 127), 'i8', norm=True), uv=f.put(np.round(np.clip(p.U / SPAN[kind], -1, 1) * 32767), 'i16', norm=True))
     if kind == 'flesh':
         at['part'] = f.unit(p.more['part'])
@@ -303,6 +311,7 @@ def drifter(t, c, level):
 OUTFITS = dict(sheriff=sheriff, drifter=drifter, amos=town.amos, sam=town.sam, wen=town.wen, bess=town.bess, sato=town.sato, jim=jim.jim)
 OUTFITS.update(heroes.OUTFITS)
 OUTFITS.update(quest.OUTFITS)
+OUTFITS.update(deacon=boss_clothes.deacon, hobb=boss_clothes.hobb)
 OUTFITS["pim"] = canary.pim
 heads.CAPS.add("canary")
 heads.STYLES["canary"] = canary.cap
@@ -444,11 +453,15 @@ def main(person, kind, work, out):
         for q, fine in zip(felt[:2], (1., .5)):  # (far off it is less than a pixel)
             q += [made(p['P'], p['T'], p['N'], p['U'], p['c'], p['weave'], p['rough'], np.where(p['on hat'][:, None], bone((HAT, 1)), bone((4, 1)))) for p in heads.hat_cord(skull, hexa(int(who['cord'], 16)), fine)]
     if gear or who.get('spectacles'):
-        for fine in (1., .5, .25):
+        for level, fine in enumerate((1., .5, .25)):
             worn, cap = [], heads.STYLES[gear](skull, hexa(int(who['colours']['hat'], 16)), hexa(int(who['colours']['band'], 16)), fine) if gear else []
             if who.get('spectacles') and fine > .25:  # (a wire that thin is less than a pixel, far off)
-                worn = heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine)
-            felt.append([made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((b_, 1)), metal=q['metal']) for b_, qs in ((HAT if gear in heads.CAPS else 4, cap), (4, worn)) for q in qs])
+                worn = heads.spectacles(info, hexa(int(who['spectacles'], 16)), fine, crack=not hatted)
+            # Spectacles stay on the head when the hat comes off. Append to this
+            # distance's pieces, even if a brim already supplied all three levels.
+            if len(felt) <= level:
+                felt.append([])
+            felt[level].extend(made(q['P'], q['T'], q['N'], q['U'], q['c'], q['weave'], q['rough'], bone((b_, 1)), metal=q['metal']) for b_, qs in ((HAT if gear in heads.CAPS else 4, cap), (4, worn)) for q in qs)
     # --- how open to the sky each place about the head is
     neck = Piece(f.P * size / 1000 + EYES, f.T, f.N)
     neck = take(neck, (neck.P[:, 1] < 1.60) & (np.hypot(neck.P[:, 0], neck.P[:, 2] + .01) < .085))
