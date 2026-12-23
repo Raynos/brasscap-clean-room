@@ -319,7 +319,7 @@ def main(person, kind, work, out):
         s2 = Solid([(P, T), (worn.P, worn.T)], cell=.011, room=.7)
         bare.more['part'][:, 1] = s2.open(bare.P, bare.N) ** .6
         bare.more['part'][:, 2] = .25
-        worn.more['color'][:, 3] = s2.open(worn.P, worn.N, off=1.5) ** .8
+        worn.more['color'][:, 3] = np.maximum(.42, s2.open(worn.P, worn.N, off=1.5) ** .8)  # (never black: a point under a collar would draw its dark out into the open)
         name = ('near', 'mid', 'far')[level]
         n = levels[level]
         if level == 0:
