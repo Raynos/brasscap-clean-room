@@ -8,8 +8,10 @@ import type { WeaponClass } from '../game/defs';
 import { makeLit } from '../render/lit';
 import { MeshBuilder, shade, type Col } from './build';
 import type { Humanoid } from './humanoid';
+import { addFittings } from './fittings';
 
 export interface WeaponModel {
+  fittings?: number;
   cls: WeaponClass;
   mesh: THREE.Mesh;
   /** Where shots leave (guns) or the far end of the striking edge (melee). */
@@ -357,7 +359,7 @@ function lariat(m: MeshBuilder): { tip: number } {
 }
 
 /** Build a weapon. `accent` recolours the brass (rarer guns wear silver or gold). */
-export function buildWeapon(cls: WeaponClass, accent: number = BRASS): WeaponModel {
+export function buildWeapon(cls: WeaponClass, accent: number = BRASS, fittings = 0): WeaponModel {
   const m = new MeshBuilder();
   let tip = new THREE.Vector3(0, 0.04, 0.3);
   let base = new THREE.Vector3();
@@ -427,9 +429,10 @@ export function buildWeapon(cls: WeaponClass, accent: number = BRASS): WeaponMod
       break;
     }
   }
+  if (fittings) addFittings(m, cls, fittings);
   const mesh = new THREE.Mesh(m.geometry(), weaponMaterial());
   mesh.frustumCulled = false;
-  return { cls, mesh, tip, base, support, twoHanded, ranged };
+  return { cls, mesh, tip, base, support, twoHanded, ranged, fittings };
 }
 
 const _basis = new THREE.Matrix4();
@@ -454,15 +457,15 @@ export function slingPose(w: WeaponModel): void {
  * past the left shoulder (null clears it). It is one more small mesh, so this
  * is for the player, not for a crowd.
  */
-export function stowOnBack(h: Humanoid, cls: WeaponClass | null): void {
+export function stowOnBack(h: Humanoid, cls: WeaponClass | null, fittings = 0): void {
   const old = h.stowed;
   if (old) {
-    if (old.cls === cls) return;
+    if (old.cls === cls && old.fittings === fittings) return;
     disposeTree(old.mesh, []);
     h.stowed = undefined;
   }
   if (!cls) return;
-  const w = buildWeapon(cls);
+  const w = buildWeapon(cls, undefined, fittings);
   slingPose(w);
   w.mesh.layers.mask = h.mesh.layers.mask;
   h.sockets.back.add(w.mesh);
