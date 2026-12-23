@@ -4,6 +4,7 @@
 //   node tools/look/foe-fight.mjs duel elite_dandy_jim out               the duel on Main Street, won: every frame about the hit
 // The foes are struck with real blows; whoever still stands at a third of the film is felled. The dead lie six seconds and sink for three.
 //   node tools/look/foe-fight.mjs group tin_bruiser,tin_shotgunner,... out     a whole camp on Main Street: each is staggered, knocked flat, gets up and is killed, in turn; what they cost is counted
+//   node tools/look/foe-fight.mjs bess boss_bess out                      Boiler Bess on the tender of the moving train
 // LENS=1 puts the first foe between the lens and the drifter instead, to see that body thin out.
 // Writes <out>.mp4 and <out>.jpg. Needs the dev server up (BASE_URL, default http://127.0.0.1:5303/). SECS: how long (default 15).
 import { execFileSync } from 'node:child_process';
@@ -53,6 +54,17 @@ try {
         window.STAND=st;window.FIRST=st.body;
         g.duels.start(st.def.id);
         return;
+      }
+      if(place==='bess'){
+        // (on the tender of the moving train, a few steps from her)
+        A.story('mq08',11,{take:true});A.trainAt(60);await M.frames(3);await A.onRoof(M,1,-2.6,0);
+        const her=()=>g.mobs.list.find(m=>m.def.id==='boss_bess');
+        for(let i=0;i<1200&&her()?.body.human?.constructor.name!=='Folk';i++)await M.frames(1);
+        const b=her();if(!b)throw Error('she is not on the train');
+        await A.onRoof(M,1,-2.6,0);
+        FOES.push(b);b.aggro=true;
+        const v=g.train.vehicles[1];
+        window.HOLD={yaw:v.yaw+.45,pitch:-.12,boom:4.6,clip:true};M.cam(HOLD);g.combat.setStance('melee');await M.secs(.3);return;
       }
       const [x,z,y]=place==='lamp'?[166.7,76.6,121.5]:[230.5,97,undefined];
       let yaw=Math.PI;
@@ -111,18 +123,21 @@ try {
     }
     WIDE.lerp(mid, 0.05).setY(mid.y + 0.7);
     // what the gang itself costs, body and weapon, and what the whole picture costs
-    const own = { bodies: 0, near: 0, tris: 0, draws: 0, shadowTris: 0, shadowDraws: 0 };
-    for (const m of FOES) if (m.body.root.visible && m.body.root.parent) {
-      own.bodies++;
-      if (m.body.human?.level === 'mid') own.near++;
-      m.body.root.traverseVisible((o) => {
-        if (!o.isMesh) return;
-        const n = (o.geometry.index?.count ?? o.geometry.attributes.position.count) / 3;
-        // (layer 0 is the picture; any other is a shadow map's)
-        if (o.layers.mask & 1) { own.draws++; own.tris += n; }
-        if (o.layers.mask & ~1) { own.shadowDraws++; own.shadowTris += n; }
-      });
-    }
+    // (read at each draw, since a body and a gun hold two levels in one list and each draw takes its stretch)
+    const own = window.DRAWN ?? { tris: 0, draws: 0, shadowTris: 0, shadowDraws: 0 };
+    own.levels = FOES.map((m) => m.body.human?.level ?? 'v2').join(' ');
+    window.DRAWN = { tris: 0, draws: 0, shadowTris: 0, shadowDraws: 0 };
+    for (const m of FOES) m.body.root.traverse((o) => {
+      if (!o.isMesh || o.counted) return;
+      o.counted = true;
+      const was = o.onBeforeRender;
+      o.onBeforeRender = function (r, s, camera, geo, mat, group) {
+        was.call(this, r, s, camera, geo, mat, group);
+        const n = Math.min(geo.drawRange.count, (geo.index ?? geo.attributes.position).count - geo.drawRange.start) / 3;
+        if (camera.isPerspectiveCamera) { DRAWN.draws++; DRAWN.tris += n; }
+        else { DRAWN.shadowDraws++; DRAWN.shadowTris += n; }
+      };
+    });
     const r = g.gfx.renderer.info.render;
     if (t > 0.3 && (!window.COST || own.tris > COST.own.tris)) window.COST = { own, picture: { draws: r.drawCalls ?? r.calls, tris: r.triangles }, at: t };
     return true;
@@ -146,14 +161,14 @@ try {
       const m=FOES.find(m=>m.dead&&${i}-m.downAt<${(3 * 60) / STEP})??FOES.find(m=>!m.dead)??FOES[FOES.length-1];
       const to=Math.atan2(m.wpos.x-q.x,m.wpos.z-q.z)+.5,d=Math.atan2(Math.sin(to-HOLD.yaw),Math.cos(to-HOLD.yaw));
       HOLD.yaw+=d*.16;
-      if(m.dead&&window.OVER!==m){
+      if(place!=='bess'&&m.dead&&window.OVER!==m){
         // (from the drifter's side of the body, a little to the right of them, 3.4 m off)
         window.OVER=m;const a=Math.atan2(q.x-m.wpos.x,q.z-m.wpos.z)+.6,from=m.wpos.clone();
         from.x+=Math.sin(a)*3.4;from.y+=1.75;from.z+=Math.cos(a)*3.4;
         window.AT=m.wpos.clone();
         g.cam.director.ask('fight-film',{rank:'scene',from,subject:AT,fov:58,fovTall:58,blend:0,fixed:true});
       }else if(!m.dead&&window.OVER){window.OVER=null;g.cam.director.drop('fight-film');}
-      if(m.dead){AT.copy(m.wpos);AT.y+=.55;}
+      if(window.OVER&&m.dead){AT.copy(m.wpos);AT.y+=.55;}
       return true})()`);
     await p.eval(`MEDIA.step(${STEP})`, 60000);
     const row = await p.eval(`(()=>{const g=MEDIA.A.g,d=g.duels,m=${place === 'duel' ? '[STAND.mob]' : 'FOES'};return [d.run?d.run.phase:'',d.run?+d.run.t.toFixed(2):0,m.map(m=>m?[m.body.constructor.name,(m.body.human??m.body.man?.human)?.constructor.name,(m.body.human??m.body.man?.human)?.level??'v2',m.dead?'dead':Math.round(m.hp),+(m.body.materials[0].uniforms.uOpacity?.value??1).toFixed(2),+(m.body.materials[0].uniforms.uFlash?.value??0).toFixed(2)].join(' '):'-'),window.FIRST&&STAND.mob?STAND.mob.body===FIRST:null]})()`);

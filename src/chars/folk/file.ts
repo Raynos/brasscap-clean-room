@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 type Kind = 'f32' | 'i16' | 'u16' | 'u32' | 'i8' | 'u8';
-interface Run { at: number; n: number; size: number; kind: Kind; norm?: boolean; scale?: number }
+export interface Run { at: number; n: number; size: number; kind: Kind; norm?: boolean; scale?: number }
 export interface MoveRun { ids: Run; by: Run; turn: Run }
 export interface PieceInfo {
   tris: number;

@@ -65,6 +65,10 @@ them and ships the file. In the game: `?foes=tin-hand`, or
 
 8,000 triangles a foe near by, 2,200 far off, 2.5 MB a gang on the card.
 
+The packer also cuts each foe to 4,000 and to 1,300 from the points that are
+there already. A fight shares 30,000 triangles, weapons included: the nearest are
+served first, and whoever fills the lens is always whole (`foeRank.ts`).
+
 ## Rules
 
 - What the sheet paints as a stroke of paint is a flat strip 2 mm over the plate.

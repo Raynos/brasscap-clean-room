@@ -5,7 +5,8 @@ import { PerspectiveCamera } from 'three';
 import { ENEMY_BY_ID } from '../../game/data/enemies';
 import { lookForEnemy } from '../looks';
 import { floats, unpack, view } from './file';
-import { Foe, FOE_STEP, Gang, GANG_OF, type GangInfo } from './foe';
+import { Foe, Gang, GANG_OF, type GangInfo } from './foe';
+import { FOE_STEP } from './foeRank';
 import { DYES } from './mats';
 
 const dir = 'public/people';
@@ -29,17 +30,17 @@ describe('the gangs that ship', () => {
   it.each(files)('%s keeps to its budget', async (f) => {
     const { info, data, bytes } = await open(f);
     const g = new Gang(info, data);
-    let eight = 0;
     for (const id of Object.keys(info.foes)) {
-      const { mid, far } = g.geometry(id);
-      expect(mid.index!.count / 3, `${id} near by`).toBeLessThanOrEqual(8000);
-      expect(far.index!.count / 3, `${id} far off`).toBeLessThanOrEqual(2200);
-      eight = Math.max(eight, far.index!.count / 3);
+      const [least, far, half, mid] = g.tris(id);
+      expect(mid, `${id} near by`).toBeLessThanOrEqual(8000);
+      expect(far, `${id} far off`).toBeLessThanOrEqual(2200);
+      expect(half, `${id} half`).toBeLessThanOrEqual(4200);
+      expect(least, `${id} the plainest`).toBeLessThanOrEqual(1500);
+      const { mid: near, far: plain } = g.geometry(id);
+      for (const x of [near, plain]) expect(Math.max(...x.index!.array), `${id}: a triangle past the points`).toBeLessThan(x.attributes.position!.count);
     }
     expect(g.memory()).toBeLessThan(2.5 * 1048576);
     expect(bytes).toBeLessThan(1.2 * 1048576);
-    // a fight: three near by and five further off, each with a shadow
-    expect(3 * 8000 + 5 * eight).toBeLessThan(36000);
   });
 
   it.each(files)('%s has nothing torn, unlit or undyed in it', async (f) => {
