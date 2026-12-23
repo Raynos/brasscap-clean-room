@@ -75,7 +75,7 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     expect(shots).toContain('shot_coachgun');
     expect(a.state.hp).toBe(hp);
     stand(430, 215);
-    tick(45);
+    tick(155); // a complete rotation of both pairs, including a possible peek
     expect(live()).toHaveLength(8);
     expect(live().every((m) => !m.aggro)).toBe(true);
     expect(shots).toContain('glass_break');
@@ -90,8 +90,8 @@ it('plays the crossing, an early kill, both lines and all eight credited deaths 
     expect(live()).toHaveLength(8);
     expect(peak()).toBe(4);
     const aPlayer = a.player.pos;
-    const nearest = live().sort((a,b)=>a.pos.distanceToSquared(aPlayer) - b.pos.distanceToSquared(aPlayer))[0]!;
-    expect(log.waypoints().find(w=>w.questId==='mq03')).toMatchObject({x:nearest.x,z:nearest.z});
+    const nearest = live().sort((a, b) => a.pos.distanceToSquared(aPlayer) - b.pos.distanceToSquared(aPlayer))[0]!;
+    expect(log.waypoints().find((w) => w.questId === 'mq03')).toMatchObject({ x: nearest.x, z: nearest.z });
     for (let i = 0; i < 8; i++) {
       const m = live().find((m) => m.aggro) ?? live()[0]!;
       expect(a.mobs.foeAt(m.spawnId)).toBe(m.wpos);

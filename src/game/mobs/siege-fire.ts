@@ -3,6 +3,8 @@
 import { Group, Mesh, Vector3, type ShaderMaterial } from 'three';
 import { MeshBuilder } from '../../chars/build';
 import { makeLit } from '../../render/lit';
+import { Household, hallway } from './ranch-house';
+import type { HumanBody } from './body';
 import type { Game } from '../game';
 import type { Mob } from './mob';
 import type { SpawnDef } from './mobs';
@@ -11,10 +13,13 @@ const from = new Vector3(),
   to = new Vector3(),
   dir = new Vector3();
 const out = new Vector3(-1, 0, 0);
-const cadence = [0.38, 0.88, 0.44, 0.53, 1.26, 0.72, 0.31, 0.84];
+const order = [1, 5, 3, 7] as const;
+const cadence = [0.88, 1.07, 0.84, 1.18, 0.93, 0.89, 1.12, 0.92];
 type Line = { s: SpawnDef; mob: Mob | null; nextAt: number };
 
 export class RanchFire {
+  private house = new Household();
+  private lastReply = -10;
   private next = 0;
   private shots = 0;
   private reply = 0;
@@ -34,6 +39,30 @@ export class RanchFire {
     if (distance > 95 || g.state.dead) return;
     this.next -= dt;
     this.reply -= dt;
+    if (distance < 55) this.house.defend(g, dt, this.reply < 0.4 ? -this.reply : g.time - this.lastReply < 0.7 ? g.time - this.lastReply : -1);
+    const peek = this.shots % 7 === 5;
+    // One rise per beat, alternating ends. A lone survivor still gets time to load.
+    let chosen: Line | undefined;
+    for (let i = 0; i < order.length; i++) {
+      const post = posts[order[(this.cursor + i) % order.length]];
+      if (!post || post.nextAt) continue;
+      const m = post.mob;
+      if (m && (!m.mem.siegeHold || m.busy || g.time - (m.mem.lastVolley ?? -10) < 2.2)) continue;
+      chosen = post;
+      this.cursor = (this.cursor + i) % order.length;
+      if (this.next <= 0.4 && m) {
+        m.mem.siegePhase = -this.next;
+        m.mem.peek = Number(peek);
+      }
+      break;
+    }
+    for (const { mob: m, s } of posts) {
+      if (!m || !m.mem.siegeHold) continue;
+      const elapsed = g.time - (m.mem.lastVolley ?? -10);
+      const phase = m.mem.siegePhase ?? (elapsed < 0.7 ? elapsed : -1);
+      (m.body as HumanBody).anim.siege(phase, s.z > 250 ? 0.7 : 1.2, !!m.mem.peek);
+      delete m.mem.siegePhase;
+    }
     if (this.next > 0 && this.reply > 0) return;
     const y = g.terrain.heightAt(448, 248.75);
     // Walt shoots wide, into dirt beside the line. In particular these pellets
@@ -41,9 +70,11 @@ export class RanchFire {
     if (this.reply <= 0) {
       const foe = posts.find((b) => b.mob && !b.mob.dead) ?? posts.find((b) => !b.nextAt);
       if (!foe) return;
+      this.lastReply = g.time;
       this.reply = 3.6 + (this.shots % 3) * 0.46;
       this.next = Math.max(this.next, 0.38);
       from.set(447.76, y + 2.12, 251.45);
+      this.house.shoot(from);
       const x = foe.s.x - 1.3,
         z = foe.s.z + 1.45;
       to.set(x, g.terrain.heightAt(x, z) + 0.08, z);
@@ -57,18 +88,23 @@ export class RanchFire {
       g.vfx.impact(to, out, 'dirt');
       return;
     }
-    this.next = 0.25;
-    // Alternate ends, with a pair of slightly quicker shots between reloads.
-    for (let i = 0; i < posts.length; i++) {
-      const post = posts[this.cursor]!;
-      this.cursor = (this.cursor + 3) % posts.length;
-      const { s, mob: m } = post;
-      if (post.nextAt || s.def !== 'tin_gunhand' || (m && (!m.mem.siegeHold || m.busy))) continue;
+    if (!chosen) {
+      this.next = 0.41;
+      return;
+    }
+    {
+      const { s, mob: m } = chosen;
+      this.cursor = (this.cursor + 1) % order.length;
+      this.next = cadence[this.shots++ % cadence.length]!;
+      if (peek) {
+        if (m) m.mem.lastVolley = g.time;
+        return;
+      }
       if (m) {
+        m.mem.lastVolley = g.time;
         m.body.muzzle(from);
         m.body.fire();
       } else from.set(s.x, g.terrain.heightAt(s.x, s.z) + 1.46, s.z);
-      this.next = cadence[this.shots++ % cadence.length]!;
       const south = s.z > 250;
       const glass = south && !this.broken && distance < 45;
       const z = south ? 251.45 : 246.05;
@@ -82,13 +118,22 @@ export class RanchFire {
         const far = Math.min(1, (distance - 30) / 40);
         g.vfx.glint(from, 0.4 + far * 0.62, 0.12, [5, 2.6, 0.65]);
         g.vfx.burst(from, {
-          n: 6, dir, cone: 0.56, speed: [0.7, 2.1], up: 1.45, drag: 0.5,
-          life: [1.2, 2.35], size: [0.38, 0.45 + far * 0.6], grow: 3.1,
-          color: [0.86, 0.74, 0.58], alpha: 0.52,
+          n: 6,
+          dir,
+          cone: 0.56,
+          speed: [0.7, 2.1],
+          up: 2.1,
+          drag: 0.32,
+          life: [2.1, 3.8],
+          size: [0.48, 0.58 + far * 0.95],
+          grow: 3.1,
+          color: [0.86, 0.74, 0.58],
+          alpha: 0.52,
         });
       }
       g.vfx.tracer(from, to, Math.min(0.092, 0.033 + distance * 0.0008), [6, 3.3, 1.15]);
       g.vfx.impact(to, out, 'wood');
+      if (distance > 35) g.vfx.dust(to, 2.2, [0.92, 0.62, 0.34], out);
       if (glass) this.pane(g);
       return;
     }
@@ -134,7 +179,7 @@ export class RanchFire {
     );
     this.broken = new Mesh(b.geometry(), makeLit());
     this.broken.position.copy(to);
-    this.broken.position.x = 447.975;
+    this.broken.position.x = 447.914;
     this.broken.name = 'Lazy K broken pane';
     g.gfx.scene.add(this.broken);
   }
@@ -143,12 +188,15 @@ export class RanchFire {
    * unlit hall for the handoff, then closes over it and releases its meshes. */
   open(g: Game): void {
     this.elapsed = 0;
+    g.rpg?.npcs?.placeAll();
+    this.house.walk(g);
     const frame = (this.door = new Group());
     frame.name = 'Lazy K front door';
     frame.position.set(447.976, g.terrain.heightAt(448, 248.75) + 0.39, 248.23);
     frame.rotation.y = -Math.PI / 2;
     const hall = new MeshBuilder();
     hall.box(0.52, 1.075, 0, 1.04, 2.15, 0.02, 0x180f0c);
+    hallway(hall);
     hall.box(0.49, 0.095, 0.012, 0.94, 0.17, 0.02, 0x53321e);
     const panel = new MeshBuilder();
     panel.box(0.52, 1.075, 0.05, 1.035, 2.15, 0.055, 0x773227);
@@ -167,6 +215,7 @@ export class RanchFire {
 
   finish(dt: number): void {
     if (!this.door) {
+      this.house.release();
       if (this.broken) this.clean();
       return;
     }
@@ -177,6 +226,8 @@ export class RanchFire {
   }
 
   private clean(): void {
+    this.house.stop();
+    this.house.release();
     if (this.broken) {
       this.broken.removeFromParent();
       this.broken.geometry.dispose();
