@@ -48,8 +48,12 @@ describe('the fight', () => {
     expect(m.mem.vent).toBe(NEED[2]);
     expect(m.mem.shut).toBe(1);
     const hp = m.hp;
-    a.mobs.damage(m, 1000, { dir: new THREE.Vector3(0, 0, 1), kind: 'bullet' });
+    a.mobs.damage(m, 1000, { dir: new THREE.Vector3(-Math.sin(m.yaw), 0, -Math.cos(m.yaw)), kind: 'bullet' });
     expect(hp - m.hp).toBeLessThan(1000 * SHUT * 1.05);
+    // (but the pipes on his back are as good as ever: his ordinary plate stops 40 in the 100)
+    const back = m.hp;
+    a.mobs.damage(m, 100, { dir: new THREE.Vector3(Math.sin(m.yaw), 0, Math.cos(m.yaw)), kind: 'bullet' });
+    expect(back - m.hp).toBeGreaterThan(55);
     // stand behind whichever post is farthest from him
     let open = -1;
     const t0 = a.real;

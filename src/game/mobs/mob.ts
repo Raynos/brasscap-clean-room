@@ -14,7 +14,7 @@ import { blindToTrain, landsIn } from './slots-logic';
 import { clearGround } from './clear-ground';
 import { cameFrom, closeSpeed, MEND, MEND_AFTER, OPEN } from '../blows-logic';
 import { armourFactor, plateOf } from './foe-logic';
-import { SHUT } from '../crowe-logic';
+import { behind, SHUT } from '../crowe-logic';
 import { RISE } from './body';
 import { CLEAR, RISE_REACH, clearSpot, fairAttack } from './fair-logic';
 import { SWEEP } from './queen-foe';
@@ -579,8 +579,13 @@ export class Mob implements MobView {
     return this.bleedT > 0;
   }
   /** What of a blow gets through: 1 on bare skin, less on plate, more where the plate is split. */
-  through(pierce = 0): number {
-    return armourFactor(this.plate, this.sundered ? this.splitArmor : 0, pierce) * (this.mem.shut === 1 ? SHUT : 1);
+  through(pierce = 0, dir?: { x: number; z: number }): number {
+    return armourFactor(this.plate, this.sundered ? this.splitArmor : 0, pierce) * (this.shutTo(dir) ? SHUT : 1);
+  }
+
+  /** Crowe with his valves shut: is his plate in the way of a blow going this way? */
+  shutTo(dir?: { x: number; z: number }): boolean {
+    return this.mem.shut === 1 && !(dir && behind(dir.x, dir.z, this.yaw));
   }
 
   /** Bleed `total` over `seconds` (a second cut adds to the first). What cannot be hurt now cannot be cut. */

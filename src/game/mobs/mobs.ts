@@ -752,7 +752,8 @@ export class Mobs implements System, MobHost {
       g.hud.number(point, 'IMMUNE', 'miss');
       return false;
     }
-    amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor)));
+    const shut = m.shutTo(o.dir);
+    amount = Math.max(1, Math.round(amount * m.through(o.pierceArmor, o.dir)));
     const shove = resolveStagger({ stagger: o.stagger ?? 0.2, poise: m.poise, mult: o.staggerMult, crit: o.crit });
     if (o.flat && !shove.knockdown && !m.def.boss) Object.assign(shove, { flinch: true, knockdown: true, seconds: Math.max(1.4, shove.seconds) });
     const killed = m.takeHit(amount, shove, o.dir);
@@ -765,7 +766,12 @@ export class Mobs implements System, MobHost {
     this.focusT = 6;
     g.hud.number(this.aboveHead(m), String(amount), o.crit ? 'crit' : '', true);
     _n.copy(o.dir).multiplyScalar(-1);
-    if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
+    if (shut) {
+      // (it is his plate that took it: sparks off the iron, and it rings)
+      this.vfx.clang(point, _n);
+      this.vfx.clang(point, _n);
+      g.sound.cue('knock_iron', point, 0.8);
+    } else if (m.body.armored && !o.head && o.kind === 'bullet') this.vfx.clang(point, _n);
     else this.vfx.hit(point, o.dir, !!o.crit || killed, false, !!o.finish);
     bus.emit('enemy:damaged', { uid: m.uid, defId: m.def.id, amount, crit: !!o.crit, pos: { x: point.x, y: point.y, z: point.z }, killed });
     if (killed) this.killed(m);

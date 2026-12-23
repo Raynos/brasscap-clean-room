@@ -6,7 +6,7 @@ import { lodeLight } from '../base/lode';
 import { MeshBuilder } from '../chars/build';
 import { bus } from '../core/events';
 import { lights, makeLit, type PointLight } from '../render/lit';
-import { HALL, OPENED, POSTS, rammed } from './crowe-logic';
+import { CREAKS, HALL, OPENED, POSTS, rammed } from './crowe-logic';
 import type { Game, System } from './game';
 import type { Mob } from './mobs/mob';
 
@@ -60,6 +60,9 @@ interface Post {
   dir: THREE.Vector3;
   col: ReturnType<Game['physics']['addCylinder']> | null;
   lamp: PointLight | null;
+  /** How hard it is shaking, 0 to 1, and when it last creaked. */
+  sway: number;
+  creak: number;
 }
 
 export class CroweRoom implements System {
@@ -74,6 +77,8 @@ export class CroweRoom implements System {
   private hot = 0;
   private told: string | null = null;
   private calm = 0;
+  /** Has he been told what the posts are for, this fight? */
+  private word = false;
 
   constructor(private readonly g: Game) {
     g.mobs.rams = (m, dx, dz) => m.def.id === 'boss_crowe' && this.ram(m, dx, dz);
@@ -94,10 +99,31 @@ export class CroweRoom implements System {
     // called off, he has his hall put right
     this.calm = on || c?.dead ? 0 : this.calm + dt;
     if (this.calm > 3 && this.posts.some((q) => q.down)) this.mend();
+    if (!on) this.word = false;
+    else if (shut && !this.word) {
+      this.word = true;
+      bus.emit('toast', { text: 'Sato: The posts, drifter. Make him hit a post.', kind: 'quest' });
+    }
     this.dim(shut ? 0 : 1, dt);
     this.furnace(shut && c.mem.shut === 1 ? c : null, dt);
     this.tell(!shut ? null : c.openT > 0 ? 'He is open. Hit him now' : 'Get a lamp post between you and Crowe');
+    this.shake(shut ? c : null, dt);
     this.fall(dt);
+  }
+
+  /** He has only to stand near one for it to say what it is worth: it groans, and dust comes off the cap. And with the hall dark they are the lights in it. */
+  private shake(c: Mob | null, dt: number): void {
+    const g = this.g;
+    for (const q of this.posts) {
+      if (q.lamp) q.lamp.intensity = c ? 1.25 : 1;
+      const near = !!c && !q.down && Math.hypot(c.wpos.x - q.x, c.wpos.z - q.z) < CREAKS;
+      q.sway += ((near ? 1 : 0) - q.sway) * Math.min(1, dt * 5);
+      if (!near) continue;
+      if (Math.random() < 0.3) g.vfx.burst(_v.set(q.x + Math.random() - 0.5, q.y + TALL, q.z + Math.random() - 0.5), { n: 2, speed: [0.1, 0.8], life: [0.6, 1.2], size: [0.06, 0.16], color: [0.55, 0.42, 0.3], alpha: 0.6, gravity: 5 });
+      if (g.time - q.creak < 1.3) continue;
+      q.creak = g.time;
+      g.sound.cue('creak', _v.set(q.x, q.y + 2, q.z), 1.2);
+    }
   }
 
   private raise(): void {
@@ -114,7 +140,7 @@ export class CroweRoom implements System {
       }
     }
     this.stumps!.visible = this.tops.visible = true;
-    this.posts = POSTS.map(({ x, z }) => ({ x, z, y: g.physics.groundY(x, HALL.y + 2, z, 5), down: true, t: 0, dir: new THREE.Vector3(1, 0, 0), col: null, lamp: null }));
+    this.posts = POSTS.map(({ x, z }) => ({ x, z, y: g.physics.groundY(x, HALL.y + 2, z, 5), down: true, t: 0, dir: new THREE.Vector3(1, 0, 0), col: null, lamp: null, sway: 0, creak: 0 }));
     this.mend();
   }
 
@@ -126,7 +152,6 @@ export class CroweRoom implements System {
       q.down = false;
       q.col = g.physics.addCylinder(_v.set(q.x, q.y + TALL / 2, q.z), TALL / 2, 0.26);
       q.lamp = lights.add(_v.set(q.x, q.y + TALL - 0.6, q.z), 0xffa050, 7.5, { flicker: 0.12 });
-      this.hall?.set(q.lamp, 1);
     }
     this.fall(0);
   }
@@ -143,10 +168,7 @@ export class CroweRoom implements System {
 
   private off(q: Post): void {
     if (q.col) this.g.physics.world.removeCollider(q.col, false);
-    if (q.lamp) {
-      lights.remove(q.lamp);
-      this.hall?.delete(q.lamp);
-    }
+    if (q.lamp) lights.remove(q.lamp);
     q.col = null;
     q.lamp = null;
   }
@@ -188,7 +210,7 @@ export class CroweRoom implements System {
       // over in three quarters of a second, a bounce, and it lies there
       const u = Math.min(1, q.t / 0.75);
       const a = q.down ? (Math.PI / 2 + 0.16) * u * u - (u >= 1 ? 0.12 * Math.exp(-(q.t - 0.75) * 5) * Math.abs(Math.sin((q.t - 0.75) * 9)) : 0) : 0;
-      _q.setFromAxisAngle(_w.set(q.dir.z, 0, -q.dir.x), a);
+      _q.setFromAxisAngle(_w.set(q.dir.z, 0, -q.dir.x), a + (q.down ? 0 : q.sway * 0.03 * Math.sin(this.g.time * 23 + i)));
       this.tops!.setMatrixAt(i, _m.compose(_v.set(q.x, q.y + SNAP, q.z), _q, ONE));
     });
     for (let i = this.posts.length; i < POSTS.length; i++) {
@@ -203,7 +225,7 @@ export class CroweRoom implements System {
     if (to === 1 && this.lit === 1) return;
     if (!this.hall) {
       this.hall = new Map();
-      for (const l of lights.lights) if (l.ttl === Infinity && l !== this.glow && Math.hypot(l.pos.x - HALL.x, l.pos.z - HALL.z) < HALL.r && l.pos.y > -4 && l.pos.y < 40) this.hall.set(l, l.intensity);
+      for (const l of lights.lights) if (l.ttl === Infinity && l !== this.glow && !this.posts.some((q) => q.lamp === l) && Math.hypot(l.pos.x - HALL.x, l.pos.z - HALL.z) < HALL.r && l.pos.y > -4 && l.pos.y < 40) this.hall.set(l, l.intensity);
     }
     this.lit = to < this.lit ? Math.max(to, this.lit - dt * 1.6) : Math.min(to, this.lit + dt * 0.8);
     const k = 0.1 + 0.9 * this.lit;
