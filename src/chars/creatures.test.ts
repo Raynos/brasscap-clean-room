@@ -404,3 +404,24 @@ it('Old Thunder shows both tooth rows before the bite and reaches the marked arc
     run(66);
   }
 });
+
+it('keeps the yellow rope knotted to the elder as it hangs and goes slack', () => {
+  const c = buildCreature('boss_old_thunder') as Wyrm,
+    b = c.rig.bones;
+  c.root.scale.setScalar(4.5);
+  c.root.position.set(134, 8, 96);
+  c.sunk = 0;
+  const knot = new T.Vector3();
+  let fall = 0;
+  for (let j = 0; j < 210; j++) {
+    if (j === 70) c.act('slam', 1.4, 1);
+    c.root.rotation.y = 0.007 * j;
+    c.update(1 / 60);
+    c.root.updateMatrixWorld(true);
+    b[10]!.localToWorld(knot.set(0.287, 0, 0.19));
+    expect(b[25]!.getWorldPosition(new T.Vector3()).distanceTo(knot)).toBeLessThan(0.0001);
+    for (let k = 26; k <= 33; k++) expect(b[k]!.position.distanceTo(b[k - 1]!.position)).toBeCloseTo(0.226, 5);
+    if (j === 62) fall = knot.y - b[33]!.getWorldPosition(new T.Vector3()).y;
+  }
+  expect(fall).toBeGreaterThan(4);
+});

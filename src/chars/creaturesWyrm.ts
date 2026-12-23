@@ -17,6 +17,7 @@ export function canyonBones(thunder = false) {
   } else for (let j = 0; j < 4; j++) bones.push({ name: 'lip' + j, parent: crown, pos: [0, 0, 0] });
   for (let j = 0; j < 8; j++) bones.push({ name: 'stone' + j, parent: 0, pos: [0, 0, 0] });
   bones.push({ name: 'ridge', parent: 0, pos: [0, 0, 0] });
+  if (thunder) for (let i = 0; i < 9; i++) bones.push({ name: 'rope' + i, parent: 0, pos: [0.287, 9 * gap - 0.226 * i, 0.19] });
   return bones;
 }
 function radial(a: number, y: number, r: number): Point {
@@ -201,7 +202,10 @@ export function brokenGround(m: MeshBuilder, l: Level) {
 // The coordinates of the rumble are booked by the enemy brain. They
 // stay fixed while the buried body travels underneath the target.
 export class CanyonPose {
-  constructor(private readonly thunder = false) {}
+  private readonly rope?: Rope;
+  constructor(private readonly thunder = false) {
+    if (thunder) this.rope = new Rope();
+  }
   side = 0;
   private elapsed = 0;
   private duration = 0;
@@ -323,5 +327,46 @@ export class CanyonPose {
       R[j] = 0.16 * Math.cos(phase) * a + 0.6 * toss + 0.15 * Math.sin(i * 3.41);
     }
     r.apply();
+    this.rope?.update(dt, r, root, out);
+  }
+}
+
+// Drag from the throat rolls down the rope one link at a time. A burst
+// out of the ground mustn't fling the loose end over the skull.
+class Rope {
+  private previous = new T.Vector3();
+  private drag = Array.from({ length: 9 }, () => new T.Vector3());
+  private delta = new T.Vector3();
+  private down = new T.Vector3(0, -1, 0);
+  private ready = false;
+  update(dt: number, r: Rig, root: T.Group, out: number) {
+    const knot = r.bones[25]!.position;
+    r.bones[10]!.localToWorld(knot.set(0.287, 0, 0.19));
+    root.worldToLocal(knot);
+    const { drag, delta } = this;
+    const pull = drag[0]!;
+    if (!this.ready || out < 0.03 || dt <= 0) pull.set(0, 0, 0);
+    else {
+      pull.subVectors(this.previous, knot).setY(0).multiplyScalar(0.23 / dt).clampLength(0, 1.8);
+    }
+    this.previous.copy(knot);
+    this.ready = true;
+    const spring = 1 - Math.exp(-dt * 15);
+    for (let j = 1; j <= 8; j++) {
+      const b = r.bones[25 + j]!,
+        anchor = r.bones[24 + j]!.position;
+      const lag = drag[j]!.lerp(drag[j - 1]!, spring);
+      delta.set(0.17 + lag.x, -1, 0.24 + lag.z).normalize();
+      // Let the slack trail along the ground during the slam.
+      if (out > 0.95 && anchor.y + delta.y * 0.226 < 0.018) {
+        const y = T.MathUtils.clamp((0.018 - anchor.y) / 0.226, -1, 0);
+        delta.y = 0;
+        if (delta.lengthSq() < 0.01) delta.set(0.82, 0, 0.52);
+        delta.setLength(Math.sqrt(1 - y * y));
+        delta.y = y;
+      }
+      b.position.copy(anchor).addScaledVector(delta, 0.226);
+      b.quaternion.setFromUnitVectors(this.down, delta);
+    }
   }
 }

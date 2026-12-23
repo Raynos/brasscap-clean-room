@@ -32,7 +32,7 @@ export function thunderMesh(l: Level) {
   const tube = (path: Slice[], n = near ? 8 : far ? 3 : 5, gloss = 0.08) => sections(m, path, n, gloss);
   // A continuous furrowed hide. The belly wrinkles run round the
   // animal and the spine plates shingle in the opposite direction.
-  const rings = [26, 14, 8][l],
+  const rings = [23, 14, 8][l],
     folds = [5, 2, 1][l];
   grid(rings, 10 * folds, (u, v) => {
     const a = (u - 0.5) * tau,
@@ -238,6 +238,24 @@ export function thunderMesh(l: Level) {
       }
     }
   }
+  // The old yellow rope rides with the collar. The loose end belongs
+  // to a chain under the world root so gravity wins as the skull turns.
+  const gold = 0xf1ac3a,
+    rope = 0xc07a25;
+  const radius = 0.343,
+    ring = near ? 20 : far ? 8 : 12;
+  grid(ring, near ? 5 : 3, (u, v) => {
+    const a = u * tau;
+    const r = radius + 0.04 * max(0, -cos(a)) + 0.019 * cos(v * tau) + 0.01 * cos(3 * a);
+    m.vert(...around(a, 9 * gap + 0.023 * sin(v * tau), r), shade((u * ring) % 2 < 1 ? gold : 0xe4992a, 0.82 + 0.22 * cos(v * tau)), 0.065, 10);
+  });
+  m.blob(0.287, 9 * gap, 0.19, 0.048, 0.056, 0.049, near ? 6 : 4, near ? 3 : 2, gold, 0.06, 10);
+  const cord: Slice[] = [];
+  for (let i = 0; i < 9; i++) {
+    const w = i === 8 ? 0.026 : 0.014;
+    cord.push([[0.287, 9 * gap - 0.226 * i, 0.19], w, w, i === 8 ? rope : gold, 25 + i]);
+  }
+  tube(cord, near ? 4 : 3, 0.048);
   brokenGround(m, l);
   return m;
 }

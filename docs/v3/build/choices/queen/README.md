@@ -51,3 +51,9 @@ the body, so the horns get lost against the sky. The close model grew
 from 1,048 triangles to 11,880. Mid and far have 3,604 and 740. Storage
 is 612,184 bytes across all three. The simulated encounter peaked at
 23,760 triangles and two draws. Animation averaged 0.038 ms in 105 ticks.
+
+[The yellow rope](thunder-rope.jpg) follows the knot behind the skull.
+Eight links carry the drag to the tip and lie along the ground in the
+slam. Three fewer columns around the trunk kept the near model at
+11,890 triangles. Mid and far now use 3,750 and 862. Both jaws still
+land on their marks. All three levels and the rig take 624,776 bytes.
