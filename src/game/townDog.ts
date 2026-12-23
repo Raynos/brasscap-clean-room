@@ -98,7 +98,10 @@ export class TownDog implements System {
     this.affection = Math.max(0, this.affection - dt);
     if (this.petting && (g.horse.mounted || p.distanceToSquared(this.petStart) > 0.45 ** 2)) this.affection = 0;
     b.root.visible = r < 58 ** 2;
-    if (!b.root.visible) return;
+    if (!b.root.visible) {
+      this.syncPet();
+      return;
+    }
     if (g.mobs.inCombat > 0 && r < 32 ** 2) this.startle(p);
     let dest = walk[this.next],
       wait = false;
@@ -157,5 +160,11 @@ export class TownDog implements System {
     b.sniff = ease(b.sniff, !look && !this.den && this.stopped === 'sniff' && this.pause > 0 ? 0.93 + 0.07 * Math.sin(this.pause * 9) : 0, dt);
     b.hide = ease(b.hide, hiding ? (arrived ? 1 : 0.35) : 0, dt);
     b.update(dt);
+    this.syncPet();
+  }
+
+  private syncPet() {
+    const anim = this.g.player.anim;
+    if (anim && 'pet' in anim && typeof anim.pet === 'function') anim.pet(this);
   }
 }

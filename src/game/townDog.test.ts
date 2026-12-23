@@ -14,7 +14,7 @@ function street() {
     gfx: { scene },
     terrain: { heightAt: () => 0 },
     horse: { mounted: false },
-    player: { pos, speed: 0 },
+    player: { pos, speed: 0, anim: { pet: vi.fn((dog: TownDog) => dog.petting) } },
     combat: { putAway: vi.fn() },
     mobs: { inCombat: 0 },
   };
@@ -73,12 +73,14 @@ it('offers a pet through the ordinary interaction, gives way to gunfire and come
   expect(g.combat.putAway).toHaveBeenCalledOnce();
   run(14);
   expect(dog.body.wag).toBeGreaterThan(0.97);
+  expect(g.player.anim.pet).toHaveLastReturnedWith(true);
   bus.emit('sfx', { name: 'shot_rifle', pos: { x: 90, y: 0, z: 99 } });
   run(5);
   expect(dog.body.wag).toBeGreaterThan(0.97);
   bus.emit('sfx', { name: 'enemy_shot', pos });
   run(1);
   expect(offer!.enabled!()).toBe(false);
+  expect(g.player.anim.pet).toHaveLastReturnedWith(false);
   run(114);
   expect(dog.body.hide).toBeGreaterThan(0.95);
   expect(dog.pos.x).toBeGreaterThan(235);
