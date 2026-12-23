@@ -449,7 +449,8 @@ def main(person, kind, work, out):
     locks.more['lock'][:, 2] = open_(locks.P, hn, off=2.6) ** .7 * step(-1, 9, skull_height(skull, locks.P)) ** .35
     if bares:
         hat_ = joined([Piece(q.P, q.T) for q in (felt[0][2:5] if hatted else felt[0])])
-        locks = hair.inside(joined([locks, hair.crown(skull, edge, style.get('seed', 5), style.get('grey', 1.), who.get('white', 0.))]), skull, hat_.P, hat_.T)
+        hairline = lambda P: edge(P) + who.get('recede', 0.) * step(-48, -4, P[:, 2])
+        locks = hair.inside(joined([locks, hair.crown(skull, hairline, style.get('seed', 5), style.get('grey', 1.), who.get('white', 0.))]), skull, hat_.P, hat_.T)
     for q in sum(felt, []):
         q.more['color'][:, 3] = sky.open(q.P, q.N, off=2.)
         place(q, size)

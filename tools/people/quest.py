@@ -134,17 +134,26 @@ def doctors_bag(t, c, level):
 
 def doc(t, c, level):
     front = coat.shirt_front(t, c['shirt'], c['brass'])[:1]
-    front.append(town.dickey(t, front, c['shirt'], level, high=1.552))
+    front[0] = wear.clip(front[0], 1.463 - front[0].P[:, 1])
+    front.append(town.dickey(t, front, c['shirt'], level, high=1.515, low=1.425))
     vest = wear.waistcoat(t, c['vest'], star=False, brass=c['brass'])[:7]
     vest[:3] = [wear.clip(p, 1.423 - p.P[:, 1]) for p in vest[:3]]
     vest[0].more['stuff'][:, 0] = wear.WEAVE['brocade'] / 255
     vest[0].U = vest[0].U[:, ::-1] * [.54, 1.1]
     legs = wear.trousers(t, c['trousers'], into=.125, top=1.045, room=.012)
-    over = foes.long_coat(gear.Cut(t, level, None, None), c, level, hem=.595, flare=.066, brass=False)
+    over = foes.long_coat(gear.Cut(t, level, None, None), c, level, hem=.595, flare=.066, brass=False, collar=False)
     collar = jim.wing_collar(t, c['shirt'], level)
     under = town.cover_of(front + vest[:1] + [t.neck], low=1.)
-    scarf = town.neck_cloth(t, under, c['scarf'], level, knot=(.004, 1.51), long_=.18, out=.045, room=.012)
-    for p in scarf + [collar]:
+    scarf = town.neck_cloth(t, under, c['scarf'], level, knot=(.004, 1.516), long_=.18, out=.046, room=.015)
+    # The coat turns back outside the tie. Its cut edge stays underneath the fold.
+    fold = town.flat_collar(t, over[:5], c['coat'], 'wool', level, front=.93, broad=.059, stand=.038)
+    for i in [4, 7, 8]:
+        p = over[i]
+        x, y, z = p.P.T
+        leave = np.hypot(x, z+.01) - .108
+        over[i] = town.settled(wear.clip(p, np.maximum.reduce([leave, 1.464-y, -.020-z])))
+    over.append(town.clear_of(fold, [collar] + scarf, gap=.006))
+    for p in scarf + [collar, fold]:
         p.fine = True
     if level < 2:
         d = town.cover_of(front + vest[:1] + over[4:7], low=.85).ease(2)
