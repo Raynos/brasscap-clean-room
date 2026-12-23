@@ -148,8 +148,8 @@ export const SCENES: readonly SceneDef[] = [
     yields: true,
     shots: [
       { t: 0, frame: ['rope'], laid: { in: 'hold', from: [-0.81, 0.079, 1.03], look: [0, 0.16, 0.355], to: [-0.76, 0.045, 1.03], sway: 0.002 }, fov: 51, focus: 'rope', open: 0.5, tall: { fov: 43, laid: { look: [0, 0, 0.355] } } },
-      { t: 2.5, frame: ['deacon+1.6'], laid: { in: 'nave', from: [0.24, 1.65, 0.81], look: [-0.09, 1.66, 0.05], to: [0.22, 1.65, 0.77], sway: 0.003 }, fov: 39, focus: 'deacon+1.6', open: 0.5, tall: { fov: 32, laid: { from: [0.44, 1.65, 0.98], look: [0, 1.67, 0.05], to: [0.42, 1.65, 0.93] } } },
-      { t: DEACON.decay, frame: ['you+1.2'], laid: { in: 'nave', from: [-0.51, 1.86, -0.08], look: [7.01, 1.05, 9.56], to: [-0.48, 1.86, -0.06], sway: 0.003 }, fov: 30, tall: { fov: 40 } },
+      { t: 2.5, frame: ['deacon+1.6'], laid: { in: 'nave', from: [0.24, 1.65, 0.81], look: [-0.09, 1.66, 0.05], to: [0.22, 1.65, 0.77], sway: 0.003 }, fov: 39, focus: 'deacon+1.6', open: 0.5, tall: { fov: 37, laid: { from: [0.46, 1.65, 1.01], look: [0.015, 1.67, 0.05], to: [0.48, 1.65, 0.95], lookTo: [0.078, 1.68, 0.05] } } },
+      { t: DEACON.decay, frame: ['you+1.2'], laid: { in: 'nave', from: [-0.38, 1.86, 0.31], look: [7.29, 1.05, 9.56], to: [-0.35, 1.86, 0.33], sway: 0.003 }, fov: 30, tall: { fov: 40 } },
     ],
     lines: [{ t: DEACON.counting, id: '5.20' }],
     events: [{ t: 4.7, do: 'name:The Deacon' }],
@@ -213,7 +213,7 @@ export const SCENES: readonly SceneDef[] = [
     length: 6,
     yields: true,
     shots: [
-      { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [-0.8, 1.16, 5.5], look: [-0.13, 1.1, 0.18], to: [-0.96, 1.25, 4.6], lookTo: [-0.21, 1.08, 0.28], sway: 0.004 }, fov: 12.8, focus: 'face', open: 0.5, tall: { fov: 48, laid: { from: [-0.62, 1.12, 2.04], to: [-0.68, 1.18, 1.68], look: [-0.14, 1.0, 0.18], lookTo: [-0.26, 0.95, 0.33] } } },
+      { t: 0, frame: ['hobb+1.1'], laid: { in: 'chair', from: [-0.8, 1.16, 5.5], look: [-0.13, 1.1, 0.18], to: [-0.96, 1.25, 4.6], lookTo: [-0.21, 1.08, 0.28], sway: 0.004 }, fov: 12.8, focus: 'face', open: 0.5, tall: { fov: 43, laid: { from: [-0.62, 1.12, 2.04], to: [-0.68, 1.18, 1.68], look: [-0.14, 1.09, 0.18], lookTo: [-0.26, 1.065, 0.33] } } },
       { t: HOBB.hiss, frame: ['spark'], laid: { in: 'wharf', from: [92.45, 3.25, 328.55], look: [94.3, 0.24, 331.55], to: [92.36, 6.7, 330.22], lookTo: [94.43, 0.22, 336.2], sway: 0.004 }, fov: 44, tall: { fov: 60 } },
       { t: HOBB.cage, frame: ['hobb+1.4'], laid: { in: 'bars', from: [0.22, 1.5, 1.75], look: [0.185, 1.53, 0], to: [0.2, 1.5, 1.68], sway: 0.003 }, fov: 35, tall: { fov: 49, laid: { look: [0.185, 1.42, 0] } } },
     ],

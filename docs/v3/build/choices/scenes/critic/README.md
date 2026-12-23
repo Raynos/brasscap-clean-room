@@ -41,6 +41,15 @@ keep the shot or cut as filmed. The four columns carry equal weight.
 | [20 · She falls](falls.jpg) | 7 | 7 | 8 | 8 | 30 | The eye dies beside the drifter. The white crest reaches the legs but the near water turns into a flat green screen at 4.8 s. Keep a few bubbles or a post visible through the wash. |
 | [21 · The count](count.jpg) | 3 | 6 | 2 | 2 | 13 | The first view holds for 37.3 s. Names change but the people are specks. Sam gives his line with his back to us. Keep the tap and build the missing wheel, tags, coin and last rise around it. |
 
+## Retakes
+
+These use the same simulated phone and scoring scale as the first pass.
+
+| Scene | Framing | Light | Acting | Cut | /40 | What changed and what remains |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| [The Deacon](deacon-retake.jpg) | 9 | 8 | 7 | 9 | **33** | The glove counts the knots. We see both eyes move from the rope to the door, then the drifter stands alone in the aisle. The shadow under the brim gives the brow weight. The beard still moves in one piece. |
+| [Ma Hobb](hobb-retake.jpg) | 8 | 8 | 8 | 8 | **32** | Her eyes stay on us through the draw. The ember lights her face and leads to the spark running down the pier. Wen reads behind her. Ma still travels from the chair to the cage faster than the length of the pier suggests. |
+
 ## What the camera could test
 
 The stands set up individual scenes. The tutorial on the lift and the
