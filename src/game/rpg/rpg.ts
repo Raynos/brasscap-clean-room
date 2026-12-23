@@ -398,7 +398,7 @@ export class Rpg implements System {
       }
     }
     // the places found on a walk are said in one line, once the walk has gone a few seconds without another
-    if (this.found.length && !this.placesHidden()) {
+    if (this.found.length && !this.placesHidden() && !this.game.mobs.inCombat) {
       this.foundT += dt;
       this.foundAge += dt;
       if (this.foundT > FOUND_QUIET || this.foundAge > FOUND_MAX) this.sayFound();
@@ -779,7 +779,7 @@ export class Rpg implements System {
     // tags follow their owners
     for (const [a, tag] of this.npcTags) {
       tag.dist = a.built && a.human!.root.visible ? a.dist : Infinity;
-      tag.bark = a.barkLeft > 0 ? a.bark : '';
+      tag.bark = !g.mobs.inCombat && a.barkLeft > 0 ? a.bark : '';
       tag.off = a.talking;
     }
     const p = g.player.pos;
