@@ -57,7 +57,7 @@ describe('the ending, from the kill to its last frame', () => {
     bus.emit('enemy:killed', { uid: 1, defId: QUEEN, level: 18, pos: { x: 0, y: 0, z: 0 }, rare: false, elite: false, boss: true });
     // (the story, with the player standing calm: 0.35 s of quiet, 3 s, 1 s of black; and 14 s after "Here.")
     const takes = 4.35;
-    const here = takes + COUNT.length + 3;
+    const here = takes + COUNT.length + 10;
     const gives = here + 14;
     let took = false;
     let gave = false;

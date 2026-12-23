@@ -322,10 +322,11 @@ export class StoryPage {
   /** The count, `t` seconds in; null puts it away. */
   roll(t: number | null, name = ''): void {
     const r = this.el.roll;
-    r.classList.toggle('on', t !== null);
+    const { n: k, call } = callAt(t ?? 0);
+    // (nothing over the book's own page, nor a shade with no name in it)
+    r.classList.toggle('on', t !== null && (!!call || t >= COUNT.you));
     if (t === null) return;
     const [up, trade, n] = [...r.children] as HTMLElement[];
-    const { n: k, call } = callAt(t);
     if (t >= COUNT.you) {
       up!.className = 'up';
       up!.textContent = name;
