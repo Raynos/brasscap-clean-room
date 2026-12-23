@@ -57,7 +57,7 @@ const GLASS_DARK: Col = 0x222a33;
 let mat: THREE.ShaderMaterial | null = null;
 export function rollingMaterial(): THREE.ShaderMaterial {
   if (!mat) {
-    mat = makeLit({ rim: 0.35 });
+    mat = makeLit({ rim: 0.35, lens: true });
     mat.uniforms.uTint!.value.setScalar(0.82);
   }
   return mat;

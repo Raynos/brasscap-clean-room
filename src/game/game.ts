@@ -313,6 +313,8 @@ export class Game {
     g.uiSystems.push(g.rpg.ui);
     g.train = new Train(g);
     g.systems.push(g.train);
+    // (the cars are built things too, and a lens can be too near to one)
+    for (const v of g.train.vehicles) drawn.add(v.node, () => true, true);
     g.extras = new Extras(g);
     g.systems.push(g.extras);
     g.trainFight = new TrainFight(g);
