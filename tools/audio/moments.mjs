@@ -71,4 +71,4 @@ const M = {
 };
 const only = process.argv[2]?.split(',');
 const mute = process.argv[3]?.split(',');
-console.log(JSON.stringify(Object.entries(M).filter(([k]) => !only || only.includes(k)).map(([name, j]) => ({ name: mute ? `${name}-no-${mute.join('-')}` : name, mute, ...j }))));
+console.log(JSON.stringify(Object.entries(M).filter(([k]) => !only || only.includes(k)).map(([name, j]) => ({ name: name + (process.env.TAG ?? '') + (mute ? `-no-${mute.join('-')}` : ''), mute, ...j }))));

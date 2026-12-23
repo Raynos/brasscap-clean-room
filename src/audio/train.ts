@@ -10,6 +10,8 @@ const RAIL = 11.9;
 /** Two beats to a turn of a 0.72 m driver. */
 const BEAT = Math.PI * 0.72;
 const AHEAD = 0.2;
+/** How loud she is to someone standing on her, against someone by the line. */
+const ABOARD = 0.64;
 /** She is heard this far off, m. */
 export const TRAIN_RANGE = 650;
 
@@ -135,9 +137,10 @@ export class TrainVoice {
     const e = far(d, 14);
     // her in the rock and us not: it comes out of the mouth of the hole
     const shut = tr.hid * (1 - tr.bore);
-    this.place(this.eng, now, tr.loco, ear, right, e.gain * lerp(1, 0.4, shut), Math.min(e.cut, lerp(18000, 900, shut)) * (tr.riding ? 0.8 : 1), 0.35 + 0.65 * tr.bore, d);
+    this.place(this.eng, now, tr.loco, ear, right, e.gain * lerp(1, 0.4, shut) * (tr.riding ? ABOARD : 1.2), Math.min(e.cut, lerp(18000, 900, shut)) * (tr.riding ? 0.8 : 1), 0.35 + 0.65 * tr.bore, d);
     // ---- the wheels under us, or going by
-    const c = tr.riding ? { gain: 0.9, cut: 15000 } : far(dc, 7, 420);
+    // (a ride lasts minutes and has talk and shooting on it: it is held under them)
+    const c = tr.riding ? { gain: ABOARD * 0.9, cut: 15000 } : far(dc, 7, 420);
     this.place(this.run, now, tr.car, ear, right, c.gain * lerp(1, 0.45, shut), Math.min(c.cut, lerp(18000, 1200, shut)), 0.2 + 0.7 * tr.bore, dc);
 
     const k = v / 12.8;

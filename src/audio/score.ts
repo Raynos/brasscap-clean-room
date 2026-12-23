@@ -39,6 +39,9 @@ interface TrackInfo {
 }
 const TRACKS = SCORE.tracks as unknown as Record<string, TrackInfo>;
 
+/** Shown in the menu, under the sound settings. */
+export const MUSIC_CREDIT = Object.keys(TRACKS).length ? 'Music made with an AI model, MiniMax-Music3.' : '';
+
 interface Cue {
   track: string | null;
   /** How much of the drums, at rest and in the thick of it. */

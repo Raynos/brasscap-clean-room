@@ -71,6 +71,8 @@ interface StateDef {
   bpc: number;
   send: number;
   fade: number;
+  /** Turned up or down against the others (the town and the mine are written thin). */
+  level?: number;
   swing?: number;
   step?(c: StepCtx): void;
   enter?(m: Music, run: Run, t: number): void;
@@ -160,7 +162,7 @@ const STATES: Partial<Record<MusicState, StateDef>> = {
     },
   },
   town: {
-    bpm: 112, prog: [Dm, Gm, Dm, A7, Dm, Gm, A7, Dm], bpc: 1, send: 0.18, fade: 2, swing: 0.16,
+    bpm: 112, prog: [Dm, Gm, Dm, A7, Dm, Gm, A7, Dm], bpc: 1, send: 0.18, fade: 2, level: 1.8, swing: 0.16,
     step(c) {
       const { s, ch } = c;
       const S = () => c.fx();
@@ -235,7 +237,7 @@ const STATES: Partial<Record<MusicState, StateDef>> = {
     },
   },
   mine: {
-    bpm: 52, prog: [Dm, Dm, Bb, A], bpc: 2, send: 0.7, fade: 3,
+    bpm: 52, prog: [Dm, Dm, Bb, A], bpc: 2, send: 0.7, fade: 3, level: 1.5,
     step(c) {
       const { s, bar } = c;
       if (s === 0 && bar % 4 === 0) drone(c.fx(), 0, mtof(26), c.sd * 64, 0.12);
@@ -301,7 +303,7 @@ export class Music {
     const gain = ctx.createGain();
     const send = ctx.createGain();
     gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(1, now + def.fade);
+    gain.gain.linearRampToValueAtTime(def.level ?? 1, now + def.fade);
     send.gain.value = def.send;
     gain.connect(this.out);
     gain.connect(send);

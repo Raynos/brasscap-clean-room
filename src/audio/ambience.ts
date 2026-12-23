@@ -133,7 +133,7 @@ const BEDS: Record<keyof Ambience, BedDef> = {
     },
   },
   storm: {
-    gain: 0.95,
+    gain: 0.44,
     rec: { clip: 'bed_storm', amp: 0.9, under: 0.55 },
     build(S) {
       const [lp, g] = noiseBed(S, 'pink', 'lowpass', 1200, 0.7, 0.5);
@@ -169,7 +169,7 @@ const BEDS: Record<keyof Ambience, BedDef> = {
     event: (lvl, play) => play('wind_gust', { vol: 0.7 * lvl, pitch: r(0.8, 1.2) }),
   },
   town: {
-    gain: 0.55,
+    gain: 0.95,
     rec: { clip: 'bed_street', amp: 0.8, under: 0.25 },
     build(S) {
       // Stylised crowd murmur: formant bands with syllable-rate wobble.

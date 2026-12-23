@@ -4,6 +4,7 @@
   measure.py each                    every effect and loop drawn by `bench.mjs each`
   measure.py mix a.wav b.wav ...     whole minutes: loudness, peaks, bands, what is left on a phone
   measure.py mask all.wav solo.wav   how far one bus stands out of the rest of the same render
+  measure.py words clean.mp3 a.wav   how many of a line's words a speech recogniser still gets with all the rest going
 
 LUFS and true peak are ffmpeg's ebur128 (ITU BS.1770). "Phone" is a made-up small speaker: both channels summed,
 nothing under about 400 Hz, a bump at 3 kHz. It stands in for an iPhone held in the hand; it is not a measurement of one.
@@ -13,11 +14,12 @@ import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 import numpy as np
 import soundfile as sf
-from scipy.signal import butter, iirpeak, lfilter, sosfilt
+from scipy.signal import butter, iirpeak, lfilter, resample_poly, sosfilt
 
 ROOT = Path(__file__).resolve().parents[2]
 WAV = ROOT / ".shots/audio/wav" / os.environ.get("BENCH_OUT", "")
@@ -182,6 +184,38 @@ def mask(whole, solo):
         print(f"{name:11} " + " ".join(f"{c}:{v:+.0f}" for c, v in zip(BANDS, np.median(o, 0))) + f"   above the rest in 500-4000 Hz {clear:.0%} of the time")
 
 
+def heard(x, sr):
+    """What a speech recogniser makes of it (whisper.cpp, medium, on this Mac)."""
+    with tempfile.TemporaryDirectory() as t:
+        w = f"{t}/a.wav"
+        sf.write(w, resample_poly(x, 16000, sr) * 0.7 / (np.abs(x).max() + 1e-9), 16000)
+        text = subprocess.run(["whisper-cli", "-m", str(Path.home() / ".cache/whisper/ggml-medium.en.bin"), "-l", "en", "-nt", "-np", w],
+                              capture_output=True, text=True).stdout
+    return re.sub(r"[^a-z' ]", " ", re.sub(r"\[.*?\]|\(.*?\)", " ", text.lower())).split()
+
+
+def wrong(ref, got):
+    """Words wrong, missing or added, as a share of the words said."""
+    d = np.arange(len(got) + 1)
+    for i, a in enumerate(ref, 1):
+        p, d = d, np.empty_like(d)
+        d[0] = i
+        for j, b in enumerate(got, 1):
+            d[j] = min(p[j] + 1, d[j - 1] + 1, p[j - 1] + (a != b))
+    return d[-1] / max(1, len(ref))
+
+
+def words(clean, files):
+    x, sr = sf.read(clean, always_2d=True)
+    ref = heard(mono(x), sr)
+    print("said: " + " ".join(ref))
+    for f in files:
+        x, sr = sf.read(f, always_2d=True)
+        for name, y in (("full range", mono(x)), ("phone", phone(x, sr))):
+            got = heard(y, sr)
+            print(f"{Path(f).stem[:30]:30} {name:11} {wrong(ref, got):4.0%} of words wrong" + ("" if got == ref else "   " + " ".join(got)[:150]))
+
+
 if __name__ == "__main__":
     args = sys.argv[1:]
     if args[0] == "each":
@@ -190,3 +224,5 @@ if __name__ == "__main__":
         mix(args[1:])
     elif args[0] == "mask":
         mask(args[1], args[2])
+    elif args[0] == "words":
+        words(args[1], args[2:])
