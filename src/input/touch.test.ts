@@ -234,6 +234,60 @@ describe('touch', () => {
     u();
   });
 
+  it('a button can change what it does: asked as it goes down, let go as the same', () => {
+    const btn = new FakeEl();
+    let now: 'dodge' | 'jump' = 'jump';
+    const u = input.bindButton(btn as unknown as HTMLElement, 'dodge', { as: () => now });
+    fire(btn, 'pointerdown', P(41, 80, 700));
+    now = 'dodge'; // the edge is behind him before the thumb is up
+    frame();
+    expect([input.pressed('jump'), input.pressed('dodge')]).toEqual([true, false]);
+    end();
+    fire(btn, 'pointerup', P(41, 80, 700));
+    frame();
+    expect([input.down('jump'), input.down('dodge')]).toEqual([false, false]);
+    end();
+    u();
+  });
+
+  it('the thumb that walks leaves the stick to dodge: the dodge still goes its way', () => {
+    vi.useFakeTimers({ toFake: ['performance', 'setTimeout'] });
+    const zone = new FakeEl();
+    const ring = new FakeEl({ left: 40, top: 700, width: 112, height: 112 });
+    const knob = new FakeEl({ left: 76, top: 736, width: 40, height: 40 });
+    ring.children.push(knob);
+    const btn = new FakeEl();
+    const us = [
+      input.bindStick(zone as unknown as HTMLElement, ring as unknown as HTMLElement, knob as unknown as HTMLElement),
+      input.bindButton(btn as unknown as HTMLElement, 'dodge'),
+    ];
+    const pushLeft = () => {
+      fire(zone, 'pointerdown', P(42, 150, 600));
+      fire(zone, 'pointermove', P(42, 60, 600));
+      fire(zone, 'pointerup', P(42, 60, 600));
+    };
+    pushLeft();
+    expect(frame().mx, 'let go, he stops').toBe(0);
+    end();
+    vi.advanceTimersByTime(200);
+    fire(btn, 'pointerdown', P(43, 105, 750));
+    expect(frame().mx).toBeCloseTo(-1);
+    end();
+    fire(btn, 'pointerup', P(43, 105, 750));
+    vi.advanceTimersByTime(400);
+    expect(frame().mx, 'and it is let go again').toBe(0);
+    end();
+    // long after, a dodge has no way of its own
+    pushLeft();
+    vi.advanceTimersByTime(2000);
+    fire(btn, 'pointerdown', P(44, 105, 750));
+    expect(frame().mx).toBe(0);
+    end();
+    fire(btn, 'pointerup', P(44, 105, 750));
+    vi.useRealTimers();
+    us.forEach((u) => u());
+  });
+
   it('three fingers at once: stick + look + button', () => {
     const look = new FakeEl();
     const stick = new FakeEl();

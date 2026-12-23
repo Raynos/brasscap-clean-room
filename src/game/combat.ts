@@ -420,7 +420,7 @@ export class Combat implements System {
     for (let i = 0; i < 2; i++) {
       const name = i === 0 ? 'skill1' : 'skill2';
       const id = skills[i];
-      hud.show(name, !!id);
+      hud.skill(name, id);
       if (!id) continue;
       const def = SKILL[id];
       const left = Math.max(0, this.cds[id] ?? 0);
