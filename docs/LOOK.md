@@ -40,7 +40,9 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   the bright sky, one instanced strip bent to the ground | 6 m, 0.55, and 0.33
   under a whole mesa
 - §4.4 | horseshoe prints along a road, turned to its own way: in short runs,
-  half blown away, the toe darkest | 13 cm, gone by 15 m
+  the toe dark, the lip toward the sun bright | 13 cm, gone by 13 m
+- §4.4 | stones in a road take the road's own colour, and few | 38% of the
+  open ground's, three quarters of the way to the dirt
 - no entry | columns on one side of a buttress share a plane, a setback and a
   tint: broad slabs, a few deep chutes between | 72% whole, chutes 6.5 m
 - no entry | past 45 m a slab takes the evening glow as one face, by its lie
@@ -54,7 +56,7 @@ rooms, all the media) is `docs/plans/fable-2026-12-02-brasscap-remaster.md`.
   street 0.22; sun 4.4, 2.7, 1.25; a lamp 2.6 in its own colour
 - §2.4 | the near map's bias toward the sun is centimetres, so a small thing's
   shadow touches it | 6 cm phone, 5 desktop, normal 5 and 4
-- §3.2 | haze laid by hand: 13 shallow heaps (`src/world/haze.ts`), the nearest
+- §3.2 | haze laid by hand: 14 shallow heaps (`src/world/haze.ts`), the nearest
   5 (3 on a phone) summed exactly along the ray | depth 0.3 to 0.6
 - §3.2, no entry | shadow in the haze: the height the sun reaches down to over
   each column, swept once at load; air under it is violet and thinner | two

@@ -33,7 +33,7 @@ export const air = {
 /** How many of the hand-placed layers of haze are drawn at once (gfx.ts sets it, before any material is built). */
 export const haze = { layers: 5 };
 /** Those layers: the heart and how thick (w), and one over the size with how much it counts (w). */
-const beds = Array.from({ length: 5 }, () => ({ at: uniform(new THREE.Vector4()), inv: uniform(new THREE.Vector4(1, 1, 1, 0)) }));
+const beds = Array.from({ length: 5 }, () => ({ at: uniform(new THREE.Vector4()), inv: uniform(new THREE.Vector4(1, 1, 1, 0)), lit: uniform(0) }));
 /** r: the height the sun reaches down to over each column of the country, g: the ground there (world/haze.ts `sunLine`). */
 const lineDummy = new THREE.DataTexture(new Float32Array([-1000, -1000, 0, 0]), 1, 1, THREE.RGFormat, THREE.HalfFloatType);
 lineDummy.image.data = new Uint16Array([THREE.DataUtils.toHalfFloat(-1000), THREE.DataUtils.toHalfFloat(-1000)]);
@@ -65,6 +65,7 @@ export function placeHaze(eye: THREE.Vector3): void {
     const { at, r, thick } = p.layer;
     b.at.value.set(at[0], at[1], at[2], thick / (Math.sqrt(Math.PI) * Math.min(r[0], r[2])));
     b.inv.value.set(1 / r[0], 1 / r[1], 1 / r[2], p.k);
+    b.lit.value = p.layer.lit ?? 0;
   });
 }
 
@@ -201,7 +202,7 @@ export const fogAmount = Fn(([wp, cam]: any) => {
   const thick = od.toVar();
   const sum = col.mul(od).toVar();
   for (let i = 0; i < haze.layers; i++) {
-    const { at, inv } = beds[i];
+    const { at, inv, lit: held } = beds[i];
     const o = cam.sub(at.xyz).mul(inv.xyz);
     const e = d.mul(inv.xyz);
     const a = max(dot(e, e), 1e-7);
@@ -214,7 +215,7 @@ export const fogAmount = Fn(([wp, cam]: any) => {
     const drift = C(heart.xz.div(170).add(vec2(air.time.mul(0.0016), i * 0.23))).level(0).r.mul(1.5).add(0.25);
     const tau = exp(max(dot(o, o).sub(b.mul(b).mul(a)), 0).negate()).mul(runs).mul(Math.sqrt(Math.PI) / 2).div(s).mul(at.w).mul(inv.w).mul(drift);
     thick.addAssign(tau);
-    sum.addAssign(mix(vec3(0.34, 0.17, 0.25), mix(vec3(1.0, 0.44, 0.24), vec3(1.4, 0.6, 0.25), az.mul(az)), airLit(heart)).mul(tau));
+    sum.addAssign(mix(vec3(0.34, 0.17, 0.25), mix(vec3(1.0, 0.44, 0.24), vec3(1.4, 0.6, 0.25), az.mul(az)), max(airLit(heart), held)).mul(tau));
   }
   col.assign(sum.div(max(thick, 1e-5)));
   // (never whole: the far side of a chasm or a mesa on the skyline keeps a little of its own red and
