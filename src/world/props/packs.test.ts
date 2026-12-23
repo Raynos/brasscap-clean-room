@@ -1,0 +1,112 @@
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import * as THREE from 'three';
+import { beforeAll, describe, expect, it } from 'vitest';
+import type { Dresser } from '../dress';
+import { PackField, Stretches, reachOf } from './field';
+import { PACK_NAMES, PIECES, levelOf } from './packs';
+import { loadPacksFromDisk, packFile } from './packs.node';
+
+const ART = fileURLToPath(new URL('../../../art/', import.meta.url));
+const lists = readdirSync(ART).filter((d) => existsSync(`${ART}${d}/pack.json`));
+
+beforeAll(loadPacksFromDisk);
+
+describe('the packs', () => {
+  it('are the ones art/ lists, each with a place in the game and a licence', () => {
+    expect([...PACK_NAMES].sort()).toEqual(lists.sort());
+    for (const d of lists) {
+      const p = JSON.parse(readFileSync(`${ART}${d}/pack.json`, 'utf8')) as { place: string; licence: string; pieces: Record<string, { why: string }> };
+      expect(p.place, d).toBeTruthy();
+      expect(p.licence, d).toMatch(/^ours/);
+      for (const [n, q] of Object.entries(p.pieces)) {
+        expect(q.why, n).toBeTruthy();
+        expect(PIECES.get(n)?.pack, n).toBe(d);
+      }
+    }
+  });
+
+  it('come to under 3 MB to download', () => {
+    expect(PACK_NAMES.reduce((s, n) => s + statSync(packFile(n)).size, 0)).toBeLessThan(3e6);
+  });
+
+  it('have whole shapes: every level lighter than the last, every triangle on a corner, inside the box', () => {
+    for (const [name, def] of PIECES) {
+      let last = Infinity;
+      for (let l = 0; l < def.levels.length; l++) {
+        const v = levelOf(name, l)!;
+        expect(v, name).toBeTruthy();
+        expect(v.idx.length, `${name}.${l}`).toBeLessThanOrEqual(last);
+        last = v.idx.length;
+        expect(Math.max(...v.idx), `${name}.${l}`).toBeLessThan(v.n);
+        for (let i = 0; i < v.n; i++) expect(v.u8[i * 16 + 9]!).toBeLessThan(def.grains.length);
+      }
+      expect(def.lo[1]!, name).toBeGreaterThan(-0.2);
+    }
+  });
+});
+
+describe('stretches of a buffer', () => {
+  it('are handed out, given back and joined again', () => {
+    const s = new Stretches(100);
+    const a = s.take(40);
+    const b = s.take(40);
+    expect([a, b, s.take(40)]).toEqual([0, 40, -1]);
+    s.give(a, 40);
+    expect(s.left).toBe(60);
+    s.give(b, 40);
+    expect(s.take(100)).toBe(0);
+  });
+});
+
+describe('the field', () => {
+  const stand = () => {
+    const solids: number[][] = [];
+    const d = { ground: { heightAt: () => 10, skyAt: () => 1 }, lamps: [], fires: [], solid: (...a: number[]) => solids.push(a), post: (...a: number[]) => solids.push(a) };
+    return { f: new PackField(d as unknown as Dresser), solids };
+  };
+
+  it('stands a piece on the ground with its colliders', () => {
+    const { f, solids } = stand();
+    f.place('crate_low', 5, 6, 0.5);
+    expect(solids).toHaveLength(1);
+    expect(solids[0]!.slice(0, 4)).toEqual([5, 6, 0.5, 10]);
+    expect(f.placed[0]!.on).toBe(10);
+  });
+
+  it('draws near things close to and far things light, in one mesh', () => {
+    const { f } = stand();
+    for (let i = 0; i < 40; i++) f.place('crate', i * 4, 0, i, undefined, 0.8, { solid: false });
+    const g = f.build();
+    expect(g.children.filter((c) => c.name === 'packs')).toHaveLength(1);
+    f.update(new THREE.Vector3(0, 11, 1));
+    expect(f.placed[0]!.lod).toBe(0);
+    expect(f.placed[4]!.lod).toBe(1);
+    expect(f.placed[20]!.lod).toBe(2);
+    const first = f.stat.tris;
+    f.update(new THREE.Vector3(80, 11, 1));
+    expect(f.placed[20]!.lod).toBe(0);
+    expect(f.placed[0]!.lod).toBe(2);
+    expect(f.stat.tris).toBeGreaterThan(first * 0.5);
+  });
+
+  it('keeps to its count of triangles however much is in view', () => {
+    const { f } = stand();
+    for (let i = 0; i < 400; i++) f.place('crate', (i % 20) * 1.1, Math.floor(i / 20) * 1.1, 0, undefined, 1, { solid: false });
+    f.build();
+    for (let i = 0; i < 40; i++) f.update(new THREE.Vector3(10, 11, 10));
+    // (what one look could not write the next ones do: at last every piece is at the level it should be)
+    expect(f.stat.written).toBe(0);
+    expect(f.stat.tris).toBeLessThanOrEqual(46000);
+    expect(f.stat.squeeze).toBeLessThan(1);
+    // no two pieces hold the same corners
+    const at = f.placed.filter((p) => p.lod >= 0).sort((a, b) => a.at - b.at);
+    for (let i = 1; i < at.length; i++) expect(at[i]!.at).toBeGreaterThanOrEqual(at[i - 1]!.at + at[i - 1]!.n);
+  });
+
+  it('reaches further for a bigger thing', () => {
+    const d = PIECES.get('crate')!;
+    expect(reachOf(d, 0, 1.4)).toBeGreaterThan(reachOf(d, 0, 0.7));
+    expect(reachOf(d, 0, 0.7)).toBeLessThan(reachOf(d, 1, 0.7));
+  });
+});

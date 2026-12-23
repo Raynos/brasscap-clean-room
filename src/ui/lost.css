@@ -1,0 +1,41 @@
+/* The graphics chip was taken away (src/game/lost.ts): what is said while the page comes back. */
+.lost-card {
+  /* (hud.css has these for what is inside #ui, and this is not) */
+  --f-title: Copperplate, 'Copperplate Gothic Bold', Rockwell, 'Hoefler Text', Georgia, serif;
+  --f-body: 'Avenir Next Condensed', 'Avenir Next', 'Segoe UI', 'Helvetica Neue', system-ui, sans-serif;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  padding: 24px;
+  text-align: center;
+  font-family: var(--f-body);
+  color: #f3e2bd;
+  background: #1a0f0b;
+}
+.lost-card h2 {
+  margin: 0;
+  font: 400 26px/1.2 var(--f-title);
+  letter-spacing: 0.06em;
+}
+.lost-card p {
+  margin: 0;
+  max-width: 320px;
+  font-size: 16px;
+  line-height: 1.4;
+}
+.lost-card button {
+  min-width: 160px;
+  min-height: 52px;
+  margin-top: 8px;
+  font: inherit;
+  font-size: 18px;
+  color: #1a0f0b;
+  background: #d9a441;
+  border: 0;
+  border-radius: 26px;
+}

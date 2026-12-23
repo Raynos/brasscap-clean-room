@@ -234,17 +234,33 @@ export function watchBlows(a: Arena): Blow[] {
   };
   const p = a.player.pos;
   const ringed = () => Math.max(0, ...rings.filter((q) => g.time - q.t < 8 && Math.hypot(q.x - p.x, q.z - p.z) < q.r + 1).map((q) => g.time - q.t));
-  let by: { who: string; uid: number; kind: string } | null = null;
+  let by: { who: string; uid: number; kind: string; began: number } | null = null;
+  // a gob in the air belongs to the attack that spat it, not to whatever its owner has begun since (that read 0.00 s)
+  const spat = new WeakMap<object, number>();
+  const spit = mobs.spit.bind(mobs);
+  mobs.spit = (m: Mob, ...r: Any[]) => {
+    const was = new Set(mobs.spits.filter((s: Any) => s.live));
+    spit(m, ...r);
+    for (const s of mobs.spits) if (s.live && !was.has(s)) spat.set(s, began.get(m.uid) ?? g.time);
+  };
   const hurt = mobs.hurtPlayer.bind(mobs);
   mobs.hurtPlayer = (m: Mob, mult: number, o: Any) => {
-    by = { who: m.def.id, uid: m.uid, kind: o?.kind ?? 'melee' };
+    // (of the gobs of its in the air, the one that is on the drifter now)
+    let gob: Any = null;
+    let near = 3;
+    if (o?.kind === 'shot' || o?.kind === 'blast')
+      for (const s of mobs.spits) {
+        const d = s.owner === m && spat.has(s) ? Math.hypot(s.pos.x - p.x, s.pos.y - p.y - 1, s.pos.z - p.z) : 9;
+        if (d < near) [near, gob] = [d, s];
+      }
+    by = { who: m.def.id, uid: m.uid, kind: o?.kind ?? 'melee', began: (gob && spat.get(gob)) ?? began.get(m.uid) ?? g.time };
     const r = hurt(m, mult, o);
     by = null;
     return r;
   };
   const dmg = a.state.damage.bind(a.state);
   a.state.damage = (n: number, src?: string) => {
-    const from = by ? g.time - (began.get(by.uid) ?? g.time) : 0;
+    const from = by ? g.time - by.began : 0;
     log.push({ t: g.time, who: src ?? '?', kind: by?.kind ?? 'ground', warning: Math.max(from, ringed()) });
     void dmg;
     return n;

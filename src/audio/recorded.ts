@@ -1,0 +1,84 @@
+// Which effects have a recorded take, and what is laid under it. The code-made recipe in sfx.ts plays until the pack
+// is here, and for good if it never comes. `low` is a short falling tone under the recording: the weight a small file
+// loses, and on a phone, where it cannot be heard at all, the part that costs nothing.
+import type { Fx } from './core';
+import type { SfxName } from './types';
+
+export interface Rec {
+  clip: string;
+  amp: number;
+  /** Falling tone: from Hz, to Hz, seconds, amplitude. */
+  low?: readonly [number, number, number, number];
+  rate?: number;
+  d?: number;
+  out?: number;
+  /** Anything else on top. */
+  also?: (S: Fx) => void;
+}
+
+const mech = (S: Fx, t: number, f: number, amp: number) => S.nz({ t, ft: 'bandpass', f, q: 1.4, a: 0.0003, d: 0.012, amp });
+
+export const REC: Partial<Record<SfxName, Rec>> = {
+  shot_revolver: { clip: 'revolver', amp: 1, low: [150, 50, 0.16, 0.7] },
+  shot_lever: { clip: 'rifle', amp: 1, low: [130, 45, 0.18, 0.7] },
+  shot_coachgun: { clip: 'shotgun', amp: 1.1, low: [110, 34, 0.3, 0.9] },
+  shot_buffalo: { clip: 'buffalo', amp: 1.2, low: [100, 26, 0.5, 1] },
+  lever_cycle: { clip: 'lever', amp: 0.7 },
+  shell_drop: { clip: 'cartridge', amp: 0.5 },
+  ricochet: { clip: 'ricochet', amp: 0.7 },
+  explosion: { clip: 'explosion', amp: 1.25, low: [78, 22, 1.4, 1.1] },
+  impact_flesh: { clip: 'hit_flesh', amp: 0.8, low: [110, 50, 0.1, 0.35] },
+  impact_tin: { clip: 'hit_tin', amp: 0.75 },
+  impact_rock: { clip: 'hit_rock', amp: 0.8 },
+  impact_wood: { clip: 'hit_wood', amp: 0.8 },
+  hit_slash: { clip: 'hit_blade', amp: 0.8, low: [140, 70, 0.08, 0.3] },
+  hit_blunt: { clip: 'hit_blunt', amp: 0.95, low: [120, 42, 0.18, 0.6] },
+  step_sand: { clip: 'boot_dirt', amp: 0.55 },
+  step_rock: { clip: 'boot_rock', amp: 0.5 },
+  step_wood: { clip: 'boot_wood', amp: 0.6 },
+  step_metal: { clip: 'boot_metal', amp: 0.55 },
+  hoof: { clip: 'hoof_dirt', amp: 0.7, low: [120, 70, 0.06, 0.25] },
+  hoof_rock: { clip: 'hoof_rock', amp: 0.7 },
+  hoof_wood: { clip: 'hoof_wood', amp: 0.75 },
+  whinny: { clip: 'whinny', amp: 0.7 },
+  snort: { clip: 'snort', amp: 0.6 },
+  mount: { clip: 'saddle', amp: 0.6 },
+  train_bell: { clip: 'engine_bell', amp: 0.6 },
+  coupler_clank: { clip: 'coupler', amp: 0.8, low: [110, 55, 0.14, 0.4] },
+  steam_burst: { clip: 'steam', amp: 0.7 },
+  brake_screech: { clip: 'brakes', amp: 0.6 },
+  queen_roar: { clip: 'queen_roar', amp: 1.1, low: [46, 28, 3.2, 0.7] },
+  queen_bite: { clip: 'queen_bite', amp: 1.1, low: [90, 34, 0.35, 0.6] },
+  wyrm_roar: { clip: 'wyrm_roar', amp: 1, low: [60, 36, 1.6, 0.5] },
+  wyrm_burst: { clip: 'wyrm_burst', amp: 1.1, low: [70, 25, 0.9, 0.8] },
+  bell_toll: { clip: 'bell', amp: 0.8 },
+  coyote_howl: { clip: 'coyote_howl', amp: 0.6 },
+  growl: { clip: 'growl', amp: 0.65 },
+  cougar_snarl: { clip: 'cougar', amp: 0.75 },
+  rattle: { clip: 'rattle', amp: 0.6 },
+  vulture_screech: { clip: 'vulture', amp: 0.6 },
+  bat_squeak: { clip: 'bats', amp: 0.5 },
+  crawler_chitter: { clip: 'crawler', amp: 0.6 },
+  crow: { clip: 'raven', amp: 0.55 },
+  pain: { clip: 'pain', amp: 0.6 },
+  death: { clip: 'death', amp: 0.65 },
+  shout: { clip: 'shout', amp: 0.6 },
+  thunder_far: { clip: 'thunder', amp: 0.9 },
+  door: { clip: 'door', amp: 0.65 },
+  batwing: { clip: 'batwing', amp: 0.6 },
+  chest_open: { clip: 'chest', amp: 0.7 },
+  glass_break: { clip: 'glass', amp: 0.7 },
+  splash: { clip: 'splash', amp: 0.8 },
+  rockfall: { clip: 'rockfall', amp: 0.8 },
+  pick_clink: { clip: 'pick', amp: 0.6 },
+  land_hard: { clip: 'bodyfall', amp: 0.8, low: [95, 35, 0.2, 0.6] },
+  dry_fire: { clip: 'dry_fire', amp: 0.6, also: (S) => mech(S, 0, 3200, 0.2) },
+};
+
+/** Play the recording for an effect, if there is one here. */
+export function recorded(S: Fx, r: Rec): boolean {
+  if (!S.smp(r.clip, { amp: r.amp, rate: r.rate, d: r.d, out: r.out })) return false;
+  if (r.low) S.tone({ f: r.low[0], f1: r.low[1], sw: r.low[2] * 0.6, a: 0.002, d: r.low[2], amp: r.low[3] });
+  r.also?.(S);
+  return true;
+}

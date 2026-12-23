@@ -5,12 +5,14 @@
 // keeps writing to `atmo` there and `syncAir` carries them over each frame.
 import * as THREE from 'three/webgpu';
 import {
-  Fn, abs, atan, clamp, dot, exp, float, floor, fract, length, max, min, mix, normalWorldGeometry, normalize, pow, select, sign, sin, smoothstep, sqrt,
+  Fn, If, abs, atan, clamp, dot, exp, float, floor, fract, length, max, min, mix, normalWorldGeometry, normalize, pow, select, sign, sin, smoothstep, sqrt, tanh,
   step, texture, uniform, vec2, vec3, vec4, cameraPosition, packNormalToRGB, positionWorld,
 } from 'three/tsl';
 import { atmo } from '../render/atmosphere';
 import { noiseTexture } from '../render/noiseTex';
 import { cloudTexture } from './detail';
+import { lighting } from '../render/lit';
+import { pickLayers } from '../world/haze';
 
 export const air = {
   sunDir: uniform(atmo.uSunDir.value),
@@ -28,8 +30,52 @@ export const air = {
   lensFade: uniform(atmo.uLensFade.value),
 };
 
+/** How many of the hand-placed layers of haze are drawn at once (gfx.ts sets it, before any material is built). */
+export const haze = { layers: 5 };
+/** Those layers: the heart and how thick (w), and one over the size with how much it counts (w). */
+const beds = Array.from({ length: 5 }, () => ({ at: uniform(new THREE.Vector4()), inv: uniform(new THREE.Vector4(1, 1, 1, 0)) }));
+/** r: the height the sun reaches down to over each column of the country, g: the ground there (world/haze.ts `sunLine`). */
+const lineDummy = new THREE.DataTexture(new Float32Array([-1000, -1000, 0, 0]), 1, 1, THREE.RGFormat, THREE.HalfFloatType);
+lineDummy.image.data = new Uint16Array([THREE.DataUtils.toHalfFloat(-1000), THREE.DataUtils.toHalfFloat(-1000)]);
+lineDummy.needsUpdate = true;
+const sunLineMap = texture(lineDummy);
+const lineO = uniform(new THREE.Vector2());
+const lineInv = uniform(new THREE.Vector2(1, 1));
+const lineAt = (p: any) => sunLineMap.sample(p.xz.sub(lineO).mul(lineInv)).level(0).rg;
+/** Whether the air at a point has the sun in it: 1, or 0 where some mesa stands in the way. */
+export const airLit = (p: any) => smoothstep(-7, 9, p.y.sub(lineAt(p).r));
+
+/** The same answer for one point on the CPU: well inside the shade of a mesa, however far off it stands. */
+export function inMesaShade(x: number, y: number, z: number): boolean {
+  const img: any = (lighting.uSunLine.value as any)?.image;
+  if (!img) return false;
+  const i = Math.floor((x - lighting.uSunLineO.value.x) * lighting.uSunLineInv.value.x * img.width);
+  const j = Math.floor((z - lighting.uSunLineO.value.y) * lighting.uSunLineInv.value.y * img.height);
+  if (i < 0 || j < 0 || i >= img.width || j >= img.height) return false;
+  return THREE.DataUtils.fromHalfFloat(img.data[(j * img.width + i) * 2]) > y + 2;
+}
+
+const picked: any[] = [];
+/** Choose the layers of haze that count from the eye. */
+export function placeHaze(eye: THREE.Vector3): void {
+  pickLayers(eye.x, eye.y, eye.z, haze.layers, picked);
+  beds.forEach((b, i) => {
+    const p = picked[i];
+    if (!p) return void (b.inv.value.w = 0);
+    const { at, r, thick } = p.layer;
+    b.at.value.set(at[0], at[1], at[2], thick / (Math.sqrt(Math.PI) * Math.min(r[0], r[2])));
+    b.inv.value.set(1 / r[0], 1 / r[1], 1 / r[2], p.k);
+  });
+}
+
 /** Copy the numbers the game animates (vectors and colours are shared by reference). */
 export function syncAir(): void {
+  const line = lighting.uSunLine.value;
+  if (line && sunLineMap.value !== line) {
+    sunLineMap.value = line;
+    lineO.value.copy(lighting.uSunLineO.value);
+    lineInv.value.copy(lighting.uSunLineInv.value);
+  }
   air.dust.value = atmo.uDust.value;
   air.fogDensity.value = atmo.uFogDensity.value;
   air.time.value = atmo.uTime.value;
@@ -86,36 +132,111 @@ export const skyCol = Fn(([d]: any) => {
   return mix(c, stormCol(az.mul(az).add(pow(sd, 3).mul(0.4)), d), air.dust.mul(0.85));
 });
 
+/** The way the storm goes over the ground (the game's puffs and smoke drift the same way), and across it. */
+const GALE = vec2(0.944, 0.33);
+const ACROSS = vec2(-0.33, 0.944);
+/**
+ * The storm's dust between the eye and `dist` metres along `d`: rgb the light of it, a what still gets
+ * through. Four sheets of billows, one behind another at 12, 27, 60 and 135 m, each let in only where
+ * the view goes past it, so what stands fifteen metres off has dust blowing across it and what stands
+ * forty off is a shape. A billow is pale on the side toward the sun and brown at its heart. (It was one
+ * even veil that thickened with distance: at fifteen metres nothing, at a hundred an orange wall.)
+ */
+const SHEETS = [[12, 0.42, 11], [27, 0.62, 19], [60, 0.8, 34], [135, 1.0, 66]];
+const billows = (cam: any, d: any, dist: any) => {
+  const light = vec3(0).toVar();
+  const left = float(1).toVar();
+  const k = sunAz(d);
+  const pale = mix(vec3(0.98, 0.5, 0.29), vec3(1.6, 0.86, 0.42), k.mul(k));
+  const deep = mix(vec3(0.42, 0.2, 0.17), vec3(0.66, 0.29, 0.16), k);
+  // low dust is thick, and overhead it thins to the sky
+  const low = fall(0.05, 0.85, d.y).mul(0.75).add(0.25);
+  SHEETS.forEach(([at, much, size], i) => {
+    const p = cam.add(d.mul(at));
+    const q = vec2(dot(p.xz, GALE).sub(air.time.mul(9 - i)), p.y.mul(1.35).add(dot(p.xz, ACROSS).mul(0.5))).div(size * 3.2).add(i * 0.37);
+    const n = C(q).level(0).r.mul(0.58).add(C(q.mul(vec2(2.1, 3.1)).add(0.21)).level(0).g.mul(0.42));
+    const up = C(q.add(vec2(-0.045, 0.06))).level(0).r;
+    const mass = smoothstep(0.4, 0.66, n);
+    const lit = clamp(n.sub(up).mul(3).add(0.6).sub(mass.mul(0.3)), 0, 1);
+    const a = float(1).sub(exp(mass.mul(much * 1.5).add(much * 0.16).mul(low).mul(air.dust).mul(smoothstep(at * 0.7, at * 1.25, dist)).negate()));
+    light.addAssign(mix(deep, pale, lit).mul(a).mul(left));
+    left.mulAssign(float(1).sub(a));
+  });
+  return vec4(light, left);
+};
+
 /**
  * Aerial perspective: rgb is the haze colour, a how much of it lies between
- * the eye and the point. A thin evening haze everywhere plus dust that hangs
- * low in the canyon; gold where the sun reaches it, violet in shadow.
+ * the eye and the point. A thin evening haze everywhere, dust that hangs low in the canyon, and the
+ * layers placed by hand (world/haze.ts); gold where the sun reaches it, violet where a mesa stands
+ * between it and the sun, so the great shadows are seen in the air as well as on the ground.
  */
 export const fogAmount = Fn(([wp, cam]: any) => {
   const v = wp.sub(cam);
-  const dist = length(v);
-  const d = v.div(max(dist, 1e-4));
+  const dist = length(v).toVar();
+  const d = v.div(max(dist, 1e-4)).toVar();
   const far = max(dist.sub(12), 0);
-  const od = air.fogDensity.mul(0.45).add(air.dust.mul(0.007)).mul(far).toVar();
+  const od = air.fogDensity.mul(0.45).add(air.dust.mul(0.005)).mul(far).toVar();
   const H = 46;
   const dy = d.y.mul(dist);
   const t = select(abs(dy).greaterThan(0.01), dy.div(H), float(1));
   const k = select(abs(dy).greaterThan(0.01), float(1).sub(exp(t.negate())).div(t), float(1));
-  od.addAssign(air.fogDensity.mul(1.485).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k));
-  const f = float(1).sub(exp(od.negate()));
+  // two looks along the way for the shadow of a mesa in the air
+  const way = min(dist, 640);
+  const sun = airLit(cam.add(d.mul(way.mul(0.36)))).add(airLit(cam.add(d.mul(way.mul(0.78))))).mul(0.5).toVar();
+  // (air with no sun in it is dark, and hides less: at one thickness everywhere the shaded floor of
+  // the canyon was a grey wash with no red left in the rock)
+  od.addAssign(air.fogDensity.mul(1.485).mul(exp(max(cam.y.sub(8), -30).div(H).negate())).mul(far).mul(k).mul(sun.mul(0.5).add(0.5)));
   const az = sunAz(d);
   const sd = max(dot(d, air.sunDir), 0);
   const midY = cam.y.add(dy.mul(0.5));
-  const lit = smoothstep(30, 240, midY).mul(0.8).add(0.2);
+  const lit = smoothstep(30, 240, midY).mul(0.8).add(0.2).mul(sun.mul(0.6).add(0.4));
   // away from the sun the haze is warm dust, not violet mist: the targets keep a far mesa orange
-  const gold = mix(vec3(0.7, 0.4, 0.25), vec3(1.0, 0.54, 0.2), pow(az, 2.2));
-  const col = mix(vec3(0.44, 0.27, 0.32), gold, lit.mul(az.mul(0.7).add(0.3))).toVar();
+  const gold = mix(vec3(0.7, 0.4, 0.25), vec3(1.0, 0.54, 0.2), pow(az, 2.2)).toVar();
+  const col = mix(mix(vec3(0.34, 0.165, 0.215), vec3(0.44, 0.27, 0.32), sun), gold, lit.mul(az.mul(0.7).add(0.3))).toVar();
   col.addAssign(vec3(1.3, 0.65, 0.2).mul(pow(sd, 12)).mul(0.3).mul(lit));
-  col.assign(mix(col, horizon(d).mul(0.92), smoothstep(350, 2600, dist)));
-  col.assign(mix(col, stormCol(az.mul(az), d), air.dust.mul(0.85)));
+  col.assign(mix(col, horizon(d).mul(0.92).mul(mix(vec3(0.86, 0.62, 0.72), vec3(1), sun)), smoothstep(350, 2600, dist)));
+  // The layers laid by hand. Each is a flattened round heap, and what of it lies along the way has an
+  // exact answer: no marching. (`tanh` stands in for the error function, two parts in a hundred off.)
+  const thick = od.toVar();
+  const sum = col.mul(od).toVar();
+  for (let i = 0; i < haze.layers; i++) {
+    const { at, inv } = beds[i];
+    const o = cam.sub(at.xyz).mul(inv.xyz);
+    const e = d.mul(inv.xyz);
+    const a = max(dot(e, e), 1e-7);
+    const b = dot(o, e).div(a);
+    const s = sqrt(a);
+    // (held to 4: past that the answer is 1, and some GPUs' own `tanh` of a big number is not a number)
+    const upTo = (x: any) => tanh(clamp(x.mul(s).mul(1.2), -4, 4));
+    const runs = max(upTo(dist.add(b)).sub(upTo(b)), 0);
+    const heart = cam.add(d.mul(clamp(b.negate(), 0, dist)));
+    const drift = C(heart.xz.div(170).add(vec2(air.time.mul(0.0016), i * 0.23))).level(0).r.mul(1.5).add(0.25);
+    const tau = exp(max(dot(o, o).sub(b.mul(b).mul(a)), 0).negate()).mul(runs).mul(Math.sqrt(Math.PI) / 2).div(s).mul(at.w).mul(inv.w).mul(drift);
+    thick.addAssign(tau);
+    sum.addAssign(mix(vec3(0.34, 0.17, 0.25), mix(vec3(1.0, 0.44, 0.24), vec3(1.4, 0.6, 0.25), az.mul(az)), airLit(heart)).mul(tau));
+  }
+  col.assign(sum.div(max(thick, 1e-5)));
   // (never whole: the far side of a chasm or a mesa on the skyline keeps a little of its own red and
   // its beds, where fogged to the full it was a flat card of one tone)
-  return vec4(col, clamp(f, 0, 0.86));
+  const f = clamp(float(1).sub(exp(thick.negate())), 0, 0.86).toVar();
+  If(air.dust.greaterThan(0.004), () => {
+    // sand streams over the ground in long low ribbons, faster than the dust above it
+    const g = dot(wp.xz, GALE);
+    const c = dot(wp.xz, ACROSS);
+    const off = max(wp.y.sub(lineAt(wp).g), 0);
+    const snake = smoothstep(0.5, 0.74, C(vec2(g.sub(air.time.mul(13)).div(26), c.div(3.4).add(C(wp.xz.div(40)).level(0).g))).level(0).r);
+    const sand = snake.mul(exp(off.mul(-2.4))).mul(smoothstep(2, 9, dist)).mul(air.dust).mul(0.5);
+    const base = stormCol(az.mul(az), d);
+    col.assign(mix(col, base, air.dust.mul(0.85)));
+    col.assign(mix(col, base.mul(1.18), sand.div(max(sand.add(f), 1e-4))));
+    f.assign(float(1).sub(float(1).sub(f).mul(float(1).sub(sand))));
+    const b = billows(cam, d, dist);
+    const all = float(1).sub(b.a.mul(float(1).sub(f)));
+    col.assign(b.rgb.add(col.mul(f).mul(b.a)).div(max(all, 1e-4)));
+    f.assign(min(all, 0.985));
+  });
+  return vec4(col, f);
 });
 
 /**
@@ -267,6 +388,10 @@ export const skyBackground = Fn(() => {
   // 30 km out, a hair short of the horizon, and a darker floor showed there as a hard line
   const lip = mix(floorCol, hz.mul(0.92), smoothstep(-0.03, -0.004, el));
   col.assign(mix(col, lip, fall(-0.002, 0.002, el)));
+  If(air.dust.greaterThan(0.004), () => {
+    const b = billows(cameraPosition, d, float(1e4));
+    col.assign(b.rgb.add(col.mul(b.a)));
+  });
   return col;
 });
 

@@ -47,6 +47,8 @@ export class Folk implements Humanoid {
   private away = 0;
   private big: [THREE.Texture, THREE.Texture] | null = null;
   private gone = false;
+  private noBig = false;
+  private facing = 1;
   /** the revolver that waits in the holster: shown while the holster's bone says it is there */
   readonly iron = buildWeapon('revolvers').mesh;
 
@@ -115,7 +117,8 @@ export class Folk implements Humanoid {
 
   /** bring the near level when it is about to be wanted, and let it go when nobody has been by for a while */
   private keepNear(dt: number, far: number): void {
-    const want = this.pin === 'near' || (!this.pin && (far < BRING.at || !!this.face.line));
+    const seen = this.root.visible;
+    const want = seen && (this.pin === 'near' || (!this.pin && (far < BRING.at || !!this.face.line)));
     if (want && this.near === 'none') {
       this.near = 'coming';
       loadNear(this.file).then((f) => {
@@ -125,7 +128,7 @@ export class Folk implements Humanoid {
         this.show();
       }, (e: unknown) => console.warn(`${this.file.info.name} stays at the middle level`, e));
     }
-    this.away = want || far < BRING.gone ? 0 : this.away + dt;
+    this.away = want || (seen && far < BRING.gone) ? 0 : this.away + dt;
     if (this.near === 'here' && this.away > BRING.after) {
       for (const m of this.levels.near) {
         this.root.remove(m);
@@ -135,17 +138,25 @@ export class Folk implements Humanoid {
       this.softs.near = [];
       this.near = 'none';
     }
-    const close = this.near === 'here' && this.level === 'near' && (far < CLOSE || !!this.face.line);
-    if (close && !inCloseUp && !this.big) {
+    // the turn goes to a face that is seen (the drifter in a talk is seen from behind), and to whoever speaks before anyone
+    const says = !!this.face.line;
+    const close = seen && this.near === 'here' && this.level === 'near' && (says || (far < CLOSE && this.facing > 0.1));
+    if (close && !this.noBig && inCloseUp !== this && (!inCloseUp || (says && !inCloseUp.face.line))) {
+      inCloseUp?.letGo();
       inCloseUp = this;
       closeUp(this.file).then((p) => {
         if (!p) return;
-        if (inCloseUp !== this || this.gone) return p.forEach((t) => t.dispose());
+        if (inCloseUp !== this || this.big || this.gone) return p.forEach((t) => t.dispose());
         this.big = p;
         this.mats.flesh.face.value = p[0];
         this.mats.flesh.lines.value = p[1];
-      }, () => undefined);
-    } else if (inCloseUp === this && !this.face.line && far > CLOSE * 1.4) this.letGo();
+      }).catch((e: unknown) => {
+        // (not asked for again by this one: the plain pictures do)
+        this.noBig = true;
+        if (inCloseUp === this) inCloseUp = null;
+        console.warn(`${this.file.info.name} has no close-up pictures`, e);
+      });
+    } else if (inCloseUp === this && !says && (!seen || far > CLOSE * 1.4 || this.facing < -0.2)) this.letGo();
   }
 
   private letGo(): void {
@@ -198,6 +209,8 @@ export class Folk implements Humanoid {
     const was = this.level;
     // (a little slack, so nobody flickers at the line)
     const k = (l: number, inside: boolean) => l * (inside ? 1.08 : 1);
+    // how much of the face the camera sees: 1 full on, -1 the back of the head
+    this.facing = _v.copy(camera.position).applyMatrix4(_m).normalize().z;
     this.keepNear(dt, far);
     const should = this.pin ?? (far < k(STEPS.near, was === 'near') || (this.face.line && far < STEPS.mid) ? 'near' : far < k(STEPS.mid, was !== 'far') ? 'mid' : 'far');
     this.level = should === 'near' && this.near !== 'here' ? 'mid' : should;

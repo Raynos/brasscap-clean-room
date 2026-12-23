@@ -4,7 +4,9 @@ import * as THREE from 'three';
 import { noise2 } from '../core/noise';
 import { BEDS, BEDS_TOP, COURSES, bedAt, bedTop, isHard } from './beds';
 import { RIVER_Y } from './layout';
+import { SUN_DIR } from '../render/atmosphere';
 import { lighting } from '../render/lit';
+import { sunLine } from './haze';
 import { castsStatic } from '../render/shadows';
 import { Blocks, piece } from './blocks';
 
@@ -214,6 +216,25 @@ export class Terrain {
     onProgress?.(0.6);
     const m = this.manifest;
     this.heights = new Float32Array(hBuf);
+    {
+      const { nx, nz, cell, x0, z0 } = m.height;
+      const line = sunLine(this.heights, nx, nz, cell, SUN_DIR);
+      const two = new Uint16Array(nx * nz * 2);
+      for (let i = 0; i < line.length; i++) {
+        two[i * 2] = THREE.DataUtils.toHalfFloat(line[i]!);
+        // (the ground there for sand to run over, or far below where it is a wall)
+        const h = this.heights[i]!;
+        let steep = 0;
+        for (const j of [i - 1, i + 1, i - nx, i + nx]) steep = Math.max(steep, Math.abs((this.heights[j] ?? h) - h));
+        two[i * 2 + 1] = THREE.DataUtils.toHalfFloat(steep > 1.6 ? -1000 : h);
+      }
+      const map = new THREE.DataTexture(two, nx, nz, THREE.RGFormat, THREE.HalfFloatType);
+      map.minFilter = map.magFilter = THREE.LinearFilter;
+      map.needsUpdate = true;
+      lighting.uSunLine.value = map;
+      lighting.uSunLineO.value.set(x0 - cell / 2, z0 - cell / 2);
+      lighting.uSunLineInv.value.set(1 / (nx * cell), 1 / (nz * cell));
+    }
 
     // the probes: sky seen, and sunlight bounced three ways (base/light.ts reads them)
     const p = m.probe;
@@ -259,6 +280,7 @@ export class Terrain {
       const mesh = new THREE.Mesh(geo, this.material);
       mesh.matrixAutoUpdate = false;
       mesh.userData.cost = c.g === 0 ? 'terrain' : 'terrain inside';
+      if (c.g === 1) mesh.userData.deep = true; // (render/letgo.ts)
       // the rock outside casts in both ranges, and the near pass may skip a chunk whose shadow
       // cannot be seen (shadows.ts); the inside of the mines casts nothing: its walls see no sky,
       // and with no sky there is no sun to shadow (base/light.ts), while from outside the rock over them

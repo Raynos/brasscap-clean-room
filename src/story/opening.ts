@@ -69,6 +69,11 @@ export class Opening {
     return this.on && this.wet;
   }
 
+  /** How hard it is blowing where the drifter is, 0 to 1 (the sound asks). */
+  get blowing(): number {
+    return this.rain?.visible ? 1 : 0;
+  }
+
   start(mode: OpeningMode): void {
     const g = this.g;
     const tr = g.train;
@@ -86,7 +91,7 @@ export class Opening {
       });
       return;
     }
-    tr.hold(RUN);
+    tr.hold('story', RUN);
     tr.speed = RUN;
     const last = tr.vehicles[7]!;
     tr.jump(startS(this.mouth, last.off, tr.path.length));
@@ -299,7 +304,7 @@ export class Opening {
     this.st.page.black(1, 0);
     this.st.cast.clear();
     this.douse();
-    g.train.hold(null);
+    g.train.hold('story', null);
     const pl = g.player;
     pl.anim.stopAll();
     pl.platformVel.set(0, 0, 0);
