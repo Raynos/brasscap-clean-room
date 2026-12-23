@@ -526,9 +526,9 @@ export class Mob implements MobView {
     return armourFactor(this.plate, this.sundered ? this.splitArmor : 0, pierce);
   }
 
-  /** Bleed `total` over `seconds` (a second cut adds to the first). */
+  /** Bleed `total` over `seconds` (a second cut adds to the first). What cannot be hurt now cannot be cut. */
   cut(total: number, seconds: number): void {
-    if (this.dead) return;
+    if (this.dead || this.invulnerable || this.burrowed) return;
     this.bleed += total;
     this.bleedT = Math.max(this.bleedT, seconds);
     if (this.dripT <= 0) this.dripT = Math.min(1, seconds);
@@ -608,7 +608,8 @@ export class Mob implements MobView {
 
   /** What it has bled since last asked (0 most frames): the manager takes it off and shows it. */
   bled(dt: number): number {
-    if (this.bleedT <= 0 || this.dead) return 0;
+    // (behind a shield or under the ground an old wound waits)
+    if (this.bleedT <= 0 || this.dead || this.invulnerable || this.burrowed) return 0;
     this.bleedT -= dt;
     this.dripT -= dt;
     const last = this.bleedT <= 1e-6;

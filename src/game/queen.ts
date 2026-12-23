@@ -176,7 +176,7 @@ export class QueenHunt implements System {
       }
       this.mob = null;
     }
-    g.train.hold(null);
+    g.train.hold('queen', null);
     this.stood = false;
     this.stand();
     this.marks.clear();
@@ -202,6 +202,32 @@ export class QueenHunt implements System {
     cam.director.ask('queen', f);
   }
 
+  /** Over the side: a line from the cab, and they are back on the nearest roof they can fight from. */
+  private haul(): void {
+    const g = this.g;
+    const tr = g.train;
+    const pl = g.player;
+    if (tr.driving) return;
+    let on: Vehicle | null = null;
+    let best: number = HUNT.gone;
+    for (const v of tr.vehicles) {
+      const d = v.pos.distanceTo(pl.pos);
+      // (the boxcars and the coach: a whole roof with nothing in the way)
+      if (d < best && v.model.decks[0]!.y > 3.9 && v.model.kind !== 'loco' && v.model.kind !== 'caboose') {
+        best = d;
+        on = v;
+      }
+    }
+    if (!on) return;
+    const deck = on.model.decks[0]!;
+    tr.toWorld(on, _v.set(0, deck.y + 0.05, (deck.minZ + deck.maxZ) / 2), _w);
+    pl.teleport(_w.x, _w.y, _w.z, on.yaw);
+    g.cam.director.cutTo(g.cam.yaw);
+    this.off = 0;
+    bus.emit('toast', { text: 'Sato hauls you back aboard.', kind: 'info' });
+    g.sound.cue('step_metal', _w);
+  }
+
   pre(dt: number): void {
     const g = this.g;
     const tr = g.train;
@@ -211,7 +237,7 @@ export class QueenHunt implements System {
     // she is dead: the train stands a moment over the river, then goes on
     if (this.fellT >= 0) {
       this.fellT -= dt;
-      tr.hold(this.fellT > 0 ? 0 : null);
+      tr.hold('queen', this.fellT > 0 ? 0 : null);
       if (this.fellT <= 0) {
         this.fellT = -1;
         this.mob = null;
@@ -230,6 +256,7 @@ export class QueenHunt implements System {
       return;
     }
     if (this.mob?.dead) return;
+    if (this.mob && this.off > HUNT.haul) this.haul();
     this.survey();
     if (!this.mob) {
       if (!aboard) return;
@@ -256,13 +283,13 @@ export class QueenHunt implements System {
     if (last) {
       // run for the trestle, and stand on the middle of it
       const st = standSpeed(s, this.trestles, L, HUNT.run);
-      tr.hold(st.speed);
+      tr.hold('queen', st.speed);
       if (st.on && tr.speed < 0.6 && !this.stood) {
         this.stood = true;
         this.say('stand', '13.13');
         bus.emit('task', { by: 'queen', title: 'The Silver Queen', text: 'Finish her while she is out of the river' });
       }
-    } else tr.hold(inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
+    } else tr.hold('queen', inTunnel ? HUNT.run : HUNT.cruise); // no station stops with her alongside
 
     // ---- her side of the line: she crosses only under the ground
     const side = (m.mem.side ?? 1) >= 0 ? 1 : -1;
@@ -345,7 +372,7 @@ export class QueenHunt implements System {
       g.sound.cue('queen_roar', m.wpos, 0.6);
       this.say('bore', 'Sato: She has followed us in. Behind you, on the roofs!');
     }
-    tr.hold(HUNT.bore);
+    tr.hold('queen', HUNT.bore);
     this.view(true, dt);
 
     // ---- the node goes with the train, on the rail under the drifter; she lies back along it
