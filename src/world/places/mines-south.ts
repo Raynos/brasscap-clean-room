@@ -9,6 +9,7 @@ import type { Dresser } from '../dress';
 import { nameBoard } from './boards';
 import { UNDERHALT_Y, chamber, galleryPath, type Chamber } from '../mines';
 import { WOOD, barrel, bench, crate, lanternBody, made, telegraphPole } from '../props/town';
+import { levelOf } from '../props/packs';
 import { nearestTrackS, trackFrame } from '../rail';
 import type { KeepOut } from '../scatter';
 import { chamberLamps, hang, oreCart, sheave } from './workings';
@@ -1820,6 +1821,13 @@ function croweDrill(d: Dresser, c: Chamber): void {
       m.translate(0, base, 0);
       // a mat of sleepers to stand it on
       for (let k = 0; k < 9; k++) tbox(m, -0.6, 0.02, -0.75 + k * 0.42, 5.6 + 0.4 * R(k), 0.16, 0.36, shade(TIM_D, 0.8 + 0.45 * R(k * 3.1)));
+      // The drill meets the foot of the bank at y 8.5. Its old target
+      // at the crest is eight metres above it. Bed the vein on that slope.
+      if (levelOf('silver_seam', 0)) {
+        m.push().translate(-0.37, 1.01, 0.94).rotate(-0.465, Math.PI - 0.18, 0);
+        made(m, 'silver_seam', 0, 0, 0, 0, [1.54, 1.72, 1.08]);
+        m.pop();
+      }
       // ---- the derrick: three legs to a head block
       const feet: V3[] = [
         [-1.7, 0, -0.5],
@@ -1833,10 +1841,10 @@ function croweDrill(d: Dresser, c: Chamber): void {
       }
       m.box(TOP[0], TOP[1] + 0.1, TOP[2], 0.5, 0.36, 0.5, IRON, 0.4);
       // chain fall down to the drill's cradle
-      sagLine(m, [0, TOP[1] - 0.1, TOP[2]], [0, 2.75, 1.5], 0, 0.028, IRON, 0.3);
+      sagLine(m, [0, TOP[1] - 0.1, TOP[2]], [0, 2.33, -0.17], 0, 0.028, IRON, 0.3);
       m.box(0, TOP[1] - 0.5, TOP[2], 0.22, 0.4, 0.3, IRON, 0.5);
       // ---- the drill: a steam cylinder on a slide, the steel run into the silver
-      m.push().translate(0, 2.25, 1.5).rotate(-0.2, 0, 0);
+      m.push().translate(0, 1.99, -0.27).rotate(-0.2, 0, 0);
       m.box(0, -0.22, 0.4, 0.2, 0.12, 2.6, STEEL, 0.5);
       m.push().rotate(Math.PI / 2, 0, 0);
       m.cyl(0, -0.5, 0.7, 0, 0.24, 0.24, 8, 0x4a4642, 0.5);
@@ -1882,7 +1890,7 @@ function croweDrill(d: Dresser, c: Chamber): void {
         [-1.5, 0.5, 0.9],
         [-0.9, 0.22, 1.5],
         [-0.3, 0.6, 1.9],
-        [0, 2.3, 1.55],
+        [0, 2.1, -0.27],
       ];
       for (let i = 0; i < hose.length - 1; i++) m.rod(hose[i]!, hose[i + 1]!, 0.05, 0.05, 5, i % 2 ? 0x2a2622 : 0x3a322a, 0);
       const hose2: V3[] = [
@@ -1912,6 +1920,7 @@ function croweDrill(d: Dresser, c: Chamber): void {
       // picks and steels against a leg, and the lamp they work by
       for (let k = 0; k < 4; k++) m.rod([1.55 + k * 0.12, 0.1, -0.35], [1.35 + k * 0.05, 1.9 + 0.3 * R(k), -0.42], 0.018, 0.018, 4, k % 2 ? STEEL : RUST, 0.5);
       tbox(m, 1.25, 4.0, 0.3, 0.7, 0.06, 0.06, TIM_D);
+      m.rod([0.68, 4, 0.59], [1.04, 4, 0.3], 0.046, 0.046, 5, TIM_D, 0);
       hang(d, m, 1.5, 3.7, 0.3, 15);
     },
     FY,
