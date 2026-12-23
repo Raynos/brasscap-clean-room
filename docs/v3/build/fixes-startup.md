@@ -72,3 +72,50 @@ main thread time 4.835 s (CDP TaskDuration with threadTicks to the poll)
 and shader preparation 1.069 s (elapsed compileAsync). They overlap.
 See [review notes](fixes-review.md) for the delayed-track and skip checks,
 the busy samples, the native audio stall and the full test result.
+
+## Saloon detail on the ninth merge
+
+At 94ae4a01 only street, wagons, lamps and lift used split downloads.
+The complete saloon file arrived before the room was built. On the
+street → hall → cabinet → meal → piano route the simulated phone
+could still leave the piano at level 2 indefinitely. The room ran out
+of contiguous vertex space. A failed upgrade did not request another
+look after other pieces freed their old space.
+
+With 1b839a8b, the hall showed both close models on the second game
+frame after moving the camera there. Both stayed at level 0 for the
+close-ups. This held on an unrestricted connection and at 1.6 Mbit/s
+with 150 ms latency. The direct camera tool bypasses the title.
+These are WebGPU checks at 1× CPU, 402 × 874 at the art tool's 2×
+pixel density, on the same supplied ground. Host load was high.
+The desktop also showed both close models. The eighth merge had
+no saloon pack, so it cannot establish either model's earlier detail.
+
+The field's reach multiplier is 1 at full reach. Counts include only
+the prop field, whose simulated phone limit remained 46,000 triangles.
+
+| Camera | Reach before | Reach after | Triangles before | Triangles after |
+| --- | ---: | ---: | ---: | ---: |
+| Main Street, high | 1 | 1 | 18,867 | 18,867 |
+| Main Street, player height | 0.723 | 1 | 19,073 | 21,023 |
+| Saloon hall | 0.142 | 1 | 5,543 | 20,332 |
+| Saloon cabinet | 0.142 | 1 | 17,330 | 32,861 |
+| Saloon meal | 0.142 | 1 | 4,385 | 10,969 |
+| Saloon piano | 0.142 | 1 | 3,393 | 9,978 |
+| Mission | 1 | 1 | 6,852 | 6,852 |
+| Lazy K | 1 | 1 | 6,328 | 6,328 |
+| Perdition | 1 | 1 | 2,371 | 2,371 |
+
+The four WebGPU vertex buffers grew from 2,016,000 to 3,360,000
+bytes, with the same increase for their CPU arrays. The index buffer
+stayed at 564,000 bytes. Measured writes to those five buffers on the
+jump from outside to the hall were 975,928, 636,124 and 299,956 bytes
+on successive frames. The cuts to meal and keys sent 211,372 and
+264,860 bytes respectively, then zero while stationary. These are
+camera cuts. They do not measure walking speed.
+
+`saloon.world.test.ts` walks the real field ten times, checking live
+allocations every frame, every piece within five metres after settling,
+the triangle budget and a minimum reach of 0.6. `packs.test.ts` forces
+two small holes around a live shape and checks the moved data and the
+stationary retry in a store with exactly enough space.
